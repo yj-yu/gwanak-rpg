@@ -1,0 +1,64 @@
+name: Yeongeon pilot validation
+on:
+  pull_request:
+    paths:
+      - 'regions/yeongeon/**'
+      - 'tests/yeongeon-layouttest.mjs'
+      - 'tools/yeongeon_evidence.py'
+      - 'tools/test_yeongeon_evidence.py'
+      - '.github/workflows/yeongeon-pilot.yml'
+  workflow_dispatch:
+    inputs:
+      collect:
+        description: 'Fetch OSM and Mapillary metadata (requires MAPILLARY_TOKEN)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          node --check regions/yeongeon/preview.mjs
+          node tests/yeongeon-layouttest.mjs
+          python -m py_compile tools/yeongeon_evidence.py
+          python tools/test_yeongeon_evidence.py
+      - name: Confirm pilot is not linked into initial Gwanak load
+        run: |
+          if grep -Eq 'regions/yeongeon|yeongeon/preview' index.html sw.js; then
+            echo 'Unexpected pilot reference in Gwanak boot files'
+            exit 1
+          fi
+  collect:
+    if: github.event_name == 'workflow_dispatch' && inputs.collect && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Collect OSM geometry and Mapillary metadata
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+        run: |
+          mkdir -p evidence
+          python tools/yeongeon_evidence.py --fetch-osm --osm evidence/yeongeon-osm.json --geometry evidence/yeongeon-geometry.json --evidence evidence/yeongeon-candidates.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yeongeon-evidence
+          path: evidence/
+          retention-days: 14
