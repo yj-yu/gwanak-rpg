@@ -10,7 +10,38 @@ on:
       - '.github/workflows/yeongeon-pilot.yml'
   workflow_dispatch:
     inputs:
-      collect:
+      public-osm:
+    # No secrets, no write permission, no game runtime dependency.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Export public OSM geometry
+        run: |
+          mkdir -p evidence
+          python tools/yeongeon_evidence.py --fetch-osm --osm evidence/yeongeon-osm.json --geometry evidence/yeongeon-geometry.json --geometry-only
+      - name: Summarize public geometry
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          d = json.load(open('evidence/yeongeon-geometry.json'))
+          print("## Yeongeon OSM geometry (unreviewed)")
+          print(f"Buildings: {len(d['b'])}; roads: {len(d['r'])}")
+          print("© OpenStreetMap contributors, ODbL. No Mapillary request or image review.")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yeongeon-public-osm
+          path: evidence/
+          retention-days: 14
+  collect:
         description: 'Fetch OSM and Mapillary metadata (requires MAPILLARY_TOKEN)'
         type: boolean
         default: false
