@@ -1151,9 +1151,51 @@ function chooseDest(b){const L=b.line,here=b.stop;cardOpen("셔틀 탑승",L.nam
   const s=busS(b),tau=((s%L.T)+L.T)%L.T,N=L.stops.length,i0=b.atIdx>=0?b.atIdx+1:b.next,seen=new Set([here]);
   for(let k=0;k<N;k++){const j=(i0+k)%N,st=L.stops[j];if(seen.has(st))continue;seen.add(st);let d=L.arr[j]-tau;if(d<=1e-6)d+=L.T;const m=busDt(b,d);
     act(st.name+" (약 "+Math.max(1,Math.round(m))+"분)",()=>{P.busDest=st;$("card").hidden=true;toast(st.name+"에서 내려요");},st===STOPS[STOPS.length-1]||st===STOPS[0]);}}
+// Experimental inter-campus travel: no regional code, assets or requests before boarding.
+let interCampusAttempt=null, interCampusModule=null, interCampusFailures=0;
+function interCampusInteract(){
+  if(window.Yeongeon?.active)return window.Yeongeon.interact();
+  if(new URLSearchParams(location.search).get("yeongeon")!=="1")return false;
+  const G=window.__g;if(!G)return false;
+  const stop=G.STOPS?.find(s=>s.id==="gate"),p=stop?.c||G.GATE;
+  const near=()=>!P.inside&&!P.riding&&!SM.on&&!P.contactActive&&!window.Vehicles?.riding?.()&&!window.Taxi?.riding?.()&&p&&Math.hypot(P.x-p[0]-5,P.z-p[1]-7)<10;
+  if(!near())return false;
+  if(interCampusAttempt||window.Yeongeon?.loading){G.toast("연건캠퍼스를 준비하고 있어요.");return true;}
+  G.cardOpen("캠퍼스 셔틀 정류장","목적지 선택","<p>탑승을 선택하면 별도 캠퍼스를 불러옵니다.</p>");
+  G.act("연건캠퍼스행",async()=>{
+    if(!near()||interCampusAttempt||window.Yeongeon?.loading)return;
+    if(interCampusFailures>=3){G.toast("지역 모듈을 불러올 수 없어요. 새로고침 후 다시 시도해 주세요.");return;}
+    const departure={point:[P.x,P.z],yaw:P.yaw},attempt={};
+    interCampusAttempt=attempt;
+    G.cardOpen("연건캠퍼스행","지역 준비",'<progress style="width:100%"></progress><p id="region-module-status" aria-live="polite">지역 모듈 다운로드 중</p>');
+    const card=document.getElementById("card"),status=document.getElementById("region-module-status");
+    const cancel=(close)=>{if(interCampusAttempt!==attempt)return;interCampusAttempt=null;watcher.disconnect();if(close&&status.isConnected)G.closeCard();};
+    const watcher=new MutationObserver(()=>{if(card.hidden||!status.isConnected)cancel(false);});
+    watcher.observe(card,{attributes:true,attributeFilter:["hidden"],childList:true,subtree:true});
+    G.act("이동 취소",()=>cancel(true),false,"region-module-cancel");
+    try{
+      if(!interCampusModule){
+        const url="./yeongeon.js"+(interCampusFailures?"?retry="+interCampusFailures:"");
+        interCampusModule=import(url).catch(error=>{interCampusFailures++;interCampusModule=null;throw error;});
+      }
+      await interCampusModule;
+      // import() itself cannot be aborted; a cancelled attempt must never start
+      // map loading or create the regional world when its download finishes.
+      if(interCampusAttempt!==attempt)return;
+      if(!near()||card.hidden||!status.isConnected){cancel(false);return;}
+      if(typeof window.Yeongeon?.enter!=="function")throw Error("Region module unavailable");
+      cancel(true);
+      await window.Yeongeon.enter(departure);
+    }catch(error){
+      if(interCampusAttempt===attempt){cancel(true);G.toast("연건 모듈 로딩에 실패했어요. 관악에서 다시 시도해 주세요.");}
+      console.warn("[RegionTravel] module load failed",error);
+    }
+  },true,"yeongeon-board");
+  G.act("닫기",G.closeCard);return true;
+}
 function interact(){
   if(SM.on||P.contactActive)return;
-  if(window.Yeongeon?.interact?.())return;
+  if(interCampusInteract())return;
   if(!$("card").hidden&&!P.inside){closeCard();return;}
   if(P.inside){exitBuilding();return;}
   if(P.riding){const b=P.riding;if(b.wait>0&&b.stop){alight(b,b.stop.name+" 하차",b.stop);}else{P.busDest="next";toast("다음 정류장에서 내려요");}return;}
@@ -1655,7 +1697,7 @@ if(HK("init",window.__g)!==true)welcome();
 <script src="sign-lettering.js"></script>
 <script src="facade-instances.js"></script>
 <script src="buildings.js"></script><!-- 건물 그래픽: 층 맞춘 외벽 UV, 파라펫, 출입구, 옥상 설비, 랜드마크 외관, 창 반사, ?bld=0 끄기 (buildings.js) -->
-<script src="yeongeon.js"></script><!-- 연건캠퍼스: 셔틀 정류장에서 E로 진입할 때 OSM·고도 기반 별도 지역을 지연 로딩, 상세 외벽/창/대한의원 시계탑, ?yeongeon=0 끄기 (yeongeon.js) -->
+<!-- Optional inter-campus module: dynamically imported only by explicit boarding. -->
 <script src="ui.js"></script>
 <script src="config.js"></script><!-- 공개 배포 때 서버 주소 (config.js) -->
 <script src="net.js"></script><!-- 관악 상주 월드: 멀티플레이, 서버 저장, 부재중 캐릭터 (net.js, server/) -->
