@@ -100,12 +100,13 @@ class YeongeonImporterTests(unittest.TestCase):
             building("south nearest", 0, 24),
             building("east nearest", 35, 0),
             building("west nearest", -34, 0),
+            building("inside unnamed campus building", 0, 0),
             building("far theatre", 500, 500),
         ]
-        kept=MODULE.retain_campus_and_nearest_context(official+context)
+        kept=MODULE.retain_campus_and_nearest_context(official+context,campus_padding=5)
         self.assertEqual({b["n"] for b in kept},{
             "core west","core east","north nearest","south nearest",
-            "east nearest","west nearest"
+            "east nearest","west nearest","inside unnamed campus building"
         })
         self.assertEqual(sum(bool(b.get("d")) for b in kept),2)
 
