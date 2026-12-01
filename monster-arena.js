@@ -369,7 +369,12 @@ function startBattle(bossId,backFn){
     const resultId=++activeRender;
     const resultAction=fn=>()=>{
       if(resultId===activeRender&&!$("card")?.hidden&&
-        document.querySelector("#cbody [data-ma-result]")?.dataset.maResult===String(resultId))fn();
+        document.querySelector("#cbody [data-ma-result]")?.dataset.maResult===String(resultId)){
+        // Every result action leaves this view. Invalidate before invoking it,
+        // including Close, which may leave the old DOM mounted while hidden.
+        ++activeRender;
+        fn();
+      }
     };
     if(practice){
       K.snd(win?"good":"click");

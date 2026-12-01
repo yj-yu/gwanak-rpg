@@ -213,5 +213,12 @@ const rewardedBtns=cardActs.slice(),rewardedCard=cards.at(-1);
 cardHidden=true;rewardedBtns[0].fn();
 ok("closed rewarded trial result cannot restart battle",cards.at(-1)===rewardedCard);
 cardHidden=false;
+// Explicit Close must retire the result even if another UI later exposes the old DOM.
+resultBtns=practiceResult();
+const closedResult=cards.at(-1);
+resultBtns[2].fn();
+cardHidden=false;
+resultBtns[0].fn();resultBtns[1].fn();
+ok("explicit result close permanently retires its actions",cards.at(-1)===closedResult);
 console.log(fail?`\n${fail} FAIL`:"\nALL OK");
 process.exit(fail?1:0);

@@ -34,19 +34,48 @@ const {chromium}=require("playwright");
     const oldIgnored=title()===turn;
     for(let i=0;i<12;i++){const btn=document.querySelector('#cbody [data-mv="CHA"]');if(!btn)break;btn.click();}
     const win=/연습 대련 성공/.test(title()),isolated=before===state()&&points===JobDepth.S().pts&&stored===localStorage.getItem("gwanak-monsterarena-v1");
+    const resultButtons=[...document.querySelectorAll("#cacts button")];
+    if(resultButtons.length!==3||!document.querySelector("#cbody [data-ma-result]"))throw Error("missing result actions");
+    resultButtons[0].click();
+    const rematchMarker=document.querySelector("#cbody [data-ma-battle]")?.dataset.maBattle;
+    resultButtons[0].click();resultButtons[1].click();resultButtons[2].click();
+    const staleResultIgnored=!!rematchMarker&&document.querySelector("#cbody [data-ma-battle]")?.dataset.maBattle===rematchMarker&&!document.getElementById("card").hidden;
+    for(let i=0;i<12;i++){const btn=document.querySelector('#cbody [data-mv="CHA"]');if(!btn)break;btn.click();}
+    const closeButtons=[...document.querySelectorAll("#cacts button")];
+    if(closeButtons.length!==3||!document.querySelector("#cbody [data-ma-result]"))throw Error("missing second result");
+    closeButtons[2].click();
+    const resultClosed=document.getElementById("card").hidden;
+    closeButtons[0].click();closeButtons[1].click();
+    const closedResultIgnored=resultClosed&&document.getElementById("card").hidden;
     MonsterArena.openHub(null);
-    return {started,noTea,staleHubIgnored,oldIgnored,win,isolated,trialCount:MonsterArena.BOSSES.length};
+    return {started,noTea,staleHubIgnored,oldIgnored,win,isolated,staleResultIgnored,closedResultIgnored,trialCount:MonsterArena.BOSSES.length};
   });
-  assert.deepEqual(result,{started:true,noTea:true,staleHubIgnored:true,oldIgnored:true,win:true,isolated:true,trialCount:6});
-  const before=await page.evaluate(()=>{MonsterArena.startBattle("practice_coach");__g.closeCard();return document.getElementById("card").hidden;});
-  assert.equal(before,true);
+  assert.deepEqual(result,{started:true,noTea:true,staleHubIgnored:true,oldIgnored:true,win:true,isolated:true,staleResultIgnored:true,closedResultIgnored:true,trialCount:6});
+  // Check the arena specifically. Other world UI may open between browser tasks;
+  // a new arena marker or a visible old battle is still a regression.
+  const closed=await page.evaluate(()=>{
+    MonsterArena.startBattle("practice_coach");
+    const marker=document.querySelector("#cbody [data-ma-battle]").dataset.maBattle;
+    const attack=document.querySelector('#cbody [data-mv="CHA"]');
+    __g.closeCard();
+    if(!document.getElementById("card").hidden)throw Error("arena did not close");
+    attack.click();
+    window.dispatchEvent(new KeyboardEvent("keydown",{key:"3",code:"Digit3",bubbles:true,cancelable:true}));
+    window.dispatchEvent(new KeyboardEvent("keyup",{key:"3",code:"Digit3",bubbles:true}));
+    const after=document.querySelector("#cbody [data-ma-battle]")?.dataset.maBattle??null;
+    const hidden=document.getElementById("card").hidden;
+    return {marker,after,hidden,title:document.getElementById("cwho").textContent};
+  });
+  assert.ok(closed.after===null||(closed.after===closed.marker&&closed.hidden),JSON.stringify(closed));
   await page.keyboard.press("3");
-  assert.equal(await page.evaluate(()=>document.getElementById("card").hidden),true);
+  const afterKey=await page.evaluate(()=>({marker:document.querySelector("#cbody [data-ma-battle]")?.dataset.maBattle??null,hidden:document.getElementById("card").hidden,title:document.getElementById("cwho").textContent}));
+  assert.ok(afterKey.marker===null||(afterKey.marker===closed.marker&&afterKey.hidden),JSON.stringify(afterKey));
+  console.log("Closed arena key diagnostic",JSON.stringify({closed,afterKey}));
   // Real browser localStorage round trip for the public mastery API, not a live server save.
   const pts=await page.evaluate(()=>{const p=JobDepth.S().pts;JobDepth.addMasteryPoints(1);return p+1;});
   await page.reload({waitUntil:"commit"});
   await page.waitForFunction(()=>window.JobDepth?.ready,null,{timeout:240000});
   assert.equal(await page.evaluate(()=>JobDepth.S().pts),pts);
-  console.log("PASS: practice NPC, detached hub/battle button, isolated rewards, closed-card key, mastery reload");
+  console.log("PASS: practice NPC, detached hub/battle/result buttons, isolated rewards, closed-card key, mastery reload");
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
