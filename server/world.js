@@ -32,6 +32,7 @@ import { Ranks } from "./rank.js";
 import { Cup, CUP_GAP } from "./cup.js";
 import { Siege } from "./siege.js";
 import { Firsts } from "./firsts.js";
+import { SharedVehicles } from "./vehicles.js";
 const VERSION = 4;                    // 3: 휴면 대응, 일기 확인(diaryAck), 중복 접속 정리(kicked), 세이브 충돌(conflict), "ping"/"pong"
                                       // 랭킹(rank.js): welcome에 lb:1, "score"(점수 보고)와 "rank"(순위 요청). 버전 번호는 그대로(옛 클라이언트는 모른 채 지나간다)
                                       // 4: 위치 묶음 "ps"(hello v>=4인 클라이언트에게만, 옛 클라이언트는 "p" 하나씩), 속도(vx, vz) 전달
@@ -230,6 +231,7 @@ export class World {
     this.pq = new Map();
     this.defer = opts.defer || ((f, ms) => setTimeout(f, ms));
     this.pstat = { in: 0, out: 0, fl: 0, ms: 0, since: now() };   // 깨어난 뒤 위치 메시지 통계(/health)
+    this.vehicles = new SharedVehicles(this);
     this.ranks = new Ranks(this);  // 랭킹: 순위, 점수 메시지가 처음 올 때만 "r:"를 읽는다
     this.cup = new Cup(this);      // 단과대 대항전, 동아리 리그, 월드 이벤트 기여(cup.js). 점수 메시지가 처음 올 때만 읽는다
     this.siege = new Siege(this);  // 캠퍼스 거점 쟁탈전(siege.js). 쟁탈전 메시지가 처음 올 때만 읽는다
@@ -408,10 +410,10 @@ export class World {
     if (!kept) this.count("conns");
     if (!kept && this.conns.size >= MAX_CONNS) { try { conn.send(JSON.stringify({ t: "err", code: "full", msg: "지금 캠퍼스가 꽉 찼어요. 잠시 후 다시 들어와 주세요." })); conn.close(1013); } catch (e) {} return false; }
     this.conns.add(conn);
-    if (k.id) { conn.st.id = k.id; this.byId.set(k.id, conn); this.joinChannel(conn); this.eventPeriod = undefined; if (conn.st.view) this.restoreViews.add(conn.st.ch); }
+    if (k.id) { conn.st.id = k.id; this.byId.set(k.id, conn); this.joinChannel(conn); this.eventPeriod = undefined; if (conn.st.view) this.restoreViews.add(conn.st.ch); this.vehicles.restore(conn,k); }
     return true;
   }
-  keep(conn) { const s = conn.st; if (conn.keep) try { conn.keep({ id: s.id, ch: s.ch, x: Math.round(s.x), z: Math.round(s.z), y: s.y, in: s.inside, v: s.v, pres: s.pres ? 1 : 0, g: s.g ? 1 : undefined, view: s.view ? 1 : undefined }); } catch (e) {} }
+  keep(conn) { const s = conn.st; if (conn.keep) try { conn.keep({ ...this.vehicles.attachment(conn), id: s.id, ch: s.ch, x: Math.round(s.x), z: Math.round(s.z), y: s.y, in: s.inside, v: s.v, pres: s.pres ? 1 : 0, g: s.g ? 1 : undefined, view: s.view ? 1 : undefined }); } catch (e) {} }
   joinChannel(conn) {
     const ch = conn.st.ch;
     if (!this.members.has(ch)) this.members.set(ch, new Set());
@@ -424,7 +426,7 @@ export class World {
   /* 연결에 캐릭터를 붙이거나(id) 뗀다(null). byId를 같이 맞춘다. */
   attach(conn, id) {
     const old = conn.st.id;
-    if (old) this.leaveChannel(conn);
+    if (old) { this.vehicles.disconnect(conn)?.catch(e => this.log("vehicle release " + e)); this.leaveChannel(conn); }
     if (old && this.byId.get(old) === conn) { this.byId.delete(old); for (const k of this.conns) if (k !== conn && k.st.id === old) { this.byId.set(old, k); break; } }
     conn.st.id = id || null; if (id) { this.byId.set(id, conn); this.joinChannel(conn); }
     this.keep(conn);
@@ -433,8 +435,10 @@ export class World {
     if (!this.conns.delete(conn)) return;
     this.presFail.delete(conn);
     const id = conn.st && conn.st.id; if (!id) return;
+    const parked = this.vehicles.disconnect(conn);
     this.leaveChannel(conn);
     if (this.byId.get(id) === conn) { this.byId.delete(id); for (const k of this.conns) if (k.st.id === id) { this.byId.set(id, k); break; } }
+    if (parked) await parked;
     if (this.byId.has(id)) return;   // 같은 캐릭터의 다른 탭이 남음
     await this.init();
     await this.markOffline(id, conn.st);
@@ -512,7 +516,8 @@ export class World {
     if (!me) return send({ t: "err", code: "no_char", msg: "먼저 캐릭터를 만들어 주세요." });
     const ch = conn.st.ch;
     switch (m.t) {
-      case "p": return this.move(conn, me, m);
+      case "car": return this.vehicles.handle(conn,m);
+      case "p": return st.carId ? undefined : this.move(conn, me, m);
       case "chat": {
         if (me.mutedUntil > now()) return send({ t: "err", code: "muted", msg: `채팅이 ${Math.ceil((me.mutedUntil - now()) / 60000)}분 동안 막혀 있어요.` });
         if (!this.rate(conn, "chat", 1200)) return send({ t: "err", code: "slow", msg: "채팅이 너무 빨라요." });
@@ -780,7 +785,7 @@ export class World {
   }
   channelChat(ch, c) { return (this.chatLogs.get(ch) || []).filter(x => !c || !this.blocked(c.id, x.id)).slice(-15); }
   welcome(ch, c, chars = this.listFor(c), chans = this.channels()) {
-    return { t: "welcome", v: VERSION, now: now(), clock: { ms: CLOCK_MS }, goal: this.goalPub(c && c.id), marks: this.marksFor(c), ch, chans, chars, online: this.onlineCount(), total: this.chars.size, boss: this.bossPub(ch),
+    return { t: "welcome", v: VERSION, cars:1, now: now(), clock: { ms: CLOCK_MS }, goal: this.goalPub(c && c.id), marks: this.marksFor(c), ch, chans, chars, online: this.onlineCount(), total: this.chars.size, boss: this.bossPub(ch),
       meetup: this.meetup && { ...this.meetup, at: undefined }, lb: 1, pal: 1, chat: this.channelChat(ch, c), top: this.board(), notice: this.noticePub() };
   }
 
@@ -827,6 +832,7 @@ export class World {
         for (const k of [...this.conns]) if (k !== conn && k.st.id === c.id && k.st.v >= 3 && st.v >= 3) {
           if (!m.ch) m.ch = k.st.ch;                                         // 있던 채널을 이어받는다
           try { k.send(JSON.stringify({ t: "kicked", msg: "다른 탭이나 기기에서 같은 캐릭터로 접속했어요." })); } catch (e) {}
+          if (k.st.carId) c.pos = { x:k.st.x, z:k.st.z };
           this.attach(k, null); this.conns.delete(k); try { k.close(4001); } catch (e) {}
           was = true;
         }
@@ -907,7 +913,7 @@ export class World {
       const chars = this.listFor(c), chans = this.channels(), reassigned = st.ch !== offered;
       // 예전 클라이언트는 welcome에서만 자기 채널을 갱신한다.
       if (reassigned && m.channelAck !== 1) send({ ...this.welcome(st.ch, null, chars, chans), view: st.view ? 1 : undefined, you: null });
-      send({ t: "created", tok, you: this.mine(c), ch: st.ch, chans, boss: this.bossPub(st.ch), chars,
+      send({ t: "created", cars:1, tok, you: this.mine(c), ch: st.ch, chans, boss: this.bossPub(st.ch), chars,
         chat: reassigned ? this.channelChat(st.ch, c) : undefined, online: this.onlineCount(), total: this.chars.size });
       this.bcast({ t: "join", char: this.pub(c, true), fresh: true, chans }, conn);
       this.joinedView(conn);

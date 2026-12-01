@@ -83,7 +83,7 @@ function busy(core){const P=G.P;if(!R||!R.started||off)return true;if(document.h
   const card=document.getElementById("card");if(!core&&!P.inside&&card&&!card.hidden)return true;
   if(T(()=>!!MiniGames.cur,false))return true;
   const b=document.body.classList;if(b.contains("smash")||b.contains("tut-on")||b.contains("racing"))return true;
-  if(T(()=>Tutorial.S.st==="on",false))return true;if(P.riding||T(()=>Taxi.riding(),false)||T(()=>Vehicles.driving(),false))return true;
+  if(T(()=>Tutorial.S.st==="on",false))return true;if(P.riding||T(()=>Taxi.riding(),false)||T(()=>Vehicles.riding(),false))return true;
   if(T(()=>Vitals.fainting()||Vitals.inFight(),false))return true;
   if(P.inside&&((G.DORMS||[]).includes(P.inside)||P.inside===G.SU))return true;
   return false;}

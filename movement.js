@@ -78,7 +78,7 @@ const riding=()=>st.ride&&st.rideOk;
 /* ───────── 매 프레임 (본체 playerStep 직후) ───────── */
 function frame(rdt){if(!G||!G.P)return;const P=G.P,moving=G.speed>0;
   // 상태 정리
-  const blocked=P.inside||P.riding||(G.SM&&G.SM.on)||!!(window.Taxi&&Taxi.riding&&Taxi.riding())||!!(window.Vehicles&&Vehicles.driving&&Vehicles.driving());
+  const blocked=P.inside||P.riding||(G.SM&&G.SM.on)||!!(window.Taxi&&Taxi.riding&&Taxi.riding())||!!(window.Vehicles&&Vehicles.riding&&Vehicles.riding());
   if(blocked&&st.auto)setAuto(false,true);
   if(st.ride&&VEH[S.vehicle].share)shareTick(blocked);
   const stepsNow=!blocked&&onSteps(P.x,P.z),grassNow=!blocked&&!stepsNow&&st.ride&&onGrass(P.x,P.z);
@@ -176,7 +176,7 @@ function npcBump(){const P=G.P;let m=1;const fx=Math.sin(P.yaw),fz=Math.cos(P.ya
     if(performance.now()-bumpT>3000){bumpT=performance.now();try{G.say(n,["앗, 조심하세요!","킥보드는 천천히요!","깜짝이야!"][Math.floor(Math.random()*3)]);}catch(_){}toast("🛴 사람이 있어요. 천천히!");}break;}}return m;}
 function setRide(v){const nv=v===undefined?!st.ride:!!v;if(nv===st.ride)return st.ride;if(nv&&G&&G.P.role==="cat"){toast("고양이는 킥보드를 못 타요. 냥.");return false;}
   const V=VEH[S.vehicle];
-  if(nv){const P=G.P;if(P.inside||P.riding||(window.Taxi&&Taxi.riding&&Taxi.riding())||(window.Vehicles&&Vehicles.driving&&Vehicles.driving())){toast("밖에서 걸을 때만 탈 수 있어요");return false;}if(onSteps(P.x,P.z)||(V.share&&onGrass(P.x,P.z))){toast("계단, 잔디 위에서는 못 타요. 길로 나가 주세요");return false;}
+  if(nv){const P=G.P;if(P.inside||P.riding||(window.Taxi&&Taxi.riding&&Taxi.riding())||(window.Vehicles&&Vehicles.riding&&Vehicles.riding())){toast("밖에서 걸을 때만 탈 수 있어요");return false;}if(onSteps(P.x,P.z)||(V.share&&onGrass(P.x,P.z))){toast("계단, 잔디 위에서는 못 타요. 길로 나가 주세요");return false;}
     if(V.share&&!shareStart())return false;}
   else if(st.share)shareEnd();
   st.ride=nv;toast(nv?`${V.icon} ${V.name} 탑승 (B로 ${V.share?"반납":"내리기"})`:"걸어서 이동");try{window.__audio&&__audio.play(nv?"open":"close");}catch(_){}
@@ -335,7 +335,7 @@ const wait=setInterval(()=>{const g=window.__g;if(g&&g.P&&g.camera&&g.D&&g.rende
 
 function walkTo(x,z,opt){opt=opt||{};if(!G)return false;const P=G.P;if(P.riding){toast("셔틀, 택시에서 내린 뒤에 걸어요");return false;}if(P.inside)G.exitBuilding();
   const b=opt.b!==undefined?opt.b:G.buildingAt(x,z,6);let tx=x,tz=z;if(b&&b.door!=null&&G.NODES[b.door]&&opt.door!==false){tx=G.NODES[b.door][0];tz=G.NODES[b.door][1];}
-  if(window.Vehicles?.driving()){window.QuestNav?.trackPoint(tx,tz,opt.label||b?.label,{inside:b});return true;}
+  if(window.Vehicles?.riding()){window.QuestNav?.trackPoint(tx,tz,opt.label||b?.label,{inside:b});return true;}
   if(st.auto)setAuto(false,true);G.walkTo(tx,tz,b||null);st.runTo=!!opt.run;if(opt.label)toast((opt.run?"🏃 ":"🚶 ")+opt.label+(opt.run?"까지 달려가요":"(으)로 걸어가요"));return true;}
 Object.assign(MV,{scooter:v=>setRide(v===undefined?undefined:!!v),scooterState:()=>G?scooterState():null,SHARE,walkTo,set,ride:setRide,autorun:setAuto,runLock:setLock,fpv:toggleFpv,onFpv,tp,back,get hist(){return st.hist;},setFree,onSteps,openSettings,VEH,
   interceptNextWalk(fn){st.intercept=fn;setTimeout(()=>{if(st.intercept===fn)st.intercept=null;},500);},

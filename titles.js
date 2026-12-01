@@ -174,7 +174,7 @@ let CEN=null;
 function sample(){const G=G_();if(!G||!G.P||!R().started)return;const P=G.P;
   if(!CEN)CEN={budle:center(G.BUDLE),jaha:center(G.JAHA),gate:G.GATE};
   const d=lastP?Math.hypot(P.x-lastP[0],P.z-lastP[1]):0;lastP=[P.x,P.z];
-  const moving=d>0.3,driving=T_(()=>Vehicles.driving(),false),foot=!P.riding&&!P.inside&&!driving;
+  const moving=d>0.3,driving=T_(()=>Vehicles.riding(),false),foot=!P.riding&&!P.inside&&!driving;
   if(foot&&d<15)bump("walk",d);
   const h=T_(()=>G.hAt(P.x,P.z),null);if(h!=null){if(foot&&lastH!=null&&h>lastH&&h-lastH<6)bump("climb",h-lastH);lastH=h;if(!P.inside&&h>(+S.c.alt||0)){S.c.alt=Math.round(h);}}
   const near=(c,r)=>c&&Math.hypot(P.x-c[0],P.z-c[1])<r;

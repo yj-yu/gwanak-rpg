@@ -115,7 +115,7 @@ function setup(g){
     const hits=g.B.filter(b=>b.label&&(b.dong===q||(b.al||[]).includes(q)||b.label.toLowerCase().includes(ql)||(b.en||"").toLowerCase().includes(ql))).sort((a,b)=>(a.dong===q?-1:0)-(b.dong===q?-1:0)||a.label.length-b.label.length).slice(0,12);
     R.hidden=false;R.innerHTML=hits.length?hits.map((b,i)=>`<button type="button" data-i="${g.B.indexOf(b)}">${b.dong?`<span class="ui-no">${esc(b.dong)}</span>`:""}<span>${esc(b.label.replace(/^\S+동 /,""))}<br><span class="note">${KNAME[b.k]||""}</span></span></button>`).join(""):`<div class="note" style="padding:8px">‘${esc(q)}’에 맞는 건물이 없어요. 동 번호(예: 83)나 이름 일부로 찾아 보세요.</div>`;
     R.querySelectorAll("button").forEach(bt=>bt.onclick=()=>{R.hidden=true;selectB(g.B[+bt.dataset.i],true);});}
-  const routeButtonLabel=()=>window.Vehicles?.driving()?I18N.L("차량 길안내","Driving directions"):"여기로 걷기";
+  const routeButtonLabel=()=>window.Vehicles?.riding()?I18N.L("차량 길안내","Driving directions"):"여기로 걷기";
   function selectB(b,center){sel=b;selEv=null;if(center){view.cx=b.c[0];view.cz=b.c[1];view.s=Math.max(view.s,1.1);}
     const P=g.P,d=Math.hypot(b.c[0]-P.x,b.c[1]-P.z);
     const lect=(g.LECT_AT&&g.LECT_AT.get&&g.LECT_AT.get(b))||null;const cls=(P.classes||[]).filter(c=>c.b===b&&c.st==="todo");
@@ -215,7 +215,7 @@ function setup(g){
       <div class="acts">${near?"":`<button type="button" class="pri" id="ui-go">${routeButtonLabel()}</button>`}<button type="button" id="ui-close2">지도 닫기</button></div>`;
     const go=$("ui-go");if(go)go.onclick=()=>goToPt(e);$("ui-close2").onclick=closeMap;evStrip();draw();}
   function goToPt(e){const P=g.P;if(P.riding){window.toastUI&&toastUI("셔틀에서 내린 뒤에 걸어요");}if(P.inside&&g.exitBuilding)g.exitBuilding();
-    if(window.Vehicles?.driving()){window.QuestNav?.trackPoint(e.x,e.z,e.spot);closeMap();return;}
+    if(window.Vehicles?.riding()){window.QuestNav?.trackPoint(e.x,e.z,e.spot);closeMap();return;}
     const b=g.buildingAt?g.buildingAt(e.x,e.z,6):null;if(g.walkTo)g.walkTo(e.x,e.z,b||undefined);try{g.toast&&g.toast(`${e.icon} ${e.spot}(으)로 걸어가요`);}catch(_){}closeMap();}
   function focusAt(x,z,s2){openMap();view.cx=x;view.cz=z;if(s2)view.s=s2;draw();}
   function showEvent(k){openMap();const L=evList();const e=L.find(q=>q.k===k)||L[0];if(e)selectEv(e.k,true);}

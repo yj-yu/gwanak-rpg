@@ -1173,7 +1173,7 @@ function checkQuests(type,target){for(const q of P.quests)if(!q.done&&q.type===t
 function photoFor(b){const n=(b.name||"")+" "+(b.label||"");return PHOTOS.find(p=>p.match&&new RegExp(p.match).test(n));}
 // 탭 이동: 실제 보행로를 따라 길을 찾아 걷는다
 function walkTo(x,z,b){b=entranceBuilding(b);if(window.FieldLink?.view)window.FieldLink.stopView();
-  if(window.Vehicles?.driving()){window.QuestNav?.trackPoint(x,z,b?.label,{inside:b});return;}
+  if(window.Vehicles?.riding()){window.QuestNav?.trackPoint(x,z,b?.label,{inside:b});return;}
   P.mtB=b;const direct=Math.hypot(x-P.x,z-P.z)<30;
   if(direct){P.route=[[x,z]];}else{const r=astar(nearestNode(P.x,P.z),nearestNode(x,z));P.route=r?r.map(i=>[NODES[i][0],NODES[i][1]]):[];P.route.push([x,z]);}
   P.mt=P.route.shift();}
@@ -1288,7 +1288,7 @@ function playerStep(rdt){ // 실제 이동 시간(초). 정지 중이면 0
   facing=null;
   if(P.inside)return;
   if(P.riding){P.x=P.riding.x;P.z=P.riding.z;return;}
-  if(window.Vehicles?.driving()||window.Taxi?.riding())return;
+  if(window.Vehicles?.riding()||window.Vehicles?.pulling(P.obj)||window.Taxi?.riding())return;
   let ix=0,iz=0;if(keys.w||keys.arrowup)iz++;if(keys.s||keys.arrowdown)iz--;if(keys.a||keys.arrowleft)ix--;if(keys.d||keys.arrowright)ix++;
   if(joy.on){ix+=joy.x;iz-=joy.y;}
   let vx=0,vz=0;
@@ -1356,6 +1356,7 @@ function flushHud(){
   const he=$("hint"),vehicleAction=!SM.on&&!P.inside&&!P.riding&&$("card").hidden&&window.Vehicles?.actionLabel?.()||"";
   if(vehicleAction){
     hint="<kbd>E</kbd> "+esc(vehicleAction);
+    if(he.dataset.passenger==="1")hint+=" <kbd>Shift+E</kbd> "+esc(window.Vehicles.seatLabel);
     if(window.Vehicles.driving())hint+=drivingKeysHint;
   }
   if(he.dataset.vehicleAction!==vehicleAction)he.dataset.vehicleAction=vehicleAction;
@@ -1610,6 +1611,7 @@ if(HK("init",window.__g)!==true)welcome();
 <script src="buildings.js"></script><!-- 건물 그래픽: 층 맞춘 외벽 UV, 파라펫, 출입구, 옥상 설비, 랜드마크 외관, 창 반사, ?bld=0 끄기 (buildings.js) -->
 <script src="ui.js"></script>
 <script src="config.js"></script><!-- 공개 배포 때 서버 주소 (config.js) -->
+<script src="net-rides.js"></script>
 <script src="net.js"></script><!-- 관악 상주 월드: 멀티플레이, 서버 저장, 부재중 캐릭터 (net.js, server/) -->
 <script src="net-fun.js"></script><script src="net-who.js"></script><!-- 👥 접속자 탭, 같이 놀기, 파티 (net-who.js) --><!-- 함께하기 재미: 오늘의 공동 목표, 캠퍼스 포스트잇 (net-fun.js) -->
 <script src="menus.js"></script>
@@ -1685,7 +1687,7 @@ if(HK("init",window.__g)!==true)welcome();
 <script src="deptshow.js"></script><!-- 전공 산책: 건물 카드의 학과 소개와 연구 이스터에그 22개 -->
 <script src="brag.js"></script><script src="brag-show.js"></script><script src="brag-rare.js"></script><script src="brag-read.js"></script><!-- 자랑거리: 업적 120여 개(등급, 점수, 숨은 업적), 프로필 카드 PNG 자랑하기, 진열장, 희귀 칭호, 오라와 발자국, 극악 수집(변종, 때와 곳, 옥상, 절기), 읽을거리(명예의 전당, 관악당 주간호, 안내문, 책) (brag*.js) -->
 <script src="ui-panels.js"></script><script src="ui-notify.js"></script><script src="ui-polish.js"></script><script src="tutorial.js"></script><!-- UI 정리: 끌어 옮기는 패널 window.Panels, 알림 센터 window.Notify, HUD 배치, 행동 줄, 더보기, 휠, 도움말 window.HUD, 관악 적응 튜토리얼 window.Tutorial (?tut=1) -->
-<script src="vehicles.js"></script><script src="car-lights.js"></script><!-- 밤 자동차 불빛: 전조등, 미등, 브레이크, 도로 빛 웅덩이, 셔틀 실내등, window.CarLights, ?carlights=0 끄기 (car-lights.js) --><!-- 내 탈것, 레이싱: 관악 중고 탈것 상회(스쿠터, 바이크, 경차, 세단, 사딸라 흥정), V로 소환하고 직접 운전, 유지비, 주차 단속, 캠퍼스 도로 폐쇄 레이싱과 고스트 (vehicles.js) -->
+<script src="vehicle-entry.js"></script><script src="vehicles.js"></script><script src="car-lights.js"></script><!-- 밤 자동차 불빛: 전조등, 미등, 브레이크, 도로 빛 웅덩이, 셔틀 실내등, window.CarLights, ?carlights=0 끄기 (car-lights.js) --><!-- 내 탈것, 레이싱: 관악 중고 탈것 상회(스쿠터, 바이크, 경차, 세단, 사딸라 흥정), V로 소환하고 직접 운전, 유지비, 주차 단속, 캠퍼스 도로 폐쇄 레이싱과 고스트 (vehicles.js) -->
 <script src="gigs.js"></script><!-- 돈 벌기: 학생회관 앞 알바 게시판, 배식, 서가 정리, 과외, 연구실 조교, 버스킹, 퀵 배달(탈것 1.5배), 축제 스태프, 장학금, Balance "gig" 하루 상한 (gigs.js) -->
 <script src="play-kit.js"></script><script src="scores.js"></script><!-- 랭킹, 리더보드: 기록 모으기, 서버 순위(score, rank), 주간 시즌, 미니게임 결과 한 줄, 기록 카드, window.Scores (scores.js) --><!-- 놀이 공용 도구: 문구 짝, 저장, 상한, 점수 고리, E 상호작용, 놀거리 입구, window.PlayKit (play-kit.js) -->
 <script src="fishing.js"></script><!-- 관악 낚시: 자하연, 호수공원 연못, 계곡 소, 31가지 도감, 낚싯대 4단계, 떡밥, 방생과 기증, 주간 월척 대회, window.Fishing (fishing.js) -->

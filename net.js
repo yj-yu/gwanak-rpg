@@ -404,6 +404,13 @@ let SV = 1, lastRecv = 0, pingAt = 0, reauthAt = 0, sentMv = 0, holdSave = false
 const chatLog = [], asked = new Map();
 function setStatus(s) { status = s; fire("status", s); renderChip(); }
 function send(o) { if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(o)); return true; } catch (e) {} } return false; }
+const rides=window.createNetworkRides?.({G,send,hidden:()=>gpsHidden(),invalidate:()=>{lastP=null;},
+  actor:id=>id&&(id===me?.id?G.P.obj:AV.get(id)?.body),
+  exitAvatar(id,car,side){
+    const a=AV.get(id),x=car.x+side*2*Math.cos(car.yaw),z=car.z-side*2*Math.sin(car.yaw);
+    if(a){Object.assign(a,{x,z,tx:x,tz:z,r:0,mv:false,vx:0,vz:0});}
+    return {x,z};
+  }});
 function connect() {
   clearTimeout(retryT);
   if (ws) return;
@@ -414,7 +421,7 @@ function connect() {
   ws = sock;
   clearTimeout(connT);
   connT = setTimeout(() => { if (ws === sock && !welcomed) lost(sock); }, 10000);   // 10초 안에 welcome이 안 오면 끊고 다시 시도(모바일 먹통 소켓 방지)
-  sock.onopen = () => { if (ws !== sock) return; lastRecv = performance.now(); pingAt = 0; send({ t: "hello", v: 4, view: 1, tok: ST.tok || null, ch: ST.ch || 0 }); };
+  sock.onopen = () => { if (ws !== sock) return; lastRecv = performance.now(); pingAt = 0; send({ t: "hello", v: 4, view: 1, cars: 1, tok: ST.tok || null, ch: ST.ch || 0 }); };
   sock.onmessage = ev => { if (ws !== sock) return; lastRecv = performance.now(); if (ev.data === "pong") return; let m; try { m = JSON.parse(ev.data); } catch (e) { return; } try { handle(m); } catch (e) { console.warn("net", m && m.t, e); } fire("msg", m); };   // "msg": 덧붙인 모듈(net-fun.js)이 서버 메시지를 같이 받는다
   sock.onclose = () => lost(sock);
   sock.onerror = () => {};
@@ -422,7 +429,7 @@ function connect() {
 function lost(sock) {
   if (ws !== sock) return;
   clearTimeout(connT); clearTimeout(wakeT);
-  ws = null; welcomed = false; sock.onclose = sock.onmessage = null; try { sock.close(); } catch (e) {}
+  ws = null; welcomed = false; rides?.reset(); sock.onclose = sock.onmessage = null; try { sock.close(); } catch (e) {}
   for (const a of AV.values()) if (a.c.online) { a.c.online = false; a.ring.material = RING_OFF; }
   fire("players", players());
   if (switching) { switching = false; clearTimeout(retryT); retryT = setTimeout(connect, 200); return; }   // 채널을 옮기는 중
@@ -458,6 +465,7 @@ function reconnectHere() { if (ws) return; backoff = 1500; status = "retry"; con
 
 function handle(m) {
   switch (m.t) {
+    case "car": rides?.receive(m); break;
     case "welcome": {
       clearTimeout(connT); welcomed = true; backoff = 1500; viewUpdates = m.view === 1;
       for (const a of AV.values()) a.outOfView = false;
@@ -475,10 +483,11 @@ function handle(m) {
       prune();
       if (me) { removeAv(me.id); remember(me); setStatus("online"); closeLobby(); afterLogin(m); ghostFlush(); }
       else { setStatus("guest"); if (!ST.dismissed) lobbyWhenReady(); }
+      rides?.connect(m.cars===1,me?.id,myCh);
       fire("players", players()); fire("board", board); fire("channels", { ch: myCh, list: chans }); renderEvent(); break;
     }
     case "login": ST.tok = m.tok; ST.lastUp = 0; ST.dismissed = 0; saveST(); G.toast(`${m.name}(${m.sid}) 불러오는 중…`);
-      if (!send({ t: "hello", v: 4, view: 1, tok: m.tok, ch: ST.ch || myCh || 0 })) setTimeout(() => { if (!send({ t: "hello", v: 4, view: 1, tok: m.tok, ch: ST.ch || myCh || 0 })) connect(); }, 800);
+      if (!send({ t: "hello", v: 4, view: 1, cars: 1, tok: m.tok, ch: ST.ch || myCh || 0 })) setTimeout(() => { if (!send({ t: "hello", v: 4, view: 1, cars: 1, tok: m.tok, ch: ST.ch || myCh || 0 })) connect(); }, 800);
       break;
     case "created": ST.tok = m.tok; ST.name = m.you.name; ST.lastUp = 0; ST.cur = m.you.id; saveST(); me = m.you; holdSave = false;
       if (m.ch && m.ch !== myCh) {
@@ -487,16 +496,17 @@ function handle(m) {
         renderEvent();
       } else if (m.boss) boss = m.boss;
       if (m.chans) { chans = m.chans; fire("channels", { ch: myCh, list: chans }); }
+      rides?.connect(m.cars===1,me?.id,myCh);
       remember(me, m.tok);
       for (const c of m.chars || []) upsert(c); if (m.total) total = m.total;
       setStatus("online"); closeLobby(); G.toast(`${me.name}(으)로 관악 월드에 들어왔어요`); saveNow(true); recoveryCard(true); fire("players", players()); break;
-    case "kicked": setStatus("kicked"); G.toast("다른 탭이나 기기에서 접속해서 이 화면의 연결을 쉬어요. 🌐를 누르면 여기서 다시 접속해요."); break;
+    case "kicked": rides?.reset(); setStatus("kicked"); G.toast("다른 탭이나 기기에서 접속해서 이 화면의 연결을 쉬어요. 🌐를 누르면 여기서 다시 접속해요."); break;
     case "conflict": onConflict(m); break;
     case "sidCheck": { const el = $("net-sidhint"); if (el && m.sid === ($("net-ownsid") || {}).value) { el.textContent = m.ok ? "쓸 수 있는 학번이에요" : (m.err || "쓸 수 없는 학번이에요"); el.className = m.ok ? "ok" : "bad"; } break; }
     case "names": { const el = $("net-namehint"); if (el && m.name === ($("net-name") || {}).value) { el.textContent = m.ok ? (m.dup ? `같은 이름이 ${m.dup}명 있어요. 학번으로 구분되니 써도 돼요` : "쓸 수 있는 이름이에요") : (m.err || "쓸 수 없는 이름이에요"); el.className = m.ok ? "ok" : "bad"; } break; }
     case "err":
       if (m.code === "bad_token" || m.code === "banned") { ST.chars = (ST.chars || []).filter(x => x.tok !== ST.tok); delete ST.tok; saveST(); }
-      if (m.code === "no_char" && ST.tok && Date.now() - reauthAt > 5000) { reauthAt = Date.now(); send({ t: "hello", v: 4, view: 1, tok: ST.tok, ch: ST.ch || myCh || 0 }); break; }
+      if (m.code === "no_char" && ST.tok && Date.now() - reauthAt > 5000) { reauthAt = Date.now(); send({ t: "hello", v: 4, view: 1, cars: 1, tok: ST.tok, ch: ST.ch || myCh || 0 }); break; }
       if (m.code === "bye" || m.code === "full") backoff = Math.max(backoff, 20000);
       { const sh = /sid/.test(m.code) && $("net-sidhint"), el = sh || $("net-namehint") || $("net-mehint"); if (el && $("net-lobby") && !$("net-lobby").hidden) { el.textContent = m.msg; el.className = "bad"; } else if (m.code !== "slow" && m.code !== "no_char") G.toast(m.msg); else if (wantToast) { wantToast = false; G.toast(m.msg); } }
       break;
@@ -700,7 +710,7 @@ function onConflict(m) {
   G.cardOpen("☁️ 서버 세이브", me && me.name, `<p>다른 기기에서 더 새로 저장한 진행이 서버에 있어요. 어느 쪽을 남길까요?</p>`);
   G.act("서버 것 불러오기", () => {
     G.closeCard(); requestedSaveId = me?.id;
-    if (viewUpdates && send({ t: "hello", v: 4, view: 1, tok: ST.tok, ch: ST.ch || myCh || 0 })) return;
+    if (viewUpdates && send({ t: "hello", v: 4, view: 1, cars: 1, tok: ST.tok, ch: ST.ch || myCh || 0 })) return;
     if (ws) lost(ws); else reconnectHere();
   }, true);
   G.act("이 기기 진행으로 덮어쓰기", () => { G.closeCard(); ST.lastUp = m.saveAt || ST.lastUp; saveST(); const wait = Math.max(200, 8200 - (Date.now() - lastSaveAt)); setTimeout(() => saveNow(true), wait); });
@@ -1088,7 +1098,7 @@ ${jobsHTML(role, rn, dept)}
     $("net-later").onclick = () => { ST.dismissed = 1; saveST(); closeLobby(); };
   }
   lob.querySelector(".tabs").onclick = e => { const b = e.target.closest("button[data-t]"); if (b) { lobTab = b.dataset.t; openLobby(); } };
-  lob.querySelectorAll("button[data-q]").forEach(b => b.onclick = () => { const x = mine[+b.dataset.q]; ST.tok = x.tok; ST.lastUp = 0; saveST(); if (!send({ t: "hello", v: 4, view: 1, tok: x.tok, ch: ST.ch || myCh || 0 })) location.reload(); });
+  lob.querySelectorAll("button[data-q]").forEach(b => b.onclick = () => { const x = mine[+b.dataset.q]; ST.tok = x.tok; ST.lastUp = 0; saveST(); if (!send({ t: "hello", v: 4, view: 1, cars: 1, tok: x.tok, ch: ST.ch || myCh || 0 })) location.reload(); });
 }
 /* 입학 화면의 신분 고르기: RPGJobs가 있으면 열린 신분을 칩으로 보여 준다 */
 function jobsHTML(role, rn, dept) {
@@ -1288,6 +1298,7 @@ function loop(now) {
   if (!AV.size && !me && !boss && !meetup && !myBub) { last = now; requestAnimationFrame(loop); return; }
   const dt = Math.min(0.1, (now - last) / 1000); last = now; slow -= dt;
   const P = G.P;
+  rides?.tick(now,dt);
   // 보이는 아바타 고르기: 접속자 전부 + 부재중 가까운 40명
   if (slow <= 0) {
     slow = 0.4;
@@ -1360,7 +1371,16 @@ function loop(now) {
     const bob = (a.r >= 2) ? 0 : (a.mv || sp > 0.01) ? Math.abs(Math.sin(now / 130 + a.id.length)) * 0.12 : 0;
     a.root.position.set(a.x, G.hAt(a.x, a.z) + bob, a.z); a.body.rotation.y = a.yaw;
     if (a.st && a.st.sleep) a.body.rotation.z = 0;
-    if (window.Vehicles) Vehicles.avatar(a, dt);   // 다른 사람의 탈것 모습
+    const seat=rides?.seatOf(a.id);
+    if(seat&&a.c.online){
+      if(!a.sharedSeat)window.Vehicles?.forgetAvatar?.(a);
+      a.sharedSeat=true;a.body.visible=false;a.ring.visible=false;
+      a.x=seat.car.x;a.z=seat.car.z;a.root.position.set(a.x,G.hAt(a.x,a.z),a.z);
+    }else{
+      if(a.sharedSeat){a.sharedSeat=false;a.body.visible=true;a.ring.visible=true;}
+      if(window.Vehicles)Vehicles.avatar(a,dt);
+      if(window.Vehicles?.pulling?.(a.body))a.body.visible=false;
+    }   // 다른 사람의 탈것 모습
   }
   if (CR()) CR().setGhosts(LODS);
   if (myBub) { myBubT -= dt; if (myBubT <= 0) { disposeLabel(myBub); myBub = null; } }
@@ -1403,7 +1423,7 @@ function makeMeetAv() {
 
 /* ───────── 공개 API ───────── */
 function players() { return [...AV.values()].filter(a => !isBlocked(a.id)).map(a => ({ id: a.id, name: a.c.name, label: dname(a.c), tag: a.c.tag, dup: !!a.c.dup, role: a.c.role, roleName: a.c.roleName, lv: a.c.lv, title: a.c.title, online: !!a.c.online, ch: a.c.online ? (a.c.ch || myCh) : 0, sameCh: !a.c.online || (a.c.ch || myCh) === myCh, x: a.x, z: a.z, inside: a.c.online ? a.c.inside || null : null, age: a.c.online && a.seen ? Math.round(performance.now() - a.seen) : null, what: a.st && a.st.what, lastSeen: a.c.lastSeen, likes: a.c.likes, look: a.c.look })); }
-window.__net = { on, players, say, emote, openLobby, closeLobby, saveNow, reconnect: reconnectHere, worldMin, now: srvNow, serverVersion: () => SV, status: () => status, me: () => me, board: () => board, chat: () => chatLog.slice(), offlineState, place, defaultSched,
+window.__net = { on, rides, players, say, emote, openLobby, closeLobby, saveNow, reconnect: reconnectHere, worldMin, now: srvNow, serverVersion: () => SV, status: () => status, me: () => me, board: () => board, chat: () => chatLog.slice(), offlineState, place, defaultSched,
   presidentAuth, presidentOk: () => presOk || !!(me && me.presOk),
   channels: () => chans.slice(), channel: () => myCh, switchChannel, block, blocked: isBlocked, report, notice: () => notice,
   get boss() { return boss; }, get meetup() { return meetup; }, _handle: handle, _send: send,

@@ -284,6 +284,108 @@ test("랭킹: 점수 보고, 범위와 증가 속도 검사, 순위, 주간, 차
   await w.removeChar(w.chars.get(b.id)); assert.ok(!s.db.has("r:" + b.id) || s.db.get("r:" + b.id) == null);
 });
 
+const carMsg=(c,op,id,more={})=>c.say({t:"car",op,id,...more});
+const lastCar=(c,op)=>c.out.findLast(m=>m.t==="car"&&m.op===op);
+const roadCar={id:"p:1.0:1.0",source:"parked",model:"car_sedan",kind:"car",x:1,z:1,yaw:0,hp:100};
+async function carClients(w,names){
+  const clients=[];
+  for (const name of names) {
+    const c=await mkChar(w,name);
+    assert.equal(c.last("created").cars,1);
+    await c.say({t:"p",x:1,z:1});await carMsg(c,"sync");clients.push(c);
+  }
+  return clients;
+}
+test("one driver reservation per channel, independent passengers and explicit nearby takeover",async()=>{
+  const w=new World(mkStore()),[a,b,c]=await carClients(w,["운전자갑","운전자을","동승학생"]);
+  const guest=mkConn(w);await guest.say({t:"hello",v:4});
+  await carMsg(guest,"drive",roadCar.id,roadCar);assert.equal(guest.last("err").code,"no_char");
+  await Promise.all([a,b].map(k=>carMsg(k,"drive",roadCar.id,roadCar)));
+  const [driver,other]=lastCar(a,"ack").ok?[a,b]:[b,a];
+  assert.equal(lastCar(other,"ack").reason,"occupied");
+  await carMsg(c,"ride",roadCar.id);assert.deepEqual(lastCar(c,"state").car.passengers,[c.id]);
+  await carMsg(driver,"pose",roadCar.id,{x:1,z:3,v:15,yaw:0,hp:95});
+  await carMsg(other,"take",roadCar.id);assert.equal(lastCar(other,"ack").reason,"moving");
+  adv(280);await carMsg(driver,"pose",roadCar.id,{x:1,z:4,v:0,yaw:0});
+  await carMsg(other,"take",roadCar.id);
+  const seat=lastCar(other,"state").car;
+  assert.equal(seat.driver,other.id);assert.deepEqual(seat.passengers,[c.id]);assert.equal(driver.st.carId,null);
+  await carMsg(driver,"pose",roadCar.id,{x:5,z:6,v:0,yaw:1,hp:1});
+  await carMsg(c,"pose",roadCar.id,{x:5,z:6,v:0,yaw:1,hp:1});
+  await c.say({t:"p",x:2000,z:2000});assert.equal(c.st.z,4);
+  assert.equal(w.vehicles.car(other).hp,95);
+  await carMsg(other,"pose",roadCar.id,{x:2000,z:1,v:0,yaw:0,hp:99});
+  assert.equal(lastCar(other,"correct").car.z,4);
+  const d=mkConn(w);await d.say({t:"hello",v:4,ch:2});adv(3100);
+  await d.say({t:"create",name:"다른채널",pin:"2468",role:"student",ch:2});await carMsg(d,"sync");
+  assert.deepEqual(lastCar(d,"sync").cars,[]);
+  await d.say({t:"p",x:1,z:1});
+  await carMsg(d,"drive",roadCar.id,roadCar);assert.equal(lastCar(d,"state").car.driver,d.st.id);
+});
+test("capacity, proximity and authenticated personal vehicle creation are enforced independently",async()=>{
+  const w=new World(mkStore()),[driver,...others]=await carClients(w,["야간기사","학생하나","학생둘","학생셋","학생넷"]);
+  const carId=roadCar.id,moto={id:"t:8",source:"traffic",model:"scooter",kind:"moto",x:1,z:1,yaw:0};
+  await carMsg(driver,"drive",carId,roadCar);
+  for (const passenger of others.slice(0,3)){
+    await carMsg(passenger,"ride",carId);assert.equal(lastCar(passenger,"ack").ok,1);
+  }
+  const last=others[3];
+  await carMsg(last,"ride",carId);assert.equal(lastCar(last,"ack").reason,"full");
+  await carMsg(last,"drive",moto.id,moto);assert.equal(lastCar(last,"ack").ok,1);
+  await carMsg(others[0],"leave",carId);adv(300);await carMsg(others[0],"ride",moto.id);
+  await carMsg(others[1],"leave",carId);adv(300);await carMsg(others[1],"ride",moto.id);
+  assert.equal(lastCar(others[1],"ack").reason,"full");
+  await others[1].say({t:"p",x:40,z:40});await carMsg(others[1],"take",carId);
+  assert.equal(lastCar(others[1],"ack").reason,"far");
+  const owner="own:"+others[1].id+":sedan";
+  await carMsg(others[1],"summon",owner,{source:"owned",model:"sedan",kind:"car",x:56,z:40,yaw:0});
+  assert.equal(lastCar(others[1],"ack").ok,1);
+  await carMsg(others[1],"leave",owner);adv(300);
+  await carMsg(others[1],"summon",owner,{x:448,z:435,yaw:0});assert.equal(lastCar(others[1],"ack").reason,"invalid");
+  await carMsg(others[1],"drive","p:0.0:0.0",{...roadCar,id:"p:0.0:0.0",x:40,z:40});
+  assert.equal(lastCar(others[1],"ack").reason,"invalid");
+});
+test("occupied vehicles survive hibernation; disconnect and reconnect recover the empty seat and final parking spot",async()=>{
+  const store=mkStore(),w=new World(store),[a,b]=await carClients(w,["늦은기사","기숙사생"]);
+  await carMsg(a,"drive",roadCar.id,roadCar);await carMsg(b,"ride",roadCar.id);
+  for(let i=1;i<=12;i++){
+    adv(210);await carMsg(a,"pose",roadCar.id,{x:1,z:1+i,v:5,yaw:0,hp:84});
+  }
+  assert.equal(store.db.has("cars:1"),false,"active movement performs no vehicle storage writes");
+  const next=new World(store),b2=mkConn(next,b.kept),a2=mkConn(next,a.kept);
+  await carMsg(a2,"sync");const restored=lastCar(a2,"sync").cars[0];
+  assert.equal(restored.z,13);assert.deepEqual(restored.passengers,[b.id]);assert.equal(restored.driver,a.id);
+  adv(220);await carMsg(a2,"pose",roadCar.id,{x:1,z:14,yaw:0,v:5,hp:84});
+  await next.close(a2);const parked=lastCar(b2,"state").car;
+  assert.equal(parked.driver,null);assert.deepEqual(parked.passengers,[b.id]);assert.equal(parked.z,14);assert.equal(parked.v,0);
+  const back=mkConn(next);await back.say({t:"hello",v:4,tok:a.tok});await carMsg(back,"sync");
+  assert.equal(lastCar(back,"sync").cars[0].driver,null);
+  await next.close(b2);const cold=new World(store),r=mkConn(cold);await r.say({t:"hello",v:4,tok:a.tok});await carMsg(r,"sync");
+  const old=lastCar(r,"sync").cars[0];assert.equal(old.z,14);assert.deepEqual(old.passengers,[]);assert.equal(old.hp,84);
+});
+test("parked collision impulses, destruction, stationary repair and ownership of remote summon/sale",async()=>{
+  const s=mkStore(),w=new World(s),[a,b]=await carClients(w,["차고주인","조수석"]);
+  const own={id:"own:"+a.id+":sedan",source:"owned",kind:"car",model:"sedan",x:1,z:1,yaw:0};
+  await carMsg(b,"summon",own.id,own);assert.equal(lastCar(b,"ack").ok,0);
+  await carMsg(a,"summon",own.id,own);await carMsg(b,"ride",own.id);assert.equal(lastCar(b,"ack").ok,1);
+  await carMsg(a,"pose",own.id,{x:1,z:1.1,yaw:0,v:18,hp:89});
+  const other={...roadCar,id:"p:1.0:4.0",z:4};
+  await carMsg(a,"hit",own.id,{other:other.id,otherVehicle:other});
+  const hit=lastCar(a,"impact");assert.ok(hit.vz<0&&hit.damage>0);assert.deepEqual(lastCar(b,"impact"),hit);
+  assert.equal(lastCar(b,"bump").id,other.id);
+  const cars=w.vehicles.room(a.st.ch).cars;
+  assert.ok(cars.get(own.id).hp<89);assert.ok(cars.get(other.id).hp<100&&cars.get(other.id).z>4);
+  const hp=cars.get(own.id).hp;adv(120);await carMsg(a,"hit",own.id,{other:other.id});assert.equal(cars.get(own.id).hp,hp);
+  await carMsg(a,"leave",own.id,{x:1,z:2,v:0,yaw:0,hp:0});
+  assert.equal(cars.get(own.id).hp,0);assert.equal(b.st.carId,null);assert.equal(a.st.carId,null);
+  await carMsg(a,"repair",own.id);assert.equal(cars.get(own.id).hp,100);
+  await a.say({t:"p",x:300,z:300});
+  adv(400);await carMsg(a,"summon",own.id,{x:310,z:301,yaw:2});assert.equal(cars.get(own.id).x,310);
+  await carMsg(a,"despawn",own.id);assert.equal(lastCar(a,"ack").ok,0);
+  await carMsg(a,"leave",own.id);await carMsg(b,"despawn",own.id);assert.equal(lastCar(b,"ack").ok,0);
+  adv(300);await carMsg(a,"despawn",own.id);assert.ok(!cars.has(own.id));assert.equal(lastCar(b,"gone").id,own.id);
+});
+
 let fail = 0;
 for (const [n, f] of tests) { try { await f(); console.log("ok   " + n); } catch (e) { fail++; console.log("FAIL " + n + "\n     " + (e.stack || e).split("\n").slice(0, 4).join("\n     ")); } }
 Date.now = realNow;

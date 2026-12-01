@@ -55,8 +55,8 @@ function staticChecks(){
 }
 
 /* ───────── 2. 브라우저 테스트 ───────── */
-// 로컬 서버가 따로 필요하거나(enrolltest, multitest) 그림만 찍는(*shots) 것은 뺀다
-const SKIP=/shots\.js$|^run\.js$|^sweep\.js$|^_|^enrolltest\.js$|^multitest\.js$/;
+// 로컬 서버가 따로 필요하거나(enrolltest, multitest, shared-carstest) 그림만 찍는(*shots) 것은 뺀다
+const SKIP=/shots\.js$|^run\.js$|^sweep\.js$|^_|^enrolltest\.js$|^multitest\.js$|^shared-carstest\.js$/;
 const QUICK=['boot.js','rpgtest.js','playtest.js','jobstest.js','exploretest.js','wildtest.js'];
 // 환경 변수가 있어야 도는 테스트: 없으면 건너뛴다(실패로 치지 않는다)
 const NEEDS={}; // glbtest.js는 GLB가 없으면 models/ 안의 GLB를 쓴다(BUG-019)

@@ -155,7 +155,7 @@ vis();API._vis=setInterval(vis,500);
 // 5-1 플레이어: HK "frame" (playerStep, movement.js 다음)
 const ST={blocked:0,slid:0,passedHole:0};let last=null;
 function stepPlayer(){const P=G.P;if(!P)return;
-  const skip=P.inside||P.riding||(window.Taxi&&Taxi.riding&&Taxi.riding())||(window.Vehicles&&Vehicles.driving&&Vehicles.driving());
+  const skip=P.inside||P.riding||(window.Taxi&&Taxi.riding&&Taxi.riding())||(window.Vehicles&&Vehicles.riding&&Vehicles.riding());
   if(skip||!last){last=[P.x,P.z];return;}
   const ax=last[0],az=last[1],bx=P.x,bz=P.z,mv=Math.hypot(bx-ax,bz-az);
   if(mv<1e-5)return;if(mv>40){last=[bx,bz];return;}// 순간이동

@@ -80,7 +80,7 @@ const emit=(ev,...a)=>{for(const f of listeners[ev]||[])try{f(...a);}catch(e){co
 let items=[],byId=new Map(),lastList=0;
 let trackedId=null,lastTrackT=0,lastTitle="";const arrived=new Set(),arriveShown=new Set(),alerted=new Set(),customs=new Map();
 let auto=null,path=null,lastAttempt=null,busPlan=null,busT=0;
-const driving=()=>!!window.Vehicles?.driving();
+const driving=()=>!!window.Vehicles?.riding();
 const inTaxi=()=>!!window.Taxi?.riding();
 const L=window.I18N?.L||((ko)=>ko);
 const noRoad=L("연결된 차도를 찾을 수 없어요","No connected road route");

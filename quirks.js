@@ -85,7 +85,7 @@ function unlock(id){const q=BY[id];if(!q||S.got[id])return false;G=window.__g||G
 /* ───────── 판정: 1초에 한 번 ───────── */
 const W0=()=>({tree:0,snow:0,dusk:0,init:false,now:0,lx:0,lz:0,active:0,still:0,trail:[],owl:0,rideT:-1,rideX:0,rideZ:0,rideFar:0,riding:false,inT:-1,inB:null,run:0,rain:0,fast:0,mealDay:-1,mealBase:0,qn:null,qok:null,em:null,climbBase:null,gateIn:null,gateT:[]});
 let W=W0();
-const veh=P=>!!P.riding||T(()=>Taxi.riding(),false)||T(()=>Vehicles.driving(),false)||T(()=>!!Move.scooterState().riding,false);
+const veh=P=>!!P.riding||T(()=>Taxi.riding(),false)||T(()=>Vehicles.riding(),false)||T(()=>!!Move.scooterState().riding,false);
 const busy=()=>{const c=$("card");return !!(c&&!c.hidden)||document.hidden||T(()=>G.speed===0,false)||!!document.querySelector("#fh-ov,#em-wheel,#core-ov,.cl-ov,#sg-ov");};
 const footReset=()=>{W.trail.length=0;W.run=0;W.climbBase=null;W.still=0;};
 function step(dt){G=window.__g;if(!G||!G.P)return;if(!T(()=>window.__rpg.started,true))return;
