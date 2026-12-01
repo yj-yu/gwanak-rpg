@@ -705,6 +705,19 @@ const ME={php:60,pmax:60};
 const pmaxOf=()=>40+stat("STA")*4+lv()*3;
 const now=()=>performance.now();
 const dist=m=>Math.hypot(G.P.x-m.x,G.P.z-m.z);
+// Player-initiated PvE should not pull a creature through a building or across
+// a different ground level. Keep scripted battle() available to story events.
+function canEncounter(m,limit){
+  const p=G.P;if(!m||m.st!=="idle"||p.inside||p.riding)return false;
+  const dx=m.x-p.x,dz=m.z-p.z,d=Math.hypot(dx,dz);
+  if(!Number.isFinite(d)||d>limit)return false;
+  const y0=gy(p.x,p.z),y1=gy(m.x,m.z);
+  if(!Number.isFinite(y0)||!Number.isFinite(y1)||Math.abs(y1-y0)>4)return false;
+  // Sample at most 1.25m apart, only for nearby candidates or explicit clicks.
+  const steps=Math.max(1,Math.ceil(d/1.25));
+  for(let i=1;i<=steps;i++){const t=i/steps;if(G.buildingAt(p.x+dx*t,p.z+dz*t,0))return false;}
+  return true;
+}
 function labelDraw(m){const g=m.lg,c=m.lc,w=m.w;g.clearRect(0,0,c.width,c.height);g.fillStyle="rgba(22,30,40,.82)";g.beginPath();if(g.roundRect)g.roundRect(4,4,312,84,14);else g.rect(4,4,312,84);g.fill();
   g.textBaseline="middle";g.textAlign="left";g.font=`bold 30px ${FONT}`;g.fillStyle=m.shiny?"#ffe680":"#f3ecd9";let nm=(m.shiny?"✨":"")+w.n;let fs=30;while(g.measureText(nm).width>200&&fs>18){fs-=2;g.font=`bold ${fs}px ${FONT}`;}g.fillText(nm,16,30);
   g.font=`20px ${FONT}`;g.textAlign="right";g.fillStyle=w.fairy?"#e3b5f0":w.tier===3?"#ffd23f":w.tier===2?"#9fd0ff":"#c9d3d8";g.fillText(tierOf(w)+(w.peace?"":" Lv "+m.flv),304,30);
@@ -1040,7 +1053,7 @@ function frame(rdt){if(!G||!T)return;const dt=Math.min(.1,Math.max(0,rdt||.016))
     const inB=!!BT&&BT.m===m;if(!inB&&gone){finish(m,"ran2");continue;}
     if(!inB&&m.st==="idle"&&!paused){const d=dist(m);
       // 다가가면(7m) 턴제 겨루기. 다른 몬스터와 겨루는 중이면 제자리에서 기다린다
-      if(d<=ENG&&!BT&&t-m.born>600&&calm())battle(m);
+      if(d<=ENG&&!BT&&t-m.born>600&&calm()&&canEncounter(m,ENG))battle(m);
       else if(!BT){m.wt=(m.wt||0)-dt;if(m.wt<=0){m.wt=2+rr()*3;const a=rr()*6.28,r=rr()*4;m.tx=m.hx+Math.sin(a)*r;m.tz=m.hz+Math.cos(a)*r;}
         const dx=(m.tx??m.x)-m.x,dz=(m.tz??m.z)-m.z,L=Math.hypot(dx,dz);if(L>.3){const s=Math.min(L,1.1*dt),nx=m.x+dx/L*s,nz=m.z+dz/L*s;if(!G.buildingAt(nx,nz,.8)){m.x=nx;m.z=nz;}m.yaw=Math.atan2(dx,dz);}
         if(t-m.born>(m.w.peace?110e3:80e3)||d>70)finish(m,"ran2");
@@ -1150,13 +1163,13 @@ addEventListener("keydown",e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   if(dexOpen()){if(e.key==="Escape"||e.key.toLowerCase()==="y"||e.key==="ㅛ"){closeDex();e.stopImmediatePropagation();e.preventDefault();}return;}
   const k=e.key.toLowerCase();
-  if((k==="e"||k==="ㄷ")&&!e.repeat){const m=mons.filter(m=>m.st==="idle"&&dist(m)<=12).sort((a,b)=>dist(a)-dist(b))[0];if(m&&calm()&&battle(m)){e.stopImmediatePropagation();e.preventDefault();return;}}
+  if((k==="e"||k==="ㄷ")&&!e.repeat&&calm()){const m=mons.filter(m=>canEncounter(m,12)).sort((a,b)=>dist(a)-dist(b))[0];if(m&&battle(m)){e.stopImmediatePropagation();e.preventDefault();return;}}
   if(e.repeat)return;
   if((k==="y"||e.key==="ㅛ")&&!(G.SM&&G.SM.on)&&!uiOpen())openDex();
 },true);
 // 몬스터를 누르면(45m 안) 그 자리에서 겨루기. 겨루는 중에 화면을 누르면 글을 넘긴다
 function onClick(e){if(BT){if(advance)advance();return;}if(!G.camera||!mons.length||!calm())return;try{const r=G.renderer.domElement.getBoundingClientRect();let best=null,bd=1e9;
-    for(const m of mons){if(m.st!=="idle"||dist(m)>PICK)continue;const v=foeHead(m).project(G.camera);if(v.z>=1)continue;const sx=(v.x+1)/2*r.width+r.left,sy=(1-v.y)/2*r.height+r.top,d=Math.hypot(e.clientX-sx,e.clientY-sy);
+    for(const m of mons){if(!canEncounter(m,PICK))continue;const v=foeHead(m).project(G.camera);if(v.z>=1||v.z<=-1)continue;const sx=(v.x+1)/2*r.width+r.left,sy=(1-v.y)/2*r.height+r.top,d=Math.hypot(e.clientX-sx,e.clientY-sy);
       if(d<Math.max(48,150/Math.max(1,dist(m)/8))&&d<bd){bd=d;best=m;}}
     if(best)battle(best);}catch(err){}}
 
@@ -1167,7 +1180,7 @@ function wire(){X=window.RPGX;G=window.__g;
   try{const sc=G.scene,ob=sc.onBeforeRender;sc.onBeforeRender=function(){if(ob)ob.apply(this,arguments);try{beforeRender();}catch(e){}};}catch(e){}
   try{G.renderer.domElement.addEventListener("click",onClick);}catch(e){}
   addBtn();addMenu();addEventListener("gwanak:combo",()=>{try{bars();}catch(e){}});
-  window.Wild=window.__wild={CLUE,here,trace,hab:{nearB,farB,nearPoi,nearArea,nearDorm},CATS,catOf,featured,migrate,SK,skills,SP,QUIP,GIFT,MODEL,buildFoe,WILD,BY,pickWild,openDex,closeDex,spawn,battle,act,close,chance,finish,roll,frame,searchHere,setLure,getLure,ptOf,milestones,save,addBtn,
+  window.Wild=window.__wild={CLUE,here,trace,hab:{nearB,farB,nearPoi,nearArea,nearDorm},CATS,catOf,featured,migrate,SK,skills,SP,QUIP,GIFT,MODEL,buildFoe,WILD,BY,pickWild,openDex,closeDex,spawn,battle,canEncounter,act,close,chance,finish,roll,frame,searchHere,setLure,getLure,ptOf,milestones,save,addBtn,
     get mons(){return mons;},get target(){return tgt;},get me(){return ME;},get S(){return S;},get B(){return BT;},get menu(){return menuLabels();},get text(){return BT?BT.log:"";},get fxCount(){return FX.length;},get why(){uiT=0;return [uiWhy(),G.speed,busy()];},
     force(id,opt){return spawn(BY[id]||pickWild(),Object.assign({near:true},opt));},
     set fast(v){fast=!!v;if(fast&&advance)advance();},get fast(){return fast;},set forceRoll(v){forceRoll=!!v;},set cooldown(ms){cd=performance.now()+ms;},get walk(){return walk;},set walk(v){walk=v;},
