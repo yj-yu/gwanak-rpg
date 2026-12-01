@@ -14,7 +14,7 @@ ok("monster-arena.js 문법 정상",(()=>{try{new Function(src);return true;}cat
 ok("가운뎃점(·) 없음",!src.includes("·"));
 ok("밤샘 소재 없음",!/밤샘|철야|새벽까지/.test(src));
 
-const cards=[],toasts=[],entries=[],buffs=[],signs=[],spots=[],dormGiven=[];
+const cards=[],toasts=[],entries=[],buffs=[],signs=[],spots=[],dormGiven=[],grants=[];
 let activeKeyFn=null,btnMap={},cardHidden=false;
 const fakeNode=(tag)=>({
   tagName:(tag||"div").toUpperCase(),className:"",id:"",textContent:"",innerHTML:"",dataset:{},style:{},children:[],hidden:false,
@@ -47,7 +47,7 @@ const PlayKit={
   G:()=>G,X:()=>null,day:()=>2,
   snd:()=>{},toast:m=>toasts.push(m),
   store:(name,f)=>({S:f(),save(){saved[name]=JSON.parse(JSON.stringify(this.S));}}),
-  cap:()=>{},grant:(_,__,o)=>({xp:o.xp||0,money:o.money||0,rep:o.rep||0}),gotTxt:r=>`+${r.money}원, +${r.xp} XP`,
+  cap:()=>{},grant:(_,__,o)=>{grants.push(o);return {xp:o.xp||0,money:o.money||0,rep:o.rep||0};},gotTxt:r=>`+${r.money}원, +${r.xp} XP`,
   card:(t,s,h)=>cards.push({t,s,h}),act(){},
   keys:fn=>{activeKeyFn=fn;return ()=>{if(activeKeyFn===fn)activeKeyFn=null;};},
   sign:(x,z,l)=>signs.push({x,z,l}),
@@ -117,6 +117,30 @@ beat("hydra_team");beat("stairs_301");
 ok("서로 다른 첫 세 보스의 직업 포인트 모두 저장",jdState.pts===4&&saved.jobdepth?.pts===4);
 beat("sugang_dragon");
 ok("네 번째 보스부터 직업 포인트 추가 지급 없음",MA.S().cleared.sugang_dragon===1&&jdState.pts===4&&saved.jobdepth?.pts===4);
+
+// The fictional trainer is optional and never changes rewarded trial progression.
+MA.openHub(null);
+ok("practice coach is available in the hub without adding a seventh trial",
+  /data-boss="practice_coach"/.test(cards.at(-1).h)&&MA.BOSSES.length===6);
+const beforePractice=JSON.stringify(MA.S()),beforePracticeSave=JSON.stringify(saved),
+  beforePracticeGrants=grants.length,beforePracticePoints=jdState.pts,beforePracticeDorm=dormGiven.length;
+thermosCups.push({id:"practice_tea",grade:"S"});
+MA.startBattle("practice_coach");
+ok("practice duel uses the fictional NPC and clearly states no rewards",
+  /훈련 조교/.test(cards.at(-1).t)&&/보상 없음/.test(cards.at(-1).s));
+ok("practice hides the consumable tea action",!cards.at(-1).h.includes('data-mv="tea"'));
+btnMap.tea.onclick();
+ok("even direct stale tea callback cannot consume an item in practice",thermosCups.length===1);
+for(let i=0;i<12&&activeKeyFn;i++){activeKeyFn?.({key:"3"});}
+ok("practice victory shows training result",/연습 대련 성공/.test(cards.at(-1).t));
+ok("practice victory does not alter arena records, saved data, rewards, mastery or keepsakes",
+  JSON.stringify(MA.S())===beforePractice&&JSON.stringify(saved)===beforePracticeSave&&
+  grants.length===beforePracticeGrants&&jdState.pts===beforePracticePoints&&dormGiven.length===beforePracticeDorm);
+MA.startBattle("practice_coach");
+const oldPractice=activeKeyFn;
+MA.openHub(null);oldPractice?.({key:"3"});
+ok("leaving practice does not alter records or revive duel",JSON.stringify(MA.S())===beforePractice&&/아레나/.test(cards.at(-1).t)&&activeKeyFn===null);
+thermosCups.length=0;
 
 // A rendered battle owns its controls only until the card is replaced.
 MA.startBattle("thesis_titan");
