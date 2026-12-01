@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import {SITES,blocked,move,nearest} from "../regions/yeongeon/layout.mjs";
+assert.equal(new Set(SITES.map(s=>s.id)).size,10);
+assert.equal(blocked(SITES,6,105),false);
+assert.equal(blocked(SITES,-52,-48),true);
+assert.equal(move(SITES,{x:-52,z:-34},0,-2).z,-34);
+assert.equal(move(SITES,{x:20,z:0},2,0).x,22);
+assert.equal(nearest(SITES,{x:6,z:105}).id,"shuttle");
+assert.equal(nearest(SITES,{x:22,z:-20}),null);
+assert.equal(blocked(SITES,88,0),true);
+console.log("Yeongeon layout: 8 assertions passed");
