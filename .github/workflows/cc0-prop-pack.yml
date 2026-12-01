@@ -1,0 +1,38 @@
+name: CC0 prop pack verification
+on:
+  pull_request:
+    paths:
+      - 'models/cc0/lib/bench_wood.glb'
+      - 'models/cc0/lib/bench_park.glb'
+      - 'models/cc0/lib/bike_rack.glb'
+      - 'models/cc0/lib/trash_bin.glb'
+      - 'tools/compact-street-props.cjs'
+      - 'tests/cc0-prop-pack-browser.js'
+      - '.github/workflows/cc0-prop-pack.yml'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ASSET_BASE: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/compact-street-props.cjs --check "$ASSET_BASE"
+      - run: npm install --no-save playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/run.js tests/cc0-prop-pack-browser.js /tmp/cc0-pack
+      - run: MOBILE_AB=1 node tests/run.js tests/cc0-prop-pack-browser.js /tmp/cc0-pack/mobile
+      - run: node tests/run.js tests/assetlibtest.js /tmp/cc0-pack
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cc0-prop-pack-screenshots
+          path: /tmp/cc0-pack
+          if-no-files-found: ignore
