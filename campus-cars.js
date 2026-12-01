@@ -88,7 +88,7 @@ function syncTraffic(hour){
   pendingTraffic=false;
   if(!t||t.o.name===desired)return;
   if(t.taken||t.skidding){pendingTraffic=true;return;}
-  const old=t.o,mesh=FleetModels.create(desired);mesh.name=desired;
+  const old=t.o,mesh=FleetModels.create(desired,undefined,true);mesh.name=desired;
   mesh.position.copy(old.position);mesh.quaternion.copy(old.quaternion);mesh.visible=old.visible;
   FleetModels.occupant(mesh,0,true);old.parent?.add(mesh);old.removeFromParent();
   t.o=mesh;traffic.delete(t);
@@ -153,7 +153,7 @@ function* placeSteps(parent,poses,shadow=true,far=420,root=new T.Group()){
     patches.push({mesh:im,x:center.x,z:center.z,far,radius,model,full:rest.geometry});
     register(items,()=>shown(im),i=>{
       const matrix=new T.Matrix4();im.getMatrixAt(i,matrix);
-      const mesh=FleetModels.create(model);
+      const mesh=FleetModels.create(model,undefined,true);
       im.setMatrixAt(i,zero);im.instanceMatrix.needsUpdate=true;
       return {mesh,restore(){
         mesh.removeFromParent();im.setMatrixAt(i,matrix);im.instanceMatrix.needsUpdate=true;

@@ -76,6 +76,7 @@ function paintCondition(mesh,hp){
     if(old.smoke){old.smoke.removeFromParent();old.smoke.dispose();}
     finishes.delete(mesh);
   }
+  FleetModels.batchDoorDamage(mesh,stage>0);
   if(!stage)return;
   // Deform a private copy in body coordinates so the bonnet, glass and lamps
   // stay together. Parked instances, dealership models and other players can share the originals.
@@ -245,7 +246,7 @@ function makeRover(){
 }
 let ghostMaterial;
 function makeMesh(id,ghost){
-  const mesh=id==="rover"?makeRover():FleetModels.create(modelId(id));
+  const mesh=id==="rover"?makeRover():FleetModels.create(modelId(id),undefined,!ghost);
   mesh.userData.vid=modelId(id);
   if(ghost){
     ghostMaterial ||=new THREE.MeshBasicMaterial({color:0x9bb8c4,transparent:true,opacity:.32,depthWrite:false});

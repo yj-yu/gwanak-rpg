@@ -465,7 +465,7 @@ function attach(G){
   const route=polyline(G.busPts);const traffic=[];
   const models=window.CampusCars.trafficModels();
   models.forEach((model,i)=>{
-    const o=FleetModels.create(model);
+    const o=FleetModels.create(model,undefined,true);
     o.name=model;
     if(model!=="cybercab")FleetModels.occupant(o,0,true);
     scene.add(o);

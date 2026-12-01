@@ -35,7 +35,7 @@ function plan(ax,az,bx,bz){if(!G)return {ok:false};const p=route(nearCarNode(ax,
 /* ───────── 택시 모형 ───────── */
 const L=(ko,en)=>window.I18N?.L(ko,en)??ko;
 let nextTaxi=Math.random()<.5?"sonata":"cybercab";
-function makeObj(model,body=FleetModels.create(model)){
+function makeObj(model,body=FleetModels.create(model,undefined,true)){
   const g=new THREE.Group();g.name="taxi";g.add(body);g.userData.body=body;
   FleetModels.occupant(body,0,model==="sonata");
   const name=model==="cybercab"?L("무인 사이버캡","Driverless Cybercab"):L("쏘나타 택시","Sonata taxi");

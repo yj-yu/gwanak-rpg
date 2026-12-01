@@ -8,11 +8,32 @@ const {chromium} = require("playwright");
     const page = await browser.newPage({viewport:{width:825,height:580}});
     const pageErrors = [];
     page.on("pageerror", e => pageErrors.push(e.message));
+    let releaseDoorBatch;
+    const batchGate=new Promise(resolve=>{releaseDoorBatch=resolve;});
+    await page.route("**/fleet-door-batch.js*",async route=>{await batchGate;await route.fallback();});
     await page.goto(process.argv[2] + "?role=student&server=off&gfx=low&tut=0", {waitUntil:"commit"});
     await page.waitForFunction(() => window.Vehicles?.CAT && window.__rpg?.started && !document.querySelector("#loading:not([hidden])"));
+    const early=await page.evaluateHandle(()=>{
+      const boarding=Vehicles.sharedModel({model:"ray",kind:"car"}),damaged=Vehicles.sharedModel({model:"sonata",kind:"car"});
+      FleetModels.door(boarding,0,.4);
+      Vehicles.paintCondition(damaged,25);
+      return {boarding,damaged};
+    });
+    releaseDoorBatch();
     // First dispatch has its own cold-load test. Exercise damage on the finished livery here.
     await page.evaluate(() => { FleetModels.create("ioniq5police"); });
-    await page.waitForFunction(() => !!window.FleetPoliceModel);
+    await page.waitForFunction(() => window.FleetPoliceModel &&
+      window.IdleMods?.done.includes("fleet-door-batch.js") && window.BuildQueue?.pending === 0,
+      null, {timeout:180000});
+    await early.evaluate(({boarding,damaged})=>{
+      const batch=boarding.getObjectByName("closed-doors"),panel=boarding.getObjectByName("door-0");
+      if(!batch||batch.visible||!panel.visible)throw Error("Late batching lost the open door");
+      FleetModels.door(boarding,0,0);
+      if(!batch.visible||panel.visible)throw Error("Late batching missed the closing door");
+      if(damaged.getObjectByName("closed-doors")?.visible)throw Error("Late batching hid collision damage");
+      Vehicles.paintCondition(damaged,100);
+      if(!damaged.getObjectByName("closed-doors")?.visible)throw Error("Repair of a preloaded vehicle lost its door batch");
+    });
     const rows = await page.evaluate(async () => {
       await FleetShuttle.ready;
       const g=__g,results=[];
@@ -38,12 +59,24 @@ const {chromium} = require("playwright");
           }
         }finally{Roads.vehH=y;}
         const body=m.getObjectByName("body"),base=body.geometry,material=body.material;
+        const closedDoors=m.getObjectByName("closed-doors"),sharedDoors=closedDoors?.geometry;
+        const panel=m.children.find(p=>/^(bus-)?door-/.test(p.name));
+        check(Boolean(closedDoors)===(id!=="pcx"&&id!=="ioniq5police"),id+" gameplay door batch installation");
+        if(closedDoors)check(closedDoors.visible&&!panel.visible,id+" closed doors before impact");
         for(const hp of [66,31,0]){
           Vehicles.paintCondition(m,hp);
+          if(closedDoors)check(!closedDoors.parent&&panel.visible&&closedDoors.geometry===sharedDoors,
+            id+" damage leaked into shared door geometry");
           check(body.geometry!==base&&other.getObjectByName("body").geometry===base,id+" shared damage geometry");
           check(body.geometry.boundingSphere&&Number.isFinite(body.geometry.boundingSphere.radius),id+" invalid damaged mesh");
         }
+        if(closedDoors)FleetModels.door(m,0,.5);
         Vehicles.paintCondition(m,100);
+        if(closedDoors){
+          check(closedDoors.parent===m&&!closedDoors.visible&&panel.visible,id+" repair closed an occupied doorway");
+          FleetModels.door(m,0,0);
+          check(closedDoors.visible&&!panel.visible&&closedDoors.geometry===sharedDoors,id+" shared doors after repair");
+        }
         check(body.geometry===base&&body.material===material&&!m.getObjectByName("vehicle-engine-smoke"),id+" repair did not restore the car");
         // Two people can use a single gate. When one animation finishes, the other still holds it open.
         const byDoor=new Map();

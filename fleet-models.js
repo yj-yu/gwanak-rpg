@@ -772,9 +772,26 @@ function template(id,finish){
   if(id!=="shuttle"&&id!=="cybertruck")paintNormals(root);
   cache.set(key,root);return root;
 }
-function create(id,finish){
-  const model=template(id,finish).clone(true);
+let prepareDoorBatch;
+const waitingDoors=[];
+function enableDoorBatches(prepare){
+  prepareDoorBatch=prepare;
+  return waitingDoors.splice(0);
+}
+function batchDoorDamage(root,damaged){
+  const r=localRigs.get(root);
+  if(!r?.restModel||r.damaged===damaged)return;
+  r.damaged=damaged;r.refreshDoors?.(r);
+}
+function create(id,finish,batchDoors=false){
+  const source=template(id,finish),model=source.clone(true);
   if(id===policeID&&!window.FleetPoliceModel)loadPolice(model);
+  // Police door decals move on their named parent and the patrol can upgrade in flight.
+  if(batchDoors&&id!==policeID&&id!=="pcx"){
+    const r=rig(model);r.restModel=source;
+    if(prepareDoorBatch)prepareDoorBatch(r);
+    else if(typeof WeakRef==="function")waitingDoors.push(new WeakRef(r));
+  }
   return model;
 }
 function parkedGeometry(id,finish){
@@ -816,8 +833,13 @@ function rig(root){
   let record=localRigs.get(root);if(record)return record;
   const model=root.userData.fleetId?root:root.getObjectByProperty?.("name",root.userData.model);
   if(!model||!specs[model.userData.fleetId]||!model.userData.seats)return null;
-  record={model,id:model.userData.fleetId,parts:new Map(model.children.map(o=>[o.name,o]))};
-  localRigs.set(root,record);return record;
+  record=localRigs.get(model);
+  if(!record){
+    record={model,id:model.userData.fleetId,parts:new Map(model.children.map(o=>[o.name,o]))};
+    localRigs.set(model,record);
+  }
+  if(root!==model)localRigs.set(root,record);
+  return record;
 }
 function doorIndex(id,index){
   if(id==="bongo"&&index===2)return 1;
@@ -837,14 +859,18 @@ const wingAxes={
 };
 function door(root,index,fraction){
   const r=rig(root);if(!r)return;const f=clamp(fraction);
-  if(r.id==="shuttle"){
-    const gate=index>=10?1:0;
-    for(const side of [-1,1]){
-      const p=r.parts.get("bus-door-"+gate+"-"+side);p.rotation.y=-side*f*1.33;
-    }
+  const bus=r.id==="shuttle",key=bus?Number(index>=10):doorIndex(r.id,index);
+  const p=bus?null:r.parts.get("door-"+key);
+  if(!bus&&!p)return;
+  if(r.restModel){
+    const open=r.openDoors||0,bit=1<<key;
+    r.openDoors=f?open|bit:open&~bit;
+    if(r.openDoors!==open)r.refreshDoors?.(r);
+  }
+  if(bus){
+    for(const side of [-1,1])r.parts.get("bus-door-"+key+"-"+side).rotation.y=-side*f*1.33;
     return;
   }
-  const p=r.parts.get("door-"+doorIndex(r.id,index));if(!p)return;
   const side=p.userData.side;
   if(p.userData.mode==="slide"){
     p.userData.rest??=p.position.toArray();p.position.x=p.userData.rest[0]+side*Math.min(1,f*5)*.077;
@@ -904,5 +930,5 @@ function occupant(root,index,visible){
   }
   if(m)m.visible=!!visible;
 }
-window.FleetModels={specs,create,parked,parkedGeometry,door,doorKey,roof,thrust,occupant,seat,entry};
+window.FleetModels={specs,create,parked,parkedGeometry,enableDoorBatches,batchDoorDamage,door,doorKey,roof,thrust,occupant,seat,entry};
 })();
