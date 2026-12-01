@@ -9109,7 +9109,10 @@ I18N.add({
 "기자증 번호":"Press ID",
 "수행증":"Practitioner Card",
 "관악당 기자증":"Gwanak Press Card",
-"다람쥐 도토리표":"Squirrel Acorn Tag"
+"다람쥐 도토리표":"Squirrel Acorn Tag",
+"☁️ 서버 세이브를 로컬에 저장했어요 (불러오기에서 이어할 수 있어요)":"☁️ Your cloud save is on this device. Choose Load to continue.",
+"초저사양":"Ultra Low",
+"지금 {s}{s}{s}. 초저사양: 메모리·GPU 부담 최소화(구형 기기 안정). 낮음: 빠른 프레임. 보통: 부드러운 그림자. 높음: 빛 번짐·색보정·풀.":"Current setting: {s}{s}{s}. Ultra Low uses less memory and GPU power for older devices. Low favors frame rate. Medium adds soft shadows. High adds bloom, color grading and grass."
 });
 
 
