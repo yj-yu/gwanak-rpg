@@ -68,8 +68,11 @@ jobs:
         if: steps.osm.outputs.updated == 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
-          blender --background --python tools/blender/yeongeon_landmarks.py
+          sudo apt-get install -y blender python3-numpy
+          # Use the distro Python libraries for the distro Blender binary.
+          env -u PYTHONHOME -u PYTHONPATH -u LD_LIBRARY_PATH PATH=/usr/bin:/bin \
+            /usr/bin/blender --background --python-exit-code 1 \
+            --python-expr "import numpy" --python tools/blender/yeongeon_landmarks.py
           test -s models/yeongeon/daehan-clocktower.glb
       - name: Collect Mapillary photo candidates
         if: steps.osm.outputs.updated == 'true' && env.HAS_MAPILLARY == 'true'
