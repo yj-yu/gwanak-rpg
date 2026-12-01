@@ -533,7 +533,8 @@ function freeRect(){const now=performance.now();if(frC&&now-frT<500)return frC;f
   const vis=e=>e&&!e.hidden&&getComputedStyle(e).display!=="none"&&!document.body.classList.contains("ui-clean");
   const hud=$("hud");if(vis(hud)){const q=hud.getBoundingClientRect();if(q.width<W/2)l=Math.max(l,q.right);else t=Math.max(t,q.bottom);}
   for(const e of [$("side"),T]){if(!vis(e))continue;const q=e.getBoundingClientRect();if(!q.width)continue;if(q.width<W/2&&q.left>W/2)r=Math.min(r,q.left);else if(q.top>H/2)b=Math.min(b,q.top);else if(q.width<W/2)t=Math.max(t,Math.min(q.bottom,H/2));}
-  if(r-l<200){l=0;r=W;}if(b-t<200){t=0;b=H;}frC=[l,t,r,b];return frC;}
+  if(document.body.classList.contains("phone")){t=Math.max(t,116);b=Math.min(b,H-270);}
+  if(r-l<200){l=0;r=W;}if(b-t<120){t=0;b=H;}frC=[l,t,r,b];return frC;}
 function drawPin(){const it=displayTarget(current());const P=G.P;
   if(!it||it.noArrive||!S.edge||(G.SM&&G.SM.on)||(it.b&&P.inside===it.b)||!$("card").hidden&&P.inside){pin.hidden=true;return;}
   const cam=G.camera;tmpV.set(it.x,it.top+3.2,it.z).project(cam);const W=innerWidth,H=innerHeight;

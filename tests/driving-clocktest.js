@@ -177,14 +177,16 @@ const {chromium}=require("playwright");
     await page.waitForFunction(()=>Vehicles.state().source==="parked"&&Vehicles.driving());
     const touch=await page.context().newCDPSession(page);
     const stick=await page.locator("#joy").boundingBox();
-    const gas={id:1,x:stick.x+stick.width/2,y:stick.y+stick.height*.16};
-    const button=await page.locator("#vh-brake").boundingBox();
+    const thumb={id:1,x:stick.x+stick.width/2,y:stick.y+stick.height/2};
+    const gas={...thumb,y:stick.y+stick.height*.10};
+    await page.locator("#mob-brake").waitFor({state:"visible"});
+    const button=await page.locator("#mob-brake").boundingBox();
     const pedal={id:2,x:button.x+button.width/2,y:button.y+button.height/2};
     try{
-      await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[gas]});
+      await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[thumb]});
+      await touch.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[gas]});
       await page.waitForFunction(()=>Vehicles.state().v>2,null,{timeout:7000});
-      await touch.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
-      await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[pedal]});
+      await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[gas,pedal]});
       await page.waitForFunction(()=>Math.abs(Vehicles.state().v)<.45,null,{timeout:5000});
     }finally{await touch.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});}
     assert.ok(await page.evaluate(()=>Vehicles.driving()),"Mobile handbrake must not exit the car");

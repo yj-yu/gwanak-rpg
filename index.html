@@ -1099,12 +1099,24 @@ function setSpeed(s){if(window.__mclock&&s!==window.__mclock.speed)return;/* 함
   const sec=TSCALE/lastSpeed;$("spNote").textContent=s===0?"일시정지 중.":`게임 1분 = 실제 ${sec>=1?sec:sec.toFixed(sec<0.1?3:2).replace(/0+$/,"")}초.`;}
 function stepSpeed(d){if(window.__mclock&&window.__mclock.boost){window.__mclock.boost(d);return;}const i=SPEEDS.indexOf(lastSpeed);setSpeed(SPEEDS[clamp((i<0?2:i)+d,0,SPEEDS.length-1)]);toast("게임 속도 "+spLabel(speed));}
 $("sp0").onclick=()=>setSpeed(speed===0?lastSpeed:0);$("spv").onclick=()=>{if(window.__mclock&&window.__mclock.boost){window.__mclock.boost(0);return;}setSpeed(1);};$("spDn").onclick=()=>stepSpeed(-1);$("spUp").onclick=()=>stepSpeed(1);
-const joy={on:false,x:0,y:0,id:null};let runToggle=false;
-{const J=$("joy"),K=$("knob");const set=(e)=>{const r=J.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);const L=Math.hypot(dx,dy);if(L>1){dx/=L;dy/=L;}
-    joy.x=Math.abs(dx)<0.12?0:dx;joy.y=Math.abs(dy)<0.12?0:dy;K.style.transform=`translate(${dx*36}px,${dy*36}px)`;};
-  J.addEventListener("pointerdown",e=>{joy.on=true;joy.id=e.pointerId;try{J.setPointerCapture(e.pointerId);}catch(_){}P.mt=null;set(e);e.preventDefault();});
+const joy={on:false,x:0,y:0,id:null,ox:0,oy:0,rx:0,ry:0};let runToggle=false,mobMoveT=0;
+{const J=$("joy"),K=$("knob");
+  const set=(e)=>{const r=J.getBoundingClientRect(),R=Math.max(36,r.width/2);
+    let dx=(e.clientX-joy.ox)/R,dy=(e.clientY-joy.oy)/R;const L=Math.hypot(dx,dy);
+    if(L>1){dx/=L;dy/=L;}
+    const mag=L<=0.10?0:Math.pow(Math.min(1,(L-0.10)/0.90),1.35);
+    const ux=L>1e-4?dx/Math.max(L,1e-4):0,uy=L>1e-4?dy/Math.max(L,1e-4):0;
+    joy.x=ux*mag;joy.y=uy*mag;K.style.transform=`translate(${(dx*38).toFixed(1)}px,${(dy*38).toFixed(1)}px)`;};
+  J.addEventListener("pointerdown",e=>{const r=J.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+    const ox=clamp(e.clientX-cx,-28,28),oy=clamp(e.clientY-cy,-28,28);
+    joy.on=true;joy.id=e.pointerId;joy.ox=cx+ox;joy.oy=cy+oy;joy.rx=ox;joy.ry=oy;
+    J.style.transform=`translate(${ox.toFixed(1)}px,${oy.toFixed(1)}px)`;
+    clearTimeout(mobMoveT);document.body.classList.add("mob-moving");
+    try{J.setPointerCapture(e.pointerId);}catch(_){}P.mt=null;set(e);e.preventDefault();});
   J.addEventListener("pointermove",e=>{if(joy.on&&e.pointerId===joy.id)set(e);});
-  const end=e=>{if(e.pointerId!==joy.id)return;joy.on=false;joy.x=joy.y=0;K.style.transform="";};J.addEventListener("pointerup",end);J.addEventListener("pointercancel",end);}
+  const end=e=>{if(e.pointerId!==joy.id)return;joy.on=false;joy.x=joy.y=0;K.style.transform="";J.style.transform="";
+    clearTimeout(mobMoveT);mobMoveT=setTimeout(()=>document.body.classList.remove("mob-moving"),750);};
+  J.addEventListener("pointerup",end);J.addEventListener("pointercancel",end);}
 $("runBtn").onclick=()=>{runToggle=!runToggle;$("runBtn").classList.toggle("on",runToggle);};
 function enableTouch(){if(document.body.classList.contains("touch"))return;document.body.classList.add("touch");$("runBtn").hidden=false;}
 if(matchMedia("(pointer: coarse)").matches||navigator.maxTouchPoints>0)enableTouch();
@@ -1357,7 +1369,7 @@ function flushHud(){
   if(vehicleAction){
     hint="<kbd>E</kbd> "+esc(vehicleAction);
     if(he.dataset.passenger==="1")hint+=" <kbd>Shift+E</kbd> "+esc(window.Vehicles.seatLabel);
-    if(window.Vehicles.driving())hint+=drivingKeysHint;
+    if(window.Vehicles.driving()&&!document.body.classList.contains("phone"))hint+=drivingKeysHint;
   }
   if(he.dataset.vehicleAction!==vehicleAction)he.dataset.vehicleAction=vehicleAction;
   const showH=!!(hint&&($("card").hidden||P.inside)&&!(P.inside&&!$("card").hidden));

@@ -751,8 +751,8 @@ function drive(rdt){const P=G.P,s=D.spec;
   const sp=G.speed||0;let dt=sp>0?rdt:0;
   if(R.on&&R.phase==="count")dt=0;
   // 입력
-  let th=0,st=0;if(KS.w||KS.arrowup)th+=1;if(KS.s||KS.arrowdown)th-=1;if(KS.a||KS.arrowleft)st-=1;if(KS.d||KS.arrowright)st+=1;const hb=!!(KS[" "]||KS.touchBrake);
-  if(G.joy&&G.joy.on){th+=clamp(-G.joy.y*1.4,-1,1);st+=clamp(G.joy.x*1.3,-1,1);}th=clamp(th,-1,1);st=clamp(st,-1,1);
+  let th=0,st=0;if(KS.w||KS.arrowup)th+=1;if(KS.s||KS.arrowdown)th-=1;if(KS.a||KS.arrowleft)st-=1;if(KS.d||KS.arrowright)st+=1;const hb=!!KS[" "]||!!window.__mobBrake;
+  if(G.joy&&G.joy.on){const jy=-G.joy.y,jx=G.joy.x;th+=clamp(Math.sign(jy)*Math.pow(Math.abs(jy),1.08)*1.2,-1,1);st+=clamp(Math.sign(jx)*Math.pow(Math.abs(jx),1.18)*1.2,-1,1);}th=clamp(th,-1,1);st=clamp(st,-1,1);
   if(D.stallT>0){D.stallT-=dt;th=Math.min(th,0);}
   if(D.id==="sadalla"&&dt>0&&Math.abs(D.v)>2){D.nextStall-=dt;if(D.nextStall<=0){D.nextStall=(R.on?22:35)+Math.random()*40;D.stallT=1.6+Math.random()*0.8;
       toast(pk(["🛵 푸드득… 시동 꺼짐! 발로 툭 차서 다시 건다","🛵 사딸라의 한계… 잠깐 숨 고르는 중","🛵 퐁! 연기 한 번 뿜고 다시 출발","🛵 털털털… 엔진이 잠깐 낮잠을 잔대요"]));}}
@@ -944,9 +944,10 @@ function pickHaggle(o){const H=U.H;
 
 /* ───────── 메뉴(가상 상점, 차고, 레이싱) ───────── */
 function daysFor(price){return Math.max(1,Math.round(price/DAILY_SAVE));}
-function open(){if(!G)return;const P=G.P,o=owned();const row=(id)=>{const s=CAT[id],ow=S.own[id];const sp=`최고 ${Math.round(s.vRace*KMH)}km/h(레이싱), 가속 ${s.acc}, 유지비 하루 ${won(s.upkeep)}`;
-    return ow?`<div style="border:1px solid #ffffff30;border-radius:9px;padding:6px 8px;margin:4px 0"><b>${s.icon} ${E(s.name)}</b>${D.on&&D.id===id?", 🟢 타는 중":PARK&&PARK.id===id?", 🅿️ 주차 중":""}<br><small class="note">${L("내구도","Condition")} ${condition(ow)}%, ${sp}, ${(ow.km||0).toFixed(1)}km 주행, 지금 팔면 ${won(resale(id))}</small><br>
-      ${condition(ow)<100?`<button type="button" data-v="repair:${id}">${L("수리","Repair")}</button> `:""}<button type="button" data-v="ride:${id}" ${condition(ow)===0?"disabled":""}>타기 (V)</button> ${ow.rent?`<button type="button" data-v="back:${id}">${L("반납하기","Return")}</button> <small class="note">🔑 ${L("빌린 탈것, 게임 {#}분 남음","Rental, {#} game min left",rentLeft(id))}</small>`:`<button type="button" data-v="sell:${id}">팔기</button>`}</div>`
+function open(){if(!G)return;const P=G.P,o=owned();const row=(id)=>{const s=CAT[id],ow=S.own[id];
+    const hp=condition(rides()?.get(ownKey(id))||ow);const sp=`최고 ${Math.round(s.vRace*KMH)}km/h(레이싱), 가속 ${s.acc}, 유지비 하루 ${won(s.upkeep)}`;
+    return ow?`<div style="border:1px solid #ffffff30;border-radius:9px;padding:6px 8px;margin:4px 0"><b>${s.icon} ${E(s.name)}</b>${D.on&&D.id===id?", 🟢 타는 중":PARK&&PARK.id===id?", 🅿️ 주차 중":""}<br><small class="note">${L("내구도","Condition")} ${hp}%, ${sp}, ${(ow.km||0).toFixed(1)}km 주행, 지금 팔면 ${won(resale(id))}</small><br>
+      ${hp<100?`<button type="button" data-v="repair:${id}">${L("수리","Repair")}</button> `:""}<button type="button" data-v="ride:${id}" ${hp===0?"disabled":""}>타기 (V)</button> ${ow.rent?`<button type="button" data-v="back:${id}">${L("반납하기","Return")}</button> <small class="note">🔑 ${L("빌린 탈것, 게임 {#}분 남음","Rental, {#} game min left",rentLeft(id))}</small>`:`<button type="button" data-v="sell:${id}">팔기</button>`}</div>`
      :`<div style="border:1px solid #ffffff20;border-radius:9px;padding:6px 8px;margin:4px 0"><b>${s.icon} ${E(s.name)}</b> — <b>${won(s.price)}</b> <small class="note">(정상 플레이 약 ${daysFor(s.price)}일치 저축${window.Gigs?`, 알바를 성실히 하면 약 ${Gigs.est(s.price).gig}일`:""})</small><br><small class="note">${E(s.desc)}<br>${sp}</small><br>
       <button type="button" data-v="buy:${id}" ${P.pay>=s.price||isPres()?"":"disabled"}>${P.pay>=s.price||isPres()?"사기":"돈이 모자라요"}</button>${s.rent?` <button type="button" data-v="rent:${id}" ${(P.pay>=s.rent||isPres())&&!rentId()?"":"disabled"}>${L("🔑 2시간 빌리기 {s}원","🔑 Rent 2 h ₩{s}",num(s.rent))}</button>`:""}</div>`;};
   const mine=Object.keys(CAT).filter(k=>S.own[k]),shop=ORDER.filter(k=>!S.own[k]);
@@ -976,8 +977,6 @@ function css(){if($("vh-css"))return;const s=document.createElement("style");s.i
 #vh-hud{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--hud-bar-h,62px) + 64px + env(safe-area-inset-bottom,0px));z-index:5;display:flex;gap:8px;align-items:center;padding:6px 12px;font-size:13px;box-shadow:0 6px 20px #0007;border:1px solid #9fd0e880;max-width:94vw;flex-wrap:wrap;justify-content:center}
 #vh-hud b{color:#9fd0e8;font-variant-numeric:tabular-nums}#vh-hud .spd{font-size:20px;font-weight:700;color:#f3ecd9;min-width:64px;text-align:right;font-variant-numeric:tabular-nums}#vh-hud button{font-size:12.5px;padding:4px 9px}
 #vh-hud .race{color:#f0b33a}body.phone #vh-hud [data-h="off"]{display:none}
-#vh-brake{display:none;position:fixed;z-index:8;right:calc(108px + env(safe-area-inset-right,0px));bottom:calc(var(--hud-bar-h,62px) + 22px + env(safe-area-inset-bottom,0px));min-width:60px;height:48px;border-radius:16px;border:2px solid var(--amber);background:#17222ce8;color:var(--ink);font-weight:700;touch-action:none;user-select:none}
-body.touch:not(.ph-sheet):not(.smash) #vh-hud:not([hidden]):not(.passenger) + #vh-brake{display:block}#vh-brake:active{background:var(--amber);color:#17222c}
 #vh-passenger{display:none;position:fixed;z-index:8;right:calc(108px + env(safe-area-inset-right,0px));bottom:calc(var(--hud-bar-h,62px) + 22px + env(safe-area-inset-bottom,0px));min-height:48px;padding:0 12px;border-radius:16px}
 body.touch:not(.ph-sheet):not(.smash):has(#hint[data-passenger="1"]:not([hidden])) #vh-passenger{display:block}
 #vh-btn{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(306px + env(safe-area-inset-bottom,0px));display:none;width:48px;height:48px;border-radius:50%;font-size:22px;padding:0;background:#1b2733b3;border:1px solid #9fd0e899;z-index:3;box-shadow:0 4px 12px #0005}
@@ -1004,18 +1003,9 @@ function actionLabel(){
   if(!car)return "";
   return car.driver||(!rides()?.get(car.id)&&car.source==="traffic")?takeAction:enterAction;
 }
-function hud(){let el=$("vh-hud");if(!D.on&&!R.on){KS.touchBrake=false;if(el)el.hidden=true;return;}css();
+function hud(){let el=$("vh-hud");if(!D.on&&!R.on){if(el)el.hidden=true;return;}css();
   if(!el){el=document.createElement("div");el.id="vh-hud";el.className="panel";
-    const brake=document.createElement("button");brake.type="button";brake.id="vh-brake";brake.textContent=L("제동","Brake");
-    let brakePointer=null;
-    brake.onpointerdown=e=>{
-      if(e.button!==0||brakePointer!==null)return;
-      brakePointer=e.pointerId;KS.touchBrake=true;brake.setPointerCapture(e.pointerId);e.preventDefault();
-    };
-    brake.onpointerup=brake.onpointercancel=brake.onlostpointercapture=e=>{
-      if(e.pointerId===brakePointer){brakePointer=null;KS.touchBrake=false;}
-    };
-    document.body.append(el,brake);el.addEventListener("click",e=>{const a=e.target.closest("[data-h]");if(!a)return;const k=a.dataset.h;if(k==="off")dismount();else if(k==="stop")stopRace();else if(k==="menu")open();else if(k==="race")openRace();});}
+    document.body.append(el);el.addEventListener("click",e=>{const a=e.target.closest("[data-h]");if(!a)return;const k=a.dataset.h;if(k==="off")dismount();else if(k==="stop")stopRace();else if(k==="menu")open();else if(k==="race")openRace();});}
   el.classList.toggle("passenger",D.role==="passenger");
   const s=D.spec||CAT.scooter;let h=`<span>${s.icon} ${E(s.name)}</span><span class="spd">${Math.round(Math.abs(D.v)*KMH)}<small style="font-size:11px"> km/h</small></span>`;
   if(D.shared?.passengers?.length){
@@ -1062,7 +1052,7 @@ function regSave(){const RS=window.RPGSave;if(!RS||!RS.register){setTimeout(regS
 
 /* ───────── 훅: 프레임, 힌트, 그리기 ───────── */
 const MINE={frame(rdt){if(!G)return;try{if(G.speed>0){stepBounce(rdt);moveSkids(rdt);}window.VehicleEntry?.step(rdt);if(D.on){if(D.role==="passenger")followPassenger();else if(!window.VehicleEntry?.boarding(G.P.obj))drive(rdt);}if(R.on)raceTick(rdt);else{hudAcc+=rdt;if(hudAcc>0.25){hudAcc=0;hud();}}}catch(e){console.warn("Vehicles frame",e);}},
-  hint(h){if(R.on)return `🏁 ${R.c.name}, <kbd>W</kbd>/<kbd>S</kbd> 가속, 브레이크, <kbd>A</kbd>/<kbd>D</kbd> 조향, <kbd>Esc</kbd> 포기`;
+  hint(h){if(R.on&&document.body.classList.contains("phone"))return undefined;if(R.on)return `🏁 ${R.c.name}, <kbd>W</kbd>/<kbd>S</kbd> 가속, 브레이크, <kbd>A</kbd>/<kbd>D</kbd> 조향, <kbd>Esc</kbd> 포기`;
     if(PARK&&G&&Math.hypot(PARK.x-G.P.x,PARK.z-G.P.z)<8&&!G.P.inside)return h||`${CAT[PARK.id].icon} 내 탈것, <kbd>V</kbd>로 타기`;return undefined;}};
 const prevD=Object.getOwnPropertyDescriptor(window,"RPG");let baseVal=window.RPG||{};
 const getBase=()=>prevD&&prevD.get?prevD.get():baseVal;

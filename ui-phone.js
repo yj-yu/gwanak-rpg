@@ -19,7 +19,7 @@ if(window.PhoneUI)return;
 const $=id=>document.getElementById(id);
 const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const B=()=>document.body;
-const mq=matchMedia("(max-width:760px),(max-height:500px) and (pointer:coarse)");
+const mq=matchMedia("(max-width:768px),(max-height:500px) and (pointer:coarse)");
 const coarse=matchMedia("(pointer:coarse)");
 const isOn=()=>!!B()&&B().classList.contains("phone");
 const isLand=()=>innerWidth>innerHeight;
@@ -31,12 +31,12 @@ const L=(ko,en)=>{try{return window.I18N&&I18N.L?I18N.L(ko,en):ko;}catch(_){retu
 const CSS=`
 body.phone{--hud-suggest-bottom:calc(var(--ph-cb) + 196px + env(safe-area-inset-bottom,0px));--ph-sl:max(8px,env(safe-area-inset-left,0px));--ph-sr:max(8px,env(safe-area-inset-right,0px));--ph-st:env(safe-area-inset-top,0px);--ph-sb:env(safe-area-inset-bottom,0px);--ph-cb:calc(var(--hud-bar-h) + 18px);--ph-joyw:124px}
 body.phone.ph-land{--ph-cb:12px}
-body.phone button,body.phone #joy,body.phone .hx-r{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-body.phone #hx-bar,body.phone #hx-move,body.phone #hx-main,body.phone #ph-chatbtn,body.phone #joy{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-/* 조이스틱: 손가락 닿는 범위를 넓히고(둘레 22px), 조이스틱과 버튼 구역은 떨어뜨린다 */
-html body.phone.touch #joy{left:calc(var(--ph-sl) + 10px);bottom:calc(var(--ph-cb) + var(--ph-sb));z-index:6}
-body.phone #joy::before{content:"";position:absolute;inset:-22px;border-radius:50%}
-body.phone #joy::after{content:"";position:absolute;inset:-1px;border-radius:50%;box-shadow:inset 0 0 0 2px #ffffff18;pointer-events:none}
+body.phone button,body.phone #joy,body.phone .hx-r,body.phone #mob-brake{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body.phone #hx-bar,body.phone #hx-move,body.phone #hx-main,body.phone #mob-brake,body.phone #ph-chatbtn,body.phone #joy{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* 조이스틱: 넉넉한 터치 판정 영역 + 동적 플로팅 중심 */
+html body.phone.touch #joy{left:calc(var(--ph-sl) + 12px);bottom:calc(var(--ph-cb) + var(--ph-sb));z-index:6;transition:transform .08s ease-out}
+body.phone #joy::before{content:"";position:absolute;inset:-34px -38px -22px -22px;border-radius:50%}
+body.phone #joy::after{content:"";position:absolute;inset:-1px;border-radius:50%;box-shadow:inset 0 0 0 2px #ffffff26;pointer-events:none}
 html body.phone #hx-main{bottom:calc(var(--ph-cb) + var(--ph-sb))}
 /* 손가락 크기: 44px */
 /* 상태판, 미니맵 등은 ui-polish.js가 zoom(--ui-scale)을 걸므로 화면에서 44px이 되게 나눠 준다 */
@@ -167,6 +167,29 @@ html body.phone #net-box{left:var(--ph-sl);right:auto;width:min(280px,calc(100vw
 /* 길게 누르기 말풍선 */
 #ph-tip{position:fixed;z-index:80;pointer-events:none;background:#17222cf5;color:var(--ink,#f3ecd9);border:1px solid var(--amber,#f0b33a);border-radius:10px;padding:6px 10px;font:600 13px/1.3 var(--body,system-ui);box-shadow:0 6px 18px #000a;max-width:min(260px,80vw);white-space:normal}
 body.ui-clean #ph-chatbtn,body.ui-clean #ph-chatpv,body.smash #ph-chatbtn,body.smash #ph-chatpv,body.tour-photo #ph-chatbtn{display:none!important}
+/* ───── 모바일 중앙 시야(~70%) & 조종 영역 절대 비침범 + 상단 슬림 1줄 + 주행/이동 중 HUD 자동 축소 ───── */
+html body.phone #vh-hud{position:fixed!important;top:calc(52px + var(--ph-st))!important;bottom:auto!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;max-width:calc(100vw - 16px)!important;padding:3px 10px!important;font-size:12px!important;line-height:1.3!important;gap:6px!important;flex-wrap:nowrap!important;white-space:nowrap!important;border-radius:999px!important;pointer-events:none!important;z-index:9!important;box-shadow:0 3px 12px #0006!important}
+html body.phone #vh-hud .spd{font-size:13.5px!important;min-width:0!important}
+html body.phone #vh-hud [data-h="off"],html body.phone #vh-hud [data-h="race"]{display:none!important}
+html body.phone #vh-hud [data-h="stop"]{pointer-events:auto!important;padding:2px 8px!important;font-size:11px!important}
+html body.phone #toasts,html body.phone #nt-stack,html body.phone #nt-banner{pointer-events:none!important}
+html body.phone #toasts{top:calc(8px + var(--ph-st))!important;max-width:calc(100vw - 140px)!important}
+html body.phone #toasts .toast{font-size:12px!important;padding:4px 10px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;max-width:calc(100vw - 140px)!important}
+/* 치트 ON 배지: 좌하단 메뉴 탭(#hx-bar)을 가리지 않도록 상단 좌측 상태판 바로 아래로 이동 */
+html body.phone #cheat-badge{top:calc(52px + var(--ph-st))!important;left:calc(var(--ph-sl) + 2px)!important;bottom:auto!important;right:auto!important;font-size:10px!important;padding:1px 6px!important;z-index:9!important;pointer-events:none!important}
+/* 모바일 세로: 중앙/우하단을 어지럽히는 떠다니는 -/× 미니 패널·중복 일정 바·건의함 겹침 제거 */
+html body.phone:not(.ph-land) #hx-now,html body.phone:not(.ph-land) #coChip,html body.phone:not(.ph-land) #exDet,html body.phone:not(.ph-land) .pn.pn-min:not(#qn-tracker):not(#pn-mini){display:none!important}
+html body.phone #hx-sug{top:calc(198px + var(--ph-st))!important;right:calc(var(--ph-sr) + 2px)!important;bottom:auto!important;left:auto!important;z-index:7!important}
+html body.phone #hx-ctx{top:calc(84px + var(--ph-st))!important;bottom:auto!important;left:50%!important;transform:translateX(-50%)!important;max-width:calc(100vw - 32px)!important;font-size:11.5px!important;padding:4px 10px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;pointer-events:none!important}
+/* 주행 중 HUD 자동 축소: 상단 슬림 계기판 + 좌하단 조이스틱 + 우하단 내리기/브레이크만 유지 */
+html body.phone.mob-driving #hx-ctx,html body.phone.mob-driving #hx-now,html body.phone.mob-driving #hx-sug,html body.phone.mob-driving #vh-btn,html body.phone.mob-driving #bk-btn,html body.phone.mob-driving #sk-bar,html body.phone.mob-driving #hx-move,html body.phone.mob-driving #coChip,html body.phone.mob-driving #exDet,html body.phone.mob-driving #qn-tracker,html body.phone.mob-driving #ph-chatpv,html body.phone.mob-driving #net-box,html body.phone.mob-driving #hint,html body.phone.mob-driving .pn.pn-min{display:none!important}
+/* 이동 중(조이스틱 조작 중) 불필요한 플로팅 패널 자동 축소 */
+html body.phone.mob-moving #hx-ctx,html body.phone.mob-moving #hx-now,html body.phone.mob-moving #hx-sug,html body.phone.mob-moving #coChip,html body.phone.mob-moving #exDet,html body.phone.mob-moving #hint,html body.phone.mob-moving .pn.pn-min:not(#pn-mini){opacity:0!important;pointer-events:none!important}
+/* 우하단 엄지 브레이크/핸드브레이크 버튼 (운전 중만 표시) */
+#mob-brake{display:none}
+html body.touch.mob-driving #mob-brake{display:grid;position:fixed;z-index:8;right:calc(var(--ph-sr,8px) + 104px);bottom:calc(var(--ph-cb,var(--hud-bar-h,62px)) + var(--ph-sb,0px) + 4px);width:66px;height:66px;border-radius:50%;place-items:center;padding:4px;background:#2a181ae8;border:2px solid #e06c65;color:#ffdcd9;font:700 12px/1.15 var(--body,system-ui);text-align:center;box-shadow:0 6px 18px #0008;cursor:pointer}
+html body.touch.mob-driving #mob-brake.on{background:#e06c65;color:#1b2733;transform:scale(.94)}
+body.phone.ph-sheet #mob-brake,body.smash #mob-brake,body.ui-clean #mob-brake{display:none!important}
 `;
 function css(){if($("ph-css"))return;const s=document.createElement("style");s.id="ph-css";s.textContent=CSS;document.head.appendChild(s);}
 
@@ -209,10 +232,18 @@ function sheetState(){let open=false,full=false;
   if(B().classList.contains("ph-chat-open"))open=true;
   return {open,full};}
 
-/* ───────── 가운데 기둥: 우선순위대로 아래부터 쌓기 ───────── */
-const STACK=["sk-bar","hx-ctx","core-pill","qn-auto","tx-hud","vh-hud","tour-seg","tour-tr","coChip","exDet","hx-now"];
+/* ───────── 가운데 기둥: 중앙 시야 비침범 (필수 상황 바만 최소 배치) ───────── */
+const STACK=["sk-bar","core-pill","qn-auto","tx-hud","tour-seg","tour-tr"];
 const PROPS=["left","right","top","bottom","transform","max-width","width"];
 const stackCache=new Map();
+let brakeBtn=null;
+function ensureBrake(){if(brakeBtn)return;brakeBtn=document.createElement("button");brakeBtn.type="button";brakeBtn.id="mob-brake";brakeBtn.innerHTML=`<span>🛑<br>${L("브레이크","Brake")}</span>`;brakeBtn.setAttribute("aria-label",L("브레이크 및 핸드브레이크","Brake and handbrake"));
+  let pointer=null;
+  const on=e=>{if(e.button!==0||pointer!==null)return;pointer=e.pointerId;window.__mobBrake=true;brakeBtn.classList.add("on");brakeBtn.setPointerCapture(pointer);e.preventDefault();};
+  const off=e=>{if(e&&e.pointerId!==pointer)return;pointer=null;window.__mobBrake=false;brakeBtn.classList.remove("on");};
+  addEventListener("blur",()=>off());
+  brakeBtn.addEventListener("pointerdown",on);brakeBtn.addEventListener("pointerup",off);brakeBtn.addEventListener("pointercancel",off);brakeBtn.addEventListener("lostpointercapture",off);
+  document.body.appendChild(brakeBtn);}
 function clearStack(){for(const id of STACK){const el=$(id);if(!el)continue;for(const p of PROPS)el.style.removeProperty(p);el.classList.remove("ph-over");}stackCache.clear();
   for(const id of ["wl-bar","ph-chatpv","net-box","hx-bar"]){const el=$(id);if(el)for(const p of PROPS)el.style.removeProperty(p);}}
 // 숫자는 화면에서 잰 px: zoom이 걸린 요소(ui-polish.js 크기 조절)는 그만큼 나눠서 넣는다
@@ -220,7 +251,13 @@ const zoomOf=el=>parseFloat(getComputedStyle(el).zoom)||1;
 function setS(el,o){const key=JSON.stringify(o);if(stackCache.get(el)===key)return;stackCache.set(el,key);const z=zoomOf(el);
   for(const p of PROPS){if(p in o){const v=o[p];el.style.setProperty(p,typeof v==="number"?(v/z).toFixed(1)+"px":v,"important");}else el.style.removeProperty(p);}}
 function rectOf(id){const el=typeof id==="string"?$(id):id;return shown(el)?el.getBoundingClientRect():null;}
-function tick(){mode();if(!isOn()||document.hidden)return;const b=B(),W=innerWidth,H=innerHeight,land=b.classList.contains("ph-land");try{rideBtn();}catch(_){}
+function tick(){mode();if(document.hidden)return;const b=B(),driving=touchish()&&!!window.Vehicles?.driving();
+  b.classList.toggle("mob-driving",driving);
+  if(driving)ensureBrake();
+  if(!driving&&window.__mobBrake){window.__mobBrake=false;brakeBtn?.classList.remove("on");}
+  if(!isOn())return;
+  const W=innerWidth,H=innerHeight,land=b.classList.contains("ph-land");rideBtn();
+  const hm=$("hx-main");if(hm){if(driving){hm.innerHTML=`<span>🚗<br>${L("내리기","Exit")}</span>`;if(!hm.__mobDrv){hm.__mobDrv=true;hm.addEventListener("click",e=>{if(b.classList.contains("mob-driving")&&window.Vehicles&&Vehicles.dismount){e.stopImmediatePropagation();e.preventDefault();Vehicles.dismount();}},true);}}}
   const sh=sheetState();b.classList.toggle("ph-sheet",sh.open);b.classList.toggle("ph-sheet-full",sh.full);
   const joy=rectOf("joy");if(joy)b.style.setProperty("--ph-joyw",Math.round(joy.width)+"px");
   // 몬스터 겨루기 줄

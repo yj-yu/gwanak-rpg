@@ -536,7 +536,7 @@ html body:not(.hx-noscale) #tut-panel{top:calc((var(--ui-hud-b,200px) + 8px) / v
  html body #card{left:50%;right:auto;transform:translateX(-50%);width:min(640px,100vw)}
 }
 /* 몰입 모드: 조이스틱, 큰 행동 버튼만 */
-body.hx-imm>:not(#c):not(#joy):not(#hx-main):not(#vh-brake):not(#hx-immx):not(script):not(style):not(link):not(.ui-ov):not(.gm-ov):not(.cl-ov):not(#card):not(#loading):not(#gm-title):not(#core-ov):not(#nt-banner):not(#hx-wheel){visibility:hidden!important}
+body.hx-imm>:not(#c):not(#joy):not(#hx-main):not(#mob-brake):not(#vh-passenger):not(#hx-immx):not(script):not(style):not(link):not(.ui-ov):not(.gm-ov):not(.cl-ov):not(#card):not(#loading):not(#gm-title):not(#core-ov):not(#nt-banner):not(#hx-wheel){visibility:hidden!important}
 body.hx-imm #hx-immx{display:grid;visibility:visible!important;right:calc(14px + env(safe-area-inset-right,0px));background:#17222c99}
 body.hx-imm #hx-main{bottom:calc(18px + env(safe-area-inset-bottom,0px))}body.hx-imm #joy{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
 body:not(.touch).hx-imm #hx-immx{display:grid}
