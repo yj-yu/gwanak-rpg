@@ -17,6 +17,18 @@ const {chromium}=require("playwright");
     await page.waitForFunction(()=>document.querySelector("#loading")?.hidden&&window.__rpg?.started&&
       window.Roads?.drivingRoute&&window.ASSETS?.traffic?.length&&window.QuestNav?.path&&window.Vehicles?.nearby,
     null,{timeout:150000});
+    const cold=await page.evaluate(()=>{
+      const g=__g,original=g.buildingAt;let probes=0;
+      g.buildingAt=(...args)=>{probes++;return original(...args);};
+      try{
+        const trip=Roads.drivingRoute(-210,-355,-226,-390);
+        return {distance:trip?.distance,probes};
+      }finally{g.buildingAt=original;}
+    });
+    assert.ok(cold.distance>30&&cold.distance<45&&cold.probes<1000,
+      "A short trip at the gate should only check its local streets "+JSON.stringify(cold));
+    const junction=await page.evaluate(()=>Roads.drivingRoute(-1122.7,-1117,-986.1,-806.5)?.distance);
+    assert.ok(junction>540&&junction<565,"The one-way endpoint must remain reachable from the connecting street");
     if(!output)await page.evaluate(()=>__g.renderer.setPixelRatio(.5));
     await page.evaluate(()=>{
       const car=ASSETS.traffic.find(v=>v.lane<3&&v.o.visible&&v.o.name==="avante"),o=car.o,g=__g;
