@@ -1,11 +1,14 @@
 // Replay a gate camera turn and a Kia Ray drive. PROFILE_ROOT selects the checkout to serve.
 const fs = require('node:fs');
 const path = require('node:path');
-const { startServer, launchBrowser, outputDirectory, writeJSON, revision } = require('./common.cjs');
+const os = require('node:os');
+const { chromium } = require('playwright');
+const { startServer, browserOptions, outputDirectory, writeJSON, revision } = require('./common.cjs');
 
 const root = path.resolve(process.env.PROFILE_ROOT || path.join(__dirname, '../..'));
 const out = outputDirectory();
 const detail = process.argv.includes('--detail');
+const defaultPower = process.argv.includes('--default-power');
 
 function instrument(html) {
   const marks = [
@@ -53,10 +56,30 @@ async function sampleStage(turn) {
 
 async function main() {
   const site = await startServer(root);
-  let browser;
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'gwanak-drive-'));
+  let context;
   try {
-    browser = await launchBrowser({runtime:true});
-    const page = await browser.newPage({viewport:{width:1280,height:800}, deviceScaleFactor:1, serviceWorkers:'block'});
+    // Chrome on battery can cap even an empty page at 30 Hz. Isolate the benchmark
+    // in a fresh temporary profile and record its empty-page cadence for each run.
+    if (!defaultPower) {
+      const state = { performance_tuning: { battery_saver_mode: { state: 0 } } };
+      fs.writeFileSync(path.join(profile, 'Local State'), JSON.stringify(state));
+    }
+    context = await chromium.launchPersistentContext(profile, {
+      ...browserOptions({ runtime: true }),
+      viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, serviceWorkers: 'block'
+    });
+    const page = await context.newPage();
+    const emptyFrameMs = await page.evaluate(async () => {
+      const times = [];
+      await new Promise(resolve => requestAnimationFrame(function tick(t) {
+        times.push(t);
+        if (times.length === 32) resolve();
+        else requestAnimationFrame(tick);
+      }));
+      const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
+      return +gaps[Math.floor(gaps.length / 2)].toFixed(2);
+    });
     await page.route(/https?:\/\/(?!127\.0\.0\.1:)/, req => req.abort());
     if (detail) {
       const html = instrument(fs.readFileSync(path.join(root,'index.html'),'utf8'));
@@ -96,12 +119,17 @@ async function main() {
       const gl=__g.renderer.getContext(), ext=gl.getExtension('WEBGL_debug_renderer_info');
       return ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
     });
-    if (errors.length || drive.meters<45 || !gate.lights.some(n=>n>0)) throw Error(JSON.stringify({errors,meters:drive.meters,lights:gate.lights}));
-    writeJSON(out,detail?'driving-detail.json':'driving.json',{revision:revision(root),renderer,gate,drive,samples});
-    console.log(JSON.stringify({frames:drive.frames,meters:drive.meters,p95:drive.p95,p99:drive.p99,over25:drive.over25}));
+    if (errors.length || drive.meters < 45 || !gate.lights.some(n => n > 0) || !drive.lights.some(n => n > 0)) {
+      throw Error(JSON.stringify({ errors, meters: drive.meters, gateLights: gate.lights, driveLights: drive.lights }));
+    }
+    writeJSON(out,detail?'driving-detail.json':'driving.json',{revision:revision(root),renderer,defaultPower,emptyFrameMs,gate,drive,samples});
+    console.log(JSON.stringify({emptyFrameMs,frames:drive.frames,meters:drive.meters,p95:drive.p95,p99:drive.p99,over25:drive.over25}));
   } finally {
-    if (browser) await browser.close();
-    await site.close();
+    try { if (context) await context.close(); }
+    finally {
+      fs.rmSync(profile, { recursive: true, force: true });
+      await site.close();
+    }
   }
 }
 main().catch(error=>{ console.error(error);process.exitCode=1; });
