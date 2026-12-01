@@ -19,13 +19,17 @@ const { chromium } = require('playwright');
     const page = await browser.newPage({ viewport: { width: 960, height: 720 } });
     const mapRequests = [];
     const pageErrors = [];
+    const disposalErrors = [];
     const heavyRequests = [];
     page.on('request', req => {
       if (req.url().includes('campus-yeongeon.json')) mapRequests.push(req.url());
       if (isHeavy(req.url())) heavyRequests.push(req.url());
     });
     page.on('pageerror', error => {pageErrors.push(error.message);console.error('Browser error:',error.stack||error.message);});
-    page.on('console', msg => {if(msg.text().includes('[Yeongeon]')) console.log('Region log:',msg.text());});
+    page.on('console', msg => {
+      if(msg.text().includes('[Yeongeon]')) console.log('Region log:',msg.text());
+      if(msg.text().includes('[Yeongeon] resource disposal failed')) disposalErrors.push(msg.text());
+    });
     await page.goto(base + '&yeongeon=1', {
       waitUntil: 'commit', timeout: 120000
     });
@@ -91,7 +95,17 @@ const { chromium } = require('playwright');
     const state = await page.evaluate(() => {
       const y = window.Yeongeon, g = window.__g;
       const b = y.records.find(v => v.dong === 'D') || y.records[0];
+      const invalidMaterials=[];
+      y.root.traverse(o=>{
+        if(!o.isMesh && !o.isSprite)return;
+        for(const m of Array.isArray(o.material)?o.material:[o.material]){
+          if(!m?.isMaterial)invalidMaterials.push(o.name || o.type);
+        }
+      });
+      const terrain=y.root.getObjectByName('Yeongeon OSM-ground and Open-Meteo elevation');
       return {
+        invalidMaterials,
+        terrainUsesVertexColors:terrain?.material?.vertexColors === true,
         stats: { ...y.stats },
         rootVisible: y.root?.visible,
         recordCount: y.records.length,
@@ -103,6 +117,8 @@ const { chromium } = require('playwright');
       };
     });
     assert.equal(state.rootVisible, true);
+    assert.deepEqual(state.invalidMaterials, [], 'every regional mesh and sprite must use a Three.js material');
+    assert.equal(state.terrainUsesVertexColors, true, 'terrain must render its generated vertex colors');
     assert.ok(state.recordCount > 20);
     assert.equal(state.sampleMesh, true);
     assert.equal(state.collision, true);
@@ -150,6 +166,7 @@ const { chromium } = require('playwright');
       'return to the recorded Gwanak departure location');
     assert.equal(await page.evaluate(() => window.__g.B.some(b => b.yeongeon)), false);
     assert.ok(Math.abs(await page.evaluate(()=>window.__g.P.yaw)-0.73)<0.001,'restore departure facing');
+    assert.deepEqual(disposalErrors, [], 'no regional GPU resource disposal errors');
     assert.deepEqual(pageErrors, [], 'no uncaught browser errors');
     console.log('Yeongeon region smoke test passed', JSON.stringify(state));
   } finally {
