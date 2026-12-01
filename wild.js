@@ -708,7 +708,7 @@ const dist=m=>Math.hypot(G.P.x-m.x,G.P.z-m.z);
 // Player-initiated PvE should not pull a creature through a building or across
 // a different ground level. Keep scripted battle() available to story events.
 function canEncounter(m,limit){
-  const p=G.P;if(!m||m.st!=="idle"||p.inside||p.riding)return false;
+  const p=G.P;if(!m||m.st!=="idle"||offFoot())return false;
   const dx=m.x-p.x,dz=m.z-p.z,d=Math.hypot(dx,dz);
   if(!Number.isFinite(d)||d>limit)return false;
   const y0=gy(p.x,p.z),y1=gy(m.x,m.z);
@@ -718,6 +718,8 @@ function canEncounter(m,limit){
   for(let i=1;i<=steps;i++){const t=i/steps;if(G.buildingAt(p.x+dx*t,p.z+dz*t,0))return false;}
   return true;
 }
+// Shared gate for player-driven encounters; story-triggered battle() remains unchanged.
+function offFoot(){const p=G.P;return !!(p.inside||p.riding||(G.SM&&G.SM.on)||(typeof window!=="undefined"&&window.Vehicles?.riding?.()));}
 function labelDraw(m){const g=m.lg,c=m.lc,w=m.w;g.clearRect(0,0,c.width,c.height);g.fillStyle="rgba(22,30,40,.82)";g.beginPath();if(g.roundRect)g.roundRect(4,4,312,84,14);else g.rect(4,4,312,84);g.fill();
   g.textBaseline="middle";g.textAlign="left";g.font=`bold 30px ${FONT}`;g.fillStyle=m.shiny?"#ffe680":"#f3ecd9";let nm=(m.shiny?"✨":"")+w.n;let fs=30;while(g.measureText(nm).width>200&&fs>18){fs-=2;g.font=`bold ${fs}px ${FONT}`;}g.fillText(nm,16,30);
   g.font=`20px ${FONT}`;g.textAlign="right";g.fillStyle=w.fairy?"#e3b5f0":w.tier===3?"#ffd23f":w.tier===2?"#9fd0ff":"#c9d3d8";g.fillText(tierOf(w)+(w.peace?"":" Lv "+m.flv),304,30);
@@ -1017,7 +1019,7 @@ const menuLabels=()=>BT?BT.keys.map(b=>b.textContent):[];
 /* ── 조우 판정과 매 프레임 ── */
 const STEP=55,PROB=[0,.12,.23,.42],COOL=[1e9,78,40,18];// 2026-12-01 자연 출현 소폭 완화: 보통 23% / 40초, 자주 42% / 18초
 let walk=0,lx=null,lz=null,cd=performance.now()+12000,forceRoll=false,searchCd=0;
-const busy=()=>{const P=G.P;try{if(!window.__rpg.started)return true;}catch(e){return true;}return !!(P.inside||P.riding||(G.SM&&G.SM.on)||(window.QuestNav&&QuestNav.auto));};
+const busy=()=>{const P=G.P;try{if(!window.__rpg.started)return true;}catch(e){return true;}return !!(offFoot()||(window.QuestNav&&QuestNav.auto));};
 const vis=el=>el.getClientRects().length>0&&getComputedStyle(el).visibility!=="hidden";
 function uiWhy(){const c=$("card");if(c&&!c.hidden)return "card";if(window.GameMenu&&GameMenu.isOpen)return "menu";try{if(window.Custom&&(typeof Custom.isOpen==="function"?Custom.isOpen():Custom.isOpen))return "custom";}catch(e){}
   if(document.body.classList.contains("ui-map")||document.querySelector("#ui-map:not([hidden])"))return "map";if(dexOpen())return "dex";try{if(X._.W.inFight)return "fight";}catch(e){}return "";}
@@ -1027,7 +1029,7 @@ function roll(){const p=S.n===0?.45:(PROB[S.freq]??PROB[2]);if(rr()>=p)return fa
   if(w.tier===1&&!w.peace&&!w.fairy&&rr()<(S.freq>=2?.25:.15)){const w2=pickWild();if(w2&&w2.tier===1&&!w2.peace&&w2.id!==w.id)spawn(w2);}return true;}
 function setLure(id,sec){if(!BY[id]){lure=null;return false;}lure={id,until:now()+(sec||300)*1000};return true;}
 const getLure=()=>lure&&now()<lure.until?lure:null;
-function searchHere(){if(!G||!G.P||BT||G.P.inside||G.P.riding||(G.SM&&G.SM.on)){try{G&&G.toast(_t.L("캠퍼스 바깥을 걸을 때 수색할 수 있어요","Step outside on foot to search for monsters"));}catch(e){}return null;}
+function searchHere(){if(!G||!G.P||BT||offFoot()){try{G&&G.toast(_t.L("캠퍼스 바깥을 걸을 때 수색할 수 있어요","Step outside on foot to search for monsters"));}catch(e){}return null;}
   const left=Math.ceil((searchCd-now())/1000);if(left>0){try{G.toast(_t.L("몬스터 레이더 충전 중이에요","Monster radar is recharging"));}catch(e){}return null;}
   if(mons.length>=MAXN){const old=mons.find(m=>m.st==="idle");if(old)disposeMon(old);}
   const L=here(),unreg=L.filter(w=>!S.reg[w.id]);
@@ -1041,8 +1043,8 @@ function here(){const c=ctx(),c2=Object.assign({},c,{mo:new Date().getMonth()+1}
 function trace(force){const L=here().filter(w=>!S.reg[w.id]&&w.id!=="kick");if(!L.length||(!force&&rr()>.55))return null;const w=L.sort((a,b)=>(S.seen[a.id]||0)-(S.seen[b.id]||0))[Math.floor(rr()*Math.min(3,L.length))];
   lure={id:w.id,until:now()+240000};S.trace=S.trace||{};if(!S.seen[w.id]){S.trace[w.id]={at:placeName(),b:band(G.hourOf())};save();}
   try{G.toast(S.seen[w.id]?`👣 근처에 ${josa(w,"이/가")} 다녀간 흔적이 있다. 조금 더 걸어 보자.`:`👣 낯선 기척이 난다. 소문: ${CLUE[w.id]||"아직 아무도 모른다."}`);}catch(e){}return w;}
-function rollStep(){const P=G.P;if(lx===null||P.inside||P.riding){lx=P.x;lz=P.z;return;}
-  const d=Math.hypot(P.x-lx,P.z-lz);lx=P.x;lz=P.z;if(d<=0||d>40)return;walk+=d;walk2+=d;if(walk2>=160){walk2=0;if((!AUTO_OFF||forceRoll)&&S.freq&&!mons.length&&calm())trace();}
+function rollStep(){const P=G.P;if(lx===null||busy()){lx=P.x;lz=P.z;walk=0;walk2=0;return;}
+  const d=Math.hypot(P.x-lx,P.z-lz);lx=P.x;lz=P.z;if(!Number.isFinite(d)||d>40){walk=0;walk2=0;return;}if(d<=0)return;walk+=d;walk2+=d;if(walk2>=160){walk2=0;if((!AUTO_OFF||forceRoll)&&S.freq&&!mons.length&&calm())trace();}
   if(walk<STEP)return;walk-=STEP;if(AUTO_OFF&&!forceRoll||!S.freq||now()<cd||mons.length>=MAXN||mons.some(m=>m.st==="fight")||!calm())return;roll();}
 function target(){if(BT)return BT.m;let best=null,bd=1e9;for(const m of mons){if(m.st==="leave")continue;const d=dist(m);if(d<bd&&d<=PICK){bd=d;best=m;}}return best;}
 function frame(rdt){if(!G||!T)return;const dt=Math.min(.1,Math.max(0,rdt||.016));if(!BT)rollStep();if(!mons.length&&!FX.length&&!BT)return;
