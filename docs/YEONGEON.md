@@ -31,10 +31,11 @@ Run locally:
 ```sh
 python -m py_compile tools/import_yeongeon.py tools/mapillary_evidence.py
 python tools/import_yeongeon.py --output campus-yeongeon.json
-python tools/mapillary_evidence.py --campus campus-yeongeon.json --all-buildings --max-queries 80 --output evidence/yeongeon-mapillary.json
+python tools/mapillary_evidence.py --campus campus-yeongeon.json --all-buildings --query-mode bbox --dry-run --max-queries 80
+python tools/mapillary_evidence.py --campus campus-yeongeon.json --all-buildings --query-mode bbox --max-queries 80 --output /tmp/yeongeon-mapillary.json
 ```
 
-GitHub Actions workflow: `.github/workflows/yeongeon.yml`. It supports manual dispatch and a weekly refresh. It imports the OSM/elevation data, runs schema checks, builds the Daehan clock tower with `tools/blender/yeongeon_landmarks.py`, and publishes the generated map and GLB. The workflow publishes generated data only after schema checks. The Mapillary step runs only when `MAPILLARY_TOKEN` or `MAPILLARY_ACCESS_TOKEN` is configured as a repository Actions secret. Tokens are never written to the generated JSON or printed in logs.
+GitHub Actions workflow: `.github/workflows/yeongeon.yml`. It supports manual dispatch and a weekly refresh. It imports the OSM/elevation data, runs schema checks, builds the Daehan clock tower with `tools/blender/yeongeon_landmarks.py`, and publishes the generated map and GLB. The workflow publishes generated data only after schema checks. Mapillary is collected separately by `.github/workflows/mapillary.yml`, in a region matrix, using only the repository Actions secret `MAPILLARY_TOKEN`. Metadata is an Actions artifact, not a game asset or committed generated map. See [MAPILLARY.md](MAPILLARY.md) for statuses and manual dispatch. Tokens are never written to the generated JSON or printed in logs.
 
 ## Building detail
 
