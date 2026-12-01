@@ -63,7 +63,8 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const fmt=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(Math.floor(m%60)).padStart(2,"0");};
 const distTxt=d=>d<1000?Math.max(1,Math.round(d/5)*5)+"m":(d/1000).toFixed(1)+"km";
-const WALK=80,RUN=125; // 게임 1분에 걷기 80m, 뛰기(언덕 감안) 약 125m
+const WALK=80,RUN=125; // 1배에서 게임 1분에 걷기 80m, 뛰기(언덕 감안) 약 125m
+const walkPerMinute=()=>(S.run?RUN:WALK)/G.clockRate;
 const KIND={
   class:{n:"수업",ic:"🎓",col:"#ffd36b",pri:120},
   main:{n:"메인",ic:"📖",col:"#f0b33a",pri:90},
@@ -215,7 +216,7 @@ const pathLeft=it=>path&&it&&path.id===it.id?path.left:it?it.d*1.3:0;
 const stopName=s=>s==null?"정류장":typeof s==="object"?(s.name||s.label||s.id||"정류장"):String(s);
 function planShuttle(it){const SH=window.Shuttle;if(!SH||typeof SH.plan!=="function")return undefined;const P=G.P;let r=null;
   try{r=SH.plan(P.x,P.z,it.gx,it.gz,{walkV:S.run?RUN:WALK});}catch(e){return undefined;}if(!r)return null;
-  const walk=Math.round(r.walkMin!=null?r.walkMin:pathLeft(it)/(S.run?RUN:WALK)),bus=r.busMin!=null?Math.round(r.busMin):null;
+  const walk=Math.round(r.walkMin!=null?r.walkMin:pathLeft(it)/walkPerMinute()),bus=r.busMin!=null?Math.round(r.busMin):null;
   if(!r.board||!r.alight||bus==null)return {ext:true,none:true,walk};
   const bx=r.board.x!=null?r.board.x:r.board.c&&r.board.c[0],bz=r.board.z!=null?r.board.z:r.board.c&&r.board.c[1];
   return {ext:true,raw:r,A:{name:r.board.name||stopName(r.board.stop),c:[bx,bz],id:r.board.stop},B:{name:r.alight.name||stopName(r.alight.stop),c:[r.alight.x!=null?r.alight.x:r.alight.c&&r.alight.c[0],r.alight.z!=null?r.alight.z:r.alight.c&&r.alight.c[1]],id:r.alight.stop},
@@ -226,8 +227,8 @@ function planBus(it,any){if(!it)return null;const ex=planShuttle(it);if(ex!==und
   const [A,dA]=near(P.x,P.z),[Bs,dB]=near(it.gx,it.gz);if(!A||!Bs||A===Bs)return null;
   const ia=G.STOPS.indexOf(A),ib=G.STOPS.indexOf(Bs);let ride=0;for(let i=Math.min(ia,ib);i<Math.max(ia,ib);i++){const s=G.STOPS[i].c,t=G.STOPS[i+1].c;ride+=Math.hypot(t[0]-s[0],t[1]-s[1])*1.25/300+0.3;}
   let eta=99;try{eta=G.busEta(A);}catch(_){}
-  const sp=S.run?RUN:WALK;const walkA=dA*1.3/sp,walkB=dB*1.3/sp,walk=walkLen/sp;
-  const total=Math.max(walkA,eta)+ride+walkB+0.5;
+  const sp=walkPerMinute();const walkA=dA*1.3/sp,walkB=dB*1.3/sp,walk=walkLen/sp;
+  const total=Math.max(walkA,eta)+(ride+0.5)*G.clockRate+walkB;
   if(!any&&(total>walk+4||walk<5))return null;
   return {A,B:Bs,dA,eta:Math.round(eta),total:Math.round(total),walk:Math.round(walk),fast:total<walk-1};}
 
@@ -448,7 +449,7 @@ function renderSettings(){const el=T.querySelector(".qset");el.hidden=!setOpen;i
   el.innerHTML=SETS.map(([k,l])=>`<label><input type="checkbox" data-k="${k}" ${S[k]?"checked":""}> ${esc(l)}</label>`).join("")+`<div class="note">G 자동 이동, N 다음 목표, 방향키를 누르면 자동 이동이 멈춰요</div>`;
   el.querySelectorAll("input").forEach(i=>i.onchange=()=>{set(i.dataset.k,i.checked);});}
 function set(k,v){if(!(k in DEF))return;S[k]=v;save();if(k==="fold")applyFold();renderSettings();renderTracker(true);}
-function rowMeta(it){const left=pathLeft(it);const sp=(S.run?RUN:WALK);const min=Math.max(1,Math.round(left/sp));let extra="";
+function rowMeta(it){const left=pathLeft(it);const sp=walkPerMinute();const min=Math.max(1,Math.round(left/sp));let extra="";
   if(it.startsIn!=null){extra=it.startsIn>0?` · <span class="${it.startsIn<=10?"urg":""}">시작까지 ${it.startsIn}분</span>`:` · <span class="urg">진행 중</span>`;if(it.startsIn>0&&min>it.startsIn)extra+=` <span class="urg">늦어요!</span>`;}
   else if(it.until){const s=Math.max(0,Math.round((it.until-Date.now())/1000));extra=` · <span class="urg">⏳ ${s>=60?Math.floor(s/60)+"분 "+String(s%60).padStart(2,"0")+"초":s+"초"}</span>`;}
   if(it.noArrive)return "찾는 사람이 지금 근처에 없어요"+extra; // 내 위치로 대신 채운 좌표라 거리·도착을 보이지 않는다(BUG-020)
@@ -541,11 +542,11 @@ function decorateMenu(){const rows=document.querySelectorAll(".gm-q:not(.done):n
 /* ───────── 이동 수단 비교: 걷기, 셔틀, 택시, 순간이동 ───────── */
 let modeC=null;
 const won=n=>(Math.round((n||0)/100)*100).toLocaleString()+"원";
-function modesFor(it){if(!it)return null;const now=performance.now();if(modeC&&modeC.id===it.id&&now-modeC.t<2000)return modeC;const P=G.P;
-  let walk=Math.max(1,Math.round(pathLeft(it)/(S.run?RUN:WALK)));
+function modesFor(it){if(!it)return null;const now=performance.now();if(modeC&&modeC.id===it.id&&modeC.rate===G.clockRate&&now-modeC.t<2000)return modeC;const P=G.P;
+  let walk=Math.max(1,Math.round(pathLeft(it)/walkPerMinute()));
   let bus=null;try{bus=planBus(it,true);}catch(_){}const walkX=bus&&bus.ext&&bus.walk?bus.walk:null;if(bus&&(bus.none||!bus.A))bus=null;if(walkX)walk=Math.max(1,walkX);
   let taxi=null;const TX=window.Taxi;if(TX&&typeof TX.plan==="function"&&typeof TX.go==="function"&&Math.hypot(it.gx-P.x,it.gz-P.z)>120){try{const r=TX.plan(P.x,P.z,it.gx,it.gz);if(r&&r.ok!==false&&r.min!=null)taxi={min:Math.max(1,Math.ceil(r.min)),fare:r.fare||0};}catch(_){}}
-  modeC={id:it.id,t:now,walk,bus,taxi,tp:canTp(),free:bus&&bus.total<walk-1?"bus":"walk"};return modeC;}
+  modeC={id:it.id,t:now,rate:G.clockRate,walk,bus,taxi,tp:canTp(),free:bus&&bus.total<walk-1?"bus":"walk"};return modeC;}
 function modeBar(it,big){const m=modesFor(it);if(!m)return "";
   const b=(k,ic,lab,sub,best)=>`<button type="button" class="qm${best?" best":""}" data-mode="${k}" data-id="${esc(it.id)}" title="${esc(lab)}${best?", 자동 이동(G)이 고르는 방법":""}"><span class="mi">${ic}</span><b>${esc(sub)}</b>${big?`<small>${esc(lab)}</small>`:""}</button>`;
   let h=b("walk","🚶","걷기, 자동 이동",m.walk+"분",m.free==="walk");

@@ -13,7 +13,7 @@
 , 땅 더블클릭 / 길게 누르기: 그 지점까지 달려서 간다(한 번 누르기는 원래대로 걷기). 목적지에 링 표시.
 , 큰 지도 빈 곳 웨이포인트, 이동 수단 고르기는 quest-nav.js 몫. 여기서는 Move.walkTo(x,z,{run,label,b}) API만 준다.
 , 휴대폰: 조이스틱 크기, 데드존, 끝까지 밀면 달리기. 설정은 상태판 '이동' 버튼.
-   설정 저장 localStorage "gwanak.move.v1". 걸음 속도는 본체 규칙(걷기 8, 달리기 14 m/s × 게임 배속, TSCALE=10) 위에 배율만 곱한다.
+   설정 저장 localStorage "gwanak.move.v1". 걸음 속도는 본체 규칙(걷기 8, 달리기 14 m/s) 위에 배율만 곱한다.
 
    ── API (window.Move) ──
    scooter(on?) → 공유 킥보드 타기/반납(성공 여부), scooterState() → {on,riding,battery,minsLeft,fare,cooldown,cost:{unlock,perMin},mult,president},
@@ -76,7 +76,7 @@ function inputDir(keysSrc,joySrc){const k=keysSrc;let ix=0,iz=0;if(k.w||k.arrowu
 const riding=()=>st.ride&&st.rideOk;
 
 /* ───────── 매 프레임 (본체 playerStep 직후) ───────── */
-function frame(rdt){if(!G||!G.P)return;const P=G.P,spd=G.speed||0;
+function frame(rdt){if(!G||!G.P)return;const P=G.P,moving=G.speed>0;
   // 상태 정리
   const blocked=P.inside||P.riding||(G.SM&&G.SM.on)||!!(window.Taxi&&Taxi.riding&&Taxi.riding())||!!(window.Vehicles&&Vehicles.driving&&Vehicles.driving());
   if(blocked&&st.auto)setAuto(false,true);
@@ -85,9 +85,9 @@ function frame(rdt){if(!G||!G.P)return;const P=G.P,spd=G.speed||0;
   const ok=!blocked&&!stepsNow&&!grassNow;
   if(st.ride&&(stepsNow||grassNow)&&st.rideOk&&performance.now()-st.stepsMsg>6000){st.stepsMsg=performance.now();toast((stepsNow?"계단이에요. ":"잔디 위는 못 타요. ")+VEH[S.vehicle].name+"에서 내려 끌고 걸어요");}
   st.rideOk=ok;
-  if(free.on&&!blocked)freeStep(rdt,spd);
-  else if(!blocked&&st.prev){
-    const dx=P.x-st.prev[0],dz=P.z-st.prev[1],d=Math.hypot(dx,dz);const maxB=14*spd*rdt*1.25+0.6;
+  if(free.on&&!blocked&&moving)freeStep(rdt);
+  else if(!blocked&&moving&&st.prev){
+    const dx=P.x-st.prev[0],dz=P.z-st.prev[1],d=Math.hypot(dx,dz);const maxB=14*rdt*1.25+0.6;
     if(d>1e-4&&d<maxB){const h0=G.standingHeight(st.prev[0],st.prev[1]),h1=G.standingHeight(P.x,P.z),s=(h1-h0)/d,up=Math.max(0,s);
       let m=1;
       if(riding()){const V=VEH[S.vehicle]||VEH.share;const g=s>0?1/(1+V.up*s):1+Math.min(V.downMax,-s*V.down);m=V.mult*g*(1+4*up);
@@ -99,7 +99,7 @@ function frame(rdt){if(!G||!G.P)return;const P=G.P,spd=G.speed||0;
         if(P.mt){const left=Math.hypot(P.mt[0]-P.x,P.mt[1]-P.z)-0.6,L=Math.hypot(ex,ez);if(m>1&&L>Math.max(0,left)){const f=Math.max(0,left)/(L||1);ex*=f;ez*=f;}}
         push(ex,ez,false);}}
     // 벽 미끄러지기: 키, 조이스틱으로 벽에 비스듬히 부딪혔을 때
-    if(S.slide&&spd>0&&!P.mt){const v=inputDir(G.keys,G.joy);const exp=8*spd*rdt;if(v&&d<exp*0.2)slide(v,exp*(riding()?VEH[S.vehicle].mult:1)*(MV.mult||1));}}
+    if(S.slide&&!P.mt){const v=inputDir(G.keys,G.joy);const exp=8*rdt;if(v&&d<exp*0.2)slide(v,exp*(riding()?VEH[S.vehicle].mult:1)*(MV.mult||1));}}
   // 키 상태를 본체에 넘김(다음 프레임에 반영)
   if(st.auto){if(G.joy.on||st.phys.s||st.phys.arrowdown)setAuto(false);else if(!free.on)G.keys.w=true;}
   if(st.runTo&&!P.mt)st.runTo=false;
@@ -115,17 +115,17 @@ function slide(v,len){const P=G.P;const b=G.buildingAt(P.x+v[0]*1.2,P.z+v[1]*1.2
   const f=push(tx*pr*len,tz*pr*len,false);if(f<0.5){push(v[0]*len*0.7,0,false);push(0,v[1]*len*0.7,false);}}
 
 /* 총장: 비행, 벽 통과, 배율. 움직임 키는 본체에 안 넘기고 여기서 직접 */
-function freeStep(rdt,spd){const P=G.P;const v=inputDir(st.phys,st.myJoy);
+function freeStep(rdt){const P=G.P;const v=inputDir(st.phys,st.myJoy);
   if(v){P.mt=null;P.route=[];P.mtB=null;if(st.auto)setAuto(false);}
   const dir=v||(st.auto?camFwd():null);
-  if(dir&&spd>0){const run=((!!st.phys.shift)!==st.lock)||st.joyRun||st.runTo;const s=(run?14:8)*(free.fly?2.2:1)*(free.mult||1)*spd*rdt;
+  if(dir){const run=((!!st.phys.shift)!==st.lock)||st.joyRun||st.runTo;const s=(run?14:8)*(free.fly?2.2:1)*(free.mult||1)*rdt;
     push(dir[0]*s,dir[1]*s,free.noclip||free.fly);P.yaw=Math.atan2(dir[0],dir[1]);}
   if(st.phys.pageup)free.alt=clamp(free.alt+40*rdt,2,400);if(st.phys.pagedown)free.alt=clamp(free.alt-40*rdt,0,400);}
 function flyOffset(rdt){const P=G.P;let target=0;
   if(free.on&&free.fly&&!P.inside&&!P.riding){target=free.alt;const b=G.buildingAt(P.x,P.z);if(b&&b.top!=null)target=Math.max(target,b.top-G.hAt(P.x,P.z)+1.5);}
   st.curAlt+=(target-st.curAlt)*Math.min(1,rdt*4);if(Math.abs(st.curAlt)<0.02)st.curAlt=0;return st.curAlt;}
 function hookRender(){const r=G.renderer;if(!r||r.__mvHook)return;r.__mvHook=1;const orig=r.render.bind(r);let lt=performance.now();
-  r.render=function(sc,cam){const now=performance.now(),dt=Math.min(0.1,(now-lt)/1000);lt=now;const off=flyOffset(dt);
+  r.render=function(sc,cam){const now=performance.now(),dt=Math.min(0.1,(now-lt)/1000);lt=now;const off=flyOffset(G.speed>0?dt:0);
     if(cam===G.camera)scooterPose();
     if(off&&cam===G.camera){G.P.obj.position.y+=off;cam.position.y+=off;}return orig(sc,cam);};}
 // 킥보드, 자전거를 탈 때 언덕 자세: 앞뒤 바퀴 높이로 앞뒤 기울기, 노면(인도는 연석 위) 높이에 붙임. 내리면 바로 세운다(vehicle-pose.js)
@@ -335,6 +335,7 @@ const wait=setInterval(()=>{const g=window.__g;if(g&&g.P&&g.camera&&g.D&&g.rende
 
 function walkTo(x,z,opt){opt=opt||{};if(!G)return false;const P=G.P;if(P.riding){toast("셔틀, 택시에서 내린 뒤에 걸어요");return false;}if(P.inside)G.exitBuilding();
   const b=opt.b!==undefined?opt.b:G.buildingAt(x,z,6);let tx=x,tz=z;if(b&&b.door!=null&&G.NODES[b.door]&&opt.door!==false){tx=G.NODES[b.door][0];tz=G.NODES[b.door][1];}
+  if(window.Vehicles?.driving()){window.QuestNav?.trackPoint(tx,tz,opt.label||b?.label,{inside:b});return true;}
   if(st.auto)setAuto(false,true);G.walkTo(tx,tz,b||null);st.runTo=!!opt.run;if(opt.label)toast((opt.run?"🏃 ":"🚶 ")+opt.label+(opt.run?"까지 달려가요":"(으)로 걸어가요"));return true;}
 Object.assign(MV,{scooter:v=>setRide(v===undefined?undefined:!!v),scooterState:()=>G?scooterState():null,SHARE,walkTo,set,ride:setRide,autorun:setAuto,runLock:setLock,fpv:toggleFpv,onFpv,tp,back,get hist(){return st.hist;},setFree,onSteps,openSettings,VEH,
   interceptNextWalk(fn){st.intercept=fn;setTimeout(()=>{if(st.intercept===fn)st.intercept=null;},500);},

@@ -253,10 +253,10 @@ let lastHint="",lastRun=null;
 function ctxTick(){const h=$("hint"),m=$("hx-main"),c=$("hx-ctx");if(!h||!m)return;const on=!h.hidden;h.dataset.hxOn=on?"1":"0";const html=on?h.innerHTML:"";
   const run=$("runBtn")&&$("runBtn").classList.contains("on");
   if(html===lastHint&&run===lastRun)return;lastHint=html;lastRun=run;
-  const txt=html.replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();const hasE=/kbd/.test(html);let verb=null;if(hasE){const all=txt.match(VERB);verb=all?all[0]:"행동";}
+  const txt=html.replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();const hasE=/kbd/.test(html);let verb=null;if(hasE){const all=txt.match(VERB);verb=h.dataset.vehicleAction||(all?all[0]:"행동");}
   m.classList.toggle("act",!!verb);m.classList.toggle("on",!verb&&run);
   m.querySelector(".k").textContent=verb?"E":"🏃";m.querySelector(".l").textContent=verb?verb:(run?"달리는 중":"달리기");
-  if(c){c.hidden=!on||!phone();if(on)c.innerHTML=html;}}
+  if(c){c.hidden=!on||!phone()||!!h.dataset.vehicleAction;if(!c.hidden)c.innerHTML=html;}}
 function moveTick(){const st=T(()=>Move.state(),null);const sc=$("hx-scoot");if(sc&&st){sc.classList.toggle("on",!!st.ride);}
   const tx=$("hx-taxi");if(tx)tx.classList.toggle("on",T(()=>Taxi.state().st!=="idle",false));
   const vh=$("hx-vh");if(vh)vh.classList.toggle("on",T(()=>Vehicles.driving(),false));
@@ -367,9 +367,9 @@ const K=(...k)=>k.map(x=>`<kbd>${x}</kbd>`).join(" ");
 function help(){if(!helpEl){helpEl=document.createElement("div");helpEl.id="hx-help";helpEl.className="ui-ov";helpEl.setAttribute("role","dialog");helpEl.setAttribute("aria-label","단축키 도움말");
     const g=[["🚶 움직이기",[[K("W","A","S","D"),"걷기 (방향키도 됨)"],[K("Shift"),"달리기 (누르고 있기)"],[K("CapsLock"),"달리기 고정"],[K("R"),"자동 달리기"],["드래그, 휠","시점 돌리기, 거리"]]],
       ["🖐 행동",[[K("E")+" / "+K("Space"),"말 걸기, 타기, 들어가기, 줍기"],[K("F"),"공동 보스 공격"],[K("P")+" "+K("O"),"사진 모드"],[K("V"),"옷장(꾸미기), 내 탈것이 있으면 타기, 내리기"],[K("Z"),"몸짓 휠"],[K("U"),"내 방(기숙사)"]]],
-      ["🛴 이동 수단",[[K("G"),"추적 목표로 자동 이동 / 멈춤"],[K("N"),"다음 목표로 추적 바꾸기"],[K("B"),"공유 킥보드 타기, 내리기"],[K("X"),"택시 부르기"],["🚗","탈것 상회: 차, 오토바이 사기, 흥정, 레이싱 (오른쪽 아래)"],[K("Tab")+" 길게","빠른 선택 휠"]]],
+      ["🛴 이동 수단",[[K("G"),"추적 목표로 자동 이동 / 멈춤"],[K("N"),"다음 목표로 추적 바꾸기"],[K("B"),"공유 킥보드 타기, 내리기"],[K("E"),L("차 옆에서 탑승, 운전 중 하차","Enter a nearby car or get out while driving")],[K("W/S","A/D","Space"),L("가속과 후진, 조향, 제동","Accelerate and reverse, steer, brake")],[K("X"),"택시 부르기"],["🚗","탈것 상회: 차, 오토바이 사기, 흥정, 레이싱 (오른쪽 아래)"],[K("Tab")+" 길게","빠른 선택 휠"]]],
       ["📒 창",[[K("Tab"),"게임 메뉴"],[K("I")+" "+K("K")+" "+K("Q"),"가방, 스킬, 퀘스트"],[K("M"),"캠퍼스 지도"],[K("T"),"주간 시간표"],[K("J"),"여행 수첩"],[K("L"),"전설 도감"],[K("Y"),"야생의 관악 도감"],[K("Esc"),"창 닫기, 일시정지"]]],
-      ["⏱ 시간",[[K("[")+" "+K("]"),"게임 속도 느리게, 빠르게"],[K("0"),"정지, 재생"]]],
+      ["⏱ 시간",[[K("[")+" "+K("]"),L("게임 시계 느리게, 빠르게 (이동 속도는 일정)","Slow down or speed up the clock (travel speed stays the same)")],[K("0"),"정지, 재생"]]],
       ["🖥 화면",[[K("H"),"UI 전부 숨기기, 다시 보이기"],[K("F2"),"UI 배치 편집(패널 옮기기)"],[K("?")+" "+K("F1"),"이 도움말"],["🔔","알림 센터 (미니맵 위)"]]]];
     helpEl.innerHTML=`<div class="ui-sheet"><div class="ui-head"><h2>⌨️ 조작 한눈에</h2><span class="sp"></span><button type="button" class="ui-x" aria-label="닫기">✕</button></div><div class="ui-body">
       <div class="hx-keys">${g.map(([h,rows])=>`<section><h3>${h}</h3><dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join("")}</dl></section>`).join("")}</div>
@@ -536,7 +536,7 @@ html body:not(.hx-noscale) #tut-panel{top:calc((var(--ui-hud-b,200px) + 8px) / v
  html body #card{left:50%;right:auto;transform:translateX(-50%);width:min(640px,100vw)}
 }
 /* 몰입 모드: 조이스틱, 큰 행동 버튼만 */
-body.hx-imm>:not(#c):not(#joy):not(#hx-main):not(#hx-immx):not(script):not(style):not(link):not(.ui-ov):not(.gm-ov):not(.cl-ov):not(#card):not(#loading):not(#gm-title):not(#core-ov):not(#nt-banner):not(#hx-wheel){visibility:hidden!important}
+body.hx-imm>:not(#c):not(#joy):not(#hx-main):not(#vh-brake):not(#hx-immx):not(script):not(style):not(link):not(.ui-ov):not(.gm-ov):not(.cl-ov):not(#card):not(#loading):not(#gm-title):not(#core-ov):not(#nt-banner):not(#hx-wheel){visibility:hidden!important}
 body.hx-imm #hx-immx{display:grid;visibility:visible!important;right:calc(14px + env(safe-area-inset-right,0px));background:#17222c99}
 body.hx-imm #hx-main{bottom:calc(18px + env(safe-area-inset-bottom,0px))}body.hx-imm #joy{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
 body:not(.touch).hx-imm #hx-immx{display:grid}

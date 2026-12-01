@@ -626,19 +626,20 @@ function* build(){
   /* ── 주차된 차: AssetLib car_* 를 한 메시로 합친다(없으면 절차 모델) ── */
   {sd=909;const fill=MOBILE?0.45:0.62;const picks=stalls.filter(()=>rnd()<fill);const COLS=["#f4f4f2","#1d1f22","#9aa0a6","#c9ccd0","#2b3a55","#7a1f24","#e8e6df","#3c4a3e"];
     const place=picks.map(s=>({x:s.x,z:s.z+(rnd()-0.5)*0.25,ry:(s.face>0?Math.PI:0)+(rnd()-0.5)*0.06,c:new T.Color(COLS[Math.floor(rnd()*COLS.length)]),k:Math.floor(rnd()*3)}));
-    const finish=(geo,mat)=>{const cars=new T.Mesh(geo,mat);cars.name="b303-cars";cars.userData.b303=1;cars.castShadow=!MOBILE;near.add(cars);API.meshes.cars=cars;API.stats.cars=place.length;API.stats.draws=8;};
+    for(const p of place)p.model=["car_sedan","car_hatchback","car_wagon"][p.k];
+    const finish=(geo,mat)=>{const cars=new T.Mesh(geo,mat);cars.name="b303-cars";cars.userData.b303=1;cars.castShadow=!MOBILE;near.add(cars);API.meshes.cars=cars;API.stats.cars=place.length;API.stats.draws=8;window.CampusCars?.fromMerged(cars,place);};
     const merge=(parts)=>{let nv=0;for(const p of place)nv+=parts[p.k].getAttribute("position").count*(parts[p.k].index?0:1)+(parts[p.k].index?parts[p.k].index.count:0);
       const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),cl=new Float32Array(nv*3);let o=0;const M=new T.Matrix4(),NM=new T.Matrix3(),V=new T.Vector3(),Q=new T.Quaternion(),E=new T.Euler();
       for(const p of place){const g=parts[p.k];const P=g.getAttribute("position"),N=g.getAttribute("normal"),C=g.getAttribute("color");const idx=g.index?g.index.array:null;
         const fx=p.x+Math.sin(p.ry)*2,fz=p.z+Math.cos(p.ry)*2,bx=p.x-Math.sin(p.ry)*2,bz=p.z-Math.cos(p.ry)*2;const pitch=Math.atan2(lotY(fx,fz)-lotY(bx,bz),4);
         E.set(-pitch,p.ry,0,"YXZ");Q.setFromEuler(E);M.compose(V.set(p.x,lotY(p.x,p.z)-0.08,p.z),Q,new T.Vector3(1,1,1));NM.getNormalMatrix(M);
-        const n=idx?idx.length:P.count;for(let i=0;i<n;i++){const j=idx?idx[i]:i;V.fromBufferAttribute(P,j).applyMatrix4(M);pos[o*3]=V.x;pos[o*3+1]=V.y;pos[o*3+2]=V.z;
+        const n=idx?idx.length:P.count;p.first=o;p.count=n;p.rx=-pitch;p.y=V.y;for(let i=0;i<n;i++){const j=idx?idx[i]:i;V.fromBufferAttribute(P,j).applyMatrix4(M);pos[o*3]=V.x;pos[o*3+1]=V.y;pos[o*3+2]=V.z;
           if(N){V.fromBufferAttribute(N,j).applyMatrix3(NM).normalize();nor[o*3]=V.x;nor[o*3+1]=V.y;nor[o*3+2]=V.z;}
           let r=1,gg=1,bq=1;if(C){r=C.getX(j);gg=C.getY(j);bq=C.getZ(j);}const lum=(r+gg+bq)/3;const body=lum>0.35&&Math.abs(r-gg)<0.12&&Math.abs(gg-bq)<0.12||r>0.45&&gg<0.35;
           cl[o*3]=body?p.c.r*Math.min(1,lum*1.4):r;cl[o*3+1]=body?p.c.g*Math.min(1,lum*1.4):gg;cl[o*3+2]=body?p.c.b*Math.min(1,lum*1.4):bq;o++;}}
       const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3));g.setAttribute("color",new T.BufferAttribute(cl,3));g.computeBoundingSphere();return g;};
-    const procedural=()=>{const A=Acc();for(const p of place){const y=lotY(p.x,p.z);const c=[p.c.r,p.c.g,p.c.b];box(A,p.x,y+0.25,p.z,1.8,4.4,0.75,p.ry,c);box(A,p.x-Math.sin(p.ry)*0.2,y+1.0,p.z-Math.cos(p.ry)*0.2,1.6,2.3,0.55,p.ry,col("#2a3038"));
-        for(const [a,bq] of [[-0.8,1.4],[0.8,1.4],[-0.8,-1.4],[0.8,-1.4]]){const cx=p.x+Math.cos(p.ry)*a+Math.sin(p.ry)*bq,cz=p.z-Math.sin(p.ry)*a+Math.cos(p.ry)*bq;box(A,cx,y,cz,0.25,0.65,0.6,p.ry,col("#1a1a1a"));}}
+    const procedural=()=>{const A=Acc();for(const p of place){const y=lotY(p.x,p.z);p.first=A.p.length/3;p.y=y;p.rx=0;const c=[p.c.r,p.c.g,p.c.b];box(A,p.x,y+0.25,p.z,1.8,4.4,0.75,p.ry,c);box(A,p.x-Math.sin(p.ry)*0.2,y+1.0,p.z-Math.cos(p.ry)*0.2,1.6,2.3,0.55,p.ry,col("#2a3038"));
+        for(const [a,bq] of [[-0.8,1.4],[0.8,1.4],[-0.8,-1.4],[0.8,-1.4]]){const cx=p.x+Math.cos(p.ry)*a+Math.sin(p.ry)*bq,cz=p.z-Math.sin(p.ry)*a+Math.cos(p.ry)*bq;box(A,cx,y,cz,0.25,0.65,0.6,p.ry,col("#1a1a1a"));}p.count=A.p.length/3-p.first;}
       finish(toGeo(A),new T.MeshLambertMaterial({color:"#ffffff",vertexColors:true}));};
     if(window.AssetLib&&AssetLib.get)Promise.all(["car_sedan","car_hatchback","car_wagon"].map(id=>AssetLib.get(id))).then(arr=>{try{finish(merge(arr.map(a=>a.geometry)),arr[0].material);}catch(e){console.warn("[B303] cars",e);procedural();}}).catch(()=>procedural());
     else procedural();}

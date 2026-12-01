@@ -123,6 +123,47 @@ const SH=await visibleHint(stopHint);
 await p.evaluate(()=>__g.setSpeed(0));
 ok('정류장 HUD: 노선별 다음 셔틀',/교내순환/.test(SH)&&/정류장|셔틀 타기/.test(SH),SH);
 await p.screenshot({path:OUT+'/shuttle.png'});
+// The same trip takes the same real time for both the passenger and the driver.
+const motion=await p.evaluate(()=>{
+  const g=__g,b=g.buses[0],gate=g.SH.stopById('gate'),dest=g.SH.stopById('d302');
+  function reset(speed,time){
+    g.setSpeed(speed);g.P.riding=null;g.P.busDest=null;g.P.x=-925;g.P.z=-950;g.t=time-.001;
+    Object.assign(b,{sPrev:null,tripClock:null,delay:0,holding:false,holdKey:null,holdUsed:0,holdReq:0,wait:0,_w:0});
+    g.simStep(.001,true);
+  }
+  function trip(speed,driver=false){
+    reset(speed,781.1);
+    const role=__rpg.role;
+    if(driver)__rpg.role='driver';else g.SH.boardBus(b,dest,false);
+    const eta=g.SH.busInfo(b).destMin,start=g.t;
+    let distance=0,x=b.x,z=b.z;
+    for(let k=0;k<240;k++){
+      g.simStep(speed/600,false,1/600);
+      distance+=Math.hypot(b.x-x,b.z-z);x=b.x;z=b.z;
+    }
+    const elapsed=g.t-start,remaining=g.SH.busInfo(b).destMin;
+    g.simStep(7,true,0); // server synchronizes time without advancing the passenger
+    const syncDistance=Math.hypot(b.x-x,b.z-z);
+    g.t+=37;
+    if(driver)__rpg.role=role;else g.SH.alight(b,'',null);
+    g.simStep(0,false,0); // return to the ambient timetable at exactly the same position
+    return {speed,distance,elapsed,etaChange:driver?null:eta-remaining,syncDistance,releaseDistance:Math.hypot(b.x-x,b.z-z)};
+  }
+  const rides=[.25,1,8,60].map(s=>trip(s));rides.push(trip(60,true));
+  reset(60,779);g.P.x=gate.c[0]+5;g.P.z=gate.c[1];
+  let boarding=0;
+  for(let k=0;k<520;k++){
+    g.simStep(.1,false,1/600);
+    if(b.stop===gate&&b.wait>0)boarding+=1/60;else if(boarding>0)break;
+  }
+  g.setSpeed(0);return {rides,boarding};
+});
+ok('셔틀 승객과 기사의 4초 이동 거리와 게임 시각별 도착 예정',
+  motion.rides.every(r=>r.distance>30&&Math.abs(r.distance-motion.rides[0].distance)<.001&&
+    Math.abs(r.elapsed/r.speed-.4)<.001&&(r.etaChange==null||Math.abs(r.etaChange/r.speed-.4)<.001)),
+  motion.rides.map(r=>r.distance.toFixed(3)+'m').join(', '));
+ok('서버 시계 보정 및 하차 직후 같은 셔틀 위치',motion.rides.every(r=>r.syncDistance<.001&&r.releaseDistance<.001));
+ok('60배 시계에서 기다리는 사람에게 실제 승차 시간 제공',motion.boarding>=3,motion.boarding.toFixed(2)+'초');
 ok('페이지 오류 없음',errs.length===0,errs.slice(0,4).join(' | '));
 for(const r of results)console.log(r[0],r[1],r[2]?', '+r[2]:'');
 const failed=results.some(r=>r[0]==='FAIL');

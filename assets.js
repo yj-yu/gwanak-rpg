@@ -353,10 +353,10 @@ function polyline(pts){const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i
     const dx=(b[0]-a[0])/L,dz=(b[1]-a[1])/L;return {x:a[0]+(b[0]-a[0])*t,z:a[1]+(b[1]-a[1])*t,dx,dz};}};}
 
 /* GLB 하나를 여러 곳에 인스턴싱 (메시마다 InstancedMesh 하나) */
-function glbInstanced(scene,obj,pl,shadow=true){if(!obj||!pl.length)return 0;obj.updateMatrixWorld(true);const M=new T.Matrix4(),q=new T.Quaternion(),Y=new T.Vector3(0,1,0);
+function glbInstanced(scene,obj,pl,shadow=true,instances){if(!obj||!pl.length)return 0;obj.updateMatrixWorld(true);const M=new T.Matrix4(),q=new T.Quaternion(),Y=new T.Vector3(0,1,0);
   obj.traverse(m=>{if(!m.isMesh)return;const local=m.matrixWorld.clone();const im=new T.InstancedMesh(m.geometry,m.material,pl.length);
     pl.forEach((p,i)=>{q.setFromAxisAngle(Y,p[3]||0);M.compose(new T.Vector3(p[0],p[1],p[2]),q,new T.Vector3(p[4]||1,p[4]||1,p[4]||1));im.setMatrixAt(i,M.clone().multiply(local));});
-    im.castShadow=shadow;im.receiveShadow=true;im.computeBoundingSphere&&im.computeBoundingSphere();scene.add(im);});return pl.length;}
+    im.castShadow=shadow;im.receiveShadow=true;im.computeBoundingSphere&&im.computeBoundingSphere();scene.add(im);if(instances)instances.push(im);});return pl.length;}
 /* ───────── GLB 교체 (선택) ───────── */
 let GLB={};
 let pendingGatePlaza;
@@ -532,7 +532,7 @@ function attach(G){
   API.stats={...API.stats,cats:G.CATS?G.CATS.length:0,traffic:traffic.length,hikers:hikers.length,vend,racks,bins};
   API.ambient=function(dt){const sp=G.speed;const h=G.hourOf();const run=sp>0?Math.min(dt,0.1)*sp:0; // 게임 배속 반영 (NPC, 셔틀과 같은 기준)
     const VP=window.VehPose;
-    for(const t of traffic){t.s+=t.dir*t.v*run*(VP?VP.mul(t.o):1);if(t.s>route.len){t.s=route.len;t.dir=-1;}if(t.s<0){t.s=0;t.dir=1;}
+    for(const t of traffic){if(t.taken)continue;t.s+=t.dir*t.v*(sp>0?Math.min(dt,.1):0)*(VP?VP.mul(t.o):1);if(t.s>route.len){t.s=route.len;t.dir=-1;}if(t.s<0){t.s=0;t.dir=1;}
       const p=route.at(t.s);const fx=p.dx*t.dir,fz=p.dz*t.dir;const x=p.x-fz*t.lane,z=p.z+fx*t.lane;
       // 언덕 자세: 앞뒤, 좌우 바퀴 높이로 기울기, 경사 따라 속도 조금(VehPose, 도로 메시와 같은 높이 함수)
       if(VP){let yaw=Math.atan2(fx,fz);if(t.yaw!=null){let d=yaw-t.yaw;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;yaw=t.yaw+d*Math.min(1,dt*6);}t.yaw=yaw;VP.pose(t.o,x,z,yaw,t.lane>3?VP.MOTO:VP.CAR);}

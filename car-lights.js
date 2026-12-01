@@ -39,7 +39,7 @@ function lampLayout(vehicle){
   LAYOUT.set(model,layout);return layout;}
 function shown(o){for(let q=o;q;q=q.parent){if(!q.visible)return false;if(q===G.scene)return true;}return false;}
 function vehicles(){const out=[];const A=window.ASSETS;
-  if(A&&A.traffic)for(const t of A.traffic)if(t&&t.o)out.push({o:t.o,moto:t.lane>3});
+  if(A&&A.traffic)for(const t of A.traffic)if(t&&t.o&&!t.taken)out.push({o:t.o,moto:t.lane>3});
   if(G.buses)for(const b of G.buses)if(b&&b.mesh)out.push({o:b.mesh,bus:true});
   try{const D=window.Vehicles&&Vehicles._D;if(D&&D.on&&D.mesh)out.push({o:D.mesh,moto:D.spec&&D.spec.kind==="moto",me:true,v:D.v});}catch(e){}
   try{const o=window.Taxi&&Taxi.obj&&Taxi.obj();if(o)out.push({o});}catch(e){}

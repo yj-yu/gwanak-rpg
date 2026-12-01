@@ -58,6 +58,8 @@ const cr=rd("critters.js");ok("노루 생물 코드(털색, 흰 노루, 안내 �
 const co=rd("cosmetics.js");ok("꾸미기: 노루 귀 머리띠, 노루 발자국(퀘스트 보상)",/\["roeband","hat"[^\]]*quest:"roe_jump"/.test(co)&&/\["trhoof","trail"[^\]]*quest:"roe_jump"/.test(co)&&/kind==="hoof"/.test(co));
 ok("랭킹 종류 deer_jump(클라이언트, 서버)",/"mg\.deer_jump":\{g:"mg",b:"low"/.test(rd("scores.js"))&&/deer_jump: TT\(/.test(rd("server/rank.js")));
 ok("노루 요정",/id:"f_roe"[^\n]*fairy:1[^\n]*lg:"roe_jump"/.test(rd("wild.js"))&&/ f_roe\(g\)\{/.test(rd("wild.js")));
-ok("index.html에 roe-jump.js",/<script src="roe-jump\.js"><\/script>/.test(rd("index.html")));
+const html=rd("index.html");
+ok("index.html에서 roe-jump.js를 읽음",/<script src="roe-jump\.js"><\/script>/.test(html)||
+   [...html.matchAll(/<script src="idle-mods\.js" data-idle="([^"]+)"/g)].some(m=>m[1].split(/\s+/).includes("roe-jump.js")));
 ok("가운뎃점 없음",!["roe-jump.js","legends/p30-roe-jumping.json"].some(f=>rd(f).includes("·")));
 console.log(fail?`\n${fail} FAIL`:"\nALL OK");process.exit(fail?1:0);

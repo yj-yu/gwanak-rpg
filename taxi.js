@@ -1,7 +1,7 @@
 /* 관악 택시 (taxi.js) — 어디서든 택시를 불러 원하는 곳까지 차도로 달려 준다
    X 키 또는 휴대폰 🚕 버튼 → 가까운 차도로 택시가 몇 초 만에 와서 선다 → 목적지(큰 지도, 검색, 퀘스트 목표, 즐겨찾기, 최근) 고르기
    → 택시까지 걸어가면 자동 탑승 → 차도(OSM service, residential 등, 본체 길 그래프의 차도 간선)를 따라 실제로 운전 → 길가에 내려 몇 걸음.
-, 속도: 30 m/s × 게임 배속(걷기 8, 달리기 14 m/s 규칙과 같은 기준). 길면 '빨리 감기'(남은 거리만큼 게임 시간을 넘김).
+, 속도: 30 m/s(걷기 8, 달리기 14 m/s 규칙과 같은 기준). 길면 '빨리 감기'(남은 거리만큼 게임 시간을 넘김).
 , 요금: 기본 4,800원(1.6km까지) + 131m마다 100원, 밤 22~04시 심야 할증 20%. 관악페이(P.pay, RPG._.pay)에서 차감, 모자라면 탑승 전에 안내.
      총장은 무료(👑 의전 차량).
 , 타고 가는 동안 방향키, WASD, E, 🚕 버튼 → '여기서 내리기'(간 만큼만 요금).
@@ -16,7 +16,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const pk=a=>a[Math.floor(Math.random()*a.length)];
 const KEY="gwanak.taxi.v1";let SV={recent:[]};try{Object.assign(SV,JSON.parse(localStorage.getItem(KEY)||"{}")||{});}catch(_){}
 const saveSV=()=>{try{localStorage.setItem(KEY,JSON.stringify(SV));}catch(_){}};
-const V=30;// m/s × 게임 배속
+const V=30;// m/s
 const CAR=t=>/trunk|primary|secondary|tertiary|residential|living|unclassified|service/.test(t);
 let G=null;
 // 상태: idle → coming(오는 중) → waiting(손님 기다림) → riding(운행) → leaving(떠남)
@@ -40,7 +40,7 @@ function laneOff(p){if(p.length<2)return p.slice();const out=[];for(let i=0;i<p.
   const o=(i===0||i===p.length-1)?2.6:1.8;out.push([p[i][0]-dz*o,p[i][1]+dx*o]);}return out;}
 function plan(ax,az,bx,bz){if(!G)return {ok:false};const p=route(nearCarNode(ax,az),nearCarNode(bx,bz));if(!p)return {ok:false};
   const d=plen(p)+Math.hypot(p[0][0]-ax,p[0][1]-az)*0+0;const walk=Math.hypot(p[p.length-1][0]-bx,p[p.length-1][1]-bz);
-  return {ok:true,dist:Math.round(d),min:Math.round((1.2+d/(V*60/10)+walk/80)*10)/10,fare:fareOf(d),walk:Math.round(walk)};}
+  return {ok:true,dist:Math.round(d),min:Math.round((1.2+d/(V*10)+walk/80)*G.clockRate*10)/10,fare:fareOf(d),walk:Math.round(walk)};}
 
 /* ───────── 택시 모형 ───────── */
 let MODEL=null,loading=false;
@@ -87,7 +87,7 @@ function call(){if(!G)return false;const P=G.P;
   let path=null;for(let k=0;k<14&&!path;k++){const a=Math.random()*6.28,r=120+Math.random()*140;const sn=nearCarNode(pu[0]+Math.cos(a)*r,pu[1]+Math.sin(a)*r);if(sn===pn)continue;const p=route(sn,pn);if(p&&p.length>1&&plen(p)<700)path=p;}
   if(!path)path=[[pu[0]+20,pu[1]],pu];
   T.pickup=pu;startPath(path);T.st="coming";dropObj();T.obj=makeObj();place();
-  const eta=Math.max(1,Math.round(plen(path)/(V*Math.max(0.25,G.speed||1))));
+  const eta=Math.max(1,Math.round(plen(path)/V));
   toast(`🚕 택시를 불렀어요. 약 ${eta}초 뒤 도착, 목적지를 골라 주세요`);try{window.__audio&&__audio.play("open");}catch(_){}
   if(!T.dest)pickDest();hud();return true;}
 function startPath(p){T.path=laneOff(p);T.seg=0;T.u=0;T.x=T.path[0][0];T.z=T.path[0][1];}
@@ -149,9 +149,9 @@ function place(){if(!T.obj)return;
   if(window.VehPose){VehPose.pose(T.obj,T.x,T.z,T.yaw,VehPose.TAXI);if(T.obj.userData.body)T.obj.userData.body.rotation.x=0;return;}
   T.obj.position.set(T.x,G.hAt(T.x,T.z),T.z);T.obj.rotation.y=T.yaw;
   const f=2,h1=G.hAt(T.x+Math.sin(T.yaw)*f,T.z+Math.cos(T.yaw)*f),h0=G.hAt(T.x-Math.sin(T.yaw)*f,T.z-Math.cos(T.yaw)*f);if(T.obj.userData.body)T.obj.userData.body.rotation.x=-Math.atan2(h1-h0,2*f);}
-function frame(rdt){if(!G||T.st==="idle")return;const P=G.P,spd=G.speed||0;
+function frame(rdt){if(!G||T.st==="idle"||G.speed<=0)return;const P=G.P;
   if(T.st==="coming"||T.st==="riding"||T.st==="leaving"){// 출발, 정차 때 천천히
-    let v=V*spd;if(T.st==="riding"&&T.path){const e=T.path[T.path.length-1];const dl=Math.hypot(e[0]-T.x,e[1]-T.z);if(dl<25)v*=Math.max(0.35,dl/25);}
+    let v=V;if(T.st==="riding"&&T.path){const e=T.path[T.path.length-1];const dl=Math.hypot(e[0]-T.x,e[1]-T.z);if(dl<25)v*=Math.max(0.35,dl/25);}
     if(window.VehPose&&T.obj)v*=VehPose.mul(T.obj);// 오르막은 조금 느리게, 내리막은 조금 빠르게
     const done=advance(v*rdt);if(done)arrive();
     if(T.st==="leaving"){T.leaveT-=rdt;if(T.leaveT<=0){dropObj();T.st="idle";hud();}}}
@@ -175,7 +175,7 @@ function hud(){let el=$("tx-hud");const P=G&&G.P;if(T.st==="idle"){if(el)el.hidd
   if(!el){el=document.createElement("div");el.id="tx-hud";el.className="panel";el.setAttribute("aria-live","polite");document.body.appendChild(el);el.addEventListener("click",e=>{const a=e.target.closest("[data-t]");if(!a)return;const k=a.dataset.t;if(k==="ff")fastForward();else if(k==="exit")exitHere();else if(k==="dest")pickDest();else if(k==="cancel")cancel();else if(k==="board"){if(Math.hypot(T.x-P.x,T.z-P.z)<45){G.P.x=T.x;G.P.z=T.z;board();}else toast("택시가 너무 멀어요. 가까이 가 주세요");}});}
   $("tx-btn")&&$("tx-btn").classList.toggle("on",T.st!=="leaving");
   let h="";const d=T.dest;
-  if(T.st==="coming"){const rem=T.path?plen(T.path.slice(T.seg))-T.u:0;h=`<span>🚕 택시 오는 중, ${Math.max(1,Math.round(rem/(V*Math.max(0.25,G.speed||1))))}초</span><span>${d?"→ <b>"+E(d.label)+"</b>":"목적지 미정"}</span><button type="button" data-t="dest">목적지</button><button type="button" data-t="cancel">취소</button>`;}
+  if(T.st==="coming"){const rem=T.path?plen(T.path.slice(T.seg))-T.u:0;h=`<span>🚕 택시 오는 중, ${Math.max(1,Math.round(rem/V))}초</span><span>${d?"→ <b>"+E(d.label)+"</b>":"목적지 미정"}</span><button type="button" data-t="dest">목적지</button><button type="button" data-t="cancel">취소</button>`;}
   else if(T.st==="waiting"){const dd=Math.round(Math.hypot(T.x-P.x,T.z-P.z));h=`<span>🚕 택시가 ${dd}m 앞에서 기다려요</span><span>${d?"→ <b>"+E(d.label)+"</b>":"목적지 미정"}</span><button type="button" data-t="board" class="pri">바로 타기</button><button type="button" data-t="dest">목적지</button><button type="button" data-t="cancel">취소</button>`;}
   else if(T.st==="riding"){let rem=0;if(T.path){for(let i=T.seg;i<T.path.length-1;i++)rem+=Math.hypot(T.path[i+1][0]-T.path[i][0],T.path[i+1][1]-T.path[i][1]);rem-=T.u;}
     h=`<span>${isPres()?"👑 의전 차량":"🚕"} → <b>${E(d?d.label:"")}</b></span><span>남은 ${rem<1000?Math.round(rem)+"m":(rem/1000).toFixed(1)+"km"}</span><span>${isPres()?"무료":won(fareOf(T.rideDist))}${night()?" 🌙":""}</span><button type="button" data-t="ff">⏩ 빨리 감기</button><button type="button" data-t="exit">여기서 내리기</button>`;}

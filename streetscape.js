@@ -123,7 +123,7 @@ function finish(root){for(const L of LAYERS){if(!L.items.length)continue;const n
 let lastCX=1e9,lastCZ=1e9;
 function compact(force){const G=window.__g;if(!G||!G.camera)return;const cx=G.camera.position.x,cz=G.camera.position.z;if(!force&&Math.hypot(cx-lastCX,cz-lastCZ)<15)return;lastCX=cx;lastCZ=cz;
   for(const L of LAYERS){const im=L.mesh;if(!im||L.keep)continue;const f2=L.far*L.far;let n=0;const A=im.instanceMatrix.array,C=im.instanceColor&&im.instanceColor.array;
-    for(const it of L.items){const dx=it.x-cx,dz=it.z-cz;if(dx*dx+dz*dz>f2)continue;A.set(it.e,n*16);if(C){col.set(it.c==null?0xffffff:it.c);C[n*3]=col.r;C[n*3+1]=col.g;C[n*3+2]=col.b;}n++;}
+    for(const it of L.items){if(it.taken)continue;const dx=it.x-cx,dz=it.z-cz;if(dx*dx+dz*dz>f2)continue;A.set(it.e,n*16);if(C){col.set(it.c==null?0xffffff:it.c);C[n*3]=col.r;C[n*3+1]=col.g;C[n*3+2]=col.b;}n++;}
     im.count=n;im.visible=n>0;im.instanceMatrix.needsUpdate=true;if(C)im.instanceColor.needsUpdate=true;im.boundingSphere=null;}}
 
 // Paths, signs and prop templates depend only on the loaded campus survey. Build
@@ -406,7 +406,17 @@ function build(G,prepared){const t0=performance.now(),R=window.Roads,A=window.AS
     Promise.all(ids.map(id=>AssetLib.get(id).catch(()=>null))).then(ms=>{ms.forEach((m,k)=>{if(!m)return;const L=layer("car-"+ids[k],m.geometry,m.material,{far:FAR_C,shadow:true,colors:true});
         cars.forEach((q,i)=>{if(Math.floor(hash(q.x,q.z+3)*ids.length)%ids.length!==k)return;add(L,q.x,surf(q.x,q.z)+0.02,q.z,q.ry,1,CC[Math.floor(hash(q.z,q.x)*CC.length)]);});
         const n=L.items.length,im=new T.InstancedMesh(L.geo,L.mat,Math.max(1,n));im.name="street-"+L.name;im.instanceColor=new T.InstancedBufferAttribute(new Float32Array(Math.max(1,n)*3),3);
-        im.castShadow=!LOW;im.receiveShadow=true;im.userData.__pfDone=1;L.mesh=im;root.add(im);ST["car_"+ids[k]]=n;});compact(true);}).catch(e=>console.warn("[STREET] cars",e));}
+        im.castShadow=!LOW;im.receiveShadow=true;im.userData.__pfDone=1;L.mesh=im;root.add(im);ST["car_"+ids[k]]=n;
+        const poses=L.items.map(it=>({x:it.x,y:it.e[13],z:it.z,ry:Math.atan2(it.e[8],it.e[10]),model:ids[k]}));
+        window.CampusCars?.register(poses,i=>{
+          const cam=G.camera.position,p=poses[i];return im.visible&&Math.hypot(p.x-cam.x,p.z-cam.z)<L.far;
+        },i=>{
+          const it=L.items[i],mat=L.mat.clone();mat.color.multiply(new T.Color(it.c));
+          const mesh=new T.Mesh(L.geo,mat);mesh.castShadow=im.castShadow;mesh.receiveShadow=im.receiveShadow;
+          it.taken=true;compact(true);
+          return {mesh,restore(){mesh.removeFromParent();mat.dispose();it.taken=false;compact(true);}};
+        });
+      });compact(true);}).catch(e=>console.warn("[STREET] cars",e));}
   // render.js 빛 웅덩이가 이 불빛 목록을 쓰게
   if(L_glow.mesh){L_glow.mesh.frustumCulled=false;try{if(window.ASSETS)ASSETS.lampGlowMesh=L_glow.mesh;}catch(e){}}
   setInterval(()=>{try{compact(false);if(L_glow.mesh)L_glow.mesh.visible=glowMat.opacity>0.01;}catch(e){}},500);

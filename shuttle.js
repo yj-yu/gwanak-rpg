@@ -1,7 +1,7 @@
 /* 셔틀 길찾기 API (shuttle.js), 본체 index.html의 셔틀 시간표(__g.SH)를 써서 걷기와 셔틀을 게임 분으로 비교한다.
    window.Shuttle = {
      plan(ax,az,bx,bz,opt?) → {best:'walk'|'bus', walkMin, busMin, board:{stop,name,x,z,line}, alight:{stop,name,x,z}, waitMin, rideMin, line, lineName, extra, legs:[...]}
-        걷기(실제 길, 오르막 반영, 기본 80m/게임분, opt.walkV로 바꿈)와 셔틀(정류장까지 걷기+대기+탑승+내려서 걷기)을 비교. 셔틀이 1분 넘게 빠를 때만 best:'bus'
+        걷기(실제 길, 오르막 반영, 1배에서 기본 80m/게임분, opt.walkV로 바꿈)와 셔틀(정류장까지 걷기+대기+탑승+내려서 걷기)을 비교. 셔틀이 1분 넘게 빠를 때만 best:'bus'
      stops() → [{id,name,x,z,lines:[노선 id]}]
      lines() → [{id,name,T,headway,stops:[id...]}]
      nextBus(stopId, lineId?) → {min, line, lineName, extra, at(게임 시각)} 정류장에 다음 셔틀이 서기까지 게임 분(지금 서 있으면 0)
@@ -23,7 +23,7 @@ function walkLen(ax,az,bx,bz){const g=G,N=g.NODES;const a=g.nearestNode(ax,az),b
   let L=Math.hypot(N[a][0]-ax,N[a][1]-az)+Math.hypot(N[b][0]-bx,N[b][1]-bz);for(let i=1;i<p.length;i++){const u=N[p[i-1]],v=N[p[i]];L+=Math.hypot(v[0]-u[0],v[1]-u[1])+Math.max(0,v[2]-u[2])*4;}
   return Math.max(st,L);}
 const r1=x=>Math.round(x*10)/10;
-function plan(ax,az,bx,bz,opt){const S=SH();if(!S)return null;opt=opt||{};const V=opt.walkV||WALK_V;
+function plan(ax,az,bx,bz,opt){const S=SH();if(!S)return null;opt=opt||{};const rate=G.clockRate,V=(opt.walkV||WALK_V)/rate;
   const key=[ax,az,bx,bz].map(v=>Math.round(v)).join(",")+"|"+V+"|"+Math.floor(G.t*10);if(cache&&cache.key===key)return cache.r;
   const walkM=walkLen(ax,az,bx,bz);const walkMin=walkM/V;
   const near=(x,z)=>S.STOPS.map(s=>[s,Math.hypot(s.c[0]-x,s.c[1]-z)]).sort((p,q)=>p[1]-q[1]).slice(0,5);
@@ -33,7 +33,7 @@ function plan(ax,az,bx,bz,opt){const S=SH();if(!S)return null;opt=opt||{};const 
     for(let i=0;i<L.stops.length;i++){if(L.stops[i]!==A)continue;const rm=S.rideMin(L,i,B);if(rm>=1e8)continue;
       // 이 노선 버스 중 내가 정류장에 닿은 뒤 처음 서는 버스
       let nb=null;for(const b of S.buses){if(b.line!==L)continue;const r=S.busNextAt(b,A,wa,i);if(r&&(!nb||r.arrIn<nb.arrIn))nb=r;}
-      if(!nb)continue;const wait=Math.max(0,nb.arrIn-wa);const tot=wa+wait+S.D+rm+wb;if(!best||tot<best.tot)best={A,B,L,i,wa,wb,wait,ride:S.D+rm,tot,extra:nb.extra,at:G.t+wa+wait};}
+      if(!nb)continue;const wait=Math.max(0,nb.arrIn-wa);const ride=(S.D+rm)*rate,tot=wa+wait+ride+wb;if(!best||tot<best.tot)best={A,B,L,i,wa,wb,wait,ride,tot,extra:nb.extra,at:G.t+wa+wait};}
     return best;};
   for(const [A,dA] of NA)for(const [B,dB] of NB){if(A===B)continue;for(const L of A.lines){if(!B.lines.includes(L))continue;const e=est(A,dA,B,dB,L);if(e)cands.push({e,dA,dB});}}
   cands.sort((p,q)=>p.e.tot-q.e.tot);let bus=null;
@@ -51,7 +51,7 @@ function nextBus(stopId,lineId){const S=SH(),st=stopOf(stopId);if(!S||!st)return
   return {min:r1(r.wait),line:r.line.id,lineName:r.line.name,extra:r.extra,at:r1(G.t+r.wait)};}
 function boardables(){const P=G.P;return SH().buses.filter(b=>b.wait>0&&Math.hypot(b.x-P.x,b.z-P.z)<30);}
 // 버스 b를 지금 타면 정류장 dest에 몇 분 뒤 닿는지
-function arriveVia(b,dest){const L=b.line;if(!L.stops.includes(dest))return 1e9;const i=b.atIdx>=0?b.atIdx:-1;if(i<0)return 1e9;return b.wait+SH().rideMin(L,i,dest);}
+function arriveVia(b,dest){const L=b.line;if(!L.stops.includes(dest))return 1e9;const i=b.atIdx>=0?b.atIdx:-1;if(i<0)return 1e9;return (b.wait+SH().rideMin(L,i,dest))*G.clockRate;}
 function board(destId,opt){if(!G)return false;opt=opt||{};const P=G.P,S=SH();if(P.riding)return true;if(P.inside||(G.SM&&G.SM.on))return false;
   const C=boardables();if(!C.length)return false;let dest=destId!=null?stopOf(destId):null,line=opt.line||null;
   if(!dest&&lastPlan&&lastPlan.best==="bus"&&performance.now()-lastPlanAt<600000&&C.some(b=>b.stop&&b.stop.id===lastPlan.board.stop)){dest=stopOf(lastPlan.alight.stop);line=line||lastPlan.line;}
@@ -61,7 +61,7 @@ function board(destId,opt){if(!G)return false;opt=opt||{};const P=G.P,S=SH();if(
     if(!b){for(const c of C){const t=arriveVia(c,dest);if(t<bestT){bestT=t;b=c;}}}
     if(!b||bestT>=1e8)return false;
     // 다른 노선 버스를 기다리는 게 더 빠르면 이 버스는 보낸다
-    if(!opt.any&&here){for(const L of here.lines){if(L===b.line||!L.stops.includes(dest))continue;const r=S.nextBusAt(here,L.id);if(!r)continue;const t=r.wait+S.D+S.rideMin(L,r.i,dest);if(t<bestT-1)return false;}}}
+    if(!opt.any&&here){for(const L of here.lines){if(L===b.line||!L.stops.includes(dest))continue;const r=S.nextBusAt(here,L.id);if(!r)continue;const t=r.wait+(S.D+S.rideMin(L,r.i,dest))*G.clockRate;if(t<bestT-1)return false;}}}
   else b=(line&&C.find(c=>c.line.id===line))||C[0];
   S.boardBus(b,dest,false);if(dest)G.toast(`🚌 ${b.line.name}${b.extra?"(증편)":""} 탑승, ${dest.name}에서 내려요`);return true;}
 function alightAt(stopId){if(!G)return false;const P=G.P,S=SH();const b=P.riding;if(!b)return false;

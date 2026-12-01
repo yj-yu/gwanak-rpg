@@ -7,7 +7,7 @@
      → 숲 가장자리에서 노루의 마음 얻기(이 파일: 뛰지 말고 다가가 가만히 6초, 깃발 roe_trust) → 노루를 따라 점프 코스 완주(깃발 roe_course) → 전망 바위.
    - 점프 코스: 공대 계곡길 숲길 약 160m(오르막). 빛나는 발자국을 따라 통나무 7개를 뛰어넘고, 개울 세 곳은 징검돌 사이를 뛰어 건넌다. 체크포인트 둘.
      점프는 Space 또는 J, 휴대폰은 오른쪽 아래 🦌 버튼. 한 번에 체력 2(모자라면 낮고 짧은 점프). 통나무에 걸리면 뒤로 밀리고, 물에 빠지거나 등산로를
-     7m 넘게 벗어나면 마지막 체크포인트로. 시간은 게임 배속을 반영한 시간(배속으로 기록을 줄일 수 없다).
+     7m 넘게 벗어나면 마지막 체크포인트로. 기록과 점프는 실제 경과 시간(정지 시간 제외)을 쓴다.
    - 다 푼 뒤에는 '노루 점핑 타임 어택'(Scores 'deer_jump', 낮을수록 좋음). 게임 하루 한 번 완주 보너스(Balance 'roejump').
    - 노루를 처음 가까이서 보면 전설 도감 이스터에그 '관악산 노루를 만났다', 흰 노루는 '흰 노루'.
    - 'you need no energy!': 노루와 친해졌을 때, 코스 체크포인트에서 체력이 60 아래면 노루가 껑충 뛰며 머리 위에 말풍선을 띄우고 체력 +12(게임 하루 5번).
@@ -155,12 +155,12 @@ function finish(){const secs=Math.round(R.t*10)/10;R.state="idle";jb.hidden=true
   if(R.mode==="quest"){S().course=true;ST.save();setFlag("roe_course");K.toast(L("노루를 따라 전망 바위까지 왔다! 기록 {s}초.","You followed the deer all the way to the overlook rock! Time {s} s.",secs.toFixed(1))+bonus);}
   else K.toast(L("노루 점핑 {s}초{s}","Roe deer jumping {s} s{s}",secs.toFixed(1),first?L(", 내 최고 기록!",", personal best!"):"")+bonus);
   K.snd("levelup");}
-function raceTick(rdt){const P=G.P,sp=Math.max(0.0001,G.speed||1),gdt=rdt*sp;
+function raceTick(rdt){const P=G.P;
   if(R.state==="count"){R.count-=rdt;setHud(R.count>0?L("🦌 {#}","🦌 {#}",Math.ceil(R.count)):L("🦌 출발!","🦌 Go!"),L("Space 또는 J, 휴대폰은 🦌 버튼으로 점프","Jump with Space or J, or the 🦌 button on phones"));
     const p=at(0.5);P.x=p.x;P.z=p.z;if(R.count<=0){R.state="run";K.snd("good");}return;}
   if(R.state!=="run")return;if(P.inside||P.riding){stop(L("노루 점핑이 끝났어요","The roe deer jumping ended"));return;}
-  R.t+=gdt;
-  if(J.t>=0){J.t+=gdt;if(J.t>(J.weak?JT_W:JT))J.t=-1;}J.h=J.t>=0?jumpH(J.t,J.weak):0;
+  R.t+=rdt;
+  if(J.t>=0){J.t+=rdt;if(J.t>(J.weak?JT_W:JT))J.t=-1;}J.h=J.t>=0?jumpH(J.t,J.weak):0;
   const pr=proj(P.x,P.z);const s=pr.s;
   if(pr.d>OFF){back(cpBefore(R.prevS),L("등산로 밖은 식생 보호 구역이에요. 체크포인트로!","Off the trail is a plant protection zone. Back to the checkpoint!"));return;}
   if(pr.d<HALF+0.5){for(const g of LOGS)if(R.prevS<g&&s>=g&&J.h<LOG_H){back(g-2.5,L("통나무에 걸려 휘청! 뛰어넘자.","Tripped on a log! Jump over it."),"logF");return;}
@@ -237,8 +237,8 @@ K.spot(()=>R.state==="idle"&&unlocked()&&!G.P.inside&&Math.hypot(G.P.x-START[0],
 /* ───────── 매 프레임 ───────── */
 let slow2=0,last=performance.now(),pv=0,px0=G.P.x,pz0=G.P.z,slow=0,farMountain=false;
 function frame(now){const rdt=Math.min(0.1,(now-last)/1000);last=now;
-  if(document.hidden){requestAnimationFrame(frame);return;}
-  try{const P=G.P,sp=Math.max(0.0001,G.speed||1);const mv=Math.hypot(P.x-px0,P.z-pz0)/Math.max(0.001,rdt)/sp;px0=P.x;pz0=P.z;pv+=(mv-pv)*Math.min(1,rdt*6);
+  if(document.hidden||G.speed<=0){requestAnimationFrame(frame);return;}
+  try{const P=G.P;const mv=Math.hypot(P.x-px0,P.z-pz0)/Math.max(0.001,rdt);px0=P.x;pz0=P.z;pv+=(mv-pv)*Math.min(1,rdt*6);
     if(R.state!=="idle")raceTick(rdt);
     else if(!farMountain){const k=lstep();
       if(k===ST_TRUST&&!P.inside)trustTick(rdt,pv);

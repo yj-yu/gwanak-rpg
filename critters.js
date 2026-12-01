@@ -174,9 +174,9 @@ function roeDraw(i0,d,lift,bp,fl,hl,et,roll){let S2=roeIM,i=i0,ai=d.ai;if(d.whit
 const actLevel=h=>(h>=5&&h<8.5)||(h>=17&&h<20)?1:(h>=8.5&&h<17)?0.4:0.12;
 let roeFrame=0;
 function roeTick(rdt,h,sea,px,pz,out,now){roeFrame++;roeWhite();roeCoat(sea);whiteDrawn=false;
-  const c0=camPos();const spd=Math.max(0.0001,(G.speed||1));
+  const c0=camPos();
   const pv=CR._pv||(CR._pv={x:px,z:pz,v:0});const mv=Math.hypot(px-pv.x,pz-pv.z)/Math.max(0.001,rdt);pv.v+= (mv-pv.v)*Math.min(1,rdt*6);pv.x=px;pv.z=pz;
-  const pr=pv.v/spd,running=pr>9.5&&out,moving=pr>1.2&&out;let any=false;const dawn=actLevel(h)>=1;
+  const running=pv.v>9.5&&out,moving=pv.v>1.2&&out;let any=false;const dawn=actLevel(h)>=1;
   roes.forEach((d,i)=>{
     if(d.guide&&!d.active){roeHide(i,d);return;}
     const dc=Math.hypot(c0.x-d.x,c0.z-d.z);
@@ -189,7 +189,7 @@ function roeTick(rdt,h,sea,px,pz,out,now){roeFrame++;roeWhite();roeCoat(sea);whi
     let lift=0,bp=0,fl=0,hl=0,et=0,roll=0,hdT=-0.9;
     if(d.guide){// 안내 노루: 목표가 있으면 껑충껑충, 없으면 풀 뜯다가 사람을 쳐다봄
       const tdx=d.tx==null?0:d.tx-d.x,tdz=d.tz==null?0:d.tz-d.z,td=Math.hypot(tdx,tdz);
-      if(td>0.6){d.mode="bound";const s=Math.min(td,d.spd*rdt*spd);d.x+=tdx/td*s;d.z+=tdz/td*s;const yw=-Math.atan2(tdz,tdx);d.yaw+=((yw-d.yaw+Math.PI*3)%(Math.PI*2)-Math.PI)*Math.min(1,rdt*10);}
+      if(td>0.6){d.mode="bound";const s=Math.min(td,d.spd*(G.speed>0?rdt:0));d.x+=tdx/td*s;d.z+=tdz/td*s;const yw=-Math.atan2(tdz,tdx);d.yaw+=((yw-d.yaw+Math.PI*3)%(Math.PI*2)-Math.PI)*Math.min(1,rdt*10);}
       else{d.mode=d.look&&dp<18?"alert":"graze";if(d.mode==="alert"){const yw=-Math.atan2(pz-d.z,px-d.x);d.yaw+=((yw-d.yaw+Math.PI*3)%(Math.PI*2)-Math.PI)*Math.min(1,rdt*3);}}}
     else{
       if(d.flee>0){d.flee-=rdt;d.x+=d.vx*rdt;d.z+=d.vz*rdt;if(!free(d.x,d.z,0.5)){d.vx=-d.vx;d.vz=-d.vz;d.yaw+=Math.PI;}if(d.flee<=0){d.gone=50+rnd()*60;}d.mode="bound";}

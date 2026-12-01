@@ -145,7 +145,7 @@ function clockSync(force) {
     if (d > 720) { nt -= 1440; d -= 1440; } else if (d < -720) { nt += 1440; d += 1440; }     // 가까운 쪽 날짜로
     if (nt < 0) { nt += 1440; d += 1440; }
     if (Math.abs(d) < 0.5) return;
-    if (d > 0 && d <= 20) G.simStep(d, true); else G.t = nt;    // 조금 뒤처졌으면 따라잡고, 많이 다르면 맞춘다
+    if (d > 0 && d <= 20) G.simStep(d, true, 0); else G.t = nt;    // 조금 뒤처졌으면 따라잡고, 많이 다르면 맞춘다
   } catch (e) { console.warn("net clock", e); }
 }   // 한국 시각 기준 분(날짜 포함: 1440으로 나눈 몫이 날짜, 나머지가 하루 중 시각)
 function defaultSched(c) {

@@ -22,8 +22,21 @@ await p.keyboard.down('w');await p.waitForTimeout(8000);
 const dr=await p.evaluate(()=>Vehicles.state());await p.screenshot({path:OUT+'/veh_drive.png'});await p.keyboard.up('w');
 ok('운전: 앞으로 달림, 제한속도',dr.kmh>5&&dr.kmh<=33,JSON.stringify({kmh:dr.kmh,x:dr.x,z:dr.z,pitch:dr.pitch}));
 // 사람 앞 자동 정지: NPC 하나를 차 앞 6m에 세운다
-const ped=await p.evaluate(async()=>{const g=__g,S=Vehicles._D;const n=g.npcs.find(n=>n.vis)||g.npcs[0];n.vis=true;const fx=Math.sin(S.yaw),fz=Math.cos(S.yaw);S.v=20;n.x=S.x+fx*7;n.z=S.z+fz*7;n.path=[];n.obj.visible=true;
-  Vehicles._keys.w=true;await new Promise(r=>setTimeout(r,5000));Vehicles._keys.w=false;const d=Math.hypot(n.x-S.x,n.z-S.z);return {v:S.v,d};});
+const ped=await p.evaluate(async()=>{
+  const g=__g,S=Vehicles._D,n=g.npcs.find(n=>n.vis)||g.npcs[0];
+  const original={x:n.x,z:n.z,loc:n.loc,dest:n.dest,path:n.path,sched:n.sched,vis:n.vis};
+  const visible=n.obj.visible;
+  try{
+    // Keep the pedestrian on the street throughout the trial, including minute boundaries.
+    Object.assign(n,{x:S.x+Math.sin(S.yaw)*7,z:S.z+Math.cos(S.yaw)*7,vis:true,
+      loc:"WANDER",dest:null,path:[],sched:[{h0:0,h1:24,b:"WANDER"}]});
+    n.obj.visible=true;S.v=20;Vehicles._keys.w=true;
+    await new Promise(r=>setTimeout(r,5000));
+    return {v:S.v,d:Math.hypot(n.x-S.x,n.z-S.z)};
+  }finally{
+    Vehicles._keys.w=false;Object.assign(n,original);n.obj.visible=visible;
+  }
+});
 ok('보행자 앞 자동 정지(다치지 않음)',Math.abs(ped.v)<1&&ped.d>1.5,JSON.stringify(ped));
 // 내리기, 저장 왕복
 const sv=await p.evaluate(()=>{Vehicles.dismount();const o=RPGSave.collect();const e=o.ext.vehicles;Vehicles._S.own={};RPGSave.ext?0:0;const h=RPGSave;return {own:Object.keys(e.own),on:Vehicles.driving(),ext:!!e};});

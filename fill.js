@@ -177,10 +177,10 @@ function lot(G){if(API.lotDone)return;API.lotDone=true;const R=window.Roads;
   ST.cars=picks.length;
   const addCars=parts=>{const M=new T.Matrix4(),Q=new T.Quaternion(),V=new T.Vector3(),S=new T.Vector3(1,1,1),E=new T.Euler();const p2=pos.slice(),c2=col.slice();
     for(const p of picks){const g=parts[p.k];const Pa=g.getAttribute("position"),Ca=g.getAttribute("color"),idx=g.index?g.index.array:null;E.set(0,p.ry,0);Q.setFromEuler(E);M.compose(V.set(p.x,surf(p.x,p.z)-0.04,p.z),Q,S);
-      const n=idx?idx.length:Pa.count;for(let i=0;i<n;i++){const j=idx?idx[i]:i;V.fromBufferAttribute(Pa,j).applyMatrix4(M);p2.push(V.x,V.y,V.z);
+      const n=idx?idx.length:Pa.count;p.first=p2.length/3;p.count=n;p.y=V.y;p.model=["car_sedan","car_hatchback","car_wagon"][p.k];for(let i=0;i<n;i++){const j=idx?idx[i]:i;V.fromBufferAttribute(Pa,j).applyMatrix4(M);p2.push(V.x,V.y,V.z);
         let r=1,gg=1,b=1;if(Ca){r=Ca.getX(j);gg=Ca.getY(j);b=Ca.getZ(j);}const lum=(r+gg+b)/3;const body=lum>0.35&&Math.abs(r-gg)<0.12&&Math.abs(gg-b)<0.12||r>0.45&&gg<0.35;
         if(body){const k=Math.min(1,lum*1.4);c2.push(p.c.r*k,p.c.g*k,p.c.b*k);}else c2.push(r,gg,b);}}
-    const old=mesh.geometry;mesh.geometry=geoOf(p2,c2);old.dispose();mesh.castShadow=!MOBILE;};
+    const old=mesh.geometry;mesh.geometry=geoOf(p2,c2);old.dispose();mesh.castShadow=!MOBILE;window.CampusCars?.fromMerged(mesh,picks);};
   const AL=window.AssetLib;if(AL&&AL.near&&AL.get)AL.near(C0[0],C0[1],320,()=>{Promise.all(["car_sedan","car_hatchback","car_wagon"].map(id=>AL.get(id))).then(a=>{try{addCars(a.map(x=>x.geometry));}catch(e){console.warn("[FILL] cars",e);}}).catch(e=>console.warn("[FILL] cars",e));
     // 관목: 도로 쪽 화단 띠, 주차장 바깥 둘레
     const bl=[];for(let s=SA+1;s<=SL-SA-1;s+=1.7)bl.push(P(s,LOT.T0+(T1-LOT.T0)/2+(rnd()-0.5)*0.4));

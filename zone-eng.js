@@ -1909,7 +1909,7 @@ const XTRA={
         return {x,z,y:base+.04,ry:Math.atan2(front.n[0],front.n[1]),color};
       });
       AssetLib.instance("car_sedan",cars,{parent:G.scene,far:175,shadow:!MOBILE})
-        .then(mesh=>{mesh.name="33-parking-cars";})
+        .then(mesh=>{mesh.name="33-parking-cars";window.CampusCars?.fromInstances([mesh],null,"car_sedan");})
         .catch(()=>{}); // The independently modelled parking bays also render without the optional prop pack.
     }
     I.top=Math.max(I.YT+I.par,top+.04);

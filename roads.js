@@ -2529,8 +2529,11 @@ for(const [cx,cz,stalls] of campusParking){
           });
           staticCarModels.set(id,model);
         }
-        ASSETS._lib.glbInstanced(root,model,cars.map(p=>[p.x,p.y,p.z,p.ry,1]),!LOW);
+        const instances=[];
+        ASSETS._lib.glbInstanced(root,model,cars.map(p=>[p.x,p.y,p.z,p.ry,1]),!LOW,instances);
+        window.CampusCars?.fromInstances(instances,cars.map(p=>({...p,rx:0,rz:0})),id);
       }else AssetLib.instance(id,cars,{parent:root,far:250,shadow:!LOW})
+        .then(im=>window.CampusCars?.fromInstances([im],null,id))
         .catch(error=>console.warn("[Roads] parking cars",error));
     });
   });
