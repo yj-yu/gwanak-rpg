@@ -37,16 +37,37 @@ def sample_roads(campus, centers, spacing=35, radius=100):
                 points.setdefault(key,(round(x,2),round(z,2)))
     return sorted(points.values(), key=lambda p:min(math.dist(p,c) for c in centers))
 
-def query(token, lon, lat):
-    params=urlencode(dict(lat=lat,lng=lon,radius=50,limit=100,fields=FIELDS))
-    req=Request("https://graph.mapillary.com/images?"+params,headers={"Authorization":"OAuth "+token})
+class CollectionError(RuntimeError):
+    def __init__(self, status, http_status=None):
+        super().__init__(status)
+        self.status = status
+        self.http_status = http_status
+
+def query(token, lon, lat, mode="nearby"):
+    if mode == "bbox":
+        dy = 50 / 110574
+        dx = 50 / (111320 * math.cos(math.radians(lat)))
+        bounds = (lon-dx, lat-dy, lon+dx, lat+dy)
+        params = dict(bbox=",".join(f"{v:.7f}" for v in bounds), limit=100, fields=FIELDS)
+    else:
+        params = dict(lat=lat, lng=lon, radius=50, limit=100, fields=FIELDS)
+    req = Request("https://graph.mapillary.com/images?" + urlencode(params))
+    req.add_unredirected_header("Authorization", "OAuth " + token)
     try:
-        with urlopen(req,timeout=25) as f: result=json.load(f)
+        with urlopen(req, timeout=25) as f:
+            result = json.load(f)
     except HTTPError as exc:
-        raise RuntimeError("Mapillary HTTP "+str(exc.code)) from None
-    except URLError:
-        raise RuntimeError("Mapillary network error") from None
-    if "data" not in result: raise RuntimeError("Mapillary response missing data")
+        status = ("auth_or_permission_error" if exc.code in (401, 403)
+                  else "rate_limited" if exc.code == 429 else "api_http_error")
+        raise CollectionError(status, exc.code) from None
+    except (URLError, TimeoutError):
+        raise CollectionError("network_error") from None
+    except (ValueError, UnicodeError):
+        raise CollectionError("invalid_response") from None
+    if not isinstance(result, dict) or "error" in result or not isinstance(result.get("data"), list):
+        raise CollectionError("invalid_response")
+    if any(not isinstance(row, dict) or not str(row.get("id", "")).isdigit() for row in result["data"]):
+        raise CollectionError("invalid_response")
     return result["data"]
 
 def rank(row, building, origin):
@@ -81,6 +102,7 @@ def main():
     parser.add_argument("--max-queries",type=int,default=40)
     parser.add_argument("--output",default="mapillary-evidence.json")
     parser.add_argument("--dry-run",action="store_true")
+    parser.add_argument("--query-mode", choices=("nearby", "bbox"), default="nearby")
     args=parser.parse_args()
     if not 1<=args.max_queries<=250: parser.error("max-queries must be 1..250")
     campus=json.loads(Path(args.campus).read_text())
@@ -90,26 +112,42 @@ def main():
     if args.dry_run:
         print(json.dumps(dict(buildings=[b.get("d") for b in buildings],queries=len(samples),samples=[gps(*p,campus["origin"]) for p in samples]),ensure_ascii=False,indent=2));return
     token=os.environ.get("MAPILLARY_TOKEN","").strip()
-    if not token: parser.error("set MAPILLARY_TOKEN in environment (never commit it)")
-    if any(ch.isspace() or ord(ch)<32 or ord(ch)>126 for ch in token):
-        parser.error("MAPILLARY_TOKEN contains invalid internal whitespace or characters; check GitHub Secret")
-    rows={}
-    for p in samples:
-        for row in query(token,*gps(*p,campus["origin"])):
-            if row.get("id"): rows[str(row["id"])]=row
+    status = "pending"
+    http_status = None
+    rows = {}
+    completed = 0
+    if not samples:
+        status = "no_samples"
+    elif not token:
+        status = "missing_token"
+    elif any(ch.isspace() or ord(ch)<32 or ord(ch)>126 for ch in token):
+        status = "invalid_token_format"
+    else:
+        try:
+            for p in samples:
+                for row in query(token, *gps(*p,campus["origin"]), mode=args.query_mode):
+                    rows[str(row["id"])] = row
+                completed += 1
+            status = "candidates_collected" if rows else "no_images"
+        except CollectionError as exc:
+            status, http_status = exc.status, exc.http_status
+    # A partial collection is useful for diagnosis but is never a success.
     result=[]
     for b in buildings:
-        ranked=sorted((v for row in rows.values() if (v:=rank(row,b,campus["origin"]))),key=lambda v:v["score"])
+        ranked=sorted((v for row in rows.values() if (v:=rank(row,b,campus["origin"]))),key=lambda v:(v["score"], -(v["captured_at"] if isinstance(v["captured_at"], (int,float)) else 0), v["id"]))
         selected=[];counts={}
         for v in ranked:
             key=v["sequence"] or v["id"]
+            if isinstance(key, dict): key=key.get("id") or v["id"]
             if counts.get(key,0)>=3: continue
             selected.append(v);counts[key]=counts.get(key,0)+1
             if len(selected)>=12: break
         result.append(dict(building=b.get("d"),name=b.get("n"),center=b["c"],candidates=selected,review="unreviewed"))
-    output=dict(schema=1,provider="Mapillary",query_count=len(samples),unique_images=len(rows),buildings=result,
+    output=dict(schema=1,provider="Mapillary",query_count=completed,planned_queries=len(samples),unique_images=len(rows),buildings=result,
+        status=status,http_status=http_status,query_mode=args.query_mode,
         note="Candidates are geometric estimates, not verified visibility. Review photos and licenses before changing scenery.")
     Path(args.output).write_text(json.dumps(output,ensure_ascii=False,indent=2)+"\n")
-    print("Wrote evidence for",len(result),"buildings;",len(rows),"unique images.")
+    print("Mapillary status:",status,"HTTP:",http_status,"queries:",completed,"/",len(samples),"unique images:",len(rows))
+    return 0 if status in ("candidates_collected","no_images") else 1
 
-if __name__=="__main__": main()
+if __name__=="__main__": raise SystemExit(main())
