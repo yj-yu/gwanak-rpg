@@ -26,3 +26,50 @@ python tools/mapillary_evidence.py --buildings 60 63 103 138 301 --output /tmp/m
 
 ## 현재 범위
 이 도구는 메타데이터 수집과 후보 선별 단계다. 실제 이미지 다운로드, AI 외관 인식, 3D 변경은 자동 실행하지 않는다. 토큰과 실제 사진 확인이 필요하다. 다른 캠퍼스는 해당 데이터의 좌표 변환 방식과 스키마를 검증한 뒤 재사용한다.
+
+## Independent campus collection / status
+
+The **Mapillary campus evidence** workflow (.github/workflows/mapillary.yml)
+runs two isolated jobs on main: Gwanak (existing building IDs 60,63,103,138,301)
+and Yeongeon (all OSM building footprints). It first runs offline tests and
+dry-run; PRs never run live collection. Yeongeon uses the existing
+campus-yeongeon.json importer (same Gwanak origin) in runner temporary storage
+when no published map exists. No synthetic geometry is used for live collection.
+No game runtime fetches Mapillary data. Evidence artifacts are separate from
+the published map and are not committed by the workflow.
+
+For manual collection: Settings → Secrets and variables → Actions, confirm
+repository secret MAPILLARY_TOKEN (do not paste it into logs or issues).
+Actions → Mapillary campus evidence → Run workflow → main.
+Download mapillary-evidence-gwanak / mapillary-evidence-yeongeon artifacts.
+For Yeongeon, the command is:
+```sh
+python -m py_compile tools/mapillary_evidence.py tools/import_yeongeon.py
+python tools/mapillary_evidence.py --campus campus-yeongeon.json --all-buildings --query-mode bbox --dry-run --max-queries 80
+python tools/mapillary_evidence.py --campus campus-yeongeon.json --all-buildings --query-mode bbox --max-queries 80 --output /tmp/yeongeon-mapillary.json
+```
+
+The bbox is west,south,east,north with approximately 50 m offsets;
+OAuth credentials are header-only. The original nearby mode is preserved for
+Gwanak. Sources: official developer documentation (login required),
+https://mapillary.github.io/mapillary-python-sdk/docs/mapillary/mapillary.interface/
+and https://github.com/survos/mapillary/blob/main/docs/api-contract.md
+(secondary contract summary; live API behavior must still be tested).
+
+Status interpretation:
+- candidates_collected: all planned queries succeeded and at least one valid
+  image ID was returned. This is **not** photo inspection or a visibility claim.
+- no_images: successful requests returned zero IDs; sampled coverage only.
+- missing_token / invalid_token_format: no API calls, check secret configuration.
+- auth_or_permission_error: HTTP 401/403; check token/access.
+- api_http_error / rate_limited / network_error / invalid_response:
+  request or response failure, not a coverage result. Partial counts are not success.
+- no_samples: no road sample, not evidence of absent imagery.
+- no artifact: map preparation, validation or collection did not finish.
+
+query_count is completed valid API responses; planned_queries is the requested
+sample count. unique_images counts deduplicated image IDs. Each building has
+candidate counts and unreviewed status. Dates break ranking ties; image
+retrieval and actual visual review are distinct later steps. No image bytes
+are downloaded by this workflow. Check licenses and attribution before any
+reuse.
