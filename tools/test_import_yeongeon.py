@@ -11,7 +11,7 @@ SPEC=importlib.util.spec_from_file_location(
 MODULE=importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
-XML=b"""<?xml version="1.0" encoding="UTF-8"?>
+XML="""<?xml version="1.0" encoding="UTF-8"?>
 <osm version="0.6">
   <node id="1" lat="37.5800" lon="127.0010"/>
   <node id="2" lat="37.5800" lon="127.0011"/>
@@ -26,7 +26,7 @@ XML=b"""<?xml version="1.0" encoding="UTF-8"?>
     <nd ref="1"/><nd ref="2"/>
     <tag k="highway" v="footway"/>
   </way>
-</osm>"""
+</osm>""".encode("utf-8")
 
 class FakeResponse:
     def __init__(self,body):self.body=body
@@ -53,6 +53,26 @@ class YeongeonImporterTests(unittest.TestCase):
             with self.assertRaises(MODULE.TemporaryProviderError):
                 MODULE.request_osm_map(37.5765,126.996,37.5845,127.0065)
         self.assertEqual(opened.call_count,3)
+
+    def test_full_refresh_classifies_every_failed_attempt(self):
+        import tempfile
+        def gateway():
+            return MODULE.HTTPError("https://example.invalid", 502, "gateway", {}, None)
+        timeout = TimeoutError("read timed out")
+        for label, responses, deferred in [
+            ("temporary", [timeout, gateway(), timeout] + [gateway(), timeout] * 2, True),
+            ("bad xml then timeout", [FakeResponse(b"<broken"), timeout, timeout] + [gateway()] * 4, False),
+            ("bad JSON", [timeout] * 3 + [gateway(), FakeResponse(b"{"), timeout, timeout], False),
+            ("unexpected error", [timeout] * 3 + [gateway(), ValueError("unexpected"), timeout, timeout], False),
+        ]:
+            with self.subTest(label=label), tempfile.TemporaryDirectory() as directory:
+                target = MODULE.Path(directory) / "campus-yeongeon.json"
+                target.write_bytes(b"previous map")
+                with mock.patch.object(MODULE, "urlopen", side_effect=responses), mock.patch.object(MODULE.time, "sleep"):
+                    with self.assertRaises(SystemExit) as result:
+                        MODULE.osm(target)
+                self.assertEqual(result.exception.code == 75, deferred)
+                self.assertEqual(target.read_bytes(), b"previous map")
 
     def test_osm_footprints_are_clipped_to_region(self):
         rect=(0.0,0.0,10.0,10.0)
