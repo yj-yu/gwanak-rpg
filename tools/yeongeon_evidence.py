@@ -110,6 +110,7 @@ def main():
     p.add_argument("--evidence", type=Path)
     p.add_argument("--max-queries", type=int, default=30)
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--geometry-only", action="store_true", help="Export public OSM geometry without named-building or token requirements")
     args=p.parse_args()
     if not 1<=args.max_queries<=60: p.error("max-queries must be 1..60")
     if args.fetch_osm:
@@ -120,6 +121,9 @@ def main():
     campus=geometry(raw)
     if not campus["r"] or not campus["b"]: p.error("no OSM roads or buildings")
     args.geometry.write_text(json.dumps(campus,ensure_ascii=False)+"\n")
+    if args.geometry_only:
+        print(f"OSM ways: {len(campus['b'])} buildings, {len(campus['r'])} roads; no Mapillary request")
+        return
     # Sample near named OSM buildings only; do not infer an official building number from a name.
     named=[b for b in campus["b"] if b["n"] and any(k in b["n"].lower() for k in
            ("서울대","서울대학교","의과","의학","간호","치의","대학병원","snu","medical","dentistry","nursing"))]
