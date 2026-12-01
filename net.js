@@ -101,46 +101,24 @@ function place(name) {
    서버가 쓰는 부재중 일기도 같은 시계라서 "지금 중앙도서관에 있다"가 모두에게 같다. */
 let skew = 0;   // 서버 시각 - 이 기기 시각(ms)
 const srvNow = () => Date.now() + skew;
-/* 함께하기의 공동 시계: 게임 1분 = 실제 CLOCK.ms(서버가 알려 준다, 기본 2.5초 = ×4). 밤(22시~6시)은 NIGHT_X배 빠르다.
-   하루 중 시각은 모두 같고, 며칠째인지는 각자 진행대로다. 배속, 일시정지, 시간 건너뛰기는 꺼진다(index.html의 __mclock 확인). */
-const CLOCK = { ms: 2500 };
-/* 밤(22시~6시)에는 시계가 NIGHT_X배 빨리 간다. 게임 하루는 실제 2시간(DAY_CYCLE_MS).
-   모든 사람이 같은 공식으로 계산하므로 시각은 모두 같다. */
-/* 게임 하루 = 실제 2시간(DAY_CYCLE_MS). 낮(6~22시)은 게임 1분 = 약 6.4초, 밤은 세 배 빠르게. 서버의 CLOCK.ms는 옛 기준이라 쓰지 않는다 */
-const NIGHT_X = 3, DAY_MIN = 960, NIGHT_MIN = 480, DAY_CYCLE_MS = 2 * 3600e3, DAY_MS_PER_MIN = DAY_CYCLE_MS / (DAY_MIN + NIGHT_MIN / NIGHT_X);
-const clockParts = () => { const D = DAY_MS_PER_MIN, N = DAY_MS_PER_MIN / NIGHT_X, dayMs = DAY_MIN * D; return { D, N, dayMs, cyc: dayMs + NIGHT_MIN * N }; };
-const worldMin = () => {                                      // 공동 게임 시각(분, 날짜 포함). 부재중 캐릭터도 이 시계로 움직인다
-  const { D, N, dayMs, cyc } = clockParts(), t = srvNow(), k = Math.floor(t / cyc), r = t - k * cyc;
-  const m = r < dayMs ? 360 + r / D : 1320 + (r - dayMs) / N;   // 6시부터 낮, 22시부터 밤
-  return k * 1440 + m;
-};
-const isNightNow = () => { const { dayMs, cyc } = clockParts(), t = srvNow(); return t - Math.floor(t / cyc) * cyc >= dayMs; };
-const clockSpeed = () => 10000 / (isNightNow() ? DAY_MS_PER_MIN / NIGHT_X : DAY_MS_PER_MIN);
-/* 혼자 접속 중(다른 접속자 0)일 때만 배속 ×1~×8. 다른 사람이 들어오면 ×1로 돌아가 공동 시각에 다시 맞춘다 */
-let boost = 1;
-const othersOnline = () => { for (const a of AV.values()) if (a.c && a.c.online && !isBlocked(a.id)) return true; return false; };
-function setBoost(b, quiet) {
-  b = Math.max(1, Math.min(8, Math.round(b)));
-  if (b > 1 && othersOnline()) { if (!quiet) try { G.toast(IL.L("다른 사람이 접속해 있어서 배속을 쓸 수 없어요(혼자일 때만 최대 ×8)", "Someone else is online, so speed-up is off (only when you're alone, up to x8)")); } catch (e) {} b = 1; }
-  if (b === boost) { try { const v = $("spv"); if (v) v.textContent = "×" + boost; } catch (e) {} return boost; }
-  boost = b; if (!quiet) try { G.toast(IL.L("게임 속도 ×", "Game speed x") + boost); } catch (e) {}
-  clockSync(true); return boost;
-}
+/* 온라인 공동 시계: 게임 1분 = 실제 5초 (고정 ×2, 낮과 밤 동일). */
+const CLOCK = { ms: 5000 };
+const worldMin = () => srvNow() / 5000;
 let clockOn = false, clockT = 0;
 function clockStart() {
   if (clockOn) return; clockOn = true;
-  window.__mclock = { ms: CLOCK.ms, speed: clockSpeed(), boost: d => setBoost(d === 0 ? 1 : boost * (d > 0 ? 2 : 0.5)), get solo() { return !othersOnline(); }, get x() { return boost; } };
-  try { G.setSpeed(window.__mclock.speed); const n = $("spNote"); if (n) n.textContent = IL.L("함께하기: 게임 하루 = 실제 약 2시간(밤 22시~6시는 세 배 빠르게). 모두 같은 시각이고, 혼자 접속 중일 때만 최대 ×8 배속을 쓸 수 있어요.", "Together: one game day is about 2 real hours (nights 22:00 to 06:00 run 3x faster). Everyone shares the same time; speed-up up to x8 works only while you are the only one online."); } catch (e) {}
+  window.__mclock = Object.freeze({ ms: 5000, speed: 2, night: false, solo: false, x: 2, boost: () => 2 });
+  try {
+    G.setSpeed(2);
+    for (const id of ["sp0","spDn","spv","spUp"]) { const el = $(id); if (el) el.disabled = true; }
+    const n = $("spNote"); if (n) n.textContent = IL.L("함께하기: ×2 고정. 게임 1분 = 실제 5초, 배속 조절 불가.", "Together: fixed x2. One game minute = 5 real seconds; speed adjustment disabled.");
+  } catch (e) {}
   clockSync();
 }
-function clockSync(force) {
+function clockSync() {
   if (!clockOn) return;
-  if (boost > 1 && othersOnline()) { boost = 1; force = true; try { G.toast(IL.L("다른 사람이 접속해서 공동 시각으로 돌아왔어요", "Someone joined, so you're back on shared time")); } catch (e) {} }
-  const sp = clockSpeed() * boost; window.__mclock.ms = CLOCK.ms; window.__mclock.speed = sp; window.__mclock.night = isNightNow();
   try {
-    if (G.speed !== sp) G.setSpeed(sp);
-    try { const v = $("spv"); if (v) v.textContent = "×" + boost; } catch (e) {}
-    if (boost > 1) return;   // 혼자 배속 중에는 내 시계가 앞서 간다. ×1로 돌아오면 공동 시각에 다시 맞춘다
+    if (G.speed !== 2) G.setSpeed(2);
     const cur = G.t, tod = worldMin() % 1440; let nt = Math.floor(cur / 1440) * 1440 + tod, d = nt - cur;
     if (d > 720) { nt -= 1440; d -= 1440; } else if (d < -720) { nt += 1440; d += 1440; }     // 가까운 쪽 날짜로
     if (nt < 0) { nt += 1440; d += 1440; }
@@ -462,7 +440,7 @@ function handle(m) {
       clearTimeout(connT); welcomed = true; backoff = 1500; viewUpdates = m.view === 1;
       for (const a of AV.values()) a.outOfView = false;
       SV = m.v || 1; if (m.now) skew = m.now - Date.now();
-      if (m.clock && m.clock.ms >= 250 && m.clock.ms <= 60000) CLOCK.ms = m.clock.ms; clockSync();
+      clockSync();
       const changedIdentity = me && me.id !== m.you?.id;
       if (changedIdentity || (myCh && myCh !== (m.ch || 1))) { chatLog.length = 0; renderChat(); }
       if (changedIdentity) { presOk = false; requestedSaveId = null; }
@@ -1035,7 +1013,7 @@ function idCard(c) {
 }
 function openLobby() {
   const url = serverURL();
-  if (!url && window.GwanakMode && window.GwanakMode.isSingle() && QS.get("server") !== "off") { pane(`<h2>🌐 함께하기</h2><p>지금은 <b>혼자 하기</b>예요. 함께하기로 바꾸면 다른 학생들과 같은 캠퍼스에서 같은 시각으로 지내요(게임 하루 = 실제 약 2시간, 밤은 세 배 빠르게, 혼자 접속 중일 때만 배속, 시간 건너뛰기 없음).</p><p>두 모드의 진행은 따로 저장돼요. 지금 하던 혼자 하기 진행은 그대로 남고, 다시 돌아오면 이어져요.</p><div class="acts"><button type="button" class="pri" id="net-tomulti">함께하기로 바꾸기</button><button type="button" id="net-close">닫기</button></div>`); $("net-tomulti").onclick = () => window.GwanakMode.switchTo("multi"); return; }
+  if (!url && window.GwanakMode && window.GwanakMode.isSingle() && QS.get("server") !== "off") { pane(`<h2>🌐 함께하기</h2><p>지금은 <b>혼자 하기</b>예요. 함께하기로 바꾸면 다른 학생들과 같은 캠퍼스에서 같은 시각으로 지내요(×2 고정, 시간 건너뛰기 없음).</p><p>두 모드의 진행은 따로 저장돼요. 지금 하던 혼자 하기 진행은 그대로 남고, 다시 돌아오면 이어져요.</p><div class="acts"><button type="button" class="pri" id="net-tomulti">함께하기로 바꾸기</button><button type="button" id="net-close">닫기</button></div>`); $("net-tomulti").onclick = () => window.GwanakMode.switchTo("multi"); return; }
   if (!url) return pane(`<h2>🌐 함께하기</h2><p>아직 연결할 서버가 없어서 혼자 하기로 진행 중이에요. 공개 주소에서 열면 다른 학생들과 같은 캠퍼스에서 만납니다.</p><div class="acts"><button type="button" id="net-close">닫기</button></div>`);
   if (status === "kicked") { pane(`<h2>🌐 함께하기</h2><p>같은 캐릭터가 다른 탭이나 기기에서 접속해서, 이 화면은 연결을 쉬고 있어요. 진행이 서로 덮어쓰이지 않게 한 곳에서만 접속돼요.</p><div class="acts"><button type="button" class="pri" id="net-here">여기서 다시 접속</button><button type="button" id="net-close">닫기</button></div>`); $("net-here").onclick = () => { closeLobby(); reconnectHere(); }; return; }
   if (status !== "online" && status !== "guest") return pane(`<h2>🌐 함께하기</h2><p>서버에 연결하는 중이에요… 연결되지 않아도 혼자 하기는 그대로 됩니다.</p><div class="acts"><button type="button" id="net-close">닫기</button></div>`);
