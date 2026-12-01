@@ -48,7 +48,7 @@ function materials(){
   historic:make("#956653"),brick:make("#a17b68"),hospital:make("#b8c2c2"),institution:make("#c4c1b6"),
   dorm:make("#b69b84"),campus:make("#c4c0b6"),roof:make("#4d5961"),glass:make("#557b8a",.27,.18),
   frame:make("#e0ddd4"),stone:make("#d8d1c3"),road:make("#4d5152"),walk:make("#b6b2a7"),
-  grass:make("#76966b"),park:make("#698b61"),water:make("#638f9e",.28,.05),trunk:make("#6e5947"),leaf:make("#567d52")
+  terrain:new T.MeshStandardMaterial({vertexColors:true,roughness:.82}),grass:make("#76966b"),park:make("#698b61"),water:make("#638f9e",.28,.05),trunk:make("#6e5947"),leaf:make("#567d52")
  };
  m.glass.side=T.DoubleSide;m.frame.side=T.DoubleSide;m.stone.side=T.DoubleSide;
  return m;
@@ -215,7 +215,7 @@ async function attachDaehanModel(){
 async function buildWorld(data,signal){
  API.data=data;
  const root=new T.Group();root.name="Yeongeon campus (lazy-loaded region)";root.visible=false;
- const mats=materials();API.root=root;API.mats=mats;buildTerrain(data,root,mats);buildAreas(data,root,mats);buildRoads(data,root,mats);await buildBuildings(data,root,mats,signal);signal.throwIfAborted();buildTrees(data,root,mats);
+ const mats=materials();API.root=root;API.mats=mats;buildTerrain(data,root,mats.terrain);buildAreas(data,root,mats);buildRoads(data,root,mats);await buildBuildings(data,root,mats,signal);signal.throwIfAborted();buildTrees(data,root,mats);
  const entry=samplePointOnRoad(data,data.entry||ENTRY);
  API.returnPoint=[entry[0]+7,entry[1]+5];buildReturnPortal(root,mats,API.returnPoint);API.data=data;API.root=root;API.mats=mats;
  window.__g.scene.add(root);API.stats={buildings:API.records.length,roads:data.r.length,areas:data.a.length,trees:data.trees?.length||0,official:API.records.filter(b=>b.dong).length};
@@ -280,7 +280,8 @@ function disposeRoot(){
  const geometries=new Set(),materials=new Set(Object.values(API.mats||{})),textures=new Set();
  root.traverse(o=>{if(o.userData.sharedAsset)return;
   if(o.isMesh&&o.geometry)geometries.add(o.geometry);
-  if(o.isMesh||o.isSprite)for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m){materials.add(m);if(o.isSprite&&m.map)textures.add(m.map);}
+  if(o.isInstancedMesh&&typeof o.dispose==="function")geometries.add(o);
+  if(o.isMesh||o.isSprite)for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m?.isMaterial){materials.add(m);if(o.isSprite&&m.map?.isTexture)textures.add(m.map);}
  });
  root.parent?.remove(root);
  // Detach state before dispatching GPU disposal events: a failing third-party
