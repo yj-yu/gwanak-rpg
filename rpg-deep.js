@@ -185,7 +185,7 @@ function collect(){const P=G.P;const ro=A.ROLES[R.role]||{};
      story:{done:[...S.done],active:S.story,step:S.step,shinyFound:S.found},more:{...Object.fromEntries(Object.entries(M).filter(([k,v])=>typeof v!=="object"||Array.isArray(v))),turf:[...M.turf]},
      badges:[...P.badges],dex:{buildings:[...P.dexB],foods:[...P.dexF],cats:[...P.dexC]},quests:P.quests.map(serQuest),dungeonDay:D.dungeonDay,battles:D.battles,wins:D.wins},
    party:D.party.map(p=>({...p})),ext:Object.fromEntries(Object.entries(EXT).map(([k,h])=>{try{return [k,h.collect()];}catch(e){console.warn("RPGSave ext "+k,e);return [k,null];}}))};}
-function validate(o){if(!o||o.format!==FORMAT)return "관악 RPG 저장 파일이 아니에요";if(o.version!==VERSION)return `지원하지 않는 버전(${o.version})`;if(!o.character||!A.ROLES[o.character.role])return "역할 정보가 없어요";return null;}
+function validate(o){if(!o||o.format!==FORMAT)return "관악 RPG 저장 파일이 아니에요";if(o.version!==VERSION)return `지원하지 않는 버전(${o.version})`;if(!o.character||!Object.prototype.hasOwnProperty.call(A.ROLES,o.character.role))return "역할 정보가 없어요";if(!o.game||!Number.isFinite(o.game.t))return "게임 시간 정보가 없거나 잘못되었어요";if(!o.character.pos||!Number.isFinite(o.character.pos.x)||!Number.isFinite(o.character.pos.z))return "위치 정보가 없거나 잘못되었어요";return null;}
 function apply(o,opt){opt=opt||{};if(!G)G=window.__g;/* 시작 화면(역할 고르기 전)에서도 불러올 수 있게: G는 원래 start 고리에서만 잡혔다 (BUG-004) */const err=validate(o);if(err){G.toast(err);return false;}const c=o.character,p=o.progress||{},inv=o.inventory||{},P=G.P;
   if(inv.customItems)Object.assign(X._.ITEMS,inv.customItems);
   const v1={t:o.game.t,role:c.role,dept:c.dept,lv:c.level,xp:c.xp,perks:c.perks,s:p.roleStats,cnt:p.counters,stamps:p.stamps,climb:p.climb,club:c.club,evDone:p.events,lab:c.lab,office:c.office,
