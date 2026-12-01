@@ -38,7 +38,7 @@ const VERSION = 4;                    // 3: 휴면 대응, 일기 확인(diaryAc
 const PS_V = 4;                       // 이 버전 이상 클라이언트만 묶음 "ps"를 안다
 const P_FLUSH = 150;                  // 위치는 채널마다 모아서 이 간격(ms)으로 한 번에 보낸다
 const P_FAR = 130, P_FAR_MS = 1000;   // 이보다 먼 사람의 걷는 위치는 받는 사람마다 1초에 한 번만(멈춤, 상태 바뀜은 바로)
-const CLOCK_MS = 2500;                // 함께하기의 공동 시계: 게임 1분 = 실제 2.5초(×4 고정). 밤(22시~6시)은 클라이언트가 세 배 빠르게 돌린다(net.js NIGHT_X), 모두에게 같은 시각
+const CLOCK_MS = 5000; // Online shared clock: fixed 2x, day and night.
 const MAX_CHARS = 5000;               // 캐릭터가 이보다 많아지면 오래 안 온 캐릭터부터 정리한다
 const PRUNE_AFTER = 60 * 864e5;       // 정리 대상: 60일 넘게 접속하지 않은 캐릭터(정지된 캐릭터는 남긴다)
 const FREE_REQ = 100000;              // Cloudflare 무료 요금제의 하루 요청 한도(UTC 기준 하루)
