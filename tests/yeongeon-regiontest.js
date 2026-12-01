@@ -51,7 +51,38 @@ const { chromium } = require('playwright');
     await page.waitForTimeout(500);
     assert.deepEqual(heavyRequests, [], 'approaching the shuttle must not load region assets');
     const departure = await page.evaluate(() => [window.__g.P.x, window.__g.P.z]);
-    await page.keyboard.press('e');
+    const board = page.locator('[data-key="yeongeon-board"]');
+    const openBoard = async () => {
+      await page.evaluate(() => document.activeElement?.blur?.());
+      await page.keyboard.press('e');
+      await board.waitFor({state:'visible',timeout:15000});
+    };
+    const assertStillGwanak = async () => {
+      await page.waitForFunction(() => !window.Yeongeon.loading && !window.Yeongeon.active && !window.Yeongeon.root, null, {timeout:30000});
+      const pos=await page.evaluate(()=>[window.__g.P.x,window.__g.P.z]);
+      assert.ok(Math.hypot(pos[0]-departure[0],pos[1]-departure[1])<1);
+    };
+    await openBoard();
+    assert.deepEqual(heavyRequests, [], 'opening the destination selection must not fetch assets');
+    // Keep the request pending while the player cancels. The route is released
+    // afterwards, even if browser abort has already terminated the request.
+    let pending;
+    const hold = route => { pending=route; };
+    await page.route('**/campus-yeongeon.json',hold);
+    await board.click();
+    await page.locator('[data-key="yeongeon-cancel"]').click();
+    await assertStillGwanak();
+    if(pending)await pending.abort().catch(()=>{});
+    await page.unroute('**/campus-yeongeon.json',hold);
+    await openBoard();
+    const fail=route=>route.fulfill({status:503,body:'Unavailable'});
+    await page.route('**/campus-yeongeon.json',fail);
+    await board.click();
+    await assertStillGwanak();
+    await page.unroute('**/campus-yeongeon.json',fail);
+    await openBoard();
+    const beforeSuccess=mapRequests.length;
+    await board.click();
     await page.waitForFunction(() =>
       window.Yeongeon?.active && window.Yeongeon.stats.buildings > 20,
       null, { timeout: 180000 });
@@ -76,7 +107,7 @@ const { chromium } = require('playwright');
     assert.equal(state.collision, true);
     assert.equal(state.groundFinite, true);
     assert.equal(state.daehanLandmark, true);
-    assert.equal(mapRequests.length, 1, 'map should load exactly once');
+    assert.equal(mapRequests.length, beforeSuccess+1, 'successful boarding fetches the map exactly once');
 
     await page.evaluate(() => {
       const y = window.Yeongeon, g = window.__g;
@@ -92,10 +123,14 @@ const { chromium } = require('playwright');
     await page.evaluate(() => {
       const y = window.Yeongeon, g = window.__g;
       g.P.x = y.returnPoint[0];g.P.z = y.returnPoint[1];
-      g.P.mt = null;g.P.route = [];
+      g.P.mt = null;g.P.route = [];g.P.mtB=null;
       g.P.obj.position.set(g.P.x, g.standingHeight(g.P.x,g.P.z)+.05,g.P.z);
+      document.activeElement?.blur?.();
     });
+    const returnState=await page.evaluate(()=>({inside:!!window.__g.P.inside,contactActive:!!window.__g.P.contactActive,smash:!!window.__g.SM.on,riding:!!window.__g.P.riding,vehicle:!!window.Vehicles?.riding?.(),taxi:!!window.Taxi?.riding?.(),pos:[window.__g.P.x,window.__g.P.z],returnPoint:window.Yeongeon.returnPoint}));
+    console.log('Return kiosk before interaction',JSON.stringify(returnState));
     await page.keyboard.press('e');
+    await page.locator('[data-key="yeongeon-return"]').click({timeout:15000});
     await page.waitForFunction(() =>
       !window.Yeongeon.active && !window.Yeongeon.root && !window.Yeongeon.loaded,
       null, { timeout: 30000 });
