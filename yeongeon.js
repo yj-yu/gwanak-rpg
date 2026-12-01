@@ -119,7 +119,7 @@ function addSpecialLandmark(b,root,mats){
  const sign=window.__g.makeLabel(label);sign.scale.multiplyScalar(.68);sign.position.set(x,base+11.8,z);fallback.add(sign);
  root.add(fallback);API.fallbackLandmark=fallback;
 }
-async function buildBuildings(data,root,mats){
+async function buildBuildings(data,root,mats,signal){
  const glass=[],frames=[],bands=[],records=[],equipment=[],doorLabels=[],items=data.b||[];
  for(let bi=0;bi<items.length;bi++){
   const b0=items[bi];
@@ -176,7 +176,7 @@ async function buildBuildings(data,root,mats){
   records.push(rec);
   if(label){const tag=window.__g.makeLabel(label);tag.scale.multiplyScalar(.54);tag.position.set(cx,ground+h+1.6,cz);root.add(tag);}
   addSpecialLandmark({...b0,c:[cx,cz],ground,h,name:label},root,mats);
-  if(bi%6===5)await new Promise(resolve=>requestAnimationFrame(resolve));
+  if(bi%6===5){signal.throwIfAborted();setProgress(25+Math.floor(60*(bi+1)/items.length),"건물과 거리 구성 중");await new Promise(resolve=>requestAnimationFrame(resolve));}
  }
  meshFrom(glass,mats.glass,"Yeongeon detailed glazing",root);
  meshFrom(frames,mats.frame,"Yeongeon window frames and mullions",root);
@@ -212,22 +212,40 @@ async function attachDaehanModel(){
   API.daehanModel=model;
  }catch(error){console.warn("[Yeongeon] Daehan landmark GLB",error);}
 }
-async function buildWorld(data){
+async function buildWorld(data,signal){
  API.data=data;
  const root=new T.Group();root.name="Yeongeon campus (lazy-loaded region)";root.visible=false;
- const mats=materials();API.root=root;API.mats=mats;buildTerrain(data,root,mats);buildAreas(data,root,mats);buildRoads(data,root,mats);await buildBuildings(data,root,mats);buildTrees(data,root,mats);
+ const mats=materials();API.root=root;API.mats=mats;buildTerrain(data,root,mats);buildAreas(data,root,mats);buildRoads(data,root,mats);await buildBuildings(data,root,mats,signal);signal.throwIfAborted();buildTrees(data,root,mats);
  const entry=samplePointOnRoad(data,data.entry||ENTRY);
  API.returnPoint=[entry[0]+7,entry[1]+5];buildReturnPortal(root,mats,API.returnPoint);API.data=data;API.root=root;API.mats=mats;
  window.__g.scene.add(root);API.stats={buildings:API.records.length,roads:data.r.length,areas:data.a.length,trees:data.trees?.length||0,official:API.records.filter(b=>b.dong).length};
 }
+let controller=null;
+function setProgress(value,label){
+ const bar=document.getElementById("yeongeon-progress"),status=document.getElementById("yeongeon-progress-status");
+ if(bar)bar.value=value;if(status)status.textContent=label+" ("+value+"%)";
+}
+function cancelLoad(){controller?.abort();window.__g?.closeCard();}
 async function load(){
  if(API.loaded)return true;if(API.loading)return false;API.loading=true;
+ controller=new AbortController();const signal=controller.signal;
+ const G=window.__g;
+ G.cardOpen("연건캠퍼스행","지역 준비",'<progress id="yeongeon-progress" max="100" value="0" style="width:100%"></progress><p id="yeongeon-progress-status" aria-live="polite">지도 요청 중</p>');
+ G.act("이동 취소",cancelLoad,false,"yeongeon-cancel");
+ const card=document.getElementById("card");
+ // Closing or replacing the card also cancels the pending trip.
+ const watcher=new MutationObserver(()=>{if(card.hidden||!document.getElementById("yeongeon-progress"))controller?.abort();});
+ watcher.observe(card,{attributes:true,attributeFilter:["hidden"],childList:true,subtree:true});
  try{
-  const response=await fetch("campus-yeongeon.json",{cache:"no-cache"});if(!response.ok)throw Error("지도 데이터 HTTP "+response.status);
-  const data=await response.json();if(data.campus!=="yeongeon"||!data.b?.length||!data.hm?.v?.length)throw Error("연건 지도 데이터 형식 오류");
-  await buildWorld(data);await attachDaehanModel();API.loaded=true;API.ready=true;return true;
- }catch(error){disposeRoot();console.warn("[Yeongeon]",error);window.__g?.toast?.("연건 지도 준비 중이에요. 잠시 뒤 다시 시도해 주세요.");return false;}
- finally{API.loading=false;}
+  setProgress(5,"지도 요청 중");
+  const response=await fetch("campus-yeongeon.json",{cache:"no-cache",signal});if(!response.ok)throw Error("지도 데이터 HTTP "+response.status);
+  const data=await response.json();signal.throwIfAborted();if(data.campus!=="yeongeon"||!data.b?.length||!data.hm?.v?.length)throw Error("연건 지도 데이터 형식 오류");
+  setProgress(25,"지형 구성 중");
+  await buildWorld(data,signal);signal.throwIfAborted();
+  setProgress(90,"랜드마크 준비 중");await attachDaehanModel();signal.throwIfAborted();
+  setProgress(100,"준비 완료");API.loaded=true;API.ready=true;return true;
+ }catch(error){disposeRoot();if(!signal.aborted)console.warn("[Yeongeon]",error);G.toast(signal.aborted?"연건 이동을 취소했어요.":"연건 지도 로딩에 실패했어요. 관악에서 다시 시도해 주세요.");return false;}
+ finally{watcher.disconnect();if(document.getElementById("yeongeon-progress"))G.closeCard();controller=null;API.loading=false;}
 }
 function registerBuildings(){
  const G=window.__g;if(!G||!API.records.length)return;
@@ -243,6 +261,7 @@ function teleport(point,yaw){
 }
 async function enter(){
  const G=window.__g,P=G.P,departure={point:[P.x,P.z],yaw:P.yaw};
+ if(API.loading||API.active||P.inside||P.riding||window.Vehicles?.riding?.()||window.Taxi?.riding?.()||dist(departure.point,API.portalPoint)>=10)return false;
  if(!await load())return false;
  // A player who walks away while the asynchronous build runs has not boarded.
  if(P.inside||P.riding||window.Vehicles?.riding?.()||window.Taxi?.riding?.()||dist([P.x,P.z],API.portalPoint)>=10){disposeRoot();return false;}
@@ -253,7 +272,7 @@ async function enter(){
  return true;
 }
 function disposeRoot(){
- const root=API.root;if(!root)return;
+ const root=API.root;if(!root){API.data=null;return;}
  // Mesh geometries are owned by this region except the shared GLB cache.
  // Sprite geometries are shared by Three.js; their canvas textures and materials are not.
  const geometries=new Set(),materials=new Set(Object.values(API.mats||{})),textures=new Set();
@@ -291,14 +310,20 @@ function interact(){
  const G=window.__g;if(!G)return false;const P=G.P;
  if(API.active){
   if(P.inside||P.riding||window.Vehicles?.riding?.()||window.Taxi?.riding?.())return false;
-  if(API.returnPoint&&dist([P.x,P.z],API.returnPoint)<12){leave();return true;}
+  if(API.returnPoint&&dist([P.x,P.z],API.returnPoint)<12){
+   G.cardOpen("연건 셔틀 정류장","관악으로 돌아가기","<p>출발했던 관악 정류장으로 복귀합니다.</p>");
+   G.act("관악캠퍼스행",()=>{G.closeCard();if(API.active&&!P.inside&&!P.riding&&!window.Vehicles?.riding?.()&&!window.Taxi?.riding?.()&&dist([P.x,P.z],API.returnPoint)<12)leave();},true,"yeongeon-return");
+   G.act("닫기",G.closeCard);return true;
+  }
   return false;
  }
  if(P.inside||P.riding||window.Vehicles?.riding?.()||window.Taxi?.riding?.())return false;
  const stop=G.STOPS?.find(s=>s.id==="gate"),gate=stop?.c||G.GATE||[-217,-398],portal=[gate[0]+5,gate[1]+7];
  if(dist([P.x,P.z],portal)<10){
   if(API.loading){G.toast("연건캠퍼스 지도를 준비하고 있어요.");return true;}
-  enter();return true;
+  G.cardOpen("연건 셔틀 정류장","목적지 선택","<p>연건캠퍼스 지도와 모델은 탑승을 선택한 뒤에만 불러옵니다.</p>");
+  G.act("연건캠퍼스행",()=>{G.closeCard();void enter();},true,"yeongeon-board");
+  G.act("닫기",G.closeCard);return true;
  }
  return false;
 }
