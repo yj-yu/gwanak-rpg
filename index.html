@@ -558,7 +558,8 @@ else{const bl=Math.max(2,4*sx),k=bl>=6?4:2,ao=document.createElement("canvas");a
 const canvas=$("c"),renderer=new THREE.WebGLRenderer({canvas,antialias:!MOBILE,powerPreference:"high-performance"});
 renderer.setPixelRatio(Math.min(MOBILE?1:2,devicePixelRatio||1));renderer.shadowMap.enabled=true;renderer.shadowMap.type=MOBILE?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
-const scene=new THREE.Scene();const sky=new THREE.Color("#a9cbe0");scene.background=sky;scene.fog=new THREE.Fog(sky,350,1400);
+const scene=new THREE.Scene();scene.matrixAutoUpdate=false; // The campus uses a fixed world origin.
+const sky=new THREE.Color("#a9cbe0");scene.background=sky;scene.fog=new THREE.Fog(sky,350,1400);
 const camera=new THREE.PerspectiveCamera(55,1,0.5,4000);
 function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
 addEventListener("resize",resize);resize();
@@ -1577,7 +1578,7 @@ function frame(now){
   P.obj.position.set(P.x,footY,P.z);P.obj.rotation.y=P.yaw;P.obj.visible=!P.inside&&!P.riding&&!photo&&!fpv;
   window.FleetTransit?.frame(rdt,!photo&&!fpv);
   const r=activeRumor();
-  for(const n of npcs){if(!n.vis)continue;const nx=n.path.length?n.path[0]:null;
+  for(const n of npcs){n.obj.matrixWorldAutoUpdate=n.obj.visible;if(!n.vis)continue;const nx=n.path.length?n.path[0]:null;
     if(n._hx!==n.x||n._hz!==n.z||n._hy==null){n._hx=n.x;n._hz=n.z;n._hy=standingHeight(n.x,n.z);n.obj.position.set(n.x,n._hy,n.z);if(nx)n.obj.rotation.y=Math.atan2(nx[0]-n.x,nx[1]-n.z);}
     n.dot.visible=!photo&&!!(r&&n.rum.has(r.id));n.ring.visible=!photo&&!!(n.quest&&!n.quest.done);if(n.bubT>0){n.bubT-=rdt;if(n.bubT<=0)clearBubble(n);}}
   for(const c of CATS){if(c._hx!==c.x||c._hz!==c.z||c._hy==null){c._hx=c.x;c._hz=c.z;c._hy=standingHeight(c.x,c.z);c.obj.position.set(c.x,c._hy,c.z);c.obj.rotation.y=Math.atan2(c.tx-c.x,c.tz-c.z)-Math.PI/2;}}

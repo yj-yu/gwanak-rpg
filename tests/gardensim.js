@@ -4,7 +4,7 @@ const fs=require('fs'),vm=require('vm');const ROOT=require('path').resolve(__dir
 const D=JSON.parse(fs.readFileSync(ROOT+'/campus.json'));
 const ctx2d=new Proxy({},{get(t,k){if(k==='measureText')return ()=>({width:10});if(k==='getImageData')return (x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)});if(k==='createImageData')return (w,h)=>({data:new Uint8ClampedArray(w*h*4)});if(k in t)return t[k];return ()=>{};},set(t,k,v){t[k]=v;return true;}});
 const document={createElementNS:()=>({addEventListener(){},removeEventListener(){}}),createElement:()=>({width:0,height:0,getContext:()=>ctx2d,style:{}}),body:{dataset:{season:'autumn'}}};
-const timers=[];const win={document,navigator:{userAgent:'node'},screen:{width:1920,height:1080},location:{search:''},performance,console,setTimeout:(f,t)=>{timers.push(f);return 0;},setInterval:()=>0,URLSearchParams,Math,JSON,Map,Set,Float32Array,Uint8Array,Uint8ClampedArray,Int32Array,Uint16Array,Uint32Array,Array,Object,Proxy,addEventListener(){},dispatchEvent(){},fetch:null};
+const timers=[];const win={document,navigator:{userAgent:'node'},screen:{width:1920,height:1080},location:{search:''},performance,console,setTimeout:(f,t)=>{timers.push(f);return 0;},setInterval:f=>f,URLSearchParams,Math,JSON,Map,Set,Float32Array,Uint8Array,Uint8ClampedArray,Int32Array,Uint16Array,Uint32Array,Array,Object,Proxy,addEventListener(){},dispatchEvent(){},fetch:null};
 win.window=win;win.self=win;win.globalThis=win;vm.createContext(win);
 vm.runInContext(fs.readFileSync(ROOT+'/three.min.js','utf8'),win);
 if(!win.THREE)throw 'no THREE';
@@ -58,3 +58,24 @@ for(const [x,z] of heads){
   const ray=new T.Raycaster(new T.Vector3(x,y+4,z),new T.Vector3(0,-1,0),0,4);
   assert.ok(ray.intersectObjects(visible,false).some(hit=>hit.point.y>y+1));
 }
+
+// One bed instance buffer serves the whole range. Flowers have leaf weight 1.
+const plants=win.Garden.root.getObjectByName('garden-plants');
+const detailed=plants.geometry,matrices=plants.instanceMatrix,colors=plants.instanceColor;
+win.__g.camera=camera; win.__g.renderer.domElement={clientHeight:800};
+camera.position.copy(plants.boundingSphere.center);camera.position.z-=plants.boundingSphere.radius+250;
+win.Garden._vis();
+const distant=plants.geometry;
+assert.ok(distant.attributes.position.count<detailed.attributes.position.count);
+function flowerPositions(geometry){
+  const {position,leaf}=geometry.attributes,points=[];
+  for(let i=0;i<leaf.count;i++)if(leaf.getX(i)===1)points.push(position.getX(i),position.getY(i),position.getZ(i));
+  return points;
+}
+const flowers=flowerPositions(detailed);
+assert.equal(flowers.length,8*8*3*3);
+assert.deepEqual(flowerPositions(distant),flowers);
+camera.zoom=5;camera.updateProjectionMatrix();win.Garden._vis();
+assert.equal(plants.geometry,detailed);
+camera.zoom=1;camera.updateProjectionMatrix();camera.position.copy(plants.boundingSphere.center);win.Garden._vis();
+assert.equal(plants.geometry,detailed);assert.equal(plants.instanceMatrix,matrices);assert.equal(plants.instanceColor,colors);

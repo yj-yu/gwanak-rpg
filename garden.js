@@ -396,7 +396,11 @@ const colTree=t=>K.treeColor(t.kind,tc,C1);
 const imT=yield* inst(WoodlandTrees.geometry("broad",6.8,5),TREES,"garden-trees",colTree,true,WoodlandTrees.material("broad"));
 const imP=yield* inst(WoodlandTrees.geometry("pine",6.6,4.8),PINES,"garden-pines",t=>K.treeColor("pine",tc,C1),true,WoodlandTrees.material("pine"));
 const imW=yield* inst(WoodlandTrees.geometry("willow",6.1,5.4),WILLOWS,"garden-willows",t=>K.treeColor("willow",tc,C1),true,WoodlandTrees.material("willow"));
-const imS=yield* inst(K.shrubGeo(DET,LOW?5:8),PLANTS,"garden-plants",t=>t.c,false);
+// At a distance only the main leaf clump needs fewer faces. All flower heads,
+// the smaller clump, vertex colours and instance transforms stay on the plant.
+const nearShrub=K.shrubGeo(DET,LOW?5:8),farShrub=LOW?null:K.shrubGeo(0,8);
+if(farShrub)nearShrub.boundingSphere.union(farShrub.boundingSphere);
+const imS=yield* inst(nearShrub,PLANTS,"garden-plants",t=>t.c,false);
 G.scene.add(root);API.root=root;
 // 계절이 바뀌면 나무 색 다시
 let lastSea=K.season();const recolor=()=>{const s=K.season();if(s===lastSea)return;lastSea=s;const r=K.rng(77);
@@ -404,7 +408,14 @@ let lastSea=K.season();const recolor=()=>{const s=K.season();if(s===lastSea)retu
   for(const im of [imT,imP,imW])if(im.instanceColor)im.instanceColor.needsUpdate=true;};
 // 멀면 숨김(식물원 가운데 기준)
 const CEN=[-270,110],FAR=(K.MOBILE?420:650)+260;
-const vis=()=>{const c=G.camera;if(!c)return;root.visible=Math.hypot(c.position.x-CEN[0],c.position.z-CEN[1])<FAR;recolor();};vis();API._vis=setInterval(vis,600);
+const vis=()=>{const c=G.camera;if(!c)return;root.visible=Math.hypot(c.position.x-CEN[0],c.position.z-CEN[1])<FAR;
+  if(farShrub&&c.isPerspectiveCamera){
+    // Use the nearest edge of the entire bed. Zooming in increases the detail distance.
+    const bounds=imS.boundingSphere,range=c.position.distanceTo(bounds.center)-bounds.radius;
+    const detailDistance=.085*G.renderer.domElement.clientHeight*c.projectionMatrix.elements[5];
+    imS.geometry=range>detailDistance?farShrub:nearShrub;
+  }
+  recolor();};vis();API._vis=setInterval(vis,600);
 API.stats=Object.assign(API.stats,{ways:ways.length,deck:ways.filter(w=>w.deck).length,trees:TREES.length,pines:PINES.length,willows:WILLOWS.length,plants:PLANTS.length,fencePosts:FEN.length,
   pond:POND?{c:POND.c.map(v=>+v.toFixed(1)),flat:POND.flat}:null,lake:{level:+LK.y.toFixed(2),rim:LK.rim,pav:LK.pav.map(v=>+v.toFixed(1)),island:LK.island&&LK.island.map(v=>+v.toFixed(1)),islandR:LK.islandR,deck:LK.deck,sign:LK.sign},
   stream:{pts:S1.length,len:+S1.reduce((a,p,i)=>i?a+Math.hypot(p[0]-S1[i-1][0],p[1]-S1[i-1][1]):0,0).toFixed(0)},entry:ENT.map(v=>+v.toFixed(1)),propsVerts,waterVerts:W.p.length/3,drawCalls:6});

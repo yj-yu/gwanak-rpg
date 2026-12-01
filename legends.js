@@ -232,14 +232,32 @@ function rankCheck(){const r=rank();if((S.rank||0)<r.at){S.rank=r.at;save();if(r
 
 /* ───────── 출몰 (밤의 미스터리) ───────── */
 const AP=new Map();// id -> {mesh, def, pl}
+// Both eyes are opaque and rotate together. Share one mesh template per silhouette.
+const eyePairs=new Map();
+function eyes(animal){
+  if(!eyePairs.has(animal)){
+    const T=THREE,r=animal ? .06 : .07,spacing=animal ? .10 : .16;
+    const sphere=new T.SphereGeometry(r,6,6),geo=new T.BufferGeometry();
+    for(const [name,attr] of Object.entries(sphere.attributes)){
+      const src=attr.array,pair=new Float32Array(src.length*2);
+      pair.set(src);pair.set(src,src.length);
+      if(name==="position")for(let i=0;i<src.length;i+=3){pair[i]-=spacing;pair[i+src.length]+=spacing;}
+      geo.setAttribute(name,new T.BufferAttribute(pair,attr.itemSize));
+    }
+    const vertices=sphere.attributes.position.count,idx=sphere.index.array;
+    geo.setIndex([...idx,...idx.map(i=>i+vertices)]);
+    eyePairs.set(animal,new T.Mesh(geo,new T.MeshBasicMaterial({color:animal?"#9dff7a":"#1b2733"})));
+  }
+  return eyePairs.get(animal).clone();
+}
 function mkLook(look){const g=new THREE.Group();const T=THREE;
   const mat=(c,o)=>new T.MeshBasicMaterial({color:c,transparent:true,opacity:o==null?0.6:o,depthWrite:false});
   if(look==="ghost"||look==="figure"){const body=new T.Mesh(new T.ConeGeometry(0.7,2.0,10,1,true),mat(look==="ghost"?"#e8f4ff":"#c9c3ff",0.5));body.position.y=1.2;g.add(body);
     const head=new T.Mesh(new T.SphereGeometry(0.45,12,10),mat("#f4fbff",0.6));head.position.y=2.35;g.add(head);
-    for(const s of [-1,1]){const eye=new T.Mesh(new T.SphereGeometry(0.07,6,6),new T.MeshBasicMaterial({color:"#1b2733"}));eye.position.set(s*0.16,2.4,0.4);g.add(eye);}}
+    const eye=eyes(false);eye.position.set(0,2.4,0.4);g.add(eye);}
   else if(look==="cat"||look==="dog"){const c=look==="cat"?"#f2c26b":"#d8cfc2";const b=new T.Mesh(new T.BoxGeometry(0.5,0.4,look==="cat"?0.9:1.2),mat(c,0.95));b.position.y=0.45;g.add(b);
     const h=new T.Mesh(new T.BoxGeometry(0.42,0.38,0.38),mat(c,0.95));h.position.set(0,0.75,look==="cat"?0.55:0.75);g.add(h);
-    const glow=new T.Mesh(new T.SphereGeometry(0.06,6,6),new T.MeshBasicMaterial({color:"#9dff7a"}));for(const s of [-1,1]){const e=glow.clone();e.position.set(s*0.1,0.8,(look==="cat"?0.75:0.95));g.add(e);}}
+    const eye=eyes(true);eye.position.set(0,0.8,look==="cat"?0.75:0.95);g.add(eye);}
   else{const c=look==="orb"?"#9ad7ff":"#fff1a8";const o=new T.Mesh(new T.SphereGeometry(0.35,12,10),mat(c,0.9));o.position.y=1.6;g.add(o);
     const halo=new T.Mesh(new T.SphereGeometry(0.9,12,10),mat(c,0.18));halo.position.y=1.6;g.add(halo);}
   return g;}
