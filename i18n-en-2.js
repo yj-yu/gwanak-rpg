@@ -9156,5 +9156,9 @@ I18N.add({
   "월요일 아침 1교시에 '학교 왔어' 대신 하는 말은?":"What do you say instead of ‘I came to school’ before your first class on Monday?",
   "연구실 커피 향과 세미나 자료 불러오는 중...":"Loading the smell of lab coffee and the seminar readings...",
   "새내기에서 캠퍼스 길잡이로 성장하는 중...":"Growing from a first-year into a campus guide...",
+  "모두가 만드는 SNU Online":"SNU Online, built by its community",
+  "누구나 참여할 수 있는 오픈소스 온라인 게임입니다. AI가 운영을 돕고, 여러분의 아이디어와 추억으로 관악을 만들어 갑니다. 건의함에 하고 싶은 이야기를 남겨 주세요.":"Anyone can contribute to this open-source online game. AI helps run it, and your ideas and memories shape Gwanak. Share your story in the suggestion box.",
+  "게임 시간 정보가 없거나 잘못되었어요":"The game time is missing or invalid.",
+  "위치 정보가 없거나 잘못되었어요":"The location is missing or invalid.",
   "연구실의 나날":"Days in the Lab"
 });
