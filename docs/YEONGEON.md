@@ -1,6 +1,6 @@
 # 연건캠퍼스 파일럿 / Yeongeon pilot
 
-2026-12-01. 독립 페이지 `regions/yeongeon/index.html`에서 WASD/방향키 또는 터치로 산책하고 E로 가까운 시설의 가상 방문 도장을 받는다. 관악 저장 및 네트워크에는 접근하지 않는다. 도장은 메모리에서만 유지된다. 셔틀 표시는 프로토타입의 가상 정류장이고, 관악으로 돌아가는 링크는 일반 페이지 전환이다. 실제 관악 출발 위치 복귀는 아직 없다.
+2026-12-01. 독립 페이지 `regions/yeongeon/index.html`에서 WASD/방향키 또는 터치로 산책하고 E로 가까운 시설의 가상 방문 도장을 받는다. 관악 저장 및 네트워크에는 접근하지 않는다. 도장은 현재 탭의 독립 sessionStorage 키에만 보관되어 재방문 시 유지된다. 관악 저장에는 합치지 않는다. 정상 복귀는 가상 정류장에서 E를 누르며, 로딩/렌더링 오류 시 복구 링크가 열린다. 복귀는 일반 페이지 전환이다. 실제 관악 출발 위치 복귀는 아직 없다.
 
 ## 자료 구분
 - 기관 이름/건물 번호: [의과대학 캠퍼스맵](https://medicine.snu.ac.kr/fnt/contactMap.do), [서울대 연건캠퍼스](https://snu.ac.kr/about/multicampus/yongon), [치의학대학원 찾아오시는 길](https://dentemp.snu.ac.kr/intro/map/).
@@ -26,3 +26,9 @@ python tools/yeongeon_evidence.py --osm /tmp/yeongeon/osm.json --geometry /tmp/y
 2. 선택 시 AbortController로 데이터 preflight, 취소/실패 시 현재 관악 유지. 온라인 캐릭터는 서버 저장 ACK와 이동 트랜잭션이 준비되기 전에는 전환을 막는다. 현 시제품은 직접 페이지로 접근하는 독립 테스트용이며 통합되지 않았다.
 3. 저장 형식 v2의 `character.pos`는 관악 좌표로 보존. 영역별 좌표를 별도 버전 필드로 도입하고 서버 채널과 AOI를 영역 단위로 분리한 뒤 복귀 검증. 서버 `net.js`, `server/world.js`와 차량 PR #15는 지금 변경하지 않음.
 4. 검증: 첫 부팅 및 정류장 접근 요청 0, 클릭 후에만 fetch, 취소/실패/재방문, 모바일 FPS, 저장/서버 ACK, 두 플레이어 간 지역 격리. 지금은 정적 부팅 참조 검사와 기하/후보 단위 테스트만 추가. 브라우저와 서버 실측 미실행.
+
+## 2차: 로딩·복귀 안전장치
+- `regions/yeongeon/preflight.mjs`: 출발 확인 뒤에만 동적 import하는 읽기 전용 함수. 호출자는 AbortController와 진행 콜백(완료 파일 수/전체 4)을 전달한다. HTML과 스크립트 응답을 확인해 서비스 워커의 잘못된 HTML fallback, HTTP 오류, 취소를 구분한다. 이 함수 자체는 저장, 페이지 이동, 타이머 또는 월드를 변경하지 않는다. 다운로드 확인은 실제 WebGL 초기화 성공과 다르다.
+- 통합 담당 PR #22에 전달할 계약: `const {preflight}=await import("./regions/yeongeon/preflight.mjs"); const href=await preflight({base:new URL("./regions/yeongeon/",location.href),signal,onProgress});` 성공 후에도 서버 캐릭터 저장 ACK/출발 위치 복원 설계 전에는 온라인 전환 금지. 취소 시 호출자가 페이지 이동을 하지 않는다. PR #18에는 관악 호출부를 추가하지 않는다.
+- 연건 페이지 import 실패 시 복구 링크, 정상 진입 후에는 정류장 E로 복귀. BFCache에서 프레임 중지/재개, 일반 종료 시 이벤트 해제 및 소유 geometry/material/texture 중복 없는 dispose와 WebGL context 종료. 별도 세션 도장 기록은 관악 저장/서버와 공유되지 않는다.
+- `node tests/yeongeon-preflighttest.mjs`: 정상 요청, 파일별 진행, 시작/중간/마지막 취소, HTTP 오류, 잘못된 HTML fallback, 네트워크 실패, 재시도. 실제 관악 셔틀 호출/정확한 복귀 좌표/브라우저 성능/서버 채널은 검증 대상이며 아직 완료되지 않았다.
