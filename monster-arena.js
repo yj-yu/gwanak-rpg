@@ -374,6 +374,7 @@ function startBattle(bossId,backFn){
       );
       K.act("🔄 "+L("다시 연습","Practice Again"),()=>startBattle(PRACTICE.id,backFn),true);
       K.act("🏟️ "+L("아레나 로비","Arena Lobby"),()=>openHub(backFn));
+      K.act(L("닫기","Close"),()=>K.G().closeCard());
       return;
     }
     const st=S(),d=K.day();
@@ -582,7 +583,7 @@ function startBattle(bossId,backFn){
     stopKeys();
     offKeys=K.keys(e=>{
       if(!isCurrentView()){if(renderId===activeRender)stopKeys();return false;}
-      if(e.target?.closest?.("input, textarea, select, [contenteditable]")||e.ctrlKey||e.metaKey||e.altKey)return false;
+      if(e.isComposing||e.target?.closest?.("input, textarea, select, [contenteditable]")||e.ctrlKey||e.metaKey||e.altKey)return false;
       const map={"1":"STA","2":"INT","3":"CHA","4":"LUK","5":"guard","6":"ult"};
       if(map[e.key]){
         if(e.repeat)return true;
@@ -601,12 +602,16 @@ API.startBattle=startBattle;
 /* ───────── 아레나 허브 & 파트너 선택 창 ───────── */
 function openHub(backFn,tab){
   css();stopKeys();
+  const hubId=++activeRender;
+  const isCurrentHub=()=>hubId===activeRender&&!$("card")?.hidden&&
+    document.querySelector("#cbody [data-ma-hub]")?.dataset.maHub===String(hubId);
+  const hubAction=fn=>()=>{if(isCurrentHub())fn();};
   tab=tab||"bosses";
   const st=S(),gs=getStats(),daily=gs.daily;
   const jobPerk=getActiveJobPerk(),clubAid=getBestClubSkill(),partner=gs.partner,adv=getPeakAdv();
   const teaN=T(()=>window.GwanakBrew&&GwanakBrew.S().thermos.length,0)||0;
 
-  let body=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+  let body=`<div data-ma-hub="${hubId}" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
     <button type="button" class="${tab==="bosses"?"pri":""}" data-tab="bosses">🏟️ ${E(L("6대 시련 보스 ({#}/6)","6 Trial Bosses ({#}/6)",gs.cleared))}</button>
     <button type="button" class="${tab==="partner"?"pri":""}" data-tab="partner">⭐ ${E(L("파트너 몬스터 응원","Partner Monster Cheer"))}</button>
   </div>`;
@@ -663,15 +668,15 @@ function openHub(backFn,tab){
     body
   );
 
-  document.querySelectorAll("#cbody [data-tab]").forEach(b=>b.onclick=()=>openHub(backFn,b.dataset.tab));
-  document.querySelectorAll("#cbody [data-boss]").forEach(b=>b.onclick=()=>startBattle(b.dataset.boss,backFn));
-  document.querySelectorAll("#cbody [data-pick]").forEach(b=>b.onclick=()=>{if(setPartner(b.dataset.pick))openHub(backFn,"partner");});
-  const bf=$("maBuff");if(bf)bf.onclick=()=>activatePartnerBuff();
+  document.querySelectorAll("#cbody [data-tab]").forEach(b=>b.onclick=hubAction(()=>openHub(backFn,b.dataset.tab)));
+  document.querySelectorAll("#cbody [data-boss]").forEach(b=>b.onclick=hubAction(()=>startBattle(b.dataset.boss,backFn)));
+  document.querySelectorAll("#cbody [data-pick]").forEach(b=>b.onclick=hubAction(()=>{if(setPartner(b.dataset.pick))openHub(backFn,"partner");}));
+  const bf=$("maBuff");if(bf)bf.onclick=hubAction(()=>activatePartnerBuff());
 
-  K.act("⚔️ "+L("오늘의 시련 바로 도전 ({s})","Fight Daily Trial ({s})",tr(daily.n)),()=>startBattle(daily.id,backFn),true);
-  if(window.Wild&&Wild.openDex)K.act("🌿 "+L("몬스터 도감","Monster Codex"),()=>{K.G().closeCard();Wild.openDex();});
-  if(window.JobDepth&&JobDepth.openHub)K.act("💼 "+L("직업 특성 세팅","Job Perks"),()=>JobDepth.openHub());
-  K.act(L("닫기","Close"),()=>{if(typeof backFn==="function")backFn();else K.G().closeCard();});
+  K.act("⚔️ "+L("오늘의 시련 바로 도전 ({s})","Fight Daily Trial ({s})",tr(daily.n)),hubAction(()=>startBattle(daily.id,backFn)),true);
+  if(window.Wild&&Wild.openDex)K.act("🌿 "+L("몬스터 도감","Monster Codex"),hubAction(()=>{K.G().closeCard();Wild.openDex();}));
+  if(window.JobDepth&&JobDepth.openHub)K.act("💼 "+L("직업 특성 세팅","Job Perks"),hubAction(()=>JobDepth.openHub()));
+  K.act(L("닫기","Close"),hubAction(()=>{if(typeof backFn==="function")backFn();else K.G().closeCard();}));
 }
 API.openHub=openHub;
 

@@ -15,7 +15,7 @@ ok("가운뎃점(·) 없음",!src.includes("·"));
 ok("밤샘 소재 없음",!/밤샘|철야|새벽까지/.test(src));
 
 const cards=[],toasts=[],entries=[],buffs=[],signs=[],spots=[],dormGiven=[],grants=[];
-let activeKeyFn=null,btnMap={},cardHidden=false;
+let activeKeyFn=null,btnMap={},hubBtnMap={},cardHidden=false;
 const fakeNode=(tag)=>({
   tagName:(tag||"div").toUpperCase(),className:"",id:"",textContent:"",innerHTML:"",dataset:{},style:{},children:[],hidden:false,
   appendChild(x){this.children.push(x);return x;},
@@ -25,9 +25,12 @@ const fakeNode=(tag)=>({
 const doc={
   head:fakeNode("head"),body:fakeNode("body"),hidden:false,
   getElementById:id=>id==="ma-css"?null:id==="card"?{hidden:cardHidden}:fakeNode("div"),
-  querySelector:sel=>{const m=cards.at(-1)?.h?.match(/data-ma-battle="(\d+)"/);return sel==="#cbody [data-ma-battle]"&&m?{dataset:{maBattle:m[1]}}:null;},
+  querySelector:sel=>{const h=cards.at(-1)?.h||"";const m=h.match(/data-ma-battle="(\d+)"/),hub=h.match(/data-ma-hub="(\d+)"/);return sel==="#cbody [data-ma-battle]"&&m?{dataset:{maBattle:m[1]}}:sel==="#cbody [data-ma-hub]"&&hub?{dataset:{maHub:hub[1]}}:null;},
   createElement:tag=>fakeNode(tag),
   querySelectorAll:sel=>{
+    if(sel==="#cbody [data-boss]"){
+      hubBtnMap={};return [...(cards.at(-1)?.h||"").matchAll(/data-boss="([^"]+)"/g)].map(m=>{const b={dataset:{boss:m[1]},onclick:null};hubBtnMap[m[1]]=b;return b;});
+    }
     if(sel==="#cbody [data-mv]"){
       btnMap={};
       return ["STA","INT","CHA","LUK","guard","ult","club","tea"].map(mv=>{
@@ -141,6 +144,16 @@ const oldPractice=activeKeyFn;
 MA.openHub(null);oldPractice?.({key:"3"});
 ok("leaving practice does not alter records or revive duel",JSON.stringify(MA.S())===beforePractice&&/아레나/.test(cards.at(-1).t)&&activeKeyFn===null);
 thermosCups.length=0;
+
+// Hub actions must also expire when closed, replaced, or after starting a duel.
+MA.openHub(null);const staleCoach=hubBtnMap.practice_coach.onclick;
+cardHidden=true;const hubCard=cards.at(-1);staleCoach();
+ok("closed hub cannot start a hidden practice duel",cards.at(-1)===hubCard);
+cardHidden=false;MA.openHub(null);const freshCoach=hubBtnMap.practice_coach.onclick;
+freshCoach();const duelCard=cards.at(-1);freshCoach();staleCoach();
+ok("detached hub buttons cannot restart an active duel",cards.at(-1)===duelCard&&/훈련 조교/.test(duelCard.t));
+const composeCard=cards.at(-1);activeKeyFn?.({key:"3",isComposing:true});
+ok("IME composition cannot consume a combat turn",cards.at(-1)===composeCard);
 
 // A rendered battle owns its controls only until the card is replaced.
 MA.startBattle("thesis_titan");
