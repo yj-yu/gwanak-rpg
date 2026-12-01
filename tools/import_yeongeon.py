@@ -102,10 +102,7 @@ ALIASES={
 }
 def request_json(url,data=None,headers=None,timeout=100):
     req=Request(url,data=data,headers={"User-Agent":"SNU-Online-Yeongeon-Map-Importer/1.0 (open campus project)",**(headers or {})})
-    try:
-        with urlopen(req,timeout=timeout) as response:return json.load(response)
-    except HTTPError as exc:raise RuntimeError("Provider HTTP "+str(exc.code)) from None
-    except URLError:raise RuntimeError("Provider network error") from None
+    with urlopen(req,timeout=timeout) as response:return json.load(response)
 
 class TemporaryProviderError(RuntimeError):
     """A provider explicitly signalled overload or a timeout."""
@@ -120,6 +117,7 @@ def request_osm_map(south, west, north, east):
         "Accept": "application/xml",
     })
     last_error = None
+    permanent_error = None
     for attempt in range(3):
         try:
             with urlopen(req, timeout=70) as response:
@@ -159,9 +157,11 @@ def request_osm_map(south, west, north, east):
                           else RuntimeError("OSM API network error"))
         except ET.ParseError:
             last_error = RuntimeError("OSM API returned invalid XML")
+        if not isinstance(last_error, TemporaryProviderError):
+            permanent_error = last_error
         if attempt < 2:
             time.sleep(2 ** (attempt + 1))
-    raise last_error or RuntimeError("OSM API map unavailable")
+    raise permanent_error or last_error or RuntimeError("OSM API map unavailable")
 
 
 def xy(lon,lat):
@@ -307,6 +307,8 @@ def osm(output):
                 temporary = exc.code in (429,502,503,504)
                 temporary_only = temporary_only and temporary
                 print("Overpass mirror failed: HTTP",exc.code)
+            except TimeoutError:
+                print("Overpass mirror timed out")
             except URLError as exc:
                 reason=getattr(exc,"reason",exc)
                 temporary=isinstance(reason,TimeoutError)
