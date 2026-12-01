@@ -24,11 +24,15 @@ const snd=n=>{try{window.__audio&&__audio.play(n);}catch(_){}};
 let SR=null;
 const CALLS=["팩차기 하지 않을래?","야, 거기! 한 명 모자라!","우유 다 마셨지? 팩 줘 봐.","05학번 때는 이게 e스포츠였어.","다리 풀고 가라~"];
 function spot(){const b=G.SU;const d=G.NODES[b.door]||b.c;const f=G.freeSpot(d[0]+14,d[1]+10,b.c[0],b.c[1]);return [f[0],f[1]];}
-function mkSenior(){const o=G.person("#3f6fb5");
-  try{const AS=window.ASSETS;if(AS&&AS.ready&&AS.makePerson){const old=o.children.filter(c=>c.isMesh&&c.position.y>0.3&&c.position.y<1.6);for(const c of old)o.remove(c);const m=AS.makePerson("senior");m.scale.multiplyScalar(1/o.scale.x);o.add(m);}}catch(_){}
+function upgradeSenior(s){if(s.model)return true;const AS=window.ASSETS;if(!AS?.ready||!AS.makePerson)return false;
+  try{const m=AS.makePerson("senior",{hair:"#282321",top:"#3f6fb5",bot:"#53505a",shoe:"#eeeeee",h:1.04,extra:["varsity","roundglass","backpack","smile"],packc:"#72553a"},2005);
+    if(!m)return false;m.scale.multiplyScalar(1/s.obj.scale.x);s.obj.add(m);
+    for(const c of s.simple){s.obj.remove(c);c.material?.dispose?.();}s.simple=[];s.model=m;return true;
+  }catch(_){return false;}}
+function mkSenior(){const o=G.person("#3f6fb5"),simple=o.children.slice();
   const T=window.THREE;const pack=new T.Mesh(new T.BoxGeometry(0.22,0.05,0.22),new T.MeshLambertMaterial({color:0xf4f4ee}));pack.position.set(0.35,0.5,0.3);o.add(pack);
   if(G.makeLabel){const t=G.makeLabel("05학번 선배 (E)");t.scale.multiplyScalar(0.32/o.scale.x);t.position.y=2.9/o.scale.y;o.add(t);window.Labels&&Labels.register("npc",t);}
-  const c=spot();o.position.set(c[0],G.hAt(c[0],c[1]),c[1]);o.visible=false;G.scene.add(o);SR={obj:o,pack,c,nextCall:0};}
+  const c=spot();o.position.set(c[0],G.hAt(c[0],c[1]),c[1]);o.visible=false;G.scene.add(o);SR={obj:o,pack,c,simple,nextCall:0};upgradeSenior(SR);}
 const here=()=>{const h=G.hourOf();return h>=10&&h<19;};
 const nearSr=r=>SR&&SR.obj.visible&&Math.hypot(G.P.x-SR.c[0],G.P.z-SR.c[1])<r;
 function talk(){S.met=true;save();const first=S.plays===0;
@@ -106,7 +110,7 @@ function loop(){if(!ov)return;const now=performance.now();const dt=(now-st.t)/10
 
 /* ───────── 붙이기 ───────── */
 let tickT=0,ready=false;
-function frame(){if(!ready||!SR)return;const now=performance.now();if(now-tickT<600)return;tickT=now;const P=G.P;const vis=R.started&&here()&&Math.hypot(P.x-SR.c[0],P.z-SR.c[1])<320;SR.obj.visible=vis;if(!vis)return;
+function frame(){if(!ready||!SR)return;const now=performance.now();if(now-tickT<600)return;tickT=now;const P=G.P;const vis=R.started&&here()&&Math.hypot(P.x-SR.c[0],P.z-SR.c[1])<320;SR.obj.visible=vis;if(!vis)return;if(!SR.model&&now>(SR.nextModelTry||0)){SR.nextModelTry=now+3000;upgradeSenior(SR);}
   SR.obj.rotation.y=Math.atan2(P.x-SR.c[0],P.z-SR.c[1]);SR.pack.position.y=0.5+Math.abs(Math.sin(now/260))*0.5;
   if(!ov&&!P.inside&&now>SR.nextCall&&Math.hypot(P.x-SR.c[0],P.z-SR.c[1])<38&&document.getElementById("card").hidden){SR.nextCall=now+45000;try{SR.n=SR.n||{obj:SR.obj};G.say(SR.n,pk(CALLS));SR.bubEnd=now+4500;}catch(_){G.toast("05학번 선배: \""+pk(CALLS)+"\"");}}
   if(SR.n&&SR.n.bubble&&now>SR.bubEnd){SR.obj.remove(SR.n.bubble);try{SR.n.bubble.material.map.dispose();SR.n.bubble.material.dispose();}catch(_){}SR.n.bubble=null;}}
