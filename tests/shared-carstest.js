@@ -248,7 +248,7 @@ const ws=base.replace(/^http/,"ws"),url=base+"/index.html?role=student&mode=mult
           __net.rides.receive=function(m){
             receive(m);
             if(m.exit)exitProbe.departures.push(m.exit);
-            if(m.op==="state"&&m.car.v>25&&Vehicles.state().role==="passenger")Vehicles.dismount();
+            if((m.op==="state"||m.op==="motion")&&m.car.v>25&&Vehicles.state().role==="passenger")Vehicles.dismount();
           };
           Vehicles.transition=function(...args){
             const result=transition(...args);

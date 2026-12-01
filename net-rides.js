@@ -99,7 +99,7 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
     reset();
     window.Vehicles?.enterSharedWorld?.();
     active=true;user=id;channel=ch;
-    send({t:"car",op:"sync"});
+    send({t:"car",op:"sync",motion:1});
   }
   function apply(row,live,exit){
     if(!row?.id||!Array.isArray(row.passengers))return;
@@ -121,7 +121,7 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
       window.Vehicles?.rememberCondition?.(c);
       if(c.pursuit===user||previousAuthority===user)window.FleetTransit?.patrolHealth?.(c.id,c.hp);
     }
-    e.rev=row.rev;e.serverHP=row.hp;e.target=row;e.received=now;
+    e.rev=row.rev;e.serverHP=row.hp;e.target={...row};e.received=now;
     const taken=oldDriver&&row.driver&&oldDriver!==row.driver;
     const firstTheft=(wasNew&&c.source==="traffic"||wasPatrol&&!c.pursuit&&hadOfficer)&&!!c.driver;
     if(wasPatrol&&!c.pursuit){
@@ -164,6 +164,17 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
     if(e.mesh&&!c.pursuit)V?.sharedPillion?.(e.mesh,c);
     if(e.mesh&&e.paint!==row.hp){V?.paintCondition?.(e.mesh,row.hp);e.paint=row.hp;}
   }
+  function applyMotion(row){
+    const e=records.get(row?.id);
+    if(!e||row.rev<=e.rev)return;
+    // The full snapshot holds the roster. Retain it while updating the interpolation target.
+    const target=Object.assign(e.target,row);
+    if(row.hp!==e.serverHP){apply(target,true);return;}
+    const c=e.car;
+    if(Math.hypot(c.x-row.x,c.z-row.z)>20)Object.assign(c,{x:row.x,z:row.z,yaw:row.yaw});
+    Object.assign(c,{rev:row.rev,v:row.v,alt:target.alt,thrust:target.thrust,boost:target.boost,roof:target.roof});
+    e.rev=row.rev;e.received=performance.now();
+  }
   function receive(m){
     if(!active)return;
     if(m.op==="sync"){
@@ -175,11 +186,12 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
     }
     if(m.op==="dispatch"){if(!dispatch.includes(m.ticket))dispatch.push(m.ticket);return;}
     if(m.op==="state")apply(m.car,true,m.exit);
+    else if(m.op==="motion")applyMotion(m.car);
     else if(m.op==="correct"&&mine()?.role==="driver"&&mine().car.id===m.car?.id){
       const e=records.get(m.car.id);
       if(m.car.rev<e.rev)return;
       Object.assign(e.car,{x:m.car.x,z:m.car.z,yaw:m.car.yaw,v:m.car.v,hp:m.car.hp,alt:m.car.alt||0,thrust:m.car.thrust||0,boost:!!m.car.boost,roof:!!m.car.roof});
-      e.target=m.car;e.received=performance.now();e.serverHP=m.car.hp;e.rev=m.car.rev;
+      e.target={...m.car};e.received=performance.now();e.serverHP=m.car.hp;e.rev=m.car.rev;
       window.Vehicles?.sharedCorrection?.(e.car);
       lastPose=null;
     }
