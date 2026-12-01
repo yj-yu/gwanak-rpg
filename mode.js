@@ -1,6 +1,6 @@
 /* 혼자 하기 / 함께하기 고르기 (window.GwanakMode) — 다른 스크립트보다 먼저 붙는다.
    - 혼자 하기(single): 서버에 붙지 않는다. 배속, 일시정지, 잠자기로 시간을 마음대로 쓴다. 진행은 이 기기에만 저장.
-   - 함께하기(multi): 서버에 붙는다. 시간은 모두 같이 흐른다(게임 하루 = 실제 약 2시간, 밤은 세 배 빠름, 혼자일 때만 배속, 건너뛰기 없음). 진행은 서버에 저장.
+   - 함께하기(multi): 서버에 붙는다. 시간은 모두 같이 흐른다(고정 ×2, 배속 조절 및 건너뛰기 없음). 진행은 서버에 저장.
    두 모드의 진행은 섞이지 않는다: 모드를 바꾸면 지금 진행을 그 모드 칸에 넣어 두고 다른 모드의 진행을 꺼낸 뒤 새로 고친다.
    주소로 정하기: ?mode=single | ?mode=multi. ?server=off 는 혼자 하기, 자동화 테스트(webdriver)는 묻지 않는다. */
 (function () {
@@ -70,7 +70,7 @@ function picker() {
 #gw-mode b{display:block;font-size:17px;margin-bottom:4px}#gw-mode small{display:block;color:#d5cdb8;font-size:13px;line-height:1.45}
 #gw-mode em{font-style:normal;color:#f0b33a;font-size:12px}
 </style><div class="pane" role="dialog" aria-label="혼자 하기 또는 함께하기 고르기"><h2>어떻게 할까요?</h2><p>두 모드의 진행은 따로 저장돼요. 다음에 들어올 때 다시 고를 수 있어요.</p>
-<div class="two"><button type="button" data-m="multi" class="${last === "multi" ? "last" : ""}"><b>🌐 함께하기</b><small>다른 학생들과 같은 캠퍼스, 같은 시각. 게임 하루가 실제 약 2시간으로 모두 같이 흘러요(밤은 세 배 빠르게, 혼자 접속 중일 때만 최대 ×8 배속). 진행은 서버에 저장되고 어느 기기에서든 학번으로 불러와요.</small>${last === "multi" ? "<em>지난번에 고른 모드</em>" : ""}</button>
+<div class="two"><button type="button" data-m="multi" class="${last === "multi" ? "last" : ""}"><b>🌐 함께하기</b><small>다른 학생들과 같은 캠퍼스, 같은 시각. 게임 하루가 실제 2시간으로 모두 같이 흘러요(×2 고정, 배속 조절 불가). 진행은 서버에 저장되고 어느 기기에서든 학번으로 불러와요.</small>${last === "multi" ? "<em>지난번에 고른 모드</em>" : ""}</button>
 <button type="button" data-m="single" class="${last === "single" ? "last" : ""}"><b>🚶 혼자 하기</b><small>내 속도로. 배속, 일시정지, 잠자기로 시간을 마음대로 쓰고, 진행은 이 기기에만 저장돼요. 서버에 연결하지 않아요.</small>${last === "single" ? "<em>지난번에 고른 모드</em>" : ""}</button></div></div>`;
   d.addEventListener("click", e => { const b = e.target.closest("button[data-m]"); if (b) decide(b.dataset.m); });
   (document.body || document.documentElement).appendChild(d);
