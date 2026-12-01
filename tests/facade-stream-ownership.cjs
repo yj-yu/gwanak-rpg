@@ -1,0 +1,66 @@
+// Run: node tests/facade-stream-ownership.cjs
+// Real Three.js and FacadeOpening with a synthetic two-material facade.
+// Tests index ownership and async handoff, not campus GPU rendering.
+const T = require('../three.min.js');
+global.window = global; global.THREE = T;
+require('../facade-opening.js');
+let checks=0;
+function check(ok,label){if(!ok)throw Error(label);checks++;}
+function eq(a,b,label){check(JSON.stringify(a)===JSON.stringify(b),label);}
+const jobs=[];
+global.BuildQueue={slices(name,step,priority){jobs.push({step,priority});}};
+function geometry(depths, materials){
+  const g=new T.BufferGeometry(),p=[],u=[],ix=[];
+  depths.forEach((z,i)=>{
+    const k=i*4;
+    p.push(0,0,z,1,0,z,1,1,z,0,1,z);
+    u.push(0,0,1,0,1,1,0,1);
+    ix.push(k,k+1,k+2,k,k+2,k+3);
+    g.addGroup(i*6,6,materials[i]);
+  });
+  g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  const uv=new T.Float32BufferAttribute(u,2);
+  g.setAttribute('uv',uv);g.setAttribute('uv1',uv);
+  g.setIndex(ix);return g;
+}
+const quad=i=>[i,i+1,i+2,i,i+2,i+3];
+function fixture(){
+  // Each material has a permanent wall and a far-only flat window.
+  const far=geometry([0,0,0,0],[0,0,1,1]);
+  const detail=geometry([-.24,-.30],[0,1]);
+  const b={name:'QA-stream',mesh:new T.Mesh(far)};
+  let distance=150,ready=0;
+  const update=FacadeOpening.streamFacade(b,far,new Map([[0,6],[1,6]]),100,
+    ()=>distance,function*(){yield;return detail;},()=>ready++);
+  const job=jobs.shift();
+  return {far,detail,b,update,job,move(d){distance=d;update();},ready:()=>ready};
+}
+const a=fixture(),original=Array.from(a.far.index.array);
+check(a.job.priority()===Infinity,'far job not prioritized');
+a.move(20);check(a.job.priority()===20,'near job prioritized');
+check(a.job.step(-Infinity)===false,'job yields before detail ready');
+check(a.b.mesh.geometry===a.far,'far remains installed while building');
+a.move(150);
+check(a.job.step(Infinity)===true,'finish after leaving range');
+check(a.ready()===1,'one ready callback');
+check(a.b.mesh.geometry===a.far,'teleport out keeps far geometry');
+eq(Array.from(a.far.index.array),original,'original far index preserved');
+check(a.far.drawRange.count===24,'far draw count unchanged');
+a.move(20);const near=a.b.mesh.geometry;
+check(near!==a.far,'near replaces far on reentry');
+eq(Array.from(near.index.array),[...quad(0),...quad(16),...quad(8),...quad(20)],'only permanent and recessed faces in near index');
+eq(near.groups.map(g=>[g.start,g.count,g.materialIndex]),[[0,12,0],[12,12,1]],'material draw ranges disjoint');
+check(near.attributes.uv===near.attributes.uv1,'shared night UV alias preserved');
+check(near.attributes.position===a.far.attributes.position,'far and near share position buffer');
+check(Math.abs(near.attributes.position.getZ(16)+.24)<1e-6,'first glazing depth preserved');
+check(Math.abs(near.attributes.position.getZ(20)+.30)<1e-6,'second glazing depth preserved');
+a.move(101);check(a.b.mesh.geometry===a.far,'leave range restores far');
+a.move(20);check(a.b.mesh.geometry===near&&a.ready()===1,'reentry reuses completed geometry');
+const b=fixture(),replacement=geometry([0],[0]);
+b.move(20);check(b.job.step(-Infinity)===false,'second fixture yields');
+b.b.mesh.geometry=replacement;
+check(b.job.step(Infinity)===true,'retire replaced facade job');
+b.update();check(b.b.mesh.geometry===replacement,'never overwrite newer building mesh');
+check(b.ready()===0,'retired job cannot announce ready');
+check(b.far.attributes.position.count===16,'retired job leaves original buffer unchanged');
+console.log('PASS: '+checks+' streamed facade ownership checks');
