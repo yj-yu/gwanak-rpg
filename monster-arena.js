@@ -364,17 +364,23 @@ function startBattle(bossId,backFn){
   }
 
   function finish(win){
+    if(bt.done)return;
     bt.done=true;stopKeys();
+    const resultId=++activeRender;
+    const resultAction=fn=>()=>{
+      if(resultId===activeRender&&!$("card")?.hidden&&
+        document.querySelector("#cbody [data-ma-result]")?.dataset.maResult===String(resultId))fn();
+    };
     if(practice){
       K.snd(win?"good":"click");
       K.card(
         win?L("🧑‍🏫 연습 대련 성공!","🧑‍🏫 Practice Duel Complete!"):L("🧑‍🏫 연습 대련 종료","🧑‍🏫 Practice Duel Ended"),
         L("{#}턴 연습 | 보상 및 전적 변화 없음","{#} practice turns | No rewards or record changes",bt.turn),
-        `<div class="ma-box"><p>${E(L("강공격 예고에는 방어, 약점에는 맞는 기술, 집중 100%에는 필살기!","Guard telegraphed attacks, exploit weaknesses, and use your ultimate at 100% focus!"))}</p><p class="note">${E(L("연습 대련은 몬스터 시련 정복이나 아이템을 소비하지 않습니다.","Practice does not count toward trial clears or consume items."))}</p></div>`
+        `<div class="ma-box" data-ma-result="${resultId}"><p>${E(L("강공격 예고에는 방어, 약점에는 맞는 기술, 집중 100%에는 필살기!","Guard telegraphed attacks, exploit weaknesses, and use your ultimate at 100% focus!"))}</p><p class="note">${E(L("연습 대련은 몬스터 시련 정복이나 아이템을 소비하지 않습니다.","Practice does not count toward trial clears or consume items."))}</p></div>`
       );
-      K.act("🔄 "+L("다시 연습","Practice Again"),()=>startBattle(PRACTICE.id,backFn),true);
-      K.act("🏟️ "+L("아레나 로비","Arena Lobby"),()=>openHub(backFn));
-      K.act(L("닫기","Close"),()=>K.G().closeCard());
+      K.act("🔄 "+L("다시 연습","Practice Again"),resultAction(()=>startBattle(PRACTICE.id,backFn)),true);
+      K.act("🏟️ "+L("아레나 로비","Arena Lobby"),resultAction(()=>openHub(backFn)));
+      K.act(L("닫기","Close"),resultAction(()=>K.G().closeCard()));
       return;
     }
     const st=S(),d=K.day();
@@ -413,15 +419,15 @@ function startBattle(bossId,backFn){
       K.card(
         `🏆 ${tr(b.n)} — ${L("시련 돌파!","Trial Cleared!")}`,
         L("{#}턴 승리 | 총 {#}승 | 정복 {#}/6","Won in {#} turns | Total {#} wins | Cleared {#}/6",bt.turn,st.wins,clearedN),
-        `<div class="ma-box" style="border-color:#52c788">
+        `<div class="ma-box" data-ma-result="${resultId}" style="border-color:#52c788">
           <p style="margin:0 0 8px;line-height:1.55">${E(tr(b.winNote))}</p>
           <p class="note" style="margin:0">🎁 ${E(K.gotTxt(got))}${isFirst?` | 🌟 ${E(L("최초 돌파 1.5배!","First-Clear 1.5x!"))}`:""}${isDaily?` | 📅 ${E(L("오늘의 시련 보너스!","Daily Trial Bonus!"))}`:""}</p>
           ${extra.length?`<p style="margin:6px 0 0;color:#ffd166;font-weight:700">✨ ${E(extra.map(tr).join(" | "))}</p>`:""}
         </div>`
       );
-      K.act("⚔️ "+L("다시 도전","Rematch"),()=>startBattle(b.id,backFn),true);
-      K.act("🏟️ "+L("아레나 로비","Arena Lobby"),()=>openHub(backFn));
-      K.act(L("닫기","Close"),()=>K.G().closeCard());
+      K.act("⚔️ "+L("다시 도전","Rematch"),resultAction(()=>startBattle(b.id,backFn)),true);
+      K.act("🏟️ "+L("아레나 로비","Arena Lobby"),resultAction(()=>openHub(backFn)));
+      K.act(L("닫기","Close"),resultAction(()=>K.G().closeCard()));
     }else{
       st.losses=(st.losses||0)+1;ST.save();
       const got=K.grant("monsterarena","try_"+b.id+"_"+st.losses,{xp:18,money:1000,why:L("아레나 수련 참가","Arena Practice")});
@@ -429,14 +435,14 @@ function startBattle(bossId,backFn){
       K.card(
         `💪 ${tr(b.n)} — ${L("아쉬운 후퇴!","Tactical Retreat!")}`,
         L("{#}턴 분전 | 약점을 노려 재도전해 보세요","Fought {#} turns | Exploit weaknesses next time!",bt.turn),
-        `<div class="ma-box">
+        `<div class="ma-box" data-ma-result="${resultId}">
           <p style="margin:0 0 6px">${E(L("보스의 강공격 예고 턴에 '🛡️ 호흡 가다듬기'를 쓰면 피해를 70% 줄이고 필살기 게이지를 크게 채울 수 있어요!","Use '🛡️ Steady Guard' on charged-attack turns to cut damage by 70% and surge your Ultimate gauge!"))}</p>
           <p class="note" style="margin:0">🎁 ${E(L("수련 격려 보상","Practice Reward"))}: ${E(K.gotTxt(got))}</p>
         </div>`
       );
-      K.act("🔄 "+L("즉시 재도전","Retry Now"),()=>startBattle(b.id,backFn),true);
-      K.act("🏟️ "+L("아레나 로비","Arena Lobby"),()=>openHub(backFn));
-      K.act(L("닫기","Close"),()=>K.G().closeCard());
+      K.act("🔄 "+L("즉시 재도전","Retry Now"),resultAction(()=>startBattle(b.id,backFn)),true);
+      K.act("🏟️ "+L("아레나 로비","Arena Lobby"),resultAction(()=>openHub(backFn)));
+      K.act(L("닫기","Close"),resultAction(()=>K.G().closeCard()));
     }
   }
 
