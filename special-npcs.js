@@ -57,12 +57,21 @@ function hauntNow(n){const q=S.q;if(q&&q.id===n.id&&q.goes!=null){const s=n.ques
 const RT={};// id → {obj, c, at, emo, bub, bubEnd, nextCall, hop}
 function emoSprite(ch){const T3=window.THREE;const c=document.createElement("canvas");c.width=c.height=96;const g=c.getContext("2d");g.font="72px serif";g.textAlign="center";g.textBaseline="middle";g.fillText(ch,48,54);
   const s=new T3.Sprite(new T3.SpriteMaterial({map:new T3.CanvasTexture(c),transparent:true,depthWrite:false}));s.scale.set(0.8,0.8,1);return s;}
+// Special NPCs can appear before ASSETS is ready. Keep the fallback until
+// a complete humanoid is available; never dispose the shared base geometry.
+function personModel(n){const AS=window.ASSETS,lk=n.look||{};if(!AS||!AS.ready||!AS.makePerson)return null;
+  let seed=2166136261;for(const c of n.id)seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0;
+  return T(()=>AS.makePerson(lk.kind||"senior",lk,seed),null);}
+function upgradeBody(n,r,now){if(!r.simple||now<(r.nextModelTry||0))return;
+  r.nextModelTry=now+3000;const body=personModel(n);if(!body)return;
+  const old=r.body;body.position.y=old.position.y;r.obj.add(body);r.obj.remove(old);r.body=body;r.simple=false;
+  old.traverse(o=>{if(o.isMesh&&o.material&&!Array.isArray(o.material))o.material.dispose();});}
 function build(n){const T3=window.THREE;const o=new T3.Group();const lk=n.look||{};
-  let body=null;try{const AS=window.ASSETS;if(AS&&AS.ready&&AS.makePerson)body=AS.makePerson(lk.kind||"senior",lk);}catch(_){}
+  let body=personModel(n);const simple=!body;
   if(!body){body=G.person(lk.top||"#888");body.scale.setScalar(1);}o.add(body);
   try{const t=G.makeLabel("⭐ "+tx(n.name),tx(n.tag));t.scale.multiplyScalar(0.32);t.position.y=2.55;o.add(t);window.Labels&&Labels.register("npc",t);}catch(_){}
   const emo=emoSprite(n.emoji||"⭐");emo.position.y=3.25;o.add(emo);
-  o.visible=false;G.scene.add(o);return {obj:o,emo,body,c:null,at:null,nextCall:0,hop:0};}
+  o.visible=false;G.scene.add(o);return {obj:o,emo,body,simple,c:null,at:null,nextCall:0,hop:0};}
 function bubble(r,text){try{if(r.bub){r.obj.remove(r.bub);r.bub.material.map.dispose();r.bub.material.dispose();}const s=G.makeLabel(text);s.scale.multiplyScalar(0.5);s.position.y=3.9;r.obj.add(s);r.bub=s;r.bubEnd=performance.now()+4500;}catch(_){}}
 function spot(h){const p=place(h.at);if(!p)return null;if(p.live)return [p.c[0]+1.5,p.c[1]+1.5];
   const o=h.off||(h.at.startsWith("stop:")?[1.6,1.6]:[6,4]);const f=T(()=>G.freeSpot(p.c[0]+o[0],p.c[1]+o[1],p.b?p.b.c[0]:p.c[0]-1,p.b?p.b.c[1]:p.c[1]-1),null);return f?[f[0],f[1]]:[p.c[0]+o[0],p.c[1]+o[1]];}
@@ -123,7 +132,7 @@ function startQuest(n,force){const Q=n.quest;const k=Q.kind;
   if(k==="bet")return betOffer(n);
   if(k==="react")return reactOpen(n);
   if(k==="story")return extra(n,{kind:"story"});}
-function finish(n){const Q=n.quest,s=st(n.id);const first=!s.done;s.done++;s.qday=day();S.q=null;fpAdd(n,2);
+function finish(n){const Q=n.quest,s=st(n.id);const first=!s.done;s.done++;s.qday=day();if(S.q&&S.q.id===n.id)S.q=null;fpAdd(n,2);
   const out=give(n,first?Q.reward:Q.daily,first);save();snd("ok");
   open(n,para(tx(first?Q.end:(Q.endAgain||Q.end)))+(out.length?`<p class="note">${E(out.join(", "))}</p>`:""));G.act(L("하하","Ha"),G.closeCard,true);}
 function arrive(i){const q=S.q;const n=byId(q.id);const sp=n.quest.steps[i];q.i=i+1;if(n.quest.npcGoes)q.goes=q.i<n.quest.steps.length?q.i:null;save();snd("ok");
@@ -235,6 +244,7 @@ function frame(){if(!ready)return;const now=performance.now();const P=G.P;
     if(!r){const p=place(h.at);if(!p||Math.hypot(P.x-p.c[0],P.z-p.c[1])>SHOW+60)continue;r=RT[n.id]=build(n);}
     if(r.at!==h.at||(h.at.startsWith("cat:")&&now-(r.catT||0)>4000)){const c=spot(h);if(!c){r.obj.visible=false;continue;}r.c=c;r.at=h.at;r.catT=now;r.obj.position.set(c[0],G.hAt(c[0],c[1]),c[1]);}
     const d=Math.hypot(P.x-r.c[0],P.z-r.c[1]);const vis=d<SHOW&&!P.inside;r.obj.visible=vis;if(!vis)continue;
+    upgradeBody(n,r,now);
     r.obj.rotation.y=Math.atan2(P.x-r.c[0],P.z-r.c[1]);
     if(d<32&&d>NEAR&&now>r.nextCall&&$("card").hidden){r.nextCall=now+40000+rr()*20000;const rl=rr()<0.4?reactLine(n):null;bubble(r,rl||tx(pk(n.calls)));}}
   if(now-qT>900){qT=now;try{questTick();}catch(e){console.warn("SNPC quest",e);}}}
