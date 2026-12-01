@@ -2,6 +2,7 @@ name: Yeongeon region regression
 on:
   pull_request:
     paths:
+      - 'index.html'
       - 'yeongeon.js'
       - 'tests/yeongeon-regiontest.js'
       - '.github/workflows/yeongeon-regression.yml'
