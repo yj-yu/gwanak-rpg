@@ -261,9 +261,10 @@ function teleport(point,yaw){
  const heading=Number.isFinite(yaw)?yaw:0;
  G.faceTrail(Math.sin(heading),Math.cos(heading),38);P.yaw=heading;
 }
-async function enter(){
- const G=window.__g,P=G.P,departure={point:[P.x,P.z],yaw:P.yaw};
- if(API.loading||API.active||P.inside||P.riding||window.Vehicles?.riding?.()||window.Taxi?.riding?.()||dist(departure.point,API.portalPoint)>=10)return false;
+async function enter(departure){
+ const G=window.__g,P=G.P;
+ departure=departure||{point:[P.x,P.z],yaw:P.yaw};
+ if(API.loading||API.active||P.inside||P.riding||window.Vehicles?.riding?.()||window.Taxi?.riding?.()||dist(departure.point,API.portalPoint)>=10||dist([P.x,P.z],API.portalPoint)>=10)return false;
  if(!await load())return false;
  // A player who walks away while the asynchronous build runs has not boarded.
  if(P.inside||P.riding||window.Vehicles?.riding?.()||window.Taxi?.riding?.()||dist([P.x,P.z],API.portalPoint)>=10){disposeRoot();return false;}
@@ -346,19 +347,8 @@ function interact(){
  return false;
 }
 API.interact=interact;
-function init(){
- const G=window.__g;if(!G||!G.scene||!G.P){requestAnimationFrame(init);return;}
- const gate=G.STOPS?.find(s=>s.id==="gate"),p=gate?.c||G.GATE||[-217,-398],portal=[p[0]+5,p[1]+7];
- const root=new T.Group();root.name="Yeongeon shuttle kiosk";
- const mat=new T.MeshStandardMaterial({color:"#24546a",roughness:.7}),gold=new T.MeshStandardMaterial({color:"#e7bd5d",metalness:.25,roughness:.5}),white=new T.MeshStandardMaterial({color:"#f3f1e8"});
- const base=new T.Mesh(new T.BoxGeometry(2.6,.28,1.8),mat);base.position.set(portal[0],G.standingHeight(...portal)+.14,portal[1]);root.add(base);
- const pole=new T.Mesh(new T.BoxGeometry(.12,2.8,.12),gold);pole.position.set(portal[0],G.standingHeight(...portal)+1.65,portal[1]-.48);root.add(pole);
- const sign=new T.Mesh(new T.BoxGeometry(2.25,1.15,.14),mat);sign.position.set(portal[0],G.standingHeight(...portal)+3.0,portal[1]-.48);root.add(sign);
- const strip=new T.Mesh(new T.BoxGeometry(1.85,.10,.035),gold);strip.position.set(portal[0],G.standingHeight(...portal)+3.36,portal[1]-.39);root.add(strip);
- const label=G.makeLabel("연건캠퍼스 셔틀 · E");label.scale.multiplyScalar(.68);label.position.set(portal[0],G.standingHeight(...portal)+4.0,portal[1]);root.add(label);
- const credit=G.makeLabel("지도 © OpenStreetMap contributors · ODbL");credit.scale.multiplyScalar(.36);credit.position.set(portal[0],G.standingHeight(...portal)+2.15,portal[1]+.9);root.add(credit);
- const ring=new T.Mesh(new T.TorusGeometry(1.25,.065,8,36),gold);ring.rotation.x=Math.PI/2;ring.position.set(portal[0],G.standingHeight(...portal)+.12,portal[1]);root.add(ring);
- G.scene.add(root);API.portal=root;API.portalPoint=portal;API.ready=true;
-}
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+// Imported only after explicit boarding. The existing Gwanak stop is the
+// departure marker; do not allocate a second kiosk or any GPU resources here.
+const G=window.__g,gate=G?.STOPS?.find(s=>s.id==="gate"),p=gate?.c||G?.GATE;
+if(p){API.portalPoint=[p[0]+5,p[1]+7];API.enter=enter;}
 })();
