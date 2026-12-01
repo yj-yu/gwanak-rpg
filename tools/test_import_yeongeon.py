@@ -87,6 +87,28 @@ class YeongeonImporterTests(unittest.TestCase):
         self.assertEqual(len(paths),1)
         self.assertEqual(paths[0],[[0.0,5.0],[5,5],[10.0,5.0]])
 
+    def test_context_keeps_all_official_and_only_nearest_per_direction(self):
+        def building(name, x, z, dong=None):
+            return {"n":name,"d":dong,"c":[x,z]}
+        official=[
+            building("core west", -10, 0, "1"),
+            building("core east", 10, 0, "4"),
+        ]
+        context=[
+            building("north nearest", 0, -25),
+            building("north farther", 0, -60),
+            building("south nearest", 0, 24),
+            building("east nearest", 35, 0),
+            building("west nearest", -34, 0),
+            building("far theatre", 500, 500),
+        ]
+        kept=MODULE.retain_campus_and_nearest_context(official+context)
+        self.assertEqual({b["n"] for b in kept},{
+            "core west","core east","north nearest","south nearest",
+            "east nearest","west nearest"
+        })
+        self.assertEqual(sum(bool(b.get("d")) for b in kept),2)
+
     def test_known_official_building_alias(self):
         self.assertEqual(MODULE.official_id({"name:ko":"의학도서관"}),"4")
 
