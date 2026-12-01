@@ -20,5 +20,6 @@ export async function preflight({base,signal,onProgress=()=>{},fetcher=fetch}={}
     }else if(!/(javascript|ecmascript)/.test(type)||!body.trim()||/^\s*</.test(body))throw new Error("Wrong script response: "+path);
     onProgress(++done,ASSETS.length);
   }
+  if(signal?.aborted)throw new DOMException("Cancelled","AbortError");
   return new URL("index.html",root).href;
 }
