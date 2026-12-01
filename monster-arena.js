@@ -117,6 +117,15 @@ const BOSSES=[
   }
 ];
 API.BOSSES=BOSSES;
+// A fictional, optional PvE trainer: separate from the six rewarded trials.
+const PRACTICE={
+  id:"practice_coach",i:"🧑‍🏫",col:"#38bdf8",
+  n:L("아레나 훈련 조교","Arena Training Coach"),
+  hp:72,atk:[8,12],weak:"CHA",res:"INT",
+  intro:L("연습 대련이에요! 약점 공격, 방어, 필살기 순서를 익혀 보세요.","A friendly practice duel! Try weaknesses, guards and your ultimate."),
+  moves:[L("가벼운 연습 공격!","Light practice strike!"),L("자세를 점검하는 연습 공격!","A stance-check strike!")],
+  chargeName:L("예고된 연습 강타","Telegraphed training strike")
+};
 
 const STAT_META={
   STA:{i:"💪",n:L("근성 돌파","Grit Strike"),short:"STA",col:"#34d399"},
@@ -314,7 +323,8 @@ let offKeys=null,activeRender=0;
 function stopKeys(){if(offKeys){offKeys();offKeys=null;}}
 
 function startBattle(bossId,backFn){
-  const b=BOSSES.find(x=>x.id===bossId)||BOSSES[0];
+  const practice=bossId===PRACTICE.id;
+  const b=practice?PRACTICE:BOSSES.find(x=>x.id===bossId)||BOSSES[0];
   css();stopKeys();
   const jobPerk=getActiveJobPerk();
   const clubAid=getBestClubSkill();
@@ -355,6 +365,17 @@ function startBattle(bossId,backFn){
 
   function finish(win){
     bt.done=true;stopKeys();
+    if(practice){
+      K.snd(win?"good":"click");
+      K.card(
+        win?L("🧑‍🏫 연습 대련 성공!","🧑‍🏫 Practice Duel Complete!"):L("🧑‍🏫 연습 대련 종료","🧑‍🏫 Practice Duel Ended"),
+        L("{#}턴 연습 | 보상 및 전적 변화 없음","{#} practice turns | No rewards or record changes",bt.turn),
+        `<div class="ma-box"><p>${E(L("강공격 예고에는 방어, 약점에는 맞는 기술, 집중 100%에는 필살기!","Guard telegraphed attacks, exploit weaknesses, and use your ultimate at 100% focus!"))}</p><p class="note">${E(L("연습 대련은 몬스터 시련 정복이나 아이템을 소비하지 않습니다.","Practice does not count toward trial clears or consume items."))}</p></div>`
+      );
+      K.act("🔄 "+L("다시 연습","Practice Again"),()=>startBattle(PRACTICE.id,backFn),true);
+      K.act("🏟️ "+L("아레나 로비","Arena Lobby"),()=>openHub(backFn));
+      return;
+    }
     const st=S(),d=K.day();
     const isFirst=!st.cleared[b.id];
     const isDaily=dailyBoss().id===b.id&&st.dailyDay!==d;
@@ -495,6 +516,7 @@ function startBattle(bossId,backFn){
       bt.log=`🎪 ${clubAid.sk.i} ${tr(L("{s} 동아리 협공! '{s}' -> -{#} HP, 체력 +16","{s} Club Assist! '{s}' -> -{#} HP, +16 HP",tr(clubAid.name),tr(clubAid.sk.n),dmg))}`;
       K.snd("badge");
     }else if(kind==="tea"){
+      if(practice)return;
       const GB=window.GwanakBrew;
       if(!GB||!GB.drinkThermos||!(GB.S().thermos||[]).length)return;
       if(GB.drinkThermos(0)){
@@ -518,7 +540,7 @@ function startBattle(bossId,backFn){
     const wk=STAT_META[b.weak],rs=STAT_META[b.res];
     const ultReady=bt.focus>=100;
     const adv=getPeakAdv();
-    const teaN=T(()=>window.GwanakBrew&&GwanakBrew.S().thermos.length,0)||0;
+    const teaN=practice?0:T(()=>window.GwanakBrew&&GwanakBrew.S().thermos.length,0)||0;
 
     const tags=[
       adv.stage?`🏔️ ${E(L("{#}차 {s}","Tier {#} {s}",adv.stage,adv.name))}`:"",
@@ -529,7 +551,7 @@ function startBattle(bossId,backFn){
 
     K.card(
       `🏟️ ${tr(b.n)} (${L("턴 {#}","Turn {#}",bt.turn)})`,
-      `⚡ ${L("약점","Weak")}: ${wk.short} | 🛡️ ${L("저항","Res")}: ${rs.short}`,
+      `${practice?L("연습 대련 (보상 없음) | ","Practice (no rewards) | "):""}⚡ ${L("약점","Weak")}: ${wk.short} | 🛡️ ${L("저항","Res")}: ${rs.short}`,
       `<div class="ma-box" data-ma-battle="${renderId}" style="border-color:${b.col}">
         <div class="ma-hd"><b>${b.i} ${E(tr(b.n))}</b><span class="ma-tag">HP ${bt.bhp}/${bt.bmax}</span></div>
         <div class="ma-bar"><i style="width:${bpct}%;background:${b.col}"></i></div>
@@ -601,6 +623,7 @@ function openHub(backFn,tab){
       </small>
     </div>`;
 
+    body+=`<div class="ma-box"><b>🧑‍🏫 ${E(L("훈련 조교와 연습 대련","Practice Duel with the Coach"))}</b><p class="note">${E(L("가상 NPC와 안전하게 전투를 익혀 보세요. 보상, 전적, 아이템 소모는 없습니다.","Learn combat with a fictional NPC. No rewards, record changes or item consumption."))}</p><button type="button" data-boss="${PRACTICE.id}">${E(L("연습 시작","Start Practice"))}</button></div>`;
     body+=`<div class="ma-grid">${BOSSES.map(b=>{
       const clr=!!(st.cleared&&st.cleared[b.id]);
       const isD=daily.id===b.id;
