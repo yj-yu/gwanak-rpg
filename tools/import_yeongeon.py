@@ -239,6 +239,38 @@ def kind(tags,ident):
     if "university" in tags.get("building","") or "school" in tags.get("building",""):return "lecture"
     return "other"
 
+def retain_campus_and_nearest_context(buildings, limit_per_sector=1, max_distance=140.0):
+    """Keep every matched SNU facility, but only the nearest context building in each direction.
+
+    The Yeongeon scene is a campus map, not a reconstruction of all of Daehak-ro.
+    Unmatched OSM footprints are context only: at most one per cardinal sector and
+    only when close to an officially matched campus footprint.
+    """
+    official=[b for b in buildings if b.get("d")]
+    if not official:
+        return buildings
+    cx=sum(b["c"][0] for b in official)/len(official)
+    cz=sum(b["c"][1] for b in official)/len(official)
+    sectors={"north":[],"south":[],"east":[],"west":[]}
+    for building in buildings:
+        if building.get("d"):
+            continue
+        x,z=building["c"]
+        dx=x-cx;dz=z-cz
+        distance=min(math.dist((x,z),other["c"]) for other in official)
+        if distance>max_distance:
+            continue
+        if abs(dx)>=abs(dz):
+            sector="east" if dx>=0 else "west"
+        else:
+            sector="north" if dz<0 else "south"
+        sectors[sector].append((distance,building))
+    kept=list(official)
+    for candidates in sectors.values():
+        candidates.sort(key=lambda item:item[0])
+        kept.extend(building for _,building in candidates[:limit_per_sector])
+    return kept
+
 def elevation_grid(bounds,n=17):
     x0,z0,x1,z1=bounds
     points=[]
@@ -359,6 +391,10 @@ def osm(output):
             areas.append({"t":tags.get("landuse") or tags.get("leisure") or tags.get("natural") or tags.get("water"),
                           "n":tags.get("name") or tags.get("name:ko"),"p":ring,"osmId":element["id"]})
     if not buildings or not roads:raise SystemExit("OSM import returned no buildings or roads")
+    before_context=len(buildings)
+    buildings=retain_campus_and_nearest_context(buildings,limit_per_sector=1,max_distance=140.0)
+    print("Context buildings retained:",len(buildings)-sum(1 for b in buildings if b.get("d")),
+          "(from",before_context-sum(1 for b in buildings if b.get("d")),"nearby OSM footprints)")
     # The historic Clock Tower Building (former Daehan Hospital) is a landmark anchor
     # when OSM has no name tag. Coordinates are from the mapped heritage-site location.
     anchor=xy(126.998976,37.578486)
