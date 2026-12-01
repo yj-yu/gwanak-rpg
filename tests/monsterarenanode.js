@@ -15,7 +15,7 @@ ok("가운뎃점(·) 없음",!src.includes("·"));
 ok("밤샘 소재 없음",!/밤샘|철야|새벽까지/.test(src));
 
 const cards=[],toasts=[],entries=[],buffs=[],signs=[],spots=[],dormGiven=[];
-let activeKeyFn=null,btnMap={};
+let activeKeyFn=null,btnMap={},cardHidden=false;
 const fakeNode=(tag)=>({
   tagName:(tag||"div").toUpperCase(),className:"",id:"",textContent:"",innerHTML:"",dataset:{},style:{},children:[],hidden:false,
   appendChild(x){this.children.push(x);return x;},
@@ -24,7 +24,8 @@ const fakeNode=(tag)=>({
 });
 const doc={
   head:fakeNode("head"),body:fakeNode("body"),hidden:false,
-  getElementById:id=>id==="ma-css"?null:fakeNode("div"),
+  getElementById:id=>id==="ma-css"?null:id==="card"?{hidden:cardHidden}:fakeNode("div"),
+  querySelector:sel=>{const m=cards.at(-1)?.h?.match(/data-ma-battle="(\d+)"/);return sel==="#cbody [data-ma-battle]"&&m?{dataset:{maBattle:m[1]}}:null;},
   createElement:tag=>fakeNode(tag),
   querySelectorAll:sel=>{
     if(sel==="#cbody [data-mv]"){
@@ -100,6 +101,38 @@ for(let i=0;i<15&&MA.S().wins===0;i++){
 }
 ok("보스 시련 턴제 승리, 최초 돌파 보너스 & JobDepth 특성 포인트 +1 연동",
   MA.S().wins===1&&MA.S().cleared.monday_lord===1&&jdState.pts===2,{wins:MA.S().wins,cleared:MA.S().cleared,pts:jdState.pts});
+
+// A rendered battle owns its controls only until the card is replaced.
+MA.startBattle("thesis_titan");
+const firstButton=btnMap.guard.onclick,firstKey=activeKeyFn;
+const renders=cards.length;
+firstKey({key:"5",repeat:true});
+ok("held combat key does not spend another turn",cards.length===renders);
+firstKey({key:"5",target:{closest:()=>({})}});
+ok("typing in another input does not attack",cards.length===renders);
+const beforeAttack=cards.length;
+firstButton();
+ok("current attack advances exactly one turn",cards.length===beforeAttack+1);
+const nextKey=activeKeyFn,after=cards.length;
+firstButton();firstKey({key:"5"});
+ok("detached button and previous render key cannot attack",cards.length===after&&activeKeyFn===nextKey);
+PlayKit.card("unrelated","", "<p>other screen</p>");
+const unrelated=cards.length;
+const consumed=nextKey?.({key:"5"});
+ok("replaced card does not revive arena or consume numeric key",cards.length===unrelated&&activeKeyFn===null&&consumed===false);
+MA.startBattle("monday_lord");
+const hiddenKey=activeKeyFn,hiddenButton=btnMap.CHA.onclick;
+cardHidden=true;
+const hiddenCount=cards.length;
+hiddenButton();hiddenKey({key:"3"});
+ok("closed card cannot take a hidden turn",cards.length===hiddenCount&&activeKeyFn===null);
+cardHidden=false;
+MA.startBattle("monday_lord");
+const staleBattle=btnMap.CHA.onclick;
+MA.startBattle("hydra_team");
+const another=cards.length;
+staleBattle();
+ok("old battle callback cannot affect new boss",cards.length===another);
 
 console.log(fail?`\n${fail} FAIL`:"\nALL OK");
 process.exit(fail?1:0);
