@@ -239,33 +239,42 @@ def kind(tags,ident):
     if "university" in tags.get("building","") or "school" in tags.get("building",""):return "lecture"
     return "other"
 
-def retain_campus_and_nearest_context(buildings, limit_per_sector=1, max_distance=140.0):
-    """Keep every matched SNU facility, but only the nearest context building in each direction.
+def retain_campus_and_nearest_context(buildings, limit_per_sector=1, max_distance=140.0, campus_padding=55.0):
+    """Keep every campus footprint plus a tiny nearest-building context around it.
 
-    The Yeongeon scene is a campus map, not a reconstruction of all of Daehak-ro.
-    Unmatched OSM footprints are context only: at most one per cardinal sector and
-    only when close to an officially matched campus footprint.
+    OSM names are incomplete on the hospital campus, so proximity to the mapped
+    campus core is more reliable than requiring an official name/ref tag. The
+    off-campus International Building (23) is retained but does not enlarge the
+    campus core. Unmatched footprints outside that core are limited to one per
+    cardinal direction.
     """
     official=[b for b in buildings if b.get("d")]
     if not official:
         return buildings
-    cx=sum(b["c"][0] for b in official)/len(official)
-    cz=sum(b["c"][1] for b in official)/len(official)
+    core=[b for b in official if b.get("d")!="23"] or official
+    x0=min(b["c"][0] for b in core)-campus_padding
+    x1=max(b["c"][0] for b in core)+campus_padding
+    z0=min(b["c"][1] for b in core)-campus_padding
+    z1=max(b["c"][1] for b in core)+campus_padding
+    cx=(x0+x1)/2;cz=(z0+z1)/2
+    kept=[b for b in buildings if b.get("d") or
+          (x0<=b["c"][0]<=x1 and z0<=b["c"][1]<=z1)]
     sectors={"north":[],"south":[],"east":[],"west":[]}
     for building in buildings:
-        if building.get("d"):
+        if building.get("d") or building in kept:
             continue
         x,z=building["c"]
-        dx=x-cx;dz=z-cz
-        distance=min(math.dist((x,z),other["c"]) for other in official)
+        outside_x=max(x0-x,0.0,x-x1)
+        outside_z=max(z0-z,0.0,z-z1)
+        distance=math.hypot(outside_x,outside_z)
         if distance>max_distance:
             continue
+        dx=x-cx;dz=z-cz
         if abs(dx)>=abs(dz):
             sector="east" if dx>=0 else "west"
         else:
             sector="north" if dz<0 else "south"
         sectors[sector].append((distance,building))
-    kept=list(official)
     for candidates in sectors.values():
         candidates.sort(key=lambda item:item[0])
         kept.extend(building for _,building in candidates[:limit_per_sector])
