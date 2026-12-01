@@ -24,7 +24,8 @@ const { chromium } = require('playwright');
       if (req.url().includes('campus-yeongeon.json')) mapRequests.push(req.url());
       if (isHeavy(req.url())) heavyRequests.push(req.url());
     });
-    page.on('pageerror', error => pageErrors.push(error.message));
+    page.on('pageerror', error => {pageErrors.push(error.message);console.error('Browser error:',error.stack||error.message);});
+    page.on('console', msg => {if(msg.text().includes('[Yeongeon]')) console.log('Region log:',msg.text());});
     await page.goto(base + '&yeongeon=1', {
       waitUntil: 'commit', timeout: 120000
     });
@@ -50,7 +51,7 @@ const { chromium } = require('playwright');
     }, { x: portal[0], z: portal[1] });
     await page.waitForTimeout(500);
     assert.deepEqual(heavyRequests, [], 'approaching the shuttle must not load region assets');
-    const departure = await page.evaluate(() => [window.__g.P.x, window.__g.P.z]);
+    const departure = await page.evaluate(() => {window.__g.P.yaw=0.73;return [window.__g.P.x, window.__g.P.z];});
     const board = page.locator('[data-key="yeongeon-board"]');
     const openBoard = async () => {
       await page.evaluate(() => document.activeElement?.blur?.());
@@ -131,13 +132,24 @@ const { chromium } = require('playwright');
     console.log('Return kiosk before interaction',JSON.stringify(returnState));
     await page.keyboard.press('e');
     await page.locator('[data-key="yeongeon-return"]').click({timeout:15000});
-    await page.waitForFunction(() =>
-      !window.Yeongeon.active && !window.Yeongeon.root && !window.Yeongeon.loaded,
-      null, { timeout: 30000 });
+    try {
+      await page.waitForFunction(() =>
+        !window.Yeongeon.active && !window.Yeongeon.root && !window.Yeongeon.loaded,
+        null, { timeout: 30000 });
+    } catch(error) {
+      console.error('Return after click',JSON.stringify(await page.evaluate(()=>({
+        active:window.Yeongeon.active,loaded:window.Yeongeon.loaded,root:!!window.Yeongeon.root,
+        pos:[window.__g.P.x,window.__g.P.z],returnPoint:window.Yeongeon.returnPoint,
+        cardHidden:document.querySelector('#card').hidden,card:document.querySelector('#cwho').textContent,
+        inside:!!window.__g.P.inside,riding:!!window.__g.P.riding
+      }))),pageErrors);
+      throw error;
+    }
     const returned = await page.evaluate(() => [window.__g.P.x, window.__g.P.z]);
     assert.ok(Math.hypot(returned[0]-departure[0],returned[1]-departure[1]) < 1,
       'return to the recorded Gwanak departure location');
     assert.equal(await page.evaluate(() => window.__g.B.some(b => b.yeongeon)), false);
+    assert.ok(Math.abs(await page.evaluate(()=>window.__g.P.yaw)-0.73)<0.001,'restore departure facing');
     assert.deepEqual(pageErrors, [], 'no uncaught browser errors');
     console.log('Yeongeon region smoke test passed', JSON.stringify(state));
   } finally {

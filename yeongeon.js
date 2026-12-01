@@ -257,7 +257,9 @@ function removeBuildings(){
 function teleport(point,yaw){
  const G=window.__g,P=G.P;P.mt=null;P.route=[];P.mtB=null;P.inside=null;P.outPos=null;P.riding=null;
  P.x=point[0];P.z=point[1];P.walkFlag=false;P.obj.visible=true;P.obj.position.set(P.x,G.standingHeight(P.x,P.z)+.05,P.z);
- if(yaw!=null)P.yaw=yaw;G.faceTrail(0,1,38);
+ // faceTrail also mutates P.yaw, so pass the intended facing and restore the exact angle.
+ const heading=Number.isFinite(yaw)?yaw:0;
+ G.faceTrail(Math.sin(heading),Math.cos(heading),38);P.yaw=heading;
 }
 async function enter(){
  const G=window.__g,P=G.P,departure={point:[P.x,P.z],yaw:P.yaw};
@@ -280,14 +282,26 @@ function disposeRoot(){
   if(o.isMesh&&o.geometry)geometries.add(o.geometry);
   if(o.isMesh||o.isSprite)for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m){materials.add(m);if(o.isSprite&&m.map)textures.add(m.map);}
  });
- root.parent?.remove(root);for(const g of geometries)g.dispose();for(const t of textures)t.dispose();for(const m of materials)m.dispose();
+ root.parent?.remove(root);
+ // Detach state before dispatching GPU disposal events: a failing third-party
+ // listener must not leave a detached world marked as loaded.
  API.root=null;API.data=null;API.mats=null;API.loaded=false;API.ready=false;API.records=[];API.returnPoint=null;API.daehanModel=null;API.fallbackLandmark=null;API.stats={};
+ for(const resource of [...geometries,...textures,...materials]){
+  try{resource.dispose();}catch(error){console.warn("[Yeongeon] resource disposal failed",error);}
+ }
 }
 function leave(){
- const G=window.__g;if(!G)return false;API.active=false;removeBuildings();if(API.root)API.root.visible=false;
- const back=API.departure;API.departure=null;
- teleport(back?.point||[G.GATE[0]+14,G.GATE[1]-10],back?.yaw??0);
- disposeRoot();G.toast("관악캠퍼스로 돌아왔어요.");return true;
+ const G=window.__g;if(!G||!API.active)return false;
+ const P=G.P,back=API.departure,point=back?.point||[G.GATE[0]+14,G.GATE[1]-10];
+ // Validate while the region is still intact. A failed transfer keeps it usable.
+ if(!point.every(Number.isFinite)||!Number.isFinite(G.standingHeight(...point))){
+  G.toast("관악 복귀 위치를 확인할 수 없어요. 다시 시도해 주세요.");return false;
+ }
+ const prior=[P.x,P.z],yaw=P.yaw;API.active=false;
+ try{teleport(point,back?.yaw??0);}
+ catch(error){API.active=true;teleport(prior,yaw);console.warn("[Yeongeon] return failed",error);G.toast("관악 복귀에 실패했어요. 다시 시도해 주세요.");return false;}
+ removeBuildings();API.departure=null;disposeRoot();
+ G.closeCard();G.toast("관악캠퍼스로 돌아왔어요.");return true;
 }
 function buildingAt(x,z,pad=0){
  if(!API.active)return null;
@@ -312,7 +326,10 @@ function interact(){
   if(P.inside||P.riding||window.Vehicles?.riding?.()||window.Taxi?.riding?.())return false;
   if(API.returnPoint&&dist([P.x,P.z],API.returnPoint)<12){
    G.cardOpen("연건 셔틀 정류장","관악으로 돌아가기","<p>출발했던 관악 정류장으로 복귀합니다.</p>");
-   G.act("관악캠퍼스행",()=>{G.closeCard();if(API.active&&!P.inside&&!P.riding&&!window.Vehicles?.riding?.()&&!window.Taxi?.riding?.()&&dist([P.x,P.z],API.returnPoint)<12)leave();},true,"yeongeon-return");
+   G.act("관악캠퍼스행",()=>{
+    if(!API.active||!API.returnPoint||P.inside||P.riding||window.Vehicles?.riding?.()||window.Taxi?.riding?.()||dist([P.x,P.z],API.returnPoint)>=12){G.toast("정류장 가까이에서 다시 선택해 주세요.");return;}
+    leave();
+   },true,"yeongeon-return");
    G.act("닫기",G.closeCard);return true;
   }
   return false;
