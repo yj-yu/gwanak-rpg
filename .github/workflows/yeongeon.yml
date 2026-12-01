@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'tools/import_yeongeon.py'
+      - 'tools/test_import_yeongeon.py'
+      - 'tools/blender/yeongeon_landmarks.py'
+      - 'yeongeon.js'
       - '.github/workflows/yeongeon.yml'
   schedule:
     - cron: '37 18 * * 2'
@@ -12,7 +15,7 @@ permissions:
   contents: write
 concurrency:
   group: yeongeon-map-build
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   import:
     runs-on: ubuntu-24.04
