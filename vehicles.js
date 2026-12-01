@@ -35,7 +35,7 @@ const BY_CODE={7:"rover",2:"pcx",3:"pcx",4:"ray",5:"sl63",6:"pcx"};
 
 /* ───────── 상태 ───────── */
 // 저장(ext.vehicles): own{id:{at,km,paid}}, sel, upDay, rec{course:{best,veh,at}}, rewDay{course:day}, rewAt, tickets
-const S={v:2,own:{},sel:null,upDay:-1,rec:{},rewDay:{},rewAt:0,tickets:0,tried:[]};
+const S={v:2,own:{},sel:null,upDay:-1,rec:{},rewDay:{},rewAt:0,tickets:0,tried:[],roverReward:false};
 let GOV=null;/* 도전장(duel.js)이 잠시 끼워 넣는 남의 고스트 {cid,g} */const GH_KEY="gwanak.vehghost.v1";let GHOST={};try{GHOST=JSON.parse(localStorage.getItem(GH_KEY)||"{}")||{};}catch(_){GHOST={};}
 const saveGhost=()=>{try{localStorage.setItem(GH_KEY,JSON.stringify(GHOST));}catch(_){}};
 let G=null;
@@ -584,11 +584,30 @@ function upkeepTick(){if(!started())return;const d=day();if(S.upDay<0){S.upDay=d
   const sum=o.reduce((a,k)=>a+CAT[k].upkeep,0);const got=payUpTo(sum);
   toast(got<sum?`🧾 탈것 보험, 주차 정기권 ${won(sum)} 중 ${won(got)}만 냈어요. 돈을 모으거나 탈것을 팔아 보세요`:`🧾 탈것 유지비 −${won(sum)} (보험, 주차 정기권 ${o.length}대)`);}
 function fuelTick(m){if(!ownRide())return;D.kmAcc+=m;if(S.own[D.id])S.own[D.id].km=(S.own[D.id].km||0)+m/1000;D.fuelAcc+=m;if(D.fuelAcc>=1000){D.fuelAcc-=1000;if(!isPres()){const f=D.spec.fuel;if(!payN(f)){say1("fuel","⛽ 주유비가 없어요! 돈을 벌 때까지 느리게만 갈 수 있어요",15000);D.noFuel=true;}else D.noFuel=false;}}}
-function resale(id){const s=CAT[id],o=S.own[id];if(!o||o.rent)return 0;if(o.cheat)return 0;const days=Math.max(0,day()-(o.at||0)),km=o.km||0;
+function resale(id){const s=CAT[id],o=S.own[id];if(!o||o.rent)return 0;if(o.cheat||(id==="rover"&&S.roverReward&&o.paid===0))return 0;const days=Math.max(0,day()-(o.at||0)),km=o.km||0;
   return Math.round(s.price*Math.max(0.3,0.7-0.01*days-0.004*km)/1000)*1000;}
 
 /* ───────── 구매, 판매 (클라이언트 잔액 검증, 중복 구매 막기) ───────── */
 let busy=false;
+// The lab reward uses the existing garage and ride protocol, not a second vehicle registry.
+function roverRewardStatus(){
+  if(!G||!started())return "unavailable";
+  if(S.roverReward)return "claimed";
+  if(!(Number(window.__5f?.S?.n?.demo)>=5))return "locked";
+  if(S.own.rover)return isRent("rover")?"rented":"owned";
+  if(busy)return "unavailable";
+  return "ready";
+}
+function claimRoverReward(){
+  if(roverRewardStatus()!=="ready")return false;
+  S.own.rover={at:day(),km:0,paid:0,hp:100};
+  S.roverReward=true;
+  // Don't change the selected vehicle underneath an active drive.
+  if(!D.on)S.sel="rover";
+  syncBtns();
+  saveSoon();
+  return true;
+}
 function buy(id){const s=CAT[id];if(!Object.hasOwn(shop,id)||busy)return false;
   if(S.own[id]){toast("이미 가지고 있어요");return false;}
   if(!started()){toast("게임을 시작한 뒤에 살 수 있어요");return false;}
@@ -1187,10 +1206,10 @@ function avatar(a,dt){
 function netCode(){return D.on&&D.role==="driver"&&D.spec?D.spec.code:0;}
 
 /* ───────── 저장 ───────── */
-function collect(){return {v:2,own:JSON.parse(JSON.stringify(S.own)),sel:S.sel,upDay:S.upDay,rec:JSON.parse(JSON.stringify(S.rec)),rewDay:{...S.rewDay},rewAt:S.rewAt||0,tickets:S.tickets||0,tried:S.tried.slice()};}
+function collect(){return {v:2,own:JSON.parse(JSON.stringify(S.own)),sel:S.sel,upDay:S.upDay,rec:JSON.parse(JSON.stringify(S.rec)),rewDay:{...S.rewDay},rewAt:S.rewAt||0,tickets:S.tickets||0,tried:S.tried.slice(),roverReward:S.roverReward===true};}
 function applyExt(o){clearWanted();if(G)window.VehicleEntry?.cancelBoarding(G.P.obj,true);const fin=(v,d)=>typeof v==="number"&&isFinite(v)?v:d;if(D.on)dismount(true);dropPark();stopSkids();window.CampusCars?.reset();
-  S.own={};S.sel=null;S.upDay=-1;S.rec={};S.rewDay={};S.rewAt=0;S.tickets=0;S.tried=[];
-  if(o&&(o.v===1||o.v===2)){for(const [old,v] of Object.entries(o.own||{})){
+  S.own={};S.sel=null;S.upDay=-1;S.rec={};S.rewDay={};S.rewAt=0;S.tickets=0;S.tried=[];S.roverReward=false;
+  if(o&&(o.v===1||o.v===2)){S.roverReward=o.roverReward===true;for(const [old,v] of Object.entries(o.own||{})){
     const k=modelId(old);if(!Object.hasOwn(shop,k)||!v||typeof v!=="object")continue;
     if(S.own[k]&&(!S.own[k].rent&&v.rent||S.own[k].paid>=fin(v.paid,0)&&!!S.own[k].rent===!!v.rent)){S.own[k].km+=Math.max(0,fin(v.km,0));continue;}
     S.own[k]={roof:!!v.roof,cheat:!!v.cheat,at:fin(v.at,0)|0,km:(S.own[k]?.km||0)+Math.max(0,fin(v.km,0)),paid:Math.max(0,fin(v.paid,0)),hp:condition(v)};if(fin(v.rent,0)>0)S.own[k].rent=fin(v.rent,0);}
@@ -1226,7 +1245,7 @@ function init(g){G=g;buildUI();
   setInterval(()=>{if(!G)return;try{upkeepTick();rentTick();parkTick();syncBtns();}catch(e){console.warn("Vehicles tick",e);}},1000);}
 const wait=setInterval(()=>{const g=window.__g;if(g&&g.P&&g.D&&g.scene&&g.renderer&&window.THREE){clearInterval(wait);init(g);}},250);
 
-window.Vehicles={coastClearance,coastingCars:()=>coasting.values(),reportWanted,patrolContact,wanted:()=>({level:wanted.level,searching:wanted.searching,units:window.FleetTransit?.status().units||0}),CAT,condition,paintCondition,bumpBody,repair,networkImpact,setCondition,open,openRace,actionLabel,seatLabel,enterSharedWorld,sharedModel,sharedPillion,transition,sharedPlace,rememberCondition,sharedCorrection,sharedSeat,showPull,ejectNPC,pulling:body=>!!window.VehicleEntry?.pulling(body),nearby,toggleNearby,toggle,summon,dismount,driving:()=>D.on&&D.role==="driver",riding:()=>D.on,buy,sell,rent,giveBack,rentLeft,owned,startRace,stopRace,courses,records,netCode,avatar,forgetAvatar,wantsV,resale,
+window.Vehicles={coastClearance,coastingCars:()=>coasting.values(),reportWanted,patrolContact,wanted:()=>({level:wanted.level,searching:wanted.searching,units:window.FleetTransit?.status().units||0}),CAT,condition,paintCondition,bumpBody,repair,networkImpact,setCondition,open,openRace,actionLabel,seatLabel,enterSharedWorld,sharedModel,sharedPillion,transition,sharedPlace,rememberCondition,sharedCorrection,sharedSeat,showPull,ejectNPC,pulling:body=>!!window.VehicleEntry?.pulling(body),nearby,toggleNearby,toggle,summon,dismount,driving:()=>D.on&&D.role==="driver",riding:()=>D.on,roverRewardStatus,claimRoverReward,buy,sell,rent,giveBack,rentLeft,owned,startRace,stopRace,courses,records,netCode,avatar,forgetAvatar,wantsV,resale,
   state:()=>({on:D.on,hp:D.on?condition(D):null,role:D.role||null,id:D.id,alt:D.alt||0,thrust:D.thrust||0,boost:!!D.boost,roof:!!D.roofOpen,source:D.source,x:D.x,z:D.z,yaw:D.yaw,v:D.v,kmh:Math.round(Math.abs(D.v)*KMH),pitch:D.pitch,onRoad:D.on?onRoad(D.x,D.z):null,park:parkState(),
     race:R.on?{course:R.c.id,phase:R.phase,t:R.t,cp:R.cp,n:R.c.cps.length}:null,own:owned()}),
   setGhost:(cid,g)=>{GOV=cid&&g?{cid,g}:null;},ghostOf:cid=>GHOST[cid]||null,
