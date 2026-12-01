@@ -7,12 +7,13 @@ const { chromium } = require('playwright');
     const base = process.argv[2] + '?role=student&server=off&gfx=low&tut=0';
     const disabled = await browser.newPage();
     const disabledRequests = [];
-    const isHeavy = url => /campus-yeongeon\.json|\/models\/yeongeon\//.test(url);
+    const isModule = url => /\/yeongeon\.js(?:\?|$)/.test(url);
+    const isHeavy = url => isModule(url) || /campus-yeongeon\.json|\/models\/yeongeon\/|\/evidence\/yeongeon/i.test(url);
     disabled.on('request', req => { if (isHeavy(req.url())) disabledRequests.push(req.url()); });
     await disabled.goto(base, { waitUntil: 'commit', timeout: 120000 });
-    await disabled.waitForFunction(() => window.__g?.P && window.Yeongeon?.off &&
+    await disabled.waitForFunction(() => window.__g?.P &&
       document.querySelector('#loading')?.hidden, null, { timeout: 300000 });
-    assert.equal(await disabled.evaluate(() => !!window.Yeongeon.root || !!window.Yeongeon.portal), false);
+    assert.equal(await disabled.evaluate(() => !!window.Yeongeon), false, 'default start must not evaluate the regional module');
     assert.deepEqual(disabledRequests, [], 'default Gwanak must not fetch Yeongeon map or models');
     await disabled.close();
 
@@ -34,7 +35,7 @@ const { chromium } = require('playwright');
       waitUntil: 'commit', timeout: 120000
     });
     await page.waitForFunction(() =>
-      window.__g?.P && window.Yeongeon?.portalPoint &&
+      window.__g?.P &&
       document.querySelector('#loading')?.hidden, null, { timeout: 300000 });
 
     await page.evaluate(() => {
@@ -46,7 +47,8 @@ const { chromium } = require('playwright');
     await page.waitForTimeout(500);
     assert.equal(mapRequests.length, 0, 'Yeongeon map must stay lazy until the kiosk is used');
 
-    const portal = await page.evaluate(() => window.Yeongeon.portalPoint);
+    const portal = await page.evaluate(() => {const g=window.__g, p=g.STOPS.find(s=>s.id==='gate')?.c||g.GATE;return [p[0]+5,p[1]+7];});
+    assert.equal(await page.evaluate(()=>!!window.Yeongeon),false,'opt-in alone must not evaluate the regional module');
     await page.evaluate(({ x, z }) => {
       const g = window.__g;
       Object.assign(g.P, { x, z, mt: null, route: [], mtB: null, inside: null, contactActive: false });
@@ -69,6 +71,20 @@ const { chromium } = require('playwright');
     };
     await openBoard();
     assert.deepEqual(heavyRequests, [], 'opening the destination selection must not fetch assets');
+    // Cancel while the JavaScript module itself is still downloading.
+    let started;const moduleStarted=new Promise(resolve=>{started=resolve;});
+    const moduleHold=route=>{started(route);};
+    await page.route('**/yeongeon.js*',moduleHold);
+    await board.click();
+    const moduleRoute=await moduleStarted;
+    await page.locator('[data-key="region-module-cancel"]').click();
+    assert.equal(await page.evaluate(()=>!!window.Yeongeon),false);
+    await moduleRoute.continue();
+    await page.unroute('**/yeongeon.js*',moduleHold);
+    await page.waitForFunction(()=>window.Yeongeon?.enter,null,{timeout:30000});
+    assert.equal(mapRequests.length,0,'cancelled module download must not start a map request');
+    assert.equal(await page.evaluate(()=>!!window.Yeongeon.root||window.Yeongeon.loading||window.Yeongeon.active),false);
+    await openBoard();
     // Keep the request pending while the player cancels. The route is released
     // afterwards, even if browser abort has already terminated the request.
     let pending;
