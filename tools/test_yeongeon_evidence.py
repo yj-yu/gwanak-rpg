@@ -1,4 +1,6 @@
 import os
+import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlsplit, parse_qs
@@ -32,6 +34,25 @@ class YeongeonTests(unittest.TestCase):
         self.assertEqual(len(result["r"]),1)
         self.assertTrue(sample_roads(result,[result["b"][0]["c"]]))
         with self.assertRaises(RuntimeError): geometry({"remark":"timeout","elements":[]})
+
+    def test_geometry_only_without_named_buildings_or_token(self):
+        a=dict(lon=127.001,lat=37.58)
+        b=dict(lon=127.0011,lat=37.58)
+        c=dict(lon=127.0011,lat=37.5801)
+        raw={"elements":[{"type":"way","id":1,"tags":{"building":"yes"},"geometry":[a,b,c,a]},
+                         {"type":"way","id":2,"tags":{"highway":"footway"},"geometry":[a,b]}]}
+        with tempfile.TemporaryDirectory() as td:
+            source=Path(td)/"osm.json"
+            out=Path(td)/"geometry.json"
+            source.write_text(json.dumps(raw))
+            argv=["yeongeon_evidence.py","--osm",str(source),"--geometry",str(out),"--geometry-only"]
+            with patch.object(sys,"argv",argv), patch("yeongeon_evidence.token_from_env",side_effect=AssertionError("token accessed")), patch("yeongeon_evidence.get_json",side_effect=AssertionError("unexpected request")):
+                main()
+            data=json.loads(out.read_text())
+            self.assertEqual(data["region"],"yeongeon")
+            self.assertEqual(data["license"],"ODbL")
+            self.assertEqual(len(data["b"]),1)
+            self.assertEqual(len(data["r"]),1)
 
     def test_sequence_cap(self):
         b={"p":[[-5,-5],[5,-5],[5,5],[-5,5]],"c":[0,0]}
