@@ -39,8 +39,9 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
   function place(entry){
     const mesh=body(entry);
     const c=entry.car;
-    if(mesh&&(entry.placed!==mesh||entry.px!==c.x||entry.pz!==c.z||entry.py!==c.yaw)){
-      window.Vehicles.sharedPlace(mesh,c);entry.placed=mesh;entry.px=c.x;entry.pz=c.z;entry.py=c.yaw;
+    const roadsReady=!!window.Roads?.ready;
+    if(mesh&&(entry.placed!==mesh||entry.px!==c.x||entry.pz!==c.z||entry.py!==c.yaw||entry.roadsReady!==roadsReady)){
+      window.Vehicles.sharedPlace(mesh,c);entry.placed=mesh;entry.px=c.x;entry.pz=c.z;entry.py=c.yaw;entry.roadsReady=roadsReady;c.y=mesh.position.y;
     }
     return mesh;
   }
@@ -65,7 +66,7 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
     if(!id||!cap){reset();return;}
     if(active&&user===id&&channel===ch)return;
     reset();
-    if(window.Vehicles?.riding?.()){window.Vehicles.dismount(true);window.CampusCars?.reset();}
+    window.Vehicles?.enterSharedWorld?.();
     active=true;user=id;channel=ch;
     send({t:"car",op:"sync"});
   }
@@ -87,9 +88,10 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
     e.rev=row.rev;e.serverHP=row.hp;e.target=row;e.received=now;
     const taken=oldDriver&&row.driver&&oldDriver!==row.driver;
     const reason=taken?"take":row.hp<=0?"destroyed":"leave";
+    let oldExit;
     for(const [id,s] of seats)if(s.car.id===c.id&&id!==row.driver&&!row.passengers.includes(id)){
       seats.delete(id);
-      if(id!==user)exitAvatar(id,c,id===oldDriver?-1:1);
+      if(id!==user){const p=exitAvatar(id,c,id===oldDriver?-1:1);if(id===oldDriver)oldExit=p;}
     }
     if(row.driver)seats.set(row.driver,{car:c,role:"driver"});
     for(const id of row.passengers)seats.set(id,{car:c,role:"passenger"});
@@ -103,7 +105,7 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
     }
     if(live&&near(c,110)){
       if(taken&&oldDriver!==user){
-        const target=exitAvatar(oldDriver,c,-1),oldBody=actor(oldDriver);
+        const target=oldExit||exitAvatar(oldDriver,c,-1),oldBody=actor(oldDriver);
         if(oldBody)V?.showPull(c,oldBody,-1,target,newBody);
       }else if(wasNew&&c.source==="traffic"&&c.driver){
         const mesh=e.mesh||place(e);if(mesh)V?.ejectNPC(c,mesh,newBody);
@@ -148,8 +150,8 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
     }
   }
   function pose(now,force=false){
-    const seat=mine(),v=window.Vehicles?.state();
-    if(seat?.role!=="driver"||!v?.on||v.role!=="driver"||hidden())return;
+    const seat=mine();if(seat?.role!=="driver"||hidden())return;
+    const v=window.Vehicles?.state();if(!v?.on||v.role!=="driver")return;
     const {x,z,yaw}=v,hp=Math.round(v.hp),speed=v.v;
     Object.assign(seat.car,{x,z,yaw,v:speed,hp});
     if(!force&&now-poseAt<205)return;

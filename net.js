@@ -1375,7 +1375,7 @@ function loop(now) {
     if(seat&&a.c.online){
       if(!a.sharedSeat)window.Vehicles?.forgetAvatar?.(a);
       a.sharedSeat=true;a.body.visible=false;a.ring.visible=false;
-      a.x=seat.car.x;a.z=seat.car.z;a.root.position.set(a.x,G.hAt(a.x,a.z),a.z);
+      a.x=seat.car.x;a.z=seat.car.z;a.root.position.set(a.x,seat.car.y??G.hAt(a.x,a.z),a.z);
     }else{
       if(a.sharedSeat){a.sharedSeat=false;a.body.visible=true;a.ring.visible=true;}
       if(window.Vehicles)Vehicles.avatar(a,dt);

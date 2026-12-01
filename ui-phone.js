@@ -31,7 +31,8 @@ const L=(ko,en)=>{try{return window.I18N&&I18N.L?I18N.L(ko,en):ko;}catch(_){retu
 const CSS=`
 body.phone{--hud-suggest-bottom:calc(var(--ph-cb) + 196px + env(safe-area-inset-bottom,0px));--ph-sl:max(8px,env(safe-area-inset-left,0px));--ph-sr:max(8px,env(safe-area-inset-right,0px));--ph-st:env(safe-area-inset-top,0px);--ph-sb:env(safe-area-inset-bottom,0px);--ph-cb:calc(var(--hud-bar-h) + 18px);--ph-joyw:124px}
 body.phone.ph-land{--ph-cb:12px}
-body.phone button,body.phone #joy,body.phone .hx-r,body.phone #mob-brake{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body.phone button,body.phone .hx-r{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body.touch #joy,body.touch #mob-brake{touch-action:none}
 body.phone #hx-bar,body.phone #hx-move,body.phone #hx-main,body.phone #mob-brake,body.phone #ph-chatbtn,body.phone #joy{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 /* 조이스틱: 넉넉한 터치 판정 영역 + 동적 플로팅 중심 */
 html body.phone.touch #joy{left:calc(var(--ph-sl) + 12px);bottom:calc(var(--ph-cb) + var(--ph-sb));z-index:6;transition:transform .08s ease-out}

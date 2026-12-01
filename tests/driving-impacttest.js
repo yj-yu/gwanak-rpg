@@ -9,7 +9,7 @@ const {chromium}=require("playwright");
     page.on("pageerror",e=>errors.push(e.message));
     page.on("console",m=>{if(/Vehicles frame/.test(m.text()))errors.push(m.text());});
     await page.goto(process.argv[2]+"?role=student&rpg=1&server=off&gfx=low&tut=0",{waitUntil:"commit"});
-    await page.waitForFunction(()=>window.__rpg?.started&&window.Roads?.ready&&window.Vitals&&window.Vehicles&&document.querySelector("#vh-btn"),null,{timeout:180000});
+    await page.waitForFunction(()=>document.querySelector("#loading")?.hidden&&window.__rpg?.started&&window.Roads?.ready&&window.Vitals&&window.Vehicles&&document.querySelector("#vh-btn"),null,{timeout:180000});
     await page.evaluate(()=>{
       const g=__g,V=Vehicles;
       GameMenu.hideTitle?.();GameMenu.close();g.closeCard();g.setSpeed(1);g.renderer.setPixelRatio(.5);

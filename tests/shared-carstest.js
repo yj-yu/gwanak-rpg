@@ -1,15 +1,17 @@
-// Run against an isolated local server: node tests/shared-carstest.js http://localhost:8787
+// Run against an isolated local server: node tests/shared-carstest.js http://localhost:8787 [--mobile-passenger]
 const path=require("node:path"),fs=require("node:fs");
 const assert=require("node:assert/strict");
 const {chromium}=require("playwright");
-const base=process.argv[2]||"http://localhost:8787";
+const mobilePassenger=process.argv.includes("--mobile-passenger");
+const base=process.argv.slice(2).find(arg=>!arg.startsWith("--"))||"http://localhost:8787";
 const ws=base.replace(/^http/,"ws"),url=base+"/index.html?role=student&mode=multi&gfx=low&tut=0&server="+encodeURIComponent(ws);
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME||undefined,args:["--use-angle="+(process.env.CHROME_ANGLE||"swiftshader"),"--enable-unsafe-swiftshader","--disable-background-timer-throttling","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"]});
   const errors=[],suffix=Date.now().toString(36);
   try{
     async function player(label){
-      const ctx=await browser.newContext({viewport:{width:1280,height:800}});
+      const phone=mobilePassenger&&label==="B";
+      const ctx=await browser.newContext(phone?{viewport:{width:412,height:846},isMobile:true,hasTouch:true}:{viewport:{width:1280,height:800}});
       await ctx.route(/fonts\.(googleapis|gstatic)\.com/,r=>r.fulfill({status:200,body:""}));
       const p=await ctx.newPage();
       p.on("pageerror",e=>errors.push(label+": "+e.message));
@@ -47,10 +49,17 @@ const ws=base.replace(/^http/,"ws"),url=base+"/index.html?role=student&mode=mult
     await wait(a,()=>Vehicles.state().role==="driver");
     await wait(b,({id,driver})=>__net.rides.get(id)?.driver===driver,{id:target.id,driver:idA});
     await wait(b,id=>Vehicles.nearby()?.id===id,target.id);
-    await press(b,"Shift+e");
+    if(mobilePassenger){
+      await wait(b,()=>document.body.classList.contains("phone")&&matchMedia("(pointer: coarse)").matches);
+      await b.locator("#vh-passenger").filter({hasText:"동승하기"}).tap();
+    }else await press(b,"Shift+e");
     await wait(b,()=>Vehicles.state().role==="passenger");
     await wait(a,id=>__net.rides.mine().car.passengers.includes(id),idB);
     console.log("Both clients see the same driver and passenger");
+    if(mobilePassenger){
+      await b.locator("#hx-main").filter({hasText:"내리기"}).waitFor({state:"visible"});
+      assert.equal(await b.locator("#mob-brake").isVisible(),false,"Passengers cannot brake the driver's car");
+    }
     for(const client of [a,b])assert.equal(await client.evaluate(id=>{
       const original=CampusCars.resolve(id);
       const mesh=original?.lease?.mesh;CampusCars.reset();return original?.held&&mesh?.parent===__g.scene;
@@ -76,10 +85,17 @@ const ws=base.replace(/^http/,"ws"),url=base+"/index.html?role=student&mode=mult
     finally{await a.keyboard.up("Space");}
     const stopped=await a.evaluate(()=>({x:__g.P.x,z:__g.P.z}));
     await wait(b,pos=>Math.hypot(__g.P.x-pos.x,__g.P.z-pos.z)<.4,stopped);
-    await press(b,"e");await wait(b,()=>!Vehicles.riding());
+    if(mobilePassenger)await b.locator("#hx-main").filter({hasText:"내리기"}).tap();
+    else await press(b,"e");
+    await wait(b,()=>!Vehicles.riding());
     await wait(b,id=>Vehicles.nearby()?.id===id,target.id);
-    await press(b,"e");
+    if(mobilePassenger)await b.locator("#hx-main").filter({hasText:"탈취"}).tap();
+    else await press(b,"e");
     await wait(b,()=>Vehicles.state().role==="driver");
+    if(mobilePassenger){
+      await b.locator("#mob-brake").waitFor({state:"visible"});
+      console.log("Phone taps Ride along, Exit and Take vehicle; brake appears only in the driver seat");
+    }
     await wait(a,id=>!Vehicles.riding()&&__net.rides.cars().some(c=>c.driver===id),idB);
     assert.equal(await a.evaluate(()=>__g.P.obj.visible||Vehicles.pulling(__g.P.obj)),true);
     console.log("Passenger follows motion and takes the driver's seat after exiting");
