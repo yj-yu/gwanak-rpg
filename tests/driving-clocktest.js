@@ -17,6 +17,7 @@ const {chromium}=require("playwright");
       page.on("pageerror",e=>errors.push(e.message));
       await page.goto(process.argv[2]+"?role=student&server=off&gfx=low&tut=0",{waitUntil:"commit"});
       await page.waitForFunction(()=>document.getElementById("loading")?.hidden&&window.__rpg?.started&&window.Roads?.ready&&document.getElementById("vh-btn")&&window.Move,null,{timeout:180000});
+      if(!output)await page.evaluate(()=>__g.renderer.setPixelRatio(.5));
       await page.evaluate(()=>{
         __g.closeCard();
         // Read movement after real game frames. The game's 100 ms frame cap prevents
@@ -110,7 +111,7 @@ const {chromium}=require("playwright");
         await page.keyboard.down("w");
         try{await page.waitForFunction(t=>{
           const p=__g.P;return Vehicles.nearby()?.source==="parked"&&Math.hypot(p.x-t.cx,p.z-t.cz)<2.4;
-        },target,{polling:"raf",timeout:5000});}
+        },target,{polling:"raf",timeout:15000});}
         finally{await page.keyboard.up("w");}
       }
       await page.waitForFunction(()=>Vehicles.nearby()?.source==="parked"&&document.querySelector("#hint")?.dataset.vehicleAction,null,{timeout:8000});

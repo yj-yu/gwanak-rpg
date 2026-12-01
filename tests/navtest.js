@@ -5,7 +5,7 @@ const URL=(process.argv[2]||'http://game.local/index.html')+'?role=skip&server=o
 const results=[];const ok=(n,c,i='')=>{results.push([c?'PASS':'FAIL',n,i]);console.log(c?'PASS':'FAIL',n,i);};
 (async()=>{fs.mkdirSync(OUT,{recursive:true});const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{const p=await b.newPage({viewport:{width:1280,height:760}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
-await p.goto(URL,{waitUntil:'commit'});await p.waitForFunction(()=>window.__g&&window.QuestNav&&document.getElementById('qn-tracker'),null,{timeout:240000});await p.waitForTimeout(2500);
+await p.goto(URL,{waitUntil:'commit'});await p.waitForFunction(()=>window.__g&&window.QuestNav&&document.getElementById('qn-tracker')&&document.getElementById('loading').hidden,null,{timeout:240000});await p.waitForTimeout(2500);
 const closeAll=()=>p.evaluate(()=>{try{GameMenu.hideTitle&&GameMenu.hideTitle();}catch(e){}try{GameMenu.close();}catch(e){}document.getElementById('card').hidden=true;document.querySelectorAll('#tour-stamp,#tour-note').forEach(e=>e.hidden=true);});
 await closeAll();
 const L=await p.evaluate(()=>QuestNav.list().map(i=>({id:i.id,kind:i.kind,title:i.title,d:Math.round(i.d)})));
@@ -16,8 +16,9 @@ await p.evaluate(()=>{QuestNav.register(()=>[{id:'test:lib',title:'테스트: �
 const reg=await p.evaluate(()=>{const it=QuestNav.list().find(i=>i.id==='test:lib');return it?{b:!!it.b,label:it.b&&it.b.label}:null;});
 ok('register(place 이름) → 건물로 해석',!!(reg&&reg.b),JSON.stringify(reg));
 // 추적 + 경로
-await p.evaluate(()=>{const g=__g;g.P.x=g.GATE[0]+14;g.P.z=g.GATE[1]-10;QuestNav.track('test:lib');});await p.waitForTimeout(1500);
-const pa=await p.evaluate(()=>({cur:QuestNav.current()&&QuestNav.current().id,path:QuestNav.path(),rows:document.querySelectorAll('#qn-tracker .qr').length,trail:(()=>{let n=0;__g.scene.traverse(o=>{if(o.isInstancedMesh&&o.renderOrder===3)n=o.count;});return n;})()}));
+await p.evaluate(()=>{const g=__g;g.P.x=g.GATE[0]+14;g.P.z=g.GATE[1]-10;QuestNav.track('test:lib');});
+await p.waitForFunction(()=>QuestNav.path()?.id==='test:lib'&&__g.scene.getObjectByName('quest-navigation-trail')?.count>5,null,{timeout:20000});
+const pa=await p.evaluate(()=>({cur:QuestNav.current()&&QuestNav.current().id,path:QuestNav.path(),rows:document.querySelectorAll('#qn-tracker .qr').length,trail:__g.scene.getObjectByName('quest-navigation-trail').count}));
 ok('추적 + astar 경로',pa.cur==='test:lib'&&pa.path&&pa.path.n>3&&pa.path.total>100,JSON.stringify(pa));
 ok('추적기 줄 표시',pa.rows>=1,'rows '+pa.rows);
 const cross=await p.evaluate(()=>{const g=__g,pp=QuestNav.path(),tb=QuestNav.current().b;let n=0,tot=0;for(let i=1;i<pp.pts.length;i++){const a=pp.pts[i-1],c=pp.pts[i],L=Math.hypot(c[0]-a[0],c[1]-a[1]);for(let d=0;d<L;d+=1.5){const x=a[0]+(c[0]-a[0])*d/L,z=a[1]+(c[1]-a[1])*d/L;tot++;const hb=g.buildingAt(x,z);if(hb&&hb!==tb)n++;}}return {n,tot};});

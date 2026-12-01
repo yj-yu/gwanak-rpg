@@ -17,6 +17,7 @@ const {chromium}=require("playwright");
     await page.waitForFunction(()=>document.querySelector("#loading")?.hidden&&window.__rpg?.started&&
       window.Roads?.drivingRoute&&window.ASSETS?.traffic?.length&&window.QuestNav?.path&&window.Vehicles?.nearby,
     null,{timeout:150000});
+    if(!output)await page.evaluate(()=>__g.renderer.setPixelRatio(.5));
     await page.evaluate(()=>{
       const car=ASSETS.traffic.find(v=>v.lane<3&&v.o.visible&&v.o.name==="sedan"),o=car.o,g=__g;
       g.closeCard();g.P.x=o.position.x+Math.cos(o.rotation.y)*1.8;g.P.z=o.position.z-Math.sin(o.rotation.y)*1.8;
@@ -36,10 +37,10 @@ const {chromium}=require("playwright");
       const g=__g,route=QuestNav.path(),objective=QuestNav.current(),marker=g.scene.getObjectByName("quest-navigation-marker");
       const marks=g.scene.getObjectByName("quest-navigation-trail"),view=g.camera;
       const proj=new THREE.Vector3(),matrix=new THREE.Matrix4(),ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
-      const soil=[];
-      g.scene.traverse(o=>{if(o.isMesh&&o.name==="roads-asphalt")soil.push([o,new THREE.Box3().setFromObject(o)]);});
+      const pavingMeshes=[];
+      g.scene.traverse(o=>{if(o.isMesh&&o.name==="roads-asphalt")pavingMeshes.push([o,new THREE.Box3().setFromObject(o)]);});
       function cast(x,z){
-        const targets=soil.filter(([,b])=>x>=b.min.x-.01&&x<=b.max.x+.01&&z>=b.min.z-.01&&z<=b.max.z+.01).map(([o])=>o);
+        const targets=pavingMeshes.filter(([,b])=>x>=b.min.x-.01&&x<=b.max.x+.01&&z>=b.min.z-.01&&z<=b.max.z+.01).map(([o])=>o);
         ray.set(proj.set(x,Roads.vehH(x,z)+6,z),down);
         return ray.intersectObjects(targets,false)[0]?.point.y;
       }
@@ -61,19 +62,19 @@ const {chromium}=require("playwright");
         const ndc=p.clone().project(view);
         if(Math.abs(ndc.x)<.98&&Math.abs(ndc.y)<.98&&ndc.z>=-1&&ndc.z<=1)visible++;
       }
-      const samples=[],misses=[];
+      let samples=0;const misses=[];
       if(route.mode==="drive"){
         for(let i=1;i<route.pts.length;i++){
           const a=route.pts[i-1],b=route.pts[i],parts=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/3));
           for(let j=1;j<=parts;j++){
             const x=a[0]+(b[0]-a[0])*j/parts,z=a[1]+(b[1]-a[1])*j/parts;
-            samples.push([x,z]);if(asphalt(x,z)==null)misses.push([x,z]);
+            samples++;if(asphalt(x,z)==null)misses.push([x,z]);
           }
         }
       }
       return {mode:route.mode,approach:route.approach,goal:[objective.gx,objective.gz],building:[objective.x,objective.z],
         endpoint:route.pts.at(-1),pin:[marker.position.x,marker.position.z],pinVisible:marker.visible,
-        arrows:marks.count,onRoad,visible,heightError,off,samples:samples.length,misses};
+        arrows:marks.count,onRoad,visible,heightError,off,samples,misses};
     });
     await page.waitForFunction(()=>{
       const p=QuestNav.path(),mark=__g.scene.getObjectByName("quest-navigation-marker")?.position;
@@ -118,11 +119,9 @@ const {chromium}=require("playwright");
     // on the chosen nearby road so the test can hit the exact two world points.
     for(let i=0;i<points.length;i++){
       await page.evaluate(([x,z])=>__ui.focusAt(x,z,3),points[i]);
-      const canvas=page.locator("#ui-mapc"),b=await canvas.boundingBox();
-      if(i)await page.keyboard.down("Shift");
-      try{await page.mouse.click(b.x+b.width/2,b.y+b.height/2);}
-      finally{if(i)await page.keyboard.up("Shift");}
-      await page.waitForFunction(n=>QuestNav.waypoints().length===n,i+1,{timeout:4000});
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+      await page.locator("#ui-mapc").click({modifiers:i?["Shift"]:[]});
+      await page.waitForFunction(n=>QuestNav.waypoints().length===n,i+1,{timeout:12000});
     }
     const destinations=await page.evaluate(()=>QuestNav.waypoints());
     assert.equal(destinations.length,2,"Shift-click should add a driving waypoint");
