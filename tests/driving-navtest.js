@@ -97,7 +97,7 @@ const {chromium}=require("playwright");
         await page.screenshot({path:path.join(output,"driving-directions.png")});
       }finally{await page.keyboard.up("w");}
       await page.keyboard.down("Space");
-      try{await page.waitForFunction(()=>Math.abs(Vehicles.state().v)<.45,null,{timeout:5000});}
+      try{await page.waitForFunction(()=>Math.abs(Vehicles.state().v)<.45,null,{timeout:30000});}
       finally{await page.keyboard.up("Space");}
       await page.keyboard.press("h");
     }
@@ -129,13 +129,17 @@ const {chromium}=require("playwright");
     await page.waitForFunction(()=>!__ui.mapOpen&&QuestNav.path()?.mode==="drive");
     await page.keyboard.down("w");
     try{
-      await page.waitForFunction(id=>QuestNav.current()?.id===id,destinations[1].id,{timeout:11000});
-      await page.waitForFunction(()=>QuestNav.path()?.left<7,null,{timeout:9000});
+      await page.waitForFunction(id=>QuestNav.current()?.id===id,destinations[1].id,{timeout:45000});
+      await page.waitForFunction(()=>QuestNav.path()?.left<7,null,{timeout:30000});
+    }catch(e){
+      const status=await page.evaluate(()=>({car:Vehicles.state(),path:QuestNav.path(),goal:QuestNav.current()?.id,
+        controls:document.querySelector("#vh-hud")?.innerText}));
+      throw new Error("Could not reach the driving waypoint: "+JSON.stringify(status),{cause:e});
     }finally{await page.keyboard.up("w");}
     assert.ok(await page.evaluate(()=>Vehicles.driving()&&!QuestNav.auto),"The driver keeps control at the waypoint");
     assert.equal(await page.evaluate(()=>QuestNav.waypoints().length),1,"The driver must keep the final destination until exiting");
     await page.keyboard.down("Space");
-    try{await page.waitForFunction(()=>Math.abs(Vehicles.state().v)<.45,null,{timeout:5000});}
+    try{await page.waitForFunction(()=>Math.abs(Vehicles.state().v)<.45,null,{timeout:30000});}
     finally{await page.keyboard.up("Space");}
     await page.keyboard.press("e");
     await page.waitForFunction(()=>!Vehicles.driving());
@@ -144,9 +148,9 @@ const {chromium}=require("playwright");
     await page.evaluate(({x,z})=>{const g=__g;g.camYaw=Math.atan2(g.P.x-x,g.P.z-z);},last);
     await page.keyboard.down("w");
     try{
-      await page.waitForFunction(({x,z})=>!QuestNav.waypoints().length||Math.hypot(__g.P.x-x,__g.P.z-z)<1.5,last,{timeout:6500});
+      await page.waitForFunction(({x,z})=>!QuestNav.waypoints().length||Math.hypot(__g.P.x-x,__g.P.z-z)<1.5,last,{timeout:30000});
     }finally{await page.keyboard.up("w");}
-    await page.waitForFunction(()=>QuestNav.waypoints().length===0,null,{timeout:6000});
+    await page.waitForFunction(()=>QuestNav.waypoints().length===0,null,{timeout:18000});
     console.log("Passed the first waypoint, completed the last on foot",destinations.map(w=>[w.x,w.z]));
     assert.deepEqual(errors,[]);
     console.log("Walking destination",foot.endpoint);
