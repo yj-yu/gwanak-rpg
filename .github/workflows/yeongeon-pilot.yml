@@ -4,6 +4,7 @@ on:
     paths:
       - 'regions/yeongeon/**'
       - 'tests/yeongeon-layouttest.mjs'
+      - 'tests/yeongeon-preflighttest.mjs'
       - 'tools/yeongeon_evidence.py'
       - 'tools/test_yeongeon_evidence.py'
       - '.github/workflows/yeongeon-pilot.yml'
@@ -31,6 +32,7 @@ jobs:
       - run: |
           node --check regions/yeongeon/preview.mjs
           node tests/yeongeon-layouttest.mjs
+          node tests/yeongeon-preflighttest.mjs
           python -m py_compile tools/yeongeon_evidence.py
           python tools/test_yeongeon_evidence.py
       - name: Confirm pilot is not linked into initial Gwanak load
