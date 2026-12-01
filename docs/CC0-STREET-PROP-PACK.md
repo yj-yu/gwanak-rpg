@@ -10,3 +10,8 @@
 ## 2026-12-02 재검증
 - 이전 PR #37은 Ubuntu 26.04에서 Playwright 1.51.1 의존성 설치에 실패하여 종료. 최신 main의 4개 원본 GLB와 library.json blob SHA가 당시 기준과 동일함을 확인하고 후보 바이너리를 재사용했다.
 - Ubuntu 24.04 고정, desktop 및 touch/mobile 에뮬레이션 각각 동일 모델 WebGL A/B 픽셀 비교 및 스크린샷, 기존 월드 AssetLib 테스트를 실행한다. 실제 브라우저 확인 전 병합하지 않는다. 모바일 실기기 검증은 별도.
+
+## 2026-12-02 검증 완료
+- Actions 46707435797의 Node 구조 검사, Chromium desktop 및 touch/mobile 에뮬레이션 A/B, 기존 AssetLib 월드 검사가 성공했다.
+- 아티팩트 15520442811의 16개 PNG(4개 모델 × 전후 × desktop/mobile)를 직접 확인하고 Pillow RGB 픽셀 비교를 실행했다. 각 480×360 이미지에서 벤치 목재 모델만 1픽셀 1단계 차이, 나머지 3개 모델 완전 일치. 월드 스크린샷은 후보의 실제 게임 렌더링을 확인한 것으로 전체 월드의 base 대비 픽셀 비교는 아니다.
+- main에 병합 직전 원본 4개 GLB와 library.json, assets.js, gltf-loader.js, asset-lib.js가 검증 기준과 같음을 확인. PR #50 squash 5a7ae32로 반영. 실기기/실측 FPS 및 전체 월드 전후 비교는 미완료.
