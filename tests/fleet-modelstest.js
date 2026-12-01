@@ -99,6 +99,26 @@ const {chromium} = require("playwright");
           roof.updateMatrix();
           check(roof.visible && roof.matrix.equals(rest), "SL 63 soft top fails to close");
         }
+
+        // Far parking indices address the concatenated visible vertices of the resting rig.
+        const baked = fleet.parkedGeometry(id);
+        let offset = 0;
+        other.traverseVisible(part => {
+          if (!part.isMesh || !part.geometry.attributes.color) return;
+          const world = part.geometry.clone().applyMatrix4(part.matrixWorld);
+          const expanded = world.index ? world.toNonIndexed() : world;
+          for (const key of ["position", "color", "normal"]) {
+            const source = expanded.getAttribute(key), result = baked.getAttribute(key);
+            for (let i = 0; i < source.count; ++i) {
+              if (Math.fround(source.getX(i)) !== result.getX(offset + i) ||
+                  Math.fround(source.getY(i)) !== result.getY(offset + i) ||
+                  Math.fround(source.getZ(i)) !== result.getZ(offset + i))
+                throw Error(id + " parked " + key + " differs at " + (offset + i));
+            }
+          }
+          offset += expanded.getAttribute("position").count;
+        });
+        check(offset === baked.getAttribute("position").count, id + " incomplete parking mesh");
       }
 
       const lod = await (await fetch("models/fleet-distance.json")).json();

@@ -668,7 +668,7 @@ function* build(){
     const rx=-Math.atan2(lotY(s.x+dx,s.z+dz)-lotY(s.x-dx,s.z-dz),4);
     return {x:s.x,z:s.z,rx,ry,y:lotY(s.x,s.z)};
   });
-  API.meshes.cars=CampusCars.place(near,parking,!MOBILE);
+  API.meshes.cars=yield* CampusCars.placeSteps(near,parking,!MOBILE);
   API.stats.cars=parking.length;API.stats.draws+=API.meshes.cars.children.length;
   /* 걷는 높이: Roads.lift 감싸기(붙는 면, 엘리베이터 포함) */
   if(window.Roads&&Roads.lift&&!Roads.lift._b303){const orig=Roads.lift;let pY=null;
