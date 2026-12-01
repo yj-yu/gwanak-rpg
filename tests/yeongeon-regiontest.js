@@ -4,14 +4,28 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
+    const base = process.argv[2] + '?role=student&server=off&gfx=low&tut=0';
+    const disabled = await browser.newPage();
+    const disabledRequests = [];
+    const isHeavy = url => /campus-yeongeon\.json|\/models\/yeongeon\//.test(url);
+    disabled.on('request', req => { if (isHeavy(req.url())) disabledRequests.push(req.url()); });
+    await disabled.goto(base, { waitUntil: 'commit', timeout: 120000 });
+    await disabled.waitForFunction(() => window.__g?.P && window.Yeongeon?.off &&
+      document.querySelector('#loading')?.hidden, null, { timeout: 300000 });
+    assert.equal(await disabled.evaluate(() => !!window.Yeongeon.root || !!window.Yeongeon.portal), false);
+    assert.deepEqual(disabledRequests, [], 'default Gwanak must not fetch Yeongeon map or models');
+    await disabled.close();
+
     const page = await browser.newPage({ viewport: { width: 960, height: 720 } });
     const mapRequests = [];
     const pageErrors = [];
+    const heavyRequests = [];
     page.on('request', req => {
       if (req.url().includes('campus-yeongeon.json')) mapRequests.push(req.url());
+      if (isHeavy(req.url())) heavyRequests.push(req.url());
     });
     page.on('pageerror', error => pageErrors.push(error.message));
-    await page.goto(process.argv[2] + '?role=student&server=off&gfx=low&tut=0', {
+    await page.goto(base + '&yeongeon=1', {
       waitUntil: 'commit', timeout: 120000
     });
     await page.waitForFunction(() =>
@@ -34,6 +48,9 @@ const { chromium } = require('playwright');
       g.P.obj.visible = true;
       g.P.obj.position.set(x, g.standingHeight(x, z) + .05, z);
     }, { x: portal[0], z: portal[1] });
+    await page.waitForTimeout(500);
+    assert.deepEqual(heavyRequests, [], 'approaching the shuttle must not load region assets');
+    const departure = await page.evaluate(() => [window.__g.P.x, window.__g.P.z]);
     await page.keyboard.press('e');
     await page.waitForFunction(() =>
       window.Yeongeon?.active && window.Yeongeon.stats.buildings > 20,
@@ -82,6 +99,10 @@ const { chromium } = require('playwright');
     await page.waitForFunction(() =>
       !window.Yeongeon.active && !window.Yeongeon.root && !window.Yeongeon.loaded,
       null, { timeout: 30000 });
+    const returned = await page.evaluate(() => [window.__g.P.x, window.__g.P.z]);
+    assert.ok(Math.hypot(returned[0]-departure[0],returned[1]-departure[1]) < 1,
+      'return to the recorded Gwanak departure location');
+    assert.equal(await page.evaluate(() => window.__g.B.some(b => b.yeongeon)), false);
     assert.deepEqual(pageErrors, [], 'no uncaught browser errors');
     console.log('Yeongeon region smoke test passed', JSON.stringify(state));
   } finally {
