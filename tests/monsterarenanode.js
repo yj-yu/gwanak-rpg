@@ -15,7 +15,7 @@ ok("가운뎃점(·) 없음",!src.includes("·"));
 ok("밤샘 소재 없음",!/밤샘|철야|새벽까지/.test(src));
 
 const cards=[],toasts=[],entries=[],buffs=[],signs=[],spots=[],dormGiven=[],grants=[];
-let activeKeyFn=null,btnMap={},hubBtnMap={},cardHidden=false;
+let activeKeyFn=null,btnMap={},hubBtnMap={},cardHidden=false,cardActs=[];
 const fakeNode=(tag)=>({
   tagName:(tag||"div").toUpperCase(),className:"",id:"",textContent:"",innerHTML:"",dataset:{},style:{},children:[],hidden:false,
   appendChild(x){this.children.push(x);return x;},
@@ -25,7 +25,7 @@ const fakeNode=(tag)=>({
 const doc={
   head:fakeNode("head"),body:fakeNode("body"),hidden:false,
   getElementById:id=>id==="ma-css"?null:id==="card"?{hidden:cardHidden}:fakeNode("div"),
-  querySelector:sel=>{const h=cards.at(-1)?.h||"";const m=h.match(/data-ma-battle="(\d+)"/),hub=h.match(/data-ma-hub="(\d+)"/);return sel==="#cbody [data-ma-battle]"&&m?{dataset:{maBattle:m[1]}}:sel==="#cbody [data-ma-hub]"&&hub?{dataset:{maHub:hub[1]}}:null;},
+  querySelector:sel=>{const h=cards.at(-1)?.h||"";const m=h.match(/data-ma-battle="(\d+)"/),hub=h.match(/data-ma-hub="(\d+)"/),result=h.match(/data-ma-result="(\d+)"/);return sel==="#cbody [data-ma-result]"&&result?{dataset:{maResult:result[1]}}: sel==="#cbody [data-ma-battle]"&&m?{dataset:{maBattle:m[1]}}:sel==="#cbody [data-ma-hub]"&&hub?{dataset:{maHub:hub[1]}}:null;},
   createElement:tag=>fakeNode(tag),
   querySelectorAll:sel=>{
     if(sel==="#cbody [data-boss]"){
@@ -51,7 +51,7 @@ const PlayKit={
   snd:()=>{},toast:m=>toasts.push(m),
   store:(name,f)=>({S:f(),save(){saved[name]=JSON.parse(JSON.stringify(this.S));}}),
   cap:()=>{},grant:(_,__,o)=>{grants.push(o);return {xp:o.xp||0,money:o.money||0,rep:o.rep||0};},gotTxt:r=>`+${r.money}원, +${r.xp} XP`,
-  card:(t,s,h)=>cards.push({t,s,h}),act(){},
+  card:(t,s,h)=>{cardActs=[];cards.push({t,s,h});},act:(label,fn)=>cardActs.push({label,fn}),
   keys:fn=>{activeKeyFn=fn;return ()=>{if(activeKeyFn===fn)activeKeyFn=null;};},
   sign:(x,z,l)=>signs.push({x,z,l}),
   spot:(t,fn,h)=>spots.push({t,fn,h}),
@@ -187,5 +187,31 @@ const another=cards.length;
 staleBattle();
 ok("old battle callback cannot affect new boss",cards.length===another);
 
+// Result buttons must expire after a close, a replacement, or a rematch.
+const practiceResult=()=>{
+  MA.startBattle("practice_coach");
+  for(let i=0;i<12&&activeKeyFn;i++)activeKeyFn?.({key:"3"});
+  return cardActs.slice();
+};
+let resultBtns=practiceResult();
+ok("practice result has a unique card marker and three actions",/data-ma-result=/.test(cards.at(-1).h)&&resultBtns.length===3);
+const resultCard=cards.at(-1);
+cardHidden=true;resultBtns[0].fn();
+ok("closed practice result cannot restart a duel",cards.at(-1)===resultCard);
+cardHidden=false;resultBtns=practiceResult();
+resultBtns[0].fn();const rematch=cards.at(-1);
+ok("current result rematch works",/훈련 조교/.test(rematch.t)&&!!activeKeyFn);
+resultBtns[0].fn();resultBtns[1].fn();
+ok("old result retry and lobby cannot interrupt a new duel",cards.at(-1)===rematch);
+resultBtns=practiceResult();
+PlayKit.card("unrelated","","<p>other screen</p>");
+const other=cards.at(-1);
+resultBtns[1].fn();
+ok("replaced result cannot reopen arena",cards.at(-1)===other);
+beat("monday_lord");
+const rewardedBtns=cardActs.slice(),rewardedCard=cards.at(-1);
+cardHidden=true;rewardedBtns[0].fn();
+ok("closed rewarded trial result cannot restart battle",cards.at(-1)===rewardedCard);
+cardHidden=false;
 console.log(fail?`\n${fail} FAIL`:"\nALL OK");
 process.exit(fail?1:0);
