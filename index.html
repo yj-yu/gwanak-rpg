@@ -1128,9 +1128,12 @@ function joyStart(){}
     P.mt=null;set(e);e.preventDefault();};
   J.addEventListener("pointerdown",e=>{if(joy.on)return;joyStart(e,false);});
   addEventListener("pointermove",e=>{if(joy.on&&e.pointerId===joy.id){set(e);e.preventDefault();}},{passive:false});
-  const end=e=>{if(!joy.on||e.pointerId!==joy.id)return;joy.on=false;joy.id=null;joy.x=joy.y=0;K.style.transform="";J.style.transform="";J.classList.remove("joy-active");
+  const reset=()=>{joy.on=false;joy.id=null;joy.x=joy.y=0;K.style.transform="";J.style.transform="";J.classList.remove("joy-active");};
+  const end=e=>{if(!joy.on||e.pointerId!==joy.id)return;reset();
     clearTimeout(mobMoveT);mobMoveT=setTimeout(()=>document.body.classList.remove("mob-moving"),750);};
-  addEventListener("pointerup",end);addEventListener("pointercancel",end);}
+  const suspend=()=>{reset();clearTimeout(mobMoveT);document.body.classList.remove("mob-moving");};
+  addEventListener("pointerup",end);addEventListener("pointercancel",end);
+  addEventListener("blur",suspend);document.addEventListener("visibilitychange",()=>{if(document.hidden)suspend();});}
 $("runBtn").onclick=()=>{runToggle=!runToggle;$("runBtn").classList.toggle("on",runToggle);};
 function enableTouch(){if(document.body.classList.contains("touch"))return;document.body.classList.add("touch");$("runBtn").hidden=false;}
 if(matchMedia("(pointer: coarse)").matches||navigator.maxTouchPoints>0)enableTouch();
