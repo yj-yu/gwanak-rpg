@@ -391,12 +391,32 @@ function segFinish(){const r=SEG.run;SEG.run=null;if(SEG.gm)SEG.gm.visible=false
   if(md&&md[0]==="금")G.badge("seg_gold_"+s.id,s.name+" 금메달");
   G.post("관악당봇",`${s.name} 구간을 ${t.toFixed(1)}초에 달린 사람이 있다`);}
 function segFail(msg){SEG.run=null;if(SEG.gm)SEG.gm.visible=false;segHud();G.toast(msg);}
-function segHud(){let el=$("tour-seg");if(!SEG.run){if(el)el.hidden=true;return;}
-  if(!el){el=document.createElement("div");el.id="tour-seg";el.className="panel";document.body.appendChild(el);}
-  const r=SEG.run,best=S.seg[r.s.id];let delta="";if(best&&best.path){const pth=best.path;// 같은 거리에서 비교: 도착점까지 남은 거리로
-    const q=POS[r.s.to],p=P();const left=Math.hypot(p.x-q.c[0],p.z-q.c[1]);let gt=null;for(const pt of pth){if(Math.hypot(pt[0]-q.c[0],pt[1]-q.c[1])<=left){gt=pt[2];break;}}
-    if(gt!==null){const dd=r.t-gt;delta=`<span class="${dd<=0?"ahead":"behind"}">${dd<=0?"−":"+"}${Math.abs(dd).toFixed(1)}초</span>`;}}
-  el.hidden=false;el.innerHTML=`<small>⏱ ${E(r.s.name)}</small><b>${r.t.toFixed(1)}</b>${delta}<small>도착까지 ${Math.round(distTo(r.s.to))}m</small>`;segDodge(el);}
+function segHud(){let el=$("tour-seg");const r=SEG.run;
+  if(!r){if(el)el.hidden=true;return;}
+  if(!el){
+    el=document.createElement("div");el.id="tour-seg";el.className="panel";
+    el.innerHTML="<small></small><b></b><span hidden></span><small></small>";
+    const [name,clock,gap,distance]=el.children;
+    el.segmentFields={name,clock,gap,distance};
+    document.body.appendChild(el);
+  }
+  const best=S.seg[r.s.id],left=distTo(r.s.to),view=el.segmentFields;
+  if(view.lastName!==r.s.name){view.lastName=r.s.name;view.name.textContent="⏱ "+r.s.name;}
+  const time=r.t.toFixed(1);
+  if(view.lastTime!==time){view.lastTime=time;view.clock.textContent=time;}
+  const meters=Math.round(left);
+  if(view.lastMeters!==meters){view.lastMeters=meters;view.distance.textContent=`도착까지 ${meters}m`;}
+  let delta="";
+  if(best&&best.path){const q=POS[r.s.to];
+    for(const pt of best.path){if(Math.hypot(pt[0]-q.c[0],pt[1]-q.c[1])<=left){
+      const dd=r.t-pt[2];delta=(dd<=0?"−":"+")+Math.abs(dd).toFixed(1)+"초";break;
+    }}
+  }
+  if(view.lastDelta!==delta){const gap=view.gap;view.lastDelta=delta;gap.hidden=!delta;
+    gap.className=delta.startsWith("−")?"ahead":"behind";gap.textContent=delta;}
+  if(el.hidden)el.hidden=false;
+  segDodge(el);
+}
 // 아래 가운데 #card(오늘의 핑 같은 사건, 대화 카드)가 열려 있으면 기록 카드가 겹치지 않게 비킨다.
 // 카드 왼쪽에 자리가 있으면 왼쪽 옆, 없으면(좁은 화면) 카드 위. 사용자가 Panels 로 옮긴 경우(.pn-moved)는 그 자리 그대로
 function segDodge(el){const cd=$("card");let mode="";

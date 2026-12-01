@@ -56,7 +56,7 @@ const CSS=`
 #pn-mini .mtag{position:absolute;left:5px;bottom:5px;font-size:10.5px;background:#17222cd9;border-radius:999px;padding:1px 7px;pointer-events:none;color:var(--ink)}
 #pn-mini.pn-min .clk,#pn-mini.pn-min .nt-bell{display:inline-block!important}#pn-mini.pn-min .msp{display:inline-flex!important}#pn-mini .mh{flex-wrap:wrap}
 /* 퀘스트 추적기: 미니맵 아래 (데스크톱에서는 오른쪽 이동/건의/버스킹 단추 기둥 왼쪽으로 비켜서 겹치지 않게) */
-/* quest-nav.js layout()가 0.18초마다 인라인 top/right/max-height를 넣으므로 !important (Panels로 옮기면 인라인 !important가 이긴다) */
+/* 미니맵 아래 배치가 초기 인라인 위치보다 우선한다. Panels로 직접 옮기면 인라인 !important가 이긴다. */
 html body #qn-tracker{top:calc(var(--hud-right-b) + 8px)!important;right:max(74px,calc(env(safe-area-inset-right,0px) + 74px))!important;max-height:calc(100% - var(--hud-right-b) - var(--hud-bar-h) - 30px)!important}
 html body #side{top:calc(10px + env(safe-area-inset-top,0px));right:calc(var(--hud-right-w) + 10px + env(safe-area-inset-right,0px));max-height:calc(100% - var(--hud-bar-h) - 30px);z-index:5}
 body:has(#side:not([hidden])) #nt-stack{top:auto;bottom:calc(var(--hud-bar-h) + 70px)}
