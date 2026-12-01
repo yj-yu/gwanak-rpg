@@ -170,9 +170,10 @@ function profileOf(t){
     }
   }catch(_){}
   const yrTxt=yr?L("{#}학번 ","'{#} ",yr):"";
+  const artNick=T(()=>window.NpcArt&&NpcArt.artOf?NpcArt.artOf(t).nick:"","");
   return {
-    key:targetKey(t),arch,meta:M,name:t.name,lv,yr,yrTxt,handle,
-    roleLabel:tr(M.label),thought,status:statusLineOf(t)
+    key:targetKey(t),arch,meta:M,name:t.name,lv,yr,yrTxt,handle,nick:artNick||"",
+    roleLabel:artNick?tr(artNick):tr(M.label),thought,status:statusLineOf(t)
   };
 }
 API.profileOf=profileOf;
@@ -366,9 +367,13 @@ function applyPossessedBody(target){
   const P=G.P;
   if(target.isCat){
     if(A&&A.NONHUMAN&&A.NONHUMAN.cat){
+      const catArt=T(()=>window.NpcArt&&NpcArt.artOf?NpcArt.artOf(target):null,null);
       P.obj.scale.setScalar(A.NONHUMAN.cat.objScale||0.5);
       if(P.obj.userData.model){P.obj.remove(P.obj.userData.model);try{A.forget(P.obj.userData.model);}catch(_){}}
-      const m=A.buildCat?A.buildCat(target.color||"#f3a64a",target.name||"치즈"):A.NONHUMAN.cat.build();
+      const fur=(catArt&&catArt.fur)||target.color||"#f3a64a";
+      const cname=(catArt&&catArt.calico)?"삼색":(target.name||"치즈");/*i18n-skip*/
+      const m=A.buildCat?A.buildCat(fur,cname):A.NONHUMAN.cat.build();
+      if(catArt&&window.NpcArt&&NpcArt.applyCatArtTo)NpcArt.applyCatArtTo(m,catArt);
       m.rotation.y=-Math.PI/2;
       m.scale.setScalar((A.NONHUMAN.cat.size||1.5)/(P.obj.scale.x||0.5));
       P.obj.add(m);P.obj.userData.model=m;P.obj.userData.kind="cat";
@@ -376,7 +381,7 @@ function applyPossessedBody(target){
     }
   }else{
     const kind=(target.obj&&target.obj.userData&&target.obj.userData.kind)||target.arch||"fresh";
-    const look=target._look||(window.NPCLooks&&NPCLooks.lookOf?NPCLooks.lookOf(target):null)||{};
+    const look=(window.NpcArt&&NpcArt.lookOf?NpcArt.lookOf(target):null)||target._look||(window.NPCLooks&&NPCLooks.lookOf?NPCLooks.lookOf(target):null)||{};
     if(A&&A.makePerson){
       P.obj.scale.setScalar(1);
       if(P.obj.userData.model){P.obj.remove(P.obj.userData.model);try{A.forget(P.obj.userData.model);}catch(_){}}
@@ -390,6 +395,17 @@ function applyPossessedBody(target){
     P.obj.userData.halo.material.color.setHex(0x38bdf8);
   }
 }
+
+function refreshBody(target){
+  if(!active)return false;
+  if(target&&active.target!==target)return false;
+  active.prof=profileOf(active.target);
+  applyPossessedBody(active.target);
+  setPossessPlayerTag(active.prof);
+  syncBar();
+  return true;
+}
+API.refreshBody=refreshBody;
 
 function restoreOriginalBody(st){
   const A=window.ASSETS;
@@ -595,15 +611,22 @@ function openInner(){
     }).join("");
     schedHtml=`<h4 style="margin:10px 0 4px">${E(L("📅 오늘의 일정","📅 Today's Schedule"))}</h4><ul style="margin:0;padding-left:18px;font-size:13px">${items}</ul>`;
   }
+  const pUrl=T(()=>window.NpcArt&&NpcArt.portraitURL?NpcArt.portraitURL(target):"","");
   const html=`
-    <div style="padding:10px 12px;border-radius:10px;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.35)">
-      <div style="font-weight:700;color:#7dd3fc">${prof.meta.i} ${E(prof.name)} <span style="font-weight:400;opacity:.85">(${E(tr(prof.yrTxt))}Lv.${prof.lv} ${E(prof.roleLabel)})</span></div>
-      <div style="font-size:12.5px;opacity:.85;margin-top:3px">${E(L("캠퍼스 별명","Campus Handle"))}: @${E(prof.handle)} | ${E(tr(prof.meta.perk))}</div>
+    <div style="display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.35)">
+      ${pUrl?`<img src="${pUrl}" alt="${E(prof.name)}" style="width:62px;height:62px;border-radius:10px;flex:none">`:""}
+      <div style="min-width:0">
+        <div style="font-weight:700;color:#7dd3fc">${prof.meta.i} ${E(prof.name)} <span style="font-weight:400;opacity:.85">(${E(tr(prof.yrTxt))}Lv.${prof.lv} ${E(prof.roleLabel)})</span></div>
+        <div style="font-size:12.5px;opacity:.85;margin-top:3px">${E(L("캠퍼스 별명","Campus Handle"))}: @${E(prof.handle)} | ${E(tr(prof.meta.perk))}</div>
+      </div>
     </div>
     <p style="margin:10px 0;font-size:14px;line-height:1.6">💭 <i>“${E(tr(prof.thought))}”</i></p>
     ${schedHtml}`;
   K.card(`👻 ${prof.name}`,L("빙의 중인 영혼의 속마음","Inner Thoughts of Possessed Host"),html);
   K.act(`✨ ${tr(prof.meta.actN)}`,()=>{G.closeCard();doSpecial();},true);
+  if(window.NpcArt&&NpcArt.openStudio){
+    K.act(L("🎨 이 몸 외형 꾸미기","🎨 Style This Body"),()=>{G.closeCard();NpcArt.openStudio(target);});
+  }
   K.act(L("↩️ 원래 몸으로 복귀","↩️ Return to Original Body"),()=>{G.closeCard();release();});
   K.act(L("📍 이 자리에서 복귀","📍 Release Right Here"),()=>{G.closeCard();release({stayHere:true});});
   K.act(L("닫기","Close"),G.closeCard);
@@ -629,14 +652,20 @@ function openHub(tab){
     if(!list.length){
       body=`<p class="note">${E(L("지금 주변 야외에 돌아다니는 NPC가 잠시 보이지 않아요. 조금 걷거나 잠시 기다려 보세요!","No roaming NPCs visible outdoors nearby right now. Walk a little or wait a moment!"))}</p>`;
     }else{
+      const hasArt=!!(window.NpcArt&&NpcArt.openStudio);
       body=`<div style="display:flex;flex-direction:column;gap:7px">`+list.map(({t,prof,d},idx)=>{
         const canNow=d<=22;
-        return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)">
-          <div style="min-width:0">
-            <div style="font-weight:700">${prof.meta.i} ${E(prof.name)} <span style="font-size:12px;color:#fcd34d">${E(tr(prof.yrTxt))}Lv.${prof.lv} ${E(prof.roleLabel)}</span></div>
-            <div style="font-size:12px;opacity:.8">${E(prof.status)} (${Math.round(d)}m)</div>
+        const thumb=hasArt&&NpcArt.portraitURL?NpcArt.portraitURL(t):"";
+        return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0">
+            ${thumb?`<img src="${thumb}" alt="${E(prof.name)}" style="width:42px;height:42px;border-radius:8px;flex:none">`:""}
+            <div style="min-width:0">
+              <div style="font-weight:700">${prof.meta.i} ${E(prof.name)} <span style="font-size:12px;color:#fcd34d">${E(tr(prof.yrTxt))}Lv.${prof.lv} ${E(prof.roleLabel)}</span></div>
+              <div style="font-size:12px;opacity:.8">${E(prof.status)} (${Math.round(d)}m)</div>
+            </div>
           </div>
           <div style="display:flex;gap:5px;flex-shrink:0">
+            ${hasArt?`<button type="button" data-npart="${idx}" title="${E(tr(L("아트웍 꾸미기","Style Artwork")))}">🎨</button>`:""}
             <button type="button" data-npgo="${idx}">${E(L("🧭 이동","🧭 Walk"))}</button>
             <button type="button" data-nppos="${idx}" class="${canNow?"pri":""}">👻 ${E(canNow?L("빙의","Possess"):L("가서 빙의","Go & Possess"))}</button>
           </div>
@@ -648,6 +677,11 @@ function openHub(tab){
     const cb=$("cbody");
     if(cb){
       cb.querySelectorAll("[data-npt]").forEach(b=>b.onclick=()=>openHub(b.dataset.npt));
+      cb.querySelectorAll("[data-npart]").forEach(b=>b.onclick=()=>{
+        const row=list[+b.dataset.npart];if(!row)return;
+        G.closeCard();
+        if(window.NpcArt&&NpcArt.openStudio)NpcArt.openStudio(row.t);
+      });
       cb.querySelectorAll("[data-npgo]").forEach(b=>b.onclick=()=>{
         const row=list[+b.dataset.npgo];if(!row)return;
         G.closeCard();G.walkTo(row.t.x,row.t.z);
@@ -710,6 +744,7 @@ function ensureHUD(){
 #np-bar{position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:48;display:none;align-items:center;gap:7px;flex-wrap:wrap;max-width:94vw;padding:6px 12px;border-radius:14px;background:rgba(12,26,46,.88);backdrop-filter:blur(8px);border:1.5px solid rgba(56,189,248,.65);box-shadow:0 8px 26px rgba(0,0,0,.38);color:#e0f2fe;font-size:12.5px}
 #np-bar.on{display:flex}
 #np-bar b{color:#7dd3fc}
+#np-bar img.np-ava{width:28px;height:28px;border-radius:7px;object-fit:cover;border:1px solid rgba(125,211,252,.6);vertical-align:middle}
 #np-bar button{font:inherit;font-size:12px;font-weight:600;padding:4px 9px;border-radius:9px;border:1px solid rgba(125,211,252,.35);background:rgba(56,189,248,.16);color:#f0f9ff;cursor:pointer}
 #np-bar button:hover{background:rgba(56,189,248,.32)}
 #np-bar button.ret{background:#7c3aed;border-color:#a78bfa;color:#fff}
@@ -722,8 +757,9 @@ function ensureHUD(){
   }
   hudWrap=document.createElement("div");
   barEl=document.createElement("div");barEl.id="np-bar";
-  barEl.innerHTML=`<span id="npBarTxt"></span>
+  barEl.innerHTML=`<span id="npBarTxt" style="display:flex;align-items:center;gap:6px"></span>
     <button type="button" id="npActBtn"></button>
+    <button type="button" id="npArtBtn">🎨 ${E(L("꾸미기","Style"))}</button>
     <button type="button" id="npMindBtn">💭 ${E(L("속마음","Thoughts"))}</button>
     <button type="button" id="npRetBtn" class="ret">↩️ ${E(L("원래 몸 복귀","Return"))}</button>`;
   nearEl=document.createElement("button");nearEl.type="button";nearEl.id="np-near";
@@ -731,6 +767,7 @@ function ensureHUD(){
   document.body.append(barEl,nearEl,flashEl);
 
   $("npActBtn").onclick=()=>doSpecial();
+  $("npArtBtn").onclick=()=>{if(active&&window.NpcArt&&NpcArt.openStudio)NpcArt.openStudio(active.target);};
   $("npMindBtn").onclick=()=>openInner();
   $("npRetBtn").onclick=()=>release();
   nearEl.onclick=()=>{
@@ -743,10 +780,12 @@ function syncBar(){
   if(!barEl)return;
   if(!active){barEl.classList.remove("on");return;}
   barEl.classList.add("on");
-  const {prof,chainCount}=active;
-  const tEl=$("npBarTxt"),aEl=$("npActBtn");
-  if(tEl)tEl.innerHTML=`👻 <b>${E(prof.name)}</b> <span style="opacity:.85">(${E(tr(prof.yrTxt))}Lv.${prof.lv} ${E(prof.roleLabel)}${chainCount>=2?` | ${chainCount}x`:""})</span>`;
+  const {prof,chainCount,target}=active;
+  const tEl=$("npBarTxt"),aEl=$("npActBtn"),artBtn=$("npArtBtn");
+  const thumb=T(()=>window.NpcArt&&NpcArt.portraitURL?NpcArt.portraitURL(target):"","");
+  if(tEl)tEl.innerHTML=`${thumb?`<img class="np-ava" src="${thumb}" alt="${E(prof.name)}">`:""}👻 <b>${E(prof.name)}</b> <span style="opacity:.85">(${E(tr(prof.yrTxt))}Lv.${prof.lv} ${E(prof.roleLabel)}${chainCount>=2?` | ${chainCount}x`:""})</span>`;
   if(aEl)aEl.textContent=`✨ ${tr(prof.meta.actN)}`;
+  if(artBtn)artBtn.style.display=(window.NpcArt&&NpcArt.openStudio)?"":"none";
 }
 
 function clearAllTags(){
@@ -765,6 +804,7 @@ function updateNPCVisuals(rdt){
   const P=G.P;
   const photo=!!(window.FieldLink&&FieldLink.view);
   const snupiOpen=!!(window.SnupiLab&&SnupiLab.isOpen&&SnupiLab.isOpen());
+  const artOpen=!!(window.NpcArt&&NpcArt.isOpen&&NpcArt.isOpen());
   const hideLabels=photo||snupiOpen||!S().showTags;
 
   // 1) 가장 가까운 빙의 대상 탐색 (사람 NPC + 교내 고양이 3마리)
@@ -787,7 +827,7 @@ function updateNPCVisuals(rdt){
   if(nearEl){
     const cardOpenNow=$("card")&&!$("card").hidden;
     const nearShell=active&&active.shell&&Math.hypot(P.x-active.shell.x,P.z-active.shell.z)<5.5;
-    if(!cardOpenNow&&!P.inside&&!P.riding&&!photo&&!snupiOpen&&(nearShell||nearTarget)){
+    if(!cardOpenNow&&!artOpen&&!P.inside&&!P.riding&&!photo&&!snupiOpen&&(nearShell||nearTarget)){
       nearEl.classList.add("on");
       if(nearShell){
         nearEl.textContent=`↩️ [G] ${tr(L("원래 내 몸으로 복귀","Return to Original Body"))}`;
@@ -1068,8 +1108,10 @@ K.ready(g=>{
         const prof=profileOf(t);
         const cb=$("cbody");
         if(cb){
-          const tagLine=`<div style="margin:6px 0 8px;padding:6px 9px;border-radius:9px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.28);font-size:12px;color:#bae6fd">${prof.meta.i} <b>${E(tr(prof.yrTxt))}Lv.${prof.lv} ${E(prof.roleLabel)}</b> | @${E(prof.handle)} | ${E(prof.status)}</div>`;
-          cb.insertAdjacentHTML("afterbegin",tagLine);
+          if(!(cb.querySelector&&cb.querySelector(".na-talk-card"))){
+            const tagLine=`<div class="np-tagline" style="margin:6px 0 8px;padding:6px 9px;border-radius:9px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.28);font-size:12px;color:#bae6fd">${prof.meta.i} <b>${E(tr(prof.yrTxt))}Lv.${prof.lv} ${E(prof.roleLabel)}</b> | @${E(prof.handle)} | ${E(prof.status)}</div>`;
+            cb.insertAdjacentHTML("afterbegin",tagLine);
+          }
           if(active){
             const hp=active.prof;
             const react=tr(hp.meta.reacts[Math.floor(Math.random()*hp.meta.reacts.length)]).replace("{s}",hp.name);
