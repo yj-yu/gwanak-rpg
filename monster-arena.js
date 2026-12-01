@@ -372,8 +372,8 @@ function startBattle(bossId,backFn){
 
       let extra=[];
       const clearedN=BOSSES.filter(x=>st.cleared[x.id]).length;
-      if(isFirst&&clearedN<=3&&window.JobDepth&&JobDepth.S){
-        try{JobDepth.S().pts=(JobDepth.S().pts||0)+1;extra.push(L("직업 특성 +1pt","Job Perk +1pt"));}catch(_){}
+      if(isFirst&&clearedN<=3&&T(()=>window.JobDepth&&JobDepth.addMasteryPoints(1),false)){
+        extra.push(L("직업 특성 +1pt","Job Perk +1pt"));
       }
       if(isFirst&&clearedN===3&&window.DormRoom&&DormRoom.give&&!DormRoom.has("k_cheer")){
         T(()=>DormRoom.give("k_cheer",tr(L("아레나 3보스 돌파","3 Arena Bosses Cleared"))));

@@ -38,14 +38,15 @@ const doc={
   }
 };
 const G={P:{x:0,z:0,st:60,pay:0,rep:0},ADMIN:{c:[120,180]},freeSpot:(x,z)=>[x,z],cardOpen:(t,s,h)=>cards.push({t,s,h}),act(){},closeCard(){}};
-const jdState={pts:1,roles:{student:{mxp:50,perk:"st_note",plv:{st_note:2}}}};
+let jdState={pts:1,roles:{student:{mxp:50,perk:"st_note",plv:{st_note:2}}}};
 let thermosCups=[{id:"yaksu_yuja",grade:"S"}];
+const saved={};
 const PlayKit={
   L:(ko,en,...a)=>{let i=0;return ko.replace(/\{[s#]\}/g,()=>String(a[i++]));},
   E:s=>String(s),T:(f,d)=>{try{const v=f();return v===undefined?d:v;}catch(_){return d;}},
-  G:()=>G,day:()=>2,
+  G:()=>G,X:()=>null,day:()=>2,
   snd:()=>{},toast:m=>toasts.push(m),
-  store:(_,f)=>({S:f(),save(){}}),
+  store:(name,f)=>({S:f(),save(){saved[name]=JSON.parse(JSON.stringify(this.S));}}),
   cap:()=>{},grant:(_,__,o)=>({xp:o.xp||0,money:o.money||0,rep:o.rep||0}),gotTxt:r=>`+${r.money}원, +${r.xp} XP`,
   card:(t,s,h)=>cards.push({t,s,h}),act(){},
   keys:fn=>{activeKeyFn=fn;return ()=>{if(activeKeyFn===fn)activeKeyFn=null;};},
@@ -60,15 +61,16 @@ const ctx={
   RPGX:{_:{stat:()=>10},_story:{S:{titles:[]}}},
   Peak:{Z:{spec:{student:"acad"},adv:{student:true},adv3:{}},SPECS:{student:[{id:"acad",n:"학부 연구생"}]},JOBX:{acad:{n2:"수석 장학생",n3:"관악의 석학"}}},
   GwanakBrew:{S:()=>({thermos:thermosCups}),drinkThermos:()=>{if(!thermosCups.length)return false;thermosCups.shift();return true;}},
-  JobDepth:{S:()=>jdState,DEPTH:{student:{perks:[{id:"st_note",i:"📒",n:"시험 족보 정독가",shiftFx:"zone"}]}},getRoleState:()=>jdState.roles.student},
   Clubs:{C:{joined:["deepest"]},rankIdx:()=>2,nm:()=>"Deepest"},
   ClubSkills:{CLUB_SK:{deepest:{i:"🧠",n:"딥러닝 어텐션"}}},
   Wild:{S:{reg:{duck:1}},BY:{duck:{id:"duck",n:"선배 오리",e:"🦆",weak:"CHA"},hill:{id:"hill",n:"공대 오르막",e:"⛰️",weak:"STA"}}},
   DormRoom:{has:()=>false,give:(id,why)=>dormGiven.push({id,why})},
   Skills:{addBuff:(src,b,dur)=>buffs.push({src,b,dur})},
-  Vitals:{stMax:100}
+  Vitals:{stMax:100},setTimeout:()=>0
 };
 ctx.window=ctx;
+vm.runInNewContext(rd("job-depth.js"),ctx);
+Object.assign(ctx.JobDepth.S(),jdState);jdState=ctx.JobDepth.S();
 vm.runInNewContext(src,ctx);
 const MA=ctx.window.MonsterArena;
 
@@ -101,6 +103,20 @@ for(let i=0;i<15&&MA.S().wins===0;i++){
 }
 ok("보스 시련 턴제 승리, 최초 돌파 보너스 & JobDepth 특성 포인트 +1 연동",
   MA.S().wins===1&&MA.S().cleared.monday_lord===1&&jdState.pts===2,{wins:MA.S().wins,cleared:MA.S().cleared,pts:jdState.pts});
+
+ok("아레나 첫 승리의 직업 포인트가 직업 저장소에도 즉시 저장",saved.jobdepth?.pts===2,saved.jobdepth);
+const beat=id=>{
+  MA.startBattle(id);
+  for(let i=0;i<20&&activeKeyFn;i++){
+    activeKeyFn?.({key:"6"});activeKeyFn?.({key:id==="sugang_dragon"?"2":id==="stairs_301"?"1":"3"});
+  }
+};
+beat("monday_lord");
+ok("재도전으로 최초 직업 보상을 중복 지급하지 않음",MA.S().cleared.monday_lord===2&&jdState.pts===2&&saved.jobdepth?.pts===2);
+beat("hydra_team");beat("stairs_301");
+ok("서로 다른 첫 세 보스의 직업 포인트 모두 저장",jdState.pts===4&&saved.jobdepth?.pts===4);
+beat("sugang_dragon");
+ok("네 번째 보스부터 직업 포인트 추가 지급 없음",MA.S().cleared.sugang_dragon===1&&jdState.pts===4&&saved.jobdepth?.pts===4);
 
 // A rendered battle owns its controls only until the card is replaced.
 MA.startBattle("thesis_titan");

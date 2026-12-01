@@ -40,6 +40,12 @@ const ST=K.store("jobdepth",()=>({
   campDone:{}
 }));
 const S=()=>ST.S;API.S=S;
+// Cross-module mastery rewards must persist through the owning store.
+API.addMasteryPoints=n=>{
+  const st=S(),next=(st.pts||0)+n;
+  if(!Number.isSafeInteger(n)||n<=0||!Number.isSafeInteger(next)||next<0)return false;
+  st.pts=next;ST.save();return true;
+};
 K.cap("jobdepth",{label:L("직업 현장 시프트","Job Field Shifts"),xp:260,money:45000,rep:10,free:8});
 
 /* ───────── 5단계 직업 숙련 등급 ───────── */
