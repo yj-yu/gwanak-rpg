@@ -4,7 +4,7 @@ on:
     paths:
       - 'vehicles.js'
       - 'snupi.js'
-      - 'tests/rover-512-reward-*.js'
+      - 'tests/rover-512-reward-*.*'
       - '.github/workflows/rover-reward-test.yml'
 permissions:
   contents: read
@@ -21,6 +21,8 @@ jobs:
           node --check vehicles.js
           node --check snupi.js
           node tests/rover-512-reward-unit.js
+          node tests/rover-512-reward-server.mjs
+          node tests/vehicle-async-session.mjs
           node tests/servertest.mjs
           node tests/sleeptest.mjs
   browser:

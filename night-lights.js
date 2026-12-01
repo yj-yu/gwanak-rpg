@@ -66,6 +66,11 @@ const GL_FRAG=`
   #else
     nc=vec2(0.0);
   #endif
+  // The procedural per-window hash is not mipmapped like the facade texture.
+  // Fade to its expected radiance as individual cells approach pixel size.
+  float nlFoot=max(length(dFdx(nc)),length(dFdy(nc)));
+  // Begin aggregating window patterns before a single window falls below a few pixels.
+  float nlDetail=1.0-smoothstep(0.10,0.55,nlFoot);
   vec2 id=floor(nc+1e-4),fc=fract(nc);
   float kind=nlOpt.x,sd=nlOpt.y;
   #ifdef NL_BLIT
@@ -79,12 +84,18 @@ const GL_FRAG=`
   float pf=nlH(vec2(id.y*0.37+sd,sd*3.1));if(nlH(q+5.3)>0.75)pf=nlH(q+9.1);
   vec3 col=pf<nlMix.x?nlP0:(pf<nlMix.y?nlP1:nlP2);
   float k=0.62+0.38*nlH(q+13.1);float hb=nlH(q+11.3);
-  if(hb<nlMix.z){float lv=0.3+0.45*nlH(q+17.0);k*=mix(0.2,1.0,step(lv,fc.y));}
+  if(hb<nlMix.z){float lv=0.3+0.45*nlH(q+17.0);k*=mix(0.2,1.0,smoothstep(lv-max(0.005,nlFoot),lv+max(0.005,nlFoot),fc.y));}
   else if(hb<nlMix.z+nlMix.w){k*=0.40;col=mix(col,nlP0*vec3(1.08,0.95,0.8),0.6);}
   float nlM=max(totalEmissiveRadiance.r,max(totalEmissiveRadiance.g,totalEmissiveRadiance.b));
   float nlE=max(max(emissive.r,emissive.g),max(emissive.b,1e-4));
-  float nlWin=smoothstep(0.07,0.16,nlM/nlE);
-  totalEmissiveRadiance=mix(totalEmissiveRadiance*nlGain*0.92,col*(nlM*k*on*nlGain),nlWin);
+  float nlMask=clamp(nlM/nlE,0.0,1.0);
+  float nlMaskAA=max(fwidth(nlMask)*0.5,0.004);
+  float nlWin=smoothstep(0.07-nlMaskAA,0.16+nlMaskAA,nlMask);
+  // Preserve average brightness and palette instead of extinguishing distant windows.
+  vec3 nlAverage=(nlP0*nlMix.x+nlP1*(nlMix.y-nlMix.x)+nlP2*(1.0-nlMix.y));
+  float nlMean=0.81*(1.0-0.4*nlMix.z-0.6*nlMix.w);
+  vec3 nlStable=mix(nlAverage*(r*nlMean),col*(k*on),nlDetail);
+  totalEmissiveRadiance=mix(totalEmissiveRadiance*nlGain*0.92,nlStable*(nlM*nlGain),nlWin);
 }
 `;
 const AUTO=new Set();
@@ -105,7 +116,7 @@ function patch(m,o){if(OFF||!m||!m.isMaterial)return m;if(m.userData.nlU)return 
     if(world){sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vNLW;varying vec3 vNLN;")
       .replace("#include <begin_vertex>","#include <begin_vertex>\n{vec4 nlw=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nnlw=instanceMatrix*nlw;\n#endif\nvNLW=(modelMatrix*nlw).xyz;vNLN=normalize(mat3(modelMatrix)*objectNormal);}");}};
   const pk=m.customProgramCacheKey,pkp=T.Material.prototype.customProgramCacheKey;
-  m.customProgramCacheKey=function(){return "nl1"+(world?"w":"e")+"|"+(pk&&pk!==pkp?pk.call(this):"");};
+  m.customProgramCacheKey=function(){return "nl3"+(world?"w":"e")+"|"+(pk&&pk!==pkp?pk.call(this):"");};
   m.needsUpdate=true;return m;}
 API.patch=patch;
 
