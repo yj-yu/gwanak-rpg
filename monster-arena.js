@@ -310,7 +310,7 @@ function css(){
 }
 
 /* ───────── 턴제 보스 배틀 엔진 ───────── */
-let offKeys=null;
+let offKeys=null,activeRender=0;
 function stopKeys(){if(offKeys){offKeys();offKeys=null;}}
 
 function startBattle(bossId,backFn){
@@ -504,11 +504,14 @@ function startBattle(bossId,backFn){
         render();
       }
       return;
-    }
+    }else return;
     bossTurn(guarded);
   }
 
   function render(){
+    const renderId=++activeRender;
+    const isCurrentView=()=>renderId===activeRender&&!bt.done&&!$("card")?.hidden&&
+      document.querySelector("#cbody [data-ma-battle]")?.dataset.maBattle===String(renderId);
     const bpct=Math.round(bt.bhp/bt.bmax*100);
     const ppct=Math.round(bt.php/bt.pmax*100);
     const warn=bossCharging();
@@ -527,7 +530,7 @@ function startBattle(bossId,backFn){
     K.card(
       `🏟️ ${tr(b.n)} (${L("턴 {#}","Turn {#}",bt.turn)})`,
       `⚡ ${L("약점","Weak")}: ${wk.short} | 🛡️ ${L("저항","Res")}: ${rs.short}`,
-      `<div class="ma-box" style="border-color:${b.col}">
+      `<div class="ma-box" data-ma-battle="${renderId}" style="border-color:${b.col}">
         <div class="ma-hd"><b>${b.i} ${E(tr(b.n))}</b><span class="ma-tag">HP ${bt.bhp}/${bt.bmax}</span></div>
         <div class="ma-bar"><i style="width:${bpct}%;background:${b.col}"></i></div>
         <div class="ma-intent ${warn?"warn":""}">${warn?`🔥 ${E(L("강공격 예고! '{s}' -> 🛡️ 호흡 가다듬기 추천!","HEAVY ATTACK INCOMING! '{s}' -> Guard recommended!",tr(b.chargeName)))}`:`⚔️ ${E(L("보스 다음 행동: 일반 캠퍼스 압박 공격","Boss Intent: Standard campus pressure attack"))}`}</div>
@@ -551,14 +554,16 @@ function startBattle(bossId,backFn){
       </div>`
     );
 
-    document.querySelectorAll("#cbody [data-mv]").forEach(btn=>btn.onclick=()=>actMove(btn.dataset.mv));
-    K.act(L("아레나로 후퇴","Retreat to Arena"),()=>{stopKeys();openHub(backFn);});
+    document.querySelectorAll("#cbody [data-mv]").forEach(btn=>btn.onclick=()=>{if(isCurrentView())actMove(btn.dataset.mv);});
+    K.act(L("아레나로 후퇴","Retreat to Arena"),()=>{if(isCurrentView()){stopKeys();openHub(backFn);}});
 
     stopKeys();
     offKeys=K.keys(e=>{
-      if(bt.done)return false;
+      if(!isCurrentView()){if(renderId===activeRender)stopKeys();return false;}
+      if(e.target?.closest?.("input, textarea, select, [contenteditable]")||e.ctrlKey||e.metaKey||e.altKey)return false;
       const map={"1":"STA","2":"INT","3":"CHA","4":"LUK","5":"guard","6":"ult"};
       if(map[e.key]){
+        if(e.repeat)return true;
         if(map[e.key]==="ult"&&bt.focus<100)return true;
         actMove(map[e.key]);
         return true;
