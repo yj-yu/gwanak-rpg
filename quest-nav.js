@@ -530,7 +530,9 @@ function drawPin(){const it=displayTarget(current());const P=G.P;
     const fr=freeRect(),cx=(fr[0]+fr[2])/2,cy=(fr[1]+fr[3])/2,rx=Math.max(40,(fr[2]-fr[0])/2-34),ry=Math.max(40,(fr[3]-fr[1])/2-30);
     const a=Math.atan2(dy,dx);sx=cx+Math.cos(a)*rx;sy=cy+Math.sin(a)*ry;
     pin.querySelector(".pa").style.transform=`rotate(${Math.atan2(dy,dx)+Math.PI/2}rad)`;}
-  pin.style.translate=sx.toFixed(1)+"px "+sy.toFixed(1)+"px";}
+  const x=sx.toFixed(1)+"px",y=sy.toFixed(1)+"px";
+  if("translate" in pin.style)pin.style.translate=x+" "+y;
+  else{pin.style.left=x;pin.style.top=y;}}
 function mapPath(P){
   const start=path.mode==="drive"&&path.pts.length>1?pointAt(path.along):[P.x,P.z];
   return [start,...path.pts.slice(path.i+1)];
