@@ -215,7 +215,7 @@ async function attachDaehanModel(){
 async function buildWorld(data){
  API.data=data;
  const root=new T.Group();root.name="Yeongeon campus (lazy-loaded region)";root.visible=false;
- const mats=materials();buildTerrain(data,root,mats);buildAreas(data,root,mats);buildRoads(data,root,mats);await buildBuildings(data,root,mats);buildTrees(data,root,mats);
+ const mats=materials();API.root=root;API.mats=mats;buildTerrain(data,root,mats);buildAreas(data,root,mats);buildRoads(data,root,mats);await buildBuildings(data,root,mats);buildTrees(data,root,mats);
  const entry=samplePointOnRoad(data,data.entry||ENTRY);
  API.returnPoint=[entry[0]+7,entry[1]+5];buildReturnPortal(root,mats,API.returnPoint);API.data=data;API.root=root;API.mats=mats;
  window.__g.scene.add(root);API.stats={buildings:API.records.length,roads:data.r.length,areas:data.a.length,trees:data.trees?.length||0,official:API.records.filter(b=>b.dong).length};
@@ -226,7 +226,7 @@ async function load(){
   const response=await fetch("campus-yeongeon.json",{cache:"no-cache"});if(!response.ok)throw Error("지도 데이터 HTTP "+response.status);
   const data=await response.json();if(data.campus!=="yeongeon"||!data.b?.length||!data.hm?.v?.length)throw Error("연건 지도 데이터 형식 오류");
   await buildWorld(data);await attachDaehanModel();API.loaded=true;API.ready=true;return true;
- }catch(error){console.warn("[Yeongeon]",error);window.__g?.toast?.("연건 지도 준비 중이에요. 잠시 뒤 다시 시도해 주세요.");return false;}
+ }catch(error){disposeRoot();console.warn("[Yeongeon]",error);window.__g?.toast?.("연건 지도 준비 중이에요. 잠시 뒤 다시 시도해 주세요.");return false;}
  finally{API.loading=false;}
 }
 function registerBuildings(){
@@ -242,7 +242,11 @@ function teleport(point,yaw){
  if(yaw!=null)P.yaw=yaw;G.faceTrail(0,1,38);
 }
 async function enter(){
+ const G=window.__g,P=G.P,departure={point:[P.x,P.z],yaw:P.yaw};
  if(!await load())return false;
+ // A player who walks away while the asynchronous build runs has not boarded.
+ if(P.inside||P.riding||window.Vehicles?.riding?.()||window.Taxi?.riding?.()||dist([P.x,P.z],API.portalPoint)>=10){disposeRoot();return false;}
+ API.departure=departure;
  registerBuildings();API.root.visible=true;API.active=true;
  const p=API.returnPoint||ENTRY;teleport(p,Math.PI);
  window.__g.toast("연건캠퍼스에 도착했어요. 의대와 병원 사이를 둘러보세요.");
@@ -250,13 +254,20 @@ async function enter(){
 }
 function disposeRoot(){
  const root=API.root;if(!root)return;
- root.traverse(o=>{if(o.isMesh&&!o.userData.sharedAsset){o.geometry?.dispose?.();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else if(o.material&&!Object.values(API.mats||{}).includes(o.material))o.material.dispose();}});
- root.parent?.remove(root);for(const m of Object.values(API.mats||{}))m.dispose();
+ // Mesh geometries are owned by this region except the shared GLB cache.
+ // Sprite geometries are shared by Three.js; their canvas textures and materials are not.
+ const geometries=new Set(),materials=new Set(Object.values(API.mats||{})),textures=new Set();
+ root.traverse(o=>{if(o.userData.sharedAsset)return;
+  if(o.isMesh&&o.geometry)geometries.add(o.geometry);
+  if(o.isMesh||o.isSprite)for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m){materials.add(m);if(o.isSprite&&m.map)textures.add(m.map);}
+ });
+ root.parent?.remove(root);for(const g of geometries)g.dispose();for(const t of textures)t.dispose();for(const m of materials)m.dispose();
  API.root=null;API.data=null;API.mats=null;API.loaded=false;API.ready=false;API.records=[];API.returnPoint=null;API.daehanModel=null;API.fallbackLandmark=null;API.stats={};
 }
 function leave(){
  const G=window.__g;if(!G)return false;API.active=false;removeBuildings();if(API.root)API.root.visible=false;
- teleport([G.GATE[0]+14,G.GATE[1]-10],0);
+ const back=API.departure;API.departure=null;
+ teleport(back?.point||[G.GATE[0]+14,G.GATE[1]-10],back?.yaw??0);
  disposeRoot();G.toast("관악캠퍼스로 돌아왔어요.");return true;
 }
 function buildingAt(x,z,pad=0){
