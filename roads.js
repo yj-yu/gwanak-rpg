@@ -2436,6 +2436,26 @@ function buildDrivingGraph(){
     if(!ids.has(k)){ids.set(k,nodes.length);nodes.push([q.x,q.z]);adj.push([]);}
     return ids.get(k);
   }
+  // Cheaply discard open ground before calling the full collision predicate.
+  const tile=8,cols=Math.ceil((X1-X0)/tile)+1,rows=Math.ceil((Z1-Z0)/tile)+1;
+  const occupied=new Uint8Array(cols*rows);
+  function mark([x0,z0,x1,z1]){
+    const i0=Math.max(0,Math.floor((x0-X0)/tile)),i1=Math.min(cols-1,Math.floor((x1-X0)/tile));
+    for(let j=Math.max(0,Math.floor((z0-Z0)/tile));j<=Math.min(rows-1,Math.floor((z1-Z0)/tile));j++){
+      if(i1>=i0)occupied.fill(1,j*cols+i0,j*cols+i1+1);
+    }
+  }
+  for(const b of G.B){
+    mark(b.bb);
+    for(const w of b.wings||[])if(w.p?.length){
+      const xs=w.p.map(p=>p[0]),zs=w.p.map(p=>p[1]);
+      mark([Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)]);
+    }
+  }
+  function wall(x,z){
+    const index=Math.floor((z-Z0)/tile)*cols+Math.floor((x-X0)/tile);
+    return occupied[index]&&G.buildingAt(x,z);
+  }
   // Test the centre and both sides of a small car against the same walls as
   // the driving physics. Several mapped service roads stop underneath a facade.
   function laneOffset(start,end,direction){
@@ -2449,7 +2469,7 @@ function buildDrivingGraph(){
       const bx=end.x+end.nx*offset,bz=end.z+end.nz*offset;
       for(let j=0;j<=n;j++){
         const x=ax+(bx-ax)*j/n,z=az+(bz-az)*j/n;
-        if(G.buildingAt(x,z)||G.buildingAt(x+sideX,z+sideZ)||G.buildingAt(x-sideX,z-sideZ))return false;
+        if(wall(x,z)||wall(x+sideX,z+sideZ)||wall(x-sideX,z-sideZ))return false;
       }
       return true;
     }
@@ -2497,7 +2517,8 @@ API.drivingRoute=(ax,az,bx,bz)=>{
   if(!API.ready||![ax,az,bx,bz].every(Number.isFinite))return null;
   const {nodes,adj,segments,reachable}=drivingGraph??=buildDrivingGraph();
   const available=(c,k)=>{const seg=segments[c.id][k];return seg.fwd!==null||seg.rev!==null;};
-  const start=nearestSample(ax,az,35,null,available);
+  const exit=window.B303?.parkingExit?.(ax,az);
+  const start=nearestSample(exit?.[0]??ax,exit?.[1]??az,35,null,available);
   if(!start)return null;
   const first=segments[start.c.id][start.k],canGoBack=first.rev!==null||start.s===first.s0;
   const canGoAhead=first.fwd!==null||start.s===first.s1;
@@ -2505,7 +2526,7 @@ API.drivingRoute=(ax,az,bx,bz)=>{
   const accessible=seg=>seg===first||seg.fwd!==null&&seen[seg.u]||seg.rev!==null&&seen[seg.v];
   const connected=(c,k)=>accessible(segments[c.id][k]);
   let end=nearestSample(bx,bz,16,null,available);
-  if(end&&end.d<=end.a.h+.5&&!G.buildingAt(bx,bz)){
+  if(end&&end.d<Math.max(.8,end.a.h-.9)&&!G.buildingAt(bx,bz)){
     if(!accessible(segments[end.c.id][end.k]))return null;
   }else{
     for(const radius of [20,60,150]){

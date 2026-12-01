@@ -108,7 +108,9 @@ const {chromium}=require("playwright");
         await page.evaluate(t=>{__g.P.x=t.cx+t.fx*1.8;__g.P.z=t.cz+t.fz*1.8;},target);
       }else{
         await page.keyboard.down("w");
-        try{await page.waitForFunction(()=>Vehicles.nearby()?.source==="parked",null,{polling:"raf",timeout:5000});}
+        try{await page.waitForFunction(t=>{
+          const p=__g.P;return Vehicles.nearby()?.source==="parked"&&Math.hypot(p.x-t.cx,p.z-t.cz)<2.4;
+        },target,{polling:"raf",timeout:5000});}
         finally{await page.keyboard.up("w");}
       }
       await page.waitForFunction(()=>Vehicles.nearby()?.source==="parked"&&document.querySelector("#hint")?.dataset.vehicleAction,null,{timeout:8000});

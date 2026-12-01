@@ -88,8 +88,16 @@ const {chromium}=require("playwright");
       "Road destination must be marked separately from the entrance "+JSON.stringify(drive));
     if(output){
       await page.keyboard.press("h");
+      await page.evaluate(()=>{window.UIOpt?.set("lbNpc",false);window.UIOpt?.set("lbTitle",false);window.Labels?.apply();});
       await page.waitForFunction(()=>!document.querySelector("#tour-stamp:not([hidden])"),null,{timeout:20000});
-      await page.screenshot({path:path.join(output,"driving-directions.png")});
+      await page.keyboard.down("w");
+      try{
+        await page.waitForFunction(()=>Vehicles.state().v>3,null,{timeout:6000});
+        await page.screenshot({path:path.join(output,"driving-directions.png")});
+      }finally{await page.keyboard.up("w");}
+      await page.keyboard.down("Space");
+      try{await page.waitForFunction(()=>Math.abs(Vehicles.state().v)<.45,null,{timeout:5000});}
+      finally{await page.keyboard.up("Space");}
       await page.keyboard.press("h");
     }
     await page.keyboard.press("e");
@@ -132,6 +140,13 @@ const {chromium}=require("playwright");
     finally{await page.keyboard.up("Space");}
     await page.keyboard.press("e");
     await page.waitForFunction(()=>!Vehicles.driving());
+    // The car stops in its lane. The remaining metres to the actual map pin are walked.
+    const last=destinations[1];
+    await page.evaluate(({x,z})=>{const g=__g;g.camYaw=Math.atan2(g.P.x-x,g.P.z-z);},last);
+    await page.keyboard.down("w");
+    try{
+      await page.waitForFunction(({x,z})=>!QuestNav.waypoints().length||Math.hypot(__g.P.x-x,__g.P.z-z)<1.5,last,{timeout:6500});
+    }finally{await page.keyboard.up("w");}
     await page.waitForFunction(()=>QuestNav.waypoints().length===0,null,{timeout:6000});
     console.log("Passed the first waypoint, completed the last on foot",destinations.map(w=>[w.x,w.z]));
     assert.deepEqual(errors,[]);

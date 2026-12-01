@@ -51,6 +51,8 @@ const ELEV={x:108.4,z:1249.3,w:3.0};
 const ESTAIR={x0:112.3,z0:1253.6,z1:1258.4};
 const TRUSS={s:[69.0,1242.9],e:[62.8,1261.6],w:3.4,h:3.3};
 const LOT=[[3,1265.5],[26.0,1265.5],[26.0,1298.5],[30.9,1314.6],[34.8,1328.0],[41.0,1328.0],[48.5,1340.2],[38.0,1344.2],[32.0,1337.6],[3,1337.6]];
+const LOT_GATE=[40.5,1336.5];
+API.parkingExit=(x,z)=>pip(x,z,LOT)?LOT_GATE:null;
 const DRIVE=[27.5,1326,50,1346];// 출입로(주차면을 두지 않는 곳)
 
 /* ───────── 작은 수학 ───────── */
@@ -596,7 +598,7 @@ function* build(){
       quad(ST,[r[0],lotY(r[0],za)-0.05,za],[r[0],lotY(r[0],zb)-0.05,zb],[r[0],yb(r[0],zb),zb],[r[0],yb(r[0],za),za],PP,PP,PP,PP,K.curb,[-1,0,0]);
       const lx=r[0]+0.6,lz=(za+zb)/2,ly=yb(lx,lz);box(ST,lx,ly,lz,0.16,0.16,6.5,0,K.rail);box(ST,lx+0.5,ly+6.4,lz,1.2,0.3,0.12,0,K.rail);box(LH,lx+0.6,ly+6.36,lz,0.9,0.22,0.04,0,col("#fff4e0"));}
     // 출입 차단기와 부스
-    {const x=40.5,z=1336.5,y=lotY(x,z);box(ST,x-2.6,y,z,1.8,1.8,2.5,0.5,K.conc);box(ST,x-2.6,y+2.5,z,2.2,2.2,0.15,0.5,K.steel);box(ST,x-1.2,y,z,0.3,0.3,1.0,0.5,col("#e0b020"));
+    {const [x,z]=LOT_GATE,y=lotY(x,z);box(ST,x-2.6,y,z,1.8,1.8,2.5,0.5,K.conc);box(ST,x-2.6,y+2.5,z,2.2,2.2,0.15,0.5,K.steel);box(ST,x-1.2,y,z,0.3,0.3,1.0,0.5,col("#e0b020"));
       beam(ST,[x-1.2,y+0.95,z],[x+3.4,y+0.95,z-2.3],0.08,0.08,col("#e6e6e0"));box(LH,x-2.6+0.92,y+1.2,z,0.04,1.0,0.6,0.5,col("#ffe3b0"));}
     API.lot={stalls:stalls.length};}
   /* ── 재질, 메시 ── */

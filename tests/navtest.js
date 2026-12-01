@@ -1,7 +1,7 @@
 // 퀘스트 길찾기(quest-nav.js) 테스트: 목표 목록, 경로, 자동 이동이 목표에 다가가는지, 입력하면 취소, 셔틀 제안, 화면 스크린샷
 // 실행: NODE_PATH=... flock /tmp/pw.lock node tests/run.js tests/navtest.js /tmp/nav
 const {chromium}=require('playwright');const fs=require('fs');
-const URL=(process.argv[2]||'http://game.local/index.html')+'?role=skip&server=off',OUT=process.argv[3]||'.';
+const URL=(process.argv[2]||'http://game.local/index.html')+'?role=skip&server=off&gfx=low',OUT=process.argv[3]||'.';
 const results=[];const ok=(n,c,i='')=>{results.push([c?'PASS':'FAIL',n,i]);console.log(c?'PASS':'FAIL',n,i);};
 (async()=>{fs.mkdirSync(OUT,{recursive:true});const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{const p=await b.newPage({viewport:{width:1280,height:760}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
@@ -25,15 +25,22 @@ ok('경로가 건물을 거의 안 가로지름',cross.n<=cross.tot*0.03,JSON.st
 ok('바닥 화살표 그려짐',pa.trail>5,'chevrons '+pa.trail);
 const shot1=OUT+'/nav_track.png';await p.screenshot({path:shot1});
 // 자동 이동
-const left0=pa.path.total;
-await p.evaluate(()=>{__g.setSpeed(32);QuestNav.autoTo('test:lib');});await p.waitForTimeout(4000);
+// Exercise the final approach at player speed. Turning up the clock advances
+// classes and service schedules, while getting to the library still takes real time.
+const left0=await p.evaluate(()=>{
+  const g=__g,pts=QuestNav.path().pts,goal=pts[pts.length-1];
+  const prev=pts.slice(0,-1).reverse().find(q=>Math.hypot(q[0]-goal[0],q[1]-goal[1])>=28);
+  const length=Math.hypot(prev[0]-goal[0],prev[1]-goal[1]);
+  g.P.x=goal[0]+(prev[0]-goal[0])*28/length;g.P.z=goal[1]+(prev[1]-goal[1])*28/length;
+  g.setSpeed(1);QuestNav.autoTo('test:lib',{bus:false});return QuestNav.path().total;
+});await p.waitForTimeout(4000);
 const shot2=OUT+'/nav_auto.png';await p.screenshot({path:shot2});
 await p.keyboard.press('m');await p.waitForTimeout(1500);const shotM=OUT+'/nav_map.png';await p.screenshot({path:shotM});await p.evaluate(()=>{__ui.closeMap();document.activeElement&&document.activeElement.blur&&document.activeElement.blur();});await p.waitForTimeout(300);
 let st=null;for(let i=0;i<30;i++){await p.waitForTimeout(1000);st=await p.evaluate(()=>({auto:QuestNav.auto,left:QuestNav.path()&&QuestNav.path().left,cur:QuestNav.current()&&QuestNav.current().id,x:__g.P.x,z:__g.P.z,fac:__g.facing&&__g.facing.label}));if(!st.auto)break;}
 ok('자동 이동으로 목표에 다가감',st&&st.left!=null&&st.left<left0*0.35,`처음 ${Math.round(left0)}m → 남은 ${Math.round(st&&st.left)}m, auto=${JSON.stringify(st&&st.auto)} facing=${st&&st.fac}`);
 ok('도착하면 자동 이동 끝',st&&!st.auto,JSON.stringify(st));
 // 취소: 자동 이동 중 방향키
-await p.evaluate(()=>{__g.setSpeed(4);const g=__g;g.P.x=g.GATE[0]+14;g.P.z=g.GATE[1]-10;QuestNav.autoTo('test:lib');});await p.waitForTimeout(1200);
+await p.evaluate(()=>{__g.setSpeed(4);const g=__g;g.P.x=g.GATE[0]+14;g.P.z=g.GATE[1]-10;QuestNav.autoTo('test:lib',{bus:false});});await p.waitForTimeout(1200);
 const a1=await p.evaluate(()=>!!QuestNav.auto);await p.keyboard.down('s');await p.waitForTimeout(700);await p.keyboard.up('s');await p.waitForTimeout(300);
 const a2=await p.evaluate(()=>QuestNav.auto);ok('방향키 입력하면 자동 이동 취소',a1&&!a2,`before=${a1} after=${JSON.stringify(a2)}`);
 // 셔틀 제안: 정문에서 먼 공대 쪽 목표
@@ -47,11 +54,15 @@ const shTxt=await p.evaluate(()=>{const q=document.querySelector('#qn-tracker .q
 const shLeg=await p.evaluate(()=>{QuestNav.autoTo();const a=QuestNav.auto;QuestNav.stop();window.Shuttle=window.__shR;return a&&a.leg;});
 ok('Shuttle.plan 있으면 HUD에 셔틀/도보 분 + 자동 이동은 셔틀',/셔틀 타면 8분/.test(String(shTxt))&&/걸으면 15분/.test(String(shTxt))&&shLeg==='toStop',shTxt+' leg='+shLeg);
 // 총장 순간이동(President.tp 흉내)
-await p.evaluate(()=>{window.__prR=window.President;window.President={on:true,tp:(x,z)=>{__g.P.x=x;__g.P.z=z;return true;}};});await p.waitForTimeout(1200);
-const tpN=await p.evaluate(()=>document.querySelectorAll('#qn-tracker .qr .tp').length);
-if(tpN)await p.evaluate(()=>document.querySelector('#qn-tracker .qr.on .tp').click());await p.waitForTimeout(300);
-const tpD=await p.evaluate(()=>{const c=QuestNav.current();window.President=window.__prR;return c?Math.round(Math.hypot(__g.P.x-c.gx,__g.P.z-c.gz)):-1;});
-ok('총장이면 ✨ 순간이동 단추',tpN>0&&tpD>=0&&tpD<3,'buttons '+tpN+' dist '+tpD);
+await p.evaluate(()=>{window.__prR=window.President;window.President={on:true,tp:(x,z)=>{__g.P.x=x;__g.P.z=z;return true;}};});
+await p.locator('#qn-tracker .qr.on .tp').first().waitFor({state:'attached',timeout:15000});
+const tp=await p.evaluate(()=>{
+  const count=document.querySelectorAll('#qn-tracker .qr .tp').length;
+  const target=QuestNav.current();document.querySelector('#qn-tracker .qr.on .tp').click();
+  const distance=Math.hypot(__g.P.x-target.gx,__g.P.z-target.gz);
+  window.President=window.__prR;return {count,distance};
+});
+ok('총장이면 ✨ 순간이동 단추',tp.count>0&&tp.distance<3,'buttons '+tp.count+' dist '+tp.distance.toFixed(1));
 // 큰 지도 클릭 → 웨이포인트 + 이동 수단 창 → 걷기 출발
 await p.evaluate(()=>{__g.setSpeed(1);__ui.openMap();document.activeElement&&document.activeElement.blur();});await p.waitForTimeout(1500);
 const box=await p.evaluate(()=>{const r=document.getElementById('ui-mapc').getBoundingClientRect();return [r.left+r.width*0.62,r.top+r.height*0.4];});
@@ -64,7 +75,11 @@ const wp2=await p.evaluate(()=>QuestNav.waypoints().length);ok('Shift+클릭 →
 await p.screenshot({path:OUT+'/nav_waypoint.png'});
 await p.mouse.click(box[0]-120,box[1]+90,{button:'right'});await p.waitForTimeout(400);
 const wp3=await p.evaluate(()=>QuestNav.waypoints().length);ok('오른쪽 클릭 → 핀 지우기',wp3===1,'wps '+wp3);
-await p.evaluate(()=>{const b=document.querySelector('#ui-pick .qn-pick [data-mode="walk"]');b&&b.click();});await p.waitForTimeout(800);
+// Removing a pin closes its action panel. Select the remaining destination again before walking.
+await p.waitForTimeout(950);
+await p.mouse.click(box[0],box[1]);
+await p.locator('#ui-pick:not([hidden]) .qn-pick [data-mode="walk"]').first().click({timeout:10000});
+await p.waitForFunction(()=>!__ui.mapOpen,null,{timeout:5000});
 const wa=await p.evaluate(()=>({auto:QuestNav.auto,map:__ui.mapOpen}));ok('창의 🚶 걷기 → 지도 닫고 자동 이동',!!wa.auto&&!wa.map,JSON.stringify(wa));
 await p.evaluate(()=>{QuestNav.stop();QuestNav.clearWaypoints();});
 // 설정 저장
@@ -80,5 +95,7 @@ ok('휴대폰: 추적기 접힘',mob.fold&&mob.w<=240,JSON.stringify(mob));
 const shot3=OUT+'/nav_mobile.png';await p.screenshot({path:shot3});
 ok('페이지 오류 없음',!errs.length,errs.slice(0,4).join(' | '));
 console.log('shots',shot1,shot2,shot3,OUT+'/nav_map.png');
-}catch(e){console.log('TEST ERROR',e.message);}
-console.log(results.filter(r=>r[0]==='PASS').length+'/'+results.length+' PASS');await b.close();})();
+}catch(e){console.error('TEST ERROR',e.message);process.exitCode=1;}
+const passed=results.filter(r=>r[0]==='PASS').length;
+if(passed!==results.length)process.exitCode=1;
+console.log(passed+'/'+results.length+' PASS');await b.close();})();
