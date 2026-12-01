@@ -1,6 +1,11 @@
 name: Mapillary campus evidence
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/mapillary.yml'
+      - 'tools/mapillary_evidence.py'
+      - 'tools/test_mapillary_evidence.py'
   push:
     branches: [main]
     paths:
@@ -11,12 +16,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mapillary-evidence
+  group: mapillary-evidence-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  inventory:
+  validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,30 +28,95 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Validate and sample campus
-        run: |
-          python -m py_compile tools/mapillary_evidence.py
+      - run: |
+          python -m py_compile tools/mapillary_evidence.py tools/import_yeongeon.py tools/test_mapillary_evidence.py
+          python tools/test_mapillary_evidence.py
           python tools/mapillary_evidence.py --dry-run
-      - name: Collect photo evidence
-        env:
-          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+  inventory:
+    needs: validate
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        campus: [gwanak, yeongeon]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      REGION: ${{ matrix.campus }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare independent campus input
+        id: map
+        shell: bash
         run: |
           mkdir -p evidence
-          python tools/mapillary_evidence.py --buildings 60 63 103 138 301 --max-queries 60 --output evidence/mapillary-evidence.json
-      - name: Summarize coverage
+          if [ "$REGION" = gwanak ]; then
+            echo "path=campus.json" >> "$GITHUB_OUTPUT"
+          else
+            # Reuse a published OSM map when present, otherwise generate a CI-only copy.
+            path=campus-yeongeon.json
+            if [ ! -s "$path" ]; then
+              path="$RUNNER_TEMP/campus-yeongeon.json"
+              python tools/import_yeongeon.py --output "$path"
+            fi
+            python - "$path" <<'PY'
+          import json, math, sys
+          d=json.load(open(sys.argv[1]))
+          assert d['campus']=='yeongeon' and d['origin']==[126.951,37.462]
+          assert len(d['b'])>20 and len(d['r'])>20
+          assert all(b.get('osmId') and len(b['p'])>=3 for b in d['b'])
+          assert all(len(r['p'])>=2 for r in d['r'])
+          print('OSM buildings:',len(d['b']),'roads:',len(d['r']))
+          PY
+            echo "path=$path" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Dry run (no secret)
+        env:
+          CAMPUS: ${{ steps.map.outputs.path }}
+        run: |
+          if [ "$REGION" = gwanak ]; then
+            python tools/mapillary_evidence.py --campus "$CAMPUS" --dry-run --max-queries 60
+          else
+            python tools/mapillary_evidence.py --campus "$CAMPUS" --all-buildings --query-mode bbox --dry-run --max-queries 80
+          fi
+      - name: Collect metadata only
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          CAMPUS: ${{ steps.map.outputs.path }}
+        run: |
+          if [ "$REGION" = gwanak ]; then
+            python tools/mapillary_evidence.py --campus "$CAMPUS" --max-queries 60 --output evidence/mapillary-evidence.json
+          else
+            python tools/mapillary_evidence.py --campus "$CAMPUS" --all-buildings --query-mode bbox --max-queries 80 --output evidence/mapillary-evidence.json
+          fi
+      - name: Summarize safe results
+        if: always()
         run: |
           python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import json
-          d=json.load(open('evidence/mapillary-evidence.json'))
-          print('# Mapillary photo candidates')
-          print(f"Queries: {d['query_count']}; unique images: {d['unique_images']}")
-          print('| Building | Candidates | Review |')
-          print('|---|---:|---|')
-          for b in d['buildings']:
-              print(f"| {b['building']} | {len(b['candidates'])} | Unreviewed |")
+          import json, os
+          from pathlib import Path
+          p=Path('evidence/mapillary-evidence.json')
+          print('# Mapillary '+os.environ['REGION'])
+          if not p.exists():
+              print('No collection report: inspect map preparation / dry-run / collection steps. No API success established.')
+          else:
+              d=json.loads(p.read_text())
+              print('Status:',d['status'],'HTTP:',d['http_status'])
+              print('Completed queries:',d['query_count'],'/',d['planned_queries'],'unique images:',d['unique_images'])
+              print('| Building | Candidates | Review |')
+              print('|---|---:|---|')
+              for b in d['buildings']:
+                  print(f"| {b['building']} | {len(b['candidates'])} | Unreviewed |")
           PY
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: mapillary-evidence
+          name: mapillary-evidence-${{ matrix.campus }}
           path: evidence/mapillary-evidence.json
+          if-no-files-found: warn
           retention-days: 30
