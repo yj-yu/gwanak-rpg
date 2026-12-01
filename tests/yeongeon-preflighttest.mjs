@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import {preflight,ASSETS} from "../regions/yeongeon/preflight.mjs";
+const base="https://example.test/game/regions/yeongeon/";
+const calls=[],progress=[];
+const fetcher=async (url,opts)=>{
+  calls.push([url.pathname,opts.signal]);
+  return new Response(url.pathname.endsWith(".html")?'<p id="disclaimer"></p><script src="./preview.mjs"></script>':"/* script */",{headers:{"content-type":url.pathname.endsWith(".html")?"text/html":"application/javascript"}});
+};
+assert.equal(calls.length,0);
+const controller=new AbortController();
+assert.equal(await preflight({base,signal:controller.signal,fetcher,onProgress:(a,b)=>progress.push([a,b])}),base+"index.html");
+assert.equal(calls.length,4);
+assert.deepEqual(progress,[[1,4],[2,4],[3,4],[4,4]]);
+assert.ok(calls.every(c=>c[1]===controller.signal));
+controller.abort();
+await assert.rejects(preflight({base,signal:controller.signal,fetcher}),{name:"AbortError"});
+assert.equal(calls.length,4);
+const mid=new AbortController();
+await assert.rejects(preflight({base,signal:mid.signal,fetcher,onProgress:()=>mid.abort()}),{name:"AbortError"});
+assert.equal(calls.length,5);
+await assert.rejects(preflight({base,fetcher:async()=>new Response("not found",{status:404})}),/unavailable/);
+await assert.rejects(preflight({base,fetcher:async()=>new Response("<html>Gwanak</html>",{headers:{"content-type":"text/html"}})}),/Wrong region page/);
+await assert.rejects(preflight({base,fetcher:async(u,o)=>u.pathname.endsWith(".html")?fetcher(u,o):new Response("<html>fallback</html>",{headers:{"content-type":"application/javascript"}})}),/Wrong script response/);
+await assert.rejects(preflight({base,fetcher:async()=>{throw new Error("network offline")}}),/network offline/);
+assert.equal(await preflight({base,fetcher}),base+"index.html");
+assert.equal(ASSETS.length,4);
+console.log("Yeongeon preflight: cancellation, failure, retry, path and progress checks passed");
