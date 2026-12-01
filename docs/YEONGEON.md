@@ -32,3 +32,9 @@ python tools/yeongeon_evidence.py --osm /tmp/yeongeon/osm.json --geometry /tmp/y
 - 통합 담당 PR #22에 전달할 계약: `const {preflight}=await import("./regions/yeongeon/preflight.mjs"); const href=await preflight({base:new URL("./regions/yeongeon/",location.href),signal,onProgress});` 성공 후에도 서버 캐릭터 저장 ACK/출발 위치 복원 설계 전에는 온라인 전환 금지. 취소 시 호출자가 페이지 이동을 하지 않는다. PR #18에는 관악 호출부를 추가하지 않는다.
 - 연건 페이지 import 실패 시 복구 링크, 정상 진입 후에는 정류장 E로 복귀. BFCache에서 프레임 중지/재개, 일반 종료 시 이벤트 해제 및 소유 geometry/material/texture 중복 없는 dispose와 WebGL context 종료. 별도 세션 도장 기록은 관악 저장/서버와 공유되지 않는다.
 - `node tests/yeongeon-preflighttest.mjs`: 정상 요청, 파일별 진행, 시작/중간/마지막 취소, HTTP 오류, 잘못된 HTML fallback, 네트워크 실패, 재시도. 실제 관악 셔틀 호출/정확한 복귀 좌표/브라우저 성능/서버 채널은 검증 대상이며 아직 완료되지 않았다.
+
+## 3차: OSM 실데이터 확보 경로 분리 (2026-12-02)
+- `--geometry-only`는 이름이 없는 건물도 포함한 공개 OSM way 데이터를 내보낸다. 지도 제작과 사진 후보 수집을 분리해 Mapillary 토큰이 없거나 이름 매칭이 실패해도 지도 작업이 가능하다. `python tools/yeongeon_evidence.py --fetch-osm --osm evidence/yeongeon-osm.json --geometry evidence/yeongeon-geometry.json --geometry-only`.
+- PR 검증의 별도 `public-osm` 작업은 동일 저장소 PR에서만 공개 OSM을 조회하고 결과를 `yeongeon-public-osm` artifact(14일)에 보관한다. 저장소 쓰기 권한, Mapillary 토큰, 게임 런타임 요청 없음. 네트워크 실패 시 결과를 꾸며 내지 않는다.
+- geometry-only 회귀 테스트는 이름 없는 도형을 입력하고 토큰 조회 및 네트워크 접근을 실패하도록 모킹한다. 생성한 JSON의 지역, 라이선스, 건물 및 도로 수를 검증한다.
+- 실제 artifact 검토 후 건물 번호 매핑, relation/multipolygon 및 안전한 도로·보행 경계, 화면 표시, ODbL attribution을 구현해야 한다. 현재 시제품은 여전히 합성 배치이며 게임이 artifact를 직접 읽지 않는다. Mapillary 이미지 분석 및 온라인 저장/채널 통합 미완료.
