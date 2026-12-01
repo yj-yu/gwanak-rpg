@@ -9,7 +9,7 @@ const end = source.indexOf("\nfunction blocksVehicle", start);
 assert.ok(start >= 0 && end > start, "Roadster flightFloor helper must exist");
 const helper = source.slice(start, end);
 
-const roofs = [{x: 2, z: 2, top: 30}];
+const roofs = [{x: .98, z: 1.96, top: 30}];
 let samples = 0;
 const context = {
   D: {spec: {wid: 2, len: 4}},
@@ -23,7 +23,7 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(helper + "\nthis.result = flightFloor(0, 0, 0);", context);
-assert.equal(context.result, 20.12);
+assert.ok(Math.abs(context.result - 20.12) < 1e-9);
 assert.equal(samples, 9, "all nine chassis footprint samples must be checked");
 
 roofs.length = 0;
