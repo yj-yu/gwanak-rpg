@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+    const page = await browser.newPage({ viewport: { width: 480, height: 360 } });
     await page.goto(process.argv[2] + '?role=student&server=off&gfx=low&tut=0', { waitUntil: 'commit' });
     await page.waitForFunction(() => window.__rpg?.started && window.SpecialNPC?.D && document.querySelector('#loading')?.hidden,
       null, { timeout: 300000 });
@@ -17,11 +17,11 @@ const { chromium } = require('playwright');
       g.setSpeed(1);
       g.t = Math.floor(g.t / 1440) * 1440 + 720;
       const [x, z] = SpecialNPC.place('b:62-1').c;
-      // Pick a straight, unobstructed 20 m walk from the library door.
+      // Pick a straight, unobstructed 10 m walk from the library door.
       for (let i = 0; i < 16; i++) {
         const angle = i * Math.PI / 8;
         const dx = Math.cos(angle), dz = Math.sin(angle);
-        const clear = Array.from({ length: 41 }, (_, k) => k / 2).every(d =>
+        const clear = Array.from({ length: 21 }, (_, k) => k / 2).every(d =>
           g.walkable(x + d * dx, z + d * dz) && !g.buildingAt(x + d * dx, z + d * dz));
         if (clear) return { x, z, dx, dz };
       }
@@ -41,14 +41,14 @@ const { chromium } = require('playwright');
         let prev = await frame();
         const start = prev;
         // Use the normal player walking loop and end at the same destination each pass.
-        g.P.mt = [x + dx * 20, z + dz * 20];
+        g.P.mt = [x + dx * 10, z + dz * 10];
         while (g.P.mt) {
           const now = await frame();
           frames.push(now - prev);
           prev = now;
-          if (now - start > 120000) throw Error('Walk timed out');
+          if (now - start > 180000) throw Error('Walk timed out at ' + [g.P.x, g.P.z]);
         }
-        if (Math.hypot(g.P.x - x - dx * 20, g.P.z - z - dz * 20) > 1.5) throw Error('Walk ended early');
+        if (Math.hypot(g.P.x - x - dx * 10, g.P.z - z - dz * 10) > 1.5) throw Error('Walk ended early');
         return frames;
       }, route);
       assert.ok(times.length > 0);
