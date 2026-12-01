@@ -99,12 +99,21 @@ ALIASES={
  "S":(r"의생명연구원 별관|biomedical research annex",),
  "T":(r"의학연구혁신센터|medical research innovation",),
 }
+class TemporaryProviderError(RuntimeError):
+    """A provider explicitly signalled overload or timed out."""
+
+
 def request_json(url,data=None,headers=None,timeout=100):
     req=Request(url,data=data,headers={"User-Agent":"SNU-Online-Yeongeon-Map-Importer/1.0 (open campus project)",**(headers or {})})
     try:
         with urlopen(req,timeout=timeout) as response:return json.load(response)
-    except HTTPError as exc:raise RuntimeError("Provider HTTP "+str(exc.code)) from None
-    except URLError:raise RuntimeError("Provider network error") from None
+    except HTTPError as exc:
+        kind = TemporaryProviderError if exc.code in (429, 502, 503, 504) else RuntimeError
+        raise kind(f"Provider HTTP {exc.code}") from None
+    except URLError as exc:
+        if isinstance(exc.reason, TimeoutError):
+            raise TemporaryProviderError("Provider timed out") from None
+        raise RuntimeError("Provider network error") from None
 
 def xy(lon,lat):
     return [round((lon-WORLD_ORIGIN[0])*111320*math.cos(math.radians(WORLD_ORIGIN[1])),2),
@@ -221,12 +230,21 @@ def osm(output):
     rect=(southwest[0],northeast[1],northeast[0],southwest[1])
     query='[out:json][timeout:180];(way["building"]('+bbox+');way["highway"]('+bbox+');way["landuse"]('+bbox+');way["natural"]('+bbox+');way["leisure"]('+bbox+');way["water"]('+bbox+');node["natural"="tree"]('+bbox+');way["natural"="tree_row"]('+bbox+');node["amenity"]('+bbox+');node["public_transport"]('+bbox+'););out tags geom;'
     raw=None
+    only_temporary_errors = True
     for endpoint in ("https://maps.mail.ru/osm/tools/overpass/api/interpreter","https://ovp.dresel.systems/api-as/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass-api.de/api/interpreter"):
         try:
             candidate=request_json(endpoint,urlencode({"data":query}).encode(),{"Content-Type":"application/x-www-form-urlencoded"},210)
             if candidate.get("elements") and not candidate.get("remark"):raw=candidate;break
-        except Exception as exc:print("Overpass mirror failed:",str(exc))
-    if raw is None:raise SystemExit("All Overpass mirrors failed")
+            only_temporary_errors = False
+        except (TemporaryProviderError, TimeoutError) as exc:
+            print("Overpass mirror unavailable:", exc)
+        except (RuntimeError, ValueError) as exc:
+            only_temporary_errors = False
+            print("Overpass mirror failed:", exc)
+    if raw is None:
+        if only_temporary_errors:
+            raise SystemExit(75)
+        raise SystemExit("Overpass returned an invalid response or a non-transient error")
     buildings=[];roads=[];areas=[];trees=[];tree_rows=[];poi=[]
     for element in raw.get("elements",[]):
         tags=element.get("tags",{})
