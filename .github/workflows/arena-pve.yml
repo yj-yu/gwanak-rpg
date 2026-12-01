@@ -1,0 +1,26 @@
+name: Arena PvE regression
+on:
+  pull_request:
+    paths:
+      - 'monster-arena.js'
+      - 'job-depth.js'
+      - 'tests/monsterarenanode.js'
+      - 'tests/jobdepthnode.js'
+      - 'tests/arena-practice-browser.js'
+      - '.github/workflows/arena-pve.yml'
+permissions:
+  contents: read
+jobs:
+  arena:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/monsterarenanode.js
+      - run: node tests/jobdepthnode.js
+      - run: npm install --no-save playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/run.js tests/arena-practice-browser.js
