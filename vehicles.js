@@ -13,20 +13,21 @@ const L=(k,e,...a)=>{let s=window.I18N&&I18N.L?I18N.L(k,e):k;if(a.length){let i=
 const num=n=>Math.round(n).toLocaleString();
 
 /* ───────── 카탈로그 ───────── */
-const ORDER=["rover","pcx","ray","sl63"];
+const ORDER=["rover","pcx","ray","sl63","roadster"];
 const rover={name:"관악 탐사 로봇 R-01",icon:"🤖",kind:"car",price:180000,rent:1500,code:7,len:2.8,wid:1.65,acc:9,brake:12,vFree:17,vRace:25,hill:.25,steer:.68,wb:1.65,upkeep:500,fuel:15,desc:"가상의 연구용 4륜 탑승 로봇. 언덕에 강하고 저렴하게 체험할 수 있어요.",seats:4,mass:1.48};
 const shop={
   rover,
   pcx:{price:320000,rent:3000,upkeep:1200,fuel:30,code:2},
   ray:{price:2000000,rent:15000,upkeep:4000,fuel:90,code:4},
-  sl63:{price:6500000,rent:39000,upkeep:9000,fuel:180,code:5}
+  sl63:{price:6500000,rent:39000,upkeep:9000,fuel:180,code:5},
+  roadster:{price:12000000,rent:90000,upkeep:18000,fuel:350,code:8}
 };
 const CAT=Object.fromEntries(Object.entries(FleetSpecs).map(([id,f])=>{
   const bike=f.kind==="moto";
   return [id,{...f,icon:bike?"🛵":id==="shuttle"?"🚌":"🚘",len:f.length,wid:f.width,
     wb:f.length*(bike?.66:.61),vFree:25,vRace:bike?30:id==="roadster"?50:42,
     acc:bike?9:id==="roadster"?15:id==="shuttle"?5:10,brake:bike?10:13,hill:.7,steer:bike?.56:.46,
-    code:bike?2:5,...shop[id],desc:id==="sl63"?"교수님의 2인승 소프트탑 로드스터":f.seats+"인승"}];
+    code:bike?2:5,...shop[id],desc:id==="roadster"?"비행 보조 팬과 냉가스 추진 노즐을 갖춘 2인승 전기 로드스터":id==="sl63"?"교수님의 2인승 소프트탑 로드스터":f.seats+"인승"}];
 }));
 CAT.rover=rover;
 const legacy={kei:"ray",sedan:"sl63",scooter:"pcx",classic:"pcx",sadalla:"pcx"};
@@ -904,6 +905,17 @@ function patrolContact(c,x,z,yaw,v){
   const other={key:c.id,c,x,z,yaw,vx,vz,mass:mass(c.model),h:(spec.len-spec.wid)*.5,r:spec.wid*.5};
   contacts.set(c.id,collide(other,touch.nx,touch.nz,closing));return true;
 }
+function flightFloor(x,z,yaw){
+  const ground=surfY(x,z);let altitude=0;
+  // Check the whole Roadster footprint, not just its centre: keep the chassis
+  // above roofs when a wingtip or bumper crosses a taller campus building.
+  for(const along of [-.49,0,.49])for(const side of [-.49,0,.49]){
+    const [px,pz]=localPoint(x,z,yaw,side*D.spec.wid,along*D.spec.len);
+    const building=G.buildingAt(px,pz);
+    if(building&&Number.isFinite(building.top))altitude=Math.max(altitude,building.top-ground+.12);
+  }
+  return altitude;
+}
 function blocksVehicle(x,z){
   const building=G.buildingAt(x,z);
   return building&&(!D.alt||!Number.isFinite(building.top)||surfY(x,z)+D.alt<=building.top);
@@ -918,11 +930,8 @@ function drive(rdt){const P=G.P,s=D.spec;
 
   const roadster=D.id==="roadster",boost=roadster&&!!KS.control;
   const lift=roadster&&!!KS[" "];
-  D.alt=roadster?clamp(D.alt+dt*(lift?8:-5),0,42):0;
-  if(roadster&&D.alt>0){
-    const roof=G.buildingAt(D.x,D.z)?.top;
-    if(Number.isFinite(roof))D.alt=Math.max(D.alt,roof+.12-surfY(D.x,D.z));
-  }
+  const flightFloorAlt=roadster&&D.alt>0?flightFloor(D.x,D.z,D.yaw):0;
+  D.alt=roadster?clamp(D.alt+dt*(lift?8:-5),flightFloorAlt,42):0;
   D.thrust=lift?1:D.alt>0?.33:0;D.boost=boost;
   if(roadster)FleetModels.thrust(D.mesh,D.thrust,boost,dt);
   if(D.id==="sl63"){
