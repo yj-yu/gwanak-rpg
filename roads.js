@@ -14,7 +14,7 @@
    - 젖은 노면: 비(__g.RAIN)가 오면 저절로 젖고 천천히 마름. Roads.setWet(0~1) 직접, setWet(null) 자동. 품질 '낮음'은 어둡게만, 그 밖엔 거칠기↓+Render.envMap 반사
    - 메시: 320m 칸별로 재질마다 병합(칸당 3개), 먼 칸 숨김. ?roads=0 끄기, ?roads=nograph 는 그림만(보행 그래프 그대로)
    API: window.Roads = { ready, stats, isRoad(x,z,majorOnly), isSidewalk(x,z), isCrosswalk(x,z), crossings(), roadAt(x,z),
-                         laneOffset(edge|{ax,az,bx,bz}, lane), offsetPath(pts,lane), lift(x,z), treeSpots(), setWet(k|null), wet() } */
+                         drivingRoute(ax,az,bx,bz), laneOffset(edge|{ax,az,bx,bz}, lane), offsetPath(pts,lane), lift(x,z), treeSpots(), setWet(k|null), wet() } */
 (function(){
 "use strict";
 const T=window.THREE;if(!T)return;
@@ -205,7 +205,7 @@ for(const c of CH)c.S.forEach((q,k)=>{
   if(!cell){cell=[];column.set(gz,cell);}
   cell.push([c,k]);
 });
-function nearestSample(x,z,maxD,filt){
+function nearestSample(x,z,maxD,filt,keepSegment){
   let c=null,k=0,bd=maxD*maxD;
   const gx=Math.floor(x/SGC),gz=Math.floor(z/SGC),radius=Math.ceil(maxD/SGC);
   for(let i=-radius;i<=radius;i++){
@@ -215,13 +215,15 @@ function nearestSample(x,z,maxD,filt){
       for(let n=0;n<cell.length;n++){
         const ref=cell[n],chain=ref[0],index=ref[1];
         if(filt&&!filt(chain,index))continue;
+        if(keepSegment&&!((index>0&&keepSegment(chain,index-1))||
+          (index<chain.S.length-1&&keepSegment(chain,index))))continue;
         const q=chain.S[index],d=(q.x-x)**2+(q.z-z)**2;
         if(d<bd){bd=d;c=chain;k=index;}
       }
     }
   }
   if(!c)return null;// 선분 위로 투영
-  const S=c.S;let bk=k,bt=0,bdd=1e18;for(let kk=k-1;kk<=k;kk++){if(kk<0||kk>=S.length-1)continue;const A=S[kk],B=S[kk+1],dx=B.x-A.x,dz=B.z-A.z,L=dx*dx+dz*dz||1e-9;let t=((x-A.x)*dx+(z-A.z)*dz)/L;t=Math.max(0,Math.min(1,t));const d=(A.x+dx*t-x)**2+(A.z+dz*t-z)**2;if(d<bdd){bdd=d;bk=kk;bt=t;}}
+  const S=c.S;let bk=k,bt=0,bdd=1e18;for(let kk=k-1;kk<=k;kk++){if(kk<0||kk>=S.length-1||keepSegment&&!keepSegment(c,kk))continue;const A=S[kk],B=S[kk+1],dx=B.x-A.x,dz=B.z-A.z,L=dx*dx+dz*dz||1e-9;let t=((x-A.x)*dx+(z-A.z)*dz)/L;t=Math.max(0,Math.min(1,t));const d=(A.x+dx*t-x)**2+(A.z+dz*t-z)**2;if(d<bdd){bdd=d;bk=kk;bt=t;}}
   const A=S[bk],B=S[Math.min(S.length-1,bk+1)];const s=A.s+(B.s-A.s)*bt;const px=A.x+(B.x-A.x)*bt,pz=A.z+(B.z-A.z)*bt;
   const side=Math.sign((x-px)*A.nx+(z-pz)*A.nz)||1;return {c,k:bk,s,d:Math.sqrt(bdd),side,a:A.a};}
 // 사슬 위 거리 s에서의 점, 법선, 속성
@@ -2415,9 +2417,143 @@ API.trafficCalming=()=>Array.from(bumps,([c,features])=>features.map(b=>({id:b.i
 API.crossings=()=>CW.map(o=>({x:o.x,z:o.z,dir:[o.tx,o.tz],width:o.w,length:o.h*2*Math.hypot(1,o.skew),src:o.src,site:o.site,signal:!!o.sig,id:o.id,markings:o.markings,tactile:o.tactile,banks:[across(o,-o.h),across(o,o.h)]}));
 API.roadAt=(x,z)=>{const n=nearestSample(x,z,20);if(!n||n.d>n.a.h+0.5)return null;const p=at(n.c,n.s),nl=Math.hypot(p.nx,p.nz)||1;return {half:n.a.h,lanes:n.a.lanes,oneway:n.a.one?n.a.ow:0,major:n.a.major,type:n.a.t,side:n.side,dist:n.d,nx:p.nx/nl,nz:p.nz/nl,tx:p.tx,tz:p.tz};};
 // 진행 방향(a→b) 기준 오른쪽 차로 가운데까지의 거리(m). lane=0 바깥(연석 쪽) 차로, 1 그 안쪽…
+function laneCentre(a,lane=0){
+  const edge=a.h-.3-a.parkingWidth;
+  if(a.frontage)return edge*.25;
+  const count=a.one?a.lanes:Math.max(1,Math.floor(a.lanes/2));
+  const width=(a.one?2*edge:edge-.2)/count;
+  return edge-width*(Math.min(lane,count-1)+.5);
+}
 API.laneOffset=(edge,lane)=>{let ax,az,bx,bz;if(Array.isArray(edge)){const A=G.NODES[edge[0]],Bn=G.NODES[edge[1]];if(!A||!Bn)return 0;ax=A[0];az=A[1];bx=Bn[0];bz=Bn[1];}else({ax,az,bx,bz}=edge);
-  const n=nearestSample((ax+bx)/2,(az+bz)/2,15);if(!n)return 0;const a=n.a;const edgeW=a.h-0.3-a.parkingWidth;if(a.frontage)return edgeW*0.25;lane=lane||0;
-  if(a.one){const lw=2*edgeW/a.lanes;return edgeW-lw*(Math.min(lane,a.lanes-1)+0.5);}const nd=Math.max(1,Math.floor(a.lanes/2)),lw=(edgeW-0.2)/nd;return edgeW-lw*(Math.min(lane,nd-1)+0.5);};
+  const n=nearestSample((ax+bx)/2,(az+bz)/2,15);return n?laneCentre(n.a,lane):0;};
+
+// Use the surveyed vertices that the renderer actually joins. Walking shortcuts,
+// crossing links and grade-separated roads never become drivable connections.
+function buildDrivingGraph(){
+  const nodes=[],adj=[],ids=new Map(),segments=[];
+  function node(q){
+    const k=key(q.x,q.z);
+    if(!ids.has(k)){ids.set(k,nodes.length);nodes.push([q.x,q.z]);adj.push([]);}
+    return ids.get(k);
+  }
+  // Test the centre and both sides of a small car against the same walls as
+  // the driving physics. Several mapped service roads stop underneath a facade.
+  function laneOffset(start,end,direction){
+    if(start.a.ow===-direction)return null;
+    const preferred=direction*laneCentre(start.a,1);
+    const len=end.s-start.s,n=Math.max(1,Math.ceil(len/1.5));
+    const dx=end.x-start.x,dz=end.z-start.z,l=Math.hypot(dx,dz)||1;
+    const sideX=-dz/l*.88,sideZ=dx/l*.88;
+    function clears(offset){
+      const ax=start.x+start.nx*offset,az=start.z+start.nz*offset;
+      const bx=end.x+end.nx*offset,bz=end.z+end.nz*offset;
+      for(let j=0;j<=n;j++){
+        const x=ax+(bx-ax)*j/n,z=az+(bz-az)*j/n;
+        if(G.buildingAt(x,z)||G.buildingAt(x+sideX,z+sideZ)||G.buildingAt(x-sideX,z-sideZ))return false;
+      }
+      return true;
+    }
+    if(clears(preferred))return preferred;
+    if(preferred&&clears(preferred*.5))return preferred*.5;
+    return preferred&&clears(0)?0:null;
+  }
+  for(const c of CH){
+    const lookup=segments[c.id]=[];
+    let i=0,u=node(c.S[0]);
+    for(let j=1;j<c.S.length;j++){
+      const end=c.S[j];
+      if(!end.v)continue;
+      const start=c.S[i],v=node(end),length=end.s-start.s;
+      const seg={c,u,v,s0:start.s,s1:end.s,fwd:laneOffset(start,end,1),rev:laneOffset(start,end,-1)};
+      for(let k=i;k<j;k++)lookup[k]=seg;
+      if(u!==v){
+        if(seg.fwd!==null)adj[u].push([v,length,true,undefined,seg]);
+        if(seg.rev!==null)adj[v].push([u,length,true,undefined,seg]);
+      }
+      i=j;u=v;
+    }
+  }
+  // A building can face a one-way stub whose entrance is outside the mapped
+  // network. Select the closest stopping street actually reachable from the car.
+  const seen=new Uint8Array(nodes.length);
+  let oldU,oldV;
+  function reachable(u,v){
+    if(oldU===u&&oldV===v)return seen;
+    oldU=u;oldV=v;seen.fill(0);
+    const queue=[];
+    for(const n of [u,v])if(n>=0){seen[n]=1;queue.push(n);}
+    for(let i=0;i<queue.length;i++)for(const e of adj[queue[i]]){
+      if(!seen[e[0]]){seen[e[0]]=1;queue.push(e[0]);}
+    }
+    return seen;
+  }
+  // The last two vertices project an individual request exactly onto its two
+  // streets. They are private to this synchronous search, never to pedestrian AI.
+  nodes.push([0,0],[0,0]);adj.push([],[]);
+  return {nodes,adj,segments,reachable};
+}
+let drivingGraph;
+API.drivingRoute=(ax,az,bx,bz)=>{
+  if(!API.ready||![ax,az,bx,bz].every(Number.isFinite))return null;
+  const {nodes,adj,segments,reachable}=drivingGraph??=buildDrivingGraph();
+  const available=(c,k)=>{const seg=segments[c.id][k];return seg.fwd!==null||seg.rev!==null;};
+  const start=nearestSample(ax,az,35,null,available);
+  if(!start)return null;
+  const first=segments[start.c.id][start.k],canGoBack=first.rev!==null||start.s===first.s0;
+  const canGoAhead=first.fwd!==null||start.s===first.s1;
+  const seen=reachable(canGoBack?first.u:-1,canGoAhead?first.v:-1);
+  const accessible=seg=>seg===first||seg.fwd!==null&&seen[seg.u]||seg.rev!==null&&seen[seg.v];
+  const connected=(c,k)=>accessible(segments[c.id][k]);
+  let end=nearestSample(bx,bz,16,null,available);
+  if(end&&end.d<=end.a.h+.5&&!G.buildingAt(bx,bz)){
+    if(!accessible(segments[end.c.id][end.k]))return null;
+  }else{
+    for(const radius of [20,60,150]){
+      end=nearestSample(bx,bz,radius,null,connected);
+      if(end)break;
+    }
+  }
+  if(!end)return null;
+  const last=segments[end.c.id][end.k],source=nodes.length-2,target=source+1;
+  const a=at(first.c,start.s),b=at(last.c,end.s);
+  nodes[source]=[a.x,a.z];nodes[target]=[b.x,b.z];
+  const edge=(u,v,d,seg)=>adj[u].push([v,d,true,undefined,seg]);
+  const exits=[];
+  function arrival(u,d){edge(u,target,d,last);exits.push(u);}
+  if(canGoAhead)edge(source,first.v,first.s1-start.s,first);
+  if(canGoBack)edge(source,first.u,start.s-first.s0,first);
+  if(last.fwd!==null||end.s===last.s0)arrival(last.u,end.s-last.s0);
+  if(last.rev!==null||end.s===last.s1)arrival(last.v,last.s1-end.s);
+  if(first===last&&(end.s>=start.s&&first.fwd!==null||end.s<=start.s&&first.rev!==null))edge(source,target,Math.abs(end.s-start.s),first);
+  try{
+    const path=G.astar(source,target,true,nodes,adj);
+    if(!path)return null;
+    const points=[];let distance=0;
+    function add(x,z){
+      const prev=points[points.length-1],d=prev?Math.hypot(prev[0]-x,prev[1]-z):0;
+      if(prev&&d<.01)return;
+      distance+=d;points.push([x,z]);
+    }
+    for(let i=1;i<path.length;i++){
+      const u=path[i-1],v=path[i],e=adj[u].find(e=>e[0]===v);
+      const seg=e[4],s0=u===source?start.s:u===seg.u?seg.s0:seg.s1;
+      const s1=v===target?end.s:v===seg.v?seg.s1:seg.s0;
+      if(Math.abs(s1-s0)<.001)continue;
+      const offset=s1>s0?seg.fwd:seg.rev;
+      for(const s of [s0,s1]){
+        const p=at(seg.c,s);
+        add(p.x+offset*p.nx,p.z+offset*p.nz);
+      }
+    }
+    if(!points.length)add(b.x,b.z);
+    if(points.length===1)points.push(points[0].slice());
+    const approach=points[points.length-1];
+    return {points,distance,approach,walkDistance:Math.hypot(bx-approach[0],bz-approach[1])};
+  }finally{
+    adj[source].length=0;
+    for(const u of exits)adj[u].pop();
+  }
+};
 API.offsetPath=(pts,lane)=>{if(!pts||pts.length<2)return pts;const out=[];for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
   const o=API.laneOffset({ax:a[0],az:a[1],bx:b[0],bz:b[1]},lane);out.push([pts[i][0]-dz*o,pts[i][1]+dx*o].concat(pts[i].slice(2)));}return out;};
 function entranceFloor(x,z){

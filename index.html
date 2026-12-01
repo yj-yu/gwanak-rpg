@@ -739,18 +739,18 @@ function nearestNode(x,z){let bi=-1,bd=1e9;for(let r=0;r<6&&bi<0;r++){const gx=M
 // Searches run synchronously. Reuse the workspace, but read the live graph for every route.
 let routeCost=new Float64Array(0),routeParent=new Int32Array(0),routeClosed=new Uint8Array(0);
 const heapNodes=[],heapScores=[];
-function astar(s,t,carOnly){
-  if(!NODES[s]||!NODES[t])return null;
+function astar(s,t,carOnly,nodes=NODES,adj=ADJ){
+  if(!nodes[s]||!nodes[t])return null;
   if(s===t)return [s];
-  if(routeCost.length<NODES.length){
-    routeCost=new Float64Array(NODES.length);
-    routeParent=new Int32Array(NODES.length);
-    routeClosed=new Uint8Array(NODES.length);
+  if(routeCost.length<nodes.length){
+    routeCost=new Float64Array(nodes.length);
+    routeParent=new Int32Array(nodes.length);
+    routeClosed=new Uint8Array(nodes.length);
   }
   routeCost.fill(Infinity);
   routeClosed.fill(0);
   routeCost[s]=0;
-  const target=NODES[t];
+  const target=nodes[t];
   let size=1;
   heapNodes[0]=s;
   heapScores[0]=0;
@@ -768,14 +768,14 @@ function astar(s,t,carOnly){
     heapNodes[i]=lastNode;heapScores[i]=lastScore;
     if(routeClosed[u])continue;
     routeClosed[u]=1;
-    const edges=ADJ[u],base=routeCost[u];
+    const edges=adj[u],base=routeCost[u];
     for(let j=0;j<edges.length;j++){
       const edge=edges[j],v=edge[0];
       if(carOnly&&!edge[2])continue;
       const cost=base+(carOnly||edge[3]===undefined?edge[1]:edge[3]);
       if(!(cost<routeCost[v]))continue;
       routeCost[v]=cost;routeParent[v]=u;
-      const node=NODES[v],score=cost+Math.hypot(node[0]-target[0],node[1]-target[1]);
+      const node=nodes[v],score=cost+Math.hypot(node[0]-target[0],node[1]-target[1]);
       let slot=size++;
       while(slot){
         const parent=(slot-1)>>1;
@@ -1327,6 +1327,8 @@ function flushSide(){if(!sideDirty)return;sideDirty=false;const h=hourOf();const
 }
 const _hudPrev={};let _whereX=1e9,_whereZ=1e9,_whereStr="";
 function setTxt(id,v){const s=String(v);if(_hudPrev[id]===s)return;_hudPrev[id]=s;const el=$(id);if(el)el.textContent=s;}
+const drivingKeysHint=' <span class="keys"><kbd>W/S</kbd> '+I18N.L("가속, 후진","Accelerate / reverse")
+  +' <kbd>A/D</kbd> '+I18N.L("조향","Steer")+' <kbd>Space</kbd> '+I18N.L("제동","Brake")+'</span>';
 function flushHud(){
   setTxt("clock",fmt(tmin));const d=dayIdx();setTxt("day",dateOf(d));
   const stR=Math.round(P.st),stM=STMAX();setTxt("stv",stR);
@@ -1354,7 +1356,7 @@ function flushHud(){
   const he=$("hint"),vehicleAction=!SM.on&&!P.inside&&!P.riding&&$("card").hidden&&window.Vehicles?.actionLabel?.()||"";
   if(vehicleAction){
     hint="<kbd>E</kbd> "+esc(vehicleAction);
-    if(window.Vehicles.driving())hint+=' <span class="keys"><kbd>W/S</kbd> '+I18N.L("가속, 후진","Accelerate / reverse")+' <kbd>A/D</kbd> '+I18N.L("조향","Steer")+' <kbd>Space</kbd> '+I18N.L("제동","Brake")+'</span>';
+    if(window.Vehicles.driving())hint+=drivingKeysHint;
   }
   if(he.dataset.vehicleAction!==vehicleAction)he.dataset.vehicleAction=vehicleAction;
   const showH=!!(hint&&($("card").hidden||P.inside)&&!(P.inside&&!$("card").hidden));

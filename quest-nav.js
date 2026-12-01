@@ -79,7 +79,14 @@ let G=null;const providers=[];const listeners={};
 const emit=(ev,...a)=>{for(const f of listeners[ev]||[])try{f(...a);}catch(e){console.warn("QuestNav",ev,e);}};
 let items=[],byId=new Map(),lastList=0;
 let trackedId=null,lastTrackT=0,lastTitle="";const arrived=new Set(),arriveShown=new Set(),alerted=new Set(),customs=new Map();
-let auto=null,path=null,lastPathT=0,busPlan=null,busT=0;
+let auto=null,path=null,lastAttempt=null,busPlan=null,busT=0;
+const driving=()=>!!window.Vehicles?.driving();
+const inTaxi=()=>!!window.Taxi?.riding();
+const L=window.I18N?.L||((ko)=>ko);
+const noRoad=L("연결된 차도를 찾을 수 없어요","No connected road route");
+const roadArrival=L("차도 도착, 하차 후 목적지까지 도보","Road approach reached, continue on foot");
+const roadRoute=L("차도 경로 {s}","Driving route {s}");
+const roadDirections=L("차량 길안내","Driving directions");
 const sfx=n=>{try{window.__audio&&__audio.play&&__audio.play(n);}catch(_){}};
 const toastT=new Map();const toast=(m,gap)=>{const now=performance.now(),k=String(m);if(now-(toastT.get(k)||-1e9)<(gap||4000))return;toastT.set(k,now);if(toastT.size>60)for(const [x,t] of toastT)if(now-t>120000)toastT.delete(x);try{G.toast(m);}catch(_){}}; // 같은 알림은 일정 시간 안에 한 번만(BUG-020)
 const isB=o=>!!(o&&Array.isArray(o.p)&&o.c&&o.door!=null);
@@ -158,14 +165,25 @@ function track(id,quiet){refresh(true);if(id&&!byId.has(id)){id=null;}
   if(!id){const r=recommend()[0];id=r?r.item.id:null;}
   if(id===trackedId)return current();
   if(auto&&auto.id!==id)stop(true);
+  lastAttempt=null;
   trackedId=id;lastTrackT=performance.now();S.track=id;save();path=null;busPlan=null;busT=0;
   const it=current();if(it&&!quiet){sfx("click");}emit("track",it);renderTracker(true);return it;}
 let holdUntil=0;
-function untrack(){stop(true);trackedId=null;holdUntil=performance.now()+90000;S.track=null;save();path=null;renderTracker(true);emit("track",null);}
+function untrack(){stop(true);trackedId=null;holdUntil=performance.now()+90000;S.track=null;save();path=null;lastAttempt=null;renderTracker(true);emit("track",null);}
 function trackPoint(x,z,title,o){o=o||{};const id="pt:"+Math.round(x)+","+Math.round(z);customs.set(id,{id,title:title||"지도 표시",sub:o.sub||"직접 찍은 목표",kind:o.kind||"side",x,z,b:isB(o.inside)?o.inside:undefined,inside:!!o.inside,priority:o.priority||200,r:o.r||10});refresh(true);track(id);return id;}
 
 /* ───────── 경로 ───────── */
-function goalOf(it){return [it.gx,it.gz];}
+// Keep the building/entrance as the objective. Only the visual destination moves to the road.
+function displayTarget(it){
+  if(!it||inTaxi())return null;
+  if(!driving())return it;
+  if(path?.id!==it.id||path.mode!=="drive")return null;
+  if(path.objective!==it){
+    const [x,z]=path.approach,y=window.Roads.vehH(x,z);
+    path.objective=it;path.display={...it,x,z,gx:x,gz:z,gy:y,top:y+4,b:null};
+  }
+  return path.display;
+}
 // 보행 그래프 길이 건물을 가로지르면(OSM 통로 등) 플레이어가 벽에 막히므로, 막힌 구간은 건물 바깥 사각형을 돌아가게 고친다
 function aroundRect(E,X,r){const C=[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]];
   const proj=p=>{let best=null;for(let i=0;i<4;i++){const a=C[i],b=C[(i+1)%4],dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz||1e-6,t=clamp(((p[0]-a[0])*dx+(p[1]-a[1])*dz)/L,0,1),q=[a[0]+dx*t,a[1]+dz*t],d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(!best||d<best.d)best={i,q,d};}return best;};
@@ -188,25 +206,45 @@ function route(gx,gz,tb){const P=G.P;let pts=[[P.x,P.z]];
   if(Math.hypot(gx-P.x,gz-P.z)>30){let nodes=null;try{nodes=G.astar(G.nearestNode(P.x,P.z),G.nearestNode(gx,gz));}catch(_){}
     if(nodes)for(const i of nodes){const n=G.NODES[i];const l=pts[pts.length-1];if(Math.hypot(n[0]-l[0],n[1]-l[1])>0.5)pts.push([n[0],n[1]]);}}
   pts.push([gx,gz]);pts=trimBack(pts);pts=repair(pts,tb);
-  const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));return {pts,cum};}
+  return pts;}
 /* 가장 가까운 길목이 내 뒤(또는 목표 너머)에 있으면 거기까지 갔다가 되돌아오는 꺾임이 생긴다(건의: "자동 이동하면 가끔 돌아가요").
    내가(목표가) 다음 길 구간 위 12m 안에 이미 있으면 그 길목을 건너뛴다 */
 function onSeg(p,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz;if(L<1)return false;const t=((p[0]-a[0])*dx+(p[1]-a[1])*dz)/L;if(t<=0.02||t>=0.98)return false;return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dz*t)<12;}
 function trimBack(pts){for(let k=0;k<3&&pts.length>=3&&onSeg(pts[0],pts[1],pts[2]);k++)pts.splice(1,1);
   for(let k=0;k<3&&pts.length>=3;k++){const n=pts.length;if(!onSeg(pts[n-1],pts[n-3],pts[n-2]))break;pts.splice(n-2,1);}return pts;}
-function computePath(it){const [gx,gz]=goalOf(it);const r=route(gx,gz,it.b);
-  path={id:it.id,pts:r.pts,cum:r.cum,total:r.cum[r.cum.length-1],i:0,along:0,off:0,left:r.cum[r.cum.length-1],gx,gz,t:performance.now()};lastPathT=performance.now();return path;}
-function progress(){if(!path)return;const P=G.P,pts=path.pts;let best=1e9,bi=path.i,bt=0;
+function computePath(it,mode=driving()?"drive":"walk"){
+  const {gx,gz}=it,P=G.P;
+  lastAttempt={id:it.id,mode,gx,gz,x:P.x,z:P.z,ready:!!window.Roads?.ready,time:performance.now()};
+  let pts,approach=null;
+  if(mode==="drive"){
+    const road=window.Roads?.drivingRoute?.(P.x,P.z,gx,gz);
+    if(!road?.points?.length){path=null;return null;}
+    pts=road.points;approach=road.approach;
+  }else pts=route(gx,gz,it.b);
+  const cum=[0];
+  for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  const total=cum[cum.length-1];
+  path={id:it.id,mode,approach,pts,cum,total,i:0,along:0,off:0,left:total};
+  return path;
+}
+function progress(){if(!path)return;const P=G.P,pts=path.pts;
+  if(pts.length===1){path.left=path.off=Math.hypot(P.x-pts[0][0],P.z-pts[0][1]);return;}
+  let best=Infinity,bi=path.i,bt=0;
   for(let i=Math.max(0,path.i-3);i<Math.min(pts.length-1,path.i+40);i++){const a=pts[i],b=pts[i+1],dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz||1e-6;const t=clamp(((P.x-a[0])*dx+(P.z-a[1])*dz)/L,0,1);const d=Math.hypot(P.x-a[0]-dx*t,P.z-a[1]-dz*t);if(d<best){best=d;bi=i;bt=t;}}
   path.i=bi;path.off=best;path.along=path.cum[bi]+bt*(path.cum[bi+1]-path.cum[bi]||0);path.left=Math.max(0,path.total-path.along)+best;}
-function ensurePath(it){if(!it||it.noArrive){path=null;return null;}const P=G.P;const now=performance.now();
-  if(P.riding){if(path)progress();return path;}
-  const [gx,gz]=goalOf(it);
-  const stale=!path||path.id!==it.id||Math.hypot(path.gx-gx,path.gz-gz)>(it.moving?10:3);
-  if(stale&&now-lastPathT>300)computePath(it);
-  if(!path)return null;progress();
-  if(path.off>16&&now-lastPathT>700)computePath(it),progress();
-  return path;}
+function ensurePath(it){
+  if(!it||it.noArrive||G.P.riding||inTaxi()){path=null;lastAttempt=null;return null;}
+  const mode=driving()?"drive":"walk",now=performance.now(),last=lastAttempt;
+  const changed=!last||last.mode!==mode||last.id!==it.id||
+    Math.hypot(last.gx-it.gx,last.gz-it.gz)>(it.moving?10:3);
+  const retry=!path&&last&&(last.ready!==!!window.Roads?.ready||
+    (now-last.time>750&&Math.hypot(G.P.x-last.x,G.P.z-last.z)>5));
+  if(changed||retry)computePath(it,mode);
+  if(!path)return null;
+  progress();
+  if(path.off>(mode==="drive"?8:16)&&now-lastAttempt.time>700){computePath(it,mode);progress();}
+  return path;
+}
 function pointAt(d){const p=path,pts=p.pts;d=clamp(d,0,p.total);let i=Math.max(0,Math.min(p.i,pts.length-2));while(i>0&&p.cum[i]>d)i--;while(i<pts.length-2&&p.cum[i+1]<d)i++;
   const a=pts[i],b=pts[i+1],L=(p.cum[i+1]-p.cum[i])||1e-6,t=clamp((d-p.cum[i])/L,0,1);return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,b[0]-a[0],b[1]-a[1]];}
 const pathLeft=it=>path&&it&&path.id===it.id?path.left:it?it.d*1.3:0;
@@ -236,13 +274,15 @@ function busWait(pl){try{const SH=window.Shuttle;if(pl.ext&&SH&&SH.nextBus){cons
 /* ───────── 자동 이동 ───────── */
 const userInput=()=>{const k=G.keys||{};return !!(k.w||k.a||k.s||k.d||k.arrowup||k.arrowdown||k.arrowleft||k.arrowright||(G.joy&&G.joy.on));};
 function walk(x,z,b){const P=G.P;let pts;const it=byId.get(auto.id);
-  if(it&&Math.abs(x-it.gx)<0.01&&Math.abs(z-it.gz)<0.01){computePath(it);progress();pts=path.pts.slice(1);}else pts=route(x,z,b).pts.slice(1);
+  if(it&&Math.abs(x-it.gx)<0.01&&Math.abs(z-it.gz)<0.01){computePath(it);progress();pts=path.pts.slice(1);}else pts=route(x,z,b).slice(1);
   P.mtB=b||null;P.route=pts.map(q=>[q[0],q[1]]);P.mt=P.route.shift()||null;
   auto.route=P.route;auto.lastWalk=performance.now();auto.chk=performance.now();auto.chkLeft=1e9;setRun(true);}
 function setRun(on){if(!G.keys)return;if(on&&S.run){G.keys.shift=true;auto&&(auto.shift=true);}else if(auto&&auto.shift){G.keys.shift=false;auto.shift=false;}}
 function autoTo(id,opt){opt=opt||{};if(!G)return false;refresh(true);if(id)track(id,true);let it=current();if(!it){track(null,true);it=current();}
   if(!it){toast("갈 목표가 없어요. 사람들에게 말을 걸어 부탁을 받아 보세요");return false;}
   const P=G.P;if(G.SM&&G.SM.on){toast("부수기 모드에서는 자동 이동을 쓸 수 없어요");return false;}
+  if(driving()){if(auto)stop(true);ensurePath(it);renderTracker(true);return !!path;}
+  if(inTaxi())return false;
   if(P.inside===it.b&&it.b){toast("이미 도착했어요: "+it.title);return false;}
   if(it.noArrive){toast("찾는 사람이 지금 근처에 없어요: "+it.title);return false;}
   if(P.riding){toast("셔틀에서 내린 뒤 자동 이동할게요");auto={id:it.id,leg:"waitAlight",tries:0};renderTracker(true);return true;}
@@ -256,15 +296,16 @@ function autoTo(id,opt){opt=opt||{};if(!G)return false;refresh(true);if(id)track
 function stop(quiet,why){if(!auto)return;setRun(false);const a=auto;auto=null;const P=G.P;
   if(quiet!=="keep"&&P.route===a.route){P.mt=null;P.route=[];}
   if(!quiet){toast(why||"자동 이동을 멈췄어요");sfx("close");}if(quiet!=="keep")emit("cancel",a.id,why||"");renderTracker(true);}
-function arrivedAt(it){const P=G.P;if(it.noArrive)return false;if(it.b){if(P.inside===it.b)return true;if(G.facing===it.b)return true;if(Math.hypot(P.x-it.gx,P.z-it.gz)<it.r)return true;return false;}
+function arrivedAt(it){const P=G.P;if(it.noArrive||driving()||inTaxi())return false;if(it.b){if(P.inside===it.b)return true;if(G.facing===it.b)return true;if(Math.hypot(P.x-it.gx,P.z-it.gz)<it.r)return true;return false;}
   return Math.hypot(P.x-it.x,P.z-it.z)<it.r;}
 function onArrive(it,byAuto){if(arrived.has(it.id))return;arrived.add(it.id);sfx("good");
   const msg=it.b&&it.inside&&G.P.inside!==it.b?`📍 도착: ${it.title} · E로 ${it.b.label||"건물"} 들어가기`:`📍 도착: ${it.title}`;if(!arriveShown.has(it.title)){arriveShown.add(it.title);if(arriveShown.size>200)arriveShown.delete(arriveShown.values().next().value);toast(msg,60000);}emit("arrive",it); // 도착 알림은 목표(제목)당 한 번(BUG-020)
-  if(it.b&&it.inside&&S.autoEnter&&byAuto&&!G.P.inside){setTimeout(()=>{try{if(!G.P.inside&&!G.P.riding)G.enterBuilding(it.b);}catch(_){}},400);}
+  if(it.b&&it.inside&&S.autoEnter&&byAuto&&!G.P.inside){setTimeout(()=>{try{if(!G.P.inside&&!G.P.riding&&!driving()&&!inTaxi())G.enterBuilding(it.b);}catch(_){}},400);}
   if(it.id.startsWith("pt:")){customs.delete(it.id);}
   if(it.id.startsWith("wp:")){const i=wps.findIndex(w=>w.id===it.id);if(i>=0)wps.splice(i,1);refresh(true);
-    if(wps.length){const nx=wps[0],m=wpMode;track(nx.id,true);toast(`📍 다음 웨이포인트: ${nx.name}`);if(byAuto||m==="taxi"||m==="bus")setTimeout(()=>go(nx.id,m==="tp"?"walk":(m||"auto")),700);}}}
+    if(wps.length){const nx=wps[0],m=wpMode;track(nx.id,true);toast(`📍 다음 웨이포인트: ${nx.name}`);if(!driving()&&(byAuto||m==="taxi"||m==="bus"))setTimeout(()=>go(nx.id,m==="tp"?"walk":(m||"auto")),700);}}}
 function autoStep(){if(!auto)return;const P=G.P;const it=byId.get(auto.id);
+  if(driving()||inTaxi()){stop(true);return;}
   if(!it){stop("keep");return;}
   if(userInput()){stop(false,"방향키 입력으로 자동 이동을 멈췄어요");return;}
   if(G.SM&&G.SM.on){stop(true);return;}
@@ -316,14 +357,14 @@ function build3D(){const sc=G.scene;
   const ring=new THREE.Mesh(new THREE.RingGeometry(2.6,3.4,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.8,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,fog:false,toneMapped:false}));ring.geometry.attributes.position.setUsage(THREE.DynamicDrawUsage);ring.frustumCulled=false;
   marker.add(beam,gem,ring);marker.userData={beam,gem,ring};sc.add(marker);window.Labels&&Labels.register("marker",marker);}
 window.addEventListener("gwanak:galleryview",()=>draw3D(performance.now(),true));
-function draw3D(now,force=false){if(!trail||(!force&&now-lastDraw<50))return;lastDraw=now;const P=G.P,it=current();
+function draw3D(now,force=false){if(!trail||(!force&&now-lastDraw<50))return;lastDraw=now;const P=G.P,it=displayTarget(current());
   const hide=!it||(G.SM&&G.SM.on)||!!window.FieldLink?.view;
   // 바닥 화살표 (앞 110m만)
   let n=0;
   if(!hide&&S.trail&&path&&!P.inside&&!P.riding&&path.left>6){const col=trailColor.set(it.col);const SP=3.6,LEN=110,phase=(now/1000*4.5)%SP;const d0=path.along;
     for(let k=0;n<TR_N;k++){const d=d0+2.5+k*SP+phase;if(d>d0+LEN||d>path.total-2)break;const [x,z,dx,dz]=pointAt(d);
       const f=Math.min(1,(d-d0-1.5)/4)*Math.min(1,(d0+LEN-d)/30)*Math.min(1,(path.total-d)/6);
-      const floor=G.standingHeight, y=floor(x,z), size=1.15;
+      const floor=path.mode==="drive"?window.Roads.vehH:G.standingHeight, y=floor(x,z), size=1.15;
       const length=Math.hypot(dx,dz)||1, fx=dx/length, fz=dz/length;
       const across=(floor(x+fz,z-fx)-floor(x-fz,z+fx))/2;
       const along=(floor(x+fx,z+fz)-floor(x-fx,z-fz))/2;
@@ -340,13 +381,14 @@ function draw3D(now,force=false){if(!trail||(!force&&now-lastDraw<50))return;las
     u.beam.visible=!near;u.beam.scale.set(clamp(d/120,1,5),1,clamp(d/120,1,5));const pul=(now/1100)%1;const baseR=it.b?Math.min(3.5,1+Math.max(it.b.bb[2]-it.b.bb[0],it.b.bb[3]-it.b.bb[1])/14):1;const radius=baseR*(1+pul*0.6);
     u.ring.material.opacity=0.85*(1-pul);
     u.ring.scale.set(radius,1,radius);
-    const rKey=`${it.gx.toFixed(1)},${it.gz.toFixed(1)},${baseR.toFixed(2)}`;
+    const rKey=`${path?.mode},${it.gx.toFixed(1)},${it.gz.toFixed(1)},${baseR.toFixed(2)}`;
     if(u.ringKey!==rKey){u.ringKey=rKey;
-      const y=G.standingHeight(it.gx,it.gz);u.ringY=y;
+      const floor=path?.mode==="drive"?window.Roads.vehH:G.standingHeight;
+      const y=floor(it.gx,it.gz);u.ringY=y;
       const vertices=u.ring.geometry.attributes.position;
       for(let i=0;i<vertices.count;i++){
         const x=it.gx+baseR*1.3*vertices.getX(i),z=it.gz+baseR*1.3*vertices.getZ(i);
-        vertices.setY(i,G.standingHeight(x,z)-y+0.14);
+        vertices.setY(i,floor(x,z)-y+0.14);
       }
       vertices.needsUpdate=true;
     }
@@ -434,7 +476,7 @@ function buildDOM(){const st=document.createElement("style");st.id="qn-css";st.t
     if(go&&row){e.stopPropagation();const id=row.dataset.id;if(auto&&auto.id===id)stop();else autoTo(id);return;}
     if(row){track(row.dataset.id);if(T.classList.contains("fold")&&row.classList.contains("on")){S.fold=false;save();applyFold();}return;}
     const md=e.target.closest("[data-mode]");if(md){go(md.dataset.id,md.dataset.mode);return;}const bb=e.target.closest("[data-bus]");if(bb){autoTo(trackedId,{bus:true});return;}
-    const en=e.target.closest("[data-enter]");if(en){const it=current();if(it&&it.b){try{G.enterBuilding(it.b);}catch(_){}}return;}});
+    const en=e.target.closest("[data-enter]");if(en){const it=current();if(it&&it.b&&!driving()&&!inTaxi()){try{G.enterBuilding(it.b);}catch(_){}}return;}});
   pin=document.createElement("div");pin.id="qn-pin";pin.setAttribute("aria-hidden","true");pin.innerHTML=`<div class="pa"></div><div class="pt"></div><div class="pd"></div>`;pin.hidden=true;document.body.appendChild(pin);
   autoEl=document.createElement("div");autoEl.id="qn-auto";autoEl.className="panel";autoEl.hidden=true;autoEl.innerHTML=`<span class="dot"></span><span class="at">자동 이동 중</span><button type="button">멈춤</button>`;autoEl.querySelector("button").onclick=()=>stop();document.body.appendChild(autoEl);
   applyFold();renderSettings();}
@@ -453,22 +495,27 @@ function rowMeta(it){const left=pathLeft(it);const sp=walkPerMinute();const min=
   if(it.startsIn!=null){extra=it.startsIn>0?` · <span class="${it.startsIn<=10?"urg":""}">시작까지 ${it.startsIn}분</span>`:` · <span class="urg">진행 중</span>`;if(it.startsIn>0&&min>it.startsIn)extra+=` <span class="urg">늦어요!</span>`;}
   else if(it.until){const s=Math.max(0,Math.round((it.until-Date.now())/1000));extra=` · <span class="urg">⏳ ${s>=60?Math.floor(s/60)+"분 "+String(s%60).padStart(2,"0")+"초":s+"초"}</span>`;}
   if(it.noArrive)return "찾는 사람이 지금 근처에 없어요"+extra; // 내 위치로 대신 채운 좌표라 거리·도착을 보이지 않는다(BUG-020)
+  if(driving()&&it.id===trackedId){
+    if(!path||path.mode!=="drive"||path.id!==it.id)return noRoad;
+    if(path.left<9)return roadArrival;
+    return roadRoute.replace("{s}",distTxt(path.left));
+  }
   if(arrivedAt(it))return `도착!${it.b&&it.inside&&G.P.inside!==it.b?" · E로 들어가기":""}`+extra;
   return `${it===current()&&path&&path.id===it.id?"":"약 "}${distTxt(left)} · ${S.run?"뛰어서":"걸어서"} ${min}분`+extra;}
 function renderTracker(force){if(!T||!G)return;const L=refresh();const cur=current();
   const rec=recommend();const others=rec.filter(r=>!cur||r.item.id!==cur.id).slice(0,cur?2:3);
-  const key=(cur?cur.id+"|"+cur.title:"-")+"#"+others.map(r=>r.item.id+r.item.title+r.why).join("|")+"#"+(auto?auto.id+auto.leg:"")+"#"+L.length+(canTp()?"T":"");
+  const key=(driving()?"drive:":"walk:")+(cur?cur.id+"|"+cur.title:"-")+"#"+others.map(r=>r.item.id+r.item.title+r.why).join("|")+"#"+(auto?auto.id+auto.leg:"")+"#"+L.length+(canTp()?"T":"");
   if(force||key!==rowsKey){rowsKey=key;const body=T.querySelector(".qbody");
-    const row=(it,on,why)=>`<div class="qr${on?" on":""}" data-id="${esc(it.id)}" style="--qc:${it.col}" title="${on?"추적 중":"눌러서 추적"}"><span class="ic">${esc(it.icon)}</span><div class="tx"><div class="t">${why?`<span class="qtag">${esc(why)}</span>`:""}${esc(it.title)}</div>${it.sub?`<div class="s">${esc(it.sub)}</div>`:""}<div class="m"></div></div>${canTp()?`<button type="button" class="tp" title="총장 순간이동">✨</button>`:""}<button type="button" class="go${auto&&auto.id===it.id?" on":""}" title="${auto&&auto.id===it.id?"자동 이동 멈춤":"여기로 자동 이동"}">${auto&&auto.id===it.id?"■":"▶"}</button></div>`;
+    const row=(it,on,why)=>`<div class="qr${on?" on":""}" data-id="${esc(it.id)}" style="--qc:${it.col}" title="${on?"추적 중":"눌러서 추적"}"><span class="ic">${esc(it.icon)}</span><div class="tx"><div class="t">${why?`<span class="qtag">${esc(why)}</span>`:""}${esc(it.title)}</div>${it.sub?`<div class="s">${esc(it.sub)}</div>`:""}<div class="m"></div></div>${canTp()?`<button type="button" class="tp" title="총장 순간이동">✨</button>`:""}<button type="button" class="go${auto&&auto.id===it.id?" on":""}" title="${driving()?roadDirections:auto&&auto.id===it.id?"자동 이동 멈춤":"여기로 자동 이동"}">${auto&&auto.id===it.id?"■":"▶"}</button></div>`;
     let h="";if(cur)h+=row(cur,true,"");else if(!L.length)h+=`<div class="qempty">지금은 목표가 없어요. 사람들에게 말을 걸거나 지도(M)에서 가고 싶은 곳을 골라 보세요.</div>`;
     if(others.length)h+=`<div class="qsec">${cur?"다음 후보":"추천 목표, 눌러서 추적"}</div><div class="qrec">${others.map(r=>row(r.item,false,r.why)).join("")}</div>`;
     body.innerHTML=h;}
   // 거리, 시간 줄은 매번
   for(const el of T.querySelectorAll(".qr")){const it=byId.get(el.dataset.id);if(!it)continue;const m=el.querySelector(".m");const v=rowMeta(it);if(m.innerHTML!==v)m.innerHTML=v;}
-  const qa=T.querySelector(".qa");qa.classList.toggle("on",!!auto);qa.innerHTML=auto?"■ 멈춤":`▶ 자동 <span class="qk">G</span>`;
+  const qa=T.querySelector(".qa");qa.classList.toggle("on",!!auto);qa.innerHTML=driving()?roadDirections:auto?"■ 멈춤":`▶ 자동 <span class="qk">G</span>`;
   // 셔틀 제안 / 입장 안내
   const X=T.querySelector(".qx");let xh="";const P=G.P;
-  if(cur&&!auto&&!P.riding&&!P.inside&&!arrivedAt(cur)){const m=modesFor(cur);
+  if(cur&&!auto&&!driving()&&!inTaxi()&&!P.riding&&!P.inside&&!arrivedAt(cur)){const m=modesFor(cur);
     if(m&&(m.bus||m.taxi||m.tp||m.walk>=3)){xh=modeBar(cur,false);
       if(m.bus){const bp=m.bus;xh+=`<div class="qbus">🚌 <b>셔틀 타면 ${bp.total}분</b> / 걸으면 ${m.walk}분${m.free==="bus"?", <b style=\"color:#8fe3b0\">셔틀이 빨라요</b>":""}<br>${esc(bp.A.name)} 정류장 ${distTxt(bp.dA)}, 다음 셔틀 약 ${bp.eta}분 → ${esc(bp.B.name)} 하차${m.free==="bus"&&S.bus?`<br><span class="note">자동 이동(▶, G)은 셔틀로 가요</span>`:""}</div>`;}}}
   if(auto&&auto.plan&&(auto.leg==="toStop"||auto.leg==="wait"||auto.leg==="bus")){const pl=auto.plan;const eta=busWait(pl);
@@ -487,7 +534,7 @@ function freeRect(){const now=performance.now();if(frC&&now-frT<500)return frC;f
   const hud=$("hud");if(vis(hud)){const q=hud.getBoundingClientRect();if(q.width<W/2)l=Math.max(l,q.right);else t=Math.max(t,q.bottom);}
   for(const e of [$("side"),T]){if(!vis(e))continue;const q=e.getBoundingClientRect();if(!q.width)continue;if(q.width<W/2&&q.left>W/2)r=Math.min(r,q.left);else if(q.top>H/2)b=Math.min(b,q.top);else if(q.width<W/2)t=Math.max(t,Math.min(q.bottom,H/2));}
   if(r-l<200){l=0;r=W;}if(b-t<200){t=0;b=H;}frC=[l,t,r,b];return frC;}
-function drawPin(){const it=current();const P=G.P;
+function drawPin(){const it=displayTarget(current());const P=G.P;
   if(!it||it.noArrive||!S.edge||(G.SM&&G.SM.on)||(it.b&&P.inside===it.b)||!$("card").hidden&&P.inside){pin.hidden=true;return;}
   const cam=G.camera;tmpV.set(it.x,it.top+3.2,it.z).project(cam);const W=innerWidth,H=innerHeight;
   let sx=(tmpV.x+1)/2*W,sy=(1-tmpV.y)/2*H;const behind=tmpV.z>1;const m=46;
@@ -500,15 +547,19 @@ function drawPin(){const it=current();const P=G.P;
     const a=Math.atan2(dy,dx);sx=cx+Math.cos(a)*rx;sy=cy+Math.sin(a)*ry;
     pin.querySelector(".pa").style.transform=`rotate(${Math.atan2(dy,dx)+Math.PI/2}rad)`;}
   pin.style.left=sx.toFixed(1)+"px";pin.style.top=sy.toFixed(1)+"px";}
+function mapPath(P){
+  const start=path.mode==="drive"&&path.pts.length>1?pointAt(path.along):[P.x,P.z];
+  return [start,...path.pts.slice(path.i+1)];
+}
 // 미니맵 위 경로선 (미니맵은 북쪽 위, 캔버스 1px ≈ 2.2m, 가운데가 나)
-function drawMini(){const mini=$("mini");const it=current();
+function drawMini(){const mini=$("mini");const it=displayTarget(current());
   if(!mini||!S.mini||!it||getComputedStyle(mini).display==="none"||document.body.classList.contains("ui-clean")){if(miniOv)miniOv.style.display="none";return;}
   if(!miniOv){miniOv=document.createElement("canvas");miniOv.id="qn-miniov";miniOv.setAttribute("aria-hidden","true");document.body.appendChild(miniOv);}
   const r=mini.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);miniOv.style.display="block";Object.assign(miniOv.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px"});
   const W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);if(miniOv.width!==W||miniOv.height!==H){miniOv.width=W;miniOv.height=H;}
   const c=miniOv.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,r.width,r.height);const P=G.P,w=r.width,h=r.height,k=r.width/(mini.width*2.2);
   const to=(x,z)=>[(x-P.x)*k+w/2,(z-P.z)*k+h/2];
-  if(path&&path.id===it.id){c.lineCap="round";c.lineJoin="round";const pts=[[P.x,P.z]];for(let i=path.i+1;i<path.pts.length;i++)pts.push(path.pts[i]);
+  if(path&&path.id===it.id){c.lineCap="round";c.lineJoin="round";const pts=mapPath(P);
     for(const [lw,col] of [[5,"#1b2733aa"],[2.6,it.col]]){c.strokeStyle=col;c.lineWidth=lw;c.beginPath();pts.forEach((p,i)=>{const q=to(p[0],p[1]);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);});c.stroke();}}
   for(let i=1;i<wps.length;i++){const [qx,qy]=to(wps[i].x,wps[i].z);if(qx<0||qx>w||qy<0||qy>h)continue;c.fillStyle=WPC;c.strokeStyle="#1b2733";c.lineWidth=1.5;c.beginPath();c.arc(qx,qy,4,0,7);c.fill();c.stroke();}
   let [x,y]=to(it.x,it.z);const inside=x>6&&x<w-6&&y>6&&y<h-6;x=clamp(x,7,w-7);y=clamp(y,7,h-7);
@@ -520,11 +571,11 @@ function hookBigMap(){const mc=$("ui-mapc");if(!mc||mc.__qn)return;const c=mc.ge
   c.translate=(x,y)=>{lastTr=[x,y];return tr(x,y);};
   c.fillRect=(x,y,w,h)=>{const r=fr(x,y,w,h);try{const rc=mc.getBoundingClientRect();if(h===3&&Math.abs(y-(rc.height-16))<1.5&&lastTr&&w>0){mapXf={s:w/100,mx:lastTr[0],my:lastTr[1],px:G.P.x,pz:G.P.z};bigMapDraw(c,w/100,lastTr,rc.width,rc.height);}}catch(_){}return r;};}
 function bigMapDraw(c,s,me,w,h){if($("ui-map")?.classList.contains("hiking"))return;const P=G.P;const X=x=>(x-P.x)*s+me[0],Z=z=>(z-P.z)*s+me[1];
-  if(wps.length){c.save();c.setLineDash([5,5]);c.lineWidth=2.5;c.strokeStyle=WPC;c.beginPath();wps.forEach((q,i)=>i?c.lineTo(X(q.x),Z(q.z)):c.moveTo(X(q.x),Z(q.z)));if(wps.length>1)c.stroke();c.setLineDash([]);
+  if(wps.length){c.save();c.setLineDash([5,5]);c.lineWidth=2.5;c.strokeStyle=WPC;c.beginPath();wps.forEach((q,i)=>i?c.lineTo(X(q.x),Z(q.z)):c.moveTo(X(q.x),Z(q.z)));if(wps.length>1&&!driving())c.stroke();c.setLineDash([]);
     wps.forEach((q,i)=>{const x=X(q.x),y=Z(q.z);c.fillStyle=WPC;c.strokeStyle="#1b2733";c.lineWidth=2;c.beginPath();c.arc(x,y,9,0,7);c.fill();c.stroke();c.fillStyle="#1b2733";c.font="700 11px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(String(i+1),x,y+0.5);});c.restore();}
-  const it=current();if(!it||!S.mini)return;
+  const it=displayTarget(current());if(!it||!S.mini)return;
   c.save();c.setLineDash([]);c.lineCap="round";c.lineJoin="round";
-  if(path&&path.id===it.id){const pts=[[P.x,P.z]];for(let i=path.i+1;i<path.pts.length;i++)pts.push(path.pts[i]);
+  if(path&&path.id===it.id){const pts=mapPath(P);
     for(const [lw,col] of [[7,"#ffffffcc"],[4,it.col]]){c.strokeStyle=col;c.lineWidth=lw;c.beginPath();pts.forEach((p,i)=>i?c.lineTo(X(p[0]),Z(p[1])):c.moveTo(X(p[0]),Z(p[1])));c.stroke();}}
   let x=X(it.x),y=Z(it.z);const off=x<14||x>w-14||y<14||y>h-14;x=clamp(x,16,w-16);y=clamp(y,16,h-16);
   c.fillStyle=it.col;c.strokeStyle="#1b2733";c.lineWidth=2.5;c.beginPath();c.moveTo(x,y);c.arc(x,y-14,9,Math.PI*0.75,Math.PI*0.25);c.closePath();c.fill();c.stroke();
@@ -547,7 +598,9 @@ function modesFor(it){if(!it)return null;const now=performance.now();if(modeC&&m
   let bus=null;try{bus=planBus(it,true);}catch(_){}const walkX=bus&&bus.ext&&bus.walk?bus.walk:null;if(bus&&(bus.none||!bus.A))bus=null;if(walkX)walk=Math.max(1,walkX);
   let taxi=null;const TX=window.Taxi;if(TX&&typeof TX.plan==="function"&&typeof TX.go==="function"&&Math.hypot(it.gx-P.x,it.gz-P.z)>120){try{const r=TX.plan(P.x,P.z,it.gx,it.gz);if(r&&r.ok!==false&&r.min!=null)taxi={min:Math.max(1,Math.ceil(r.min)),fare:r.fare||0};}catch(_){}}
   modeC={id:it.id,t:now,rate:G.clockRate,walk,bus,taxi,tp:canTp(),free:bus&&bus.total<walk-1?"bus":"walk"};return modeC;}
-function modeBar(it,big){const m=modesFor(it);if(!m)return "";
+function modeBar(it,big){
+  if(driving())return `<div class="qmodes"><button type="button" class="qm best" data-mode="drive" data-id="${esc(it.id)}">🚗 ${roadDirections}</button></div>`;
+  const m=modesFor(it);if(!m)return "";
   const b=(k,ic,lab,sub,best)=>`<button type="button" class="qm${best?" best":""}" data-mode="${k}" data-id="${esc(it.id)}" title="${esc(lab)}${best?", 자동 이동(G)이 고르는 방법":""}"><span class="mi">${ic}</span><b>${esc(sub)}</b>${big?`<small>${esc(lab)}</small>`:""}</button>`;
   let h=b("walk","🚶","걷기, 자동 이동",m.walk+"분",m.free==="walk");
   if(m.bus)h+=b("bus","🚌",`셔틀, ${m.bus.A.name} → ${m.bus.B.name}`,m.bus.total+"분",m.free==="bus"&&S.bus);
@@ -556,6 +609,7 @@ function modeBar(it,big){const m=modesFor(it);if(!m)return "";
   return `<div class="qmodes${big?" big":""}">${h}</div>`;}
 // 한 번에 출발: walk | bus | taxi | tp | auto(돈 안 드는 가장 빠른 쪽)
 function go(id,mode){refresh(true);const it=byId.get(id);if(!it)return false;wpMode=mode||"auto";
+  if(driving()){track(id,true);ensurePath(it);return !!path;}
   if(mode==="tp")return teleport(id);
   if(mode==="taxi"){const TX=window.Taxi;if(!TX||!TX.go)return false;stop(true);track(id,true);try{if(G.P.inside)G.exitBuilding();}catch(_){}let ok=false;try{ok=TX.go(it.gx,it.gz,it.title.replace(/^📍\s*/,""));}catch(e){console.warn(e);}sfx("click");renderTracker(true);return ok!==false;}
   if(mode==="bus")return autoTo(id,{bus:true});
@@ -577,7 +631,7 @@ const xfTo=(x,z)=>[(x-mapXf.px)*mapXf.s+mapXf.mx,(z-mapXf.pz)*mapXf.s+mapXf.my];
 const xfFrom=(sx,sy)=>[(sx-mapXf.mx)/mapXf.s+mapXf.px,(sy-mapXf.my)/mapXf.s+mapXf.pz];
 function onMapPick(x,z,pk){if(performance.now()<suppressPick||!G)return;if(G.SM&&G.SM.on)return;
   const w=addWp(x,z,addMode||pickShift);addMode=false;pickShift=false;showPick(w,pk);}
-function showPick(w,pk){pk=pk||$("ui-pick");if(!pk||!wps.length)return;const first=byId.get(wps[0].id);if(!first)return;if(!path||path.id!==first.id){computePath(first);progress();}modeC=null;
+function showPick(w,pk){pk=pk||$("ui-pick");if(!pk||!wps.length)return;const first=byId.get(wps[0].id);if(!first)return;ensurePath(first);modeC=null;
   const idx=wps.indexOf(w);const d=pathLeft(first);
   const html=`<div class="qn-pick"><div class="note">${wps.length>1?`웨이포인트 ${idx+1}/${wps.length}, 1번(${esc(wps[0].name)})부터 순서대로 가요`:`📍 웨이포인트, 여기서 ${distTxt(d)}`}</div>${modeBar(first,true)}
     <div class="qn-pa"><button type="button" data-qa="add" class="${addMode?"on":""}">＋ 경유지 추가</button><button type="button" data-qa="del">🗑 핀 지우기</button>${wps.length>1?`<button type="button" data-qa="clr">모두 지우기</button>`:""}</div>
@@ -620,7 +674,9 @@ function slowTick(){const P=G.P;refresh(true);
   if(cur&&!arrivedAt(cur)&&Math.hypot(P.x-cur.x,P.z-cur.z)>Math.max(40,cur.r*3))arrived.delete(cur.id);}
 function loop(now){requestAnimationFrame(loop);if(!G||document.hidden)return;
   try{if(now-lastSlow>1000){lastSlow=now;slowTick();}
-    const it=current();ensurePath(it);autoStep();draw3D(now);
+    const it=current();ensurePath(it);autoStep();
+    if(path?.mode==="drive"&&it?.id===wps[0]?.id&&wps.length>1&&path.left<8)onArrive(it,false);
+    draw3D(now);
     if(now-lastUI>180){lastUI=now;renderTracker(false);layout();drawMini();hookBigMap();hookMapInput();hookMove();decorateMenu();
       autoEl.hidden=!auto||!$("card").hidden;if(auto){const a=autoEl.querySelector(".at");const c=current();const v=auto.leg==="wait"?"셔틀 기다리는 중":auto.leg==="bus"?"셔틀 타는 중":`${S.run?"자동 이동(뛰기)":"자동 이동"}, ${c?c.title:""}, ${c?distTxt(pathLeft(c)):""}`;if(a.textContent!==v)a.textContent=v;}}
     drawPin();}catch(e){if(!loop.__w){loop.__w=1;console.warn("QuestNav loop",e);}}}
@@ -636,6 +692,6 @@ function init(g){G=g;addEventListener("keydown",onMoveKey,true);setTimeout(()=>{
 window.QuestNav={register(fn,name){if(typeof fn!=="function")return ()=>{};const p={fn,name:name||fn.name||"provider"};providers.push(p);lastList=0;return ()=>{const i=providers.indexOf(p);if(i>=0)providers.splice(i,1);lastList=0;};},
   list:()=>refresh(true).slice(),current,track,untrack,autoTo,stop:()=>stop(),trackPoint,recommend,teleport,go,modes:id=>modesFor(id?byId.get(id):current()),waypoint:(x,z,append)=>addWp(x,z,!!append).id,waypoints:()=>wps.map(w=>({id:w.id,x:w.x,z:w.z,name:w.name})),clearWaypoints:clearWps,refresh:()=>refresh(true),
   on(ev,fn){(listeners[ev]=listeners[ev]||[]).push(fn);},get settings(){return Object.assign({},S);},set,
-  get auto(){return auto?{id:auto.id,leg:auto.leg}:null;},path:()=>path?{id:path.id,total:path.total,left:path.left,n:path.pts.length,off:path.off,pts:path.pts.map(q=>[q[0],q[1]])}:null,KIND};
+  get auto(){return auto?{id:auto.id,leg:auto.leg}:null;},path:()=>path?{id:path.id,mode:path.mode,approach:path.approach?.slice()??null,total:path.total,left:path.left,n:path.pts.length,off:path.off,pts:path.pts.map(q=>[q[0],q[1]])}:null,KIND};
 const wait=setInterval(()=>{const g=window.__g;if(g&&g.P&&g.scene&&g.camera&&g.astar&&window.THREE){clearInterval(wait);init(g);}},250);
 })();

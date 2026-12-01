@@ -562,12 +562,14 @@ function buildUI(){css();const b=document.createElement("button");b.type="button
   const add=()=>{const btns=document.querySelector("#hud .btns");if(!btns){setTimeout(add,400);return;}if($("vhHudBtn"))return;const x=document.createElement("button");x.type="button";x.id="vhHudBtn";x.textContent="🚗 탈것";x.title="내 탈것, 관악 중고 탈것 상회, 레이싱 (V로 타기/내리기)";x.onclick=()=>open();btns.appendChild(x);};add();syncBtns();}
 function syncBtns(){const b=$("vh-btn");if(b){b.classList.toggle("has",owned().length>0);b.classList.toggle("on",D.on);}}
 let hudAcc=0,hudKey="";
+const enterAction=L("차량 타기","Enter vehicle"),takeAction=L("차량 탈취","Take vehicle");
+const exitAction=L("차에서 내리기","Exit vehicle"),exitButton=L("내리기","Get out");
 function actionLabel(){
   if(!G||R.on)return "";
-  if(D.on)return L("차에서 내리기","Exit vehicle");
+  if(D.on)return exitAction;
   const car=nearby();
   if(!car)return "";
-  return car.source==="traffic"?L("차량 탈취","Take vehicle"):L("차량 타기","Enter vehicle");
+  return car.source==="traffic"?takeAction:enterAction;
 }
 function hud(){let el=$("vh-hud");if(!D.on&&!R.on){KS.touchBrake=false;if(el)el.hidden=true;return;}css();
   if(!el){el=document.createElement("div");el.id="vh-hud";el.className="panel";
@@ -583,7 +585,7 @@ function hud(){let el=$("vh-hud");if(!D.on&&!R.on){KS.touchBrake=false;if(el)el.
     document.body.append(el,brake);el.addEventListener("click",e=>{const a=e.target.closest("[data-h]");if(!a)return;const k=a.dataset.h;if(k==="off")dismount();else if(k==="stop")stopRace();else if(k==="menu")open();else if(k==="race")openRace();});}
   const s=D.spec||CAT.scooter;let h=`<span>${s.icon} ${E(s.name)}</span><span class="spd">${Math.round(Math.abs(D.v)*KMH)}<small style="font-size:11px"> km/h</small></span>`;
   if(R.on){const c=R.c;const best=S.rec[c.id];h+=R.phase==="count"?`<span class="race">🏁 ${Math.max(1,Math.ceil(R.countT))}</span>`:`<span class="race">⏱ <b>${fmtT(R.t)}</b></span><span>체크 ${R.cp}/${c.cps.length}</span>${best?`<span>🏆 ${fmtT(best.best)}</span>`:""}`;h+=`<button type="button" data-h="stop">포기</button>`;}
-  else{if(D.stallT>0)h+=`<span>💨 시동 거는 중…</span>`;else if(!onRoad(D.x,D.z))h+=`<span>🌱 차도 밖</span>`;if(owned().length)h+='<button type="button" data-h="race">🏁</button>';h+=`<button type="button" data-h="off">${L("내리기","Get out")} (E)</button>`;}
+  else{if(D.stallT>0)h+=`<span>💨 시동 거는 중…</span>`;else if(!onRoad(D.x,D.z))h+=`<span>🌱 차도 밖</span>`;if(owned().length)h+='<button type="button" data-h="race">🏁</button>';h+=`<button type="button" data-h="off">${exitButton} (E)</button>`;}
   if(h!==hudKey){hudKey=h;el.innerHTML=h;}el.hidden=false;}
 
 /* ───────── 멀티: 다른 플레이어 아바타에 탈것 붙이기 (net.js 루프에서 부름) ───────── */
