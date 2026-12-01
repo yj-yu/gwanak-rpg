@@ -10,8 +10,6 @@ concurrency:
   cancel-in-progress: true
 jobs:
   import:
-    env:
-      HAS_MAPILLARY: ${{ secrets.MAPILLARY_TOKEN != '' || secrets.MAPILLARY_ACCESS_TOKEN != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -77,36 +75,12 @@ jobs:
           npm install --no-save --package-lock=false playwright@1.51.1
           npx playwright install --with-deps chromium
           node tests/run.js tests/yeongeon-regiontest.js /tmp/yeongeon-smoke
-      - name: Collect Mapillary photo candidates
-        if: steps.osm.outputs.updated == 'true' && env.HAS_MAPILLARY == 'true'
-        continue-on-error: true
-        env:
-          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN || secrets.MAPILLARY_ACCESS_TOKEN }}
-        run: |
-          mkdir -p evidence
-          python tools/mapillary_evidence.py --campus campus-yeongeon.json --all-buildings --max-queries 80 --output evidence/yeongeon-mapillary.json
-      - name: Summarize photo evidence
-        if: always() && steps.osm.outputs.updated == 'true'
-        run: |
-          if [ -f evidence/yeongeon-mapillary.json ]; then
-            python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import json
-          d=json.load(open('evidence/yeongeon-mapillary.json'))
-          print('# Yeongeon Mapillary evidence')
-          print('Queries:',d['query_count'],'unique images:',d['unique_images'])
-          for b in d['buildings']:
-              print('-',b['building'],b['name'],len(b['candidates']),'candidates')
-          PY
-          else
-            echo 'Mapillary evidence not collected. Check Actions secret MAPILLARY_TOKEN or MAPILLARY_ACCESS_TOKEN.' >> "$GITHUB_STEP_SUMMARY"
-          fi
       - uses: actions/upload-artifact@v4
         if: steps.osm.outputs.updated == 'true'
         with:
           name: yeongeon-campus-map
           path: |
             campus-yeongeon.json
-            evidence/yeongeon-mapillary.json
           if-no-files-found: warn
           retention-days: 30
       - name: Publish generated campus data
@@ -115,7 +89,6 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add campus-yeongeon.json models/yeongeon/daehan-clocktower.glb
-          if [ -f evidence/yeongeon-mapillary.json ]; then git add evidence/yeongeon-mapillary.json; fi
           if ! git diff --cached --quiet; then
             git commit -m 'Import Yeongeon campus OSM and elevation data'
             git pull --rebase origin main

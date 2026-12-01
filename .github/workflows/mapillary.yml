@@ -1,20 +1,39 @@
 name: Mapillary campus evidence
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/mapillary.yml'
+      - 'tools/mapillary_evidence.py'
+      - 'tools/mapillary_report.py'
+      - 'tools/test_mapillary_report.py'
   push:
     branches: [main]
     paths:
       - '.github/workflows/mapillary.yml'
       - 'tools/mapillary_evidence.py'
+      - 'tools/mapillary_report.py'
   schedule:
     - cron: '23 19 * * 1'
 permissions:
   contents: read
 concurrency:
-  group: mapillary-evidence
+  group: mapillary-evidence-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   inventory:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - region: gwanak
+            campus: campus.json
+            selector: '--buildings 60 63 103 138 301'
+            budget: 60
+          - region: yeongeon
+            campus: campus-yeongeon.json
+            selector: '--all-buildings'
+            budget: 80
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -24,30 +43,39 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Validate and sample campus
+      - name: Validate and sample campus (no token)
+        env:
+          CAMPUS: ${{ matrix.campus }}
+          SELECTOR: ${{ matrix.selector }}
+          BUDGET: ${{ matrix.budget }}
+          REGION: ${{ matrix.region }}
         run: |
-          python -m py_compile tools/mapillary_evidence.py
-          python tools/mapillary_evidence.py --dry-run
-      - name: Collect photo evidence
+          python -m py_compile tools/mapillary_evidence.py tools/mapillary_report.py tools/test_mapillary_report.py
+          python tools/test_mapillary_report.py
+          mkdir -p "$RUNNER_TEMP/mapillary"
+          python tools/mapillary_evidence.py --campus "$CAMPUS" $SELECTOR --max-queries "$BUDGET" --dry-run > "$RUNNER_TEMP/mapillary/dry-run.json"
+          python tools/mapillary_report.py validate "$CAMPUS" "$RUNNER_TEMP/mapillary/dry-run.json" "$REGION"
+      - name: Collect fresh photo metadata
+        if: github.event_name != 'pull_request'
         env:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          CAMPUS: ${{ matrix.campus }}
+          SELECTOR: ${{ matrix.selector }}
+          BUDGET: ${{ matrix.budget }}
+          REGION: ${{ matrix.region }}
         run: |
-          mkdir -p evidence
-          python tools/mapillary_evidence.py --buildings 60 63 103 138 301 --max-queries 60 --output evidence/mapillary-evidence.json
-      - name: Summarize coverage
+          output="$RUNNER_TEMP/mapillary/fresh.json"
+          rm -f "$output"
+          python tools/mapillary_evidence.py --campus "$CAMPUS" $SELECTOR --max-queries "$BUDGET" --output "$output"
+          python tools/mapillary_report.py report "$output" "$REGION" >> "$GITHUB_STEP_SUMMARY"
+      - name: Explain collection failure
+        if: failure() && github.event_name != 'pull_request'
         run: |
-          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import json
-          d=json.load(open('evidence/mapillary-evidence.json'))
-          print('# Mapillary photo candidates')
-          print(f"Queries: {d['query_count']}; unique images: {d['unique_images']}")
-          print('| Building | Candidates | Review |')
-          print('|---|---:|---|')
-          for b in d['buildings']:
-              print(f"| {b['building']} | {len(b['candidates'])} | Unreviewed |")
-          PY
+          echo 'Fresh collection not verified. Check the failed step (token, API/network error, or campus validation). Historical repository evidence is not used as a substitute.' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: mapillary-evidence
-          path: evidence/mapillary-evidence.json
+          name: mapillary-${{ matrix.region }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/mapillary/
+          if-no-files-found: warn
           retention-days: 30

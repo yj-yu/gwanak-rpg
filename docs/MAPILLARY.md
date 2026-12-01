@@ -26,3 +26,7 @@ python tools/mapillary_evidence.py --buildings 60 63 103 138 301 --output /tmp/m
 
 ## 현재 범위
 이 도구는 메타데이터 수집과 후보 선별 단계다. 실제 이미지 다운로드, AI 외관 인식, 3D 변경은 자동 실행하지 않는다. 토큰과 실제 사진 확인이 필요하다. 다른 캠퍼스는 해당 데이터의 좌표 변환 방식과 스키마를 검증한 뒤 재사용한다.
+
+## Independent region inventory
+
+The Mapillary campus evidence workflow runs two independent jobs using the same collector and separate campus origins. Pull requests run compile/tests and road-sample dry runs only; dispatch or main runs collect using `MAPILLARY_TOKEN`. The Yeongeon map/Blender build is separate, so a browser smoke failure cannot suppress a metadata inventory. Download the current run's region-specific artifact; the historical `evidence/yeongeon-mapillary.json` in main is not used for current summaries. A successful API response with zero images is distinct from failed authentication, network errors, and missing road samples. The existing radius query is retained because the production Yeongeon run 46690509770 returned IDs; do not silently replace it with an untested bbox query. The official API page is the reference for supported parameters; review actual photos and terms separately.
