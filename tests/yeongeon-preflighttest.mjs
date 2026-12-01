@@ -23,5 +23,7 @@ await assert.rejects(preflight({base,fetcher:async()=>new Response("<html>Gwanak
 await assert.rejects(preflight({base,fetcher:async(u,o)=>u.pathname.endsWith(".html")?fetcher(u,o):new Response("<html>fallback</html>",{headers:{"content-type":"application/javascript"}})}),/Wrong script response/);
 await assert.rejects(preflight({base,fetcher:async()=>{throw new Error("network offline")}}),/network offline/);
 assert.equal(await preflight({base,fetcher}),base+"index.html");
+const final=new AbortController();
+await assert.rejects(preflight({base,signal:final.signal,fetcher,onProgress:(n,total)=>{if(n===total)final.abort()}}),{name:"AbortError"});
 assert.equal(ASSETS.length,4);
 console.log("Yeongeon preflight: cancellation, failure, retry, path and progress checks passed");
