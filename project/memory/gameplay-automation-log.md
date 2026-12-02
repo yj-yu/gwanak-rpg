@@ -110,3 +110,8 @@
 - main b59de5b, HANDOFF, 열린 #90/#88/#87/#80/#67/#66/#60/#59 변경 경로, 건의 inbox 7건/seq 7, manifest/ASSETS 확인. #88 최신 head b7f2c2c Actions 46844854301 실제 Node 및 집중형 Chromium 성공. main 추가 변경은 차량 회귀 테스트만, 경로 충돌 없음. squash 병합 aa4af49. 신규 Pages 미확인.
 - 독립 브랜치 fix/life-appointment-session-1202: 교수 면담 일일 기회와 학생 면담 약속을 실제 선택할 때까지 보존. 중복 보상, 이전 버튼, 저장 교체, 날짜 변경 및 다른 건물/약속 간섭 방지. V8 모의 DOM 신규 0/10 → 10/10, 기존 60/60 통과. 실제 Chromium 회귀 추가, 신규 CI 성공 전 병합 금지.
 - 다음 시작점: 새 PR 최신 head의 Node/Chromium CI, 최신 main/열린 PR 경로, Pages 확인 후 병합. 신규 Blender/GLB/Mapillary 거리 및 실기기 FPS 미수행. 마스코트 권리 미확인. 로봇/차량/종민/다른 저장소 및 지형/시계/저장 형식 미수정.
+
+## 2026-12-02 19:49 KST
+- main d4ede51, HANDOFF, 열린 #91/#87/#80/#67/#66/#60/#59 변경 경로, 건의 state seq 7/LOG, manifest/ASSETS 및 기존 회귀 확인. #91 head 4d3906c 실제 Node 및 집중형 Chromium CI 46854098992 성공. 최신 main 및 타 PR 변경 경로 중복 없음, squash 병합 00ac379. Pages 신규 미확인.
+- 독립 브랜치 feat/kitchen-recipe-notebook-1202: 신메뉴 개발에 발견된 조리법 수첩과 하루 재료 힌트 추가, 기존 조리법 재선택·비용 표시 유지. 닫힌/이전 카드, 역할/저장 교체, 중복 제출, 잘못된 재료 차감 차단. 실제 소스 V8 모의 DOM 신규 1/11 → 11/11, 기존 70/70 통과. 실제 브라우저 회귀 추가, 신규 CI 성공 전 병합 금지.
+- 다음 시작점: 새 PR 최신 head Node/Chromium CI 및 열린 PR 경로, 배포 상태 확인 후 병합. 신규 Blender/GLB 및 거리 디테일은 이번 미수행, Blender 실행 파일 없음. 마스코트 권리·모바일 실기기 미확인. 차량/로봇/종민/타 저장소, 지형/시계/저장 형식 미수정.
