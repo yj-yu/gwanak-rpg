@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - 'campus.json'
+      - 'campus-yeongeon.json'
       - '.github/workflows/mapillary.yml'
       - 'tools/mapillary_evidence.py'
       - 'tools/mapillary_report.py'
@@ -10,9 +12,12 @@ on:
   push:
     branches: [main]
     paths:
+      - 'campus.json'
+      - 'campus-yeongeon.json'
       - '.github/workflows/mapillary.yml'
       - 'tools/mapillary_evidence.py'
       - 'tools/mapillary_report.py'
+      - 'tools/test_mapillary_report.py'
   schedule:
     - cron: '23 19 * * 1'
 permissions:
