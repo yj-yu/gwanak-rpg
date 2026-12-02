@@ -178,3 +178,37 @@ const rushResult=rushSuite(fs.readFileSync("rpg-life.js","utf8"));
 for(const f of rushResult.failures)console.error(f);
 console.log((rushResult.total-rushResult.failures.length)+"/"+rushResult.total+" kitchen rush regressions passed");
 if(rushResult.failures.length)process.exitCode=1;
+
+ // Office transactions: real game functions in a deterministic DOM/state fixture.
+ function officeSuite(source){
+ const part=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);if(i<0||j<i)throw Error("missing office fixture "+a);return source.slice(i,j)};
+ const boot=new Function(String.raw`
+  let date=10,earned=0,minutes=0,mental=0,acts={},nodes={};
+  const fresh=()=>({day:{doc:-1,vip:-1},errand:false,lostId:false});let L=fresh();
+  const R={role:"student",cnt:{desk:0,deskOk:0}},X={luck:()=>0},A={mental:n=>mental+=n,st(){},stat(){}};
+  const day=()=>date,rr=()=>0.1,pk=a=>a[0],E=String,archL=String,link=()=>{},syncQuests=()=>{},xp=n=>earned+=n,$=id=>nodes[id];
+  const G={P:{pay:0,rep:0},npcs:[],skipMinutes:n=>minutes+=n,act:(k,fn)=>acts[k]=fn,renderBuildingCard:()=>card("building","",""),post(){},closeCard(){nodes.card.hidden=true}};
+  function card(t,s,h){acts={};nodes={card:{hidden:false}};const add=html=>{for(const k of Object.keys(nodes))if(k.startsWith("life"))delete nodes[k];for(const m of html.matchAll(/id="([^"]+)"/g))nodes[m[1]]={};};nodes.cbody={set innerHTML(v){add(v)}};nodes.cacts={set innerHTML(v){acts={}}};add(h);}
+ `+part("function lifeCardGuard(","// A cancelled request")+part("const VIP=","function lineUp(")+String.raw`
+ return {doc:()=>docDesk({}),vip:()=>vipDesk({}),get L(){return L},get acts(){return acts},get earned(){return earned},get minutes(){return minutes},get mental(){return mental},R,G,other:()=>card("other","",""),restore(){L=fresh()},tomorrow(){date++}};
+ `);
+ const eq=(a,b)=>{if(a!==b)throw Error("expected "+b+", got "+a)};
+ const wait="번호표 뽑고 기다리기 (20분)",machine="무인 발급기 시도 (운)",lost="🪪 주운 학생증 맡기기";
+ const cases=[
+ ["opening and closing does not consume daily document",()=>{const f=boot();f.doc();const x=f.acts[wait];f.G.closeCard();x();eq(f.L.day.doc,-1);eq(f.earned,0);f.doc();f.acts[wait]();eq(f.G.P.pay,10000)}],
+ ["one daily document even with detached alternate button",()=>{const f=boot();f.doc();const a=f.acts[wait],b=f.acts[machine];a();a();b();eq(f.G.P.pay,10000);eq(f.earned,20);eq(f.minutes,20)}],
+ ["second ordinary document cannot reopen today",()=>{const f=boot();f.doc();f.acts[wait]();f.other();f.doc();eq(f.acts[wait],undefined);f.tomorrow();f.doc();f.acts[wait]();eq(f.G.P.pay,20000)}],
+ ["graduate errand after daily document gives only errand bonus",()=>{const f=boot();f.R.role="grad";f.doc();f.acts[wait]();f.L.errand=true;f.doc();f.acts[wait]();eq(f.mental,18);eq(f.earned,40);eq(f.L.errand,false)}],
+ ["lost property after daily document remains available separately",()=>{const f=boot();f.R.role="hiker";f.doc();f.acts[wait]();f.L.lostId=true;f.doc();eq(f.acts[wait],undefined);const a=f.acts[lost];a();a();eq(f.G.P.rep,3);eq(f.earned,50);eq(f.L.lostId,false)}],
+ ["document callback rejects replaced save",()=>{const f=boot();f.doc();const a=f.acts[wait];f.restore();a();eq(f.earned,0);eq(f.G.P.pay,0)}],
+ ["document callback rejects changed day",()=>{const f=boot();f.doc();const a=f.acts[wait];f.tomorrow();a();eq(f.earned,0)}],
+ ["VIP opening does not consume daily choice",()=>{const f=boot();f.vip();const a=f.acts["승인"];f.G.closeCard();a();eq(f.L.day.vip,-1);eq(f.R.cnt.desk,0);f.vip();f.acts["승인"]();eq(f.R.cnt.desk,1)}],
+ ["VIP accepts exactly one choice and only once per day",()=>{const f=boot();f.vip();const a=f.acts["승인"],b=f.acts["반려"];a();a();b();eq(f.R.cnt.desk,1);eq(f.earned,25);f.other();f.vip();eq(f.acts["승인"],undefined)}],
+ ["old result button cannot replace unrelated card",()=>{const f=boot();f.doc();f.acts[wait]();const a=f.acts["확인"];f.other();f.vip();a();eq(typeof f.acts["승인"],"function")}]
+ ];
+ const failures=[];for(const [name,fn] of cases){try{fn()}catch(e){failures.push(name+": "+e.message)}}return {total:cases.length,failures};
+ }
+ const officeResult=officeSuite(fs.readFileSync("rpg-life.js","utf8"));
+ for(const f of officeResult.failures)console.error(f);
+ console.log((officeResult.total-officeResult.failures.length)+"/"+officeResult.total+" office regressions passed");
+ if(officeResult.failures.length)process.exitCode=1;
