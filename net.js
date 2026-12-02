@@ -1140,7 +1140,7 @@ ${blocks.size ? `<p style="margin-top:8px">차단한 사람 ${blocks.size}명</p
   $("net-save").onclick = () => saveNow(true);
   { const a = lob.querySelector(".acts"), b = document.createElement("button"); b.type = "button"; b.id = "net-sharegps";
     const lab = () => { b.textContent = ST.shareGps ? "📍 실제 위치 보이기: 켬" : "📍 실제 위치 보이기: 끔"; }; lab();
-    b.title = "실제 위치 연동(📍 현장)을 켰을 때, 내 아바타 위치(진짜 내 위치)를 다른 사람에게 보일지 정해요. 끄면 연동을 켜기 전 자리에 서 있는 것으로 보여요";
+    b.title = "실제 위치 연동(📍 GPS)을 켰을 때, 내 아바타 위치(진짜 내 위치)를 다른 사람에게 보일지 정해요. 끄면 연동을 켜기 전 자리에 서 있는 것으로 보여요";
     b.onclick = () => { if (!ST.shareGps && !confirm("실제 위치 연동 중에 내 진짜 위치가 근처의 다른 사람들에게 보이게 됩니다. 켤까요?")) return; ST.shareGps = ST.shareGps ? 0 : 1; saveST(); lab(); gpsTold = false; };
     if (a) a.appendChild(b); }
   $("net-code").onclick = () => recoveryCard(false);
