@@ -38,6 +38,26 @@ def sample_roads(campus, centers, spacing=35, radius=100):
                 points.setdefault(key,(round(x,2),round(z,2)))
     return sorted(points.values(), key=lambda p:min(math.dist(p,c) for c in centers))
 
+def select_coverage_samples(points, centers, budget, radius=50):
+    """Prefer road samples near as many distinct building centers as possible.
+    Input order breaks ties, preserving the existing nearest-building ordering.
+    This is a geometric planning proxy, not measured photographic coverage.
+    """
+    if len(points) <= budget:
+        return points[:]
+    remaining = [(p, {i for i, c in enumerate(centers) if math.dist(p, c) <= radius})
+                 for p in points]
+    uncovered = set(range(len(centers)))
+    selected = []
+    while remaining and len(selected) < budget:
+        # Once every reachable center is covered, fill the budget in original order.
+        best = max(range(len(remaining)),
+                   key=lambda i: len(remaining[i][1] & uncovered))
+        point, covered = remaining.pop(best)
+        selected.append(point)
+        uncovered.difference_update(covered)
+    return selected
+
 def query(token, lon, lat):
     params=urlencode(dict(lat=lat,lng=lon,radius=50,limit=100,fields=FIELDS))
     req=Request("https://graph.mapillary.com/images?"+params,headers={"Authorization":"OAuth "+token})
@@ -153,7 +173,10 @@ def main():
     campus=json.loads(campus_bytes)
     buildings=[b for b in campus["b"] if b.get("c") and (args.all_buildings or str(b.get("d")) in args.buildings)]
     if not buildings: parser.error("no matching building numbers")
-    samples=sample_roads(campus,[b["c"] for b in buildings])[:args.max_queries]
+    centers=[b["c"] for b in buildings]
+    road_samples=sample_roads(campus,centers)
+    samples=(select_coverage_samples(road_samples,centers,args.max_queries)
+             if args.all_buildings else road_samples[:args.max_queries])
     sample_gps=[gps(*p,campus["origin"]) for p in samples]
     if args.dry_run:
         print(json.dumps(dict(buildings=[b.get("d") for b in buildings],queries=len(samples),samples=sample_gps,campus_sha256=campus_sha256),ensure_ascii=False,indent=2));return
