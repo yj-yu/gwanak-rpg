@@ -141,5 +141,20 @@ const {chromium}=require("playwright");
   });
   assert.deepEqual(rush,{once:true,oldBlocked:true,completedOnce:true,leftoversOnce:true,closedBlocked:true});
   console.log("PASS: kitchen rush serves, aborts and leftover rewards once; detached and closed cards are inert");
+
+  const office=await p.evaluate(()=>{
+   const life=RPGLife,g=__g,state=life.L(),b=g.ADMIN,role=RPG._.R.role;
+   const action=s=>[...document.querySelectorAll("#cacts button")].find(x=>x.textContent.includes(s));
+   state.day.doc=-1;state.day.vip=-1;
+   const pay=g.P.pay,desk=RPG._.R.cnt.desk;
+   life.docDesk(b);const stale=action("번호표 뽑고");g.closeCard();stale.click();
+   const closedBlocked=state.day.doc===-1&&g.P.pay===pay;
+   life.docDesk(b);const wait=action("번호표 뽑고"),machine=action("무인 발급기");wait.click();wait.click();machine.click();
+   const documentOnce=state.day.doc===g.dayIdx()&&(role!=="student"||g.P.pay===pay+10000);
+   life.vipDesk(b);const approve=action("승인"),reject=action("반려");approve.click();approve.click();reject.click();
+   return {closedBlocked,documentOnce,vipOnce:RPG._.R.cnt.desk===desk+1};
+  });
+  assert.deepEqual(office,{closedBlocked:true,documentOnce:true,vipOnce:true});
+  console.log("PASS: office daily documents and VIP choices are single-use; closed cards do not consume daily task");
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
