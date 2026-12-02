@@ -39,6 +39,38 @@ class ReportTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             summarize({"provider":"Mapillary","query_count":1,"unique_images":0,"buildings":[{"candidates":[{"id":"123"}]}]}, "yeongeon")
 
+    def test_duplicate_candidates_within_building_rejected(self):
+        data = {"provider":"Mapillary","query_count":1,"unique_images":2,
+                "buildings":[{"candidates":[{"id":"123"},{"id":"123"}]}]}
+        with self.assertRaisesRegex(ValueError, "Duplicate candidate"):
+            summarize(data, "yeongeon")
+
+    def test_shared_candidate_across_buildings_allowed(self):
+        data = {"provider":"Mapillary","query_count":1,"unique_images":1,
+                "buildings":[{"candidates":[{"id":"123"}]},
+                             {"candidates":[{"id":"123"}]}]}
+        self.assertIn("Buildings with candidates: 2/2", summarize(data, "yeongeon"))
+
+    def test_building_and_sequence_candidate_caps(self):
+        for candidates, message in [
+            ([{"id":str(i)} for i in range(1,14)], "Invalid building candidate count"),
+            ([{"id":str(i),"sequence":"same"} for i in range(1,5)], "Candidate sequence cap exceeded"),
+        ]:
+            with self.subTest(message=message):
+                data = {"provider":"Mapillary","query_count":1,"unique_images":13,
+                        "buildings":[{"candidates":candidates}]}
+                with self.assertRaisesRegex(ValueError, message):
+                    summarize(data, "yeongeon")
+
+    def test_invalid_candidate_ids_and_sequences(self):
+        for candidate in [None, {"id":True}, {"id":"0"}, {"id":"１２３"},
+                          {"id":"123","sequence":{}}, {"id":"123","sequence":" "}]:
+            with self.subTest(candidate=candidate):
+                data = {"provider":"Mapillary","query_count":1,"unique_images":1,
+                        "buildings":[{"candidates":[candidate]}]}
+                with self.assertRaises(ValueError):
+                    summarize(data, "yeongeon")
+
     def inventory_fixture(self):
         campus = {"campus":"yeongeon","origin":[127,37.58],
                   "b":[{"d":"4","n":"Library","c":[1,2]},

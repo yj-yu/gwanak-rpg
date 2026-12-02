@@ -55,8 +55,28 @@ def summarize(data, region):
     if data.get("provider") != "Mapillary" or type(queries) is not int or type(images) is not int or queries <= 0 or images < 0:
         raise ValueError("Invalid fresh inventory")
     buildings = data["buildings"]
-    covered = sum(bool(b["candidates"]) for b in buildings)
-    ids = {c["id"] for b in buildings for c in b["candidates"]}
+    covered, ids = 0, set()
+    for building in buildings:
+        candidates = building["candidates"]
+        if not isinstance(candidates, list) or len(candidates) > 12:
+            raise ValueError("Invalid building candidate count")
+        seen, sequences = set(), {}
+        for candidate in candidates:
+            ident = candidate.get("id") if isinstance(candidate, dict) else None
+            if not isinstance(ident, str) or not ident.isascii() or not ident.isdigit() or not ident.strip("0"):
+                raise ValueError("Invalid candidate image ID")
+            if ident in seen:
+                raise ValueError("Duplicate candidate within building")
+            seen.add(ident)
+            seq = candidate.get("sequence")
+            if seq is not None:
+                if not isinstance(seq, str) or not seq.strip() or seq != seq.strip():
+                    raise ValueError("Invalid candidate sequence")
+                sequences[seq] = sequences.get(seq, 0) + 1
+                if sequences[seq] > 3:
+                    raise ValueError("Candidate sequence cap exceeded")
+        covered += bool(candidates)
+        ids.update(seen)
     if len(ids) > images:
         raise ValueError("Candidate IDs exceed returned image count")
     status = "metadata collected" if images else "API responded; no images returned (coverage unknown)"
