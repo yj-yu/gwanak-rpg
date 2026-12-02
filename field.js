@@ -321,9 +321,10 @@ $("veil").addEventListener("click",e=>{if(e.target===$("veil")&&tracking)return 
   else if(x==="wipe"){if(Date.now()-wipeArm<4000){S=S0();target=null;save(true);closeCard();ui();redraw();toast("현장 기록을 지웠어요.");}else{wipeArm=Date.now();b.textContent="한 번 더 누르면 지워져요";}}});
 $("veil").addEventListener("input",e=>{if(e.target.id!=="lbMemo")return;const L=S.log[lbDay]||(lbDay===today()?dayLog():null);if(L){L.memo=e.target.value.slice(0,40);save();}});
 $("veil").addEventListener("change",e=>{const k=e.target.dataset.set;if(!k)return;S.set[k]=e.target.checked;save(true);if(k==="wake"){if(S.set.wake)wake();else if(wl){try{wl.release();}catch(_){}wl=null;}}});
-function intro(){card(`<h1>GPS 모드</h1><p>실제 캠퍼스를 걸으며 명소를 탐험하고 도장을 모으세요.</p>
-    <p class="note">위치는 기기 안에서만 사용합니다. 차도와 계단에서는 주변을 확인하세요.</p>
-    <div class="acts"><button type="button" class="pri" data-x="gps">위치 켜고 시작</button><button type="button" data-x="sim">연습 모드</button><a href="index.html">3D 게임으로</a></div>`);}
+function intro(){card(`<h1>GPS 모드</h1><p>진짜 관악캠퍼스를 걸으며 모으는 모드예요. 명소 ${SPOTS.length}곳의 <b>현장 도장</b>, 숨은 역사 ${LORE.hist.length}조각, 전설 ${LORE.leg.length}편, 동 번호 ${DONGS.length}개, 쪽지와 업적까지. 근처에 가면 저절로 모입니다.</p>
+    <ul><li>폰은 주머니에 넣고 걸으세요. 도착하면 진동과 소리로 알려요.</li><li>걸은 자리에 꽃이 심기고, 길에서 주운 🌱 씨앗은 300m 걸으면 빛알로 피어요.</li><li>건물 안까지 들어갈 필요 없이 근처면 됩니다.</li><li>차도, 계단에서는 화면 대신 앞을 봐 주세요.</li><li>위의 🎮 3D를 누르면 언제든 지금 자리에서 3D 게임으로 넘어가요.</li></ul>
+    <p class="note">위치는 이 휴대폰 안에서만 쓰고 서버로 보내지 않아요. 보상은 칭호와 기록뿐이라, 캠퍼스에 못 와도 3D 게임에서 불리하지 않아요.</p>
+    <div class="acts"><button type="button" class="pri" data-x="gps">📍 위치 켜고 시작</button><button type="button" data-x="sim">연습으로 둘러보기</button><a href="index.html">🎮 3D 게임으로</a></div>`);}
 function settings(){card(`<h2>설정</h2>
     <label class="sw">화면 켜 두기<input type="checkbox" data-set="wake"${S.set.wake?" checked":""}></label>
     <label class="sw">진동 알림<input type="checkbox" data-set="vib"${S.set.vib?" checked":""}></label>
