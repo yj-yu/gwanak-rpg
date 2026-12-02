@@ -212,3 +212,36 @@ if(rushResult.failures.length)process.exitCode=1;
  for(const f of officeResult.failures)console.error(f);
  console.log((officeResult.total-officeResult.failures.length)+"/"+officeResult.total+" office regressions passed");
  if(officeResult.failures.length)process.exitCode=1;
+
+function appointmentSuite(source){
+ const part=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);if(i<0||j<i)throw Error("missing appointment fixture "+a);return source.slice(i,j)};
+ const boot=new Function(`
+ let date=10,earned=0,minutes=0,acts={},nodes={},syncs=0,books=0;
+ const b={i:0,label:"office"},p={id:1,name:"prof",arch:"prof",rel:0},n={id:2,name:"student",arch:"fresh",rel:0,tt:[]};
+ const fresh=()=>({day:{oh:-1},ohReq:{id:1,b:0}});let L=fresh();
+ const R={role:"student",s:{}},A={stat(){}},day=()=>date,rr=()=>0.1,pk=a=>a[0],E=String,archL=String,bn=b=>b.label,link=()=>{},syncQuests=()=>{syncs++},xp=n=>earned+=n,$=id=>nodes[id],addFr=()=>{},give=()=>{books++};
+ const G={P:{rep:0,gpa:3,tt:[]},B:[b],npcs:[p,n],skipMinutes:n=>minutes+=n,act:(k,fn)=>acts[k]=fn,renderBuildingCard:()=>card("building","",""),closeCard(){nodes.card.hidden=true}};
+ function card(t,s,h){acts={};nodes={card:{hidden:false}};const add=html=>{for(const k of Object.keys(nodes))if(k.startsWith("life"))delete nodes[k];for(const m of html.matchAll(/id="([^"]+)"/g))nodes[m[1]]={};};nodes.cbody={set innerHTML(v){add(v)}};nodes.cacts={set innerHTML(v){acts={}}};add(h);}
+ `+part("function lifeCardGuard(","// A cancelled request")+part("function ohProf(","/* ───────── 퀘스트 목록 동기화")+`
+ return {prof:()=>ohProf(b),stu:()=>ohStu(b),wrong:()=>ohStu({i:1}),get L(){return L},get acts(){return acts},get earned(){return earned},get minutes(){return minutes},get syncs(){return syncs},get books(){return books},G,R,p,n,other:()=>card("other","",""),restore(){L=fresh()},tomorrow(){date++}};
+ `);
+ const eq=(a,b)=>{if(a!==b)throw Error("expected "+b+", got "+a)};
+ const long="차 한 잔 내주며 길게 듣기 (40분)",short="핵심만 짧게 (15분)";
+ const cases=[
+ ["no student does not consume day",()=>{const f=boot();f.G.npcs=[];f.prof();eq(f.L.day.oh,-1)}],
+ ["closed professor card is retryable",()=>{const f=boot();f.prof();const x=f.acts[long];f.G.closeCard();x();eq(f.L.day.oh,-1);eq(f.earned,0);f.prof();f.acts[long]();eq(f.earned,30)}],
+ ["one daily professor reward",()=>{const f=boot();f.prof();const x=f.acts[long],y=f.acts[short];x();x();y();eq(f.earned,30);eq(f.minutes,40);eq(f.n.rel,2);eq(f.L.day.oh,10);f.other();f.prof();eq(f.acts[long],undefined)}],
+ ["student can close and reopen",()=>{const f=boot();const q=f.L.ohReq;f.stu();const x=f.acts["진로 상담"];f.G.closeCard();x();eq(f.L.ohReq,q);eq(f.earned,0);f.stu();f.acts["진로 상담"]();eq(f.L.ohReq,null);eq(f.syncs,1)}],
+ ["student consumes appointment once",()=>{const f=boot();f.stu();const x=f.acts["진로 상담"],y=f.acts["대학원 이야기 듣기"];x();x();y();eq(f.G.P.rep,1);eq(f.earned,25);eq(f.p.rel,2);eq(f.books,0);eq(f.syncs,1)}],
+ ["replaced appointment rejects old button",()=>{const f=boot();f.stu();const x=f.acts["진로 상담"];const q={id:1,b:0};f.L.ohReq=q;x();eq(f.L.ohReq,q);eq(f.earned,0)}],
+ ["wrong building leaves appointment",()=>{const f=boot();const q=f.L.ohReq;f.wrong();eq(f.L.ohReq,q);eq(f.acts["진로 상담"],undefined)}],
+ ["restored character rejects old buttons",()=>{const f=boot();f.prof();const x=f.acts[long];f.restore();x();eq(f.earned,0);f.stu();const y=f.acts["진로 상담"];f.restore();y();eq(f.earned,0)}],
+ ["old result cannot replace card",()=>{const f=boot();f.stu();f.acts["진로 상담"]();const x=f.acts["나가기"];f.other();f.prof();x();eq(typeof f.acts[long],"function")}],
+ ["day change rejects professor choice",()=>{const f=boot();f.prof();const x=f.acts[long];f.tomorrow();x();eq(f.earned,0);eq(f.L.day.oh,-1)}]
+ ];
+ const failures=[];for(const [name,fn] of cases){try{fn()}catch(e){failures.push(name+": "+e.message)}}return {total:cases.length,failures};
+}
+const appointmentResult=appointmentSuite(fs.readFileSync("rpg-life.js","utf8"));
+for(const f of appointmentResult.failures)console.error(f);
+console.log((appointmentResult.total-appointmentResult.failures.length)+"/"+appointmentResult.total+" appointment regressions passed");
+if(appointmentResult.failures.length)process.exitCode=1;
