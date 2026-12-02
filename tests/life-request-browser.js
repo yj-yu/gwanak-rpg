@@ -36,5 +36,26 @@ const {chromium}=require("playwright");
   const end=await p.evaluate(()=>({active:RPGLife.L().board.active.length,coins:RPGLife.L().board.coin}));
   assert.equal(end.active,0);assert.ok(end.coins>=start.coins+1&&end.coins<=start.coins+3);
   console.log("PASS: real DOM request acceptance, stale action isolation, synthetic PvE win counted by live tick");
+  const npc=await p.evaluate(()=>{
+   const life=RPGLife,g=__g,n=g.npcs.find(n=>n.arch==="fresh")||g.npcs[0];
+   if(!n)throw Error("no NPC");
+   const state=life.L(),before=state.gifts,bag=__rpgw.bag;
+   if(!RPGX._.ITEMS.choco)throw Error("missing gift fixture item");
+   bag.unshift("choco");bag.unshift("choco");
+   const count=()=>bag.filter(x=>x==="choco").length;
+   const beforeItems=count();
+   life.giftCard(n);const old=document.querySelector("#giftGrid button");
+   if(!old)throw Error("missing gift button");
+   g.closeCard();old.click();
+   const closedBlocked=state.gifts===before&&count()===beforeItems;
+   life.giftCard(n);const live=document.querySelector("#giftGrid button");live.click();
+   const valid=state.gifts===before+1&&count()===beforeItems-1;
+   life.boardCard();live.click();
+   const replacedBlocked=state.gifts===before+1&&count()===beforeItems-1&&!!document.getElementById("lifeBoardMarker");
+   return {closedBlocked,valid,replacedBlocked};
+  });
+  assert.deepEqual(npc,{closedBlocked:true,valid:true,replacedBlocked:true});
+  console.log("PASS: real NPC gift consumption, stale gift button and replacement card isolation");
+
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
