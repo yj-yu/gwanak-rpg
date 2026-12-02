@@ -245,3 +245,33 @@ const appointmentResult=appointmentSuite(fs.readFileSync("rpg-life.js","utf8"));
 for(const f of appointmentResult.failures)console.error(f);
 console.log((appointmentResult.total-appointmentResult.failures.length)+"/"+appointmentResult.total+" appointment regressions passed");
 if(appointmentResult.failures.length)process.exitCode=1;
+
+
+function recipeSuite(source){
+ const part=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);if(i<0||j<i)throw Error("missing recipe fixture "+a);return source.slice(i,j)};
+ const boot=new Function(
+ 'let date=10,earned=0,minutes=0,acts={},nodes={},html="";const fresh=()=>({cook:{menus:[],special:null},dish:[]});let L=fresh();const R={role:"cook"},day=()=>date,E=String,$=id=>nodes[id],xp=n=>earned+=n,A={st(){}},Cheat={need:n=>n},I18N={L:k=>k};const addDish=n=>{if(!L.dish.includes(n))L.dish.push(n)};'+
+ 'const b={},G={P:{pay:10000},toast(){},badge(){},skipMinutes:n=>minutes+=n,act(k,fn){return acts[k]={onclick:fn}},renderBuildingCard(){card("building","","")},closeCard(){nodes.card.hidden=true}};const document={createElement:()=>({})};function card(t,s,h){html=h;acts={};nodes={card:{hidden:false}};for(const m of h.matchAll(/id="([^"]+)"/g))nodes[m[1]]={children:[],appendChild(x){this.children.push(x)}};}'+
+ part("const ING=","function menuFor(")+part("function lifeCardGuard(","// A cancelled request")+part("function devCard(","function regCard(")+
+ 'return {open:()=>devCard(b),develop:two=>develop(two,b),get L(){return L},get acts(){return acts},get html(){return html},get earned(){return earned},get minutes(){return minutes},G,R,pick:g=>nodes.ingGrid.children.find(x=>x.textContent===g||x.textContent==="✅ "+g),recipes:()=>nodes.lifeRecipeBook?.children||[],restore(){L=fresh()},other(){card("other","","")}};');
+ const eq=(a,b)=>{if(a!==b)throw Error("expected "+b+", got "+a)};
+ const pick=(f)=>{f.open();f.pick("계란").onclick();f.pick("쌀").onclick();return f.acts["조리해 보기"].onclick};
+ const cases=[
+ ["one paid recipe per submit",()=>{const f=boot(),go=pick(f);go();go();eq(f.G.P.pay,7000);eq(f.minutes,60);eq(f.earned,40)}],
+ ["closed card cannot charge",()=>{const f=boot(),go=pick(f);f.G.closeCard();go();eq(f.G.P.pay,10000)}],
+ ["restored save cannot charge",()=>{const f=boot(),go=pick(f);f.restore();go();eq(f.G.P.pay,10000)}],
+ ["role switch cannot charge",()=>{const f=boot(),go=pick(f);f.R.role="student";go();eq(f.G.P.pay,10000)}],
+ ["stale ingredient cannot replace another screen",()=>{const f=boot();f.open();const bt=f.pick("계란");f.other();bt.onclick();eq(f.html,"")}],
+ ["old selection cannot submit changed recipe",()=>{const f=boot(),go=pick(f);f.pick("쌀").onclick();f.pick("면").onclick();go();eq(f.G.P.pay,10000)}],
+ ["known recipe can be selected from notebook",()=>{const f=boot();pick(f)();f.open();eq(f.recipes().length,1);f.recipes()[0].onclick();eq(f.acts["조리해 보기"].disabled,false);f.acts["조리해 보기"].onclick();eq(f.L.cook.menus.length,1);eq(f.earned,40);eq(f.G.P.pay,4000)}],
+ ["hint does not expose an undiscovered dish name",()=>{const f=boot();f.open();eq(f.html.includes("오늘의 힌트"),true);eq(f.html.includes("관악 오므라이스"),false);eq(f.recipes().length,0)}],
+ ["invalid ingredients cost nothing",()=>{const f=boot();f.develop(["계란","계란"]);f.develop(["fake","쌀"]);eq(f.G.P.pay,10000);eq(f.earned,0)}],
+ ["insufficient balance allows retry",()=>{const f=boot(),go=pick(f);f.G.P.pay=0;go();eq(f.minutes,0);f.G.P.pay=3000;go();eq(f.minutes,60);eq(f.G.P.pay,0)}],
+ ["stale result cannot reopen building",()=>{const f=boot();pick(f)();const back=f.acts["주방으로"].onclick;f.open();const h=f.html;back();eq(f.html,h)}]
+ ];
+ const failures=[];for(const [name,fn] of cases){try{fn()}catch(e){failures.push(name+": "+e.message)}}return {total:cases.length,failures};
+}
+const recipeResult=recipeSuite(fs.readFileSync("rpg-life.js","utf8"));
+for(const f of recipeResult.failures)console.error(f);
+console.log((recipeResult.total-recipeResult.failures.length)+"/"+recipeResult.total+" recipe regressions passed");
+if(recipeResult.failures.length)process.exitCode=1;
