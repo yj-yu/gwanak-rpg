@@ -143,3 +143,38 @@ const quizResult=quizSuite(fs.readFileSync("rpg-life.js","utf8"));
 for(const f of quizResult.failures)console.error(f);
 console.log((quizResult.total-quizResult.failures.length)+"/"+quizResult.total+" quiz regressions passed");
 if(quizResult.failures.length)process.exitCode=1;
+
+
+// Real kitchen rush callbacks with a deterministic card and timer fixture.
+function rushSuite(source){
+ const part=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);if(i<0||j<i)throw Error("missing rush fixture anchor "+a);return source.slice(i,j)};
+ const boot=new Function(String.raw`
+  const rr=()=>0.2,pk=a=>a[0],shuf=a=>a.slice(),E=String,bn=b=>b.label,npcKey=n=>String(n.id),archL=String,day=()=>10,mealNow=()=>"점심",QUIET=false;
+  const MENU={"점심":["rice","soup","fish"],"아침":["rice","soup","fish"]};
+  const fresh=()=>({cook:{rushDone:[],special:null,regs:{},seen:{},prep:0,serve:0,tot:0,ok:0,rush:0,perfect:0}});
+  let L=fresh(),earned=0,food=0,acts={},nodes={},clock=0,seq=0;
+  const timers=new Map(),all=new Map(),setInterval=fn=>{const id=++seq;timers.set(id,fn);all.set(id,fn);return id},clearInterval=id=>timers.delete(id),performance={now:()=>clock};
+  const $=id=>nodes[id],D={skills:{}},A={st(){},renderUI(){}},X={_deep:{addMat(){food++}}},link=()=>{},give=()=>{food++},addFr=()=>{},xp=v=>earned+=v;
+  const b={label:"kitchen"},G={npcs:[],P:{pay:0,rep:0},CATS:[{aff:0}],toast(){},post(){},skipMinutes(){},act(k,fn){acts[k]=fn},renderBuildingCard(){card("building","","")},closeCard(){nodes.card.hidden=true}};
+  const document={querySelectorAll:()=>[]};
+  function card(t,s,h){acts={};nodes={card:{hidden:false},cacts:{}};const add=html=>{for(const k of ["rushBar","rushFeedback","rushResult"])delete nodes[k];for(const m of html.matchAll(/id="([^"]+)"/g))nodes[m[1]]={style:{}}};nodes.cbody={set innerHTML(v){add(v)}};add(h);}
+`+part("function lifeCardGuard(","// A cancelled request")+part("const SIZES=","function prepCard(")+String.raw`
+  return {start:opt=>rush(b,opt),get L(){return L},get earned(){return earned},get acts(){return acts},G,timers,all,other(){card("other","","")},restore(){L=fresh()},advanceTime(){clock+=60000}};
+`);
+ const eq=(a,b)=>{if(a!==b)throw Error("expected "+b+", got "+a)};
+ const cases=[
+  ["serve callback cannot count two customers",()=>{const f=boot();f.start();const click=f.acts["내보내기 ▶"];click();click();eq(f.L.cook.serve,1)}],
+  ["closed card cannot serve",()=>{const f=boot();f.start();const click=f.acts["내보내기 ▶"];f.G.closeCard();click();eq(f.L.cook.serve,0)}],
+  ["old customer cannot serve new customer",()=>{const f=boot();f.start();const click=f.acts["내보내기 ▶"];click();f.acts["다음 손님"]();click();eq(f.L.cook.serve,1)}],
+  ["old timer does not stop new customer timer",()=>{const f=boot();f.start();const old=[...f.all.values()][0];f.acts["내보내기 ▶"]();f.acts["다음 손님"]();f.advanceTime();old();eq(f.L.cook.serve,1);eq(f.timers.size,1);[...f.timers.values()][0]();eq(f.L.cook.serve,2)}],
+  ["save replacement blocks previous rush",()=>{const f=boot();const old=f.start();const click=f.acts["내보내기 ▶"];f.restore();const next=f.start();click();eq(old.i,0);eq(next.i,0);eq(f.L.cook.serve,0)}],
+  ["abort and leftover rewards are once only",()=>{const f=boot();f.start();const abort=f.acts["러시 중단"];abort();abort();eq(f.L.cook.rush,1);const donate=f.acts["푸드뱅크에 기부 (인맥 +2)"],eat=f.acts["직원 식사 (체력 +30)"];donate();donate();eat();eq(f.G.P.rep,2);eq(f.earned,10)}],
+  ["stale leftover reward does not replace card",()=>{const f=boot();f.start();f.acts["러시 중단"]();const donate=f.acts["푸드뱅크에 기부 (인맥 +2)"];f.other();donate();eq(f.G.P.rep,0)}],
+  ["automatic perfect service remains supported",()=>{const f=boot();const st=f.start({auto:"perfect"});eq(f.L.cook.serve,8);eq(f.L.cook.ok,8);eq(f.L.cook.perfect,1);eq(f.L.cook.rush,1);eq(st.i,8)}]
+ ];
+ const failures=[];for(const [name,fn] of cases){try{fn()}catch(e){failures.push(name+": "+e.message)}}return {total:cases.length,failures};
+}
+const rushResult=rushSuite(fs.readFileSync("rpg-life.js","utf8"));
+for(const f of rushResult.failures)console.error(f);
+console.log((rushResult.total-rushResult.failures.length)+"/"+rushResult.total+" kitchen rush regressions passed");
+if(rushResult.failures.length)process.exitCode=1;
