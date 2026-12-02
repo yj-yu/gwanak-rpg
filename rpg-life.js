@@ -284,15 +284,16 @@ const TPL=[
  T("note","deliver","고학번의 노트를 {b}에 전달","고학번에게 노트를 받아 {b}에 갖다 주세요.",{arch:"senior",xp:45,money:4000}),
  T("lunchbox","deliver","조리사의 도시락을 {b}에 배달","식당 조리사가 {b}에서 점심을 놓친 분께 도시락을 보낸대요.",{arch:"staff",xp:45,money:3000,items:["riceball"]}),
  T("report","deliver","대학원생의 보고서를 {b}에 제출","대학원생이 마감에 쫓겨요. 보고서를 받아 {b}에 내 주세요.",{arch:"grad",xp:45,money:5000}),
+ T("routecheck","relay",I18N.L("{b} 길 안내 점검","Check directions to {b}"),I18N.L("탐험 동아리에서 안내도를 확인해요. 고학번에게 점검표를 받아 {b}에 들른 뒤 고학번에게 결과를 알려 주세요.","The exploration club is checking its map. Collect a checklist from a senior, visit {b}, then report back to a senior."),{arch:"senior",xp:55,money:4000}),
  T("gift","cnt","누군가에게 선물하기","관악 친절 캠페인: 오늘 한 명에게 작은 선물을.",{key:"gifts",n:[1,1],xp:30,money:2000}),
  T("dish","cnt","학식 도감 새 메뉴 {n}개","학식 지도 앱에 넣을 메뉴를 모아요. 새 메뉴 {n}개!",{key:"dish",n:[1,2],xp:35,money:3000}),
  T("serve","cnt","배식 {n}명 해내기","(조리사 전용) 영양사 선생님 부탁: 오늘 {n}명 배식!",{key:"serve",n:[10,16],xp:40,money:5000})];
-const tplOk=t=>{const k=t.kind==="cnt"?"cnt_"+t.key.replace(/_.*/,""):t.kind;return !(NOT[k]||[]).includes(R.role)&&!(t.key==="serve"&&R.role!=="cook");};
+const tplOk=t=>{const k=t.kind==="cnt"?"cnt_"+t.key.replace(/_.*/,""):t.kind==="relay"?"deliver":t.kind;return !(NOT[k]||[]).includes(R.role)&&!(t.key==="serve"&&R.role!=="cook");};
 const areaT=n=>n==="정문"?gate():n==="관악산 입구"?poi(/^관악산입구 \/ 관악산역$/,"관악산 입구",25)():n==="도서관"?(G.LIB?doorPt(G.LIB):null):area(n)();
 const CLIENTS=["관악당 익명","동아리 연합회","학생회관 게시판","고학번 선배","대학원 총학생회","생협","관악 산악부","학보사"];
 function mkReq(weekly){const pool=TPL.filter(tplOk);const t=pk(pool);const r={uid:++L.board.seq,tpl:t.id,kind:t.kind,weekly:!!weekly,client:pk(CLIENTS),done:false,phase:0};
   const mul=weekly?3:1;
-  if(t.kind==="visit"||t.kind==="deliver"){const b=randB();r.b=b.i;r.bl=bn(b);}
+  if(t.kind==="visit"||t.kind==="deliver"||t.kind==="relay"){const b=randB();r.b=b.i;r.bl=bn(b);}
   if(t.kind==="cnt"){r.key=t.key;const [a,b]=t.n;r.n=Math.round((a+Math.floor(rr()*(b-a+1)))*mul);if(t.key==="walk")r.n=Math.round(r.n/50)*50;}
   if(t.area)r.area=t.area;if(t.arch)r.arch=t.arch;
   const fill=s=>s.replace("{b}",r.bl||"").replace("{n}",r.n);r.title=(weekly?"⭐ ":"")+fill(t.title);r.ask=fill(t.ask);
@@ -301,12 +302,21 @@ function boardRefresh(force){const B=L.board,d=day(),w=Math.floor(d/7);let ch=fa
   if(B.day!==d||force){B.day=d;B.offers=[mkReq(),mkReq(),mkReq()];ch=true;}
   if(B.week!==w||force){B.week=w;B.weekly=[mkReq(true),mkReq(true)];ch=true;}
   if(ch&&R.started&&!force)G.toast("📌 의뢰 게시판에 새 의뢰가 올라왔어요");}
-function reqTarget(r){if(r.kind==="visit"||(r.kind==="deliver"&&r.phase===1))return G.B[r.b]||null;if(r.kind==="area"||r.kind==="night")return areaT(r.area);
-  if(r.kind==="deliver"&&r.phase===0)return {get c(){const n=G.npcs.find(n=>n.vis&&n.arch===r.arch);return n?[n.x,n.z]:[G.P.x,G.P.z];},get top(){const n=G.npcs.find(n=>n.vis&&n.arch===r.arch);return n?G.hAt(n.x,n.z)-8:-999;},label:archL(r.arch)};return null;}
-function reqProg(r){if(r.done)return 1;if(r.kind==="cnt")return cl((sv(r.key)-r.base)/r.n,0,1);if(r.kind==="deliver")return r.phase*0.5;return 0;}
+// Resolve the closest currently visible NPC, not the first NPC in spawn order.
+function nearestRequestNpc(arch){const P=G.P;let best=null,d=Infinity;
+  for(const n of G.npcs){if(!n.vis||n.arch!==arch||!Number.isFinite(n.x)||!Number.isFinite(n.z))continue;const dx=n.x-P.x,dz=n.z-P.z,dd=dx*dx+dz*dz;if(dd<d){best=n;d=dd;}}return best;}
+function reqTarget(r){if(r.kind==="visit"||((r.kind==="deliver"||r.kind==="relay")&&r.phase===1))return G.B[r.b]||null;if(r.kind==="area"||r.kind==="night")return areaT(r.area);
+  if((r.kind==="deliver"&&r.phase===0)||(r.kind==="relay"&&(r.phase===0||r.phase===2)))return {get c(){const n=nearestRequestNpc(r.arch);return n?[n.x,n.z]:[G.P.x,G.P.z];},get top(){const n=nearestRequestNpc(r.arch);return n?G.hAt(n.x,n.z)-8:-999;},label:archL(r.arch)};return null;}
+function relayActive(r,phase){return !!r&&r.kind==="relay"&&!r.done&&r.phase===phase&&L.board.active.includes(r);}
+function relayNpc(r,t,phase){if(!relayActive(r,phase)||!t||t.arch!==r.arch)return false;
+  if(phase===0){r.phase=1;syncQuests();G.toast(I18N.L("점검표를 받았어요. 안내된 건물에 들러 주세요.","Checklist collected. Visit the indicated building."));}
+  else if(phase===2)reqDone(r);else return false;return true;}
+function relayVisit(r,b){if(!b||!relayActive(r,1)||G.B[r.b]!==b)return false;r.phase=2;syncQuests();G.toast(I18N.L("건물 점검 완료! 고학번에게 결과를 알려 주세요.","Building checked! Report back to a senior."));return true;}
+function relayQuestTitle(r){const t=r.phase===0?I18N.L("📌 {s} (점검표 받기)","📌 {s} (Collect checklist)"):r.phase===1?I18N.L("📌 {s} (건물 점검)","📌 {s} (Inspect building)"):I18N.L("📌 {s} (결과 전달)","📌 {s} (Report findings)");return t.replace("{s}",()=>r.title);}
+function reqProg(r){if(r.done)return 1;if(r.kind==="cnt")return cl((sv(r.key)-r.base)/r.n,0,1);if(r.kind==="deliver")return r.phase*0.5;if(r.kind==="relay")return cl(r.phase/3,0,1);return 0;}
 function accept(r){boardRefresh();const B=L.board;if(!r||r.done||B.active.some(x=>x.uid===r.uid)||(!B.offers.includes(r)&&!B.weekly.includes(r)))return false;if(B.active.filter(x=>!x.done).length>=4){G.toast("진행 중인 의뢰는 최대 4개");return false;}
   B.offers=B.offers.filter(x=>x!==r);B.weekly=B.weekly.filter(x=>x!==r);if(r.kind==="cnt")r.base=sv(r.key);B.active.push(r);syncQuests();G.toast("의뢰 수락: "+r.title);return true;}
-function reqDone(r){const B=L.board;if(!r||r.done||!B.active.includes(r))return;r.done=true;const rw=r.rw,P=G.P;if(rw.money)P.pay+=rw.money;if(rw.rep)P.rep+=rw.rep;for(const [k,n] of Object.entries(rw.mats||{}))X._deep.addMat(k,n);for(const it of rw.items||[])give(it);
+function reqDone(r){const B=L.board;if(!r||r.done||!B.active.includes(r)||(r.kind==="relay"&&r.phase!==2))return;r.done=true;const rw=r.rw,P=G.P;if(rw.money)P.pay+=rw.money;if(rw.rep)P.rep+=rw.rep;for(const [k,n] of Object.entries(rw.mats||{}))X._deep.addMat(k,n);for(const it of rw.items||[])give(it);
   B.coin+=rw.coin;B.doneN++;xp(rw.xp,"의뢰");if(B.lastDay!==day()){B.streak=B.lastDay===day()-1?B.streak+1:1;B.lastDay=day();if(B.streak>1&&B.streak%3===0){B.coin+=2;G.toast(`의뢰 연속 ${B.streak}일! 관악 코인 +2`);}}
   G.toast(`의뢰 완료: ${r.title}, 경험치 ${rw.xp}${rw.money?", "+rw.money.toLocaleString()+"원":""}, 코인 +${rw.coin}`);try{window.__audio&&__audio.play("badge");}catch(_){}
   B.active=B.active.filter(x=>!x.done);syncQuests();}
@@ -491,7 +501,7 @@ function syncQuests(){if(!G||!R.started)return;const P=G.P;P.quests=P.quests.fil
   if(c&&sp){const t=stepTarget(sp);let tg=t;if(sp.talk)tg={get c(){const n=G.npcs.find(n=>n.vis&&n.arch===sp.talk);return n?[n.x,n.z]:[P.x,P.z];},get top(){const n=G.npcs.find(n=>n.vis&&n.arch===sp.talk);return n?G.hAt(n.x,n.z)-8:-999;},label:sp.talk};
     if(!tg)tg={get c(){return [G.P.x,G.P.z];},top:-999,label:""};
     const prog=sp.do?` (${Math.max(0,sv(sp.do)-(L.sem.base||0))}/${sp.n})`:"";P.quests.push({rpg:true,kind:"sem",type:"rpg",target:tg,title:`📅 ${c.name} ${L.sem.step+1}/${c.steps.length}: ${sp.title}${prog}`,from:{name:"이벤트 주간",rel:0},done:false});}
-  for(const r of L.board.active){if(r.done)continue;const t=reqTarget(r);if(!t)continue;P.quests.push({rpg:true,kind:"board",type:"rpg",target:t,title:`📌 ${r.title}${r.kind==="deliver"?(r.phase?" (전달하러 가기)":` (${archL(r.arch)} 찾기)`):""}`,from:{name:"의뢰 게시판",rel:0},done:false,uid:r.uid});}
+  for(const r of L.board.active){if(r.done)continue;const t=reqTarget(r);if(!t)continue;P.quests.push({rpg:true,kind:"board",type:"rpg",target:t,title:r.kind==="relay"?relayQuestTitle(r):`📌 ${r.title}${r.kind==="deliver"?(r.phase?" (전달하러 가기)":` (${archL(r.arch)} 찾기)`):""}`,from:{name:"의뢰 게시판",rel:0},done:false,uid:r.uid});}
   if(L.ohReq){const pr=G.npcs.find(n=>n.id===L.ohReq.id);const b=G.B[L.ohReq.b];if(b)P.quests.push({rpg:true,kind:"link",type:"rpg",target:b,title:`🚪 ${pr?pr.name:"교수님"} 연구실 면담 (평일 13~18시, ${bn(b)})`,from:{name:"면담 신청",rel:0},done:false});}
   if(L.errand&&G.ADMIN)P.quests.push({rpg:true,kind:"link",type:"rpg",target:G.ADMIN,title:"📎 지도교수님 부탁: 행정관에 연구비 서류 내기",from:{name:"지도교수",rel:0},done:false});
   if(L.lostId&&G.ADMIN)P.quests.push({rpg:true,kind:"link",type:"rpg",target:G.ADMIN,title:"🪪 주운 학생증을 행정관 분실물 센터에",from:{name:"관악산",rel:0},done:false});
@@ -521,6 +531,7 @@ function tick(){const P=G.P;
     if(r.kind==="cnt"&&sv(r.key)-r.base>=r.n)reqDone(r);
     else if(r.kind==="visit"&&P.inside&&P.inside===G.B[r.b])reqDone(r);
     else if(r.kind==="deliver"&&r.phase===1&&P.inside&&P.inside===G.B[r.b])reqDone(r);
+    else if(r.kind==="relay"&&r.phase===1&&P.inside)relayVisit(r,P.inside);
     else if((r.kind==="area"||(r.kind==="night"&&(H()>=22||H()<4)))&&!P.inside){const t=areaT(r.area);if(t&&Math.hypot(P.x-t.c[0],P.z-t.c[1])<(t.r||25))reqDone(r);}}
   // 등산객: 바위틈의 학생증
   if(R.role==="hiker"&&!L.lostId&&L.day.lost!==day()&&!P.inside&&G.hAt(P.x,P.z)+G.BASE>170&&rr()<0.004){L.day.lost=day();L.lostId=true;G.toast("🪪 바위틈에서 학생증을 주웠다. 행정관 분실물 센터에 맡기자");syncQuests();}
@@ -592,6 +603,8 @@ function boot(){X=window.RPGX;if(!X||!X._deep||!X._more||!X._story||!window.RPG|
     const ev=heartEvent(t);if(ev)G.act(`💗 이야기 (♥${ev[0]})`,()=>{if(!current()||heartEvent(t)!==ev)return;frOf(t).ev.push(ev[0]);xp(30,"우정");if(ev[0]>=6)give(pk(["postcard","choco","americano"]));card("💗 "+ev[1],`${t.name}, ${heartStr(t)}`,`<p id="lifeHeartResult">${E(ev[2])}</p>`);const result=lifeCardGuard("lifeHeartResult");G.act("닫기",()=>{if(result())G.closeCard();},true);},true);
     // 의뢰: 전달 받기
     for(const r of L.board.active)if(!r.done&&r.kind==="deliver"&&r.phase===0&&t.arch===r.arch){G.act("📌 의뢰 물건 받기",()=>{if(!current()||!L.board.active.includes(r)||r.done||r.phase!==0)return;r.phase=1;syncQuests();G.toast(`받았다! ${r.bl}로 가져가세요`);G.closeCard();},true);break;}
+    // Relay: collect a checklist, inspect a building, then return to an NPC of the same team.
+    for(const r of L.board.active)if(r.kind==="relay"&&!r.done&&t.arch===r.arch&&(r.phase===0||r.phase===2)){const phase=r.phase;G.act(phase===0?I18N.L("📌 점검표 받기","📌 Collect checklist"):I18N.L("📌 점검 결과 전달","📌 Report findings"),()=>{if(current()&&relayNpc(r,t,phase))G.closeCard();},true);break;}
     // 이벤트 주간: 대화 단계
     const sp=semStep();if(sp&&sp.talk&&sp.talk===t.arch){const occurrence=L.sem.occ,step=L.sem.step;G.act("📅 "+sp.title,()=>{if(!current()||L.sem.occ!==occurrence||L.sem.step!==step||semStep()!==sp)return;const html=semAdvance();semShow(html);},true);}
     // 인연
