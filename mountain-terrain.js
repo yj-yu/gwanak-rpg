@@ -383,6 +383,12 @@
     const surface=new T.LOD(), frustum=new T.Frustum(), projection=new T.Matrix4();
     const eye=new T.Vector3(), worldSphere=new T.Sphere(), vertex=new T.Vector3();
     surface.matrixAutoUpdate=false;
+    // Every range has the identity local transform. Propagate only when their ground moves.
+    surface.updateMatrixWorld=function(){
+      if(this.matrixWorldNeedsUpdate||!this.matrixWorld.equals(ground.matrixWorld)){
+        T.Object3D.prototype.updateMatrixWorld.call(this,true);
+      }
+    };
     ground.add(surface);
 
     function rangeMesh(name,index,start,count,box) {

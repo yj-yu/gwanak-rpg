@@ -11,7 +11,7 @@ const R={role:"student",lv:1,started:true,cnt:{meals:0,study:0,attend:0,guide:0,
 const story={S:{titles:[],title:null},setTag(){}};
 let hour=12;
 const win={};
-Object.assign(win,{window:win,navigator:{webdriver:true},location:{search:""},localStorage:{getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=String(v);}},
+Object.assign(win,{window:win,URLSearchParams,navigator:{webdriver:true},location:{search:""},localStorage:{getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=String(v);}},
   document:{createElement:el,getElementById:()=>null,head:el(),body:el(),addEventListener(){},querySelector:()=>null,documentElement:{}},
   addEventListener(){},removeEventListener(){},dispatchEvent(){},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,requestAnimationFrame:()=>0,performance:{now:()=>Date.now()},
   fetch:()=>Promise.reject(new Error('no')),console,Math,JSON,Date,Promise,Object,Array,Set,Map,String,Number,Float32Array,Uint16Array,Uint32Array,Int32Array,Uint8Array,Int8Array,Int16Array,Uint8ClampedArray,Float64Array,ArrayBuffer,DataView,WeakMap,Symbol,Proxy,Reflect,Error,TypeError,RangeError,isFinite,isNaN,parseFloat,parseInt,Boolean,Function,RegExp,devicePixelRatio:1,innerWidth:1280,innerHeight:800,
@@ -53,6 +53,7 @@ const full=C.avatar({kind:"c",hat:"fband",face:"topglass",fit:"deptjk",bt:"cargo
 const meshes=[];full.traverse(o=>{if(o.isMesh)meshes.push(o);});
 ok('다 입어도 메시 6개(몸통, 소품 합친 것 1, 팔다리 4)',meshes.length===6,meshes.length);
 ok('재질 하나 공유',new Set(meshes.map(m=>m.material)).size===1);
+ok('팔다리의 회전축이 각 메시의 원점', ['lL','lR','aL','aR'].every(k=>full.userData.rig[k].isMesh&&full.userData.rig[k].parent===full));
 ok('소품 메시는 몸통 자식(먼 거리 숨김 대상)',!!(full.userData.rig.acc&&full.userData.rig.acc.parent===full.userData.rig.torso));
 const lite=A.makePerson("fresh",{extra:["fband","deptjk","snutee","petboar"],lite:true}),rich=A.makePerson("fresh",{extra:["fband","deptjk","snutee","petboar"]});
 ok('품질 낮음(lite)은 더 가벼움',tri(lite)<tri(rich),tri(lite)+' vs '+tri(rich));

@@ -1,0 +1,281 @@
+{
+  "previous": "c4b19d8",
+  "candidate": "c6d81ca",
+  "scene": "Local single player, mid, night at main gate, 1280x800 DPR 1, Chrome ANGLE Metal on M5 Pro, accelerate a Kia Ray for 4.2 s after loading and turning the camera.",
+  "fixedPose": {
+    "method": "One frozen pose at the end of the drive. Render batched, then original, then batched. Force one shadow refresh in each snapshot.",
+    "sceneModels": 28,
+    "modelsWithClosedBatch": 21,
+    "main": {
+      "before": {
+        "world": 829,
+        "vehicle": 135,
+        "own": 8,
+        "other": 127,
+        "otherDoors": 68,
+        "otherJoinedDoors": 0,
+        "otherBodies": 18,
+        "otherDecorations": 41,
+        "allTriangles": 2064017,
+        "vehicleTriangles": 63368
+      },
+      "after": {
+        "world": 785,
+        "vehicle": 91,
+        "own": 5,
+        "other": 86,
+        "otherDoors": 12,
+        "otherJoinedDoors": 15,
+        "otherBodies": 18,
+        "otherDecorations": 41,
+        "allTriangles": 2064017,
+        "vehicleTriangles": 63368
+      }
+    },
+    "shadow": {
+      "before": {
+        "world": 149,
+        "vehicle": 23,
+        "own": 7,
+        "other": 16,
+        "otherDoors": 8,
+        "otherJoinedDoors": 0,
+        "otherBodies": 3,
+        "otherDecorations": 5,
+        "allTriangles": 498041,
+        "vehicleTriangles": 12396
+      },
+      "after": {
+        "world": 140,
+        "vehicle": 14,
+        "own": 4,
+        "other": 10,
+        "otherDoors": 0,
+        "otherJoinedDoors": 2,
+        "otherBodies": 3,
+        "otherDecorations": 5,
+        "allTriangles": 498041,
+        "vehicleTriangles": 12396
+      }
+    }
+  },
+  "pairedDriving": {
+    "method": "Alternate original and batched doors in adjacent frames in one real drive. Measure renderer.render elapsed on the main thread.",
+    "meters": 61.7,
+    "rawFrames": 181,
+    "pairs": 90,
+    "originalMs": {
+      "mean": 16.033,
+      "p50": 15.3,
+      "p95": 22.2
+    },
+    "batchedMs": {
+      "mean": 16.131,
+      "p50": 15.0,
+      "p95": 21.3
+    },
+    "fasterPairs": 47,
+    "equalPairs": 2,
+    "avgFewerDraws": 51.72
+  },
+  "separateRuns": {
+    "method": "CPU throttle 3x, isolated Chrome power profile, same seeded input. Host remained on battery and reached its final warning. The first candidate used immediate installation, the final candidate installs after startup. See the paired run for a same-session comparison.",
+    "sequence": [
+      {
+        "variant": "previous PR",
+        "refreshMs": 16.7,
+        "meters": 59.97,
+        "lights": [
+          4
+        ],
+        "frames": 224,
+        "fps": 53.12,
+        "above25ms": 29,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4,
+        "meanRenderMs": 13.284,
+        "medianDraws": 855
+      },
+      {
+        "variant": "door batching before deferring installation",
+        "refreshMs": 16.7,
+        "meters": 60.56,
+        "lights": [
+          4
+        ],
+        "frames": 178,
+        "fps": 42.22,
+        "above25ms": 75,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4,
+        "meanRenderMs": 16.648,
+        "medianDraws": 790
+      },
+      {
+        "variant": "final game code",
+        "refreshMs": 16.7,
+        "meters": 59.96,
+        "lights": [
+          4
+        ],
+        "frames": 245,
+        "fps": 58.1,
+        "above25ms": 7,
+        "p95Ms": 16.8,
+        "p99Ms": 33.4,
+        "meanRenderMs": 11.861,
+        "medianDraws": 802
+      },
+      {
+        "variant": "previous PR",
+        "refreshMs": 16.7,
+        "meters": 59.96,
+        "lights": [
+          4
+        ],
+        "frames": 212,
+        "fps": 50.28,
+        "above25ms": 41,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4,
+        "meanRenderMs": 14.36,
+        "medianDraws": 855
+      }
+    ]
+  },
+  "imageComparison": {
+    "viewport": [
+      332,
+      248
+    ],
+    "models": 15,
+    "cases": {
+      "closed": {
+        "pairs": 60,
+        "pixels": 4940160,
+        "differentPixels": 364
+      },
+      "mixed": {
+        "pairs": 60,
+        "pixels": 4940160,
+        "differentPixels": 0
+      },
+      "open": {
+        "pairs": 60,
+        "pixels": 4940160,
+        "differentPixels": 0
+      },
+      "closed-again": {
+        "pairs": 60,
+        "pixels": 4940160,
+        "differentPixels": 364
+      }
+    }
+  },
+  "geometryComparison": {
+    "base": "c4b19d8",
+    "states": 82,
+    "models": 15,
+    "differentGeometry": 0,
+    "attributes": "float32 world triangle positions, normals, vertex colors and UVs; material flags, opacity, depth writing, material color, shadow and render order",
+    "notes": "Node uses shipping placeholder shuttle before atlas download. Loaded atlas inspected in fleet-modelstest.js and WebGL."
+  },
+  "sharedDefaultDoorAttributeBytesFor12Cars": 1062288,
+  "acPowerComparison": {
+    "method": "With AC power verified before each run, replay identical inputs. Use the initial PR commit and the final game code in A/B/B/A order. Local single player, CPU throttled 3x. Traffic can differ between sessions; lit vehicle counts are recorded.",
+    "runs": [
+      {
+        "variant": "original",
+        "revision": "c4b19d8",
+        "emptyPageMedianMs": 16.7,
+        "meters": 60.56,
+        "lights": [
+          5
+        ],
+        "frames": 159,
+        "fps": 37.71,
+        "above25ms": 91,
+        "p95Ms": 33.4,
+        "p99Ms": 49.9,
+        "drawCallsMedian": 840,
+        "renderMeanMs": 18.05
+      },
+      {
+        "variant": "batched",
+        "revision": "716a71a",
+        "emptyPageMedianMs": 16.7,
+        "meters": 60.55,
+        "lights": [
+          4
+        ],
+        "frames": 169,
+        "fps": 40.08,
+        "above25ms": 83,
+        "p95Ms": 33.4,
+        "p99Ms": 33.5,
+        "drawCallsMedian": 795.0,
+        "renderMeanMs": 17.59
+      },
+      {
+        "variant": "batched",
+        "revision": "716a71a",
+        "emptyPageMedianMs": 16.7,
+        "meters": 60.26,
+        "lights": [
+          4,
+          5
+        ],
+        "frames": 182,
+        "fps": 43.16,
+        "above25ms": 71,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4,
+        "drawCallsMedian": 796.5,
+        "renderMeanMs": 16.28
+      },
+      {
+        "variant": "original",
+        "revision": "c4b19d8",
+        "emptyPageMedianMs": 16.7,
+        "meters": 59.96,
+        "lights": [
+          5,
+          6
+        ],
+        "frames": 231,
+        "fps": 54.78,
+        "above25ms": 22,
+        "p95Ms": 33.3,
+        "p99Ms": 33.4,
+        "drawCallsMedian": 846,
+        "renderMeanMs": 13.11
+      }
+    ],
+    "aggregate": {
+      "original": {
+        "frames": 390,
+        "fps": 46.25,
+        "above25ms": 113,
+        "fractionAbove25": 0.2897,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4
+      },
+      "batched": {
+        "frames": 351,
+        "fps": 41.62,
+        "above25ms": 154,
+        "fractionAbove25": 0.4387,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4
+      }
+    }
+  },
+  "functionalChecks": {
+    "vehicleTypes": 15,
+    "seats": 77,
+    "parkedModelTypes": 7,
+    "shuttleAtlasWithDoorOpen": "passed",
+    "repairWithDoorOpen": "passed",
+    "unseededTransit": "One run failed at the number of pursuit units after a shuttle takeover. A seeded replay completed with one unit and no duplicate, and a further unmodified rerun also passed. Shuttle entry and doors passed in all three runs."
+  }
+}

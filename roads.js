@@ -2607,14 +2607,33 @@ function buildDrivingGraph(){
       const end=c.S[j];
       if(!end.v)continue;
       const start=c.S[i],v=node(end),length=end.s-start.s;
-      const seg={c,u,v,s0:start.s,s1:end.s,fwd:laneOffset(start,end,1),rev:laneOffset(start,end,-1)};
+      const seg={c,u,v,start,end,s0:start.s,s1:end.s};
       for(let k=i;k<j;k++)lookup[k]=seg;
       if(u!==v){
-        if(seg.fwd!==null)adj[u].push([v,length,true,undefined,seg]);
-        if(seg.rev!==null)adj[v].push([u,length,true,undefined,seg]);
+        if(start.a.ow!==-1)adj[u].push([v,length,true,undefined,seg]);
+        if(start.a.ow!==1)adj[v].push([u,length,true,undefined,seg]);
       }
       i=j;u=v;
     }
+  }
+  // A nearby trip only visits a few streets. Test each lane against buildings
+  // when the endpoint search or A* first visits it, preserving adjacency order.
+  function lanes(seg){
+    if(seg.fwd===undefined){
+      seg.fwd=laneOffset(seg.start,seg.end,1);seg.rev=laneOffset(seg.start,seg.end,-1);
+    }
+    return seg;
+  }
+  const checked=new Uint8Array(nodes.length+2);
+  function outgoing(id){
+    if(!checked[id]){
+      checked[id]=1;
+      adj[id]=adj[id].filter(e=>{
+        const seg=lanes(e[4]);
+        return (id===seg.u?seg.fwd:seg.rev)!==null;
+      });
+    }
+    return adj[id];
   }
   // A building can face a one-way stub whose entrance is outside the mapped
   // network. Select the closest stopping street actually reachable from the car.
@@ -2625,7 +2644,7 @@ function buildDrivingGraph(){
     oldU=u;oldV=v;seen.fill(0);
     const queue=[];
     for(const n of [u,v])if(n>=0){seen[n]=1;queue.push(n);}
-    for(let i=0;i<queue.length;i++)for(const e of adj[queue[i]]){
+    for(let i=0;i<queue.length;i++)for(const e of outgoing(queue[i])){
       if(!seen[e[0]]){seen[e[0]]=1;queue.push(e[0]);}
     }
     return seen;
@@ -2633,69 +2652,85 @@ function buildDrivingGraph(){
   // The last two vertices project an individual request exactly onto its two
   // streets. They are private to this synchronous search, never to pedestrian AI.
   nodes.push([0,0],[0,0]);adj.push([],[]);
-  return {nodes,adj,segments,reachable};
+  return {nodes,adj,segments,reachable,lanes,outgoing};
 }
 let drivingGraph;
 API.drivingRoute=(ax,az,bx,bz)=>{
   if(!API.ready||![ax,az,bx,bz].every(Number.isFinite))return null;
-  const {nodes,adj,segments,reachable}=drivingGraph??=buildDrivingGraph();
-  const available=(c,k)=>{const seg=segments[c.id][k];return seg.fwd!==null||seg.rev!==null;};
+  const {nodes,adj,segments,reachable,lanes,outgoing}=drivingGraph??=buildDrivingGraph();
+  const available=(c,k)=>{const seg=lanes(segments[c.id][k]);return seg.fwd!==null||seg.rev!==null;};
   const exit=window.B303?.parkingExit?.(ax,az);
   const start=nearestSample(exit?.[0]??ax,exit?.[1]??az,35,null,available);
   if(!start)return null;
   const first=segments[start.c.id][start.k],canGoBack=first.rev!==null||start.s===first.s0;
   const canGoAhead=first.fwd!==null||start.s===first.s1;
-  const seen=reachable(canGoBack?first.u:-1,canGoAhead?first.v:-1);
-  const accessible=seg=>seg===first||seg.fwd!==null&&seen[seg.u]||seg.rev!==null&&seen[seg.v];
-  const connected=(c,k)=>accessible(segments[c.id][k]);
-  let end=nearestSample(bx,bz,16,null,available);
-  if(end&&end.d<Math.max(.8,end.a.h-.9)&&!G.buildingAt(bx,bz)){
-    if(!accessible(segments[end.c.id][end.k]))return null;
-  }else{
+  function nearestStop(filter){
     for(const radius of [20,60,150]){
-      end=nearestSample(bx,bz,radius,null,connected);
-      if(end)break;
+      const n=nearestSample(bx,bz,radius,null,filter);if(n)return n;
     }
+    return null;
   }
+  const street=nearestSample(bx,bz,16,null,available);
+  const onLane=street&&street.d<Math.max(.8,street.a.h-.9)&&!G.buildingAt(bx,bz);
+  const end=street||nearestStop(available);
   if(!end)return null;
-  const last=segments[end.c.id][end.k],source=nodes.length-2,target=source+1;
-  const a=at(first.c,start.s),b=at(last.c,end.s);
-  nodes[source]=[a.x,a.z];nodes[target]=[b.x,b.z];
-  const edge=(u,v,d,seg)=>adj[u].push([v,d,true,undefined,seg]);
-  const exits=[];
-  function arrival(u,d){edge(u,target,d,last);exits.push(u);}
-  if(canGoAhead)edge(source,first.v,first.s1-start.s,first);
-  if(canGoBack)edge(source,first.u,start.s-first.s0,first);
-  if(last.fwd!==null||end.s===last.s0)arrival(last.u,end.s-last.s0);
-  if(last.rev!==null||end.s===last.s1)arrival(last.v,last.s1-end.s);
-  if(first===last&&(end.s>=start.s&&first.fwd!==null||end.s<=start.s&&first.rev!==null))edge(source,target,Math.abs(end.s-start.s),first);
-  try{
-    const path=G.astar(source,target,true,nodes,adj);
-    if(!path)return null;
-    const points=[];let distance=0;
-    function add(x,z){
-      const prev=points[points.length-1],d=prev?Math.hypot(prev[0]-x,prev[1]-z):0;
-      if(prev&&d<.01)return;
-      distance+=d;points.push([x,z]);
-    }
-    for(let i=1;i<path.length;i++){
-      const u=path[i-1],v=path[i],e=adj[u].find(e=>e[0]===v);
-      const seg=e[4],s0=u===source?start.s:u===seg.u?seg.s0:seg.s1;
-      const s1=v===target?end.s:v===seg.v?seg.s1:seg.s0;
-      if(Math.abs(s1-s0)<.001)continue;
-      const offset=s1>s0?seg.fwd:seg.rev;
-      for(const s of [s0,s1]){
-        const p=at(seg.c,s);
-        add(p.x+offset*p.nx,p.z+offset*p.nz);
+  const last=segments[end.c.id][end.k];
+  // Reaching the nearest lane proves it would also win a reachable-only
+  // search. A one-way endpoint can be reached without entering its lane.
+  const tip=last!==first&&(end.s===last.s0&&last.fwd===null||end.s===last.s1&&last.rev===null);
+  if(!tip){
+    const route=routeTo(end);
+    if(route||onLane)return route;
+  }
+  const seen=reachable(canGoBack?first.u:-1,canGoAhead?first.v:-1);
+  const connected=(c,k)=>{
+    const seg=lanes(segments[c.id][k]);
+    return seg===first||seg.fwd!==null&&seen[seg.u]||seg.rev!==null&&seen[seg.v];
+  };
+  if(onLane)return connected(end.c,end.k)?routeTo(end):null;
+  const stop=nearestStop(connected);
+  return stop?routeTo(stop):null;
+
+  function routeTo(end){
+    const last=segments[end.c.id][end.k],source=nodes.length-2,target=source+1;
+    const a=at(first.c,start.s),b=at(last.c,end.s);
+    nodes[source]=[a.x,a.z];nodes[target]=[b.x,b.z];
+    const edge=(u,v,d,seg)=>outgoing(u).push([v,d,true,undefined,seg]);
+    const exits=[];
+    function arrival(u,d){edge(u,target,d,last);exits.push(u);}
+    if(canGoAhead)edge(source,first.v,first.s1-start.s,first);
+    if(canGoBack)edge(source,first.u,start.s-first.s0,first);
+    if(last.fwd!==null||end.s===last.s0)arrival(last.u,end.s-last.s0);
+    if(last.rev!==null||end.s===last.s1)arrival(last.v,last.s1-end.s);
+    if(first===last&&(end.s>=start.s&&first.fwd!==null||end.s<=start.s&&first.rev!==null))edge(source,target,Math.abs(end.s-start.s),first);
+    try{
+      const path=G.astar(source,target,true,nodes,adj,outgoing);
+      if(!path)return null;
+      const points=[];let distance=0;
+      function add(x,z){
+        const prev=points[points.length-1],d=prev?Math.hypot(prev[0]-x,prev[1]-z):0;
+        if(prev&&d<.01)return;
+        distance+=d;points.push([x,z]);
       }
+      for(let i=1;i<path.length;i++){
+        const u=path[i-1],v=path[i],e=adj[u].find(e=>e[0]===v);
+        const seg=e[4],s0=u===source?start.s:u===seg.u?seg.s0:seg.s1;
+        const s1=v===target?end.s:v===seg.v?seg.s1:seg.s0;
+        if(Math.abs(s1-s0)<.001)continue;
+        const offset=s1>s0?seg.fwd:seg.rev;
+        for(const s of [s0,s1]){
+          const p=at(seg.c,s);
+          add(p.x+offset*p.nx,p.z+offset*p.nz);
+        }
+      }
+      if(!points.length)add(b.x,b.z);
+      if(points.length===1)points.push(points[0].slice());
+      const approach=points[points.length-1];
+      return {points,distance,approach,walkDistance:Math.hypot(bx-approach[0],bz-approach[1])};
+    }finally{
+      adj[source].length=0;
+      for(const u of exits)adj[u].pop();
     }
-    if(!points.length)add(b.x,b.z);
-    if(points.length===1)points.push(points[0].slice());
-    const approach=points[points.length-1];
-    return {points,distance,approach,walkDistance:Math.hypot(bx-approach[0],bz-approach[1])};
-  }finally{
-    adj[source].length=0;
-    for(const u of exits)adj[u].pop();
   }
 };
 API.offsetPath=(pts,lane)=>{if(!pts||pts.length<2)return pts;const out=[];for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;

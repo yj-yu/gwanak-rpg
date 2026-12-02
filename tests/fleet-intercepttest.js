@@ -32,7 +32,16 @@ function takeCarNearGate(){
 function followPursuit(scenario){
   const g=__g,d=Vehicles._D,patrol=FleetTransit.patrolCars()[0],car=d.mesh;
   const drops=[];let previousHP=d.hp,hitDistance=0,firstImpact=null,punchSeen=false;
-  if(scenario==="foot"){Vehicles.dismount(true);g.closeCard();}
+  const hurt=Vitals.hurt;
+  let patrolDamage=0;
+  if(scenario==="foot"){
+    Vehicles.dismount(true);g.closeCard();
+    Vitals.hurt=(amount,cause)=>{
+      const hit=hurt(amount,cause);
+      if(cause?.src==="patrol")patrolDamage+=hit.dmg;
+      return hit;
+    };
+  }
   for(let i=0;i<1050;i++){
     RPG.frame(.05,0);FleetTransit.frame(.05,true);
     if(scenario==="vehicle"){
@@ -45,10 +54,11 @@ function followPursuit(scenario){
     }else{
       const rig=FleetTransit.officerOf(patrol.id)?.userData.rig;
       if(rig&&Math.min(rig.aL.rotation.x,rig.aR.rotation.x)<-.78)punchSeen=true;
-      if(Vitals.hp<Vitals.max)break;
+      if(patrolDamage>0)break;
     }
   }
-  return {hp:Vitals.hp,max:Vitals.max,drops,hitDistance,overwork:Vitals.fainting(),
+  Vitals.hurt=hurt;
+  return {hp:Vitals.hp,max:Vitals.max,patrolDamage,drops,hitDistance,overwork:Vitals.fainting(),
     fx:!!g.scene.getObjectByName("vehicle-wreck-burst"),punchSeen,patrolHp:patrol.hp};
 }
 (async()=>{
@@ -66,7 +76,7 @@ function followPursuit(scenario){
       if(scenario==="vehicle"){
         assert(r.drops.length>=2&&r.drops.at(-1)===0&&r.patrolHp<100&&r.patrolHp>0,JSON.stringify(r));
         assert(r.hitDistance>3&&r.fx&&r.overwork,JSON.stringify(r));
-      }else assert(r.punchSeen&&r.hp<r.max,JSON.stringify(r));
+      }else assert(r.punchSeen&&r.patrolDamage>0&&r.hp<r.max,JSON.stringify(r));
       assert.deepEqual(errors,[]);
       console.log("PASS",scenario,r);await page.close();
     }

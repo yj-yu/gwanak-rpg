@@ -1,0 +1,393 @@
+{
+  "route": "22:00 at main gate after build queue drains. Turn the camera for 4.2 s, summon the Kia Ray and hold W for 4.2 s.",
+  "setup": {
+    "viewport": [
+      1280,
+      800
+    ],
+    "dpr": 1,
+    "graphics": "mid",
+    "cdpCpuThrottle": 3,
+    "localSinglePlayer": true,
+    "seed": 1231291,
+    "browser": "Chrome headless ANGLE Metal, M5 Pro",
+    "temporaryChromeBatterySaver": false
+  },
+  "timing": "rAF intervals in milliseconds, >25ms and >42ms counts. fps is total intervals / total seconds, quantiles pool frame intervals. CPU timing is elapsed wall time inside the main-thread frame callback.",
+  "order": [
+    "base1",
+    "new1",
+    "new2",
+    "base2",
+    "base3",
+    "new3"
+  ],
+  "base": {
+    "gate": {
+      "frames": 759,
+      "over25": 0,
+      "over25Percent": 0.0,
+      "over42": 0,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "fps": 60.0,
+      "p95Runs": [
+        16.7,
+        16.7,
+        16.7
+      ],
+      "countRuns": [
+        0,
+        0,
+        0
+      ]
+    },
+    "drive": {
+      "frames": 604,
+      "over25": 155,
+      "over25Percent": 25.66,
+      "over42": 1,
+      "p50": 16.7,
+      "p95": 33.4,
+      "p99": 33.4,
+      "fps": 47.69,
+      "p95Runs": [
+        33.4,
+        33.4,
+        33.4
+      ],
+      "countRuns": [
+        39,
+        64,
+        52
+      ]
+    },
+    "cpu": {
+      "main": {
+        "mean": 16.74,
+        "median": 16.2,
+        "p95": 22.1
+      },
+      "render": {
+        "mean": 14.77,
+        "median": 14.2,
+        "p95": 20.1
+      },
+      "calls": {
+        "median": 941,
+        "p95": 957
+      },
+      "triangles": {
+        "median": 2171171,
+        "p95": 2192364
+      }
+    },
+    "runs": [
+      {
+        "revision": "e9a357a81f02dba477fb9e40bd1613d8d8150b02",
+        "emptyPageMedianMs": 16.7,
+        "renderHardware": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+        "gate": {
+          "frames": 253,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25": 0,
+          "over42": 0,
+          "meters": 0,
+          "lights": [
+            3,
+            4
+          ],
+          "queue": 0
+        },
+        "drive": {
+          "frames": 214,
+          "p50": 16.7,
+          "p95": 33.4,
+          "p99": 33.4,
+          "max": 33.5,
+          "over25": 39,
+          "over42": 0,
+          "meters": 60.26,
+          "lights": [
+            4
+          ],
+          "queue": 0
+        }
+      },
+      {
+        "revision": "e9a357a81f02dba477fb9e40bd1613d8d8150b02",
+        "emptyPageMedianMs": 16.7,
+        "renderHardware": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+        "gate": {
+          "frames": 253,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25": 0,
+          "over42": 0,
+          "meters": 0,
+          "lights": [
+            3,
+            4
+          ],
+          "queue": 0
+        },
+        "drive": {
+          "frames": 190,
+          "p50": 16.7,
+          "p95": 33.4,
+          "p99": 33.4,
+          "max": 33.4,
+          "over25": 64,
+          "over42": 0,
+          "meters": 60.25,
+          "lights": [
+            4
+          ],
+          "queue": 0
+        }
+      },
+      {
+        "revision": "e9a357a81f02dba477fb9e40bd1613d8d8150b02",
+        "emptyPageMedianMs": 16.7,
+        "renderHardware": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+        "gate": {
+          "frames": 253,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25": 0,
+          "over42": 0,
+          "meters": 0,
+          "lights": [
+            3,
+            4
+          ],
+          "queue": 0
+        },
+        "drive": {
+          "frames": 200,
+          "p50": 16.7,
+          "p95": 33.4,
+          "p99": 33.4,
+          "max": 50.1,
+          "over25": 52,
+          "over42": 1,
+          "meters": 59.97,
+          "lights": [
+            4
+          ],
+          "queue": 0
+        }
+      }
+    ]
+  },
+  "new": {
+    "gate": {
+      "frames": 759,
+      "over25": 0,
+      "over25Percent": 0.0,
+      "over42": 0,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "fps": 60.0,
+      "p95Runs": [
+        16.7,
+        16.7,
+        16.8
+      ],
+      "countRuns": [
+        0,
+        0,
+        0
+      ]
+    },
+    "drive": {
+      "frames": 720,
+      "over25": 39,
+      "over25Percent": 5.42,
+      "over42": 0,
+      "p50": 16.7,
+      "p95": 33.2,
+      "p99": 33.4,
+      "fps": 56.92,
+      "p95Runs": [
+        16.8,
+        33.3,
+        16.8
+      ],
+      "countRuns": [
+        10,
+        22,
+        7
+      ]
+    },
+    "cpu": {
+      "main": {
+        "mean": 14.23,
+        "median": 13.8,
+        "p95": 17.6
+      },
+      "render": {
+        "mean": 12.5,
+        "median": 12.2,
+        "p95": 15.3
+      },
+      "calls": {
+        "median": 855,
+        "p95": 862
+      },
+      "triangles": {
+        "median": 2081163,
+        "p95": 2095793
+      }
+    },
+    "runs": [
+      {
+        "revision": "a3d67733991e1cdd9e0221f76036d895d3d71a23",
+        "emptyPageMedianMs": 16.7,
+        "renderHardware": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+        "gate": {
+          "frames": 253,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25": 0,
+          "over42": 0,
+          "meters": 0,
+          "lights": [
+            3,
+            4,
+            5
+          ],
+          "queue": 0
+        },
+        "drive": {
+          "frames": 243,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 33.4,
+          "max": 33.4,
+          "over25": 10,
+          "over42": 0,
+          "meters": 59.67,
+          "lights": [
+            4
+          ],
+          "queue": 0
+        }
+      },
+      {
+        "revision": "a3d67733991e1cdd9e0221f76036d895d3d71a23",
+        "emptyPageMedianMs": 16.7,
+        "renderHardware": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+        "gate": {
+          "frames": 253,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25": 0,
+          "over42": 0,
+          "meters": 0,
+          "lights": [
+            3,
+            4
+          ],
+          "queue": 0
+        },
+        "drive": {
+          "frames": 231,
+          "p50": 16.7,
+          "p95": 33.3,
+          "p99": 33.4,
+          "max": 33.4,
+          "over25": 22,
+          "over42": 0,
+          "meters": 59.67,
+          "lights": [
+            4
+          ],
+          "queue": 0
+        }
+      },
+      {
+        "revision": "6413f2b009ba5107fce8f999113741deb78a369b",
+        "emptyPageMedianMs": 16.7,
+        "renderHardware": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+        "gate": {
+          "frames": 253,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25": 0,
+          "over42": 0,
+          "meters": 0,
+          "lights": [
+            3,
+            4,
+            5
+          ],
+          "queue": 0
+        },
+        "drive": {
+          "frames": 246,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 33.4,
+          "max": 33.4,
+          "over25": 7,
+          "over42": 0,
+          "meters": 59.96,
+          "lights": [
+            4
+          ],
+          "queue": 0
+        }
+      }
+    ]
+  },
+  "afterMainSync": {
+    "revision": "eab424e2cfd5bc96fc5557e40ff5c3da1ab296a2",
+    "emptyPageMedianMs": 16.7,
+    "renderHardware": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+    "gate": {
+      "frames": 253,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over25": 0,
+      "over42": 0,
+      "meters": 0,
+      "lights": [
+        3,
+        4
+      ],
+      "queue": 0
+    },
+    "drive": {
+      "frames": 243,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 33.3,
+      "max": 50,
+      "over25": 9,
+      "over42": 1,
+      "meters": 59.67,
+      "lights": [
+        4
+      ],
+      "queue": 0
+    }
+  }
+}

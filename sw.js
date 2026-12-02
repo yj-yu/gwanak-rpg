@@ -49,6 +49,8 @@ function shellList(html) {
   const v = (/<script\b[^>]*\bsrc="[^"]*\?v=([^"&#]+)"/.exec(html) || [])[1];
   const idle = /\bdata-idle="([^"]+)"/.exec(html);
   if (idle) for (const f of idle[1].split(/\s+/)) if (f && !/^(https?:|\/\/|data:)/.test(f)) out.add(v ? f + "?v=" + v : f);
+  // The taxi menu opens on demand. Cache its matching build for a first offline ride.
+  for (const url of out) if (/^taxi\.js(?:\?|$)/.test(url)) out.add(url.replace("taxi.js","taxi-ui.js"));
   // 영어 사전(i18n-en*.js, 약 2.6MB)은 English를 고른 사람만 받는다. 미리 받기 목록에 끼면 한국어 사용자도 받게 되므로 뺀다(i18n.js가 그때그때 ?v= 붙여 요청 → cache 경로)
   return [...out].filter(u => !/(^|\/)i18n-en[^/]*\.js/.test(u));
 }

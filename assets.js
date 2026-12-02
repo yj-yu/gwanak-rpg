@@ -212,7 +212,7 @@ function buildPerson(kind,opt={}){
   const g=new T.Group();
   const torso=new T.Mesh(merge(body),MAT);torso.castShadow=true;g.add(torso);
   let acc=null;if(accP.length){acc=new T.Mesh(merge(accP),MAT);acc.castShadow=false;torso.add(acc);}
-  const mk=(geo,x,y)=>{const piv=new T.Group();piv.position.set(x,y,0);const m=new T.Mesh(geo,MAT);m.castShadow=true;piv.add(m);g.add(piv);return piv;};
+  const mk=(geo,x,y)=>{const limb=new T.Mesh(geo,MAT);limb.position.set(x,y,0);limb.castShadow=true;g.add(limb);return limb;};
   const lL=mk(leg(-1),-0.1,0.86),lR=mk(leg(1),0.1,0.86),aL=mk(arm(false),-0.29,1.4),aR=mk(arm(true),0.29,1.4);
   aL.rotation.z=-0.08;aR.rotation.z=0.08;
   {const wd=opt.w||1;g.scale.set(1.12*sh*wd,1.12*sh,1.12*sh*wd);}
@@ -465,7 +465,7 @@ function attach(G){
   const route=polyline(G.busPts);const traffic=[];
   const models=window.CampusCars.trafficModels();
   models.forEach((model,i)=>{
-    const o=FleetModels.create(model);
+    const o=FleetModels.create(model,undefined,true);
     o.name=model;
     if(model!=="cybercab")FleetModels.occupant(o,0,true);
     scene.add(o);

@@ -88,7 +88,7 @@ function syncTraffic(hour){
   pendingTraffic=false;
   if(!t||t.o.name===desired)return;
   if(t.taken||t.skidding){pendingTraffic=true;return;}
-  const old=t.o,mesh=FleetModels.create(desired);mesh.name=desired;
+  const old=t.o,mesh=FleetModels.create(desired,undefined,true);mesh.name=desired;
   mesh.position.copy(old.position);mesh.quaternion.copy(old.quaternion);mesh.visible=old.visible;
   FleetModels.occupant(mesh,0,true);old.parent?.add(mesh);old.removeFromParent();
   t.o=mesh;traffic.delete(t);
@@ -99,15 +99,23 @@ function loadDistanceModels(){
   if(indexRequest)return;
   indexRequest=fetch("models/fleet-distance.json").then(r=>r.ok?r.json():{}).then(rows=>{
     for(const [id,row] of Object.entries(rows)){
-      const full=FleetModels.parkedGeometry(id);
-      if(full.attributes.position.count!==row.vertices)continue;
-      const bytes=Uint8Array.from(atob(row.indices),c=>c.charCodeAt(0));
-      const geo=new T.BufferGeometry();
-      for(const [key,attribute] of Object.entries(full.attributes))geo.setAttribute(key,attribute);
-      geo.setIndex(new T.BufferAttribute(new Uint16Array(bytes.buffer),1));
-      geo.boundingSphere=full.boundingSphere;distant.set(id,geo);
+      const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(row.indices):Uint8Array.from(atob(row.indices),c=>c.charCodeAt(0));
+      const index=new T.BufferAttribute(new Uint16Array(bytes.buffer),1);
+      distant.set(id,{vertices:row.vertices,index,geometry:null});
     }
   }).catch(()=>{}); // The full model is already available offline.
+}
+function distanceGeometry(model,full){
+  // The index can arrive before any parking lot. Bind it to an existing batch's
+  // attributes when used, without creating every full-detail rig in the fetch callback.
+  const row=distant.get(model);
+  if(!row||row.vertices!==full.attributes.position.count)return full;
+  if(!row.geometry){
+    const geo=new T.BufferGeometry();
+    for(const [key,attribute] of Object.entries(full.attributes))geo.setAttribute(key,attribute);
+    geo.setIndex(row.index);geo.boundingSphere=full.boundingSphere;row.geometry=geo;
+  }
+  return row.geometry;
 }
 setInterval(()=>{
   if(pendingTraffic)syncTraffic(fleetHour);
@@ -115,12 +123,12 @@ setInterval(()=>{
   for(const b of patches){
     const distance=Math.hypot(camera.position.x-b.x,camera.position.z-b.z)-b.radius;
     b.mesh.visible=distance<b.far;
-    b.mesh.geometry=(distance>45&&distant.get(b.model))||b.full;
+    b.mesh.geometry=distance>45?distanceGeometry(b.model,b.full):b.full;
   }
 },700);
-function* placeSteps(parent,poses,shadow=true,far=420){
+function* placeSteps(parent,poses,shadow=true,far=420,root=new T.Group()){
   loadDistanceModels();
-  const root=new T.Group(),batches=new Map();
+  const batches=new Map();
   root.userData.__pfDone=true;parent.add(root);
   for(const [i,p] of poses.entries()){
     if(i%64===0)yield;
@@ -145,7 +153,7 @@ function* placeSteps(parent,poses,shadow=true,far=420){
     patches.push({mesh:im,x:center.x,z:center.z,far,radius,model,full:rest.geometry});
     register(items,()=>shown(im),i=>{
       const matrix=new T.Matrix4();im.getMatrixAt(i,matrix);
-      const mesh=FleetModels.create(model);
+      const mesh=FleetModels.create(model,undefined,true);
       im.setMatrixAt(i,zero);im.instanceMatrix.needsUpdate=true;
       return {mesh,restore(){
         mesh.removeFromParent();im.setMatrixAt(i,matrix);im.instanceMatrix.needsUpdate=true;
@@ -155,9 +163,16 @@ function* placeSteps(parent,poses,shadow=true,far=420){
   return root;
 }
 function place(parent,poses,shadow,far){
-  const steps=placeSteps(parent,poses,shadow,far);
-  let result;do{result=steps.next();}while(!result.done);
-  return result.value;
+  const root=new T.Group(),steps=placeSteps(parent,poses,shadow,far,root);
+  // Attach the lot immediately. Wait until the next slice for its first model.
+  if(!steps.next().done){
+    const advance=deadline=>{
+      do{if(steps.next().done)return true;}while(performance.now()<deadline);
+      return false;
+    };
+    if(window.BuildQueue?.slices)BuildQueue.slices("PARKED-CARS",advance);else advance(Infinity);
+  }
+  return root;
 }
 window.CampusCars={placeSteps,register,registerDynamic:provider=>providers.add(provider),place,syncTraffic,trafficModels,parked,candidates,id:c=>c?.id,resolve,claim,leave,release,reset};
 })();

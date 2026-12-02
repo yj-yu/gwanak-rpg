@@ -34,6 +34,19 @@ function fingerprint(terrain) {
   mesh.position.x=12;
   mesh.rotation.y=.03;
   geometryWorld.scene.updateMatrixWorld(true);
+  // Changing the parent refreshes every range once. Stationary ground shares those results.
+  const tile=fine[0], update=tile.updateMatrixWorld;
+  let visits=0;
+  tile.updateMatrixWorld=function(force){ visits++;return update.call(this,force); };
+  geometryWorld.scene.updateMatrixWorld();
+  assert.equal(visits,0);
+  mesh.position.z+=5;
+  geometryWorld.scene.updateMatrixWorld();
+  assert.equal(visits,1);
+  assert.ok(tile.matrixWorld.equals(mesh.matrixWorld));
+  mesh.position.z-=5;
+  geometryWorld.scene.updateMatrixWorld();
+  delete tile.updateMatrixWorld;
   const camera=new THREE.PerspectiveCamera(55,1.68,.3,7000);
   const lod=new THREE.LOD(), near=new THREE.Object3D(), far=new THREE.Object3D();
   lod.addLevel(near,0); lod.addLevel(far,1);

@@ -66,6 +66,7 @@ ok(list.includes("perf.js?v=abcd1234") && list.includes("menus.css?v=abcd1234") 
 ok(!list.some(u => /^https?:/.test(u)), "shellList 외부 주소 제외");
 // 실제 index.html도 스탬프 흉내를 내고 뽑아 보기(136개 남짓 스크립트)
 const real = rd("index.html").replace(/(<script\b[^>]*\bsrc=")(?!https?:|\/\/|data:)([^"?#]+\.js)"/g, '$1$2?v=abcd1234"');
+ok(prod.shellList(real).includes("taxi-ui.js?v=abcd1234"), "첫 오프라인 택시 호출에 같은 빌드의 목적지 창 사용");
 ok(prod.shellList(real).filter(u => /\.js\?v=/.test(u)).length > 100, "실제 index.html 스크립트 목록");
 
 /* 3. 배포 연동, head */

@@ -1,6 +1,8 @@
 /* 서버 테스트 2: 휴면(잠들었다 깨기), 비용, 경합 관련. 실행: node tests/sleeptest.mjs  (네트워크 없이 World만 돌린다)
    "서버가 잠들었다 깨는" 상황은 같은 저장소로 World를 새로 만들어 흉내 낸다. */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { World } from "../server/world.js";
 
 let T = Date.UTC(2026, 10, 29, 3, 2, 0);          // KST 12:02
@@ -435,6 +437,49 @@ test("occupied vehicles survive hibernation; disconnect and reconnect recover th
   await next.close(b2);const cold=new World(store),r=mkConn(cold);await r.say({t:"hello",v:4,tok:a.tok});await carMsg(r,"sync");
   const old=lastCar(r,"sync").cars[0];assert.equal(old.z,14);assert.deepEqual(old.passengers,[]);assert.equal(old.hp,84);
 });
+test("negotiated vehicle motion preserves old clients, view changes, seat ownership and restored sockets",async()=>{
+  const store=mkStore(),w=new World(store),[driver,rider,legacy,far]=await carClients(w,["동작차주","동작동승","옛운전자","먼운전자"]);
+  const scripts={window:{},performance};
+  runInNewContext(readFileSync(new URL("../net-rides.js",import.meta.url),"utf8"),scripts);
+  let subscribe;
+  const rides=scripts.window.createNetworkRides({G:{P:{x:0,z:0}},send:m=>{subscribe=m;return true;},
+    hidden:()=>false,actor:()=>null,exitAvatar:()=>null,invalidate(){}});
+  rides.connect(1,rider.id,1);assert.equal(subscribe.motion,1);
+  adv(800);
+  for(const c of [driver,rider,far])await c.say(subscribe);
+  rides.receive(lastCar(rider,"sync"));
+  await far.say({t:"p",x:900,z:900});
+  const car={...roadCar,id:"own:"+driver.id+":sl63",model:"sl63",source:"owned"};
+  await carMsg(driver,"summon",car.id,car);await carMsg(rider,"ride",car.id);
+  const seatSnapshot=lastCar(rider,"state");rides.receive(seatSnapshot);assert.equal(rides.mine().role,"passenger");
+  const input=(z,v=3,extra={})=>({x:1,z,v,yaw:.2,hp:99,roof:true,...extra});
+  for(const c of [driver,rider,legacy,far])c.clear();
+  adv(225);await carMsg(driver,"pose",car.id,input(2));
+  const short=lastCar(rider,"motion");assert(short);assert.equal(short.car.roof,true);
+  assert.equal(lastCar(legacy,"motion"),undefined);assert.equal(lastCar(legacy,"state").car.passengers[0],rider.id);
+  assert.equal(far.of("car").length,0);assert.equal(short.car.passengers,undefined);
+  rides.receive(short);assert.equal(rides.get(car.id).hp,99);assert.equal(rides.get(car.id).roof,true);
+  const reserved=rides.mine();assert.equal(reserved.role,"passenger");
+  adv(225);await carMsg(driver,"pose",car.id,input(3,4,{roof:false}));
+  rides.receive(lastCar(rider,"motion"));rides.receive(short);
+  assert.equal(rides.get(car.id).v,4);assert.equal(rides.get(car.id).roof,false);assert.equal(rides.mine(),reserved);
+  assert.equal(seatSnapshot.car.v,0);
+  assert.equal(rides.seatOf(driver.id).role,"driver");
+  // A client with a missing model repairs it at the periodic all-viewer snapshot.
+  rides.receive({op:"gone",id:car.id});rides.receive(short);assert.equal(rides.get(car.id),null);
+  adv(2100);await carMsg(driver,"pose",car.id,input(4));
+  rides.receive(lastCar(far,"state"));assert.equal(rides.mine().role,"passenger");
+  adv(250);await far.say({t:"p",x:1,z:3});await carMsg(driver,"pose",car.id,input(5));
+  assert.equal(lastCar(far,"motion").car.z,5);
+  const restored=new World(store),r2=mkConn(restored,rider.kept),d2=mkConn(restored,driver.kept),l2=mkConn(restored,legacy.kept);
+  adv(225);await carMsg(d2,"pose",car.id,input(6)); // first global refresh after waking
+  adv(225);await carMsg(d2,"pose",car.id,input(7));rides.receive(lastCar(r2,"motion"));
+  assert.equal(lastCar(l2,"state").car.z,7);assert.equal(lastCar(l2,"motion"),undefined);
+  adv(225);await carMsg(d2,"pose",car.id,input(7,0));
+  assert.equal(lastCar(r2,"state").car.v,0);
+  adv(225);await carMsg(r2,"leave",car.id);rides.receive(lastCar(r2,"state"));assert.equal(rides.mine(),null);
+  assert.equal(rides.seatOf(driver.id).role,"driver");assert.equal(lastCar(l2,"state").car.passengers.length,0);
+});
 test("parked collision impulses, destruction, stationary repair and ownership of remote summon/sale",async()=>{
   const s=mkStore(),w=new World(s),[a,b]=await carClients(w,["차고주인","조수석"]);
   const own={id:"own:"+a.id+":sl63",source:"owned",kind:"car",model:"sl63",x:1,z:1,yaw:0};
@@ -493,7 +538,8 @@ test("campus traffic keeps 18 cars and two PCXs, shared IDs and the separate own
 });
 test("fleet capabilities are authoritative across passengers and sessions",async()=>{
   while(FleetSpawn.trafficModels(Math.floor(T/3600000))[7]!=="roadster")adv(3600000);
-  const w=new World(mkStore()),[a,b,c]=await carClients(w,["교수운전","탑승학생","두번째손님"]);
+  const w=new World(mkStore()),[a,b,c,observer]=await carClients(w,["교수운전","탑승학생","두번째손님","지상관찰"]);
+  adv(800);await carMsg(observer,"sync",undefined,{motion:1});
   await carMsg(a,"drive","t:10",{...roadCar,id:"t:10",source:"traffic",model:"cybercab"});
   assert.equal(lastCar(a,"ack").ok,0);adv(500);
   await carMsg(a,"drive","t:10",{...roadCar,id:"t:10",source:"traffic",model:"roadster"});
@@ -516,6 +562,7 @@ test("fleet capabilities are authoritative across passengers and sessions",async
   await carMsg(c,"ride",car.id);assert.equal(lastCar(c,"ack").reason,"full");
   adv(1000);await carMsg(a,"pose",car.id,{x:1,z:12,yaw:0,v:84,alt:7,thrust:1,boost:true});
   const flying=lastCar(c,"state").car;assert.equal(flying.alt,7);assert.equal(flying.thrust,1);assert.equal(flying.v,84);assert.equal(flying.boost,true);
+  const airborne=lastCar(observer,"motion").car;assert.deepEqual([airborne.alt,airborne.thrust,airborne.boost],[7,1,true]);
   for (const occupant of [a,b]) {
     await carMsg(occupant,"leave",car.id,{voluntary:true});
     assert.equal(lastCar(occupant,"ack").reason,"airborne");assert.equal(occupant.st.carId,car.id);

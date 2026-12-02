@@ -1,19 +1,9 @@
-/* 관악 택시 (taxi.js) — 어디서든 택시를 불러 원하는 곳까지 차도로 달려 준다
-   X 키 또는 휴대폰 🚕 버튼 → 가까운 차도로 택시가 몇 초 만에 와서 선다 → 목적지(큰 지도, 검색, 퀘스트 목표, 즐겨찾기, 최근) 고르기
-   → 택시까지 걸어가면 자동 탑승 → 차도(OSM service, residential 등, 본체 길 그래프의 차도 간선)를 따라 실제로 운전 → 길가에 내려 몇 걸음.
-, 속도: 30 m/s(걷기 8, 달리기 14 m/s 규칙과 같은 기준). 길면 '빨리 감기'(남은 거리만큼 게임 시간을 넘김).
-, 요금: 기본 4,800원(1.6km까지) + 131m마다 100원, 밤 22~04시 심야 할증 20%. 관악페이(P.pay, RPG._.pay)에서 차감, 모자라면 탑승 전에 안내.
-     총장은 무료(👑 의전 차량).
-, 타고 가는 동안 방향키, WASD, E, 🚕 버튼 → '여기서 내리기'(간 만큼만 요금).
-, 본체는 바꾸지 않는다: P.riding(셔틀 전용 구조)은 쓰지 않고, 탑승 중 매 프레임 P.x/z를 택시에 붙이고(카메라가 따라옴) 그리기 직전 플레이어를 숨긴다.
-     움직임 키, E, Space, 힌트 클릭, 조이스틱은 탑승 중에만 가로채 '여기서 내리기'로 쓴다.
-   API window.Taxi = { riding(), call(), go(x,z,label), plan(ax,az,bx,bz) → {ok, min, fare, dist}, cancel(), state(), pickDest() } */
+// 관악 택시의 호출, 차도 경로, 승하차와 요금. 목적지 창과 운행 HUD는 필요할 때 읽는다.
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
 const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const pk=a=>a[Math.floor(Math.random()*a.length)];
 const KEY="gwanak.taxi.v1";let SV={recent:[]};try{Object.assign(SV,JSON.parse(localStorage.getItem(KEY)||"{}")||{});}catch(_){}
 const saveSV=()=>{try{localStorage.setItem(KEY,JSON.stringify(SV));}catch(_){}};
 const V=30;// m/s
@@ -45,7 +35,7 @@ function plan(ax,az,bx,bz){if(!G)return {ok:false};const p=route(nearCarNode(ax,
 /* ───────── 택시 모형 ───────── */
 const L=(ko,en)=>window.I18N?.L(ko,en)??ko;
 let nextTaxi=Math.random()<.5?"sonata":"cybercab";
-function makeObj(model,body=FleetModels.create(model)){
+function makeObj(model,body=FleetModels.create(model,undefined,true)){
   const g=new THREE.Group();g.name="taxi";g.add(body);g.userData.body=body;
   FleetModels.occupant(body,0,model==="sonata");
   const name=model==="cybercab"?L("무인 사이버캡","Driverless Cybercab"):L("쏘나타 택시","Sonata taxi");
@@ -73,19 +63,6 @@ function hailAmbient(car){
   place();pickDest();hud();return true;
 }
 
-/* ───────── 기사 한마디 (지어낸 대사) ───────── */
-const LINES={hello:["어서 오세요, 관악 택시입니다. 어디로 모실까요?","공대 언덕이요? 걸어가면 땀 좀 나죠. 타세요!","안전벨트 매 주세요. 이 동네 오르막은 제가 잘 압니다.","오늘 셔틀 줄 길던데, 잘 부르셨어요."],
-  ride:["이 길로 가면 신호가 없어서 빨라요.","옛날엔 여기가 골프장이었대요. 손님들이 그러더라고요.","중도 앞은 늘 막혀요. 시험 기간엔 더하죠.","고양이 지나가면 잠깐 서요. 여기 고양이들이 터줏대감이라.","비 오는 날엔 다들 택시 찾아요. 오늘은 운이 좋으시네.","라디오 좀 틀까요? 아, 지금 교내 방송 시간이네."],
-  night:["이 시간까지 공부하셨어요? 고생 많으셨네요. 심야 할증은 이해해 주세요.","밤엔 관악산 바람이 차요. 창문 닫을게요."],
-  pres:["총장님, 의전 차량 대기했습니다. 편히 모시겠습니다.","총장님, 오늘 순시 일정이 많으시네요."],
-  bye:["다 왔습니다. 좋은 하루 되세요!","내리실 때 뒤에 자전거 조심하세요.","여기서 몇 걸음만 가시면 돼요.","다음에 또 불러 주세요. 관악 택시!"]};
-function say(kind){
-  if(T.model==="cybercab"){
-    const msg={hello:L("목적지를 확인했습니다. 안전벨트를 매 주세요.","Destination set. Please fasten your seat belt."),ride:L("자율주행 중입니다.","Autonomous driving is active."),bye:L("운행을 마쳤습니다.","The ride has ended.")}[kind];
-    toast("🚕 "+msg);return msg;
-  }
-  const lines=isPres()&&kind==="hello"?LINES.pres:kind==="hello"&&night()?LINES.night:LINES[kind];const t=pk(lines);toast("🚕 기사님: "+t);return t;}
-
 /* ───────── 부르기, 목적지 ───────── */
 function call(){if(!G)return false;const P=G.P;
   if(T.st==="riding"){exitHere();return true;}
@@ -105,26 +82,41 @@ function go(x,z,label){if(!G)return false;T.dest={x,z,label:label||"고른 곳"}
   if(T.st==="idle"||T.st==="leaving")call();else if(T.st==="riding")rideTo(T.dest);
   if(T.st==="waiting"||T.st==="coming"){const pl=plan(T.pickup[0],T.pickup[1],x,z);toast(`🚕 목적지: ${T.dest.label}${pl.ok?`, 예상 ${won(pl.fare)}, 약 ${Math.ceil(pl.min)}분`:""}`);}
   G.closeCard();hud();return true;}
-function search(q){q=String(q||"").trim();if(!q)return [];if(window.President&&President.search){try{return President.search(q);}catch(_){}}
-  const out=[];for(const b of G.B){if(!b.label)continue;if(b.dong===q||b.label.includes(q)){const n=G.NODES[b.door]||b.c;out.push({label:b.label,x:n[0],z:n[1],b});}if(out.length>10)break;}
-  if(!out.length&&window.__net&&__net.place){const r=__net.place(q);if(r)out.push({label:q,x:r[0],z:r[1]});}return out;}
-function questDest(){try{const it=window.QuestNav&&QuestNav.current&&QuestNav.current();if(!it)return null;let x=it.x,z=it.z;if((x==null||z==null)&&it.b){const n=G.NODES[it.b.door]||it.b.c;x=n[0];z=n[1];}if(x==null)return null;return {x,z,label:it.title||"퀘스트 목표"};}catch(_){return null;}}
-function favs(){const out=[];try{const f=JSON.parse(localStorage.getItem("gwanak.president.v1")||"{}").fav||[];for(const v of f)if(v)out.push(v);}catch(_){}return out;}
-function keyPlaces(){const out=[];const door=b=>{const n=G.NODES[b.door];return n?[n[0],n[1]]:b.c;};const add=(l,c)=>{if(c)out.push({label:l,x:c[0],z:c[1]});};
-  add("정문",G.GATE);if(G.LIB)add("중앙도서관",door(G.LIB));if(G.SU)add("학생회관",door(G.SU));if(G.ADMIN)add("행정관",door(G.ADMIN));
-  for(const re of [/^301/,/^302/,/관악사|기숙사/,/예술|미술관/,/경영/]){const b=G.NAMED.find(b=>re.test(b.label||b.name||""));if(b)add(b.label,door(b));}return out;}
-function pickDest(){if(!G)return;const q=questDest(),F=favs(),R=SV.recent||[],K=keyPlaces();const P=G.P;
-  const row=(d,i,tag)=>{const pl=plan(T.pickup?T.pickup[0]:P.x,T.pickup?T.pickup[1]:P.z,d.x,d.z);return `<button type="button" data-d="${tag}:${i}" style="display:block;width:100%;text-align:left;margin:2px 0">${E(d.label)} <small class="note">${pl.ok?`${(pl.dist/1000).toFixed(1)}km, ${pl.fare?won(pl.fare):"무료"}, ${Math.ceil(pl.min)}분`:"차도 없음"}</small></button>`;};
-  G.cardOpen(isPres()?"👑 의전 차량":"🚕 관악 택시","어디로 모실까요?",`${night()?'<p class="note">🌙 심야 할증 시간(22~04시), 요금 20% 추가</p>':""}${isPres()?'<p class="note">👑 총장님은 무료로 모십니다.</p>':`<p class="note">관악페이 ${won(P.pay)}, 기본 4,800원(1.6km) + 131m마다 100원</p>`}
-    <input type="search" id="tx-q" placeholder="건물, 동 번호, 장소 검색" autocomplete="off" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:9px;border:1px solid #ffffff40;background:#101921;color:#f3ecd9;font:inherit"><div id="tx-res"></div>
-    ${q?`<h4 style="margin:8px 0 2px">🧭 퀘스트 목표</h4>${row(q,0,"q")}`:""}${F.length?`<h4 style="margin:8px 0 2px">⭐ 즐겨찾기</h4>${F.map((d,i)=>row(d,i,"f")).join("")}`:""}${R.length?`<h4 style="margin:8px 0 2px">🕘 최근</h4>${R.map((d,i)=>row(d,i,"r")).join("")}`:""}
-    <h4 style="margin:8px 0 2px">📍 주요 장소</h4>${K.map((d,i)=>row(d,i,"k")).join("")}`);
-  const pool={q:q?[q]:[],f:F,r:R,k:K};const cb=$("cbody");
-  const bind=()=>cb.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{const [t,i]=b.dataset.d.split(":");const d=pool[t][+i];if(d)go(d.x,d.z,d.label);});bind();
-  const inp=$("tx-q");["keydown","keyup","keypress"].forEach(t=>inp.addEventListener(t,e=>{e.stopPropagation();if(t==="keydown"&&e.key==="Escape")G.closeCard();if(t==="keydown"&&e.key==="Enter"){const f=$("tx-res").querySelector("button");f&&f.click();}}));
-  inp.oninput=()=>{pool.s=search(inp.value);$("tx-res").innerHTML=pool.s.map((d,i)=>row(d,i,"s")).join("")||(inp.value.trim()?'<span class="note">못 찾았어요</span>':"");bind();};
-  G.act("🗺️ 지도에서 고르기",()=>{G.closeCard();try{__ui.openMap();toast("지도에서 건물이나 빈 곳을 누르고 '🚕 택시로'");}catch(_){}},true);
-  if(T.st==="coming"||T.st==="waiting")G.act("택시 취소",()=>{cancel();G.closeCard();});G.act("닫기",G.closeCard);}
+const taxiScript=new URL(document.currentScript?.src||document.baseURI);
+let view,loading=false,failed=false,speech=null;
+function loadView(retry=false){
+  if(view||loading||(failed&&!retry))return;
+  loading=true;failed=false;
+  const script=document.createElement("script");script.src=new URL("taxi-ui.js"+taxiScript.search,taxiScript);
+  script.onload=script.onerror=()=>{
+    loading=false;script.remove();
+    const marker=$("tx-loading"),open=marker&&!$("card").hidden;
+    if(!window.createTaxiView){
+      failed=true;
+      if(open){marker.textContent=L("목적지 창을 불러오지 못했어요.","The destination menu could not load.");G.act(L("다시 시도","Retry"),pickDest,true);}
+      return;
+    }
+    view=window.createTaxiView({G,T,SV,$,E,L,won,isPres,night,fareOf,plan,go,cancel,fastForward,exitHere,board,toast,plen,V});
+    view.hud();
+    if(open)view.pickDest();
+    if(speech&&speech.cab===T.obj)view.say(speech.kind);
+    speech=null;
+  };
+  document.head.appendChild(script);
+}
+addEventListener("online",()=>{if(failed&&T.obj)loadView(true);});
+function closePendingPicker(){if($("tx-loading")&&!$("card").hidden)G.closeCard();}
+function pickDest(){
+  if(!G)return;
+  if(view){view.pickDest();return;}
+  G.cardOpen(isPres()?"👑 의전 차량":"🚕 관악 택시","",`<p id="tx-loading" class="note">${L("불러오는 중…","Loading…")}</p>`);
+  if(T.st==="coming"||T.st==="waiting")G.act("택시 취소",()=>{cancel();G.closeCard();});
+  G.act("닫기",G.closeCard);loadView(true);
+}
+function say(kind){
+  if(view)return view.say(kind);
+  speech={kind,cab:T.obj};loadView();
+}
 function cancel(){if(T.st==="riding"){exitHere();return;}if(T.st==="coming"||T.st==="waiting"){toast("택시를 취소했어요");leave();}}
 
 /* ───────── 탑승, 운행, 하차 ───────── */
@@ -158,7 +150,7 @@ function exitHere(arrived){const P=G.P;if(T.st!=="riding")return;T.st="exiting";
   if(arrived&&T.dest&&Math.hypot(T.dest.x-P.x,T.dest.z-P.z)>4){const b=G.buildingAt(T.dest.x,T.dest.z,6);G.walkTo(T.dest.x,T.dest.z,b||null);}
   try{if(window.RPG&&RPG._&&RPG._.R&&RPG._.R.cnt)RPG._.R.cnt.taxi=(RPG._.R.cnt.taxi||0)+1;}catch(_){}
   T.dest=null;leave();hud();}
-function leave(){T.st="leaving";T.leaveT=6;const P=G.P;// 앞으로 쭉 가다가 사라진다
+function leave(){closePendingPicker();T.st="leaving";T.leaveT=6;const P=G.P;// 앞으로 쭉 가다가 사라진다
   const a=T.yaw;const p=[[T.x,T.z],[T.x+Math.sin(a)*120,T.z+Math.cos(a)*120]];T.path=p;T.seg=0;T.u=0;hud();}
 function fastForward(){if(T.st!=="riding"||!T.path)return;let rem=0;for(let i=T.seg;i<T.path.length-1;i++)rem+=Math.hypot(T.path[i+1][0]-T.path[i][0],T.path[i+1][1]-T.path[i][1]);rem-=T.u;
   const min=Math.max(0,rem/(V*60/10));try{G.skipMinutes(min);}catch(_){}T.rideDist+=rem;const e=T.path[T.path.length-1];T.x=e[0];T.z=e[1];T.seg=T.path.length-1;T.u=0;arrive();}
@@ -189,24 +181,16 @@ function frame(rdt){if(!G||T.st==="idle"||G.speed<=0)return;const P=G.P;
 
 /* ───────── 화면 ───────── */
 function css(){if($("tx-css"))return;const s=document.createElement("style");s.id="tx-css";s.textContent=`
-#tx-hud{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:5;display:flex;gap:8px;align-items:center;padding:6px 10px;font-size:13px;box-shadow:0 6px 20px #0007;border:1px solid #f2c23080;max-width:94vw;flex-wrap:wrap;justify-content:center}
-#tx-hud b{color:#f2c230}#tx-hud button{font-size:12.5px;padding:4px 9px}
 #tx-btn{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(252px + env(safe-area-inset-bottom,0px));display:none;width:48px;height:48px;border-radius:50%;font-size:22px;padding:0;background:#1b2733b3;border:1px solid #f2c23099;z-index:3;box-shadow:0 4px 12px #0005}
 body.touch #tx-btn{display:block}#tx-btn.on{background:#f2c230}
-body.smash #tx-btn,body.smash #tx-hud,body.ui-typing #tx-btn{display:none!important}body.ui-clean #tx-hud{opacity:.8}`;document.head.appendChild(s);}
+body.smash #tx-btn,body.ui-typing #tx-btn{display:none!important}`;document.head.appendChild(s);}
 function buildUI(){css();const b=document.createElement("button");b.type="button";b.id="tx-btn";b.textContent="🚕";b.setAttribute("aria-label","택시 부르기");b.onclick=()=>call();document.body.appendChild(b);
   const add=()=>{const btns=document.querySelector("#hud .btns");if(!btns){setTimeout(add,400);return;}if($("txHudBtn"))return;const x=document.createElement("button");x.type="button";x.id="txHudBtn";x.textContent="🚕 택시";x.title="택시 부르기 (X)";x.onclick=()=>call();btns.appendChild(x);};add();}
-let hudKey="",hudAcc=0;
-function hud(){let el=$("tx-hud");const P=G&&G.P;if(T.st==="idle"){if(el)el.hidden=true;$("tx-btn")&&$("tx-btn").classList.remove("on");return;}css();
-  if(!el){el=document.createElement("div");el.id="tx-hud";el.className="panel";el.setAttribute("aria-live","polite");document.body.appendChild(el);el.addEventListener("click",e=>{const a=e.target.closest("[data-t]");if(!a)return;const k=a.dataset.t;if(k==="ff")fastForward();else if(k==="exit")exitHere();else if(k==="dest")pickDest();else if(k==="cancel")cancel();else if(k==="board"){if(Math.hypot(T.x-P.x,T.z-P.z)<45){G.P.x=T.x;G.P.z=T.z;board();}else toast("택시가 너무 멀어요. 가까이 가 주세요");}});}
-  $("tx-btn")&&$("tx-btn").classList.toggle("on",T.st!=="leaving");
-  let h="";const d=T.dest;
-  if(T.st==="coming"){const rem=T.path?plen(T.path.slice(T.seg))-T.u:0;h=`<span>🚕 택시 오는 중, ${Math.max(1,Math.round(rem/V))}초</span><span>${d?"→ <b>"+E(d.label)+"</b>":"목적지 미정"}</span><button type="button" data-t="dest">목적지</button><button type="button" data-t="cancel">취소</button>`;}
-  else if(T.st==="waiting"){const dd=Math.round(Math.hypot(T.x-P.x,T.z-P.z));h=`<span>🚕 택시가 ${dd}m 앞에서 기다려요</span><span>${d?"→ <b>"+E(d.label)+"</b>":"목적지 미정"}</span><button type="button" data-t="board" class="pri">바로 타기</button><button type="button" data-t="dest">목적지</button><button type="button" data-t="cancel">취소</button>`;}
-  else if(T.st==="riding"){let rem=0;if(T.path){for(let i=T.seg;i<T.path.length-1;i++)rem+=Math.hypot(T.path[i+1][0]-T.path[i][0],T.path[i+1][1]-T.path[i][1]);rem-=T.u;}
-    h=`<span>${isPres()?"👑 의전 차량":"🚕"} → <b>${E(d?d.label:"")}</b></span><span>남은 ${rem<1000?Math.round(rem)+"m":(rem/1000).toFixed(1)+"km"}</span><span>${isPres()?"무료":won(fareOf(T.rideDist))}${night()?" 🌙":""}</span><button type="button" data-t="ff">⏩ 빨리 감기</button><button type="button" data-t="exit">여기서 내리기</button>`;}
-  else if(T.st==="leaving"){el.hidden=true;return;}
-  if(h!==hudKey){hudKey=h;el.innerHTML=h;}el.hidden=false;}
+let hudAcc=0;
+function hud(){
+  if(view)view.hud();
+  else if(T.st!=="idle"&&T.st!=="leaving")loadView();
+}
 function hudTick(rdt){hudAcc+=rdt;if(hudAcc>0.4){hudAcc=0;hud();}}
 
 /* 큰 지도: '🚕 택시로' 버튼 (건물, 빈 곳, 이벤트 패널 모두) */
@@ -244,7 +228,7 @@ function calledSedan(){
       visible:()=>T.obj===cab&&T.st==="waiting",
       take(){
         if(T.obj!==cab)return null;
-        body.removeFromParent();dropObj();T.st="idle";T.dest=null;hud();
+        closePendingPicker();body.removeFromParent();dropObj();T.st="idle";T.dest=null;hud();
         return {mesh:body,restore:()=>body.removeFromParent()};
       }};
     cab.userData.car=car;

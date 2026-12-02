@@ -93,6 +93,7 @@ export class SharedVehicles {
   restore(conn, attachment) {
     const c = attachment.car&&migrate(attachment.car);
     conn.st.cars = attachment.cars === 1;conn.st.fleetHour=attachment.fleetHour??Math.floor(Date.now()/3600000);
+    conn.st.carMotion=attachment.carMotion===1;
     if(conn.st.id){
       conn.st.dispatch=(attachment.dispatch||[]).filter(t=>Date.now()<t.until);
       conn.st.patrolIds=new Set();
@@ -117,7 +118,7 @@ export class SharedVehicles {
     const c = this.car(conn);
     const st=conn.st,room=this.rooms.get(st.ch);
     const active=st.patrolIds?.size?[...st.patrolIds].map(id=>room?.cars.get(id)).filter(c=>c?.pursuit===st.id).map(copy):null;
-    return {patrols:active?.length?active:undefined,dispatch:st.dispatch?.length?st.dispatch:undefined,cars:conn.st.cars ? 1 : undefined, fleetHour:conn.st.fleetHour, car:c && seats(c).includes(conn.st.id) ? copy(c) : undefined };
+    return {patrols:active?.length?active:undefined,dispatch:st.dispatch?.length?st.dispatch:undefined,cars:conn.st.cars ? 1 : undefined, carMotion:st.carMotion?1:undefined, fleetHour:conn.st.fleetHour, car:c && seats(c).includes(conn.st.id) ? copy(c) : undefined };
   }
   send(conn, message) { try { conn.send(JSON.stringify({ t:"car", ...message })); } catch (_) {} }
   emit(room, message, filter) {
@@ -183,7 +184,30 @@ export class SharedVehicles {
     // including the last stop, so a car moved across campus never stays stranded at its old parking space.
     const now = Date.now(), all = !pose || !c.v || now - (c.farAt || 0) >= 2000;
     if (all) c.farAt = now;
-    this.emit(room, { op:"state", car:copy(c), exit }, all ? null : k => dist(k.st,c) <= 270);
+    if(all || c.pursuit){
+      // A full snapshot on stops and the two-second far refresh also repairs a missing client record.
+      this.emit(room, { op:"state", car:copy(c), exit }, all ? null : k => dist(k.st,c) <= 270);
+      return;
+    }
+    // Reliable, ordered motion between snapshots never changes seats or vehicle identity.
+    // Encode each negotiated wire format once, only when a nearby viewer needs it.
+    let motion, full;
+    for(const k of this.world.members.get(room.ch)||[]){
+      if(!k.st.id || !k.st.cars)continue;
+      const dx=k.st.x-c.x,dz=k.st.z-c.z;
+      if(dx*dx+dz*dz>270*270)continue;
+      try {
+        if(k.st.carMotion){
+          motion??=JSON.stringify({t:"car",op:"motion",car:{id:c.id,rev:c.rev,x:c.x,z:c.z,yaw:c.yaw,v:c.v,hp:c.hp,
+            ...(c.model==="roadster"?{alt:c.alt,thrust:c.thrust,boost:c.boost}:{}),
+            ...(c.model==="sl63"?{roof:c.roof}:{})}});
+          k.send(motion);
+        }else{
+          full??=JSON.stringify({t:"car",op:"state",car:copy(c)});
+          k.send(full);
+        }
+      }catch(_){}
+    }
   }
   freeSeat(c, id) {
     if (c.driver === id) { c.driver = null; c.v = 0;c.alt=0;c.thrust=0;c.boost=false; }
@@ -215,7 +239,7 @@ export class SharedVehicles {
   disconnect(conn) {
     const current=this.rooms.get(conn.st.ch);
     if(current)for(const c of current.cars.values())if(c.pursuit===conn.st.id)this.withdraw(current,c);
-    conn.st.cars=false;delete conn.st.fleetHour;delete conn.st.dispatch;delete conn.st.patrolIds;
+    conn.st.cars=false;conn.st.carMotion=false;delete conn.st.fleetHour;delete conn.st.dispatch;delete conn.st.patrolIds;
     const c = this.car(conn);
     if (!c || !seats(c).includes(conn.st.id)) return;
     const room = this.room(conn.st.ch), wasDriver = c.driver===conn.st.id;
@@ -304,7 +328,7 @@ export class SharedVehicles {
       const peer=[...peers].find(k=>k!==conn&&k.st.cars&&Number.isSafeInteger(k.st.fleetHour));
       st.fleetHour=peer?.st.fleetHour??st.fleetHour??Math.floor(Date.now()/3600000);
       for(const car of room.cars.values())this.advanceCoast(room,car);
-      st.cars=true;this.world.keep(conn);
+      st.cars=true;st.carMotion=m.motion===1;this.world.keep(conn);
       return this.send(conn,{op:"sync",fleetHour:st.fleetHour,dispatch:(st.dispatch||[]).filter(t=>Date.now()<t.until).map(t=>t.id),cars:[...room.cars.values()].map(copy)});
     }
     if (!st.cars || typeof m.id!=="string" || !ID.test(m.id)) return ack(false,"invalid");

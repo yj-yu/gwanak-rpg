@@ -77,6 +77,7 @@ function paintCondition(mesh,hp){
     if(old.smoke){old.smoke.removeFromParent();old.smoke.dispose();}
     finishes.delete(mesh);
   }
+  FleetModels.batchDoorDamage(mesh,stage>0);
   if(!stage)return;
   // Deform a private copy in body coordinates so the bonnet, glass and lamps
   // stay together. Parked instances, dealership models and other players can share the originals.
@@ -246,7 +247,7 @@ function makeRover(){
 }
 let ghostMaterial;
 function makeMesh(id,ghost){
-  const mesh=id==="rover"?makeRover():FleetModels.create(modelId(id));
+  const mesh=id==="rover"?makeRover():FleetModels.create(modelId(id),undefined,!ghost);
   mesh.userData.vid=modelId(id);
   if(ghost){
     ghostMaterial ||=new THREE.MeshBasicMaterial({color:0x9bb8c4,transparent:true,opacity:.32,depthWrite:false});
@@ -320,13 +321,15 @@ function nearby(){
   const P=G?.P;
   if(!P||!started()||D.on||P.contactActive||P.inside||P.riding||G.SM?.on||window.Taxi?.riding()||
     window.Vitals?.fainting?.()||/^(cat|duck)$/.test(window.__rpg?.role)||!window.CampusCars)return null;
-  const foot=G.standingHeight(P.x,P.z);let best=null,dist=4.8;
+  let foot,best=null,dist=4.8;
   const net=rides(),other=net?.enabled()&&net.nearby(P.x,P.z);
   const candidates=CampusCars.candidates(P.x,P.z,9);
   for(const c of (other?[other,...candidates]:candidates)){
     if(c.held||c.coast||condition(c)<=0||Math.abs(c.v||0)>4&&(c.driver||c.npcDriver)||Math.hypot(c.x-P.x,c.z-P.z)>6.5)continue;
     const yaw=c.ry??c.yaw;
-    if(Math.abs((c.y??foot)-foot)>2.2||!Number.isFinite(yaw))continue;
+    if(!Number.isFinite(yaw))continue;
+    foot??=G.standingHeight(P.x,P.z);
+    if(Math.abs((c.y??foot)-foot)>2.2)continue;
     for(const side of [-1,1]){
       const spec=FleetSpecs[c.model],gate=c.model==="shuttle"&&window.FleetShuttle?.gates[0];
       const along=gate?(gate[0]+gate[1])/2:.28;
@@ -734,30 +737,38 @@ function coastClearance(car,signedDistance){
   const length=Math.abs(signedDistance),dir=Math.sign(signedDistance);
   const spec=CAT[modelId(car.model)],side=spec.wid*.46,front=spec.len*.5*dir;
   const sin=Math.sin(car.yaw),cos=Math.cos(car.yaw),dx=sin*dir,dz=cos*dir;
+  const heights=[];
   const ends=[[0,0],[sin*front+cos*side,cos*front-sin*side],[sin*front-cos*side,cos*front+sin*side]];
   const h=(spec.len-spec.wid)*.5,r=spec.wid*.5+.08,bounds=G.D.bounds;
-  let clear=0,lastQuery=-Infinity,nearCars=[],before=circles(car.x,car.z,car.yaw,h,r);
+  let clear=0,lastQuery=-Infinity,nearCars=[];
   while(clear<length){
     const step=Math.min(.48,length-clear),next=clear+step;
     const x=car.x+dx*next,z=car.z+dz*next;
     if(clear-lastQuery>=14){
-      nearCars=obstacles({x,z,id:car.id}).map(o=>({...o,shape:circles(o.x,o.z,o.yaw,o.h,o.r)}));
+      nearCars=obstacles({x,z,id:car.id});
       lastQuery=clear;
     }
-    for(const [ox,oz] of ends){
-      const px=x+ox,pz=z+oz,bx=px-dx*step,bz=pz-dz*step;
+    for(let i=0;i<ends.length;i++){
+      const [ox,oz]=ends[i],px=x+ox,pz=z+oz,bx=px-dx*step,bz=pz-dz*step;
       if(px<bounds[0]+1||px>bounds[2]-1||pz<bounds[1]+1||pz>bounds[3]-1||
-        !G.walkable(px,pz)||G.buildingAt(px,pz)||window.EngineeringFalls?.crossesFace?.(bx,bz,px,pz)||
-        Math.abs(surfY(px,pz)-surfY(bx,bz))>.48+step*.60)return clear;
+        !G.walkable(px,pz)||G.buildingAt(px,pz)||window.EngineeringFalls?.crossesFace?.(bx,bz,px,pz))return clear;
+      const ground=surfY(px,pz);
+      if(Math.abs(ground-(heights[i]??surfY(bx,bz)))>.48+step*.60)return clear;
+      heights[i]=ground;
     }
-    const after=circles(x,z,car.yaw,h,r),ground=surfY(x,z);
+    let after,before;
     for(const o of nearCars){
       const reach=h+r+o.h+o.r;
-      if(Math.abs(x-o.x)>reach||Math.abs(z-o.z)>reach||Math.abs(ground-o.y)>3.5)continue;
+      if(Math.abs(x-o.x)>reach||Math.abs(z-o.z)>reach||Math.abs(heights[0]-o.y)>3.5)continue;
+      after??=circles(x,z,car.yaw,h,r);
+      o.shape??=circles(o.x,o.z,o.yaw,o.h,o.r);
       const gap=contact(after,o.shape).gap;
-      if(gap<=0&&gap<contact(before,o.shape).gap-1e-5)return clear;
+      if(gap<=0){
+        before??=circles(car.x+dx*clear,car.z+dz*clear,car.yaw,h,r);
+        if(gap<contact(before,o.shape).gap-1e-5)return clear;
+      }
     }
-    before=after;clear=next;
+    clear=next;
   }
   return clear;
 }
@@ -942,7 +953,7 @@ function drive(rdt){const P=G.P,s=D.spec;
   const gearing=boost?2:1,vmax=(R.on?s.vRace:s.vFree)*gearing;
   const n=Math.max(1,Math.ceil(dt/0.02)),h=dt/n;let hitMsg=null;
   const airborne=D.alt>2.4,ppl=airborne?[]:people(),obs=obstacles();
-  const visibleKeys=new Set(obs.map(o=>o.key));for(const k of contacts.keys())if(!visibleKeys.has(k))contacts.delete(k);
+  for(const k of contacts.keys())if(!obs.some(o=>o.key===k))contacts.delete(k);
   for(let i=0;i<n&&dt>0;i++){const fx=Math.sin(D.yaw),fz=Math.cos(D.yaw);let a=0;
     if(th>0)a=D.v<-0.3?s.brake:s.acc*th*gearing*(.58+.42*condition(D)/100)*Math.max(0,1-D.v/(s.vRace*1.05*gearing))*(D.noFuel?0.3:1);
     else if(th<0)a=D.v>0.3?-s.brake*(-th):-s.acc*0.5*(-th);
@@ -979,10 +990,13 @@ function drive(rdt){const P=G.P,s=D.spec;
       continue;
     }
     const mh=Math.max(0,half-s.wid/2),mr=s.wid/2+.1;
-    const after=circles(nx,nz,D.yaw,mh,mr),before=circles(D.x,D.z,D.yaw,mh,mr);
-    let blocked=false;
+    let after,before,blocked=false;
     for(const o of obs){
-      const shape=circles(o.x,o.z,o.yaw,o.h,o.r),touch=contact(after,shape);
+      // Even the outside bumper circles cannot be within the .38 m contact margin.
+      const reach=mh+mr+o.h+o.r+.38;
+      if(Math.abs(nx-o.x)>reach||Math.abs(nz-o.z)>reach){contacts.delete(o.key);continue;}
+      after??=circles(nx,nz,D.yaw,mh,mr);
+      const shape=o.shape??=circles(o.x,o.z,o.yaw,o.h,o.r),touch=contact(after,shape);
       if(touch.gap>.38){contacts.delete(o.key);continue;}
       if(touch.gap>0)continue;
       const closing=(vx-o.vx)*touch.nx+(vz-o.vz)*touch.nz;
@@ -991,6 +1005,7 @@ function drive(rdt){const P=G.P,s=D.spec;
         if(!D.on)return;
         if(closing>2)hitMsg=L("💥 차량과 충돌했어요.","💥 Vehicle collision.");
       }
+      before??=circles(D.x,D.z,D.yaw,mh,mr);
       if(touch.gap<contact(before,shape).gap-.00001){blocked=true;break;}
     }
     if(blocked)continue;

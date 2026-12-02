@@ -159,10 +159,15 @@ function struck(a,dx,dz,speed,mine){
 }
 function traffic(dt){
   if(window.Vehicles?._R.on)return; // The event closes its circuit to ordinary traffic and pedestrians.
-  const actors=[];
-  if(onFoot())actors.push(P);
-  for(const a of civilians()){const p=point(a);if(Math.abs(p.x-P.x)<34&&Math.abs(p.z-P.z)<34)actors.push(a);}
-  if(!actors.length)return;
+  const walking=onFoot();
+  let actors;
+  function nearbyActors(){
+    if(actors)return actors;
+    actors=walking?[P]:[];
+    for(const a of civilians()){const p=point(a);if(Math.abs(p.x-P.x)<34&&Math.abs(p.z-P.z)<34)actors.push(a);}
+    return actors;
+  }
+  if(!walking&&!nearbyActors().length)return;
   const seen=new Set();
   function check(mesh,id,mine=false,alt=0){
     if(seen.has(mesh))return;
@@ -171,24 +176,25 @@ function traffic(dt){
     const p=mesh.position;
     if(Math.abs(P.x-p.x)>56||Math.abs(P.z-p.z)>56){tracks.delete(mesh);return;}
     let t=tracks.get(mesh);
-    if(!t){tracks.set(mesh,{x:p.x,z:p.z,contacts:new Set()});return;}
+    if(!t){tracks.set(mesh,{x:p.x,z:p.z,contacts:null});return;}
     const dx=p.x-t.x,dz=p.z-t.z,dist=Math.hypot(dx,dz),speed=dist/dt;
     const spec=FleetSpecs[id];if(!spec)return;
     const sin=Math.sin(mesh.rotation.y),cos=Math.cos(mesh.rotation.y);
     const sx=dx*cos-dz*sin,sz=dx*sin+dz*cos,len=spec.length/2+.28,wid=spec.width/2+.29;
-    const current=new Set();
+    let current=null,axle;
     if(speed<78&&dist<7){
-      for(const a of actors){
+      for(const a of nearbyActors()){
         if(a===P&&mine)continue;
         const pos=point(a),x=pos.x-(p.x+t.x)/2,z=pos.z-(p.z+t.z)/2;
         const cx=x*cos-z*sin,cz=x*sin+z*cos;
         if(Math.abs(cx)>wid+Math.abs(sx)/2||Math.abs(cz)>len+Math.abs(sz)/2||
            Math.abs(cx*sz-cz*sx)>wid*Math.abs(sz)+len*Math.abs(sx))continue;
-        const ground=g.standingHeight(pos.x,pos.z),axle=g.standingHeight(p.x,p.z);
+        const ground=g.standingHeight(pos.x,pos.z);
+        axle??=g.standingHeight(p.x,p.z);
         if(Math.abs(ground-axle)>1.7)continue;
         // A stopped car remains a resting contact. Leaving its footprint re-arms a hit.
-        current.add(a);
-        if(speed>=2.7&&!t.contacts.has(a))struck(a,dx,dz,speed,mine);
+        (current??=new Set()).add(a);
+        if(speed>=2.7&&!t.contacts?.has(a))struck(a,dx,dz,speed,mine);
       }
     }
     t.x=p.x;t.z=p.z;t.contacts=current;

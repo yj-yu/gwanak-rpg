@@ -64,14 +64,18 @@ async function startServer(root, { compress = false } = {}) {
   };
 }
 
-function launchBrowser({ runtime = false } = {}) {
+function browserOptions({ runtime = false } = {}) {
   const macChrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   const executablePath = process.env.CHROME || (process.platform === 'darwin' && fs.existsSync(macChrome) ? macChrome : chromium.executablePath());
   const args = ['--disable-background-timer-throttling'];
   if (process.platform === 'darwin') args.push('--use-angle=metal');
   if (runtime) args.push('--enable-precise-memory-info');
   else args.push('--disable-blink-features=AutomationControlled', '--use-gl=angle', '--disable-renderer-backgrounding');
-  return chromium.launch({ executablePath, headless: true, args });
+  return { executablePath, headless: true, args };
+}
+
+function launchBrowser(options) {
+  return chromium.launch(browserOptions(options));
 }
 
 function outputDirectory() {
@@ -89,4 +93,4 @@ function revision(root) {
   return execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 }
 
-module.exports = { startServer, launchBrowser, outputDirectory, writeJSON, revision };
+module.exports = { startServer, browserOptions, launchBrowser, outputDirectory, writeJSON, revision };

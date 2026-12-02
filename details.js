@@ -117,7 +117,7 @@ const queue=[];{const KIND=["fresh","fresh","senior","grad","fresh","senior","fr
     else return;
     let k=0;for(let i=0;i<n*2&&k<n;i++){const t=i*0.85;let x=x0+ux*t,z=z0+uz*t;if(!ok(x,z)){x=x0-ux*(t+5.2);z=z0-uz*(t+5.2);if(!ok(x,z))continue;}
       L.setSeed(7000+si*97+k*31);const m=L.buildPerson(KIND[(k+si)%KIND.length]);const y=G.hAt(x,z)+(window.Roads&&Roads.lift?Roads.lift(x,z):0);
-      m.position.set(x+(rnd()-0.5)*0.15,y,z+(rnd()-0.5)*0.15);m.rotation.y=Math.atan2(fx,fz)+(rnd()-0.5)*0.6;m.visible=false;scene.add(m);m.userData.q={x,z,i:k,n};queue.push(m);k++;}});}
+      m.position.set(x+(rnd()-0.5)*0.15,y,z+(rnd()-0.5)*0.15);m.rotation.y=Math.atan2(fx,fz)+(rnd()-0.5)*0.6;m.visible=m.matrixWorldAutoUpdate=false;scene.add(m);m.userData.q={x,z,i:k,n};queue.push(m);k++;}});}
 stats.queue=queue.length;
 
 /* 12) 계절 디테일 (2026-11-29): tour.js 가 정한 계절(document.body.dataset.season, 없으면 게임 날짜)에 맞춰
@@ -168,7 +168,7 @@ function tick(now){if(document.hidden){last=now;requestAnimationFrame(tick);retu
   if(ducks.length&&jc){const nearDuck=!cam||Math.hypot(cam.x-jc[0],cam.z-jc[1])<180;dim.visible=nearDuck;
     if(nearDuck){ducks.forEach((d,i)=>{d.a+=d.w*dt;const x=jc[0]+Math.cos(d.a)*d.r,z=jc[1]+Math.sin(d.a)*d.r;Q.setFromAxisAngle(Y,-d.a);M.compose(V.set(x,d.y+Math.sin(now/600+i)*0.03,z),Q,ONE);dim.setMatrixAt(i,M);});dim.instanceMatrix.needsUpdate=true;}}
   // 셔틀 줄: 0.25초마다 가시성 갱신
-  if(now-qCullT>250){qCullT=now;const h=G.hourOf(),wk=(G.wday?G.wday():0)<5;const busy=wk&&((h>=8&&h<10)||(h>=17&&h<19));queue.forEach(m=>{const q=m.userData.q;const nq=busy?q.n:(h>=7&&h<22?Math.min(2,q.n-1):0);m.visible=q.i<nq&&(!cam||Math.hypot(cam.x-q.x,cam.z-q.z)<150);});}
+  if(now-qCullT>250){qCullT=now;const h=G.hourOf(),wk=(G.wday?G.wday():0)<5;const busy=wk&&((h>=8&&h<10)||(h>=17&&h<19));queue.forEach(m=>{const q=m.userData.q;const nq=busy?q.n:(h>=7&&h<22?Math.min(2,q.n-1):0);m.visible=m.matrixWorldAutoUpdate=q.i<nq&&(!cam||Math.hypot(cam.x-q.x,cam.z-q.z)<150);});}
 }catch(e){}requestAnimationFrame(tick);}
 requestAnimationFrame(tick);
 SP.birds=birds;SP.jaha=jc;A.details=stats;try{const fs=document.createElement('script');fs.src='fun.js';fs.onerror=()=>{};document.body.appendChild(fs);}catch(e){}console.log("[DETAILS] ready",JSON.stringify(stats));

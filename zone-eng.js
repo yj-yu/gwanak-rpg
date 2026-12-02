@@ -1771,7 +1771,10 @@ function* buildOne(b,S,F,Tm){
     }
   }
   const info={Y0,YT,P,FMIN,LG,FH,par,eav,gmn,gmx};
-  if(S.x&&XTRA[S.x])XTRA[S.x](b,S,F,Tm,info);
+  if(S.x&&XTRA[S.x]){
+    const steps=XTRA[S.x](b,S,F,Tm,info);
+    if(steps)yield* steps;
+  }
   b.fl=info.floors||S.fl;b.ground=gmn;b.top=info.top||YT+par;b.H=b.top-gmn;
   if(record){b.h=record[1]||b.H;b.fl=record[0];b.floorSource="서울시 건축물대장 표제부";}else if(S.id==="33"||S.surveyed)b.h=b.H;
   if(b.labelS)b.labelS.position.y=b.top+5;
@@ -1941,8 +1944,8 @@ const XTRA={
       const [x,z]=at(u,-2.16);
       return {x,z,y:base+.04,ry:Math.atan2(front.n[0],front.n[1])};
     });
-    CampusCars.place(G.scene,cars,!MOBILE,175);
     I.top=Math.max(I.YT+I.par,top+.04);
+    return CampusCars.placeSteps(G.scene,cars,!MOBILE,175);
   },
   // 글로벌공학교육센터 운영 안내서 표지의 38동 유리 코너와 5층 도면.
   // https://snu38.snu.ac.kr/img/brochure.pdf

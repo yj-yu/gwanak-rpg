@@ -66,11 +66,15 @@
     function strip(prev,next) {
       const [x,,z]=next[1],[ax,,az]=prev[1];
       if(Math.max(ax,x)<xmin||Math.min(ax,x)>xmax||Math.max(az,z)<zmin||Math.min(az,z)>zmax)return;
-      const key=Math.floor(x/175)+","+Math.floor(z/175);
+      // Draw nine neighbouring survey tiles with one soil material. Keep the
+      // original 175 m seams so fitting and averaging vertex normals stay local.
+      const tileX=Math.floor(x/175),tileZ=Math.floor(z/175);
+      const key=Math.floor(tileX/3)+","+Math.floor(tileZ/3);
       let batch=chunks.get(key);
       if(!batch){batch={pos:[],uv:[],verge:[],indices:[]};chunks.set(key,batch);}
-      const a=batch.last===prev?batch.lastIndex:appendRow(batch,prev);
+      const a=batch.last===prev&&batch.tileX===tileX&&batch.tileZ===tileZ?batch.lastIndex:appendRow(batch,prev);
       const b=appendRow(batch,next);batch.last=next;batch.lastIndex=b;
+      batch.tileX=tileX;batch.tileZ=tileZ;
       batch.indices.push(a,a+1,b,a+1,b+1,b,a+1,a+2,b+1,a+2,b+2,b+1);
     }
     // Keep the OSM joins and centre stripe. Within a straight mapped segment,
@@ -221,8 +225,14 @@
       const edge=new Int16Array(colors.count);
       for(let i=0;i<edge.length;i++)edge[i]=Math.round(colors.getX(i)*32767);
       geo.setAttribute("verge",new T.BufferAttribute(edge,1,true));geo.deleteAttribute("color");
+      yield;
       geo.computeVertexNormals();
-      geo.setAttribute("normal",new T.BufferAttribute(Int8Array.from(geo.attributes.normal.array,v=>Math.round(v*127)),3,true));
+      const normals=geo.attributes.normal.array,packed=new Int8Array(normals.length);
+      for(let i=0;i<packed.length;i++){
+        if((i&4095)===0)yield;
+        packed[i]=Math.round(normals[i]*127);
+      }
+      geo.setAttribute("normal",new T.BufferAttribute(packed,3,true));
       const mesh=new T.Mesh(geo,material);mesh.receiveShadow=true;
       if(!group.children.length)window.Render?.prepareDetail?.(mesh,{keepVisible:true});
       group.add(mesh);yield;
