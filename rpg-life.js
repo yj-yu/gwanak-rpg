@@ -237,10 +237,15 @@ function semShow(html){card("📅 "+(CHAINS[(semNow()||{}).id]||{name:"이벤트
 /* ───────── 퀴즈 (사실 카드) ───────── */
 function quizPool(){const old=(X._more&&X._more.HIST||[]).map((h,i)=>({id:h.id||("h"+i),...h}));return [...FACTS,...old.filter(h=>!FACTS.some(f=>f.q===h.q))];}
 function learn(id){if(id&&!L.facts.includes(id)){L.facts.push(id);G.toast(`관악 사실 카드 +1 (${L.facts.length}/${quizPool().length})`);}}
-function quizCard(n,title,onDone){const pool=quizPool();const un=shuf(pool.filter(f=>!L.facts.includes(f.id)));const qs=[...un,...shuf(pool)].slice(0,n);let i=0,ok=0;
-  const next=()=>{if(i>=qs.length){onDone&&onDone(ok,qs.length);return;}const f=qs[i];const opts=shuf([f.a,...f.w]);
-    card(title||"관악 퀴즈",`${i+1}/${qs.length}`,`<p>${E(f.q)}</p>`);
-    opts.forEach((o,k)=>G.act(o,()=>{const right=o===f.a;if(right){ok++;L.quizOk++;learn(f.id);xp(12,"정답");}i++;$("cbody").innerHTML=`<p>${right?"⭕ 정답!":"❌ 아쉽!"} ${E(f.x)}</p>`;$("cacts").innerHTML="";G.act(i<qs.length?"다음 문제":"결과 보기",next,true);},k===0));};
+// Select unseen facts first, then previously learned facts, without repeating a question.
+function quizCard(n,title,onDone){const pool=quizPool();const un=shuf(pool.filter(f=>!L.facts.includes(f.id))),known=shuf(pool.filter(f=>L.facts.includes(f.id)));const qs=[...un,...known].filter((f,i,a)=>a.findIndex(x=>x.q===f.q)===i).slice(0,n);
+  const owner=L;let i=0,ok=0,finished=false;
+  const next=()=>{if(L!==owner||finished)return;if(i>=qs.length){finished=true;onDone&&onDone(ok,qs.length);return;}const f=qs[i],opts=shuf([f.a,...f.w]);
+    card(title||"관악 퀴즈",`${i+1}/${qs.length}`,`<p id="lifeQuizQuestion">${E(f.q)}</p>`);
+    const current=lifeCardGuard("lifeQuizQuestion");let answered=false;
+    opts.forEach((o,k)=>G.act(o,()=>{if(answered||!current())return;answered=true;const right=o===f.a;if(right){ok++;L.quizOk++;learn(f.id);xp(12,"정답");}i++;$("cbody").innerHTML=`<p id="lifeQuizFeedback">${right?"⭕ 정답!":"❌ 아쉽!"} ${E(f.x)}</p>`;$("cacts").innerHTML="";
+      const feedback=lifeCardGuard("lifeQuizFeedback");let advanced=false;
+      G.act(i<qs.length?"다음 문제":"결과 보기",()=>{if(advanced||!feedback())return;advanced=true;next();},true);},k===0));};
   next();}
 
 /* ───────── 의뢰 게시판 (템플릿 36종) ─────────
