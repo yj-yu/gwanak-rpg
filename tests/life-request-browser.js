@@ -57,5 +57,33 @@ const {chromium}=require("playwright");
   assert.deepEqual(npc,{closedBlocked:true,valid:true,replacedBlocked:true});
   console.log("PASS: real NPC gift consumption, stale gift button and replacement card isolation");
 
+  const relay=await p.evaluate(()=>{
+   const life=RPGLife,g=__g,B=life.L().board,n=g.npcs.find(x=>x.arch==="senior"),b=g.SU||g.NAMED.find(x=>x.inCampus!==false);
+   if(!n||!b||g.B[b.i]!==b)throw Error("missing relay world fixtures");
+   const tpl=life.TPL.find(x=>x.id==="routecheck");if(!tpl)throw Error("missing checklist template");
+   const q={uid:++B.seq,tpl:tpl.id,kind:"relay",arch:"senior",b:b.i,bl:b.label,phase:0,title:"test checklist",ask:"test",client:"test",done:false,rw:{xp:tpl.xp,money:tpl.money,coin:1}};
+   B.offers=[q];if(!life.accept(q))throw Error("relay accept failed");
+   const previousInside=g.P.inside,coins=B.coin,done=B.doneN;
+   g.cardOpen("NPC","","<p>test</p>");RPGX.storyTalk(n);
+   const pick=[...document.querySelectorAll("#cacts button")].find(x=>x.textContent.includes("점검표 받기"));if(!pick)throw Error("missing pickup button");
+   pick.click();pick.click();
+   const picked=q.phase===1&&B.doneN===done&&B.active.includes(q);
+   g.P.inside=b; // controlled location fixture; live tick handles the inspection.
+   window.__relayFixture={q,n,previousInside,done,coins};
+   return {picked};
+  });
+  assert.equal(relay.picked,true);
+  await p.waitForFunction(()=>window.__relayFixture.q.phase===2,null,{timeout:30000});
+  const finished=await p.evaluate(()=>{
+   const g=__g,B=RPGLife.L().board,{q,n,previousInside,done,coins}=window.__relayFixture;
+   g.P.inside=previousInside;
+   const noEarlyReward=B.doneN===done&&B.active.includes(q);
+   g.cardOpen("NPC","","<p>test</p>");RPGX.storyTalk(n);
+   const btn=[...document.querySelectorAll("#cacts button")].find(x=>x.textContent.includes("점검 결과 전달"));if(!btn)throw Error("missing report button");
+   btn.click();btn.click();
+   return {noEarlyReward,complete:B.doneN===done+1&&!B.active.includes(q),coins:B.coin-coins};
+  });
+  assert.equal(finished.noEarlyReward,true);assert.equal(finished.complete,true);assert.ok(finished.coins>=1&&finished.coins<=3);
+  console.log("PASS: real NPC pickup/report actions and live inspection tick with controlled building fixture");
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
