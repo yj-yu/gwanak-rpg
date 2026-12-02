@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
-from mapillary_evidence import query
+from mapillary_evidence import query, select_candidates, rank
 from mapillary_report import validate, summarize, validate_inventory
 
 class ReportTest(unittest.TestCase):
@@ -127,6 +127,39 @@ class QueryTest(unittest.TestCase):
                 with self.assertRaises(RuntimeError) as ctx:
                     query("test-token", 127, 37.58)
                 self.assertEqual(str(ctx.exception), message)
+
+class CandidateTest(unittest.TestCase):
+    def candidate(self, ident, score, date=None, sequence=None):
+        return dict(id=str(ident), score=score, captured_at=date, sequence=sequence)
+
+    def test_recent_photo_preferred_only_in_comparable_geometry_band(self):
+        old = self.candidate(1, 10.0, 1600000000000)
+        recent = self.candidate(2, 14.9, 1700000000000)
+        far = self.candidate(3, 15.0, 1800000000000)
+        unknown = self.candidate(4, 10.1)
+        self.assertEqual([v["id"] for v in select_candidates([far, old, unknown, recent])],
+                         ["2", "1", "4", "3"])
+
+    def test_string_and_object_sequence_share_cap(self):
+        candidates = [self.candidate(i, 10, sequence="abc" if i % 2 else {"id":"abc"})
+                      for i in range(1, 7)]
+        candidates += [self.candidate(7, 10), self.candidate(8, 10, sequence="7")]
+        self.assertEqual([v["id"] for v in select_candidates(candidates)], ["1","2","3","7","8"])
+
+    def test_duplicate_image_and_global_cap(self):
+        candidates = [self.candidate(i, 10) for i in range(1, 15)]
+        selected = select_candidates(candidates + candidates)
+        self.assertEqual(len(selected), 12)
+        self.assertEqual(len({v["id"] for v in selected}), 12)
+        self.assertEqual(selected, select_candidates(list(reversed(candidates))))
+
+    def test_invalid_dates_and_sequences_normalized(self):
+        b = {"c":[0,0], "p":[[-1,-1],[1,-1],[1,1],[-1,1]]}
+        row = {"id":"123","geometry":{"coordinates":[127,37.58]},
+               "sequence":{"id":"abc"}, "captured_at":"invalid"}
+        result = rank(row, b, [127,37.58])
+        self.assertEqual(result["sequence"], "abc")
+        self.assertIsNone(result["captured_at"])
 
 if __name__ == "__main__":
     unittest.main()
