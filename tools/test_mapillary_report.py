@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
-from mapillary_evidence import query, select_candidates, rank
+from mapillary_evidence import query, select_candidates, rank, select_coverage_samples
 from mapillary_report import validate, summarize, validate_inventory
 
 class ReportTest(unittest.TestCase):
@@ -223,6 +223,27 @@ class CandidateTest(unittest.TestCase):
         self.assertEqual(result["heading_error_deg"],0)
         row["compass_angle"] = float("inf")
         self.assertIsNone(rank(row,b,[127,37.58])["heading_error_deg"])
+
+class RoadCoverageTest(unittest.TestCase):
+    def test_budget_covers_previously_missed_center(self):
+        points = [(0,0), (1,0), (100,0), (101,0)]
+        centers = [(0,0), (100,0)]
+        self.assertEqual(select_coverage_samples(points, centers, 2, radius=10),
+                         [(0,0), (100,0)])
+
+    def test_prioritize_multi_building_coverage(self):
+        points = [(0,0), (30,0), (100,0)]
+        centers = [(0,0), (30,0), (40,0), (100,0)]
+        self.assertEqual(select_coverage_samples(points, centers, 2, radius=15),
+                         [(30,0), (0,0)])
+
+    def test_preserve_original_order_for_unused_budget_and_ties(self):
+        points = [(0,0), (100,0), (101,0)]
+        centers = [(100,0)]
+        self.assertEqual(select_coverage_samples(points, centers, 2, radius=5),
+                         [(100,0), (0,0)])
+        self.assertEqual(select_coverage_samples(points, centers, 3), points)
+        self.assertEqual(select_coverage_samples([], centers, 2), [])
 
 if __name__ == "__main__":
     unittest.main()
