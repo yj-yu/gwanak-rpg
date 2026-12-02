@@ -602,9 +602,11 @@ for (const t of ["keydown", "pointerdown", "touchstart"]) addEventListener(t, ()
 function saveNow(force) {
   if (!me || !welcomed) return false;
   if (holdSave && !force) return false;
+  if (holdSave && force && localStorage.getItem(PENDING)) { G.toast("서버 세이브 복구 후 저장해 주세요"); return false; }
   const started = !window.__rpg || window.__rpg.started !== false;
   if (!started && !force) return false;
   let rpg = null; try { rpg = RS() ? RS().collect() : null; } catch (e) {}
+  if (started && (!rpg || !rpg.character)) { if (force) G.toast("진행을 읽지 못해 저장하지 않았어요"); return false; }
   // 실제 위치를 숨기는 중이면 세이브 안의 위치도 마지막으로 보낸 자리로 바꿔 넣는다(진짜 좌표를 서버에 남기지 않는다)
   if (rpg && rpg.character && gpsHidden()) { const q = shownPos(); if (q) rpg = { ...rpg, character: { ...rpg.character, pos: { x: +q.x.toFixed(1), z: +q.z.toFixed(1) } } }; else return false; }
   const ls = lsBundle();
@@ -649,7 +651,7 @@ function applyBlob(str, at) {
         } catch (e) {}
       }
       if (n < 12) { setTimeout(() => tryApply(n + 1), 250); return; }
-      holdSave = false; G.toast("☁️ 서버 세이브를 로컬에 저장했어요 (불러오기에서 이어할 수 있어요)");
+      G.toast("☁️ 서버 세이브 적용 실패: 자동 서버 저장을 멈췄어요. 관악에서 다시 불러와 주세요.");
     };
     tryApply(0); return;
   }
@@ -666,7 +668,7 @@ function applyPending() {
   const tryIt = (n) => {
     let r; try { r = RS() && RS().apply ? RS().apply(p, { keepTime: true }) : undefined; } catch (e) { r = undefined; if (n === 0 || n === 239) console.warn("net: 세이브 적용 대기", e && e.message); }
     if (r === true) { done(); G.toast("☁️ 서버 세이브를 불러왔어요"); return release(); }
-    if (r === false || n >= 240) { done(); return release(); }     // false = 형식이 맞지 않음(안내는 apply가 했다)
+    if (r === false || n >= 240) { G.toast("☁️ 서버 세이브 적용 실패: 자동 서버 저장을 멈췄어요. 관악에서 다시 불러와 주세요."); return; }
     setTimeout(() => tryIt(n + 1), 500);
   };
   tryIt(0);
