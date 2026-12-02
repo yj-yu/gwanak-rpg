@@ -1,7 +1,8 @@
-/* 관악 로딩 화면 (loading.js): 간결한 시작 화면의 진행률을 표시한다.
-   본체 #loading에 실제 진행률과 간결한 상태만 표시한다. 문구 목록은 기존 API 호환용으로 유지한다.
+/* 관악 로딩 화면 (loading.js): 지도를 불러오는 동안 심즈 로딩창처럼 개그 문구, 꿀팁, 진행바를 보여 준다.
+   본체 #loading 상자 안에 관악산 밤하늘, 도는 정문 '샤', 진행바, 꿀팁 띠를 덧붙인다. 원래 h1과 #loadmsg는 그대로 둔다(#loadmsg는 오류가 날 때만 보인다).
    문구 원본은 프로젝트 문서 '로딩-화면-문구.md'. {n} {d} {k}는 그때그때 무작위 숫자로 채운다.
    규칙: 실제 사망, 희생 사건, 실존 인물 이름은 넣지 않는다.
+   연출: 수강신청 문구가 떠 있는 동안 진행바가 가끔 뒤로 간다. 끝날 때 99%에서 잠깐 멈춘다("관악의 전통"). 아무 키나 누르면 바로 넘어간다.
    외부 API: window.LoadingLines = {GAGS, TIPS, gag(), tip(), progress(값0~100, 단계이름), finish(끝나면부를함수)}
      본체 boot가 단계마다 progress()를 부르고, 마지막에 finish(()=>$("loading").hidden=true)로 화면을 닫는다.
      loading.js가 없거나 실패해도 본체는 hidden=true로 바로 닫는다. */
@@ -104,6 +105,8 @@ const TIPS=[
 "야구부, 농대 밴드, 로켓 오배송을 다 풀면 학생회관에서 새 이야기가 열립니다.",
 "더 웃긴 개그가 떠올랐나요? Tab 메뉴의 💡 건의함에 넣어 주세요. 채택되면 닉네임과 함께 게임에 실립니다."
 ];
+const NINETY_NINE="99%에서 멈추는 건 관악의 전통입니다...";
+const DONE_LINE="로딩 완료! 오늘도 등산 화이팅";
 const ri=n=>Math.floor(Math.random()*n);
 const fill=s=>s.replace("{n}",String(40+ri(2960))).replace("{d}",String(3+ri(60))).replace("{k}",String(4+ri(20)));
 let gi=ri(GAGS.length),ti=ri(TIPS.length);
@@ -114,31 +117,102 @@ window.LoadingLines=API;
 
 const box=document.getElementById("loading");if(!box)return;
 const inner=box.firstElementChild||box;
+const reduce=matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ───── 모양 ───── */
 const css=document.createElement("style");css.textContent=`
-#loading.ll{background:#101923;color:#eef1f4;overflow:hidden}
-#loading.ll>div{width:min(360px,100%);margin:auto}
-#loading.ll h1{font:650 clamp(34px,7vw,58px)/1.1 system-ui,sans-serif;letter-spacing:-.045em;color:#eef1f4;margin:0 0 30px}
+#loading.ll{background:radial-gradient(120% 80% at 50% 115%,#2b4752 0%,#1f3340 38%,#1b2733 72%);overflow:hidden}
+#loading.ll>div:not(.ll-bg){position:relative;z-index:1;display:grid;justify-items:center;gap:0;width:min(560px,100%)}
+.ll-bg{position:absolute;inset:0;pointer-events:none}
+.ll-stars{position:absolute;inset:0 0 42% 0}
+.ll-stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;animation:llTw 3s infinite ease-in-out}
+@keyframes llTw{50%{opacity:.15}}
+.ll-mtn{position:absolute;left:0;right:0;bottom:0;width:100%;height:34%}
+.ll-key{width:120px;height:120px;perspective:500px;margin-bottom:6px}
+.ll-key b{display:grid;place-items:center;width:100%;height:100%;font:400 104px/1 var(--display);color:var(--amber);text-shadow:0 0 22px #f0b33a88,0 6px 0 #8f6414;animation:llSpin 3.2s infinite linear}
+@keyframes llSpin{to{transform:rotateY(360deg)}}
+#loading.ll h1{font-size:30px;color:var(--ink)}
+#loading.ll .ll-mission{margin:10px 0 2px;max-width:36em;padding:0 14px;color:#d9e5e8;font:400 clamp(12px,2.5vw,15px)/1.55 system-ui,sans-serif;text-align:center;word-break:keep-all}
+#loading.ll .ll-mission strong{display:block;color:var(--ink);font-weight:650;margin-bottom:4px}
+@media(max-height:520px){#loading.ll .ll-mission{margin:4px 0;font-size:12px}#loading #loadgag{margin-top:8px;font-size:18px;min-height:2em}.ll-bar{margin-top:8px}}
 #loading.ll #loadmsg{display:none}
-#loading.ll-err #loadmsg{display:block;color:#f3a49e;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
-#loading[hidden]{display:none!important}
-.ll-track{height:3px;border-radius:3px;background:#ffffff20;overflow:hidden}
-#loadfill{height:100%;width:0;border-radius:3px;background:#d7e0e9}
-.ll-err #loadfill{background:#e9776b}
-.ll-row{display:flex;justify-content:space-between;gap:12px;margin-top:10px;font:400 12px/1.4 system-ui,sans-serif;color:#afbac7}
-#loadpct{font-variant-numeric:tabular-nums}
-`;
+#loading.ll-err #loadmsg{display:block;color:var(--rose)}
+#loading #loadgag{font:400 clamp(20px,3.4vw,27px)/1.3 var(--display);color:var(--ink);margin:18px 0 0;min-height:2.6em;max-width:24em;text-wrap:balance;word-break:keep-all;transition:opacity .25s,transform .25s}
+#loading #loadgag.out{opacity:0;transform:translateY(6px)}
+.ll-bar{width:min(480px,86vw);margin-top:16px}
+.ll-track{height:12px;border-radius:99px;background:#ffffff1f;overflow:hidden;box-shadow:inset 0 2px 4px #0006}
+#loadfill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--rose),var(--amber));transition:width .3s ease-out}
+.ll-err #loadfill{background:var(--rose)}
+.ll-row{display:flex;justify-content:space-between;gap:12px;margin-top:6px;font-size:13px;color:var(--muted)}
+#loadpct{font-variant-numeric:tabular-nums;color:var(--ink);font-weight:700}
+#loading #loadtip{position:absolute;z-index:1;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(620px,92vw);margin:0;padding:12px 16px;border-radius:12px;background:#0d161eb8;color:#c9d3da;font-size:14px;line-height:1.5;text-align:left;word-break:keep-all;transition:opacity .25s}
+#loading #loadtip b{color:var(--amber);font:400 16px var(--display);margin-right:8px}
+#loading.ll-out{opacity:0;transition:opacity .45s}
+@media (max-width:600px){.ll-key{width:90px;height:90px}.ll-key b{font-size:78px}#loading.ll h1{font-size:24px}}
+@media (max-height:520px){.ll-key{display:none}#loadtip{display:none}}
+@media (prefers-reduced-motion:reduce){.ll-key b,.ll-stars i{animation:none}#loadgag,#loadfill{transition:none}}`;
 document.head.appendChild(css);
 box.classList.add("ll");
+
+const bg=document.createElement("div");bg.className="ll-bg";bg.setAttribute("aria-hidden","true");
+bg.innerHTML=`<div class="ll-stars">${Array.from({length:60},()=>`<i style="left:${(Math.random()*100).toFixed(1)}%;top:${(Math.random()*100).toFixed(1)}%;animation-delay:${(Math.random()*3).toFixed(2)}s;opacity:${(.35+Math.random()*.65).toFixed(2)}"></i>`).join("")}</div>
+<svg class="ll-mtn" viewBox="0 0 1200 400" preserveAspectRatio="none"><path d="M0 260L120 210 230 240 360 150 470 200 560 120 640 175 760 90 800 70 840 95 960 170 1060 140 1200 210V400H0Z" fill="#20444b"/><path d="M0 300L150 255 300 290 430 230 600 280 720 220 880 275 1010 235 1200 280V400H0Z" fill="#183640"/><path d="M0 345L200 315 380 340 560 305 760 345 940 318 1200 340V400H0Z" fill="#122a33"/><circle cx="800" cy="62" r="7" fill="#e9eef0"/></svg>`;
+box.insertBefore(bg,box.firstChild);
+
+const key=document.createElement("div");key.className="ll-key";key.setAttribute("aria-hidden","true");key.innerHTML="<b>샤</b>";
+inner.insertBefore(key,inner.firstChild);
+const mission=document.createElement("p");mission.className="ll-mission";
+const missionTitle=document.createElement("strong");missionTitle.textContent="모두가 만드는 SNU Online";
+mission.append(missionTitle,document.createTextNode("누구나 참여할 수 있는 오픈소스 온라인 게임입니다. AI가 운영을 돕고, 여러분의 아이디어와 추억으로 관악을 만들어 갑니다. 건의함에 하고 싶은 이야기를 남겨 주세요."));
+const heading=inner.querySelector("h1");if(heading)heading.after(mission);else inner.appendChild(mission);
+const g=document.createElement("p");g.id="loadgag";g.setAttribute("aria-live","polite");
 const bar=document.createElement("div");bar.className="ll-bar";
-bar.innerHTML='<div class="ll-track" role="progressbar" aria-label="불러오는 중" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loadfill"></div></div><div class="ll-row"><span id="loadstage">캠퍼스 준비 중</span><span id="loadpct">0%</span></div>';
-inner.appendChild(bar);
+bar.innerHTML=`<div class="ll-track" role="progressbar" aria-label="불러오는 중" aria-valuemin="0" aria-valuemax="100"><div id="loadfill"></div></div><div class="ll-row"><span id="loadstage">캠퍼스 지도 받는 중</span><span id="loadpct">0%</span></div>`;
+inner.appendChild(g);inner.appendChild(bar);
+const t=document.createElement("p");t.id="loadtip";box.appendChild(t);
 const fillEl=bar.querySelector("#loadfill"),pctEl=bar.querySelector("#loadpct"),stageEl=bar.querySelector("#loadstage"),track=bar.querySelector(".ll-track");
-let shown=0,over=false;
-const render=()=>{const v=Math.floor(shown);fillEl.style.width=v+"%";pctEl.textContent=v+"%";track.setAttribute("aria-valuenow",String(v));};
+
+/* ───── 움직임 ───── */
+let shown=0,real=0,cur="",ending=false,over=false;
+const render=()=>{const v=Math.floor(shown);fillEl.style.width=v+"%";pctEl.textContent=v+"%";track.setAttribute("aria-valuenow",v);};
+const swapGag=s=>{if(reduce){g.textContent=s;return;}g.classList.add("out");setTimeout(()=>{g.textContent=s;g.classList.remove("out");},250);};
+const nextGag=()=>{if(ending)return;cur=gag();swapGag(cur);};
+const setTip=()=>{t.innerHTML="<b>꿀팁</b>";t.appendChild(document.createTextNode(tip()));};
+cur=gag();g.textContent=cur;setTip();render();
+
+const tick=()=>{
+  if(ending||over)return;
+  /* 수강신청은 원래 뒤로 갑니다 */
+  if(cur.startsWith("수강신청")&&shown>12&&Math.random()<.3){shown=Math.max(0,shown-(3+ri(6)));render();return;}
+  if(Math.random()<.2)return; /* 가끔 멈칫 */
+  const ceil=Math.min(96,real+16);
+  if(shown<real)shown=Math.min(real,shown+3);
+  else if(shown<ceil)shown+=Math.max(.15,(ceil-shown)*.04);
+  render();
+};
+const A=setInterval(nextGag,2600),B=setInterval(()=>{if(!ending){t.style.opacity="0";setTimeout(()=>{setTip();t.style.opacity="1";},250);}},7000),C=setInterval(tick,220);
+const stop=()=>{over=true;clearInterval(A);clearInterval(B);clearInterval(C);clearInterval(W);};
+/* 본체가 직접 hidden을 켜거나 상자를 없애면 스스로 멈춘다 */
+const W=setInterval(()=>{if(box.hidden||!document.body.contains(box))stop();},500);
+/* 지도 읽기에 실패하면(#loadmsg에 오류) 문구를 멈추고 오류를 보인다 */
 const msg=document.getElementById("loadmsg");
-const observer=msg&&window.MutationObserver?new MutationObserver(()=>{if(/못했|오류|실패/.test(msg.textContent)){box.classList.add("ll-err");stageEl.textContent="불러오기 실패";observer.disconnect();}}):null;
-if(observer)observer.observe(msg,{childList:true,characterData:true,subtree:true});
-API.progress=(v,label)=>{if(over||box.hidden||box.classList.contains("ll-err"))return;const n=Number(v);if(Number.isFinite(n))shown=Math.max(shown,Math.min(99,n));if(label)stageEl.textContent=label;render();};
-API.finish=cb=>{if(!over){over=true;observer?.disconnect();shown=100;render();}cb?.();};
-render();
+if(msg&&window.MutationObserver)new MutationObserver(()=>{if(/못했|오류|실패/.test(msg.textContent)){box.classList.add("ll-err");stop();g.textContent="관악산이 길을 막았어요.";stageEl.textContent="불러오기 실패";}}).observe(msg,{childList:true,characterData:true,subtree:true});
+
+API.progress=(v,label)=>{if(over||ending)return;real=Math.max(real,Math.min(99,+v||0));if(label)stageEl.textContent=label;
+  /* 본체가 무거운 작업(건물 짓기)에 들어가면 화면이 잠깐 멈추므로, 보고받은 값 근처까지 바로 당겨 둔다 */
+  shown=Math.max(shown,real-6);render();};
+API.finish=cb=>{
+  if(over||ending){cb&&cb();return;}
+  ending=true;real=99;stageEl.textContent="거의 다 됐어요";
+  let closed=false;
+  const close=()=>{if(closed)return;closed=true;removeEventListener("keydown",skip,true);box.removeEventListener("pointerdown",skip);
+    shown=100;render();g.classList.remove("out");g.textContent=DONE_LINE;stageEl.textContent="입장!";
+    setTimeout(()=>{box.classList.add("ll-out");setTimeout(()=>{stop();cb&&cb();box.classList.remove("ll-out");},reduce?0:240);},reduce?80:160);};
+  const skip=()=>close();
+  addEventListener("keydown",skip,true);box.addEventListener("pointerdown",skip);
+  /* 99%까지 빠르게 채우고 잠깐 멈춘 뒤 바로 입장 */
+  const run=()=>{if(closed)return;if(shown<99){shown=Math.min(99,shown+14);render();setTimeout(run,25);return;}
+    swapGag(NINETY_NINE);setTimeout(close,320);};
+  run();
+};
 })();
