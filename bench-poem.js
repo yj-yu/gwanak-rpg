@@ -131,6 +131,6 @@ function boot(){X=window.RPGX;G=window.__g;if(!X||!G||!G.P||!G.NODES||!G.NODES.l
   try{if(window.QuestNav&&QuestNav.register)QuestNav.register(()=>{if(!G.P)return [];let b=null,bd=1e18;for(const s of SPOTS){if(S.first[s.id])continue;const d=(s.x-G.P.x)**2+(s.z-G.P.z)**2;if(d<bd){bd=d;b=s;}}return b&&bd<250*250?[{id:"poem:"+b.id,title:"✒️ 시 한 줄 벤치",sub:b.name,kind:"side",x:b.x,z:b.z,priority:12,r:3}]:[];},"시 한 줄 벤치");}catch(_){}
   try{if(window.RPGSave&&RPGSave.register)RPGSave.register("poem",{collect:()=>JSON.parse(JSON.stringify(S)),apply:o=>{if(o&&o.v===1){S=Object.assign(S,o);save();}}});}catch(_){}
   window.BenchPoem={get S(){return S;},get SPOTS(){return SPOTS;},sit,book,near,mesh:()=>mesh};}
-boot();
 window.BenchPoem={get S(){return S;},SPOTS:[],sit,book,near};
+boot();
 })();
