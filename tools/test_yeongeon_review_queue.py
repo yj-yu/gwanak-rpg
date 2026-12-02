@@ -51,6 +51,22 @@ class ReviewQueueTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.queue()
 
+    def test_map_index_is_not_filtered_index(self):
+        campus = json.loads(self.campus)
+        campus["b"].insert(0, {"n": "no center"})
+        self.campus = json.dumps(campus).encode()
+        sha = hashlib.sha256(self.campus).hexdigest()
+        self.dry["campus_sha256"] = self.data["campus_sha256"] = sha
+        self.assertEqual(self.queue()["review_tasks"][0]["targets"][0]["map_index"], 2)
+
+    def test_named_medical_target_without_number_is_prioritized(self):
+        campus = json.loads(self.campus)
+        campus["b"][0]["n"] = self.data["buildings"][0]["name"] = "치의학대학원"
+        self.campus = json.dumps(campus).encode()
+        sha = hashlib.sha256(self.campus).hexdigest()
+        self.dry["campus_sha256"] = self.data["campus_sha256"] = sha
+        self.assertEqual(self.queue()["review_tasks"][0]["image_id"], "123")
+
     def test_zero_coverage_is_not_reviewed(self):
         self.data["unique_images"] = 0
         for b in self.data["buildings"]:
