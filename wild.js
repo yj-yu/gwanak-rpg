@@ -770,19 +770,29 @@ function disposeMon(m){if(BT&&BT.m===m)close();const i=mons.indexOf(m);if(i>=0)m
    화면에는 상대 이름표(왼쪽 위나 오른쪽 위)와 아래 글 상자, 메뉴만 얹는다. 폰은 메뉴가 화면 아래를 차지한다.
    내 차례: 기술(역할별 4개, 필살기는 MP 15), 가방(간식으로 기세 회복), 📸, 🔮 수수께끼나 살펴보기, 도망. 그다음 상대 차례.
    상대는 세 번째 차례마다 벼르던 한 방(1.7배), 30%로 특수기(회복, 졸음, 의욕 저하, 방어). 맞으면 기세와 함께 HP(vitals.js)도 조금 준다. */
-let BT=null,fast=false,advance=null,el=null;
+let BT=null,fast=false,advance=null,cancelWait=null,el=null;
 const ABORT={abort:1};
 const VT=()=>window.Vitals,FC=()=>window.FunCombo;
 const SIG_MP=15;
-const wait=ms=>new Promise(r=>{if(fast||!ms)return r();const t=setTimeout(()=>{advance=null;r();},ms);advance=()=>{clearTimeout(t);advance=null;r();};});
+// Animation waits belong to one battle. Closing or finishing it aborts old continuations.
+const wait=ms=>{const b=BT;return new Promise((resolve,reject)=>{
+  if(!live(b))return reject(ABORT);if(fast||!ms)return resolve();
+  if(cancelWait)cancelWait();
+  let t;const clear=()=>{clearTimeout(t);if(advance===next){advance=null;cancelWait=null;}};
+  const next=()=>{clear();if(live(b))resolve();else reject(ABORT);};
+  advance=next;cancelWait=()=>{clear();reject(ABORT);};t=setTimeout(next,ms);
+}).then(()=>{if(!live(b))throw ABORT;});};
 const live=b=>!!b&&BT===b&&!b.done;
 function txt(html){if(BT)BT.log=html;if(el){const t=el.querySelector(".wt-txt");if(t)t.innerHTML=html;}}
 async function say(html,ms){const b=BT;if(!live(b))throw ABORT;txt(html);await wait(ms||1100);if(!live(b))throw ABORT;}
-const run=f=>(...a)=>{Promise.resolve().then(()=>{if(BT)return f(...a);}).catch(e=>{if(e!==ABORT)console.warn("[wild]",e);});};
+const run=f=>(...a)=>{const b=BT,done=b&&b.done;return Promise.resolve().then(()=>{if(b&&BT===b&&b.done===done)return f(...a);}).catch(e=>{if(e!==ABORT)console.warn("[wild]",e);});};
+// A rendered menu is a single-use input surface while an action is pending.
+function queueAction(b,keys,f){if(BT!==b||b.keys!==keys||b.busy||b.pending)return false;
+  b.pending=true;run(()=>{if(b.keys===keys)return f();})().finally(()=>{b.pending=false;});return true;}
 const cam=name=>{if(BT)BT.cam.shot=name;};
-function menu(items,back,force){const b=BT;if(!b||(b.done&&!force)||!el)return;const box=el.querySelector(".wt-menu");box.classList.remove("wait");box.innerHTML="";b.keys=[];
+function menu(items,back,force){const b=BT;if(!b||(b.done&&!force)||!el)return;const box=el.querySelector(".wt-menu");box.classList.remove("wait");box.innerHTML="";const keys=b.keys=[];
   items.forEach((it,i)=>{const bt=document.createElement("button");bt.type="button";if(it[4])bt.className=it[4];bt.innerHTML=`<kbd>${i+1}</kbd>${E(it[0])}${it[2]?`<small>${E(it[2])}</small>`:""}`;if(it[3])bt.disabled=true;
-    bt.onclick=ev=>{ev.preventDefault();if(!BT||BT.busy||bt.disabled)return;run(it[1])();};box.appendChild(bt);b.keys.push(bt);});
+    bt.onclick=ev=>{ev.preventDefault();if(!bt.disabled)queueAction(b,keys,it[1]);};box.appendChild(bt);keys.push(bt);});
   b.back=back||null;b.busy=false;}
 function lock(){if(!BT)return;BT.busy=true;if(el)el.querySelector(".wt-menu").classList.add("wait");}
 function bars(){const b=BT;if(!b||!el)return;const m=b.m;const set=(sel,v,max)=>{const u=el.querySelector(sel+" u");if(!u)return;const p=clamp(v/max,0,1);u.style.width=(p*100)+"%";u.className=p<.22?"low":p<.5?"mid":"";};
@@ -993,14 +1003,14 @@ async function fleeT(){const b=BT,m=b.m;lock();S.flee++;save();cam("me");b.me.sp
 function finish(m,how){if(!m||m.st==="leave")return;m.result=how;m.st="leave";if(how==="lose")try{FC()&&FC().lose();}catch(e){}if(how==="flee")cd=now()+COOL[S.freq]*1000*1.5;
   if(how==="reg"||how==="ran2"||how==="win"||how==="calm")m.gone=m.gone||.01;if(BT&&BT.m===m)endBattle(how);}
 // 겨루기 끝: 가던 길로 돌아가기 전에 결과를 한 번 보여 준다(Space, Esc, 25초 뒤 저절로)
-function endBattle(how){const b=BT;if(!b||b.done)return;b.done=how;b.doneAt=now();b.busy=false;advance=null;
+function endBattle(how){const b=BT;if(!b||b.done)return;b.done=how;b.doneAt=now();b.busy=false;if(cancelWait)cancelWait();advance=null;
   let ft=false;try{ft=!!(VT()&&Vitals.fainting());}catch(e){}if(ft||!el)return close();
   const m=b.m,w=m.w;
   if(how==="win"||how==="reg"){cam("win");b.me.joy=1;b.me.hop=1;b.me.spin=1;burstAt(meHead(),"🎉",6);}else cam("wide");
   if(how==="calm")txt("📿 서로 고개를 숙이고 각자의 길로 갔다.");
   if(how==="reg"&&b.first){const l=w.lg&&lgOf(w.lg);if(w.tale)txt(`<small>${E(`${w.n}의 이야기: ${w.tale}${l?` (전설 도감 L의 「${l.name}」)`:""}`)}</small>`);else if(w.fact)txt(`${b.log}<br><small>${E("깨알 사실: "+w.fact)}</small>`);}
   menu([["가던 길 간다",close,"Space"],["🌿 도감 보기",()=>{close();openDex();},"Y"]],close,true);}
-function close(){const b=BT;if(!b)return;BT=null;advance=null;const m=b.m;
+function close(){const b=BT;if(!b)return;BT=null;if(cancelWait)cancelWait();advance=null;const m=b.m;
   for(const o of b.tags||[])o.visible=true;try{m.label.visible=true;}catch(e){}
   if(m.st!=="leave"){m.result=m.result||"flee";m.st="leave";}
   document.body.classList.remove("wl-turn","wl-fight");if(el){el.hidden=true;el.innerHTML="";}const lt=$("langToggle");if(lt)lt.style.visibility="";
@@ -1014,7 +1024,7 @@ function milestones(){const n=Object.keys(S.reg).length;const give=(k,t)=>{if(!S
   const fy=WILD.filter(w=>w.fairy),fn=fy.filter(w=>S.reg[w.id]).length;if(fn>=3)give("f3","요정의 친구");if(fn>=fy.length){give("fall","관악 요정 박사");try{G.badge("wild_fairy","관악의 요정을 모두 만났다");}catch(e){}}}
 function flash(){const f=$("wl-flash");if(!f)return;f.style.animation="none";void f.offsetWidth;f.style.animation="";}
 // 테스트와 다른 모듈용: 메뉴 i번째(0부터) 누르기
-function act(i){if(!BT||BT.busy)return false;const bt=BT.keys[i];if(!bt||bt.disabled)return false;bt.click();return true;}
+function act(i){if(!BT||BT.busy||BT.pending)return false;const bt=BT.keys[i];if(!bt||bt.disabled)return false;bt.click();return true;}
 const menuLabels=()=>BT?BT.keys.map(b=>b.textContent):[];
 /* ── 조우 판정과 매 프레임 ── */
 const STEP=55,PROB=[0,.12,.23,.42],COOL=[1e9,78,40,18];// 2026-12-01 자연 출현 소폭 완화: 보통 23% / 40초, 자주 42% / 18초
@@ -1157,9 +1167,9 @@ addEventListener("keydown",e=>{
   if(!G||(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)))return;
   if(BT){e.stopImmediatePropagation();const k=e.key;if(e.repeat){e.preventDefault();return;}
     if(k===" "||k==="Enter"||k.toLowerCase()==="e"||k==="ㄷ"){e.preventDefault();if(advance)advance();else if(BT.done)close();return;}
-    if(BT.busy){if(advance&&k!=="Escape")advance();e.preventDefault();return;}
+    if(BT.busy||BT.pending){if(advance&&k!=="Escape")advance();e.preventDefault();return;}
     if(/^[1-9]$/.test(k)){const b=BT.keys[+k-1];if(b&&!b.disabled)b.click();e.preventDefault();return;}
-    if(k==="Escape"){e.preventDefault();if(BT.done)close();else if(BT.back)run(BT.back)();return;}
+    if(k==="Escape"){e.preventDefault();if(BT.done)close();else if(BT.back)queueAction(BT,BT.keys,BT.back);return;}
     if((k.toLowerCase()==="y"||k==="ㅛ")&&BT.done){e.preventDefault();close();openDex();}
     return;}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
