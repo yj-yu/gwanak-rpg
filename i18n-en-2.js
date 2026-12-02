@@ -9197,3 +9197,30 @@ I18N.add({
   "관악 복귀 위치를 확인할 수 없어요. 다시 시도해 주세요.": "Couldn't find your return stop on Gwanak Campus. Try again.",
   "관악캠퍼스로 돌아왔어요.": "You're back on Gwanak Campus."
 });
+
+I18N.add({
+  "GPS 모드":"GPS mode",
+  "GPS 모드로 이동":"Open GPS mode",
+  "실제 캠퍼스":"Real campus",
+  "GPS 모드(2D 지도)로":"Open GPS mode (2D map)",
+  "실제 위치 연동, GPS 모드":"Real location sync, GPS mode",
+  "📍 GPS 모드 기록 반영: 현장 도장 {s}개":"📍 GPS mode records applied: {s} field stamps",
+  "관악 RPG GPS 모드, 지도 © OpenStreetMap 기여자":"Gwanak RPG GPS mode, map © OpenStreetMap contributors",
+  "실제 캠퍼스를 걸으며 명소를 탐험하고 도장을 모으세요.":"Explore the real campus and collect stamps.",
+  "위치는 기기 안에서만 사용합니다. 차도와 계단에서는 주변을 확인하세요.":"Location stays on your device. Watch your surroundings on roads and stairs.",
+  "연습 모드":"Practice mode",
+  "3D 게임으로":"Return to 3D game",
+  "플레이 모드 선택 · 진행은 별도 저장":"Choose a mode · Separate saves",
+  "멀티플레이 · 서버 저장 · 시간 ×1":"Multiplayer · Cloud save · Time ×1",
+  "오프라인 · 기기 저장 · 배속 조절":"Offline · Local save · Adjustable speed",
+  "최근 플레이":"Last played",
+  "신분 선택":"Choose a role",
+  "잠긴 신분은 플레이하며 해금됩니다. E로 새내기 시작.":"Unlock roles as you play. Press E to start as a freshman.",
+  "E로 새내기 시작.":"Press E to start as a freshman.",
+  "캠퍼스 준비 중":"Preparing campus",
+  "지도 데이터 준비":"Preparing map",
+  "게임 데이터 준비":"Preparing game data",
+  "캠퍼스 구성 중":"Building campus",
+  "지도 © OpenStreetMap 기여자 · 등장인물은 가상 인물입니다":"Map © OpenStreetMap contributors · All characters are fictional",
+  "실제 위치 연동(📍 GPS)을 켰을 때, 내 아바타 위치(진짜 내 위치)를 다른 사람에게 보일지 정해요. 끄면 연동을 켜기 전 자리에 서 있는 것으로 보여요":"Choose whether others can see your real location when GPS sync is on. If off, your avatar appears where it was before sync."
+});
