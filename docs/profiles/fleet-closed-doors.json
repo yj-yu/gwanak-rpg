@@ -180,5 +180,102 @@
     "attributes": "float32 world triangle positions, normals, vertex colors and UVs; material flags, opacity, depth writing, material color, shadow and render order",
     "notes": "Node uses shipping placeholder shuttle before atlas download. Loaded atlas inspected in fleet-modelstest.js and WebGL."
   },
-  "sharedDefaultDoorAttributeBytesFor12Cars": 1062288
+  "sharedDefaultDoorAttributeBytesFor12Cars": 1062288,
+  "acPowerComparison": {
+    "method": "With AC power verified before each run, replay identical inputs. Use the initial PR commit and the final game code in A/B/B/A order. Local single player, CPU throttled 3x. Traffic can differ between sessions; lit vehicle counts are recorded.",
+    "runs": [
+      {
+        "variant": "original",
+        "revision": "c4b19d8",
+        "emptyPageMedianMs": 16.7,
+        "meters": 60.56,
+        "lights": [
+          5
+        ],
+        "frames": 159,
+        "fps": 37.71,
+        "above25ms": 91,
+        "p95Ms": 33.4,
+        "p99Ms": 49.9,
+        "drawCallsMedian": 840,
+        "renderMeanMs": 18.05
+      },
+      {
+        "variant": "batched",
+        "revision": "716a71a",
+        "emptyPageMedianMs": 16.7,
+        "meters": 60.55,
+        "lights": [
+          4
+        ],
+        "frames": 169,
+        "fps": 40.08,
+        "above25ms": 83,
+        "p95Ms": 33.4,
+        "p99Ms": 33.5,
+        "drawCallsMedian": 795.0,
+        "renderMeanMs": 17.59
+      },
+      {
+        "variant": "batched",
+        "revision": "716a71a",
+        "emptyPageMedianMs": 16.7,
+        "meters": 60.26,
+        "lights": [
+          4,
+          5
+        ],
+        "frames": 182,
+        "fps": 43.16,
+        "above25ms": 71,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4,
+        "drawCallsMedian": 796.5,
+        "renderMeanMs": 16.28
+      },
+      {
+        "variant": "original",
+        "revision": "c4b19d8",
+        "emptyPageMedianMs": 16.7,
+        "meters": 59.96,
+        "lights": [
+          5,
+          6
+        ],
+        "frames": 231,
+        "fps": 54.78,
+        "above25ms": 22,
+        "p95Ms": 33.3,
+        "p99Ms": 33.4,
+        "drawCallsMedian": 846,
+        "renderMeanMs": 13.11
+      }
+    ],
+    "aggregate": {
+      "original": {
+        "frames": 390,
+        "fps": 46.25,
+        "above25ms": 113,
+        "fractionAbove25": 0.2897,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4
+      },
+      "batched": {
+        "frames": 351,
+        "fps": 41.62,
+        "above25ms": 154,
+        "fractionAbove25": 0.4387,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4
+      }
+    }
+  },
+  "functionalChecks": {
+    "vehicleTypes": 15,
+    "seats": 77,
+    "parkedModelTypes": 7,
+    "shuttleAtlasWithDoorOpen": "passed",
+    "repairWithDoorOpen": "passed",
+    "unseededTransit": "One run failed at the number of pursuit units after a shuttle takeover. A seeded replay completed with one unit and no duplicate, and a further unmodified rerun also passed. Shuttle entry and doors passed in all three runs."
+  }
 }
