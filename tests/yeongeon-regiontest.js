@@ -116,12 +116,43 @@ const { chromium } = require('playwright');
     await board.click();
     await assertStillGwanak();
     await page.unroute('**/campus-yeongeon.json',fail);
+
+    // A shared GLB load can remain unresolved even after cancellation.
+    // Cancel the regional wait without releasing the mock, then prove a
+    // late completion cannot attach to a subsequent, successful visit.
+    await page.evaluate(() => {
+      const assets=window.ASSETS, original=assets.loadModel;
+      const probe=window.__lateYeongeonModel={started:false,original};
+      assets.loadModel=function(key){
+        if(key!=='yeongeon-daehan')return original.call(this,key);
+        probe.started=true;
+        return new Promise(resolve=>{probe.resolve=resolve;});
+      };
+    });
+    await openBoard();
+    await board.click();
+    await page.waitForFunction(()=>window.__lateYeongeonModel.started,null,{timeout:180000});
+    await page.locator('[data-key="yeongeon-cancel"]').click();
+    await assertStillGwanak();
+    await page.evaluate(()=>{window.ASSETS.loadModel=window.__lateYeongeonModel.original;});
     await openBoard();
     const beforeSuccess=mapRequests.length;
     await board.click();
     await page.waitForFunction(() =>
       window.Yeongeon?.active && window.Yeongeon.stats.buildings > 20,
       null, { timeout: 180000 });
+
+    const lateResult=await page.evaluate(async()=>{
+      const probe=window.__lateYeongeonModel, y=window.Yeongeon;
+      const stale=new THREE.Group(), root=y.root, model=y.daehanModel;
+      probe.resolve(stale);
+      // Allow the pending promise and any continuation to run.
+      await new Promise(resolve=>setTimeout(resolve,0));
+      delete window.__lateYeongeonModel;
+      return {attached:!!stale.parent,rootSame:y.root===root,modelSame:y.daehanModel===model};
+    });
+    assert.deepEqual(lateResult,{attached:false,rootSame:true,modelSame:true},
+      'cancelled landmark must not attach to a subsequent visit');
 
     const state = await page.evaluate(() => {
       const y = window.Yeongeon, g = window.__g;
