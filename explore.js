@@ -153,20 +153,23 @@ function huntTick(){const h=S.hunt;if(!h||G.P.inside)return;const b=G.B[h.steps[
   if($("card").hidden||showing)show();else G.toast(`🎁 보물 발견! +${m.toLocaleString()}원`);if(S.hunts===3)title("보물 사냥꾼");if(S.hunts===10)title("동 번호 박사");checkRank();}
 
 /* ───────── 놀이: 돌탑 쌓기, 네잎클로버 ───────── */
-let gameT=0;
-function stopGame(){if(gameT){clearInterval(gameT);gameT=0;}}
-function tower(){stopGame();let h=0,pos=0,dir=1,spd=2.2,over=false;
+let gameT=0,gameEpoch=0;
+function stopGame(){gameEpoch++;if(gameT){clearInterval(gameT);gameT=0;}}
+const cardOwns=(id,marker)=>!!marker&&!$("card").hidden&&$(id)===marker;
+function tower(){if(gameT&&!$("card").hidden&&$("twDot"))return;stopGame();const epoch=gameEpoch;let h=0,pos=0,dir=1,spd=2.2,over=false;
   G.cardOpen("🪨 돌탑 쌓기",`최고 기록 ${S.tower}단`,`<p>흔들리는 돌이 가운데에 왔을 때 올린다. 한 단 올릴 때마다 손이 빨라진다.</p><div id="twBar" style="position:relative;height:18px;border:1px solid var(--line);border-radius:9px;overflow:hidden;margin:8px 0"><i id="twZone" style="position:absolute;top:0;bottom:0;background:#f0b33a55"></i><i id="twDot" style="position:absolute;top:2px;width:12px;height:12px;border-radius:50%;background:var(--amber)"></i></div><p id="twTxt" style="font-size:22px;text-align:center;min-height:1.4em">⛰️</p>`);
+  const marker=$("twDot"),active=()=>!over&&gameEpoch===epoch&&cardOwns("twDot",marker);
   const tol=()=>Math.max(5,16-h*1.1);const draw=()=>{const z=$("twZone"),d=$("twDot");if(!z||!d)return stopGame();z.style.left=(50-tol())+"%";z.style.width=(tol()*2)+"%";d.style.left=`calc(${pos}% - 6px)`;};
-  const end=()=>{over=true;stopGame();const rec=h>S.tower;if(rec){S.tower=h;save();}xp(5+h*4,"돌탑");$("twTxt").textContent=h?`${"🪨".repeat(Math.min(h,12))} ${h}단${rec?", 새 기록!":""}`:"와르르…";$("cacts").innerHTML="";G.act("한 번 더",()=>tower(),true);G.act("내려간다",G.closeCard);if(h>=7)title("돌탑 장인");if(h>=10)title("소원 성취");checkRank();};
-  G.act("돌 올리기",()=>{if(over)return;if(Math.abs(pos-50)<=tol()){h++;spd+=0.45;$("twTxt").textContent="🪨".repeat(Math.min(h,12))+" "+h+"단";if(h>=15)end();}else end();},true);G.act("그만 쌓기",()=>{if(!over)end();});
-  draw();gameT=setInterval(()=>{if($("card").hidden||!$("twDot"))return stopGame();pos+=dir*spd;if(pos>=100){pos=100;dir=-1;}if(pos<=0){pos=0;dir=1;}draw();},30);}
-function clover(){stopGame();const N=36,win=Math.floor(rr()*N);let left=12,over=false;
+  const end=()=>{if(!active())return;over=true;stopGame();const rec=h>S.tower;if(rec){S.tower=h;save();}xp(5+h*4,"돌탑");$("twTxt").textContent=h?`${"🪨".repeat(Math.min(h,12))} ${h}단${rec?", 새 기록!":""}`:"와르르…";$("cacts").innerHTML="";G.act("한 번 더",()=>{if(cardOwns("twDot",marker))tower();},true);G.act("내려간다",()=>{if(cardOwns("twDot",marker))G.closeCard();});if(h>=7)title("돌탑 장인");if(h>=10)title("소원 성취");checkRank();};
+  G.act("돌 올리기",()=>{if(!active())return;if(Math.abs(pos-50)<=tol()){h++;spd+=0.45;$("twTxt").textContent="🪨".repeat(Math.min(h,12))+" "+h+"단";if(h>=15)end();}else end();},true);G.act("그만 쌓기",()=>{if(!over)end();});
+  draw();gameT=setInterval(()=>{if(!active()){if(gameEpoch===epoch)stopGame();return;}pos+=dir*spd;if(pos>=100){pos=100;dir=-1;}if(pos<=0){pos=0;dir=1;}draw();},30);}
+function clover(){if(S.cloverDay===G.dayIdx()){G.toast("오늘은 이미 찾아봤다");return;}if(gameT&&!$("card").hidden&&$("clT"))return;stopGame();const epoch=gameEpoch,N=36,win=Math.floor(rr()*N);let left=12,over=false;
   G.cardOpen("🍀 네잎클로버 찾기",`버들골, 찾은 횟수 ${S.clover}`,`<p>잔디밭에 쪼그려 앉았다. 세잎 사이에 네잎이 딱 하나 있다. <b id="clT">12</b>초.</p><div id="clG" style="display:grid;grid-template-columns:repeat(9,1fr);gap:3px;margin-top:6px"></div>`);
-  const fin=ok=>{if(over)return;over=true;stopGame();S.cloverDay=G.dayIdx();if(ok){S.clover++;xp(30,"네잎클로버");pay(3000);try{G.P.rep+=1;}catch(_){}}save();
-    $("cbody").innerHTML=ok?`<p>🍀 찾았다! 수첩 사이에 끼워 뒀다. 오늘은 뭔가 될 것 같다.</p><p class="note">+3,000원, 인맥 +1</p>`:`<p>다리가 저려서 일어났다. 네잎은 내일 다시 찾아보자.</p>`;$("cacts").innerHTML="";G.act("일어난다",G.closeCard,true);if(S.clover===5)title("행운을 줍는 사람");};
+  const marker=$("clT"),active=()=>!over&&gameEpoch===epoch&&cardOwns("clT",marker);
+  const fin=ok=>{if(!active())return;over=true;stopGame();if(S.cloverDay===G.dayIdx())return;S.cloverDay=G.dayIdx();if(ok){S.clover++;xp(30,"네잎클로버");pay(3000);try{G.P.rep+=1;}catch(_){}}save();
+    $("cbody").innerHTML=ok?`<p id="exCloverResult">🍀 찾았다! 수첩 사이에 끼워 뒀다. 오늘은 뭔가 될 것 같다.</p><p class="note">+3,000원, 인맥 +1</p>`:`<p id="exCloverResult">다리가 저려서 일어났다. 네잎은 내일 다시 찾아보자.</p>`;$("cacts").innerHTML="";const result=$("exCloverResult");G.act("일어난다",()=>{if(cardOwns("exCloverResult",result))G.closeCard();},true);if(S.clover===5)title("행운을 줍는 사람");};
   for(let i=0;i<N;i++){const b=document.createElement("button");b.type="button";b.textContent=i===win?"🍀":"☘️";b.style.cssText="padding:4px 0;font-size:17px;"+(i===win?"":"filter:saturate(.9)");b.onclick=()=>fin(i===win);$("clG").appendChild(b);}
-  G.act("그만 찾는다",()=>fin(false));gameT=setInterval(()=>{if($("card").hidden||!$("clT"))return stopGame();left--;$("clT").textContent=left;if(left<=0)fin(false);},1000);}
+  G.act("그만 찾는다",()=>fin(false));gameT=setInterval(()=>{if(!active()){if(gameEpoch===epoch)stopGame();return;}left--;$("clT").textContent=left;if(left<=0)fin(false);},1000);}
 
 /* ───────── 화면: 탐험 수첩, 지도, 연대기, 탐지기 ───────── */
 function injectCSS(){const c=document.createElement("style");c.textContent=`
