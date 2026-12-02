@@ -1,0 +1,43 @@
+name: Driving view regression
+on:
+  pull_request:
+    paths:
+      - 'quest-nav.js'
+      - 'vehicles.js'
+      - 'tests/driving-navtest.js'
+      - '.github/workflows/driving-nav-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: driving-nav-regression-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript
+        run: |
+          node --check quest-nav.js
+          node --check vehicles.js
+          node --check tests/driving-navtest.js
+      - name: Install browser
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Drive and return to walking navigation
+        run: node tests/run.js tests/driving-navtest.js /tmp/driving-regression
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: driving-view-${{ github.run_id }}-${{ github.run_attempt }}
+          path: /tmp/driving-regression
+          if-no-files-found: ignore
+          retention-days: 7
