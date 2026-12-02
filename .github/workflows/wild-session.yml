@@ -1,0 +1,23 @@
+name: Wild PvE session regression
+on:
+  pull_request:
+    paths:
+      - 'wild.js'
+      - 'tests/wild-session-*.js'
+      - 'tests/wild-session-*.cjs'
+      - '.github/workflows/wild-session.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/wild-session-regression.cjs
+      - run: npm install --no-save playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: NO_ASSETS=1 node tests/run.js tests/wild-session-browser.js
