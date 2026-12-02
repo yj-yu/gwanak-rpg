@@ -100,3 +100,8 @@
 - main eebd908, HANDOFF, 열린 PR #84/#82/#81/#80/#67/#66/#60/#59/#49 경로, 건의 inbox 및 manifest/ASSETS 공용 props와 기존 CC0 제작·압축 도구 확인. #82 실제 Node 및 집중형 Chromium CI 46828242403 성공, main 추가 변경은 차량 저장 테스트뿐이고 열린 PR 경로 중복 없음. squash 병합 e7c57c1. 이전 main Pages 46829535057 성공.
 - 독립 브랜치 fix/kitchen-rush-session-1202: 배식 러시 고객별 카드·타이머 소유권, 중복 배식/중단/남은 음식 보상 차단, 저장 교체 시 이전 타이머 정리. 기존 자동 완벽 배식 지원 및 저장 형식 유지. 실제 소스 V8 모의 DOM/타이머 회귀: 신규 1/8 → 8/8, 기존 의뢰 24/24, NPC 10/10, 퀴즈 8/8 통과. 실제 Chromium 회귀 추가; 신규 Node/Chromium CI 전 병합 금지.
 - 다음 시작점: 러시 PR 최신 head CI 및 열린 PR 충돌 확인 후 병합, 실패 시 진단. 이전 병합 이후 Pages 확인. 기존 공용 벤치/거치대/쓰레기통 GLB 압축 및 지연 로딩 구조 유지, 신규 Blender/Mapillary/실기기 FPS 미수행, 마스코트 권리 미확인. 로봇/차량/종민/타 저장소 및 지형/시계/저장 형식 미수정.
+
+## 2026-12-02 17:47 KST
+- main e8bb03f, HANDOFF, 열린 PR #87/#85/#80/#67/#66/#60/#59 경로, 건의 inbox 7건 및 manifest/ASSETS/기존 테스트 확인. #85 실제 Node/Chromium CI 46836064972 성공, 열린 PR 및 main 변경 경로 겹치지 않아 squash 병합 82aac3d. 직전 main Pages 46841855350 성공. Cloudflare preview 실패는 기존과 동일, 서버 미수정.
+- 독립 브랜치 fix/life-office-session-1202: 행정관 일일 문서/특별 민원은 실제 선택 시에만 일일 기회를 소비하고 중복·이전 카드 실행을 차단. 분실물/대학원 심부름은 이미 당일 문서 발급했어도 독립적으로 처리하며 일반 보상은 재지급하지 않음. 실제 소스 V8 모의 DOM 회귀: 24/24 life request regressions passed; 10/10 NPC card regressions passed; 8/8 quiz regressions passed; 8/8 kitchen rush regressions passed; 0/10 office regressions passed → 24/24 life request regressions passed; 10/10 NPC card regressions passed; 8/8 quiz regressions passed; 8/8 kitchen rush regressions passed; 10/10 office regressions passed. 실제 Chromium 회귀 추가, Node/Chromium CI 확인 전 병합 금지.
+- 다음 시작점: 행정관 PR 최신 head CI, 열린 PR 및 main 경로 확인 후 병합. 신규 Blender/GLB 제작, Mapillary 거리 변경/실기기 FPS 미수행, 마스코트 권리 미확인. 차량/로봇/종민/타 저장소 및 지형/시계/저장 형식 미수정.
