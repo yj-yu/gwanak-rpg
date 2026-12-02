@@ -113,3 +113,33 @@ const npcResult=npcSuite(fs.readFileSync("rpg-life.js","utf8"));
 for(const f of npcResult.failures)console.error(f);
 console.log((npcResult.total-npcResult.failures.length)+"/"+npcResult.total+" NPC card regressions passed");
 if(npcResult.failures.length)process.exitCode=1;
+
+
+// Execute the real quiz functions against a deterministic card DOM fixture.
+function quizSuite(source){
+ const part=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);if(i<0||j<i)throw Error("missing quiz fixture anchor "+a);return source.slice(i,j)};
+ const boot=new Function(String.raw`
+  const FACTS=[{id:"a",q:"question A",a:"right A",w:["wrong A"],x:"explanation A"},{id:"b",q:"question B",a:"right B",w:["wrong B"],x:"explanation B"}];
+  const X={},shuf=a=>a.slice(),E=String;let L={facts:[],quizOk:0},earned=0,done=[],acts={},nodes={},question="";
+  const xp=n=>earned+=n,$=id=>nodes[id],G={toast(){},act(name,fn){acts[name]=fn},closeCard(){nodes.card.hidden=true}};
+  function card(t,s,h){question=h;acts={};nodes={card:{hidden:false},cacts:{}};const add=html=>{delete nodes.lifeQuizQuestion;delete nodes.lifeQuizFeedback;for(const m of html.matchAll(/id="([^"]+)"/g))nodes[m[1]]={}};nodes.cbody={set innerHTML(v){add(v)}};add(h);}
+`+part("function quizPool()","/* ───────── 의뢰")+part("function lifeCardGuard(","// A cancelled request")+String.raw`
+  return {get L(){return L},get earned(){return earned},get acts(){return acts},get question(){return question},done,G,start(n){quizCard(n,"quiz",(ok,total)=>done.push([ok,total]))},other(){card("other","","")},restore(){L={facts:[],quizOk:0}}};
+`);
+ const eq=(a,b)=>{if(a!==b)throw Error("expected "+b+", got "+a)};
+ const cases=[
+  ["a question grants at most one answer reward",()=>{const f=boot();f.start(1);const a=f.acts["right A"];a();a();eq(f.L.quizOk,1);eq(f.earned,12)}],
+  ["wrong answer cannot be replaced by old correct button",()=>{const f=boot();f.start(1);const a=f.acts["right A"];f.acts["wrong A"]();a();eq(f.L.quizOk,0)}],
+  ["closed question cannot grant XP",()=>{const f=boot();f.start(1);const a=f.acts["right A"];f.G.closeCard();a();eq(f.earned,0)}],
+  ["restored character rejects old question",()=>{const f=boot();f.start(1);const a=f.acts["right A"];f.restore();a();eq(f.L.quizOk,0)}],
+  ["replaced feedback cannot open another question",()=>{const f=boot();f.start(2);f.acts["right A"]();const next=f.acts["다음 문제"];f.other();const q=f.question;next();eq(f.question,q)}],
+  ["result callback runs once",()=>{const f=boot();f.start(1);f.acts["right A"]();const end=f.acts["결과 보기"];end();end();eq(f.done.length,1);eq(f.done[0][0],1)}],
+  ["partial fact collection never repeats a question",()=>{const f=boot();f.L.facts=["b"];f.start(2);f.acts["right A"]();f.acts["다음 문제"]();eq(f.question.includes("question B"),true);f.acts["right B"]();f.acts["결과 보기"]();eq(f.done[0][1],2)}],
+  ["old next cannot skip current question",()=>{const f=boot();f.start(2);f.acts["right A"]();const next=f.acts["다음 문제"];next();const q=f.acts["right B"];next();eq(f.acts["right B"],q)}]
+ ];
+ const failures=[];for(const [name,fn] of cases){try{fn()}catch(e){failures.push(name+": "+e.message)}}return {total:cases.length,failures};
+}
+const quizResult=quizSuite(fs.readFileSync("rpg-life.js","utf8"));
+for(const f of quizResult.failures)console.error(f);
+console.log((quizResult.total-quizResult.failures.length)+"/"+quizResult.total+" quiz regressions passed");
+if(quizResult.failures.length)process.exitCode=1;
