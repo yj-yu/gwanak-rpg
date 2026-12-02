@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - 'campus.json'
+      - 'campus-yeongeon.json'
       - '.github/workflows/mapillary.yml'
       - 'tools/mapillary_evidence.py'
       - 'tools/mapillary_report.py'
@@ -10,9 +12,12 @@ on:
   push:
     branches: [main]
     paths:
+      - 'campus.json'
+      - 'campus-yeongeon.json'
       - '.github/workflows/mapillary.yml'
       - 'tools/mapillary_evidence.py'
       - 'tools/mapillary_report.py'
+      - 'tools/test_mapillary_report.py'
   schedule:
     - cron: '23 19 * * 1'
 permissions:
@@ -64,10 +69,15 @@ jobs:
           BUDGET: ${{ matrix.budget }}
           REGION: ${{ matrix.region }}
         run: |
-          output="$RUNNER_TEMP/mapillary/fresh.json"
-          rm -f "$output"
-          python tools/mapillary_evidence.py --campus "$CAMPUS" $SELECTOR --max-queries "$BUDGET" --output "$output"
-          python tools/mapillary_report.py report "$output" "$REGION" "$CAMPUS" "$RUNNER_TEMP/mapillary/dry-run.json" >> "$GITHUB_STEP_SUMMARY"
+          # Keep unvalidated inventory outside the uploaded artifact directory.
+          stage="$(mktemp -d "$RUNNER_TEMP/mapillary-stage.XXXXXX")"
+          trap 'rm -rf "$stage"' EXIT
+          python tools/mapillary_evidence.py --campus "$CAMPUS" $SELECTOR --max-queries "$BUDGET" --output "$stage/fresh.json"
+          python tools/mapillary_report.py report "$stage/fresh.json" "$REGION" "$CAMPUS" "$RUNNER_TEMP/mapillary/dry-run.json" > "$stage/report.md"
+          mv "$stage/fresh.json" "$RUNNER_TEMP/mapillary/fresh.json"
+          mv "$stage/report.md" "$RUNNER_TEMP/mapillary/report.md"
+          cat "$RUNNER_TEMP/mapillary/report.md" >> "$GITHUB_STEP_SUMMARY"
+          head -n 4 "$RUNNER_TEMP/mapillary/report.md"
       - name: Explain collection failure
         if: failure() && github.event_name != 'pull_request'
         run: |
@@ -75,7 +85,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mapillary-${{ matrix.region }}-${{ github.run_id }}
+          name: mapillary-${{ matrix.region }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/mapillary/
           if-no-files-found: warn
           retention-days: 30
