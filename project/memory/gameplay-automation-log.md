@@ -89,3 +89,9 @@
 - main 3db0067, HANDOFF, 건의 inbox 7건, 열린 #77/#75/#71/#67/#66/#60/#59/#49 변경 경로, manifest와 ASSETS 공용 props 확인. #75 head 007db3a 실제 Node 및 집중형 Chromium CI 46812931943 성공. 최신 main과 변경 경로 충돌 없음, squash 병합 814162e. 이전 main Pages 46814020234 성공; 신규 배포 미확인. Workers Builds는 기존 main과 PR 모두 실패, 서버 코드는 변경하지 않았으며 원인/실서버 미검증.
 - 독립 브랜치 feat/life-request-abandon-1202: 진행 중 의뢰의 명시적인 포기 확인/계속 진행 기능 추가. 포기 시 해당 의뢰만 제거, 퀘스트 안내 갱신, 보상 및 재수락 방지. 닫힌 카드/저장 교체/이전 버튼의 실행 차단. 기존 저장 구조 유지. 실제 소스 V8 모의 DOM 19/24 life request regressions passed, 10/10 NPC card regressions passed → 24/24 life request regressions passed, 10/10 NPC card regressions passed. 실제 브라우저 회귀 검사 추가, 실제 Node/Chromium CI 전 병합 금지.
 - 다음 시작점: 의뢰 포기 PR 최신 head CI 및 열린 PR 충돌, 최신 Pages 확인; 성공 시 병합. 실패 시 검사 진단. 마스코트 권리 미확인, 신규 Blender/Mapillary 거리/실기기 FPS 미수행. 로봇/차량/종민, 다른 저장소, 지형/시계/저장 형식 미수정.
+
+
+## 2026-12-02 15:50 KST
+- main b5c8627, HANDOFF, 건의 inbox 7건, 열린 #81/#80/#78/#67/#66/#60/#59/#49 경로, manifest 및 기존 공용 props 확인. #78 실제 Node 및 Chromium CI 46820672387 성공, 경로 충돌 없음, squash 병합 cfc7f49; 해당 main Pages 46827968256 성공.
+- 독립 브랜치 fix/life-quiz-session-1202: 관악 사실 퀴즈의 이전 답변/다음/결과 버튼 중복 실행 및 닫힌 화면/캐릭터 교체 시 잘못된 XP·완료 처리 방지, 한 퀴즈 내 동일 문항 반복 제거. 기존 저장/보상 유지. 실제 코드 V8 모의 DOM 수정 전후 검사: 24/24 life request regressions passed; 10/10 NPC card regressions passed; 0/8 quiz regressions passed → 24/24 life request regressions passed; 10/10 NPC card regressions passed; 8/8 quiz regressions passed. Chromium 신규 회귀 추가, 실제 CI 성공 전 병합 금지.
+- 다음 시작점: 퀴즈 PR 최신 head CI 확인, 실패 시 브라우저 진단, 성공 시 충돌 확인 후 병합. 서린이/서평외 공개 권리 미확인, 신규 Blender/Mapillary/실기기 FPS 미수행. 차량/로봇/종민/타 저장소 및 지형/시계/저장 형식 미수정.
