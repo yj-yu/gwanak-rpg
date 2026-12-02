@@ -157,22 +157,22 @@ function lab(b){refreshProgress();found("lab");const n=people512(),h=H();
 // A one-time prototype reward, available to old players with five completed demos too.
 function roverLab(b){
   refreshProgress();
-  const l=(ko,en)=>window.I18N?.L?window.I18N.L(ko,en):ko;
+  const L=(ko,en)=>window.I18N?.L?window.I18N.L(ko,en):ko;
   const V=window.Vehicles;
   const status=V?.roverRewardStatus?.()||"unavailable";
   const lines={
-    unavailable:l("차고가 아직 준비되지 않았어요.","The garage is not ready yet."),
-    locked:l("성공한 시연을 다섯 개 기록하면 탐사 로봇 R-01을 받을 수 있어요.","Record five successful demos to receive the R-01 rover."),
-    rented:l("빌린 R-01을 먼저 반납해 주세요.","Return your rented R-01 first."),
-    owned:l("이미 R-01이 있어요. 기존 차고 기록은 그대로 유지됩니다.","You already own an R-01. Your garage record stays intact."),
-    claimed:l("탐사 로봇 지급 기록이 있어요. 다시 지급되지는 않아요.","Your rover reward has already been claimed."),
-    ready:l("시연 다섯 개 완료! R-01을 차고에 등록할 수 있어요. 연구용 시제품이라 판매 보상은 없습니다.","Five demos complete! Register R-01 in your garage. The research prototype has no resale value.")
+    unavailable:L("차고가 아직 준비되지 않았어요.","The garage is not ready yet."),
+    locked:L("성공한 시연을 다섯 개 기록하면 탐사 로봇 R-01을 받을 수 있어요.","Record five successful demos to receive the R-01 rover."),
+    rented:L("빌린 R-01을 먼저 반납해 주세요.","Return your rented R-01 first."),
+    owned:L("이미 R-01이 있어요. 기존 차고 기록은 그대로 유지됩니다.","You already own an R-01. Your garage record stays intact."),
+    claimed:L("탐사 로봇 지급 기록이 있어요. 다시 지급되지는 않아요.","Your rover reward has already been claimed."),
+    ready:L("시연 다섯 개 완료! R-01을 차고에 등록할 수 있어요. 연구용 시제품이라 판매 보상은 없습니다.","Five demos complete! Register R-01 in your garage. The research prototype has no resale value.")
   };
-  const back=l("연구실 둘러보기","Back to the lab");
+  const back=L("연구실 둘러보기","Back to the lab");
   const actions=[];
-  if(status==="ready")actions.push([l("R-01 차고에 등록하기","Register R-01 in garage"),()=>{if(V.claimRoverReward()){G.toast(l("R-01이 차고에 등록되었습니다.","R-01 registered in your garage."));}roverLab(b);},true]);
+  if(status==="ready")actions.push([L("R-01 차고에 등록하기","Register R-01 in garage"),()=>{if(V.claimRoverReward()){G.toast(L("R-01이 차고에 등록되었습니다.","R-01 registered in your garage."));}roverLab(b);},true]);
   actions.push([back,()=>lab(b)]);
-  card(l("R-01 탐사 로봇","R-01 exploration rover"),"512호",`<p>${E(lines[status]||lines.unavailable)}</p><p class="note">${Math.min(5,Math.max(0,Number(S.n.demo)||0))} / 5</p>`,actions);
+  card(L("R-01 탐사 로봇","R-01 exploration rover"),"512호",`<p>${E(lines[status]||lines.unavailable)}</p><p class="note">${Math.min(5,Math.max(0,Number(S.n.demo)||0))} / 5</p>`,actions);
 }
 const TASKS=[["☕ 컵 세 개 쌓기",0.62,"컵 세 개가 탑이 됐다. 뒤에서 누가 \"방금 거 저장!\" 하고 외친다.","세 번째 컵에서 팔이 멈칫, 탑이 무너졌다. \"괜찮아요, 실패 데이터도 데이터예요.\""],
   ["🧺 수건 개기",0.42,"네 귀를 맞춰 반듯하게 접었다. 사람보다 느리지만 사람보다 반듯하다.","수건이 팔에 감겨 로봇이 망토를 두른 꼴이 됐다. 누군가 사진을 찍어 단톡방에 올렸다."],

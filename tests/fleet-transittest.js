@@ -38,13 +38,23 @@ const {chromium}=require("playwright");
       g.P.x=near.x;g.P.z=near.z;g.closeCard();
       const c=Vehicles.nearby();
       const mounted=Vehicles.toggleNearby();
-      return {id:c?.id,mounted,wanted:Vehicles.wanted(),model:Vehicles.state().id,outOfService:b.taken,police:!!g.scene.getObjectByName("patrol-car"),mesh:Vehicles._D.mesh===body,scheduled:g.SH.busNextAt(b,b.line.stops[0],0)};
+      return {id:c?.id,mounted,wanted:Vehicles.wanted(),model:Vehicles.state().id,outOfService:b.taken,police:!!g.scene.getObjectByName("patrol-car"),patrolId:FleetTransit.patrolCars()[0]?.id,mesh:Vehicles._D.mesh===body,scheduled:g.SH.busNextAt(b,b.line.stops[0],0)};
     });
     assert.equal(theft.id,"s:0",JSON.stringify(theft));
     assert(theft.wanted.level===1&&theft.wanted.units===1,JSON.stringify(theft.wanted));
     assert(theft.mounted&&theft.outOfService&&theft.police&&theft.mesh&&!theft.scheduled&&theft.model==="shuttle",JSON.stringify(theft));
-    await page.waitForFunction(()=>__g.scene.getObjectByName("patrol-officer"),null,{timeout:30000});
-    assert(await page.evaluate(()=>Vehicles.wanted().units===1&&!__g.scene.getObjectByName("campus-patrol")));
+    assert.ok(theft.patrolId,"the first dispatch has a patrol vehicle");
+    const officerArrival=await page.waitForFunction(id=>{
+      if(FleetTransit.officerOf(id)?.parent!==__g.scene)return false;
+      const cars=FleetTransit.patrolCars();
+      return {units:Vehicles.wanted().units,firstHP:cars.find(c=>c.id===id)?.hp,
+        active:cars.filter(c=>c.hp>0).length,legacy:!!__g.scene.getObjectByName("campus-patrol")};
+    },theft.patrolId,{timeout:30000});
+    const arrival=await officerArrival.jsonValue();
+    // A wreck stays in the unit list with its officer while a replacement car responds.
+    assert.ok(arrival.firstHP>=0&&arrival.active<=1,JSON.stringify(arrival));
+    assert.equal(arrival.units,arrival.active+Number(arrival.firstHP===0),JSON.stringify(arrival));
+    assert.equal(arrival.legacy,false,JSON.stringify(arrival));
     const taxi=await page.evaluate(()=>{
       const g=__g;Vehicles.dismount(true);CampusCars.reset();
       if(!g.buses[0].mesh.visible||g.buses[0].taken)throw Error("service did not resume");
