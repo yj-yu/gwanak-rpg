@@ -1,0 +1,25 @@
+name: Atlas head expedition regression
+on:
+  pull_request:
+    paths:
+      - 'legends/index.json'
+      - 'legends/atlas-head-expedition.json'
+      - 'legends.js'
+      - 'tests/atlas-head-expedition-unit.cjs'
+      - '.github/workflows/atlas-head-expedition.yml'
+permissions:
+  contents: read
+jobs:
+  logic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check legends.js
+          node --check tests/atlas-head-expedition-unit.cjs
+          node tests/atlas-head-expedition-unit.cjs
+          node tests/i18ncheck.js --file legends/atlas-head-expedition.json
