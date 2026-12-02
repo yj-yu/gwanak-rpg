@@ -84,3 +84,8 @@
 - 독립 브랜치 feat/campus-checklist-relay-1202: NPC에게 점검표 수령, 지정 건물 방문, 같은 역할의 NPC에게 보고하는 3단계 캠퍼스 의뢰(routecheck, relay) 추가. 기존 phase, 보상, 저장 키 재사용, 기존 배달 유지. 보상 55 XP, 4000원, 코인 1(주간 기존 배수). 길찾기 표시는 가장 가까운 보이는 해당 역할 NPC로 개선. 이전 카드와 단계의 재실행 및 조기 보상 차단. 한영 문구 동시 작성.
 - 실제 소스 V8 모의 DOM 검사 신규 5개 포함 수정 전 14/19 life request regressions passed, 10/10 NPC card regressions passed, 수정 후 19/19 life request regressions passed, 10/10 NPC card regressions passed. 실제 Node/Chromium 회귀 검사 추가(실제 NPC 버튼 및 통제된 건물 위치 fixture와 live tick). 브라우저 전체 플레이/실서버/실기기 FPS 미검증. CI 통과 전 병합 금지.
 - 다음 시작점: relay PR의 최신 head CI, 최신 main과 열린 PR 변경 경로 및 배포 재확인, 실패 시 브라우저 원인 수정. manifest, assets.js 공용 props, AssetLib CC0 라이브러리 및 KAIST combat.js 읽기 확인. 기존 검증된 소품 유지, 이번 신규 Blender/GLB/Mapillary 작업 미수행, 서린이/서평외 공개 사용 권리 미확인. 차량/로봇/종민, 다른 저장소, 거리/지형/온라인 시계 및 기존 저장 형식 미수정.
+
+## 2026-12-02 14:51 KST
+- main 3db0067, HANDOFF, 건의 inbox 7건, 열린 #77/#75/#71/#67/#66/#60/#59/#49 변경 경로, manifest와 ASSETS 공용 props 확인. #75 head 007db3a 실제 Node 및 집중형 Chromium CI 46812931943 성공. 최신 main과 변경 경로 충돌 없음, squash 병합 814162e. 이전 main Pages 46814020234 성공; 신규 배포 미확인. Workers Builds는 기존 main과 PR 모두 실패, 서버 코드는 변경하지 않았으며 원인/실서버 미검증.
+- 독립 브랜치 feat/life-request-abandon-1202: 진행 중 의뢰의 명시적인 포기 확인/계속 진행 기능 추가. 포기 시 해당 의뢰만 제거, 퀘스트 안내 갱신, 보상 및 재수락 방지. 닫힌 카드/저장 교체/이전 버튼의 실행 차단. 기존 저장 구조 유지. 실제 소스 V8 모의 DOM 19/24 life request regressions passed, 10/10 NPC card regressions passed → 24/24 life request regressions passed, 10/10 NPC card regressions passed. 실제 브라우저 회귀 검사 추가, 실제 Node/Chromium CI 전 병합 금지.
+- 다음 시작점: 의뢰 포기 PR 최신 head CI 및 열린 PR 충돌, 최신 Pages 확인; 성공 시 병합. 실패 시 검사 진단. 마스코트 권리 미확인, 신규 Blender/Mapillary 거리/실기기 FPS 미수행. 로봇/차량/종민, 다른 저장소, 지형/시계/저장 형식 미수정.

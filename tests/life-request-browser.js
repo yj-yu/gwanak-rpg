@@ -85,5 +85,24 @@ const {chromium}=require("playwright");
   });
   assert.equal(finished.noEarlyReward,true);assert.equal(finished.complete,true);assert.ok(finished.coins>=1&&finished.coins<=3);
   console.log("PASS: real NPC pickup/report actions and live inspection tick with controlled building fixture");
+  const cancel=await p.evaluate(()=>{
+   const life=RPGLife,g=__g,B=life.L().board,tpl=life.TPL.find(x=>x.id==="wildpatrol");
+   const q={uid:++B.seq,tpl:tpl.id,kind:"cnt",key:tpl.key,n:99,title:"test abandon",ask:"test",client:"test",done:false,rw:{money:tpl.money,xp:tpl.xp,coin:1}};
+   B.offers=[q];if(!life.accept(q))throw Error("cancel fixture acceptance failed");
+   const done=B.doneN,coins=B.coin,pay=g.P.pay;
+   const drop=()=>document.querySelector('#cbody [data-drop="'+q.uid+'"]');
+   const action=s=>[...document.querySelectorAll("#cacts button")].find(b=>b.textContent.includes(s));
+   life.boardCard();drop().click();action("계속 진행").click();
+   const kept=B.active.includes(q);
+   drop().click();const stale=action("의뢰 포기 확정");g.closeCard();stale.click();
+   const staleBlocked=B.active.includes(q);
+   life.boardCard();drop().click();const confirm=action("의뢰 포기 확정");confirm.click();confirm.click();
+   const abandoned=!B.active.includes(q)&&!B.offers.includes(q)&&!life.accept(q);
+   const noReward=B.doneN===done&&B.coin===coins&&g.P.pay===pay;
+   const noQuest=!g.P.quests.some(x=>x.kind==="board"&&x.uid===q.uid);
+   return {kept,staleBlocked,abandoned,noReward,noQuest};
+  });
+  assert.deepEqual(cancel,{kept:true,staleBlocked:true,abandoned:true,noReward:true,noQuest:true});
+  console.log("PASS: real board abandonment confirmation, stale action and quest removal");
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

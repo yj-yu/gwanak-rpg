@@ -323,13 +323,22 @@ function reqDone(r){const B=L.board;if(!r||r.done||!B.active.includes(r)||(r.kin
 const SHOP=[["americano",1],["kimbap",1],["seat",2],["riceball",1],["dosirak",2],["hoodie",6],["sneakers",6],["catbell",8],["armband",12]];
 // A replaced/closed card or restored character state must not retain live actions.
 function lifeCardGuard(id){const marker=$(id),owner=L;return ()=>!!marker&&L===owner&&!!$("card")&&!$("card").hidden&&$(id)===marker;}
+// A cancelled request leaves the board without granting rewards or reopening an expired offer.
+function abandonRequest(r){const B=L.board;if(!r||r.done||!B.active.includes(r))return false;
+  B.active=B.active.filter(x=>x!==r);syncQuests();G.toast(I18N.L("의뢰를 포기했어요. 보상은 지급되지 않아요.","Request abandoned. No reward was granted."));return true;}
+function confirmAbandon(r){if(!r||r.done||!L.board.active.includes(r))return;
+  card(I18N.L("의뢰 포기","Abandon request"),r.title,`<p id="lifeDropMarker">${E(I18N.L("진행 상황을 잃고 보상을 받지 못합니다. 이 의뢰는 다시 수락할 수 없어요.","Progress will be lost and no reward granted. This request cannot be accepted again."))}</p>`);
+  const current=lifeCardGuard("lifeDropMarker");
+  G.act(I18N.L("의뢰 포기 확정","Confirm abandonment"),()=>{if(!current())return;abandonRequest(r);boardCard();},true);
+  G.act(I18N.L("계속 진행","Keep request"),()=>{if(current())boardCard();},true);}
 function boardCard(){boardRefresh();const B=L.board;const back=boardCard;
-  const row=(r,act)=>`<div class="doc" style="margin:4px 0"><h4>${E(r.title)}</h4><div style="display:block"><small>${E(r.client)}: "${E(r.ask)}"</small></div><div><small class="note">보상: 경험치 ${r.rw.xp}${r.rw.money?`, ${r.rw.money.toLocaleString()}원`:""}${r.rw.mats?", 재료":""}${r.rw.items?", 아이템":""}, 코인 ${r.rw.coin}</small>${act?`<button type="button" data-acc="${r.uid}">수락</button>`:`<small><b>${Math.round(reqProg(r)*100)}%</b></small>`}</div></div>`;
+  const row=(r,act)=>`<div class="doc" style="margin:4px 0"><h4>${E(r.title)}</h4><div style="display:block"><small>${E(r.client)}: "${E(r.ask)}"</small></div><div><small class="note">보상: 경험치 ${r.rw.xp}${r.rw.money?`, ${r.rw.money.toLocaleString()}원`:""}${r.rw.mats?", 재료":""}${r.rw.items?", 아이템":""}, 코인 ${r.rw.coin}</small>${act?`<button type="button" data-acc="${r.uid}">수락</button>`:`<small><b>${Math.round(reqProg(r)*100)}%</b></small> <button type="button" data-drop="${r.uid}">${E(I18N.L("포기","Abandon"))}</button>`}</div></div>`;
   card("📌 의뢰 게시판",`관악 코인 ${B.coin}, 완료 ${B.doneN}건, 연속 ${B.streak}일, 오늘 ${G.dateOf(day())}`,
    `${B.active.length?`<h4 style="margin:4px 0">진행 중</h4>${B.active.map(r=>row(r,false)).join("")}`:""}<h4 style="margin:6px 0 2px">오늘의 의뢰</h4>${B.offers.map(r=>row(r,true)).join("")||'<p class="note">오늘 의뢰는 다 받았어요. 내일 새로 올라와요.</p>'}
     <h4 style="margin:6px 0 2px">이번 주 특별 의뢰</h4>${B.weekly.map(r=>row(r,true)).join("")||'<p class="note">다음 주에 새로 올라와요.</p>'}<p class="note" id="lifeBoardMarker">완료하면 자동으로 보상을 받아요. 사흘 연속 완료마다 코인 보너스.</p>`);
   const current=lifeCardGuard("lifeBoardMarker");
   document.querySelectorAll("#cbody [data-acc]").forEach(b=>b.onclick=()=>{if(!current())return;const r=[...B.offers,...B.weekly].find(x=>x.uid===+b.dataset.acc);if(r)accept(r);back();});
+  document.querySelectorAll("#cbody [data-drop]").forEach(b=>b.onclick=()=>{if(!current())return;const r=B.active.find(x=>x.uid===+b.dataset.drop);if(r)confirmAbandon(r);});
   G.act("🪙 코인 상점",()=>{if(current())coinShop();});G.act("닫기",()=>{if(current())G.closeCard();},true);}
 function coinShop(){const B=L.board;card("🪙 관악 코인 상점",`코인 ${B.coin}`,`<div class="perks" id="coinGrid"></div>`);
   const current=lifeCardGuard("coinGrid");

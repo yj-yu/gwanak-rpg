@@ -15,10 +15,11 @@ function suite(source){
   const G={P:{pay:0,rep:0,x:0,z:0},B:[],npcs:[],hAt:()=>50,toast(){},dateOf:String,closeCard(){nodes.card.hidden=true},act(name,fn){acts[name]=fn},post(){}};
   const makeReq=()=>({uid:++L.board.seq,kind:"cnt",key:"wildWins",n:1,title:"patrol",client:"club",ask:"explore",done:false,rw:{money:3000,xp:40,coin:1}});
   const mkReq=weekly=>({...makeReq(),weekly:!!weekly});
-  const document={querySelectorAll:()=>buttons,createElement:()=>({})};
+  const document={querySelectorAll:sel=>buttons.filter(b=>sel.includes("[data-drop]")?b.dataset.drop!==undefined:b.dataset.acc!==undefined),createElement:()=>({})};
   function card(t,sub,html){opens++;nodes={card:{hidden:false}};buttons=[];acts={};
    for(const m of html.matchAll(/id="([^"]+)"/g))nodes[m[1]]={children:[],appendChild(b){this.children.push(b)}};
-   for(const m of html.matchAll(/data-acc="(\d+)"/g))buttons.push({dataset:{acc:m[1]}});}
+   for(const m of html.matchAll(/data-acc="(\d+)"/g))buttons.push({dataset:{acc:m[1]}});
+   for(const m of html.matchAll(/data-drop="(\d+)"/g))buttons.push({dataset:{drop:m[1]}});}
  `+[
   part(source.includes("function wildWins(){")?"function wildWins(){":"function snap(){","/* ───────── 인연"),
   part("const T=(id,kind,title,ask,o)","const tplOk="),
@@ -46,6 +47,11 @@ function suite(source){
   ["reward only active requests and once",()=>{const f=make(),q=f.offer();f.reqDone(q);eq(f.G.P.pay,0);eq(f.accept(q),true);f.reqDone(q);f.reqDone(q);eq(f.G.P.pay,3000);eq(f.earned,40);eq(f.L.board.doneN,1)}],
   ["stale board button after closing",()=>{const f=make();f.offer();f.boardCard();const b=f.buttons[0],n=f.opens;f.G.closeCard();b.onclick();eq(f.opens,n);eq(f.L.board.active.length,0)}],
   ["stale board after restore",()=>{const f=make();f.offer();f.boardCard();const b=f.buttons[0];f.restore();f.offer();b.onclick();eq(f.L.board.active.length,0);eq(f.opens,1)}],
+  ["abandon confirmation frees slot without rewards",()=>{const f=make(),q=relay(f);f.boardCard();const drop=f.buttons.find(b=>b.dataset.drop);if(!drop)throw Error("no abandon action");drop.onclick();f.acts["의뢰 포기 확정"]();eq(f.L.board.active.length,0);eq(f.L.board.offers.includes(q),false);eq(f.L.board.coin,20);eq(f.G.P.pay,0);eq(f.earned,0);eq(f.relayNpc(q,{arch:"senior"},0),false);eq(f.accept(q),false)}],
+  ["keep request preserves progress",()=>{const f=make(),q=relay(f);q.phase=1;f.boardCard();f.buttons.find(b=>b.dataset.drop).onclick();f.acts["계속 진행"]();eq(f.L.board.active[0],q);eq(q.phase,1)}],
+  ["closed abandonment confirmation is inert",()=>{const f=make(),q=relay(f);f.boardCard();f.buttons.find(b=>b.dataset.drop).onclick();const cb=f.acts["의뢰 포기 확정"];f.G.closeCard();cb();eq(f.L.board.active[0],q)}],
+  ["restored character invalidates confirmation",()=>{const f=make();relay(f);f.boardCard();f.buttons.find(b=>b.dataset.drop).onclick();const cb=f.acts["의뢰 포기 확정"];f.restore();const q=relay(f);cb();eq(f.L.board.active[0],q)}],
+  ["stale drop button cannot replace another card",()=>{const f=make(),q=relay(f);f.boardCard();const b=f.buttons.find(b=>b.dataset.drop);f.other();const opens=f.opens;b.onclick();eq(f.opens,opens);eq(f.L.board.active[0],q)}],
   ["valid board accept still works",()=>{const f=make();f.offer();f.boardCard();f.buttons[0].onclick();eq(f.L.board.active.length,1);eq(f.opens,2)}],
   ["coin shop detached button does not double charge",()=>{const f=make();f.coinShop();const b=f.nodes.coinGrid.children[0];b.onclick();b.onclick();eq(f.L.board.coin,19);eq(f.given.length,1)}],
   ["bundle button cannot donate twice",()=>{const f=make();f.bundleCard();const b=f.nodes.bunGrid.children[0];b.onclick();b.onclick();eq(f.L.bundles.length,1);eq(f.D.mat.bean,27);eq(f.earned,60)}],
