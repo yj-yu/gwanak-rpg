@@ -155,15 +155,16 @@ function heartStr(n){const h=hearts(n);return "♥".repeat(h)+"♡".repeat(Math.
 function giftable(){const ids=[...new Set(W.bag.filter(id=>X._.ITEMS[id]))];const mats=Object.entries(D.mat).filter(([k,v])=>v>0).map(([k])=>"m:"+k);return [...ids,...mats];}
 function giftName(g){return g.startsWith("m:")?(X._deep.MATS[g.slice(2)]||g):(X._.ITEMS[g]||{n:g}).n;}
 function giftCard(n){const list=giftable();card("🎁 선물하기",`${n.name} (${archL(n.arch)}), ${heartStr(n)}${isBday(n)?", 🎂 오늘 생일!":""}`,`<p class="note">하루에 한 번 선물할 수 있어요. 좋아하는 걸 주면 크게 친해져요${isBday(n)?" (생일엔 두 배)":""}.</p><div class="perks" id="giftGrid"></div>${list.length?"":'<p>가방이 비었어요. 재료나 소모품을 모아 오세요.</p>'}`);
-  for(const g of list.slice(0,14)){const b=document.createElement("button");b.type="button";b.textContent=giftName(g);b.onclick=()=>gift(n,g);$("giftGrid").appendChild(b);}
-  G.act("닫기",G.closeCard,true);}
+  const current=lifeCardGuard("giftGrid");
+  for(const g of list.slice(0,14)){const b=document.createElement("button");b.type="button";b.textContent=giftName(g);b.onclick=()=>{if(current())gift(n,g);};$("giftGrid").appendChild(b);}
+  G.act("닫기",()=>{if(current())G.closeCard();},true);}
 function gift(n,g){const f=frOf(n);if(f.g===day()){G.toast("오늘은 이미 선물했어요");return false;}
   if(g.startsWith("m:")){const k=g.slice(2);if(!(D.mat[k]>0))return false;D.mat[k]--;}else{const i=W.bag.indexOf(g);if(i<0)return false;W.bag.splice(i,1);}
   const id=g.replace(/^m:/,"");const p=PREF[n.arch]||PREF.fresh;let pts=20,re="고마워요.",face="🙂";
   if(id==="goldtray"||id==="ladle"){pts=90;re="이, 이걸 저한테요?!";face="😍";}else if(p.love.includes(id)){pts=80;re=pk(["완전 제 취향이에요!","어떻게 알았어요? 최고!","이거 진짜 갖고 싶었어요!"]);face="😍";}
   else if(p.like.includes(id)){pts=45;re=pk(["오, 좋네요. 잘 쓸게요.","센스 있다!"]);face="😊";}else if(p.hate.includes(id)){pts=-20;re=pk(["음... 이건 좀...","아, 네... 감사해요(?)"]);face="😕";}
   if(isBday(n))pts*=2;f.g=day();L.gifts++;addFr(n,pts);n.met=true;
-  card("🎁 "+n.name,face+" "+heartStr(n),`<p>${E(n.name)}: "${E(re)}"</p><p class="note">${E(giftName(g))}, 우정 ${pts>0?"+":""}${pts}${isBday(n)?" (생일 두 배)":""}</p>`);G.act("닫기",G.closeCard,true);xp(5);return true;}
+  card("🎁 "+n.name,face+" "+heartStr(n),`<p>${E(n.name)}: "${E(re)}"</p><p class="note" id="lifeGiftResult">${E(giftName(g))}, 우정 ${pts>0?"+":""}${pts}${isBday(n)?" (생일 두 배)":""}</p>`);const current=lifeCardGuard("lifeGiftResult");G.act("닫기",()=>{if(current())G.closeCard();},true);xp(5);return true;}
 function heartEvent(n){const evs=HEART_EV[n.arch]||[];const f=frOf(n);return evs.find(e=>hearts(n)>=e[0]&&!f.ev.includes(e[0]))||null;}
 
 /* ───────── 학기 달력과 이벤트 주간 체인 ─────────
@@ -585,13 +586,14 @@ function boot(){X=window.RPGX;if(!X||!X._deep||!X._more||!X._story||!window.RPG|
   chain("storyTalk",t=>{const P=G.P,role=R.role;
     if(t._lifeTalk!==day()){t._lifeTalk=day();L.cnt.talk++;L.cnt.talkA[t.arch]=(L.cnt.talkA[t.arch]||0)+1;const f=frOf(t);if(f.t!==day()){f.t=day();addFr(t,10);}}
     // 관계 줄
-    const body=$("cbody");if(body)body.insertAdjacentHTML("beforeend",`<p class="note">${heartStr(t)}${isBday(t)?", 🎂 오늘 생일!":""}</p>`);
-    if(frOf(t).g!==day())G.act("🎁 선물",()=>giftCard(t));
-    const ev=heartEvent(t);if(ev)G.act(`💗 이야기 (♥${ev[0]})`,()=>{frOf(t).ev.push(ev[0]);xp(30,"우정");if(ev[0]>=6)give(pk(["postcard","choco","americano"]));card("💗 "+ev[1],`${t.name}, ${heartStr(t)}`,`<p>${E(ev[2])}</p>`);G.act("닫기",G.closeCard,true);},true);
+    const body=$("cbody");if(body)body.insertAdjacentHTML("beforeend",`<p class="note" id="lifeTalkMarker">${heartStr(t)}${isBday(t)?", 🎂 오늘 생일!":""}</p>`);
+    const current=lifeCardGuard("lifeTalkMarker");
+    if(frOf(t).g!==day())G.act("🎁 선물",()=>{if(current()&&frOf(t).g!==day())giftCard(t);});
+    const ev=heartEvent(t);if(ev)G.act(`💗 이야기 (♥${ev[0]})`,()=>{if(!current()||heartEvent(t)!==ev)return;frOf(t).ev.push(ev[0]);xp(30,"우정");if(ev[0]>=6)give(pk(["postcard","choco","americano"]));card("💗 "+ev[1],`${t.name}, ${heartStr(t)}`,`<p id="lifeHeartResult">${E(ev[2])}</p>`);const result=lifeCardGuard("lifeHeartResult");G.act("닫기",()=>{if(result())G.closeCard();},true);},true);
     // 의뢰: 전달 받기
-    for(const r of L.board.active)if(!r.done&&r.kind==="deliver"&&r.phase===0&&t.arch===r.arch){G.act("📌 의뢰 물건 받기",()=>{r.phase=1;syncQuests();G.toast(`받았다! ${r.bl}로 가져가세요`);G.closeCard();},true);break;}
+    for(const r of L.board.active)if(!r.done&&r.kind==="deliver"&&r.phase===0&&t.arch===r.arch){G.act("📌 의뢰 물건 받기",()=>{if(!current()||!L.board.active.includes(r)||r.done||r.phase!==0)return;r.phase=1;syncQuests();G.toast(`받았다! ${r.bl}로 가져가세요`);G.closeCard();},true);break;}
     // 이벤트 주간: 대화 단계
-    const sp=semStep();if(sp&&sp.talk&&sp.talk===t.arch)G.act("📅 "+sp.title,()=>{const html=semAdvance();semShow(html);},true);
+    const sp=semStep();if(sp&&sp.talk&&sp.talk===t.arch){const occurrence=L.sem.occ,step=L.sem.step;G.act("📅 "+sp.title,()=>{if(!current()||L.sem.occ!==occurrence||L.sem.step!==step||semStep()!==sp)return;const html=semAdvance();semShow(html);},true);}
     // 인연
     if(role==="student"&&t.arch==="prof"&&!L.ohReq&&L.day.oh!==day())G.act("📅 면담 신청",()=>{const c=t.tt&&t.tt.find(c=>c.slots&&c.slots[0]);const b=c?c.slots[0].b:pk(G.LECTS);L.ohReq={id:t.id,b:b.i};L.day.oh=day();syncQuests();G.toast(`면담 약속: ${bn(b)} (평일 13~18시)`);G.closeCard();});
     if(role==="grad"&&t.arch==="prof"&&!L.errand&&L.day.errand!==day())G.act("📎 교수님 부탁 받기",()=>{L.errand=true;L.day.errand=day();syncQuests();G.toast("행정관에 연구비 서류를 내 달래요");G.closeCard();});
