@@ -191,17 +191,19 @@ const {chromium}=require("playwright");
    const old={t:g.t,role:R.role,classes:P.classes,meal:P.ateMeal["점심"],pay:P.pay,inside:P.inside};
    const action=s=>[...document.querySelectorAll("#cacts button")].find(x=>x.textContent===s);
    try{
-    R.role="student";g.t=Math.floor(g.t/1440)*1440+12*60;delete P.ateMeal["점심"];P.pay=100000;
+    R.role="student";g.t=Math.floor(g.t/1440)*1440+12*60;delete P.ateMeal["점심"];
+    // Balance intercepts wallet increases. Only bypass the fixture assignment, not gameplay.
+    Balance.pass(()=>{P.pay=100000;});if(P.pay!==100000)throw Error("wallet fixture not installed");
     life.lineUp(b,"점심");const stale=action("식판 받기");if(!stale)throw Error("missing tray action");g.closeCard();stale.click();
-    const closedBlocked=!P.ateMeal["점심"]&&P.pay===100000;
+    const closedBlocked=document.getElementById("card").hidden&&!P.ateMeal["점심"]&&P.pay===100000;
     life.lineUp(b,"점심");const live=action("식판 받기");live.click();const after=P.pay;live.click();
-    const mealOnce=!!P.ateMeal["점심"]&&after<100000&&P.pay===after;
+    const mealOnce=!!P.ateMeal["점심"]&&[94000,95000].includes(after)&&P.pay===after;
     R.role="prof";const cls={b,st:"done",name:"test lecture",c:n.tt?.[0]};P.classes=[cls];
     life.rollCall(b,cls);const before=R.s.evalBonus,back=action("강의하러 가기");
     life.rollCall(b,cls);const rollOnce=cls._roll&&R.s.evalBonus===before;
     life.boardCard();back.click();
     return {closedBlocked,mealOnce,rollOnce,boardIntact:!!document.getElementById("lifeBoardMarker")};
-   }finally{g.t=old.t;R.role=old.role;P.classes=old.classes;P.pay=old.pay;P.inside=old.inside;if(old.meal===undefined)delete P.ateMeal["점심"];else P.ateMeal["점심"]=old.meal;}
+   }finally{g.t=old.t;R.role=old.role;P.classes=old.classes;Balance.pass(()=>{P.pay=old.pay;});P.inside=old.inside;if(old.meal===undefined)delete P.ateMeal["점심"];else P.ateMeal["점심"]=old.meal;}
   });
   assert.deepEqual(social,{closedBlocked:true,mealOnce:true,rollOnce:true,boardIntact:true});
   console.log("PASS: cafeteria meal executes once and lecture attendance rejects repeated and stale actions");

@@ -512,14 +512,14 @@ function docDesk(b){const opened=day(),role=R.role;const ordinary=()=>L.day.doc!
     result((daily?E(d[1]):"")+(daily&&note?", ":"")+E(note));};
   if(ordinary()||errand()){G.act("번호표 뽑고 기다리기 (20분)",()=>done(false),true);G.act("무인 발급기 시도 (운)",()=>done(true));}
   if(lost())G.act("🪪 주운 학생증 맡기기",()=>{if(!valid()||!lost())return;decided=true;L.lostId=false;G.P.rep+=3;xp(30,"분실물");link("lost");syncQuests();G.post("익명","관악산에서 잃어버린 학생증 행정관에서 찾았어요. 주워 주신 등산객분 감사합니다");result("분실물 센터에 맡겼다. 한 시간 뒤 관악당에 감사 글이 올라왔다. 인맥 +3");});}
-function lineUp(b,meal){const opened=day(),role=R.role;if(!meal||mealNow()!==meal||G.P.ateMeal[meal]||["cook","cat","duck","squirrel"].includes(role))return;const pool=shuf(G.npcs.filter(n=>n.arch!=="staff"&&n.arch!=="tour"));const q=[];const pr=pool.find(n=>n.arch==="prof"),gr=pool.find(n=>n.arch==="grad"),fr=pool.find(n=>n.arch==="fresh");for(const n of [fr,pr,gr])if(n)q.push(n);
+function lineUp(b,meal){const opened=day(),role=R.role;if(b?.k!=="food"||!meal||mealNow()!==meal||G.P.ateMeal[meal]||["cook","cat","duck","squirrel"].includes(role))return;const pool=shuf(G.npcs.filter(n=>n.arch!=="staff"&&n.arch!=="tour"));const q=[];const pr=pool.find(n=>n.arch==="prof"),gr=pool.find(n=>n.arch==="grad"),fr=pool.find(n=>n.arch==="fresh");for(const n of [fr,pr,gr])if(n)q.push(n);
   const cook=G.npcs.filter(n=>n.arch==="staff").sort((a,b2)=>(frOf(b2).p+(b2.rel||0)*30)-(frOf(a).p+(a.rel||0)*30))[0];const dish=menuFor(b,meal,day());
   const chat=pk([["교수","오늘은 줄이 짧네요. 지난주엔 15분 섰어요."],["대학원생","(노트북을 끼고) 이거 먹고 바로 실험 들어가야 해..."],["새내기","저 이 메뉴 처음 먹어 봐요!"],["교수","학생 때도 이 식당 국이 제일 맛있었죠."]]);
   const bonus=cook&&((cook.rel||0)>=2||hearts(cook)>=1);
   card("🍽️ 배식 줄",`${bn(b)}, ${meal}, 오늘 메뉴 ${dish}`,`<p id="lifeLineMarker">앞에 ${q.map(n=>`${E(n.name)}(${E(archL(n.arch))})`).join(", ")}. ${E(chat[0])}: "${E(chat[1])}"</p>${cook?`<p>조리사 ${E(cook.name)}: "${E(bonus?"오, 또 왔네요! 반찬 하나 더 줄게요.":"맛있게 드세요~")}"</p>`:""}`);
   const current=lifeCardGuard("lifeLineMarker");let settled=false;
   const choose=()=>{if(settled||!current()||R.role!==role||day()!==opened||mealNow()!==meal||G.P.ateMeal[meal])return false;settled=true;return true;};
-  G.act("식판 받기",()=>{if(!choose())return;G.renderBuildingCard(b);const btn=[...document.querySelectorAll("#cacts button")].find(x=>x.textContent.trim()===meal+" 먹기");if(!btn||btn.disabled)return;btn.click();if(!G.P.ateMeal[meal])return;link("line");if(cook){cook.met=true;addFr(cook,10);}if(bonus){A.st(15);G.toast("덤: 반찬 하나 더! 체력 +15");}},true);
+  G.act("식판 받기",()=>{if(!choose())return;G.renderBuildingCard(b);const btn=[...document.querySelectorAll("#cacts button")].find(x=>x.dataset?.key===meal+" 먹기"||x.textContent.trim()===meal+" 먹기");if(!btn||btn.disabled)return;btn.click();if(!G.P.ateMeal[meal])return;link("line");if(cook){cook.met=true;addFr(cook,10);}if(bonus){A.st(15);G.toast("덤: 반찬 하나 더! 체력 +15");}},true);
   if(q[0]&&frOf(q[0]).t!==opened)G.act(`${q[0].name}에게 말 걸기`,()=>{if(!choose()||frOf(q[0]).t===opened)return;const n=q[0];frOf(n).t=opened;n._lifeTalk=opened;n.rel=(n.rel||0)+1;n.met=true;L.cnt.talk++;L.cnt.talkA[n.arch]=(L.cnt.talkA[n.arch]||0)+1;G.toast(`${n.name}와 줄 서며 수다. 친밀도 +1`);link("line");G.renderBuildingCard(b);});}
 function ohProf(b){const opened=day(),role=R.role;if(L.day.oh===opened)return;const studs=G.npcs.filter(n=>(n.arch==="fresh"||n.arch==="senior")&&G.P.tt.some(c=>n.tt&&n.tt.includes(c)));const n=pk(studs.length?studs:G.npcs.filter(n=>n.arch==="fresh"||n.arch==="senior"));if(!n)return;
   const topic=pk([["진로 상담","\"대학원과 취업 사이에서 고민돼요.\""],["성적 문의","\"중간고사 3번 문제 채점이 궁금해서요.\""],["추천서 부탁","\"교환학생 지원에 추천서가 필요해요.\""]]);
@@ -628,7 +628,7 @@ function boot(){X=window.RPGX;if(!X||!X._deep||!X._more||!X._story||!window.RPG|
       if(!m&&L.cook.prep<3&&(h<7.5||(h>=9&&h<11.5)||(h>=14&&h<17.5)))G.act(`🔪 재료 손질 (30분, ${L.cook.prep}/3)`,()=>prepCard(b));
       if(!m&&h>=9&&h<20)G.act("🧪 신메뉴 개발 (1시간)",()=>devCard(b));G.act("📒 단골 수첩",regCard);if(h>=19.5)G.act("퇴근 (다음 날 08:00)",()=>{xp(5);G.sleep();});}
     // 줄 서기 (조리사 말고 모두)
-    if(role!=="cook"&&role!=="cat"&&isFood(b)){const m=mealNow();if(m&&!P.ateMeal[m]&&b.k==="food"){$("cbody").insertAdjacentHTML("beforeend",'<span id="lifeLineEntry" hidden></span>');const current=lifeCardGuard("lifeLineEntry");G.act("🍽️ 배식 줄 서기",()=>{if(current())lineUp(b,m);});}}
+    if(!["cook","cat","duck","squirrel"].includes(role)&&isFood(b)){const m=mealNow();if(m&&!P.ateMeal[m]&&b.k==="food"){$("cbody").insertAdjacentHTML("beforeend",'<span id="lifeLineEntry" hidden></span>');const current=lifeCardGuard("lifeLineEntry");G.act("🍽️ 배식 줄 서기",()=>{if(current())lineUp(b,m);});}}
     // 교수: 출석 부르기, 면담 시간
     if(role==="prof"){const cls=P.classes.find(c=>c.b===b&&(c.st==="done"||c.st==="late")&&!c._roll);if(cls){$("cbody").insertAdjacentHTML("beforeend",'<span id="lifeRollEntry" hidden></span>');const current=lifeCardGuard("lifeRollEntry");G.act("📋 출석 부르기",()=>{if(current())rollCall(b,cls);});}
       if(b===R.office&&h>=15&&h<18&&w<5&&L.day.oh!==day())G.act("🚪 면담 시간 열기",()=>ohProf(b));}
