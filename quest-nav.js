@@ -356,7 +356,7 @@ function draw3D(now,force=false){if(!trail||(!force&&now-lastDraw<50))return;las
   if(show){const u=marker.userData,col=tmpC.set(it.col);u.beam.material.color.copy(col);u.gem.material.color.copy(col);u.ring.material.color.copy(col);
     const d=Math.hypot(P.x-it.x,P.z-it.z);const near=d<25;
     marker.position.set(it.x,it.gy,it.z);u.gem.position.y=(it.top-it.gy)+Math.sin(now/350)*0.6;u.gem.rotation.y=now/500;u.gem.scale.setScalar(clamp(d/60,1,4));
-    u.beam.visible=!near;u.beam.scale.set(clamp(d/120,1,5),1,clamp(d/120,1,5));const pul=(now/1100)%1;const baseR=it.b?Math.min(3.5,1+Math.max(it.b.bb[2]-it.b.bb[0],it.b.bb[3]-it.b.bb[1])/14):1;const radius=baseR*(1+pul*0.6);
+    u.beam.visible=!near&&!driving();u.gem.visible=!driving();u.beam.scale.set(clamp(d/120,1,5),1,clamp(d/120,1,5));const pul=(now/1100)%1;const baseR=it.b?Math.min(3.5,1+Math.max(it.b.bb[2]-it.b.bb[0],it.b.bb[3]-it.b.bb[1])/14):1;const radius=baseR*(1+pul*0.6);
     u.ring.material.opacity=0.85*(1-pul);
     u.ring.scale.set(radius,1,radius);
     const rKey=`${path?.mode},${it.gx.toFixed(1)},${it.gz.toFixed(1)},${baseR.toFixed(2)}`;
@@ -377,7 +377,7 @@ function draw3D(now,force=false){if(!trail||(!force&&now-lastDraw<50))return;las
 const CSS=`
 #qn-tracker{position:fixed;right:max(10px,env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));width:262px;z-index:3;padding:7px 8px 8px;font-size:12.5px;display:flex;flex-direction:column;gap:5px;max-height:calc(100% - 200px);overflow:auto;box-shadow:0 6px 20px #0006}
 #qn-tracker .qh{display:flex;align-items:center;gap:5px}
-#qn-tracker .qh b{font-family:var(--display);font-weight:400;font-size:15px;color:var(--amber);flex:1;white-space:nowrap}
+#qn-tracker .qh b{font-family:var(--display);font-weight:400;font-size:13px;color:var(--amber);flex:1;white-space:nowrap}
 #qn-tracker .qh button{padding:2px 7px;font-size:12px;line-height:1.3}
 #qn-tracker .qh .qa{background:#5ec2b022;border-color:#5ec2b0;color:#bff3e8}
 #qn-tracker .qh .qa.on{background:var(--rose);border-color:var(--rose);color:#1b2733}
@@ -406,7 +406,7 @@ const CSS=`
 #qn-tracker .qempty{color:var(--muted);font-size:11.5px;padding:2px 4px}
 #qn-tracker.fold .qr:not(.on),#qn-tracker.fold .qsec,#qn-tracker.fold .qrec{display:none}
 #qn-tracker.fold .qr.on .s{display:none}
-#qn-pin{position:fixed;left:0;top:0;z-index:2;pointer-events:none;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:1px;font:600 12px var(--body);color:#fff;text-shadow:0 1px 3px #000c,0 0 2px #000;white-space:nowrap;will-change:transform}
+#qn-pin{position:fixed;left:0;top:0;z-index:2;pointer-events:none;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:1px;font:600 11px var(--body);color:#fff;text-shadow:0 1px 3px #000c,0 0 2px #000;white-space:nowrap;will-change:transform}
 #qn-pin .pd{background:#1b2733cc;border:1px solid var(--qc,#f0b33a);border-radius:10px;padding:1px 7px;font-variant-numeric:tabular-nums}
 #qn-pin .pt{max-width:180px;overflow:hidden;text-overflow:ellipsis;font-size:11px;opacity:.9}
 #qn-pin .pa{width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:16px solid var(--qc,#f0b33a);filter:drop-shadow(0 1px 2px #000a);display:none}
@@ -429,7 +429,7 @@ const CSS=`
 .qn-pick{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .qn-pa{display:flex;gap:4px;flex-wrap:wrap}
 .qn-pa button{padding:2px 8px;font-size:11.5px}
-#qn-auto[hidden],#qn-pin[hidden],#qn-tracker[hidden],#qn-tracker [hidden]{display:none!important}
+#qn-auto[hidden],#qn-pin[hidden],#qn-tracker[hidden],#qn-tracker [hidden],#qn-tracker.qn-driving{display:none!important}
 body.ui-clean #qn-tracker,body.ui-clean #qn-pin,body.ui-clean #qn-miniov,body.smash #qn-tracker,body.smash #qn-pin,body.smash #qn-auto,body.smash #qn-miniov{display:none!important}
 body.ui-calm #qn-auto .dot{animation:none}
 @media (max-width:760px){
@@ -481,7 +481,10 @@ function rowMeta(it){const left=pathLeft(it);const sp=walkPerMinute();const min=
   }
   if(arrivedAt(it))return `도착!${it.b&&it.inside&&G.P.inside!==it.b?" · E로 들어가기":""}`+extra;
   return `${it===current()&&path&&path.id===it.id?"":"약 "}${distTxt(left)} · ${S.run?"뛰어서":"걸어서"} ${min}분`+extra;}
-function renderTracker(force){if(!T||!G)return;const L=refresh();const cur=current();
+function renderTracker(force){if(!T||!G)return;
+  const inVehicle=driving();T.classList.toggle("qn-driving",inVehicle);
+  if(inVehicle)return;
+  const L=refresh();const cur=current();
   const rec=recommend();const others=rec.filter(r=>!cur||r.item.id!==cur.id).slice(0,cur?2:3);
   const key=(driving()?"drive:":"walk:")+(cur?cur.id+"|"+cur.title:"-")+"#"+others.map(r=>r.item.id+r.item.title+r.why).join("|")+"#"+(auto?auto.id+auto.leg:"")+"#"+L.length+(canTp()?"T":"");
   if(force||key!==rowsKey){rowsKey=key;const body=T.querySelector(".qbody");
@@ -516,7 +519,10 @@ function freeRect(){const now=performance.now();if(frC&&now-frT<500)return frC;f
   for(const e of [$("side"),T]){if(!vis(e))continue;const q=e.getBoundingClientRect();if(!q.width)continue;if(q.width<W/2&&q.left>W/2)r=Math.min(r,q.left);else if(q.top>H/2)b=Math.min(b,q.top);else if(q.width<W/2)t=Math.max(t,Math.min(q.bottom,H/2));}
   if(document.body.classList.contains("phone")){t=Math.max(t,116);b=Math.min(b,H-270);}
   if(r-l<200){l=0;r=W;}if(b-t<120){t=0;b=H;}frC=[l,t,r,b];return frC;}
-function drawPin(){const it=displayTarget(current());const P=G.P;
+function drawPin(){
+  // Vehicle navigation uses road arrows and the minimap; screen-space labels obscure the car.
+  if(driving()){pin.hidden=true;return;}
+  const it=displayTarget(current());const P=G.P;
   if(!it||it.noArrive||!S.edge||(G.SM&&G.SM.on)||(it.b&&P.inside===it.b)||!$("card").hidden&&P.inside){if(!pin.hidden)pin.hidden=true;return;}
   const cam=G.camera;tmpV.set(it.x,it.top+3.2,it.z).project(cam);const W=innerWidth,H=innerHeight;
   let sx=(tmpV.x+1)/2*W,sy=(1-tmpV.y)/2*H;const behind=tmpV.z>1;const m=46;
@@ -664,7 +670,7 @@ function loop(now){requestAnimationFrame(loop);if(!G||document.hidden)return;
     if(path?.mode==="drive"&&it?.id===wps[0]?.id&&wps.length>1&&path.left<8)onArrive(it,false);
     draw3D(now);
     if(now-lastUI>180){lastUI=now;renderTracker(false);layout();drawMini();hookBigMap();hookMapInput();hookMove();decorateMenu();
-      autoEl.hidden=!auto||!$("card").hidden;if(auto){const a=autoEl.querySelector(".at");const c=current();const v=auto.leg==="wait"?"셔틀 기다리는 중":auto.leg==="bus"?"셔틀 타는 중":`${S.run?"자동 이동(뛰기)":"자동 이동"}, ${c?c.title:""}, ${c?distTxt(pathLeft(c)):""}`;if(a.textContent!==v)a.textContent=v;}}
+      autoEl.hidden=driving()||!auto||!$("card").hidden;if(auto){const a=autoEl.querySelector(".at");const c=current();const v=auto.leg==="wait"?"셔틀 기다리는 중":auto.leg==="bus"?"셔틀 타는 중":`${S.run?"자동 이동(뛰기)":"자동 이동"}, ${c?c.title:""}, ${c?distTxt(pathLeft(c)):""}`;if(a.textContent!==v)a.textContent=v;}}
     drawPin();}catch(e){if(!loop.__w){loop.__w=1;console.warn("QuestNav loop",e);}}}
 function onKey(e){if(!G)return;const t=e.target;if(t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;const k=e.key.toLowerCase();
   if(G.SM&&G.SM.on)return;if((window.GameMenu&&GameMenu.isOpen)||document.getElementById("gm-pause")||document.getElementById("gm-title"))return;
