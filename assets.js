@@ -375,11 +375,19 @@ API.disposeCharacter=g=>{
   for(const material of materials)material.dispose();
 };
 API.hooks=HOOKS;
-function swapBody(obj,kind,opt){ // n.obj 그룹 안의 기본 몸통, 머리 메시를 바꾼다 (말풍선, 점, 링은 유지)
+// Build the replacement before detaching the current avatar. If a custom
+// appearance or animal builder throws, the visible body must remain intact.
+function installCharacter(obj,m,kind){
   const old=obj.children.filter(c=>c.isMesh&&(c.geometry.type==="CylinderGeometry"||c.geometry.type==="SphereGeometry")&&c.position.y>0.3&&c.position.y<1.6);
-  for(const o of old)obj.remove(o);
-  if(obj.userData.model){obj.remove(obj.userData.model);RIGS.delete(obj.userData.model);}
-  const m=buildPerson(kind,opt||{});m.scale.multiplyScalar(1/obj.scale.x);obj.add(m);obj.userData.model=m;obj.userData.kind=kind;return m;}
+  const previous=obj.userData.model;
+  obj.add(m);obj.userData.model=m;obj.userData.kind=kind;
+  for(const o of old)if(o!==m)obj.remove(o);
+  if(previous&&previous!==m){obj.remove(previous);RIGS.delete(previous);}
+  return m;
+}
+function swapBody(obj,kind,opt){ // 말풍선, 점, 링은 유지
+  const m=buildPerson(kind,opt||{});m.scale.multiplyScalar(1/obj.scale.x);
+  return installCharacter(obj,m,kind);}
 function roleKind(v){v=String(v||"").toLowerCase();if(!v)return null;
   if(NONHUMAN[v])return v;if(/cat|고양이/.test(v))return "cat";if(/driver|기사/.test(v))return "driver";if(/cook|조리/.test(v))return "staff";
   if(ROLE_LOOK[v])return ROLE_LOOK[v];
@@ -387,11 +395,9 @@ function roleKind(v){v=String(v||"").toLowerCase();if(!v)return null;
   if(/grad|대학원/.test(v))return "grad";if(/tour|visit|관광/.test(v))return "tour";if(/stud|fresh|학생|새내기/.test(v))return "fresh";return null;}
 function playerKind(G){const P=G.P;const R=window.RPG||{};return roleKind(P.role&&(P.role.id||P.role.key||P.role.name||P.role))||roleKind(P.roleId)||roleKind(R.role&&(R.role.id||R.role))||roleKind(R.current)||"fresh";}
 /* 사람이 아닌 몸(고양이 등): 사람 모델 대신 동물 모델을 붙인다. 앞이 +x인 모델을 +z(플레이어 정면)로 돌린다 */
-function swapNonHuman(obj,kind){const old=obj.children.filter(c=>c.isMesh&&(c.geometry.type==="CylinderGeometry"||c.geometry.type==="SphereGeometry")&&c.position.y>0.3&&c.position.y<1.6);
-  for(const o of old)obj.remove(o);
-  if(obj.userData.model){obj.remove(obj.userData.model);RIGS.delete(obj.userData.model);}
+function swapNonHuman(obj,kind){
   const nh=NONHUMAN[kind];const m=nh.build();m.rotation.y=nh.rotY||0;m.scale.setScalar(nh.size/(obj.scale.x||1));
-  obj.add(m);obj.userData.model=m;obj.userData.kind=kind;return m;}
+  return installCharacter(obj,m,kind);}
 const NONHUMAN={cat:{dispose:API.disposeCharacter,size:1.5,objScale:0.5,rotY:-Math.PI/2,build:()=>{seed=31;const g=buildCat("#f3a64a","치즈");g.scale.setScalar(1);return g;}}};
 API.NONHUMAN=NONHUMAN;
 /* 역할 id → 사람 외형 (새 역할을 붙일 때 여기에 한 줄) */
@@ -399,9 +405,12 @@ const ROLE_LOOK={student:"fresh",staff:"admin",cook:"staff"};
 API.ROLE_LOOK=ROLE_LOOK;
 API.setPlayerLook=function(kind){const G=window.__g;if(!G)return;seed=777;
   if(ROLE_LOOK[kind])kind=ROLE_LOOK[kind];
-  const nh=NONHUMAN[kind];G.P.obj.scale.setScalar(nh?nh.objScale:1); // 몸 크기는 여기서 한 번에 정한다 (고양이 → 사람 전환 때 거인 방지)
+  const nh=NONHUMAN[kind],obj=G.P.obj,previousScale=obj.scale.clone();
+  obj.scale.setScalar(nh?nh.objScale:1); // 고양이 → 사람 전환 때 거인 방지
   if(!nh)kind=LOOKS[kind]?kind:"fresh";let po=null;if(!nh){try{po=API.playerOpt?API.playerOpt(kind):null;}catch(e){}} // 꾸미기(custom.js)가 고른 차림
-  const m=nh?swapNonHuman(G.P.obj,kind):swapBody(G.P.obj,kind,po);
+  let m;
+  try{m=nh?swapNonHuman(obj,kind):swapBody(obj,kind,po);}
+  catch(error){obj.scale.copy(previousScale);throw error;}
   // 플레이어 강조: 발밑 링 + 부드러운 접지 그림자
   if(!G.P.obj.userData.halo){const h=new T.Mesh(new T.RingGeometry(0.5,0.62,24),new T.MeshBasicMaterial({color:0xe9776b,transparent:true,opacity:0.8,side:T.DoubleSide}));h.rotation.x=-Math.PI/2;h.position.y=0.06;G.P.obj.add(h);G.P.obj.userData.halo=h;
     const sc=document.createElement("canvas");sc.width=sc.height=64;const sg=sc.getContext("2d");const gr=sg.createRadialGradient(32,32,2,32,32,30);gr.addColorStop(0,"rgba(8,12,18,0.44)");gr.addColorStop(0.55,"rgba(8,12,18,0.18)");gr.addColorStop(1,"rgba(8,12,18,0)");sg.fillStyle=gr;sg.fillRect(0,0,64,64);
@@ -414,7 +423,7 @@ function attach(G){
   const map={fresh:"fresh",senior:"senior",grad:"grad",prof:"prof",club:"club",staff:"staff",tour:"tour",admin:"admin",hiker:"hiker"};
   for(const n of G.npcs){seed=1000+n.id*7919;swapBody(n.obj,map[n.arch]||"fresh");}
   // 등산객 NPC: 관악산 입구(남쪽 끝)와 버들골, 정문 사이를 오가는 사람들 (게임 로직과 별개인 장식 군중)
-  API.setPlayerLook(playerKind(G));
+  try{API.setPlayerLook(playerKind(G));}catch(error){console.warn("[ASSETS] initial player appearance",error);}
   // 정문
   // 정문 '샤': OSM man_made=portal way/419542255 '서울대학교 정문' 자리(바닥 다각형 가운데 -230.2,-484.6, 긴 축 18m가 동서로 약 6.6° 기울어짐).
   // 예전엔 셔틀 정류장(서울대정문 버스 정류장, 약 90m 남쪽) 옆 노선 위에 세웠다. 아치는 진입로(4차로) 동쪽 보행 광장을 가로지르고 탑은 동쪽 끝(사진: 위키미디어 공용 CC0 H. Y. Shin 2017).
