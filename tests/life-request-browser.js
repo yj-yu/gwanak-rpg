@@ -104,5 +104,22 @@ const {chromium}=require("playwright");
   });
   assert.deepEqual(cancel,{kept:true,staleBlocked:true,abandoned:true,noReward:true,noQuest:true});
   console.log("PASS: real board abandonment confirmation, stale action and quest removal");
+  const quiz=await p.evaluate(()=>{
+   const life=RPGLife,g=__g,state=life.L();let completed=0;
+   const btn=()=>document.querySelector("#cacts button");
+   const before=state.quizOk;
+   life.quizCard(1,"quiz regression",()=>completed++);
+   const closed=btn();g.closeCard();closed.click();
+   const closedBlocked=state.quizOk===before&&!document.querySelector("#lifeQuizFeedback");
+   life.quizCard(1,"quiz regression",()=>completed++);
+   const answer=btn();answer.click();const after=state.quizOk;
+   answer.click();const duplicateBlocked=state.quizOk===after;
+   const result=btn();result.click();result.click();
+   life.quizCard(2,"quiz regression",()=>completed++);
+   btn().click();const staleNext=btn();life.boardCard();staleNext.click();
+   return {closedBlocked,duplicateBlocked,completed,boardIntact:!!document.querySelector("#lifeBoardMarker")};
+  });
+  assert.deepEqual(quiz,{closedBlocked:true,duplicateBlocked:true,completed:1,boardIntact:true});
+  console.log("PASS: real quiz answer and result buttons reject duplicate and stale clicks");
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
