@@ -156,5 +156,21 @@ const {chromium}=require("playwright");
   });
   assert.deepEqual(office,{closedBlocked:true,documentOnce:true,vipOnce:true});
   console.log("PASS: office daily documents and VIP choices are single-use; closed cards do not consume daily task");
+
+  const appointment=await p.evaluate(()=>{
+   const life=RPGLife,g=__g,state=life.L(),pr=g.npcs.find(n=>n.arch==="prof"),b=g.ADMIN;
+   if(!pr||!b)throw Error("missing appointment fixtures");
+   const action=s=>[...document.querySelectorAll("#cacts button")].find(x=>x.textContent.includes(s));
+   const req={id:pr.id,b:b.i};state.ohReq=req;
+   const rep=g.P.rep;
+   life.ohStu(b);const old=action("진로 상담");g.closeCard();old.click();
+   const retained=state.ohReq===req&&g.P.rep===rep;
+   life.ohStu(b);const live=action("진로 상담"),alt=action("성적, 공부법");live.click();live.click();alt.click();
+   const once=state.ohReq===null&&g.P.rep===rep+1;
+   const back=action("나가기");life.boardCard();back.click();
+   return {retained,once,boardIntact:!!document.querySelector("#lifeBoardMarker")};
+  });
+  assert.deepEqual(appointment,{retained:true,once:true,boardIntact:true});
+  console.log("PASS: appointment remains when dismissed; rewards once; stale result cannot replace board");
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
