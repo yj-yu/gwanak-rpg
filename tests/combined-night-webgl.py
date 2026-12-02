@@ -45,7 +45,7 @@ BROWSER = r'''(sources) => {
   const debug=gl.getExtension('WEBGL_debug_renderer_info');
   const renderer=debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
   const compile=(type,source)=>{const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
-  const vs=compile(gl.VERTEX_SHADER,'attribute vec2 pos;void main(){gl_Position=vec4(pos,0.,1.);}');
+  const vs=compile(gl.VERTEX_SHADER,'attribute vec2 pos;uniform float foot;uniform vec2 shift;varying vec3 vNLW;void main(){vec2 cell=pos*32.*foot+shift;vNLW=vec3(cell.x*3.2,cell.y*3.6,0.);gl_Position=vec4(pos,0.,1.);}');
   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const diff=(a,b)=>{let sum=0;for(let i=0;i<a.length;i++)if(i%4!==3)sum+=Math.abs(a[i]-b[i]);return sum/(a.length*.75);};
   const mean=a=>diff(a,new Uint8Array(a.length));
