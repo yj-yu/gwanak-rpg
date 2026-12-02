@@ -121,5 +121,25 @@ const {chromium}=require("playwright");
   });
   assert.deepEqual(quiz,{closedBlocked:true,duplicateBlocked:true,completed:1,boardIntact:true});
   console.log("PASS: real quiz answer and result buttons reject duplicate and stale clicks");
+
+  const rush=await p.evaluate(()=>{
+   const life=RPGLife,g=__g,C=life.L().cook,b=g.FOODS[0];
+   if(!b)throw Error("missing kitchen building");
+   const action=s=>[...document.querySelectorAll("#cacts button")].find(x=>x.textContent.includes(s));
+   const before=C.serve,completed=C.rush,rep=g.P.rep;
+   const st=life.rush(b,{meal:"점심",force:true});if(!st)throw Error("rush did not start");
+   const serve=action("내보내기");serve.click();serve.click();
+   const once=C.serve===before+1&&st.i===1;
+   action("다음 손님").click();serve.click();
+   const oldBlocked=C.serve===before+1&&st.i===1;
+   const abort=action("러시 중단");abort.click();abort.click();
+   const completedOnce=C.rush===completed+1;
+   const donate=action("푸드뱅크에 기부");donate.click();donate.click();
+   const leftoversOnce=g.P.rep===rep+2;
+   life.rush(b,{meal:"점심",force:true});const stale=action("내보내기");g.closeCard();stale.click();
+   return {once,oldBlocked,completedOnce,leftoversOnce,closedBlocked:C.serve===before+1};
+  });
+  assert.deepEqual(rush,{once:true,oldBlocked:true,completedOnce:true,leftoversOnce:true,closedBlocked:true});
+  console.log("PASS: kitchen rush serves, aborts and leftover rewards once; detached and closed cards are inert");
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
