@@ -50,3 +50,52 @@ const result=suite(fs.readFileSync("rpg-life.js","utf8"));
 for(const f of result.failures)console.error(f);
 console.log((result.total-result.failures.length)+"/"+result.total+" life request regressions passed");
 if(result.failures.length)process.exitCode=1;
+
+
+// Exercise the actual NPC card callbacks, including save replacement and daily rollover.
+function npcSuite(source){
+ const part=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);if(i<0||j<i)throw Error("missing NPC fixture anchor "+a);return source.slice(i,j)};
+ const boot=new Function(String.raw`
+  let date=10,earned=0,gifts=0,granted=0,sync=0,advances=0,closes=0,shown=0,acts={},nodes={};
+  const n={id:1,name:"NPC",arch:"fresh",_lifeTalk:10};
+  const ev=[3,"story","text"],sp={talk:"fresh",title:"chat"};
+  const fresh=()=>({fr:{},board:{active:[{kind:"deliver",phase:0,arch:"fresh",bl:"library"}]},sem:{step:0,occ:"a"},cnt:{talk:0,talkA:{}},day:{}});
+  let L=fresh();
+  const day=()=>date,$=id=>nodes[id],E=String,archL=String,heartStr=()=>"♥",isBday=()=>false,pk=a=>a[0];
+  const frOf=()=>L.fr.n||(L.fr.n={g:-1,t:date,ev:[]});
+  const heartEvent=()=>frOf().ev.includes(ev[0])?null:ev,semStep=()=>sp;
+  const semAdvance=()=>{advances++;L.sem.step++;return "next"},semShow=()=>card("next","","");
+  const giftable=()=>["choco"],giftName=String,gift=()=>{gifts++;frOf().g=date;card("gift","","");};
+  const xp=v=>{earned+=v},give=()=>{granted++},syncQuests=()=>{sync++},addFr=()=>{};
+  const R={role:"hiker"},G={P:{},act(k,fn){acts[k]=fn},toast(){},closeCard(){closes++;nodes.card.hidden=true}};
+  const document={createElement:()=>({})};
+  function addIds(html){for(const m of html.matchAll(/id="([^"]+)"/g))nodes[m[1]]={children:[],appendChild(b){this.children.push(b)}};}
+  function card(t,s,html){shown++;acts={};nodes={card:{hidden:false},cbody:{insertAdjacentHTML(pos,html){addIds(html)}}};addIds(html);}
+  let talk;
+  const chain=(key,fn)=>{talk=fn};
+`+[
+   part("function lifeCardGuard(","function boardCard("),
+   part("function giftCard(","function gift(n,g)"),
+   part('  chain("storyTalk",','  chain("interact",')
+ ].join("\n")+String.raw`
+  return {n,get L(){return L},get acts(){return acts},get nodes(){return nodes},get earned(){return earned},get gifts(){return gifts},get sync(){return sync},get advances(){return advances},get closes(){return closes},get shown(){return shown},G,open(){card("NPC","","");talk(n)},other(){card("other","","")},restore(){L=fresh()},setDate(d){date=d},giftCard};
+`);
+ const eq=(a,b)=>{if(a!==b)throw Error("expected "+b+", got "+a)};
+ const cases=[
+  ["closed talk cannot open gift picker",()=>{const f=boot();f.open();const cb=f.acts["🎁 선물"];f.G.closeCard();const k=f.shown;cb();eq(f.shown,k)}],
+  ["valid NPC gift works once",()=>{const f=boot();f.open();f.acts["🎁 선물"]();const b=f.nodes.giftGrid.children[0];b.onclick();b.onclick();eq(f.gifts,1)}],
+  ["replaced gift picker cannot gift or close other card",()=>{const f=boot();f.giftCard(f.n);const b=f.nodes.giftGrid.children[0],close=f.acts["닫기"];f.other();b.onclick();close();eq(f.gifts,0);eq(f.closes,0)}],
+  ["save replacement invalidates gift picker",()=>{const f=boot();f.giftCard(f.n);const b=f.nodes.giftGrid.children[0];f.restore();b.onclick();eq(f.gifts,0)}],
+  ["heart story reward once",()=>{const f=boot();f.open();const cb=f.acts["💗 이야기 (♥3)"];cb();cb();eq(f.earned,30);eq(f.L.fr.n.ev.length,1)}],
+  ["valid delivery once",()=>{const f=boot();f.open();const cb=f.acts["📌 의뢰 물건 받기"];cb();cb();eq(f.L.board.active[0].phase,1);eq(f.sync,1)}],
+  ["old delivery after save restore",()=>{const f=boot();f.open();const cb=f.acts["📌 의뢰 물건 받기"];f.restore();cb();eq(f.L.board.active[0].phase,0);eq(f.sync,0)}],
+  ["old delivery after removal",()=>{const f=boot();f.open();const cb=f.acts["📌 의뢰 물건 받기"];f.L.board.active=[];cb();eq(f.sync,0)}],
+  ["same step callback cannot advance next step",()=>{const f=boot();f.open();const cb=f.acts["📅 chat"];f.L.sem.step++;cb();eq(f.advances,0)}],
+  ["valid conversation advances once",()=>{const f=boot();f.open();const cb=f.acts["📅 chat"];cb();cb();eq(f.advances,1)}]
+ ];
+ const failures=[];for(const [name,fn] of cases){try{fn()}catch(e){failures.push(name+": "+e.message)}}return {total:cases.length,failures};
+}
+const npcResult=npcSuite(fs.readFileSync("rpg-life.js","utf8"));
+for(const f of npcResult.failures)console.error(f);
+console.log((npcResult.total-npcResult.failures.length)+"/"+npcResult.total+" NPC card regressions passed");
+if(npcResult.failures.length)process.exitCode=1;
