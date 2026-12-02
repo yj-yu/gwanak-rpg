@@ -439,15 +439,21 @@ function rush(b,opt){opt=opt||{};const meal=opt.meal||mealNow()||"점심";const 
     if(opt.auto){const right=opt.auto==="perfect"||rr()<0.7;serve(right?[o.main,o.size,o.extra]:[o.main,(o.size+1)%3,o.extra]);}};
   st.api={serve,next,st,finish};st.active=live;L._rush=st;next();return st;}
 function prepCard(b){const C=L.cook;if(C.prep>=3){G.toast("손질해 둔 재료가 충분해요");return;}G.skipMinutes(30);C.prep++;A.st(-4);xp(8,"손질");X._deep.addMat(pk(["bean","herb"]));G.toast(`재료 손질 ${C.prep}/3, 다음 배식 제한 시간 +2초`);G.renderBuildingCard(b);}
-function devCard(b){const sel=new Set();const draw=()=>{card("🧪 신메뉴 개발","재료 두 가지를 고르세요 (재료비 3,000원, 1시간)",`<div class="roles" id="ingGrid"></div><p class="note">개발한 메뉴는 다음 배식의 '오늘의 특식'이 되고 학식 도감에 올라가요. 개발 ${L.cook.menus.length}/${Object.keys(COMBO).length}</p>`);
-    for(const g of ING){const bt=document.createElement("button");bt.type="button";bt.textContent=(sel.has(g)?"✅ ":"")+g;bt.onclick=()=>{if(sel.has(g))sel.delete(g);else if(sel.size<2)sel.add(g);draw();};$("ingGrid").appendChild(bt);}
-    const go=G.act("조리해 보기",()=>develop([...sel],b),true);go.disabled=sel.size!==2;G.act("닫기",()=>G.renderBuildingCard(b));};draw();}
-function develop(two,b){const P=G.P;if(two.length!==2)return null;if(P.pay<Cheat.need(3000)){G.toast("관악페이가 모자라요");return null;}P.pay-=3000;G.skipMinutes(60);A.st(-6);
+function devCard(b){const sel=new Set(),role=R.role;const owner=L;
+  const draw=()=>{if(L!==owner||R.role!==role)return;const known=Object.entries(COMBO).filter(([,c])=>L.cook.menus.includes(c[0]));
+    const undiscovered=Object.entries(COMBO).filter(([,c])=>!L.cook.menus.includes(c[0]));
+    const hint=undiscovered.length&&undiscovered[day()%undiscovered.length][0].split("+")[0];
+    card("🧪 신메뉴 개발","재료 두 가지를 고르세요 (재료비 3,000원, 1시간)",`<div class="roles" id="ingGrid"></div><p class="note">개발한 메뉴는 다음 배식의 '오늘의 특식'이 되고 학식 도감에 올라가요. 개발 ${known.length}/${Object.keys(COMBO).length}</p><p class="note">${hint?E(I18N.L("오늘의 힌트: {s}로 아직 모르는 요리를 만들 수 있어요.","Today's hint: try a new recipe with {s}.").replace("{s}",()=>hint)):E(I18N.L("모든 조리법을 발견했어요!","All recipes discovered!"))}</p><div id="lifeRecipeBook"></div>`);
+    const current=lifeCardGuard("ingGrid"),valid=()=>current()&&R.role===role;let submitted=false;
+    for(const g of ING){const bt=document.createElement("button");bt.type="button";bt.textContent=(sel.has(g)?"✅ ":"")+g;bt.onclick=()=>{if(!valid()||submitted)return;if(sel.has(g))sel.delete(g);else if(sel.size<2)sel.add(g);draw();};$("ingGrid").appendChild(bt);}
+    for(const [key,c] of known){const bt=document.createElement("button");bt.type="button";bt.textContent=c[0]+" ("+key.replace("+"," + ")+")";bt.onclick=()=>{if(!valid()||submitted)return;sel.clear();for(const g of key.split("+"))sel.add(g);draw();};$("lifeRecipeBook").appendChild(bt);}
+    const go=G.act("조리해 보기",()=>{if(!valid()||submitted||sel.size!==2)return;if(G.P.pay<Cheat.need(3000)){G.toast("관악페이가 모자라요");return;}submitted=true;develop([...sel],b);},true);go.disabled=sel.size!==2;G.act("닫기",()=>{if(valid())G.renderBuildingCard(b);});};draw();}
+function develop(two,b){const P=G.P;if(!Array.isArray(two)||two.length!==2||new Set(two).size!==2||two.some(g=>!ING.includes(g)))return null;if(P.pay<Cheat.need(3000)){G.toast("관악페이가 모자라요");return null;}P.pay-=3000;G.skipMinutes(60);A.st(-6);
   const k=two.slice().sort().join("+");const c=COMBO[k];let html;
   if(c){const isNew=!L.cook.menus.includes(c[0]);if(isNew){L.cook.menus.push(c[0]);xp(40,"신메뉴");}addDish(c[0],"개발");L.cook.special=c[0];html=`<p>🍽️ <b>${E(c[0])}</b>${isNew?" (새 메뉴!)":""}</p><p>${E(c[1])}</p><p class="note">다음 배식의 오늘의 특식으로 올라가요. 손님 +2명, 특식을 시키는 손님이 많아져요.</p>`;
     if(L.cook.menus.length===Object.keys(COMBO).length)G.badge("allmenu","학식 메뉴 전부 개발");}
   else{xp(5);html=`<p>${E(two.join("과 "))}... 실험작이 나왔다. 동료 조리사가 "음, 독창적이네요"라고 했다.</p><p class="note">다른 조합을 시도해 보세요.</p>`;}
-  card("🧪 신메뉴 개발","",html);G.act("주방으로",()=>G.renderBuildingCard(b),true);return c?c[0]:null;}
+  card("🧪 신메뉴 개발","",`<div id="lifeRecipeResult">${html}</div>`);const current=lifeCardGuard("lifeRecipeResult");G.act("주방으로",()=>{if(current())G.renderBuildingCard(b);},true);return c?c[0]:null;}
 function regCard(){const regs=Object.entries(L.cook.regs);card("📒 단골 수첩",`단골 ${regs.length}명`,regs.length?`<ul>${regs.map(([k,r])=>{const id=+k.split(":")[0];const n=G.npcs.find(x=>x.id===id);const p=n?prefOf(n):{size:1,extra:0};return `<li><b>${E(r.name)}</b> (${E(archL(r.arch))}), 밥 ${SIZES[p.size]}, ${EXTRAS[p.extra]}</li>`;}).join("")}</ul><p class="note">"늘 먹던 걸로"라고 하면 여기 적힌 대로!</p>`:'<p>같은 손님에게 두 번 정확히 배식하면 단골이 돼요.</p>');G.act("닫기",G.closeCard,true);}
 const COOK_EVENTS=[
  {id:"c_gas",t:"가스 불이 꺼졌다",b:"점심 30분 전, 대형 솥의 불이 꺼졌다. 국이 미지근하다.",roles:["cook"],when:()=>H()>=10&&H()<12,
