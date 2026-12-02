@@ -513,18 +513,22 @@ function lineUp(b,meal){const pool=shuf(G.npcs.filter(n=>n.arch!=="staff"&&n.arc
   card("🍽️ 배식 줄",`${bn(b)}, ${meal}, 오늘 메뉴 ${dish}`,`<p>앞에 ${q.map(n=>`${E(n.name)}(${E(archL(n.arch))})`).join(", ")}. ${E(chat[0])}: "${E(chat[1])}"</p>${cook?`<p>조리사 ${E(cook.name)}: "${E(bonus?"오, 또 왔네요! 반찬 하나 더 줄게요.":"맛있게 드세요~")}"</p>`:""}`);
   G.act("식판 받기",()=>{link("line");if(cook){cook.met=true;addFr(cook,10);}if(bonus){A.st(15);G.toast("덤: 반찬 하나 더! 체력 +15");}G.renderBuildingCard(b);const btn=[...document.querySelectorAll("#cacts button")].find(x=>/ 먹기$/.test(x.textContent));if(btn)btn.click();},true);
   if(q[0])G.act(`${q[0].name}에게 말 걸기`,()=>{q[0].rel=(q[0].rel||0)+1;q[0].met=true;L.cnt.talk++;G.toast(`${q[0].name}와 줄 서며 수다. 친밀도 +1`);link("line");G.renderBuildingCard(b);});}
-function ohProf(b){L.day.oh=day();const studs=G.npcs.filter(n=>(n.arch==="fresh"||n.arch==="senior")&&G.P.tt.some(c=>n.tt&&n.tt.includes(c)));const n=pk(studs.length?studs:G.npcs.filter(n=>n.arch==="fresh"||n.arch==="senior"));if(!n)return;
+function ohProf(b){const opened=day(),role=R.role;if(L.day.oh===opened)return;const studs=G.npcs.filter(n=>(n.arch==="fresh"||n.arch==="senior")&&G.P.tt.some(c=>n.tt&&n.tt.includes(c)));const n=pk(studs.length?studs:G.npcs.filter(n=>n.arch==="fresh"||n.arch==="senior"));if(!n)return;
   const topic=pk([["진로 상담","\"대학원과 취업 사이에서 고민돼요.\""],["성적 문의","\"중간고사 3번 문제 채점이 궁금해서요.\""],["추천서 부탁","\"교환학생 지원에 추천서가 필요해요.\""]]);
-  card("🚪 면담 시간",`${n.name} (${archL(n.arch)}), ${topic[0]}`,`<p>노크 소리. ${E(n.name)}: ${E(topic[1])}</p>`);
-  const end=t=>{link("oh_prof");n.rel=(n.rel||0)+2;n.met=true;addFr(n,15);$("cbody").innerHTML=`<p>${E(t)}</p>`;$("cacts").innerHTML="";G.act("연구실로",()=>G.renderBuildingCard(b),true);};
-  G.act("차 한 잔 내주며 길게 듣기 (40분)",()=>{G.skipMinutes(40);R.s.evalBonus=(R.s.evalBonus||0)+0.2;xp(30,"면담");end("학생이 한결 밝아진 얼굴로 나갔다. 강의평가에 좋은 영향.");},true);
-  G.act("핵심만 짧게 (15분)",()=>{G.skipMinutes(15);A.stat("paper",2,0,100);xp(15);end("요점만 정리해 줬다. 남은 시간에 논문을 조금 썼다. 논문 +2%");});}
-function ohStu(b){const pr=G.npcs.find(n=>n.id===L.ohReq.id)||{name:"교수님"};L.ohReq=null;syncQuests();
-  card("🚪 연구실 면담",`${pr.name}, ${bn(b)}`,`<p>문을 두드리자 "들어와요" 하는 목소리. 책이 천장까지 쌓여 있다.</p>`);
-  const end=t=>{link("oh_stu");if(pr.id!=null){pr.rel=(pr.rel||0)+2;addFr(pr,20);}$("cbody").innerHTML=`<p>${E(t)}</p>`;$("cacts").innerHTML="";G.act("나가기",()=>G.renderBuildingCard(b),true);};
-  G.act("진로 상담",()=>{G.skipMinutes(30);xp(25,"면담");G.P.rep+=1;end("\"하고 싶은 게 생기면 그때 다시 와요. 문은 늘 열려 있어요.\" 인맥 +1");},true);
-  G.act("성적, 공부법 질문",()=>{G.skipMinutes(30);G.P.gpa=Math.min(4.3,G.P.gpa+0.04);xp(20);end("교재의 어디를 다시 볼지 짚어 줬다. 학점 +0.04");});
-  G.act("대학원 이야기 듣기",()=>{G.skipMinutes(40);xp(30);if(rr()<0.5)give("oldbook");end("연구실 견학을 시켜 줬다. 대학원생 선배들이 손을 흔든다.");});}
+  card("🚪 면담 시간",`${n.name} (${archL(n.arch)}), ${topic[0]}`,`<p id="lifeOhProfMarker">노크 소리. ${E(n.name)}: ${E(topic[1])}</p>`);
+  const current=lifeCardGuard("lifeOhProfMarker");let settled=false;
+  const choose=()=>{if(settled||!current()||R.role!==role||day()!==opened||L.day.oh===opened)return false;settled=true;L.day.oh=opened;return true;};
+  const end=t=>{link("oh_prof");n.rel=(n.rel||0)+2;n.met=true;addFr(n,15);$("cbody").innerHTML=`<p id="lifeOhProfResult">${E(t)}</p>`;$("cacts").innerHTML="";const result=lifeCardGuard("lifeOhProfResult");G.act("연구실로",()=>{if(result())G.renderBuildingCard(b);},true);};
+  G.act("차 한 잔 내주며 길게 듣기 (40분)",()=>{if(!choose())return;G.skipMinutes(40);R.s.evalBonus=(R.s.evalBonus||0)+0.2;xp(30,"면담");end("학생이 한결 밝아진 얼굴로 나갔다. 강의평가에 좋은 영향.");},true);
+  G.act("핵심만 짧게 (15분)",()=>{if(!choose())return;G.skipMinutes(15);A.stat("paper",2,0,100);xp(15);end("요점만 정리해 줬다. 남은 시간에 논문을 조금 썼다. 논문 +2%");});}
+function ohStu(b){const req=L.ohReq,role=R.role,opened=day();if(!req||G.B[req.b]!==b)return;const pr=G.npcs.find(n=>n.id===req.id)||{name:"교수님"};
+  card("🚪 연구실 면담",`${pr.name}, ${bn(b)}`,`<p id="lifeOhStuMarker">문을 두드리자 "들어와요" 하는 목소리. 책이 천장까지 쌓여 있다.</p>`);
+  const current=lifeCardGuard("lifeOhStuMarker");let settled=false;
+  const choose=()=>{if(settled||!current()||R.role!==role||day()!==opened||L.ohReq!==req)return false;settled=true;L.ohReq=null;syncQuests();return true;};
+  const end=t=>{link("oh_stu");if(pr.id!=null){pr.rel=(pr.rel||0)+2;addFr(pr,20);}$("cbody").innerHTML=`<p id="lifeOhStuResult">${E(t)}</p>`;$("cacts").innerHTML="";const result=lifeCardGuard("lifeOhStuResult");G.act("나가기",()=>{if(result())G.renderBuildingCard(b);},true);};
+  G.act("진로 상담",()=>{if(!choose())return;G.skipMinutes(30);xp(25,"면담");G.P.rep+=1;end("\"하고 싶은 게 생기면 그때 다시 와요. 문은 늘 열려 있어요.\" 인맥 +1");},true);
+  G.act("성적, 공부법 질문",()=>{if(!choose())return;G.skipMinutes(30);G.P.gpa=Math.min(4.3,G.P.gpa+0.04);xp(20);end("교재의 어디를 다시 볼지 짚어 줬다. 학점 +0.04");});
+  G.act("대학원 이야기 듣기",()=>{if(!choose())return;G.skipMinutes(40);xp(30);if(rr()<0.5)give("oldbook");end("연구실 견학을 시켜 줬다. 대학원생 선배들이 손을 흔든다.");});}
 
 /* ───────── 퀘스트 목록 동기화 ───────── */
 function syncQuests(){if(!G||!R.started)return;const P=G.P;P.quests=P.quests.filter(q=>!(q.rpg&&(q.kind==="sem"||q.kind==="board"||q.kind==="link")));
