@@ -30,11 +30,26 @@ const G = { P: { x: 0, z: 0 }, B: [{ c: [100, 0], dong: "301", label: "301동 �
 const ctx = { console, Math, Date, JSON, Map, Set, Array, Object, String, Number, Promise, setTimeout: (f) => 0, clearTimeout() {}, setInterval() { return 0; },
   document, localStorage: { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); }, removeItem(k) { delete this._d[k]; } },
   matchMedia: () => ({ matches: false }), addEventListener() {}, getComputedStyle: () => ({ display: "block" }), devicePixelRatio: 1 };
+// Browser default-off contract: no storage reads/writes, timers, subscriptions or DOM.
+for (const search of ["", "?mode=multi", "?who=0", "?who=10", "?other=1"]) {
+  const touches=[];
+  const trap=()=>{touches.push("side effect");throw Error("disabled NetWho touched a dependency");};
+  const off={location:{search},setTimeout:trap,setInterval:trap};
+  for (const key of ["__net","__g","localStorage","document"]) Object.defineProperty(off,key,{get:trap});
+  off.window=off;
+  vm.createContext(off);
+  vm.runInContext(fs.readFileSync(R + "/net-who.js", "utf8"),off);
+  const api=off.NetWho;
+  ok("default-off API "+search,api.off===true && api.party()===null && api.partyNear(0,0,40)===0 && api.partyMul(0,0)===1 && !api.isFriend("c-a") && Object.keys(api.friends()).length===0 && api.placeOf(0,0)==="");
+  api.open();api.toggle();api.close();
+  ok("default-off has no side effects "+search,touches.length===0);
+}
+ctx.location={search:"?mode=multi&who=1"};
 ctx.window = ctx; ctx.__net = N; ctx.__g = G;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(R + "/net-who.js", "utf8"), ctx, { filename: "net-who.js" });
 const W = ctx.NetWho;
-ok("NetWho 준비", !!W && typeof W.open === "function");
+ok("NetWho 준비 (explicit opt-in)", !!W && W.off!==true && typeof W.open === "function");
 const msg = m => (listeners.msg || []).forEach(f => f(m));
 
 // 위치를 말로
