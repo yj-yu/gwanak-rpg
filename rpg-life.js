@@ -106,8 +106,10 @@ function roleActs(){const c=R.cnt;let n=(c.attend||0)+(c.lect||0)+(c.desk||0)+(c
   try{const jq=window.JobQuests&&JobQuests.Z&&JobQuests.Z.r;if(jq)for(const rk in jq){const s=jq[rk];if(s){if(s.dd)n+=Object.keys(s.dd).length;if(s.actN)n+=s.actN;}}}catch(_){}
   try{if(A&&A.goalVal)n+=(A.goalVal("prTp")||0)+(A.goalVal("prGreet")||0);}catch(_){}
   return n;}
+// Wild has its own persisted PvE win counter, separate from dungeon/boss wins.
+function wildWins(){try{const live=window.Wild&&window.Wild.S;const state=live||JSON.parse(localStorage.getItem("gwanak-wild-v1")||"null");const n=state&&state.win;return Number.isSafeInteger(n)&&n>=0?n:0;}catch(_){return 0;}}
 function snap(){const c=L.cnt;const isCk=(((window.__rpgid||{}).s||{}).cook||{}).served||0;const o={talk:c.talk,meals:R.cnt.meals,study:Math.floor(R.cnt.study),walk:Math.floor(c.walk),climb:Math.floor(R.climb),catpet:c.catpet,mats:c.mats,rides:c.rides,
-  roleAct:roleActs()+isCk,wins:D.wins,quiz:L.quizOk,visits:c.visits,gifts:L.gifts,dish:L.dish.length,serve:Math.max(L.cook.serve,isCk)};for(const k in c.talkA)o["talk_"+k]=c.talkA[k];return o;}
+  roleAct:roleActs()+isCk,wins:D.wins,wildWins:wildWins(),quiz:L.quizOk,visits:c.visits,gifts:L.gifts,dish:L.dish.length,serve:Math.max(L.cook.serve,isCk)};for(const k in c.talkA)o["talk_"+k]=c.talkA[k];return o;}
 const sv=k=>snap()[k]||0;
 
 /* ───────── 인연(역할 사이 사건) ───────── */
@@ -270,6 +272,7 @@ const TPL=[
  T("ride","cnt","셔틀 {n}번 타 보기","셔틀 노선 앱 베타 테스트 중이에요. {n}번 타 주세요.",{key:"rides",n:[1,2],xp:25,money:3000}),
  T("work","cnt","본업 {n}번 해내기","관악당 '오늘도 일하는 사람들' 연재 취재 협조: 본업 {n}번.",{key:"roleAct",n:[2,4],xp:40,money:4000}),
  T("battle","cnt","전투 1번 이기기","보스든 지하 실험실이든, 이긴 무용담을 들려주세요.",{key:"wins",n:[1,1],xp:45,money:3000}),
+ T("wildpatrol","cnt","관악 몬스터 겨루기 {n}승","탐험 동아리의 가상 몬스터 관찰 일지예요. 캠퍼스를 돌아다니며 몬스터 겨루기에서 {n}번 이겨 주세요.",{key:"wildWins",n:[1,2],xp:40,money:3000}),
  T("quiz","cnt","관악 퀴즈 {n}개 맞히기","교양 수업 발표 준비 중이에요. 관악 상식 {n}개만!",{key:"quiz",n:[1,2],xp:30,money:2000}),
  T("jaha","area","자하연 연못 사진 찍기","학보 표지 사진이 필요해요. 자하연 연못 한 장!",{area:"자하연",xp:30,money:3000}),
  T("budle","area","버들골 잔디 상태 보고","주말 동아리 행사 전에 버들골 잔디가 괜찮은지 봐 주세요.",{area:"버들골",xp:30,money:3000}),
@@ -300,23 +303,27 @@ function boardRefresh(force){const B=L.board,d=day(),w=Math.floor(d/7);let ch=fa
 function reqTarget(r){if(r.kind==="visit"||(r.kind==="deliver"&&r.phase===1))return G.B[r.b]||null;if(r.kind==="area"||r.kind==="night")return areaT(r.area);
   if(r.kind==="deliver"&&r.phase===0)return {get c(){const n=G.npcs.find(n=>n.vis&&n.arch===r.arch);return n?[n.x,n.z]:[G.P.x,G.P.z];},get top(){const n=G.npcs.find(n=>n.vis&&n.arch===r.arch);return n?G.hAt(n.x,n.z)-8:-999;},label:archL(r.arch)};return null;}
 function reqProg(r){if(r.done)return 1;if(r.kind==="cnt")return cl((sv(r.key)-r.base)/r.n,0,1);if(r.kind==="deliver")return r.phase*0.5;return 0;}
-function accept(r){const B=L.board;if(B.active.filter(x=>!x.done).length>=4){G.toast("진행 중인 의뢰는 최대 4개");return false;}
+function accept(r){boardRefresh();const B=L.board;if(!r||r.done||B.active.some(x=>x.uid===r.uid)||(!B.offers.includes(r)&&!B.weekly.includes(r)))return false;if(B.active.filter(x=>!x.done).length>=4){G.toast("진행 중인 의뢰는 최대 4개");return false;}
   B.offers=B.offers.filter(x=>x!==r);B.weekly=B.weekly.filter(x=>x!==r);if(r.kind==="cnt")r.base=sv(r.key);B.active.push(r);syncQuests();G.toast("의뢰 수락: "+r.title);return true;}
-function reqDone(r){if(r.done)return;r.done=true;const B=L.board,rw=r.rw,P=G.P;if(rw.money)P.pay+=rw.money;if(rw.rep)P.rep+=rw.rep;for(const [k,n] of Object.entries(rw.mats||{}))X._deep.addMat(k,n);for(const it of rw.items||[])give(it);
+function reqDone(r){const B=L.board;if(!r||r.done||!B.active.includes(r))return;r.done=true;const rw=r.rw,P=G.P;if(rw.money)P.pay+=rw.money;if(rw.rep)P.rep+=rw.rep;for(const [k,n] of Object.entries(rw.mats||{}))X._deep.addMat(k,n);for(const it of rw.items||[])give(it);
   B.coin+=rw.coin;B.doneN++;xp(rw.xp,"의뢰");if(B.lastDay!==day()){B.streak=B.lastDay===day()-1?B.streak+1:1;B.lastDay=day();if(B.streak>1&&B.streak%3===0){B.coin+=2;G.toast(`의뢰 연속 ${B.streak}일! 관악 코인 +2`);}}
   G.toast(`의뢰 완료: ${r.title}, 경험치 ${rw.xp}${rw.money?", "+rw.money.toLocaleString()+"원":""}, 코인 +${rw.coin}`);try{window.__audio&&__audio.play("badge");}catch(_){}
   B.active=B.active.filter(x=>!x.done);syncQuests();}
 const SHOP=[["americano",1],["kimbap",1],["seat",2],["riceball",1],["dosirak",2],["hoodie",6],["sneakers",6],["catbell",8],["armband",12]];
+// A replaced/closed card or restored character state must not retain live actions.
+function lifeCardGuard(id){const marker=$(id),owner=L;return ()=>!!marker&&L===owner&&!!$("card")&&!$("card").hidden&&$(id)===marker;}
 function boardCard(){boardRefresh();const B=L.board;const back=boardCard;
   const row=(r,act)=>`<div class="doc" style="margin:4px 0"><h4>${E(r.title)}</h4><div style="display:block"><small>${E(r.client)}: "${E(r.ask)}"</small></div><div><small class="note">보상: 경험치 ${r.rw.xp}${r.rw.money?`, ${r.rw.money.toLocaleString()}원`:""}${r.rw.mats?", 재료":""}${r.rw.items?", 아이템":""}, 코인 ${r.rw.coin}</small>${act?`<button type="button" data-acc="${r.uid}">수락</button>`:`<small><b>${Math.round(reqProg(r)*100)}%</b></small>`}</div></div>`;
   card("📌 의뢰 게시판",`관악 코인 ${B.coin}, 완료 ${B.doneN}건, 연속 ${B.streak}일, 오늘 ${G.dateOf(day())}`,
    `${B.active.length?`<h4 style="margin:4px 0">진행 중</h4>${B.active.map(r=>row(r,false)).join("")}`:""}<h4 style="margin:6px 0 2px">오늘의 의뢰</h4>${B.offers.map(r=>row(r,true)).join("")||'<p class="note">오늘 의뢰는 다 받았어요. 내일 새로 올라와요.</p>'}
-    <h4 style="margin:6px 0 2px">이번 주 특별 의뢰</h4>${B.weekly.map(r=>row(r,true)).join("")||'<p class="note">다음 주에 새로 올라와요.</p>'}<p class="note">완료하면 자동으로 보상을 받아요. 사흘 연속 완료마다 코인 보너스.</p>`);
-  document.querySelectorAll("#cbody [data-acc]").forEach(b=>b.onclick=()=>{const r=[...B.offers,...B.weekly].find(x=>x.uid===+b.dataset.acc);if(r)accept(r);back();});
-  G.act("🪙 코인 상점",coinShop);G.act("닫기",G.closeCard,true);}
+    <h4 style="margin:6px 0 2px">이번 주 특별 의뢰</h4>${B.weekly.map(r=>row(r,true)).join("")||'<p class="note">다음 주에 새로 올라와요.</p>'}<p class="note" id="lifeBoardMarker">완료하면 자동으로 보상을 받아요. 사흘 연속 완료마다 코인 보너스.</p>`);
+  const current=lifeCardGuard("lifeBoardMarker");
+  document.querySelectorAll("#cbody [data-acc]").forEach(b=>b.onclick=()=>{if(!current())return;const r=[...B.offers,...B.weekly].find(x=>x.uid===+b.dataset.acc);if(r)accept(r);back();});
+  G.act("🪙 코인 상점",()=>{if(current())coinShop();});G.act("닫기",()=>{if(current())G.closeCard();},true);}
 function coinShop(){const B=L.board;card("🪙 관악 코인 상점",`코인 ${B.coin}`,`<div class="perks" id="coinGrid"></div>`);
-  for(const [id,c] of SHOP){const it=X._.ITEMS[id];if(!it)continue;const b=document.createElement("button");b.type="button";b.disabled=B.coin<c;b.innerHTML=`<b>${E(it.n)}</b>, 🪙${c}<br><small>${E(it.d)}</small>`;b.onclick=()=>{if(B.coin<c)return;B.coin-=c;give(id);G.toast("교환: "+it.n);coinShop();};$("coinGrid").appendChild(b);}
-  G.act("게시판으로",boardCard,true);}
+  const current=lifeCardGuard("coinGrid");
+  for(const [id,c] of SHOP){const it=X._.ITEMS[id];if(!it)continue;const b=document.createElement("button");b.type="button";b.disabled=B.coin<c;b.innerHTML=`<b>${E(it.n)}</b>, 🪙${c}<br><small>${E(it.d)}</small>`;b.onclick=()=>{if(!current()||B.coin<c)return;B.coin-=c;give(id);G.toast("교환: "+it.n);coinShop();};$("coinGrid").appendChild(b);}
+  G.act("게시판으로",()=>{if(current())boardCard();},true);}
 
 /* ───────── 공동체 꾸러미 (수집 납품) ───────── */
 const BUNDLES=[
@@ -328,12 +335,13 @@ const BUNDLES=[
  {id:"kitchen",n:"학식 꾸러미",need:{bean:2},cnt:{dish:5},rw:{items:["apron","dosirak"]},d:"학생회관 주방 응원"}];
 const bundleOk=b=>Object.entries(b.need).every(([k,n])=>(D.mat[k]||0)>=n)&&Object.entries(b.cnt||{}).every(([k,n])=>sv(k)>=n);
 function bundleCard(){const MATS=X._deep.MATS;card("🧺 공동체 꾸러미",`${L.bundles.length}/${BUNDLES.length} 완성, 학생회관 게시판`,`<p class="note">재료를 모아 납품하면 캠퍼스가 조금 좋아지고 보상을 받아요. 모두 채우면 칭호 「관악 공동체의 영웅」.</p><div class="perks" id="bunGrid"></div>`);
+  const current=lifeCardGuard("bunGrid");
   for(const b of BUNDLES){const done=L.bundles.includes(b.id);const bt=document.createElement("button");bt.type="button";bt.disabled=done||!bundleOk(b);
     const need=[...Object.entries(b.need).map(([k,n])=>`${MATS[k]} ${Math.min(D.mat[k]||0,n)}/${n}`),...Object.entries(b.cnt||{}).map(([k,n])=>`${{meals:"학식",catpet:"고양이 쓰다듬기",study:"공부(분)",dish:"학식 도감"}[k]} ${Math.min(sv(k),n)}/${n}`)].join(", ");
     bt.innerHTML=`<b>${done?"✅ ":""}${E(b.n)}</b>, ${E(need)}<br><small>${E(b.d)}, 보상 ${E((b.rw.items||[]).map(i=>(X._.ITEMS[i]||{n:i}).n).join(", "))}${b.rw.money?", "+b.rw.money.toLocaleString()+"원":""}</small>`;
-    bt.onclick=()=>{if(!bundleOk(b))return;for(const [k,n] of Object.entries(b.need))D.mat[k]-=n;L.bundles.push(b.id);for(const it of b.rw.items||[])give(it);if(b.rw.money)G.P.pay+=b.rw.money;xp(60,"꾸러미");G.toast("꾸러미 완성: "+b.n);
+    bt.onclick=()=>{if(!current()||L.bundles.includes(b.id)||!bundleOk(b))return;for(const [k,n] of Object.entries(b.need))D.mat[k]-=n;L.bundles.push(b.id);for(const it of b.rw.items||[])give(it);if(b.rw.money)G.P.pay+=b.rw.money;xp(60,"꾸러미");G.toast("꾸러미 완성: "+b.n);
       if(L.bundles.length===BUNDLES.length){try{X._story.giveTitle("관악 공동체의 영웅");}catch(_){}G.post("관악당봇","누군가 공동체 꾸러미를 모두 채웠습니다. 캠퍼스가 반짝인다");}bundleCard();};$("bunGrid").appendChild(bt);}
-  G.act("닫기",G.closeCard,true);}
+  G.act("닫기",()=>{if(current())G.closeCard();},true);}
 
 /* ───────── 도감 ───────── */
 function dexCard(tab){tab=tab||"dish";const pool=quizPool();const tabs={dish:"🍱 학식",facts:"📖 사실",links:"🤝 인연",friends:"💗 관계",weeks:"📅 주간"};
@@ -602,7 +610,7 @@ function boot(){X=window.RPGX;if(!X||!X._deep||!X._more||!X._story||!window.RPG|
   const add=()=>{const btns=document.querySelector("#hud .btns");if(!btns){setTimeout(add,300);return;}if($("lifeBtn"))return;const b=document.createElement("button");b.type="button";b.id="lifeBtn";b.textContent="생활";b.title="의뢰 게시판, 학기 달력, 도감, 꾸러미";b.onclick=lifeHub;btns.appendChild(b);};add();
   // 늦게 붙었을 때: 이미 열린 역할 고르기 카드에 조리사 버튼, 이미 시작한 조리사 위치
   const grid=$("roleGrid");if(grid&&!grid.classList.contains("jgate")&&!grid.querySelector('[data-role="cook"]')&&A.ROLES.cook){const ro=A.ROLES.cook;const bt=document.createElement("button");bt.type="button";bt.dataset.role="cook";bt.innerHTML=`<b>${ro.icon} ${E(ro.name)}</b><br><small>${E(ro.pitch)}</small>`;bt.onclick=()=>{A.startRole("cook");A.intro();};grid.appendChild(bt);}
-  if(R.started){boardRefresh(true);syncQuests();lookFix();}
+  if(R.started){boardRefresh();syncQuests();lookFix();}
   window.RPGLife={L:()=>L,open:t=>({board:boardCard,calendar:calendarCard,dex:dexCard,bundles:bundleCard,regs:regCard,hub:lifeHub}[t]||lifeHub)(),
     boardCard,calendarCard,dexCard,bundleCard,lifeHub,regCard,coinShop,rush,develop,prepCard,devCard,gift,giftCard,hearts,heartStr,addFr,quizCard,learn,link,semNow,semAdvance,semStep,syncQuests,boardRefresh,accept,reqDone,mkReq,
     snap,menuFor,todayMenu,collect:collectLife,apply:applyLife,LINKS,TPL,FACTS,CHAINS,SEM,BUNDLES,COMBO,MENU,PREF,COOK_EVENTS,VIP,rollCall,vipDesk,docDesk,lineUp,ohProf,ohStu};
