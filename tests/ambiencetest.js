@@ -1,4 +1,4 @@
-// 녹음 환경음(ambience.js) 점검: 낮 산비탈(새), 여름 낮(매미), 밤(풀벌레), 비, 자하연 물가(물소리)에서 겹이 받아지고 커지는지, 겨울 비(눈)에는 빗소리가 꺼지는지
+// 녹음 환경음(ambience.js) 점검: 낮 산비탈(새), 여름 낮(매미), 밤(풀벌레), 비, 자하연 물가(물소리), 겨울 산꼭대기(바람)에서 겹이 받아지고 커지는지, 겨울 비(눈)에는 빗소리가 꺼지는지
 // 사용: flock /tmp/pw.lock node tests/run.js tests/ambiencetest.js /tmp/out
 const {chromium}=require('playwright');const URL=process.argv[2];
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
@@ -16,6 +16,9 @@ await step('가을 밤 정문',new Function(at(22)+`document.body.dataset.season
 await step('봄 비',new Function(at(12)+`document.body.dataset.season='spring';dispatchEvent(new CustomEvent('gwanak:weather',{detail:{rain:true,heavy:true}}));`),
   L=>L.rain.loaded&&L.rain.gain>0.2&&L.birds.gain<0.05);
 await step('겨울 비(눈)',new Function(at(12)+`document.body.dataset.season='winter';`),L=>L.rain.gain<0.05);
+await step('겨울 산 높은 곳(바람, 합성 바람 줄이기용 level)',new Function(at(12)+`document.body.dataset.season='winter';dispatchEvent(new CustomEvent('gwanak:weather',{detail:{rain:false}}));let best=[0,0,-1e9];for(let x=-3000;x<=3000;x+=100)for(let z=-3000;z<=3000;z+=100){const h=g.hAt(g.GATE[0]+x,g.GATE[1]+z);if(h>best[2])best=[g.GATE[0]+x,g.GATE[1]+z,h];}g.P.x=best[0];g.P.z=best[1];window.__peak=best;`),
+  L=>L.wind.loaded&&L.wind.gain>0.15,25000);
+{const lv=await p.evaluate(()=>({lv:__amb.level('wind'),peak:window.__peak}));const ok=lv.lv>0.3;if(!ok)fail++;console.log((ok?'OK   ':'FAIL ')+'바람 level '+JSON.stringify(lv));}
 await step('설정에서 끄기',()=>{__audio.set('ambRec',false);},L=>Object.values(L).every(x=>x.gain<0.02));
 await p.evaluate(()=>__audio.set('ambRec',true));
 console.log(errs.length?'ERRORS '+errs.slice(0,6).join(' | '):'no errors');console.log(fail?'FAILED '+fail:'ALL OK');await b.close();})();

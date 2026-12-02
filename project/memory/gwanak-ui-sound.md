@@ -72,4 +72,5 @@ metadata:
 - `ambience.js`(?amb=0): OpenGameArt CC0 녹음 5겹(새, 매미, 풀벌레, 비, 물소리)을 audio.js 환경음 버스(`__audio.bus.amb`, 이번에 노출)에 붙인다. 볼륨 '환경음'과 건물 안 먹먹함을 그대로 따른다.
 - 조건: 새는 낮(5.5~19시, 산비탈과 자하연, 버들골 근처 더 크게, 겨울엔 작게), 매미는 여름 9~18.5시, 풀벌레는 19.5~4.8시(가을 크게, 겨울 없음, 폭우 없음), 비는 gwanak:weather rain 이고 겨울이 아닐 때(겨울은 render.js 가 눈으로 그림), 물소리는 자하연, 버들골 가장자리와 캠퍼스 밖 산 계곡(OSM D.hiking.streams) 70m 안.
 - 처음 필요해질 때 겹마다 fetch+decodeAudioData, 받은 뒤엔 0 크기로 계속 돈다. 설정 체크 `S.ambRec`. 출처 표는 `audio/amb/SOURCES.md`, 설정 창 출처 목록은 ui.js `AMB_CRED`.
-- 테스트 `tests/ambiencetest.js`(5단계, 약 1분). 디버그 `__amb.state()`.
+- 2026-12-02 3회차: 여섯째 겹 바람(Thimras park_ambience_wind, CC0). 해발 120m 위부터 커져 420m 위에서 가장 셈, 겨울과 폭우엔 조금 더. `__amb.level(id)`(0~1, 실제 깔린 겹만)를 audio.js 가 읽어 합성 바람(최대 60% 줄임), 합성 새 지저귐(최대 70% 건너뜀), 합성 귀뚜라미(최대 85% 건너뜀)를 줄인다. ambience.js 는 defer 라 첫 날씨 알림을 놓칠 수 있어 알림을 받기 전엔 body.mind-rain 을 본다.
+- 테스트 `tests/ambiencetest.js`(7단계, 약 2분). 디버그 `__amb.state()`.

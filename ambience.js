@@ -1,6 +1,6 @@
 /* 녹음 환경음 (ambience.js) ─ 정기 개선 2회차(2026-12-01)
    audio.js 의 합성 바람, 새, 풀벌레 위에 실제로 녹음한 CC0 소리 다섯 겹을 깐다.
-   새(낮, 봄~가을), 매미(여름 낮), 풀벌레(밤, 봄~가을), 비(비 오는 날, 겨울엔 눈이라 끔), 물소리(자하연, 버들골 물가, 산 계곡 근처).
+   새(낮, 봄~가을), 매미(여름 낮), 풀벌레(밤, 봄~가을), 비(비 오는 날, 겨울엔 눈이라 끔), 물소리(자하연, 버들골 물가, 산 계곡 근처), 바람(산 높은 곳, 3회차).
    - 파일은 audio/amb/*.ogg(Opus) 와 .mp3(옛 Safari). 출처는 audio/amb/SOURCES.md.
    - 처음 필요해질 때만 받아 디코드한다(지연 로드, 한 겹 약 120~240KB). 한 번 받은 뒤엔 소리 없이 계속 돌아 끊김이 없다.
    - audio.js 의 환경음 버스(bus.amb)에 붙으므로 설정의 '환경음' 볼륨과 건물 안 먹먹함을 그대로 따른다.
@@ -11,12 +11,14 @@ if(/[?&]amb=0\b/.test(location.search))return;
 const DIR="audio/amb/";
 // v: 최대 크기(버스 앞), 파일은 모두 RMS -30 dBFS 로 맞춰 둠
 const L={
-  birds:{v:0.55},cicada:{v:0.42},crickets:{v:0.38},rain:{v:0.75},stream:{v:0.6}
+  birds:{v:0.55},cicada:{v:0.42},crickets:{v:0.38},rain:{v:0.75},stream:{v:0.6},wind:{v:0.5}
 };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let ext=null,started=false,lastT=0,checkT=0,streamT=0,streamD=1e9,jahaD=1e9;
 const WX={rain:false,heavy:false};
-addEventListener("gwanak:weather",e=>{const d=e.detail||{};WX.rain=!!d.rain;WX.heavy=!!d.heavy;});
+addEventListener("gwanak:weather",e=>{const d=e.detail||{};WX.seen=true;WX.rain=!!d.rain;WX.heavy=!!d.heavy;});
+// 이 파일은 defer 라 첫 날씨 알림을 놓칠 수 있다. 알림을 한 번도 못 받았으면 npc-mind 가 body 에 다는 mind-rain 표시를 본다(3회차)
+function rainSync(){if(!WX.seen&&document.body)WX.rain=document.body.classList.contains("mind-rain");}
 function pickExt(){try{const a=document.createElement("audio");if(a.canPlayType('audio/ogg; codecs="opus"'))return ".ogg";}catch(e){}return ".mp3";}
 function season(g){const s=document.body&&document.body.dataset.season;if(s)return s;
   try{const m=new Date(2026,2,2+g.dayIdx()).getMonth()+1;return m>=3&&m<=5?"spring":m<=8?"summer":m<=11?"autumn":"winter";}catch(e){return "spring";}}
@@ -55,7 +57,7 @@ function tick(now){requestAnimationFrame(tick);
   streamT-=0.5;if(streamT<=0){streamT=2;streamD=nearWater(g,P);}
   const dayK=h>=5.5&&h<19?clamp(Math.min((h-5.5)/1,(19-h)/1),0,1):0;// 새벽과 저녁 1시간에 걸쳐 들고 남
   const nightK=(h>=19.5||h<4.8)?clamp(Math.min(h>=19.5?(h-19.5)/0.8:1,h<4.8?(4.8-h)/0.6:1),0,1):0;
-  const wet=WX.rain&&!winter;
+  rainSync();const wet=WX.rain&&!winter;
   const green=clamp(0.45+(hA>60?0.35:0)+(jahaD<120?0.3:0),0,1);// 산비탈, 연못, 버들골 근처는 새가 많다
   const want={
     birds:on&&!winter&&!WX.rain?dayK*green*(se==="summer"?0.7:1):(on&&winter&&!WX.rain?dayK*0.25*green:0),
@@ -63,6 +65,8 @@ function tick(now){requestAnimationFrame(tick);
     crickets:on&&!winter&&!WX.heavy?nightK*(se==="autumn"?1:se==="summer"?0.85:0.5):0,
     rain:on&&wet?(WX.heavy?1:0.6):0,
     stream:on?clamp(1-streamD/70,0,1)*(WX.rain?1:0.8):0,
+    // 바람(3회차): 산으로 오를수록(해발 120m 위부터, 420m 위에서 가장 셈), 겨울과 폭우엔 조금 더. 캠퍼스 평지에선 합성 바람만
+    wind:on?clamp(clamp((hA-120)/300,0,1)*(winter?1:0.8)+(WX.heavy&&!winter?0.25:0)+(winter&&hA>60?0.1:0),0,1):0,
   };
   // 물소리가 클 때 새 소리 살짝 줄이기(두 녹음이 겹치면 탁하다)
   want.birds*=1-0.4*want.stream;
@@ -74,5 +78,7 @@ function tick(now){requestAnimationFrame(tick);
 function boot(){if(started)return;started=true;requestAnimationFrame(tick);}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 window.__amb={state(){const o={};for(const id in L){const x=L[id];o[id]={want:+(ST[id]||0).toFixed(2),loaded:!!x.src,gain:x.g?+x.g.gain.value.toFixed(3):0,dead:!!x.dead};}return {ext,streamD:Math.round(streamD),jahaD:Math.round(jahaD),layers:o};},
-  files:["birds","cicada","crickets","rain","stream"]};
+  files:["birds","cicada","crickets","rain","stream","wind"],
+  // audio.js 가 합성 새, 풀벌레, 바람을 녹음과 겹치지 않게 줄일 때 읽는 값(0~1, 실제로 깔려 있는 겹만)
+  level(id){const x=L[id];return x&&x.src&&x.g?clamp(x.g.gain.value/x.v,0,1):0;}};
 })();

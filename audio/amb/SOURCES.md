@@ -13,6 +13,7 @@ RMS -30 dBFS 로 맞추기(최대 피크 -1 dB), `.ogg`(Opus 40 kbps 스테레�
 | crickets | Crickets Ambient Noise - loopable | Wolfgang_ | https://opengameart.org/content/crickets-ambient-noise-loopable | crickets-oneloop.mp3 | 0.3~22.6초 → 20.5초 반복 |
 | cicada | cicada sounds | syncopika | https://opengameart.org/content/cicada-sounds | 082526-cicadasounds2_0.ogg | 2~32.5초 → 28초 반복 |
 | stream | Park ambiences (river) | Thimras | https://opengameart.org/content/park-ambiences | park_ambience_river.wav | 60~92초 → 30초 반복 |
+| wind | Park ambiences (wind) | Thimras | https://opengameart.org/content/park-ambiences | park_ambience_wind.wav | 2~34초 → 30초 반복 (2026-12-02 추가, 새 소리가 거의 없는 앞부분, 돌풍 한 번 포함) |
 
-다섯 겹 합계 약 1.8MB(ogg 0.65MB). 첫 화면에서는 받지 않고, 그 소리가 필요해질 때 한 겹씩 받는다.
+여섯 겹 합계 약 2.2MB(ogg 0.78MB). 첫 화면에서는 받지 않고, 그 소리가 필요해질 때 한 겹씩 받는다.
 겹을 더하거나 바꿀 때는 이 표, ambience.js 의 `L`, ui.js 의 `AMB_CRED` 를 함께 고친다.

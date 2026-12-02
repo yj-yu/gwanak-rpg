@@ -662,13 +662,14 @@ function tick(now){requestAnimationFrame(tick);if(document.hidden)return;const g
   if(inside!==prev.inside){if(prev.inside!==undefined)play("door");prev.inside=inside;}
   if(!!(g.SM&&g.SM.on)!==prev.smash){prev.smash=!!(g.SM&&g.SM.on);if(prev.smash)play("smashMode");}
   // 바람: 높을수록, 카메라가 멀수록
-  const windV=clamp(0.05+(hA+40-40)/250+cd/600,0.04,0.45)*(0.75+0.25*Math.sin(now/2300)*Math.sin(now/970));amb.wind.g.gain.setTargetAtTime(windV,t,0.4);amb.wind.fl.frequency.setTargetAtTime(300+windV*500,t,0.5);
+  const REC=window.__amb&&window.__amb.level?window.__amb.level:null;// 녹음 환경음(ambience.js)이 깔리면 같은 종류의 합성음을 줄여 겹침을 덜어 준다
+  const windV=clamp(0.05+(hA+40-40)/250+cd/600,0.04,0.45)*(0.75+0.25*Math.sin(now/2300)*Math.sin(now/970))*(REC?1-0.6*REC("wind"):1);amb.wind.g.gain.setTargetAtTime(windV,t,0.4);amb.wind.fl.frequency.setTargetAtTime(300+windV*500,t,0.5);
   // 사람 소리: 40m 안 NPC 수 (0.25초마다 갱신)
   crowdT-=dt;if(crowdT<=0){crowdT=0.25;let c=0;if(g.npcs)for(const n of g.npcs){if(n.vis&&Math.abs(n.x-P.x)<40&&Math.abs(n.z-P.z)<40)c++;}nearNpcs=c;}
   const day=h>=7&&h<22;amb.crowd.g.gain.setTargetAtTime(clamp(nearNpcs/14,0,1)*0.22*(inside?0.3:1)*(0.8+0.2*Math.sin(now/700)),t,0.6);
   // 새와 풀벌레
-  birdT-=dt;if(birdT<=0){birdT=1.5+R()*5;if(h>=5.5&&h<18.5&&!inside)chirp((R()-0.5)*1.6,0.02+R()*0.03);}
-  crT-=dt;if(crT<=0){crT=0.4+R()*1.2;if((h>=19.5||h<4.5)&&!inside)cricket((R()-0.5)*1.4,0.012+R()*0.012);}
+  birdT-=dt;if(birdT<=0){birdT=1.5+R()*5;if(h>=5.5&&h<18.5&&!inside&&!(REC&&R()<REC("birds")*0.7))chirp((R()-0.5)*1.6,0.02+R()*0.03);}
+  crT-=dt;if(crT<=0){crT=0.4+R()*1.2;if((h>=19.5||h<4.5)&&!inside&&!(REC&&R()<REC("crickets")*0.85))cricket((R()-0.5)*1.4,0.012+R()*0.012);}
   // 셔틀
   let bd=1e9,bb=null;if(g.buses)for(const b of g.buses){const d=Math.hypot(b.x-P.x,b.z-P.z);if(d<bd){bd=d;bb=b;}
     const w=b.wait>0,pw=prevWait.get(b);if(w&&!pw&&(d<90||P.riding===b))play("busDoor",P.riding===b?0:panOf(g,b.x,b.z),P.riding===b?1:clamp(1-d/90,0.2,1));prevWait.set(b,w);}
