@@ -11,6 +11,18 @@ const WORLD_ORIGIN=[126.951,37.462],BASE=40;
 const STATIC_BOUNDS=[3976.24,-13545.32,4904.05,-12660.71];
 const ENTRY=[4494.82,-13100.45];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// Reject corrupt or wrong-coordinate maps before allocating regional GPU resources.
+const point=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
+function validateMap(data){
+ if(data?.campus!=="yeongeon"||!point(data.origin)||data.origin.some((v,i)=>v!==WORLD_ORIGIN[i]))return false;
+ const b=data.bounds,n=data.hm?.n,v=data.hm?.v;
+ if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[0]>=b[2]||b[1]>=b[3])return false;
+ if(!Number.isSafeInteger(n)||n<2||!Array.isArray(v)||v.length!==n*n||!v.every(Number.isFinite))return false;
+ const paths=(rows,min)=>Array.isArray(rows)&&rows.every(row=>row&&Array.isArray(row.p)&&row.p.length>=min&&row.p.every(point));
+ if(!paths(data.b,3)||!data.b.length||data.b.some(row=>row.c!=null&&!point(row.c))||!paths(data.r,2)||!paths(data.a,3))return false;
+ if(data.trees!=null&&(!Array.isArray(data.trees)||!data.trees.every(row=>row&&point(row.p||row.point))))return false;
+ return data.entry==null||point(data.entry);
+}
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 function contains(x,z){const b=API.data?.bounds||STATIC_BOUNDS;return x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3];}
 API.contains=contains;
@@ -251,7 +263,7 @@ async function load(){
  try{
   setProgress(5,"지도 요청 중");
   const response=await fetch("campus-yeongeon.json",{cache:"no-cache",signal});if(!response.ok)throw Error("지도 데이터 HTTP "+response.status);
-  const data=await response.json();signal.throwIfAborted();if(data.campus!=="yeongeon"||!data.b?.length||!data.hm?.v?.length)throw Error("연건 지도 데이터 형식 오류");
+  const data=await response.json();signal.throwIfAborted();if(!validateMap(data))throw Error("연건 지도 데이터 형식 오류");
   setProgress(25,"지형 구성 중");
   await buildWorld(data,signal);signal.throwIfAborted();
   setProgress(90,"랜드마크 준비 중");await attachDaehanModel(signal);signal.throwIfAborted();
