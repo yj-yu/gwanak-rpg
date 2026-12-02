@@ -127,3 +127,9 @@
 - main 34a26c4, HANDOFF, 열린 PR 11건 및 변경 경로, 건의 state seq 7/LOG, manifest/ASSETS 재확인. #96 실제 Node 성공, Chromium 46874899125 실패(closedBlocked false; 나머지 3개 true). Balance가 일반 지갑 증가에 보상 상한을 적용하므로 테스트 지갑 초기화/복원을 Balance.pass로 분리하고 실제 결제는 정상 경로로 유지. 카드 닫힘과 실제 5천/6천원 단회 결제 검사 강화.
 - 기존 #96 독립 브랜치에서 번역 언어와 무관한 식사 버튼 dataset.key 사용, 음식점/비식사 역할 진입 제한, 신규 회귀 2개 추가. V8 실제 소스 모의 DOM 24/24 life request regressions passed; 10/10 NPC card regressions passed; 8/8 quiz regressions passed; 8/8 kitchen rush regressions passed; 10/10 office regressions passed; 10/10 appointment regressions passed; 11/11 recipe regressions passed; 13/13 campus social regressions passed; 최신 head 실제 CI 성공 전 병합 금지. 최신 main과 다른 열린 PR의 변경 경로 겹침 없음(확인 시점).
 - 다음 시작점: #96 최신 head CI의 실제 Chromium 및 Node 확인, mergeable 및 최신 경로 재검사 후 병합. 신규 GLB/Blender/스크린샷/실기기 FPS 미수행. 마스코트 공개 권리 미확인. 차량/로봇/종민/타 저장소/지형/시계/저장 형식 미수정.
+
+
+## 2026-12-02 22:49 KST
+- main 474cec6, HANDOFF, 열린 PR 12건 및 경로, 건의 inbox 7건(신규 없음), manifest/ASSETS/AssetLib 확인. #96 최신 head fcb703a의 실제 Node/Chromium CI 46884276155 성공, 타 PR 및 main 변경과 경로 중복 없음. squash 병합 fe7dc005. Pages 46895739978 확인 당시 진행 중.
+- 독립 브랜치 perf/cc0-campus-event-props-1202: 기존 CC0 행사 소품 5개 GLB의 NORMAL 양자화, 정점/색/인덱스/재질/노드 동일, 132320→116932 bytes. 기존 검증 함수 V8에서 실제 바이너리 검사 5/5 통과. Blender 제작 아님. 기존 배치/인스턴싱 유지. 신규 실제 Chromium desktop/mobile A/B 스크린샷 및 AssetLib 월드 CI 작성. 병합은 CI 및 PNG 확인 이후만.
+- 다음 시작점: 새 PR의 CI 및 PNG 비교 확인, main 및 열린 PR 경로/원본 GLB 재확인 후 안전 병합. 마스코트 사용 권리 및 실기기 FPS 미확인. 로봇/차량/종민/타 저장소/지형/시계/저장 형식 미수정.

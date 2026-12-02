@@ -1,0 +1,39 @@
+name: CC0 campus event props verification
+on:
+  pull_request:
+    paths:
+      - 'models/cc0/lib/stall.glb'
+      - 'models/cc0/lib/canopy.glb'
+      - 'models/cc0/lib/parasol.glb'
+      - 'models/cc0/lib/banner_frame.glb'
+      - 'models/cc0/lib/tent.glb'
+      - 'tools/compact-event-props.cjs'
+      - 'tests/cc0-event-props-browser.js'
+      - '.github/workflows/cc0-event-props.yml'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ASSET_BASE: fe7dc005e2d48407ac1bcba3c3a8664b20ce478d
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/compact-event-props.cjs --check "$ASSET_BASE"
+      - run: npm install --no-save playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/run.js tests/cc0-event-props-browser.js /tmp/cc0-event
+      - run: MOBILE_AB=1 node tests/run.js tests/cc0-event-props-browser.js /tmp/cc0-event/mobile
+      - run: node tests/run.js tests/assetlibtest.js /tmp/cc0-event
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cc0-event-props-screenshots
+          path: /tmp/cc0-event
+          if-no-files-found: ignore
