@@ -95,3 +95,8 @@
 - main b5c8627, HANDOFF, 건의 inbox 7건, 열린 #81/#80/#78/#67/#66/#60/#59/#49 경로, manifest 및 기존 공용 props 확인. #78 실제 Node 및 Chromium CI 46820672387 성공, 경로 충돌 없음, squash 병합 cfc7f49; 해당 main Pages 46827968256 성공.
 - 독립 브랜치 fix/life-quiz-session-1202: 관악 사실 퀴즈의 이전 답변/다음/결과 버튼 중복 실행 및 닫힌 화면/캐릭터 교체 시 잘못된 XP·완료 처리 방지, 한 퀴즈 내 동일 문항 반복 제거. 기존 저장/보상 유지. 실제 코드 V8 모의 DOM 수정 전후 검사: 24/24 life request regressions passed; 10/10 NPC card regressions passed; 0/8 quiz regressions passed → 24/24 life request regressions passed; 10/10 NPC card regressions passed; 8/8 quiz regressions passed. Chromium 신규 회귀 추가, 실제 CI 성공 전 병합 금지.
 - 다음 시작점: 퀴즈 PR 최신 head CI 확인, 실패 시 브라우저 진단, 성공 시 충돌 확인 후 병합. 서린이/서평외 공개 권리 미확인, 신규 Blender/Mapillary/실기기 FPS 미수행. 차량/로봇/종민/타 저장소 및 지형/시계/저장 형식 미수정.
+
+## 2026-12-02 16:49 KST
+- main eebd908, HANDOFF, 열린 PR #84/#82/#81/#80/#67/#66/#60/#59/#49 경로, 건의 inbox 및 manifest/ASSETS 공용 props와 기존 CC0 제작·압축 도구 확인. #82 실제 Node 및 집중형 Chromium CI 46828242403 성공, main 추가 변경은 차량 저장 테스트뿐이고 열린 PR 경로 중복 없음. squash 병합 e7c57c1. 이전 main Pages 46829535057 성공.
+- 독립 브랜치 fix/kitchen-rush-session-1202: 배식 러시 고객별 카드·타이머 소유권, 중복 배식/중단/남은 음식 보상 차단, 저장 교체 시 이전 타이머 정리. 기존 자동 완벽 배식 지원 및 저장 형식 유지. 실제 소스 V8 모의 DOM/타이머 회귀: 신규 1/8 → 8/8, 기존 의뢰 24/24, NPC 10/10, 퀴즈 8/8 통과. 실제 Chromium 회귀 추가; 신규 Node/Chromium CI 전 병합 금지.
+- 다음 시작점: 러시 PR 최신 head CI 및 열린 PR 충돌 확인 후 병합, 실패 시 진단. 이전 병합 이후 Pages 확인. 기존 공용 벤치/거치대/쓰레기통 GLB 압축 및 지연 로딩 구조 유지, 신규 Blender/Mapillary/실기기 FPS 미수행, 마스코트 권리 미확인. 로봇/차량/종민/타 저장소 및 지형/시계/저장 형식 미수정.
