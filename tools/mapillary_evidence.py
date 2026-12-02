@@ -58,6 +58,39 @@ def query(token, lon, lat):
             raise RuntimeError("Mapillary response contains invalid image ID") from None
     return result["data"]
 
+def sequence_id(value):
+    """Normalize Graph API string/object sequence references; unknown stays unknown."""
+    if isinstance(value, dict):
+        value = value.get("id")
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+def captured_ms(value):
+    # Mapillary timestamps are Unix milliseconds. Unknown dates must not
+    # outrank known dates when geometric scores are comparable.
+    if type(value) in (int, float) and math.isfinite(value) and value > 0:
+        return int(value)
+    return None
+
+def select_candidates(candidates):
+    # Preserve geometry as the primary criterion; prefer recent imagery
+    # within a 5-point geometry-score band, with deterministic tie breaks.
+    ordered = sorted(candidates, key=lambda v: (
+        math.floor(v["score"] / 5), -(captured_ms(v.get("captured_at")) or 0),
+        v["score"], v["id"]))
+    selected, counts, seen = [], {}, set()
+    for v in ordered:
+        if v["id"] in seen:
+            continue
+        key = ("sequence", sequence_id(v.get("sequence"))) if sequence_id(v.get("sequence")) else ("image", v["id"])
+        if counts.get(key, 0) >= 3:
+            continue
+        selected.append(v)
+        seen.add(v["id"])
+        counts[key] = counts.get(key, 0) + 1
+        if len(selected) >= 12:
+            break
+    return selected
+
 def rank(row, building, origin):
     coords=(row.get("computed_geometry") or row.get("geometry") or {}).get("coordinates")
     if not coords or len(coords)!=2: return None
@@ -77,8 +110,8 @@ def rank(row, building, origin):
     if not ident.isdigit(): return None
     creator=row.get("creator") or {}
     return dict(id=ident,url="https://www.mapillary.com/app/?pKey="+ident,creator=creator.get("username"),
-                license="CC BY-SA (verify image terms)",captured_at=row.get("captured_at"),camera_type=row.get("camera_type"),
-                sequence=row.get("sequence"),distance_m=round(distance,1),heading_error_deg=round(error,1) if error is not None else None,
+                license="CC BY-SA (verify image terms)",captured_at=captured_ms(row.get("captured_at")),camera_type=row.get("camera_type"),
+                sequence=sequence_id(row.get("sequence")),distance_m=round(distance,1),heading_error_deg=round(error,1) if error is not None else None,
                 score=round(distance+(0 if pano else error*.45 if error is not None else 30),1),
                 position=[round(x,1),round(z,1)])
 
@@ -111,13 +144,7 @@ def main():
             if row.get("id"): rows[str(row["id"])]=row
     result=[]
     for b in buildings:
-        ranked=sorted((v for row in rows.values() if (v:=rank(row,b,campus["origin"]))),key=lambda v:v["score"])
-        selected=[];counts={}
-        for v in ranked:
-            key=v["sequence"] or v["id"]
-            if counts.get(key,0)>=3: continue
-            selected.append(v);counts[key]=counts.get(key,0)+1
-            if len(selected)>=12: break
+        selected=select_candidates(v for row in rows.values() if (v:=rank(row,b,campus["origin"])))
         result.append(dict(building=b.get("d"),name=b.get("n"),center=b["c"],candidates=selected,review="unreviewed"))
     output=dict(schema=1,provider="Mapillary",query_count=len(samples),unique_images=len(rows),buildings=result,
         campus_sha256=campus_sha256,samples=sample_gps,
