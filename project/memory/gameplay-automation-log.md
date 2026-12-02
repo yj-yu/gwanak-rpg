@@ -115,3 +115,15 @@
 - main d4ede51, HANDOFF, 열린 #91/#87/#80/#67/#66/#60/#59 변경 경로, 건의 state seq 7/LOG, manifest/ASSETS 및 기존 회귀 확인. #91 head 4d3906c 실제 Node 및 집중형 Chromium CI 46854098992 성공. 최신 main 및 타 PR 변경 경로 중복 없음, squash 병합 00ac379. Pages 신규 미확인.
 - 독립 브랜치 feat/kitchen-recipe-notebook-1202: 신메뉴 개발에 발견된 조리법 수첩과 하루 재료 힌트 추가, 기존 조리법 재선택·비용 표시 유지. 닫힌/이전 카드, 역할/저장 교체, 중복 제출, 잘못된 재료 차감 차단. 실제 소스 V8 모의 DOM 신규 1/11 → 11/11, 기존 70/70 통과. 실제 브라우저 회귀 추가, 신규 CI 성공 전 병합 금지.
 - 다음 시작점: 새 PR 최신 head Node/Chromium CI 및 열린 PR 경로, 배포 상태 확인 후 병합. 신규 Blender/GLB 및 거리 디테일은 이번 미수행, Blender 실행 파일 없음. 마스코트 권리·모바일 실기기 미확인. 차량/로봇/종민/타 저장소, 지형/시계/저장 형식 미수정.
+
+
+## 2026-12-02 20:45 KST
+- main 00ac379, HANDOFF, 건의함 state seq 7/LOG 및 12/01·12/02 inbox 파일 없음, 열린 #95/#94/#93/#87/#80/#67/#66/#60/#59 변경 경로 및 manifest/ASSETS/AssetLib 확인. #93 head bc741ce 실제 Node 및 집중형 Chromium CI 46865365734 성공, 경로 중복 없음 확인 후 squash 병합 508148e. 해당 main Pages 배포 미확인.
+- 독립 브랜치 fix/life-campus-social-actions-1202: 교수 출석부 중복 평가/경험치 차단, 완료/지각한 현재 강의만 처리, 식당 줄에서 실제 식사가 완료된 경우에만 추가 반찬/인연 보상, 닫힌·이전 카드/저장 및 역할·시간 변경에 따른 오작동 방지. 줄 수다는 NPC별 하루 1회 기존 관계 날짜를 사용. V8 모의 DOM 신규 0/11 → 11/11, 기존 81/81 통과. 실제 Chromium 회귀 추가(통제 시간/강의 fixture, 실제 식사 버튼 및 카드). 최신 head의 실제 CI 통과 전 병합 금지.
+- 다음 시작점: 이 PR 최신 head Node/Chromium CI 확인, 열린 PR 변경 경로 재확인 후 병합. 브라우저 실패 시 식당 카드 실제 렌더/강의 fixture 진단. 기존 공용 CC0 소품과 로더 유지; Blender 실행 파일 없음, 이번 신규 GLB 제작·Mapillary 거리 변경·스크린샷 비교·실기기 FPS 미수행. 마스코트 공개 권리 미확인. 차량/로봇/종민/타 저장소/지형/온라인 시계/저장 형식 미수정.
+
+
+## 2026-12-02 21:42 KST
+- main 34a26c4, HANDOFF, 열린 PR 11건 및 변경 경로, 건의 state seq 7/LOG, manifest/ASSETS 재확인. #96 실제 Node 성공, Chromium 46874899125 실패(closedBlocked false; 나머지 3개 true). Balance가 일반 지갑 증가에 보상 상한을 적용하므로 테스트 지갑 초기화/복원을 Balance.pass로 분리하고 실제 결제는 정상 경로로 유지. 카드 닫힘과 실제 5천/6천원 단회 결제 검사 강화.
+- 기존 #96 독립 브랜치에서 번역 언어와 무관한 식사 버튼 dataset.key 사용, 음식점/비식사 역할 진입 제한, 신규 회귀 2개 추가. V8 실제 소스 모의 DOM 24/24 life request regressions passed; 10/10 NPC card regressions passed; 8/8 quiz regressions passed; 8/8 kitchen rush regressions passed; 10/10 office regressions passed; 10/10 appointment regressions passed; 11/11 recipe regressions passed; 13/13 campus social regressions passed; 최신 head 실제 CI 성공 전 병합 금지. 최신 main과 다른 열린 PR의 변경 경로 겹침 없음(확인 시점).
+- 다음 시작점: #96 최신 head CI의 실제 Chromium 및 Node 확인, mergeable 및 최신 경로 재검사 후 병합. 신규 GLB/Blender/스크린샷/실기기 FPS 미수행. 마스코트 공개 권리 미확인. 차량/로봇/종민/타 저장소/지형/시계/저장 형식 미수정.

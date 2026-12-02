@@ -275,3 +275,34 @@ const recipeResult=recipeSuite(fs.readFileSync("rpg-life.js","utf8"));
 for(const f of recipeResult.failures)console.error(f);
 console.log((recipeResult.total-recipeResult.failures.length)+"/"+recipeResult.total+" recipe regressions passed");
 if(recipeResult.failures.length)process.exitCode=1;
+
+
+function campusSocialSuite(source){
+ const part=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);if(i<0||j<i)throw Error("missing social fixture "+a);return source.slice(i,j)};
+ const boot=new Function(
+ 'let date=10,earned=0,stamina=0,meal="점심",acts={},nodes={},links=0,canEat=true,translated=false;const b={c:[0,0],k:"food"},c={b,st:"done",name:"lecture",c:"class"},n={id:1,name:"student",arch:"fresh",tt:["class"],loc:b,rel:0},cook={id:2,name:"cook",arch:"staff",rel:3};const fresh=()=>({absent:[],fr:{},cnt:{talk:0,talkA:{}}});let L=fresh();const R={role:"student",s:{}},A={st:n=>stamina+=n},day=()=>date,mealNow=()=>meal,rr=()=>0.1,pk=a=>a[0],shuf=a=>a,E=String,archL=String,bn=()=>"cafeteria",menuFor=()=>"rice",link=()=>links++,xp=n=>earned+=n,$=id=>nodes[id],frOf=n=>L.fr[n.id]||(L.fr[n.id]={p:0,t:-1}),hearts=()=>0,addFr=(n,p)=>frOf(n).p+=p;'+
+ 'const G={P:{classes:[c],ateMeal:{}},npcs:[n,cook],act:(k,fn)=>acts[k]=fn,renderBuildingCard(){card("building","","")},closeCard(){nodes.card.hidden=true},toast(){}};const document={querySelectorAll:()=>canEat?[{dataset:{key:meal+" 먹기"},textContent:translated?"Eat lunch":meal+" 먹기",click(){G.P.ateMeal[meal]=true}}]:[]};function card(t,s,h){acts={};nodes={card:{hidden:false}};for(const m of h.matchAll(/id="([^"]+)"/g))nodes[m[1]]={};}'+
+ part("function lifeCardGuard(","// A cancelled request")+part("function rollCall(","const VIP=")+part("function lineUp(","function ohProf(")+
+ 'return {line:()=>lineUp(b,"점심"),roll:()=>rollCall(b,c),get L(){return L},get acts(){return acts},get earned(){return earned},get stamina(){return stamina},get links(){return links},G,R,n,c,cook,b,translate(){translated=true},other:()=>card("other","",""),restore(){L=fresh()},tomorrow(){date++},closeMeal(){meal=null},noEat(){canEat=false}};');
+ const eq=(a,b)=>{if(a!==b)throw Error("expected "+b+", got "+a)};
+ const cases=[
+ ["roll call awards a completed class once",()=>{const f=boot();f.R.role="prof";f.roll();f.roll();eq(f.earned,13);eq(f.n.rel,1);eq(f.R.s.evalBonus,0.04)}],
+ ["roll call refuses other role and replaced class",()=>{const f=boot();f.roll();eq(f.earned,0);f.R.role="prof";f.G.P.classes=[{...f.c}];f.roll();eq(f.earned,0)}],
+ ["roll call refuses unfinished class",()=>{const f=boot();f.R.role="prof";f.c.st="todo";f.roll();eq(f.earned,0)}],
+ ["old roll result cannot replace a different card",()=>{const f=boot();f.R.role="prof";f.roll();const cb=f.acts["강의하러 가기"];f.line();f.R.role="student";f.line();cb();eq(typeof f.acts["식판 받기"],"function")}],
+ ["meal and bonus happen once",()=>{const f=boot();f.line();const cb=f.acts["식판 받기"];cb();cb();eq(f.G.P.ateMeal["점심"],true);eq(f.stamina,15);eq(f.links,1);eq(f.L.fr[2].p,10)}],
+ ["closed line card cannot award bonus",()=>{const f=boot();f.line();const cb=f.acts["식판 받기"];f.G.closeCard();cb();eq(f.links,0);eq(f.stamina,0)}],
+ ["save replacement invalidates line button",()=>{const f=boot();f.line();const cb=f.acts["식판 받기"];f.restore();cb();eq(f.links,0)}],
+ ["role or meal rollover invalidates line button",()=>{const f=boot();f.line();const cb=f.acts["식판 받기"];f.R.role="prof";cb();eq(f.links,0);f.R.role="student";f.closeMeal();cb();eq(f.links,0)}],
+ ["no actual meal means no bonus",()=>{const f=boot();f.line();f.noEat();f.acts["식판 받기"]();eq(f.stamina,0);eq(f.links,0)}],
+ ["conversation is once per NPC per day",()=>{const f=boot();f.line();const cb=f.acts["student에게 말 걸기"];cb();cb();f.line();eq(f.acts["student에게 말 걸기"],undefined);eq(f.n.rel,1);eq(f.L.cnt.talk,1);eq(f.L.cnt.talkA.fresh,1);f.tomorrow();f.line();f.acts["student에게 말 걸기"]();eq(f.n.rel,2)}],
+ ["translated meal uses stable action key",()=>{const f=boot();f.translate();f.line();f.acts["식판 받기"]();eq(f.G.P.ateMeal["점심"],true);eq(f.stamina,15)}],
+ ["non-food building and animal roles cannot open line",()=>{const f=boot();f.b.k="lab";f.line();eq(f.acts["식판 받기"],undefined);f.b.k="food";f.R.role="duck";f.line();eq(f.acts["식판 받기"],undefined)}],
+ ["already eaten meal cannot open line",()=>{const f=boot();f.G.P.ateMeal["점심"]=true;f.line();eq(f.acts["식판 받기"],undefined)}]
+ ];
+ const failures=[];for(const [name,fn] of cases){try{fn()}catch(e){failures.push(name+": "+e.message)}}return {total:cases.length,failures};
+}
+const campusSocialResult=campusSocialSuite(fs.readFileSync("rpg-life.js","utf8"));
+for(const f of campusSocialResult.failures)console.error(f);
+console.log((campusSocialResult.total-campusSocialResult.failures.length)+"/"+campusSocialResult.total+" campus social regressions passed");
+if(campusSocialResult.failures.length)process.exitCode=1;
