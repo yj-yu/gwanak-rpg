@@ -44,6 +44,31 @@ async function run(SharedVehicles){
   await cars.handle(passenger,{op:"drive",id:car.id});
   eq(car.driver,"c","remaining passenger can claim empty seat");
   eq(car.passengers,[],"driver not duplicated in passenger list");
+  // Sync also waits for the room's first storage read. It must not enable a
+  // replaced connection or send the previous channel's snapshot after a switch.
+  const staleSync=connect("sync-a",4);staleSync.st.cars=false;
+  const syncPending=cars.handle(staleSync,{op:"sync",motion:1});
+  const currentSync=connect("sync-a",4);currentSync.st.cars=false;
+  release([]);await syncPending;
+  eq(staleSync.out.length,0,"replaced sync receives no snapshot");
+  eq(staleSync.st.cars,false,"replaced sync cannot enable vehicles");
+  eq(staleSync.st.carMotion,undefined,"replaced sync cannot negotiate motion");
+  await cars.handle(currentSync,{op:"sync",motion:1});
+  eq(currentSync.out.at(-1).op,"sync","replacement receives snapshot");
+  eq(currentSync.st.carMotion,true,"replacement negotiates compact motion");
+  const legacySync=connect("sync-legacy",4);
+  await cars.handle(legacySync,{op:"sync"});
+  eq(legacySync.st.carMotion,false,"legacy sync retains full snapshot protocol");
+  eq(legacySync.out.at(-1).cars,[],"legacy snapshot retains cars array");
+  const switchingSync=connect("sync-b",5);switchingSync.st.cars=false;
+  const channelPending=cars.handle(switchingSync,{op:"sync",motion:1});
+  switchingSync.st.ch=6;release([]);await channelPending;
+  eq(switchingSync.out.length,0,"channel switch receives no previous channel snapshot");
+  eq(switchingSync.st.cars,false,"channel switch cannot enable stale subscription");
+  const currentPending=cars.handle(switchingSync,{op:"sync",motion:1});
+  release([]);await currentPending;
+  eq(switchingSync.out.at(-1).op,"sync","new channel can sync normally");
+  eq(switchingSync.st.carMotion,true,"new channel negotiates compact motion");
   return count;
 }
 
