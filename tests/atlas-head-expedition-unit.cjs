@@ -33,7 +33,7 @@ function boot() {
     act:(label,fn)=>buttons.push({label,fn}),toast:()=>{},post:()=>{},badge:()=>{},renderBuildingCard:()=>{}};
   const C={console,Date,performance:{now:()=>100000},location:{search:"?legend=1"},navigator:{webdriver:false},
     document:{getElementById:()=>null},localStorage:{getItem:k=>ls.get(k)??null,setItem:(k,v)=>ls.set(k,v)},
-    setTimeout:()=>0,setInterval:()=>0,clearInterval:()=>{},RPG:{_:{R:{role:"grad"},xp:n=>awards.xp+=n}},
+    setTimeout:()=>0,setInterval:()=>0,clearInterval:()=>{},addEventListener:()=>{},RPG:{_:{R:{role:"grad"},xp:n=>awards.xp+=n}},
     RPGX:{_:{ITEMS:{},give:id=>awards.items.push(id)},_story:{S:{titles:awards.titles}}}};
   C.window=C;vm.createContext(C);new vm.Script(source,{filename:"legends.js"}).runInContext(C);
   C.RPG.init(G);C.Legends.add(JSON.parse(JSON.stringify(pack)));
