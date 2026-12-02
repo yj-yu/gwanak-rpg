@@ -172,5 +172,18 @@ const {chromium}=require("playwright");
   });
   assert.deepEqual(appointment,{retained:true,once:true,boardIntact:true});
   console.log("PASS: appointment remains when dismissed; rewards once; stale result cannot replace board");
+
+  const recipe=await p.evaluate(()=>{
+   const life=RPGLife,g=__g,b=g.FOODS[0],oldPay=g.P.pay;
+   const action=s=>[...document.querySelectorAll("#cacts button")].find(x=>x.textContent.includes(s));
+   const pick=s=>[...document.querySelectorAll("#ingGrid button")].find(x=>x.textContent===s).click();
+   g.P.pay=10000;life.devCard(b);pick("계란");pick("쌀");const closed=action("조리해 보기");g.closeCard();closed.click();const closedBlocked=g.P.pay===10000;
+   life.devCard(b);pick("계란");pick("쌀");const go=action("조리해 보기");go.click();go.click();const once=g.P.pay===7000;
+   life.devCard(b);const recipe=[...document.querySelectorAll("#lifeRecipeBook button")].find(x=>x.textContent.includes("관악 오므라이스"));recipe.click();
+   const selected=!action("조리해 보기").disabled&&document.querySelectorAll("#ingGrid button").length===10;
+   g.P.pay=oldPay;return {closedBlocked,once,selected};
+  });
+  assert.deepEqual(recipe,{closedBlocked:true,once:true,selected:true});
+  console.log("PASS: recipe notebook selects known ingredients and guards detached submits");
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
