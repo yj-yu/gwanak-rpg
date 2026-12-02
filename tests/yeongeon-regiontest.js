@@ -189,6 +189,53 @@ const { chromium } = require('playwright');
       'return to the recorded Gwanak departure location');
     assert.equal(await page.evaluate(() => window.__g.B.some(b => b.yeongeon)), false);
     assert.ok(Math.abs(await page.evaluate(()=>window.__g.P.yaw)-0.73)<0.001,'restore departure facing');
+    // Revisit after a complete unload: fresh world, no duplicate records,
+    // cached JS only, and exactly one disposal per owned terrain resource.
+    const initialGwanakCount = await page.evaluate(() => window.__g.B.length);
+    const moduleRequestsBeforeRevisit = heavyRequests.filter(isModule).length;
+    const mapsBeforeRevisit = mapRequests.length;
+    await openBoard();
+    await board.click();
+    await page.waitForFunction(() => window.Yeongeon?.active && window.Yeongeon.stats.buildings > 20,
+      null, { timeout: 180000 });
+    assert.equal(mapRequests.length, mapsBeforeRevisit + 1, 'revisit requests one map');
+    assert.equal(heavyRequests.filter(isModule).length, moduleRequestsBeforeRevisit,
+      'revisit reuses the already imported JS module');
+    const revisit = await page.evaluate(() => {
+      const y = window.Yeongeon, g = window.__g;
+      const terrain = y.root.getObjectByName('Yeongeon OSM-ground and Open-Meteo elevation');
+      const probe = window.__yeongeonDisposalProbe = {geometry:0, material:0, root:y.root};
+      terrain.geometry.addEventListener('dispose', () => probe.geometry++);
+      terrain.material.addEventListener('dispose', () => probe.material++);
+      const counts = {records:y.records.length, registered:g.B.filter(b=>b.yeongeon).length,
+        total:g.B.length};
+      Object.assign(g.P,{x:y.returnPoint[0],z:y.returnPoint[1],mt:null,route:[],mtB:null});
+      g.P.obj.position.set(g.P.x,g.standingHeight(g.P.x,g.P.z)+.05,g.P.z);
+      document.activeElement?.blur?.();
+      return counts;
+    });
+    assert.equal(revisit.records,state.recordCount);
+    assert.equal(revisit.registered,revisit.records,'no duplicate regional building registrations');
+    assert.equal(revisit.total,initialGwanakCount+revisit.records);
+    await page.keyboard.press('e');
+    await page.locator('[data-key="yeongeon-return"]').click({timeout:15000});
+    await page.waitForFunction(() => !window.Yeongeon.active && !window.Yeongeon.root &&
+      !window.Yeongeon.loaded, null, {timeout:30000});
+    const afterRevisit = await page.evaluate(() => {
+      const p=window.__yeongeonDisposalProbe, g=window.__g;
+      const result={geometry:p.geometry,material:p.material,detached:p.root.parent===null,
+        buildings:g.B.length,regional:g.B.filter(b=>b.yeongeon).length,pos:[g.P.x,g.P.z],yaw:g.P.yaw};
+      delete window.__yeongeonDisposalProbe;
+      return result;
+    });
+    assert.equal(afterRevisit.geometry,1,'owned terrain geometry disposed exactly once');
+    assert.equal(afterRevisit.material,1,'owned terrain material disposed exactly once');
+    assert.equal(afterRevisit.detached,true);
+    assert.equal(afterRevisit.buildings,initialGwanakCount);
+    assert.equal(afterRevisit.regional,0);
+    assert.ok(Math.hypot(afterRevisit.pos[0]-departure[0],afterRevisit.pos[1]-departure[1])<1);
+    assert.ok(Math.abs(afterRevisit.yaw-0.73)<0.001);
+    console.log('Yeongeon revisit disposal passed',JSON.stringify(afterRevisit));
     assert.deepEqual(disposalErrors, [], 'no regional GPU resource disposal errors');
     assert.deepEqual(pageErrors, [], 'no uncaught browser errors');
     console.log('Yeongeon region smoke test passed', JSON.stringify(state));
