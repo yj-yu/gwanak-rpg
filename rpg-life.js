@@ -479,10 +479,11 @@ const VIP=[
  {who:"staff",t:"조리사 위생교육 수료 확인",label:"식당 조리사",mk:ok=>({rows:[["교육명","집단급식소 위생교육"],["수료일",ok?"2025.09.10":"2024.11.02"],["유효기간","수료 후 1년"]],why:"수료 후 1년이 지나지 않아야 한다(오늘 2026년 3월)"})},
  {who:"driver",t:"셔틀 운행일지 제출",label:"셔틀 기사",mk:ok=>({rows:[["운행 시작","07:50"],["운행 종료",ok?"16:40":"21:30"],["휴게 시간","1시간"]],why:"하루 운행은 휴게를 빼고 9시간을 넘지 않아야 한다"})},
  {who:"tour",t:"분실물 수령",label:"등산객",mk:ok=>({rows:[["분실물","등산 스틱"],["신분증 이름",ok?"신청서와 같음":"신청서와 다름"],["분실 장소","관악산 입구"]],why:"신분증 이름이 신청서와 같아야 한다"})}];
-function vipDesk(b){L.day.vip=day();const v=pk(VIP);const ok=rr()<0.55;const doc=v.mk(ok);const n=G.npcs.find(x=>x.arch===v.who)||{name:"방문객"};const who=v.label||archL(v.who);
-  card("⭐ 특별 민원",`${who} ${n.name}, ${v.t}`,`<p>${E(n.name)}(${E(who)}): "${E(pk(["오늘 꼭 처리돼야 해서요.","창구가 여기 맞죠?","서류 다 챙겨 왔어요!"]))}"</p><div class="doc">${doc.rows.map(([a,c])=>`<div><span>${E(a)}</span><b>${E(c)}</b></div>`).join("")}</div><p class="note">규정: ${E(doc.why)}</p>`);
-  const decide=appr=>{const right=appr===ok;R.cnt.desk++;if(right){R.cnt.deskOk++;xp(25,"특별 민원");if(n.id!=null){n.rel=(n.rel||0)+1;n.met=true;}}link("vip");
-    $("cbody").innerHTML=`<p>${right?"✅ 올바른 처리":"❌ 잘못된 처리"}, ${E(doc.why)}</p>`;$("cacts").innerHTML="";G.act("창구로",()=>G.renderBuildingCard(b),true);};
+function vipDesk(b){const opened=day();if(L.day.vip===opened)return;const v=pk(VIP);const ok=rr()<0.55;const doc=v.mk(ok);const n=G.npcs.find(x=>x.arch===v.who)||{name:"방문객"};const who=v.label||archL(v.who);
+  card("⭐ 특별 민원",`${who} ${n.name}, ${v.t}`,`<p id="lifeVipMarker">${E(n.name)}(${E(who)}): "${E(pk(["오늘 꼭 처리돼야 해서요.","창구가 여기 맞죠?","서류 다 챙겨 왔어요!"]))}"</p><div class="doc">${doc.rows.map(([a,c])=>`<div><span>${E(a)}</span><b>${E(c)}</b></div>`).join("")}</div><p class="note">규정: ${E(doc.why)}</p>`);
+  const current=lifeCardGuard("lifeVipMarker");let decided=false;
+  const decide=appr=>{if(decided||!current()||day()!==opened||L.day.vip===opened)return;decided=true;L.day.vip=opened;const right=appr===ok;R.cnt.desk++;if(right){R.cnt.deskOk++;xp(25,"특별 민원");if(n.id!=null){n.rel=(n.rel||0)+1;n.met=true;}}link("vip");
+    $("cbody").innerHTML=`<p id="lifeVipResult">${right?"✅ 올바른 처리":"❌ 잘못된 처리"}, ${E(doc.why)}</p>`;$("cacts").innerHTML="";const result=lifeCardGuard("lifeVipResult");G.act("창구로",()=>{if(result())G.renderBuildingCard(b);},true);};
   G.act("승인",()=>decide(true),true);G.act("반려",()=>decide(false));}
 const DOCNEED={student:["장학금용 재학증명서","장학 서류 접수! 관악페이 +10,000원 (생활비 장학금 선지급)",()=>{G.P.pay+=10000;}],
  grad:["연구실 출입증 갱신","출입증 갱신 완료. 새벽 실험도 문제없다. 멘탈 +8",()=>A.mental(8)],
@@ -490,13 +491,21 @@ const DOCNEED={student:["장학금용 재학증명서","장학 서류 접수! �
  cook:["보건증 갱신 확인","보건증 갱신 확인. 위생 점검 걱정 끝. 인맥 +1",()=>{G.P.rep++;}],
  driver:["운행일지 제출","운행일지 제출 완료. 정시 운행 표창 후보에 올랐다. 인맥 +1",()=>{G.P.rep++;}],
  hiker:["캠퍼스 방문증","방문증 발급. 캠퍼스 건물에 들러도 눈치 보지 않는다. 체력 +10",()=>A.st(10)]};
-function docDesk(b){L.day.doc=day();const d=DOCNEED[R.role]||DOCNEED.student;const n=pk(G.npcs.filter(x=>x.arch==="senior"||x.arch==="grad"))||{name:"주무관"};
-  card("📄 민원 창구",`행정관, ${d[0]}`,`<p>번호표 기계 앞. 대기 7명. 창구의 교직원이 "다음 분~" 하고 부른다.</p>`);
-  const done=extra=>{d[2]();xp(20,"서류");link("doc");if(R.role==="grad"&&L.errand){L.errand=false;A.mental(10);xp(20,"부탁");link("errand");syncQuests();extra=(extra||"")+" 지도교수님 연구비 서류도 같이 냈다. 멘탈 +10";}
-    $("cbody").innerHTML=`<p>${E(d[1])}${extra?", "+E(extra):""}</p>`;$("cacts").innerHTML="";G.act("확인",()=>G.renderBuildingCard(b),true);};
-  G.act("번호표 뽑고 기다리기 (20분)",()=>{G.skipMinutes(20);done("");},true);
-  G.act("무인 발급기 시도 (운)",()=>{if(rr()<0.5+(X.luck?X.luck():0)){G.skipMinutes(3);done("무인 발급기로 3분 만에!");}else{G.skipMinutes(25);done("발급기가 '본인 인증 실패'를 띄워서 결국 창구로 갔다.");}});
-  if(R.role==="hiker"&&L.lostId)G.act("🪪 주운 학생증 맡기기",()=>{L.lostId=false;G.P.rep+=3;xp(30,"분실물");link("lost");syncQuests();G.post("익명","관악산에서 잃어버린 학생증 행정관에서 찾았어요. 주워 주신 등산객분 감사합니다");$("cbody").innerHTML="<p>분실물 센터에 맡겼다. 한 시간 뒤 관악당에 감사 글이 올라왔다. 인맥 +3</p>";$("cacts").innerHTML="";G.act("확인",()=>G.renderBuildingCard(b),true);});}
+function docDesk(b){const opened=day(),role=R.role;const ordinary=()=>L.day.doc!==day(),errand=()=>role==="grad"&&L.errand,lost=()=>role==="hiker"&&L.lostId;
+  if(!ordinary()&&!errand()&&!lost())return;
+  const d=DOCNEED[role]||DOCNEED.student;
+  card("📄 민원 창구",`행정관, ${d[0]}`,`<p id="lifeDocMarker">번호표 기계 앞. 대기 7명. 창구의 교직원이 "다음 분~" 하고 부른다.</p>`);
+  const current=lifeCardGuard("lifeDocMarker");let decided=false;
+  const valid=()=>!decided&&current()&&day()===opened&&R.role===role;
+  const result=html=>{$("cbody").innerHTML=`<p id="lifeDocResult">${html}</p>`;$("cacts").innerHTML="";const visible=lifeCardGuard("lifeDocResult");G.act("확인",()=>{if(visible())G.renderBuildingCard(b);},true);};
+  const done=machine=>{if(!valid()||(!ordinary()&&!errand()))return;decided=true;
+    const daily=ordinary(),extra=errand();if(daily)L.day.doc=opened;if(extra)L.errand=false;
+    let note="";if(machine){if(rr()<0.5+(X.luck?X.luck():0)){G.skipMinutes(3);note="무인 발급기로 3분 만에!";}else{G.skipMinutes(25);note="발급기가 '본인 인증 실패'를 띄워서 결국 창구로 갔다.";}}else G.skipMinutes(20);
+    if(daily){d[2]();xp(20,"서류");link("doc");}
+    if(extra){A.mental(10);xp(20,"부탁");link("errand");syncQuests();note+=(note?" ":"")+"지도교수님 연구비 서류도 같이 냈다. 멘탈 +10";}
+    result((daily?E(d[1]):"")+(daily&&note?", ":"")+E(note));};
+  if(ordinary()||errand()){G.act("번호표 뽑고 기다리기 (20분)",()=>done(false),true);G.act("무인 발급기 시도 (운)",()=>done(true));}
+  if(lost())G.act("🪪 주운 학생증 맡기기",()=>{if(!valid()||!lost())return;decided=true;L.lostId=false;G.P.rep+=3;xp(30,"분실물");link("lost");syncQuests();G.post("익명","관악산에서 잃어버린 학생증 행정관에서 찾았어요. 주워 주신 등산객분 감사합니다");result("분실물 센터에 맡겼다. 한 시간 뒤 관악당에 감사 글이 올라왔다. 인맥 +3");});}
 function lineUp(b,meal){const pool=shuf(G.npcs.filter(n=>n.arch!=="staff"&&n.arch!=="tour"));const q=[];const pr=pool.find(n=>n.arch==="prof"),gr=pool.find(n=>n.arch==="grad"),fr=pool.find(n=>n.arch==="fresh");for(const n of [fr,pr,gr])if(n)q.push(n);
   const cook=G.npcs.filter(n=>n.arch==="staff").sort((a,b2)=>(frOf(b2).p+(b2.rel||0)*30)-(frOf(a).p+(a.rel||0)*30))[0];const dish=menuFor(b,meal,day());
   const chat=pk([["교수","오늘은 줄이 짧네요. 지난주엔 15분 섰어요."],["대학원생","(노트북을 끼고) 이거 먹고 바로 실험 들어가야 해..."],["새내기","저 이 메뉴 처음 먹어 봐요!"],["교수","학생 때도 이 식당 국이 제일 맛있었죠."]]);
