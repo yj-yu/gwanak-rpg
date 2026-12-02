@@ -1,8 +1,7 @@
-/* 관악 로딩 화면 (loading.js): 지도를 불러오는 동안 심즈 로딩창처럼 개그 문구, 꿀팁, 진행바를 보여 준다.
+/* 관악 로딩 화면 (loading.js): 간결한 시작 화면의 진행률을 표시한다.
    본체 #loading에 실제 진행률과 간결한 상태만 표시한다. 문구 목록은 기존 API 호환용으로 유지한다.
    문구 원본은 프로젝트 문서 '로딩-화면-문구.md'. {n} {d} {k}는 그때그때 무작위 숫자로 채운다.
    규칙: 실제 사망, 희생 사건, 실존 인물 이름은 넣지 않는다.
-   연출: 수강신청 문구가 떠 있는 동안 진행바가 가끔 뒤로 간다. 끝날 때 99%에서 잠깐 멈춘다("관악의 전통"). 아무 키나 누르면 바로 넘어간다.
    외부 API: window.LoadingLines = {GAGS, TIPS, gag(), tip(), progress(값0~100, 단계이름), finish(끝나면부를함수)}
      본체 boot가 단계마다 progress()를 부르고, 마지막에 finish(()=>$("loading").hidden=true)로 화면을 닫는다.
      loading.js가 없거나 실패해도 본체는 hidden=true로 바로 닫는다. */
@@ -105,8 +104,6 @@ const TIPS=[
 "야구부, 농대 밴드, 로켓 오배송을 다 풀면 학생회관에서 새 이야기가 열립니다.",
 "더 웃긴 개그가 떠올랐나요? Tab 메뉴의 💡 건의함에 넣어 주세요. 채택되면 닉네임과 함께 게임에 실립니다."
 ];
-const NINETY_NINE="99%에서 멈추는 건 관악의 전통입니다...";
-const DONE_LINE="로딩 완료! 오늘도 등산 화이팅";
 const ri=n=>Math.floor(Math.random()*n);
 const fill=s=>s.replace("{n}",String(40+ri(2960))).replace("{d}",String(3+ri(60))).replace("{k}",String(4+ri(20)));
 let gi=ri(GAGS.length),ti=ri(TIPS.length);
