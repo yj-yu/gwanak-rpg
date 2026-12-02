@@ -1,0 +1,45 @@
+name: Atlas head expedition regression
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'atlas-head-exhibit.js'
+      - 'tests/atlas-head-exhibit-unit.cjs'
+      - 'tests/atlas-head-exhibit-browser.js'
+      - 'legends/index.json'
+      - 'legends/atlas-head-expedition.json'
+      - 'legends.js'
+      - 'tests/atlas-head-expedition-unit.cjs'
+      - '.github/workflows/atlas-head-expedition.yml'
+permissions:
+  contents: read
+jobs:
+  logic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check legends.js
+          node --check tests/atlas-head-expedition-unit.cjs
+          node tests/atlas-head-expedition-unit.cjs
+          node tests/i18ncheck.js --file legends/atlas-head-expedition.json
+          node --check atlas-head-exhibit.js
+          node --check tests/atlas-head-exhibit-unit.cjs
+          node --check tests/atlas-head-exhibit-browser.js
+          node tests/atlas-head-exhibit-unit.cjs
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/run.js tests/atlas-head-exhibit-browser.js

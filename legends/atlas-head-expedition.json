@@ -1,0 +1,180 @@
+{
+  "id": "atlas-head-expedition",
+  "name": "아틀라스-0의 잃어버린 얼굴",
+  "about": "세 부품의 기록을 모으는 창작 캠퍼스 탐험. 실제 시설이나 유물을 뜻하지 않는다.",
+  "en": {
+    "name": "The Lost Face of Atlas-0",
+    "about": "An original campus expedition to recover records of three components. No real facilities or artifacts are implied."
+  },
+  "items": {
+    "atlas0_scale_model": {
+      "n": "아틀라스-0 축소 모형",
+      "slot": "acc",
+      "fx": {
+        "INT": 2,
+        "LUK": 1
+      },
+      "d": "세 부품을 복원해 만든 거대 로봇 머리의 작은 모형. 지능 +2, 행운 +1",
+      "en": {
+        "n": "Atlas-0 scale model",
+        "d": "A miniature head reconstructed from three components. INT +2, Luck +1"
+      }
+    }
+  },
+  "legends": [
+    {
+      "id": "atlas0_head_expedition",
+      "name": "아틀라스-0의 잃어버린 얼굴",
+      "cat": "전설",
+      "emoji": "🤖",
+      "teaser": "138동의 가상 전시 기록에 얼굴 없는 거대 구조 로봇의 설계도가 남았다.",
+      "lore": "아틀라스-0는 관악의 가상 연구 전시를 위해 지어낸 구조 로봇이다. 세 부품의 기록을 모으면 사람을 찾고 길을 안내하도록 설계된 얼굴이 완성된다.",
+      "src": "게임을 위한 독자 창작. 실제 캠퍼스에 숨겨진 로봇 부품은 없다.",
+      "en": {
+        "name": "The Lost Face of Atlas-0",
+        "cat": "Legend",
+        "teaser": "A virtual exhibition record at Bldg 138 holds a blueprint of a giant rescue robot without a face.",
+        "lore": "Atlas-0 is an original fictional rescue robot for a virtual Gwanak research exhibition. Reconstructing the records reveals a face designed to find people and guide them to safety.",
+        "src": "Original game fiction. No robot parts are hidden on the actual campus."
+      },
+      "steps": [
+        {
+          "at": {
+            "dong": "138",
+            "r": 35
+          },
+          "title": "얼굴 없는 설계도",
+          "txt": "138동의 가상 전시 단말기에서 아틀라스-0의 기록을 열었다. 광학 링, 음향 격자, 외장 조각의 기록을 찾아 달라는 메시지가 나온다.",
+          "en": {
+            "title": "The faceless blueprint",
+            "txt": "A virtual exhibition terminal at Bldg 138 opens the Atlas-0 archive. It asks you to recover records of its optical ring, acoustic grille and shell fragment."
+          },
+          "choices": [
+            {
+              "label": "탐험 수첩을 펼친다",
+              "txt": "첫 단서는 301동에 있다. 실제 물건은 옮기지 않고 가상 기록만 수집한다.",
+              "en": {
+                "label": "Open the expedition notebook",
+                "txt": "The first clue is at Bldg 301. Collect virtual records only, without moving real objects."
+              }
+            }
+          ]
+        },
+        {
+          "at": {
+            "dong": "301",
+            "r": 35
+          },
+          "title": "첫 조각: 광학 링",
+          "txt": "301동 가상 전시 기록 속에 세 겹의 청록색 렌즈가 나타난다. 멀리 있는 구조 신호를 읽는 눈이다.",
+          "en": {
+            "title": "Fragment one: optical ring",
+            "txt": "Three teal lenses appear in the virtual exhibit record at Bldg 301. They are eyes designed to read distant rescue signals."
+          },
+          "choices": [
+            {
+              "label": "광학 링의 기록을 저장한다",
+              "txt": "렌즈의 윤곽이 수첩에 채워졌다. 다음 단서는 중앙도서관이다.",
+              "flag": "atlas0_optical",
+              "en": {
+                "label": "Archive the optical ring",
+                "txt": "The notebook gains the lens outline. The next clue is at the Central Library."
+              }
+            }
+          ]
+        },
+        {
+          "at": {
+            "dong": "62",
+            "r": 35
+          },
+          "title": "둘째 조각: 음향 격자",
+          "txt": "중앙도서관의 가상 기록에서 둥근 금속 격자를 발견했다. 작은 목소리도 놓치지 않도록 만든 귀다.",
+          "en": {
+            "title": "Fragment two: acoustic grille",
+            "txt": "The Central Library's virtual record reveals a round metal grille, an ear made to catch even quiet voices."
+          },
+          "choices": [
+            {
+              "label": "음향 격자의 기록을 저장한다",
+              "txt": "수첩에 소리의 파형이 더해졌다. 다음 단서는 학생회관이다.",
+              "flag": "atlas0_acoustic",
+              "en": {
+                "label": "Archive the acoustic grille",
+                "txt": "A waveform joins the notebook. The next clue is at the Student Center."
+              }
+            }
+          ]
+        },
+        {
+          "at": {
+            "dong": "63",
+            "r": 35
+          },
+          "title": "셋째 조각: 외장 조각",
+          "txt": "학생회관의 가상 전시 기록에는 모서리가 둥글고 노란 반사띠가 있는 외장 조각이 있다. 구조 현장에서 쉽게 알아볼 수 있는 색이다.",
+          "en": {
+            "title": "Fragment three: shell panel",
+            "txt": "The Student Center's virtual exhibit record shows a rounded shell panel with a yellow reflective band, made for visibility at rescue sites."
+          },
+          "choices": [
+            {
+              "label": "외장 조각의 기록을 저장한다",
+              "txt": "세 기록을 모았다. 138동의 전시 단말기로 돌아가자.",
+              "flag": "atlas0_shell",
+              "en": {
+                "label": "Archive the shell panel",
+                "txt": "All three records are collected. Return to the exhibition terminal at Bldg 138."
+              }
+            }
+          ]
+        },
+        {
+          "at": {
+            "dong": "138",
+            "r": 35
+          },
+          "title": "아틀라스-0의 얼굴",
+          "txt": "세 기록을 설계도 위에 겹치자 청록색 눈 두 개와 둥근 외장이 맞물린다. 실물 대신 작은 복원 모형을 기념품으로 남기기로 했다.",
+          "en": {
+            "title": "The face of Atlas-0",
+            "txt": "Overlaying the three records on the blueprint brings together two teal eyes and a rounded shell. A small reconstruction becomes your keepsake instead of a real machine."
+          },
+          "choices": [
+            {
+              "label": "복원 기록을 완성한다",
+              "txt": "수첩 마지막 장에 구조 로봇의 얼굴이 그려졌다. 이제 길을 잃은 사람에게 길을 알려 주는 것이 다음 임무다.",
+              "en": {
+                "label": "Complete the reconstruction",
+                "txt": "The rescue robot's face fills the last notebook page. Its next mission is to guide anyone who has lost their way."
+              },
+              "need": {
+                "flag": [
+                  "atlas0_optical",
+                  "atlas0_acoustic",
+                  "atlas0_shell"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "reward": {
+        "xp": 150,
+        "item": "atlas0_scale_model",
+        "title": "아틀라스 복원 기록자",
+        "en": {
+          "title": "Atlas Reconstruction Archivist"
+        },
+        "memory": {
+          "t": "아틀라스-0의 첫 얼굴",
+          "txt": "세 조각의 기록을 모아 구조 로봇의 얼굴을 되찾았다.",
+          "en": {
+            "t": "Atlas-0's First Face",
+            "txt": "Recovered the rescue robot's face from three component records."
+          }
+        }
+      }
+    }
+  ]
+}
