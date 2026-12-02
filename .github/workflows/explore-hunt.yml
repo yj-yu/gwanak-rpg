@@ -4,6 +4,7 @@ on:
     paths:
       - 'explore.js'
       - 'tests/explore-hunt-regression.cjs'
+      - 'tests/explore-minigame-regression.cjs'
       - 'tests/explore-hunt-browser.js'
       - '.github/workflows/explore-hunt.yml'
   workflow_dispatch:
@@ -19,6 +20,7 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/explore-hunt-regression.cjs
+      - run: node tests/explore-minigame-regression.cjs
       - run: npm install --no-save playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/run.js tests/explore-hunt-browser.js
