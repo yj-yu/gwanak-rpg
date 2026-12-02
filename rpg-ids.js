@@ -422,12 +422,14 @@ function gate(){
   // The initial role picker can open before the first role's start hook has run.
   G=window.__g;if(!G)return;
   if(R.started)return wallet();
-  G.cardOpen("관악 정문 앞","신분 선택",
-   `<div class="roles jgate" id="roleGrid"></div><p class="note">잠긴 신분은 플레이하며 해금됩니다. E로 새내기 시작.</p>`);
+  G.cardOpen("관악 정문 앞","2026년 3월 2일 개강, 풍수 할아버지",
+   `<p>'샤' 모양 정문 아래, 지팡이를 짚은 할아버지가 길을 막고 묻는다.</p><p class="jq">"자네는 뭐 하러 관악에 왔나?"</p>
+    <p class="note">손에 든 물건을 내미세요. 그 물건이 신분이 됩니다. 신분마다 시작하는 곳, 할 수 있는 일, 약점이 다르고, 나중에 정문에서 다른 신분증으로 갈아 끼울 수 있어요.</p>
+    <div class="roles jgate" id="roleGrid"></div><p class="note">닫거나 E를 누르면 합격통지서를 내밀고 새내기로 시작합니다. 잠긴 신분은 캠퍼스에서 지내다 보면 열려요.</p>`);
   grid($("roleGrid"),issue);
   // rpg-jobs.js(라이더, 지킴이, 오리)는 조금 늦게 붙는다. 아직이면 잠깐 뒤 다시 그린다
   if(!A.ROLES.rider){clearTimeout(gateT);gateT=setTimeout(()=>{if(!R.started&&!$("card").hidden&&$("roleGrid")&&/정문/.test($("cwho").textContent))gate();},200);}
-  G.act("새내기로 바로 시작",()=>{G.closeCard();A.startRole("student");},true);
+  G.act("합격통지서를 내민다 (새내기로 바로 시작)",()=>{G.closeCard();A.startRole("student");},true);
   G.act("게임 소개",()=>{G.welcome();G.act("정문으로 돌아가기",gate);});
   // 저장된 진행이 있으면 맨 앞에 이어하기를 둔다. (정문 카드가 rpg-deep이 붙여 둔 이어하기, 저장 슬롯 버튼을 지우고 새로 그리기 때문 — BUG-013)
   try{const SV=window.RPGSave,L=SV?SV.list().filter(x=>!x.empty):[];if(L.length){const best=L.sort((a,b)=>String(b.savedAt).localeCompare(String(a.savedAt)))[0];
