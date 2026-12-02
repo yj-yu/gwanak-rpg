@@ -200,8 +200,8 @@ function addHikeQuest(){const P=G.P;P.quests=P.quests.filter(q=>!(q.rpg&&q.kind=
   if(nx)P.quests.unshift({rpg:true,kind:"hike",type:"rpg",target:nx,title:`스탬프: ${nx.name}`,from:{name:"등산 수첩",rel:0},done:false});G.markSide();}
 
 /* ───────── 첫 화면: 역할 고르기 ───────── */
-function rolePicker(){G.cardOpen("SNU Online","신분 선택",
-  `<div class="roles" id="roleGrid"></div><p class="note">E로 새내기 시작.</p>`);
+function rolePicker(){G.cardOpen("SNU Online","누구로 살아볼까요?, 2026년 3월 2일 개강",
+  `<p>실제 관악캠퍼스 지도와 고도, 2026학년도 1학기 실제 강좌 위에서 한 주(7일)를 살아 봅니다. 역할마다 목표, 일정, 능력이 다르고, 레벨이 오르면 특성을 하나씩 고릅니다. 한 주가 끝나면 결산을 받고 다른 역할로 다시 도전할 수 있어요.</p><div class="roles" id="roleGrid"></div><p class="note">닫거나 E를 누르면 새내기로 시작합니다.</p>`);
   const grid=$("roleGrid");for(const k in ROLES){const ro=ROLES[k];if(!roleVisible(k))continue;const b=document.createElement("button");b.type="button";b.dataset.role=k;
     b.innerHTML=`<b>${ro.icon} ${E(ro.name)}</b><br><small>${E(ro.pitch)}</small>`;b.onclick=()=>chooseRole(k);grid.appendChild(b);}
   // 첫 버튼은 바로 시작(자동 테스트와 빠른 플레이용)
