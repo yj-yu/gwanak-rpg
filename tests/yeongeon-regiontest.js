@@ -28,7 +28,7 @@ const { chromium } = require('playwright');
     });
     page.on('pageerror', error => {pageErrors.push(error.message);console.error('Browser error:',error.stack||error.message);});
     page.on('console', msg => {
-      if(msg.text().includes('[Yeongeon]')) console.log('Region log:',msg.text());
+      if(msg.text().includes('[Yeongeon]')||msg.text().includes('[RegionTravel]')) console.log('Region log:',msg.text());
       if(msg.text().includes('[Yeongeon] resource disposal failed')) disposalErrors.push(msg.text());
     });
     await page.goto(base + '&yeongeon=1', {
@@ -79,9 +79,16 @@ const { chromium } = require('playwright');
     const moduleRoute=await moduleStarted;
     await page.locator('[data-key="region-module-cancel"]').click();
     assert.equal(await page.evaluate(()=>!!window.Yeongeon),false);
-    await moduleRoute.continue();
+    // tests/run.js serves game.local through an earlier Playwright route.
+    // continue() bypasses that handler and attempts a real DNS/network request.
+    await moduleRoute.fallback();
     await page.unroute('**/yeongeon.js*',moduleHold);
-    await page.waitForFunction(()=>window.Yeongeon?.enter,null,{timeout:30000});
+    try {
+      await page.waitForFunction(()=>typeof window.Yeongeon?.enter==='function',null,{timeout:30000});
+    } catch (error) {
+      console.error('Module import after cancellation',JSON.stringify(await page.evaluate(()=>({moduleEvaluated:!!window.Yeongeon,enterType:typeof window.Yeongeon?.enter,cardHidden:document.querySelector('#card').hidden}))),heavyRequests,pageErrors);
+      throw error;
+    }
     assert.equal(mapRequests.length,0,'cancelled module download must not start a map request');
     assert.equal(await page.evaluate(()=>!!window.Yeongeon.root||window.Yeongeon.loading||window.Yeongeon.active),false);
     await openBoard();
