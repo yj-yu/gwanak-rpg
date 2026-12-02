@@ -3,6 +3,7 @@ const fs=require("node:fs");
 function suite(source){
  const part=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);if(i<0||j<i)throw Error("missing fixture anchor "+a);return source.slice(i,j)};
  const boot=new Function("window","localStorage",String.raw`
+  const I18N={L:(ko,en)=>ko},archL=String;
   const items={americano:{n:"coffee",d:"drink"},tumbler:{n:"cup"},boots:{n:"boots"}};
   const X={_:{ITEMS:items},_deep:{MATS:{},addMat(){}},_story:{giveTitle(){}}};
   const R={started:true,cnt:{meals:3,study:100},climb:0},D={wins:7,mat:{bean:30,paper:30,herb:30,yarn:30}};
@@ -11,7 +12,7 @@ function suite(source){
   const state=()=>({board:newBoard(),cnt:{talkA:{},walk:0},cook:{serve:0},dish:[],bundles:[]});
   let L=state();
   const E=String,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),day=()=>date,roleActs=()=>0,$=id=>nodes[id],xp=n=>{earned+=n},give=id=>given.push(id),syncQuests=()=>{};
-  const G={P:{pay:0,rep:0},toast(){},dateOf:String,closeCard(){nodes.card.hidden=true},act(name,fn){acts[name]=fn},post(){}};
+  const G={P:{pay:0,rep:0,x:0,z:0},B:[],npcs:[],hAt:()=>50,toast(){},dateOf:String,closeCard(){nodes.card.hidden=true},act(name,fn){acts[name]=fn},post(){}};
   const makeReq=()=>({uid:++L.board.seq,kind:"cnt",key:"wildWins",n:1,title:"patrol",client:"club",ask:"explore",done:false,rw:{money:3000,xp:40,coin:1}});
   const mkReq=weekly=>({...makeReq(),weekly:!!weekly});
   const document={querySelectorAll:()=>buttons,createElement:()=>({})};
@@ -24,11 +25,17 @@ function suite(source){
   part("function boardRefresh(force)","/* ───────── 도감")
  ].join("\n")+`
  return {get L(){return L},get opens(){return opens},get earned(){return earned},get given(){return given},get buttons(){return buttons},get acts(){return acts},get nodes(){return nodes},G,D,R,
-   makeReq,offer(){const q=makeReq();L.board.offers.push(q);return q},setDate(d){date=d},restore(){L=state()},other(){card("other","","")},accept,reqDone,boardCard,coinShop,bundleCard,reqProg,snap,TPL};
+   makeReq,offer(){const q=makeReq();L.board.offers.push(q);return q},setDate(d){date=d},restore(){L=state()},other(){card("other","","")},accept,reqDone,boardCard,coinShop,bundleCard,reqProg,snap,TPL,reqTarget,relayNpc:typeof relayNpc==="function"?relayNpc:null,relayVisit:typeof relayVisit==="function"?relayVisit:null};
  `);
  const eq=(a,b)=>{if(a!==b)throw Error("expected "+JSON.stringify(b)+", got "+JSON.stringify(a))};
  const make=(wins=4)=>boot({Wild:{S:{win:wins}}},{getItem:()=>JSON.stringify({win:9})});
+ const relay=f=>{const q=f.offer();Object.assign(q,{tpl:"routecheck",kind:"relay",arch:"senior",phase:0,b:0});f.G.B=[{i:0},{i:1}];f.accept(q);return q;};
  const cases=[
+  ["relay template exists",()=>{const f=make();eq(f.TPL.some(t=>t.id==="routecheck"&&t.kind==="relay"&&t.arch==="senior"),true)}],
+  ["nearest visible matching NPC is the target",()=>{const f=make(),q=relay(f);q.kind="deliver";f.G.npcs=[{arch:"senior",vis:true,x:100,z:0},{arch:"senior",vis:false,x:1,z:0},{arch:"grad",vis:true,x:2,z:0},{arch:"senior",vis:true,x:8,z:0}];const t=f.reqTarget(q);eq(t.c[0],8);eq(t.top,42);f.G.npcs[3].vis=false;eq(t.c[0],100);f.G.npcs=[];eq(t.top,-999)}],
+  ["relay requires pickup, correct visit, then NPC report",()=>{const f=make(),q=relay(f),n={arch:"senior"};eq(f.reqProg(q),0);eq(f.relayVisit(q,f.G.B[0]),false);eq(f.relayNpc(q,{arch:"grad"},0),false);eq(f.relayNpc(q,n,0),true);eq(f.reqProg(q),1/3);eq(f.reqTarget(q),f.G.B[0]);eq(f.relayNpc(q,n,0),false);eq(f.relayVisit(q,f.G.B[1]),false);eq(f.relayVisit(q,f.G.B[0]),true);eq(f.reqProg(q),2/3);eq(f.G.P.pay,0);eq(f.relayNpc(q,n,2),true);eq(f.G.P.pay,3000);eq(f.relayNpc(q,n,2),false);eq(f.L.board.doneN,1)}],
+  ["early relay reward is rejected",()=>{const f=make(),q=relay(f);f.reqDone(q);eq(f.G.P.pay,0);eq(q.done,false)}],
+  ["stale relay after character restore is inert",()=>{const f=make(),q=relay(f);f.restore();eq(f.relayNpc(q,{arch:"senior"},0),false);eq(f.G.P.pay,0)}],
   ["new PvE request template",()=>{const f=make();eq(f.TPL.some(t=>t.id==="wildpatrol"&&t.key==="wildWins"),true)}],
   ["wild wins separate from dungeon wins",()=>{const f=make();eq(f.snap().wildWins,4);eq(f.snap().wins,7)}],
   ["fallback before wild module load",()=>{const f=boot({},{getItem:()=>JSON.stringify({win:9})});eq(f.snap().wildWins,9)}],
@@ -56,6 +63,7 @@ if(result.failures.length)process.exitCode=1;
 function npcSuite(source){
  const part=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);if(i<0||j<i)throw Error("missing NPC fixture anchor "+a);return source.slice(i,j)};
  const boot=new Function(String.raw`
+  const I18N={L:(ko,en)=>ko};
   let date=10,earned=0,gifts=0,granted=0,sync=0,advances=0,closes=0,shown=0,acts={},nodes={};
   const n={id:1,name:"NPC",arch:"fresh",_lifeTalk:10};
   const ev=[3,"story","text"],sp={talk:"fresh",title:"chat"};
