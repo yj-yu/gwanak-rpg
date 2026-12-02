@@ -117,6 +117,30 @@ const { chromium } = require('playwright');
     await assertStillGwanak();
     await page.unroute('**/campus-yeongeon.json',fail);
 
+    // A successful HTTP response can still contain an incomplete elevation grid
+    // or corrupt coordinates. Reject before constructing any region meshes.
+    const validFixture={campus:'yeongeon',origin:[126.951,37.462],
+      bounds:[4400,-13200,4600,-13000],hm:{n:2,v:[34,34,34,34]},
+      b:[{p:[[4410,-13190],[4420,-13190],[4420,-13180]]}],
+      r:[{p:[[4400,-13100],[4600,-13100]]}],a:[],trees:[],entry:[4494,-13100]};
+    const badMaps=[
+      {...validFixture,hm:{n:2,v:[34]}},
+      {...validFixture,r:[{p:[[4400,-13100],[null,-13100]]}]}
+    ];
+    const beforeInvalid=await page.evaluate(()=>({count:window.__g.B.length,money:window.__g.P.pay}));
+    for(const bad of badMaps){
+      await openBoard();
+      const invalid=route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(bad)});
+      await page.route('**/campus-yeongeon.json',invalid);
+      await board.click();
+      await assertStillGwanak();
+      const after=await page.evaluate(()=>({count:window.__g.B.length,money:window.__g.P.pay,
+        root:!!window.Yeongeon.root,data:!!window.Yeongeon.data,loaded:window.Yeongeon.loaded,ready:window.Yeongeon.ready}));
+      assert.deepEqual(after,{...beforeInvalid,root:false,data:false,loaded:false,ready:false},
+        'malformed region must leave the Gwanak world and progress intact');
+      await page.unroute('**/campus-yeongeon.json',invalid);
+    }
+
     // A shared GLB load can remain unresolved even after cancellation.
     // Cancel the regional wait without releasing the mock, then prove a
     // late completion cannot attach to a subsequent, successful visit.
