@@ -21,15 +21,20 @@ def build_queue(campus_bytes, dry, inventory):
     validate_inventory(campus, dry, inventory, "yeongeon", digest)
     summarize(inventory, "yeongeon")  # candidate IDs, duplicate and sequence caps
     buildings = inventory["buildings"]
-    # Official campus numbers precede neighborhood footprints. Preserve the
-    # collector's ranked order and distinguish unnamed buildings by index/center.
-    order = sorted(range(len(buildings)), key=lambda i: (not bool(buildings[i].get("building")), i))
+    # Match the inventory's filtered map rows; retain the actual map index.
+    map_indices = [i for i, b in enumerate(campus["b"]) if b.get("c")]
+    def is_priority(b):
+        name = b.get("name") or ""
+        return bool(b.get("building")) or any(term in name for term in
+            ("의과대학", "간호대학", "치의학", "서울대병원", "서울대학교병원",
+             "의학도서관", "대한의원", "홍화문"))
+    order = sorted(range(len(buildings)), key=lambda i: (not is_priority(buildings[i]), i))
     by_image = {}
     missing = []
     covered = 0
     for i in order:
         b = buildings[i]
-        target = {"map_index": i, "building": b.get("building"),
+        target = {"map_index": map_indices[i], "building": b.get("building"),
                   "name": b.get("name"), "center": b["center"]}
         if not b["candidates"]:
             missing.append(target)
@@ -53,9 +58,9 @@ def build_queue(campus_bytes, dry, inventory):
             })
     # One image may show several buildings. Open it once, then explicitly
     # assess visibility of each target before recording any observed features.
-    # Put the best-ranked candidates of numbered campus buildings first.
+    # Put the best-ranked candidates of campus and named medical buildings first.
     def priority(row):
-        official = [t["candidate_rank"] for t in row["targets"] if t["building"]]
+        official = [t["candidate_rank"] for t in row["targets"] if is_priority(t)]
         return (not bool(official), min(official or [t["candidate_rank"] for t in row["targets"]]),
                 row["image_id"])
     return {
