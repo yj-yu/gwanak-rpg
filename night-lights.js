@@ -45,14 +45,15 @@ API.ratio=ratio;
 API.level=(kind,base)=>OFF?1:API.bright*Math.min(1,ratio(kind)/(base||0.6));
 // buildings.js 의 정점 속성 blit 값: 정수부 = 용도, 소수부 = 건물 시드
 let hs=s=>{s=String(s);let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)/4294967296;};
-API.blit=(kind,key)=>kindN(kind)+0.05+0.9*hs(key);
+API.blit=(kind,key)=>kindN(kind)+(5+Math.floor(87*hs(key)))/97;
 API.hash=hs;
 
 const GL_COMMON=`
 uniform vec4 nlR;uniform float nlMin;uniform float nlGain;uniform vec3 nlP0;uniform vec3 nlP1;uniform vec3 nlP2;uniform vec4 nlMix;
 uniform vec2 nlCells;uniform vec4 nlOpt;
+varying vec3 vNLW;
 #ifdef NL_WORLD
-varying vec3 vNLW;varying vec3 vNLN;
+varying vec3 vNLN;
 #endif
 float nlH(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 `;
@@ -66,10 +67,17 @@ const GL_FRAG=`
   #else
     nc=vec2(0.0);
   #endif
+  // The procedural per-window hash is not mipmapped like the facade texture.
+  // Combine UV cell footprint with true world-space bay footprint (3.6 m/bay) so
+  // packed-atlas uv1 buildings (e.g. cells=[1,1]) also fade cleanly before subpixel aliasing.
+  float nlUvFoot=max(length(dFdx(nc)),length(dFdy(nc)));
+  float nlWorldFoot=max(length(dFdx(vNLW)),length(dFdy(vNLW)))/3.6;
+  float nlFoot=max(nlUvFoot,nlWorldFoot);
+  float nlDetail=1.0-smoothstep(0.08,0.38,nlFoot);
   vec2 id=floor(nc+1e-4),fc=fract(nc);
   float kind=nlOpt.x,sd=nlOpt.y;
   #ifdef NL_BLIT
-    kind=floor(vBLit+0.001);sd+=fract(vBLit)*97.0;
+    kind=floor(vBLit+0.001);sd+=floor(clamp(vBLit-kind,0.0,0.999)*97.0+0.5);
   #endif
   float r=kind<0.5?nlR.x:kind<1.5?nlR.y:kind<2.5?nlR.z:nlR.w;r=clamp(r/max(nlOpt.z,0.05),0.0,1.0);
   vec2 q=id+vec2(sd*1.618,sd*0.731);
@@ -79,12 +87,16 @@ const GL_FRAG=`
   float pf=nlH(vec2(id.y*0.37+sd,sd*3.1));if(nlH(q+5.3)>0.75)pf=nlH(q+9.1);
   vec3 col=pf<nlMix.x?nlP0:(pf<nlMix.y?nlP1:nlP2);
   float k=0.62+0.38*nlH(q+13.1);float hb=nlH(q+11.3);
-  if(hb<nlMix.z){float lv=0.3+0.45*nlH(q+17.0);k*=mix(0.2,1.0,step(lv,fc.y));}
+  if(hb<nlMix.z){float lv=0.3+0.45*nlH(q+17.0);k*=mix(0.2,1.0,smoothstep(lv-max(0.01,nlFoot),lv+max(0.01,nlFoot),fc.y));}
   else if(hb<nlMix.z+nlMix.w){k*=0.40;col=mix(col,nlP0*vec3(1.08,0.95,0.8),0.6);}
   float nlM=max(totalEmissiveRadiance.r,max(totalEmissiveRadiance.g,totalEmissiveRadiance.b));
-  float nlE=max(max(emissive.r,emissive.g),max(emissive.b,1e-4));
-  float nlWin=smoothstep(0.07,0.16,nlM/nlE);
-  totalEmissiveRadiance=mix(totalEmissiveRadiance*nlGain*0.92,col*(nlM*k*on*nlGain),nlWin);
+  // Preserve average brightness and palette instead of extinguishing distant windows,
+  // and multiply directly by nlM so antialiased/mipmapped borders of turned-off windows
+  // never leak un-extinguished emissiveMap brightness.
+  vec3 nlAverage=(nlP0*nlMix.x+nlP1*(nlMix.y-nlMix.x)+nlP2*(1.0-nlMix.y));
+  float nlMean=0.81*(1.0-0.4*nlMix.z-0.6*nlMix.w);
+  vec3 nlStable=mix(nlAverage*(r*nlMean),col*(k*on),nlDetail);
+  totalEmissiveRadiance=nlStable*(nlM*nlGain);
 }
 `;
 const AUTO=new Set();
@@ -102,10 +114,10 @@ function patch(m,o){if(OFF||!m||!m.isMaterial)return m;if(m.userData.nlU)return 
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\n"+defs+GL_COMMON);
     if(sh.fragmentShader.includes("#include <aomap_fragment>"))sh.fragmentShader=sh.fragmentShader.replace("#include <aomap_fragment>",GL_FRAG+"#include <aomap_fragment>");
     else sh.fragmentShader=sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+GL_FRAG);
-    if(world){sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vNLW;varying vec3 vNLN;")
-      .replace("#include <begin_vertex>","#include <begin_vertex>\n{vec4 nlw=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nnlw=instanceMatrix*nlw;\n#endif\nvNLW=(modelMatrix*nlw).xyz;vNLN=normalize(mat3(modelMatrix)*objectNormal);}");}};
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vNLW;"+(world?"varying vec3 vNLN;":""))
+      .replace("#include <begin_vertex>","#include <begin_vertex>\n{vec4 nlw=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nnlw=instanceMatrix*nlw;\n#endif\nvNLW=(modelMatrix*nlw).xyz;"+(world?"vNLN=normalize(mat3(modelMatrix)*objectNormal);":"")+"}");};
   const pk=m.customProgramCacheKey,pkp=T.Material.prototype.customProgramCacheKey;
-  m.customProgramCacheKey=function(){return "nl1"+(world?"w":"e")+"|"+(pk&&pk!==pkp?pk.call(this):"");};
+  m.customProgramCacheKey=function(){return "nl4"+(world?"w":"e")+"|"+(pk&&pk!==pkp?pk.call(this):"");};
   m.needsUpdate=true;return m;}
 API.patch=patch;
 

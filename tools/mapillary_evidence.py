@@ -77,13 +77,14 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--campus",default="campus.json")
     parser.add_argument("--buildings",nargs="+",default=["60","63","103","138","301"])
+    parser.add_argument("--all-buildings",action="store_true",help="include every building with a center, not only selected d IDs")
     parser.add_argument("--max-queries",type=int,default=40)
     parser.add_argument("--output",default="mapillary-evidence.json")
     parser.add_argument("--dry-run",action="store_true")
     args=parser.parse_args()
     if not 1<=args.max_queries<=250: parser.error("max-queries must be 1..250")
     campus=json.loads(Path(args.campus).read_text())
-    buildings=[b for b in campus["b"] if str(b.get("d")) in args.buildings and b.get("c")]
+    buildings=[b for b in campus["b"] if b.get("c") and (args.all_buildings or str(b.get("d")) in args.buildings)]
     if not buildings: parser.error("no matching building numbers")
     samples=sample_roads(campus,[b["c"] for b in buildings])[:args.max_queries]
     if args.dry_run:

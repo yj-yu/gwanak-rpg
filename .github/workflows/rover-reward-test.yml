@@ -1,0 +1,38 @@
+name: Rover reward regression
+on:
+  pull_request:
+    paths:
+      - 'vehicles.js'
+      - 'snupi.js'
+      - 'tests/rover-512-reward-*.*'
+      - '.github/workflows/rover-reward-test.yml'
+permissions:
+  contents: read
+jobs:
+  logic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check vehicles.js
+          node --check snupi.js
+          node tests/rover-512-reward-unit.js
+          node tests/rover-512-reward-server.mjs
+          node tests/vehicle-async-session.mjs
+          node tests/servertest.mjs
+          node tests/sleeptest.mjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/run.js tests/rover-512-reward-browser.js

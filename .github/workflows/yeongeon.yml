@@ -1,0 +1,96 @@
+name: Build Yeongeon campus map and photo evidence
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 18 * * 2'
+permissions:
+  contents: write
+concurrency:
+  group: yeongeon-map-build
+  cancel-in-progress: true
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate importer
+        run: |
+          python -m py_compile tools/import_yeongeon.py tools/mapillary_evidence.py tools/test_import_yeongeon.py
+          python tools/test_import_yeongeon.py
+      - name: Import OSM buildings, roads, landcover and elevation
+        id: osm
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/yeongeon-import.log"
+          if python tools/import_yeongeon.py --output campus-yeongeon.json >"$log" 2>&1; then
+            cat "$log"
+            echo "updated=true" >> "$GITHUB_OUTPUT"
+          else
+            status=$?
+            cat "$log"
+            if [ "$status" -eq 75 ]; then
+              echo "::warning::OSM providers are temporarily unavailable; retaining the previous map."
+              echo "OSM refresh deferred. Existing published campus data was not modified." >> "$GITHUB_STEP_SUMMARY"
+              echo "updated=false" >> "$GITHUB_OUTPUT"
+            else
+              exit "$status"
+            fi
+          fi
+      - name: Validate generated world
+        if: steps.osm.outputs.updated == 'true'
+        run: |
+          python - <<'PY'
+          import json, math
+          d=json.load(open('campus-yeongeon.json'))
+          assert d['campus']=='yeongeon'
+          assert len(d['b'])>20 and len(d['r'])>20
+          assert d['hm']['n']>=2 and len(d['hm']['v'])==d['hm']['n']**2
+          assert all(math.isfinite(v) for v in d['hm']['v'])
+          x0,z0,x1,z1=d['bounds']
+          assert x0<x1 and z0<z1
+          assert all(x0<=p[0]<=x1 and z0<=p[1]<=z1 for b in d['b'] for p in b['p'])
+          print('Buildings:',len(d['b']),'roads:',len(d['r']),'areas:',len(d['a']))
+          print('Official building IDs:',sum(bool(b['d']) for b in d['b']))
+          print('World bounds:',d['bounds'])
+          PY
+      - name: Build historic Daehan clock tower in Blender
+        if: steps.osm.outputs.updated == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-numpy
+          # Use distro Python libraries with distro Blender, not actions/setup-python's runtime.
+          env -u PYTHONHOME -u PYTHONPATH -u LD_LIBRARY_PATH PATH=/usr/bin:/bin \
+            /usr/bin/blender --background --python-exit-code 1 \
+            --python-expr "import numpy" --python tools/blender/yeongeon_landmarks.py
+          test -s models/yeongeon/daehan-clocktower.glb
+      - name: Verify lazy Yeongeon region in Chromium
+        if: steps.osm.outputs.updated == 'true'
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+          node tests/run.js tests/yeongeon-regiontest.js /tmp/yeongeon-smoke
+      - uses: actions/upload-artifact@v4
+        if: steps.osm.outputs.updated == 'true'
+        with:
+          name: yeongeon-campus-map
+          path: |
+            campus-yeongeon.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Publish generated campus data
+        if: steps.osm.outputs.updated == 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add campus-yeongeon.json models/yeongeon/daehan-clocktower.glb
+          if ! git diff --cached --quiet; then
+            git commit -m 'Import Yeongeon campus OSM and elevation data'
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi

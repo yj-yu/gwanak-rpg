@@ -1288,7 +1288,7 @@ export class World {
   hit(conn, me, m, send) {
     const ch = conn.st.ch, b = this.bosses.get(ch); if (!b || b.id !== m.id || b.hp <= 0) return;
     // 피해는 서버가 정한다(m.d 무시): 캐릭터당(탭 여러 개 합산) 450ms에 한 번, 보스 60m 안, Lv은 30까지만.
-    // 한 사람 몫 상한은 최근 30초 안에 실제로 때린 사람 수로 나눈다(1명이면 전부, 2명 50%, 3명 34%, 4명 이상 25%).
+    // 한 사람의 정상 피해 몫은 최근 30초 안에 공격한 사람 수로 나눈다(1명이면 전부, 2명 50%, 3명 34%, 4명 이상 25%).
     // 예전엔 채널 접속자가 2명 이상이면 무조건 25%여서, 때리는 사람이 4명 미만이면 보스가 끝까지 안 죽었다(건의 2026-11-29).
     const tt = now(); b.lastHit = b.lastHit || {}; b.hitN = b.hitN || {};
     if (tt - (b.lastHit[me.id] || 0) < 450) return;
@@ -1297,8 +1297,11 @@ export class World {
     const hn = b.hitN[me.id] = (b.hitN[me.id] || 0) + 1, hlv = Math.max(1, Math.min(30, me.lv | 0));
     let act = 0; for (const id in b.lastHit) if (tt - b.lastHit[id] < 30000) act++;
     const share = act <= 1 ? b.max : Math.max(40, Math.ceil(b.max / Math.min(4, act)));
-    const d = Math.min(4 + Math.floor(hlv / 3) + hash(b.id + ":" + me.id + ":" + hn) % 5, share - (b.hit[me.id] || 0));
-    if (d <= 0) return;
+    const normal = 4 + Math.floor(hlv / 3) + hash(b.id + ":" + me.id + ":" + hn) % 5;
+    const remainingShare = share - (b.hit[me.id] || 0);
+    // 몫을 다 채워도 다른 참여자를 기다리며 체력이 멈추지 않도록 25% 피해는 허용한다.
+    // 막타는 남은 체력만 기록해 순위 및 보상 기여량이 실제 피해와 일치하게 한다.
+    const d = Math.min(b.hp, remainingShare > 0 ? Math.min(normal, remainingShare) : Math.max(1, Math.floor(normal / 4)));
     b.hp = Math.max(0, b.hp - d); b.hit[me.id] = (b.hit[me.id] || 0) + d;
     if (b.hp <= 0) {
       const rank = Object.entries(b.hit).sort((p, q) => q[1] - p[1]).map(([id, dmg]) => ({ id, name: (this.chars.get(id) || {}).name || "?", dmg }));

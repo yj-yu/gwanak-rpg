@@ -63,13 +63,14 @@ const RPGX={_ids:{J:{wallet}},_story:{giveTitle:t=>titles.push(t)}};
 const Skills={addBuff:(src,b,dur,lv,i,n)=>buffs.push({src,b,dur,lv,i,n})};
 const JobQuests={jxAdd:(r,n)=>jxAdds.push({r,n})};
 let activeKeyFn=null,pendingTimers=[];
+let savedJob=null;
 const PlayKit={
   L:(ko,en,...a)=>{let i=0;return ko.replace(/\{[s#]\}/g,()=>String(a[i++]));},
   E:s=>String(s),T:(f,d)=>{try{const v=f();return v===undefined?d:v;}catch(_){return d;}},
   G:()=>G,R:()=>R,X:()=>RPGX,day:()=>1,
   snd:()=>{},toast:m=>toasts.push(m),
   card:(t,s,h)=>G.cardOpen(t,s,h),act:(l,f,p)=>G.act(l,f,p),
-  store:(_,f)=>({S:f(),save(){}}),
+  store:(_,f)=>({S:f(),save(){savedJob=JSON.parse(JSON.stringify(this.S));}}),
   cap:()=>{},grant:(_,__,o)=>({xp:o.xp||0,money:o.money||0,rep:o.rep||0}),gotTxt:r=>`+${r.money}원, +${r.xp} XP`,
   entry:(id,o)=>entries.push({id,o}),
   keys:fn=>{activeKeyFn=fn;return ()=>{activeKeyFn=null;};},
@@ -197,5 +198,11 @@ ok("숙련 승급 시 기숙사 승급 기념품(DormRoom.give) 자동 지급",d
 const pki=JD.peakInfo("student");
 ok("Peak 1~3차 전직 연동(peakInfo 단계 및 전직 트랙 로드맵)",pki.stage===2&&pki.name==="수석 장학생"&&pki.tracks.length===1,pki);
 
+const beforeExternal=JD.S().pts;
+const added=JD.addMasteryPoints?.(1);
+ok("외부 직업 보상 지급 및 즉시 저장",added===true&&JD.S().pts===beforeExternal+1&&savedJob.pts===JD.S().pts);
+const beforeInvalid=JD.S().pts;
+const invalid=[0,-1,1.5,NaN,Infinity,"2",Number.MAX_SAFE_INTEGER].map(n=>JD.addMasteryPoints?.(n));
+ok("유효하지 않은 외부 보상 거부",invalid.every(v=>v===false)&&JD.S().pts===beforeInvalid&&savedJob.pts===beforeInvalid);
 console.log(fail?`\n${fail} FAIL`:"\nALL OK");
 process.exit(fail?1:0);

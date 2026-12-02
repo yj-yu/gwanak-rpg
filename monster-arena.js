@@ -117,6 +117,15 @@ const BOSSES=[
   }
 ];
 API.BOSSES=BOSSES;
+// A fictional, optional PvE trainer: separate from the six rewarded trials.
+const PRACTICE={
+  id:"practice_coach",i:"🧑‍🏫",col:"#38bdf8",
+  n:L("아레나 훈련 조교","Arena Training Coach"),
+  hp:72,atk:[8,12],weak:"CHA",res:"INT",
+  intro:L("연습 대련이에요! 약점 공격, 방어, 필살기 순서를 익혀 보세요.","A friendly practice duel! Try weaknesses, guards and your ultimate."),
+  moves:[L("가벼운 연습 공격!","Light practice strike!"),L("자세를 점검하는 연습 공격!","A stance-check strike!")],
+  chargeName:L("예고된 연습 강타","Telegraphed training strike")
+};
 
 const STAT_META={
   STA:{i:"💪",n:L("근성 돌파","Grit Strike"),short:"STA",col:"#34d399"},
@@ -310,11 +319,12 @@ function css(){
 }
 
 /* ───────── 턴제 보스 배틀 엔진 ───────── */
-let offKeys=null;
+let offKeys=null,activeRender=0;
 function stopKeys(){if(offKeys){offKeys();offKeys=null;}}
 
 function startBattle(bossId,backFn){
-  const b=BOSSES.find(x=>x.id===bossId)||BOSSES[0];
+  const practice=bossId===PRACTICE.id;
+  const b=practice?PRACTICE:BOSSES.find(x=>x.id===bossId)||BOSSES[0];
   css();stopKeys();
   const jobPerk=getActiveJobPerk();
   const clubAid=getBestClubSkill();
@@ -354,7 +364,30 @@ function startBattle(bossId,backFn){
   }
 
   function finish(win){
+    if(bt.done)return;
     bt.done=true;stopKeys();
+    const resultId=++activeRender;
+    const resultAction=fn=>()=>{
+      if(resultId===activeRender&&!$("card")?.hidden&&
+        document.querySelector("#cbody [data-ma-result]")?.dataset.maResult===String(resultId)){
+        // Every result action leaves this view. Invalidate before invoking it,
+        // including Close, which may leave the old DOM mounted while hidden.
+        ++activeRender;
+        fn();
+      }
+    };
+    if(practice){
+      K.snd(win?"good":"click");
+      K.card(
+        win?L("🧑‍🏫 연습 대련 성공!","🧑‍🏫 Practice Duel Complete!"):L("🧑‍🏫 연습 대련 종료","🧑‍🏫 Practice Duel Ended"),
+        L("{#}턴 연습 | 보상 및 전적 변화 없음","{#} practice turns | No rewards or record changes",bt.turn),
+        `<div class="ma-box" data-ma-result="${resultId}"><p>${E(L("강공격 예고에는 방어, 약점에는 맞는 기술, 집중 100%에는 필살기!","Guard telegraphed attacks, exploit weaknesses, and use your ultimate at 100% focus!"))}</p><p class="note">${E(L("연습 대련은 몬스터 시련 정복이나 아이템을 소비하지 않습니다.","Practice does not count toward trial clears or consume items."))}</p></div>`
+      );
+      K.act("🔄 "+L("다시 연습","Practice Again"),resultAction(()=>startBattle(PRACTICE.id,backFn)),true);
+      K.act("🏟️ "+L("아레나 로비","Arena Lobby"),resultAction(()=>openHub(backFn)));
+      K.act(L("닫기","Close"),resultAction(()=>K.G().closeCard()));
+      return;
+    }
     const st=S(),d=K.day();
     const isFirst=!st.cleared[b.id];
     const isDaily=dailyBoss().id===b.id&&st.dailyDay!==d;
@@ -372,8 +405,8 @@ function startBattle(bossId,backFn){
 
       let extra=[];
       const clearedN=BOSSES.filter(x=>st.cleared[x.id]).length;
-      if(isFirst&&clearedN<=3&&window.JobDepth&&JobDepth.S){
-        try{JobDepth.S().pts=(JobDepth.S().pts||0)+1;extra.push(L("직업 특성 +1pt","Job Perk +1pt"));}catch(_){}
+      if(isFirst&&clearedN<=3&&T(()=>window.JobDepth&&JobDepth.addMasteryPoints(1),false)){
+        extra.push(L("직업 특성 +1pt","Job Perk +1pt"));
       }
       if(isFirst&&clearedN===3&&window.DormRoom&&DormRoom.give&&!DormRoom.has("k_cheer")){
         T(()=>DormRoom.give("k_cheer",tr(L("아레나 3보스 돌파","3 Arena Bosses Cleared"))));
@@ -391,15 +424,15 @@ function startBattle(bossId,backFn){
       K.card(
         `🏆 ${tr(b.n)} — ${L("시련 돌파!","Trial Cleared!")}`,
         L("{#}턴 승리 | 총 {#}승 | 정복 {#}/6","Won in {#} turns | Total {#} wins | Cleared {#}/6",bt.turn,st.wins,clearedN),
-        `<div class="ma-box" style="border-color:#52c788">
+        `<div class="ma-box" data-ma-result="${resultId}" style="border-color:#52c788">
           <p style="margin:0 0 8px;line-height:1.55">${E(tr(b.winNote))}</p>
           <p class="note" style="margin:0">🎁 ${E(K.gotTxt(got))}${isFirst?` | 🌟 ${E(L("최초 돌파 1.5배!","First-Clear 1.5x!"))}`:""}${isDaily?` | 📅 ${E(L("오늘의 시련 보너스!","Daily Trial Bonus!"))}`:""}</p>
           ${extra.length?`<p style="margin:6px 0 0;color:#ffd166;font-weight:700">✨ ${E(extra.map(tr).join(" | "))}</p>`:""}
         </div>`
       );
-      K.act("⚔️ "+L("다시 도전","Rematch"),()=>startBattle(b.id,backFn),true);
-      K.act("🏟️ "+L("아레나 로비","Arena Lobby"),()=>openHub(backFn));
-      K.act(L("닫기","Close"),()=>K.G().closeCard());
+      K.act("⚔️ "+L("다시 도전","Rematch"),resultAction(()=>startBattle(b.id,backFn)),true);
+      K.act("🏟️ "+L("아레나 로비","Arena Lobby"),resultAction(()=>openHub(backFn)));
+      K.act(L("닫기","Close"),resultAction(()=>K.G().closeCard()));
     }else{
       st.losses=(st.losses||0)+1;ST.save();
       const got=K.grant("monsterarena","try_"+b.id+"_"+st.losses,{xp:18,money:1000,why:L("아레나 수련 참가","Arena Practice")});
@@ -407,14 +440,14 @@ function startBattle(bossId,backFn){
       K.card(
         `💪 ${tr(b.n)} — ${L("아쉬운 후퇴!","Tactical Retreat!")}`,
         L("{#}턴 분전 | 약점을 노려 재도전해 보세요","Fought {#} turns | Exploit weaknesses next time!",bt.turn),
-        `<div class="ma-box">
+        `<div class="ma-box" data-ma-result="${resultId}">
           <p style="margin:0 0 6px">${E(L("보스의 강공격 예고 턴에 '🛡️ 호흡 가다듬기'를 쓰면 피해를 70% 줄이고 필살기 게이지를 크게 채울 수 있어요!","Use '🛡️ Steady Guard' on charged-attack turns to cut damage by 70% and surge your Ultimate gauge!"))}</p>
           <p class="note" style="margin:0">🎁 ${E(L("수련 격려 보상","Practice Reward"))}: ${E(K.gotTxt(got))}</p>
         </div>`
       );
-      K.act("🔄 "+L("즉시 재도전","Retry Now"),()=>startBattle(b.id,backFn),true);
-      K.act("🏟️ "+L("아레나 로비","Arena Lobby"),()=>openHub(backFn));
-      K.act(L("닫기","Close"),()=>K.G().closeCard());
+      K.act("🔄 "+L("즉시 재도전","Retry Now"),resultAction(()=>startBattle(b.id,backFn)),true);
+      K.act("🏟️ "+L("아레나 로비","Arena Lobby"),resultAction(()=>openHub(backFn)));
+      K.act(L("닫기","Close"),resultAction(()=>K.G().closeCard()));
     }
   }
 
@@ -495,6 +528,7 @@ function startBattle(bossId,backFn){
       bt.log=`🎪 ${clubAid.sk.i} ${tr(L("{s} 동아리 협공! '{s}' -> -{#} HP, 체력 +16","{s} Club Assist! '{s}' -> -{#} HP, +16 HP",tr(clubAid.name),tr(clubAid.sk.n),dmg))}`;
       K.snd("badge");
     }else if(kind==="tea"){
+      if(practice)return;
       const GB=window.GwanakBrew;
       if(!GB||!GB.drinkThermos||!(GB.S().thermos||[]).length)return;
       if(GB.drinkThermos(0)){
@@ -504,18 +538,21 @@ function startBattle(bossId,backFn){
         render();
       }
       return;
-    }
+    }else return;
     bossTurn(guarded);
   }
 
   function render(){
+    const renderId=++activeRender;
+    const isCurrentView=()=>renderId===activeRender&&!bt.done&&!$("card")?.hidden&&
+      document.querySelector("#cbody [data-ma-battle]")?.dataset.maBattle===String(renderId);
     const bpct=Math.round(bt.bhp/bt.bmax*100);
     const ppct=Math.round(bt.php/bt.pmax*100);
     const warn=bossCharging();
     const wk=STAT_META[b.weak],rs=STAT_META[b.res];
     const ultReady=bt.focus>=100;
     const adv=getPeakAdv();
-    const teaN=T(()=>window.GwanakBrew&&GwanakBrew.S().thermos.length,0)||0;
+    const teaN=practice?0:T(()=>window.GwanakBrew&&GwanakBrew.S().thermos.length,0)||0;
 
     const tags=[
       adv.stage?`🏔️ ${E(L("{#}차 {s}","Tier {#} {s}",adv.stage,adv.name))}`:"",
@@ -526,8 +563,8 @@ function startBattle(bossId,backFn){
 
     K.card(
       `🏟️ ${tr(b.n)} (${L("턴 {#}","Turn {#}",bt.turn)})`,
-      `⚡ ${L("약점","Weak")}: ${wk.short} | 🛡️ ${L("저항","Res")}: ${rs.short}`,
-      `<div class="ma-box" style="border-color:${b.col}">
+      `${practice?L("연습 대련 (보상 없음) | ","Practice (no rewards) | "):""}⚡ ${L("약점","Weak")}: ${wk.short} | 🛡️ ${L("저항","Res")}: ${rs.short}`,
+      `<div class="ma-box" data-ma-battle="${renderId}" style="border-color:${b.col}">
         <div class="ma-hd"><b>${b.i} ${E(tr(b.n))}</b><span class="ma-tag">HP ${bt.bhp}/${bt.bmax}</span></div>
         <div class="ma-bar"><i style="width:${bpct}%;background:${b.col}"></i></div>
         <div class="ma-intent ${warn?"warn":""}">${warn?`🔥 ${E(L("강공격 예고! '{s}' -> 🛡️ 호흡 가다듬기 추천!","HEAVY ATTACK INCOMING! '{s}' -> Guard recommended!",tr(b.chargeName)))}`:`⚔️ ${E(L("보스 다음 행동: 일반 캠퍼스 압박 공격","Boss Intent: Standard campus pressure attack"))}`}</div>
@@ -551,14 +588,16 @@ function startBattle(bossId,backFn){
       </div>`
     );
 
-    document.querySelectorAll("#cbody [data-mv]").forEach(btn=>btn.onclick=()=>actMove(btn.dataset.mv));
-    K.act(L("아레나로 후퇴","Retreat to Arena"),()=>{stopKeys();openHub(backFn);});
+    document.querySelectorAll("#cbody [data-mv]").forEach(btn=>btn.onclick=()=>{if(isCurrentView())actMove(btn.dataset.mv);});
+    K.act(L("아레나로 후퇴","Retreat to Arena"),()=>{if(isCurrentView()){stopKeys();openHub(backFn);}});
 
     stopKeys();
     offKeys=K.keys(e=>{
-      if(bt.done)return false;
+      if(!isCurrentView()){if(renderId===activeRender)stopKeys();return false;}
+      if(e.isComposing||e.target?.closest?.("input, textarea, select, [contenteditable]")||e.ctrlKey||e.metaKey||e.altKey)return false;
       const map={"1":"STA","2":"INT","3":"CHA","4":"LUK","5":"guard","6":"ult"};
       if(map[e.key]){
+        if(e.repeat)return true;
         if(map[e.key]==="ult"&&bt.focus<100)return true;
         actMove(map[e.key]);
         return true;
@@ -574,12 +613,16 @@ API.startBattle=startBattle;
 /* ───────── 아레나 허브 & 파트너 선택 창 ───────── */
 function openHub(backFn,tab){
   css();stopKeys();
+  const hubId=++activeRender;
+  const isCurrentHub=()=>hubId===activeRender&&!$("card")?.hidden&&
+    document.querySelector("#cbody [data-ma-hub]")?.dataset.maHub===String(hubId);
+  const hubAction=fn=>()=>{if(isCurrentHub())fn();};
   tab=tab||"bosses";
   const st=S(),gs=getStats(),daily=gs.daily;
   const jobPerk=getActiveJobPerk(),clubAid=getBestClubSkill(),partner=gs.partner,adv=getPeakAdv();
   const teaN=T(()=>window.GwanakBrew&&GwanakBrew.S().thermos.length,0)||0;
 
-  let body=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+  let body=`<div data-ma-hub="${hubId}" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
     <button type="button" class="${tab==="bosses"?"pri":""}" data-tab="bosses">🏟️ ${E(L("6대 시련 보스 ({#}/6)","6 Trial Bosses ({#}/6)",gs.cleared))}</button>
     <button type="button" class="${tab==="partner"?"pri":""}" data-tab="partner">⭐ ${E(L("파트너 몬스터 응원","Partner Monster Cheer"))}</button>
   </div>`;
@@ -596,6 +639,7 @@ function openHub(backFn,tab){
       </small>
     </div>`;
 
+    body+=`<div class="ma-box"><b>🧑‍🏫 ${E(L("훈련 조교와 연습 대련","Practice Duel with the Coach"))}</b><p class="note">${E(L("가상 NPC와 안전하게 전투를 익혀 보세요. 보상, 전적, 아이템 소모는 없습니다.","Learn combat with a fictional NPC. No rewards, record changes or item consumption."))}</p><button type="button" data-boss="${PRACTICE.id}">${E(L("연습 시작","Start Practice"))}</button></div>`;
     body+=`<div class="ma-grid">${BOSSES.map(b=>{
       const clr=!!(st.cleared&&st.cleared[b.id]);
       const isD=daily.id===b.id;
@@ -635,15 +679,15 @@ function openHub(backFn,tab){
     body
   );
 
-  document.querySelectorAll("#cbody [data-tab]").forEach(b=>b.onclick=()=>openHub(backFn,b.dataset.tab));
-  document.querySelectorAll("#cbody [data-boss]").forEach(b=>b.onclick=()=>startBattle(b.dataset.boss,backFn));
-  document.querySelectorAll("#cbody [data-pick]").forEach(b=>b.onclick=()=>{if(setPartner(b.dataset.pick))openHub(backFn,"partner");});
-  const bf=$("maBuff");if(bf)bf.onclick=()=>activatePartnerBuff();
+  document.querySelectorAll("#cbody [data-tab]").forEach(b=>b.onclick=hubAction(()=>openHub(backFn,b.dataset.tab)));
+  document.querySelectorAll("#cbody [data-boss]").forEach(b=>b.onclick=hubAction(()=>startBattle(b.dataset.boss,backFn)));
+  document.querySelectorAll("#cbody [data-pick]").forEach(b=>b.onclick=hubAction(()=>{if(setPartner(b.dataset.pick))openHub(backFn,"partner");}));
+  const bf=$("maBuff");if(bf)bf.onclick=hubAction(()=>activatePartnerBuff());
 
-  K.act("⚔️ "+L("오늘의 시련 바로 도전 ({s})","Fight Daily Trial ({s})",tr(daily.n)),()=>startBattle(daily.id,backFn),true);
-  if(window.Wild&&Wild.openDex)K.act("🌿 "+L("몬스터 도감","Monster Codex"),()=>{K.G().closeCard();Wild.openDex();});
-  if(window.JobDepth&&JobDepth.openHub)K.act("💼 "+L("직업 특성 세팅","Job Perks"),()=>JobDepth.openHub());
-  K.act(L("닫기","Close"),()=>{if(typeof backFn==="function")backFn();else K.G().closeCard();});
+  K.act("⚔️ "+L("오늘의 시련 바로 도전 ({s})","Fight Daily Trial ({s})",tr(daily.n)),hubAction(()=>startBattle(daily.id,backFn)),true);
+  if(window.Wild&&Wild.openDex)K.act("🌿 "+L("몬스터 도감","Monster Codex"),hubAction(()=>{K.G().closeCard();Wild.openDex();}));
+  if(window.JobDepth&&JobDepth.openHub)K.act("💼 "+L("직업 특성 세팅","Job Perks"),hubAction(()=>JobDepth.openHub()));
+  K.act(L("닫기","Close"),hubAction(()=>{if(typeof backFn==="function")backFn();else K.G().closeCard();}));
 }
 API.openHub=openHub;
 

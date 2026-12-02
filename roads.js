@@ -617,7 +617,8 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
       if(SW[v]>0&&(ras(x,z)&1)&&!pipP(x,z,P)){sr+=gH0(x,z)+DL[v];nr++;}else if(pipP(x,z,P)){sg+=gH0(x,z);ng++;}}L=nr?sr/nr:ng?sg/ng:null;}
     if(L==null)continue;L+=(pd.raise||0);let nv=0;
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const v=j*PNX+i,x=X0+i*cwx,z=Z0+j*cwz;if(pavedCore[v]&&!pipP(x,z,P))continue;const ins=pipP(x,z,P);let f=1;if(!ins){const d=edP(x,z,P)-2;if(d>=E)continue;if(d>0){const u=d/E;f=1-u*u*(3-2*u);}}// 다각형 밖 2m 까지는 같은 높이(가장자리 칸 보간이 새지 않게)
-      const g0=gH0(x,z),cur=g0+DL[v],dd=(L-g0)*f+(cur-g0)*(1-f);DL[v]=Math.abs(dd)<0.015?0:dd;if(DL[v]){markV(i,j);nv++;}}
+      const lv=typeof pd.levelFn==="function"?pd.levelFn(x,z,L):L;
+      const g0=gH0(x,z),cur=g0+DL[v],dd=(lv-g0)*f+(cur-g0)*(1-f);DL[v]=Math.abs(dd)<0.015?0:dd;if(DL[v]){markV(i,j);nv++;}}
     pd._level=L;padSt.push({level:+L.toFixed(2),roadSamples:nr,verts:nv});}
   let ncell=0;PH=SW;// SW 를 높이 배열로 다시 쓴다(바뀐 칸 꼭짓점만 채움)
   for(let cz=0;cz<GNZ;cz++)for(let cx=0;cx<GNX;cx++){if(!PCELL[cz*GNX+cx])continue;ncell++;for(let j=cz*N;j<=cz*N+N;j++)for(let i=cx*N;i<=cx*N+N;i++){const v=j*PNX+i;PH[v]=gH0(X0+i*cwx,Z0+j*cwz)+DL[v];}}

@@ -328,7 +328,7 @@ async function loadGLBs(only){
   if(!T.GLTFLoader){await new Promise(res=>{const s=document.createElement("script");s.src="gltf-loader.js";s.onload=res;s.onerror=res;document.head.appendChild(s);});}
   if(!T.GLTFLoader)return;const ld=new T.GLTFLoader();
   const fit=(o,v)=>{const bb=new T.Box3().setFromObject(o),sz=bb.getSize(new T.Vector3());const nm=(o.userData&&o.userData.fname)||"";const hh=v.heights&&v.heights[nm];const s=hh?hh/(sz.y||1):v.scale?v.scale:v.length?v.length/(Math.max(sz.x,sz.z)||1):(v.height||sz.y)/(sz.y||1);o.scale.setScalar(s);bb.setFromObject(o);o.position.y-=bb.min.y;o.rotation.y=v.rotY||0;o.traverse(c=>{if(c.isMesh){c.castShadow=true;const ms=Array.isArray(c.material)?c.material:[c.material];for(const m of ms)if(m&&m.metalness!==undefined){m.metalness=0;m.roughness=Math.max(0.7,m.roughness||1);if(v.tintTeal&&m.color){const c=m.color;if(c.g>0.5&&c.b>0.4&&c.r<0.3)c.set(c.b>0.6?"#6f9a4f":"#5d8a45");}}}});const w=new T.Group();w.add(o);return w;};
-  const ents=Object.entries(man).filter(([key])=>!only||key===only);
+  const ents=Object.entries(man).filter(([key,v])=>(!only||key===only)&&(!v.lazy||only===key));
   // Load the model families from the asset manifest.
   await Promise.all(ents.filter(([,v])=>v.files).map(async([key,v])=>{
     const list=await Promise.all(v.files.map(async file=>{
@@ -355,7 +355,7 @@ function makePerson(kind,opt,appearanceSeed){
   const previous=seed;
   try{seed=appearanceSeed;return buildPerson(kind,opt);}finally{seed=previous;}
 }
-const API=window.ASSETS={looks:LOOKS,makePerson,buildBus,buildGate,buildCat,buildCar,buildScooter,buildShelter,props:{vendGeo,rackGeo,binGeo,benchGeo,lampGeo},ready:false,stats:{}};
+const API=window.ASSETS={looks:LOOKS,makePerson,buildBus,buildGate,buildCat,buildCar,buildScooter,buildShelter,props:{vendGeo,rackGeo,binGeo,benchGeo,lampGeo},loadModel:async key=>{await loadGLBs(key);return GLB[key]?.obj?.clone?.()||null;},ready:false,stats:{}};
 // 76동의 새 계단과 좌단은 통행 공간이다. 실외 가구는 같은 현관 왼편 마당을 사용한다.
 const renewedCafeteria=new URLSearchParams(location.search).get("zarts")!=="0";
 API.propDoor=(g,b)=>{
@@ -506,7 +506,7 @@ function attach(G){
   if(NAT){const L=route.len,s0=L*0.72;const bag={rock:[],rockS:[],bush:[],bushL:[],grass:[],fr:[],fy:[],fp:[],stump:[],log:[]};
     // 식생은 도로 마스크(roads.js Roads.blocked)를 피한다. 도로가 아직 준비 전이면 만든 뒤 Roads.whenReady 로 걸러 낸다
     const RD=window.Roads,VPAD=1.2,offRoad=(x,z)=>!(RD&&RD.ready&&RD.blocked(x,z,VPAD));
-    for(let s=s0;s<L;s+=3.2){const p=route.at(s);for(const side of [-1,1]){const off=side*(8+rng()*12),x=p.x-p.dz*off,z=p.z+p.dx*off;if(!free(x,z)||!offRoad(x,z))continue;const y=G.hAt(x,z),r=rng()*6.28,k=rng();
+    for(let s=s0;s<L;s+=3.2){const p=route.at(s);for(const side of [-1,1]){const off=side*(8+rng()*12),x=p.x-p.dz*off,z=p.z+p.dx*off;if(!free(x,z)||!offRoad(x,z))continue;if(x>=-252&&x<=-201&&z>=-530&&z<=-406)continue;const y=G.hAt(x,z),r=rng()*6.28,k=rng();
       const pt=[x,y,z,r,0.8+rng()*0.6];
       if(k<0.12)bag.rock.push([x,y-0.2,z,r,1.5+rng()*1.5]);else if(k<0.25)bag.rockS.push([x,y,z,r,1.5+rng()]);else if(k<0.42)bag.bush.push([x,y,z,r,1.4+rng()]);else if(k<0.5)bag.bushL.push([x,y,z,r,1.3+rng()*0.6]);
       else if(k<0.68)bag.grass.push([x,y,z,r,1.6]);else if(k<0.76)bag.fr.push(pt);else if(k<0.84)bag.fy.push(pt);else if(k<0.92)bag.fp.push(pt);else if(k<0.96)bag.stump.push([x,y,z,r,1.4]);else bag.log.push([x,y,z,r,1.4]);}}

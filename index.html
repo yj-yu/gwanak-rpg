@@ -391,15 +391,16 @@ function campusHeight(x,z,heights=HV,triangles=false){const u=clamp((x-X0)/(X1-X
   return a*(1-fu)*(1-fv)+d*fu*(1-fv)+b*(1-fu)*fv+e*fu*fv-BASE;}
 window.ZoneEng?.gradeEngineerHouse?.(D,campusHeight(12,1483.9)+BASE);
 const onCampus=(x,z)=>x>=X0&&x<=X1&&z>=Z0&&z<=Z1;
-function hAt(x,z){const basin=falls?.heightAt?.(x,z);if(basin!=null)return basin;return !onCampus(x,z)&&MountainTerrain.contains(x,z)?MountainTerrain.heightAt(x,z):campusHeight(x,z);}
-function walkable(x,z){return onCampus(x,z)||MountainTerrain.contains(x,z);}
+function hAt(x,z){if(window.Yeongeon?.active&&window.Yeongeon.contains(x,z))return window.Yeongeon.heightAt(x,z);const basin=falls?.heightAt?.(x,z);if(basin!=null)return basin;return !onCampus(x,z)&&MountainTerrain.contains(x,z)?MountainTerrain.heightAt(x,z):campusHeight(x,z);}
+function walkable(x,z){return onCampus(x,z)||MountainTerrain.contains(x,z)||(window.Yeongeon?.active&&window.Yeongeon.contains(x,z));}
 function standingHeight(x,z){
+  if(window.Yeongeon?.active&&window.Yeongeon.contains(x,z))return window.Yeongeon.heightAt(x,z);
   if(window.Roads?.surfaceH)return Roads.surfaceH(x,z);
   const water=falls?.walkHeight?.(x,z);if(water!=null)return water;
   if(x>7&&x<16&&z>1469&&z<1494)return window.ZoneEng?.entry310Floor?.(x,z)??hAt(x,z);
   return hAt(x,z);
 }
-const inBounds=p=>p[0]>X0&&p[0]<X1&&p[1]>Z0&&p[1]<Z1;
+const inBounds=p=>(p[0]>X0&&p[0]<X1&&p[1]>Z0&&p[1]<Z1)||(window.Yeongeon?.active&&window.Yeongeon.contains(p[0],p[1]));
 
 /* ───────── 바닥 텍스처: 고도 음영 + OSM 면 + 길 ───────── */
 const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
@@ -668,7 +669,7 @@ function freshmanTT(college){const own=c=>c.college===college&&isUG(c)&&c.year<=
 function pip(x,z,pts){let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const xi=pts[i][0],zi=pts[i][1],xj=pts[j][0],zj=pts[j][1];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))ins=!ins;}return ins;}
 const GRID=40,bgrid=new Map();const gkey=(x,z)=>Math.floor(x/GRID)+","+Math.floor(z/GRID);
 for(const b of B){for(let gx=Math.floor(b.bb[0]/GRID);gx<=Math.floor(b.bb[2]/GRID);gx++)for(let gz=Math.floor(b.bb[1]/GRID);gz<=Math.floor(b.bb[3]/GRID);gz++){const k=gx+","+gz;if(!bgrid.has(k))bgrid.set(k,[]);bgrid.get(k).push(b);}}
-function buildingAt(x,z,pad=0){const annex=window.ZoneHumSoc?.lawCourtAt?.(x,z);if(annex)return annex;const l=bgrid.get(gkey(x,z));if(!l)return null;for(const b of l){if(b.collapsed)continue;if(x<b.bb[0]-pad||x>b.bb[2]+pad||z<b.bb[1]-pad||z>b.bb[3]+pad)continue;if(pip(x,z,b.p)&&!b.walkThrough?.(x,z,pad))return b;}return null;}
+function buildingAt(x,z,pad=0){const external=window.Yeongeon?.buildingAt?.(x,z,pad);if(external)return external;const annex=window.ZoneHumSoc?.lawCourtAt?.(x,z);if(annex)return annex;const l=bgrid.get(gkey(x,z));if(!l)return null;for(const b of l){if(b.collapsed)continue;if(x<b.bb[0]-pad||x>b.bb[2]+pad||z<b.bb[1]-pad||z>b.bb[3]+pad)continue;if(pip(x,z,b.p)&&!b.walkThrough?.(x,z,pad))return b;}return null;}
 
 let TREES=null;
 /* 나무: OSM 숲, 공원 면 + 관악산 사면, 건물과 길은 피함 */
@@ -931,7 +932,7 @@ for(const L of BUS_LINES)for(let v=0;v<L.n;v++){
   buses.push({line:L,v,off:v*L.h-L.D,delay:0,sPrev:null,x:0,z:0,mesh:m,wait:0,stop:null,next:null,extra:false,holding:false,holdKey:null,holdUsed:0,holdReq:0,_w:0,label:null,labelTxt:""});}
 // 정류장 표지
 const stopM=new THREE.MeshLambertMaterial({color:"#f0b33a"});
-for(const s of STOPS){const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,3,6),stopM);pole.position.set(s.c[0],hAt(...s.c)+1.5,s.c[1]);scene.add(pole);const l=makeLabel("셔틀 "+s.name);l.scale.multiplyScalar(0.7);l.position.set(s.c[0],hAt(...s.c)+4.2,s.c[1]);scene.add(l);s.label=l;s.pole=pole;}
+for(const s of STOPS){const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,3,6),stopM);pole.position.set(s.c[0],hAt(...s.c)+1.5,s.c[1]);scene.add(pole);const l=makeLabel("셔틀 "+s.name);l.scale.multiplyScalar(0.48);l.position.set(s.c[0],hAt(...s.c)+3.5,s.c[1]);scene.add(l);s.label=l;s.pole=pole;}
 const BUS_CATCH=0.3; // 늦으면 이만큼 빨리 달려 따라잡는다
 // A passenger or driver rides one continuous trip while the rest of the fleet follows the timetable.
 const playerBus=b=>P.riding===b||(b===buses[0]&&window.__rpg?.role==="driver");
@@ -1015,7 +1016,7 @@ function seedRumor(){const f=pick(FOODS);const r={id:rid++,food:f,text:`오늘 �
 const activeRumor=()=>{for(let i=rumors.length-1;i>=0;i--)if(rumors[i].day===dayIdx())return rumors[i];return null;};
 
 /* ───────── 플레이어 ───────── */
-const P={x:GATE[0]+14,z:GATE[1]-10,yaw:0,st:100,gpa:3.0,rep:0,pay:20000,inside:null,riding:null,mt:null,walkFlag:true,dexB:new Set(),dexF:new Set(),dexC:new Set(),badges:new Set(),rum:new Set(),quests:[],classes:[],ateMeal:{},outPos:null};
+const P={x:-219.0,z:-438.0,yaw:0,st:100,gpa:3.0,rep:0,pay:20000,inside:null,riding:null,mt:null,walkFlag:true,dexB:new Set(),dexF:new Set(),dexC:new Set(),badges:new Set(),rum:new Set(),quests:[],classes:[],ateMeal:{},outPos:null};
 P.obj=person("#ffffff");P.obj.children[0].material=new THREE.MeshLambertMaterial({color:"#e9776b"});scene.add(P.obj);
 const meTag=makeLabel("나");meTag.scale.multiplyScalar(0.4);meTag.position.y=3.0;P.obj.add(meTag);window.Labels&&Labels.register("me",meTag);
 function newDayClassesRandom(){const a=pick(LECTS);let b=pick(LECTS);while(b===a)b=pick(LECTS);const subj=["일반화학","공학수학","대학글쓰기","경제원론","미술의 이해","물리학","경영학원론","철학개론","통계학","한국사"];
@@ -1142,7 +1143,7 @@ function nearestTalkable(r){let best=null,bd=r;for(const n of npcs)if(n.vis){con
 function nearStop(){let best=null,bd=24;for(const s of STOPS){const d=Math.hypot(P.x-s.c[0],P.z-s.c[1]);if(d<bd){bd=d;best=s;}}return best;}
 function boardableBus(){return buses.find(b=>!b.taken&&b.wait>0&&Math.hypot(b.x-P.x,b.z-P.z)<30);}
 function segDist(px,pz,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz||1;const t=clamp(((px-a[0])*dx+(pz-a[1])*dz)/L,0,1);return Math.hypot(px-a[0]-dx*t,pz-a[1]-dz*t);}
-function nearbyBuilding(r){let best=null,bd=r;const gx=Math.floor(P.x/GRID),gz=Math.floor(P.z/GRID),seen=new Set();
+function nearbyBuilding(r){const external=window.Yeongeon?.nearbyBuilding?.(P.x,P.z,r);if(external)return external;let best=null,bd=r;const gx=Math.floor(P.x/GRID),gz=Math.floor(P.z/GRID),seen=new Set();
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=bgrid.get((gx+i)+","+(gz+j));if(!l)continue;for(const b of l){if(seen.has(b)||b.collapsed)continue;seen.add(b);
     if(P.x<b.bb[0]-r||P.x>b.bb[2]+r||P.z<b.bb[1]-r||P.z>b.bb[3]+r)continue;let d=1e9;for(let k=0,m=b.p.length-1;k<b.p.length;m=k++)d=Math.min(d,segDist(P.x,P.z,b.p[m],b.p[k]));if(d<bd){bd=d;best=b;}}}
   return entranceBuilding(best);}
@@ -1151,8 +1152,51 @@ function chooseDest(b){const L=b.line,here=b.stop;cardOpen("셔틀 탑승",L.nam
   const s=busS(b),tau=((s%L.T)+L.T)%L.T,N=L.stops.length,i0=b.atIdx>=0?b.atIdx+1:b.next,seen=new Set([here]);
   for(let k=0;k<N;k++){const j=(i0+k)%N,st=L.stops[j];if(seen.has(st))continue;seen.add(st);let d=L.arr[j]-tau;if(d<=1e-6)d+=L.T;const m=busDt(b,d);
     act(st.name+" (약 "+Math.max(1,Math.round(m))+"분)",()=>{P.busDest=st;$("card").hidden=true;toast(st.name+"에서 내려요");},st===STOPS[STOPS.length-1]||st===STOPS[0]);}}
+// Experimental inter-campus travel: no regional code, assets or requests before boarding.
+let interCampusAttempt=null, interCampusModule=null, interCampusFailures=0;
+function interCampusInteract(){
+  if(window.Yeongeon?.active)return window.Yeongeon.interact();
+  if(new URLSearchParams(location.search).get("yeongeon")!=="1")return false;
+  const G=window.__g;if(!G)return false;
+  const stop=G.STOPS?.find(s=>s.id==="gate"),p=stop?.c||G.GATE;
+  const near=()=>!P.inside&&!P.riding&&!SM.on&&!P.contactActive&&!window.Vehicles?.riding?.()&&!window.Taxi?.riding?.()&&p&&Math.hypot(P.x-p[0]-5,P.z-p[1]-7)<10;
+  if(!near())return false;
+  if(interCampusAttempt||window.Yeongeon?.loading){G.toast("연건캠퍼스를 준비하고 있어요.");return true;}
+  G.cardOpen("캠퍼스 셔틀 정류장","목적지 선택","<p>탑승을 선택하면 별도 캠퍼스를 불러옵니다.</p>");
+  G.act("연건캠퍼스행",async()=>{
+    if(!near()||interCampusAttempt||window.Yeongeon?.loading)return;
+    if(interCampusFailures>=3){G.toast("지역 모듈을 불러올 수 없어요. 새로고침 후 다시 시도해 주세요.");return;}
+    const departure={point:[P.x,P.z],yaw:P.yaw},attempt={};
+    interCampusAttempt=attempt;
+    G.cardOpen("연건캠퍼스행","지역 준비",'<progress style="width:100%"></progress><p id="region-module-status" aria-live="polite">지역 모듈 다운로드 중</p>');
+    const card=document.getElementById("card"),status=document.getElementById("region-module-status");
+    const cancel=(close)=>{if(interCampusAttempt!==attempt)return;interCampusAttempt=null;watcher.disconnect();if(close&&status.isConnected)G.closeCard();};
+    const watcher=new MutationObserver(()=>{if(card.hidden||!status.isConnected)cancel(false);});
+    watcher.observe(card,{attributes:true,attributeFilter:["hidden"],childList:true,subtree:true});
+    G.act("이동 취소",()=>cancel(true),false,"region-module-cancel");
+    try{
+      if(!interCampusModule){
+        const url="./yeongeon.js"+(interCampusFailures?"?retry="+interCampusFailures:"");
+        interCampusModule=import(url).catch(error=>{interCampusFailures++;interCampusModule=null;throw error;});
+      }
+      await interCampusModule;
+      // import() itself cannot be aborted; a cancelled attempt must never start
+      // map loading or create the regional world when its download finishes.
+      if(interCampusAttempt!==attempt)return;
+      if(!near()||card.hidden||!status.isConnected){cancel(false);return;}
+      if(typeof window.Yeongeon?.enter!=="function")throw Error("Region module unavailable");
+      cancel(true);
+      await window.Yeongeon.enter(departure);
+    }catch(error){
+      if(interCampusAttempt===attempt){cancel(true);G.toast("연건 모듈 로딩에 실패했어요. 관악에서 다시 시도해 주세요.");}
+      console.warn("[RegionTravel] module load failed",error);
+    }
+  },true,"yeongeon-board");
+  G.act("닫기",G.closeCard);return true;
+}
 function interact(){
   if(SM.on||P.contactActive)return;
+  if(interCampusInteract())return;
   if(!$("card").hidden&&!P.inside){closeCard();return;}
   if(P.inside){exitBuilding();return;}
   if(P.riding){const b=P.riding;if(b.wait>0&&b.stop){alight(b,b.stop.name+" 하차",b.stop);}else{P.busDest="next";toast("다음 정류장에서 내려요");}return;}
@@ -1654,6 +1698,7 @@ if(HK("init",window.__g)!==true)welcome();
 <script src="sign-lettering.js"></script>
 <script src="facade-instances.js"></script>
 <script src="buildings.js"></script><!-- 건물 그래픽: 층 맞춘 외벽 UV, 파라펫, 출입구, 옥상 설비, 랜드마크 외관, 창 반사, ?bld=0 끄기 (buildings.js) -->
+<!-- Optional inter-campus module: dynamically imported only by explicit boarding. -->
 <script src="ui.js"></script>
 <script src="config.js"></script><!-- 공개 배포 때 서버 주소 (config.js) -->
 <script src="net.js"></script><!-- 관악 상주 월드: 멀티플레이, 서버 저장, 부재중 캐릭터 (net.js, server/) -->

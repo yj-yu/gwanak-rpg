@@ -1,65 +1,72 @@
 {
- "nature": {
-  "dir": "kenney/nature/",
-  "files": [
-   "rock_largeA.json",
-   "rock_smallA.json",
-   "plant_bushDetailed.json",
-   "plant_bushLarge.json",
-   "grass_large.json",
-   "flower_redA.json",
-   "flower_yellowA.json",
-   "flower_purpleA.json",
-   "stump_round.json",
-   "log.json",
-   "sign.json"
-  ],
-  "scale": 1,
-  "source": "Kenney Nature Kit 2.1, CC0",
-  "heights": {
-   "rock_largeA": 0.9,
-   "rock_smallA": 0.35,
-   "plant_bushDetailed": 0.9,
-   "plant_bushLarge": 1.2,
-   "grass_large": 0.35,
-   "flower_redA": 0.35,
-   "flower_yellowA": 0.35,
-   "flower_purpleA": 0.35,
-   "stump_round": 0.45,
-   "log": 0.4,
-   "sign": 1.1
+  "nature": {
+    "dir": "kenney/nature/",
+    "files": [
+      "rock_largeA.json",
+      "rock_smallA.json",
+      "plant_bushDetailed.json",
+      "plant_bushLarge.json",
+      "grass_large.json",
+      "flower_redA.json",
+      "flower_yellowA.json",
+      "flower_purpleA.json",
+      "stump_round.json",
+      "log.json",
+      "sign.json"
+    ],
+    "scale": 1,
+    "source": "Kenney Nature Kit 2.1, CC0",
+    "heights": {
+      "rock_largeA": 0.9,
+      "rock_smallA": 0.35,
+      "plant_bushDetailed": 0.9,
+      "plant_bushLarge": 1.2,
+      "grass_large": 0.35,
+      "flower_redA": 0.35,
+      "flower_yellowA": 0.35,
+      "flower_purpleA": 0.35,
+      "stump_round": 0.45,
+      "log": 0.4,
+      "sign": 1.1
+    },
+    "tintTeal": true
   },
-  "tintTeal": true
- },
- "city": {
-  "dir": "kenney/city/",
-  "files": [
-   "traffic-light.json",
-   "construction-cone.json",
-   "construction-barrier.json",
-   "construction-fence.json",
-   "construction-light.json"
-  ],
-  "scale": 1,
-  "source": "Kenney City Kit Roads 2.2, CC0",
-  "heights": {
-   "traffic-light": 5.0,
-   "construction-cone": 0.7,
-   "construction-barrier": 1.0,
-   "construction-fence": 1.9,
-   "construction-light": 2.2
+  "city": {
+    "dir": "kenney/city/",
+    "files": [
+      "traffic-light.json",
+      "construction-cone.json",
+      "construction-barrier.json",
+      "construction-fence.json",
+      "construction-light.json"
+    ],
+    "scale": 1,
+    "source": "Kenney City Kit Roads 2.2, CC0",
+    "heights": {
+      "traffic-light": 5,
+      "construction-cone": 0.7,
+      "construction-barrier": 1,
+      "construction-fence": 1.9,
+      "construction-light": 2.2
+    }
+  },
+  "gate": {
+    "file": "hf/campus-gate.json",
+    "height": 21,
+    "rotY": 0,
+    "source": "Higgsfield (Meshy 7 image-to-3D) from CC0 Commons photo of the SNU main gate"
+  },
+  "cat": {
+    "file": "hf/campus-cat.json",
+    "height": 0.4,
+    "rotY": 0,
+    "source": "Higgsfield (GPT Image 2.6 + Meshy 7)"
+  },
+  "yeongeon-daehan": {
+    "file": "yeongeon/daehan-clocktower.glb",
+    "height": 12,
+    "rotY": 0,
+    "lazy": true,
+    "source": "Original Blender landmark model, based on SNU Hospital/official heritage descriptions; stylized approximation"
   }
- },
- "gate": {
-  "file": "hf/campus-gate.json",
-  "height": 21,
-  "rotY": 0,
-  "source": "Higgsfield (Meshy 7 image-to-3D) from CC0 Commons photo of the SNU main gate"
- },
- "cat": {
-  "file": "hf/campus-cat.json",
-  "height": 0.4,
-  "rotY": 0,
-  "source": "Higgsfield (GPT Image 2.6 + Meshy 7)"
- }
 }

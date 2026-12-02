@@ -207,12 +207,12 @@ API.finish=cb=>{
   let closed=false;
   const close=()=>{if(closed)return;closed=true;removeEventListener("keydown",skip,true);box.removeEventListener("pointerdown",skip);
     shown=100;render();g.classList.remove("out");g.textContent=DONE_LINE;stageEl.textContent="입장!";
-    setTimeout(()=>{box.classList.add("ll-out");setTimeout(()=>{stop();cb&&cb();box.classList.remove("ll-out");},reduce?0:450);},reduce?150:500);};
+    setTimeout(()=>{box.classList.add("ll-out");setTimeout(()=>{stop();cb&&cb();box.classList.remove("ll-out");},reduce?0:240);},reduce?80:160);};
   const skip=()=>close();
   addEventListener("keydown",skip,true);box.addEventListener("pointerdown",skip);
-  /* 99%까지 빠르게 채우고, 전통에 따라 잠깐 멈춘다 */
-  const run=()=>{if(closed)return;if(shown<99){shown=Math.min(99,shown+6);render();setTimeout(run,40);return;}
-    swapGag(NINETY_NINE);setTimeout(close,1500);};
+  /* 99%까지 빠르게 채우고 잠깐 멈춘 뒤 바로 입장 */
+  const run=()=>{if(closed)return;if(shown<99){shown=Math.min(99,shown+14);render();setTimeout(run,25);return;}
+    swapGag(NINETY_NINE);setTimeout(close,320);};
   run();
 };
 })();

@@ -214,7 +214,12 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
         return;
       }
       if(m.ok)p.done?.(get(m.id));
-      else if(!hidden())G.toast?.(L("차량 상태가 바뀌어 요청을 완료하지 못했어요.","The vehicle is no longer available for that action."));
+      else if(!hidden()){
+        const notice=p.op==="drive"&&m.reason==="occupied"
+          ? L("다른 이용자가 운전석에 먼저 탔어요.","Another player took the driver's seat first.")
+          : L("차량 상태가 바뀌어 요청을 완료하지 못했어요.","The vehicle is no longer available for that action.");
+        G.toast?.(notice);
+      }
     }
   }
   function pose(now,force=false){

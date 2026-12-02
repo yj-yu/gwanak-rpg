@@ -21,9 +21,24 @@ const SITE={dong:"138",office:"509",lab:"512",annex:"301"};
 const KEY="gwanak-snupi-v1";
 let G=null,X=null,B138=null,BANX=null;
 const S0=()=>({v:1,found:{},day:{},n:{},done:0});
-let S=S0();
-try{const o=JSON.parse(localStorage.getItem(KEY)||"null");if(o&&o.v===1)S=Object.assign(S0(),o);}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
+let S=S0(),lastRaw;
+ // Online applyBlob restores localStorage in the same tab, without a page reload.
+function refreshProgress(){
+  try{
+    const raw=localStorage.getItem(KEY);
+    if(raw===lastRaw)return;
+    lastRaw=raw;
+    S=S0();
+    const o=JSON.parse(raw||"null");
+    if(o&&o.v===1)S=Object.assign(S0(),o,{
+      n:o.n&&typeof o.n==="object"&&!Array.isArray(o.n)?o.n:{},
+      day:o.day&&typeof o.day==="object"&&!Array.isArray(o.day)?o.day:{},
+      found:o.found&&typeof o.found==="object"&&!Array.isArray(o.found)?o.found:{}
+    });
+  }catch(e){}
+}
+refreshProgress();
+const save=()=>{try{const raw=JSON.stringify(S);localStorage.setItem(KEY,raw);lastRaw=raw;}catch(e){}};
 const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const rr=()=>Math.random(),pk=a=>a[Math.floor(rr()*a.length)];
 const hashS=s=>{let h=2166136261;for(const ch of String(s)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
@@ -122,13 +137,14 @@ function reply(b,line,f){G.skipMinutes(15);xp(f.xp,"면담");G.P.rep+=1;
   card("509호","교수연구실",`<p>${E(line)}</p>${tail}<p class="note">경험치 +${f.xp}, 인맥 +1</p>`,[["복도로",()=>floor5(b),true],...(PROF?[["교수님과 더 이야기하기",()=>profTalk(()=>floor5(b))]]:[])]);}
 
 /* 512호 */
-function lab(b){found("lab");const n=people512(),h=H();
+function lab(b){refreshProgress();found("lab");const n=people512(),h=H();
   const mood=h>=18?`저녁 ${hh()}. 다들 가방을 싸는 중이다. 누군가 휴머노이드에게 "내일 봐" 하고 손을 흔든다.`
     :`${n}명이 각자 모니터 앞에 있다. 누군가 "그거 월드 모델로 예측해 보면?" 하고 묻는다.`;
   card("512호","연구실",`<p>문을 열자 모니터 불빛과 서버 팬 소리. 화이트보드 맨 위에 큰 글씨로 <b>From Agentic to Physical Intelligence</b>.</p>
     <p>창가에는 로봇 팔 두 대가 마주 보고 있다. 사람이 손잡이를 잡고 움직이는 <b>리더 팔</b>, 그 움직임을 그대로 따라 하는 <b>팔로워 팔</b>. ${humOut()?"구석 휴머노이드 거치대는 비어 있고 쪽지가 붙어 있다. '산책 중, 5시에 돌아옴'.":"구석 거치대에는 사람만 한 휴머노이드가 충전 케이블을 꽂은 채 눈을 감고(?) 서 있다."}</p>
     <p class="note">${E(mood)}</p>${seminarDone()}`,[
     ["🤖 텔레오퍼레이션 해 보기 (15분)",()=>teleop(b),true],
+    [window.I18N?.L?window.I18N.L("🤖 R-01 탐사 로봇 보상","🤖 R-01 rover reward"):"🤖 R-01 탐사 로봇 보상",()=>roverLab(b)],
     ["📝 화이트보드 보기",()=>white(b,hashS("wb"+DAY())%4)],
     ["🖥 옆자리 모니터 들여다보기",()=>peek(b)],
     ["🍪 간식 서랍 열기",()=>snack(b)],
@@ -138,16 +154,36 @@ function lab(b){found("lab");const n=people512(),h=H();
     ["🏓 휴머노이드와 탁구 한 판",()=>pong(b)],
     ["💺 빈 자리에 앉아 본다",()=>seat(b)],
     ["복도로",()=>floor5(b)]]);}
+// A one-time prototype reward, available to old players with five completed demos too.
+function roverLab(b){
+  refreshProgress();
+  const l=(ko,en)=>window.I18N?.L?window.I18N.L(ko,en):ko;
+  const V=window.Vehicles;
+  const status=V?.roverRewardStatus?.()||"unavailable";
+  const lines={
+    unavailable:l("차고가 아직 준비되지 않았어요.","The garage is not ready yet."),
+    locked:l("성공한 시연을 다섯 개 기록하면 탐사 로봇 R-01을 받을 수 있어요.","Record five successful demos to receive the R-01 rover."),
+    rented:l("빌린 R-01을 먼저 반납해 주세요.","Return your rented R-01 first."),
+    owned:l("이미 R-01이 있어요. 기존 차고 기록은 그대로 유지됩니다.","You already own an R-01. Your garage record stays intact."),
+    claimed:l("탐사 로봇 지급 기록이 있어요. 다시 지급되지는 않아요.","Your rover reward has already been claimed."),
+    ready:l("시연 다섯 개 완료! R-01을 차고에 등록할 수 있어요. 연구용 시제품이라 판매 보상은 없습니다.","Five demos complete! Register R-01 in your garage. The research prototype has no resale value.")
+  };
+  const back=l("연구실 둘러보기","Back to the lab");
+  const actions=[];
+  if(status==="ready")actions.push([l("R-01 차고에 등록하기","Register R-01 in garage"),()=>{if(V.claimRoverReward()){G.toast(l("R-01이 차고에 등록되었습니다.","R-01 registered in your garage."));}roverLab(b);},true]);
+  actions.push([back,()=>lab(b)]);
+  card(l("R-01 탐사 로봇","R-01 exploration rover"),"512호",`<p>${E(lines[status]||lines.unavailable)}</p><p class="note">${Math.min(5,Math.max(0,Number(S.n.demo)||0))} / 5</p>`,actions);
+}
 const TASKS=[["☕ 컵 세 개 쌓기",0.62,"컵 세 개가 탑이 됐다. 뒤에서 누가 \"방금 거 저장!\" 하고 외친다.","세 번째 컵에서 팔이 멈칫, 탑이 무너졌다. \"괜찮아요, 실패 데이터도 데이터예요.\""],
   ["🧺 수건 개기",0.42,"네 귀를 맞춰 반듯하게 접었다. 사람보다 느리지만 사람보다 반듯하다.","수건이 팔에 감겨 로봇이 망토를 두른 꼴이 됐다. 누군가 사진을 찍어 단톡방에 올렸다."],
   ["🍪 쿠키 부수지 않고 집기",0.52,"쿠키를 살짝 집어 접시에 옮겼다. 힘 조절 합격.","쿠키가 두 조각 났다. 깨진 쿠키는 시연자가 먹는 게 이 방 규칙이다. 체력 +3"]];
-function teleop(b){card("텔레오퍼레이션","512호 창가",`<p>리더 팔 손잡이를 잡는다. 손목을 돌리면 맞은편 팔로워 팔도 똑같이 손목을 돌린다. 이렇게 녹화한 시연이 로봇의 교과서가 된다.</p><p class="note">오늘까지 내가 녹화한 데모: ${S.n.demo||0}개</p>`,
-  [...TASKS.map((t,i)=>[t[0],()=>{G.skipMinutes(15);st(-3);found("teleop");const ok=rr()<t[1]+stat("LUK")*0.02;
+function teleop(b){refreshProgress();card("텔레오퍼레이션","512호 창가",`<p>리더 팔 손잡이를 잡는다. 손목을 돌리면 맞은편 팔로워 팔도 똑같이 손목을 돌린다. 이렇게 녹화한 시연이 로봇의 교과서가 된다.</p><p class="note">오늘까지 내가 녹화한 데모: ${S.n.demo||0}개</p>`,
+  [...TASKS.map((t,i)=>[t[0],()=>{refreshProgress();G.skipMinutes(15);st(-3);found("teleop");const ok=rr()<t[1]+stat("LUK")*0.02;
     let html=`<p>${E(ok?t[2]:t[3])}</p>`;if(!ok&&i===2)st(3);
     if(rr()<0.25)html+=`<p class="note">그런데 팔로워 팔이 내 손보다 아주 살짝 먼저 움직인 것 같다. "다음 동작을 미리 예측하면서 움직이게 해 둔 거예요. 생각 끝날 때까지 멈춰 있으면 로봇이 뚝뚝 끊기거든요."</p>`;
     if(ok){const d=cnt("demo");const gx=d<=5?12:0;xp(gx,"데모");html+=`<p class="note">데모 저장, 누적 ${d}개, 경험치 +${gx}</p>`;if(d===5){give("snupi_glove");html+=`<p><b>"다섯 개나요? 이거 가져가요."</b> 손때 묻은 장갑을 받았다.</p>`;}}
     else{xp(4);html+=`<p class="note">경험치 +4</p>`;}
-    card("텔레오퍼레이션","512호 창가",html,[["한 번 더",()=>teleop(b),true],["연구실 둘러보기",()=>lab(b)]]);},i===0]),["그만둔다",()=>lab(b)]]);}
+    card("텔레오퍼레이션","512호 창가",html,[["한 번 더",()=>teleop(b),true],...(window.Vehicles?.roverRewardStatus?.()==="ready"?[[window.I18N?.L?window.I18N.L("🤖 R-01 탐사 로봇 보상","🤖 R-01 rover reward"):"🤖 R-01 탐사 로봇 보상",()=>roverLab(b)]]:[]),["연구실 둘러보기",()=>lab(b)]]);},i===0]),["그만둔다",()=>lab(b)]]);}
 const BOARDS=[
  {h:`왼쪽엔 뾰족뾰족한 별, 오른쪽엔 몽글몽글한 구름. 그 아래: <b>"어느 쪽이 '키키'일까?"</b>`,
   ch:[["뾰족한 쪽",`대부분의 사람이 그렇게 고른다. 말소리와 모양을 잇는 직감이다. 보드 구석에 작게: <span class="b">"언어 모델도 소리와 의미를 이어 붙일까?"</span>`,8],["둥근 쪽",`드문 선택이다. 누군가 빨간 펜으로 적어 놓았다: <span class="r">"소수 의견도 데이터에 넣을 것!"</span>`,5]]},
@@ -508,12 +544,12 @@ function wire(){X=window.RPGX;G=window.__g;
   if(window.Legends)Legends.add(PACK);else (window.LEGEND_PACKS=window.LEGEND_PACKS||[]).push(PACK);
   const bf=X.frame,bb=X.bcard,bi=X.interact,bh=X.hint;
   X.frame=(...a)=>{const r=bf?bf(...a):undefined;frame(a[0]);return r;};
-  X.bcard=(b,...a)=>{const r=bb?bb(b,...a):undefined;try{bcard(b);}catch(e){console.warn("[5F]",e);}return r;};
-  X.interact=(...a)=>{if(nearBot()){botCard();return true;}if(nearDog()){dogCard();return true;}if(nearHum()){humCard();return true;}return bi?bi(...a):undefined;};
+  X.bcard=(b,...a)=>{refreshProgress();const r=bb?bb(b,...a):undefined;try{bcard(b);}catch(e){console.warn("[5F]",e);}return r;};
+  X.interact=(...a)=>{refreshProgress();if(nearBot()){botCard();return true;}if(nearDog()){dogCard();return true;}if(nearHum()){humCard();return true;}return bi?bi(...a):undefined;};
   X.hint=(h,...a)=>{if(nearBot())return `<kbd>E</kbd> 작은 배달 로봇${charging()?" (충전 중)":stuck()?" (턱에 걸렸다)":""}`;if(nearDog())return `<kbd>E</kbd> 네 발 로봇 타우${charging()?" (충전 중)":""}`;if(nearHum())return `<kbd>E</kbd> 산책하는 휴머노이드`;return bh?bh(h,...a):undefined;};
-  window.__5f={get S(){return S;},get prof(){return PROF;},profTalk,review,gpu,nameBot,bot,dog,hum,dogCard,humCard,humOut,pong,nightPeek,people512,floor5,office,lab,annex,botCard,get B(){return B138;},get win(){return win;},reset(){S=S0();save();}};}
+  window.__5f={get S(){refreshProgress();return S;},get prof(){return PROF;},profTalk,review,gpu,nameBot,bot,dog,hum,dogCard,humCard,humOut,pong,nightPeek,people512,floor5,office,lab,annex,botCard,get B(){return B138;},get win(){return win;},reset(){S=S0();save();}};}
 /* RPG 고리 한 겹: 교수님과의 대화는 이 모듈이 맡고(대화 모듈보다 먼저), 근처 잡담에 교수님 한마디를 섞는다 */
-const MINE={talkOpen(t){if(PROF&&t===PROF){profTalk();return true;}},
+const MINE={talkOpen(t){refreshProgress();if(PROF&&t===PROF){profTalk();return true;}},
   chatter(near){if(PROF&&near&&near.includes(PROF)&&rr()<0.35){G.say(PROF,pk(PROFSAY));return true;}}};
 (function(){const prev=Object.getOwnPropertyDescriptor(window,"RPG");let baseVal=window.RPG||{};const base=()=>prev&&prev.get?prev.get():baseVal;
   const px=new Proxy({},{get(t,k){if(k in MINE)return (...a)=>{let r;try{r=MINE[k](...a);}catch(e){console.warn("[5F] "+k,e);}if(r===true)return true;const f=base()[k];return f?f(...a):undefined;};return base()[k];},

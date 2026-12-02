@@ -35,8 +35,15 @@ const NX=Math.sin(DIR),NZ=Math.cos(DIR);// 조형물 +Z(남쪽, 캠퍼스)
 const toW=(lx,lz)=>[GATE[0]+lx*EX+lz*NX,GATE[1]+lx*EZ+lz*NZ];
 const STOP1A=[-217.3,-430.2],KEEP_R=7;// 정문(1A) 셔틀 정류장: 놀이에 쓰이므로 둘레 소품은 남김
 const LIFT=0.1;
-// 도로 고르기(roads.js 2b)에 광장 바닥을 한 평면으로 맡긴다: 광장 다각형 안 땅을 둘레 도로 높이 평균 +5cm 로, 바깥 6m 는 섞음. 덱은 그 땅 위 LIFT
-(window.RoadSmoothPads=window.RoadSmoothPads||[]).push({name:"gate-plaza",poly:GP,edge:6,raise:0.05});
+// 도로 고르기(roads.js 2b)에 광장 바닥을 맡긴다: 정문 조형물·연못 구간(z<=-462)은 평탄하게, 남쪽 셔틀 정류장 구간(z>-462)은 오르막 진입로 경사에 맞춰 자연스럽게 이어 뭉개짐을 없앤다.
+const gatePadLevel=(x,z,base)=>{
+  if(z<=-462)return base;
+  const dz=Math.min(54,z+462);
+  // Smooth quadratic ease-in over first 14m (-462..-448), then steady ~4.3% uphill grade matching adjacent road
+  const ramp=dz<14?(dz*dz)/(2*14):dz-7;
+  return base+ramp*0.045;
+};
+(window.RoadSmoothPads=window.RoadSmoothPads||[]).push({name:"gate-plaza",poly:GP,edge:9,raise:0.05,levelFn:gatePadLevel});
 let BB=[1e9,1e9,-1e9,-1e9];for(const p of GP){BB[0]=Math.min(BB[0],p[0]);BB[1]=Math.min(BB[1],p[1]);BB[2]=Math.max(BB[2],p[0]);BB[3]=Math.max(BB[3],p[1]);}
 function pip(x,z,P){let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;}
 function edgeDist(x,z,P){let m=1e9;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[j],b=P[i],dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz||1;const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l));m=Math.min(m,Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t));}return m;}
@@ -45,7 +52,7 @@ const inDeck=(x,z,inset=0.2)=>x>=BB[0]&&x<=BB[2]&&z>=BB[1]&&z<=BB[3]&&pip(x,z,GP
 /* ───────── 1) 지형: 광장 자리를 한 단으로 (본문 start() 전에만) ───────── */
 function flatten(DD){if(!DD||!DD.hm||!DD.bounds||DD.__gpFlat)return false;DD.__gpFlat=1;
   const [X0,Z0,X1,Z1]=DD.bounds,GN=DD.hm.n,HV=DD.hm.v,CW=(X1-X0)/(GN-1),CH=(Z1-Z0)/(GN-1);
-  const c0=Math.ceil((-256-X0)/CW),c1=Math.floor((-204-X0)/CW),r0=Math.ceil((-530-Z0)/CH),r1=Math.floor((-406-Z0)/CH);// 광장 전체(도로 고르기가 꺼졌을 때의 대비, 켜져 있으면 roads.js 평평한 바닥이 덮어씀)
+  const c0=Math.ceil((-256-X0)/CW),c1=Math.floor((-204-X0)/CW),r0=Math.ceil((-530-Z0)/CH),r1=Math.floor((-452-Z0)/CH);// 정문 조형물·연못 평탄 구간만 고른다(남쪽 오르막은 roads.js 경사 패드가 자연스럽게 연결)
   if(c0<1||r0<1||c1>GN-2||r1>GN-2||c1<c0||r1<r0)return false;
   let s=0,n=0;for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){s+=HV[r*GN+c];n++;}const level=Math.round(s/n*10)/10;let maxCh=0;
   for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const i=r*GN+c;maxCh=Math.max(maxCh,Math.abs(HV[i]-level));HV[i]=level;}
@@ -64,17 +71,16 @@ addEventListener("landmarks:ready",dropBedQ);
 /* ───────── 2) 만들기 ───────── */
 const t0=performance.now();
 function boot(){const G=window.__g,T=window.THREE,el=performance.now()-t0;
-  if(!G||!G.scene||!G.camera||!T)return setTimeout(boot,400);
-  if(!(window.Roads&&(Roads.ready||Roads.off))&&el<40000)return setTimeout(boot,400);
-  if(!(window.Landmarks&&(Landmarks.ready||Landmarks.off))&&el<45000)return setTimeout(boot,400);
-  if(!(window.ASSETS&&ASSETS.ready)&&el<45000)return setTimeout(boot,400);
+  if(!G||!G.scene||!G.camera||!T)return setTimeout(boot,120);
+  if(!(window.Roads&&(Roads.ready||Roads.off))&&el<40000)return setTimeout(boot,120);
+  if(!(window.Landmarks&&(Landmarks.ready||Landmarks.off))&&el<45000)return setTimeout(boot,120);
   const run=()=>{
     try{build(G,T);finishBuild(true);}
     catch(e){console.warn("[GATE-PLAZA]",e);API.error=String(e&&e.stack||e);API.ready=true;
       if(API.root)API.root.visible=false;finishBuild(false);}
   };
   if(window.BuildQueue)BuildQueue.add("GATE-PLAZA",run,{x:-230,z:-485});else run();}
-setTimeout(boot,600);
+setTimeout(boot,80);
 
 function build(G,T){
 const tb=performance.now(),scene=G.scene,R=(window.Roads&&Roads.ready&&!Roads.off)?Roads:null;
@@ -662,10 +668,14 @@ function* sweep(list){if(API.error)return;sweepN++;let hid=0,zer=0,tri=0;
       const bb=yield* geometryBounds(g);
       if(o.geometry!==g||!o.visible)continue;
       if(o.isInstancedMesh){if(o.instanceMatrix.usage===T.DynamicDrawUsage||protectedObj(o))continue;let ch=false;
+        const isVeg=/^veg-/.test(o.name||"");
+        const maxSpan=isVeg?18:12;
         for(let i=0;i<o.count;i++){
           if(i%64===0)yield;
           o.getMatrixAt(i,m4);const e=m4.elements;if(Math.abs(e[0])+Math.abs(e[5])+Math.abs(e[10])<1e-6)continue;m4.premultiply(o.matrixWorld);box3.copy(bb).applyMatrix4(m4);
-          const x=(box3.min.x+box3.max.x)/2,z=(box3.min.z+box3.max.z)/2;if(box3.max.x-box3.min.x>12||box3.max.z-box3.min.z>12||box3.max.y-box3.min.y>16)continue;if(!inDeck(x,z,0.15))continue;
+          const x=(box3.min.x+box3.max.x)/2,z=(box3.min.z+box3.max.z)/2;if(box3.max.x-box3.min.x>maxSpan||box3.max.z-box3.min.z>maxSpan||box3.max.y-box3.min.y>16)continue;
+          const hit=isVeg?(x>=BB[0]-3&&x<=BB[2]+3&&z>=BB[1]-3&&z<=BB[3]+3&&(pip(x,z,GP)||edgeDist(x,z,GP)<2.5)):inDeck(x,z,0.15);
+          if(!hit)continue;
           o.setMatrixAt(i,ZERO);ch=true;zer++;}
         if(ch)o.instanceMatrix.needsUpdate=true;
         continue;}

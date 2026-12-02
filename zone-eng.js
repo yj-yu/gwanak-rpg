@@ -407,7 +407,8 @@ function sculptEngineeringCell(A,trim,cell) {
     const divisions=[0,...profile.verticals,1],j=Math.min(divisions.length-2,Math.floor((blind-.62)/.38*(divisions.length-1)));
     const a=left+(right-left)*divisions[j]+.025,b=left+(right-left)*divisions[j+1]-.025;
     const high=top-.045,low=high-(top-bottom)*(.2+.65*blind);
-    const face=[[a,low],[b,low],[b,high],[a,high]].map(([x,y])=>[...world(x,y,-profile.depth+.008),n[0],0,n[1],...trimUV(TR.W,.36,.42),.58+.24*blind]);
+    const blindZ=-profile.depth+Math.min(.055,profile.depth*.35);
+    const face=[[a,low],[b,low],[b,high],[a,high]].map(([x,y])=>[...world(x,y,blindZ),n[0],0,n[1],...trimUV(TR.W,.36,.42),.58+.24*blind]);
     quad(trim,...face);
   }
   if(glassSlats.has(t)){
@@ -440,7 +441,7 @@ function wallEdge(A,P,o,i){let n=0;const BAY=o.BAY||3.6,FH=o.FH,groundAt=o.groun
     const md=[(pa[0]+pc[0])/2,(pa[1]+pc[1])/2];const gc=groundAt(pc[0]+nn[0]*0.8,pc[1]+nn[1]*0.8);
     for(let f=f0;f<o.f1;f++){const y0=o.Y0+f*FH,y1=y0+FH;const ba=Math.max(y0,ga-0.6),bc=Math.max(y0,gc-0.6);if(ba>=y1-0.02&&bc>=y1-0.02)continue;
       const tl=o.tile(e,md,f,k,nb);if(tl<0)continue;
-      const shade=(0.84+0.16*Math.abs(nn[0]))*(f<=0?0.93:1);const bl=(o.kind!=null?o.kind:1)+0.05+0.9*hash(i*31+k,f+50,(o.seed*1e4)|0);
+      const shade=(0.84+0.16*Math.abs(nn[0]))*(f<=0?0.93:1);const bl=(o.kind!=null?o.kind:1)+(5+Math.floor(87*hash(i*31+k,f+50,(o.seed*1e4)|0)))/97;
       const profile=windowProfile(A.site,tl,nn);
       const detailed=profile&&L/nb>=1.4&&Math.max(ba,bc)<=y0+profile.bounds[1]*FH/3.8;
       if(detailed){
@@ -701,7 +702,7 @@ function workshopPane(F,Tm,e,from,y0,opening,cladding){
     const lo=opening.bottom+opening.frame,hi=opening.top-opening.frame;
     const x0=opening.left+opening.frame,x1=opening.right-opening.frame;
     for(let y=lo+.11;y<hi-.03;y+=.14){
-      const z=-opening.depth+.004;
+      const z=-opening.depth+Math.min(.04,opening.depth*.3);
       emit("rib",[[x0,y,z],[x1,y,z],[x1,y+.025,z+.028],[x0,y+.025,z+.028]],[0,-.65,.76]);
       emit("rib",[[x0,y+.025,z+.028],[x1,y+.025,z+.028],[x1,y+.05,z],[x0,y+.05,z]],[0,.65,.76]);
     }
@@ -2316,7 +2317,7 @@ function* build(finishes){
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying float vBLit;");};
   MF.customProgramCacheKey=()=>"zeng1";
   const NL=window.NightLights&&!NightLights.off;if(NL){try{NightLights.patch(MF,{kind:"lab",cells:[8,4],base:1});}catch(e){}}
-  const MT=new T.MeshLambertMaterial({color:"#ffffff",map:trimT,alphaTest:.22,vertexColors:true});
+  const MT=new T.MeshLambertMaterial({color:"#ffffff",map:trimT,alphaTest:.22,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
   window.Render?.prepareProbeGlazing?.(MF);
   addEventListener("gwanak:env",e=>{const em=e&&e.detail&&e.detail.envMap;if(em){MF.envMap=em;MF.needsUpdate=true;}});
   const HIDE=new T.MeshBasicMaterial({visible:false});

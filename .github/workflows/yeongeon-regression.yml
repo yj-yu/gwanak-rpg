@@ -1,0 +1,34 @@
+name: Yeongeon region regression
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'yeongeon.js'
+      - 'tests/yeongeon-regiontest.js'
+      - '.github/workflows/yeongeon-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: yeongeon-regression-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate JavaScript
+        run: |
+          node --check yeongeon.js
+          node --check tests/yeongeon-regiontest.js
+      - name: Test against committed OSM map (no live collection or secrets)
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+          node tests/run.js tests/yeongeon-regiontest.js /tmp/yeongeon-regression
