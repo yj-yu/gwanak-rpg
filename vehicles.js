@@ -13,10 +13,12 @@ const L=(k,e,...a)=>{let s=window.I18N&&I18N.L?I18N.L(k,e):k;if(a.length){let i=
 const num=n=>Math.round(n).toLocaleString();
 
 /* ───────── 카탈로그 ───────── */
-const ORDER=["rover","pcx","ray","sl63","roadster"];
+const ORDER=["rover","quadruped","drone","pcx","ray","sl63","roadster"];
 const rover={name:"관악 탐사 로봇 R-01",icon:"🤖",kind:"car",price:180000,rent:1500,code:7,len:2.8,wid:1.65,acc:9,brake:12,vFree:17,vRace:25,hill:.25,steer:.68,wb:1.65,upkeep:500,fuel:15,desc:"가상의 연구용 4륜 탑승 로봇. 언덕에 강하고 저렴하게 체험할 수 있어요.",seats:4,mass:1.48};
+const quadruped={name:L("관악 보행 로봇 Q-02","Gwanak Q-02 quadruped"),icon:"🤖",kind:"car",price:420000,rent:3200,code:10,len:2.9,wid:1.72,acc:6,brake:12,vFree:10,vRace:14,hill:.15,steer:.76,wb:1.65,upkeep:700,fuel:20,desc:L("가상의 1인승 4족 보행 연구 로봇. 저속 탐사와 언덕 주행용입니다.","A fictional single-seat walking research robot for slow exploration and hills."),seats:1,mass:1.15};
+const drone={name:L("관악 탑승 드론 D-03","Gwanak D-03 drone"),icon:"🚁",kind:"car",price:780000,rent:6000,code:9,len:4.8,wid:4.8,acc:6,brake:12,vFree:18,vRace:18,hill:0,steer:1.4,wb:2.4,upkeep:1000,fuel:35,seats:1,mass:1.3,desc:L("가상의 1인승 연구용 탑승 드론. 평탄하고 비어 있는 곳에서 이착륙합니다.","A fictional single-seat research drone. Take off and land on clear, level ground.")};
 const shop={
-  rover,
+  rover,quadruped,drone,
   pcx:{price:320000,rent:3000,upkeep:1200,fuel:30,code:2},
   ray:{price:2000000,rent:15000,upkeep:4000,fuel:90,code:4},
   sl63:{price:6500000,rent:39000,upkeep:9000,fuel:180,code:5},
@@ -29,10 +31,10 @@ const CAT=Object.fromEntries(Object.entries(FleetSpecs).map(([id,f])=>{
     acc:bike?9:id==="roadster"?15:id==="shuttle"?5:10,brake:bike?10:13,hill:.7,steer:bike?.56:.46,
     code:bike?2:5,...shop[id],desc:id==="roadster"?"비행 보조 팬과 냉가스 추진 노즐을 갖춘 2인승 전기 로드스터":id==="sl63"?"교수님의 2인승 소프트탑 로드스터":f.seats+"인승"}];
 }));
-CAT.rover=rover;
+CAT.rover=rover;CAT.quadruped=quadruped;CAT.drone=drone;
 const legacy={kei:"ray",sedan:"sl63",scooter:"pcx",classic:"pcx",sadalla:"pcx"};
 const modelId=id=>Object.hasOwn(CAT,id)?id:Object.hasOwn(legacy,id)?legacy[id]:"avante";
-const BY_CODE={7:"rover",2:"pcx",3:"pcx",4:"ray",5:"sl63",6:"pcx"};
+const BY_CODE={10:"quadruped",9:"drone",8:"roadster",7:"rover",2:"pcx",3:"pcx",4:"ray",5:"sl63",6:"pcx"};
 
 /* ───────── 상태 ───────── */
 // 저장(ext.vehicles): own{id:{at,km,paid}}, sel, upDay, rec{course:{best,veh,at}}, rewDay{course:day}, rewAt, tickets
@@ -42,6 +44,16 @@ const saveGhost=()=>{try{localStorage.setItem(GH_KEY,JSON.stringify(GHOST));}cat
 let G=null;
 const D={on:false,id:null,source:null,campus:null,spec:null,x:0,z:0,yaw:0,v:0,steer:0,mesh:null,pitch:0,roll:0,alt:0,thrust:0,boost:false,fuelAcc:0,kmAcc:0,msg:{}};
 const rides=()=>window.__net?.rides;
+// Independent Pages/Workers deployments: don't charge for an unsupported online model.
+function quadAvailable(){return !(window.GwanakMode?.isMulti?.()||rides()?.enabled())||!!(rides()?.enabled()&&window.__net?.supportsQuadruped?.());}
+function droneReady(){return !!(window.DroneClient&&window.DroneFlight&&window.DroneModel);}
+function checkQuad(id){
+  if(id==="drone"){
+    if(droneReady()&&DroneClient.available(!!(window.GwanakMode?.isMulti?.()||rides()?.enabled()),rides()?.enabled(),window.__net?.supportsDrone?.()))return true;
+    toast(L("탑승 드론은 클라이언트와 온라인 서버 업데이트 후 이용할 수 있어요.","The drone requires the client and online server updates."));return false;
+  }
+  if(id!=="quadruped"||quadAvailable())return true;toast(L("온라인 보행 로봇은 서버 업데이트 후 이용할 수 있어요.","Online quadrupeds require the server update."));return false;
+}
 const ownKey=id=>rides()?.ownId(id);
 const ownRide=()=>!D.campus&&(!D.shared||D.shared.id===ownKey(D.id));
 const carType=car=>modelId(car.model);
@@ -204,7 +216,7 @@ function networkImpact(id,vx,vz,hp,loss){
   if(!D.on||D.shared?.id!==id||![vx,vz].every(Number.isFinite))return;
   if(D.role==="driver"){
     for(const [key,value] of contacts)if(value!==Infinity)contacts.set(key,Infinity);
-    recoil(vx,vz);
+    recoil(vx,vz);if(D.id==="drone"){D.v=clamp(D.v,0,18);D.sideV=0;D.spin=0;}
   }
   if(hp>0)driverInjury(loss,false);
   setCondition(hp);
@@ -245,11 +257,48 @@ function makeRover(){
   const mesh=new THREE.Mesh(roverGeometry,roverMaterial);
   mesh.name="veh-rover";mesh.castShadow=true;mesh.rotation.order="YXZ";return mesh;
 }
+// Original low-poly Q-02: shared geometry; independent hip/knee transforms.
+let quadGeometry,quadMaterial;
+function makeQuadruped(){
+  if(!quadGeometry){
+    quadGeometry={
+      body:merge([geoBox("#d3dce4",0,1.03,0,1.31,.39,2.23),geoBox("#26394a",0,1.28,-.24,.83,.18,.82),geoBox("#253845",0,1.28,.65,.86,.32,.57),geoBox("#79e6d4",0,1.32,.944,.63,.09,.035),geoBox("#eead43",0,1.14,-1.14,.8,.12,.035)]),
+      upper:merge([geoCyl("#2d4352",0,0,0,.15,.28,12),geoBox("#c1cdd6",0,-.23,0,.22,.48,.26)]),
+      lower:merge([geoCyl("#344a57",0,0,0,.115,.25,10),geoBox("#728b99",0,-.22,0,.15,.44,.2),geoBox("#26353d",0,-.43,.045,.27,.14,.31)]),
+      rider:(()=>{const p=[];rider(p,1.37,-.23,"#e8bc63");return merge(p);})()
+    };
+    quadMaterial=new THREE.MeshLambertMaterial({vertexColors:true});
+  }
+  const root=new THREE.Group();root.name="veh-quadruped";root.rotation.order="YXZ";
+  const part=(g,parent)=>{const m=new THREE.Mesh(g,quadMaterial);m.castShadow=true;parent.add(m);return m;};
+  part(quadGeometry.body,root);
+  const seat=part(quadGeometry.rider,root);seat.name="quad-rider";seat.visible=false;
+  const legs=[];
+  for(const x of [-.68,.68])for(const z of [-.88,.88]){
+    const hip=new THREE.Group();hip.position.set(x,.98,z);root.add(hip);part(quadGeometry.upper,hip);
+    const knee=new THREE.Group();knee.position.y=-.46;hip.add(knee);part(quadGeometry.lower,knee);
+    hip.name="quad-hip";knee.name="quad-knee";legs.push({hip,knee,offset:x*z>0?0:Math.PI});
+  }
+  root.userData.quad={legs,seat,phase:0,x:null,z:null};
+  return root;
+}
+function quadStance(mesh){const q=mesh?.userData.quad;if(!q)return;for(const {hip,knee} of q.legs){hip.rotation.x=0;knee.rotation.x=0;}}
+function quadRider(mesh,on){const q=mesh?.userData.quad;if(q)q.seat.visible=!!on;const d=mesh?.userData.droneRider;if(d)d.visible=!!on;}
+function quadGait(mesh,x,z){
+  const q=mesh.userData.quad;if(!q)return;
+  const distance=q.x===null?0:Math.hypot(x-q.x,z-q.z);q.x=x;q.z=z;
+  if(!Number.isFinite(distance)||distance<.0001||distance>4){quadStance(mesh);if(distance>4)q.phase=0;return;}
+  q.phase=(q.phase+distance*Math.PI*1.6)%(Math.PI*2);
+  for(const {hip,knee,offset} of q.legs){const swing=Math.sin(q.phase+offset);hip.rotation.x=.35*swing;knee.rotation.x=.25*Math.max(0,swing);}
+}
+let droneRiderGeo,droneRiderMat;
+function makeDrone(){const root=DroneModel.create(THREE);if(!droneRiderGeo){const p=[];rider(p,1.08,-.13,"#e4a63b");droneRiderGeo=merge(p);droneRiderMat=new THREE.MeshLambertMaterial({vertexColors:true});}const m=new THREE.Mesh(droneRiderGeo,droneRiderMat);m.name="d03-rider";m.visible=false;root.add(m);root.userData.droneRider=m;return root;}
 let ghostMaterial;
 function makeMesh(id,ghost){
-  const mesh=id==="rover"?makeRover():FleetModels.create(modelId(id),undefined,!ghost);
+  const mesh=id==="rover"?makeRover():id==="quadruped"?makeQuadruped():id==="drone"&&droneReady()?makeDrone():FleetModels.create(modelId(id),undefined,!ghost);
   mesh.userData.vid=modelId(id);
   if(ghost){
+    quadRider(mesh,true);
     ghostMaterial ||=new THREE.MeshBasicMaterial({color:0x9bb8c4,transparent:true,opacity:.32,depthWrite:false});
     mesh.traverse(part=>{if(part.isMesh)part.material=ghostMaterial;});
   }
@@ -257,9 +306,9 @@ function makeMesh(id,ghost){
 }
 
 /* ───────── 소환, 탑승, 주차 ───────── */
-function findRoadSpot(x,z){if(!hasRoads())return G.buildingAt(x,z)?null:[x,z];
+function findRoadSpot(x,z,accept=()=>true){if(!hasRoads())return G.buildingAt(x,z)||!accept(x,z)?null:[x,z];
   for(let r=0;r<=15;r+=1.5){const n=r?Math.max(8,Math.round(r*3)):1;for(let i=0;i<n;i++){const a=i/n*Math.PI*2,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;
-    if(Roads.isRoad(px,pz)&&!Roads.isSidewalk(px,pz)&&!G.buildingAt(px,pz)&&!G.buildingAt(px+2,pz)&&!G.buildingAt(px-2,pz)&&!G.buildingAt(px,pz+2)&&!G.buildingAt(px,pz-2))return [px,pz];}}return null;}
+    if(Roads.isRoad(px,pz)&&!Roads.isSidewalk(px,pz)&&!G.buildingAt(px,pz)&&!G.buildingAt(px+2,pz)&&!G.buildingAt(px-2,pz)&&!G.buildingAt(px,pz+2)&&!G.buildingAt(px,pz-2)&&accept(px,pz))return [px,pz];}}return null;}
 function roadYaw(x,z,pref){let yaw=pref;try{const r=hasRoads()&&Roads.roadAt(x,z);if(r){yaw=Math.atan2(r.tx,r.tz);let d=yaw-pref;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;if(Math.abs(d)>Math.PI/2)yaw+=Math.PI;}}catch(_){}return yaw;}
 function canDrive(){const P=G.P;if(!started()){toast("게임을 시작한 뒤에 탈 수 있어요");return false;}
   if(window.VehicleEntry?.pulling(P.obj)||window.Vitals?.fainting())return false;
@@ -269,6 +318,7 @@ function canDrive(){const P=G.P;if(!started()){toast("게임을 시작한 뒤에
 function pickId(id){if(id&&S.own[id])return id;if(S.sel&&S.own[S.sel])return S.sel;const o=owned();if(!o.length)return null;return o.sort((a,b)=>CAT[b].price-CAT[a].price)[0];}
 function summon(id){if(!G)return false;if(D.on)return true;if(!canDrive())return false;id=pickId(id);
   if(!id){toast("탈것이 없어요. 🚗 메뉴의 '관악 중고 탈것 상회'에서 살 수 있어요");return false;}
+  if(!checkQuad(id))return false;
   const P=G.P;
   const online=rides()?.enabled(),existing=online&&rides().get(ownKey(id));
   if(existing&&(existing.driver||existing.passengers?.length)){toast(L("이미 사람이 타고 있어요.","Someone is already in this vehicle."));return false;}
@@ -276,10 +326,13 @@ function summon(id){if(!G)return false;if(D.on)return true;if(!canDrive())return
   const parked=existing||ownedParks.get(id);
   if(parked?.coast){toast(L("차가 멈춘 뒤에 탈 수 있어요.","Wait for the vehicle to stop."));return false;}
   const close=parked&&Math.hypot(parked.x-P.x,parked.z-P.z)<(online?7:10);
-  const sp=close?[parked.x,parked.z]:findRoadSpot(P.x,P.z);
-  if(!sp){toast("🚗 차도 가까이(15m 안)에서만 부를 수 있어요, 인도, 건물 안, 잔디에는 세울 수 없어요");return false;}
-  const yaw=close?parked.yaw:roadYaw(sp[0],sp[1],P.yaw);
-  if(online)return rides().request(existing&&!close?"summon":"drive",{id:ownKey(id),source:"owned",roof:!!S.own[id]?.roof,kind:CAT[id].kind,model:id,x:sp[0],z:sp[1],yaw,hp:condition(existing||S.own[id])});
+  const env=id==="drone"?droneEnvironment(P,online?ownKey(id):id):null;
+  const accept=(x,z)=>id!=="drone"||DroneClient.canSpawn(x,z,P.yaw,env);
+  const usePark=close&&accept(parked.x,parked.z);
+  const sp=usePark?[parked.x,parked.z]:findRoadSpot(P.x,P.z,accept);
+  if(!sp){toast(id==="drone"?L("드론을 띄울 평평하고 비어 있는 장소가 필요해요.","Find a clear, level launch area."): "🚗 차도 가까이(15m 안)에서만 부를 수 있어요, 인도, 건물 안, 잔디에는 세울 수 없어요");return false;}
+  const yaw=usePark?parked.yaw:roadYaw(sp[0],sp[1],P.yaw);
+  if(online)return rides().request(existing&&!usePark?"summon":"drive",{id:ownKey(id),source:"owned",roof:!!S.own[id]?.roof,kind:CAT[id].kind,model:id,x:sp[0],z:sp[1],yaw,hp:condition(existing||S.own[id])});
   const mounted=mount(id,sp[0],sp[1],yaw);
   if(mounted)transition(D.mesh,{x:D.x,z:D.z,yaw:D.yaw,model:id},P.obj,0);
   return mounted;}
@@ -293,9 +346,10 @@ function mount(id,x,z,yaw,car=null,shared=null,sharedMesh=null,role="driver"){co
   D.alt=shared?.alt||0;D.thrust=0;D.boost=false;D.roofOpen=!!(shared?.roof??mesh.userData.roofOpen??(!car&&S.own[id]?.roof));D.roofFraction=Number(D.roofOpen);
   D.seatIndex=0;
   mesh.userData.vid=id;mesh.visible=true;delete mesh.userData.vp;
-  if(mesh.parent!==G.scene)G.scene.add(mesh);placeMesh(mesh,x,z,yaw,0);
+  if(mesh.parent!==G.scene)G.scene.add(mesh);placeMesh(mesh,x,z,yaw,0);if(id==="drone")mesh.position.y+=D.alt;
   if(!shared&&role==="driver"&&car?.source==="traffic"&&id==="shuttle")reportWanted("shuttle");
   if(!shared){
+    quadRider(mesh,true);
     FleetModels.occupant(mesh,0,true);
     if(id==="sl63")VehicleEntry.seatAvatar(mesh,0,P.obj);
   }
@@ -361,6 +415,7 @@ function toggleNearby(passenger=false){
   if(window.VehicleEntry?.pulling(G.P.obj))return true;
   const c=nearby();if(!c)return false;
   const type=carType(c),source=c.source;
+  if(type==="drone"&&(!checkQuad(type)||c.driver||passenger||!DroneClient.canSpawn(c.x,c.z,c.yaw,droneEnvironment(G.P,c.id))))return true;
   if(type==="cybercab"){if(window.Taxi?.hailAmbient?.(c))return true;toast(L("자율주행 택시는 직접 운전할 수 없어요.","The autonomous taxi drives itself."));return true;}
   if(rides()?.enabled()){
     const known=rides().get(c.id);
@@ -385,6 +440,7 @@ function enterSharedWorld(){
 function sharedModel(car){return makeMesh(carType(car));}
 function sharedPillion(mesh,car){
   const model=carType(car||{model:mesh.userData.vid});
+  quadRider(mesh,!!car?.driver);if(!car?.v)quadStance(mesh);
   FleetModels.occupant(mesh,0,!!car?.driver&&!window.VehicleEntry?.seatBusy(mesh,0));
   const count=car?.passengers?.length||0,previous=mesh.userData.passengerCount||0;
   for(let seat=1;seat<=Math.max(count,previous);seat++)FleetModels.occupant(mesh,seat,seat<=count&&!window.VehicleEntry?.seatBusy(mesh,seat));
@@ -511,6 +567,7 @@ function ejectNPC(car,mesh,newBody){
   showPull(car,window.FleetTransit?.officerOf(car.id),-1,{x,z},newBody);
 }
 function dismount(force){if(!D.on)return false;
+  if(!force&&D.id==="drone"&&!DroneFlight.canExit(D,droneEnvironment(D))){toast(L("드론을 평평한 빈 공간에 착륙시키고 정지하세요.","Land the drone on clear, level ground and stop."));return true;}
   if(!force&&D.alt>.4){toast(L("착지한 뒤에 내릴 수 있어요.","Land before getting out."));return true;}
   const dest=landing();
   if(!dest&&!force){toast(L("차 옆에 내릴 공간이 필요해요.","Leave room beside the vehicle to get out."));return true;}
@@ -526,7 +583,9 @@ function finishExit(force,dest,exitSpeed){
   if(R.on)stopRace(true);
   const [px,pz]=dest||G.freeSpot(D.x,D.z,D.x+1,D.z);
   if(D.id==="roadster"&&D.role==="driver"){FleetModels.thrust(D.mesh,0,false,1);if(D.alt)placeMesh(D.mesh,D.x,D.z,D.yaw,0);}
+  if(D.id==="drone"&&D.alt)placeMesh(D.mesh,D.x,D.z,D.yaw,0);
   if(!shared){
+    quadRider(D.mesh,false);quadStance(D.mesh);
     FleetModels.occupant(D.mesh,0,false);
     if(D.id==="sl63")VehicleEntry.seatAvatar(D.mesh,0,null);
   }
@@ -539,7 +598,7 @@ function finishExit(force,dest,exitSpeed){
       parked={id:D.id,x:D.x,z:D.z,yaw:D.yaw,t0:G.t,ticket:false,mesh:D.mesh};
       ownedParks.set(D.id,parked);
     }
-    if(!force&&D.role==="driver"&&condition(D)>0&&Math.abs(exitSpeed)>.1){
+    if(D.id!=="drone"&&!force&&D.role==="driver"&&condition(D)>0&&Math.abs(exitSpeed)>.1){
       parked.v=exitSpeed;parked.coast=true;
       coasting.set(D.mesh,{...exitPose,id:car?.id??D.id,mesh:D.mesh,parked,campus:!!car,v:exitSpeed,startSpeed:exitSpeed,age:0,distance:0});
     }
@@ -563,6 +622,8 @@ function poseSpec(id,walk){const k=id+(walk?"w":"");if(PSPEC[k])return PSPEC[k];
   return PSPEC[k]={wb:s.wb,tr:car?s.wid*0.85:0.2,y0:0,rate:car?8:9,rk:car?1:0,pmax:0.4,walk:!!walk};}
 // 언덕 자세: VehPose.pose(앞뒤, 좌우 바퀴 노면 높이로 pitch, roll, 연석 흡수). 오토바이는 그 위에 조향 기울기만 더한다
 function placeMesh(m,x,z,yaw,leanExtra){const id=m.userData.vid,s=CAT[id];const V=VP();
+  if(id==="drone"&&droneReady()){DroneClient.place(m,{x,z,yaw,alt:0},surfY);return 0;}
+  if(id==="quadruped")quadGait(m,x,z);
   if(V){const r=V.pose(m,x,z,yaw,poseSpec(id,onWalk(x,z)));if(leanExtra)m.rotation.z+=leanExtra;return r?-r.pitch:0;}
   const L=s.len*0.42,W=s.kind==="car"?s.wid*0.45:0.25;
   const fx=Math.sin(yaw),fz=Math.cos(yaw),lx=Math.cos(yaw),lz=-Math.sin(yaw);
@@ -613,7 +674,7 @@ function claimRoverReward(){
   saveSoon();
   return true;
 }
-function buy(id){const s=CAT[id];if(!Object.hasOwn(shop,id)||busy)return false;
+function buy(id){const s=CAT[id];if(!Object.hasOwn(shop,id)||busy||!checkQuad(id))return false;
   if(S.own[id]){toast("이미 가지고 있어요");return false;}
   if(!started()){toast("게임을 시작한 뒤에 살 수 있어요");return false;}
   busy=true;try{const P=G.P,price=isPres()?0:s.price,before=P.pay;
@@ -623,6 +684,7 @@ function buy(id){const s=CAT[id];if(!Object.hasOwn(shop,id)||busy)return false;
     try{G.markSide&&G.markSide();}catch(_){}try{G.badge&&G.badge("veh-"+id,`${s.icon} ${s.name} 오너`);}catch(_){}
     saveSoon();return true;}finally{busy=false;}}
 function recallEmpty(id,after){
+  if(id==="drone"&&D.on&&D.id===id&&!DroneFlight.canExit(D,droneEnvironment(D))){toast(L("착륙한 뒤 드론을 회수할 수 있어요.","Land before recalling the drone."));return false;}
   const net=rides(),car=net?.enabled()&&net.get(ownKey(id));
   if(ownedParks.get(id)?.coast||car?.coast){toast(L("차가 멈춘 뒤에 회수할 수 있어요.","Wait for the vehicle to stop before recalling it."));return false;}
   if(!car)return after();
@@ -631,7 +693,7 @@ function recallEmpty(id,after){
     say1("occupied",L("모두 내린 뒤에 차를 회수할 수 있어요.","Wait for everyone to get out before recalling the vehicle."),5000);return false;
   }
   const remove=()=>net.request("despawn",car,()=>{if(S.own[id])after();});
-  return atWheel?net.request("leave",car,remove):remove();
+  return atWheel?net.request("leave",car,remove,id==="drone"):remove();
 }
 function sell(id,recalled=false){const s=CAT[id];if(!s||!S.own[id]||busy)return false;if(isRent(id))return giveBack(id);if(!recalled)return recallEmpty(id,()=>sell(id,true));busy=true;try{if(D.on&&ownRide()&&D.id===id)dismount(true);dropPark(id);
   const v=resale(id);delete S.own[id];if(S.sel===id)S.sel=null;
@@ -639,7 +701,7 @@ function sell(id,recalled=false){const s=CAT[id];if(!s||!S.own[id]||busy)return 
   try{G.markSide&&G.markSide();}catch(_){}toast(`${s.icon} ${s.name}을(를) ${won(v)}에 팔았어요`);saveSoon();return true;}finally{busy=false;}}
 
 /* ───────── 빌리기 ───────── */
-function rent(id){const s=CAT[id];if(!s||!s.rent||busy)return false;if(S.own[id]){toast(L("이미 가지고 있어요","You already have it"));return false;}
+function rent(id){const s=CAT[id];if(!s||!s.rent||busy||!checkQuad(id))return false;if(S.own[id]){toast(L("이미 가지고 있어요","You already have it"));return false;}
   if(rentId()){toast(L("한 번에 한 대만 빌릴 수 있어요","You can rent only one at a time"));return false;}
   if(!started()){toast(L("게임을 시작한 뒤에 빌릴 수 있어요","Start the game first to rent"));return false;}
   const fee=isPres()?0:s.rent;if(!payN(fee)){toast(L("관악페이가 모자라요 ({s}원 필요)","Not enough Gwanak Pay (₩{s} needed)",num(fee)));return false;}
@@ -669,7 +731,7 @@ addEventListener("keydown",e=>{const t=e.target;if(e.isComposing||t?.isContentEd
   if(D.on&&D.role==="driver"&&D.id==="sl63"&&k==="r"){
     e.stopImmediatePropagation();e.preventDefault();if(!e.repeat)toggleRoof();return;
   }
-  if(D.on&&(DRV.includes(k)||(k==="control"&&D.id==="roadster"))){KS[k]=true;e.stopImmediatePropagation();if(k===" "||k.startsWith("arrow")||e.ctrlKey||k==="control")e.preventDefault();return;}
+  if(D.on&&(DRV.includes(k)||(k==="control"&&(D.id==="roadster"||D.id==="drone")))){KS[k]=true;e.stopImmediatePropagation();if(k===" "||k.startsWith("arrow")||e.ctrlKey||k==="control")e.preventDefault();return;}
   if(k==="escape"&&R.on){stopRace();return;}
   if(k==="v"&&!e.repeat&&wantsV(e)){e.preventDefault();toggle();}},true);
 addEventListener("keyup",e=>{const k=(e.key||"").toLowerCase();if(k in KS)KS[k]=false;},true);
@@ -679,10 +741,10 @@ function wantsV(e){if(!G||!started())return false;if(e&&(e.shiftKey||e.ctrlKey||
   if(D.on)return true;return owned().length>0&&!G.P.inside&&!G.P.riding;}
 
 /* ───────── 운전 물리 ───────── */
-function people(){
+function people(origin=D){
   const out=[];
   function add(x,z,person,kind){
-    if(Math.abs(x-D.x)<16&&Math.abs(z-D.z)<16&&(kind==="pl"||!R.on||!R.near(x,z)))out.push([x,z,person,kind]);
+    if(Math.abs(x-origin.x)<16&&Math.abs(z-origin.z)<16&&(kind==="pl"||!R.on||!R.near(x,z)))out.push([x,z,person,kind]);
   }
   for(const n of G.npcs)if(n.vis&&n.obj?.visible!==false&&!n.inside)add(n.x,n.z,n);
   for(const c of G.CATS||[])add(c.x,c.z,null,"cat");
@@ -773,7 +835,7 @@ function coastClearance(car,signedDistance){
   return clear;
 }
 function stopCoast(c){
-  c.v=c.parked.v=0;delete c.parked.coast;coasting.delete(c.mesh);
+  c.v=c.parked.v=0;delete c.parked.coast;coasting.delete(c.mesh);quadStance(c.mesh);
   if(!c.campus)c.parked.t0=G.t;
 }
 function stepCoasts(dt){
@@ -931,6 +993,18 @@ function blocksVehicle(x,z){
   const building=G.buildingAt(x,z);
   return building&&(!D.alt||!Number.isFinite(building.top)||surfY(x,z)+D.alt<=building.top);
 }
+function droneEnvironment(origin,ignoreId){
+  const id=ignoreId??(origin===D?(D.shared?.id??D.id):null);
+  const cars=obstacles({x:origin.x,z:origin.z,id});
+  return DroneClient.environment(G,surfY,(x,z)=>hasRoads()&&Roads.isRoad(x,z)&&!Roads.isSidewalk(x,z)&&!Roads.isCrosswalk(x,z),people(origin),cars);
+}
+function driveDrone(dt,th,st){
+  const next=DroneClient.step(D,{throttle:D.noFuel?Math.min(.25,th):th,steer:st,ascend:!!KS[" "],descend:!!KS.control,brake:!!window.__mobBrake||th<0},dt,droneEnvironment(D));
+  if(next){const distance=Math.hypot(next.x-D.x,next.z-D.z);Object.assign(D,next);fuelTick(distance);}
+  else if(dt>0)D.v=0;
+  const P=G.P;P.x=D.x;P.z=D.z;P.yaw=D.yaw;P.mt=null;P.route=[];P.mtB=null;
+  D.pitch=0;DroneClient.place(D.mesh,D,surfY);DroneModel.update(D.mesh,dt,D.thrust>0);
+}
 function drive(rdt){const P=G.P,s=D.spec;
   if(P.inside||P.riding||(window.Taxi&&Taxi.riding&&Taxi.riding())){dismount(true);return;}
   const sp=G.speed||0;let dt=sp>0?rdt:0;
@@ -939,6 +1013,7 @@ function drive(rdt){const P=G.P,s=D.spec;
   let th=0,st=0;if(KS.w||KS.arrowup)th+=1;if(KS.s||KS.arrowdown)th-=1;if(KS.a||KS.arrowleft)st-=1;if(KS.d||KS.arrowright)st+=1;const hb=(D.id!=="roadster"&&!!KS[" "])||!!window.__mobBrake;
   if(G.joy&&G.joy.on){const jy=-G.joy.y,jx=G.joy.x;th+=clamp(Math.sign(jy)*Math.pow(Math.abs(jy),1.08)*1.2,-1,1);st+=clamp(Math.sign(jx)*Math.pow(Math.abs(jx),1.18)*1.2,-1,1);}th=clamp(th,-1,1);st=clamp(st,-1,1);
 
+  if(D.id==="drone"){driveDrone(dt,th,st);return;}
   const roadster=D.id==="roadster",boost=roadster&&!!KS.control;
   const lift=roadster&&!!KS[" "];
   const flightFloorAlt=roadster&&D.alt>0?flightFloor(D.x,D.z,D.yaw):0;
@@ -1051,7 +1126,7 @@ function lineMesh(){const c=document.createElement("canvas");c.width=64;c.height
   for(const sx of [-7,7]){const pole=new THREE.Mesh(new THREE.BoxGeometry(0.25,5.5,0.25),new THREE.MeshLambertMaterial({color:"#e8b04a"}));pole.position.set(sx,2.75,0);grp.add(pole);}G.scene.add(grp);return grp;}
 function placeRing(m,c,i,y){const p=c.pts[i],q=c.pts[Math.min(c.pts.length-1,i+1)],o=c.pts[Math.max(0,i-1)];const yaw=Math.atan2(q[0]-o[0],q[1]-o[1]);m.position.set(p[0],surfY(p[0],p[1])+(y||3.6),p[1]);m.rotation.set(0,yaw,0);m.visible=true;}
 function startRace(cid,recalled=false){if(!G)return false;if(D.role==="passenger"||!ownRide()){toast(L("레이스에는 내 차나 대여차로 참가해요.","Enter the race in an owned or rented vehicle."));return false;}const C=buildCourses();const c=C&&C[cid];if(!c){toast("코스를 만들 수 없어요");return false;}
-  if(!owned().length){toast("🏁 레이싱은 탈것을 가진 사람만 나갈 수 있어요");return false;}if(!recalled&&rides()?.enabled()){
+  if(!owned().length){toast("🏁 레이싱은 탈것을 가진 사람만 나갈 수 있어요");return false;}if(!checkQuad(D.on?D.id:pickId()))return false;if((D.on?D.id:pickId())==="drone"){toast(L("드론은 도로 레이스에 참가할 수 없어요.","Drones cannot enter road races."));return false;}if(!recalled&&rides()?.enabled()){
     const id=D.on?D.id:pickId();return recallEmpty(id,()=>startRace(cid,true));
   }
   if(R.on)stopRace(true);
@@ -1166,7 +1241,7 @@ function buildUI(){css();
   passenger.onclick=()=>toggleNearby(true);document.body.appendChild(passenger);
   const b=document.createElement("button");b.type="button";b.id="vh-btn";b.textContent="🚗";b.setAttribute("aria-label","내 탈것 타기/내리기");b.onclick=()=>toggle();document.body.appendChild(b);
   const add=()=>{const btns=document.querySelector("#hud .btns");if(!btns){setTimeout(add,400);return;}if($("vhHudBtn"))return;const x=document.createElement("button");x.type="button";x.id="vhHudBtn";x.textContent="🚗 탈것";x.title="내 탈것, 관악 중고 탈것 상회, 레이싱 (V로 타기/내리기)";x.onclick=()=>open();btns.appendChild(x);};add();syncBtns();}
-function syncBtns(){const special=$("vh-special");if(special)special.hidden=!(D.on&&D.role==="driver"&&D.id==="roadster");
+function syncBtns(){const special=$("vh-special");if(special){special.hidden=!(D.on&&D.role==="driver"&&(D.id==="roadster"||D.id==="drone"));const b=special.children[1];const label=D.id==="drone"?L("하강","Descend"):L("부스트","Boost");if(b&&b.textContent!==label)b.textContent=label;}
   const b=$("vh-btn");if(b){b.classList.toggle("has",owned().length>0);b.classList.toggle("on",D.on);}}
 let hudAcc=0,hudKey="";
 const enterAction=L("차량 타기","Enter vehicle"),takeAction=L("차량 탈취","Take vehicle");
@@ -1196,6 +1271,7 @@ function hud(){let el=$("vh-hud");if(!D.on&&!R.on&&!wanted.level){if(el)el.hidde
   const s=D.spec||CAT.pcx;let h=`<span>${s.icon} ${E(s.name)}</span><span class="spd">${Math.round(Math.abs(D.v)*KMH)}<small style="font-size:11px"> km/h</small></span>`;
   if(D.role==="driver"&&D.id==="sl63")h+=`<button type="button" data-h="roof">${D.roofOpen?L("지붕 닫기","Close roof"):L("지붕 열기","Open roof")} (R)</button>`;
   if(D.role==="driver"&&D.id==="roadster"&&!document.body.classList.contains("touch"))h+=`<span>${L("Space 상승, Ctrl 부스트","Space to ascend, Ctrl to boost")} (${Math.round(D.alt)}m)</span>`;
+  if(D.role==="driver"&&D.id==="drone")h+=`<span>${L("Space 상승, Ctrl 하강","Space to ascend, Ctrl to descend")} (${Math.round(D.alt)}m)</span>`;
   if(D.role==="passenger"&&D.id==="roadster"&&D.alt>.4)h+=`<span>▲ ${Math.round(D.alt)} m</span>`;
   if(D.shared&&s.seats>1){
     const n=D.shared.passengers.length,max=s.seats-1;
@@ -1204,7 +1280,7 @@ function hud(){let el=$("vh-hud");if(!D.on&&!R.on&&!wanted.level){if(el)el.hidde
   h+=`<span class="vh-condition">${L("내구도","Condition")} <b>${condition(D)}%</b></span>`;
   if(D.role==="passenger")h+=`<span>${L("동승석","Passenger")}</span><button type="button" data-h="off">${exitButton} (E)</button>`;
   else if(R.on){const c=R.c;const best=S.rec[c.id];h+=R.phase==="count"?`<span class="race">🏁 ${Math.max(1,Math.ceil(R.countT))}</span>`:`<span class="race">⏱ <b>${fmtT(R.t)}</b></span><span>체크 ${R.cp}/${c.cps.length}</span>${best?`<span>🏆 ${fmtT(best.best)}</span>`:""}`;h+=`<button type="button" data-h="stop">포기</button>`;}
-  else{if(!D.alt&&!onRoad(D.x,D.z))h+=`<span>🌱 차도 밖</span>`;if(D.role==="driver"&&ownRide()&&owned().length)h+='<button type="button" data-h="race">🏁</button>';h+=`<button type="button" data-h="off">${exitButton} (E)</button>`;}
+  else{if(!D.alt&&!onRoad(D.x,D.z))h+=`<span>🌱 차도 밖</span>`;if(D.role==="driver"&&D.id!=="drone"&&ownRide()&&owned().length)h+='<button type="button" data-h="race">🏁</button>';h+=`<button type="button" data-h="off">${exitButton} (E)</button>`;}
   if(!D.on)h="";if(wanted.level)h+=`<span>🚨 ${"★".repeat(wanted.level)}${"☆".repeat(5-wanted.level)} ${wanted.searching?L("수색 중","Searching"):L("수배","Wanted")}</span>`;
   if(h!==hudKey){hudKey=h;el.innerHTML=h;}el.hidden=false;}
 
@@ -1223,7 +1299,7 @@ function avatar(a,dt){
   let e=AVS.get(a.id);if(!e){e={mesh:null,code:0};AVS.set(a.id,e);}
   const code=a.r|0,id=BY_CODE[code];
   e.x=a.x;e.z=a.z;e.yaw=a.yaw;e.r=id?code:0;
-  if(e.code!==code){if(e.mesh)e.mesh.removeFromParent();e.code=code;e.mesh=id?makeMesh(id):null;if(e.mesh)a.root.add(e.mesh);}
+  if(e.code!==code){if(e.mesh)e.mesh.removeFromParent();e.code=code;e.mesh=id?makeMesh(id):null;if(e.mesh){quadRider(e.mesh,true);a.root.add(e.mesh);}}
   a.body.visible=!e.mesh;
   // 월드 기준 자세(VehPose)를 구한 뒤 아바타 root 기준으로 옮긴다
   if(e.mesh){placeMesh(e.mesh,a.x,a.z,a.yaw,0);const rp=a.root.position;e.mesh.position.x-=rp.x;e.mesh.position.y-=rp.y;e.mesh.position.z-=rp.z;
@@ -1270,7 +1346,7 @@ function init(g){G=g;buildUI();
   setInterval(()=>{if(!G)return;try{upkeepTick();rentTick();parkTick();syncBtns();}catch(e){console.warn("Vehicles tick",e);}},1000);}
 const wait=setInterval(()=>{const g=window.__g;if(g&&g.P&&g.D&&g.scene&&g.renderer&&window.THREE){clearInterval(wait);init(g);}},250);
 
-window.Vehicles={coastClearance,coastingCars:()=>coasting.values(),reportWanted,patrolContact,wanted:()=>({level:wanted.level,searching:wanted.searching,units:window.FleetTransit?.status().units||0}),CAT,condition,paintCondition,bumpBody,repair,networkImpact,setCondition,open,openRace,actionLabel,seatLabel,enterSharedWorld,sharedModel,sharedPillion,transition,sharedPlace,rememberCondition,sharedCorrection,sharedSeat,showPull,ejectNPC,pulling:body=>!!window.VehicleEntry?.pulling(body),nearby,toggleNearby,toggle,summon,dismount,driving:()=>D.on&&D.role==="driver",riding:()=>D.on,roverRewardStatus,claimRoverReward,buy,sell,rent,giveBack,rentLeft,owned,startRace,stopRace,courses,records,netCode,avatar,forgetAvatar,wantsV,resale,
+window.Vehicles={droneReady,coastClearance,coastingCars:()=>coasting.values(),reportWanted,patrolContact,wanted:()=>({level:wanted.level,searching:wanted.searching,units:window.FleetTransit?.status().units||0}),CAT,condition,paintCondition,bumpBody,repair,networkImpact,setCondition,open,openRace,actionLabel,seatLabel,enterSharedWorld,sharedModel,sharedPillion,transition,sharedPlace,rememberCondition,sharedCorrection,sharedSeat,showPull,ejectNPC,pulling:body=>!!window.VehicleEntry?.pulling(body),nearby,toggleNearby,toggle,summon,dismount,driving:()=>D.on&&D.role==="driver",riding:()=>D.on,roverRewardStatus,claimRoverReward,buy,sell,rent,giveBack,rentLeft,owned,startRace,stopRace,courses,records,netCode,avatar,forgetAvatar,wantsV,resale,
   state:()=>({on:D.on,hp:D.on?condition(D):null,role:D.role||null,id:D.id,alt:D.alt||0,thrust:D.thrust||0,boost:!!D.boost,roof:!!D.roofOpen,source:D.source,x:D.x,z:D.z,yaw:D.yaw,v:D.v,kmh:Math.round(Math.abs(D.v)*KMH),pitch:D.pitch,onRoad:D.on?onRoad(D.x,D.z):null,park:parkState(),
     race:R.on?{course:R.c.id,phase:R.phase,t:R.t,cp:R.cp,n:R.c.cps.length}:null,own:owned()}),
   setGhost:(cid,g)=>{GOV=cid&&g?{cid,g}:null;},ghostOf:cid=>GHOST[cid]||null,

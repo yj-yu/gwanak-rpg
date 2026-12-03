@@ -135,7 +135,7 @@ function getStats(){
   const gbSt=T(()=>window.GwanakBrew&&GwanakBrew.getStats(),null);
   const brewDone=gbSt?gbSt.unique:0;
   const brewTot=gbSt?gbSt.maxUnique:8;
-  const artTot=T(()=>window.Chuno.ART.length,15);
+  const artTot=T(()=>window.Chuno.ART.length,13);
   const got=wildReg+lgDone+eggDone+starDone+stampDone+csDone+jobDone+arenaDone+brewDone;
   const tot=Math.max(1,wildTot+lgTot+eggTot+starTot+stampTot+csTot+jobTot+arenaTot+brewTot);
   return {

@@ -177,7 +177,12 @@ function stepHere(l,sp,fromCard){const pl=place(sp.at);const isB=pl&&pl.b;
   return waitOk(l,sp)&&cond(sp.when,l.id+":"+S.step[l.id]);}
 let stayT=0,stayKey=null;
 const pending=new Map(),cool=new Map();
-const artHTML=u=>u?`<figure class="lg-art" style="margin:0 0 8px"><img src="${E(u)}" alt="" loading="lazy" style="width:100%;border-radius:8px;display:block;box-shadow:0 2px 10px rgba(0,0,0,.28)"></figure>`:"";
+// Deleted inaccurate gate illustrations may still exist in older saved memories
+// or stale cached story packs. Never request or display them again.
+const retiredArt=u=>/(?:^|\/)(?:chuno-sunset-gate|gwanak-winter-snow-gate)\.jpg(?:[?#].*)?$/i.test(String(u||""));
+const artHTML=u=>u&&!retiredArt(u)?`<figure class="lg-art" style="margin:0 0 8px"><img src="${E(u)}" alt="" loading="lazy" style="width:100%;border-radius:8px;display:block;box-shadow:0 2px 10px rgba(0,0,0,.28)"></figure>`:"";
+// Missing optional illustrations must never leave an empty frame or broken image.
+document.addEventListener("error",e=>{const img=e.target;if(img?.tagName==="IMG"){const fig=img.closest(".lg-art");if(fig)fig.remove();}},true);
 function runStep(l,sp,back){if(pending.has(l.id))return;pending.set(l.id,performance.now());
   const fin=extra=>{pending.delete(l.id);S.step[l.id]++;skipIf(l);S.sday[l.id]=G.dayIdx();let html=extra||"";const last=S.step[l.id]>=l.steps.length;
     if(last){S.done[l.id]={t:Date.now(),day:G.dayIdx()};delete S.step[l.id];const got=fx(l.reward,"전설");

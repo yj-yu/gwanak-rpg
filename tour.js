@@ -391,39 +391,7 @@ function segFinish(){const r=SEG.run;SEG.run=null;if(SEG.gm)SEG.gm.visible=false
   if(md&&md[0]==="금")G.badge("seg_gold_"+s.id,s.name+" 금메달");
   G.post("관악당봇",`${s.name} 구간을 ${t.toFixed(1)}초에 달린 사람이 있다`);}
 function segFail(msg){SEG.run=null;if(SEG.gm)SEG.gm.visible=false;segHud();G.toast(msg);}
-function segHud(){let el=$("tour-seg");const r=SEG.run;
-  if(!r){if(el)el.hidden=true;return;}
-  if(!el){
-    el=document.createElement("div");el.id="tour-seg";el.className="panel";
-    el.innerHTML="<small></small><b></b><span hidden></span><small></small>";
-    const [name,clock,gap,distance]=el.children;
-    el.segmentFields={name,clock,gap,distance};
-    document.body.appendChild(el);
-  }
-  const best=S.seg[r.s.id],left=distTo(r.s.to),view=el.segmentFields;
-  if(view.lastName!==r.s.name){view.lastName=r.s.name;view.name.textContent="⏱ "+r.s.name;}
-  const time=r.t.toFixed(1);
-  if(view.lastTime!==time){view.lastTime=time;view.clock.textContent=time;}
-  const meters=Math.round(left);
-  if(view.lastMeters!==meters){view.lastMeters=meters;view.distance.textContent=`도착까지 ${meters}m`;}
-  let delta="";
-  if(best&&best.path){const q=POS[r.s.to];
-    for(const pt of best.path){if(Math.hypot(pt[0]-q.c[0],pt[1]-q.c[1])<=left){
-      const dd=r.t-pt[2];delta=(dd<=0?"−":"+")+Math.abs(dd).toFixed(1)+"초";break;
-    }}
-  }
-  if(view.lastDelta!==delta){const gap=view.gap;view.lastDelta=delta;gap.hidden=!delta;
-    gap.className=delta.startsWith("−")?"ahead":"behind";gap.textContent=delta;}
-  if(el.hidden)el.hidden=false;
-  segDodge(el);
-}
-// 아래 가운데 #card(오늘의 핑 같은 사건, 대화 카드)가 열려 있으면 기록 카드가 겹치지 않게 비킨다.
-// 카드 왼쪽에 자리가 있으면 왼쪽 옆, 없으면(좁은 화면) 카드 위. 사용자가 Panels 로 옮긴 경우(.pn-moved)는 그 자리 그대로
-function segDodge(el){const cd=$("card");let mode="";
-  if(cd&&!cd.hidden&&!el.classList.contains("pn-moved")){const r=cd.getBoundingClientRect();
-    if(r.width>0&&r.height>0){const w=el.offsetWidth||150;if(r.left>=w+20){mode="l";el.style.setProperty("--seg-x",Math.round(r.left-10)+"px");}
-      else{mode="u";el.style.setProperty("--seg-b",Math.round(innerHeight-r.top+8)+"px");}}}
-  el.classList.toggle("seg-dodge-l",mode==="l");el.classList.toggle("seg-dodge-u",mode==="u");}
+function segHud(){const el=$("tour-seg");if(el)el.remove();}
 
 /* ───────── 계절 ───────── */
 const SEASONS={auto:"게임 날짜대로",spring:"봄, 벚꽃",summer:"여름, 반딧불",autumn:"가을, 단풍",winter:"겨울, 눈"};
@@ -690,7 +658,7 @@ function confetti(){const box=document.createElement("div");box.className="tour-
 /* ───────── 깜짝 미션 (몇 분마다 시간 제한 도전) ───────── */
 const FORT=["오늘 학식 줄이 짧을 운세","셔틀이 정류장에서 기다려 줄 운세","중도 창가 자리가 빌 운세","고양이가 먼저 다가올 운세","교수님이 휴강 공지를 올릴 것 같은 운세","과제 마감이 하루 미뤄질 것 같은 운세","버들골 돗자리 명당을 차지할 운세","오르막이 조금 덜 힘든 운세"];
 const FL={next:0,cur:null};
-function flashBusy(){const p=P();return p.inside||p.riding||G.SM.on||PH.on||GEO.on||ppOpen||SEG.run||!G.speed||!$("card").hidden;}
+function flashBusy(){const p=P();return p.inside||p.riding||!!window.Vehicles?.riding?.()||G.SM.on||PH.on||GEO.on||ppOpen||SEG.run||!G.speed||!$("card").hidden;}
 function flashStep(){const now=performance.now(),p=P();
   if(!FL.next)FL.next=now+(S.first?45000:150000);
   if(FL.cur){const c=FL.cur,left=(c.end-now)/1000;
@@ -703,10 +671,12 @@ function flashStep(){const now=performance.now(),p=P();
   if(!cands.length){FL.next=now+60000;return;}
   cands.sort((a,b)=>(S.stamps[a.l.id]?1:0)-(S.stamps[b.l.id]?1:0)||Math.random()-.5);const c=cands[0];
   const secs=Math.round(c.d/5.5+25);FL.cur={id:c.l.id,name:c.l.name,end:now+secs*1000,secs};snd("bell");G.toast(`⚡ 깜짝 미션! ${secs}초 안에 ${c.l.name}까지`);flashHud(secs);}
-function flashHud(left){let el=$("tour-flash");if(!FL.cur){if(el)el.hidden=true;return;}
+function flashHud(left){let el=$("tour-flash");
+  if(!FL.cur||flashBusy()){if(el)el.hidden=true;return;}
   if(!el){el=document.createElement("div");el.id="tour-flash";el.className="panel";document.body.appendChild(el);}
-  el.hidden=false;const pct=Math.max(0,Math.min(100,100*left/FL.cur.secs));
-  el.innerHTML=`<b>⚡ ${E(FL.cur.name)}까지</b><span>${Math.ceil(left)}초, ${Math.round(distTo(FL.cur.id))}m</span><div class="bar"><i style="width:${pct}%;background:${pct<30?"var(--rose)":"var(--amber)"}"></i></div>`;}
+  const msg=`⚡ ${FL.cur.name} · ${Math.max(0,Math.ceil(left))}초`;
+  if(el.textContent!==msg)el.textContent=msg;
+  el.hidden=false;}
 
 /* ───────── 계절, 시간 한정 명소 이벤트 (2026-11-29) ─────────
    명소에 조건(계절, 시간, 요일, 실제 날짜)이 맞을 때 가면 작은 알림이 뜨고 여행 포인트를 준다. per: "season"(계절마다 한 번) | "day"(하루 한 번) | "year".
@@ -901,8 +871,8 @@ const CSS=`
 body:has(#tour-seg:not([hidden])) #tour-tr{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 html body #tour-seg.seg-dodge-l{left:var(--seg-x)!important;transform:translateX(-100%)!important}html body #tour-seg.seg-dodge-u{bottom:var(--seg-b)!important}
 .pp-lv{display:flex;flex-direction:column;font-size:12px;color:var(--teal);min-width:110px}.pp-lv i{display:block;height:4px;border-radius:2px;margin-top:2px;background:linear-gradient(90deg,var(--teal) var(--w),#ffffff22 var(--w))}
-#tour-flash{position:fixed;left:50%;transform:translateX(-50%);top:calc(62px + env(safe-area-inset-top,0px));z-index:5;padding:7px 14px;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:200px;border-color:var(--amber);font-variant-numeric:tabular-nums}
-#tour-flash b{font-family:var(--display);font-weight:400;font-size:18px;color:var(--amber)}#tour-flash span{font-size:12.5px}#tour-flash .bar{width:100%}
+#tour-flash{position:fixed;left:50%;transform:translateX(-50%);top:calc(62px + env(safe-area-inset-top,0px));z-index:5;padding:3px 9px;border-radius:999px;max-width:calc(100vw - 32px);font-size:11px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);pointer-events:none;font-variant-numeric:tabular-nums}
+#tour-flash[hidden],body.ui-clean #tour-flash{display:none!important}
 .tour-conf{position:fixed;inset:0;pointer-events:none;z-index:9;overflow:hidden}.tour-conf i{position:absolute;top:-12px;width:8px;height:12px;border-radius:2px;animation:tconf 1.8s ease-in forwards}
 @keyframes tconf{to{transform:translate(var(--dx),105vh) rotate(540deg);opacity:.7}}
 @media (prefers-reduced-motion:reduce){.tour-conf{display:none}}
@@ -957,7 +927,7 @@ const MINE={
   hint(h){if(!G||h)return undefined;const p=P();if(p.inside||p.riding)return undefined;
     if(SEG.run)return undefined;
     for(const s of SEGS){if(SEG.arm===s)return `⏱ 구간 출발선: ${E(s.name)}, 원 밖으로 나가면 기록 시작${S.seg[s.id]?` (최고 ${S.seg[s.id].t.toFixed(1)}초)`:""}`;}
-    const nx=nextStop();if(nx){const d=distTo(nx.id);if(d<150)return `🧭 ${E(nx.name)}까지 ${Math.round(d)}m`;}
+    const nx=nextStop();if(nx){const d=distTo(nx.id);if(d<150)return `🧭 다음 명소: ${E(nx.name)}`;}
     return undefined;}
 };
 const prev=Object.getOwnPropertyDescriptor(window,"RPG");let baseVal=window.RPG||{};

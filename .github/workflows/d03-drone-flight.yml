@@ -1,0 +1,59 @@
+name: D-03 flight core regression
+on:
+  pull_request:
+    paths:
+      - 'server/vehicles.js'
+      - 'tests/d03-drone-server-unit.mjs'
+      - 'drone-flight.js'
+      - 'drone-model.js'
+      - 'drone-client.js'
+      - 'vehicles.js'
+      - 'index.html'
+      - 'net.js'
+      - 'net-rides.js'
+      - 'server/world.js'
+      - 'tests/d03-drone-client-unit.js'
+      - 'tests/d03-drone-browser.js'
+      - 'tests/d03-drone-model-unit.js'
+      - 'tests/d03-drone-flight-unit.js'
+      - '.github/workflows/d03-drone-flight.yml'
+permissions:
+  contents: read
+jobs:
+  logic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check vehicles.js
+          node --check net.js
+          node --check net-rides.js
+          node --check server/world.js
+          node --check drone-client.js
+          node --check tests/d03-drone-client-unit.js
+          node tests/d03-drone-client-unit.js
+          node --check drone-flight.js
+          node --check tests/d03-drone-flight-unit.js
+          node tests/d03-drone-flight-unit.js
+          node --check drone-model.js
+          node --check tests/d03-drone-model-unit.js
+          node tests/d03-drone-model-unit.js
+          node --check server/vehicles.js
+          node --check tests/d03-drone-server-unit.mjs
+          node tests/d03-drone-server-unit.mjs
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/run.js tests/d03-drone-browser.js

@@ -1,4 +1,4 @@
-// 현장 모드 스모크 테스트: 지도, 명소 로드, 캠퍼스 밖/신호 약함/이동 중에는 인증 안 됨, 현장 도장, 칭호, 저장, 산자락 밤 쉼, 발자국, 안내, 연습 모드, 본체 연결
+// GPS 모드 스모크 테스트: 지도, 명소 로드, 캠퍼스 밖/신호 약함/이동 중에는 인증 안 됨, 현장 도장, 칭호, 저장, 산자락 밤 쉼, 발자국, 안내, 연습 모드, 본체 연결
 // 사용: node tests/run.js tests/fieldtest.js [출력폴더]   (3D 본체를 띄우지 않아 금방 끝난다)
 const {chromium}=require('playwright');
 const BASE=process.argv[2].replace(/index\.html.*/,''),OUT=process.argv[3]||'.';
@@ -10,7 +10,7 @@ await p.goto(BASE+'field.html',{waitUntil:'commit'});await p.waitForFunction(()=
 const d0=await p.evaluate(()=>({n:Field.M.spots.length,ids:new Set(Field.M.spots.map(s=>s.id)).size,minR:Math.min(...Field.M.spots.map(s=>s.r)),st:Field.state(),bytes:JSON.stringify(Field.M).length,
   rt:(()=>{const ll=Field.toLL(120,-340),xz=Field.toXZ(ll[0],ll[1]);return Math.hypot(xz[0]-120,xz[1]+340);})(),gate:Field.toLL(Field.M.gate[0],Field.M.gate[1])}));
 ok('로드: 명소 41곳, 반경 50m 이상, 지도 300KB 이하, 좌표 왕복 오차 없음, 정문 위경도가 관악',d0.n===41&&d0.ids===41&&d0.minR>=50&&d0.bytes<300000&&d0.rt<0.01&&Math.abs(d0.gate[0]-37.4656)<0.002&&Math.abs(d0.gate[1]-126.9483)<0.004&&d0.st.cellTotal>200,d0);
-ok('첫 화면: 안내 창과 「위치 켜고 시작」, 위치는 아직 꺼짐',/현장 모드/.test(d0.st.card||'')&&/위치 켜고 시작/.test(d0.st.card)&&!d0.st.tracking,d0.st);
+ok('첫 화면: 안내 창과 「위치 켜고 시작」, 위치는 아직 꺼짐',/GPS 모드/.test(d0.st.card||'')&&/위치 켜고 시작/.test(d0.st.card)&&!d0.st.tracking,d0.st);
 await p.screenshot({path:OUT+'/field-intro.png'});
 // 가짜 위치 넣기: 명소 좌표(m)를 위경도로 바꿔 Field.feed로
 const feed=(id,o)=>p.evaluate(([id,o])=>{const F=Field;Field.hush();let x,z;if(Array.isArray(id)){x=id[0];z=id[1];}else{const s=F.M.spots.find(s=>s.id===id);x=s.c[0]+(o.dx||0);z=s.c[1]+(o.dz||0);}
@@ -95,7 +95,7 @@ await q.setContent('<body><div id="gm-title"><nav><button data-a="new" class="gm
 const lk=await q.evaluate(async src=>{const given=[];window.RPGX={_story:{S:{title:'원래 칭호'},giveTitle(t){given.push(t);this.S.title=t;},setTag(){}}};window.__g={toast(){}};
   (0,eval)(src);const a=document.querySelector('#gm-title nav [data-field]');const n1=FieldLink.sync(),n2=FieldLink.sync();
   return {href:a&&a.getAttribute('href'),txt:a&&a.textContent,beforeSettings:a&&a.nextElementSibling&&a.nextElementSibling.dataset.a,given,n1,n2,keep:RPGX._story.S.title};},require('fs').readFileSync(require('path').join(__dirname,'..','field-link.js'),'utf8'));
-ok('본체 연결: 시작 화면에 「현장 모드」(설정 위), 현장 칭호를 한 번만 반영하고 달고 있던 칭호는 그대로',lk.href==='field.html'&&/현장 도장 \d+개/.test(lk.txt)&&lk.beforeSettings==='settings'&&lk.given.includes('현장 답사 첫걸음')&&lk.n1===lk.given.length&&lk.n2===0&&lk.keep==='원래 칭호',lk);
+ok('본체 연결: 시작 화면에 「GPS 모드」(설정 위), 현장 칭호를 한 번만 반영하고 달고 있던 칭호는 그대로',lk.href==='field.html'&&/현장 도장 \d+개/.test(lk.txt)&&lk.beforeSettings==='settings'&&lk.given.includes('현장 답사 첫걸음')&&lk.n1===lk.given.length&&lk.n2===0&&lk.keep==='원래 칭호',lk);
 // 3D로 넘어가기와 실제 위치 연동
 const u3=await p.evaluate(()=>{const F=Field;F.hush();const s=F.M.spots.find(s=>s.id==='lib'),ll=F.toLL(s.c[0],s.c[1]);F.feed({lat:ll[0],lon:ll[1],acc:8,speed:1,t:Date.now()});F.hush();return {url:F.url3d(),href:document.getElementById('to3d').getAttribute('href'),c:s.c};});
 ok('현장 → 3D: 위 「3D」 버튼이 지금 자리(at=x,z)로 이어진다',/^index\.html\?at=-?\d+,-?\d+&gps=1$/.test(u3.url)&&u3.href===u3.url&&Math.abs(+u3.url.match(/at=(-?\d+)/)[1]-u3.c[0])<2,u3);
@@ -112,7 +112,7 @@ const gp=await q.evaluate(async src=>{const P={x:0,z:0,yaw:0,inside:{n:1},riding
 ok('3D 실제 위치 연동: HUD 「현장」 버튼과 메뉴, 약한 신호는 버림, 첫 값은 바로 이동, 이후엔 따라 걷기, 지도 밖은 무시, 건물 안으로는 안 들어감, 끄면 띠가 사라짐',
   gp.hud&&/실제 위치 연동/.test(gp.menu.card)&&gp.menu.acts.length===2&&gp.started&&!gp.weak&&gp.p0[0]===0&&gp.good&&gp.p1[0]===-238&&gp.p1[1]===-398&&gp.p2[0]===-228&&!gp.out&&/지도 밖/.test(gp.barOut)&&gp.p3[0]===540&&gp.exited===1&&gp.bar&&!gp.barAfter&&!gp.on,gp);
 const idx=require('fs').readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
-ok('index.html: ?mode=field 넘김 한 줄과 field-link.js가 붙어 있다',/mode=field/.test(idx)&&/<script src="field-link\.js">/.test(idx));
+ok('index.html: ?mode=field 넘김 한 줄과 field-link.js가 붙어 있다',/mode=\(\?:field\|gps\)/.test(idx)&&/<script src="field-link\.js">/.test(idx));
 ok('오류 없음',errs.length===0,errs);
 }finally{await b.close();}
 const f=results.filter(x=>!x).length;console.log(f?`\n${f}개 실패`:`\n${results.length}개 모두 통과`);process.exit(f?1:0);})();

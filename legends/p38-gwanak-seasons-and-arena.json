@@ -48,7 +48,6 @@
    "steps": [
     {
      "at": {"poi": "^(서울대정문|서울대학교 정문)$", "r": 45, "label": "정문 앞 눈 내리는 붕어빵 수레"},
-     "img": "art/gwanak-winter-snow-gate.jpg",
      "title": "가로등 아래 김이 오르는 빨간 천막",
      "txt": "하얀 눈발이 가로등 불빛에 반짝이는 정문 앞. 빨간 천막 아래서 붕어빵 할머니가 인자하게 웃으며 종이봉투를 내민다. \"학생, 마침 잘 왔네! 학생회관 앞 셔틀 안내하는 친구들이 추울 텐데, 이 따끈한 붕어빵 봉투 좀 전해 줄 수 있겠수?\"",
      "en": {
@@ -71,7 +70,6 @@
     },
     {
      "at": {"dong": "63", "r": 55, "label": "학생회관(63동) 앞 셔틀 정류장"},
-     "img": "art/gwanak-winter-snow-gate.jpg",
      "title": "눈길 위 나누어 먹는 바삭한 한 입",
      "txt": "학생회관 앞에서 눈을 쓸며 셔틀 동선을 안내하던 학생들과 미화원 어르신이 반갑게 웃는다. \"우와, 아직도 김이 폴폴 나네요! 정말 고마워요! 이 보온병 생강차 한 컵 할머니께 꼭 전해 주세요!\"",
      "en": {
@@ -94,7 +92,6 @@
     },
     {
      "at": {"poi": "^(서울대정문|서울대학교 정문)$", "r": 45, "label": "정문 앞 겨울 불빛 수레"},
-     "img": "art/gwanak-winter-snow-gate.jpg",
      "title": "첫눈과 함께 남은 겨울 선물",
      "txt": "생강차를 받아 든 할머니가 환하게 웃으며 꼬리까지 속이 꽉 찬 특제 슈크림 붕어빵과 귀여운 붕어빵 키링을 건넨다. \"올겨울에도 관악의 눈길 위에서 늘 따뜻하게 걸어 다니렴!\"",
      "en": {
@@ -127,7 +124,6 @@
     }
    },
    "recall": {
-    "img": "art/gwanak-winter-snow-gate.jpg",
     "txt": "가로등 불빛과 붕어빵 수레의 김이 겨울 눈송이를 노랗게 물들이던 정문 앞. 작은 온기 하나가 캠퍼스의 긴 겨울을 환하게 밝혀 준다.",
     "en": {
      "txt": "Warm lantern light and pastry steam turning winter snow to gold by the Main Gate—proof that small kindnesses brighten the coldest evening."

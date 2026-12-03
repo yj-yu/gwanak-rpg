@@ -11,6 +11,18 @@ const WORLD_ORIGIN=[126.951,37.462],BASE=40;
 const STATIC_BOUNDS=[3976.24,-13545.32,4904.05,-12660.71];
 const ENTRY=[4494.82,-13100.45];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// Reject corrupt or wrong-coordinate maps before allocating regional GPU resources.
+const point=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
+function validateMap(data){
+ if(data?.campus!=="yeongeon"||!point(data.origin)||data.origin.some((v,i)=>v!==WORLD_ORIGIN[i]))return false;
+ const b=data.bounds,n=data.hm?.n,v=data.hm?.v;
+ if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[0]>=b[2]||b[1]>=b[3])return false;
+ if(!Number.isSafeInteger(n)||n<2||!Array.isArray(v)||v.length!==n*n||!v.every(Number.isFinite))return false;
+ const paths=(rows,min)=>Array.isArray(rows)&&rows.every(row=>row&&Array.isArray(row.p)&&row.p.length>=min&&row.p.every(point));
+ if(!paths(data.b,3)||!data.b.length||data.b.some(row=>row.c!=null&&!point(row.c))||!paths(data.r,2)||!paths(data.a,3))return false;
+ if(data.trees!=null&&(!Array.isArray(data.trees)||!data.trees.every(row=>row&&point(row.p||row.point))))return false;
+ return data.entry==null||point(data.entry);
+}
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 function contains(x,z){const b=API.data?.bounds||STATIC_BOUNDS;return x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3];}
 API.contains=contains;
@@ -198,19 +210,31 @@ function buildReturnPortal(root,mats,point){
  const ring=new T.Mesh(new T.TorusGeometry(1.18,.06,8,32),mats.frame);ring.rotation.x=Math.PI/2;ring.position.set(x,y+.12,z);g.add(ring);
  root.add(g);
 }
-async function attachDaehanModel(){
- const landmark=API.records.find(b=>String(b.dong||"").toUpperCase()==="D");
- if(!landmark||!window.ASSETS?.loadModel)return;
+async function attachDaehanModel(signal){
+ const landmark=API.records.find(b=>String(b.dong||"").toUpperCase()==="D"),root=API.root;
+ if(!landmark||!root||!window.ASSETS?.loadModel)return;
+ signal.throwIfAborted();
+ // The shared GLB loader cannot abort its underlying request. Abort the
+ // regional wait instead, and never attach a late result to a later visit.
+ let onAbort;
+ const cancelled=new Promise((_,reject)=>{
+  onAbort=()=>reject(signal.reason);
+  signal.addEventListener("abort",onAbort,{once:true});
+ });
  try{
-  const model=await window.ASSETS.loadModel("yeongeon-daehan");
-  if(!model||!API.root)return;
+  const model=await Promise.race([window.ASSETS.loadModel("yeongeon-daehan"),cancelled]);
+  signal.throwIfAborted();
+  if(!model||API.root!==root)return;
   model.traverse(o=>{o.userData.sharedAsset=true;});
   model.position.set(landmark.c[0],landmark.ground+landmark.h,landmark.c[1]);
   model.name="Blender Daehan Hospital clock tower";
-  API.root.add(model);
+  root.add(model);
   if(API.fallbackLandmark)API.fallbackLandmark.visible=false;
   API.daehanModel=model;
- }catch(error){console.warn("[Yeongeon] Daehan landmark GLB",error);}
+ }catch(error){
+  if(signal.aborted)throw error;
+  console.warn("[Yeongeon] Daehan landmark GLB",error);
+ }finally{signal.removeEventListener("abort",onAbort);}
 }
 async function buildWorld(data,signal){
  API.data=data;
@@ -239,10 +263,10 @@ async function load(){
  try{
   setProgress(5,"지도 요청 중");
   const response=await fetch("campus-yeongeon.json",{cache:"no-cache",signal});if(!response.ok)throw Error("지도 데이터 HTTP "+response.status);
-  const data=await response.json();signal.throwIfAborted();if(data.campus!=="yeongeon"||!data.b?.length||!data.hm?.v?.length)throw Error("연건 지도 데이터 형식 오류");
+  const data=await response.json();signal.throwIfAborted();if(!validateMap(data))throw Error("연건 지도 데이터 형식 오류");
   setProgress(25,"지형 구성 중");
   await buildWorld(data,signal);signal.throwIfAborted();
-  setProgress(90,"랜드마크 준비 중");await attachDaehanModel();signal.throwIfAborted();
+  setProgress(90,"랜드마크 준비 중");await attachDaehanModel(signal);signal.throwIfAborted();
   setProgress(100,"준비 완료");API.loaded=true;API.ready=true;return true;
  }catch(error){disposeRoot();if(!signal.aborted)console.warn("[Yeongeon]",error);G.toast(signal.aborted?"연건 이동을 취소했어요.":"연건 지도 로딩에 실패했어요. 관악에서 다시 시도해 주세요.");return false;}
  finally{watcher.disconnect();if(document.getElementById("yeongeon-progress"))G.closeCard();controller=null;API.loading=false;}
@@ -264,10 +288,15 @@ function teleport(point,yaw){
 async function enter(departure){
  const G=window.__g,P=G.P;
  departure=departure||{point:[P.x,P.z],yaw:P.yaw};
+ // The current server has no region isolation. Do not send Yeongeon coordinates
+ // or activities to a Gwanak channel, even when multiplayer is disconnected.
+ if(!window.GwanakMode?.isSingle?.()){G.toast("연건 체험은 현재 혼자 하기에서만 이용할 수 있어요.");return false;}
+ if(!Array.isArray(departure.point)||departure.point.length!==2||!departure.point.every(Number.isFinite)||!Number.isFinite(departure.yaw))return false;
+ departure={point:departure.point.slice(),yaw:departure.yaw};
  if(API.loading||API.active||P.inside||P.riding||window.Vehicles?.riding?.()||window.Taxi?.riding?.()||dist(departure.point,API.portalPoint)>=10||dist([P.x,P.z],API.portalPoint)>=10)return false;
  if(!await load())return false;
  // A player who walks away while the asynchronous build runs has not boarded.
- if(P.inside||P.riding||window.Vehicles?.riding?.()||window.Taxi?.riding?.()||dist([P.x,P.z],API.portalPoint)>=10){disposeRoot();return false;}
+ if(!window.GwanakMode?.isSingle?.()||P.inside||P.riding||window.Vehicles?.riding?.()||window.Taxi?.riding?.()||dist([P.x,P.z],API.portalPoint)>=10){disposeRoot();return false;}
  API.departure=departure;
  registerBuildings();API.root.visible=true;API.active=true;
  const p=API.returnPoint||ENTRY;teleport(p,Math.PI);

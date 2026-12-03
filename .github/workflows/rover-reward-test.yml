@@ -3,6 +3,16 @@ on:
   pull_request:
     paths:
       - 'vehicles.js'
+      - 'server/vehicles.js'
+      - 'server/world.js'
+      - 'server/worker.js'
+      - 'server/package*.json'
+      - 'server/wrangler.toml'
+      - 'net.js'
+      - 'tests/quadruped-q02-*.*'
+      - 'tests/vehicle-async-session.mjs'
+      - 'tests/vehicle-hibernation-migration.mjs'
+      - 'tests/vehicle-persistence-queue.mjs'
       - 'snupi.js'
       - 'tests/rover-512-reward-*.*'
       - '.github/workflows/rover-reward-test.yml'
@@ -23,8 +33,32 @@ jobs:
           node tests/rover-512-reward-unit.js
           node tests/rover-512-reward-server.mjs
           node tests/vehicle-async-session.mjs
+          node tests/vehicle-hibernation-migration.mjs
+          node tests/vehicle-persistence-queue.mjs
+          node --check net.js
+          node --check server/vehicles.js
+          node --check server/world.js
+          node tests/quadruped-q02-unit.js
+          node tests/quadruped-q02-server.mjs
           node tests/servertest.mjs
           node tests/sleeptest.mjs
+  worker-bundle:
+    # Separate local bundle verification from the external Workers Builds status.
+    # No Cloudflare token, no remote resources, and no deployment.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npx --no-install wrangler deploy --dry-run --outdir "${{ runner.temp }}/q02-worker"
+        env:
+          WRANGLER_SEND_METRICS: 'false'
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -36,3 +70,4 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium
       - run: node tests/run.js tests/rover-512-reward-browser.js
+      - run: node tests/run.js tests/quadruped-q02-browser.js

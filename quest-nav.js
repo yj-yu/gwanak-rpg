@@ -3,7 +3,7 @@
    window.QuestNav = {
      register(fn, name?) → unregister()   // fn(G) 는 1초마다 불리며 목표 배열을 돌려준다(예외는 무시)
      list()      → 정규화된 목표 배열(점수 순)   current() → 추적 중 목표(없으면 null)
-     track(id)   추적 전환 (null/없으면 추천 목표)  untrack()
+     track(id)   추적 전환 (null/없으면 추천 목표)  toggleTrack(id) 같은 목표 다시 누르면 해제  untrack()
      autoTo(id?, {bus:true|false}?)  자동 이동 시작(기본: 추적 중 목표)   stop()  자동 이동 멈춤
      trackPoint(x, z, title, opts?) → id   지도 한 점을 임시 목표로(opts: kind, sub, inside:건물)
      recommend() → 추천 목표 최대 3개 [{item, why}]
@@ -33,7 +33,7 @@
 */
 (()=>{"use strict";
 const KEY="gwanak.nav.v1";
-const DEF={trail:true,marker:true,edge:true,mini:true,run:true,autoNext:true,bus:true,autoEnter:false,fold:null,track:null};
+const DEF={trail:true,marker:true,edge:true,mini:true,run:true,autoNext:true,bus:true,autoEnter:false,fold:null,track:null,manualOff:false};
 let S=Object.assign({},DEF);try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||"{}")||{});}catch(_){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(_){}};
 const $=id=>document.getElementById(id);
@@ -144,10 +144,20 @@ function track(id,quiet){refresh(true);if(id&&!byId.has(id)){id=null;}
   if(id===trackedId)return current();
   if(auto&&auto.id!==id)stop(true);
   lastAttempt=null;
-  trackedId=id;S.track=id;save();path=null;busPlan=null;busT=0;
-  const it=current();if(it&&!quiet){sfx("click");}emit("track",it);renderTracker(true);return it;}
-let holdUntil=0;
-function untrack(){stop(true);trackedId=null;holdUntil=performance.now()+90000;S.track=null;save();path=null;lastAttempt=null;renderTracker(true);emit("track",null);}
+  trackedId=id;S.track=id;if(id)S.manualOff=false;save();path=null;busPlan=null;busT=0;
+  const it=current();if(it&&!quiet){sfx("click");}emit("track",it);renderTracker(true);syncMenuTracking();return it;}
+// Explicit cancellation is a persistent navigation preference, not a timed pause.
+function untrack(){
+  trackedId=null;lastTitle="";S.track=null;S.manualOff=true;save();
+  path=null;lastAttempt=null;busPlan=null;busT=0;modeC=null;
+  stop(true);
+  if(trail)trail.count=0;if(marker)marker.visible=false;
+  if(pin)pin.hidden=true;if(miniOv)miniOv.style.display="none";if(autoEl)autoEl.hidden=true;
+  renderTracker(true);syncMenuTracking();emit("track",null);
+}
+function toggleTrack(id){refresh(true);if(!id||!byId.has(id))return null;
+  if(id===trackedId){untrack();sfx("click");return null;}
+  return track(id);}
 function trackPoint(x,z,title,o){o=o||{};const id="pt:"+Math.round(x)+","+Math.round(z);customs.set(id,{id,title:title||"지도 표시",sub:o.sub||"직접 찍은 목표",kind:o.kind||"side",x,z,b:isB(o.inside)?o.inside:undefined,inside:!!o.inside,priority:o.priority||200,r:o.r||10});refresh(true);track(id);return id;}
 
 /* ───────── 경로 ───────── */
@@ -278,10 +288,10 @@ function arrivedAt(it){const P=G.P;if(it.noArrive||driving()||inTaxi())return fa
   return Math.hypot(P.x-it.x,P.z-it.z)<it.r;}
 function onArrive(it,byAuto){if(arrived.has(it.id))return;arrived.add(it.id);sfx("good");
   const msg=it.b&&it.inside&&G.P.inside!==it.b?`📍 도착: ${it.title} · E로 ${it.b.label||"건물"} 들어가기`:`📍 도착: ${it.title}`;if(!arriveShown.has(it.title)){arriveShown.add(it.title);if(arriveShown.size>200)arriveShown.delete(arriveShown.values().next().value);toast(msg,60000);}emit("arrive",it); // 도착 알림은 목표(제목)당 한 번(BUG-020)
-  if(it.b&&it.inside&&S.autoEnter&&byAuto&&!G.P.inside){setTimeout(()=>{try{if(!G.P.inside&&!G.P.riding&&!driving()&&!inTaxi())G.enterBuilding(it.b);}catch(_){}},400);}
+  if(it.b&&it.inside&&S.autoEnter&&byAuto&&!G.P.inside){setTimeout(()=>{try{if(!S.manualOff&&trackedId===it.id&&!G.P.inside&&!G.P.riding&&!driving()&&!inTaxi())G.enterBuilding(it.b);}catch(_){}},400);}
   if(it.id.startsWith("pt:")){customs.delete(it.id);}
   if(it.id.startsWith("wp:")){const i=wps.findIndex(w=>w.id===it.id);if(i>=0)wps.splice(i,1);refresh(true);
-    if(wps.length){const nx=wps[0],m=wpMode;track(nx.id,true);toast(`📍 다음 웨이포인트: ${nx.name}`);if(!driving()&&(byAuto||m==="taxi"||m==="bus"))setTimeout(()=>go(nx.id,m==="tp"?"walk":(m||"auto")),700);}}}
+    if(wps.length){const nx=wps[0],m=wpMode;track(nx.id,true);toast(`📍 다음 웨이포인트: ${nx.name}`);if(!driving()&&(byAuto||m==="taxi"||m==="bus"))setTimeout(()=>{if(!S.manualOff&&trackedId===nx.id)go(nx.id,m==="tp"?"walk":(m||"auto"));},700);}}}
 function autoStep(){if(!auto)return;const P=G.P;const it=byId.get(auto.id);
   if(driving()||inTaxi()){stop(true);return;}
   if(!it){stop("keep");return;}
@@ -453,7 +463,7 @@ function buildDOM(){const st=document.createElement("style");st.id="qn-css";st.t
   T.querySelector(".qs").onclick=e=>{e.stopPropagation();setOpen=!setOpen;renderSettings();};
   T.addEventListener("click",e=>{const tpb=e.target.closest(".tp");if(tpb){e.stopPropagation();const r=tpb.closest(".qr");if(r)teleport(r.dataset.id);return;}const go=e.target.closest(".go");const row=e.target.closest(".qr");
     if(go&&row){e.stopPropagation();const id=row.dataset.id;if(auto&&auto.id===id)stop();else autoTo(id);return;}
-    if(row){track(row.dataset.id);if(T.classList.contains("fold")&&row.classList.contains("on")){S.fold=false;save();applyFold();}return;}
+    if(row){toggleTrack(row.dataset.id);return;}
     const md=e.target.closest("[data-mode]");if(md){go(md.dataset.id,md.dataset.mode);return;}const bb=e.target.closest("[data-bus]");if(bb){autoTo(trackedId,{bus:true});return;}
     const en=e.target.closest("[data-enter]");if(en){const it=current();if(it&&it.b&&!driving()&&!inTaxi()){try{G.enterBuilding(it.b);}catch(_){}}return;}});
   pin=document.createElement("div");pin.id="qn-pin";pin.setAttribute("aria-hidden","true");pin.innerHTML=`<div class="pa"></div><div class="pt"></div><div class="pd"></div>`;pin.hidden=true;document.body.appendChild(pin);
@@ -481,14 +491,14 @@ function rowMeta(it){const left=pathLeft(it);const sp=walkPerMinute();const min=
   }
   if(arrivedAt(it))return `도착!${it.b&&it.inside&&G.P.inside!==it.b?" · E로 들어가기":""}`+extra;
   return `${it===current()&&path&&path.id===it.id?"":"약 "}${distTxt(left)} · ${S.run?"뛰어서":"걸어서"} ${min}분`+extra;}
-function renderTracker(force){if(!T||!G)return;const L=refresh();const cur=current();
+function renderTracker(force){if(!T||!G)return;const goals=refresh();const cur=current();
   const rec=recommend();const others=rec.filter(r=>!cur||r.item.id!==cur.id).slice(0,cur?2:3);
-  const key=(driving()?"drive:":"walk:")+(cur?cur.id+"|"+cur.title:"-")+"#"+others.map(r=>r.item.id+r.item.title+r.why).join("|")+"#"+(auto?auto.id+auto.leg:"")+"#"+L.length+(canTp()?"T":"");
-  if(force||key!==rowsKey){rowsKey=key;const body=T.querySelector(".qbody");
-    const row=(it,on,why)=>`<div class="qr${on?" on":""}" data-id="${esc(it.id)}" style="--qc:${it.col}" title="${on?"추적 중":"눌러서 추적"}"><span class="ic">${esc(it.icon)}</span><div class="tx"><div class="t">${why?`<span class="qtag">${esc(why)}</span>`:""}${esc(it.title)}</div>${it.sub?`<div class="s">${esc(it.sub)}</div>`:""}<div class="m"></div></div>${canTp()?`<button type="button" class="tp" title="총장 순간이동">✨</button>`:""}<button type="button" class="go${auto&&auto.id===it.id?" on":""}" title="${driving()?roadDirections:auto&&auto.id===it.id?"자동 이동 멈춤":"여기로 자동 이동"}">${auto&&auto.id===it.id?"■":"▶"}</button></div>`;
-    let h="";if(cur)h+=row(cur,true,"");else if(!L.length)h+=`<div class="qempty">지금은 목표가 없어요. 사람들에게 말을 걸거나 지도(M)에서 가고 싶은 곳을 골라 보세요.</div>`;
+  const key=(driving()?"drive:":"walk:")+(cur?cur.id+"|"+cur.title:"-")+"#"+others.map(r=>r.item.id+r.item.title+r.why).join("|")+"#"+(auto?auto.id+auto.leg:"")+"#"+goals.length+(canTp()?"T":"")+(S.manualOff?"|off":"");
+  if(force||key!==rowsKey){const body=T.querySelector(".qbody");
+    const row=(it,on,why)=>`<div class="qr${on?" on":""}" data-id="${esc(it.id)}" style="--qc:${it.col}" title="${on?L("다시 누르면 추적 해제","Click again to stop tracking"):L("눌러서 추적","Click to track")}"><span class="ic">${esc(it.icon)}</span><div class="tx"><div class="t">${why?`<span class="qtag">${esc(why)}</span>`:""}${esc(it.title)}</div>${it.sub?`<div class="s">${esc(it.sub)}</div>`:""}<div class="m"></div></div>${canTp()?`<button type="button" class="tp" title="총장 순간이동">✨</button>`:""}<button type="button" class="go${auto&&auto.id===it.id?" on":""}" title="${driving()?roadDirections:auto&&auto.id===it.id?"자동 이동 멈춤":"여기로 자동 이동"}">${auto&&auto.id===it.id?"■":"▶"}</button></div>`;
+    let h="";if(cur)h+=row(cur,true,"");else if(S.manualOff&&goals.length)h+=`<div class="qempty">${L("길 안내 꺼짐","Navigation off")}</div>`;else if(!goals.length)h+=`<div class="qempty">지금은 목표가 없어요. 사람들에게 말을 걸거나 지도(M)에서 가고 싶은 곳을 골라 보세요.</div>`;
     if(others.length)h+=`<div class="qsec">${cur?"다음 후보":"추천 목표, 눌러서 추적"}</div><div class="qrec">${others.map(r=>row(r.item,false,r.why)).join("")}</div>`;
-    body.innerHTML=h;}
+    body.innerHTML=h;rowsKey=key;}
   // 거리, 시간 줄은 매번
   for(const el of T.querySelectorAll(".qr")){const it=byId.get(el.dataset.id);if(!it)continue;const m=el.querySelector(".m");const v=rowMeta(it);if(m.innerHTML!==v)m.innerHTML=v;}
   const qa=T.querySelector(".qa");qa.classList.toggle("on",!!auto);const action=driving()?roadDirections:auto?"■ 멈춤":`▶ 자동 <span class="qk">G</span>`;
@@ -557,7 +567,7 @@ function hookBigMap(){const mc=$("ui-mapc");if(!mc||mc.__qn)return;const c=mc.ge
   c.translate=(x,y)=>{lastTr=[x,y];return tr(x,y);};
   c.fillRect=(x,y,w,h)=>{const r=fr(x,y,w,h);try{const rc=mc.getBoundingClientRect();if(h===3&&Math.abs(y-(rc.height-16))<1.5&&lastTr&&w>0){mapXf={s:w/100,mx:lastTr[0],my:lastTr[1],px:G.P.x,pz:G.P.z};bigMapDraw(c,w/100,lastTr,rc.width,rc.height);}}catch(_){}return r;};}
 function bigMapDraw(c,s,me,w,h){if($("ui-map")?.classList.contains("hiking"))return;const P=G.P;const X=x=>(x-P.x)*s+me[0],Z=z=>(z-P.z)*s+me[1];
-  if(wps.length){c.save();c.setLineDash([5,5]);c.lineWidth=2.5;c.strokeStyle=WPC;c.beginPath();wps.forEach((q,i)=>i?c.lineTo(X(q.x),Z(q.z)):c.moveTo(X(q.x),Z(q.z)));if(wps.length>1&&!driving())c.stroke();c.setLineDash([]);
+  if(wps.length){c.save();c.setLineDash([5,5]);c.lineWidth=2.5;c.strokeStyle=WPC;c.beginPath();wps.forEach((q,i)=>i?c.lineTo(X(q.x),Z(q.z)):c.moveTo(X(q.x),Z(q.z)));if(wps.length>1&&!driving()&&!S.manualOff)c.stroke();c.setLineDash([]);
     wps.forEach((q,i)=>{const x=X(q.x),y=Z(q.z);c.fillStyle=WPC;c.strokeStyle="#1b2733";c.lineWidth=2;c.beginPath();c.arc(x,y,9,0,7);c.fill();c.stroke();c.fillStyle="#1b2733";c.font="700 11px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(String(i+1),x,y+0.5);});c.restore();}
   const it=displayTarget(current());if(!it||!S.mini)return;
   c.save();c.setLineDash([]);c.lineCap="round";c.lineJoin="round";
@@ -569,10 +579,17 @@ function bigMapDraw(c,s,me,w,h){if($("ui-map")?.classList.contains("hiking"))ret
   c.font="600 12px 'IBM Plex Sans KR',sans-serif";c.textAlign=x>w-140?"right":"left";const lx=x>w-140?x-14:x+14;const lab=(off?"→ ":"")+it.title+", "+distTxt(pathLeft(it));
   c.lineWidth=3.5;c.strokeStyle="#fff";c.strokeText(lab,lx,y-16);c.fillStyle="#1b2733";c.fillText(lab,lx,y-16);c.restore();}
 // 게임 메뉴(Tab→퀘스트) 줄마다 '추적' 단추를 붙인다(menus.js는 고치지 않음)
+function syncMenuTracking(){
+  for(const b of document.querySelectorAll("button[data-qn-track]")){
+    const on=b.dataset.qnTrack===trackedId,txt=on?L("추적 해제","Stop tracking"):L("📍 추적","📍 Track");
+    if(b.textContent!==txt)b.textContent=txt;
+    b.setAttribute("aria-pressed",String(on));b.title=on?L("길 안내 끄기","Turn off navigation"):L("이 목표를 추적하고 길을 표시","Track and show route");
+  }
+}
 function decorateMenu(){const rows=document.querySelectorAll(".gm-q:not(.done):not([data-qn])");if(!rows.length)return;refresh();
   for(const el of rows){el.dataset.qn="1";const t=(el.querySelector(".t")||{}).textContent||"";const it=items.find(i=>i.match&&i.match.some(m=>m===t))||items.find(i=>i.title===t);if(!it)continue;
-    const b=document.createElement("button");b.type="button";b.className="go qn-go";b.textContent=trackedId===it.id?"추적 중":"📍 추적";b.title="이 목표를 추적하고 길을 표시";b.style.marginLeft="4px";
-    b.onclick=e=>{e.stopPropagation();track(it.id);b.textContent="추적 중";};el.appendChild(b);
+    const b=document.createElement("button");b.type="button";b.className="go qn-go";b.dataset.qnTrack=it.id;b.textContent=trackedId===it.id?L("추적 해제","Stop tracking"):L("📍 추적","📍 Track");b.title=trackedId===it.id?L("길 안내 끄기","Turn off navigation"):L("이 목표를 추적하고 길을 표시","Track and show route");b.setAttribute("aria-pressed",String(trackedId===it.id));b.style.marginLeft="4px";
+    b.onclick=e=>{e.stopPropagation();toggleTrack(it.id);};el.appendChild(b);
     const a=document.createElement("button");a.type="button";a.className="go qn-go";a.textContent="▶";a.title="자동 이동";a.style.marginLeft="4px";
     a.onclick=e=>{e.stopPropagation();try{window.GameMenu&&GameMenu.close&&GameMenu.close();}catch(_){}autoTo(it.id);};el.appendChild(a);}}
 
@@ -646,14 +663,14 @@ let lastUI=0,lastSlow=0,started=false;
 function slowTick(){const P=G.P;refresh(true);
   // 수업 10분 전: 강의실 최우선
   const urgent=items.find(i=>i.kind==="class"&&i.priority>=1000);
-  if(urgent&&!alerted.has(urgent.id)){alerted.add(urgent.id);if(trackedId!==urgent.id)track(urgent.id,true);toast(`⏰ ${urgent.title} ${urgent.startsIn>0?urgent.startsIn+"분 전":"시작"}! ${urgent.b&&urgent.b.label||""}, G로 자동 이동`);sfx("toast");}
+  if(urgent&&!alerted.has(urgent.id)){alerted.add(urgent.id);if(!S.manualOff&&trackedId!==urgent.id)track(urgent.id,true);toast(`⏰ ${urgent.title} ${urgent.startsIn>0?urgent.startsIn+"분 전":"시작"}! ${urgent.b&&urgent.b.label||""}, G로 자동 이동`);sfx("toast");}
   // 추적 중 목표가 사라짐(완료) → 다음 목표
   // 같은 제목의 목표가 id만 바뀌어 다시 나타났으면 완료가 아니다: 조용히 이어서 추적(BUG-020)
   if(trackedId&&!byId.has(trackedId)&&lastTitle){const same=items.find(i=>i.title===lastTitle);if(same){if(arrived.has(trackedId))arrived.add(same.id);trackedId=same.id;S.track=same.id;path=null;if(auto&&auto.id!==same.id)auto.id=same.id;}}
   if(trackedId&&!byId.has(trackedId)){const was=trackedId;const wasAuto=auto&&auto.id===was;if(wasAuto)stop("keep");trackedId=null;path=null;emit("done",was);
     if(S.autoNext&&items.length){const r=recommend()[0];if(r){const wasT=lastTitle;track(r.item.id,true);if(r.item.title!==wasT){toast(`✔ 목표 완료 → 다음 목표: ${r.item.title}`,60000);sfx("good");}}}
     else{renderTracker(true);}}
-  if(!trackedId&&items.length&&(S.autoNext||!started)&&performance.now()>holdUntil){const sv=S.track&&byId.has(S.track)?S.track:null;track(sv,true);}
+  if(!S.manualOff&&!trackedId&&items.length&&(S.autoNext||!started)){const sv=S.track&&byId.has(S.track)?S.track:null;track(sv,true);}
   started=true;
   // 도착(직접 걸어서 와도)
   const cur=current();if(cur&&!auto&&arrivedAt(cur))onArrive(cur,false);
@@ -676,7 +693,7 @@ function init(g){G=g;addEventListener("keydown",onMoveKey,true);setTimeout(()=>{
   trackedId=null;requestAnimationFrame(loop);}
 
 window.QuestNav={register(fn,name){if(typeof fn!=="function")return ()=>{};const p={fn,name:name||fn.name||"provider"};providers.push(p);lastList=0;return ()=>{const i=providers.indexOf(p);if(i>=0)providers.splice(i,1);lastList=0;};},
-  list:()=>refresh(true).slice(),current,track,untrack,autoTo,stop:()=>stop(),trackPoint,recommend,teleport,go,modes:id=>modesFor(id?byId.get(id):current()),waypoint:(x,z,append)=>addWp(x,z,!!append).id,waypoints:()=>wps.map(w=>({id:w.id,x:w.x,z:w.z,name:w.name})),clearWaypoints:clearWps,refresh:()=>refresh(true),
+  list:()=>refresh(true).slice(),current,track,toggleTrack,untrack,autoTo,stop:()=>stop(),trackPoint,recommend,teleport,go,modes:id=>modesFor(id?byId.get(id):current()),waypoint:(x,z,append)=>addWp(x,z,!!append).id,waypoints:()=>wps.map(w=>({id:w.id,x:w.x,z:w.z,name:w.name})),clearWaypoints:clearWps,refresh:()=>refresh(true),
   on(ev,fn){(listeners[ev]=listeners[ev]||[]).push(fn);},get settings(){return Object.assign({},S);},set,
   get auto(){return auto?{id:auto.id,leg:auto.leg}:null;},path:()=>path?{id:path.id,mode:path.mode,approach:path.approach?.slice()??null,total:path.total,left:path.left,n:path.pts.length,off:path.off,pts:path.pts.map(q=>[q[0],q[1]])}:null,KIND};
 const wait=setInterval(()=>{const g=window.__g;if(g&&g.P&&g.scene&&g.camera&&g.astar&&window.THREE){clearInterval(wait);init(g);}},250);

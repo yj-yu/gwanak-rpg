@@ -593,7 +593,7 @@ export class World {
     // 들어온 위치는 늘 받아 둔다(묶어서 보내므로 자주 와도 보내는 양은 늘지 않는다. 도배는 message()의 초당 30개 제한이 막는다).
     const ox = st.x, oz = st.z, had = st.had, pt = st.pt || 0, tn = now(), oin = st.inside, omv = st.mv; st.had = true; st.pt = tn;
     st.x = num(m.x, -3000, 3000); st.z = num(m.z, -3000, 3000); st.y = Math.round(num(m.y, -10, 10) * 100) / 100;
-    st.inside = m.in ? clampStr(m.in, 30) : null; st.mv = m.mv ? 1 : 0; st.r = m.r ? Math.max(1, Math.min(9, m.r | 0)) : 0;   // r: 1 셔틀, 2~9 탈것 종류(vehicles.js)
+    st.inside = m.in ? clampStr(m.in, 30) : null; st.mv = m.mv ? 1 : 0; st.r = m.r ? Math.max(1, Math.min(10, m.r | 0)) : 0;   // r: 1 셔틀, 2~10 탈것 종류(vehicles.js)
     // 속도(m/s, 새 클라이언트만 보낸다): 받는 쪽이 다음 위치가 올 때까지 이어 그리는 데 쓴다
     st.vx = st.mv ? Math.round(num(m.vx, -60, 60) * 10) / 10 : 0; st.vz = st.mv ? Math.round(num(m.vz, -60, 60) * 10) / 10 : 0;
     // 공동 목표 '걷기': 탈것은 세지 않고, 지난 메시지 뒤로 흐른 시간에 걸을 수 있는 만큼(초당 20m, 한 번에 3초분)까지만 센다(순간이동 방지)
@@ -785,7 +785,7 @@ export class World {
   }
   channelChat(ch, c) { return (this.chatLogs.get(ch) || []).filter(x => !c || !this.blocked(c.id, x.id)).slice(-15); }
   welcome(ch, c, chars = this.listFor(c), chans = this.channels()) {
-    return { t: "welcome", v: VERSION, cars:1, now: now(), clock: { ms: CLOCK_MS }, goal: this.goalPub(c && c.id), marks: this.marksFor(c), ch, chans, chars, online: this.onlineCount(), total: this.chars.size, boss: this.bossPub(ch),
+    return { t: "welcome", v: VERSION, cars:1, quadruped:1, drone:1, now: now(), clock: { ms: CLOCK_MS }, goal: this.goalPub(c && c.id), marks: this.marksFor(c), ch, chans, chars, online: this.onlineCount(), total: this.chars.size, boss: this.bossPub(ch),
       meetup: this.meetup && { ...this.meetup, at: undefined }, lb: 1, pal: 1, chat: this.channelChat(ch, c), top: this.board(), notice: this.noticePub() };
   }
 

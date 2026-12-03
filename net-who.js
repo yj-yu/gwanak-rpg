@@ -10,8 +10,12 @@
    외부 API: window.NetWho = {open(), close(), toggle(), friends(), isFriend(id), party(), partyNear(x,z,r), partyMul(x,z), placeOf(x,z), _sortRows, _state} */
 (function boot(n) {
 "use strict";
-if (!window.__net || !window.__g || !window.__g.P) { if ((n || 0) < 800) setTimeout(() => boot((n || 0) + 1), 300); return; }
 if (window.NetWho) return;
+if (typeof location !== "undefined" && !/[?&]who=1\b/.test(location.search || "")) {
+  window.NetWho = { off: true, open() {}, close() {}, toggle() {}, friends: () => ({}), isFriend: () => false, party: () => null, partyNear: () => 0, partyMul: () => 1, placeOf: () => "" };
+  return;
+}
+if (!window.__net || !window.__g || !window.__g.P) { if ((n || 0) < 800) setTimeout(() => boot((n || 0) + 1), 300); return; }
 const N = window.__net, G = window.__g, $ = id => document.getElementById(id);
 const E = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const L = (ko, en) => { try { return window.I18N && I18N.L ? I18N.L(ko, en) : ko; } catch (e) { return ko; } };

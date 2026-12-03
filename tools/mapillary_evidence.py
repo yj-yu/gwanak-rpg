@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Mapillary evidence inventory for campus scenery; never edits game geometry."""
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -37,6 +38,26 @@ def sample_roads(campus, centers, spacing=35, radius=100):
                 points.setdefault(key,(round(x,2),round(z,2)))
     return sorted(points.values(), key=lambda p:min(math.dist(p,c) for c in centers))
 
+def select_coverage_samples(points, centers, budget, radius=50):
+    """Prefer road samples near as many distinct building centers as possible.
+    Input order breaks ties, preserving the existing nearest-building ordering.
+    This is a geometric planning proxy, not measured photographic coverage.
+    """
+    if len(points) <= budget:
+        return points[:]
+    remaining = [(p, {i for i, c in enumerate(centers) if math.dist(p, c) <= radius})
+                 for p in points]
+    uncovered = set(range(len(centers)))
+    selected = []
+    while remaining and len(selected) < budget:
+        # Once every reachable center is covered, fill the budget in original order.
+        best = max(range(len(remaining)),
+                   key=lambda i: len(remaining[i][1] & uncovered))
+        point, covered = remaining.pop(best)
+        selected.append(point)
+        uncovered.difference_update(covered)
+    return selected
+
 def query(token, lon, lat):
     params=urlencode(dict(lat=lat,lng=lon,radius=50,limit=100,fields=FIELDS))
     req=Request("https://graph.mapillary.com/images?"+params,headers={"Authorization":"OAuth "+token})
@@ -44,32 +65,96 @@ def query(token, lon, lat):
         with urlopen(req,timeout=25) as f: result=json.load(f)
     except HTTPError as exc:
         raise RuntimeError("Mapillary HTTP "+str(exc.code)) from None
-    except URLError:
+    except (URLError, TimeoutError):
         raise RuntimeError("Mapillary network error") from None
-    if "data" not in result: raise RuntimeError("Mapillary response missing data")
+    except (ValueError, UnicodeError):
+        raise RuntimeError("Mapillary response is not valid JSON") from None
+    # A successful HTTP status alone does not establish that image metadata was returned.
+    if not isinstance(result, dict) or "error" in result or not isinstance(result.get("data"), list):
+        raise RuntimeError("Mapillary response missing valid data list") from None
+    for row in result["data"]:
+        ident = str(row.get("id", "")) if isinstance(row, dict) else ""
+        if not ident.isascii() or not ident.isdigit() or not int(ident):
+            raise RuntimeError("Mapillary response contains invalid image ID") from None
     return result["data"]
 
+def sequence_id(value):
+    """Normalize Graph API string/object sequence references; unknown stays unknown."""
+    if isinstance(value, dict):
+        value = value.get("id")
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+def captured_ms(value):
+    # Mapillary timestamps are Unix milliseconds. Unknown dates must not
+    # outrank known dates when geometric scores are comparable.
+    if type(value) in (int, float) and math.isfinite(value) and value > 0:
+        return int(value)
+    return None
+
+def select_candidates(candidates):
+    # Preserve geometry as the primary criterion; prefer recent imagery
+    # within a 5-point geometry-score band, with deterministic tie breaks.
+    ordered = sorted(candidates, key=lambda v: (
+        math.floor(v["score"] / 5), -(captured_ms(v.get("captured_at")) or 0),
+        v["score"], v["id"]))
+    selected, counts, seen = [], {}, set()
+    for v in ordered:
+        if v["id"] in seen:
+            continue
+        key = ("sequence", sequence_id(v.get("sequence"))) if sequence_id(v.get("sequence")) else ("image", v["id"])
+        if counts.get(key, 0) >= 3:
+            continue
+        selected.append(v)
+        seen.add(v["id"])
+        counts[key] = counts.get(key, 0) + 1
+        if len(selected) >= 12:
+            break
+    return selected
+
+def finite_number(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def image_coordinates(row):
+    # Optional computed metadata may be missing or invalid; fall back to the
+    # original GeoJSON point rather than ranking a malformed position.
+    for key in ("computed_geometry", "geometry"):
+        geom = row.get(key)
+        if not isinstance(geom, dict) or geom.get("type", "Point") != "Point":
+            continue
+        coords = geom.get("coordinates")
+        if (isinstance(coords, (list, tuple)) and len(coords) == 2
+                and all(finite_number(v) for v in coords)
+                and -180 <= coords[0] <= 180 and -90 <= coords[1] <= 90):
+            return coords
+    return None
+
+
 def rank(row, building, origin):
-    coords=(row.get("computed_geometry") or row.get("geometry") or {}).get("coordinates")
-    if not coords or len(coords)!=2: return None
+    coords=image_coordinates(row)
+    if coords is None: return None
     x,z=xy(*coords,origin)
     ring=building.get("p",[])
     if len(ring)<2: return None
     distance=min(distance_segment(x,z,a,b) for a,b in zip(ring,ring[1:]+ring[:1]))
     if distance>80: return None
     heading=row.get("computed_compass_angle")
-    if heading is None: heading=row.get("compass_angle")
+    if not finite_number(heading): heading=row.get("compass_angle")
     dx,dz=building["c"][0]-x,building["c"][1]-z
     bearing=math.degrees(math.atan2(dx,-dz))%360
-    error=abs((bearing-heading+180)%360-180) if isinstance(heading,(int,float)) else None
-    pano=row.get("camera_type") in {"spherical","equirectangular"}
+    error=abs((bearing-heading+180)%360-180) if finite_number(heading) else None
+    camera_type=row.get("camera_type")
+    if not isinstance(camera_type, str): camera_type=None
+    pano=camera_type in {"spherical","equirectangular"}
     if not pano and error is not None and error>100: return None
     ident=str(row.get("id",""))
     if not ident.isdigit(): return None
-    creator=row.get("creator") or {}
-    return dict(id=ident,url="https://www.mapillary.com/app/?pKey="+ident,creator=creator.get("username"),
-                license="CC BY-SA (verify image terms)",captured_at=row.get("captured_at"),camera_type=row.get("camera_type"),
-                sequence=row.get("sequence"),distance_m=round(distance,1),heading_error_deg=round(error,1) if error is not None else None,
+    creator=row.get("creator")
+    username=creator.get("username") if isinstance(creator, dict) else None
+    if not isinstance(username, str): username=None
+    return dict(id=ident,url="https://www.mapillary.com/app/?pKey="+ident,creator=username,
+                license="CC BY-SA (verify image terms)",captured_at=captured_ms(row.get("captured_at")),camera_type=camera_type,
+                sequence=sequence_id(row.get("sequence")),distance_m=round(distance,1),heading_error_deg=round(error,1) if error is not None else None,
                 score=round(distance+(0 if pano else error*.45 if error is not None else 30),1),
                 position=[round(x,1),round(z,1)])
 
@@ -83,31 +168,32 @@ def main():
     parser.add_argument("--dry-run",action="store_true")
     args=parser.parse_args()
     if not 1<=args.max_queries<=250: parser.error("max-queries must be 1..250")
-    campus=json.loads(Path(args.campus).read_text())
+    campus_bytes=Path(args.campus).read_bytes()
+    campus_sha256=hashlib.sha256(campus_bytes).hexdigest()
+    campus=json.loads(campus_bytes)
     buildings=[b for b in campus["b"] if b.get("c") and (args.all_buildings or str(b.get("d")) in args.buildings)]
     if not buildings: parser.error("no matching building numbers")
-    samples=sample_roads(campus,[b["c"] for b in buildings])[:args.max_queries]
+    centers=[b["c"] for b in buildings]
+    road_samples=sample_roads(campus,centers)
+    samples=(select_coverage_samples(road_samples,centers,args.max_queries)
+             if args.all_buildings else road_samples[:args.max_queries])
+    sample_gps=[gps(*p,campus["origin"]) for p in samples]
     if args.dry_run:
-        print(json.dumps(dict(buildings=[b.get("d") for b in buildings],queries=len(samples),samples=[gps(*p,campus["origin"]) for p in samples]),ensure_ascii=False,indent=2));return
+        print(json.dumps(dict(buildings=[b.get("d") for b in buildings],queries=len(samples),samples=sample_gps,campus_sha256=campus_sha256),ensure_ascii=False,indent=2));return
     token=os.environ.get("MAPILLARY_TOKEN","").strip()
     if not token: parser.error("set MAPILLARY_TOKEN in environment (never commit it)")
     if any(ch.isspace() or ord(ch)<32 or ord(ch)>126 for ch in token):
         parser.error("MAPILLARY_TOKEN contains invalid internal whitespace or characters; check GitHub Secret")
     rows={}
-    for p in samples:
-        for row in query(token,*gps(*p,campus["origin"])):
+    for p in sample_gps:
+        for row in query(token,*p):
             if row.get("id"): rows[str(row["id"])]=row
     result=[]
     for b in buildings:
-        ranked=sorted((v for row in rows.values() if (v:=rank(row,b,campus["origin"]))),key=lambda v:v["score"])
-        selected=[];counts={}
-        for v in ranked:
-            key=v["sequence"] or v["id"]
-            if counts.get(key,0)>=3: continue
-            selected.append(v);counts[key]=counts.get(key,0)+1
-            if len(selected)>=12: break
+        selected=select_candidates(v for row in rows.values() if (v:=rank(row,b,campus["origin"])))
         result.append(dict(building=b.get("d"),name=b.get("n"),center=b["c"],candidates=selected,review="unreviewed"))
     output=dict(schema=1,provider="Mapillary",query_count=len(samples),unique_images=len(rows),buildings=result,
+        campus_sha256=campus_sha256,samples=sample_gps,
         note="Candidates are geometric estimates, not verified visibility. Review photos and licenses before changing scenery.")
     Path(args.output).write_text(json.dumps(output,ensure_ascii=False,indent=2)+"\n")
     print("Wrote evidence for",len(result),"buildings;",len(rows),"unique images.")

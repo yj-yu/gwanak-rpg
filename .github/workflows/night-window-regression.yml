@@ -1,0 +1,29 @@
+name: Night window WebGL regression
+on:
+  pull_request:
+    paths:
+      - 'night-lights.js'
+      - 'gfx-plus.js'
+      - 'tests/night-*-webgl.py'
+      - 'tests/combined-night-webgl.py'
+      - '.github/workflows/night-window-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  webgl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.58.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Atlas UV and world footprint
+        run: python tests/night-window-webgl.py
+      - name: Combined facade shader
+        run: python tests/combined-night-webgl.py
+      - name: World coordinates and building types
+        run: python tests/night-world-webgl.py

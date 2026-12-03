@@ -2,16 +2,23 @@
 // Occupied poses survive Worker hibernation in socket attachments. Only parked/lifecycle changes write storage.
 import "../fleet-specs.js";
 import "../fleet-coast.js";
+import "../drone-flight.js";
+const droneSpec=globalThis.DroneFlight.spec;
 // The research rover is an owned lab vehicle outside the campus traffic fleet.
-const fleet={...globalThis.FleetSpecs,rover:{kind:"car",seats:4,mass:1.48,length:2.8,width:1.65}};
+const fleet={...globalThis.FleetSpecs,rover:{kind:"car",seats:4,mass:1.48,length:2.8,width:1.65},quadruped:{kind:"car",seats:1,mass:1.15,length:2.9,width:1.72},drone:{kind:"car",seats:droneSpec.seats,mass:1.3,length:4.8,width:4.8}};
 const LIMIT = 160, RANGE = 8, SLOW = 4, MAX_SPEED = 65;
 const MAX_PATROLS=3, DISPATCH_TTL=90000;
 const ID = /^[a-zA-Z0-9_.:,~-]{1,100}$/;
-const OWN_MODELS = new Map([["pcx","moto"],["ray","car"],["sl63","car"],["rover","car"]]);
+const OWN_MODELS = new Map([["pcx","moto"],["ray","car"],["sl63","car"],["rover","car"],["quadruped","car"],["drone","car"]]);
 const legacyOwned={sadalla:"pcx",scooter:"pcx",classic:"pcx",kei:"ray",sedan:"sl63"};
 function migrate(row){
   if(Object.hasOwn(fleet,row.model)){
     const maximum=fleet[row.model].seats-1;
+    if(row.model==="drone"){
+      const pose={...row,alt:row.alt??0,v:row.v??0};
+      if(!globalThis.DroneFlight.acceptsPose(pose,pose,0))return null;
+      return {...row,alt:pose.alt,v:pose.v,passengers:[],boost:false,coast:undefined};
+    }
     return row.passengers.length>maximum?{...row,passengers:row.passengers.slice(0,maximum)}:row;
   }
   const owned=row.source==="owned",model=owned?legacyOwned[row.model]:
@@ -93,7 +100,7 @@ export class SharedVehicles {
   restore(conn, attachment) {
     const c = attachment.car&&migrate(attachment.car);
     conn.st.cars = attachment.cars === 1;conn.st.fleetHour=attachment.fleetHour??Math.floor(Date.now()/3600000);
-    conn.st.carMotion=attachment.carMotion===1;
+    conn.st.carMotion=attachment.carMotion===1;conn.st.drone=attachment.drone===1;
     if(conn.st.id){
       conn.st.dispatch=(attachment.dispatch||[]).filter(t=>Date.now()<t.until);
       conn.st.patrolIds=new Set();
@@ -104,7 +111,7 @@ export class SharedVehicles {
         conn.st.patrolIds.add(row.id);
       }
     }
-    if (!conn.st.id || !c || !ID.test(c.id) || !seats(c).includes(conn.st.id)) return;
+    if (!conn.st.id || !c || !ID.test(c.id) || !seats(c).includes(conn.st.id) || (c.model==="drone"&&!conn.st.drone)) return;
     const room = this.room(conn.st.ch), existing = room.cars.get(c.id);
     conn.st.carId = c.id;
     if (!existing || c.rev > existing.rev)room.cars.set(c.id,c);
@@ -118,17 +125,17 @@ export class SharedVehicles {
     const c = this.car(conn);
     const st=conn.st,room=this.rooms.get(st.ch);
     const active=st.patrolIds?.size?[...st.patrolIds].map(id=>room?.cars.get(id)).filter(c=>c?.pursuit===st.id).map(copy):null;
-    return {patrols:active?.length?active:undefined,dispatch:st.dispatch?.length?st.dispatch:undefined,cars:conn.st.cars ? 1 : undefined, carMotion:st.carMotion?1:undefined, fleetHour:conn.st.fleetHour, car:c && seats(c).includes(conn.st.id) ? copy(c) : undefined };
+    return {patrols:active?.length?active:undefined,dispatch:st.dispatch?.length?st.dispatch:undefined,cars:conn.st.cars ? 1 : undefined, carMotion:st.carMotion?1:undefined, drone:st.drone?1:undefined, fleetHour:conn.st.fleetHour, car:c && seats(c).includes(conn.st.id) ? copy(c) : undefined };
   }
   send(conn, message) { try { conn.send(JSON.stringify({ t:"car", ...message })); } catch (_) {} }
   emit(room, message, filter) {
-    this.world.bcastCh(room.ch, { t:"car", ...message }, null, k => k.st.cars && (!filter || filter(k)));
+    this.world.bcastCh(room.ch, { t:"car", ...message }, null, k => k.st.cars && (message.car?.model!=="drone" || k.st.drone) && (!filter || filter(k)));
   }
   occupants(room, c) {
     return seats(c).map(id => this.world.byId.get(id)).filter(k => k && k.st.ch === room.ch && k.st.carId === c.id);
   }
   startCoast(room,c,speed,clear){
-    if(Math.abs(speed)<=.1)return;
+    if(c.model==="drone"||Math.abs(speed)<=.1)return;
     const max=Math.abs(FleetCoast.sample(speed,Infinity).distance),dx=Math.sign(speed)*Math.sin(c.yaw),dz=Math.sign(speed)*Math.cos(c.yaw);
     let limit=Number.isFinite(clear)?Math.max(0,Math.min(max,clear)):max;
     for(const [start,dir] of [[c.x,dx],[c.z,dz]])if(dir)limit=Math.min(limit,(3000*Math.sign(dir)-start)/dir);
@@ -173,7 +180,7 @@ export class SharedVehicles {
     for (const k of occupants) {
       const s = k.st, moving = Math.abs(c.v) > .1;
       Object.assign(s, { x:c.x, z:c.z, y:c.yaw, inside:null, had:true, mv:moving ? 1 : 0,
-        r:c.driver===s.id ? (c.kind==="moto" ? 3 : 5) : 0, vx:c.v*Math.sin(c.yaw), vz:c.v*Math.cos(c.yaw) });
+        r:c.driver===s.id ? (c.model==="drone"?9:c.model==="quadruped"?10:c.kind==="moto" ? 3 : 5) : 0, vx:c.v*Math.sin(c.yaw), vz:c.v*Math.cos(c.yaw) });
       s.pv = (s.pv || 0) + 1;
       this.world.queueP(k);
       // A driver's last accepted pose can be the final packet before hibernation. Other seat attachments
@@ -193,13 +200,13 @@ export class SharedVehicles {
     // Encode each negotiated wire format once, only when a nearby viewer needs it.
     let motion, full;
     for(const k of this.world.members.get(room.ch)||[]){
-      if(!k.st.id || !k.st.cars)continue;
+      if(!k.st.id || !k.st.cars || (c.model==="drone"&&!k.st.drone))continue;
       const dx=k.st.x-c.x,dz=k.st.z-c.z;
       if(dx*dx+dz*dz>270*270)continue;
       try {
         if(k.st.carMotion){
           motion??=JSON.stringify({t:"car",op:"motion",car:{id:c.id,rev:c.rev,x:c.x,z:c.z,yaw:c.yaw,v:c.v,hp:c.hp,
-            ...(c.model==="roadster"?{alt:c.alt,thrust:c.thrust,boost:c.boost}:{}),
+            ...((c.model==="roadster"||c.model==="drone")?{alt:c.alt,thrust:c.thrust,boost:c.boost}:{}),
             ...(c.model==="sl63"?{roof:c.roof}:{})}});
           k.send(motion);
         }else{
@@ -239,7 +246,7 @@ export class SharedVehicles {
   disconnect(conn) {
     const current=this.rooms.get(conn.st.ch);
     if(current)for(const c of current.cars.values())if(c.pursuit===conn.st.id)this.withdraw(current,c);
-    conn.st.cars=false;conn.st.carMotion=false;delete conn.st.fleetHour;delete conn.st.dispatch;delete conn.st.patrolIds;
+    conn.st.cars=false;conn.st.carMotion=false;conn.st.drone=false;delete conn.st.fleetHour;delete conn.st.dispatch;delete conn.st.patrolIds;
     const c = this.car(conn);
     if (!c || !seats(c).includes(conn.st.id)) return;
     const room = this.room(conn.st.ch), wasDriver = c.driver===conn.st.id;
@@ -278,7 +285,8 @@ export class SharedVehicles {
       c.hp = Math.max(0,c.hp-damage);
       delete c.coast;delete c.coastTimer;
       c.v = c.driver ? Math.max(-MAX_SPEED, Math.min(MAX_SPEED,c.v+vx*Math.sin(c.yaw)+vz*Math.cos(c.yaw))) : 0;
-      if (!c.driver) {
+      if(c.model==="drone")c.v=Math.max(0,Math.min(droneSpec.maxSpeed,c.v));
+      if (!c.driver&&c.model!=="drone") {
         const skid=Math.min(4, dv*dv/18)*Math.sign(dv);
         c.x=Math.max(-3000,Math.min(3000,c.x+nx*skid));
         c.z=Math.max(-3000,Math.min(3000,c.z+nz*skid));
@@ -301,13 +309,14 @@ export class SharedVehicles {
   }
   acceptPose(c,m) {
     const now=Date.now(), dt=Math.min(3,Math.max(0,(now-(c.poseAt??c.rev))/1000));
-    const flying=c.model==="roadster",speedLimit=flying?110:MAX_SPEED,alt=m.alt??0;
-    if (!Number.isFinite(alt)||alt<0||alt>(flying?42:0)||Math.abs(alt-(c.alt||0))>1+10*dt ||
+    const drone=c.model==="drone",roadster=c.model==="roadster",flying=drone||roadster,speedLimit=drone?droneSpec.maxSpeed:roadster?110:MAX_SPEED,alt=m.alt??0;
+    if(drone&&!globalThis.DroneFlight.acceptsPose({...c,alt:c.alt??0},{...m,alt},dt))return false;
+    if (!Number.isFinite(alt)||alt<0||alt>(drone?droneSpec.maxAlt:roadster?42:0)||Math.abs(alt-(c.alt||0))>1+10*dt ||
         !position(m) || !bounded(m.v,speedLimit) || (m.hp!=null && (!Number.isFinite(m.hp)||m.hp<0||m.hp>100)) ||
         dist(c,m)>3+speedLimit*dt) return false;
     c.x=m.x;c.z=m.z;c.yaw=angle(m.yaw);c.v=m.v;c.poseAt=now;
     c.alt=alt;c.thrust=flying&&bounded(m.thrust,1)?Math.max(0,m.thrust):0;
-    c.boost=flying&&m.boost===true;
+    c.boost=roadster&&m.boost===true;
     if(c.model==="sl63"&&typeof m.roof==="boolean")c.roof=m.roof;
     if (m.hp!=null)c.hp=Math.min(c.hp,Math.round(m.hp));
     return true;
@@ -328,13 +337,14 @@ export class SharedVehicles {
       const peer=[...peers].find(k=>k!==conn&&k.st.cars&&Number.isSafeInteger(k.st.fleetHour));
       st.fleetHour=peer?.st.fleetHour??st.fleetHour??Math.floor(Date.now()/3600000);
       for(const car of room.cars.values())this.advanceCoast(room,car);
-      st.cars=true;st.carMotion=m.motion===1;this.world.keep(conn);
-      return this.send(conn,{op:"sync",fleetHour:st.fleetHour,dispatch:(st.dispatch||[]).filter(t=>Date.now()<t.until).map(t=>t.id),cars:[...room.cars.values()].map(copy)});
+      st.cars=true;st.carMotion=m.motion===1;st.drone=m.drone===1||this.car(conn)?.model==="drone";this.world.keep(conn);
+      return this.send(conn,{op:"sync",fleetHour:st.fleetHour,dispatch:(st.dispatch||[]).filter(t=>Date.now()<t.until).map(t=>t.id),cars:[...room.cars.values()].filter(c=>c.model!=="drone"||st.drone).map(copy)});
     }
     if (!st.cars || typeof m.id!=="string" || !ID.test(m.id)) return ack(false,"invalid");
     await this.load(room);
     if (this.world.byId.get(who)!==conn || st.id!==who || st.ch!==room.ch || st.busy) return;
     let c=room.cars.get(m.id);
+    if((c?.model==="drone"||m.model==="drone")&&!st.drone)return ack(false,"unsupported");
     this.advanceCoast(room,c);
     if(m.op==="incident"){
       // Civilian reactions run locally; reports can only summon pursuit against the reporter.
@@ -404,8 +414,8 @@ export class SharedVehicles {
       if (c && !c.hp && !st.carId) return ack(true);
       if (!c || st.carId!==c.id || !seats(c).includes(who)) return ack(false,"seat");
       const wasDriver=c.driver===who;
-      if (wasDriver && m.x!=null) this.acceptPose(c,m);
-      if (c.hp && m.voluntary===true && c.alt>.4) return ack(false,"airborne");
+      if (wasDriver && m.x!=null && !this.acceptPose(c,m) && c.model==="drone" && m.voluntary===true)return ack(false,"pose");
+      if (c.hp && m.voluntary===true && (c.model==="drone"?(c.alt>.15||Math.abs(c.v)>.15):c.alt>.4)) return ack(false,"airborne");
       const exit=c.hp && m.voluntary===true ? {id:who,speed:c.v} : undefined;
       if (!c.hp)this.wreck(room,c);else this.exit(conn,c);
       if(wasDriver && exit)this.startCoast(room,c,exit.speed,m.coastLimit);
@@ -440,7 +450,7 @@ export class SharedVehicles {
       if (!c.hp || !position(m) || dist(st,m)>17) return ack(false,"invalid");
       c.x=m.x;c.z=m.z;c.yaw=angle(m.yaw);c.v=0;
     }else if (dist(st,c)>RANGE) return ack(false,"far");
-    if (c.model==="cybercab"||c.alt>.4)return ack(false,"unavailable");
+    if (c.model==="cybercab"||c.alt>.4||(c.model==="drone"&&(c.alt>.15||Math.abs(c.v)>.15)))return ack(false,"unavailable");
     if (!c.hp) return ack(false,"broken");
     if (Math.abs(c.v)>SLOW) return ack(false,"moving");
     if (c.driver && this.world.blocked(c.driver,who)) return ack(false,"blocked");

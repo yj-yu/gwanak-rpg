@@ -1,0 +1,34 @@
+require("../drone-flight.js");
+require("../drone-client.js");
+function regress(C,F){
+  let count=0;
+  const ok=(v,msg)=>{if(!v)throw Error(msg);count++;};
+  const game={D:{bounds:[-30,-30,30,30]},buildingAt:()=>null};
+  const p={x:0,z:0,yaw:0,alt:0,v:0},ground=()=>0,pad=()=>true;
+  const env=C.environment(game,ground,pad);
+  ok(C.available(false,false,false),"offline");
+  ok(!C.available(true,true,false)&&!C.available(true,false,true),"mixed deployment rejected");
+  ok(C.available(true,true,true),"new online");
+  ok(C.canSpawn(0,0,0,env),"clear pad");
+  ok(!C.canSpawn(29,0,0,env),"rotor bounds");
+  ok(!C.canSpawn(0,0,0,C.environment(game,ground,()=>false)),"non-pad");
+  ok(!C.canSpawn(0,0,0,C.environment(game,ground,pad,[[1,0]])),"person blocks launch");
+  ok(!C.canSpawn(0,0,0,C.environment(game,ground,pad,[],[{x:2,z:0,y:0,h:1,r:1}])),"vehicle blocks launch");
+  const next=C.step(p,{ascend:true},.2,env);
+  ok(Math.abs(next.alt-1)<1e-8&&next.thrust===1&&!next.boost,"pilot takeoff");
+  ok(C.step(next,{descend:true},.25,env).alt<.01,"pilot descent");
+  ok(C.step(p,{ascend:true},0,env).alt===0,"pause");
+  game.D={bounds:[50,50,80,80]};
+  ok(!C.canSpawn(0,0,0,env)&&C.step(p,{},.1,env)===null,"region swap");
+  game.D={bounds:[-30,-30,30,30]};
+  game.buildingAt=()=>({top:10});
+  ok(!C.canSpawn(0,0,0,env),"roof");
+  game.buildingAt=()=>({top:undefined});
+  ok(C.step(p,{},.1,env)===null,"unknown building");
+  let pos,rot;
+  const mesh={position:{set:(...a)=>pos=a},rotation:{set:(...a)=>rot=a}};
+  ok(C.place(mesh,{...p,alt:5},()=>7)&&pos.join(",")==="0,12,0"&&rot.join(",")==="0,0,0","level pose above actual ground");
+  ok(!C.place(mesh,p,()=>NaN),"bad ground ignored");
+  return count;
+}
+console.log("PASS: "+regress(globalThis.DroneClient,globalThis.DroneFlight)+" D-03 client assertions");

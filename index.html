@@ -5,7 +5,7 @@
 addEventListener("keydown",fix,true);addEventListener("keyup",fix,true);})();</script><script src="perf.js"></script><!-- 로딩, 성능 공통 도구: 부팅 타임라인(?prof=1), BuildQueue, TexCache, DistVis (perf.js) -->
 <script src="mode.js"></script><!-- 혼자 하기 / 함께하기 고르기, 모드별 진행 분리 (mode.js) -->
 <script src="cheat.js"></script><!-- 치트(혼자 하기 전용): 설정의 스위치로 뭐든지 공짜, window.Cheat (cheat.js) -->
-<script>if(/[?&]mode=field\b/.test(location.search))location.replace("field.html");</script><!-- 현장 모드(GPS, 별도 시작 모드)로 바로 가기: index.html?mode=field → field.html -->
+<script>if(/[?&]mode=(?:field|gps)\b/.test(location.search))location.replace("field.html");</script><!-- GPS 모드(별도 시작 모드)로 바로 가기: index.html?mode=gps 또는 ?mode=field → field.html -->
 <script src="i18n.js"></script><script src="ui-options.js"></script><!-- 표시, 편의 옵션과 공통 이름표 레지스트리 window.UIOpt, window.Labels (ui-options.js, 다른 모듈보다 먼저) --><!-- 언어 전환 한국어/English: 오른쪽 아래 버튼, 사전은 i18n-en.js (i18n.js) -->
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -121,7 +121,7 @@ body.touch #hint kbd,body.touch .keys{display:none}
 <canvas id="c" aria-label="관악캠퍼스 3D 지도"></canvas>
 <div id="loading"><div><h1>SNU Online</h1><p id="loadmsg">실제 캠퍼스 지도를 불러오는 중…</p></div></div>
 <script src="loading.js"></script><!-- 로딩 화면 개그 문구, 꿀팁 (loading.js) -->
-<script src="field-link.js"></script><!-- 현장 모드 연결: 시작 화면 「현장 모드」 메뉴, 휴대폰 로딩 화면 지름길, 현장 칭호 반영. 현장 모드 본체는 field.html + field.js + field-map.json (field-link.js) -->
+<script src="field-link.js"></script><!-- GPS 모드 연결: 시작 화면 「GPS 모드」 메뉴, 휴대폰 로딩 화면 지름길, 현장 칭호 반영. GPS 모드 본체는 field.html + field.js + field-map.json (field-link.js) -->
 
 <div id="hud" class="panel">
   <div><h1>SNU Online</h1><div class="sub">OpenStreetMap 실제 건물, 길 + 실제 고도</div></div>
@@ -1134,9 +1134,12 @@ function joyStart(){}
     P.mt=null;set(e);e.preventDefault();};
   J.addEventListener("pointerdown",e=>{if(joy.on)return;joyStart(e,false);});
   addEventListener("pointermove",e=>{if(joy.on&&e.pointerId===joy.id){set(e);e.preventDefault();}},{passive:false});
-  const end=e=>{if(!joy.on||e.pointerId!==joy.id)return;joy.on=false;joy.id=null;joy.x=joy.y=0;K.style.transform="";J.style.transform="";J.classList.remove("joy-active");
+  const reset=()=>{joy.on=false;joy.id=null;joy.x=joy.y=0;K.style.transform="";J.style.transform="";J.classList.remove("joy-active");};
+  const end=e=>{if(!joy.on||e.pointerId!==joy.id)return;reset();
     clearTimeout(mobMoveT);mobMoveT=setTimeout(()=>document.body.classList.remove("mob-moving"),750);};
-  addEventListener("pointerup",end);addEventListener("pointercancel",end);}
+  const suspend=()=>{reset();clearTimeout(mobMoveT);document.body.classList.remove("mob-moving");};
+  addEventListener("pointerup",end);addEventListener("pointercancel",end);
+  addEventListener("blur",suspend);document.addEventListener("visibilitychange",()=>{if(document.hidden)suspend();});}
 $("runBtn").onclick=()=>{runToggle=!runToggle;$("runBtn").classList.toggle("on",runToggle);};
 function enableTouch(){if(document.body.classList.contains("touch"))return;document.body.classList.add("touch");$("runBtn").hidden=false;}
 if(matchMedia("(pointer: coarse)").matches||navigator.maxTouchPoints>0)enableTouch();
@@ -1778,7 +1781,7 @@ if(HK("init",window.__g)!==true)welcome();
 <script src="deptshow.js"></script><!-- 전공 산책: 건물 카드의 학과 소개와 연구 이스터에그 22개 -->
 <script src="brag.js"></script><script src="brag-show.js"></script><script src="brag-rare.js"></script><script src="brag-read.js"></script><!-- 자랑거리: 업적 120여 개(등급, 점수, 숨은 업적), 프로필 카드 PNG 자랑하기, 진열장, 희귀 칭호, 오라와 발자국, 극악 수집(변종, 때와 곳, 옥상, 절기), 읽을거리(명예의 전당, 관악당 주간호, 안내문, 책) (brag*.js) -->
 <script src="ui-panels.js"></script><script src="ui-notify.js"></script><script src="ui-polish.js"></script><script src="tutorial.js"></script><!-- UI 정리: 끌어 옮기는 패널 window.Panels, 알림 센터 window.Notify, HUD 배치, 행동 줄, 더보기, 휠, 도움말 window.HUD, 관악 적응 튜토리얼 window.Tutorial (?tut=1) -->
-<script src="vehicle-entry.js"></script><script src="vehicles.js"></script><!-- 밤 자동차 불빛: 전조등, 미등, 브레이크, 도로 빛 웅덩이, 셔틀 실내등, window.CarLights, ?carlights=0 끄기 (car-lights.js) --><!-- 내 탈것, 레이싱: 관악 중고 탈것 상회, V로 소환하고 직접 운전, 유지비, 주차 단속, 캠퍼스 도로 폐쇄 레이싱과 고스트 (vehicles.js) -->
+<script src="vehicle-entry.js"></script><script src="drone-flight.js"></script><script src="drone-model.js"></script><script src="drone-client.js"></script><script src="vehicles.js"></script><!-- 밤 자동차 불빛: 전조등, 미등, 브레이크, 도로 빛 웅덩이, 셔틀 실내등, window.CarLights, ?carlights=0 끄기 (car-lights.js) --><!-- 내 탈것, 레이싱: 관악 중고 탈것 상회, V로 소환하고 직접 운전, 유지비, 주차 단속, 캠퍼스 도로 폐쇄 레이싱과 고스트 (vehicles.js) -->
 <script src="gigs.js"></script><!-- 돈 벌기: 학생회관 앞 알바 게시판, 배식, 서가 정리, 과외, 연구실 조교, 버스킹, 퀵 배달(탈것 1.5배), 축제 스태프, 장학금, Balance "gig" 하루 상한 (gigs.js) -->
 <script src="play-kit.js"></script><script src="scores.js"></script><!-- 랭킹, 리더보드: 기록 모으기, 서버 순위(score, rank), 주간 시즌, 미니게임 결과 한 줄, 기록 카드, window.Scores (scores.js) --><!-- 놀이 공용 도구: 문구 짝, 저장, 상한, 점수 고리, E 상호작용, 놀거리 입구, window.PlayKit (play-kit.js) -->
 <script src="fishing.js"></script><!-- 관악 낚시: 자하연, 호수공원 연못, 계곡 소, 31가지 도감, 낚싯대 4단계, 떡밥, 방생과 기증, 주간 월척 대회, window.Fishing (fishing.js) -->

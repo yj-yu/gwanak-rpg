@@ -26,9 +26,6 @@ const ART=[
  {id:"hill",src:"art/chuno-hill.jpg",
   t:L("301동 언덕의 관악 추노","The Gwanak Chase on Bldg 301 Hill"),
   d:L("붉은 머플러를 휘날리며 계단을 뛰어 내려가는 대길 선배와, 가죽 서류철을 품에 안고 웃으며 뒤쫓는 지도교수님.","Senior Dae-gil dashing down the steps in his fluttering red scarf, with his advisor smiling warmly right behind holding a worn leather folder.")},
- {id:"gate",src:"art/chuno-sunset-gate.jpg",
-  t:L("노을 진 정문 앞, 나란히 걷는 길","Side by Side at the Sunset Main Gate"),
-  d:L("5년 전 첫 실험 노트를 함께 펼쳐 보며 정문 너머 국밥집으로 향하는 두 사람. 진짜 추노는 끝까지 놓치지 않는 마음이었다.","Sharing a five-year-old lab notebook as they walk out past the Main Gate for hot soup. The real chase was refusing to let go.")},
  {id:"gukbap",src:"art/gwanak-gukbap.jpg",
   t:L("녹두거리 눈물의 국밥 한 그릇","A Steaming Bowl of Soup in Nokdu"),
   d:L("김이 모락모락 오르는 뚝배기 두 그릇과 깍두기. '오늘은 논문 얘기 말고 국밥 얘기만 하세.'","Two bubbling earthenware bowls with radish kimchi. 'No talk of papers tonight, only soup.'")},
@@ -62,9 +59,6 @@ const ART=[
  {id:"festival",src:"art/gwanak-budeulgol-festival.jpg",
   t:L("버들골 가을 밤의 등불 앙코르","Autumn Lantern Encore at Budeulgol"),
   d:L("붉은 단풍과 초승달 아래 노란 등불이 켜진 버들골 노천극장, 어쿠스틱 기타 선율에 맞춰 수백 개의 응원봉이 흔들리는 가을 축제 밤.","Under red maples and a crescent moon, warm amber lanterns and swaying lightsticks fill Budeulgol amphitheater for an acoustic autumn encore.")},
- {id:"winter_gate",src:"art/gwanak-winter-snow-gate.jpg",
-  t:L("눈 내리는 정문과 붕어빵 수레의 겨울 온기","Snowy Main Gate & Warm Bungeoppang Cart"),
-  d:L("함박눈이 흩날리는 겨울 저녁, 노란 가로등 불빛 아래 정문 옆 빨간 천막 붕어빵 수레 앞에서 따뜻한 봉투를 나누어 드는 관악의 겨울 풍경.","At snowy winter dusk beneath golden lamps beside the Main Gate, smiling students share piping-hot pastries from a cozy red-awning cart.")},
  {id:"spring_lib",src:"art/gwanak-library-spring.jpg",
   t:L("벚꽃 피는 도서관 옥상 정원의 봄 오후","Spring Afternoon at the Blossom Library Rooftop"),
   d:L("연분홍 벚꽃잎이 흩날리는 사월의 햇살 아래, 도서관 유리 옥상 테라스 원목 벤치에 앉아 관악산 능선을 바라보며 책을 읽는 관악의 봄.","Beneath drifting cherry petals and golden April sunlight, students read and sketch on the wooden rooftop terrace overlooking Gwanaksan.")}
@@ -178,7 +172,7 @@ function sayQuote(backBld){
   }
   K.snd("good");
   G.cardOpen("🧣 "+L("대길 선배의 한마디","Senior Dae-gil's Pep Talk"),L("을마나 좋아~","How sweet would that be~"),
-    `<figure class="ch-art"><img src="art/chuno-sunset-gate.jpg" alt="" loading="lazy"></figure><p>${E(q)}</p>`+
+    `<p>${E(q)}</p>`+
     `<p class="note">${bonus?E(L("체력 +12, {s}","Stamina +12, {s}",bonus)):E(L("들어도 들어도 기운이 나는 한마디다.","A line that always lifts your spirits."))}</p>`);
   G.act(L("🧣 돌아가기","🧣 Back"),()=>openHub(backBld),true);
   G.act(L("닫기","Close"),backBld?()=>G.renderBuildingCard(backBld):G.closeCard);
@@ -281,7 +275,7 @@ function startRun(backBld){
     K.score("chuno_run",finalScore,{better:"high",unit:L("점","pts")});
     if(won&&finalScore>=180)giveTitle(L("전설의 관악 추노꾼","Legendary Gwanak Tracker"));
     K.snd(won?"levelup":"good");
-    const body=`<figure class="ch-art"><img src="${won?"art/chuno-sunset-gate.jpg":"art/chuno-hill.jpg"}" alt="" loading="lazy"></figure>
+    const body=`<figure class="ch-art"><img src="${won?"art/gwanak-gukbap.jpg":"art/chuno-hill.jpg"}" alt="" loading="lazy"></figure>
       <p>${E(won?L("정문 앞 노을 아래 도착! 뒤따라온 교수님이 웃으며 따뜻한 보리차를 건네신다. \"허허, 참 잘 뛰었네. 이제 국밥 먹으러 가세!\" 대길 선배: \"을마나 좋아~\"","Reached the sunset Main Gate! The professor catches up smiling with warm barley tea: \"Great run! Now let's get some hot soup!\" Dae-gil: \"How sweet is this~\""):L("중간에 숨이 차서 잠깐 멈췄다! 교수님이 금세 따라와 어깨를 두드려 주신다. \"괜찮네, 천천히 걸어 내려가세.\"","Paused to catch your breath! The professor catches up and pats your shoulder: \"No rush, let's walk down together.\""))}</p>
       <p class="note">${E(L("점수 {#}점 (보리차 {#}, 노트 {#})","Score {#} pts (Barley Tea {#}, Notes {#})",finalScore,tea,notes))}${bonus?" ("+E(bonus)+")":""}</p>`;
     G.cardOpen(won?"🏆 "+L("정문 도착! 눈물의 국밥 타임","Reached the Gate! Soup Time"):L("🏃 추노 중간 휴식","🏃 Breather on the Hill"),L("최고 기록 {#}점","Best {#} pts",st.runBest),body);

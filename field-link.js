@@ -1,11 +1,11 @@
-/* 현장 모드 연결 (field-link.js): 3D 본체와 별도 시작 모드인 현장 모드(field.html)를 잇는다. 본체 코드는 바꾸지 않는다.
-   - 시작 화면(#gm-title) 메뉴에 「현장 모드」를 넣는다.
-   - 휴대폰에서는 로딩 화면 아래에 현장 모드로 바로 가는 줄을 띄운다(3D가 다 뜨기를 기다리지 않게).
-   - 현장 모드가 이 브라우저에 남긴 결과("gwanak-field-v1")를 읽어 칭호를 준다. 보상은 칭호뿐이다(레벨, 능력치 없음).
+/* GPS 모드 연결 (field-link.js): 3D 본체와 별도 시작 모드인 GPS 모드(field.html)를 잇는다. 본체 코드는 바꾸지 않는다.
+   - 시작 화면(#gm-title) 메뉴에 「GPS 모드」를 넣는다.
+   - 휴대폰에서는 로딩 화면 아래에 GPS 모드로 바로 가는 줄을 띄운다(3D가 다 뜨기를 기다리지 않게).
+   - GPS 모드가 이 브라우저에 남긴 결과("gwanak-field-v1")를 읽어 칭호를 준다. 보상은 칭호뿐이다(레벨, 능력치 없음).
    - index.html?mode=field 는 맨 위 한 줄에서 field.html로 넘긴다.
    - 실제 위치 연동(2026-11-29, 사용자 결정 "언제든 3D 모드 할 수 있도록, 기존 게임 활용할 수 있게"):
      3D 안에서 내 아바타가 실제 GPS 위치를 따라간다. 걸어서 명소에 가면 기존 게임의 스탬프, 빛알, 탐험, 조우, 전설이 그대로 일어난다.
-     켜는 길: HUD 「📍 현장」 버튼, 또는 현장 모드의 「🎮 3D」 버튼(index.html?at=x,z&gps=1). 화면 위 띠의 ✕로 언제든 끈다.
+     켜는 길: HUD 「📍 GPS」 버튼, 또는 GPS 모드의 「🎮 3D」 버튼(index.html?at=x,z&gps=1). 화면 위 띠의 ✕로 언제든 끈다.
      정확도 50m보다 나쁜 값은 버리고, 지도 밖이면 움직이지 않는다. 건물 안으로는 끌고 들어가지 않는다(가장 가까운 바깥 자리).
      좌표는 서버로 보내지 않는다(함께하기를 켜 두면 게임 속 아바타 위치는 평소처럼 다른 사람에게 보인다는 점을 켤 때 알린다).
    외부 API: window.FieldLink = {read(), sync(), addTitleButton(), menu(), gps:{on, start(), stop(), feed(fix), state()}}, 테스트 tests/fieldtest.js */
@@ -19,7 +19,7 @@ const seen=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"[]");}catch(_)
 function addTitleButton(){const nav=document.querySelector("#gm-title nav");if(!nav||nav.querySelector("[data-field]"))return false;
   const f=read(),n=f?Object.keys(f.stamps||{}).length:0;
   const a=document.createElement("a");a.className="gm-big";a.href="field.html";a.dataset.field="1";a.style.textDecoration="none";
-  a.innerHTML=`현장 모드 <small>${n?"현장 도장 "+n+"개, ":""}실제 캠퍼스에서 GPS로</small>`;
+  a.innerHTML=`GPS 모드 <small>${n?"현장 도장 "+n+"개":"실제 캠퍼스"}</small>`;
   const before=nav.querySelector('[data-a="settings"]');nav.insertBefore(a,before||null);return true;}
 // #gm-title은 body에 붙는다. body가 아직 없을 때 불려도 되게 나중에 다시 건다
 function watchBody(){if(!document.body)return setTimeout(watchBody,50);try{new MutationObserver(()=>addTitleButton()).observe(document.body,{childList:true});}catch(_){}addTitleButton();}
@@ -28,8 +28,8 @@ watchBody();
 /* 로딩 화면 지름길: 손가락으로 쓰는 기기에서만 */
 function loadingLink(){if(TEST||!document.body)return;if(!(window.matchMedia&&matchMedia("(pointer:coarse)").matches))return;
   const L=document.getElementById("loading");if(!L||L.hidden)return;
-  const a=document.createElement("a");a.id="field-jump";a.href="field.html";a.textContent="📍 지금 캠퍼스에 있나요? 현장 모드로 바로 가기";
-  a.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:60;background:#1b2733f2;border:1px solid #f0b33a;color:#f0b33a;border-radius:999px;padding:13px 18px;font:600 14px system-ui,sans-serif;text-decoration:none;white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis";
+  const a=document.createElement("a");a.id="field-jump";a.href="field.html";a.textContent="GPS 모드로 이동";
+  a.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:60;background:#1b2733f2;border:1px solid #ffffff33;color:#eef1f4;border-radius:8px;padding:12px 16px;font:500 13px system-ui,sans-serif;text-decoration:none;white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis";
   document.body.appendChild(a);const t=setInterval(()=>{const l=document.getElementById("loading");if(!l||l.hidden||getComputedStyle(l).display==="none"){clearInterval(t);a.remove();}},400);}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",loadingLink);else loadingLink();
 
@@ -41,7 +41,7 @@ function sync(){const f=read();if(!f||!Array.isArray(f.titles)||!f.titles.length
   for(const t of fresh){try{st.giveTitle(t);}catch(_){}}
   if(keep&&st.S){st.S.title=keep;try{st.setTag&&st.setTag();}catch(_){}}
   try{localStorage.setItem(KEY,JSON.stringify(done.concat(fresh)));}catch(_){}
-  try{window.__g&&window.__g.toast("📍 현장 모드 기록 반영: 현장 도장 "+Object.keys(f.stamps||{}).length+"개");}catch(_){}
+  try{window.__g&&window.__g.toast("📍 GPS 모드 기록 반영: 현장 도장 "+Object.keys(f.stamps||{}).length+"개");}catch(_){}
   return fresh.length;}
 let tries=0;const wait=setInterval(()=>{if(++tries>600)return clearInterval(wait);const r=window.__rpg;if(!r||!r.started)return;if(sync()!==-1)clearInterval(wait);},1000);
 
@@ -75,12 +75,12 @@ function gpsStart(silent){if(GPS.on||!G())return false;GPS.on=true;GPS.tgt=null;
   if(!silent)say("📍 실제 위치 연동 켬. 이제 내가 걷는 대로 아바타가 움직여요. 차도, 계단에서는 화면 대신 앞을 봐 주세요.");return true;}
 function gpsStop(tell){if(!GPS.on)return;GPS.on=false;clearInterval(GPS.timer);if(GPS.watch!=null){try{navigator.geolocation.clearWatch(GPS.watch);}catch(_){}GPS.watch=null;}
   if(GPS.wl){try{GPS.wl.release();}catch(_){}GPS.wl=null;}if(GPS.bar){GPS.bar.remove();GPS.bar=null;}if(tell)say("실제 위치 연동을 껐어요. 다시 조작으로 움직여요.");}
-/* HUD 「📍 현장」: 실제 위치 연동 켜고 끄기, 2D 현장 모드로 가기 */
+/* HUD 「📍 GPS」: 실제 위치 연동 켜고 끄기, 2D GPS 모드로 가기 */
 function menu(){const g=G();if(!g)return;const f=read(),n=f?Object.keys(f.stamps||{}).length:0;
-  g.cardOpen("📍 현장","실제 캠퍼스와 잇기",`<p><b>실제 위치 연동</b>을 켜면 3D 안의 내가 진짜 내 위치를 따라가요. 걸어서 가면 스탬프, 빛알, 탐험, 조우 같은 기존 게임이 그대로 일어납니다.</p><p><b>현장 모드</b>는 배터리를 덜 쓰는 2D 지도예요. 폰을 주머니에 넣고 걸을 때 좋아요${n?" (현장 도장 "+n+"개)":""}.</p><p class="note">위치 좌표는 서버로 보내지 않아요. 함께하기에서도 연동 중에는 내 아바타 위치를 다른 사람에게 보내지 않아요(연동을 켜기 전 자리에 서 있는 것으로 보여요). 보이게 하려면 🌐 로비의 「실제 위치 보이기」를 켜세요.</p>`);
+  g.cardOpen("GPS 모드","실제 위치 연동",`<p><b>실제 위치 연동</b>을 켜면 3D 안의 내가 진짜 내 위치를 따라가요. 걸어서 가면 스탬프, 빛알, 탐험, 조우 같은 기존 게임이 그대로 일어납니다.</p><p><b>GPS 모드</b>는 배터리를 덜 쓰는 2D 지도예요. 폰을 주머니에 넣고 걸을 때 좋아요${n?" (현장 도장 "+n+"개)":""}.</p><p class="note">위치 좌표는 서버로 보내지 않아요. 함께하기에서도 연동 중에는 내 아바타 위치를 다른 사람에게 보내지 않아요(연동을 켜기 전 자리에 서 있는 것으로 보여요). 보이게 하려면 🌐 로비의 「실제 위치 보이기」를 켜세요.</p>`);
   g.act(GPS.on?"실제 위치 연동 끄기":"📍 실제 위치 연동 켜기",()=>{g.closeCard();GPS.on?gpsStop(true):gpsStart();},true);
-  g.act("현장 모드(2D 지도)로",()=>{location.href="field.html";});}
-function addHud(){const btns=document.querySelector("#hud .btns");if(!btns)return false;if(document.getElementById("fieldBtn"))return true;const b=document.createElement("button");b.type="button";b.id="fieldBtn";b.textContent="📍 현장";b.title="실제 위치 연동, 현장 모드";b.onclick=menu;btns.appendChild(b);return true;}
+  g.act("GPS 모드(2D 지도)로",()=>{location.href="field.html";});}
+function addHud(){const btns=document.querySelector("#hud .btns");if(!btns)return false;if(document.getElementById("fieldBtn"))return true;const b=document.createElement("button");b.type="button";b.id="fieldBtn";b.textContent="📍 GPS";b.title="실제 위치 연동, GPS 모드";b.onclick=menu;btns.appendChild(b);return true;}
 /* 갤러리는 저장된 진행을 불러오거나 입학을 마친 뒤 실제 게임 카메라로 같은 건물을 비춘다. */
 function coordinates(key,count){
   const raw=Q.get(key);

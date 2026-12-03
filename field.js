@@ -1,4 +1,4 @@
-/* 현장 모드 (field.js + field.html): 실제 관악캠퍼스에서 휴대폰 GPS로 하는 별도 시작 모드.
+/* GPS 모드 (field.js + field.html): 실제 관악캠퍼스에서 휴대폰 GPS로 하는 별도 시작 모드.
    - 3D 본체를 싣지 않는다. field-map.json(가벼운 지도 + 명소 41곳, tools/build_field.js가 만든다)과 2D 캔버스 한 장.
    - 실제로 명소 반경 안에 들어가면 저절로 '현장 도장'이 찍힌다(진동 + 카드). 폰을 주머니에 넣고 걷다가 진동이 오면 꺼내면 된다.
    - 실제로 밟은 60m 칸이 '발자국'으로 지도에 남는다.
@@ -267,7 +267,7 @@ function ui(){const n=nGot(),tot=SPOTS.length;$("to3d").href=url3d();
   else status("ok","캠퍼스 안, ±"+Math.round(me.acc)+"m");
   const q=nextSpot();
   if(!q){$("nArrow").textContent="🎉";$("nName").textContent="현장 도장을 전부 찍었어요";$("nSub").textContent="걸은 거리 "+fmtD(S.m)+", "+S.days.length+"일";}
-  else if(!me){$("nArrow").textContent="📍";$("nName").textContent=tracking?"위치 찾는 중…":"현장 모드";$("nSub").textContent="위치를 켜면 가장 가까운 명소를 알려 드려요";}
+  else if(!me){$("nArrow").textContent="📍";$("nName").textContent=tracking?"위치 찾는 중…":"GPS 모드";$("nSub").textContent="위치를 켜면 가장 가까운 명소를 알려 드려요";}
   else{const d=dist(q),b=bearing(q);$("nArrow").textContent=d<=q.r?"●":ARROWS[b];$("nName").textContent=q.n;
     $("nSub").textContent=d<=q.r?"도착! 신호가 잡히면 곧 도장이 찍혀요":(q.id===target?"안내 중, ":"가까운 곳, ")+DIRS[b]+"쪽 "+fmtD(Math.max(10,d-q.r))+(d<3000?", 걸어서 "+walkMin(d-q.r)+"분":"");}
   const have=n+cnt(S.hist)+cnt(S.leg)+cnt(S.dong)+S.notes.length+cnt(S.ach),all=tot+LORE.hist.length+LORE.leg.length+DONGS.length+LORE.notes.length+ACH.length;
@@ -321,7 +321,7 @@ $("veil").addEventListener("click",e=>{if(e.target===$("veil")&&tracking)return 
   else if(x==="wipe"){if(Date.now()-wipeArm<4000){S=S0();target=null;save(true);closeCard();ui();redraw();toast("현장 기록을 지웠어요.");}else{wipeArm=Date.now();b.textContent="한 번 더 누르면 지워져요";}}});
 $("veil").addEventListener("input",e=>{if(e.target.id!=="lbMemo")return;const L=S.log[lbDay]||(lbDay===today()?dayLog():null);if(L){L.memo=e.target.value.slice(0,40);save();}});
 $("veil").addEventListener("change",e=>{const k=e.target.dataset.set;if(!k)return;S.set[k]=e.target.checked;save(true);if(k==="wake"){if(S.set.wake)wake();else if(wl){try{wl.release();}catch(_){}wl=null;}}});
-function intro(){card(`<h1>현장 모드</h1><p>진짜 관악캠퍼스를 걸으며 모으는 모드예요. 명소 ${SPOTS.length}곳의 <b>현장 도장</b>, 숨은 역사 ${LORE.hist.length}조각, 전설 ${LORE.leg.length}편, 동 번호 ${DONGS.length}개, 쪽지와 업적까지. 근처에 가면 저절로 모입니다.</p>
+function intro(){card(`<h1>GPS 모드</h1><p>진짜 관악캠퍼스를 걸으며 모으는 모드예요. 명소 ${SPOTS.length}곳의 <b>현장 도장</b>, 숨은 역사 ${LORE.hist.length}조각, 전설 ${LORE.leg.length}편, 동 번호 ${DONGS.length}개, 쪽지와 업적까지. 근처에 가면 저절로 모입니다.</p>
     <ul><li>폰은 주머니에 넣고 걸으세요. 도착하면 진동과 소리로 알려요.</li><li>걸은 자리에 꽃이 심기고, 길에서 주운 🌱 씨앗은 300m 걸으면 빛알로 피어요.</li><li>건물 안까지 들어갈 필요 없이 근처면 됩니다.</li><li>차도, 계단에서는 화면 대신 앞을 봐 주세요.</li><li>위의 🎮 3D를 누르면 언제든 지금 자리에서 3D 게임으로 넘어가요.</li></ul>
     <p class="note">위치는 이 휴대폰 안에서만 쓰고 서버로 보내지 않아요. 보상은 칭호와 기록뿐이라, 캠퍼스에 못 와도 3D 게임에서 불리하지 않아요.</p>
     <div class="acts"><button type="button" class="pri" data-x="gps">📍 위치 켜고 시작</button><button type="button" data-x="sim">연습으로 둘러보기</button><a href="index.html">🎮 3D 게임으로</a></div>`);}
@@ -368,7 +368,7 @@ function postcard(d){d=d||lbDay||today();const L=S.log[d]||{m:0,p:[],st:[],sd:0,
   const names=L.st.map(id=>(SPOTS.find(x=>x.id===id)||{}).n).filter(Boolean);if(names.length){q.fillStyle="#f0b33a";q.font='32px "IBM Plex Sans KR",system-ui,sans-serif';q.fillText("📍 "+names.join(", "),60,1160,960);}
   if(findLine(L)&&!names.length){q.fillStyle="#f0b33a";q.font='32px "IBM Plex Sans KR",system-ui,sans-serif';q.fillText("📒 "+findLine(L),60,1160,960);}
   if(L.memo){q.fillStyle="#f3ecd9";q.font='44px "Do Hyeon",system-ui,sans-serif';q.fillText("“"+L.memo+"”",60,1236,960);}
-  q.fillStyle="#a7b3bd";q.font='24px system-ui,sans-serif';q.fillText("관악 RPG 현장 모드, 지도 © OpenStreetMap 기여자",60,1306);
+  q.fillStyle="#a7b3bd";q.font='24px system-ui,sans-serif';q.fillText("관악 RPG GPS 모드, 지도 © OpenStreetMap 기여자",60,1306);
   return new Promise(res=>c.toBlob(async bl=>{if(!bl)return res(0);const name="gwanak-"+d+".png";
     try{const f=new File([bl],name,{type:"image/png"});if(!navigator.webdriver&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"관악 현장 일지 "+d});return res(bl.size);}}catch(e){if(e&&e.name==="AbortError")return res(bl.size);}
     const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download=name;document.body.appendChild(a);if(!navigator.webdriver)a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);toast("엽서를 저장했어요: "+name);res(bl.size);},"image/png"));}

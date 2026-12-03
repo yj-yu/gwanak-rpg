@@ -96,7 +96,7 @@ function openDuo(){if(!G)return;const on=T(()=>__net.status(),"off")==="online";
     :!pt?L("👥 접속자 탭에서 친구를 파티에 초대해 보세요","Invite a friend to a party from the 👥 players tab")
     :L("파티원이 60m 안에 있을 때 한 일만 세요. 신분이 다르면 보상 50% 더","Only counts while a party member is within 60 m. Mixed roles get 50% more");
   G.cardOpen(L("🤝 주간 친구 과제","🤝 Weekly buddy tasks"),L("실제 주마다 새 과제","New tasks every real week"),`<ul>${rows}</ul><p class="note">${E(tip)}</p>`);
-  if(on&&window.NetWho)G.act(L("👥 접속자","👥 Players"),()=>{G.closeCard();T(()=>NetWho.open());});G.act(L("닫기","Close"),()=>G.closeCard(),true);}
+  if(on&&window.NetWho&&!window.NetWho.off)G.act(L("👥 접속자","👥 Players"),()=>{G.closeCard();T(()=>NetWho.open());});G.act(L("닫기","Close"),()=>G.closeCard(),true);}
 
 /* ── 5) 학기 회고 ── */
 const PERIOD=28;

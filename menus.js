@@ -48,16 +48,15 @@ function showTitle(){if(titleEl)return;speedBefore=(G.speed!=null?G.speed:1)||1;
   if($("card")&&!$("card").hidden&&$("roleGrid")){try{G.closeCard?G.closeCard():($("card").hidden=true);}catch(_){$("card").hidden=true;}}
   titleEl=document.createElement("div");titleEl.id="gm-title";titleEl.setAttribute("role","dialog");titleEl.setAttribute("aria-label","시작 화면");
   const cont=hasContinue();
-  titleEl.innerHTML=`<h1 class="brand">SNU<span class="sub">Online</span></h1><div class="stripe" aria-hidden="true"></div>
-    <p class="tag">관악산 아래, 실제 지도 위에 다시 세운 캠퍼스. 이곳에서 당신만의 하루를 살아 보세요.</p>
-    <nav>
-      ${cont?`<button type="button" class="gm-big" data-a="continue">이어하기 <small>마지막 저장에서</small></button>`:""}
-      <button type="button" class="gm-big" data-a="new">새로 시작 <small>뭐 하러 관악에 왔나?</small></button>
-      <button type="button" class="gm-big" data-a="load">불러오기 <small>저장 슬롯</small></button>
-      <button type="button" class="gm-big" data-a="lobby">함께하기 <small>친구와 같은 캠퍼스</small></button>
+  titleEl.innerHTML=`<h1 class="brand">SNU <span class="sub">Online</span></h1>
+    <nav aria-label="시작 메뉴">
+      ${cont?`<button type="button" class="gm-big" data-a="continue">이어하기</button>`:""}
+      <button type="button" class="gm-big" data-a="new">새로 시작</button>
+      <button type="button" class="gm-big" data-a="load">불러오기</button>
+      <button type="button" class="gm-big" data-a="lobby">함께하기</button>
       <button type="button" class="gm-big" data-a="settings">설정</button>
     </nav>
-    <p class="foot">지도 © OpenStreetMap 기여자, 강좌 2026-1 수강편람, 등장인물은 모두 가상 인물입니다</p>`;
+    <p class="foot">지도 © OpenStreetMap 기여자 · 등장인물은 가상 인물입니다</p>`;
   document.body.appendChild(titleEl);
   titleEl.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{try{window.__audio&&__audio.unlock();}catch(_){}snd("click");titleAct(b.dataset.a);});
   setTimeout(()=>{const f=titleEl&&titleEl.querySelector(".gm-big");f&&f.focus();},50);}

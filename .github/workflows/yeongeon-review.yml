@@ -1,0 +1,24 @@
+name: Yeongeon photo review queue
+on:
+  pull_request:
+    paths:
+      - 'tools/yeongeon_review_queue.py'
+      - 'tools/test_yeongeon_review_queue.py'
+      - 'tools/mapillary_report.py'
+      - '.github/workflows/yeongeon-review.yml'
+permissions:
+  contents: read
+jobs:
+  review-queue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m py_compile tools/yeongeon_review_queue.py tools/test_yeongeon_review_queue.py
+          python tools/test_yeongeon_review_queue.py

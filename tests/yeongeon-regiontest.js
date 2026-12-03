@@ -91,6 +91,14 @@ const { chromium } = require('playwright');
     }
     assert.equal(mapRequests.length,0,'cancelled module download must not start a map request');
     assert.equal(await page.evaluate(()=>!!window.Yeongeon.root||window.Yeongeon.loading||window.Yeongeon.active),false);
+    // A disconnected multiplayer session is still multiplayer: no region map request.
+    const modeBlocked=await page.evaluate(async()=>{
+      const mode=window.GwanakMode, original=mode.isSingle;
+      mode.isSingle=()=>false;
+      try{return await window.Yeongeon.enter();}finally{mode.isSingle=original;}
+    });
+    assert.equal(modeBlocked,false,'multiplayer visits must be blocked until channel isolation exists');
+    assert.equal(mapRequests.length,0);
     await openBoard();
     // Keep the request pending while the player cancels. The route is released
     // afterwards, even if browser abort has already terminated the request.
@@ -108,12 +116,67 @@ const { chromium } = require('playwright');
     await board.click();
     await assertStillGwanak();
     await page.unroute('**/campus-yeongeon.json',fail);
+
+    // A successful HTTP response can still contain an incomplete elevation grid
+    // or corrupt coordinates. Reject before constructing any region meshes.
+    const validFixture={campus:'yeongeon',origin:[126.951,37.462],
+      bounds:[4400,-13200,4600,-13000],hm:{n:2,v:[34,34,34,34]},
+      b:[{p:[[4410,-13190],[4420,-13190],[4420,-13180]]}],
+      r:[{p:[[4400,-13100],[4600,-13100]]}],a:[],trees:[],entry:[4494,-13100]};
+    const badMaps=[
+      {...validFixture,hm:{n:2,v:[34]}},
+      {...validFixture,r:[{p:[[4400,-13100],[null,-13100]]}]}
+    ];
+    const beforeInvalid=await page.evaluate(()=>({count:window.__g.B.length,money:window.__g.P.pay}));
+    for(const bad of badMaps){
+      await openBoard();
+      const invalid=route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(bad)});
+      await page.route('**/campus-yeongeon.json',invalid);
+      await board.click();
+      await assertStillGwanak();
+      const after=await page.evaluate(()=>({count:window.__g.B.length,money:window.__g.P.pay,
+        root:!!window.Yeongeon.root,data:!!window.Yeongeon.data,loaded:window.Yeongeon.loaded,ready:window.Yeongeon.ready}));
+      assert.deepEqual(after,{...beforeInvalid,root:false,data:false,loaded:false,ready:false},
+        'malformed region must leave the Gwanak world and progress intact');
+      await page.unroute('**/campus-yeongeon.json',invalid);
+    }
+
+    // A shared GLB load can remain unresolved even after cancellation.
+    // Cancel the regional wait without releasing the mock, then prove a
+    // late completion cannot attach to a subsequent, successful visit.
+    await page.evaluate(() => {
+      const assets=window.ASSETS, original=assets.loadModel;
+      const probe=window.__lateYeongeonModel={started:false,original};
+      assets.loadModel=function(key){
+        if(key!=='yeongeon-daehan')return original.call(this,key);
+        probe.started=true;
+        return new Promise(resolve=>{probe.resolve=resolve;});
+      };
+    });
+    await openBoard();
+    await board.click();
+    await page.waitForFunction(()=>window.__lateYeongeonModel.started,null,{timeout:180000});
+    await page.locator('[data-key="yeongeon-cancel"]').click();
+    await assertStillGwanak();
+    await page.evaluate(()=>{window.ASSETS.loadModel=window.__lateYeongeonModel.original;});
     await openBoard();
     const beforeSuccess=mapRequests.length;
     await board.click();
     await page.waitForFunction(() =>
       window.Yeongeon?.active && window.Yeongeon.stats.buildings > 20,
       null, { timeout: 180000 });
+
+    const lateResult=await page.evaluate(async()=>{
+      const probe=window.__lateYeongeonModel, y=window.Yeongeon;
+      const stale=new THREE.Group(), root=y.root, model=y.daehanModel;
+      probe.resolve(stale);
+      // Allow the pending promise and any continuation to run.
+      await new Promise(resolve=>setTimeout(resolve,0));
+      delete window.__lateYeongeonModel;
+      return {attached:!!stale.parent,rootSame:y.root===root,modelSame:y.daehanModel===model};
+    });
+    assert.deepEqual(lateResult,{attached:false,rootSame:true,modelSame:true},
+      'cancelled landmark must not attach to a subsequent visit');
 
     const state = await page.evaluate(() => {
       const y = window.Yeongeon, g = window.__g;
@@ -148,6 +211,44 @@ const { chromium } = require('playwright');
     assert.equal(state.groundFinite, true);
     assert.equal(state.daehanLandmark, true);
     assert.equal(mapRequests.length, beforeSuccess+1, 'successful boarding fetches the map exactly once');
+
+    const saveState=await page.evaluate(()=>{
+      const g=window.__g, save=window.RPGSave;
+      const actual=[g.P.x,g.P.z];
+      const snapshot=save.collect();
+      return {actual,pos:snapshot.character.pos,version:snapshot.version,
+        money:snapshot.character.money,liveMoney:g.P.pay,active:window.Yeongeon.active};
+    });
+    assert.equal(saveState.version,2);
+    assert.equal(saveState.active,true);
+    assert.ok(Math.hypot(saveState.actual[0]-departure[0],saveState.actual[1]-departure[1])>1000);
+    assert.ok(Math.hypot(saveState.pos.x-departure[0],saveState.pos.z-departure[1])<0.15,'v2 save must resume at Gwanak departure, not an unloaded region');
+    assert.equal(saveState.money,saveState.liveMoney,'keep current progression in save');
+
+    // Use the real v2 localStorage path, then reject an in-region load without
+    // changing the live position or the character's current money.
+    const slotCheck=await page.evaluate(()=>{
+      const g=window.__g, s=window.RPGSave;
+      const old=g.P.pay;
+      g.P.pay=old+17;
+      const saved=s.save("3",true);
+      const stored=s.read("3");
+      const pos=[g.P.x,g.P.z], money=g.P.pay;
+      const loaded=s.load("3");
+      const samePosition=g.P.x===pos[0]&&g.P.z===pos[1];
+      const sameMoney=g.P.pay===money;
+      const active=window.Yeongeon.active;
+      s.del("3");
+      g.P.pay=old;
+      return {saved,stored:stored?.character,loaded,samePosition,sameMoney,active,expected:money};
+    });
+    assert.equal(slotCheck.saved,true);
+    assert.equal(slotCheck.stored.money,slotCheck.expected);
+    assert.ok(Math.hypot(slotCheck.stored.pos.x-departure[0],slotCheck.stored.pos.z-departure[1])<0.15);
+    assert.equal(slotCheck.loaded,false,'loading a save while in Yeongeon must be rejected');
+    assert.equal(slotCheck.samePosition,true);
+    assert.equal(slotCheck.sameMoney,true);
+    assert.equal(slotCheck.active,true);
 
     await page.evaluate(() => {
       const y = window.Yeongeon, g = window.__g;
@@ -189,6 +290,53 @@ const { chromium } = require('playwright');
       'return to the recorded Gwanak departure location');
     assert.equal(await page.evaluate(() => window.__g.B.some(b => b.yeongeon)), false);
     assert.ok(Math.abs(await page.evaluate(()=>window.__g.P.yaw)-0.73)<0.001,'restore departure facing');
+    // Revisit after a complete unload: fresh world, no duplicate records,
+    // cached JS only, and exactly one disposal per owned terrain resource.
+    const initialGwanakCount = await page.evaluate(() => window.__g.B.length);
+    const moduleRequestsBeforeRevisit = heavyRequests.filter(isModule).length;
+    const mapsBeforeRevisit = mapRequests.length;
+    await openBoard();
+    await board.click();
+    await page.waitForFunction(() => window.Yeongeon?.active && window.Yeongeon.stats.buildings > 20,
+      null, { timeout: 180000 });
+    assert.equal(mapRequests.length, mapsBeforeRevisit + 1, 'revisit requests one map');
+    assert.equal(heavyRequests.filter(isModule).length, moduleRequestsBeforeRevisit,
+      'revisit reuses the already imported JS module');
+    const revisit = await page.evaluate(() => {
+      const y = window.Yeongeon, g = window.__g;
+      const terrain = y.root.getObjectByName('Yeongeon OSM-ground and Open-Meteo elevation');
+      const probe = window.__yeongeonDisposalProbe = {geometry:0, material:0, root:y.root};
+      terrain.geometry.addEventListener('dispose', () => probe.geometry++);
+      terrain.material.addEventListener('dispose', () => probe.material++);
+      const counts = {records:y.records.length, registered:g.B.filter(b=>b.yeongeon).length,
+        total:g.B.length};
+      Object.assign(g.P,{x:y.returnPoint[0],z:y.returnPoint[1],mt:null,route:[],mtB:null});
+      g.P.obj.position.set(g.P.x,g.standingHeight(g.P.x,g.P.z)+.05,g.P.z);
+      document.activeElement?.blur?.();
+      return counts;
+    });
+    assert.equal(revisit.records,state.recordCount);
+    assert.equal(revisit.registered,revisit.records,'no duplicate regional building registrations');
+    assert.equal(revisit.total,initialGwanakCount+revisit.records);
+    await page.keyboard.press('e');
+    await page.locator('[data-key="yeongeon-return"]').click({timeout:15000});
+    await page.waitForFunction(() => !window.Yeongeon.active && !window.Yeongeon.root &&
+      !window.Yeongeon.loaded, null, {timeout:30000});
+    const afterRevisit = await page.evaluate(() => {
+      const p=window.__yeongeonDisposalProbe, g=window.__g;
+      const result={geometry:p.geometry,material:p.material,detached:p.root.parent===null,
+        buildings:g.B.length,regional:g.B.filter(b=>b.yeongeon).length,pos:[g.P.x,g.P.z],yaw:g.P.yaw};
+      delete window.__yeongeonDisposalProbe;
+      return result;
+    });
+    assert.equal(afterRevisit.geometry,1,'owned terrain geometry disposed exactly once');
+    assert.equal(afterRevisit.material,1,'owned terrain material disposed exactly once');
+    assert.equal(afterRevisit.detached,true);
+    assert.equal(afterRevisit.buildings,initialGwanakCount);
+    assert.equal(afterRevisit.regional,0);
+    assert.ok(Math.hypot(afterRevisit.pos[0]-departure[0],afterRevisit.pos[1]-departure[1])<1);
+    assert.ok(Math.abs(afterRevisit.yaw-0.73)<0.001);
+    console.log('Yeongeon revisit disposal passed',JSON.stringify(afterRevisit));
     assert.deepEqual(disposalErrors, [], 'no regional GPU resource disposal errors');
     assert.deepEqual(pageErrors, [], 'no uncaught browser errors');
     console.log('Yeongeon region smoke test passed', JSON.stringify(state));

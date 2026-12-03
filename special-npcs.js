@@ -97,7 +97,8 @@ function fpAdd(n,k){const s=st(n.id),l0=lvOf(n.id);s.fp+=k;save();const l1=lvOf(
 const LVN=()=>[L("처음 본 사이","Strangers"),L("아는 사이","Acquaintances"),L("친한 사이","Friends"),L("절친","Best friends")];
 const hearts=id=>{const l=lvOf(id);return "♥".repeat(l+1)+"♡".repeat(3-l);};
 function para(t,cls){return `<p class="${cls||"snq"}">${E(t)}</p>`;}
-function open(n,html){const s=st(n.id);G.cardOpen((n.emoji||"⭐")+" "+tx(n.name),hearts(n.id)+" "+LVN()[lvOf(n.id)],html);}
+function portraitHTML(n){return n&&n.portrait?`<figure class="sn-art" style="margin:0 0 10px;text-align:center"><img src="${E(n.portrait)}" alt="${E(tx(n.name))}" loading="lazy" style="max-width:100%;max-height:240px;width:auto;height:auto;object-fit:contain;border-radius:10px;display:inline-block;box-shadow:0 2px 10px rgba(0,0,0,.32)"></figure>`:"";}
+function open(n,html){const s=st(n.id);G.cardOpen((n.emoji||"⭐")+" "+tx(n.name),hearts(n.id)+" "+LVN()[lvOf(n.id)],portraitHTML(n)+html);}
 function talk(n){if(typeof n==="string")n=byId(n);if(!n)return;const s=st(n.id),r=RT[n.id];if(r)r.hop=1;
   const first=!s.met;s.met=true;if(s.day!==day()){s.day=day();s.visits++;if(!first)fpAdd(n,1);}save();
   // 내기, 부탁 결과가 먼저
@@ -112,22 +113,22 @@ function talk(n){if(typeof n==="string")n=byId(n);if(!n)return;const s=st(n.id),
 function acts(n){const s=st(n.id),Q=n.quest,lv=lvOf(n.id);
   if(Q&&Q.kind!=="story"&&!(S.q&&S.q.id===n.id)){const can=lv>=(Q.minLv||0);if(can){const again=s.done>0;
       if(!again||s.qday!==day()||Q.kind==="react")G.act((Q.emoji||"❗")+" "+tx(again?(Q.again||Q.offer):Q.offer),()=>startQuest(n),true);}
-    else G.act("🔒 "+F(L("친해지면 ({0}단계)","When closer (level {0})"),(Q.minLv||0)+1),()=>{$("cbody").innerHTML=para((Q.locked?tx(Q.locked):L("아직은 좀…","Not yet...")));});}
+    else G.act("🔒 "+F(L("친해지면 ({0}단계)","When closer (level {0})"),(Q.minLv||0)+1),()=>{$("cbody").innerHTML=portraitHTML(n)+para((Q.locked?tx(Q.locked):L("아직은 좀…","Not yet...")));});}
   if(S.q&&S.q.id===n.id)G.act(L("부탁 그만두기","Drop the errand"),()=>{S.q=null;save();talk(n);});
   for(const ex of n.extras||[])if(lv>=(ex.minLv||0))G.act((ex.emoji||"💬")+" "+tx(ex.label),()=>extra(n,ex));
   if(n.gift&&s.giftDay!==day())G.act("🎁 "+tx(n.gift.label)+` (${n.gift.cost.toLocaleString()}${L("원","")}${EN()?" won":""})`,()=>gift(n));
   if(n.about&&Object.keys(n.about).some(id=>byId(id)))G.act(L("👥 다른 별난 사람들은요?","👥 Any other odd folks around?"),()=>{const g=gossip(n);if(!g)return;const o=byId(g.id);
-    $("cbody").innerHTML=para(g.line)+`<p class="note">${E(g.met?(o.emoji+" "+tx(o.name)):L("수첩에 새 힌트: ","New hint in your notebook: ")+tx(o.hint))}</p>`;if(!g.met){st(g.id).heard=true;save();}});
+    $("cbody").innerHTML=portraitHTML(n)+para(g.line)+`<p class="note">${E(g.met?(o.emoji+" "+tx(o.name)):L("수첩에 새 힌트: ","New hint in your notebook: ")+tx(o.hint))}</p>`;if(!g.met){st(g.id).heard=true;save();}});
   G.act(L("잘 있어요","See you"),G.closeCard);}
-function gift(n){const s=st(n.id),g=n.gift;const P=G.P;if((P.pay||0)<g.cost){$("cbody").innerHTML=para(L("지갑이 텅 비었다. 마음만 전했다.","Your wallet is empty. You offer your heartfelt intentions instead."));return;}
-  P.pay-=g.cost;s.giftDay=day();fpAdd(n,2);snd("coin");$("cbody").innerHTML=para(tx(pk(g.thanks)));$("cacts").innerHTML="";acts(n);}
+function gift(n){const s=st(n.id),g=n.gift;const P=G.P;if((P.pay||0)<g.cost){$("cbody").innerHTML=portraitHTML(n)+para(L("지갑이 텅 비었다. 마음만 전했다.","Your wallet is empty. You offer your heartfelt intentions instead."));return;}
+  P.pay-=g.cost;s.giftDay=day();fpAdd(n,2);snd("coin");$("cbody").innerHTML=portraitHTML(n)+para(tx(pk(g.thanks)));$("cacts").innerHTML="";acts(n);}
 
 /* ───────── 부탁 ───────── */
 function startQuest(n,force){const Q=n.quest;const k=Q.kind;
-  if((k==="visit"||k==="ride")&&S.q&&S.q.id!==n.id&&!force){const o=byId(S.q.id);$("cbody").innerHTML=para(F(L("지금은 {0}의 부탁을 하는 중이다. 둘 다 하기엔 다리가 두 개뿐이다.","You're already on an errand for {0}. You only have two legs."),o?tx(o.name):"?"));$("cacts").innerHTML="";
+  if((k==="visit"||k==="ride")&&S.q&&S.q.id!==n.id&&!force){const o=byId(S.q.id);$("cbody").innerHTML=portraitHTML(n)+para(F(L("지금은 {0}의 부탁을 하는 중이다. 둘 다 하기엔 다리가 두 개뿐이다.","You're already on an errand for {0}. You only have two legs."),o?tx(o.name):"?"));$("cacts").innerHTML="";
     G.act(L("그 부탁은 접고 이걸로","Drop that one, take this"),()=>startQuest(n,true),true);G.act(L("나중에","Later"),G.closeCard);return;}
   if(k==="visit"||k==="ride"){S.q={id:n.id,i:0,goes:Q.npcGoes?0:null,day:day(),rode:false};save();
-    $("cbody").innerHTML=para(tx(Q.start))+`<p class="note">${E(L("다음: ","Next: ")+tx(Q.steps[0].label))}</p>`;$("cacts").innerHTML="";G.act(L("알겠어요","Got it"),G.closeCard,true);return;}
+    $("cbody").innerHTML=portraitHTML(n)+para(tx(Q.start))+`<p class="note">${E(L("다음: ","Next: ")+tx(Q.steps[0].label))}</p>`;$("cacts").innerHTML="";G.act(L("알겠어요","Got it"),G.closeCard,true);return;}
   if(k==="pick")return pickRun(n,0,0);
   if(k==="bet")return betOffer(n);
   if(k==="react")return reactOpen(n);
@@ -138,7 +139,7 @@ function finish(n){const Q=n.quest,s=st(n.id);const first=!s.done;s.done++;s.qda
 function arrive(i){const q=S.q;const n=byId(q.id);const sp=n.quest.steps[i];q.i=i+1;if(n.quest.npcGoes)q.goes=q.i<n.quest.steps.length?q.i:null;save();snd("ok");
   const last=q.i>=n.quest.steps.length;const nx=last?F(L("{0}에게 돌아가 말하기","Go back and tell {0}"),tx(n.name)):tx(n.quest.steps[q.i].label);
   if(n.quest.npcGoes&&last){finish(n);return;}
-  try{G.cardOpen((n.emoji||"⭐")+" "+tx(sp.label),tx(n.name),para(tx(sp.arrive))+`<p class="note">${E(L("다음: ","Next: ")+nx)}</p>`);G.act(L("좋아","OK"),G.closeCard,true);}catch(_){toast(tx(sp.arrive));}}
+  try{G.cardOpen((n.emoji||"⭐")+" "+tx(sp.label),tx(n.name),portraitHTML(n)+para(tx(sp.arrive))+`<p class="note">${E(L("다음: ","Next: ")+nx)}</p>`);G.act(L("좋아","OK"),G.closeCard,true);}catch(_){toast(tx(sp.arrive));}}
 function questTick(){const q=S.q;if(!q)return;const n=byId(q.id);if(!n||!n.quest){S.q=null;return;}const Q=n.quest;if(q.i>=Q.steps.length)return;
   if(!$("card").hidden||G.P.inside)return;const sp=Q.steps[q.i];
   if(Q.kind==="ride"&&sp.at==="ride"){if(T(()=>Shuttle.status(),null))arrive(q.i);return;}

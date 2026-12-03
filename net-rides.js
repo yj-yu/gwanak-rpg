@@ -99,7 +99,7 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
     reset();
     window.Vehicles?.enterSharedWorld?.();
     active=true;user=id;channel=ch;
-    send({t:"car",op:"sync",motion:1});
+    send({t:"car",op:"sync",motion:1,...(window.Vehicles?.droneReady?.()&&window.__net?.supportsDrone?.()?{drone:1}:{})});
   }
   function apply(row,live,exit){
     if(!row?.id||!Array.isArray(row.passengers))return;
@@ -297,7 +297,7 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
     if(!enabled())return null;
     let best=null,r=8;
     for(const {car:c} of records.values()){
-      if(c.hp<=0||c.coast||c.alt>.4||c.pursuit===user||c.id===mine()?.car.id)continue;
+      if(c.hp<=0||c.coast||c.alt>.4||c.model==="drone"&&(c.alt>.15||c.driver||Math.abs(c.v)>.15)||c.pursuit===user||c.id===mine()?.car.id)continue;
       const d=Math.hypot(c.x-x,c.z-z);if(d<r&&d<(c.model==="shuttle"?8:4.3)){best=c;r=d;}
     }
     return best;
@@ -343,7 +343,7 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
           c.x=t.x;c.z=t.z;c.yaw=t.yaw;
         }
       }
-      if(near(c,320)||c===mine()?.car)place(e);
+      if(near(c,320)||c===mine()?.car){const mesh=place(e);if(c.model==="drone"&&mesh)window.DroneModel?.update(mesh,dt,!!c.driver&&(c.alt>.15||c.thrust>0));}
       else if(e.mesh)e.mesh.visible=false;
       // A relocated car may be out of view while its original parking lot loads nearby.
       if(!e.original&&c.source!=="owned"&&now>=(e.nextFind||0)){

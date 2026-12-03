@@ -393,7 +393,7 @@ const rideContext={G,send,hidden:()=>gpsHidden(),invalidate:()=>{lastP=null;},
     if(a){Object.assign(a,{x,z,tx:x,tz:z,r:0,mv:false,vx:0,vz:0});}
     return {x,z};
   }};
-let rideSupport=false,loadingRides=false,rideRetryMs=1500;
+let rideSupport=false,loadingRides=false,rideRetryMs=1500,quadrupedSupport=false,droneSupport=false;
 function syncRideSession(supported){
   rideSupport=supported&&!!me?.id;
   if(!rides.connect&&rideSupport&&window.createNetworkRides)Object.assign(rides,window.createNetworkRides(rideContext));
@@ -486,6 +486,7 @@ function handle(m) {
       prune();
       if (me) { removeAv(me.id); remember(me); setStatus("online"); closeLobby(); afterLogin(m); ghostFlush(); }
       else { setStatus("guest"); if (!ST.dismissed) lobbyWhenReady(); }
+      quadrupedSupport=m.cars===1&&m.quadruped===1;droneSupport=m.cars===1&&m.drone===1;
       syncRideSession(m.cars===1);
       fire("players", players()); fire("board", board); fire("channels", { ch: myCh, list: chans }); renderEvent(); break;
     }
@@ -1139,7 +1140,7 @@ ${blocks.size ? `<p style="margin-top:8px">차단한 사람 ${blocks.size}명</p
   $("net-save").onclick = () => saveNow(true);
   { const a = lob.querySelector(".acts"), b = document.createElement("button"); b.type = "button"; b.id = "net-sharegps";
     const lab = () => { b.textContent = ST.shareGps ? "📍 실제 위치 보이기: 켬" : "📍 실제 위치 보이기: 끔"; }; lab();
-    b.title = "실제 위치 연동(📍 현장)을 켰을 때, 내 아바타 위치(진짜 내 위치)를 다른 사람에게 보일지 정해요. 끄면 연동을 켜기 전 자리에 서 있는 것으로 보여요";
+    b.title = "실제 위치 연동(📍 GPS)을 켰을 때, 내 아바타 위치(진짜 내 위치)를 다른 사람에게 보일지 정해요. 끄면 연동을 켜기 전 자리에 서 있는 것으로 보여요";
     b.onclick = () => { if (!ST.shareGps && !confirm("실제 위치 연동 중에 내 진짜 위치가 근처의 다른 사람들에게 보이게 됩니다. 켤까요?")) return; ST.shareGps = ST.shareGps ? 0 : 1; saveST(); lab(); gpsTold = false; };
     if (a) a.appendChild(b); }
   $("net-code").onclick = () => recoveryCard(false);
@@ -1263,7 +1264,7 @@ let last = performance.now(), slow = 0, bossT = 0;
 const SEND = { beat: 600, fix: 200, err: 1.2, alone: 2500, turn: 1000, near: 350, stopMs: 120 };
 let sv = { vx: 0, vz: 0, px: 0, pz: 0, still: 0, init: false }, aloneAt = 0, alone = false;
 function sendPos(now, dt, P) {
-  const inside = P.inside ? P.inside.label || P.inside.name || "안" : null, riding = P.riding ? 1 : (window.Vehicles && Vehicles.netCode ? Vehicles.netCode() : 0), gap = now - lastSendP;   // r: 0 걷기, 1 셔틀, 2~9 내 탈것(vehicles.js)
+  const inside = P.inside ? P.inside.label || P.inside.name || "안" : null, riding = P.riding ? 1 : (window.Vehicles && Vehicles.netCode ? Vehicles.netCode() : 0), gap = now - lastSendP;   // r: 0 걷기, 1 셔틀, 2~10 내 탈것(vehicles.js)
   // 내 속도(프레임 차이, 부드럽게). 순간이동(택시, 빠른 이동)은 큰 오차로 잡혀 바로 보낸다
   if (!sv.init) { sv.px = P.x; sv.pz = P.z; sv.init = true; }
   if (dt > 0) { const ix = clamp((P.x - sv.px) / dt, -60, 60), iz = clamp((P.z - sv.pz) / dt, -60, 60), k = Math.min(1, dt * 8); sv.vx += (ix - sv.vx) * k; sv.vz += (iz - sv.vz) * k;
@@ -1426,7 +1427,7 @@ function makeMeetAv() {
 
 /* ───────── 공개 API ───────── */
 function players() { return [...AV.values()].filter(a => !isBlocked(a.id)).map(a => ({ id: a.id, name: a.c.name, label: dname(a.c), tag: a.c.tag, dup: !!a.c.dup, role: a.c.role, roleName: a.c.roleName, lv: a.c.lv, title: a.c.title, online: !!a.c.online, ch: a.c.online ? (a.c.ch || myCh) : 0, sameCh: !a.c.online || (a.c.ch || myCh) === myCh, x: a.x, z: a.z, inside: a.c.online ? a.c.inside || null : null, age: a.c.online && a.seen ? Math.round(performance.now() - a.seen) : null, what: a.st && a.st.what, lastSeen: a.c.lastSeen, likes: a.c.likes, look: a.c.look })); }
-window.__net = { on, rides, players, say, emote, openLobby, closeLobby, saveNow, reconnect: reconnectHere, worldMin, now: srvNow, serverVersion: () => SV, status: () => status, me: () => me, board: () => board, chat: () => chatLog.slice(), offlineState, place, defaultSched,
+window.__net = { on, rides, supportsQuadruped:()=>welcomed&&quadrupedSupport,supportsDrone:()=>welcomed&&droneSupport, players, say, emote, openLobby, closeLobby, saveNow, reconnect: reconnectHere, worldMin, now: srvNow, serverVersion: () => SV, status: () => status, me: () => me, board: () => board, chat: () => chatLog.slice(), offlineState, place, defaultSched,
   presidentAuth, presidentOk: () => presOk || !!(me && me.presOk),
   channels: () => chans.slice(), channel: () => myCh, switchChannel, block, blocked: isBlocked, report, notice: () => notice,
   get boss() { return boss; }, get meetup() { return meetup; }, _handle: handle, _send: send,

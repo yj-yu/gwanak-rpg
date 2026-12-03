@@ -67,7 +67,7 @@ jobs:
           output="$RUNNER_TEMP/mapillary/fresh.json"
           rm -f "$output"
           python tools/mapillary_evidence.py --campus "$CAMPUS" $SELECTOR --max-queries "$BUDGET" --output "$output"
-          python tools/mapillary_report.py report "$output" "$REGION" >> "$GITHUB_STEP_SUMMARY"
+          python tools/mapillary_report.py report "$output" "$REGION" "$CAMPUS" "$RUNNER_TEMP/mapillary/dry-run.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Explain collection failure
         if: failure() && github.event_name != 'pull_request'
         run: |
