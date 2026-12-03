@@ -217,8 +217,8 @@ function buildReturnPortal(root,mats,point){
  const post=new T.Mesh(new T.BoxGeometry(.12,2.7,.12),mats.frame);post.position.set(x,y+1.55,z-.42);g.add(post);
  const board=new T.Mesh(new T.BoxGeometry(2.1,1.0,.12),mats.hospital);board.position.set(x,y+2.95,z-.42);g.add(board);
  const accent=new T.Mesh(new T.BoxGeometry(1.72,.09,.04),mats.roof);accent.position.set(x,y+3.28,z-.34);g.add(accent);
- const label=window.__g.makeLabel("관악캠퍼스로 돌아가기 · E");label.scale.multiplyScalar(.62);label.position.set(x,y+3.75,z);g.add(label);
- const credit=window.__g.makeLabel("지도 © OpenStreetMap contributors · ODbL");credit.scale.multiplyScalar(.34);credit.position.set(x,y+2.15,z+.9);g.add(credit);
+ const label=window.__g.makeLabel("관악캠퍼스로 돌아가기 (E)");label.scale.multiplyScalar(.62);label.position.set(x,y+3.75,z);g.add(label);
+ const credit=window.__g.makeLabel("지도 © OpenStreetMap contributors, ODbL");credit.scale.multiplyScalar(.34);credit.position.set(x,y+2.15,z+.9);g.add(credit);
  const ring=new T.Mesh(new T.TorusGeometry(1.18,.06,8,32),mats.frame);ring.rotation.x=Math.PI/2;ring.position.set(x,y+.12,z);g.add(ring);
  root.add(g);
 }
