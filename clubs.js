@@ -224,9 +224,9 @@ function hereTasks(b){const out=[];const here=k=>b?(isBld(place(k))&&place(k)===
 /* ───────── 소개제 천막 (3D, 소개제 기간에만) ───────── */
 let tents=null;
 function tentsUpdate(){if(!window.THREE||!G.scene||!G.SU)return;const on=fairOn();
-  if(on&&!tents){try{const T=window.THREE;tents=new T.Group();const d=G.NODES[G.SU.door]||G.SU.c;const dx=d[0]-G.SU.c[0],dz=d[1]-G.SU.c[1],L=Math.hypot(dx,dz)||1,ux=dx/L,uz=dz/L,px=-uz,pz=ux;
+  if(on&&!tents){try{const T=window.THREE;tents=new T.Group();const court=G.SU.fairCourt,[ux,uz]=court.normal;
     const cols=[0xe85d5d,0x4f8fe8,0xf2c14e,0x5cc28a,0xb07be0,0xf08a3c];const TP=[],TN=[],TC=[];
-    for(let i=0;i<6;i++){const o=(i-2.5)*5.2;let x=d[0]+ux*10+px*o,z=d[1]+uz*10+pz*o;try{const PF=window.PlacementFix;if(PF&&PF.okAt&&!PF.okAt(x,z,2)){[x,z]=PF.spot(x,z,2);}}catch(e){}/* 건물, 차도 밖으로(placement-fix.js) */const y=G.hAt(x,z);
+    for(let i=0;i<6;i++){const [x,z]=court.spot(10,(i-2.5)*5.2),y=G.hAt(x,z);
       // 천막 6동을 정점색 메시 하나로(예전 24 그리기 호출 → 1)
       const g=new T.Object3D();g.position.set(x,y,z);g.rotation.y=Math.atan2(ux,uz);g.updateMatrix();
       const part=(geo,px,py,pz,ry,col)=>{const o=new T.Object3D();o.position.set(px,py,pz);o.rotation.y=ry;o.updateMatrix();const m=new T.Matrix4().multiplyMatrices(g.matrix,o.matrix);

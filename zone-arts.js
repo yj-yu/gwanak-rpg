@@ -9,7 +9,7 @@
      10-1 교육정보관: 흰 석재 판과 청록 유리 띠창, 필로티 입구. 12 사범교육협력센터: 흰 세로 핀과 유리, 1층 둥근 기둥 필로티.
      10, 12 옥상 정원(잔디, 나무 데크 길, 목재 정자). 13 과학교육관: 회색 판과 흰 슬래브, 녹색 유리 계단실.
      76 제4식당: 2층 밝은 벽돌·세로창, 1층 연속 유리, 넓은 외부 계단·좌단. 76-1 주차건물: 기숙사삼거리 코트 아래 흰 가로 철제 난간 층.
-     카페(111동 자리, 외곽선 'Caffè Pascucci'): 2층 유리와 세로 나무 루버, 벽돌 벽 한쪽, 짙은 처마. 간판은 '카페'(실존 상표 글자 안 씀).
+     카페(111동 자리, 외곽선 'Caffè Pascucci'): 2층 유리 위쪽에 수평 나무 차양, 벽돌 벽 한쪽, 짙은 처마. 도로 쪽 유리문 위에 매장 간판.
    - 생활과학 222: 주황 벽돌과 흰 틀 띠창 7개 층, 한쪽은 회색 패널 띠창, 파란 '222'. 220: 2개 층 필로티 위 유리 커튼월, 회색 패널 끝벽, '220'.
      221: 주황 벽돌 띠창, 가운데 유리 계단실, 옥상 흰 틀 차양.
    - 박물관 70: 베이지 석재 판, 창 없는 벽, 1층 짙은 유리 입구와 캐노피, 꼭대기 짙은 띠, 무문자 세로 전시 배너.
@@ -26,7 +26,7 @@
 "use strict";
 const T=window.THREE;if(!T)return;
 const QS=new URLSearchParams(location.search);
-const OWN=new Set(["49","50","51","52","52-1","53","54","55","74","9","10","10-1","11","12","13","76","222","220","221","70","71","63","71-2","140"]);// 65 교수회관은 zone-natsci.js 몫
+const OWN=new Set(["49","50","51","52","52-1","53","54","55","74","9","10","10-1","11","12","13","76","222","220","221","70","71","63","71-2","140","111"]);// 65 교수회관은 zone-natsci.js 몫
 const windows=window.FacadeInstances.create(tileUV);
 let windowBuilding=null;
 const PASC="Caffè Pascucci";
@@ -44,7 +44,7 @@ const hs=s=>{let h=7;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))|0;retur
 const K={BRK_WIN:0,BRK:1,UNION_UPPER:2,BRK_SQ:3,BRK_SLIT:4,CREAM_WIN:5,DBRK:6,DBRK_SLIT:7,
   DBRK_SQ:8,LOUVER:9,STONE_W:10,STONE:11,GLASS:12,TEAL:13,SHOP:14,CONC:15,
   CONC_WIN:16,EDU:17,EDU_BRK:18,EDU_STAIR:19,GREY_WIN:20,OR_BAND:21,OR:22,GP_BAND:23,
-  BEIGE:24,BEIGE_BAND:25,DGLASS:26,OCHRE:27,OCHRE_BAND:28,WOOD:29,PARK:30,YELLOW:31,
+  BEIGE:24,BEIGE_BAND:25,DGLASS:26,OCHRE:27,COMMONS_SCREEN:28,WOOD:29,PARK:30,YELLOW:31,
   WP_WIN:32,WP:33,FIN:34,METAL:35,SGRID:36,GSIS:37,PASC:38,GGLASS:39,
   T_WHITE:40,T_GREY:41,T_DARK:42,ROOF:43,GARDEN:44,PAVE:45,STEEL:46,SKY:47,STUDIO:62,HIGH_WINDOW:63,TERRA:72,TERRA_SLIT:73,TERRA_GLASS:74,CAFE_BRICK:75,CAFE_UPPER:76,CAFE_GLASS:77,CAFE_RISER:78,STUDIO_PAIR:79};
 const GLASS_START=64,ATLAS_ROWS=10;
@@ -54,7 +54,7 @@ const SIGNS=[// [글자, 바탕, 글자색, 굵기, 세로?, 가로세로비(기
  ["53","#5a4237","#f2ede4"],["54","#5a4237","#f2ede4"],["55","#5e4b43","#fafbf6"],["74","#b9b6ae","#3b3f44"],["9","#857468","#f7f4ee"],
  ["10","#eeece6","#2e3238"],["COLLEGE OF EDUCATION 11","#eeece6","#2a4a9a",700,false,12],["COLLEGE OF EDUCATION 12","#e1e3df","#40587a",700,false,11],["13","#e9e7e1","#2a4a9a"],["222","#c98a5e","#2a4fa8"],
  ["221","#eceae4","#2a4fa8"],["220","#d9dadb","#2a4fa8"],["10-1  사범대학 교육정보관","#eceae5","#33475f",700,false,9,"10-1  Education Information Hall"],["76","#a8774f","#f4efe6"],["학생회관","#eeeeea","#3a4450",700,false,3.5,"Student Union"],
- ["교수회관","#3d3a36","#e8e2d6",700,false,3.5,"Faculty Club"],["서울대학교박물관","#3a3632","#e9e1cf",700,false,14,"SNU Museum"],["체육관","#d8cbb5","#4a4038",700,false,3,"Gymnasium"],["카페","#2e2b28","#f0e6d0",700,false,2.2,"Cafe"],
+ ["교수회관","#3d3a36","#e8e2d6",700,false,3.5,"Faculty Club"],["서울대학교박물관","#3a3632","#e9e1cf",700,false,14,"SNU Museum"],["체육관","#d8cbb5","#4a4038",700,false,3,"Gymnasium"],["CAFFÈ PASCUCCI","#333533","#ead8b7",700,false,12],
  ["","#2a5aa8","#ffffff",700,true,5.3],["SNU","#2a5aa8","#ffffff"],["140","#eeede8","#5d6670"],["63","#eeeeea","#3a4450"]];
 
 const aspect=i=>SIGNS[i][5]||2;
@@ -197,7 +197,24 @@ function atlas(S){
   /* ── 제4식당, 주차, 암벽 ── */
   const PH=[[168,119,79,0.5],[150,104,68,0.3],[184,134,92,0.2]],MH="#c8b69c";
   tile(K.OCHRE,()=>{brick(PH,MH);grime(0.8);});
-  tile(K.OCHRE_BAND,()=>{brick(PH,MH,0,0,BW,0.6);win(0,0.6,BW,2.6,{mull:3,frame:"#d9d6ce",ft:0.06,sill:false,depth:0.1,glass:["#6f7f86","#3a464c","#1f272b"]});brick(PH,MH,0,3.2,BW,0.6);grime(0.8);});
+  // 개관식 사진의 전광판 종횡비에 맞춰 그린 캠퍼스 건물 안내 화면.
+  tile(K.COMMONS_SCREEN,()=>{
+    const panel=(points,color)=>{
+      g.fillStyle=color;g.beginPath();
+      points.forEach(([a,b],i)=>i?g.lineTo(x0+a*TS,y0+b*TS):g.moveTo(x0+a*TS,y0+b*TS));
+      g.closePath();g.fill();
+    };
+    R(0,0,BW,FH,"#e6f0f3");
+    panel([[0,.38],[.46,.57],[.46,1],[0,1]],"#b8ccdb");
+    panel([[.46,.57],[.84,.22],[1,.31],[1,1],[.46,1]],"#e5e8e6");
+    for(let j=0;j<3;j++){
+      const y=j*.13;
+      panel([[0,.47+y],[.46,.63+y],[.46,.69+y],[0,.55+y]],"#4e7998");
+      panel([[.46,.63+y],[.84,.34+y],[.84,.40+y],[.46,.69+y]],"#769bb1");
+      panel([[.84,.34+y],[1,.41+y],[1,.47+y],[.84,.40+y]],"#91b0c0");
+    }
+    E(0,0,BW,FH,"#cbdbe7");M(0,0,BW,FH,172,20);
+  });
   tile(K.WOOD,()=>{R(0,0,BW,FH,"#8a5a36");for(let xx=0;xx<BW;xx+=0.16){const k=0.8+rnd()*0.4;g.fillStyle=`rgb(${150*k|0},${100*k|0},${62*k|0})`;g.fillRect(px(xx),y0,0.13*MX,TS);}M(0,0,BW,FH,200,0);grime(0.5);});
   tile(K.PARK,()=>{R(0,0,BW,FH,"#26292b");g.fillStyle="rgba(255,255,255,0.05)";g.fillRect(x0,py(FH),TS,1.2*MY);E(0.3,3.1,3.0,0.4,"#d8e2ea");
     R(0,0,BW,0.42,"#c9cac6");R(0,0.36,BW,0.06,"#a9aaa6");for(let yy=0.62;yy<2.85;yy+=0.3)R(0,yy,BW,0.09,"#f0f0ec");for(let xx=0.1;xx<BW;xx+=1.8)R(xx,0.42,0.09,2.5,"#e4e4e0");M(0,0.42,BW,2.5,120,160);}); // 열린 주차층: 아래 슬래브 끝, 흰 가로 철제 난간(사진 075)
@@ -214,7 +231,7 @@ function atlas(S){
   tile(K.GSIS,()=>{panels("#eaeae4",1.8,.95,"#c6c8c3",.34);
     win(.48,.91,2.64,1.82,{mull:1,ft:.096,frame:"#425457",recess:.46,sill:false,
       glass:["#9fbbbc","#607b80","#344d50"],blind:false});});
-  tile(K.PASC,()=>{win(0,0,BW,FH,{mull:11,frame:"#96765a",ft:.10,frameDepth:.135,sill:false,depth:0,recess:.22,glass:["#c3d2da","#87a0ac","#4f6570"]});for(let xx=0.05;xx<BW;xx+=0.32)R(xx,0.3,0.12,3.3,"#9a7650");R(0,FH-0.3,BW,0.3,"#8c9194");});
+  tile(K.PASC,()=>{win(0,0,BW,FH,{mull:2,tr:[.58],frame:"#534b42",ft:.085,frameDepth:.12,sill:false,blind:false,depth:0,recess:.16,glass:["#c4ced2","#8b9d99","#55605c"]});});
   tile(K.GGLASS,()=>{win(0,0,BW,FH,{mull:2,frame:"#e0e3e0",ft:0.07,sill:false,depth:0,tr:[1.9],glass:["#9fd0ad","#4f9c6a","#2a5e3d"]});});
   /* ── 마감, 지붕 ── */
   tile(K.T_WHITE,()=>{R(0,0,BW,FH,"#ecebe6");noise(TS*TS/30,0.05);M(0,0,BW,FH,225,0);});
@@ -1200,6 +1217,78 @@ function sharedLectureElevation(A,c){
     }
   }
 }
+// 111동의 도로 쪽 긴 면. 오른쪽 끝은 2층 아래를 그대로 지나갈 수 있는 테라스다.
+function campusCafe(A,c){
+  const front=edgeAt(c.P,0),back=edgeAt(c.P,2);
+  const split=.74,soffit=c.Y0+c.FH-.19;
+  function wall(a,b,n,tile){
+    wallQ(A,a,b,n,Math.min(gh(...a)-.25,c.Y0),Math.min(gh(...b)-.25,c.Y0),soffit,tile,0,1,0,shadeK(n));
+  }
+  const endA=along(front,split),endB=along(back,1-split);
+  const solid=[c.P[0],endA,endB,c.P[3]];
+  wall(c.P[0],along(front,.18),front.n,K.OCHRE);
+  for(let j=0;j<3;j++)
+    wall(along(front,.18+(split-.18)*j/3),along(front,.18+(split-.18)*(j+1)/3),front.n,K.CAFE_GLASS);
+  wall(endA,endB,edgeAt(solid,1).n,K.CAFE_GLASS);
+  wall(endB,c.P[3],back.n,K.OCHRE);
+  wall(c.P[3],c.P[0],edgeAt(c.P,3).n,K.OCHRE);
+  for(let i=0;i<c.P.length;i++){
+    const e=edgeAt(c.P,i);
+    // 수평 목재 차양은 2층 유리의 윗부분에만 걸려 있다.
+    for(let row=0;row<5;row++)
+      box(A,along(e,.5,.13),c.YT-.85-row*.14,e.L,.077,.20,e.ry,K.WOOD,1);
+  }
+  const patio=[endA,c.P[1],c.P[2],endB];
+  flat(A,patio,soffit,K.T_DARK,.78,true);
+  const columns=[along(front,.92,-.34),along(back,.08,-.34)];
+  for(const p of columns)cyl(A,...p,gh(...p)-.3,soffit,.23,10,K.T_WHITE,1);
+  const side=edgeAt(solid,1);
+  c.b.walkThrough=(x,z,pad=0)=>(x-endA[0])*side.n[0]+(z-endA[1])*side.n[1]>pad
+    &&columns.every(p=>Math.hypot(x-p[0],z-p[1])>pad+.23);
+  sign(A,along(front,.45,.06),front.n,soffit-.60,6.0,.50,23);
+}
+
+// 교보문고 옆 출입구는 1층 평면도에서 안마당을 향한 서점 벽의 끝에 열린다.
+const bookstoreFace=e=>segDist(-21.8,309.5,e.a,e.c)<.8;
+function commonsEntrance(A,e,c){
+  const bays=Math.max(1,Math.round(e.L/3.6)),l=(bays-4)/bays,r=(bays-1)/bays,m=(l+r)/2;
+  const base=c.Y0,ceiling=base+c.FH-.25,back=-1.22,lip=.94;
+  const w=(r-l)*e.L,depth=lip-back;
+  for(const t of [l,r])box(A,along(e,t,(lip+back)/2),base-.23,.15,ceiling-base+.23,depth,e.ry,K.T_DARK,.65);
+  box(A,along(e,m,(lip+back)/2),ceiling,w+.18,.26,depth,e.ry,K.T_DARK,.65);
+  box(A,along(e,m,lip),ceiling+.06,w+.22,.17,.07,e.ry,K.T_WHITE,1.12);
+  for(const t of [l,r])box(A,along(e,t,lip),base-.2,.18,ceiling-base+.42,.095,e.ry,K.T_WHITE,1.10);
+  for(const t of [.18,.50,.82])for(const off of [-.58,.53]){
+    const p=along(e,l+t*(r-l),off);
+    const disc=Array.from({length:10},(_,j)=>[p[0]+.115*Math.cos(j*Math.PI/5),p[1]+.115*Math.sin(j*Math.PI/5)]);
+    flat(A,disc,ceiling-.012,K.T_WHITE,1.55,true);
+  }
+  // Grey paving follows the courtyard grade up to the recessed doors.
+  for(let bay=0;bay<8;bay++)for(let row=0;row<3;row++){
+    const corners=[[bay,row],[bay+1,row],[bay+1,row+1],[bay,row+1]];
+    const vertices=corners.map(([i,j],k)=>{
+      const p=along(e,l+(r-l)*i/8,back+j*1.20);
+      const y=Math.max(G.hAt(...p),gh(...p),window.Roads?.surfaceH?.(...p)??-Infinity)+.035;
+      return [p[0],y,p[1],0,1,0,...tileUV(K.PAVE,k===1||k===2?1:0,k>=2?1:0),.93];
+    });
+    quad(A,...vertices);
+  }
+  const split=l+(r-l)*.43;
+  wallQ(A,along(e,l,back),along(e,split,back),e.n,base-.25,base-.25,ceiling,K.CAFE_GLASS,0,1,0,.88);
+  for(let i=1;i<4;i++){
+    const t=l+(split-l)*i/4;
+    box(A,along(e,t,back+.048),base+.02,.053,ceiling-base-.04,.087,e.ry,K.T_GREY,1);
+    box(A,along(e,t-.0025,back+.12),base+.87,.038,.44,.048,e.ry,K.T_GREY,1.1);
+  }
+  box(A,along(e,(split+r)/2,back-.065),base-.25,(r-split)*e.L,ceiling-base+.25,.15,e.ry,K.T_DARK,.58);
+  wallQ(A,along(e,split+.006,back+.026),along(e,r-.006,back+.026),e.n,base+.50,base+.50,ceiling-.12,K.COMMONS_SCREEN,0,1,0,1.20);
+  const u=[Math.cos(e.ry),Math.sin(e.ry)];
+  c.b.walkThrough=(x,z,pad=0)=>{
+    const dx=x-e.a[0],dz=z-e.a[1],s=dx*u[0]+dz*u[1];
+    return s>l*e.L+.09+pad&&s<r*e.L-.09-pad&&dx*e.n[0]+dz*e.n[1]>back+.12+pad;
+  };
+}
+
 // 서당골 76동. 2024년 12월 보행 촬영 2:42(남동 모서리), 2:56(정면).
 // https://www.youtube.com/watch?v=E3CsECkwxzg&t=176s
 function cafeteriaTerrace(A,c){
@@ -1338,7 +1427,7 @@ const SPEC={
    tile:c=>{if(c.f===0)return c.e.front||c.e.n[0]>.65?K.CAFE_GLASS:K.CAFE_BRICK;
      return (c.e.front||c.e.n[0]>.65)&&c.k%4!==0?K.CAFE_UPPER:K.CAFE_BRICK;},
    lower:()=>K.T_GREY,par:{h:.42,d:.04,t:K.CAFE_BRICK},cl:"edu",extra:cafeteriaTerrace},
- [PASC]:{nf:2,fh:4.2,tile:c=>c.f===0?(c.e.L<8&&c.i%2?K.OCHRE:K.SHOP):(c.e.L<8&&c.i%2?K.OCHRE:K.PASC),lower:()=>K.T_GREY,par:{h:0.5,d:1.2,t:K.T_DARK},cl:"edu",sign:[23,"front",0.35,"door"]},
+ [PASC]:{nf:2,fh:3.55,tile:c=>c.f===1?K.PASC:-1,lower:()=>-1,slab:{d:.17,h:.28,t:K.T_DARK},par:{h:.26,d:.19,t:K.METAL},cl:"edu",extra:campusCafe},
  "71-2":{cl:"gym",build:poscoSportsCenter},
  "체육문화교육연구동":{nf:6,fh:3.8,tile:c=>c.f===c.nf-1?K.GLASS:c.f===0&&c.e.front?K.SHOP:K.SGRID,lower:()=>K.SGRID,par:{h:0.9,d:0.1,t:K.T_GREY},cl:"gym",extra:(A,c)=>penthouse(A,c,6,3,5,K.T_GREY)},
  "미술대학":{nf:4,fh:3.8,tile:c=>c.e.L<6?K.BRK:(c.k%3===1?K.BRK:K.BRK_WIN),lower:()=>K.BRK,par:{h:0.7,d:0.08,t:K.T_WHITE},cl:"art"},
@@ -1379,11 +1468,12 @@ const SPEC={
      sign(A,along(e,0.5,D-0.6),e.n,y+0.36,3.6,1.2,22);
      // 지붕 낮은 경사(사진의 큰 박공 느낌): 가운데 둔덕
      const p=inside(c.P),le=edgeAt(c.P,longest(c.P));box(A,p,c.YT+0.15,le.L*0.8,1.6,Math.min(40,le.L*0.5),le.ry,K.T_GREY,1,K.ROOF);}},
- "63":{nf:6,fh:3.9,tile:c=>{if(c.e.front&&c.k>=c.nb-3&&c.k<c.nb-1&&c.f<c.nf)return K.WOOD;if(c.f===0)return c.k%3===2?K.WP:K.SHOP;if(c.e.L<6)return K.WP;if(c.f===c.nf-1)return K.UNION_UPPER;return c.k%5===4?K.WP:K.WP_WIN;},lower:()=>K.STONE,
+ "63":{nf:6,fh:3.9,tile:c=>{if(c.f===0&&bookstoreFace(c.e)&&c.k>=c.nb-4&&c.k<c.nb-1)return -1;if(c.e.front&&c.k>=c.nb-3&&c.k<c.nb-1&&c.f<c.nf)return K.WOOD;if(c.f===0)return c.k%3===2?K.WP:K.SHOP;if(c.e.L<6)return K.WP;if(c.f===c.nf-1)return K.UNION_UPPER;return c.k%5===4?K.WP:K.WP_WIN;},lower:()=>K.STONE,
    par:{h:1.0,d:0.2,t:K.T_WHITE},cl:"su",sign:[19,"front",0.4,"top",8],
    extra:(A,c)=>{// 튀어나온 창 상자(사진 162: 흰 틀 상자가 벽에서 0.6m), 1층 상가 차양
      const P=c.P;for(let i=0;i<P.length;i++){const e=edgeAt(P,i);if(e.L<14)continue;
-       if(i===c.front||e.L>30)box(A,along(e,.5,1.1),c.Y0+3.4,e.L*.9,.25,2.2,e.ry,K.T_DARK,1);
+       if(bookstoreFace(e))commonsEntrance(A,e,c);
+       else if(i===c.front||e.L>30)box(A,along(e,.5,1.1),c.Y0+3.4,e.L*.9,.25,2.2,e.ry,K.T_DARK,1);
        // Three projecting glazed boxes overlook the inside corner and the main steps.
        const middle=along(e,.5),court=middle[0]>-34&&middle[1]>277&&middle[1]<325&&e.n[0]*.53-e.n[1]*.85>.35;
        if(court){
@@ -1487,33 +1577,6 @@ function* build(){
       const pw=[Q(-3.6,-1.8),Q(3.6,-1.8),Q(3.6,2.1),Q(-3.6,2.1)];
       if(!G.buildingAt._zartsW){const orig=G.buildingAt;const f=function(x,z,pad){const r=orig.apply(this,arguments);if(r)return r;if(Math.abs(x-sp.x)>8||Math.abs(z-sp.z)>8)return null;return pip(x,z,pw)?b71:null;};f._zartsW=1;G.buildingAt=f;}}
     else st.wall={err:"자리 없음"};}
-  yield;
-  // 미대 야외조각실습장 '조각동산': 52동/52-1동 옆 잔디 중정에 석조/철재/테라코타 야외 조형물과 작업대 (추가 그리기 호출 0, 경사면 개별 접지)
-  const b52=G.BYDONG&&G.BYDONG.get("52");
-  if(b52&&CL.art){const A=CL.art.A;const P=clean(b52.p);const e=edgeAt(P,longest(P));const sp=findSpot(b52.c[0],b52.c[1],12,8,16,70,e.ry);
-    if(sp){const ux=Math.cos(e.ry),uz=Math.sin(e.ry),v0=A.p.length/3;
-      const Q=(lx,lz)=>[sp.x+ux*lx-uz*lz,sp.z+uz*lx+ux*lz];
-      const plinth=(q,w,h,d,t)=>{const g0=gh(q[0],q[1]);box(A,q,g0-0.45,w,h+0.45,d,e.ry,t,0.95);return g0+h;};
-      // 1) 철골 교차 프레임 조형물
-      {const q=Q(-3.6,-1.2),yy=plinth(q,1.9,0.45,1.9,K.STONE);
-        box(A,Q(-4.2,-1.2),yy,0.22,3.4,0.22,e.ry,K.STEEL,1);box(A,Q(-3.0,-1.2),yy,0.22,3.4,0.22,e.ry,K.STEEL,1);
-        box(A,q,yy+3.2,1.45,0.24,0.24,e.ry,K.STEEL,1);box(A,q,yy+1.15,0.22,2.6,0.22,e.ry+0.6,K.STEEL,0.95);
-        box(A,Q(-3.6,-0.7),yy+1.75,1.6,0.22,0.22,e.ry+0.55,K.STEEL,1);}
-      // 2) 조각 석조 토르소/모노리스(계단식 화강석)
-      {const q=Q(0.0,1.4),yy=plinth(q,1.8,0.52,1.8,K.T_GREY);
-        box(A,q,yy,1.05,1.15,0.85,e.ry+0.15,K.STONE,1);box(A,Q(0.1,1.35),yy+1.15,0.78,1.2,0.72,e.ry-0.2,K.STONE,1.04);
-        box(A,Q(-0.05,1.45),yy+2.35,0.52,0.65,0.52,e.ry+0.35,K.T_WHITE,1);}
-      // 3) 적갈색 나선 토템(5단 회전 조형)
-      {const q=Q(3.7,-1.0),yy=plinth(q,1.7,0.45,1.7,K.T_DARK);
-        for(let i=0;i<5;i++)box(A,q,yy+i*0.58,1.1-i*0.12,0.54,0.46,e.ry+i*0.42,i%2?K.BRK:K.WOOD,1);}
-      // 4) 유리+화이트 큐브 조형물
-      {const q=Q(3.4,1.8),yy=plinth(q,1.5,0.4,1.5,K.T_WHITE);
-        box(A,q,yy,1.05,1.05,1.05,e.ry+0.4,K.GLASS,1);box(A,q,yy+1.05,0.68,0.68,0.68,e.ry-0.3,K.T_WHITE,1);}
-      // 5) 야외 석조 조각 작업대 + 원석 블록
-      {const q=Q(-3.2,1.9),yy=plinth(q,2.2,0.75,1.1,K.WOOD);
-        box(A,Q(-3.6,1.9),yy,0.65,0.7,0.6,e.ry+0.2,K.STONE,1);box(A,Q(-2.6,1.9),yy,0.48,0.45,0.48,e.ry-0.1,K.T_WHITE,0.98);}
-      CL.art.members.push({b:b52,v0,v1:A.p.length/3,extra:true});st.sculpt={x:+sp.x.toFixed(1),z:+sp.z.toFixed(1)};}}
-
   yield;
   /* 묶음마다 메시 하나 */
   const meshes={};let tris=0;

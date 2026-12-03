@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const survey = JSON.parse(fs.readFileSync(path.join(__dirname, '../project/data/osm/buildings.geojson')));
 
-for (const number of ['30', '30-2', '80', '80-1', '109']) {
+for (const number of ['30', '30-2', '80', '80-1', '109', '111']) {
   const matches = campus.b.filter(b => b.d === number || b.al?.includes(number));
   assert.equal(matches.length, 1, 'unique game destination ' + number);
   const [b] = matches;
@@ -27,4 +27,4 @@ for (const number of ['30', '30-2', '80', '80-1', '109']) {
   assert.ok(matchesOutline, 'survey footprint ' + number);
 }
 assert.equal(field.spots.find(s => s.id === 'jahaf').dong, '109');
-console.log('Game entrances and field markers agree with the five surveyed footprints.');
+console.log('Game entrances and field markers agree with the six surveyed footprints.');

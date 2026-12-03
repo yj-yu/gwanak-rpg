@@ -72,8 +72,9 @@ const GP=gm?gm.geometry.parameters:null,GPOS=gm?gm.geometry.attributes.position:
 let PCELL=null,PH=null,PN=0,PNX=0;
 let vetApronHeight=null,terrace=null,practiceHeight=null,sections=null;
 const aprons=[];
-let basinHeight,pondHeight,formerPoolHeight,stadiumHeight,courtHeight;
-function gH(x,z){return courtHeight?.(x,z)??stadiumHeight?.(x,z)??basinHeight?.(x,z)??pondHeight?.(x,z)??formerPoolHeight?.(x,z)??gradedHeight(x,z);}
+const garage917=window.Parking917;
+let basinHeight,pondHeight,formerPoolHeight,stadiumHeight,courtHeight,garageHeight;
+function gH(x,z){return garageHeight?.(x,z)??courtHeight?.(x,z)??stadiumHeight?.(x,z)??basinHeight?.(x,z)??pondHeight?.(x,z)??formerPoolHeight?.(x,z)??gradedHeight(x,z);}
 function gradedHeight(x,z){return sections?.heightAt(x,z)??baseGrade(x,z);}
 function baseGrade(x,z){
   const local=terrace?.heightAt(x,z)??practiceHeight?.(x,z);
@@ -980,6 +981,7 @@ function* settleCrossfalls(){
   for(const v of vertices.values())if(v.h!==v.original)for(const [levels,index] of v.stores)levels[index]=v.h;
 }
 yield* settleCrossfalls();
+if(garage917?.resample){garage917.resample(gradedHeight);garageHeight=garage917.heightAt;}
 if(formerPool?.resample){formerPool.resample(gradedHeight);formerPoolHeight=formerPool.heightAt;}
 if(pond?.resample){pond.resample(gradedHeight);pondHeight=pond.heightAt;}
 if(falls?.resample){falls.resample(gradedHeight);basinHeight=falls.heightAt;}
@@ -2392,7 +2394,7 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
   const gi=gm.geometry.index.array;
   const tileSpan=32,columns=Math.ceil(GNX/tileSpan),tiles=new Map();
   for(let cz=0;cz<GNZ;cz++)for(let cx=0;cx<GNX;cx++){if(!cx)yield;if(!PCELL[cz*GNX+cx])continue;
-    if(practice?.ownsCell?.(cx,cz)||falls?.ownsCell?.(cx,cz)||pond?.ownsCell?.(cx,cz)||formerPool?.ownsCell?.(cx,cz)||stadium?.ownsCell(cx,cz)||courts?.ownsCell(cx,cz))continue;
+    if(garage917?.ownsCell?.(cx,cz)||practice?.ownsCell?.(cx,cz)||falls?.ownsCell?.(cx,cz)||pond?.ownsCell?.(cx,cz)||formerPool?.ownsCell?.(cx,cz)||stadium?.ownsCell(cx,cz)||courts?.ownsCell(cx,cz))continue;
     const key=Math.floor(cz/tileSpan)*columns+Math.floor(cx/tileSpan);
     let tile=tiles.get(key);
     if(!tile){tile={ranges:[],left:cx,right:cx,back:cz,front:cz};tiles.set(key,tile);}
@@ -2739,6 +2741,9 @@ API.drivingRoute=(ax,az,bx,bz)=>{
 API.offsetPath=(pts,lane)=>{if(!pts||pts.length<2)return pts;const out=[];for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
   const o=API.laneOffset({ax:a[0],az:a[1],bx:b[0],bz:b[1]},lane);out.push([pts[i][0]-dz*o,pts[i][1]+dx*o].concat(pts[i].slice(2)));}return out;};
 function entranceFloor(x,z){
+  if(x>578&&x<594&&z>-428&&z<-414){const y=garage917?.surface(x,z);if(y!=null)return y;}
+  if(x>179&&x<189&&z>-422&&z< -413){const step=window.ZoneSouth?.administrationSteps?.(x,z);if(step!=null)return step;}
+  if(x>163&&x<189&&z>-243&&z<-216){const y=window.SculptureStudios?.floorAt(x,z);if(y!=null)return y;}
   // The hospital pavers sample this same walking surface. Feather their edges into
   // the triangulated ground without raising the neighbouring building foundation.
   if(vetApronHeight&&z>-706&&z<-676&&x>166&&x<186&&!window.ZoneSouth?.off){
@@ -2759,7 +2764,7 @@ function entranceFloor(x,z){
 }
 API.lift=(x,z)=>{if(x<X0||x>X1||z<Z0||z>Z1)return 0;const floor=entranceFloor(x,z);if(floor!=null)return floor-G.hAt(x,z);const landing=corner129Offset(x,z);if(landing!=null)return gH(x,z)+LIFT+landing-G.hAt(x,z);const r=ras(x,z);if(!(r&(1|4)))return visibleGround(x,z)-G.hAt(x,z);return gH(x,z)-G.hAt(x,z)+LIFT+calmingHeight(x,z)+((r&4)&&!(r&8)?CURB:0);};
 // 차가 밟는 높이: 도로 메시와 같은 식(땅 메시 삼각형 + LIFT). 연석은 넣지 않고(차도 위), 도로 밖도 끊김 없이 이어진다
-API.vehH=(x,z)=>gH(x,z)+LIFT+calmingHeight(x,z);
+API.vehH=(x,z)=>garage917?.surface(x,z)??(gH(x,z)+LIFT+calmingHeight(x,z));
 {
   const s=animalStair;
   // The stone landings meet the kerb on a crossfall. Match the first and last

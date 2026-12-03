@@ -612,7 +612,14 @@ function minute(mn){if(!G)return;if(G.dayIdx()!==W.day)newDay();
   spreadStep();
   try{pollNet();}catch(e){}
   // 이벤트 장소에 도착한 사람은 사라지지 않고 무리 지어 서 있는다
-  for(const n of G.npcs){const L=n.loc;if(L&&L.mind){if(!n.vis){n.vis=true;n.obj.visible=true;const a=r1()*Math.PI*2,rr=4+r1()*16;n.x=L.c[0]+Math.cos(a)*rr;n.z=L.c[1]+Math.sin(a)*rr;n.path=[];}
+  for(const n of G.npcs){const L=n.loc;if(L&&L.mind){if(!n.vis){
+      n.vis=true;n.obj.visible=true;n.path=[];
+      if(L===FAIR){
+        // 도착한 학생들은 여섯 천막 앞의 보행 공간에 흩어져 선다.
+        [n.x,n.z]=G.SU.fairCourt.spot(12.2+r1()*2.7,(r1()-.5)*28,.45);
+      }else{
+        const a=r1()*Math.PI*2,rr=4+r1()*16;n.x=L.c[0]+Math.cos(a)*rr;n.z=L.c[1]+Math.sin(a)*rr;
+      }}
       if(near(n,60)&&r1()<0.004)G.say(n,L===VENUE?pk(["앵콜!","이 노래 좋다","떡볶이 사 올게","사진 찍자!"]):pk(["스탬프 찍어 주세요","여기 가입하면 뭐 해요?","오늘 공연 몇 시예요?"]));}}
   if(mn%5===0)leaveEarly(mn);
   if(mn%10===0){checkQuestMemory();for(const m of minds.values()){m.stress=clamp(m.stress+(isExam()?0.8:0.1)-(m.mood>70?0.3:0),0,100);}}
@@ -662,7 +669,7 @@ const MINE={
   init(g){G=g;try{
       const B=G.BUDLE?G.BUDLE.p:null;const bc=B?[B.reduce((s,p)=>s+p[0],0)/B.length,B.reduce((s,p)=>s+p[1],0)/B.length]:null;
       VENUE=bc?mkVenue("버들골 축제 무대",bc):(G.SU?mkVenue("학생회관 앞 무대",G.SU.c):null);
-      FAIR=G.SU?mkVenue("학생회관 앞 동아리 부스",[G.SU.c[0]+(G.NODES[G.SU.door]?(G.NODES[G.SU.door][0]-G.SU.c[0])*1.4:12),G.SU.c[1]+(G.NODES[G.SU.door]?(G.NODES[G.SU.door][1]-G.SU.c[1])*1.4:12)]):null;
+      FAIR=G.SU?mkVenue("학생회관 앞 동아리 부스",G.SU.fairCourt.spot(12.4)):null;
       for(const n of G.npcs){const m=mindOf(n);const peers=G.npcs.filter(x=>x!==n&&(x.arch===n.arch||x.home===n.home||x.lab===n.lab&&n.arch==="grad"));for(let i=0;i<3&&peers.length;i++){const f=pk(peers);if(!m.friends.includes(f.id))m.friends.push(f.id);}}
       try{buildTies();for(const n of G.npcs){const m=mindOf(n);for(const t of m.ties)if(!m.friends.includes(t.id))m.friends.push(t.id);}}catch(e){console.warn("mind ties",e);}
       load();injectUI();newDay();lastRain=rainNow();

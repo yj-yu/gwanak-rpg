@@ -2,7 +2,7 @@
 python3 tools/add_extra_buildings.py [campus.json]   (build_campus.py 도 끝에서 merge() 를 부른다)"""
 import json,os,sys
 HERE=os.path.dirname(os.path.abspath(__file__))
-def merge(out,extra_path=os.path.join(HERE,'extra_buildings.json')):
+def merge(out,extra_path=os.path.join(HERE,'extra_buildings.json'),only=None):
   ex=json.load(open(extra_path,encoding='utf-8'))
   have=set()
   for b in out['b']:
@@ -10,11 +10,12 @@ def merge(out,extra_path=os.path.join(HERE,'extra_buildings.json')):
     for a in b.get('al') or []:have.add(a)
   added=[]
   for e in ex['b']:
-    if e['d'] in have:continue
+    if e['d'] in have or (only is not None and e['d'] not in only):continue
     b={k:v for k,v in e.items() if not k.startswith('_')}
     if 'c' not in b:  # A surveyed collision outline may have a pre-existing game entrance anchor.
       p=b['p'];b['c']=[round(sum(q[0] for q in p)/len(p),1),round(sum(q[1] for q in p)/len(p),1)]
     b={k:b.get(k) for k in ['n','d','al','en','fl','h','hs','p','c','k','in','mat','col','rcol']}
+    if e.get('shelterType'):b['shelterType']=e['shelterType']
     out['b'].append(b);added.append(b['d'])
   return added
 

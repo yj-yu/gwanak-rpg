@@ -15,7 +15,7 @@
 "use strict";
 const T=window.THREE;if(!T)return;
 const QS=new URLSearchParams(location.search);
-const DONGS=["18","19","22","23","24","25","25-1","26","27","28","56","20","21","29","141","142","143","46","65","66","69","139","139-1","45","47","48","48-1","61"];
+const DONGS=["18","19","22","23","24","25","25-1","26","27","28","56","56-1","20","21","29","141","142","143","46","65","66","69","139","139-1","45","47","48","48-1","61"];
 // Individually identified above-ground storeys and heights, Seoul OA-22422 / OA-22424.
 // A zero height in the source means the register supplied no measurement.
 const register={"18":[5,22.6],"19":[4,0],"25-1":[6,26.95],"26":[5,23.4],"28":[5,25.7],"56":[5,20.9],
@@ -950,6 +950,116 @@ SPEC["28"]=(A,b,P)=>{
   return {top:top+2.15+radius,fl:nf,r};
 };
 /* 56동 자연과학관10: 구리색 금속 패널 4층, 띠창 묶음, 흰 원통 세로 기둥(홈통 덮개), 끝 면 유리 */
+// As-built west-to-east section. B1 meets the lower path; the upper lounge faces the east lane.
+SPEC["56-1"]=(A,b,P)=>{
+  const M=frame(P), east=M.ax[0]>0?M.ax:M.ax.map(x=>-x), north=[east[1],-east[0]];
+  const length=M.len, width=M.wid, angle=Math.atan2(east[1],east[0]);
+  const at=(u,v)=>[M.c[0]+east[0]*(u-length/2)+north[0]*(v-width/2),
+                    M.c[1]+east[1]*(u-length/2)+north[1]*(v-width/2)];
+  const solid=(u0,u1,v0,v1,y,h,t)=>box(A,at((u0+u1)/2,(v0+v1)/2),y,u1-u0,h,v1-v0,angle,t);
+  const rect=(u0,u1,v0,v1)=>[at(u0,v0),at(u1,v0),at(u1,v1),at(u0,v1)];
+  const westEntry=at(-1.6,width/2), base=gh(...westEntry)+.08, Y=base+3.75;
+  const deck=[base,Y,Y+3.32,Y+6.76,Y+10.45,Y+14.32];
+  const west=[0,0,2.45,3.25,5.15,9.0], back=[26.2,29.1,29.1,length,length,length];
+  const frontGlass=[1.25,4.65,6.3,9.2,11.65], rearGlass=[25.9,28.3,28.5,28.5,length-1.05];
+  const southGlass=[4.9,5.7,5.7,1.15,5.05];
+  const railPos=[],railIdx=[];
+  function balustrade(a,c,y) {
+    const n=railPos.length/3;
+    railPos.push(a[0],y,a[1],c[0],y,c[1],c[0],y+.91,c[1],a[0],y+.91,a[1]);
+    railIdx.push(n,n+1,n+2,n,n+2,n+3);
+    bar(A,a,c,y+.91,.035,.045,TL.WHITE);
+    const count=Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/1.65);
+    for(let i=0;i<=count;i++){
+      const t=i/count;
+      box(A,[a[0]*(1-t)+c[0]*t,a[1]*(1-t)+c[1]*t],y,.035,.9,.035,angle,TL.WHITE);
+    }
+  }
+  const landing=deck[3], approach=gh(...at(length-.2,5));
+  const risers=Math.max(1,Math.ceil((landing-approach)/.17)), head=length-risers*.32;
+  for(let f=0;f<5;f++){
+    const y=deck[f], h=deck[f+1]-y, u=frontGlass[f], rear=rearGlass[f], v=southGlass[f];
+    if(f===3){
+      solid(west[f],head,0,width,y-.36,.36,TL.WHITE);
+      solid(head,back[f],0,3,y-.36,.36,TL.WHITE);
+      solid(head,back[f],6.5,width,y-.36,.36,TL.WHITE);
+    }else solid(west[f],back[f],0,width,y-.36,.36,TL.WHITE);
+    const room=rect(u,rear,v,width-.65);
+    walls(A,room,{Y0:y,FH:h,fmin:0,f1:1,bay:3.6,seed:561+f,tile:()=>TL.GLASS},null);
+    // Freestanding mullions and the service core bound the open south end of the balconies.
+    for(const edge of [u,rear]){
+      const n=Math.round((width-.65-v)/1.45);
+      for(let i=0;i<=n;i++)solid(edge-.055,edge+.055,v+(width-.65-v)*i/n-.04,v+(width-.65-v)*i/n+.04,y,h-.34,TL.WHITE);
+    }
+    solid(Math.max(u+2.9,12),rear,.65,v+.12,y,h-.35,TL.STONE);
+    if(f>0){
+      balustrade(at(west[f]+.10,.13),at(west[f]+.10,width-.13),y);
+      for(const side of [.13,width-.13])balustrade(at(west[f]+.10,side),at(u+.15,side),y);
+    }
+    // Low granite fascia returns around the terraces. Above it the guard is clear glass.
+    if(f>0){
+      solid(west[f],west[f]+.18,0,width,y,.28,TL.WHITE);
+      for(const side of [0,width-.16])solid(west[f],u+.16,side,side+.16,y,.28,TL.WHITE);
+    }
+  }
+  // The lower facade opens onto a paved forecourt. Sample the same grade used by the paths.
+  const apronVertex=(u,v,fu,fv)=>{
+    const p=at(u,v),uv=tileUV(TL.STONE,fu,fv);
+    return [p[0],gh(...p)+.055,p[1],0,1,0,...uv,(1799*NT+TL.STONE+.5)/NT,.5,1.18,1.16,1.13];
+  };
+  for(let row=0;row<15;row++)for(let col=0;col<9;col++){
+    const u=-7.5+col*.95,v=width*row/15;
+    quad(A,apronVertex(u,v,0,0),apronVertex(u+.95,v,1,0),
+      apronVertex(u+.95,v+width/15,1,1),apronVertex(u,v+width/15,0,1));
+  }
+  // Two bright portal frames stand in front of the glass; the recessed southerly bay stays open.
+  for(const f of [0,1,2]){
+    const y=deck[f],u=frontGlass[f]-.10;
+    for(const v of [southGlass[f]+.15,width-2.55]){
+      solid(u-.1,u+.14,v,v+.16,y,2.74,TL.WHITE);
+      solid(u-.1,u+.14,v+1.52,v+1.68,y,2.74,TL.WHITE);
+      solid(u-.1,u+.14,v,v+1.68,y+2.60,.14,TL.WHITE);
+    }
+  }
+  // A short flight leads to the recessed east lounge above the upper street.
+  for(let i=0;i<risers;i++){
+    const u=length-i*.32,level=approach+(i+1)*(landing-approach)/risers;
+    solid(u-.32,u,3.0,6.5,approach-.15,level-approach+.15,TL.STONE);
+  }
+  solid(head,length,0,3,approach-.40,landing-approach+.40,TL.STONE);
+  solid(head,length,6.5,width,approach-.40,landing-approach+.40,TL.STONE);
+  for(const [v0,v1] of [[0,3],[6.5,width]])balustrade(at(length-.12,v0+.10),at(length-.12,v1-.10),landing);
+  const top=deck[5];
+  solid(west[5],length,0,width,top-.42,.42,TL.WHITE);
+  for(const side of [.25,width-.25])balustrade(at(west[5]+.25,side),at(length-.25,side),top);
+  balustrade(at(length-.25,.25),at(length-.25,width-.25),top);
+  // The section shows a small link over the path and the roof photograph shows an inclined solar array.
+  for(const floor of [2,3,4]){
+    const y=deck[floor];solid(12.2,15.05,-3.1,.8,y-.25,.25,TL.STONE);
+    for(const u of [12.23,15.02])balustrade(at(u,-3),at(u,.7),y);
+  }
+  for(let j=0;j<18;j++)solid(25.8+j*.26,25.92+j*.26,2.8,4.15,top,.96,TL.WHITE);
+  for(const u of [13.7,23.6])for(const v of [5.8,14.8]){
+    const h=.63+(25.6-u)*.145;solid(u-.09,u+.09,v-.09,v+.09,top,h,TL.WHITE);
+  }
+  const slope=.145, normal=[east[0]*slope,1,east[1]*slope], k=Math.hypot(1,slope);
+  for(let row=0;row<4;row++)for(let col=0;col<7;col++){
+    const u=11.6+col*2.0,v=4.85+row*2.68;
+    const vertex=(du,dv,fu,fv)=>{const p=at(u+du,v+dv),uv=tileUV(TL.SOLAR,fu,fv);
+      return [p[0],top+.60+(25.6-u-du)*slope,p[1],normal[0]/k,normal[1]/k,normal[2]/k,...uv,(1799*NT+TL.SOLAR+.5)/NT,.5,1,1,1];};
+    const panel=[vertex(0,0,0,0),vertex(1.95,0,1,0),vertex(1.95,2.62,1,1),vertex(0,2.62,0,1)];
+    quad(A,...panel);
+    for(const p of panel){p[1]-=.055;p[3]*=-1;p[4]*=-1;p[5]*=-1;p[10]=p[11]=p[12]=.64;}
+    quad(A,...panel);
+  }
+  const glass=new T.BufferGeometry();glass.setAttribute("position",new T.Float32BufferAttribute(railPos,3));glass.setIndex(railIdx);
+  glass.computeVertexNormals();
+  const guard=new T.Mesh(glass,new T.MeshLambertMaterial({color:0xb2d9da,transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false}));
+  guard.name="56-1-glass-guards";b.mesh.add(guard);
+  b.door=G.nearestNode(...westEntry);
+  return {fl:4,top,r:{Y,gmin:Math.min(base,...P.map(p=>gh(...p)))}};
+};
+
 SPEC["56"]=(A,b,P)=>{const M=frame(P);const ls=lowSide(M);const FH=4.01,nf=5;
   const tile=c=>{const end=Math.abs(c.e.n[0]*M.ax[0]+c.e.n[1]*M.ax[1])>0.7;if(end&&c.e.L>8)return TL.GLC;if(c.f<0)return TL.CUX;return c.k===0||c.k===c.nb-1?TL.CUX:TL.CU;};
   const r=slab(A,P,{nf,FH,seed:56,M,tile});const YT=r.Y+nf*FH;capParapet(A,P,YT,0.7,TL.CUX,W1);

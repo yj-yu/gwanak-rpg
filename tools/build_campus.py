@@ -136,7 +136,7 @@ for dn,x in SM.items():
 print('matched',sum(1 for b in bs if 'dn' in b),'of',len(SM))
 # OSM footprint IDs and SNU numbers agree in project/data/osm/buildings.geojson.
 # The map search can omit a building or return a POI in the adjacent hospital.
-surveyed_ways={'389628347':'30','377154957':'30-2','167665986':'109'}
+surveyed_ways={'389628347':'30','377154957':'30-2','167665986':'109','439707885':'111'}
 for b in bs:
   if b['way_id'] in surveyed_ways:
     b['dn']=surveyed_ways[b['way_id']]
@@ -187,6 +187,19 @@ for b in bs:
   # Preserve surveyed elevated structures, including the school connectors over pedestrian paths.
   if b['osm'].get('layer')=='1' and (b['way_id']=='436516329' or b['osm'].get('bridge')=='yes'):
     out_b[-1].update({'osmWay':int(b['way_id']),'layer':1})
+# The as-built plan for 56-1 retained a narrow link at the north end of 56.
+# The older OSM stair and footway occupied the construction site. Keep both
+# ends connected, with a landing on the west walk in front of the B1 doors.
+physics_walks={
+  '248013966': ([[-0.8, 525.9], [5.5, 511.9], [14.2, 489.9], [30.2, 449.2], [36.6, 432.8], [38.2, 428.9]],
+                [[-0.8, 525.9], [5.5, 511.9], [14.2, 489.9], [30.2, 449.2], [36.2, 433.7], [30.9, 431.2]]),
+  '248013971': ([[36.6, 432.8], [55.6, 440.8], [54.4, 443.7]],
+                [[36.2, 433.7], [54.9, 442.3], [54.4, 443.7]]),
+  '248013972': ([[66.7, 440.3], [38.2, 428.9]],
+                [[66.7, 440.3], [63.5, 446.3], [54.9, 442.3]]),
+  '251713862': ([[38.2, 428.9], [47.7, 406]],
+                [[30.9, 431.2], [35.3, 421.8], [39.7, 412.3], [47.7, 406]]),
+}
 rs=[];ar=[];po=[]
 AREA_KEYS=('leisure','natural','landuse','amenity')
 for wid,(ids,tags) in ways.items():
@@ -194,6 +207,8 @@ for wid,(ids,tags) in ways.items():
     cs=coords(ids)
     if len(cs)<2:continue
     points=[P(*c) for c in cs]
+    if wid in physics_walks and points==physics_walks[wid][0]:
+      points=physics_walks[wid][1]
     road={'t':tags['highway'],'n':tags.get('name'),'p':points,'tu':1 if tags.get('tunnel') in('yes','building_passage') else 0}
     if wid=='456540230' and points[3:5]==[[410.0,206.7],[419.1,191.3]]:
       # The mapped lane shares 10-1's west wall. Centre it in the five-metre corridor.
@@ -224,12 +239,14 @@ for nid,(lon,lat,tags) in nodes.items():
   if not t:continue
   if not(W<lon<E and S<lat<N):continue
   po.append({'t':t,'n':tags.get('name'),'c':P(lon,lat)})
+# The photographed northern forecourt links the mapped footway to 57's main entrance.
+rs.append({'t':'footway','n':None,'p':[[184.4, -444.3], [185.8, -430.3], [184.2, -420.3], [183.9, -415.9]],'tu':0})
 out={'origin':[LON0,LAT0],'bounds':[x0,z0,x1,z1],'hm':{'n':G+1,'v':hm},'b':out_b,'r':rs,'a':ar,'poi':po,'campus':cb,
  'attr':'Map data © OpenStreetMap contributors (ODbL 1.0). Building numbers and floors: 서울대학교 캠퍼스맵(map.snu.ac.kr). Elevation: Mapzen Terrain Tiles on AWS (SRTM/NASA and others).'}
 # OSM에 아직 없는 신축 건물(tools/extra_buildings.json, 예: 303동 해동첨단공학관) 덧붙이기
 import os,sys;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from add_extra_buildings import merge, write_campus
-print('extra buildings',merge(out))
+merge(out, only={'303','73'})  # Preserve original saved indices before the veterinary wing.
 # The veterinary hospital multipolygon has two distinct outer rings. Keep the second
 # after the existing additional buildings to preserve saved game building indices.
 vet_way='386891111'
@@ -241,6 +258,7 @@ if any(typ=='way' and ref==vet_way and role=='outer' for typ,ref,role in rels.ge
     out_b.append({'n':'수의대부속동물병원 중앙 건물','d':None,'al':None,'en':'Veterinary Medical Teaching Hospital, central wing',
       'fl':3,'h':12.6,'hs':'photo-estimate','p':ring,'c':center,'k':'other','wingOf':'80','in':incampus(*center),
       'mat':'brick','col':None,'rcol':None,'osmWay':int(vet_way),'osmRelation':9741477})
+print('extra buildings',merge(out))
 write_campus(out, 'campus_new.json')
 print(len(out_b),len(rs),len(ar),len(po),x0,z0,x1,z1,min(hm),max(hm))
 print(collections.Counter(b['hs'] for b in out_b))

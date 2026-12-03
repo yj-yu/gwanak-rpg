@@ -277,12 +277,11 @@ function breakGame(opts){opts=opts||{};const W=360,H=420,LIM=35;let st=null;
   return g;}
 
 /* ───────── 3) 축제 주간 3D 부스 거리 (학생회관 앞 한 메시 천막 + 부원 NPC) ───────── */
-let festTents=null,festPt=null;
+let festTents=null,festPt=null,festSpots;
 function updateFestStreet(){if(!window.THREE||!G||!G.scene||!G.SU)return;const on=fest();
-  if(on&&!festTents){try{const T=window.THREE,d=G.NODES[G.SU.door]||G.SU.c;const dx=d[0]-G.SU.c[0],dz=d[1]-G.SU.c[1],L=Math.hypot(dx,dz)||1,ux=dx/L,uz=dz/L,px=-uz,pz=ux;
+  if(on&&!festTents){try{const T=window.THREE,[ux,uz]=G.SU.fairCourt.normal;
     festTents=new T.Group();const TP=[],TN=[],TC=[];const cols=[0xd9534f,0xf0a03a,0x5cb85c];
-    for(let i=0;i<3;i++){const o=(i-1)*5.4;let x=d[0]+ux*14+px*o,z=d[1]+uz*14+pz*o;
-      try{const PF=window.PlacementFix;if(PF&&PF.okAt&&!PF.okAt(x,z,2)){[x,z]=PF.spot(x,z,2);}}catch(_){}
+    for(let i=0;i<3;i++){const [x,z]=festSpots[i];
       const y=G.hAt(x,z);if(i===1)festPt=[x,z];
       const g=new T.Object3D();g.position.set(x,y,z);g.rotation.y=Math.atan2(ux,uz);g.updateMatrix();
       const part=(geo,ox,oy,oz,ry,col)=>{const m0=new T.Object3D();m0.position.set(ox,oy,oz);m0.rotation.y=ry;m0.updateMatrix();const m=new T.Matrix4().multiplyMatrices(g.matrix,m0.matrix);
@@ -302,8 +301,12 @@ function boot(){X=window.RPGX;G=window.__g;MG=window.MiniGames;if(!X||!G||!MG||!
   MG.spot({id:"break10",label:"🏃‍♂️ 쉬는 시간 10분",test:b=>b.k==="lecture",make:()=>breakGame()});
   MG.register({id:"booth",icon:"🍳",name:"축제 부스 타이쿤",where:"학생회관 건물 카드 (축제 주간엔 학관 앞 부스 천막, 매출 1.5배)",best:()=>D.best?`최고 ${won(D.best)}`:""});
   MG.register({id:"break10",icon:"🏃‍♂️",name:"쉬는 시간 10분",where:"강의동 건물 카드",best:()=>D.rush.best?`최고 ${D.rush.best}점`:""});
-  try{if(MG.mkNpc&&MG.nodeNear){const d=G.NODES[G.SU.door]||G.SU.c;
-    MG.mkNpc({id:"festcook",label:"축제 부스 당번 (E)",look:"student",col:"#e76f51",c:MG.nodeNear([d[0],d[1]],10,24,"fc"),h:[10,23],when:fest,
+  const court=G.SU.fairCourt;
+  festSpots=[-5.4,0,5.4].map(along=>court.spot(14,along));
+  try{if(MG.mkNpc){
+    const [x,z]=festSpots[1],[nx,nz]=court.normal;
+    const c=G.freeSpot(x-nx*1.45,z-nz*1.45,x,z);
+    MG.mkNpc({id:"festcook",label:"축제 부스 당번 (E)",look:"student",col:"#e76f51",c,h:[10,23],when:fest,
       calls:["파전 방금 뒤집었어요!","축제 주간이라 손님이 끝이 없네요","철판 맡아 줄 사람 구해요!"],
       run:()=>{G.cardOpen("축제 부스 당번","학생회관 앞 먹거리 부스",`<p>"지금 철판 세 칸이 쉴 틈이 없어요! 파전은 반쯤 익었을 때 뒤집고, 식혜는 보온판으로 바로 내면 돼요. 축제 주간이라 매출도 1.5배예요!"</p>`);
         G.act("🍳 철판 맡을게요!",()=>{G.closeCard();MG.open(boothGame());},true);G.act("다음에요",G.closeCard);},hint:"축제 부스 당번: 축제 부스 타이쿤"});}}catch(_){}
