@@ -92,13 +92,25 @@ ok('NPC가 자기 시간표대로 강의실에 가 있음',npcClass.ok,JSON.stri
 ok('진행 중 강의 수 집계',npcClass.live>0,JSON.stringify(npcClass.live));
 // 7) 휴대폰: 화면 탭으로 이동
 const m=await b.newPage({viewport:{width:400,height:800},hasTouch:true,isMobile:true});m.on('pageerror',e=>errs.push('mobile pageerror: '+e.message));
-await m.goto(URL,{waitUntil:'commit'});await m.waitForFunction(()=>window.__g,null,{timeout:+(process.env.BOOT_TIMEOUT||240000)});await m.waitForTimeout(800);
-await m.evaluate(()=>{document.querySelector('#cacts button').click();});
-for(let i=0;i<3;i++){await m.waitForTimeout(300);await m.evaluate(()=>{document.getElementById('card').hidden=true;});}
-// 캔버스(땅)가 보이는 지점을 골라 탭한다
-const mt=await m.evaluate(()=>{for(let y=innerHeight*0.75;y>innerHeight*0.35;y-=20)for(let x=60;x<innerWidth-60;x+=20){const el=document.elementFromPoint(x,y);if(el&&el.id==='c'&&!__g.pick(x,y))return [x,y];}return [200,560];});
-const m0=await m.evaluate(()=>[__g.P.x,__g.P.z]);await m.mouse.click(mt[0],mt[1]);await m.waitForTimeout(4000);
-ok('휴대폰 탭 이동',await m.evaluate(q=>Math.hypot(__g.P.x-q[0],__g.P.z-q[1])>1,m0));
+await m.goto(URL,{waitUntil:'commit'});
+await m.waitForFunction(()=>window.__g && document.getElementById('loading').hidden,null,{timeout:+(process.env.BOOT_TIMEOUT||240000)});
+await m.evaluate(()=>__g.closeCard());
+// 가까운 지면을 화면에 투영해 왼쪽 조이스틱과 HUD를 피한다.
+const target=await m.evaluate(()=>{
+  const g=__g;
+  for(let angle=0;angle<2*Math.PI;angle+=Math.PI/8){
+    const x=g.P.x+10*Math.cos(angle), z=g.P.z+10*Math.sin(angle);
+    if(!g.walkable(x,z)||g.buildingAt(x,z,1))continue;
+    const point=new THREE.Vector3(x,g.hAt(x,z),z).project(g.camera);
+    const sx=Math.round((point.x+1)*innerWidth/2), sy=Math.round((1-point.y)*innerHeight/2);
+    if(point.z<=-1||point.z>=1||sx<innerWidth/2)continue;
+    if(document.elementFromPoint(sx,sy)?.id==='c'&&!g.pick(sx,sy))return {sx,sy,x,z};
+  }
+  return null;
+});
+if(target)await m.touchscreen.tap(target.sx,target.sy);
+const moved=target && await waitFor(m,t=>Math.hypot(__g.P.x-t.x,__g.P.z-t.z)<9,15000,target);
+ok('휴대폰 탭 이동',moved,target?JSON.stringify(target):'탭할 지면이 보이지 않음');
 await m.screenshot({path:OUT+'/play_mobile.png'});
 ok('콘솔 오류 없음',errs.length===0,errs.slice(0,5).join(' | '));
 for(const r of results)console.log(r.join('  '));
