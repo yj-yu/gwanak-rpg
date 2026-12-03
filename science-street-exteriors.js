@@ -3,7 +3,7 @@
 window.ScienceStreetExteriors=function({
   SPEC,TL,W1,T,NT,gh,frame,lowSide,streetFace,slab,walls,box,bar,sign,
   canopy,steps,ring,roof,capEave,capParapet,rail,penthouse,acUnits,columns,blockPoly,facadeBand,
-  groundRange,normRaw,cell,clamp,tileUV,quad,tri,dome,drum,observatoryOpening
+  groundRange,normRaw,offsetPoly,outN,cell,clamp,tileUV,quad,tri,dome,drum,observatoryOpening
 }) {
 // The original wings have narrow brick end walls. The white beams turn along
 // the classroom elevations; they stop at the white corner columns on the gable.
@@ -539,5 +539,65 @@ SPEC["141"]=(A,b,P)=>{
   };
   sign(A,"141",F.point(u,.09),F.n,top-.98,1.38,.88);
   return {top:yBase+height,fl:levels,r};};
+/* 143동. 캠퍼스맵 안뜰 사진과 연구센터 반대편 사진에서 두 개 층 높이의 유리 기단,
+   그 위로 꺾이는 황갈색 수직 차양과 유리 연결통로를 확인했다. 크기·칸 간격은 추정.
+   https://map.snu.ac.kr/web/facility_detail.action?inst_seq=166&convinType=Y */
+SPEC["143"]=(A,b,P)=>{
+  const levels=6,FH=4.30,Y=groundRange(P)[0]+.12,entry=P.reduce((best,p)=>
+    Math.hypot(p[0]-155,p[1]-420)<Math.hypot(best[0]-155,best[1]-420)?p:best);
+  const court=streetFace(P,[-.75,-.66]),base=Y+2*FH,top=Y+levels*FH;
+  A.approach=court.n;A.back=streetFace(P,[.75,.66]).n;
+  // The street passes the outside of the convex western corner. The two
+  // open portico levels sit behind individual piers and flat soffits.
+  const covered=e=>{const a=P[e.i],c=P[(e.i+1)%P.length];
+    return (a[0]+c[0])*.5<161&&Math.min(a[1],c[1])<439&&Math.max(a[1],c[1])>420;};
+  const r=slab(A,P,{nf:2,FH,Y,seed:143,skip:covered,tile:c=>c.e.L<5?TL.CPX:TL.GLASS});
+  for(let i=0;i<P.length;i++){
+    if(!covered({i}))continue;
+    const a=P[i],c=P[(i+1)%P.length],len=Math.hypot(c[0]-a[0],c[1]-a[1]),n=outN(a,c,P);
+    const at=(t,d)=>[a[0]+(c[0]-a[0])*t+n[0]*d,a[1]+(c[1]-a[1])*t+n[1]*d],count=Math.max(2,Math.round(len/5.0)),ang=Math.atan2(c[1]-a[1],c[0]-a[0]);
+    for(let floor=0;floor<2;floor++){
+      const y=Y+floor*FH;
+      for(let k=0;k<count;k++)cell(A,at(k/count,-1.12),at((k+1)/count,-1.12),n,y,y+FH,y,FH,TL.DG,143+k+floor*8,floor,[.63,.67,.65],.89);
+      bar(A,at(0,-.42),at(1,-.42),y+FH-.41,2.56,.38,TL.CPX,[.86,.84,.80]);
+      for(let k=0;k<count;k++)box(A,at(k/count,.13),y,.57,FH,.73,ang,TL.CPX,[.85,.81,.76]);
+    }
+    const bed=at(.51,1.24),soil=gh(...bed)+.05;
+    box(A,bed,soil-.10,len*.83,.54,1.38,ang,TL.STONE);
+    box(A,at(.51,1.23),soil+.40,len*.81,.37,1.26,ang,TL.WHITE,[.17,.31,.14]);
+  }
+  const upper=offsetPoly(P,.48);
+  walls(A,upper,{Y0:Y,FH,f0:()=>2,f1:levels,seed:144,bay:3.1,
+    tile:c=>c.e.L<4.5?TL.FINW:TL.GLC});
+  capEave(A,upper,top,.18,.50);ring(A,upper,.22,base-.27,base+.13,base+.13,TL.CPX,W1,.10);
+  for(let i=0;i<upper.length;i++){
+    const a=upper[i],c=upper[(i+1)%upper.length],n=outN(a,c,upper),len=Math.hypot(c[0]-a[0],c[1]-a[1]);
+    if(len<4.3)continue;
+    const facingCourt=n[0]*court.n[0]+n[1]*court.n[1]>.18,
+      at=(t,off)=>[a[0]+(c[0]-a[0])*t+n[0]*off,a[1]+(c[1]-a[1])*t+n[1]*off];
+    const angle=Math.atan2(c[1]-a[1],c[0]-a[0]),count=Math.max(2,Math.round(len/(facingCourt?1.05:.89)));
+    for(let k=0;k<count;k++){
+      const bold=k%4===0;
+      box(A,at((k+.5)/count,.24),base+.08,bold?.17:.105,top-base-.13,bold?.54:.36,angle,
+        TL.WHITE,facingCourt?[.68,.43,.25]:[.64,.34,.23]);
+    }
+    for(let f=2;f<levels;f++)bar(A,at(0,.17),at(1,.17),Y+f*FH+.09,.54,.21,TL.CPX,[.85,.80,.75]);
+    if(facingCourt)for(let k=1;k<count;k+=5)box(A,at(k/count,-.66),Y,.55,2*FH,.58,angle,TL.CPX);
+  }
+  // The bridge leaves the bend of 143 and meets the 20/21 junction. Keep the
+  // courtyard open beneath the deck; the aerial and street pictures show its roof and sides.
+  const landing=[136.9,407.6],dx=landing[0]-entry[0],dz=landing[1]-entry[1],L=Math.hypot(dx,dz),nx=-dz/L,nz=dx/L;
+  const bridge=(t,d)=>[entry[0]+dx*t+nx*d,entry[1]+dz*t+nz*d],deck=Y+FH+.42,ceiling=deck+3.1;
+  for(const off of [-1.35,1.35]){
+    bar(A,bridge(0,off),bridge(1,off),deck,.13,2.96,TL.GLC,[.79,.86,.85]);
+    for(let k=0;k<=8;k++)box(A,bridge(k/8,off),deck,.09,2.97,.12,Math.atan2(dz,dx),TL.WHITE);
+    bar(A,bridge(0,off),bridge(1,off),deck+.89,.14,.12,TL.WHITE);
+  }
+  bar(A,entry,landing,deck-.32,2.92,.35,TL.WHITE);bar(A,entry,landing,ceiling-.10,2.95,.19,TL.CPX);
+  sign(A,"143",court.point(.87,.83),court.n,base-.95,1.1);
+  return {top:top+.50,fl:levels,r};
+};
+
+
 };
 window.dispatchEvent(new Event("gwanak:science-exteriors"));

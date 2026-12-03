@@ -66,6 +66,13 @@
         piece(solid,u,(front+v)/2,sill+span.levels*floorHeight-.25,.39,.29,v-front,span.slab);
       }
       piece(solid,mid,(front+v)/2,sill+span.levels*floorHeight-.23,width+.10,.27,v-front+.18,span.slab);
+      // The white entrance canopy returns to the brick jambs. Three seams
+      // in its sloping top and two knee braces are visible from the east road.
+      for(const fraction of [-.32,0,.32])piece(solid,mid+width*fraction,front-.29,sill+2.725,.034,.031,1.35,0x9d9a94);
+      for(const side of [-1,1]){
+        piece(solid,mid+side*(width/2-.18),front-.25,sill+2.32,.13,.14,.88,0x9c9e99);
+        piece(solid,mid+side*(width/2-.18),front+.04,sill+2.08,.13,.28,.22,0x8d928d);
+      }
       piece(solid,mid,front-.20,sill+2.48,width+.44,.23,1.51,span.slab);
       for(const side of [-1,1]){
         piece(solid,mid+side*(width/2-.13),front-.64,sill,.22,2.48,.26,span.slab);
@@ -76,6 +83,7 @@
       for(let i=0;i<5;i++){
         const rise=door+(first-door)*i/4;
         piece(solid,mid,front-.73-i*.35,rise-.28,width-.56,.28,.38,span.slab);
+        piece(solid,mid,front-.90-i*.35,rise+.008,width-.57,.024,.065,0xb8ac8e);
       }
       piece(solid,mid,v,sill+.025,2.26,.075,.24,span.slab);
       for(const u of [mid-1.1,mid,mid+1.1])piece(solid,u,v,sill+.10,.065,2.2,.10,span.frame);
@@ -90,6 +98,29 @@
     }
     const group=new T.Group(),unit=new T.BoxGeometry(1,1,1);
     group.name="campus-passage-"+span.id;
+    if(span.id==="253"){
+      // The west roadview shows the white tank and ribbed cabinet together
+      // inside a green mesh fence on the 22 side of the passage.
+      const x=3.72,z=407.59,base=ground(x,z)+.07;
+      const profile=[[.47,0],[.70,.20],[.90,.50],[.98,.77],[.98,4.90],[.94,5.12],[.75,5.36],[.46,5.48],[.20,5.51]];
+      const tank=new T.InstancedMesh(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),16),metal,1);
+      tank.setMatrixAt(0,new T.Matrix4().makeTranslation(x,base,z));tank.setColorAt(0,new T.Color(0xe3e3d9));
+      tank.name="chemistry-court-cylinder";tank.castShadow=true;tank.receiveShadow=true;tank.computeBoundingSphere();group.add(tank);
+      const frame=(x,z,y,angle,w,h,d,color)=>{
+        solid.push([new T.Matrix4().compose(new T.Vector3(x,y+h*.5,z),new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),angle),new T.Vector3(w,h,d)),color]);
+      };
+      for(let j=0;j<7;j++)frame(4.79+j*.128,409.78,base+.22,0,.046,4.57,.89,0xbac2c2);
+      for(const y of [.38,2.44,4.68])frame(5.15,409.79,base+y,0,.99,.063,.93,0xa0aaaa);
+      const fence=(a,b)=>{
+        const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),angle=-Math.atan2(dz,dx);
+        const n=Math.max(1,Math.round(len/1.32)),g=ground((a[0]+b[0])/2,(a[1]+b[1])/2);
+        for(let j=0;j<=n;j++){const t=j/n;frame(a[0]+dx*t,a[1]+dz*t,g-.1,angle,.064,1.65,.064,0x709c4e);}
+        for(let j=0;j<n*6;j++){const t=(j+.5)/(n*6);frame(a[0]+dx*t,a[1]+dz*t,g+.12,angle,.017,1.38,.017,0x77946d);}
+        for(let j=0;j<=6;j++)frame((a[0]+b[0])/2,(a[1]+b[1])/2,g+.12+j*.23,angle,len,j===6?.048:.016,.021,0x799c60);
+      };
+      fence([1.77,406.43],[2.42,411.02]);fence([2.42,411.02],[6.15,410.46]);fence([1.77,406.43],[4.69,406.01]);
+    }
+
     const batches=[[solid,metal],[glass,glazing]];
     if(brick.length){
       const canvas=document.createElement("canvas");canvas.width=256;canvas.height=64;

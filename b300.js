@@ -28,7 +28,7 @@ const POD=[[141.9,1229.5],[161.8,1229.4],[160.5,1245.0],[158.3,1251.6],[155.1,12
 
 /* ───────── 아틀라스(flipY=false, v=0 이 위) ───────── */
 const R={number:[0,.50,.50,.625],fac:[[0,0,0.5,0.25],[0,0.25,0.5,0.5],[0,0.75,0.5,1],[0.5,0.75,1,1]],wood:[0.5,0,0.75,0.25],solar:[0.75,0,1,0.25],
-  plain:[0.5,0.25,0.75,0.5],dark:[0.75,0.25,1,0.5],green:[0.5,0.5,0.75,0.75],deck:[0.75,0.5,1,0.75]};
+  stone:[0,.625,.5,.75],plain:[0.5,0.25,0.75,0.5],dark:[0.75,0.25,1,0.5],green:[0.5,0.5,0.75,0.75],deck:[0.75,0.5,1,0.75]};
 let sd=1;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
 function cv(n){const c=document.createElement("canvas");c.width=c.height=n;return [c,c.getContext("2d")];}
 function paint(S,imgs,mg,rg,eg){const k=256/S,px=r=>[r[0]*S,r[1]*S,(r[2]-r[0])*S,(r[3]-r[1])*S];sd=3001;
@@ -47,6 +47,8 @@ function paint(S,imgs,mg,rg,eg){const k=256/S,px=r=>[r[0]*S,r[1]*S,(r[2]-r[0])*S
   // Applied white numerals on the upper southwest corner, on a clear atlas swatch.
   {const [x,y,w,h]=px(R.number);mg.clearRect(x,y,w,h);mg.textAlign="center";mg.textBaseline="middle";
     mg.font="600 "+Math.round(h*.89)+"px Arial";mg.fillStyle="#e6e8e8";mg.fillText("300",x+w/2,y+h*.54);RM(178,9,x,y,w,h);}
+  {const [x,y,w,h]=fill(R.stone,"#999382",232,1);
+    if(imgs.stone)pat(imgs.stone,x,y,w,h,h);else noise(x,y,w,h,.42);}
   // 2) IPE 나무 루버(1층 띠)
   {const [x,y,w,h]=fill(R.wood,"#7a4428",200,0);if(imgs.wood)pat(imgs.wood,x,y,w,h,w);else for(let i=0;i<w;i+=w/24){mg.fillStyle=`hsl(${18+rnd()*8},${45+rnd()*10}%,${26+rnd()*8}%)`;mg.fillRect(x+i,y,w/24-2,h);}}
   // 3) 태양광 패널: 짙은 청색 셀 + 은색 테
@@ -122,6 +124,37 @@ function* build(hAt,detail){const F=detail?null:Acc(),N=detail?Acc():null;// F: 
   // the glazing mark most floors, with a handful of black ventilation grilles.
   const PANE=R.fac.slice(1),TILE=R.fac[0];
   let panes=0,slats=0;
+  // The uphill side of the north service bend has a coursed granite retaining
+  // wall. The roadway at its foot and the existing hillside meet its two edges.
+  if(F){
+    const tx=.637,tz=-.771,nx=.771,nz=.637,rotation=Math.atan2(-tz,tx);
+    const at=(u,d)=>[112.2+tx*u+nx*d,1180.1+tz*u+nz*d];
+    const surface=(u,d)=>{const p=at(u,d);return window.Roads?.surfaceH?.(...p)??hAt(...p);};
+    const gray=["#89847b","#9b958a","#a19b8f","#8c8981","#a6a193"].map(col);
+    // Roads 222 and 223 run at different levels. Keep the established crossfall
+    // of both, following the existing bank with individually stepped courses.
+    for(let i=-6;i<11;i++){
+      const u=i*1.38,w=1.379;
+      for(let j=0;j<8;j++){
+        const d=3.36+j*.48,parts=(i+j)%3===0?2:1;
+        for(let k=0;k<parts;k++){
+          const x=u+((k+.5)/parts-.5)*w,half=w/(2*parts),q=at(x,d);
+          const lo=Math.min(surface(x-half,d-.27),surface(x+half,d-.27))-.12;
+          const hi=Math.max(lo+.40,surface(x-half,d+.28)+.13,surface(x+half,d+.28)+.13);
+          const shade=gray[(j+2*i+k+61)%5];
+          boxR(F,q[0],lo,q[1],w/parts-.014,hi-lo,.486,rotation,shade,()=>cellUV(R.stone,1,1,(i+j)%2===0));
+        }
+      }
+    }
+    // Timber enclosure at the toe of the masonry, visible from the north lane.
+    const toe=surface(2.26,2.59),metal=col("#81898a"),timber=col("#705341");
+    const rail=(u,d,y,w,h,t,color)=>{const q=at(u,d);boxR(F,q[0],toe+y,q[1],w,h,t,rotation,color,R.plain);};
+    for(const u of [.62,3.87])rail(u,3.15,-.11,.092,2.38,.092,metal);
+    rail(2.245,3.15,2.23,3.35,.10,.10,metal);rail(2.245,3.15,.12,3.34,.58,.095,metal);
+    for(let j=0;j<17;j++)rail(.74+j*.189,3.23,.67,.153,1.52,.068,timber);
+
+  }
+
   function elevation(e){
     const {A0,B0,n,L}=e,tx=(B0[0]-A0[0])/L,tz=(B0[1]-A0[1])/L;
     const pt=(x,y,d)=>[A0[0]+tx*x+n[0]*d,y,A0[1]+tz*x+n[2]*d];
@@ -455,8 +488,8 @@ function run(G){const t0=performance.now();const b=(G.BYDONG&&G.BYDONG.get("300"
   const update=FacadeOpening.streamFacade(b,far,far.index.count,NEAR,
     ()=>Math.hypot(c[0]-cam.position.x,c[1]-cam.position.z)-rad,()=>build(G.hAt,true),
     count=>{API.stats.trisNear=count;});
-  const load=()=>{loaded=true;const imgs={};let n=0;const done=()=>{if(++n<2)return;A.redraw(imgs);API.stats.tex=(imgs.tile?"tile ":"")+(imgs.wood?"wood":"");};
-    for(const [k,f] of [["tile","tex/b300-tile.jpg"],["wood","tex/b300-wood.jpg"]]){const im=new Image();im.onload=()=>{imgs[k]=im;done();};im.onerror=done;im.src=f;}};
+  const load=()=>{loaded=true;const imgs={};let n=0;const done=()=>{if(++n<3)return;A.redraw(imgs);API.stats.tex=(imgs.tile?"tile ":"")+(imgs.wood?"wood":"");};
+    for(const [k,f] of [["tile","tex/b300-tile.jpg"],["wood","tex/b300-wood.jpg"],["stone","tex/granite.jpg"]]){const im=new Image();im.onload=()=>{imgs[k]=im;done();};im.onerror=done;im.src=f;}};
   function tick(){try{const cp=cam.position;const dd=Math.hypot(c[0]-cp.x,c[1]-cp.z)-rad;update();cur=m.geometry===far?"far":"near";
       m.castShadow=dd<300;if(!b.ch&&!b.collapsed)m.visible=dd<HIDE;
       if(!loaded&&dd<LOADR)load();

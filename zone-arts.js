@@ -615,6 +615,83 @@ function artResearchHall(A,b,P){
 // https://m.ancbook.com/contents/anc/2000/10/200010030273.htm
 // 운영기관 사진: 양 끝의 녹색 유리벽은 금속 외피 안쪽에 물려 있고 긴 측면에도 연속창이 있다.
 // https://spolex.snu.ac.kr/intro/intro01.php
+// The gym's north parking façade has an enclosed bridge over a recessed
+// glazed ground floor. Its two ends meet masonry wings at the survey line.
+function gymNorth(P){
+  const e=P.map((_,i)=>edgeAt(P,i)).find(e=>e.n[1]<-.8&&e.L>65);
+  return e;
+}
+function gymOutline(P){
+  const e=gymNorth(P),left=.24,right=.83,setback=7.45;
+  const i=P.indexOf(e.a);
+  return [...P.slice(0,i+1),along(e,left),along(e,left,-setback),
+    along(e,right,-setback),along(e,right),...P.slice(i+1)];
+}
+function gymParkingFace(A,c,pa,pc,ba,bc,y,hi,shade){
+  const {e,f,k,FH}=c,n=e.n;
+  const parking=n[0]>.86&&e.L>65,back=n[1]<-.80&&e.L>42;
+  const courts=n[0]<-.8&&e.n[1]>.25&&e.L>34;
+  if(!(parking||back||courts))return false;
+  const bay=Math.hypot(pc[0]-pa[0],pc[1]-pa[1]);
+  const at=(t,d)=>[pa[0]+(pc[0]-pa[0])*t+n[0]*d,pa[1]+(pc[1]-pa[1])*t+n[1]*d];
+  const panel=(l,r,lo,top,d,t)=>{
+    if(top>lo)wallQ(A,at(l,d),at(r,d),n,lo,lo,top,t,0,1,0,shade);
+  };
+  if(back||parking){
+    if(f!==c.nf-1)return true;
+    const street=back?gh(99.998,-663.444):gh(161.745,-620.552),low=Math.min(street,gh(...at(0,0)),gh(...at(1,0)))-.28,high=c.Y0+c.nf*FH;
+    const sill=street+(back?.24:.45),head=Math.min(high-.30,street+(back?3.7:2.58));
+    const l=back?.015:.10,r=1-l;
+    panel(0,1,low,sill,0,K.BEIGE);panel(0,l,sill,head,0,K.BEIGE);panel(r,1,sill,head,0,K.BEIGE);
+    panel(l,r,sill,head,-.20,back?K.DGLASS:GLASS_START+2);
+    for(const x of [l,r])box(A,at(x,-.06),sill,.075,head-sill,.28,e.ry,K.T_GREY,.89);
+    const cols=parking?8:2,rows=parking?6:2;
+    for(let j=1;j<cols;j++)box(A,at(l+(r-l)*j/cols,.012),sill,.055,head-sill,.097,e.ry,K.T_WHITE,.86);
+    for(let j=1;j<rows;j++)box(A,at(.5,.012),sill+(head-sill)*j/rows,bay*(r-l),.051,.097,e.ry,K.T_WHITE,.86);
+    if(parking&&k%2===0&&high>street+5.8){
+      const strip=street+5.03;
+      panel(0,1,head,strip,0,K.BEIGE);panel(0,.25,strip,strip+.40,0,K.BEIGE);panel(.75,1,strip,strip+.40,0,K.BEIGE);
+      panel(.25,.75,strip,strip+.4,-.14,K.DGLASS);panel(0,1,strip+.40,high,0,K.BEIGE);
+    }else panel(0,1,head,high,0,K.BEIGE);
+    return true;
+  }
+  if(f<0||f>1)return false;
+  if(f!==1)return false;
+  const sill=y+.62,head=y+FH-.37,l=.095,r=1-l;
+  panel(0,1,Math.min(ba,bc),sill,0,K.BEIGE);panel(0,1,head,hi,0,K.BEIGE);
+  panel(0,l,sill,head,0,K.BEIGE);panel(r,1,sill,head,0,K.BEIGE);
+  panel(l,r,sill,head,-.19,K.DGLASS);
+  for(const u of [l,r])box(A,at(u,-.065),sill,.085,head-sill,.24,e.ry,K.T_GREY,.84);
+  box(A,at(.50,-.065),sill-.045,bay*(r-l),.075,.25,e.ry,K.T_GREY,.90);
+  return true;
+}
+function gymGallery(A,c){
+  const e=gymNorth(clean(c.b.p)),l=.24,r=.83,span=e.L*(r-l),mid=(l+r)/2;
+  const y=gh(...along(e,.54,-.5))+.12,underside=y+3.42,base=underside+.30,head=base+2.02;
+  const strip=(d,h,w,height,depth,t)=>box(A,along(e,mid,d),h,w,height,depth,e.ry,t,.92);
+  strip(-2.69,underside,span+.09,.30,3.38,K.T_GREY);
+  strip(-2.69,head,span+.14,.31,3.51,K.T_WHITE);
+  for(const d of [-1.02,-4.34]){
+    strip(d,base,span,.63,.14,K.BEIGE);
+    const n=d> -3?e.n:[-e.n[0],-e.n[1]];
+    wallQ(A,along(e,l,d),along(e,r,d),n,base+.63,base+.63,head,K.DGLASS,0,1,0,.89);
+    strip(d,base+1.32,span,.072,.17,K.STEEL);
+    const bays=Math.round(span/1.66);
+    for(let k=0;k<=bays;k++)box(A,along(e,l+(r-l)*k/bays,d),base+.62,.076,head-base-.62,.16,e.ry,K.STEEL,.91);
+  }
+  if(window.WoodlandTrees){
+    const bushes=Array.from({length:17},(_,j)=>{
+      const q=along(e,l+.018+(r-l-.036)*j/16,-5.65+.31*Math.sin(j*2.0));
+      return {x:q[0],z:q[1],y:gh(...q)-.12,height:1.45+.31*Math.sin(j*1.2),width:2.5,color:0x93aa79};
+    });
+    const hedge=WoodlandTrees.instances("broad",bushes);hedge.name="gym-parking-hedge";G.scene.add(hedge);c.b.mesh.attach(hedge);
+  }
+  c.b.walkThrough=(x,z,pad=0)=>{
+    const dx=x-e.a[0],dz=z-e.a[1],u=(dx*Math.cos(e.ry)+dz*Math.sin(e.ry))/e.L,d=dx*e.n[0]+dz*e.n[1];
+    return u>l+pad/e.L&&u<r-pad/e.L&&d> -7.43+pad;
+  };
+}
+
 function poscoSportsCenter(A,b,P){
   const axis=edgeAt(P,longest(P));
   const ux=Math.cos(axis.ry),uz=Math.sin(axis.ry),vx=-uz,vz=ux;
@@ -762,6 +839,68 @@ function poscoSportsCenter(A,b,P){
   for(const d of [-3.7,3.7])for(const off of [0,3.2])landingBase=Math.min(landingBase,gh(...point(entry+d,frontSign*(depth/2+off)))-.10);
   box(A,point(entry,frontSign*(depth/2+1.60)),landingBase,7.4,grade-landingBase,3.2,axis.ry,K.CONC,.92);
   for(const d of [-3.35,3.35])box(A,point(entry+d,frontSign*(depth/2+2.95)),grade,.20,2.75,.20,axis.ry,K.T_WHITE,.95);
+  // Galvanized outside stair on the parking side near the northeast end.
+  const stairU=ux>0?u1-7.5:u0+7.5,woodland=window.WoodlandTrees;
+  const apronV=frontSign*(width/2+1.58),count=12,length=4.20;
+  const floor=gh(...point(stairU,apronV))+.055,rise=2.11;
+  for(let level=0;level<4;level++){
+    const dir=level%2?-1:1,v=apronV+frontSign*(level%2)*1.25;
+    for(let k=0;k<count;k++){
+      const u=stairU+dir*length*((k+.5)/count-.5),y=floor+rise*(level+(k+1)/count);
+      box(A,point(u,v),y-.10,length/count+.026,.12,1.20,axis.ry,K.T_GREY);
+    }
+    const landU=stairU+dir*(length/2+.43);
+    box(A,point(landU,apronV+frontSign*.62),floor+rise*(level+1)-.12,.88,.15,2.46,axis.ry,K.T_GREY);
+    for(const off of [-.48,.48]){
+      const p=point(landU,apronV+frontSign*(.62+off)),foot=gh(...p)-.08;
+      if(level===2||level===3)box(A,p,foot,.15,floor+rise*(level+1)-foot,.15,axis.ry,K.T_GREY);
+    }
+    const rails=count/2;
+    for(let k=0;k<rails;k++){
+      const a=point(stairU+dir*length*(k/rails-.5),v+frontSign*.58),b=point(stairU+dir*length*((k+1)/rails-.5),v+frontSign*.58);
+      const y=floor+rise*(level+k/rails);
+      box(A,a,y,.046,.86,.045,axis.ry,K.STEEL);
+      const first=A.p.length;
+      beam(A,a,b,y+.86,.047,.050,K.STEEL);
+      for(let i=first;i<A.p.length;i+=3){
+        const f=((A.p[i]-a[0])*ux+(A.p[i+2]-a[1])*uz)*dir/(length/rails);
+        A.p[i+1]+=rise/rails*clamp(f,0,1);
+      }
+    }
+  }
+  const coords=(x,z)=>[x*ux+z*uz-stairU,(x*vx+z*vz-vm-apronV)*frontSign];
+  b.walkThrough=(x,z,pad=0)=>{
+    const [u,v]=coords(x,z);return Math.abs(u)<length/2+1.04-pad&&v>-.76+pad;
+  };
+  API.poscoStair=(x,z)=>{
+    const [u,v]=coords(x,z);
+    if(b.collapsed||b.mesh.visible===false||Math.abs(u)>length/2+.87||v<-.60||v>1.85)return null;
+    const nearby=Math.hypot(G.P.x-x,G.P.z-z)<2.6;
+    const previous=nearby?G.P.obj.position.y:gh(x,z);
+    let best=null,gap=.46;
+    for(let level=0;level<4;level++){
+      const dir=level%2?-1:1,across=v-(level%2)*1.25;
+      let candidate;
+      if(Math.abs(u)<=length/2&&Math.abs(across)<=.60){
+        const k=Math.min(count,1+Math.floor((dir*u/length+.5)*count));
+        candidate=floor+rise*(level+k/count)+.02;
+      }else if(dir*u>length/2&&Math.abs(v-.62)<=1.23){
+        candidate=floor+rise*(level+1)+.03;
+      }
+      if(candidate!=null&&Math.abs(candidate-previous)<gap){
+        best=candidate;gap=Math.abs(candidate-previous);
+      }
+    }
+    return best;
+  };
+  if(woodland){
+    const locations=[[.15,4.3,5.5],[.29,5.0,5.8],[.42,4.7,5.1],[.73,5.3,6.2]];
+    const trees=locations.map(([u,d,height])=>{
+      const q=point(u0+(u1-u0)*u,frontSign*(width/2+d));
+      return {x:q[0],z:q[1],y:gh(...q)-.07,height,width:height*.70,color:0xaec29b};
+    });
+    const grove=woodland.instances("pine",trees);grove.name="posco-parking-pines";G.scene.add(grove);b.mesh.attach(grove);
+  }
   b.ground=foundation;b.fl=4;b.top=yc+ry;b.h=b.top-grade;b.H=b.top-foundation;b.floorSource="서울대 포스코스포츠센터 시설 안내";
   if(b.labelS)b.labelS.position.y=b.top+5;
   return {Y0:grade,YT:b.top,FMIN:0,quads:Math.round((u1-u0)/2.05)*slices,front:longest(P)};
@@ -808,6 +947,7 @@ function studioArcade(A,c){
 // The circular recess in the mapped footprint has a radius of about 13.5 m.
 // The music college photo shows low concentric timber rows and breaks for stairs.
 function musicCourtyard(A,c){
+  musicCourtSkin49(A,c);
   const center=[275.02,-160.99],r=9.0,N=54;
   const xy=(radius,angle)=>[center[0]+radius*Math.cos(angle),center[1]+radius*Math.sin(angle)];
   const ground=pt=>gh(...pt)+.068;
@@ -840,12 +980,130 @@ function musicCourtyard(A,c){
     }
   }
 }
+// Photographed service entrance on the east of 52. The copper riser turns
+// over the glazed side door; the adjoining workshop has a broad inward sill.
+function eastWorkshop52(A,c){
+  const e=closestStudioEdge(c.P,220.9,-185.6),u=e.L*.46,at=(s,d)=>along(e,s/e.L,d);
+  const y=gh(...at(u,.8))+.07,door=u+.34,win=u-2.75;
+  box(A,at(win,.055),y+.15,3.45,2.12,.12,e.ry,K.DGLASS,.70);
+  for(const s of [-1.74,0,1.74])box(A,at(win+s,.14),y+.13,.065,2.18,.11,e.ry,K.T_DARK,.84);
+  box(A,at(win,.16),y+1.26,3.50,.074,.14,e.ry,K.STEEL,.75);
+  box(A,at(door,.08),y,1.06,2.15,.16,e.ry,K.DGLASS,.76);
+  const copper=K.TERRA,top=y+2.72;
+  beam(A,at(door-.54,.22),at(door+2.82,.22),top,.094,.094,copper,.79);
+  cyl(A,...at(door+2.82,.22),y+.18,top+.08,.062,8,copper,.79);
+  for(const s of [door-.38,door+.88,door+2.55])box(A,at(s,.16),top-.035,.055,.17,.25,e.ry,K.STEEL,.67);
+  box(A,at(door+2.12,.47),y,.90,1.30,.66,e.ry,K.T_GREY,.81);
+}
+
+// End of the low art studio in the winter approach. The granite flights
+// turn at a right angle around a level square; the delivery road stays open.
+function artLanding50(A,c){
+  const e=closestStudioEdge(c.P,137.8,-79.6),m=.64*e.L,at=(u,d)=>along(e,(m+u)/e.L,d);
+  const y=gh(...at(0,4.5))+.07,width=6.6,run=.45;
+  for(let j=0;j<4;j++){
+    const d=3.25+j*run,level=y+.155*(4-j),left=at(-width*.5+.21-j*run,5.65);
+    box(A,at(0,d),level-.27,width,.27,run+.02,e.ry,K.PAVE,.84);
+    box(A,left,level-.27,run+.025,.27,Math.max(.5,4.90-j*run*2),e.ry,K.PAVE,.85);
+  }
+  API.art50Floor=(x,z)=>{
+    if(c.b.collapsed||!c.b.mesh.visible)return;
+    const center=at(0,0),dx=x-center[0],dz=z-center[1];
+    const u=dx*Math.cos(e.ry)+dz*Math.sin(e.ry),d=dx*e.n[0]+dz*e.n[1];
+    let best;
+    for(let j=0;j<4;j++){
+      const level=y+.155*(4-j),sideU=-width*.5+.21-j*run,sideD=Math.max(.5,4.90-j*run*2);
+      if(Math.abs(u)<=width*.5&&Math.abs(d-3.25-j*run)<=(run+.02)*.5||
+         Math.abs(u-sideU)<=(run+.025)*.5&&Math.abs(d-5.65)<=sideD*.5)
+        best=Math.max(best??-Infinity,level);
+    }
+    return best;
+  };
+  const u=2.45,base=gh(...at(u,1.6));
+  for(const side of [-1,1])box(A,at(u+side*.76,1.62),base-.06,.085,1.86,.10,e.ry,K.STEEL,.91);
+  box(A,at(u,1.62),base+.47,1.55,1.37,.12,e.ry,K.DGLASS,.78);
+}
+
+function musicCourtSkin49(A,c){
+  const focus=[275.02,-160.99];
+  for(let i=0;i<c.P.length;i++){
+    const e=edgeAt(c.P,i),mid=along(e,.5),x=focus[0]-mid[0],z=focus[1]-mid[1],r=Math.hypot(x,z);
+    if(r>19.4||r<5||e.n[0]*x+e.n[1]*z<r*.78||e.L<2)continue;
+    const cap=c.YT+.19;
+    // Five thin aluminium sunshades follow the concave glass gallery.
+    for(let j=0;j<5;j++)beam(A,along(e,0,.17),along(e,1,.17),cap-2.72+j*.59,.097,.33,K.STEEL,.90);
+    const bays=Math.max(1,Math.round(e.L/3.60));
+    for(let j=0;j<bays;j++)box(A,along(e,j/bays,.06),cap-2.82,.074,2.91,.13,e.ry,K.METAL,.90);
+  }
+}
+
+function musicPracticeOutline(P){
+  const out=[];
+  for(const q of P){
+    if(q[0]>=145.9&&q[0]<=163.1&&q[1]>=-42&&q[1]<=-24.5){
+      const a=[q[0]+3.24,q[1]-1.83];out.push(a);
+      if(Math.hypot(q[0]-151.4,q[1]+33.1)<.22){
+        out.push([a[0]+2.28,a[1]-1.35],[a[0]+3.43,a[1]+.62]);
+      }
+    }else out.push(q);
+  }
+  return out;
+}
+function practiceLink55(A,c){
+  const e=closestStudioEdge(c.P,157.55,-35.72),width=e.L;
+  const floor=gh(...along(e,.5,.15))-.25,top=c.YT+.035;
+  for(let j=0;j<4;j++){
+    const y=floor+(top-floor)*j/4,h=(top-floor)/4;
+    wallQ(A,along(e,0,.069),along(e,1,.069),e.n,y,y,y+h,K.WP,.04,.93,0,.86);
+    if(j===1||j===2){
+      const pane=along(e,.52,.145);box(A,pane,y+h*.24,width*.82,h*.48,.09,e.ry,K.DGLASS,.78);
+      box(A,along(e,.50,.194),y+h*.24,.045,h*.48,.07,e.ry,K.STEEL,.80);
+    }
+  }
+  // The setbacks release a strip of the original simplified footprint.
+  c.b.walkThrough=(x,z,pad=0)=>!pip(x,z,c.P)&&c.P.every((a,i)=>segDist(x,z,a,c.P[(i+1)%c.P.length])>pad);
+  for(const point of [[151,-40],[163,-31]]){
+    const brick=closestStudioEdge(c.P,...point),p=along(brick,.46,.065);
+    box(A,p,c.YT-2.77,.32,.31,.09,brick.ry,K.T_DARK,.60);
+    for(let j=0;j<3;j++)box(A,along(brick,.46,.117),c.YT-2.74+j*.082,.28,.024,.036,brick.ry,K.METAL,.61);
+  }
+}
+
+function studioPipes521(A,c){
+  const e=closestStudioEdge(c.P,196,-214.5),w=e.L,at=(t,d)=>along(e,t,d);
+  const station=.67,grade=gh(...at(station,.5)),y=grade+2.94;
+  beam(A,at(.32,.19),at(.74,.19),y,.098,.12,K.TERRA,.77);
+  beam(A,at(.44,.215),at(.73,.215),y-.19,.071,.10,K.T_GREY,.72);
+  cyl(A,...at(station,.23),grade+.16,y+.09,.073,8,K.TERRA,.76);
+  for(let j=0;j<6;j++)box(A,at(.34+j*.073,.12),y-.22,.065,.39,.28,e.ry,K.STEEL,.72);
+  const rack=.85,level=gh(...at(rack,1.35)),span=Math.min(2.6,w*.12);
+  box(A,at(rack,1.42),level+.13,span,.15,.96,e.ry,K.WOOD,.74);
+  for(let j=0;j<5;j++)box(A,at(rack+(j-2)*.18/w,1.42),level+.29+j*.044,span*.72,.055,.73,e.ry,K.WOOD,.67+.035*j);
+}
+
+function serviceWing9(A,c){
+  const e=closestStudioEdge(c.P,323.1,202.7),base=c.Y0;
+  for(const t of [.18,.46,.75]){
+    const w=Math.min(1.12,e.L*.07),p=along(e,t,.39),y=gh(...p)+.09;
+    box(A,p,y,w,.73,.48,e.ry,K.T_GREY,.92);
+    const face=along(e,t,.645);box(A,face,y+.11,w*.73,.52,.05,e.ry,K.T_DARK,.8);
+    for(let j=0;j<6;j++)box(A,along(e,t,.68),y+.13+j*.085,w*.76,.03,.038,e.ry,K.STEEL,.83);
+  }
+  const bays=Math.max(1,Math.floor(e.L/1.8));
+  for(let k=0;k<bays;k++){
+    const l=k/bays,r=(k+1)/bays,pa=along(e,l,.09),pb=along(e,r,.09),ga=gh(...pa),gb=gh(...pb);
+    const row=base+.13;
+    if(row>Math.max(ga,gb)+.06)wallQ(A,pa,pb,e.n,ga-.14,gb-.14,row,K.CONC,.04,.96,0,.80);
+  }
+}
+
 function closestStudioEdge(P,x,z){
   return P.map((_,i)=>edgeAt(P,i)).reduce((a,b)=>segDist(x,z,a.a,a.c)<segDist(x,z,b.a,b.c)?a:b);
 }
 // 50's glass stair and door run up the seam between the two projecting
 // brick volumes. The lower door follows the plaza rather than the hilltop.
 function artEntry50(A,c){
+  artLanding50(A,c);
   const e=closestStudioEdge(c.P,135.8,-79.2),width=2.20,m=.67,base=gh(...along(e,m,.76))+.16,top=c.YT+.08;
   box(A,along(e,m,.095),base,width,top-base,.24,e.ry,K.DGLASS,.82);
   for(const u of [-.51,.51])box(A,along(e,m+u*width/e.L,.23),base,.12,top-base,.33,e.ry,K.BRK);
@@ -870,6 +1128,7 @@ function artLoading51(A,c){
 // The cream courtyard block is on the southern parking face, where two low
 // rounded windows share a single projecting two-storey volume.
 function artCourt52(A,c){
+  eastWorkshop52(A,c);
   const e=closestStudioEdge(c.P,196,-158.04),depth=.68,grade=gh(...along(e,.5,1.25))+.10;
   const face=(lo,hi,bottom,top,offset,tile)=>wallQ(A,along(e,lo,offset),along(e,hi,offset),e.n,bottom,bottom,top,tile,0,1,0,.95);
   for(const u of [.04,.50]){
@@ -955,7 +1214,7 @@ function teachingEntrance9(A,c){
   for(const [tx,tz] of [[337,179],[309,225]]){
     const e=west.reduce((a,b)=>segDist(tx,tz,a.a,a.c)<segDist(tx,tz,b.a,b.c)?a:b);
     const t=clamp(((tx-e.a[0])*Math.cos(e.ry)+(tz-e.a[1])*Math.sin(e.ry))/e.L,.10,.90);
-    const near=along(e,t,2.0),foot=gh(...near)+.08,base=foot+.71,w=3.95;
+    const near=along(e,t,2.0),foot=gh(...near)+.08,base=foot+.71,w=tx<315?6.45:3.95;
     box(A,along(e,t,.13),base,w,2.67,.30,e.ry,K.DGLASS,.78);
     for(const v of [-.44,0,.44])box(A,along(e,t+v*w/e.L,.32),base,.065,2.67,.09,e.ry,K.STEEL);
     for(let i=0;i<5;i++)box(A,along(e,t,1.84-i*.34),foot-.09,w+.35,.22+i*.14,.37,e.ry,K.T_GREY);
@@ -964,7 +1223,23 @@ function teachingEntrance9(A,c){
 }
 // Three sides of 52-1's long northern workshop entrance are photographed.
 // The sloping ground meets the door independently of the building's roof datum.
+// The September 2025 north panorama looks diagonally into this storage bay.
+function studioLoadingBay(A,c,pa,pc,ba,bc,y0,y1,shade){
+  const e=c.e,mid=(c.k+.5)/c.nb;
+  if(e.L<33||e.n[0]>-.35||e.n[1]>-.70||mid<.64||mid>.93)return false;
+  const ground=gh(...along(e,.78,1.3)),head=ground+3.07,lo=ground-.45;
+  if(y0>=head||y1<lo)return false;
+  if(y1>head)wallQ(A,pa,pc,e.n,head,head,y1,K.BRK,.02,.98,.02,.97,shade);
+  const front=t=>along(e,t,0),back=t=>along(e,t,-3.1),a=c.k/c.nb,b=(c.k+1)/c.nb;
+  const y=Math.max(y0,lo),top=Math.min(y1,head);
+  wallQ(A,back(a),back(b),e.n,y,y,top,K.BRK,.02,.98,.02,.97,.58);
+  if(c.k===Math.ceil(.64*c.nb-.5))wallQ(A,front(a),back(a),[Math.cos(e.ry),Math.sin(e.ry)],y,y,top,K.BRK,.03,.97,.03,.97,.71);
+  if(c.k===Math.floor(.93*c.nb-.5))wallQ(A,back(b),front(b),[-Math.cos(e.ry),-Math.sin(e.ry)],y,y,top,K.BRK,.03,.97,.03,.97,.75);
+  if(y1>=head)box(A,along(e,mid,-1.55),head-.085,e.L/c.nb+.02,.11,3.16,e.ry,K.BRK,.71);
+  return true;
+}
 function shelteredStudio521(A,c){
+  studioPipes521(A,c);
   const e=c.P.map((_,i)=>edgeAt(c.P,i)).filter(e=>e.L>30&&e.n[1]<-.64)[0];if(!e)return;
   const t=.57,w=Math.min(15,e.L*.39),at=(u,d)=>along(e,t+u/e.L,d);
   const y=gh(...at(0,1.3))+.10,cap=y+3.15;
@@ -994,6 +1269,9 @@ function shelteredStudio521(A,c){
     box(A,point((a+b)/2,-1.2),lintel-.12,(b-a)*end.L,.14,2.48,end.ry,K.BRK,.78);
   }
   c.b.walkThrough=(x,z,pad=0)=>{
+    const across=((x-e.a[0])*Math.cos(e.ry)+(z-e.a[1])*Math.sin(e.ry))/e.L;
+    const depth=(x-e.a[0])*e.n[0]+(z-e.a[1])*e.n[1],n=Math.round(e.L/3.6);
+    if(depth<=.14&&depth> -3.07+pad&&across>(Math.ceil(.64*n-.5)+pad/3.6)/n&&across<(Math.floor(.93*n-.5)+1-pad/3.6)/n)return true;
     const u=((x-end.a[0])*Math.cos(end.ry)+(z-end.a[1])*Math.sin(end.ry))/end.L;
     const d=(x-end.a[0])*end.n[0]+(z-end.a[1])*end.n[1];
     return d> -2.34+pad&&d<=.14&&[[.54,.812],[.865,.986]].some(([a,b])=>u>a+pad/end.L&&u<b-pad/end.L);
@@ -1245,9 +1523,14 @@ function educationShell(A,c){
     for(let z=0;z<strips.length-1;z++){
       const [y0,o0]=strips[z],[y1,o1]=strips[z+1];
       const n=new T.Vector3(e.n[0],-(o1-o0)/(y1-y0),e.n[1]).normalize();
-      const vertex=(q,y,u,v)=>[q[0],y,q[1],n.x,n.y,n.z,...tileUV(K.T_GREY,u,v),0.95];
+      const vertex=(q,y,u,v)=>[q[0],y,q[1],n.x,n.y,n.z,...tileUV(K.STEEL,u,v),.66+.071*z];
       quad(A,vertex(rim[z][i],y0,0,0),vertex(rim[z][j],y0,1,0),
              vertex(rim[z+1][j],y1,1,1),vertex(rim[z+1][i],y1,0,1));
+    }
+    const joints=Math.max(1,Math.round(e.L/1.44));
+    for(let k=0;k<joints;k++){
+      const p=along(e,k/joints,1.66);
+      box(A,p,bottom+1.39,.027,.58,.044,e.ry,K.T_DARK,.70);
     }
     const lipHeight=strips[strips.length-1][0],outer=rim[rim.length-1];
     const cap=(p,u,v)=>[p[0],lipHeight,p[1],0,1,0,...tileUV(K.T_GREY,u,v),0.86];
@@ -1397,8 +1680,42 @@ function gsisAnnexes(A,c){
   }
 }
 
+// September 2025 south / east roadviews. The planted strip lies between the public
+// sidewalk and 140-1, outside the conference-hall driveway and the main cafe terrace.
+function gsisGarden(A,c){
+  const edge=[[339.2,-202.3],[342.9,-210.7],[347.0,-219.2],[350.6,-227.1]];
+  for(let j=1;j<edge.length;j++){
+    const a=edge[j-1],b=edge[j],n=edgeN(a,b,true),len=Math.hypot(b[0]-a[0],b[1]-a[1]),count=Math.ceil(len/1.4);
+    for(let k=0;k<count;k++){
+      const station=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+      const q=station(k/count),r=station((k+1)/count),l=gh(...q),h=gh(...r);
+      const v=(p,dy,d,uv)=>[p[0]+n[0]*d,p===q?l+dy:h+dy,p[1]+n[1]*d,n[0],0,n[1],...tileUV(K.T_GREY,...uv),.80];
+      quad(A,v(q,-.10,0,[.04,.25]),v(r,-.10,0,[.93,.25]),v(r,.37,0,[.93,.90]),v(q,.37,0,[.04,.90]));
+      const cap=(p,y,d,u,t)=>[p[0]+n[0]*d,y+.37,p[1]+n[1]*d,0,1,0,...tileUV(K.T_GREY,u,t),.9];
+      quad(A,cap(q,l,0,.04,.10),cap(r,h,0,.94,.10),cap(r,h,.24,.94,.88),cap(q,l,.24,.04,.88));
+    }
+  }
+  // Native campus trees keep the distant pine crowns separate from deciduous
+  // trees immediately inside the public sidewalk in the southern street view.
+  const rows={
+    pine:[[325.1,-196.9,1.05],[335.6,-201.3,.87],[337.1,-211.4,1.00],[346.7,-217.7,.91],[346.3,-225.0,1.09]],
+    broad:[[329.0,-158.7,1.28],[331.8,-167.95,1.39],[338.9,-182.8,1.17]]
+  };
+  c.b.mesh.updateWorldMatrix(true,false);
+  for(const [kind,positions] of Object.entries(rows)){
+    const tree=G.campusTrees?.[kind];if(!tree)continue;
+    const row=new T.InstancedMesh(tree.geometry,tree.material,positions.length),o=new T.Object3D();
+    row.matrix.copy(c.b.mesh.matrixWorld).invert();row.matrixAutoUpdate=false;
+    positions.forEach(([x,z,scale],j)=>{
+      o.position.set(x,gh(x,z)-.12,z);o.rotation.y=j*1.71;o.scale.set(scale*.96,scale,scale*.96);
+      o.updateMatrix();row.setMatrixAt(j,o.matrix);row.setColorAt(j,new T.Color(0xe5eddb));
+    });
+    row.name="gsis-roadside-"+kind;row.computeBoundingSphere();row.castShadow=true;c.b.mesh.add(row);
+  }
+}
+
 function gsisPortico(A,c){
-  gsisAnnexes(A,c);
+  gsisAnnexes(A,c);gsisGarden(A,c);
   const e=facadeFacingX(c.P,1);
   if(!e)return;
   const right=[e.n[1],-e.n[0]],ry=Math.atan2(right[1],right[0]);
@@ -1416,6 +1733,15 @@ function gsisPortico(A,c){
   }
   box(A,at(0,1.65),ceiling,w,0.29,3.6,ry,K.T_GREY,1.04);
   box(A,at(0,3.41),ceiling-0.04,w,0.24,0.11,ry,K.T_DARK,0.97);
+  // The main teaching wing photo shows an entrance spandrel and slender bright mullions,
+  // while the cafe soffit ends in a slim dark drip edge running the length of the seating.
+  for(let j=0;j<=bays*2;j++){
+    const u=w*(j/(bays*2)-.5),base=gh(...at(u,.77))+.04;
+    box(A,at(u,.80),base,.063,ceiling-base,.105,ry,K.STEEL,.90);
+  }
+  for(const x of [entry-1.49,entry+1.49])box(A,at(x,1.37),floor,.13,ceiling-floor,.19,ry,K.T_WHITE,.93);
+  box(A,at(entry,1.39),floor+2.28,3.04,.15,.26,ry,K.T_WHITE,.93);
+  for(let j=0;j<bays;j++)box(A,at(w*((j+.5)/bays-.5),1.73),ceiling-.047,.22,.046,.22,ry,K.T_WHITE,.91);
   for(let i=0;i<bays;i++){
     const u=w*((i+0.5)/bays-0.5);
     const base=gh(...at(u,0.6))-0.1;
@@ -1477,6 +1803,7 @@ function gsisPortico(A,c){
 
 // 221동 서측 보행로의 폴딩도어·처마, 동측 야외 스탠드. https://kiramonthly.com/m/2623
 function publicHealthExtension(A,c){
+  healthRainleaders221(A,c);
   const west=facadeFacingX(c.P,-1),east=facadeFacingX(c.P,1);
   if(west){
     const span=Math.min(1,26/west.L),start=(1-span)/2;
@@ -1527,7 +1854,53 @@ function solarRoof(A,c){
 
 // 생활과학대학 식품영양학과 공식 리플릿 표지(2024). 222동 중정 끝 벽은
 // 줄창을 층마다 이어 놓고 옥상에 얇은 수평 처마를 내민다.
+// The notice cases flank the entrance of Teaching Block 2. The photographed
+// glazed cases sit on a granite plinth, leaving the canopy and doors clear.
+function teachingNotices10(A,c,e,mid){
+  const t=mid+((mid<.48?1:-1)*5.25/e.L),q=along(e,t,.38),grade=gh(...q);
+  box(A,q,grade-.08,3.82,.76,.43,e.ry,K.CONC,.85);
+  box(A,along(e,t,.36),grade+.70,3.66,1.44,.14,e.ry,K.T_WHITE,.90);
+  for(let j=0;j<6;j++){
+    const pos=t+(j-2.5)*.54/e.L;
+    box(A,along(e,pos,.448),grade+.94+(j%2)*.14,.39,.76-(j%3)*.09,.025,e.ry,[K.T_WHITE,K.SKY,K.OCHRE][j%3],.83);
+  }
+  for(const h of [.71,2.16])beam(A,along(e,t-1.88/e.L,.46),along(e,t+1.88/e.L,.46),grade+h,.075,.12,K.STEEL);
+  for(const s of [-1,0,1])box(A,along(e,t+s*1.87/e.L,.46),grade+.72,.066,1.47,.12,e.ry,K.STEEL);
+}
+function healthRainleaders221(A,c){
+  const e=closestStudioEdge(c.P,315.3,-333.0);
+  for(const f of [.12,.48,.81]){
+    const q=along(e,f,.18),base=gh(...q)-.09;
+    cyl(A,...q,base,c.YT+.11,.082,8,K.METAL,.78);
+    for(let y=base+1.2;y<c.YT-.1;y+=3.8)box(A,along(e,f,.13),y,.23,.065,.24,e.ry,K.STEEL,.8);
+    const foot=along(e,f,.32);
+    box(A,foot,base+.04,.21,.14,.44,e.ry,K.T_DARK,.84);
+  }
+}
+function ecologyService222(A,c){
+  const e=closestStudioEdge(c.P,190,-244.5),mid=e.L*.64,at=(s,d)=>along(e,(mid+s)/e.L,d);
+  const y=gh(...at(0,.8))+.05,w=Math.min(7,e.L*.39);
+  // South service court: deep shadow under the first floor and a stone post
+  // by the loading bay. Paving and height follow the downhill grade.
+  const p0=at(-w*.5,.18),p1=at(w*.5,.18);
+  wallQ(A,p0,p1,e.n,y,y,y+2.77,K.DGLASS,.03,.99,0,.54);
+  box(A,at(0,.88),y+2.77,w+.45,.37,1.81,e.ry,K.CONC,.87);
+  box(A,at(-w*.47,1.48),y,.38,2.77,.48,e.ry,K.CONC,.88);
+  box(A,at(w*.47,1.48),y,.38,2.77,.48,e.ry,K.CONC,.88);
+  const mirror=at(-w*.5-2.25,3.70),foot=gh(...mirror);
+  cyl(A,...mirror,foot-.09,foot+2.0,.061,8,K.TERRA,.82);
+  // The convex traffic mirror has a dark rim and a tilted silver face.
+  for(const [depth,tile,r] of [[0,K.TERRA,.41],[.075,K.STEEL,.35]]){
+    const n=e.n,pt=[mirror[0]+n[0]*depth,mirror[1]+n[1]*depth],y=foot+2.14;
+    for(let k=0;k<14;k++){
+      const v=a=>{const d=Math.cos(a)*r;return [pt[0]+Math.cos(e.ry)*d,y+Math.sin(a)*r,pt[1]+Math.sin(e.ry)*d,n[0],.06,n[1],...tileUV(tile,.5+.47*Math.cos(a),.5+.47*Math.sin(a)),.91];};
+      tri(A,[pt[0],y,pt[1],n[0],.06,n[1],...tileUV(tile,.5,.5),.86],v(k/14*2*Math.PI),v((k+1)/14*2*Math.PI));
+    }
+  }
+}
+
 function ecologyEave(A,c){
+  ecologyService222(A,c);
   const axis=axisOf(c.P),ends=c.P.map((_,i)=>edgeAt(c.P,i))
     .filter(e=>Math.abs(e.n[0]*axis.u[0]+e.n[1]*axis.u[1])>0.72);
   const end=ends.sort((a,b)=>b.L-a.L)[0];
@@ -1781,6 +2154,13 @@ function cafeteriaTerrace(A,c){
   }
   // 로비 상부의 얇은 캔틸레버와 유리 코너까지 이어지는 알루미늄 덮개.
   box(A,at(0,.22),c.Y0+c.FH-.15,e.L+.06,.16,.54,e.ry,K.T_GREY,.95);
+  // The campus-map façade has a timber fascia above the covered dining entrance.
+  const width=half*1.73,soffit=c.Y0+c.FH-.24;
+  box(A,at(0,.44),soffit,width,.70,.87,e.ry,K.TERRA,.87);
+  for(let j=0;j<=Math.ceil(width/.48);j++){
+    const x=width*(j/Math.ceil(width/.48)-.5);
+    box(A,at(x,.89),soffit+.045,.032,.60,.041,e.ry,K.CAFE_BRICK,.76);
+  }
   // The planted bank follows the outer stair stringer down to the side drive.
   for(const side of [-1,1]){
     const edgeX=side*half,outer=edgeX+side*2.7;
@@ -1792,6 +2172,13 @@ function cafeteriaTerrace(A,c){
       const a=landing+run*j/12,b=landing+run*(j+1)/12;
       quad(A,point(edgeX,a,true),point(outer,a,false),point(outer,b,false),point(edgeX,b,true));
     }
+  }
+  if(window.WoodlandTrees){
+    const trees=[[half+2.2,5.3,7.8],[half+3.4,9.5,9.4],[half+6.3,6.8,8.4],[-half-2.9,6.1,7.8]];
+    const grove=WoodlandTrees.instances("pine",trees.map(([x,z,height])=>{
+      const p=at(x,z);return {x:p[0],z:p[1],y:street(p)-.08,height,width:height*.57,color:0xb1bf95};
+    }));
+    grove.name="cafeteria-stair-bank";G.scene.add(grove);c.b.mesh.attach(grove);
   }
   API.cafeteriaSteps=(x,z)=>{
     const dx=x-mid[0],dz=z-mid[1],d=dx*n[0]+dz*n[1],w=dx*u[0]+dz*u[1];
@@ -1816,7 +2203,7 @@ const SPEC={
      const court=c.e.n[0]<-0.57||c.e.n[1]>0.65;
      return c.f<2&&court?K.CREAM_WIN:c.f>=2?K.BRK_SLIT:K.BRK_SQ;
    },lower:()=>K.BRK,par:{h:0.44,d:0.05,t:K.T_GREY},cl:"art",sign:[3,"front",0.06,"top"],extra:artCourt52},
- "52-1":{nf:3,fh:4.7,tile:c=>{
+ "52-1":{detailBay:studioLoadingBay,nf:3,fh:4.7,tile:c=>{
      if(c.e.L>16&&c.e.n[0]>.8&&c.e.n[1]<-.42&&c.f<2&&(c.k+.5)/c.nb>.50)return -1;
      if(c.e.L<5)return K.BRK;
      if(c.f===2&&c.e.L>11&&c.k===Math.floor(c.nb*.60))return K.STUDIO_PAIR;
@@ -1830,12 +2217,12 @@ const SPEC={
      if(c.f===3&&c.e.L>22)return K.LOUVER;
      return c.k%3===0?K.DBRK:K.DBRK_SLIT;
    },lower:()=>K.DBRK,par:{h:0.48,d:0.05,t:K.T_DARK},cl:"art",sign:[6,"front",0.1,"top"]},
- "55":{nf:4,fh:3.8,tile:c=>{
+ "55":{outline:musicPracticeOutline,nf:4,fh:3.8,tile:c=>{
      if(c.e.n[1]<-.50&&c.e.L>8&&c.f>0)return c.k%3===1?K.DBRK_SLIT:K.DBRK;
      if(!c.e.front&&c.e.L>10&&c.f===2&&c.k===Math.floor(c.nb*.52))return K.STUDIO_PAIR;
      return K.DBRK;
    },lower:()=>K.DBRK,
-   par:{h:0.5,d:0.03,t:K.DBRK},cl:"art",extra:annexEntry},
+   par:{h:0.5,d:0.03,t:K.DBRK},cl:"art",extra:(A,c)=>{annexEntry(A,c);practiceLink55(A,c);}},
  "74":{cl:"art",build:artResearchHall},
  "9":{detailBay:teachingBay,streetGrade:()=>[332,187],nf:4,fh:3.7,tile:c=>{
    if(c.e.n[0]*.521-c.e.n[1]*.853>.995&&c.k===Math.floor(c.nb*.18)&&c.f>=2)return K.BRK;
@@ -1844,12 +2231,13 @@ const SPEC={
      const e=c.P.map((_,i)=>edgeAt(c.P,i)).filter(e=>e.L>8).sort((a,b)=>a.L-b.L)[0];
      const bays=Math.max(1,Math.round(e.L/3.6)),bay=(Math.floor(.18*bays)+.5)/bays;
      sign(A,along(e,bay,.08),e.n,c.YT-1.78,1.08,.84,9);
-     teachingEntrance9(A,c);penthouse(A,c,6,3,5);
+     teachingEntrance9(A,c);serviceWing9(A,c);penthouse(A,c,6,3,5);
    }},
  "10":{nf:4,fh:3.7,tile:c=>{if(c.f===0&&c.e.front&&c.k%3===1)return K.SHOP;if(c.e.L<10)return K.EDU_BRK;return K.EDU;},lower:()=>K.T_GREY,slab:{d:0.55,h:0.3,t:K.T_WHITE},fin:{d:0.5,w:0.3,t:K.T_WHITE,every:1},
    par:{h:1.0,d:0.6,t:K.T_WHITE},roof:K.GARDEN,cl:"edu",sign:[10,"front",0.9,"par",1.6],extra:(A,c)=>{
      roofGarden(A,c);
      const e=edgeAt(c.P,c.front),mid=c.door?clamp(((c.door[0]-e.a[0])*Math.cos(e.ry)+(c.door[1]-e.a[1])*Math.sin(e.ry))/e.L,.17,.83):.5;
+     teachingNotices10(A,c,e,mid);
      const w=Math.min(e.L*.62,6.6),y=gh(...along(e,mid,1.2))+.08;
      box(A,along(e,mid,1.01),y+2.74,w,.50,2.34,e.ry,K.T_WHITE,.94);
      for(const side of [-1,1])box(A,along(e,mid+side*(w*.45)/e.L,.025),y,.22,2.76,.42,e.ry,K.T_WHITE,.94);
@@ -1894,7 +2282,7 @@ const SPEC={
      for(const t of [-0.5,-0.17,0.17,0.5]){const q=along(e,0.5+t*L/e.L,4.3);const g0=gh(q[0],q[1]);box(A,q,g0-0.3,0.45,c.Y0+4.6-g0+0.3,0.45,e.ry,K.T_WHITE,1);}
      sign(A,along(e,0.5,4.62),e.n,c.Y0+4.64,6.0,0.42,21);
      vSign(A,along(e,0.9),e.n,c.Y0+3.5,1.8,9.5,24);}},
- "71":{nf:5,fh:3.25,tile:c=>{if(c.f===0&&c.e.front&&c.k>=Math.floor(c.nb/2)-2&&c.k<=Math.floor(c.nb/2)+1)return K.DGLASS;if(c.f===0)return K.BEIGE_BAND;return K.BEIGE;},lower:()=>K.BEIGE_BAND,par:{h:1.2,d:0.3,t:K.BEIGE},cl:"gym",bay:4.2,
+ "71":{nf:5,fh:3.25,outline:gymOutline,detailBay:gymParkingFace,tile:c=>{if(c.f===0&&c.e.front&&c.k>=Math.floor(c.nb/2)-2&&c.k<=Math.floor(c.nb/2)+1)return K.DGLASS;if(c.f===0)return K.BEIGE_BAND;return K.BEIGE;},lower:()=>K.BEIGE_BAND,par:{h:1.2,d:0.3,t:K.BEIGE},cl:"gym",bay:4.2,
    extra:(A,c)=>{const e=edgeAt(c.P,c.front);// 철골 트러스 캐노피(사진 106): 윗판, 아래 현재, V자 사재, 기둥
      const L=Math.min(e.L*0.5,40),y=c.Y0+5.2,D=6;box(A,along(e,0.5,D/2),y,L,0.35,D,e.ry,K.T_GREY,1);
      const ux=Math.cos(e.ry),uz=Math.sin(e.ry);for(let s=-L/2;s<=L/2+0.01;s+=L/12){const top=along(e,0.5+s/e.L,0.3),bot=along(e,0.5+s/e.L,D-0.3);beam(A,top,bot,y-0.8,0.12,0.12,K.STEEL,1);}
@@ -1904,7 +2292,10 @@ const SPEC={
      for(const t of [-0.5,0.5]){const q=along(e,0.5+t*L/e.L,D-0.6);const g0=gh(q[0],q[1]);box(A,q,g0-0.3,0.4,y-g0+0.3,0.4,e.ry,K.STEEL,1);}
      sign(A,along(e,0.5,D-0.6),e.n,y+0.36,3.6,1.2,22);
      // 지붕 낮은 경사(사진의 큰 박공 느낌): 가운데 둔덕
-     const p=inside(c.P),le=edgeAt(c.P,longest(c.P));box(A,p,c.YT+0.15,le.L*0.8,1.6,Math.min(40,le.L*0.5),le.ry,K.T_GREY,1,K.ROOF);}},
+     gymGallery(A,c);
+     // Six long parallel ribs, seen from the campus aerial on the main hall roof.
+     const le=edgeAt(clean(c.b.p),11);
+     for(let j=0;j<6;j++)box(A,along(le,.47,-14.0-j*4.20),c.YT+.20,le.L*.57,.67,.82,le.ry,K.T_WHITE,.85);}},
  "63":{nf:6,fh:3.9,tile:c=>{if(c.f===0&&bookstoreFace(c.e)&&c.k>=c.nb-4&&c.k<c.nb-1)return -1;if(c.e.front&&c.k>=c.nb-3&&c.k<c.nb-1&&c.f<c.nf)return K.WOOD;if(c.f===0)return c.k%3===2?K.WP:K.SHOP;if(c.e.L<6)return K.WP;if(c.f===c.nf-1)return K.UNION_UPPER;return c.k%5===4?K.WP:K.WP_WIN;},lower:()=>K.STONE,
    par:{h:1.0,d:0.2,t:K.T_WHITE},cl:"su",sign:[19,"front",0.4,"top",8],
    extra:(A,c)=>{// 튀어나온 창 상자(사진 162: 흰 틀 상자가 벽에서 0.6m), 1층 상가 차양

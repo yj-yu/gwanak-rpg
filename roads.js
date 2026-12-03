@@ -71,7 +71,7 @@ const GP=gm?gm.geometry.parameters:null,GPOS=gm?gm.geometry.attributes.position:
 // 노면 고르기(2b)가 켜지면 PCELL 칸은 잘게 나눈 땅(PH)을 쓰고, 나머지는 원래 땅 메시 삼각형(gH0)
 let PCELL=null,PH=null,PN=0,PNX=0;
 let vetApronHeight=null,terrace=null,practiceHeight=null,sections=null;
-const aprons=[];
+const aprons=[],fineAprons=[];
 const garage917=window.Parking917,researchGarage=window.ResearchParking;
 let basinHeight,pondHeight,formerPoolHeight,stadiumHeight,courtHeight,garageHeight,researchGarageHeight;
 function gH(x,z){return researchGarageHeight?.(x,z)??garageHeight?.(x,z)??courtHeight?.(x,z)??stadiumHeight?.(x,z)??basinHeight?.(x,z)??pondHeight?.(x,z)??formerPoolHeight?.(x,z)??gradedHeight(x,z);}
@@ -511,9 +511,11 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
   // and feather only its perimeter. The 311 east vestibule is built on this datum;
   // the original low-resolution footprint guard would put the 9 m embankment back.
   const entrances=new Map();
-  function gradeApron(cx,cz,ux,uz,halfW,halfD,shoulder,target){
-    aprons.push((x,z)=>Math.max(Math.abs((x-cx)*ux+(z-cz)*uz)-halfW,
-      Math.abs(-(x-cx)*uz+(z-cz)*ux)-halfD));
+  function gradeApron(cx,cz,ux,uz,halfW,halfD,shoulder,target,fine=false){
+    const distance=(x,z)=>Math.max(Math.abs((x-cx)*ux+(z-cz)*uz)-halfW,
+      Math.abs(-(x-cx)*uz+(z-cz)*ux)-halfD);
+    aprons.push(distance);
+    if(fine)fineAprons.push({cx,cz,r:Math.hypot(halfW,halfD)+shoulder,distance,shoulder,target});
     const radius=Math.hypot(halfW,halfD)+shoulder;
     for(let j=Math.floor((cz-radius-Z0)/cwz);j<=Math.ceil((cz+radius-Z0)/cwz);j++){
       for(let i=Math.floor((cx-radius-X0)/cwx);i<=Math.ceil((cx+radius-X0)/cwx);i++){
@@ -543,6 +545,10 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
       passed+=length;
     }
   }
+  // The guest-house car park meets the west lobby at grade on the September 2025 view.
+  const guestLane=edgeHeight([791,-622]);
+  gradeApron(797.1,-621.25,.335,.942,15.65,6.35,3.5,(x,z)=>
+    guestLane+.014*(x-791)-.009*(z+622),true);
   // The two sides of the 23 laboratory passage are on the same walking level.
   // Smooth the DEM under its soffit so a grass bank cannot obstruct the opening.
   const labLane=edgeHeight([-21.4,380.5]);
@@ -620,6 +626,15 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
   gradeApron(22.3,-370.2,.037,-.9993,7.4,4.7,2.9,(x,z)=>stadiumWalk+.008*(x-27.8)+.013*(z+370.2));
   const east311=edgeHeight([89.3,1444.3]);
   gradeApron(71.6,1446,0,1,21,9,8,(x,z)=>east311+(z-1444.3)*.033+(83-x)*.015);
+  // The vehicle turnout in front of the seismic observatory joins the forest
+  // access road at its west end and the entrance landing at its east end.
+  const drive48=[251.65,874.97],front48=[274.3,890.6],len48=Math.hypot(front48[0]-drive48[0],front48[1]-drive48[1]);
+  const ux48=(front48[0]-drive48[0])/len48,uz48=(front48[1]-drive48[1])/len48;
+  const start48=edgeHeight(drive48),end48=start48+len48*.054;
+  gradeApron((drive48[0]+front48[0])/2,(drive48[1]+front48[1])/2,ux48,uz48,len48*.5+1.5,5.0,4.8,(x,z)=>{
+    const t=Math.max(0,Math.min(1,((x-drive48[0])*ux48+(z-drive48[1])*uz48)/len48));
+    return start48+(end48-start48)*t;
+  },true);
   // Forecourts cut into the engineering slope. Keep the public pavement grade
   // at the outer edge and ease into a level threshold behind the glass canopy.
   for(const [front,wall,zc,half,thresholdRise] of [[94.7,106.9,1384,8,.48],[103.4,106.4,1472.33,3.8,.18]]){
@@ -813,6 +828,17 @@ function* gradeCrossSections(){
       prev=current;
     }
   }
+  // Narrow forecourts can sit between the old DEM vertices. Apply their
+  // surveyed grades on the very grid that renders the bank, including its seam.
+  const fineCells=new Map();
+  for(const apron of fineAprons){
+    const {cx,cz,r}=apron;
+    eachCell(cx-r-cw,cz-r-ch,cx+r+cw,cz+r+ch,cell=>{
+      if(!PCELL[cell])return;
+      if(!fineCells.has(cell))fineCells.set(cell,[]);
+      fineCells.get(cell).push(apron);tiles[cell]=true;
+    });
+  }
   const used=new Int32Array(CH.length),distances=new Float32Array(CH.length),candidateWeights=new Float32Array(CH.length);
   const differences=new Float32Array(CH.length),active=[];let serial=0;
   const has=(i,j)=>i>=0&&j>=0&&i<nx&&j<nz&&!!tiles[j*nx+i];
@@ -820,7 +846,7 @@ function* gradeCrossSections(){
     const cell=i+j*nx;
     if(cell%64===0)yield;
     if(!tiles[cell])continue;
-    const levels=new Float32Array(steps*steps),segments=bins[cell];let changed=false;
+    const levels=new Float32Array(steps*steps),segments=bins[cell]||[],nearby=fineCells.get(cell);let changed=false;
     for(let v=0;v<=sub;v++)for(let u=0;u<=sub;u++){
       const x=X0+(i+u/sub)*cw,z=Z0+(j+v/sub)*ch,raw=baseGrade(x,z);
       const rim=Math.min(has(i-1,j)?2:u,has(i+1,j)?2:sub-u,has(i,j-1)?2:v,has(i,j+1)?2:sub-v);
@@ -849,6 +875,10 @@ function* gradeCrossSections(){
         let sum=0,delta=0;
         for(const id of active){sum+=candidateWeights[id];delta+=differences[id]*candidateWeights[id];}
         if(sum)y+=delta/sum*smooth(rim/2)*smooth(margin/3);
+      }
+      if(nearby&&rim>0)for(const apron of nearby){
+        const dist=apron.distance(x,z);
+        if(dist<apron.shoulder)y+=(apron.target(x,z)-y)*smooth(1-dist/apron.shoulder)*smooth(rim/2);
       }
       levels[v*steps+u]=y;if(Math.abs(y-raw)>.012)changed=true;
     }
@@ -2045,6 +2075,9 @@ yield* trimAtBuildings([ASP,BRICK,SWK,CRB,MRK,DEC]);
 
 const apronStart=ASP.i.length,paintStart=MRK.i.length;
 // Decorative aprons use the finished grade around each entrance.
+// The observatory service turnaround starts at the curb and meets the stair.
+// Use the same fitted asphalt as the approach so the two surfaces share grade.
+drawParking({t:"parking",rowEdge:-1,p:[[255.2,876.9],[258.7,874.1],[272.9,884.2],[271.5,892.4],[267.2,892.6],[264.2,888.7]]},true);
 drawParking(computerApron,true);
 drawParking(computerBays,true);
 for(const lot of instrumentLots)drawParking(lot,true,roadSurface);
@@ -2884,6 +2917,10 @@ API.drivingRoute=(ax,az,bx,bz)=>{
 API.offsetPath=(pts,lane)=>{if(!pts||pts.length<2)return pts;const out=[];for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
   const o=API.laneOffset({ax:a[0],az:a[1],bx:b[0],bz:b[1]},lane);out.push([pts[i][0]-dz*o,pts[i][1]+dx*o].concat(pts[i].slice(2)));}return out;};
 function entranceFloor(x,z){
+  if(x>128&&x<142&&z>126&&z<140){const y=window.ZoneHumSoc?.jahaSteps?.(x,z);if(y!=null)return y;}
+  if(x>54&&x<69&&z> -2&&z<12){const y=window.LawLib?.entryFloor?.(x,z);if(y!=null)return y;}
+  if(x>132&&x<147&&z> -80&&z< -69){const y=window.ZoneArts?.art50Floor?.(x,z);if(y!=null)return y;}
+  if(x>86&&x<98&&z> -701&&z< -689){const y=window.ZoneArts?.poscoStair?.(x,z);if(y!=null)return y;}
   if(x>411&&x<424&&z>835&&z<842){const y=window.ZoneSouth?.bungalowStep?.(x,z);if(y!=null)return y;}
   if(x>-42&&x<-30&&z>515&&z<529){const y=window.Landmarks?.stairFloor?.(x,z);if(y!=null)return y;}
   if(x>134&&x<143&&z>1181&&z<1194){const y=window.B300?.stairHeight?.(x,z);if(y!=null)return y;}

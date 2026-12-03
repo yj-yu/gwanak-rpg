@@ -1,5 +1,5 @@
 /* Road-facing screens and entrances in the lower engineering campus. */
-window.LowerEngineeringExteriors=function({TR,TL,facadeEdges,along,workshopBay,cladding,box,fbox,incline,signQuad,panelTilt}){
+window.LowerEngineeringExteriors=function({TR,TL,facadeEdges,along,workshopBay,cladding,box,fbox,incline,signQuad,panelTilt,gh,roof,eaveRing,trimPlan,quad,tri,trimUV,tileUV,chemicalInstituteEntry}){
 function lowerCampusFront(S,F,Tm,I){
   const {P,Y0,YT,FH}=I;
   const pane=(e,from,to,y,wall,left,right,bottom,top,metal=TR.W,divisions=[.5])=>
@@ -69,7 +69,204 @@ function lowerCampusFront(S,F,Tm,I){
   }
 }
 
-return {lowerCampusFront,
+// Public campus-map elevations. Each wall is fitted to its existing game footprint.
+function campusAnnex(b,S,F,Tm,P){
+  const edges=facadeEdges(P),pharmacy=S.id==="21-1";
+  const front=edges.reduce((best,e)=>e.n[pharmacy?0:1]>best.n[pharmacy?0:1]?e:best);
+  const floor=gh(...along(front,.5,.5)),sides=edges.map(e=>gh(...along(e,.5,0))),low=Math.min(floor,...sides)-.18;
+  const h=pharmacy?3.05:4.1,cap=floor+h;
+  for(const e of edges){
+    cladding(F,e,0,1,low,cap,pharmacy?TL.GREY:TL.WHITE,0);
+    if(pharmacy&&e!==front)for(const u of [.25,.5,.75])box(Tm,along(e,u,.015),floor,.024,h,.032,e.ry,TR.ROOF,.77);
+  }
+  roof(Tm,P,cap,TR.ROOF,.87);eaveRing(Tm,P,.11,cap,cap+.18,cap+.15,pharmacy?TR.SILVER:TR.TEAL);
+  if(pharmacy){
+    const wing=along(front,.22,-2.0);
+    box(Tm,wing,cap,front.L*.41,.73,4.1,front.ry,TR.SILVER);
+    box(Tm,wing,cap+.73,front.L*.41+.24,.15,4.4,front.ry,TR.W);
+    box(Tm,along(front,.23,.04),floor+.15,front.L*.42,h-.26,.11,front.ry,TR.SILVER);
+  }else box(Tm,along(front,.31,.52),floor+2.37,2.24,.17,1.16,front.ry,TR.SILVER);
+  const top=cap+(pharmacy?.91:.18);
+  b.fl=1;b.ground=low;b.top=top;b.H=top-low;b.h=top-floor;if(b.labelS)b.labelS.position.y=top+3;
+  return {fl:1,Y0:floor,top,approach:[front.a,front.c]};
+}
+
+// The imagery shows 330's pale plant and arched glass return beside the lighter,
+// twin-bay vehicle hall. Both sit inside the single existing campus outline.
+function serviceHalls(b,S,F,Tm,P){
+  const low=Math.min(...P.map(p=>gh(...p)))-.2,street=gh(-52.2,1384.2),base=Math.max(low,street-.42);
+  const finish=(foot,y,h,tile)=>{for(const e of facadeEdges(foot))cladding(F,e,0,1,y,y+h,tile,0);
+    roof(Tm,foot,y+h,TR.ROOF,.88);};
+  const plant=trimPlan(trimPlan(P,p=>p[0]+71.3),p=>1372.1-p[1]),workshop=trimPlan(P,p=>-71.3-p[0]);
+  const high=base+10.4;
+  finish(plant,low,base+5.89-low,TL.GREY);
+  const plantCore=trimPlan(plant,p=>1360-p[1]),plantEnd=trimPlan(trimPlan(plant,p=>p[1]-1360),p=>p[0]+59.74);
+  finish(plantCore,base+5.89,high-base-5.89,TL.GREY);
+  finish(plantEnd,base+5.89,high-base-5.89,TL.GREY);
+  // Concrete panels have separated vertical seams, with tall slit glazing.
+  for(const e of facadeEdges(plant)){
+    if(e.L<8||e.n[1]>.7||e.n[0]<-.7)continue;
+    const n=Math.ceil(e.L/4.2);
+    for(let i=1;i<n;i++)box(Tm,along(e,i/n,.028),base,.038,high-base,.055,e.ry,TR.ROOF,.66);
+    box(Tm,along(e,.5,.031),base+5.42,e.L,.05,.061,e.ry,TR.ROOF,.66);
+  }
+  const east=facadeEdges(plant).filter(e=>e.n[0]>.9).sort((a,b)=>b.L-a.L)[0];
+  for(const u of [.18,.40,.74])box(Tm,along(east,u,.04),base+4.1,.87,2.55,.075,east.ry,TR.TEAL,.62);
+  const shedTop=base+5.30;
+  finish(workshop,low,shedTop-low,TL.SHED);
+  const curved=(cx,z0,z1,rx,rise,y,tile,glazed)=>{
+    const N=12,nz=glazed?7:12;
+    function arch(a,z){
+      const c=Math.cos(a),s=Math.sin(a),unit=Math.hypot(c/rx,s/rise);
+      return [cx+rx*c,y+rise*s,z,c/rx/unit,s/rise/unit,0,...(glazed?tileUV(TL.GTEAL,.30+.10*c,.57+.16*s):trimUV(tile,.4+.18*c,.42+.3*s)),glazed?.85:.97];}
+    for(let k=0;k<N;k++){const a0=Math.PI*k/N,a1=Math.PI*(k+1)/N;
+      quad(glazed?F:Tm,arch(a0,z0),arch(a1,z0),arch(a1,z1),arch(a0,z1));
+      for(const z of [z0,z1]){
+        const p=arch(a0,z),q=arch(a1,z),bottom=[cx,y,z,0,0,z===z1?1:-1,...trimUV(tile,.54,.5),glazed?.63:.93];
+        if(glazed){
+          for(const v of [p,q,bottom]){v[3]=0;v[4]=0;v[5]=z===z1?1:-1;[v[6],v[7]]=tileUV(TL.GTEAL,.42+(v[0]-cx)/rx*.14,.54+(v[1]-y)/rise*.18);v[8]=.86;}
+        }
+        tri(glazed?F:Tm,...(z===z1?[bottom,p,q]:[bottom,q,p]));
+      }
+      if(k%2===0||glazed){const x=cx+rx*Math.cos(a0);
+        box(Tm,[x,(z0+z1)/2],y+rise*Math.sin(a0),.061,.066,z1-z0,0,TR.ROOF,.72);}
+      if(glazed||k%2===0)for(let n=0;n<=nz;n++){
+        const z=z0+n*(z1-z0)/nz,a=arch(a0,z),c=arch(a1,z);
+        incline(Tm,[a[0],z],a[1]+.040,[c[0],z],c[1]+.040,.064,glazed?TR.DARK:TR.SILVER);
+      }
+    }
+  };
+  curved(-78.12,1331.0,1389.85,6.85,1.82,shedTop,TR.SILVER,false);
+  curved(-65.25,1360.0,1372.43,5.5,4.0,base+5.89,TR.ROOF,true);
+  b.walkThrough=(x,z,pad=0)=>x>-71.3+pad&&z>1372.43+pad;
+  // The glazed stair volume returns onto the visible southern wall.
+  for(let row=0;row<3;row++)for(let bay=0;bay<5;bay++){
+    const x=-70.69+bay*2.18;
+    fbox(F,[x+1.06,1372.28],base+row*1.98,2.12,1.90,.20,0,TL.GTEAL,2.12,1.90);
+  }
+  for(let k=1;k<6;k++){
+    const a=Math.PI*k/6,x=-65.25+5.5*Math.cos(a),y=base+5.89+4*Math.sin(a);
+    incline(Tm,[-65.25,1372.47],base+5.89,[x,1372.47],y,.105,TR.DARK);
+  }
+  const v=[-78.13,1391.38];
+  for(const side of [-1,1])box(Tm,[v[0]+side*3.23,v[1]],base+.12,5.47,4.52,.10,0,TR.W,.84);
+  b.ground=low;b.fl=3;b.top=Math.max(high,base+9.98);b.h=b.H=b.top-low;if(b.labelS)b.labelS.position.y=b.top+4;
+  return {fl:3,Y0:base,workshopBays:2,roofSections:2};
+}
+
+// 311's principal elevation faces the south-east bend. The long, lower glazed
+// bays are separated by tall stone piers. The diagram in the campus map and the
+// east and south street photographs show a higher north wing behind this block.
+function chemicalFront(b,S,F,Tm,P,base,FH){
+  const rear=trimPlan(P,p=>1450.3-p[1]),edge=facadeEdges(P);
+  const top=base+FH*5,street=gh(74.0,1468),lowTop=Math.min(top-.68*FH,street+3.05*FH);
+  for(const e of edge){
+    if(e.L<.5)continue;
+    const n=Math.max(1,Math.round(e.L/4.0)),bay=e.L/n;
+    const ground=Math.min(base,gh(...along(e,.5,0)))-.14;
+    for(let i=0;i<n;i++){
+      const lo=i*bay,hi=lo+bay,front=(e.n[0]>.70||e.n[1]>.8)&&along(e,.5,0)[1]>1451;
+      const apron=front?Math.max(ground,Math.min(lowTop-2.0*FH,street)):base+FH*.6;
+      if(apron>ground+.02)workshopBay(F,Tm,e,lo,hi,ground,apron,TL.WHITE,null);
+      const middle=lowTop-FH;
+      workshopBay(F,Tm,e,lo,hi,apron,middle,TL.WHITE,{left:.12*bay,right:.88*bay,bottom:.12,top:middle-apron-.22,frame:.088,depth:.32,metal:TR.DARK,glassTile:TL.GTEAL,verticals:[.49],horizontals:[.54]});
+      workshopBay(F,Tm,e,lo,hi,middle,lowTop,TL.WHITE,{left:.13*bay,right:.87*bay,bottom:.71,top:FH-1.02,frame:.076,depth:.27,metal:TR.SILVER,glassTile:TL.GTEAL,verticals:[.48],horizontals:[]});
+      if(front)box(Tm,along(e,(i+.5)/n,.024),middle-.16,bay-.01,.61,.14,e.ry,TR.W);
+    }
+  }
+  roof(Tm,P,lowTop,TR.ROOF,.85);eaveRing(Tm,P,.17,lowTop-.03,lowTop+.41,lowTop+.15,TR.W);
+  for(const e of facadeEdges(rear)){
+    const n=Math.max(1,Math.round(e.L/4.5)),bay=e.L/n;
+    for(let i=0;i<n;i++)workshopBay(F,Tm,e,i*bay,(i+1)*bay,lowTop+.10,top,TL.WHITE,
+      {left:.25*bay,right:.78*bay,bottom:.55,top:top-lowTop-.76,depth:.21,frame:.074,metal:TR.SILVER,glassTile:TL.GTEAL,verticals:[.55],horizontals:[]});
+  }
+  roof(Tm,rear,top,TR.ROOF,.86);eaveRing(Tm,rear,.11,top-.05,top+.52,top+.18,TR.W);
+  const east=edge.find(e=>e.n[0]>.9&&along(e,.5,0)[1]>1453);
+  const northEntry=edge.find(e=>e.n[0]>.95&&Math.min(e.a[1],e.c[1])<1425);
+  if(northEntry)chemicalInstituteEntry(Tm,northEntry,top);
+  if(east){
+    const y=lowTop+.56;
+    box(Tm,along(east,.51,-1.88),y,east.L*.63,.17,2.95,east.ry,TR.W);
+    for(let i=0;i<12;i++)box(Tm,along(east,.18+i*.06,-.38),y+.17,.084,.47,2.92,east.ry,TR.SILVER);
+  }
+  const west=edge.filter(e=>e.n[0]<-.90).sort((a,b)=>b.L-a.L)[0];
+  if(west)window.CampusInscriptions?.place(Tm,"311-edrc",along(west,.20,.18),west.n,lowTop-.91,4.3,.91);
+  b.fl=5;b.h=22.7;b.ground=base;b.top=top+.52;b.H=b.top-base;b.floorSource="서울시 건축물대장 표제부";if(b.labelS)b.labelS.position.y=b.top+5;
+  return {fl:5,Y0:base,lowRoof:lowTop,top:b.top,approach:east?[east.a,east.c]:[]};
+}
+
+function engineeringStreetFaces(b,S,F,Tm,I){
+  const {P,Y0,YT,FH}=I,edges=facadeEdges(P);
+  // On the campus footprint 31-1 is the silver north return of 31. A separate
+  // solid here would intersect the existing hall and double its collision mask.
+  if(S.id==="31"){
+    const e=edges.find(q=>q.n[1]<-.92&&q.L>45);
+    if(e){
+      const center=(-90.1-e.a[0])/(e.c[0]-e.a[0]),l=center-8.0/e.L,r=center+8.0/e.L;
+      cladding(F,e,l,r,Y0,YT,TL.GREY,.24);
+      for(let f=0;f<S.fl;f++){
+        const y=Y0+f*FH;
+        cladding(F,e,l+(r-l)*.40,r-.022,y+.30,y+FH-.30,TL.GTEAL,.27);
+        box(Tm,along(e,(l+r)*.5,.35),y+FH-.25,(r-l)*e.L,.22,.76,e.ry,TR.SILVER);
+        for(let j=1;j<=3;j++)box(Tm,along(e,l+(r-l)*(.37+j*.14),.30),y+.28,.09,FH-.52,.11,e.ry,TR.SILVER);
+      }
+      box(Tm,along(e,(l+r)*.5,.29),YT,(r-l)*e.L+.19,.30,.71,e.ry,TR.SILVER);
+    }
+  }
+  if(S.id==="33"||S.id==="36"){
+    for(const e of edges){
+      if(e.L<18)continue;
+      // The low concrete railing has open slots below a projecting flat cap.
+      box(Tm,along(e,.5,.17),YT+I.par+.34,e.L+.14,.18,.40,e.ry,TR.W);
+      const bays=Math.max(2,Math.round(e.L/(S.id==="36"?4.05:5.45)));
+      for(let j=0;j<=bays;j++)box(Tm,along(e,j/bays,.15),YT+I.par,.18,.37,.30,e.ry,TR.W);
+    }
+  }
+  if(S.id==="312"){
+    // Projecting western lab is lower than the rear slab. The black fascia
+    // wraps all three outside faces. The narrow piers rise beyond the cap.
+    const e=edges.filter(o=>o.n[0]<-.85).sort((a,b)=>b.L-a.L)[0];
+    if(!e)return;
+    const wing=[along(e,.32,.02),along(e,.89,.02),along(e,.89,3.0),along(e,.32,3.0)];
+    const apron=gh(...along(e,.67,3.2))-.17,top=Math.min(YT-FH*.9,apron+3.2*FH);
+    const floor=Math.min(apron,...wing.map(p=>gh(...p)-.23));
+    for(const side of facadeEdges(wing).filter(side=>side.n[0]<.7)){
+      cladding(F,side,0,1,floor,top,TL.WHITE,0);
+      const n=side.L>5?4:1;
+      for(let j=0;j<n;j++)box(Tm,along(side,j/n,.065),floor,.042,top-floor,.060,side.ry,TR.SILVER,.79);
+      for(let j=1;j<=3;j++)box(Tm,along(side,.5,.09),floor+(top-floor)*j/3-.35,side.L+.05,.33,.20,side.ry,TR.DARK,.78);
+    }
+    roof(Tm,wing,top,TR.ROOF,.9);
+    for(const u of [.32,.89])box(Tm,along(e,u,3.02),floor,.24,top-floor+.67,.28,e.ry,TR.SILVER);
+  }
+  if(S.id==="314"){
+    const e=edges.find(edge=>edge.L>55&&edge.n[0]>.85);
+    if(!e)return;
+    const floor=Y0+2*FH,w=e.L;
+    const bays=[.20,.56,.80],widths=[4.3,7.6,4.3];
+    let prior=0;
+    for(let j=0;j<bays.length;j++){
+      const left=bays[j]-widths[j]/(2*w),right=bays[j]+widths[j]/(2*w);
+      const street=gh(...along(e,bays[j],1.3))+.05,head=street+3.85;
+      if(left>prior)cladding(F,e,prior,left,Y0,floor,TL.GREY,0);
+      if(street>Y0)cladding(F,e,left,right,Y0,Math.min(floor,street),TL.GREY,0);
+      if(head<floor)cladding(F,e,left,right,head,floor,TL.GREY,0);
+      prior=right;
+    }
+    if(prior<1)cladding(F,e,prior,1,Y0,floor,TL.GREY,0);
+    for(const [j,t] of bays.entries()){
+      // Pavement follows the existing roadside height. Keep the clearance
+      // under the deep, white recess consistent along the sloping access lane.
+      const y=gh(...along(e,t,1.3))+.05,w=j===1?7.6:4.3,h=3.85;
+      const inset={...e,a:along(e,t-w/2/e.L,-1.05),c:along(e,t+w/2/e.L,-1.05),L:w};
+      workshopBay(F,Tm,inset,0,w,y,y+h,TL.GREY,{left:.14,right:w-.14,bottom:.08,top:h-.12,depth:.12,frame:.075,metal:TR.SILVER,glassTile:TL.GTEAL,verticals:[.33,.66],horizontals:[.73]});
+      box(Tm,along(e,t,.19),y+h,w+.29,.28,2.38,e.ry,TR.W,.92);
+      for(const side of [-1,1])box(Tm,along(e,t+side*(w/2+.06)/e.L,-.31),y,.18,h,1.60,e.ry,TR.SILVER,.83);
+    }
+  }
+}
+
+return {lowerCampusFront,campusAnnex,serviceHalls,chemicalFront,engineeringStreetFaces,
   louver321(b,S,F,Tm,I){
     const front=I.LG;
     for(const edge of facadeEdges(I.P)){

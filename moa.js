@@ -47,9 +47,9 @@ const PT=3,PTH=4;              // 맑은 유리 한 칸 = 3m x 4m
 function uglassTex(W,H,emis){
   const [c,g]=cv(W,H),px=W/FTW,py=H/FTH;
   const base=g.createLinearGradient(0,0,0,H);
-  base.addColorStop(0,emis?"#776648":"#a7c0c6");
-  base.addColorStop(0.65,emis?"#756042":"#829fa9");
-  base.addColorStop(1,emis?"#63523c":"#91abb1");
+  base.addColorStop(0,emis?"#776648":"#96b3b7");
+  base.addColorStop(0.65,emis?"#756042":"#6e9298");
+  base.addColorStop(1,emis?"#63523c":"#829fa3");
   g.fillStyle=base;g.fillRect(0,0,W,H);
   // 한 줄의 V형 대각재·수직재와 상하부 수평재를 흐린 유리 안쪽에 표현한다.
   g.save();g.scale(px,py);g.filter=`blur(${Math.max(0.5,px*0.033)}px)`;
@@ -285,7 +285,7 @@ function build(){
       #include <lights_fragment_end>
       float directY=dot(reflectedLight.directDiffuse,vec3(0.2126,0.7152,0.0722));
       float scatter=moaDaylight*(1.0-smoothstep(0.02,0.36,directY));
-      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(0.18,0.23,0.26)*scatter;
+      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(0.12,0.17,0.19)*scatter;
     `);
   };
   const MG=new T.MeshStandardMaterial({color:"#ffffff",map:gTex,vertexColors:true,roughness:0.15,metalness:0.3,envMap:env,envMapIntensity:0.9,emissive:0xffd08a,emissiveMap:gEm,emissiveIntensity:0});

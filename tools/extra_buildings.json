@@ -127,7 +127,11 @@
     "photo": "https://map.snu.ac.kr/api/upload/default/F_BUILD_0000123.jpg",
     "footprint": "학교 시설 좌표, 카카오 스카이뷰와 Esri World Imagery Wayback 2018 판에서 보이는 개별 지붕. 수관 아래 처마 길이 및 경사지에서의 층고는 사진 비례 추정."
    }
-  }
+  },
+  {"n": "약대시약창고", "d": "21-1", "al": null, "en": "College of Pharmacy Reagent Storage", "fl": 1, "h": 4.1, "hs": "학교 지도·외관 사진 비례 추정", "p": [[62.9, 501.9], [70.7, 504.4], [67.9, 513.1], [60.1, 510.6]], "c": [65.4, 507.5], "k": "other", "in": true, "mat": "concrete", "col": null, "rcol": null},
+  {"n": "위험물옥내저장소", "d": "30-1", "al": null, "en": "Hazardous Materials Storage", "fl": 1, "h": 4.45, "hs": "학교 지도·외관 사진 비례 추정", "p": [[-33.1, 592.1], [-25.1, 591.2], [-23.5, 604.3], [-31.5, 605.2]], "c": [-28.3, 598.2], "k": "other", "in": true, "mat": "concrete", "col": null, "rcol": null},
+  {"n": "수의대시약보관창고", "d": "85-1", "al": null, "en": "College of Veterinary Medicine Reagent Storage", "fl": 1, "h": 3.1, "hs": "학교 외관 사진 · 항공사진 비례 추정", "p": [[240.5, -668.1], [244.9, -664.7], [238.5, -656.5], [234.1, -659.9]], "c": [239.5, -662.3], "k": "other", "in": true, "mat": "concrete", "_source": {"photo": "https://map.snu.ac.kr/api/upload/default/F_BUILD_0000103.jpg", "footprint": "서울대 시설 좌표, 카카오 스카이뷰와 Esri World Imagery의 지붕·옹벽 위치. 폭과 높이는 학교 정면 사진 비례 추정."}},
+  {"n": "폐기물창고", "d": "98-2", "al": null, "en": "Waste Storage", "fl": 1, "h": 3.2, "hs": "학교 외관 사진 · 항공사진 비례 추정", "p": [[-14.5, -528.2], [4.7, -530.1], [5.1, -526.6], [-14.1, -524.7]], "c": [-4.7, -527.4], "k": "other", "in": true, "mat": "concrete", "_source": {"photo": "https://map.snu.ac.kr/api/upload/default/F_BUILD_0000107.jpg", "footprint": "서울대 시설 좌표, 카카오 스카이뷰와 Esri World Imagery의 지붕·옹벽 위치. 폭과 높이는 학교 정면 사진 비례 추정."}}
  ],
  "_not_added": {
   "31~32동 증개축, 간호대학 이전": "2025-10-14 기공, 준공 예정 2030-09(대학저널 dhnews 2025-10-22). 미준공",

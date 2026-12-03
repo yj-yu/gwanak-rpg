@@ -262,6 +262,19 @@ for road in rs:
     road['p']=[[119.4,1209.9],[123.7,1215.65],[128.5,1217.62],[133.7,1219.75],[138.3,1221.63]]
 # The 2025 panorama drives around the east/south edges of the practice field to the instrument yard.
 rs.append({'t':'service','n':None,'p':[[313.4,649.2],[311.3,655.3],[308.1,667.7],[305.0,680.4],[301.3,686.7],[301.2,693.3],[297.0,693.4],[285.7,697.0],[274.2,698.8]],'tu':0})
+# The hotel map previously covered the parked cars in front of the west entrance.
+for house in out_b:
+  if house['n']=='게스트하우스' and abs(house['c'][0]-807.5)<6:
+    house.update(p=[[797.2, -638.0], [807.7, -608.5], [824.0, -615.3], [811.9, -644.3]],c=[810.2, -626.5])
+# Social Sciences service drive. The mouth is photographed beside the 83 sign,
+# then two separate September 2025 panoramas follow the parking lane between 16 and 83.
+# Share the actual junction with the existing drive and crossing footway.
+for road in rs:
+  for index,(a,b) in enumerate(zip(road['p'], road['p'][1:])):
+    if a==[55.6,-246] and b==[40.8,-256.8]:
+      road['p'].insert(index+1,[49.3, -250.6])
+      break
+rs.append({'t': 'service', 'n': None, 'p': [[49.3, -250.6], [47.5, -248.0], [48, -245.6], [48.7, -238.1], [47.1, -225.3], [41.2, -205.3], [32.0, -176.2]], 'tu': 0, 'width': 6.2})
 out={'origin':[LON0,LAT0],'bounds':[x0,z0,x1,z1],'hm':{'n':G+1,'v':hm},'b':out_b,'r':rs,'a':ar,'poi':po,'campus':cb,
  'attr':'Map data © OpenStreetMap contributors (ODbL 1.0). Building numbers and floors: 서울대학교 캠퍼스맵(map.snu.ac.kr). Elevation: Mapzen Terrain Tiles on AWS (SRTM/NASA and others).'}
 # OSM에 아직 없는 신축 건물(tools/extra_buildings.json, 예: 303동 해동첨단공학관) 덧붙이기

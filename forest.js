@@ -54,7 +54,7 @@ function buildMask(D,hAt,BASE){if(M.ok)return M;const t0=performance.now();
       g.fillStyle=/^(wood|forest)$/.test(a.t)?"#fff":"#999";poly(a.p);
     }
     g.fillStyle="#000";for(const a of D.a)if(NOTF.test(a.t))poly(a.p);
-    if(D.daycareApron)poly(D.daycareApron);
+    for(const apron of [D.daycareApron,D.hoamGuestApron])if(apron)poly(apron);
     try{const SP=window.SportsPads;if(SP&&SP.pads)for(const p of SP.pads)if(p.P)poly(p.P);}catch(e){}
     g.lineJoin="round";g.lineCap="round";g.strokeStyle="#000";g.lineWidth=10/CS;for(const b of D.b){g.beginPath();b.p.forEach((q,i)=>i?g.lineTo(X(q[0]),Z(q[1])):g.moveTo(X(q[0]),Z(q[1])));g.closePath();g.fill();g.stroke();}
   }

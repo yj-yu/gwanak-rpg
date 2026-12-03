@@ -230,6 +230,32 @@ function build(){
     ring(CC,edge,inner,top+PAR,true,1);roof(CC,inner,top+.1,.62);
   }
 
+  // The old SK entrance in the SNU campus photograph is recessed behind a broad white
+  // canopy on round columns. Follow the north brick tower edge carrying the original 58.
+  {
+    const a=[94.5,-409.95],b=[113.35,-408.63],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const tx=(b[0]-a[0])/len,tz=(b[1]-a[1])/len,angle=Math.atan2(tz,tx);
+    const point=(u,d)=>[a[0]+tx*u+tz*d,a[1]+tz*u-tx*d];
+    const y=gh(...point(len*.51,3.4))+4.24;
+    box(CC,point(len*.5,1.70),y,len,.37,3.77,angle,1.18);
+    for(const u of [len*.20,len*.76]){
+      const p=point(u,2.91),floor=gh(...p)-.08;
+      for(let j=0;j<10;j++){
+        const vert=(t,h,uv)=>[p[0]+.28*Math.cos(t),h,p[1]+.28*Math.sin(t),
+          Math.cos(t),0,Math.sin(t),uv,h/4,1.08];
+        const l=j*2*Math.PI/10,r=(j+1)*2*Math.PI/10;
+        quad(CC,vert(l,floor,0),vert(r,floor,.07),vert(r,y,.07),vert(l,y,0));
+      }
+    }
+    for(let j=0;j<5;j++){
+      const l=point(len*(.26+.088*j),.025),r=point(len*(.348+.088*j),.025);
+      const floor=Math.min(gh(...l),gh(...r))+.055;
+      const vert=(p,y,u,v)=>[p[0],y,p[1],tz,0,-tx,u,v,.76];
+      quad(CG,vert(l,floor,.63,.10),vert(r,floor,.84,.10),vert(r,y,.84,.82),vert(l,y,.63,.82));
+      box(CP,l,floor,.078,y-floor,.11,angle,.69);
+    }
+  }
+
   // 2008년 경영대 배치도의 부채꼴. 동쪽 중정으로 굽은 두 층의 수직 창살과
   // 그 뒤로 물러난 상부의 연속창은 외벽과 지붕 양쪽에 별도 윤곽을 가진다.
   const front=(t,bulge)=>{

@@ -28,8 +28,8 @@ const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|An
 const D2R=Math.PI/180,PI=Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 
 /* ───────── 배치 (campus.json 미터 좌표: x 동쪽, z 남쪽) ─────────
-   O = 무대 광장 중심. 각 θ 는 +z(남쪽, 객석 가운데)에서 +x(동쪽) 쪽으로 잰다. θ=180° 는 북쪽(무대 뒤, 도로 쪽). */
-const O=[395.5,393],ROT=0;
+   O = 무대 광장 중심. 객석은 남동쪽을 감싸고, 큰 은색 셸은 북서쪽 진입로를 바라본다(항공사진과 북서쪽 거리뷰). */
+const O=[395.5,393],ROT=43*D2R;
 const dir=t=>[Math.sin(t+ROT),Math.cos(t+ROT)];
 const at=(t,r)=>{const d=dir(t);return [O[0]+d[0]*r,O[1]+d[1]*r];};
 const wrapA=a=>{while(a>PI)a-=2*PI;while(a<=-PI)a+=2*PI;return a;};
@@ -147,8 +147,17 @@ function build(){
   const secLen=q=>{let l=0,p=secPt(q,0,false);for(let k=1;k<=8;k++){const n=secPt(q,k/8,false);l+=Math.hypot(n[0]-p[0],n[1]-p[1],n[2]-p[2]);p=n;}return l;};
   SHL.i=[];const grid=(rows,cols,fn)=>{const v0=SHL.p.length/3;for(let a=0;a<=rows;a++)for(let c=0;c<=cols;c++){const [p,u,k]=fn(a,c);SHL.p.push(...p);SHL.u.push(...u);SHL.c.push(...k);}
     for(let a=0;a<rows;a++)for(let c=0;c<cols;c++){const i0=v0+a*(cols+1)+c,i1=i0+1,i2=i0+cols+1,i3=i2+1;SHL.i.push(i0,i2,i1,i1,i2,i3);}};
+  // From the road the silver canopy lifts into an arch. Trim the metal itself
+  // at the opening so it does not hide the recessed glass wall behind it.
+  function archStart(q){
+    const t=wrapA(polar(q.x,q.z)[1]-PI)/(.42*PI);
+    if(Math.abs(t)>=1)return 0;
+    const lip=Y0+6.45*Math.sqrt(1-t*t),height=q.yr+q.H-q.yb;
+    return 1-Math.sqrt(1-clamp((lip-q.yb)/height,0,.87));
+  }
   const SL=S.map(secLen);
-  for(const back of [false,true])grid(NS,NV,(a,c)=>{const q=S[a],v=c/NV;return [secPt(q,v,back),[q.len/6,v*SL[a]/4],K.metal];});
+  for(const back of [false,true])grid(NS,NV,(a,c)=>{const q=S[a],floor=archStart(q),v=lerp(floor,1,c/NV);return [secPt(q,v,back),[q.len/6,v*SL[a]/4],K.metal];});
+  grid(NS,1,(a,c)=>{const q=S[a];return [secPt(q,archStart(q),c===1),[q.len/6,c*.1],K.metal];});
   grid(NS,1,(a,c)=>{const q=S[a];return [secPt(q,1,c===1),[q.len/6,c*0.1],K.metal];});// 날개 끝 테두리
   for(const a of [0,NS])grid(NV,1,(v,c)=>{const q=S[a];return [secPt(q,v/NV,c===1),[c*0.1,v/NV*SL[a]/4],K.metal];});
   /* 아치 입구: 반타원 굴(가로 12m, 높이 7.4m)이 무대 뒤로 6m 들어가 셸 안으로 묻힌다 */
@@ -158,6 +167,11 @@ function build(){
     grid(NP,1,(a,c)=>{const phi=a/NP*PI;return [P(phi,r0,c*TK),[phi*A/6,c*0.12],K.metal];});}
   /* 무대 뒤 유리벽(아치 안쪽 공간) */
   {const NG=24,rg=13.2,t0=153*D2R,t1=207*D2R,h=6.2;grid(NG,1,(a,c)=>{const t=lerp(t0,t1,a/NG),p=at(t,rg);return [[p[0],c?Y0+h:Y0-0.3,p[1]],[t*rg/1.5,c?h/1.0:0],c?K.glassF:K.glass];});}
+  for(let i=0;i<=12;i++){
+    const t=(153+54*i/12)*D2R,p=at(t,13.35);
+    box(ST,p[0],Y0-.25,p[1],.085,.085,6.47,t+ROT,K.pole);
+    if(i<12){const q=at(t+2.25*D2R,13.35);box(ST,q[0],Y0+2.75,q[1],1.12,.085,.075,t+ROT,K.pole);}
+  }
   const shellGeo=toGeo(SHL);
   /* 무대 조명: 캐노피 밑 등기구(등 머리 메시) + 빛줄기, 바닥 빛 웅덩이(가산 혼합 메시 하나) */
   const BM2=Acc();const FIX=[[-24,7.4,"#ffe2a8"],[-8,7.0,"#ff7ad1"],[8,7.0,"#7ad8ff"],[24,7.4,"#ffe2a8"]];

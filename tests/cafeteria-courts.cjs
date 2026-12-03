@@ -50,7 +50,28 @@ function survey(){
   const clearance=deckY-roadY;
   move(overheadPoint,roadY);const under=game(overheadPoint);
   move(overheadPoint,deckY);const over=game(overheadPoint);
-  return {roof,sill,streetEye:ground([401.336,103.055])+3,lower,back,column,upper,court,switchback,steps,surfaces,clearance,under,over};
+  const gym=ZoneArts.meshes.gym.m,building=g.BYDONG.get("71"),start=building.p[10],end=building.p[11];
+  const span=Math.hypot(end[0]-start[0],end[1]-start[1]);
+  const normal=[(end[1]-start[1])/span,(start[0]-end[0])/span];
+  const north=d=>[start[0]+.54*(end[0]-start[0])+normal[0]*d,start[1]+.54*(end[1]-start[1])+normal[1]*d];
+  const below=north(-2.70),backGym=north(-8.10),bridgeLevel=ground(north(-.5))+.12+3.42;
+  const gymWalk=!g.buildingAt(...below)&&g.buildingAt(...backGym)===building;
+  const soffit=top(gym,below,bridgeLevel+.36);
+  const u=[-.750229,.661178],pos=[91.94981,-695.22167],out=[.661178,.750229];
+  const cursor=(along,across)=>[pos[0]+along*u[0]+across*out[0],pos[1]+along*u[1]+across*out[1]];
+  const ramp=[];
+  let previous=ground(pos)+.055;
+  for(let flight=0;flight<4;flight++){
+    const dir=flight%2?-1:1;
+    for(let k=0;k<12;k++){
+      const p=cursor(dir*4.20*((k+.5)/12-.5),flight%2?1.25:0);
+      move(p,previous);const y=game(p),draw=top(gym,p,y+.12);
+      ramp.push({delta:y-previous,error:Math.abs(y-draw),clear:!g.buildingAt(...p)});
+      previous=y;
+    }
+    const landing=cursor(dir*2.52,.62);move(landing,previous);previous=game(landing);
+  }
+  return {gymWalk,bridgeLevel,soffit,ramp,roof,sill,streetEye:ground([401.336,103.055])+3,lower,back,column,upper,court,switchback,steps,surfaces,clearance,under,over};
 }
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME||undefined,args:process.env.CHROME_ANGLE?["--use-angle="+process.env.CHROME_ANGLE]:[]});
@@ -63,6 +84,8 @@ function survey(){
     assert.ok(m.streetEye<m.roof-2.3,"the photographed west street is below the parking deck");
     assert.ok(m.lower.every(r=>r.open&&Math.abs(r.y-m.sill)<.06&&Math.abs(r.draw-r.y)<.06),"walk under the west beam to the recess");
     assert.ok(m.back&&m.column,"back wall and column stop movement at parking level");
+    assert.ok(m.gymWalk&&Math.abs(m.soffit-m.bridgeLevel-.30)<.035,"the suspended gym gallery has a walkable route under its deck and solid glass behind it");
+    assert.ok(m.ramp.every(t=>t.clear&&t.delta>.13&&t.delta<.23&&t.error<.037),"all four POSCO stair flights use the step below the player's feet");
     assert.ok(m.upper.free&&Math.abs(m.upper.y-m.roof)<.07&&m.court.every(y=>Math.abs(y-m.roof)<.07),"the same point and the rest of both courts stay playable from above");
     assert.ok(m.switchback.every(([walk,draw])=>Number.isFinite(draw)&&Math.abs(walk-draw)<.035),"both exterior stair flights carry the player's feet");
     assert.ok(m.steps.every(([walk,draw,surface])=>surface!=null&&Number.isFinite(draw)&&Math.abs(walk-draw)<.035),"the broad terrace and its narrower side treads are walkable");

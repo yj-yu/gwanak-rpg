@@ -1,15 +1,18 @@
-// node tools/review-street-views.cjs <game URL> <output directory> [comma-separated building numbers]
+// node tools/review-street-views.cjs <game URL> <output directory> [comma-separated camera keys] [--recheck]
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright");
-const cameras = require("../project/reviews/campus-realism/field-review/survey/street-cameras.json");
+const reviewDirectory = path.join(__dirname, "../project/reviews/campus-realism/field-review");
 
 async function main() {
-  const [gameUrl, outputDirectory, selection] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const recheck = args.includes("--recheck");
+  const [gameUrl, outputDirectory, selection] = args.filter(arg => arg !== "--recheck");
+  const cameras = require(path.join(reviewDirectory, recheck ? "recheck/cameras.json" : "survey/street-cameras.json"));
   if (!gameUrl || !outputDirectory) throw Error("Expected a game URL and output directory");
   const wanted = selection && new Set(selection.split(",").map(number => number.trim()));
   const views = cameras.filter(view => !wanted || wanted.has(view.d));
-  if (wanted && views.length !== wanted.size) throw Error("Unknown building number in " + selection);
+  if (wanted && views.length !== wanted.size) throw Error("Unknown camera key in " + selection);
   const url = new URL(gameUrl);
   for (const [key, value] of Object.entries({ server: "off", tut: "0", mode: "single", role: "student", sw: "0" })) {
     url.searchParams.set(key, value);
@@ -28,7 +31,8 @@ async function main() {
     await page.waitForFunction(() => window.ZoneArts?.ready && window.ZoneEng?.ready &&
       window.ZoneSouth?.ready && window.ZoneHumSoc?.ready && window.ZoneNatsci?.ready &&
       window.IBKCenter?.ready && window.SKHall?.ready && window.Forest?.ready && window.B200?.ready &&
-      window.B138?.ready && window.B300?.ready && window.SculptureStudios, null, { timeout: 160000 });
+      window.B138?.ready && window.B300?.ready &&
+      (!document.querySelector('script[data-idle*="sculpture-studios.js"]') || window.SculptureStudios), null, { timeout: 160000 });
     for (let i = 0; i < 5; i++) {
       const newGame = page.locator('#gm-title [data-a="new"]');
       if (await newGame.isVisible()) await newGame.click();
@@ -51,12 +55,13 @@ async function main() {
       g.renderer.setPixelRatio(1);
     });
     for (const view of views) {
-      const data = await page.evaluate(async ({ site, height, yaw, pitch, hfov }) => {
+      const data = await page.evaluate(async ({ site, height, yaw, pitch, hfov, at, lookHeight }) => {
         const g = window.__g, [x, z] = site, y = Roads.surfaceH(x, z) + height;
         const rad = Math.PI / 180, azimuth = yaw * rad, tilt = pitch * rad;
         const aspect = 1.6, fov = 2 * Math.atan(Math.tan(hfov * rad / 2) / aspect) / rad;
         const eye = [x, y, z], lookAt = [x + 25 * Math.cos(tilt) * Math.sin(azimuth),
           y + 25 * Math.sin(tilt), z - 25 * Math.cos(tilt) * Math.cos(azimuth)];
+        if (lookHeight != null) lookAt.splice(0, 3, at[0], Roads.surfaceH(...at) + lookHeight, at[1]);
         Object.assign(g.P, { x, z, route: [], mt: null });
         window.streetReviewCamera = { eye, lookAt, fov, aspect };
         await new Promise(resolve => setTimeout(resolve, 420));

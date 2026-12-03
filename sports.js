@@ -428,6 +428,16 @@ function tennisPad(st,p,F,o={}){const P=[],Ln=[],N=[],Gl=[];const L=F.L,W=F.W,n=
     // 코트 사이 칸막이 철망(낮게)
     if(i>0){if(mode==="B"){const z=-W/2+spB*i;netQuad(N,-L/2+0.4,F.gy(-L/2,z),z,L/2-0.4,F.gy(L/2,z),z,1.0,1.0);}else{const x=-L/2+spA*i;netQuad(N,x,F.gy(x,-W/2),-W/2+0.4,x,F.gy(x,W/2),W/2-0.4,1.0,1.0);}}}
   if(!o.noFence)fence(F,P,N,-L/2+0.25,-W/2+0.25,L/2-0.25,W/2-0.25,4.0,2.2);
+  if(p.id==="etBC"){
+    // A green windscreen runs along the road edge of the east tennis enclosure.
+    const curb=[-109.4,700.2],sides=[[-L/2,0],[L/2,0],[0,-W/2],[0,W/2]];
+    const [u,v]=sides.sort((a,b)=>Math.hypot(F.w(...a)[0]-curb[0],F.w(...a)[1]-curb[1])-Math.hypot(F.w(...b)[0]-curb[0],F.w(...b)[1]-curb[1]))[0];
+    const length=u?W:L,panels=Math.max(2,Math.floor(length/3));
+    for(let j=0;j<panels;j++){
+      const x=u||length*((j+.5)/panels-.5),z=v||length*((j+.5)/panels-.5);
+      P.push(box("#477b5c",x*.991,F.gy(x,z)+1.49,z*.991,u?.035:length/panels-.055,2.28,u?length/panels-.055:.035));
+    }
+  }
   bench(P,0,-W/2+1.0,0);if(o.light){floodlight(F,P,Gl,-L/2+0.6,0,10,0,0);floodlight(F,P,Gl,L/2-0.6,0,10,0,0);st.lit=true;}
   emit(F,st.parts,P);emit(F,st.lines,Ln);emit(F,st.nets,N);emit(F,st.glow,Gl);}
 
@@ -672,6 +682,25 @@ const DONE=new Set();
     }
     slab("#283037",0,roofY-.70,roofFront+.27,roofW*.59,.94,.24);
     for(const fraction of [-.30,.30])slab("#c8cdcc",fraction*roofW,roofY-.69,roofFront+.12,roofW*.055,.83,.06);
+    // Two suspended loudspeaker pairs flank the scoreboard. Its right-hand
+    // white panel is an analogue clock in the university facility photograph.
+    for(const side of [-1,1]){
+      const x=side*roofW*.427;
+      slab("#343a3b",x,roofY-.60,roofFront+.56,1.32,.72,.70);
+      for(const offset of [-.31,.31])slab("#1c2427",x+offset,roofY-.60,roofFront+.19,.54,.53,.07);
+    }
+    const clock=roofW*.30,clockFace=roofFront+.075;
+    for(let k=0;k<12;k++){
+      const a=k*Math.PI/6;
+      slab("#353d40",clock+.30*Math.sin(a),roofY-.69+.30*Math.cos(a),clockFace,.037,.055,.04);
+    }
+    member("#333d41",clock,roofY-.69,clockFace-.03,clock+.17,roofY-.49,clockFace-.03,.043);
+    member("#333d41",clock,roofY-.69,clockFace-.03,clock-.17,roofY-.69,clockFace-.03,.055);
+    for(const side of [-1,1]){
+      const l=roofW*.5+.23,r=length*.5-.22,railY=deckY+.78;
+      member("#899599",side*l,railY,face,side*r,railY,face,.045);
+      for(let j=0;j<=7;j++)slab("#899599",side*(l+(r-l)*j/7),railY-.32,face,.04,.64,.04);
+    }
     for(const u of [-.45,-.15,.15,.45]){
       const x=u*roofW,d=depth*.72;
       slab(steel,x,(roofY+deckY)/2,d,.30,roofY-deckY,.36);
@@ -681,12 +710,30 @@ const DONE=new Set();
       member(light,x,roofH-.21,d,x,roofY+.12,roofRear,.12);
     }
 
+    // Three paved stair strips climb the grass bank behind the stand. Break
+    // the higher flights at each surveyed ground level instead of projecting
+    // the stand's horizontal deck into the slope.
+    for(const [u,start,end] of [[length*.16,2.2,19.4],[-length*.29,12.6,20.2],[length*.43,12.0,20.0]]){
+      const count=Math.ceil((end-start)/.58),w=1.55;
+      for(let j=0;j<count;j++){
+        const d=depth+start+(j+.5)*(end-start)/count,world=platform.w(u,zAt(d));
+        if(window.Roads?.isRoad?.(...world))continue;
+        const y=visibleGround(...world)-baseY+.034;
+        slab(stone,u,y-.045,d,w,.10,(end-start)/count+.012);
+        for(const side of [-1,1])slab(edge,u+side*(w/2+.07),y+.065,d,.14,.19,(end-start)/count+.012);
+      }
+    }
     const g=merge(pieces);
     g.applyMatrix4(platform.M);g.computeBoundingBox();
     const mesh=b149.mesh;
     mesh.geometry.dispose();mesh.geometry=g;mesh.material=MAT;
     mesh.position.set(0,0,0);mesh.rotation.set(0,0,0);mesh.scale.set(1,1,1);
     mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.stadiumStand=true;mesh.updateMatrixWorld(true);
+    if(window.WoodlandTrees){
+      const verge=[[-88.3,-408.5,7.1],[-69.7,-414.8,7.7],[-96.1,-408.8,3.6]];
+      const trees=verge.filter(([x,z])=>!window.Roads?.isRoad?.(x,z)).map(([x,z,height])=>({x,z,y:visibleGround(x,z)-.06,height,width:height*.66,color:0xacbc9a}));
+      if(trees.length){const grove=WoodlandTrees.instances("pine",trees);grove.name="stadium-north-verge";mesh.add(grove);}
+    }
     b149.floorSource="서울시 건축물대장 지상 2층, 스포츠진흥원·캠퍼스맵 전경";
     b149.fl=2;b149.top=baseY+roofH;b149.ground=baseY;b149.h=roofH;b149.H=roofH;
     if(b149.labelS)b149.labelS.position.y=b149.top+3;

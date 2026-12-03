@@ -358,9 +358,9 @@ function build(){
 
   // The western road photograph shows staggered clipped shrubs on the lawn
   // between the plaza steps and the sidewalk. Reuse the existing foliage batch.
-  for(const [j,[x,z]] of [[-162,-174],[-159.7,-171.9],[-157.4,-169.8],[-155,-167.7],[-152.6,-165.7],[-149.9,-163.9]].entries()){
+  for(const [j,[x,z]] of [[-162,-174],[-159.7,-171.9],[-157.4,-169.8],[-155,-167.7],[-152.6,-165.7],[-149.9,-163.9],[-146.2,-161.7],[-144.3,-159.4],[-157.8,-174.2],[-153.4,-170.9],[-148.6,-167.3],[-170.1,-160.7],[-167.4,-158.2],[-164.8,-155.8],[-162.7,-153.6],[-159.9,-151.1]].entries()){
     if(ibkPave(x,z)||otherB(x,z)||carRoad(x,z))continue;
-    crowns.push({x,z,y:gh(x,z)+.68,height:1.37+(j%2)*.19,width:2.12,yaw:j*1.34,color:0xabbf8c});
+    crowns.push({x,z,y:gh(x,z)+.68,height:1.37+(j%2)*.19,width:2.12+(j%3)*.28,yaw:j*1.34,color:0xabbf8c});
   }
 
   /* 재질 */

@@ -11,7 +11,7 @@ const {chromium} = require("playwright");
     const page = await browser.newPage();
     await page.goto(process.argv[2], {waitUntil:"domcontentloaded"});
     await page.waitForFunction(() => window.ZoneEng?.ready && window.B300?.ready && window.B303?.ready &&
-      window.B138?.ready && window.ASSETS?.spots?.parasol && window.Sports?.ready && window.Roads?.ready && window.Landmarks?.ready, null, {timeout:160000});
+      window.B138?.ready && window.B500?.ready && window.ASSETS?.spots?.parasol && window.Sports?.ready && window.Roads?.ready && window.Landmarks?.ready, null, {timeout:160000});
     const result = await page.evaluate(() => {
       const g=__g, mesh=g.BYDONG.get("300").mesh;
       mesh.updateWorldMatrix(true,false);
@@ -55,13 +55,28 @@ const {chromium} = require("playwright");
       const terraceFurniture=ASSETS.spots.parasol.filter(([x,z])=>x>131&&x<145&&z>1193&&z<1203).length;
       const portalFurniture=ASSETS.spots.parasol.filter(([x,z])=>x>119&&x<143&&z>1210&&z<1231).length;
       const gateCollision=(u,v)=>g.buildingAt(133.7-.378*u+.926*v,1219.75+.926*u+.378*v)?.dong;
-      return {course:ZoneEng.stats.per["37"].fl,court,foot,road300,deck,treads,
+      // These single-storey annexes must exist once in both the campus map and
+      // normal player collision. The angled open court between the utility halls
+      // was previously a single solid rectangular footprint.
+      const annexes=["21-1","30-1"].map(id=>{
+        const b=g.BYDONG.get(id);
+        return [id,g.B.filter(o=>o.dong===id).length,b.fl,g.buildingAt(...b.c)?.dong];
+      });
+      const machineShop=ZoneEng.stats.per.PP2;
+      return {course:ZoneEng.stats.per["37"].fl,court,foot,road300,deck,treads,annexes,
+        serviceHalls:[machineShop.workshopBays,machineShop.roofSections,!!g.buildingAt(-56,1380)],
+        lowerRoof:ZoneEng.stats.per["311"].top-ZoneEng.stats.per["311"].lowRoof,
+        serviceYard:B500.court,
         terraceFurniture,portalFurniture,gate:{center:gateCollision(0,4)??null,jamb:gateCollision(-5.5,1),back:gateCollision(0,7.3)},
         stairs:{width:CampusWalkways.width(stair,g.D.r.indexOf(stair)),levels,stairGrades},
         errors:[ZoneEng.error,B300.error,B303.error,B138.error].filter(Boolean)};
     });
     console.log(JSON.stringify(result));
     assert.equal(result.course,5);
+    assert.deepEqual(result.annexes,[["21-1",1,1,"21-1"],["30-1",1,1,"30-1"]]);
+    assert.deepEqual(result.serviceHalls,[2,2,false]);
+    assert.ok(result.lowerRoof>4);
+    assert.equal(result.serviceYard,null);
     assert.deepEqual(result.errors,[]);
     for(const path of [result.court,result.foot,result.road300]){
       assert.equal(path.blocked,0);

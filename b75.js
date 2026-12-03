@@ -354,13 +354,27 @@ function build(){
   // survey's existing bridge. Match their coping to the upper sidewalk or deck.
   for(const direction of [-1,1]){
     const point=z=>[-191.7+.047*(z-604.5)+direction*4.02,z],n=[-direction,0,.047*direction];
-    const vergeTop=z=>{const p=point(z);return Math.min(Y1+.04,gh(p[0]+direction*3.6,p[1])+.16);};
+    const existing=z=>{const p=point(z);return Math.min(Y1+.04,gh(p[0]+direction*3.6,p[1])+.16);};
+    // The west retaining wall rises above the lower service road before the
+    // bridge. Its planted cap slopes back into the bank against the dining wing.
+    const rise=z=>direction<0?1.25*clamp((z-602)/5,0,1)*clamp((635-z)/5,0,1):0;
+    const vergeTop=z=>existing(z)+rise(z);
+    const bank=(z,d)=>{const p=point(z),x=p[0]+direction*d,t=clamp(d/2.72,0,1);
+      return [x,lerp(vergeTop(z),gh(x,z)+.05,t),z];};
     for(let z=577;z<635;z+=1){
       const a=point(z),b=point(z+1),lowA=gh(a[0]-direction*.9,a[1])-.38,lowB=gh(b[0]-direction*.9,b[1])-.38;
       const hiA=vergeTop(z),hiB=vergeTop(z+1);
       if(Math.max(hiA-lowA,hiB-lowB)<.30)continue;
       quad(S1,[a[0],lowA,a[1]],[b[0],lowB,b[1]],[b[0],hiB,b[1]],[a[0],hiA,a[1]],
-        [z/4,lowA/3],[(z+1)/4,lowB/3],[(z+1)/4,hiB/3],[z/4,hiA/3],[.82,.83,.78],n);
+        [z/4,lowA/3],[(z+1)/4,lowB/3],[(z+1)/4,hiB/3],[z/4,hiA/3],direction<0?[.81,.66,.56]:[.82,.83,.78],n);
+      if(rise(z)||rise(z+1)){
+        const top=[bank(z,.20),bank(z+1,.20),bank(z+1,2.72),bank(z,2.72)];
+        quad(PV,...top,...top.map(pvUV),[.51,.55,.42],UP);
+        surf.push((x,zz)=>{
+          if(zz<z||zz>=z+1)return null;
+          const d=(x-point(zz)[0])*direction;return d>.2&&d<2.72?bank(zz,d)[1]:null;
+        });
+      }
       const crown=(p,h,v)=>[p[0]+direction*v,h,p[1]];
       quad(S1,crown(a,hiA,-.06),crown(b,hiB,-.06),crown(b,hiB,.27),crown(a,hiA,.27),[0,0],[.26,0],[.26,.09],[0,.09],CREAM,UP);
     }
@@ -499,6 +513,18 @@ function build(){
         else W.push({s0:0.35,s1:E.L-0.35,y0:ya,y1:yb,tint:G75,rec:0.12});}
       if(big)W.push({s0:big.s0,s1:big.s1,y0:big.y0,y1:big.y1,tint:G75,rec:0.3});
       facade(E,{acc:S5,col:CREAM,ybot:()=>y0,ytop:()=>UBAND,wins:W,joints:J5,uvS:sUV5(off),glass:GL5,glassUV:gUV5(off,BTOP),sOff:off,revealCol:SOFF});
+      // Red perforated screens sit between the stone uprights above the glass
+      // meeting room on the east road. The window remains visible through the slots.
+      if(F.name==="east"){
+        const l=E.L*.43,r=E.L*.68,z=E.n,axis=E.t;
+        for(let f=0;f<4;f++){
+          const lo=BTOP+f*UPF+.53,hi=BTOP+(f+1)*UPF-.25,span=hi-lo;
+          for(let x=l+.26;x+.54<r;x+=.30){
+            const q=E.pos(x,lo,.11);
+            ibox(q[0],lo,q[2],[axis[0]*.17,0,axis[1]*.17],[axis[0]*.48,span,axis[1]*.48],[z[0]*.09,0,z[1]*.09],[.52,.31,.24]);
+          }
+        }
+      }
       // 핀: 0.75/1.5m 엇갈림, 큰 창 앞은 그 아래까지만, 유리 박스 안쪽은 박스 위에서부터
       let s=0.25,k=0;sd=751+off|0;
       while(s<E.L-0.1){let ya=y0,yb=UTOP;const q0=E.pos(s,0,0),lu=toL(q0[0],q0[2]);

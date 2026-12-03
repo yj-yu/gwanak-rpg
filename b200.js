@@ -418,6 +418,13 @@ function buildSpc(F,Tm,P,Y,lowest,apron){
   for(const dx of [-1.42,1.42])box(Tm,at(door+dx,doorGlass+.11),base+.80,.045,.50,.13,ry,1,.78);
   slab(door-2.57,door+2.57,doorGlass-.02,doorGlass+.65,base+.02,.09,1,.76);
   spcNumber(Tm,at((centerLeft+centerRight)/2,-.29),n,roofLine-1.04);
+  // East approach. Metal bicycle stands run down the south side of the
+  // brick path and turn along the road edge; leave the central entrance axis clear.
+  for(const d of [5.2,6.5,7.8,9.1,10.4,11.7,13.0,14.3,15.6,16.9]){
+    const u=lobbyLeft-2.35,p=at(u,d),y=window.Roads?.surfaceH?.(...p)??gh(...p);
+    for(const offset of [-.49,.49])box(Tm,at(u+offset,d),y+.05,.064,.78,.065,ry,1,.83);
+    box(Tm,p,y+.79,1.02,.067,.065,ry,1,.83);
+  }
   // East plaza. The brick paving reaches the roadside kerb with a grey
   // stone strip along the approach axis. Both follow the playable ground.
   for(let u=lobbyLeft-4;u<width-1;u+=1.6)for(let d=1;d<23;d+=1.6){

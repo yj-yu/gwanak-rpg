@@ -55,6 +55,8 @@ const signUV=(i,fu,fv)=>{const cell=12+(i>>3),s=i&7;const c=cell&3,w=cell>>2;con
    face(e,f,k,nb) 변별 칸, x 덧붙이기 */
 const SPEC=[
  /* ── 아랫공대 ── */
+ {id:"21-1",cl:0,fl:1,fh:3.9,m:TL.GREY,kind:0},
+ {id:"30-1",cl:0,fl:1,fh:4.4,m:TL.WHITE,kind:0},
  {id:"30",name:"공과대학",cl:0,fl:5,fh:3.6,m:TL.OR,g:TL.OR,e:TL.WHITE,el:9,cols:2,eave:0.75,par:1.1,sign:"30",x:"engineering30"},
  {id:"30-2",name:"공대간이식당",cl:0,fl:1,fh:4.4,m:TL.GREY,g:TL.STORE,e:TL.GREY,el:6,eave:0.5,par:0.8,kind:0,sign:"30-2"},
  {id:"31",cl:0,fl:5,fh:3.6,m:TL.WHITER,e:TL.WHITE,el:9,eave:0.5,par:1.0,sign:"31",x:"tower31"},
@@ -822,7 +824,7 @@ function garage331(b,S,F,Tm,P){
 function laboratory(b,S,F,Tm,P){
   const edges=facadeEdges(P);
   const front=edges.reduce((best,e)=>{
-    const score=(edge)=>edge.n[0]*S.front[0]+edge.n[1]*S.front[1];
+    const score=(edge)=>S.lab==="seismic"?Math.max(0,-edge.n[0]*.68-edge.n[1]*.73)*Math.min(1,edge.L/6):(edge.n[0]*S.front[0]+edge.n[1]*S.front[1]);
     return score(e)>score(best)?e:best;
   });
   const low=Math.min(...P.map(p=>gh(...p)))-0.45;
@@ -856,7 +858,7 @@ function laboratory(b,S,F,Tm,P){
         const hasShutter=edge===front&&i===1,doorW=Math.min(5.3,w*.80);
         const opening=hasShutter?{left:w*.5-doorW/2,right:w*.5+doorW/2,bottom:.035,
           top:lintel-floor-.08,depth:.42,frame:.083,frameDepth:.10,shutter:true}:null;
-        workshopBay(F,Tm,edge,a,end,floor,lintel,TL.BRICK,opening);
+        workshopBay(F,Tm,edge,a,end,floor,lintel,TL.BRICK,opening,.64);
         if(hasShutter)shutters++;
         trim(edge,i/n,.06,floor,.32,lintel-floor,.22,TR.W);
       }
@@ -887,6 +889,11 @@ function laboratory(b,S,F,Tm,P){
       trim(edge,.5,.09,split,edge.L,.43,.22,TR.W);
     }
     trim(front,0.46,0.55,floor+2.55,3.7,0.28,1.10,TR.W);
+    // Raised masonry base and three glazing panes sit below the projecting entry.
+    const y=gh(...along(front,.46,1.9)),landing=floor+.03;
+    trim(front,.46,.98,landing-.15,3.8,.17,2.34,TR.ROOF);
+    for(let j=0;j<4;j++)trim(front,.46,2.18+j*.33,landing-(j+1)*.15,3.8,.17,.35,TR.ROOF);
+    for(const t of [.38,.46,.54])pane(front,t,Math.max(y,landing)+.06,.91,2.22,TR.DARK);
 
     signQuad(Tm,S.si,along(front,0.48,0.14),front.n,lintel-2.8,1.75,0.95);
   }else{
@@ -1035,6 +1042,13 @@ function* observatory46(b,S,F,Tm,P){
   yield* dome(at(lo+minor+1.2,mid-.3),minor,1.29);
   b.fl=2;b.ground=low;b.top=top;b.h=11.8;b.H=top-low;
   b.floorSource="서울시 건축물대장 지상 2층·11.8m (2017년 사용승인)";if(b.labelS)b.labelS.position.y=top+5;
+  if(window.WoodlandTrees){
+    // Evergreen crowns screen the old observatory from the approach below.
+    // Leave the existing path to the deck open between the two groups.
+    const trees=[[279,537,7,3.3],[287,530,7.9,3.5],[292,531,7.2,3.1],[301,533,8.2,3.6],[307,539,7.4,3.3],[304,551,7.1,3.2],[282,550,7.6,3.2]];
+    const grove=WoodlandTrees.instances("pine",trees.map(([x,z,height,width])=>({x,z,y:gh(x,z)-.10,height,width,color:0xbac9a7})));
+    grove.name="observatory-woodland";G.scene.add(grove);
+  }
   return {fl:2,Y0:+floor.toFixed(2),roof:+roofY.toFixed(2),top:+top.toFixed(2),grades:[low,high],domes:[major,minor],
     shell:deck,approach:[edges[0].a,edges[0].c]};
 }
@@ -1300,10 +1314,17 @@ function terraced133(b,S,F,Tm,P,gmin,gmax,FH){
   for(let i=0;i<6;i++){
     const run=Math.max(0,i-2),q=trimPlan(trimPlan(P,p=>dot(p,d)-north-4.25*run),p=>dot(p,v)-west-1.35*run);
     const top=base+(i+1)*FH;
-    walls(F,q,{Y0:base,FH,BAY:4,f0:()=>i,f1:i+1,tile:()=>i?TL.WHITER:TL.STORE,kind:1,seed:0.133});
-    if(i>0)for(const edge of facadeEdges(q)){
-      // The dark sill continues round the corner underneath the ribbon glass.
-      box(Tm,along(edge,.5,.045),base+i*FH+FH*.205,edge.L,.18,.10,edge.ry,TR.DARK);
+    if(i===0)walls(F,q,{Y0:base,FH,BAY:4,f0:()=>0,f1:1,tile:()=>TL.STORE,kind:1,seed:.133});
+    else for(const edge of facadeEdges(q)){
+      const y=base+i*FH,n=Math.max(1,Math.round(edge.L/3.20)),bay=edge.L/n;
+      for(let j=0;j<n;j++){
+        workshopBay(F,Tm,edge,j*bay,(j+1)*bay,y,top,TL.WHITE,
+          {left:.045,right:bay-.045,bottom:FH*.30,top:FH*.80,depth:.16,frame:.054,metal:TR.DARK,glassTile:TL.GREYR,
+            verticals:[.51],horizontals:[]});
+        box(Tm,along(edge,j/n,.014),y,.027,FH*.30,.041,edge.ry,TR.ROOF,.82);
+        box(Tm,along(edge,j/n,.014),y+FH*.80,.027,FH*.20,.041,edge.ry,TR.ROOF,.82);
+      }
+      box(Tm,along(edge,.5,.055),y+FH*.30-.13,edge.L,.13,.13,edge.ry,TR.DARK);
     }
 
     eaveRing(Tm,q,.14,top-.23,top+.12,top,TR.W);roof(Tm,q,top+.08,TR.ROOF,.88);
@@ -1339,7 +1360,7 @@ function hallAndOffices(b,S,F,Tm,P,gmin,gmax,FH){
   for(let level=0;level<S.fl;level++){
     const q=level?offices:inner;
     walls(F,q,{Y0:base,FH,BAY:tank?4.0:4.3,f0:()=>level,f1:level+1,
-      tile:e=>level===0?TL.STORE:tank?TL.BRICKW:TL.WHITER,kind:1,seed:.42});
+      tile:e=>level===0?(tank&&e.n[0]<-.5?-1:TL.STORE):tank?TL.BRICKW:TL.WHITER,kind:1,seed:.42});
     // The metal canopy at 316 wraps the recessed ground floor. Its underside
     // reaches the glazing, including the corner seen from the street.
     const slab=base+(level+1)*FH;
@@ -1353,12 +1374,18 @@ function hallAndOffices(b,S,F,Tm,P,gmin,gmax,FH){
       box(Tm,q,bottom,tank?.42:.46,base+FH-bottom,tank?.46:.48,e.ry,TR.W,.96);}}
   const front=free.filter(e=>tank?e.n[0]<-.5:e.n[0]<-.65).sort((a,b)=>b.L-a.L)[0]||free[0];
   if(tank){
-    const door=.16,w=7.6;box(Tm,along(front,door,1.05),base+FH-.26,w,.62,2.40,front.ry,TR.W);
+    const door=clamp((751.5-front.a[1])/(front.c[1]-front.a[1]),.16,.84),w=7.6;
+    const bays=Math.max(3,Math.round(front.L/4)),bay=front.L/bays;
+    for(let i=0;i<bays;i++){
+      const center=(i+.5)/bays,atDoor=Math.abs(center-door)*front.L<2.7;
+      workshopBay(F,Tm,front,i*bay,(i+1)*bay,base,base+FH,TL.BRICK,{left:.09*bay,right:.91*bay,
+        bottom:atDoor?.05:.53,top:FH-.64,frame:.073,depth:atDoor?.90:.19,metal:TR.SILVER,glassTile:TL.GDARK,verticals:[.34,.67],horizontals:[.73]});
+    }
+    box(Tm,along(front,door,1.05),base+FH-.26,w,.62,2.40,front.ry,TR.W);
     for(const x of [-2.9,2.9]){const q=along(front,door+x/front.L,1.95);
       for(let n=0;n<8;n++)box(Tm,q,base-.1,.64,FH-.1,.26,front.ry+Math.PI*n/8,TR.W);}
-  }
-  if(tank)window.CampusInscriptions?.place(Tm,"42-lintel",along(front,.16,2.26),front.n,base+FH-.19,5.40,.43);
-  else signQuad(Tm,S.si,along(front,.79,.57),front.n,base+2*FH-.30,1.32,.36);
+    window.CampusInscriptions?.place(Tm,"42-lintel",along(front,door,2.26),front.n,base+FH-.19,5.40,.43);
+  }else signQuad(Tm,S.si,along(front,.79,.57),front.n,base+2*FH-.30,1.32,.36);
   const bottom=Math.min(...shed.map(p=>gh(...p)))-.3;
   const shedTop=tank?base+1.53*FH:top-.83;
   walls(F,shed,{Y0:bottom,FH:shedTop-bottom,BAY:tank?4.8:5.8,f0:()=>0,f1:1,
@@ -1736,6 +1763,8 @@ function* buildOne(b,S,F,Tm){
   if(S.id==="32")return construction32(b,Tm,P);
   if(S.id==="46")return yield* observatory46(b,S,F,Tm,P);
   if(S.id==="331")return garage331(b,S,F,Tm,P);
+  if((S.id==="21-1"||S.id==="30-1")&&XTRA.campusAnnex)return XTRA.campusAnnex(b,S,F,Tm,P);
+  if(S.id==="PP2"&&XTRA.serviceHalls)return XTRA.serviceHalls(b,S,F,Tm,P);
   if(S.lab)return laboratory(b,S,F,Tm,P);
   // 바닥 = 외곽선 둘레 2m 간격 지면 최저값(공통 규칙). 비탈이 크면 높은 쪽에서도 두 개 층이 보이게 층을 더함
   let gmx=-1e9,gmn=1e9;for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]),n=Math.max(1,Math.ceil(L/2));
@@ -1754,12 +1783,14 @@ function* buildOne(b,S,F,Tm){
   const Y0=gmn+0.05+(S.daylightBasement?FH:0);
   const FMIN=S.daylightBasement?-1:0;
   if(!S.fl0)S.fl0=bodyFloors;S.fl=S.fl0;
+  if(S.id==="311"&&XTRA.chemicalFront)return XTRA.chemicalFront(b,S,F,Tm,P,Y0,FH);
   if(S.id==="133")return terraced133(b,S,F,Tm,P,gmn,gmx,FH);
   if(S.id==="42"||S.id==="316")return hallAndOffices(b,S,F,Tm,P,gmn,gmx,FH);
   const YT=Y0+S.fl*FH;const kind=S.kind!=null?S.kind:1;const seed=hash(b.c[0]|0,b.c[1]|0,3);
   const PI=S.pil?offsetPoly(podium,-S.pil):null;
   if(S.id==="44-1")b.walkThrough=(x,z,pad=0)=>!pip(x,z,podium)&&polyDist(x,z,podium)>pad;
   const pick=(e,md,f,k,nb)=>{
+    if(S.id==="314"&&XTRA.engineeringStreetFaces&&e.L>55&&e.n[0]>.85&&f<2)return -1;
     if(S.id==="312"&&e.n[1]<-.90&&e.L>14)return -1;
     if(S.id==="34"&&e.L>16&&(e.n[0]>.9||Math.abs(e.n[1])>.9||(e.n[0]<-.9&&f>=S.fl-2)))return -1;
     if(S.id==="43"&&(dataSciencePanelFace(e)||(f<3&&dataScienceLobby(e))))return -1;
@@ -1884,6 +1915,7 @@ function* buildOne(b,S,F,Tm){
     }
   }
   const info={Y0,YT,P,FMIN,LG,FH,par,eav,gmn,gmx};
+  if(["31","33","36","312","314"].includes(S.id))XTRA.engineeringStreetFaces?.(b,S,F,Tm,info);
   if(S.x&&XTRA[S.x]){
     const steps=XTRA[S.x](b,S,F,Tm,info);
     if(steps)yield* steps;
@@ -2149,18 +2181,18 @@ const XTRA={
     // 4층 사무실 417호와 광장 전경의 층선을 기준으로 한 추정이다.
     const edges=facadeEdges(I.P),east=edges.find(e=>e.n[0]>.9&&e.L>16),west=edges.find(e=>e.n[0]<-.9&&e.L>16);
     const strip=(e,a,c,offset)=>({...e,a:along(e,a,offset),c:along(e,c,offset),L:(c-a)*e.L});
-    const ledge=I.YT-2*I.FH,bays=8;
+    const ledge=I.YT-2*I.FH+1.42,upperFH=(I.YT-ledge)/2,bays=8;
     // 학과 준공사진과 광장 전경에 보이는 서쪽 격자도 주차면의 두 창열과 같은 높이에 선다.
     const frameElevation=(e)=>{
       const w=e.L/bays,wall=strip(e,0,1,-.56);
       for(let row=0;row<2;row++)for(let k=0;k<bays;k++){
-        const y=ledge+row*I.FH;
-        workshopBay(F,Tm,wall,k*w,(k+1)*w,y,y+I.FH,TL.GREY,
-          {left:.16*w,right:.82*w,bottom:.29*I.FH,top:.72*I.FH,depth:.24,frame:.07,
+        const y=ledge+row*upperFH;
+        workshopBay(F,Tm,wall,k*w,(k+1)*w,y,y+upperFH,TL.GREY,
+          {left:.16*w,right:.82*w,bottom:.29*upperFH,top:.72*upperFH,depth:.24,frame:.07,
            frameDepth:.09,verticals:[.66],metal:TR.DARK,glassTile:TL.GREYR},.40);
       }
       for(let row=0;row<=2;row++){
-        box(Tm,along(e,.5,row?-.01:-.36),ledge+row*I.FH-.13,e.L,.28,row?1.58:2.30,e.ry,TR.W,.88);
+        box(Tm,along(e,.5,row?-.01:-.36),ledge+row*upperFH-.13,e.L,.28,row?1.58:2.30,e.ry,TR.W,.88);
       }
       for(let k=0;k<=bays;k++)box(Tm,along(e,k/bays,-.005),ledge,.29,I.YT-ledge,1.58,e.ry,TR.W,.88);
     };
@@ -2168,8 +2200,8 @@ const XTRA={
       frameElevation(strip(west,.23,1,0));
       const end=strip(west,0,.23,0),w=end.L;
       for(let row=0;row<2;row++){
-        const y=ledge+row*I.FH;
-        workshopBay(F,Tm,end,0,w,y,y+I.FH,TL.GREY,
+        const y=ledge+row*upperFH;
+        workshopBay(F,Tm,end,0,w,y,y+upperFH,TL.GREY,
           {left:.42*w,right:.48*w,bottom:1.45,top:2.15,depth:.18,frame:.05,
            frameDepth:.06,verticals:[],metal:TR.DARK,glassTile:TL.GDARK});
       }
@@ -2210,7 +2242,7 @@ const XTRA={
     frameElevation(main);
     // 뒤로 물러난 벽돌 기단과 북쪽의 낮은 창.
     for(let k=0;k<bays;k++){
-      const slit=k<3?{left:w*.18,right:w*.78,bottom:ledge-I.Y0-1.05,top:ledge-I.Y0-.56,
+      const slit=k<6?{left:w*.14,right:w*.83,bottom:ledge-I.Y0-1.56,top:ledge-I.Y0-.77,
         depth:.14,frame:.045,frameDepth:.06,verticals:[.5],metal:TR.DARK,glassTile:TL.GDARK}:null;
       workshopBay(F,Tm,back,k*w,(k+1)*w,I.Y0,ledge,TL.BRICK,slit,.48);
     }
@@ -2244,8 +2276,15 @@ const XTRA={
     const m=[sh.a[0]+(sh.c[0]-sh.a[0])*0.75+sh.n[0]*2.4,sh.a[1]+(sh.c[1]-sh.a[1])*0.75+sh.n[1]*2.4];const ry=Math.atan2(sh.c[1]-sh.a[1],sh.c[0]-sh.a[0]);
     const yb=Math.min(gh(m[0],m[1])-0.4,I.Y0);const nf=Math.ceil((I.YT+1.2-yb)/I.FH);fbox(F,m,yb,4.4,nf*I.FH,4.8,ry,TL.WHITE,I.FH,4.4);box(Tm,m,yb+nf*I.FH,4.8,0.35,5.2,ry,TR.W,1);I.top=yb+nf*I.FH+0.35;},
   // 45동(천문대 건물, 베이지 노출 콘크리트): 들인 입구, 두꺼운 캐노피, 계단
-  entry45(b,S,F,Tm,I){const L=I.LG,n=L.n;const m=[(L.a[0]+L.c[0])/2+n[0]*1.8,(L.a[1]+L.c[1])/2+n[1]*1.8];box(Tm,m,I.Y0+3.2,6.5,0.7,3.6,L.ry,TR.W,0.9);
-    for(let k=0;k<5;k++){const p=[m[0]+n[0]*(1.8+k*0.32),m[1]+n[1]*(1.8+k*0.32)];box(Tm,p,I.Y0-0.16*(k+1),5.5,0.16,0.34,L.ry,TR.W,0.88);}},
+  entry45(b,S,F,Tm,I){
+    const e=facadeEdges(I.P).filter(e=>e.n[1]<-.9).sort((a,b)=>b.L-a.L)[0];
+    if(!e)return;
+    const y=gh(...along(e,.54,2.7))+.69,w=5.0;
+    box(Tm,along(e,.54,.9),y+2.89,w+.61,.44,2.30,e.ry,TR.ROOF,.9);
+    for(const side of [-1,1])box(Tm,along(e,.54+side*w*.48/e.L,.20),y,.38,2.88,.75,e.ry,TR.SILVER);
+    box(Tm,along(e,.54,.06),y,w-.56,2.82,.19,e.ry,TR.TEAL,.72);
+    for(let k=0;k<5;k++)box(Tm,along(e,.54,1.94+k*.34),y-.16*(k+1),w+.05*k,.18,.36,e.ry,TR.SILVER);
+  },
   // 135동 입구의 흰 차양과 계단
   canopy135(b,S,F,Tm,I){
     // The road view shows a glazed stair slot on the short downhill brick end.
@@ -2378,7 +2417,7 @@ function cameraDistance(b){
 }
 function* build(finishes){
   gh=(window.Roads&&Roads.groundHeight)?Roads.groundHeight:G.hAt;
-  if(window.LowerEngineeringExteriors)Object.assign(XTRA,LowerEngineeringExteriors({TR,TL,facadeEdges,along,workshopBay,cladding,box,fbox,incline,signQuad,panelTilt}));
+  if(window.LowerEngineeringExteriors)Object.assign(XTRA,LowerEngineeringExteriors({TR,TL,facadeEdges,along,workshopBay,cladding,box,fbox,incline,signQuad,panelTilt,gh,roof,eaveRing,trimPlan,quad,tri,trimUV,tileUV,chemicalInstituteEntry}));
   const SW=MOBILE?512:2048,fa=yield* facadeAtlas(SW);
   const trimT=trimAtlas(MOBILE?256:1024,finishes);
   yield;

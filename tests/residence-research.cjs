@@ -64,7 +64,12 @@ function inspect() {
   const path=[272.45+.434*10,-596.07+.901*10],wall=[path[0]+.901*1.56,path[1]-.434*1.56];
   const passage=!g.buildingAt(...frontBio.at(frontBio.w*.47,-1.5))&&g.buildingAt(...rear)===bio&&g.buildingAt(...post)===bio;
   const pathWalk=!g.buildingAt(...path)&&g.buildingAt(...wall)===bio;
-  return {canopy,plaza,stairs,drive,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
+  const homes=["80","80-1","81","901","903","904","906","915","916","918","921","922","923","924","925","926","932","934","935","940","941","942","943","946"];
+  const built=new Set(ZoneSouth.built.map(b=>b.key));
+  const absent=homes.filter(key=>!built.has(key));
+  const northPath=[722.528,-128.94],insideNorth=[726.9,-128.94];
+  const path922=!g.buildingAt(...northPath)&&g.buildingAt(...insideNorth)===byKey("922");
+  return {absent,path922,canopy,plaza,stairs,drive,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
     lobbyHit,lobbyEntry:!g.buildingAt(...outside)&&g.buildingAt(...inside)===dorm,
     lg:!!lg&&laneReadable&&last&&!g.buildingAt(...last)&&network.length>2,inclines};
 }
@@ -81,6 +86,8 @@ function inspect() {
       await page.waitForFunction(()=>window.ZoneSouth?.ready&&window.Roads?.ready,null,{timeout:150000});
       const m=await page.evaluate(inspect);
       console.log(quality,JSON.stringify(m));
+      assert.deepEqual(m.absent,[],"the residence and research buildings must install their custom meshes");
+      assert.ok(m.path922,"the 922 north-wing street camera is on the walk outside a solid wall");
       assert.ok(m.canopy.every(Number.isFinite)&&Math.max(...m.canopy)-Math.min(...m.canopy)>1.0,"945's canopy curves in elevation");
       assert.ok(m.plaza.every(v=>v.error<.025&&v.clearance>-.04),"945's paved approach coincides with the walkable surface above terrain");
       assert.ok(m.stairs.every((s,i)=>s.clear&&s.error<.02&&(!i||(m.stairs[i-1].y-s.y>.13&&m.stairs[i-1].y-s.y<.21))),"950 has nine walkable stone treads");
