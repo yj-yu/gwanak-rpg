@@ -439,7 +439,7 @@ function photo(on){if(on===undefined)on=!PH.on;PH.on=on;document.body.classList.
     $("tp-lab").onclick=()=>{S.labels=!S.labels;save();$("tp-lab").textContent="이름표: "+(S.labels?"보임":"숨김");labelsLive(!S.labels);};
     $("tp-shot").onclick=shoot;$("tp-x").onclick=()=>photo(false);}
   S.labels=false;$("tp-lab").textContent="이름표: 숨김";labelsLive(true);$("c").style.filter=FILTERS[PH.f][1];el.hidden=false;tpWhere();}
-addEventListener("keydown",e=>{if(!G||(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)))return;const k=e.key.toLowerCase();
+addEventListener("keydown",e=>{if(!G)return;const result=$("tp-res");if(result&&!result.hidden&&e.key==="Escape"){result.hidden=true;e.preventDefault();return;}if(e.target&&(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.closest?.("#tp-res")))return;const k=e.key.toLowerCase();
   if((k==="p"||k==="o")&&!G.SM.on){photo();e.preventDefault();}
   else if(k==="j"&&!G.SM.on&&!PH.on){ppOpen?close():open();}
   else if(PH.on&&(e.key==="Enter"||k==="c")){shoot();e.preventDefault();}
@@ -467,12 +467,13 @@ function snapCheck(){const h=hour(),p=P(),got=[];const alt=G.hAt(p.x,p.z)+G.BASE
 function shoot(){if(!PH.on)return;const W=960,H=600;const cv=renderView({w:W,h:H,filter:FILTERS[PH.f][1]||undefined});if(!cv){G.toast("이 화면은 찍을 수 없어요");return;}
   const fl=$("tp-flash");if(fl){fl.classList.remove("go");void fl.offsetWidth;fl.classList.add("go");}snd("shutter");
   const place=placeName();if(PH.frame)frameCard(cv.getContext("2d"),W,H,place,`${G.dateOf(G.dayIdx())} ${F(G.t)}, ${SEASONS[seasonNow()].split(", ")[0]}, 관악캠퍼스`);
-  const url=jpg(cv,0.85);const got=snapCheck();dprog("photo",1);if(got.length){dprog("snap",got.length);tp(25*got.length,"사진 미션");snd("badge");}
+  const url=jpg(cv,0.85);if(!url){G.toast("사진 파일을 만들지 못했어요");return;}const got=snapCheck();dprog("photo",1);if(got.length){dprog("snap",got.length);tp(25*got.length,"사진 미션");snd("badge");}
   addAlbum(url,place);save();
   let el=$("tp-res");if(!el){el=document.createElement("div");el.id="tp-res";el.className="panel";document.body.appendChild(el);}
   el.innerHTML=`<img src="${url}" alt="찍은 사진: ${E(place)}"><div class="tp-rmsg">${got.length?got.map(m=>`<b>📸 사진 미션 성공: ${E(m.name)}</b>`).join("<br>"):`<span class="note">사진첩에 담았어요. 사진 미션 ${Object.keys(S.snap).length}/${SNAPS.length}</span>`}</div>
    <div class="acts"><a class="btn" id="tp-dl" download="gwanak-${Date.now()}.jpg" href="${url}">내려받기</a>${navigator.share?`<button type="button" id="tp-sh">공유</button>`:""}<button type="button" id="tp-ok" class="pri">계속 찍기</button></div>`;
   el.hidden=false;$("tp-ok").onclick=()=>{el.hidden=true;};
+  window.EtaversePhoto?.mount(el,cv,"snu",place);
   const sh=$("tp-sh");if(sh)sh.onclick=async()=>{try{const blob=await (await fetch(url)).blob();const file=new File([blob],"gwanak.jpg",{type:"image/jpeg"});if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],title:"관악 여행",text:place});else await navigator.share({title:"관악 여행",text:place});}catch(e){}};}
 function addAlbum(url,cap){if(!url)return;// 저장 공간을 아끼려고 사진첩에는 작게 줄여 담는다
   const img=new Image();img.onload=()=>{const c=document.createElement("canvas");c.width=360;c.height=Math.round(360*img.height/img.width);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
