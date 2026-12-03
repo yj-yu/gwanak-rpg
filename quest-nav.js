@@ -495,8 +495,8 @@ function renderTracker(force){if(!T||!G)return;const L=refresh();const cur=curre
   const rec=recommend();const others=rec.filter(r=>!cur||r.item.id!==cur.id).slice(0,cur?2:3);
   const key=(driving()?"drive:":"walk:")+(cur?cur.id+"|"+cur.title:"-")+"#"+others.map(r=>r.item.id+r.item.title+r.why).join("|")+"#"+(auto?auto.id+auto.leg:"")+"#"+L.length+(canTp()?"T":"");
   if(force||key!==rowsKey){rowsKey=key;const body=T.querySelector(".qbody");
-    const row=(it,on,why)=>`<div class="qr${on?" on":""}" data-id="${esc(it.id)}" style="--qc:${it.col}" title="${on?"다시 누르면 추적 해제":"눌러서 추적"}"><span class="ic">${esc(it.icon)}</span><div class="tx"><div class="t">${why?`<span class="qtag">${esc(why)}</span>`:""}${esc(it.title)}</div>${it.sub?`<div class="s">${esc(it.sub)}</div>`:""}<div class="m"></div></div>${canTp()?`<button type="button" class="tp" title="총장 순간이동">✨</button>`:""}<button type="button" class="go${auto&&auto.id===it.id?" on":""}" title="${driving()?roadDirections:auto&&auto.id===it.id?"자동 이동 멈춤":"여기로 자동 이동"}">${auto&&auto.id===it.id?"■":"▶"}</button></div>`;
-    let h="";if(cur)h+=row(cur,true,"");else if(S.manualOff&&L.length)h+=`<div class="qempty">길 안내 꺼짐</div>`;else if(!L.length)h+=`<div class="qempty">지금은 목표가 없어요. 사람들에게 말을 걸거나 지도(M)에서 가고 싶은 곳을 골라 보세요.</div>`;
+    const row=(it,on,why)=>`<div class="qr${on?" on":""}" data-id="${esc(it.id)}" style="--qc:${it.col}" title="${on?L("다시 누르면 추적 해제","Click again to stop tracking"):L("눌러서 추적","Click to track")}"><span class="ic">${esc(it.icon)}</span><div class="tx"><div class="t">${why?`<span class="qtag">${esc(why)}</span>`:""}${esc(it.title)}</div>${it.sub?`<div class="s">${esc(it.sub)}</div>`:""}<div class="m"></div></div>${canTp()?`<button type="button" class="tp" title="총장 순간이동">✨</button>`:""}<button type="button" class="go${auto&&auto.id===it.id?" on":""}" title="${driving()?roadDirections:auto&&auto.id===it.id?"자동 이동 멈춤":"여기로 자동 이동"}">${auto&&auto.id===it.id?"■":"▶"}</button></div>`;
+    let h="";if(cur)h+=row(cur,true,"");else if(S.manualOff&&L.length)h+=`<div class="qempty">${L("길 안내 꺼짐","Navigation off")}</div>`;else if(!L.length)h+=`<div class="qempty">지금은 목표가 없어요. 사람들에게 말을 걸거나 지도(M)에서 가고 싶은 곳을 골라 보세요.</div>`;
     if(others.length)h+=`<div class="qsec">${cur?"다음 후보":"추천 목표, 눌러서 추적"}</div><div class="qrec">${others.map(r=>row(r.item,false,r.why)).join("")}</div>`;
     body.innerHTML=h;}
   // 거리, 시간 줄은 매번
@@ -581,14 +581,14 @@ function bigMapDraw(c,s,me,w,h){if($("ui-map")?.classList.contains("hiking"))ret
 // 게임 메뉴(Tab→퀘스트) 줄마다 '추적' 단추를 붙인다(menus.js는 고치지 않음)
 function syncMenuTracking(){
   for(const b of document.querySelectorAll("button[data-qn-track]")){
-    const on=b.dataset.qnTrack===trackedId,txt=on?"추적 해제":"📍 추적";
+    const on=b.dataset.qnTrack===trackedId,txt=on?L("추적 해제","Stop tracking"):L("📍 추적","📍 Track");
     if(b.textContent!==txt)b.textContent=txt;
-    b.setAttribute("aria-pressed",String(on));b.title=on?"길 안내 끄기":"이 목표를 추적하고 길을 표시";
+    b.setAttribute("aria-pressed",String(on));b.title=on?L("길 안내 끄기","Turn off navigation"):L("이 목표를 추적하고 길을 표시","Track and show route");
   }
 }
 function decorateMenu(){const rows=document.querySelectorAll(".gm-q:not(.done):not([data-qn])");if(!rows.length)return;refresh();
   for(const el of rows){el.dataset.qn="1";const t=(el.querySelector(".t")||{}).textContent||"";const it=items.find(i=>i.match&&i.match.some(m=>m===t))||items.find(i=>i.title===t);if(!it)continue;
-    const b=document.createElement("button");b.type="button";b.className="go qn-go";b.dataset.qnTrack=it.id;b.textContent=trackedId===it.id?"추적 해제":"📍 추적";b.title="이 목표를 추적하고 길을 표시";b.setAttribute("aria-pressed",String(trackedId===it.id));b.style.marginLeft="4px";
+    const b=document.createElement("button");b.type="button";b.className="go qn-go";b.dataset.qnTrack=it.id;b.textContent=trackedId===it.id?L("추적 해제","Stop tracking"):L("📍 추적","📍 Track");b.title=trackedId===it.id?L("길 안내 끄기","Turn off navigation"):L("이 목표를 추적하고 길을 표시","Track and show route");b.setAttribute("aria-pressed",String(trackedId===it.id));b.style.marginLeft="4px";
     b.onclick=e=>{e.stopPropagation();toggleTrack(it.id);};el.appendChild(b);
     const a=document.createElement("button");a.type="button";a.className="go qn-go";a.textContent="▶";a.title="자동 이동";a.style.marginLeft="4px";
     a.onclick=e=>{e.stopPropagation();try{window.GameMenu&&GameMenu.close&&GameMenu.close();}catch(_){}autoTo(it.id);};el.appendChild(a);}}
