@@ -180,6 +180,15 @@ API.prepareCourts=D=>{
     if(garage){
       const c=Math.cos(garage.ang),s=Math.sin(garage.ang);
       patch.deck=garage;
+      const [a,b]=pads[0].P,len=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/len,uz=(b[1]-a[1])/len;
+      // The court meets the road at its upper edge. The west garage entrance
+      // opens onto a lower drive, two metres below the road-facing storey.
+      patch.garageGrade=(x,z,y,roof)=>{
+        const dx=x-a[0],dz=z-a[1],u=dx*ux+dz*uz,d=dx*uz-dz*ux;
+        const w=Math.max(0,Math.min(1,(u+5)/4,(28-u)/6,(19-d)/6,(d+12)/4));
+        const floor=roof-6.64+.009*(u-11)+.005*d-.79*Math.max(0,Math.min(1,(1-d)/3));
+        return y+(floor-y)*w*w*(3-2*w);
+      };
       patch.deckEdge=(x,z)=>Math.max(Math.abs((x-garage.cx)*c+(z-garage.cz)*s)-garage.L/2,
         Math.abs((z-garage.cz)*c-(x-garage.cx)*s)-garage.W/2);
     }
@@ -264,6 +273,7 @@ function gradeTerrain(D,pad,sub,margin,blend,levelAt,sparse=false){
         const target=drops?level-pad.drop*drops[k]:level;
         let y=w?target+(raw(x,z)-target)*w:target;
         if(pad.deck&&pad.deckEdge(x,z)<buffer)y=Math.min(y,level-.09);
+        if(pad.garageGrade)y=pad.garageGrade(x,z,y,level);
         pos.setY(k,y);
       }
       pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();

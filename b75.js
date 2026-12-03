@@ -44,7 +44,7 @@ function stoneTex(){const [c,g]=cv(256,256);sd=7501;
 function brickTex(){const [c,g]=cv(256,256);sd=7575;g.fillStyle="#cbbfae";g.fillRect(0,0,256,256);
   const rh=256/24,bw=32;
   for(let r=0;r<24;r++){const off=(r%2)*bw/2;for(let q=-1;q<9;q++){const x=q*bw+off,y=r*rh;const k=rnd(),dk=k<0.12?0.78:k<0.2?1.1:0.9+rnd()*0.16;
-      g.fillStyle=`rgb(${clamp(186*dk,0,255)|0},${clamp(98*dk*(0.95+rnd()*0.1),0,255)|0},${clamp(70*dk,0,255)|0})`;g.fillRect(x+1.2,y+1.2,bw-2.4,rh-2.2);
+      g.fillStyle=`rgb(${clamp(177*dk,0,255)|0},${clamp(127*dk*(0.95+rnd()*0.1),0,255)|0},${clamp(106*dk,0,255)|0})`;g.fillRect(x+.76,y+.76,bw-1.52,rh-1.6);
       g.fillStyle=`rgba(60,25,15,${0.08*rnd()})`;g.fillRect(x+1.2,y+rh-3,bw-2.4,1.5);}}
   for(let i=0;i<2500;i++){g.fillStyle=`rgba(${rnd()<0.5?"40,20,10":"255,230,210"},${rnd()*0.07})`;g.fillRect(rnd()*256,rnd()*256,1,1);}
   return tx(c);}
@@ -172,8 +172,8 @@ function build(){
   const other=(x,z,own)=>{const o=G.buildingAt&&G.buildingAt(x,z,0);return o&&!own.includes(o);};
   const OWN=[b1,b5];
   // 색
-  const BEIGE=[0.88,0.85,0.79],BEIGE_J=[0.6,0.58,0.54],CREAM=[0.96,0.92,0.83],CREAM_J=[0.74,0.7,0.62],FIN=[0.95,0.91,0.82],ROOF=[0.6,0.6,0.59],
-    WHITE=[0.96,0.96,0.94],STEEL=[0.27,0.29,0.31],SOFF=[0.84,0.81,0.75],BR=[1,1,1],G751=[0.24,0.84,0.65],G75=[0.86,0.94,1],DOOR=[0.32,0.38,0.38],KIT=[0.72,0.73,0.74];
+  const BEIGE=[.95,.94,.90],BEIGE_J=[0.6,0.58,0.54],CREAM=[0.96,0.92,0.83],CREAM_J=[0.74,0.7,0.62],FIN=[0.95,0.91,0.82],ROOF=[0.6,0.6,0.59],
+    WHITE=[0.96,0.96,0.94],STEEL=[0.27,0.29,0.31],SOFF=[0.84,0.81,0.75],BR=[1,1,1],G751=[.24,.57,.48],G75=[0.86,0.94,1],DOOR=[0.32,0.38,0.38],KIT=[0.72,0.73,0.74];
   const S1=Acc(),GL1=Acc(),S5=Acc(),GL5=Acc(),BK5=Acc(),PV=Acc(),SG=Acc();
   const deckTrees=[];
   const surf=[];// 걷는 면 [판별(x,z)→높이|null]
@@ -216,6 +216,20 @@ function build(){
         const zw=EA[1]+(sEnt-11.5)*F1.t[1],sw=sz(zw);if(sw>0.5&&sw<E.L-2)wins.push({s0:sw,s1:sw+1.4,y0:Y1+16.6,y1:Y1+17.9,tint:[0.4,0.45,0.46],rec:0.2,uv:"fit"});
         // 남쪽 낮은 덩어리 쪽으로 커튼월이 닿지 않는 곳(북쪽 끝)에는 펀칭 창 몇 개
         for(let f=0;f<4;f++){const y=Y1+f*FH1+1.0;for(let s=0.9;s+1.6<Math.min(s0,E.L)-0.7;s+=3.2)wins.push({s0:s,s1:s+1.6,y0:y,y1:y+1.6,uv:"fit",tint:G751});}
+      }else if(!cut&&east&&!isB){
+        // The low dining wing has two continuous, shallow ribbons in the official elevation.
+        for(const f of [1,2])wins.push({s0:.7,s1:E.L-.7,y0:Y1+f*FH1+.88,y1:Y1+f*FH1+1.98,frame:true,mull:1.45,tint:G751,rec:.24});
+      }else if(!cut&&isB&&(E.n[1]<-.89||E.n[0]<-.94)){
+        const west=E.n[0]<-.94,corner=west?E.L:Math.min(E.L,11.5);
+        const middle=E.pos(corner/2,0,.15),service=gh(middle[0],middle[2])+.12;
+        if(service<Y1-.46)wins.push({s0:.12,s1:corner,y0:service,y1:Y1-.07,tint:G751,screen:true,rec:.19});
+        for(let f=0;f<5;f++){
+          const y=Y1+f*FH1;
+          wins.push({s0:.12,s1:corner,y0:y+.08,y1:y+FH1-.12,tint:G751,screen:true,rec:.19});
+          if(!west){
+            for(let u=corner+4.8;u+1.6<E.L;u+=8.8)wins.push({s0:u,s1:u+(f===0?1.75:1.12),y0:y+.94,y1:y+(f===0?3.15:2.45),rec:.24,uv:"fit",tint:DOOR});
+          }
+        }
       }else if(!cut){// 펀칭 창(층마다), 5층은 전망 띠창
         const bay=3.4,ww=2.0,n=Math.floor((E.L-1.4)/bay);const st=(E.L-n*bay)/2;
         for(let f=0;f<floors;f++){const y=Y1+f*FH1+1.0;
@@ -228,6 +242,15 @@ function build(){
     }
     roofPoly(S1,poly,top-0.8,ROOF,4.8);}
   mass1(PA,HA,false);mass1(PB,HB,true);
+  // A narrow maintenance walk follows the west glass corner down the wooded slope.
+  const westAccess=frame([-252.5,579.1],[-241.4,594.2],[1,-1]);
+  for(let u=0;u<westAccess.L;u+=.74){
+    const end=Math.min(westAccess.L,u+.74);
+    const v=(s,d)=>{const p=westAccess.pos(s,0,d);p[1]=gh(p[0],p[2])+.067;return p;};
+    const a=v(u,-1.28),b=v(end,-1.28),c=v(end,1.28),d=v(u,1.28);
+    quad(PV,a,b,c,d,[0,u/4],[0,end/4],[.64,end/4],[.64,u/4],[.77,.78,.72],UP);
+  }
+
   // 옥상 설비(75-1): 계단실, 실외기
   function boxW(A,cx,cz,hx,hz,y0,y1,col,ang){const c=Math.cos(ang||0),s=Math.sin(ang||0);const P=(u,v,y)=>[cx+u*c-v*s,y,cz+u*s+v*c];
     const fc=[[[hx,-hz],[hx,hz],[1,0]],[[hx,hz],[-hx,hz],[0,1]],[[-hx,hz],[-hx,-hz],[-1,0]],[[-hx,-hz],[hx,-hz],[0,-1]]];
@@ -267,7 +290,7 @@ function build(){
         const A=isS?P(d,0,a):P(a,0,d),C=isS?P(d,0,c):P(c,0,d);
         quad(PV,[A[0],Y1-0.28,A[2]],[C[0],Y1-0.28,C[2]],[C[0],Y1,C[2]],[A[0],Y1,A[2]],[0,0],[1,0],[1,0.07],[0,0.07],EDGE,n);
         const di=isS?null:d-0.45;const A2=isS?P(d+(n===E.Tn?-0.45:0.45),0,a):P(a,0,di),C2=isS?P(d+(n===E.Tn?-0.45:0.45),0,c):P(c,0,di);
-        quad(PV,[A2[0],gh(A2[0],A2[2])-0.3,A2[2]],[C2[0],gh(C2[0],C2[2])-0.3,C2[2]],[C2[0],Y1-0.28,C2[2]],[A2[0],Y1-0.28,A2[2]],[0,0],[1,0],[1,0.1],[0,0.1],SKIRT,n);
+        quad(S1,[A2[0],gh(A2[0],A2[2])-0.3,A2[2]],[C2[0],gh(C2[0],C2[2])-0.3,C2[2]],[C2[0],Y1-0.28,C2[2]],[A2[0],Y1-0.28,A2[2]],[0,0],[.32,0],[.32,.58],[0,.58],[.64,.63,.61],n);
         // 밑면(슬래브 내민 부분)
         quad(PV,[A[0],Y1-0.28,A[2]],[C[0],Y1-0.28,C[2]],[C2[0],Y1-0.28,C2[2]],[A2[0],Y1-0.28,A2[2]],[0,0],[1,0],[1,1],[0,1],SKIRT,DN);}};
     edge(DS0,DS1,DW,E.N,false);
@@ -275,7 +298,7 @@ function build(){
     const sideS=(s,nn,inward)=>{const m=Math.ceil((DW+0.3)/1.3);for(let i=0;i<m;i++){const d0=lerp(-0.3,DW,i/m),d1=lerp(-0.3,DW,(i+1)/m);const A=P(s,0,d0),C=P(s,0,d1);
         quad(PV,[A[0],Y1-0.28,A[2]],[C[0],Y1-0.28,C[2]],[C[0],Y1,C[2]],[A[0],Y1,A[2]],[0,0],[1,0],[1,0.07],[0,0.07],EDGE,nn);
         const A2=P(s+inward*0.45,0,d0),C2=P(s+inward*0.45,0,Math.min(d1,DW-0.45));
-        quad(PV,[A2[0],gh(A2[0],A2[2])-0.3,A2[2]],[C2[0],gh(C2[0],C2[2])-0.3,C2[2]],[C2[0],Y1-0.28,C2[2]],[A2[0],Y1-0.28,A2[2]],[0,0],[1,0],[1,0.1],[0,0.1],SKIRT,nn);
+        quad(S1,[A2[0],gh(A2[0],A2[2])-0.3,A2[2]],[C2[0],gh(C2[0],C2[2])-0.3,C2[2]],[C2[0],Y1-0.28,C2[2]],[A2[0],Y1-0.28,A2[2]],[0,0],[1,0],[1,0.1],[0,0.1],SKIRT,nn);
         quad(PV,[A[0],Y1-0.28,A[2]],[C[0],Y1-0.28,C[2]],[C2[0],Y1-0.28,C2[2]],[A2[0],Y1-0.28,A2[2]],[0,0],[1,0],[1,1],[0,1],SKIRT,DN);}};
     sideS(DS1,E.Tn,-1);
     // 받침 기둥(어두운 밑 안쪽)
@@ -327,6 +350,22 @@ function build(){
       return null;});
   }
 
+  // Limestone retaining walls alongside the lower service road run beneath the
+  // survey's existing bridge. Match their coping to the upper sidewalk or deck.
+  for(const direction of [-1,1]){
+    const point=z=>[-191.7+.047*(z-604.5)+direction*4.02,z],n=[-direction,0,.047*direction];
+    const vergeTop=z=>{const p=point(z);return Math.min(Y1+.04,gh(p[0]+direction*3.6,p[1])+.16);};
+    for(let z=577;z<635;z+=1){
+      const a=point(z),b=point(z+1),lowA=gh(a[0]-direction*.9,a[1])-.38,lowB=gh(b[0]-direction*.9,b[1])-.38;
+      const hiA=vergeTop(z),hiB=vergeTop(z+1);
+      if(Math.max(hiA-lowA,hiB-lowB)<.30)continue;
+      quad(S1,[a[0],lowA,a[1]],[b[0],lowB,b[1]],[b[0],hiB,b[1]],[a[0],hiA,a[1]],
+        [z/4,lowA/3],[(z+1)/4,lowB/3],[(z+1)/4,hiB/3],[z/4,hiA/3],[.82,.83,.78],n);
+      const crown=(p,h,v)=>[p[0]+direction*v,h,p[1]];
+      quad(S1,crown(a,hiA,-.06),crown(b,hiB,-.06),crown(b,hiB,.27),crown(a,hiA,.27),[0,0],[.26,0],[.26,.09],[0,.09],CREAM,UP);
+    }
+  }
+
   /* ================= 75동 융합관 ================= */
   const trimEnd751=INST.length;
   const p5=clean(b5.p);
@@ -346,8 +385,12 @@ function build(){
     const wf=lp.filter(q=>q[0]>uN1+1&&q[1]<6);if(wf.length)vW=wf.reduce((s,q)=>s+q[1],0)/wf.length;}
   const NU=[eu[0],0,eu[1]],NV=[ev[0],0,ev[1]],neg=n=>[-n[0],-n[1],-n[2]];
   // 바닥 높이: 앞 테라스 자리 지면 최고 + 0.12
-  let g5=-1e9;for(let u=0;u<=L5-2;u+=2)for(let v=-10;v<=0;v+=2)g5=Math.max(g5,gL(u,v));
-  const Y0=g5+0.12;
+  // The low western forecourt meets the brick wing. Do not lift the entire
+  // terrace to the isolated high bank at its far eastern edge.
+  const courtGround=[];
+  for(let u=2;u<L5-2;u+=2)for(let v=-9;v<=-1;v+=2) courtGround.push(gL(u,v));
+  courtGround.sort((a,b)=>a-b);
+  const Y0=Math.min(courtGround.at(-1)+.12,courtGround[Math.floor(courtGround.length*.25)]+1.14,gh(-180.3,604.2)+.46);
   const FB=4.2,BTOP=Y0+2*FB,BPAR=BTOP+1.0;// 벽돌 기단 2개 층, 파라펫
   const UPF=3.75,UTOP=BTOP+4*UPF,UBAND=UTOP+0.8;// 위 4개 층(3~6층), 꼭대기 띠
   const GB={u0:0,u1:uN0,v1:8.0,yA:Y0+FB,yS:Y0+FB+1.2,yG:Y0+12.8,yT:Y0+14.0};// 유리 박스
@@ -377,12 +420,33 @@ function build(){
     // '75': 바깥(서쪽, 길)에서 볼 때 오른쪽 위 = 남쪽 끝(+s) 쪽 위
     const w=2.2,h=w*128/(512*.4),s1=E.L-0.9,y0=BPAR-0.35-h;quad(SG,E.pos(s1-w,y0,0.03),E.pos(s1,y0,0.03),E.pos(s1,y0+h,0.03),E.pos(s1-w,y0+h,0.03),[0.55,0.5],[0.95,0.5],[0.95,1],[0.55,1],[1,1,1],E.N);}
   {const E=ef([L5,vSplit],[L5,D5],NU);facade(E,{acc:BK5,col:BR,ybot:yb5(E),ytop:()=>BPAR,wins:[{s0:2,s1:E.L-1.6,y0:Y0+FB+0.9,y1:Y0+FB+2.9,tint:G75,frame:true,mull:1.25}],uvS:bUV(0),glass:GL5,glassUV:gUV5(0,Y0+FB+0.9)});}
-  // 남쪽 면(개울 쪽): 1, 2층 긴 띠창
-  {const E=ef([L5,D5],[0,D5],NV);const W=[];for(let f=0;f<2;f++){const y=Y0+f*FB+1.0;if(gL(E.L*0.5,D5+0.5)<y-0.4)W.push({s0:2.2,s1:E.L*0.47,y0:y,y1:y+2.0,tint:G75,frame:true,mull:1.25},{s0:E.L*0.53,s1:E.L-2.2,y0:y,y1:y+2.0,tint:G75,frame:true,mull:1.25});}
-    facade(E,{acc:BK5,col:BR,ybot:yb5(E),ytop:()=>BPAR,wins:W,uvS:bUV(0),glass:GL5,glassUV:gUV5(0)});}
-  // 동쪽 면: 좁은 세로창 짝
-  {const E=ef([0,D5],[0,5],neg(NU));const W=[];for(let f=0;f<2;f++)for(let s=3;s<E.L-2.5;s+=4.2){const y=Y0+f*FB+0.9;const q=E.pos(s,0,0);if(gh(q[0],q[2])>y-0.3)continue;W.push({s0:s,s1:s+0.75,y0:y,y1:y+2.4,uv:"fit",tint:G75,frame:true},{s0:s+1.25,s1:s+2.0,y0:y,y1:y+2.4,uv:"fit",tint:G75,frame:true});}
-    facade(E,{acc:BK5,col:BR,ybot:yb5(E),ytop:()=>BPAR,wins:W,uvS:bUV(0),glass:GL5});}
+  // The south brick plinth has low white-framed windows in two bands.
+  {const E=ef([L5,D5],[0,D5],NV),wins=[];
+    for(let f=0;f<2;f++){
+      const y=Y0+f*FB+(f?1.52:.87);
+      for(const [s0,s1] of [[1.8,.49*E.L],[.55*E.L,E.L-1.5]])
+        wins.push({s0,s1,y0:y,y1:y+1.40,tint:G75,frame:true,mull:1.38,rec:.32});
+    }
+    facade(E,{acc:BK5,col:BR,ybot:yb5(E),ytop:()=>BPAR,wins,uvS:bUV(0),glass:GL5,glassUV:gUV5(0)});
+    for(const u of [8.3,19.5,24.6]){
+      const p=E.pos(u,0,1.3),y=gh(p[0],p[2]);
+      ibox(p[0],y-.06,p[2],[.13,0,0],[0,1.8,0],[0,0,.13],[.36,.30,.24]);
+      deckTrees.push({x:p[0],y:y+1.65,z:p[2],height:2.1,width:2.46,yaw:u});
+    }
+  }
+  // The east road looks into a tall glazed bay inside a pale stone frame.
+  {const E=ef([0,D5],[0,5],neg(NU)),wins=[],lo=.50*E.L,hi=.83*E.L;
+    wins.push({s0:lo,s1:hi,y0:Y0+.45,y1:BPAR-.62,tint:[.47,.64,.65],frame:true,frameCol:CREAM,mull:1.43,rec:.50,screen:true});
+    for(let j=0;j<5;j++){
+      const u=1.05+j*3.48;
+      for(const f of [0,1])wins.push({s0:u,s1:u+1.78,y0:Y0+f*FB+.40,y1:Y0+(f+1)*FB-.25,tint:G75,frame:true,rec:.25});
+    }
+    facade(E,{acc:S5,col:CREAM,ybot:yb5(E),ytop:()=>BPAR,wins,joints:J5,uvS:sUV5(0),glass:GL5,glassUV:gUV5(0)});
+    for(let j=0;j<3;j++)for(let k=0;k<5;k++){
+      const q=E.pos(.88*E.L+j*1.65,Y0+FB+1.0+k*.24,.12);
+      ibox(q[0],q[1],q[2],[E.t[0]*1.18,0,E.t[1]*1.18],[0,.09,0],[E.n[0]*.19,0,E.n[1]*.19],STEEL);
+    }
+  }
   // 기단 두겁(크림), 안쪽 파라펫, 지붕
   const baseRoof=[[0,GB.v1],[uN0,GB.v1],[uN0,vN],[uN1,vN],[uN1,vW],[L5,vW],[L5,D5],[0,D5]];
   {const RW=baseRoof.map(q=>W2(q[0],q[1]));roofPoly(S5,RW,BTOP,ROOF,4);
@@ -465,7 +529,7 @@ function build(){
     for(let i=0;i<5;i++){const q=W2(fu0+3+i*1.5,fv1-4);boxW(S5,q[0],q[1],0.55,0.5,UTOP-0.6,UTOP+0.3,KIT,ang);}}
 
   /* 4. 앞 테라스(입구 높이) + 넓은 계단 광장 + 가운데 화단 + 생울타리 */
-  const TV=-10.0,TU0=0,TU1=Math.min(L5-1.5,31.5);
+  const TV=-8.5,TU0=0,TU1=Math.min(L5-5.5,26.5);
   const frontV=u=>u<uN0?5:u<uN1?vN:vW;// 테라스가 닿는 건물 앞(필로티 안은 입구 벽까지)
   const okCell=(u,v)=>{const w=W2(u,v);return !roadAt(w[0],w[1])&&!other(w[0],w[1],OWN);};
   const run5=0.4,rise5=0.15;
@@ -480,10 +544,25 @@ function build(){
         const a=P5(u,yT,v),bq=P5(u2,yT,v),c=P5(u2,yT,v2),e=P5(u,yT,v2);quad(PV,a,bq,c,e,pvUV(a),pvUV(bq),pvUV(c),pvUV(e),PVC,UP);okT.push([u,v,u2,v2]);}}}
   // 테라스 가장자리 옹벽(지면이 낮은 곳): 동, 서, 앞(계단 아닌 곳)
   const RET=[0.8,0.78,0.74];
-  const wallL=(pa,pb,n,top)=>{const m=Math.max(1,Math.ceil(Math.hypot(pb[0]-pa[0],pb[2]-pa[2])/1.5));for(let i=0;i<m;i++){const a=[lerp(pa[0],pb[0],i/m),0,lerp(pa[2],pb[2],i/m)],c=[lerp(pa[0],pb[0],(i+1)/m),0,lerp(pa[2],pb[2],(i+1)/m)];
-      const ga=gh(a[0],a[2])-0.4,gc=gh(c[0],c[2])-0.4;if(ga>top-0.02&&gc>top-0.02)continue;quad(PV,[a[0],ga,a[2]],[c[0],gc,c[2]],[c[0],top,c[2]],[a[0],top,a[2]],[0,0],[0.4,0],[0.4,0.1],[0,0.1],RET,n);}};
-  wallL(P5(TU1,0,tv),P5(TU1,0,frontV(TU1-0.1)),NU,Y0);wallL(P5(TU0,0,tv),P5(TU0,0,5),neg(NU),Y0);
+  const wallL=(pa,pb,n,top)=>{
+    const len=Math.hypot(pb[0]-pa[0],pb[2]-pa[2]),m=Math.max(1,Math.ceil(len/1.5));
+    for(let i=0;i<m;i++){
+      const a=[lerp(pa[0],pb[0],i/m),0,lerp(pa[2],pb[2],i/m)],c=[lerp(pa[0],pb[0],(i+1)/m),0,lerp(pa[2],pb[2],(i+1)/m)];
+      const ga=gh(a[0],a[2])-.28,gc=gh(c[0],c[2])-.28;
+      if(ga>top-.02&&gc>top-.02)continue;
+      const u=i*len/m/1.8,v=(i+1)*len/m/1.8;
+      quad(BK5,[a[0],ga,a[2]],[c[0],gc,c[2]],[c[0],top,c[2]],[a[0],top,a[2]],[u,ga/1.8],[v,gc/1.8],[v,top/1.8],[u,top/1.8],BR,n);
+    }
+  };
+  wallL(P5(TU0,0,tv),P5(TU0,0,5),neg(NU),Y0);
   wallL(P5(TU0,0,tv),P5(SU0,0,tv),neg(NV),Y0);wallL(P5(SU1,0,tv),P5(TU1,0,tv),neg(NV),Y0);
+  const verge=4.70,vergeEnd=frontV(TU1-.1);
+  const sideY=(u,v)=>lerp(Y0,gL(TU1+verge,v)+.08,clamp((u-TU1)/verge,0,1));
+  for(let v=tv;v<vergeEnd;v+=.85){
+    const end=Math.min(vergeEnd,v+.85),q=(u,d)=>P5(u,sideY(u,d),d),a=q(TU1,v),b=q(TU1+verge,v),c=q(TU1+verge,end),d=q(TU1,end);
+    quad(PV,a,b,c,d,pvUV(a),pvUV(b),pvUV(c),pvUV(d),PVC,UP);
+  }
+  surf.push((x,z)=>{const [u,v]=toL(x,z);return u>TU1&&u<TU1+verge&&v>=tv&&v<=vergeEnd?sideY(u,v):null;});
   // 계단
   const stepY=k=>Y0-(k+1)*rise5;
   for(const [ua,ub] of [[SU0,PU0],[PU1,SU1]])for(let k=0;k<n5;k++){const va=tv-(k+1)*run5,vb=tv-k*run5,y=stepY(k);
@@ -562,6 +641,7 @@ function build(){
 
   /* 포장, 계단, 데크 자리를 '포장된 곳'으로(풀, 소품이 뚫고 나오지 않게) + 걷는 높이 */
   const surfAt=(x,z)=>{for(const f of surf){const y=f(x,z);if(y!=null)return y;}return null;};
+  API.walkingSurface=surfAt;
   if(window.Roads&&Roads.blocked&&!Roads.blocked._b75){const orig=Roads.blocked;const f=function(x,z,pad){if(surfAt(x,z)!=null)return true;return orig.apply(this,arguments);};f._b75=1;Roads.blocked=f;}
   if(window.Roads&&Roads.lift&&!Roads.lift._b75){const orig=Roads.lift;const f=(x,z)=>{const s=surfAt(x,z);if(s==null)return orig(x,z);const h=G.hAt(x,z);return s>h-0.05?s-h:orig(x,z);};f._b75=1;Roads.lift=f;}
 

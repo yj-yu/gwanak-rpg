@@ -372,12 +372,12 @@ async function run(G){
     if(window.Pavilion&&!Pavilion.off&&Pavilion.owns&&Pavilion.owns(b)){b.custom=true;continue;}// pavilion.js 가 관악산 숲속 이름 없는 작은 건물을 정자로 따로 짓는다(b.p 는 기둥만 막게 바꿈)
     if(b.dong==="129"&&window.Sangsan&&!Sangsan.off){b.custom=true;continue;}// sangsan.js 가 상산수리과학관(원통 타워+곡면 저층부)으로 따로 짓는다. 충돌, 길찾기 외곽(b.p)은 그대로
     if((b.dong==="62"||b.dong==="62-1")&&QS.get("clib")!=="0"){b.custom=true;continue;}// central-library.js 가 중앙도서관 본관, 관정관을 따로 짓는다
-    if(b.dong==="64"&&window.IBKCenter&&!IBKCenter.off){b.custom=true;continue;}// ibk-center.js 가 루버, 계단, 기운 측벽으로 따로 짓는다(충돌, 길찾기 외곽 b.p 는 그대로)
-    if(b.dong==="58"&&window.SKHall&&!SKHall.off){b.custom=true;continue;}// sk-hall.js 가 SK경영관(벽돌 두 동, 삼각 돌출창, 반원 매스와 둥근 천창)을 따로 짓는다(b.p 그대로)
+    if(b.dong==="64"&&QS.get("ibk")!=="0"){b.custom=true;continue;}// ibk-center.js 가 루버, 계단, 기운 측벽으로 따로 짓는다(충돌, 길찾기 외곽 b.p 는 그대로)
+    if(b.dong==="58"&&QS.get("skh")!=="0"){b.custom=true;continue;}// sk-hall.js 가 SK경영관(벽돌 두 동, 삼각 돌출창, 반원 매스와 둥근 천창)을 따로 짓는다(b.p 그대로)
     if(b.dong==="223"&&window.Woosuk&&!Woosuk.off){b.custom=true;continue;}// woosuk.js 가 우석경제관(밝은 회색 석재 패널 네모 창, 짙은 유리 상자 동, 석재 캐노피)을 따로 짓는다(b.p 그대로)
     if(b.dong==="63"&&window.StudentHall&&!StudentHall.off){b.custom=true;continue;}// student-hall.js 가 학생회관(필로티, 벽돌 띠창, 현수막)으로 따로 짓는다(b.p 그대로)
     if(b.dong==="303"&&QS.get("b303")!=="0"){b.custom=true;continue;}// b303.js 가 두 날개동, 유리 아트리움, 광장으로 따로 짓는다
-    if(b.dong==="67"&&window.Dure&&!Dure.off){b.custom=true;continue;}// dure.js 가 곡면 유리 커튼월, 계단식 석재 매스, 계단 광장으로 따로 짓는다(b.p, b.door 그대로)
+    if(b.dong==="67"&&QS.get("dure")!=="0"){b.custom=true;continue;}// dure.js 가 곡면 유리 커튼월, 계단식 석재 매스, 계단 광장으로 따로 짓는다(b.p, b.door 그대로)
     if((b.dong==="75"||b.dong==="75-1")&&window.B75&&!B75.off){b.custom=true;continue;}// b75.js 가 75동 융합관(벽돌 기단, 핀 격자 상자, 유리 박스)과 75-1동 제3식당(석재 패널, 녹색 커튼월, 데크)을 따로 짓는다(b.p 그대로)
     if(window.Sports?.owns?.(b)){b.custom=true;continue;}// 149동 본부석은 sports.js가 운동장 쪽으로 배치한다.
     if(window.B500&&!B500.off&&B500.owns(b)){b.custom=true;continue;}// b500.js 가 자연대 500동 단지(벽돌 띠창 날개, 유리 계단실, 회랑, 광장, 풋살장)를 따로 짓는다(b.p 그대로)

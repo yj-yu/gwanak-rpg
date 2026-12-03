@@ -94,12 +94,15 @@ function build(){
   const b=G.B.find(o=>o.dong===DONG);if(!b){console.warn("[IBK] 건물 없음");return;}
   const gh=(window.Roads&&Roads.groundHeight)?Roads.groundHeight:G.hAt;
   const LOW=MOBILE||QS.get("gfx")==="low"||!!(window.GFX&&GFX.tier==="low");
-  /* 틀: 외곽선을 기울어진 직사각형으로. 북쪽 모서리(가장 북쪽 점) → 서쪽 모서리 = 앞면 */
-  const pts=b.p;let iN=0,iW=0,iE=0;for(let i=0;i<pts.length;i++){if(pts[i][1]<pts[iN][1])iN=i;if(pts[i][0]<pts[iW][0])iW=i;if(pts[i][0]>pts[iE][0])iE=i;}
-  let eu=[pts[iW][0]-pts[iN][0],pts[iW][1]-pts[iN][1]];const lu=Math.hypot(eu[0],eu[1]);eu=[eu[0]/lu,eu[1]/lu];
-  let ev=[-eu[1],eu[0]];const toE=[pts[iE][0]-pts[iN][0],pts[iE][1]-pts[iN][1]];if(ev[0]*toE[0]+ev[1]*toE[1]<0)ev=[-ev[0],-ev[1]];
-  let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(const q of pts){const dx=q[0]-pts[iN][0],dz=q[1]-pts[iN][1];const u=dx*eu[0]+dz*eu[1],v=dx*ev[0]+dz*ev[1];u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);}
-  const O=[pts[iN][0]+eu[0]*u0+ev[0]*v0,pts[iN][1]+eu[1]*u0+ev[1]*v0];
+  // The plaza faces southwest. Along this face the stairs rise towards the
+  // south corner. The northwest edge is the short glazed return of the lobby.
+  const pts=b.p,north=pts.reduce((a,p)=>p[1]<a[1]?p:a),west=pts.reduce((a,p)=>p[0]<a[0]?p:a);
+  const diagonal=Math.hypot(north[0]-west[0],north[1]-west[1]);
+  const ev=[(north[0]-west[0])/diagonal,(north[1]-west[1])/diagonal],eu=[-ev[1],ev[0]];
+  const project=(p,axis)=>(p[0]-west[0])*axis[0]+(p[1]-west[1])*axis[1];
+  const U=pts.map(p=>project(p,eu)),V=pts.map(p=>project(p,ev));
+  const u0=Math.min(...U),u1=Math.max(...U),v0=Math.min(...V),v1=Math.max(...V);
+  const O=[west[0]+eu[0]*u0+ev[0]*v0,west[1]+eu[1]*u0+ev[1]*v0];
   const L=u1-u0,D=v1-v0;// 앞면 길이(약 24m), 깊이(약 28m)
   const W2=(u,v)=>[O[0]+eu[0]*u+ev[0]*v,O[1]+eu[1]*u+ev[1]*v];
   const P=(u,y,v)=>{const w=W2(u,v);return [w[0],y,w[1]];};

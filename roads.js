@@ -72,9 +72,9 @@ const GP=gm?gm.geometry.parameters:null,GPOS=gm?gm.geometry.attributes.position:
 let PCELL=null,PH=null,PN=0,PNX=0;
 let vetApronHeight=null,terrace=null,practiceHeight=null,sections=null;
 const aprons=[];
-const garage917=window.Parking917;
-let basinHeight,pondHeight,formerPoolHeight,stadiumHeight,courtHeight,garageHeight;
-function gH(x,z){return garageHeight?.(x,z)??courtHeight?.(x,z)??stadiumHeight?.(x,z)??basinHeight?.(x,z)??pondHeight?.(x,z)??formerPoolHeight?.(x,z)??gradedHeight(x,z);}
+const garage917=window.Parking917,researchGarage=window.ResearchParking;
+let basinHeight,pondHeight,formerPoolHeight,stadiumHeight,courtHeight,garageHeight,researchGarageHeight;
+function gH(x,z){return researchGarageHeight?.(x,z)??garageHeight?.(x,z)??courtHeight?.(x,z)??stadiumHeight?.(x,z)??basinHeight?.(x,z)??pondHeight?.(x,z)??formerPoolHeight?.(x,z)??gradedHeight(x,z);}
 function gradedHeight(x,z){return sections?.heightAt(x,z)??baseGrade(x,z);}
 function baseGrade(x,z){
   const local=terrace?.heightAt(x,z)??practiceHeight?.(x,z);
@@ -192,7 +192,7 @@ for(const r of D.r){
   if(r.t!=="steps"||r.tu)continue;
   for(let i=1;i<r.p.length;i++){
     const a=r.p[i-1],b=r.p[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
-    const width=window.Landmarks?.lawnStairWidth?.(a,b)??(len>30?10:len>18?5:2.8);
+    const width=r.width??window.Landmarks?.lawnStairWidth?.(a,b)??(len>30?10:len>18?5:2.8);
     if(width>0)stamp(...a,...b,width/2+.35,32);
   }
 }
@@ -528,6 +528,40 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
       }
     }
   }
+  // Keep the access between 27 and 28 on one downhill profile through both turns.
+  const connector=D.r.find(r=>r.p[0]?.[0]===-89.1&&r.p[0][1]===504.2&&r.p.at(-1)[0]===-75.3);
+  if(connector){
+    const points=connector.p,first=edgeHeight(points[0]),last=edgeHeight(points.at(-1));
+    const total=points.reduce((sum,q,i)=>sum+(i?Math.hypot(q[0]-points[i-1][0],q[1]-points[i-1][1]):0),0);
+    let passed=0;
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),ux=dx/length,uz=dz/length,begin=passed;
+      gradeApron((a[0]+b[0])/2,(a[1]+b[1])/2,ux,uz,length/2+.9,4.0,2.2,(x,z)=>{
+        const distance=begin+Math.max(0,Math.min(length,(x-a[0])*ux+(z-a[1])*uz));
+        return first+(last-first)*distance/total;
+      });
+      passed+=length;
+    }
+  }
+  // The two sides of the 23 laboratory passage are on the same walking level.
+  // Smooth the DEM under its soffit so a grass bank cannot obstruct the opening.
+  const labLane=edgeHeight([-21.4,380.5]);
+  gradeApron(-16.05,369.3,.414,-.910,13.2,3.59,1.45,(x,z)=>labLane-.20+(z-380.5)*.014);
+  // The narrow parking approach between the two pharmacy buildings rises gently
+  // from the west service road; the DEM formerly raised its far end by two storeys.
+  const pharmacyLane=edgeHeight([212.2,621]);
+  gradeApron(224,620.7,1,0,13.8,5.0,2.2,(x,z)=>pharmacyLane+.036*(x-212.2)+.010*(z-621));
+  // The field-photo stair between the two canteen lanes has level risers. The two
+  // road fits previously left the entire change of grade at its midpoint.
+  const canteenSteps=D.r[318];
+  if(canteenSteps?.width===6.8){
+    const [a,b]=canteenSteps.p,dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len;
+    const y0=edgeHeight(a),y1=edgeHeight(b);
+    gradeApron((a[0]+b[0])/2,(a[1]+b[1])/2,ux,uz,len/2+.55,3.54,1.70,(x,z)=>{
+      const t=Math.max(0,Math.min(1,((x-a[0])*ux+(z-a[1])*uz)/len));
+      return y0+(y1-y0)*t-.045;
+    });
+  }
   // The steps from the pharmacy forecourt to Sin-yak Gaebal-ro pass
   // below the 13–20 gallery. Cut their bed between the two road landings.
   const pharmacySteps=D.r[521];
@@ -547,11 +581,41 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
     const t=Math.max(0,Math.min(1,stair.distance(x,z)/stair.length));
     return low+(high-low)*t-.92*Math.pow(Math.sin(Math.PI*t),.72);
   });
+  // Parking access under the surveyed third-cafeteria footbridge. Keep the
+  // 75-1 plaza and the far pedestrian landing at their upper-road elevations.
+  const bridge75=edgeHeight([-180.3,604.2]);
+  gradeApron(-191.7,604.5,.047,.9989,44.5,3.82,1.65,(x,z)=>{
+    const d=Math.abs((x+191.7)*.047+(z-604.5)*.9989);
+    const t=Math.min(1,Math.max(0,(d-8)/36));
+    return bridge75-4.52*(1-t*t*(3-2*t))-.03;
+  });
   // The animal hospital's brick and glass lobby faces the short rising forecourt.
   const vetEntrance=edgeHeight([172,-703]);
   vetApronHeight=(x,z)=>vetEntrance+(z+703)*.029+(x-172)*.004;
   gradeApron(176.95,-690.8,.305,.952,14.8,3.8,1.4,vetApronHeight);
+  // Below the hospital the west parking court joins the service lane. The south
+  // approach turns uphill through the raised opening in the brick wing.
+  const lowerVet=edgeHeight([117.9,-671.2]);
+  const vetParking=(x,z)=>lowerVet+(x-117.9)*.057+(z+671.2)*.015;
+  gradeApron(130.5,-677.9,.829,.560,22.5,10.2,3.4,vetParking);
+  gradeApron(151.3,-660.4,.290,.957,12,9.6,3.0,vetParking);
+  gradeApron(158.6,-644.2,.371,.928,16.1,8.2,4.9,vetParking);
   // The stadium pergola opens straight onto the roadside pavement.
+  // The apartment parking court follows the service road. The raw DEM rises 4 m
+  // between the parking stripe and the doors over the width of a single car.
+  const parkingWest=edgeHeight([744.4,-566.9]),parkingEast=edgeHeight([790.4,-584.4]);
+  gradeApron(770.5,-567.5,.93525,-.35399,27.3,10.1,3.35,(x,z)=>{
+    const u=(x-748.5)*.93525-(z+555.1)*.35399,v=(x-748.5)*.35399+(z+555.1)*.93525;
+    return parkingWest+(parkingEast-parkingWest)*Math.min(1,Math.max(0,u/49.8))+.025*Math.min(1,Math.max(0,(v+11)/14));
+  });
+  // Coway's entrance plaza rises gently from the access lane. The basement ramp
+  // on its left descends behind a railing, separated from the pedestrian forecourt.
+  const parkRoad=edgeHeight([810.3,-384.8]);
+  gradeApron(817.9,-376.6,-.6693,.7430,17.9,9.0,3.4,(x,z)=>{
+    const u=-(x-834)*.6693+(z+385)*.7430,d=-(x-834)*.7430-(z+385)*.6693;
+    const t=Math.min(1,Math.max(0,(15-d)/14)),ramp=Math.min(1,Math.max(0,(7.4-u)/1.3))*Math.min(1,Math.max(0,(u-1.5)/1.3));
+    return parkRoad+.03+(.60-1.90*ramp)*t;
+  });
   const stadiumWalk=edgeHeight([27.8,-370.2]);
   gradeApron(22.3,-370.2,.037,-.9993,7.4,4.7,2.9,(x,z)=>stadiumWalk+.008*(x-27.8)+.013*(z+370.2));
   const east311=edgeHeight([89.3,1444.3]);
@@ -608,7 +672,12 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
     for(let cz=za;cz<=zb;cz++)for(let cx=ca;cx<=cb;cx++)if(cx>=0&&cz>=0&&cx<GNX&&cz<GNZ)PCELL[cz*GNX+cx]=1;}
   // 평평한 바닥(window.RoadSmoothPads=[{poly:[[x,z],...],edge:6}]): 다각형 안 땅을 한 높이로, 바깥 edge m 동안 섞는다. 높이는 둘레 도로(차도 폭 안) 높이 평균(없으면 안쪽 땅 평균).
   // 정문 광장(gate-plaza.js)이 쓴다: 광장 덱이 이 땅 위에 놓이므로 덱도 한 평면이 된다
-  const PADS=Array.isArray(window.RoadSmoothPads)?window.RoadSmoothPads:[];const padSt=[];
+  const PADS=Array.isArray(window.RoadSmoothPads)?[...window.RoadSmoothPads]:[];const padSt=[];
+  // Only the little cabin sites are terraced. Keep the approach wooded and
+  // feather the exposed downhill foundation back into the surrounding slope.
+  for(const b of D.b)if(b.d==="107-1"||b.d==="107-3"){
+    PADS.push({poly:b.p,edge:5,level:gH0(...b.c),levelFn:(x,z,y)=>y+.22*(gH0(x,z)-y)});
+  }
   const pipP=(x,z,P)=>{let o=false;for(let a=0,b=P.length-1;a<P.length;b=a++){const A=P[a],Bp=P[b];if((A[1]>z)!==(Bp[1]>z)&&x<(Bp[0]-A[0])*(z-A[1])/(Bp[1]-A[1])+A[0])o=!o;}return o;};
   const edP=(x,z,P)=>{let m=1e9;for(let a=0,b=P.length-1;a<P.length;b=a++){const A=P[b],Bp=P[a],dx=Bp[0]-A[0],dz=Bp[1]-A[1],l=dx*dx+dz*dz||1;const t=Math.max(0,Math.min(1,((x-A[0])*dx+(z-A[1])*dz)/l));m=Math.min(m,Math.hypot(x-A[0]-dx*t,z-A[1]-dz*t));}return m;};
   const markV=(i,j)=>{const ca=i%N===0?i/N-1:Math.floor(i/N),cb=Math.floor(i/N),za=j%N===0?j/N-1:Math.floor(j/N),zb=Math.floor(j/N);for(let cz=za;cz<=zb;cz++)for(let cx=ca;cx<=cb;cx++)if(cx>=0&&cz>=0&&cx<GNX&&cz<GNZ)PCELL[cz*GNX+cx]=1;};
@@ -989,6 +1058,7 @@ if(stadium?.resample){stadium.resample(gradedHeight);stadiumHeight=stadium.heigh
 
 
 if(courts){courts.resample(gradedHeight);courtHeight=courts.heightAt;}
+if(researchGarage?.resample){researchGarage.resample(gradedHeight);researchGarageHeight=researchGarage.heightAt;}
 const visibleGround=gH;
 
 /* ── 기하 빌더 ── */
@@ -1367,8 +1437,8 @@ if(wooseokJunction){
 
 // Between the business-school junctions the outer strips provide kerbside parking.
 function kerbsideParking(a,x){return a.i===791&&x>-42&&x<306;}
-function photoPaint(c,begin,end,a,parking=false){
-  const f=a.finish,edge=a.h-.3-a.parkingWidth;
+function photoPaint(c,begin,end,a,parking=false,underpass=false){
+  const f=underpass?{centre:0,throughEdges:"white"}:a.finish,edge=a.h-.3-a.parkingWidth;
   const yellowEdges=f?.throughEdges==="yellow"||a.i===221||parking;
   if(f?.throughEdges||yellowEdges||a.major){
     for(const side of [-1,1])line(c,begin,end,side*edge,.13,yellowEdges?YE:WH);
@@ -1392,17 +1462,17 @@ for(const c of CH){
   const S=c.S;// 같은 속성 구간별로
   let k0=0;for(let k=1;k<=S.length;k++){if(k<S.length&&S[k].a===S[k0].a)continue;const a=S[k0].a;const s0=Math.max(S[k0].s,c.markS),s1=Math.min(S[k-1<S.length?Math.min(k,S.length-1):S.length-1].s,c.len-c.markE);k0=k;
     if(s1-s0<2)continue;
-    if([221,302,791,1018].includes(a.i)){
+    if([221,302,791,935,1018].includes(a.i)){
       let start=s0,state;
       for(let u=s0;u<s1;u=Math.min(s1,u+1)){
         const p=at(c,(u+Math.min(s1,u+1))/2);
-        const next=!observedPaint(a,p.x,p.z)?0:kerbsideParking(a,p.x)?2:1;
+        const next=!observedPaint(a,p.x,p.z)?0:a.i===935&&p.z<237?3:kerbsideParking(a,p.x)?2:1;
         if(next!==state){
-          if(state)photoPaint(c,start,u,a,state===2);
+          if(state)photoPaint(c,start,u,a,state===2,state===3);
           start=u;state=next;
         }
       }
-      if(state)photoPaint(c,start,s1,a,state===2);
+      if(state)photoPaint(c,start,s1,a,state===2,state===3);
     }else if(a.major||a.finish)photoPaint(c,s0,s1,a);
   }}
 // 정지선, 횡단보도 줄무늬, 예고 ◇, 글자
@@ -1554,7 +1624,13 @@ for(const p of D.poi){if(p.t!=="bus_stop"||window.EastRoadDetails?.surveyedStop(
   decals.push({c,s:n.s,off:(o0+o1)/2,d:-sd||1,cell:7,w:2.0,l:2.0});nBus++;}
 // The two facing rows uphill of Gwanjeong Hall are visible from both ends of
 // the July 2026 road view (62-1/current-kakao*.jpg). The map omits this lot.
-const libraryStalls=[],lectureStalls=[];
+const libraryStalls=[],lectureStalls=[],instrumentStalls=[];
+// Measured from the three inside-facing pictures at 138, 139 and the field's east gate.
+// The fence and goals sit inside an independent rectangular pad.
+const instrumentLots=[
+  {rowEdge:0,p:[[318.0,657.4],[314.8,677.4],[313.0,684.1],[305.5,691.6],[299.1,689.5],[304.0,656.4]]},
+  {rowEdge:0,p:[[293.8,704.9],[281.3,709.5],[279.1,709.5],[279.1,692.9],[294.6,690.1],[299.1,689.5],[305.5,691.6],[301.8,697.1]]}
+].map(ar=>({...ar,t:"parking",stalls:instrumentStalls}));
 function drawParking(ar,visualOnly=false,paintHeight){
   if(ar.t!=="parking"||ar.p.length<3)return;let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const q of ar.p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}
   if(x1<X0||x0>X1||z1<Z0||z0>Z1||(x1-x0)*(z1-z0)>40000)return;
@@ -1593,6 +1669,9 @@ function drawParking(ar,visualOnly=false,paintHeight){
       const ex=bx+bayX*depth,ez=bz+bayZ*depth;if(!pip(ex,ez)||B(ex,ez)||B(bx,bz))continue;
       if(lectureRow&&s<L-spacing)
         lectureStalls.push({x:bx+spacing*.5*tx+2.6*bayX,z:bz+spacing*.5*tz+2.6*bayZ,ry:angle});
+      if(ar.stalls&&s<L-3.6&&Math.round(s/spacing)%4!==1){
+        ar.stalls.push({x:bx+.5*spacing*tx+2.55*nx,z:bz+.5*spacing*tz+2.55*nz,ry:Math.atan2(nx,nz)});
+      }
       if(ar===libraryParking&&s<L-3.8){
         const bay=Math.floor(s/2.5);
         if((i===0?bay<21:bay>21)&&bay%7!==4){
@@ -1760,20 +1839,66 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0)
     return i;
   }
   const cellX=(X1-X0)/GP.widthSegments,cellZ=(Z1-Z0)/GP.heightSegments;
-  const field=practiceHeight&&practice.bounds,stad=stadiumHeight&&stadium.bounds;
+  // Pavement must use the subdivision of the mesh actually visible in each
+  // DEM cell. Sports courts, stream banks and garage ramps replace road grades.
+  const nx=GP.widthSegments,nz=GP.heightSegments;
+  const surfaces=[
+    [researchGarage,"research-parking-ramp-ground"],[garage917,"917-parking-ground"],
+    [courts,gm.children.find(o=>o.name.startsWith("courts-")&&o.name.endsWith("-terrain"))?.name],
+    [stadium,"stadium-terrain"],[falls,"engineering-falls-ground"],[pond,"jahayeon-ground"],
+    [formerPool,"former-pool-ground"]
+  ].flatMap(([site,name])=>{
+    const geometry=name&&gm.getObjectByName(name)?.geometry.parameters;
+    return geometry&&site?.ownsCell?[[site,Math.round(cellX*geometry.widthSegments/geometry.width)]]:[];
+  });
+  const cellScales=fitPavement.cellScales??=new Uint8Array(nx*nz);
+  const sides=new Map();
+  function sideVertex(i,cx,cz){
+    const x=P[i*3],z=P[i*3+2],u=(x-X0)/cellX,v=(z-Z0)/cellZ;
+    const dx=Math.abs(u-Math.round(u))<1e-7?Math.sign(cx-x):0;
+    const dz=Math.abs(v-Math.round(v))<1e-7?Math.sign(cz-z):0;
+    if(!dx&&!dz)return i;
+    const key=i*9+(dx+1)*3+dz+1,cached=sides.get(key);
+    if(cached!==undefined)return cached;
+    // Independent terrain meshes can have different edge elevations. Query
+    // the owning side of the seam, keeping each face's original pavement lift.
+    const delta=height(x+dx*1e-5,z+dz*1e-5)-base(i);
+    if(Math.abs(delta)<.0001){sides.set(key,i);return i;}
+    const copy=P.length/3;
+    for(const [arr,n] of [[P,3],[mesh.n,3],[mesh.u,2],[mesh.c,3]])
+      for(let j=0;j<n;j++)arr.push(arr[i*n+j]);
+    P[3*copy+1]+=delta;sides.set(key,copy);return copy;
+  }
+  function cellScale(i,j){
+    const k=i+j*nx;
+    if(cellScales[k])return cellScales[k];
+    let n=surfaces.find(([site])=>site.ownsCell(i,j))?.[1];
+    if(!n){
+      if(sections?.tiles[k]?.changed)n=sections.sub;
+      else if(terrace&&i>=terrace.i0&&i<terrace.i1&&j>=terrace.j0&&j<terrace.j1)n=terrace.sub;
+      else if(practice?.ownsCell?.(i,j))n=12;
+      else n=PCELL?.[k]?PN:1;
+    }
+    return cellScales[k]=n;
+  }
+  function commonScale(a,b){
+    if(a%b===0)return a;
+    let p=a,q=b;while(q){const r=p%q;p=q;q=r;}
+    return a/p*b;
+  }
   for(let k=start;k<count;k+=3){
     if((k-start)%384===0)yield;
     const a=mesh.i[k],b=mesh.i[k+1],c=mesh.i[k+2],face=[a,b,c];
     const xmin=Math.min(P[a*3],P[b*3],P[c*3]),xmax=Math.max(P[a*3],P[b*3],P[c*3]);
     const zmin=Math.min(P[a*3+2],P[b*3+2],P[c*3+2]),zmax=Math.max(P[a*3+2],P[b*3+2],P[c*3+2]);
     if(xmax<X0||xmin>X1||zmax<Z0||zmin>Z1){indices.push(a,b,c);continue;}
-    const inTerrace=terrace&&xmax>=terrace.left&&xmin<=terrace.left+terrace.cols*terrace.dx&&
-      zmax>=terrace.top&&zmin<=terrace.top+terrace.rows*terrace.dz;
-    const inField=field&&xmax>=field[0]-cellX*2&&xmin<=field[2]+cellX*2&&zmax>=field[1]-cellZ*2&&zmin<=field[3]+cellZ*2;
-    const refined=sections?.overlaps(xmin,zmin,xmax,zmax);
-    const inStadium=stad&&xmax>=stad[0]-2*cellX&&xmin<=stad[2]+2*cellX&&zmax>=stad[1]-2*cellZ&&zmin<=stad[3]+2*cellZ;
-    const grid=inTerrace?terrace.sub:inField?12:inStadium?stadium.sub:PN||1;
-    const scale=refined?(inTerrace||inField?(LOW?grid*3:24):sections.sub):grid,cw=cellX/scale,ch=cellZ/scale;
+    let scale=1;
+    const i1=Math.min(nx-1,Math.floor((xmax-X0)/cellX)),j1=Math.min(nz-1,Math.floor((zmax-Z0)/cellZ));
+    for(let j=Math.max(0,Math.floor((zmin-Z0)/cellZ));j<=j1;j++)
+      for(let i=Math.max(0,Math.floor((xmin-X0)/cellX));i<=i1;i++)scale=commonScale(scale,cellScale(i,j));
+    const cw=cellX/scale,ch=cellZ/scale;
+    const seam=Math.ceil((xmin-X0)/cellX-1e-7)<=(xmax-X0)/cellX+1e-7||
+      Math.ceil((zmin-Z0)/cellZ-1e-7)<=(zmax-Z0)/cellZ+1e-7;
     const u=i=>(P[i*3]-X0)/cw,v=i=>(P[i*3+2]-Z0)/ch,diagonal=i=>u(i)+v(i);
     // Each terrain triangle is planar. The maximum height error of a candidate
     // face occurs at a terrain vertex inside it or where its edges cross a
@@ -1783,6 +1908,7 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0)
       const au=(ax-X0)/cw,av=(az-Z0)/ch,bu=(bx-X0)/cw,bv=(bz-Z0)/ch,cu=(cx-X0)/cw,cv=(cz-Z0)/ch;
       const det=(bx-ax)*(cz-az)-(bz-az)*(cx-ax);
       const ah=base(a),bh=base(b),chh=base(c);
+      if(seam&&Math.abs(height((ax+bx+cx)/3,(az+bz+cz)/3)-(ah+bh+chh)/3)>epsilon)return false;
       if(Math.abs(det)>1e-7){
         const u1=Math.floor(Math.max(au,bu,cu)),v1=Math.floor(Math.max(av,bv,cv)),u0=Math.ceil(Math.min(au,bu,cu));
         for(let j=Math.ceil(Math.min(av,bv,cv));j<=v1;j++)for(let i=u0;i<=u1;i++){
@@ -1806,7 +1932,7 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0)
         edge(bx,bz,cx-bx,cz-bz,bh,chh-bh,bu,bv,cu-bu,cv-bv)&&
         edge(cx,cz,ax-cx,az-cz,chh,ah-chh,cu,cv,au-cu,av-cv);
     }
-    if(fits(a,b,c,tolerance)){indices.push(a,b,c);continue;}
+    if(fits(a,b,c,tolerance)){emit(face);continue;}
     function refine(poly,check){
       if(check){
         let flat=true;
@@ -1835,7 +1961,14 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0)
       if(left.length>=3)refine(left,true);
       if(right.length>=3)refine(right,true);
     }
-    function emit(poly){for(let j=1;j+1<poly.length;j++)indices.push(poly[0],poly[j],poly[j+1]);}
+    function emit(poly){
+      for(let j=1;j+1<poly.length;j++){
+        const a=poly[0],b=poly[j],c=poly[j+1];
+        if(!seam){indices.push(a,b,c);continue;}
+        const x=(P[a*3]+P[b*3]+P[c*3])/3,z=(P[a*3+2]+P[b*3+2]+P[c*3+2])/3;
+        indices.push(sideVertex(a,x,z),sideVertex(b,x,z),sideVertex(c,x,z));
+      }
+    }
     refine(face,false);
   }
   for(let k=count;k<mesh.i.length;k++)indices.push(mesh.i[k]);
@@ -1848,8 +1981,9 @@ function* trimAtBuildings(meshes){
   const through=new Map();
   for(const road of D.r){
     if(road.tu||!CAR.test(road.t))continue;
-    for(let i=1;i<road.p.length;i++){
-      const [x,z]=road.p[i-1],[x1,z1]=road.p[i],len=Math.hypot(x1-x,z1-z),n=Math.ceil(len/2);
+    const path=road.displayPath||road.p;
+    for(let i=1;i<path.length;i++){
+      const [x,z]=path[i-1],[x1,z1]=path[i],len=Math.hypot(x1-x,z1-z),n=Math.ceil(len/2);
       for(let j=0;j<n;j++){
         const t=(j+.5)/n,px=x+(x1-x)*t,pz=z+(z1-z)*t,b=G.buildingAt(px,pz);
         // Some OSM service ways share vertices and an edge with a facade.
@@ -1913,6 +2047,15 @@ const apronStart=ASP.i.length,paintStart=MRK.i.length;
 // Decorative aprons use the finished grade around each entrance.
 drawParking(computerApron,true);
 drawParking(computerBays,true);
+for(const lot of instrumentLots)drawParking(lot,true,roadSurface);
+// Transverse white stripes before 300's underground gate, visible in the west-facing access survey.
+for(let stripe=-3;stripe<=3;stripe++){
+  const corner=(o,side)=>{
+    const u=stripe*.95+side*.22,x=126.3-.378*u+.926*o,z=1216.7+.926*u+.378*o;
+    return MRK.v(x,roadSurface(x,z)+.028,z,0,1,0,0,0,...WH);
+  };
+  MRK.quad(corner(-1.12,-1),corner(1.12,-1),corner(1.12,1),corner(-1.12,1),UP);
+}
 // Unmarked asphalt around 310's drop-off island, bounded by the canopy,
 // northern parking bays and the planted median leading out to the east.
 drawParking({t:"parking",rowEdge:-1,p:[
@@ -2394,7 +2537,7 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
   const gi=gm.geometry.index.array;
   const tileSpan=32,columns=Math.ceil(GNX/tileSpan),tiles=new Map();
   for(let cz=0;cz<GNZ;cz++)for(let cx=0;cx<GNX;cx++){if(!cx)yield;if(!PCELL[cz*GNX+cx])continue;
-    if(garage917?.ownsCell?.(cx,cz)||practice?.ownsCell?.(cx,cz)||falls?.ownsCell?.(cx,cz)||pond?.ownsCell?.(cx,cz)||formerPool?.ownsCell?.(cx,cz)||stadium?.ownsCell(cx,cz)||courts?.ownsCell(cx,cz))continue;
+    if(researchGarage?.ownsCell?.(cx,cz)||garage917?.ownsCell?.(cx,cz)||practice?.ownsCell?.(cx,cz)||falls?.ownsCell?.(cx,cz)||pond?.ownsCell?.(cx,cz)||formerPool?.ownsCell?.(cx,cz)||stadium?.ownsCell(cx,cz)||courts?.ownsCell(cx,cz))continue;
     const key=Math.floor(cz/tileSpan)*columns+Math.floor(cx/tileSpan);
     let tile=tiles.get(key);
     if(!tile){tile={ranges:[],left:cx,right:cx,back:cz,front:cz};tiles.set(key,tile);}
@@ -2741,7 +2884,29 @@ API.drivingRoute=(ax,az,bx,bz)=>{
 API.offsetPath=(pts,lane)=>{if(!pts||pts.length<2)return pts;const out=[];for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
   const o=API.laneOffset({ax:a[0],az:a[1],bx:b[0],bz:b[1]},lane);out.push([pts[i][0]-dz*o,pts[i][1]+dx*o].concat(pts[i].slice(2)));}return out;};
 function entranceFloor(x,z){
+  if(x>411&&x<424&&z>835&&z<842){const y=window.ZoneSouth?.bungalowStep?.(x,z);if(y!=null)return y;}
+  if(x>-42&&x<-30&&z>515&&z<529){const y=window.Landmarks?.stairFloor?.(x,z);if(y!=null)return y;}
+  if(x>134&&x<143&&z>1181&&z<1194){const y=window.B300?.stairHeight?.(x,z);if(y!=null)return y;}
+  if(x> -203&&x< -179&&z>602&&z<607){
+    const deck=window.CampusWalkways?.groundDeckHeight?.(x,z,roadSurface);if(deck!=null)return deck;
+  }
+  if(x>279&&x<294&&z> -315&&z< -299){const y=researchGarage?.insideFloor(x,z);if(y!=null)return y;}
+  if(x> -245&&x< -143&&z>580&&z<646){const y=window.B75?.walkingSurface?.(x,z);if(y!=null)return y;}
+  if(x>146&&x<161&&z> -333&&z< -309){const y=window.ZoneHumSoc?.businessCourtFloor?.(x,z);if(y!=null)return y;}
+  if(x>392&&x<425&&z>85&&z<122){const y=window.ZoneArts?.junctionFloor?.(x,z);if(y!=null)return y;}
+  if(x>385&&x<424&&z>141&&z<172){const y=window.ZoneArts?.cafeteriaSteps?.(x,z);if(y!=null)return y;}
+  if(x>137&&x<166&&z> -676&&z< -635){const y=window.ZoneSouth?.vetParkingFloor?.(x,z);if(y!=null)return y;}
+  if(x>236&&x<247&&z>708&&z<718){const y=window.ZoneNatsci?.southSteps141?.(x,z);if(y!=null)return y;}
+  if(x>231&&x<252&&z>687&&z<695){const y=window.ZoneNatsci?.steps141?.(x,z);if(y!=null)return y;}
+  if(x> -15&&x<23&&z> -64&&z< -32){const y=window.ZoneHumSoc?.lawGarageFloor?.(x,z);if(y!=null)return y;}
+  if(x>410&&x<421&&z>213&&z<231){const y=window.ZoneArts?.infoSteps?.(x,z);if(y!=null)return y;}
+  if(x>227&&x<241&&z> -172&&z< -150){const y=window.ZoneArts?.musicPath?.(x,z);if(y!=null)return y;}
+  if(x>308&&x<357&&z>235&&z<309){const y=window.ZoneArts?.educationPlazaFloor?.(x,z);if(y!=null)return y;}
+  if(x>219&&x<236&&z>623&&z<685){const y=window.ZoneNatsci?.walk29?.(x,z);if(y!=null)return y;}
+  if(x>754&&x<786&&z> -338&&z< -305){const y=window.ZoneSouth?.vaccineFloor?.(x,z);if(y!=null)return y;}
+  if(x>799&&x<841&&z> -394&&z< -349){const y=window.ZoneSouth?.cowayFloor?.(x,z);if(y!=null)return y;}
   if(x>578&&x<594&&z>-428&&z<-414){const y=garage917?.surface(x,z);if(y!=null)return y;}
+  if(x>214&&x<233&&z>874&&z<901){const step=window.ZoneSouth?.geneticsSteps?.(x,z);if(step!=null)return step;}
   if(x>179&&x<189&&z>-422&&z< -413){const step=window.ZoneSouth?.administrationSteps?.(x,z);if(step!=null)return step;}
   if(x>163&&x<189&&z>-243&&z<-216){const y=window.SculptureStudios?.floorAt(x,z);if(y!=null)return y;}
   // The hospital pavers sample this same walking surface. Feather their edges into
@@ -2764,7 +2929,10 @@ function entranceFloor(x,z){
 }
 API.lift=(x,z)=>{if(x<X0||x>X1||z<Z0||z>Z1)return 0;const floor=entranceFloor(x,z);if(floor!=null)return floor-G.hAt(x,z);const landing=corner129Offset(x,z);if(landing!=null)return gH(x,z)+LIFT+landing-G.hAt(x,z);const r=ras(x,z);if(!(r&(1|4)))return visibleGround(x,z)-G.hAt(x,z);return gH(x,z)-G.hAt(x,z)+LIFT+calmingHeight(x,z)+((r&4)&&!(r&8)?CURB:0);};
 // 차가 밟는 높이: 도로 메시와 같은 식(땅 메시 삼각형 + LIFT). 연석은 넣지 않고(차도 위), 도로 밖도 끊김 없이 이어진다
-API.vehH=(x,z)=>garage917?.surface(x,z)??(gH(x,z)+LIFT+calmingHeight(x,z));
+API.vehH=(x,z)=>{
+  if(x> -15&&x<23&&z> -64&&z< -32){const y=window.ZoneHumSoc?.lawGarageFloor?.(x,z);if(y!=null)return y;}
+  return (x>279&&x<294&&z> -315&&z< -299?researchGarage?.insideFloor(x,z):undefined)??garage917?.surface(x,z)??(gH(x,z)+LIFT+calmingHeight(x,z));
+};
 {
   const s=animalStair;
   // The stone landings meet the kerb on a crossfall. Match the first and last
@@ -2784,7 +2952,7 @@ API.treeSpots=()=>TREES_.map(t=>[t.x,t.z]);
 // 길거리 소품(streetscape.js)용 읽기 전용 자료: 사슬(표본 x,z,s,tx,tz,nx,nz,a), 인도 줄(RUNS), 교차로, 과속방지턱 자리
 API.chains=()=>CH;API.runs=()=>RUNS;API.junctions=()=>[...JUN.values()];API.bumps=()=>BUMPS;
 API.groundHeight=visibleGround;API._dbg={RAS,RW_,RH_,X0,Z0,root};
-const campusParking=[[138,358,libraryStalls],[239,-167,lectureStalls]];
+const campusParking=[[138,358,libraryStalls],[239,-167,lectureStalls],[300,682,instrumentStalls]];
 if(window.EngineeringRoads){
   const roadside=[];
   // The south shoulder beside 130/133 has parallel parking. Keep the crossing,

@@ -324,7 +324,7 @@ function spcNumber(A,center,n,baseY){
 
 // Metres from the southeast OSM corner: u runs north across the entrance, d east towards the plaza.
 // The aerial separates the 16.4 m entrance roof from the 33.9 m long southern laboratory wing.
-function buildSpc(F,Tm,P,Y,lowest){
+function buildSpc(F,Tm,P,Y,lowest,apron){
   const origin=P[3],end=P[5],width=Math.hypot(end[0]-origin[0],end[1]-origin[1]);
   const right=[(end[0]-origin[0])/width,(end[1]-origin[1])/width],n=[-right[1],right[0]],ry=Math.atan2(right[1],right[0]);
   const at=(u,d)=>[origin[0]+right[0]*u+n[0]*d,origin[1]+right[1]*u+n[1]*d];
@@ -352,7 +352,26 @@ function buildSpc(F,Tm,P,Y,lowest){
   wall(ground,{Y0:Y,f0:()=>lowest,f1:1,floorHeight:soffit-Y,tile:()=>TILE.PODd});
   slab(south+.32,south+.72,joint,joint+.42,Y-FH,soffit-Y+FH,0,.81);
   const west=block(.25,22.5,-70.7,joint);
-  wall(west,{Y0:Y,f0:()=>lowest,f1:5,tile:(e,m,f)=>f<0?TILE.PODd:TILE.SPC_BAND});
+  wall(west,{Y0:Y,f0:()=>lowest,f1:5,tile:(e,m,f)=>e.i===3&&f>=0?-1:f<0?TILE.PODd:TILE.SPC_BAND});
+  // South parking-lane panorama: a grey panel and dark recessed ribbon on
+  // the west wing meet the brick classroom bays at the vertical return.
+  const matte=(u,d,y,a,h,depth,shade)=>box(Tm,at(u,d),y,depth,h,a,ry,0,shade);
+  for(let f=0;f<5;f++){
+    const floor=Y+f*FH,bottom=floor+FH*.39,top=floor+FH-.26;
+    const bays=9,span=(-39.25+70.7)/bays;
+    for(let k=0;k<bays;k++){
+      const d=-70.7+(k+.5)*span;
+      matte(.20,d,floor,span-.02,bottom-floor,.18,.71+(k%3)*.025);
+      matte(.20,d,top,span-.02,floor+FH-top,.18,.73);
+      matte(.29,d-span*.5,bottom,.084,top-bottom,.26,.64);
+      const glass=(v,y,u,uv)=>{const p=at(.46,v);return [p[0],y,p[1],-right[0],0,-right[1],...tileUV(TILE.PANE_DARK,u,uv),.91];};
+      const pane=[glass(d-span/2,bottom,0,0),glass(d+span/2,bottom,1,0),glass(d+span/2,top,1,1),glass(d-span/2,top,0,1)];
+      quad(F.panes,...pane);quad(F.far,...pane);
+      matte(.71,d,bottom,span,top-bottom,.08,.18);
+      matte(.41,d,bottom+(top-bottom)*.75,span,.06,.08,.58);
+      matte(.41,d,bottom,.055,top-bottom,.09,.63);
+    }
+  }
   const westRoof=Y+5*FH;
   eaveRing(Tm,west,.14,westRoof,westRoof+.22,westRoof+.12);roof(Tm,west,westRoof+.12,1,.88);
   slab(8,14,-58,-50,westRoof+.12,1.82,0,1);
@@ -399,12 +418,17 @@ function buildSpc(F,Tm,P,Y,lowest){
   for(const dx of [-1.42,1.42])box(Tm,at(door+dx,doorGlass+.11),base+.80,.045,.50,.13,ry,1,.78);
   slab(door-2.57,door+2.57,doorGlass-.02,doorGlass+.65,base+.02,.09,1,.76);
   spcNumber(Tm,at((centerLeft+centerRight)/2,-.29),n,roofLine-1.04);
-  const paving=(s,d)=>{
-    const q=at(s*width,d),h=window.Roads?.surfaceH?.(...q)??gh(...q);
-    return [q[0],h+.12,q[1],0,1,0,...trimUV(0,s,d/10),.78];
-  };
-  for(let j=0;j<12;j++)for(let d=0;d<10;d++)
-    quad(Tm,paving(j/12,d),paving((j+1)/12,d),paving((j+1)/12,d+1),paving(j/12,d+1));
+  // East plaza. The brick paving reaches the roadside kerb with a grey
+  // stone strip along the approach axis. Both follow the playable ground.
+  for(let u=lobbyLeft-4;u<width-1;u+=1.6)for(let d=1;d<23;d+=1.6){
+    const test=at(u+.8,d+.8);if(window.Roads?.isRoad?.(...test)||G.buildingAt?.(...test))continue;
+    const grey=Math.abs(u-door)<1.42;
+    const pts=[[u,d],[u+1.6,d],[u+1.6,d+1.6],[u,d+1.6]].map(([s,t],i)=>{
+      const q=at(s,t),h=window.Roads?.surfaceH?.(...q)??gh(...q);
+      return [q[0],h+.083,q[1],0,1,0,...(grey?trimUV(0,i===1||i===2?1:0,i>=2?1:0):[s/2,t/2]),grey?.59:.92];
+    });
+    quad(grey?Tm:apron,...pts);
+  }
   return count;
 }
 // 초승달 조형물: 바깥 반지름 2.4m 원호, 두께는 가운데 0.85m → 끝 0.06m, 앞뒤 두께 0.35m. 마천석 좌대 위
@@ -588,17 +612,17 @@ function build(){
   API.stats.b200={YF1:+YF1.toFixed(2),lower:-FMIN,top:+b.top.toFixed(2),walls:nWall,bikes:nBike,sculpture:sv,tris:m.geometry.index.count/3};
 
   /* ───────── 203동: 붉은 벽돌 + 모서리 유리 커튼월, 지상 5층, 흰 처마 ───────── */
-  const b3=G.BYDONG&&G.BYDONG.get("203");let m3=null,update203=null;
+  const apron=Acc(),b3=G.BYDONG&&G.BYDONG.get("203");let m3=null,update203=null;
   if(b3){const P=b3.p.map(q=>[q[0],q[1]]);let gmx=-1e9,gmn=1e9;for(const v of P){const h=gh(v[0],v[1]);gmx=Math.max(gmx,h);gmn=Math.min(gmn,h);}
     const N3=5,Y3=gmx+0.1,FM3=-Math.max(0,Math.ceil((Y3-(gmn-0.6))/FH-0.02));const F3=Acc(),T3=Acc();F3.far=Acc();F3.panes=Acc();F3.windowJobs=[];
-    const w3=buildSpc(F3,T3,P,Y3,FM3);
+    const w3=buildSpc(F3,T3,P,Y3,FM3,apron);
     const installed=installWindows(b3,F3,T3,null,b3.c,MOBILE?150:270);
     m3=installed.m;update203=installed.update;
     b3.fl=N3;b3.h=22.2;b3.ground=gmn;b3.top=Y3+b3.h;b3.H=b3.top-gmn;if(b3.labelS)b3.labelS.position.y=b3.top+5;
     API.stats.b203={Y:+Y3.toFixed(2),lower:-FM3,walls:w3,tris:m3.geometry.index.count/3};}
 
   /* ───────── 벽돌 포장 광장: 외곽선 둘레 10m 안, 차도, 다른 건물 위는 건너뜀 ───────── */
-  const PV=Acc();const cell=2;const paved=new Set();const others=(x,z)=>{const o=G.buildingAt&&G.buildingAt(x,z,0);return !!o;};
+  const PV=apron;const cell=2;const paved=new Set();const others=(x,z)=>{const o=G.buildingAt&&G.buildingAt(x,z,0);return !!o;};
   const outDist=(u,v)=>polyDist(u,v,OUT_UV);
   for(let u=-80;u<16;u+=cell)for(let v=-18;v<104;v+=cell){const uc=u+cell/2,vc=v+cell/2;if(pip(uc,vc,OUT_UV))continue;if(outDist(uc,vc)>10)continue;
     const w=W(uc,vc);if(isRoad(w[0],w[1])||others(w[0],w[1]))continue;

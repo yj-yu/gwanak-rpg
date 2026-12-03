@@ -3,6 +3,19 @@
    키는 화면에 나오는 한국어, 숫자는 {#}, 아무 글자는 {s}. 새 콘텐츠는 가능하면 여기보다 I18N.L(ko,en)이나 데이터 en 필드로. */
 /* Campus building references, physical signs, and photo views. */
 I18N.add({
+  "방가로1": "Bungalow 1",
+  "방가로3": "Bungalow 3",
+  "10-1  교육정보관  Education Information Hall": "10-1  Education Information Hall",
+  "서울대 학교 사진과 항공 지붕": "SNU campus photographs and aerial roof outlines",
+  "호암창고": "Hoam Storage Building",
+  "호암교수회관관리실": "Hoam Faculty House Management Office",
+  "서울시 건축물대장 표제부 · 행정대학원 57동 층별 안내": "Seoul building register and the Graduate School of Public Administration floor guide for Building 57",
+  "행정대학원 57-1동 층별 안내 · 지하 2층, 지상 5층": "Graduate School of Public Administration Building 57-1 floor guide, two basement levels and five floors above ground",
+  "서울대 캠퍼스맵 128동 외관 사진": "SNU campus map exterior photograph of Building 128",
+  "서울시 건축물대장 표제부 · 지상 5층 지하 1층": "Seoul building register, five floors above ground and one basement level",
+  "위험": "Danger",
+  "안전하게": "Safely",
+  "기본 외관": "Standard exterior",
   "야외조각실습장2": "Outdoor Sculpture Studio 2",
   "야외조각실습장1": "Outdoor Sculpture Studio 1",
   "김철수 물리관": "Kim Cheolsu Physics Building",

@@ -59,19 +59,19 @@ const SPEC=[
  {id:"30-2",name:"공대간이식당",cl:0,fl:1,fh:4.4,m:TL.GREY,g:TL.STORE,e:TL.GREY,el:6,eave:0.5,par:0.8,kind:0,sign:"30-2"},
  {id:"31",cl:0,fl:5,fh:3.6,m:TL.WHITER,e:TL.WHITE,el:9,eave:0.5,par:1.0,sign:"31",x:"tower31"},
  {id:"32",cl:0,fl:4,fh:3.7,m:TL.BR,e:TL.BRICK,el:8,slab:0.55,eave:0.7,par:0.9,sign:"32"},
- {id:"32-1",cl:0,fl:4,fh:3.7,m:TL.GTEAL,pil:2.1,eave:0.55,par:0.4,eaveT:TR.SILVER,kind:0,sign:null,x:"louver321"},
+ {id:"32-1",cl:0,fl:4,fh:3.7,m:TL.GDARK,pil:2.1,eave:0.55,par:0.4,eaveT:TR.SILVER,kind:0,sign:null,x:"louver321"},
  {id:"33",cl:0,fl:5,fh:3.7,m:TL.OR,e:TL.BRICK,el:22,eave:0.48,par:0.55,slab:0.20,sign:"33",main:p=>lecture33Wings(p).main,x:"fusionLecture"},
  {id:"34",cl:0,fl:4,fh:3.9,m:TL.GREYR,e:TL.GREY,el:9,eave:0.24,par:0.38,sign:"34",solar:1,x:"navalEngineering"},
  {id:"35",cl:0,fl:5,fh:3.7,m:TL.LOUV,e:TL.WHITE,el:7,eave:0.5,par:1.0,sign:"35"},
  {id:"36",cl:0,fl:4,fh:3.7,m:TL.BR,e:TL.WHITE,el:9,cols:2,eave:0.6,par:1.0,sign:"36",x:"external36"},
- {id:"37",cl:0,fl:4,fh:3.7,m:TL.GY,e:TL.WHITE,el:9,cols:2,eave:0.6,par:1.0,sign:"37"},
+ {id:"37",cl:0,fl:5,fh:3.7,m:TL.BR,e:TL.WHITE,el:9,eave:0.6,par:1.0,sign:"37"},
  {id:"38",cl:0,fl:5,fh:4.0,m:TL.GBLUE,bay:4.0,pil:3.4,eave:0.16,par:0.35,eaveT:TR.DARK,sign:"38",x:"conferenceGlass"},
  {id:"39",cl:0,fl:5,fh:3.6,m:TL.GTEAL,e:TL.WHITE,el:5,pil:2.6,eave:0.5,par:0.65,sign:"39",solar:1,
-  upper:architectureWings,face:e=>e.n[1]>0.8&&e.L>12?TL.SLAT:-1,x:"architectureScreens"},
+  upper:architectureWings,face:e=>e.n[1]>0.8&&e.L>12?TL.GDARK:-1,x:"architectureScreens"},
  {id:"43",cl:0,fl:5,fh:3.9,m:TL.GTEAL,g:TL.GDARK,eave:0.12,par:0.30,eaveT:TR.DARK,solar:12,sign:"43",surveyed:true,x:"dataScience"},
  {id:"43-1",cl:0,fl:4,fh:4.3,m:TL.GBLUE,g:TL.GDARK,eave:0.13,par:0.35,eaveT:TR.SILVER,sign:"43-1",surveyed:true,x:"multimedia",main:multimediaOutline},
  {id:"43-2",cl:0,fl:1,fh:3.8,m:TL.GDARK,eave:0.1,par:0.18,eaveT:TR.DARK,sign:"43-2",surveyed:true,daylightBasement:true},
- {id:"44-1",cl:0,fl:4,fh:3.9,m:TL.BAND,g:TL.STORE,e:TL.BAND,el:0,eave:1.3,eaveT:TR.TEAL,par:0.9,kind:2,sign:null},
+ {id:"44-1",cl:0,fl:4,fh:3.9,main:retailCorner,pil:1.15,m:TL.BAND,g:TL.STORE,e:TL.BAND,el:0,eave:1.3,eaveT:TR.TEAL,par:0.9,kind:2,sign:null},
  /* ── 공대 연구소(130, 131, 133, 135) ── */
  {id:"130",cl:0,fl:3,fh:3.9,m:TL.BAND,g:TL.STORE,e:TL.WHITE,el:9,eave:0.5,par:0.9,sign:"130"},
  {id:"131",cl:0,fl:4,fh:3.9,m:TL.WHITER,e:TL.WHITE,el:8,eave:0.3,par:1.0,sign:"131"},
@@ -92,7 +92,7 @@ const SPEC=[
  {id:"310",cl:2},
  {id:"311",cl:2,fl:5,fh:3.8,m:TL.TILEV,e:TL.WHITE,el:9,eave:0.4,par:1.0,sign:"311",x:"eaveframe"},
  {id:"312",cl:2,fl:5,fh:3.9,m:TL.CB312,e:TL.WHITE,el:7,eave:0.3,par:1.0,sign:"312",cols:3},
- {id:"313",cl:2,fl:4,fh:4.0,m:TL.GDARK,e:TL.CHAMP,el:12,eave:0.2,par:0.8,sign:"313",fins:1,bay:4.7,face:e=>e.L<12||e.n[0]>.90?TL.CHAMP:TL.GDARK},
+ {id:"313",cl:2,fl:4,fh:4.0,m:TL.GDARK,e:TL.CHAMP,el:12,eave:0.2,par:0.8,sign:"313",main:machineryOutline,fins:1,bay:4.7,face:e=>machineryEndTile(e)},
  {id:"314",cl:2,fl:5,fh:3.8,m:TL.GREENR,e:TL.GREY,el:10,eave:0.2,par:0.9,sign:"314",shade:1,x:"tower314"},
  {id:"PP2",name:"제2파워플랜트",cl:2,fl:3,fh:4.6,m:TL.GREY,g:TL.ROLL,e:TL.SHED,el:12,eave:0.2,par:0.7,kind:1,sign:null,x:"stack",face:(e,f,k)=>f===1&&k%2===0?TL.GREYR:-1},
  {id:"331",cl:2,fl:3,sign:"331"},
@@ -554,6 +554,7 @@ function along(edge,t,offset){
           edge.a[1]+(edge.c[1]-edge.a[1])*t+edge.n[1]*offset];
 }
 // 43동 주차장 쪽의 태양전지 입면은 북동향의 짧은 변이다.
+function dataScienceLobby(e){return e.n[1]<-.85||(e.n[0]<-.85&&e.a[1]<523&&e.c[1]<523);}
 function dataSciencePanelFace(e){return e.n[0]>.85&&e.n[1]>.15&&e.L>10;}
 // 2026년 7월 도로뷰 1212805243. 아래 세 줄은 연속된 태양전지이고 그 위는 유리 창띠와 번갈아 나온다.
 function dataSciencePanels(F,Tm,edge,bottom,roof){
@@ -611,6 +612,15 @@ function multimediaOutline(P){
     }
   }
   return result;
+}
+// 44-1's north shopfront bends around onto the campus road (2025-09-09).
+function retailCorner(P){
+  const i=P.reduce((best,p,k)=>p[0]+p[1]<P[best][0]+P[best][1]?k:best,0);
+  const corner=P[i],prev=P[(i+P.length-1)%P.length],next=P[(i+1)%P.length];
+  const towards=p=>p.map((v,k)=>corner[k]+(v-corner[k])*4.1/Math.hypot(p[0]-corner[0],p[1]-corner[1]));
+  const a=towards(prev),c=towards(next);
+  const bend=Array.from({length:6},(_,k)=>{const t=k/5;return a.map((v,j)=>(1-t)**2*v+2*t*(1-t)*corner[j]+t*t*c[j]);});
+  return [...P.slice(0,i),...bend,...P.slice(i+1)];
 }
 // 창 위나 양옆의 판재를 실물 판 크기로 분할해 아틀라스와 야간 창의 경계를 맞춘다.
 function cladding(F,edge,start,end,bottom,top,tile,offset=0.13){
@@ -1211,7 +1221,9 @@ function canteen30(b,S,F,Tm,P){
   const entry=along(front,.5,1.8),floor=Math.max(gh(...entry),window.Roads?.surfaceH?.(...entry)||0)+.12,roofY=floor+4.5;
   let count=0;
   for(const e of edges){
-    const glazed=e.n[1]<-.12||e.n[0]>.5,entry=e===front;
+    const glazed=(e.n[1]<-.12||e.n[0]>.5)&&Math.max(e.a[0],e.c[0])>-22.5,entry=e===front;
+    const low=Math.min(...[0,.5,1].map(t=>gh(...along(e,t,.34))))-.28;
+    if(low<floor)cladding(F,e,0,1,low,floor,TL.BEIGEP,-.025);
     const bays=Math.max(1,Math.round(e.L/2.8));const w=e.L/bays;
     for(let i=0;i<bays;i++){
       const door=entry&&i===Math.floor(bays*.5);
@@ -1222,6 +1234,37 @@ function canteen30(b,S,F,Tm,P){
     if(glazed){
       box(Tm,along(e,.5,.08),floor+.76,e.L+.02,.09,.14,e.ry,TR.SILVER);
       box(Tm,along(e,.5,.08),floor+3.18,e.L+.02,.09,.14,e.ry,TR.SILVER);
+    }
+  }
+  // The asphalt changes to pale paving at the foot of the canteen steps.
+  const path=[-35,516.4],far=[-9.4,514.8],len=Math.hypot(far[0]-path[0],far[1]-path[1]);
+  const ux=(far[0]-path[0])/len,uz=(far[1]-path[1])/len;
+  const pavement=(u,v,mat,mark=false)=>{
+    const x=path[0]+ux*u-uz*v,z=path[1]+uz*u+ux*v;
+    const y=(window.Roads?.surfaceH?.(x,z)??gh(x,z))+(mark?.075:.065);
+    const uv=mark?tileUV(TL.YELLOW,.60,.47):trimUV(mat,.18+(u%1.15)*.48,.15+((v+4)%1.1)*.53);
+    return [x,y,z,0,1,0,...uv,mark?1.11:.96];
+  };
+  for(let u=0;u<len;u+=.96){
+    const v=Math.min(len,u+.96);
+    for(let j=0;j<4;j++){
+      const lo=-3.2+1.6*j,hi=lo+1.6;
+      quad(Tm,pavement(u,lo,TR.PAVE),pavement(v,lo,TR.PAVE),pavement(v,hi,TR.PAVE),pavement(u,hi,TR.PAVE));
+    }
+    quad(F,pavement(u,-.22,0,true),pavement(v,-.22,0,true),pavement(v,.22,0,true),pavement(u,.22,0,true));
+  }
+  // Low planting follows the curved retaining plinth, stopping short of both entrances.
+  for(const e of edges){
+    if(e.n[1]>-.20)continue;
+    const count=Math.max(1,Math.round(e.L/1.3));
+    for(let j=0;j<count;j++){
+      const [x,z]=along(e,(j+.5)/count,.98),y=gh(x,z),h=.85+.34*((j+count)%3);
+      const ring=(k,r,yy)=>{const a=(k+j*.24)*Math.PI/3,c=Math.cos(a),s=Math.sin(a);
+        return [x+r*c,y+yy,z+r*s,c,.50,s,...trimUV(TR.GRASS,.30+.11*c,.64+.11*s),.69];};
+      for(let k=0;k<6;k++){
+        quad(Tm,ring(k,.92,-.12),ring(k+1,.92,-.12),ring(k+1,.58,h*.76),ring(k,.58,h*.76));
+        tri(Tm,ring(k,.58,h*.76),ring(k+1,.58,h*.76),ring(k,0,h));
+      }
     }
   }
   eaveRing(Tm,P,.22,roofY-.27,roofY,roofY-.15,TR.SILVER);
@@ -1258,10 +1301,29 @@ function terraced133(b,S,F,Tm,P,gmin,gmax,FH){
     const run=Math.max(0,i-2),q=trimPlan(trimPlan(P,p=>dot(p,d)-north-4.25*run),p=>dot(p,v)-west-1.35*run);
     const top=base+(i+1)*FH;
     walls(F,q,{Y0:base,FH,BAY:4,f0:()=>i,f1:i+1,tile:()=>i?TL.WHITER:TL.STORE,kind:1,seed:0.133});
+    if(i>0)for(const edge of facadeEdges(q)){
+      // The dark sill continues round the corner underneath the ribbon glass.
+      box(Tm,along(edge,.5,.045),base+i*FH+FH*.205,edge.L,.18,.10,edge.ry,TR.DARK);
+    }
+
     eaveRing(Tm,q,.14,top-.23,top+.12,top,TR.W);roof(Tm,q,top+.08,TR.ROOF,.88);
     if(i===5){eaveRing(Tm,q,.14,top+.12,top+.9,top+.1,TR.W);
       const sign=facadeEdges(q).reduce((a,e)=>a.L>e.L?a:e);
       signQuad(Tm,S.si,along(sign,.71,.17),sign.n,top+.19,1.6,.53);}
+  }
+  const street=facadeEdges(P).filter(edge=>edge.n[0]<-.78).sort((a,b)=>b.L-a.L)[0];
+  if(street){
+    const start=.12,end=.78,span=(end-start)*street.L,mid=(start+end)*.5;
+    const ground=gh(...along(street,mid,2.4)),cap=ground+2.85;
+    const roofPoint=(t,d)=>{
+      const p=along(street,t,d);return [p[0],cap-.11*(d-.65),p[1],0,1,0,...trimUV(TR.TEAL,.5,.5),.91];
+    };
+    quad(Tm,roofPoint(start,.70),roofPoint(end,.70),roofPoint(end,3.18),roofPoint(start,3.18));
+    box(Tm,along(street,mid,3.18),cap-.36,span,.11,.09,street.ry,TR.TEAL);
+    for(const t of [start,(start+end)*.5,end]){
+      const p=along(street,t,3.03),y=gh(...p)-.10;
+      box(Tm,p,y,.095,Math.max(.35,cap-.26-y),.095,street.ry,TR.DARK);
+    }
   }
   b.fl=6;b.h=b.H=26.55;b.ground=gmin;b.top=base+b.h;b.floorSource="서울시 건축물대장 표제부";
   if(b.labelS)b.labelS.position.y=b.top+5;
@@ -1634,6 +1696,22 @@ function engineerHouse(b,F,Tm,P){
   return {fl:2,low:2,Y0:base,top:b.top};
 }
 /* ───────── 건물 하나 ───────── */
+// Both metal end blocks are separated by a deeply glazed vertical joint on the east.
+function machineryOutline(P){
+  const edge=facadeEdges(P).find(e=>e.n[0]>.9&&e.L>20);
+  if(!edge)return P;
+  const result=[];
+  for(const a of P){
+    result.push(a);
+    if(a===edge.a)result.push(along(edge,.37,0),along(edge,.37,-2.65),along(edge,.59,-2.65),along(edge,.59,0));
+  }
+  return result;
+}
+function machineryEndTile(e){
+  if(e.n[0]>.9&&e.L<7&&e.L>4)return TL.GDARK;
+  if(Math.abs(e.n[0])>.88||e.L<4)return TL.CHAMP;
+  return TL.GDARK;
+}
 function* buildOne(b,S,F,Tm){
   const podium=S.main?S.main(clean(b.p)):clean(b.p);if(podium.length<3)return null;
   const P=S.upper?S.upper(podium):podium;
@@ -1680,9 +1758,15 @@ function* buildOne(b,S,F,Tm){
   if(S.id==="42"||S.id==="316")return hallAndOffices(b,S,F,Tm,P,gmn,gmx,FH);
   const YT=Y0+S.fl*FH;const kind=S.kind!=null?S.kind:1;const seed=hash(b.c[0]|0,b.c[1]|0,3);
   const PI=S.pil?offsetPoly(podium,-S.pil):null;
+  if(S.id==="44-1")b.walkThrough=(x,z,pad=0)=>!pip(x,z,podium)&&polyDist(x,z,podium)>pad;
   const pick=(e,md,f,k,nb)=>{
+    if(S.id==="312"&&e.n[1]<-.90&&e.L>14)return -1;
     if(S.id==="34"&&e.L>16&&(e.n[0]>.9||Math.abs(e.n[1])>.9||(e.n[0]<-.9&&f>=S.fl-2)))return -1;
-    if(S.id==="43"&&dataSciencePanelFace(e))return -1;
+    if(S.id==="43"&&(dataSciencePanelFace(e)||(f<3&&dataScienceLobby(e))))return -1;
+    if(XTRA.lowerCampusFront&&S.id==="37"&&e.n[1]>.90)return -1;
+    if(XTRA.lowerCampusFront&&S.id==="41"&&e.n[0]<-.92)return -1;
+    if(XTRA.lowerCampusFront&&S.id==="42-1"&&e.n[1]<-.90)return -1;
+    if(XTRA.lowerCampusFront&&S.id==="35"&&e.n[1]<-.85)return -1;
     if(f<0)return S.daylightBasement?TL.GDARK:(S.pil?TL.STORE:TL.BASE);
     if(S.id==="42-1"){
       // The high test chamber has grey blind panels and a narrow horizontal
@@ -1705,7 +1789,11 @@ function* buildOne(b,S,F,Tm){
       const TV=(p,fu,fv)=>{const t=trimUV(TR.W,fu,fv);return [p[0],y,p[1],0,-1,0,t[0],t[1],0.62];};quad(Tm,TV(a,0,0),TV(qa,0,1),TV(qc,1,1),TV(c,1,0));
       const no=outN(a,c,podium),L=Math.hypot(c[0]-a[0],c[1]-a[1]),nc=Math.max(1,Math.round(L/7.2)),ry=Math.atan2(c[1]-a[1],c[0]-a[0]);
       for(let k=0;k<nc;k++){const t=k/nc;const p=[a[0]+(c[0]-a[0])*t-no[0]*0.45,a[1]+(c[1]-a[1])*t-no[1]*0.45];const g0=gh(p[0],p[1]);if(g0>y-0.5)continue;
-        box(Tm,p,Math.min(g0,Y0)-0.3,0.6,y-Math.min(g0,Y0)+0.3,0.6,ry,TR.W,0.95);}}}
+        const base=Math.min(g0,Y0)-.3,slim=S.id==="32-1";
+        if(S.id==="44-1"){
+          // A single column serves the bend; do not bunch six columns beneath a four-metre curve.
+          if(L>=3||i===2)roundPier(Tm,p,base,y,.32);
+        }else box(Tm,p,base,slim?.36:.6,y-base,slim?.36:.6,ry,slim?TR.SILVER:TR.W,.95);}}}
   else nw+=yield* wallSlices(F,P,{Y0,FH,BAY,f0:()=>FMIN,f1:S.fl,kind,seed,tile:pick});
   // 층 띠(흰 슬래브 내밂)
   if(S.slab)for(let f=1;f<S.fl;f++){const y=Y0+f*FH;eaveRing(Tm,P,S.slab,y-0.16,y+0.1,y+0.1);}
@@ -1760,6 +1848,19 @@ function* buildOne(b,S,F,Tm){
   if(S.id==="312"||S.id==="313"||S.id==="314"){
     for(const edge of facadeEdges(P)){
       if(edge.L<12)continue;
+      if(S.id==="312"&&edge.n[1]<-.90&&edge.L>14){
+        const w=edge.L,slot=w*.15;
+        for(let f=0;f<S.fl;f++){
+          const y=Y0+f*FH;
+          workshopBay(F,Tm,edge,0,w,y,y+FH,TL.WHITE,{left:slot*.33,right:slot*1.4,bottom:f?.16:.07,top:FH-.42,depth:.24,frame:.10,
+            frameDepth:.08,verticals:[.54],horizontals:[.68],metal:TR.SILVER,glassTile:TL.GDARK});
+          box(Tm,along(edge,.5,.10),y+FH-.45,w,.44,.25,edge.ry,TR.DARK,.77);
+        }
+        const base=gh(...along(edge,.37,.45));
+        box(Tm,along(edge,.37,.08),base,2.7,2.42,.20,edge.ry,TR.SILVER,.82);
+        box(Tm,along(edge,.37,.54),base+2.46,2.98,.15,1.19,edge.ry,TR.ROOF);
+        continue;
+      }
       if(S.id==="312"){
         // Steel posts stand beyond the head and cap; dark fascia remains continuous between them.
         const bays=Math.max(2,Math.round(edge.L/7.2));
@@ -1787,11 +1888,18 @@ function* buildOne(b,S,F,Tm){
     const steps=XTRA[S.x](b,S,F,Tm,info);
     if(steps)yield* steps;
   }
+  if(XTRA.lowerCampusFront&&["35","37","41","42-1","44-1"].includes(S.id))XTRA.lowerCampusFront(S,F,Tm,info);
   b.fl=info.floors||S.fl;b.ground=gmn;b.top=info.top||YT+par;b.H=b.top-gmn;
   if(record){b.h=record[1]||b.H;b.fl=record[0];b.floorSource="서울시 건축물대장 표제부";}else if(S.id==="33"||S.surveyed)b.h=b.H;
   if(b.labelS)b.labelS.position.y=b.top+5;
   return {walls:nw,openings:F.site?F.site.count:0,approach:F.site?F.site.edge:null,Y0:+Y0.toFixed(1),fl:b.fl,low:-FMIN,solar:nsol};}
 
+// Round piloti below 44-1's shop, drawn in the existing trim batch.
+function roundPier(trim,p,bottom,top,r){
+  const uv=trimUV(TR.W,.45,.55);
+  const v=(i,y)=>{const a=i*Math.PI/4,c=Math.cos(a),s=Math.sin(a);return [p[0]+r*c,y,p[1]+r*s,c,0,s,...uv,.92];};
+  for(let i=0;i<8;i++)quad(trim,v(i,bottom),v(i+1,bottom),v(i+1,top),v(i,top));
+}
 /* ───────── 건물별 덧붙이기 ───────── */
 const XTRA={
   // The post-renovation campus elevation has open white slots above the
@@ -1827,42 +1935,7 @@ const XTRA={
   // 해동학술문화관. 창업경진대회 안내 6쪽 외관 사진과 서울대 준공 보도자료.
   // https://obs.yonsei.ac.kr/area/board/free.do?articleNo=222409&attachNo=183336&mode=download
   // https://www.snu.ac.kr/snunow/press?bbsidx=76293&md=v
-  louver321(b,S,F,Tm,I){
-    const front=I.LG;
-    for(const edge of facadeEdges(I.P)){
-      if(edge.L<8)continue;
-      const bays=Math.round(edge.L/4.2);
-      for(let k=0;k<=bays;k++){
-        const post=along(edge,k/bays,0.54);
-        box(Tm,post,I.Y0+I.FH,0.095,I.YT-I.Y0-I.FH+0.65,0.095,edge.ry,TR.SILVER,0.9);
-      }
-      for(const level of [2,3,4]){
-        const y=I.Y0+level*I.FH-0.4;
-        for(let strip=0;strip<4;strip++){
-          box(Tm,along(edge,0.5,0.2+strip*0.29),y+strip*0.045,
-              edge.L,0.1,0.16,edge.ry,TR.WOOD,0.85);
-        }
-      }
-    }
-    const core=along(front,0.83,-1.05), coreY=I.Y0-0.15, coreTop=I.YT+2.05;
-    fbox(F,core,coreY,4.8,coreTop-coreY,3.7,front.ry,TL.GREY,3.0,2.4);
-    box(Tm,core,coreTop,4.9,0.18,3.8,front.ry,TR.SILVER,0.95);
-    // 열린 박공 퍼걸러. 능선과 처마 사이 목재 두 면 사이로 하늘이 보인다.
-    const width=front.L*0.54,depth=8.6;
-    for(const side of [-1,1]){
-      const roofCenter=along(front,0.40,-depth/2);
-      const dz=[-Math.sin(front.ry),Math.cos(front.ry)];
-      for(let k=0;k<16;k++){
-        const x=(k/15-0.5)*width;
-        const q=[roofCenter[0]+Math.cos(front.ry)*x+dz[0]*side*depth/4,
-                 roofCenter[1]+Math.sin(front.ry)*x+dz[1]*side*depth/4];
-        panelTilt(Tm,q,I.YT+1.35,0.22,depth/2,front.ry,side*0.23,TR.WOOD);
-      }
-      const eave=[roofCenter[0]+dz[0]*side*depth/2,roofCenter[1]+dz[1]*side*depth/2];
-      box(Tm,eave,I.YT+0.72,width+0.22,0.18,0.2,front.ry,TR.WOOD,0.9);
-    }
-    I.top=coreTop+0.18;
-  },
+
   // 공대상상 2012 겨울호, PDF 32쪽의 준공사진과 배치 조감도.
   // https://eng.snu.ac.kr/sites/default/files/gongdaesangsang2ho_seouldaegongdaeiyagi-2012-12.pdf
   // 33동 남쪽 주차장. 카카오 1213022572와 네이버 osLMizMDYwRVrgxRLogQuA.
@@ -1977,47 +2050,7 @@ const XTRA={
       }
     }
   },
-  // 공대상상 12호 인쇄 16쪽과 설계사 준공사진. 중정, 남향 가로 차양과 동쪽 날개의 수직 차양.
-  // https://junglim.com/snu-graduate-research-ctr/ (준공 지상 5층)
-  // https://www.cndcon.co.kr/27 (부분 증축 지상 6층, 옥탑 위치는 추정)
-  // https://eng.snu.ac.kr/sites/default/files/gongdaesangsang-12ho-2015nyeon_6weol.pdf
-  architectureScreens(b,S,F,Tm,I){
-    const base=I.Y0+I.FH, height=I.YT-base;
-    const edges=facadeEdges(I.P);
-    const ends=edges.filter(edge=>edge.n[0]>0.9 && edge.L>13);
-    const solidEnd=ends.reduce((best,edge)=>!best||edge.a[1]>best.a[1]?edge:best,null);
-    for(const edge of edges){
-      if(edge.L<10)continue;
-      const isEnd=ends.includes(edge), bays=Math.max(1,Math.round(edge.L/5));
-      for(const t of [0,1]){
-        box(Tm,along(edge,t,0.24),base,0.54,height,0.54,edge.ry,TR.W,1);
-      }
-      for(let k=0;isEnd && k<bays;k++){
-        const bay=edge.L/bays;
-        const fraction=edge===solidEnd?0.98:0.70;
-        const width=bay*fraction, center=(k+0.5)/bays;
-        box(Tm,along(edge,center,0.11),base+0.22,width,height-0.45,0.25,edge.ry,TR.WOOD,0.8);
-        const blades=Math.ceil(width/0.42);
-        for(let i=0;i<blades;i++){
-          const t=center+((i+0.5)/blades-0.5)*width/edge.L;
-          box(Tm,along(edge,t,0.28),base+0.24,0.12,height-0.48,0.22,edge.ry,TR.WOOD,0.96);
-        }
-      }
-      for(let level=1;level<S.fl;level++){
-        if(isEnd && level>1)continue;
-        box(Tm,along(edge,0.5,0.34),I.Y0+level*I.FH-0.12,
-            edge.L,0.36,0.62,edge.ry,TR.W,0.99);
-      }
-      if(edge===solidEnd)signQuad(Tm,S.si,along(edge,0.5,0.42),edge.n,I.YT-1.8,1.6,0.75);
-    }
-    const roofWing=edges.find(edge=>edge.n[1]>0.8 && edge.L>46);
-    if(roofWing){
-      const annex=along(roofWing,0.52,-8.0), length=roofWing.L*0.52;
-      fbox(F,annex,I.YT+0.2,length,I.FH,9.8,roofWing.ry,TL.GREYR,I.FH,3.6);
-      box(Tm,annex,I.YT+I.FH+0.2,length+0.3,0.28,10.1,roofWing.ry,TR.SILVER,0.94);
-      I.top=I.YT+I.FH+0.48;I.floors=S.fl+1;
-    }
-  },
+
   // 43동과 43-2동 정면 비교사진. 대학원 2026 전기 설명회 자료 14, 18쪽과 녹색건축 본인증.
   // https://gsds.snu.ac.kr/about/location/
   // https://www.koreagbc.org/board/?_0000_method=view&ncode=a009&num=31860&page=5
@@ -2025,6 +2058,23 @@ const XTRA={
     const west=I.LG, bottom=I.Y0, middle=bottom+2.60*I.FH;
     for(const edge of facadeEdges(I.P)){
       if(edge.a===west.a)continue;
+      if(dataScienceLobby(edge)){
+        const wall={...edge,a:along(edge,0,.46),c:along(edge,1,.46)};
+        const w=edge.L,drop=I.FH;
+        // The continuous middle window turns the projecting corner above the glass lobby.
+        workshopBay(F,Tm,wall,0,w,bottom+drop,bottom+3*drop,TL.DGREY,{
+          left:.45,right:w-.38,bottom:1.38,top:2*drop-1.12,depth:.24,frame:.09,
+          verticals:Array.from({length:Math.max(1,Math.floor(w/2))-1},(_,j)=>(j+1)/Math.floor(w/2)),metal:TR.DARK,glassTile:TL.GDARK},.70);
+        for(const t of [0,1])box(Tm,along(edge,t,.18),bottom+drop,.35,2*drop,.57,edge.ry,TR.ROOF,.76);
+        const lobby={...edge,a:along(edge,0,-.55),c:along(edge,1,-.55)};
+        const n=Math.ceil(w/2.75);
+        for(let k=0;k<n;k++)workshopBay(F,Tm,lobby,k*w/n,(k+1)*w/n,bottom,bottom+drop,TL.DGREY,{
+          left:.06,right:w/n-.06,bottom:.12,top:drop-.12,depth:.09,frame:.06,verticals:[],horizontals:[.68],metal:TR.SILVER,glassTile:TL.GDARK});
+        box(Tm,along(edge,.5,-.04),bottom+drop-.18,w,.20,1.05,edge.ry,TR.ROOF,.66);
+        const nUpper=Math.max(1,Math.round(w/3.05));
+        for(let k=0;k<nUpper;k++)cladding(F,edge,k/nUpper,(k+.62)/nUpper,bottom+3*drop,I.YT,TL.DBRICK);
+        continue;
+      }
       if(dataSciencePanelFace(edge)){
         dataSciencePanels(F,Tm,edge,bottom,I.YT);
         continue;
@@ -2129,15 +2179,25 @@ const XTRA={
     const north=edges.find(e=>e.n[1]<-.9&&e.L>16);
     if(north){
       cladding(F,north,0,1,I.Y0,I.YT,TL.BRICK,-.11);
-      const sections=24,sill=t=>ledge-3.55*(1-clamp((t-.27)/.36,0,1));
+      const sections=24,sill=t=>Math.max(ledge-2.95*(1-clamp((t-.27)/.36,0,1)),gh(...along(north,t,.12))+1.52);
       for(let i=4;i<sections;i++){
         const x0=i/sections,x1=(i+1)/sections;
         const vertex=(t,y,u,v)=>{
           const [x,z]=along(north,t,.02);
-          return [x,y,z,north.n[0],0,north.n[1],...tileUV(TL.SHED,u,v),.94];
+          return [x,y,z,north.n[0],0,north.n[1],...tileUV(TL.WHITE,u,v),.92];
         };
         quad(F,vertex(x0,sill(x0),.04,0),vertex(x1,sill(x1),.34,0),
           vertex(x1,I.YT,.34,1),vertex(x0,I.YT,.04,1));
+      }
+      const ribs=Math.floor(north.L/.34);
+      for(let k=Math.ceil(ribs*4/sections);k<ribs;k++){
+        const t=k/ribs,lo=sill(t);
+        if((t>.462&&t<.493)||(t>.552&&t<.584))continue;
+        box(Tm,along(north,t,.039),lo,.040,I.YT-lo,.054,north.ry,TR.W,.78);
+      }
+      for(const t of [.29,.51,.77]){
+        const base=Math.min(sill(t)-.44,gh(...along(north,t,.65))+.59);
+        box(Tm,along(north,t,-.058),base,1.21,.29,.17,north.ry,TR.DARK,.72);
       }
       const head=strip(north,0,4/sections,.018);
       cladding(F,head,0,1,I.Y0+.34,I.YT,TL.STAIRG,.016);
@@ -2318,6 +2378,7 @@ function cameraDistance(b){
 }
 function* build(finishes){
   gh=(window.Roads&&Roads.groundHeight)?Roads.groundHeight:G.hAt;
+  if(window.LowerEngineeringExteriors)Object.assign(XTRA,LowerEngineeringExteriors({TR,TL,facadeEdges,along,workshopBay,cladding,box,fbox,incline,signQuad,panelTilt}));
   const SW=MOBILE?512:2048,fa=yield* facadeAtlas(SW);
   const trimT=trimAtlas(MOBILE?256:1024,finishes);
   yield;
@@ -2450,7 +2511,13 @@ function* build(finishes){
 }
 
 (function wait(n){const g=window.__g;if(g&&g.B&&g.scene&&g.hAt&&g.camera){G=g;
-    const go=()=>loadFinishes().then(image=>runSlices("ZoneEng",build(image))).catch(error=>{API.error=String(error);console.warn("[ZoneEng]",error);});
-    if(window.Roads&&Roads.whenReady&&!Roads.off){let done=false;Roads.whenReady(()=>{if(!done){done=true;go();}});setTimeout(()=>{if(!done){done=true;go();}},12000);}else go();}
+    let started=false;
+    function begin(){
+      if(started)return;started=true;
+      const go=()=>loadFinishes().then(image=>runSlices("ZoneEng",build(image))).catch(error=>{API.error=String(error);console.warn("[ZoneEng]",error);});
+      if(window.Roads&&Roads.whenReady&&!Roads.off){let done=false;Roads.whenReady(()=>{if(!done){done=true;go();}});setTimeout(()=>{if(!done){done=true;go();}},12000);}else go();
+    }
+    if(window.LowerEngineeringExteriors||!window.IdleMods)begin();
+    else{addEventListener("gwanak:lower-engineering",begin,{once:true});IdleMods.ready(begin);}}
   else if(n<1200)setTimeout(()=>wait(n+1),100);})(0);
 })();

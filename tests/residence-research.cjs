@@ -1,0 +1,98 @@
+// Measure the visible entrances and their walking surfaces in the normal campus scene.
+const assert = require("node:assert/strict");
+const {chromium} = require("playwright");
+
+function inspect() {
+  const g=__g;
+  const byKey=key=>g.B.find(b=>ZoneSouth.keyOf(b)===key);
+  function frame(b,index){
+    const a=b.p[index],c=b.p[(index+1)%b.p.length],w=Math.hypot(c[0]-a[0],c[1]-a[1]);
+    const u=[(c[0]-a[0])/w,(c[1]-a[1])/w],n=[-u[1],u[0]];
+    return {w,n,at:(along,out)=>[a[0]+u[0]*along+n[0]*out,a[1]+u[1]*along+n[1]*out]};
+  }
+  const ray=new THREE.Raycaster();
+  function hit(b,p,y,dir){
+    ray.set(new THREE.Vector3(p[0],y,p[1]),new THREE.Vector3(...dir));
+    b.mesh.updateWorldMatrix(true,false);
+    return ray.intersectObject(b.mesh,false)[0];
+  }
+  const ground=p=>Roads.groundHeight(...p),foot=p=>g.standingHeight(...p);
+  const coway=byKey("945"),c=frame(coway,3);
+  const canopy=[];
+  for(let i=0;i<=12;i++){
+    const p=c.at((.20+.71*i/12)*c.w,2.85);
+    canopy.push(hit(coway,p,ground(p)+8,[0,-1,0])?.point.y??null);
+  }
+  const plaza=[];
+  for(const u of [.32,.57,.81])for(const d of [.8,3,6.5,10,11.8]){
+    const p=c.at(c.w*u,d),y=foot(p);
+    const h=hit(coway,p,y+.30,[0,-1,0])?.point.y;
+    plaza.push({error:Math.abs(y-h),clearance:y-ground(p)});
+  }
+  const ivi=byKey("950"),v=frame(ivi,16),center=.47*v.w;
+  const stairs=[];
+  for(let i=0;i<9;i++){
+    const p=v.at(center-1.44,2.05+(i+.5)*3.8/9-3.7),y=foot(p);
+    const h=hit(ivi,p,y+.35,[0,-1,0])?.point.y;
+    stairs.push({y,error:Math.abs(h-y),clear:!g.buildingAt(...p)});
+  }
+  const column=v.at(center+1.12,.62-3.7),door=v.at(center,-2.5-3.7);
+  const dorm=byKey("905"),front=[655.0,33.1],n=[-.438243,-.898858];
+  const outside=[front[0]+n[0],front[1]+n[1]],inside=[front[0]-n[0],front[1]-n[1]];
+  const lobbyHit=hit(dorm,outside,ground(front)+1.9,[-n[0],0,-n[1]])?.distance;
+  const lg=byKey("942"),researchLane=g.D.r.find(r=>r.t==="service"&&r.p.some(([x,z])=>x===824.4&&z===-416.2));
+  const last=researchLane?.p.at(-1);
+  const laneReadable=researchLane?.p.slice(1,-1).every(p=>Roads.isRoad(...p)&&!g.buildingAt(...p));
+  const network=last?g.astar(g.nearestNode(...researchLane.p[0]),g.nearestNode(...last),true):[];
+  const staff=byKey("936"),a=staff.p[0],z=staff.p.at(-1);
+  const axis=[.93525,-.35399],inner=[.35399,.93525],u=(z[0]-a[0])*axis[0]+(z[1]-a[1])*axis[1];
+  const inclines=[];
+  for(const t of [.2,.48,.83]){
+    const point=v=>[a[0]+u*t*axis[0]+v*inner[0],a[1]+u*t*axis[1]+v*inner[1]];
+    inclines.push((foot(point(-1))-foot(point(-7.9)))/6.9);
+  }
+  const vet=byKey("80-1"),garage=frame(vet,2);
+  const drive=[-1,.2,2,5,8,11.75].map(d=>{
+    const door=garage.at(garage.w*.38,0),p=d<0?garage.at(garage.w*.38,d):[door[0]+1.25*d/12,door[1]+17.6*d/12],y=foot(p);
+    return {y,error:Math.abs(y-(hit(vet,p,y+.16,[0,-1,0])?.point.y??1e4)),open:!g.buildingAt(...p),clearance:y-ground(p)};
+  });
+  const vetBack=garage.at(garage.w*.39,-5.25);
+  const bio=byKey("81"),frontBio=frame(bio,1);
+  const y=ground(frontBio.at(frontBio.w*.5,1))+.14,h=4.75;
+  const glassD=[1.6,2.55].map(f=>hit(bio,frontBio.at(frontBio.w*.47,3),y+f*h,[-frontBio.n[0],0,-frontBio.n[1]])?.distance);
+  const rear=frontBio.at(frontBio.w*.47,-3.62),post=frontBio.at(.35*frontBio.w/Math.round(frontBio.w/7.4),-.30);
+  const path=[272.45+.434*10,-596.07+.901*10],wall=[path[0]+.901*1.56,path[1]-.434*1.56];
+  const passage=!g.buildingAt(...frontBio.at(frontBio.w*.47,-1.5))&&g.buildingAt(...rear)===bio&&g.buildingAt(...post)===bio;
+  const pathWalk=!g.buildingAt(...path)&&g.buildingAt(...wall)===bio;
+  return {canopy,plaza,stairs,drive,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
+    lobbyHit,lobbyEntry:!g.buildingAt(...outside)&&g.buildingAt(...inside)===dorm,
+    lg:!!lg&&laneReadable&&last&&!g.buildingAt(...last)&&network.length>2,inclines};
+}
+
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME||undefined,
+    args:process.env.CHROME_ANGLE?["--use-angle="+process.env.CHROME_ANGLE]:[]});
+  try{
+    for(const [quality,width,height] of [["low",500,735],["high",1280,800]]){
+      const page=await browser.newPage({viewport:{width,height}});
+      const url=new URL(process.argv[2]||"http://127.0.0.1:8000/");
+      url.searchParams.set("server","off");url.searchParams.set("gfx",quality);
+      await page.goto(url.href,{waitUntil:"domcontentloaded"});
+      await page.waitForFunction(()=>window.ZoneSouth?.ready&&window.Roads?.ready,null,{timeout:150000});
+      const m=await page.evaluate(inspect);
+      console.log(quality,JSON.stringify(m));
+      assert.ok(m.canopy.every(Number.isFinite)&&Math.max(...m.canopy)-Math.min(...m.canopy)>1.0,"945's canopy curves in elevation");
+      assert.ok(m.plaza.every(v=>v.error<.025&&v.clearance>-.04),"945's paved approach coincides with the walkable surface above terrain");
+      assert.ok(m.stairs.every((s,i)=>s.clear&&s.error<.02&&(!i||(m.stairs[i-1].y-s.y>.13&&m.stairs[i-1].y-s.y<.21))),"950 has nine walkable stone treads");
+      assert.ok(m.column&&m.door,"the round entrance column and the back of the IVI lobby block walking");
+      assert.ok(m.lobbyEntry&&m.lobbyHit>.8&&m.lobbyHit<1.1,"905's connector has glazing and collision on the same line");
+      assert.ok(m.lg,"942's access driveway is connected to the road graph and ends inside the open piloti");
+      assert.ok(m.inclines.every(s=>Math.abs(s)<.13),"936's forecourt slopes gently to its parking road");
+      assert.ok(m.drive.every(v=>v.open&&v.error<.025&&v.clearance>-.04)&&m.vetBack,"80-1's sloping garage meets the player and stops at its back wall");
+      assert.ok(m.drive[0].y-m.drive.at(-1).y>2,"the hospital drive rises from the service road");
+      assert.ok(m.glassD[0]<2&&m.glassD[1]>5.85,"81's glass storey projects out in front of the open gallery");
+      assert.ok(m.passage&&m.pathWalk,"81's sheltered walk reaches the door and its column and stone retaining wall have collision");
+      await page.close();
+    }
+  }finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

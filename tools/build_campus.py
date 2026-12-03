@@ -211,8 +211,8 @@ for wid,(ids,tags) in ways.items():
       points=physics_walks[wid][1]
     road={'t':tags['highway'],'n':tags.get('name'),'p':points,'tu':1 if tags.get('tunnel') in('yes','building_passage') else 0}
     if wid=='456540230' and points[3:5]==[[410.0,206.7],[419.1,191.3]]:
-      # The mapped lane shares 10-1's west wall. Centre it in the five-metre corridor.
-      road['displayPath']=points[:3]+[[407.9,205.5],[416.9,190.0]]+points[5:]
+      # The service lane passes below both teaching wings, as seen from the two roadview portals.
+      road['displayPath']=points[:2]+[[389.1,257.3],[397.1,245.8],[403.8,233.8],[415.6,212.6],[425.4,194.9],[426.5,192.4],[425.5,190.2]]+points[5:]
     if wid=='481915891' and points[4:5]==[[154.3,1531.7]]:
       # Round the eastern turning corner on the 302 piloti service loop.
       road['displayPath']=points[:4]+[[149.9,1530.7],[151.8,1530.9],[153.1,1530.3],[153.9,1529.1],[154.0,1527.2]]+points[5:]
@@ -241,6 +241,27 @@ for nid,(lon,lat,tags) in nodes.items():
   po.append({'t':t,'n':tags.get('name'),'c':P(lon,lat)})
 # The photographed northern forecourt links the mapped footway to 57's main entrance.
 rs.append({'t':'footway','n':None,'p':[[184.4, -444.3], [185.8, -430.3], [184.2, -420.3], [183.9, -415.9]],'tu':0})
+# The September 2025 street view between 27 and 28 shows a paved sloping path.
+# Tie its two ends to the existing south service road and the east-side footway.
+rs.append({'t':'pedestrian','n':None,'p':[[-89.1,504.2],[-92.7,495.3],[-91.0,486.8],[-86.4,474.9],[-80.2,461.1],[-75.3,455.0]],'tu':0})
+# The LG research building's service forecourt branches east from the research park lane.
+# Naver's July 2022 drive passes between the canopies and ends under the glass wing.
+rs.append({'t':'service','n':None,'p':[[800.4,-405.8],[809.5,-405.3],[817.6,-409.4],[824.4,-416.2],[833.4,-417.8],[844.3,-420.4],[854.1,-423.4]],'tu':0})
+# Paved parking access between the south wall of 142 and the north end of 29.
+rs.append({'t':'service','n':None,'p':[[212.2,621],[215.1,620.5],[222.5,620],[231.4,620.9],[236.0,621.3]],'tu':0})
+# 2025-09 canteen walk: the service lane ends where the yellow pavers and wide stairs branch.
+for road in rs:
+  if road['p'][-2:]==[[-35.0,516.4],[-9.4,514.8]] and road['t']=='service':
+    road['p']=road['p'][:-1]
+  if road['p']==[[-43.3,523.7],[-42.5,514.5]] and road['t']=='steps':
+    road.update(p=[[-37.8,527.2],[-35.0,516.4]],width=6.8)
+rs.append({'t':'pedestrian','n':None,'p':[[-35,516.4],[-22.1,515.6],[-9.4,514.8]],'tu':0,'width':6.6})
+# The last standalone garage access node at 300 ends inside the timber portal on the September 2025 panorama.
+for road in rs:
+  if road['p']==[[119.4,1209.9],[121.7,1210.2],[136.8,1213.8]]:
+    road['p']=[[119.4,1209.9],[123.7,1215.65],[128.5,1217.62],[133.7,1219.75],[138.3,1221.63]]
+# The 2025 panorama drives around the east/south edges of the practice field to the instrument yard.
+rs.append({'t':'service','n':None,'p':[[313.4,649.2],[311.3,655.3],[308.1,667.7],[305.0,680.4],[301.3,686.7],[301.2,693.3],[297.0,693.4],[285.7,697.0],[274.2,698.8]],'tu':0})
 out={'origin':[LON0,LAT0],'bounds':[x0,z0,x1,z1],'hm':{'n':G+1,'v':hm},'b':out_b,'r':rs,'a':ar,'poi':po,'campus':cb,
  'attr':'Map data © OpenStreetMap contributors (ODbL 1.0). Building numbers and floors: 서울대학교 캠퍼스맵(map.snu.ac.kr). Elevation: Mapzen Terrain Tiles on AWS (SRTM/NASA and others).'}
 # OSM에 아직 없는 신축 건물(tools/extra_buildings.json, 예: 303동 해동첨단공학관) 덧붙이기

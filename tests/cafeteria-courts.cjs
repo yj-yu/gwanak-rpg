@@ -1,0 +1,73 @@
+// Walk the two levels at the dorm junction, the cafeteria steps and the 75/75-1 forecourts.
+const assert=require("node:assert/strict");
+const {chromium}=require("playwright");
+
+function survey(){
+  const g=__g,game=p=>g.standingHeight(...p),ground=p=>Roads.groundHeight(...p);
+  const down=new THREE.Vector3(0,-1,0),ray=new THREE.Raycaster();
+  const edu=ZoneArts.meshes.edu.m,paving=g.scene.getObjectByName("b75-pave");
+  function top(mesh,p,y){
+    mesh.updateWorldMatrix(true,false);
+    ray.set(new THREE.Vector3(p[0],y,p[1]),down);
+    return ray.intersectObject(mesh,false)[0]?.point.y;
+  }
+  const P=ZoneArts.park,a=P[0],b=P[1],len=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/len,uz=(b[1]-a[1])/len;
+  const at=(u,d)=>[a[0]+ux*u+uz*d,a[1]+uz*u-ux*d];
+  const pad=SportsPads.pads.find(p=>p.id==="bbE"),roof=pad.level-g.BASE,sill=roof-6.36;
+  const entrance=at(12.1,.8),post=at(8.22,.15),stop=at(12.1,-8.13);
+  function move(p,y){g.P.x=p[0];g.P.z=p[1];g.P.obj.position.set(p[0],y,p[1]);}
+  move(entrance,sill);const lower=[];
+  for(const d of [4.1,1,.33,-.45,-2,-3.8]){
+    const p=at(12.1,d);move(p,sill);
+    lower.push({y:game(p),draw:top(edu,p,sill+.26),open:!g.buildingAt(...p)});
+  }
+  move(stop,sill);const back=!!g.buildingAt(...stop);
+  move(post,sill);const column=!!g.buildingAt(...post);
+  const overlapped=at(12.1,-2.0);move(overlapped,roof);
+  const upper={y:game(overlapped),free:!g.buildingAt(...overlapped)};
+  const court=[];for(const u of [8,20,32])for(const d of [-6,-15,-28])court.push(game(at(u,d)));
+  const switchback=[];
+  for(const u of [.96,2.42])for(const d of [3.68,5.15,7.06,8.36]){
+    const p=at(u,d),y=game(p);switchback.push([y,top(edu,p,y+.14)]);
+  }
+  const mid=ZoneArts.stats.bld["76"].fm,steps=[];
+  // Use the surveyed front edge rather than the rounded label position for tread depths.
+  const hall=g.BYDONG.get("76"),edge=hall.p.slice(0,2),dx=edge[1][0]-edge[0][0],dz=edge[1][1]-edge[0][1];
+  const mag=Math.hypot(dx,dz),T=[dx/mag,dz/mag],N=[-T[1],T[0]];
+  for(const offset of [-7,0,7])for(const depth of [1.55,3.85,6.2,9.14,11.7]){
+    const p=[mid[0]+offset*T[0]+depth*N[0],mid[1]+offset*T[1]+depth*N[1]],y=game(p);
+    steps.push([y,top(edu,p,y+.11),ZoneArts.cafeteriaSteps(...p)]);
+  }
+  const small=B75.f751,big=B75.f75,surfaces=[];
+  for(const q of [B75.P751(small.sEnt+5.2,0,small.DW*.55),B75.P75((big.L*.45),0,big.tv+.6)]){
+    const p=[q[0],q[2]],y=game(p);surfaces.push([y,top(paving,p,y+.12),B75.walkingSurface(...p)]);
+  }
+  const overheadPoint=[-191.7,604.45],roadY=ground(overheadPoint);
+  const decks=[];
+  g.scene.traverse(o=>{if(o.isMesh&&(o.name==="roads-bridge-concrete"||o.parent?.name==="roads-bridge-concrete"))decks.push(o);});
+  ray.set(new THREE.Vector3(overheadPoint[0],roadY+12,overheadPoint[1]),down);
+  const deckY=ray.intersectObjects(decks,false)[0]?.point.y;
+  const clearance=deckY-roadY;
+  move(overheadPoint,roadY);const under=game(overheadPoint);
+  move(overheadPoint,deckY);const over=game(overheadPoint);
+  return {roof,sill,streetEye:ground([401.336,103.055])+3,lower,back,column,upper,court,switchback,steps,surfaces,clearance,under,over};
+}
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME||undefined,args:process.env.CHROME_ANGLE?["--use-angle="+process.env.CHROME_ANGLE]:[]});
+  try{for(const [quality,width,height] of [["low",500,730],["high",1280,800]]){
+    const page=await browser.newPage({viewport:{width,height}}),url=new URL(process.argv[2]||"http://127.0.0.1:8000/");
+    url.searchParams.set("server","off");url.searchParams.set("gfx",quality);
+    await page.goto(url.href,{waitUntil:"domcontentloaded"});
+    await page.waitForFunction(()=>window.B75?.ready&&window.ZoneArts?.ready&&window.Sports?.ready&&window.Roads?.ready&&window.CampusWalkways?.surfacesReady,null,{timeout:150000});
+    const m=await page.evaluate(survey);console.log(quality,JSON.stringify(m));
+    assert.ok(m.streetEye<m.roof-2.3,"the photographed west street is below the parking deck");
+    assert.ok(m.lower.every(r=>r.open&&Math.abs(r.y-m.sill)<.06&&Math.abs(r.draw-r.y)<.06),"walk under the west beam to the recess");
+    assert.ok(m.back&&m.column,"back wall and column stop movement at parking level");
+    assert.ok(m.upper.free&&Math.abs(m.upper.y-m.roof)<.07&&m.court.every(y=>Math.abs(y-m.roof)<.07),"the same point and the rest of both courts stay playable from above");
+    assert.ok(m.switchback.every(([walk,draw])=>Number.isFinite(draw)&&Math.abs(walk-draw)<.035),"both exterior stair flights carry the player's feet");
+    assert.ok(m.steps.every(([walk,draw,surface])=>surface!=null&&Number.isFinite(draw)&&Math.abs(walk-draw)<.035),"the broad terrace and its narrower side treads are walkable");
+    assert.ok(m.surfaces.every(([walk,draw,surface])=>surface!=null&&Number.isFinite(draw)&&Math.abs(walk-draw)<.045),"the 75 terrace and 75-1 entry deck share their walking height with the visible paving");
+    assert.ok(m.clearance>3.8&&m.clearance<5.8&&m.over-m.under>3.8,"walk both the 75-1 porch bridge and the service lane underneath");
+    await page.close();
+  }}finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -27,18 +27,17 @@
         new T.Vector3(w,h,len)),color]);
     }
     for(const {road,tags,index} of routed){
-      const p=road.p,total=pathLength(p),width=walks.width(road,index),half=width/2;
+      const dining=tags.id===252233242;
+      const p=road.p,total=pathLength(p),width=Math.max(dining?3.85:0,walks.width(road,index)),half=width/2;
       if(total<.1)continue;
       const first=p[0],last=p.at(-1),ends=contacts.get(tags.id),rural=road.t==="path";
       const outdoor=!ends;
       const level=p=>Math.max(ground(...p),roads.surfaceH(...p));
       let y0=landings.get(key(first))??(ends?.[0]?buildingLanding(first,ends[0]):level(first));
       const y1=ends?.[1]?buildingLanding(last,ends[1]):level(last);
-      // The plaza slab is already modelled at the western end of the 75-1 access.
-      if(tags.id===252233242&&window.B75?.meshes?.pave){
-        const ray=new T.Raycaster(new T.Vector3(first[0],y0+8,first[1]),new T.Vector3(0,-1,0),0,8);
-        const hit=ray.intersectObject(B75.meshes.pave,false)[0];if(hit)y0=hit.point.y;
-      }
+      // The 75-1 bridge is level with the cafeteria porch. The west service
+      // road passes underneath; it cannot determine the height of this deck.
+      if(dining)y0=window.B75?.f751?.Y1??y1;
       const surface=tags.bridge==="boardwalk"?"wood":rural?"earth":"concrete",rows=[];
       let s=0,onStreet=0;
       for(let j=1;j<p.length;j++){
@@ -59,7 +58,7 @@
       if(tags.footway==="sidewalk"&&onStreet>=rows.length*.70){
         streetSidewalks.push({points:p,width});continue;
       }
-      plans.push({rows,half,surface,outdoor});
+      plans.push({rows,half,surface,outdoor,dining});
       const side=(r,o,h)=>[r.x+r.nx*o,r.top+h,r.z+r.nz*o];
       for(const sign of [-1,1]){
         let prev=rows[0];
@@ -112,7 +111,7 @@
     const stream=new Map(),cell=24,at=(x,z)=>Math.floor(x/cell)+128*Math.floor(z/cell);
     for(const plan of plans.filter(p=>p.outdoor))for(let k=1;k<plan.rows.length;k++){
       const a=plan.rows[k-1],b=plan.rows[k],dx=b.x-a.x,dz=b.z-a.z;
-      const h=plan.half,segment={a,dx,dz,ds:b.d-a.d,dy:b.top-a.top,half:h};
+      const h=plan.half,segment={a,dx,dz,ds:b.d-a.d,dy:b.top-a.top,half:h,dining:plan.dining};
       for(let ix=Math.floor((Math.min(a.x,b.x)-h)/cell);ix<=Math.floor((Math.max(a.x,b.x)+h)/cell);ix++)
         for(let iz=Math.floor((Math.min(a.z,b.z)-h)/cell);iz<=Math.floor((Math.max(a.z,b.z)+h)/cell);iz++){
           const key=ix+128*iz;if(!stream.has(key))stream.set(key,[]);stream.get(key).push(segment);
@@ -120,11 +119,19 @@
     }
     walks.groundDeckHeight=(x,z,streetHeight)=>{
       const spans=stream.get(at(x,z));if(!spans)return;
-      for(const {a,dx,dz,ds,dy,half} of spans){
+      for(const {a,dx,dz,ds,dy,half,dining} of spans){
         if(Math.abs(x-a.x)>ds+half||Math.abs(z-a.z)>ds+half)continue;
         const t=((x-a.x)*dx+(z-a.z)*dz)/(ds*ds);
         if(t>=0&&t<=1&&Math.abs((x-a.x)*dz-(z-a.z)*dx)<=half*ds){
           const deck=a.top+t*dy;
+          if(dining&&streetHeight){
+            const road=streetHeight(x,z);
+            if(deck-road<1.38)return deck;
+            // Retain the upper level for a player walking across the bridge.
+            // Motor vehicles and players approaching on the lower road stay below.
+            if(g.P?.obj&&Math.hypot(x-g.P.x,z-g.P.z)<2.5&&g.P.obj.position.y>=deck-1.32)return deck;
+            return;
+          }
           if(!streetHeight||Math.abs(deck-streetHeight(x,z))<=.5)return deck;
         }
       }

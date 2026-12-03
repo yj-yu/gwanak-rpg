@@ -356,6 +356,13 @@ function build(){
     }
     crowns.push({x:top[0],y:top[1]+2.85,z:top[2],yaw:ph,width:5.5+rnd(),height:4.9});nTree++;}
 
+  // The western road photograph shows staggered clipped shrubs on the lawn
+  // between the plaza steps and the sidewalk. Reuse the existing foliage batch.
+  for(const [j,[x,z]] of [[-162,-174],[-159.7,-171.9],[-157.4,-169.8],[-155,-167.7],[-152.6,-165.7],[-149.9,-163.9]].entries()){
+    if(ibkPave(x,z)||otherB(x,z)||carRoad(x,z))continue;
+    crowns.push({x,z,y:gh(x,z)+.68,height:1.37+(j%2)*.19,width:2.12,yaw:j*1.34,color:0xabbf8c});
+  }
+
   /* 재질 */
   const env=()=>(window.Render&&Render.envMap)||G.scene.environment||null;
   const STM=new T.MeshLambertMaterial({color:"#ffffff",map:stoneTex(),vertexColors:true});patchStone(STM);

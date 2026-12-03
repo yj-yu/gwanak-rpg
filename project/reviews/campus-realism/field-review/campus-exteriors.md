@@ -1,0 +1,33 @@
+# 강의동·연구동·호암 구역의 도로 쪽 외관
+
+현장에서 눈에 띄는 창 배열, 지붕 높이, 1층에서 뒤가 보이는 공간을 같은 방향으로 게임에서 확인했다. 도로에서 보이지 않는 지붕 윤곽은 학교 좌표와 항공사진을 함께 사용했다. 거리는 게임 단위이며 사진에서 추정한 부분은 동별로 표시했다.
+
+![64동, 127-1동, 144동의 main·수정 후·실제 거리뷰](campus-exteriors-hoam.webp)
+
+![83동, 104동, 313동의 main·수정 후·실제 거리뷰](campus-exteriors-lanes.webp)
+
+![105-2동, 125-2동, 201동의 직전 PR·수정 후·실제 거리뷰](campus-exteriors-annex.webp)
+
+위 두 비교판의 왼쪽은 main 5a383d3, 마지막 비교판의 왼쪽은 직전 PR 8e34f3c다. 각 줄에서 게임 카메라의 위치·방향·화각을 유지했다.
+
+| 건물 | 형태와 현장 차이 | 현장 사진 |
+| --- | --- | --- |
+| 64동 IBK커뮤니케이션센터 | 서쪽 도로의 광장에서 목재 차양, 계단과 유리 로비가 보이도록 입면 방향을 돌리고 광장의 높이에 맞췄다. 앞길 양옆의 수목 배열과 외장의 색은 차이가 남는다. | [거리뷰 2026-08-11](https://map.naver.com/p?p=Ofw8AlPk3ewiXmpLFp1R0g,82.45,9.5,80.5,Float) · [거리뷰 2026-08-11](https://map.naver.com/p?p=OE7UCl4eI9lRNCtlG4wnEQ,44.69,7.8,69.3,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000079.jpg) |
+| 67동 NH농협두레문예관 | 서쪽에서 도로와 외벽 사이의 식재대를 복원했다. 거리뷰의 나무가 가리는 부분과 현재 게임의 외벽 앞 조경 폭은 차이가 있다. | [거리뷰 2026-08-11](https://map.naver.com/p?p=OE7UCl4eI9lRNCtlG4wnEQ,80.48,3.3,71.0,Float) · [거리뷰 2025-09-09](https://map.naver.com/p?p=mk807euapmjv5HK1uVV4eQ,3.52,2.0,59,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000082.jpg) |
+| 83동 인문사회계멀티미디어강의동 | 북쪽 주차장에서 바라본 윗층의 세로 콘크리트 날개와 그 뒤 유리면을 나눴다. 거리뷰의 차량과 수목 사이에 보이는 창 간격에는 차이가 남는다. | [거리뷰 2025-09-09](https://map.naver.com/p?p=fVLC_SRNwj75v3pYwEYFOg,159.24,5.8,94,Float) · [거리뷰 2025-09-09](https://map.naver.com/p?p=raPEi3QAo95hmP-VSWUIBw,120.99,9.1,94,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000100.jpg) |
+| 84동 근대법학교육100주년기념관 | 둥근 흰 외벽의 기준 높이를 경사면에 맞춰 낮추고 동쪽 상·하부 진입부를 나눴다. 경사와 계단 난간이 겹쳐 보이는 구간은 실사와 다르다. | [거리뷰 2024-02-20](https://map.naver.com/p?p=8zVmd8bt2yQ-TGqOFZRDaQ,263.22,6.1,87.6,Float) · [거리뷰 2025-09-09](https://map.naver.com/p?p=dXhVwNtCfWHZz_Jk5NqZwA,97.14,2.6,59,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000101.jpg) |
+| 98동 환경안전원 | 주황 벽돌 현관 옆에 폭이 좁은 짙은 창열을 내고 창면을 벽보다 뒤로 넣었다. 대표사진과 거리뷰에서 구분되는 지상 두 층을 반영했다. | [거리뷰 2025-09-09](https://map.naver.com/p?p=nnTV29HwR3trlHcNWQyEiA,230.30,7.7,81.1,Float) · [거리뷰 2025-09-09](https://map.naver.com/p?p=vspoqeS2en3qABoX12t56Q,215.60,10.3,94,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000106.jpg) |
+| 104동 반도체공동연구소 | 남쪽 진입로에서 보이는 흰 기둥 사이 주차 공간을 비우고 그 위에 패널 벽을 올렸다. 도로에서는 경사지 위에 선 상층과 열린 하층이 함께 보인다. | [거리뷰 2025-09-09](https://map.naver.com/p?p=6Bmu6Mryu8K226NG354UjA,2.50,3.5,83.0,Float) · [거리뷰 2022-07-30](https://map.naver.com/p?p=L1UttmikANDFLRfJcOY1uQ,171.69,4.7,94,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000113.jpg) |
+| 105-2동 유전공학연구소 신관 | 105동 단지의 남쪽 끝에 신관 5층을 구분했다. 주황 벽돌의 짙은 세로 날개, 유리 날개와 하부 주차 공간을 나눴다. 옆 건물과 겹쳐 보이는 폭, 도로와의 단차에는 차이가 남는다. | [거리뷰 2025-09-09](https://map.naver.com/p?p=5D6ChIraSqmgPbf9Wpt4yQ,295.56,9.0,83.0,Float) · [거리뷰 2025-09-09](https://map.naver.com/p?p=5hcrjBbXoccCHgw1Blf1NQ,328.35,7.9,75.8,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000119.jpg) |
+| 121동 공관 | 공관의 높이를 지상 3층으로 맞추고 벽돌 사이로 흰색 창틀 덩어리가 돌출되도록 바꿨다. 도로의 담과 수목이 건물 아래쪽을 가려 창의 세부 배치를 확인하기 어렵다. | [거리뷰 2025-08-20](https://map.naver.com/p?p=MHIi0rlkh7eb87ZGBO0Upw,279.09,9.9,88.6,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000131.jpg) |
+| 125동 호암교수회관 | 호암교수회관을 지상 5층으로 높이고 위로 갈수록 물러나는 지붕 테라스와 현관 차양을 구분했다. 언덕과 나무 사이에서 보이는 동별 높이 차에는 오차가 남는다. | [거리뷰 2025-09-09](https://map.naver.com/p?p=DJ3393Rtrfl2rpeBfh1uWA,310.60,4.5,90.0,Float) · [거리뷰 2025-09-09](https://map.naver.com/p?p=qymKz7wh-WqPpjscjRYMLA,324.76,4.9,94,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000139.jpg) |
+| 125-2동 게스트하우스 | 게스트하우스는 지상 2층으로 맞추고 현관의 은색 판재와 차양, 양쪽 벽돌 날개를 나눴다. 좌우 날개의 길이와 출입구 앞 경사면은 추정이다. | [거리뷰 2025-09-09](https://map.naver.com/p?p=0uLIBubaiOb1Ti6d5mwFog,59.77,9.5,86.4,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000141.jpg) |
+| 127-1동 호암교수회관관리실 | 도로에 없던 단층 관리실을 학교 좌표와 항공 지붕 윤곽에 맞춰 추가했다. 밝은 외벽의 창과 들어간 출입문을 구분했고 뒤쪽 창 배치는 추정했다. | [거리뷰 2025-09-09](https://map.naver.com/p?p=-864Xn73qVkOaXkgrC7SiQ,166.25,4.02,71.3,Float) · [거리뷰 2025-09-09](https://map.naver.com/p?p=mPeHwRWHePc-6x5j3aRP_Q,235.49,9.6,87.0,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000144.jpg) |
+| 128동 호암창고 | 호암창고의 단층 벽돌 건물과 그 남쪽의 주차 차양을 분리했다. 도로에서 차양과 차량이 건물 앞면을 가려 창 간격과 개별 기둥 위치는 추정이다. | [거리뷰 2025-09-09](https://map.naver.com/p?p=HWq84oR5ptsHnV3yVvWc2g,325.11,9.2,84.3,Float) · [거리뷰 2025-09-08](https://map.naver.com/p?p=TbxepdmHGUbfsCeXNCI7Iw,152.97,9.4,85.9,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000145.jpg) |
+| 133동 자동화연구소 | 서쪽 접근로의 출입 차양과 모서리를 도는 어두운 창턱을 반영했다. 도로 쪽 언덕과 인접동의 가림 정도는 실제 사진과 다르다. | [거리뷰 2025-09-09](https://map.naver.com/p?p=LOFvodNyvlqkXO_DdwiA7Q,130.51,6.1,86.7,Float) · [거리뷰 2025-09-09](https://map.naver.com/p?p=FlMM_YXBlU1Z0eYyOjjBjg,225.66,6.3,88.8,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000150.jpg) |
+| 144동 후문수위실 | 수위실을 학교 지도 후문 위치로 옮기고 작은 지붕의 처마 아래로 실제 창과 파란 안내 표지가 보이게 했다. 처마 폭과 높이는 사진 비례를 사용했다. | [거리뷰 2025-02-19](https://map.naver.com/p?p=Pf2RejJQFikukx9p2sUrYg,316.32,3.47,63.6,Float) · [거리뷰 2025-02-19](https://map.naver.com/p?p=i_jyv6utrVks9ZeoINhmIw,329.87,9.2,84.4,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000164.jpg) |
+| 152동 국제처 | 국제처를 지상 2층으로 맞추고 북쪽 진입로의 돌 옹벽과 관목·주차 포장을 반영했다. 옹벽과 주차 공간의 폭, 조경 높이는 차이가 남는다. | [거리뷰 2025-09-09](https://map.naver.com/p?p=UCysAwsEJch_pdBb4j4qWg,120.51,5.9,86.0,Float) · [거리뷰 2025-09-09](https://map.naver.com/p?p=45pFAbXam1KxAgFdINLMFw,309.09,6.3,89.8,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000168.jpg) |
+| 201동 농업생명과학대학환경관 | 북측 벽 앞에 외부 계단과 금속 난간, 목재 격자가 있는 데크를 추가했다. 현장 사진의 데크 끝 위치와 층별 창 배열에는 차이가 남는다. | [거리뷰 2025-09-09](https://map.naver.com/p?p=VgGgIsDhNlYw2v9gI-GHqg,136.16,7.2,93.0,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000172.jpg) |
+| 313동 정밀기계공동연구소 | 동쪽에서 보이는 금속 외벽 양쪽을 남기고 그 사이 유리 연결부를 약 2.65m 뒤로 넣었다. 두 외벽에 생기는 깊이는 게임 치수이고 실측값은 없다. | [거리뷰 2025-09-09](https://map.naver.com/p?p=kqvxbKiTeI4r07TBuKeSAg,266.37,5.9,88.7,Float) · [거리뷰 2025-09-09](https://map.naver.com/p?p=_L0IHqagIanUGZi6whno9w,136.58,8.4,94,Float) · [학교 사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000184.jpg) |
+
+105-2동은 학교 안내에서 별도의 동 번호를 쓰고, 게임에서는 105동 단지의 연결된 윤곽 안에 있다. 신관을 남쪽 날개에 구현하고 다섯 층 아래의 주차·보행 공간과 외부 계단을 연결했다. 127-1동·128동의 지붕 윤곽은 항공사진을 기준으로 근사했다. [서울대학교 캠퍼스맵](https://map.snu.ac.kr/) · [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) · [서울시 건축물대장 표제부](https://data.seoul.go.kr/dataList/OA-22422/S/1/datasetView.do)

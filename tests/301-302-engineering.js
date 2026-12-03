@@ -87,10 +87,11 @@ async function main() {
         previous = height;
       }
       surface.dispose();
-      return {levels, maxRise, count, buildings: [a, b].map(v => [v.fl, v.h, v.door])};
+      return {levels, maxRise, count, buildings: [a, b].map(v => [v.fl, v.h, g.NODES[v.door].slice(0,2)])};
     });
     assert.deepEqual(errors, []);
-    assert.deepEqual(result.buildings, [[15, 73.47, 2528], [10, 39.7, 2549]]);
+    // Navigation node indices change when another road is inserted. Compare the door positions in metres.
+    assert.deepEqual(result.buildings, [[15, 73.47, [103.8, 1356.4]], [10, 39.7, [127.7, 1495.8]]]);
     for (const level of result.levels) {
       for (const [left, crown, right] of [...level.podium, ...level.towerRoof]) {
         assert(crown > left + .65 && crown > right + .65, level.lod + " barrel vault lost its curved cross section");

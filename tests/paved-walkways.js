@@ -116,7 +116,9 @@ const {chromium} = require("playwright");
         const line=g.D.r[byId(id)];
         for(const t of [.035,.14,.25,.36,.47,.58,.69,.8,.915]){
           const p=station(line,t);
-          deckErrors.push(Math.abs(top("roads-bridge-"+name,p)-g.standingHeight(...p)));
+          const deck=top("roads-bridge-"+name,p);
+          if(id===252233242){g.P.x=p[0];g.P.z=p[1];g.P.obj.position.set(p[0],deck,p[1]);}
+          deckErrors.push(Math.abs(deck-g.standingHeight(...p)));
         }
       }
       const creekCrossing=station(g.D.r[byId(605434655)],.47);

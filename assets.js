@@ -361,6 +361,9 @@ const renewedCafeteria=new URLSearchParams(location.search).get("zarts")!=="0";
 API.propDoor=(g,b)=>{
   const d=b&&b.door!=null&&g.NODES[b.door];if(!d)return null;
   const dx=d[0]-b.c[0],dz=d[1]-b.c[1],length=Math.hypot(dx,dz)||1;
+  // At 300 the map door ends in the garage. The outdoor tables and their
+  // interaction points belong on the pedestrian forecourt beside the shop.
+  if(b.dong==="300"&&window.B300?.off!==true)return {b,x:136.75,z:1206.5,nx:0,nz:-1};
   const shift=b.dong==="76"&&renewedCafeteria;
   return {b,x:d[0]-(shift?12:0),z:d[1]-(shift?7.3:0),nx:dx/length,nz:dz/length};
 };

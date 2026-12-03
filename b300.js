@@ -358,6 +358,82 @@ function* build(hAt,detail){const F=detail?null:Acc(),N=detail?Acc():null;// F: 
     const ry=Math.atan2(n[0],n[2]);boxR(F,m[0]+n[0]*2.2,g+3.6,m[1]+n[2]*2.2,9,0.35,4.4,ry,DK,R.dark);
     for(const s of [-1,1]){const q=lerp2(a,b,0.5+s*0.22);boxR(F,q[0]+n[0]*4,g-0.5,q[1]+n[2]*4,0.22,4.1,0.22,ry,GR);}}
   {const x=141.9,z=1200,g=(GH||hAt)(x-2,z);boxR(F,x-2,g+4.4,z,4,0.3,10,0,DK,R.dark);}
+  // The photographed right cube at X8-ghSMTBPylr5gkhxCozg looks ESE from the
+  // access lane. The west elevation shows a timber base below the silver terrace.
+  const portal=[133.7,1219.75],dx=.926,dz=.378,half=4.85;
+  const local=(u,v)=>[portal[0]-dz*u+dx*v,portal[1]+dx*u+dz*v];
+  const grade=(x,z)=>window.Roads?.surfaceH?.(x,z)??hAt(x,z);
+  const clearHeight=Math.max(...[-half,0,half].map(t=>grade(...local(t,0))))+3.55;
+  const top=clearHeight+1.34;
+  const cladding=(u0,u1,v,lo,hi)=>{
+    for(let u=u0;u<u1;u+=1.52){
+      const left=local(u,v),right=local(Math.min(u+1.52,u1),v);
+      quad4(F,[[left[0],lo,left[1]],[right[0],lo,right[1]],[right[0],hi,right[1]],[left[0],hi,left[1]]],
+        [-dx,0,-dz],cellUV(R.wood,.96,.96),K4([.85,.86,.85]));
+    }
+  };
+  for(const [start,end] of [[-10.4,-half],[half,10.2]])cladding(start,end,0,
+    Math.min(grade(...local(start,0)),grade(...local(end,0)))-.54,top);
+  cladding(-half,half,0,clearHeight,top);
+  const cover=7.3;
+  if(!detail)API.garageWall=(x,z,pad=0)=>{
+    const rx=x-portal[0],rz=z-portal[1],u=dx*rz-dz*rx,v=dx*rx+dz*rz;
+    if(Math.abs(v-cover)<.18+pad&&Math.abs(u)<half+pad)return true;
+    if(v<-.15-pad||v>cover+pad)return false;
+    return u>=-10.4-pad&&u<=10.2+pad&&Math.abs(u)>half-pad;
+  };
+  for(const side of [-1,1]){
+    const u=side<0?-10.4:10.2,a=local(u,0),b=local(u,cover),normal=[-side*dz,0,side*dx];
+    const lo=Math.min(grade(...a),grade(...b))-.64;
+    quad4(F,[[a[0],lo,a[1]],[b[0],lo,b[1]],[b[0],top,b[1]],[a[0],top,a[1]]],
+      normal,cellUV(R.wood,.98,.98),K4([.70,.69,.65]));
+  }
+  const atY=(u,v,y)=>{const p=local(u,v);return [p[0],y,p[1]];};
+  for(const side of [-1,1]){
+    const u=side*half,a=local(u,0),b=local(u,cover);
+    quad4(F,[atY(u,0,Math.min(grade(...a),clearHeight-2.9)-.36),atY(u,cover,Math.min(grade(...b),clearHeight-2.9)-.36),
+      atY(u,cover,clearHeight),atY(u,0,clearHeight)],[-side*dz,0,side*dx],midUV(R.dark),K4([.58,.57,.54]));
+  }
+  const cap=[local(-10.4,0),local(10.2,0),local(10.2,cover),local(-10.4,cover)];
+  capUp(F,cap,top,R.deck,[.81,.77,.70]);
+  quad4(F,[atY(-half,0,clearHeight),atY(half,0,clearHeight),atY(half,cover,clearHeight),atY(-half,cover,clearHeight)],
+    [0,-1,0],midUV(R.dark),K4([.56,.55,.54]));
+  // The dim rear enclosure keeps the original tower glazing out of the vehicle passage.
+  const back=cover+.08,rear0=local(-half,back),rear1=local(half,back);
+  quad4(F,[[rear0[0],grade(...rear0)-.3,rear0[1]],[rear1[0],grade(...rear1)-.3,rear1[1]],[rear1[0],clearHeight,rear1[1]],[rear0[0],clearHeight,rear0[1]]],
+    [-dx,0,-dz],midUV(R.dark),K4([.30,.31,.30]));
+  for(const side of [-1,1])for(const v of [1.4,4.8]){
+    const p=local(side*3.25,v);
+    boxR(N,p[0],clearHeight-.08,p[1],.22,.075,.66,0,[1,.92,.75],R.plain);
+  }
+  const lip=local(0,-.08),ry=Math.atan2(dx,dz);
+  boxR(F,lip[0],clearHeight-.045,lip[1],2*half+.72,.16,.29,ry,WH,R.plain);
+  // Roadside stairs rise beside the northern shopfront. The same treads carry the player.
+  const foot=[140.4,1182.45],up=[-.303,.953],run=10.8,width=3.28,n=17;
+  const end=[foot[0]+up[0]*run,foot[1]+up[1]*run],base=grade(...foot)+.04,high=grade(...end)+.15;
+  const stairPoint=(u,side)=>[foot[0]+up[0]*u+up[1]*side,foot[1]+up[1]*u-up[0]*side];
+  const rise=(high-base)/n,angle=Math.atan2(up[0],up[1]);
+  for(let i=0;i<n;i++){
+    const p=stairPoint((i+.5)*run/n,0);
+    boxR(F,p[0],base+(i+1)*rise-.35,p[1],width,.35,run/n+.011,angle,col("#a39d93"),R.plain);
+  }
+  if(!detail)API.stairHeight=(x,z)=>{
+    const ax=x-foot[0],az=z-foot[1],u=ax*up[0]+az*up[1],v=ax*up[1]-az*up[0];
+    if(u<0||u>run||Math.abs(v)>width/2)return null;
+    return base+(1+Math.min(n-1,Math.floor(n*u/run)))*rise;
+  };
+  // The glass at the lower entrance meets the stairs lengthwise, under two IPE fascias.
+  for(let i=0;i<7;i++){
+    const u=i*2,cen=stairPoint(u+1,2.02),p=stairPoint(u,2.02),q=stairPoint(u+2,2.02);
+    const lo=Math.min(grade(...p),grade(...q))-.22,shopHead=base+3.88;
+    quad4(F,[[p[0],lo,p[1]],[q[0],lo,q[1]],[q[0],shopHead,q[1]],[p[0],shopHead,p[1]]],
+      [-up[1],0,up[0]],cellUV(R.fac[2],.95,.95),K4([.86,.90,.88]));
+    for(const y of [shopHead,shopHead+2.80]){
+      boxR(F,cen[0],y,cen[1],.38,1.78,2.02,angle,[.76,.55,.41],R.wood);
+      boxR(F,cen[0],y-.12,cen[1],.46,.11,2.02,angle,GR,R.plain);
+    }
+    boxR(N,p[0],lo,p[1],.16,shopHead-lo,.085,angle,GR,R.plain);
+  }
   if(detail)return toGeo([[N]]);
   return {geo:toGeo([[F]]),panes,slats,mTop,pTop,mLo,pLo};}
 

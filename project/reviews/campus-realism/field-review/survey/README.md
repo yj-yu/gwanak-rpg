@@ -2,9 +2,7 @@
 
 각 번호의 게임 화면은 동쪽, 서쪽, 남쪽, 북쪽, 상공 순이다. 본동과 떨어진 연결동도 통로 자체에 카메라를 맞췄다. 표의 실물 링크는 촬영 당시 공개된 대표 구도여서 후면이나 지붕까지 보이지 않는 경우가 있다. 각 구간 이름을 누르면 게임 화면 원본 크기의 판을 열 수 있다.
 
-47개 추가 시설은 [학교 좌표에서 촬영한 화면과 실제 사진](공식지도-추가시설.md)에 있다. 예전 사진에 기록된 75동 복지관은 철거됐다. 아래 75동 실물 링크는 준공 뒤 융합관 사진이다.
-
-[239개 동과 시설의 도로 시점 대조](거리뷰-대조.md)에는 거리뷰 촬영일과 방향, 같은 위치의 게임 화면, 장소별 관찰 결과를 담았다. 아래 다섯 방향 판은 이 대조에 앞서 촬영한 기록이다.
+2026년 12월 3일 수정본에서 게임 건물과 연결통로 426개를 다시 촬영한 2,130개 화면이다. 200개에는 동 번호가 있고 나머지 226개에는 번호 대신 게임 지도 식별자·중심 좌표를 표시했다. 번호는 학교 지도와 별도 시설을 함께 살폈다. [239곳의 실제 거리뷰와 게임 비교](거리뷰-대조.md) · [학교 시설 47곳의 추가 다섯 방향](공식지도-추가시설.md)
 
 ## 번호가 있는 건물과 연결통로
 
@@ -93,7 +91,7 @@
 | 48-1동 전파천문대 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000060.jpg) | [앞선 비교](../../buildings/48-1.webp) |
 | 49동 예술관연구동 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000061.jpg) | [앞선 비교](../../buildings/49.webp) |
 
-### [50동 ~ 59동](number-06.webp)
+### [50동 ~ 57-1동](number-06.webp)
 
 | 건물 | 실제 사진 | 앞선 비교 기록 |
 | --- | --- | --- |
@@ -101,19 +99,21 @@
 | 51동 예술관(미대)2 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000063.jpg) | [앞선 비교](../../buildings/51.webp) |
 | 52동 예술관(미대)3 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000064.jpg) | [앞선 비교](../../buildings/52.webp) |
 | 52-1동 미대교양실습동 | [사진](https://panorama.pstatic.net/image/b567bddQWzYNPHqQUoj5Zg/512/T/r) | [앞선 비교](../../buildings/52-1.webp) |
+| 52-2동 야외조각실습장2 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000065.jpg) | [앞선 기록](../../외관재점검.md) |
 | 53동 예술관(음대)1 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000066.jpg) | [앞선 비교](../../buildings/53.webp) |
 | 54동 음악대학 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000067.jpg) | [앞선 비교](../../buildings/54.webp) |
 | 55동 음악대학 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000068.jpg) | [앞선 비교](../../buildings/55.webp) |
 | 56동 자연과학관10 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000069.jpg) | [앞선 비교](../../buildings/56.webp) |
+| 56-1동 관악 56-1동[김철수물리관] | [사진](https://map.snu.ac.kr/api/upload/building/30e5e582-1901-4151-b120-18fa2b749663.png) | [앞선 기록](../../외관재점검.md) |
 | 57동 행정대학원 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000070.jpg) | [앞선 비교](../../buildings/57.webp) |
 | 57-1동 행정대학원 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000071.jpg) | [앞선 비교](../../buildings/57-1.webp) |
-| 58동 SK경영관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000072.jpg) | [앞선 비교](../../buildings/58.webp) |
-| 59동 LG경영관(경영연구관및산학협동관) | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000073.jpg) | [앞선 비교](../../buildings/59.webp) |
 
-### [59-1동 ~ 70동](number-07.webp)
+### [58동 ~ 67동](number-07.webp)
 
 | 건물 | 실제 사진 | 앞선 비교 기록 |
 | --- | --- | --- |
+| 58동 SK경영관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000072.jpg) | [앞선 비교](../../buildings/58.webp) |
+| 59동 LG경영관(경영연구관및산학협동관) | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000073.jpg) | [앞선 비교](../../buildings/59.webp) |
 | 59-1동 경영연구소·산학협동관 | [사진](https://ecn.edailystatic.com/data/ecn/image/2022/12/19/ecn22d79b8c-0bb1-4a71-8955-d7c056a14b38.jpg) | [앞선 비교](../../buildings/59-1.webp) |
 | 60동 행정관 | [사진](https://map.snu.ac.kr/api/upload/building/415e399d-814f-44c2-973b-6fab7278676a.jpg) | [앞선 비교](../../buildings/60.webp) |
 | 61동 기초교육원 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000075.jpg) | [앞선 비교](../../buildings/61.webp) |
@@ -124,13 +124,13 @@
 | 65동 교수회관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000080.jpg) | [앞선 비교](../../buildings/65.webp) |
 | 66동 학군단 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000081.jpg) | [앞선 비교](../../buildings/66.webp) |
 | 67동 NH농협두레문예관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000082.jpg) | [앞선 비교](../../buildings/67.webp) |
-| 69동 실험동물자원관리원 | [사진](https://photosnu.snu.ac.kr/webdata/photo/main/8e2zfb2zc2bz462z7fdz3bez44ez2c2zf00zc25za2.jpg) | [앞선 비교](../../buildings/69.webp) |
-| 70동 박물관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000086.jpg) | [앞선 비교](../../buildings/70.webp) |
 
-### [71동 ~ 82동](number-08.webp)
+### [69동 ~ 80-1동](number-08.webp)
 
 | 건물 | 실제 사진 | 앞선 비교 기록 |
 | --- | --- | --- |
+| 69동 실험동물자원관리원 | [사진](https://photosnu.snu.ac.kr/webdata/photo/main/8e2zfb2zc2bz462z7fdz3bez44ez2c2zf00zc25za2.jpg) | [앞선 비교](../../buildings/69.webp) |
+| 70동 박물관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000086.jpg) | [앞선 비교](../../buildings/70.webp) |
 | 71동 체육관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000087.jpg) | [앞선 비교](../../buildings/71.webp) |
 | 71-2동 포스코 스포츠센터 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000088.jpg) | [앞선 비교](../../buildings/71-2.webp) |
 | 72동 법학도서관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000089.jpg) | [앞선 비교](../../buildings/72.webp) |
@@ -141,13 +141,13 @@
 | 76동 제4식당 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000094.jpg) | [앞선 비교](../../buildings/76.webp) |
 | 80동 수의대부속동물병원 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000096.jpg) | [앞선 비교](../../buildings/80.webp) |
 | 80-1동 반려동물병원 | [사진](https://www.dmppartners.com/ufiles/project/597bc578ba22ff9b849d44977b28246cfc476444.jpg) | [앞선 비교](../../buildings/80-1.webp) |
-| 81동 생명공학연구동 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000098.jpg) | [앞선 비교](../../buildings/81.webp) |
-| 82동 환경대학원 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000099.jpg) | [앞선 비교](../../buildings/82.webp) |
 
-### [83동 ~ 105동](number-09.webp)
+### [81동 ~ 104동](number-09.webp)
 
 | 건물 | 실제 사진 | 앞선 비교 기록 |
 | --- | --- | --- |
+| 81동 생명공학연구동 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000098.jpg) | [앞선 비교](../../buildings/81.webp) |
+| 82동 환경대학원 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000099.jpg) | [앞선 비교](../../buildings/82.webp) |
 | 83동 인문사회계멀티미디어강의동 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000100.jpg) | [앞선 비교](../../buildings/83.webp) |
 | 84동 근대법학교육100주년기념관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000101.jpg) | [앞선 비교](../../buildings/84.webp) |
 | 85동 수의과대학 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000102.jpg) | [앞선 비교](../../buildings/85.webp) |
@@ -158,35 +158,45 @@
 | 102동 정보화본부 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000111.jpg) | [앞선 비교](../../buildings/102.webp) |
 | 103동 규장각 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000112.jpg) | [앞선 비교](../../buildings/103.webp) |
 | 104동 반도체공동연구소 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000113.jpg) | [앞선 비교](../../buildings/104.webp) |
-| 104-1동 반도체교육관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000114.jpg) | [앞선 비교](../../buildings/104-1.webp) |
-| 105동 유전공학연구소 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000117.jpg) | [앞선 비교](../../buildings/105.webp) |
 
-### [109동 ~ 135동](number-10.webp)
+### [104-1동 ~ 127-1동](number-10.webp)
 
 | 건물 | 실제 사진 | 앞선 비교 기록 |
 | --- | --- | --- |
+| 104-1동 반도체교육관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000114.jpg) | [앞선 비교](../../buildings/104-1.webp) |
+| 105동 유전공학연구소 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000117.jpg) | [앞선 비교](../../buildings/105.webp) |
+| 107-1동 방가로1 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000121.jpg) | [앞선 기록](../../외관재점검.md) |
+| 107-3동 방가로3 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000123.jpg) | [앞선 기록](../../외관재점검.md) |
 | 109동 자하연식당 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000124.jpg) | [앞선 비교](../../buildings/109.webp) |
+| 111동 사범대학 간이식당 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000126.jpg) | [앞선 기록](../../외관재점검.md) |
 | 113동 동원생활관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000127.jpg) | [앞선 비교](../../buildings/113.webp) |
 | 125동 호암교수회관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000139.jpg) | [앞선 비교](../../buildings/125.webp) |
 | 125-1동 호암교수회관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000140.jpg) | [앞선 비교](../../buildings/125-1.webp) |
 | 126동 호암동관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000142.jpg) | [앞선 비교](../../buildings/126.webp) |
 | 127동 호암교수회관(뜨란채) | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000143.jpg) | [앞선 비교](../../buildings/127.webp) |
+| 127-1동 호암교수회관관리실 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000144.jpg) | [앞선 기록](../../외관재점검.md) |
+
+### [128동 ~ 139-1동](number-11.webp)
+
+| 건물 | 실제 사진 | 앞선 비교 기록 |
+| --- | --- | --- |
+| 128동 호암창고 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000145.jpg) | [앞선 기록](../../외관재점검.md) |
 | 129동 수리과학연구동 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000146.jpg) | [앞선 비교](../../buildings/129.webp) |
 | 130동 기초전력연구원 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000147.jpg) | [앞선 비교](../../buildings/130.webp) |
 | 131동 신소재공동연구소 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000148.jpg) | [앞선 비교](../../buildings/131.webp) |
 | 132동 뉴미디어통신공동연구소 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000149.jpg) | [앞선 비교](../../buildings/132.webp) |
 | 133동 자동화연구소 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000150.jpg) | [앞선 비교](../../buildings/133.webp) |
 | 135동 에너지신기술연구동 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000151.jpg) | [앞선 비교](../../buildings/135.webp) |
-
-### [137동 ~ 149동](number-11.webp)
-
-| 건물 | 실제 사진 | 앞선 비교 기록 |
-| --- | --- | --- |
 | 137동 언어교육원 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000152.jpg) | [앞선 비교](../../buildings/137.webp) |
 | 137-1동 느티나무 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000153.jpg) | [앞선 비교](../../buildings/137-1.webp) |
 | 138동 컴퓨터연구소 | [사진](https://panorama.pstatic.net/image/RLvN__xwEIDo2sMHMovisw/512/T/f) | [앞선 비교](../../buildings/138.webp) |
 | 139동 공동기기원 | [사진](https://panorama.pstatic.net/image/TUPcFQqeGmZjfihHGJDBWg/512/T/l) | [앞선 비교](../../buildings/139.webp) |
 | 139-1동 정전가속기동 | [사진](https://panorama.pstatic.net/image/YdZkdX-QHpp_5bsEXLEH7w/512/T/l) | [앞선 비교](../../buildings/139-1.webp) |
+
+### [140동 ~ 153동](number-12.webp)
+
+| 건물 | 실제 사진 | 앞선 비교 기록 |
+| --- | --- | --- |
 | 140동 국제대학원 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000158.jpg) | [앞선 비교](../../buildings/140.webp) |
 | 140-1동 국제대학원2 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000159.jpg) | [앞선 비교](../../buildings/140-1.webp) |
 | 140-2동 국제회의동 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000160.jpg) | [앞선 비교](../../buildings/140-2.webp) |
@@ -194,32 +204,33 @@
 | 142동 약학관5 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000162.jpg) | [앞선 비교](../../buildings/142.webp) |
 | 143동 약대신약개발연구센터 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000163.jpg) | [앞선 비교](../../buildings/143.webp) |
 | 149동 종합운동장본부석 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000165.jpg) | [앞선 비교](../../buildings/149.webp) |
-
-### [150동 ~ 223동](number-12.webp)
-
-| 건물 | 실제 사진 | 앞선 비교 기록 |
-| --- | --- | --- |
 | 150동 명예교수연구동 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000166.jpg) | [앞선 비교](../../buildings/150.webp) |
 | 151동 미술관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000167.jpg) | [앞선 비교](../../buildings/151.webp) |
 | 152동 국제처 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000168.jpg) | [앞선 비교](../../buildings/152.webp) |
 | 152-1동 롯데국제교육관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000169.jpg) | [앞선 비교](../../buildings/152-1.webp) |
 | 153동 우정원 글로벌사회공헌센터 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000170.jpg) | [앞선 비교](../../buildings/153.webp) |
+
+### [200동 ~ 253동](number-13.webp)
+
+| 건물 | 실제 사진 | 앞선 비교 기록 |
+| --- | --- | --- |
 | 200동 농업생명과학대학 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000171.jpg) | [앞선 비교](../../buildings/200.webp) |
 | 201동 농업생명과학대학환경관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000172.jpg) | [앞선 비교](../../buildings/201.webp) |
 | 203동 SPC농생명과학 및 기초과학연구동 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000173.jpg) | [앞선 비교](../../buildings/203.webp) |
+| 207동 야외조각실습장1 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000174.jpg) | [앞선 기록](../../외관재점검.md) |
 | 220동 종합교육연구동 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000175.jpg) | [앞선 비교](../../buildings/220.webp) |
 | 221동 보건대학원 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000176.jpg) | [앞선 비교](../../buildings/221.webp) |
 | 222동 생활과학대학 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000177.jpg) | [앞선 비교](../../buildings/222.webp) |
 | 223동 우석경제관 | [사진](https://photosnu.snu.ac.kr/webdata/photo/medium/4/c/4cezfd2z783zde9zf1fzc25z6d0za08z4bazccez18.jpg) | [앞선 비교](../../buildings/223.webp) |
-
-### [250동 ~ 311동](number-13.webp)
-
-| 건물 | 실제 사진 | 앞선 비교 기록 |
-| --- | --- | --- |
 | 250동 인문관연결동(1동-2동) | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000001.jpg) | [앞선 비교](../../buildings/250.webp) |
 | 251동 사회관연결동(6동-7동) | [사진](https://map.seoul.go.kr/smgis/ucimgs/conts/1737457422638/1737457422638_bfsnu_20250623030604_1.png) | [앞선 비교](../../buildings/251.webp) |
 | 252동 교육관연결동(10동-11동) | [사진](https://panorama.pstatic.net/image/TqGW-cgszigXq2VZIUiSJA/512/T/l) | [앞선 비교](../../buildings/252.webp) |
 | 253동 화학관연결동(22동-23동) | [사진](https://map.seoul.go.kr/smgis/ucimgs/conts/1737457422638/1737457422638_seonyeong_20250623100133_1.png) | [앞선 비교](../../buildings/253.webp) |
+
+### [254동 ~ 316동](number-14.webp)
+
+| 건물 | 실제 사진 | 앞선 비교 기록 |
+| --- | --- | --- |
 | 254동 물리관연결동(25동-27동) | [사진](https://panorama.pstatic.net/image/1DCjD1wp8UlpSuH70L5o4g/512/T/l) | [앞선 비교](../../buildings/254.webp) |
 | 255동 예능관연결동(51동-52동) | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000063.jpg) | [앞선 비교](../../buildings/255.webp) |
 | 300동 유회진 학술정보관 | [사진](https://panorama.pstatic.net/image/X8-ghSMTBPylr5gkhxCozg/512/T/r) | [앞선 비교](../../buildings/300.webp) |
@@ -228,15 +239,15 @@
 | 303동 해동첨단공학관 | [사진](https://cdn.imweb.me/thumbnail/20240503/2eb1d5baa25de.jpg) | [앞선 비교](../../buildings/303.webp) |
 | 310동 엔지니어하우스 | [사진](https://aip.snu.ac.kr/img/intro/img_external.png) | [앞선 비교](../../buildings/310.webp) |
 | 311동 화학공정신기술연구소 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000182.jpg) | [앞선 비교](../../buildings/311.webp) |
-
-### [312동 ~ 905동](number-14.webp)
-
-| 건물 | 실제 사진 | 앞선 비교 기록 |
-| --- | --- | --- |
 | 312동 정밀기계연구소실험연구동 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000183.jpg) | [앞선 비교](../../buildings/312.webp) |
 | 313동 정밀기계공동연구소 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000184.jpg) | [앞선 비교](../../buildings/313.webp) |
 | 314동 차세대자동차신기술연구소 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000185.jpg) | [앞선 비교](../../buildings/314.webp) |
 | 316동 대형구조실험동 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000186.jpg) | [앞선 비교](../../buildings/316.webp) |
+
+### [331동 ~ 917동](number-15.webp)
+
+| 건물 | 실제 사진 | 앞선 비교 기록 |
+| --- | --- | --- |
 | 331동 차량정비고 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000188.jpg) | [앞선 비교](../../buildings/331.webp) |
 | 500동 대학원연구동(2단계) | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000190.jpg) | [앞선 비교](../../buildings/500.webp) |
 | 900동 대학원 생활관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000192.jpg) | [앞선 비교](../../buildings/900.webp) |
@@ -245,15 +256,15 @@
 | 903동 대학원 생활관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000195.jpg) | [앞선 비교](../../buildings/903.webp) |
 | 904동 대학원 생활관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000196.jpg) | [앞선 비교](../../buildings/904.webp) |
 | 905동 대학원 생활관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000197.jpg) | [앞선 비교](../../buildings/905.webp) |
-
-### [906동 ~ 925동](number-15.webp)
-
-| 건물 | 실제 사진 | 앞선 비교 기록 |
-| --- | --- | --- |
 | 906동 대학원 생활관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000198.jpg) | [앞선 비교](../../buildings/906.webp) |
 | 915동 외국인학생기숙사 | [사진](https://map.snu.ac.kr/api/upload/building/92e72525-d47f-413b-a3bf-4e8b55c5fa4e.jpg) | [앞선 비교](../../buildings/915.webp) |
 | 916동 외국인학생기숙사 | [사진](https://map.snu.ac.kr/api/upload/building/02d2e01f-f57e-4a74-a475-11be6bdc260e.jpg) | [앞선 비교](../../buildings/916.webp) |
 | 917동 외국인학생기숙사 | [사진](https://map.snu.ac.kr/api/upload/building/5b81faad-a197-4bf1-85d1-be2b0757e265.jpg) | [앞선 비교](../../buildings/917.webp) |
+
+### [918동 ~ 933동](number-16.webp)
+
+| 건물 | 실제 사진 | 앞선 비교 기록 |
+| --- | --- | --- |
 | 918동 대학원 생활관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000199.jpg) | [앞선 비교](../../buildings/918.webp) |
 | 919동 학부 생활관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000200.jpg) | [앞선 비교](../../buildings/919.webp) |
 | 920동 관악사후생관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000201.jpg) | [앞선 비교](../../buildings/920.webp) |
@@ -262,15 +273,15 @@
 | 923동 학부 생활관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000204.jpg) | [앞선 비교](../../buildings/923.webp) |
 | 924동 학부 생활관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000205.jpg) | [앞선 비교](../../buildings/924.webp) |
 | 925동 학부 생활관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000206.jpg) | [앞선 비교](../../buildings/925.webp) |
-
-### [926동 ~ 946동](number-16.webp)
-
-| 건물 | 실제 사진 | 앞선 비교 기록 |
-| --- | --- | --- |
 | 926동 학부 생활관 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000207.jpg) | [앞선 비교](../../buildings/926.webp) |
 | 931동 관악사 (가족생활관) | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000208.jpg) | [앞선 비교](../../buildings/931.webp) |
 | 932동 관악사 (가족생활관) | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000209.jpg) | [앞선 비교](../../buildings/932.webp) |
 | 933동 관악사 (가족생활관) | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000210.jpg) | [앞선 비교](../../buildings/933.webp) |
+
+### [934동 ~ 946동](number-17.webp)
+
+| 건물 | 실제 사진 | 앞선 비교 기록 |
+| --- | --- | --- |
 | 934동 관악사 (가족생활관) | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000211.jpg) | [앞선 비교](../../buildings/934.webp) |
 | 935동 관악사 (가족생활관) | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000212.jpg) | [앞선 비교](../../buildings/935.webp) |
 | 940동 연구공원 | [사진](https://map.snu.ac.kr/api/upload/default/F_BUILD_0000214.jpg) | [앞선 비교](../../buildings/940.webp) |
@@ -309,14 +320,13 @@
 | b339 국제백신연구소 | 교내 | 793, -302 |
 | b348 코웨이 R&D 센터 | 교내 | 836, -360 |
 | b349 국제백신연구소 | 교내 | 768, -225 |
-| b350 Caffè Pascucci | 교내 | 365, 308 |
 | b355 919D | 교내 | 692, -62 |
+| b364 919A | 교내 | 651, -160 |
 
 ### [부속 시설 및 배경 2](site-02.webp)
 
 | 건물 | 지도상 위치 | 중심 (x, z) |
 | --- | --- | --- |
-| b364 919A | 교내 | 651, -160 |
 | b365 919C | 교내 | 695, -88 |
 | b379 파워플랜트 | 교내 | 343, -470 |
 | b380 신림변전소 | 교내 | 342, -515 |
@@ -339,12 +349,12 @@
 | b109 이름 미상 | 경계 밖 | -1052, -481 |
 | b11 이름 미상 | 경계 밖 | -1059, -378 |
 | b110 이름 미상 | 경계 밖 | -1043, -480 |
+| b111 이름 미상 | 경계 밖 | -1034, -479 |
 
 ### [부속 시설 및 배경 3](site-03.webp)
 
 | 건물 | 지도상 위치 | 중심 (x, z) |
 | --- | --- | --- |
-| b111 이름 미상 | 경계 밖 | -1034, -479 |
 | b112 이름 미상 | 경계 밖 | -996, -476 |
 | b113 이름 미상 | 경계 밖 | -1023, -422 |
 | b114 이름 미상 | 경계 밖 | -1065, -385 |
@@ -367,12 +377,12 @@
 | b13 이름 미상 | 경계 밖 | -1077, -377 |
 | b130 이름 미상 | 경계 밖 | -1096, -812 |
 | b131 이름 미상 | 경계 밖 | -976, -394 |
+| b132 이름 미상 | 경계 밖 | -843, -567 |
 
 ### [부속 시설 및 배경 4](site-04.webp)
 
 | 건물 | 지도상 위치 | 중심 (x, z) |
 | --- | --- | --- |
-| b132 이름 미상 | 경계 밖 | -843, -567 |
 | b133 이름 미상 | 경계 밖 | -707, -584 |
 | b134 이름 미상 | 경계 밖 | -794, -575 |
 | b135 이름 미상 | 경계 밖 | -793, -532 |
@@ -395,12 +405,12 @@
 | b150 이름 미상 | 경계 밖 | -1141, -392 |
 | b151 이름 미상 | 경계 밖 | -1118, -390 |
 | b152 이름 미상 | 경계 밖 | -1014, -918 |
+| b153 이름 미상 | 경계 밖 | -810, -681 |
 
 ### [부속 시설 및 배경 5](site-05.webp)
 
 | 건물 | 지도상 위치 | 중심 (x, z) |
 | --- | --- | --- |
-| b153 이름 미상 | 경계 밖 | -810, -681 |
 | b154 이름 미상 | 경계 밖 | -816, -788 |
 | b155 이름 미상 | 경계 밖 | -854, -779 |
 | b156 서울대벤처타운역신림스퀘어 | 경계 밖 | -1110, -930 |
@@ -423,12 +433,12 @@
 | b171 이름 미상 | 경계 밖 | -1011, -460 |
 | b172 이름 미상 | 경계 밖 | -1000, -460 |
 | b173 이름 미상 | 경계 밖 | -986, -463 |
+| b174 이름 미상 | 경계 밖 | -976, -463 |
 
 ### [부속 시설 및 배경 6](site-06.webp)
 
 | 건물 | 지도상 위치 | 중심 (x, z) |
 | --- | --- | --- |
-| b174 이름 미상 | 경계 밖 | -976, -463 |
 | b18 이름 미상 | 경계 밖 | -1037, -364 |
 | b19 이름 미상 | 경계 밖 | -1014, -334 |
 | b2 관악산119구조대 | 경계 밖 | -533, 527 |
@@ -451,12 +461,12 @@
 | b320 이름 미상 | 경계 밖 | -405, -637 |
 | b321 관악로 공중화장실 | 경계 밖 | -331, -525 |
 | b322 이름 미상 | 경계 밖 | -390, -792 |
+| b323 신림공영차고지관리동 | 경계 밖 | -401, -833 |
 
 ### [부속 시설 및 배경 7](site-07.webp)
 
 | 건물 | 지도상 위치 | 중심 (x, z) |
 | --- | --- | --- |
-| b323 신림공영차고지관리동 | 경계 밖 | -401, -833 |
 | b324 이름 미상 | 경계 밖 | -325, -800 |
 | b325 세븐일레븐 | 경계 밖 | -294, -534 |
 | b33 이름 미상 | 경계 밖 | -943, -239 |
@@ -479,12 +489,12 @@
 | b4 이름 미상 | 경계 밖 | -1121, 46 |
 | b40 이름 미상 | 경계 밖 | -1037, -333 |
 | b41 이름 미상 | 경계 밖 | -1139, -372 |
+| b42 이름 미상 | 경계 밖 | -1135, -358 |
 
 ### [부속 시설 및 배경 8](site-08.webp)
 
 | 건물 | 지도상 위치 | 중심 (x, z) |
 | --- | --- | --- |
-| b42 이름 미상 | 경계 밖 | -1135, -358 |
 | b43 이름 미상 | 경계 밖 | -1077, -334 |
 | b44 이름 미상 | 경계 밖 | -991, -273 |
 | b45 이름 미상 | 경계 밖 | -519, -946 |
@@ -507,12 +517,12 @@
 | b60 이름 미상 | 경계 밖 | -705, -607 |
 | b61 이름 미상 | 경계 밖 | -851, -867 |
 | b62 이름 미상 | 경계 밖 | -1013, -818 |
+| b63 이름 미상 | 경계 밖 | -1062, -792 |
 
 ### [부속 시설 및 배경 9](site-09.webp)
 
 | 건물 | 지도상 위치 | 중심 (x, z) |
 | --- | --- | --- |
-| b63 이름 미상 | 경계 밖 | -1062, -792 |
 | b64 이름 미상 | 경계 밖 | -1085, -856 |
 | b65 이름 미상 | 경계 밖 | -814, -872 |
 | b66 이름 미상 | 경계 밖 | -857, -938 |
@@ -535,12 +545,12 @@
 | b81 이름 미상 | 경계 밖 | -1099, -495 |
 | b82 이름 미상 | 경계 밖 | -1100, -487 |
 | b83 이름 미상 | 경계 밖 | -1101, -478 |
+| b84 이름 미상 | 경계 밖 | -1135, -553 |
 
 ### [부속 시설 및 배경 10](site-10.webp)
 
 | 건물 | 지도상 위치 | 중심 (x, z) |
 | --- | --- | --- |
-| b84 이름 미상 | 경계 밖 | -1135, -553 |
 | b85 이름 미상 | 경계 밖 | -1132, -540 |
 | b86 이름 미상 | 경계 밖 | -1141, -540 |
 | b87 이름 미상 | 경계 밖 | -1134, -528 |

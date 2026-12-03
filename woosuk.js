@@ -162,7 +162,40 @@ function build(){
   const span=smax-smin;
   // The crossing is on the west side of the two long elevations.
   let physicalWindows=0;
+  // September 2025 south panorama looks squarely onto original edge 5.
+  // Stationing on the whole end keeps the central shaft aligned where the
+  // stepped roof divides this single elevation into several clipped lengths.
+  const capA=b.p[5],capB=b.p[6],capWidth=Math.hypot(capB[0]-capA[0],capB[1]-capA[1]);
+  const capAxis=[(capB[0]-capA[0])/capWidth,(capB[1]-capA[1])/capWidth],capNormal=[-capAxis[1],capAxis[0]];
+  function southEnd(a,c,nx,nz,y,h,f){
+    if(nx*capNormal[0]+nz*capNormal[1]<.98)return false;
+    const station=q=>(q[0]-capA[0])*capAxis[0]+(q[1]-capA[1])*capAxis[1];
+    const offset=(a[0]-capA[0])*capNormal[0]+(a[1]-capA[1])*capNormal[1];
+    if(Math.abs(offset)>1)return false;
+    const u0=Math.min(station(a),station(c)),u1=Math.max(station(a),station(c));
+    const angle=Math.atan2(capAxis[1],capAxis[0]),at=(s,d)=>[capA[0]+capAxis[0]*s+nx*d,capA[1]+capAxis[1]*s+nz*d];
+    const panel=(left,right,low,high,d,glass,k)=>{
+      const v=(s,height)=>{const q=at(s,d);return [q[0],height,q[1],nx,0,nz,s/(glass?capWidth:2.1),height/(glass?FH:1.49),k];};
+      quad(glass?CG:CC,v(left,low),v(right,low),v(right,high),v(left,high));
+    };
+    const strips=[0,.349,.451,.562,.667,1];
+    for(let j=0;j<strips.length-1;j++){
+      const l=Math.max(u0,strips[j]*capWidth),r=Math.min(u1,strips[j+1]*capWidth);
+      if(r-l<.01)continue;
+      const center=j===2,side=j===0||j===4,lo=y+(center?.12:h*.24),hi=y+h-(center?.11:h*.27),
+        d=f===0?-1.67:side?0:center?-.16:-.88;
+      if(side&&f>0){panel(l,r,y,y+h,d,false,.56);continue;}
+      panel(l,r,y,y+h,d-.14,false,f===0?.31:center?.38:.59);panel(l,r,lo,hi,d,true,center?.78:.66);
+      for(let u=Math.ceil(l/(center?.68:1.25))*(center?.68:1.25);u<r;u+=center?.68:1.25)
+        box(CC,at(u,d+.03),lo,center?.115:.057,Math.max(.09,hi-lo),center?.35:.12,angle,center?.94:.51);
+      for(const m of [.06,.54,.95])box(CC,at((l+r)/2,d+.05),y+h*m,r-l,.07,.16,angle,.81);
+      if(f>0&&!center)box(CC,at((l+r)/2,-.45),y-.04,r-l,.42,.95,angle,.77);
+      if(f===0)box(CC,at((l+r)/2,-.8),y+h-.17,r-l,.17,1.82,angle,.66);
+    }
+    return true;
+  }
   function elevation(a,c,nx,nz,y0,f,fh) {
+    if(southEnd(a,c,nx,nz,y0,fh,f))return;
     const dx=c[0]-a[0],dz=c[1]-a[1],length=Math.hypot(dx,dz);
     if(length<.004)return;
     const ux=dx/length,uz=dz/length;

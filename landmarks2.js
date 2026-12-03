@@ -171,11 +171,11 @@ let backGate=null;
       const k=sign("backgate","서울대학교 후문",{bg:"#56524c",fg:"#f4efe4",aspect:2.6/.32,ts:40,sub:"낙성대 방면, 연구공원",ss:20});
       c.parts.push(box("#8f897f",x,y+0.15,z,3.4,0.3,1.0,ry),box("#a39d92",x,y+0.75,z,3.0,1.0,0.7,ry),box("#8f897f",x,y+1.28,z,3.1,0.06,0.78,ry));
       addFace(c,k,2.6,0.32,x,y+0.8,z,ry,0.36);addFace(c,k,2.6,0.32,x,y+0.8,z,ry+Math.PI,0.36);use(x,z,1.8);items.push([x,z]);break;}}
+  API.guardSpot={x:595.6,z:-294.1,ry:1.32};
   // 경비 초소 + 올린 차단봉 (한쪽)
   for(const sd of [1,-1]){let done=false;for(let off=half+1.6;off<half+6&&!done;off+=1){const x=hit.x+nx*sd*off+tx*5,z=hit.z+nz*sd*off+tz*5;if(!clear(x,z,1.5,{pad:0.5,lm:5}))continue;const y=gH(x,z),c=chunk(x,z);
       // 초소 건물은 zone-south.js 가 기와 지붕 수위실(144)로 짓는다(꺼져 있으면 상자 초소)
-      if(window.ZoneSouth&&!ZoneSouth.off)API.guardSpot={x,z,ry:roadRy};
-      else c.parts.push(box("#e7e3da",x,y+1.2,z,2.0,2.4,2.0,roadRy),box("#3d4c5a",x,y+1.55,z,2.04,0.8,1.6,roadRy),box("#b9b4aa",x,y+2.5,z,2.4,0.15,2.4,roadRy),box("#8f897f",x,y+0.05,z,2.3,0.1,2.3,roadRy));
+      if(!window.ZoneSouth||ZoneSouth.off)c.parts.push(box("#e7e3da",x,y+1.2,z,2.0,2.4,2.0,roadRy),box("#3d4c5a",x,y+1.55,z,2.04,0.8,1.6,roadRy),box("#b9b4aa",x,y+2.5,z,2.4,0.15,2.4,roadRy),box("#8f897f",x,y+0.05,z,2.3,0.1,2.3,roadRy));
       const px=hit.x+nx*sd*(half+0.6)+tx*7,pz=hit.z+nz*sd*(half+0.6)+tz*7,py=gH(px,pz);c.parts.push(box("#d0d4d8",px,py+0.5,pz,0.3,1.0,0.3,roadRy),box("#c0392b",px,py+2.4,pz,0.1,3.4,0.1,roadRy,0,0.12),box("#f4f4ef",px,py+1.9,pz,0.11,0.4,0.11,roadRy,0,0.12),box("#f4f4ef",px,py+2.9,pz,0.11,0.4,0.11,roadRy,0,0.12));
       use(x,z,1.5);done=true;}if(done)break;}
   if(items.length){backGate={x:hit.x,z:hit.z};ITEMS.push({id:"backgate",name:"서울대학교 후문 (낙성대 방면)",x:Math.round(hit.x),z:Math.round(hit.z),src:"OSM 낙성대로 × 캠퍼스 경계 relation/11917142, 정류장 이름 '서울대후문.연구공원'"});}}/*i18n-skip*/

@@ -2,10 +2,10 @@
 (() => {
   "use strict";
   const spans = [
-    {id:"252", ends:["10","11"], a:[393.3,206.8], b:[388.6,216.0], width:3.20, clearance:.10, levels:3, bays:3, frame:0x526269, slab:0xc8c6ba, glass:0x7f9e9d, belt:.25, transom:2.26, entrance:true},
-    {id:"253", ends:["22","23"], a:[16.2,394.6], b:[8.3,411.8], width:3.75, clearance:2.8, levels:2, bays:9, frame:0x979f9b, slab:0xd4d7cd, glass:0x9fbdb2, belt:.44, transom:2.50},
+    {id:"252", ends:["10","11"], a:[393.3,206.8], b:[388.6,216.0], width:3.20, clearance:.10, levels:4, bays:3, frame:0x526269, slab:0xc8c6ba, glass:0x7f9e9d, belt:.25, transom:2.26, entrance:true},
+    {id:"253", ends:["22","23"], a:[16.2,394.6], b:[8.3,411.8], width:3.75, clearance:2.8, levels:2, bays:10, frame:0x536765, slab:0x8d9a96, glass:0x87aaa5, belt:.21, transom:2.46},
     {id:"254", ends:["25","27"], a:[-94.5,392.5], b:[-78.8,398.6], width:3.5, clearance:3.15, levels:1, bays:7, frame:0x9da9a1, slab:0xe1ded0, glass:0xb4c7bc, belt:.55, transom:2.24, supports:true},
-    {id:"255", ends:["51","52"], a:[158.5,-171.0], b:[170.7,-171.6], width:3.85, clearance:3.62, levels:2, bays:5, frame:0x354448, slab:0x596663, glass:0x91a9ab, belt:.32, transom:1.69}
+    {id:"255", ends:["51","52"], a:[158.5,-171.0], b:[170.7,-171.6], width:3.85, clearance:3.62, levels:2, bays:5, frame:0x2d3839, slab:0x454947, glass:0x91a9ab, belt:.32, transom:1.69}
   ];
   function build(game, span, metal, glazing) {
     const T=window.THREE;
@@ -14,7 +14,7 @@
     const ground=(x,z)=>window.Roads?.groundHeight?.(x,z)??game.hAt(x,z);
     const center=[(span.a[0]+span.b[0])/2,(span.a[1]+span.b[1])/2];
     const sill=ground(...center)+span.clearance, floorHeight=3.22, depth=span.width, step=length/span.bays;
-    const solid=[], glass=[];
+    const solid=[], glass=[], brick=[];
     function piece(out,u,v,y,l,h,w,color) {
       const here=new T.Vector3(span.a[0]+u*tx-v*tz,y+h/2,span.a[1]+u*tz+v*tx);
       out.push([new T.Matrix4().compose(here,rotation,new T.Vector3(l,h,w)),color]);
@@ -34,32 +34,49 @@
         }
         piece(solid,length/2,v-sign*.18,floor+.91,length,.046,.051,span.frame);
         // The view across 51's court shows the additional dark transom in the taller upper lights.
-        if(span.id==="255")piece(solid,length/2,v,floor+2.56,length,.063,.136,span.frame);
+        if(span.id==="255"){
+          piece(solid,length/2,v,floor+2.56,length,.063,.136,span.frame);
+          piece(solid,length/2,v,floor+.88,length,.11,.17,span.frame);
+        }
+        if(span.id==="253"){
+          // The green curtain wall has an opaque double channel at each slab
+          // and paired smaller upper lights above full-height central panes.
+          piece(solid,length/2,v,floor+.40,length,.11,.20,span.frame);
+          piece(solid,length/2,v,floor+2.93,length,.056,.17,span.frame);
+          for(let j=0;j<span.bays;j++)piece(solid,(j+.5)*step,v,floor+2.46,.045,.56,.13,span.frame);
+        }
       }
     }
+    if(span.id==="255")piece(solid,length/2,0,sill+span.levels*floorHeight-.04,length+.23,.64,depth+.31,span.slab);
     // 10·11동 사이의 오목한 접합부는 도로층에서 유리 쌍문으로 들어간다.
     if(span.entrance){
-      const v=-depth/2-.06, width=length*.64,mid=width/2;
-      // 거리 사진에서 출입구 위 돌출부는 흰 기둥 사이 벽돌 스팬드럴과 네 짝 띠창이다.
-      // 바로 옆에는 좁은 유리 연결부가 뒤로 들어가 있다.
-      const front=v-.59,brickColors=[0x65584e,0x746258,0x5d544e,0x705d52];
+      const v=-depth/2-.06,width=length*.65,mid=length*.49;
+      const front=v-1.84;
       for(let floor=1;floor<span.levels;floor++){
         const y=sill+floor*floorHeight;
-        piece(solid,mid,front,y+.05,width,1.70,.16,0x978a80);
-        for(let row=0;row<15;row++){
-          const start=row%2?-.15:0;
-          for(let col=0;start+col*.31<width;col++){
-            const left=Math.max(0,start+col*.31),right=Math.min(width,start+(col+1)*.31);
-            if(right-left>.02)piece(solid,(left+right)/2,front-.088,y+.07+row*.111,right-left-.012,.102,.028,brickColors[(3*col+row)%4]);
-          }
-        }
+        piece(brick,mid,front,y+.05,width,1.70,.19,0xffffff);
+        for(const side of [-1,1])piece(brick,mid+side*width*.49,(front+v)/2,y+.05,.16,1.70,v-front,0xffffff);
         piece(solid,mid,front,y+1.75,width,.12,.19,span.slab);
         piece(solid,mid,front,y+floorHeight-.22,width,.21,.20,span.slab);
-        for(let i=0;i<=4;i++)piece(solid,width*i/4,front,y+1.86,.069,1.18,.105,span.frame);
-        for(let i=0;i<4;i++)piece(glass,width*(i+.5)/4,front+.06,y+1.86,width/4-.06,1.16,.035,span.glass);
+        for(let i=0;i<=4;i++)piece(solid,mid+width*(i/4-.5),front,y+1.86,.069,1.18,.105,span.frame);
+        for(let i=0;i<4;i++)piece(glass,mid+width*((i+.5)/4-.5),front+.06,y+1.86,width/4-.06,1.16,.035,span.glass);
       }
-      for(const u of [.06,width-.06])piece(solid,u,front,sill,.20,span.levels*floorHeight,.23,span.slab);
-      piece(solid,mid,front-.20,sill+2.32,width,.15,1.27,span.slab);
+      for(const u of [mid-width/2+.13,mid+width/2-.13]){
+        piece(solid,u,front,sill,.37,span.levels*floorHeight,.42,span.slab);
+        piece(solid,u,(front+v)/2,sill+span.levels*floorHeight-.25,.39,.29,v-front,span.slab);
+      }
+      piece(solid,mid,(front+v)/2,sill+span.levels*floorHeight-.23,width+.10,.27,v-front+.18,span.slab);
+      piece(solid,mid,front-.20,sill+2.48,width+.44,.23,1.51,span.slab);
+      for(const side of [-1,1]){
+        piece(solid,mid+side*(width/2-.13),front-.64,sill,.22,2.48,.26,span.slab);
+        piece(solid,mid+side*(width/2-.17),front-.76,sill+.62,.055,.064,2.0,span.frame);
+      }
+      const landingAt=(u,vv)=>ground(span.a[0]+u*tx-vv*tz,span.a[1]+u*tz+vv*tx);
+      const first=landingAt(mid,front-2.26),door=sill+.07;
+      for(let i=0;i<5;i++){
+        const rise=door+(first-door)*i/4;
+        piece(solid,mid,front-.73-i*.35,rise-.28,width-.56,.28,.38,span.slab);
+      }
       piece(solid,mid,v,sill+.025,2.26,.075,.24,span.slab);
       for(const u of [mid-1.1,mid,mid+1.1])piece(solid,u,v,sill+.10,.065,2.2,.10,span.frame);
       piece(solid,mid,v,sill+2.28,2.26,.095,.11,span.frame);
@@ -73,10 +90,22 @@
     }
     const group=new T.Group(),unit=new T.BoxGeometry(1,1,1);
     group.name="campus-passage-"+span.id;
-    for(const [parts,material] of [[solid,metal],[glass,glazing]]){
+    const batches=[[solid,metal],[glass,glazing]];
+    if(brick.length){
+      const canvas=document.createElement("canvas");canvas.width=256;canvas.height=64;
+      const ctx=canvas.getContext("2d"),colors=["#594a42","#605149","#554a44","#65554b"];
+      ctx.fillStyle="#84776d";ctx.fillRect(0,0,256,64);
+      for(let row=0;row<10;row++)for(let i=-1;i<16;i++){
+        ctx.fillStyle=colors[(i+row*7+20)%4];ctx.fillRect(i*16+(row%2)*8+1,row*6.4+.6,15.1,5.6);
+      }
+      const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+      map.anisotropy=Math.min(8,game.renderer.capabilities.getMaxAnisotropy());
+      batches.push([brick,new T.MeshStandardMaterial({map,roughness:.91})]);
+    }
+    for(const [parts,material] of batches){
       const mesh=new T.InstancedMesh(unit,material,parts.length);
       parts.forEach(([matrix,tint],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(tint));});
-      mesh.castShadow=material===metal;mesh.receiveShadow=true;mesh.computeBoundingSphere();group.add(mesh);
+      mesh.castShadow=material!==glazing;mesh.receiveShadow=true;mesh.computeBoundingSphere();group.add(mesh);
     }
     game.scene.add(group);
     return {group,center,owners:span.ends.map(id=>game.BYDONG.get(id))};

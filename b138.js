@@ -65,11 +65,11 @@ function facadeAtlas(SW,SH){
   const stone=(x0,y0,mx,Y,base,dark)=>{const pw=1.2*mx,ph=0.65*my;g.fillStyle=dark||"#a8a6a1";g.fillRect(x0,y0,TW,TH);
     for(let y=y0+TH;y>y0-ph;y-=ph)for(let x=x0;x<x0+TW;x+=pw){const k=0.986+rnd()*0.032;const b=base;g.fillStyle=`rgb(${b[0]*k|0},${b[1]*k|0},${b[2]*k|0})`;g.fillRect(x+1.2,y-ph+1.2,pw-2.4,ph-2.4);}
     for(let i=0;i<TW*TH/90;i++){const v=rnd()<0.5?70:250;g.fillStyle=`rgba(${v},${v},${v},${0.03+rnd()*0.05})`;g.fillRect(x0+rnd()*TW,y0+rnd()*TH,1+rnd()*2,1+rnd()*2);}};
-  const STN=[208,201,197];
+  const STN=[202,183,177];
   // 청록 유리(창살 n칸), 짙은 프레임, 들인 그늘. lit = 발광맵에 켜 그림
   const glassWin=(x,y,w,h,n,tint)=>{const f=0.1*my;g.fillStyle="#2c3134";g.fillRect(x-f*0.2,y-f*0.2,w+f*0.4,h+f*0.4);
     const gx=x+f,gy=y+f,gw=w-2*f,gh=h-2*f;const gd=g.createLinearGradient(0,gy,0,gy+gh);
-    const T0=tint||["#9fd6da","#4ea3ad","#2b7380"];gd.addColorStop(0,T0[0]);gd.addColorStop(0.5,T0[1]);gd.addColorStop(1,T0[2]);g.fillStyle=gd;g.fillRect(gx,gy,gw,gh);
+    const T0=tint||["#b1cbca","#688e92","#405f67"];gd.addColorStop(0,T0[0]);gd.addColorStop(0.5,T0[1]);gd.addColorStop(1,T0[2]);g.fillStyle=gd;g.fillRect(gx,gy,gw,gh);
     for(let k=0;k<n;k++){const px=gx+gw*k/n;g.fillStyle=`rgba(230,248,250,${0.06+rnd()*0.12})`;g.beginPath();g.moveTo(px+gw/n*0.15,gy);g.lineTo(px+gw/n*0.45,gy);g.lineTo(px+gw/n*0.25,gy+gh);g.lineTo(px,gy+gh);g.closePath();g.fill();}
     g.fillStyle="#2c3134";for(let k=1;k<n;k++)g.fillRect(gx+gw*k/n-f*0.35,gy,f*0.7,gh);
     g.fillStyle="rgba(0,0,0,0.35)";g.fillRect(gx,gy,gw,f*0.9);

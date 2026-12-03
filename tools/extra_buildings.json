@@ -55,7 +55,79 @@
   },
   {"n": "야외조각실습장2", "d": "52-2", "al": null, "en": "Outdoor Sculpture Studio 2", "fl": 1, "h": 6.35, "hs": "register", "p": [[171.0, -235.0], [183.0, -226.0], [175.8, -216.4], [163.8, -225.4]], "c": [173.4, -225.7], "k": "art", "in": true, "mat": null, "col": null, "rcol": null, "shelterType": "workshop", "_ref": "서울시 건축물대장 102212785 및 37.46404,126.95294 항공영상의 나란한 지붕. 열린 철골 실습장."},
   {"n": "야외조각실습장1", "d": "207", "al": null, "en": "Outdoor Sculpture Studio 1", "fl": 1, "h": 3.5, "hs": "register", "p": [[176.6, -242.4], [188.6, -233.4], [183.0, -226.0], [171.0, -235.0]], "c": [179.8, -234.2], "k": "art", "in": true, "mat": null, "col": null, "rcol": null, "shelterType": "workshop", "_ref": "서울시 건축물대장 102212786 및 37.46404,126.95294 항공영상의 나란한 지붕. 열린 철골 실습장."},
-  {"n": "김철수 물리관", "d": "56-1", "al": null, "en": "Kim Cheolsu Physics Building", "fl": 4, "h": 14.32, "hs": "architect-as-built", "p": [[33.0, 430.6], [63.1, 444.6], [70.6, 428.4], [40.5, 414.4]], "c": [51.8, 429.5], "k": "lab", "in": true, "mat": "granite", "col": null, "rcol": null, "_src": {"completed": "2025-10-16 개관. 설계자 준공자료 지상 4층 지하 1층, 높이 14.32m, 건축면적 593.32㎡. 준공 배치도의 축척과 56동 북쪽 외벽을 맞춰 회전한 약 33.2 × 17.87m 외곽. 남쪽은 기존 건물과 약 3m 간격.", "urls": ["https://vmspace.com/project/project_view.html?base_seq=Mzc4Mw%3D%3D", "https://www.snu.ac.kr/about/president/news?bbsidx=159915&md=v", "https://map.snu.ac.kr/api/upload/building/30e5e582-1901-4151-b120-18fa2b749663.png"]}}
+  {"n": "김철수 물리관", "d": "56-1", "al": null, "en": "Kim Cheolsu Physics Building", "fl": 4, "h": 14.32, "hs": "architect-as-built", "p": [[33.0, 430.6], [63.1, 444.6], [70.6, 428.4], [40.5, 414.4]], "c": [51.8, 429.5], "k": "lab", "in": true, "mat": "granite", "col": null, "rcol": null, "_src": {"completed": "2025-10-16 개관. 설계자 준공자료 지상 4층 지하 1층, 높이 14.32m, 건축면적 593.32㎡. 준공 배치도의 축척과 56동 북쪽 외벽을 맞춰 회전한 약 33.2 × 17.87m 외곽. 남쪽은 기존 건물과 약 3m 간격.", "urls": ["https://vmspace.com/project/project_view.html?base_seq=Mzc4Mw%3D%3D", "https://www.snu.ac.kr/about/president/news?bbsidx=159915&md=v", "https://map.snu.ac.kr/api/upload/building/30e5e582-1901-4151-b120-18fa2b749663.png"]}},
+  {"n": "호암창고", "d": "128", "al": null, "en": "Hoam Storage", "fl": 1, "h": 3.6, "hs": "photo-estimate", "p": [[725.2,-678.0],[735.8,-676.8],[734.4,-665.7],[724.1,-666.9]], "k": "other", "in": true, "mat": "brick",
+   "_source": {"photo": "https://map.snu.ac.kr/api/upload/default/F_BUILD_0000145.jpg", "map": "https://map.snu.ac.kr/web/facility_detail.action?lat_val=37.46812&lon_val=126.95926&convinType=Y&inst_seq=148", "footprint": "학교 지도 위치와 Esri World Imagery 19단계에 보이는 작은 지붕 모서리를 대조한 추정 외곽. 남쪽 주차 차양은 별도 구조물이다."}},
+  {"n": "호암교수회관관리실", "d": "127-1", "al": null, "en": "Hoam Administration Office", "fl": 1, "h": 3.6, "hs": "register", "p": [[647.3,-639.0],[653.0,-638.7],[652.4,-622.4],[646.7,-622.8]], "k": "other", "in": true, "mat": "concrete",
+   "_source": {"photo": "https://map.snu.ac.kr/api/upload/default/F_BUILD_0000144.jpg", "register": "서울시 건축물대장 표제부 지상 1층, 높이 3.6m, 건축면적 81.84㎡", "footprint": "학교 지도와 Esri World Imagery 지붕 폭 기준. 처마 돌출 및 위치는 사진 비례 추정."}},
+  {
+   "n": "방가로1",
+   "d": "107-1",
+   "al": null,
+   "en": "Bungalow 1",
+   "fl": 1,
+   "h": 4.4,
+   "hs": "snumap+photo+추정",
+   "p": [
+    [
+     424.1,
+     768.2
+    ],
+    [
+     430.2,
+     764.0
+    ],
+    [
+     434.1,
+     769.9
+    ],
+    [
+     428,
+     774.1
+    ]
+   ],
+   "k": "other",
+   "in": true,
+   "mat": "concrete",
+   "_source": {
+    "photo": "https://map.snu.ac.kr/api/upload/default/F_BUILD_0000121.jpg",
+    "footprint": "학교 시설 좌표, 카카오 스카이뷰와 Esri World Imagery Wayback 2018 판에서 보이는 개별 지붕. 수관 아래 처마 길이 및 경사지에서의 층고는 사진 비례 추정."
+   }
+  },
+  {
+   "n": "방가로3",
+   "d": "107-3",
+   "al": null,
+   "en": "Bungalow 3",
+   "fl": 1,
+   "h": 4.1,
+   "hs": "snumap+photo+추정",
+   "p": [
+    [
+     414.4,
+     840.6
+    ],
+    [
+     420.2,
+     839.0
+    ],
+    [
+     425.3,
+     858.2
+    ],
+    [
+     419.5,
+     859.8
+    ]
+   ],
+   "k": "other",
+   "in": true,
+   "mat": "concrete",
+   "_source": {
+    "photo": "https://map.snu.ac.kr/api/upload/default/F_BUILD_0000123.jpg",
+    "footprint": "학교 시설 좌표, 카카오 스카이뷰와 Esri World Imagery Wayback 2018 판에서 보이는 개별 지붕. 수관 아래 처마 길이 및 경사지에서의 층고는 사진 비례 추정."
+   }
+  }
  ],
  "_not_added": {
   "31~32동 증개축, 간호대학 이전": "2025-10-14 기공, 준공 예정 2030-09(대학저널 dhnews 2025-10-22). 미준공",

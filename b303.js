@@ -553,6 +553,34 @@ function* build(){
   {const P=LAWN,s=Math.sign(area(P))||1;flat(ST,P,Y0+0.45,K.grass,()=>PP);for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length];const [nx,nz]=nrm(a,c,s);quad(ST,[a[0],Y0-0.05,a[1]],[c[0],Y0-0.05,c[1]],[c[0],Y0+0.5,c[1]],[a[0],Y0+0.5,a[1]],PP,PP,PP,PP,K.curb,[nx,0,nz]);}
   }
   const plazaTrees=[{x:78,y:Y0+.45,z:1261,width:2.8,height:4.5}];
+  const bed=[[79.15,1304.9],[81.06,1305.2],[81.87,1316.2],[82.08,1318.1],
+    [78.35,1320.0],[70.8,1319.35],[66.2,1318.35],[66.2,1317.8],[79.15,1317.8]];
+  const bedY=(x,z)=>Math.max(gh(x,z),G.hAt(x,z))+.13;
+  drape(ST,bed,.85,bedY,K.grass2,()=>PP);
+  // An irregular row of pale stones separates the planted strip from the south approach.
+  for(const [a,b] of [[bed[1],bed[2]],[bed[3],bed[4]],[bed[4],bed[5]]]){
+    const len=Math.hypot(b[0]-a[0],b[1]-a[1]),count=Math.ceil(len/.91);
+    for(let j=0;j<count;j++){
+      const t=(j+.48)/count,x=lerp(a[0],b[0],t),z=lerp(a[1],b[1],t),y=bedY(x,z),h=.28+.17*(j%3);
+      const color=col(["#94958b","#7f857c","#a7a99e"][j%3]);
+      const base=Array.from({length:6},(_,k)=>{const a=(k+.21*j)*Math.PI/3;return [x+.49*Math.cos(a),y-.10,z+.36*Math.sin(a)];});
+      for(let k=0;k<6;k++){
+        const l=base[k],r=base[(k+1)%6],a=(k+.5+.21*j)*Math.PI/3;
+        const crown=v=>[x+.15+(v[0]-x)*.62,y+h*.77+.055*Math.sin(7*v[2]),z-.07+(v[2]-z)*.58];
+        const lc=crown(l),rc=crown(r),tip=[x+.12,y+h*.81,z-.055];
+        quad(ST,l,r,rc,lc,PP,PP,PP,PP,color,[.82*Math.cos(a),.56,.82*Math.sin(a)]);
+        quad(ST,lc,rc,tip,tip,PP,PP,PP,PP,color,[0,1,0]);
+      }
+    }
+  }
+  for(const [x,z,height,width] of [[80.0,1306.3,3.05,1.6],[80.7,1310.0,3.9,2.1],[80.7,1314.4,3.4,1.9],
+    [78.2,1318.4,2.7,1.55],[74.6,1318.15,2.1,1.35],[70.7,1318.25,2.55,1.4]]){
+    plazaTrees.push({x,z,y:bedY(x,z),height,width,yaw:x%2.6});
+  }
+  for(let i=0;i<9;i++){
+    const z=1305.4+1.30*i,x=79.67+.055*i;
+    plazaTrees.push({x,z,y:bedY(x,z),height:.61+.12*(i%3),width:1.09+.13*(i%4),yaw:i*.91});
+  }
   for(const [x,z,turn] of [[77.4,1278.2,.45],[77.4,1285.3,2.2],[77.4,1300.0,1.1]]){
     box(ST,x,Y0+.015,z,1.25,1.25,.04,0,K.curb);
     plazaTrees.push({x,y:Y0+.035,z,height:4.5,width:2.4,yaw:turn});
