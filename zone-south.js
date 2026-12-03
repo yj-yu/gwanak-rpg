@@ -33,7 +33,7 @@ const hashS=s=>{let h=2166136261;s=String(s);for(let i=0;i<s.length;i++){h^=s.ch
 
 /* ───────── 외벽 칸 ───────── */
 const TL={BEI:0,BEIb:1,RED:2,REDb:3,DRK:4,DRKb:5,BRN:6,BRNb:7,STN:8,STNb:9,MTL:10,MTLb:11,BGP:12,BGPb:13,GBL:14,GTE:15,
-  GCL:16,DGR:17,DGRb:18,WTE:19,ORG:20,APS:21,APW:22,STO:23,YEL:24,SOL:25,PYR:26,TAN:27,STL:28,CRM:29,HNK:30,GIW:31, FAMILY:32,OCULUS:33,FAMILY_END:34,GLOBAL:35,GLOBAL_BLANK:36,BTL:37,BTL_BLANK:38,WHITE_END:39,ASIA:40,ASIA_SIGN:41,CJ_STONE:42,CJ_SIGN:43,LOTTE_SIGN:44,WELFARE:45,LG_GLASS:46,SK_GLASS:47,DORM_TILE:72,DORM_WHITE:73,DORM_STAIR:74,BK_LEFT:75,BK_RIGHT:76};
+  GCL:16,DGR:17,DGRb:18,WTE:19,ORG:20,APS:21,APW:22,STO:23,YEL:24,SOL:25,PYR:26,TAN:27,STL:28,CRM:29,HNK:30,GIW:31, FAMILY:32,OCULUS:33,FAMILY_END:34,GLOBAL:35,GLOBAL_BLANK:36,BTL:37,BTL_BLANK:38,WHITE_END:39,ASIA:40,ASIA_SIGN:41,CJ_STONE:42,CJ_SIGN:43,LOTTE_SIGN:44,WELFARE:45,LG_GLASS:46,SK_GLASS:47,DORM_TILE:72,DORM_WHITE:73,DORM_STAIR:74,BK_LEFT:75,BK_RIGHT:76,FAMILY_AC:77};
 // 마감 칸: 0 흰 1 밝은 회색 2 짙은 회색 3 옥상 회색 4 옥상 초록 5 잔디 6 베이지 7 붉은 벽돌 8 노랑 9 데크 10 흙 11 분홍 12 짙은 갈색 13 청록 14 크림 15 검정
 const TR={W:0,LG:1,DG:2,RF:3,RG:4,GR:5,BE:6,RB:7,YE:8,DK:9,SO:10,PK:11,BR:12,TE:13,CR:14,BK:15};
 
@@ -413,9 +413,9 @@ function* facadeAtlas(S){
     yield;
     at(tile);brick([158,115,88],"#97795f",0.12);
     if(tile===TL.FAMILY){
-      win(0.18,0.38,3.42,3.27,{frame:"#eae7d9",mull:2,glass:["#c4e2dc","#85b2b3","#507477"]});
+      win(.10,.21,3.50,3.62,{frame:"#e9edeb",fw:.053,mull:1,depth:.21,glass:["#c4e2dc","#85b2b3","#507477"]});
       for(let x=0.2;x<3.4;x+=0.18)fill("#52554d",x,0.26,x+0.035,1.12);
-      fill("#514e47",0.12,1.12,3.48,1.18);fill("#ece4d3",0,0,BAYM,0.23);
+      fill("#514e47",0.12,1.12,3.48,1.18);fill("#eaeceb",0,0,BAYM,.21);
     }
     if(tile===TL.OCULUS){
       const [x,y,w,h]=R(0.83,1.08,2.77,2.88);
@@ -426,6 +426,14 @@ function* facadeAtlas(S){
     }
   }
   yield;
+  // Front of the small outdoor condensers on the family apartments' balcony rails.
+  at(TL.FAMILY_AC);fill("#dbded8",0,0,BAYM,FLM);
+  g.save();g.translate(X0+W8*.37,Y0+H4*.50);g.scale(W8*.28,H4*.39);
+  g.fillStyle="#606967";g.beginPath();g.arc(0,0,1,0,Math.PI*2);g.fill();
+  g.strokeStyle="#bfc6bf";g.lineWidth=.051;
+  for(const r of [.22,.43,.64,.84]){g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke();}
+  g.restore();
+  for(let j=0;j<5;j++)fill("#929b97",2.72,.89+j*.32,3.27,1.0+j*.32);
   at(TL.GLOBAL_BLANK);panel("#af947e","#8d7967",1.2,0.65);
   at(TL.GLOBAL);panel("#aa9487","#8e7d71",BAYM,.95);
   win(.82,.95,2.78,2.97,{frame:"#534c45",fw:.096,mull:1,tr:0.27,glass:["#81969c","#52656c","#344044"],sill:"#9f9182"});
@@ -714,6 +722,25 @@ function familyOculus(A,a,c,n,lo,hi,cx,cy){
     tri(A,vertex(0,0,-.23,GLASS_START+2,.93),glass(t),glass(q));
   }
   const sash=(x,y)=>vertex(x,y,-.15,TL.WHITE_END,.97);
+  if(wallTile===TL.FAMILY_END){
+    // The 934 lane view shows a rectangular sliding sash set into the round
+    // stair opening, with a pale solid panel filling the arc below it.
+    const r=rad-.055,low=-.45*r,high=.16*r,half=.82*r,stile=.045;
+    const start=Math.PI+Math.asin(-low/r),end=3*Math.PI-start;
+    const panel=(x,y)=>vertex(x,y,-.18,TL.WHITE_END,.72);
+    for(let j=0;j<8;j++){
+      const a=start+(end-start)*j/8,b=start+(end-start)*(j+1)/8;
+      tri(A,panel(0,low),panel(r*Math.cos(a),r*Math.sin(a)),panel(r*Math.cos(b),r*Math.sin(b)));
+    }
+    for(const y of [low,high]){
+      const w=Math.sqrt(r*r-y*y);
+      quad(A,sash(-w,y-.026),sash(w,y-.026),sash(w,y+.026),sash(-w,y+.026));
+    }
+    for(const x of [-half,0,half]){
+      quad(A,sash(x-stile/2,low),sash(x+stile/2,low),sash(x+stile/2,high),sash(x-stile/2,high));
+    }
+    return;
+  }
   for(const y of [-.38*rad,.26*rad]){
     const x=Math.sqrt((rad-.06)**2-y**2);quad(A,sash(-x,y-.022),sash(x,y-.022),sash(x,y+.022),sash(-x,y+.022));
   }
@@ -1721,6 +1748,9 @@ function* buildOne(b,key,MF,MFd,MT){
     }
     if(S.family){
       if(e.L<19)return TL.FAMILY_END;
+      // The campus-map view of 932 shows a brick pier between the pairs of
+      // room windows, and a circular stair window between the other pairs.
+      if(k%4===3)return TL.FAMILY_END;
       return k%4===1?TL.OCULUS:TL.FAMILY;
     }
     if(S.stripe&&k%S.stripe.every===1)return S.stripe.tile;
@@ -2088,7 +2118,22 @@ function* buildOne(b,key,MF,MFd,MT){
       for(let k=0;k<nb;k++){
         const t=(k+0.5)/nb,x=a[0]+(c[0]-a[0])*t,z=a[1]+(c[1]-a[1])*t;
         if(S.family&&k%4!==1){
-          for(let f=1;f<=nf;f++)boxT(Tm,[x+n[0]*0.15,z+n[1]*0.15],Y0+f*fh-0.14,L/nb,0.15,0.48,ry,TR.CR,1);
+          // The white floor fascia sits close to the glazing. It continues over
+          // the brick pier and stops at the stair shaft (SNU map photos 208–211).
+          const at=(u,d)=>[x+Math.cos(ry)*u+n[0]*d,z+Math.sin(ry)*u+n[1]*d];
+          for(let f=1;f<=nf;f++)boxT(Tm,at(0,.02),Y0+f*fh-.12,L/nb,.21,.18,ry,TR.W);
+          // Equipment is visible on the sunny frontage of 932 and in the lane
+          // west of 934. Individual floor and bay positions are approximate.
+          const hasUnits=(key==="932"&&n[1]>.7)||(key==="934"&&n[0]<-.7);
+          if(hasUnits&&k%4===2){
+            const end=(i%2===0?1:-1)*(L/nb*.5-.55);
+            for(let f=1;f<nf;f++){
+              if((i+k+f)%3===0)continue;
+              const y=Y0+f*fh+.16;
+              boxT(Tm,at(end,.25),y,.86,.57,.37,ry,TR.W);
+              facilityFace(F,at(end-.43,.44),at(end+.43,.44),n,y,y+.57,TL.FAMILY_AC);
+            }
+          }
         }else if(S.family){
           if(key==="931"&&i===longest&&k===1){
             letterFace(F,"931-N",[x+n[0]*.04,z+n[1]*.04],n,Y0+2.46,.94,.45);

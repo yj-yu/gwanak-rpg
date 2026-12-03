@@ -106,14 +106,15 @@ function build(){
   const R=clipPoly(p,v=>CUTZ-v[1]);
   const zones=[[clipPoly(p,v=>v[1]-CUTZ),HW],[clipPoly(clipPoly(R,v=>v[0]-CUTX),v=>v[1]-CUTE),HE],[clipPoly(R,v=>CUTX-v[0]),HT],[clipPoly(clipPoly(R,v=>v[0]-CUTX),v=>CUTE-v[1]),HT]].filter(z=>z[0].length>=3&&Math.abs(area(z[0]))>1);
   const onCut=(a,c)=>(Math.abs(a[1]-CUTZ)<0.02&&Math.abs(c[1]-CUTZ)<0.02)||(Math.abs(a[0]-CUTX)<0.02&&Math.abs(c[0]-CUTX)<0.02)||(Math.abs(a[1]-CUTE)<0.02&&Math.abs(c[1]-CUTE)<0.02);
-  let nGlass=0,nWall=0;const capRuns=[];
+  const entranceEnds=[];
+  let nWall=0;const capRuns=[];
   // 한 벽 조각: a..c, 바닥 높이(끝마다), 위 높이. 석재 u 는 변 따라 누적 거리
   const wallPiece=(a,c,nx,nz,ya,yc,yt,u0,isEntGlass)=>{const L=Math.hypot(c[0]-a[0],c[1]-a[1]);const top=yt-CAP;
     const S=(P,y,u,g)=>[P[0],y,P[1],nx,0,nz,u/TS,y/TS,aoK(y,g)];
     if(isEntGlass){// 유리(1층 바닥~GLH), 그 아래 석재 굽, 위 석재 띠
       const yg=Y0+GLH;
       if(ya<Y0||yc<Y0)quad(CS,S(a,Math.min(ya,Y0),u0,ya),S(c,Math.min(yc,Y0),u0+L,yc),S(c,Y0,u0+L,yc),S(a,Y0,u0,ya));
-      const uu=L/1.6;const Gv=(P,y,u)=>[P[0],y,P[1],nx,0,nz,u,(y-Y0)/GLH,1.45];quad(CG,Gv(a,Y0,0),Gv(c,Y0,uu),Gv(c,yg,uu),Gv(a,yg,0));nGlass++;
+      entranceEnds.push(a,c);
       quad(CS,S(a,yg,u0,yg),S(c,yg,u0+L,yg),S(c,top,u0+L,yg),S(a,top,u0,yg));
       // 유리 위 짙은 띠 처마(얇게 내밂)
       const o=0.35;quad(CK,[a[0],yg,a[1],0,-1,0,0,0,0.6],[c[0],yg,c[1],0,-1,0,1,0,0.6],[c[0]+nx*o,yg,c[1]+nz*o,0,-1,0,1,1,0.6],[a[0]+nx*o,yg,a[1]+nz*o,0,-1,0,0,1,0.6]);
@@ -175,12 +176,31 @@ function build(){
 
   /* 세부: 입구 앞 화강석 포장과 계단, 글자, 옥상 설비 */
   const XS=Acc(),XT=Acc();
-  // 입구 유리 면: 입구동 서쪽 변(구역 HE 의 nx<-0.6 변) 가운데
-  let EM=null,EL=0,ENX=-1,ENZ=0;{const ez=zones.find(z=>z[1]===HE);if(ez){const poly=ez[0],s=area(poly)>0?1:-1;
-    for(let i=0;i<poly.length;i++){const a=poly[i],c=poly[(i+1)%poly.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<3)continue;const nx=(c[1]-a[1])/L*s,nz=-(c[0]-a[0])/L*s;
-      if(nx<-0.6&&L>EL&&!pip((a[0]+c[0])/2+nx*0.3,(a[1]+c[1])/2+nz*0.3,p)){EL=L;EM=[(a[0]+c[0])/2,(a[1]+c[1])/2];ENX=nx;ENZ=nz;}}}}
-  if(EM){const ery=Math.atan2(-ENX,ENZ);// 변 방향 각
-    const RT=[ENZ,-ENX];// 입구를 바라보는 사람의 오른쪽
+  // Campus map photo F_BUILD_0000086: the recessed glass lobby spans both west-facing
+  // edges of the footprint. Two stone piers frame its central pair of doors.
+  let EM=null;
+  if(entranceEnds.length){
+    entranceEnds.sort((a,b)=>a[1]-b[1]);
+    const left=entranceEnds[0],right=entranceEnds[entranceEnds.length-1];
+    const dx=right[0]-left[0],dz=right[1]-left[1],EL=Math.hypot(dx,dz);
+    const RT=[dx/EL,dz/EL],ENX=-RT[1],ENZ=RT[0],ery=Math.atan2(RT[1],RT[0]);
+    EM=[(left[0]+right[0])/2,(left[1]+right[1])/2];
+    const at=(along,out)=>[left[0]+RT[0]*along+ENX*out,left[1]+RT[1]*along+ENZ*out];
+    const recess=1.05;
+    const glass=(u,y)=>{const [x,z]=at(u,-recess);return [x,Y0+y,z,ENX,0,ENZ,u/1.6,y/GLH,.83];};
+    quad(CG,glass(0,0),glass(EL,0),glass(EL,GLH),glass(0,GLH));
+    // The soffit and threshold close the recess, even when viewed obliquely.
+    const soffit=(u,d)=>{const [x,z]=at(u,d);return [x,Y0+GLH,z,0,-1,0,u/TS,d/TS,.63];};
+    quad(CK,soffit(0,0),soffit(EL,0),soffit(EL,-recess),soffit(0,-recess));
+    box(CS,at(EL/2,-recess/2),Y0-.16,EL,.16,recess,ery,.83);
+    for(const u of [0,.32*EL,.72*EL,EL]){
+      const end=u===0||u===EL;
+      box(CS,at(u,-recess/2),Y0,end?.18:.46,GLH,recess+.07,ery,.86);
+    }
+    const center=EL*.52,doorWidth=2.46;
+    for(const u of [center-doorWidth/2,center,center+doorWidth/2])
+      box(CK,at(u,-recess+.045),Y0,.055,2.35,.09,ery,.85);
+    box(CK,at(center,-recess+.045),Y0+2.35,doorWidth+.055,.08,.09,ery,.85);
     // 포장(1층 바닥 높이, 지면까지 채움)과 계단(바깥 지면이 낮으면)
     const pc=[EM[0]+ENX*5,EM[1]+ENZ*5];const gP=Math.min(gh(pc[0],pc[1]),gh(EM[0]+ENX*9.5,EM[1]+ENZ*9.5));
     box(XS,pc,Math.min(gP,Y0)-0.6,EL+8,Y0-0.03-(Math.min(gP,Y0)-0.6),10,ery,0.86);
@@ -228,7 +248,7 @@ function build(){
   setInterval(tick,300);tick();
   API.mesh=m;API.detail=det;
   API.stats=Object.assign(API.stats,{Y0:+Y0.toFixed(2),ground:[+gmin.toFixed(2),+gmax.toFixed(2)],drum:DR&&{x:+DR.x.toFixed(1),z:+DR.z.toFixed(1),r:+DR.r.toFixed(2)},
-    zones:zones.length,walls:nWall,glass:nGlass,entMid:EM&&[+EM[0].toFixed(1),+EM[1].toFixed(1)],clere:!!clere,roofKit:kit,tris:(geo.index.count+det.geometry.index.count)/3,tex:S});
+    zones:zones.length,walls:nWall,glass:entranceEnds.length/2,entMid:EM&&[+EM[0].toFixed(1),+EM[1].toFixed(1)],clere:!!clere,roofKit:kit,tris:(geo.index.count+det.geometry.index.count)/3,tex:S});
   API.ready=true;console.log("[MU]",JSON.stringify(API.stats));
 }
 

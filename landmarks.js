@@ -59,7 +59,7 @@ const DEFS=[
  {id:"park615",name:"6·15 남북공동선언 기념공원",x:-141,z:713,vis:300,
   desc:"공대 입구 쪽의 작은 기념공원. 표지석은 게임용 안내 표지다.",
   src:"OSM leisure=park name=615 남북공동선언 기념공원"},
- {id:"museumstone",name:"박물관 표석",x:92,z:-240,vis:300,
+ {id:"museumstone",name:"박물관 표석",x:58.6,z:-288.5,vis:300,
   desc:"박물관(70동) 앞 자연석 표석. 세로로 '서울大學校博物館'이 새겨져 있고 소나무와 검은 가로등이 곁에 있다.",
   src:"위키미디어 공용 'Seoul National University Museum building and stele.jpg' (EllalineSeoul, CC0)"},
  {id:"mtgate",name:"관악산공원 입구 시계, 분수",x:-428,z:-702,tour:"valley",vis:340,
@@ -781,15 +781,28 @@ if(window.EngineeringFalls?.pool){
   st.cull=[{P:circlePoly(cx,cz,6.5,12),inset:0}];}
 
 /* ═════════ 12) 박물관 표석 (CC0 사진 기준: 자연석에 세로 글씨, 소나무 둘, 검은 가로등) ═════════ */
-{const st=L("museumstone",14);const b=G.BYDONG&&G.BYDONG.get("70");let x=92,z=-240,ry=0;
-  if(b&&b.door!=null&&G.NODES&&G.NODES[b.door]){const d=G.NODES[b.door],dx=d[0]-b.c[0],dz=d[1]-b.c[1],l=Math.hypot(dx,dz)||1;const nx=dx/l,nz=dz/l;
-    for(const side of [-7,7,-10,10]){const xx=d[0]+nx*5+nz*side,zz=d[1]+nz*5-nx*side;if(!bAt(xx,zz,1.5)){x=xx;z=zz;break;}}ry=Math.atan2(nx,nz);}
-  const y=gH(x,z);st.parts.push(xf(rockGeo("#9f9a90",23,1),x,y-0.25,z,ry,1.6,3.6),box("#7c8a5a",x,y+0.05,z,3.2,0.12,2.2,ry));
-  plate(st,5,x+Math.sin(ry)*0.74,y+1.45,z+Math.cos(ry)*0.74,ry,0.34,1.5,true);
-  for(let k=0;k<6;k++){const a=ry+(k-2.5)*0.5;st.parts.push(part(G_ICO,k%2?"#4e7a3c":"#5f8a45",x+Math.sin(a)*1.5,y+0.3,z+Math.cos(a)*1.5,0,0,0,1.0,0.6,1.0));}
+{const st=L("museumstone",14),[x,z]=st.c;
+  // photos/museum.jpg: the stone stands left of the glazed west entrance, with the
+  // round gallery behind it on the right. The courtyard placement is approximate.
+  const ry=-94.5*Math.PI/180,nx=Math.sin(ry),nz=Math.cos(ry),y=gH(x,z);
+  const bedPoint=(along,out)=>[x+nz*along+nx*out,z-nx*along+nz*out];
+  const outline=new T.Shape();
+  outline.moveTo(-.50,-.12);outline.lineTo(-.62,1.30);outline.lineTo(-.58,1.78);
+  outline.quadraticCurveTo(-.48,2.17,-.19,2.28);outline.quadraticCurveTo(.10,2.37,.39,2.22);
+  outline.quadraticCurveTo(.62,2.04,.61,1.72);outline.lineTo(.51,-.12);outline.closePath();
+  const stone=new T.ExtrudeGeometry(outline,{depth:.61,bevelEnabled:true,bevelSegments:1,bevelSize:.085,bevelThickness:.085,curveSegments:4});
+  stone.translate(0,0,-.32);st.parts.push(shadeY(part(stone,"#a09f90",x,y,z,0,ry),.79));stone.dispose();
+  const right=.18,front=.38;
+  plate(st,5,x+nx*front+nz*right,y+1.40,z+nz*front-nx*right,ry,.38,1.55,true);
+  const bed=[bedPoint(-4,-1.5),bedPoint(3.7,-1.5),bedPoint(3.7,1.65),bedPoint(-4,1.65)];
+  curb(st,bed,.16,.18,"#b6b1a3");
+  for(const out of [-.9,.93])for(let i=0;i<7;i++){
+    const [sx,sz]=bedPoint(-3.45+i*1.13,out);
+    st.parts.push(part(G_ICO,i%2?"#526a32":"#667c3b",sx,gH(sx,sz)+.37,sz,0,ry,0,1.65,.86,1.42));
+  }
   tree(st,"pine",x+Math.cos(ry)*5.5-Math.sin(ry)*1.5,z-Math.sin(ry)*5.5-Math.cos(ry)*1.5,1.1,true);tree(st,"pine",x-Math.cos(ry)*5+Math.sin(ry)*1,z+Math.sin(ry)*5+Math.cos(ry)*1,0.9,true);
   lamp(st,x-Math.cos(ry)*2.2+Math.sin(ry)*1.2,z+Math.sin(ry)*2.2+Math.cos(ry)*1.2);
-  st.d.x=Math.round(x);st.d.z=Math.round(z);st.c=[x,z];st.ry=ry;}
+  st.ry=ry;}
 
 /* ═════════ 13) 관악산공원 입구: 4면 기둥 시계 + 장식 분수 (OSM) ═════════ */
 const CLOCKS=[],fountain=L("mtgate",60),pendingFountainSurfaces=[];

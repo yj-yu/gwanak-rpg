@@ -91,7 +91,7 @@ def cleanname(snu,osm,dn):
   if not n and dn:n=dn+'동'
   return n
 bs=[]
-def addb(ringids,tags,way_id=None):
+def addb(ringids,tags,way_id=None,relation_id=None):
   cs=coords(ringids)
   if len(cs)<3:return
   pts=[P(*c) for c in cs]
@@ -105,14 +105,14 @@ def addb(ringids,tags,way_id=None):
   h=None
   try:h=float(re.sub('[^0-9.]','',tags.get('height','')) or 'x')
   except:pass
-  bs.append({'n':n,'en':tags.get('name:en'),'lv':lv,'hgt':h,'p':pts,'c':[round(cx,1),round(cz,1)],'osm':tags,'way_id':way_id,'in':incampus(cx,cz)})
+  bs.append({'n':n,'en':tags.get('name:en'),'lv':lv,'hgt':h,'p':pts,'c':[round(cx,1),round(cz,1)],'osm':tags,'way_id':way_id,'relation_id':relation_id,'in':incampus(cx,cz)})
 for wid,(ids,tags) in ways.items():
   if 'building' in tags and tags['building']!='no' and ids[0]==ids[-1]:addb(ids,tags,wid)
 for rid,rel in rels.items():
   t=rel[1]
   if 'building' in t and t.get('type')=='multipolygon':
     rr=rings(rel)
-    if rr:addb(rr[0],t)
+    if rr:addb(rr[0],t,relation_id=rid)
 print('buildings',len(bs))
 # match SNU map points (by containment, else nearest centroid within 30 m)
 used=set()
@@ -134,6 +134,18 @@ for dn,x in SM.items():
         best.setdefault('alias',[]).append(dn);continue
     best['dn']=dn;best['snu']=x['name'];best['snuen']=x.get('ename');best['mfl']=x.get('up',0)
 print('matched',sum(1 for b in bs if 'dn' in b),'of',len(SM))
+# OSM footprint IDs and SNU numbers agree in project/data/osm/buildings.geojson.
+# The map search can omit a building or return a POI in the adjacent hospital.
+surveyed_ways={'389628347':'30','377154957':'30-2','167665986':'109'}
+for b in bs:
+  if b['way_id'] in surveyed_ways:
+    b['dn']=surveyed_ways[b['way_id']]
+  elif b['relation_id']=='9741477' and pip(154.1,-679.4,b['p']):
+    b['dn']='80-1'
+if any(b.get('dn')=='80-1' for b in bs):
+  for b in bs:
+    if b.get('dn')=='80' and '80-1' in b.get('alias',[]):
+      b['alias']=[a for a in b['alias'] if a!='80-1'] or None
 out_b=[]
 for b in bs:
   name=cleanname(b.get('snu'),b['n'],b.get('dn'))

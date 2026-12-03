@@ -644,24 +644,45 @@ function steps(A,M,s,side,w,yTop,n){const p0=M.at(s,side*(M.wid/2));const g0=gh(
 function columns(A,M,s0,s1,step,side,y0,y1,size){for(let s=s0;s<=s1+0.01;s+=step){const q=M.at(s,side*(M.wid/2+size/2+0.35));box(A,q,Math.min(y0,gh(q[0],q[1]))-0.3,size,y1-Math.min(y0,gh(q[0],q[1]))+0.3,size,M.ry,TL.WHITE);}}
 
 const SPEC={};
-/* 18동 자연과학관1(첨단융합학부): 붉은 벽돌 5층(비탈 낮은 서쪽), 윗 3개 층 펀칭 창, 아래 2개 층 흰 패널 띠 창,
-   서쪽 면 북쪽 1/3 지점 짙은 유리 계단탑(지붕 위로 조금 솟고 흰 테), 가는 세로 홈통, 벽돌 파라펫 + 얇은 흰 두겁, 남쪽 위 모서리 '18' */
+/* 18동 서쪽 입면: 서울대 캠퍼스맵 F_BUILD_0000021, 사진서울 3719.
+   중앙 유리 계단실과 캐노피는 같은 출입문 위에 있다. 양쪽 윗 두 줄은 벽돌 창열이다. */
 SPEC["18"]=(A,b,P)=>{const M=frame(P);const ls=lowSide(M);
-  const o={nf:5,FH:3.69,seed:18,M,tile:c=>{const end=c.e.L<22;if(c.f<0)return TL.RBW;if(end)return c.f>=2?TL.RB:TL.RBW;return c.f>=2?TL.RB:TL.RBW;}};
+  const o={nf:5,FH:3.69,seed:18,M,tile:c=>c.f>=(c.side===ls&&c.e.L>22?3:2)?TL.RB:TL.RBW};
   const r=slab(A,P,o);const YT=r.Y+o.nf*o.FH;
   capParapet(A,P,YT,0.9,TL.RBX,W1);
-  // 계단탑: 긴 축 북쪽(긴 축 좌표가 북쪽으로 음수가 되게)
-  const nS=M.ax[1]<0?1:-1;// ax 가 북(−z)을 향하면 북쪽 = +s
-  const sT=nS*(M.len*0.2);
-  const TP=blockPoly(M,sT,5.4,ls,1.3,0.5);const rT=walls(A,TP,{Y0:r.Y,FH:o.FH,fmin:r.fmin,f1:o.nf+1,tile:()=>TL.DG,seed:181},null);
-  ring(A,TP,0.1,YT+o.FH,YT+o.FH+0.45,YT+o.FH,TL.WHITE,W1,0.2);roof(A,TP,YT+o.FH,TL.ROOF);
-  // 계단탑 꼭대기 흰 액자(앞 테두리)
-  for(const ds of [-2.75,2.75]){const q=M.at(sT+ds,ls*(M.wid/2+0.8));box(A,q,r.Y,0.22,YT+o.FH+0.45-r.Y,1.1,M.ry,TL.WHITE);}
-  // 홈통(낮은 쪽 면), 숫자
+  const nS=M.ax[1]<0?1:-1;
+  const door=A.accessDoor;
+  if(door){
+    const at=door.position, half=door.width*.62;
+    const bottom=door.base+door.height+.36, shoulder=YT-.85;
+    // The shallow arch ends below the brick parapet. Leave the surveyed door
+    // open below the glass and put the projecting canopy above its transom.
+    box(A,at(0,1.20),bottom-.34,half*2+.64,.34,2.72,door.angle,TL.WHITE);
+    const crown=x=>shoulder+.38*(1-x*x);
+    const vertex=(x,y,offset,tile,u,v,lit)=>{
+      const p=at(x*half,offset);
+      return [p[0],y,p[1],door.normal[0],0,door.normal[1],...tileUV(tile,u,v),
+        lit,v,.94,.96,.98];
+    };
+    // Two curtain-wall tiles span the width. Subdivide their top edges to
+    // follow the curved head without adding a projecting storey.
+    for(let j=0;j<4;j++){
+      const left=j/2-1,right=(j+1)/2-1,u=(j%2)*.5;
+      for(let k=0;k<4;k++){
+        const lit=((181+Math.floor(j/2))*NT+TL.DG+.5)/NT;
+        const glass=(x,f,tx,v)=>vertex(x,bottom+(crown(x)-bottom)*f,.19,TL.DG,tx,v,lit);
+        quad(A,glass(left,k/4,u,0),glass(right,k/4,u+.5,0),
+          glass(right,(k+1)/4,u+.5,1),glass(left,(k+1)/4,u,1));
+      }
+      const cap=(x,dy)=>vertex(x,crown(x)+dy,.22,TL.WHITE,.5,.5,(1799*NT+TL.WHITE+.5)/NT);
+      quad(A,cap(left,0),cap(right,0),cap(right,.22),cap(left,.22));
+    }
+    for(const side of [-1,1]){
+      box(A,at(side*(half+.09),.12),bottom,.18,shoulder+.22-bottom,.25,door.angle,TL.WHITE);
+    }
+  }
   downspouts(A,M,P,ls,[-M.len*0.42,-M.len*0.05,M.len*0.18,M.len*0.42],r.Y,YT);
   sign(A,"18",M.at(-nS*(M.len/2-2.2),ls*(M.wid/2+0.02)),[M.ay[0]*ls,M.ay[1]*ls],YT-1.9,1.5);
-  // 낮은 쪽 입구: 남쪽 끝 계단
-  const sE=-nS*(M.len*0.34);canopy(A,M,sE,ls,r.Y+3.1,4.2,2.2,false);steps(A,M,sE,ls,3.6,r.Y,5);
   // In the Photo SNU obliques a long central rooftop is flanked by two lower,
   // darker sloping banks at either end.
   penthouse(A,M,-nS*M.len*.085,0,YT+.16,M.len*.32,2.2,M.wid*.49,TL.RBX);
@@ -670,7 +691,7 @@ SPEC["18"]=(A,b,P)=>{const M=frame(P);const ls=lowSide(M);
     for(let k=0;k<6;k++){const q=M.at(center,(k/5-.5)*depth);
       box(A,q,YT+.27+k*.065,width,.16,depth/6-.06,M.ry,TL.SOLAR);}
   }
-  return {top:YT+o.FH+0.45,fl:o.nf,r};};
+  return {top:YT+.16+2.2+.20,fl:o.nf,r};};
 /* 19동 자연과학관2: 같은 벽돌 + 흰 띠, 낮은 쪽 면 양 끝이 0.9m 앞으로 나온 날개(2칸 폭), 가운데 오른쪽 흰 캐노피 유리문 입구 */
 SPEC["19"]=(A,b,P)=>{const M=frame(P);const ls=lowSide(M);const nS=M.ax[1]<0?1:-1;const FH=3.55,nf=4;
   const sDoor=-nS*(M.len*0.12);

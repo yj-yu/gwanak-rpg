@@ -92,7 +92,7 @@ const SPEC=[
  {id:"310",cl:2},
  {id:"311",cl:2,fl:5,fh:3.8,m:TL.TILEV,e:TL.WHITE,el:9,eave:0.4,par:1.0,sign:"311",x:"eaveframe"},
  {id:"312",cl:2,fl:5,fh:3.9,m:TL.CB312,e:TL.WHITE,el:7,eave:0.3,par:1.0,sign:"312",cols:3},
- {id:"313",cl:2,fl:4,fh:4.0,m:TL.GDARK,e:TL.CHAMP,el:12,eave:0.2,par:0.8,sign:"313",fins:1,bay:4.7,face:e=>e.L<12?TL.CHAMP:TL.GDARK},
+ {id:"313",cl:2,fl:4,fh:4.0,m:TL.GDARK,e:TL.CHAMP,el:12,eave:0.2,par:0.8,sign:"313",fins:1,bay:4.7,face:e=>e.L<12||e.n[0]>.90?TL.CHAMP:TL.GDARK},
  {id:"314",cl:2,fl:5,fh:3.8,m:TL.GREENR,e:TL.GREY,el:10,eave:0.2,par:0.9,sign:"314",shade:1,x:"tower314"},
  {id:"PP2",name:"제2파워플랜트",cl:2,fl:3,fh:4.6,m:TL.GREY,g:TL.ROLL,e:TL.SHED,el:12,eave:0.2,par:0.7,kind:1,sign:null,x:"stack",face:(e,f,k)=>f===1&&k%2===0?TL.GREYR:-1},
  {id:"331",cl:2,fl:3,sign:"331"},
@@ -366,6 +366,9 @@ const engineeringGlass={
 // 학교 정면과 주차장 쪽 거리뷰에 대응하는 줄창·벽돌 개구. 건물별 적용이라
 // 동일한 외장 타일을 사용하는 다른 건물의 창을 바꾸지 않는다.
 const researchSashes={
+  // 313: the campus map photo F_BUILD_0000184 shows three blue panes
+  // above a pair of low transoms. The east end faces the road in pano 1213023469.
+  "313":{tile:TL.GDARK,profile:opening([.05,.10,3.55,3.62],.21,.07,[.33,.67],[.17,.32],TR.DARK,TL.GBLUE)},
   "130":{tile:TL.BAND,profile:opening([.03,1.16,3.57,2.65],.19,.064,[.33,.67],[.7],TR.DARK,TL.GDARK,.07,TL.BEIGE)},
   "131":{tile:TL.WHITER,profile:opening([.10,1.51,3.50,2.45],.18,.058,[.5],[],TR.SILVER,TL.GTEAL,.07,TL.WHITE)},
   "133":{tile:TL.WHITER,profile:opening([.02,1.08,3.58,2.80],.22,.058,[.33,.67],[.70],TR.SILVER,TL.GBLUE,.08,TL.WHITE)},
@@ -1706,9 +1709,14 @@ function* buildOne(b,S,F,Tm){
   if(S.cols){for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<10)continue;const no=outN(a,c,P),nb=Math.max(1,Math.round(L/BAY)),ry=Math.atan2(c[1]-a[1],c[0]-a[0]);
     for(let k=0;k<=nb;k+=S.cols){const t=k/nb;const p=[a[0]+(c[0]-a[0])*t+no[0]*0.18,a[1]+(c[1]-a[1])*t+no[1]*0.18];const g0=gh(p[0]+no[0]*0.5,p[1]+no[1]*0.5);
       const yb=Math.min(g0,Y0+(PI?0:FMIN*FH))-0.4;box(Tm,p,yb,0.5,YT+(S.par||0)-yb,0.42,ry,TR.W,0.97);}}}
-  // 세로 지느러미(313)
-  if(S.fins){for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<6)continue;const no=outN(a,c,P),nb=Math.max(1,Math.round(L/BAY)),ry=Math.atan2(c[1]-a[1],c[0]-a[0]);
-    for(let k=1;k<nb;k++){const t=k/nb;const p=[a[0]+(c[0]-a[0])*t+no[0]*0.3,a[1]+(c[1]-a[1])*t+no[1]*0.3];box(Tm,p,Y0-0.2,0.18,YT-Y0+0.4,0.6,ry,TR.DARK,0.9);}}}
+  // 313동: 도로에서 보이는 동쪽 금속판 단부에는 중앙의 세로 줄 하나가 있다.
+  if(S.fins)for(const e of facadeEdges(P)){
+    if(e.L<6)continue;
+    const bays=e.n[0]>.90?2:Math.max(1,Math.round(e.L/BAY));
+    for(let k=1;k<bays;k++){
+      box(Tm,along(e,k/bays,.3),Y0-.2,.18,YT-Y0+.4,.6,e.ry,TR.DARK,.9);
+    }
+  }
   // 가로 차양(314)
   if(S.shade){for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<12)continue;const no=outN(a,c,P),ry=Math.atan2(c[1]-a[1],c[0]-a[0]);
     for(let f=1;f<S.fl;f++){const p=[(a[0]+c[0])/2+no[0]*0.5,(a[1]+c[1])/2+no[1]*0.5];box(Tm,p,Y0+f*FH+2.75,L-1.2,0.08,1.0,ry,TR.SILVER,1);}}}
