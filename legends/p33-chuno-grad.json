@@ -232,8 +232,7 @@
         "memo": "Promised to sit in the front row at Senior Dae-gil's graduation defense."
        }
       }
-     ],
-     "img": "art/chuno-sunset-gate.jpg"
+     ]
     }
    ],
    "reward": {
@@ -247,8 +246,7 @@
     ],
     "memory": {
      "t": "관악 추노전: 을마나 좋아",
-     "txt": "301동에서 시작된 교수님과 대길 선배의 추격전은 정문 앞 따뜻한 국밥 약속으로 끝났다.",
-     "img": "art/chuno-sunset-gate.jpg"
+     "txt": "301동에서 시작된 교수님과 대길 선배의 추격전은 정문 앞 따뜻한 국밥 약속으로 끝났다."
     },
     "en": {
      "title": "Friend of the Gwanak Tracker",
