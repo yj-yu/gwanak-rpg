@@ -15,5 +15,14 @@ RMS -30 dBFS 로 맞추기(최대 피크 -1 dB), `.ogg`(Opus 40 kbps 스테레�
 | stream | Park ambiences (river) | Thimras | https://opengameart.org/content/park-ambiences | park_ambience_river.wav | 60~92초 → 30초 반복 |
 | wind | Park ambiences (wind) | Thimras | https://opengameart.org/content/park-ambiences | park_ambience_wind.wav | 2~34초 → 30초 반복 (2026-12-02 추가, 새 소리가 거의 없는 앞부분, 돌풍 한 번 포함) |
 
+한 번씩 나는 소리(반복 겹이 아님, 2026-12-03 추가):
+
+| 파일 | 제목 | 만든 사람 (페이지 표기) | 페이지 | 원본 파일 | 손질 |
+|---|---|---|---|---|---|
+| crow | Crow caw | zeroisnotnull | https://opengameart.org/content/crow-caw | crow_caw.wav | 0.55초 한 번 울음, 200Hz 아래 자름, 끝 페이드, +11 dB와 리미터(피크 -5 dB), 모노 |
+| crows | Crows singing | IgnasD | https://opengameart.org/content/crows-singing | Crows.ogg | 9.3초 무리 소리, 180Hz 아래 자름, 처음 1.2초, 끝 2.1초 페이드, 라우드니스 -24 LUFS, 모노 |
+
+둘 다 합쳐 ogg 46KB. ambience.js 의 `CALL`이 처음 울 차례가 올 때 받는다.
+
 여섯 겹 합계 약 2.2MB(ogg 0.78MB). 첫 화면에서는 받지 않고, 그 소리가 필요해질 때 한 겹씩 받는다.
 겹을 더하거나 바꿀 때는 이 표, ambience.js 의 `L`, ui.js 의 `AMB_CRED` 를 함께 고친다.

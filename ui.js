@@ -226,7 +226,7 @@ function setup(g){
     showEvent(k);});
 
   // 녹음 환경음 출처(audio/amb/SOURCES.md 와 같이 고친다)
-  const AMB_CRED=[["AMB Morning Sounds","Kresiek The Furry","https://opengameart.org/content/amb-morning-sounds-perfect-loop"],["AMB Rain Loop 1","Kresiek The Furry","https://opengameart.org/content/amb-rain-loop-1"],
+  const AMB_CRED=[["Crow caw","zeroisnotnull","https://opengameart.org/content/crow-caw"],["Crows singing","IgnasD","https://opengameart.org/content/crows-singing"],["AMB Morning Sounds","Kresiek The Furry","https://opengameart.org/content/amb-morning-sounds-perfect-loop"],["AMB Rain Loop 1","Kresiek The Furry","https://opengameart.org/content/amb-rain-loop-1"],
     ["Crickets Ambient Noise","Wolfgang_","https://opengameart.org/content/crickets-ambient-noise-loopable"],["cicada sounds","syncopika","https://opengameart.org/content/cicada-sounds"],["Park ambiences (river)","Thimras","https://opengameart.org/content/park-ambiences"],["Park ambiences (wind)","Thimras","https://opengameart.org/content/park-ambiences"]];
   /* ── 설정 ── */
   let setOpen=false,setEl=null;

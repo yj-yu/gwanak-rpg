@@ -1,6 +1,7 @@
 /* 녹음 환경음 (ambience.js) ─ 정기 개선 2회차(2026-12-01)
    audio.js 의 합성 바람, 새, 풀벌레 위에 실제로 녹음한 CC0 소리 다섯 겹을 깐다.
    새(낮, 봄~가을), 매미(여름 낮), 풀벌레(밤, 봄~가을), 비(비 오는 날, 겨울엔 눈이라 끔), 물소리(자하연, 버들골 물가, 산 계곡 근처), 바람(산 높은 곳, 3회차).
+   한 번씩 나는 소리: 까마귀(산비탈 낮, 겨울엔 캠퍼스에서도, 4회차).
    - 파일은 audio/amb/*.ogg(Opus) 와 .mp3(옛 Safari). 출처는 audio/amb/SOURCES.md.
    - 처음 필요해질 때만 받아 디코드한다(지연 로드, 한 겹 약 120~240KB). 한 번 받은 뒤엔 소리 없이 계속 돌아 끊김이 없다.
    - audio.js 의 환경음 버스(bus.amb)에 붙으므로 설정의 '환경음' 볼륨과 건물 안 먹먹함을 그대로 따른다.
@@ -47,6 +48,26 @@ function nearWater(g,P){
         const vx=bx-ax,vz=bz-az,l2=vx*vx+vz*vz||1;const t=clamp(((P.x-ax)*vx+(P.z-az)*vz)/l2,0,1);
         const dd=Math.hypot(P.x-ax-vx*t,P.z-az-vz*t);if(dd<d)d=dd;}}}catch(e){}
   return d;}
+/* 까마귀(4회차, 2026-12-03): 관악산 비탈에서 낮에 가끔 '까악 까악'. 겨울엔 캠퍼스 평지에서도 가끔(서울 겨울 까마귀).
+   반복 겹이 아니라 한 번씩 나는 소리라 귀에 덜 질린다. 한 번 울 때 2~4번, 매번 높낮이와 좌우 자리를 조금씩 바꾼다. 무리 소리(crows)는 높은 곳에서 드물게.
+   파일 crow(0.55초, 3KB), crows(9초, 43KB). 처음 울 차례가 올 때 받는다. */
+const CALL={crow:{},crows:{}};let callT=25+Math.random()*30,callN=0,crowK=0;
+function loadOne(id,A){const o=CALL[id];if(o.buf||o.loading||o.dead)return;o.loading=true;ext=ext||pickExt();
+  fetch(DIR+id+ext).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer();})
+    .then(b=>new Promise((ok,no)=>{const p=A.ctx.decodeAudioData(b,ok,no);if(p&&p.then)p.then(ok,no);}))
+    .then(buf=>{o.buf=buf;o.loading=false;}).catch(()=>{o.loading=false;o.failed=(o.failed||0)+1;if(o.failed>=3)o.dead=true;});}
+function playOne(A,buf,at,vol,pan,rate){const ctx=A.ctx,bus=A.bus&&A.bus.amb;if(!bus||!buf)return;
+  const s=ctx.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;const g=ctx.createGain();g.gain.value=vol;let tail=g;
+  if(ctx.createStereoPanner){const pn=ctx.createStereoPanner();pn.pan.value=pan;g.connect(pn);tail=pn;}
+  tail.connect(bus);s.connect(g);s.start(at);s.onended=()=>{try{tail.disconnect();g.disconnect();}catch(e){}};}
+function crowCall(A,k,force){const c=CALL.crow,f=CALL.crows;
+  if(!c.buf){loadOne("crow",A);return false;}
+  const t=A.ctx.currentTime+0.05,pan=(Math.random()*2-1)*0.7,far=0.55+Math.random()*0.45,vol=0.42*clamp(k,0.3,1)*far;
+  if((force==="crows"||(!force&&k>0.7&&Math.random()<0.25))&&f.buf){playOne(A,f.buf,t,vol*0.9,pan*0.6,0.95+Math.random()*0.1);}
+  else{if(!f.buf&&k>0.7)loadOne("crows",A);
+    const n=2+Math.floor(Math.random()*3),base=0.9+Math.random()*0.16;let at=t;
+    for(let i=0;i<n;i++){playOne(A,c.buf,at,vol*(1-i*0.08),pan,base*(0.97+Math.random()*0.06));at+=0.42+Math.random()*0.38;}}
+  callN++;return true;}
 const ST={};
 function tick(now){requestAnimationFrame(tick);
   const A=window.__audio,g=window.__g;if(!A||!A.ctx||!A.bus||!g||!g.P||document.hidden)return;
@@ -74,11 +95,17 @@ function tick(now){requestAnimationFrame(tick);
     if(w>0.01&&!o.src&&!o.dead)load(id,A);
     if(o.g){const v=w*o.v*(P.riding&&id!=="rain"?0.5:1);o.g.gain.setTargetAtTime(v,t,id==="rain"?1.2:2.5);
       if(o.pan)o.pan.pan.setTargetAtTime(id==="stream"?0:Math.sin(now/9000+id.length)*0.25,t,2);}}
+  // 까마귀: 낮, 바깥, 큰비 아닐 때. 산으로 오를수록(해발 60m 위부터) 자주
+  crowK=on&&!P.inside&&!WX.heavy&&dayK>0.5?clamp(clamp((hA-60)/120,0,1)+(winter?0.35:0),0,1):0;
+  if(crowK>0.05){if(!CALL.crow.buf)loadOne("crow",A);callT-=0.5;
+    if(callT<=0){crowCall(A,crowK*(P.riding?0.5:1));callT=(35+Math.random()*50)/Math.max(0.35,crowK);}}
 }
 function boot(){if(started)return;started=true;requestAnimationFrame(tick);}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
-window.__amb={state(){const o={};for(const id in L){const x=L[id];o[id]={want:+(ST[id]||0).toFixed(2),loaded:!!x.src,gain:x.g?+x.g.gain.value.toFixed(3):0,dead:!!x.dead};}return {ext,streamD:Math.round(streamD),jahaD:Math.round(jahaD),layers:o};},
-  files:["birds","cicada","crickets","rain","stream","wind"],
+window.__amb={state(){const o={};for(const id in L){const x=L[id];o[id]={want:+(ST[id]||0).toFixed(2),loaded:!!x.src,gain:x.g?+x.g.gain.value.toFixed(3):0,dead:!!x.dead};}return {ext,streamD:Math.round(streamD),jahaD:Math.round(jahaD),layers:o,crow:{k:+crowK.toFixed(2),next:Math.round(callT),calls:callN,loaded:!!CALL.crow.buf,flock:!!CALL.crows.buf}};},
+  // 디버그: __amb.caw() 한 번 울리기, __amb.caw("crows") 무리
+  caw(kind){const A=window.__audio;if(!A||!A.ctx)return false;if(kind==="crows"&&!CALL.crows.buf){loadOne("crows",A);loadOne("crow",A);return false;}return crowCall(A,1,kind||"crow");},
+  files:["birds","cicada","crickets","rain","stream","wind"],calls:["crow","crows"],
   // audio.js 가 합성 새, 풀벌레, 바람을 녹음과 겹치지 않게 줄일 때 읽는 값(0~1, 실제로 깔려 있는 겹만)
   level(id){const x=L[id];return x&&x.src&&x.g?clamp(x.g.gain.value/x.v,0,1):0;}};
 })();
