@@ -204,6 +204,23 @@ function localBay(A,origin,e,y0,w,h,light) {
 }
 function fenestration(A,pa,e,w,h,y0,config,tl,f,k,nb,light) {
   const kind=tl&31,ty=config.ty,dong=config.id;
+  // The two upper window bands over the stairs of 16-1 sit behind one white surround.
+  // Keep the structural recess at both viewing distances.
+  const boxedFront=e.ribbonFront&&f>=config.nf-2;
+  if(boxedFront){
+    const outer=localBay(A,pa,e,y0,w,h,light),depth=.94;
+    const lo=.12*h,hi=.94*h;
+    const left=(k===0&&e.frameStart) ? .44 : 0;
+    const right=(k===nb-1&&e.frameEnd) ? w-.44 : w;
+    outer.panel(0,w,0,lo,0,42);outer.panel(0,w,hi,h,0,42);
+    outer.panel(0,left,lo,hi,0,42);outer.panel(right,w,lo,hi,0,42);
+    outer.face([[left,lo,0],[right,lo,0],[right,lo,-depth],[left,lo,-depth]],[0,1,0],42);
+    outer.face([[left,hi,0],[right,hi,0],[right,hi,-depth],[left,hi,-depth]],[0,-1,0],42,.78);
+    for(const [x,n,edge] of [[left,1,left>0],[right,-1,right<w]]){
+      if(edge)outer.face([[x,lo,0],[x,hi,0],[x,hi,-depth],[x,lo,-depth]],[n,0,0],42,.85);
+    }
+    pa=[pa[0]-e.n[0]*depth,pa[1]-e.n[1]*depth];
+  }
   const {face,panel,blade}=localBay(A,pa,e,y0,w,h,light);
   const selector=hash(k+1,f+7,e.i+1);
   const end=e.end,topFloor=f===config.nf-1;
@@ -363,6 +380,10 @@ function fenestration(A,pa,e,w,h,y0,config,tl,f,k,nb,light) {
       for(const [a,b] of [[.085,.43],[.57,.915]])open(a*w,b*w,h*.22,h*.84,{horizontals:[.22]});
       return;
     case TL.RIB:
+      if(boxedFront){
+        wall=40;frame=40;glass=1;rails=[.5];transoms=[.56,.79];depth=.08;sill=0;
+        hole(.008,.992,.105,.95,{reveal:40,blind:false});return;
+      }
       wall=42;frame=40;glass=1;sill=0;rails=[.47];transoms=[.53,.81];
       if(end){
         depth=.65;hole(k===0?.15:.004,k===nb-1?.85:.996,.14,.96,{reveal:42});
@@ -596,6 +617,14 @@ function walls(A,P,o){let n=0;const axis=longest(P);
     if(o.config.ty==="mgmt"&&nn[1]>.92&&L>15)continue;
     const passageDoor=o.config.id==="2"&&isPassage250Edge(a,c);
     const nb=Math.max(1,Math.round(L/BAY));const e={a,c,L,n:nn,i,entrance:i===axis.i,end:Math.abs(((c[0]-a[0])*Math.cos(axis.ry)+(c[1]-a[1])*Math.sin(axis.ry))/L)<.56};
+    if(o.config.ty==="ribbon"){
+      const facesSteps=n=>n[0]<-.65&&n[1]>.55;
+      e.ribbonFront=facesSteps(nn);
+      if(e.ribbonFront){
+        e.frameStart=!facesSteps(outN(P[(i+P.length-1)%P.length],a,P));
+        e.frameEnd=!facesSteps(outN(c,P[(i+2)%P.length],P));
+      }
+    }
     for(let k=0;k<nb;k++){const t0=k/nb,t1=(k+1)/nb;const pa=[a[0]+(c[0]-a[0])*t0,a[1]+(c[1]-a[1])*t0],pc=[a[0]+(c[0]-a[0])*t1,a[1]+(c[1]-a[1])*t1];
       if(passageDoor&&k>=2)continue;
       const md=[(pa[0]+pc[0])/2,(pa[1]+pc[1])/2];const ga=gh(pa[0]+nn[0]*0.8,pa[1]+nn[1]*0.8),gc=gh(pc[0]+nn[0]*0.8,pc[1]+nn[1]*0.8);

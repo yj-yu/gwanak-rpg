@@ -72,7 +72,7 @@ const door=b=>{if(!b)return null;const n=b.door!=null&&G.NODES&&G.NODES[b.door];
 const cen=p=>p&&p.length?[p.reduce((s,q)=>s+q[0],0)/p.length,p.reduce((s,q)=>s+q[1],0)/p.length]:null;
 const named=re=>door((G.NAMED||[]).find(b=>re.test(b.name)));
 const poi=re=>{const p=T(()=>G.poiBy(re),null);return p&&p.c?[p.c[0],p.c[1]]:null;};
-const LOC={gate:()=>G.GATE?[G.GATE[0],G.GATE[1]]:null,su:()=>door(G.SU),lib:()=>door(G.LIB),admin:()=>door(G.ADMIN),jaha:()=>cen(G.JAHA&&G.JAHA.p),
+const LOC={gate:()=>G.GATE?[G.GATE[0],G.GATE[1]]:null,su:()=>door(G.SU),lib:()=>door(G.LIB),admin:()=>door(G.ADMIN),jaha:()=>G.JAHA?[109,168]:null,
  budle:()=>named(/버들골 풍산마당/)||cen(G.BUDLE&&G.BUDLE.p),field:()=>named(/종합운동장본부석/)||poi(/대운동장/),stop:()=>poi(/자연대.행정관입구/)||door(G.ADMIN),
  dorm:()=>named(/관악사후생관/)||door((G.DORMS||[])[0]),jahasik:()=>named(/^자하연식당/),eng:()=>poi(/^302동 식당/)||named(/^제2공학관/),kyu:()=>named(/^규장각/),
  moa:()=>named(/^미술관$/),dure:()=>named(/두레문예관/),gym:()=>named(/^체육관$/),third:()=>named(/제3학생식당/)};

@@ -17,7 +17,7 @@ const DEFS=[
  {id:"t12",t:"pitch",c:[236,-390],kind:"tennis",name:"테니스장 12-14",courts:3},
  {id:"etA",t:"pitch",c:[-137,697],kind:"tennis",name:"공과대학 테니스장 A",courts:1},
  {id:"etBC",t:"pitch",c:[-95,688],kind:"tennis",name:"공과대학 테니스장 B&C",courts:2},
- {id:"bbE",t:"pitch",c:[432,110],kind:"basketball",name:"제4식당 옆 농구장"},
+ {id:"bbE",t:"pitch",c:[432,110],kind:"basketball",name:"기숙사삼거리 농구장·풋살장"},
  {id:"dorm",t:"pitch",c:[703,1],kind:"futsal",name:"관악사 운동장 (풋살, 축구)"},
  {id:"bbS",t:"pitch",c:[-14,1320],kind:"basketball",name:"301동 옆 농구장"},
  {id:"tS",t:"pitch",c:[-10,1350],kind:"tennis",name:"301동 옆 테니스장",courts:1}
@@ -148,6 +148,59 @@ API.prepareStadium=D=>{
   },true);
 };
 
+// The OSM courts were surveyed against the coarse DEM. The campus relief loads
+// later; anchor each precinct to that relief and share the local surface with
+// the road renderer, pedestrian height and picking, just like the stadium.
+API.prepareCourts=D=>{
+  if(!FLAT||API.courts)return;
+  const clusters=new Map();
+  for(const p of API.pads){
+    if(p.cluster==="track"||p.id==="rotc")continue;
+    if(!clusters.has(p.cluster))clusters.set(p.cluster,[]);
+    clusters.get(p.cluster).push(p);
+  }
+  const patches=[],cells=new Map();
+  const [x0,z0,x1,z1]=D.bounds,n=D.hm.n,cw=(x1-x0)/(n-1),ch=(z1-z0)/(n-1);
+  for(const [id,pads] of clusters){
+    const outlines=pads.map(p=>{
+      if(p.kind==="baseball")return p.P;
+      const o=API.obb(p.P),c=Math.cos(o.ang),s=Math.sin(o.ang);
+      return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>[
+        o.cx+c*u*o.L/2-s*v*o.W/2,o.cz+s*u*o.L/2+c*v*o.W/2]);
+    });
+    const vertices=outlines.flat(),xs=vertices.map(p=>p[0]),zs=vertices.map(p=>p[1]);
+    const bounds=[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)];
+    const patch={id:"courts-"+id,bounds,edge(x,z){
+      return outlines.some(P=>pip(x,z,P))?0:Math.min(...outlines.map(P=>edgeDist(x,z,P)));
+    }};
+    // 76-1 has a road-level playing deck above a lower pedestrian approach.
+    // Keep the hillside below the slab on the cafeteria side of the rooftop.
+    const garage=id==="bbE"?API.obb(pads[0].P):null;
+    let level;
+    if(garage){
+      const c=Math.cos(garage.ang),s=Math.sin(garage.ang);
+      patch.deck=garage;
+      patch.deckEdge=(x,z)=>Math.max(Math.abs((x-garage.cx)*c+(z-garage.cz)*s)-garage.L/2,
+        Math.abs((z-garage.cz)*c-(x-garage.cx)*s)-garage.W/2);
+    }
+    gradeTerrain(D,patch,4,16,8,(raw,base)=>{
+      if(level==null)level=garage?raw(442.85,92.15):vertices.reduce((sum,[x,z])=>sum+raw(x,z),0)/vertices.length;
+      for(const p of pads)p.level=level+base;
+      return level;
+    },true);
+    for(let j=Math.floor((bounds[1]-16-z0)/ch);j<Math.ceil((bounds[3]+16-z0)/ch);j++)
+      for(let i=Math.floor((bounds[0]-16-x0)/cw);i<Math.ceil((bounds[2]+16-x0)/cw);i++)
+        if(patch.ownsCell(i,j))cells.set(j*n+i,patch);
+    patches.push(patch);
+  }
+  API.courts={
+    mount(ground,raw,base){for(const p of patches)p.mount(ground,raw,base);},
+    resample(raw){for(const p of patches)p.resample(raw);},
+    ownsCell(i,j){return cells.has(j*n+i);},
+    heightAt(x,z){return cells.get(Math.floor((z-z0)/ch)*n+Math.floor((x-x0)/cw))?.heightAt?.(x,z);}
+  };
+};
+
 // Replace only the local DEM triangles. Heights, picking and the render mesh
 // share their diagonals, including where a field meets a higher path or bank.
 function gradeTerrain(D,pad,sub,margin,blend,levelAt,sparse=false){
@@ -174,7 +227,12 @@ function gradeTerrain(D,pad,sub,margin,blend,levelAt,sparse=false){
     // Static weights are reused after roads finish grading the adjacent approaches.
     const weights=new Float32Array(pos.count),drops=pad.dropFraction?new Float32Array(pos.count):null;
     for(let k=0;k<pos.count;k++){
-      const x=pos.getX(k),z=pos.getZ(k),t=Math.max(0,Math.min(1,(pad.edge(x,z)-buffer)/blend));
+      const x=pos.getX(k),z=pos.getZ(k);
+      // The parking deck itself will support the courts. Keep lower ground
+      // visible below its south and west facades while grading the road entrance.
+      const deck=pad.deck;
+      const apron=deck?((z-deck.cz)*Math.cos(deck.ang)-(x-deck.cx)*Math.sin(deck.ang)<-deck.W/2+3):true;
+      const t=deck&&!apron?1:Math.max(0,Math.min(1,(pad.edge(x,z)-buffer)/blend));
       weights[k]=t*t*(3-2*t);
       if(drops)drops[k]=pad.dropFraction(x,z);
     }
@@ -204,7 +262,9 @@ function gradeTerrain(D,pad,sub,margin,blend,levelAt,sparse=false){
       for(let k=0;k<pos.count;k++){
         const w=weights[k],x=pos.getX(k),z=pos.getZ(k);
         const target=drops?level-pad.drop*drops[k]:level;
-        pos.setY(k,w?target+(raw(x,z)-target)*w:target);
+        let y=w?target+(raw(x,z)-target)*w:target;
+        if(pad.deck&&pad.deckEdge(x,z)<buffer)y=Math.min(y,level-.09);
+        pos.setY(k,y);
       }
       pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();
     };
@@ -212,6 +272,7 @@ function gradeTerrain(D,pad,sub,margin,blend,levelAt,sparse=false){
     const right=left+cols*sx,bottom=top+rows*sz;
     pad.heightAt=(x,z)=>{
       if(x<left||x>=right||z<top||z>=bottom)return;
+      if(pad.deck&&pad.deckEdge(x,z)<=0)return pad.level-base;
       const u=(x-left)/sx,v=(z-top)/sz;
       const i=Math.floor(u),j=Math.floor(v);
       if(sparse&&!pad.ownsCell(i0+Math.floor(i/sub),j0+Math.floor(j/sub)))return;
@@ -222,11 +283,21 @@ function gradeTerrain(D,pad,sub,margin,blend,levelAt,sparse=false){
     const mesh=new THREE.Mesh(geo,ground.material);mesh.name=pad.id+"-terrain";mesh.receiveShadow=true;ground.add(mesh);
     // Campus picking passes the parent mesh with recursive=false. Delegate
     // both recursive and direct picks to this same public terrain target.
+    let castDeck;
+    if(pad.deck){
+      const o=pad.deck,surface=new THREE.PlaneGeometry(o.L,o.W);
+      surface.rotateX(-Math.PI/2);surface.rotateY(-o.ang);
+      surface.translate(o.cx,pad.level-base,o.cz);
+      const p=surface.attributes.position,uv=surface.attributes.uv;
+      for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)-x0)/(x1-x0),1-(p.getZ(i)-z0)/(z1-z0));
+      const deck=new THREE.Mesh(surface,ground.material);deck.name="junction-court-deck";
+      ground.add(deck);castDeck=deck.raycast.bind(deck);deck.raycast=()=>{};
+    }
     const castGround=ground.raycast,castField=mesh.raycast.bind(mesh);
     mesh.raycast=()=>{};
     ground.raycast=function(ray,hits){
       castGround.call(this,ray,hits);
-      const start=hits.length;castField(ray,hits);
+      const start=hits.length;castField(ray,hits);castDeck?.(ray,hits);
       for(let i=start;i<hits.length;i++)hits[i].object=this;
     };
   };

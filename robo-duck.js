@@ -30,7 +30,7 @@ const TH=window.THREE;
 // 자하연 가운데와 오리가 놀 반경(details.js 오리와 같은 방식)
 let C=[76,150],R=6;
 try{const pts=G.JAHA.p;let sx=0,sz=0;for(const p of pts){sx+=p[0];sz+=p[1];}C=[sx/pts.length,sz/pts.length];let rmin=1e9;for(const p of pts)rmin=Math.min(rmin,Math.hypot(p[0]-C[0],p[1]-C[1]));R=Math.max(2.5,rmin*0.6);}catch(_){}
-const WY=T(()=>G.hAt(C[0],C[1]),0)+0.06;
+const WY=(window.Jahayeon?.waterY??T(()=>G.hAt(C[0],C[1])-.03,0))+.09;
 const NAMES={py:{ko:L("쀽이","Ppyuki"),say:L("쀽!","Ppyuk!"),led:0xffd23f},bya:{ko:L("뺙이","Byaki"),say:L("뺙!","Byak!"),led:0x5ec8ff}};
 const SUB=L("로봇 오리","robot duck");
 

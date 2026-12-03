@@ -240,7 +240,7 @@ let DUCK=null;
 yield* zone("jaha","자하연",[97,150],70,function*(z){
   z.src=["2147","2891","2534","3121","2086","3715","3736"];
   const lm=window.Landmarks&&Landmarks._dbg&&Landmarks._dbg.LMS&&Landmarks._dbg.LMS.find(s=>s.id==="jaha");
-  const cx=JA.reduce((s,p)=>s+p[0],0)/JA.length,cz=JA.reduce((s,p)=>s+p[1],0)/JA.length;const level=lm&&lm.level!=null?lm.level:gH(cx,cz)-0.03;
+  const cx=JA.reduce((s,p)=>s+p[0],0)/JA.length,cz=JA.reduce((s,p)=>s+p[1],0)/JA.length;const level=lm?.level??window.Jahayeon?.waterY??(gH(cx,cz)-0.03);
   // 데크 변(real-details: JA[1]→JA[2])은 건너뜀
   const deckA=JA[1],deckB=JA[2];const onDeck=(x,z)=>segD(x,z,deckA,deckB)<2.6;
   let nRock=0,nFence=0,nSl=0;let prevPost=null;

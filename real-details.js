@@ -352,15 +352,16 @@ yield* place("gate",function*(){const gate=(A&&A.gate)?[A.gate.position.x,A.gate
 
 // 2-2) 자하연: 인문관 쪽 물가에 물 위로 낸 나무 데크 + 물 쪽 나무 난간
 yield* place("jaha",function*(){const JA=[[76.3,144.6],[88.3,158.0],[109.2,165.5],[117.0,153.0],[86.4,131.4]];const st=LM("jaha");
-  const cx=JA.reduce((s,p)=>s+p[0],0)/JA.length,cz=JA.reduce((s,p)=>s+p[1],0)/JA.length;const level=st&&st.level!=null?st.level:(G.hAt(cx,cz)-.03);
+  const cx=JA.reduce((s,p)=>s+p[0],0)/JA.length,cz=JA.reduce((s,p)=>s+p[1],0)/JA.length;const level=st?.level??window.Jahayeon?.waterY??(G.hAt(cx,cz)-.03);
   const a=JA[1],b=JA[2],L=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;let nx=-uz,nz=ux;if(!pip((a[0]+b[0])/2+nx*1.5,(a[1]+b[1])/2+nz*1.5,JA)){nx=-nx;nz=-nz;}// 안쪽(물)
   const ang=Math.atan2(ux,uz),top=Math.max(level+.32,Math.min(gH(a[0],a[1]),gH(b[0],b[1]))+.05),W=2.3,list=[];
-  for(let t=1.6;t<L-1.6;t+=.3){const x=a[0]+ux*t+nx*(W/2+.05),z=a[1]+uz*t+nz*(W/2+.05);list.push(box(((t*10|0)%3)?"#9a6a40":"#8c5f38",x,top,z,.27,.06,W,ang));}
+  window.Jahayeon?.addDeck?.((a[0]+b[0])/2+nx*(W/2+.05),(a[1]+b[1])/2+nz*(W/2+.05),ux,uz,L-3.2,W,top+.03);
+  for(let t=1.6;t<L-1.6;t+=.3){const x=a[0]+ux*t+nx*(W/2+.05),z=a[1]+uz*t+nz*(W/2+.05);list.push(box(((t*10|0)%3)?"#9a6a40":"#8c5f38",x,top,z,W,.06,.285,ang));}
   for(let t=2;t<L-1.6;t+=2)for(const o of [.25,W-.1]){const x=a[0]+ux*t+nx*o,z=a[1]+uz*t+nz*o;list.push(box(C.woodD,x,(top+level-.9)/2,z,.14,top-level+.9,.14,ang));}
   const rs=LOW?2.4:1.6;let prevP=null;for(let t=1.6;t<=L-1.6+.01;t+=rs){const x=a[0]+ux*t+nx*(W-.06),z=a[1]+uz*t+nz*(W-.06);list.push(box(C.woodD,x,top+.5,z,.1,.95,.1,ang));prevP=[x,z];}
-  for(const hh of [.55,.95]){const t0=1.6,t1=L-1.6;const x=a[0]+ux*(t0+t1)/2+nx*(W-.06),z=a[1]+uz*(t0+t1)/2+nz*(W-.06);list.push(box(hh>.9?"#7a5132":C.woodD,x,top+hh,z,hh>.9?.12:.06,hh>.9?.06:.05,t1-t0,ang+Math.PI/2));}
+  for(const hh of [.55,.95]){const t0=1.6,t1=L-1.6;const x=a[0]+ux*(t0+t1)/2+nx*(W-.06),z=a[1]+uz*(t0+t1)/2+nz*(W-.06);list.push(box(hh>.9?"#7a5132":C.woodD,x,top+hh,z,hh>.9?.12:.06,hh>.9?.06:.05,t1-t0,ang));}
   // 데크 양 끝 진입 쪽 가로 난간(물 쪽 모서리)
-  for(const t of [1.6,L-1.6]){const x=a[0]+ux*t+nx*(W/2+.4),z=a[1]+uz*t+nz*(W/2+.4);list.push(box("#7a5132",x,top+.95,z,.12,.06,W-.8,ang));}
+  for(const t of [1.6,L-1.6]){const x=a[0]+ux*t+nx*(W/2+.4),z=a[1]+uz*t+nz*(W/2+.4);list.push(box("#7a5132",x,top+.95,z,W-.8,.06,.12,ang));}
   raw(cx,cz,list);use((a[0]+b[0])/2+nx*1.2,(a[1]+b[1])/2+nz*1.2,L/2);
   // 데크 위 벤치 둘(물을 봄)
   for(const t of [L*.33,L*.66]){const x=a[0]+ux*t+nx*.75,z=a[1]+uz*t+nz*.75;put("benchN",P.benchN,x,z,Math.atan2(nx,nz)+Math.PI,{y:top+.03});}
@@ -376,7 +377,7 @@ yield* place("rails",function*(){const inBp=p=>p[0]>X0+2&&p[0]<X1-2&&p[1]>Z0+2&&
     const count=Number(window.CampusRoadSurvey?.ways[wi]?.step_count)||0;
     const total=r.p.reduce((m,p,j)=>m+(j?Math.hypot(p[0]-r.p[j-1][0],p[1]-r.p[j-1][1]):0),0);
     const runs=window.Landmarks?.exteriorStairRuns?.(r.p,bAt)||r.p.slice(1).map((b,i)=>[r.p[i],b]);
-    for(let [a,b] of runs){yield;if(!inBp(a)||!inBp(b))continue;if(window.EngTowers?.ownsStair?.(a,b))continue;
+    for(let [a,b] of runs){yield;if(!inBp(a)||!inBp(b))continue;if(window.EngTowers?.ownsStair?.(a,b)||window.Landmarks?.acroStair?.(a,b))continue;
       const animal=window.Roads?.animalStairFor?.(a,b),lectureLot=window.Landmarks?.lectureStair?.(a,b);
       if(animal){a=animal.start;b=animal.end;}else if(lectureLot)a=lectureLot.start;
       const stairGround=lectureLot&&R?.surfaceH?R.surfaceH:sGH;

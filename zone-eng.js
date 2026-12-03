@@ -467,12 +467,12 @@ function* wallSlices(A,P,o){
   return count;
 }
 // 처마 띠: 바깥으로 d 내민 판 y0~y1, 안쪽은 yr 까지 파라펫(yr<y1 일 때)
-function eaveRing(A,P,d,y0,y1,yr,r){const Q=offsetPoly(P,d),ii=yr<y1-.05?offsetPoly(P,-.3):null;r=r||0;
+function eaveRing(A,P,d,y0,y1,yr,r,soffit=P){const Q=offsetPoly(P,d),ii=yr<y1-.05?offsetPoly(P,-.3):null;r=r||0;
   for(let i=0;i<P.length;i++){const j=(i+1)%P.length;const a=P[i],c=P[j],qa=Q[i],qc=Q[j];const no=outN(a,c,P);
     const TV=(p,y,nx,ny,nz,fu,fv,k)=>{const t=trimUV(r,fu,fv);return [p[0],y,p[1],nx,ny,nz,t[0],t[1],k];};
     quad(A,TV(qa,y0,no[0],0,no[1],0,0,0.95),TV(qc,y0,no[0],0,no[1],1,0,0.95),TV(qc,y1,no[0],0,no[1],1,1,0.95),TV(qa,y1,no[0],0,no[1],0,1,0.95));
     quad(A,TV(a,y1,0,1,0,0,0,1),TV(c,y1,0,1,0,1,0,1),TV(qc,y1,0,1,0,1,1,1),TV(qa,y1,0,1,0,0,1,1));
-    if(d>0.05)quad(A,TV(a,y0,0,-1,0,0,0,0.55),TV(qa,y0,0,-1,0,0,1,0.55),TV(qc,y0,0,-1,0,1,1,0.55),TV(c,y0,0,-1,0,1,0,0.55));
+    if(d>0.05)quad(A,TV(soffit[i],y0,0,-1,0,0,0,0.55),TV(qa,y0,0,-1,0,0,1,0.55),TV(qc,y0,0,-1,0,1,1,0.55),TV(soffit[j],y0,0,-1,0,1,0,0.55));
     if(yr<y1-0.05){quad(A,TV(ii[i],yr,-no[0],0,-no[1],0,0,0.78),TV(ii[j],yr,-no[0],0,-no[1],1,0,0.78),TV(ii[j],y1,-no[0],0,-no[1],1,1,0.78),TV(ii[i],y1,-no[0],0,-no[1],0,1,0.78));
       quad(A,TV(ii[i],y1,0,1,0,0,0,1),TV(ii[j],y1,0,1,0,1,0,1),TV(c,y1,0,1,0,1,1,1),TV(a,y1,0,1,0,0,1,1));}}}
 function roof(A,P,y,r,k){let ix;try{ix=T.ShapeUtils.triangulateShape(P.map(v=>new T.Vector2(v[0],v[1])),[]);}catch(e){ix=[];}
@@ -1273,12 +1273,16 @@ function hallAndOffices(b,S,F,Tm,P,gmin,gmax,FH){
   const tank=S.id==="42",split=p=>tank?758.5-p[1]:-48-p[0]-.245*(p[1]-1625);
   const offices=trimPlan(P,split),shed=trimPlan(P,p=>-split(p));
   const officeGrade=Math.min(...offices.map(p=>gh(...p))),base=officeGrade+.05,top=base+S.fl*FH;
-  const inner=tank?offices:offsetPoly(offices,-1.85);
+  const inner=tank?offices:offsetPoly(offices,-2.65);
   for(let level=0;level<S.fl;level++){
     const q=level?offices:inner;
     walls(F,q,{Y0:base,FH,BAY:tank?4.0:4.3,f0:()=>level,f1:level+1,
       tile:e=>level===0?TL.STORE:tank?TL.BRICKW:TL.WHITER,kind:1,seed:.42});
-    if(!tank||level===0)eaveRing(Tm,offices,tank?.24:.52,base+(level+1)*FH-.34,base+(level+1)*FH+.09,base+(level+1)*FH+.09,TR.W);
+    // The metal canopy at 316 wraps the recessed ground floor. Its underside
+    // reaches the glazing, including the corner seen from the street.
+    const slab=base+(level+1)*FH;
+    if(!tank&&level===0)eaveRing(Tm,offices,.88,slab-.54,slab+.09,slab+.09,TR.SILVER,inner);
+    else if(!tank||level===0)eaveRing(Tm,offices,tank?.24:.52,slab-.34,slab+.09,slab+.09,TR.W);
   }
   roof(Tm,offices,top+.16,TR.ROOF,.9);eaveRing(Tm,offices,.19,top,top+S.par,top+.14,TR.W);
   const free=facadeEdges(offices).filter(e=>!(Math.abs(split(e.a))<.05&&Math.abs(split(e.c))<.05));

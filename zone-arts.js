@@ -8,7 +8,7 @@
    - 사범대 9, 10, 11: 흰 콘크리트 격자(층마다 내민 슬래브, 세로 핀) 안에 갈색 벽돌 허리벽과 창, 열린 계단실 칸, 'COLLEGE OF EDUCATION 11'.
      10-1 교육정보관: 흰 석재 판과 청록 유리 띠창, 필로티 입구. 12 사범교육협력센터: 흰 세로 핀과 유리, 1층 둥근 기둥 필로티.
      10, 12 옥상 정원(잔디, 나무 데크 길, 목재 정자). 13 과학교육관: 회색 판과 흰 슬래브, 녹색 유리 계단실.
-     76 제4식당: 2층 밝은 벽돌·세로창, 1층 연속 유리, 넓은 외부 계단·좌단. 76-1 주차건물: 흰 가로 철제 난간 층, 초록 철망 펜스(외곽선이 없어 76동 옆 빈 땅에 놓음).
+     76 제4식당: 2층 밝은 벽돌·세로창, 1층 연속 유리, 넓은 외부 계단·좌단. 76-1 주차건물: 기숙사삼거리 코트 아래 흰 가로 철제 난간 층.
      카페(111동 자리, 외곽선 'Caffè Pascucci'): 2층 유리와 세로 나무 루버, 벽돌 벽 한쪽, 짙은 처마. 간판은 '카페'(실존 상표 글자 안 씀).
    - 생활과학 222: 주황 벽돌과 흰 틀 띠창 7개 층, 한쪽은 회색 패널 띠창, 파란 '222'. 220: 2개 층 필로티 위 유리 커튼월, 회색 패널 끝벽, '220'.
      221: 주황 벽돌 띠창, 가운데 유리 계단실, 옥상 흰 틀 차양.
@@ -1444,29 +1444,32 @@ function* build(){
     windowBuilding=null;yield;
   }
   windowBuilding=null;
-  // 76-1 주차건물: 76동 옆 빈 땅(34 x 18m, 3개 층 열린 데크)
-  const b76=G.BYDONG&&G.BYDONG.get("76");
-  if(b76&&CL.edu){const A=CL.edu.A;const P=clean(b76.p);const e=edgeAt(P,longest(P));const sp=findSpot(b76.c[0],b76.c[1],34,18,30,90,e.ry);
-    if(sp){const ux=Math.cos(e.ry),uz=Math.sin(e.ry),W=34,D=18,NF=3,FH=3.0,y0=sp.gmn+0.05;const v0=A.p.length/3;
-      const C=[[-W/2,-D/2],[W/2,-D/2],[W/2,D/2],[-W/2,D/2]].map(([a,b2])=>[sp.x+ux*a-uz*b2,sp.z+uz*a+ux*b2]);
-      const cc=area(C)>0;
-      for(let f=0;f<=NF;f++){const y=y0+f*FH;if(f>0){flat(A,C,y,K.T_GREY,0.9);flat(A,C,y-0.35,K.T_GREY,0.5,true);ring(A,C,0.05,y-0.35,y,K.T_WHITE,null,0.01);}
-        const top=f===NF?y+1.3:y+FH-0.35;const fv1=f===NF?1.3/3.8:1;
-        for(let i=0;i<4;i++){const a=C[i],c2=C[(i+1)%4];const n=edgeN(a,c2,cc);const L=Math.hypot(c2[0]-a[0],c2[1]-a[1]),nb=Math.round(L/3.6);
-          for(let k=0;k<nb;k++){const pa=[a[0]+(c2[0]-a[0])*k/nb,a[1]+(c2[1]-a[1])*k/nb],pc=[a[0]+(c2[0]-a[0])*(k+1)/nb,a[1]+(c2[1]-a[1])*(k+1)/nb];
-            const ga=Math.max(y,gh(pa[0],pa[1])-0.5),gc=Math.max(y,gh(pc[0],pc[1])-0.5);if(ga>=top-0.02&&gc>=top-0.02)continue;
-            const V=(p,yy)=>{const uv=tileUV(K.PARK,p===pa?0:1,clamp((yy-y)/3.8,0,fv1));return [p[0],yy,p[1],n[0],0,n[1],uv[0],uv[1],shadeK(n)];};
-            quad(A,V(pa,Math.min(ga,top)),V(pc,Math.min(gc,top)),V(pc,top),V(pa,top));}}}
-      // 맨 위 난간, 기둥
-      for(let i=0;i<=6;i++)for(let j=0;j<=2;j++){const lx=-W/2+i*W/6,lz=-D/2+j*D/2;const q=[sp.x+ux*lx-uz*lz,sp.z+uz*lx+ux*lz];const g0=gh(q[0],q[1]);box(A,q,g0-0.4,0.5,y0+NF*FH-0.35-g0+0.4,0.5,e.ry,K.T_WHITE,0.95);}
-      // 아래 초록 철망 펜스(사진 075)
-      for(let i=0;i<4;i++){const a=C[i],c2=C[(i+1)%4];const n=edgeN(a,c2,area(C)>0);const a2=[a[0]+n[0]*1.5,a[1]+n[1]*1.5],c3=[c2[0]+n[0]*1.5,c2[1]+n[1]*1.5];const L=Math.hypot(c3[0]-a2[0],c3[1]-a2[1]);
-        for(let s2=0;s2<=L;s2+=2.5){const q=[a2[0]+(c3[0]-a2[0])*s2/L,a2[1]+(c3[1]-a2[1])*s2/L];box(A,q,gh(q[0],q[1])-0.2,0.07,1.9,0.07,0,K.GGLASS,0.7);}
-        beam(A,a2,c3,gh((a2[0]+c3[0])/2,(a2[1]+c3[1])/2)+1.6,0.05,0.05,K.GGLASS,0.7);}
-      CL.edu.members.push({b:b76,v0,v1:A.p.length/3,extra:true});
-      const poly=C;API.park=poly.map(q=>[+q[0].toFixed(1),+q[1].toFixed(1)]);st["76-1"]={x:+sp.x.toFixed(1),z:+sp.z.toFixed(1)};
-      if(!G.buildingAt._zarts76){const orig=G.buildingAt;const f=function(x,z,pad){const r=orig.apply(this,arguments);if(r)return r;if(Math.abs(x-sp.x)>30||Math.abs(z-sp.z)>30)return null;return pip(x,z,poly)?b76:null;};f._zarts76=1;G.buildingAt=f;}}
-    else st["76-1"]={err:"자리 없음"};}
+  // 76-1: the dorm-junction courts form the roof. The upper road meets the
+  // north edge and the white guardrails face the lower cafeteria approach.
+  const b76=G.BYDONG&&G.BYDONG.get("76"),pad76=window.SportsPads?.pads.find(p=>p.id==="bbE");
+  const parcel=pad76?.P||G.D.a.find(a=>a.t==="pitch"&&pip(432,110,a.p))?.p;
+  if(b76&&CL.edu&&parcel){
+    const A=CL.edu.A,v0=A.p.length/3,deckY=pad76&&SportsPads.courts?pad76.level-(G.BASE||40):gh(442.85,92.15);
+    const cc=area(parcel)>0;
+    // Three existing parking storeys, clipped on the hillside. Looking below
+    // the roof still shows the garage when sports furnishings are turned off.
+    for(let level=0;level<3;level++){
+      const top=deckY-level*3,base=top-3;
+      flat(A,parcel,top-.08,K.T_GREY,.82);
+      for(let e=0;e<parcel.length;e++){
+        const a=parcel[e],b=parcel[(e+1)%parcel.length],n=edgeN(a,b,cc);
+        const length=Math.hypot(b[0]-a[0],b[1]-a[1]),bays=Math.ceil(length/3.6);
+        const at=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+        for(let k=0;k<bays;k++){
+          const lo=at(k/bays),hi=at((k+1)/bays);
+          const vertex=(p,y,u,v)=>[p[0],y,p[1],n[0],0,n[1],...tileUV(K.PARK,u,v),shadeK(n)];
+          quad(A,vertex(lo,base,0,0),vertex(hi,base,1,0),vertex(hi,top,1,1),vertex(lo,top,0,1));
+        }
+      }
+    }
+    CL.edu.members.push({b:b76,v0,v1:A.p.length/3,extra:true});
+    API.park=parcel;st["76-1"]={x:432.5,z:109.8};
+  }
   yield;
   // 인공암벽: 체육관 옆 빈 땅, 노란 판 두 장 꺾인 면 + 회색 지붕(사진 109)
   const b71=G.BYDONG&&G.BYDONG.get("71");

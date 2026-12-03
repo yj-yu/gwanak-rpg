@@ -66,14 +66,14 @@ const computerBays={t:"parking",rowEdge:0,p:[[321,658.3],[341.3,660.3],[342,648.
   [317.7,651.6],[312.5,673.2],[317.9,674.3]]};
 /* ── 땅 메시 높이(삼각형 보간이 실제 그려진 땅과 같다) ── */
 let gm=null;G.scene.traverse(o=>{if(gm||!o.isMesh||!o.geometry||o.geometry.type!=="PlaneGeometry")return;const p=o.geometry.parameters;if(p.width>800&&p.height>800)gm=o;});
-const practice=window.SportsPads?.rotc,stadium=window.SportsPads?.stadium,falls=window.EngineeringFalls;
+const practice=window.SportsPads?.rotc,stadium=window.SportsPads?.stadium,courts=window.SportsPads?.courts,falls=window.EngineeringFalls,pond=window.Jahayeon,formerPool=window.FormerPoolSite;
 const GP=gm?gm.geometry.parameters:null,GPOS=gm?gm.geometry.attributes.position:null,GA=GPOS?GPOS.array:null;
 // 노면 고르기(2b)가 켜지면 PCELL 칸은 잘게 나눈 땅(PH)을 쓰고, 나머지는 원래 땅 메시 삼각형(gH0)
 let PCELL=null,PH=null,PN=0,PNX=0;
 let vetApronHeight=null,terrace=null,practiceHeight=null,sections=null;
 const aprons=[];
-let basinHeight,stadiumHeight;
-function gH(x,z){return stadiumHeight?.(x,z)??basinHeight?.(x,z)??gradedHeight(x,z);}
+let basinHeight,pondHeight,formerPoolHeight,stadiumHeight,courtHeight;
+function gH(x,z){return courtHeight?.(x,z)??stadiumHeight?.(x,z)??basinHeight?.(x,z)??pondHeight?.(x,z)??formerPoolHeight?.(x,z)??gradedHeight(x,z);}
 function gradedHeight(x,z){return sections?.heightAt(x,z)??baseGrade(x,z);}
 function baseGrade(x,z){
   const local=terrace?.heightAt(x,z)??practiceHeight?.(x,z);
@@ -980,10 +980,13 @@ function* settleCrossfalls(){
   for(const v of vertices.values())if(v.h!==v.original)for(const [levels,index] of v.stores)levels[index]=v.h;
 }
 yield* settleCrossfalls();
+if(formerPool?.resample){formerPool.resample(gradedHeight);formerPoolHeight=formerPool.heightAt;}
+if(pond?.resample){pond.resample(gradedHeight);pondHeight=pond.heightAt;}
 if(falls?.resample){falls.resample(gradedHeight);basinHeight=falls.heightAt;}
 if(stadium?.resample){stadium.resample(gradedHeight);stadiumHeight=stadium.heightAt;}
 
 
+if(courts){courts.resample(gradedHeight);courtHeight=courts.heightAt;}
 const visibleGround=gH;
 
 /* ── 기하 빌더 ── */
@@ -2389,7 +2392,7 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
   const gi=gm.geometry.index.array;
   const tileSpan=32,columns=Math.ceil(GNX/tileSpan),tiles=new Map();
   for(let cz=0;cz<GNZ;cz++)for(let cx=0;cx<GNX;cx++){if(!cx)yield;if(!PCELL[cz*GNX+cx])continue;
-    if(practice?.ownsCell?.(cx,cz)||falls?.ownsCell?.(cx,cz)||stadium?.ownsCell(cx,cz))continue;
+    if(practice?.ownsCell?.(cx,cz)||falls?.ownsCell?.(cx,cz)||pond?.ownsCell?.(cx,cz)||formerPool?.ownsCell?.(cx,cz)||stadium?.ownsCell(cx,cz)||courts?.ownsCell(cx,cz))continue;
     const key=Math.floor(cz/tileSpan)*columns+Math.floor(cx/tileSpan);
     let tile=tiles.get(key);
     if(!tile){tile={ranges:[],left:cx,right:cx,back:cz,front:cz};tiles.set(key,tile);}
@@ -2768,7 +2771,7 @@ API.vehH=(x,z)=>gH(x,z)+LIFT+calmingHeight(x,z);
     s.low+Math.min(n,Math.floor(t/s.plan.d)+1)*s.plan.rise;
 }
 // 사람, 킥보드가 밟는 높이: 도로, 인도면 그 윗면(인도는 연석 높이), 아니면 땅 메시
-function roadSurface(x,z){const water=falls?.walkHeight?.(x,z);if(water!=null)return water;if(window.EastRoadDetails?.medianAt(x,z))return visibleGround(x,z)+.135;const landing=corner129Offset(x,z);if(landing!=null)return gH(x,z)+LIFT+landing;const r=ras(x,z);if(!(r&(1|4)))return visibleGround(x,z);return gH(x,z)+LIFT+calmingHeight(x,z)+((r&4)&&!(r&8)?CURB:0);}
+function roadSurface(x,z){const water=falls?.walkHeight?.(x,z)??pond?.walkHeight?.(x,z);if(water!=null)return water;if(window.EastRoadDetails?.medianAt(x,z))return visibleGround(x,z)+.135;const landing=corner129Offset(x,z);if(landing!=null)return gH(x,z)+LIFT+landing;const r=ras(x,z);if(!(r&(1|4)))return visibleGround(x,z);return gH(x,z)+LIFT+calmingHeight(x,z)+((r&4)&&!(r&8)?CURB:0);}
 API.surfaceH=(x,z)=>x<X0||x>X1||z<Z0||z>Z1?G.hAt(x,z):window.EastRoadDetails?.rampHeight?.(x,z)??entranceFloor(x,z)??roadSurface(x,z);
 // Compatibility for consumers of the former blanket road-lift field.
 API.raise=()=>0;

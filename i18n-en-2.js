@@ -3368,7 +3368,7 @@ I18N.add({
 "대운동장 축구장":"Main Stadium soccer field",
 "대운동장 옆 농구장":"Basketball court by the Main Stadium",
 "야구장":"Baseball field",
-"제4식당 옆 농구장":"Basketball court by Cafeteria 4",
+"기숙사삼거리 농구장·풋살장":"Dorm Junction basketball and futsal courts",
 "학군단 운동장":"ROTC practice field",
 "관악사 운동장 (풋살, 축구)":"Gwanaksa field (futsal, soccer)",
 "301동 옆 농구장":"Basketball court by Bldg 301",
@@ -9195,5 +9195,8 @@ I18N.add({
   "출발했던 관악 정류장으로 복귀합니다.": "Return to the Gwanak shuttle stop where you boarded.",
   "정류장 가까이에서 다시 선택해 주세요.": "Move closer to the shuttle stop and try again.",
   "관악 복귀 위치를 확인할 수 없어요. 다시 시도해 주세요.": "Couldn't find your return stop on Gwanak Campus. Try again.",
+  "옛 관악풀장 쉼터": "Former Gwanak Pool Rest Area",
+  "유전공학연구소 인근의 옛 수영장. 벽 일부를 남기고 바닥에 포석을 깔아 쉬어 가는 공간이 되었다.": "A former pool near the Institute of Molecular Biology and Genetics. A section of wall survives beside the paved rest area.",
+  "서울대학교 자연과학대학 {#}, 총동창신문 제{#}호 현장 사진": "SNU College of Natural Sciences ({#}) and field photographs in SNU Alumni News, issue {#}.",
   "관악캠퍼스로 돌아왔어요.": "You're back on Gwanak Campus."
 });

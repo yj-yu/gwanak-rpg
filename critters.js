@@ -79,7 +79,7 @@ const carpG=(c1,c2)=>merge([part(ICO,c1,0,0,0,0,0,0,0.62,0.16,0.2),part(ICO,c2,0
   box(c1,-0.36,0,0,0.14,0.02,0.2,0,0,0),box(c1,-0.02,0.08,0,0.2,0.06,0.015),box("#111",0.25,0.03,0.07,0.02,0.02,0.01),box("#111",0.25,0.03,-0.07,0.02,0.02,0.01)]);
 const CARP1=carpG("#ff7a45","#f6f1e6"),CARP2=carpG("#f0b33a","#ffe7a3"),CARP3=carpG("#f6f1e6","#e04a2a");
 const carps=[];let pond=null;{const P=(G.JAHA&&G.JAHA.p)||[[76.3,144.6],[88.3,158.0],[109.2,165.5],[117.0,153.0],[86.4,131.4]];let sx=0,sz=0;for(const p of P){sx+=p[0];sz+=p[1];}const c=[sx/P.length,sz/P.length];
-  let rmin=1e9;for(const p of P)rmin=Math.min(rmin,Math.hypot(p[0]-c[0],p[1]-c[1]));const lj=LM("jaha");const level=hAt((lj||c)[0],(lj||c)[1])-0.03; // landmarks.js 수면과 같은 기준
+  let rmin=1e9;for(const p of P)rmin=Math.min(rmin,Math.hypot(p[0]-c[0],p[1]-c[1]));const lj=LM("jaha");const level=window.Jahayeon?.waterY??(hAt((lj||c)[0],(lj||c)[1])-0.03); // landmarks.js 수면과 같은 기준
   // 충전 줄: 가장 가까운 꼭짓점 방향 물가
   const e=P[0],ex=e[0]-c[0],ez=e[1]-c[1],el=Math.hypot(ex,ez)||1;pond={P,c,R:Math.max(2.5,rmin*0.8),level,ux:ex/el,uz:ez/el,edge:Math.min(el,rmin)*0.78};
   const nC=N(12);for(let i=0;i<nC;i++)carps.push({a:rnd()*6.28,r:pond.R*(0.25+rnd()*0.7),w:(0.08+rnd()*0.1)*(rnd()<0.5?1:-1),ph:rnd()*6,k:i%3,blink:rnd()*3});}

@@ -27,6 +27,9 @@ const DEFS=[
  {id:"chongjang",name:"잔디광장",x:-45,z:160,tour:"chongjang",vis:380,
   desc:"2022년에 다시 열린 행정관 앞 잔디광장. 행정관 쪽에 계단식 수경시설과 앉아서 쉴 수 있는 화단이 있다.",
   src:"서울대뉴스 2022-12-27, 서울대학교 사진갤러리 2025-06-13"},
+ {id:"formerpool",name:"옛 관악풀장 쉼터",x:360,z:963,vis:180,
+  desc:"유전공학연구소 인근의 옛 수영장. 벽 일부를 남기고 바닥에 포석을 깔아 쉬어 가는 공간이 되었다.",
+  src:"서울대학교 자연과학대학 2024, 총동창신문 제562호 현장 사진"},
  {id:"acro",name:"아크로폴리스 광장",x:45,z:262,tour:"acro",vis:340,
   desc:"행정관, 중앙도서관, 학생회관 사이의 계단 광장. 오래도록 모임과 공연, 대자보의 무대였다.",
   src:"이름 서울신문 1997-04-26, 위치 OSM 건물 윤곽과 highway=steps"},
@@ -124,6 +127,12 @@ API.stairFloor=(x,z)=>{
   }
   return floor;
 };
+// Parallel mapped flights cross the paved Acropolis. Their existing stone
+// wing posts are 10.8 m apart on both sides of each stair.
+const ACRO_FLIGHTS=[[[28.6,253.3],[58.2,281.9]],[[50.8,233.1],[77,261.5]]];
+API.acroStair=(a,b)=>ACRO_FLIGHTS.some(([p,q])=>
+  (Math.hypot(a[0]-p[0],a[1]-p[1])<.5&&Math.hypot(b[0]-q[0],b[1]-q[1])<.5)||
+  (Math.hypot(a[0]-q[0],a[1]-q[1])<.5&&Math.hypot(b[0]-p[0],b[1]-p[1])<.5));
 API.profileForSteps=(a,b,width,count,ground)=>{
   const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),ux=dx/length,uz=dz/length,half=width/2;
   // The DEM does not resolve each riser. Use the mapped count when present, otherwise
@@ -133,15 +142,25 @@ API.profileForSteps=(a,b,width,count,ground)=>{
     const h=ground(a[0]+dx*k/n,a[1]+dz*k/n);climb+=Math.abs(h-last);last=h;
   }
   const n=count||Math.max(2,Math.min(Math.ceil(length/.28),Math.max(Math.ceil(length/1.3),Math.round(climb/.15))));
-  const d=length/n,rows=[];
+  const d=length/n,rows=[],plaza=API.acroStair(a,b);
+  let breaks;
+  if(plaza){
+    const first=Math.floor(n/3),second=Math.floor(2*n/3),landing=1.8,run=(length-2*landing)/(n-2);
+    breaks=[0];
+    for(let i=0;i<n;i++)breaks.push(breaks[i]+(i===first||i===second?landing:run));
+  }
   const level=(t,w)=>ground(a[0]+t*ux-w*uz,a[1]+t*uz+w*ux);
-  for(let k=0;k<n;k++)rows.push([-half,0,half].map(w=>
-    Math.max(level(k*d,w),level((k+.5)*d,w),level((k+1)*d,w))+.025));
+  for(let k=0;k<n;k++){
+    const lo=breaks?breaks[k]:k*d,hi=breaks?breaks[k+1]:(k+1)*d;
+    rows.push([-half,0,half].map(w=>Math.max(level(lo,w),level((lo+hi)/2,w),level(hi,w))+(plaza ? .27 : .025)));
+  }
   const height=(t,w=0)=>{
-    const row=rows[Math.min(n-1,Math.max(0,Math.floor(t/d)))];
+    const next=breaks?.findIndex(v=>v>t);
+    const k=breaks?(next===-1?n-1:Math.max(0,next-1)):Math.max(0,Math.min(n-1,Math.floor(t/d)));
+    const row=rows[k];
     return row[1]+(row[w<0?0:2]-row[1])*Math.min(1,Math.abs(w)/half);
   };
-  return {n,d,half,rows,length,ux,uz,ax:a[0],az:a[1],height};
+  return {n,d,half,rows,breaks,length,ux,uz,ax:a[0],az:a[1],height};
 };
 function registerStair(f,b){
   for(let x=Math.floor((Math.min(f.ax,b[0])-f.half)/16);x<=Math.floor((Math.max(f.ax,b[0])+f.half)/16);x++)
@@ -164,7 +183,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const STEP_LIFT=0.14;// 계단은 광장 깔개(0.05)보다 위
 /* 바닥 메시(PlaneGeometry)와 똑같은 삼각형 보간 높이: 도로 고르기(Roads.groundHeight) 뒤에는 새 지형 높이를 써서 계단·벤치가 공중에 뜨지 않게 한다 */
 const rGH=window.Roads&&Roads.ready&&!Roads.off&&!Roads.error&&Roads.groundHeight?Roads.groundHeight:null;
-function gH(x,z){if(rGH)return rGH(x,z);const u=clamp((x-X0)/(X1-X0),0,1)*(GN-1),v=clamp((z-Z0)/(Z1-Z0),0,1)*(GN-1);const c=Math.min(GN-2,Math.floor(u)),r=Math.min(GN-2,Math.floor(v)),fu=u-c,fv=v-r;
+function gH(x,z){if(rGH)return rGH(x,z);const bed=window.Jahayeon?.heightAt?.(x,z);if(bed!=null)return bed;const u=clamp((x-X0)/(X1-X0),0,1)*(GN-1),v=clamp((z-Z0)/(Z1-Z0),0,1)*(GN-1);const c=Math.min(GN-2,Math.floor(u)),r=Math.min(GN-2,Math.floor(v)),fu=u-c,fv=v-r;
   const a=HV[r*GN+c],d=HV[r*GN+c+1],b=HV[(r+1)*GN+c],cc=HV[(r+1)*GN+c+1];return (fu+fv<=1?a+(d-a)*fu+(b-a)*fv:cc+(b-cc)*(1-fu)+(d-cc)*(1-fv))-BASE;}
 const inB=p=>p[0]>X0+2&&p[0]<X1-2&&p[1]>Z0+2&&p[1]<Z1-2;
 function pip(x,z,P){let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;}
@@ -253,9 +272,9 @@ function tex(kind,season){const key=kind+"|"+season;if(TEXC[key])return TEXC[key
 
       if(season==="autumn")leaves(g,512,512,520);}
     else{noiseDots(g,512,512,900,["#cfd9e2","#bccad6"],1,3);noiseDots(g,512,512,160,["#7d8f62","#6e8256"],1,2);}}
-  else if(kind==="granite"||kind==="brick"){const B=kind==="brick";const cw=B?26:51,ch=B?13:51;
+  else if(kind==="granite"||kind==="brick"||kind==="formerpool"){const B=kind==="brick",aged=kind==="formerpool";const cw=B?26:51,ch=aged?27:B?13:51;
     g.fillStyle=B?"#857a70":"#8d877e";g.fillRect(0,0,512,512);
-    const pal=B?["#a8705e","#9f7f6c","#b39a86","#9c9790","#aaa59d","#a86a58","#b0aba3"]:["#c9c3b8","#beb8ac","#d3cdc2","#b8b2a7","#c5bfb3"];
+    const pal=B?["#a8705e","#9f7f6c","#b39a86","#9c9790","#aaa59d","#a86a58","#b0aba3"]:aged?["#a49e96","#9e9b95","#b4b1a9","#888b84","#a99989"]:["#c9c3b8","#beb8ac","#d3cdc2","#b8b2a7","#c5bfb3"];
     for(let y=0,row=0;y<512;y+=ch,row++)for(let x=-((row%2)*(B?13:25)),i=0;x<512;x+=cw,i++){g.fillStyle=pal[Math.floor(Math.random()*pal.length)];g.fillRect(x+1,y+1,cw-2,ch-2);}
     if(!B){g.strokeStyle="#9f998e";g.lineWidth=6;g.strokeRect(0,0,512,512);} // 큰 띠
     noiseDots(g,512,512,3000,["rgba(0,0,0,.06)","rgba(255,255,255,.08)"],1,2);
@@ -304,6 +323,12 @@ const WATER=new T.ShaderMaterial({uniforms:T.UniformsUtils.merge([T.UniformsLib.
     col+=vec3(0.09,0.17,0.16)*cs*(1.-fr)*(1.-uFrozen)*uSunI;
     vec3 hv=normalize(v+uSun);float ndh=max(dot(n,hv),0.);col+=vec3(1.0,0.96,0.86)*(pow(ndh,320.)*1.9+pow(ndh,46.)*0.26)*uSunI;
     float crack=smoothstep(0.992,1.,abs(sin(p.x*0.9+sin(p.y*0.7)*1.5)))*0.08+h21(floor(p*3.))*0.04;vec3 ice=mix(vec3(0.78,0.86,0.92),vec3(0.95,0.97,0.99),fr)*(0.45+0.55*uSunI)-crack;
+    #ifdef JAHA_POND
+    // The sheltered pond reflects a dark tree line and sky; its bed does
+    // not project a bright caustic grid across the deep central water.
+    vec3 pondTint=vec3(.055,.092,.069)*(.35+.65*uSunI);
+    col=mix(pondTint,col,.14+.5*fr);
+    #endif
     #ifdef FALL_POOL
     float deep=smoothstep(.06,1.04,depth),grain=h21(floor(p*13.))*.065;
     vec3 gravel=mix(vec3(.31,.24,.11),vec3(.41,.31,.15),.5+.5*sin(p.x*.47+p.y*.84))+grain;
@@ -560,13 +585,16 @@ const ACRO=[[1,262],[63,202],[104,247],[64,288],[39,311],[6,321],[-15,278]];
   board(st,1,12,262,Math.atan2(45-12,262-262));
   st.cull=[{P:ACRO,inset:0}];}
 {const st=L("libsteps",30);// 계단 자체는 전역 계단 빌더가 넓게(10m) 만든다. 여기선 난간 기둥과 화단.
-  for(const [a,b] of [[[28.6,253.3],[58.2,281.9]],[[50.8,233.1],[77.0,261.5]]]){const L2=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/L2,uz=(b[1]-a[1])/L2;
-    for(const sd of [-1,1])for(let t=2;t<L2;t+=4){const x=a[0]+ux*t-uz*sd*5.4,z=a[1]+uz*t+ux*sd*5.4;const y0=Math.max(gH(x,z),stepTopAt(a,b,t));st.parts.push(cyl(C.graniteD,x,y0+0.35,z,0.14,0.7,G_CYL6));}
-    for(const sd of [-1,1]){const x=a[0]-uz*sd*7.2+ux*L2*0.5,z=a[1]+ux*sd*7.2+uz*L2*0.5;if(!bAt(x,z,1)){st.parts.push(xf(merge([box(C.granite,0,0.2,0,1.5,0.4,L2*0.8),box("#4e7a3c",0,0.65,0,1.2,0.6,L2*0.8-0.3),box("#5b8a45",0,0.98,0,1.0,0.1,L2*0.8-0.5)]),x,gH(x,z)+STEP_LIFT,z,Math.atan2(ux,uz)));
-      for(let i=0;i<10;i++){const tt=(i/9-0.5)*L2*0.7;st.flowers.push(part(G_ICO0,"#ffffff",x+ux*tt+(rnd()-.5)*0.6,gH(x,z)+1.05,z+uz*tt+(rnd()-.5)*0.6,0,0,0,0.3,0.2,0.3));}}}}}
-function stepTopAt(a,b,t){// 전역 계단 빌더와 같은 규칙으로 t 지점 계단 윗면 높이
-  const ground=window.Roads?.groundHeight||gH;
-  let ya=ground(...a),yb=ground(...b),L2=Math.hypot(b[0]-a[0],b[1]-a[1]);if(ya>yb){[ya,yb]=[yb,ya];t=L2-t;}const S=stairPlan(L2,yb-ya);return ya+STEP_LIFT+Math.min(S.n,Math.floor(t/S.d)+1)*S.rise;}
+  for(const [a,b] of ACRO_FLIGHTS){
+    const length=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/length,uz=(b[1]-a[1])/length;
+    const ang=Math.atan2(ux,uz),span=length/8;
+    for(const side of [-1,1])for(let i=0;i<8;i++){
+      const t=(i+.5)*span,x=a[0]+ux*t-uz*side*5.25,z=a[1]+uz*t+ux*side*5.25;
+      const y0=gH(x-ux*span/2,z-uz*span/2),y1=gH(x+ux*span/2,z+uz*span/2),rise=y1-y0;
+      const tilt=-Math.atan2(rise,span),run=Math.hypot(span,rise);
+      st.parts.push(part(G_BOX,C.granite,x,(y0+y1)/2+.28,z,tilt,ang,0,.5,.65,run,"YXZ"));
+    }
+  }}
 function stairPlan(L2,dh){let n;if(L2<12)n=Math.max(2,Math.round(L2/0.42));else n=clamp(Math.round(dh/0.13),Math.ceil(L2/4.5),Math.floor(L2/0.4));n=Math.min(n,70);
   const rise=clamp(dh/n,L2>18?0.1:0.07,Math.max(dh+0.5,L2>18?n*0.1:0)/n);return {n,rise,d:L2/n};}
 
@@ -580,7 +608,9 @@ function stairPlan(L2,dh){let n;if(L2<12)n=Math.max(2,Math.round(L2/0.42));else 
 
 /* ── 연못 공용: 수면 + 둑 깔개 + 낮은 쪽 돌 축대 ── */
 const G_REED=new T.ConeGeometry(.5,1,5);const BERM1=[0.9,0.9,0.9],BERM2=[1,1,1];const BERMMAT=new T.MeshLambertMaterial({vertexColors:true,color:0x6f9446});
-function pond(st,P,level,o={}){const w=new T.Mesh(drape(P,{flatY:level,maxE:6}),WATER);w.renderOrder=0;st.g.add(w);
+function pond(st,P,level,o={}){
+  const material=WATER.clone();material.uniforms=WATER.uniforms;material.defines={JAHA_POND:1};
+  const w=new T.Mesh(drape(P,{flatY:level,maxE:6}),material);w.name="lm-jaha-water";st.g.add(w);
   if(!o.noBank)overlay(st,P,"bank",{lift:0.04,maxE:2.5,uv:(x,z)=>[x/7,z/7]});
   const n=P.length,parts=[];let sgn=null;const berm={pos:[],nor:[],col:[]};
   const tri=(p1,p2,p3,c)=>{const ax=p2[0]-p1[0],ay=p2[1]-p1[1],az=p2[2]-p1[2],bx=p3[0]-p1[0],by=p3[1]-p1[1],bz=p3[2]-p1[2];let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;if(ny<0){[p2,p3]=[p3,p2];nx=-nx;ny=-ny;nz=-nz;}const l=Math.hypot(nx,ny,nz)||1;
@@ -602,9 +632,42 @@ function pond(st,P,level,o={}){const w=new T.Mesh(drape(P,{flatY:level,maxE:6}),
       for(let q=0;q<4;q++){const h=0.7+rnd()*0.8;st.detParts.push(part(G_REED,rnd()<0.7?"#7a9a46":"#a8a25a",xx+(rnd()-.5)*0.7,g+h/2,zz+(rnd()-.5)*0.7,(rnd()-.5)*0.25,0,(rnd()-.5)*0.25,0.07,h,0.07));}}}
   if(parts.length)st.parts.push(...parts);return w;}
 
+// Former Gwanak Pool: dry paving, benches and the retained painted wall.
+{
+  const site=D.a.find(a=>a.t==="square"&&a.n==="옛 관악풀장 쉼터");
+  if(site){
+    const st=L("formerpool",32),P=site.p;
+    const dx=P[1][0]-P[0][0],dz=P[1][1]-P[0][1],length=Math.hypot(dx,dz),ux=dx/length,uz=dz/length,ang=Math.atan2(ux,uz);
+    const inner=P.map(([x,z])=>[360+(x-360)*.88,963+(z-963)*.85]);
+    overlay(st,inner,"formerpool",{lift:.035,maxE:1.5,uv:(x,z)=>[(x*ux+z*uz)/4.8,(-x*uz+z*ux)/4.8]});
+    const [canvasWall,paint]=canvas(512,96);paint.fillStyle="#999a90";paint.fillRect(0,0,512,96);
+    // Recreate the faded paint colours in the historical wall without inventing lettering.
+    for(let i=0;i<105;i++){
+      const x=i*5,level=24+12*Math.sin(i*.85);
+      paint.strokeStyle=["#657b87","#62635b","#9e8e54","#6d8e80","#977a70"][i%5];
+      paint.lineWidth=1+(i%3);paint.beginPath();paint.moveTo(x,66);
+      paint.quadraticCurveTo(x-7,level,x+2,level+8);paint.lineTo(x+8,65-(i%5)*4);paint.stroke();
+    }
+    const panelMat=new T.MeshLambertMaterial({map:srgb(new T.CanvasTexture(canvasWall)),side:T.DoubleSide});
+    const panels=[];
+    for(let i=0;i<8;i++){
+      const f=.08+i*.11,x=P[3][0]+(P[2][0]-P[3][0])*f,z=P[3][1]+(P[2][1]-P[3][1])*f,y=gH(x,z),span=length*.11;
+      st.parts.push(box("#97958c",x,y+.59,z,.32,1.2,span,ang));
+      const face=new T.PlaneGeometry(span,1),uv=face.attributes.uv;
+      for(let j=0;j<uv.count;j++)uv.setX(j,(i+uv.getX(j))/8);
+      face.rotateY(ang+Math.PI/2);face.translate(x+uz*.17,y+.6,z-ux*.17);panels.push(face.toNonIndexed());face.dispose();
+    }
+    st.g.add(new T.Mesh(merge(panels,true),panelMat));
+    for(const f of [.24,.65]){
+      const x=P[0][0]+dx*f-uz*1.75,z=P[0][1]+dz*f+ux*1.75;bench(st,x,z,ang+Math.PI/2);
+    }
+    st.cull=[{P:inner,inset:0}];
+  }
+}
+
 /* ═════════ 5) 자하연 + 오작교 터 ═════════ */
 const JA=[[76.3,144.6],[88.3,158.0],[109.2,165.5],[117.0,153.0],[86.4,131.4]];
-{const st=L("jaha",40);const jc=centroid(JA);const level=(G.hAt?G.hAt(jc[0],jc[1]):gH(jc[0],jc[1]))-0.03;st.level=level;
+{const st=L("jaha",40);const jc=centroid(JA);const level=window.Jahayeon?.waterY??((G.hAt?G.hAt(jc[0],jc[1]):gH(jc[0],jc[1]))-0.03);st.level=level;
   pond(st,JA,level,{reeds:true});
   // OSM 분수 두 곳: 분수 받침 + 물줄기 점
   const F=[[103.8,154.5],[91.6,147.5]];const sp=[];for(const [x,z] of F){st.parts.push(cyl("#8d8a84",x,level+0.05,z,0.55,0.25,G_CYL16),cyl("#6f6c66",x,level+0.22,z,0.12,0.2));
@@ -619,6 +682,7 @@ const JA=[[76.3,144.6],[88.3,158.0],[109.2,165.5],[117.0,153.0],[86.4,131.4]];
   {const ax=86.4,az=131.4,bx=76.3,bz=144.6,dx=bx-ax,dz=bz-az,L2=Math.hypot(dx,dz)||1;
     const ux=dx/L2,uz=dz/L2,ang=Math.atan2(ux,uz);let nx=-uz,nz=ux;if(!pip((ax+bx)/2+nx,(az+bz)/2+nz,JA)){nx=-nx;nz=-nz;}
     const cx=(ax+bx)/2+nx*0.65,cz=(az+bz)/2+nz*0.65,dy=level+0.26;
+    window.Jahayeon?.addDeck?.(cx,cz,ux,uz,6.2,2.7,dy+.045);
     const dp=[box(C.woodD,0,-0.08,0,2.7,0.12,6.2),box(C.graniteD,-1.28,0.03,0,0.22,0.16,6.4)];
     for(let i=-13;i<=13;i++)dp.push(box(i%2?C.wood:"#a8764c",0.06,0.02,i*0.22,2.45,0.05,0.18));
     for(const z0 of [-2.8,-0.95,0.95,2.8])for(const x0 of [-0.95,1.05])dp.push(cyl(C.woodD,x0,-0.55,z0,0.09,0.95,G_CYL6));
@@ -839,7 +903,7 @@ const STEP_CH=new Map();let stepCount=0;
       const stairGround=lectureLot&&window.Roads?.surfaceH?Roads.surfaceH:window.Roads?.groundHeight||gH;
       const L2=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L2<1.2)continue;const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if(bAt(mx,mz,0))continue;if(window.LibStair&&LibStair.owns&&LibStair.owns(a,b))continue;// 중도 대계단: lib-stairs.js
       let ya=animal?.low??stairGround(...a),yb=animal?.high??stairGround(...b);if(ya>yb){[a,b]=[b,a];[ya,yb]=[yb,ya];}const special=animal||lectureLot||API.lawnStairWidth(a,b)!=null||wi===521;
-      const W=animal?.width??lectureLot?.width??API.lawnStairWidth(a,b)??(wi===521?10:window.CampusWalkways.width(r,wi));if(!W)continue;
+      const W=animal?.width??lectureLot?.width??API.lawnStairWidth(a,b)??(wi===521||API.acroStair(a,b)?10:window.CampusWalkways.width(r,wi));if(!W)continue;
       const profile=special?null:API.profileForSteps(a,b,W,count?Math.max(1,Math.round(count*L2/total)):0,stairGround);
       const S=animal?.plan||profile||stairPlan(L2,yb-ya),lift=animal?0:STEP_LIFT;
       if(profile)registerStair(profile,b);
@@ -862,7 +926,7 @@ const STEP_CH=new Map();let stepCount=0;
         const surface=wood?[1,1,1]:rock?col("#b0a99f",1):cT,nose=wood?[.68,.66,.63]:cN;
         const point=(t,side,y)=>[a[0]+ux*t-uz*side,y,a[1]+uz*t+ux*side];
         for(let k=0;k<profile.n;k++){
-          const lo=k*profile.d,hi=(k+1)*profile.d,lip=lo+Math.min(.045,profile.d*.15);
+          const lo=profile.breaks?.[k]??k*profile.d,hi=profile.breaks?.[k+1]??(k+1)*profile.d,lip=lo+Math.min(.045,(hi-lo)*.15);
           for(let j=0;j<2;j++){
             const l=(j-1)*profile.half,r=j*profile.half,h=profile.rows[k];
             const prev=profile.rows[Math.max(0,k-1)];

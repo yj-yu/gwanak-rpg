@@ -8,6 +8,11 @@ async function run() {
   try {
     const page = await browser.newPage();
     await page.goto(process.argv[2] + '?server=off&gfx=low', { waitUntil: 'commit' });
+    await page.waitForFunction(() => window.__g?.P && __g.BYDONG?.has('138'));
+    await page.evaluate(() => {
+      const [x,z] = __g.BYDONG.get('138').c;
+      Object.assign(__g.P, {x,z});
+    });
     await page.waitForFunction(() => window.B138?.ready, null, { timeout: 120000 });
     const result = await page.evaluate(() => {
       const building = __g.BYDONG.get('138');
@@ -55,12 +60,28 @@ async function run() {
         if (normal.getX(vertex) * streetNormal.x + normal.getZ(vertex) * streetNormal.y < .7) continue;
         directions.add(Math.round(THREE.MathUtils.radToDeg(Math.atan2(normal.getX(vertex), normal.getZ(vertex)))));
       }
-      return { floors: building.fl, ranges, glassDirections: [...directions], drawGroups: mesh.geometry.groups.length };
+      // Sight across the corner from the courtyard to the end wall. Both
+      // exterior faces must be open at each landing and solid between levels.
+      const [sideEnd, corner, courtEnd] = building.p.slice(4,7);
+      const cornerPoint = new THREE.Vector3(corner[0],0,corner[1]);
+      const axis = ([x,z]) => new THREE.Vector3(x-corner[0],0,z-corner[1]).normalize();
+      const alongCourt = axis(courtEnd), alongEnd = axis(sideEnd);
+      const from = cornerPoint.clone().addScaledVector(alongCourt,2).addScaledVector(alongEnd,-.4);
+      const to = cornerPoint.clone().addScaledVector(alongCourt,-.4).addScaledVector(alongEnd,2);
+      const sight = to.clone().sub(from).normalize();
+      ray.far = from.distanceTo(to);
+      function clearAt(y) {
+        ray.set(new THREE.Vector3(from.x,B138.stats.YF+y,from.z),sight);
+        return ray.intersectObject(mesh,false).length === 0;
+      }
+      return { floors: building.fl, ranges, glassDirections: [...directions], drawGroups: mesh.geometry.groups.length,
+        landings: [0,1,2].map(i => [clearAt(6.6+i*5.2), clearAt(8.8+i*5.2)]) };
     });
     console.log('138 north elevation', JSON.stringify(result));
     assert.equal(result.floors, 6);
     assert.equal(result.ranges.length, 3, 'Three separate curved balcony fronts on the north end');
     assert.equal(result.glassDirections.length, 3, 'Three flat faces on the street-side glass tower');
+    assert.deepEqual(result.landings, [[true,false],[true,false],[true,false]], 'Three openings through the courtyard corner');
     assert.equal(result.drawGroups, 3);
   } finally {
     await browser.close();

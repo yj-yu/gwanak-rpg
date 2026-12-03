@@ -36,7 +36,7 @@ function buildMask(D,hAt,BASE){if(M.ok)return M;const t0=performance.now();
   const X=x=>(x-X0)/CS,Z=z=>(z-Z0)/CS;
   const RW={trunk:12,trunk_link:8,primary:11,primary_link:7,secondary:10,secondary_link:7,tertiary:9,residential:7,living_street:6,unclassified:6,service:5,pedestrian:5,footway:2.6,path:2.2,track:3,cycleway:2.4,steps:3,construction:4};
   const CAR=/trunk|primary|secondary|tertiary|residential|living|unclassified|service|pedestrian|construction/;
-  const NOTF=/^(grass|meadow|village_green|pitch|parking|parking_space|water|swimming_pool|construction|sand|track|stadium|bare_rock|rock|brownfield|playground)$/;
+  const NOTF=/^(grass|meadow|village_green|pitch|parking|parking_space|water|swimming_pool|construction|sand|track|stadium|square|bare_rock|rock|brownfield|playground)$/;
   const area=p=>{let s=0;for(let i=0,j=p.length-1;i<p.length;j=i++)s+=(p[j][0]+p[i][0])*(p[j][1]-p[i][1]);return Math.abs(s/2);};
   function drawLand(g){
     const img=g.createImageData(W,H),d=img.data;

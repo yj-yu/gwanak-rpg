@@ -33,7 +33,7 @@ const hashS=s=>{let h=2166136261;s=String(s);for(let i=0;i<s.length;i++){h^=s.ch
 
 /* ───────── 외벽 칸 ───────── */
 const TL={BEI:0,BEIb:1,RED:2,REDb:3,DRK:4,DRKb:5,BRN:6,BRNb:7,STN:8,STNb:9,MTL:10,MTLb:11,BGP:12,BGPb:13,GBL:14,GTE:15,
-  GCL:16,DGR:17,DGRb:18,WTE:19,ORG:20,APS:21,APW:22,STO:23,YEL:24,SOL:25,PYR:26,TAN:27,STL:28,CRM:29,HNK:30,GIW:31, FAMILY:32,OCULUS:33,FAMILY_END:34,GLOBAL:35,GLOBAL_BLANK:36,BTL:37,BTL_BLANK:38,WHITE_END:39,ASIA:40,ASIA_SIGN:41,CJ_STONE:42,CJ_SIGN:43,LOTTE_SIGN:44,WELFARE:45,LG_GLASS:46,SK_GLASS:47,DORM_TILE:72,DORM_WHITE:73,DORM_STAIR:74,BK_LEFT:75,BK_RIGHT:76,FAMILY_AC:77};
+  GCL:16,DGR:17,DGRb:18,WTE:19,ORG:20,APS:21,APW:22,STO:23,YEL:24,SOL:25,PYR:26,TAN:27,STL:28,CRM:29,HNK:30,GIW:31, FAMILY:32,OCULUS:33,FAMILY_END:34,GLOBAL:35,GLOBAL_BLANK:36,BTL:37,BTL_BLANK:38,WHITE_END:39,ASIA:40,ASIA_SIGN:41,CJ_STONE:42,CJ_SIGN:43,LOTTE_SIGN:44,WELFARE:45,LG_GLASS:46,SK_GLASS:47,DORM_TILE:72,DORM_WHITE:73,DORM_STAIR:74,BK_LEFT:75,BK_RIGHT:76,FAMILY_AC:77,SAMSUNG_GLASS:79};
 // 마감 칸: 0 흰 1 밝은 회색 2 짙은 회색 3 옥상 회색 4 옥상 초록 5 잔디 6 베이지 7 붉은 벽돌 8 노랑 9 데크 10 흙 11 분홍 12 짙은 갈색 13 청록 14 크림 15 검정
 const TR={W:0,LG:1,DG:2,RF:3,RG:4,GR:5,BE:6,RB:7,YE:8,DK:9,SO:10,PK:11,BR:12,TE:13,CR:14,BK:15};
 
@@ -87,7 +87,7 @@ const SPEC={
   "940":S_({fl:5,fh:4.84,floorSource:"서울시 건축물대장 표제부",wall:TL.GBL,blank:TL.GBL,tiers:[[0,1,0,TL.STO],[1,5,13]],podRoof:"glass",src:"156"}),
   "942":S_({fl:5,fh:4.46,floorSource:"서울시 건축물대장 표제부",wall:TL.LG_GLASS,blank:TL.LG_GLASS,base:"pil",cap:TR.DG,kit:false,src:"157"}),
   "943":S_({fl:6,fh:4.52,floorSource:"서울시 건축물대장 표제부",wall:TL.SK_GLASS,blank:TL.SK_GLASS,base:TL.STO,cap:TR.LG,kit:false,src:"158"}),
-  "944":S_({fl:10,fh:4.89,floorSource:"서울시 건축물대장 표제부",wall:TL.GCL,blank:TL.GCL,tiers:[[0,2,0,TL.GCL],[2,10,3]],bands:TR.BR,src:"159"}),
+  "944":S_({fl:10,fh:4.89,floorSource:"서울시 건축물대장 표제부",exterior:samsungLab,src:"159"}),
   "945":S_({fl:6,fh:5.45,floorSource:"서울시 건축물대장 표제부",wall:TL.DRKb,blank:TL.DRKb,stripe:{tile:TL.GBL,every:3},base:TL.STO,cap:TR.BR,src:"160"}),
   "946":S_({fl:12,fh:2.73,floorSource:"서울시 건축물대장 표제부",wall:TL.APS,blank:TL.WHITE_END,dorm:1,kit:false,src:"197"}),
   "950":S_({fl:5,fh:5.06,floorSource:"서울시 건축물대장 표제부",wall:TL.STN,blank:TL.STNb,alt:{when:"odd",tile:TL.GTE,blank:TL.GTE},base:TL.STO,src:"161"}),
@@ -111,7 +111,9 @@ SPEC["86"]=S_({fl:6,fh:4.37,floorSource:"서울시 건축물대장 표제부",wa
 SPEC["68"]=S_({fl:2,fh:5.5,wall:TL.RED,blank:TL.REDb,sparse:4,floorTile:{1:TL.STNb},cyl:{corner:0,r:1.7,tile:TL.STNb,up:6},cap:TR.LG,src:"198"});
 SPEC["68-1"]=S_({fl:4,fh:4.99,floorSource:"서울시 건축물대장 표제부",wall:TL.CRM,blank:TL.CRM,strip:{tile:TL.GTE,at:[0.3,0.7]},src:"199"});
 SPEC["121"]=S_({fl:3,fh:3.37,floorSource:"서울시 건축물대장 표제부",wall:TL.BEI,blank:TL.BEIb,alt:{when:"odd",tile:TL.APW,blank:TL.APW},cap:TR.W,kit:false,src:"170"});
-SPEC["122"]=S_({fl:12,fh:3.0,wall:TL.APW,blank:TL.APW,low:{n:3,tile:TL.BEI},roof:"barrel",roofT:TR.DG,dorm:1,kit:false,src:"171"});
+// The seven faculty apartment register entries share a 14.95 m height and five storeys.
+SPEC["122"]=S_({fl:5,fh:2.75,registeredHeight:14.95,floorSource:"서울시 건축물대장 표제부",wall:TL.APS,blank:TL.BEIb,
+  roof:"barrel",roofRise:.70,roofT:TR.DG,dorm:1,kit:false,src:"SNU Campus Map 122-1…122-7"});
 SPEC["936"]=S_({fl:10,fh:2.96,floorSource:"서울시 건축물대장 표제부",wall:TL.APW,blank:TL.APW,low:{n:2,tile:TL.BEI},dorm:1,src:"171(추정)"});/*i18n-skip*/
 for(const d of ["922","923","924","925","926"])SPEC[d]=Object.assign({},SPEC["921"],{src:String(186+(+d-922))});
 for(const d of ["919A","919C","919D"])SPEC[d]=SPEC["919"];
@@ -368,6 +370,11 @@ function* facadeAtlas(S){
   yield;
   at(TL.LG_GLASS);curtain(["#789da8","#276578","#19475c"],1.23,[.29,.54,3.46],"#3c5155",{rough:30});
   at(TL.SK_GLASS);curtain(["#82a1ad","#39718a","#20445e"],1.78,[.31,3.46],"#465861",{rough:28});
+  // 944: blue glass, narrow silver uprights and bronze-coloured opaque fins.
+  at(TL.SAMSUNG_GLASS);curtain(["#a9ced3","#598f9f","#3d6575"],BAYM/4,[.38,3.12],"#a9b9b7",{rough:31});
+  for(const [x,tint] of [[.03,"#aabbb9"],[.50,"#b6a17a"],[.77,"#6b8d91"]]){
+    fill(tint,BAYM*x,0,BAYM*(x+.048),FLM);emi("#000",BAYM*x,0,BAYM*(x+.048),FLM);
+  }
   at(TL.GCL);curtain(["#c9d8de","#7d969f","#4b5e66"],1.5,[3.3],"#e9ecee",{interior:true,rough:24,metal:90,lit:"#fff4e0"});
   // 17~20
   yield;
@@ -788,11 +795,11 @@ function hipRoof(A,P,y,d,w,rise,r){const Q=offsetRaw(P,-d),I=inset(P,w)||inset(P
     const t=trimUV(TR.DG,0.5,0.5);quad(A,[Q[i][0],y,Q[i][1],no[0],0,no[1],t[0],t[1],0.8],[Q[j][0],y,Q[j][1],no[0],0,no[1],t[0],t[1],0.8],[Q[j][0],y-0.35,Q[j][1],no[0],0,no[1],t[0],t[1],0.8],[Q[i][0],y-0.35,Q[i][1],no[0],0,no[1],t[0],t[1],0.8]);
     quad(A,[P[i][0],y-0.35,P[i][1],0,-1,0,t[0],t[1],0.6],[Q[i][0],y-0.35,Q[i][1],0,-1,0,t[0],t[1],0.6],[Q[j][0],y-0.35,Q[j][1],0,-1,0,t[0],t[1],0.6],[P[j][0],y-0.35,P[j][1],0,-1,0,t[0],t[1],0.6]);}
   flat(A,I,y+rise,r,0.95);}
-// 교수아파트 지붕: 긴 변 방향으로 누운 둥근 금속 지붕(반원 일부, 높이 2.9m), 앞뒤 1m 내밈
-function barrel(A,P,y,r){const le=longestEdge(P);const ux=[(le.c[0]-le.a[0])/le.L,(le.c[1]-le.a[1])/le.L],vx=[-ux[1],ux[0]];
+// 교수아파트 지붕: 긴 변 방향으로 누운 둥근 금속 지붕(완만한 원호), 앞뒤 1m 내밈
+function barrel(A,P,y,r,rise){const le=longestEdge(P);const ux=[(le.c[0]-le.a[0])/le.L,(le.c[1]-le.a[1])/le.L],vx=[-ux[1],ux[0]];
   let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(const q of P){const u=(q[0]-le.a[0])*ux[0]+(q[1]-le.a[1])*ux[1],v=(q[0]-le.a[0])*vx[0]+(q[1]-le.a[1])*vx[1];u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);}
-  u0-=0.8;u1+=0.8;v0-=1;v1+=1;const W=(u,v)=>[le.a[0]+ux[0]*u+vx[0]*v,le.a[1]+ux[1]*u+vx[1]*v];const half=(v1-v0)/2,vm=(v0+v1)/2,H=2.9,N=10;
-  const sec=[];for(let i=0;i<=N;i++){const t=-1+2*i/N;sec.push([vm+t*half,H*(1-t*t)]);}
+  u0-=0.8;u1+=0.8;v0-=1;v1+=1;const W=(u,v)=>[le.a[0]+ux[0]*u+vx[0]*v,le.a[1]+ux[1]*u+vx[1]*v];const half=(v1-v0)/2,vm=(v0+v1)/2,N=10;
+  const sec=[];for(let i=0;i<=N;i++){const t=-1+2*i/N;sec.push([vm+t*half,rise*(1-t*t)]);}
   for(let i=0;i<N;i++){const a=sec[i],b=sec[i+1];const dv=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dv,dy)||1;const nv=-dy/l,ny=dv/l;const nx=vx[0]*nv,nz=vx[1]*nv;
     const V=(u,s2,fu)=>{const p=W(u,s2[0]);const t=trimUV(r,fu,i/N);return [p[0],y+s2[1],p[1],nx,ny,nz,t[0],t[1],0.95];};quad(A,V(u0,a,0),V(u1,a,1),V(u1,b,1),V(u0,b,0));
     const Vd=(u,s2)=>{const p=W(u,s2[0]);const t=trimUV(r,0.5,0.5);return [p[0],y+s2[1]-0.2,p[1],-nx,-ny,-nz,t[0],t[1],0.55];};quad(A,Vd(u0,a),Vd(u0,b),Vd(u1,b),Vd(u1,a));}
@@ -1298,6 +1305,66 @@ function welfareHall(F,Tm,P,base,S){
   }
   return {top:top+1.7,count};
 }
+// 944. The campus aerial separates a long southwest solar roof from the
+// northeast plant roof. SNU's completion photo shows glazing above a shared deck.
+function samsungLab(F,Tm,P,base,S){
+  const {at,rect,w,d,ry}=facilityFrame(P,[.736474,-.676465],[.676465,.736474]);
+  const fh=S.fh,deck=base+4*fh,top=base+S.fl*fh;
+  let count=walls(F,P,base,0,4,fh,()=>TL.SAMSUNG_GLASS,{bay:5.5});
+  flat(Tm,P,deck+.04,TR.RF);
+  ring(Tm,P,.12,deck-.12,deck+.30,TR.LG);
+  const southwest=rect(.012*w,.374*d,.427*w,.971*d);
+  const northeast=rect(.750*w,.030*d,.987*w,.802*d);
+  for(const wing of [southwest,northeast]){
+    count+=walls(F,wing,base,4,S.fl,fh,()=>TL.SAMSUNG_GLASS,{bay:5.5});
+    flat(Tm,wing,top+.05,TR.RF);
+    ring(Tm,wing,.13,top-.10,top+.42,TR.LG);
+    for(let i=0;i<wing.length;i++){
+      const a=wing[i],b=wing[(i+1)%wing.length],n=outN(a,b,wing);
+      const length=Math.hypot(b[0]-a[0],b[1]-a[1]),bays=Math.round(length/2.8);
+      for(let k=1;k<bays;k++){
+        const t=k/bays,c=[a[0]+(b[0]-a[0])*t+n[0]*.10,a[1]+(b[1]-a[1])*t+n[1]*.10];
+        boxT(Tm,c,deck,.15,top-deck,.32,Math.atan2(b[1]-a[1],b[0]-a[0]),k%3===0?TR.BE:TR.LG,.93,true);
+      }
+    }
+  }
+  // The orange surrounds turn the corner at upper window level. They frame
+  // the glass with four narrow profiles rather than covering it with a panel.
+  function frame(a,b,y,h,n){
+    const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),angle=Math.atan2(dz,dx);
+    const pt=t=>[a[0]+dx*t+n[0]*.28,a[1]+dz*t+n[1]*.28];
+    function bar(t,lo,width,height){
+      const start=Tm.c.length;
+      boxT(Tm,pt(t),lo,width,height,.54,angle,TR.W,1);
+      for(let j=start;j<Tm.c.length;j+=3){Tm.c[j+1]*=.34;Tm.c[j+2]*=.095;}
+    }
+    bar(.5,y,len,.42);bar(.5,y+h-.42,len,.42);
+    for(const t of [0,1])bar(t,y,.44,h);
+  }
+  const v=[.676465,.736474],u=[.736474,-.676465];
+  frame(at(.012*w,.374*d),at(.24*w,.374*d),top-2.1*fh,fh,[-v[0],-v[1]]);
+  frame(at(.012*w,.374*d),at(.012*w,.67*d),top-2.1*fh,fh,[-u[0],-u[1]]);
+  frame(at(.750*w,.47*d),at(.750*w,.79*d),top-2.65*fh,.85*fh,[-u[0],-u[1]]);
+  frame(at(.482*w,.365*d),at(.724*w,.368*d),deck-1.38*fh,1.36*fh,[-v[0],-v[1]]);
+  // On the roof plan, two solar canopies share the southwest roof. Mechanical
+  // equipment is grouped on the other roof, leaving the middle garden open.
+  for(const x of [.096*w,.260*w]){
+    const width=.147*w,depth=.49*d,z=.67*d,y=top+1.75;
+    for(const a of [-.42,.42])for(const b of [-.42,.42])
+      boxT(Tm,at(x+a*width,z+b*depth),top+.06,.16,1.69,.16,ry,TR.DG,.84);
+    boxT(Tm,at(x,z),y,width,.14,depth,ry,TR.DG,.82);
+    for(let i=0;i<4;i++)for(let j=0;j<5;j++){
+      const panel=rect(x+width*(i/4-.5)+.06,z+depth*(j/5-.5)+.06,
+        x+width*((i+1)/4-.5)-.06,z+depth*((j+1)/5-.5)-.06);
+      quad(F,...panel.map(([px,pz],k)=>[px,y+.16,pz,0,1,0,...tileUV(TL.SOL,k===1||k===2?1:0,k>1?1:0),1,0,0]));
+    }
+  }
+  for(const z of [.19,.35,.51,.67])boxT(Tm,at(.912*w,z*d),top+.06,.067*w,1.55,.115*d,ry,TR.LG,.90);
+  const garden=rect(.49*w,.52*d,.63*w,.77*d);
+  flat(Tm,garden,deck+.13,TR.RG);
+  cylinder(F,Tm,at(.720*w,.682*d),5.1,deck+.05,deck+.64*fh,TL.GTE,TR.RG);
+  return {top:top+1.92,count};
+}
 function scienceCenter(F,Tm,P,y,S){
   // 101동. 지상 6층, 저층 공용부 위 두 벽돌 동과 상층 보행교.
   const {at,rect,w,d,ry,v}=facilityFrame(P,[.68394,.72954],[.72954,-.68394]);
@@ -1633,6 +1700,7 @@ function* buildOne(b,key,MF,MFd,MT){
   const lens=[];for(let i=0;i<P0.length;i++){const c=P0[(i+1)%P0.length];lens.push(Math.hypot(c[0]-P0[i][0],c[1]-P0[i][1]));}
   const med=lens.slice().sort((x,y)=>x-y)[Math.floor(lens.length/2)];
   const altOn=e=>{const a=S.alt;if(!a)return false;if(a.when==="odd")return e.i%2===1;if(a.when==="even")return e.i%2===0;if(a.when==="short")return e.L<med*0.999&&e.L<Math.max(...lens)*0.75;if(a.when==="long")return e.L>=med;return false;};
+  const apartmentAxis=key==="122"?longestEdge(P0).n:null;
   const mark=WALL_MARKS[key];
   const markingFace=mark?edgeFacing(P0,[mark[0],mark[1]]):null;
   // 97동 동측의 열린 두 층은 2025년 9월 정면 거리뷰에서 양끝의 유리 계단실 사이에 보인다.
@@ -1729,6 +1797,13 @@ function* buildOne(b,key,MF,MFd,MT){
     if(f===0&&S.base!=null&&S.base!=="pil")return S.base;
     if(S.floorTile&&S.floorTile[f]!=null&&!altOn(e))return S.floorTile[f];
     let W=S.wall,Bk=S.blank;if(altOn(e)){W=S.alt.tile;Bk=S.alt.blank;}
+    if(apartmentAxis){
+      // Long balcony faces and pale end walls read differently in the university's photos.
+      if(f<0)return TL.BEIb;
+      const longFace=Math.abs(e.n[0]*apartmentAxis[0]+e.n[1]*apartmentAxis[1])>.8;
+      if(longFace)return k%5===3 ? TL.BEI : TL.APS;
+      return k===Math.floor(nb/2)&&f>0 ? TL.APW : TL.BEIb;
+    }
     if(key==="918"){
       // 남북 두 복도 날개의 끝벽과 굽은 연결점은 밝은 석재로 마감된다.
       if(e.L<12)return k===Math.floor(nb/2)&&f>0?TL.STN:TL.STNb;
@@ -1841,12 +1916,12 @@ function* buildOne(b,key,MF,MFd,MT){
     for(let k=0;k<nb;k++){const tt=k/nb;const q=[a[0]+(c[0]-a[0])*tt+nn[0]*0.2,a[1]+(c[1]-a[1])*tt+nn[1]*0.2];const g0=gh(q[0],q[1]);boxT(Tm,q,g0-0.3,0.55,yTop-g0+0.6,0.4,ry,S.pilaster,0.95);}}}
   // 꼭대기
   if(S.family){for(const half of familyHalves||[PT])familyRoof(F,Tm,half,yTop);}
-  else if(S.roof==="barrel"){flat(Tm,PT,yTop+0.25,TR.RF,0.86);ring(Tm,PT,0.1,yTop,yTop+0.6,TR.W,yTop+0.25);barrel(Tm,PT,yTop+0.5,S.roofT);}
+  else if(S.roof==="barrel"){flat(Tm,PT,yTop+0.25,TR.RF,0.86);ring(Tm,PT,0.1,yTop,yTop+0.6,TR.W,yTop+0.25);barrel(Tm,PT,yTop+0.5,S.roofT,S.roofRise);}
   else if(S.roof==="hip"){hipRoof(Tm,PT,yTop,0.7,Math.min(5,Math.sqrt(Math.abs(area(PT)))*0.25),1.6,S.roofT);}
   else{const cap=S.eave?S.eave.h:0.9;
     if(S.eave){ring(Tm,PT,S.eave.d,yTop,yTop+S.eave.h,S.eave.r,yTop+0.2);}else ring(Tm,PT,0.12,yTop,yTop+cap,S.cap,yTop+0.25);
     flat(Tm,PT,yTop+0.25,S.garden?TR.LG:S.roofT,0.86);}
-  let top=yTop+(S.family?1.55:S.roof==="hip"?1.6:S.roof==="barrel"?3.4:(S.eave?S.eave.h:0.9));
+  let top=yTop+(S.family?1.55:S.roof==="hip"?1.6:S.roof==="barrel"?.5+S.roofRise:(S.eave?S.eave.h:0.9));
   if(key==="201"||key==="125-1"){
     const convention=key==="125-1";
     const e=convention?edgeFacing(P0,[-.92,.39]):longestEdge(PT),ry=Math.atan2(e.c[1]-e.a[1],e.c[0]-e.a[0]);

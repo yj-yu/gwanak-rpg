@@ -104,7 +104,7 @@ for(const r of D.r){const hw=PATHW[r.t]||(!R&&CARW[r.t]);if(!hw||!r.p||r.p.lengt
     if(Math.max(a[0],b[0])<RX0-5||Math.min(a[0],b[0])>RX0+RW+5||Math.max(a[1],b[1])<RZ0-5||Math.min(a[1],b[1])>RZ0+RH+5)continue;
     for(let s=0;s<=n;s++){const t=s/n;disc(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,hw,1);}}}
 // 금지 면: 물, 운동장, 주차장, 트랙(체육시설은 다른 스레드 몫이라 비워 둔다)
-const NOAREA=new Set(["water","pitch","parking","parking_space","swimming_pool","track","stadium","bare_rock","rock","sand"]);
+const NOAREA=new Set(["water","pitch","parking","parking_space","swimming_pool","square","track","stadium","bare_rock","rock","sand"]);
 for(const a of D.a||[]){if(!NOAREA.has(a.t)||!a.p||a.p.length<3)continue;let ax0=1e9,az0=1e9,ax1=-1e9,az1=-1e9;for(const p of a.p){ax0=Math.min(ax0,p[0]);az0=Math.min(az0,p[1]);ax1=Math.max(ax1,p[0]);az1=Math.max(az1,p[1]);}
   ax0-=2;az0-=2;ax1+=2;az1+=2;if(ax1<RX0||az1<RZ0||ax0>RX0+RW||az0>RZ0+RH)continue;
   for(let j=Math.max(0,Math.floor(az0-RZ0));j<=Math.min(RH-1,Math.floor(az1-RZ0));j++)for(let i=Math.max(0,Math.floor(ax0-RX0));i<=Math.min(RW-1,Math.floor(ax1-RX0));i++){const x=RX0+i+0.5,z=RZ0+j+0.5;

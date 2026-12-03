@@ -39,10 +39,11 @@ function pip(x,z,pts){let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i+
 function area(p){let a=0;for(let i=0;i<p.length;i++){const q=p[i],r=p[(i+1)%p.length];a+=q[0]*r[1]-r[0]*q[1];}return a/2;}
 function clipPoly(p,f){const out=[];for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length],fa=f(a),fc=f(c);
     if(fa<=0)out.push(a);if((fa<0&&fc>0)||(fa>0&&fc<0)){const t=fa/(fa-fc);out.push([a[0]+(c[0]-a[0])*t,a[1]+(c[1]-a[1])*t]);}}return out;}
-function box(A,q,y0,w,h,d,ry,k){const cs=Math.cos(ry),sn=Math.sin(ry);const P=(lx,ly,lz)=>[q[0]+lx*cs-lz*sn,y0+ly,q[1]+lx*sn+lz*cs];
+function box(A,q,y0,w,h,d,ry,k,underside=false){const cs=Math.cos(ry),sn=Math.sin(ry);const P=(lx,ly,lz)=>[q[0]+lx*cs-lz*sn,y0+ly,q[1]+lx*sn+lz*cs];
   const F=[[[1,0,0],[[w/2,0,-d/2],[w/2,0,d/2],[w/2,h,d/2],[w/2,h,-d/2]]],[[-1,0,0],[[-w/2,0,d/2],[-w/2,0,-d/2],[-w/2,h,-d/2],[-w/2,h,d/2]]],
     [[0,0,1],[[w/2,0,d/2],[-w/2,0,d/2],[-w/2,h,d/2],[w/2,h,d/2]]],[[0,0,-1],[[-w/2,0,-d/2],[w/2,0,-d/2],[w/2,h,-d/2],[-w/2,h,-d/2]]],
     [[0,1,0],[[-w/2,h,-d/2],[w/2,h,-d/2],[w/2,h,d/2],[-w/2,h,d/2]]]];
+  if(underside)F.push([[0,-1,0],[[-w/2,0,-d/2],[-w/2,0,d/2],[w/2,0,d/2],[w/2,0,-d/2]]]);
   for(const [n,vs] of F){const nw=[n[0]*cs-n[2]*sn,n[1],n[0]*sn+n[2]*cs];
     const L=vs.map(v=>{const p=P(v[0],v[1],v[2]);const uu=(v[0]+v[2])/TS,vv=(y0+v[1])/TS;return [p[0],p[1],p[2],nw[0],nw[1],nw[2],n[1]?p[0]/TS:uu,n[1]?p[2]/TS:vv,k*(n[1]>0?1:0.9)];});quad(A,L[0],L[1],L[2],L[3]);}}
 
@@ -172,7 +173,7 @@ function build(){
       const G4=(P0,P1,nx,nz)=>{const L=Math.hypot(P1[0]-P0[0],P1[1]-P0[1]),uu=L/1.6;quad(CG,[P0[0],ya,P0[1],nx,0,nz,0,0,0.9],[P1[0],ya,P1[1],nx,0,nz,uu,0,0.9],[P1[0],yb,P1[1],nx,0,nz,uu,1,0.9],[P0[0],yb,P0[1],nx,0,nz,0,1,0.9]);};
       G4([x0,z1],[x0,z0],-1,0);G4([x0,z0],[x1,z0],0,-1);G4([x1,z1],[x0,z1],0,1);
       quad(CS,[x1,ya,z0,1,0,0,0,ya/TS,0.92],[x1,ya,z1,1,0,0,d/TS,ya/TS,0.92],[x1,yb,z1,1,0,0,d/TS,yb/TS,0.92],[x1,yb,z0,1,0,0,0,yb/TS,0.92]);
-      box(CK,[cx-0.3,cz],yb,w+1.2,0.45,d+1.0,0,0.95);}}
+      box(CK,[cx-0.3,cz],yb,w+1.2,0.45,d+1.0,0,0.95,true);}}
 
   /* 세부: 입구 앞 화강석 포장과 계단, 글자, 옥상 설비 */
   const XS=Acc(),XT=Acc();

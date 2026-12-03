@@ -96,6 +96,34 @@ const ids = selection ? new Set(selection.split(",")) : null;
             at: wing.at || g.NODES[b.door] || b.c
           });
         }
+      // The six numbered links share a search entry with a classroom building.
+      // Frame the passage itself, even when that entry is across the courtyard.
+      for (const [dong, ends] of Object.entries({
+        250: ["1", "2"], 251: ["6", "7"], 252: ["10", "11"],
+        253: ["22", "23"], 254: ["25", "27"], 255: ["51", "52"]
+      })) {
+        const link = g.scene.getObjectByName("campus-passage-" + dong);
+        let bb, bottom, top;
+        if (link) {
+          const { min, max } = new THREE.Box3().setFromObject(link);
+          bb = [min.x, min.z, max.x, max.z];
+          bottom = min.y;
+          top = max.y;
+        } else {
+          // 250 and 251 are baked into the humanities mesh at its surveyed bridge mouths.
+          const bounds = {250: [142, 187, 146.5, 191.3], 251: [314.9, 158.4, 321.4, 165.8]}[dong];
+          if (!bounds) throw Error("Missing passage " + dong);
+          bb = bounds;
+          const owner = g.BYDONG.get(ends[0]);
+          top = owner.top - (dong === "250" ? 2 : 0) * 3.7;
+          bottom = top - (dong === "250" ? 4 : 8);
+        }
+        const [x0, z0, x1, z1] = bb;
+        records.push({ key: "link-" + dong, dong, aliases: [], name: ends.join("동–") + "동 연결통로",
+          at: [(x0+x1)/2, (z0+z1)/2], bb, bottom, top,
+          p: [[x0,z0],[x1,z0],[x1,z1],[x0,z1]]
+        });
+      }
       const temple = window.Jaunam.pseudo;
       if (temple) records.push({
         key: "jaunam", dong: "", aliases: [], name: temple.name,
@@ -263,6 +291,14 @@ const ids = selection ? new Set(selection.split(",")) : null;
           [0, 0]
         ].map(([dx, dz], j) => {
           if (j === 4) return pose(0, 1, 89.96, true);
+          if (item.key === "link-250" || item.key === "link-251") {
+            // On either end a classroom wall fills a conventional street view.
+            // Move close to the span and sight along it at window height.
+            const social = item.key === "link-251";
+            const y = item.top - (social ? 2.6 : 2.2);
+            const distance = social ? 5.7 : 3.6;
+            return {v: [x+dx*distance, y+.5, z+dz*distance, x,y,z,78], obscured: null};
+          }
           // Both passages touch neighbouring walls. Use sight lines along the gap to show the windows and stairs.
           if (item.key === "b280") {
             const passage = [

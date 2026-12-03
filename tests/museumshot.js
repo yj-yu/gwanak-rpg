@@ -23,6 +23,12 @@ const info=await p.evaluate((night)=>{for(const s of ['#side','#hud','.panel','#
   const left=hit(-2.2),lobby=hit(.7),right=hit(2.7);
   if(left?.face.materialIndex!==0||right?.face.materialIndex!==0||lobby?.face.materialIndex!==2||
      lobby.distance<=Math.max(left.distance,right.distance)+.5)throw Error('Museum entrance lost its recessed glazing or stone piers');
+  // An observer below the clerestory sees the underside past its west glass wall (x=84.5).
+  const glassTop=Museum70.stats.Y0+17.3;
+  ray.set(eye.set(84,glassTop-1,-280),new THREE.Vector3(0,1,0));
+  const soffit=ray.intersectObject(Museum70.mesh,false)[0];
+  if(soffit?.face.materialIndex!==1||Math.abs(soffit.point.y-glassTop)>.015)
+    throw Error('Clerestory soffit does not meet the glass head');
   return JSON.stringify({stats:Museum70.stats});},night);
 console.log(info);const Y=(JSON.parse(info).stats||{}).Y0||49;
 const shots=[['near',[38,Y+1.7,-292,76,Y+6,-273]],['mid',[-40,Y+75,-430,98,Y+4,-268]]];

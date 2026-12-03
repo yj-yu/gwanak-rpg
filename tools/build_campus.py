@@ -209,7 +209,11 @@ for wid,(ids,tags) in ways.items():
       # The 2024 Haedong centre replaced the eastern part of this parking parcel.
       points=[[3.0,1265.5],[26.0,1265.5],[26.0,1298.5],[30.9,1314.6],[34.8,1328.0],
               [41.0,1328.0],[48.5,1340.2],[38.0,1344.2],[32.0,1337.6],[3.0,1337.6]]
-    ar.append({'t':t,'n':tags.get('name'),'p':points})
+    # Alumni News (no. 562): the former Gwanak Pool is a paved rest area.
+    name=tags.get('name')
+    if wid=='481940214' and t=='swimming_pool':
+      t,name='square','옛 관악풀장 쉼터'
+    ar.append({'t':t,'n':name,'p':points})
 for rid,rel in rels.items():
   t=rel[1]
   if t.get('type')=='multipolygon' and 'building' not in t and any(k in t for k in AREA_KEYS):

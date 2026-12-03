@@ -342,13 +342,23 @@ for(const st of STREAMS){const S=st.S;if(S.length<3)continue;const halfW=i=>0.7+
     // 물가 바위, 물속 돌
     if(rr()<(LOW?0.35:0.6)){const sd=rr()<0.5?-1:1,o=wa+0.4+rr()*0.9;const x=a.x+(-a.tz)*o*sd,z=a.z+a.tx*o*sd;if(trailDist(x,z)>1.6)rockAt(x,z,0.45+rr()*0.75,GREY(),0.2);}
     if(rr()<(LOW?0.12:0.25)){const o=(rr()-0.5)*wa*1.4;rockAt(a.x-a.tz*o,a.z+a.tx*o,0.25+rr()*0.3,GREY(),0.25,0.7);}
-    if(poolAt.has(i)){// 소: 둥근 물 + 돌 테
-      const R0=1.9+rr()*1.1,ring=[];for(let k2=0;k2<18;k2++){const an=k2/18*Math.PI*2,kk=1+0.15*Math.sin(an*3+i);ring.push([a.x+Math.cos(an)*R0*kk,a.z+Math.sin(an)*R0*kk*0.85]);}
+    if(poolAt.has(i)){// A pool widens along the current, with exposed stones on the outer bank.
+      const radius=1.9+rr()*1.1,ring=[];
+      for(let k=0;k<18;k++){
+        const angle=k*Math.PI/9;
+        const along=Math.cos(angle)*radius*1.38;
+        const across=Math.sin(angle)*radius*(.65+.09*Math.sin(angle*2+i));
+        ring.push([a.x+along*a.tx-across*a.tz,a.z+along*a.tz+across*a.tx]);
+      }
       let hi=-1e9;for(const q of ring)hi=Math.max(hi,gH(q[0],q[1]));hi=Math.max(hi,gH(a.x,a.z));const yy=Math.min(hi,gH(a.x,a.z)+0.7)+0.06;
       const pts=ring.map(q=>waterVertex(q[0],yy,q[1],q[0]*.15,q[1]*.15));
       const contour=ring.map(q=>new T.Vector2(q[0],q[1]));
       for(const [a,b,c] of T.ShapeUtils.triangulateShape(contour,[]))waterFace(pts[a],pts[b],pts[c]);
-      for(let k2=0;k2<ring.length;k2++){if(k2%3===1)continue;const q=ring[k2];rockAt(q[0],q[1],0.55+rr()*0.5,GREY(),0.18);}
+      for(let k=0;k<ring.length;k++){
+        if(Math.sin(k*.62+i)+.5*Math.sin(k*1.9)<.5)continue;
+        const q=ring[k];
+        rockAt(q[0],q[1],.28+rr()*.54,GREY(),.36,.75);
+      }
       POOLS.push([+a.x.toFixed(1),+a.z.toFixed(1)]);nPools++;}}
   // 다리: 물줄기와 길(코스 길, 식물원 길)이 엇갈리는 곳
   const paths=[...LINES.map(p=>({p,garden:false})),...((GD&&GD.paths)||[]).map(p=>({p,garden:true}))];
@@ -413,8 +423,76 @@ const mWater=K.streamMat(),waterGeo=surface(W.p,W.u,W.i);
 const waterNormals=new Int8Array(W.p.length);
 for(let i=1;i<waterNormals.length;i+=3)waterNormals[i]=127;
 waterGeo.setAttribute("normal",new T.BufferAttribute(waterNormals,3,true));
+// The wide reach of Dorimcheon beside the northern approach was only a
+// coloured patch on the base map. Keep its surveyed banks and let the
+// road meshes pass above the water at crossings.
+let riverMesh;
+const river=G.D.a.find(a=>a.t==="water"&&a.n==="도림천");
+if(river){
+  let ring=river.p;
+  for(const [axis,limit,side] of [[0,BX0,1],[1,BZ0,1],[0,BX1,-1],[1,BZ1,-1]]){
+    const clipped=[];
+    for(let i=0;i<ring.length;i++){
+      const a=ring[i],b=ring[(i+1)%ring.length],da=(a[axis]-limit)*side,db=(b[axis]-limit)*side;
+      if(da>=0)clipped.push(a);
+      if(da*db<0){const t=da/(da-db);clipped.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}
+    }
+    ring=clipped;
+  }
+  if(ring.length>=3){
+    const vertices=[],uv=[],indices=[],indicesByPoint=new Map();
+    function indexOf(p){
+      const key=Math.round(p.x*1000)+","+Math.round(p.y*1000);
+      if(!indicesByPoint.has(key)){
+        indicesByPoint.set(key,vertices.length/3);
+        vertices.push(Math.fround(p.x),gH(p.x,p.y)+.025,Math.fround(p.y));uv.push(p.x*.15,p.y*.15);
+      }
+      return indicesByPoint.get(key);
+    }
+    function emit(a,b,c){
+      const i=indexOf(a),j=indexOf(b),k=indexOf(c);
+      const x=(vertices[3*i]+vertices[3*j]+vertices[3*k])/3,z=(vertices[3*i+2]+vertices[3*j+2]+vertices[3*k+2])/3;
+      if(!paved(x,z))indices.push(i,j,k);
+    }
+    // The base map includes bridge crossings in the water polygon. Clip the
+    // water to the same open cells as the road and sidewalk masks.
+    function addFace(a,b,c){
+      const ab=a.distanceToSquared(b),bc=b.distanceToSquared(c),ca=c.distanceToSquared(a);
+      const longest=Math.max(ab,bc,ca);
+      if(longest>4&&longest<=16){
+        const points=[a,b,c,a.clone().lerp(b,.5),b.clone().lerp(c,.5),c.clone().lerp(a,.5)];
+        if(points.every(p=>!paved(p.x,p.y))){emit(a,c,b);return;}
+      }
+      if(longest>4){
+        if(bc>=ab&&bc>=ca)[a,b,c]=[b,c,a];else if(ca>=ab)[a,b,c]=[c,a,b];
+        const mid=a.clone().lerp(b,.5);addFace(a,mid,c);addFace(mid,b,c);
+        return;
+      }
+      const face=[a,c,b],masked=face.map(p=>paved(p.x,p.y));
+      if(masked.every(Boolean))return;
+      if(masked.every(m=>!m)){emit(a,c,b);return;}
+      const clipped=[];
+      for(let i=0;i<3;i++){
+        const j=(i+1)%3;
+        if(!masked[i])clipped.push(face[i]);
+        if(masked[i]===masked[j])continue;
+        let lo=0,hi=1;
+        for(let k=0;k<5;k++){
+          const t=(lo+hi)/2,x=face[i].x+t*(face[j].x-face[i].x),z=face[i].y+t*(face[j].y-face[i].y);
+          if(paved(x,z)===masked[i])lo=t;else hi=t;
+        }
+        clipped.push(face[i].clone().lerp(face[j],masked[i]?hi:lo));
+      }
+      for(let i=1;i<clipped.length-1;i++)emit(clipped[0],clipped[i],clipped[i+1]);
+    }
+    const contour=ring.map(([x,z])=>new T.Vector2(x,z));
+    for(const [a,b,c] of T.ShapeUtils.triangulateShape(contour,[])){addFace(contour[a],contour[b],contour[c]);yield;}
+    const geo=surface(vertices,uv,indices);geo.computeVertexNormals();
+    riverMesh=new T.Mesh(geo,mWater);riverMesh.name="trails-dorimcheon";riverMesh.renderOrder=2;G.scene.add(riverMesh);
+  }
+}
 const water=new T.Mesh(waterGeo,mWater);water.name="trails-water";water.matrixAutoUpdate=false;water.renderOrder=2;window.Render?.prepareDetail?.(water);root.add(water);
-{let lt=performance.now();water.onBeforeRender=()=>{const n=performance.now(),dt=Math.min(0.1,(n-lt)/1000);lt=n;mWater.userData.rip.offset.y-=dt*0.35;mWater.userData.rip.offset.x+=dt*0.01;};}
+{let lt=performance.now();water.onBeforeRender=()=>{const n=performance.now(),dt=Math.min(0.1,(n-lt)/1000);lt=n;mWater.userData.rip.offset.y-=dt*0.35;mWater.userData.rip.offset.x+=dt*0.01;};if(riverMesh)riverMesh.onBeforeRender=water.onBeforeRender;}
 yield;
 
 /* 6) 길가 숲, 바위, 덤불 */

@@ -7,7 +7,7 @@ window.MountainStreams={
     const [west,north,east,south]=g.D.bounds;
     const ground=g.hAt;
     const gravel=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1});
-    const front=new T.MeshPhongMaterial({color:0x688d84,specular:0x758c88,shininess:45,transparent:true,opacity:.7,depthWrite:false});
+    const front=new T.MeshPhongMaterial({color:0x48675d,specular:0x87938b,shininess:52,transparent:true,opacity:.62,depthWrite:false});
     const back=front.clone();back.side=T.BackSide;
     const water=[back,front];
     const rock=new T.MeshLambertMaterial({color:0xffffff,flatShading:true});
@@ -17,6 +17,20 @@ window.MountainStreams={
       if(!areas.has(key))areas.set(key,{bed:[],wet:[],colors:[],stones:[]});
       return areas.get(key);
     }
+    function writeStrip(area,a,b,c,d,lift,band){
+      const wet=band===undefined,out=wet?area.wet:area.bed;
+      const emit=(poly,height)=>{
+        for(let i=1;i<poly.length-1;i++)for(const [x,z] of [poly[0],poly[i],poly[i+1]]){
+          out.push(x,height(x,z)+lift,z);
+          if(!wet){
+            const light=(band===1?.34:.42)+.065*Math.sin(x*.9+z*.73);
+            color.setRGB(light,light*.95,light*.80,T.SRGBColorSpace);area.colors.push(color.r,color.g,color.b);
+          }
+        }
+      };
+      MountainTerrain.drapePolygon([a,b,c],emit);
+      MountainTerrain.drapePolygon([b,d,c],emit);
+    }
     for(const stream of streams){
       const pts=stream.p;
       let travel=0,prev=null,seed=Number(stream.id)>>>0;
@@ -25,23 +39,20 @@ window.MountainStreams={
         // Garden and Trails already own the waterways inside the campus.
         if(x>=west && x<=east && z>=north && z<=south){prev=null;return;}
         const width=Math.min(12,Math.max(1.1,stream.width||(stream.name==="도림천"?3.5:1.8)));
-        const half=width*(.53+.06*Math.sin(travel*.11)),offset=.12*Math.sin(travel*.23);
-        const point=(k,lift)=>{const a=x+(k+offset)*half*nx,b=z+(k+offset)*half*nz;return [a,ground(a,b)+lift,b];};
-        const bed=[point(-1,.055),point(-.36,.06),point(.36,.06),point(1,.055)];
-        const wet=[point(-.37,.095),point(.37,.095)];
+        const half=width*(.5+.09*Math.sin(travel*.11)),offset=.18*Math.sin(travel*.23);
+        const point=k=>[x+(k+offset)*half*nx,z+(k+offset)*half*nz];
+        const left=-.42-.13*Math.sin(travel*.21),right=.39+.11*Math.cos(travel*.27);
+        const bed=[point(-1),point(left),point(right),point(1)];
+        const wet=[bed[1],bed[2]];
         if(prev){
           const area=tile(x,z);
-          for(let i=0;i<3;i++){
-            const vertices=[prev.bed[i],prev.bed[i+1],bed[i],prev.bed[i+1],bed[i+1],bed[i]];
-            for(const v of vertices){
-              area.bed.push(...v);
-              const l=(i===1?.38:.49)+.055*Math.sin(v[0]*.9+v[2]*.73);
-              color.setRGB(l,l*.95,l*.80,T.SRGBColorSpace);area.colors.push(color.r,color.g,color.b);
-            }
-          }
-          area.wet.push(...prev.wet[0],...prev.wet[1],...wet[0],...prev.wet[1],...wet[1],...wet[0]);
+          // A strip joining two heights can cut through an intervening DEM
+          // ridge. Clip its triangles to those of the terrain, as the trails do.
+          for(let i=0;i<3;i++)
+            writeStrip(area,prev.bed[i],prev.bed[i+1],bed[i],bed[i+1],.05,i);
+          writeStrip(area,prev.wet[0],prev.wet[1],wet[0],wet[1],.085);
           if(rand()<.55){
-            const edge=(rand()<.5?-1:1)*(.36+.65*rand()),p=point(edge,.03);
+            const edge=(rand()<.5?-1:1)*(.36+.65*rand()),[px,pz]=point(edge),p=[px,ground(px,pz)+.03,pz];
             area.stones.push({p,r:(.12+rand()**2*.52)*Math.min(1,width/2.8),y:rand()*6,l:.42+.28*rand()});
           }
         }
