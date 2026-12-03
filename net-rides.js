@@ -4,7 +4,8 @@
 window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
   const records=new Map(),seats=new Map(),requests=new Map(),hits=new Map();
   const dispatch=[],reported=new Map();
-  let user=null,channel=0,active=false,synced=false,seq=0,suspended=false,lastPose=null,poseAt=-Infinity;
+  let user=null,channel=0,active=false,synced=false,seq=0,suspendedSeat=null,hiddenLeaveAt=-Infinity,lastPose=null,poseAt=-Infinity;
+  let pendingSeat=null,worldEntered=false,syncRetryAt=Infinity,syncResponseWait=5000;
   const L=(ko,en)=>window.I18N?.L(ko,en)||ko;
   const get=id=>records.get(id)?.car||null;
   const mine=()=>seats.get(user)||null;
@@ -13,9 +14,30 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
   const ownId=model=>user?"own:"+user+":"+model:null;
   const near=(c,r)=>Math.hypot(G.P.x-c.x,G.P.z-c.z)<=r;
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+  function ensureVehicleWorld(){
+    if(worldEntered)return true;
+    const V=window.Vehicles;
+    if(!V?.sharedSeat||V.sharedReady?.()===false)return false;
+    V.enterSharedWorld?.();worldEntered=true;return true;
+  }
+  // A sync can arrive before the vehicle module or its mesh is ready. Keep only
+  // the latest authoritative local seat, and never replay a completed mount.
+  const mounted=id=>{const d=window.Vehicles?._D;return !!(d?.on&&d.shared?.id===id);};
+  function mountPendingSeat(){
+    if(!pendingSeat||hidden())return;
+    const seat=mine(),p=pendingSeat;
+    if(!seat||seat.car.id!==p.id||seat.role!==p.role||seat.car.hp<=0){pendingSeat=null;return;}
+    if(!ensureVehicleWorld())return;
+    const V=window.Vehicles,e=records.get(p.id),mesh=e&&place(e);
+    if(!mesh)return;
+    V.sharedSeat(seat.role,seat.car,mesh,p.reason,actor(seat.car.driver),seat.index);
+    if(V._D?.on&&V._D.shared?.id===p.id&&V._D.role===p.role){
+      pendingSeat=null;invalidate();lastPose=null;poseAt=-Infinity;
+    }
+  }
   function body(entry){
     const V=window.Vehicles,source=window.CampusCars;
-    if(!V?.sharedModel||!G.scene)return;
+    if(!V?.sharedModel||!G.scene||!ensureVehicleWorld())return;
     if(entry.car.pursuit){
       if(entry.car.pursuit===user){
         const local=source?.resolve(entry.car.id);
@@ -69,6 +91,7 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
   }
   function drop(id,reason){
     const entry=records.get(id);if(!entry)return;
+    if(pendingSeat?.id===id)pendingSeat=null;
     if(entry.car.pursuit===user)window.FleetTransit?.netPatrolEnded?.(id);
     reported.delete(id);
     if(entry.officer)window.FleetIntercept?.remoteOfficer(entry,null,0);
@@ -80,7 +103,7 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
       }
     }
     const seat=mine();
-    if(seat?.car.id===id)window.Vehicles?.sharedSeat(null,entry.car,entry.mesh,reason);
+    if(seat?.car.id===id||mounted(id))window.Vehicles?.sharedSeat(null,entry.car,entry.mesh,reason);
     for(const [who,s] of seats)if(s.car.id===id)seats.delete(who);
     if(entry.mesh&&entry.mesh!==entry.original?.lease?.mesh){
       window.Vehicles?.paintCondition?.(entry.mesh,100);entry.mesh.removeFromParent();
@@ -91,15 +114,21 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
   function reset(){
     for(const id of records.keys())drop(id,"disconnect");
     requests.clear();hits.clear();seats.clear();dispatch.length=0;reported.clear();
-    user=null;channel=0;active=false;synced=false;suspended=false;lastPose=null;poseAt=-Infinity;
+    user=null;channel=0;active=false;synced=false;suspendedSeat=null;hiddenLeaveAt=-Infinity;lastPose=null;poseAt=-Infinity;pendingSeat=null;worldEntered=false;syncRetryAt=Infinity;syncResponseWait=5000;
   }
   function connect(cap,id,ch){
     if(!id||!cap){reset();return;}
     if(active&&user===id&&channel===ch)return;
     reset();
-    window.Vehicles?.enterSharedWorld?.();
     active=true;user=id;channel=ch;
-    send({t:"car",op:"sync",motion:1,...(window.Vehicles?.droneReady?.()&&window.__net?.supportsDrone?.()?{drone:1}:{})});
+    ensureVehicleWorld();
+    sendSync(performance.now());
+  }
+  function sendSync(now){
+    // A queued WebSocket send is not a snapshot acknowledgment. Back off until a snapshot arrives.
+    const sent=send({t:"car",op:"sync",motion:1,...(window.Vehicles?.droneReady?.()&&window.__net?.supportsDrone?.()?{drone:1}:{})});
+    syncRetryAt=now+(sent?syncResponseWait:1000);
+    if(sent)syncResponseWait=Math.min(30000,syncResponseWait*2);
   }
   function apply(row,live,exit){
     if(!row?.id||!Array.isArray(row.passengers))return;
@@ -115,7 +144,7 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
       c.coast=row.coast;
     }
     const c=e.car;
-    if(row.hp===0&&old?.car.id===row.id&&oldHealth!==0)window.Vehicles?.setCondition?.(0);
+    if(row.hp===0&&old?.car.id===row.id&&oldHealth!==0&&mounted(row.id))window.Vehicles?.setCondition?.(0);
     if(live&&oldHealth>0&&!row.hp&&old?.car.id!==c.id&&near(c,200))window.FleetTransit?.wreckEffect(e.mesh);
     if(oldHealth!==row.hp){
       window.Vehicles?.rememberCondition?.(c);
@@ -142,14 +171,17 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
       if(live&&id!==user&&!oldPassengers.includes(id)&&near(c,110))window.Vehicles?.transition(place(e),c,actor(id),i+1);
     }
     const seat=mine(),newBody=actor(row.driver),V=window.Vehicles;
-    if(old?.car.id===c.id&&!seat){
-      V?.sharedSeat(null,c,e.mesh,reason,newBody,old.index,exit?.id===user?exit.speed:undefined);invalidate();lastPose=null;
+    // The rendered seat can lag behind the server roster during a vehicle swap.
+    // Revoke the old mount even when the new seat is already pending.
+    if((old?.car.id===c.id&&seat?.car.id!==c.id)||(mounted(c.id)&&row.driver!==user&&!row.passengers.includes(user))){
+      if(pendingSeat?.id===c.id)pendingSeat=null;
+      V?.sharedSeat(null,c,e.mesh,reason,newBody,old?.car.id===c.id?old.index:V?._D?.seatIndex,exit?.id===user?exit.speed:undefined);invalidate();lastPose=null;
     }
     if(seat?.car.id===c.id&&(!old||old.role!==seat.role||old.car.id!==seat.car.id)){
-      const mesh=place(e);if(mesh)V.sharedSeat(seat.role,c,mesh,taken?"take":firstTheft?"npc":wasPatrol&&!c.pursuit?"patrol":"enter",newBody,seat.index);
-      invalidate();lastPose=null;poseAt=-Infinity;
+      pendingSeat={id:c.id,role:seat.role,reason:taken?"take":firstTheft?"npc":wasPatrol&&!c.pursuit?"patrol":"enter"};
+      mountPendingSeat();invalidate();lastPose=null;poseAt=-Infinity;
     }
-    if(seat?.role==="passenger"&&seat.car.id===c.id&&V?._D)V._D.seatIndex=seat.index;
+    if(seat?.role==="passenger"&&seat.car.id===c.id&&mounted(c.id)&&V._D.role==="passenger")V._D.seatIndex=seat.index;
     if(live&&near(c,110)){
       if(c.driver&&c.driver!==user&&oldDriver!==c.driver&&!taken&&!firstTheft)
         V?.transition(place(e),c,newBody,0);
@@ -160,7 +192,7 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
         const mesh=e.mesh||place(e);if(mesh)V?.ejectNPC(c,mesh,newBody);
       }
     }
-    if(oldHealth!==row.hp&&seat?.role==="driver"&&seat.car.id===c.id)V?.setCondition?.(row.hp);
+    if(oldHealth!==row.hp&&seat?.role==="driver"&&seat.car.id===c.id&&mounted(c.id))V?.setCondition?.(row.hp);
     if(e.mesh&&!c.pursuit)V?.sharedPillion?.(e.mesh,c);
     if(e.mesh&&e.paint!==row.hp){V?.paintCondition?.(e.mesh,row.hp);e.paint=row.hp;}
   }
@@ -182,7 +214,7 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
       window.CampusCars?.syncTraffic(m.fleetHour);
       const ids=new Set();for(const c of m.cars||[]){ids.add(c.id);apply(c,false);}
       for(const id of records.keys())if(!ids.has(id))drop(id,"gone");
-      synced=true;return;
+      synced=true;syncRetryAt=Infinity;return;
     }
     if(m.op==="dispatch"){if(!dispatch.includes(m.ticket))dispatch.push(m.ticket);return;}
     if(m.op==="state")apply(m.car,true,m.exit);
@@ -223,7 +255,7 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
     }
   }
   function pose(now,force=false){
-    const seat=mine();if(seat?.role!=="driver"||hidden())return;
+    const seat=mine();if(seat?.role!=="driver"||hidden()||pendingSeat||!mounted(seat.car.id))return;
     const v=window.Vehicles?.state();if(!v?.on||v.role!=="driver")return;
     const {x,z,yaw,alt,thrust,boost,roof}=v,hp=Math.round(v.hp),speed=v.v;
     Object.assign(seat.car,{x,z,yaw,v:speed,hp,alt,thrust,boost,roof});
@@ -243,7 +275,7 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
     const req=++seq,msg={t:"car",op,id:car.id,req};
     if(op==="leave"&&voluntary)msg.voluntary=true;
     if(op==="take")msg.from=car.driver;
-    if(op==="leave"&&mine()?.role==="driver"){
+    if(op==="leave"&&mine()?.role==="driver"&&mine().car.id===car.id&&mounted(car.id)){
       const v=window.Vehicles?.state();
       if(v?.on){
         Object.assign(msg,{x:v.x,z:v.z,yaw:v.yaw,v:v.v,hp:v.hp,alt:v.alt,thrust:v.thrust,boost:v.boost,roof:v.roof});
@@ -304,12 +336,22 @@ window.createNetworkRides=function({G,send,hidden,actor,exitAvatar,invalidate}){
   }
   function tick(now,dt){
     if(!active)return;
+    if(!synced&&now>=syncRetryAt)sendSync(now);
     if(hidden()){
-      if(!suspended&&mine())send({t:"car",op:"leave",id:mine().car.id});
-      suspended=true;return;
+      const id=mine()?.car.id;
+      if(!id){suspendedSeat=null;hiddenLeaveAt=-Infinity;}
+      else if(suspendedSeat!==id&&now>=hiddenLeaveAt){
+        // GPS privacy can precede a late seat sync. Retry failed sends at most once a second.
+        hiddenLeaveAt=now+1000;
+        if(send({t:"car",op:"leave",id}))suspendedSeat=id;
+      }
+      return;
     }
-    suspended=false;
+    suspendedSeat=null;hiddenLeaveAt=-Infinity;
+    ensureVehicleWorld();mountPendingSeat();
     for(const [id,p] of requests)if(now-p.at>12000)requests.delete(id);
+    // Collision throttles are only useful for 450 ms; do not retain departed player/vehicle ids.
+    for(const [id,at] of hits)if(now-at>=450)hits.delete(id);
     if(!records.size)return;
     pose(now);
     const driver=mine()?.role==="driver"?mine().car:null;
