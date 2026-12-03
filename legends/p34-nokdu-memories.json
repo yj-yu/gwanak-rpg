@@ -135,16 +135,14 @@
     "badge": ["lg_grad_defense", "대길 박사 탄생의 증인"],
     "memory": {
      "t": "대길 선배의 졸업 디펜스 날",
-     "txt": "301동 세미나실의 통과 선언과 정문 앞 따뜻한 축하 국밥. 눈물 나도록 멋진 하루였다.",
-     "img": "art/chuno-sunset-gate.jpg"
+     "txt": "301동 세미나실의 통과 선언과 정문 앞 따뜻한 축하 국밥. 눈물 나도록 멋진 하루였다."
     },
     "en": {
      "title": "Front-Row Defense Witness",
      "badge": ["lg_grad_defense", "Witness to Dr. Dae-gil's Defense"],
      "memory": {
       "t": "Senior Dae-gil's Defense Day",
-      "txt": "A Pass inside Bldg 301 and warm celebratory soup outside the Main Gate. A day bright enough to bring tears.",
-      "img": "art/chuno-sunset-gate.jpg"
+      "txt": "A Pass inside Bldg 301 and warm celebratory soup outside the Main Gate. A day bright enough to bring tears."
      }
     }
    }
