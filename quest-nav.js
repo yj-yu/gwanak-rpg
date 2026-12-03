@@ -491,14 +491,14 @@ function rowMeta(it){const left=pathLeft(it);const sp=walkPerMinute();const min=
   }
   if(arrivedAt(it))return `도착!${it.b&&it.inside&&G.P.inside!==it.b?" · E로 들어가기":""}`+extra;
   return `${it===current()&&path&&path.id===it.id?"":"약 "}${distTxt(left)} · ${S.run?"뛰어서":"걸어서"} ${min}분`+extra;}
-function renderTracker(force){if(!T||!G)return;const L=refresh();const cur=current();
+function renderTracker(force){if(!T||!G)return;const goals=refresh();const cur=current();
   const rec=recommend();const others=rec.filter(r=>!cur||r.item.id!==cur.id).slice(0,cur?2:3);
-  const key=(driving()?"drive:":"walk:")+(cur?cur.id+"|"+cur.title:"-")+"#"+others.map(r=>r.item.id+r.item.title+r.why).join("|")+"#"+(auto?auto.id+auto.leg:"")+"#"+L.length+(canTp()?"T":"");
-  if(force||key!==rowsKey){rowsKey=key;const body=T.querySelector(".qbody");
+  const key=(driving()?"drive:":"walk:")+(cur?cur.id+"|"+cur.title:"-")+"#"+others.map(r=>r.item.id+r.item.title+r.why).join("|")+"#"+(auto?auto.id+auto.leg:"")+"#"+goals.length+(canTp()?"T":"")+(S.manualOff?"|off":"");
+  if(force||key!==rowsKey){const body=T.querySelector(".qbody");
     const row=(it,on,why)=>`<div class="qr${on?" on":""}" data-id="${esc(it.id)}" style="--qc:${it.col}" title="${on?L("다시 누르면 추적 해제","Click again to stop tracking"):L("눌러서 추적","Click to track")}"><span class="ic">${esc(it.icon)}</span><div class="tx"><div class="t">${why?`<span class="qtag">${esc(why)}</span>`:""}${esc(it.title)}</div>${it.sub?`<div class="s">${esc(it.sub)}</div>`:""}<div class="m"></div></div>${canTp()?`<button type="button" class="tp" title="총장 순간이동">✨</button>`:""}<button type="button" class="go${auto&&auto.id===it.id?" on":""}" title="${driving()?roadDirections:auto&&auto.id===it.id?"자동 이동 멈춤":"여기로 자동 이동"}">${auto&&auto.id===it.id?"■":"▶"}</button></div>`;
-    let h="";if(cur)h+=row(cur,true,"");else if(S.manualOff&&L.length)h+=`<div class="qempty">${L("길 안내 꺼짐","Navigation off")}</div>`;else if(!L.length)h+=`<div class="qempty">지금은 목표가 없어요. 사람들에게 말을 걸거나 지도(M)에서 가고 싶은 곳을 골라 보세요.</div>`;
+    let h="";if(cur)h+=row(cur,true,"");else if(S.manualOff&&goals.length)h+=`<div class="qempty">${L("길 안내 꺼짐","Navigation off")}</div>`;else if(!goals.length)h+=`<div class="qempty">지금은 목표가 없어요. 사람들에게 말을 걸거나 지도(M)에서 가고 싶은 곳을 골라 보세요.</div>`;
     if(others.length)h+=`<div class="qsec">${cur?"다음 후보":"추천 목표, 눌러서 추적"}</div><div class="qrec">${others.map(r=>row(r.item,false,r.why)).join("")}</div>`;
-    body.innerHTML=h;}
+    body.innerHTML=h;rowsKey=key;}
   // 거리, 시간 줄은 매번
   for(const el of T.querySelectorAll(".qr")){const it=byId.get(el.dataset.id);if(!it)continue;const m=el.querySelector(".m");const v=rowMeta(it);if(m.innerHTML!==v)m.innerHTML=v;}
   const qa=T.querySelector(".qa");qa.classList.toggle("on",!!auto);const action=driving()?roadDirections:auto?"■ 멈춤":`▶ 자동 <span class="qk">G</span>`;
