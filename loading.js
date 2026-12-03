@@ -105,6 +105,10 @@ const TIPS=[
 "야구부, 농대 밴드, 로켓 오배송을 다 풀면 학생회관에서 새 이야기가 열립니다.",
 "더 웃긴 개그가 떠올랐나요? Tab 메뉴의 💡 건의함에 넣어 주세요. 채택되면 닉네임과 함께 게임에 실립니다."
 ];
+/* 쉬는 틈에 읽는 모듈(memes.js)은 로딩이 끝난 뒤에 오므로, 지난번에 남겨 둔 문구를 여기서 섞는다(처음 온 사람은 기본 문구만).
+   키가 gwanak로 시작하지 않아 멀티플레이 서버 저장에는 실리지 않는다. */
+try{const x=JSON.parse(localStorage.getItem("snurpg-loading-extra")||"null"),ok=a=>Array.isArray(a)?a.filter(v=>typeof v==="string"&&v&&v.length<300):[];
+  if(x&&!(window.I18N&&I18N.lang==="en")){const g=new Set(GAGS),t=new Set(TIPS);GAGS.push(...ok(x.g).slice(0,600).filter(v=>!g.has(v)));TIPS.push(...ok(x.t).slice(0,120).filter(v=>!t.has(v)));}}catch(e){}
 const NINETY_NINE="99%에서 멈추는 건 관악의 전통입니다...";
 const DONE_LINE="로딩 완료! 오늘도 등산 화이팅";
 const ri=n=>Math.floor(Math.random()*n);

@@ -116,6 +116,7 @@
    아재개그는 이 파일에서 새로 지었다(캠퍼스, 학식, 셔틀, 시험 말장난). */
 (function(){
 "use strict";
+if(window.Memes||window.__memesLoading)return;window.__memesLoading=1; /* 쉬는 틈 읽기와 테스트가 같이 불러도 한 번만 */
 const KEY="gwanak-memes-v1";
 const EN=!!(window.I18N&&I18N.lang==="en");
 const rr=()=>Math.random(),pk=a=>a[Math.floor(rr()*a.length)];
@@ -872,7 +873,9 @@ const EVM={mm_even:"even",mm_kkong:"kkong",mm_poksak:"poksak",mm_jkm:"jkm",
 
 /* ── 바로 넣을 수 있는 것: 로딩 문구, 관악당 글, 전설 팩 ── */
 if(!EN){
-  try{const LL=window.LoadingLines;if(LL&&LL.GAGS){LL.GAGS.push(...GAGS);LL.TIPS.push(...TIPS);}}catch(e){}
+  /* 쉬는 틈에 읽히므로(idle-mods.js) 보통은 로딩 화면이 이미 닫혀 있다. 다음 로딩 때 loading.js가 섞도록 남겨 두고, 아직 쓰는 중이면 겹치지 않게 더한다. */
+  try{const LL=window.LoadingLines;if(LL&&LL.GAGS){const g=new Set(LL.GAGS),t=new Set(LL.TIPS);LL.GAGS.push(...GAGS.filter(v=>!g.has(v)));LL.TIPS.push(...TIPS.filter(v=>!t.has(v)));}}catch(e){}
+  try{localStorage.setItem("snurpg-loading-extra",JSON.stringify({g:GAGS,t:TIPS}));}catch(e){}
   try{if(Array.isArray(window.MIND_BOARD))window.MIND_BOARD.push(...BOARD);}catch(e){}
 }
 if(window.Legends&&Legends.add)Legends.add(PACK);else (window.LEGEND_PACKS=window.LEGEND_PACKS||[]).push(PACK);

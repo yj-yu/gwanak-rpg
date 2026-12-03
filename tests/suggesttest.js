@@ -11,6 +11,7 @@ const results=[];const ok=(n,c,i='')=>{results.push(c);console.log(c?'PASS':'FAI
  await ctx.routeWebSocket(/fake\.local/,ws=>{try{ws.close();}catch(_){}});
  const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
  await p.goto(BASE+'?rpg=1&jobs=all&server=ws://fake.local/ws',{waitUntil:'commit'});
+ await p.waitForFunction(()=>window.__g,null,{timeout:300000});await p.evaluate(()=>{if(!window.Memes&&!window.__memesLoading){const s=document.createElement('script');s.src='memes.js';document.head.appendChild(s);}});
  await p.waitForFunction(()=>window.__g&&window.Suggest&&window.Memes&&window.RPGJobs&&document.getElementById('sugBtn'),null,{timeout:300000});await p.waitForTimeout(800);
  await p.evaluate(()=>{try{GameMenu.hideTitle();}catch(_){}try{__net.closeLobby();}catch(_){}RPGJobs.begin('student',{quiet:true});__g.closeCard();});
  ok('서버 주소를 http로 바꿔 씀',await p.evaluate(()=>Suggest.base())==='http://fake.local');

@@ -8,6 +8,7 @@ const p=await b.newPage({viewport:{width:1100,height:720}});const errs=[];
 p.on('pageerror',e=>errs.push('pageerror: '+e.message));p.on('console',m=>{if(m.type()==='warning'&&/quirks|memes/i.test(m.text()))errs.push('warn: '+m.text().slice(0,200));});
 await p.addInitScript(()=>{try{for(const k of ['gwanak-quirks-v1','gwanak-memes-v1'])localStorage.removeItem(k);}catch(_){}});
 await p.goto(URL,{waitUntil:'commit'});
+await p.waitForFunction(()=>window.__g,null,{timeout:300000});await p.evaluate(()=>{if(!window.Memes&&!window.__memesLoading){const s=document.createElement('script');s.src='memes.js';document.head.appendChild(s);}});
 await p.waitForFunction(()=>window.__g&&window.__rpg&&__rpg.started&&window.Quirks&&window.Memes&&window.FunHub&&document.getElementById('loading').hidden,null,{timeout:300000});
 await p.waitForTimeout(1200);
 const calm=()=>p.evaluate(()=>{try{GameMenu.hideTitle();}catch(_){}try{RPG._.R.queue.length=0;}catch(_){}__g.P.inside&&__g.exitBuilding&&__g.exitBuilding();document.getElementById('card').hidden=true;document.querySelectorAll('.cl-ov,#core-ov,#fh-ov').forEach(e=>e.remove());});
@@ -44,7 +45,8 @@ ok('도감 카드: 칸 전부 보이고 못 찾은 칸은 귀띔만, 다섯 번 
 await p.screenshot({path:OUT+'/qk-card.png'});
 await calm();
 ok('자리 비움 3분 → 화면 보호기',await p.evaluate(async()=>{Quirks._afk(200);await new Promise(r=>setTimeout(r,1600));return Quirks.has('afk');}));
-ok('저장',await p.evaluate(async()=>{await new Promise(r=>setTimeout(r,500));const o=JSON.parse(localStorage.getItem('gwanak-quirks-v1')||'{}');return !!(o.got&&o.got.peek);}));
+// 위 단계들이 _reset()으로 S를 비우므로 peek는 이미 지워졌다. 마지막에 걸린 afk와 meta가 저장됐는지 본다
+ok('저장',await p.evaluate(async()=>{await new Promise(r=>setTimeout(r,500));const o=JSON.parse(localStorage.getItem('gwanak-quirks-v1')||'{}');return !!(o.got&&o.got.afk&&o.got.meta);}));
 // 유행어 과외
 await calm();
 const tu=await p.evaluate(async()=>{const M=Memes;const bad=M.TUTOR.filter(t=>!M.M[t[0]]||t.length!==6).map(t=>t[0]);
