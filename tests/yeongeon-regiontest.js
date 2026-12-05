@@ -125,7 +125,12 @@ const { chromium } = require('playwright');
       r:[{p:[[4400,-13100],[4600,-13100]]}],a:[],trees:[],entry:[4494,-13100]};
     const badMaps=[
       {...validFixture,hm:{n:2,v:[34]}},
-      {...validFixture,r:[{p:[[4400,-13100],[null,-13100]]}]}
+      {...validFixture,r:[{p:[[4400,-13100],[null,-13100]]}]},
+      // Finite but unsafe coordinates: outside the map, an offset kiosk
+      // past the map boundary, and an arrival inside a building.
+      {...validFixture,entry:[0,0]},
+      {...validFixture,entry:[4599,-13100]},
+      {...validFixture,b:[{p:[[4498,-13100],[4510,-13100],[4510,-13090],[4498,-13090]]}]}
     ];
     const beforeInvalid=await page.evaluate(()=>({count:window.__g.B.length,money:window.__g.P.pay}));
     for(const bad of badMaps){
@@ -140,6 +145,63 @@ const { chromium } = require('playwright');
         'malformed region must leave the Gwanak world and progress intact');
       await page.unroute('**/campus-yeongeon.json',invalid);
     }
+
+    // Progress-card setup or closing can fail outside the map fetch itself.
+    // A failed transfer must clear its loading lock and remain retryable.
+    for(const fault of ['cardOpen','act','closeCard']){
+      const requestCount=mapRequests.length;
+      const failed=await page.evaluate(async fault=>{
+        const g=window.__g,y=window.Yeongeon,original=g[fault];
+        const snapshot=()=>({x:g.P.x,z:g.P.z,yaw:g.P.yaw,money:g.P.pay,count:g.B.length});
+        const before=snapshot();
+        let calls=0;
+        g[fault]=function(...args){
+          calls++;
+          if(fault==='cardOpen')original.apply(this,args);
+          throw Error('injected regional progress '+fault+' failure');
+        };
+        try{
+          const result=await y.enter();
+          return {before,after:snapshot(),result,calls,loading:y.loading,loaded:y.loaded,
+            active:y.active,root:!!y.root,ready:y.ready};
+        }finally{g[fault]=original;g.closeCard();}
+      },fault);
+      assert.deepEqual(failed.after,failed.before,'progress UI failure preserves Gwanak state');
+      assert.equal(failed.result,false);
+      assert.equal(failed.calls,1,'do not call the failing progress hook again');
+      assert.equal(failed.loading,false,'clear the regional loading lock');
+      assert.equal(failed.loaded,false);
+      assert.equal(failed.active,false);
+      assert.equal(failed.root,false);
+      assert.equal(failed.ready,false);
+      assert.equal(mapRequests.length,requestCount+(fault==='closeCard'?1:0));
+      await assertStillGwanak();
+    }
+
+    // Fault injection after the real camera hook mutates state: a failed
+    // arrival must roll back the avatar and remove every registered record.
+    const failedArrival=await page.evaluate(async()=>{
+      const g=window.__g,y=window.Yeongeon,original=g.faceTrail;
+      const snapshot=()=>({x:g.P.x,z:g.P.z,yaw:g.P.yaw,money:g.P.pay,count:g.B.length,
+        camYaw:g.camYaw,camPitch:g.camPitch,camDist:g.camDist});
+      const before=snapshot();
+      let calls=0;
+      g.faceTrail=function(...args){calls++;original.apply(this,args);throw Error('injected arrival camera failure');};
+      try{
+        const result=await y.enter();
+        return {before,after:snapshot(),result,calls,active:y.active,root:!!y.root,loaded:y.loaded,
+          departure:!!y.departure,regional:g.B.filter(b=>b.yeongeon).length};
+      }finally{g.faceTrail=original;}
+    });
+    assert.deepEqual(failedArrival.after,failedArrival.before,'arrival failure restores pose, camera and progress');
+    assert.equal(failedArrival.result,false);
+    assert.equal(failedArrival.calls,1);
+    assert.equal(failedArrival.active,false);
+    assert.equal(failedArrival.root,false);
+    assert.equal(failedArrival.loaded,false);
+    assert.equal(failedArrival.departure,false);
+    assert.equal(failedArrival.regional,0);
+    await assertStillGwanak();
 
     // A shared GLB load can remain unresolved even after cancellation.
     // Cancel the regional wait without releasing the mock, then prove a
@@ -270,6 +332,24 @@ const { chromium } = require('playwright');
     });
     const returnState=await page.evaluate(()=>({inside:!!window.__g.P.inside,contactActive:!!window.__g.P.contactActive,smash:!!window.__g.SM.on,riding:!!window.__g.P.riding,vehicle:!!window.Vehicles?.riding?.(),taxi:!!window.Taxi?.riding?.(),pos:[window.__g.P.x,window.__g.P.z],returnPoint:window.Yeongeon.returnPoint}));
     console.log('Return kiosk before interaction',JSON.stringify(returnState));
+    // A persistent camera exception must not be retried during rollback.
+    await page.evaluate(()=>{
+      const g=window.__g,y=window.Yeongeon,original=g.faceTrail;
+      window.__returnFailure={original,root:y.root,count:g.B.length,
+        x:g.P.x,z:g.P.z,yaw:g.P.yaw,camYaw:g.camYaw,camPitch:g.camPitch,camDist:g.camDist,calls:0};
+      g.faceTrail=function(...args){window.__returnFailure.calls++;original.apply(this,args);throw Error('injected return camera failure');};
+    });
+    await page.keyboard.press('e');
+    await page.locator('[data-key="yeongeon-return"]').click({timeout:15000});
+    const failedReturn=await page.evaluate(()=>{
+      const g=window.__g,y=window.Yeongeon,p=window.__returnFailure;
+      g.faceTrail=p.original;delete window.__returnFailure;g.closeCard();
+      return {calls:p.calls,active:y.active,rootSame:y.root===p.root,countSame:g.B.length===p.count,
+        poseSame:g.P.x===p.x&&g.P.z===p.z&&g.P.yaw===p.yaw,
+        cameraSame:g.camYaw===p.camYaw&&g.camPitch===p.camPitch&&g.camDist===p.camDist};
+    });
+    assert.deepEqual(failedReturn,{calls:1,active:true,rootSame:true,countSame:true,poseSame:true,cameraSame:true});
+    await page.evaluate(()=>document.activeElement?.blur?.());
     await page.keyboard.press('e');
     await page.locator('[data-key="yeongeon-return"]').click({timeout:15000});
     try {
