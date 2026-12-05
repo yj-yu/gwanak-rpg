@@ -1086,6 +1086,8 @@ const fill=s=>s.replace("{bld}",pick(LECTS).label).replace("{food}",pick(FOODS).
 const keys={};
 addEventListener("keydown",e=>{if(e.isComposing||e.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName))return;const k=e.key.toLowerCase();keys[k]=true;if(SM.on&&/^[1-4]$/.test(e.key))selectWeapon(+e.key-1);if(SM.on&&k==="r")restoreAll();if((k==="e"||e.key===" ")&&!e.repeat){interact();e.preventDefault();}else if(k==="e"||e.key===" ")e.preventDefault();if(e.key==="Escape")closeCard();if(e.key==="Shift")keys.shift=true;if(!e.repeat&&!/^(INPUT|TEXTAREA)$/.test(document.activeElement&&document.activeElement.tagName||"")){if(e.key==="["||e.key==="-")stepSpeed(-1);else if(e.key==="]"||e.key==="="||e.key==="+")stepSpeed(1);else if(e.key==="0")setSpeed(speed===0?lastSpeed:0);}});
 addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;if(e.key==="Shift")keys.shift=false;});
+const clearWalkKeys=()=>{for(const k in keys)keys[k]=false;};
+addEventListener("blur",clearWalkKeys);document.addEventListener("visibilitychange",()=>{if(document.hidden)clearWalkKeys();});
 let camYaw=Math.PI*0.85,camPitch=0.7,camDist=MOBILE?80:65,camVelY=0,camVelP=0,fpv=false,savedDist=65,savedPitch=0.7;
 function setFpv(on){const nv=on===undefined?!fpv:!!on;if(nv===fpv||SM.on)return fpv;
   if(nv){savedDist=Math.max(12,camDist||65);savedPitch=clamp(camPitch||0.7,0.18,1.35);fpv=true;camPitch=0.05;camYaw=Math.PI+P.yaw;}
