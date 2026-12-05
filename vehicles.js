@@ -737,7 +737,10 @@ addEventListener("keydown",e=>{const t=e.target;if(e.isComposing||t?.isContentEd
   if(k==="escape"&&R.on){stopRace();return;}
   if(k==="v"&&!e.repeat&&wantsV(e)){e.preventDefault();toggle();}},true);
 addEventListener("keyup",e=>{const k=(e.key||"").toLowerCase();if(k in KS)KS[k]=false;},true);
-addEventListener("blur",()=>{for(const k in KS)KS[k]=false;});
+function resetVehicleKeys(){for(const k in KS)KS[k]=false;}
+addEventListener("blur",resetVehicleKeys);
+addEventListener("pagehide",resetVehicleKeys);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)resetVehicleKeys();});
 function wantsV(e){if(!G||!started())return false;if(e&&(e.shiftKey||e.ctrlKey||e.metaKey||e.altKey))return false;
   if((window.GameMenu&&GameMenu.isOpen)||$("gm-pause")||$("gm-title"))return false;if(window.Custom&&Custom.isOpen)return false;
   if(D.on)return true;return owned().length>0&&!G.P.inside&&!G.P.riding;}
