@@ -16,7 +16,7 @@ function finish(){finished=true;var w=waiters;waiters=[];w.forEach(function(f){t
 // Desktop can fetch a few upcoming scripts while the current module is evaluated.
 var MOB=Math.min(window.innerWidth||9999,window.innerHeight||9999)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 function next(){
-  var idx=0,hints=[];
+  var idx=0,hints=[],bqWait=0;
   function preload(i){
     if(i>=list.length)return;
     var link=document.createElement("link");link.rel="preload";link.as="script";link.href=list[i]+V;
@@ -32,7 +32,8 @@ function next(){
   }
   function step(){
     if(idx>=list.length){finish();return;}
-    if(MOB&&idx===0&&window.BuildQueue?.pending>6){setTimeout(step,600);return;}
+    // 휴대폰은 건물 짓기 대기열이 줄어들 때까지 첫 모듈을 미루되, 대기열이 오래 안 줄어도(느린 기기, 소프트웨어 렌더링) 30초 뒤엔 읽기 시작한다(정기 개선 5회차)
+    if(MOB&&idx===0&&window.BuildQueue?.pending>6&&(bqWait++)<50){setTimeout(step,600);return;}
     var i=idx++,f=list[i],s=document.createElement("script");s.src=f+V;s.async=false;
     if(!MOB)preload(i+3);
     function loaded(ok){
