@@ -1,7 +1,7 @@
 /* 녹음 환경음 (ambience.js) ─ 정기 개선 2회차(2026-12-01)
    audio.js 의 합성 바람, 새, 풀벌레 위에 실제로 녹음한 CC0 소리 다섯 겹을 깐다.
    새(낮, 봄~가을), 매미(여름 낮), 풀벌레(밤, 봄~가을), 비(비 오는 날, 겨울엔 눈이라 끔), 물소리(자하연, 버들골 물가, 산 계곡 근처), 바람(산 높은 곳, 3회차).
-   한 번씩 나는 소리: 까마귀(산비탈 낮, 겨울엔 캠퍼스에서도, 4회차).
+   한 번씩 나는 소리: 까마귀(산비탈 낮, 겨울엔 캠퍼스에서도, 4회차), 딱따구리 드러밍(산 숲 낮, 늦겨울~봄에 잦음, 5회차).
    - 파일은 audio/amb/*.ogg(Opus) 와 .mp3(옛 Safari). 출처는 audio/amb/SOURCES.md.
    - 처음 필요해질 때만 받아 디코드한다(지연 로드, 한 겹 약 120~240KB). 한 번 받은 뒤엔 소리 없이 계속 돌아 끊김이 없다.
    - audio.js 의 환경음 버스(bus.amb)에 붙으므로 설정의 '환경음' 볼륨과 건물 안 먹먹함을 그대로 따른다.
@@ -51,7 +51,7 @@ function nearWater(g,P){
 /* 까마귀(4회차, 2026-12-03): 관악산 비탈에서 낮에 가끔 '까악 까악'. 겨울엔 캠퍼스 평지에서도 가끔(서울 겨울 까마귀).
    반복 겹이 아니라 한 번씩 나는 소리라 귀에 덜 질린다. 한 번 울 때 2~4번, 매번 높낮이와 좌우 자리를 조금씩 바꾼다. 무리 소리(crows)는 높은 곳에서 드물게.
    파일 crow(0.55초, 3KB), crows(9초, 43KB). 처음 울 차례가 올 때 받는다. */
-const CALL={crow:{},crows:{}};let callT=25+Math.random()*30,callN=0,crowK=0;
+const CALL={crow:{},crows:{},woodpecker:{}};let callT=25+Math.random()*30,callN=0,crowK=0;
 function loadOne(id,A){const o=CALL[id];if(o.buf||o.loading||o.dead)return;o.loading=true;ext=ext||pickExt();
   fetch(DIR+id+ext).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer();})
     .then(b=>new Promise((ok,no)=>{const p=A.ctx.decodeAudioData(b,ok,no);if(p&&p.then)p.then(ok,no);}))
@@ -68,6 +68,25 @@ function crowCall(A,k,force){const c=CALL.crow,f=CALL.crows;
     const n=2+Math.floor(Math.random()*3),base=0.9+Math.random()*0.16;let at=t;
     for(let i=0;i<n;i++){playOne(A,c.buf,at,vol*(1-i*0.08),pan,base*(0.97+Math.random()*0.06));at+=0.42+Math.random()*0.38;}}
   callN++;return true;}
+/* 딱따구리(5회차, 2026-12-06): 관악산 숲에서 낮에 가끔 '따다다닥'. 관악구 생태지도에 오색딱따구리가 자주 나오는 종으로 올라 있다.
+   드러밍은 짝을 찾고 자리를 알리는 소리라 늦겨울~봄(2~5월)에 가장 잦고, 여름 가을엔 드물다. 비 오는 날, 밤, 건물 안엔 없음.
+   파일 woodpecker(6.4초, 27KB): CC0 나무 두드림 녹음에서 '톡' 하나씩 잘라 초당 14~20번 연타로 엮은 1.6초짜리 드러밍 4가지.
+   한 번 들릴 때 같은 자리(같은 새)에서 1~3번, 사이 2~6초 쉰다. 처음 들으면 한 번만 알림. */
+const WP_SEG=1.6,WP_N=4;let wpT=40+Math.random()*40,wpN=0,wpK=0;
+function wpPlay(A,k){const o=CALL.woodpecker;if(!o.buf){loadOne("woodpecker",A);return false;}
+  const ctx=A.ctx,bus=A.bus&&A.bus.amb;if(!bus)return false;
+  const pan=(Math.random()*2-1)*0.8,far=0.45+Math.random()*0.55,vol=0.5*clamp(k,0.3,1)*far,rate=0.92+Math.random()*0.16;
+  const n=1+Math.floor(Math.random()*3);let at=ctx.currentTime+0.05;
+  for(let i=0;i<n;i++){const seg=Math.floor(Math.random()*WP_N);
+    const s=ctx.createBufferSource();s.buffer=o.buf;s.playbackRate.value=rate*(0.98+Math.random()*0.04);
+    const g=ctx.createGain();g.gain.value=vol*(1-i*0.1);let tail=g;
+    if(ctx.createStereoPanner){const pn=ctx.createStereoPanner();pn.pan.value=pan;g.connect(pn);tail=pn;}
+    tail.connect(bus);s.connect(g);s.start(at,seg*WP_SEG,WP_SEG-0.02);s.onended=()=>{try{tail.disconnect();g.disconnect();}catch(e){}};
+    at+=WP_SEG/rate+2+Math.random()*4;}
+  wpN++;wpHint();return true;}
+function wpHint(){if(navigator.webdriver)return;try{const K="gwanak-amb-hint-v1",d=JSON.parse(localStorage.getItem(K)||"{}");if(d.wp)return;d.wp=1;localStorage.setItem(K,JSON.stringify(d));}catch(e){return;}
+  const L=(k,e)=>window.I18N&&I18N.L?I18N.L(k,e):k;
+  setTimeout(()=>{try{const g=window.__g;g&&g.toast&&g.toast(L("🪵 어디선가 따다다닥, 딱따구리가 나무를 두드린다. 관악산에 자주 보이는 오색딱따구리일지도","🪵 Rat-a-tat somewhere nearby: a woodpecker drumming on a tree. Maybe a great spotted woodpecker, a regular on Gwanaksan"));}catch(e){}},1800);}
 const ST={};
 function tick(now){requestAnimationFrame(tick);
   const A=window.__audio,g=window.__g;if(!A||!A.ctx||!A.bus||!g||!g.P||document.hidden)return;
@@ -99,13 +118,20 @@ function tick(now){requestAnimationFrame(tick);
   crowK=on&&!P.inside&&!WX.heavy&&dayK>0.5?clamp(clamp((hA-60)/120,0,1)+(winter?0.35:0),0,1):0;
   if(crowK>0.05){if(!CALL.crow.buf)loadOne("crow",A);callT-=0.5;
     if(callT<=0){crowCall(A,crowK*(P.riding?0.5:1));callT=(35+Math.random()*50)/Math.max(0.35,crowK);}}
+  // 딱따구리: 산 숲(해발 50m 위, 220m 위에서 가장 잦음) 낮 7~17시, 비 없고 바깥. 늦겨울~봄에 잦다(겨울은 2월 무렵 드러밍이 시작되는 것을 반쯤 반영)
+  const wpSe=se==="spring"?1:se==="winter"?0.55:se==="autumn"?0.4:0.35;
+  wpK=on&&!P.inside&&!WX.rain&&h>=7&&h<17?clamp((hA-50)/170,0,1)*wpSe:0;
+  if(wpK>0.05){if(!CALL.woodpecker.buf)loadOne("woodpecker",A);wpT-=0.5;
+    if(wpT<=0){if(!P.riding)wpPlay(A,wpK);wpT=(60+Math.random()*80)/Math.max(0.3,wpK);}}
 }
 function boot(){if(started)return;started=true;requestAnimationFrame(tick);}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
-window.__amb={state(){const o={};for(const id in L){const x=L[id];o[id]={want:+(ST[id]||0).toFixed(2),loaded:!!x.src,gain:x.g?+x.g.gain.value.toFixed(3):0,dead:!!x.dead};}return {ext,streamD:Math.round(streamD),jahaD:Math.round(jahaD),layers:o,crow:{k:+crowK.toFixed(2),next:Math.round(callT),calls:callN,loaded:!!CALL.crow.buf,flock:!!CALL.crows.buf}};},
+window.__amb={state(){const o={};for(const id in L){const x=L[id];o[id]={want:+(ST[id]||0).toFixed(2),loaded:!!x.src,gain:x.g?+x.g.gain.value.toFixed(3):0,dead:!!x.dead};}return {ext,streamD:Math.round(streamD),jahaD:Math.round(jahaD),layers:o,crow:{k:+crowK.toFixed(2),next:Math.round(callT),calls:callN,loaded:!!CALL.crow.buf,flock:!!CALL.crows.buf},woodpecker:{k:+wpK.toFixed(2),next:Math.round(wpT),calls:wpN,loaded:!!CALL.woodpecker.buf}};},
   // 디버그: __amb.caw() 한 번 울리기, __amb.caw("crows") 무리
   caw(kind){const A=window.__audio;if(!A||!A.ctx)return false;if(kind==="crows"&&!CALL.crows.buf){loadOne("crows",A);loadOne("crow",A);return false;}return crowCall(A,1,kind||"crow");},
-  files:["birds","cicada","crickets","rain","stream","wind"],calls:["crow","crows"],
+  // 디버그: __amb.peck() 딱따구리 한 번(파일을 아직 안 받았으면 받기 시작하고 false)
+  peck(){const A=window.__audio;if(!A||!A.ctx)return false;return wpPlay(A,1);},
+  files:["birds","cicada","crickets","rain","stream","wind"],calls:["crow","crows","woodpecker"],
   // audio.js 가 합성 새, 풀벌레, 바람을 녹음과 겹치지 않게 줄일 때 읽는 값(0~1, 실제로 깔려 있는 겹만)
   level(id){const x=L[id];return x&&x.src&&x.g?clamp(x.g.gain.value/x.v,0,1):0;}};
 })();

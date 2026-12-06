@@ -73,4 +73,5 @@ metadata:
 - 조건: 새는 낮(5.5~19시, 산비탈과 자하연, 버들골 근처 더 크게, 겨울엔 작게), 매미는 여름 9~18.5시, 풀벌레는 19.5~4.8시(가을 크게, 겨울 없음, 폭우 없음), 비는 gwanak:weather rain 이고 겨울이 아닐 때(겨울은 render.js 가 눈으로 그림), 물소리는 자하연, 버들골 가장자리와 캠퍼스 밖 산 계곡(OSM D.hiking.streams) 70m 안.
 - 처음 필요해질 때 겹마다 fetch+decodeAudioData, 받은 뒤엔 0 크기로 계속 돈다. 설정 체크 `S.ambRec`. 출처 표는 `audio/amb/SOURCES.md`, 설정 창 출처 목록은 ui.js `AMB_CRED`.
 - 2026-12-02 3회차: 여섯째 겹 바람(Thimras park_ambience_wind, CC0). 해발 120m 위부터 커져 420m 위에서 가장 셈, 겨울과 폭우엔 조금 더. `__amb.level(id)`(0~1, 실제 깔린 겹만)를 audio.js 가 읽어 합성 바람(최대 60% 줄임), 합성 새 지저귐(최대 70% 건너뜀), 합성 귀뚜라미(최대 85% 건너뜀)를 줄인다. ambience.js 는 defer 라 첫 날씨 알림을 놓칠 수 있어 알림을 받기 전엔 body.mind-rain 을 본다.
+- 2026-12-06 5회차: 한 번씩 나는 딱따구리 드러밍(`CALL.woodpecker`, 6.4초 ogg 27KB). 딱따구리 녹음 CC0를 못 찾아서, rubberduck '100 CC0 metal and wood sfx'의 나무 타격에서 '톡'을 잘라 초당 14~20번 연타 1.6초 드러밍 4개로 엮었다. 산 숲(해발 50m 위, 220m에서 최대) 낮 7~17시, 비와 건물 안 제외, 봄 1, 겨울 0.55, 가을 0.4, 여름 0.35. 한 번에 같은 자리에서 1~3번. 처음 들으면 한 번만 알림(`gwanak-amb-hint-v1`, 자동 테스트에선 안 띄움). 디버그 `__amb.peck()`. 까치는 쓸 만한 녹음이 xeno-canto(CC BY-NC-SA 등)뿐이라 보류.
 - 테스트 `tests/ambiencetest.js`(7단계, 약 2분). 디버그 `__amb.state()`.

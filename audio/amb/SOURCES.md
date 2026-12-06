@@ -22,7 +22,9 @@ RMS -30 dBFS 로 맞추기(최대 피크 -1 dB), `.ogg`(Opus 40 kbps 스테레�
 | crow | Crow caw | zeroisnotnull | https://opengameart.org/content/crow-caw | crow_caw.wav | 0.55초 한 번 울음, 200Hz 아래 자름, 끝 페이드, +11 dB와 리미터(피크 -5 dB), 모노 |
 | crows | Crows singing | IgnasD | https://opengameart.org/content/crows-singing | Crows.ogg | 9.3초 무리 소리, 180Hz 아래 자름, 처음 1.2초, 끝 2.1초 페이드, 라우드니스 -24 LUFS, 모노 |
 
-둘 다 합쳐 ogg 46KB. ambience.js 의 `CALL`이 처음 울 차례가 올 때 받는다.
+| woodpecker | 100 CC0 metal and wood sfx | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | wood_hammer_02.ogg, wood_hit_03.ogg, wood_hit_08.ogg | (2026-12-06 추가) 세 파일에서 첫 타격 50ms씩 잘라 700~6000Hz 대역, 11ms 감쇠. 초당 17.5, 19.5, 14.5, 18번 연타(끝으로 갈수록 12% 빨라짐), 짧은 숲 잔향을 섞어 1.6초 드러밍 4개를 이어 붙임(6.4초, ogg 27KB). 딱따구리 울음이 아니라 나무 두드림을 엮어 만든 소리 |
+
+까마귀 둘 합쳐 ogg 46KB. ambience.js 의 `CALL`이 처음 울 차례가 올 때 받는다.
 
 여섯 겹 합계 약 2.2MB(ogg 0.78MB). 첫 화면에서는 받지 않고, 그 소리가 필요해질 때 한 겹씩 받는다.
 겹을 더하거나 바꿀 때는 이 표, ambience.js 의 `L`, ui.js 의 `AMB_CRED` 를 함께 고친다.

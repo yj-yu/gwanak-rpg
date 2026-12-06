@@ -1,4 +1,4 @@
-// 녹음 환경음(ambience.js) 점검: 낮 산비탈(새), 여름 낮(매미), 밤(풀벌레), 비, 자하연 물가(물소리), 겨울 산꼭대기(바람, 까마귀)에서 겹이 받아지고 커지는지, 겨울 비(눈)에는 빗소리가 꺼지는지
+// 녹음 환경음(ambience.js) 점검: 낮 산비탈(새), 여름 낮(매미), 밤(풀벌레), 비, 자하연 물가(물소리), 겨울 산꼭대기(바람, 까마귀), 봄 산 숲(딱따구리)에서 겹이 받아지고 커지는지, 겨울 비(눈)에는 빗소리가 꺼지는지
 // 사용: flock /tmp/pw.lock node tests/run.js tests/ambiencetest.js /tmp/out
 const {chromium}=require('playwright');const URL=process.argv[2];
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
@@ -25,6 +25,13 @@ await step('겨울 산 높은 곳(바람, 합성 바람 줄이기용 level)',new
  const ok=c.k>0.5&&c.loaded&&c.flock&&c.a&&c.b&&c.calls>=2;if(!ok)fail++;console.log((ok?'OK   ':'FAIL ')+'까마귀 '+JSON.stringify(c));
  const g=await p.evaluate(()=>{__g.P.inside=__g.LIB;return new Promise(r=>setTimeout(()=>{r(__amb.state().crow.k);__g.P.inside=null;},1500));});
  if(g!==0)fail++;console.log((g===0?'OK   ':'FAIL ')+'건물 안에선 까마귀 없음 '+g);}
+{// 딱따구리(5회차): 봄 산 숲 낮이면 wpK가 크고, 파일을 받은 뒤 peck()으로 드러밍, 비 오면 0
+ const w=await p.evaluate(async()=>{const g=__g;g.t=Math.floor(g.t/1440)*1440+10*60;document.body.dataset.season='spring';dispatchEvent(new CustomEvent('gwanak:weather',{detail:{rain:false}}));
+   let best=null;for(let x=-2500;x<=2500;x+=100)for(let z=-2500;z<=2500;z+=100){const h=g.hAt(g.GATE[0]+x,g.GATE[1]+z);if(h>240&&h<330){best=[g.GATE[0]+x,g.GATE[1]+z,h];break;}}if(best){g.P.x=best[0];g.P.z=best[1];}
+   const wt=ms=>new Promise(r=>setTimeout(r,ms));for(let i=0;i<60&&!__amb.state().woodpecker.loaded;i++)await wt(500);
+   const a=__amb.peck();const st=__amb.state().woodpecker;dispatchEvent(new CustomEvent('gwanak:weather',{detail:{rain:true}}));await wt(1500);const kr=__amb.state().woodpecker.k;
+   dispatchEvent(new CustomEvent('gwanak:weather',{detail:{rain:false}}));return Object.assign(st,{a,kr,h:best&&best[2]});});
+ const ok=w.k>0.5&&w.loaded&&w.a&&w.calls>=1&&w.kr===0;if(!ok)fail++;console.log((ok?'OK   ':'FAIL ')+'딱따구리 '+JSON.stringify(w));}
 await step('설정에서 끄기',()=>{__audio.set('ambRec',false);},L=>Object.values(L).every(x=>x.gain<0.02));
 await p.evaluate(()=>__audio.set('ambRec',true));
 console.log(errs.length?'ERRORS '+errs.slice(0,6).join(' | '):'no errors');console.log(fail?'FAILED '+fail:'ALL OK');await b.close();})();
