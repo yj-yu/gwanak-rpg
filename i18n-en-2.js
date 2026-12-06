@@ -8423,6 +8423,7 @@ I18N.add({
 "녹음 음악":"Recorded music",
 "즉석 음악":"Generated music",
 "음악 출처":"Music credits",
+"녹음 환경음 (새, 매미, 풀벌레, 비, 물소리)":"Recorded ambience (birds, cicadas, crickets, rain, running water)",
 "녹음 음악은 무료로 공개된(CC0) 곡을 틀고, 즉석 음악은 브라우저에서 바로 작곡하고 합성합니다. 시간대와 장소(도서관, 버들골, 자하연, 단과대학), 비, 축제, 레이싱, 부수기에 따라 곡이 천천히 바뀌고, 공동 보스 근처에서는 전투 음악으로 넘어갑니다. 건물에 들어가면 바깥 소리가 먹먹해집니다.":"Recorded music plays free public domain (CC0) tracks; generated music is composed and synthesized live in your browser. The music changes gently with the time of day and place (library, Beodeulgol, Jahayeon, each college), rain, festivals, racing and wrecking mode, and switches to battle music near a co-op boss. Outdoor sounds are muffled when you enter a building.",
 });
 /* 밈 정기 업데이트 2026-11-30: memes.js 새 대사, 퀴즈, 유행어 과외, 사건과 loading.js 건의 문구 */

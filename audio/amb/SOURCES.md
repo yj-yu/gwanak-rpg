@@ -1,0 +1,18 @@
+# 녹음 환경음 출처 (audio/amb)
+
+ambience.js 가 쓰는 바깥 소리. 모두 OpenGameArt.org 에서 받았고, 각 페이지의 License(s) 칸에 **CC0** 하나만 적힌 것만 골랐다(CC-BY, OGA-BY, GPL 같이 표기 의무가 있는 것은 쓰지 않음).
+표기 의무는 없지만 설정 창(소리 > 음악 출처)에 제목과 만든 사람을 같이 보여 준다(ui.js `AMB_CRED`).
+
+받은 날: 2026-12-01. 손질(tools 없이 numpy 스크립트): 구간 자르기, 끝 2초 안팎을 처음과 같은 세기 교차 페이드로 이어 붙여 끊김 없는 반복(loop) 만들기,
+RMS -30 dBFS 로 맞추기(최대 피크 -1 dB), `.ogg`(Opus 40 kbps 스테레오)와 `.mp3`(64 kbps, 옛 Safari용) 두 가지로 인코딩, 메타데이터 지움.
+
+| 파일 | 제목 | 만든 사람 (페이지 표기) | 페이지 | 원본 파일 | 구간 |
+|---|---|---|---|---|---|
+| birds | AMB Morning Sounds (Perfect Loop) | Kresiek The Furry | https://opengameart.org/content/amb-morning-sounds-perfect-loop | amb_morning_0.ogg | 4~36초 → 30초 반복 |
+| rain | AMB Rain Loop 1 | Kresiek The Furry | https://opengameart.org/content/amb-rain-loop-1 | amb_rain_loop_1.ogg | 10~42초 → 30초 반복 |
+| crickets | Crickets Ambient Noise - loopable | Wolfgang_ | https://opengameart.org/content/crickets-ambient-noise-loopable | crickets-oneloop.mp3 | 0.3~22.6초 → 20.5초 반복 |
+| cicada | cicada sounds | syncopika | https://opengameart.org/content/cicada-sounds | 082526-cicadasounds2_0.ogg | 2~32.5초 → 28초 반복 |
+| stream | Park ambiences (river) | Thimras | https://opengameart.org/content/park-ambiences | park_ambience_river.wav | 60~92초 → 30초 반복 |
+
+다섯 겹 합계 약 1.8MB(ogg 0.65MB). 첫 화면에서는 받지 않고, 그 소리가 필요해질 때 한 겹씩 받는다.
+겹을 더하거나 바꿀 때는 이 표, ambience.js 의 `L`, ui.js 의 `AMB_CRED` 를 함께 고친다.

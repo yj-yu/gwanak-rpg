@@ -1,0 +1,78 @@
+/* 녹음 환경음 (ambience.js) ─ 정기 개선 2회차(2026-12-01)
+   audio.js 의 합성 바람, 새, 풀벌레 위에 실제로 녹음한 CC0 소리 다섯 겹을 깐다.
+   새(낮, 봄~가을), 매미(여름 낮), 풀벌레(밤, 봄~가을), 비(비 오는 날, 겨울엔 눈이라 끔), 물소리(자하연, 버들골 물가, 산 계곡 근처).
+   - 파일은 audio/amb/*.ogg(Opus) 와 .mp3(옛 Safari). 출처는 audio/amb/SOURCES.md.
+   - 처음 필요해질 때만 받아 디코드한다(지연 로드, 한 겹 약 120~240KB). 한 번 받은 뒤엔 소리 없이 계속 돌아 끊김이 없다.
+   - audio.js 의 환경음 버스(bus.amb)에 붙으므로 설정의 '환경음' 볼륨과 건물 안 먹먹함을 그대로 따른다.
+   - 끄기: 설정 > 소리 > '녹음 환경음' 체크 해제(__audio.S.ambRec=false) 또는 주소에 ?amb=0.
+   - 디버그: window.__amb.state() */
+(()=>{"use strict";
+if(/[?&]amb=0\b/.test(location.search))return;
+const DIR="audio/amb/";
+// v: 최대 크기(버스 앞), 파일은 모두 RMS -30 dBFS 로 맞춰 둠
+const L={
+  birds:{v:0.55},cicada:{v:0.42},crickets:{v:0.38},rain:{v:0.75},stream:{v:0.6}
+};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let ext=null,started=false,lastT=0,checkT=0,streamT=0,streamD=1e9,jahaD=1e9;
+const WX={rain:false,heavy:false};
+addEventListener("gwanak:weather",e=>{const d=e.detail||{};WX.rain=!!d.rain;WX.heavy=!!d.heavy;});
+function pickExt(){try{const a=document.createElement("audio");if(a.canPlayType('audio/ogg; codecs="opus"'))return ".ogg";}catch(e){}return ".mp3";}
+function season(g){const s=document.body&&document.body.dataset.season;if(s)return s;
+  try{const m=new Date(2026,2,2+g.dayIdx()).getMonth()+1;return m>=3&&m<=5?"spring":m<=8?"summer":m<=11?"autumn":"winter";}catch(e){return "spring";}}
+function load(id,A){const o=L[id];if(o.loading||o.src)return;o.loading=true;ext=ext||pickExt();
+  fetch(DIR+id+ext).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer();})
+    .then(b=>new Promise((ok,no)=>{const p=A.ctx.decodeAudioData(b,ok,no);if(p&&p.then)p.then(ok,no);}))
+    .then(buf=>{const ctx=A.ctx,bus=A.bus&&A.bus.amb;if(!bus)return;
+      const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;
+      const g=ctx.createGain();g.gain.value=0;let tail=g;
+      if(ctx.createStereoPanner){o.pan=ctx.createStereoPanner();g.connect(o.pan);tail=o.pan;}
+      tail.connect(bus);s.connect(g);
+      // 겹마다 다른 자리에서 시작해서 여러 겹이 같이 돌 때 반복이 덜 드러나게
+      s.start(0,Math.random()*buf.duration);o.src=s;o.g=g;o.loading=false;})
+    .catch(()=>{o.loading=false;o.failed=(o.failed||0)+1;if(o.failed>=3)o.dead=true;});}
+// 가까운 물: 자하연(연못 가장자리 근처), 산 계곡(OSM 물길 선분). 2초마다만 계산
+function nearWater(g,P){
+  let d=1e9;
+  try{for(const A of [g.JAHA,g.BUDLE]){if(!A||!A.p)continue;const isJ=A===g.JAHA;let cx=0,cz=0;for(const q of A.p){cx+=q[0];cz+=q[1];}cx/=A.p.length;cz/=A.p.length;
+      const dd=Math.hypot(P.x-cx,P.z-cz)-(isJ?25:60);if(dd<d)d=dd;}}catch(e){}
+  jahaD=d;
+  // 산 계곡만 센다(캠퍼스 안 물길은 복개, 콘크리트 수로가 많아 정문 앞 찻길에서 물소리가 나면 어색하다. mountain-streams.js 와 같은 경계)
+  const bd=g.D&&g.D.bounds,inCampus=(x,z)=>bd&&x>=bd[0]&&x<=bd[2]&&z>=bd[1]&&z<=bd[3];
+  try{const st=g.D&&g.D.hiking&&g.D.hiking.streams;if(st&&!inCampus(P.x,P.z))for(const s of st){const p=s.p;if(!p)continue;
+      for(let i=1;i<p.length;i++){const ax=p[i-1][0],az=p[i-1][1],bx=p[i][0],bz=p[i][1];
+        if(Math.abs(P.x-ax)>200&&Math.abs(P.x-bx)>200)continue;if(inCampus(ax,az))continue;if(Math.abs(P.z-az)>200&&Math.abs(P.z-bz)>200)continue;
+        const vx=bx-ax,vz=bz-az,l2=vx*vx+vz*vz||1;const t=clamp(((P.x-ax)*vx+(P.z-az)*vz)/l2,0,1);
+        const dd=Math.hypot(P.x-ax-vx*t,P.z-az-vz*t);if(dd<d)d=dd;}}}catch(e){}
+  return d;}
+const ST={};
+function tick(now){requestAnimationFrame(tick);
+  const A=window.__audio,g=window.__g;if(!A||!A.ctx||!A.bus||!g||!g.P||document.hidden)return;
+  const dt=Math.min(0.2,(now-lastT)/1000||0);lastT=now;checkT-=dt;if(checkT>0)return;checkT=0.5;// 0.5초마다면 충분(크기는 setTargetAtTime 으로 부드럽게)
+  const ctx=A.ctx,t=ctx.currentTime,P=g.P,on=A.S.ambRec!==false&&ctx.state==="running";
+  const h=((g.t||0)%1440)/60,se=season(g),winter=se==="winter";
+  const hA=g.hAt?g.hAt(P.x,P.z):0;
+  streamT-=0.5;if(streamT<=0){streamT=2;streamD=nearWater(g,P);}
+  const dayK=h>=5.5&&h<19?clamp(Math.min((h-5.5)/1,(19-h)/1),0,1):0;// 새벽과 저녁 1시간에 걸쳐 들고 남
+  const nightK=(h>=19.5||h<4.8)?clamp(Math.min(h>=19.5?(h-19.5)/0.8:1,h<4.8?(4.8-h)/0.6:1),0,1):0;
+  const wet=WX.rain&&!winter;
+  const green=clamp(0.45+(hA>60?0.35:0)+(jahaD<120?0.3:0),0,1);// 산비탈, 연못, 버들골 근처는 새가 많다
+  const want={
+    birds:on&&!winter&&!WX.rain?dayK*green*(se==="summer"?0.7:1):(on&&winter&&!WX.rain?dayK*0.25*green:0),
+    cicada:on&&se==="summer"&&!WX.rain&&h>=9&&h<18.5?clamp(Math.min((h-9)/1.5,(18.5-h)/1),0,1)*(hA>40||jahaD<150?1:0.6):0,
+    crickets:on&&!winter&&!WX.heavy?nightK*(se==="autumn"?1:se==="summer"?0.85:0.5):0,
+    rain:on&&wet?(WX.heavy?1:0.6):0,
+    stream:on?clamp(1-streamD/70,0,1)*(WX.rain?1:0.8):0,
+  };
+  // 물소리가 클 때 새 소리 살짝 줄이기(두 녹음이 겹치면 탁하다)
+  want.birds*=1-0.4*want.stream;
+  for(const id in L){const o=L[id],w=want[id]||0;ST[id]=w;
+    if(w>0.01&&!o.src&&!o.dead)load(id,A);
+    if(o.g){const v=w*o.v*(P.riding&&id!=="rain"?0.5:1);o.g.gain.setTargetAtTime(v,t,id==="rain"?1.2:2.5);
+      if(o.pan)o.pan.pan.setTargetAtTime(id==="stream"?0:Math.sin(now/9000+id.length)*0.25,t,2);}}
+}
+function boot(){if(started)return;started=true;requestAnimationFrame(tick);}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
+window.__amb={state(){const o={};for(const id in L){const x=L[id];o[id]={want:+(ST[id]||0).toFixed(2),loaded:!!x.src,gain:x.g?+x.g.gain.value.toFixed(3):0,dead:!!x.dead};}return {ext,streamD:Math.round(streamD),jahaD:Math.round(jahaD),layers:o};},
+  files:["birds","cicada","crickets","rain","stream"]};
+})();

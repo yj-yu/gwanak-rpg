@@ -67,3 +67,9 @@ metadata:
 - 설정 '음악 종류' S.engine: rec(기본) / gen(즉석 음악). 음악 기본 볼륨 0.27(저장값 있으면 그대로).
 - sw.js는 audio/bgm/ 을 pass(미리 받기, 워커 캐시 없음. 오디오 Range 요청 때문). 점검 tests/bgmrectest.js.
 - 겹침 방지: 녹음 모드에선 즉석 음악 재생기와 레코드 잡음을 끈다. 덱은 둘뿐이라 크로스페이드 중에도 최대 2개, 끝나면 1개. 자기 음악을 트는 모듈은 __audio.duck(id,on,{level,ms})로 배경 음악을 줄인다(busker.js 연주, 다른 사람 연주 듣기, ensemble.js 합주). 저장 볼륨은 안 바꾼다. tests/bgmrectest.js가 재생 요소 수와 덕킹을 본다.
+
+## 녹음 환경음 (2026-12-01, 정기 개선 2회차)
+- `ambience.js`(?amb=0): OpenGameArt CC0 녹음 5겹(새, 매미, 풀벌레, 비, 물소리)을 audio.js 환경음 버스(`__audio.bus.amb`, 이번에 노출)에 붙인다. 볼륨 '환경음'과 건물 안 먹먹함을 그대로 따른다.
+- 조건: 새는 낮(5.5~19시, 산비탈과 자하연, 버들골 근처 더 크게, 겨울엔 작게), 매미는 여름 9~18.5시, 풀벌레는 19.5~4.8시(가을 크게, 겨울 없음, 폭우 없음), 비는 gwanak:weather rain 이고 겨울이 아닐 때(겨울은 render.js 가 눈으로 그림), 물소리는 자하연, 버들골 가장자리와 캠퍼스 밖 산 계곡(OSM D.hiking.streams) 70m 안.
+- 처음 필요해질 때 겹마다 fetch+decodeAudioData, 받은 뒤엔 0 크기로 계속 돈다. 설정 체크 `S.ambRec`. 출처 표는 `audio/amb/SOURCES.md`, 설정 창 출처 목록은 ui.js `AMB_CRED`.
+- 테스트 `tests/ambiencetest.js`(5단계, 약 1분). 디버그 `__amb.state()`.

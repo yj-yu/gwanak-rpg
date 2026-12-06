@@ -225,6 +225,9 @@ function setup(g){
     try{if(k==="boss"&&/⚡/.test(txt)&&document.caretRangeFromPoint){const r=document.caretRangeFromPoint(e.clientX,e.clientY);if(r&&ev.contains(r.startContainer)){const pre=document.createRange();pre.setStart(ev,0);pre.setEnd(r.startContainer,r.startOffset);if(pre.toString().includes("|"))k="meet";}}}catch(_){}
     showEvent(k);});
 
+  // 녹음 환경음 출처(audio/amb/SOURCES.md 와 같이 고친다)
+  const AMB_CRED=[["AMB Morning Sounds","Kresiek The Furry","https://opengameart.org/content/amb-morning-sounds-perfect-loop"],["AMB Rain Loop 1","Kresiek The Furry","https://opengameart.org/content/amb-rain-loop-1"],
+    ["Crickets Ambient Noise","Wolfgang_","https://opengameart.org/content/crickets-ambient-noise-loopable"],["cicada sounds","syncopika","https://opengameart.org/content/cicada-sounds"],["Park ambiences (river)","Thimras","https://opengameart.org/content/park-ambiences"]];
   /* ── 설정 ── */
   let setOpen=false,setEl=null;
   function buildSettings(){setEl=document.createElement("div");setEl.id="ui-set";setEl.className="ui-ov";setEl.hidden=true;setEl.setAttribute("role","dialog");setEl.setAttribute("aria-label","설정");
@@ -234,6 +237,7 @@ function setup(g){
         <div class="ui-row"><span>지금 음악</span><b id="ui-musNow">-</b><span style="flex:1"></span><button type="button" id="ui-musNext">다음 곡</button></div>
         <div class="ui-row"><span>음악 종류</span><span class="ui-seg" id="ui-eng-seg" role="group" aria-label="음악 종류"><button type="button" data-v="rec">녹음 음악</button><button type="button" data-v="gen">즉석 음악</button></span></div>
         <label class="ui-chk"><input type="checkbox" id="ui-college"> 단과대학마다 다른 음악 (건물 안과 그 근처)</label>
+        <label class="ui-chk"><input type="checkbox" id="ui-ambRec"> 녹음 환경음 (새, 매미, 풀벌레, 비, 물소리)</label>
         <label class="ui-chk"><input type="checkbox" id="ui-chatSnd"> 채팅, 함께하기 알림음 (공동 보스 음악 포함)</label>
         <div class="btns" style="margin-top:6px"><button type="button" id="ui-muteAll"></button><button type="button" id="ui-test">소리 들어 보기</button></div>
         <p class="note">녹음 음악은 무료로 공개된(CC0) 곡을 틀고, 즉석 음악은 브라우저에서 바로 작곡하고 합성합니다. 시간대와 장소(도서관, 버들골, 자하연, 단과대학), 비, 축제, 레이싱, 부수기에 따라 곡이 천천히 바뀌고, 공동 보스 근처에서는 전투 음악으로 넘어갑니다. 건물에 들어가면 바깥 소리가 먹먹해집니다.</p>
@@ -254,7 +258,8 @@ function setup(g){
     const eseg=$("ui-eng-seg"),syncE=()=>{const A=window.__audio,v=A&&A.S.engine==="gen"?"gen":"rec";eseg.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));};syncE();
     eseg.querySelectorAll("button").forEach(b=>b.onclick=()=>{const A=window.__audio;if(!A)return;A.unlock();A.set("engine",b.dataset.v);syncE();});
     {const A=window.__audio,ul=$("ui-bgmCred"),esc=x=>String(x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-      if(A&&A.tracks)ul.innerHTML=A.tracks.map(t=>`<li><a href="${esc(t.u)}" target="_blank" rel="noopener">${esc(t.t)}</a>, ${esc(t.a)} (CC0)</li>`).join("");else $("ui-bgmCredBox").hidden=true;}
+      if(A&&A.tracks)ul.innerHTML=A.tracks.map(t=>`<li><a href="${esc(t.u)}" target="_blank" rel="noopener">${esc(t.t)}</a>, ${esc(t.a)} (CC0)</li>`).join("");if(A&&A.tracks)ul.insertAdjacentHTML("beforeend",AMB_CRED.map(t=>`<li>${esc(window.I18N?I18N.L("환경음","Ambience"):"환경음")}: <a href="${esc(t[2])}" target="_blank" rel="noopener">${esc(t[0])}</a>, ${esc(t[1])} (CC0)</li>`).join(""));else $("ui-bgmCredBox").hidden=true;}
+    {const ar=$("ui-ambRec");if(ar){ar.checked=!(window.__audio&&__audio.S.ambRec===false);ar.onchange=()=>{const A=window.__audio;if(A){A.unlock();A.set("ambRec",ar.checked);}};}}
     const cg=$("ui-college");cg.checked=!(window.__audio&&__audio.S.college===false);cg.onchange=()=>{const A=window.__audio;if(A){A.unlock();A.set("college",cg.checked);}};
     const cs=$("ui-chatSnd");cs.checked=!(window.__audio&&__audio.S.chatSnd===false);cs.onchange=()=>{const A=window.__audio;if(A){A.unlock();A.set("chatSnd",cs.checked);if(cs.checked)A.play("chat");}};
     const LY=window.__uiLayout,seg=$("ui-fs-seg"),syncA=()=>{const st=(LY&&LY.state)||{};seg.querySelectorAll("button").forEach(b=>b.classList.toggle("on",+b.dataset.v===(st.fs||0)));$("ui-calm").checked=!!st.calm;};syncA();

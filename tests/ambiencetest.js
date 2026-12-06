@@ -1,0 +1,21 @@
+// 녹음 환경음(ambience.js) 점검: 낮 산비탈(새), 여름 낮(매미), 밤(풀벌레), 비, 자하연 물가(물소리)에서 겹이 받아지고 커지는지, 겨울 비(눈)에는 빗소리가 꺼지는지
+// 사용: flock /tmp/pw.lock node tests/run.js tests/ambiencetest.js /tmp/out
+const {chromium}=require('playwright');const URL=process.argv[2];
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
+const p=await b.newPage({viewport:{width:900,height:600}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.goto(URL+'?server=off',{waitUntil:'commit'});await p.waitForFunction(()=>window.__g&&window.__audio&&window.__amb,null,{timeout:180000});await p.waitForTimeout(3000);
+await p.evaluate(()=>{const c=document.getElementById('card');if(c)c.hidden=true;try{document.activeElement.blur();}catch(e){}__audio.unlock();__g.setSpeed&&__g.setSpeed(0);});
+let fail=0;
+const step=async(name,fn,check,wait)=>{await p.evaluate(fn);await p.waitForTimeout(wait||9000);const st=await p.evaluate(()=>__amb.state());const ok=check(st.layers);if(!ok)fail++;
+  console.log((ok?'OK   ':'FAIL ')+name+' '+JSON.stringify(st));};
+const at=h=>`const g=__g;g.t=Math.floor(g.t/1440)*1440+${h}*60;g.P.inside=null;`;
+await step('여름 낮 자하연',new Function(at(13)+`document.body.dataset.season='summer';dispatchEvent(new CustomEvent('gwanak:weather',{detail:{rain:false}}));const c=g.JAHA.p.reduce((a,q)=>[a[0]+q[0]/g.JAHA.p.length,a[1]+q[1]/g.JAHA.p.length],[0,0]);g.P.x=c[0]+20;g.P.z=c[1];`),
+  L=>L.birds.loaded&&L.cicada.loaded&&L.stream.loaded&&L.cicada.gain>0.05&&L.stream.gain>0.05&&L.rain.gain<0.01,25000);
+await step('가을 밤 정문',new Function(at(22)+`document.body.dataset.season='autumn';g.P.x=g.GATE[0];g.P.z=g.GATE[1];`),
+  L=>L.crickets.loaded&&L.crickets.gain>0.05&&L.birds.gain<0.05&&L.cicada.gain<0.02&&L.stream.gain<0.05,15000);
+await step('봄 비',new Function(at(12)+`document.body.dataset.season='spring';dispatchEvent(new CustomEvent('gwanak:weather',{detail:{rain:true,heavy:true}}));`),
+  L=>L.rain.loaded&&L.rain.gain>0.2&&L.birds.gain<0.05);
+await step('겨울 비(눈)',new Function(at(12)+`document.body.dataset.season='winter';`),L=>L.rain.gain<0.05);
+await step('설정에서 끄기',()=>{__audio.set('ambRec',false);},L=>Object.values(L).every(x=>x.gain<0.02));
+await p.evaluate(()=>__audio.set('ambRec',true));
+console.log(errs.length?'ERRORS '+errs.slice(0,6).join(' | '):'no errors');console.log(fail?'FAILED '+fail:'ALL OK');await b.close();})();
