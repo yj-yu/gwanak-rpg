@@ -9469,3 +9469,16 @@ I18N.add({
 });
 /* ui-refine.js 더보기 갈래 이름 (2026-12-07) */
 I18N.add({"나":"Me","놀거리":"Play","이동, 시점":"Getting around","함께, 설정":"Together, settings","기타":"Other","밥집, 매점":"Food spots"});
+I18N.add({
+  "현장 도장 {#}개":"{#} field stamps",
+  "시작 메뉴":"Start menu",
+  "관악 셔틀로 돌아온 뒤 저장을 불러와 주세요.":"Take the shuttle back to Gwanak before loading a save.",
+  "관악 몬스터 겨루기 {#}승":"Gwanak monster battles: {#} wins",
+  "탐험 동아리의 가상 몬스터 관찰 일지예요. 캠퍼스를 돌아다니며 몬스터 겨루기에서 {#}번 이겨 주세요.":"The exploration club's field journal of imaginary monsters. Roam the campus and win {#} monster battles.",
+  "진행 중인 배식을 먼저 마쳐 주세요":"Finish the meal service you're running first",
+  "지도교수님 연구비 서류도 같이 냈다. 멘탈 +10":"Turned in your advisor's grant paperwork too. Mental +10",
+  "{s}지도교수님 연구비 서류도 같이 냈다. 멘탈 +10":"{s}Turned in your advisor's grant paperwork too. Mental +10",
+  "사진 파일을 만들지 못했어요":"Couldn't create the photo file",
+  "🧭 다음 명소: {s}":"🧭 Next landmark: {s}",
+  "연건 체험은 현재 혼자 하기에서만 이용할 수 있어요.":"The Yeongeon trip is only available in solo play for now."
+});
