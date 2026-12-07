@@ -1,4 +1,4 @@
-// 녹음 환경음(ambience.js) 점검: 낮 산비탈(새), 여름 낮(매미), 밤(풀벌레), 비, 자하연 물가(물소리), 겨울 산꼭대기(바람, 까마귀), 봄 산 숲(딱따구리)에서 겹이 받아지고 커지는지, 겨울 비(눈)에는 빗소리가 꺼지는지
+// 녹음 환경음(ambience.js) 점검: 낮 산비탈(새), 여름 낮(매미), 밤(풀벌레), 비, 자하연 물가(물소리), 겨울 산꼭대기(바람, 까마귀), 봄 산 숲(딱따구리), 겨울 낮 정문(까치)에서 겹이 받아지고 커지는지, 겨울 비(눈)에는 빗소리가 꺼지는지
 // 사용: flock /tmp/pw.lock node tests/run.js tests/ambiencetest.js /tmp/out
 const {chromium}=require('playwright');const URL=process.argv[2];
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
@@ -32,6 +32,13 @@ await step('겨울 산 높은 곳(바람, 합성 바람 줄이기용 level)',new
    await wt(2500);const k0=__amb.state().woodpecker.k;const a=__amb.peck();const st=Object.assign(__amb.state().woodpecker,{k:k0});dispatchEvent(new CustomEvent('gwanak:weather',{detail:{rain:true}}));await wt(1500);const kr=__amb.state().woodpecker.k;
    dispatchEvent(new CustomEvent('gwanak:weather',{detail:{rain:false}}));return Object.assign(st,{a,kr,h:best&&best[2]});});
  const ok=w.k>0.5&&w.loaded&&w.a&&w.calls>=1&&w.kr===0;if(!ok)fail++;console.log((ok?'OK   ':'FAIL ')+'딱따구리 '+JSON.stringify(w));}
+{// 까치(6회차): 겨울 낮 정문 앞이면 mpK가 크고, 파일을 받은 뒤 kkak()으로 수다와 경계음, 산꼭대기와 밤엔 0
+ const m=await p.evaluate(async()=>{const g=__g;g.t=Math.floor(g.t/1440)*1440+11*60;g.P.inside=null;document.body.dataset.season='winter';dispatchEvent(new CustomEvent('gwanak:weather',{detail:{rain:false}}));
+   g.P.x=g.GATE[0];g.P.z=g.GATE[1];const wt=ms=>new Promise(r=>setTimeout(r,ms));for(let i=0;i<60&&!__amb.state().magpie.loaded;i++)await wt(500);
+   await wt(1500);const k0=__amb.state().magpie.k,h0=g.hAt(g.P.x,g.P.z);const a=__amb.kkak(),b=__amb.kkak('alarm');const st=Object.assign(__amb.state().magpie,{k:k0,a,b,h0});
+   if(window.__peak){g.P.x=__peak[0];g.P.z=__peak[1];}await wt(1500);st.kPeak=__amb.state().magpie.k;
+   g.P.x=g.GATE[0];g.P.z=g.GATE[1];g.t=Math.floor(g.t/1440)*1440+21*60;await wt(1500);st.kNight=__amb.state().magpie.k;return st;});
+ const ok=m.k>0.5&&m.loaded&&m.a&&m.b&&m.calls>=2&&m.kPeak===0&&m.kNight===0;if(!ok)fail++;console.log((ok?'OK   ':'FAIL ')+'까치 '+JSON.stringify(m));}
 await step('설정에서 끄기',()=>{__audio.set('ambRec',false);},L=>Object.values(L).every(x=>x.gain<0.02));
 await p.evaluate(()=>__audio.set('ambRec',true));
 console.log(errs.length?'ERRORS '+errs.slice(0,6).join(' | '):'no errors');console.log(fail?'FAILED '+fail:'ALL OK');await b.close();})();
