@@ -9482,3 +9482,41 @@ I18N.add({
   "🧭 다음 명소: {s}":"🧭 Next landmark: {s}",
   "연건 체험은 현재 혼자 하기에서만 이용할 수 있어요.":"The Yeongeon trip is only available in solo play for now."
 });
+
+/* 3D 캐릭터 꾸미기 확장(avatar-catalog.js, campus-avatar.js) */
+I18N.add({
+  "C컬 단발":"C-curl bob","✨ 코디":"✨ Outfit","가르마 펌":"Parted perm","가방 / 등 장식 ({s}종)":"Bags and back items ({s})",
+  "강아지 눈":"Puppy eyes","검정 마스크":"Black mask","겨울 롱패딩":"Winter long puffer","고양이 입":"Cat mouth",
+  "과잠 배지":"Varsity jacket badge","그라데이션":"Gradient","그레이 후드집업":"Gray zip hoodie","기본 얼굴형":"Base face shape",
+  "기타 케이스":"Guitar case","긴 웨이브":"Long waves","까만 눈동자":"Black irises","낮은 똥머리":"Low bun",
+  "넘긴 머리":"Swept back","네이비 코트":"Navy coat","놀란 눈":"Surprised eyes","눈썹":"Eyebrows",
+  "단과대 과잠 원클릭":"One-click college varsity jacket","댄디 컷":"Dandy cut","덥수룩 머리":"Shaggy mop","데님 원단":"Denim",
+  "데님 재킷":"Denim jacket","도서관 가디건":"Library cardigan","도트":"Polka dots","둥근 눈썹":"Rounded brows",
+  "또렷한 눈":"Clear eyes","럭비 줄무늬":"Rugby stripes","레더 라이더":"Leather rider","레더 재킷":"Leather jacket",
+  "레드 목도리":"Red scarf","로우 포니테일":"Low ponytail","맨 볼":"Plain cheeks","머리 묶음 (장식)":"Hair ties (decor)",
+  "머리 위 선글라스":"Sunglasses on head","메롱":"Tongue out","모자 / 머리장식 ({s}종)":"Hats and headwear ({s})","목도리 / 넥타이 ({s}종)":"Scarves and ties ({s})",
+  "무지":"Plain","미대 감성":"Art school vibe","미소":"Smile","반묶음":"Half-up",
+  "반짝 눈":"Sparkly eyes","백팩":"Backpack","베이지 트렌치":"Beige trench","보송 곱슬":"Fluffy curls",
+  "보잉 선글라스":"Aviator sunglasses","볼 / 주근깨":"Cheeks and freckles","볼터치":"Blush","봄 피크닉":"Spring picnic",
+  "블랙 롱패딩":"Black long puffer","빈 슬롯 {s}":"Empty slot {s}","뾰로통":"Pouty","삐죽 머리":"Spiky hair",
+  "상의 색":"Top color","상체":"Upper body","샤기 레이어드":"Shaggy layers","서기":"Standing",
+  "서울대 과잠 (남)":"SNU varsity jacket (M)","서울대 과잠 (여)":"SNU varsity jacket (F)","서울대 과잠":"SNU varsity jacket","서울대 기본":"SNU basic",
+  "성별 / 체형 타입":"Body type","속눈썹":"Lashes","손 소품 ({s}종)":"Handheld items ({s})","쉼표 머리":"Comma hair",
+  "스트라이프":"Stripes","스트릿 데님":"Street denim","실험실 대학원생":"Lab grad student","아가일 니트":"Argyle knit",
+  "아우터 ({s}종)":"Outerwear ({s})","아프로 펌":"Afro perm","안 묶음":"Loose","안 입기":"None",
+  "안경 / 마스크 ({s}종)":"Glasses and masks ({s})","양갈래 땋기":"Twin braids","양갈래":"Pigtails","양쪽 똥머리":"Space buns",
+  "옆 가르마":"Side part","옆 단발":"Side bob","오 입":"O mouth","올라간 눈썹":"Raised brows",
+  "올리브 야상":"Olive field jacket","올림머리 번":"Top bun","옷 무늬 ({s}종)":"Clothing patterns ({s})","와인 가디건":"Wine cardigan",
+  "울프 컷":"Wolf cut","웃는 눈":"Smiling eyes","원래 눈":"Default eyes","원래 눈썹":"Default brows",
+  "윙크":"Wink","일자 눈썹":"Straight brows","일자 입":"Flat mouth","일자눈":"Flat eyes",
+  "입 없음":"No mouth","점 눈":"Dot eyes","졸린 눈":"Sleepy eyes","졸업식":"Graduation day",
+  "중단발 레이어드":"Layered mid-length","짙은 눈썹":"Thick brows","짧은 곱슬":"Short curls","처진 눈썹":"Droopy brows",
+  "천사 링":"Halo","체격":"Build","체형 비율":"Body proportions","초록 눈동자":"Green irises",
+  "추천 코디 프리셋":"Suggested outfit presets","카멜 코트":"Camel coat","카모플라주":"Camouflage","캠퍼스 프린트":"Campus print",
+  "캠퍼스 플리스":"Campus fleece","컬러블록":"Color block","크루 컷":"Crew cut","크림 목도리":"Cream scarf",
+  "크림 플리스":"Cream fleece","큰 리본":"Big ribbon","투블럭":"Two-block cut","트윈테일":"Twin tails",
+  "파란 눈동자":"Blue irises","포마드 올백":"Pomade slick-back","피부 톤":"Skin tone","핑크 숏패딩":"Pink short puffer",
+  "하운드투스":"Houndstooth","하의 색":"Bottom color","하이 포니테일":"High ponytail","학생증 랜야드":"Student ID lanyard",
+  "헤어 스타일 ({s}종)":"Hairstyles ({s})","화이트 패딩":"White puffer","활짝 웃음":"Big grin","히메 컷":"Hime cut",
+  "히피 웨이브 단발":"Hippie wave bob"
+});
