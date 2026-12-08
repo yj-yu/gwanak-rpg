@@ -93,6 +93,12 @@ const {chromium}=require("playwright");
       return p?.approach&&mark&&Math.hypot(mark.x-p.approach[0],mark.z-p.approach[1])<.15&&
         __g.scene.getObjectByName("quest-navigation-trail")?.count>3;
     });
+    await page.waitForFunction(()=>{
+      const pin=document.querySelector("#qn-pin"),tracker=document.querySelector("#qn-tracker"),
+        marker=__g.scene.getObjectByName("quest-navigation-marker");
+      return pin?.hidden&&tracker?.classList.contains("qn-driving")&&getComputedStyle(tracker).display==="none"&&
+        marker?.visible&&!marker.userData.beam.visible&&!marker.userData.gem.visible;
+    },null,{timeout:10000});
     const drive=await inspect(),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
     console.log("Driving route",JSON.stringify({...drive,misses:drive.misses.slice(0,6),off:drive.off.slice(0,5)}));
     assert.ok(drive.samples>60&&drive.misses.length===0,"Route left rendered asphalt "+JSON.stringify(drive.misses.slice(0,12)));
@@ -119,6 +125,10 @@ const {chromium}=require("playwright");
       return !Vehicles.driving()&&QuestNav.path()?.mode==="walk"&&it&&mark&&Math.hypot(mark.x-it.x,mark.z-it.z)<1;
     },null,{timeout:10000});
     await page.waitForFunction(()=>!VehicleEntry.pulling(__g.P.obj));
+    await page.waitForFunction(()=>{
+      const marker=__g.scene.getObjectByName("quest-navigation-marker"),tracker=document.querySelector("#qn-tracker");
+      return marker?.visible&&marker.userData.gem.visible&&!tracker?.classList.contains("qn-driving");
+    },null,{timeout:10000});
     const foot=await inspect();
     assert.ok(foot.approach===null&&dist(foot.endpoint,drive.goal)<1&&dist(foot.pin,foot.building)<1&&foot.pinVisible,
       "Exiting should restore the same destination's walking route and marker "+JSON.stringify(foot));
