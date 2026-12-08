@@ -46,12 +46,12 @@ function init(){
   const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=4;comp.connect(ctx.destination);
   out=ctx.createGain();out.connect(comp);
   muffle=ctx.createBiquadFilter();muffle.type="lowpass";muffle.frequency.value=18000;muffle.connect(out);// 건물 안에 들어가면 바깥 소리가 먹먹해진다
-  for(const k of ["music","sfx","amb"]){bus[k]=ctx.createGain();bus[k].connect(k==="amb"?muffle:out);}// 음악은 배경 음악이라 건물 안에서도 먹먹하게 만들지 않는다(살짝만 어둡게)
+  for(const k of ["music","sfx","amb"]){bus[k]=ctx.createGain();bus[k].connect(k==="amb"?muffle:out);}bus.ambIn=ctx.createGain();bus.ambIn.connect(out);/* 안쪽 환경음(정기 개선 7회차): 지금 들어가 있는 건물 안의 소리(학생식당 웅성거림)라 먹먹해지지 않고, 크기는 환경음 설정을 따른다 */// 음악은 배경 음악이라 건물 안에서도 먹먹하게 만들지 않는다(살짝만 어둡게)
   // 2초 분량 흰 소음과 분홍 소음
   const n=ctx.sampleRate*2;noiseBuf=ctx.createBuffer(1,n,ctx.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<n;i++)d[i]=R()*2-1;
   applyVol();startAmbient();recInit();requestAnimationFrame(tick);
 }
-function applyVol(){if(!ctx)return;const t=ctx.currentTime;out.gain.setTargetAtTime(S.mute?0:S.master,t,0.05);for(const k in bus)bus[k].gain.setTargetAtTime(k==="music"?S[k]*duckF:S[k],t,k==="music"?0.35:0.05);}
+function applyVol(){if(!ctx)return;const t=ctx.currentTime;out.gain.setTargetAtTime(S.mute?0:S.master,t,0.05);for(const k in bus)bus[k].gain.setTargetAtTime(k==="music"?S[k]*duckF:k==="ambIn"?S.amb:S[k],t,k==="music"?0.35:0.05);}
 /* 배경 음악 줄이기(덕킹): 버스킹, 합주처럼 자기 음악을 트는 모듈이 duck(id,true)로 줄이고 끝나면 duck(id,false). 저장된 볼륨은 건드리지 않는다.
    o.level(기본 0.2), o.ms를 주면 그 시간 뒤 저절로 풀린다(다른 사람 연주 듣기처럼 끝 신호를 못 받을 수 있는 것) */
 const DUCK=new Map();let duckF=1;

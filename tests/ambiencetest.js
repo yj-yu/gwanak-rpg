@@ -39,6 +39,14 @@ await step('겨울 산 높은 곳(바람, 합성 바람 줄이기용 level)',new
    if(window.__peak){g.P.x=__peak[0];g.P.z=__peak[1];}await wt(1500);st.kPeak=__amb.state().magpie.k;
    g.P.x=g.GATE[0];g.P.z=g.GATE[1];g.t=Math.floor(g.t/1440)*1440+21*60;await wt(1500);st.kNight=__amb.state().magpie.k;return st;});
  const ok=m.k>0.5&&m.loaded&&m.a&&m.b&&m.calls>=2&&m.kPeak===0&&m.kNight===0;if(!ok)fail++;console.log((ok?'OK   ':'FAIL ')+'까치 '+JSON.stringify(m));}
+{// 학생식당(7회차): 식당 건물 안 점심이면 cafeteria 겹이 크고(안쪽 버스 ambIn), 한밤엔 문 닫아 0, 도서관 안에선 0
+ const c=await p.evaluate(async()=>{const g=__g,wt=ms=>new Promise(r=>setTimeout(r,ms));const B=(g.BYDONG&&g.BYDONG['109'])||(g.FOODS||[])[0];
+   g.t=Math.floor(g.t/1440)*1440+12*60;dispatchEvent(new CustomEvent('gwanak:weather',{detail:{rain:false}}));g.P.inside=B;
+   for(let i=0;i<60&&!__amb.state().layers.cafeteria.loaded;i++)await wt(500);await wt(4000);const noon=__amb.state().layers.cafeteria;
+   g.t=Math.floor(g.t/1440)*1440+23*60;await wt(4000);const night=__amb.state().layers.cafeteria;
+   g.t=Math.floor(g.t/1440)*1440+12*60;g.P.inside=g.LIB;await wt(4000);const lib=__amb.state().layers.cafeteria;g.P.inside=null;
+   return {b:B&&B.name,bus:!!(__audio.bus&&__audio.bus.ambIn),noon,night,lib};});
+ const ok=c.bus&&c.noon.loaded&&c.noon.want>0.9&&c.noon.gain>0.15&&c.night.gain<0.02&&c.lib.want===0;if(!ok)fail++;console.log((ok?'OK   ':'FAIL ')+'학생식당 '+JSON.stringify(c));}
 await step('설정에서 끄기',()=>{__audio.set('ambRec',false);},L=>Object.values(L).every(x=>x.gain<0.02));
 await p.evaluate(()=>__audio.set('ambRec',true));
 console.log(errs.length?'ERRORS '+errs.slice(0,6).join(' | '):'no errors');console.log(fail?'FAILED '+fail:'ALL OK');await b.close();})();

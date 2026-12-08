@@ -1,6 +1,7 @@
 /* 녹음 환경음 (ambience.js) ─ 정기 개선 2회차(2026-12-01)
    audio.js 의 합성 바람, 새, 풀벌레 위에 실제로 녹음한 CC0 소리 다섯 겹을 깐다.
    새(낮, 봄~가을), 매미(여름 낮), 풀벌레(밤, 봄~가을), 비(비 오는 날, 겨울엔 눈이라 끔), 물소리(자하연, 버들골 물가, 산 계곡 근처), 바람(산 높은 곳, 3회차).
+   건물 안 겹: 학생식당 웅성거림과 식판 소리(식당 건물 안, 끼니때 가장 큼, 7회차).
    한 번씩 나는 소리: 까마귀(산비탈 낮, 겨울엔 캠퍼스에서도, 4회차), 딱따구리 드러밍(산 숲 낮, 늦겨울~봄에 잦음, 5회차), 까치(캠퍼스 낮, 겨울 둥지 철에 잦음, 6회차).
    - 파일은 audio/amb/*.ogg(Opus) 와 .mp3(옛 Safari). 출처는 audio/amb/SOURCES.md.
    - 처음 필요해질 때만 받아 디코드한다(지연 로드, 한 겹 약 120~240KB). 한 번 받은 뒤엔 소리 없이 계속 돌아 끊김이 없다.
@@ -12,7 +13,8 @@ if(/[?&]amb=0\b/.test(location.search))return;
 const DIR="audio/amb/";
 // v: 최대 크기(버스 앞), 파일은 모두 RMS -30 dBFS 로 맞춰 둠
 const L={
-  birds:{v:0.55},cicada:{v:0.42},crickets:{v:0.38},rain:{v:0.75},stream:{v:0.6},wind:{v:0.5}
+  birds:{v:0.55},cicada:{v:0.42},crickets:{v:0.38},rain:{v:0.75},stream:{v:0.6},wind:{v:0.5},
+  cafeteria:{v:0.5,bus:"ambIn"}// 7회차: 건물 안 소리라 바깥 먹먹함(bus.amb) 대신 안쪽 버스(bus.ambIn)에 붙는다
 };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let ext=null,started=false,lastT=0,checkT=0,streamT=0,streamD=1e9,jahaD=1e9;
@@ -26,7 +28,7 @@ function season(g){const s=document.body&&document.body.dataset.season;if(s)retu
 function load(id,A){const o=L[id];if(o.loading||o.src)return;o.loading=true;ext=ext||pickExt();
   fetch(DIR+id+ext).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer();})
     .then(b=>new Promise((ok,no)=>{const p=A.ctx.decodeAudioData(b,ok,no);if(p&&p.then)p.then(ok,no);}))
-    .then(buf=>{const ctx=A.ctx,bus=A.bus&&A.bus.amb;if(!bus)return;
+    .then(buf=>{const ctx=A.ctx,bus=A.bus&&(A.bus[o.bus||"amb"]||A.bus.amb);if(!bus)return;
       const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;
       const g=ctx.createGain();g.gain.value=0;let tail=g;
       if(ctx.createStereoPanner){o.pan=ctx.createStereoPanner();g.connect(o.pan);tail=o.pan;}
@@ -110,6 +112,19 @@ function mpPlay(A,k,force){const o=CALL.magpie;if(!o.buf){loadOne("magpie",A);re
 function mpHint(){if(navigator.webdriver)return;try{const K="gwanak-amb-hint-v1",d=JSON.parse(localStorage.getItem(K)||"{}");if(d.mp)return;d.mp=1;localStorage.setItem(K,JSON.stringify(d));}catch(e){return;}
   const L=(k,e)=>window.I18N&&I18N.L?I18N.L(k,e):k;
   setTimeout(()=>{try{const g=window.__g;g&&g.toast&&g.toast(L("🐦 깍깍깍, 까치다. 서울시를 상징하는 새로, 겨울부터 이른 봄까지는 높은 나무에 둥지를 짓느라 바쁘다. 까치가 울면 반가운 손님이 온다던데","🐦 Kkak kkak kkak: a magpie, Seoul's symbol bird. From winter to early spring they're busy building nests in tall trees. They say a magpie's call means a welcome guest is coming"));}catch(e){}},1500);}
+/* 학생식당(7회차, 2026-12-08): 식당 건물 안에 들어가면 웅성거림과 숟가락, 식판 소리. Freesound maatre "College_Cafeteria"(CC0) 24초 반복.
+   식당은 campus.json 의 k:"food"(자하연식당, 제3·제4식당, 공대간이식당, 교수회관 등)와 식당이 있는 학생회관(63), 동원관(113), 관악사(901).
+   뜨란채(127, 숙소)는 뺀다. 카페(Caffè Pascucci)는 조용한 편이라 0.45배. 끼니때(점심 11:30~13:30, 저녁 17:30~19) 가장 크고 아침은 반쯤, 그 밖에는 한산, 밤 20:30~7시엔 문 닫음. */
+const CAF_D={"63":1,"113":1,"901":1},CAF_NO={"127":1};
+function cafK(b,h){if(!b)return 0;const d=String(b.dong||"");if(CAF_NO[d])return 0;if(b.k!=="food"&&!CAF_D[d])return 0;
+  const cafe=/카페|caff|coffee|커피/i.test(b.name||"")?0.45:1;
+  if(h<7||h>=20.5)return 0;
+  const bump=(a,b2,lo,hi)=>h>=a-0.5&&h<b2+0.5?(h<a?lo+(hi-lo)*(h-a+0.5)/0.5:h>=b2?hi-(hi-lo)*(h-b2)/0.5:hi):0;
+  return cafe*clamp(Math.max(0.22,bump(11.5,13.5,0.22,1),bump(17.5,19,0.22,0.85),bump(8,9,0.22,0.45))*(h>=20?(20.5-h)/0.5:1),0,1);}
+let cafHinted=false;
+function cafHint(){if(cafHinted||navigator.webdriver)return;cafHinted=true;try{const K="gwanak-amb-hint-v1",d=JSON.parse(localStorage.getItem(K)||"{}");if(d.caf)return;d.caf=1;localStorage.setItem(K,JSON.stringify(d));}catch(e){return;}
+  const L=(k,e)=>window.I18N&&I18N.L?I18N.L(k,e):k;
+  setTimeout(()=>{try{const g=window.__g;g&&g.toast&&g.toast(L("🍽️ 달그락, 웅성웅성. 끼니때 식당은 늘 이렇다. 정오 종이 울리기 전 11시 반쯤 오면 줄이 훨씬 짧다","🍽️ Clatter and chatter: a cafeteria at mealtime. Come around 11:30, before the noon rush, and the line is much shorter"));}catch(e){}},2500);}
 const ST={};
 function tick(now){requestAnimationFrame(tick);
   const A=window.__audio,g=window.__g;if(!A||!A.ctx||!A.bus||!g||!g.P||document.hidden)return;
@@ -129,14 +144,17 @@ function tick(now){requestAnimationFrame(tick);
     rain:on&&wet?(WX.heavy?1:0.6):0,
     stream:on?clamp(1-streamD/70,0,1)*(WX.rain?1:0.8):0,
     // 바람(3회차): 산으로 오를수록(해발 120m 위부터, 420m 위에서 가장 셈), 겨울과 폭우엔 조금 더. 캠퍼스 평지에선 합성 바람만
+    // 학생식당(7회차): 식당 건물 안에서만. 비 오는 날은 바깥 대신 식당에 모여 조금 더 붐빈다
+    cafeteria:on&&P.inside?clamp(cafK(P.inside,h)*(WX.rain?1.15:1),0,1):0,
     wind:on?clamp(clamp((hA-120)/300,0,1)*(winter?1:0.8)+(WX.heavy&&!winter?0.25:0)+(winter&&hA>60?0.1:0),0,1):0,
   };
+  if(want.cafeteria>0.3)cafHint();
   // 물소리가 클 때 새 소리 살짝 줄이기(두 녹음이 겹치면 탁하다)
   want.birds*=1-0.4*want.stream;
   for(const id in L){const o=L[id],w=want[id]||0;ST[id]=w;
     if(w>0.01&&!o.src&&!o.dead)load(id,A);
-    if(o.g){const v=w*o.v*(P.riding&&id!=="rain"?0.5:1);o.g.gain.setTargetAtTime(v,t,id==="rain"?1.2:2.5);
-      if(o.pan)o.pan.pan.setTargetAtTime(id==="stream"?0:Math.sin(now/9000+id.length)*0.25,t,2);}}
+    if(o.g){const v=w*o.v*(P.riding&&id!=="rain"?0.5:1);o.g.gain.setTargetAtTime(v,t,id==="rain"?1.2:id==="cafeteria"?0.6:2.5);
+      if(o.pan)o.pan.pan.setTargetAtTime(id==="stream"||id==="cafeteria"?0:Math.sin(now/9000+id.length)*0.25,t,2);}}
   // 까마귀: 낮, 바깥, 큰비 아닐 때. 산으로 오를수록(해발 60m 위부터) 자주
   crowK=on&&!P.inside&&!WX.heavy&&dayK>0.5?clamp(clamp((hA-60)/120,0,1)+(winter?0.35:0),0,1):0;
   if(crowK>0.05){if(!CALL.crow.buf)loadOne("crow",A);callT-=0.5;
@@ -161,7 +179,7 @@ window.__amb={state(){const o={};for(const id in L){const x=L[id];o[id]={want:+(
   peck(){const A=window.__audio;if(!A||!A.ctx)return false;return wpPlay(A,1);},
   // 디버그: __amb.kkak() 까치 한 번, __amb.kkak("alarm") 경계음
   kkak(kind){const A=window.__audio;if(!A||!A.ctx)return false;return mpPlay(A,1,kind||"chat");},
-  files:["birds","cicada","crickets","rain","stream","wind"],calls:["crow","crows","woodpecker","magpie"],
+  files:["birds","cicada","crickets","rain","stream","wind","cafeteria"],calls:["crow","crows","woodpecker","magpie"],
   // audio.js 가 합성 새, 풀벌레, 바람을 녹음과 겹치지 않게 줄일 때 읽는 값(0~1, 실제로 깔려 있는 겹만)
   level(id){const x=L[id];return x&&x.src&&x.g?clamp(x.g.gain.value/x.v,0,1):0;}};
 })();

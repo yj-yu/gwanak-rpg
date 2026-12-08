@@ -26,6 +26,12 @@ RMS -30 dBFS 로 맞추기(최대 피크 -1 dB), `.ogg`(Opus 40 kbps 스테레�
 
 | magpie | magpie.WAV / A screeching Magpie in the top of a birch.wav | inchadney / straget | https://freesound.org/people/inchadney/sounds/130151/ , https://freesound.org/people/straget/sounds/402971/ | 두 곡 모두 Freesound 라이선스 칸 Creative Commons 0. 공개 미리듣기(hq mp3)에서 자름 | (2026-12-07 추가) inchadney 곡에서 수다 6개(0~0.95, 4.1~4.95, 7.15~8.85, 11.25~12.45, 15.35~16.4, 17.25~18.75초), straget 곡에서 경계음 3개(0.85, 8.25, 37.15초부터 0.8초). 900Hz 아래, 11kHz 위 자름, 칸마다 피크 -4 dB, 1.8초 칸 9개로 이어 붙임(16.2초, ogg 45KB, 모노) |
 
+건물 안 겹(2026-12-08 추가, 먹먹해지지 않는 안쪽 버스 `bus.ambIn`):
+
+| 파일 | 제목 | 만든 사람 (페이지 표기) | 페이지 | 원본 파일 | 손질 |
+|---|---|---|---|---|---|
+| cafeteria | College_Cafeteria | maatre | https://freesound.org/people/maatre/sounds/735432/ | Freesound 라이선스 칸 Creative Commons 0. 공개 미리듣기(hq mp3, 130초)에서 자름 | 62~88초(튀는 소리가 가장 적은 구간), 110Hz 아래, 6.5kHz 위 자름, 끝 2초를 처음에 겹쳐 이음매 없는 24초 반복, RMS 약 -32 dB, 모노(ogg Opus 40k 107KB, mp3 48k 145KB) |
+
 까마귀 둘 합쳐 ogg 46KB. ambience.js 의 `CALL`이 처음 울 차례가 올 때 받는다.
 
 여섯 겹 합계 약 2.2MB(ogg 0.78MB). 첫 화면에서는 받지 않고, 그 소리가 필요해질 때 한 겹씩 받는다.
