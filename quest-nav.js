@@ -491,10 +491,9 @@ function rowMeta(it){const left=pathLeft(it);const sp=walkPerMinute();const min=
   }
   if(arrivedAt(it))return `도착!${it.b&&it.inside&&G.P.inside!==it.b?", E로 들어가기":""}`+extra;
   return `${it===current()&&path&&path.id===it.id?"":"약 "}${distTxt(left)}, ${S.run?"뛰어서":"걸어서"} ${min}분`+extra;}
-function renderTracker(force){if(!T||!G)return;
-  const inVehicle=driving();T.classList.toggle("qn-driving",inVehicle);
-  if(inVehicle)return;
-  const goals=refresh();const cur=current();
+function renderTracker(force){if(!T||!G)return;const goals=refresh();const cur=current();
+  // 차에 타면 목표 패널을 숨긴다(CSS .qn-driving). 목록 갱신과 그리기는 그대로 돌려 내릴 때 바로 맞는 내용이 보이게 한다
+  const inVehicle=driving();if(T.classList.contains("qn-driving")!==inVehicle)T.classList.toggle("qn-driving",inVehicle);
   const rec=recommend();const others=rec.filter(r=>!cur||r.item.id!==cur.id).slice(0,cur?2:3);
   const key=(driving()?"drive:":"walk:")+(cur?cur.id+"|"+cur.title:"-")+"#"+others.map(r=>r.item.id+r.item.title+r.why).join("|")+"#"+(auto?auto.id+auto.leg:"")+"#"+goals.length+(canTp()?"T":"")+(S.manualOff?"|off":"");
   if(force||key!==rowsKey){const body=T.querySelector(".qbody");
@@ -531,7 +530,7 @@ function freeRect(){const now=performance.now();if(frC&&now-frT<500)return frC;f
   if(r-l<200){l=0;r=W;}if(b-t<120){t=0;b=H;}frC=[l,t,r,b];return frC;}
 function drawPin(){
   // Vehicle navigation uses road arrows and the minimap; screen-space labels obscure the car.
-  if(driving()){pin.hidden=true;return;}
+  if(driving()){if(!pin.hidden)pin.hidden=true;return;}
   const it=displayTarget(current());const P=G.P;
   if(!it||it.noArrive||!S.edge||(G.SM&&G.SM.on)||(it.b&&P.inside===it.b)||!$("card").hidden&&P.inside){if(!pin.hidden)pin.hidden=true;return;}
   const cam=G.camera;tmpV.set(it.x,it.top+3.2,it.z).project(cam);const W=innerWidth,H=innerHeight;
@@ -687,7 +686,7 @@ function loop(now){requestAnimationFrame(loop);if(!G||document.hidden)return;
     if(path?.mode==="drive"&&it?.id===wps[0]?.id&&wps.length>1&&path.left<8)onArrive(it,false);
     draw3D(now);
     if(now-lastUI>180){lastUI=now;renderTracker(false);layout();drawMini();hookBigMap();hookMapInput();hookMove();decorateMenu();
-      autoEl.hidden=driving()||!auto||!$("card").hidden;if(auto){const a=autoEl.querySelector(".at");const c=current();const v=auto.leg==="wait"?"셔틀 기다리는 중":auto.leg==="bus"?"셔틀 타는 중":`${S.run?"자동 이동(뛰기)":"자동 이동"}, ${c?c.title:""}, ${c?distTxt(pathLeft(c)):""}`;if(a.textContent!==v)a.textContent=v;}}
+      {const ah=driving()||!auto||!$("card").hidden;if(autoEl.hidden!==ah)autoEl.hidden=ah;}if(auto){const a=autoEl.querySelector(".at");const c=current();const v=auto.leg==="wait"?"셔틀 기다리는 중":auto.leg==="bus"?"셔틀 타는 중":`${S.run?"자동 이동(뛰기)":"자동 이동"}, ${c?c.title:""}, ${c?distTxt(pathLeft(c)):""}`;if(a.textContent!==v)a.textContent=v;}}
     drawPin();}catch(e){if(!loop.__w){loop.__w=1;console.warn("QuestNav loop",e);}}}
 function onKey(e){if(!G)return;const t=e.target;if(t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;const k=e.key.toLowerCase();
   if(G.SM&&G.SM.on)return;if((window.GameMenu&&GameMenu.isOpen)||document.getElementById("gm-pause")||document.getElementById("gm-title"))return;
