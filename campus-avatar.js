@@ -568,9 +568,18 @@
   let lastPx=P.x,lastPz=P.z,pSpeed=0,wavePending=0;
 
   function hideClassicModel(m){if(m&&m.visible){m.visible=false;A()?.forget?.(m);}}
+  // NPC, 등산객, 고정 NPC의 옛 인형은 visible이 아니라 그리기 레이어에서 뺀다. 주인 모듈이 매 프레임 visible을 다시 켜서(등산객의 낮밤 표시 등)
+  // 옛 인형이 새 캐릭터와 겹쳐 반짝였고, 인형이 곧 host인 고정 NPC는 우리가 끈 visible 때문에 새 캐릭터가 입혀졌다 벗겨졌다 했다
+  const GONE=31;
+  function banish(m){
+   if(!m||m.userData._avGone)return;
+   m.userData._avGone=true;A()?.forget?.(m);
+   const go=o=>{if(o.name==="etaverse-avatar")return;if(o.isMesh||o.isLine||o.isPoints||o.isSprite)o.layers.set(GONE);for(const c of o.children)go(c);};
+   go(m);
+  }
   function hidePlaceholderMeshes(obj){
    if(!obj)return;
-   for(const c of obj.children)if(c.isMesh&&(c.geometry?.type==="CylinderGeometry"||c.geometry?.type==="SphereGeometry")&&c.position.y>0.3&&c.position.y<1.6)c.visible=false;
+   for(const c of obj.children)if(c.isMesh&&(c.geometry?.type==="CylinderGeometry"||c.geometry?.type==="SphereGeometry")&&c.position.y>0.3&&c.position.y<1.6){c.visible=false;c.layers.set(GONE);}
   }
 
   function syncPlayerHost(){
@@ -656,7 +665,7 @@
    const visit=(o,depth)=>{
     if(!o||o.name==="etaverse-avatar"||known.has(o))return;
     if(o.userData?.rig&&!o.userData.contactPose){
-     hideClassicModel(o);
+     banish(o);
      const host=o.parent&&o.parent!==G.scene&&!known.has(o.parent)?o.parent:o;
      extraHumans.add(host);return;
     }
@@ -701,7 +710,7 @@
    if(G.npcs)for(const n of G.npcs){
     if(!n||!n.obj||!n.obj.parent)continue;
     const m=n.obj.userData.model;
-    if(m&&m.userData?.rig)hideClassicModel(m);
+    if(m&&m.userData?.rig)banish(m);
     hidePlaceholderMeshes(n.obj);
     if(!n.obj.visible)continue;
     n.obj.getWorldPosition(scratch);
@@ -710,7 +719,7 @@
    // 3) 등산객
    if(A()?.hikers)A().hikers.forEach((hk,idx)=>{
     if(!hk||!hk.o||!hk.o.parent||hk.contactActive)return;
-    hideClassicModel(hk.o);
+    banish(hk.o);
     hk.o.getWorldPosition(scratch);
     out.push({kind:"hiker",key:hk.o,host:null,model:hk.o,obj:hk,idx,d:scratch.distanceTo(cp)});
    });
@@ -719,8 +728,8 @@
     if(!host.parent){extraHumans.delete(host);continue;}
     if(host===P.obj||!shown(host))continue;
     hidePlaceholderMeshes(host);
-    if(host.userData?.rig)hideClassicModel(host);
-    for(const ch of host.children)if(ch.userData?.rig)hideClassicModel(ch);
+    if(host.userData?.rig)banish(host);
+    for(const ch of host.children)if(ch.userData?.rig)banish(ch);
     host.getWorldPosition(scratch);
     out.push({kind:"extra",key:host,host,model:host.userData?.model||null,obj:host,d:scratch.distanceTo(cp)});
    }
@@ -764,13 +773,13 @@
      attachTo.add(inst.wrapper);
      if(attachTo===c.host)fit(inst,AVATAR_HEIGHT/Math.max(.001,c.host.scale.y||1),look);
      else{fit(inst,AVATAR_HEIGHT,look);inst.wrapper.position.copy(c.host.position);inst.wrapper.position.y-=inst.minY*inst.wrapper.scale.y;inst.wrapper.rotation.y=c.host.rotation.y;}
-     hideClassicModel(c.model);hidePlaceholderMeshes(c.host);
+     banish(c.model);hidePlaceholderMeshes(c.host);
      setAvatarShadows(inst,false);
     }else if(c.kind==="hiker"){
      G.scene.add(inst.wrapper);fit(inst,AVATAR_HEIGHT,look);
      inst.wrapper.position.set(c.obj.o.position.x,c.obj.o.position.y-inst.minY*inst.wrapper.scale.y,c.obj.o.position.z);
      inst.wrapper.rotation.y=c.obj.o.rotation.y;
-     hideClassicModel(c.model);
+     banish(c.model);
      setAvatarShadows(inst,false);
     }
     dressed.set(c.key,rec);
@@ -786,7 +795,14 @@
    // 4단계 거리별 애니메이션 틱 간격(CPU 스키닝 절감): <25m 60Hz, 25~55m 30Hz, 55~85m 15Hz, 85m+ 10Hz
    const stride=dist<25?1:dist<55?2:dist<85?4:6;
    r.accDt+=dt;
-   if(stride>1&&(frameIdx%stride)!==0)return;
+   const skip=stride>1&&(frameIdx%stride)!==0;
+   // 위치와 방향은 매 프레임 맞춘다. 예전엔 애니메이션 틱에 묶여 25m 밖 등산객과 고정 NPC가 초당 10~30번만 움직여 덜덜 끊겨 보였다
+   if(skip){
+    if(r.kind==="hiker"){const o=r.obj.o;if(r.inst.wrapper.visible){r.inst.wrapper.position.set(o.position.x,o.position.y-r.inst.minY*r.inst.wrapper.scale.y,o.position.z);r.inst.wrapper.rotation.y=o.rotation.y;}}
+    else if(r.kind==="extra"&&r.inst.wrapper.parent!==r.host){r.inst.wrapper.position.copy(r.host.position);r.inst.wrapper.position.y-=r.inst.minY*r.inst.wrapper.scale.y;r.inst.wrapper.rotation.y=r.host.rotation.y;}
+    else if(r.kind==="peer")r.inst.wrapper.rotation.y=r.obj.yaw||0;
+    return;
+   }
    const stepDt=r.accDt;r.accDt=0;
 
    if(r.kind==="peer"){
@@ -802,10 +818,10 @@
     scratch.copy(r.obj.o.position);
     r.inst.wrapper.position.set(scratch.x,scratch.y-r.inst.minY*r.inst.wrapper.scale.y,scratch.z);
     r.inst.wrapper.rotation.y=r.obj.o.rotation.y;
-    hideClassicModel(r.model);
+    banish(r.model);
    }else{
     r.host.getWorldPosition(scratch);
-    hideClassicModel(r.model);hidePlaceholderMeshes(r.host);
+    banish(r.model);hidePlaceholderMeshes(r.host);
     if(r.kind==="extra"&&r.inst.wrapper.parent!==r.host){
      r.inst.wrapper.position.copy(r.host.position);
      r.inst.wrapper.position.y-=r.inst.minY*r.inst.wrapper.scale.y;
@@ -858,7 +874,7 @@
     play(player,clip,rate);tick(player,dt);
    }
    lastPx=P.x;lastPz=P.z;
-   if((sweepT-=dt)<=0){sweepT=2.0;sweepOldHumans();}
+   if((sweepT-=dt)<=0){sweepT=0.5;sweepOldHumans();}
    if((choose-=dt)<=0){
     choose=.25;
     const pick=candidates();wanted=new Set(pick.map(c=>c.key));
