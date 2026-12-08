@@ -57,4 +57,49 @@ b.collapsed=true;move(300,true);state([flatA,flatB],[],'collapsed B');
 check(lod.stats.residentDetails===0,'distant/collapsed detail released');
 b.collapsed=false;move(0);move(150);drain();state([flatA,flatB],[],'abandoned queue');
 move(0);drain();state([flatB],detail('QA-A'),'rebuild A');
+
+// Interrupt a partially built multi-bay facade, then check disposal and re-entry.
+{
+  const s=new THREE.Scene(),owner=make('QA-partial',0),a2={indices:[]};
+  const l2=window.FacadeInstances.create((tile,u,v)=>[u,v],true);
+  l2.define(0,{left:.7,right:2.9,bottom:.8,top:3,depth:.24,glassTile:1,
+    frameColor:'#888888',revealColor:'#999999'});
+  l2.begin(owner,a2);
+  const flats=[0,1,2,0,2,3,4,5,6,4,6,7],fixed=[8,9,10];
+  for(let i=0;i<2;i++){
+    l2.record(owner,a2,0,[i*3.6,0],[(i+1)*3.6,0],[0,1],0,3.8);
+    a2.indices.push(...flats.slice(i*6,i*6+6));
+  }
+  a2.indices.push(...fixed);
+  const g2=new THREE.BufferGeometry();g2.setIndex(a2.indices);g2.addGroup(0,15,0);
+  const mesh=new THREE.Mesh(g2,mat);s.add(mesh);l2.bind(mesh,[owner],s);
+  const camera={camera:{position:{x:0,z:0}}};
+  const move2=x=>{camera.camera.position.x=x;l2.update(camera,false);};
+  const visible=()=>Array.from(g2.index.array.slice(0,g2.groups[0].count));
+  const details=()=>s.children.filter(o=>o.name.startsWith('facade-'));
+  const disposed=[],dispose=THREE.BufferGeometry.prototype.dispose;
+  THREE.BufferGeometry.prototype.dispose=function(){disposed.push(this);return dispose.call(this);};
+  try{
+    move2(0);const partial=jobs.shift();
+    check(partial(-Infinity)===false,'multi-bay build yields after first bay');
+    eq(visible(),fixed.concat(flats),'partial build keeps both atlas bays');
+    check(details().length===0&&l2.stats.residentDetails===0,'unpublished detail not visible or resident');
+    move2(300);
+    check(disposed.length===1&&disposed[0]!==g2,'far move disposes unpublished detail only');
+    check(partial(Infinity)===true,'abandoned partial job retires');
+    eq(visible(),fixed.concat(flats),'abandon leaves full atlas intact');
+    move2(0);drain();
+    eq(visible(),fixed,'completed detail removes both flat bays');
+    check(details().length===2&&l2.stats.builtDetails===1&&l2.stats.residentDetails===1,'exactly one complete detail published');
+    const glazing=s.getObjectByName('facade-glazing-QA-partial');
+    check(glazing.geometry!==disposed[0]&&glazing.geometry.attributes.uv1.count===glazing.geometry.attributes.position.count,'fresh detail has complete night UVs');
+    const xs=glazing.geometry.attributes.position.array;
+    check(xs.some((v,i)=>i%3===0&&v>3.6),'second bay geometry exists after restart');
+    move2(300);
+    check(disposed.includes(glazing.geometry)&&l2.stats.residentDetails===0,'completed detail released');
+    eq(visible(),fixed.concat(flats),'final far state has only atlas faces');
+    check(details().length===0&&!disposed.includes(g2),'original shell preserved');
+  }finally{THREE.BufferGeometry.prototype.dispose=dispose;}
+}
+
 console.log('PASS: '+checks+' facade LOD geometry checks');
