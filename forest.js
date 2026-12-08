@@ -19,7 +19,9 @@ const MOBILE=window.__isMobile??(/Android|iPhone|iPad|iPod|Mobile/i.test(navigat
 const GFXOFF=/^(0|off)$/.test(QS.get("gfx")||"");
 // 품질별: 근경 고리 반경, 격자 간격, 지붕 들어 올림 높이, 세포 잡음 쓰기
 // band: 근경 고리에서 진짜 나무를 채우는 길가 띠 폭(m, 0 = 고리 안 씀). 낮음은 셰이더와 작은 고리를 쓴다.
-const TIER={low:{ring:55,cell:5.6,fill:0.90,band:12,lift:6.5,q:0},mid:{ring:90,cell:4.6,fill:0.95,band:9,lift:7.5,q:1},high:{ring:130,cell:4.0,fill:1,band:10,lift:8.5,q:1}};
+// 정점 들어 올림(lift)은 거친 ground 칸과 잘게 나눈 roads-terrain/국소 지형 타일 경계에 T-접합 갈라짐(산 사면 틈)을
+// 만들므로 0으로 둔다. 프래그먼트 셰이더의 수관 텍스처, 가짜 노멀, 화강암, 계절 색은 그대로 유지한다.
+const TIER={low:{ring:55,cell:5.6,fill:0.90,band:12,lift:0,q:0},mid:{ring:90,cell:4.6,fill:0.95,band:9,lift:0,q:1},high:{ring:130,cell:4.0,fill:1,band:10,lift:0,q:1}};
 const tierNow=()=>{const t=window.GFX&&GFX.tier;return TIER[t]?t:(MOBILE?"low":"mid");};
 const ST={thin:null,ring:[0,0],fills:0,ringMs:0,canopy:false,ridge:false,season:"",maskBytes:0,errors:0};
 function season(){const s=document.body&&document.body.dataset.season;if(s)return s;try{if(window.ASSETS&&ASSETS.season&&ASSETS.season.cur)return ASSETS.season.cur;}catch(e){}return "spring";}
@@ -355,7 +357,7 @@ function applyCarve(){const tx=CAN.tex;if(!tx||!CARVE.length||!M.ok)return;const
 function canopyPatch(G){const R=G.renderer;let gm=null;G.scene.traverse(o=>{if(gm||!o.isMesh||!o.geometry||!o.geometry.parameters)return;const p=o.geometry.parameters;if(o.geometry.type==="PlaneGeometry"&&p.width>800&&p.height>800&&o.material&&o.material.map)gm=o;});
   if(!gm)return false;CAN.mesh=gm;const mat=gm.material;if(!CAN.tex){CAN.tex=canopyTex(R);applyCarve();}
   const W2=CAN.tex.image.width,H2=CAN.tex.image.height;
-  if(!CAN.U)CAN.U=Object.assign({gwFM:{value:CAN.tex},gwFCm:{value:CAN.campTex},gwFB:{value:new T.Vector4(M.X0,M.Z0,1/(W2*M.CS*2),1/(H2*M.CS*2))},gwFCam:{value:new T.Vector4(0,0,100,200)},gwFL:{value:new T.Vector4(7,0,0,0)},
+  if(!CAN.U)CAN.U=Object.assign({gwFM:{value:CAN.tex},gwFCm:{value:CAN.campTex},gwFB:{value:new T.Vector4(M.X0,M.Z0,1/(W2*M.CS*2),1/(H2*M.CS*2))},gwFCam:{value:new T.Vector4(0,0,100,200)},gwFL:{value:new T.Vector4(0,0,0,0)},
     gwCa:{value:new T.Color()},gwCb:{value:new T.Color()},gwCc:{value:new T.Color()},gwCp:{value:new T.Color()},gwFS:{value:new T.Vector4()}},TEXU);
   const prev=mat.onBeforeCompile,prevKey=mat.customProgramCacheKey;
   const fn=function(sh,r){if(prev&&prev!==T.Material.prototype.onBeforeCompile)prev.call(this,sh,r);Object.assign(sh.uniforms,CAN.U);
