@@ -233,12 +233,16 @@ document.addEventListener("click",e=>{
   const sh=t.querySelector(WIN_SEL);closeWin(sh||t);
 });
 // Esc 키로 최상위 열린 창 닫기
+// 키를 누른 순간 이미 열려 있던 창만 닫는다. 같은 Esc로 menus.js가 방금 띄운 일시정지 창을 여기서 바로 닫아 버려 Esc 일시정지가 안 되던 것(BUG-015)
+function openWins(){return [...document.querySelectorAll(WIN_SEL)].filter(el=>{
+    if(el.hidden)return false;const ov=el.closest(OV_SEL);if(ov&&(ov.hidden||ov.id==="gm-title"||ov.id==="loading"))return false;
+    const cs=getComputedStyle(el);return cs.display!=="none"&&cs.visibility!=="hidden"&&el.getBoundingClientRect().width>0;});}
+let escOpen=[];
+addEventListener("keydown",e=>{if(e.key==="Escape")escOpen=openWins();},true);
 addEventListener("keydown",e=>{
   if(e.key!=="Escape"||document.body.classList.contains("pn-edit"))return;
   const t=e.target;if(t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName)&&t.value)return;
-  const open=[...document.querySelectorAll(WIN_SEL)].filter(el=>{
-    if(el.hidden)return false;const ov=el.closest(OV_SEL);if(ov&&(ov.hidden||ov.id==="gm-title"||ov.id==="loading"))return false;
-    const cs=getComputedStyle(el);return cs.display!=="none"&&cs.visibility!=="hidden"&&el.getBoundingClientRect().width>0;});
+  const open=openWins().filter(el=>escOpen.includes(el));escOpen=[];
   if(!open.length)return;
   const top=open[open.length-1];
   if(closeWin(top)){e.stopImmediatePropagation();e.preventDefault();}
