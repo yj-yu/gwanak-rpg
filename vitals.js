@@ -217,7 +217,7 @@ function faint(src,why){if(faintSt||!G)return;const P=G.P;Z.hp=0;Z.faints++;fain
   // 진행 중인 것 정리: 겨루기는 진 것으로, 탈것은 그 자리에 주차, 킥보드 반납
   try{for(const m of (window.Wild&&Wild.mons)||[])if(m.st==="fight"||m.st==="idle"){Wild.S.lose++;Wild.finish(m,"lose");}}catch(_){}
   setTimeout(()=>{try{if(window.Vehicles&&Vehicles.riding())Vehicles.dismount(true);}catch(_){}},0);
-  try{if(window.Move&&Move.scooterState&&Move.scooterState().riding)Move.scooter(false);}catch(_){}
+  try{if(window.Move&&Move.scooterState&&Move.scooterState().riding)Move.scooter(false,true);}catch(_){}
   try{if(window.Move&&Move.autorun)Move.autorun(false);}catch(_){}
   try{if(window.__net&&__net.me&&__net.me()&&__net.status()==="online")__net.emote("😵");}catch(_){}
   snd("bad");const ov=faintEl();ov.querySelector("b").textContent=pk(FAINT_LINES);ov.querySelector("small").textContent=why?`(${why})`:"";ov.hidden=false;void ov.offsetWidth;ov.classList.add("on");

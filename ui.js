@@ -22,9 +22,11 @@ let D=null;
 const wait=setInterval(()=>{if(window.__g&&window.__g.P&&$("hud")){clearInterval(wait);D=window.__g.D||null;if(!D)fetch("campus.json").then(r=>r.json()).then(j=>{D=j;}).catch(()=>{});setup(window.__g);}},200);
 
 const KCOL={lecture:"#d7c39b",lab:"#c3b19b",food:"#e7ae73",library:"#aeb8cc",admin:"#cdc6b4",dorm:"#a9c7b0",art:"#deadbf",club:"#bdd197",other:"#cdc8bd"};
-/* 큰 지도 필터(셔틀, 학식, 퀘스트, 친구, 명소): 범례 칩을 눌러 켜고 끈다. 저장 gwanak.mapf.v1 */
+/* 큰 지도 필터(셔틀, 학식, 퀘스트, 친구, 명소, 자전거): 범례 칩을 눌러 켜고 끈다. 저장 gwanak.mapf.v1 */
 const MF=(()=>{try{return JSON.parse(localStorage.getItem("gwanak.mapf.v1"))||{};}catch(_){return {};}})();const mf=k=>MF[k]!==false;
-const MFL=[["bus","🚌","셔틀","#f0b33a"],["food","🍱","학식","#e7ae73"],["quest","📜","퀘스트","#f0b33a"],["friend","🧑‍🤝‍🧑","친구","#6fd69a"],["tour","★","명소","#e9776b"]];
+const MFL=[["bus","🚌","셔틀","#f0b33a"],["food","🍱","학식","#e7ae73"],["quest","📜","퀘스트","#f0b33a"],["friend","🧑‍🤝‍🧑","친구","#6fd69a"],["tour","★","명소","#e9776b"],["bike","🚲","자전거","#3d7bd6"]];
+/* 자전거 거치대 회색, 킥보드 주차구역 파랑, 따릉이 대여소 초록 */
+const BKCOL={rack:"#6f7f8a",pm:"#3d7bd6",rental:"#2e9e6b"},BKICO={rack:"🚲",pm:"🛴",rental:"🚲"};
 const KNAME={lecture:"강의동",lab:"연구동",food:"식당",library:"도서관",admin:"행정",dorm:"기숙사",art:"예술",club:"학생 공간",other:"기타"};
 
 function setup(g){
@@ -91,7 +93,7 @@ function setup(g){
     mapEl.innerHTML=`<div class="ui-sheet"><div class="ui-head"><h2>캠퍼스 안내도</h2><input id="ui-search" type="search" placeholder="동 번호나 이름 (예: 301, 중앙도서관, 학생회관)" autocomplete="off" aria-label="건물 찾기"><span class="sp"></span><button type="button" class="ui-x" id="ui-mapX" aria-label="지도 닫기">✕</button></div>
     <div class="ui-mapwrap"><canvas id="ui-mapc"></canvas><div id="ui-mapev" aria-label="지금 열린 공동 이벤트"></div><div id="ui-results" hidden></div>
     <div class="ui-zoom"><button type="button" id="ui-zi" aria-label="확대">＋</button><button type="button" id="ui-zo" aria-label="축소">－</button><button type="button" id="ui-me" aria-label="내 위치" style="font-size:13px">나</button></div>
-    <div class="ui-legend"><span class="ui-mf" role="group" aria-label="지도 필터">${MFL.map(f=>`<button type="button" data-mf="${f[0]}" class="${mf(f[0])?"on":""}" aria-pressed="${mf(f[0])}" style="--mc:${f[3]}">${f[1]} ${f[2]}</button>`).join("")}</span><span class="ui-lg2">${["lecture","lab","library","food","dorm"].map(k=>`<span><i style="background:${KCOL[k]}"></i>${KNAME[k]}</span>`).join("")}<span><i style="background:#e9776b;border-radius:50%"></i>나</span><span>📍 웨이포인트, ⚔️ 보스, ⚡ 번개</span></span></div>
+    <div class="ui-legend"><span class="ui-mf" role="group" aria-label="지도 필터">${MFL.map(f=>`<button type="button" data-mf="${f[0]}" class="${mf(f[0])?"on":""}" aria-pressed="${mf(f[0])}" style="--mc:${f[3]}">${f[1]} ${f[0]==="bike"?I18N.L("자전거","Bikes"):f[2]}</button>`).join("")}</span><span class="ui-lg2">${["lecture","lab","library","food","dorm"].map(k=>`<span><i style="background:${KCOL[k]}"></i>${KNAME[k]}</span>`).join("")}<span><i style="background:#e9776b;border-radius:50%"></i>나</span><span>📍 웨이포인트, ⚔️ 보스, ⚡ 번개</span><span>${I18N.L("🚲 자전거 거치대, 🛴 킥보드 주차구역","🚲 Bike rack, 🛴 Scooter parking")}</span></span></div>
     <div id="ui-pick" hidden></div></div></div>`;
     document.body.appendChild(mapEl);mc=$("ui-mapc");
     mapEl.addEventListener("click",e=>{if(e.target===mapEl)closeMap();});
@@ -183,6 +185,15 @@ function setup(g){
     if(mf("food"))for(const b of g.B){if(b.k!=="food"||!b.c)continue;const x=X(b.c[0]),y=Z(b.c[1]);if(x<-20||x>w+20||y<-20||y>h+20)continue;c.fillStyle="#fff7ea";c.strokeStyle="#c97a2b";c.lineWidth=2;c.beginPath();c.arc(x,y,9,0,7);c.fill();c.stroke();c.font="11px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText("🍱",x,y+0.5);}
     if(mf("quest"))for(const q of g.P.quests||[])if(!q.done){let x,z;if(q.type==="cat"){const ct=(g.CATS||[]).find(k=>k.name===q.target);if(!ct)continue;x=ct.x;z=ct.z;}else if(q.target&&q.target.c){x=q.target.c[0];z=q.target.c[1];}else continue;
       c.fillStyle="#f0b33a";c.strokeStyle="#1b2733";c.lineWidth=1.5;c.beginPath();const px=X(x),py=Z(z);c.moveTo(px,py-12);c.lineTo(px+6,py);c.lineTo(px-6,py);c.closePath();c.fill();c.stroke();}
+    // 자전거 거치대와 공유 탈것 주차구역 (bike-rack.js 가 읽은 shared-parking.json)
+    if(mf("bike")&&window.BikeRack&&BikeRack.ready){const big=s>0.8,en=!!(window.I18N&&I18N.lang==="en");
+      for(const sp of BikeRack.spots()){const x=X(sp.x),y=Z(sp.z);if(x<-20||x>w+20||y<-20||y>h+20)continue;
+        const col=BKCOL[sp.k]||BKCOL.rack;
+        c.fillStyle="#fff";c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.arc(x,y,big?8:4.5,0,7);c.fill();c.stroke();
+        if(big){c.font="10px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillStyle="#1b2733";c.fillText(BKICO[sp.k]||"🚲",x,y+0.5);}
+        // 이름이 길고 서로 겹치므로 아주 가까이 보았을 때만, 뻔한 꼬리말은 떼고
+        const nm=((en&&sp.en)||sp.n||"").replace(/\s*(자전거 거치대|주차구역|거치대)$/,"").replace(/\s*(Bicycle Rack|Bike Rack)$/i,"").trim();
+        if(s>2.2&&nm){c.font="500 10px 'IBM Plex Sans KR',sans-serif";c.textAlign="left";c.lineWidth=3;c.strokeStyle="#fff";c.strokeText(nm,x+10,y+10);c.fillStyle=col;c.fillText(nm,x+10,y+10);c.textAlign="center";}}}
     // 걷는 길
     const P=g.P;if(P.mt){c.strokeStyle="#e9776b";c.setLineDash([4,4]);c.lineWidth=2.5;c.beginPath();c.moveTo(X(P.x),Z(P.z));c.lineTo(X(P.mt[0]),Z(P.mt[1]));for(const q of P.route||[])c.lineTo(X(q[0]),Z(q[1]));c.stroke();c.setLineDash([]);}
     // 나

@@ -258,7 +258,24 @@ function ctxTick(){const h=$("hint"),m=$("hx-main"),c=$("hx-ctx");if(!h||!m)retu
   m.classList.toggle("act",!!verb);m.classList.toggle("on",!verb&&run);
   m.querySelector(".k").textContent=driving?"🚗":verb?"E":"🏃";m.querySelector(".l").textContent=driving?L("내리기","Exit"):verb||(run?"달리는 중":"달리기");
   if(c){c.hidden=!on||!phone()||!!h.dataset.vehicleAction;if(!c.hidden)c.innerHTML=html;}}
-function moveTick(){const st=T(()=>Move.state(),null);const sc=$("hx-scoot");if(sc&&st){sc.classList.toggle("on",!!st.ride);}
+/* 🛴 버튼이 지금 B를 누르면 무슨 일이 생기는지 보여 준다.
+   거치대 앞인데 버튼은 늘 '킥보드'라 자전거를 못 타는 줄 알았다는 이야기가 있었다. */
+function scootBtn(sc,st){
+  const V=T(()=>Move.VEH[Move.S.vehicle],null);if(!V)return;
+  const o=(st.ride||!V.share)?null:T(()=>BikeRack.front(),null);
+  let ico,lab;
+  if(st.ride){ico=V.icon;lab=V.share?L("반납","Return"):L("내리기","Get off");}
+  else if(o){const W=T(()=>Move.VEH[o.kind],V)||V;ico=W.icon;
+    lab=L("{s} 빌리기","Rent the {s}").replace("{s}",W.name);}
+  else if(!V.share){ico=V.icon;lab=V.name;}                 // 내 자전거는 어디서나 탄다
+  else{ico="🅿️";lab=L("빌릴 곳 찾기","Find a rental spot");}  // 옆에 아무것도 없을 때
+  if(sc.dataset.lab===lab&&sc.dataset.ico===ico)return;
+  sc.dataset.lab=lab;sc.dataset.ico=ico;
+  sc.firstChild.textContent=ico;
+  const tip=sc.querySelector(".tip");if(tip)tip.textContent=lab+", B";
+  sc.setAttribute("aria-label",lab+", 단축키 B");
+}
+function moveTick(){const st=T(()=>Move.state(),null);const sc=$("hx-scoot");if(sc&&st){sc.classList.toggle("on",!!st.ride);T(()=>scootBtn(sc,st));}
   const tx=$("hx-taxi");if(tx)tx.classList.toggle("on",T(()=>Taxi.state().st!=="idle",false));
   const vh=$("hx-vh");if(vh)vh.classList.toggle("on",T(()=>Vehicles.driving(),false));
   const au=$("hx-auto");if(au){const on=!!($("qn-auto")&&!$("qn-auto").hidden);if(au.classList.contains("on")!==on){au.classList.toggle("on",on);au.firstChild.textContent=on?"■":"▶";}}}

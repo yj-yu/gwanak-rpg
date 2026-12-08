@@ -1,0 +1,410 @@
+/* 자전거 거치대와 공유 탈것 주차구역 (bike-rack.js) — window.BikeRack
+
+   캠퍼스에 실제로 있는 주차 지점을 그대로 쓴다. 자료는 shared-parking.json, 만드는 법은
+   tools/build_shared_parking.py 머리말에 적어 두었다. 86곳이고 그중 70곳이 캠퍼스 안이다.
+     - 자전거 거치대 49곳 (서울대 캠퍼스맵 + 행정안전부 자전거보관소정보)
+     - 개인형 이동장치 주차구역 30곳 (서울대 캠퍼스맵)
+     - 따릉이 대여소 7곳 (OpenStreetMap)
+
+   하는 일
+   - 바닥 표시: 주차구역은 파란 사각 페인트, 거치대는 회색 띠. InstancedMesh 하나라 그리기 호출 +1.
+     땅 높이에 맞춰 살짝 띄운다. 멀면 숨긴다(기본 260m).
+   - 거치대에는 AssetLib 의 bike_rack 을, 탈것은 movement.js 의 buildVehicle 을 그대로 쓴다.
+     세워 둔 것과 타는 것이 같은 모양이라야 뭘 빌리는지 눈으로 안다.
+   - 개인형 이동장치 주차구역에는 공유 전기자전거를 세워 둔다. 타는 것과 같은 모양을 쓰려고
+     movement.js 의 buildVehicle("ebike")를 받아 기하 하나로 합쳐 인스턴스로 찍는다.
+     캠퍼스 전체가 아니라 가까운 165m 안만, 인스턴스 통 세 개를 돌려 쓴다. 그리기 호출 +3으로 고정.
+   - 대여, 반납 규칙(gate): 공유 탈것은 주차구역이나 거치대 12m 안에서만 빌린다. 반납도 거기서만.
+     구역 밖에서 내리려 하면 한 번 막고, 6초 안에 다시 누르면 견인료를 물고 두고 간다.
+     movement.js 는 Move.on("ride")로 알림을 받고, 규칙은 여기 gate()에 묻는다.
+   - 빌린 자리에서는 세워 둔 전기자전거가 한 대 줄고, 반납하면 그 구역에 다시 선다.
+
+   API: window.BikeRack = { ready, spots(), nearest(x,z,kind), inZone(x,z,kind), count(), props(),
+                            gate(phase,x,z,kind), took(x,z,kind), FEE, ZONE } */
+(function(){
+"use strict";
+if(window.BikeRack)return;
+
+const L=(k,e,...a)=>{let s=window.I18N&&I18N.L?I18N.L(k,e):k;
+  if(a.length){let i=0;s=s.replace(/\{[s#]\}/g,()=>{const v=a[i++];return v==null?"":String(v);});}return s;};
+const T=(f,d)=>{try{const v=f();return v===undefined?d:v;}catch(_){return d;}};
+const toast=t=>{try{window.__g.toast(t);}catch(_){}};
+
+const ZONE=12;      // 이 거리 안이면 주차구역에 세운 것으로 본다(m)
+const REACH=5;      // 이 거리 안에 선 탈것만 "내 앞"으로 본다. 버튼과 B 가 쓴다(m)
+const FACE=1.6;     // 바라보는 쪽에 있는 탈것을 이만큼 당겨 준다(m)
+const GAP=1.7;      // 한 자리에 여러 대를 세울 때 사이 간격(m). 좁으면 어느 걸 고르는지 알 수 없다
+const FEE=2000;     // 구역 밖에 버리고 갔을 때 견인료(원)
+const TIP=1000;     // 구역에 제대로 세우면 돌려주는 보증금(원)
+const FAR=260;      // 이보다 멀면 바닥 표시를 숨긴다(m)
+
+const API=window.BikeRack={ready:false,FEE,ZONE,REACH,
+  spots:()=>SPOTS.slice(),count:()=>SPOTS.length,
+  nearest,inZone,gate,took,at,offer,front,closest,stock,
+  props:()=>({rack:rackIM?rackIM.count:0,bike:bikeIM?bikeIM.count:0,ebike:ebIM?ebIM.count:0,
+              share:shIM?shIM.count:0,placed:PLACED.length})};
+
+let G=null,SPOTS=[],mesh=null,lastPay=0;
+
+/* ───────── 자료 ───────── */
+async function load(){
+  try{
+    const r=await fetch("shared-parking.json",{cache:"force-cache"});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    const d=await r.json();
+    SPOTS=(d.spots||[]).filter(s=>isFinite(s.x)&&isFinite(s.z));
+    spread();
+    API.attr=d.attr||"";
+  }catch(e){console.warn("[BIKERACK] shared-parking.json",e);SPOTS=[];}
+  return SPOTS.length;
+}
+
+/* kind: "pm"(킥보드 주차구역), "rack"(자전거 거치대), "rental"(따릉이), 생략하면 아무 데나 */
+function nearest(x,z,kind){
+  let best=null,bd=Infinity;
+  for(const s of SPOTS){
+    if(kind&&s.k!==kind)continue;
+    const d=Math.hypot(s.x-x,s.z-z);
+    if(d<bd){bd=d;best=s;}
+  }
+  return best?{spot:best,dist:bd}:null;
+}
+function inZone(x,z,kind){const n=nearest(x,z,kind);return !!(n&&n.dist<=ZONE);}
+
+/* 킥보드와 전기자전거는 킥보드 주차구역, 공유 자전거는 거치대와 대여소에 세운다 */
+function parkable(x,z,kind){
+  const ks=(kind&&ZONES[kind])||["pm","rack","rental"];
+  let best=null;
+  for(const k of ks){const n=nearest(x,z,k);if(n&&n.dist<=ZONE&&(!best||n.dist<best.dist))best=n;}
+  return best;
+}
+
+/* 실제 자료에는 거치대와 킥보드 주차구역이 2m 거리로 겹친 곳이 있다(경영대 58동).
+   그대로 두면 소품이 포개지고 한 걸음에 버튼이 🚲 와 🚴 사이를 오간다. 조금씩 떼어 놓는다. */
+function spread(){
+  const MIN=11;
+  for(let i=0;i<SPOTS.length;i++)for(let j=i+1;j<SPOTS.length;j++){
+    const a=SPOTS[i],b=SPOTS[j];
+    if((a.k==="pm")===(b.k==="pm"))continue;      // 같은 쪽(둘 다 공유 자전거 자리)은 둔다
+    let dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);
+    if(d>=MIN)continue;
+    if(d<0.01){dx=1;dz=0;d=1;}
+    const k=(MIN-d)/2/d;
+    a.x-=dx*k;a.z-=dz*k;b.x+=dx*k;b.z+=dz*k;
+    a._c=b._c=null;
+  }
+}
+
+/* 이 자리에 세워 둔 공유 탈것. 자리 id 로 정해지니 갈 때마다 같다 */
+function stock(sp){
+  if(sp._st)return sp._st;
+  const R=seeded(hash(sp.id)+7);
+  if(sp.k==="pm"){const a=1+Math.floor(R()*2),b=Math.floor(R()*2);
+    sp._st=R()<0.5?{share:a,ebike:b}:{share:b,ebike:a};}   // 킥보드와 전기자전거가 섞여 선다
+  else sp._st={cycle:2+Math.floor(R()*4)};                 // 거치대, 대여소는 공유 자전거
+  return sp._st;
+}
+/* 가장 가까이 세워 둔 공유 탈것 한 대(거리 제한 없이) */
+function closest(x,z){
+  let best=null,bd=1e9;
+  for(const p of PLACED){const d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;best=p;}}
+  return best?{kind:best.kind,name:best.name,id:best.id,dist:bd,x:best.x,z:best.z}:null;
+}
+/* 지금 내 앞(REACH 안)에 서 있는 공유 탈것. 버튼이 보여 주고 B 가 이걸 탄다.
+   여러 대가 나란히 서 있으면 거리만으로는 어느 걸 고르는지 알 수 없다.
+   바라보는 쪽에 있는 것을 FACE 만큼 당겨 준다. 보고 있는 걸 탄다. */
+function offer(x,z,yaw){
+  let best=null,bs=1e9;
+  for(const p of PLACED){
+    const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);
+    if(d>REACH)continue;
+    let sc=d;
+    if(yaw!=null&&d>0.3)sc-=((dx*Math.sin(yaw)+dz*Math.cos(yaw))/d)*FACE;
+    if(sc<bs){bs=sc;best=p;}
+  }
+  return best?{kind:best.kind,name:best.name,id:best.id,x:best.x,z:best.z,
+               dist:Math.hypot(best.x-x,best.z-z)}:null;
+}
+/* 플레이어가 보고 있는 쪽으로 고른 한 대 */
+function front(){const P=G&&G.P;return P?offer(P.x,P.z,P.yaw):null;}
+
+/* 지금 선 자리가 거치대인지 킥보드 주차구역인지. UI 와 movement.js 가 쓴다 */
+function at(x,z){
+  const pm=nearest(x,z,"pm"),rk=nearest(x,z,"rack");
+  const n=(pm&&pm.dist<=ZONE)?pm:((rk&&rk.dist<=ZONE)?rk:null);   // 둘 다 가까우면 주차구역이 먼저
+  return n?{k:n.spot.k,id:n.spot.id,dist:n.dist,name:spotName(n.spot)}:null;
+}
+
+/* ───────── 바닥 표시 ───────── */
+function build(){
+  const THREE=window.THREE;if(!THREE||!G||!G.scene||!SPOTS.length)return;
+  const geo=new THREE.PlaneGeometry(1,1);
+  geo.rotateX(-Math.PI/2);
+  const mat=new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:0.78,
+    depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  mesh=new THREE.InstancedMesh(geo,mat,SPOTS.length);
+  mesh.name="bikeRackPaint";
+  mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(SPOTS.length*3),3);
+  mesh.frustumCulled=false;
+  const m=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),pos=new THREE.Vector3();
+  const col=new THREE.Color();
+  SPOTS.forEach((s,i)=>{
+    const y=T(()=>G.standingHeight(s.x,s.z),0)+0.03;
+    // 주차구역은 넓은 사각, 거치대는 가늘고 긴 띠, 대여소는 가장 넓게
+    const w=s.k==="pm"?3.2:s.k==="rental"?3.6:3.4, d=s.k==="pm"?2.0:s.k==="rental"?2.2:1.1;
+    pos.set(s.x,y,s.z);sc.set(w,1,d);
+    m.compose(pos,q,sc);
+    mesh.setMatrixAt(i,m);
+    col.set(s.k==="pm"?0x3d7bd6:s.k==="rental"?0x2e9e6b:0x9aa3a9);
+    mesh.setColorAt(i,col);
+    s._y=y;
+  });
+  mesh.instanceMatrix.needsUpdate=true;
+  if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+  G.scene.add(mesh);
+}
+
+/* ───────── 실제 거치대와 자전거 ─────────
+   가까운 곳만 인스턴스 통(거치대 16, 자전거 40)에 담아 돌려 쓴다. 멀어지면 count를 줄여 그리지 않는다. */
+const RACK_MAX=16,BIKE_MAX=40,EB_MAX=20,SH_MAX=20,SHOW=165,MOVED=25;
+let rackIM=null,bikeIM=null,ebIM=null,shIM=null,lastAt=null,timer=0;
+const PLACED=[];    // 지금 그려 둔 공유 탈것 한 대 한 대. 버튼과 B가 이걸 본다
+/* 탈것마다 빌리고 반납할 수 있는 자리 종류 */
+const ZONES={share:["pm"],ebike:["pm"],cycle:["rack","rental"]};
+
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function seeded(n){let s=(n%2147483646)+1;return ()=>{s=(s*16807)%2147483647;return (s-1)/2147483646;};}
+
+/* 좌표가 건물이나 찻길 위에 떨어지면 몇 m 옆의 빈자리로 옮긴다 */
+function clearAt(x,z){
+  const free=(a,b)=>{if(T(()=>G.buildingAt(a,b,1.4),null))return false;
+    const R=window.Roads;if(R&&R.ready&&T(()=>R.isRoad(a,b),false))return false;return true;};
+  if(free(x,z))return [x,z];
+  for(let r=2.5;r<=9;r+=2.5)for(let i=0;i<8;i++){const q=i*Math.PI/4,a=x+Math.cos(q)*r,b=z+Math.sin(q)*r;if(free(a,b))return [a,b];}
+  return [x,z];
+}
+
+/* 메시 여럿짜리 그룹을 정점색 기하 하나로 합친다. 인스턴스로 찍으려면 재질이 하나여야 한다 */
+function flatten(grp){
+  const TH=window.THREE;grp.updateMatrixWorld(true);
+  const pos=[],nor=[],col=[],v=new TH.Vector3(),c=new TH.Color(),nm=new TH.Matrix3();
+  grp.traverse(o=>{
+    if(!o.isMesh||!o.geometry)return;
+    const g2=o.geometry.index?o.geometry.toNonIndexed():o.geometry;
+    const p=g2.attributes.position,n=g2.attributes.normal;if(!p)return;
+    nm.getNormalMatrix(o.matrixWorld);
+    c.set((o.material&&o.material.color)||0xffffff);
+    for(let i=0;i<p.count;i++){
+      v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);pos.push(v.x,v.y,v.z);
+      if(n){v.fromBufferAttribute(n,i).applyNormalMatrix(nm).normalize();nor.push(v.x,v.y,v.z);}else nor.push(0,1,0);
+      col.push(c.r,c.g,c.b);}
+  });
+  const geo=new TH.BufferGeometry();
+  geo.setAttribute("position",new TH.Float32BufferAttribute(pos,3));
+  geo.setAttribute("normal",new TH.Float32BufferAttribute(nor,3));
+  geo.setAttribute("color",new TH.Float32BufferAttribute(col,3));
+  geo.computeBoundingSphere();return geo;
+}
+
+/* 주차구역에 세워 둘 공유 탈것. 타는 것과 같은 모양(movement.js) */
+function vehMesh(kind,max){
+  const TH=window.THREE;
+  const mk=T(()=>window.Move.buildVehicle,null);
+  if(!mk)return null;
+  const geo=flatten(mk(kind));
+  if(!geo.attributes.position.count)return null;
+  const im=new TH.InstancedMesh(geo,new TH.MeshLambertMaterial({vertexColors:true}),max);
+  im.name="bikeRack:"+kind;im.count=0;im.castShadow=true;im.frustumCulled=false;
+  im.instanceMatrix.setUsage(TH.DynamicDrawUsage);im.userData.__pfDone=1;
+  G.scene.add(im);return im;
+}
+
+function props(){
+  const AL=window.AssetLib,TH=window.THREE;
+  if(!AL||!AL.get||!TH)return;
+  Promise.all([AL.get("bike_rack")]).then(([ra])=>{
+    const im=new TH.InstancedMesh(ra.geometry,ra.material,RACK_MAX);im.name="bikeRack:"+ra.id;im.count=0;
+    im.instanceMatrix.setUsage(TH.DynamicDrawUsage);im.userData.__pfDone=1;im.frustumCulled=false;G.scene.add(im);
+    rackIM=im;
+    // 세워 둔 것과 타는 것이 같은 모양이어야 한다. 셋 다 movement.js 가 만든 그 탈것이다
+    try{bikeIM=vehMesh("cycle",BIKE_MAX);ebIM=vehMesh("ebike",EB_MAX);shIM=vehMesh("share",SH_MAX);}
+    catch(e){console.warn("[BIKERACK] 공유 탈것",e);}
+    if(!bikeIM)return;
+    refresh(true);
+    // 프레임 수로 세면 느린 기기에서 몇 초에 한 번밖에 안 돈다. 시간으로 센다
+    clearInterval(timer);timer=setInterval(()=>{try{refresh(false);hint();}catch(e){console.warn("[BIKERACK]",e);}},600);
+  }).catch(e=>console.warn("[BIKERACK] 모델",e));
+}
+
+function refresh(force){
+  if(!rackIM||!G||!G.P)return;
+  const TH=window.THREE,P=G.P;
+  if(!force&&lastAt&&Math.hypot(P.x-lastAt[0],P.z-lastAt[1])<MOVED)return;
+  lastAt=[P.x,P.z];
+  const m=new TH.Matrix4(),q=new TH.Quaternion(),e=new TH.Euler(),v=new TH.Vector3(),sc=new TH.Vector3(1,1,1);
+  const put=(im,i,x,y,z,ry)=>{e.set(0,ry,0);q.setFromEuler(e);v.set(x,y,z);im.setMatrixAt(i,m.compose(v,q,sc));};
+  const dist=s=>Math.hypot(s.x-P.x,s.z-P.z);
+  const near=SPOTS.filter(s=>dist(s)<SHOW).sort((a,b)=>dist(a)-dist(b));
+  let ri=0,bi=0,ei=0,si=0;PLACED.length=0;
+  for(const sp of near){
+    if(ri>=RACK_MAX&&ei>=EB_MAX&&si>=SH_MAX)break;
+    const st=stock(sp),R=seeded(hash(sp.id)+29);
+    const [cx,cz]=sp._c||(sp._c=clearAt(sp.x,sp.z));
+    const y=T(()=>G.standingHeight(cx,cz),null);   // 포장면 위에 세운다. hAt 은 지형이라 길 밑으로 묻힌다
+    const gy=(y==null||!isFinite(y))?T(()=>G.hAt(cx,cz),0):y;
+    const gone=(rented&&rented.id===sp.id)?rented.kind:null;   // 내가 타고 나온 한 대는 자리에 없다
+    const nm=spotName(sp);
+    if(sp.k==="pm"){                       // 킥보드 주차구역: 킥보드와 전기자전거가 섞여 선다
+      const ry=R()*Math.PI*2,c=Math.cos(ry),sn=Math.sin(ry);
+      const list=[];
+      for(const k of ["share","ebike"]){let n=st[k]||0;if(gone===k)n--;for(let j=0;j<n;j++)list.push(k);}
+      for(let k=0;k<list.length;k++){
+        const kind=list[k],lx=(k-(list.length-1)/2)*GAP;
+        const x=cx+lx*c,z=cz-lx*sn,ry2=ry+(R()-0.5)*0.2;
+        if(kind==="ebike"){if(!ebIM||ei>=EB_MAX)continue;put(ebIM,ei++,x,gy,z,ry2);}
+        else{if(!shIM||si>=SH_MAX)continue;put(shIM,si++,x,gy,z,ry2);}
+        PLACED.push({kind,x,z,id:sp.id,name:nm});
+      }
+      continue;
+    }
+    if(ri>=RACK_MAX)continue;              // 거치대, 대여소: 공유 자전거
+    const ry=R()*Math.PI,c=Math.cos(ry),sn=Math.sin(ry);
+    put(rackIM,ri++,cx,gy,cz,ry);
+    let n=st.cycle||0;if(gone==="cycle")n--;
+    for(let k=0;k<n&&bi<BIKE_MAX;k++){
+      const lx=(k-(n-1)/2)*0.8,x=cx+lx*c,z=cz-lx*sn;
+      put(bikeIM,bi++,x,gy,z,ry+(R()-0.5)*0.14);
+      PLACED.push({kind:"cycle",x,z,id:sp.id,name:nm});
+    }
+  }
+  rackIM.count=ri;bikeIM.count=bi;if(ebIM)ebIM.count=ei;if(shIM)shIM.count=si;
+  const hide=!!P.inside;
+  for(const im of [rackIM,bikeIM,ebIM,shIM])if(im){im.instanceMatrix.needsUpdate=true;im.computeBoundingSphere();im.visible=!hide;}
+}
+
+/* 멀면 숨겨서 그리기 비용을 아낀다. 몇 프레임에 한 번만 본다 */
+let tick=0;
+function frame(){
+  if(!G||!G.P)return;
+  if((tick++&31)!==0)return;
+  const P=G.P,n=nearest(P.x,P.z);
+  if(mesh)mesh.visible=!!(n&&n.dist<FAR)&&!P.inside;
+}
+
+/* ───────── 대여, 반납 규칙 ─────────
+   movement.js 가 타기 직전과 내리기 직전에 gate()에 묻는다. 막을 이유가 있으면 안내 글을 돌려준다. */
+let askedAt=0,rented=null,hintAt=0,hintId="";
+/* 그 탈것을 세울 수 있는 가장 가까운 자리 */
+function zoneNear(x,z,kind){
+  let best=null;
+  for(const k of (ZONES[kind]||["pm","rack","rental"])){const n=nearest(x,z,k);if(n&&(!best||n.dist<best.dist))best=n;}
+  return best;
+}
+function gate(phase,x,z,kind){
+  if(!SPOTS.length)return null;
+  const V=T(()=>window.Move.VEH[kind],null);
+  if(!V||!V.share)return null;                 // 내 자전거는 아무 데서나
+  const near=parkable(x,z,kind);
+  if(near){askedAt=0;
+    if(phase==="start"&&!offer(x,z,T(()=>G.P.yaw,null))){
+      const c=closest(x,z);
+      const V2=c&&T(()=>window.Move.VEH[c.kind],null);
+      return (c&&c.dist<=ZONE*2)
+        ? L("{s} 세워 둔 {s} 옆까지 가서 B ({#}m)","{s} Walk up to the parked {s} and press B ({#}m)",
+            (V2&&V2.icon)||"🚲",(V2&&V2.name)||L("공유 자전거","Shared Bike"),Math.round(c.dist))
+        : L("🅿️ {s}에 지금 세워 둔 게 없어요","🅿️ Nothing is parked at {s} right now",spotName(near.spot));}
+    return null;}
+  const n=zoneNear(x,z,kind);
+  const where=n?L(" 가장 가까운 곳은 {s}, {#}m","Nearest: {s}, {#}m away",spotName(n.spot),Math.round(n.dist)):"";
+  if(phase==="start")
+    return L("🅿️ {s}은(는) 주차구역에서만 빌릴 수 있어요.","🅿️ You can only rent the {s} at a parking zone.",V.name)+where;
+  const now=Date.now();
+  if(now-askedAt>6000){askedAt=now;
+    return L("🅿️ 여기는 주차구역이 아니에요. 한 번 더 누르면 견인료 {#}원을 물고 두고 갑니다.",
+             "🅿️ Not a parking zone. Press again to leave it here and pay the {#} won towing fee.",FEE)+where;}
+  askedAt=0;return null;                       // 두 번째는 통과(견인료는 onRide에서)
+}
+/* 주차구역에 들어서면 한 번 알려 준다. 세워 둔 걸 보고도 어떻게 타는지 몰랐다는 이야기가 있었다 */
+function hint(){
+  if(!G||!G.P||!SPOTS.length)return;
+  const P=G.P;
+  if(P.inside||P.riding||T(()=>window.Move.scooterState().riding,false))return;
+  const o=front();
+  if(!o){const f=nearest(P.x,P.z);if(f&&f.dist>ZONE*2.5)hintId="";return;}
+  const now=Date.now();
+  if(hintId===o.id&&now-hintAt<120000)return;
+  hintId=o.id;hintAt=now;
+  const V=T(()=>window.Move.VEH[o.kind],null);
+  toast(L("{s} {s}, 여기서 {s}를 빌릴 수 있어요 (B)","{s} {s}. You can rent the {s} here (B)",
+    (V&&V.icon)||"🚲",o.name,(V&&V.name)||L("공유 자전거","Shared Bike")));
+}
+
+/* 빌린 자리를 기억해 둔다. 그 자리에 세워 둔 전기자전거가 한 대 사라진다 */
+function took(x,z,kind){
+  const V=T(()=>window.Move.VEH[kind],null);
+  if(!V||!V.share){rented=null;return;}
+  const o=front()||offer(x,z);
+  rented=(o&&o.kind===kind)?{id:o.id,kind}:null;
+  lastAt=null;
+  lastPay=0;   // 새로 빌렸으니 중복 방지 창을 푼다(짧게 두 번 타도 각각 견인료를 문다)
+  try{refresh(true);}catch(_){}   // 빌린 한 대를 자리에서 바로 뺀다
+}
+
+/* ───────── 반납 규칙 ───────── */
+function pay(n){
+  if(!n)return;
+  try{if(window.RPG&&RPG._&&RPG._.pay)RPG._.pay(n);else G.P.pay+=n;}catch(_){try{G.P.pay+=n;}catch(__){}}
+  try{G.markSide&&G.markSide();}catch(_){}
+}
+
+function onRide(on){
+  if(!G||!G.P)return;
+  const P=G.P,kind=T(()=>window.Move.S.vehicle,"");
+  // 내릴 때만, 공유 탈것만 본다. 내 자전거는 어디 세워도 벌금이 없다
+  if(on||!T(()=>window.Move.VEH[kind].share,false))return;
+  const near=parkable(P.x,P.z,kind);
+  if(near){
+    rented=null;lastAt=null;try{refresh(true);}catch(_){}
+    pay(TIP);
+    toast(L("🅿️ {s}에 잘 세웠어요. 보증금 {#}원 돌려받았어요",
+      "🅿️ Parked properly at {s}. {#} won deposit refunded",spotName(near.spot),TIP));
+    return;
+  }
+  const now=Date.now();
+  if(now-lastPay<3000)return;   // 토글을 빨리 누를 때 두 번 물리지 않게
+  lastPay=now;rented=null;lastAt=null;
+  const fee=Math.max(0,Math.min(FEE,T(()=>P.pay,0)));   // 관악페이가 모자라면 있는 만큼만
+  pay(-fee);
+  const n=zoneNear(P.x,P.z,kind);
+  toast(fee>=FEE
+    ? L("🚨 주차구역 밖이라 견인됐어요. 견인료 {#}원","🚨 Towed: parked outside a zone. {#} won fee",FEE)
+    : L("🚨 주차구역 밖이라 견인됐어요. 관악페이가 모자라 {#}원만 냈어요",
+        "🚨 Towed: parked outside a zone. Only {#} won could be charged",fee));
+  if(n)toast(L("🅿️ 가장 가까운 주차구역은 {s}, {#}m","🅿️ Nearest parking zone: {s}, {#}m away",
+    spotName(n.spot),Math.round(n.dist)));
+}
+
+function spotName(s){
+  const en=window.I18N&&I18N.lang==="en";
+  return (en&&s.en)||s.n||L("이름 없는 주차구역","unnamed parking zone");
+}
+
+/* ───────── 시작 ───────── */
+function boot(){
+  G=window.__g;
+  if(!G||!G.P||!G.scene||!window.THREE||!G.standingHeight){setTimeout(boot,300);return;}
+  load().then(n=>{
+    if(!n)return;
+    build();
+    props();
+    API.ready=true;
+    try{if(window.Move&&Move.on)Move.on("ride",onRide);}catch(_){}
+    let bad=0;const f=()=>{try{frame();}catch(e){if(bad++<3)console.warn("[BIKERACK] frame",e);}requestAnimationFrame(f);};
+    requestAnimationFrame(f);
+    console.log("[BIKERACK] ready",SPOTS.length);
+  });
+}
+// 첫 화면을 늦추지 않게 한가할 때 받는다
+if(window.requestIdleCallback)requestIdleCallback(()=>boot(),{timeout:8000});
+else setTimeout(boot,4000);
+})();

@@ -12,6 +12,8 @@
    - 충돌: 플레이어는 HK "frame"(본체 playerStep, movement.js 다음)에서 이번 프레임 이동 선분이 난간 선분을 건너면 난간 따라 미끄러뜨리거나 되돌림.
      내 탈것(vehicles.js)은 운전 중일 때만 __g.buildingAt(pad 0)에 난간 띠(0.45m)를 더해 막는다. 순간이동(40m 넘게)은 건드리지 않음.
    - 쥐구멍 둘: 난간 칸 하나가 빠진 1.1m 틈(안내판 없음). 틈 뒤 나무는 비워 둠. 사람, 스쿠터는 지나가고 차는 못 지나감.
+   - 바깥(나무 띠)에서 난간을 따라 계속 미끄러지면, 가장 가까운 틈이나 울타리 끝이 어느 쪽 몇 m인지 한 번 알려 준다.
+     안내판을 세우지 않는 대신 글로만 알려 준다(쥐구멍으로 나갔다가 못 돌아온다는 이야기가 있었다).
    - 그리기 호출 3(난간, 볼라드, 나무). 카메라가 700m 밖이면 숨김. 품질 '낮음'은 나무 그림자 끔. PlacementFix 일괄 검사에서 빠지도록 DynamicDrawUsage.
    ?fence=0 끄기. API: window.GateFence = {ready, off, stats, line, holes, cross(ax,az,bx,bz), root} */
 (function(){
@@ -154,8 +156,35 @@ vis();API._vis=setInterval(vis,500);
 /* 5) 충돌 */
 // 5-1 플레이어: HK "frame" (playerStep, movement.js 다음)
 const ST={blocked:0,slid:0,passedHole:0};let last=null;
+/* 바깥에 갇혔을 때 길 알려 주기 */
+const L=(k,e,...a)=>{let s=(window.I18N&&I18N.L)?I18N.L(k,e):k;
+  if(a.length){let i=0;s=s.replace(/\{[s#]\}/g,()=>{const v=a[i++];return v==null?"":String(v);});}return s;};
+let hintT=0,outT=0,tick=0;
+function watchOut(x,z){
+  if(tick++&7)return;                                      // 몇 프레임에 한 번만
+  const h=API.holes[0];if(!h)return;
+  const s=nearSeg(x,z,18);if(!s){outT=0;return;}            // 울타리 근처에서만 본다
+  const tx=s[2]-s[0],tz=s[3]-s[1],l=Math.hypot(tx,tz)||1;
+  let nx=-tz/l,nz=tx/l;if(nx*h.wx+nz*h.wz<0){nx=-nx;nz=-nz;}// 바깥을 가리키는 법선
+  if((x-s[0])*nx+(z-s[1])*nz<=0.5){outT=0;return;}          // 안쪽이면 그냥 둔다
+  const now=Date.now();
+  if(!outT){outT=now;return;}
+  if(now-outT<6000||now-hintT<60000)return;                 // 6초 넘게 갇혀 있을 때, 1분에 한 번
+  hintT=now;
+  const ends=[API.line[0],API.line[API.line.length-1]];
+  const ways=API.holes.map(q=>({x:q.x,z:q.z,t:L("쥐구멍","gap")}))
+    .concat(ends.map(p=>({x:p[0],z:p[1],t:L("울타리 끝","end of the fence")})));
+  let w=null,bd=1e9;
+  for(const q of ways){const d=Math.hypot(q.x-x,q.z-z);if(d<bd){bd=d;w=q;}}
+  if(!w)return;
+  const dx=w.x-x,dz=w.z-z;
+  const dir=Math.abs(dz)>Math.abs(dx)?(dz<0?L("북쪽","north"):L("남쪽","south")):(dx<0?L("서쪽","west"):L("동쪽","east"));
+  try{G.toast(L("🚧 울타리 바깥이에요. {s}으로 {#}m 가면 {s}이 있어요",
+                "🚧 You are outside the fence. Head {s} for {#}m to reach the {s}",dir,Math.round(bd),w.t));}catch(_){}
+}
 function stepPlayer(){const P=G.P;if(!P)return;
   const skip=P.inside||P.riding||(window.Taxi&&Taxi.riding&&Taxi.riding())||(window.Vehicles&&Vehicles.riding&&Vehicles.riding());
+  if(!skip)try{watchOut(P.x,P.z);}catch(_){}
   if(skip||!last){last=[P.x,P.z];return;}
   const ax=last[0],az=last[1],bx=P.x,bz=P.z,mv=Math.hypot(bx-ax,bz-az);
   if(mv<1e-5)return;if(mv>40){last=[bx,bz];return;}// 순간이동
