@@ -656,6 +656,24 @@
    wrapped.__avatarWrapped=true;
    G.person=wrapped;
   }
+  // ASSETS.makePerson으로 만든 사람(줄 선 사람, 고정 NPC, 행사 인파)도 만들어질 때 바로 후보로 올린다.
+  // 훑기는 장면 바로 아래 두 단계, 자식 20개 미만인 묶음만 봐서 줄이나 무리 속 사람은 옛 인형으로 남았다
+  function wrapMakePerson(){
+   const a=A();if(classic||!a||typeof a.makePerson!=="function"||a.makePerson.__avatarWrapped)return;
+   const orig=a.makePerson;
+   const w=function(...args){const g=orig.apply(this,args);try{if(g&&g.userData?.rig)extraHumans.add(g);}catch(_){}return g;};
+   w.__avatarWrapped=true;a.makePerson=w;
+  }
+  const rigKids=g=>{let n=0;for(const c of g.children)if(c.userData?.rig)n++;return n;};
+  function ownedElsewhere(host){ // 이야기 NPC, 플레이어, 다른 플레이어의 몸은 각자 경로로 입힌다
+   const p=host.parent;if(!p)return false;
+   if(host.userData?.rig&&extraHumans.has(p)&&rigKids(p)===1)return true; // 묶음째 이미 올라 있음
+   if(host.userData?.noAvatar||p.userData?.noAvatar)return true;
+   if(p===P.obj||p.userData?.model===host)return true;
+   const peers=window.__net?.avatars?.();
+   if(peers)for(const a of peers)if(a&&(a.root===p||a.body===host))return true;
+   return false;
+  }
   function sweepOldHumans(){
    const known=new Set([P.obj]);
    if(G.npcs)for(const n of G.npcs)if(n?.obj)known.add(n.obj);
@@ -664,9 +682,11 @@
    if(peers)for(const a of peers)if(a?.root)known.add(a.root);
    const visit=(o,depth)=>{
     if(!o||o.name==="etaverse-avatar"||known.has(o))return;
+    if(o.userData?.noAvatar)return;
     if(o.userData?.rig&&!o.userData.contactPose){
      banish(o);
-     const host=o.parent&&o.parent!==G.scene&&!known.has(o.parent)?o.parent:o;
+     // 한 묶음에 사람이 여럿이면(줄, 무리) 묶음이 아니라 사람마다 따로 입힌다
+     const host=o.parent&&o.parent!==G.scene&&!known.has(o.parent)&&rigKids(o.parent)===1?o.parent:o;
      extraHumans.add(host);return;
     }
     if(isCylinderPerson(o)){
@@ -678,7 +698,7 @@
     }
    };
    for(const ch of G.scene.children)if(ch.isGroup)visit(ch,0);
-   for(const h of extraHumans)if(!h.parent)extraHumans.delete(h);
+   for(const h of extraHumans)if(!h.parent&&!h.userData?.rig)extraHumans.delete(h);
   }
   function getLimits(){
    const low=isLowTier();
@@ -725,7 +745,9 @@
    });
    // 4) 특수 NPC·미니게임·동아리·교수 등 기타 모듈의 인간 NPC
    for(const host of extraHumans){
-    if(!host.parent){extraHumans.delete(host);continue;}
+    if(!host.parent){if(!host.userData?.rig||(host.userData._avSeen=(host.userData._avSeen||0)+1)>40)extraHumans.delete(host);continue;}
+    if(ownedElsewhere(host)){extraHumans.delete(host);continue;}
+    if(!host.userData?.rig&&rigKids(host)>1){extraHumans.delete(host);for(const c of host.children)if(c.userData?.rig)extraHumans.add(c);continue;}
     if(host===P.obj||!shown(host))continue;
     hidePlaceholderMeshes(host);
     if(host.userData?.rig)banish(host);
@@ -852,6 +874,7 @@
    const dt=Math.min(.05,Math.max(0,Number(rawDt)||0));
    if(classic||dt<=0)return;
    frameIdx++;
+   wrapMakePerson();
    syncPlayerHost();
    if(!parts.size)return;
    if(player&&playerAttached&&P.obj.visible){
