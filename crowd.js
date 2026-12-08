@@ -22,8 +22,7 @@ const LEVELS={low:0.5,mid:1,high:1.6};
 let ST={};try{ST=JSON.parse(localStorage.getItem(LSK)||"{}")||{};}catch(e){}
 const qc=QS.get("crowd");const QM=qc!=null&&qc!==""&&isFinite(+qc)?Math.max(0,Math.min(3,+qc)):null;
 const L=(k,e)=>window.I18N&&I18N.L?I18N.L(k,e):k;
-const CLASSIC_AVATAR=QS.get("avatar")==="classic";
-const API=window.Crowd={ready:false,off:QM===0||!CLASSIC_AVATAR,level:LEVELS[ST.level]?ST.level:"mid",get mult(){return QM!=null?QM:LEVELS[API.level];},hotspots:[]};
+const API=window.Crowd={ready:false,off:true,level:LEVELS[ST.level]?ST.level:"mid",get mult(){return QM!=null?QM:LEVELS[API.level];},hotspots:[]};
 const BASE=MOBILE?26:160;            // 보통 단계 한낮(밀도 1) 기준 활동 인원
 const POOL_K=1.25;                    // 축제 날 여유분까지 만들어 둔다(평소 최대 80%만 나옴)
 const VIEW_R=MOBILE?260:460,NEAR_R=MOBILE?55:95;

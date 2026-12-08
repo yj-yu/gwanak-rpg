@@ -356,7 +356,8 @@ function renderMore(){const body=moreEl.querySelector(".ui-body");body.innerHTML
     if(MORE_FIRST.includes(b.id))x.classList.add("hx-hot");
     x.onclick=()=>{closeMore();setTimeout(()=>b.click(),0);};grid.appendChild(x);}
   addReg(false);
-  const extra=[["👕","옷장","V",()=>window.Custom&&Custom.open()],["🗓️","주간 시간표","T",()=>G.showTT&&G.showTT()],["🔔","알림 센터","",()=>window.Notify&&Notify.open()]];
+  const openWardrobe=()=>window.CampusAvatar?CampusAvatar.open():window.Custom?.open();
+  const extra=[["👕","옷장","V",openWardrobe],["🗓️","주간 시간표","T",()=>G.showTT&&G.showTT()],["🔔","알림 센터","",()=>window.Notify&&Notify.open()]];
   if(phone())extra.unshift(["🎒","가방","I",openBag]);
   if($("langToggle"))extra.push(["🔤",$("langToggle").textContent||"English","",()=>click("langToggle")]);
   for(const [i,n,k,fn] of extra){const x=document.createElement("button");x.type="button";x.innerHTML=`<span class="i">${i}</span><span>${n}</span>${k?`<kbd>${k}</kbd>`:""}`;x.onclick=()=>{closeMore();setTimeout(fn,0);};grid.appendChild(x);}
@@ -400,7 +401,7 @@ function closeHelp(){if(helpEl&&!helpEl.hidden){helpEl.hidden=true;snd("close");
 let wheelEl=null,hot=-1;
 function wheelItems(){const on=T(()=>__net.status()==="online",false);const it=[
   ["🛴","킥보드","B",()=>Move.ride()],["🚕","택시","X",()=>Taxi.call()],["▶","자동 이동","G",()=>QuestNav.autoTo()],["🏃","자동 달리기","R",()=>Move.autorun()],
-  ["🗺️","지도","M",()=>__ui.openMap()],["📷","사진","P",()=>Tour.photo?Tour.photo():key("p")],["👕","옷장","V",()=>Custom.open()],
+  ["🗺️","지도","M",()=>__ui.openMap()],["📷","사진","P",()=>Tour.photo?Tour.photo():key("p")],["👕","옷장","V",()=>window.CampusAvatar?CampusAvatar.open():window.Custom?.open()],
   on?["👋","인사 이모트","",()=>__net.emote("👋")]:["🔔","알림","",()=>Notify.open()]];return it;}
 function wheel(holdMode){if(wheelEl){closeWheel(false);return;}const items=wheelItems();hot=-1;
   wheelEl=document.createElement("div");wheelEl.id="hx-wheel";wheelEl.setAttribute("role","dialog");wheelEl.setAttribute("aria-label","빠른 선택");

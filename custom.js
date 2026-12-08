@@ -352,42 +352,38 @@ function loop(){if(!PV||!el||el.hidden){if(PV)PV.raf=0;return;}const box=$("cz-p
     PV.r.render(PV.sc,PV.cam);}
   PV.raf=requestAnimationFrame(loop);}
 
-/* ── 열고 닫기 ── */
-let welcome=false;
-function open(){build();if(!el.hidden)return;el.hidden=false;note="";dirty=false;tryOn=null;changes=0;render();drawPreview();if(PV&&!PV.raf)loop();
-  if(S.first||welcome){S.first=false;S.asked=true;save();note=welcome?"관악에 오신 걸 환영해요. 먼저 차림을 골라 보세요. 나중에 V 키로 언제든 바꿀 수 있어요.":L("처음이라면 '세트'의 추천 차림부터 눌러 보세요.","New here? Try a suggested outfit under 'Sets' first.");if(welcome)tab="pre";welcome=false;render();}}
-function close(){if(!el||el.hidden)return;el.hidden=true;tryOn=null;
-  if(dirty){dirty=false;const G=window.__g;try{G&&G.toast(S.on?"새 차림으로 갈아입었어요.":"역할 기본 차림으로 돌아왔어요.");if(S.on&&G&&G.badge)G.badge("custom_first","오늘의 착장");}catch(e){}
-    if(changes>0)Custom.outfits++;
-    try{window.__net&&__net.saveNow&&__net.saveNow();}catch(e){}}}
-const useUnifiedAvatar=()=>!!(window.CampusAvatar&&CampusAvatar.status!=="classic"&&CampusAvatar.parts?.length);
-const toggle=()=>{if(useUnifiedAvatar()){CampusAvatar.toggle();return;}if(el&&!el.hidden)close();else open();};
+/* ── 열고 닫기 (옛 큐빅/2D 옷장 제거 → 3D 캐릭터 스튜디오로 완전 통일) ── */
+function openUnified(){
+  const CA=window.CampusAvatar;
+  if(!CA)return;
+  if(CA.parts?.length){CA.open();return;}
+  CA.pending?.then(()=>{if(CA.parts?.length)CA.open();});
+}
+function open(){openUnified();}
+function close(){if(window.CampusAvatar?.isOpen)CampusAvatar.close();if(el&&!el.hidden)el.hidden=true;}
+const toggle=()=>{const CA=window.CampusAvatar;if(!CA)return;if(CA.isOpen)CA.close();else openUnified();};
 addEventListener("keydown",e=>{const t=e.target;if(t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName)&&t.id!=="cz-h")return;
   if(e.key==="Escape"&&el&&!el.hidden){e.stopImmediatePropagation();e.preventDefault();close();return;}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key.toLowerCase()==="v"&&!(window.Vehicles&&Vehicles.wantsV&&Vehicles.wantsV(e))&&window.__g&&$("loading")&&$("loading").hidden){const typing=document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName);if(!typing)toggle();}},true);
 
 const Custom=window.Custom={get S(){return S;},open,close,toggle,apply,set,setMeta,preset,random,reset,keep,wear,count,pub,avatar,unlocked,dyeOk,unpack,pack,OPTS,PRESETS,UNLOCK,EXTRA,PAL,DYES,DEPTC,CHAN,UNI,uniform,uniLocked,toOpt:(mine,tryOn)=>toOpt(S,mine,tryOn),unlockAll:false,outfits:0,randoms:0,
-  get isOpen(){return !!el&&!el.hidden;},get rain(){return RAIN;},refresh(){if(el&&!el.hidden){render();drawPreview();}}};
+  get isOpen(){return !!(window.CampusAvatar&&CampusAvatar.isOpen);},get rain(){return RAIN;},refresh(){}};
 
-/* ── 처음에 꾸미기 ──
-   ① 역할 고르기 카드에 "먼저 캐릭터 꾸미기" 버튼을 붙인다(역할을 고르기 전에도 옷장을 열 수 있다).
-   ② 새로 시작해 역할을 고른 뒤 안내 카드가 닫히면 옷장을 한 번 저절로 연다(S.asked로 한 번만).
-   자동 테스트(webdriver)에서는 다른 테스트를 가리지 않게 ②를 끈다. 켜려면 주소에 ?custom=first */
+/* ── 처음에 꾸미기 ── */
 const AUTO=!navigator.webdriver||/[?&]custom=first/.test(location.search);
 const human=()=>{try{const r=window.__rpg&&__rpg.role,a=A();return !!r&&!(a&&a.NONHUMAN&&a.NONHUMAN[r]);}catch(e){return false;}};
 const busy=()=>{const c=$("card");return !!window.FieldLink?.view||(c&&!c.hidden)||!!document.getElementById("gm-title")||!!document.getElementById("gm-menu")||!!document.getElementById("gm-pause")||(window.GameMenu&&GameMenu.isOpen)||(window.CampusAvatar&&CampusAvatar.isOpen);};
 let uniSig="";
 setInterval(()=>{const G=window.__g;
-  // 직업 복장: 신분, 단계, 삭발이 바뀌면 다시 입히고 다른 사람에게도 알린다
-  {const u=uniform(),k=u?u.role+":"+u.fit+":"+(u.hs||""):"";if(k!==uniSig){const first=uniSig===""&&!k;uniSig=k;if(!first&&G){apply();if(el&&!el.hidden){render();drawPreview();}try{window.__net&&__net.saveNow&&__net.saveNow();}catch(e){}}}}
+  {const u=uniform(),k=u?u.role+":"+u.fit+":"+(u.hs||""):"";if(k!==uniSig){const first=uniSig===""&&!k;uniSig=k;if(!first&&G){apply();try{window.__net&&__net.saveNow&&__net.saveNow();}catch(e){}}}}
   if(!G||!$("loading")||!$("loading").hidden)return;
   // ① 역할 고르기 카드
   const grid=$("roleGrid"),acts=$("cacts");
-  if(grid&&acts&&!$("card").hidden&&!$("cz-first")){const b=G.act("👕 먼저 캐릭터 꾸미기",()=>{if(useUnifiedAvatar()){S.asked=true;save();CampusAvatar.open();}else{welcome=true;open();}});b.id="cz-first";}
+  if(grid&&acts&&!$("card").hidden&&!$("cz-first")){const b=G.act("👕 먼저 캐릭터 꾸미기",()=>{S.asked=true;save();openUnified();});b.id="cz-first";}
   // ② 시작 직후 한 번
-  if(AUTO&&!S.asked&&!(el&&!el.hidden)){let st=false;try{st=!!(window.__rpg&&__rpg.started);}catch(e){}
-    if(st&&!busy()){if(S.on||!human()){if(human()){S.asked=true;save();}return;}if(useUnifiedAvatar()){S.asked=true;save();CampusAvatar.open();}else{welcome=true;open();}}}
+  if(AUTO&&!S.asked){let st=false;try{st=!!(window.__rpg&&__rpg.started);}catch(e){}
+    if(st&&!busy()){if(S.on||!human()){if(human()){S.asked=true;save();}return;}S.asked=true;save();openUnified();}}
 },600);
 
 /* ASSETS가 준비되면 고리를 걸고, 저장된 차림이 있으면 바로 입힌다 */

@@ -949,7 +949,7 @@ const nowLectures=()=>{const w=wday(),m=Math.round(tmin%1440);let n=0;for(const 
 
 /* ───────── 사람 모델 ───────── */
 const bodyG=new THREE.CylinderGeometry(0.32,0.38,1.1,8),headG=new THREE.SphereGeometry(0.28,10,8);
-function person(col){const g=new THREE.Group();const m=new THREE.MeshLambertMaterial({color:col});const b=new THREE.Mesh(bodyG,m);b.position.y=0.55;const h=new THREE.Mesh(headG,new THREE.MeshLambertMaterial({color:"#f1d2b3"}));h.position.y=1.38;b.castShadow=h.castShadow=true;g.add(b,h);g.scale.setScalar(1.25);return g;}
+function person(col){const g=new THREE.Group();const m=new THREE.MeshLambertMaterial({color:col});const b=new THREE.Mesh(bodyG,m);b.position.y=0.55;const h=new THREE.Mesh(headG,new THREE.MeshLambertMaterial({color:"#f1d2b3"}));h.position.y=1.38;b.visible=h.visible=false;b.castShadow=h.castShadow=false;g.add(b,h);g.scale.setScalar(1.25);return g;}
 const dotM=new THREE.MeshBasicMaterial({color:"#e9776b"}),dotG=new THREE.SphereGeometry(0.16,8,6);
 const ringG=new THREE.TorusGeometry(0.55,0.07,6,20),ringM=new THREE.MeshBasicMaterial({color:"#f0b33a"});
 

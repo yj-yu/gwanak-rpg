@@ -326,7 +326,7 @@ function build(){if(el)return;injectCSS();el=document.createElement("div");el.id
 <footer><button type="button" data-a="off">${E(L("칭호 떼기","Remove title"))}</button><button type="button" data-a="wardrobe">👕 ${E(L("옷장","Wardrobe"))}</button><button type="button" class="pri" data-a="close">${E(L("완료","Done"))}</button></footer>`;
   document.body.appendChild(el);
   el.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
-    if(d.a==="close")close();else if(d.a==="off")setTitle(null);else if(d.a==="wardrobe"){close();T_(()=>Custom.open());}
+    if(d.a==="close")close();else if(d.a==="off")setTitle(null);else if(d.a==="wardrobe"){close();T_(()=>(window.CampusAvatar?CampusAvatar.open():Custom.open()));}
     else if(d.f){flt=d.f;render();}else if(d.pos){T_(()=>Custom.setMeta("tpos",d.pos));render();}
     else if(d.pick!=null){setTitle(d.pick);}});
   el.addEventListener("input",e=>{if(e.target.id==="ttp-q"){q=e.target.value.trim();renderList();}});

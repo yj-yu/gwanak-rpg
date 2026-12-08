@@ -217,6 +217,7 @@ function buildPerson(kind,opt={}){
   aL.rotation.z=-0.08;aR.rotation.z=0.08;
   {const wd=opt.w||1;g.scale.set(1.12*sh*wd,1.12*sh,1.12*sh*wd);}
   g.userData.rig={lL,lR,aL,aR,torso,acc,ph:rnd()*6.28,lx:null,lz:null,amp:0,kind};
+  g.visible=false; // 옛 큐빅 사람 캐릭터 비표시 (3D CampusAvatar로 완전 대체)
   RIGS.add(g);return g;}
 
 /* ───────── 걷기 애니메이션 + LOD ───────── */
@@ -508,7 +509,7 @@ function attach(G){
       if(VP){let yaw=Math.atan2(fx,fz);if(t.yaw!=null){let d=yaw-t.yaw;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;yaw=t.yaw+d*Math.min(1,dt*6);}t.yaw=yaw;VP.pose(t.o,x,z,yaw,t.lane>3?VP.MOTO:VP.CAR);}
       else{t.o.position.set(x,G.hAt(x,z),z);t.o.rotation.y=Math.atan2(fx,fz);}t.o.visible=!(h>=1&&h<5)||traffic.indexOf(t)%3===0;}
     const day=h>=6.5&&h<18;
-    for(const k of hikers){if(k.contactActive)continue;k.o.visible=day;if(!day)continue;k.s+=k.dir*k.v*run;if(k.s>route.len-5){k.dir=-1;}if(k.s<5){k.dir=1;}
+    for(const k of hikers){if(k.contactActive)continue;k.o.visible=false;if(!day)continue;k.s+=k.dir*k.v*run;if(k.s>route.len-5){k.dir=-1;}if(k.s<5){k.dir=1;}
       const p=route.at(k.s);const fx=p.dx*k.dir,fz=p.dz*k.dir;const x=p.x-fz*k.side,z=p.z+fx*k.side;k.o.position.set(x,G.standingHeight(x,z),z);k.o.rotation.y=Math.atan2(fx,fz);}
     if(G.CATS)for(const c of G.CATS)if(c.model){const nap=c.nap>0;c.model.userData.awake.visible=!nap;c.model.userData.sleep.visible=nap;}};
 
