@@ -260,11 +260,15 @@ function tick(now){requestAnimationFrame(tick);if(!G||!R.near)return;
     let g=ghPh.get(a.id);if(!g){g={ph:H32(a.id)%628/100,amp:0,x:a.x,z:a.z};ghPh.set(a.id,g);if(ghPh.size>800)ghPh.clear();}
     const mv=Math.hypot(a.x-g.x,a.z-g.z);g.x=a.x;g.z=a.z;g.ph+=Math.min(mv,1.2)*3.2;g.amp+=((mv>0.01||a.mv?0.7:0)-g.amp)*Math.min(1,rdt*8);
     if(d<NEAR_R&&nN<nearCap)writeInst(N,nN++,a.x,y,a.z,a.yaw||0,lk,g.ph,g.amp);else writeInst(F,nF++,a.x,y,a.z,a.yaw||0,lk,g.ph,g.amp);}
-  // 행인: 가까운 사람은 매 프레임, 먼 사람은 4프레임, 화면 밖이나 시야 밖은 16프레임에 한 번 움직인다(밀린 시간은 모아서)
-  for(const w of W){if(!w.st||w.contactActive)continue;w.acc+=gdt0;const b=w.dist<NEAR_R*1.6&&w.vis?1:w.dist<VIEW_R&&w.vis?4:16;
+  // 행인: 화면에 보이는 사람은 매 프레임, 화면 밖이나 시야 밖은 16프레임에 한 번 움직인다(밀린 시간은 모아서).
+  // 예전엔 조금 떨어진 사람을 4프레임에 한 번 옮기고 발 높이를 8프레임에 한 번 재서, 걸을 때 덜덜 끊기고 비탈에서 위아래로 튀었다
+  for(const w of W){if(!w.st||w.contactActive)continue;w.acc+=gdt0;const b=w.dist<VIEW_R&&w.vis?1:16;
     if((frame+w.i)%b===0){w.moved=false;stepWalker(w,w.acc,activeN,target);w.acc=0;if(!w.st)continue;w.dist=Math.hypot(w.x-cx,w.z-cz);}
     if(w.dist>VIEW_R||nN+nF>=drawCap){w.vis=false;continue;}
-    const y=(w.st===1||w.y===0||frame%8===w.i%8)?(w.y=yAt(w.x,w.z)):w.y;sp.center.set(w.x,y+1,w.z);w.vis=fr.intersectsSphere(sp);if(!w.vis)continue;
+    let y=w.y;
+    if(w.y===0||w.st!==1&&frame%8===w.i%8)y=w.y=yAt(w.x,w.z);
+    else if(w.st===1&&(w.dist<NEAR_R*1.6||frame%2===w.i%2)){const h=yAt(w.x,w.z);y=w.y=Math.abs(h-w.y)<1.2?w.y+(h-w.y)*Math.min(1,rdt*(w.dist<NEAR_R*1.6?24:12)):h;}
+    sp.center.set(w.x,y+1,w.z);w.vis=fr.intersectsSphere(sp);if(!w.vis)continue;
     const mv=w.st===1;w.amp+=((mv?0.7:0)-w.amp)*Math.min(1,rdt*8);if(mv)w.ph+=Math.min(w.v*gdt0,1.2)*3.2;
     if(w.dist<NEAR_R&&nN<nearCap)writeInst(N,nN++,w.x,y,w.z,w.yaw,w.lk,w.ph,w.amp);else writeInst(F,nF++,w.x,y,w.z,w.yaw,w.lk,w.ph,w.amp);}
   for(const [im,n] of [[N,nN],[F,nF]]){im.count=n;im.visible=n>0;if(n){im.instanceMatrix.needsUpdate=true;for(const k in im.userData.att)im.userData.att[k].needsUpdate=true;}}
