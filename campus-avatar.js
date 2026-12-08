@@ -813,13 +813,21 @@
     }
    }
    if(r.first){r.last.copy(scratch);r.first=false;}
-   const v=Math.hypot(scratch.x-r.last.x,scratch.z-r.last.z)/Math.max(stepDt,1e-3);
+   // 플레이어와 같은 방식: 속도 추정으로 재생 배속을 매 틱 바꾸지 않는다. 게임 배속(×0.25~×60)에 따라 NPC 이동 거리가 달라져
+   // 걷기와 달리기가 번갈아 바뀌고 재생 속도가 출렁여 떨려 보였다. 움직였는지만 보고 일정한 1.0 배속으로 튼다
+   const moved=Math.hypot(scratch.x-r.last.x,scratch.z-r.last.z);
+   const v=moved/Math.max(stepDt,1e-3);
    r.last.copy(scratch);
-   r.speed+=(Math.min(v,20)-r.speed)*Math.min(1,stepDt*6);
-   let clip="idle",rate=1;
-   if(r.speed>4.5){clip="run";rate=Math.min(1.5,Math.max(.85,r.speed/8.5));}
-   else if(r.speed>.25){clip="walk";rate=Math.min(1.5,Math.max(.75,r.speed/3.2));}
-   play(r.inst,clip,rate);tick(r.inst,stepDt);
+   if(moved>0.004&&moved<30)r.hold=0.3;else r.hold=Math.max(0,(r.hold||0)-stepDt);
+   let clip="idle";
+   if(r.hold>0){
+    if(r.kind==="peer"){ // 다른 플레이어만 달리기를 가린다(걷기 8, 달리기 14m/s). 경계에서 오락가락하지 않게 넉넉한 문턱
+     r.speed+=(Math.min(v,20)-r.speed)*Math.min(1,stepDt*4);
+     clip=r.clipWas==="run"?(r.speed<9.5?"walk":"run"):(r.speed>12?"run":"walk");
+    }else clip="walk";
+   }
+   r.clipWas=clip;
+   play(r.inst,clip,1);tick(r.inst,stepDt);
   }
 
   /* ---------- 메인 프레임 동기화 (index.html frame 루프에서 동일 rdt로 호출, 떨림 제거) ---------- */
