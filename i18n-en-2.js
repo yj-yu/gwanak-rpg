@@ -9520,3 +9520,32 @@ I18N.add({
   "헤어 스타일 ({s}종)":"Hairstyles ({s})","화이트 패딩":"White puffer","활짝 웃음":"Big grin","히메 컷":"Hime cut",
   "히피 웨이브 단발":"Hippie wave bob"
 });
+
+/* 정기 개선 7회차 2026-12-08: main 새 문구(아재 교수 퀴즈, 후일담 배지, 정리한 물건, 채팅 새로고침, 성격 조건) */
+I18N.add({
+"이야기에서 고른 길":"A choice in a story",
+"성격:":"Trait:",
+"또는":"or",
+"자네, 오늘 표정이 시험 전날 같구먼. 개그 하나 듣고 가게. 공짜일세.":"My friend, you look like it's the night before an exam. Stay for one joke. It's free.",
+"30년째 이 정류장에 서 있으니 셔틀 기사님들이 나를 정류장 표지판인 줄 아신다네.":"I've stood at this stop for thirty years. The shuttle drivers think I'm the bus-stop sign.",
+"라떼는 말이야, 이 언덕을 걸어서 올랐네. …지금도 걸어서 오르지만.":"Back in my day, we walked up this hill. ...I still walk up it, mind you.",
+"정답! 자네, 아재의 길에 소질이 있구먼.":"Correct! You have a gift for the way of the dad joke.",
+"허허, 맞혔군! 나보다 빨리 웃었어.":"Ho ho, you got it! You laughed before I did.",
+"맞았어! 이 문제 낼 때 아무도 못 맞힐 줄 알았는데.":"Right! I was sure nobody would get that one.",
+"틀렸네. 괜찮아, 나도 처음 들었을 땐 못 맞혔어. 내가 지은 건데도.":"Wrong. That's all right, I didn't get it the first time either. And I wrote it.",
+"재수강도 못 하는 애매함":"So-so enough that you can't even retake it",
+"성적을 확인했다. 생각보다 나쁘지 않았다. 오리가 낙엽을 내려놓고 갔다. 그래, 전설은 매 학기 새로 쓰면 된다.":"You checked your grades. Not as bad as you feared. A duck dropped a leaf at your feet and left. Right: a legend can be rewritten every semester.",
+"교수님이 수첩을 덮으신다. \"이제 나도 요즘 사람일세.\" 학생들은 박수를 쳤다. 반은 진심이었다.":"The professor closes his notebook. \"Now I'm one of the young folks.\" The students clapped. Half of them meant it.",
+"\"그런가? 자네도 잘 모르는 눈치구먼. 그럼 우리 둘 다 배우는 중일세.\"":"\"Is that so? Looks like you're not sure either. Then we're both still learning.\"",
+"누군가 아재 교수 퀴즈 3일 연속 정답. 아재 교수가 처음으로 박수를 받았다는 소문":"Someone aced the dad-joke professor's quiz three days running. Rumour has it he got applause for the first time",
+"🧹 2시간 정기 채팅창 새로고침이 완료되었어요.":"🧹 The two-hourly chat refresh is done.",
+"3초의 다음 사람":"Next in Line for Three Seconds",
+"문을 열어 주는 사람":"The One Who Opens the Door",
+"질문을 물려받은 사람":"Heir to a Question",
+"겨울을 설명한 사람":"The One Who Explained Winter",
+"우산 당번":"Umbrella Duty",
+"반찬통 배달부":"Side-Dish Courier",
+"세 번째 편지":"The Third Letter",
+"정리한 이야기의 물건":"Keepsake from a retired story",
+"2026-12-07에 정리한 이야기에서 받은 물건. 가방에 남은 것이 깨지지 않게 정의만 둔다.":"An item from a story retired on 2026-12-07. Kept defined so the copy in your bag doesn't break."
+});
