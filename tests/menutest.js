@@ -15,11 +15,17 @@ await p.click('#gm-title [data-a=new]');await p.waitForTimeout(400);
 ok('새로 시작 → 역할 고르기 카드',await p.evaluate(()=>!document.getElementById('gm-title')&&!document.getElementById('card').hidden),await p.evaluate(()=>document.getElementById('cwho').innerText));
 // 첫 역할 고르기(새내기)
 await p.evaluate(()=>{const b=[...document.querySelectorAll('#cacts button,#cbody button')].find(x=>/새내기/.test(x.textContent));b&&b.click();});await p.waitForTimeout(600);
+// 신분을 고르면 '신분증 발급' 확인 카드가 한 번 더 뜬다(rpg-ids.js issue). 확인 단추를 눌러 들어간다(BUG-015)
+await p.evaluate(()=>{const b=[...document.querySelectorAll('#cacts button')].find(x=>/이 신분으로 들어간다/.test(x.textContent));b&&b.click();});await p.waitForTimeout(600);
 await p.evaluate(()=>{for(let i=0;i<3;i++){if(document.getElementById('card').hidden)break;__g.closeCard();}});
 ok('역할 시작됨',await p.evaluate(()=>!!(window.RPG&&RPG._&&RPG._.R.started!==false)));
 // 일시정지
-await p.evaluate(()=>{document.getElementById('card').hidden=true;});await p.keyboard.press('Escape');await p.waitForTimeout(300);
-ok('Esc로 일시정지',await p.evaluate(()=>!!document.getElementById('gm-pause')&&__g.speed===0));await p.screenshot({path:OUT+'/menu_pause.png'});
+// 역할을 시작하면 줄 서 있던 안내 카드(RPG R.queue)가 카드가 닫힐 때마다 하나씩 뜬다. 다 넘긴 뒤 Esc를 눌러야 카드 닫기가 아니라 일시정지가 된다
+for(let i=0;i<30;i++){const st=await p.evaluate(()=>{const c=document.getElementById('card');if(!c.hidden){__g.closeCard();return 1;}const q=window.RPG&&RPG._&&RPG._.R.queue;return q&&q.length?1:0;});if(!st)break;await p.waitForTimeout(500);}
+await p.waitForTimeout(800);await p.evaluate(()=>{document.getElementById('card').hidden=true;});await p.keyboard.press('Escape');
+// 느린 환경(초당 2프레임쯤)에선 300ms 안에 일시정지 창이 안 뜰 수 있어 3초까지 기다린다
+await p.waitForFunction(()=>!!document.getElementById('gm-pause')&&__g.speed===0,null,{timeout:3000}).catch(()=>{});
+ok('Esc로 일시정지',await p.evaluate(()=>!!document.getElementById('gm-pause')&&__g.speed===0),JSON.stringify(await p.evaluate(()=>({pause:!!document.getElementById('gm-pause'),speed:__g.speed,card:!document.getElementById('card').hidden,side:!document.getElementById('side').hidden}))));await p.screenshot({path:OUT+'/menu_pause.png'});
 await p.keyboard.press('Escape');await p.waitForTimeout(200);ok('Esc로 계속하기',await p.evaluate(()=>!document.getElementById('gm-pause')&&__g.speed>0));
 // 게임 메뉴 탭
 await p.keyboard.press('Tab');await p.waitForTimeout(300);ok('Tab으로 게임 메뉴',await p.evaluate(()=>GameMenu.isOpen));
