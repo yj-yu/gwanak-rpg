@@ -69,9 +69,9 @@ function picker() {
 #gw-mode button:hover,#gw-mode button:focus-visible{border-color:#f0b33a}#gw-mode button.last{border-color:#f0b33a}
 #gw-mode b{display:block;font-size:17px;margin-bottom:4px}#gw-mode small{display:block;color:#d5cdb8;font-size:13px;line-height:1.45}
 #gw-mode em{font-style:normal;color:#f0b33a;font-size:12px}
-</style><div class="pane" role="dialog" aria-label="혼자 하기 또는 함께하기 고르기"><h2>어떻게 할까요?</h2><p>두 모드의 진행은 따로 저장돼요. 다음에 들어올 때 다시 고를 수 있어요.</p>
-<div class="two"><button type="button" data-m="multi" class="${last === "multi" ? "last" : ""}"><b>🌐 함께하기</b><small>다른 학생들과 같은 캠퍼스, 같은 시각. 게임 하루가 실제 4시간으로 모두 같이 흘러요(×1 고정, 배속 조절 불가). 진행은 서버에 저장되고 어느 기기에서든 학번으로 불러와요.</small>${last === "multi" ? "<em>지난번에 고른 모드</em>" : ""}</button>
-<button type="button" data-m="single" class="${last === "single" ? "last" : ""}"><b>🚶 혼자 하기</b><small>내 속도로. 배속, 일시정지, 잠자기로 시간을 마음대로 쓰고, 진행은 이 기기에만 저장돼요. 서버에 연결하지 않아요.</small>${last === "single" ? "<em>지난번에 고른 모드</em>" : ""}</button></div></div>`;
+</style><div class="pane" role="dialog" aria-label="혼자 하기 또는 함께하기 고르기"><h2>어떻게 할까요?</h2><p>진행은 모드별로 따로 저장됩니다.</p>
+<div class="two"><button type="button" data-m="multi" class="${last === "multi" ? "last" : ""}"><b>🌐 함께하기</b><small>다른 사람들과 같은 캠퍼스에서 실시간으로 함께합니다.</small>${last === "multi" ? "<em>지난번에 고른 모드</em>" : ""}</button>
+<button type="button" data-m="single" class="${last === "single" ? "last" : ""}"><b>🚶 혼자 하기</b><small>시간을 자유롭게 조절하며 혼자 편하게 플레이합니다.</small>${last === "single" ? "<em>지난번에 고른 모드</em>" : ""}</button></div></div>`;
   d.addEventListener("click", e => { const b = e.target.closest("button[data-m]"); if (b) decide(b.dataset.m); });
   (document.body || document.documentElement).appendChild(d);
   const f = d.querySelector("button.last") || d.querySelector("button"); try { f.focus(); } catch (e) {}
