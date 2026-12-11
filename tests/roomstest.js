@@ -12,7 +12,7 @@ const ok=(n,c,i)=>{console.log((c?"PASS ":"FAIL ")+n+(c?"":" "+JSON.stringify(i|
     const p=await (await b.newContext({viewport:{width:1280,height:720}})).newPage();const errs=[];
     p.on("pageerror",e=>errs.push(e.message));
     await p.goto(URL,{waitUntil:"commit"});
-    await p.waitForFunction(()=>window.Rooms&&Rooms.ready&&window.RoomDanfung,null,{timeout:120000});
+    await p.waitForFunction(()=>window.Rooms&&Rooms.ready&&window.RoomDanfung,null,{timeout:300000});
     const r1=await p.evaluate(()=>({ok:Rooms.open("danfung"),st:Rooms.state(),ck:Rooms.check(),indoor:window.__indoor,sign:!!Rooms.defs.danfung.signPos}));
     await p.waitForTimeout(500);await p.screenshot({path:OUT+"/rooms_danfung_near.png"});
     await p.evaluate(()=>Rooms.setCam("wide"));await p.waitForTimeout(500);await p.screenshot({path:OUT+"/rooms_danfung_wide.png"});

@@ -45,9 +45,9 @@ const busy=()=>performance.now()<busyUntil;
 const F="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
 function planks(k,w,h){k.fillStyle="#b08a5e";k.fillRect(0,0,w,h);for(let y=0;y<h;y+=32){for(let x=(y/32%2)*48-48;x<w;x+=96){
   k.fillStyle=`hsl(${28+Math.random()*6},${34+Math.random()*10}%,${50+Math.random()*10}%)`;k.fillRect(x+1,y+1,94,30);}}}
-function carpet(k,w,h){k.fillStyle="#3a4252";k.fillRect(0,0,w,h);for(let i=0;i<2600;i++){k.fillStyle=Math.random()<0.5?"rgba(255,255,255,.05)":"rgba(0,0,0,.09)";k.fillRect(Math.random()*w,Math.random()*h,2,2);}}
-function foam(k,w,h){k.fillStyle="#2b2d33";k.fillRect(0,0,w,h);const n=8,s=w/n;for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-  const g=k.createLinearGradient(i*s,j*s,(i+1)*s,(j+1)*s);g.addColorStop(0,"#44474f");g.addColorStop(1,"#1d1f24");k.fillStyle=g;k.fillRect(i*s+2,j*s+2,s-4,s-4);
+function carpet(k,w,h){k.fillStyle="#56617a";k.fillRect(0,0,w,h);for(let i=0;i<2600;i++){k.fillStyle=Math.random()<0.5?"rgba(255,255,255,.05)":"rgba(0,0,0,.09)";k.fillRect(Math.random()*w,Math.random()*h,2,2);}}
+function foam(k,w,h){k.fillStyle="#4a4d57";k.fillRect(0,0,w,h);const n=8,s=w/n;for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const g=k.createLinearGradient(i*s,j*s,(i+1)*s,(j+1)*s);g.addColorStop(0,"#7c808c");g.addColorStop(1,"#484b55");k.fillStyle=g;k.fillRect(i*s+2,j*s+2,s-4,s-4);
   k.strokeStyle="rgba(0,0,0,.35)";k.beginPath();if((i+j)%2){for(let x=1;x<4;x++){k.moveTo(i*s+x*s/4,j*s+3);k.lineTo(i*s+x*s/4,(j+1)*s-3);}}else{for(let y=1;y<4;y++){k.moveTo(i*s+3,j*s+y*s/4);k.lineTo((i+1)*s-3,j*s+y*s/4);}}k.stroke();}}
 function banner(k,w,h){k.fillStyle="#7a1f1a";k.fillRect(0,0,w,h);k.fillStyle="#f6d9a8";k.textAlign="center";
   k.font="96px "+F;k.fillText("🍁",w*0.16,h*0.66);k.font="bold 92px "+F;k.fillText(tr(L("단풍","Danfung")),w*0.56,h*0.56);
@@ -55,9 +55,9 @@ function banner(k,w,h){k.fillStyle="#7a1f1a";k.fillRect(0,0,w,h);k.fillStyle="#f
 function setlist(k,w,h){k.fillStyle="#f7f7f2";k.fillRect(0,0,w,h);k.strokeStyle="#9aa0a8";k.lineWidth=10;k.strokeRect(5,5,w-10,h-10);
   k.fillStyle="#b3261e";k.font="bold 40px "+F;k.fillText(tr(L("이번 주 셋리스트","This week's setlist")),36,64);
   k.fillStyle="#1f2a44";k.font="32px "+F;
-  [L("1. 버들골 블루스","1. Beodeulgol Blues"),L("2. 셔틀은 떠나고","2. The Shuttle Has Left"),L("3. 301동 오르막","3. Uphill to Bldg 301"),L("4. 종강 (앵콜)","4. Last Day of Term (encore)")].forEach((s,i)=>k.fillText(tr(s),44,122+i*46));
-  k.fillStyle="#2f7d5b";k.font="26px "+F;k.fillText(tr(L("합주는 B101, 끝나면 줄 정리!","Rehearsal in B101. Coil the cables after!")),44,h-28);}
-function doorTex(label,col){return (k,w,h)=>{k.fillStyle=col;k.fillRect(0,0,w,h);k.strokeStyle="rgba(0,0,0,.3)";k.lineWidth=6;k.strokeRect(10,10,w-20,h-20);
+  [L("1. 버들골 블루스","1. Beodeulgol Blues"),L("2. 셔틀은 떠나고","2. The Shuttle Has Left"),L("3. 301동 오르막","3. Uphill to Bldg 301"),L("4. 종강 (앵콜)","4. Last Day of Term (encore)")].forEach((s,i)=>k.fillText(tr(s),44,118+i*43));
+  k.fillStyle="#2f7d5b";k.font="26px "+F;k.fillText(tr(L("합주는 B101, 끝나면 줄 정리!","Rehearsal in B101. Coil the cables after!")),44,h-24);}
+function doorTex(label,col){return (k,w,h)=>{k.fillStyle="#"+col.toString(16).padStart(6,"0");k.fillRect(0,0,w,h);k.strokeStyle="rgba(0,0,0,.3)";k.lineWidth=6;k.strokeRect(10,10,w-20,h-20);
   k.fillStyle="#d9d4c6";k.fillRect(w*0.2,h*0.16,w*0.6,h*0.12);k.fillStyle="#222";k.textAlign="center";k.font="bold 30px "+F;k.fillText(label,w/2,h*0.245);
   k.fillStyle="#c9c9c9";k.beginPath();k.arc(w*0.82,h*0.55,10,0,7);k.fill();};}
 function photo(i){return (k,w,h)=>{k.fillStyle="#fbfaf5";k.fillRect(0,0,w,h);const hue=[12,205,280,38,150,330][i%6];
@@ -84,7 +84,7 @@ function buildRoom(c){
   c.box(0.6,0.36,1.1,c.mat(0x5a3d22,0.7),-1.55,0.18,0);c.box(0.66,0.04,1.16,c.mat(0x7a5632,0.55),-1.55,0.38,0);
   c.box(0.24,0.012,0.32,c.mat(0xf5f2e8,0.9),-1.5,0.407,-0.25,{ry:0.2,cast:false});c.box(0.2,0.09,0.14,c.mat(0xd9482f,0.6),-1.6,0.445,0.3);c.solid(-1.9,-1.2,-0.6,0.6);
   // 칠판, 보관함, 통기타
-  c.panel(1.8,1.0,c.mat(0xffffff,0.5,{map:c.tex(512,288,setlist)}),-0.5,1.45,-2.285);
+  c.panel(1.8,1.12,c.mat(0xffffff,0.5,{map:c.tex(512,320,setlist)}),-0.5,1.45,-2.285);
   const lk=[0x4f6d8f,0x9c4a3a,0x55795a,0xb8923f];for(let i=0;i<4;i++){c.box(0.5,1.8,0.45,c.mat(lk[i],0.6),1.2+i*0.52,0.9,-2.06);c.box(0.03,0.12,0.02,c.mat(0xd8d8d8,0.4),1.38+i*0.52,1.0,-1.83,{cast:false});}
   c.solid(0.95,3.2,-2.3,-1.8);
   guitar(c,-2.75,-1.98,0.25,0xc98a3c);guitar(c,-2.2,-2.02,-0.1,0x8c5a2b);c.solid(-3.2,-1.9,-2.3,-1.65);
@@ -93,7 +93,7 @@ function buildRoom(c){
   c.panel(1.7,0.64,c.mat(0xffffff,0.8,{map:c.tex(512,192,banner)}),-3.185,1.85,0,{ry:Math.PI/2});
   for(let i=0;i<6;i++)c.panel(0.26,0.3,c.mat(0xffffff,0.7,{map:c.tex(96,112,photo(i))}),-2.4+i*0.5,1.55+(i%2)*0.06,2.285,{ry:Math.PI,rz:(i%2?0.06:-0.05)});
   c.box(3.0,0.008,0.008,c.mat(0x6b5d52,0.8),-1.15,1.76,2.28,{cast:false});
-  door(c,3.185,-0.6,-Math.PI/2,"B101",0x5b6470);door(c,2.2,2.285,Math.PI,"B102",0x7a6a55);
+  door(c,3.185,-0.6,-Math.PI/2,"B101",0x93a0b3);door(c,2.2,2.285,Math.PI,"B102",0x7a6a55);
 
   c.spot({id:"sofa",x:-2.1,z:0.9,n:L("소파에 앉아 보기","Sit on the sofa"),fn:()=>L("푹 꺼진 소파에 앉았다. 합주 끝나고 여기 앉으면 일어나기가 제일 어렵다.","You sink into the saggy sofa. After rehearsal, getting up from here is the hardest part.")});
   c.spot({id:"setlist",x:-0.5,z:-1.6,n:L("셋리스트 칠판 보기","Read the setlist board"),fn:()=>L("이번 주 셋리스트. 네 번째 곡 옆에 누가 '앵콜 안 나오면 그냥 함'이라고 적어 놨다.","This week's setlist. Next to the fourth song someone wrote 'if nobody calls for an encore, we play it anyway'.")});
@@ -108,8 +108,8 @@ function buildRoom(c){
 
 /* ───────── 합주실 B101 ───────── */
 function buildJam(c){
-  c.shell({floor:c.mat(0xffffff,0.98,{map:c.tex(256,256,carpet,4,3)}),wall:c.mat(0xffffff,0.98,{map:c.tex(256,256,foam,4,1.5)}),ceil:0x2a2c31,
-    lights:[[0,-0.6,0xffe2bd,0.85],[-2,1.2,0xffd9c2,0.5],[2,1.2,0xc9dcff,0.5]],amb:0.6});
+  c.shell({floor:c.mat(0xffffff,0.98,{map:c.tex(256,256,carpet,4,3)}),wall:c.mat(0xffffff,0.98,{map:c.tex(256,256,foam,4,1.5)}),ceil:0x6a6d76,
+    lights:[[0,-0.6,0xffe9cf,1.5],[-2,1.2,0xffe0cc,1.1],[2,1.2,0xd6e4ff,1.1]],amb:1.5});
   const chrome=c.mat(0xb9bec6,0.3,{metalness:0.7}),black=c.mat(0x1b1c20,0.7),brass=c.mat(0xc9a23f,0.35,{metalness:0.6});
   // 드럼
   c.box(2.4,0.15,1.7,c.mat(0x3b2d22,0.8),0,0.075,-1.7);
@@ -164,12 +164,12 @@ Rooms.register("danfung",Object.assign({},COMMON,{
   n:L("단풍 동방","Danfung club room"),sub:L("36동 B102호, 공대 밴드 단풍","Bldg 36 B102, Danfung Engineering Band"),
   sign:[L("🎸 단풍 동방","🎸 Danfung"),L("36동 B102, B101 합주실","Bldg 36 B102, B101")],
   enter:L("🎸 단풍 동방 들어가기 (36동 B102)","🎸 Enter the Danfung club room (Bldg 36 B102)"),
-  bounds:{x0:-3.2,x1:3.2,z0:-2.3,z1:2.3},h:2.5,spawn:{x:1.7,z:1.2,yaw:Math.PI},
+  bounds:{x0:-3.2,x1:3.2,z0:-2.3,z1:2.3},h:2.5,spawn:{x:1.2,z:0.5,yaw:Math.PI},
   cams:[{id:"wide",n:L("방 전체","Whole room"),pos:[2.9,2.1,2.0],look:[-1.2,0.9,-0.6]},{id:"board",n:L("칠판","Board"),pos:[-0.5,1.5,0.2],look:[-0.5,1.45,-2.3]}],
   build:buildRoom}));
 Rooms.register("danfung-jam",Object.assign({},COMMON,{hidden:true,
   n:L("단풍 합주실","Danfung rehearsal room"),sub:L("36동 B101호, 악기를 잡아 보세요","Bldg 36 B101. Pick up an instrument"),
-  bounds:{x0:-3.5,x1:3.5,z0:-2.6,z1:2.6},h:2.6,bg:0x0e0f12,spawn:{x:-2.5,z:1.4,yaw:Math.PI/2+0.6},
+  bounds:{x0:-3.5,x1:3.5,z0:-2.6,z1:2.6},h:2.6,bg:0x0e0f12,spawn:{x:-1.7,z:0.9,yaw:Math.PI/2},
   cams:[{id:"wide",n:L("방 전체","Whole room"),pos:[-3.0,2.2,2.3],look:[0.8,0.8,-1.2]},{id:"drums",n:L("드럼","Drums"),pos:[0,1.5,0.9],look:[0,0.8,-1.7]}],
   build:buildJam}));
 })();

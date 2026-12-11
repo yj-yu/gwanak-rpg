@@ -57,7 +57,7 @@ function build(def){
       c.panel(W,H,wm,cx,H/2,b.z0);c.panel(W,H,wm,cx,H/2,b.z1,{ry:Math.PI});
       c.panel(D,H,wm,b.x0,H/2,cz,{ry:Math.PI/2});c.panel(D,H,wm,b.x1,H/2,cz,{ry:-Math.PI/2});
       c.panel(W,D,M(o.ceil==null?0xd9d6cf:o.ceil),cx,H,cz,{rx:Math.PI/2});
-      scene.add(new TH.HemisphereLight(o.sky||0xfff4e6,o.ground||0x6b5d52,o.amb==null?0.85:o.amb));
+      scene.add(new TH.HemisphereLight(o.sky||0xfff4e6,o.ground||0x9a8d80,o.amb==null?1.0:o.amb));
       const lamp=c.mat(0xfffbef,0.4,{emissive:0xfff2cf,emissiveIntensity:1.4});
       (o.lights||[[cx,cz]]).forEach((l,i)=>{c.box(1.1,0.05,0.22,lamp,l[0],H-0.03,l[1],{cast:false});
         const p=new TH.PointLight(l[2]||0xfff1dc,l[3]||0.7,10,1.5);p.position.set(l[0],H-0.3,l[1]);
@@ -182,7 +182,7 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
   if(moving){vx/=vl;vz/=vl;const nx=av.x+vx*2.6*dt,nz=av.z+vz*2.6*dt;let moved=false;
     if(!blocked(nx,av.z)){av.x=nx;moved=true;}if(!blocked(av.x,nz)){av.z=nz;moved=true;}
     if(!moved)av.tx=av.tz=null;av.yaw=Math.atan2(vx,vz);av.bob+=dt*10;}
-  const a=ro.avatar;a.grp.visible=viewMode!=="first"&&!freeCam;
+  const a=ro.avatar;a.grp.visible=viewMode!=="first"&&!freeCam&&Math.hypot(camera.position.x-av.x,camera.position.z-av.z)>0.75;
   a.grp.position.set(av.x,moving?Math.abs(Math.sin(av.bob))*0.035:0,av.z);a.grp.rotation.y=av.yaw;
   const sw=moving?Math.sin(av.bob)*0.45:0;a.legL.rotation.x=sw;a.legR.rotation.x=-sw;a.armL.rotation.x=-sw*0.7;a.armR.rotation.x=sw*0.7;
   if(freeCam){camera.position.lerp(freeCam.pos,Math.min(1,dt*6));camera.lookAt(freeCam.look);}
@@ -214,7 +214,7 @@ function open(id){const def=DEFS[id];if(!def)return false;
   if(ro){T(()=>cur.onClose&&cur.onClose(true));dispose(ro);ro=null;}
   cur=def;ro=build(def);
   const sp=def.spawn||{x:0,z:0,yaw:0};av.x=sp.x;av.z=sp.z;av.yaw=sp.yaw||0;av.tx=av.tz=null;
-  freeCam=null;camYaw=sp.cam==null?(sp.yaw||0)+Math.PI:sp.cam;camPitch=0.12;camDist=2.6;
+  freeCam=null;camYaw=sp.cam==null?(sp.yaw||0)+Math.PI:sp.cam;camPitch=0.2;camDist=2.2;
   ov.hidden=false;openFlag=true;window.__indoor=true;resize();header();
   const c=thirdCam();camera.position.copy(c.pos);camera.lookAt(c.look);
   bind();lastT=performance.now();hintT=0;if(!rafId)rafId=requestAnimationFrame(tick);

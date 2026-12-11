@@ -13,6 +13,6 @@ metadata:
 - 138동 SNUPI 연구실은 그전부터 snupi-lab.js가 같은 방식으로 따로 만든 실내다. 고쳐 옮기지 않고 `Rooms.link`로 목록에만 올렸다. 연구실 분위기 규칙은 [[gwanak-snupi]].
 - `room-danfung.js`: 36동 B102 동방과 B101 합주실. 호수는 실제, 가구와 배치는 사진 없이 지어낸 것. 악기 소리는 Web Audio 합성(음원 파일 없음), 곡 이름은 지어낸 것. 네 악기를 잡고 믹서에서 합주하면 나갈 때 부원은 `Clubs.activity("danfung")`로 기록(하루 한 번은 Clubs가 지킴).
 - 새 방 넣기: `room-<이름>.js`를 만들어 index.html `data-idle`의 rooms.js 뒤에 적고, tests/roomsnode.js처럼 `Rooms.check()`로 시작 자리와 닿지 않는 곳을 본다.
-- 테스트: `node tests/roomsnode.js`(브라우저 없음), `tests/roomstest.js`(스크린샷 4장). 2026-12-11에는 브라우저 테스트를 돌리지 못해 화면 확인이 남아 있다.
+- 테스트: `node tests/roomsnode.js`(브라우저 없음), `tests/roomstest.js`(스크린샷 4장). 2026-12-11 브라우저 테스트 5개 통과, 스크린샷으로 조명과 문 색, 시작 카메라를 손봤다. 두 모듈은 data-idle 맨 앞(게임이 뜨자마자 입구가 생기게).
 - 다음 후보: 다른 동아리 동방(동아리 자료에 방 자료만 얹기), 기숙사 방 3D, 멀티에서 같은 방 사람 보이기.
 Related: [[gwanak-clubs]] [[gwanak-snupi]]

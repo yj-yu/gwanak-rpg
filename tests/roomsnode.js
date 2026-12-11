@@ -9,7 +9,8 @@ const eng=rd("rooms.js"),room=rd("room-danfung.js"),html=rd("index.html");
 ok("문법: rooms.js, room-danfung.js",(()=>{try{new Function(eng);new Function(room);return true;}catch(e){console.error(e);return false;}})());
 ok("가운뎃점 없음",!eng.includes("·")&&!room.includes("·"));
 const idle=(/data-idle="([^"]*)"/.exec(html)||[])[1]||"";
-ok("data-idle에 rooms.js가 room-danfung.js보다 먼저",idle.indexOf(" rooms.js")>0&&idle.indexOf(" rooms.js")<idle.indexOf(" room-danfung.js"));
+const il=idle.split(/\s+/);
+ok("data-idle 맨 앞에 rooms.js, 바로 뒤에 room-danfung.js(게임이 뜨자마자 입구가 생기게)",il[0]==="rooms.js"&&il[1]==="room-danfung.js",il.slice(0,3));
 ok("index.html: 실내에 있는 동안 본 장면 그리기를 쉼",html.includes("if(!window.__indoor)renderer.render(scene,camera)"));
 
 const noop=()=>{};let disposed=0,rendered=0,now=1000;
