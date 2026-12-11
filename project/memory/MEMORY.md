@@ -103,3 +103,4 @@
 - [gwanak-loadsize](gwanak-loadsize.md) — 첫 화면 내려받기 크기: tools/loadsize.js 예산 검사, 영어 사전은 English 고른 사람만, legends 팩, 놀이 모듈(idle-mods.js) 쉬는 틈 로드
 - [gwanak-lecture-links](gwanak-lecture-links.md) — 수업 📚 더 알아보기 외부 학습 링크 lecture-links.json(45과목 216개, 카드 229개), 고르는 기준, 막힌 출처, 가끔 `node tools/checklinks.js`로 다시 확인
 - [coordination.md](coordination.md): 여러 세션 병렬 작업 방법, 에이전트 공통 규칙, 정기 작업, tools/merge.sh
+- [gwanak-rooms](gwanak-rooms.md) — 작은 실내 공간 엔진 rooms.js(window.Rooms): 방마다 캠퍼스와 따로 떨어진 3D 공간, 36동 단풍 동방과 합주실 room-danfung.js, 새 방 넣는 법

@@ -1535,7 +1535,7 @@ function open(roomId,moodId){
   curMood=MOODS[moodId]?moodId:(S().lastMood&&MOODS[S().lastMood]?S().lastMood:defaultMoodFromGame());
   hideUI=false;ov.classList.remove("clean");
   ov.hidden=false;
-  openFlag=true;
+  openFlag=true;window.__indoor=true;
   resize();
   switchRoom(roomId||S().lastRoom||"512");
   bindKeys();
@@ -1546,7 +1546,7 @@ function open(roomId,moodId){
 API.open=open;
 
 function close(){
-  openFlag=false;
+  openFlag=false;window.__indoor=false;
   if(rafId){cancelAnimationFrame(rafId);rafId=0;}
   unbindKeys();
   if(ov)ov.hidden=true;

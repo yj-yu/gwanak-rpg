@@ -9326,7 +9326,7 @@ I18N.add({
 I18N.add({
  "공대 밴드 단풍": "Danfung Engineering Band",
  "가을합주단": "Autumn Ensemble",
- "공과대학 밴드 동아리. 실제 동방은 36동 B102호, 합주실은 B101호이며 정기 공연과 합주 활동을 한다. 게임에서는 학생회관의 동아리 메뉴에서 활동할 수 있다.": "An engineering band club. Its real clubroom is Bldg 36 B102 and rehearsal room is B101, with regular concerts and rehearsals. In the game, activities are available through the Student Center club menu.",
+ "공과대학 밴드 동아리. 실제 동방은 36동 B102호, 합주실은 B101호이며 정기 공연과 합주 활동을 한다. 게임에서는 36동 건물 카드나 문 앞 표지판으로 동방과 합주실에 들어갈 수 있고, 가입은 학생회관에서 한다.": "An engineering band club. Its real clubroom is Bldg 36 B102 and rehearsal room is B101, with regular concerts and rehearsals. In the game, enter the club room and rehearsal room from the Bldg 36 building card or the sign by its door, and join at the Student Center.",
  "단풍의 실제 합주실은 어디에 있을까?": "Where is Danfung's actual rehearsal room?",
  "36동 B101호": "Bldg 36 B101",
  "중앙도서관 열람실": "Central Library reading room",
@@ -9633,4 +9633,11 @@ I18N.add({
 "\"표본은 몇 명이었나요?\" 발표자 얼굴이 환해졌다. 준비해 둔 질문이었나 보다. 다음 주 내 발표 때 그 조가 똑같이 물어 줬다.":"\"How large was your sample?\" The presenter's face lights up. It must have been the question they had prepared for. Next week, at your presentation, that team asks you the very same thing.",
 "오늘 가장 큰 박수였다. 질문이 없다는 뜻의.":"The loudest applause of the day. The kind that means no questions.",
 "교수님… 졸업이 하고 싶어요":"Professor… I want to graduate"
+});
+
+/* 모드 고르기 화면 짧은 설명(mode.js), 실내 공간(rooms.js) 조립 문장 */
+I18N.add({
+ "진행은 모드별로 따로 저장됩니다.": "Progress is saved separately for each mode.",
+ "다른 사람들과 같은 캠퍼스에서 실시간으로 함께합니다.": "Share the same campus with other players in real time.",
+ "시간을 자유롭게 조절하며 혼자 편하게 플레이합니다.": "Play alone at your own pace and control time freely.",
 });
