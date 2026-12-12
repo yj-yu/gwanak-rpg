@@ -1432,7 +1432,7 @@ function sleep(wake,msg){const staminaBeforeSleep=P.st,h=hourOf();const W=(typeo
 
 /* ───────── 시뮬레이션 ───────── */
 let lastMin=Math.floor(tmin),chatCD=0;
-function npcLeave(n){const b=n.loc;if(b&&b!=="WANDER"){const d=NODES[b.door]||[b.c[0],b.c[1]];n.x=d[0];n.z=d[1];if(b.occ)b.occ--;}n.loc=null;n.vis=true;n.obj.visible=true;}
+function npcLeave(n){n._hx=null;const b=n.loc;if(b&&b!=="WANDER"){const d=NODES[b.door]||[b.c[0],b.c[1]];n.x=d[0];n.z=d[1];if(b.occ)b.occ--;}n.loc=null;n.vis=true;n.obj.visible=true;}
 const npcRouter=createNpcRouter(ADJ);
 let npcWarmScheduled=false;
 function prepareNpcOrigin(node){
@@ -1461,12 +1461,25 @@ function npcGo(n,target){
 }
 function npcMinute(n){if(n.panic>0){n.panic-=1;if(n.path.length)return;}const t=slotTarget(n);if(n.loc===t||n.dest===t)return;if(n.loc)npcLeave(n);npcGo(n,t);}
 function moveToward(o,tx,tz,spd,dt){const dx=tx-o.x,dz=tz-o.z,d=Math.hypot(dx,dz);if(d<1e-3)return true;const s=spd*dt;if(s>=d){o.x=tx;o.z=tz;return true;}o.x+=dx/d*s;o.z+=dz/d*s;return false;}
+// Local walkers use real time. Avoid crossing the entire near zone in one
+// accelerated frame. A server clock correction passes zero travel minutes,
+// whereas studying, sleeping and waiting for a bus explicitly skip trips.
+function walkNpc(n,dt,fast,travelMinutes){
+  const skip=fast&&travelMinutes>0,dist=Math.hypot(n.x-P.x,n.z-P.z);
+  const near=!skip&&dist<=260;
+  let budget=near?32*travelMinutes:90*dt;
+  if(!near&&!skip)budget=Math.min(budget,Math.max(32*travelMinutes,dist-260));
+  while(budget>1e-6&&n.path.length){
+    const [x,z]=n.path[0],dx=x-n.x,dz=z-n.z,d=Math.hypot(dx,dz);
+    if(d>budget){n.x+=dx*budget/d;n.z+=dz*budget/d;break;}
+    n.x=x;n.z=z;budget-=d;n.path.shift();
+  }
+  if(skip)n._hx=null;
+}
 function simStep(dt,fast,travelMinutes=dt){ // Explicit time skips advance whole trips; real frames pass physical travel time.
   tmin+=dt;const m=Math.floor(tmin);while(lastMin<m){lastMin++;onMinute(lastMin);}
   for(const n of npcs){if(n.loc||n.contactActive)continue;
-    if(n.path.length){// 플레이어 근처에서는 실제 걸음(초당 3.2m), 멀리 있으면 일정에 맞춰 빠르게 이동
-      const near=!fast&&Math.hypot(n.x-P.x,n.z-P.z)<260;let bud=(near?80:90)*dt;// 남은 이동 거리만큼 여러 지점을 지나간다
-      while(bud>1e-6&&n.path.length){const [tx,tz]=n.path[0];const d=Math.hypot(tx-n.x,tz-n.z);if(d<=bud){n.x=tx;n.z=tz;bud-=d;n.path.shift();}else{n.x+=(tx-n.x)/d*bud;n.z+=(tz-n.z)/d*bud;bud=0;}}}
+    if(n.path.length)walkNpc(n,dt,fast,travelMinutes);
     else if(n.dest==="WANDER"){if(rnd()<0.02*dt)npcGo(n,"WANDER");}
     else if(n.dest){const b=n.dest;n.loc=b;n.dest=null;n.vis=false;n.obj.visible=false;b.occ++;prepareNpcOrigin(b.door);}}
   const r=activeRumor();if(r){const vis=npcs.filter(n=>n.vis);for(let i=0;i<vis.length;i++)for(let j=i+1;j<vis.length;j++){const a=vis[i],b=vis[j];
@@ -1745,6 +1758,30 @@ const WX={rain:false,heavy:false,k:0};let lastRainDt=0.016;
 addEventListener("gwanak:weather",e=>{const d=e.detail||{};WX.rain=!!d.rain;WX.heavy=!!d.heavy;document.body.classList.add("gfx-rain3d");});
 const RAIN=(()=>{const n=MOBILE?700:1600,pos=new Float32Array(n*2*3);for(let i=0;i<n;i++){const x=(Math.random()-.5)*90,y=Math.random()*30-4,z=(Math.random()-.5)*90;pos.set([x,y,z,x+0.15,y+1.1,z],i*6);}
   const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(pos,3));const m=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:"#c9d6e2",transparent:true,opacity:0,depthWrite:false}));m.frustumCulled=false;m.visible=false;scene.add(m);return m;})();
+// Contact physics owns the full transform until it releases the pedestrian.
+function poseNpc(n,dt){
+  if(n.contactActive)return;
+  const dx=n.x-n._hx,dz=n.z-n._hz;
+  const moved=n._hx!==n.x||n._hz!==n.z;
+  const snap=n._hx==null||n._hz==null||n._hy==null||dx*dx+dz*dz>36;
+  const settling=n._floor!==n._hy;
+  if(moved||snap||n._floor==null){
+    n._hx=n.x;n._hz=n.z;n._floor=standingHeight(n.x,n.z);
+    if(snap||Math.abs(n._floor-n._hy)>=1.2)n._hy=n._floor;
+  }
+  // Keep converging on the cached floor even after the final waypoint.
+  if(n._hy!==n._floor){
+    n._hy+=(n._floor-n._hy)*(-Math.expm1(-24*dt));
+    if(Math.abs(n._floor-n._hy)<.0001)n._hy=n._floor;
+  }
+  if(moved||snap||settling)n.obj.position.set(n.x,n._hy,n.z);
+  const next=n.path[0];
+  if(!next&&(snap||!moved))return;
+  const x=next?next[0]-n.x:dx,z=next?next[1]-n.z:dz;
+  if(x*x+z*z<1e-10)return;
+  const yaw=Math.atan2(x,z),rot=n.obj.rotation,d=yaw-rot.y;
+  rot.y=snap?yaw:rot.y+Math.atan2(Math.sin(d),Math.cos(d))*(-Math.expm1(-12*dt));
+}
 function frame(now){
   const rdt=Math.min(0.1,(now-last)/1000);last=now;if(document.hidden){requestAnimationFrame(frame);return;}const dt=rdt*speed/TSCALE;
   if(dt>0)simStep(dt,false,rdt/TSCALE);
@@ -1758,12 +1795,12 @@ function frame(now){
   const prevFootY=P.obj.position.y;
   const footY=(Math.abs(P.x-P.obj.position.x)<6&&Math.abs(P.z-P.obj.position.z)<6&&Math.abs(rawFootY-prevFootY)<1.2)?prevFootY+(rawFootY-prevFootY)*(1-Math.exp(-rdt*24)):rawFootY;
   P.obj.position.set(P.x,footY,P.z);P.obj.rotation.y=P.yaw;P.obj.visible=!P.inside&&!P.riding&&!photo&&!fpv;
+  const r=activeRumor();
+  for(const n of npcs){n.obj.matrixWorldAutoUpdate=n.obj.visible;if(!n.vis)continue;
+    poseNpc(n,motionSeconds);
+    n.dot.visible=!photo&&!!(r&&n.rum.has(r.id));n.ring.visible=!photo&&!!(n.quest&&!n.quest.done);if(n.bubT>0){n.bubT-=rdt;if(n.bubT<=0)clearBubble(n);}}
   window.CampusAvatar?.step?.(rdt);
   window.FleetTransit?.frame(rdt,!photo&&!fpv);
-  const r=activeRumor();
-  for(const n of npcs){n.obj.matrixWorldAutoUpdate=n.obj.visible;if(!n.vis)continue;const nx=n.path.length?n.path[0]:null;
-    if(n._hx!==n.x||n._hz!==n.z||n._hy==null){n._hx=n.x;n._hz=n.z;{const h=standingHeight(n.x,n.z);n._hy=(n._hy!=null&&Math.abs(h-n._hy)<1.2)?n._hy+(h-n._hy)*(1-Math.exp(-rdt*24)):h;}n.obj.position.set(n.x,n._hy,n.z);if(nx)n.obj.rotation.y=Math.atan2(nx[0]-n.x,nx[1]-n.z);}
-    n.dot.visible=!photo&&!!(r&&n.rum.has(r.id));n.ring.visible=!photo&&!!(n.quest&&!n.quest.done);if(n.bubT>0){n.bubT-=rdt;if(n.bubT<=0)clearBubble(n);}}
   for(const c of CATS){if(c._hx!==c.x||c._hz!==c.z||c._hy==null){c._hx=c.x;c._hz=c.z;c._hy=standingHeight(c.x,c.z);c.obj.position.set(c.x,c._hy,c.z);c.obj.rotation.y=Math.atan2(c.tx-c.x,c.tz-c.z)-Math.PI/2;}}
   if(!MOBILE||hudT-rdt<=0||photo){const maxLD=MOBILE?Math.min(180,Math.max(110,camDist*2.2)):Math.max(120,camDist*4);for(const b of NAMED){const d=Math.hypot(b.c[0]-P.x,b.c[1]-P.z);b.labelS.visible=!photo&&!b.collapsed&&d<maxLD;}}
   let q=P.quests.find(q=>!q.done);if(!q){const c=P.classes.find(c=>c.st==="todo");if(c)q={type:"class",target:c.b};}if(q){let x,y,z;if(q.type==="cat"){const c=CATS.find(c=>c.name===q.target);x=c.x;z=c.z;y=hAt(x,z)+3.5;}else{x=q.target.c[0];z=q.target.c[1];y=q.target.top+11;}
