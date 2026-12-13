@@ -206,7 +206,7 @@ function apply(o,opt){opt=opt||{};if(!G)G=window.__g;if(window.Yeongeon?.active)
   R.dexB=P.dexB.size;R.met=G.npcs.filter(n=>n.met).length;R.qdone=P.quests.filter(q=>q.done&&!q.rpg).length;
   pendingExt=o.ext||{};for(const [k,h] of Object.entries(EXT)){try{h.apply(pendingExt[k]);}catch(e){console.warn("RPGSave ext "+k,e);}}
   G.markSide();A.renderUI();return true;}
-function save(slot,silent){if(!R.started)return false;try{localStorage.setItem(KEY(slot),JSON.stringify(window.RPGSave.collect()));if(!silent)G.toast(`저장했어요 (${slot==="auto"?"자동":"슬롯 "+slot})`);return true;}catch(e){if(!silent)G.toast("저장 실패: 브라우저 저장소가 막혀 있어요");return false;}}
+function save(slot,silent){if(!R.started)return false;slot=slot==null?"auto":slot;try{localStorage.setItem(KEY(slot),JSON.stringify(window.RPGSave.collect()));if(!silent)G.toast(`저장했어요 (${slot==="auto"?"자동":"슬롯 "+slot})`);return true;}catch(e){if(!silent)G.toast("저장 실패: 브라우저 저장소가 막혀 있어요");return false;}}
 function read(slot){try{const j=JSON.parse(localStorage.getItem(KEY(slot))||"null");return j&&!validate(j)?j:null;}catch(_){return null;}}
 function v1toV2(j){// rpg-more.js의 옛 자동 저장(gwanak.rpg.v1)을 v2로
   return {format:FORMAT,version:VERSION,savedAt:new Date(j.at||Date.now()).toISOString(),game:{day:Math.floor(j.t/1440),minute:Math.floor(j.t%1440),t:j.t},

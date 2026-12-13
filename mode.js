@@ -49,6 +49,7 @@ function decide(m, early) {
   document.documentElement.classList.toggle("mode-multi", m === "multi"); document.documentElement.classList.toggle("mode-single", m === "single");
   if (m === "multi" && !document.getElementById("gw-mode-css")) { const st = document.createElement("style"); st.id = "gw-mode-css"; st.textContent = ".mode-multi #sp0,.mode-multi [data-s=sp0]{display:none!important}"; (document.head || document.documentElement).appendChild(st); }
   const el = document.getElementById("gw-mode"); if (el) el.remove(); pickerOpen = false;
+  if (!early && window.GwanakMode) window.GwanakMode._picked = true;
   resolve(m);
 }
 /* 모드 바꾸기(로비에서 부른다): 적어 두고 새로 고친다. 실제로 바꾸는 것은 다음에 열릴 때. */

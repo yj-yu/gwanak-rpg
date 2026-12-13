@@ -239,7 +239,7 @@ function introSteps(){const s3=STEP3[S.intro.style||"explore"]||STEP3.explore;re
  {t:"📅 오늘 카드 열어 보기",tip:"상태판의 📅 버튼. 매일 출석, 오늘의 목표, 럭키 장소가 여기 있어요.",open:true}];}
 function isNewcomer(){if(!fresh)return false;const r=R();if(!r)return false;return (r.lv||1)<=1&&(r.xp||0)<60&&stampN()<2&&T(()=>Collect.got.size,0)<3&&!T(()=>__rpgs.titles.length,0);}
 function introTick(inc){const I=S.intro;if(I.done)return;
-  if(!I.style){if(!I.asked&&!TEST&&!busy()){I.asked=true;askStyle();}return;}
+  if(!I.style){I.asked=true;I.style="explore";saveSoon();try{QuestNav.track("core:intro");}catch(_){}pill();return;}
   const st=introSteps()[I.step];if(!st){finishIntro();return;}let ok=false;
   if(st.near||st.r&&st.at&&!st.k){const p=T(st.at,null);if(p&&dist(p)<(st.r||12))ok=true;}
   if(st.k&&(inc[st.k]||(st.alt&&inc[st.alt])))ok=true;if(st.open&&S.day.opened)ok=true;
@@ -410,7 +410,7 @@ function tick(){if(document.hidden)return;G=window.__g||G;if(!G||!G.P)return;tk+
   try{goalTick(inc);luckyTick();giftTick();}catch(e){console.warn("core day",e);}
   if(tk%4===0){try{storyTick();}catch(e){console.warn("core story",e);}try{skinTick();}catch(_){}}
   if(tk%20===0)try{albumTick();}catch(e){console.warn("core album",e);}
-  if(!TEST&&S.intro.done&&!S.day.shown&&tk>20&&!busy()){S.day.shown=true;saveSoon();today();}}
+  if(!TEST&&S.intro.done&&!S.day.shown&&tk>20&&!busy()){S.day.shown=true;saveSoon();badgeDot();}}
 function boot(){if(!window.__g||!window.__g.P||!document.querySelector("#hud .btns")){setTimeout(boot,400);return;}G=window.__g;css();
   let n=0;const ui=()=>{if(!addUI()&&n++<20)setTimeout(ui,500);else setTimeout(addUI,2000);};ui();
   let m=0;const wu=()=>{if(!wrapUnlocks()&&m++<20)setTimeout(wu,500);};wu();

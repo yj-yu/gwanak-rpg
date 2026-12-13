@@ -1165,12 +1165,26 @@ function install(g){G=g;R=g.renderer;
   AUTO.t0=performance.now();BOOT_AT=AUTO.t0;
   const lowDev=!!(navigator.deviceMemory&&navigator.deviceMemory<=4);
   const start=API.mode==="auto"?(MOBILE||lowDev?"low":"mid"):API.mode;setTier(start,bootQualitySource);
-  let tickP=0;
+  let tickP=0,staticFrozen=0,smWas=false;
+  function freezeStatic(){
+    const sm=!!(G.SM&&G.SM.on);
+    if(sm){if(!smWas){smWas=true;for(const b of G.B)if(b.mesh)b.mesh.matrixAutoUpdate=true;}return;}
+    if(smWas){smWas=false;staticFrozen=0;}
+    const bqPend=window.BuildQueue?BuildQueue.pending:0;
+    const scLen=G.scene.children.length;
+    if(bqPend>0||staticFrozen===scLen)return;
+    staticFrozen=scLen;
+    for(const b of G.B){const m=b.mesh;if(!m||b.collapsed)continue;if(m.matrixAutoUpdate||m._fy!==m.position.y){m._fy=m.position.y;m.updateMatrix();m.updateMatrixWorld(false);m.matrixAutoUpdate=false;}}
+    for(const nm of ["gwanak-mountain-streams","gwanaksan-summit-landmarks","clubFairTents","gigBoard","siegePoles","siegeFlags"]){
+      const g0=G.scene.getObjectByName(nm);if(!g0||g0._gwFrz)continue;g0._gwFrz=true;g0.updateMatrixWorld(true);
+      g0.traverse(o=>{if(!o.isSkinnedMesh)o.matrixAutoUpdate=false;});
+    }
+  }
   setInterval(()=>{if(document.hidden||window.__gwCtxLost)return;try{const nw=performance.now(),age=nw-BOOT_AT,ph=(tickP++)&3;
     if(ph===0){if(age>700){impInit();impTick(false);}}
     else if(ph===1){treeTick();pointsTick();if(age>250&&P.ao)aoTick();}
     else if(ph===2){if(age>1150&&P.grass)grassTick(false);}
-    else{const refGap=tier==="ultralow"||(MOBILE&&tier==="low")?45000:12000;if(age>1700&&(!REF.n||nw-(REF._t||0)>refGap)){REF._t=nw;refTick();}}
+    else{freezeStatic();const refGap=tier==="ultralow"||(MOBILE&&tier==="low")?45000:12000;if(age>1700&&(!REF.n||nw-(REF._t||0)>refGap)){REF._t=nw;refTick();}}
   }catch(e){if(ST.errors++<5)console.warn("[render] tick",e);}},250);treeTick();
   API.releaseTargets=()=>{
     cancelTierChange();

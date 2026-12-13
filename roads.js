@@ -2208,6 +2208,7 @@ mMrk.onBeforeCompile=shader=>{
     if (vMapUv.y < 0.0) diffuseColor.rgb *= 1.0 - 0.48 * joint * (1.0 - smoothstep(0.025, 0.12, px));
   `);
 };
+mMrk.customProgramCacheKey=()=>"gwRoadMrk";
 const atTex=new T.CanvasTexture(AT);atTex.colorSpace=T.SRGBColorSpace;atTex.anisotropy=roadAnisotropy;
 const mDec=off(new T.MeshLambertMaterial({map:atTex,transparent:true,alphaTest:0.35,depthWrite:false,vertexColors:true}),-2,-8);
 const mPole=new T.MeshLambertMaterial({vertexColors:true});

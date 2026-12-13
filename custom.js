@@ -383,7 +383,7 @@ setInterval(()=>{const G=window.__g;
   if(grid&&acts&&!$("card").hidden&&!$("cz-first")){const b=G.act("👕 먼저 캐릭터 꾸미기",()=>{S.asked=true;save();openUnified();});b.id="cz-first";}
   // ② 시작 직후 한 번
   if(AUTO&&!S.asked){let st=false;try{st=!!(window.__rpg&&__rpg.started);}catch(e){}
-    if(st&&!busy()){if(S.on||!human()){if(human()){S.asked=true;save();}return;}S.asked=true;save();openUnified();}}
+    if(st){S.asked=true;save();}}
 },600);
 
 /* ASSETS가 준비되면 고리를 걸고, 저장된 차림이 있으면 바로 입힌다 */

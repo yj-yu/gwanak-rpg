@@ -367,6 +367,7 @@
       `);
       window.Forest?.mountainAtmosphere?.(shader);
     };
+    material.customProgramCacheKey=()=>"gwMtnSurf";
     return material;
   }
 
@@ -470,6 +471,7 @@
     // Frustum culling and draw calls belong to its independently bounded children.
     api.mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({visible:false}));
     api.mesh.position.y=-base;
+    api.mesh.matrixAutoUpdate=false;api.mesh.updateMatrix();
     api.mesh.name="gwanak-mountain-ground";
     const nearDistance=matchMedia("(max-width: 760px)").matches?420:620;
     const detailedTiles=mountTiles(api.mesh,geometry,nearDistance);

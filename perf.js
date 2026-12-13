@@ -82,7 +82,8 @@ function step(){pending=false;const t0=now();let ran=0;while(Q.length&&now()-t0<
     ran++;recordBuild(t.name,s,now()-s,true,true);}
   if(Q.length)schedule();}
 function schedule(){if(pending)return;pending=true;let fired=false;const run=()=>{if(fired)return;fired=true;step();};
-  if(MOBILE){setTimeout(()=>requestAnimationFrame(run),160);setTimeout(run,420);}
+  if(MOBILE){setTimeout(()=>requestAnimationFrame(run),180);setTimeout(run,450);}
+  else if(window.requestIdleCallback){requestAnimationFrame(()=>requestIdleCallback(run,{timeout:220}));setTimeout(run,300);}
   else{requestAnimationFrame(()=>setTimeout(run,0));setTimeout(run,250);}}
 function kick(){if(started)return;started=true;
   // 첫 화면이 그려진 뒤 시작: __g가 생기고 rAF 두 번 (휴대폰은 초기 지형 업로드 뒤 메모리가 안정되도록 600ms 여유)
@@ -110,7 +111,7 @@ function advanceSlice(job,deadline){
 }
 function runSlices(){
   sliceFrame=sliceTimer=0;
-  const deadline=OFF?Infinity:now()+3,eligible=[];
+  const deadline=OFF?Infinity:now()+(MOBILE?2:2.5),eligible=[];
   for(const job of slices){
     const distance=distanceToJob(job);
     if(Number.isFinite(distance))eligible.push({job,distance});
@@ -202,7 +203,7 @@ function guardMobileTextures(){
    2) 컨텍스트 유실, 백그라운드 전환(visibilitychange), 페이지 이탈(pagehide), 그리고 휴대폰에서는 10초마다
       즉시 RPGSave.save()를 호출해 혹시라도 브라우저가 탭을 다시 읽더라도 방금 전 위치와 진행도가 그대로 이어지게 한다. */
 function emergencySave(){
-  try{if(window.RPGSave&&typeof RPGSave.save==="function")RPGSave.save();}catch(_){}
+  try{if(window.RPGSave&&typeof RPGSave.save==="function")RPGSave.save("auto",true);}catch(_){}
 }
 function guardWebGLContext(){
   const cv=document.getElementById("c");

@@ -57,10 +57,10 @@ function showTitle(){if(titleEl)return;speedBefore=(G.speed!=null?G.speed:1)||1;
       <button type="button" class="gm-big" data-a="settings">설정</button>
     </nav>
     <p class="foot">지도 © OpenStreetMap 기여자. 등장인물은 가상 인물입니다</p>`;
-  document.body.appendChild(titleEl);
+  document.body.appendChild(titleEl);document.body.classList.add("gm-title-on");
   titleEl.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{try{window.__audio&&__audio.unlock();}catch(_){}snd("click");titleAct(b.dataset.a);});
   setTimeout(()=>{const f=titleEl&&titleEl.querySelector(".gm-big");f&&f.focus();},50);}
-function hideTitle(){if(!titleEl)return;titleEl.remove();titleEl=null;try{G.setSpeed(speedBefore||1);}catch(_){}}
+function hideTitle(){if(!titleEl)return;titleEl.remove();titleEl=null;document.body.classList.remove("gm-title-on");try{G.setSpeed(speedBefore||1);}catch(_){}}
 function titleAct(a){
   if(a==="new"){hideTitle();
     if($("card").hidden||!$("roleGrid")){const a2=A();if(window.RPGJobs&&RPGJobs.gate)try{RPGJobs.gate();}catch(_){}else if(a2&&a2.rolePicker)try{a2.rolePicker();}catch(_){}}}
@@ -333,7 +333,8 @@ const wait=setInterval(()=>{if(!(window.__g&&__g.P&&$("hud")))return;clearInterv
   const bt=document.querySelector("#hud .btns");if(bt&&!$("gm-btn")){const b=document.createElement("button");b.type="button";b.id="gm-btn";b.textContent="☰ 게임 메뉴";b.title="게임 메뉴 (Tab)";b.onclick=()=>open(cur);bt.prepend(b);}
   // 휴대폰 빠른 줄에도
   const addQ=()=>{const q=document.querySelector("#hud .ui-quick");if(q&&!$("gm-qbtn")){const b=document.createElement("button");b.type="button";b.id="gm-qbtn";b.className="ui-ico";b.textContent="🎒 가방";b.setAttribute("aria-label","게임 메뉴");b.onclick=()=>open("bag");q.insertBefore(b,q.children[1]||null);}};addQ();setTimeout(addQ,1500);
-  if(!TEST){const go=()=>{if($("loading")&&!$("loading").hidden){setTimeout(go,300);return;}showTitle();};go();}
+  if(!TEST){const go=()=>{if($("loading")&&!$("loading").hidden){setTimeout(go,300);return;}
+    if(!hasContinue()&&window.GwanakMode?._picked&&!/[?&]title=1/.test(location.search))titleAct("new");else showTitle();};go();}
 },200);
 
 window.GameMenu={open,close,pause,resume,title:showTitle,hideTitle,get tab(){return cur},get isOpen(){return !!menuEl},tabs:TABS.map(t=>t.id),render:R};

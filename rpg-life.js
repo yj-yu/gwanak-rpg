@@ -221,7 +221,7 @@ const semStep=()=>{const c=semChain();return c?adapt(c.steps[L.sem.step]):null;}
 const stepTarget=sp=>{if(!sp||!sp.at)return null;try{return sp.at();}catch(_){return null;}};
 function semBegin(){const sp=semStep();L.sem.base=sp&&sp.do?sv(sp.do):null;syncQuests();}
 function semCheck(){const w=semNow();const occ=w.id+":"+Math.floor(day()/7);if(L.sem.occ===occ)return;L.sem.occ=occ;L.sem.cur=w.id;L.sem.step=0;semBegin();
-  const c=CHAINS[w.id];if(!QUIET)A.R.queue.push(()=>{card(`${w.icon} 이벤트 주간: ${w.name}`,`퀘스트 체인, ${c.steps.length}단계`,`<p><b>${E(c.name)}</b></p><p class="note">끝까지 하면 칭호 「${E(c.title)}」와 보상. 노란 화살표나 퀘스트 목록을 따라가세요. 달력은 캐릭터 → 📅.</p>`);G.act("좋아!",G.closeCard,true);G.act("📅 학기 달력",calendarCard);});}
+  const c=CHAINS[w.id];if(!QUIET)try{G.toast(`${w.icon} ${w.name}: ${c.name}`);}catch(_){}}
 function semAdvance(){const c=semChain(),sp=semStep();if(!c||!sp)return;L.sem.step++;xp(30,"이벤트 주간");A.R.log.push(`${c.name}: ${sp.title}`);
   const last=L.sem.step>=c.steps.length;let html=`<p>${E(sp.txt||"")}</p>`;
   if(last){const id=L.sem.cur,rw=c.reward;L.sem.done[id]=(L.sem.done[id]||0)+1;L.sem.cur=null;

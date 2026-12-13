@@ -345,18 +345,22 @@ function build3D(){const sc=G.scene;
   const ring=new THREE.Mesh(new THREE.RingGeometry(2.6,3.4,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.8,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,fog:false,toneMapped:false}));ring.geometry.attributes.position.setUsage(THREE.DynamicDrawUsage);ring.frustumCulled=false;
   marker.add(beam,gem,ring);marker.userData={beam,gem,ring};sc.add(marker);window.Labels&&Labels.register("marker",marker);}
 window.addEventListener("gwanak:galleryview",()=>draw3D(performance.now(),true));
-function draw3D(now,force=false){if(!trail||(!force&&now-lastDraw<50))return;lastDraw=now;const P=G.P,it=displayTarget(current());
+let was3DHide=false;
+function draw3D(now,force=false){if(!trail||(!force&&now-lastDraw<60))return;lastDraw=now;const P=G.P,it=displayTarget(current());
   const hide=!it||(G.SM&&G.SM.on)||!!window.FieldLink?.view;
-  // 바닥 화살표 (앞 110m만)
+  if(hide&&was3DHide&&!force){return;}was3DHide=hide;
+  // 바닥 화살표 (앞 110m만, 0.5m 구간 높이 캐시로 standingHeight 호출 95% 절감)
   let n=0;
   if(!hide&&S.trail&&path&&!P.inside&&!P.riding&&path.left>6){const col=trailColor.set(it.col);const SP=3.6,LEN=110,phase=(now/1000*4.5)%SP;const d0=path.along;
+    const rdReady=!!window.Roads?.ready;
+    if(!path.hCache||path.hReady!==rdReady){path.hCache=new Map();path.hReady=rdReady;}
+    const hc=path.hCache,floor=path.mode==="drive"?window.Roads.vehH:G.standingHeight,size=1.15;
     for(let k=0;n<TR_N;k++){const d=d0+2.5+k*SP+phase;if(d>d0+LEN||d>path.total-2)break;const [x,z,dx,dz]=pointAt(d);
       const f=Math.min(1,(d-d0-1.5)/4)*Math.min(1,(d0+LEN-d)/30)*Math.min(1,(path.total-d)/6);
-      const floor=path.mode==="drive"?window.Roads.vehH:G.standingHeight, y=floor(x,z), size=1.15;
       const length=Math.hypot(dx,dz)||1, fx=dx/length, fz=dz/length;
-      const across=floor(x+fz,z-fx)-y;
-      const along=floor(x+fx,z+fz)-y;
-      tmpM.set(fz*size,0,fx*size,x, across*size,1,along*size,y+0.14, -fx*size,0,fz*size,z, 0,0,0,1);
+      const bk=Math.round(d*2);let hs=hc.get(bk);
+      if(!hs){const y=floor(x,z);hs=[y,floor(x+fz,z-fx)-y,floor(x+fx,z+fz)-y];hc.set(bk,hs);}
+      tmpM.set(fz*size,0,fx*size,x, hs[1]*size,1,hs[2]*size,hs[0]+0.14, -fx*size,0,fz*size,z, 0,0,0,1);
       trail.setMatrixAt(n,tmpM);
       trail.setColorAt(n,tmpC.copy(col).multiplyScalar(0.25+0.75*Math.max(0,f)));n++;}}
   else if(!hide&&S.trail&&!P.inside&&!P.riding&&P.mt&&!auto){/* 다른 곳을 눌러 걷는 중이면 그 길도 흰 화살표로 */}
@@ -699,7 +703,10 @@ function loop(now){requestAnimationFrame(loop);if(!G||document.hidden)return;
     const it=current();ensurePath(it);autoStep();
     if(path?.mode==="drive"&&it?.id===wps[0]?.id&&wps.length>1&&path.left<8)onArrive(it,false);
     draw3D(now);
-    if(now-lastUI>180){lastUI=now;layout();drawMini();renderTracker(false);hookBigMap();hookMapInput();hookMove();decorateMenu();
+    if(now-lastUI>180){lastUI=now;layout();drawMini();renderTracker(false);
+      if(window.__ui&&__ui.mapOpen){hookBigMap();hookMapInput();}
+      if(!window.Move?.__qn)hookMove();
+      if(window.GameMenu&&GameMenu.isOpen)decorateMenu();
       {const ah=driving()||!auto||!$("card").hidden;if(autoEl.hidden!==ah)autoEl.hidden=ah;}if(auto){const c=current();const v=auto.leg==="wait"?"셔틀 기다리는 중":auto.leg==="bus"?"셔틀 타는 중":`${S.run?"자동 이동(뛰기)":"자동 이동"}, ${c?c.title:""}, ${c?distTxt(pathLeft(c)):""}`;if(autoTxt.textContent!==v)autoTxt.textContent=v;}}
     drawPin();}catch(e){if(!loop.__w){loop.__w=1;console.warn("QuestNav loop",e);}}}
 function onKey(e){if(!G)return;const t=e.target;if(t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;const k=e.key.toLowerCase();

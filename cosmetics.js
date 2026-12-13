@@ -342,11 +342,12 @@ function bagSweep(){const W=T_(()=>window.RPGX._.W,null),I=T_(()=>window.RPGX._.
 /* ───────── 조건 획득 (칭호, 계절, 랭킹, 드랍) ───────── */
 let lastDrop=-1;
 function sweep(){
+  const preStart=!R().started||!!document.getElementById("gm-title")||!!document.getElementById("gw-mode");
   for(const it of Object.values(BY)){if(S.own[it.id])continue;const g=it.get;
-    if(g.season&&g.season.includes(month())){grant(it.id,L("계절 한정","Seasonal"));continue;}
-    if(g.title&&hasTitle(g.title)){grant(it.id,L("칭호 보상","Title reward"));continue;}
-    if(g.rank&&S.rank&&S.rank<=g.rank){grant(it.id,L("랭킹 보상","Ranking reward"));continue;}
-    if((g.legend&&legends()>=g.legend)||(g.quest&&legendDone(g.quest))){grant(it.id,L("퀘스트 보상","Quest reward"));continue;}
+    if(g.season&&g.season.includes(month())){grant(it.id,L("계절 한정","Seasonal"),preStart);continue;}
+    if(g.title&&hasTitle(g.title)){grant(it.id,L("칭호 보상","Title reward"),preStart);continue;}
+    if(g.rank&&S.rank&&S.rank<=g.rank){grant(it.id,L("랭킹 보상","Ranking reward"),preStart);continue;}
+    if((g.legend&&legends()>=g.legend)||(g.quest&&legendDone(g.quest))){grant(it.id,L("퀘스트 보상","Quest reward"),preStart);continue;}
     if(g.lv&&lv()>=g.lv){grant(it.id,null,true);continue;}}
   // 희귀 드랍: 아이템이 떨어질 때마다 1.2% 확률로 아직 없는 드랍 꾸미기 하나, 0.8%로 염료 하나
   const dn=T_(()=>Items.S.tot.drop,null);if(dn!=null){if(lastDrop<0)lastDrop=dn;

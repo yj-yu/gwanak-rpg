@@ -247,8 +247,8 @@ API.prepareNextMaterial=function(){
 function buildHM(){if(U.gpHM.value||ST.hm)return;if(!R.capabilities.isWebGL2)return;ST.hm=true;
   const bd=(G.D&&G.D.bounds)||[-1150,-1110,975,1830];const W=512,H=Math.round(512*(bd[3]-bd[1])/(bd[2]-bd[0]));const data=new Uint16Array(W*H);
   const gh=window.Roads&&Roads.groundHeight?Roads.groundHeight:G.hAt;const sx=(bd[2]-bd[0])/W,sz=(bd[3]-bd[1])/H;let row=0;
-  const step=()=>{const t0=performance.now();try{while(row<H&&performance.now()-t0<3){for(let i=0;i<W;i++){let h=0;try{h=gh(bd[0]+(i+0.5)*sx,bd[1]+(row+0.5)*sz);}catch(e){h=G.hAt(bd[0]+(i+0.5)*sx,bd[1]+(row+0.5)*sz);}data[row*W+i]=T.DataUtils.toHalfFloat(isFinite(h)?h:0);}row++;}}catch(e){ST.errors++;return;}
-    if(row<H){setTimeout(step,24);return;}
+  const step=()=>{const t0=performance.now();try{while(row<H&&performance.now()-t0<1.8){for(let i=0;i<W;i++){let h=0;try{h=gh(bd[0]+(i+0.5)*sx,bd[1]+(row+0.5)*sz);}catch(e){h=G.hAt(bd[0]+(i+0.5)*sx,bd[1]+(row+0.5)*sz);}data[row*W+i]=T.DataUtils.toHalfFloat(isFinite(h)?h:0);}row++;}}catch(e){ST.errors++;return;}
+    if(row<H){setTimeout(step,40);return;}
     const tex=new T.DataTexture(data,W,H,T.RedFormat,T.HalfFloatType);tex.minFilter=tex.magFilter=T.LinearFilter;tex.wrapS=tex.wrapT=T.ClampToEdgeWrapping;tex.needsUpdate=true;
     U.gpB.value.set(bd[0],bd[1],1/(bd[2]-bd[0]),1/(bd[3]-bd[1]));U.gpHM.value=tex;};
   setTimeout(step,900);}

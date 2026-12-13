@@ -6,6 +6,7 @@
 /* ── 시작 화면 ── */
 #gm-title{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;overflow:auto;box-sizing:border-box;
   background:linear-gradient(90deg,#101923f5 0%,#101923b8 32%,#10192312 80%),linear-gradient(0deg,#101923c9,transparent 48%);padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(clamp(24px,6vw,96px),env(safe-area-inset-left))}
+body.gm-title-on #hud,body.gm-title-on #side,body.gm-title-on #qn-tracker,body.gm-title-on #qn-pin,body.gm-title-on #pn-mini,body.gm-title-on #hx-bar,body.gm-title-on #hx-now,body.gm-title-on #hx-sug,body.gm-title-on #hx-move,body.gm-title-on #hx-immx,body.gm-title-on #hx-main,body.gm-title-on #hx-ctx,body.gm-title-on #ob-panel,body.gm-title-on #hint,body.gm-title-on #nt-stack,body.gm-title-on #tour-flash,body.gm-title-on #core-pill,body.gm-title-on #bal-chip,body.gm-title-on #fm-pill,body.gm-title-on .cl-banner{display:none!important}
 #gm-title .brand{font:650 clamp(38px,6vw,76px)/1.08 system-ui,sans-serif;letter-spacing:-.045em;margin:0 0 24px;color:#eef1f4;white-space:nowrap}
 #gm-title .brand .sub{display:inline;font:inherit;color:#c7d2df}
 #gm-title nav{display:flex;flex-direction:column;align-items:stretch;gap:3px;width:min(260px,100%);flex:none}

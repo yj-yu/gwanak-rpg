@@ -188,9 +188,7 @@ function syncQuest(){const P=G.P;P.quests=P.quests.filter(q=>!(q.rpg&&q.kind==="
   if(sp.talk)q.target={get c(){const n=G.npcs.find(n=>n.vis&&n.arch===sp.talk)||G.npcs.find(n=>n.arch===sp.talk&&n.loc&&n.loc.c);return n?(n.vis?[n.x,n.z]:[n.loc.c[0],n.loc.c[1]]):(G.SU?G.SU.c:[P.x,P.z]);},get top(){const n=G.npcs.find(n=>n.vis&&n.arch===sp.talk)||G.npcs.find(n=>n.arch===sp.talk&&n.loc&&n.loc.c);return n?(n.vis?G.hAt(n.x,n.z)-8:n.loc.top):-999;},label:sp.talk,point:true};
   P.quests.unshift(q);G.markSide();}
 function startStory(role){const st=STORIES[role];if(!st||S.done.has(st.id))return;S.story={role};S.step=0;syncQuest();
-  const ch=STORY_CHAIN[role],prevSt=ch&&ch.prev&&STORIES[ch.prev];const linked=prevSt&&S.done.has(prevSt.id);
-  const show=()=>{G.cardOpen("📖 이야기: "+st.name,"역할 이야기, "+st.steps.length+"단계",`<p>${E(st.intro)}</p>${linked?`<p class="note">🔗 <b>${E(L("이야기 공명","Story Resonance"))}</b> (${E(prevSt.name)}): ${E(ch.echo)}</p>`:""}<p class="note">끝까지 가면 칭호 「${E(st.title)}」와 특별한 장비를 받아요. 노란 화살표가 다음 장소예요.</p>`);G.act("따라가 보자",G.closeCard,true);};
-  if(QUIET)return;A.R.queue.push(show);}
+  if(QUIET)return;try{G.toast(L("📖 이야기 시작: {s}","📖 Story started: {s}").replace("{s}",st.name));}catch(_){}}
 function advance(){const role=S.story&&S.story.role,st=story(),sp=curStep();if(!st||!sp)return;S.step++;A.R.log.push(`이야기 ${st.name}: ${sp.title}`);
   window.RPG._.xp(25,"이야기");
   if(st.id==="ghost"&&S.step===st.steps.length)A.stat("paper",20,0,100);
@@ -227,7 +225,7 @@ const FORTUNES=[
  {g:"흉",t:"오르막에 주의. 대신 오늘 보스전에서 치명타가 잘 터진다",luck:0.1}];
 function rollFortune(){const f=pk(FORTUNES);S.fortune=f;S.fday=G.dayIdx();const P=G.P;if(f.st)A.st(f.st);if(f.pay)P.pay+=f.pay;if(f.rep)P.rep+=f.rep;
   spawnShiny(f.near);
-  if(QUIET)return;A.R.queue.push(()=>{G.cardOpen("🔮 오늘의 관악 운세",G.dateOf(G.dayIdx()),`<div style="font-family:var(--display);font-size:34px;color:var(--amber);text-align:center;margin:6px 0">${E(f.g)}</div><p style="text-align:center">${E(f.t)}</p><p class="note">하루에 한 번, 캠퍼스 어딘가에 반짝이 보물도 나타나요. 미니맵의 금색 점을 찾아보세요.</p>`);G.act("좋아!",G.closeCard,true);});}
+  if(QUIET)return;try{G.toast(L("🔮 오늘의 운세: {s}","🔮 Today's fortune: {s}").replace("{s}",f.g+", "+f.t));}catch(_){}}
 
 /* ───────── 반짝이 보물 ───────── */
 let shinyMesh=null;

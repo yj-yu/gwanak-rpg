@@ -666,9 +666,9 @@ function confetti(){const box=document.createElement("div");box.className="tour-
 /* ───────── 깜짝 미션 (몇 분마다 시간 제한 도전) ───────── */
 const FORT=["오늘 학식 줄이 짧을 운세","셔틀이 정류장에서 기다려 줄 운세","중도 창가 자리가 빌 운세","고양이가 먼저 다가올 운세","교수님이 휴강 공지를 올릴 것 같은 운세","과제 마감이 하루 미뤄질 것 같은 운세","버들골 돗자리 명당을 차지할 운세","오르막이 조금 덜 힘든 운세"];
 const FL={next:0,cur:null};
-function flashBusy(){const p=P();return p.inside||p.riding||!!window.Vehicles?.riding?.()||G.SM.on||PH.on||GEO.on||ppOpen||SEG.run||!G.speed||!$("card").hidden;}
+function flashBusy(){const p=P();return !(window.__rpg&&__rpg.started)||p.inside||p.riding||!!window.Vehicles?.riding?.()||G.SM.on||PH.on||GEO.on||ppOpen||SEG.run||!G.speed||!$("card").hidden||!!$("gm-title")||!!$("gw-mode")||!!$("core-ov");}
 function flashStep(){const now=performance.now(),p=P();
-  if(!FL.next)FL.next=now+(S.first?45000:150000);
+  if(!FL.next){if(!(window.__rpg&&__rpg.started))return;FL.next=now+(S.first?120000:180000);}
   if(FL.cur){const c=FL.cur,left=(c.end-now)/1000;
     if(near(c.id)){FL.cur=null;const bonus=Math.max(10,Math.round(15+left/2));tp(bonus,"깜짝 미션");snd("badge");confetti();
       const f=FORT[Math.floor(Math.random()*FORT.length)];G.toast(`⚡ 성공! +${bonus}P, 행운 쪽지: ${f}`);S.flash=(S.flash||0)+1;save();if(S.flash>=5)G.badge("flash5","번개 여행자");FL.next=now+180000+Math.random()*120000;flashHud();return;}
@@ -682,7 +682,7 @@ function flashStep(){const now=performance.now(),p=P();
 function flashHud(left){let el=$("tour-flash");
   if(!FL.cur||flashBusy()){if(el)el.hidden=true;return;}
   if(!el){el=document.createElement("div");el.id="tour-flash";el.className="panel";document.body.appendChild(el);}
-  const msg=`⚡ ${FL.cur.name} · ${Math.max(0,Math.ceil(left))}초`;
+  const msg=`⚡ ${FL.cur.name}, ${Math.max(0,Math.ceil(left))}초`;
   if(el.textContent!==msg)el.textContent=msg;
   el.hidden=false;}
 

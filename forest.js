@@ -596,14 +596,16 @@ async function buildRidge(G){
       API.mountainAtmosphere(sh);
     };
     mat.customProgramCacheKey=()=>"gwGlo30"+TIER[tierNow()].q;
-    const group=new T.Group();group.name="regional-terrain";
+    const group=new T.Group();group.name="regional-terrain";group.matrixAutoUpdate=false;
     const updateWeather=()=>{ridgeWeather.value.set(performance.now()/1000,WXF.k);};
     for(const sector of sectors){
       const mesh=new T.Mesh(sector.geometry,mat);
       mesh.name="forest-ridge";mesh.userData.gwForest="ridge";mesh.renderOrder=-5;
+      mesh.matrixAutoUpdate=false;mesh.updateMatrix();
       mesh.onBeforeRender=updateWeather;
       group.add(mesh);
     }
+    group.updateMatrix();
     RIDGE.mesh=group.children[0];RIDGE.leaf=light.value;ridgeSeason();
     G.camera.far=Math.max(G.camera.far,40000);G.camera.updateProjectionMatrix();
     G.scene.add(group);cullRidge(G.scene,group);ST.ridge=true;ST.ridgeVerts=RIDGE.mesh.geometry.attributes.position.count;
