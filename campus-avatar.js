@@ -1495,6 +1495,16 @@ return {PB,bindAnkles,createMotion,restoreGrip};
 
   /* ---------- 메인 프레임 동기화 (index.html frame 루프에서 동일 rdt로 호출, 떨림 제거) ---------- */
   let pClip="idle",moveHold=0;
+  // Initialize the donor citizen runtime after the campus avatar is ready.
+  // The existing campus models remain the fallback until a donor model is built.
+  let koopLoad=null,koopNpc=null,koopDelay=0;
+  function ensureKoopNpc(dt){
+   if(koopNpc||koopLoad||classic||status!=="ready")return;
+   koopDelay+=dt;if(koopDelay<2)return;
+   koopLoad=import(new URL("./koop/adapter.js",SCRIPT_SRC).href).then(m=>m.createCampusNpc(G)).then(n=>{
+    koopNpc=window.KoopCampusNPC=n;
+   }).catch(e=>console.warn("[KOOP NPC] fallback:",e.message||e));
+  }
   function step(rawDt){
    const dt=Math.min(.1,Math.max(0,Number(rawDt)||0));
    if(classic||dt<=0)return;
@@ -1540,6 +1550,7 @@ return {PB,bindAnkles,createMotion,restoreGrip};
     for(const c of pick){if(dressed.has(c.key)||loading.has(c.key))continue;if(started>=1){more=true;break;}if(dress(c))started++;}
     choose=more?.09:.25;
    }
+   ensureKoopNpc(dt);
    const paused=G.speed===0;
    const cp=G.camera.position;
    for(const [key,r] of dressed){
@@ -1548,6 +1559,7 @@ return {PB,bindAnkles,createMotion,restoreGrip};
     const pos=r.kind==="peer"?r.obj.root.position:r.kind==="hiker"?r.obj.o.position:r.host.position;
     animateEntity(r,dt,pos.distanceTo(cp));
    }
+   if(koopNpc)koopNpc.render(paused?0:dt,dressed,isLowTier());
   }
 
   /* ---------- 최신형 3D 캐릭터 스튜디오 UI (2컬럼 탭 + 3점 조명 + 카메라/포즈 + 3슬롯 저장) ---------- */

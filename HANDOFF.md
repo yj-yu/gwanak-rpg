@@ -183,3 +183,7 @@ Run 47456790786 uploaded a 43,139,203-byte artifact successfully and created the
 
 ## 보관한 절
 `docs/archive/HANDOFF-2026-12.md`에 옮긴 절(필요할 때만 그 절을 찾아 읽는다): 1-1. 2026-11-30에 바뀐 큰 것, 5. 다른 스레드(작업 분담)였던 것, 7-1. 새 프로젝트(claude.ai 'gwanak-rpg')의 문서.
+
+## KoreaWorld citizen runtime (2026-12-13)
+
+Source: `yj-yu/koreaworld-rpg@d109a138857b56616c6df5f07da2e8466640f5a7`. The `koop/` modules carry the upstream MIT notice. All 84 Quaternius body-part blobs and both motion GLBs matched Gwanak; the original local assets are reused. The donor avatar renderer, look generation, citizen motion, nearby-model selection, gait, pace, daily needs, greeting and pedestrian avoidance are connected to campus NPC objects. Campus A* routes, building arrivals, quests, roles, time skips and special NPCs remain authoritative. The player wardrobe and remote-player protocol remain the Gwanak versions. Citywide streaming, KoreaWorld population/traffic, remote AI conversations and its citizen UI are not ported by this adapter. The render budget is the donor's six close avatars on desktop, one on low tier; existing campus rendering remains the fallback. `tests/koop-npc.mjs` checks real GLB assembly and the handoff; Pages runs it with the existing checks. Full WebGL visual and device performance checks still required.

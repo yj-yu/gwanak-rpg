@@ -1468,6 +1468,9 @@ function moveToward(o,tx,tz,spd,dt){const dx=tx-o.x,dz=tz-o.z,d=Math.hypot(dx,dz
 function walkNpc(n,dt,fast,travelMinutes){
   const skip=fast&&travelMinutes>0,dist=Math.hypot(n.x-P.x,n.z-P.z);
   const near=!skip&&dist<=260;
+  // Keep the campus A* graph and destination rules. The KoreaWorld citizen
+  // system supplies real-second pace and local pedestrian avoidance.
+  if(near&&!fast&&window.KoopCampusNPC?.walk(n,travelMinutes*TSCALE))return;
   let budget=near?32*travelMinutes:90*dt;
   if(!near&&!skip)budget=Math.min(budget,Math.max(32*travelMinutes,dist-260));
   while(budget>1e-6&&n.path.length){
@@ -1480,6 +1483,7 @@ function walkNpc(n,dt,fast,travelMinutes){
 let rumAcc=0;
 function simStep(dt,fast,travelMinutes=dt){ // Explicit time skips advance whole trips; real frames pass physical travel time.
   tmin+=dt;const m=Math.floor(tmin);while(lastMin<m){lastMin++;onMinute(lastMin);}
+  if(!fast&&travelMinutes>0)window.KoopCampusNPC?.beginFrame(npcs,travelMinutes*TSCALE);
   for(const n of npcs){if(n.loc||n.contactActive)continue;
     if(n.path.length)walkNpc(n,dt,fast,travelMinutes);
     else if(n.dest==="WANDER"){if(rnd()<0.02*dt)npcGo(n,"WANDER");}

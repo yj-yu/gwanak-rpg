@@ -1,0 +1,63 @@
+import { hourSeconds } from './daily-life.js';
+
+// 목적지 확인은 기존 일과 갱신(초당 한 번)에만 한다. 45m는 실내 입장 반경.
+// 남은 출퇴근 시간과 도보 이동 시간을 비교한다.
+export function schedulePace(a, row, hour, distance) {
+  a._jog = row?.[2] === 'exercise_run';
+  const scale = hourSeconds(), left = row?.[1] - hour, remaining = distance - 45;
+  const commute = row?.[2] === 'commute_transit' && left > 0 && remaining > 0 && distance < 700;
+  const late = commute && left < .3 && remaining > left * scale * a.spd;
+  // 모형의 학교와 직장 일정은 모두 work_focus다. 시작 시점에 아직
+  // 밖에 있으면 일부는 잠깐 서두른다. 만남 장소에 닿은 뒤에는 재촉하지 않는다.
+  const due = row?.[2] === 'social_chat' || (row?.[2] === 'work_focus' && row[3] === 'work');
+  const elapsed = (hour - row?.[0]) * scale;
+  const hurry = due && !a._at && remaining > 14 && distance < 700 && left > 0 &&
+    elapsed >= 0 && elapsed < 6 + (a.hs0 >>> 8) % 4 && (a.hs0 >>> 16) % 100 < (a.npc?.age < 20 ? 22 : 12);
+  a._rush = hurry || !!(late && (a._rush ? remaining > 6 : remaining > 14 && left * 60 < 8 + (a.hs0 % 7)));
+  a._brisk = !!late;
+}
+
+// 일반 군중은 목적지 갱신 대상이 아니다. 지각 여부 대신 현재 활동과
+// 개인별 고정값으로 한 번만 서두른다. 비율과 이동 시간(초)은 게임 추정값.
+function crowdHurry(a, dt, age) {
+  if (!a.ch || a._hurryLeft === 0) return false;
+  const commute = a.activity === 'commute_transit';
+  if (!commute && a.activity !== 'social_chat') return false;
+  if (a._hurryLeft == null) {
+    const share = commute ? (age < 20 ? 20 : 12) : 8;
+    a._hurryLeft = (a.hs0 >>> 16) % 100 < share ? 7 + (a.hs0 >>> 8) % 12 : 0;
+  }
+  const left = a._hurryLeft = Math.max(0, a._hurryLeft - dt);
+  // 회피하느라 시간이 얼마 남지 않았다면 두세 걸음만 뛰고 멈추지 않는다.
+  return left > (a._clear ? 0 : 3) && left <= 6 + (a.hs0 & 1);
+}
+
+// 속도는 m/s, 시간은 초. 회피, 코너, 횡단보도에서는 걷고 앞이 트인 뒤에 다시 가속한다.
+// 보행 회피기가 직전 프레임에 계산한 감속률을 재사용한다. 현재 프레임의 회피와 제동은 별도 적용.
+export function streetPace(a, dt, slippery, nearPlayer, fx, fz) {
+  const walk = a.spd, age = +a.npc?.age;
+  const jog = a._jog ?? (a.activity === 'exercise_run');
+  const hurry = a._rush || (a.isCrowd && a._jog == null && !jog && crowdHurry(a, dt, age));
+  if (!jog && !hurry && !a._brisk && !(a._pace > walk)) {
+    a._clear = 0;
+    return a._pace = walk;
+  }
+  const alone = !a._escort && !a.cmp && !a._cp && !a._rd && age >= 16 && age < 60;
+  // 꼭짓점을 넘기는 한 프레임에는 회피기의 heading이 0이어서 직전 진행 방향을 따로 기억한다.
+  const turn = a._paceX != null && a._paceX * fx + a._paceZ * fz < .76;
+  a._paceX = fx; a._paceZ = fz;
+  // 가속할 직선 구간을 확보하고 보도 끝에 닿기 전에 감속한다.
+  const short = hurry && a._tx != null && (a._tx - a.x) ** 2 + (a._tz - a.z) ** 2 < (a._clear ? 9 : 100);
+  const slow = short || !alone || slippery || a._crossWalk || a.xg || nearPlayer || a._walk?.scale < .94 || turn;
+  let target = walk;
+  if (slow) a._clear = 0;
+  else if (jog || hurry) {
+    a._clear = (a._clear || 0) + dt;
+    if (a._clear >= .85) target = (jog ? 2.78 : 2.93) + (a.hs0 % 11) * .035;
+  } else {
+    a._clear = 0;
+    if (a._brisk) target = Math.min(2.05, walk * 1.24);
+  }
+  const v = a._pace ?? walk;
+  return a._pace = Math.max(v - 3.6 * dt, Math.min(v + 1.55 * dt, target));
+}
