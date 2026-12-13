@@ -20,12 +20,62 @@ const white=0xe5e9ec;
 const clamp=v=>Math.max(0,Math.min(1,v));
 const colorCache=new Map();
 function rgb(n){if(!colorCache.has(n))colorCache.set(n,new T.Color(n));return colorCache.get(n);}
-const laminatedGlass=new T.MeshPhongMaterial({vertexColors:true,specular:0x7896a7,shininess:76,transparent:true,opacity:.73,depthWrite:false,side:T.DoubleSide});
-const surface=new T.MeshStandardMaterial({vertexColors:true,metalness:.17,roughness:.43,side:T.DoubleSide});
+const laminatedGlass=new T.MeshPhongMaterial({vertexColors:true,specular:0x8eb3c7,shininess:96,transparent:true,opacity:.72,depthWrite:false,side:T.DoubleSide});
+const fleetBrake={value:0},fleetNight={value:0},zeroBrake={value:0};
+const carFinishFrag=`
+if(vCoat>.5){
+  bool isGlass=vCoat>1.5&&vCoat<2.5;
+  bool isPaint=vCoat<1.5;
+  roughnessFactor=isGlass?.105:isPaint?.245:.18;
+  metalnessFactor=isGlass?.10:isPaint?.31:.05;
+  if(isGlass){
+    float rim=1.-abs(dot(normal,normalize(vViewPosition)));
+    diffuseColor.rgb=diffuseColor.rgb*.66+vec3(.012,.028,.045)+vec3(.075,.125,.165)*rim*rim;
+  }
+#ifdef FLEET_LED
+  else if(vCoat>2.5){
+    bool front=vCoat<3.5;
+    float x=abs(vLamp.x),y=vLamp.y;
+    float cell=x*17.+y*4.;
+#if defined(GL_OES_standard_derivatives) || __VERSION__ >= 300
+    float aa=smoothstep(.17,.65,fwidth(cell));
+#else
+    float aa=.45;
+#endif
+    float led=mix(.46+.54*smoothstep(.04,.16,abs(fract(cell)-.5)),.89,aa);
+    totalEmissiveRadiance+=led*(front?vec3(.78,.91,1.)*(.44+2.8*fleetNight):
+      vec3(.10,.001,.003)+vec3(.28,.002,.005)*fleetNight+vec3(1.28,.003,.021)*fleetBrake);
+  }
+#endif
+}else{
+  roughnessFactor=.57;
+  metalnessFactor=.03;
+}
+#include <lights_physical_fragment>`;
+function makeCarMaterial(led,brakeUniform,cacheKey){
+  const m=new T.MeshStandardMaterial({vertexColors:true,metalness:.17,roughness:.43,side:T.DoubleSide,envMapIntensity:1.15});
+  m.defines=led?{CAR_FINISH:1,FLEET_LED:1}:{CAR_FINISH:1};
+  m.customProgramCacheKey=()=>cacheKey;
+  m.onBeforeCompile=shader=>{
+    shader.uniforms.fleetNight=fleetNight;
+    shader.uniforms.fleetBrake=brakeUniform;
+    shader.vertexShader=shader.vertexShader
+      .replace("#include <common>","#include <common>\nattribute float aCoat; varying float vCoat; varying vec2 vLamp;")
+      .replace("#include <begin_vertex>","#include <begin_vertex>\nvCoat=aCoat;vLamp=position.xy;");
+    shader.fragmentShader=shader.fragmentShader
+      .replace("#include <common>","#include <common>\nuniform float fleetBrake,fleetNight; varying float vCoat; varying vec2 vLamp;")
+      .replace("#include <lights_physical_fragment>",carFinishFrag);
+  };
+  return m;
+}
+const surface=makeCarMaterial(true,zeroBrake,"gwCarSurf1");
+const playerSurface=makeCarMaterial(true,fleetBrake,"gwCarSurf1");
+const parkedSurface=makeCarMaterial(false,zeroBrake,"gwCarPark1");
+const occupantSurface=new T.MeshStandardMaterial({vertexColors:true,metalness:.08,roughness:.58,side:T.DoubleSide});
 const cache=new Map(),parkedCache=new Map(), localRigs=new WeakMap();
 // Positions can be rounded on emission. Keep colors in double precision until
 // each builder finishes tinting its panels and glass.
-function shape(){return {p:new Float32Array(0),c:[]};}
+function shape(){return {p:new Float32Array(0),c:[],w:[]};}
 function tri(s,col,a,b,c){
   const i=s.c.length;
   if(i===s.p.length){
@@ -66,10 +116,13 @@ function geometry(s){
 function part(g,name,s,pivot=[0,0,0]){
   if(!s.c.length)return null;
   const geom=geometry(s);geom.translate(-pivot[0],-pivot[1],-pivot[2]);
-  const mesh=new T.Mesh(geom,surface);mesh.position.fromArray(pivot);mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);return mesh;
+  const mesh=new T.Mesh(geom,surface);mesh.position.fromArray(pivot);mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;
+  if(s.w.length)mesh.userData.wheels=s.w;
+  g.add(mesh);return mesh;
 }
 // A recessed rim and separate tread shoulder preserve the tyre profile without individual lug meshes.
 function wheel(s,x,y,z,r,thick,side,style){
+  const start=s.c.length;
   const n=style==="roadster"?20:style==="cybertruck"?10:style==="grandeur"?18:16,rx=x+side*(thick/2+.002), ring=(xx,rr,i)=>[xx,y+rr*Math.sin(i*Math.PI*2/n),z+rr*Math.cos(i*Math.PI*2/n)];
   for(let i=0;i<n;i++){
     const j=i+1,inner=x-side*thick/2,mid=rx-side*.025;
@@ -99,6 +152,7 @@ function wheel(s,x,y,z,r,thick,side,style){
       quad(s,style==="roadster"?0x777e83:style==="cybertruck"?0x454b51:0x9da6ac,ring(rx+side*.003,r*.18,i),ring(rx+side*.003,r*.61,i-.15),ring(rx+side*.003,r*.62,i+(style==="modely"?1.65:.82)),ring(rx+side*.003,r*.17,i+.47));
     }
   }
+  s.w.push({i:start,end:s.c.length,r,x:style==="pcx"?0:x,z});
 }
 function cushion(s,x,y,z,w=.40){
   box(s,0x35373a,x,y,z,w,.105,.40);box(s,0x424347,x,y+.21,z-.16,w,.37,.10);
@@ -758,6 +812,26 @@ function loadPolice(model){
   };
   document.head.append(script);
 }
+function classifyCoat(root,id){
+  if(id==="shuttle")return;
+  const car=id!=="pcx",end=id==="pcx"?.6:1.4;
+  for(const o of root.children){
+    if(!o.isMesh||!o.geometry?.attributes?.color)continue;
+    const g=o.geometry,p=g.attributes.position,c=g.attributes.color,kind=new Uint8Array(p.count);
+    if(/^(body|door-\d|windscreen)$/.test(o.name)){
+      const glassPart=o.name==="windscreen",dy=o.position.y,dz=o.position.z;
+      for(let i=0;i<p.count;i++){
+        const y=p.getY(i)+dy,z=p.getZ(i)+dz,r=c.getX(i),v=c.getY(i),b=c.getZ(i);
+        if(y<.19)continue;
+        if(glassPart||y>.74&&(r<.014&&v>.013&&b>v*1.21&&b<.022||r>.016&&r<.115&&v>1.45*r&&b>1.16*v&&b<1.65*v))kind[i]=2;
+        else if(z>end&&y<1.12&&v>.54&&(b>.70&&b>r*(car?1.22:1.18)||id==="roadster"&&z>2.24&&b>r*1.08))kind[i]=3;
+        else if(z<-end&&y>.48&&y<1.32&&r>.22&&v<.075&&b<.14)kind[i]=4;
+        else if(car&&Math.max(r,v,b)>.09)kind[i]=1;
+      }
+    }
+    g.setAttribute("aCoat",new T.BufferAttribute(kind,1));
+  }
+}
 function template(id,finish){
   const spec=specs[id];if(!spec)throw new RangeError("Unknown campus vehicle "+id);
   const key=id+":"+(id===policeID?"default":finish??"default");let root=cache.get(key);if(root)return root;
@@ -770,6 +844,7 @@ function template(id,finish){
   else slots=FleetDetails.build(id,root,spec,finish,{shape,tri,quad,beam,box,part,wheel,cushion,seatList});
   root.userData.seats=slots;
   if(id!=="shuttle"&&id!=="cybertruck")paintNormals(root);
+  classifyCoat(root,id);
   cache.set(key,root);return root;
 }
 let prepareDoorBatch;
@@ -805,28 +880,40 @@ function parkedGeometry(id,finish){
     meshes.push(o);count+=o.geometry.index?.count??o.geometry.attributes.position.count;
   });
   // The distant parking index addresses this exact expanded vertex order.
-  const positions=new Float32Array(count*3),colors=new Float32Array(count*3),normals=new Float32Array(count*3);
-  let offset=0;
+  const positions=new Float32Array(count*3),colors=new Float32Array(count*3),normals=new Float32Array(count*3),coats=new Uint8Array(count);
+  let offset=0,vOffset=0;
   for(const mesh of meshes){
-    const {index,attributes}=mesh.geometry,{position,color,normal}=attributes;
+    const {index,attributes}=mesh.geometry,{position,color,normal,aCoat}=attributes;
     rotation.getNormalMatrix(mesh.matrixWorld);
     const vertices=index?.count??position.count;
-    for(let j=0;j<vertices;j++,offset+=3){
+    for(let j=0;j<vertices;j++,offset+=3,vOffset++){
       const i=index?index.getX(j):j;
       v.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
       positions[offset]=v.x;positions[offset+1]=v.y;positions[offset+2]=v.z;
       colors[offset]=color.getX(i);colors[offset+1]=color.getY(i);colors[offset+2]=color.getZ(i);
       v.fromBufferAttribute(normal,i).applyNormalMatrix(rotation);
       normals[offset]=v.x;normals[offset+1]=v.y;normals[offset+2]=v.z;
+      coats[vOffset]=aCoat?aCoat.getX(i):0;
     }
   }
   const geo=new T.BufferGeometry();
   geo.setAttribute("position",new T.BufferAttribute(positions,3));geo.setAttribute("color",new T.BufferAttribute(colors,3));
-  geo.setAttribute("normal",new T.BufferAttribute(normals,3));geo.computeBoundingSphere();
+  geo.setAttribute("normal",new T.BufferAttribute(normals,3));geo.setAttribute("aCoat",new T.BufferAttribute(coats,1));
+  geo.computeBoundingSphere();
   parkedCache.set(key,geo);return geo;
 }
 function parked(id,finish){
-  const m=new T.Mesh(parkedGeometry(id,finish),surface);m.name=id;m.userData.fleetId=id;m.castShadow=true;m.receiveShadow=true;return m;
+  const m=new T.Mesh(parkedGeometry(id,finish),parkedSurface);m.name=id;m.userData.fleetId=id;m.castShadow=true;m.receiveShadow=true;return m;
+}
+function setLights(night,brake){
+  if(night!=null)fleetNight.value=clamp(night);
+  if(brake!=null)fleetBrake.value=clamp(brake);
+}
+function setActiveLights(root,active){
+  if(!root)return;
+  const from=active?surface:playerSurface,to=active?playerSurface:surface;
+  root.traverse(o=>{if(o.isMesh&&o.material===from)o.material=to;});
+  if(!active)fleetBrake.value=0;
 }
 function rig(root){
   if(!root)return null;
@@ -925,10 +1012,10 @@ function occupant(root,index,visible){
     if(!occupantModels.has(typ)){
       const s=shape();human(s,0,0,0,index,r.id==="pcx");occupantModels.set(typ,geometry(s));
     }
-    m=new T.Mesh(occupantModels.get(typ),surface);m.name=key;m.position.copy(p);m.castShadow=true;m.userData.pillion=true;
+    m=new T.Mesh(occupantModels.get(typ),occupantSurface);m.name=key;m.position.copy(p);m.castShadow=true;m.userData.pillion=true;
     r.model.add(m);r.parts.set(key,m);
   }
   if(m)m.visible=!!visible;
 }
-window.FleetModels={specs,create,parked,parkedGeometry,enableDoorBatches,batchDoorDamage,door,doorKey,roof,thrust,occupant,seat,entry};
+window.FleetModels={specs,create,parked,parkedGeometry,enableDoorBatches,batchDoorDamage,door,doorKey,roof,thrust,occupant,seat,entry,setLights,setActiveLights};
 })();

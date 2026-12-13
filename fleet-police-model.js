@@ -147,6 +147,7 @@ function build(root,spec,{shape,tri,quad,beam,box,part,wheel,cushion,seatList}){
         for(let t=1;t+1<facets.length;t++)tri(body,t===2?0x68747c:chrome,facets[0],facets[t],facets[t+1]);
         quad(body,0xe0e4e5,point(.075,a-.18,.011),point(.249,a-.16,.011),point(.245,a-.088,.012),point(.102,a-.12,.012));
       }
+      if(body.w?.length)body.w[body.w.length-1].end=body.c.length;
       for(let j=0;j<14;j++){
         const a=j*Math.PI/14,b=(j+1)*Math.PI/14,center=.371;
         const p=(ang,rad,d)=>side(az+rad*Math.cos(ang),center+rad*Math.sin(ang),dir,d);

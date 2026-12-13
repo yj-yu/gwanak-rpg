@@ -502,12 +502,22 @@ function attach(G){
   const binPl=placeNear(G.NAMED.slice(0,80),null,[4,4.6]);API.spots.bin=binPl;const bins=inst(binGeo(),binPl);
   API.stats={...API.stats,cats:G.CATS?G.CATS.length:0,traffic:traffic.length,hikers:hikers.length,vend,racks,bins};
   API.ambient=function(dt){const sp=G.speed;const h=G.hourOf();const run=sp>0?Math.min(dt,0.1)*sp:0; // 게임 배속 반영 (NPC, 셔틀과 같은 기준)
-    const VP=window.VehPose;
-    for(const t of traffic){if(t.taken||t.skidding)continue;const nearPlayer=Math.hypot(t.o.position.x-G.P.x,t.o.position.z-G.P.z)<7&&!G.P.inside&&!G.P.riding&&!window.Vehicles?.riding();t.s+=t.dir*t.v*(nearPlayer?.70:1)*(sp>0?Math.min(dt,.1):0)*(VP?VP.mul(t.o):1);if(t.s>route.len){t.s=route.len;t.dir=-1;}if(t.s<0){t.s=0;t.dir=1;}
+    const VP=window.VehPose,WEXT=window.FleetDriveExt?.wheelRig,cp=G.camera?.position;
+    for(const t of traffic){if(t.taken||t.skidding)continue;const prevS=t.s,prevYaw=t.yaw;const nearPlayer=Math.hypot(t.o.position.x-G.P.x,t.o.position.z-G.P.z)<7&&!G.P.inside&&!G.P.riding&&!window.Vehicles?.riding();t.s+=t.dir*t.v*(nearPlayer?.70:1)*(sp>0?Math.min(dt,.1):0)*(VP?VP.mul(t.o):1);if(t.s>route.len){t.s=route.len;t.dir=-1;}if(t.s<0){t.s=0;t.dir=1;}
       const p=route.at(t.s);const fx=p.dx*t.dir,fz=p.dz*t.dir;const x=p.x-fz*t.lane,z=p.z+fx*t.lane;
       // 언덕 자세: 앞뒤, 좌우 바퀴 높이로 기울기, 경사 따라 속도 조금(VehPose, 도로 메시와 같은 높이 함수)
-      if(VP){let yaw=Math.atan2(fx,fz);if(t.yaw!=null){let d=yaw-t.yaw;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;yaw=t.yaw+d*Math.min(1,dt*6);}t.yaw=yaw;VP.pose(t.o,x,z,yaw,t.lane>3?VP.MOTO:VP.CAR);}
-      else{t.o.position.set(x,G.hAt(x,z),z);t.o.rotation.y=Math.atan2(fx,fz);}t.o.visible=!(h>=1&&h<5)||traffic.indexOf(t)%3===0;}
+      let yaw=Math.atan2(fx,fz);
+      if(VP){if(t.yaw!=null){let d=yaw-t.yaw;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;yaw=t.yaw+d*Math.min(1,dt*6);}t.yaw=yaw;VP.pose(t.o,x,z,yaw,t.lane>3?VP.MOTO:VP.CAR);}
+      else{t.o.position.set(x,G.hAt(x,z),z);t.o.rotation.y=yaw;}
+      const vis=!(h>=1&&h<5)||traffic.indexOf(t)%3===0;t.o.visible=vis;
+      if(vis&&WEXT&&cp&&(x-cp.x)*(x-cp.x)+(z-cp.z)*(z-cp.z)<3600){
+        const ds=Math.abs(t.s-prevS);
+        if(ds>1e-4){
+          let dy=prevYaw==null?0:yaw-prevYaw;if(dy>Math.PI)dy-=2*Math.PI;else if(dy<-Math.PI)dy+=2*Math.PI;
+          t._wheels||=WEXT(t.o);
+          t._wheels?.update(ds,Math.max(-.42,Math.min(.42,-dy/Math.max(.4,ds)*2.5)));
+        }
+      }}
     const day=h>=6.5&&h<18;
     for(const k of hikers){if(k.contactActive)continue;k.o.visible=false;if(!day)continue;k.s+=k.dir*k.v*run;if(k.s>route.len-5){k.dir=-1;}if(k.s<5){k.dir=1;}
       const p=route.at(k.s);const fx=p.dx*k.dir,fz=p.dz*k.dir;const x=p.x-fz*k.side,z=p.z+fx*k.side;k.o.position.set(x,G.standingHeight(x,z),z);k.o.rotation.y=Math.atan2(fx,fz);}

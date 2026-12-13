@@ -31,9 +31,10 @@ function trafficCar(t,index){
   if(!c){
     c={id:"t:"+index,t,model:mesh.name,source:"traffic",take(){
       const pos=mesh.position.clone(),rotation=mesh.quaternion.clone(),parent=mesh.parent,visible=mesh.visible;
-      t.taken=true;
+      t.taken=true;t._wheels?.release?.();t._wheels=null;
       return {mesh,restore(){
         FleetModels.occupant(mesh,0,c.model!=="cybercab");
+        t._wheels?.release?.();t._wheels=null;
         t.taken=false;t.yaw=null;mesh.position.copy(pos);mesh.quaternion.copy(rotation);mesh.visible=visible;
         if(parent&&mesh.parent!==parent)parent.add(mesh);
         delete mesh.userData.vp;delete mesh.userData.vid;

@@ -105,16 +105,19 @@ function vehicles(){
   return visibleVehicles;
 }
 function poolTex(){const c=document.createElement("canvas");c.width=64;c.height=128;const g=c.getContext("2d");const im=g.createImageData(64,128),d=im.data;
-  // 아래(v=0)가 차 쪽: 좁고 밝게 시작해 앞으로 넓어지며 옅어지는 부채꼴
-  for(let j=0;j<128;j++)for(let i=0;i<64;i++){const v=j/127,u=(i/63-0.5)*2;const w=0.28+0.72*Math.sqrt(v);const a=Math.max(0,1-Math.abs(u)/w);
-    const k=Math.pow(a,1.6)*Math.min(1,v*6)*Math.pow(1-v,1.3);const o=((127-j)*64+i)*4;d[o]=d[o+1]=d[o+2]=255;d[o+3]=Math.round(255*clamp(k*1.4,0,1));}
+  // Dual-beam LED pattern: sharper paired headlamps with slightly longer right-curb reach.
+  for(let j=0;j<128;j++)for(let i=0;i<64;i++){const v=j/127,u=(i/63-0.5)*2;const w=0.26+0.68*Math.sqrt(v);
+    const b1=Math.max(0,1-Math.abs(u-0.22)/w),b2=Math.max(0,1-Math.abs(u+0.22)/w);
+    const reach=clamp(1-Math.max(0,v-(u<0?0.05:-0.05)*0.4),0,1);
+    const k=(Math.pow(b1,1.6)+Math.pow(b2,1.6))*0.62*Math.min(1,v*7)*Math.pow(reach,1.25);
+    const o=((127-j)*64+i)*4;d[o]=d[o+1]=d[o+2]=255;d[o+3]=Math.round(255*clamp(k*1.35,0,1));}
   g.putImageData(im,0,0);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t;}
 function init(){
   const lg=new T.BoxGeometry(1,1,1);const lm=new T.MeshBasicMaterial({color:0xffffff,toneMapped:true,fog:true});
   LAMP=new T.InstancedMesh(lg,lm,MAXV*4);LAMP.count=0;LAMP.frustumCulled=false;LAMP.instanceColor=new T.InstancedBufferAttribute(new Float32Array(MAXV*4*3),3);LAMP.name="car-lamps";G.scene.add(LAMP);
   const pg=new T.PlaneGeometry(1,1);pg.rotateX(-Math.PI/2);pg.translate(0,0,0.5);// 판의 뒤 끝(z=0)이 차 앞
-  const pm=new T.MeshBasicMaterial({map:poolTex(),color:0xfff1d6,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:1,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8,fog:true});
-  POOL=new T.InstancedMesh(pg,pm,MAXV);POOL.count=0;POOL.instanceColor=new T.InstancedBufferAttribute(new Float32Array(MAXV*3),3);POOL.frustumCulled=false;POOL.renderOrder=3;POOL.name="car-light-pools";G.scene.add(POOL);
+  const pm=new T.MeshBasicMaterial({map:poolTex(),color:0xffffff,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:1,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8,fog:true});
+  POOL=new T.InstancedMesh(pg,pm,MAXV*2);POOL.count=0;POOL.instanceColor=new T.InstancedBufferAttribute(new Float32Array(MAXV*2*3),3);POOL.frustumCulled=false;POOL.renderOrder=3;POOL.name="car-light-pools";G.scene.add(POOL);
   if(!MOBILE){SPOT=new T.SpotLight(0xfff0d8,0,45,0.5,0.6,1.2);SPOT.castShadow=false;G.scene.add(SPOT);G.scene.add(SPOT.target);}
   // Sample the exact pose used for this render, including temporary suspension bounce.
   const previous=G.scene.onBeforeRender;
@@ -128,6 +131,7 @@ function nightK(){const s=window.GFX&&GFX._sky;if(s){return clamp(1-s.day*1.5,0,
 let lastT=performance.now(),wasDayOff=false;
 function tick(){if(document.hidden||!G||!LAMP)return;const now=performance.now(),dt=Math.max(0.016,(now-lastT)/1000);lastT=now;
   const tgt=clamp(nightK(),0,1);lit+=(tgt-lit)*Math.min(1,dt*1.5);ST.lit=+lit.toFixed(2);
+  window.FleetModels?.setLights?.(lit,null);
   if(lit<0.02&&tgt<0.02&&wasDayOff)return;
   const NL=window.NightLights,br=NL&&!NL.off&&NL.bright?NL.bright/0.55:1;
   // 셔틀 실내등
@@ -146,8 +150,8 @@ function tick(){if(document.hidden||!G||!LAMP)return;const now=performance.now()
     }
     if(V.me&&V.v!=null){
       sp=Math.abs(V.v);
-      const keys=window.Vehicles?._keys;
-      const pressed=(V.id!=="roadster"&&keys?.[" "])||keys?.s||keys?.arrowdown||window.__mobBrake;
+      const keys=window.Vehicles?._keys,td=window.__gwTouchDrive;
+      const pressed=(V.id!=="roadster"&&keys?.[" "])||keys?.s||keys?.arrowdown||window.__mobBrake||(!!td?.brake&&!td.reverse);
       const decel=V.prevSpeed===undefined?0:(Math.abs(V.prevDriveSpeed||0)-sp)/dt;
       const target=pressed&&sp>.2?1:clamp((decel-1.5)/4,0,1);
       const previous=V.brake||0;
@@ -156,8 +160,8 @@ function tick(){if(document.hidden||!G||!LAMP)return;const now=performance.now()
     V.x=x;V.z=z;V.prevSpeed=sp;V.brake=brake;V.prevDriveSpeed=V.v;
     for(let i=0;i<layout.matrices.length;i++){
       _m2.multiplyMatrices(W,layout.matrices[i]);LAMP.setMatrixAt(nl,_m2);
-      if(i<2)_c.setRGB(1,.95,.84).multiplyScalar((.6+3.2*lit)*br);
-      else _c.setRGB(1,.06,.04).multiplyScalar((.35+.9*lit+2.2*brake)*br);
+      if(i<2)_c.setRGB(.91,.96,1).multiplyScalar((.65+3.3*lit)*br);
+      else _c.setRGB(1,.055,.035).multiplyScalar((.35+.95*lit+2.4*brake)*br);
       LAMP.setColorAt(nl++,_c);
     }
     nose.set(0,layout.y,layout.z).applyMatrix4(W);
@@ -168,13 +172,18 @@ function tick(){if(document.hidden||!G||!LAMP)return;const now=performance.now()
     }
     forward.setFromMatrixColumn(W,2);forward.y=0;
     if(forward.lengthSq()<1e-6)continue;forward.normalize();
-    const L=V.id==="pcx"?9:V.id==="shuttle"?16:13,PW=V.id==="pcx"?3.2:V.id==="shuttle"?6:5,fx=nose.x,fz2=nose.z;
+    const L=V.id==="pcx"?9.5:V.id==="shuttle"?18:15,PW=V.id==="pcx"?3.2:V.id==="shuttle"?6.4:5.4,fx=nose.x,fz2=nose.z;
     const h0=hAt(fx,fz2),h1=hAt(fx+forward.x*L,fz2+forward.z*L);
     const poolStrength=clamp(1-Math.max(0,nose.y-h0-1.5)/4,0,1);
     if(!poolStrength)continue;
     const yaw=Math.atan2(forward.x,forward.z),pitch=-Math.atan2(h1-h0,L);
     _e.set(pitch,yaw,0,"YXZ");_q.setFromEuler(_e);_m.compose(_v.set(fx,h0+0.18,fz2),_q,_s.set(PW,1,L));POOL.setMatrixAt(np,_m);
-    _c.setRGB(1,1,1).multiplyScalar(0.55*lit*br*poolStrength);POOL.setColorAt(np,_c);np++;}
+    _c.setRGB(.91,.96,1).multiplyScalar(0.58*lit*br*poolStrength);POOL.setColorAt(np,_c);np++;
+    // Rear red taillight and braking reflection on road pavement behind vehicle.
+    const rx=x-forward.x*(layout.z||2.2),rz=z-forward.z*(layout.z||2.2),hr0=hAt(rx,rz),hr1=hAt(rx-forward.x*3.6,rz-forward.z*3.6);
+    const rPitch=-Math.atan2(hr1-hr0,3.6);
+    _e.set(rPitch,yaw+Math.PI,0,"YXZ");_q.setFromEuler(_e);_m.compose(_v.set(rx,hr0+0.16,rz),_q,_s.set(PW*.62,1,3.6));POOL.setMatrixAt(np,_m);
+    _c.setRGB(1,.055,.03).multiplyScalar((0.14+0.34*brake)*lit*br*poolStrength);POOL.setColorAt(np,_c);np++;}
   visibleVehicles.length=0;
   uploadInstances(LAMP,nl);uploadInstances(POOL,np);
   if(SPOT){
