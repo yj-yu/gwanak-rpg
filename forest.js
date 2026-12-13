@@ -64,24 +64,24 @@ function buildMask(D,hAt,BASE){if(M.ok)return M;const t0=performance.now();
     g.lineJoin="round";g.lineCap="round";g.strokeStyle="#000";
     for(const [i,r] of D.r.entries()){if(r.tu)continue;const car=CAR.test(r.t);if(!car&&!withPaths)continue;g.lineWidth=((window.CampusWalkways?.width(r,i)||RW[r.t]||3)+(car?4:2))/CS;g.beginPath();(r.displayPath||r.p).forEach((q,i)=>i?g.lineTo(X(q[0]),Z(q[1])):g.moveTo(X(q[0]),Z(q[1])));g.stroke();}
     const id=g.getImageData(0,0,W,H).data,o=new Uint8Array(W*H);for(let i=0;i<W*H;i++)o[i]=id[i*4];return o;}
-  const ca=mk(),cb=mk(),ga=ca.getContext("2d"),gb=cb.getContext("2d");
+  const wrf={willReadFrequently:true},ca=mk(),cb=mk(),ga=ca.getContext("2d",wrf),gb=cb.getContext("2d",wrf);
   drawLand(ga);gb.drawImage(ca,0,0);
-  const A=roadMask(ga,false),Bm=roadMask(gb,true);
+  const A=roadMask(ga,false),Bm=roadMask(gb,true);ca.width=ca.height=cb.width=cb.height=0;
   // 가장자리 거리: A 에서 밀도 0.35 미만을 0 으로 두고 두 번 훑는 근사 거리(칸 단위 → m)
   const N=W*H,E=new Float32Array(N);for(let i=0;i<N;i++)E[i]=A[i]<90?0:1e6;const D1=CS,D2=CS*1.4142;
   for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=j*W+i;let v=E[k];if(!v)continue;if(i>0)v=Math.min(v,E[k-1]+D1);if(j>0){v=Math.min(v,E[k-W]+D1);if(i>0)v=Math.min(v,E[k-W-1]+D2);if(i<W-1)v=Math.min(v,E[k-W+1]+D2);}E[k]=v;}
   for(let j=H-1;j>=0;j--)for(let i=W-1;i>=0;i--){const k=j*W+i;let v=E[k];if(!v)continue;if(i<W-1)v=Math.min(v,E[k+1]+D1);if(j<H-1){v=Math.min(v,E[k+W]+D1);if(i<W-1)v=Math.min(v,E[k+W+1]+D2);if(i>0)v=Math.min(v,E[k+W-1]+D2);}E[k]=v;}
   const EG=new Uint8Array(N);for(let i=0;i<N;i++)EG[i]=Math.min(255,E[i]);// m, 255 = 255m 이상
   // 길까지 거리(m): 차도·보도·계단·산책로 가장자리의 실제 수림만 근거리 나무로 표시한다. 3D 나무는 이 띠에만.
-  const cr=mk(),gr=cr.getContext("2d");gr.fillStyle="#000";gr.fillRect(0,0,W,H);gr.strokeStyle="#fff";gr.lineCap="round";gr.lineJoin="round";
+  const cr=mk(),gr=cr.getContext("2d",wrf);gr.fillStyle="#000";gr.fillRect(0,0,W,H);gr.strokeStyle="#fff";gr.lineCap="round";gr.lineJoin="round";
   for(const [i,r] of D.r.entries()){if(r.tu)continue;gr.lineWidth=Math.max(1,(window.CampusWalkways?.width(r,i)||RW[r.t]||3)/CS);gr.beginPath();(r.displayPath||r.p).forEach((q,i)=>i?gr.lineTo(X(q[0]),Z(q[1])):gr.moveTo(X(q[0]),Z(q[1])));gr.stroke();}
-  const rd=gr.getImageData(0,0,W,H).data;for(let i=0;i<N;i++)E[i]=rd[i*4]>60?0:1e6;
+  const rd=gr.getImageData(0,0,W,H).data;cr.width=cr.height=0;for(let i=0;i<N;i++)E[i]=rd[i*4]>60?0:1e6;
   for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=j*W+i;let v=E[k];if(!v)continue;if(i>0)v=Math.min(v,E[k-1]+D1);if(j>0){v=Math.min(v,E[k-W]+D1);if(i>0)v=Math.min(v,E[k-W-1]+D2);if(i<W-1)v=Math.min(v,E[k-W+1]+D2);}E[k]=v;}
   for(let j=H-1;j>=0;j--)for(let i=W-1;i>=0;i--){const k=j*W+i;let v=E[k];if(!v)continue;if(i<W-1)v=Math.min(v,E[k+1]+D1);if(j<H-1){v=Math.min(v,E[k+W]+D1);if(i<W-1)v=Math.min(v,E[k+W+1]+D2);if(i>0)v=Math.min(v,E[k+W-1]+D2);}E[k]=v;}
   const RDm=new Uint8Array(N);for(let i=0;i<N;i++)RDm[i]=Math.min(255,E[i]);
   // 캠퍼스 안(경계 고리 안): 밝은 숲 색, 비탈 나무 더 심기(사용자 2026-11-29 "학교 내부 산이 너무 까만 느낌")
-  {const cc=mk(),gc=cc.getContext("2d");gc.fillStyle="#000";gc.fillRect(0,0,W,H);gc.fillStyle="#fff";if(D.campus)for(const ring of D.campus){gc.beginPath();ring.forEach((q,i)=>i?gc.lineTo(X(q[0]),Z(q[1])):gc.moveTo(X(q[0]),Z(q[1])));gc.closePath();gc.fill();}
-   const cd=gc.getImageData(0,0,W,H).data,CMm=new Uint8Array(N);for(let i=0;i<N;i++)CMm[i]=cd[i*4];M.camp=CMm;M.campCanvas=cc;}
+  {const cc=mk(),gc=cc.getContext("2d",wrf);gc.fillStyle="#000";gc.fillRect(0,0,W,H);gc.fillStyle="#fff";if(D.campus)for(const ring of D.campus){gc.beginPath();ring.forEach((q,i)=>i?gc.lineTo(X(q[0]),Z(q[1])):gc.moveTo(X(q[0]),Z(q[1])));gc.closePath();gc.fill();}
+   const cd=gc.getImageData(0,0,W,H).data,CMm=new Uint8Array(N);for(let i=0;i<N;i++)CMm[i]=cd[i*4];M.camp=CMm;cc.width=cc.height=0;}
   M.dens=Bm;M.edge=EG;M.road=RDm;M.ok=true;M.ms=Math.round(performance.now()-t0);return M;}
 const mIdx=(x,z)=>{const i=Math.floor((x-M.X0)/M.CS),j=Math.floor((z-M.Z0)/M.CS);if(i<0||j<0||i>=M.W||j>=M.H)return -1;return j*M.W+i;};
 const densAt=(x,z)=>{const k=mIdx(x,z);return k<0?0:M.dens[k]/255;};
@@ -163,21 +163,33 @@ const SEA_CAN={// [밝은 활엽(연두), 짙은 활엽, 강조(꽃, 단풍), �
    A 화강암 노출 무게(높고 가파른 곳 + OSM bare_rock/rock 면). 참고 사진(공대 뒤 관악산, 윗공대 항공): 빽빽한 혼합림 얼룩,
    골짜기 어둡고 능선 밝음, 위쪽 비탈에 길쭉한 회백색 바위 패치, 중턱에 걸린 구름. */
 function canopyTex(R){const W2=Math.ceil(M.W/2),H2=Math.ceil(M.H/2),ch=4,a=new Uint8Array(W2*H2*ch),G=window.__g,hAt=G.hAt,BASE=G.BASE||40,C2=M.CS*2;
-  const rc=document.createElement("canvas");rc.width=W2;rc.height=H2;const g=rc.getContext("2d");g.fillStyle="#fff";
+  const rc=document.createElement("canvas");rc.width=W2;rc.height=H2;const g=rc.getContext("2d",{willReadFrequently:true});g.fillStyle="#fff";
   for(const ar of G.D.a)if(/^(bare_rock|rock|cliff|scree)$/.test(ar.t)){g.beginPath();ar.p.forEach((q,i)=>{const x=(q[0]-M.X0)/C2,z=(q[1]-M.Z0)/C2;i?g.lineTo(x,z):g.moveTo(x,z);});g.closePath();g.fill();}
-  const rp=g.getImageData(0,0,W2,H2).data;
+  const rp=g.getImageData(0,0,W2,H2).data;rc.width=rc.height=0;
+  // 높이 격자 1회 선계산(hAt 호출 9배 절감)
+  const H0=new Float32Array(W2*H2);
+  for(let j=0;j<H2;j++){const z=M.Z0+(j+.5)*C2,row=j*W2;for(let i=0;i<W2;i++)H0[row+i]=hAt(M.X0+(i+.5)*C2,z);}
+  const hAtG=(i,j)=>H0[(j<0?0:j>=H2?H2-1:j)*W2+(i<0?0:i>=W2?W2-1:i)];
   for(let j=0;j<H2;j++)for(let i=0;i<W2;i++){let r=0,gg=0,n=0;for(let b=0;b<2;b++)for(let c=0;c<2;c++){const ii=Math.min(M.W-1,i*2+c),jj=Math.min(M.H-1,j*2+b),k=jj*M.W+ii;const dd=M.dens[k];r+=dd;gg+=dd*sstep(12,40,M.edge[k])*sstep(20,44,M.road[k]);n++;}
-    const x=M.X0+(i+.5)*C2,z=M.Z0+(j+.5)*C2,h0=hAt(x,z),S=28;
-    const lap=(hAt(x+S,z)+hAt(x-S,z)+hAt(x,z+S)+hAt(x,z-S))/4-h0;// + 골짜기, − 능선
-    const gx=(hAt(x+12,z)-hAt(x-12,z))/24,gz=(hAt(x,z+12)-hAt(x,z-12))/24,sl=Math.hypot(gx,gz),e=h0+BASE;
+    const x=M.X0+(i+.5)*C2,z=M.Z0+(j+.5)*C2,h0=H0[j*W2+i];
+    const lap=((hAtG(i+3,j)+hAtG(i-3,j)+hAtG(i,j+3)+hAtG(i,j-3))/4-h0)*(28/24);// + 골짜기, − 능선
+    const gx=(hAtG(i+2,j)-hAtG(i-2,j))/(C2*4),gz=(hAtG(i,j+2)-hAtG(i,j-2))/(C2*4),sl=Math.hypot(gx,gz),e=h0+BASE;
     const nat=r/n/255,poly=rp[(j*W2+i)*4]/255;
     const rock=G.D.landCover?Math.max(poly,G.D.landCover(x,z)===60?sstep(.28,.65,sl):0):
       Math.max(poly,Math.min(1,nat*1.4)*Math.min(1,sstep(0.38,0.85,sl)*sstep(250,380,e)+sstep(400,480,e)*0.7));
     const k=(j*W2+i)*ch;a[k]=r/n;a[k+1]=gg/n*(1-rock*0.8)*sstep(8,38,Math.min(x-M.X0,M.X1-x,z-M.Z0,M.Z1-z));a[k+2]=Math.max(0,Math.min(255,128-lap*14));a[k+3]=rock*255;}
   const tx=new T.DataTexture(a,W2,H2,T.RGBAFormat,T.UnsignedByteType);tx.minFilter=T.LinearFilter;tx.magFilter=T.LinearFilter;tx.generateMipmaps=false;tx.wrapS=tx.wrapT=T.ClampToEdgeWrapping;tx.needsUpdate=true;
-  // 캠퍼스 무게 텍스처(같은 칸, 경계를 3칸 흐리게): 지형 정점 셰이더가 읽어 캠퍼스 안 숲을 밝게
-  {const c2=document.createElement("canvas");c2.width=W2;c2.height=H2;const g2=c2.getContext("2d");g2.fillStyle="#000";g2.fillRect(0,0,W2,H2);try{g2.filter="blur(3px)";}catch(e){}if(M.campCanvas)g2.drawImage(M.campCanvas,0,0,W2,H2);
-   const cdat=new Uint8Array(g2.getImageData(0,0,W2,H2).data);const ct=new T.DataTexture(cdat,W2,H2,T.RGBAFormat,T.UnsignedByteType);ct.minFilter=ct.magFilter=T.LinearFilter;ct.generateMipmaps=false;ct.needsUpdate=true;CAN.campTex=ct;}
+  // 캠퍼스 무게 텍스처(분리형 박스 블러 2회 = canvas filter blur(3px) 동등 품질, ~1.5ms로 수초 멈춤 제거)
+  {const b1=new Float32Array(W2*H2),b2=new Float32Array(W2*H2);
+   if(M.camp)for(let j=0;j<H2;j++)for(let i=0;i<W2;i++){let s=0;for(let b=0;b<2;b++)for(let c=0;c<2;c++)s+=M.camp[Math.min(M.H-1,j*2+b)*M.W+Math.min(M.W-1,i*2+c)];b1[j*W2+i]=s*0.25;}
+   const blur=(src,dst,rad)=>{const inv=1/(rad*2+1);
+     for(let j=0;j<H2;j++){const row=j*W2;let acc=src[row]*(rad+1);for(let i=1;i<=rad;i++)acc+=src[row+Math.min(W2-1,i)];
+       for(let i=0;i<W2;i++){dst[row+i]=acc*inv;acc+=src[row+Math.min(W2-1,i+rad+1)]-src[row+Math.max(0,i-rad)];}}
+     for(let i=0;i<W2;i++){let acc=dst[i]*(rad+1);for(let j=1;j<=rad;j++)acc+=dst[Math.min(H2-1,j)*W2+i];
+       for(let j=0;j<H2;j++){src[j*W2+i]=acc*inv;acc+=dst[Math.min(H2-1,j+rad+1)*W2+i]-dst[Math.max(0,j-rad)*W2+i];}}};
+   blur(b1,b2,3);blur(b1,b2,3);
+   const cdat=new Uint8Array(W2*H2*4);for(let i=0;i<W2*H2;i++){const v=Math.max(0,Math.min(255,Math.round(b1[i])));const o=i*4;cdat[o]=cdat[o+1]=cdat[o+2]=v;cdat[o+3]=255;}
+   const ct=new T.DataTexture(cdat,W2,H2,T.RGBAFormat,T.UnsignedByteType);ct.minFilter=ct.magFilter=T.LinearFilter;ct.generateMipmaps=false;ct.needsUpdate=true;CAN.campTex=ct;}
   ST.maskBytes=a.byteLength*2;ST.maskSize=W2+"x"+H2+" RGBA8 x2";return tx;}
 const VS_HEAD=`uniform sampler2D gwFM;uniform sampler2D gwFCm;varying float vGwCm;uniform vec4 gwFB;uniform vec4 gwFCam;uniform vec4 gwFL;varying vec4 vGwFM;varying vec4 vGwFW;\n`;
 const VS_BODY=`

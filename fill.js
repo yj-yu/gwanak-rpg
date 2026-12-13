@@ -134,11 +134,13 @@ F.thin=function(pts,o){let out=orig.call(F,pts,o);try{const t0=performance.now()
 
 /* ───────── 2) 표시 칸 숨기기, 늦게 생긴 것(인도, 주차장, 건물)과 겹친 채우기 나무 숨기기 ───────── */
 function treeMeshes(G){return G.campusTrees?[G.campusTrees.pine,G.campusTrees.broad]:[];}
-function hideSentinels(G){const Z=new T.Matrix4().makeScale(0,0,0),m4=new T.Matrix4();let n=0;
-  for(const m of treeMeshes(G)){let ch=false;for(let i=0;i<m.count;i++){m.getMatrixAt(i,m4);const e=m4.elements;if(e[12]<SENT+1e3&&e[14]<SENT+1e3&&(e[0]||e[5])){m.setMatrixAt(i,Z);ch=true;n++;}}if(ch)m.instanceMatrix.needsUpdate=true;}ST.hiddenSent=(ST.hiddenSent||0)+n;}
-function sweep(G){if(!API.trees)return;const R=window.Roads,keys=new Set(API.trees.map(t=>Math.round(t[0]*4)+","+Math.round(t[1]*4)));const Z=new T.Matrix4().makeScale(0,0,0),m4=new T.Matrix4();let n=0;
-  for(const m of treeMeshes(G)){let ch=false;for(let i=0;i<m.count;i++){m.getMatrixAt(i,m4);const e=m4.elements;if(!e[0]&&!e[5])continue;if(!keys.has(Math.round(e[12]*4)+","+Math.round(e[14]*4)))continue;
-      if((R&&R.ready&&!R.error&&R.blocked(e[12],e[14],2.5))||(G.buildingAt&&G.buildingAt(e[12],e[14],3))){m.setMatrixAt(i,Z);ch=true;n++;}}if(ch)m.instanceMatrix.needsUpdate=true;}ST.swept=(ST.swept||0)+n;}
+const Z_M=new T.Matrix4().makeScale(0,0,0);let _fillKeys=null;
+function hideSentinels(G){let n=0;
+  for(const m of treeMeshes(G)){const a=m.instanceMatrix.array;let ch=false;for(let i=0;i<m.count;i++){const j=i*16;if(a[j+12]<SENT+1e3&&a[j+14]<SENT+1e3&&(a[j]||a[j+5])){m.setMatrixAt(i,Z_M);ch=true;n++;}}if(ch)m.instanceMatrix.needsUpdate=true;}ST.hiddenSent=(ST.hiddenSent||0)+n;}
+function sweep(G){if(!API.trees)return;const R=window.Roads;
+  if(!_fillKeys){_fillKeys=new Set();for(const t of API.trees)_fillKeys.add(((Math.round(t[0]*4)+32768)<<16)|(Math.round(t[1]*4)+32768));}
+  let n=0;for(const m of treeMeshes(G)){const a=m.instanceMatrix.array;let ch=false;for(let i=0;i<m.count;i++){const j=i*16;if(!a[j]&&!a[j+5])continue;const x=a[j+12],z=a[j+14];if(!_fillKeys.has(((Math.round(x*4)+32768)<<16)|(Math.round(z*4)+32768)))continue;
+      if((R&&R.ready&&!R.error&&R.blocked(x,z,2.5))||(G.buildingAt&&G.buildingAt(x,z,3))){m.setMatrixAt(i,Z_M);ch=true;n++;}}if(ch)m.instanceMatrix.needsUpdate=true;}ST.swept=(ST.swept||0)+n;}
 (function wait(k){const G=window.__g;if(G&&G.scene){try{hideSentinels(G);}catch(e){console.warn("[FILL] sent",e);}setTimeout(()=>{try{hideSentinels(G);}catch(e){}},3000);
     const later=()=>{const R=window.Roads;if(R&&!R.ready&&!R.off)return setTimeout(later,1000);try{sweep(G);lot(G);}catch(e){console.warn("[FILL] lot",e);ST.lotErr=String(e);}setTimeout(()=>{try{sweep(G);}catch(e){}},20000);};later();return;}
   if(k<3000)setTimeout(()=>wait(k+1),30);})(0);

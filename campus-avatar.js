@@ -680,7 +680,10 @@
   }
   function hidePlaceholderMeshes(obj){
    if(!obj)return;
-   for(const c of obj.children)if(c.isMesh&&(c.geometry?.type==="CylinderGeometry"||c.geometry?.type==="SphereGeometry")&&c.position.y>0.3&&c.position.y<1.6){c.visible=false;c.layers.set(GONE);}
+   const n=obj.children.length;
+   if(obj.userData._phN===n)return;
+   obj.userData._phN=n;
+   for(let i=0;i<n;i++){const c=obj.children[i];if(c.isMesh&&(c.geometry?.type==="CylinderGeometry"||c.geometry?.type==="SphereGeometry")&&c.position.y>0.3&&c.position.y<1.6){c.visible=false;c.layers.set(GONE);}}
   }
 
   function syncPlayerHost(){
@@ -734,8 +737,8 @@
 
   /* ---------- 주변 NPC, 등산객, 특수 NPC, 멀티 상대 (통합 3D 캐릭터 + 최적화 예산 관리) ---------- */
   const dressed=new Map(),loading=new Set(),dressRetry=new WeakMap(),scratch=new T.Vector3();
-  const extraHumans=new Set();
-  let wanted=new Set(),choose=0.1,sweepT=0,frameIdx=0;
+  const extraHumans=new Set(),_known=new Set();
+  let wanted=new Set(),choose=0.1,sweepT=0,lastSweepN=-1,frameIdx=0;
   function isCylinderPerson(o){
    if(!o||!o.isGroup||!o.children||o.children.length<2)return false;
    let cyl=false,sph=false;
@@ -776,18 +779,18 @@
    return false;
   }
   function sweepOldHumans(){
-   const known=new Set([P.obj]);
-   if(G.npcs)for(const n of G.npcs)if(n?.obj)known.add(n.obj);
-   if(A()?.hikers)for(const hk of A().hikers)if(hk?.o)known.add(hk.o);
+   _known.clear();_known.add(P.obj);
+   if(G.npcs)for(const n of G.npcs)if(n?.obj)_known.add(n.obj);
+   if(A()?.hikers)for(const hk of A().hikers)if(hk?.o)_known.add(hk.o);
    const peers=window.__net?.avatars?.();
-   if(peers)for(const a of peers)if(a?.root)known.add(a.root);
+   if(peers)for(const a of peers)if(a?.root)_known.add(a.root);
    const visit=(o,depth)=>{
-    if(!o||o.name==="etaverse-avatar"||known.has(o))return;
+    if(!o||o.name==="etaverse-avatar"||_known.has(o))return;
     if(o.userData?.noAvatar)return;
     if(o.userData?.rig&&!o.userData.contactPose){
      banish(o);
      // 한 묶음에 사람이 여럿이면(줄, 무리) 묶음이 아니라 사람마다 따로 입힌다
-     const host=o.parent&&o.parent!==G.scene&&!known.has(o.parent)&&rigKids(o.parent)===1?o.parent:o;
+     const host=o.parent&&o.parent!==G.scene&&!_known.has(o.parent)&&rigKids(o.parent)===1?o.parent:o;
      extraHumans.add(host);return;
     }
     if(isCylinderPerson(o)){
@@ -886,7 +889,7 @@
      if(!c.obj.o?.parent||c.obj.contactActive){release(inst);return;}
     }
     paint(inst,look);play(inst,"idle");inst.mixer.update(0);
-    const rec={inst,kind:c.kind,key:c.key,obj:c.obj,host:c.host,model:c.model,last:new T.Vector3(),speed:0,first:true,accDt:0,lookKey:JSON.stringify(look)};
+    const rec={inst,kind:c.kind,key:c.key,obj:c.obj,host:c.host,model:c.model,last:new T.Vector3(),speed:0,first:true,accDt:0,lookT:0.5,lookKey:JSON.stringify(look)};
     if(c.kind==="peer"){
      c.root.add(inst.wrapper);fit(inst,AVATAR_HEIGHT,look);inst.wrapper.rotation.y=c.obj.yaw||0;
      hideClassicModel(c.host);
@@ -932,8 +935,11 @@
     r.obj.root.getWorldPosition(scratch);
     r.inst.wrapper.rotation.y=r.obj.yaw||0;
     hideClassicModel(r.host);
-    const look=peerLookOf(r.obj),k=JSON.stringify(look);
-    if(k!==r.lookKey){if(sameParts(look,r.inst.parts)){paint(r.inst,look);r.lookKey=k;}else{undress(r.key);return;}}
+    if((r.lookT=(r.lookT||0)-stepDt)<=0){
+     r.lookT=0.5;
+     const look=peerLookOf(r.obj),k=JSON.stringify(look);
+     if(k!==r.lookKey){if(sameParts(look,r.inst.parts)){paint(r.inst,look);r.lookKey=k;}else{undress(r.key);return;}}
+    }
    }else if(r.kind==="hiker"){
     const day=G.hourOf()>=6.5&&G.hourOf()<18;
     r.inst.wrapper.visible=day;
@@ -1000,14 +1006,15 @@
     play(player,clip,rate);tick(player,dt);
    }
    lastPx=P.x;lastPz=P.z;
-   if((sweepT-=dt)<=0){sweepT=0.5;sweepOldHumans();}
+   const sn=G.scene.children.length;
+   if((sweepT-=dt)<=0||sn!==lastSweepN){sweepT=2.0;lastSweepN=sn;sweepOldHumans();}
    if((choose-=dt)<=0){
-    choose=.25;
     const pick=candidates();wanted=new Set(pick.map(c=>c.key));
     for(const key of [...dressed.keys()])if(!wanted.has(key))undress(key);
-    // 프레임 히치 방지: 250ms 스캔당 신규 GLB 장착을 최대 4명으로 분산
-    let started=0;
-    for(const c of pick){if(started>=4)break;if(dress(c))started++;}
+    // 프레임 히치 방지: 90ms당 신규 GLB 장착 1명으로 분산
+    let started=0,more=false;
+    for(const c of pick){if(dressed.has(c.key)||loading.has(c.key))continue;if(started>=1){more=true;break;}if(dress(c))started++;}
+    choose=more?.09:.25;
    }
    const paused=G.speed===0;
    const cp=G.camera.position;

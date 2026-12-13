@@ -25,10 +25,11 @@ function next(){
   function schedule(){
     if(idx>=list.length){finish();return;}
     if(MOB||document.hidden){setTimeout(step,140);return;}
-    // Leave a paint opportunity between even two cached classic scripts. A hidden
-    // tab may suspend an already scheduled animation frame, so retain a timer.
-    var frame=requestAnimationFrame(function(){clearTimeout(timer);setTimeout(step,0);});
-    var timer=setTimeout(function(){cancelAnimationFrame(frame);step();},250);
+    // Leave a paint opportunity and prefer browser idle slack between cached scripts.
+    var fired=false;
+    var go=function(){if(fired)return;fired=true;clearTimeout(timer);step();};
+    var frame=requestAnimationFrame(function(){if(window.requestIdleCallback)requestIdleCallback(go,{timeout:180});else setTimeout(go,0);});
+    var timer=setTimeout(function(){cancelAnimationFrame(frame);go();},300);
   }
   function step(){
     if(idx>=list.length){finish();return;}

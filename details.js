@@ -152,17 +152,17 @@ const SEA={cur:null,trees:null,stats:{}};A.season=SEA;
   let geoKey="";SEA.apply=apply;SEA.check=()=>{const s=document.body.dataset.season||monthSeason();const tr=G.campusTrees;const k=tr?tr.broad.geometry.uuid+tr.pine.geometry.uuid:"";if(s!==SEA.cur||k!==geoKey){geoKey=k;apply(s);}};
   setInterval(()=>{try{SEA.check();}catch(e){}},2000);setTimeout(()=>{try{SEA.check();}catch(e){}},500);stats.mound=ML.length;stats.snowman=SN.length;}
 
-let last=performance.now(),qCullT=0;const ZERO=new T.Matrix4().makeScale(0,0,0);
+let last=performance.now(),qCullT=0;const ZERO=new T.Matrix4().makeScale(0,0,0),_be=new T.Euler(),_bs=new T.Vector3(1,1,1);
 function tick(now){if(document.hidden){last=now;requestAnimationFrame(tick);return;}
   const rdt=Math.min(0.1,(now-last)/1000);last=now;try{const sp=G.speed,dt=rdt*(sp>0?Math.min(sp,4):0),P=G.P,cam=G.camera&&G.camera.position;
   // 비둘기: 카메라 160m 안일 때만 갱신 및 표시
   let anyBird=false;
-  birds.forEach((b,i)=>{if(cam&&b.fly<=0&&Math.hypot(cam.x-b.x,cam.z-b.z)>160){bim.setMatrixAt(i,ZERO);return;}
+  birds.forEach((b,i)=>{if(cam&&b.fly<=0){const dx=cam.x-b.x,dz=cam.z-b.z;if(dx*dx+dz*dz>25600){bim.setMatrixAt(i,ZERO);return;}}
     anyBird=true;const dp=Math.hypot(P.x-b.x,P.z-b.z);
     if(b.fly<=0&&dp<4.5&&!P.inside){b.fly=3+rnd()*1.5;const a=Math.atan2(b.x-P.x,b.z-P.z)+(rnd()-0.5);b.vx=Math.sin(a)*6;b.vz=Math.cos(a)*6;b.yaw=Math.atan2(b.vz,b.vx)*-1;if(A.onPigeon)try{A.onPigeon(b);}catch(_){}}
     if(b.fly>0){b.fly-=rdt;b.x+=b.vx*rdt;b.z+=b.vz*rdt;b.y=Math.min(9,b.y+rdt*5);if(b.fly<=0){const a=rnd()*6.28,r=0.5+rnd()*2;b.x=b.hx+Math.cos(a)*r;b.z=b.hz+Math.sin(a)*r;b.y=0;}}
     else{b.ph+=dt*(2+rnd());if(rnd()<0.01*(sp>0?1:0))b.yaw+=(rnd()-0.5)*2;}
-    const peck=b.fly>0?0:Math.max(0,Math.sin(b.ph*3))*0.5;Q.setFromEuler(new T.Euler(0,b.yaw,-peck));const flap=b.fly>0?1+Math.sin(now/40)*0.15:1;M.compose(V.set(b.x,G.hAt(b.x,b.z)+b.y,b.z),Q,new T.Vector3(1,flap,1));bim.setMatrixAt(i,M);});
+    const peck=b.fly>0?0:Math.max(0,Math.sin(b.ph*3))*0.5;Q.setFromEuler(_be.set(0,b.yaw,-peck));const flap=b.fly>0?1+Math.sin(now/40)*0.15:1;M.compose(V.set(b.x,G.hAt(b.x,b.z)+b.y,b.z),Q,_bs.set(1,flap,1));bim.setMatrixAt(i,M);});
   if(birds.length){bim.visible=anyBird;if(anyBird)bim.instanceMatrix.needsUpdate=true;}
   // 오리: 자하연 180m 안일 때만 갱신 및 표시
   if(ducks.length&&jc){const nearDuck=!cam||Math.hypot(cam.x-jc[0],cam.z-jc[1])<180;dim.visible=nearDuck;

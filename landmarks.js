@@ -977,11 +977,11 @@ for(const st of LMS){
 
 /* ───────── 다른 스레드 나무가 잔디, 광장, 연못 한가운데 서 있으면 숨긴다(행렬 크기 0, 화면만) ───────── */
 const CULL=[];for(const st of LMS)if(st.cull)for(const c of st.cull){let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const p of c.P){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);z0=Math.min(z0,p[1]);z1=Math.max(z1,p[1]);}CULL.push({...c,bb:[x0,z0,x1,z1]});}
-let culled=0;const ZERO=new T.Matrix4().makeScale(0,0,0),tmpM=new T.Matrix4(),tmpP=new T.Vector3();
-function cullForeign(){let n=0;scene.traverse(o=>{if(!o.isInstancedMesh||o.userData.lm||o.count<200)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox;if(bb.max.y-bb.min.y<2)return;
-  let ch=false;for(let i=0;i<o.count;i++){o.getMatrixAt(i,tmpM);tmpP.setFromMatrixPosition(tmpM);if(tmpM.elements[0]===0&&tmpM.elements[5]===0)continue;
-    for(const c of CULL){if(tmpP.x<c.bb[0]||tmpP.x>c.bb[2]||tmpP.z<c.bb[1]||tmpP.z>c.bb[3])continue;if(pip(tmpP.x,tmpP.z,c.P)&&(!c.inset||edgeDist(tmpP.x,tmpP.z,c.P)>c.inset)){o.setMatrixAt(i,ZERO);ch=true;n++;break;}}}
-  if(ch)o.instanceMatrix.needsUpdate=true;});culled+=n;return n;}
+let culled=0;const ZERO=new T.Matrix4().makeScale(0,0,0),cullVer=new WeakMap();
+function cullForeign(){let n=0;scene.traverse(o=>{if(!o.isInstancedMesh||o.userData.lm||o.count<200)return;if(cullVer.get(o)===o.instanceMatrix.version)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox;if(bb.max.y-bb.min.y<2){cullVer.set(o,o.instanceMatrix.version);return;}
+  const arr=o.instanceMatrix.array;let ch=false;for(let i=0;i<o.count;i++){const j=i*16;if(arr[j]===0&&arr[j+5]===0)continue;const px=arr[j+12],pz=arr[j+14];
+    for(const c of CULL){if(px<c.bb[0]||px>c.bb[2]||pz<c.bb[1]||pz>c.bb[3])continue;if(pip(px,pz,c.P)&&(!c.inset||edgeDist(px,pz,c.P)>c.inset)){o.setMatrixAt(i,ZERO);ch=true;n++;break;}}}
+  if(ch)o.instanceMatrix.needsUpdate=true;cullVer.set(o,o.instanceMatrix.version);});culled+=n;return n;}
 cullForeign();setTimeout(cullForeign,8000);setTimeout(cullForeign,30000);
 
 /* ───────── 계절, 날씨, 밤 ───────── */

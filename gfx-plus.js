@@ -349,7 +349,7 @@ function birdStep(dt,sky,fx){const ok=API.on&&sky.day>0.5&&sky.k<0.35&&!(G.P&&G.
   BD.mesh.count=n;if(n)BD.mesh.instanceMatrix.needsUpdate=true;BD.mesh.visible=n>0;ST.birds=n;ST.flocks=BD.flocks.length;}
 
 /* ───────── 매 프레임 (render.js 의 update 다음, 그리기 직전: scene.onBeforeRender) ───────── */
-let lastSky=null,lastT=performance.now(),wintered=false,lastCollect=0;
+let lastSky=null,lastT=performance.now(),wintered=false,lastCollect=0,lastColKey="";
 function frame(cam){const sky=window.GFX&&GFX._sky;if(!sky||sky===lastSky)return;lastSky=sky;const now=performance.now(),dt=Math.min(0.1,(now-lastT)/1000);lastT=now;
   const fx=FX();snowStep(dt,sky);
   const on=API.on;U.gpA.value.x=on?SNOW.v:0;const wet=window.Roads&&Roads.wet?Roads.wet():sky.k;U.gpA.value.y=on&&fx.pud?wet:0;U.gpA.value.z=on&&fx.ao?1:0;U.gpA.value.w=now/1000;
@@ -361,8 +361,9 @@ function frame(cam){const sky=window.GFX&&GFX._sky;if(!sky||sky===lastSky)return
 function tick(){if(!G||document.hidden)return;const now=performance.now();const fx=FX(),winter=API.on&&(season()==="winter"||SNOW.v>0.01||SNOW.manual>0);
   if(API.on&&fx.ao)buildHM();
   const needCollect=fx.pud||fx.ao||winter;
-  const gap=(U.gpHM.value&&ST.patched>10&&!Q.length)?20000:6000;
-  if(API.on&&needCollect&&now-bootAt>1800&&(now-lastCollect>gap||winter!==wintered)){lastCollect=now;wintered=winter;try{collect(winter);}catch(e){if(ST.errors++<3)console.warn("[gfx+] collect",e);}}
+  const ck=G.scene.children.length+"|"+(window.IdleMods?.done?.length||0)+"|"+(winter?1:0)+"|"+(U.gpHM.value?1:0);
+  const gap=(U.gpHM.value&&ST.patched>10&&!Q.length)?(ck===lastColKey?60000:12000):6000;
+  if(API.on&&needCollect&&now-bootAt>1800&&(now-lastCollect>gap||winter!==wintered)){lastCollect=now;wintered=winter;lastColKey=ck;try{collect(winter);}catch(e){if(ST.errors++<3)console.warn("[gfx+] collect",e);}}
 }
 
 /* ───────── 설정 > 화면 > 추가 효과 ───────── */

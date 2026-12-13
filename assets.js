@@ -463,7 +463,7 @@ function attach(G){
   lamps.forEach((l,i)=>{q.setFromAxisAngle(new T.Vector3(0,1,0),l[2]);M.compose(new T.Vector3(l[0],G.standingHeight(l[0],l[1]),l[1]),q,one);lim.setMatrixAt(i,M);});lim.castShadow=true;if(lamps.length)scene.add(lim);
   // 밤에 켜지는 등: 작은 발광 점
   const glowG=new T.SphereGeometry(0.22,6,4),glowM=new T.MeshBasicMaterial({color:0xfff1b8,transparent:true,opacity:0});const glow=new T.InstancedMesh(glowG,glowM,lamps.length);
-  lamps.forEach((l,i)=>{const c=Math.cos(l[2]),s=-Math.sin(l[2]);M.makeTranslation(l[0]+0.65*c,G.standingHeight(l[0],l[1])+4.55,l[1]+0.65*s);glow.setMatrixAt(i,M);});if(lamps.length)scene.add(glow);API.lampGlow=glowM;
+  lamps.forEach((l,i)=>{const c=Math.cos(l[2]),s=-Math.sin(l[2]);M.makeTranslation(l[0]+0.65*c,G.standingHeight(l[0],l[1])+4.55,l[1]+0.65*s);glow.setMatrixAt(i,M);});if(lamps.length){scene.add(glow);API.lampGlowMesh=glow;}API.lampGlow=glowM;
   // 벤치: 이름 있는 건물 앞 길 쪽 + 정류장 옆
   const benches=[];for(const b of G.NAMED.slice(0,80)){
     const d=API.propDoor(G,b);if(!d)continue;

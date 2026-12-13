@@ -375,33 +375,46 @@ function init(){const box=$("net-box");if(!box||!window.__net)return setTimeout(
 function kb(){const v=window.visualViewport;let h=0;if(v)h=Math.max(0,Math.round(innerHeight-v.height-v.offsetTop));document.documentElement.style.setProperty("--ui-kb",h+"px");}
 if(window.visualViewport){visualViewport.addEventListener("resize",kb);visualViewport.addEventListener("scroll",kb);}
 // 상태판 아래 끝
+let _hb=-1,_eb=-1,_nb=-1;
 function hudB(){const h=$("hud");if(!h)return;const r=h.getBoundingClientRect();let hb=Math.round(r.height?r.bottom:0);
   // 시험관 체력 표시(#ob-panel, orbs.js)는 상태판 바로 아래에 붙으므로 그 아래 끝까지(추적기, 알림이 겹치지 않게)
-  const ob=$("ob-panel");if(ob&&ob.isConnected&&document.body.classList.contains("vt-orbs")){const q=ob.getBoundingClientRect();if(q.height&&q.top<hb+40)hb=Math.max(hb,Math.round(q.bottom));}const R=document.documentElement.style;R.setProperty("--ui-hud-b",hb+"px");
-  // 상태판과 공동 이벤트 줄 중 더 아래 끝(휴대폰 알림 위치)
-  const ev=$("net-event");let eb=hb;if(ev&&!ev.hidden){const q=ev.getBoundingClientRect();if(q.height)eb=Math.max(eb,Math.round(q.bottom));}R.setProperty("--ui-top-b",eb+"px");
-  // 운영 공지 띠(#net-notice)까지 포함한 아래 끝: 알림은 그 밑으로
-  const nt=$("net-notice");let nb=eb;if(nt&&!nt.hidden&&getComputedStyle(nt).display!=="none"){const q=nt.getBoundingClientRect();if(q.height)nb=Math.max(nb,Math.round(q.bottom));}R.setProperty("--ui-top-c",nb+"px");}
+  const ob=$("ob-panel");const qOb=ob&&ob.isConnected&&document.body.classList.contains("vt-orbs")?ob.getBoundingClientRect():null;
+  const ev=$("net-event");const qEv=ev&&!ev.hidden?ev.getBoundingClientRect():null;
+  const nt=$("net-notice");const qNt=nt&&!nt.hidden&&getComputedStyle(nt).display!=="none"?nt.getBoundingClientRect():null;
+  if(qOb&&qOb.height&&qOb.top<hb+40)hb=Math.max(hb,Math.round(qOb.bottom));
+  let eb=hb;if(qEv&&qEv.height)eb=Math.max(eb,Math.round(qEv.bottom));
+  let nb=eb;if(qNt&&qNt.height)nb=Math.max(nb,Math.round(qNt.bottom));
+  const R=document.documentElement.style;
+  if(hb!==_hb){_hb=hb;R.setProperty("--ui-hud-b",hb+"px");}
+  if(eb!==_eb){_eb=eb;R.setProperty("--ui-top-b",eb+"px");}
+  if(nb!==_nb){_nb=nb;R.setProperty("--ui-top-c",nb+"px");}}
 // 공동 이벤트 줄: net.js가 넣는 구분선 텍스트(|)를 요소로 바꿔 휴대폰에서 줄을 나눈다(버튼 등 다른 노드는 건드리지 않음)
 function evSep(){const ev=$("net-event");if(!ev)return setTimeout(evSep,500);const fix=()=>{for(const n of [...ev.childNodes])if(n.nodeType===3&&n.nodeValue.includes("|")){const i=n.nodeValue.indexOf("|");const sp=document.createElement("span");sp.className="ui-evsep";sp.textContent="|";
     const pre=n.nodeValue.slice(0,i).replace(/[\s\u00a0]+$/,""),post=n.nodeValue.slice(i+1).replace(/^[\s\u00a0]+/,"");const parts=[];if(pre)parts.push(document.createTextNode(pre));parts.push(sp);if(post)parts.push(document.createTextNode(post));n.replaceWith(...parts);}hudB();};
   fix();new MutationObserver(fix).observe(ev,{childList:true,attributes:true,attributeFilter:["hidden"]});}
-function watchHud(){const h=$("hud");if(!h)return setTimeout(watchHud,400);hudB();if(window.ResizeObserver)new ResizeObserver(hudB).observe(h);addEventListener("resize",hudB);new MutationObserver(hudB).observe(document.body,{attributes:true,attributeFilter:["class"]});}
+function watchHud(){const h=$("hud");if(!h)return setTimeout(watchHud,400);hudB();if(window.ResizeObserver){const ro=new ResizeObserver(hudB);ro.observe(h);const nt=$("net-notice");if(nt)ro.observe(nt);}addEventListener("resize",hudB);new MutationObserver(hudB).observe(document.body,{attributes:true,attributeFilter:["class"]});if(window.Panels)Panels.on("change",()=>setTimeout(hudB,0));}
 /* 미니맵 위 표시: 미니맵은 북쪽이 위, 캔버스 1px ≈ 2.2m (index.html drawMini) */
-let ov=null;
-function miniOv(){const mini=$("mini"),g=window.__g,N=window.__net;if(!mini||!g||!g.P)return;
-  const cs=getComputedStyle(mini);if(cs.display==="none"||B().classList.contains("ui-clean")){if(ov)ov.style.display="none";return;}
-  if(!ov){ov=document.createElement("canvas");ov.id="ui-miniov";ov.setAttribute("aria-hidden","true");document.body.appendChild(ov);}
-  const r=mini.getBoundingClientRect();const dpr=Math.min(2,devicePixelRatio||1);ov.style.display="block";Object.assign(ov.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px"});
-  const W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);if(ov.width!==W||ov.height!==H){ov.width=W;ov.height=H;}
-  const c=ov.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,r.width,r.height);if(!N)return;
-  const k=r.width/(mini.width*2.2),P=g.P,w=r.width,h=r.height;const to=(x,z)=>[(x-P.x)*k+w/2,(z-P.z)*k+h/2];
-  let L=[];try{L=N.players()||[];}catch(_){}
-  for(const o of L){if(!o.online||o.x==null)continue;const [x,y]=to(o.x,o.z);if(x<0||x>w||y<0||y>h)continue;c.fillStyle="#6fd69a";c.strokeStyle="#1b2733";c.lineWidth=1.2;c.beginPath();c.arc(x,y,3.2,0,7);c.fill();c.stroke();}
+let ov=null,ovRect="",ovEmpty=true,ovVis=false;
+function miniOv(){const mini=$("mini"),g=window.__g,N=window.__net;if(!mini||!g||!g.P||document.hidden)return;
+  let L=[];if(N){try{L=N.players()||[];}catch(_){}}
   const evs=(window.__ui&&__ui.events)?__ui.events():[];
+  const hasAny=L.some(o=>o.online&&o.x!=null)||evs.length>0;
+  if(!hasAny&&ovEmpty&&!ovVis)return;
+  const hide=B().classList.contains("ui-clean")||getComputedStyle(mini).display==="none";
+  if(hide){if(ov&&ovVis){ov.style.display="none";ovVis=false;}return;}
+  if(!hasAny){if(ov&&!ovEmpty){ov.getContext("2d").clearRect(0,0,ov.width,ov.height);ovEmpty=true;}if(ov&&ovVis){ov.style.display="none";ovVis=false;}return;}
+  if(!ov){ov=document.createElement("canvas");ov.id="ui-miniov";ov.setAttribute("aria-hidden","true");document.body.appendChild(ov);}
+  const r=mini.getBoundingClientRect();const dpr=Math.min(2,devicePixelRatio||1);
+  if(!ovVis){ov.style.display="block";ovVis=true;}
+  const rk=r.left+","+r.top+","+r.width+","+r.height;
+  if(rk!==ovRect){ovRect=rk;Object.assign(ov.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px"});}
+  const W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);if(ov.width!==W||ov.height!==H){ov.width=W;ov.height=H;}
+  const c=ov.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,r.width,r.height);ovEmpty=false;
+  const k=r.width/(mini.width*2.2),P=g.P,w=r.width,h=r.height;const to=(x,z)=>[(x-P.x)*k+w/2,(z-P.z)*k+h/2];
+  for(const o of L){if(!o.online||o.x==null)continue;const [x,y]=to(o.x,o.z);if(x<0||x>w||y<0||y>h)continue;c.fillStyle="#6fd69a";c.strokeStyle="#1b2733";c.lineWidth=1.2;c.beginPath();c.arc(x,y,3.2,0,7);c.fill();c.stroke();}
   for(const e of evs){let [x,y]=to(e.x,e.z);const off=x<10||x>w-10||y<10||y>h-10;if(off){x=Math.max(10,Math.min(w-10,x));y=Math.max(10,Math.min(h-10,y));}
     c.fillStyle="#1b2733";c.strokeStyle=e.col;c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke();c.font="10px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(e.icon,x,y+0.5);
     if(off){const d=Math.hypot(e.x-P.x,e.z-P.z);c.font="600 9px 'IBM Plex Sans KR',sans-serif";const t=d<1000?Math.round(d/10)*10+"m":(d/1000).toFixed(1)+"km";const tx=Math.max(14,Math.min(w-14,x)),ty=y>h/2?y-14:y+14;c.lineWidth=3;c.strokeStyle="#1b2733";c.strokeText(t,tx,ty);c.fillStyle="#fff";c.fillText(t,tx,ty);}}}
-function start(){init();watchHud();evSep();setInterval(miniOv,500);setInterval(hudB,1000);}
+function start(){init();watchHud();evSep();setInterval(miniOv,500);}
 if(document.readyState==="loading")addEventListener("DOMContentLoaded",start);else start();
 })();

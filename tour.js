@@ -221,7 +221,7 @@ const photoFor=L=>L.photo?PHOTOS.find(p=>p.match===L.photo):null;
 
 /* ───────── 화면 찍기 ───────── */
 const hidden=[];
-function hideForShot(all){G.scene.traverse(o=>{if(!o.visible)return;
+function hideForShot(all){if(!all&&S.labels)return;G.scene.traverse(o=>{if(!o.visible)return;
   if(o.isSprite&&(all||!S.labels)){hidden.push(o);o.visible=false;}
   else if(all&&o.userData&&o.userData.tourHide){hidden.push(o);o.visible=false;}
   else if(all&&o.isMesh&&o.geometry&&o.geometry.type==="ConeGeometry"&&o.material&&o.material.isMeshBasicMaterial){hidden.push(o);o.visible=false;}});
@@ -236,22 +236,29 @@ function withDay(fn){const sc=G.scene,saved=[];const day=hour()>=7&&hour()<17.5;
   try{return fn();}finally{for(const [o,k,v] of saved)o[k]=v;if(bg)sc.background.copy(bg);if(fc)sc.fog.color.copy(fc);if(R)R.toneMappingExposure=ex;}}
 /* 지정한 시점에서 렌더해 캔버스로 돌려준다. cam 없으면 지금 게임 카메라 */
 const RND=()=>(G&&G.renderer)||window.__renderer;
+function blitCanvas(src,W,H,filter){const out=document.createElement("canvas");out.width=W;out.height=H;const g=out.getContext("2d");
+  const sa=src.width/src.height,ta=W/H;let sw=src.width,sh=src.height,sx=0,sy=0;if(sa>ta){sw=sh*ta;sx=(src.width-sw)/2;}else{sh=sw/ta;sy=(src.height-sh)/2;}
+  if(filter)g.filter=filter;g.drawImage(src,sx,sy,sw,sh,0,0,W,H);g.filter="none";return out;}
 function renderView(opt){const R=RND();if(!R)return null;opt=opt||{};const W=opt.w||480,H=opt.h||300;
   const src=R.domElement;let cam=G.camera;
   if(opt.pos){cam=new THREE.PerspectiveCamera(opt.fov||68,src.width/src.height,0.5,4000);cam.position.set(opt.pos[0],opt.pos[1],opt.pos[2]);cam.rotation.order="YXZ";cam.rotation.set(opt.pitch||0,opt.yaw||0,0);cam.updateMatrixWorld();}
   const sky=G.skyDome,skyP=sky?sky.position.clone():null;if(sky&&opt.pos)sky.position.copy(cam.position);
-  hideForShot(!!opt.clean);let out=null;
-  const go=()=>{R.render(G.scene,cam);out=document.createElement("canvas");out.width=W;out.height=H;const g=out.getContext("2d");
-    const sa=src.width/src.height,ta=W/H;let sw=src.width,sh=src.height,sx=0,sy=0;if(sa>ta){sw=sh*ta;sx=(src.width-sw)/2;}else{sh=sw/ta;sy=(src.height-sh)/2;}
-    if(opt.filter)g.filter=opt.filter;g.drawImage(src,sx,sy,sw,sh,0,0,W,H);g.filter="none";};
-  try{opt.day?withDay(go):go();}catch(e){console.warn("tour render",e);}finally{unhide();if(sky&&skyP)sky.position.copy(skyP);try{R.render(G.scene,G.camera);}catch(_){}}
+  hideForShot(!!opt.clean);const dirty=hidden.length>0||!!opt.pos||!!opt.day;let out=null;
+  const go=()=>{R.render(G.scene,cam);out=blitCanvas(src,W,H,opt.filter);};
+  try{opt.day?withDay(go):go();}catch(e){console.warn("tour render",e);}finally{unhide();if(sky&&skyP)sky.position.copy(skyP);if(dirty)try{R.render(G.scene,G.camera);}catch(_){}}
   return out;}
+function captureNext(W,H,cb){const R=RND();if(!R)return cb(null);if(!S.labels){cb(renderView({w:W,h:H}));return;}
+  const orig=R.render;let done=false;
+  const wrap=function(sc,cam){const res=orig.apply(this,arguments);
+    if(!done&&sc===G.scene&&cam===G.camera&&!R.getRenderTarget()){done=true;if(R.render===wrap)R.render=orig;try{cb(blitCanvas(R.domElement,W,H));}catch(_){cb(null);}}
+    return res;};
+  R.render=wrap;setTimeout(()=>{if(!done){done=true;if(R.render===wrap)R.render=orig;}},1500);}
 const jpg=(cv,q)=>{try{return cv.toDataURL("image/jpeg",q||0.72);}catch(e){return null;}};
 
 /* ───────── 스탬프 ───────── */
 function stampNow(id,silent){const L=lmById(id);if(!L||S.stamps[id])return false;const p=P();
   S.stamps[id]={day:G.dayIdx(),t:Math.floor(G.t%1440),date:today(),img:null,season:seasonNow()};save();
-  if(!p.inside&&!p.riding)setTimeout(()=>{const cv=renderView({w:240,h:150});if(cv){S.stamps[id].img=jpg(cv,0.7);save();if(ppOpen)render();}},900);
+  if(!p.inside&&!p.riding)setTimeout(()=>{if(P().inside||P().riding||window.__indoor||document.hidden)return;captureNext(240,150,cv=>{if(!cv)return;const fin=()=>{S.stamps[id].img=jpg(cv,0.7);save();if(ppOpen)render();};if(window.requestIdleCallback)requestIdleCallback(fin,{timeout:2000});else setTimeout(fin,60);});},900);
   dprog("stamp",1);if(isTodayLM(id))dprog("todaylm",1);
   tp(10*L.rare,"명소");snd("stamp");
   const n=Object.keys(S.stamps).length;

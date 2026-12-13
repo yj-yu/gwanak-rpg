@@ -313,14 +313,15 @@ function grassInit(){if(GR.mesh||!G.D)return;try{GR.mask=grassMask();}catch(e){c
   GR.mesh=new T.InstancedMesh(grassGeo(),m,GR.cap);GR.mesh.count=0;GR.mesh.receiveShadow=true;GR.mesh.castShadow=false;GR.mesh.frustumCulled=false;GR.mesh.userData.gwGrass=1;
   GR.mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(GR.cap*3),3);G.scene.add(GR.mesh);}
 const SEA_GRASS={spring:["#e6f2cf",0.12],summer:["#d6ecc0",0.1],autumn:["#efe0b0",0.16],winter:["#d8cfae",0.12]};
+const _go3=new T.Object3D(),_gcol=new T.Color(),_gtint=new T.Color();
 function grassTick(force){if(!P.grass){if(GR.mesh)GR.mesh.visible=false;return;}grassInit();if(!GR.mesh)return;GR.mesh.visible=true;
   // 도로 마스크(roads.js): 차도, 인도, 횡단보도, 주차장과 둘레 0.5m 에는 풀을 두지 않는다. 높이는 실제 땅 메시(groundHeight)
   const RD=window.Roads,rdy=!!(RD&&RD.ready&&!RD.error&&RD.blocked),blk=rdy?RD.blocked:null,gy=rdy&&RD.groundHeight?RD.groundHeight:null;
   const p=G.P,cs=6,cx=Math.floor(p.x/cs),cz=Math.floor(p.z/cs),sea=season();const key=cx+","+cz+","+sea+","+rdy;if(key===GR.cell&&!force)return;GR.cell=key;
-  const RAD=MOBILE?24:38,rc=Math.ceil(RAD/cs),PER=MOBILE?10:18;const o3=new T.Object3D(),col=new T.Color(),tint=new T.Color(SEA_GRASS[sea]?SEA_GRASS[sea][0]:"#ffffff");let n=0;
+  const RAD=MOBILE?24:38,RAD2=RAD*RAD,rc=Math.ceil(RAD/cs),PER=MOBILE?10:18;const o3=_go3,col=_gcol,tint=_gtint.set(SEA_GRASS[sea]?SEA_GRASS[sea][0]:"#ffffff");let n=0;
   for(let gx=cx-rc;gx<=cx+rc&&n<GR.cap;gx++)for(let gz=cz-rc;gz<=cz+rc&&n<GR.cap;gz++){let s=((gx*73856093)^(gz*19349663))>>>0;const r=()=>{s=(s*1103515245+12345)>>>0;return (s>>>8)/16777216;};
-    for(let i=0;i<PER&&n<GR.cap;i++){const x=(gx+r())*cs,z=(gz+r())*cs,a=r(),hs=r(),cr=r();const d=Math.hypot(x-p.x,z-p.z);if(d>RAD)continue;const m=GR.mask(x,z);if(m<0.3||a>m)continue;if(blk&&blk(x,z,0.5))continue;
-      const fade=sstep(RAD,RAD*0.62,d);const sc=(0.75+hs*0.65)*fade;if(sc<0.08)continue;
+    for(let i=0;i<PER&&n<GR.cap;i++){const x=(gx+r())*cs,z=(gz+r())*cs,a=r(),hs=r(),cr=r();const dx=x-p.x,dz=z-p.z,d2=dx*dx+dz*dz;if(d2>RAD2)continue;const m=GR.mask(x,z);if(m<0.3||a>m)continue;if(blk&&blk(x,z,0.5))continue;
+      const d=Math.sqrt(d2);const fade=sstep(RAD,RAD*0.62,d);const sc=(0.75+hs*0.65)*fade;if(sc<0.08)continue;
       // Mown lawn blades are only a few centimetres tall; meadow and woodland margins grow higher.
       const mown=m>.9,bladeHeight=mown ? .22 : m>.60 ? .85 : .65;
       if(m<.60&&G.D.landCover&&G.D.landCover(x,z)!==10)continue;
@@ -355,10 +356,8 @@ function snowStep(dt,k,camPos){if(!SNOW)return;const vis=k>0.03;SNOW.pts.visible
     if(arr[i]>40)arr[i]-=80;else if(arr[i]<-40)arr[i]+=80;if(arr[i+2]>40)arr[i+2]-=80;else if(arr[i+2]<-40)arr[i+2]+=80;}
   a.needsUpdate=true;SNOW.pts.position.set(camPos.x,G.hAt(camPos.x,camPos.z),camPos.z);}
 const POOL={mesh:null,halo:null,done:false,lastCheck:0};
-function poolInit(){if(POOL.done)return;const A=window.ASSETS;let glow=A&&A.lampGlowMesh&&A.lampGlowMesh.count>0?A.lampGlowMesh:null;
-  if(!glow){const now=performance.now();if(now-POOL.lastCheck<1500)return;POOL.lastCheck=now;
-    if(A&&A.lampGlow){G.scene.traverse(o=>{if(o.isInstancedMesh&&o.material===A.lampGlow&&o.count>(glow?glow.count:0))glow=o;});}}
-  if(!glow||!glow.count)return;
+function poolInit(){if(POOL.done)return;const A=window.ASSETS;const glow=A&&A.lampGlowMesh&&A.lampGlowMesh.count>0?A.lampGlowMesh:null;
+  if(!glow)return;
   POOL.done=true;
   if(A&&A.lampGlow)A.lampGlow.color.setHex(0xfff4da);
   const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d");const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,"rgba(255,238,204,0.72)");r.addColorStop(0.35,"rgba(255,212,148,0.24)");r.addColorStop(0.7,"rgba(255,190,115,0.05)");r.addColorStop(1,"rgba(255,180,100,0)");g.fillStyle=r;g.fillRect(0,0,64,64);
@@ -390,8 +389,8 @@ function pointsTick(){for(const o of G.scene.children)if(o.isPoints&&!o.frustumC
 /* High quality bakes nearby campus silhouettes and the surveyed mountain skyline
    into the existing sky cube. The main scene and its materials are never rendered
    for reflection. The proxy is one draw per cube face and is reused between bakes. */
-const ENV={pm:null,rt:null,scene:null,cube:null,cam:null,size:0,key:"",t:0,n:0,local:null,anchor:null,ridge:null};
-addEventListener("gwanak:galleryview",()=>{if(window.FieldLink?.view){ENV.t=-Infinity;ENV.anchor=null;ENV.key="";}});
+const ENV={pm:null,rt:null,scene:null,cube:null,cam:null,size:0,key:"",t:0,n:0,local:null,anchor:null,ridge:null,job:null};
+addEventListener("gwanak:galleryview",()=>{if(window.FieldLink?.view){ENV.t=-Infinity;ENV.anchor=null;ENV.key="";ENV.job=null;}});
 // The engineering and south facade atlases encode panes with low roughness and
 // intermediate metalness. Preserve the front-surface dielectric reflection of
 // the outer sheet even when the tinted backing is almost black.
@@ -495,8 +494,30 @@ function reflectionProxy(x,y,z,ridge){
   ENV.anchor=[x,z];ENV.ridge=ridge;ENV.local.userData.buildings=count;
 }
 let BOOT_AT=0;
+function envFinish(size){
+  const old=ENV.rt;
+  // r160 can rebake into the current PMREM atlas. Keep its identity for world
+  // materials as sunlight changes and replace it only when the dimensions change.
+  ENV.rt=ENV.pm.fromCubemap(ENV.cube.texture,old?.height===size*4?old:null);
+  G.scene.environment=ENV.rt.texture;RENDER.envMap=ENV.rt.texture;if(old&&old!==ENV.rt)old.dispose();ENV.n++;
+  try{dispatchEvent(new CustomEvent("gwanak:env",{detail:{envMap:ENV.rt.texture}}));}catch(e){}
+}
 function envTick(now,deg,k){
-  if(!R||!SKY||now-ENV.t<8000)return;
+  if(!R||!SKY)return;
+  if(ENV.job&&!window.FieldLink?.view){
+    if(!ENV.cube||!ENV.cam||!ENV.pm||!ENV.scene){ENV.job=null;return;}
+    try{
+      if(ENV.job.f<6){
+        const h=R.getRenderTarget(),u=R.getActiveCubeFace(),d=R.getActiveMipmapLevel(),xr=R.xr.enabled;
+        R.xr.enabled=false;
+        for(let c=0;c<2&&ENV.job.f<6;c++,ENV.job.f++){R.setRenderTarget(ENV.cube,ENV.job.f,0);PREV(ENV.scene,ENV.cam.children[ENV.job.f]);}
+        if(ENV.job.f===6)ENV.cube.texture.needsPMREMUpdate=true;
+        R.setRenderTarget(h,u,d);R.xr.enabled=xr;return;
+      }
+      const sz=ENV.job.size;ENV.job=null;envFinish(sz);return;
+    }catch(e){ENV.job=null;if(ST.errors++<3)console.warn("[render] env",e);ENV.t=now+60000;return;}
+  }
+  if(now-ENV.t<8000)return;
   if(!ENV.n&&BOOT_AT&&now-BOOT_AT<550)return;
   const high=tier==="high",eye=window.FieldLink?.view?.eye,x=eye?.[0]??G.P.x,z=eye?.[2]??G.P.z;
   let ridge=ENV.ridge;
@@ -522,19 +543,23 @@ function envTick(now,deg,k){
       RENDER.envCube=ENV.cube.texture;
       for(const material of REF.mats){material.envMap=RENDER.envCube;material.needsUpdate=true;}
     }
+    if(!window.FieldLink?.view){
+      if(!ENV.cam.parent)ENV.cam.updateMatrixWorld();
+      if(ENV.cam.coordinateSystem!==R.coordinateSystem){ENV.cam.coordinateSystem=R.coordinateSystem;ENV.cam.updateCoordinateSystem();}
+      ENV.job={f:0,size};return;
+    }
     ENV.cam.update(R,ENV.scene);
-    const old=ENV.rt;
-    // r160 can rebake into the current PMREM atlas. Keep its identity for world
-    // materials as sunlight changes and replace it only when the dimensions change.
-    ENV.rt=ENV.pm.fromCubemap(ENV.cube.texture,old?.height===size*4?old:null);
-    G.scene.environment=ENV.rt.texture;RENDER.envMap=ENV.rt.texture;if(old&&old!==ENV.rt)old.dispose();ENV.n++;
-    try{dispatchEvent(new CustomEvent("gwanak:env",{detail:{envMap:ENV.rt.texture}}));}catch(e){}}catch(e){if(ST.errors++<3)console.warn("[render] env",e);ENV.t=now+60000;}}
+    envFinish(size);}catch(e){ENV.job=null;if(ST.errors++<3)console.warn("[render] env",e);ENV.t=now+60000;}}
 const RENDER=window.Render={envMap:null,envCube:null,prepareProbeGlazing,get tier(){return API.tier},sky:()=>API.sky&&API.sky()};
 
 /* ───────── 2차(2026-11-29): 반사 연결, 젖은 길, 접지 AO, 먼 나무 임포스터 ───────── */
 // 반사: 다른 모듈 재질은 직접 고치지 않고 표식으로 찾아 환경맵만 연결한다(Lambert 는 큐브 텍스처만 받으므로 envCube)
-const REF={mats:new Set(),road:[],carClone:new Map(),water:new Set(),wet:0,n:0};
+const REF={mats:new Set(),road:[],carClone:new Map(),water:new Set(),wet:0,n:0,sig:"",fullT:0};
 function refTick(){const cube=RENDER.envCube;if(!cube)return;for(const m of REF.mats)if(m.envMap!==cube){m.envMap=cube;m.needsUpdate=true;}
+  const A=window.ASSETS,now=performance.now();
+  const sig=G.scene.children.length+"|"+(window.IdleMods?.done?.length||0)+"|"+(window.BuildQueue?.pending||0)+"|"+(A?.traffic?.length||0);
+  if(REF.n&&sig===REF.sig&&now-REF.fullT<45000)return;
+  REF.sig=sig;REF.fullT=now;
   const link=(m,refl)=>{if(m.envMap!==cube){const first=!m.envMap||!m.envMap.isCubeTexture&&!m.envMap.isRenderTargetTexture;m.envMap=cube;m.combine=T.MixOperation;if(refl!=null)m.reflectivity=refl;if(first||true)m.needsUpdate=true;}REF.mats.add(m);};
   G.scene.traverse(o=>{const ms=o.material;if(!ms)return;for(const m of Array.isArray(ms)?ms:[ms]){if(!m)continue;
     // 건물 유리, 창(buildings.js 의 고정 하늘 그림 → 실제 시간대 하늘)
@@ -544,7 +569,7 @@ function refTick(){const cube=RENDER.envCube;if(!cube)return;for(const m of REF.
   }});
   for(const m of REF.road)link(m,0);
   // 차량(assets.js traffic): 공유 재질은 복제본에만 반사를 준다(벤치, 가로등은 그대로)
-  const A=window.ASSETS;if(A&&A.traffic)for(const t of A.traffic){const o=t&&t.o;if(!o||!o.traverse)continue;o.traverse(c=>{if(!c.isMesh||!c.material||Array.isArray(c.material))return;const m=c.material;
+  if(A&&A.traffic)for(const t of A.traffic){const o=t&&t.o;if(!o||!o.traverse)continue;o.traverse(c=>{if(!c.isMesh||!c.material||Array.isArray(c.material))return;const m=c.material;
     if(m.isMeshStandardMaterial||m.userData.gwCar)return;if(!m.isMeshLambertMaterial&&!m.isMeshPhongMaterial)return;let cl=REF.carClone.get(m);if(!cl){cl=m.clone();cl.userData.gwCar=1;REF.carClone.set(m,cl);}link(cl,0.2);c.material=cl;});}
   REF.n=REF.mats.size;}
 function patchWater(m){m.userData.gwWater=1;REF.water.add(m);const prev=m.onBeforeCompile;
@@ -556,7 +581,7 @@ function wetStep(rdt,k){if(window.Roads&&Roads.setWet)return;/* 도로 2차(road
   for(const m of REF.road){m.reflectivity=m.userData.gwRoad*w;m.color.copy(m.userData.gwBase).multiplyScalar(1-0.32*w);}}
 
 // 접지 AO(보통, 높음): 건물 외곽선 바깥 3.2m 띠를 지면에 깔아 벽 밑을 어둡게. 메시 하나, 멀면 사라짐
-const AO={mesh:null,key:""};
+const AO={mesh:null,key:-1};
 function aoBuild(){const B=G.B||[];const pos=[],col=[],idx=[];let v=0;const W=3.2,A0=0.5;
   for(const b of B){if(b.collapsed||!b.p||b.p.length<3)continue;let p=b.p;if(p.length>3&&p[0][0]===p[p.length-1][0]&&p[0][1]===p[p.length-1][1])p=p.slice(0,-1);const n=p.length;if(n<3||n>200)continue;
     let ar=0;for(let i=0;i<n;i++){const a=p[i],c=p[(i+1)%n];ar+=a[0]*c[1]-c[0]*a[1];}const sg=ar>0?-1:1;
@@ -566,7 +591,8 @@ function aoBuild(){const B=G.B||[];const pos=[],col=[],idx=[];let v=0;const W=3.
     for(let i=0;i<n;i++){const a=v0+i*2,c=v0+((i+1)%n)*2;idx.push(a,a+1,c+1,a,c+1,c);}}
   const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pos,3));g.setAttribute("color",new T.Float32BufferAttribute(col,4));g.setIndex(idx);g.computeBoundingSphere();return g;}
 function aoTick(){const on=P.ao&&G.B;if(!on){if(AO.mesh)AO.mesh.visible=false;return;}
-  const key=G.B.filter(b=>b.collapsed).length+"";if(!AO.mesh){const m=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+  let key=0;for(let i=0;i<G.B.length;i++)if(G.B[i].collapsed)key++;
+  if(!AO.mesh){const m=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
       m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace("#include <fog_fragment>","#ifdef USE_FOG\n gl_FragColor.a *= 1.0 - smoothstep( 160.0, 420.0, vFogDepth );\n#endif");};m.customProgramCacheKey=()=>"gwAO";
       AO.mesh=new T.Mesh(aoBuild(),m);AO.mesh.renderOrder=1;AO.mesh.frustumCulled=false;AO.mesh.userData.gwAO=1;G.scene.add(AO.mesh);AO.key=key;}
   else if(key!==AO.key){AO.key=key;AO.mesh.geometry.dispose();AO.mesh.geometry=aoBuild();}
@@ -619,7 +645,7 @@ function impTick(force){if(!IMP.on)return;const c=G.camera.position,p=G.P;const 
   IMP.Rr=Rr;IMP.uNear.value.set(cx,0,cz,Rr);const R2=Rr*Rr;
   for(const L of IMP.list){const src=L.o.instanceMatrix.array,cs=L.o.instanceColor?L.o.instanceColor.array:null,dm=L.near.instanceMatrix.array,dc=L.near.instanceColor.array,cap=L.near.instanceMatrix.count;let n=0;
     for(let i=0;i<L.o.count&&n<cap;i++){const j=i*16;const dx=src[j+12]-cx,dz=src[j+14]-cz;if(dx*dx+dz*dz>=R2)continue;if(src[j]===0&&src[j+5]===0&&src[j+10]===0)continue;
-      dm.set(src.subarray(j,j+16),n*16);if(cs)dc.set(cs.subarray(i*3,i*3+3),n*3);else dc.fill(1,n*3,n*3+3);n++;}
+      const d=n*16;for(let k=0;k<16;k++)dm[d+k]=src[j+k];const d3=n*3;if(cs){const c3=i*3;dc[d3]=cs[c3];dc[d3+1]=cs[c3+1];dc[d3+2]=cs[c3+2];}else{dc[d3]=dc[d3+1]=dc[d3+2]=1;}n++;}
     if(window.Forest&&Forest.fillNear)n=Forest.fillNear(L.o.geometry,dm,dc,n,cap,cx,cz,IMP.list.indexOf(L));// 숲 근경 고리(forest.js)
     L.near.count=n;L.near.instanceMatrix.needsUpdate=true;L.near.instanceColor.needsUpdate=true;L.near.receiveShadow=P.treeRecv;}}
 
@@ -1139,7 +1165,13 @@ function install(g){G=g;R=g.renderer;
   AUTO.t0=performance.now();BOOT_AT=AUTO.t0;
   const lowDev=!!(navigator.deviceMemory&&navigator.deviceMemory<=4);
   const start=API.mode==="auto"?(MOBILE||lowDev?"low":"mid"):API.mode;setTier(start,bootQualitySource);
-  setInterval(()=>{if(document.hidden||window.__gwCtxLost)return;try{const nw=performance.now(),age=nw-BOOT_AT;treeTick();pointsTick();if(age>250&&P.ao)aoTick();if(age>700){impInit();impTick(false);}if(age>1150&&P.grass)grassTick(false);const refGap=tier==="ultralow"||(MOBILE&&tier==="low")?45000:12000;if(age>1700&&(!REF.n||nw-(REF._t||0)>refGap)){REF._t=nw;refTick();}}catch(e){if(ST.errors++<5)console.warn("[render] tick",e);}},500);treeTick();
+  let tickP=0;
+  setInterval(()=>{if(document.hidden||window.__gwCtxLost)return;try{const nw=performance.now(),age=nw-BOOT_AT,ph=(tickP++)&3;
+    if(ph===0){if(age>700){impInit();impTick(false);}}
+    else if(ph===1){treeTick();pointsTick();if(age>250&&P.ao)aoTick();}
+    else if(ph===2){if(age>1150&&P.grass)grassTick(false);}
+    else{const refGap=tier==="ultralow"||(MOBILE&&tier==="low")?45000:12000;if(age>1700&&(!REF.n||nw-(REF._t||0)>refGap)){REF._t=nw;refTick();}}
+  }catch(e){if(ST.errors++<5)console.warn("[render] tick",e);}},250);treeTick();
   API.releaseTargets=()=>{
     cancelTierChange();
     for(const key of ["rt","b1","b2","b3","b4"]){PP[key]?.dispose();PP[key]=null;}
@@ -1147,7 +1179,7 @@ function install(g){G=g;R=g.renderer;
     if(g.scene.environment===RENDER.envMap)g.scene.environment=null;
     RENDER.envMap=RENDER.envCube=null;
     ENV.rt?.dispose();ENV.cube?.dispose();ENV.pm?.dispose();
-    ENV.rt=ENV.cube=ENV.cam=ENV.pm=null;ENV.t=-Infinity;ENV.key="";
+    ENV.rt=ENV.cube=ENV.cam=ENV.pm=ENV.job=null;ENV.t=-Infinity;ENV.key="";
   };
   API.stepDown=(why)=>{const i=ORDER.indexOf(tier);if(i>0)setTier(ORDER[i-1],why||"recover");};
   API.stats=()=>({mode:API.mode,tier,sub:SUBI,gov:GOV.on?GOV.i:null,drs:DRS.scale,dv:window.DistVis&&DistVis.scale,pr:R.getPixelRatio(),fps:ST.fps,shadow:P.shadow,post:!!(P.post&&PP.ok),postMs:Math.round(ST.postMs*10)/10,grass:GR.n,trees:TREES.meshes.length,lampPools:POOL.mesh?POOL.mesh.count:0,env:ENV.n,refl:REF.n,wet:+REF.wet.toFixed(2),ao:!!(AO.mesh&&AO.mesh.visible),nearTrees:IMP.list.map(L=>L.near.count),impostor:IMP.on,auto:AUTO.samples.slice(-5),why:ST.why,errors:ST.errors,sky:API._sky&&{deg:+API._sky.deg.toFixed(1),moon:+API._sky.mdeg.toFixed(1),rain:+API._sky.k.toFixed(2)}});

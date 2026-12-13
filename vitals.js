@@ -136,7 +136,7 @@ function status(){const out=[];const c=T(()=>Grow.cond(),2),h=T(()=>G.hourOf(),1
   return out;}
 
 /* ───────── 매 순간 ───────── */
-let lastT=now(),lastGT=null,lastMeals=0,ly=null,lx=0,lz=0,climbAcc=0,drainAcc=0,flyGrace=0,lastInside=null,lastLv=null,lastMax=null;
+let lastT=now(),lastGT=null,lastMeals=0,ly=null,lx=0,lz=0,climbAcc=0,drainAcc=0,flyGrace=0,lastInside=null,lastLv=null,lastMax=null,vAcc=0;
 function pip(x,z,pts){let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const xi=pts[i][0],zi=pts[i][1],xj=pts[j][0],zj=pts[j][1];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))ins=!ins;}return ins;}
 const inBudle=()=>T(()=>pip(G.P.x,G.P.z,G.BUDLE.p),false);
 const nearJaun=()=>T(()=>{const j=(RPG._.HIKE||[]).find(h=>h.id==="jaun");return !!j&&Math.hypot(G.P.x-j.c[0],G.P.z-j.c[1])<70;},false);
@@ -146,21 +146,23 @@ function hpRate(){const P=G.P,c=T(()=>Grow.cond(),2);let k=c===0?0:c===1?0.5:c==
   if(stillT>3)k*=2;if(inBudle())k*=3;if(P&&P.inside)k*=1.5;if(now()-lastMeal<120000)k*=2;return k*regenMul()/300;}
 function loop(){requestAnimationFrame(loop);const t=now(),dt=Math.min(0.25,(t-lastT)/1000);lastT=t;if(document.hidden||!G||!G.P)return;
   try{step(dt);}catch(e){if(!step.w){step.w=1;console.warn("[Vitals]",e);}}}
-function step(dt){const P=G.P;norm();
+function step(rawDt){const P=G.P;norm();
   if(faintSt){P.x=faintSt.x;P.z=faintSt.z;P.mt=null;if(P.route&&P.route.length)P.route=[];hud();return;}
   const sp=G.speed||0,started=R&&R.started;
-  // 레벨업
-  const Lv=lv();if(lastLv!=null&&Lv>lastLv&&started)levelFx(Lv);if(Lv===lastLv||lastLv==null)lastMax={h:hpMax(),m:mpMax(),s:stBase()};lastLv=Lv;
-  // 기력 최대 넘지 않게(배고픔, 피곤으로 줄면 같이 내려온다)
-  const SM=stMax();if(P.st>SM)P.st=SM;if(!(P.st>=0))P.st=0;
-  // 낙차: 그려진 내 몸 높이가 거의 제자리에서 확 내려가면
+  // 낙차: 그려진 내 몸 높이가 거의 제자리에서 확 내려가면(매 프레임 판정)
   const y=T(()=>P.obj.position.y,null),fly=T(()=>Move.free.on,false);if(fly)flyGrace=now()+2500;
   if(y!=null){const dxz=Math.hypot(P.x-lx,P.z-lz);if(ly!=null&&started&&sp>0&&!fly&&now()>flyGrace&&dxz<3&&dxz>0.01&&!P.inside&&!P.riding){const drop=ly-y;
       if(drop>4.5)hurt(Math.min(60,Math.round((drop-4)*7)),{src:"fall",why:"낙차",msg:pk(["💥 쿵! 높은 데서 떨어졌다. HP −{d}","💥 계단 한 칸이 아니었다. HP −{d}","💥 착지 점수 3점. HP −{d}"])});}
     ly=y;lx=P.x;lz=P.z;}
+  vAcc+=rawDt;if(vAcc<0.1)return;const dt=vAcc;vAcc=0;
+  // 레벨업
+  const Lv=lv();if(lastLv!=null&&Lv>lastLv&&started)levelFx(Lv);if(Lv===lastLv||lastLv==null)lastMax={h:hpMax(),m:mpMax(),s:stBase()};lastLv=Lv;
+  // 기력 최대 넘지 않게(배고픔, 피곤으로 줄면 같이 내려온다)
+  const SM=stMax();if(P.st>SM)P.st=SM;if(!(P.st>=0))P.st=0;
   if(!started||sp<=0){hud();return;}
   // 식사, 잠, 공부: 게임 시간 점프와 식사 기록으로 알아챈다
-  const meals=Object.values(P.ateMeal||{}).filter(Boolean).length;if(meals>lastMeals){heal(hpMax()*0.35,"든든한 한 끼");Z.fed=gmin();lastMeal=now();const hh=T(()=>G.hourOf(),12);if((hh>=21||hh<3)&&Math.random()<0.5)Z.lateAt=now();}lastMeals=meals;
+  let meals=0;if(P.ateMeal)for(const k in P.ateMeal)if(P.ateMeal[k])meals++;
+  if(meals>lastMeals){heal(hpMax()*0.35,"든든한 한 끼");Z.fed=gmin();lastMeal=now();const hh=T(()=>G.hourOf(),12);if((hh>=21||hh<3)&&Math.random()<0.5)Z.lateAt=now();}lastMeals=meals;
   if(Z.fed==null)Z.fed=gmin();
   const gt=T(()=>G.t,0);if(lastGT!=null){const jump=gt-lastGT,b=P.inside;
     if(jump>=30&&b&&b===lastInside){

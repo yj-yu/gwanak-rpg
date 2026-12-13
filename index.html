@@ -430,7 +430,7 @@ async function loadLandCover(){
   await image.decode();
   const canvas=document.createElement("canvas");
   const w=canvas.width=image.naturalWidth,h=canvas.height=image.naturalHeight;
-  const ctx=canvas.getContext("2d");ctx.drawImage(image,0,0);
+  const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(image,0,0);
   const rgba=ctx.getImageData(0,0,w,h).data,classes=new Uint8Array(w*h);
   for(let i=0;i<classes.length;i++)classes[i]=rgba[4*i];
   canvas.width=canvas.height=0;
@@ -517,7 +517,7 @@ const TEXM=MOBILE?1024:(LOWMEM?2048:4096),ASP=(Z1-Z0)/(X1-X0),TEX=Math.round(ASP
 const tc=tex.getContext("2d"),sx=TEX/(X1-X0),sz=tex.height/(Z1-Z0);
 const TX=x=>(x-X0)*sx,TZ=z=>(z-Z0)*sz;
 {const soilColors={10:[100,125,81],20:[125,149,101],30:[154,177,121],40:[154,157,111],50:[170,165,151],60:[155,150,135],80:[103,151,166],90:[128,150,113]};
-  const R=288,RZ=Math.round(R*tex.height/TEX),sm=document.createElement("canvas");sm.width=R;sm.height=RZ;const c=sm.getContext("2d");
+  const R=288,RZ=Math.round(R*tex.height/TEX),sm=document.createElement("canvas");sm.width=R;sm.height=RZ;const c=sm.getContext("2d",{willReadFrequently:true});
   if(D.canopyImage)c.drawImage(D.canopyImage,0,0,R,RZ);
   const img=c.getImageData(0,0,R,RZ),d=img.data;
   for(let j=0;j<RZ;j++)for(let i=0;i<R;i++){const x=X0+(i+.5)/R*(X1-X0),z=Z0+(j+.5)/RZ*(Z1-Z0),e=hAt(x,z);const ex=hAt(x+6,z)-e,ez=hAt(x,z+6)-e;
@@ -780,8 +780,8 @@ function freshmanTT(college){const own=c=>c.college===college&&isUG(c)&&c.year<=
   const tt=buildTT(own,9,4);const more=buildTT(c=>ge(c)&&!clash(tt,c)&&!tt.some(o=>o.name===c.name),18-tt.reduce((a,c)=>a+(c.credit||2),0),7-tt.length);
   for(const c of more)if(!clash(tt,c))tt.push(c);return tt;}
 function pip(x,z,pts){let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const xi=pts[i][0],zi=pts[i][1],xj=pts[j][0],zj=pts[j][1];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))ins=!ins;}return ins;}
-const GRID=40,bgrid=new Map();const gkey=(x,z)=>Math.floor(x/GRID)+","+Math.floor(z/GRID);
-for(const b of B){for(let gx=Math.floor(b.bb[0]/GRID);gx<=Math.floor(b.bb[2]/GRID);gx++)for(let gz=Math.floor(b.bb[1]/GRID);gz<=Math.floor(b.bb[3]/GRID);gz++){const k=gx+","+gz;if(!bgrid.has(k))bgrid.set(k,[]);bgrid.get(k).push(b);}}
+const GRID=40,bgrid=new Map();const gcell=(gx,gz)=>((gx+2048)<<12)|(gz+2048),gkey=(x,z)=>gcell(Math.floor(x/GRID),Math.floor(z/GRID));
+for(const b of B){for(let gx=Math.floor(b.bb[0]/GRID);gx<=Math.floor(b.bb[2]/GRID);gx++)for(let gz=Math.floor(b.bb[1]/GRID);gz<=Math.floor(b.bb[3]/GRID);gz++){const k=gcell(gx,gz);if(!bgrid.has(k))bgrid.set(k,[]);bgrid.get(k).push(b);}}
 function buildingAt(x,z,pad=0){if(x>128&&x<148&&z>1208&&z<1234&&window.B300?.garageWall?.(x,z,pad)){const owner=BYDONG.get("300");if(owner&&!owner.collapsed)return owner;}if(x>279&&x<314&&z> -349&&z< -300&&window.ResearchParking?.blocked(x,z,pad)){const owner=BYDONG.get("220");if(owner&&!owner.collapsed)return owner;}if(x>392&&x<425&&z>85&&z<122){const west=window.ZoneArts?.junctionWall?.(x,z,pad);if(west&&!west.collapsed)return west;}if(x>272&&x<285&&z>-599&&z< -577){const wall=window.ZoneSouth?.biotechWallAt?.(x,z,pad);if(wall&&!wall.collapsed)return wall;}if(x>635&&x<686&&z>22&&z<68){const link=window.ZoneSouth?.graduateLinkAt?.(x,z,pad);if(link&&!link.collapsed)return link;}const external=window.Yeongeon?.buildingAt?.(x,z,pad);if(external)return external;const annex=window.ZoneHumSoc?.lawCourtAt?.(x,z);if(annex)return annex;if(x>173&&x<183&&z>-429&&z< -414){const wall=window.ZoneSouth?.administrationWall?.(x,z,pad);if(wall&&!wall.collapsed)return wall;}const l=bgrid.get(gkey(x,z));if(!l)return null;for(const b of l){if(b.collapsed)continue;if(x<b.bb[0]-pad||x>b.bb[2]+pad||z<b.bb[1]-pad||z>b.bb[3]+pad)continue;if(pip(x,z,b.p)&&!b.walkThrough?.(x,z,pad))return b;}return null;}
 
 let TREES=null;
@@ -852,7 +852,7 @@ for(const r of D.r){if(/trunk|primary$|construction/.test(r.t)&&!/link/.test(r.t
 const comp=new Int32Array(NODES.length).fill(-1);let best=-1,bestN=0;
 for(let s=0,cid=0;s<NODES.length;s++){if(comp[s]>=0)continue;let n=0;const st=[s];comp[s]=cid;while(st.length){const u=st.pop();n++;for(const [v] of ADJ[u])if(comp[v]<0){comp[v]=cid;st.push(v);}}if(n>bestN){bestN=n;best=cid;}cid++;}
 const ngrid=new Map();NODES.forEach((n,i)=>{if(comp[i]!==best)return;const k=gkey(n[0],n[1]);if(!ngrid.has(k))ngrid.set(k,[]);ngrid.get(k).push(i);});
-function nearestNode(x,z){let bi=-1,bd=1e9;for(let r=0;r<6&&bi<0;r++){const gx=Math.floor(x/GRID),gz=Math.floor(z/GRID);for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const l=ngrid.get((gx+i)+","+(gz+j));if(l)for(const n of l){const d=Math.hypot(NODES[n][0]-x,NODES[n][1]-z);if(d<bd){bd=d;bi=n;}}}}return bi;}
+function nearestNode(x,z){let bi=-1,bd=1e9;for(let r=0;r<6&&bi<0;r++){const gx=Math.floor(x/GRID),gz=Math.floor(z/GRID);for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const l=ngrid.get(gcell(gx+i,gz+j));if(l)for(const n of l){const d=Math.hypot(NODES[n][0]-x,NODES[n][1]-z);if(d<bd){bd=d;bi=n;}}}}return bi;}
 // Searches run synchronously. Reuse the workspace, but read the live graph for every route.
 let routeCost=new Float64Array(0),routeParent=new Int32Array(0),routeClosed=new Uint8Array(0);
 const heapNodes=[],heapScores=[];
@@ -1269,8 +1269,9 @@ function nearestTalkable(r){let best=null,bd=r;for(const n of npcs)if(n.vis){con
 function nearStop(){let best=null,bd=24;for(const s of STOPS){const d=Math.hypot(P.x-s.c[0],P.z-s.c[1]);if(d<bd){bd=d;best=s;}}return best;}
 function boardableBus(){return buses.find(b=>!b.taken&&b.wait>0&&Math.hypot(b.x-P.x,b.z-P.z)<30);}
 function segDist(px,pz,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz||1;const t=clamp(((px-a[0])*dx+(pz-a[1])*dz)/L,0,1);return Math.hypot(px-a[0]-dx*t,pz-a[1]-dz*t);}
-function nearbyBuilding(r){const external=window.Yeongeon?.nearbyBuilding?.(P.x,P.z,r);if(external)return external;let best=null,bd=r;const gx=Math.floor(P.x/GRID),gz=Math.floor(P.z/GRID),seen=new Set();
-  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=bgrid.get((gx+i)+","+(gz+j));if(!l)continue;for(const b of l){if(seen.has(b)||b.collapsed)continue;seen.add(b);
+const _nbSeen=new Set();
+function nearbyBuilding(r){const external=window.Yeongeon?.nearbyBuilding?.(P.x,P.z,r);if(external)return external;let best=null,bd=r;const gx=Math.floor(P.x/GRID),gz=Math.floor(P.z/GRID);_nbSeen.clear();
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=bgrid.get(gcell(gx+i,gz+j));if(!l)continue;for(const b of l){if(_nbSeen.has(b)||b.collapsed)continue;_nbSeen.add(b);
     if(P.x<b.bb[0]-r||P.x>b.bb[2]+r||P.z<b.bb[1]-r||P.z>b.bb[3]+r)continue;let d=1e9;for(let k=0,m=b.p.length-1;k<b.p.length;m=k++)d=Math.min(d,segDist(P.x,P.z,b.p[m],b.p[k]));if(d<bd){bd=d;best=b;}}}
   return entranceBuilding(best);}
 let facing=null; // 가까운 건물
@@ -1476,14 +1477,15 @@ function walkNpc(n,dt,fast,travelMinutes){
   }
   if(skip)n._hx=null;
 }
+let rumAcc=0;
 function simStep(dt,fast,travelMinutes=dt){ // Explicit time skips advance whole trips; real frames pass physical travel time.
   tmin+=dt;const m=Math.floor(tmin);while(lastMin<m){lastMin++;onMinute(lastMin);}
   for(const n of npcs){if(n.loc||n.contactActive)continue;
     if(n.path.length)walkNpc(n,dt,fast,travelMinutes);
     else if(n.dest==="WANDER"){if(rnd()<0.02*dt)npcGo(n,"WANDER");}
     else if(n.dest){const b=n.dest;n.loc=b;n.dest=null;n.vis=false;n.obj.visible=false;b.occ++;prepareNpcOrigin(b.door);}}
-  const r=activeRumor();if(r){const vis=npcs.filter(n=>n.vis);for(let i=0;i<vis.length;i++)for(let j=i+1;j<vis.length;j++){const a=vis[i],b=vis[j];
-    if(Math.abs(a.x-b.x)<6&&Math.abs(a.z-b.z)<6&&(a.rum.has(r.id)!==b.rum.has(r.id))&&rnd()<0.3*dt){a.rum.add(r.id);b.rum.add(r.id);}}}
+  rumAcc+=dt;if(rumAcc>=0.5||fast){const rdt2=rumAcc;rumAcc=0;const r=activeRumor();if(r){for(let i=0;i<npcs.length;i++){const a=npcs[i];if(!a.vis)continue;const ah=a.rum.has(r.id);for(let j=i+1;j<npcs.length;j++){const b=npcs[j];if(!b.vis||ah===b.rum.has(r.id))continue;
+    if(Math.abs(a.x-b.x)<6&&Math.abs(a.z-b.z)<6&&rnd()<0.3*rdt2){a.rum.add(r.id);b.rum.add(r.id);}}}}}
   for(const b of buses)busStep(b,dt,travelMinutes);
   const h=hourOf();for(const c of CATS){if(c.nap>0){c.nap-=dt;continue;}if(moveToward(c,c.tx,c.tz,20,dt)){if(rnd()<0.3&&h>11&&h<16)c.nap=20+rnd()*40;else{c.tx=c.home[0]+(rnd()-.5)*40;c.tz=c.home[1]+(rnd()-.5)*30;}}}
   if(!fast){chatCD-=dt;if(chatCD<=0){chatCD=0.4+rnd()*0.6;const near=npcs.filter(n=>n.vis&&Math.hypot(n.x-P.x,n.z-P.z)<70);if(near.length&&HK("chatter",near)!==true)say(pick(near),fill(pick(CHAT)));}}
@@ -1651,7 +1653,7 @@ function launch(b,i,vx,vy,vz){const c=b.ch.list[i];if(c.st!==0)return false;c.st
 function settleSupport(b){const ch=b.ch;let n=0;
   for(let l=1;l<ch.nl;l++)ch.list.forEach((c,i)=>{if(c.l!==l||c.st!==0)return;const below=ch.grid.get(c.ix+","+c.iz+","+(l-1));
     if(below===undefined||ch.list[below].st!==0){if(launch(b,i,(rnd()-.5)*2,-1,(rnd()-.5)*2))n++;}});return n;}
-function buildingsNear(x,z,r){const out=new Set();for(let gx=Math.floor((x-r)/GRID);gx<=Math.floor((x+r)/GRID);gx++)for(let gz=Math.floor((z-r)/GRID);gz<=Math.floor((z+r)/GRID);gz++){const l=bgrid.get(gx+","+gz);if(l)for(const b of l){if(x+r<b.bb[0]||x-r>b.bb[2]||z+r<b.bb[1]||z-r>b.bb[3])continue;out.add(b);}}return [...out];}
+function buildingsNear(x,z,r){const out=new Set();for(let gx=Math.floor((x-r)/GRID);gx<=Math.floor((x+r)/GRID);gx++)for(let gz=Math.floor((z-r)/GRID);gz<=Math.floor((z+r)/GRID);gz++){const l=bgrid.get(gcell(gx,gz));if(l)for(const b of l){if(x+r<b.bb[0]||x-r>b.bb[2]||z+r<b.bb[1]||z-r>b.bb[3])continue;out.add(b);}}return [...out];}
 let shake=0;
 function hitAt(pt,w){
   const W=WEAPONS[w];let removed=0;const collapsedNow=[];
@@ -1802,7 +1804,7 @@ function frame(now){
   window.CampusAvatar?.step?.(rdt);
   window.FleetTransit?.frame(rdt,!photo&&!fpv);
   for(const c of CATS){if(c._hx!==c.x||c._hz!==c.z||c._hy==null){c._hx=c.x;c._hz=c.z;c._hy=standingHeight(c.x,c.z);c.obj.position.set(c.x,c._hy,c.z);c.obj.rotation.y=Math.atan2(c.tx-c.x,c.tz-c.z)-Math.PI/2;}}
-  if(!MOBILE||hudT-rdt<=0||photo){const maxLD=MOBILE?Math.min(180,Math.max(110,camDist*2.2)):Math.max(120,camDist*4);for(const b of NAMED){const d=Math.hypot(b.c[0]-P.x,b.c[1]-P.z);b.labelS.visible=!photo&&!b.collapsed&&d<maxLD;}}
+  if(hudT-rdt<=0||photo){const maxLD=MOBILE?Math.min(180,Math.max(110,camDist*2.2)):Math.max(120,camDist*4),maxLD2=maxLD*maxLD;for(const b of NAMED){const dx=b.c[0]-P.x,dz=b.c[1]-P.z;b.labelS.visible=!photo&&!b.collapsed&&dx*dx+dz*dz<maxLD2;}}
   let q=P.quests.find(q=>!q.done);if(!q){const c=P.classes.find(c=>c.st==="todo");if(c)q={type:"class",target:c.b};}if(q){let x,y,z;if(q.type==="cat"){const c=CATS.find(c=>c.name===q.target);x=c.x;z=c.z;y=hAt(x,z)+3.5;}else{x=q.target.c[0];z=q.target.c[1];y=q.target.top+11;}
     qMark.position.set(x,y+Math.sin(now/300)*0.8,z);qMark.rotation.y=now/600;qMark.visible=true;}else qMark.visible=false;
   window.CampusContact?.frame(motionSeconds);
@@ -1952,8 +1954,8 @@ if(HK("init",window.__g)!==true)welcome();
 <!-- (night-gimmicks.js는 정기 개선 6회차부터 idle-mods.js 쉬는 틈 읽기) 관악의 밤(22~4시): 미대 졸업작품이 안 볼 때 움직이고 E로 캡션, 작품 조명과 계절 입자, 버들골 반딧불이와 별 보기, 301동 소등 릴레이, 자하연 물안개, 학관 첫 김, 공대폭포 밤 소리, window.NightGimmicks, ?night=0 끄기 (night-gimmicks.js) -->
 <script src="fun-hub.js"></script><!-- 놀거리 묶음: 호평 재미 장치 입구 하나(🎐), window.Panels, Notify가 있으면 그쪽으로 (fun-hub.js) -->
 <script src="emote-wheel.js"></script><!-- 몸짓 휠(Z): 손 흔들기, 앉기, 춤, 가까운 NPC 반응, 멀티 이모지 (emote-wheel.js) -->
-<script src="bench-poem.js"></script><!-- 시 한 줄 벤치: 명소 9곳에 앉아 세 줄 시 고르기, 시첩 (bench-poem.js) -->
-<script src="dorm-room.js"></script><!-- 내 기숙사 방 꾸미기(U): 가구, 택배, 생협 주문, 사감 점검, 방 코드 구경 (dorm-room.js) -->
+<!-- (idle-mods.js가 쉬는 틈에 읽음) bench-poem.js: 시 한 줄 벤치: 명소 9곳에 앉아 세 줄 시 고르기, 시첩 (bench-poem.js) -->
+<!-- (idle-mods.js가 쉬는 틈에 읽음) dorm-room.js: 내 기숙사 방 꾸미기(U): 가구, 택배, 생협 주문, 사감 점검, 방 코드 구경 (dorm-room.js) -->
 <script src="festival-days.js"></script><script src="campus-life.js"></script><!-- 관악 생활: 지도 위 작은 사건 32개(희귀 5개 포함), 미담 10개(미담 수첩), 가상 특별 NPC 12명의 일정, 대사, 부탁, 보스전 4개(wild.js 겨루기), 숨은 방, 몸짓 이스터에그, 관악 생활 도감(놀거리), 괴담은 legends/clife-campus-ghosts.json, window.CampusLife, ?clife=0 끄기 (campus-life.js) --><!-- 관악 축제 달력: 실제 날짜 연 10회, 미니게임, 토큰, 한정 기념품 (festival-days.js) -->
 <script src="quirks.js"></script><!-- 딴짓 도감: 플레이어의 엉뚱한 행동을 눈치채는 숨은 기록 17칸, NPC 한마디 (quirks.js) -->
 <script src="deptshow.js"></script><!-- 전공 산책: 건물 카드의 학과 소개와 연구 이스터에그 22개 -->
@@ -1962,7 +1964,7 @@ if(HK("init",window.__g)!==true)welcome();
 <script src="vehicle-entry.js"></script><script src="drone-flight.js"></script><script src="drone-model.js"></script><script src="drone-client.js"></script><script src="vehicles.js"></script><!-- 밤 자동차 불빛: 전조등, 미등, 브레이크, 도로 빛 웅덩이, 셔틀 실내등, window.CarLights, ?carlights=0 끄기 (car-lights.js) --><!-- 내 탈것, 레이싱: 관악 중고 탈것 상회, V로 소환하고 직접 운전, 유지비, 주차 단속, 캠퍼스 도로 폐쇄 레이싱과 고스트 (vehicles.js) -->
 <script src="gigs.js"></script><!-- 돈 벌기: 학생회관 앞 알바 게시판, 배식, 서가 정리, 과외, 연구실 조교, 버스킹, 퀵 배달(탈것 1.5배), 축제 스태프, 장학금, Balance "gig" 하루 상한 (gigs.js) -->
 <script src="play-kit.js"></script><script src="scores.js"></script><!-- 랭킹, 리더보드: 기록 모으기, 서버 순위(score, rank), 주간 시즌, 미니게임 결과 한 줄, 기록 카드, window.Scores (scores.js) --><!-- 놀이 공용 도구: 문구 짝, 저장, 상한, 점수 고리, E 상호작용, 놀거리 입구, window.PlayKit (play-kit.js) -->
-<script src="fishing.js"></script><!-- 관악 낚시: 자하연, 호수공원 연못, 계곡 소, 31가지 도감, 낚싯대 4단계, 떡밥, 방생과 기증, 주간 월척 대회, window.Fishing (fishing.js) -->
+<!-- (idle-mods.js가 쉬는 틈에 읽음) fishing.js: 관악 낚시: 자하연, 호수공원 연못, 계곡 소, 31가지 도감, 낚싯대 4단계, 떡밥, 방생과 기증, 주간 월척 대회, window.Fishing (fishing.js) -->
 <!-- (idle-mods.js가 쉬는 틈에 읽음) farm.js: 농생대 텃밭: 밭 6칸, 씨앗 12가지(계절), 물주기, 퇴비, 벌레 잡기, 품질 별, 학식 주간 납품, 나눔 장터, window.Farm (farm.js) -->
 <!-- (idle-mods.js가 쉬는 틈에 읽음) ensemble.js: 음대 합주실: 4줄 리듬 합주(즉석 생성 곡 8개, D F J K, 터치), 악기 4가지, 밴드 동료, 금토 정기 공연, 버스킹 구경꾼 보너스, window.Ensemble (ensemble.js) -->
 <!-- (idle-mods.js가 쉬는 틈에 읽음) busker.js: 캠퍼스 버스킹: 바깥 어디서나 라이브 연주(악기 여섯, 창작 곡 10개와 즉흥 작곡, 4줄 판정), 자유 연주 패드, 둥글게 모이는 관객과 모자 팁, 버스커 기술, 함께하기 emote로 근처에 소리 (busker.js, window.Busker) -->
@@ -1994,7 +1996,7 @@ if(HK("init",window.__g)!==true)welcome();
 <!-- (idle-mods.js가 쉬는 틈에 읽음) snupi-lab.js: 138동 컴퓨터연구소 3D 실내 공간(5층 SNUPI 연구실 512호 & 6층 민상렬 홀, 270도 통유리 관악산 파노라마 전망, 4가지 날씨 분위기, 야외 옥상 정원, 3인칭/1인칭 산책), window.SnupiLab (snupi-lab.js) -->
 <!-- (idle-mods.js가 쉬는 틈에 읽음) npc-possess.js: 유저형 로밍 NPC(2줄 이름표, 발밑 링, 이모트, 활발한 산책) & 영혼 빙의(Soul Shift, 원래 몸 자율 대기, 연쇄 빙의, 8대 신분 고유 행동/버프/속마음/도감, 단축키 G), window.NpcPossess (npc-possess.js) -->
 <!-- (idle-mods.js가 쉬는 틈에 읽음) npc-art.js: NPC 개성 아트웍(24종 3D 헤어/표정/소품 + 고양이 스타일링) & 실시간 2D 일러스트 초상화 & 3D/2D NPC 아트웍 스튜디오(Shift+C), window.NpcArt (npc-art.js) -->
-<script src="idle-mods.js" data-idle="rooms.js room-danfung.js gfx-beauty.js lecture-fun.js jaha-life.js deptgames.js night-gimmicks.js retaining-walls-build.js engineering-overpass.js south-street-exteriors.js science-street-exteriors.js lower-engineering-exteriors.js campus-contact.js sk-hall.js ibk-center.js dure.js b138.js b300.js sculpture-studios.js snu-bear.js car-lights.js fleet-door-batch.js parking.js duel.js researchgames.js eggdrop.js campus-footbridges.js trail-surfaces.js snu-facts.js engineering-falls-details.js streetscape.js road-north-details.js mountain-trail-art.js residence-courtyard.js road-east-fixtures.js farm.js ensemble.js busker.js sportsday.js radio.js photocontest.js roe-jump.js cluehunt.js pets.js sitcom.js booth.js robo-duck.js job-acts.js chat-quiz.js job-coop.js job-specs.js skills-fun.js deepest.js stargaze.js cafe-barista.js art-atelier.js club-skills.js codex-plus.js job-depth.js campus-daily.js monster-arena.js gwanak-brew.js snupi-lab.js npc-possess.js npc-art.js vehicle-garage.js lens-drops.js moon-eclipse.js air-rides.js memes.js atlas-head-exhibit.js bike-rack.js"></script><!-- 첫 화면에 필요 없는 놀이 모듈(시네마틱 자연·분위기, 텃밭, 합주실, 버스킹, 체육대회, 라디오, 사진 콘테스트, 노루 점핑, 보물찾기, 동반자, 시트콤, 축제 부스, 로봇 오리, 직업 몸짓 줄, 단톡 퀴즈, 상생 의뢰판, 전 신분 1/2/3차 전직 갈래, 현장 고유기, Deepest, 관악 추노 화첩, 천문대 관측소, 카페 바리스타, 미대 규장각 작업실, 동아리 특수 스킬과 시너지, 통합 도감과 몬스터 수색, 38직업 심화 현장 시프트, 오늘의 관악 챌린지 보드와 셔틀 대시, 관악 몬스터 아레나와 파트너 응원대, 관악 약수 다실과 특제 보온병, 138동 3D SNUPI 512호와 6층 민상렬 홀, 유저형 NPC와 영혼 빙의, NPC 개성 아트웍과 스타일링 스튜디오, 비 오는 날 화면 빗방울)은 게임이 뜬 뒤 쉬는 틈에 차례로 읽는다 (idle-mods.js, tools/loadsize.js) -->
+<script src="idle-mods.js" data-idle="rooms.js room-danfung.js gfx-beauty.js lecture-fun.js jaha-life.js deptgames.js night-gimmicks.js retaining-walls-build.js engineering-overpass.js south-street-exteriors.js science-street-exteriors.js lower-engineering-exteriors.js campus-contact.js sk-hall.js ibk-center.js dure.js b138.js b300.js sculpture-studios.js snu-bear.js car-lights.js fleet-door-batch.js parking.js duel.js researchgames.js eggdrop.js campus-footbridges.js trail-surfaces.js snu-facts.js engineering-falls-details.js streetscape.js road-north-details.js mountain-trail-art.js residence-courtyard.js road-east-fixtures.js bench-poem.js dorm-room.js fishing.js farm.js ensemble.js busker.js sportsday.js radio.js photocontest.js roe-jump.js cluehunt.js pets.js sitcom.js booth.js robo-duck.js job-acts.js chat-quiz.js job-coop.js job-specs.js skills-fun.js deepest.js stargaze.js cafe-barista.js art-atelier.js club-skills.js codex-plus.js job-depth.js campus-daily.js monster-arena.js gwanak-brew.js snupi-lab.js npc-possess.js npc-art.js vehicle-garage.js lens-drops.js moon-eclipse.js air-rides.js memes.js atlas-head-exhibit.js bike-rack.js"></script><!-- 첫 화면에 필요 없는 놀이 모듈(시네마틱 자연 분위기, 시 한 줄 벤치, 내 기숙사 방, 관악 낚시, 텃밭, 합주실, 버스킹, 체육대회, 라디오, 사진 콘테스트, 노루 점핑, 보물찾기, 동반자, 시트콤, 축제 부스, 로봇 오리, 직업 몸짓 줄, 단톡 퀴즈, 상생 의뢰판, 전 신분 1/2/3차 전직 갈래, 현장 고유기, Deepest, 관악 추노 화첩, 천문대 관측소, 카페 바리스타, 미대 규장각 작업실, 동아리 특수 스킬과 시너지, 통합 도감과 몬스터 수색, 38직업 심화 현장 시프트, 오늘의 관악 챌린지 보드와 셔틀 대시, 관악 몬스터 아레나와 파트너 응원대, 관악 약수 다실과 특제 보온병, 138동 3D SNUPI 512호와 6층 민상렬 홀, 유저형 NPC와 영혼 빙의, NPC 개성 아트웍과 스타일링 스튜디오, 비 오는 날 화면 빗방울)은 게임이 뜬 뒤 쉬는 틈에 차례로 읽는다 (idle-mods.js, tools/loadsize.js) -->
 <script src="rpg-grow.js"></script><!-- 성장 심화: 행동으로 오르는 솜씨 5가지, 잠과 컨디션, 인연 약속과 ♥5 혜택, 주간 시험과 회고, 사건 카드 솜씨 선택지 (rpg-grow.js, window.Grow) -->
 <script src="rpg-peak.js"></script><!-- 고레벨 성장과 엔드게임: 전문화(Lv 15), 명성(Lv 20, 상한 Lv 40 뒤에도), 주간 도전, 기말 주간 연쇄 보스, 숨은 탐험 기록, 탈것 도장, 명예의 벽, 새 학기 (rpg-peak.js) -->
 <script src="rpg-tree.js"></script><script src="skills-ext.js"></script><!-- 월드 기술(MP, 대기 시간, 빠른 칸 1~5), 직업 고유 기술, 스킬 상시 효과 연결 (skills-ext.js) --><script src="vitals.js"></script><script src="mishaps.js"></script><script src="orbs.js"></script><!-- 구슬 게이지(HP, MP, 기력 유리 구슬, 설정에서 구슬/바)와 월드 회복 구슬(전투, 사건, 채집 때 떨어짐, 회복 샘), window.Orbs (orbs.js) --><!-- HP, MP, 기력 세 줄 바와 초상, 쓰러짐과 랜덤 리스폰, 보건진료소, 상태 이상 아이콘, 피해 숫자, 레벨업 연출, 캐릭터 정보 창, window.Vitals (vitals.js) --><!-- 통합 스킬트리: 공통 5갈래 80노드, 전직별 직업 트리, 전투 기술, 생활 기술, 노드 그래프 화면 (rpg-tree.js) -->

@@ -64,7 +64,7 @@ if(ON){
 /* ───────── BuildQueue ───────── */
 const MOBILE=Math.min(innerWidth||9999,innerHeight||9999)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"")||(()=>{try{return matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<820;}catch(e){return false;}})();
 window.__isMobile=MOBILE;
-const BUDGET=MOBILE?3:8,OFF=QS.get("bq")==="0";const Q=[];let started=false,firstFrame=false,pending=false;const st={done:0,ms:0,max:["",0],log:[]};
+const BUDGET=MOBILE?2.5:4,OFF=QS.get("bq")==="0";const Q=[];let started=false,firstFrame=false,pending=false;const st={done:0,ms:0,max:["",0],log:[]};
 function posOf(t){const o=t.at;if(!o)return null;if(typeof o==="function"){try{return o();}catch(e){return null;}}
   if(Array.isArray(o))return o;if(o.dong!=null){const g=window.__g;const b=g&&g.BYDONG&&g.BYDONG.get(String(o.dong));if(b&&b.c)return b.c;}if(o.x!=null)return [o.x,o.z];return null;}
 function nextTask(){const g=window.__g,P=g&&g.P;let bi=-1,bd=Infinity;for(let i=0;i<Q.length;i++){const t=Q[i];let d=t.prio!=null?-1e9+t.prio:1e8+i;
@@ -230,7 +230,7 @@ if(!guardWebGLContext()){
 }
 addEventListener("pagehide",emergencySave);
 addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")emergencySave();});
-if(MOBILE)setInterval(emergencySave,10000);
+if(MOBILE)setInterval(()=>{if(window.requestIdleCallback)requestIdleCallback(emergencySave,{timeout:2000});else emergencySave();},10000);
 
 /* ───────── TexCache ───────── */
 const tex=new Map();let hits=0;
@@ -240,9 +240,9 @@ const TC=window.TexCache={get(key,make){let t=tex.get(key);if(t){hits++;return t
 /* ───────── DistVis ───────── */
 // scale: 휴대폰 낮은 품질에서 render.js가 0.7~0.9로 줄인다(먼 물체를 더 일찍 숨김). 500m 안은 줄이지 않는다(CLAUDE.md 휴대폰 시야 450m)
 const DV=[];let dvT=0,DVS=1;
-function dvTick(){const g=window.__g,cam=g&&g.camera;if(!cam)return;const cx=cam.position.x,cz=cam.position.z;
-  for(let i=DV.length-1;i>=0;i--){const e=DV[i];const o=e.obj;if(!o||e.dead){DV.splice(i,1);continue;}const d=Math.hypot(e.x-cx,e.z-cz);
-    const far=DVS<1&&e.far>500?Math.max(500,e.far*DVS):e.far;const vis=d<=far;if(vis!==e.vis){e.vis=vis;o.visible=vis&&e.base;}if(e.onNear){const n=d<=e.near;if(n!==e.isNear){e.isNear=n;try{e.onNear(n);}catch(err){}}}}}
+function dvTick(){if(document.hidden)return;const g=window.__g,cam=g&&g.camera;if(!cam)return;const cx=cam.position.x,cz=cam.position.z;
+  for(let i=DV.length-1;i>=0;i--){const e=DV[i];const o=e.obj;if(!o||e.dead){DV.splice(i,1);continue;}const dx=e.x-cx,dz=e.z-cz,d2=dx*dx+dz*dz;
+    const far=DVS<1&&e.far>500?Math.max(500,e.far*DVS):e.far;const vis=d2<=far*far;if(vis!==e.vis){e.vis=vis;o.visible=vis&&e.base;}if(e.onNear){const n=d2<=e.near*e.near;if(n!==e.isNear){e.isNear=n;try{e.onNear(n);}catch(err){}}}}}
 window.DistVis={add(obj,o){const e={obj,x:o.x,z:o.z,far:o.far||1500,near:o.near||340,onNear:o.onNear,vis:null,isNear:null,base:obj.visible!==false};DV.push(e);
     if(!dvT)dvT=setInterval(dvTick,300);return {remove(){e.dead=true;if(e.obj)e.obj.visible=e.base;},setBase(v){e.base=v;if(e.vis!=null)obj.visible=e.vis&&v;}};},
   get count(){return DV.length;},get scale(){return DVS;},set scale(v){v=+v;DVS=v>0&&v<=1?v:1;}};

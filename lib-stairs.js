@@ -257,20 +257,24 @@ function run(G){
       try{if(window.Vehicles&&Vehicles.driving&&Vehicles.driving()&&inStair(x,z))return PSEUDO;}catch(_){}return null;};f._libst=1;G.buildingAt=f;}
 
   /* ── 정리: 계단, 벽, 화단 안의 남의 작은 인스턴스(덤불, 나무, 소품)를 숨김 ── */
-  const ZERO=new T.Matrix4().makeScale(0,0,0),m4=new T.Matrix4(),box=new T.Box3();let zeroed=0;
+  const FAR=MOBILE?450:700;const C0=at((tB+tEnd)/2,0);
+  const ZERO=new T.Matrix4().makeScale(0,0,0),m4=new T.Matrix4(),box=new T.Box3(),swept=new WeakMap();let zeroed=0;
   const sweepIn=(x,z)=>{const [t,s]=ts(x,z);return t>=tB-0.6&&t<=tEnd+0.3&&Math.abs(s)<=HO+BEDW+0.4;};
-  const sweep=()=>{try{scene.updateMatrixWorld(true);let n=0;scene.traverse(o=>{if(!o.isInstancedMesh||MINESET.has(o)||!o.visible)return;if(o.instanceMatrix.usage===T.DynamicDrawUsage)return;
-      const g=o.geometry;if(!g)return;if(!g.boundingBox)g.computeBoundingBox();let ch=false;
-      for(let i=0;i<o.count;i++){o.getMatrixAt(i,m4);const e=m4.elements;if(Math.abs(e[0])+Math.abs(e[5])+Math.abs(e[10])<1e-6)continue;m4.premultiply(o.matrixWorld);box.copy(g.boundingBox).applyMatrix4(m4);
+  const sweep=()=>{try{let n=0;scene.traverse(o=>{if(!o.isInstancedMesh||MINESET.has(o)||!o.visible||!o.count)return;if(o.instanceMatrix.usage===T.DynamicDrawUsage)return;
+      if(swept.get(o)===o.instanceMatrix.version)return;
+      const g=o.geometry;if(!g)return;if(!g.boundingBox)g.computeBoundingBox();o.updateWorldMatrix(true,false);
+      const mw=o.matrixWorld.elements,isId=mw[0]===1&&mw[5]===1&&mw[10]===1&&mw[12]===0&&mw[13]===0&&mw[14]===0,arr=o.instanceMatrix.array;let ch=false;
+      for(let i=0;i<o.count;i++){const j=i*16;if(Math.abs(arr[j])+Math.abs(arr[j+5])+Math.abs(arr[j+10])<1e-6)continue;
+        if(isId&&(Math.abs(arr[j+12]-C0[0])>70||Math.abs(arr[j+14]-C0[1])>70))continue;
+        m4.fromArray(arr,j);if(!isId)m4.premultiply(o.matrixWorld);box.copy(g.boundingBox).applyMatrix4(m4);
         if(box.max.x-box.min.x>14||box.max.z-box.min.z>14||box.max.y-box.min.y>18)continue;const x=(box.min.x+box.max.x)/2,z=(box.min.z+box.max.z)/2;if(!sweepIn(x,z))continue;
         // 건물 붙이 소품(도서관 기둥 등)은 그대로
         let nearB=false;for(const p of NB){if(pip(x,z,p)||edgeDist(x,z,p)<1.2){nearB=true;break;}}if(nearB)continue;
         o.setMatrixAt(i,ZERO);ch=true;n++;}
-      if(ch)o.instanceMatrix.needsUpdate=true;});zeroed+=n;API.stats.zeroed=zeroed;}catch(e){console.warn("[LIBSTAIR] sweep",e);}};
+      if(ch)o.instanceMatrix.needsUpdate=true;swept.set(o,o.instanceMatrix.version);});zeroed+=n;API.stats.zeroed=zeroed;}catch(e){console.warn("[LIBSTAIR] sweep",e);}};
   sweep();for(const ms of [3000,9000,20000,45000,90000])setTimeout(sweep,ms);
 
   /* ── 매 0.3초: 거리 숨김, Roads.surfaceH(현재 보행 기준)와 Roads.lift 감싸기 ── */
-  const FAR=MOBILE?450:700;const C0=at((tB+tEnd)/2,0);
   const tick=()=>{try{const cp=G.camera.position;const near=Math.hypot(cp.x-C0[0],cp.z-C0[1])<FAR;for(const o of MINE)o.visible=near;
       if(!API.surfaceHooked&&window.Roads&&Roads.surfaceH&&!Roads.surfaceH._libst){
         const os=Roads.surfaceH;const sf=(x,z)=>{const y=walkY(x,z);return y!=null?y:os(x,z);};sf._libst=1;

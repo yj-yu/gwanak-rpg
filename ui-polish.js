@@ -299,8 +299,8 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
   const tag=box.querySelector(".mtag");const sync=()=>{const c=$("clock"),d=$("day");if(c&&$("hx-clk").textContent!==c.textContent)$("hx-clk").textContent=c.textContent;if(d){const t=d.textContent+", 지도 M";if(tag.textContent!==t)tag.textContent=t;$("hx-clk").title=d.textContent;}};sync();
   const mo=new MutationObserver(sync);for(const id of ["clock","day"]){const el=$(id);if(el)mo.observe(el,{childList:true,characterData:true,subtree:true});}
   if(window.Panels)Panels.make(box,{id:"mini",title:"미니맵",icon:"🗺️",handle:box.querySelector(".mh"),min:true,close:true});
-  const rb=()=>{const r=box.getBoundingClientRect();if(!box.classList.contains("pn-closed")&&r.height<80&&!box.classList.contains("pn-min"))return;const v=box.classList.contains("pn-closed")||!r.height?10:Math.round(r.bottom);document.documentElement.style.setProperty("--hud-right-b",v+"px");};
-  if(window.ResizeObserver)new ResizeObserver(rb).observe(box);rb();if(window.Panels)Panels.on("change",()=>setTimeout(rb,0));addEventListener("resize",rb);setInterval(rb,2000);}
+  let lastRb=-1;const rb=()=>{const r=box.getBoundingClientRect();if(!box.classList.contains("pn-closed")&&r.height<80&&!box.classList.contains("pn-min"))return;const v=box.classList.contains("pn-closed")||!r.height?10:Math.round(r.bottom);if(v!==lastRb){lastRb=v;document.documentElement.style.setProperty("--hud-right-b",v+"px");}};
+  if(window.ResizeObserver)new ResizeObserver(rb).observe(box);rb();if(window.Panels)Panels.on("change",()=>setTimeout(rb,0));addEventListener("resize",rb);}
 
 /* ───────── 상태판 보강: 게임 속도(대리), 휴대폰 레벨 ───────── */
 function buildHudBits(){const hud=$("hud");if(!hud||$("hx-speed"))return;

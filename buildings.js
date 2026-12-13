@@ -132,7 +132,7 @@ function inset(p,d){const s=Math.sign(area(p))||1,n=p.length,o=[];
   if(Math.sign(area(o))!==s||Math.abs(area(o))<Math.abs(area(p))*0.3)return null;return o;}
 
 /* ───────── 절차 텍스처 (캔버스) ───────── */
-function cv(N,M){const c=document.createElement("canvas");c.width=N;c.height=M||N;return [c,c.getContext("2d")];}
+function cv(N,M,rw){const c=document.createElement("canvas");c.width=N;c.height=M||N;return [c,c.getContext("2d",rw?{willReadFrequently:true}:undefined)];}
 function tex(c,rx,ry,srgb){const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);if(srgb!==false)t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
 // 얼룩: 창 아래로 흐른 빗물 자국 + 큰 얼룩 + 미세 노이즈 (회색조, 셰이더에서 곱함)
 function grimeTex(){const N=256,[c,g]=cv(N);g.fillStyle="#fff";g.fillRect(0,0,N,N);sd=777;
@@ -339,8 +339,8 @@ function facMat(dong,fe){const m=new T.MeshLambertMaterial({color:"#ffffff",map:
       const fpt=Math.max(1,Math.round(fe.floorsPerTile||1)),tw=+fe.tileWidthM||BAY*2,bays=Math.max(1,Math.round(fe.baysPerTile||tw/3));
       const t=new T.Texture(im);t.wrapS=t.wrapT=T.RepeatWrapping;t.flipY=false;t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;t.repeat.set(1/tw,1/(fpt*FLOOR));t.needsUpdate=true;
       // 창 마스크(칸 × 층): win 비율이 있으면 그 사각형, 없으면 어둡고 푸른 픽셀
-      const W=256,H=Math.max(32,Math.round(256*im.height/im.width)),[c,g]=cv(W,H);g.drawImage(im,0,0,W,H);const px=g.getImageData(0,0,W,H).data;
-      const [lc,lg]=cv(W,H),[sc,sg]=cv(W,H);lg.fillStyle="#000";lg.fillRect(0,0,W,H);sg.fillStyle="#101010";sg.fillRect(0,0,W,H);sd=hashS(dong)+3;
+      const W=256,H=Math.max(32,Math.round(256*im.height/im.width)),[c,g]=cv(W,H,true);g.drawImage(im,0,0,W,H);const px=g.getImageData(0,0,W,H).data;c.width=c.height=0;
+      const [lc,lg]=cv(W,H,!fe.win),[sc,sg]=cv(W,H,!fe.win);lg.fillStyle="#000";lg.fillRect(0,0,W,H);sg.fillStyle="#101010";sg.fillRect(0,0,W,H);sd=hashS(dong)+3;
       const cw=W/bays,ch=H/fpt;
       for(let j=0;j<fpt;j++)for(let i=0;i<bays;i++){const on=rnd()<onP(0.4),col=litCol();
         if(fe.win){const w=fe.win;const x=i*cw+w[0]*cw,y=j*ch+w[1]*ch,ww=(w[2]-w[0])*cw,hh=(w[3]-w[1])*ch;if(on){lg.fillStyle=col;lg.fillRect(x,y,ww,hh);}sg.fillStyle="#fff";sg.fillRect(x,y,ww,hh);}

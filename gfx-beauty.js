@@ -174,11 +174,13 @@ function makeFlowerbeds(G){
   leafMesh.instanceMatrix.needsUpdate=true;flowerMesh.instanceMatrix.needsUpdate=true;
   if(flowerMesh.instanceColor)flowerMesh.instanceColor.needsUpdate=true;
   leafMesh.computeBoundingSphere();flowerMesh.computeBoundingSphere();
+  leafMesh.matrixAutoUpdate=false;leafMesh.updateMatrix();
+  flowerMesh.matrixAutoUpdate=false;flowerMesh.updateMatrix();
   ST.flowers=spots.length;
   return {leafMesh,flowerMesh,spots,palettes};
 }
 
-/* 3) 황혼·야간 가로등 웜 골드 글로우(InstancedMesh 1) */
+/* 3) 황혼·야간 가로등 웜 골드 글로우(InstancedMesh 1, GPU 버텍스 빌보드) */
 function makeLampHalos(G){
   const pts=[];
   const seen=new Set();
@@ -192,22 +194,31 @@ function makeLampHalos(G){
   if(!pts.length)return null;
   const g=new T.PlaneGeometry(3.6,3.6);
   const mat=new T.MeshBasicMaterial({map:radialGlowTex("rgba(255,232,175,0.92)","rgba(255,186,96,0.34)","rgba(255,160,60,0)"),transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:0});
+  mat.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <project_vertex>",`vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+mvPosition.xy += transformed.xy;
+gl_Position = projectionMatrix * mvPosition;`);};
+  mat.customProgramCacheKey=()=>"gbHaloBB";
   const m=new T.InstancedMesh(g,mat,pts.length);m.name="gfx-beauty-lamp-halos";
   const o=new T.Object3D();
   pts.forEach((p,i)=>{o.position.set(p[0],p[1],p[2]);o.updateMatrix();m.setMatrixAt(i,o.matrix);});
-  m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();
+  m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();m.matrixAutoUpdate=false;m.updateMatrix();
   ST.halos=pts.length;
   return {mesh:m,mat,pts};
 }
 
-/* 4) 아침·노을 사선 햇살 빛줄기(God-ray 리본 1 드로우콜) */
+/* 4) 아침·노을 사선 햇살 빛줄기(God-ray 리본 1 드로우콜 병합 메시) */
 function makeSunbeams(){
-  const grp=new T.Group();grp.name="gfx-beauty-sunbeams";
   const mat=new T.MeshBasicMaterial({map:rayTex(),color:0xffe9be,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending});
-  const g=new T.PlaneGeometry(7.5,28);
+  const base=new T.PlaneGeometry(7.5,28),bp=base.attributes.position.array,bu=base.attributes.uv.array,bi=base.index.array;
   const offsets=[[-14,12,-10],[-4,14,-16],[9,13,-12],[18,11,-6],[-10,13,8],[12,14,10]];
-  for(const [x,y,z] of offsets){const p=new T.Mesh(g,mat);p.position.set(x,y,z);grp.add(p);}
-  ST.rays=offsets.length;
+  const N=offsets.length,vc=bp.length/3,pos=new Float32Array(N*bp.length),uv=new Float32Array(N*bu.length),idx=[];
+  for(let k=0;k<N;k++){const [ox,oy,oz]=offsets[k],po=k*bp.length,uo=k*bu.length,vo=k*vc;
+    for(let i=0;i<bp.length;i+=3){pos[po+i]=bp[i]+ox;pos[po+i+1]=bp[i+1]+oy;pos[po+i+2]=bp[i+2]+oz;}
+    uv.set(bu,uo);for(let i=0;i<bi.length;i++)idx.push(bi[i]+vo);}
+  base.dispose();
+  const mg=new T.BufferGeometry();mg.setAttribute("position",new T.BufferAttribute(pos,3));mg.setAttribute("uv",new T.BufferAttribute(uv,2));mg.setIndex(idx);mg.computeBoundingSphere();
+  const grp=new T.Mesh(mg,mat);grp.name="gfx-beauty-sunbeams";grp.frustumCulled=false;
+  ST.rays=N;
   return {grp,mat};
 }
 
@@ -232,7 +243,6 @@ function boot(G){
   ST.draws=1+(beds?2:0)+(halos?1:0)+(beams?1:0);
   ST.ms=Math.round(performance.now()-t0);
 
-  const o3=new T.Object3D();
   let lastSeason="",lastT=performance.now();
   function frame(now){
     requestAnimationFrame(frame);
@@ -257,18 +267,10 @@ function boot(G){
     if(sea==="summer"&&night>0.3){drifters.u.uColA.value.set("#d9ff66");drifters.u.uColB.value.set("#fff480");drifters.u.uAlpha.value=0.9*night;}
     else{drifters.u.uAlpha.value=sea==="summer"?0.38*(1-night*0.6):0.82*(1-night*0.55);}
 
-    // 야간 가로등 글로우 빌보드
+    // 야간 가로등 글로우 (GPU 빌보드: CPU 행렬 업로드 0)
     if(halos){
       halos.mesh.visible=night>0.04;
-      if(halos.mesh.visible){
-        halos.mat.opacity=night*0.62;
-        const q=G.camera.quaternion;
-        for(let i=0;i<halos.pts.length;i++){
-          const p=halos.pts[i];o3.position.set(p[0],p[1],p[2]);o3.quaternion.copy(q);o3.scale.setScalar(1);o3.updateMatrix();
-          halos.mesh.setMatrixAt(i,o3.matrix);
-        }
-        halos.mesh.instanceMatrix.needsUpdate=true;
-      }
+      if(halos.mesh.visible)halos.mat.opacity=night*0.62;
     }
     // 아침(7~10시)·노을(16.5~18.8시) 햇살 빛줄기
     if(beams){

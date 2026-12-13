@@ -104,11 +104,13 @@ function placeDesk(){const W=innerWidth,H=innerHeight;const cx=W/2,a={left:cx-19
   const card=visible($("card"));const hit=c=>{if(!card)return false;const r=c.getBoundingClientRect();return !(r.right<card.left||r.left>card.right||r.bottom<card.top||r.top>card.bottom);};
   const tooNarrow=W<560,covered=hit(cL)||hit(cR);if(covered){if(!hideSince)hideSince=now();}else hideSince=0;
   const show=!tooNarrow&&!(hideSince&&now()-hideSince>600);cL.classList.toggle("on",show);cR.classList.toggle("on",show);}
-let lastDraw=0,lastPlace=0,tt=0,lastSig="";
+let lastDraw=0,placeDirty=true,tt=0,lastSig="",lastOrbCls=null,lastTop=-1,lastLeft=-1,hudObs=false;
+function syncPlace(){placeDirty=false;if(!panel||!panel.isConnected)return;const h=$("hud"),r=h&&h.getBoundingClientRect();const top=r&&r.height>8?Math.round(r.bottom+6):10,left=r&&r.width>8?Math.round(r.left):10;if(top!==lastTop){lastTop=top;panel.style.top=top+"px";}if(left!==lastLeft){lastLeft=left;panel.style.left=left+"px";}}
 function draw(force){const v=vals();const t0=now();const fps=calm()||T(()=>Render.tier==="low",false)?12:30;
   if(!force&&t0-lastDraw<1000/fps)return;const dt=Math.min(.2,(t0-(lastDraw||t0))/1000);lastDraw=t0;tt+=dt;
-  const on=PREF.mode==="orb"&&!!v&&T(()=>R.started,false)&&!document.hidden;if(PREF.mode!=="orb"||v)document.body.classList.toggle("vt-orbs",PREF.mode==="orb");
-  if(!on){if(PREF.mode==="orb"&&!document.hidden)return;if(panel)panel.remove();if(cL){cL.classList.remove("on");cR.classList.remove("on");}return;}
+  const on=PREF.mode==="orb"&&!!v&&T(()=>R.started,false)&&!document.hidden;
+  if(PREF.mode!=="orb"||v){const want=PREF.mode==="orb";if(want!==lastOrbCls){lastOrbCls=want;document.body.classList.toggle("vt-orbs",want);}}
+  if(!on){if(PREF.mode==="orb"&&!document.hidden)return;if(panel&&panel.isConnected)panel.remove();if(cL){cL.classList.remove("on");cR.classList.remove("on");}return;}
   for(const k of ["hp","mp","st"])track(k,v[k][0],v[k][1],dt);
   const lowHp=v.hp[0]<v.hp[1]*.25,stCol=v.st[0]<v.st[1]*.25?COL.stLo:COL.st,t=0;
   if(false&&phoneOn()){if(cL){cL.classList.remove("on");cR.classList.remove("on");}
@@ -117,9 +119,10 @@ function draw(force){const v=vals();const t0=now();const fps=calm()||T(()=>Rende
     tube(g,2,2,7,22,ST.hp,COL.hp,lowHp);g.font="800 9px system-ui,sans-serif";g.fillStyle="#fff";g.textBaseline="middle";g.textAlign="left";g.fillText(Math.floor(v.hp[0]),12,13);
     tube(g,32,2,7,22,ST.mp,COL.mp,false);g.fillText(Math.floor(v.mp[0]),42,13);
     tube(g,62,2,7,22,ST.st,stCol,false);g.fillText(Math.round(v.st[0]),72,13);return;}
-  if(cL){cL.classList.remove("on");cR.classList.remove("on");}
-  { if(cD.parentNode!==panel){panel.appendChild(cD);}if(!panel.isConnected)document.body.appendChild(panel);
-    if(t0-lastPlace>500){lastPlace=t0;const h=$("hud"),r=h&&h.getBoundingClientRect();const top=r&&r.height>8?Math.round(r.bottom+6):10,left=r&&r.width>8?Math.round(r.left):10;panel.style.top=top+"px";panel.style.left=left+"px";}
+  if(cL&&cL.classList.contains("on")){cL.classList.remove("on");cR.classList.remove("on");}
+  { if(cD.parentNode!==panel){panel.appendChild(cD);}if(!panel.isConnected){document.body.appendChild(panel);placeDirty=true;}
+    if(!hudObs&&window.ResizeObserver){const h=$("hud");if(h){hudObs=true;new ResizeObserver(()=>{syncPlace();}).observe(h);}}
+    if(force||placeDirty)syncPlace();
     const sig=`${Math.floor(v.hp[0])}/${v.hp[1]}|${Math.floor(v.mp[0])}/${v.mp[1]}|${Math.round(v.st[0])}/${v.st[1]}|${Math.round(ST.hp.f*200)}|${Math.round(ST.hp.gh*200)}|${Math.round(ST.mp.f*200)}|${Math.round(ST.mp.gh*200)}|${Math.round(ST.st.f*200)}|${Math.round(ST.st.gh*200)}|${lowHp?1:0}`;
     if(!force&&sig===lastSig)return;lastSig=sig;
     if(cD.parentNode){const g=cD.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cD._w,cD._h);
@@ -222,7 +225,7 @@ function boot(){if(!window.__g||!__g.P||!window.Vitals||!window.__rpg||!document
   G=window.__g;R=window.__rpg;
   const st=document.createElement("style");st.id="ob-css";st.textContent=CSS;document.head.appendChild(st);
   cL=mkCanvas("ob-c ob-l",158,108);cR=mkCanvas("ob-c ob-r",96,108);cP=mkCanvas("ob-p",84,26);cD=mkCanvas("ob-d",188,42);panel=document.createElement("div");panel.id="ob-panel";panel.className="ui-keep";document.body.append(cL,cR);
-  addEventListener("resize",()=>{for(const c of [cL,cR,cP])sizeC(c);lastPlace=0;});
+  addEventListener("resize",()=>{for(const c of [cL,cR,cP])sizeC(c);placeDirty=true;});
   if(G.scene){root=new THREE.Group();root.name="orbs";G.scene.add(root);try{buildSprings();}catch(e){console.warn("[Orbs] springs",e);}}
   try{window.Balance&&Balance.caps&&!Balance.caps.orb&&(Balance.caps.orb={label:L("회복 구슬","recovery orbs"),xp:0,money:0,rep:0,st:400,free:999});}catch(_){}
   try{RPGSave.register("orbs",{collect,apply});}catch(_){}

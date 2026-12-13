@@ -354,8 +354,8 @@ function draw3D(now,force=false){if(!trail||(!force&&now-lastDraw<50))return;las
       const f=Math.min(1,(d-d0-1.5)/4)*Math.min(1,(d0+LEN-d)/30)*Math.min(1,(path.total-d)/6);
       const floor=path.mode==="drive"?window.Roads.vehH:G.standingHeight, y=floor(x,z), size=1.15;
       const length=Math.hypot(dx,dz)||1, fx=dx/length, fz=dz/length;
-      const across=(floor(x+fz,z-fx)-floor(x-fz,z+fx))/2;
-      const along=(floor(x+fx,z+fz)-floor(x-fx,z-fz))/2;
+      const across=floor(x+fz,z-fx)-y;
+      const along=floor(x+fx,z+fz)-y;
       tmpM.set(fz*size,0,fx*size,x, across*size,1,along*size,y+0.14, -fx*size,0,fz*size,z, 0,0,0,1);
       trail.setMatrixAt(n,tmpM);
       trail.setColorAt(n,tmpC.copy(col).multiplyScalar(0.25+0.75*Math.max(0,f)));n++;}}
@@ -450,15 +450,17 @@ body.ui-calm #qn-auto .dot{animation:none}
  #qn-auto{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 }`;
 let T=null,pin=null,autoEl=null,miniOv=null,rowsKey="",setOpen=false;
-let actionKey="",pinDistance="",pinTitle="";
+let qBody=null,qX=null,qA=null,qRows=[],lastXH="",lastAutoOn=null,pinA=null,pinT=null,pinD=null,autoTxt=null;
+let actionKey="",pinDistance="",pinTitle="",pinCol="",pinEdge=null,pinRot="",pinXY="",layKey="",miniRect=null,miniRectT=0,miniVis=false,miniStyleKey="";
 // 가로로 든 휴대폰(높이 500 이하 터치)도 휴대폰으로: 추적기를 접은 채 시작(2026-11-30)
 const mobile=()=>innerWidth<760||(innerHeight<=500&&matchMedia("(pointer:coarse)").matches);
-addEventListener("resize",()=>{try{if(T&&S.fold==null)applyFold();}catch(_){}});
+addEventListener("resize",()=>{miniRectT=0;frT=0;layKey="";try{if(T&&S.fold==null)applyFold();}catch(_){}});
 function buildDOM(){const st=document.createElement("style");st.id="qn-css";st.textContent=CSS;document.head.appendChild(st);
   T=document.createElement("div");T.id="qn-tracker";T.className="panel";T.setAttribute("aria-label","퀘스트 추적기");
   T.innerHTML=`<div class="qh"><b>🧭 목표</b><button type="button" class="qa" title="자동 이동 (G)">▶ 자동 <span class="qk">G</span></button><button type="button" class="qs" title="길안내 설정">⚙</button><button type="button" class="qf" title="접기/펴기">▴</button></div><div class="qbody"></div><div class="qx"></div><div class="qset" hidden></div>`;
   document.body.appendChild(T);
-  T.querySelector(".qa").onclick=e=>{e.stopPropagation();auto?stop():autoTo();};
+  qBody=T.querySelector(".qbody");qX=T.querySelector(".qx");qA=T.querySelector(".qa");
+  qA.onclick=e=>{e.stopPropagation();auto?stop():autoTo();};
   T.querySelector(".qf").onclick=e=>{e.stopPropagation();S.fold=!T.classList.contains("fold");save();applyFold();};
   T.querySelector(".qs").onclick=e=>{e.stopPropagation();setOpen=!setOpen;renderSettings();};
   T.addEventListener("click",e=>{const tpb=e.target.closest(".tp");if(tpb){e.stopPropagation();const r=tpb.closest(".qr");if(r)teleport(r.dataset.id);return;}const go=e.target.closest(".go");const row=e.target.closest(".qr");
@@ -467,7 +469,8 @@ function buildDOM(){const st=document.createElement("style");st.id="qn-css";st.t
     const md=e.target.closest("[data-mode]");if(md){go(md.dataset.id,md.dataset.mode);return;}const bb=e.target.closest("[data-bus]");if(bb){autoTo(trackedId,{bus:true});return;}
     const en=e.target.closest("[data-enter]");if(en){const it=current();if(it&&it.b&&!driving()&&!inTaxi()){try{G.enterBuilding(it.b);}catch(_){}}return;}});
   pin=document.createElement("div");pin.id="qn-pin";pin.setAttribute("aria-hidden","true");pin.innerHTML=`<div class="pa"></div><div class="pt"></div><div class="pd"></div>`;pin.hidden=true;document.body.appendChild(pin);
-  autoEl=document.createElement("div");autoEl.id="qn-auto";autoEl.className="panel";autoEl.hidden=true;autoEl.innerHTML=`<span class="dot"></span><span class="at">자동 이동 중</span><button type="button">멈춤</button>`;autoEl.querySelector("button").onclick=()=>stop();document.body.appendChild(autoEl);
+  pinA=pin.querySelector(".pa");pinT=pin.querySelector(".pt");pinD=pin.querySelector(".pd");
+  autoEl=document.createElement("div");autoEl.id="qn-auto";autoEl.className="panel";autoEl.hidden=true;autoEl.innerHTML=`<span class="dot"></span><span class="at">자동 이동 중</span><button type="button">멈춤</button>`;autoTxt=autoEl.querySelector(".at");autoEl.querySelector("button").onclick=()=>stop();document.body.appendChild(autoEl);
   applyFold();renderSettings();}
 function applyFold(){const f=S.fold==null?mobile():!!S.fold;T.classList.toggle("fold",f);const b=T.querySelector(".qf");b.textContent=f?"▾":"▴";b.title=f?"목표 목록 펴기":"접기";}
 const SETS=[["trail","바닥 경로 화살표"],["marker","목표 빛기둥, 마커"],["edge","화면 가장자리 방향 표시"],["mini","미니맵, 큰 지도 경로선"],["run","자동 이동 때 뛰기 (끄면 걷기)"],["autoNext","끝나면 다음 목표 자동 추적"],["bus","가장 빠른 방법 자동 선택(셔틀 포함)"],["autoEnter","도착하면 건물에 자동으로 들어가기"]];
@@ -496,33 +499,36 @@ function renderTracker(force){if(!T||!G)return;const goals=refresh();const cur=c
   const inVehicle=driving();if(T.classList.contains("qn-driving")!==inVehicle)T.classList.toggle("qn-driving",inVehicle);
   const rec=recommend();const others=rec.filter(r=>!cur||r.item.id!==cur.id).slice(0,cur?2:3);
   const key=(driving()?"drive:":"walk:")+(cur?cur.id+"|"+cur.title:"-")+"#"+others.map(r=>r.item.id+r.item.title+r.why).join("|")+"#"+(auto?auto.id+auto.leg:"")+"#"+goals.length+(canTp()?"T":"")+(S.manualOff?"|off":"");
-  if(force||key!==rowsKey){const body=T.querySelector(".qbody");
+  if(force||key!==rowsKey){
     const row=(it,on,why)=>`<div class="qr${on?" on":""}" data-id="${esc(it.id)}" style="--qc:${it.col}" title="${on?L("다시 누르면 추적 해제","Click again to stop tracking"):L("눌러서 추적","Click to track")}"><span class="ic">${esc(it.icon)}</span><div class="tx"><div class="t">${why?`<span class="qtag">${esc(why)}</span>`:""}${esc(it.title)}</div>${it.sub?`<div class="s">${esc(it.sub)}</div>`:""}<div class="m"></div></div>${canTp()?`<button type="button" class="tp" title="총장 순간이동">✨</button>`:""}<button type="button" class="go${auto&&auto.id===it.id?" on":""}" title="${driving()?roadDirections:auto&&auto.id===it.id?"자동 이동 멈춤":"여기로 자동 이동"}">${auto&&auto.id===it.id?"■":"▶"}</button></div>`;
     let h="";if(cur)h+=row(cur,true,"");else if(S.manualOff&&goals.length)h+=`<div class="qempty">${L("길 안내 꺼짐","Navigation off")}</div>`;else if(!goals.length)h+=`<div class="qempty">지금은 목표가 없어요. 사람들에게 말을 걸거나 지도(M)에서 가고 싶은 곳을 골라 보세요.</div>`;
     if(others.length)h+=`<div class="qsec">${cur?"다음 후보":"추천 목표, 눌러서 추적"}</div><div class="qrec">${others.map(r=>row(r.item,false,r.why)).join("")}</div>`;
-    body.innerHTML=h;rowsKey=key;}
-  // 거리, 시간 줄은 매번
-  for(const el of T.querySelectorAll(".qr")){const it=byId.get(el.dataset.id);if(!it)continue;const m=el.querySelector(".m");const v=rowMeta(it);if(m.innerHTML!==v)m.innerHTML=v;}
-  const qa=T.querySelector(".qa");qa.classList.toggle("on",!!auto);const action=driving()?roadDirections:auto?"■ 멈춤":`▶ 자동 <span class="qk">G</span>`;
-  if(action!==actionKey){actionKey=action;qa.innerHTML=action;}
+    qBody.innerHTML=h;rowsKey=key;
+    qRows=[];for(const el of qBody.querySelectorAll(".qr"))qRows.push({id:el.dataset.id,m:el.querySelector(".m"),h:""});}
+  // 거리, 시간 줄은 바뀔 때만(innerHTML 직렬화 회피)
+  for(let i=0;i<qRows.length;i++){const qr=qRows[i],it=byId.get(qr.id);if(!it)continue;const v=rowMeta(it);if(qr.h!==v){qr.h=v;qr.m.innerHTML=v;}}
+  const autoOn=!!auto;if(autoOn!==lastAutoOn){lastAutoOn=autoOn;qA.classList.toggle("on",autoOn);}
+  const action=driving()?roadDirections:auto?"■ 멈춤":`▶ 자동 <span class="qk">G</span>`;
+  if(action!==actionKey){actionKey=action;qA.innerHTML=action;}
   // 셔틀 제안 / 입장 안내
-  const X=T.querySelector(".qx");let xh="";const P=G.P;
+  let xh="";const P=G.P;
   if(cur&&!auto&&!driving()&&!inTaxi()&&!P.riding&&!P.inside&&!arrivedAt(cur)){const m=modesFor(cur);
     if(m&&(m.bus||m.taxi||m.tp||m.walk>=3)){xh=modeBar(cur,false);
       if(m.bus){const bp=m.bus;xh+=`<div class="qbus">🚌 <b>셔틀 타면 ${bp.total}분</b> / 걸으면 ${m.walk}분${m.free==="bus"?", <b style=\"color:#8fe3b0\">셔틀이 빨라요</b>":""}<br>${esc(bp.A.name)} 정류장 ${distTxt(bp.dA)}, 다음 셔틀 약 ${bp.eta}분 → ${esc(bp.B.name)} 하차${m.free==="bus"&&S.bus?`<br><span class="note">자동 이동(▶, G)은 셔틀로 가요</span>`:""}</div>`;}}}
   if(auto&&auto.plan&&(auto.leg==="toStop"||auto.leg==="wait"||auto.leg==="bus")){const pl=auto.plan;const eta=busWait(pl);
     xh=`<div class="qbus">🚌 ${auto.leg==="toStop"?`${esc(pl.A.name)} 정류장으로 가는 중, 다음 셔틀 약 ${eta}분`:auto.leg==="wait"?`${esc(pl.A.name)}에서 셔틀 기다리는 중, 약 ${eta}분, <kbd>E</kbd> 빨리 감기`:`셔틀 타는 중, ${esc(pl.B.name)}에서 내려 마저 걸어가요`}</div>`;}
   if(cur&&cur.b&&cur.inside&&!P.inside&&!P.riding&&arrivedAt(cur))xh+=`<div class="qin">🚪 <span style="flex:1">${esc(cur.b.label||"건물")} 입구예요</span><button type="button" class="pri" data-enter>들어가기 (E)</button></div>`;
-  if(X.innerHTML!==xh)X.innerHTML=xh;}
+  if(lastXH!==xh){lastXH=xh;qX.innerHTML=xh;}}
 // The HUD stylesheet positions #qn-tracker beside the minimap at every viewport size.
-function layout(){if(!T||$("hx-css")?.sheet?.disabled===false)return;if(T.classList.contains("pn-moved"))return;/* 사용자가 끌어서 옮긴 위치(ui-panels.js)는 건드리지 않는다 */if(mobile()){T.style.top="";T.style.right="";T.style.maxHeight="";return;}
+function layout(){if(!T||$("hx-css")?.sheet?.disabled===false)return;if(T.classList.contains("pn-moved"))return;/* 사용자가 끌어서 옮긴 위치(ui-panels.js)는 건드리지 않는다 */if(mobile()){if(layKey!=="m"){layKey="m";T.style.top="";T.style.right="";T.style.maxHeight="";}return;}
   const side=$("side");let top=10,right=10;
   if(side&&!side.hidden&&getComputedStyle(side).display!=="none"&&!document.body.classList.contains("ui-clean")){const r=side.getBoundingClientRect();
     if(r.height>0){const h=T.offsetHeight||160;if(r.bottom+8+Math.min(h,240)<innerHeight-170)top=r.bottom+8;else if(r.left-8-270>250){right=innerWidth-r.left+8;const tl=r.left-8-262;top=tl>innerWidth/2+235?10:Math.min(220,Math.max(10,innerHeight-170-h));}else top=Math.min(r.bottom+8,innerHeight-330);}}
-  T.style.top=top+"px";T.style.right=right+"px";T.style.maxHeight=Math.max(150,innerHeight-top-170)+"px";}
+  const mh=Math.max(150,innerHeight-top-170),lk=top+"|"+right+"|"+mh;
+  if(lk!==layKey){layKey=lk;T.style.top=top+"px";T.style.right=right+"px";T.style.maxHeight=mh+"px";}}
 // 목표 위 거리 표시 / 화면 밖이면 가장자리 화살표(원신처럼 화면 가운데 둘레 타원 위, 패널은 피해서)
-let frC=null,frT=0;
-function freeRect(){const now=performance.now();if(frC&&now-frT<500)return frC;frT=now;const W=innerWidth,H=innerHeight;let l=0,t=0,r=W,b=H-56;
+let frC=null,frT=0,miniObs=false;
+function freeRect(){const now=performance.now();if(frC&&now-frT<8000)return frC;frT=now;const W=innerWidth,H=innerHeight;let l=0,t=0,r=W,b=H-56;
   const vis=e=>e&&!e.hidden&&getComputedStyle(e).display!=="none"&&!document.body.classList.contains("ui-clean");
   const hud=$("hud");if(vis(hud)){const q=hud.getBoundingClientRect();if(q.width<W/2)l=Math.max(l,q.right);else t=Math.max(t,q.bottom);}
   for(const e of [$("side"),T]){if(!vis(e))continue;const q=e.getBoundingClientRect();if(!q.width)continue;if(q.width<W/2&&q.left>W/2)r=Math.min(r,q.left);else if(q.top>H/2)b=Math.min(b,q.top);else if(q.width<W/2)t=Math.max(t,Math.min(q.bottom,H/2));}
@@ -537,26 +543,34 @@ function drawPin(){
   let sx=(tmpV.x+1)/2*W,sy=(1-tmpV.y)/2*H;const behind=tmpV.z>1;const m=46;
   const d=pathLeft(it);const off=behind||sx<m||sx>W-m||sy<m+20||sy>H-m;
   if(!off&&Math.hypot(P.x-it.x,P.z-it.z)<14){if(!pin.hidden)pin.hidden=true;return;}
-  if(pin.hidden)pin.hidden=false;pin.style.setProperty("--qc",it.col);pin.classList.toggle("edge",off);
+  if(pin.hidden)pin.hidden=false;
+  if(it.col!==pinCol){pinCol=it.col;pin.style.setProperty("--qc",it.col);}
+  if(off!==pinEdge){pinEdge=off;pin.classList.toggle("edge",off);}
   const distance=`${it.icon} ${distTxt(d)}`;
-  if(distance!==pinDistance){pinDistance=distance;pin.querySelector(".pd").textContent=distance;}
-  if(it.title!==pinTitle){pinTitle=it.title;pin.querySelector(".pt").textContent=it.title;}
+  if(distance!==pinDistance){pinDistance=distance;pinD.textContent=distance;}
+  if(it.title!==pinTitle){pinTitle=it.title;pinT.textContent=it.title;}
   if(off){let dx=sx-W/2,dy=sy-H/2;if(behind){dx=-dx;dy=-dy;if(Math.abs(dy)<1)dy=1;}
     const fr=freeRect(),cx=(fr[0]+fr[2])/2,cy=(fr[1]+fr[3])/2,rx=Math.max(40,(fr[2]-fr[0])/2-34),ry=Math.max(40,(fr[3]-fr[1])/2-30);
     const a=Math.atan2(dy,dx);sx=cx+Math.cos(a)*rx;sy=cy+Math.sin(a)*ry;
-    pin.querySelector(".pa").style.transform=`rotate(${Math.atan2(dy,dx)+Math.PI/2}rad)`;}
-  const x=sx.toFixed(1)+"px",y=sy.toFixed(1)+"px";
-  if("translate" in pin.style)pin.style.translate=x+" "+y;
-  else{pin.style.left=x;pin.style.top=y;}}
+    const rot=`rotate(${(a+Math.PI/2).toFixed(2)}rad)`;if(rot!==pinRot){pinRot=rot;pinA.style.transform=rot;}}
+  const x=sx.toFixed(1)+"px",y=sy.toFixed(1)+"px",xy=x+" "+y;
+  if(xy!==pinXY){pinXY=xy;if("translate" in pin.style)pin.style.translate=xy;else{pin.style.left=x;pin.style.top=y;}}}
 function mapPath(P){
   const start=path.mode==="drive"&&path.pts.length>1?pointAt(path.along):[P.x,P.z];
   return [start,...path.pts.slice(path.i+1)];
 }
 // 미니맵 위 경로선 (미니맵은 북쪽 위, 캔버스 1px ≈ 2.2m, 가운데가 나)
 function drawMini(){const mini=$("mini");const it=displayTarget(current());
-  if(!mini||!S.mini||!it||getComputedStyle(mini).display==="none"||document.body.classList.contains("ui-clean")){if(miniOv)miniOv.style.display="none";return;}
+  if(!mini||!S.mini||!it||document.body.classList.contains("ui-clean")){if(miniOv&&miniVis){miniOv.style.display="none";miniVis=false;}return;}
+  if(!miniObs){miniObs=true;if(window.ResizeObserver)new ResizeObserver(()=>{miniRectT=0;}).observe(mini);if(window.Panels)Panels.on("change",()=>{miniRectT=0;frT=0;});}
+  const now=performance.now();
+  if(!miniRect||!miniRectT||now-miniRectT>8000){miniRectT=now;miniRect=getComputedStyle(mini).display==="none"?null:mini.getBoundingClientRect();}
+  if(!miniRect||!miniRect.width){if(miniOv&&miniVis){miniOv.style.display="none";miniVis=false;}return;}
   if(!miniOv){miniOv=document.createElement("canvas");miniOv.id="qn-miniov";miniOv.setAttribute("aria-hidden","true");document.body.appendChild(miniOv);}
-  const r=mini.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);miniOv.style.display="block";Object.assign(miniOv.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px"});
+  const r=miniRect,dpr=Math.min(2,devicePixelRatio||1);
+  if(!miniVis){miniOv.style.display="block";miniVis=true;}
+  const sk=r.left+","+r.top+","+r.width+","+r.height;
+  if(sk!==miniStyleKey){miniStyleKey=sk;Object.assign(miniOv.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px"});}
   const W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);if(miniOv.width!==W||miniOv.height!==H){miniOv.width=W;miniOv.height=H;}
   const c=miniOv.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,r.width,r.height);const P=G.P,w=r.width,h=r.height,k=r.width/(mini.width*2.2);
   const to=(x,z)=>[(x-P.x)*k+w/2,(z-P.z)*k+h/2];
@@ -685,8 +699,8 @@ function loop(now){requestAnimationFrame(loop);if(!G||document.hidden)return;
     const it=current();ensurePath(it);autoStep();
     if(path?.mode==="drive"&&it?.id===wps[0]?.id&&wps.length>1&&path.left<8)onArrive(it,false);
     draw3D(now);
-    if(now-lastUI>180){lastUI=now;renderTracker(false);layout();drawMini();hookBigMap();hookMapInput();hookMove();decorateMenu();
-      {const ah=driving()||!auto||!$("card").hidden;if(autoEl.hidden!==ah)autoEl.hidden=ah;}if(auto){const a=autoEl.querySelector(".at");const c=current();const v=auto.leg==="wait"?"셔틀 기다리는 중":auto.leg==="bus"?"셔틀 타는 중":`${S.run?"자동 이동(뛰기)":"자동 이동"}, ${c?c.title:""}, ${c?distTxt(pathLeft(c)):""}`;if(a.textContent!==v)a.textContent=v;}}
+    if(now-lastUI>180){lastUI=now;layout();drawMini();renderTracker(false);hookBigMap();hookMapInput();hookMove();decorateMenu();
+      {const ah=driving()||!auto||!$("card").hidden;if(autoEl.hidden!==ah)autoEl.hidden=ah;}if(auto){const c=current();const v=auto.leg==="wait"?"셔틀 기다리는 중":auto.leg==="bus"?"셔틀 타는 중":`${S.run?"자동 이동(뛰기)":"자동 이동"}, ${c?c.title:""}, ${c?distTxt(pathLeft(c)):""}`;if(autoTxt.textContent!==v)autoTxt.textContent=v;}}
     drawPin();}catch(e){if(!loop.__w){loop.__w=1;console.warn("QuestNav loop",e);}}}
 function onKey(e){if(!G)return;const t=e.target;if(t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;const k=e.key.toLowerCase();
   if(G.SM&&G.SM.on)return;if((window.GameMenu&&GameMenu.isOpen)||document.getElementById("gm-pause")||document.getElementById("gm-title"))return;

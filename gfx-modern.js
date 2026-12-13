@@ -105,9 +105,10 @@
     return true;
   }
 
-  function scanScene(scene, T, targetAniso, budget) {
-    if (!scene || !API.enabled) return;
-    let ops = 0;
+  function scanScene(scene, T, targetAniso, budget, renderer) {
+    if (!scene || !API.enabled) return false;
+    let ops = 0, recompile = 0, more = false;
+    const props = renderer && renderer.properties;
     const stack = [scene];
     while (stack.length && ops < budget) {
       const obj = stack.pop();
@@ -124,9 +125,15 @@
         if (m.map && upgradeTexture(m.map, targetAniso)) ops++;
         if (m.normalMap && upgradeTexture(m.normalMap, targetAniso)) ops++;
         if (m.roughnessMap && upgradeTexture(m.roughnessMap, targetAniso)) ops++;
-        if (patchSpecAA(m, T)) ops++;
+        if (m.isMeshStandardMaterial && !(m.userData && m.userData.__gmSpecAA)) {
+          const p = props && props.get(m);
+          const compiled = !!(p && (p.currentProgram || (p.programs && p.programs.size)));
+          if (compiled && recompile >= 1) { more = true; continue; }
+          if (patchSpecAA(m, T)) { ops++; if (compiled) recompile++; }
+        }
       }
     }
+    return more || ops >= budget;
   }
 
   function installShadowSnap(sun, renderer, T) {
@@ -253,10 +260,14 @@
     }
 
     // 4) 텍스처 비등방성 필터링 & 스페큘러 AA를 끊김 없이 주기적으로 분산 적용
+    let lastN = -1, lastScan = 0, more = true;
     const runScan = () => {
       if (document.hidden || !API.enabled) return;
+      const now = performance.now(), n = scene.children.length;
+      if (!more && n === lastN && now - lastScan < 16000) return;
+      lastN = n; lastScan = now;
       try {
-        scanScene(scene, T, targetAniso, 24);
+        more = scanScene(scene, T, targetAniso, 24, R);
       } catch (e) {
         if (ST.errors++ < 3) console.warn("[gfx-modern]", e);
       }

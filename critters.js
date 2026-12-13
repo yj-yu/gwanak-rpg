@@ -40,7 +40,8 @@ const hAt=(x,z)=>G.hAt(x,z);
 const doorsOf=list=>list.filter(b=>b&&b.door!=null&&G.NODES[b.door]).map(b=>{const d=G.NODES[b.door],dx=d[0]-b.c[0],dz=d[1]-b.c[1],l=Math.hypot(dx,dz)||1;return {b,x:d[0],z:d[1],nx:dx/l,nz:dz/l};});
 const camPos=()=>G.camera.position;
 const hour=()=>{try{return G.hourOf();}catch(e){return 12;}};
-const season=()=>{const s=document.body.dataset.season;if(s)return s;try{const m=new Date(2026,2,2+G.dayIdx()).getMonth()+1;return m>=3&&m<=5?"spring":m<=8?"summer":m<=11?"autumn":"winter";}catch(e){return "summer";}};
+let _seaDay=-1,_seaVal="summer";
+const season=()=>{const s=document.body.dataset.season;if(s)return s;try{const d=G.dayIdx();if(d!==_seaDay){_seaDay=d;const m=new Date(2026,2,2+d).getMonth()+1;_seaVal=m>=3&&m<=5?"spring":m<=8?"summer":m<=11?"autumn":"winter";}return _seaVal;}catch(e){return "summer";}};
 function imesh(geo,n,mat){const im=new T.InstancedMesh(geo,mat||MAT,Math.max(1,n));im.count=n;im.instanceMatrix.setUsage(T.DynamicDrawUsage);im.frustumCulled=false;im.castShadow=false;for(let i=0;i<n;i++)im.setMatrixAt(i,ZERO);scene.add(im);return im;}
 function setM(im,i,x,y,z,yaw,pitch=0,roll=0,sc=1,sy){E.set(roll,yaw,pitch,"YXZ");Q.setFromEuler(E);M.compose(V.set(x,y,z),Q,S.set(sc,sy==null?sc:sy,sc));im.setMatrixAt(i,M);}
 // 장소 후보: 랜드마크 잔디, 광장 + 건물 앞
