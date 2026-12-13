@@ -80,6 +80,10 @@ function setHud(main,sub){if(main==null){hud.hidden=true;return;}hud.hidden=fals
 
 /* ───────── 점프 ───────── */
 const J={t:-1,weak:false,h:0,lastY:NaN};
+// Read-only visual motion state. The course keeps its existing height and obstacle physics.
+API.motionState=()=>{const duration=J.weak?JT_W:JT,height=J.weak?JH_W:JH;
+ return J.t>=0&&J.t<duration?{onGround:false,vy:4*height/duration*(1-2*J.t/duration)}:{onGround:true,vy:0};
+};
 function jump(){if(!(R.state==="run"||R.state==="count"))return false;if(J.t>=0)return false;const P=G.P;J.weak=(P.st||0)<COST;if(!J.weak)P.st=Math.max(0,P.st-COST);J.t=0;K.snd("tap");return true;}
 addEventListener("keydown",e=>{if(!(R.state==="run"||R.state==="count"))return;const k=(e.key||"").toLowerCase();if(/^(INPUT|TEXTAREA)$/.test(T(()=>document.activeElement.tagName,"")))return;
   if(k===" "||k==="j"){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)jump();}
