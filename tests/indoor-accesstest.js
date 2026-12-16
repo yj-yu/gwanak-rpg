@@ -18,7 +18,7 @@ url.search="?server=off&gfx=low&tut=0&role=student&sw=0";
     const g=__g;g.setSpeed(0);
     const selected=g.B.filter(IndoorAccess.route);
     return [selected.length,new Set(selected.map(b=>b.dong).filter(Boolean)).size,
-      performance.getEntriesByType("resource").filter(r=>/room-(atrium|lecture|library|cafeteria)\.js/.test(r.name)).length];
+      performance.getEntriesByType("resource").filter(r=>/(room-(atrium|lecture|library|cafeteria|kwanjeong|studygarden|admin|museum|kyujanggak)|kwanjeong-vista)\.js/.test(r.name)).length];
   });
   console.log("Available interiors, unique building numbers, builders on boot",count);
   assert.ok(count[1]>=180&&count[2]===0);
@@ -85,12 +85,39 @@ url.search="?server=off&gfx=low&tut=0&role=student&sw=0";
   await shot("gallery");
   assert.ok(await p.evaluate(()=>["lighting","sculpture","palette"].every(id=>Rooms.use(id))));
   await exit();
-  for(const id of ["138","62-1","60"]){
-    const kind=await p.evaluate(id=>IndoorAccess.route(__g.BYDONG.get(id)),id);
-    await enter(id,"gw-"+kind+"-"+id);
-    assert.ok(await p.evaluate(()=>Rooms.use("exit")));
-    assert.ok(await p.evaluate(()=>!window.__indoor&&!__g.P.inside));
+  await enter("62-1","gw-kwanjeong");
+  await shot("kwanjeong");
+  assert.ok(await p.evaluate(()=>["note","reply","lamp","weather","window"].every(id=>Rooms.use(id))));
+  const floor=async id=>{
+    await p.evaluate(()=>Rooms.use("lift"));
+    await p.waitForFunction(id=>Rooms.state().room===id&&Rooms.state().calls>0,id,{timeout:50000});
+    await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
+    assert.ok(await p.evaluate(()=>__indoor&&__g.P.inside?.dong==="62-1"&&Rooms.state().calls<160));
+    assert.deepEqual((await p.evaluate(()=>Rooms.check())).unreachable,[]);
+  };
+  await floor("gw-studygarden");
+  await shot("garden");
+  assert.ok(await p.evaluate(()=>["leaves","notebook","lamps"].every(id=>Rooms.use(id))));
+  await floor("gw-kwanjeong");
+  assert.ok(await p.evaluate(()=>Rooms.use("reply")&&document.getElementById("rmNote").textContent.includes("다음 사람")));
+  await p.evaluate(()=>document.getElementById("rmMenu").click());
+  assert.ok(await p.evaluate(()=>__g.P.inside?.dong==="62-1"&&!document.getElementById("card").hidden));
+  await p.evaluate(()=>document.querySelector('[data-key="indoor-2f"]').click());
+  await p.waitForFunction(()=>Rooms.state().room==="gw-studygarden");
+  await exit();
+  for(const [dong,kind,actions] of [
+    ["60","admin",["ticket","counter","guide"]],
+    ["70","museum",["moon","restore","restore","restore","light"]],
+    ["103","kyujanggak",["folio","seal","screen"]]
+  ]){
+    await enter(dong,"gw-"+kind);
+    await shot(kind);
+    assert.ok(await p.evaluate(a=>a.every(id=>Rooms.use(id)),actions));
+    await exit();
   }
+  await enter("138","gw-science-138");
+  assert.ok(await p.evaluate(()=>Rooms.use("exit")));
+  assert.ok(await p.evaluate(()=>!window.__indoor&&!__g.P.inside));
   await p.evaluate(()=>{Rooms.list();document.querySelector('[data-key="indoor-62"]').click();});
   await p.waitForFunction(()=>window.__indoor&&Rooms.state().room==="gw-library");
   await shot("library");

@@ -31,7 +31,7 @@ const av={x:0,z:0,yaw:0,tx:null,tz:null,bob:0};
 let keys={},dragging=false,dragMoved=false,lx=0,ly=0,kd=null,ku=null,rs=null;
 let host=null,lookId=null,dragLength=0,route=[],waitSpot=null;
 const stick={id:null,x:0,z:0};
-function stopWalk(){route=[];waitSpot=null;av.tx=av.tz=null;}
+function stopWalk(){route.length=0;waitSpot=null;av.tx=av.tz=null;}
 function releaseInput(){
   keys={};dragging=false;lookId=null;stick.id=null;stick.x=stick.z=0;
   const nub=$("rmNub");if(nub)nub.style.transform="";
@@ -69,7 +69,10 @@ function build(def){
   const r={def,scene,colliders:[],spots:[],anims:[],floors:[]},low=LOW(),mats=new Map();
   const units=new Map();
   function unit(key,make){if(!units.has(key))units.set(key,make());return units.get(key);}
-  const c={TH,scene,low,def,
+  // Share small interaction flags between floors of a single visit. Do not
+  // keep any old scenes, textures or references to campus save objects here.
+  r.visitData=ro&&def.dong&&cur.dong===def.dong?ro.visitData:Object.create(null);
+  const c={TH,scene,low,def,visitData:r.visitData,
     mat(col,rough,extra){const k=extra&&extra.map?null:col+"|"+rough+"|"+(extra?JSON.stringify(extra):"");let m=k&&mats.get(k);
       if(!m){m=new TH.MeshStandardMaterial(Object.assign({color:col,roughness:rough==null?0.82:rough},extra||{}));if(k)mats.set(k,m);}return m;},
     tex(w,h,draw,rx,ry){const cn=document.createElement("canvas");cn.width=w;cn.height=h;draw(cn.getContext("2d"),w,h);
@@ -105,7 +108,8 @@ function build(def){
       const M=v=>v&&v.isMaterial?v:c.mat(v==null?0x8a8f96:v,0.9);
       const fl=c.panel(W,D,M(o.floor),cx,0,cz,{rx:-Math.PI/2});fl.name="floor";r.floors.push(fl);
       const wm=M(o.wall);
-      c.panel(W,H,wm,cx,H/2,b.z0);c.panel(W,H,wm,cx,H/2,b.z1,{ry:Math.PI});
+      if(!o.openFront)c.panel(W,H,wm,cx,H/2,b.z0);
+      c.panel(W,H,wm,cx,H/2,b.z1,{ry:Math.PI});
       c.panel(D,H,wm,b.x0,H/2,cz,{ry:Math.PI/2});c.panel(D,H,wm,b.x1,H/2,cz,{ry:-Math.PI/2});
       c.panel(W,D,M(o.ceil==null?0xd9d6cf:o.ceil),cx,H,cz,{rx:Math.PI/2});
       scene.add(new TH.HemisphereLight(o.sky||0xfff4e6,o.ground||0x9a8d80,o.amb==null?1.0:o.amb));
@@ -324,25 +328,47 @@ function fire(s){if(!s)return false;K.snd("click");let msg=null;
   note(typeof msg==="string"?msg:(s.d?`${tr(s.n)}: ${tr(s.d)}`:tr(s.n)));return true;}
 function useNear(pt){if(!ro)return false;return fire(pt?nearest(pt.x,pt.z,false):nearest(av.x,av.z,true));}
 API.use=id=>{if(!ro)return false;return fire(ro.spots.find(s=>s.id===id));};
-// Search only on a floor tap. A small, bounded grid steers around reading
-// tables, chairs and counters without paying for a navmesh every frame.
-function walkTo(x,z,spot){
-  stopWalk();
-  const b=cur.bounds,cell=.18,x0=Math.ceil((av.x-b.x0)/cell),z0=Math.ceil((av.z-b.z0)/cell);
-  const nx=x0+Math.ceil((b.x1-av.x)/cell)+1,nz=z0+Math.ceil((b.z1-av.z)/cell)+1;
-  const X=i=>av.x+(i%nx-x0)*cell,Z=i=>av.z+(Math.floor(i/nx)-z0)*cell;
-  const from=z0*nx+x0,prev=new Int32Array(nx*nz).fill(-1),queue=new Int32Array(nx*nz);
-  let best=from,d2=Infinity,n=1;queue[0]=from;prev[from]=from;
+// Anchor the grid on the walker to avoid snapping at narrow gaps. Both taps
+// and diagnostics visit only connected cells, reusing storage within this room.
+function scanFloor({x,z},visit){
+  if(blocked(x,z))return null;
+  const b=cur.bounds,cell=.18,x0=Math.ceil((x-b.x0)/cell),z0=Math.ceil((z-b.z0)/cell);
+  const nx=x0+Math.ceil((b.x1-x)/cell)+1,nz=z0+Math.ceil((b.z1-z)/cell)+1;
+  const X=i=>x+(i%nx-x0)*cell,Z=i=>z+(Math.floor(i/nx)-z0)*cell;
+  const from=z0*nx+x0,size=nx*nz;
+  if(!ro.grid||ro.grid.prev.length<size)ro.grid={prev:new Int32Array(size),queue:new Int32Array(size)};
+  const {prev,queue}=ro.grid,steps=[1,-1,nx,-nx,nx+1,nx-1,1-nx,-1-nx];
+  prev.fill(-1,0,size);queue[0]=from;prev[from]=from;
+  let n=1;
   for(let q=0;q<n;q++){
-    const i=queue[q],d=(X(i)-x)**2+(Z(i)-z)**2;
-    if(d<d2){d2=d;best=i;if(d<.018)break;}
-    for(const step of [1,-1,nx,-nx,nx+1,nx-1,1-nx,-1-nx]){
-      const j=i+step;if(j<0||j>=prev.length||prev[j]!==-1||blocked(X(j),Z(j)))continue;
-      if(Math.abs(step)!==1&&Math.abs(step)!==nx&&(blocked(X(j),Z(i))||blocked(X(i),Z(j))))continue;
+    const i=queue[q];
+    if(visit(i,X(i),Z(i)))break;
+    for(let k=0;k<steps.length;k++){
+      const j=i+steps[k];
+      if(j<0||j>=size||prev[j]!==-1)continue;
+      // Cardinal neighbours have already been tested. A diagonal requires
+      // both sides open. Cache blocked cells too, including the outer border.
+      if(k>=4){
+        const side=k%2===0?1:-1;
+        if(prev[i+side]<0||prev[j-side]<0)continue;
+      }
+      if(blocked(X(j),Z(j))){prev[j]=-2;continue;}
       prev[j]=i;queue[n++]=j;
     }
   }
-  if(spot&&d2<=reach(spot)**2)waitSpot=spot;
+  return {from,prev,X,Z};
+}
+function walkTo(x,z,spot){
+  stopWalk();
+  let best,d2=Infinity;
+  const grid=scanFloor(av,(i,px,pz)=>{
+    const d=(px-x)**2+(pz-z)**2;
+    if(d<d2){d2=d;best=i;}
+    return d<.018;
+  });
+  if(!grid)return;
+  const {from,prev,X,Z}=grid;
+  if(spot&&d2<reach(spot)**2)waitSpot=spot;
   // Only retain turning points. Never cut across the corner of a solid.
   for(let j=best,direction=0;j!==from;j=prev[j]){
     if(j===best||prev[j]-j!==direction)route.push({x:X(j),z:Z(j)});
@@ -383,7 +409,9 @@ function thirdCam(){const b=cur.bounds,H=cur.h||2.6;
   chase.pos.set(av.x+ox*k,eye,av.z+oz*k);
   chase.look.set(av.x-Math.sin(camYaw)*2.4,target,av.z-Math.cos(camYaw)*2.4);
   return chase;}
-function setCam(id){const c=(cur.cams||[]).find(x=>x.id===id);if(!c)return;const TH=window.THREE;
+function setCam(id){const c=(cur.cams||[]).find(x=>x.id===id);if(!c)return;
+  if(c.use){$("rmCams").classList.remove("expanded");API.use(c.use);return;}
+  const TH=window.THREE;
   stopWalk();freeCam={id,pos:new TH.Vector3(...c.pos),look:new TH.Vector3(...c.look)};header();camera.position.copy(freeCam.pos);camera.lookAt(freeCam.look);note("🎥 "+tr(c.n),1800);}
 API.setCam=setCam;
 
@@ -396,9 +424,10 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
   const vl=Math.hypot(vx,vz);let moving=vl>.01;
   if(moving){vx/=vl;vz/=vl;
     const step=Math.min(2.6*dt*Math.min(1,vl),av.tx==null?Infinity:Math.hypot(av.x-av.tx,av.z-av.tz));
-    const nx=av.x+vx*step,nz=av.z+vz*step;let moved=false;
-    if(!blocked(nx,av.z)){av.x=nx;moved=true;}if(!blocked(av.x,nz)){av.z=nz;moved=true;}
-    if(!moved||step===0){if(step!==0)stopWalk();moving=false;}else{av.yaw=Math.atan2(vx,vz);av.bob+=step*3.86;}}
+    const x=av.x,z=av.z,nx=x+vx*step,nz=z+vz*step;
+    if(nx!==x&&!blocked(nx,z))av.x=nx;
+    if(nz!==z&&!blocked(av.x,nz))av.z=nz;
+    if(av.x===x&&av.z===z){if(step!==0)stopWalk();moving=false;}else{av.yaw=Math.atan2(vx,vz);av.bob+=step*3.86;}}
   if(freeCam){camera.position.lerp(freeCam.pos,Math.min(1,dt*6));camera.lookAt(freeCam.look);}
   else if(viewMode==="first"){camera.position.set(av.x,1.56,av.z);const ch=Math.cos(camPitch);
     camera.lookAt(av.x-Math.sin(camYaw)*ch*6,1.56-Math.sin(camPitch)*6,av.z-Math.cos(camYaw)*ch*6);}
@@ -431,10 +460,10 @@ API.input=e=>{
 };
 function bind(){if(kd)return;
   kd=e=>{if(!openFlag)return;const k=(e.key||"").toLowerCase();
-    if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","e","v","escape","1","2","3","4"," "].includes(k)){e.preventDefault();e.stopImmediatePropagation();}
+    if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","e","v","escape","1","2","3","4","5"," "].includes(k)){e.preventDefault();e.stopImmediatePropagation();}
     if(k==="escape"){close();return;}if(k==="e"||k===" "){if(!e.repeat&&!freeCam)useNear(null);return;}
     if(k==="v"){if(!e.repeat)$("rmView").onclick();return;}
-    if(/^[1-4]$/.test(k)){const c=(cur.cams||[])[+k-1];if(c)setCam(c.id);return;}
+    if(/^[1-5]$/.test(k)){const c=(cur.cams||[])[+k-1];if(c)setCam(c.id);return;}
     keys[k]=true;};
   ku=e=>{keys[(e.key||"").toLowerCase()]=false;};rs=()=>resize();
   if(!window.IndoorAccess){addEventListener("keydown",kd,true);addEventListener("keyup",ku,true);}
@@ -471,10 +500,16 @@ function close(menu=false){if(!openFlag)return;openFlag=false;window.__indoor=fa
   K.snd("click");T(()=>d&&d.onClose&&d.onClose(false));}
 API.visit=visit;API.open=open;API.close=close;API.isOpen=()=>openFlag;
 // 점검용: 시작 자리가 막혔는지, 다가갈 수 없는 둘러볼 곳이 있는지
-API.check=()=>{if(!ro)return null;const sp=cur.spawn||{x:0,z:0},bad=[];
-  for(const s of ro.spots){let ok=false;for(let i=0;i<24&&!ok;i++)for(const d of [0,0.4,0.8,1.2,1.6]){const rr=Math.min(d,s.r+0.85),x=s.x+Math.cos(i/24*6.283)*rr,z=s.z+Math.sin(i/24*6.283)*rr;if(!blocked(x,z)){ok=true;break;}}
-    if(!ok)bad.push(s.id);}
-  return {spawnBlocked:blocked(sp.x,sp.z),unreachable:bad,colliders:ro.colliders.length};};
+API.check=()=>{if(!ro)return null;
+  const pending=ro.spots.slice();
+  const grid=scanFloor(cur.spawn||{x:0,z:0},(i,x,z)=>{
+    for(let j=pending.length-1;j>=0;j--){
+      const s=pending[j];
+      if((s.x-x)**2+(s.z-z)**2<reach(s)**2)pending.splice(j,1);
+    }
+    return !pending.length;
+  });
+  return {spawnBlocked:!grid,unreachable:pending.map(s=>s.id),colliders:ro.colliders.length};};
 API.state=()=>({open:openFlag,room:cur&&cur.id,view:viewMode,avatar:{x:av.x,z:av.z},spots:ro?ro.spots.map(s=>s.id):[],meshes:ro?ro.scene.children.length:0,saved:ro?.saved||0,calls:renderer?.info?.render.calls||0,actor:!!ro?.actor,resident:!!ro?.person?.actor});
 
 /* ───────── 입구: 문 앞 표지판, 건물 카드, 실내 공간 목록 ───────── */

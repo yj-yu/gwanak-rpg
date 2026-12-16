@@ -8,6 +8,11 @@ const requests=new Map();
 const L=(ko,en)=>{window.I18N?.L(ko,en);return window.I18N?.lang==="en"?en:ko;};
 const entryNames=()=>({
   library:L("중앙도서관 열람실","Central Library reading room"),
+  kwanjeong:L("관정관 8A 열람실","Kwanjeong Library 8A"),
+  studygarden:L("관정관 2층 스터디가든","Kwanjeong Study Garden 2F"),
+  admin:L("행정관 안내홀","Administration Hall"),
+  kyujanggak:L("규장각 전시실","Kyujanggak exhibition"),
+  museum:L("박물관 전시실","Museum gallery"),
   cafeteria:L("학생회관 식당","Student Center cafeteria"),
   lecture:L("강의실","Lecture hall"),
   gallery:L("전시 로비","Exhibition lobby"),
@@ -15,13 +20,14 @@ const entryNames=()=>({
   social:L("휴게 라운지","Student lounge"),
   general:L("건물 로비","Entrance lobby")
 });
+const buildings=new Map([["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["70","museum"],["103","kyujanggak"]]);
+const floors=new Map([["gw-kwanjeong","kwanjeong"],["gw-studygarden","studygarden"]]);
 function route(b){
   if(!b||b.collapsed||b.wingOf||b.shelterType||!(b.dong||b.inCampus&&b.name))return null;
   const d=String(b.dong||"");
-  if(d==="62")return "library";
-  if(d==="63")return "cafeteria";
+  if(buildings.has(d))return buildings.get(d);
   if(b.k==="art"||/박물관|미술관|전시관/.test(b.name))return "gallery";
-  if(b.k==="library"||d==="62-1"||b.k==="dorm"||b.k==="club"||b.k==="food")return "social";
+  if(b.k==="library"||b.k==="dorm"||b.k==="club"||b.k==="food")return "social";
   if(d==="301"||b.k==="lecture"||window.__g?.LECT_AT?.has(b))return "lecture";
   return b.k==="lab"||/연구|과학/.test(b.name)?"science":"general";
 }
@@ -35,27 +41,49 @@ function load(src){
   }));
   return requests.get(src);
 }
-async function prepare(b){
-  const kind=route(b);if(!kind)throw Error("No room for building");
+async function dedicated(kind){
+  const script=load("room-"+kind+".js");
+  if(kind==="kwanjeong")await Promise.all([script,load("kwanjeong-vista.js")]);
+  else await script;
+  const def=Rooms.defs[kind==="cafeteria"?"gw-dining":"gw-"+kind];
+  if(!def)throw Error("Missing room "+kind);
+  return def;
+}
+async function prepare(b,floor){
+  const main=route(b);if(!main)throw Error("No room for building");
+  const kind=main==="kwanjeong"&&String(floor)==="2"?"studygarden":main;
   if(!window.Rooms)await load("rooms.js");
-  if(!Rooms||Rooms.off)throw Error("Missing room engine");
-  const dedicated=kind==="library"||kind==="cafeteria";
-  const src="room-"+(dedicated||kind==="lecture"?kind:"atrium")+".js";
-  await load(src);
-  if(dedicated)return Rooms.defs[kind==="library"?"gw-library":"gw-dining"];
+  if(!window.Rooms||Rooms.off)throw Error("Missing room engine");
+  if(buildings.has(String(b.dong)))return dedicated(kind);
+  await load(kind==="lecture"?"room-lecture.js":"room-atrium.js");
   const d=String(b.dong||""),name=(window.I18N?.lang==="en"&&b.en)||b.label||b.name;
   const def=(kind==="lecture"?window.LectureRoom:window.AtriumRoom).create(d,name,kind);
   def.id="gw-"+kind+"-"+(d||b.i);
   return def;
 }
 let token=0;
-async function visit(b,atDoor,button){
+// Only the current floor is live. Keep the entrance and progress while its
+// replacement loads; never reopen the building if the visitor already left.
+async function goFloor(from,to){
+  if(!floors.has(from)||!floors.has(to)||from===to||window.Rooms?.state().room!==from)return false;
+  const job=++token;
+  if(!Rooms.defs[to])Rooms.note(L("다음 층을 준비하고 있어요.","Preparing the next floor."));
+  try{
+    const def=await dedicated(floors.get(to));
+    if(token!==job||Rooms.state().room!==from||Rooms.defs[from].dong!==def.dong)return false;
+    return Rooms.open(to);
+  }catch(e){
+    if(token===job&&Rooms.state().room===from)Rooms.note(L("이동하지 못했어요. 다시 눌러 주세요.","Could not change floors. Tap to retry."));
+    console.warn("[rooms] floor",e);return false;
+  }
+}
+async function visit(b,atDoor,button,floor){
   const g=window.__g;
   if(!g||window.__indoor||!route(b))return false;
   const job=++token,label=button?.textContent;
   if(button){button.disabled=true;button.textContent=L("실내 준비 중…","Opening room…");}
   try{
-    const def=await prepare(b),card=document.getElementById("card");
+    const def=await prepare(b,floor),card=document.getElementById("card");
     if(job!==token||window.__indoor||b.collapsed||atDoor&&g.P.inside!==b||
        button&&(!button.isConnected||card?.hidden))return false;
     if(!def||!Rooms.visit(def,atDoor?b:null))throw Error("Unable to open room");
@@ -71,10 +99,13 @@ function offer(b,act){
   const k=route(b);if(!k)return;
   const label=L("3D 둘러보기","Explore in 3D")+"  "+entryNames()[k];
   const btn=act(label,()=>visit(b,true,btn),true,"indoor-visit");
+  if(k==="kwanjeong"){
+    const garden=act(entryNames().studygarden,()=>visit(b,true,garden,2),false,"indoor-2f");
+  }
 }
 function picks(g){
   const labels=entryNames();
-  for(const id of ["62","63","301","151","138","62-1","60"]){
+  for(const id of ["62-1","62","63","301","151","70","103","60","138"]){
     const b=g?.BYDONG.get(id),k=route(b);if(!k)continue;
     const name=L("{s}동","Bldg {s}").replace("{s}",id)+"  "+labels[k];
     const btn=g.act(name,()=>visit(b,false,btn),id==="62","indoor-"+id);
@@ -88,7 +119,7 @@ function indoorKey(e){
   Rooms.input(e);
 }
 addEventListener("keydown",indoorKey,true);addEventListener("keyup",indoorKey,true);
-window.IndoorAccess={route,prepare,offer,picks,visit};
+window.IndoorAccess={route,prepare,offer,picks,visit,goFloor};
 // Share a room without selecting a role, switching save slots or teleporting.
 const preview=new URLSearchParams(location.search).get("interior");
 if(preview&&/^\d{1,4}(?:-\d{1,3})?$/.test(preview)){
@@ -99,7 +130,7 @@ if(preview&&/^\d{1,4}(?:-\d{1,3})?$/.test(preview)){
       if(token||window.__indoor)return;
       const loader=document.getElementById("loading");
       if(loader&&!loader.hidden){setTimeout(open,200);return;}
-      visit(b,false,null);
+      visit(b,false,null,new URLSearchParams(location.search).get("floor"));
     };
     open();
   }),{once:true});

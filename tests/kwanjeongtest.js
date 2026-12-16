@@ -1,0 +1,77 @@
+// node tests/run.js tests/kwanjeongtest.js [screenshots]
+// Exercise the real renderer on an isolated floor, without advancing a player's clock.
+"use strict";
+const {chromium}=require("playwright"),assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path");
+const base=new URL(process.argv[2]),dir=process.argv[3];
+(async()=>{
+  const browser=await chromium.launch({args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
+  try{
+    const page=await browser.newPage({viewport:{width:1240,height:790}});
+    const errors=[];
+    page.on("pageerror",e=>errors.push(e.message));
+    page.on("console",m=>{if(m.type()==="error"||/THREE.WebGLProgram|\[rooms\]|Rooms spot/.test(m.text()))errors.push(m.text().slice(0,512));});
+    const url=new URL("test-room.html?server=off",base);
+    await page.route(url.href,r=>r.fulfill({contentType:"text/html",body:'<!doctype html><meta charset=utf-8><style>body{font-family:sans-serif}</style><body></body>'}));
+    await page.goto(url.href);
+    for(const src of ["three.min.js","play-kit.js","indoor-access.js","rooms.js"])await page.addScriptTag({url:new URL(src,base).href});
+    await page.evaluate(()=>{
+      window.__g={P:{},toast:console.warn};
+      PlayKit.hour=()=>12;PlayKit.rain=()=>false;
+      window.floorData={dong:"62-1",k:"library"};
+      // Advance only the lighting transitions during a screenshot run.
+      window.defReady=IndoorAccess.prepare(floorData).then(def=>{
+        const build=def.build;
+        def.build=c=>{
+          const add=c.anim;
+          c.anim=f=>add(t=>f(t,3));
+          build(c);
+        };
+      });
+      return window.defReady;
+    });
+    const draw=async name=>{
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
+      if(dir&&dir!=="."){
+        fs.mkdirSync(dir,{recursive:true});await page.screenshot({path:path.join(dir,name+".png")});
+      }
+    };
+    const enter=async()=>{
+      assert.ok(await page.evaluate(()=>IndoorAccess.visit(floorData,false)));
+      const ck=await page.evaluate(()=>Rooms.check());
+      assert.equal(ck.spawnBlocked,false);assert.deepEqual(ck.unreachable,[]);
+    };
+    await enter();
+    await draw("day");
+    const st=await page.evaluate(()=>Rooms.state());
+    console.log(st);
+    assert.equal(st.room,"gw-kwanjeong");assert.ok(st.saved>600&&st.calls<140);
+    await page.keyboard.press("4");await draw("sunset");
+    await page.keyboard.press("1");await draw("window");
+    await page.keyboard.press("4");await draw("night");
+    await page.keyboard.press("4");await draw("rain");
+    await page.keyboard.press("4");await page.keyboard.press("2");await draw("desk");
+    assert.ok(await page.evaluate(()=>Rooms.use("note")));await draw("satchel");
+    assert.ok(await page.evaluate(()=>Rooms.use("reply")));await draw("reply");
+    assert.ok(await page.evaluate(()=>Rooms.use("weather")&&Rooms.use("lamp")&&!Rooms.defs["gw-studygarden"]));
+    await page.keyboard.press("5");
+    await page.waitForFunction(()=>Rooms.state().room==="gw-studygarden");
+    await draw("garden");
+    assert.deepEqual(await page.evaluate(()=>Rooms.check().unreachable),[]);
+    await page.locator('[data-cam="lift"]').click();
+    await page.waitForFunction(()=>Rooms.state().room==="gw-kwanjeong");
+    assert.ok(await page.evaluate(()=>Rooms.use("reply")&&document.getElementById("rmNote").textContent.includes("다음 사람")));
+    assert.ok(await page.evaluate(()=>Rooms.use("exit")&&!window.__indoor));
+    await page.setViewportSize({width:390,height:844});
+    await enter();
+    await page.locator("#rmAngles").click();
+    await page.locator('[data-cam="sky"]').click();
+    await draw("portrait");
+    assert.equal(await page.evaluate(()=>PlayKit.hour()),12);
+    assert.ok(await page.evaluate(()=>Rooms.use("reply")&&document.getElementById("rmNote").textContent.includes("먼저")));
+    await page.locator("#rmExit").click();
+    assert.ok(await page.evaluate(()=>!Rooms.isOpen()&&!window.__indoor));
+    assert.deepEqual(errors,[]);
+    console.log("PASS: Kwanjeong rendering, sky, paths, camera controls, notes and fresh entry");
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
