@@ -332,7 +332,7 @@ function ensureRenderer(){if(renderer)return;const TH=window.THREE,low=LOW();
 function resize(){if(!renderer||!ov||ov.hidden)return;const w=window.innerWidth||960,h=window.innerHeight||600;
   renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);
   // More horizontal context on tall phones, without distorting desktop views.
-  camera.fov=camera.aspect<.8?74:60;camera.updateProjectionMatrix();}
+  camera.far=cur?.far||60;camera.fov=camera.aspect<.8?74:60;camera.updateProjectionMatrix();}
 
 /* ───────── 걷기, 충돌, 둘러보기 ───────── */
 const PAD=0.3,CLEARANCE=0.25;

@@ -22,6 +22,9 @@ const entryNames=()=>({
   seminar:L("제1공학관 417호 세미나실","Engineering 1, Seminar Room 417"),
   observatory:L("천문대 관측 안내실","Observatory visitor hall"),
   dome:L("천문대 관측 돔","Observatory dome"),
+  lookout:L("전망대 3층 제3식당","Lookout 3F Cafeteria"),
+  foodcourt:L("전망대 4층 푸드코트","Lookout 4F Food Court"),
+  duremidam:L("전망대 5층 두레미담","Lookout 5F Duremidam"),
   gym:L("종합체육관 농구장과 탁구장","Gym basketball and table tennis"),
   museum:L("박물관 전시실","Museum gallery"),
   cafeteria:L("학생회관 식당","Student Center cafeteria"),
@@ -31,22 +34,23 @@ const entryNames=()=>({
   social:L("휴게 라운지","Student lounge"),
   general:L("건물 로비","Entrance lobby")
 });
-const buildings=new Map([["46","observatory"],["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["71","gym"],["103","kyujanggak"],["109","jahayeon"],["151","moa"],["301","slab"]]);
-// One source for the building menu, deep links, lift pairs and shared builders.
-const floors=new Map([
-  ["kwanjeong",{floor:2,room:"studygarden",builder:"studygarden"}],
-  ["moa",{floor:3,room:"moalight",builder:"moa"}],
-  ["dure",{floor:3,room:"rehearsal",builder:"dure"}],
-  ["observatory",{floor:2,room:"dome",builder:"observatory"}],
-  ["slab",{floor:4,room:"seminar",builder:"slab"}],
-  ["jahayeon",{floor:3,room:"staffdining",builder:"jahayeon"}]
-]);
-const lifts=new Map(),builders=new Map();
-for(const [a,{room:b,builder}] of floors){
-  lifts.set("gw-"+a,b);
-  lifts.set("gw-"+b,a);
-  builders.set(b,builder);
+const buildings=new Map([["46","observatory"],["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["71","gym"],["75-1","lookout"],["103","kyujanggak"],["109","jahayeon"],["151","moa"],["301","slab"]]);
+// Each building has one default entry and zero or more other floors.
+// Use the same destinations for deep links, menu buttons and lift validation.
+const floors=new Map(),lifts=new Map(),builders=new Map();
+function connect(main,...others){
+  floors.set(main,others);
+  const stops=[main,...others.map(o=>o.room)];
+  for(const {room,builder} of others)builders.set(room,builder||main);
+  for(const stop of stops)lifts.set("gw-"+stop,stops.filter(room=>room!==stop));
 }
+connect("kwanjeong",{floor:2,room:"studygarden",builder:"studygarden"});
+connect("moa",{floor:3,room:"moalight"});
+connect("dure",{floor:3,room:"rehearsal"});
+connect("observatory",{floor:2,room:"dome"});
+connect("slab",{floor:4,room:"seminar"});
+connect("jahayeon",{floor:3,room:"staffdining"});
+connect("lookout",{floor:4,room:"foodcourt"},{floor:5,room:"duremidam"});
 function route(b){
   if(!b||b.collapsed||b.wingOf||b.shelterType||!(b.dong||b.inCampus&&b.name))return null;
   const d=String(b.dong||"");
@@ -77,8 +81,7 @@ async function dedicated(kind){
 }
 async function prepare(b,floor){
   const main=route(b);if(!main)throw Error("No room for building");
-  const alt=floors.get(main);
-  const kind=alt&&String(floor)===String(alt.floor)?alt.room:main;
+  const kind=floors.get(main)?.find(o=>String(floor)===String(o.floor))?.room||main;
   if(!window.Rooms)await load("rooms.js");
   if(!window.Rooms||Rooms.off)throw Error("Missing room engine");
   if(buildings.has(String(b.dong)))return dedicated(kind);
@@ -92,8 +95,8 @@ let token=0;
 // Only the current floor is live. Keep the entrance and progress while its
 // replacement loads; never reopen the building if the visitor already left.
 async function goFloor(from,to){
-  const destination=lifts.get(from);
-  if(!destination||to!=="gw-"+destination||window.Rooms?.state().room!==from)return false;
+  const destination=lifts.get(from)?.find(room=>"gw-"+room===to);
+  if(!destination||window.Rooms?.state().room!==from)return false;
   const job=++token;
   if(!Rooms.defs[to])Rooms.note(L("다음 층을 준비하고 있어요.","Preparing the next floor."));
   try{
@@ -129,14 +132,13 @@ function offer(b,act){
   const k=route(b);if(!k)return;
   const label=L("3D 둘러보기","Explore in 3D")+"  "+entryNames()[k];
   const btn=act(label,()=>visit(b,true,btn),true,"indoor-visit");
-  const alt=floors.get(k);
-  if(alt){
+  for(const alt of floors.get(k)||[]){
     const link=act(entryNames()[alt.room],()=>visit(b,true,link,alt.floor),false,"indoor-"+alt.floor+"f");
   }
 }
 function picks(g){
   const labels=entryNames();
-  for(const id of ["62-1","62","63","301","46","151","67","71","70","103","109","60","138"]){
+  for(const id of ["62-1","62","63","301","46","75-1","151","67","71","70","103","109","60","138"]){
     const b=g?.BYDONG.get(id),k=route(b);if(!k)continue;
     const name=L("{s}동","Bldg {s}").replace("{s}",id)+"  "+labels[k];
     const btn=g.act(name,()=>visit(b,false,btn),id==="62","indoor-"+id);

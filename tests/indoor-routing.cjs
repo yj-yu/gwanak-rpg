@@ -116,12 +116,12 @@ finish(interrupted,.05);
 assert.equal(goal.hits,0);
 console.log("PASS: indoor connectivity, corner clearance, counter access and interruption");
 
-// Test every guided leg in Engineering 1 and the observatory, including the two
+// Test every guided leg in Engineering 1, the observatory and the Lookout, including the two
 // arrivals and trips between side rooms that have to go through two doors.
 {
   const window={THREE:require("../three.min.js")};
   const Rooms=window.Rooms={defs:{},register(id,d){this.defs[id]=d;}};
-  for(const file of ["room-slab.js","room-observatory.js"]){
+  for(const file of ["room-slab.js","room-observatory.js","room-lookout.js"]){
     new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"..",file),"utf8"))(
       window,Rooms,{L:(_,en)=>en,hour:()=>12,rain:()=>false});
   }
@@ -132,7 +132,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     return build;
   `)(window,{createElement:()=>({getContext:()=>g})});
   let legs=0,turns=0;
-  for(const id of ["gw-slab","gw-seminar","gw-observatory","gw-dome"]){
+  for(const id of ["gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam"]){
     const def=Rooms.defs[id],room=build(def);
     if(id==="gw-seminar"){
       const model=room.spots.find(s=>s.id==="model");
@@ -177,7 +177,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
     }
   }
-  assert.equal(legs,100);
+  assert.equal(legs,190);
   assert(turns<2*legs,"avoid grid zigzags on open stretches");
-  console.log("PASS: Engineering 1 and observatory",legs,"routes,",turns,"turns");
+  console.log("PASS: Engineering 1, observatory and Lookout",legs,"routes,",turns,"turns");
 }
