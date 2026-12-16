@@ -1,0 +1,101 @@
+// node tests/run.js tests/indoor-accesstest.js [screenshot-directory]
+"use strict";
+const assert=require("node:assert/strict"),{chromium}=require("playwright");
+const fs=require("node:fs"),path=require("node:path");
+const dir=process.argv[3],url=new URL(process.argv[2]);
+url.search="?server=off&gfx=low&tut=0&role=student&sw=0";
+(async()=>{
+ const b=await chromium.launch({args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
+ try{
+  const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  p.setDefaultTimeout(220000);
+  const errors=[];
+  p.on("pageerror",e=>errors.push(e.message));
+  p.on("console",m=>{if(m.type()==="error"||/\[rooms\]|Rooms spot|THREE.WebGLProgram/.test(m.text())){errors.push(m.text().slice(0,240));console.log(m.text().slice(0,240));}});
+  await p.goto(url.href,{waitUntil:"commit"});
+  await p.waitForFunction(()=>window.__g?.BYDONG&&window.GFX?.ready&&window.ASSETS?.ready&&window.PlayKit&&window.__rpg?.started);
+  const count=await p.evaluate(()=>{
+    const g=__g;g.setSpeed(0);
+    const selected=g.B.filter(IndoorAccess.route);
+    return [selected.length,new Set(selected.map(b=>b.dong).filter(Boolean)).size,
+      performance.getEntriesByType("resource").filter(r=>/room-(atrium|lecture|library|cafeteria)\.js/.test(r.name)).length];
+  });
+  console.log("Available interiors, unique building numbers, builders on boot",count);
+  assert.ok(count[1]>=180&&count[2]===0);
+  const state=()=>p.evaluate(()=>Rooms.state());
+  const shot=async name=>{if(dir&&dir!=="."){fs.mkdirSync(dir,{recursive:true});await p.screenshot({path:path.join(dir,name+".png")});}};
+  async function enter(id,expected){
+    const label=await p.evaluate(id=>{
+      const g=__g,b=g.BYDONG.get(id);g.enterBuilding(b);
+      const btn=document.querySelector('#cacts [data-key="indoor-visit"]');
+      if(!btn)throw Error("No 3D entry "+id);
+      btn.click();return btn.textContent;
+    },id);
+    console.log("Entering",id,label);
+    await p.waitForFunction(()=>window.Rooms?.isOpen()&&Rooms.state().calls>0&&document.getElementById("card").hidden,null,{timeout:60000});
+    if(await p.evaluate(()=>!!window.CampusAvatar?.attached)){
+      await p.waitForFunction(()=>Rooms.state().resident,null,{timeout:35000});
+    }
+    const st=await state(),ck=await p.evaluate(()=>Rooms.check());
+    console.log("Room",st.room,st.view,st.calls,st.saved,ck);
+    assert.equal(st.room,expected);assert.equal(st.view,"first");assert.ok(st.saved>0&&st.calls<160);
+    assert.ok(!ck.spawnBlocked&&!ck.unreachable.length);
+    assert.ok(await p.evaluate(()=>window.__indoor&&__g.P.inside!=null));
+    if(st.resident)assert.ok(st.spots.includes("talk"));
+    await p.waitForTimeout(180);
+  }
+  async function exit(){
+    await p.evaluate(()=>document.getElementById("rmExit").click());
+    assert.ok(await p.evaluate(()=>!window.__indoor&&!Rooms.isOpen()&&!__g.P.inside&&document.getElementById("card").hidden));
+  }
+  await enter("62","gw-library");
+  await shot("library-touch");
+  if((await state()).resident)assert.ok(await p.evaluate(()=>Rooms.use("talk")));
+  const pad=await p.locator("#rmStick").boundingBox();
+  assert.ok(pad);
+  const middle=pad.x+.5*pad.width,edge=pad.y+pad.height*.22;
+  const before=(await state()).avatar.z;
+  await p.mouse.move(middle,edge);await p.mouse.down();
+  await p.waitForFunction(z=>Rooms.state().avatar.z<z-.1,before);await p.mouse.up();
+  const start=await state();
+  await p.keyboard.down("w");
+  await p.waitForFunction(z=>Rooms.state().avatar.z<z-.18,start.avatar.z);
+  await p.keyboard.up("w");
+  assert.ok(await p.evaluate(()=>Rooms.use("guide")&&Rooms.use("read")&&Rooms.use("lamps")&&Rooms.use("shade")));
+  await p.keyboard.press("v");
+  assert.equal((await state()).view,"third");
+  if(await p.evaluate(()=>!!window.CampusAvatar?.attached))await p.waitForFunction(()=>Rooms.state().actor,null,{timeout:30000});
+  await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
+  console.log("Campus outfit", (await state()).actor);
+  await shot("library-actor");
+  await p.evaluate(()=>document.getElementById("rmMenu").click());
+  assert.ok(await p.evaluate(()=>!window.__indoor&&!Rooms.isOpen()&&__g.P.inside?.dong==="62"&&!document.getElementById("card").hidden));
+  await p.evaluate(()=>__g.exitBuilding());
+  await enter("63","gw-dining");
+  await p.setViewportSize({width:1100,height:760});
+  await shot("student-center");
+  assert.ok(await p.evaluate(()=>["tray","bibimbap","eat","return"].every(id=>Rooms.use(id))));
+  await exit();
+  await enter("301","gw-lecture-301");
+  await shot("lecture");
+  assert.ok(await p.evaluate(()=>["board","slides","seat"].every(id=>Rooms.use(id))));
+  await p.keyboard.press("Escape");
+  assert.ok(await p.evaluate(()=>!window.__indoor&&!__g.P.inside));
+  await enter("151","gw-gallery-151");
+  await shot("gallery");
+  assert.ok(await p.evaluate(()=>["lighting","sculpture","palette"].every(id=>Rooms.use(id))));
+  await exit();
+  for(const id of ["138","62-1","60"]){
+    const kind=await p.evaluate(id=>IndoorAccess.route(__g.BYDONG.get(id)),id);
+    await enter(id,"gw-"+kind+"-"+id);
+    assert.ok(await p.evaluate(()=>Rooms.use("exit")));
+    assert.ok(await p.evaluate(()=>!window.__indoor&&!__g.P.inside));
+  }
+  await p.evaluate(()=>{Rooms.list();document.querySelector('[data-key="indoor-62"]').click();});
+  await p.waitForFunction(()=>window.__indoor&&Rooms.state().room==="gw-library");
+  await shot("library");
+  await exit();
+  assert.deepEqual(errors,[]);
+  console.log("PASS: building cards, menu, activities, walking, preview, outdoor return");
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

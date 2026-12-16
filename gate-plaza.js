@@ -111,6 +111,7 @@ const RIVET=(()=>{const [c,g]=cv(256,256);const gr=g.createLinearGradient(0,0,25
   const t=srgb(new T.CanvasTexture(c));t.wrapS=t.wrapT=T.RepeatWrapping;return t;})();
 // 아틀라스 2048²(선명하게): 교표(0,0,2048,1440), 벽 글씨(0,1440,2048,96), 잎(0,1536,512,256), 단색 칸(512+64k,1536,64,64), 노면 글자(1024,1536,1024,256)(1024,1792,1024,256)
 const AS=2048;
+const contactPads=[[1056,1120,128,128],[1312,1120,128,128]];
 const ATL=(()=>{const [c,g]=cv(AS,AS);g.clearRect(0,0,AS,AS);
   /* 교표는 사용자가 준 공식 교표 원본(tex/snu-emblem.png, 알파 마스크)을 따로 씀 */
   /* 벽 음각 글씨 */
@@ -123,6 +124,21 @@ const ATL=(()=>{const [c,g]=cv(AS,AS);g.clearRect(0,0,AS,AS);
   g.globalCompositeOperation="destination-out";g.lineWidth=7;g.lineCap="round";g.beginPath();g.moveTo(86,1664);g.quadraticCurveTo(280,1656,440,1664);g.stroke();
   g.lineWidth=4;for(let k=0;k<5;k++){const x=130+k*62;g.beginPath();g.moveTo(x,1662);g.lineTo(x+34,1626+k*2);g.stroke();g.beginPath();g.moveTo(x,1666);g.lineTo(x+34,1702-k*2);g.stroke();}
   g.restore();
+  // Soft contacts go in the existing decal atlas. A square pad and a circular
+  // footprint share the same draw as the laurels, even without realtime shadows.
+  for(const [j,[x,y,size]] of contactPads.entries()){
+    const im=g.createImageData(size,size),a=im.data;
+    const offset=j?0:.49;
+    for(let v=0;v<size;v++)for(let u=0;u<size;u++){
+      const dx=Math.max(0,Math.abs((u+.5)/size-.5)/.48-offset);
+      const dy=Math.max(0,Math.abs((v+.5)/size-.5)/.48-offset);
+      const r=Math.sqrt(dx*dx+dy*dy);
+      const k=Math.min(1,Math.max(0,j?(r-.19)/.8:(r-.08)/.41));
+      const i=(u+v*size)*4;
+      a[i]=29;a[i+1]=31;a[i+2]=38;a[i+3]=Math.round(153*(1-k)*(1-k));
+    }
+    g.putImageData(im,x,y);
+  }
   /* 단색 칸 */
   ["#8f9296","#f3f3ee","#f0b400","#329cc4","#c88795","#3e4246","#5d6064"].forEach((col,k)=>{g.fillStyle=col;g.fillRect(512+k*64,1536,64,64);});
   /* 노면 글자 */
@@ -134,21 +150,50 @@ const ATL=(()=>{const [c,g]=cv(AS,AS);g.clearRect(0,0,AS,AS);
 {const img=new Image();img.onload=()=>{try{const c=ATL.image,g=c.getContext("2d");const [tc,tg]=cv(512,256);tg.save();tg.translate(256,128);tg.rotate(Math.PI/2);
     tg.drawImage(img,-128*0.98,-256*0.98,256*0.98,512*0.98);tg.restore();// 세로 256 → 가로 512(2배)
     tg.globalCompositeOperation="source-in";tg.fillStyle="#82858a";tg.fillRect(0,0,512,256);
-    g.clearRect(0,1536,512,256);g.drawImage(tc,0,1536);ATL.needsUpdate=true;API.stats.leafTex="tex/gate-leaf.png";}catch(e){}};img.src="tex/gate-leaf.png";}
+    // The mobile texture guard scales the atlas down before this image arrives.
+    const scale=c.width/AS;
+    g.clearRect(0,1536*scale,512*scale,256*scale);g.drawImage(tc,0,1536*scale,512*scale,256*scale);ATL.needsUpdate=true;API.stats.leafTex="tex/gate-leaf.png";}catch(e){}};img.src="tex/gate-leaf.png";}
 const SW=k=>[(512+k*64+32)/AS,1-(1536+32)/AS];// 단색 칸 가운데 uv
 const RECT={mark:[0,0,2048,1440],wall:[0,1440,2048,96],leaf:[0,1536,512,256],t1:[1216,1536,640,256],t2:[1116,1792,840,256],sillim:[192,49,640,256],snu:[192,305,640,256],station:[192,561,640,256]};
 const ruv=(r,s,t)=>[(r[0]+s*r[2])/AS,1-(r[1]+(1-t)*r[3])/AS];// s 오른쪽, t 위쪽(0~1)
 
 /* ── 재질 5개 ── */
-const mDeck=new T.MeshStandardMaterial({map:PAVE,color:0xf3f2ef,roughness:0.86,metalness:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+const mDeck=new T.MeshStandardMaterial({map:PAVE,color:0xeeece7,roughness:0.79,metalness:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+// The repeated scan contains five slabs across, with the first joint at 0.098.
+// Vary the tone per cut stone, not per pixel. Fade the narrow bevel before
+// it becomes subpixel in distant views. The shared granite sampler is unchanged.
+mDeck.onBeforeCompile=sh=>{
+  if(mDeck.map===PAVE)return; // Fallback staggered blocks have different seams.
+  sh.fragmentShader=sh.fragmentShader.replace("#include <map_fragment>",`#include <map_fragment>
+    vec2 stone = vMapUv*5.0-vec2(0.488,0.0);
+    vec2 q=fract(floor(stone)*vec2(0.1031,0.11369));
+    q+=dot(q,q.yx+19.19);
+    float grade=fract(q.x*q.y)-0.5;
+    float nearStone=1.0-smoothstep(22.0,76.0,vViewPosition.z);
+    diffuseColor.rgb*=1.0+vec3(.136,.104,.069)*grade*nearStone;
+    vec2 delta=fract(stone+0.5)-0.5;
+    float joint=(abs(delta.x)<abs(delta.y))?delta.x:delta.y;
+    float closeUp=1.0-smoothstep(3.0,13.0,vViewPosition.z);
+    float groove=1.0-smoothstep(.002,.014,abs(joint));
+    float lip=1.0-smoothstep(.0,.009,abs(joint-.013));
+    diffuseColor.rgb*=1.0+closeUp*(.095*lip-.25*groove);`);
+};
 // Road markings and plaza inlays are ground sheets; overlapping paint keeps its triangle order.
 const mDecal=new T.MeshStandardMaterial({map:ATL,side:T.DoubleSide,forceSinglePass:true,transparent:true,depthWrite:false,roughness:0.8,metalness:0,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
 const gateUplightU={uNight:{value:0}};
-const mSteel=new T.MeshStandardMaterial({map:RIVET,vertexColors:true,roughness:0.46,metalness:0.32,emissive:0x101215});
+const mSteel=new T.MeshStandardMaterial({map:RIVET,vertexColors:true,roughness:0.39,metalness:0.39,emissive:0x0d1016});
 mSteel.onBeforeCompile=sh=>{sh.uniforms.uNight=gateUplightU.uNight;
   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying float vGateH;\nvarying vec3 vGateN;")
     .replace("#include <begin_vertex>","#include <begin_vertex>\nvGateH=position.y-"+Y0.toFixed(2)+";\nvGateN=normal;");
   sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uNight;\nvarying float vGateH;\nvarying vec3 vGateN;")
+    .replace("#include <map_fragment>",`#include <map_fragment>
+      // Reinforce the seams in the original brushed steel scan. The warm stone
+      // bounce gives way to a cooler sky reflection above the plinth.
+      float plate=diffuseColor.g;
+      diffuseColor.rgb*=clamp(1.0+(plate-.615)*.95,.58,1.06);
+      diffuseColor.rgb*=mix(vec3(.85,.80,.75),vec3(.965,.99,1.03),smoothstep(.0,5.5,vGateH));
+      diffuseColor.rgb*=.62+.38*smoothstep(.0,.65,vGateH);
+      diffuseColor.rgb*=.78+.22*smoothstep(-.8,-.03,vGateN.y);`)
     .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\nif(uNight>0.01){float h=max(0.0,vGateH);float legMask=smoothstep(0.68,1.5,h);float upWash=legMask*exp(-max(0.0,h-1.2)*0.15)*(0.28+0.72*clamp(-vGateN.y*0.65+0.45,0.0,1.0))*(0.55+0.45*abs(vGateN.z));float topRim=smoothstep(9.0,17.0,h)*0.08*(0.5+0.5*abs(vGateN.z));totalEmissiveRadiance+=diffuseColor.rgb*vec3(0.32,0.28,0.23)*(upWash*0.95+topRim)*uNight;}");};
 const mProp=new T.MeshStandardMaterial({vertexColors:true,roughness:0.72,metalness:0.08});
 const mGlass=new T.MeshStandardMaterial({color:0x34444f,side:T.DoubleSide,roughness:0.06,metalness:0.85});
@@ -191,7 +236,8 @@ const RIP=(()=>{const N=256,[c,g]=cv(N,N),im=g.createImageData(N,N),h=(x,y)=>Mat
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const dx=h(x+1,y)-h(x-1,y),dy=h(x,y+1)-h(x,y-1);const l=Math.hypot(dx,dy,1.6);const i=(y*N+x)*4;im.data[i]=128+127*(-dx/l);im.data[i+1]=128+127*(-dy/l);im.data[i+2]=128+127*(1.6/l);im.data[i+3]=255;}
   g.putImageData(im,0,0);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;return t;})();
 const mWater=new T.MeshStandardMaterial({side:T.DoubleSide,color:0x182023,roughness:0.32,metalness:0.12,envMapIntensity:.20,normalMap:RIP,normalScale:new T.Vector2(0.22,0.22),emissive:0x1c1710,emissiveIntensity:0});
-for(const m of [mDeck,mDecal,mSteel,mProp,mGlass,mWater])m.customProgramCacheKey=(k=>()=>k)("gplaza-"+m.type+(m.map?"m":"")+(m.vertexColors?"v":"")+(m===mSteel?"up":""));
+mDeck.customProgramCacheKey=()=>mDeck.map===PAVE?"gplaza-pave":"gplaza-stone";
+for(const m of [mDecal,mSteel,mProp,mGlass,mWater])m.customProgramCacheKey=(k=>()=>k)("gplaza-"+m.type+(m.map?"m":"")+(m.vertexColors?"v":"")+(m===mSteel?"up":""));
 
 /* ── 버퍼 도우미 ── */
 function Buf(){return {p:[],n:[],u:[],c:[]};}
@@ -324,6 +370,11 @@ API.dims={outer:OUTF*2,apex:HAO,innerApex:+(INF*K).toFixed(2),legWidth:LEGW,dept
   const deckGeo=bufGeo(b);
   const m=new T.Mesh(deckGeo,mDeck);m.receiveShadow=true;m.name="gplaza-deck";root.add(m);ST.deckTris=deckGeo.attributes.position.count/3;}
 
+const pb=Buf(),gb=Buf(),db=Buf();// 소품, 유리, 데칼
+const contact=(x,z,w,d,round=false)=>{
+  const rect=contactPads[round?1:0];
+  decal(db,x,z,EX,EZ,NX,NZ,w,d,(u,v)=>ruv(rect,u,v),(a,b)=>deckY(a,b)+.006,w>3?3:1);
+};
 /* ═════ 조형물(강판) ═════ */
 {const b=Buf();
   // 한쪽 발에서 마루까지 같은 방향으로 압연 결이 흐르도록 양쪽 다리의 UV를 접는다.
@@ -334,7 +385,7 @@ API.dims={outer:OUTF*2,apex:HAO,innerApex:+(INF*K).toFixed(2),legWidth:LEGW,dept
     const across=y*slope.x-reach*slope.y;
     return [along/2, (Math.abs(nz)>0.7?across:z)/2];
   };
-  const silver="#ffffff", recess="#90959a";
+  const silver="#ffffff", recess="#747b82", edge="#a3abb3";
   function frame(o,i,z0,z1,tint){
     const sh=new T.Shape();
     sh.moveTo(-o,-0.3);sh.lineTo(0,o*K);sh.lineTo(o,-0.3);sh.lineTo(i,-0.3);sh.lineTo(0,i*K);sh.lineTo(-i,-0.3);sh.closePath();
@@ -345,20 +396,47 @@ API.dims={outer:OUTF*2,apex:HAO,innerApex:+(INF*K).toFixed(2),legWidth:LEGW,dept
   frame(OUTF,INF,-DEP/2,-DEP/2+BEAM,silver);
   frame(OUTF,INF,DEP/2-BEAM,DEP/2,silver);
   frame(OUTF-0.45,INF+0.45,-DEP/2+BEAM,DEP/2-BEAM,recess);
-  function part(x,y,z,w,h,d,tint=silver){
+  function part(x,y,z,w,h,d,tint=silver,rz=0){
     const g=sized(G_BOX,w,h,d);
-    addGeo(b,g,new T.Matrix4().multiplyMatrices(gateM,mat(x,y,z)),tint,boxUV(0.5));
+    addGeo(b,g,new T.Matrix4().multiplyMatrices(gateM,mat(x,y,z,0,0,rz)),tint,boxUV(0.5));
     g.dispose();
+  }
+  // Rolled edge channels follow each sloping beam. Start the trim above the
+  // base plate and stop at the mitre, leaving the central recessed web clear.
+  for(const side of [-1,1])for(const reach of [OUTF,INF]){
+    const end=reach*K,lo=.21,hi=end-.09;
+    // Each leg begins 30 cm below the plinth, so the two slopes differ.
+    const inclination=Math.atan2(end+.3,reach);
+    const width=reach===OUTF ? .070 : .054;
+    const inset=(reach===OUTF?-1:1)*(width*.5+.003)/Math.sin(inclination);
+    const x=side*(reach*(end-(hi+lo)*.5)/(end+.3)+inset);
+    const length=(hi-lo)/Math.sin(inclination);
+    for(const face of [-1,1]){
+      part(x,(hi+lo)*.5,face*(DEP/2-.009),length,width,.065,edge,-side*inclination);
+    }
   }
   // 정문 사진의 두 판금 기둥. 위에서 보면 ㄱ 머리와 ㄷ 가로대 가운데가 뚫려 있다.
   const TX=-FOOT,TZ=DEP/2+1.05,TH=17,TW=2.6,TDp=1.6,TT=0.5;
   const tx0=TX-TW/2,tx1=TX+TW/2;
-  for(const x of [tx0+TT/2,tx1-TT/2])part(x,TH/2-0.3,TZ,TT,TH+0.6,TDp);
+  for(const x of [tx0+TT/2,tx1-TT/2]){
+    part(x,TH/2-.3,TZ,TT,TH+.6,TDp);
+    part(x,.07,TZ,TT+.18,.14,TDp+.18,edge);
+    part(x,.152,TZ,TT+.055,.025,TDp+.055,recess);
+    for(const edgeX of [-1,1])for(const face of [-1,1]){
+      part(x+edgeX*(TT/2-.02),TH/2,TZ+face*TDp/2,.043,TH,.033,edge);
+    }
+    const [ox,oz]=toW(x,TZ);
+    contact(ox,oz,1.42,3.18);
+  }
   function collar(x0,x1,y0,y1){
     const w=x1-x0,h=y1-y0,cx=(x0+x1)/2,cy=(y0+y1)/2;
     // 면이 만나는 기둥보다 조금 돌출된 접합부
     const d=TDp+0.10,side=0.20;
-    for(const sign of [-1,1])part(cx,cy,TZ+sign*(d-side)/2,w,h,side);
+    for(const sign of [-1,1]){
+      part(cx,cy,TZ+sign*(d-side)/2,w,h,side);
+      part(cx,y0+.024,TZ+sign*d/2,w,.048,.026,recess);
+      part(cx,y1-.022,TZ+sign*d/2,w,.044,.026,edge);
+    }
     for(const x of [x0+side/2,x1-side/2])part(x,cy,TZ,side,h,d-2*side);
   }
   collar(tx0,tx1+2.7,TH-1.8,TH);
@@ -367,7 +445,10 @@ API.dims={outer:OUTF*2,apex:HAO,innerApex:+(INF*K).toFixed(2),legWidth:LEGW,dept
   // 수평으로 설치한 강판 받침 아래에 기초가 지면까지 내려가도록 한다.
   for(const sign of [-1,1]){
     const x=sign*FOOT,w=HW+1.4,d=DEP+1.4;
-    part(x,0.09,0,w-0.14,0.18,d-0.14);
+    const [px,pz]=toW(x,0);
+    contact(px,pz,w*1.81,d*1.81);
+    part(x,0.09,0,w-0.14,0.18,d-0.14,edge);
+    part(x,.03,0,w-.085,.057,d-.085,recess);
     const bolt=sized(G_CYL6,0.10,0.065,0.10);
     for(const i of [-1,1])for(const j of [-1,1]){
       const mount=mat(x+i*(w/2-0.25),0.21,j*(d/2-0.25));
@@ -378,17 +459,26 @@ API.dims={outer:OUTF*2,apex:HAO,innerApex:+(INF*K).toFixed(2),legWidth:LEGW,dept
   const bol=sized(G_BOX,0.34,0.62,0.34);
   for(const s of [-1,1])for(const [dx,dz] of [[-2.8,-2.4],[-2.9,0.2],[-2.6,2.5],[-0.6,3.0],[1.4,3.0],[2.9,1.4],[2.9,-1.2],[2.2,-2.9],[0.0,-3.0],[-1.6,-3.0]]){
     const lx=s*FOOT+dx,lz=dz;if(s<0&&lz>1.4&&Math.abs(lx-TX)<TW/2+0.4)continue;// 탑 자리
-    const [wx,wz]=toW(lx,lz);addGeo(b,bol,new T.Matrix4().compose(VV.set(wx,deckY(wx,wz)+0.31,wz),QT.setFromAxisAngle(new T.Vector3(0,1,0),DIR),SV.set(1,1,1)),silver,boxUV(0.5));}
+    const [wx,wz]=toW(lx,lz);
+    contact(wx,wz,1.3,1.3,true);
+    part(lx,deckY(wx,wz)-Y0+.044,lz,.36,.085,.36,recess);
+    addGeo(b,bol,new T.Matrix4().compose(VV.set(wx,deckY(wx,wz)+0.31,wz),QT.setFromAxisAngle(new T.Vector3(0,1,0),DIR),SV.set(1,1,1)),silver,boxUV(0.5));}
   bol.dispose();
   const m=new T.Mesh(bufGeo(b),mSteel);m.castShadow=true;m.receiveShadow=true;m.name="gplaza-gate";root.add(m);API.gate=m;}
 
 /* ═════ 소품(정점색): 가로등, 볼라드, 석벽, 잔디 띠, 어린 나무, 천창 틀, 건너편 볼라드와 콘, 쉼터 ═════ */
-const pb=Buf(),gb=Buf(),db=Buf();// 소품, 유리, 데칼
 const DG="#3b3f43",DG2="#2c2f32",LAMPLIGHT="#f3efe0";
 function tLamp(x,z,ang){const y=deckY(x,z);cyl(pb,DG,x,y+3.2,z,0.085,6.4,G_CYL6);const bx=Math.cos(ang),bz=-Math.sin(ang);
   box(pb,DG,x,y+6.42,z,1.9,0.14,0.16,ang);for(const s of [-1,1]){box(pb,DG2,x+bx*s*0.85,y+6.33,z+bz*s*0.85,0.5,0.14,0.26,ang);box(pb,LAMPLIGHT,x+bx*s*0.85,y+6.255,z+bz*s*0.85,0.42,0.02,0.2,ang);}
-  cyl(pb,DG2,x,y+0.15,z,0.16,0.3,G_CYL6);}
-function bollard(x,z,col="#4a4e52"){const y=deckY(x,z);cyl(pb,col,x,y+0.4,z,0.1,0.8);cyl(pb,"#d9dcdf",x,y+0.68,z,0.105,0.05);}
+  cyl(pb,DG2,x,y+0.15,z,0.16,0.3,G_CYL6);
+  contact(x,z,1.5,1.5,true);
+  box(pb,"#4a4d51",x,y+.032,z,.43,.065,.43,ang);
+  cyl(pb,"#767a7e",x,y+.31,z,.135,.04,G_CYL6);
+  box(pb,DG2,x+Math.sin(ang)*.08,y+.65,z+Math.cos(ang)*.08,.09,.39,.013,ang);
+}
+function bollard(x,z,col="#4a4e52"){const y=deckY(x,z);cyl(pb,col,x,y+0.4,z,0.1,0.8);cyl(pb,"#d9dcdf",x,y+0.68,z,0.105,0.05);
+  contact(x,z,.95,.95,true);
+  cyl(pb,DG2,x,y+.045,z,.133,.085,G_CYL6);}
 // 가장자리 선(광장 다각형) 따라 점 찍기
 function along(P,step,fn,inset=0){const pts=[];for(let i=0;i<P.length-1;i++){const a=P[i],c=P[i+1],L=Math.hypot(c[0]-a[0],c[1]-a[1]);const n=Math.max(1,Math.round(L/step));for(let k=0;k<n;k++){const t=k/n;pts.push([a[0]+(c[0]-a[0])*t,a[1]+(c[1]-a[1])*t,(c[0]-a[0])/L,(c[1]-a[1])/L]);}}return pts;}
 const inward=(x,z,tx,tz,d)=>{let nx=-tz,nz=tx;if(!pip(x+nx*0.6,z+nz*0.6,GP)){nx=-nx;nz=-nz;}return [x+nx*d,z+nz*d,nx,nz];};
@@ -454,11 +544,13 @@ const POND=[[-4.3,16.9],[4.3,16.9],[0,23.7]];
   cpart("#e4e1d9",0,1.84,0.45,0.98,0.08,0.19,-0.11);// 등받이 상단 마감
   cpart("#eae7e0",-0.44,0.86,0.04,0.12,0.32,0.76);cpart("#eae7e0",0.44,0.86,0.04,0.12,0.32,0.76);// 팔걸이
   cpart("#4a3c2a",0.78,0.28,-0.62,0.44,0.24,0.22,-0.45);cpart("#bfa065",0.78,0.38,-0.65,0.36,0.03,0.16,-0.45);// 안내 명판
+  contact(cx,cz,4.4,3.8);
   ST.chair=[+cx.toFixed(1),+cz.toFixed(1)];}
   // 매립등의 렌즈가 강판 받침과 뒤쪽 기둥 밖으로 드러나게 한다.
   const footClearance=(HW+1.4)/2+0.45;
   for(const [lx,lz] of [[-FOOT+footClearance,-1.3],[-FOOT+footClearance,1.3],[FOOT-footClearance,-1.3],[FOOT-footClearance,1.3],[-FOOT,3.75],[FOOT+footClearance,0]]){
     const [ux,uz]=toW(lx,lz),uy=deckY(ux,uz);
+    contact(ux,uz,1.55,1.55,true);
     cyl(pb,"#454a4f",ux,uy+0.02,uz,0.22,0.04,G_CYL);cyl(pb,"#f7ebd2",ux,uy+0.042,uz,0.15,0.012,G_CYL);}}
 /* 진입로: 가운데 선 찾기(OSM 390), 건너편 인도 소품, 노면 표시 */
 let road=null;{const D0=G.D;for(const r of (D0&&D0.r)||[]){if(!r.p||r.p.length<4)continue;if(r.p.some(p=>Math.hypot(p[0]+254.4,p[1]+494.5)<0.6)&&r.p.some(p=>Math.hypot(p[0]+251,p[1]+472.9)<0.6)){road=r;break;}}}

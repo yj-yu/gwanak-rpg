@@ -1931,7 +1931,29 @@ return {PB,bindAnkles,createMotion,restoreGrip};
   function close(){if(dialog.open)dialog.close("cancel");}
   function toggle(){if(dialog.open)close();else open();}
 
+  // The indoor renderer uses its own transform and mixer. The outfit and
+  // pooled meshes use the same ownership rules as the wardrobe preview.
+  async function roomActor(visitor){
+   if(!profile||!playerAttached)return null;
+   const p=visitor?seeded("host:"+visitor.key,visitor.role,{top:visitor.top}):profile;
+   if(visitor){
+    p.hat=p.bag=p.neck=p.hand=p.outer="none";p.varsity=false;p.pat="solid";
+    if(visitor.role==="prof")p.glass="round";
+   }
+   const inst=await make(p);
+   try{
+    paint(inst,p);fit(inst,1.72,p);inst.clip=null;inst.wrapper.visible=true;
+    const obj=new T.Group();obj.add(inst.wrapper);obj.visible=false;
+    return {obj,pose(x,z,yaw,moving,visible,dt,waving){
+     obj.visible=visible;if(!visible)return;
+     obj.position.set(x,0,z);obj.rotation.y=yaw;
+     play(inst,waving?"wave":moving?"walk":"idle",moving?1.22:1);tick(inst,dt);
+    },release(){obj.removeFromParent();release(inst);}};
+   }catch(error){release(inst);throw error;}
+  }
+
   window.CampusAvatar={
+   roomActor,
    get status(){return status;},get error(){return error;},get profile(){return structuredClone(profile);},
    get clip(){return player?.clip==null?null:clipNames[player.clip];},get model(){return player?.model||null;},get mixer(){return player?.mixer||null;},
    get skinCount(){return player?.skin||0;},get pending(){return pending;},get attached(){return playerAttached;},
