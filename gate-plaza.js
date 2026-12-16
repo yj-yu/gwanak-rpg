@@ -761,6 +761,8 @@ function lod(){
   const nk=G.MATS&&G.MATS.brick&&G.MATS.brick[1]?Math.min(1,G.MATS.brick[1].emissiveIntensity/0.75):0;
   gateUplightU.uNight.value=nk;mWater.emissiveIntensity=nk*0.45;}
 lod();setInterval(()=>{try{lod();}catch(e){}},400);
+// Match the paving once it is visible. Keep the bus stop and curb on the road surface.
+API.walkHeight=(x,z)=>inDeck(x,z)?deckY(x,z):null;
 ST.ms=Math.round(performance.now()-tb);API._atlas=ATL.image;API.ready=true;
 console.log("[GATE-PLAZA] ready",JSON.stringify(ST));
 try{dispatchEvent(new CustomEvent("gateplaza:ready",{detail:ST}));}catch(e){}

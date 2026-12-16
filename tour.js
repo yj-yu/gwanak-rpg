@@ -334,11 +334,17 @@ function streakNow(){const s=S.streak;return s.last===today()||s.last===yday()?s
 
 /* ───────── 비컨 (다가가면 찍히는 명소 표시) ───────── */
 const BEAC=[];let beamG=null,ringG=null;const RING_MATS={};
-function buildBeacons(){beamG=new THREE.CylinderGeometry(0.7,1.1,24,10,1,true);ringG=new THREE.TorusGeometry(3.2,0.28,6,28);
+function buildBeacons(){
+  // Fade to zero before the top edge so a beacon never draws a hard cap across the skyline.
+  beamG=new THREE.CylinderGeometry(.25,.78,24,10,3,true);
+  const pos=beamG.attributes.position,rgba=new THREE.BufferAttribute(new Float32Array(pos.count*4),4);
+  for(let i=0;i<pos.count;i++)rgba.setXYZW(i,1,1,1,Math.pow(Math.max(0,.5-pos.getY(i)/24),1.6));
+  beamG.setAttribute("color",rgba);
+  ringG=new THREE.TorusGeometry(3.2,.12,5,28);
   for(const L of LM){const q=POS[L.id];if(!q)continue;const cHex=CATC[L.cat]||"#f0b33a",col=new THREE.Color(cHex);
     const grp=new THREE.Group();grp.userData.tourHide=true;
-    const beam=new THREE.Mesh(beamG,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.28,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false}));beam.position.y=12;grp.add(beam);// 빛기둥은 낮고 흐리게, 가까울 때만(QA: 한 화면에 4~6개라 산만)
-    const rMat=RING_MATS[cHex]||(RING_MATS[cHex]=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.85}));
+    const beam=new THREE.Mesh(beamG,new THREE.MeshBasicMaterial({color:col,vertexColors:true,forceSinglePass:true,transparent:true,opacity:0.28,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false}));beam.position.y=12;grp.add(beam);// 빛기둥은 낮고 흐리게, 가까울 때만(QA: 한 화면에 4~6개라 산만)
+    const rMat=RING_MATS[cHex]||(RING_MATS[cHex]=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.68,depthWrite:false}));
     const ring=new THREE.Mesh(ringG,rMat);ring.rotation.x=Math.PI/2;ring.position.y=0.6;grp.add(ring);
     const gy=G.hAt(q.c[0],q.c[1]);
     grp.position.set(q.c[0],gy,q.c[1]);
@@ -354,7 +360,9 @@ function beaconStep(now){const nx=nextStop(),photo=!!window.FieldLink?.view||doc
     if(doCull||b.grp.visible||isNx){
       const got=!!S.stamps[b.L.id],d=distTo(b.L.id);
       const show=!photo&&!G.SM.on&&(isNx||(!got&&d<520)||isTodayLM(b.L.id)&&d<900);b.grp.visible=show;if(!show)continue;
-      const pulse=0.5+0.5*Math.sin(now/400+b.L.id.length);b.beam.visible=isNx||d<60;b.beam.material.opacity=(isNx?0.3:0.16)+pulse*0.06;b.beam.scale.set(isNx?1.6:1,1,isNx?1.6:1);
+      const pulse=0.5+0.5*Math.sin(now/400+b.L.id.length);const fade=Math.min(1,Math.max(0,(d-4)/24));
+      b.beam.visible=fade>0&&(isNx||d<60);b.beam.material.opacity=((isNx ? .23 : .13)+pulse*.05)*fade;
+      const width=isNx?1.4:1;b.beam.scale.set(width,1,width);
       b.ring.rotation.z=now/900;b.ring.scale.setScalar(1+pulse*0.15);
       const wantLab=d<(isNx?400:180)&&!(window.Landmarks&&Landmarks.labelNear&&Landmarks.labelNear(b.grp.position.x,b.grp.position.z,20));
       if(wantLab)ensureBeacLab(b).visible=true;else if(b.lab)b.lab.visible=false;

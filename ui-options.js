@@ -113,7 +113,7 @@ function convHTML(){return `<h3>${L("편의","Convenience")}</h3>
   ${seg("autoRun",L("자동 이동 속도","Auto-move speed"),[["walk",L("걷기","Walk")],["run",L("뛰기","Run")]])}
   ${rng("camSens",L("카메라 감도","Camera sensitivity"),30,200,10,"%")}
   <div class="uo-grid">${chk("camInvX",L("카메라 좌우 반전","Invert camera left and right"))}${chk("camInvY",L("카메라 상하 반전","Invert camera up and down"))}</div>
-  ${rng("camDist",L("카메라 거리","Camera distance"),20,160,5,"m")}
+  ${rng("camDist",L("카메라 거리","Camera distance"),8,220,1,"m")}
   ${seg("restMin",L("휴식 안내","Break reminders"),[["0",L("끄기","Off")],["30",L("30분","30 min")],["60",L("1시간","1 hour")],["90",L("1시간 반","90 min")],["120",L("2시간","2 hours")]])}
   <div class="uo-row"><button type="button" data-uoa="keys">⌨️ ${L("단축키 보기","Shortcuts")}</button><button type="button" data-uoa="scale">🔎 ${L("UI 크기, 글자 크기","UI and text size")}</button><button type="button" data-uoa="sound">🔊 ${L("음악, 효과음, 환경음","Music, effects, ambience")}</button></div>
   <div class="uo-row"><span>💾 ${L("저장 슬롯","Save slots")}</span><button type="button" data-uoa="save1">${L("슬롯 1에 저장","Save to slot 1")}</button><button type="button" data-uoa="save2">${L("슬롯 2에 저장","Save to slot 2")}</button><button type="button" data-uoa="save3">${L("슬롯 3에 저장","Save to slot 3")}</button><button type="button" data-uoa="saves">📂 ${L("저장, 불러오기","Save and load")}</button></div>`;}

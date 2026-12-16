@@ -57,6 +57,36 @@ const {chromium} = require("playwright");
       const rise=result.cafeSteps[i].y-result.cafeSteps[i-1].y;
       assert.ok(Math.abs(rise-.161)<.003,JSON.stringify({i,rise}));
     }
+    // Exercise the production material even when the player is still at the gate.
+    const surface=await page.evaluate(()=>{
+      const g=window.__g,r=g.renderer,water=g.scene.getObjectByName("lm-jaha-water");
+      const s=new THREE.Scene(),cam=new THREE.PerspectiveCamera(42,1,.1,100);
+      const copy=new THREE.Mesh(water.geometry,water.material),u=copy.material.uniforms;
+      copy.onBeforeRender=water.onBeforeRender;s.add(copy);s.fog=g.scene.fog;
+      cam.position.set(92,Jahayeon.waterY+6,146);cam.lookAt(103.8,Jahayeon.waterY,154.5);
+      const rt=new THREE.WebGLRenderTarget(64,64),old=r.getRenderTarget();
+      const keys=["uT","uRain","uFrozen","uSunI"],saved=keys.map(k=>u[k].value);
+      function sample(t,rain,ice){
+        u.uT.value=t;u.uRain.value=rain;u.uFrozen.value=ice;u.uSunI.value=1;
+        r.render(s,cam);
+        const pixels=new Uint8Array(64*64*4);r.readRenderTargetPixels(rt,0,0,64,64,pixels);
+        return pixels;
+      }
+      const diff=(a,b)=>a.reduce((n,v,i)=>n+(v!==b[i]?1:0),0);
+      try{
+        r.setRenderTarget(rt);
+        const clear=sample(0,0,0),moving=sample(1,0,0),wet=sample(0,1,0);
+        const frozen=sample(0,0,1),snow=sample(1,1,1);
+        return {moving:diff(clear,moving),rain:diff(clear,wet),ice:diff(clear,frozen),
+          still:diff(frozen,snow),probe:u.uProbeMix.value,tier:window.Render?.tier};
+      }finally{
+        keys.forEach((k,i)=>u[k].value=saved[i]);r.setRenderTarget(old);rt.dispose();
+      }
+    });
+    assert.ok(surface.moving>0&&surface.rain>0&&surface.ice>0,JSON.stringify(surface));
+    assert.equal(surface.still,0);
+    if(["low","ultralow"].includes(surface.tier))assert.equal(surface.probe,0);
+    console.log(JSON.stringify(surface));
     console.log(JSON.stringify(result));
   } finally {
     await browser.close();

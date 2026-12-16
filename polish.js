@@ -15,13 +15,13 @@ let G=null,T=null,V=null,WS=null;
 function fit(s,cam,me){if(!cam||!cam.isPerspectiveCamera)return;const u=s.userData;
   // 다른 코드가 크기를 바꿨으면 그걸 새 기준으로
   if(!u.pl0||(u.plA&&(Math.abs(s.scale.x-u.plA[0])>1e-6||Math.abs(s.scale.y-u.plA[1])>1e-6)))u.pl0=[s.scale.x,s.scale.y];
-  const b=u.pl0;s.getWorldPosition(V);const d=Math.max(0.5,V.distanceTo(cam.position));
+  const b=u.pl0;s.getWorldPosition(V).applyMatrix4(cam.matrixWorldInverse);const d=Math.max(0.5,-V.z);
   const vh=2*Math.tan(cam.fov*Math.PI/360)*d,vw=vh*cam.aspect;
   const ps=s.parent&&s.parent.isObject3D?s.parent.getWorldScale(WS).y:1;
   const h=b[1]*ps,w=b[0]*ps;let k=1;
-  const hm=(me?CAP.me:CAP.label)*vh,wm=(me?CAP.meW:CAP.wMax)*vw;
+  const hm=Math.min(me?CAP.me:CAP.label,(me?22:30)/innerHeight)*vh,wm=(me?CAP.meW:CAP.wMax)*vw;
   if(h>hm)k=hm/h;if(w*k>wm)k=wm/w;
-  const x=b[0]*k,y=b[1]*k;s.scale.set(x,y,1);u.plA=[x,y];s.updateMatrixWorld();
+  const x=b[0]*k,y=b[1]*k;s.scale.set(x,y,1);u.plA=[x,y];if(!s.matrixAutoUpdate)s.updateMatrix();s.updateMatrixWorld();
   if(me){const m=s.material;if(u.plO==null)u.plO=m.opacity;const cd=G.camDist||20;m.opacity=u.plO*Math.min(1,Math.max(0.15,(cd-3)/6));}}
 function attach(s,me){if(!s||!s.isSprite||s.userData.plOn)return s;s.userData.plOn=1;
   const prev=s.onBeforeRender;s.onBeforeRender=function(r,sc,cam,g,m,gr){try{fit(s,cam,me||(G&&s.parent===G.P.obj));}catch(e){}if(prev&&prev!==T.Object3D.prototype.onBeforeRender)prev.call(this,r,sc,cam,g,m,gr);};return s;}

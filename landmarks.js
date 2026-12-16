@@ -285,8 +285,6 @@ function tex(kind,season){const key=kind+"|"+season;if(TEXC[key])return TEXC[key
     g.fillStyle="#6f7a8a";for(let i=0;i<4;i++){g.save();g.translate(cx,cx);g.rotate(i*Math.PI/2);g.beginPath();g.moveTo(0,-92);g.lineTo(14,0);g.lineTo(-14,0);g.closePath();g.fill();g.restore();}
     g.fillStyle="#d8b45a";g.beginPath();g.arc(cx,cx,16,0,6.3);g.fill();
     if(season==="autumn")leaves(g,512,512,90);if(season==="winter")snowOver(g,512,512,0.7);}
-  else if(kind==="bank"){g.fillStyle="#5d6e38";g.fillRect(0,0,512,512);noiseDots(g,512,512,5000,["#52632f","#6c7f40","#76704c","#5f5a3e","#7d9148"],2,6);noiseDots(g,512,512,70,["#7d786e","#6c675e"],4,8);
-    if(season==="winter")snowOver(g,512,512,0.6);}
   const t=srgb(new T.CanvasTexture(c));t.wrapS=t.wrapT=T.RepeatWrapping;TEXC[key]=t;return t;}
 const OVL=[];// 계절마다 텍스처를 바꿀 깔개 재질들
 const OVM={};function ovMat(kind){if(OVM[kind])return OVM[kind];const m=new T.MeshLambertMaterial({map:tex(kind,"summer"),polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});m.userData.kind=kind;OVL.push(m);OVM[kind]=m;return m;}
@@ -323,12 +321,6 @@ const WATER=new T.ShaderMaterial({uniforms:T.UniformsUtils.merge([T.UniformsLib.
     col+=vec3(0.09,0.17,0.16)*cs*(1.-fr)*(1.-uFrozen)*uSunI;
     vec3 hv=normalize(v+uSun);float ndh=max(dot(n,hv),0.);col+=vec3(1.0,0.96,0.86)*(pow(ndh,320.)*1.9+pow(ndh,46.)*0.26)*uSunI;
     float crack=smoothstep(0.992,1.,abs(sin(p.x*0.9+sin(p.y*0.7)*1.5)))*0.08+h21(floor(p*3.))*0.04;vec3 ice=mix(vec3(0.78,0.86,0.92),vec3(0.95,0.97,0.99),fr)*(0.45+0.55*uSunI)-crack;
-    #ifdef JAHA_POND
-    // The sheltered pond reflects a dark tree line and sky; its bed does
-    // not project a bright caustic grid across the deep central water.
-    vec3 pondTint=vec3(.055,.092,.069)*(.35+.65*uSunI);
-    col=mix(pondTint,col,.14+.5*fr);
-    #endif
     #ifdef FALL_POOL
     float deep=smoothstep(.06,1.04,depth),grain=h21(floor(p*13.))*.065;
     vec3 gravel=mix(vec3(.31,.24,.11),vec3(.41,.31,.15),.5+.5*sin(p.x*.47+p.y*.84))+grain;
@@ -606,15 +598,145 @@ function stairPlan(L2,dh){let n;if(L2<12)n=Math.max(2,Math.round(L2/0.42));else 
   for(let i=0;i<5;i++){const a=i/5*6.283+0.7;tree(st,i%2?"cherry":"zel",cx+Math.cos(a)*(R+4.5),cz+Math.sin(a)*(R+4.5),0.9);}
   board(st,13,cx+R+2.5,cz-3,-Math.PI/2);st.cull=[{P:circlePoly(cx,cz,R+1,16),inset:0}];}
 
-/* ── 연못 공용: 수면 + 둑 깔개 + 낮은 쪽 돌 축대 ── */
+// The pond uses the existing campus reflection probe. No mirrored scene render.
+const JA_FOUNTAINS=[[103.8,154.5],[91.6,147.5]],JA_LAMPS=[[82,137],[113,166]];
+function pondSurface(P,level){
+  // Sample the same refined bed used by the ground and fishing at build time.
+  const surface=drape(P,{flatY:level,maxE:2.5,uv:(x,z)=>[level-gH(x,z),0]});
+  // One filtered noise tile breaks up repeated waves. Mips average distant ripples.
+  const texels=new Uint8Array(64*64*4);
+  let state=47;
+  for(let i=0;i<texels.length;i++){
+    state=(Math.imul(1664525,state)+1013904223)>>>0;
+    texels[i]=state>>>24;
+  }
+  const wind=new T.DataTexture(texels,64,64);
+  wind.wrapS=wind.wrapT=T.RepeatWrapping;wind.generateMipmaps=true;
+  wind.magFilter=T.LinearFilter;wind.minFilter=T.LinearMipmapLinearFilter;wind.needsUpdate=true;
+  const sky=G.skyDome?.material?.uniforms||{};
+  const u={...T.UniformsLib.fog,uT:WU.uT,uRain:WU.uRain,uFrozen:WU.uFrozen,uSun:WU.uSun,uSunI:WU.uSunI,
+    uTop:sky.top||WU.uSky,uHor:sky.hor||WU.uSky,uHaze:sky.uSunHaze||WU.uSky,uScat:sky.uScat||{value:0},
+    uJets:{value:new T.Vector4(...JA_FOUNTAINS[0],...JA_FOUNTAINS[1])},
+    uLamps:{value:JA_LAMPS.map(([x,z])=>new T.Vector4(x,gH(x,z)+3.95,z,onRd(x,z)?0:1))},
+    uWind:{value:wind},uProbe:{value:null},uProbeMix:{value:0},uLight:{value:new T.Color()},uNight:{value:0}};
+  const m=new T.ShaderMaterial({fog:true,uniforms:u,vertexShader:`
+    varying vec3 vW;
+    varying float vDepth;
+    #include <fog_pars_vertex>
+    void main(){
+      vDepth=uv.x;
+      vW=(modelMatrix*vec4(position,1.)).xyz;
+      vec4 mvPosition=viewMatrix*vec4(vW,1.);
+      gl_Position=projectionMatrix*mvPosition;
+      #include <fog_vertex>
+    }`,fragmentShader:`
+    uniform vec3 uSun,uLight,uTop,uHor,uHaze;
+    uniform float uT,uSunI,uFrozen,uRain,uProbeMix,uScat,uNight;
+    uniform vec4 uJets,uLamps[2];
+    uniform sampler2D uWind;
+    uniform samplerCube uProbe;
+    varying vec3 vW;
+    varying float vDepth;
+    #include <fog_pars_fragment>
+    float hash(vec2 p){
+      p=fract(p*vec2(123.34,456.21));
+      p+=dot(p,p+45.32);
+      return fract(p.x*p.y);
+    }
+    float glint(vec3 ray,vec4 lamp){
+      vec3 toLight=lamp.xyz-vW;
+      float k=clamp(dot(ray,normalize(toLight)),0.,1.);
+      return lamp.w*(.72*pow(k,1500.)+.075*pow(k,170.))/(1.+.0015*dot(toLight,toLight));
+    }
+    void main(){
+      vec2 p=vW.xz;
+      vec3 eye=cameraPosition-vW;
+      float distanceToEye=length(eye);
+      vec3 v=eye/max(distanceToEye,.001);
+      float deep=smoothstep(.24,1.8,vDepth);
+      float light=.13+.87*uSunI;
+      vec3 col;
+      if(uFrozen>.5){
+        float seam=smoothstep(.989,1.,abs(sin(p.x*.9+1.5*sin(p.y*.7))));
+        float frost=.36+.58*uSunI-.08*seam-.04*hash(floor(p*3.));
+        col=mix(vec3(.88,.92,.93),vec3(.65,.78,.87),deep)*frost;
+      }else{
+        // Light wind over long waves, smaller ripples fade before they alias.
+        float nearWater=1.-smoothstep(16.,68.,distanceToEye);
+        vec2 uvWind=mat2(.038,-.042,.016,.10)*p-vec2(.007,.023)*uT;
+        vec4 wind=texture2D(uWind,uvWind)-.5;
+        vec2 slope=vec2(sin(dot(p,vec2(1.6,1.1))-uT*1.3+wind.b),
+                        cos(dot(p,vec2(-.8,2.1))+uT*1.7+wind.a))*.014;
+        slope+=wind.rg*vec2(.065,.111)*nearWater;
+        vec2 a=p-uJets.xy,b=p-uJets.zw;
+        vec2 d=dot(a,a)<dot(b,b)?a:b;
+        float r=length(d),wake=0.,foam=0.;
+        if(nearWater>0.){
+          wake=cos(r*10.-uT*5.+slope.x*18.)*nearWater;
+          slope+=d/max(.6,r)*wake*.046*(1.-smoothstep(.8,5.5,r));
+          foam=(1.-smoothstep(.62,1.52,r+wind.b*.55))*(.22+.06*wake+.31*wind.a)*nearWater;
+          if(uRain>.01){
+            vec2 cell=p*1.5;
+            float h=hash(floor(cell)),phase=fract(uT*1.25+h);
+            vec2 f=fract(cell)-.5+vec2(h-.5,fract(h*17.)-.5)*.22;
+            float dist=length(f);
+            float ring=sin((dist-phase*.38)*54.)*(1.-smoothstep(.23,.38,dist))*(1.-phase);
+            slope+=f/max(.02,dist)*ring*uRain*nearWater*.13;
+          }
+        }
+        vec3 n=normalize(vec3(slope.x,1.,slope.y));
+        vec3 ray=reflect(-v,n);
+        float fr=.095+.72*pow(1.-clamp(dot(v,n),0.,1.),3.);
+        float sun=clamp(dot(ray,uSun),0.,1.);
+        vec3 horizon=mix(uHor,uHaze,uScat*pow(sun,5.));
+        vec3 reflected=mix(horizon,uTop,sqrt(max(0.,ray.y)));
+        if(uProbeMix>0.)reflected=mix(reflected,min(textureCube(uProbe,ray).rgb,vec3(1.6)),uProbeMix);
+        vec3 bed=mix(vec3(.145,.18,.10),vec3(.013,.079,.078),deep)*light;
+        float edge=smoothstep(.19,.42,vDepth);
+        col=mix(bed,reflected,fr)*(.58+.42*edge);
+        col+=uLight*(pow(sun,980.)*1.8+pow(sun,62.)*.12)*uSunI*(1.-.8*uRain);
+        if(uNight>.01)col+=vec3(1.,.61,.23)*uNight*(glint(ray,uLamps[0])+glint(ray,uLamps[1]));
+        col+=vec3(.8,.94,1.)*light*foam;
+      }
+      gl_FragColor=vec4(col,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      #include <fog_fragment>
+    }`});
+  const w=new T.Mesh(surface,m);
+  m.addEventListener("dispose",()=>wind.dispose());
+  w.name="lm-jaha-water";
+  w.onBeforeRender=()=>{
+    // The renderer can replace the cube on a tier change or context restore.
+    const render=window.Render,tier=render?.tier;
+    u.uProbe.value=(tier==="high"||tier==="mid")&&render.envMap?render.envCube:null;
+    u.uProbeMix.value=u.uProbe.value?(tier==="high" ? .86 : .58):0;
+    if(sunL)u.uLight.value.copy(sunL.color);
+    u.uNight.value=sky.sunDir?clamp((.04-sky.sunDir.value.y)*7,0,1):0;
+  };
+  return w;
+}
+
+/* ── 연못: 수면 + 둑 깔개 + 낮은 쪽 돌 축대 ── */
 const G_REED=new T.ConeGeometry(.5,1,5);const BERM1=[0.9,0.9,0.9],BERM2=[1,1,1];const BERMMAT=new T.MeshLambertMaterial({vertexColors:true,color:0x6f9446});
 function pond(st,P,level,o={}){
-  const material=WATER.clone();material.uniforms=WATER.uniforms;material.defines={JAHA_POND:1};
-  const w=new T.Mesh(drape(P,{flatY:level,maxE:6}),material);w.name="lm-jaha-water";st.g.add(w);
-  if(!o.noBank)overlay(st,P,"bank",{lift:0.04,maxE:2.5,uv:(x,z)=>[x/7,z/7]});
+  const w=pondSurface(P,level);st.g.add(w);
   const n=P.length,parts=[];let sgn=null;const berm={pos:[],nor:[],col:[]};
   const tri=(p1,p2,p3,c)=>{const ax=p2[0]-p1[0],ay=p2[1]-p1[1],az=p2[2]-p1[2],bx=p3[0]-p1[0],by=p3[1]-p1[1],bz=p3[2]-p1[2];let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;if(ny<0){[p2,p3]=[p3,p2];nx=-nx;ny=-ny;nz=-nz;}const l=Math.hypot(nx,ny,nz)||1;
     for(const q of [p1,p2,p3]){berm.pos.push(q[0],q[1],q[2]);berm.nor.push(nx/l,ny/l,nz/l);berm.col.push(c[0],c[1],c[2]);}};
+  // Reuse the signed depth to merge exposed slivers into the seasonal berm.
+  // The opaque water already covers every other triangle of the bank.
+  if(!o.noBank){
+    const {position,uv}=w.geometry.attributes;
+    const lip=i=>{
+      const x=position.getX(i),z=position.getZ(i);
+      return [x,level-uv.getX(i)+(RDQ(x,z) ? .005 : .04),z];
+    };
+    for(let i=0;i<uv.count;i+=3){
+      if(Math.min(uv.getX(i),uv.getX(i+1),uv.getX(i+2))>.04)continue;
+      tri(lip(i),lip(i+1),lip(i+2),BERM1);
+    }
+  }
   for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];if(o.skip&&o.skip(a,b))continue;const L2=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L2<0.3)continue;const k=Math.max(1,Math.ceil(L2/1.4)),ang=Math.atan2(b[0]-a[0],b[1]-a[1]);
     let nx=(b[1]-a[1])/L2,nz=-(b[0]-a[0])/L2;const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if(pip(mx+nx*0.4,mz+nz*0.4,P)){nx=-nx;nz=-nz;}// 바깥쪽
     const S=[];for(let j=0;j<=k;j++){const x=a[0]+(b[0]-a[0])*j/k,z=a[1]+(b[1]-a[1])*j/k,g=gH(x,z);const low=g<level+0.22;const wd=low?clamp((level+0.2-g)*1.9,0.8,4.5):0;S.push({x,z,g,low,wd});}
@@ -670,7 +792,7 @@ const JA=[[76.3,144.6],[88.3,158.0],[109.2,165.5],[117.0,153.0],[86.4,131.4]];
 {const st=L("jaha",40);const jc=centroid(JA);const level=window.Jahayeon?.waterY??((G.hAt?G.hAt(jc[0],jc[1]):gH(jc[0],jc[1]))-0.03);st.level=level;
   pond(st,JA,level,{reeds:true});
   // OSM 분수 두 곳: 분수 받침 + 물줄기 점
-  const F=[[103.8,154.5],[91.6,147.5]];const sp=[];for(const [x,z] of F){st.parts.push(cyl("#8d8a84",x,level+0.05,z,0.55,0.25,G_CYL16),cyl("#6f6c66",x,level+0.22,z,0.12,0.2));
+  const sp=[];for(const [x,z] of JA_FOUNTAINS){st.parts.push(cyl("#8d8a84",x,level+0.05,z,0.55,0.25,G_CYL16),cyl("#6f6c66",x,level+0.22,z,0.12,0.2));
     sp.push({x,y:level+0.3,z,n:160,spread:0.4,up:6.2,period:1.3,size:0.3},{x,y:level+0.25,z,n:80,spread:1.5,up:2.4,period:0.9,size:0.22});jet(st,x,level+0.3,z,1.9,0.09);}
   const pts=sprayPoints(sp);st.g.add(pts);st.spray=pts;
   // 연잎 (봄, 여름), 둘레 버드나무, 벚나무, 벤치, 안내판
@@ -689,7 +811,7 @@ const JA=[[76.3,144.6],[88.3,158.0],[109.2,165.5],[117.0,153.0],[86.4,131.4]];
     for(const z0 of [-2.85,2.85])dp.push(cyl(C.iron,1.12,0.34,z0,0.055,0.68,G_CYL6));
     st.parts.push(xf(merge(dp),cx,dy,cz,ang));}
   {const x=121.5,z=154.5;board(st,2,x,z,Math.atan2(117-x,153-z)+Math.PI);}
-  lamp(st,82,137);lamp(st,113,166);
+  for(const [x,z] of JA_LAMPS)lamp(st,x,z);
   st.cull=[{P:JA,inset:0}];
   // 오작교 터: 연못 서쪽 좁은 끝에 나무 기둥 + 작은 판
   {const s2=L("ojak",8);const x=74.2,z=141.2,y=Y(x,z),ang=Math.atan2(x-jc[0],z-jc[1]);
@@ -985,7 +1107,7 @@ function cullForeign(){let n=0;scene.traverse(o=>{if(!o.isInstancedMesh||o.userD
 cullForeign();setTimeout(cullForeign,8000);setTimeout(cullForeign,30000);
 
 /* ───────── 계절, 날씨, 밤 ───────── */
-let SEA=null,WXk=0,WXrain=false;addEventListener("gwanak:weather",e=>{const d=e.detail||{};WXrain=!!d.rain;});
+let SEA=null,WXk=0,WXrain=document.body.classList.contains("mind-rain");addEventListener("gwanak:weather",e=>{const d=e.detail||{};WXrain=!!d.rain;});
 const monthSeason=()=>{try{const m=new Date(2026,2,2+G.dayIdx()).getMonth()+1;return m>=3&&m<=5?"spring":m<=8?"summer":m<=11?"autumn":"winter";}catch(e){return "summer";}};
 const pickC=(v,j)=>Array.isArray(v)?v[Math.floor(j*v.length)%v.length]:v;
 const FLOWER_C={spring:"#ffd84d",summer:"#ff7a9c",autumn:"#f0a830",winter:"#f2f5f8"};

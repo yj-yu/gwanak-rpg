@@ -148,48 +148,28 @@ const BQ=window.BuildQueue={budget:BUDGET,off:OFF,mobile:MOBILE,
   get pending(){return pendingBuilds();},
   stats(){return {done:st.done,ms:Math.round(st.ms),max:st.max,pending:pendingBuilds(),log:st.log.slice(-40)};}};
 
-/* ───────── 휴대폰 WebGL 메모리 보호 (iOS Safari / Android Chrome 탭 강제 리로드 방지) ─────────
-   휴대폰에서 수십 개의 1024~2048 캔버스 텍스처가 원본 2D Canvas 비트맵과 WebGL GPU 텍스처 양쪽에 동시에 남으면
-   브라우저 프로세스 메모리 한도(약 1GB)를 넘어 탭이 저절로 새로고침된다.
-   1) 휴대폰에서 1024px 초과 캔버스가 들어오면(미니맵에 매 프레임 그리는 바닥 캔버스 제외) 절반 크기로 줄여 GPU에 올리고 원본 큰 캔버스는 즉시 비운다.
-   2) WebGL 텍스처 업로드가 끝난 정적 캔버스는 몇 초 뒤 2D 캔버스 백킹 메모리를 해제해 RAM을 절반으로 줄인다. */
+/* ───────── 휴대폰 WebGL 메모리 보호 ─────────
+   큰 텍스처는 긴 변 512px 사본만 보관한다. 원본은 미니맵, 글자 비율, 다른 재질에서도
+   쓸 수 있으므로 소유자가 놓으면 회수되게 둔다. WebGL 복구 때 재업로드할 사본도 지우지 않는다. */
 function guardMobileTextures(){
   const T=window.THREE;if(!T||!MOBILE||T.__mobGuarded||QS.get("mobtex")==="full")return;
   T.__mobGuarded=true;
   const OrigCT=T.CanvasTexture;
-  const ShrinkQ=[];
-  function drainShrink(){
-    const nowT=now();
-    for(let i=ShrinkQ.length-1;i>=0;i--){
-      const it=ShrinkQ[i];if(nowT-it.at<4500)continue;
-      ShrinkQ.splice(i,1);
-      const tex=it.tex,img=tex&&tex.image;
-      if(!img||!img.getContext||img.id==="mini"||img.__keep2d)continue;
-      // GPU에 이미 올라간 정적 텍스처만 2D 캔버스 버퍼를 비운다 (version > 0 이고 최근 수정 안 됨)
-      const g=window.__g,R=g&&g.renderer;
-      if(R&&R.properties){const p=R.properties.get(tex);if(p&&p.__webglTexture){img.width=1;img.height=1;}}
-    }
-  }
-  setInterval(drainShrink,2500);
   function MobileCanvasTexture(canvas,mapping,wrapS,wrapT,magFilter,minFilter,format,type,anisotropy){
     let src=canvas;
     try{
       if(src&&src.tagName==="CANVAS"&&src.width>0&&src.height>0){
         const maxD=Math.max(src.width,src.height);
-        const isGround=maxD>=1400&&Math.abs(src.width/src.height-0.78)<0.15&&!window.__g;
-        const cap=isGround?1024:512;
+        const cap=src.__keep2d?1024:512;
         if(maxD>cap){
           const k=cap/maxD,w=Math.max(1,Math.round(src.width*k)),h=Math.max(1,Math.round(src.height*k));
           const sm=document.createElement("canvas");sm.width=w;sm.height=h;
           const ctx=sm.getContext("2d");ctx.imageSmoothingEnabled=true;ctx.drawImage(src,0,0,w,h);
-          if(!isGround){src.width=1;src.height=1;}// 원본 큰 캔버스 2D 버퍼 즉시 해제 (바닥 캔버스는 미니맵이 쓰므로 유지)
           src=sm;
         }
       }
     }catch(_){}
-    const t=new OrigCT(src,mapping,wrapS,wrapT,magFilter,minFilter,format,type,anisotropy);
-    if(src&&src.width>=256)ShrinkQ.push({tex:t,at:now()});
-    return t;
+    return new OrigCT(src,mapping,wrapS,wrapT,magFilter,minFilter,format,type,anisotropy);
   }
   MobileCanvasTexture.prototype=OrigCT.prototype;
   Object.setPrototypeOf(MobileCanvasTexture,OrigCT);

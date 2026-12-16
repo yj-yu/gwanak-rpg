@@ -339,10 +339,10 @@ function build3D(){const sc=G.scene;
   // Keep the gradient's back-then-front blend order without changing a material's side on every draw.
   const beamBack=new THREE.MeshBasicMaterial({map:bt,color:0xffffff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.BackSide,fog:false,toneMapped:false});
   const beamFront=beamBack.clone();beamFront.side=THREE.FrontSide;beamFront.color=beamBack.color;
-  const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.9,0.9,70,14,1,true),beamBack);
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.32,.7,70,14,1,true),beamBack);
   beam.add(new THREE.Mesh(beam.geometry,beamFront));beam.position.y=35;
   const gem=new THREE.Mesh(new THREE.OctahedronGeometry(1.7,0),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.95,fog:false,toneMapped:false}));
-  const ring=new THREE.Mesh(new THREE.RingGeometry(2.6,3.4,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.8,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,fog:false,toneMapped:false}));ring.geometry.attributes.position.setUsage(THREE.DynamicDrawUsage);ring.frustumCulled=false;
+  const ring=new THREE.Mesh(new THREE.RingGeometry(2.9,3.2,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.8,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,fog:false,toneMapped:false}));ring.geometry.attributes.position.setUsage(THREE.DynamicDrawUsage);ring.frustumCulled=false;
   marker.add(beam,gem,ring);marker.userData={beam,gem,ring};sc.add(marker);window.Labels&&Labels.register("marker",marker);}
 window.addEventListener("gwanak:galleryview",()=>draw3D(performance.now(),true));
 let was3DHide=false;
@@ -352,11 +352,12 @@ function draw3D(now,force=false){if(!trail||(!force&&now-lastDraw<60))return;las
   // 바닥 화살표 (앞 110m만, 0.5m 구간 높이 캐시로 standingHeight 호출 95% 절감)
   let n=0;
   if(!hide&&S.trail&&path&&!P.inside&&!P.riding&&path.left>6){const col=trailColor.set(it.col);const SP=3.6,LEN=110,phase=(now/1000*4.5)%SP;const d0=path.along;
-    const rdReady=!!window.Roads?.ready;
+    const rdReady=(window.Roads?.ready?1:0)+(window.GatePlaza?.ready?2:0);
     if(!path.hCache||path.hReady!==rdReady){path.hCache=new Map();path.hReady=rdReady;}
-    const hc=path.hCache,floor=path.mode==="drive"?window.Roads.vehH:G.standingHeight,size=1.15;
+    const hc=path.hCache,floor=path.mode==="drive"?window.Roads.vehH:G.standingHeight;
     for(let k=0;n<TR_N;k++){const d=d0+2.5+k*SP+phase;if(d>d0+LEN||d>path.total-2)break;const [x,z,dx,dz]=pointAt(d);
       const f=Math.min(1,(d-d0-1.5)/4)*Math.min(1,(d0+LEN-d)/30)*Math.min(1,(path.total-d)/6);
+      const size=path.mode==="drive"?1.15:.68+.47*Math.min(1,(d-d0)/35);
       const length=Math.hypot(dx,dz)||1, fx=dx/length, fz=dz/length;
       const bk=Math.round(d*2);let hs=hc.get(bk);
       if(!hs){const y=floor(x,z);hs=[y,floor(x+fz,z-fx)-y,floor(x+fx,z+fz)-y];hc.set(bk,hs);}
@@ -369,11 +370,12 @@ function draw3D(now,force=false){if(!trail||(!force&&now-lastDraw<60))return;las
   const show=!hide&&S.marker&&!it.noArrive&&!(it.b&&P.inside===it.b);marker.visible=show;
   if(show){const u=marker.userData,col=tmpC.set(it.col);u.beam.material.color.copy(col);u.gem.material.color.copy(col);u.ring.material.color.copy(col);
     const d=Math.hypot(P.x-it.x,P.z-it.z);const near=d<25;
-    marker.position.set(it.x,it.gy,it.z);u.gem.position.y=(it.top-it.gy)+Math.sin(now/350)*0.6;u.gem.rotation.y=now/500;u.gem.scale.setScalar(clamp(d/60,1,4));
+    marker.position.set(it.x,it.gy,it.z);u.gem.position.y=(it.top-it.gy)+Math.sin(now/350)*0.6;u.gem.rotation.y=now/500;u.gem.scale.setScalar(clamp(d/60,.34,4));
+    u.beam.material.opacity=u.beam.children[0].material.opacity=clamp((d-25)/55,0,.78);
     u.beam.visible=!near&&!driving();u.gem.visible=!driving();u.beam.scale.set(clamp(d/120,1,5),1,clamp(d/120,1,5));const pul=(now/1100)%1;const baseR=it.b?Math.min(3.5,1+Math.max(it.b.bb[2]-it.b.bb[0],it.b.bb[3]-it.b.bb[1])/14):1;const radius=baseR*(1+pul*0.6);
-    u.ring.material.opacity=0.85*(1-pul);
+    u.ring.material.opacity=0.68*(1-pul);
     u.ring.scale.set(radius,1,radius);
-    const rKey=`${path?.mode},${it.gx.toFixed(1)},${it.gz.toFixed(1)},${baseR.toFixed(2)}`;
+    const rKey=`${!!window.GatePlaza?.ready},${path?.mode},${it.gx.toFixed(1)},${it.gz.toFixed(1)},${baseR.toFixed(2)}`;
     if(u.ringKey!==rKey){u.ringKey=rKey;
       const floor=path?.mode==="drive"?window.Roads.vehH:G.standingHeight;
       const y=floor(it.gx,it.gz);u.ringY=y;

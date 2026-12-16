@@ -77,6 +77,9 @@ async function check(browser, mobile) {
   const page = await browser.newPage({viewport:{width:mobile ? 390 : 1000, height:800}});
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  page.on('console', m => {
+    if (/THREE\.WebGLProgram: Shader Error|VALIDATE_STATUS false/.test(m.text())) errors.push(m.text());
+  });
   await page.setContent('<div id="loading" hidden></div><canvas id="c"></canvas>');
   await page.addScriptTag({path:path.join(__dirname, '../three.min.js')});
   await page.addScriptTag({path:path.join(__dirname, '../perf.js')});

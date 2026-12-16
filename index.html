@@ -180,7 +180,7 @@ body.touch #hint kbd,body.touch .keys{display:none}
   const T = window.THREE;
   if (!T) return;
   const mobile = window.__isMobile ?? (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || Math.min(screen.width, screen.height)<760);
-  const small = mobile || new URLSearchParams(location.search).get("gfx")==="low";
+  const small = mobile || /^(ultra)?low$/.test(new URLSearchParams(location.search).get("gfx"));
   const materials = new Map(), templates = new Map();
   // 48 px copies of the same WebP atlases retain the silhouettes if the image request fails.
   const reduced = {pine: "UklGRtQCAABXRUJQVlA4WAoAAAAQAAAALwAALwAAQUxQSOkBAAARV6CgbRsWF8XdiYiA25TpB3KtbW8U5/s14FpiBtulhlRnljJDm4M7cig3DnWGC9gw3IH3NiXNcekyov8TAAAcgA09hRCwTLxg6eTQDsAnFlZMx49FMlW7UfkA42SXIMNjvtj5aeLeKZI1NEcZy4TutV4lTee6TDCDDMmr5+rK12EI5lz10mTQ8mHWCSALqxD0TibmgDONrLj1sEHEYgyzkCY9FDYZEHPZ0+2HwnEch6DvJnndno+YUhY9P2zY+5sCgz7tDv7+NsjzrkgAKcjuzhYho+DsF+OxlxJTROXSHPdTmsXuZbx+K5IC/rLxx1kCKm7VmTidpgWt6FrvqRgBHc9b1aJxAoCMaIwXuWWNAPCXN98rsBoBvLb2x73eh8cA4Li7+62KAyBd9/1t9yX3QABqn993v8QBQJ5un7eLV9/kAcyHo9ZpVGdKPtFfDAevl5ENSJvE+/VesqHKXpY93j63BEDWT+driwCe73X/pK3yOpcAwJ9Hs3WNAMje+jWRTQzqUPnAflrHoeRXQ1skBykNyvlutaBAZJINGQbpgHY6qgEqjnQQcMqZQSCI684pw3RAumnpKs3IDDPLVF5lLV0CU2o3TJ1ffGkrGcKUeI4MmTCqGgBTBJVhqEJ1RVA3IlT/n3//NwQAVlA4IMQAAAAQBQCdASowADAAPu1oqk2ppiQiLjv7MTAdiWdq5lp/rb5mNUBCG8O14z6fq9M0Fmm2AP7ugRVHh+A7B6dyPjkVVKoIvPgUzVvzPmUKfgeWmBz7+D4JT0GODJTH/cAiNBfT6GTlzDrtNVq0G2iB9lLmK2ltc4K+rmUBF3fCpXoLm5v7y+b0Vtszwnu7j6FDrX1c9I9W2/9Hcp5Xff0Hvw7EtaWmiwG0nK2YWiz8hsc2hz23VvJoCpSAvYMdLT+yKpWhm6QA", broad: "UklGRtQCAABXRUJQVlA4WAoAAAAQAAAALwAAKgAAQUxQSLEBAAARV6CgbRs2VRLt/omIgL1rts0IubZtq25zBOnvC9VitWHozHbJT/oBTGkStOB3n8rQu/t8QIbO/k2PmKGN6P8EyJVLBVeRa7+La2sb/bP21VxUXj0DF8Emh3nJXaHkM9BSBCxQX2n9x+XcH1IBKBGQ9A9br0TErfXjvySpAMcnWJD6VkRKftgykhoQFBmpYUeciKtVTkimgNclqUTvqNvLyV6vdhiMY5jRyDHpvX8jIse6HIcl1Xg59aBu50XcqWmyCAZbkkqkRqItq8mF0aixjS8CaDQa+CO3530CkCn6Fz74gL9qinZeSptD80ZCLV1OMjBNEJri5kP2vBHUMDhXow6RtvJS6m59WrUuAmAaSCqoo3ZOcpWjv3Fi6CV+kJEYJwhcFKWUDUIPPsVm+w+gUPY/zeO87B9lxhRIN8d/DSSDtis5EZH32QW+VU675keGXjdk/C6X9zEcdTc30yxowJdX087FTk5Edv2oNt8+34p/Tjrd4afe+5cvcyIi7mO015BcNPv3vRodf43kqk5EZIVFEYnk+g45ueFw55Z3L39jhRty4cWVhlf1o+FV+ewGAFZQOCD8AAAAMAcAnQEqMAArAD7taK1OqaYkoiq6rAEwHYlAGWP+CHWQcBkBhX8hhKol9NT8HF1+1g059xyH3pOycLCP53343CP8APpz8y0WEoX1vyOg+veOfZ7NaccUGr4ImnsCbll+GL/7NsUigPN6TY9InDh35F4lQmj0LJIQRrId/W6Q5jIClt9gSbG9Jujl4KVE4PFb6HCYXL33PUSa3eB6khfuIc5mzZU6tr+bTtecF4YqFz4wZ5KVMxlVTZ2o8FBOPw5PM0+qb+XvzRfPpkjqZNeZHKkDqHeSBdUi+tkMXEFqX0vpaxR0XIa7Iiw6WHWPwt/cLu992aJNGufAAAAA"};
@@ -199,23 +199,48 @@ body.touch #hint kbd,body.touch .keys{display:none}
     if (materials.has(species)) return materials.get(species);
     const mat = new T.MeshLambertMaterial({map: atlas(species), alphaTest: .24, vertexColors: true, side: T.DoubleSide});
     mat.name = "woodland-" + species;
-    // Both faces represent the same sunlit leaves. Three flips normals on
-    // the back of a two-sided sheet, which otherwise blacks out half a tree.
-    // Add subtle sunlit leaf translucency (subsurface bounce) for lush, vibrant canopies.
+    // The two sides of a spray share an outward normal. Let sunlight pass
+    // through backlit leaves using the same shadowed light as the front face.
     mat.onBeforeCompile = shader => {
+      // Only bough centres carry half alpha. Fade them below the canopy
+      // so a grazing view never exposes the edges of a horizontal sheet.
+      shader.vertexShader = shader.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
+#ifdef USE_COLOR_ALPHA
+  if (color.a == .5) {
+    float above = -dot(mvPosition.xyz, viewMatrix[1].xyz);
+    vColor.a = smoothstep(.03, .48, above / max(length(mvPosition.xyz), .01));
+  }
+#endif`);
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal *= faceDirection;")
+        .replace("#include <lights_lambert_pars_fragment>", `#include <lights_lambert_pars_fragment>
+#if defined(USE_COLOR_ALPHA) && defined(USE_MAP)
+#undef RE_Direct
+void gwLeafLight(IncidentLight light, vec3 point, vec3 n, vec3 eye, vec3 coat,
+                 LambertMaterial surface, inout ReflectedLight total) {
+  float facing = dot(n, light.direction);
+  float sun = saturate(-dot(eye, light.direction));
+  float rim = saturate(.22-facing) * sun * sun * smoothstep(.29, .60, vMapUv.y);
+  vec3 scatter = vec3(.48, .40, .20) * rim;
+  total.directDiffuse += (saturate(facing) + scatter) * light.color * BRDF_Lambert(surface.diffuseColor);
+}
+#define RE_Direct gwLeafLight
+#endif`)
         .replace("#include <map_fragment>", `#include <map_fragment>
-#ifdef USE_COLOR_ALPHA
-  // Keep the photograph's branch detail when leaves turn red or blossom.
-  float warm = smoothstep(0.025, 0.30, vColor.r-vColor.g);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.22,.67,.11))*1.65), warm);
-  // Subtle sunlit crown vibrancy & warm top-leaf translucency
-  float crownLift = smoothstep(0.75, 1.12, vColor.g);
-  diffuseColor.rgb *= mix(vec3(0.92, 0.96, 1.0), vec3(1.10, 1.08, 0.96), crownLift);
+#if defined(USE_COLOR_ALPHA) && defined(USE_MAP)
+  // roads.js detects green leaf pixels on cherry trees marked with red > 1.5.
+  float warm = vColor.r > 1.5 ? 0.0 : smoothstep(.025, .30, vColor.r-vColor.g);
+  float luma = dot(diffuseColor.rgb, vec3(.22, .67, .11));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(luma * 1.65), warm);
+#endif`)
+        .replace("#include <alphatest_fragment>", `#include <alphatest_fragment>
+#if defined(USE_COLOR_ALPHA) && defined(USE_MAP)
+  // Leave the bark strip neutral, even on cherry and autumn trees.
+  float leafy = smoothstep(.245, .39, vMapUv.y);
+  diffuseColor.rgb = mix(.90 * sampledDiffuseColor.rgb, diffuseColor.rgb, leafy);
 #endif`);
     };
-    mat.customProgramCacheKey = () => "woodland-leaves-v2";
+    mat.customProgramCacheKey = () => "woodland-leaves-v3";
     materials.set(species, mat);
     return mat;
   }
@@ -224,90 +249,58 @@ body.touch #hint kbd,body.touch .keys{display:none}
     if (templates.has(key)) return templates.get(key);
     const pine = kind === "pine", stemTop = pine ? .14 : .22, center = pine ? .478 : .480;
     const pos = [], normals = [], uv = [], colors = [], indices = [];
-    function vertex(x,y,z,nx,ny,nz,u,v,alpha,ao=1) {
+    function vertex(x,y,z,nx,ny,nz,u,v,ao,alpha=1) {
       const nl = Math.hypot(nx,ny,nz) || 1;
-      pos.push(x,y,z); normals.push(nx/nl,ny/nl,nz/nl); uv.push(u,v); colors.push(ao,ao,ao,alpha);
+      pos.push(x,y,z); normals.push(nx/nl,ny/nl,nz/nl); uv.push(u,v);
+      // The pine photo is roughly two stops darker than the zelkova.
+      // Bring its needles into the same light, retaining their cooler tint.
+      if (pine && v > .25) colors.push(2.05*ao,3.65*ao,2.8*ao,alpha);
+      else colors.push(.96*ao,1.02*ao,1.04*ao,alpha);
     }
-    function quad(a,b,c,d) { indices.push(a,b,c,b,d,c); }
-    // Tapered 7-sided bark trunk with natural root flare & base ambient occlusion
     if (!crownOnly) {
-      const segs = small ? 5 : 7;
-      const ringSpecs = [
-        { y: -.085, r: 1.42, v: .01, ao: .68 },
-        { y: stemTop * .35, r: .96, v: .10, ao: .84 },
-        { y: stemTop + .065, r: .72, v: .23, ao: .76 }
-      ];
-      const baseV = pos.length / 3;
-      for (let row = 0; row < ringSpecs.length; row++) {
-        const rs = ringSpecs[row];
-        const r = width * (pine ? .015 : .022) * rs.r;
-        for (let i = 0; i <= segs; i++) {
-          const a = i / segs * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
-          vertex(c * r, height * rs.y, s * r, c * .78, .62, s * .78, i / segs, rs.v, 1, rs.ao);
-        }
-      }
-      const stride = segs + 1;
-      for (let row = 1; row < ringSpecs.length; row++) {
-        for (let i = 1; i <= segs; i++) {
-          const j = baseV + row * stride + i;
-          quad(j - 1, j, j - stride - 1, j - stride);
-        }
+      const sides = small ? 4 : 5, radius = width * (pine ? .015 : .022);
+      for (let i=0; i<=sides; i++) {
+        const u=i/sides, c=Math.cos(u*2*Math.PI), s=Math.sin(u*2*Math.PI);
+        vertex(c*radius*1.28,-height*.085,s*radius*1.28,c,.28,s,u,.01,.75);
+        vertex(c*radius*.78,height*(stemTop+.065),s*radius*.78,c,.42,s,u,.23,.9);
+        const j=i*2;
+        if (i) indices.push(j-2,j-1,j,j-1,j+1,j);
       }
     }
-    // 1) Volumetric curved radial foliage vanes (5 for broad / 4 for pine on desktop)
-    const views = pine ? 2 : 1;
-    const planes = small ? (pine ? 3 : 4) : (pine ? 4 : 5);
-    const rows = crownOnly ? [.25,.36,.58,.82,1] : [stemTop-.055,stemTop+.035,.48,.76,1];
-    const crownMidY = crownOnly ? 0.08 : (stemTop + 1) * .54;
-    for (let plane = 0; plane < planes; plane++) {
-      const angle = plane * Math.PI / planes + (plane % 2 ? .06 : 0);
-      const dx = Math.cos(angle), dz = Math.sin(angle), start = pos.length / 3;
-      const wScale = plane % 2 === 0 ? 1.02 : .93;
-      for (let ri = 0; ri < rows.length; ri++) {
-        const v = rows[ri];
-        for (const u of [0, .5, 1]) {
-          const offset = (u - center) * width * wScale;
-          const midBell = Math.sin(Math.max(0, Math.min(1, (v - rows[0]) / (1 - rows[0]))) * Math.PI);
-          const bow = (u === .5 ? 1 : -.18) * width * .11 * midBell * (plane % 2 ? -1 : 1);
-          let y = crownOnly ? (v - .25) / .75 - .5 : v;
-          if (kind === "willow") y -= Math.abs(2 * u - 1) * Math.sin(v * Math.PI) * .23;
-          const vx = dx * offset - dz * bow, vy = height * y, vz = dz * offset + dx * bow;
-          // Smooth spherical outward + sky-biased normal & canopy AO
-          const nx = vx / (width * .5 || 1), ny = (y - crownMidY) * 1.4 + .65, nz = vz / (width * .5 || 1);
-          const edgeBoost = Math.abs(2 * u - 1) * .14;
-          const hAO = .66 + .44 * Math.max(0, Math.min(1, (v - rows[0]) / (1 - rows[0]))) + edgeBoost;
-          vertex(vx, vy, vz, nx, ny, nz, (plane % views + u) / views, .25 + v * .75, ri === 0 ? 0 : 1, Math.min(1.14, hAO));
-        }
+    // A bent six-triangle fan follows each photograph. Its centre is
+    // anchored to the trunk and the outer branches lean into nearby gaps.
+    const views=pine?2:1, planes=pine?3:4;
+    const base = crownOnly ? .25 : pine ? .05 : stemTop;
+    const localY=v=>crownOnly?(v-.25)/.75-.5:v;
+    const mid = pine ? .51 : .61;
+    const outline=[[0,base],[1,base],[1,mid],[1,1],[0,1],[0,mid]];
+    for (let i=0; i<planes; i++) {
+      const a=i*Math.PI/planes+(i%2 ? .07 : 0);
+      const dx=Math.cos(a),dz=Math.sin(a),start=pos.length/3;
+      const spread=width*(i%2 ? .95 : 1.03), lean=(i%2?1:-1)*width;
+      vertex(0,height*localY(mid),0,0,1,0,(i%views+center)/views,.25+.75*mid,.76);
+      for (const [u,v] of outline) {
+        const offset=(u-center)*spread, bow=lean*(v===mid ? .085 : 0);
+        const x=dx*offset-dz*bow, z=dz*offset+dx*bow;
+        const drop=kind==="willow" ? .23*Math.sin(v*Math.PI) : 0;
+        const t=(v-base)/(1-base), y=localY(v)-drop;
+        vertex(x,height*y,z,x/width,(t-.4)*.87+.23,z/width,
+          (i%views+u)/views,.25+v*.75,.76+.43*t);
       }
-      for (let row = 0; row < rows.length - 1; row++) for (let col = 0; col < 2; col++) {
-        const a = start + row * 3 + col; quad(a, a + 1, a + 3, a + 4);
-      }
+      for (let j=0; j<6; j++) indices.push(start,start+j+1,start+(j+1)%6+1);
     }
-    // 2) Layered tilted horizontal canopy bough discs so aerial/3rd-person angles never look like flat paper crosses
-    const boughs = small
-      ? (pine ? [{ y: .52, r: .42, dome: .09, tilt: .12, ao: .92 }] : [{ y: .64, r: .46, dome: .11, tilt: .10, ao: .98 }])
-      : (pine
-        ? [{ y: .36, r: .48, dome: .09, tilt: .10, ao: .80 }, { y: .60, r: .41, dome: .09, tilt: -.12, ao: .94 }, { y: .80, r: .28, dome: .07, tilt: .14, ao: 1.08 }]
-        : [{ y: .54, r: .47, dome: .10, tilt: .12, ao: .88 }, { y: .74, r: .41, dome: .11, tilt: -.14, ao: 1.06 }]);
-    const discSegs = 6;
-    for (let bi = 0; bi < boughs.length; bi++) {
-      const b = boughs[bi];
-      const by = crownOnly ? (b.y - .25) / .75 - .5 : b.y;
-      const centerIdx = pos.length / 3;
-      const uMid = (bi % views + .5) / views, vMid = .25 + b.y * .75;
-      vertex(0, height * (by + b.dome), 0, 0, 1, 0, uMid, Math.min(.97, vMid + .08), 1, Math.min(1.14, b.ao + .08));
-      for (let i = 0; i <= discSegs; i++) {
-        const a = i / discSegs * Math.PI * 2 + bi * .55;
-        const cx = Math.cos(a), cz = Math.sin(a);
-        const rr = width * b.r * (0.92 + 0.14 * Math.sin(i * 2.1 + bi));
-        const px = cx * rr, pz = cz * rr;
-        const py = height * (by + cx * b.tilt * .14);
-        const uEdge = (bi % views + (.5 + cx * .44)) / views;
-        const vEdge = Math.max(.29, Math.min(.96, vMid + cz * .24));
-        vertex(px, py, pz, cx * .55, .82, cz * .55, uEdge, vEdge, 1, b.ao);
-      }
-      for (let i = 1; i <= discSegs; i++) {
-        indices.push(centerIdx, centerIdx + i, centerIdx + i + 1);
+    // Tilted boughs keep the silhouette full overhead. Sample the whole
+    // outer leaf contour so a straight polygon edge never slices the crown.
+    const boughs = pine ? [[.55,.39]] : small ? [[.61,.40]] : [[.5,.39],[.7,.33]];
+    for (const [i,[y,r]] of boughs.entries()) {
+      const start=pos.length/3, ao=.68+.55*y;
+      vertex(0,height*(localY(y)+.12),0,0,1,0,.50/views,.70,ao+.1,.5);
+      for (let j=0; j<6; j++) {
+        const a=j*Math.PI/3+i*.58, x=Math.cos(a),z=Math.sin(a);
+        const radius=width*r*(1+.09*Math.sin(2*a+.7));
+        vertex(x*radius,height*(localY(y)+.085*x),z*radius,x,.75,z,
+          (.50+x*.49)/views,.70+z*.29,ao,0);
+        indices.push(start,start+(j+1)%6+1,start+j+1);
       }
     }
     const g=new T.BufferGeometry();
@@ -329,7 +322,7 @@ body.touch #hint kbd,body.touch .keys{display:none}
       [.06, .0, -.40, .60, .52, .56],
       [-.18, .34, -.06, .52, .44, .52]
     ];
-    const base = new T.SphereGeometry(1, 10, 7);
+    const base = new T.SphereGeometry(1, small ? 6 : 8, small ? 4 : 5);
     const bp = base.attributes.position, bn = base.attributes.normal, bi = base.index;
     const pos = [], nor = [], col = [], idx = [];
     for (let li = 0; li < lobes.length; li++) {
@@ -447,6 +440,8 @@ const LP=(v,s)=>{try{window.LoadingLines&&LoadingLines.progress&&LoadingLines.pr
   try{
     const PM=window.Prof||{mark(){},span(n,f){return f();}};PM.mark("boot");const jf=u=>fetch(u).then(r=>r.json());
     const canopyPhoto=new Image();canopyPhoto.src="terrain/campus-sentinel.jpg";
+    // Parse the preloaded timetable and fetch photo metadata while terrain decodes.
+    const extras=Promise.all([jf("photos/photos.json").catch(()=>[]),jf("courses.json").catch(()=>null)]);
     const [campus,landCover,canopyImage,,hiking]=await Promise.all([
       jf("campus.json"),
       loadLandCover().catch(error=>{console.warn("WorldCover",error);return null;}),
@@ -473,7 +468,7 @@ const LP=(v,s)=>{try{window.LoadingLines&&LoadingLines.progress&&LoadingLines.pr
     D=campus;MountainTerrain.applyCampus(D);window.SportsPads?.prepareStadium?.(D);window.SportsPads?.prepareCourts?.(D);window.SportsPads?.preparePracticeGround?.(D);window.EngTowers?.prepareGround(D);D.hiking=hiking;D.landCover=landCover;D.canopyImage=canopyImage;LP(40,"사진첩 펴는 중");
     PM.mark("campus.json");
     if(document.readyState==="loading")await new Promise(done=>document.addEventListener("DOMContentLoaded",done,{once:true}));
-    [PHOTOS,CRS]=await Promise.all([jf("photos/photos.json").catch(()=>[]),jf("courses.json").catch(()=>null)]);
+    [PHOTOS,CRS]=await extras;
     LP(55,"시간표 짜는 중");PM.mark("courses.json");
     LP(72,"건물 세우는 중");await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
     PM.span("start()",start);
@@ -501,6 +496,7 @@ function hAt(x,z){if(window.Yeongeon?.active&&window.Yeongeon.contains(x,z))retu
 function walkable(x,z){return onCampus(x,z)||MountainTerrain.contains(x,z)||(window.Yeongeon?.active&&window.Yeongeon.contains(x,z));}
 function standingHeight(x,z){
   if(window.Yeongeon?.active&&window.Yeongeon.contains(x,z))return window.Yeongeon.heightAt(x,z);
+  const plaza=window.GatePlaza?.walkHeight?.(x,z);if(plaza!=null)return plaza;
   if(window.Roads?.surfaceH)return Roads.surfaceH(x,z);
   const garageFloor=window.Parking917?.surface(x,z)??window.ResearchParking?.insideFloor(x,z);if(garageFloor!=null)return garageFloor;
   const water=falls?.walkHeight?.(x,z)??pond?.walkHeight?.(x,z);if(water!=null)return water;
@@ -682,6 +678,7 @@ skyDome.renderOrder=-10;skyDome.frustumCulled=false;scene.add(skyDome);
 const sun=new THREE.DirectionalLight(0xfff2dd,1.4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-140,right:140,top:140,bottom:-140,near:10,far:800});sun.shadow.bias=-0.0008;scene.add(sun);scene.add(sun.target);
 
+tex.__keep2d=true; // Shared with drawMini, already capped to 1024px on phones.
 const groundTex=new THREE.CanvasTexture(tex);groundTex.userData.keep=1;groundTex.anisotropy=MOBILE?4:8;groundTex.colorSpace=THREE.SRGBColorSpace;
 const gg=new THREE.PlaneGeometry(X1-X0,Z1-Z0,GN-1,GN-1);gg.rotateX(-Math.PI/2);
 {const pos=gg.attributes.position;for(let i=0;i<pos.count;i++){pos.setY(i,HV[i]-BASE);}pos.needsUpdate=true;gg.computeVertexNormals();}
@@ -838,7 +835,7 @@ function makeLabel(text,sub){const c=document.createElement("canvas"),g=c.getCon
   c.width=w;c.height=sub?78:48;g.fillStyle="rgba(27,39,51,.82)";const r=10;g.beginPath();g.roundRect?g.roundRect(0,0,c.width,c.height,r):g.rect(0,0,c.width,c.height);g.fill();
   g.font="600 30px 'IBM Plex Sans KR',sans-serif";g.fillStyle="#f3ecd9";g.textBaseline="middle";g.fillText(text,14,24);
   if(sub){g.font="22px 'IBM Plex Sans KR',sans-serif";g.fillStyle="#f0b33a";g.fillText(sub,14,58);}
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:true,depthWrite:false,transparent:true}));s.scale.set(c.width/c.height*4.2,4.2,1);s.renderOrder=10;s.userData.informationLabel=true;if(window.FieldLink?.view)updatePhotoLabel(s);return s;}
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:true,depthWrite:false,transparent:true}));s.scale.set(c.width/c.height*4.2,4.2,1);s.renderOrder=10;s.userData.informationLabel=true;window.Polish?.attach(s,false);if(window.FieldLink?.view)updatePhotoLabel(s);return s;}
 for(const b of NAMED){const s=makeLabel(b.label);s.position.set(b.c[0],b.top+5,b.c[1]);s.visible=false;s.matrixAutoUpdate=false;s.updateMatrix();s._ly=s.position.y;scene.add(s);b.labelS=s;}
 
 /* ───────── 보행 그래프 (OSM 길) ───────── */
@@ -1189,10 +1186,32 @@ addEventListener("keydown",e=>{if(e.isComposing||e.target?.isContentEditable||/^
 addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;if(e.key==="Shift")keys.shift=false;});
 const clearWalkKeys=()=>{for(const k in keys)keys[k]=false;};
 addEventListener("blur",clearWalkKeys);document.addEventListener("visibilitychange",()=>{if(document.hidden)clearWalkKeys();});
-let camYaw=Math.PI*0.85,camPitch=0.7,camDist=MOBILE?80:65,camVelY=0,camVelP=0,fpv=false,savedDist=65,savedPitch=0.7;
+// 정문 광장에서 출발할 때 정문을 화면 가운데에 둔다.
+let camYaw=Math.atan2(11.2,46.6),camPitch=.16,camDist=MOBILE?12:10,camVelY=0,camVelP=0,fpv=false,savedDist=camDist,savedPitch=camPitch;
+// Keep close third-person views outside walls. Use the existing footprint
+// grid instead of raycasting every decoration or changing the selected zoom.
+let followDistance=camDist;
+function followCamera(target,dx,dz,dy,dt,free){
+  let limit=camDist;
+  if(!free&&camDist<=28){
+    for(let step=1;step<=Math.ceil(camDist);step++){
+      const d=Math.min(step,camDist),x=target.x+dx*d,z=target.z+dz*d;
+      const wall=buildingAt(x,z);
+      if(wall&&target.y+dy*d<wall.top+.35){
+        limit=Math.max(1.15,d-1.55);
+        break;
+      }
+    }
+  }
+  if(free||camDist>28||limit<=followDistance)followDistance=limit;
+  else followDistance+=(limit-followDistance)*(-Math.expm1(-9*dt));
+  const cx=target.x+dx*followDistance,cz=target.z+dz*followDistance;
+  const cy=Math.max(target.y+dy*followDistance,hAt(cx,cz)+2);
+  camera.position.set(cx,cy,cz);camera.lookAt(target);
+}
 function setFpv(on){const nv=on===undefined?!fpv:!!on;if(nv===fpv||SM.on)return fpv;
-  if(nv){savedDist=Math.max(12,camDist||65);savedPitch=clamp(camPitch||0.7,0.18,1.35);fpv=true;camPitch=0.05;camYaw=Math.PI+P.yaw;}
-  else{fpv=false;camDist=savedDist||65;camPitch=savedPitch||0.7;if(camera.fov!==55){camera.fov=55;camera.updateProjectionMatrix();}}
+  if(nv){savedDist=camDist;savedPitch=camPitch;fpv=true;camPitch=0.05;camYaw=Math.PI+P.yaw;}
+  else{fpv=false;camDist=savedDist;camPitch=savedPitch;if(camera.fov!==55){camera.fov=55;camera.updateProjectionMatrix();}}
   camVelY=0;camVelP=0;try{window.Move&&Move.onFpv&&Move.onFpv(fpv);}catch(_){}return fpv;}
 let drag=null;const ptrs=new Map();let pinch=null;
 // 한 손가락: 끌면 시점 회전(손을 떼면 부드러운 관성 감속), 탭하면 이동, 대화, 타격. 두 손가락: 벌리고 오므려 확대, 축소, 같이 끌면 회전
@@ -1605,26 +1624,54 @@ function flushHud(){
   if(showH){if(_hudPrev.hint!==hint){_hudPrev.hint=hint;he.innerHTML=hint;}if(he.hidden)he.hidden=false;}else if(!he.hidden)he.hidden=true;
 }
 // 미니맵
-const mini=$("mini"),mc=mini.getContext("2d");let _miniCampusPath=null,_miniBldPath=null;
-function ensureMiniPaths(){
-  if(!_miniCampusPath&&D.campus){const p=new Path2D();for(const ring of D.campus){ring.forEach((q,i)=>{i?p.lineTo(q[0],q[1]):p.moveTo(q[0],q[1]);});p.closePath();}_miniCampusPath=p;}
-  if(!_miniBldPath&&B&&B.length){const p=new Path2D();for(const b of B){if(!b.p||b.p.length<3)continue;b.p.forEach((q,i)=>{i?p.lineTo(q[0],q[1]):p.moveTo(q[0],q[1]);});p.closePath();}_miniBldPath=p;}
-}
-function drawMini(){if(!mini.offsetParent)return;const W=mini.width,H=mini.height,s=2.2;// 화면 1px = 약 2.2m
-  mc.fillStyle="#22313d";mc.fillRect(0,0,W,H);const cx=TX(P.x),cz=TZ(P.z),span=W*s*sx/2;
-  mc.drawImage(tex,cx-span,cz-span*H/W,span*2,span*2*H/W,0,0,W,H);
-  const toM=(x,z)=>[(TX(x)-cx)/(span*2)*W+W/2,(TZ(z)-cz)/(span*2*H/W)*H+H/2];
-  const kx=W*sx/(2*span),kz=W*sz/(2*span);
-  ensureMiniPaths();
-  mc.save();mc.setTransform(kx,0,0,kz,W/2-P.x*kx,H/2-P.z*kz);
-  if(fallsMapWater){mc.fillStyle=ACOL.water;mc.fill(fallsMapWater);}
-  if(miniTrails.size){
-    mc.lineJoin=mc.lineCap="round";
-    for(const {width,color,plaza,path} of miniTrails.values()){if(plaza){mc.fillStyle=color;mc.fill(path);}else{mc.strokeStyle=color;mc.lineWidth=Math.max(1.6,width);mc.stroke(path);}}
+const mini=$("mini"),mc=mini.getContext("2d");
+const miniPad=48,miniScale=1/2.2; // Matches quest-nav and multiplayer overlays.
+const miniTile=document.createElement("canvas"),miniCtx=miniTile.getContext("2d");
+let miniBase=null,miniCampusPath=null,miniBldPath=null,miniBuildings=-1;
+miniTile.addEventListener("contextrestored",()=>{miniBase=null;});
+function paintMiniBase(ctx,W,H,x,z){
+  const k=miniScale;
+  ctx.fillStyle="#22313d";ctx.fillRect(0,0,W,H);
+  const w=W*sx/k,h=H*sz/k;
+  ctx.drawImage(tex,TX(x)-w/2,TZ(z)-h/2,w,h,0,0,W,H);
+  ctx.save();ctx.setTransform(k,0,0,k,W/2-x*k,H/2-z*k);
+  if(fallsMapWater){ctx.fillStyle=ACOL.water;ctx.fill(fallsMapWater);}
+  ctx.lineJoin=ctx.lineCap="round";
+  for(const {width,color,plaza,path} of miniTrails.values()){
+    if(plaza){ctx.fillStyle=color;ctx.fill(path);}
+    else{ctx.strokeStyle=color;ctx.lineWidth=Math.max(1.6,width);ctx.stroke(path);}
   }
-  if(_miniCampusPath){mc.strokeStyle="#f0b33a99";mc.lineWidth=1.5/Math.max(0.1,kx);mc.setLineDash([6/Math.max(0.1,kx),4/Math.max(0.1,kx)]);mc.stroke(_miniCampusPath);mc.setLineDash([]);}
-  if(_miniBldPath){mc.fillStyle="#6b5a40";mc.fill(_miniBldPath);}
-  mc.restore();
+  if(!miniCampusPath&&D.campus){
+    miniCampusPath=new Path2D();
+    for(const ring of D.campus){ring.forEach(([x,z],i)=>i?miniCampusPath.lineTo(x,z):miniCampusPath.moveTo(x,z));miniCampusPath.closePath();}
+  }
+  if(miniCampusPath){ctx.strokeStyle="#f0b33a99";ctx.lineWidth=1.5/k;ctx.setLineDash([6/k,4/k]);ctx.stroke(miniCampusPath);ctx.setLineDash([]);}
+  // The Yeongeon shuttle adds and removes footprints from B during play.
+  if(miniBuildings!==B.length){
+    miniBuildings=B.length;miniBldPath=new Path2D();
+    for(const b of B){if(!b.p||b.p.length<3)continue;b.p.forEach(([x,z],i)=>i?miniBldPath.lineTo(x,z):miniBldPath.moveTo(x,z));miniBldPath.closePath();}
+  }
+  ctx.fillStyle="#6b5a40";ctx.fill(miniBldPath);ctx.restore();
+}
+function drawMini(){
+  if(!mini.offsetParent)return;
+  const W=mini.width,H=mini.height,k=miniScale;
+  // Cache only the local view and a 106m margin. Snap the tile origin to map
+  // pixels so a refresh after a walk or teleport keeps the same sampling grid.
+  if(!miniCtx)paintMiniBase(mc,W,H,P.x,P.z);
+  else{
+    if(!miniBase||miniBase.W!==W||miniBase.H!==H||miniBase.version!==groundTex.version||
+       miniBuildings!==B.length||miniBase.trails!==miniTrails.size||
+       Math.abs(P.x*k-miniBase.x)>miniPad-1||Math.abs(P.z*k-miniBase.z)>miniPad-1){
+      const x=Math.round(P.x*k),z=Math.round(P.z*k);
+      if(miniTile.width!==W+2*miniPad)miniTile.width=W+2*miniPad;
+      if(miniTile.height!==H+2*miniPad)miniTile.height=H+2*miniPad;
+      paintMiniBase(miniCtx,miniTile.width,miniTile.height,x/k,z/k);
+      miniBase={x,z,W,H,version:groundTex.version,trails:miniTrails.size};
+    }
+    mc.drawImage(miniTile,miniPad+P.x*k-miniBase.x,miniPad+P.z*k-miniBase.z,W,H,0,0,W,H);
+  }
+  const toM=(x,z)=>[(x-P.x)*k+W/2,(z-P.z)*k+H/2];
   mc.fillStyle="#1b2733";for(const n of npcs)if(n.vis){const [mx,mz]=toM(n.x,n.z);mc.fillRect(mx-1.5,mz-1.5,3,3);}
   for(const q of P.quests)if(!q.done){const t=q.type==="cat"?CATS.find(c=>c.name===q.target):null;const [mx,mz]=t?toM(t.x,t.z):toM(q.target.c[0],q.target.c[1]);mc.fillStyle="#f0b33a";mc.beginPath();mc.arc(clamp(mx,6,W-6),clamp(mz,6,H-6),5,0,7);mc.fill();}
   mc.fillStyle="#2e8b57";for(const b of buses){if(b.taken)continue;const [mx,mz]=toM(b.x,b.z);mc.fillRect(mx-4,mz-4,8,8);}
@@ -1836,9 +1883,9 @@ function frame(now){
       camTarget.x=_camGoal.x;camTarget.z=_camGoal.z;
       camTarget.y+=(_camGoal.y-camTarget.y)*(1-Math.exp(-rdt*18));
     }
-    const cy=Math.sin(camPitch)*camDist,ch=Math.cos(camPitch)*camDist;
-    let cxp=camTarget.x+Math.sin(camYaw)*ch,czp=camTarget.z+Math.cos(camYaw)*ch,cyp=camTarget.y+cy;cyp=Math.max(cyp,hAt(cxp,czp)+2);
-    camera.position.set(cxp,cyp,czp);camera.lookAt(camTarget);
+    const ch=Math.cos(camPitch);
+    followCamera(camTarget,Math.sin(camYaw)*ch,Math.cos(camYaw)*ch,Math.sin(camPitch),rdt,
+      photo||P.inside||P.riding||SM.on||window.Vehicles?.riding()||window.Taxi?.riding());
   }
   smashPhysics(rdt);fxStep(rdt);shotStep(rdt);if(shake>0){shake=Math.max(0,shake-rdt);camera.position.x+=(Math.random()-.5)*shake*2;camera.position.y+=(Math.random()-.5)*shake*2;}
   if(SM.on){SM.idle+=rdt;if(SM.idle>1.5&&SM.gauge>0){SM.gauge=Math.max(0,SM.gauge-rdt*(40+SM.gauge*0.08));}if(Math.random()<0.1)updateSmHud();}

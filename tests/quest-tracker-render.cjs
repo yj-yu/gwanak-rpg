@@ -9,14 +9,14 @@ const saved=new Map([["gwanak.nav.v1",JSON.stringify({track:"resume",autoNext:tr
 const storage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
 const doc={hidden:false,getElementById:()=>null,querySelectorAll:()=>[]};
 const w={addEventListener(){}},three={Matrix4:class{},Vector3:class{},Color:class{}};
-const hooks=`window.__test={setup(g,t){G=g;T=t;},slowTick,renderTracker,
+const hooks=`window.__test={setup(g,t){G=g;T=t;qBody=t.querySelector(".qbody");qX=t.querySelector(".qx");qA=t.querySelector(".qa");},slowTick,renderTracker,
   setModes(fn){modesFor=fn;},get key(){return rowsKey;}};\n`;
 new Function("window","document","localStorage","THREE","performance","addEventListener","setInterval","clearInterval",source.replace(anchor,hooks+anchor))(w,doc,storage,three,{now:()=>1000},()=>{},()=>1,()=>{});
 const Q=w.QuestNav,H=w.__test;
 let html="",failWrite=false;
-const body={get innerHTML(){return html;},set innerHTML(v){if(failWrite)throw Error("fixture DOM write failure");html=v;}};
+const body={querySelectorAll:()=>[],get innerHTML(){return html;},set innerHTML(v){if(failWrite)throw Error("fixture DOM write failure");html=v;}};
 const action={innerHTML:"",classList:{toggle(){}}},travel={innerHTML:""};
-const tracker={querySelector:s=>({".qbody":body,".qa":action,".qx":travel}[s]),querySelectorAll:()=>[]};
+const tracker={classList:{contains:()=>false,toggle(){}},querySelector:s=>({".qbody":body,".qa":action,".qx":travel}[s]),querySelectorAll:()=>[]};
 const P={x:0,z:0,inside:null,riding:null,classes:[],quests:[],route:[]};
 const G={P,t:480,hourOf:()=>8,NODES:[],standingHeight:()=>0,keys:{},clockRate:1,toast(){},SM:{on:false}};
 H.setup(G,tracker);

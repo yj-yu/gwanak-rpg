@@ -22,7 +22,7 @@ const GFXOFF=/^(0|off)$/.test(QS.get("gfx")||"");
 // 정점 들어 올림(lift)은 거친 ground 칸과 잘게 나눈 roads-terrain/국소 지형 타일 경계에 T-접합 갈라짐(산 사면 틈)을
 // 만들므로 0으로 둔다. 프래그먼트 셰이더의 수관 텍스처, 가짜 노멀, 화강암, 계절 색은 그대로 유지한다.
 const TIER={low:{ring:55,cell:5.6,fill:0.90,band:12,lift:0,q:0},mid:{ring:90,cell:4.6,fill:0.95,band:9,lift:0,q:1},high:{ring:130,cell:4.0,fill:1,band:10,lift:0,q:1}};
-const tierNow=()=>{const t=window.GFX&&GFX.tier;return TIER[t]?t:(MOBILE?"low":"mid");};
+const tierNow=()=>{const t=window.GFX&&GFX.tier;return t==="ultralow"?"low":TIER[t]?t:(MOBILE?"low":"mid");};
 const ST={thin:null,ring:[0,0],fills:0,ringMs:0,canopy:false,ridge:false,season:"",maskBytes:0,errors:0};
 function season(){const s=document.body&&document.body.dataset.season;if(s)return s;try{if(window.ASSETS&&ASSETS.season&&ASSETS.season.cur)return ASSETS.season.cur;}catch(e){}return "spring";}
 const sstep=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
@@ -140,8 +140,9 @@ API.fillNear=function(geo,dm,dc,n,cap,cx,cz,idx){n=filterNearTrees(dm,dc,n);if(!
   const blk=RD&&RD.ready&&!RD.error&&RD.blocked?RD.blocked:null,cs=P.cell,gx0=Math.round(cx/cs),gz0=Math.round(cz/cs),n0=n;
   for(const o of offsets(t)){if(n>=cap)break;const gx=gx0+o[0],gz=gz0+o[1];const h=h32(gx,gz,7);const hp=(h&1023)/1024;
     if((hp<0.36)!==pine)continue;// 침엽 36%, 활엽 64%
-    const x=(gx+((h>>>10)&255)/256-0.5)*cs,z=(gz+((h>>>18)&255)/256-0.5)*cs;const dx=x-cx,dz=z-cz,d=Math.hypot(dx,dz);if(d>P.ring)continue;
-    const den=densAt(x,z),rdd=roadAt(x,z);const h2=h32(gx,gz,11);if(den<0.5||rdd<3||rdd>P.band||(h2&1023)/1024>den*P.fill*(1-rdd/(P.band+4)))continue;// 길가 숲 띠만
+    const x=(gx+((h>>>10)&255)/256-0.5)*cs,z=(gz+((h>>>18)&255)/256-0.5)*cs;const dx=x-cx,dz=z-cz;if(dx*dx+dz*dz>P.ring*P.ring)continue;
+    const k=mIdx(x,z);if(k<0||M.dens[k]<128||M.road[k]<3||M.road[k]>P.band)continue;
+    const h2=h32(gx,gz,11);if((h2&1023)/1024>M.dens[k]/255*P.fill*(1-M.road[k]/(P.band+4)))continue;// 길가 숲 띠만
     if(blk&&blk(x,z,1.3))continue;if(G.buildingAt&&G.buildingAt(x,z,2.5))continue;
     const r1=((h2>>>10)&1023)/1024,r2=((h2>>>20)&1023)/1024,r3=(h32(gx,gz,23)&1023)/1024;
     const sc=0.72+r1*0.62;_s.set(sc,sc*(0.85+r2*0.45),sc);_q.setFromAxisAngle(_y,r3*6.283);_p.set(x,(RD?.groundHeight||G.hAt)(x,z)-0.2,z);_m.compose(_p,_q,_s);_m.toArray(dm,n*16);
@@ -188,9 +189,14 @@ function canopyTex(R){const W2=Math.ceil(M.W/2),H2=Math.ceil(M.H/2),ch=4,a=new U
      for(let i=0;i<W2;i++){let acc=dst[i]*(rad+1);for(let j=1;j<=rad;j++)acc+=dst[Math.min(H2-1,j)*W2+i];
        for(let j=0;j<H2;j++){src[j*W2+i]=acc*inv;acc+=dst[Math.min(H2-1,j+rad+1)*W2+i]-dst[Math.max(0,j-rad)*W2+i];}}};
    blur(b1,b2,3);blur(b1,b2,3);
-   const cdat=new Uint8Array(W2*H2*4);for(let i=0;i<W2*H2;i++){const v=Math.max(0,Math.min(255,Math.round(b1[i])));const o=i*4;cdat[o]=cdat[o+1]=cdat[o+2]=v;cdat[o+3]=255;}
-   const ct=new T.DataTexture(cdat,W2,H2,T.RGBAFormat,T.UnsignedByteType);ct.minFilter=ct.magFilter=T.LinearFilter;ct.generateMipmaps=false;ct.needsUpdate=true;CAN.campTex=ct;}
-  ST.maskBytes=a.byteLength*2;ST.maskSize=W2+"x"+H2+" RGBA8 x2";return tx;}
+   // Only the red channel is sampled. WebGL 1 uses luminance instead of R8.
+   const cdat=new Uint8Array(W2*H2);
+   for(let i=0;i<cdat.length;i++)cdat[i]=Math.max(0,Math.min(255,Math.round(b1[i])));
+   const format=R.capabilities.isWebGL2?T.RedFormat:T.LuminanceFormat;
+   const ct=new T.DataTexture(cdat,W2,H2,format,T.UnsignedByteType);
+   ct.minFilter=ct.magFilter=T.LinearFilter;ct.generateMipmaps=false;ct.needsUpdate=true;CAN.campTex=ct;
+   ST.maskBytes=a.byteLength+cdat.byteLength;ST.maskSize=W2+"x"+H2+" RGBA8 + 8 bit";}
+  return tx;}
 const VS_HEAD=`uniform sampler2D gwFM;uniform sampler2D gwFCm;varying float vGwCm;uniform vec4 gwFB;uniform vec4 gwFCam;uniform vec4 gwFL;varying vec4 vGwFM;varying vec4 vGwFW;\n`;
 const VS_BODY=`
 { vec4 gwW4 = modelMatrix * vec4( transformed, 1.0 );
@@ -201,13 +207,22 @@ const VS_BODY=`
 // 중턱 구름 띠(지형, 원경 능선 띠가 같이 씀): 세계 높이 band 안에서 흐르는 잡음, 카메라에서 멀수록 짙게. gwFL.y 시간, gwFL.z 세기(맑음 낮음, 비 짙음)
 const CLOUD_FN=`
 float gwCloud( vec2 p, float y, float d, float t, float k ){
+  if ( y <= 190.0 || y >= 430.0 || d <= 180.0 || k <= 0.0 ) return 0.0;
   float n = gwFVN( p * 0.004 + vec2( t * 0.004, t * 0.0015 ) ) * 0.6 + gwFVN( p * 0.011 - vec2( t * 0.006, 0.0 ) ) * 0.4;
   float band = smoothstep( 190.0, 280.0, y ) * ( 1.0 - smoothstep( 330.0, 430.0, y ) );
   return clamp( band * smoothstep( 0.35, 0.75, n ) * smoothstep( 180.0, 700.0, d ) * k, 0.0, 0.92 ); }
 `;
 const NOISE=`vec2 gwFH2( vec2 p ){ p = vec2( dot( p, vec2( 127.1, 311.7 ) ), dot( p, vec2( 269.5, 183.3 ) ) ); return fract( sin( p ) * 43758.5453 ); }
-float gwFVN( vec2 p ){ vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
-  return mix( mix( gwFH2( i ).x, gwFH2( i + vec2( 1.0, 0.0 ) ).x, f.x ), mix( gwFH2( i + vec2( 0.0, 1.0 ) ).x, gwFH2( i + vec2( 1.0, 1.0 ) ).x, f.x ), f.y ); }
+// The same four corner samples yield both the stand colour and the local
+// gradient. A world-space gradient stays still when the camera moves.
+vec3 gwForestNoise( vec2 p ){
+  vec2 i = floor( p ), t = fract( p ), f = t * t * ( 3.0 - 2.0 * t );
+  float a = gwFH2( i ).x, b = gwFH2( i + vec2( 1.0, 0.0 ) ).x;
+  float c = gwFH2( i + vec2( 0.0, 1.0 ) ).x, d = gwFH2( i + vec2( 1.0, 1.0 ) ).x;
+  vec2 slope = vec2( mix( b-a, d-c, f.y ), mix( c-a, d-b, f.x ) );
+  return vec3( mix( mix( a,b,f.x ), mix( c,d,f.x ), f.y ), slope * 6.0 * t * (1.0-t) );
+}
+float gwFVN( vec2 p ){ return gwForestNoise(p).x; }
 `;
 /* 실사 타일(2026-11-29 사용자: "관악산 텍스쳐 좋긴 한데, 실제 산 사진 가져와서 해.. 자연스럽게 해줘.")
    gwFT 숲 지붕 사진 타일(드론 수직 사진, CC0), gwFR 화강암 노두 타일(항공 스캔, CC0). 출처 tex/SOURCES.md.
@@ -218,16 +233,25 @@ const TEXU={gwFT:{value:null},gwFR:{value:null},gwFX:{value:new T.Vector4(0,0,1/
 // 사진 타일의 선형 평균색(tools 없이 만든 값, tex/canopy.jpg 를 바꾸면 같이 바꾼다)
 const GW_TM="vec3( 0.085, 0.126, 0.053 )";
 const TEX_FN=`uniform sampler2D gwFT;uniform sampler2D gwFR;uniform vec4 gwFX;uniform vec4 gwFY;
-vec3 gwPhoto( vec2 p ){ vec3 a = texture2D( gwFT, p * gwFX.z ).rgb;
+// Explicit gradients keep the correct mip on the edge of masked areas.
+#if __VERSION__ >= 300
+  #define GW_TILE(tex, uv, scale) textureGrad(tex, uv, gwDx * scale, gwDy * scale)
+#else
+  #define GW_TILE(tex, uv, scale) texture2D(tex, uv)
+#endif
+vec3 gwPhoto( vec2 p, vec2 gwDx, vec2 gwDy ){
+  vec3 a = GW_TILE( gwFT, p * gwFX.z, gwFX.z ).rgb;
 #if GW_FQ > 0
-  vec3 b = texture2D( gwFT, p * gwFX.w + vec2( 0.37, 0.61 ) ).rgb;
+  // Mirror the second repeat to break up parallel rows of crowns.
+  vec2 other = vec2( -gwFX.w, gwFX.w );
+  vec3 b = GW_TILE( gwFT, p * other + vec2( 0.37, 0.61 ), other ).rgb;
   a = mix( a, b, smoothstep( 0.35, 0.65, gwFVN( p * 0.011 + 5.3 ) ) );
 #endif
   vec3 r = min( pow( a, vec3( 2.2 ) ) / ${GW_TM}, vec3( 3.0 ) );
   return mix( vec3( dot( r, vec3( 0.3, 0.59, 0.11 ) ) ), r, 0.35 ); }
-vec4 gwGranite( vec2 p ){ vec3 a = texture2D( gwFR, p * gwFY.x ).rgb;
+vec4 gwGranite( vec2 p, vec2 gwDx, vec2 gwDy ){ vec3 a = GW_TILE( gwFR, p * gwFY.x, gwFY.x ).rgb;
 #if GW_FQ > 0
-  a = mix( a, texture2D( gwFR, p * gwFY.y + vec2( 0.21, 0.73 ) ).rgb, smoothstep( 0.4, 0.6, gwFVN( p * 0.017 + 1.7 ) ) );
+  a = mix( a, GW_TILE( gwFR, p * gwFY.y + vec2( 0.21, 0.73 ), gwFY.y ).rgb, smoothstep( 0.4, 0.6, gwFVN( p * 0.017 + 1.7 ) ) );
 #endif
   return vec4( pow( a, vec3( 2.2 ) ), smoothstep( 0.3, 0.6, dot( a, vec3( 0.333 ) ) ) ); }
 `;
@@ -257,7 +281,7 @@ function texLoad(url,cb){new T.TextureLoader().load(url,t=>{const R=window.__g&&
     t.anisotropy=Math.min(R&&R.capabilities?R.capabilities.getMaxAnisotropy():1,lo?2:8);t.needsUpdate=true;cb(t);},undefined,()=>{FT.err++;cb(null);});}
 const texPx=t=>t&&t.image?t.image.width*t.image.height*4*4/3:0;
 function texTick(){if(!FT.start||performance.now()<FT.start)return;const lo=tierNow()==="low",key=lo?"tex/canopy-256.jpg":"tex/canopy.jpg";
-  if(FT.key!==key&&FT.busy!==key&&FT.err<4){FT.busy=key;texLoad(key,t=>{if(FT.busy===key)FT.busy="";if(!t)return;const old=TEXU.gwFT.value;TEXU.gwFT.value=t;FT.key=key;if(!FT.t0)FT.t0=performance.now();if(old&&old!==PLACE)old.dispose();
+  if(FT.key!==key&&FT.busy!==key&&FT.err<4){FT.busy=key;texLoad(key,t=>{if(FT.busy===key)FT.busy="";if(!t)return;if(lo!==(tierNow()==="low")){t.dispose();return;}const old=TEXU.gwFT.value;TEXU.gwFT.value=t;FT.key=key;if(!FT.t0)FT.t0=performance.now();if(old&&old!==PLACE)old.dispose();
     TEXU.gwFX.value.z=lo?1/40:1/52;ST.tex=key;});}
   if(!lo&&!FT.gr&&!FT.grBusy&&FT.err<4){FT.grBusy=true;texLoad("tex/granite.jpg",t=>{FT.grBusy=false;if(!t)return;if(tierNow()==="low"){t.dispose();return;}FT.gr=t;TEXU.gwFR.value=t;FT.g0=performance.now();});}
   if(lo&&FT.gr){TEXU.gwFR.value=PLACE;FT.gr.dispose();FT.gr=null;FT.g0=0;TEXU.gwFX.value.y=0;}
@@ -265,7 +289,7 @@ function texTick(){if(!FT.start||performance.now()<FT.start)return;const lo=tier
 // 매 프레임: 로드 뒤 1.2초에 걸쳐 사진 무게를 올린다(갑자기 바뀌지 않게)
 function texFade(){const n=performance.now();TEXU.gwFX.value.x=FT.t0?Math.min(1,(n-FT.t0)/1200):0;TEXU.gwFX.value.y=FT.gr&&FT.g0?Math.min(1,(n-FT.g0)/1200):0;}
 const FS_HEAD=`varying float vGwCm;uniform vec4 gwFCam;uniform vec4 gwFL;uniform vec3 gwCa;uniform vec3 gwCb;uniform vec3 gwCc;uniform vec3 gwCp;uniform vec4 gwFS;varying vec4 vGwFM;varying vec4 vGwFW;
-`+NOISE+CLOUD_FN+TEX_FN+`float gwCanK = 0.0; float gwCanNW = 0.85; vec3 gwCanN = vec3( 0.0, 1.0, 0.0 );
+`+NOISE+CLOUD_FN+TEX_FN+`float gwCanK = 0.0; float gwCanNW = 0.85; vec3 gwCanN = vec3( 0.0, 1.0, 0.0 ); vec2 gwSlope = vec2(0.0);
 `;
 // 수관: 4.6m 세포의 가장 가까운 점까지 거리로 둥근 지붕(가짜 노멀), 틈 그늘, 세포마다 색(침엽, 활엽, 강조), 큰 얼룩(연두~짙은 녹색),
 // 곡률로 골짜기 어둡게, 능선 밝게, 바위 노출(A)은 잡음으로 길쭉한 패치. 낮음(GW_FQ 0)은 값 잡음만
@@ -276,17 +300,24 @@ const FS_COLOR=`
   vec2 gwP = vGwFW.xz;
   float gwCurv = ( vGwFM.b - 0.5 ) * 2.0; // + 능선, − 골짜기
   gwCanK = clamp( vGwFM.r * 1.25 - 0.15, 0.0, 1.0 ) * gwGreen;
-  // 바위: 비탈 아래로 길쭉한(이방성) 잡음 패치, 높을수록, 가파를수록 넓게
-  float gwRockN = gwFVN( gwP * vec2( 0.045, 0.02 ) ) * 0.55 + gwFVN( gwP * vec2( 0.02, 0.05 ) + 3.1 ) * 0.3 + gwFVN( gwP * 0.17 ) * 0.15;
-  float gwRock = smoothstep( 1.02 - vGwFM.a * 0.75, 1.1 - vGwFM.a * 0.75, gwRockN + gwCurv * 0.12 ) * step( 0.02, vGwFM.a );
-  // 사진 타일은 uniform 조건에서만 읽는다(수관 마스크 조건 안에서 읽으면 가장자리 밉맵이 깨질 수 있음)
-  vec3 gwPhD = vec3( 1.0 );
-  if ( gwFX.x > 0.001 ) gwPhD = gwPhoto( gwP );
+  vec3 gwPhD = vec3(1.0);
+  vec4 gwG = vec4(0.0);
+#if __VERSION__ >= 300
+  vec2 gwDx = dFdx(gwP), gwDy = dFdy(gwP);
+  if ( gwCanK > 0.001 && gwFX.x > 0.001 ) gwPhD = gwPhoto( gwP, gwDx, gwDy );
+  if ( vGwFM.a >= 0.02 && gwFX.y > 0.001 ) gwG = gwGranite( gwP, gwDx, gwDy );
+#else
+  // WebGL 1 requires implicit derivatives outside non-uniform branches.
+  if ( gwFX.x > 0.001 ) gwPhD = gwPhoto( gwP, vec2(0.0), vec2(0.0) );
+  if ( gwFX.y > 0.001 ) gwG = gwGranite( gwP, vec2(0.0), vec2(0.0) );
+#endif
   if ( gwCanK > 0.001 ) {
     float gwStand = gwFVN( gwP * 0.018 ) * 0.6 + gwFVN( gwP * 0.071 ) * 0.4;
     float gwFar = smoothstep( 900.0, 2600.0, gwD );
     float gwPh = gwFX.x; // 사진 타일 무게(로드 전 0)
-    vec3 gwCol; float gwAO = 1.0; float gwSel = gwFVN( gwP * 0.085 );
+    vec3 gwCol; float gwAO = 1.0;
+    vec3 gwCluster = gwForestNoise( gwP * 0.175 );
+    float gwSel = gwCluster.x;
     if ( gwPh < 0.999 ) {
 #if GW_FQ > 0
     vec2 gwQ = gwP / 4.6, gwI = floor( gwQ ), gwF = fract( gwQ ); float gwF1 = 8.0, gwF2 = 8.0; vec2 gwRel = vec2( 0.0 ), gwId = vec2( 0.0 );
@@ -296,20 +327,27 @@ const FS_COLOR=`
     gwAO = mix( 0.55, 1.0, smoothstep( 0.0, 0.55, gwDome ) ) * mix( 0.78, 1.0, smoothstep( 0.0, 0.25, sqrt( gwF2 ) - sqrt( gwF1 ) ) );
     gwAO = mix( gwAO, 0.82, smoothstep( 250.0, 700.0, gwD ) ); // 멀면 세포가 화소보다 작아 반짝임 → 평균
     gwCanN = normalize( vec3( -gwRel.x * 1.1, sqrt( max( gwDome, 0.05 ) ) * 1.3, -gwRel.y * 1.1 ) );
-    if ( gwPh < 0.5 ) gwSel = gwId.x;
+    gwSel = gwId.x;
 #else
-    if ( gwPh < 0.5 ) gwSel = gwFVN( gwP * 0.21 ); gwAO = 0.7 + 0.3 * gwFVN( gwP * 0.43 + 7.0 );
+    gwAO = 0.7 + 0.3 * gwFVN( gwP * 0.43 + 7.0 );
 #endif
     }
     gwAO = mix( gwAO, 1.0, gwPh ); gwAO = mix( gwAO, 1.0, 0.35 * vGwCm * gwFS.w ); // 캠퍼스 안: 틈 그늘 옅게
-    gwCanNW = 0.85 * ( 1.0 - gwPh ); // 사진일 땐 지형 노멀 그대로(비탈 명암이 산 모양을 만든다), 잎 그늘은 사진에서
+    float gwDetail = 1.0 - smoothstep( 220.0, 760.0, gwD );
+    gwCanNW = 0.85 * (1.0 - gwPh) * gwDetail;
+    gwSlope = -gwCluster.yz * (.30 * gwPh * gwDetail);
+    // Blend the two masks, not the random seed. A threshold on a changing
+    // seed would flash the flowers on and off while the texture arrives.
     float gwPine = step( gwSel, 0.18 + 0.25 * smoothstep( 0.45, 0.8, gwStand ) );
     float gwAcc = step( 1.0 - gwFS.x * ( 0.6 + gwStand * 0.8 ), fract( gwSel * 7.13 ) );
-    if ( gwPh > 0.5 ) { // 사진: 침엽은 부드러운 섞임, 강조색은 군락(봄 꽃 2% 안팎)
-      gwPine = 0.65 * smoothstep( 0.62, 0.42, gwFVN( gwP * 0.11 + 2.3 ) + 0.2 * ( gwStand - 0.5 ) );
-      gwAcc = smoothstep( 0.86 - gwFS.x * 0.5, 0.9 - gwFS.x * 0.5, gwFVN( gwP * 0.035 + 9.1 ) ); }
-    // 큰 얼룩: 연두 무리와 짙은 무리(수십 m) + 세포마다 흔들림
-    float gwBlob = smoothstep( 0.3, 0.75, gwStand * 0.75 + fract( gwSel * 3.7 ) * 0.25 );
+    float gwVar = fract( gwSel * 3.7 );
+    if ( gwPh > 0.0 ) {
+      float grove = gwFVN( gwP * 0.11 + 2.3 ) + 0.2 * ( gwStand - 0.5 );
+      gwPine = mix( gwPine, 0.65 * (1.0 - smoothstep(0.42, 0.62, grove)), gwPh );
+      gwAcc = mix( gwAcc, smoothstep( 0.86 - gwFS.x * 0.5, 0.9 - gwFS.x * 0.5, gwFVN( gwP * 0.035 + 9.1 ) ), gwPh );
+      gwVar = mix( gwVar, gwCluster.x, gwPh );
+    }
+    float gwBlob = smoothstep( 0.3, 0.75, gwStand * 0.75 + gwVar * 0.25 );
     vec3 gwBroad = mix( mix( gwCb, gwCa, 0.18 + gwBlob * 0.55 ), gwCc, gwAcc );
     gwCol = mix( gwBroad, gwCp, gwPine );
     vec3 gwAvg = mix( mix( gwCb, gwCa, 0.25 + 0.5 * gwStand ), gwCp, 0.3 ) * 0.85;
@@ -327,17 +365,20 @@ const FS_COLOR=`
     // The repeated fine detail fades to this geographically fixed colour at distance.
     float seasonal = 0.13 + gwFS.x * 0.55 + gwFS.z * 0.34;
     vec3 gwLin = mix( sampledDiffuseColor.rgb, pow( gwCol, vec3( 2.2 ) ), seasonal );
-    float canopyDetail = gwPh * mix( 0.38, 0.06, smoothstep( 25.0, 850.0, gwD ) );
+    float canopyDetail = gwPh * mix( 0.46, 0.06, smoothstep( 25.0, 850.0, gwD ) );
     gwLin *= mix( vec3( 1.0 ), clamp( gwPhD, vec3(0.45), vec3(1.8) ), canopyDetail );
     // 겨울 눈: 위를 향한 면(사진일 땐 밝은 수관 끝), 침엽 아닌 곳에
     float gwUp = mix( smoothstep( 0.55, 0.95, gwCanN.y ), smoothstep( 0.9, 1.7, dot( gwPhD, vec3( 0.33 ) ) ), gwPh );
     gwLin = mix( gwLin, vec3( 0.86, 0.9, 0.95 ), gwFS.z * gwUp * ( 1.0 - gwPine * 0.6 ) * ( 1.0 - gwNear ) );
     diffuseColor.rgb = mix( diffuseColor.rgb, mix( gwLin, gwFloor, gwNear ), gwCanK );
     gwCanK *= 1.0 - gwNear; }
+  if ( vGwFM.a >= 0.02 ) {
+  // 바위: 비탈 아래로 길쭉한(이방성) 잡음 패치, 높을수록, 가파를수록 넓게
+  float gwRockN = gwFVN( gwP * vec2( 0.045, 0.02 ) ) * 0.55 + gwFVN( gwP * vec2( 0.02, 0.05 ) + 3.1 ) * 0.3 + gwFVN( gwP * 0.17 ) * 0.15;
+  float gwRock = smoothstep( 1.02 - vGwFM.a * 0.75, 1.1 - vGwFM.a * 0.75, gwRockN + gwCurv * 0.12 );
   // 화강암 타일: 패치 테두리를 넓게 잡고 타일의 밝은 판석만 드러나게(어두운 틈은 숲이 비침) → 사진처럼 들쭉날쭉한 노두
-  float gwRockW = smoothstep( 0.93 - vGwFM.a * 0.75, 1.1 - vGwFM.a * 0.75, gwRockN + gwCurv * 0.12 ) * step( 0.02, vGwFM.a );
-  vec4 gwG = vec4( 0.0 );
-  if ( gwFX.y > 0.001 ) { gwG = gwGranite( gwP ); // 조건은 uniform 만(밉맵 미분이 깨지지 않게)
+  float gwRockW = smoothstep( 0.93 - vGwFM.a * 0.75, 1.1 - vGwFM.a * 0.75, gwRockN + gwCurv * 0.12 );
+  if ( gwFX.y > 0.001 ) {
     gwRock = mix( gwRock, clamp( gwRockW * 1.5 - ( 1.0 - gwG.a ) * 0.85, 0.0, 1.0 ), gwFX.y ); }
   if ( gwRock > 0.001 ) {
     // 회백색 화강암: 결(한 방향 줄무늬)과 얼룩, 테두리는 어둡게(수관 그늘)
@@ -347,10 +388,13 @@ const FS_COLOR=`
     // 겨울엔 판석 위에도 눈이 조금
     gwRl = mix( gwRl, vec3( 0.86, 0.9, 0.95 ), gwFS.z * 0.35 * smoothstep( 0.5, 0.9, gwG.a ) );
     diffuseColor.rgb = mix( diffuseColor.rgb, gwRl, gwRock );
-    gwCanK *= 1.0 - gwRock; } }`;
+    gwCanK *= 1.0 - gwRock; } } }`;
 const FS_NORMAL=`
 #if GW_FQ > 0
-if ( gwCanK * gwCanNW > 0.001 ) normal = normalize( mix( normal, normalize( ( viewMatrix * vec4( gwCanN, 0.0 ) ).xyz ), gwCanK * gwCanNW ) );
+if ( gwCanK > 0.001 ) {
+  vec3 bend = gwCanN * gwCanNW + vec3(gwSlope.x, 0.0, gwSlope.y);
+  normal = normalize( normal * (1.0 - gwCanK * gwCanNW) + mat3(viewMatrix) * bend * gwCanK );
+}
 #endif`;
 const FS_FOG=`
 #ifdef USE_FOG

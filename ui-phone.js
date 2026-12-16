@@ -184,6 +184,11 @@ html body.phone #cheat-badge{top:calc(52px + var(--ph-st))!important;left:calc(v
 html body.phone:not(.ph-land) #hx-now,html body.phone:not(.ph-land) #coChip,html body.phone:not(.ph-land) #exDet,html body.phone:not(.ph-land) .pn.pn-min:not(#qn-tracker):not(#pn-mini){display:none!important}
 html body.phone #hx-sug{top:calc(198px + var(--ph-st))!important;right:calc(var(--ph-sr) + 2px)!important;bottom:auto!important;left:auto!important;z-index:7!important}
 html body.phone #hx-ctx{top:calc(84px + var(--ph-st))!important;bottom:auto!important;left:50%!important;transform:translateX(-50%)!important;max-width:calc(100vw - 32px)!important;font-size:11.5px!important;padding:4px 10px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;pointer-events:none!important}
+/* Keep the player and the quest line clear in the close follow view. */
+html body.phone:not(.ph-land) .cl-banner{top:calc(max(20%,164px) + var(--ph-st));bottom:auto;width:max-content;max-width:min(340px,88vw);gap:7px;padding:6px 10px;box-sizing:border-box;overflow-wrap:anywhere;word-break:keep-all}
+body.phone:not(.ph-land) .cl-banner b{font-size:13px}
+body.phone:not(.ph-land) .cl-banner .ic{font-size:19px}
+html body.phone:not(.ph-land) #hx-ctx{top:auto!important;bottom:30.9%!important;min-height:0!important;font-size:calc(11.5px / var(--zt,1))!important;max-width:calc((100vw - 32px) / var(--zt,1))!important;box-sizing:border-box}
 /* 주행 중 HUD 자동 축소: 상단 슬림 계기판 + 좌하단 조이스틱 + 우하단 내리기/브레이크만 유지 */
 html body.phone.mob-driving #hx-ctx,html body.phone.mob-driving #hx-now,html body.phone.mob-driving #hx-sug,html body.phone.mob-driving #vh-btn,html body.phone.mob-driving #bk-btn,html body.phone.mob-driving #sk-bar,html body.phone.mob-driving #hx-move,html body.phone.mob-driving #coChip,html body.phone.mob-driving #exDet,html body.phone.mob-driving #qn-tracker,html body.phone.mob-driving #ph-chatpv,html body.phone.mob-driving #net-box,html body.phone.mob-driving #hint,html body.phone.mob-driving .pn.pn-min{display:none!important}
 /* 이동 중(조이스틱 조작 중) 불필요한 플로팅 패널 자동 축소 */

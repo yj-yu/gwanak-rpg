@@ -11,7 +11,7 @@ const section = (start,end)=>{
 // Exercise the same path traversal, arrival bookkeeping and frame helpers as
 // the running campus. A fixed itinerary isolates movement from timetable changes.
 const tests = new Function("assert", `
-const P={x:0,z:0}, npcs=[], buses=[{}], CATS=[];
+const window={}, P={x:0,z:0}, npcs=[], buses=[{}], CATS=[];
 let tmin=0,lastMin=0,chatCD=Infinity,samples=0,busTravel=0;
 const onMinute=()=>{}, activeRumor=()=>null, hourOf=()=>12, prepareNpcOrigin=()=>{};
 function busStep(b,dt,physical){busTravel+=physical;}
