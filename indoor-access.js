@@ -14,6 +14,8 @@ const entryNames=()=>({
   kyujanggak:L("규장각 전시실","Kyujanggak exhibition"),
   moa:L("미술관 2층 조각 전시실","MoA 2F sculpture gallery"),
   moalight:L("미술관 3층 빛 전시실","MoA 3F light gallery"),
+  dure:L("두레문예관 공연장","Dure Theater"),
+  rehearsal:L("두레문예관 연습실","Dure rehearsal room"),
   museum:L("박물관 전시실","Museum gallery"),
   cafeteria:L("학생회관 식당","Student Center cafeteria"),
   lecture:L("강의실","Lecture hall"),
@@ -22,9 +24,9 @@ const entryNames=()=>({
   social:L("휴게 라운지","Student lounge"),
   general:L("건물 로비","Entrance lobby")
 });
-const buildings=new Map([["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["70","museum"],["103","kyujanggak"],["151","moa"]]);
+const buildings=new Map([["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["103","kyujanggak"],["151","moa"]]);
 const lifts=new Map();
-for(const [a,b] of [["kwanjeong","studygarden"],["moa","moalight"]]){
+for(const [a,b] of [["kwanjeong","studygarden"],["moa","moalight"],["dure","rehearsal"]]){
   lifts.set("gw-"+a,b);
   lifts.set("gw-"+b,a);
 }
@@ -48,7 +50,8 @@ function load(src){
   return requests.get(src);
 }
 async function dedicated(kind){
-  const script=load("room-"+(kind==="moalight"?"moa":kind)+".js");
+  const builder=kind==="moalight"?"moa":kind==="rehearsal"?"dure":kind;
+  const script=load("room-"+builder+".js");
   if(kind==="kwanjeong")await Promise.all([script,load("kwanjeong-vista.js")]);
   else await script;
   const def=Rooms.defs[kind==="cafeteria"?"gw-dining":"gw-"+kind];
@@ -58,7 +61,8 @@ async function dedicated(kind){
 async function prepare(b,floor){
   const main=route(b);if(!main)throw Error("No room for building");
   const kind=main==="kwanjeong"&&String(floor)==="2"?"studygarden":
-    main==="moa"&&String(floor)==="3"?"moalight":main;
+    main==="moa"&&String(floor)==="3"?"moalight":
+    main==="dure"&&String(floor)==="3"?"rehearsal":main;
   if(!window.Rooms)await load("rooms.js");
   if(!window.Rooms||Rooms.off)throw Error("Missing room engine");
   if(buildings.has(String(b.dong)))return dedicated(kind);
@@ -79,7 +83,9 @@ async function goFloor(from,to){
   try{
     const def=await dedicated(destination);
     if(token!==job||Rooms.state().room!==from||Rooms.defs[from].dong!==def.dong)return false;
-    return Rooms.open(to);
+    // Keep the ordinary entrance for new visits. A lift transfer can land
+    // beside the destination door without mutating the shared definition.
+    return def.liftSpawn?Rooms.visit({...def,spawn:def.liftSpawn},null):Rooms.open(to);
   }catch(e){
     if(token===job&&Rooms.state().room===from)Rooms.note(L("이동하지 못했어요. 다시 눌러 주세요.","Could not change floors. Tap to retry."));
     console.warn("[rooms] floor",e);return false;
@@ -107,6 +113,9 @@ function offer(b,act){
   const k=route(b);if(!k)return;
   const label=L("3D 둘러보기","Explore in 3D")+"  "+entryNames()[k];
   const btn=act(label,()=>visit(b,true,btn),true,"indoor-visit");
+  if(k==="dure"){
+    const studio=act(entryNames().rehearsal,()=>visit(b,true,studio,3),false,"indoor-3f");
+  }
   if(k==="moa"){
     const light=act(entryNames().moalight,()=>visit(b,true,light,3),false,"indoor-3f");
   }
@@ -116,7 +125,7 @@ function offer(b,act){
 }
 function picks(g){
   const labels=entryNames();
-  for(const id of ["62-1","62","63","301","151","70","103","60","138"]){
+  for(const id of ["62-1","62","63","301","151","67","70","103","60","138"]){
     const b=g?.BYDONG.get(id),k=route(b);if(!k)continue;
     const name=L("{s}동","Bldg {s}").replace("{s}",id)+"  "+labels[k];
     const btn=g.act(name,()=>visit(b,false,btn),id==="62","indoor-"+id);
