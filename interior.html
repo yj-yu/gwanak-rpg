@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SNU Online</title>
+<style>
+  body{margin:0;background:#14232f;color:white;font:16px system-ui,sans-serif}
+  #preview-loading{position:fixed;inset:0;text-align:center;padding-top:40vh}
+  a{display:inline-block;padding:1em;color:inherit}
+  button{font:inherit;cursor:pointer}
+</style>
+<body>
+<div id="preview-loading"><strong>SNU Online</strong><br><a href="index.html" id="preview-exit">나가기 / Exit</a></div>
+<script>
+(function(){
+  "use strict";
+  // Restore the public share URL, preserving language, mode and other options.
+  const link=new URL("index.html",location.href);
+  link.search=location.search;link.hash=location.hash;
+  history.replaceState(null,"",link.href);
+  link.searchParams.delete("interior");link.searchParams.delete("floor");
+  document.getElementById("preview-exit").href=link.href;
+  let quality=link.searchParams.get("gfx");
+  if(!quality){
+    try{quality=JSON.parse(localStorage.getItem("gwanak.gfx.v1")||"{}").mode;}catch(_){}
+  }
+  window.RoomPreview={low:quality==="low"||quality==="ultralow",leave:()=>{
+    document.getElementById("preview-loading").hidden=false;
+    location.replace(link.href);
+  }};
+  if(link.searchParams.get("rooms")==="0"){RoomPreview.leave();return;}
+})();
+</script>
+<script src="i18n.js"></script>
+<script src="three.min.js"></script>
+<script src="play-kit.js"></script>
+<script src="indoor-access.js"></script>
+<script src="rooms.js"></script>
+<script src="avatar-catalog.js"></script>
+<script src="campus-avatar.js"></script>
+</body>
+</html>

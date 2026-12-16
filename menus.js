@@ -68,8 +68,13 @@ function titleAct(a){
   else if(a==="load"){hideTitle();open("save");}
   else if(a==="lobby"){hideTitle();open("lobby");}
   else if(a==="settings"){window.__ui&&__ui.openSettings();}}
+// v2 stores ISO strings, legacy slots can have numeric timestamps.
+function savedTime(slot){
+  const t=slot.savedAt;
+  return (typeof t==="number"?t:Date.parse(t))||0;
+}
 function continueLast(){const S=SAVE();
-  if(S&&S.list){try{const l=S.list().filter(s=>s&&s.role).sort((a,b)=>(b.savedAt||0)-(a.savedAt||0));if(l[0]){S.load(l[0].slot);G.closeCard&&!$("card").hidden&&$("card").querySelector&&0;toast("이어하기: "+(l[0].title||l[0].role));return;}}catch(e){console.warn(e);}}
+  if(S&&S.list){try{const l=S.list().filter(s=>s&&s.role).sort((a,b)=>savedTime(b)-savedTime(a));if(l[0]){S.load(l[0].slot);G.closeCard&&!$("card").hidden&&$("card").querySelector&&0;toast("이어하기: "+(l[0].title||l[0].role));return;}}catch(e){console.warn(e);}}
   // 옛 방식: 역할 카드의 '이어하기' 버튼
   const b=[...document.querySelectorAll("#cacts button")].find(x=>/이어하기/.test(x.textContent));if(b)b.click();else toast("이어할 저장이 없어요. 새로 시작해 주세요");}
 

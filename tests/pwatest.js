@@ -33,6 +33,12 @@ const B = "https://yj-yu.github.io/gwanak-rpg/";
 const prod = load("abcd1234"), dev = load(null);
 ok(prod.SHELL === "shell-abcd1234" && dev.SHELL === "shell-dev", "캐시 이름에 BUILD");
 const cases = [
+  ["?interior=62-1&floor=2", {mode:"navigate"}, "room"],
+  ["index.html?interior=151", {mode:"navigate"}, "room"],
+  ["interior.html?interior=151", {mode:"navigate"}, "net"],
+  ["?interior=301", {mode:"navigate"}, "net"],
+  ["?interior=62-1&rooms=0", {mode:"navigate"}, "net"],
+  ["?interior=62-1&mode=gps", {mode:"navigate"}, "net"],
   ["index.html?source=pwa", { mode: "navigate" }, "net"],
   ["", { mode: "navigate" }, "net"],
   ["field.html", {}, "net"],

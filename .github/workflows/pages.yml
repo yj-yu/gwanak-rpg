@@ -35,7 +35,7 @@ jobs:
       - name: Stamp file versions so browsers drop stale cached scripts after a deploy
         run: |
           V=${GITHUB_SHA::8}
-          python3 - "$V" index.html field.html <<'PY'
+          python3 - "$V" index.html field.html interior.html <<'PY'
           import re,sys
           v=sys.argv[1]
           for f in sys.argv[2:]:

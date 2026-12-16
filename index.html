@@ -1,5 +1,16 @@
 <meta charset="utf-8">
 <title>SNU Online</title>
+<script>
+// Before the parser blocks on campus scripts and starts speculative downloads.
+// Generic rooms still require campus metadata. Never redirect an offline fallback.
+(function(){
+  const q=new URLSearchParams(location.search);
+  if(!["60","62","62-1","63","70","103","151"].includes(q.get("interior"))||
+     q.get("rooms")==="0"||["gps","field"].includes(q.get("mode"))||
+     location.pathname.endsWith("/interior.html"))return;
+  location.replace("interior.html"+location.search+location.hash);
+})();
+</script>
 <script>/* 한글 입력 상태에서도 WASD 등 키가 먹게: 게임 키를 누를 때 e.key가 'ㅈ' 같은 자모로 오면 물리 키(e.code) 글자로 바꿔 준다. 입력칸에서는 그대로 */
 (function(){const J=/^[\u3131-\u318E\uAC00-\uD7A3]$/;function fix(e){try{if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;const m=/^Key([A-Z])$/.exec(e.code||"");if(!m||!J.test(e.key||""))return;const ch=e.shiftKey?m[1]:m[1].toLowerCase();Object.defineProperty(e,"key",{get:()=>ch,configurable:true});}catch(_){}}
 addEventListener("keydown",fix,true);addEventListener("keyup",fix,true);})();</script><script src="perf.js"></script><!-- 로딩, 성능 공통 도구: 부팅 타임라인(?prof=1), BuildQueue, TexCache, DistVis (perf.js) -->

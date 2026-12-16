@@ -24,7 +24,7 @@ for (const name of fs.readdirSync(ROOT)) {
 
 // pages.yml 의 파이썬 스탬프와 같은 규칙
 const loc = String.raw`(?!https?:|//|data:)([^"?#]+\.(?:js|css))`;
-for (const f of ["index.html", "field.html"]) {
+for (const f of ["index.html", "field.html", "interior.html"]) {
   const p = path.join(OUT, f);
   if (!fs.existsSync(p)) continue;
   let s = fs.readFileSync(p, "utf8");

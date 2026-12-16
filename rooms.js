@@ -20,7 +20,7 @@ const EN=()=>T(()=>window.I18N&&I18N.lang==="en",false);
 const tr=s=>EN()?T(()=>I18N.t(s),s):s;
 const $=id=>document.getElementById(id);
 const MOB=Math.min(window.innerWidth||9999,window.innerHeight||9999)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
-const LOW=()=>MOB||T(()=>["low","ultralow"].includes(window.GFX.tier),false);
+const LOW=()=>MOB||window.RoomPreview?.low||T(()=>["low","ultralow"].includes(window.GFX.tier),false);
 
 const DEFS=API.defs;
 let ov=null,cv=null,renderer=null,camera=null,ray=null,ndc=null,chase=null;
@@ -317,9 +317,9 @@ function resize(){if(!renderer||!ov||ov.hidden)return;const w=window.innerWidth|
   camera.fov=camera.aspect<.8?74:60;camera.updateProjectionMatrix();}
 
 /* ───────── 걷기, 충돌, 둘러보기 ───────── */
-const PAD=0.3;
+const PAD=0.3,CLEARANCE=0.25;
 function blocked(x,z){const b=cur.bounds;if(x<b.x0+PAD||x>b.x1-PAD||z<b.z0+PAD||z>b.z1-PAD)return true;
-  for(const c of ro.colliders)if(x>c.x0-0.25&&x<c.x1+0.25&&z>c.z0-0.25&&z<c.z1+0.25)return true;return false;}
+  for(const c of ro.colliders)if(x>c.x0-CLEARANCE&&x<c.x1+CLEARANCE&&z>c.z0-CLEARANCE&&z<c.z1+CLEARANCE)return true;return false;}
 function reach(s){return s.id==="exit"?s.r+.32:s.r+.9;}
 function nearest(px,pz,loose){let best=null,bd=99;for(const s of ro.spots){const d=Math.hypot(px-s.x,pz-s.z);if(d<(loose?reach(s):s.r)&&d<bd){bd=d;best=s;}}return best;}
 function fire(s){if(!s)return false;K.snd("click");let msg=null;
@@ -358,8 +358,31 @@ function scanFloor({x,z},visit){
   }
   return {from,prev,X,Z};
 }
+// A floor tap in open space should not trigger a grid search or zigzag to
+// a cell centre. Intersect the whole segment with each padded collider.
+function clearSegment(x,z){
+  if(blocked(x,z)||blocked(av.x,av.z))return false;
+  const dx=x-av.x,dz=z-av.z;
+  for(const c of ro.colliders){
+    let start=0,end=1;
+    if(dx){
+      const a=(c.x0-CLEARANCE-av.x)/dx,b=(c.x1+CLEARANCE-av.x)/dx;
+      start=Math.max(start,Math.min(a,b));end=Math.min(end,Math.max(a,b));
+    }else if(av.x<=c.x0-CLEARANCE||av.x>=c.x1+CLEARANCE)continue;
+    if(dz){
+      const a=(c.z0-CLEARANCE-av.z)/dz,b=(c.z1+CLEARANCE-av.z)/dz;
+      start=Math.max(start,Math.min(a,b));end=Math.min(end,Math.max(a,b));
+    }else if(av.z<=c.z0-CLEARANCE||av.z>=c.z1+CLEARANCE)continue;
+    if(start<=end)return false;
+  }
+  return true;
+}
 function walkTo(x,z,spot){
   stopWalk();
+  if(clearSegment(x,z)){
+    av.tx=x;av.tz=z;waitSpot=spot;
+    return;
+  }
   let best,d2=Infinity;
   const grid=scanFloor(av,(i,px,pz)=>{
     const d=(px-x)**2+(pz-z)**2;
@@ -420,13 +443,20 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
   let ix=stick.x,iz=stick.z;if(keys.w||keys.arrowup)iz++;if(keys.s||keys.arrowdown)iz--;if(keys.a||keys.arrowleft)ix--;if(keys.d||keys.arrowright)ix++;
   let vx=0,vz=0;
   if(ix||iz){resume();stopWalk();const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw);vx=fx*iz-fz*ix;vz=fz*iz+fx*ix;}
-  else if(av.tx!=null){const dx=av.tx-av.x,dz=av.tz-av.z,d=Math.hypot(dx,dz);if(d<.02){av.x=av.tx;av.z=av.tz;nextStep();if(!ro)return;}else{vx=dx/d;vz=dz/d;}}
+  else while(av.tx!=null){
+    const dx=av.tx-av.x,dz=av.tz-av.z,d=Math.hypot(dx,dz);
+    if(d>=.02){vx=dx/d;vz=dz/d;break;}
+    av.x=av.tx;av.z=av.tz;nextStep();if(!ro)return;
+  }
   const vl=Math.hypot(vx,vz);let moving=vl>.01;
   if(moving){vx/=vl;vz/=vl;
     const step=Math.min(2.6*dt*Math.min(1,vl),av.tx==null?Infinity:Math.hypot(av.x-av.tx,av.z-av.tz));
     const x=av.x,z=av.z,nx=x+vx*step,nz=z+vz*step;
-    if(nx!==x&&!blocked(nx,z))av.x=nx;
-    if(nz!==z&&!blocked(av.x,nz))av.z=nz;
+    if(av.tx!=null&&!blocked(nx,nz)){av.x=nx;av.z=nz;}
+    else{
+      if(nx!==x&&!blocked(nx,z))av.x=nx;
+      if(nz!==z&&!blocked(av.x,nz))av.z=nz;
+    }
     if(av.x===x&&av.z===z){if(step!==0)stopWalk();moving=false;}else{av.yaw=Math.atan2(vx,vz);av.bob+=step*3.86;}}
   if(freeCam){camera.position.lerp(freeCam.pos,Math.min(1,dt*6));camera.lookAt(freeCam.look);}
   else if(viewMode==="first"){camera.position.set(av.x,1.56,av.z);const ch=Math.cos(camPitch);
@@ -459,13 +489,14 @@ API.input=e=>{
   (e.type==="keydown"?kd:ku)?.(e);
 };
 function bind(){if(kd)return;
-  kd=e=>{if(!openFlag)return;const k=(e.key||"").toLowerCase();
+  const key=e=>/^Key[A-Z]$/.test(e.code)&&/^[\u3131-\u318e\uac00-\ud7a3]$/.test(e.key)?e.code.slice(3).toLowerCase():(e.key||"").toLowerCase();
+  kd=e=>{if(!openFlag)return;const k=key(e);
     if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","e","v","escape","1","2","3","4","5"," "].includes(k)){e.preventDefault();e.stopImmediatePropagation();}
     if(k==="escape"){close();return;}if(k==="e"||k===" "){if(!e.repeat&&!freeCam)useNear(null);return;}
     if(k==="v"){if(!e.repeat)$("rmView").onclick();return;}
     if(/^[1-5]$/.test(k)){const c=(cur.cams||[])[+k-1];if(c)setCam(c.id);return;}
     keys[k]=true;};
-  ku=e=>{keys[(e.key||"").toLowerCase()]=false;};rs=()=>resize();
+  ku=e=>{keys[key(e)]=false;};rs=()=>resize();
   if(!window.IndoorAccess){addEventListener("keydown",kd,true);addEventListener("keyup",ku,true);}
   addEventListener("resize",rs);addEventListener("blur",releaseInput);addEventListener("visibilitychange",cancelOnHide);}
 function unbind(){if(kd)removeEventListener("keydown",kd,true);if(ku)removeEventListener("keyup",ku,true);if(rs)removeEventListener("resize",rs);kd=ku=rs=null;removeEventListener("blur",releaseInput);removeEventListener("visibilitychange",cancelOnHide);releaseInput();}
@@ -497,7 +528,9 @@ function close(menu=false){if(!openFlag)return;openFlag=false;window.__indoor=fa
   const d=cur;dispose(ro);ro=null;cur=null;if(renderer)renderer.renderLists&&renderer.renderLists.dispose();
   clearTimeout(noteTimer);const b=host;host=null;const g=window.__g;
   if(b&&g?.P.inside===b){if(menu===true)g.renderBuildingCard(b);else g.exitBuilding();}
-  K.snd("click");T(()=>d&&d.onClose&&d.onClose(false));}
+  K.snd("click");T(()=>d&&d.onClose&&d.onClose(false));
+  window.RoomPreview?.leave();
+}
 API.visit=visit;API.open=open;API.close=close;API.isOpen=()=>openFlag;
 // 점검용: 시작 자리가 막혔는지, 다가갈 수 없는 둘러볼 곳이 있는지
 API.check=()=>{if(!ro)return null;
@@ -532,6 +565,7 @@ function list(){const ds=Object.values(DEFS).filter(d=>!d.hidden&&!d.batch);
   ds.forEach((d,i)=>K.act(`${d.icon||"🚪"} ${d.n}`,()=>{T(()=>G.closeCard());open(d.id);},i===0));}
 API.list=list;
 
+if(window.RoomPreview){API.ready=true;return;}
 K.ready(g=>{G=g;
   for(const d of Object.values(DEFS))wire(d);
   const X=K.X();

@@ -30,6 +30,10 @@ function route(url, req) {
   if (url.pathname.endsWith("/sw.js")) return "pass";
   // 배경 음악(audio/bgm, 곡당 0.5~1MB): 미리 받지도 캐시에 넣지도 않는다. 오디오 요소는 Range 요청(206)을 쓰므로 브라우저에 그대로 맡긴다
   if (url.pathname.startsWith(SCOPE.pathname + "audio/bgm/")) return "pass";
+  // Bypass the index preload scanner on a controlled direct visit.
+  if (req.mode === "navigate" && (url.pathname === SCOPE.pathname || url.pathname === SCOPE.pathname+"index.html")
+      && ["60","62","62-1","63","70","103","151"].includes(url.searchParams.get("interior"))
+      && url.searchParams.get("rooms") !== "0" && !["field","gps"].includes(url.searchParams.get("mode"))) return "room";
   if (req.mode === "navigate" || /\.html?$/.test(url.pathname) || url.pathname === SCOPE.pathname) return "net";
   if (DEV) return "net";
   if (url.searchParams.has("v")) return "cache";
@@ -117,7 +121,11 @@ if (typeof self.addEventListener === "function") {
     const req = ev.request; let how;
     try { how = route(new URL(req.url), req); } catch (_) { return; }
     if (how === "pass") return;
-    if (how === "net") ev.respondWith(net(req, req.mode === "navigate" || /\.html?$/.test(new URL(req.url).pathname) ? SHELL : RT));
+    if (how === "room") {
+      const target = new URL("interior.html", SCOPE);
+      target.search = new URL(req.url).search;
+      ev.respondWith(Response.redirect(target.href, 302));
+    } else if (how === "net") ev.respondWith(net(req, req.mode === "navigate" || /\.html?$/.test(new URL(req.url).pathname) ? SHELL : RT));
     else if (how === "cache") ev.respondWith(cacheFirst(req));
     else if (how === "swr") ev.respondWith(swr(req, RT, ev));
     else if (how === "font") ev.respondWith(swr(req, FONTS, ev));

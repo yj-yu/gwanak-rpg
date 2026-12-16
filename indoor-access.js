@@ -132,7 +132,22 @@ function indoorKey(e){
 addEventListener("keydown",indoorKey,true);addEventListener("keyup",indoorKey,true);
 window.IndoorAccess={route,prepare,offer,picks,visit,goFloor};
 // Share a room without selecting a role, switching save slots or teleporting.
-const preview=new URLSearchParams(location.search).get("interior");
+const query=new URLSearchParams(location.search),preview=query.get("interior");
+if(window.RoomPreview){
+  const {leave}=window.RoomPreview;
+  if(!buildings.has(preview)){leave();return;}
+  addEventListener("DOMContentLoaded",async()=>{
+    try{
+      const def=await prepare({dong:preview},query.get("floor"));
+      if(!Rooms.visit(def,null))throw Error("Room unavailable");
+      document.getElementById("preview-loading").hidden=true;
+    }catch(error){
+      console.warn("[rooms] preview",error);
+      leave();
+    }
+  },{once:true});
+  return;
+}
 if(preview&&/^\d{1,4}(?:-\d{1,3})?$/.test(preview)){
   addEventListener("DOMContentLoaded",()=>window.PlayKit?.ready(g=>{
     const b=g.BYDONG.get(preview);

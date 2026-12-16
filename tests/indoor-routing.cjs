@@ -30,6 +30,15 @@ function finish(room,dt){
   assert.equal(room.av.tx,null,"walk must terminate");
 }
 
+// No grid allocation, no cell snapping or extra turns on a clear segment.
+for(const [x,z] of [[2.17,1.41],[-2,2.2],[1.11,0]]){
+  const goal=action("direct",x,z),ro={colliders:[],spots:[goal]};
+  const walk=make({bounds,spawn},ro);
+  walk.go(goal);
+  assert.equal(ro.grid,undefined);finish(walk,1/60);
+  assert.equal(walk.av.x,x);assert.equal(walk.av.z,z);assert.equal(goal.hits,1);
+}
+
 // Free space around a spot across a sealed partition does not imply reachability.
 const wall={x0:-.1,x1:.1,z0:-4,z1:4};
 const left=action("left",-2,2),right=action("right",2,1),door=action("exit",.55,-1,.3);
