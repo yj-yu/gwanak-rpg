@@ -18,7 +18,7 @@ url.search="?server=off&gfx=low&tut=0&role=student&sw=0";
     const g=__g;g.setSpeed(0);
     const selected=g.B.filter(IndoorAccess.route);
     return [selected.length,new Set(selected.map(b=>b.dong).filter(Boolean)).size,
-      performance.getEntriesByType("resource").filter(r=>/(room-(atrium|lecture|library|cafeteria|kwanjeong|studygarden|admin|museum|kyujanggak)|kwanjeong-vista)\.js/.test(r.name)).length];
+      performance.getEntriesByType("resource").filter(r=>/(room-(moa|atrium|lecture|library|cafeteria|kwanjeong|studygarden|admin|museum|kyujanggak)|kwanjeong-vista)\.js/.test(r.name)).length];
   });
   console.log("Available interiors, unique building numbers, builders on boot",count);
   assert.ok(count[1]>=180&&count[2]===0);
@@ -81,9 +81,25 @@ url.search="?server=off&gfx=low&tut=0&role=student&sw=0";
   assert.ok(await p.evaluate(()=>["board","slides","seat"].every(id=>Rooms.use(id))));
   await p.keyboard.press("Escape");
   assert.ok(await p.evaluate(()=>!window.__indoor&&!__g.P.inside));
-  await enter("151","gw-gallery-151");
+  await enter("151","gw-moa");
   await shot("gallery");
   assert.ok(await p.evaluate(()=>["lighting","sculpture","palette"].every(id=>Rooms.use(id))));
+  const moaLift=async id=>{
+    await p.evaluate(()=>Rooms.use("lift"));
+    await p.waitForFunction(id=>Rooms.state().room===id&&Rooms.state().calls>0,id);
+    assert.deepEqual(await p.evaluate(()=>Rooms.check().unreachable),[]);
+    assert.ok(await p.evaluate(()=>__g.P.inside?.dong==="151"&&Rooms.state().calls<160));
+    console.log(id,await state());
+  };
+  await moaLift("gw-moalight");
+  await shot("light");
+  assert.ok(await p.evaluate(()=>Rooms.use("wave")&&Rooms.use("palette")&&document.getElementById("rmNote").textContent==="보랏빛")); /*i18n-skip*/
+  await moaLift("gw-moa");
+  await p.evaluate(()=>document.getElementById("rmMenu").click());
+  assert.ok(await p.evaluate(()=>__g.P.inside?.dong==="151"&&!document.getElementById("card").hidden));
+  await p.evaluate(()=>document.querySelector('[data-key="indoor-3f"]').click());
+  await p.waitForFunction(()=>Rooms.state().room==="gw-moalight");
+  assert.ok(await p.evaluate(()=>Rooms.use("palette")&&document.getElementById("rmNote").textContent==="청록빛")); /*i18n-skip*/
   await exit();
   await enter("62-1","gw-kwanjeong");
   await shot("kwanjeong");

@@ -17,6 +17,7 @@ const {goFloor}=win.IndoorAccess;
 (async()=>{
   assert.equal(await goFloor(main,"gw-admin"),false);
   assert.equal(await goFloor(garden,main),false);
+  assert.equal(await goFloor(main,"gw-moalight"),false);
   assert.equal(requested.length,0);
   const broken=goFloor(main,garden);
   assert.equal(requested[0].src,"room-studygarden.js?v=123abc");
