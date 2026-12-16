@@ -14,6 +14,13 @@ const {chromium}=require("playwright");
       &&window.Woosuk?.ready&&window.B200?.ready&&window.__g?.scene.getObjectByName("campus-passage-255"),null,{timeout:140000});
     const results=await page.evaluate(()=>{
       const g=__g,edu=ZoneArts.meshes.edu.m,art=ZoneArts.meshes.art.m;
+      for(const [name,group] of Object.entries(ZoneArts.meshes)){
+        const geo=group.m.geometry;
+        for(const attr of ["position","normal"]){
+          if(!geo.attributes[attr].array.every(Number.isFinite))throw Error(name+" has non-finite "+attr);
+        }
+        if(!Number.isFinite(geo.boundingSphere.radius))throw Error(name+" has invalid bounds");
+      }
       const height=(mesh,x,z,y,down=true)=>{
         mesh.updateWorldMatrix(true,true);
         const hit=new THREE.Raycaster(new THREE.Vector3(x,y,z),new THREE.Vector3(0,down?-1:1,0)).intersectObject(mesh,true)[0];

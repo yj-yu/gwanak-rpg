@@ -352,7 +352,7 @@ function buildOne(A,b,s){
   let nq=0;
   const drawWalls=(Pw,fa,fb,inner)=>{const cc=area(Pw)>0;
     for(let i=0;i<Pw.length;i++){const a=Pw[i],c=Pw[(i+1)%Pw.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<0.2)continue;const n=edgeN(a,c,cc);
-      const nb=Math.max(1,Math.round(L/BAYW));const e={a,c,L,n,i,front:i===front,inner};const sk=shadeK(n)*(s.k||1);
+      const nb=Math.max(1,Math.round(L/BAYW));const e={a,c,L,n,i,ry:Math.atan2(c[1]-a[1],c[0]-a[0]),front:i===front,inner};const sk=shadeK(n)*(s.k||1);
       for(let k=0;k<nb;k++){const t0=k/nb,t1=(k+1)/nb;const pa=[a[0]+(c[0]-a[0])*t0,a[1]+(c[1]-a[1])*t0],pc=[a[0]+(c[0]-a[0])*t1,a[1]+(c[1]-a[1])*t1];
         const md=[(pa[0]+pc[0])/2,(pa[1]+pc[1])/2];const ga=gh(pa[0]+n[0]*0.6,pa[1]+n[1]*0.6),gc=gh(pc[0]+n[0]*0.6,pc[1]+n[1]*0.6);
         for(let f=fa;f<fb;f++){const y0=Y0+f*FH,y1=y0+FH;const ba=Math.max(y0,ga-0.6),bc=Math.max(y0,gc-0.6);if(ba>=y1-0.02&&bc>=y1-0.02)continue;
