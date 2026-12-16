@@ -115,3 +115,67 @@ ro.colliders.push(wall);
 finish(interrupted,.05);
 assert.equal(goal.hits,0);
 console.log("PASS: indoor connectivity, corner clearance, counter access and interruption");
+
+// Test every guided leg on both floors of Engineering 1, including the two
+// arrivals and trips between side rooms that have to go through two doors.
+{
+  const window={THREE:require("../three.min.js")};
+  const Rooms=window.Rooms={defs:{},register(id,d){this.defs[id]=d;}};
+  new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"../room-slab.js"),"utf8"))(
+    window,Rooms,{L:(_,en)=>en,hour:()=>12,rain:()=>false});
+  const g=new Proxy({createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]||(()=>{})});
+  const build=new Function("window","document",`
+    const LOW=()=>true,ro=null,buildAvatar=()=>({grp:new window.THREE.Group()});
+    ${part("function batchStatic(","function prepareActor(")}
+    return build;
+  `)(window,{createElement:()=>({getContext:()=>g})});
+  let legs=0,turns=0;
+  for(const id of ["gw-slab","gw-seminar"]){
+    const def=Rooms.defs[id],room=build(def);
+    if(id==="gw-seminar"){
+      const model=room.spots.find(s=>s.id==="model");
+      const shuttle=room.scene.children.find(o=>o.isGroup&&o.userData.live&&o.children.length>1);
+      let t=0;
+      function tick(n){
+        while(n-->0){
+          t+=.05;
+          const prev=shuttle.position.clone();
+          for(const f of room.anims)f(t,.05);
+          if(t>.05)assert(shuttle.position.distanceTo(prev)<.08,"no jump on parking");
+        }
+      }
+      tick(1);
+      const park=shuttle.position.clone();
+      model.fn(model);tick(27);
+      assert(shuttle.position.distanceTo(park)>.8);
+      model.fn(model);tick(200);
+      assert(shuttle.position.distanceTo(park)<1e-5,"returns to the near stop");
+    }
+    const stops=def.cams.filter(s=>s.walk).map(cam=>({cam,spot:room.spots.find(s=>s.id===cam.walk)}));
+    for(const spawn of [def.spawn,def.liftSpawn,...stops.map(s=>s.spot)]){
+      for(const {cam,spot} of stops){
+        if(spawn===spot)continue;
+        const sim=make({...def,spawn:{x:spawn.x,z:spawn.z}},room);
+        const a=sim.av;
+        assert(!sim.blocked(a.x,a.z));
+        sim.setCam(cam.id);
+        let angle;
+        for(let i=0;i<900&&a.tx!=null;i++){
+          const x=a.x,z=a.z;
+          sim.step(.05);
+          assert(!sim.blocked(a.x,a.z));
+          if(Math.hypot(a.x-x,a.z-z)<1e-6)continue;
+          const heading=Math.atan2(a.x-x,a.z-z);
+          if(angle!=null&&Math.cos(heading-angle)<.999)turns++;
+          angle=heading;
+        }
+        assert.equal(a.tx,null);
+        assert(Math.hypot(a.x-spot.x,a.z-spot.z)<.15,id+" "+cam.id);
+        legs++;
+      }
+    }
+  }
+  assert.equal(legs,50);
+  assert(turns<2*legs,"avoid grid zigzags on open stretches");
+  console.log("PASS: Engineering 1",legs,"routes,",turns,"turns");
+}

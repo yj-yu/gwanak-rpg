@@ -32,7 +32,7 @@ function route(url, req) {
   if (url.pathname.startsWith(SCOPE.pathname + "audio/bgm/")) return "pass";
   // Bypass the index preload scanner on a controlled direct visit.
   if (req.mode === "navigate" && (url.pathname === SCOPE.pathname || url.pathname === SCOPE.pathname+"index.html")
-      && ["60","62","62-1","63","67","70","71","103","109","151"].includes(url.searchParams.get("interior"))
+      && ["60","62","62-1","63","67","70","71","103","109","151","301"].includes(url.searchParams.get("interior"))
       && url.searchParams.get("rooms") !== "0" && !["field","gps"].includes(url.searchParams.get("mode"))) return "room";
   if (req.mode === "navigate" || /\.html?$/.test(url.pathname) || url.pathname === SCOPE.pathname) return "net";
   if (DEV) return "net";

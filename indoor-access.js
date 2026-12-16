@@ -18,6 +18,8 @@ const entryNames=()=>({
   rehearsal:L("두레문예관 연습실","Dure rehearsal room"),
   jahayeon:L("자하연 2층 학생식당","Jahayeon 2F Student Dining"),
   staffdining:L("자하연 3층 교직원식당","Jahayeon 3F Faculty and Staff Dining"),
+  slab:L("제1공학관 315호 S-Lab","Engineering 1, S-Lab 315"),
+  seminar:L("제1공학관 417호 세미나실","Engineering 1, Seminar Room 417"),
   gym:L("종합체육관 농구장과 탁구장","Gym basketball and table tennis"),
   museum:L("박물관 전시실","Museum gallery"),
   cafeteria:L("학생회관 식당","Student Center cafeteria"),
@@ -27,12 +29,13 @@ const entryNames=()=>({
   social:L("휴게 라운지","Student lounge"),
   general:L("건물 로비","Entrance lobby")
 });
-const buildings=new Map([["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["71","gym"],["103","kyujanggak"],["109","jahayeon"],["151","moa"]]);
+const buildings=new Map([["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["71","gym"],["103","kyujanggak"],["109","jahayeon"],["151","moa"],["301","slab"]]);
 // One source for the building menu, deep links, lift pairs and shared builders.
 const floors=new Map([
   ["kwanjeong",{floor:2,room:"studygarden",builder:"studygarden"}],
   ["moa",{floor:3,room:"moalight",builder:"moa"}],
   ["dure",{floor:3,room:"rehearsal",builder:"dure"}],
+  ["slab",{floor:4,room:"seminar",builder:"slab"}],
   ["jahayeon",{floor:3,room:"staffdining",builder:"jahayeon"}]
 ]);
 const lifts=new Map(),builders=new Map();
@@ -47,7 +50,7 @@ function route(b){
   if(buildings.has(d))return buildings.get(d);
   if(b.k==="art"||/박물관|미술관|전시관/.test(b.name))return "gallery";
   if(b.k==="library"||b.k==="dorm"||b.k==="club"||b.k==="food")return "social";
-  if(d==="301"||b.k==="lecture"||window.__g?.LECT_AT?.has(b))return "lecture";
+  if(b.k==="lecture"||window.__g?.LECT_AT?.has(b))return "lecture";
   return b.k==="lab"||/연구|과학/.test(b.name)?"science":"general";
 }
 function load(src){

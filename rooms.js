@@ -412,6 +412,11 @@ function walkTo(x,z,spot){
   nextStep();
 }
 function nextStep(){
+  // The grid alternates straight and diagonal runs around furniture. Walk
+  // to the furthest visible bend without ever cutting a padded corner.
+  for(let i=0;i<route.length-1;i++){
+    if(clearSegment(route[i].x,route[i].z)){route.length=i+1;break;}
+  }
   const step=route.pop();
   if(step){av.tx=step.x;av.tz=step.z;return;}
   av.tx=av.tz=null;
