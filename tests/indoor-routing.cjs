@@ -9,7 +9,7 @@ function part(start,end){
 }
 const make=new Function("cur","ro",`
   const API={},K={snd(){}},av={...cur.spawn,bob:0},stick={x:0,z:0},keys={};
-  let route=[],waitSpot=null,camYaw=0,camPitch=0,hintT=0,dragging=false;
+  let freeCam=null,route=[],waitSpot=null,camYaw=0,camPitch=0,hintT=0,dragging=false;
   const $=()=>({classList:{remove(){}}});
   function resume(){}
   ${part("function stopWalk(","function releaseInput(")}
@@ -17,7 +17,7 @@ const make=new Function("cur","ro",`
   ${part("API.check=","API.state=")}
   ${part("function setCam(","API.setCam=")}
   function step(dt){
-    ${part("  let ix=stick.x","  if(freeCam){camera.position.lerp")}
+    ${part("  let ix=stick.x","  if(freeCam?.action){")}
     return moving;
   }
   return {check:API.check,av,blocked,step,segmentLimit,setCam,stick,go:s=>walkTo(s.x,s.z,s)};
@@ -116,13 +116,15 @@ finish(interrupted,.05);
 assert.equal(goal.hits,0);
 console.log("PASS: indoor connectivity, corner clearance, counter access and interruption");
 
-// Test every guided leg on both floors of Engineering 1, including the two
+// Test every guided leg in Engineering 1 and the observatory, including the two
 // arrivals and trips between side rooms that have to go through two doors.
 {
   const window={THREE:require("../three.min.js")};
   const Rooms=window.Rooms={defs:{},register(id,d){this.defs[id]=d;}};
-  new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"../room-slab.js"),"utf8"))(
-    window,Rooms,{L:(_,en)=>en,hour:()=>12,rain:()=>false});
+  for(const file of ["room-slab.js","room-observatory.js"]){
+    new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"..",file),"utf8"))(
+      window,Rooms,{L:(_,en)=>en,hour:()=>12,rain:()=>false});
+  }
   const g=new Proxy({createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]||(()=>{})});
   const build=new Function("window","document",`
     const LOW=()=>true,ro=null,buildAvatar=()=>({grp:new window.THREE.Group()});
@@ -130,7 +132,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     return build;
   `)(window,{createElement:()=>({getContext:()=>g})});
   let legs=0,turns=0;
-  for(const id of ["gw-slab","gw-seminar"]){
+  for(const id of ["gw-slab","gw-seminar","gw-observatory","gw-dome"]){
     const def=Rooms.defs[id],room=build(def);
     if(id==="gw-seminar"){
       const model=room.spots.find(s=>s.id==="model");
@@ -175,7 +177,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
     }
   }
-  assert.equal(legs,50);
+  assert.equal(legs,100);
   assert(turns<2*legs,"avoid grid zigzags on open stretches");
-  console.log("PASS: Engineering 1",legs,"routes,",turns,"turns");
+  console.log("PASS: Engineering 1 and observatory",legs,"routes,",turns,"turns");
 }

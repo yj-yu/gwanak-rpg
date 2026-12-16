@@ -20,6 +20,8 @@ const entryNames=()=>({
   staffdining:L("자하연 3층 교직원식당","Jahayeon 3F Faculty and Staff Dining"),
   slab:L("제1공학관 315호 S-Lab","Engineering 1, S-Lab 315"),
   seminar:L("제1공학관 417호 세미나실","Engineering 1, Seminar Room 417"),
+  observatory:L("천문대 관측 안내실","Observatory visitor hall"),
+  dome:L("천문대 관측 돔","Observatory dome"),
   gym:L("종합체육관 농구장과 탁구장","Gym basketball and table tennis"),
   museum:L("박물관 전시실","Museum gallery"),
   cafeteria:L("학생회관 식당","Student Center cafeteria"),
@@ -29,12 +31,13 @@ const entryNames=()=>({
   social:L("휴게 라운지","Student lounge"),
   general:L("건물 로비","Entrance lobby")
 });
-const buildings=new Map([["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["71","gym"],["103","kyujanggak"],["109","jahayeon"],["151","moa"],["301","slab"]]);
+const buildings=new Map([["46","observatory"],["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["71","gym"],["103","kyujanggak"],["109","jahayeon"],["151","moa"],["301","slab"]]);
 // One source for the building menu, deep links, lift pairs and shared builders.
 const floors=new Map([
   ["kwanjeong",{floor:2,room:"studygarden",builder:"studygarden"}],
   ["moa",{floor:3,room:"moalight",builder:"moa"}],
   ["dure",{floor:3,room:"rehearsal",builder:"dure"}],
+  ["observatory",{floor:2,room:"dome",builder:"observatory"}],
   ["slab",{floor:4,room:"seminar",builder:"slab"}],
   ["jahayeon",{floor:3,room:"staffdining",builder:"jahayeon"}]
 ]);
@@ -133,7 +136,7 @@ function offer(b,act){
 }
 function picks(g){
   const labels=entryNames();
-  for(const id of ["62-1","62","63","301","151","67","71","70","103","109","60","138"]){
+  for(const id of ["62-1","62","63","301","46","151","67","71","70","103","109","60","138"]){
     const b=g?.BYDONG.get(id),k=route(b);if(!k)continue;
     const name=L("{s}동","Bldg {s}").replace("{s}",id)+"  "+labels[k];
     const btn=g.act(name,()=>visit(b,false,btn),id==="62","indoor-"+id);

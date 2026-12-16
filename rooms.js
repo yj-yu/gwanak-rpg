@@ -107,6 +107,15 @@ function build(def){
     },
     spot(o){o=Object.assign({r:1.1},o);r.spots.push(o);return o;},
     anim(fn){r.anims.push(fn);},
+    // A room may supply a close-up at an interaction point. Keep the
+    // walking controls and suspend the covered WebGL scene until departure.
+    inspect(canvas,action,draw){
+      if(ro!==r||!openFlag)return;
+      stopWalk();dropView();
+      canvas.id="rmInspect";cv.after(canvas);
+      freeCam={canvas,action,draw};header();hintT=0;
+      $("rmNote").classList.remove("show");updateUse(action);
+    },
     host(spec){r.person=spec;},
     // 바닥, 네 벽, 천장, 천장 등. floor/wall/ceil은 색(숫자)이나 재질
     shell(o){o=o||{};const b=def.bounds,W=b.x1-b.x0,D=b.z1-b.z0,H=def.h||2.6,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;
@@ -209,6 +218,8 @@ function css(){if($("rooms-css"))return;const s=document.createElement("style");
 #rooms-ov{position:fixed;inset:0;z-index:2147483001;background:#10161b;overflow:hidden;user-select:none;font-family:inherit;isolation:isolate;--rx:max(14px,env(safe-area-inset-left));--ry:max(14px,env(safe-area-inset-top));--rb:max(16px,env(safe-area-inset-bottom));--rr:max(14px,env(safe-area-inset-right))}
 #rooms-ov[hidden],#rooms-ov [hidden]{display:none!important}
 #rooms-cv{width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+#rmInspect{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;padding:64px 0 113px;object-fit:contain;background:#030712;pointer-events:none}
+@media(max-height:530px){#rmInspect{padding:12px 0 60px}}
 #rooms-cv:active{cursor:grabbing}
 #rooms-ov button{font:inherit;font-size:13px;font-weight:600;padding:9px 13px;border:0;line-height:1.3;border-radius:9px;background:#ffffff10;color:inherit;cursor:pointer;white-space:nowrap;touch-action:manipulation}
 #rooms-ov button:focus-visible{outline:2px solid #ffc865}
@@ -268,7 +279,8 @@ function header(){if(!ov||!cur)return;
   w.innerHTML=(cur.cams||[]).map((c,i)=>`<button type="button" data-cam="${E(c.id)}" aria-pressed="${freeCam?.id===c.id}">${MOB?"":(i+1)+"  "}${E(tr(c.n))}</button>`).join("");
   w.querySelectorAll("[data-cam]").forEach(b=>b.onclick=()=>setCam(b.dataset.cam));}
 
-function resume(){if(freeCam){freeCam=null;const c=thirdCam();camera.position.copy(c.pos);header();}}
+function dropView(){freeCam?.canvas?.remove();freeCam=null;}
+function resume(){if(freeCam){dropView();hintT=0;const c=thirdCam();camera.position.copy(c.pos);header();}}
 function overlay(){if(ov)return;css();
   ov=document.createElement("div");ov.id="rooms-ov";ov.hidden=true;
   ov.innerHTML=`<canvas id="rooms-cv" tabindex="-1"></canvas>
@@ -330,9 +342,10 @@ function reach(s){return s.id==="exit"?s.r+.32:s.r+.9;}
 function nearest(px,pz,loose){let best=null,bd=99;for(const s of ro.spots){const d=Math.hypot(px-s.x,pz-s.z);if(d<(loose?reach(s):s.r)&&d<bd){bd=d;best=s;}}return best;}
 function fire(s){if(!s)return false;K.snd("click");let msg=null;
   try{msg=s.fn?s.fn(s):null;}catch(e){console.warn("Rooms spot",e);}
+  if(s===freeCam?.action)updateUse(s);
   if(msg===false)return true;
   note(typeof msg==="string"?msg:(s.d?`${tr(s.n)}: ${tr(s.d)}`:tr(s.n)));return true;}
-function useNear(pt){if(!ro)return false;return fire(pt?nearest(pt.x,pt.z,false):nearest(av.x,av.z,true));}
+function useNear(pt){if(!ro)return false;if(freeCam?.action)return fire(freeCam.action);return fire(pt?nearest(pt.x,pt.z,false):nearest(av.x,av.z,true));}
 API.use=id=>{if(!ro)return false;return fire(ro.spots.find(s=>s.id===id));};
 // Anchor the grid on the walker to avoid snapping at narrow gaps. Both taps
 // and diagnostics visit only connected cells, reusing storage within this room.
@@ -423,7 +436,7 @@ function nextStep(){
   const s=waitSpot;waitSpot=null;
   if(s&&Math.hypot(av.x-s.x,av.z-s.z)<reach(s))fire(s);
 }
-function tap(e){if(!ro)return;const r=cv.getBoundingClientRect();
+function tap(e){if(!ro)return;if(freeCam?.action){fire(freeCam.action);return;}const r=cv.getBoundingClientRect();
   ndc.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,camera);
   const hit=ray.intersectObjects(ro.floors,false)[0];if(!hit)return;resume();
   const s=nearest(hit.point.x,hit.point.z,false);
@@ -464,7 +477,7 @@ function setCam(id){const c=(cur.cams||[]).find(x=>x.id===id);if(!c)return;
   }
   if(c.use){$("rmCams").classList.remove("expanded");API.use(c.use);return;}
   const TH=window.THREE;
-  stopWalk();freeCam={id,pos:new TH.Vector3(...c.pos),look:new TH.Vector3(...c.look)};header();camera.position.copy(freeCam.pos);camera.lookAt(freeCam.look);note("🎥 "+tr(c.n),1800);}
+  stopWalk();dropView();freeCam={id,pos:new TH.Vector3(...c.pos),look:new TH.Vector3(...c.look)};header();camera.position.copy(freeCam.pos);camera.lookAt(freeCam.look);note("🎥 "+tr(c.n),1800);}
 API.setCam=setCam;
 
 function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(document.hidden){lastT=now;return;}
@@ -495,6 +508,10 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
     camYaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*f;
     camPitch+=((arriving?(dest.pitch??0):.09)-camPitch)*f;
   }
+  if(freeCam?.action){
+    freeCam.draw(dt);
+    return;
+  }
   if(freeCam){camera.position.lerp(freeCam.pos,Math.min(1,dt*6));camera.lookAt(freeCam.look);}
   else if(viewMode==="first"){camera.position.set(av.x,1.56,av.z);const ch=Math.cos(camPitch);
     camera.lookAt(av.x-Math.sin(camYaw)*ch*6,1.56-Math.sin(camPitch)*6,av.z-Math.cos(camYaw)*ch*6);}
@@ -521,9 +538,10 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
   hostStep(ro,dt);
   for(const fn of ro.anims)fn(animT,dt);
   // 가까운 것 안내 단추는 0.2초마다만 고친다
-  if((hintT-=dt)<=0){hintT=0.2;const s=freeCam?null:nearest(av.x,av.z,true),u=$("rmUse");
-    if(u){const t=s?(MOB?"":"E  ")+tr(s.n):"";if(u.textContent!==t)u.textContent=t;u.hidden=!s;}}
+  if((hintT-=dt)<=0){hintT=0.2;updateUse(freeCam?null:nearest(av.x,av.z,true));}
   renderer.render(ro.scene,camera);}
+function updateUse(s){const u=$("rmUse");
+    if(u){const t=s?(MOB?"":"E  ")+tr(s.n):"";if(u.textContent!==t)u.textContent=t;u.hidden=!s;}}
 
 API.input=e=>{
   if(e.key==="Tab"){
@@ -540,7 +558,7 @@ function bind(){if(kd)return;
   const key=e=>/^Key[A-Z]$/.test(e.code)&&/^[\u3131-\u318e\uac00-\ud7a3]$/.test(e.key)?e.code.slice(3).toLowerCase():(e.key||"").toLowerCase();
   kd=e=>{if(!openFlag)return;const k=key(e);
     if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","e","v","escape","1","2","3","4","5"," "].includes(k)){e.preventDefault();e.stopImmediatePropagation();}
-    if(k==="escape"){close();return;}if(k==="e"||k===" "){if(!e.repeat&&!freeCam)useNear(null);return;}
+    if(k==="escape"){close();return;}if(k==="e"||k===" "){if(!e.repeat)useNear(null);return;}
     if(k==="v"){if(!e.repeat)$("rmView").onclick();return;}
     if(/^[1-5]$/.test(k)){const c=(cur.cams||[])[+k-1];if(c&&!e.repeat)setCam(c.id);return;}
     keys[k]=true;};
@@ -561,7 +579,7 @@ function visit(def,building){if(!def)return false;
   else{host=building;const g=window.__g;g?.clearWalkKeys?.();if(g?.P){g.P.mt=null;g.P.route=[];if(g.joy)g.joy.on=false;}}
   releaseInput();cur=def;ro=next;viewMode=def.first?"first":"third";animT=0;
   const sp=def.spawn||{x:0,z:0,yaw:0};av.x=sp.x;av.z=sp.z;av.yaw=sp.yaw||0;av.tx=av.tz=null;
-  freeCam=null;camYaw=sp.cam==null?(sp.yaw||0)+Math.PI:sp.cam;camPitch=sp.pitch??def.pitch??.2;camDist=2.2;
+  dropView();camYaw=sp.cam==null?(sp.yaw||0)+Math.PI:sp.cam;camPitch=sp.pitch??def.pitch??.2;camDist=2.2;
   if(def.first)av.yaw=camYaw+Math.PI;
   ov.hidden=false;openFlag=true;window.__indoor=true;resize();header();
   const c=thirdCam();camera.position.copy(c.pos);camera.lookAt(c.look);
@@ -573,7 +591,7 @@ function visit(def,building){if(!def)return false;
   T(()=>def.onOpen&&def.onOpen());return true;}
 function close(menu=false){if(!openFlag)return;openFlag=false;window.__indoor=false;
   if(rafId){cancelAnimationFrame(rafId);rafId=0;}unbind();if(ov)ov.hidden=true;
-  const d=cur;dispose(ro);ro=null;cur=null;if(renderer)renderer.renderLists&&renderer.renderLists.dispose();
+  const d=cur;dropView();dispose(ro);ro=null;cur=null;if(renderer)renderer.renderLists&&renderer.renderLists.dispose();
   clearTimeout(noteTimer);const b=host;host=null;const g=window.__g;
   if(b&&g?.P.inside===b){if(menu===true)g.renderBuildingCard(b);else g.exitBuilding();}
   K.snd("click");T(()=>d&&d.onClose&&d.onClose(false));
@@ -591,7 +609,7 @@ API.check=()=>{if(!ro)return null;
     return !pending.length;
   });
   return {spawnBlocked:!grid,unreachable:pending.map(s=>s.id),colliders:ro.colliders.length};};
-API.state=()=>({open:openFlag,room:cur&&cur.id,view:viewMode,avatar:{x:av.x,z:av.z},spots:ro?ro.spots.map(s=>s.id):[],meshes:ro?ro.scene.children.length:0,saved:ro?.saved||0,calls:renderer?.info?.render.calls||0,actor:!!ro?.actor,resident:!!ro?.person?.actor});
+API.state=()=>({open:openFlag,room:cur&&cur.id,view:viewMode,avatar:{x:av.x,z:av.z},spots:ro?ro.spots.map(s=>s.id):[],meshes:ro?ro.scene.children.length:0,saved:ro?.saved||0,calls:freeCam?.action?0:renderer?.info?.render.calls||0,actor:!!ro?.actor,resident:!!ro?.person?.actor});
 
 /* ───────── 입구: 문 앞 표지판, 건물 카드, 실내 공간 목록 ───────── */
 let G=null;
