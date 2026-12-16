@@ -16,6 +16,7 @@ const entryNames=()=>({
   moalight:L("미술관 3층 빛 전시실","MoA 3F light gallery"),
   dure:L("두레문예관 공연장","Dure Theater"),
   rehearsal:L("두레문예관 연습실","Dure rehearsal room"),
+  gym:L("종합체육관 농구장과 탁구장","Gym basketball and table tennis"),
   museum:L("박물관 전시실","Museum gallery"),
   cafeteria:L("학생회관 식당","Student Center cafeteria"),
   lecture:L("강의실","Lecture hall"),
@@ -24,7 +25,7 @@ const entryNames=()=>({
   social:L("휴게 라운지","Student lounge"),
   general:L("건물 로비","Entrance lobby")
 });
-const buildings=new Map([["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["103","kyujanggak"],["151","moa"]]);
+const buildings=new Map([["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["71","gym"],["103","kyujanggak"],["151","moa"]]);
 const lifts=new Map();
 for(const [a,b] of [["kwanjeong","studygarden"],["moa","moalight"],["dure","rehearsal"]]){
   lifts.set("gw-"+a,b);
@@ -125,7 +126,7 @@ function offer(b,act){
 }
 function picks(g){
   const labels=entryNames();
-  for(const id of ["62-1","62","63","301","151","67","70","103","60","138"]){
+  for(const id of ["62-1","62","63","301","151","67","71","70","103","60","138"]){
     const b=g?.BYDONG.get(id),k=route(b);if(!k)continue;
     const name=L("{s}동","Bldg {s}").replace("{s}",id)+"  "+labels[k];
     const btn=g.act(name,()=>visit(b,false,btn),id==="62","indoor-"+id);

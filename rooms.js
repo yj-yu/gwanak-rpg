@@ -100,6 +100,11 @@ function build(def){
     },
     group(x,y,z,ry,to){const g=new TH.Group();g.position.set(x||0,y||0,z||0);g.rotation.y=ry||0;(to||scene).add(g);return g;},
     solid(x0,x1,z0,z1){r.colliders.push({x0:Math.min(x0,x1),x1:Math.max(x0,x1),z0:Math.min(z0,z1),z1:Math.max(z0,z1)});},
+    // Full-height walls also shorten the third-person camera boom.
+    partition(x0,x1,z0,z1){
+      c.solid(x0,x1,z0,z1);
+      (r.walls??=[]).push(r.colliders[r.colliders.length-1]);
+    },
     spot(o){o=Object.assign({r:1.1},o);r.spots.push(o);return o;},
     anim(fn){r.anims.push(fn);},
     host(spec){r.person=spec;},
@@ -258,6 +263,7 @@ function header(){if(!ov||!cur)return;
   $("rmTitle").textContent=tr(cur.n);$("rmSub").textContent=tr(cur.sub||"");
   $("rmView").textContent=freeCam?tr(L("걷기","Walk")):viewMode==="first"?tr(L("3인칭","3rd person")):tr(L("1인칭","1st person"));
   $("rmMenu").hidden=!host;
+  $("rmAngles").textContent=tr(cur.cams?.some(c=>c.walk)?L("걸어가기","Walk to"):L("둘러보기","Views"));
   const w=$("rmCams");w.classList.remove("expanded");$("rmScenes").hidden=!(cur.cams||[]).length;
   w.innerHTML=(cur.cams||[]).map((c,i)=>`<button type="button" data-cam="${E(c.id)}" aria-pressed="${freeCam?.id===c.id}">${MOB?"":(i+1)+"  "}${E(tr(c.n))}</button>`).join("");
   w.querySelectorAll("[data-cam]").forEach(b=>b.onclick=()=>setCam(b.dataset.cam));}
@@ -362,20 +368,26 @@ function scanFloor({x,z},visit){
 // a cell centre. Intersect the whole segment with each padded collider.
 function clearSegment(x,z){
   if(blocked(x,z)||blocked(av.x,av.z))return false;
+  return segmentLimit(x,z,ro.colliders,CLEARANCE)>1;
+}
+// First intersection fraction along the segment from the walker. Use the
+// interpolated camera endpoint too, so turns at door jambs cannot cut through.
+function segmentLimit(x,z,boxes,pad){
+  let limit=Infinity;
   const dx=x-av.x,dz=z-av.z;
-  for(const c of ro.colliders){
+  for(const c of boxes){
     let start=0,end=1;
     if(dx){
-      const a=(c.x0-CLEARANCE-av.x)/dx,b=(c.x1+CLEARANCE-av.x)/dx;
+      const a=(c.x0-pad-av.x)/dx,b=(c.x1+pad-av.x)/dx;
       start=Math.max(start,Math.min(a,b));end=Math.min(end,Math.max(a,b));
-    }else if(av.x<=c.x0-CLEARANCE||av.x>=c.x1+CLEARANCE)continue;
+    }else if(av.x<=c.x0-pad||av.x>=c.x1+pad)continue;
     if(dz){
-      const a=(c.z0-CLEARANCE-av.z)/dz,b=(c.z1+CLEARANCE-av.z)/dz;
+      const a=(c.z0-pad-av.z)/dz,b=(c.z1+pad-av.z)/dz;
       start=Math.max(start,Math.min(a,b));end=Math.min(end,Math.max(a,b));
-    }else if(av.z<=c.z0-CLEARANCE||av.z>=c.z1+CLEARANCE)continue;
-    if(start<=end)return false;
+    }else if(av.z<=c.z0-pad||av.z>=c.z1+pad)continue;
+    if(start<=end)limit=Math.min(limit,start);
   }
-  return true;
+  return limit;
 }
 function walkTo(x,z,spot){
   stopWalk();
@@ -433,6 +445,18 @@ function thirdCam(){const b=cur.bounds,H=cur.h||2.6;
   chase.look.set(av.x-Math.sin(camYaw)*2.4,target,av.z-Math.cos(camYaw)*2.4);
   return chase;}
 function setCam(id){const c=(cur.cams||[]).find(x=>x.id===id);if(!c)return;
+  if(c.walk){
+    const spot=ro.spots.find(s=>s.id===c.walk);if(!spot)return;
+    $("rmCams").classList.remove("expanded");resume();
+    if(Math.hypot(av.x-spot.x,av.z-spot.z)<.32){stopWalk();fire(spot);return;}
+    // Arrive facing the activity. Never trigger a timed action or leave the
+    // building just because a navigation button was pressed.
+    walkTo(spot.x,spot.z,{...spot,guide:c,fn(){
+      camYaw=c.yaw??0;camPitch=c.pitch??0;av.yaw=camYaw+Math.PI;
+      hintT=0;return false;
+    }});
+    return;
+  }
   if(c.use){$("rmCams").classList.remove("expanded");API.use(c.use);return;}
   const TH=window.THREE;
   stopWalk();freeCam={id,pos:new TH.Vector3(...c.pos),look:new TH.Vector3(...c.look)};header();camera.position.copy(freeCam.pos);camera.lookAt(freeCam.look);note("🎥 "+tr(c.n),1800);}
@@ -458,10 +482,29 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
       if(nz!==z&&!blocked(av.x,nz))av.z=nz;
     }
     if(av.x===x&&av.z===z){if(step!==0)stopWalk();moving=false;}else{av.yaw=Math.atan2(vx,vz);av.bob+=step*3.86;}}
+  if(moving&&waitSpot?.guide&&!dragging){
+    const dest=waitSpot.guide;
+    const arriving=Math.hypot(waitSpot.x-av.x,waitSpot.z-av.z)<1.1;
+    const angle=(arriving?(dest.yaw??0):av.yaw-Math.PI)-camYaw;
+    const f=1-Math.exp(-dt*9);
+    camYaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*f;
+    camPitch+=((arriving?(dest.pitch??0):.09)-camPitch)*f;
+  }
   if(freeCam){camera.position.lerp(freeCam.pos,Math.min(1,dt*6));camera.lookAt(freeCam.look);}
   else if(viewMode==="first"){camera.position.set(av.x,1.56,av.z);const ch=Math.cos(camPitch);
     camera.lookAt(av.x-Math.sin(camYaw)*ch*6,1.56-Math.sin(camPitch)*6,av.z-Math.cos(camYaw)*ch*6);}
-  else{const c=thirdCam();camera.position.lerp(c.pos,Math.min(1,dt*10));camera.lookAt(c.look);}
+  else{
+    const c=thirdCam(),p=camera.position;
+    p.lerp(c.pos,Math.min(1,dt*10));
+    if(ro.walls){
+      const k=segmentLimit(p.x,p.z,ro.walls,.16);
+      if(k<=1){
+        p.x=av.x+(p.x-av.x)*k;p.z=av.z+(p.z-av.z)*k;
+        p.y=1.56+(p.y-1.56)*k;
+      }
+    }
+    camera.lookAt(c.look);
+  }
   const showing=viewMode!=="first"&&!freeCam&&Math.hypot(camera.position.x-av.x,camera.position.z-av.z)>.75;
   if(viewMode!=="first"&&!freeCam)prepareActor(ro);
   if(showing&&cur.batch&&!ro.shade)ro.shade=contactShade(ro);
@@ -494,7 +537,7 @@ function bind(){if(kd)return;
     if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","e","v","escape","1","2","3","4","5"," "].includes(k)){e.preventDefault();e.stopImmediatePropagation();}
     if(k==="escape"){close();return;}if(k==="e"||k===" "){if(!e.repeat&&!freeCam)useNear(null);return;}
     if(k==="v"){if(!e.repeat)$("rmView").onclick();return;}
-    if(/^[1-5]$/.test(k)){const c=(cur.cams||[])[+k-1];if(c)setCam(c.id);return;}
+    if(/^[1-5]$/.test(k)){const c=(cur.cams||[])[+k-1];if(c&&!e.repeat)setCam(c.id);return;}
     keys[k]=true;};
   ku=e=>{keys[key(e)]=false;};rs=()=>resize();
   if(!window.IndoorAccess){addEventListener("keydown",kd,true);addEventListener("keyup",ku,true);}

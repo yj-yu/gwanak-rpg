@@ -9,15 +9,18 @@ function part(start,end){
 }
 const make=new Function("cur","ro",`
   const API={},K={snd(){}},av={...cur.spawn,bob:0},stick={x:0,z:0},keys={};
-  let route=[],waitSpot=null;
+  let route=[],waitSpot=null,camYaw=0,camPitch=0,hintT=0,dragging=false;
+  const $=()=>({classList:{remove(){}}});
+  function resume(){}
   ${part("function stopWalk(","function releaseInput(")}
   ${part("const PAD=","function tap(")}
   ${part("API.check=","API.state=")}
+  ${part("function setCam(","API.setCam=")}
   function step(dt){
     ${part("  let ix=stick.x","  if(freeCam){camera.position.lerp")}
     return moving;
   }
-  return {check:API.check,av,blocked,step,go:s=>walkTo(s.x,s.z,s)};
+  return {check:API.check,av,blocked,step,segmentLimit,setCam,stick,go:s=>walkTo(s.x,s.z,s)};
 `);
 const bounds={x0:-4,x1:4,z0:-4,z1:4};
 const spawn={x:-2,z:0};
@@ -37,6 +40,30 @@ for(const [x,z] of [[2.17,1.41],[-2,2.2],[1.11,0]]){
   walk.go(goal);
   assert.equal(ro.grid,undefined);finish(walk,1/60);
   assert.equal(walk.av.x,x);assert.equal(walk.av.z,z);assert.equal(goal.hits,1);
+}
+
+// A guided walk crosses an open door, stops before firing, and can be
+// interrupted by manual input. Keep the camera on its side of the jamb.
+for(const dt of [1/60,.05]){
+  const walls=[{x0:.8,x1:1,z0:-4,z1:1},{x0:.8,x1:1,z0:3,z1:4}];
+  const target=action("rally",2.55,.18),out=action("exit",-2,0);
+  const cams=[{id:"ping",walk:"rally"},{id:"out",walk:"exit",yaw:Math.PI}];
+  const room=make({bounds,spawn,cams},{colliders:walls,spots:[target,out]});
+  assert(Math.abs(room.segmentLimit(3,0,walls,.16)-.528)<1e-8);
+  room.av.z=2;
+  assert.equal(room.segmentLimit(3,2,walls,.16),Infinity);
+  room.av.z=1.09;
+  assert(room.segmentLimit(3,1.09,walls,.16)<1);
+  room.av.z=0;
+  room.setCam("ping");finish(room,dt);
+  assert.equal(target.hits,0);
+  assert(Math.hypot(room.av.x-target.x,room.av.z-target.z)<.32);
+  room.setCam("ping");assert.equal(target.hits,1);
+  room.setCam("out");room.step(dt);
+  room.stick.x=1;room.step(dt);room.stick.x=0;
+  assert.equal(room.av.tx,null);
+  room.setCam("out");finish(room,dt);assert.equal(out.hits,0);
+  room.setCam("out");assert.equal(out.hits,1);
 }
 
 // Free space around a spot across a sealed partition does not imply reachability.
