@@ -5,7 +5,7 @@
 // Generic rooms still require campus metadata. Never redirect an offline fallback.
 (function(){
   const q=new URLSearchParams(location.search);
-  if(!["60","62","62-1","63","67","70","71","103","151"].includes(q.get("interior"))||
+  if(!["60","62","62-1","63","67","70","71","103","109","151"].includes(q.get("interior"))||
      q.get("rooms")==="0"||["gps","field"].includes(q.get("mode"))||
      location.pathname.endsWith("/interior.html"))return;
   location.replace("interior.html"+location.search+location.hash);

@@ -16,6 +16,8 @@ const entryNames=()=>({
   moalight:L("미술관 3층 빛 전시실","MoA 3F light gallery"),
   dure:L("두레문예관 공연장","Dure Theater"),
   rehearsal:L("두레문예관 연습실","Dure rehearsal room"),
+  jahayeon:L("자하연 2층 학생식당","Jahayeon 2F Student Dining"),
+  staffdining:L("자하연 3층 교직원식당","Jahayeon 3F Faculty and Staff Dining"),
   gym:L("종합체육관 농구장과 탁구장","Gym basketball and table tennis"),
   museum:L("박물관 전시실","Museum gallery"),
   cafeteria:L("학생회관 식당","Student Center cafeteria"),
@@ -25,11 +27,19 @@ const entryNames=()=>({
   social:L("휴게 라운지","Student lounge"),
   general:L("건물 로비","Entrance lobby")
 });
-const buildings=new Map([["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["71","gym"],["103","kyujanggak"],["151","moa"]]);
-const lifts=new Map();
-for(const [a,b] of [["kwanjeong","studygarden"],["moa","moalight"],["dure","rehearsal"]]){
+const buildings=new Map([["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["71","gym"],["103","kyujanggak"],["109","jahayeon"],["151","moa"]]);
+// One source for the building menu, deep links, lift pairs and shared builders.
+const floors=new Map([
+  ["kwanjeong",{floor:2,room:"studygarden",builder:"studygarden"}],
+  ["moa",{floor:3,room:"moalight",builder:"moa"}],
+  ["dure",{floor:3,room:"rehearsal",builder:"dure"}],
+  ["jahayeon",{floor:3,room:"staffdining",builder:"jahayeon"}]
+]);
+const lifts=new Map(),builders=new Map();
+for(const [a,{room:b,builder}] of floors){
   lifts.set("gw-"+a,b);
   lifts.set("gw-"+b,a);
+  builders.set(b,builder);
 }
 function route(b){
   if(!b||b.collapsed||b.wingOf||b.shelterType||!(b.dong||b.inCampus&&b.name))return null;
@@ -51,7 +61,7 @@ function load(src){
   return requests.get(src);
 }
 async function dedicated(kind){
-  const builder=kind==="moalight"?"moa":kind==="rehearsal"?"dure":kind;
+  const builder=builders.get(kind)||kind;
   const script=load("room-"+builder+".js");
   if(kind==="kwanjeong")await Promise.all([script,load("kwanjeong-vista.js")]);
   else await script;
@@ -61,9 +71,8 @@ async function dedicated(kind){
 }
 async function prepare(b,floor){
   const main=route(b);if(!main)throw Error("No room for building");
-  const kind=main==="kwanjeong"&&String(floor)==="2"?"studygarden":
-    main==="moa"&&String(floor)==="3"?"moalight":
-    main==="dure"&&String(floor)==="3"?"rehearsal":main;
+  const alt=floors.get(main);
+  const kind=alt&&String(floor)===String(alt.floor)?alt.room:main;
   if(!window.Rooms)await load("rooms.js");
   if(!window.Rooms||Rooms.off)throw Error("Missing room engine");
   if(buildings.has(String(b.dong)))return dedicated(kind);
@@ -114,19 +123,14 @@ function offer(b,act){
   const k=route(b);if(!k)return;
   const label=L("3D 둘러보기","Explore in 3D")+"  "+entryNames()[k];
   const btn=act(label,()=>visit(b,true,btn),true,"indoor-visit");
-  if(k==="dure"){
-    const studio=act(entryNames().rehearsal,()=>visit(b,true,studio,3),false,"indoor-3f");
-  }
-  if(k==="moa"){
-    const light=act(entryNames().moalight,()=>visit(b,true,light,3),false,"indoor-3f");
-  }
-  if(k==="kwanjeong"){
-    const garden=act(entryNames().studygarden,()=>visit(b,true,garden,2),false,"indoor-2f");
+  const alt=floors.get(k);
+  if(alt){
+    const link=act(entryNames()[alt.room],()=>visit(b,true,link,alt.floor),false,"indoor-"+alt.floor+"f");
   }
 }
 function picks(g){
   const labels=entryNames();
-  for(const id of ["62-1","62","63","301","151","67","71","70","103","60","138"]){
+  for(const id of ["62-1","62","63","301","151","67","71","70","103","109","60","138"]){
     const b=g?.BYDONG.get(id),k=route(b);if(!k)continue;
     const name=L("{s}동","Bldg {s}").replace("{s}",id)+"  "+labels[k];
     const btn=g.act(name,()=>visit(b,false,btn),id==="62","indoor-"+id);

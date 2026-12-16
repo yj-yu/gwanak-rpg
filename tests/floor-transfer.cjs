@@ -36,5 +36,35 @@ const {goFloor}=win.IndoorAccess;
   const first=goFloor(main,garden),second=goFloor(main,garden);
   assert.equal(await first,false);assert.equal(await second,true);
   assert.deepEqual(opened,[garden]);assert.equal(requested.length,2);
+  // All alternative floor buttons and deep links agree on the builder.
+  for(const [dong,base,alt,floor] of [
+    ["109","jahayeon","staffdining",3],["67","dure","rehearsal",3],
+    ["151","moa","moalight",3],["62-1","kwanjeong","studygarden",2]
+  ]){
+    const b={dong},buttons=[];
+    win.IndoorAccess.offer(b,(_label,_fn,_primary,key)=>buttons.push(key));
+    assert.deepEqual(buttons,["indoor-visit","indoor-"+floor+"f"]);
+    const n=requested.length;
+    const dest=win.IndoorAccess.prepare(b,String(floor));
+    if(dong!=="62-1"){
+      assert.equal(requested[n].src,"room-"+base+".js?v=123abc");
+      Rooms.defs["gw-"+base]={dong,id:"gw-"+base};
+      Rooms.defs["gw-"+alt]={dong,id:"gw-"+alt};
+      requested[n].onload();
+      assert.equal((await win.IndoorAccess.prepare(b)).id,"gw-"+base);
+    }
+    current=(await dest).id;
+    assert.equal(current,"gw-"+alt);
+    const back=goFloor(current,"gw-"+base);
+    if(dong==="62-1"){
+      assert.deepEqual(requested.slice(n).map(s=>s.src),["room-kwanjeong.js?v=123abc","kwanjeong-vista.js?v=123abc"]);
+      requested.slice(n).forEach(s=>s.onload());
+    }
+    assert(await back);
+    assert.equal(current,"gw-"+base);
+    assert(await goFloor(current,"gw-"+alt));
+    assert.equal(current,"gw-"+alt);
+    assert.equal(requested.length,n+(dong==="62-1"?2:1));
+  }
   console.log("PASS: floor constraints, cache versions, retry, exit during load, double tap");
 })().catch(e=>{console.error(e);process.exitCode=1;});
