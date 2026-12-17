@@ -16,8 +16,9 @@ const make=new Function("cur","ro",`
   ${part("const PAD=","function tap(")}
   ${part("API.check=","API.state=")}
   ${part("function setCam(","API.setCam=")}
-  function step(dt){
-    ${part("  let ix=stick.x","  if(freeCam?.draw){")}
+  ${part("function walkStep(","function tick(now)")}
+  function step(elapsed){
+    ${part("  const walkTime=","  if(freeCam?.draw){")}
     return moving;
   }
   return {get yaw(){return camYaw;},pickProp,check:API.check,av,blocked,step,segmentLimit,setCam,stick,go:s=>walkTo(s.x,s.z,s)};
@@ -33,6 +34,22 @@ function finish(room,dt){
   assert.equal(room.av.tx,null,"walk must terminate");
 }
 
+// Equal distance under keyboard/analog input and automatic navigation.
+for(const fps of [8,10,15,20,30,60]){
+  for(const mode of ["stick","analog","guide"]){
+    const goal=action("goal",3,0);
+    const sim=make({bounds,spawn,cams:[{id:"route",walk:"goal"}]},{colliders:[],spots:[goal]});
+    if(mode==="guide")sim.setCam("route");
+    else sim.stick.x=mode==="analog"?.5:1;
+    for(let i=0;i<fps;i++)sim.step(1/fps);
+    assert(Math.abs(sim.av.x-spawn.x-(mode==="analog"?1.3:2.6))<1e-6,mode+" "+fps);
+  }
+}
+{
+  const sim=make({bounds,spawn},{colliders:[],spots:[]});
+  sim.stick.x=1;sim.step(4);
+  assert(Math.abs(sim.av.x-spawn.x-.325)<1e-6,"bound movement after a stall");
+}
 // Prop hits do not require a floor behind the target. A nearer floor or
 // partition must still prevent walking to an item hidden behind it.
 {
@@ -58,7 +75,7 @@ for(const [x,z] of [[2.17,1.41],[-2,2.2],[1.11,0]]){
 
 // A guided walk crosses an open door, stops before firing, and can be
 // interrupted by manual input. Keep the camera on its side of the jamb.
-for(const dt of [1/60,.05]){
+for(const dt of [1/60,.05,.125]){
   const walls=[{x0:.8,x1:1,z0:-4,z1:1},{x0:.8,x1:1,z0:3,z1:4}];
   const target=action("rally",2.55,.18),out=action("exit",-2,0);
   const cams=[{id:"ping",walk:"rally"},{id:"out",walk:"exit",yaw:Math.PI}];
@@ -104,7 +121,7 @@ for(const sx of [-1,1])for(const sz of [-1,1]){
 
 // Allow a spot on a counter. Checking from spawn mid-walk must not consume or
 // overwrite the compressed turning points, even if the walker has moved.
-for(const dt of [1/60,.05]){
+for(const dt of [1/60,.05,.125]){
   const desk=action("desk",2.5,0);
   const ro={colliders:[{...wall,z1:1.5},{x0:2.2,x1:3.1,z0:-.4,z1:.4}],spots:[desk]};
   const room=make({bounds,spawn},ro);
@@ -255,7 +272,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
         let angle;
         for(let i=0;i<900&&a.tx!=null;i++){
           const x=a.x,z=a.z;
-          sim.step(.05);
+          sim.step(Number(process.env.ROOM_STEP)||.05);
           assert(!sim.blocked(a.x,a.z));
           if(Math.hypot(a.x-x,a.z-z)<1e-6)continue;
           if(id==="gw-design"&&spawn.id==="left"&&cam.id==="right"&&Math.abs(a.x)<4){

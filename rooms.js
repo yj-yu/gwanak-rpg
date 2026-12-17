@@ -533,8 +533,9 @@ function setCam(id){const c=(cur.cams||[]).find(x=>x.id===id);if(!c)return;
   stopWalk();dropView();freeCam={id,pos:new TH.Vector3(...c.pos),look:new TH.Vector3(...c.look)};header();camera.position.copy(freeCam.pos);camera.lookAt(freeCam.look);note("🎥 "+tr(c.n),1800);}
 API.setCam=setCam;
 
-function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(document.hidden){lastT=now;return;}
-  const elapsed=Math.max(0,(now-lastT)/1000),dt=Math.min(.05,elapsed);lastT=now;animT+=dt;
+// Keep collision steps at most 13 cm even on slow phones. Simulate only
+// the walker at this rate, never repeat a render, NPC update or room timer.
+function walkStep(dt){
   let ix=stick.x,iz=stick.z;if(keys.w||keys.arrowup)iz++;if(keys.s||keys.arrowdown)iz--;if(keys.a||keys.arrowleft)ix--;if(keys.d||keys.arrowright)ix++;
   let vx=0,vz=0;
   if(ix||iz){resume();stopWalk();const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw);vx=fx*iz-fz*ix;vz=fz*iz+fx*ix;}
@@ -565,6 +566,26 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
     camYaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*f;
     camPitch+=(pitch-camPitch)*f;
   }
+  return moving;
+}
+function advanceWalk(seconds){
+  const count=Math.max(1,Math.ceil(seconds/.05));
+  let moving=false;
+  for(let i=0;i<count;i++){
+    const room=ro;
+    moving=walkStep(seconds/count);
+    // Arrival can inspect an object, transfer floors or exit synchronously.
+    if(!moving||ro!==room)break;
+  }
+  return moving;
+}
+function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(document.hidden){lastT=now;return;}
+  const elapsed=Math.max(0,(now-lastT)/1000),dt=Math.min(.05,elapsed);lastT=now;animT+=dt;
+  // Discard the backlog after a stall. At 8 fps and up a second of
+  // uninterrupted input covers the same distance as at 60 fps.
+  const walkTime=Math.min(.125,elapsed);
+  const moving=advanceWalk(walkTime);
+  if(!ro)return;
   if(freeCam?.draw){
     freeCam.draw(dt);
     return;
@@ -575,7 +596,7 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
     camera.lookAt(av.x-Math.sin(camYaw)*ch*6,1.56-Math.sin(camPitch)*6,av.z-Math.cos(camYaw)*ch*6);}
   else{
     const c=thirdCam(),p=camera.position;
-    p.lerp(c.pos,Math.min(1,dt*10));
+    p.lerp(c.pos,1-Math.exp(-11*walkTime));
     if(ro.walls){
       const k=segmentLimit(p.x,p.z,ro.walls,.16);
       if(k<=1){
@@ -589,7 +610,7 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
   if(viewMode!=="first"&&!freeCam)prepareActor(ro);
   if(showing&&cur.batch&&!ro.shade)ro.shade=contactShade(ro);
   if(ro.shade){ro.shade.visible=showing;ro.shade.position.set(av.x,.009,av.z);}
-  if(ro.actor)ro.actor.pose(av.x,av.z,av.yaw,moving,showing,dt);
+  if(ro.actor)ro.actor.pose(av.x,av.z,av.yaw,moving,showing,walkTime);
   const a=ro.avatar;a.grp.visible=showing&&!ro.actor;
   a.grp.position.set(av.x,moving?Math.abs(Math.sin(av.bob))*0.035:0,av.z);a.grp.rotation.y=av.yaw;
   const sw=moving?Math.sin(av.bob)*0.45:0;a.legL.rotation.x=sw;a.legR.rotation.x=-sw;a.armL.rotation.x=-sw*0.7;a.armR.rotation.x=sw*0.7;
