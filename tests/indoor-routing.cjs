@@ -20,7 +20,7 @@ const make=new Function("cur","ro",`
     ${part("  let ix=stick.x","  if(freeCam?.draw){")}
     return moving;
   }
-  return {pickProp,check:API.check,av,blocked,step,segmentLimit,setCam,stick,go:s=>walkTo(s.x,s.z,s)};
+  return {get yaw(){return camYaw;},pickProp,check:API.check,av,blocked,step,segmentLimit,setCam,stick,go:s=>walkTo(s.x,s.z,s)};
 `);
 const bounds={x0:-4,x1:4,z0:-4,z1:4};
 const spawn={x:-2,z:0};
@@ -130,12 +130,12 @@ finish(interrupted,.05);
 assert.equal(goal.hits,0);
 console.log("PASS: indoor connectivity, corner clearance, counter access and interruption");
 
-// Test every guided leg in five buildings, including the two
+// Test every guided leg in six buildings, including the two
 // arrivals and trips between side rooms that have to go through two doors.
 {
   const window={THREE:require("../three.min.js")};
   const Rooms=window.Rooms={defs:{},register(id,d){this.defs[id]=d;}};
-  for(const file of ["room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js"]){
+  for(const file of ["room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js"]){
     new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"..",file),"utf8"))(
       window,Rooms,{L:(_,en)=>en,hour:()=>12,rain:()=>false});
   }
@@ -181,8 +181,30 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
   const results=[10,30,60,120].map(swimAt);
   assert(Math.max(...results)-Math.min(...results)<.08);
   let legs=0,turns=0;
-  for(const id of ["gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk","gw-pool","gw-poolview"]){
+  for(const id of ["gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk","gw-pool","gw-poolview","gw-design","gw-printroom"]){
     const def=Rooms.defs[id],room=build(def);
+    if(id==="gw-design"){
+      const sheets=room.scene.children.filter(m=>m.isMesh&&m.userData.live);
+      assert.equal(sheets.length,2);
+      const pos=sheets[0].geometry.attributes.position;
+      const toggle=room.spots.find(s=>s.id==="wall");
+      assert.equal(pos.getZ(1),0);
+      toggle.fn();
+      for(let i=0;i<16;i++)for(const f of room.anims)f(i/20,.05);
+      assert(pos.getZ(1)>.09);
+      const version=pos.version;
+      for(const f of room.anims)f(1,.05);
+      assert.equal(pos.version,version,"stationary wall must not upload new vertices");
+      toggle.fn();
+      for(let i=0;i<16;i++)for(const f of room.anims)f(1+i/20,.05);
+      assert.equal(pos.getZ(1),0);
+    }
+    if(id==="gw-printroom"){
+      const use=id=>room.spots.find(s=>s.id===id).fn();
+      use("print");use("ink");use("print");use("print");use("motif");
+      assert.deepEqual(room.visitData.editions,[{no:2,scene:2,ink:0},{no:1,scene:2,ink:2}]);
+      assert.match(use("frame"),/#2/);
+    }
     if(id==="gw-seminar"){
       const model=room.spots.find(s=>s.id==="model");
       const shuttle=room.scene.children.find(o=>o.isGroup&&o.userData.live&&o.children.length>1);
@@ -216,6 +238,10 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
           sim.step(.05);
           assert(!sim.blocked(a.x,a.z));
           if(Math.hypot(a.x-x,a.z-z)<1e-6)continue;
+          if(id==="gw-design"&&spawn.id==="left"&&cam.id==="right"&&Math.abs(a.x)<4){
+            const target=Math.atan2(a.x,a.z+6.03);
+            assert(Math.cos(sim.yaw-target)>.99,"keep both prints in view on a lateral walk");
+          }
           const heading=Math.atan2(a.x-x,a.z-z);
           if(angle!=null&&Math.cos(heading-angle)<.999)turns++;
           angle=heading;
@@ -226,7 +252,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
     }
   }
-  assert.equal(legs,322);
+  assert.equal(legs,394);
   assert(turns<2*legs,"avoid grid zigzags on open stretches");
-  console.log("PASS: guided walks across five buildings",legs,"routes,",turns,"turns");
+  console.log("PASS: guided walks across six buildings",legs,"routes,",turns,"turns");
 }

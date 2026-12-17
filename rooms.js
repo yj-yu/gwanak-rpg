@@ -552,10 +552,14 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
   if(moving&&waitSpot?.guide&&!dragging){
     const dest=waitSpot.guide;
     const arriving=Math.hypot(waitSpot.x-av.x,waitSpot.z-av.z)<1.1;
-    const angle=(arriving?(dest.yaw??0):av.yaw-Math.PI)-camYaw;
-    const f=1-Math.exp(-dt*9);
+    // In an open gallery the visitor can step sideways while looking at
+    // the same exhibit. Ordinary guided routes face the travel direction.
+    const focus=dest.focus;
+    const yaw=focus?Math.atan2(av.x-focus.x,av.z-focus.z):arriving?(dest.yaw??0):av.yaw-Math.PI;
+    const pitch=focus?Math.atan2(1.56-focus.y,Math.hypot(av.x-focus.x,av.z-focus.z)):arriving?(dest.pitch??0):.09;
+    const angle=yaw-camYaw,f=1-Math.exp(-dt*9);
     camYaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*f;
-    camPitch+=((arriving?(dest.pitch??0):.09)-camPitch)*f;
+    camPitch+=(pitch-camPitch)*f;
   }
   if(freeCam?.draw){
     freeCam.draw(dt);

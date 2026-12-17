@@ -39,6 +39,7 @@ const cases = [
   ["?interior=67&floor=3", {mode:"navigate"}, "room"],
   ["index.html?interior=151", {mode:"navigate"}, "room"],
   ["interior.html?interior=151", {mode:"navigate"}, "net"],
+  ["?interior=49&floor=2", {mode:"navigate"}, "room"],
   ["?interior=71-2&floor=4", {mode:"navigate"}, "room"],
   ["?interior=74&floor=2", {mode:"navigate"}, "room"],
   ["?interior=75-1&floor=5", {mode:"navigate"}, "room"],
