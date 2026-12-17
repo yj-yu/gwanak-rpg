@@ -31,7 +31,7 @@ const av={x:0,z:0,yaw:0,tx:null,tz:null,bob:0};
 let keys={},dragging=false,dragMoved=false,lx=0,ly=0,kd=null,ku=null,rs=null;
 let host=null,lookId=null,dragLength=0,route=[],waitSpot=null;
 const stick={id:null,x:0,z:0};
-function stopWalk(){route.length=0;waitSpot=null;av.tx=av.tz=null;}
+function stopWalk(){if(waitSpot?.guide)hintT=0;route.length=0;waitSpot=null;av.tx=av.tz=null;av.aim=null;}
 function releaseInput(){
   keys={};dragging=false;lookId=null;stick.id=null;stick.x=stick.z=0;
   const nub=$("rmNub");if(nub)nub.style.transform="";
@@ -261,7 +261,8 @@ function css(){if($("rooms-css"))return;const s=document.createElement("style");
 #rooms-ov .rm-bot{position:absolute;bottom:calc(66px + var(--rb));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;max-width:min(520px,85vw);pointer-events:none}
 #rooms-ov .rm-note{padding:9px 15px;text-align:center;line-height:1.55;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;word-break:keep-all;overflow-wrap:anywhere}
 #rooms-ov .rm-note.show{opacity:1}
-#rooms-ov #rmUse{background:#ffd086;color:#19252a;box-shadow:0 4px 16px #1b110c40;pointer-events:auto;padding:12px 18px}
+#rooms-ov #rmUse,#rooms-ov #rmStop{background:#ffd086;color:#19252a;box-shadow:0 4px 16px #1b110c40;pointer-events:auto;padding:12px 18px}
+#rooms-ov #rmStop{color:white;background:#182635ee;border:1px solid #ffffff66;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 #rmStick{display:none;position:absolute;bottom:calc(var(--rb) + 4px);left:calc(var(--rx) + 4px);width:106px;height:106px;place-items:center;background:#1c304460;border:1px solid #fff7;border-radius:50%;box-shadow:inset 0 0 30px #14293855;touch-action:none}
 #rmNub{width:45%;height:45%;background:#fffc;box-shadow:0 1px 10px #10182045;border-radius:50%;pointer-events:none}
 #rooms-ov .rm-mobile{display:none}
@@ -277,7 +278,7 @@ function css(){if($("rooms-css"))return;const s=document.createElement("style");
  #rooms-ov #rmCams button{min-height:40px}
  #rooms-ov .rm-bot{left:auto;right:var(--rr);bottom:calc(62px + var(--rb));transform:none;align-items:flex-end;max-width:calc(100% - 158px)}
  #rooms-ov .rm-note{font-size:12px;text-align:left}
- #rooms-ov #rmUse{min-height:46px;white-space:normal}
+ #rooms-ov #rmUse,#rooms-ov #rmStop{min-height:46px;white-space:normal}
 }
 @media(max-width:520px){
  .rm-top{flex-wrap:wrap;gap:6px}
@@ -312,7 +313,7 @@ function overlay(){if(ov)return;css();
 <div class="rm-top"><div class="rm-name rm-glass"><b id="rmTitle"></b><span id="rmSub"></span></div>
 <div class="rm-actions rm-glass"><button type="button" id="rmView"></button><button type="button" id="rmMenu">${E(tr(L("건물 메뉴","Building")))}</button><button type="button" id="rmExit">${E(tr(L("나가기","Exit")))}</button></div></div>
 <div id="rmStick"><div id="rmNub"></div></div>
-<div class="rm-bot"><div class="rm-note rm-glass" role="status" id="rmNote"></div><button type="button" id="rmUse" hidden></button></div>
+<div class="rm-bot"><div class="rm-note rm-glass" role="status" id="rmNote"></div><button type="button" id="rmUse" hidden></button><button type="button" id="rmStop" hidden></button></div>
 <div class="rm-glass" id="rmKeys">W A S D  /  ${E(tr(L("걷기","Walk")))}　 E  /  ${E(tr(L("살펴보기","Inspect")))}　 V  /  ${E(tr(L("시점","View")))}</div>
 <div class="rm-tools rm-glass" id="rmScenes"><span id="rmCams"></span><button class="rm-mobile" id="rmAngles" type="button">${E(tr(L("둘러보기","Views")))}</button></div>`;
   document.body.appendChild(ov);cv=$("rooms-cv");
@@ -321,7 +322,10 @@ function overlay(){if(ov)return;css();
     header();};
   $("rmMenu").onclick=()=>close(true);
   $("rmExit").onclick=()=>close();
-  $("rmUse").onclick=()=>useNear(null);
+  $("rmUse").onclick=()=>useNear();
+  // A separate button prevents a late tap on Stop from activating the
+  // destination (especially an exit) when the walker arrives mid-tap.
+  $("rmStop").onclick=()=>{if(waitSpot?.guide)stopWalk();};
   $("rmAngles").onclick=()=>$("rmCams").classList.toggle("expanded");
   cv.addEventListener("pointerdown",e=>{
     if(lookId!=null)return;lookId=e.pointerId;dragging=true;dragMoved=false;dragLength=0;lx=e.clientX;ly=e.clientY;
@@ -331,7 +335,7 @@ function overlay(){if(ov)return;css();
   cv.addEventListener("pointermove",e=>{if(!dragging||e.pointerId!==lookId)return;const dx=e.clientX-lx,dy=e.clientY-ly;
     dragLength+=Math.hypot(dx,dy);if(dragLength>5)dragMoved=true;
     lx=e.clientX;ly=e.clientY;if(!dragMoved)return;
-    resume();camYaw-=dx*0.0065;camPitch=Math.max(-1.15,Math.min(1.25,camPitch+dy*0.005));});
+    resume();av.aim=null;camYaw-=dx*0.0065;camPitch=Math.max(-1.15,Math.min(1.25,camPitch+dy*0.005));});
   cv.addEventListener("pointerup",e=>{if(lookId!==e.pointerId)return;dragging=false;lookId=null;if(!dragMoved)tap(e);});
   cv.addEventListener("lostpointercapture",e=>{if(lookId===e.pointerId){dragging=false;lookId=null;}});
   cv.addEventListener("wheel",e=>{e.preventDefault();resume();camDist=Math.max(1.4,Math.min(6,camDist+e.deltaY*0.004));},{passive:false});
@@ -370,7 +374,12 @@ function fire(s){if(!s)return false;K.snd("click");let msg=null;
   if(s===freeCam?.action)updateUse(s);
   if(msg===false)return true;
   note(typeof msg==="string"?msg:(s.d?`${tr(s.n)}: ${tr(s.d)}`:tr(s.n)));return true;}
-function useNear(pt){if(!ro)return false;if(freeCam?.action)return fire(freeCam.action);return fire(pt?nearest(pt.x,pt.z,false):nearest(av.x,av.z,true));}
+function useNear(){
+  if(!ro)return false;
+  if(freeCam?.action)return fire(freeCam.action);
+  if(waitSpot?.guide){stopWalk();return true;}
+  return fire(nearest(av.x,av.z,true));
+}
 API.use=id=>{if(!ro)return false;return fire(ro.spots.find(s=>s.id===id));};
 // Anchor the grid on the walker to avoid snapping at narrow gaps. Both taps
 // and diagnostics visit only connected cells, reusing storage within this room.
@@ -404,9 +413,9 @@ function scanFloor({x,z},visit){
 }
 // A floor tap in open space should not trigger a grid search or zigzag to
 // a cell centre. Intersect the whole segment with each padded collider.
-function clearSegment(x,z){
-  if(blocked(x,z)||blocked(av.x,av.z))return false;
-  return segmentLimit(x,z,ro.colliders,CLEARANCE)>1;
+function clearSegment(x,z,sx=av.x,sz=av.z){
+  if(blocked(x,z)||blocked(sx,sz))return false;
+  return segmentLimit(x,z,ro.colliders,CLEARANCE,sx,sz)>1;
 }
 // First intersection fraction along the segment from the walker. Use the
 // interpolated camera endpoint too, so turns at door jambs cannot cut through.
@@ -451,16 +460,21 @@ function walkTo(x,z,spot){
     if(j===best||prev[j]-j!==direction)route.push({x:X(j),z:Z(j)});
     direction=prev[j]-j;
   }
+  trimRoute(av.x,av.z);
   nextStep();
 }
-function nextStep(){
+function trimRoute(x,z){
   // The grid alternates straight and diagonal runs around furniture. Walk
   // to the furthest visible bend without ever cutting a padded corner.
   for(let i=0;i<route.length-1;i++){
-    if(clearSegment(route[i].x,route[i].z)){route.length=i+1;break;}
+    if(clearSegment(route[i].x,route[i].z,x,z)){route.length=i+1;break;}
   }
+}
+// Resolve one leg ahead so the camera sees the same turn as the walker.
+// Each bend still needs only one visibility search.
+function nextStep(){
   const step=route.pop();
-  if(step){av.tx=step.x;av.tz=step.z;return;}
+  if(step){av.tx=step.x;av.tz=step.z;trimRoute(step.x,step.z);return;}
   av.tx=av.tz=null;
   const s=waitSpot;waitSpot=null;
   if(s&&Math.hypot(av.x-s.x,av.z-s.z)<reach(s))fire(s);
@@ -523,9 +537,17 @@ function setCam(id){const c=(cur.cams||[]).find(x=>x.id===id);if(!c)return;
     // Arrive facing the activity. Never trigger a timed action or leave the
     // building just because a navigation button was pressed.
     walkTo(spot.x,spot.z,{...spot,guide:c,fn(){
-      camYaw=c.yaw??0;camPitch=c.pitch??0;av.yaw=camYaw+Math.PI;
+      if(av.aim)av.yaw=(c.yaw??0)+Math.PI;
       hintT=0;return false;
     }});
+    if(waitSpot?.guide){
+      av.aim=c;hintT=0;
+      $("rmNote").classList.remove("show");
+      // Adjacent controls usually share a counter. Sidestep along it
+      // instead of looking away and immediately turning back.
+      av.sidestep=!route.length&&Math.hypot(spot.x-av.x,spot.z-av.z)<3.6&&
+        Math.cos((c.yaw??0)-camYaw)>.76;
+    }
     return;
   }
   if(c.use){$("rmCams").classList.remove("expanded");API.use(c.use);return;}
@@ -553,22 +575,49 @@ function walkStep(dt){
       if(nx!==x&&!blocked(nx,z))av.x=nx;
       if(nz!==z&&!blocked(av.x,nz))av.z=nz;
     }
-    if(av.x===x&&av.z===z){if(step!==0)stopWalk();moving=false;}else{av.yaw=Math.atan2(vx,vz);av.bob+=step*3.86;}}
-  if(moving&&waitSpot?.guide&&!dragging){
-    const dest=waitSpot.guide;
-    const remaining=Math.hypot(waitSpot.x-av.x,waitSpot.z-av.z),arriving=remaining<1.1;
-    // In an open gallery the visitor can step sideways while looking at
-    // the same exhibit. Ordinary guided routes face the travel direction.
-    // A nearby control bank can share a focal point without aiming
-    // through the wall on the way in from a different room.
-    const focus=remaining<=(dest.focus?.within??Infinity)?dest.focus:null;
-    const yaw=focus?Math.atan2(av.x-focus.x,av.z-focus.z):arriving?(dest.yaw??0):av.yaw-Math.PI;
-    const pitch=focus?Math.atan2(1.56-focus.y,Math.hypot(av.x-focus.x,av.z-focus.z)):arriving?(dest.pitch??0):.09;
-    const angle=yaw-camYaw,f=1-Math.exp(-dt*9);
-    camYaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*f;
-    camPitch+=(pitch-camPitch)*f;
+    if(av.x===x&&av.z===z){if(step!==0)stopWalk();moving=false;}
+    else{
+      // Face the actual slide along a wall rather than the blocked input.
+      av.yaw=Math.atan2(av.x-x,av.z-z);av.bob+=Math.hypot(av.x-x,av.z-z)*3.86;
+    }
   }
   return moving;
+}
+// Take the shortest arc, including across the +/- pi boundary. Limit
+// large turns in radians per second and ease into the last few degrees.
+function turnBy(angle,dt,limit,gain){
+  const delta=Math.atan2(Math.sin(angle),Math.cos(angle));
+  if(Math.abs(delta)<.001&&Math.abs(delta)<=limit*dt)return delta;
+  return Math.max(-limit*dt,Math.min(limit*dt,delta*(-Math.expm1(-gain*dt))));
+}
+function guideView(dt){
+  const dest=av.aim;
+  if(!dest||dragging)return;
+  const arrived=av.tx==null;
+  let yaw=dest.yaw??0,pitch=dest.pitch??0;
+  if(!arrived){
+    const focus=dest.focus;
+    const dx=av.tx-av.x,dz=av.tz-av.z,d=Math.hypot(dx,dz);
+    const lastLeg=route.length===1?Math.hypot(route[0].x-av.tx,route[0].z-av.tz):0;
+    const approaching=route.length<=1&&d+lastLeg<=1.85;
+    if(focus&&Math.hypot(waitSpot.x-av.x,waitSpot.z-av.z)<=(focus.within??Infinity)){
+      yaw=Math.atan2(av.x-focus.x,av.z-focus.z);
+      pitch=Math.atan2(1.56-focus.y,Math.hypot(av.x-focus.x,av.z-focus.z));
+    }else if(!av.sidestep&&!approaching){
+      // Look a short distance along the next leg before reaching the
+      // corner. This changes the view only, never the collision path.
+      let x=dx,z=dz;
+      if(route.length&&d<1.25){
+        const next=route[route.length-1],nx=next.x-av.tx,nz=next.z-av.tz;
+        const f=Math.min(1,(1.25-d)/Math.max(.001,Math.hypot(nx,nz)));
+        x+=nx*f;z+=nz*f;
+      }
+      yaw=Math.atan2(-x,-z);pitch=.09;
+    }
+  }
+  camYaw+=turnBy(yaw-camYaw,dt,5,10);
+  camPitch+=turnBy(pitch-camPitch,dt,3,10);
+  if(arrived&&Math.cos(yaw-camYaw)>.99999999&&Math.abs(pitch-camPitch)<.0001)av.aim=null;
 }
 function advanceWalk(seconds){
   const count=Math.max(1,Math.ceil(seconds/.05));
@@ -577,7 +626,14 @@ function advanceWalk(seconds){
     const room=ro;
     moving=walkStep(seconds/count);
     // Arrival can inspect an object, transfer floors or exit synchronously.
-    if(!moving||ro!==room)break;
+    if(ro!==room)break;
+    const dt=moving?seconds/count:(count-i)*seconds/count;
+    guideView(dt);
+    if(av.bodyYaw!==av.yaw){
+      av.bodyYaw+=turnBy(av.yaw-av.bodyYaw,dt,8,15);
+      if(Math.cos(av.yaw-av.bodyYaw)>.99999999)av.bodyYaw=av.yaw;
+    }
+    if(!moving)break;
   }
   return moving;
 }
@@ -612,9 +668,9 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
   if(viewMode!=="first"&&!freeCam)prepareActor(ro);
   if(showing&&cur.batch&&!ro.shade)ro.shade=contactShade(ro);
   if(ro.shade){ro.shade.visible=showing;ro.shade.position.set(av.x,.009,av.z);}
-  if(ro.actor)ro.actor.pose(av.x,av.z,av.yaw,moving,showing,walkTime);
+  if(ro.actor)ro.actor.pose(av.x,av.z,av.bodyYaw,moving,showing,walkTime);
   const a=ro.avatar;a.grp.visible=showing&&!ro.actor;
-  a.grp.position.set(av.x,moving?Math.abs(Math.sin(av.bob))*0.035:0,av.z);a.grp.rotation.y=av.yaw;
+  a.grp.position.set(av.x,moving?Math.abs(Math.sin(av.bob))*0.035:0,av.z);a.grp.rotation.y=av.bodyYaw;
   const sw=moving?Math.sin(av.bob)*0.45:0;a.legL.rotation.x=sw;a.legR.rotation.x=-sw;a.armL.rotation.x=-sw*0.7;a.armR.rotation.x=sw*0.7;
   hostStep(ro,dt);
   for(const fn of ro.anims)fn(animT,dt);
@@ -628,7 +684,14 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
     try{draw(cv);}catch(e){console.warn("[rooms] snapshot",e);}
   }
 }
-function updateUse(s){const u=$("rmUse");
+function updateUse(s){
+    const u=$("rmUse"),stop=$("rmStop"),guide=waitSpot?.guide;
+    if(guide){
+      const text=(MOB?"":"E  ")+tr(L("멈추기","Stop"))+"  /  "+tr(guide.n);
+      if(stop.textContent!==text)stop.textContent=text;
+      stop.hidden=false;u.hidden=true;return;
+    }
+    stop.hidden=true;
     if(u){const t=s?(MOB?"":"E  ")+tr(s.n):"";if(u.textContent!==t)u.textContent=t;u.hidden=!s;}}
 
 API.input=e=>{
@@ -646,7 +709,7 @@ function bind(){if(kd)return;
   const key=e=>/^Key[A-Z]$/.test(e.code)&&/^[\u3131-\u318e\uac00-\ud7a3]$/.test(e.key)?e.code.slice(3).toLowerCase():(e.key||"").toLowerCase();
   kd=e=>{if(!openFlag)return;const k=key(e);
     if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","e","v","escape","1","2","3","4","5","6"," "].includes(k)){e.preventDefault();e.stopImmediatePropagation();}
-    if(k==="escape"){close();return;}if(k==="e"||k===" "){if(!e.repeat)useNear(null);return;}
+    if(k==="escape"){close();return;}if(k==="e"||k===" "){if(!e.repeat)useNear();return;}
     if(k==="v"){if(!e.repeat)$("rmView").onclick();return;}
     if(/^[1-6]$/.test(k)){const c=(cur.cams||[])[+k-1];if(c&&!e.repeat)setCam(c.id);return;}
     keys[k]=true;};
@@ -669,10 +732,11 @@ function visit(def,building){if(!def)return false;
   const sp=def.spawn||{x:0,z:0,yaw:0};av.x=sp.x;av.z=sp.z;av.yaw=sp.yaw||0;av.tx=av.tz=null;
   dropView();camYaw=sp.cam==null?(sp.yaw||0)+Math.PI:sp.cam;camPitch=sp.pitch??def.pitch??.2;camDist=def.camDist??2.2;
   if(def.first)av.yaw=camYaw+Math.PI;
+  av.bodyYaw=av.yaw;
   ov.hidden=false;openFlag=true;window.__indoor=true;resize();header();
   const c=thirdCam();camera.position.copy(c.pos);camera.lookAt(c.look);
   bind();lastT=performance.now();hintT=0;if(!rafId)rafId=requestAnimationFrame(tick);
-  $("rmNote").classList.remove("show");$("rmUse").hidden=true;
+  $("rmNote").classList.remove("show");$("rmUse").hidden=true;$("rmStop").hidden=true;
   cv.focus?.({preventScroll:true});
   if(!def.first)note(`${tr(def.n)}. ${tr(def.sub||"")}`,3600);
   else if(MOB)note(L("왼쪽 스틱으로 걷고 화면을 끌어 둘러보세요","Use the left stick to walk, drag to look around"),2300);

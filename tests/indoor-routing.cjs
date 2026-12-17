@@ -8,8 +8,9 @@ function part(start,end){
   assert(a>=0&&b>a,start);return source.slice(a,b);
 }
 const make=new Function("cur","ro",`
-  const API={},K={snd(){}},av={...cur.spawn,bob:0},stick={x:0,z:0},keys={};
-  let freeCam=null,route=[],waitSpot=null,camYaw=0,camPitch=0,hintT=0,dragging=false;
+  const API={},K={snd(){}},av={yaw:0,...cur.spawn,bob:0},stick={x:0,z:0},keys={};
+  let freeCam=null,route=[],waitSpot=null,camYaw=cur.spawn.cam??0,camPitch=cur.spawn.pitch??0,hintT=0,dragging=false;
+  av.bodyYaw=av.yaw;
   const $=()=>({classList:{remove(){}}});
   function resume(){}
   ${part("function stopWalk(","function releaseInput(")}
@@ -21,7 +22,7 @@ const make=new Function("cur","ro",`
     ${part("  const walkTime=","  if(freeCam?.draw){")}
     return moving;
   }
-  return {get yaw(){return camYaw;},pickProp,check:API.check,av,blocked,step,segmentLimit,setCam,stick,go:s=>walkTo(s.x,s.z,s)};
+  return {get yaw(){return camYaw;},get pitch(){return camPitch;},pickProp,check:API.check,av,blocked,step,segmentLimit,setCam,stick,go:s=>walkTo(s.x,s.z,s)};
 `);
 const bounds={x0:-4,x1:4,z0:-4,z1:4};
 const spawn={x:-2,z:0};
@@ -95,6 +96,33 @@ for(const dt of [1/60,.05,.125]){
   assert.equal(room.av.tx,null);
   room.setCam("out");finish(room,dt);assert.equal(out.hits,0);
   room.setCam("out");assert.equal(out.hits,1);
+}
+
+// When moving along a short console, the user should not have to look
+// sideways and back. Turning around on arrival is still rate-limited.
+for(const dt of [1/60,.05,.125]){
+  const next=action("next",.9,0),door=action("door",.9,.45);
+  const cams=[{id:"next",walk:"next"},{id:"door",walk:"door",yaw:Math.PI}];
+  const sim=make({bounds,spawn,cams},{colliders:[],spots:[next,door]});
+  sim.setCam("next");
+  for(let i=0;i<120&&sim.av.tx!=null;i++){sim.step(dt);assert.equal(sim.yaw,0);}
+  sim.setCam("door");finish(sim,dt);
+  assert(sim.av.aim&&door.hits===0);
+  sim.stick.x=1;sim.step(dt);sim.stick.x=0;
+  const heading=sim.yaw;
+  for(let i=0;i<100;i++)sim.step(dt);
+  assert.equal(sim.yaw,heading);assert(!sim.av.aim);
+  assert.equal(door.hits,0);
+}
+
+// Pushing diagonally into a wall must turn the actor along the wall.
+{
+  const sim=make({bounds,spawn:{x:-.25,z:0}},{colliders:[{x0:0,x1:1,z0:-4,z1:4}],spots:[]});
+  sim.stick.x=sim.stick.z=1;
+  for(let i=0;i<20;i++)sim.step(.05);
+  assert.equal(sim.av.x,-.25);
+  assert(sim.av.z<-1&&Math.cos(sim.av.bodyYaw)<-.999);
+  assert(Math.abs(sim.av.bob+sim.av.z*3.86)<1e-6);
 }
 
 // Free space around a spot across a sealed partition does not imply reachability.
@@ -396,14 +424,20 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     for(const spawn of arrivals){
       for(const {cam,spot} of stops){
         if(spawn===spot)continue;
-        const sim=make({...def,spawn:{x:spawn.x,z:spawn.z}},room);
+        const prev=stops.find(s=>s.spot===spawn)?.cam;
+        const startYaw=prev?.yaw??spawn.cam??0;
+        const sim=make({...def,spawn:{x:spawn.x,z:spawn.z,cam:startYaw,yaw:startYaw+Math.PI,pitch:prev?.pitch??spawn.pitch}},room);
         const a=sim.av;
         assert(!sim.blocked(a.x,a.z));
         sim.setCam(cam.id);
         let angle;
-        for(let i=0;i<900&&a.tx!=null;i++){
+        const dt=Number(process.env.ROOM_STEP)||.05;
+        for(let i=0;i<Math.ceil(80/dt)&&a.tx!=null;i++){
           const x=a.x,z=a.z;
-          sim.step(Number(process.env.ROOM_STEP)||.05);
+          const yaw=sim.yaw,body=a.bodyYaw;
+          sim.step(dt);
+          assert(Math.abs(sim.yaw-yaw)<=5*dt+1e-7,"camera turn rate");
+          assert(Math.abs(Math.atan2(Math.sin(a.bodyYaw-body),Math.cos(a.bodyYaw-body)))<=8*dt+1e-7,"avatar turn rate");
           assert(!sim.blocked(a.x,a.z));
           if(Math.hypot(a.x-x,a.z-z)<1e-6)continue;
           if(id==="gw-physics"&&spawn.id==="light"&&cam.id==="gap"){
@@ -419,6 +453,10 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
         }
         assert.equal(a.tx,null);
         assert(Math.hypot(a.x-spot.x,a.z-spot.z)<1e-6,id+" "+cam.id);
+        for(let i=0;i<Math.ceil(1.6/dt)&&a.aim;i++)sim.step(dt);
+        assert(!a.aim,id+" camera settles");
+        assert(Math.cos(sim.yaw-(cam.yaw??0))>.99999,id+" arrival heading");
+        assert(Math.abs(sim.pitch-(cam.pitch??0))<.001,id+" arrival pitch");
         legs++;
       }
     }
