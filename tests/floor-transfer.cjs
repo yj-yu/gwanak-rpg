@@ -38,7 +38,7 @@ const {goFloor}=win.IndoorAccess;
   assert.deepEqual(opened,[garden]);assert.equal(requested.length,2);
   // All alternative floor buttons and deep links agree on the builder.
   for(const [dong,base,alt,floor] of [
-    ["46","observatory","dome",2],["301","slab","seminar",4],["109","jahayeon","staffdining",3],["67","dure","rehearsal",3],
+    ["74","studio","woosuk",2],["46","observatory","dome",2],["301","slab","seminar",4],["109","jahayeon","staffdining",3],["67","dure","rehearsal",3],
     ["151","moa","moalight",3],["62-1","kwanjeong","studygarden",2]
   ]){
     const b={dong},buttons=[];

@@ -20,7 +20,7 @@ const make=new Function("cur","ro",`
     ${part("  let ix=stick.x","  if(freeCam?.action){")}
     return moving;
   }
-  return {check:API.check,av,blocked,step,segmentLimit,setCam,stick,go:s=>walkTo(s.x,s.z,s)};
+  return {pickProp,check:API.check,av,blocked,step,segmentLimit,setCam,stick,go:s=>walkTo(s.x,s.z,s)};
 `);
 const bounds={x0:-4,x1:4,z0:-4,z1:4};
 const spawn={x:-2,z:0};
@@ -31,6 +31,20 @@ function finish(room,dt){
     assert(!room.blocked(room.av.x,room.av.z),"entered a solid");
   }
   assert.equal(room.av.tx,null,"walk must terminate");
+}
+
+// Prop hits do not require a floor behind the target. A nearer floor or
+// partition must still prevent walking to an item hidden behind it.
+{
+  const {Ray,Vector3,Box3}=require("../three.min.js");
+  const line=new Ray(new Vector3(0,1.5,3),new Vector3(0,0,-1));
+  const item=z=>({hitBox:new Box3(new Vector3(-1,0,z-.1),new Vector3(1,2,z+.1))});
+  const near=item(0),far=item(-2),walls=[];
+  const room=make({bounds,spawn},{spots:[far,{},near],walls});
+  assert.equal(room.pickProp(line,Infinity),near);
+  assert.equal(room.pickProp(line,1),null);
+  walls.push({x0:-2,x1:2,z0:1,z1:1.5});
+  assert.equal(room.pickProp(line,Infinity),null);
 }
 
 // No grid allocation, no cell snapping or extra turns on a clear segment.
@@ -116,12 +130,12 @@ finish(interrupted,.05);
 assert.equal(goal.hits,0);
 console.log("PASS: indoor connectivity, corner clearance, counter access and interruption");
 
-// Test every guided leg in Engineering 1, the observatory and the Lookout, including the two
+// Test every guided leg in four buildings, including the two
 // arrivals and trips between side rooms that have to go through two doors.
 {
   const window={THREE:require("../three.min.js")};
   const Rooms=window.Rooms={defs:{},register(id,d){this.defs[id]=d;}};
-  for(const file of ["room-slab.js","room-observatory.js","room-lookout.js"]){
+  for(const file of ["room-slab.js","room-observatory.js","room-lookout.js","room-studio.js"]){
     new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"..",file),"utf8"))(
       window,Rooms,{L:(_,en)=>en,hour:()=>12,rain:()=>false});
   }
@@ -132,7 +146,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     return build;
   `)(window,{createElement:()=>({getContext:()=>g})});
   let legs=0,turns=0;
-  for(const id of ["gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam"]){
+  for(const id of ["gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk"]){
     const def=Rooms.defs[id],room=build(def);
     if(id==="gw-seminar"){
       const model=room.spots.find(s=>s.id==="model");
@@ -172,12 +186,12 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
           angle=heading;
         }
         assert.equal(a.tx,null);
-        assert(Math.hypot(a.x-spot.x,a.z-spot.z)<.15,id+" "+cam.id);
+        assert(Math.hypot(a.x-spot.x,a.z-spot.z)<1e-6,id+" "+cam.id);
         legs++;
       }
     }
   }
-  assert.equal(legs,190);
+  assert.equal(legs,250);
   assert(turns<2*legs,"avoid grid zigzags on open stretches");
-  console.log("PASS: Engineering 1, observatory and Lookout",legs,"routes,",turns,"turns");
+  console.log("PASS: guided walks across four buildings",legs,"routes,",turns,"turns");
 }

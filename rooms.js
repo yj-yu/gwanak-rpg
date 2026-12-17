@@ -105,7 +105,16 @@ function build(def){
       c.solid(x0,x1,z0,z1);
       (r.walls??=[]).push(r.colliders[r.colliders.length-1]);
     },
-    spot(o){o=Object.assign({r:1.1},o);r.spots.push(o);return o;},
+    spot(o){
+      o=Object.assign({r:1.1},o);
+      // Optional world-space hit box for a prop, independent of its walk-up
+      // point. Retain it even when its meshes are merged into static batches.
+      if(o.pick){
+        const [x,y,z,w,h,d]=o.pick;
+        o.hitBox=new TH.Box3().setFromCenterAndSize(new TH.Vector3(x,y,z),new TH.Vector3(w,h,d));
+      }
+      r.spots.push(o);return o;
+    },
     anim(fn){r.anims.push(fn);},
     // A room may supply a close-up at an interaction point. Keep the
     // walking controls and suspend the covered WebGL scene until departure.
@@ -385,19 +394,19 @@ function clearSegment(x,z){
 }
 // First intersection fraction along the segment from the walker. Use the
 // interpolated camera endpoint too, so turns at door jambs cannot cut through.
-function segmentLimit(x,z,boxes,pad){
+function segmentLimit(x,z,boxes,pad,startX=av.x,startZ=av.z){
   let limit=Infinity;
-  const dx=x-av.x,dz=z-av.z;
+  const dx=x-startX,dz=z-startZ;
   for(const c of boxes){
     let start=0,end=1;
     if(dx){
-      const a=(c.x0-pad-av.x)/dx,b=(c.x1+pad-av.x)/dx;
+      const a=(c.x0-pad-startX)/dx,b=(c.x1+pad-startX)/dx;
       start=Math.max(start,Math.min(a,b));end=Math.min(end,Math.max(a,b));
-    }else if(av.x<=c.x0-pad||av.x>=c.x1+pad)continue;
+    }else if(startX<=c.x0-pad||startX>=c.x1+pad)continue;
     if(dz){
-      const a=(c.z0-pad-av.z)/dz,b=(c.z1+pad-av.z)/dz;
+      const a=(c.z0-pad-startZ)/dz,b=(c.z1+pad-startZ)/dz;
       start=Math.max(start,Math.min(a,b));end=Math.min(end,Math.max(a,b));
-    }else if(av.z<=c.z0-pad||av.z>=c.z1+pad)continue;
+    }else if(startZ<=c.z0-pad||startZ>=c.z1+pad)continue;
     if(start<=end)limit=Math.min(limit,start);
   }
   return limit;
@@ -417,6 +426,10 @@ function walkTo(x,z,spot){
   if(!grid)return;
   const {from,prev,X,Z}=grid;
   if(spot&&d2<reach(spot)**2)waitSpot=spot;
+  // Finish on the requested point instead of the nearest grid centre. Only
+  // append a short, clear final segment. Keep counter and wall fallbacks.
+  if(d2>1e-10&&d2<.018&&!blocked(x,z)&&
+     segmentLimit(x,z,ro.colliders,CLEARANCE,X(best),Z(best))>1)route.push({x,z});
   // Only retain turning points. Never cut across the corner of a solid.
   for(let j=best,direction=0;j!==from;j=prev[j]){
     if(j===best||prev[j]-j!==direction)route.push({x:X(j),z:Z(j)});
@@ -436,9 +449,33 @@ function nextStep(){
   const s=waitSpot;waitSpot=null;
   if(s&&Math.hypot(av.x-s.x,av.z-s.z)<reach(s))fire(s);
 }
+// Test a handful of boxes only on tap. A solid partition wins over a prop
+// on the far side. Guided walks still require confirmation on arrival.
+function pickProp(line,limit){
+  let picked=null,point;
+  for(const s of ro.spots){
+    if(!s.hitBox)continue;
+    const p=line.intersectBox(s.hitBox,point??=s.hitBox.min.clone());
+    if(!p)continue;
+    const dist=line.origin.distanceTo(p);
+    if(dist>=limit||ro.walls&&segmentLimit(p.x,p.z,ro.walls,0,line.origin.x,line.origin.z)<=1)continue;
+    limit=dist;picked=s;
+  }
+  return picked;
+}
 function tap(e){if(!ro)return;if(freeCam?.action){fire(freeCam.action);return;}const r=cv.getBoundingClientRect();
   ndc.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,camera);
-  const hit=ray.intersectObjects(ro.floors,false)[0];if(!hit)return;resume();
+  const hit=ray.intersectObjects(ro.floors,false)[0];
+  const prop=pickProp(ray.ray,hit?.distance??Infinity);
+  if(prop){
+    resume();
+    const cam=cur.cams?.find(c=>c.walk===prop.id);
+    if(cam)setCam(cam.id);
+    else if(Math.hypot(av.x-prop.x,av.z-prop.z)<reach(prop)){stopWalk();fire(prop);}
+    else walkTo(prop.x,prop.z,prop);
+    return;
+  }
+  if(!hit)return;resume();
   const s=nearest(hit.point.x,hit.point.z,false);
   // 멀리 있는 것을 누르면 그 앞까지 걸어가고, 가까이 있으면 바로 살펴본다
   if(s&&Math.hypot(av.x-s.x,av.z-s.z)<reach(s)){stopWalk();fire(s);return;}

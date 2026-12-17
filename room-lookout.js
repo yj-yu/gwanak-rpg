@@ -74,7 +74,7 @@ function build(c,level,destinations){
     }
     sign(name,x,2.735,6.59,2.02,true);sign(x?(stops.indexOf(d)+3)+"F":exit,x,1.87,6.56,1.03,true);
     solid(x-1.2,x+1.2,6.52,7);
-    spot({id:x?"lift"+k:"exit",n:name,x,z:5.29,r:x?.64:.44,fn(){
+    spot({id:x?"lift"+k:"exit",n:name,x,z:5.29,pick:[x,1.5,6.74,2.32,3,.37],r:x?.64:.44,fn(){
       if(x)IndoorAccess.goFloor(id,d[0]);else Rooms.close();
       return false;
     }});
@@ -296,11 +296,11 @@ function build(c,level,destinations){
     stamp.needsUpdate=true;
   }
   mark();
-  spot({id:"pick",x:-5,z:.46,r:.93,n:L("메뉴 고르기","Choose an item"),fn(){
+  spot({id:"pick",pick:[-5,1.6,-1.11,.97,1,.19],x:-5,z:.46,r:.93,n:L("메뉴 고르기","Choose an item"),fn(){
     data[key]=(choice()+1)%2;plate();update();
     return selected()+"  /  "+tr(L("오른쪽 창가에 차렸어요","Served by the window on the right"));
   }});
-  spot({id:"taste",x:4,z:-2.91,r:.85,n:L("맛보고 도장 찍기","Taste and stamp"),fn(){
+  spot({id:"taste",pick:[4,1.09,-4.56,2.39,.85,1.04],x:4,z:-2.91,r:.85,n:L("맛보고 도장 찍기","Taste and stamp"),fn(){
     if(choice()<0)return L("왼쪽에서 먼저 메뉴를 골라 주세요.","Choose something on the left first.");
     data.stamps|=1<<level;mark();
     if(data.stamps===7)return L("전망대 세 층을 다 맛봤어요!","You tasted all three floors!");
