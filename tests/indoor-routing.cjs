@@ -153,7 +153,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
   const window={THREE:require("../three.min.js")};
   const Rooms=window.Rooms={defs:{},register(id,d){this.defs[id]=d;}};
   const kit=window.PlayKit={L:(_,en,...args)=>en.replace(/\{[s#]\}/g,()=>args.shift()),hour:()=>12,rain:()=>false};
-  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-pottery.js"]){
+  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-physics.js","room-pottery.js"]){
     new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"..",file),"utf8"))(
       window,Rooms,kit);
   }
@@ -209,7 +209,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
   const results=[10,30,60,120].map(swimAt);
   assert(Math.max(...results)-Math.min(...results)<.08);
   let legs=0,turns=0;
-  for(const id of [...examples,"gw-pottery","gw-bloom","gw-law","gw-lawstacks","gw-music","gw-haedong","gw-council","gw-culture",
+  for(const id of [...examples,"gw-physics","gw-pottery","gw-bloom","gw-law","gw-lawstacks","gw-music","gw-haedong","gw-council","gw-culture",
     "gw-commons-919","gw-commons-918","gw-commons-923","gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk","gw-pool","gw-poolview","gw-design","gw-printroom"]){
     const def=Rooms.defs[id],room=build(def);
     if(id.startsWith("gw-lecture-")){
@@ -217,6 +217,33 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       const title=use("slides");
       assert.match(title,new RegExp({"2":"pond","302":"cable-stayed","201":"Pinnate","23":"Frequency"}[def.dong],"i"));
       use("board");use("board");use("slides");use("slides");assert.equal(use("slides"),title);
+    }
+    if(id==="gw-physics"){
+      const use=key=>room.spots.find(s=>s.id===key).fn();
+      const rig=room.scene.children.find(m=>m.isInstancedMesh&&m.instanceColor);
+      assert.equal(rig.count,12);
+      const start=rig.instanceMatrix.array.slice();
+      function advance(n){
+        for(let i=0;i<n;i++)for(const f of room.anims)f(i*.05,.05);
+      }
+      advance(600);
+      const a=rig.instanceMatrix.array;
+      // Halfway through a cycle the even and odd bobs oppose each other.
+      for(let i=0;i<12;i++){
+        const j=i*16,y=a[j+13]-3.36,z=a[j+14]+2.3;
+        assert.equal(Math.sign(z),i%2?1:-1);
+        assert(Math.abs(Math.hypot(y,z)-9.81*(60/(2*Math.PI*(20+i)))**2)<1e-6);
+      }
+      advance(600);
+      assert(a.every((x,i)=>Math.abs(x-start[i])<1e-6));
+      use("wave");advance(20);use("wave");const paused=a.slice();
+      advance(20);assert.deepEqual(a,paused);use("wave");assert.deepEqual(a,start);
+      assert.match(use("read"),/Too narrow/);
+      assert.match(use("light"),/530 nm/);use("gap");assert.match(use("gap"),/5.30 mm/);
+      assert.match(use("read"),/1\/3/);assert.match(use("read"),/Too wide/);
+      use("light");assert.match(use("gap"),/4.20 mm/);assert.match(use("read"),/2\/3/);
+      use("light");assert.match(use("gap"),/2.25 mm/);assert.match(use("read"),/3\/3/);
+      assert.match(use("read"),/new round/);assert.match(use("read"),/Too narrow/);
     }
     if(id==="gw-pottery"){
       const use=key=>room.spots.find(s=>s.id===key).fn();
@@ -297,6 +324,9 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
           sim.step(Number(process.env.ROOM_STEP)||.05);
           assert(!sim.blocked(a.x,a.z));
           if(Math.hypot(a.x-x,a.z-z)<1e-6)continue;
+          if(id==="gw-physics"&&spawn.id==="light"&&cam.id==="gap"){
+            assert(Math.abs(sim.yaw)<.3,"keep screen visible between optical controls");
+          }
           if(id==="gw-design"&&spawn.id==="left"&&cam.id==="right"&&Math.abs(a.x)<4){
             const target=Math.atan2(a.x,a.z+6.03);
             assert(Math.cos(sim.yaw-target)>.99,"keep both prints in view on a lateral walk");
@@ -311,7 +341,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
     }
   }
-  assert.equal(legs,788);
+  assert.equal(legs,824);
   assert(turns<2*legs,"avoid grid zigzags on open stretches");
   console.log("PASS: guided walks across campus",legs,"routes,",turns,"turns");
 }

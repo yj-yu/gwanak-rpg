@@ -556,10 +556,12 @@ function walkStep(dt){
     if(av.x===x&&av.z===z){if(step!==0)stopWalk();moving=false;}else{av.yaw=Math.atan2(vx,vz);av.bob+=step*3.86;}}
   if(moving&&waitSpot?.guide&&!dragging){
     const dest=waitSpot.guide;
-    const arriving=Math.hypot(waitSpot.x-av.x,waitSpot.z-av.z)<1.1;
+    const remaining=Math.hypot(waitSpot.x-av.x,waitSpot.z-av.z),arriving=remaining<1.1;
     // In an open gallery the visitor can step sideways while looking at
     // the same exhibit. Ordinary guided routes face the travel direction.
-    const focus=dest.focus;
+    // A nearby control bank can share a focal point without aiming
+    // through the wall on the way in from a different room.
+    const focus=remaining<=(dest.focus?.within??Infinity)?dest.focus:null;
     const yaw=focus?Math.atan2(av.x-focus.x,av.z-focus.z):arriving?(dest.yaw??0):av.yaw-Math.PI;
     const pitch=focus?Math.atan2(1.56-focus.y,Math.hypot(av.x-focus.x,av.z-focus.z)):arriving?(dest.pitch??0):.09;
     const angle=yaw-camYaw,f=1-Math.exp(-dt*9);
