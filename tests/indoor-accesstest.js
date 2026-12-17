@@ -18,7 +18,7 @@ url.search="?server=off&gfx=low&tut=0&role=student&sw=0";
     const g=__g;g.setSpeed(0);
     const selected=g.B.filter(IndoorAccess.route);
     return [selected.length,new Set(selected.map(b=>b.dong).filter(Boolean)).size,
-      performance.getEntriesByType("resource").filter(r=>/(room-(design|pool|studio|lookout|observatory|slab|jahayeon|gym|dure|moa|atrium|lecture|library|cafeteria|kwanjeong|studygarden|admin|museum|kyujanggak)|kwanjeong-vista)\.js/.test(r.name)).length];
+      performance.getEntriesByType("resource").filter(r=>/(room-(law|music|bloom|haedong|culture|commons|design|pool|studio|lookout|observatory|slab|jahayeon|gym|dure|moa|atrium|lecture|library|cafeteria|kwanjeong|studygarden|admin|museum|kyujanggak)|kwanjeong-vista)\.js/.test(r.name)).length];
   });
   console.log("Available interiors, unique building numbers, builders on boot",count);
   assert.ok(count[1]>=180&&count[2]===0);
@@ -76,6 +76,21 @@ url.search="?server=off&gfx=low&tut=0&role=student&sw=0";
   await shot("student-center");
   assert.ok(await p.evaluate(()=>["tray","bibimbap","eat","return"].every(id=>Rooms.use(id))));
   await exit();
+  for(const [dong,kind,next] of [
+    ["54","music"],["72","law","lawstacks"],["73","culture"],
+    ["200","bloom"],["303","haedong","council"],["919","commons-919"]
+  ]){
+    await enter(dong,"gw-"+kind);
+    await shot(kind);
+    if(next){
+      assert.ok(await p.evaluate(()=>Rooms.use("lift")));
+      await p.waitForFunction(id=>Rooms.state().room===id&&Rooms.state().calls>0,"gw-"+next);
+      const ck=await p.evaluate(()=>Rooms.check());assert(!ck.spawnBlocked&&!ck.unreachable.length);
+      assert.ok(await p.evaluate(()=>Rooms.use("lift")));
+      await p.waitForFunction(id=>Rooms.state().room===id&&Rooms.state().calls>0,"gw-"+kind);
+    }
+    await exit();
+  }
   await enter("49","gw-design");
   await shot("mediawall");
   assert.ok(await p.evaluate(()=>Rooms.use("wall")&&Rooms.use("lift")));

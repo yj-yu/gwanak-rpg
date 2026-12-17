@@ -11,6 +11,93 @@ const palettes=[
   [0x325f54,0xd3ae7a,0x3c5244,"#276458"],
   [0x566587,0xf0d9ab,0x363d58,"#455573"]
 ];
+// Fictional lectures by field. The same diagram follows a class from the
+// posters to the blackboard and slides, without adding any new texture maps.
+function lectureTheme(id,L){
+  if(/^(?:[1-9]|1[0-7]|10-1|57-1|5[789]|61|83|84|137|140|152-1|152|220|223)$/.test(id))return {
+    motif:"STORY",titles:[L("관악산의 첫 문장","An opening line"),L("자하연의 시점","A pond's point of view"),L("장면 너머의 시간","Time between scenes")],
+    captions:[L("해가 뜨기 전, 산은 한 줄의 먹빛이었다.","Before dawn the mountain was a single brushstroke."),
+      L("나는 물 위에서 거꾸로 선 산을 본다.","I see the mountain upside down in the pond."),
+      L("눈을 한 번 깜빡이자 달이 떠 있었다.","I blinked once and there was the moon.")],
+    question:L("같은 산을 연못 속에서 보면 문장이 어떻게 달라질까요?","How would the sentence change if you saw the mountain in a pond?"),
+    note:L("시점을 옮기면 같은 풍경도 다른 이야기가 된다.","A change of viewpoint can turn one landscape into two stories.")};
+  if(/^(?:30|3[1-9]|32-1|43(?:-1|-2)?|44-1|104-1|135|302|310|331|500|94[023])$/.test(id))return {
+    motif:"SPAN",titles:[L("아치교의 곡선","The arch bridge"),L("사장교의 부채꼴","The cable-stayed bridge"),L("현수교의 주케이블","The suspension bridge")],
+    captions:[L("굽은 아치가 하중을 양쪽으로 전달한다.","The arch transfers the load to its supports."),
+      L("비스듬한 케이블이 상판과 주탑을 직접 잇는다.","Diagonal stays connect the deck directly to the towers."),
+      L("행어가 상판을 주케이블에 매단다.","Hangers suspend the deck from the main cables.")],
+    question:L("두 번째 다리와 세 번째 다리의 케이블이 어떻게 다른가요?","How do the cables differ on the second and third bridges?"),
+    note:L("상판에서 선을 따라가 보자. 주탑으로 곧장 가면 사장교, 주케이블에 매달리면 현수교.","Follow a cable from the deck. Does it go to a tower or up to a main cable?")};
+  if(/^(?:20|21|29|81|82|85|86|141|142|201|203|221|222)$/.test(id))return {
+    motif:"LEAF",titles:[L("잎맥의 결","Patterns in leaves"),L("깃털처럼 갈라진 잎맥","Pinnate veins"),L("손바닥처럼 퍼진 잎맥","Palmate veins")],
+    captions:[L("빛을 등지고 잎을 들면 맥이 선명해진다.","Hold a leaf to the light to see its veins."),
+      L("중앙의 굵은 맥에서 양옆으로 가지가 뻗는다.","Side veins branch from a single midrib."),
+      L("여러 굵은 맥이 잎자루 쪽에서 퍼져 나간다.","Several main veins spread from the base.")],
+    question:L("잎자루에서 출발한 굵은 선은 몇 갈래로 나뉘나요?","How many main veins start at the base?"),
+    note:L("잎을 그릴 때 외곽선보다 잎맥을 먼저 그려 보자.","Try drawing the veins of a leaf before tracing its outline.")};
+  return null;
+}
+function illustrate(g,theme,i,x,y,w,h){
+  const tau=Math.PI*2;
+  g.save();g.translate(x,y);g.scale(w/800,h/250);g.beginPath();g.rect(0,0,800,250);g.clip();
+  function stroke(c,width,pts){
+    g.strokeStyle=c;g.lineWidth=width;g.beginPath();
+    for(const [x,y] of pts)g.lineTo(x,y);g.stroke();
+  }
+  function disk(x,y,r,color){
+    g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,tau);g.fill();
+  }
+  const ink="#1b3c47",ochre="#f4b363",paper="#fff3d0";
+  g.fillStyle=theme.motif==="LEAF"?"#143934":ink;g.fillRect(0,0,800,250);
+  if(theme.motif==="STORY"){
+    const sky=g.createLinearGradient(0,0,0,220);
+    sky.addColorStop(0,["#677095","#318da0","#172945"][i]);
+    sky.addColorStop(1,["#f9bc93","#ffe9bc","#9f6681"][i]);
+    g.fillStyle=sky;g.fillRect(0,0,800,250);disk(620-i*145,92,50,i?paper:ochre);
+    for(let k=0;k<4;k++){
+      const ridge=u=>118+k*31+31*Math.sin(u*.014+k*5)+11*Math.cos(u*.037+k)+4*Math.sin(.142*u);
+      g.fillStyle=["#ac8384","#6b7385","#2a5463","#123743"][k];g.beginPath();g.moveTo(0,250);
+      for(let u=0;u<=800;u+=2)g.lineTo(u,ridge(u));g.lineTo(800,250);g.fill();
+      if(i===1){
+        for(let u=0;u<800;u+=3)stroke("#8fc7c9",3,[[u,163],[u,163+Math.max(0,168-ridge(u))*.83]]);
+        for(let j=0;j<48;j++){const u=j*137%800,v=168+j*27%77;stroke(paper,1,[[u,v],[u+23,v]]);}
+      }
+    }
+    for(let k=0;k<3;k++){const u=128+27*k,v=65-14*(k%2);stroke(paper,3,[[u-12,v-4],[u,v],[u+12,v-5]]);}
+  }else if(theme.motif==="SPAN"){
+    for(let j=0;j<40;j++)stroke("#2b505a",1,[[j*20,0],[j*20,250]]);
+    for(const u of [180,620])stroke(paper,12,[[u,i?35:154],[u,216]]);
+    for(let k=0;k<=20;k++){
+      const u=180+22*k,t=(u-400)/220;
+      if(i===1)stroke(ochre,2,[[u<=400?180:620,35],[u,154]]);
+      else stroke(ochre,2,[[u,154],[u,i?113-78*t*t:51+103*t*t]]);
+    }
+    for(const s of [-1,1]){
+      const u=400+220*s;
+      if(i===1)for(let j=1;j<=7;j++)stroke(ochre,2,[[u,35],[u+19*j*s,154]]);
+      if(i===2)stroke(ochre,5,[[u,35],[u+137*s,154]]);
+      disk(u,i?35:154,8,paper);
+    }
+    if(i!==1)stroke(ochre,7,Array.from({length:81},(_,j)=>[180+5.5*j,(i?113:51)+(i?-78:103)*(j/40-1)**2]));
+    stroke(paper,8,[[22,154],[778,154]]);
+    for(let j=0;j<3;j++)stroke("#78c0c2",2,[[0,210+j*9],[800,210+j*9]]);
+  }else{
+    for(let k=-2;k<=2;k++){
+      g.save();g.translate(400+k*157,135);g.rotate(k*.17);g.scale(1-.06*Math.abs(k),1-.08*Math.abs(k));
+      g.fillStyle=["#427f5b","#659854","#779c59","#639763","#387953"][k+2];g.beginPath();
+      g.moveTo(0,-117);g.bezierCurveTo(-98,-36,-63,54,0,77);g.bezierCurveTo(63,54,98,-36,0,-117);g.fill();
+      stroke(paper,3,[[0,106],[0,71],[0,-105]]);
+      for(const s of [-1,1])for(let j=0;j<5;j++){
+        const dx=s*(37+14*Math.sin(j*.79));
+        if(i===2)stroke(paper,2,[[0,70],[s*(22+7*j),-79+26*j]]);
+        else stroke(ochre,2,[[0,49-j*29],[dx*(i?1:.67),27-j*29]]);
+      }
+      g.restore();
+    }
+  }
+  g.restore();
+}
+
 function create(dong,label){
   const {L}=window.PlayKit;
   const id=String(dong||"");
@@ -20,12 +107,16 @@ function create(dong,label){
     dong:id,first:true,batch:true,bounds:{x0:-W/2,x1:W/2,z0:-D/2,z1:D/2},h:H,
     spawn:{x:0,z:4.51,yaw:0,cam:0,pitch:.03},
     cams:[{...view,n:L("학생석","Student seat")},{id:"lectern",n:L("강단","Lectern"),pos:[-2.05,1.66,-4.98],look:[.35,.76,1.15]},
-      {id:"window",n:L("창가","Window"),pos:[-4.92,1.88,4.93],look:[.65,1.48,-3.24]}],
+      {id:"window",n:L("창가","Window"),pos:[-4.92,1.88,4.93],look:[.65,1.48,-3.24]},
+      {id:"slides",walk:"slides",n:L("슬라이드","Slides"),yaw:-.28,pitch:-.18},
+      {id:"board",walk:"board",n:L("칠판","Board"),yaw:0,pitch:-.2},
+      {id:"desk",walk:"desk",n:L("필기 노트","Notebook"),yaw:-1.25,pitch:.54}],
     build(c){build(c,id,hash,L);}};
 }
 
 function build(c,id,seed,L){
   const {TH:T,scene,box:B,panel:P,mat:M}=c;
+  const theme=lectureTheme(id,L);
   const [fabric,timber,trim,accent]=palettes[seed%palettes.length];
   let state=seed;
   const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
@@ -195,11 +286,12 @@ function build(c,id,seed,L){
       const col=["#ffcc82","#6fd4bb","#ffa786"][j+1];
       paint(g,"#ebdfca",0,0,w,h);paint(g,"#143045",6,6,180,244);
       text(g,"SNU     /     "+id,18,32,"bold 13px monospace","#f1efdf");
-      for(let k=0;k<33;k++){
+      if(theme)illustrate(g,theme,j+1,18,51,156,133);
+      else for(let k=0;k<33;k++){
         const points=Array.from({length:68},(_,i)=>[19+i*2.3,76+2.85*k+Math.sin(.1*i)*23*Math.cos(.08*k+.1*i*(2+j))]);
         line(g,points,col,1.06);
       }
-      text(g,"WAVES   0"+(j+2),17,220,"bold 24px sans-serif","#f1efdf");
+      text(g,(theme?.motif||"WAVES")+"   0"+(j+2),17,220,"bold 24px sans-serif","#f1efdf");
       paint(g,col,18,228,154,3);
     }));
     P(.77,1.03,print,5.275,1.78,j*1.39,{ry:-Math.PI/2});
@@ -228,8 +320,14 @@ function build(c,id,seed,L){
   });
 
   const leftBoard=texture(512,256,drawBoard),boardTex=texture(512,256,drawPeriod);
+  function themeBoard(g,i){
+    text(g,theme.motif+"   /   0"+(i+1),28,42,"bold 21px monospace","#fae296");
+    text(g,tr(theme.titles[i]),28,85,"bold 27px sans-serif","#fffbdc");
+    illustrate(g,theme,i,28,98,456,140);
+  }
   function drawPeriod(g,w,h){
     paint(g,"#164138",0,0,w,h);grain(g,w,h,4300,52);
+    if(theme)return themeBoard(g,1);
     text(g,"PERIOD  /  02",32,46,"bold 22px monospace","#e7ebaa");
     text(g,"f = 1 / T       v = f λ",32,100,"italic 34px serif","#e8ece6");
     line(g,[[44,182],[474,182]],"#e7e8d9",1.25);
@@ -243,6 +341,7 @@ function build(c,id,seed,L){
   }
   function drawBoard(g,w,h){
     paint(g,"#164138",0,0,w,h);grain(g,w,h,4300,52);
+    if(theme)return themeBoard(g,0);
     text(g,"WAVE  /  01",32,46,"bold 22px monospace","#e7ebaa");
     text(g,"y = A sin (kx − ωt)",32,100,"italic 34px serif","#e8ece6");
     line(g,[[32,189],[476,189]],"#d5e6c3",1.5);
@@ -261,13 +360,18 @@ function build(c,id,seed,L){
     for(let j=-2;j<=2;j++)B(.25,.018,.03,metal,x,3.36+j*.063,-5.81);
   }
   let page=0;
-  const titles=[L("파동의 원리","Wave motion"),L("주파수와 파장","Frequency and wavelength"),L("두 파동의 합","Adding two waves")];
+  const titles=theme?.titles||[L("파동의 원리","Wave motion"),L("주파수와 파장","Frequency and wavelength"),L("두 파동의 합","Adding two waves")];
   function slide(g,w,h){
     g.save();g.scale(w/960,h/540);
     paint(g,"#f5f7f2",0,0,960,540);paint(g,accent,0,0,28,540);
     text(g,"SNU     /     GWANAK       +       "+id,72,62,"bold 22px sans-serif",accent);
     text(g,"0"+(page+1)+"    /    03",774,62,"bold 20px monospace",accent);
     text(g,tr(titles[page]),72,145,"bold 54px sans-serif","#1b3145");
+    if(theme){
+      illustrate(g,theme,page,80,183,800,250);
+      g.fillStyle="#1b3145";g.font="27px sans-serif";g.fillText(tr(theme.captions[page]),80,493,800);
+      g.restore();return;
+    }
     for(let i=0;i<=10;i++)paint(g,"#dae3e6",80+i*80,190,1,239);
     for(let i=0;i<=6;i++)paint(g,"#dae3e6",80,190+i*40,800,1);
     paint(g,"#94aab6",80,309,800,2);
@@ -301,20 +405,20 @@ function build(c,id,seed,L){
   c.solid(-3.69,-3.29,-5.22,-4.82);
   c.host({key:"lecturer",role:"prof",top:"#394561",x:-3.49,z:-5.02,dir:.35,
     name:L("교수님께 질문하기","Ask the professor"),
-    lines:[L("파도가 더 자주 오는데 속력은 같다면, 마루 사이 거리는 어떻게 될까요?","If waves arrive more often at the same speed, what happens to the distance between crests?"),
+    lines:theme?[theme.question,theme.note]:[L("파도가 더 자주 오는데 속력은 같다면, 마루 사이 거리는 어떻게 될까요?","If waves arrive more often at the same speed, what happens to the distance between crests?"),
       L("파장이 짧아지죠. 교탁에서 다음 화면을 넘겨 확인해 보세요.","Their wavelength gets shorter. Try the next slide at the lectern.")]});
-  c.spot({id:"slides",x:-2.19,z:-4.14,r:1.02,n:L("다음 슬라이드","Next slide"),fn(){
+  c.spot({id:"slides",x:-.87,z:-2.95,r:1.02,pick:[0,2.14,-5.88,4.55,2.55,.13],n:L("다음 슬라이드","Next slide"),fn(){
     page=(page+1)%3;
     const t=screenMap.image;slide(t.getContext("2d"),t.width,t.height);screenMap.needsUpdate=true;
     return tr(titles[page])+"   "+(page+1)+" / 3";
   }});
   let hasInk=true;
-  c.spot({id:"board",x:3.7,z:-5.8,r:.98,n:L("칠판 지우기 / 복원","Erase or restore the board"),fn(){
+  c.spot({id:"board",x:3.7,z:-4.22,r:.98,pick:[3.71,1.93,-6,2.37,1.49,.12],n:L("칠판 지우기 / 복원","Erase or restore the board"),fn(){
     const canvas=boardTex.image,g=canvas.getContext("2d");
     if(!hasInk)drawPeriod(g,canvas.width,canvas.height);
     else paint(g,"#164138",0,0,canvas.width,canvas.height);
     hasInk=!hasInk;boardTex.needsUpdate=true;
-    return hasInk?L("파동 식을 다시 적었다.","You restored the wave equation."):L("칠판이 깨끗해졌다.","The board is clean.");
+    return hasInk?L("칠판에 필기를 복원했어요.","The notes are back on the board."):L("칠판이 깨끗해졌다.","The board is clean.");
   }});
 
   // Rows are separated into two banks. Leave both side aisles and a clear central path.
@@ -356,7 +460,7 @@ function build(c,id,seed,L){
   c.spot({id:"seat",x:-.82,z:1.01,r:.77,n:L("학생석에서 보기","View from the seat"),fn(){
     window.Rooms?.setCam("seat");return false;
   }});
-  c.spot({id:"desk",x:1.71,z:2.25,r:.76,n:L("필기 노트 읽기","Read a notebook"),d:L("같은 속력으로 가는 파동은 주파수가 두 배가 되면 파장이 절반이 된다.","At a fixed speed, doubling the frequency halves the wavelength.")});
+  c.spot({id:"desk",x:.36,z:2.54,r:.76,pick:[1.39,.79,2.14,.39,.08,.42],n:L("필기 노트 읽기","Read a notebook"),d:theme?.note||L("같은 속력으로 가는 파동은 주파수가 두 배가 되면 파장이 절반이 된다.","At a fixed speed, doubling the frequency halves the wavelength.")});
 }
 window.LectureRoom={create};
 })();

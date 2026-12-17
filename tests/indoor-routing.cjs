@@ -130,16 +130,27 @@ finish(interrupted,.05);
 assert.equal(goal.hits,0);
 console.log("PASS: indoor connectivity, corner clearance, counter access and interruption");
 
-// Test every guided leg in six buildings, including the two
+// Test every guided leg in the interiors below, including the two
 // arrivals and trips between side rooms that have to go through two doors.
 {
   const window={THREE:require("../three.min.js")};
   const Rooms=window.Rooms={defs:{},register(id,d){this.defs[id]=d;}};
-  for(const file of ["room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js"]){
+  const kit=window.PlayKit={L:(_,en,...args)=>en.replace(/\{[s#]\}/g,()=>args.shift()),hour:()=>12,rain:()=>false};
+  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js"]){
     new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"..",file),"utf8"))(
-      window,Rooms,{L:(_,en)=>en,hour:()=>12,rain:()=>false});
+      window,Rooms,kit);
   }
-  const g=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]||(()=>{})});
+  for(const id of ["919","918","923"]){
+    Rooms.register("gw-commons-"+id,window.CommonsRoom.create(id,"Residence","commons"));
+  }
+  const examples=[];
+  for(const [id,kind] of [["2","lecture"],["302","lecture"],["201","lecture"],["23","lecture"],
+      ["138","science"],["50","gallery"],["111","social"],["331","general"]]){
+    const def=(kind==="lecture"?window.LectureRoom:window.AtriumRoom).create(id,"Campus",kind);
+    const key="gw-"+kind+"-"+id;Rooms.register(key,def);examples.push(key);
+  }
+  window.THREE.TextureLoader.prototype.load=()=>{};
+  const g=new Proxy({getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]||(()=>{})});
   const build=new Function("window","document",`
     const LOW=()=>true,ro=null,buildAvatar=()=>({grp:new window.THREE.Group()});
     ${part("function batchStatic(","function prepareActor(")}
@@ -181,8 +192,15 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
   const results=[10,30,60,120].map(swimAt);
   assert(Math.max(...results)-Math.min(...results)<.08);
   let legs=0,turns=0;
-  for(const id of ["gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk","gw-pool","gw-poolview","gw-design","gw-printroom"]){
+  for(const id of [...examples,"gw-bloom","gw-law","gw-lawstacks","gw-music","gw-haedong","gw-council","gw-culture",
+    "gw-commons-919","gw-commons-918","gw-commons-923","gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk","gw-pool","gw-poolview","gw-design","gw-printroom"]){
     const def=Rooms.defs[id],room=build(def);
+    if(id.startsWith("gw-lecture-")){
+      const use=id=>room.spots.find(s=>s.id===id).fn();
+      const title=use("slides");
+      assert.match(title,new RegExp({"2":"pond","302":"cable-stayed","201":"Pinnate","23":"Frequency"}[def.dong],"i"));
+      use("board");use("board");use("slides");use("slides");assert.equal(use("slides"),title);
+    }
     if(id==="gw-design"){
       const sheets=room.scene.children.filter(m=>m.isMesh&&m.userData.live);
       assert.equal(sheets.length,2);
@@ -225,7 +243,9 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       assert(shuttle.position.distanceTo(park)<1e-5,"returns to the near stop");
     }
     const stops=def.cams.filter(s=>s.walk).map(cam=>({cam,spot:room.spots.find(s=>s.id===cam.walk)}));
-    for(const spawn of [def.spawn,def.liftSpawn,...stops.map(s=>s.spot)]){
+    assert(stops.every(s=>s.spot),id+" walking destinations");
+    const arrivals=[def.spawn,...def.liftSpawn?[def.liftSpawn]:[],...stops.map(s=>s.spot)];
+    for(const spawn of arrivals){
       for(const {cam,spot} of stops){
         if(spawn===spot)continue;
         const sim=make({...def,spawn:{x:spawn.x,z:spawn.z}},room);
@@ -252,7 +272,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
     }
   }
-  assert.equal(legs,394);
+  assert.equal(legs,763);
   assert(turns<2*legs,"avoid grid zigzags on open stretches");
-  console.log("PASS: guided walks across six buildings",legs,"routes,",turns,"turns");
+  console.log("PASS: guided walks across campus",legs,"routes,",turns,"turns");
 }

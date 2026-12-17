@@ -7,6 +7,14 @@ const version=(/[?&]v=([a-z0-9]+)/i.exec(document.currentScript?.src||"")||[])[1
 const requests=new Map();
 const L=(ko,en)=>{window.I18N?.L(ko,en);return window.I18N?.lang==="en"?en:ko;};
 const entryNames=()=>({
+  law:L("법학도서관 2층 신간 연속간행물실","Law Library 2F Current Periodicals"),
+  lawstacks:L("법학도서관 3층 단행본서고","Law Library 3F Monograph Stacks"),
+  culture:L("문화관 뉴하우스 콘서트홀 미리보기","New House concert hall preview"),
+  music:L("음악대학 3층 연습실","College of Music 3F Practice Room"),
+  haedong:L("해동첨단공학관 2층 메인홀","Haedong Main Hall 2F"),
+  council:L("해동첨단공학관 3층 304호 대회의실","Haedong Conference Room 304"),
+  bloom:L("농생대 2층 로비의 상상 정원","CALS 2F Imaginary Garden"),
+  commons:L("생활관 상상 찻집","Imagined residence tea lounge"),
   library:L("중앙도서관 열람실","Central Library reading room"),
   kwanjeong:L("관정관 8A 열람실","Kwanjeong Library 8A"),
   studygarden:L("관정관 2층 스터디가든","Kwanjeong Study Garden 2F"),
@@ -40,7 +48,9 @@ const entryNames=()=>({
   social:L("휴게 라운지","Student lounge"),
   general:L("건물 로비","Entrance lobby")
 });
-const buildings=new Map([["46","observatory"],["49","design"],["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["71","gym"],["71-2","pool"],["74","studio"],["75-1","lookout"],["103","kyujanggak"],["109","jahayeon"],["151","moa"],["301","slab"]]);
+const buildings=new Map([["46","observatory"],["49","design"],["54","music"],["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["71","gym"],["71-2","pool"],["72","law"],["73","culture"],["74","studio"],["75-1","lookout"],["103","kyujanggak"],["109","jahayeon"],["151","moa"],["200","bloom"],["301","slab"],["303","haedong"]]);
+// Only residential wings. 920 is the amenities center and 113 is a dining hall.
+const residence=d=>/^(?:90[0-6]|91[5-9]|92[1-6]|93[1-5])$/.test(d);
 // Each building has one default entry and zero or more other floors.
 // Use the same destinations for deep links, menu buttons and lift validation.
 const floors=new Map(),lifts=new Map(),builders=new Map();
@@ -50,6 +60,8 @@ function connect(main,...others){
   for(const {room,builder} of others)builders.set(room,builder||main);
   for(const stop of stops)lifts.set("gw-"+stop,stops.filter(room=>room!==stop));
 }
+connect("law",{floor:3,room:"lawstacks"});
+connect("haedong",{floor:3,room:"council"});
 connect("kwanjeong",{floor:2,room:"studygarden",builder:"studygarden"});
 connect("moa",{floor:3,room:"moalight"});
 connect("dure",{floor:3,room:"rehearsal"});
@@ -64,6 +76,7 @@ function route(b){
   if(!b||b.collapsed||b.wingOf||b.shelterType||!(b.dong||b.inCampus&&b.name))return null;
   const d=String(b.dong||"");
   if(buildings.has(d))return buildings.get(d);
+  if(residence(d)||(!d&&b.k==="dorm"&&/^919[ACD]$/.test(b.name)))return "commons";
   if(b.k==="art"||/박물관|미술관|전시관/.test(b.name))return "gallery";
   if(b.k==="library"||b.k==="dorm"||b.k==="club"||b.k==="food")return "social";
   if(b.k==="lecture"||window.__g?.LECT_AT?.has(b))return "lecture";
@@ -94,9 +107,11 @@ async function prepare(b,floor){
   if(!window.Rooms)await load("rooms.js");
   if(!window.Rooms||Rooms.off)throw Error("Missing room engine");
   if(buildings.has(String(b.dong)))return dedicated(kind);
-  await load(kind==="lecture"?"room-lecture.js":"room-atrium.js");
+  const module=kind==="lecture"?"lecture":kind==="commons"?"commons":"atrium";
+  await load("room-"+module+".js");
   const d=String(b.dong||""),name=(window.I18N?.lang==="en"&&b.en)||b.label||b.name;
-  const def=(kind==="lecture"?window.LectureRoom:window.AtriumRoom).create(d,name,kind);
+  const factory={lecture:window.LectureRoom,commons:window.CommonsRoom,atrium:window.AtriumRoom}[module];
+  const def=factory.create(d,name||entryNames()[kind],kind);
   def.id="gw-"+kind+"-"+(d||b.i);
   return def;
 }
@@ -147,7 +162,7 @@ function offer(b,act){
 }
 function picks(g){
   const labels=entryNames();
-  for(const id of ["62-1","62","63","301","46","49","74","75-1","151","67","71","71-2","70","103","109","60","138"]){
+  for(const id of ["200","54","72","73","303","919","62-1","62","63","301","46","49","74","75-1","151","67","71","71-2","70","103","109","60","138"]){
     const b=g?.BYDONG.get(id),k=route(b);if(!k)continue;
     const name=L("{s}동","Bldg {s}").replace("{s}",id)+"  "+labels[k];
     const btn=g.act(name,()=>visit(b,false,btn),id==="62","indoor-"+id);
@@ -166,7 +181,7 @@ window.IndoorAccess={route,prepare,offer,picks,visit,goFloor};
 const query=new URLSearchParams(location.search),preview=query.get("interior");
 if(window.RoomPreview){
   const {leave}=window.RoomPreview;
-  if(!buildings.has(preview)){leave();return;}
+  if(!buildings.has(preview)&&!residence(preview)){leave();return;}
   addEventListener("DOMContentLoaded",async()=>{
     try{
       const def=await prepare({dong:preview},query.get("floor"));

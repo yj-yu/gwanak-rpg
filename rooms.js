@@ -124,6 +124,7 @@ function build(def){
       canvas.id="rmInspect";cv.after(canvas);
       freeCam={canvas,action,draw};header();hintT=0;
       $("rmNote").classList.remove("show");updateUse(action);
+      return ()=>{if(freeCam?.action===action)resume();};
     },
     // Moving room camera. Reuse E, tap and the walk button, and let
     // movement, changing views or leaving cancel the activity immediately.
@@ -134,6 +135,9 @@ function build(def){
       $("rmNote").classList.remove("show");updateUse(action);
       return ()=>{if(freeCam?.action===action)resume();};
     },
+    // Read just the next completed 3D frame on request. No HUD, extra
+    // render target or preserveDrawingBuffer. A floor change drops the request.
+    snapshot(draw){if(ro===r&&openFlag)r.snapshot=draw;},
     host(spec){r.person=spec;},
     // 바닥, 네 벽, 천장, 천장 등. floor/wall/ceil은 색(숫자)이나 재질
     shell(o){o=o||{};const b=def.bounds,W=b.x1-b.x0,D=b.z1-b.z0,H=def.h||2.6,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;
@@ -595,7 +599,12 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
   if(freeCam?.track){
     if(freeCam.label!==freeCam.action.n){freeCam.label=freeCam.action.n;updateUse(freeCam.action);}
   }else if((hintT-=dt)<=0){hintT=0.2;updateUse(freeCam?null:nearest(av.x,av.z,true));}
-  renderer.render(ro.scene,camera);}
+  renderer.render(ro.scene,camera);
+  if(ro.snapshot){
+    const draw=ro.snapshot;ro.snapshot=null;
+    try{draw(cv);}catch(e){console.warn("[rooms] snapshot",e);}
+  }
+}
 function updateUse(s){const u=$("rmUse");
     if(u){const t=s?(MOB?"":"E  ")+tr(s.n):"";if(u.textContent!==t)u.textContent=t;u.hidden=!s;}}
 
@@ -635,7 +644,7 @@ function visit(def,building){if(!def)return false;
   else{host=building;const g=window.__g;g?.clearWalkKeys?.();if(g?.P){g.P.mt=null;g.P.route=[];if(g.joy)g.joy.on=false;}}
   releaseInput();cur=def;ro=next;viewMode=def.first?"first":"third";animT=0;
   const sp=def.spawn||{x:0,z:0,yaw:0};av.x=sp.x;av.z=sp.z;av.yaw=sp.yaw||0;av.tx=av.tz=null;
-  dropView();camYaw=sp.cam==null?(sp.yaw||0)+Math.PI:sp.cam;camPitch=sp.pitch??def.pitch??.2;camDist=2.2;
+  dropView();camYaw=sp.cam==null?(sp.yaw||0)+Math.PI:sp.cam;camPitch=sp.pitch??def.pitch??.2;camDist=def.camDist??2.2;
   if(def.first)av.yaw=camYaw+Math.PI;
   ov.hidden=false;openFlag=true;window.__indoor=true;resize();header();
   const c=thirdCam();camera.position.copy(c.pos);camera.lookAt(c.look);

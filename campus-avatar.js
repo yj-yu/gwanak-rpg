@@ -617,19 +617,35 @@ return {PB,bindAnkles,createMotion,restoreGrip};
  }
 
  /* ---------- GLTF 로딩, 스무딩, 재질 캐시, 유휴 풀 ---------- */
- let loader=null;
+ let loader=null,loaderReady=null;
  const files=new Map();
  function ensureLoader(){
   if(loader)return Promise.resolve(loader);
   if(T.GLTFLoader){loader=new T.GLTFLoader();return Promise.resolve(loader);}
-  return new Promise((res,rej)=>{
+  // Multiple outfit pieces request the same loader on the first indoor
+  // frame. Share the script's load event, even on slow devices.
+  if(loaderReady)return loaderReady;
+  loaderReady=new Promise((resolve,reject)=>{
    const existing=document.querySelector('script[src*="gltf-loader.js"]');
-   if(existing){const wait=setInterval(()=>{if(T.GLTFLoader){clearInterval(wait);loader=new T.GLTFLoader();res(loader);}},50);setTimeout(()=>{clearInterval(wait);if(T.GLTFLoader){loader=new T.GLTFLoader();res(loader);}else rej(Error("GLTFLoader timeout"));},12000);return;}
-   const s=document.createElement("script");s.src="gltf-loader.js";
-   s.onload=()=>{if(T.GLTFLoader){loader=new T.GLTFLoader();res(loader);}else rej(Error("GLTFLoader missing"));};
-   s.onerror=()=>rej(Error("gltf-loader.js load failed"));
-   document.head.appendChild(s);
-  });
+   const s=existing||document.createElement("script");
+   let timer;
+   const finish=()=>{
+    clearTimeout(timer);s.removeEventListener("load",finish);s.removeEventListener("error",finish);
+    if(T.GLTFLoader){loader=new T.GLTFLoader();resolve(loader);}
+    else{if(!existing)s.remove();reject(Error("gltf-loader.js load failed"));}
+   };
+   s.addEventListener("load",finish);s.addEventListener("error",finish);
+   if(!existing){s.src="gltf-loader.js";document.head.appendChild(s);}
+   // A script owned by another module might already have failed before
+   // the listener was attached. Bound that wait and retry with our own tag.
+   else timer=setTimeout(()=>{
+    if(T.GLTFLoader)return finish();
+    s.removeEventListener("load",finish);s.removeEventListener("error",finish);
+    const retry=document.createElement("script");retry.src="gltf-loader.js";
+    retry.onload=retry.onerror=finish;document.head.appendChild(retry);
+   },15000);
+  }).catch(error=>{loaderReady=null;throw error;});
+  return loaderReady;
  }
  const fetchGltf=u=>{
   if(!files.has(u))files.set(u,ensureLoader().then(ld=>ld.loadAsync(u)).catch(e=>{files.delete(u);throw e;}));

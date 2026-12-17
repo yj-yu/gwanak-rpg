@@ -15,7 +15,11 @@ function create(dong,label,kind){
     sub:L("로비 기획전, {s}","Lobby exhibition, {s}",translate(ex)),
     h:4.5,bounds:{x0:-6.6,x1:6.6,z0:-5.6,z1:5.6},spawn:{x:0,z:3.72,yaw:0,cam:0,pitch:.03},
     cams:[{id:"exhibit",n:ex,pos:[-3.05,1.48,.85],look:[-1.18,1.52,-1.13]},
-      {id:"lounge",n:L("창가","Window seats"),pos:[4.5,1.48,3.89],look:[-4.6,1.5,-.6]}],
+      {id:"lounge",n:L("창가","Window seats"),pos:[4.5,1.48,3.89],look:[-4.6,1.5,-.6]},
+      {id:"sculpture",walk:"sculpture",n:L("회전 작품","Sculpture"),yaw:0,pitch:-.09},
+      {id:"lighting",walk:"lighting",n:L("조명","Lighting"),yaw:0,pitch:.09},
+      {id:"palette",walk:"palette",n:L("벽화","Triptych"),yaw:-Math.PI/2,pitch:-.135},
+      {id:"exit",walk:"exit",n:L("출구","Exit"),yaw:Math.PI,pitch:-.12}],
     build(c){
       const {TH:T,scene,mat,tex,group,panel,solid,spot}=c,pi=Math.PI;
       let s=seed;
@@ -133,7 +137,7 @@ function create(dong,label,kind){
         name:L("안내 데스크에 물어보기","Talk to the guide"),
         lines:[L("가운데 작품에 다가가면 직접 회전시켜 볼 수 있어요.","Walk up to the central piece to rotate it yourself."),
           L("오른쪽 벽의 그림은 색을 바꿀 수 있어요. 조명도 바꿔 보세요.","Change the colors of the art on the right wall and try a different lighting setting.")]});
-      spot({id:"lighting",x:2.35,z:-2.46,n:L("조명 전환","Switch lighting"),fn(){
+      spot({id:"lighting",x:1.83,z:-1.83,pick:[1.83,1.36,-3.11,.84,.56,.17],n:L("조명 전환","Switch lighting"),fn(){
         const on=sun.intensity>1;sun.intensity=on ? .53:2.06;glow.intensity=on?3:8;lamp.intensity=on?12:5.8;
         garden.color.set(on?0x7c9cac:0xe7f6ff);
         return on?L("전시 조명","Exhibit lighting"):L("일반 조명","Daylighting");
@@ -194,7 +198,7 @@ function create(dong,label,kind){
       solid(-4.14,-3.03,-.49,.57);
       box(.34,.06,.27,upholstery,-3.46,.61,.1,null,.25);
       c.cyl(.054,.044,.125,paper,-3.82,.645,-.09);c.cyl(.047,.047,.004,oak,-3.82,.708,-.09);
-      spot({id:"exit",x:0,z:5.45,r:.65,n:L("밖으로 나가기","Go outside"),fn:()=>{window.Rooms.close();return false;}});
+      spot({id:"exit",x:0,z:4.86,r:.51,pick:[0,1.5,5.38,2.49,2.88,.13],n:L("밖으로 나가기","Go outside"),fn:()=>{window.Rooms.close();return false;}});
       // Rotating exhibit. The moving components use one instance draw per finish.
       const px=-1.18,pz=-1.16;
       c.cyl(.93,.98,.12,bronze,px,.06,pz,{seg:40});c.cyl(.86,.85,.56,stone,px,.38,pz,{seg:40});
@@ -249,7 +253,7 @@ function create(dong,label,kind){
       }
       let moving=true;
       c.anim((t,dt)=>{if(moving)art.rotation.y+=dt*.33;});
-      spot({id:"sculpture",x:px,z:pz,r:1.12,n:L("{s} 회전 제어","Control {s}",translate(ex)),fn(){
+      spot({id:"sculpture",x:px,z:1.22,r:.99,pick:[px,1.48,pz,1.89,2.92,1.89],n:L("{s} 회전 제어","Control {s}",translate(ex)),fn(){
         moving=!moving;
         return moving?L("작품이 다시 회전합니다.","The sculpture is turning again."):L("작품을 멈췄습니다. 가까이에서 살펴보세요.","The sculpture is still. Step closer to see the details.");
       }});
@@ -260,6 +264,28 @@ function create(dong,label,kind){
       function paint(g,w,h){
         const p=palettes[current];
         g.fillStyle=p[0];g.fillRect(0,0,w,h);
+        if(science||gallery){
+          // Periodic trajectories in the research wings, fan folds in the art studios.
+          g.save();g.translate(w/2,h/2);g.scale(w,h);
+          if(science){
+            for(let j=0;j<27;j++){
+              g.beginPath();g.lineWidth=.0022;g.strokeStyle=p[1+j%3];
+              for(let i=0;i<=300;i++){
+                const a=i*pi/150;
+                g.lineTo(.427*Math.cos(a*(2+seed%4)+j*.036),.41*Math.sin(a*3+j*.046));
+              }
+              g.stroke();
+            }
+          }else{
+            for(let j=0;j<33;j++){
+              g.rotate(.16+seed%6*.013);
+              g.fillStyle=p[(j+1)%4];g.fillRect(-.43,-.26,.86,.52);
+              g.fillStyle=p[j%4];g.fillRect(-.4,-.23,.8,.46);
+              g.scale(.945,.945);
+            }
+          }
+          g.restore();return;
+        }
         g.fillStyle=p[1];g.beginPath();g.arc(w*(.35+.06*(seed%4)),h*.32,h*.216,0,2*pi);g.fill();
         for(let j=0;j<8;j++){
           const y=h*(.47+j*.078);
@@ -284,7 +310,7 @@ function create(dong,label,kind){
         box(.19,.11,1.25,bronze,6.29,3.42,z);box(.12,.021,1.16,light,6.26,3.36,z);
       }
       solid(6.27,6.6,-4.12,4.12);
-      spot({id:"palette",x:6.24,z:0,r:1.48,n:L("그림 색감 바꾸기","Change the palette"),fn(){
+      spot({id:"palette",x:3.08,z:0,r:1.02,pick:[6.31,2.13,0,.18,2.2,7.85],n:L("그림 색감 바꾸기","Change the palette"),fn(){
         current=(current+1)%palettes.length;
         for(const t of [wallArt.material.map,...right]){
           const canvas=t.image;paint(canvas.getContext("2d"),canvas.width,canvas.height);t.needsUpdate=true;

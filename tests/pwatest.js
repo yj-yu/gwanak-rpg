@@ -39,6 +39,8 @@ const cases = [
   ["?interior=67&floor=3", {mode:"navigate"}, "room"],
   ["index.html?interior=151", {mode:"navigate"}, "room"],
   ["interior.html?interior=151", {mode:"navigate"}, "net"],
+  ...["54","72&floor=3","73","200","303&floor=3","919","935"].map(id=>["?interior="+id,{mode:"navigate"},"room"]),
+  ...["113","920","930","936"].map(id=>["?interior="+id,{mode:"navigate"},"net"]),
   ["?interior=49&floor=2", {mode:"navigate"}, "room"],
   ["?interior=71-2&floor=4", {mode:"navigate"}, "room"],
   ["?interior=74&floor=2", {mode:"navigate"}, "room"],

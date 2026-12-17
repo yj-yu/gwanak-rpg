@@ -1,6 +1,6 @@
 # 관악 탐험
 
-> 마지막 갱신: 2026-11-29, 관련 파일: `explore.js`(window.Explore), `tests/exploretest.js`, 저장: localStorage `gwanak-explore-v1`
+> 마지막 갱신: 2026-12-17, 관련 파일: `explore.js`(window.Explore), `tests/exploretest.js`, 저장: localStorage `gwanak-explore-v1`
 
 ## 플레이 방법
 
@@ -9,6 +9,21 @@
 3. 길을 걷다 보이는 **깃발**(전망 포인트)과 **해태 석상**에 다가가 보세요.
 4. 화면 아래에 `📡` 탐지기가 켜지면 근처에 **시간의 조각**이 묻혀 있습니다. 신호가 다섯 칸이 되는 곳에서 `E`.
 5. 탐험 수첩에서 하루 한 장 **보물 쪽지**를 받을 수 있습니다.
+
+## 실내 산책
+
+아래 링크를 열면 건물 안에서 바로 시작합니다. **걸어가기**에서 목적지를 고른 다음, 도착하면 화면의 동작 버튼이나 `E`를 누르세요. 법학도서관과 해동첨단공학관은 승강기로 두 층을 오갈 수 있습니다.
+
+| 장소 | 참고한 안내 | 해 볼 일 |
+| --- | --- | --- |
+| [54동 음악대학](https://yj-yu.github.io/gwanak-rpg/?interior=54) | [연습실 공지](https://music.snu.ac.kr/notice/14123?page=1)에 나온 3층 연습실 | 피아노로 짧은 멜로디를 치고 마지막 여덟 음을 다른 속도로 들어 보세요. |
+| [72동 법학도서관](https://yj-yu.github.io/gwanak-rpg/?interior=72) | [층별 안내](https://law.snu.ac.kr/page/location.php)의 2층 신간 연속간행물실과 3층 단행본서고 | 2층에서 단서를 고르고 3층 서가에서 짝을 찾아 도장을 모으세요. |
+| [73동 문화관](https://yj-yu.github.io/gwanak-rpg/?interior=73) | [뉴하우스 공연장 계획](https://culture.snu.ac.kr/spaces/)을 미리 그려 본 공간 | 무대 음악과 조명을 바꾼 뒤 발코니에서 천장 모빌을 올려다보세요. |
+| [200동 꽃비 정원](https://yj-yu.github.io/gwanak-rpg/?interior=200) | [농생대 2층 로비 졸업 포토존](https://cals.snu.ac.kr/board/notice?bbsidx=11431&bm=v&page=15)에서 상상한 유리 정원 | 하늘과 꽃바람을 고르고 포토존에서 3인칭으로 기념사진을 찍으세요. 사진은 이번 방문 동안만 벽에 걸립니다. |
+| [303동 해동첨단공학관](https://yj-yu.github.io/gwanak-rpg/?interior=303&floor=3) | [2층 메인홀](https://haec.snu.ac.kr/node/2)과 [3층 304호 대회의실](https://haec.snu.ac.kr/node/3)의 사진과 면적 | 3층에서 파형과 색을 조합해 전송한 뒤 2층 대형 화면에서 확인하세요. |
+| [919동 생활관](https://yj-yu.github.io/gwanak-rpg/?interior=919) | 생활관 23개 동에 배치한 창작 찻집 | 차를 우리고 창밖 하늘이 바뀌는 동안 방명록을 남겨 보세요. |
+
+가구 배치와 체험은 게임용으로 만들었습니다. 실제 방문에는 각 기관의 최신 안내를 이용해 주세요.
 
 ## 시스템 규칙
 
