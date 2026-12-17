@@ -17,7 +17,7 @@ const make=new Function("cur","ro",`
   ${part("API.check=","API.state=")}
   ${part("function setCam(","API.setCam=")}
   function step(dt){
-    ${part("  let ix=stick.x","  if(freeCam?.action){")}
+    ${part("  let ix=stick.x","  if(freeCam?.draw){")}
     return moving;
   }
   return {pickProp,check:API.check,av,blocked,step,segmentLimit,setCam,stick,go:s=>walkTo(s.x,s.z,s)};
@@ -130,23 +130,58 @@ finish(interrupted,.05);
 assert.equal(goal.hits,0);
 console.log("PASS: indoor connectivity, corner clearance, counter access and interruption");
 
-// Test every guided leg in four buildings, including the two
+// Test every guided leg in five buildings, including the two
 // arrivals and trips between side rooms that have to go through two doors.
 {
   const window={THREE:require("../three.min.js")};
   const Rooms=window.Rooms={defs:{},register(id,d){this.defs[id]=d;}};
-  for(const file of ["room-slab.js","room-observatory.js","room-lookout.js","room-studio.js"]){
+  for(const file of ["room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js"]){
     new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"..",file),"utf8"))(
       window,Rooms,{L:(_,en)=>en,hour:()=>12,rain:()=>false});
   }
-  const g=new Proxy({createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]||(()=>{})});
+  const g=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]||(()=>{})});
   const build=new Function("window","document",`
     const LOW=()=>true,ro=null,buildAvatar=()=>({grp:new window.THREE.Group()});
     ${part("function batchStatic(","function prepareActor(")}
     return build;
   `)(window,{createElement:()=>({getContext:()=>g})});
+  // Drive the real activity at several frame rates without waiting on WebGL.
+  // A late cancellation cannot replace a completed swim or its replay.
+  function swimAt(rate){
+    const def=Rooms.defs["gw-pool"];
+    const cam=new window.THREE.PerspectiveCamera();
+    let action,step;
+    Rooms.note=()=>{};
+    const room=build({...def,build(c){
+      c.follow=(a,t,stop)=>{action=a;step=t;return stop;};
+      def.build(c);
+    }});
+    const lane=room.spots.find(s=>s.id==="lane");
+    const swim=taps=>{
+      lane.fn();
+      for(let i=0;i<rate*21;i++){
+        if(taps&&i%(rate/2)===0)action.fn(action);
+        step(1/rate,cam);
+        if(action.n==="Back to deck")break;
+      }
+      assert.equal(action.n,"Back to deck");
+      action.fn(action);
+      return room.visitData.last;
+    };
+    const fast=swim(true),slow=swim(false);
+    assert(fast.time<fast.goal&&slow.time>slow.goal);
+    assert.equal(room.visitData.best,fast.time);
+    assert(Math.abs(slow.half-12.5/1.28)<1e-6);
+    assert.equal(slow.samples.at(-1),25);
+    assert(slow.samples.length<205&&slow.samples.every((x,i,a)=>!i||x>a[i-1]));
+    lane.fn();step(.05,cam);
+    assert.equal(room.visitData.last,slow);
+    return fast.time;
+  }
+  const results=[10,30,60,120].map(swimAt);
+  assert(Math.max(...results)-Math.min(...results)<.08);
   let legs=0,turns=0;
-  for(const id of ["gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk"]){
+  for(const id of ["gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk","gw-pool","gw-poolview"]){
     const def=Rooms.defs[id],room=build(def);
     if(id==="gw-seminar"){
       const model=room.spots.find(s=>s.id==="model");
@@ -191,7 +226,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
     }
   }
-  assert.equal(legs,250);
+  assert.equal(legs,322);
   assert(turns<2*legs,"avoid grid zigzags on open stretches");
-  console.log("PASS: guided walks across four buildings",legs,"routes,",turns,"turns");
+  console.log("PASS: guided walks across five buildings",legs,"routes,",turns,"turns");
 }

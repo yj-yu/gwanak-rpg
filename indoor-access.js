@@ -27,6 +27,8 @@ const entryNames=()=>({
   duremidam:L("전망대 5층 두레미담","Lookout 5F Duremidam"),
   studio:L("예술복합연구동 101호 영상제작스튜디오","Arts Research Center, Video Studio 101"),
   woosuk:L("우석갤러리 2층 전시","Woosuk Gallery, 2F"),
+  pool:L("포스코스포츠센터 3층 수영장","POSCO Sports Center 3F Pool"),
+  poolview:L("포스코스포츠센터 4층 수영장 전망대","POSCO Sports Center 4F Pool Overlook"),
   gym:L("종합체육관 농구장과 탁구장","Gym basketball and table tennis"),
   museum:L("박물관 전시실","Museum gallery"),
   cafeteria:L("학생회관 식당","Student Center cafeteria"),
@@ -36,7 +38,7 @@ const entryNames=()=>({
   social:L("휴게 라운지","Student lounge"),
   general:L("건물 로비","Entrance lobby")
 });
-const buildings=new Map([["46","observatory"],["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["71","gym"],["74","studio"],["75-1","lookout"],["103","kyujanggak"],["109","jahayeon"],["151","moa"],["301","slab"]]);
+const buildings=new Map([["46","observatory"],["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["71","gym"],["71-2","pool"],["74","studio"],["75-1","lookout"],["103","kyujanggak"],["109","jahayeon"],["151","moa"],["301","slab"]]);
 // Each building has one default entry and zero or more other floors.
 // Use the same destinations for deep links, menu buttons and lift validation.
 const floors=new Map(),lifts=new Map(),builders=new Map();
@@ -52,6 +54,7 @@ connect("dure",{floor:3,room:"rehearsal"});
 connect("observatory",{floor:2,room:"dome"});
 connect("slab",{floor:4,room:"seminar"});
 connect("jahayeon",{floor:3,room:"staffdining"});
+connect("pool",{floor:4,room:"poolview"});
 connect("studio",{floor:2,room:"woosuk"});
 connect("lookout",{floor:4,room:"foodcourt"},{floor:5,room:"duremidam"});
 function route(b){
@@ -141,7 +144,7 @@ function offer(b,act){
 }
 function picks(g){
   const labels=entryNames();
-  for(const id of ["62-1","62","63","301","46","74","75-1","151","67","71","70","103","109","60","138"]){
+  for(const id of ["62-1","62","63","301","46","74","75-1","151","67","71","71-2","70","103","109","60","138"]){
     const b=g?.BYDONG.get(id),k=route(b);if(!k)continue;
     const name=L("{s}동","Bldg {s}").replace("{s}",id)+"  "+labels[k];
     const btn=g.act(name,()=>visit(b,false,btn),id==="62","indoor-"+id);

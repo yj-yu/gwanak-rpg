@@ -37,7 +37,7 @@ function releaseInput(){
   const nub=$("rmNub");if(nub)nub.style.transform="";
   stopWalk();
 }
-function cancelOnHide(){if(document.hidden)releaseInput();}
+function cancelOnHide(){if(document.hidden)releaseInput();else lastT=performance.now();}
 function batchStatic(r,TH){
   // Each instance keeps its complete transform, including nested rotations.
   // Moving props, transparent panes with independent ordering and floors stay separate.
@@ -124,6 +124,15 @@ function build(def){
       canvas.id="rmInspect";cv.after(canvas);
       freeCam={canvas,action,draw};header();hintT=0;
       $("rmNote").classList.remove("show");updateUse(action);
+    },
+    // Moving room camera. Reuse E, tap and the walk button, and let
+    // movement, changing views or leaving cancel the activity immediately.
+    follow(action,track,stop){
+      if(ro!==r||!openFlag)return;
+      stopWalk();dropView();
+      freeCam={action,track,stop};header();hintT=0;
+      $("rmNote").classList.remove("show");updateUse(action);
+      return ()=>{if(freeCam?.action===action)resume();};
     },
     host(spec){r.person=spec;},
     // 바닥, 네 벽, 천장, 천장 등. floor/wall/ceil은 색(숫자)이나 재질
@@ -259,7 +268,7 @@ function css(){if($("rooms-css"))return;const s=document.createElement("style");
  #rmTitle{font-size:13px}
  #rmStick{display:grid}
  #rooms-ov .rm-mobile{display:block}
- #rooms-ov #rmCams{position:absolute;bottom:calc(100% + 5px);right:0;flex-direction:column;background:#101c27ef;padding:5px;border-radius:12px;box-shadow:0 5px 20px #0004}
+ #rooms-ov #rmCams{position:absolute;bottom:calc(100% + 5px);right:0;flex-direction:column;max-height:calc(100dvh - 95px);overflow-y:auto;background:#101c27ef;padding:5px;border-radius:12px;box-shadow:0 5px 20px #0004}
  #rooms-ov #rmCams:not(.expanded){display:none}
  #rooms-ov #rmCams button{min-height:40px}
  #rooms-ov .rm-bot{left:auto;right:var(--rr);bottom:calc(62px + var(--rb));transform:none;align-items:flex-end;max-width:calc(100% - 158px)}
@@ -288,7 +297,10 @@ function header(){if(!ov||!cur)return;
   w.innerHTML=(cur.cams||[]).map((c,i)=>`<button type="button" data-cam="${E(c.id)}" aria-pressed="${freeCam?.id===c.id}">${MOB?"":(i+1)+"  "}${E(tr(c.n))}</button>`).join("");
   w.querySelectorAll("[data-cam]").forEach(b=>b.onclick=()=>setCam(b.dataset.cam));}
 
-function dropView(){freeCam?.canvas?.remove();freeCam=null;}
+function dropView(){
+  if(freeCam?.track){freeCam.stop?.();$("rmNote").classList.remove("show");}
+  freeCam?.canvas?.remove();freeCam=null;
+}
 function resume(){if(freeCam){dropView();hintT=0;const c=thirdCam();camera.position.copy(c.pos);header();}}
 function overlay(){if(ov)return;css();
   ov=document.createElement("div");ov.id="rooms-ov";ov.hidden=true;
@@ -518,7 +530,7 @@ function setCam(id){const c=(cur.cams||[]).find(x=>x.id===id);if(!c)return;
 API.setCam=setCam;
 
 function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(document.hidden){lastT=now;return;}
-  const dt=Math.max(0,Math.min(0.05,(now-lastT)/1000));lastT=now;animT+=dt;
+  const elapsed=Math.max(0,(now-lastT)/1000),dt=Math.min(.05,elapsed);lastT=now;animT+=dt;
   let ix=stick.x,iz=stick.z;if(keys.w||keys.arrowup)iz++;if(keys.s||keys.arrowdown)iz--;if(keys.a||keys.arrowleft)ix--;if(keys.d||keys.arrowright)ix++;
   let vx=0,vz=0;
   if(ix||iz){resume();stopWalk();const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw);vx=fx*iz-fz*ix;vz=fz*iz+fx*ix;}
@@ -545,11 +557,12 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
     camYaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*f;
     camPitch+=((arriving?(dest.pitch??0):.09)-camPitch)*f;
   }
-  if(freeCam?.action){
+  if(freeCam?.draw){
     freeCam.draw(dt);
     return;
   }
-  if(freeCam){camera.position.lerp(freeCam.pos,Math.min(1,dt*6));camera.lookAt(freeCam.look);}
+  if(freeCam?.track)freeCam.track(Math.min(.25,elapsed),camera);
+  else if(freeCam){camera.position.lerp(freeCam.pos,Math.min(1,dt*6));camera.lookAt(freeCam.look);}
   else if(viewMode==="first"){camera.position.set(av.x,1.56,av.z);const ch=Math.cos(camPitch);
     camera.lookAt(av.x-Math.sin(camYaw)*ch*6,1.56-Math.sin(camPitch)*6,av.z-Math.cos(camYaw)*ch*6);}
   else{
@@ -575,7 +588,9 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
   hostStep(ro,dt);
   for(const fn of ro.anims)fn(animT,dt);
   // 가까운 것 안내 단추는 0.2초마다만 고친다
-  if((hintT-=dt)<=0){hintT=0.2;updateUse(freeCam?null:nearest(av.x,av.z,true));}
+  if(freeCam?.track){
+    if(freeCam.label!==freeCam.action.n){freeCam.label=freeCam.action.n;updateUse(freeCam.action);}
+  }else if((hintT-=dt)<=0){hintT=0.2;updateUse(freeCam?null:nearest(av.x,av.z,true));}
   renderer.render(ro.scene,camera);}
 function updateUse(s){const u=$("rmUse");
     if(u){const t=s?(MOB?"":"E  ")+tr(s.n):"";if(u.textContent!==t)u.textContent=t;u.hidden=!s;}}
@@ -594,10 +609,10 @@ API.input=e=>{
 function bind(){if(kd)return;
   const key=e=>/^Key[A-Z]$/.test(e.code)&&/^[\u3131-\u318e\uac00-\ud7a3]$/.test(e.key)?e.code.slice(3).toLowerCase():(e.key||"").toLowerCase();
   kd=e=>{if(!openFlag)return;const k=key(e);
-    if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","e","v","escape","1","2","3","4","5"," "].includes(k)){e.preventDefault();e.stopImmediatePropagation();}
+    if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","e","v","escape","1","2","3","4","5","6"," "].includes(k)){e.preventDefault();e.stopImmediatePropagation();}
     if(k==="escape"){close();return;}if(k==="e"||k===" "){if(!e.repeat)useNear(null);return;}
     if(k==="v"){if(!e.repeat)$("rmView").onclick();return;}
-    if(/^[1-5]$/.test(k)){const c=(cur.cams||[])[+k-1];if(c&&!e.repeat)setCam(c.id);return;}
+    if(/^[1-6]$/.test(k)){const c=(cur.cams||[])[+k-1];if(c&&!e.repeat)setCam(c.id);return;}
     keys[k]=true;};
   ku=e=>{keys[key(e)]=false;};rs=()=>resize();
   if(!window.IndoorAccess){addEventListener("keydown",kd,true);addEventListener("keyup",ku,true);}
@@ -646,7 +661,7 @@ API.check=()=>{if(!ro)return null;
     return !pending.length;
   });
   return {spawnBlocked:!grid,unreachable:pending.map(s=>s.id),colliders:ro.colliders.length};};
-API.state=()=>({open:openFlag,room:cur&&cur.id,view:viewMode,avatar:{x:av.x,z:av.z},spots:ro?ro.spots.map(s=>s.id):[],meshes:ro?ro.scene.children.length:0,saved:ro?.saved||0,calls:freeCam?.action?0:renderer?.info?.render.calls||0,actor:!!ro?.actor,resident:!!ro?.person?.actor});
+API.state=()=>({open:openFlag,room:cur&&cur.id,view:viewMode,avatar:{x:av.x,z:av.z},spots:ro?ro.spots.map(s=>s.id):[],meshes:ro?ro.scene.children.length:0,saved:ro?.saved||0,calls:freeCam?.canvas?0:renderer?.info?.render.calls||0,actor:!!ro?.actor,resident:!!ro?.person?.actor});
 
 /* ───────── 입구: 문 앞 표지판, 건물 카드, 실내 공간 목록 ───────── */
 let G=null;
