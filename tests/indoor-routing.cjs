@@ -153,7 +153,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
   const window={THREE:require("../three.min.js")};
   const Rooms=window.Rooms={defs:{},register(id,d){this.defs[id]=d;}};
   const kit=window.PlayKit={L:(_,en,...args)=>en.replace(/\{[s#]\}/g,()=>args.shift()),hour:()=>12,rain:()=>false};
-  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js"]){
+  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-pottery.js"]){
     new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"..",file),"utf8"))(
       window,Rooms,kit);
   }
@@ -209,7 +209,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
   const results=[10,30,60,120].map(swimAt);
   assert(Math.max(...results)-Math.min(...results)<.08);
   let legs=0,turns=0;
-  for(const id of [...examples,"gw-bloom","gw-law","gw-lawstacks","gw-music","gw-haedong","gw-council","gw-culture",
+  for(const id of [...examples,"gw-pottery","gw-bloom","gw-law","gw-lawstacks","gw-music","gw-haedong","gw-council","gw-culture",
     "gw-commons-919","gw-commons-918","gw-commons-923","gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk","gw-pool","gw-poolview","gw-design","gw-printroom"]){
     const def=Rooms.defs[id],room=build(def);
     if(id.startsWith("gw-lecture-")){
@@ -217,6 +217,28 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       const title=use("slides");
       assert.match(title,new RegExp({"2":"pond","302":"cable-stayed","201":"Pinnate","23":"Frequency"}[def.dong],"i"));
       use("board");use("board");use("slides");use("slides");assert.equal(use("slides"),title);
+    }
+    if(id==="gw-pottery"){
+      const use=key=>room.spots.find(s=>s.id===key).fn();
+      const shelf=[],messages=[];
+      Rooms.note=s=>messages.push(s);
+      assert.match(use("glaze"),/first/);
+      const clay=room.scene.children.find(o=>o.morphTargetInfluences);
+      for(let j=0;j<9;j++){
+        const shape=j%3,color=Math.floor(j/3);
+        for(let i=0;i<=shape;i++)use("wheel");
+        for(let n=0;n<16;n++)for(const f of room.anims)f(n*.05,.05);
+        assert.equal(clay.morphTargetInfluences[shape],1);
+        assert.match(use("kiln"),/glaze/);
+        for(let i=0;i<=color;i++)use("glaze");
+        const piece=["Celadon","Indigo","Porcelain white"][color]+"  "+["Moon jar","Long-neck vase","Bowl"][shape];
+        assert(use("kiln").includes(piece));
+        for(const key of ["wheel","glaze","kiln"])assert.match(use(key),/cooling/);
+        for(let n=0;n<50;n++)for(const f of room.anims)f(n*.05,.05);
+        assert.equal(messages.length,j+1);assert(messages[j].includes(piece));
+        shelf.push(piece);assert.equal(use("show"),shelf.slice(-3).join("  /  "));
+      }
+      delete Rooms.note;
     }
     if(id==="gw-design"){
       const sheets=room.scene.children.filter(m=>m.isMesh&&m.userData.live);
@@ -289,7 +311,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
     }
   }
-  assert.equal(legs,763);
+  assert.equal(legs,788);
   assert(turns<2*legs,"avoid grid zigzags on open stretches");
   console.log("PASS: guided walks across campus",legs,"routes,",turns,"turns");
 }

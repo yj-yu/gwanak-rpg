@@ -18,7 +18,7 @@ url.search="?server=off&gfx=low&tut=0&role=student&sw=0";
     const g=__g;g.setSpeed(0);
     const selected=g.B.filter(IndoorAccess.route);
     return [selected.length,new Set(selected.map(b=>b.dong).filter(Boolean)).size,
-      performance.getEntriesByType("resource").filter(r=>/(room-(law|music|bloom|haedong|culture|commons|design|pool|studio|lookout|observatory|slab|jahayeon|gym|dure|moa|atrium|lecture|library|cafeteria|kwanjeong|studygarden|admin|museum|kyujanggak)|kwanjeong-vista)\.js/.test(r.name)).length];
+      performance.getEntriesByType("resource").filter(r=>/(room-(pottery|law|music|bloom|haedong|culture|commons|design|pool|studio|lookout|observatory|slab|jahayeon|gym|dure|moa|atrium|lecture|library|cafeteria|kwanjeong|studygarden|admin|museum|kyujanggak)|kwanjeong-vista)\.js/.test(r.name)).length];
   });
   console.log("Available interiors, unique building numbers, builders on boot",count);
   assert.ok(count[1]>=180&&count[2]===0);
@@ -48,6 +48,14 @@ url.search="?server=off&gfx=low&tut=0&role=student&sw=0";
     await p.evaluate(()=>document.getElementById("rmExit").click());
     assert.ok(await p.evaluate(()=>!window.__indoor&&!Rooms.isOpen()&&!__g.P.inside&&document.getElementById("card").hidden));
   }
+  await enter("52","gw-pottery");
+  assert.ok(await p.evaluate(()=>Rooms.use("wheel")&&Rooms.use("glaze")&&Rooms.use("kiln")));
+  await p.locator("#rmMenu").click();
+  assert.ok(await p.evaluate(()=>!__indoor&&__g.P.inside?.dong==="52"&&!document.getElementById("card").hidden));
+  await p.locator('[data-key="indoor-visit"]').click();
+  await p.waitForFunction(()=>Rooms.state().room==="gw-pottery"&&Rooms.state().calls>0);
+  assert.ok(await p.evaluate(()=>Rooms.use("show")&&document.getElementById("rmNote").textContent.includes("마지막 세")));
+  await exit();
   await enter("62","gw-library");
   await shot("library-touch");
   if((await state()).resident)assert.ok(await p.evaluate(()=>Rooms.use("talk")));

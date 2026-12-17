@@ -32,7 +32,7 @@ function route(url, req) {
   if (url.pathname.startsWith(SCOPE.pathname + "audio/bgm/")) return "pass";
   // Bypass the index preload scanner on a controlled direct visit.
   if (req.mode === "navigate" && (url.pathname === SCOPE.pathname || url.pathname === SCOPE.pathname+"index.html")
-      && ["46","49","54","60","62","62-1","63","67","70","71","71-2","72","73","74","75-1","103","109","151","200","301","303","900","901","902","903","904","905","906","915","916","917","918","919","921","922","923","924","925","926","931","932","933","934","935"].includes(url.searchParams.get("interior"))
+      && ["46","49","52","54","60","62","62-1","63","67","70","71","71-2","72","73","74","75-1","103","109","151","200","301","303","900","901","902","903","904","905","906","915","916","917","918","919","921","922","923","924","925","926","931","932","933","934","935"].includes(url.searchParams.get("interior"))
       && url.searchParams.get("rooms") !== "0" && !["field","gps"].includes(url.searchParams.get("mode"))) return "room";
   if (req.mode === "navigate" || /\.html?$/.test(url.pathname) || url.pathname === SCOPE.pathname) return "net";
   if (DEV) return "net";
