@@ -7,6 +7,9 @@ const version=(/[?&]v=([a-z0-9]+)/i.exec(document.currentScript?.src||"")||[])[1
 const requests=new Map();
 const L=(ko,en)=>{window.I18N?.L(ko,en);return window.I18N?.lang==="en"?en:ko;};
 const entryNames=()=>({
+  pharmacy:L("약학박물관 1층 가산약학역사실","Pharmacy Museum 1F Gasan History Gallery"),
+  exchange:L("약학박물관 3층 백우현홀","Pharmacy Museum 3F Baek Woo Hyun Hall"),
+  balance:L("약학박물관 4층 약학전시홀","Pharmacy Museum 4F Exhibition Hall"),
   physics:L("과학교육관 물리 실험실","Physics labs, Science Education"),
   pottery:L("미술대학 210호 물레실","Fine Arts Ceramics Studio 210"),
   law:L("법학도서관 2층 신간 연속간행물실","Law Library 2F Current Periodicals"),
@@ -50,7 +53,7 @@ const entryNames=()=>({
   social:L("휴게 라운지","Student lounge"),
   general:L("건물 로비","Entrance lobby")
 });
-const buildings=new Map([["13","physics"],["46","observatory"],["49","design"],["52","pottery"],["54","music"],["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["71","gym"],["71-2","pool"],["72","law"],["73","culture"],["74","studio"],["75-1","lookout"],["103","kyujanggak"],["109","jahayeon"],["151","moa"],["200","bloom"],["301","slab"],["303","haedong"]]);
+const buildings=new Map([["13","physics"],["21","pharmacy"],["46","observatory"],["49","design"],["52","pottery"],["54","music"],["60","admin"],["62","library"],["62-1","kwanjeong"],["63","cafeteria"],["67","dure"],["70","museum"],["71","gym"],["71-2","pool"],["72","law"],["73","culture"],["74","studio"],["75-1","lookout"],["103","kyujanggak"],["109","jahayeon"],["151","moa"],["200","bloom"],["301","slab"],["303","haedong"]]);
 // Only residential wings. 920 is the amenities center and 113 is a dining hall.
 const residence=d=>/^(?:90[0-6]|91[5-9]|92[1-6]|93[1-5])$/.test(d);
 // Each building has one default entry and zero or more other floors.
@@ -73,6 +76,7 @@ connect("jahayeon",{floor:3,room:"staffdining"});
 connect("design",{floor:2,room:"printroom"});
 connect("pool",{floor:4,room:"poolview"});
 connect("studio",{floor:2,room:"woosuk"});
+connect("pharmacy",{floor:3,room:"exchange"},{floor:4,room:"balance"});
 connect("lookout",{floor:4,room:"foodcourt"},{floor:5,room:"duremidam"});
 function route(b){
   if(!b||b.collapsed||b.wingOf||b.shelterType||!(b.dong||b.inCampus&&b.name))return null;
@@ -164,7 +168,7 @@ function offer(b,act){
 }
 function picks(g){
   const labels=entryNames();
-  for(const id of ["13","52","200","54","72","73","303","919","62-1","62","63","301","46","49","74","75-1","151","67","71","71-2","70","103","109","60","138"]){
+  for(const id of ["21","13","52","200","54","72","73","303","919","62-1","62","63","301","46","49","74","75-1","151","67","71","71-2","70","103","109","60","138"]){
     const b=g?.BYDONG.get(id),k=route(b);if(!k)continue;
     const name=L("{s}동","Bldg {s}").replace("{s}",id)+"  "+labels[k];
     const btn=g.act(name,()=>visit(b,false,btn),id==="62","indoor-"+id);

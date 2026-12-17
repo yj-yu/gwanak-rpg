@@ -69,24 +69,28 @@ const {goFloor}=win.IndoorAccess;
   }
   // Three floors share one lazy script. Test each directed journey,
   // including upper-to-upper, and reject cross-building and no-op requests.
-  const b={dong:"75-1"},buttons=[],n=requested.length;
-  const stops=["gw-lookout","gw-foodcourt","gw-duremidam"];
-  win.IndoorAccess.offer(b,(_label,_fn,_primary,key)=>buttons.push(key));
-  assert.deepEqual(buttons,["indoor-visit","indoor-4f","indoor-5f"]);
-  const top=win.IndoorAccess.prepare(b,"5");
-  assert.equal(requested[n].src,"room-lookout.js?v=123abc");
-  for(const id of stops)Rooms.defs[id]={id,dong:b.dong};
-  requested[n].onload();
-  assert.equal((await top).id,stops[2]);
-  for(const [i,id] of stops.entries()){
-    assert.equal((await win.IndoorAccess.prepare(b,i+3)).id,id);
-    for(const to of [...stops,main]){
-      current=id;
-      const allowed=to!==id&&to!==main;
-      assert.equal(await goFloor(id,to),allowed);
-      assert.equal(current,allowed?to:id);
+  for(const [dong,rooms,levels] of [
+    ["75-1",["lookout","foodcourt","duremidam"],[3,4,5]],
+    ["21",["pharmacy","exchange","balance"],[1,3,4]]
+  ]){
+    const b={dong},buttons=[],n=requested.length,stops=rooms.map(k=>"gw-"+k);
+    win.IndoorAccess.offer(b,(_label,_fn,_primary,key)=>buttons.push(key));
+    assert.deepEqual(buttons,["indoor-visit",...levels.slice(1).map(f=>"indoor-"+f+"f")]);
+    const top=win.IndoorAccess.prepare(b,String(levels[2]));
+    assert.equal(requested[n].src,"room-"+rooms[0]+".js?v=123abc");
+    for(const id of stops)Rooms.defs[id]={id,dong:b.dong};
+    requested[n].onload();
+    assert.equal((await top).id,stops[2]);
+    for(const [i,id] of stops.entries()){
+      assert.equal((await win.IndoorAccess.prepare(b,levels[i])).id,id);
+      for(const to of [...stops,main]){
+        current=id;
+        const allowed=to!==id&&to!==main;
+        assert.equal(await goFloor(id,to),allowed);
+        assert.equal(current,allowed?to:id);
+      }
     }
+    assert.equal(requested.length,n+1);
   }
-  assert.equal(requested.length,n+1);
   console.log("PASS: floor constraints, cache versions, retry, exit during load, double tap");
 })().catch(e=>{console.error(e);process.exitCode=1;});
