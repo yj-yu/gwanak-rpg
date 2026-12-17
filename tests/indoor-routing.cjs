@@ -181,7 +181,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
   const window={THREE:require("../three.min.js")};
   const Rooms=window.Rooms={defs:{},register(id,d){this.defs[id]=d;}};
   const kit=window.PlayKit={L:(_,en,...args)=>en.replace(/\{[s#]\}/g,()=>args.shift()),hour:()=>12,rain:()=>false};
-  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-broadcast.js","room-tank.js","room-pharmacy.js","room-physics.js","room-pottery.js"]){
+  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-agorium.js","room-broadcast.js","room-tank.js","room-pharmacy.js","room-physics.js","room-pottery.js"]){
     new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"..",file),"utf8"))(
       window,Rooms,kit);
   }
@@ -201,6 +201,33 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     ${part("function batchStatic(","function prepareActor(")}
     return build;
   `)(window,{createElement:()=>({getContext:()=>g})});
+  // The score is shared by the lift, including rests. Ensure a playing pin
+  // stays inside its 0.4 by 0.38 cell even with shared unit cylinders.
+  {
+    const data={};
+    function floor(id){
+      const def=Rooms.defs[id];
+      const room=build({...def,build(c){def.build({...c,visitData:data});}});
+      const use=key=>room.spots.find(s=>s.id===key).fn();
+      return {room,use};
+    }
+    const downstairs=floor("gw-dain");
+    assert.match(downstairs.use("show"),/C E G D A G E C/);
+    assert.equal(downstairs.use("lights"),"Sunset");
+    data.notes[1]=-1;
+    const {room,use}=floor("gw-agorium");
+    assert.match(use("play"),/C – G D A G E C/);
+    for(const fn of room.anims)fn(.1,.1);
+    const pins=room.scene.children.filter(m=>m.userData.live&&m.isMesh);
+    assert.equal(pins.filter(m=>m.visible).length,7);
+    assert(pins.every(m=>m.scale.x<.19));
+    const again=floor("gw-dain");
+    assert.equal(again.use("lights"),"Forest");
+    assert.match(again.use("show"),/C – G D A G E C/);
+    data.notes.fill(-1);
+    assert.match(again.use("show"),/Set a pin/);
+    Rooms.defs["gw-dain"].onClose();
+  }
   // Museum stamps survive rebuilding a floor but never cross visits.
   // Try every starting floor and order, including an incorrect first try.
   const museum=["gw-pharmacy","gw-exchange","gw-balance"];
@@ -319,7 +346,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     assert.deepEqual(data.last,[true,true,false,true]);assert.equal(data.best,4);
     assert.match(use("report"),/3\/4.*4\/4/);
   }
-  for(const id of [...examples,"gw-broadcast","gw-tank","gw-pharmacy","gw-exchange","gw-balance","gw-physics","gw-pottery","gw-bloom","gw-law","gw-lawstacks","gw-music","gw-haedong","gw-council","gw-culture",
+  for(const id of [...examples,"gw-agorium","gw-dain","gw-broadcast","gw-tank","gw-pharmacy","gw-exchange","gw-balance","gw-physics","gw-pottery","gw-bloom","gw-law","gw-lawstacks","gw-music","gw-haedong","gw-council","gw-culture",
     "gw-commons-919","gw-commons-918","gw-commons-923","gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk","gw-pool","gw-poolview","gw-design","gw-printroom"]){
     const def=Rooms.defs[id],room=build(def);
     if(id.startsWith("gw-lecture-")){
@@ -461,7 +488,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
     }
   }
-  assert.equal(legs,1022);
+  assert.equal(legs,1082);
   assert(turns<2*legs,"avoid grid zigzags on open stretches");
   console.log("PASS: guided walks across campus",legs,"routes,",turns,"turns");
 }
