@@ -180,7 +180,9 @@ function boot(){X=window.RPGX;if(!X||!X._story||!window.RPG||!window.RPG._){setT
   setInterval(()=>{if(QUIET||!R.started||!G)return;if(rr()<0.04&&$("card").hidden&&!G.P.inside&&G.speed>0)A.R.queue.push(()=>A.runEvent(rr()<0.6?(quizEvent()||histEvent()):histEvent()));},15000);
   // 칭호 버튼
   const add=()=>{const btns=document.querySelector("#hud .btns");if(!btns){setTimeout(add,300);return;}if($("titleBtn"))return;const b=document.createElement("button");b.type="button";b.id="titleBtn";b.textContent="칭호";b.onclick=titleCard;btns.appendChild(b);};add();
-  addEventListener("beforeunload",()=>{if(R.started){if(window.RPGSave)window.RPGSave.save("auto",true);else snapshot();}});
+  // 아이폰 Safari는 beforeunload를 거의 부르지 않는다. 앱 전환이나 탭 닫기 때 오는 pagehide, 화면 가림에도 이 기기에 저장해 둔다.
+  const flush=()=>{if(R.started){if(window.RPGSave)window.RPGSave.save("auto",true);else snapshot();M.lastSave=Date.now();}};
+  addEventListener("beforeunload",flush);addEventListener("pagehide",flush);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush();});
   X._more={M,TITLES,HIST,checkTitles,titleCard,snapshot,loadSave,restore,quizEvent,histEvent,festivalCard,driverServe,catNap,rankOf,TURF};}
 boot();
 })();
