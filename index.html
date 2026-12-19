@@ -1926,7 +1926,31 @@ $("credits").innerHTML=`지도: © <a href="https://www.openstreetmap.org/copyri
 seedRumor();for(const n of npcs){const t=slotTarget(n);if(t!=="WANDER"){n.loc=t;t.occ++;}else{const d=NODES[pick(NAMED).door];n.x=d[0];n.z=d[1];n.vis=true;n.obj.visible=true;n.loc=null;n.dest="WANDER";}}
 prepareOccupiedOrigins();
 post("관악당봇",`개강 첫날. 오늘 수업: ${P.classes.map(c=>c.name+"("+(c.room||c.b.label)+")").join(", ")}`);
-{const hideLoading=()=>{$("loading").hidden=true;};try{window.LoadingLines&&LoadingLines.finish?LoadingLines.finish(hideLoading):hideLoading();}catch(e){hideLoading();}}
+{const hideLoading=()=>{$("loading").hidden=true;};
+ const enter=()=>{try{window.LoadingLines&&LoadingLines.finish?LoadingLines.finish(hideLoading):hideLoading();}catch(e){hideLoading();}};
+ // 입장 전에 주변 건물, 땅, 셰이더를 다 준비한다. 휴대폰은 늦게 붙는 땅, 산보다 건물이 먼저 보여 공중에 뜬 것처럼 보였다(2026-12-19).
+ // 로딩 화면이 떠 있는 동안 BuildQueue가 넉넉한 예산으로 짓는다(perf.js booting). 오래 걸리면 상한 시간 뒤나 '바로 들어가기'로 들어간다.
+ (async function settle(){
+  const t0=performance.now(),cap=MOBILE?60000:30000,el=()=>performance.now()-t0,wait=ms=>new Promise(r=>setTimeout(r,ms));
+  let skip=false,btn=null,first=0;
+  const offerSkip=()=>{if(btn||!$("loading"))return;btn=document.createElement("button");btn.type="button";btn.id="loadSkip";
+    btn.textContent=I18N.L("바로 들어가기","Enter now");btn.style.cssText="position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:11;padding:10px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:#fff;font:inherit;font-size:14px";
+    btn.onclick=()=>{skip=true;};document.body.appendChild(btn);};
+  try{
+   while(!skip&&el()<cap){
+    if(el()>12000)offerSkip();
+    const bq=window.BuildQueue?(BuildQueue.nearPending?BuildQueue.nearPending(300):BuildQueue.pending):0;if(!first)first=Math.max(1,bq);
+    const ready=(!window.BUILDINGS||BUILDINGS.ready||BUILDINGS.off)&&(!window.TEXTURES||TEXTURES.ready)&&(!window.Roads||Roads.ready||Roads.off);
+    if(ready&&bq===0&&el()>600)break;
+    LP(72+Math.round(20*(1-Math.min(1,bq/first))),bq?I18N.L("건물 세우는 중 ({s}곳 남음)","Raising buildings ({s} left)").replace("{s}",bq):I18N.L("땅 다지는 중","Leveling the ground"));
+    await wait(250);
+   }
+   if(!skip){LP(94,I18N.L("그림 준비하는 중","Preparing shaders"));
+    try{await Promise.race([renderer.compileAsync(scene,camera),wait(MOBILE?15000:8000)]);}catch(e){console.warn("[boot] compile",e);}}
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  }catch(e){console.warn("[boot] settle",e);}
+  if(btn)btn.remove();enter();
+ })();}
 function welcome(){const g=PHOTOS.find(p=>p.match==="__GATE__");
  cardOpen("정문 도착",dateOf(0)+" "+fmt(tmin),(g?`<figure><img src="${esc(g.file)}" alt="정문"><figcaption>${esc(g.title)}, ${esc(g.artist)}, ${esc(g.lic)}, 위키미디어 공용</figcaption></figure>`:"")+
   `<p>OpenStreetMap의 실제 건물 ${B.length}동과 길, 실제 고도로 만든 관악캠퍼스예요. ${COURSES.length?`서울대 캠퍼스맵의 동 번호와 층 정보, ${esc(CRS.sem)} 실제 강좌 ${COURSES.length.toLocaleString()}개가 들어 있어요. 학생들은 각자 실제 시간표대로 강의실을 오갑니다. `:""}${P.classes[0]?`첫 수업은 ${fmt(P.classes[0].h*60)} <b>${esc(P.classes[0].name)}</b>, ${esc(P.classes[0].room||P.classes[0].b.label)}입니다.`:""} 노란 화살표를 따라가거나, 정문 정류장에서 셔틀을 타 보세요.</p><p class="note">이동 WASD(달리기 Shift), 말 걸기, 입장, 셔틀 E, 드래그로 시점 회전. 휴대폰은 화면을 눌러 이동.</p>`);

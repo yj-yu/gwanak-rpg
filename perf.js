@@ -77,11 +77,14 @@ function recordBuild(name,start,elapsed,trace,completed){
   if(st.log.length>80)st.log.splice(0,40);
   if(trace)Prof.spans.push(["bq:"+name,start,elapsed]);
 }
-function step(){pending=false;const t0=now();let ran=0;while(Q.length&&now()-t0<BUDGET&&(!MOBILE||ran<1)){const t=nextTask();if(!t)break;const s=now();
+// 로딩 화면이 떠 있는 동안은 손댈 사람이 없으니 한 번에 넉넉히 짓는다(입장 전에 주변 건물, 땅을 다 세워 둔다).
+function booting(){const l=document.getElementById("loading");return !!l&&!l.hidden;}
+function step(){pending=false;const t0=now(),boot=booting(),budget=boot?(MOBILE?40:60):BUDGET;let ran=0;while(Q.length&&now()-t0<budget&&(!MOBILE||boot||ran<1)){const t=nextTask();if(!t)break;const s=now();
     try{t.fn();}catch(e){console.warn("[BuildQueue] "+t.name,e);}
     ran++;recordBuild(t.name,s,now()-s,true,true);}
   if(Q.length)schedule();}
 function schedule(){if(pending)return;pending=true;let fired=false;const run=()=>{if(fired)return;fired=true;step();};
+  if(booting()){requestAnimationFrame(run);setTimeout(run,60);return;}
   if(MOBILE){setTimeout(()=>requestAnimationFrame(run),180);setTimeout(run,450);}
   else if(window.requestIdleCallback){requestAnimationFrame(()=>requestIdleCallback(run,{timeout:220}));setTimeout(run,300);}
   else{requestAnimationFrame(()=>setTimeout(run,0));setTimeout(run,250);}}
@@ -114,10 +117,11 @@ function advanceSlice(job,deadline){
 let sliceLast=0,sliceSkip=0;
 function runSlices(){
   sliceFrame=sliceTimer=0;
-  if(MOBILE&&!OFF&&!document.hidden){const t=now(),gap=t-sliceLast;sliceLast=t;
+  const boot=booting();
+  if(MOBILE&&!OFF&&!document.hidden&&!boot){const t=now(),gap=t-sliceLast;sliceLast=t;
     if(sliceSkip<3&&(gap>34||sliceSkip===0)){sliceSkip++;sliceFrame=requestAnimationFrame(runSlices);return;}
     sliceSkip=0;}
-  const deadline=OFF?Infinity:now()+(MOBILE?2:2.5),eligible=[];
+  const deadline=OFF?Infinity:now()+(boot?(MOBILE?24:32):(MOBILE?2:2.5)),eligible=[];
   for(const job of slices){
     const distance=distanceToJob(job);
     if(Number.isFinite(distance))eligible.push({job,distance});
@@ -152,6 +156,9 @@ const BQ=window.BuildQueue={budget:BUDGET,off:OFF,mobile:MOBILE,
     requestSlices();
   },
   get pending(){return pendingBuilds();},
+  // 입장 대기용: 줄 선 일 + 가까이(r 안) 있는 조각 일. 거리 없는 배경 일(산책 길, 정원 등)은 들어간 뒤에 해도 된다.
+  nearPending(r){let n=Q.length;for(const job of slices){const d=distanceToJob(job);if(d>=0&&d<r)n++;}return n;},
+  list(){const o=Q.map(t=>t.name);for(const job of slices){const d=distanceToJob(job);if(Number.isFinite(d))o.push(job.name+"@"+Math.round(d));}return o;},
   stats(){return {done:st.done,ms:Math.round(st.ms),max:st.max,pending:pendingBuilds(),log:st.log.slice(-40)};}};
 
 /* ───────── 휴대폰 WebGL 메모리 보호 ─────────
