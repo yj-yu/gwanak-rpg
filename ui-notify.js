@@ -70,6 +70,7 @@ body.ui-calm .nt-t{animation:none!important}
 #nt-set label{display:flex;gap:5px;align-items:center;cursor:pointer;min-height:36px}
 #nt-set input{width:18px;height:18px;accent-color:var(--amber,#f0b33a)}
 body.ui-clean #nt-stack{display:none!important}
+body.nt-intro .cl-banner{display:none!important}
 @media (max-width:760px),(max-height:500px) and (pointer:coarse){
  #nt-stack{top:calc(var(--hud-right-b,170px) + 6px);right:max(8px,env(safe-area-inset-right,0px));width:min(250px,64vw)}
  .nt-t{font-size:12.5px;padding:5px 8px;align-items:center}
@@ -112,6 +113,25 @@ const isPhone=()=>matchMedia("(max-width:760px),(max-height:500px) and (pointer:
 const life=n=>isPhone()?(n.priority>=2?3600:2400):(n.priority>=2?6000:3800);
 function drop(t,now){const i=live.indexOf(t);if(i<0)return;live.splice(i,1);clearTimeout(t.t);if(now||calm()){t.el.remove();return;}t.el.classList.add("out");setTimeout(()=>t.el.remove(),260);}
 
+/* 첫 입장 조용히: 로딩, 모드, 정문 카드 동안 쌓이던 알림(한순간 10개)이 들어가자마자 줄줄이 뜨던 것을 막는다 */
+const T0=Date.now();let startedAt=0;
+function intro(){if(navigator.webdriver)return false;const r=window.__rpg;const now=Date.now();
+  if(now-T0>180000)return false;
+  if(!r||!r.started){startedAt=0;return true;}
+  if(!startedAt)startedAt=now;
+  const c=$("card");if(c&&!c.hidden&&now-startedAt<8000)startedAt=now;// 시작 직후 이어지는 안내 카드가 열려 있으면 그만큼 미룬다
+  const on=now-startedAt<25000;document.body.classList.toggle("nt-intro",on);return on;}
+setInterval(()=>{if(document.body&&!intro())document.body.classList.remove("nt-intro");},2000);
+/* 토스트 간격: 휴대폰은 한 번에 한 줄이라 몰려 오면 앞의 것을 읽기도 전에 밀려난다. 2초 간격으로 세우고 밀린 것은 최근 2개만 */
+let lastT=0,pend=[],pendT=0;
+function pace(n){if(!isPhone())return toastOf(n);const now=Date.now(),key=n.key||(n.type+"|"+norm(n.title));
+  if(live.some(t=>t.key===key))return toastOf(n);
+  if(now-lastT>=2000&&!pend.length){lastT=now;return toastOf(n);}
+  pend=pend.filter(x=>(x.key||(x.type+"|"+norm(x.title)))!==key);pend.push(n);
+  pend.sort((a,b)=>b.priority-a.priority);if(pend.length>2)pend.length=2;
+  if(!pendT)pendT=setTimeout(flushPend,Math.max(200,2000-(now-lastT)));}
+function flushPend(){pendT=0;const n=pend.shift();if(!n)return;lastT=Date.now();toastOf(n);if(pend.length)pendT=setTimeout(flushPend,2000);}
+
 /* 긴급 배너 */
 let bannerT=0;
 function banner(n){css();let b=$("nt-banner");if(!b){b=document.createElement("div");b.id="nt-banner";b.setAttribute("role","alert");document.body.appendChild(b);}
@@ -128,8 +148,10 @@ function push(o){if(!o)return null;if(typeof o==="string")o={title:o};
   const last=S.log[0];if(last&&last.type===n.type&&norm(last.title)===norm(n.title)&&n.at-last.at<3000){last.n=(last.n||1)+1;last.at=n.at;last.title=n.title;last.read=false;n.id=last.id;}
   else{S.log.unshift(n);if(S.log.length>120)S.log.length=120;}
   const muted=!!S.mute[n.type];const q=quiet()&&n.priority<2;
-  if(!o.logOnly&&!uoOff&&!muted&&!q&&!document.body.classList.contains("tour-photo")){if(n.priority>=3)banner(n);else toastOf(n);}
-  if(!o.silent&&!o.legacy&&!S.snd[n.type]&&!(q||muted))snd(n.priority>=3?"bossAppear":n.type==="reward"?"badge":"toast");
+  // 처음 들어온 직후(역할 고르기 전, 고른 뒤 25초)는 긴급 말고는 기록만. 시스템 안내는 읽은 것으로 둬서 🔔 숫자도 부풀리지 않는다
+  const hush=intro()&&n.priority<3;if(hush&&n.priority<2)n.read=true;
+  if(!o.logOnly&&!uoOff&&!muted&&!q&&!hush&&!document.body.classList.contains("tour-photo")){if(n.priority>=3)banner(n);else pace(n);}
+  if(!o.silent&&!o.legacy&&!S.snd[n.type]&&!(q||muted||hush))snd(n.priority>=3?"bossAppear":n.type==="reward"?"badge":"toast");
   save();bell();if(centerOpen)renderList();for(const f of subs)try{f(n);}catch(_){}
   return n.id;}
 function markRead(id){const x=S.log.find(l=>l.id===id);if(x&&!x.read){x.read=true;save();bell();}}

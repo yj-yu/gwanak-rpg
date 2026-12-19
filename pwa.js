@@ -36,9 +36,10 @@ function sw(){
 /* ───────── 홈 화면에 추가 ───────── */
 const canInstall=()=>!native()&&!standalone()&&(!!deferred||(ios&&phone()));
 function css(){if(document.getElementById("pwa-css"))return;const s=document.createElement("style");s.id="pwa-css";s.textContent=`
-#pwa-pill{position:fixed;left:50%;transform:translateX(-50%);top:calc(56px + env(safe-area-inset-top,0px));z-index:90;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);
+#pwa-pill{position:fixed;left:12px;right:12px;margin:0 auto;width:fit-content;top:calc(104px + env(safe-area-inset-top,0px));z-index:90;display:flex;align-items:center;gap:8px;max-width:min(420px,calc(100vw - 24px));
   background:#1b2733f2;border:1px solid #f0b33a;color:#f3ecd9;border-radius:999px;padding:6px 6px 6px 12px;font:13px/1.35 'IBM Plex Sans KR',system-ui,sans-serif;box-shadow:0 6px 20px #0006}
-#pwa-pill img{width:26px;height:26px;border-radius:6px}
+#pwa-pill img{width:26px;height:26px;border-radius:6px;flex:none}
+#pwa-pill span{flex:1 1 auto;min-width:0}#pwa-pill button{flex:none;white-space:nowrap}
 #pwa-pill button{font:inherit;min-height:36px;border-radius:999px;border:0;padding:0 12px;cursor:pointer}
 #pwa-pill .go{background:#f0b33a;color:#1b2733;font-weight:600}
 #pwa-pill .x{background:#ffffff1a;color:#f3ecd9;min-width:36px;padding:0}
@@ -68,7 +69,10 @@ async function install(){
 function maybeHint(){
   if(!phone()||standalone()||native()||navigator.webdriver)return;
   if(st.done||(st.shown||0)>=3||(st.no&&Date.now()-st.no<7*864e5))return;
-  setTimeout(()=>{if(!document.body.classList.contains("ph-sheet"))hint();},45000);
+  // 창이 열려 있거나 막 들어온 참(정문 카드, 첫 안내)이면 미루고 조용할 때 한 번만
+  let tries=0;const go=()=>{const b=document.body,c=document.getElementById("card"),r=window.__rpg;
+    if(b.classList.contains("ph-sheet")||b.classList.contains("nt-intro")||(c&&!c.hidden)||!(r&&r.started)){if(++tries<20)setTimeout(go,15000);return;}hint();};
+  setTimeout(go,60000);
 }
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;});
 addEventListener("appinstalled",()=>{st.done=true;save();hidePill();deferred=null;});
