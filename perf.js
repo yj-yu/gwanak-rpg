@@ -62,7 +62,7 @@ if(ON){
 }
 
 /* ───────── BuildQueue ───────── */
-const MOBILE=Math.min(innerWidth||9999,innerHeight||9999)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"")||(()=>{try{return matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<820;}catch(e){return false;}})();
+const MOBILE=Math.min(innerWidth||9999,innerHeight||9999)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"")||(/Macintosh/.test(navigator.userAgent||"")&&navigator.maxTouchPoints>1)||(()=>{try{return matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<820;}catch(e){return false;}})();
 window.__isMobile=MOBILE;
 const BUDGET=MOBILE?2.5:4,OFF=QS.get("bq")==="0";const Q=[];let started=false,firstFrame=false,pending=false;const st={done:0,ms:0,max:["",0],log:[]};
 function posOf(t){const o=t.at;if(!o)return null;if(typeof o==="function"){try{return o();}catch(e){return null;}}
@@ -109,8 +109,14 @@ function advanceSlice(job,deadline){
   const elapsed=now()-start;
   recordBuild(job.name,start,elapsed,traceBuilds,!slices.has(job));
 }
+// 휴대폰: 앞 프레임이 이미 느렸으면(34ms 넘음) 이번 프레임은 쉬고, 그 밖에도 두 프레임에 한 번만 짓는다.
+// 조각 하나가 마감을 넘겨 20ms 넘게 걸리는 일이 있어, 매 프레임 돌면 걸을 때 화면이 툭툭 끊긴다(2026-12-19 측정).
+let sliceLast=0,sliceSkip=0;
 function runSlices(){
   sliceFrame=sliceTimer=0;
+  if(MOBILE&&!OFF&&!document.hidden){const t=now(),gap=t-sliceLast;sliceLast=t;
+    if(sliceSkip<3&&(gap>34||sliceSkip===0)){sliceSkip++;sliceFrame=requestAnimationFrame(runSlices);return;}
+    sliceSkip=0;}
   const deadline=OFF?Infinity:now()+(MOBILE?2:2.5),eligible=[];
   for(const job of slices){
     const distance=distanceToJob(job);
@@ -175,7 +181,13 @@ function guardMobileTextures(){
   Object.setPrototypeOf(MobileCanvasTexture,OrigCT);
   T.CanvasTexture=MobileCanvasTexture;
 }
-(function waitThree(n){if(window.THREE){guardMobileTextures();}else if(n<200)setTimeout(()=>waitThree(n+1),10);})(0);
+/* 휴대폰: GPU에 올리는 그림(캔버스, 사진) 긴 변을 1024px로 묶는다. three.js가 올릴 때 capabilities.maxTextureSize를 보고 줄인다.
+   CanvasTexture가 아닌 Texture(canvas)나 이미지로 만든 2048px 그림(정문 광장 문양 등)도 잡힌다. ?mobtex=full 이면 끔 */
+function capRendererTextures(){const T=window.THREE;if(!T||!MOBILE||T.__capTex||QS.get("mobtex")==="full")return;T.__capTex=true;
+  const cap=R=>{try{if(R.capabilities&&R.capabilities.maxTextureSize>1024)R.capabilities.maxTextureSize=1024;}catch(_){}};
+  try{const Orig=T.WebGLRenderer;T.WebGLRenderer=class extends Orig{constructor(o){super(o);cap(this);}};}catch(_){}
+  (function late(n){const R=window.__g&&__g.renderer;if(R)cap(R);else if(n<600)setTimeout(()=>late(n+1),100);})(0);}
+(function waitThree(n){if(window.THREE){guardMobileTextures();capRendererTextures();}else if(n<3000)setTimeout(()=>waitThree(n+1),10);})(0);
 
 /* ───────── 휴대폰 WebGL 컨텍스트 유실 방어 및 비상 자동 저장 (진행 리셋 방지) ─────────
    1) 휴대폰 OS가 일시적으로 GPU 메모리를 회수할 때 webglcontextlost 이벤트에서 preventDefault()를 호출해

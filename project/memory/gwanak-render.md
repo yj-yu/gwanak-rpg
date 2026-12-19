@@ -27,7 +27,8 @@ metadata:
 - low: pixelRatio ≤1, 그림자 1024 PCF 반경 80, 2프레임마다, 후처리·풀 없음, 구름 2옥타브
 - mid: ≤1.5, 2048 PCFSoft 반경 115, 구름 3
 - high: ≤2, 2048 PCFSoft 반경 150, 블룸·색보정, 풀, 구름 4
-- auto(기본): 데스크톱 mid·휴대폰 low 에서 시작, 4초 창 FPS <26 이면 내리고 >52 면 올림(휴대폰 최대 mid), 32초 뒤엔 17 미만이 12초 이어질 때만 내림. 예전 휴대폰은 pixelRatio 2 였으므로 low 시작이 기존보다 가볍다.
+- 2026-12-19: 저장한 선택이 없으면 데스크톱은 보통 고정, 휴대폰과 태블릿(iPadOS 포함)은 auto. 휴대폰이 보통 고정(2048 부드러운 그림자, 1.25배)으로 돌아 아이폰에서 끊겼다. perf.js가 휴대폰에서 GPU 그림 긴 변을 1024px로 묶고(renderer.capabilities.maxTextureSize, ?mobtex=full 끔), BuildQueue 조각 짓기는 두 프레임에 한 번, 느린 프레임 뒤엔 쉰다. 측정: `node tests/run.js tests/framecpu.js /tmp/fc`(GFX_DEFAULT=1이면 기본 품질).
+- auto: 데스크톱 mid·휴대폰 low 에서 시작, 4초 창 FPS <26 이면 내리고 >52 면 올림(휴대폰 최대 mid), 32초 뒤엔 17 미만이 12초 이어질 때만 내림. 예전 휴대폰은 pixelRatio 2 였으므로 low 시작이 기존보다 가볍다.
 - ?gfx=low|mid|high 강제(저장 안 함), ?gfx=0 모듈 전체 끔(전후 비교). 이벤트 "gwanak:gfx" {tier,mode}.
 
 ## 성능 (swiftshader 960×600, CPU 렌더라 참고용)

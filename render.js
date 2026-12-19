@@ -7,14 +7,14 @@
    - 후처리(높음만): HDR 렌더타깃(MSAA) → 블룸 2단 → ACES → 시간대 색보정(스플릿 토닝, 채도, 대비) → 비네팅, 디더
    - 나무: 바람 흔들림 + 나무마다 기울기, 수관 폭 다양화(정점 셰이더, 그림자도 같이), 근거리 풀(높음)
    - 날씨: "gwanak:weather" 비 → 하늘 흐림, 안개 짙게, 겨울이면 비 대신 눈, 폭우에 번개(흔들림 줄이기 설정이면 끔)
-   - 품질: 기본은 보통 고정. 선택한 품질은 localStorage gwanak.gfx.v1에 저장. ?gfx=low|mid|high|auto로 시작 모드 지정, ?gfx=0 이 모듈 끔
+   - 품질: 기본은 데스크톱 보통 고정, 휴대폰과 태블릿은 자동. 선택한 품질은 localStorage gwanak.gfx.v1에 저장. ?gfx=low|mid|high|auto로 시작 모드 지정, ?gfx=0 이 모듈 끔
    API: window.GFX {mode, tier, set(mode), stats(), sunAt, moonAt, fogUniforms, wind}
    다른 스레드 주의: 물(자하연) 반사는 랜드마크 스레드 몫. GFX.sky() 로 현재 하늘, 안개 색을 줄 수 있다. */
 (function(){
 "use strict";
 const T=window.THREE;if(!T)return;
 const QS=new URLSearchParams(location.search);const QG=(QS.get("gfx")||"").toLowerCase();
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"")||(()=>{try{return matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<820;}catch(e){return false;}})();
+const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"")||(/Macintosh/.test(navigator.userAgent||"")&&navigator.maxTouchPoints>1)||(()=>{try{return matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<820;}catch(e){return false;}})();
 const LS="gwanak.gfx.v1";
 const API=window.GFX={off:QG==="0"||QG==="off",ready:false,mode:"mid",tier:null,stats:()=>({off:true})};
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -148,6 +148,8 @@ const isQualityMode=mode=>mode==="auto"||ORDER.includes(mode);
 const bootQualitySource=isQualityMode(QG)?"url":isQualityMode(saved.mode)?"user":"default";
 if(bootQualitySource==="url")API.mode=QG;
 else if(bootQualitySource==="user")API.mode=saved.mode;
+// 휴대폰과 태블릿은 저장한 선택이 없으면 자동(낮음에서 시작, FPS를 보고 오르내림). 고정 보통은 휴대폰에서 2048 부드러운 그림자, 해상도 1.25배라 끊겼다(2026-12-19)
+else if(MOBILE)API.mode="auto";
 
 let G=null,R=null,PREV=null,SUN=null,HEMI=null,SKY=null,SKYU=null;
 let tier=null,P=TIERS.mid;
