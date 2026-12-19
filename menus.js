@@ -42,9 +42,12 @@ function anyOpen(){
   return false;}
 
 /* ───── 시작 화면 ───── */
-let titleEl=null,speedBefore=1;
+let titleEl=null,speedBefore=1,settled=TEST;// settled: 로딩이 끝난 뒤 시작 화면을 띄울지 정했는지(그 전에는 rpg.js가 새내기로 저절로 시작하지 않는다)
 // 혼자 하기, 함께하기는 진행을 따로 저장한다(mode.js). 지금 고른 모드가 아닌 칸에 넣어 둔 진행 중 가장 최근 것
-const MODE_N={single:"혼자 하기",multi:"함께하기"},AUTO_CONT="gwanak.title.cont";const TL=(k,e)=>window.I18N&&I18N.L?I18N.L(k,e):k;
+const L=(ko,en)=>{try{return window.I18N&&I18N.L?I18N.L(ko,en):ko;}catch(_){return ko;}};
+const OTHER_BTN=m=>m==="multi"?L("함께하기 진행 이어하기","Continue online progress"):L("혼자 하기 진행 이어하기","Continue solo progress");
+const OTHER_GO=m=>m==="multi"?L("함께하기 진행으로 바꾸는 중…","Switching to online progress…"):L("혼자 하기 진행으로 바꾸는 중…","Switching to solo progress…");
+const AUTO_CONT="gwanak.title.cont";
 function otherSave(){try{const GM=window.GwanakMode,cur=GM&&GM.mode;if(cur!=="single"&&cur!=="multi")return null;const other=cur==="multi"?"single":"multi";
   const M=JSON.parse(localStorage.getItem("gwmode.v1")||"{}")||{},box=(M.stash||{})[other]||{};let best=null;
   for(const k of ["auto","1","2","3"]){const raw=box["gwanak.rpg.v2."+k];if(!raw)continue;try{const j=JSON.parse(raw),c=j&&j.character;if(!c||!c.role)continue;const t=savedTime(j);if(!best||t>best.t)best={t,lv:c.level,name:c.roleName||c.role,mode:other};}catch(_){}}
@@ -57,8 +60,8 @@ function showTitle(){if(titleEl)return;speedBefore=(G.speed!=null?G.speed:1)||1;
   const cont=hasContinue(),last=cont&&lastSave(),oth=otherSave();
   titleEl.innerHTML=`<h1 class="brand">SNU <span class="sub">Online</span></h1>
     <nav aria-label="시작 메뉴">
-      ${cont?`<button type="button" class="gm-big" data-a="continue">${I18N.L("이어하기","Continue")}${last?` <small>${E(last.roleName||last.role)} Lv ${E(last.level)}</small>`:""}</button>`:""}
-      ${oth?`<button type="button" class="gm-big" data-a="other">${E(TL(MODE_N[oth.mode]))} ${I18N.L("진행 이어하기","progress")} <small>${E(oth.name)} Lv ${E(oth.lv)}</small></button>`:""}
+      ${cont?`<button type="button" class="gm-big" data-a="continue">${L("이어하기","Continue")}${last?` <small>${E(last.roleName||last.role)} Lv ${E(last.level)}</small>`:""}</button>`:""}
+      ${oth?`<button type="button" class="gm-big" data-a="other">${E(OTHER_BTN(oth.mode))} <small>${E(oth.name)} Lv ${E(oth.lv)}</small></button>`:""}
       <button type="button" class="gm-big" data-a="new">새로 시작</button>
       <button type="button" class="gm-big" data-a="load">불러오기</button>
       <button type="button" class="gm-big" data-a="lobby">함께하기</button>
@@ -73,7 +76,7 @@ function titleAct(a){
   if(a==="new"){hideTitle();keepOldAuto();
     if($("card").hidden||!$("roleGrid")){const a2=A();if(window.RPGJobs&&RPGJobs.gate)try{RPGJobs.gate();}catch(_){}else if(a2&&a2.rolePicker)try{a2.rolePicker();}catch(_){}}}
   else if(a==="continue"){hideTitle();continueLast();}
-  else if(a==="other"){const o=otherSave();if(!o||!window.GwanakMode)return;try{sessionStorage.setItem(AUTO_CONT,"1");}catch(_){}toast(TL(MODE_N[o.mode])+" "+I18N.L("진행으로 바꾸는 중…","switching…"));GwanakMode.switchTo(o.mode);}
+  else if(a==="other"){const o=otherSave();if(!o||!window.GwanakMode)return;try{sessionStorage.setItem(AUTO_CONT,"1");}catch(_){}toast(OTHER_GO(o.mode));GwanakMode.switchTo(o.mode);}
   else if(a==="load"){hideTitle();open("save");}
   else if(a==="lobby"){hideTitle();open("lobby");}
   else if(a==="settings"){window.__ui&&__ui.openSettings();}}
@@ -85,13 +88,13 @@ function savedTime(slot){
 function continueLast(){const S=SAVE(),l=lastSave();
   if(l){let ok=false;try{ok=S.load(l.slot)===true;}catch(e){console.warn(e);}
     // 불러오지 못하면 시작 화면으로 돌아간다. 그냥 두면 잠시 뒤 새내기로 저절로 시작되고 자동 저장이 옛 진행을 덮는다.
-    if(!ok){showTitle();toast("저장을 불러오지 못했어요. 불러오기에서 다른 칸을 골라 보세요");}
+    if(!ok){showTitle();toast(L("저장을 불러오지 못했어요. 불러오기에서 다른 칸을 골라 보세요","Couldn't load the save. Try another slot from Load"));}
     return;}
   // 옛 방식: 역할 카드의 '이어하기' 버튼
   const b=[...document.querySelectorAll("#cacts button")].find(x=>/이어하기/.test(x.textContent));if(b)b.click();else{showTitle();toast("이어할 저장이 없어요. 새로 시작해 주세요");}}
 // 새로 시작하면 20초 뒤 자동 저장이 지난 진행을 덮는다. 빈 슬롯이 있으면 지난 자동 저장을 거기로 옮겨 둔다.
 function keepOldAuto(){const S=SAVE();if(!S||!S.read||!S.list)return;try{const j=S.read("auto");if(!j)return;const free=S.list().find(s=>s.slot!=="auto"&&s.empty);if(!free)return;
-  localStorage.setItem("gwanak.rpg.v2."+free.slot,JSON.stringify(j));setTimeout(()=>toast(`지난 진행은 슬롯 ${free.slot}에 옮겨 두었어요`),1500);}catch(_){}}
+  localStorage.setItem("gwanak.rpg.v2."+free.slot,JSON.stringify(j));setTimeout(()=>toast(L("지난 진행은 슬롯 {s}에 옮겨 두었어요","Your previous progress was moved to slot {s}").replace("{s}",free.slot)),1500);}catch(_){}}
 
 /* ───── 일시정지 ───── */
 let pauseEl=null,pauseSpeed=1;
@@ -355,10 +358,10 @@ const wait=setInterval(()=>{if(!(window.__g&&__g.P&&$("hud")))return;clearInterv
   const addQ=()=>{const q=document.querySelector("#hud .ui-quick");if(q&&!$("gm-qbtn")){const b=document.createElement("button");b.type="button";b.id="gm-qbtn";b.className="ui-ico";b.textContent="🎒 가방";b.setAttribute("aria-label","게임 메뉴");b.onclick=()=>open("bag");q.insertBefore(b,q.children[1]||null);}};addQ();setTimeout(addQ,1500);
   if(!TEST){const go=()=>{if($("loading")&&!$("loading").hidden){setTimeout(go,300);return;}
     // 다른 모드 진행 이어하기로 새로 고친 뒤에는 시작 화면 없이 바로 이어 간다
-    let ac=null;try{ac=sessionStorage.getItem(AUTO_CONT);sessionStorage.removeItem(AUTO_CONT);}catch(_){}
-    if(ac&&hasContinue()){continueLast();return;}
+    settled=true;let ac=null;try{ac=sessionStorage.getItem(AUTO_CONT);sessionStorage.removeItem(AUTO_CONT);}catch(_){}
+    if(ac&&hasContinue()){hideTitle();continueLast();return;}
     if(!hasContinue()&&window.GwanakMode?._picked&&!/[?&]title=1/.test(location.search))titleAct("new");else showTitle();};go();}
 },200);
 
-window.GameMenu={open,close,pause,resume,title:showTitle,hideTitle,hasSave:()=>!TEST&&hasContinue(),get titleOn(){return !!titleEl},get tab(){return cur},get isOpen(){return !!menuEl},tabs:TABS.map(t=>t.id),render:R};
+window.GameMenu={open,close,pause,resume,title:showTitle,hideTitle,hasSave:()=>!TEST&&hasContinue(),get titleOn(){return !!titleEl},get settled(){return settled},get tab(){return cur},get isOpen(){return !!menuEl},tabs:TABS.map(t=>t.id),render:R};
 })();

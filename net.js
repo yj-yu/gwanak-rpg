@@ -629,7 +629,7 @@ function saveNow(force) {
   else if (force) G.toast("서버에 연결돼 있지 않아요");
   return ok;
 }
-function autoSave() { if (document.hidden || Date.now() - lastAct > 3 * 60e3) return false; return saveNow(); }
+function autoSave() { if (document.hidden || Date.now() - lastAct > 3 * 60e3 || document.getElementById("gm-title")) return false; return saveNow(); }   // 시작 화면에서는 올리지 않는다(뒤에서 시작된 판이 서버 세이브를 덮지 않게)
 function applyBlob(str, at) {
   let b; try { b = JSON.parse(str); } catch (e) { return G.toast("세이브를 읽지 못했어요"); }
   try {
