@@ -1946,7 +1946,13 @@ post("관악당봇",`개강 첫날. 오늘 수업: ${P.classes.map(c=>c.name+"("
     await wait(250);
    }
    if(!skip){LP(94,I18N.L("그림 준비하는 중","Preparing shaders"));
-    try{await Promise.race([renderer.compileAsync(scene,camera),wait(MOBILE?15000:8000)]);}catch(e){console.warn("[boot] compile",e);}}
+    // compileAsync는 쓰지 않는다: three r160은 아직 프로그램이 없는 재질에서 타이머 안에서 isReady 오류를 던진다(잡을 수 없음).
+    // compile 뒤 프로그램을 직접 모아, 있는 것만 준비될 때까지 기다린다.
+    try{renderer.compile(scene,camera);const progs=new Set();
+     scene.traverseVisible(o=>{const ms=Array.isArray(o.material)?o.material:o.material?[o.material]:[];for(const m of ms){const pr=renderer.properties.get(m).currentProgram;if(pr&&typeof pr.isReady==="function")progs.add(pr);}});
+     const lim=performance.now()+(MOBILE?15000:8000);
+     while(progs.size&&performance.now()<lim){for(const pr of progs){let ok=true;try{ok=pr.isReady();}catch(e){}if(ok)progs.delete(pr);}if(progs.size)await wait(50);}
+    }catch(e){console.warn("[boot] compile",e);}}
    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   }catch(e){console.warn("[boot] settle",e);}
   if(btn)btn.remove();enter();
