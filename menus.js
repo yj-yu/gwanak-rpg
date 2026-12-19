@@ -44,7 +44,7 @@ function anyOpen(){
 /* ───── 시작 화면 ───── */
 let titleEl=null,speedBefore=1;
 // 혼자 하기, 함께하기는 진행을 따로 저장한다(mode.js). 지금 고른 모드가 아닌 칸에 넣어 둔 진행 중 가장 최근 것
-const MODE_N={single:"혼자 하기",multi:"함께하기"},AUTO_CONT="gwanak.title.cont";
+const MODE_N={single:"혼자 하기",multi:"함께하기"},AUTO_CONT="gwanak.title.cont";const TL=(k,e)=>window.I18N&&I18N.L?I18N.L(k,e):k;
 function otherSave(){try{const GM=window.GwanakMode,cur=GM&&GM.mode;if(cur!=="single"&&cur!=="multi")return null;const other=cur==="multi"?"single":"multi";
   const M=JSON.parse(localStorage.getItem("gwmode.v1")||"{}")||{},box=(M.stash||{})[other]||{};let best=null;
   for(const k of ["auto","1","2","3"]){const raw=box["gwanak.rpg.v2."+k];if(!raw)continue;try{const j=JSON.parse(raw),c=j&&j.character;if(!c||!c.role)continue;const t=savedTime(j);if(!best||t>best.t)best={t,lv:c.level,name:c.roleName||c.role,mode:other};}catch(_){}}
@@ -57,8 +57,8 @@ function showTitle(){if(titleEl)return;speedBefore=(G.speed!=null?G.speed:1)||1;
   const cont=hasContinue(),last=cont&&lastSave(),oth=otherSave();
   titleEl.innerHTML=`<h1 class="brand">SNU <span class="sub">Online</span></h1>
     <nav aria-label="시작 메뉴">
-      ${cont?`<button type="button" class="gm-big" data-a="continue">이어하기${last?` <small>${E(last.roleName||last.role)} Lv ${E(last.level)}</small>`:""}</button>`:""}
-      ${oth?`<button type="button" class="gm-big" data-a="other">${E(MODE_N[oth.mode])} 진행 이어하기 <small>${E(oth.name)} Lv ${E(oth.lv)}</small></button>`:""}
+      ${cont?`<button type="button" class="gm-big" data-a="continue">${I18N.L("이어하기","Continue")}${last?` <small>${E(last.roleName||last.role)} Lv ${E(last.level)}</small>`:""}</button>`:""}
+      ${oth?`<button type="button" class="gm-big" data-a="other">${E(TL(MODE_N[oth.mode]))} ${I18N.L("진행 이어하기","progress")} <small>${E(oth.name)} Lv ${E(oth.lv)}</small></button>`:""}
       <button type="button" class="gm-big" data-a="new">새로 시작</button>
       <button type="button" class="gm-big" data-a="load">불러오기</button>
       <button type="button" class="gm-big" data-a="lobby">함께하기</button>
@@ -73,7 +73,7 @@ function titleAct(a){
   if(a==="new"){hideTitle();keepOldAuto();
     if($("card").hidden||!$("roleGrid")){const a2=A();if(window.RPGJobs&&RPGJobs.gate)try{RPGJobs.gate();}catch(_){}else if(a2&&a2.rolePicker)try{a2.rolePicker();}catch(_){}}}
   else if(a==="continue"){hideTitle();continueLast();}
-  else if(a==="other"){const o=otherSave();if(!o||!window.GwanakMode)return;try{sessionStorage.setItem(AUTO_CONT,"1");}catch(_){}toast(MODE_N[o.mode]+" 진행으로 바꾸는 중…");GwanakMode.switchTo(o.mode);}
+  else if(a==="other"){const o=otherSave();if(!o||!window.GwanakMode)return;try{sessionStorage.setItem(AUTO_CONT,"1");}catch(_){}toast(TL(MODE_N[o.mode])+" "+I18N.L("진행으로 바꾸는 중…","switching…"));GwanakMode.switchTo(o.mode);}
   else if(a==="load"){hideTitle();open("save");}
   else if(a==="lobby"){hideTitle();open("lobby");}
   else if(a==="settings"){window.__ui&&__ui.openSettings();}}
