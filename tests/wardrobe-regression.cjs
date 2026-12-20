@@ -190,6 +190,27 @@ async function exercise(browser, touch, interrupted = false) {
     assert.deepEqual(await page.evaluate(() => keys), ['v','v']);
     // The main loop hides the actor while riding or inside. Only the wardrobe uses the preview layer.
     await page.evaluate(() => { __g.fpv = false; });
+    // Reopening in the same frame used to adopt the outfit we just discarded.
+    // Check both Cancel and Undo + close while the original meshes are loading.
+    for (const action of ['cancel','undo']) {
+      await open();
+      await click('.aw-cover[aria-pressed="false"]');
+      assert.notDeepEqual(await frame(true), chosen);
+      await page.evaluate(action => {
+        if (action === 'cancel') document.querySelector('#aw-cancel').click();
+        else {
+          document.querySelector('.aw-history').click();
+          CampusAvatar.close();
+        }
+        window.dispatchEvent(new KeyboardEvent('keydown', {key:'v', code:'KeyV', bubbles:true, cancelable:true}));
+      }, action);
+      await page.waitForFunction(() => CampusAvatar.isOpen && document.querySelector('.aw-look'));
+      assert.deepEqual(await frame(true), chosen, action + ' should restore the original outfit');
+      await click('#aw-ok');
+      await page.waitForFunction(() => !CampusAvatar.isOpen);
+      assert.deepEqual(await frame(false), chosen, action + ' must not bring back discarded clothes');
+      assert.equal(await page.evaluate(() => styled.length), 0);
+    }
     for (const state of ['riding','inside']) {
       await page.evaluate(k => { __g.P[k] = {}; __g.P.obj.position.set(4,.5,-3); }, state);
       await open();

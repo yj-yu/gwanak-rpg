@@ -1119,7 +1119,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   }
   // Save only what was actually worn. A failed, cancelled or superseded fitting
   // must never replace the previous outfit or earn progress for the new one.
-  let fitting = null;
+  let fitting = null, returning = null, opening = 0;
   function previewDraft() {
     panelEl?.querySelector('.aw-save-error')?.remove();
     const pending = fitting = { value: draft };
@@ -1659,6 +1659,9 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     frameCam();
   }
   function closeW(kept) {
+    // Restoring a cancelled look (or undoing back to the original) can
+    // finish after the player has already pressed V again.
+    if (kept && fitting) returning = fitting.done;
     fitting = null;
     past.length = future.length = 0;
     panelEl?.querySelector('.aw-save-error')?.remove();
@@ -1670,7 +1673,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     if (camR && camera?.clearViewOffset) { camera.zoom = oldZoom; camera.clearViewOffset(); }
     for (const [el, display] of hiddenHud) el.style.display = display;
     hiddenHud.clear();
-    if (!kept && before) { wear(before); if (prevSk === 'suit') setSkinMode?.('suit', true); }
+    if (!kept && before) { returning = wear(before); if (prevSk === 'suit') setSkinMode?.('suit', true); }
     if (camR) { Object.assign(st, camR); camR = null; }
     before = null;
   }
@@ -1695,8 +1698,12 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     const hit = coll?.push(V3(st.pos.x + Ms(st.yaw) * 2.8, st.pos.y + 1, st.pos.z + Mc(st.yaw) * 2.8), .4, st.pos.y + 1);
     st.camYaw = hit ? st.yaw + PI : st.yaw; genMsg = critMsg = null; st.lastMouse = performance.now();
     past.length = future.length = 0;
+    const session = ++opening;
     draft = null; openPreview();
-    await ensureReady(); if (!wOpen) return false;
+    await ensureReady();
+    if (returning) await returning;
+    if (!wOpen || session !== opening) return false;
+    returning = null;
     previewFill(act);
     before = prof ? structuredClone(prof) : null; draft = normalize(before || {}); renderWardrobe(); return true;
   }
