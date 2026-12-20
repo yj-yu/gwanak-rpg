@@ -20,10 +20,10 @@ const TIMEOUT=(+opt('timeout')||600)*1000;
 const stat=[];const sOk=(name,ok,info)=>{stat.push({name,ok:!!ok,info:info||''});console.log(ok?'PASS':'FAIL','[정적]',name,ok?'':info||'');};
 const rel=f=>path.relative(ROOT,f);
 function walk(dir,ext,out=[]){for(const e of fs.readdirSync(dir,{withFileTypes:true})){if(e.name==='node_modules'||e.name==='.git')continue;const f=path.join(dir,e.name);if(e.isDirectory())walk(f,ext,out);else if(ext.includes(path.extname(e.name)))out.push(f);}return out;}
-function staticChecks(){
+async function staticChecks(){
   // 1) 문법: 루트, server, tests, tools의 .js/.mjs (압축 번들 제외)
   const skip=new Set(['three.min.js','gltf-loader.js']);const bad=[];let n=0;const tmp=fs.mkdtempSync(path.join(require('os').tmpdir(),'sweep-'));
-  const js=[...fs.readdirSync(ROOT).filter(f=>f.endsWith('.js')&&!skip.has(f)).map(f=>path.join(ROOT,f)),...['server','tests','tools'].flatMap(d=>fs.existsSync(path.join(ROOT,d))?walk(path.join(ROOT,d),['.js','.mjs']):[])];
+  const js=[...fs.readdirSync(ROOT).filter(f=>f.endsWith('.js')&&!skip.has(f)).map(f=>path.join(ROOT,f)),...['server','tests','tools'].flatMap(d=>fs.existsSync(path.join(ROOT,d))?walk(path.join(ROOT,d),['.js','.mjs','.cjs']):[])];
   for(const f of js){n++;let target=f;const src=fs.readFileSync(f,'utf8');
     if(path.extname(f)==='.js'&&/^\s*(import\s|export\s)/m.test(src)){target=path.join(tmp,n+'.mjs');fs.writeFileSync(target,src);} // ES 모듈(server/)은 .mjs로 옮겨 검사
     const r=cp.spawnSync(process.execPath,['--check',target],{encoding:'utf8'});if(r.status!==0)bad.push(rel(f)+': '+(r.stderr||'').split('\n').filter(l=>/Error/.test(l))[0]);}
@@ -37,7 +37,16 @@ function staticChecks(){
   const miss=srcs.filter(s=>!fs.existsSync(path.join(ROOT,s)));const scripts=[...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m=>m[1]);const dup=scripts.filter((s,i)=>scripts.indexOf(s)!==i);
   sOk(`index.html이 부르는 파일 (${srcs.length}개)`,!miss.length&&!dup.length,[miss.length?'없음: '+miss.join(', '):'',dup.length?'중복: '+dup.join(', '):''].filter(Boolean).join(' / '));
   // 4) 루트의 게임 모듈이 index.html에 연결돼 있는가 (만들어 놓고 안 붙인 파일 찾기)
-  const loose=fs.readdirSync(ROOT).filter(f=>f.endsWith('.js')&&!scripts.includes(f)&&!html.includes(f)&&!['landmarkshots.js'].includes(f)&&!fs.readdirSync(ROOT).some(o=>o!==f&&o.endsWith('.js')&&fs.readFileSync(path.join(ROOT,o),'utf8').includes(f)));
+  // 실내 모듈은 파일 이름을 조합한다. 실제 출입구 코드가 읽고 등록한 방만 연결로 센다.
+  let indoor=new Set();
+  if(scripts.includes('indoor-access.js')){
+    try{const scan=await require('./indoor-modules.cjs')();indoor=scan.requested;
+      sOk('실내 경로 연결',true,scan.doors+'곳, 다른 층 '+scan.otherFloors+'개');}
+    catch(e){sOk('실내 경로 연결',false,e.message);}
+  }
+  const rootJS=fs.readdirSync(ROOT).filter(f=>f.endsWith('.js'));
+  const sources=new Map(rootJS.map(f=>[f,fs.readFileSync(path.join(ROOT,f),'utf8')]));
+  const loose=rootJS.filter(f=>!indoor.has(f)&&!scripts.includes(f)&&!html.includes(f)&&!['landmarkshots.js'].includes(f)&&!rootJS.some(o=>o!==f&&sources.get(o).includes(f)));
   sOk('연결 안 된 모듈 없음',!loose.length,loose.join(', '));
   // 5) 전설 팩, 위키 목차가 가리키는 파일
   const lmiss=[];try{const idx=JSON.parse(fs.readFileSync(path.join(ROOT,'legends/index.json'),'utf8'));const list=Array.isArray(idx)?idx:(idx.packs||idx.files||[]);for(const p of list){const name=typeof p==='string'?p:(p.file||p.id);if(!name)continue;const f=name.endsWith('.json')?name:name+'.json';if(!fs.existsSync(path.join(ROOT,'legends',f)))lmiss.push('legends/'+f);}}catch(e){lmiss.push('legends/index.json: '+e.message);}
@@ -79,7 +88,7 @@ function runOne(file,NODE_PATH){return new Promise(res=>{const t0=Date.now();if(
   const timer=setTimeout(()=>{try{ch.kill('SIGKILL');}catch(_){}fin(null,'시간 초과 '+TIMEOUT/1000+'초');},TIMEOUT);
   ch.stdout.on('data',d=>buf+=d);ch.stderr.on('data',d=>buf+=d);ch.on('error',e=>fin(null,'실행 실패 '+e.message));ch.on('close',code=>fin(code));});}
 
-(async()=>{const t0=Date.now();console.log('== 정적 검사');staticChecks();
+(async()=>{const t0=Date.now();console.log('== 정적 검사');await staticChecks();
   const res=[];if(!flag('static')){const tests=listTests();const NP=nodePath();console.log(`== 브라우저 테스트 ${tests.length}개 (하나씩, 출력은 ${OUT})`);
     for(const f of tests){process.stdout.write(`… ${f} `);const r=await runOne(f,NP);res.push(r);console.log(`${r.skip?'SKIP':r.ok?'PASS':'FAIL'} (${r.pass} 통과${r.fail?', '+r.fail+' 실패':''}${r.why?', '+r.why:''}, ${r.sec}초)`);for(const l of r.fails)console.log('    '+l);}}
   let head='';try{head=cp.execSync('git log -1 --format="%h %s"',{cwd:ROOT,encoding:'utf8'}).trim();}catch(_){}

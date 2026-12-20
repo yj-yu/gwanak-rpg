@@ -9,10 +9,12 @@ const packs=NEW.map(f=>JSON.parse(fs.readFileSync(R+'/legends/'+f,'utf8')));
 const C=JSON.parse(fs.readFileSync(R+'/campus.json','utf8'));
 const dongs=new Set(C.b.map(b=>b.d).filter(Boolean)),areas=new Set(C.a.map(a=>a.n)),pois=C.poi.map(p=>p.n||'');
 const HIKE=['entry','dulle','yaksu','jaun','pagoda','camp','top'],KEYS=['LIB','SU','ADMIN','GATE','BUDLE','JAHA'];
+const inside=([x,z])=>x>=C.bounds[0]&&z>=C.bounds[1]&&x<=C.bounds[2]&&z<=C.bounds[3];
+const point=a=>Array.isArray(a.c)&&a.c.length===2&&a.c.every(Number.isFinite)&&inside(a.c);
 const ROLES=['student','grad','prof','staff','hiker','driver','cat','duck','cook','exchange','gosi','alum','visitor','resident','pungsu','rider','guard'];
 const all=[].concat(...packs.map(p=>p.legends));const ids=new Set();const bad=[];
 for(const p of packs)for(const l of p.legends){if(ids.has(l.id))bad.push('dup '+l.id);ids.add(l.id);
-  for(const [i,s] of l.steps.entries()){const a=s.at;const good=a.dong?dongs.has(a.dong):a.area?areas.has(a.area):a.hike?HIKE.includes(a.hike):a.key?KEYS.includes(a.key):a.poi?pois.some(n=>new RegExp(a.poi).test(n)):a.name?C.b.some(b=>new RegExp(a.name).test(b.n||'')):!!a.rpg;if(!good)bad.push(l.id+'#'+i);}
+  for(const [i,s] of l.steps.entries()){const a=s.at;const good=a.dong?dongs.has(a.dong):a.area?areas.has(a.area):a.hike?HIKE.includes(a.hike):a.key?KEYS.includes(a.key):a.poi?pois.some(n=>new RegExp(a.poi).test(n)):a.name?C.b.some(b=>new RegExp(a.name).test(b.n||'')):!!a.rpg||point(a);if(!good)bad.push(l.id+'#'+i);}
   for(const r of ((l.when||{}).role||[]))if(!ROLES.includes(r))bad.push('role '+r);}
 const allIds=new Set([].concat(...idx.packs.map(f=>(JSON.parse(fs.readFileSync(R+'/legends/'+f,'utf8')).legends||[]).map(l=>l.id))));
 for(const l of all){const a=(l.when||{}).after;if(a&&!ids.has(a)&&!allIds.has(a))bad.push('after '+a);}
@@ -25,7 +27,10 @@ const SPECS=new Set((fs.readFileSync(R+'/rpg-peak.js','utf8').match(/\{id:"([a-z
 const SKS=['study','body','hand','talk','nav'];
 const chkC=(c,w)=>{if(!c||typeof c!=='object')return;if(c.spec)for(const x of [].concat(c.spec))if(!SPECS.has(x))bad.push(w+' spec '+x);if(c.skill)for(const k in c.skill)if(!SKS.includes(k))bad.push(w+' skill '+k);
   if(c.item&&!itemIds.has(c.item))bad.push(w+' need item '+c.item);if(c.wildseen&&!WILDS.has(c.wildseen))bad.push(w+' wild '+c.wildseen);for(const x of (c.any||[]))chkC(x,w);if(c.not)chkC(c.not,w);};
-for(const p of packs)for(const l of p.legends){const flags=new Set();for(const s of l.steps)for(const c of (s.choices||[]))for(const f of [].concat(c.flag||[]))flags.add(f);
+// An epilogue may read a choice from its explicit prerequisite.
+const byId=new Map(all.map(l=>[l.id,l]));
+for(const p of packs)for(const l of p.legends){const flags=new Set();
+  for(const source of [l,byId.get(l.when?.after)].filter(Boolean))for(const s of source.steps)for(const c of (s.choices||[]))for(const f of [].concat(c.flag||[]))flags.add(f);
   l.steps.forEach((s,i)=>{const w=l.id+'#'+i;chkC(s.when,w);chkC(s.if,w);if(s.fx&&s.fx.spawn&&!WILDS.has(s.fx.spawn))bad.push(w+' spawn '+s.fx.spawn);
     const fl=JSON.stringify(s.if||{}).match(/"flag":"([^"]+)"/g)||[];for(const x of fl){const f=x.slice(8,-1);if(!flags.has(f))bad.push(w+' unknown flag '+f);}
     for(const c of (s.choices||[])){chkC(c.need,w);if(c.use&&!itemIds.has(c.use))bad.push(w+' use '+c.use);if(c.fx&&c.fx.skill)for(const k in c.fx.skill)if(!SKS.includes(k))bad.push(w+' fx skill '+k);}
@@ -38,16 +43,17 @@ ok('장소, 신분, 선행 조건이 모두 실제로 있음',bad.length===0,bad
 ok('p14+p15 전설 30개 이상, p16 14개',packs[0].legends.length+packs[1].legends.length>=30&&packs[2].legends.length===14);
 const txt=JSON.stringify(packs);ok('가운뎃점 없음',txt.indexOf('·')<0);
 global.window={};eval(fs.readFileSync(R+'/i18n-en.js','utf8'));const EN=Object.assign({},window.I18N_EN);
+new Function("I18N",fs.readFileSync(R+"/i18n-en-2.js","utf8"))({add:o=>Object.assign(EN,o)});
 {const pr=(k,e)=>{if(typeof k==='string'&&typeof e==='string')EN[k]=e;else if(Array.isArray(k)&&Array.isArray(e))k.forEach((x,i)=>pr(x,e[i]));else if(k&&e&&typeof k==='object'&&typeof e==='object')for(const q in e)pr(k[q],e[q]);};
  const co=o=>{if(!o||typeof o!=='object')return;if(Array.isArray(o)){o.forEach(co);return;}if(typeof o.en==='string'&&typeof (o.n||o.name)==='string')EN[o.n||o.name]=o.en;else if(o.en&&typeof o.en==='object')pr(o,o.en);for(const q in o)if(q!=='en')co(o[q]);};co(packs);} /* 데이터 en 필드도 영어로 친다(i18n.js pairsOf와 같은 규칙) */
 const miss=[],missFull=[];
-const walk=(o,k)=>{if(typeof o==='string'){if(/[가-힣]/.test(o)&&['name','title','txt','label','teaser','lore','src','about','memo','t','n','d','toast','b','hint'].includes(k)&&!EN[o]){miss.push(o.slice(0,30));missFull.push(o);}}else if(Array.isArray(o))o.forEach(x=>walk(x,k==='lines'?'txt':k==='badge'?'t':k));else if(o&&typeof o==='object')for(const kk in o)if(kk!=='at'&&kk!=='when')walk(o[kk],kk);};
+const walk=(o,k)=>{if(typeof o==='string'){if(/[가-힣]/.test(o)&&['name','title','txt','label','teaser','lore','src','about','memo','t','n','d','toast','b','hint'].includes(k)&&!EN[o]){miss.push(o.slice(0,30));missFull.push(o);}}else if(Array.isArray(o))o.forEach(x=>walk(x,k==='lines'?'txt':k==='badge'?'t':k));else if(o&&typeof o==='object')for(const kk in o)if(kk!=='at'&&kk!=='when'&&kk!=='en')walk(o[kk],kk);};
 walk(packs,'');if(process.env.MISS)fs.writeFileSync(process.env.MISS,JSON.stringify(miss.length?missFull:[],null,1));ok('영어 번역 빠짐 없음',miss.length===0,miss.slice(0,5).join(' | '));
 // legends.js를 가짜 게임 위에서 돌려 단계 진행 확인
 const store={};const noop=()=>{};
 global.window={RPG:{_:{R:{role:'student'},xp:noop,st:noop}}};Object.defineProperty(globalThis,"navigator",{value:{webdriver:true},configurable:true,writable:true});global.location={search:''};
 global.localStorage={getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=v;}};
-global.document={getElementById:()=>null,querySelector:()=>null,createElement:()=>({}),head:{appendChild:noop},body:{appendChild:noop}};
+global.document={addEventListener:noop,getElementById:()=>null,querySelector:()=>null,createElement:()=>({}),head:{appendChild:noop},body:{appendChild:noop}};
 global.addEventListener=noop;global.fetch=async()=>({ok:false});global.performance={now:()=>Date.now()};
 eval(fs.readFileSync(R+'/legends.js','utf8'));const Lg=window.Legends;const badges=[];
 const P={x:0,z:0,quests:[],pay:0,rep:0};

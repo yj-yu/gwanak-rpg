@@ -17,9 +17,14 @@ check(capture&&typeof handler==="function","image errors captured");
 let removed=0;handler({target:{tagName:"IMG",closest:s=>s===".lg-art"?{remove(){removed++;}}:null}});
 check(removed===1,"failed story image removes entire figure");
 handler({target:{tagName:"IMG",closest:()=>null}});handler({target:{tagName:"DIV"}});check(removed===1,"unrelated elements untouched");
-for(const f of ["p33-chuno-grad.json","p34-nokdu-memories.json","p38-gwanak-seasons-and-arena.json"]){
+// Those three packs have since been retired. Check every loadable pack and
+// keep the saved-memory checks above, including URLs with old cache keys.
+const files=JSON.parse(read("legends/index.json")).packs;
+check(files.length>0&&new Set(files).size===files.length,"unique active packs");
+for(const f of files){
  const raw=read("legends/"+f);const pack=JSON.parse(raw);
  check(!/chuno-sunset-gate\.jpg|gwanak-winter-snow-gate\.jpg/.test(raw),"no deleted image references "+f);
- check(Array.isArray(pack.legends)&&pack.legends.length>0,"story data still present "+f);
+ if(pack.itemsOnly)check(Object.keys(pack.items||{}).length>0,"legacy items preserved "+f);
+ else check(["legends","eggs","events","apparitions"].some(k=>Array.isArray(pack[k])&&pack[k].length>0),"content still present "+f);
 }
 console.log("PASS: "+checks+" story illustration checks");
