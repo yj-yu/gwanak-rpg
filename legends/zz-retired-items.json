@@ -159,6 +159,38 @@
     "n": "Warm Brass Spoon Keychain",
     "d": "A small keychain carrying the wish that you never skip a warm meal on tough days. STA +2, CHA +1"
    }
+  },
+  "bk_guitar": {
+   "n": "중고 통기타",
+   "d": "버스킹 악기. 줄은 하나 새것",
+   "en": {
+    "n": "Used acoustic guitar",
+    "d": "Busking instrument. One string is new"
+   }
+  },
+  "bk_harmonica": {
+   "n": "하모니카",
+   "d": "버스킹 악기. 주머니에 들어간다",
+   "en": {
+    "n": "Harmonica",
+    "d": "Busking instrument. Fits in a pocket"
+   }
+  },
+  "bk_uke": {
+   "n": "우쿨렐레",
+   "d": "버스킹 악기. 소리가 밝다",
+   "en": {
+    "n": "Ukulele",
+    "d": "Busking instrument with a bright sound"
+   }
+  },
+  "bk_cajon": {
+   "n": "카혼",
+   "d": "버스킹 악기. 앉아서 두드리는 나무 상자",
+   "en": {
+    "n": "Cajón",
+    "d": "Busking instrument, a wooden box you sit on and tap"
+   }
   }
  }
 }

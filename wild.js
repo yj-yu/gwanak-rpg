@@ -20,7 +20,7 @@
 "use strict";
 const KEY="gwanak-wild-v1";
 let G=null,X=null;
-const S0=()=>({v:1,seen:{},reg:{},shiny:{},win:0,lose:0,flee:0,n:0,freq:2,titles:{},big:{},first:{},trace:{}});
+const S0=()=>({v:1,seen:{},reg:{},shiny:{},win:0,lose:0,flee:0,n:0,freq:1,titles:{},big:{},first:{},trace:{}});
 let S=S0();
 const _t={L:(k,e)=>(window.I18N&&I18N.L)?I18N.L(k,e):k};
 // main에 먼저 들어갔던 2D판 저장({rate,met,dex:{id:{seen,caught,shiny}},wins,runs})도 읽어서 옮긴다
@@ -1035,7 +1035,7 @@ function uiWhy(){const c=$("card");if(c&&!c.hidden)return "card";if(window.GameM
   if(document.body.classList.contains("ui-map")||document.querySelector("#ui-map:not([hidden])"))return "map";if(dexOpen())return "dex";try{if(X._.W.inFight)return "fight";}catch(e){}return "";}
 let uiT=0,uiV=false;const uiOpen=()=>{const t=now();if(t-uiT>200){uiT=t;uiV=!!uiWhy();}return uiV;};
 function calm(){if(busy()||uiOpen()||G.speed<=0)return false;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;return true;}
-function roll(){const p=S.n===0?.45:(PROB[S.freq]??PROB[2]);if(rr()>=p)return false;const w=pickWild();cd=now()+(COOL[S.freq]??COOL[2])*1000;const m=spawn(w);if(!m)return false;
+function roll(){const p=PROB[S.freq]??PROB[1];if(rr()>=p)return false;const w=pickWild();cd=now()+(COOL[S.freq]??COOL[2])*1000;const m=spawn(w);if(!m)return false;
   if(w.tier===1&&!w.peace&&!w.fairy&&rr()<(S.freq>=2?.25:.15)){const w2=pickWild();if(w2&&w2.tier===1&&!w2.peace&&w2.id!==w.id)spawn(w2);}return true;}
 function setLure(id,sec){if(!BY[id]){lure=null;return false;}lure={id,until:now()+(sec||300)*1000};return true;}
 const getLure=()=>lure&&now()<lure.until?lure:null;

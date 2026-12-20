@@ -16,17 +16,9 @@
 | 경로 | 내용 |
 | --- | --- |
 | `index.html` | 본체: 지형·건물·NPC·셔틀·부수기·카메라. `window.__g`로 내부를 노출, `HK(name,...)` 훅으로 `window.RPG` 호출 |
-| `minigames2.js` | 미니게임 2집 `window.MiniGames2`: 학식 식판 받기(식당), 조별과제 단톡방(강의동), 로봇 몰래 퇴근(연구동, 옛 이름 대학원생 칼퇴 작전), 상스 지키기(74동 앞 고양이 돌봄이). 저장 `gwanak-minigames2-v1` |
-| `eggdrop.js` | 에그 드랍 `window.EggDrop`: 공대 38동, 301동, 302동 건물 카드의 🥚 버튼. 달걀을 재료(빨대, 뽁뽁이, 신문지, 낙하산, 풍선, 테이프, 과잠)로 감싸 무게 60g 안에서 설계하고 3층, 옥상, 꼭대기에서 떨어뜨린다. 공기 저항과 바람, 부품 이탈, 비둘기, 닿는 속도로 생존 판정, 조교 심사평 | `MiniGames.open` 틀과 좋아요 줄 사용, `RPGX.bcard` 합성, `gwanak-eggdrop-v1`, `tests/eggdroptest.js`. 야생의 관악에 '탈출한 달걀' 추가 |
-| `parking.js` | 차 빼기 퍼즐 `window.ParkingPuzzle`: 지도 자료의 주차장 구역(parking) 가운데 넓은 곳에 팻말을 세우고, 가까이에서 E로 연다. 6x6 격자에서 이중주차된 차를 밀어 빨간 내 차를 출구로 빼는 밀기 퍼즐 24문제(쉬움, 보통, 어려움 8개씩), 최소 이동 수 기준 별, 되돌리기, 실시간 풀이 힌트 | `MiniGames.open` 틀, `RPGX.frame/interact/hint` 합성, `gwanak-parking-v1`, `tests/parkingtest.js`, 문제 생성 `tools/gen_parking.js` |
-| `minigames3.js` | 미니게임 3집 `window.MiniGames3`: 체육시설(`Sports.list`) 가까이에서 E로 여는 운동장 게시판의 버저비터(농구), 승부차기(축구), 400m 달리기, 그리고 도서관 건물 카드의 청구기호 책 정리 | `MiniGames.open` 틀, `RPGX.interact/hint/bcard` 합성(골대 앞 E는 sports.js 슛 연습이 먼저), `gwanak-minigames3-v1`, `tests/minigames3test.js` |
-| `deptgames.js` | 학과 미니게임 `window.DeptGames`: 학과 건물 카드의 놀이 묶음(MiniGames.spot). 맞춤법(인문대), 칠판 암산(수리), 포물선(물리), 적정과 현미경(자연과학관), 버그 잡기(301, 302, 138), 모의 투자 대회(경영, 지어낸 회사), 메트로놈(음대), 한 획 원(미대), 온실 모종 심기(농생대), 청진기(수의대), 알약 분류(약대). 저장 `gwanak-deptgames-v1` |
-| `researchgames.js` | 연구실 놀이 `window.ResearchGames`: 연구동(b.k lab)과 500동 카드의 🧑‍🔬 버튼, 500동 앞 박사과정 선배 NPC(10~24시). 정직한 연구자, 8쪽 맞추기, GPU 줄서기, 추세선 긋기, 간식 당번, 리뷰어 2의 답장. 놀이별 기준을 넘으면 연구 성과 도장, 3개 석사 6개 박사 칭호. 저장 `gwanak-research-v1` |
-| `campushappen.js` | 캠퍼스에서 생길 법한 일 `window.CampusHappen`: 강의동 카드 "🎒 강의실에서 생긴 일"(OMR 밀려쓰기, 출석 대답), 도서관 카드와 비 오는 날 모든 건물 카드(내 우산 찾기, gwanak:weather 이벤트로 비 감지), 기숙사 카드(택배 찾기), 63동 카드와 앞 홍보 부원 NPC 11~18시(동아리 리크루팅, 수상한 권유는 거절), 정문 앞 사진관 기사님 9~17시(졸업 단체 사진). 저장 `gwanak-happen-v1` |
 | `minigames.js` 놀이 묶음 | 건물 카드 놀이 단추는 `MiniGames.spot({id,label,test(b),make()|run(b),note()})`로 붙인다. 한 건물에 놀이가 둘 이상이면 "🎮 여기서 하는 놀이 (n)" 단추 하나로 묶인다(spotCard). G.act로 직접 놀이 단추를 달지 않는다. 테스트는 `__acts()`로 묶음 안 단추까지 찾는다. NPC는 `when()`으로 철(달)을 정할 수 있다 |
 | `air-rides.js` | 하늘 놀이 `window.AirRides`(쉬는 틈 모듈): 버들골 열기구(버너/밸브로 고도만 조종, 고도 40m, 120m 경계로 바람 방향이 다른 세 층, 과녁에 마커 3개), 캠퍼스 둘레 가장 높은 곳의 가상 능선 활공장 패러글라이딩(상승기류 6곳, 새가 맴돎). 혼자 타는 탈것(멀티 동기화 없음), 저장 `gwanak-air-v1`, `tests/airridestest.js`. 드론 D-03은 `drone-flight.js`가 지형을 따라 고도를 유지하고 지붕은 W를 누르면 넘는다(서버 acceptsPose 범위 안) |
 | `minigames.js` | 미니게임 모음 `window.MiniGames`: 중도 자리 사수(도서관 건물 카드), 공대 언덕 등교(언덕 아래 공대 등산부원), ㄱㅅㄷ 삼행시(정문 옆 풍수 할아버지). 작은 화면 공통 틀 `MiniGames.open(game)`. 저장 `gwanak-minigames-v1` |
-| `pack.js` | 팩차기 `window.PackGame`: 학생회관 앞 05학번 선배 NPC(10~19시)가 "팩차기 하지 않을래?" 하고 부른다. E로 말을 걸면 작은 화면에서 혼자 차기·주고받기. 저장 `gwanak-pack-v1` |
 | `lexicon.js` | 관악어 사전 `window.Lexicon`: 서울대를 모르는 사람을 위한 낱말 풀이 42개(그 자리에 가면 실림), 정장(교표) 조각 4개, 교목 느티나무, 교조 백학, 광클의 9시. 정장 그림은 그리지 않는다(상표). 저장 `gwanak-lexicon-v1` |
 | `core-loop.js` | 핵심 재미 고리 `window.CoreLoop`: 첫걸음(관악에 온 이유 → 첫 목표 4개), 실제 날짜 출석·휴강 쿠폰, 📅 오늘의 관악 카드, 오늘의 목표 3개, 럭키 장소·숨은 물건, 학기 여정 30단계(칭호·꾸미기·킥보드 색), 이야기 「해태의 부탁」 10장, 졸업 앨범, 손맛. 게임 메뉴 '여정' 탭. 설계 `project/docs/core-loop.md`, 저장 `gwanak-core-v1`·`ext.core` |
 | `collect.js` | 빛알 수집 `window.Collect`: 숨은 빛알 250개(낮·밤·잠든 세 종류, 구역별 집계)와 녹슨 골프공 18개, 정문에서 받는 단계 보상 8개, 빛알 나침반. InstancedMesh 3개. 저장 `gwanak-collect-v1` |
@@ -39,8 +31,7 @@
 | `tour.js` | 여행: 스탬프·코스·관악 게서·사진 모드·구간 기록·계절 |
 | `legends.js`, `legends/*.json` | 도시전설·밤 목격담·계절/랜덤 사건·이스터에그 (JSON 팩 p01~p06을 fetch, 6집은 동아리·캠퍼스 밈) |
 | `snupi.js` | 숨은 이스터에그와 유영재 교수 NPC(arch prof, `fixed`라 강의 담당 무작위 배정에서 제외): 138동 '없는 5층'(509·512호·게시판), 301동 로봇 실험실, 배달 로봇 '파이', 밤의 꼭대기 창문, 전설 팩 `p05-5f`(JS로 Legends.add). 스포일러는 파일 맨 위 주석, 테스트 `tests/snupitest.js` 로봇 NPC 셋(배달 로봇 파이, 301동 앞 네 발 로봇 타우, 오후에 산책하는 휴머노이드), 512호 탁구. 분위기 규칙: 밤샘과 교수 재촉 농담 금지, 저녁이면 퇴근하고 밤에는 로봇만 남는다(`project/memory/gwanak-snupi.md`) |
-| `quirks.js` | 딴짓 도감 `window.Quirks`: 플레이어의 엉뚱한 행동(가만히 서 있기, 셔틀 탔다 바로 내리기 등)을 1초마다 판정해 적는 숨은 기록 17칸, 놀거리(🎐)에서 연다. 아재 교수 유행어 과외는 `memes.js`의 `TUTOR` |
-| `brag.js`, `brag-show.js`, `brag-rare.js`, `brag-read.js`, `brag-read.json` | 자랑거리 `window.Brag`: 업적 126개(5등급 점수, 숨은 13개 힌트 단계), 🎐 놀거리와 게임 메뉴 업적 탭 버튼으로 여는 창. `BragShow` 프로필 카드 PNG(공유 시트, 학번 없음), 진열장(DormRoom.CAT에 br_* 가구, BRAG1: 코드), 희귀 칭호 10(RPGX._more.TITLES), 오라 6종(Custom.OPTS.fx, look.fx로 서버 그대로 통과, 발자국 InstancedMesh 1). `BragRare` 0.1% 이하 변종 6(Wild.mons를 보기만), 때와 곳 조합 12, 옥상 문(동 번호 해시 한 시간), 24절기, 열두 달 자하연. `BragRead` 명예의 전당 76글(창작, 단서 12), 관악당 주간호(가판대: 학생회관, 도서관, 기숙사 카드), 안내문 17(사실, src), 책 4권 | 저장 `gwanak-brag-v1`, `RPGSave "brag"`, 테스트 `node tests/bragtest.js` |
+| `brag.js` | 자랑거리 `window.Brag`: 업적 126개(5등급 점수, 숨은 13개 힌트 단계), 🎐 놀거리와 게임 메뉴 업적 탭 버튼으로 여는 창. `BragShow` 프로필 카드 PNG(공유 시트, 학번 없음), 진열장(DormRoom.CAT에 br_* 가구, BRAG1: 코드), 희귀 칭호 10(RPGX._more.TITLES), 오라 6종(Custom.OPTS.fx, look.fx로 서버 그대로 통과, 발자국 InstancedMesh 1). `BragRare` 0.1% 이하 변종 6(Wild.mons를 보기만), 때와 곳 조합 12, 옥상 문(동 번호 해시 한 시간), 24절기, 열두 달 자하연. `BragRead` 명예의 전당 76글(창작, 단서 12), 관악당 주간호(가판대: 학생회관, 도서관, 기숙사 카드), 안내문 17(사실, src), 책 4권 | 저장 `gwanak-brag-v1`, `RPGSave "brag"`, 테스트 `node tests/bragtest.js` |
 | `deptshow.js` | 전공 산책 `window.DeptShow`: 건물 카드의 "✨ 여기선 뭘 연구해요?" 단추로 여는 학과 소개 37장(한 줄 소개, 공부하는 것, 연구 한 스푼, 한국어와 영어), 놀거리의 전공 산책 수첩(오늘의 전공), 연구 이스터에그 22개(전설 팩 `research`, 건물 앞 타자 암호). 매 프레임 하는 일 없음. 저장 `gwanak-deptshow-v1`. 테스트 `tests/deptshowtest.js` |
 | `loading.js` | 로딩 화면 개그 문구·꿀팁 (`window.LoadingLines`) |
 | `suggest.js`, `suggest-hall.json`, `suggestions/` | 건의함 `window.Suggest`: 💡건의 버튼·게임 메뉴·아재 교수 카드에서 개그·밈·제보를 서버 `POST /suggest`로 보낸다. `.github/workflows/suggestions.yml`이 하루 한 번 `tools/pull_suggestions.mjs`로 `suggestions/inbox/`에 옮기고, 주 1회 읽어 게임에 반영한다(절차·금지 사항은 `suggestions/README.md`). 채택된 건의는 `suggest-hall.json`에 실려 건의 창에 보인다 |
@@ -160,6 +151,9 @@ Cloudflare 요금은 **들어오는 메시지 수**(20개 = 요청 1건), **객�
 
 - (2026-12-07 사용자: "무리수나 웃기지 않은 퀘스트, 밈은 과감하게 삭제, 퀘스트는 깊이와 감동", 이어서 "너무 없애진 말고 웃긴 건 남겨") 기준은 '웃기냐'다. 유행어 이름만 대는 밈, 광고 같은 팩, 억지 패러디는 넣지 않지만, 상황이 웃긴 밈과 게임 클리셰 패러디는 둔다(한 번 지웠다가 48개, 패러디 7개를 되살렸다). 추노 콘텐츠(대길 선배, 화첩 그림)는 그림이 어색하다는 지적으로 뺐다. 지운 팩의 물건은 `legends/zz-retired-items.json`(itemsOnly)에 남겨 저장된 가방이 깨지지 않게 한다. 깊이는 후일담(`legends/p39-afterwords.json`): 앞 이야기 선택지의 `flag`와 `{"since":["전설id",일수]}` 조건으로 며칠 뒤 다르게 이어진다. 성격 선택지: 선택지에 `"need":{"trait":["kind"]}`를 달면 페르소나 성격이 있을 때만 열리고 `[😇 다정한]`이 붙는다. `fx:{"trait":"kind"}`는 그 성격을 준다(legends.js).
 - (2026-12-19 사용자: "처음에 메시지가 너무 많이 뜬다, UI 창 고쳐") 첫 입장은 조용히: `ui-notify.js` intro()가 역할 고르기 전과 고른 뒤 25초 동안 긴급(3) 말고는 기록만 하고(일반은 읽음 처리), 핵심 고리 배너(.cl-banner)도 감춘다. 휴대폰 토스트는 2초 간격, 밀린 것은 2개만. 휴대폰 세로 겹침은 `hud-guard.js`가 실제 상자를 재서 비켜 놓는다(HP 판 아래로 이벤트 줄, 긴급 배너, 홈 화면 추가, 알림 줄 차례, 지금 줄은 미니맵 앞에서 자름, 안내 줄은 💬 오른쪽, 대화 창 단추 줄 찌그러짐 고침). 새 위쪽 HUD 요소는 이 목록에 넣을 것. 시험 `tests/hudguardtest.js`, 끄기 `?guard=0`.
+
+- (2026-12-20 사용자: "게임 플레이가 너무 개판, 쓸데없는 기능은 비판적으로 정리, 쾌적하게") 곁가지 놀이 52개를 지웠다(쉬는 틈 모듈 94개 → 48개, 처음부터 읽는 것 6개): 낚시, 농장, 버스킹, 합주, 라디오, 시트콤, 공성전, 대회 허브와 시즌 패스, 몬스터 아레나, 직업 몸짓 줄과 심화, 동아리 스킬, 별 보기, 바리스타, 아틀리에, 기숙사 방, 펫, 차 빼기 퍼즐, 에그 드랍, 연구실 놀이, 학과 미니게임, 미니게임 2, 3집, 팩차기, 딴짓 도감, 자랑거리 부록 등. 목록은 그 커밋의 지운 파일, 되살릴 때는 git에서 꺼내고 `index.html`의 data-idle에 다시 넣는다. 버스킹 악기 물건 정의는 `legends/zz-retired-items.json`에 남김. 새 기능은 "이게 없으면 관악 생활이 덜 재미있나"를 먼저 묻고, 화면에 상시 칩이나 줄을 늘리지 않는다.
+- 같은 날 처음하기 흐름: 시작 화면 「새로 시작」 → 정문 카드(열린 신분만) → 한 번 누르면 바로 출발(`rpg-ids.js` quick, begin {fast}). 확인 카드, 수강신청 카드, 역할 소개 카드는 처음 시작에서 띄우지 않는다(학과는 persona.js가 재학생 비율로 배정, 시간표 카드에서 바꿈). 야생 몬스터는 새 저장 기본 '드물게', 첫 조우 가산 없음.
 
 ## 8. 남은 일 (TODO)
 

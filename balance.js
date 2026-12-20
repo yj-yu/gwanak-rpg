@@ -222,6 +222,8 @@ body.ui-clean #bal-chip,body.pr-open #bal-chip,body.smash #bal-chip{display:none
   const d=today();if(d.pres){hudEl.innerHTML="👑 보상 제한 없음";return;}
   const pct=Math.round(d.pct*100);const sp=now()<spamUntil;
   const near=Object.values(d.kinds).filter(k=>k.pct>=CFG.WARN).map(k=>k.label);
+  // 넉넉할 때는 숨긴다(화면 잔소리 줄이기, 2026-12-20). 한도가 1/4 아래로 내려가거나 곧 다 차는 보상이 있을 때만 보인다
+  if(pct>25&&!near.length&&!L.hud&&!sp){hudEl.hidden=true;return;}
   let h=`<span title="오늘 받을 수 있는 보상이 얼마나 남았는지 (게임 하루마다 회복)">🎯 오늘 보상 ${pct}%${sp?", 🐢 천천히":""}${near.length&&!L.hud?", ⚠ "+E(near[0]):""}</span>`;
   const fb=window.FunBoost&&FunBoost.chip?FunBoost.chip():"";if(fb)h+=`<div class="note" style="margin-top:2px;opacity:.9">${E(fb)}</div>`;
   if(L.hud){h+=Object.entries(d.kinds).filter(([k,v])=>v.xp>0||["quest","study","explore","talk"].includes(k)).map(([k,v])=>`<div class="row"><span>${E(v.label)}</span><span>${v.left}/${v.cap}</span></div><div class="bar"><i class="${v.pct>=1?"over":v.pct>=CFG.WARN?"hi":""}" style="width:${Math.round(v.pct*100)}%"></i></div>`).join("");

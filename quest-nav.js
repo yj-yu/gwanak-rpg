@@ -503,7 +503,7 @@ function rowMeta(it){const left=pathLeft(it);const sp=walkPerMinute();const min=
 function renderTracker(force){if(!T||!G)return;const goals=refresh();const cur=current();
   // 차에 타면 목표 패널을 숨긴다(CSS .qn-driving). 목록 갱신과 그리기는 그대로 돌려 내릴 때 바로 맞는 내용이 보이게 한다
   const inVehicle=driving();if(T.classList.contains("qn-driving")!==inVehicle)T.classList.toggle("qn-driving",inVehicle);
-  const rec=recommend();const others=rec.filter(r=>!cur||r.item.id!==cur.id).slice(0,cur?2:3);
+  const rec=recommend();const others=rec.filter(r=>!cur||r.item.id!==cur.id).slice(0,cur?1:3);/* 추적 중이면 다음 후보는 하나만(화면 덜 가리기) */
   const key=(driving()?"drive:":"walk:")+(cur?cur.id+"|"+cur.title:"-")+"#"+others.map(r=>r.item.id+r.item.title+r.why).join("|")+"#"+(auto?auto.id+auto.leg:"")+"#"+goals.length+(canTp()?"T":"")+(S.manualOff?"|off":"");
   if(force||key!==rowsKey){
     const row=(it,on,why)=>`<div class="qr${on?" on":""}" data-id="${esc(it.id)}" style="--qc:${it.col}" title="${on?L("다시 누르면 추적 해제","Click again to stop tracking"):L("눌러서 추적","Click to track")}"><span class="ic">${esc(it.icon)}</span><div class="tx"><div class="t">${why?`<span class="qtag">${esc(why)}</span>`:""}${esc(it.title)}</div>${it.sub?`<div class="s">${esc(it.sub)}</div>`:""}<div class="m"></div></div>${canTp()?`<button type="button" class="tp" title="총장 순간이동">✨</button>`:""}<button type="button" class="go${auto&&auto.id===it.id?" on":""}" title="${driving()?roadDirections:auto&&auto.id===it.id?"자동 이동 멈춤":"여기로 자동 이동"}">${auto&&auto.id===it.id?"■":"▶"}</button></div>`;
@@ -519,7 +519,7 @@ function renderTracker(force){if(!T||!G)return;const goals=refresh();const cur=c
   // 셔틀 제안 / 입장 안내
   let xh="";const P=G.P;
   if(cur&&!auto&&!driving()&&!inTaxi()&&!P.riding&&!P.inside&&!arrivedAt(cur)){const m=modesFor(cur);
-    if(m&&(m.bus||m.taxi||m.tp||m.walk>=3)){xh=modeBar(cur,false);
+    if(m&&m.walk>=5){xh=modeBar(cur,false);/* 걸어서 5분 안이면 교통수단 비교를 띄우지 않는다 */
       if(m.bus){const bp=m.bus;xh+=`<div class="qbus">🚌 <b>셔틀 타면 ${bp.total}분</b> / 걸으면 ${m.walk}분${m.free==="bus"?", <b style=\"color:#8fe3b0\">셔틀이 빨라요</b>":""}<br>${esc(bp.A.name)} 정류장 ${distTxt(bp.dA)}, 다음 셔틀 약 ${bp.eta}분 → ${esc(bp.B.name)} 하차${m.free==="bus"&&S.bus?`<br><span class="note">자동 이동(▶, G)은 셔틀로 가요</span>`:""}</div>`;}}}
   if(auto&&auto.plan&&(auto.leg==="toStop"||auto.leg==="wait"||auto.leg==="bus")){const pl=auto.plan;const eta=busWait(pl);
     xh=`<div class="qbus">🚌 ${auto.leg==="toStop"?`${esc(pl.A.name)} 정류장으로 가는 중, 다음 셔틀 약 ${eta}분`:auto.leg==="wait"?`${esc(pl.A.name)}에서 셔틀 기다리는 중, 약 ${eta}분, <kbd>E</kbd> 빨리 감기`:`셔틀 타는 중, ${esc(pl.B.name)}에서 내려 마저 걸어가요`}</div>`;}

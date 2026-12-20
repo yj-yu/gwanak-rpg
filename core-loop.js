@@ -244,7 +244,7 @@ function introTick(inc){const I=S.intro;if(I.done)return;
   if(st.near||st.r&&st.at&&!st.k){const p=T(st.at,null);if(p&&dist(p)<(st.r||12))ok=true;}
   if(st.k&&(inc[st.k]||(st.alt&&inc[st.alt])))ok=true;if(st.open&&S.day.opened)ok=true;
   if(I.step===0&&ok)I.near0=true;
-  if(ok){I.step++;const rw=[()=>{giveStk("enter");addPts(1,"첫걸음");},()=>addPts(1,"첫걸음"),()=>{giveStk("haetae");addPts(1,"첫걸음");},()=>{}][I.step-1];try{rw&&rw();}catch(_){}snd("good");confetti();
+  if(ok){I.step++;I.min=true;/* 첫 단계 뒤로는 한 줄로 접어 둔다(목표는 추적기에도 있다) */const rw=[()=>{giveStk("enter");addPts(1,"첫걸음");},()=>addPts(1,"첫걸음"),()=>{giveStk("haetae");addPts(1,"첫걸음");},()=>{}][I.step-1];try{rw&&rw();}catch(_){}snd("good");confetti();
     if(I.step>=introSteps().length)finishIntro();else{float("첫걸음 "+I.step+"/4 ✔","#7ed957");}saveSoon();}
   pill();}
 function finishIntro(){S.intro.done=true;giveTitle("관악 첫걸음");addPts(2,"첫걸음 완료");banner("🎒","관악 첫걸음 완료!","이제 매일 📅에서 오늘의 관악을 확인하세요. 해태의 부탁 2장은 여정 3단계에서.");saveSoon();pill();}

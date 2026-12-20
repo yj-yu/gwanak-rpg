@@ -118,7 +118,8 @@ function inRange(v,r){if(r.length===2&&r[0]>r[1])return v>=r[0]||v<=r[1];return 
 /* ── 장소 해석 ── */
 const PC=new Map();
 function centroid(p){return [p.reduce((s,q)=>s+q[0],0)/p.length,p.reduce((s,q)=>s+q[1],0)/p.length];}
-function place(a){if(!a||!G)return null;const k=JSON.stringify(a);if(PC.has(k))return PC.get(k);let out=null;
+let PCW=new WeakMap();
+function place(a){if(!a||!G)return null;if(typeof a==="object"&&PCW.has(a))return PCW.get(a);const k=JSON.stringify(a);if(PC.has(k)){const v=PC.get(k);if(typeof a==="object")PCW.set(a,v);return v;}let out=null;
   try{let b=null;
     if(a.rpg){const v=(window.__rpg&&window.__rpg[a.rpg])||(a.rpg==="lab"?(G.LABS&&G.LABS[0]):a.rpg==="office"?(G.LECTS&&G.LECTS[0]):null);if(!v)return null;b=v.c?v:null;if(b){const d=G.NODES&&b.door!=null?G.NODES[b.door]:null;return {b,c:b.c,door:d,r:a.r||30,label:a.label||b.label||b.name};}return null;}
     if(a.dong)b=G.BYDONG&&G.BYDONG.get(a.dong);
@@ -131,7 +132,7 @@ function place(a){if(!a||!G)return null;const k=JSON.stringify(a);if(PC.has(k))r
     else if(a.c)out={c:a.c,r:a.r||20,label:a.label||""};
   }catch(e){}
   if(out&&a.label)out.label=a.label;
-  if(out)PC.set(k,out);return out;}
+  if(out){PC.set(k,out);if(typeof a==="object")PCW.set(a,out);}return out;}
 const P=()=>G.P;
 function atPlace(pl,outdoorOnly){if(!pl)return false;const p=P();
   if(pl.b){if(p.inside===pl.b)return !outdoorOnly;if(p.inside)return false;return Math.hypot(p.x-pl.c[0],p.z-pl.c[1])<pl.r||(pl.door&&Math.hypot(p.x-pl.door[0],p.z-pl.door[1])<10);}
@@ -274,8 +275,9 @@ function mkLook(look){const g=new THREE.Group();const T=THREE;
   else{const c=look==="orb"?"#9ad7ff":"#fff1a8";const o=new T.Mesh(new T.SphereGeometry(0.35,12,10),mat(c,0.9));o.position.y=1.6;g.add(o);
     const halo=new T.Mesh(new T.SphereGeometry(0.9,12,10),mat(c,0.18));halo.position.y=1.6;g.add(halo);}
   return g;}
-function apStep(now){for(const a of L.apparitions){const seenK=a.once==="ever"?a.id:a.id+"@"+G.dayIdx();
-    const want=!S.seen[seenK]&&cond(a.when,a.id);let o=AP.get(a.id);
+/* scan=false인 프레임은 이미 나온 것만 움직인다(나타날지 판정은 0.25초마다, 성능) */
+function apStep(now,scan){for(const a of L.apparitions){const seenK=a.once==="ever"?a.id:a.id+"@"+G.dayIdx();
+    let o=AP.get(a.id);if(!scan&&!o)continue;const want=scan?(!S.seen[seenK]&&cond(a.when,a.id)):true;
     if(want&&!o){const pl=place(a.at);if(!pl)continue;const src=(pl.b&&Array.isArray(pl.door)?pl.door:pl.c)||(pl.b&&pl.b.c);if(!src||!isFinite(src[0]))continue;let x=src[0],z=src[1];const off=(hashS(a.id)%628)/100;x+=Math.cos(off)*(pl.b?4:3);z+=Math.sin(off)*(pl.b?4:3);
       if(G.buildingAt&&G.buildingAt(x,z,1)){const f=G.freeSpot(x,z,x+1,z);x=f[0];z=f[1];}
       const m=mkLook(a.look);m.position.set(x,G.hAt(x,z),z);m.userData.y0=m.position.y;
@@ -407,10 +409,12 @@ function addBtn(){const btns=document.querySelector("#hud .btns");if(!btns||$("l
 
 /* ───────── 고리 ───────── */
 function afterAdd(){installEvents();syncQuest();if(ppOpen)render();}
-let lastSync=0,lastHint=null;
+let lastSync=0,lastHint=null,lastScan=0,scanAcc=0;
 const MINE={
-  init(g){G=g;setTimeout(later,1200);PC.clear();initT=performance.now();if(!S.seed){S.seed=Math.floor(rr()*1e6);save();}const t=setInterval(()=>{if(addBtn())clearInterval(t);},400);if(loaded)afterAdd();return undefined;},
-  frame(rdt){if(!G||!loaded)return;const now=performance.now(),p=P();if(G.SM&&G.SM.on)return;
+  init(g){G=g;setTimeout(later,1200);PC.clear();PCW=new WeakMap();initT=performance.now();if(!S.seed){S.seed=Math.floor(rr()*1e6);save();}const t=setInterval(()=>{if(addBtn())clearInterval(t);},400);if(loaded)afterAdd();return undefined;},
+  frame(rdt0){if(!G||!loaded)return;const now=performance.now(),p=P();if(G.SM&&G.SM.on)return;
+    // 전설 목록 훑기는 0.25초마다 한 번(매 프레임 전부 훑으면 무겁다). 머문 시간은 모아 둔 dt로 센다
+    scanAcc+=rdt0;const scan=now-lastScan>=250;if(!scan){apStep(now,false);return;}lastScan=now;const rdt=scanAcc;scanAcc=0;
     // 발견: 첫 단계 장소에서 조건이 맞으면 시작
     const canBegin=now-initT>45000&&now-lastBegin>60000;
     if(!p.riding)for(const l of L.legends){if(S.step[l.id]==null){if(!canBegin||!startable(l))continue;const sp=l.steps[0];if(sp&&stepHere(l,sp,false)){begin(l);const cs=curStep(l);if(cs)runStep(l,cs);break;}continue;}
@@ -420,7 +424,7 @@ const MINE={
       runStep(l,sp);break;}
     // 선택지 카드를 고르지 않고 닫은 경우 다시 걸 수 있게 풀어 준다
     if(pending.size&&cardHidden()){const R=window.RPG._&&window.RPG._.R;if(!R||!R.queue||!R.queue.length)for(const [id,t] of pending)if(now-t>2500){pending.delete(id);cool.set(id,now+20000);}}
-    apStep(now);eggStep(rdt);
+    apStep(now,true);eggStep(rdt);
     if(now-lastSync>4000){lastSync=now;syncQuest();}},
   bcard(b){if(!G)return;for(const sh of L.shops){const pl=place(sh.at);if(pl&&pl.b===b&&cond(sh.when,sh.id))G.act(`${sh.emoji||"🛒"} ${sh.name}`,()=>shopCard(sh,()=>G.renderBuildingCard(b)),false);}
     for(const l of L.legends){let sp=curStep(l);const fresh=S.step[l.id]==null;if(fresh){if(!startable(l))continue;sp=l.steps[0];}

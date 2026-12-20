@@ -24,7 +24,6 @@ jobs:
       - name: Verify avatar motion before publishing
         run: |
           node --check campus-avatar.js
-          node --check roe-jump.js
           node tests/koop-check.mjs
           node tests/i18ncheck.js
           node tools/loadsize.js

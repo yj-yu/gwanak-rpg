@@ -9991,3 +9991,10 @@ I18N.add({
 "👕 아바타":"👕 Avatar",
 "👕 아바타 꾸미기":"👕 Customize avatar"
 });
+/* 정리한 모듈이 갖고 있던 짧은 낱말 (2026-12-20) */
+I18N.add({
+ "그만두기": "Quit",
+ "인터뷰": "Interview",
+ "버스킹": "Busking",
+ "배추": "Napa cabbage",
+});

@@ -10,7 +10,7 @@
    설계 문서: 프로젝트 문서 「직업-시스템-설계」. 사실 관계는 소스북 두 권과 rpg-more.js의 역사 퀴즈를 따랐고 문장은 직접 썼다.
    규칙: 실존 인물 이름 없음, 들개, 고양이를 해치는 선택지 없음, 견학생(미성년)은 술 관련 선택지 없음. */
 (function(){
-"use strict";
+"use strict";const L=(ko,en)=>{try{return window.I18N&&I18N.L?I18N.L(ko,en):ko;}catch(_){return ko;}};
 const rr=()=>Math.random(),pk=a=>a[Math.floor(rr()*a.length)];
 const E=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const $=id=>document.getElementById(id);
@@ -388,7 +388,8 @@ function begin(role,opt){opt=opt||{};if(!A.ROLES[role])return false;const P=G.P;
     G.newDayClasses();resume();}
   if(switching){J.meta.switches++;G.toast(`신분증을 갈아 끼웠다: ${A.ROLES[role].icon} ${A.ROLES[role].name}${had?" Lv "+had.lv:""}`);}
   J.unlocked.add(role);A.renderUI();G.markSide();
-  if(!opt.quiet){if(role==="student"&&!had)G.pickMajor(true);else A.intro();}
+  if(opt.fast){const ro=A.ROLES[role];G.toast(`${ro.icon} ${ro.name}${L("(으)로 시작! 시간표와 할 일은 오른쪽 목표에 있어요"," started! Your schedule and goals are on the right")}`);}
+  else if(!opt.quiet){if(role==="student"&&!had)G.pickMajor(true);else A.intro();}
   else if(role==="student"&&!had)A.R.queue.push(()=>G.pickMajor(true));
   try{window.RPGSave&&window.RPGSave.save("auto",true);}catch(_){}
   return true;}
@@ -411,8 +412,8 @@ function injectCSS(){const css=document.createElement("style");css.textContent=`
 #net-lobby .jobs button{padding:5px 9px;border-radius:99px;font-size:13px}
 #net-lobby .jobs button.on{outline:2px solid #f0b33a;font-weight:700}
 #net-lobby .jobs button[disabled]{opacity:.45}`;document.head.appendChild(css);}
-function grid(el,onPick){const groups=[["학내","캠퍼스 사람들"],["외부","캠퍼스를 드나드는 사람들"],["히든","???"]];
-  for(const [g,gn] of groups){const list=CAT.filter(c=>c.grp===g).sort((a,b)=>(isOpen(b.id)?1:0)-(isOpen(a.id)?1:0));const h=document.createElement("h4");h.textContent=gn;el.appendChild(h);
+function grid(el,onPick,openOnly){const groups=[["학내","캠퍼스 사람들"],["외부","캠퍼스를 드나드는 사람들"],["히든","???"]];
+  for(const [g,gn] of groups){const list=CAT.filter(c=>c.grp===g&&(!openOnly||isOpen(c.id))).sort((a,b)=>(isOpen(b.id)?1:0)-(isOpen(a.id)?1:0));if(!list.length)continue;const h=document.createElement("h4");h.textContent=gn;el.appendChild(h);
     for(const c of list){const ro=A.ROLES[c.id];if(!ro)continue;const open=isOpen(c.id);const b=document.createElement("button");b.type="button";
       const lv=lvOf(c.id);
       if(open){b.dataset.role=c.id;b.innerHTML=`<span class="hd">${c.hi} ${E(c.hand)}</span><b>${ro.icon} ${E(ro.name)}</b>${lv?` <small>Lv ${lv}${lv>=3?" ◉":""}${window.RPGGoals?", "+window.RPGGoals.rank(c.id):""}</small>`:""}<br><small>${E(c.from)}에서 시작</small>`;b.onclick=()=>onPick(c.id);}
@@ -422,19 +423,20 @@ function gate(){
   // The initial role picker can open before the first role's start hook has run.
   G=window.__g;if(!G)return;
   if(R.started)return wallet();
-  G.cardOpen("관악 정문 앞","2026년 3월 2일 개강, 풍수 할아버지",
-   `<p>'샤' 모양 정문 아래, 지팡이를 짚은 할아버지가 길을 막고 묻는다.</p><p class="jq">"자네는 뭐 하러 관악에 왔나?"</p>
-    <p class="note">손에 든 물건을 내미세요. 그 물건이 신분이 됩니다. 신분마다 시작하는 곳, 할 수 있는 일, 약점이 다르고, 나중에 정문에서 다른 신분증으로 갈아 끼울 수 있어요.</p>
-    <div class="roles jgate" id="roleGrid"></div><p class="note">닫거나 E를 누르면 합격통지서를 내밀고 새내기로 시작합니다. 잠긴 신분은 캠퍼스에서 지내다 보면 열려요.</p>`);
-  grid($("roleGrid"),issue);
+  // 처음 시작은 한 번 누르면 바로 들어간다(2026-12-20 정리): 열린 신분만 보이고, 확인 카드, 수강신청 카드, 소개 카드 없이 시작. 잠긴 신분과 자세한 설명은 나중에 지갑에서
+  G.cardOpen("관악 정문 앞",L("누구로 시작할까요?","Who are you?"),
+   `<p class="jq">${L("\"자네는 뭐 하러 관악에 왔나?\"","\"What brings you to Gwanak?\"")}</p>
+    <div class="roles jgate" id="roleGrid"></div><p class="note">${L("신분은 나중에 정문에서 바꿀 수 있고, 다른 신분은 지내다 보면 열려요.","You can switch at the main gate later, and more roles unlock as you play.")}</p>`);
+  grid($("roleGrid"),quick,true);
   // rpg-jobs.js(라이더, 지킴이, 오리)는 조금 늦게 붙는다. 아직이면 잠깐 뒤 다시 그린다
   if(!A.ROLES.rider){clearTimeout(gateT);gateT=setTimeout(()=>{if(!R.started&&!$("card").hidden&&$("roleGrid")&&/정문/.test($("cwho").textContent))gate();},200);}
-  G.act("합격통지서를 내민다 (새내기로 바로 시작)",()=>{G.closeCard();A.startRole("student");},true);
-  G.act("게임 소개",()=>{G.welcome();G.act("정문으로 돌아가기",gate);});
+  G.act(L("새내기로 바로 시작","Start as a freshman"),()=>begin("student",{fast:true}),true);
   // 저장된 진행이 있으면 맨 앞에 이어하기를 둔다. (정문 카드가 rpg-deep이 붙여 둔 이어하기, 저장 슬롯 버튼을 지우고 새로 그리기 때문 — BUG-013)
   try{const SV=window.RPGSave,L=SV?SV.list().filter(x=>!x.empty):[];if(L.length){const best=L.sort((a,b)=>String(b.savedAt).localeCompare(String(a.savedAt)))[0];
     const b=G.act(`▶ 이어하기: ${best.roleName||best.role} Lv ${best.level}`,()=>SV.load(best.slot),true);$("cacts").insertBefore(b,$("cacts").firstChild);
     G.act("💾 저장 슬롯",()=>SV.saveCard(()=>gate()));}}catch(_){}}
+/* 처음 시작: 고르면 바로 들어간다. 교수만 학과를 한 번 고른다 */
+function quick(id){if(!isOpen(id))return false;if(id==="prof")return profPick();return begin(id,{fast:true});}
 function issue(id){const c=catOf(id),ro=A.ROLES[id],had=J.wallet[id];if(!c||!ro||!isOpen(id)){if(c&&c.lock)G.toast(`🔒 ${c.lock}`);return false;}
   if(id==="prof"&&!had&&!(R.started&&R.role==="prof"))return profPick();
   const subs=c.subs&&!had?`<p style="margin-top:8px"><b>소속 고르기</b></p><div class="jsub" id="jsub"></div>`:c.subs?`<p class="note">소속: ${E(subName(id))}</p>`:"";
@@ -447,7 +449,7 @@ function issue(id){const c=catOf(id),ro=A.ROLES[id],had=J.wallet[id];if(!c||!ro|
 function profPick(){const cols=[...new Set(G.COURSES.filter(c=>G.isUG(c)&&c.cap>=10).map(c=>c.college))];const cnt=new Map();for(const c of G.COURSES)if(G.isUG(c)&&c.cap>=10)cnt.set(c.dept,(cnt.get(c.dept)||0)+1);
   G.cardOpen("📄 임용장","어느 학과 교수인가요?",`<p class="jq">"허, 교수님이셨구먼. 어느 학과 소속이신가?"</p><p>고른 단과대에서 이번 학기 강좌가 많은 학과 하나를 맡아요. 강의 과목, 요일, 시간, 강의실은 실제 수강편람 그대로예요.</p><div class="majors" id="colGrid"></div>`);
   for(const col of cols){const deps=[...cnt.keys()].filter(d=>G.COURSES.some(c=>c.dept===d&&c.college===col)&&cnt.get(d)>=4);if(!deps.length)continue;
-    const b=document.createElement("button");b.type="button";b.innerHTML=`<b>${E(col)}</b><br><small>${deps.length}개 학과</small>`;b.onclick=()=>go("prof",{dept:pk(deps)});$("colGrid").appendChild(b);}
+    const b=document.createElement("button");b.type="button";b.innerHTML=`<b>${E(col)}</b><br><small>${deps.length}개 학과</small>`;b.onclick=()=>go("prof",{dept:pk(deps),fast:!R.started});$("colGrid").appendChild(b);}
   G.act("뒤로",()=>R.started?wallet():gate());}
 function go(id,opt){if(!isOpen(id))return false;if(R.started&&R.role!==id&&!near(PT.gate(),90)){G.skipMinutes(30);G.toast("정문까지 다녀왔다 (30분)");}begin(id,opt);}
 /* 값이 배열이면 볼 때마다 하나를 고른다(새내기 첫인사는 여러 벌) */

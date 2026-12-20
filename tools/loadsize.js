@@ -20,7 +20,7 @@ const args = process.argv.slice(2), flag = n => args.includes("--" + n), opt = n
 const BOOT_DATA = ["photos/photos.json", "models/manifest.json",
   "terrain/gwanak-mountain-v3.bin.gz", "terrain/campus-landcover.png", "terrain/campus-sentinel.jpg"];
 // 첫 화면 뒤 쉬는 틈에 받는 것(+ index.html의 idle-mods.js data-idle 모듈)
-const IDLE = ["legends/index.json", "legends/*.json", "brag-read.json", "academia.json", "jobquests.json", "special-npcs.json", "campus-life.json"];
+const IDLE = ["legends/index.json", "legends/*.json", "academia.json", "jobquests.json", "special-npcs.json", "campus-life.json"];
 // 쓸 때만 받는 것
 const LAZY = ["room-library.js","room-kwanjeong.js","kwanjeong-vista.js","room-admin.js","room-museum.js","room-moa.js","room-dure.js","room-gym.js","room-jahayeon.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-agorium.js","room-broadcast.js","room-tank.js","room-pharmacy.js","room-physics.js","room-pottery.js","room-bloom.js","room-commons.js","room-culture.js","room-law.js","room-haedong.js","room-music.js","room-kyujanggak.js","room-studygarden.js","room-cafeteria.js","room-lecture.js","room-atrium.js","tex/facades/facades.json", "lectures.json", "lecture-links.json", "suggest-hall.json", "field-map.json", "field-lore.json", "boss-fx.js", "boss-skills.js", "gltf-loader.js", "details.js", "fun.js", "student-hall.js", "fleet-police-model.js", "fleet-intercept.js", "net-rides.js", "shared-parking.json"];
 

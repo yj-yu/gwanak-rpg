@@ -187,7 +187,7 @@ for (const f of fs.readdirSync(ROOT).sort()) {
 }
 const dataPairs = {};
 const tr0 = makeTranslator({});
-const dataFiles = [...fs.readdirSync(path.join(ROOT, "legends")).filter(f => f.endsWith(".json") && f !== "index.json").map(f => "legends/" + f), "campus-life.json", "field-lore.json", "brag-read.json", "academia.json", "jobquests.json", "special-npcs.json"];
+const dataFiles = [...fs.readdirSync(path.join(ROOT, "legends")).filter(f => f.endsWith(".json") && f !== "index.json").map(f => "legends/" + f), "campus-life.json", "field-lore.json", "academia.json", "jobquests.json", "special-npcs.json"];
 for (const f of dataFiles) {
   const j = JSON.parse(fs.readFileSync(path.join(ROOT, f), "utf8"));
   Object.assign(dataPairs, tr0.I18N.pairsOf(j));
