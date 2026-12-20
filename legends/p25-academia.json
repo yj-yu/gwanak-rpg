@@ -39,7 +39,7 @@
       {"label": "화면의 슬라이드를 읽어 본다", "txt": "'예상 질문 목록: 방법론, 선행연구, 한계, 그리고 고양이한테 설명하기.' 맨 아래에 '너는 할 수 있다'.", "fx": {"skill": {"study": 6}}},
       {"label": "책상 위 데자와를 챙긴다", "txt": "차갑다. 방금 뽑은 것 같다. 쪽지가 붙어 있다. '내일 꼭 마셔.'", "fx": {"item": "dejawa"}}]}],
    "reward": {"xp": 80, "badge": ["lg_defense_eve", "디펜스 전날 밤"]},
-   "en": {"name": "The Night Before the Defense", "teaser": "Late at night in finals week, as you turn off the lab lights, they say you can hear someone rehearsing in the empty seminar room.",
+   "en": {"name": "The Night Before the Defense", "src": "Fiction, inspired by the mood in a lab at the end of the semester.", "teaser": "Late at night in finals week, as you turn off the lab lights, they say you can hear someone rehearsing in the empty seminar room.",
     "lore": "(A made-up story) Nobody was in the seminar room. Only one slide on the projector, 'Expected questions', and a can of Dejawa. Nobody knows who left them. Just a rumor that it happens every year around this time.",
     "steps": [
      {"title": "The seminar room that never goes dark", "txt": "The seminar room at the end of the hall is lit. \"So the contribution is...\" a low voice practices. You open the door. Nobody.",

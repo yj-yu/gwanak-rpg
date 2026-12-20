@@ -11,6 +11,7 @@
    "teaser": "미대 앞 뜰의 졸업작품들은 아무도 안 볼 때만 움직인대. 등 돌리고 열까지 세 봐.",
    "lore": "(지어낸 괴담) 졸업작품이 밤에 움직인다는 이야기는 졸업전 시즌이면 미대 근처에서 꼭 도는 농담이다. 진상은? 늦게 남은 학생들이 작품 각도를 고치고, 조명을 다시 맞추고, 오리 머리를 관람 동선 쪽으로 돌려놓았을 뿐… 이라고 하기엔 아무도 자기가 돌려놓았다고 하지 않는다. 4집의 51동 석고상과는 아는 사이라는 소문도 있다.",
    "src": "지어낸 괴담. 미대 앞 야외 작품 다섯 점과 캡션, 작가노트는 모두 게임이 지어낸 것. 졸업전 시기는 같은 팩 '12월, 미대 전관이 전시장이 된다' 참고.",
+   "en": {"src": "Fiction. The five outdoor works, captions and artist statements are invented. See the December graduation show story in this collection for the exhibition dates."},
    "steps": [
     {
      "at": {
@@ -97,6 +98,7 @@
    "teaser": "겨울이 오면 미대 건물 복도, 계단, 작업실이 전부 전시장으로 바뀐다는데?",
    "lore": "(실화) 서울대 미술대학 졸업전은 보통 늦가을부터 초겨울 사이에 열린다. 예를 들어 2011학년도 졸업전은 2011년 12월 2일부터 11일까지 서울대 미술관과 미술대학 전관에서 열렸고 누구나 볼 수 있었다. 게임 속 야외 졸업작품 다섯 점은 이 시즌을 기념해 지어낸 것이다. 실제 날짜, 장소는 해마다 다르니 그해 공지를 볼 것.",
    "src": "대학저널(dhnews.co.kr) 「서울대 미술대학, '2011학년도 졸업展'」: 2011.12.2~12.11, 서울대 미술관 및 미술대학 전관",
+   "en": {"src": "University Journal (dhnews.co.kr) covered the SNU College of Fine Arts graduation show held December 2–11, 2011, at the SNU Museum of Art and throughout the college."},
    "steps": [
     {
      "at": {
@@ -145,6 +147,7 @@
    "teaser": "밤 10시부터 301동 창문이 하나씩 꺼지는데, 딱 하나는 새벽 4시까지 안 꺼진대.",
    "lore": "(지어낸 괴담) 마지막 창문의 주인은 아무도 모른다. 야식 배달도, 택배도 그 창으로는 간 적이 없다(는 설정이다). 다만 새벽 4시에 그 창이 꺼지면 곧 동쪽 하늘이 밝아 온다. 그래서 공대생들은 그 창을 '새벽 4시의 등대'라고 부른다(는 것도 지어낸 이야기). 실제 연구실 창문에는 손전등을 비추지 말자.",
    "src": "지어낸 괴담. 301동(제1공학관) 15층 높이는 캠퍼스 지도 데이터(map.snu.ac.kr) 기준.",
+   "en": {"src": "Fiction. The SNU campus map lists 15 floors for Bldg 301, Engineering Building 1."},
    "steps": [
     {
      "at": {
@@ -213,6 +216,7 @@
    "teaser": "버들골 반딧불이는 달력을 안 본대. 11월에도 몇 마리가 깜빡인다나.",
    "lore": "(지어낸 괴담) 반딧불이는 깨끗한 곳에만 사는 귀한 곤충이고, 서울에서는 복원지에서나 볼 수 있다. 버들골에 산다는 기록은 찾지 못했다. 그러니 이 철 모르는 반딧불이는 게임 속 이야기다. 실제로 반딧불이를 만나면 잡지 말고, 불빛을 비추지 말고, 보기만 하자.",
    "src": "지어낸 괴담. '반딧불이는 오염되지 않은 청정지역에서만 볼 수 있는 희귀 곤충'은 서울시 환경 누리집 여의도 샛강 반딧불이 안내(2015).",
+   "en": {"src": "Fiction. The detail about fireflies and clean habitats comes from the Seoul city government’s 2015 guide to fireflies at Yeouido’s Saetgang."},
    "steps": [
     {
      "at": {
@@ -282,6 +286,7 @@
    "teaser": "추운 새벽, 자하연 위에만 하얀 김이 무릎 높이로 깔린대. 1집의 보랏빛 안개와는 다른 녀석이라고.",
    "lore": "찬 공기가 상대적으로 따뜻한 물 위를 지나면 물에서 올라온 수증기가 곧바로 식어 김처럼 보인다. 이것을 김안개(증기 안개)라고 한다. 늦가을, 겨울 새벽 연못이나 강에서 흔하다. 게임에서는 자정이 넘으면 짙어지고 여름엔 옅게 그렸다. 1집의 '보랏빛 안개'는 소문, 이건 그냥 물리다.",
    "src": "김안개(증기 안개)의 원리는 일반 기상 상식. 자하연 이름 뜻 '자줏빛 노을이 비치는 연못'은 서울대 가이드북 2019.",
+   "en": {"src": "Steam fog is a natural weather phenomenon. The 2019 SNU Guidebook explains Jahayeon as a pond that reflects the purple sunset."},
    "steps": [
     {
      "at": {
@@ -335,6 +340,7 @@
    "teaser": "낮엔 몰랐는데, 밤에 공대 숲길을 걸으면 어디선가 물소리가 들린대.",
    "lore": "공대폭포는 실제로 있다(1집 '공대 폭포는 진짜 있다'). 밤에 소리가 더 크게 들리는 건 폭포가 힘을 내서가 아니라 셔틀과 차 소리가 줄어서다. 게임에서는 밤에 폭포 가까이 가면 물소리가 들리게 했다(효과음 볼륨, 음소거를 따른다).",
    "src": "공대폭포 위치는 OSM natural=water name=공대폭포. 밤 소리는 게임 연출.",
+   "en": {"src": "OpenStreetMap marks the site of Engineering Falls. The sounds at night were created for the game."},
    "steps": [
     {
      "at": {
@@ -386,6 +392,7 @@
    "id": "art_tape",
    "t": "줄자를 든 조교",
    "b": "미대 앞 뜰에서 조교가 줄자로 작품 사이 거리를 재고 있다. \"분명 어제는 1m 50이었는데 오늘은 1m 62예요.\"",
+   "en": {"b": "A teaching assistant measures the gap between two sculptures outside Fine Arts. “I swear they were 1.50 m apart yesterday. Now it’s 1.62.”"},
    "at": {
     "c": [
      158,
@@ -420,6 +427,7 @@
     },
     {
      "label": "못 본 척 지나간다",
+     "en": {"label": "Pretend you didn’t see anything"},
      "out": [
       {
        "txt": "등 뒤에서 \"아… 또 늘었네\" 하는 소리가 들린다.",
@@ -435,6 +443,7 @@
    "id": "crit_eve",
    "t": "크리틱 전날 밤",
    "b": "작업실 창가에서 4학년 둘이 작품 제목을 두고 투표 중이다. 지금까지 '무제'가 압도적 1위.",
+   "en": {"b": "Two seniors by the studio window are voting on a title for their piece. So far, “Untitled” is winning by a landslide."},
    "at": {
     "c": [
      158,
@@ -477,6 +486,7 @@
    "id": "window_bet",
    "t": "창문 세기 내기",
    "b": "공대 앞 벤치에서 두 사람이 내기 중이다. \"301동 불, 새벽 2시에 몇 개 남을까?\"",
+   "en": {"b": "Two people on a bench outside Engineering are taking bets. “How many windows in Bldg 301 will still be lit at 2 a.m.?”"},
    "at": {
     "c": [
      98,
@@ -526,6 +536,7 @@
    "id": "dawn_steam",
    "t": "학관 지붕의 첫 김",
    "b": "새벽 3시가 넘자 학관(63동) 지붕에서 하얀 김이 오르기 시작한다. 누군가 벌써 아침밥을 준비하나 보다.",
+   "en": {"b": "It’s just past 3 a.m. White steam curls up from the roof of the Student Center (Bldg 63). Someone’s already making breakfast."},
    "at": {
     "c": [
      -40,
@@ -568,6 +579,7 @@
    "id": "firefly_jar",
    "t": "빈 병을 든 사람",
    "b": "누가 빈 잼 병을 들고 버들골로 간다. \"반딧불이 담아다 방에 두려고요.\"",
+   "en": {"b": "Someone is heading to Beodeulgol with an empty jam jar. “I’m going to catch some fireflies for my room.”"},
    "at": {
     "c": [
      445,

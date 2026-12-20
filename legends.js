@@ -202,10 +202,10 @@ document.addEventListener("error",e=>{const img=e.target;if(img?.tagName==="IMG"
 function runStep(l,sp,back){if(pending.has(l.id))return;pending.set(l.id,performance.now());
   const fin=extra=>{pending.delete(l.id);S.step[l.id]++;skipIf(l);S.sday[l.id]=G.dayIdx();let html=extra||"";const last=S.step[l.id]>=l.steps.length;
     if(last){S.done[l.id]={t:Date.now(),day:G.dayIdx()};delete S.step[l.id];const got=fx(l.reward,"전설");
-      html+=`<p><b>${E(l.emoji||"🌙")} 전설 「${E(l.name)}」 풀림!</b></p>${l.lore?`<div class="lg-lore">${E(l.lore)}</div>`:""}${l.src?`<p class="lg-src">근거: ${E(l.src)}</p>`:""}`+fxLine(got)+memory(l);
+      html+=`<p><b>${E(l.emoji||"🌙")} 전설 「${E(l.name)}」 풀림!</b></p>${l.lore?`<div class="lg-lore">${E(l.lore)}</div>`:""}${l.src?`<p class="lg-src"><span>근거: </span>${E(l.src)}</p>`:""}`+fxLine(got)+memory(l);
       G.post("관악당봇",`누군가 전설 '${l.name}'의 비밀을 풀었다고 합니다`);
       const n=Object.keys(S.done).length;if(n===1)G.badge("legend1","전설 입문");if(n===5)G.badge("legend5","도시전설 수집가");if(n===12)G.badge("legend12","관악의 이야기꾼");if(n===25)G.badge("legend25","관악 전설 사전");if(n===40)G.badge("legend40","관악 구전 문학 연구회");}
-    else{fx({xp:15},"전설");html+=`<p class="note">다음: ${E(l.steps[S.step[l.id]].title)}</p>`;}
+    else{fx({xp:15},"전설");html+=`<p class="note"><span>다음: </span>${E(l.steps[S.step[l.id]].title)}</p>`;}
     save();syncQuest();rankCheck();return html;};
   show(q=>{const head=`${l.emoji||"🌙"} ${l.name}`,sub=`${l.cat||"전설"}, ${Number(S.step[l.id])+1}/${l.steps.length}`;
     if(sp.fx)fx(sp.fx);
@@ -371,7 +371,17 @@ function open(){if(!G)return;kick();css();let el=$("lg-pp");if(!el){el=document.
 function close(){const el=$("lg-pp");if(el)el.hidden=true;ppOpen=false;snd("close");}
 const packName=id=>{const p=packs.find(x=>x.id===id);return p?(p.name||p.id):id;};
 const seenAp=a=>Object.keys(S.seen).some(k=>k===a.id||k.indexOf(a.id+"@")===0);
-const hit=(...xs)=>!fq||xs.some(x=>String(x||"").toLowerCase().indexOf(fq)>=0);
+// Search the same fields shown by each tab. Hidden names never enter the query.
+function hit(...xs){
+  if(!fq)return true;
+  const lang=window.I18N;
+  return xs.some(x=>{
+    if(!x)return false;
+    const raw=String(x);
+    if(raw.toLowerCase().includes(fq))return true;
+    return lang?.lang==="en"&&lang.t(raw).toLowerCase().includes(fq);
+  });
+}
 const okPack=it=>fpack==="all"||it._pack===fpack;
 const shortPack=id=>{const n=packName(id);const m=/(\d+)집/.exec(n);return m?m[1]+"집":id;};
 function packStat(id){const ls=L.legends.filter(l=>l._pack===id),as=L.apparitions.filter(a=>a._pack===id),gs=L.eggs.filter(g=>g._pack===id);
@@ -388,11 +398,11 @@ function bodyHTML(){let body="";const pk=it=>`<small class="pk">${E(packName(it.
       const detail=done?E(l.lore||l.teaser):step?`진행 중 ${Number(S.step[l.id])+1}/${l.steps.length}: ${E(step.title)}${step.when?` (${E(whenText(step.when))})`:""}`
         :act?E(stepUnavailable)
         :"소문: "+E(l.teaser||"")+(l.when&&whenText(l.when)?` <i>(${E(whenText(l.when))})</i>`:"");
-      return `<div class="it ${done?"done":""}"><b>${E(l.emoji||"🌙")} ${done||act?E(l.name):"??? "+E(l.cat||"전설")}</b><small>${detail}</small>${step?`<button type="button" data-nav="${E(l.id)}" style="margin-top:5px;font-size:11.5px;padding:3px 8px;border-radius:999px;border:1px solid #b9a4ff88;background:#b9a4ff22;color:inherit;cursor:pointer">🧭 ${E(trL("길 안내","Guide me"))}</button>`:""}${done&&l.src?`<small style="margin-top:4px;opacity:.75">근거: ${E(l.src)}</small>`:""}${pk(l)}</div>`;}).join("")||"<p class='note'>찾는 전설이 없어요.</p>"}</div>`;}
+      return `<div class="it ${done?"done":""}"><b>${E(l.emoji||"🌙")} ${done||act?E(l.name):"??? "+E(l.cat||"전설")}</b><small>${detail}</small>${step?`<button type="button" data-nav="${E(l.id)}" style="margin-top:5px;font-size:11.5px;padding:3px 8px;border-radius:999px;border:1px solid #b9a4ff88;background:#b9a4ff22;color:inherit;cursor:pointer">🧭 ${E(trL("길 안내","Guide me"))}</button>`:""}${done&&l.src?`<small style="margin-top:4px;opacity:.75"><span>근거: </span>${E(l.src)}</small>`:""}${pk(l)}</div>`;}).join("")||"<p class='note'>찾는 전설이 없어요.</p>"}</div>`;}
   else if(tab==="night"){const list=L.apparitions.filter(a=>okPack(a)&&hit(seenAp(a)?a.title||a.label:"",seenAp(a)?a.txt:"",a.hint,packName(a._pack)));
     body=`<div class="grid">${list.map(a=>{const seen=seenAp(a);return `<div class="it ${seen?"done":""}"><b>${seen?E(a.title||a.label):"??? 목격담"}</b><small>${seen?E(a.txt):E(a.hint||"어딘가에서 "+whenText(a.when)+" 무언가가 보인다는데...")}</small>${pk(a)}</div>`;}).join("")||"<p class='note'>찾는 목격담이 없어요.</p>"}</div>`;}
   else if(tab==="egg"){const list=L.eggs.filter(g=>okPack(g)&&hit(S.eggs[g.id]?g.name:"",S.eggs[g.id]?g.txt:"",g.hint,packName(g._pack)));
-    body=`<div class="grid">${list.map(g=>{const f=S.eggs[g.id];return `<div class="it ${f?"done":""}"><b>${f?"🥚 "+E(g.name):"🥚 ???"}</b><small>${f?E(g.txt):"힌트: "+E(g.hint||"???")}</small>${pk(g)}</div>`;}).join("")||"<p class='note'>찾는 이스터에그가 없어요.</p>"}</div>`;}
+    body=`<div class="grid">${list.map(g=>{const f=S.eggs[g.id];return `<div class="it ${f?"done":""}"><b>${f?"🥚 "+E(g.name):"🥚 ???"}</b><small>${f?E(g.txt):"<span>힌트: </span>"+E(g.hint||"???")}</small>${pk(g)}</div>`;}).join("")||"<p class='note'>찾는 이스터에그가 없어요.</p>"}</div>`;}
   else if(tab==="mem"){const list=Object.values(S.mem||{}).filter(m=>hit(m.t,m.txt,m.end));
     body=list.length?`<div class="grid">${list.map(m=>`<div class="lg-mem">${artHTML(m.img)}<b>${E(m.emoji)} ${E(m.t)}</b><p>${E(m.txt)}</p>${m.end?`<p><i>${E(m.end)}</i></p>`:""}<small>${E(m.gt)}</small></div>`).join("")}</div>`:"<p class='note'>아직 회상 카드가 없어요. 신분마다 있는 '한 학기 이야기'나 마음에 남는 이야기를 끝까지 따라가 보세요.</p>";}
   else if(tab==="packs"){body=packs.filter(p=>hit(p.name,p.about,p.id)).map(p=>{const s=packStat(p.id),tot=s.nl+s.na+s.ne,got=s.dl+s.da+s.de;

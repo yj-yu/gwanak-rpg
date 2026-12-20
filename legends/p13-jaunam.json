@@ -12,6 +12,7 @@
    "teaser": "신공학관 뒤 골짜기에 600년 넘은 절이 있대. 이름이 '자줏빛 구름'이었다던데.",
    "lore": "자운암은 서울대 신공학관 뒤 골짜기 중턱에 있는 전통사찰이다. 1396년에 무학대사가 세웠다고 전해진다. 처음 이름은 자줏빛 구름이라는 뜻의 자운암(紫雲庵)이었고, 1734년에 고쳐 지으면서 자비로운 구름이라는 뜻의 자운암(慈雲庵)으로 한자를 바꿨다고 한다. 절이 있는 골짜기는 예부터 자하동천이라 불렸다. 자하연의 '자하'와 같은 글자다. 공대생에게는 '수업 듣다 고개 들면 보이는 절'로 더 익숙하다.",
    "src": "관악구청 전통사찰 소개와 한국관광공사 관광정보(자운암)를 주제만 참고해 새로 씀. 창건 연대는 전해지는 내용.",
+   "en": {"src": "Based on Gwanak District and Korea Tourism Organization guides to Jaunam Hermitage. The founding date comes from tradition."},
    "steps": [
     {
      "at": {"dong": "301", "r": 70, "label": "신공학관 뒤편"},
@@ -46,6 +47,7 @@
    "teaser": "자운암에는 옛 임금이 어머니를 위해 모신 위패가 전해 온대.",
    "lore": "자운암에는 조선의 임금 성종이 어머니의 안녕을 빌며 모신 위패가 지금까지 전해 온다고 한다. 임금도 결국 누군가의 자식이었다. 시험기간에 여기까지 올라온 학생들이 내려가는 길에 집에 전화를 거는 일이 많다는 건 이 게임이 지어낸 이야기다.",
    "src": "관악구청 전통사찰 소개와 한국관광공사 관광정보(자운암의 성종 위패)를 주제만 참고해 새로 씀. 전화 이야기는 지어낸 것.",
+   "en": {"src": "Inspired by accounts of Jaunam and King Seongjong’s memorial tablet from Gwanak District and the Korea Tourism Organization. The phone call is fictional."},
    "steps": [
     {
      "at": {"hike": "jaun"},

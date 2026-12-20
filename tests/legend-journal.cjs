@@ -47,3 +47,21 @@ assert.equal(book.fire('invalid'),false);
 assert.equal(store.get(key),before);
 for(const k of ['step','flags','mem','done']) assert.deepEqual(JSON.parse(JSON.stringify(book.S[k])),progress[k]);
 console.log('PASS journal rendering, active quest hints and preserved records');
+
+// Search only what the player is allowed to read, in either the original or display language.
+const labels = {'solved name':'The Observatory','secret name':'Unrevealed Title','Description':'A clear night'};
+ctx.I18N = {lang:'en', t:s=>labels[s]||s};
+function find(q) {
+  book.filter({tab:'legend',q});
+  book.render();
+  return panel.innerHTML;
+}
+assert.match(find('THE OBSERVATORY'),/solved name/);
+assert.match(find('solved name'),/solved name/);
+assert.match(find('clear night'),/solved name/);
+assert.doesNotMatch(find('Unrevealed Title'),/class="it /);
+assert.doesNotMatch(find('secret name'),/class="it /);
+ctx.I18N.lang='ko';
+assert.match(find('solved name'),/solved name/);
+assert.equal(store.get(key),before);
+console.log('PASS original and localized searches without revealing locked entries');
