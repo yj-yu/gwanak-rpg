@@ -173,7 +173,8 @@ function startRole(role,opt){R.role=role;R.started=true;const P=G.P,ro=ROLES[rol
   else if(P.obj.children[0]&&P.obj.children[0].material)P.obj.children[0].material.color.set(ro.color);
   for(const ch of [...P.obj.children])if(ch.isSprite){P.obj.remove(ch);}
   const tag=G.makeLabel("나, "+ro.tag);tag.scale.multiplyScalar(0.4);tag.position.y=3.0;P.obj.add(tag);window.Labels&&Labels.register("me",tag);
-  R.s={};P.quests=P.quests.filter(q=>!q.rpg);
+  // 여행 수첩은 신분을 고르기 전에도 길 안내를 시작할 수 있다. 진행 중인 코스는 신분에 속하지 않는다.
+  R.s={};P.quests=P.quests.filter(q=>!q.rpg||(q.kind==="tour"&&!q.done));
   const at=b=>{const d=G.NODES[b.door]||[b.c[0],b.c[1]];const f=G.freeSpot(d[0],d[1],b.c[0],b.c[1]);P.x=f[0];P.z=f[1];};
   if(role==="student"){/* 기본 흐름 그대로 */}
   if(role==="grad"){R.s.mental=70;R.s.paper=20;
