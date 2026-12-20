@@ -23,12 +23,15 @@ function connect(world, kept) {
 }
 
 // Two applicants can both see the last place in the same channel before either submits.
-for (const channelAck of [undefined, 1]) {
+async function checkEnrollment(channelAck) {
   const world = makeWorld();
   for (let i = 0; i < 39; i++) connect(world, { id: "online-" + i, ch: 1, v: 4 });
   const guests = [connect(world), connect(world)];
   await Promise.all(guests.map(g => g.say({ t: "hello", v: 4, ch: 1 })));
-  world.chatLogs.set(2, [{ id: "other", m: "두 번째 채널" }]);
+  world.chatLogs.set(2, [
+    { id: "other", m: "이전 채팅", at: Date.now() - 3 * 3600e3 },
+    { id: "other", m: "두 번째 채널", at: Date.now() },
+  ]);
   assert.ok(guests.every(g => g.inbox.find(m => m.t === "welcome").ch === 1));
   await Promise.all(guests.map((g, i) => g.say({ t: "create", name: "입학" + i, pin: "7391", channelAck })));
   assert.deepEqual(world.channels().map(({ ch, n }) => [ch, n]), [[1, 40], [2, 1]]);
@@ -38,7 +41,7 @@ for (const channelAck of [undefined, 1]) {
     assert.equal(result.you.ch, result.ch);
     assert.equal(world.members.get(result.ch).has(g), true);
     if (result.ch === 2) {
-      assert.equal(result.chat[0].m, "두 번째 채널");
+      assert.deepEqual(result.chat.map(row => row.m), ["두 번째 채널"]);
       assert.deepEqual(result.chans, world.channels());
       assert.deepEqual(welcomes.map(m => m.ch), channelAck ? [1] : [1, 2]);
       if (!channelAck) assert.ok(g.inbox.indexOf(welcomes[1]) < g.inbox.indexOf(result));
@@ -53,6 +56,7 @@ const originalNow = Date.now;
 try {
   let time = Date.UTC(2026, 10, 30, 3, 19, 59);
   Date.now = () => time;
+  for (const ack of [undefined, 1]) await checkEnrollment(ack);
   const timers = [];
   const world = makeWorld({ defer: fn => timers.push(fn) });
   const a = connect(world, { id: "a", ch: 1, v: 4 });
