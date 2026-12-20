@@ -115,10 +115,22 @@ body.touch #hint::before{content:"";display:inline-block;width:10px;height:10px;
 .ui-fold button{min-width:28px;min-height:26px;padding:0 6px;font-size:13px;line-height:1;display:inline-grid;place-items:center;background:#ffffff10;border-color:#ffffff22}
 .ui-fold svg,#ui-eye svg{width:15px;height:15px}
 #hud>.ui-fold+div,#hud>.row:has(#clock){padding-right:66px}
-body:not(.ui-menu) #hud.ui-folded>:not(.ui-fold):not(.row:has(#clock)):not(:has(#stb)):not(.stats):not(#ui-next):not(#rpgHud):not(.btns):not(.ui-quick):not(.ui-speed){display:none!important}
+body:not(.ui-menu) #hud.ui-folded>:not(.ui-fold):not(:where(#hx-line)):not(.row:has(#clock)):not(:has(#stb)):not(.stats):not(#ui-next):not(#rpgHud):not(.btns):not(.ui-quick):not(.ui-speed){display:none!important}
 body:not(.ui-menu) #hud.ui-folded #rpgHud>:nth-child(n+3){display:none}
-@media (max-width:760px){
-  body:not(.ui-menu) #hud.ui-folded>:is(.stats,#ui-next,#rpgHud){display:none!important}
+@media (max-width:760px),(max-height:500px) and (pointer:coarse){
+  /* 상태 줄을 한 번 펼치면 역할과 레벨은 보인다. 자세한 수치는 기존 접기 버튼으로 전환한다. */
+  body:not(.ui-menu) #hud.ui-folded>:is(.stats,#ui-next),
+  body:not(.ui-menu) #hud.ui-folded:not(.hx-open)>#rpgHud{display:none!important}
+  #hud.hx-open #rpgHud .rl{flex-wrap:wrap}
+  #hud.hx-open #rpgRole{flex-basis:100%;white-space:normal;overflow-wrap:anywhere}
+  /* 상세 버튼 아래로 상태 줄의 숫자나 터치 영역이 들어가지 않도록 한다. */
+  #hud #hx-line{flex-wrap:wrap;row-gap:2px}
+  html body #hud.hx-open button#hx-line{width:calc(100% - 90px);padding-right:0;column-gap:4px}
+  #hud #hx-line .v{overflow-wrap:anywhere}
+  body.phone.ph-land #hx-now:not(.pn-moved){
+    left:calc(60vw / var(--zt,1));top:calc(max(8px,var(--ph-st,8px)) / var(--zt,1));bottom:auto;
+    transform:translateX(-50%);max-width:calc(35vw / var(--zt,1));
+  }
 }
 #side>section>h2[role=button]{cursor:pointer;user-select:none}
 #side>section>h2[role=button]::before{content:"▾";display:inline-block;width:14px;font-size:11px;color:var(--muted);transition:transform .15s}
