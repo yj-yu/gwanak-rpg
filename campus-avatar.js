@@ -19,7 +19,7 @@ function loadGltf(){
  return new Promise((ok,fail)=>{const s=document.createElement("script");s.src=new URL("gltf-loader.js",SRC).href;s.onload=ok;s.onerror=()=>fail(Error("gltf-loader"));document.head.appendChild(s);});
 }
 function start(G,preview){
- loadGltf().then(()=>import(new URL("./koop/campus.js?v=2",SRC).href)).then(m=>m.createCampusAvatars(G,{THREE:T,low,preview})).then(c=>{
+ loadGltf().then(()=>import(new URL("./koop/campus.js?v=3",SRC).href)).then(m=>m.createCampusAvatars(G,{THREE:T,low,preview})).then(c=>{
   core=c;return c.mgr.ensureReady();
  }).then(ok=>{
   status=ok?"ready":"failed";if(core&&!preview)window.KoopCampusNPC={beginFrame:core.beginFrame,walk:core.walk};

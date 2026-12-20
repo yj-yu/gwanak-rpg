@@ -61,7 +61,7 @@ export async function createCampusAvatars(G, { THREE = window.THREE, low = () =>
   if (!document.getElementById('koop-avatar-css')) {
     const l = document.createElement('link'); l.id = 'koop-avatar-css'; l.rel = 'stylesheet'; l.href = here('./avatar/avatar.css'); document.head.appendChild(l);
   }
-  const AV = await import('./avatar/avatar.js?v=2');
+  const AV = await import('./avatar/avatar.js?v=3');
   await AV.loadAvatarMeta(); AV.setAvatarUi(cfg.avatarUi);
   const P = G.P || { x: 0, z: 0, yaw: 0 };
   const host = new T.Group(); host.name = 'koop-player';

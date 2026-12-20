@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
-async function exercise(browser, touch) {
+async function exercise(browser, touch, interrupted = false) {
   const viewport = touch ? {width:390, height:844} : {width:960, height:720};
   const page = await browser.newPage({viewport, isMobile:touch, hasTouch:touch});
   const errors = [];
@@ -103,6 +103,11 @@ async function exercise(browser, touch) {
     await open();
     assert.deepEqual(await slots(), [false,false,false,false]);
     assert(await page.evaluate(() => window.cleared));
+    if (interrupted) {
+      await checkBrokenOutfit(page, frame, click, slots, initial);
+      assert.deepEqual(errors, []);
+      return;
+    }
     if (touch) {
       const b = await page.locator('#avatar-wardrobe').boundingBox();
       assert(b.y > viewport.height * .38 && b.y+b.height <= viewport.height+1, 'leave space for the character');
@@ -210,6 +215,56 @@ async function exercise(browser, touch) {
     else await checkTransfer(page, frame, open, click, initial);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
+}
+
+async function checkBrokenOutfit(page, frame, click, slots, initial) {
+  // A new garment fails after the default actor and wardrobe are already usable.
+  const state = () => page.evaluate(() => ({
+    open:CampusAvatar.isOpen, alert:!!document.querySelector('.aw-save-error[role=alert]'),
+    saved:!!localStorage.getItem('gwanak.avatar.koop.v2'),
+    slot:!!JSON.parse(localStorage.getItem('koop.gwanak.looks.v2') || '[]')?.[0]?.top,
+    events:styled.length, top:CampusAvatar.profile.top,
+  }));
+  let broken = true, attempts = 0;
+  const url = /\/avatar-assets\/.*\.glb(?:\?.*)?$/;
+  const intercept = route => {
+    if (!broken) return route.fallback();
+    attempts++;
+    return route.fulfill({status:200,contentType:'model/gltf-binary',body:'invalid'});
+  };
+  await page.route(url,intercept);
+  await click('.aw-cover[aria-pressed="false"]');
+  await page.waitForFunction(() => __game.avatar.status!=='loading');
+  assert(attempts>0, 'a real garment should be requested');
+  const selected = await state();
+  await click('.aw-save');
+  await page.waitForFunction(() => __game.avatar.status!=='loading');
+  const slot = await state();
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => __game.avatar.status!=='loading');
+  const closed = await state();
+  console.log('broken wardrobe', JSON.stringify({attempts,selected,slot,closed}));
+  for (const point of [selected,slot,closed]) {
+    assert.equal(point.saved,false);
+    assert.equal(point.slot,false);
+    assert.equal(point.events,0);
+    assert.equal(point.top,initial[2]);
+    assert(point.open && point.alert, 'keep wardrobe open with an explanation');
+  }
+  assert.deepEqual(await slots(), [false,false,false,false]);
+  assert.deepEqual(await frame(true),initial);
+  broken = false;
+  await click('#aw-ok');
+  await page.waitForFunction(() => !CampusAvatar.isOpen);
+  const chosen = await frame(false);
+  assert.notDeepEqual(chosen,initial);
+  assert((await state()).saved);
+  assert.equal((await state()).events,1);
+  assert.deepEqual(await page.evaluate(() => {
+    const p=JSON.parse(localStorage.getItem('gwanak.avatar.koop.v2'));
+    return [p.body,p.ht,p.top,p.legs,p.colors.top];
+  }),chosen);
+  await page.unroute(url,intercept);
 }
 
 // Replay the real storage import in this disposable tab. No game server or account.
@@ -341,7 +396,8 @@ async function checkNpc(page) {
 (async () => {
   const browser = await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try {
+    await exercise(browser,false,true);
     for (const touch of [false,true]) await exercise(browser,touch);
-    console.log('PASS wardrobe reset, save transfer, asset retry, rig visibility, save/cancel, shortcuts, first person, shuttle, animal and nearby mobile NPC');
+    console.log('PASS wardrobe reset, interrupted outfit and retry, save transfer, asset retry, rig visibility, save/cancel, shortcuts, first person, shuttle, animal and nearby mobile NPC');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
