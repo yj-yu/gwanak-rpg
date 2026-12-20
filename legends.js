@@ -336,6 +336,13 @@ function css(){if($("lg-css"))return;const s=document.createElement("style");s.i
 #lg-pp .chips{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 8px}#lg-pp .chips button{font-size:12px;padding:3px 8px}
 #lg-pp .find{display:flex;gap:6px;align-items:center;margin:2px 0 4px}
 #lg-pp .find input{flex:1;min-width:0;box-sizing:border-box;padding:6px 10px;border-radius:999px;border:1px solid var(--line,#3a4b5c);background:#0f1a24;color:inherit;font:inherit;font-size:13px}
+#lg-pp .compact-filters{display:none}
+@media(max-width:680px),(max-height:500px){
+  #lg-pp .chips{display:none}
+  #lg-pp .compact-filters{display:flex;gap:6px;margin:6px 0}
+  #lg-pp .compact-filters select{flex:1 1 0;min-width:0;max-width:100%;min-height:40px;border:1px solid var(--line,#3a4b5c);background:#0f1a24;color:inherit;padding:5px 7px;border-radius:9px;text-overflow:ellipsis;font:inherit;font-size:16px}
+  #lg-pp .find input{font-size:16px}
+}
 #lg-pp .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
 #lg-pp .it{border:1px solid var(--line,#3a4b5c);border-radius:10px;padding:9px 10px;background:#0f1a24aa}
 #lg-pp .it.done{border-color:#b9a4ffaa;background:#231f3daa}
@@ -366,6 +373,13 @@ function open(){if(!G)return;kick();css();let el=$("lg-pp");if(!el){el=document.
       const c=e.target.closest("[data-cat]");if(c){fcat=c.dataset.cat;renderBody();return;}
       const k=e.target.closest("[data-pack]");if(k){fpack=k.dataset.pack;if(k.dataset.go){tab="legend";fcat="all";render();}else renderBody();return;}
       if(e.target.closest(".x"))close();});
+    el.addEventListener("change",e=>{
+      const key=e.target.dataset?.filter;
+      if(key==="cat")fcat=e.target.value;
+      else if(key==="pack")fpack=e.target.value;
+      else return;
+      renderBody();
+    });
     el.addEventListener("input",e=>{if(e.target&&e.target.id==="lg-q"){fq=e.target.value.trim().toLowerCase();renderBody();}});}
   el.hidden=false;ppOpen=true;render();snd("open");}
 function close(){const el=$("lg-pp");if(el)el.hidden=true;ppOpen=false;snd("close");}
@@ -386,10 +400,17 @@ const okPack=it=>fpack==="all"||it._pack===fpack;
 const shortPack=id=>{const n=packName(id);const m=/(\d+)집/.exec(n);return m?m[1]+"집":id;};
 function packStat(id){const ls=L.legends.filter(l=>l._pack===id),as=L.apparitions.filter(a=>a._pack===id),gs=L.eggs.filter(g=>g._pack===id);
   return {nl:ls.length,dl:ls.filter(l=>S.done[l.id]).length,na:as.length,da:as.filter(seenAp).length,ne:gs.length,de:gs.filter(g=>S.eggs[g.id]).length,nev:L.events.filter(e=>e._pack===id).length};}
-function filters(withCat){const cats=[...new Set(L.legends.map(l=>l.cat||"전설"))];
+// Both layouts use the same filters and stay in sync when the phone rotates.
+function filters(withCat){
+  const cats=[["all","분류 전체"],...[...new Set(L.legends.map(l=>l.cat||"전설"))].map(c=>[c,c])];
+  const volumes=[["all","팩 전체"],...packs.map(p=>[p.id,p.name||p.id])];
+  function menu(key,label,rows,value){
+    return `<select aria-label="${label}" data-filter="${key}">${rows.map(([k,n])=>`<option value="${E(k)}"${value===k?" selected":""}>${E(n)}</option>`).join("")}</select>`;
+  }
   return `<div class="find"><input id="lg-q" type="search" placeholder="검색: 장소, 소문, 이름 (예: 셔틀, 자하연, 오리)" value="${E(fq)}" aria-label="전설 검색"></div>
-   ${withCat?`<div class="chips" aria-label="분류">${[["all","분류 전체"]].concat(cats.map(c=>[c,c])).map(([k,n])=>`<button type="button" data-cat="${E(k)}" class="${fcat===k?"on":""}">${E(n)}</button>`).join("")}</div>`:""}
-   <div class="chips" aria-label="팩">${[["all","팩 전체"]].concat(packs.map(p=>[p.id,shortPack(p.id)])).map(([k,n])=>`<button type="button" data-pack="${E(k)}" class="${fpack===k?"on":""}">${E(n)}</button>`).join("")}</div>`;}
+   <div class="compact-filters">${withCat?menu("cat","분류",cats,fcat):""}${menu("pack","팩",volumes,fpack)}</div>
+   ${withCat?`<div class="chips" aria-label="분류">${cats.map(([k,n])=>`<button type="button" data-cat="${E(k)}" class="${fcat===k?"on":""}">${E(n)}</button>`).join("")}</div>`:""}
+   <div class="chips" aria-label="팩">${volumes.map(([k,n])=>`<button type="button" data-pack="${E(k)}" class="${fpack===k?"on":""}" title="${E(n)}">${E(k==="all"?n:shortPack(k))}</button>`).join("")}</div>`;}
 function bodyHTML(){let body="";const pk=it=>`<small class="pk">${E(packName(it._pack))}</small>`;
   if(tab==="legend"){const list=L.legends.filter(l=>okPack(l)&&(fcat==="all"||(l.cat||"전설")===fcat)&&hit(S.done[l.id]||S.step[l.id]!=null?l.name:"",l.teaser,l.cat,S.done[l.id]?l.lore:"",packName(l._pack)));
     const d=list.filter(l=>S.done[l.id]).length;
@@ -414,7 +435,8 @@ function bodyHTML(){let body="";const pk=it=>`<small class="pk">${E(packName(it.
       ${ev.length?`<p class="note">오늘 일어날 수 있는 사건 ${ev.length}개가 캠퍼스를 돌아다니다 보면 터져요.</p>`:""}`;}
   return body;}
 function renderBody(){const b=$("lg-body");if(!b){render();return;}b.innerHTML=bodyHTML();const f=$("lg-filt");
-  if(f){f.querySelectorAll("[data-cat]").forEach(x=>x.classList.toggle("on",x.dataset.cat===fcat));f.querySelectorAll("[data-pack]").forEach(x=>x.classList.toggle("on",x.dataset.pack===fpack));}}
+  if(f){f.querySelectorAll("select[data-filter]").forEach(x=>{x.value=x.dataset.filter==="cat"?fcat:fpack;});
+    f.querySelectorAll("[data-cat]").forEach(x=>x.classList.toggle("on",x.dataset.cat===fcat));f.querySelectorAll("[data-pack]").forEach(x=>x.classList.toggle("on",x.dataset.pack===fpack));}}
 function render(){const el=$("lg-pp");if(!el)return;const nL=L.legends.length,dL=L.legends.filter(l=>S.done[l.id]).length,nE=L.eggs.length,dE=Object.keys(S.eggs).filter(k=>L.eggs.some(g=>g.id===k)).length;
   const nA=L.apparitions.length,dA=L.apparitions.filter(seenAp).length;const rk=rank();
   const showF=tab==="legend"||tab==="night"||tab==="egg"||tab==="packs";
