@@ -23,6 +23,8 @@ const ctx=vm.createContext({Math:Object.assign(Object.create(Math),{random:()=>0
   Legends:{place:p=>p,atPlace:p=>(p.area||p.key||p.dong||(p.poi&&'gate'))===place,add(){}},
   CampusAvatar:{attached:true,isOpen:false},GameMenu:{isOpen:false}});
 ctx.window=ctx;
+vm.runInContext(read('npc-board.js'),ctx);
+const campus=ctx.MIND_BOARD.slice();
 vm.runInContext(loading,ctx);
 assert(!ctx.LoadingLines.GAGS.includes('old extra'));
 assert(!ctx.LoadingLines.TIPS.includes('tip'),'retired menu instructions should not return');
@@ -30,6 +32,25 @@ const tips=ctx.LoadingLines.TIPS.length;
 const count=ctx.LoadingLines.GAGS.length;
 vm.runInContext(memes,ctx);
 const m=ctx.Memes;
+// Only the selected campus anecdotes should enter the ordinary post feed.
+// Repeated loads and the English client must not add them a second time.
+const posted=ctx.MIND_BOARD.slice(campus.length);
+assert.deepEqual(ctx.MIND_BOARD.slice(0,campus.length),campus);
+assert.equal(posted.length,4);
+assert.equal(new Set(posted.map(p=>p.t)).size,4);
+for(const p of posted){
+  assert(p.tags.length && p.c.length===1);
+  assert(p.t.length+p.c[0].length<80);
+}
+for(const keyword of ['목차','붕어빵','눈사람','종이 강아지'])assert(posted.some(p=>p.t.includes(keyword)));
+vm.runInContext(memes,ctx);
+assert.equal(ctx.MIND_BOARD.length,campus.length+4);
+const enBoard=vm.createContext({I18N:{lang:'en'},console,setTimeout(){},setInterval(){},
+  localStorage:{getItem(){return null;},setItem(){}}, MIND_BOARD:[]});
+enBoard.window=enBoard;
+vm.runInContext(memes,enBoard);
+assert(enBoard.Memes);
+assert.equal(enBoard.MIND_BOARD.length,0);
 assert.equal(m.GAGS.length,4);
 assert.equal(ctx.LoadingLines.GAGS.length,count+4);
 assert(!ctx.LoadingLines.GAGS.some(x=>/엑박|무한 루프 감지|GPS 재연결/.test(x)),'avoid fake loading errors');
