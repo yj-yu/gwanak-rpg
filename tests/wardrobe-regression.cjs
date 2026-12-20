@@ -123,6 +123,7 @@ async function exercise(browser, touch, interrupted = false) {
     assert(await page.evaluate(() => window.cleared));
     if (interrupted) {
       await checkBrokenOutfit(page, frame, click, slots, initial);
+      await checkShadowPose(page);
       assert.deepEqual(errors, []);
       return;
     }
@@ -230,9 +231,66 @@ async function exercise(browser, touch, interrupted = false) {
     });
     assert.deepEqual(await frame(false), chosen);
     if (touch) await checkNpc(page);
-    else await checkTransfer(page, frame, open, click, initial);
+    else {
+      await checkTransfer(page, frame, open, click, initial);
+      await checkShadowPose(page);
+    }
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
+}
+
+// Hair is attached to the live head. Every body part actually drawn in the
+// same frame must use that pose, also on frames between shadow map updates.
+async function checkShadowPose(page) {
+  const results = await page.evaluate(() => {
+    const {P,scene,camera,renderer} = __g;
+    const sun = new THREE.DirectionalLight(0xffffff, .75);
+    sun.position.set(1,5,2);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(128,128);
+    scene.add(sun,sun.target);
+    renderer.shadowMap.autoUpdate = false;
+    const matrix = new THREE.Matrix4(), samples = [];
+    let sample;
+    const body = P.obj.getObjectByName('koop-player');
+    body.traverse(m => {
+      if (!m.isSkinnedMesh) return;
+      m.onAfterShadow = () => { sample.shadows++; };
+      m.onAfterRender = () => {
+        const sk = m.skeleton;
+        sample.draws++;
+        sk.bones.forEach((bone,i) => {
+          matrix.multiplyMatrices(bone.matrixWorld, sk.boneInverses[i]);
+          for (let j=0; j<16; j++) {
+            const error = Math.abs(matrix.elements[j] - sk.boneMatrices[i*16+j]);
+            sample.worst = Math.max(sample.worst,error);
+          }
+        });
+      };
+    });
+    for (const stride of [1,2,3,4,0]) {
+      renderer.shadowMap.enabled = !!stride;
+      for (let frame=0; frame<12; frame++) {
+        sample = {stride,frame,draws:0,shadows:0,worst:0};
+        renderer.shadowMap.needsUpdate = !!stride && frame%stride===0;
+        // A change of spawn point, then a short walk.
+        P.x = (frame-6)*.3+(frame>=1?4:0);
+        P.z = frame*.04;
+        P.obj.position.set(P.x,0,P.z);
+        P.obj.rotation.y = P.yaw = .9;
+        CampusAvatar.step(.065);
+        camera.position.set(P.x+1.65,1.7,P.z-2.25);
+        camera.lookAt(P.x,.9,P.z);
+        renderer.render(scene,camera);
+        samples.push(sample);
+      }
+    }
+    return samples;
+  });
+  for (const s of results) {
+    assert.equal(s.shadows>0, !!s.stride && s.frame%s.stride===0);
+    assert(s.draws>=4 && s.worst<.0001, 'out of sync with head '+JSON.stringify(s));
+  }
 }
 
 async function checkBrokenOutfit(page, frame, click, slots, initial) {
@@ -416,6 +474,6 @@ async function checkNpc(page) {
   try {
     await exercise(browser,false,true);
     for (const touch of [false,true]) await exercise(browser,touch);
-    console.log('PASS wardrobe reset, interrupted outfit and retry, save transfer, asset retry, rig visibility, save/cancel, shortcuts, first person, shuttle, animal and nearby mobile NPC');
+    console.log('PASS wardrobe reset, interrupted outfit and retry, save transfer, asset retry, rig visibility, moving pose with intermittent shadows, save/cancel, shortcuts, first person, shuttle, animal and nearby mobile NPC');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

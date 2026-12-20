@@ -1022,6 +1022,18 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     }
   }
 
+  // Three r160 updates the shadow pass after incrementing info.render.frame.
+  // If the next pass skips shadows, the body can reuse the previous
+  // frame's bone matrices while hair already follows the current head.
+  function markShadowPose(renderer) {
+    this._avatarShadowFrame = renderer.info.render.frame;
+  }
+  function syncAfterShadow(renderer) {
+    if (this._avatarShadowFrame !== renderer.info.render.frame - 1) return;
+    this._avatarShadowFrame = -1; // One refresh even with multiple material groups.
+    this.skeleton.update();
+  }
+
   async function wear(p) {
     const gen = ++lGen; status = 'loading';
     try {
@@ -1037,6 +1049,10 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       paintInst(ins, p);
       if (!reuse) {
         playClip(ins, AVC[25], 1); ins.mx.update(0); for (const [b, v] of ins.sh) b.scale.copy(v);
+        if (THREE.REVISION === '160') for (const { m } of ins.pc) if (m.isSkinnedMesh) {
+          m.onBeforeShadow = markShadowPose;
+          m.onBeforeRender = syncAfterShadow;
+        }
         const old = act; act = ins; const host = skins.casual;
         if (host) { for (const c of host.children) if (c.name !== AVC[22] && c !== ins.w) c.visible = false; if (ins.w.parent !== host) host.add(ins.w); ins.w.visible = true; }
         if (old) dispInst(old);
