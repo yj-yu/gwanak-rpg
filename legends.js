@@ -173,8 +173,15 @@ function card(title,sub,html,btns){G.cardOpen(title,sub,`<div class="lg-card">${
 
 /* ───────── 전설 진행 ───────── */
 const LG=id=>L.legends.find(l=>l.id===id);
-const active=()=>L.legends.filter(l=>S.step[l.id]!=null&&!S.done[l.id]);
-function curStep(l){const i=S.step[l.id];return i==null?null:l.steps[i];}
+// Keep old progress intact if this version has no matching step. Only
+// resolvable entries can occupy a tracked quest slot or offer directions.
+const stepUnavailable=window.I18N?.L?I18N.L("현재 버전에 없는 단계입니다. 기록은 보관됩니다.","This step is unavailable in this version. Your progress is saved."):"현재 버전에 없는 단계입니다. 기록은 보관됩니다.";
+const active=()=>L.legends.filter(l=>S.step[l.id]!=null&&!S.done[l.id]&&curStep(l));
+function curStep(l){
+  const i=S.step[l.id];
+  if(!Number.isInteger(i)&&!(typeof i==="string"&&/^(0|[1-9]\d*)$/.test(i)))return null;
+  return l.steps[i]||null;
+}
 function startable(l){return !S.done[l.id]&&S.step[l.id]==null&&cond(l.when,l.id);}
 let lastBegin=-1e9,initT=0;
 function begin(l){lastBegin=performance.now();S.step[l.id]=0;skipIf(l);save();syncQuest();}
@@ -200,7 +207,7 @@ function runStep(l,sp,back){if(pending.has(l.id))return;pending.set(l.id,perform
       const n=Object.keys(S.done).length;if(n===1)G.badge("legend1","전설 입문");if(n===5)G.badge("legend5","도시전설 수집가");if(n===12)G.badge("legend12","관악의 이야기꾼");if(n===25)G.badge("legend25","관악 전설 사전");if(n===40)G.badge("legend40","관악 구전 문학 연구회");}
     else{fx({xp:15},"전설");html+=`<p class="note">다음: ${E(l.steps[S.step[l.id]].title)}</p>`;}
     save();syncQuest();rankCheck();return html;};
-  show(q=>{const head=`${l.emoji||"🌙"} ${l.name}`,sub=`${l.cat||"전설"}, ${S.step[l.id]+1}/${l.steps.length}`;
+  show(q=>{const head=`${l.emoji||"🌙"} ${l.name}`,sub=`${l.cat||"전설"}, ${Number(S.step[l.id])+1}/${l.steps.length}`;
     if(sp.fx)fx(sp.fx);
     if(q){if(sp.choices&&sp.choices.length){const c0=sp.choices.find(c=>!c.need||cond(c.need,l.id))||sp.choices[sp.choices.length-1];pickC(l,c0);}fin();return;}
     const pic=artHTML(sp.img);
@@ -234,7 +241,7 @@ function needText(c){const t=[];const SKN={study:"공부",body:"몸",hand:"손�
   return t.join(", ")||whenText(c)||"조건";}
 function syncQuest(){if(!G)return;const p=P();p.quests=p.quests.filter(q=>!(q.rpg&&q.kind==="legend"));
   for(const l of active().slice(0,2)){const sp=curStep(l);if(!sp)continue;const pl=place(sp.at);if(!pl)continue;
-    p.quests.unshift({rpg:true,kind:"legend",type:"rpg",target:pl.b||{c:pl.c,top:G.hAt(pl.c[0],pl.c[1])-6,label:pl.label,point:true,r:pl.r},title:`${l.emoji||"🌙"} ${l.name} ${S.step[l.id]+1}/${l.steps.length}: ${sp.title}`+(!waitOk(l,sp)?" (하루 지나고)":sp.when&&!cond(sp.when,l.id+":"+S.step[l.id])?" ("+whenText(sp.when)+")":""),from:{name:"전설",rel:0},done:false});}
+    p.quests.unshift({rpg:true,kind:"legend",type:"rpg",target:pl.b||{c:pl.c,top:G.hAt(pl.c[0],pl.c[1])-6,label:pl.label,point:true,r:pl.r},title:`${l.emoji||"🌙"} ${l.name} ${Number(S.step[l.id])+1}/${l.steps.length}: ${sp.title}`+(!waitOk(l,sp)?" (하루 지나고)":sp.when&&!cond(sp.when,l.id+":"+S.step[l.id])?" ("+whenText(sp.when)+")":""),from:{name:"전설",rel:0},done:false});}
   G.markSide&&G.markSide();}
 function whenText(c){if(!c)return "";const t=[];if(c.h)t.push(`${c.h[0]}시~${c.h[1]}시`);if(c.night)t.push("밤에");if(c.night===false)t.push("낮에");if(c.rain)t.push("비 올 때");if(c.wd)t.push(c.wd.map(d=>"월화수목금토일"[d]).join("")+"요일");if(c.season)t.push({spring:"봄",summer:"여름",autumn:"가을",winter:"겨울"}[c.season]||c.season);if(c.cal)t.push("학사 일정 중");if(c.exam)t.push("시험 기간");if(c.weekend)t.push("주말");if(c.weekend===false)t.push("평일");if(c.alt)t.push(`해발 ${c.alt[0]}m 이상`);if(c.realh)t.push(`실제 시각 ${c.realh[0]}~${c.realh[1]}시`);if(c.real&&c.real.m)t.push(c.real.m.length===2?`실제 ${c.real.m[0]}~${c.real.m[1]}월`:`실제 ${c.real.m.join(", ")}월`);if(c.tour)t.push("여행 스탬프 필요");if(c.lcount)t.push(`전설 ${c.lcount}개 푼 뒤`);if(c.wildseen)t.push("그 몬스터를 만난 뒤");if(c.item)t.push(`${(itemDef(c.item)||{n:c.item}).n} 필요`);return t.join(", ");}
 
@@ -377,7 +384,11 @@ function bodyHTML(){let body="";const pk=it=>`<small class="pk">${E(packName(it.
   if(tab==="legend"){const list=L.legends.filter(l=>okPack(l)&&(fcat==="all"||(l.cat||"전설")===fcat)&&hit(S.done[l.id]||S.step[l.id]!=null?l.name:"",l.teaser,l.cat,S.done[l.id]?l.lore:"",packName(l._pack)));
     const d=list.filter(l=>S.done[l.id]).length;
     body=`<p class="note" style="margin:2px 0 6px">${list.length}개 중 ${d}개 풀림</p><div class="grid">${list.map(l=>{const done=S.done[l.id],act=S.step[l.id]!=null;
-      return `<div class="it ${done?"done":""}"><b>${E(l.emoji||"🌙")} ${done||act?E(l.name):"??? "+E(l.cat||"전설")}</b><small>${done?E(l.lore||l.teaser):act?`진행 중 ${S.step[l.id]+1}/${l.steps.length}: ${E(l.steps[S.step[l.id]].title)}${l.steps[S.step[l.id]].when?` (${E(whenText(l.steps[S.step[l.id]].when))})`:""}`:"소문: "+E(l.teaser||"")+(l.when&&whenText(l.when)?` <i>(${E(whenText(l.when))})</i>`:"")}</small>${act?`<button type="button" data-nav="${E(l.id)}" style="margin-top:5px;font-size:11.5px;padding:3px 8px;border-radius:999px;border:1px solid #b9a4ff88;background:#b9a4ff22;color:inherit;cursor:pointer">🧭 ${E(trL("길 안내","Guide me"))}</button>`:""}${done&&l.src?`<small style="margin-top:4px;opacity:.75">근거: ${E(l.src)}</small>`:""}${pk(l)}</div>`;}).join("")||"<p class='note'>찾는 전설이 없어요.</p>"}</div>`;}
+      const step=!done&&act&&curStep(l);
+      const detail=done?E(l.lore||l.teaser):step?`진행 중 ${Number(S.step[l.id])+1}/${l.steps.length}: ${E(step.title)}${step.when?` (${E(whenText(step.when))})`:""}`
+        :act?E(stepUnavailable)
+        :"소문: "+E(l.teaser||"")+(l.when&&whenText(l.when)?` <i>(${E(whenText(l.when))})</i>`:"");
+      return `<div class="it ${done?"done":""}"><b>${E(l.emoji||"🌙")} ${done||act?E(l.name):"??? "+E(l.cat||"전설")}</b><small>${detail}</small>${step?`<button type="button" data-nav="${E(l.id)}" style="margin-top:5px;font-size:11.5px;padding:3px 8px;border-radius:999px;border:1px solid #b9a4ff88;background:#b9a4ff22;color:inherit;cursor:pointer">🧭 ${E(trL("길 안내","Guide me"))}</button>`:""}${done&&l.src?`<small style="margin-top:4px;opacity:.75">근거: ${E(l.src)}</small>`:""}${pk(l)}</div>`;}).join("")||"<p class='note'>찾는 전설이 없어요.</p>"}</div>`;}
   else if(tab==="night"){const list=L.apparitions.filter(a=>okPack(a)&&hit(seenAp(a)?a.title||a.label:"",seenAp(a)?a.txt:"",a.hint,packName(a._pack)));
     body=`<div class="grid">${list.map(a=>{const seen=seenAp(a);return `<div class="it ${seen?"done":""}"><b>${seen?E(a.title||a.label):"??? 목격담"}</b><small>${seen?E(a.txt):E(a.hint||"어딘가에서 "+whenText(a.when)+" 무언가가 보인다는데...")}</small>${pk(a)}</div>`;}).join("")||"<p class='note'>찾는 목격담이 없어요.</p>"}</div>`;}
   else if(tab==="egg"){const list=L.eggs.filter(g=>okPack(g)&&hit(S.eggs[g.id]?g.name:"",S.eggs[g.id]?g.txt:"",g.hint,packName(g._pack)));
@@ -386,7 +397,7 @@ function bodyHTML(){let body="";const pk=it=>`<small class="pk">${E(packName(it.
     body=list.length?`<div class="grid">${list.map(m=>`<div class="lg-mem">${artHTML(m.img)}<b>${E(m.emoji)} ${E(m.t)}</b><p>${E(m.txt)}</p>${m.end?`<p><i>${E(m.end)}</i></p>`:""}<small>${E(m.gt)}</small></div>`).join("")}</div>`:"<p class='note'>아직 회상 카드가 없어요. 신분마다 있는 '한 학기 이야기'나 마음에 남는 이야기를 끝까지 따라가 보세요.</p>";}
   else if(tab==="packs"){body=packs.filter(p=>hit(p.name,p.about,p.id)).map(p=>{const s=packStat(p.id),tot=s.nl+s.na+s.ne,got=s.dl+s.da+s.de;
       return `<div class="packrow"><b>${E(p.name||p.id)}</b><small>${E(p.about||"")}</small><div class="bar"><i style="width:${Math.round(100*got/Math.max(1,tot))}%"></i></div><small>전설 ${s.dl}/${s.nl}, 목격 ${s.da}/${s.na}, 이스터에그 ${s.de}/${s.ne}, 사건 ${s.nev}개</small><button type="button" data-pack="${E(p.id)}" data-go="1">이 팩 전설 보기</button></div>`;}).join("");}
-  else if(tab==="today"){const ev=L.events.filter(e=>cond(e.when,"lg_"+e.id));const cand=L.legends.filter(l=>startable(l)||S.step[l.id]!=null);
+  else if(tab==="today"){const ev=L.events.filter(e=>cond(e.when,"lg_"+e.id));const cand=L.legends.filter(l=>startable(l)||(!S.done[l.id]&&curStep(l)));
     cand.sort((a,b)=>(S.step[b.id]!=null)-(S.step[a.id]!=null)||distTo(place((curStep(a)||a.steps[0]).at))-distTo(place((curStep(b)||b.steps[0]).at)));
     body=`<p>지금 관악: ${E(G.dateOf(G.dayIdx()))} ${E(String(Math.floor(hour())).padStart(2,"0"))}시, ${E({spring:"봄",summer:"여름",autumn:"가을",winter:"겨울"}[season()])}${raining()?", 비":""}</p>
       <div class="grid">${cand.slice(0,10).map(l=>{const sp=curStep(l)||l.steps[0];const pl=place(sp.at);return `<div class="it"><b>${E(l.emoji||"🌙")} ${S.step[l.id]!=null?E(l.name):"??? "+E(l.cat||"전설")}</b><small>${E(sp.title)}, ${pl?E(pl.label)+" "+Math.round(distTo(pl))+"m":""}${sp.when?", "+E(whenText(sp.when)):""}</small>${pl?`<button type="button" data-nav="${E(l.id)}" style="margin-top:5px;font-size:11.5px;padding:3px 8px;border-radius:999px;border:1px solid #b9a4ff88;background:#b9a4ff22;color:inherit;cursor:pointer">🧭 ${E(trL("길 안내","Guide me"))}</button>`:""}</div>`;}).join("")||"<p class='note'>지금 시작할 수 있는 전설이 없어요. 밤이나 비 오는 날, 다른 계절에 다시 와 보세요.</p>"}</div>
@@ -466,7 +477,7 @@ setTimeout(kick,25000);
 window.Legends={load:kick,get S(){return S;},rank,L,packs,add,open,close,render,cond,place,atPlace,season,packStat,whenText,
   filter(o){o=o||{};if(o.q!=null)fq=String(o.q).toLowerCase();if(o.cat)fcat=o.cat;if(o.pack)fpack=o.pack;if(o.tab)tab=o.tab;if(ppOpen)render();},
   start(id){const l=LG(id);if(l&&S.step[l.id]==null&&!S.done[l.id])begin(l);return !!l;},
-  fire(id){const l=LG(id);if(!l)return false;if(S.step[id]==null)begin(l);runStep(l,curStep(l));return true;},
+  fire(id){const l=LG(id);if(!l)return false;if(S.step[id]==null)begin(l);const sp=curStep(l);if(!sp)return false;runStep(l,sp);return true;},
   egg(id){const g=L.eggs.find(x=>x.id===id);if(g&&!S.eggs[id])egg(g);},
   __fast(){initT=-1e9;lastBegin=-1e9;},get loaded(){return loaded;},get AP(){return AP;},syncQuest,
   reset(){S=S0();save();for(const o of AP.values())G&&G.scene.remove(o.m);AP.clear();syncQuest();}};
