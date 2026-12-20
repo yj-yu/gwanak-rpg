@@ -91,6 +91,34 @@
     }
     Object.assign(pond,refine(data,ground,rawHeight,outline,2,profile,"jahayeon-ground"));
     const west=Math.min(...xs),east=Math.max(...xs),north=Math.min(...zs),south=Math.max(...zs);
+    // Only the narrow strip outside the pond needs the sloping grass mesh.
+    // Index its triangles once, including the corner fans. No scene raycasts.
+    let bank=null;
+    const stride=Math.ceil(east-west)+12;
+    pond.setBank=positions=>{
+      bank=new Map();
+      for(let i=0;i<positions.length;i+=9){
+        const [x,y,z,u,h,v,s,k,t]=positions.subarray(i,i+9);
+        const ax=u-x,az=v-z,bx=s-x,bz=t-z,det=ax*bz-az*bx;
+        if(Math.abs(det)<1e-8)continue;
+        const face={x,y,z,ax,az,bx,bz,inv:1/det,ay:h-y,by:k-y};
+        for(let iz=Math.floor(Math.min(z,v,t));iz<=Math.max(z,v,t);iz++){
+          for(let ix=Math.floor(Math.min(x,u,s));ix<=Math.max(x,u,s);ix++){
+            const cell=iz*stride+ix;
+            if(!bank.has(cell))bank.set(cell,[]);
+            bank.get(cell).push(face);
+          }
+        }
+      }
+    };
+    function bankHeight(x,z){
+      const faces=bank.get(Math.floor(z)*stride+Math.floor(x));
+      if(!faces)return;
+      for(const f of faces){
+        const dx=x-f.x,dz=z-f.z,a=(dx*f.bz-dz*f.bx)*f.inv,b=(dz*f.ax-dx*f.az)*f.inv;
+        if(a>=-1e-6&&b>=-1e-6&&a+b<=1.000001)return f.y+a*f.ay+b*f.by;
+      }
+    }
     const decks=[];
     pond.addDeck=(x,z,ux,uz,length,width,height)=>decks.push({x,z,ux,uz,length,width,height});
     pond.walkHeight=(x,z)=>{
@@ -99,7 +127,12 @@
         const dx=x-deck.x,dz=z-deck.z;
         if(Math.abs(dx*deck.ux+dz*deck.uz)<=deck.length/2&&Math.abs(dx*deck.uz-dz*deck.ux)<=deck.width/2)return deck.height;
       }
-      if(shoreDistance(x,z,outline)<0)return;
+      const d=shoreDistance(x,z,outline);
+      if(bank&&d<=.25){
+        const top=d>=-.25?level+.25:bankHeight(x,z);
+        if(top!=null&&top>pond.heightAt(x,z))return top;
+      }
+      if(d<0)return;
       // Pond interactions (fishing and the duck role) take place at the surface.
       return level-.04;
     };

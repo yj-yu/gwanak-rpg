@@ -1,5 +1,5 @@
 // 관악 캠퍼스에 KO-OP(yj-yu/koreaworld-rpg) 아바타, 모션, 꾸미기 창을 붙이는 다리.
-// 플레이어는 KO-OP 아바타 매니저가 직접 입히고 움직인다(꾸미기 창도 KO-OP 것 그대로).
+// 플레이어는 KO-OP 아바타 매니저가 직접 입히고 움직인다. 꾸미기 화면은 관악의 저장과 카메라에 맞췄다.
 // NPC, 등산객, 다른 플레이어, 기타 모듈이 만든 사람은 같은 매니저의 makeDouble로 입힌다.
 // 캠퍼스 길찾기, 일정, 퀘스트, 역할은 그대로 관악 것이 정하고 여기서는 몸과 동작만 맡는다.
 import { setNpcTemplates, hashString, pickCitizenArchetype, realSpd, realHs, planAt, stepNeighborGreeting } from './npc/core.js';
@@ -14,7 +14,13 @@ const here = p => new URL(p, import.meta.url).href;
 const getJson = async p => { const r = await fetch(here(p)); if (!r.ok) throw Error(p + ' ' + r.status); return r.json(); };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const angle = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-const SAVE = 'gwanak.avatar.koop.v1', OLD = 'etaverse.avatar.v1';
+// 새 외형 체계에는 옛 프로필이나 네 칸의 코디를 가져오지 않는다.
+// 착용 중인 외형만 기존처럼 캐릭터와 동기화하고, 코디와 표시 모드는 이 브라우저에 둔다.
+const wardrobeKeys = new Map([
+  ['seoulworld.avatar.v1', 'gwanak.avatar.koop.v2'],
+  ['seoulworld.avatar.looks.v1', 'koop.gwanak.looks.v2'],
+  ['seoulworld.skin.v1', 'koop.gwanak.skin.v2'],
+]);
 // 캠퍼스 역할 -> KO-OP 시민(나이, 직업). 나이는 역할에 맞춘 추정 범위
 const ROLES = { fresh: [19, 22, '대학생'], senior: [22, 25, '대학생'], grad: [24, 32, '대학원생'], prof: [38, 65, '교수'], club: [20, 26, '대학생'],
   staff: [30, 62, '직원'], admin: [28, 60, '직원'], tour: [22, 74, '방문객'], hiker: [35, 72, '방문객'], student: [19, 25, '대학생'], cook: [35, 62, '직원'],
@@ -36,8 +42,14 @@ export async function createCampusAvatars(G, { THREE = window.THREE, low = () =>
   };
   function weatherMode() { const w = G.weather?.mode || window.Weather?.mode; return typeof w === 'string' ? w : G.RAIN?.visible ? 'rain' : 'clear'; }
   const ls = {
-    get(k, fb) { try { const v = JSON.parse(localStorage.getItem(k === 'seoulworld.avatar.v1' ? SAVE : k)); return v ?? fb; } catch { return fb; } },
-    set(k, v) { try { localStorage.setItem(k === 'seoulworld.avatar.v1' ? SAVE : k, JSON.stringify(v)); } catch {} },
+    get(k, fb) {
+      try {
+        const v = JSON.parse(localStorage.getItem(wardrobeKeys.get(k) || k));
+        if (k === 'seoulworld.avatar.looks.v1' && !Array.isArray(v)) return fb;
+        return v ?? fb;
+      } catch { return fb; }
+    },
+    set(k, v) { localStorage.setItem(wardrobeKeys.get(k) || k, JSON.stringify(v)); },
   };
   globalThis.__koopLib = {
     THREE: T, GLTFLoader: T.GLTFLoader, getSh: () => cfg,
@@ -49,10 +61,7 @@ export async function createCampusAvatars(G, { THREE = window.THREE, low = () =>
   if (!document.getElementById('koop-avatar-css')) {
     const l = document.createElement('link'); l.id = 'koop-avatar-css'; l.rel = 'stylesheet'; l.href = here('./avatar/avatar.css'); document.head.appendChild(l);
   }
-  // 예전 꾸미기 저장값은 같은 Quaternius 부품 이름을 쓴다. 새 저장값이 없을 때 한 번만 옮겨 온다(맞지 않는 값은 매니저가 기본값으로 고친다)
-  if (!ls.get(SAVE)) { const old = ls.get(OLD); if (old && typeof old === 'object') ls.set(SAVE, old); }
-
-  const AV = await import('./avatar/avatar.js');
+  const AV = await import('./avatar/avatar.js?v=2');
   await AV.loadAvatarMeta(); AV.setAvatarUi(cfg.avatarUi);
   const P = G.P || { x: 0, z: 0, yaw: 0 };
   const host = new T.Group(); host.name = 'koop-player';
@@ -67,10 +76,12 @@ export async function createCampusAvatars(G, { THREE = window.THREE, low = () =>
   const mgr = AV.createAvatarManager({
     st, camera: preview ? null : G.camera, coll: { push: () => null },
     skins: { casual: host }, getPerson: () => host, setSkinMode: () => {}, setMode: () => {},
+    onOutfitSaved: parts => { if (!preview) window.Titles?.recordOutfit?.(parts); },
+    onRandomOutfit: () => { if (!preview && window.__rpg?.started) window.Titles?.bump?.('rnd'); },
     assetUrl: p => here('../' + p), onToast: t => { try { G.toast?.(t); } catch {} },
   });
   game.avatar = mgr;
-  const api = { mgr, AV };
+  const api = { mgr, AV, profileKey: wardrobeKeys.get('seoulworld.avatar.v1') };
 
   /* ---------------- 플레이어 ---------------- */
   const NONHUMAN = () => window.ASSETS?.NONHUMAN || {};
@@ -91,10 +102,12 @@ export async function createCampusAvatars(G, { THREE = window.THREE, low = () =>
   function syncPlayerHost() {
     const obj = P.obj; if (!obj) return false;
     const m = obj.userData.model;
-    if (!playerHuman()) { host.visible = false; if (m) m.visible = true; return false; }
-    if (m && m.visible) { m.visible = false; window.ASSETS?.forget?.(m); }
-    if (!m) hidePlaceholders(obj);
+    const human = playerHuman();
     if (host.parent !== obj) obj.add(host);
+    // 동물로 놀 때도 옷장 안에서는 사람 옷을 미리 본다. 동물의 움직임 등록은 유지한다.
+    if (!human && !mgr.wardrobeOpen) { host.visible = false; if (m) m.visible = true; return false; }
+    if (m && m.visible) { m.visible = false; if (human) window.ASSETS?.forget?.(m); }
+    if (!m) hidePlaceholders(obj);
     const s = 1 / Math.max(.001, obj.scale.y || 1); host.scale.set(s, s, s);
     host.visible = true;
     return true;
@@ -245,6 +258,11 @@ export async function createCampusAvatars(G, { THREE = window.THREE, low = () =>
   }
   function candidates() {
     const out = [], cp = G.camera.position, L = limits();
+    // nearestTalkable(6) uses player distance. A long zoom or people behind
+    // the player must not crowd the nearest conversation partner out of the cap.
+    const walking = !P.inside && !P.riding;
+    const target = walking && window.SpecialNPC?.talkTarget;
+    let partner = null, special = null, closest = 6 * 6;
     for (const a of window.__net?.avatars?.() || []) {
       if (!a?.root?.visible || !a.body || !a.root.parent || NONHUMAN()[a.c?.role]) continue;
       if (a.body.visible) { a.body.visible = false; }
@@ -258,7 +276,12 @@ export async function createCampusAvatars(G, { THREE = window.THREE, low = () =>
       if (m) banish(m); hidePlaceholders(n.obj);
       if (!n.obj.visible) continue;
       n.obj.getWorldPosition(scratch);
-      out.push({ kind: 'npc', key: n.obj, host: n.obj, obj: n, d: scratch.distanceTo(cp) });
+      const item = { kind: 'npc', key: n.obj, host: n.obj, obj: n, d: scratch.distanceTo(cp) };
+      out.push(item);
+      if (walking && n.vis) {
+        const x = n.x - P.x, z = n.z - P.z, d2 = x*x + z*z;
+        if (d2 < closest) { partner = item; closest = d2; }
+      }
     }
     (window.ASSETS?.hikers || []).forEach((hk, idx) => {
       if (!hk?.o?.parent || hk.contactActive) return;
@@ -272,10 +295,14 @@ export async function createCampusAvatars(G, { THREE = window.THREE, low = () =>
       if (h === P.obj || !shown(h)) continue;
       hidePlaceholders(h); if (h.userData?.rig) banish(h); for (const ch of h.children) if (ch.userData?.rig) banish(ch);
       h.getWorldPosition(scratch);
-      out.push({ kind: 'extra', key: h, host: h, obj: h, d: scratch.distanceTo(cp) });
+      const item = { kind: 'extra', key: h, host: h, obj: h, d: scratch.distanceTo(cp) };
+      out.push(item);
+      // The special NPC can be represented by its group or by the body under it.
+      if (target && (h === target || h.parent === target)) special = item;
     }
-    const near = (o, r) => o.d < r * (dressed.has(o.key) ? 1.15 : 1);
-    const order = (a, b) => a.d * (dressed.has(a.key) ? .85 : 1) - b.d * (dressed.has(b.key) ? .85 : 1);
+    const near = (o, r) => o === special || o === partner || o.d < r * (dressed.has(o.key) ? 1.15 : 1);
+    const rank = o => o === special ? -2 : o === partner ? -1 : o.d * (dressed.has(o.key) ? .85 : 1);
+    const order = (a, b) => rank(a) - rank(b);
     return out.filter(o => o.kind === 'peer' && near(o, L.range * 1.3)).sort(order).slice(0, L.peer)
       .concat(out.filter(o => o.kind !== 'peer' && near(o, L.range)).sort(order).slice(0, L.npc));
   }
@@ -377,9 +404,13 @@ export async function createCampusAvatars(G, { THREE = window.THREE, low = () =>
   function frameCamera(camera) {
     const open = mgr.wardrobeOpen;
     if (open) {
-      const foot = P.obj ? P.obj.position.y : 0, yaw = st.camYaw, dist = st.camDist || 2.6;
-      look.set(P.x, foot + 1.6, P.z);
-      camera.position.set(P.x + Math.sin(yaw) * dist, foot + 1.6, P.z + Math.cos(yaw) * dist);
+      // 1인칭이나 셔틀 탑승 중에는 게임이 매 프레임 몸을 숨긴다. 미리보기에서만 몸을 보인다.
+      // 탑승 동작 중에는 몸이 버스 문까지 걸어가므로 지도 좌표와 잠시 다르다.
+      if (P.obj) { P.obj.visible = true; look.copy(P.obj.position); }
+      else look.set(P.x, 0, P.z);
+      look.y += 1.6;
+      const yaw = st.camYaw, dist = st.camDist || 2.6;
+      camera.position.set(look.x + Math.sin(yaw) * dist, look.y, look.z + Math.cos(yaw) * dist);
       camera.lookAt(look); camera.updateProjectionMatrix();
     } else if (wasOpen) camera.updateProjectionMatrix();
     wasOpen = open;
@@ -387,7 +418,6 @@ export async function createCampusAvatars(G, { THREE = window.THREE, low = () =>
   // 꾸미는 동안 캔버스를 끌면 관악 카메라 대신 KO-OP 미리보기만 돈다. 걷기 키도 막는다
   addEventListener('pointerdown', e => { if (mgr.wardrobeOpen && e.target?.id === 'c') e.stopPropagation(); }, true);
   addEventListener('pointermove', e => { if (mgr.wardrobeOpen && e.target?.id === 'c') e.stopPropagation(); }, true);
-  addEventListener('keydown', e => { if (mgr.wardrobeOpen && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') && /^(w|a|s|d|arrow\w+| )$/i.test(e.key)) { e.stopPropagation(); } }, true);
 
   /* ---------------- 한 프레임 ---------------- */
   function step(rawDt) {

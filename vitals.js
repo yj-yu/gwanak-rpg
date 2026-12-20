@@ -345,7 +345,10 @@ function sheet(){if(!G||!R)return;norm();const P=G.P,ro=T(()=>A.ROLES[R.role],{}
    ${T(()=>Titles.sheetHTML(),"")}
    <h4>그 밖에</h4><p class="note" style="margin:0">업적 배지 ${bad}개, 쓰러진 횟수 ${Z.faints}${tp?`, 스킬트리 점수 ${tp.left}/${tp.total}`:""}${Wild0()}</p></div>`;
   G.cardOpen("🧑 캐릭터 정보",E(P.name||""),h);
-  if(window.Titles)G.act("🏷️ "+I18N.L("칭호","Titles"),()=>{G.closeCard();Titles.open();});if(window.Custom)G.act("👕 "+I18N.L("꾸미기","Outfit"),()=>{G.closeCard();Custom.open();});if(window.Tree&&Tree.open)G.act("🌳 스킬트리",()=>Tree.open());if(window.Grow&&Grow.card)G.act("🌱 솜씨 카드",()=>Grow.card());if(window.Peak&&Peak.card&&lv()>=8)G.act("🏔️ 고학년 수첩",()=>Peak.card());
+  if(window.Titles)G.act("🏷️ "+I18N.L("칭호","Titles"),()=>{G.closeCard();Titles.open();});
+  const wardrobe=window.CampusAvatar||window.Custom;
+  if(wardrobe?.open)G.act("👕 "+I18N.L("꾸미기","Outfit"),()=>{G.closeCard();wardrobe.open();});
+  if(window.Tree&&Tree.open)G.act("🌳 스킬트리",()=>Tree.open());if(window.Grow&&Grow.card)G.act("🌱 솜씨 카드",()=>Grow.card());if(window.Peak&&Peak.card&&lv()>=8)G.act("🏔️ 고학년 수첩",()=>Peak.card());
   G.act("닫기",G.closeCard,true);}
 function regenHTML(H,M,SM,SB){const P=G.P,mods=stMods(),dr=stDrains();
   const hpMin=Math.round(H*hpRate()*60),rm=regenMul(),dm=drainMul();

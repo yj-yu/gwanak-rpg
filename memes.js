@@ -1,7 +1,7 @@
 /* 관악 밈 대잔치 (memes.js): 최신(2024~2026) 한국 인터넷, 방송, 드라마 유행어와 검증된 고전 밈, 미국, 세계 밈, 서울대 학생들 사이의 농담, 캠퍼스 아재개그를 게임 곳곳에 뿌린다.
    다른 모듈 파일은 고치지 않고 공개 API로만 넣는다.
 , NPC 잡담: window.RPG 고리(chatter)를 한 겹 감싸, 지금 있는 장소(자하연, 중도, 학관, 셔틀, 공대 언덕, 버들골, 정문 '샤')에 맞는 밈 한 줄을 가끔 말한다.
-, NPC 대화: npc-mind 대화 카드에 "🤣 요즘 유행어 뭐예요?" 버튼(RPG.talk 고리) → 밈 한 줄 + 해설.
+, NPC 대화: 캠퍼스 일화에서 직접 유행어를 물어볼 때만 사전 수집용 대사를 꺼낸다.
 , 로딩 화면: window.LoadingLines.GAGS/TIPS에 문구 추가.
 , 관악당 베스트: window.MIND_BOARD에 글, 댓글 추가.
 , 사건, 이스터에그, 전설 1개: Legends.add(팩 "memes")로 넣는다(번호 팩이 아니라 legends/index.json 번호와 겹치지 않는다). 사건은 RPG._.EVENTS에 lg_mm_* 로 합류.
@@ -647,7 +647,6 @@ const TUTOR=[
  ["mamma","맘마먹음이? 학식을 두 그릇씩 먹는 학생을 부르는 말이겠지.","갓난 동물이나 누군가의 아주 처음 시절을 귀엽게 부르는 말","밥을 많이 먹는 사람","밥을 잘 사 주는 선배","나도 맘마먹음이 시절엔 개그가 안 썰렁했네. 그땐 말을 못 했거든."],
  ["flybrain","디지털 초파리? 강의실에 들어온 파리를 디지털카메라로 찍었다는 얘기겠지.","초파리 뇌 지도를 컴퓨터에서 돌려 게임과 운전을 시킨 일","초파리를 찍은 고화질 사진","전기로 파리를 잡는 기계","초파리 뇌도 게임을 깬다는데, 내 개그는 아직 자네들 표정을 못 깼군."]
 ];
-const PROF_BUB=["오늘의 개그 받아 가게!","썰렁해도 박수!","퀴즈 맞히면 학관 쿠폰!","내 개그는 이븐하게 익었다네","나야, 아재개그","중꺾마: 중요한 건 꺾이지 않는 개그"];
 const OK_LINE=["정답! 자네, 아재의 길에 소질이 있구먼.","허허, 맞혔군! 나보다 빨리 웃었어.","정답일세! 학관 쿠폰은 이븐하게 반으로… 아니, 다 가지게.","맞았어! 이 문제 낼 때 아무도 못 맞힐 줄 알았는데."];
 const NO_LINE=["땡! …(귀뚜라미 소리)","아이고, 강의실이 썰렁해졌구먼.","오답! 하지만 중꺾마, 내일 또 오게.","틀렸네. 괜찮아, 나도 처음 들었을 땐 못 맞혔어. 내가 지은 건데도.","틀렸네. 문제가 썰렁해서 그렇다고? 그럼 건의함에 더 좋은 문제를 내 보게."];
 
@@ -714,72 +713,20 @@ BOARD.push({t:"계절학기 셔틀이 텅 비어서 히터 앞자리에 앉음. 
 
 /* ───────── 로딩 문구 ───────── */
 const GAGS=[
- "자하연의 슬픈 전설 불러오는 중... 난 전설 따윈 믿지 않아",
- "꽁꽁 얼어붙은 자하연 위로 고양이 걸려 보내는 중...",
- "아재 교수님 오늘의 개그 데우는 중... (썰렁 주의)",
- "중꺾마 충전 중... 중요한 건 꺾이지 않는 와이파이",
- "'니가 가라 302동' 셔틀 노선 협상 중...",
- "맷돌 손잡이(어이) 찾는 중... 어이가 없네",
- "아무것도 안 하고 싶은 마음 격렬하게 불러오는 중...",
- /* 2026-11-29 추가: 서울대 밈, 하반기 유행어, 미국 밈 */
- "과천공업전문대학 학생증 발급 중... 농담입니다, 아마도",
- "83동에서 25동 연강이 물리적으로 가능한지 계산 중... 광속 필요",
- "초안지 사유란 채우는 중... '졸업하고 싶습니다' 한 줄",
- "낙성대학교 입학처 찾는 중... 그런 학교는 없습니다",
- "총장잔디에서 touch grass 시도 중... 호루라기 소리",
- "This is fine... 관악산 화기 게이지 정상 (아마도)",
  "택시 기사님께 건물 번호 배우는 중... 기사님이 더 잘 아심",
- "뭐든 앞에 '샤' 붙이는 중... 샤로수길, 샤로잡다, 샤..워?",
- "미대 호그와트에서 졸업전시 출구 찾는 중... 사흘째",
- "솔밭식당 다녀오는 중... 도착하니 다시 배고픔",
- "정문에서 주변 둘러보는 중... 서울대 말고 아무것도 안 보임",
- "폭설 맞은 버들골에 스노보드 들고 가는 중...",
- /* 2026-11-29 3차: 검증된 고전 밈 */
- "One does not simply walk to 301동... 셔틀 줄 서는 중",
- "슈뢰딩거의 학점 관측 미루는 중... 열기 전까진 A+이자 F",
- "공대 언덕 경사 재확인 중... 버그 아님, 기능임 (실제 고도)",
- "서버를 껐다 켜 보라는 조언 따르는 중... 하필 9시 정각에",
  "자하연 오리에게 버그 설명하는 중... 말하다가 찾음",
  "조별과제 버스 기사 구하는 중... 승객만 네 명",
- "연구실 커피 향과 세미나 자료 불러오는 중...",
- "교수님 농담까지 받아적는 중... '(웃음)'도 적음",
- "우주공강 다섯 시간 채우는 중... 지구 귀환은 6교시",
- "시지프처럼 언덕 오르는 중... 바위 대신 노트북",
- "기말 is coming... 관악산에 바람이 붑니다",
- "셔틀 딜레마 계산 중... 기사님 답: 중간엔 안 서요",
- "포스터 QR 찍는 중... 80년대 그 노래가 나옵니다",
- /* 2026-11-29 4차: 커뮤니티 드립과 학과 고정관념 */
- "딸깍... 로딩은 딸깍 한 번에 안 됩니다",
- "'자명하다' 한 줄 증명하는 중... 세 시간째",
- "젖소를 구라고 가정하는 중... 마찰은 무시합니다",
- "패치 노트 쓰는 중... 공대 언덕: 의도된 사항",
- "익명 게시판에서 교수님 말투 감지 중... '금번 건에 대하여'",
- "r=1+cosθ 그리는 중... 하트가 나옵니다 (공대식 고백)",
- "새내기에서 캠퍼스 길잡이로 성장하는 중...",
- "정강이 조심하는 중... 아이고 종강이야",
- "뒷공부 단속 중... 단속반도 하다가 걸림",
- "대학로에서 대학 찾는 중... 없음 (1975년에 이사 감)",
- "캠퍼스 넓이 재는 중... 축구장 575개 (지각 사유로 제출 가능)",
- "옥상 정원 열두 곳 가운데 한 곳이라도 찾는 중...",
- "세탁기 뒤에서 양말 열일곱 짝 발굴 중... 맞는 짝 없음",
- "'잠시만요' 세 번째 외치는 중... 이제 다 같이 내립니다"
+ "교수님 농담까지 받아적는 중... '(웃음)'도 적음"
 ];
 const TIPS=[
  "아재 교수님은 시간대별로 정문 셔틀 정류장 → 학생회관 앞 → 자하연 → 중앙도서관 앞을 돌아요. E로 말 걸면 하루 한 번 아재개그 퀴즈!",
- "NPC에게 '🤣 요즘 유행어 뭐예요?'를 물으면 요즘 말을 한마디 해 줘요. 뜻이 궁금하면 밈 사전에서 찾아보세요.",
  "어떤 장소에서는 숫자 암호를 치면 밈 이스터에그가 열려요. 힌트는 전설 도감(L) 이스터에그 탭에.",
  "공대 언덕이 가파른 건 버그가 아니라 기능입니다. 실제 고도 자료를 그대로 썼거든요."
 ];
 
-/* 2026-11-30 정기 업데이트 */
-/* 2026-12-03 정기 업데이트 */
-GAGS.push("'빈자리 있음' 믿고 5층 올라가는 중... 가방이 앉아 있음"); /*i18n-skip*/
-/* 2026-12-07 정기 업데이트 */
-GAGS.push("코드로 크리스마스트리 그리는 중... 별 대신 빨간 오류가 반짝임"); /*i18n-skip*/
-GAGS.push("가족방에 학식 사진 올리는 중... 엄마: 집밥은?"); /*i18n-skip*/
 
 /* ───────── 전설 팩: 사건, 이스터에그, 전설 (legends.js 형식) ───────── */
-/* 2026-12-07 다시 살린 게시판 글과 로딩 문구(웃긴 것만) */
+/* 2026-12-07 다시 살린 게시판 글(웃긴 것만) */
 BOARD.push({t:"학식 심사평: 돈가스는 이븐하게 익었고 밥은 익힘 정도가 아쉽네요. 생존입니다",tags:["food","lunch"],c:["천 원에 이 정도면 백수저","조리원님 합격이요 합격","심사위원님 식판 반납하세요"]}); /*i18n-skip*/
 BOARD.push({t:"셔틀 눈앞에서 놓쳤는데 덕분에 만 보 걸음. 완전 럭키비키잖아",tags:["shuttle","morning","hill"],c:["그 정신으로 학점도 럭키비키","초긍정 사고 배우고 갑니다","종아리는 안 럭키함"]}); /*i18n-skip*/
 BOARD.push({t:"추구미: 중도에서 우아하게 원서 읽기. 도달가능미: 중도에서 엎드려 침 흘리기",tags:["lib","exam"],c:["도달가능미도 추구할 가치가 있다","저는 도달불가미","침 닦고 다시 추구"]}); /*i18n-skip*/
@@ -800,45 +747,6 @@ BOARD.push({t:"학식 돈가스 사진 가족방에 올림. 나: 이거지, 아�
 BOARD.push({t:"기숙사 반려동물 금지라 종이 강아지 접음. 룸메가 산책 당번표를 짜 옴",tags:["fresh"],c:["비 오는 날은 휴무","A4 여덟 장이면 한 마리","사료값 0원이라 학식 한 번 더 먹음"]}); /*i18n-skip*/
 BOARD.push({t:"나의 연말 결산 떴다. 올해 가장 많이 간 곳: 셔틀 줄. 가장 많이 한 말: 거의 다 왔어",tags:["end","shuttle"],c:["나는 '잠시만요' 상위 1%","2위는 학관 줄일 듯","내년 결산도 미리 보임"]}); /*i18n-skip*/
 BOARD.push({t:"발표 대본 첫 줄 '물론이죠! 발표 대본을 써 드리겠습니다'를 그대로 읽어 버림. 청중 전원 AI;DR",tags:["mid"],c:["끝인사 '도움이 되셨길 바랍니다'까지 읽었으면 완벽","그래도 발음은 좋았음","다음엔 첫 줄부터 지우자"]}); /*i18n-skip*/
-GAGS.push("셔틀 놓친 상황을 럭키비키로 해석하는 중..."); /*i18n-skip*/
-GAGS.push("추구미와 도달가능미 사이 거리 계산 중... {d}km"); /*i18n-skip*/
-GAGS.push("아우라 정산 중... 셔틀 놓침 −1000, 걸어서 도착 +1000"); /*i18n-skip*/
-GAGS.push("방학에서 누가 돌아왔게~? 그래, 개강이 돌아왔다"); /*i18n-skip*/
-GAGS.push("과제 제출 실패에 성공하는 중... Task failed successfully"); /*i18n-skip*/
-GAGS.push("천 원 학식 흥정 중... \"사딸라.\" \"천 원인데요.\""); /*i18n-skip*/
-GAGS.push("F를 눌러 조의를 표하는 중... 누군가의 중간고사에게"); /*i18n-skip*/
-GAGS.push("교수님 가챠 돌리는 중... 리롤은 정정 기간에"); /*i18n-skip*/
-GAGS.push("교수님 OT 컷신 재생 중... 스킵 불가"); /*i18n-skip*/
-GAGS.push("'원래 세 명이었던' 조의 넷째 찾는 중..."); /*i18n-skip*/
-GAGS.push("응애 나 아기 새내기... 301동까지 걸어가는 중 (말려 주세요)"); /*i18n-skip*/
-GAGS.push("문과도 이과도 치킨집으로 수렴하는 중..."); /*i18n-skip*/
-GAGS.push("너무 화나서 이 로딩을 끝까지 지켜보는 중... (아무 키도 안 누름)"); /*i18n-skip*/
-GAGS.push("빌런인데 1교시가 있어서 셔틀 줄 서는 중... 세계 정복은 공강에"); /*i18n-skip*/
-GAGS.push("오늘 로딩 54000번 할 거라고 말하는 중... AI가 진지하게 말리는 중"); /*i18n-skip*/
-GAGS.push("나의 연말 결산 집계하는 중... 올해 가장 많이 간 곳: 셔틀 줄"); /*i18n-skip*/
-GAGS.push("'물론이죠!'로 시작하는 리포트 감지하는 중... AI;DR"); /*i18n-skip*/
-/* 2026-12-10 정기 업데이트 */
-GAGS.push("성적 조회 새로고침 중... 미입력 (41번째)"); /*i18n-skip*/
-GAGS.push("'교수님 면담에서 할 말' 외우는 중... 1번: 이거 시험에 나와요?"); /*i18n-skip*/
-GAGS.push("겨울 셔틀 자리 뽑는 중... 히터 앞자리 확률 2%"); /*i18n-skip*/
-GAGS.push("방학 계획표 불러오는 중... 1번 '늦잠'만 로딩됨"); /*i18n-skip*/
-GAGS.push("오픈북 시험에 열린 마음만 들고 가는 중..."); /*i18n-skip*/
-GAGS.push("붕어빵 줄과 셔틀 줄 사이에서 고민하는 중... 붕어빵 승"); /*i18n-skip*/
-/* 2026-12-14 정기 업데이트 */
-GAGS.push("기말 범위 확인하는 중... 난 여기서 이런 선택을 해버려 (책상 정리)"); /*i18n-skip*/
-GAGS.push("로딩도 완료도 아닌 셋째 상태 만드는 중... 지금 보고 계신 이것"); /*i18n-skip*/
-GAGS.push("보이저 1호에 안부 보내는 중... 답장은 이틀 뒤 (조원보다 빠름)"); /*i18n-skip*/
-GAGS.push("크리스마스 약속 잡는 중... 상대: 계절학기"); /*i18n-skip*/
-GAGS.push("새해 계획 불러오는 중... 작년 파일이 그대로 열림"); /*i18n-skip*/
-GAGS.push("전공책으로 북 트리 쌓는 중... 이번 학기 들어 가장 쓸모 있음"); /*i18n-skip*/
-GAGS.push("방학이라 본가 가는 중... 나흘째: \"개강이 언제라고 했지?\""); /*i18n-skip*/
-/* 2026-12-17 정기 업데이트 */
-GAGS.push("초파리 뇌에게 공대 언덕 가르치는 중... 뉴런 16만 개가 셔틀을 고름"); /*i18n-skip*/
-GAGS.push("올해의 단어 '주체성' 되새기는 중... 그런데 학교엔 와졌음"); /*i18n-skip*/
-GAGS.push("눈사람 코 구하는 중... 정문에서 \"당근이세요?\" 소리 들음"); /*i18n-skip*/
-GAGS.push("방학 계획 실행하는 중... 현재까지 귤 2킬로"); /*i18n-skip*/
-GAGS.push("핫팩 껐다 켜 보는 중... 흔드는 거였음"); /*i18n-skip*/
-GAGS.push("산타에게 B-를 바꿔 달라고 비는 중... 재수강이 안 돼 산타도 불가"); /*i18n-skip*/
 const X_=s=>""; // 2026-11-29 사용자: "너무 설명은 빼". 사건과 에그 글 뒤에 밈 해설을 붙이지 않는다. 뜻은 밈 사전에서만
 const COLD={"any":[{"season":"winter"},{"real":{"m":[11,2]}}]};
 const STOPP={"poi":"^(서울대정문|공대입구|농생대|신소재)$","r":25};
@@ -1089,7 +997,7 @@ const EVM={mm_even:"even",mm_kkong:"kkong",mm_poksak:"poksak",mm_jkm:"jkm",
 if(!EN){
   /* 쉬는 틈에 읽히므로(idle-mods.js) 보통은 로딩 화면이 이미 닫혀 있다. 다음 로딩 때 loading.js가 섞도록 남겨 두고, 아직 쓰는 중이면 겹치지 않게 더한다. */
   try{const LL=window.LoadingLines;if(LL&&LL.GAGS){const g=new Set(LL.GAGS),t=new Set(LL.TIPS);LL.GAGS.push(...GAGS.filter(v=>!g.has(v)));LL.TIPS.push(...TIPS.filter(v=>!t.has(v)));}}catch(e){}
-  try{localStorage.setItem("snurpg-loading-extra",JSON.stringify({g:GAGS,t:TIPS}));}catch(e){}
+  try{localStorage.setItem("snurpg-loading-extra",JSON.stringify({v:2,g:GAGS,t:TIPS}));}catch(e){}
   try{if(Array.isArray(window.MIND_BOARD))window.MIND_BOARD.push(...BOARD);}catch(e){}
 }
 if(window.Legends&&Legends.add)Legends.add(PACK);else (window.LEGEND_PACKS=window.LEGEND_PACKS||[]).push(PACK);
@@ -1145,15 +1053,34 @@ function season(){try{return Legends.season();}catch(e){return "autumn";}}
 function lineOk(l){if(!l[2])return true;const m=new Date().getMonth()+1;if(l[2]==="cold")return season()==="winter"||m>=11||m<=2;if(l[2]==="spring")return season()==="spring";if(typeof l[2]==="object"){try{return !!Legends.cond(l[2]);}catch(e){return false;}}return true;}
 function heard(id){if(!M[id])return;if(!S.heard[id]){S.heard[id]=DAY()+1;save();const n=Object.keys(S.heard).length;
   if(G){if(n===10)G.badge("meme10","밈 사전 10쪽");if(n===25)G.badge("meme25","밈 사전 25쪽");if(n===Object.keys(M).length){G.badge("memeall","밈 사전 완성");title("밈 박사");}}}}
-/* 지금 장소에 맞는 밈 한 줄: forTalk=false면 잡담 규칙(같은 밈, 같은 줄 하루 한 번) */
-function pickLine(forTalk){dayCheck();const pl=placeNow();const pools=pl==="any"?[LINES.any||[]]:[LINES[pl]||[],LINES[pl]||[],LINES.any||[]];
+// 자동 말풍선은 눈앞의 캠퍼스와 맞는 짧은 한마디만 쓴다. 사전 수집은 직접 청한 대화에서 계속한다.
+const asideIds={jaha:"rduck",lib:"sideq",su:"ujugong",gate:"thingsay",stop:"busrider"};
+const asides={};
+for(const [place,id] of Object.entries(asideIds)){
+  const line=LINES[place].find(l=>l[0]===id);
+  if(line)asides[place]=[line];
+}
+function pickLine(forTalk){
+  dayCheck();const pl=placeNow();
+  const pools=forTalk?(pl==="any"?[LINES.any]:[LINES[pl]||[],LINES[pl]||[],LINES.any]):[asides[pl]||[]];
   const cand=[];for(const pool of pools)for(const l of pool){const lk=l[0]+"|"+l[1];if(S.usedL[lk]||!lineOk(l))continue;if(!forTalk&&S.usedM[l[0]])continue;cand.push(l);}
   if(!cand.length)return null;const l=pk(cand);S.usedL[l[0]+"|"+l[1]]=1;S.usedM[l[0]]=1;save();heard(l[0]);return l;}
 
 /* ───────── NPC 잡담 (RPG.chatter 고리 한 겹) ───────── */
 let lastChat=0;
-function chatter(near){if(EN||!G||!near||!near.length)return false;const now=performance.now();if(now-lastChat<40000||rr()>0.3)return false;
-  const P=G.P;const n=near.filter(x=>x.vis&&!x.isCat&&x.obj).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];if(!n||Math.hypot(n.x-P.x,n.z-P.z)>40)return false;
+function chatter(near){
+  if(EN||!G||!near?.length||G.P.inside||G.P.riding||G.speed===0)return false;
+  const now=performance.now();
+  if(now-lastChat<90000||rr()>.3||window.CampusAvatar?.isOpen||window.GameMenu?.isOpen||
+     document.getElementById("card")?.hidden===false||document.querySelector("dialog[open]"))return false;
+  let n=null,closest=18*18;
+  for(const a of near){
+    if(!a.vis||a.isCat||!a.obj?.visible||a.bubT>0||a.bubble)continue;
+    const dx=a.x-G.P.x,dz=a.z-G.P.z,d=dx*dx+dz*dz;
+    if(d>=closest||window.CampusAvatar?.attached&&!a.obj.getObjectByName("koop-person"))continue;
+    n=a;closest=d;
+  }
+  if(!n)return false;
   const l=pickLine(false);if(!l)return false;lastChat=now;try{G.say(n,l[1]);}catch(e){return false;}return true;}
 (function(){const prev=Object.getOwnPropertyDescriptor(window,"RPG");let baseVal=window.RPG||{};const base=()=>prev&&prev.get?prev.get():baseVal;
   const MINE={chatter(near){return chatter(near)?true:undefined;}};
@@ -1168,10 +1095,9 @@ function exHTML(id){const m=M[id];return m?`<div class="mm-ex"><b>📖 ${E(m.n)}
 function memeTalk(n){css();const l=pickLine(true);const nm=n&&n.name||"학생";
   if(!l){G.cardOpen(nm,"요즘 밈 강의",`<div class="mm-card"><p class="mm-q">"오늘 아는 밈은 다 말했어요. 내일 또 물어봐요. 밈도 하루 숙성이 필요하거든요."</p></div>`);G.act("📖 밈 사전",dictCard);G.act("닫기",G.closeCard,true);return;}
   S.talkN++;save();if(S.talkN===10&&G)G.badge("meme_talk","밈 수집가");
-  const tail=pk(["(뿌듯한 표정)","이거 모르면 간첩.","요즘 다들 이거 써요.","(혼자 웃는다)"]);
-  G.cardOpen(nm,"요즘 밈 강의",`<div class="mm-card"><p class="mm-q">"${E(l[1])}" ${E(tail)}</p></div>`);
+  G.cardOpen(nm,"요즘 밈 강의",`<div class="mm-card"><p class="mm-q">"${E(l[1])}"</p></div>`);
   G.act("하나 더!",()=>memeTalk(n),true);sugAct("meme");G.act("📖 밈 사전",dictCard);G.act("닫기",G.closeCard);
-  try{if(n&&n.vis)G.say(n,l[1]);}catch(e){}}
+}
 /* 일화(썰): NPC 대화 카드의 '재밌는 얘기 없어요?' 버튼. 하루에 새 얘기 네 개까지, 들은 얘기는 썰 수첩에 모인다 */
 const TALE_DAY=4;
 const taleN=()=>TALES.filter(t=>S.tales&&S.tales[t[0]]).length;
@@ -1181,18 +1107,19 @@ function talePick(){S.tales=S.tales||{};const d=DAY();if(S.taleDay!==d){S.taleDa
 function taleTalk(n){css();const nm=n&&n.name||"학생";const t=talePick();
   if(!t){const all=taleN()>=TALES.length;
     G.cardOpen(nm,"들은 얘기",`<div class="mm-card"><p class="mm-q">"${all?"제가 아는 얘기는 다 했어요. 이제 그쪽이 하나 해 줘요.":"오늘은 얘깃거리가 떨어졌어요. 내일 또 물어봐요. 그사이에 뭐라도 생기겠죠."}"</p></div>`);
-    G.act("📒 썰 수첩",taleBook,true);if(all)sugAct("etc","내가 아는 캠퍼스 일화: ");G.act("닫기",G.closeCard);return;}
+    G.act("📒 썰 수첩",taleBook,true);askTrend(n);if(all)sugAct("etc","내가 아는 캠퍼스 일화: ");G.act("닫기",G.closeCard);return;}
   S.tales[t[0]]=DAY()+1;S.taleCnt=(S.taleCnt|0)+1;save();
   try{const R=window.RPG&&window.RPG._;R&&R.xp&&R.xp(6,"얘기 듣기");}catch(e){}
   const c=taleN();if(c===10)title("얘기 들어 주는 사람");if(c===25)title("관악 이야기보따리");if(c===TALES.length)title("썰 수첩 완성");
   G.cardOpen(nm,"들은 얘기",`<div class="mm-card"><p class="note"><b>${E(t[2])}</b></p><p class="mm-q">"${E(t[3])}"</p><p class="note">📒 썰 수첩 ${c}/${TALES.length}${t[4]?", 실제 있었던 얘기":""}</p></div>`);
-  if(S.taleCnt<TALE_DAY&&c<TALES.length)G.act("하나 더 해 줘요",()=>taleTalk(n),true);G.act("📒 썰 수첩",taleBook);G.act("닫기",G.closeCard);}
+  if(S.taleCnt<TALE_DAY&&c<TALES.length)G.act("하나 더 해 줘요",()=>taleTalk(n),true);G.act("📒 썰 수첩",taleBook);askTrend(n);G.act("닫기",G.closeCard);}
 function taleBook(){css();const c=taleN();
   G.cardOpen("📒 썰 수첩",`${c}/${TALES.length}개`,`<div class="mm-card"><p class="note">캠퍼스 사람들한테 '재밌는 얘기 없어요?' 하고 물으면 하나씩 들려줘요. 하루에 새 얘기 ${TALE_DAY}개까지.</p><div class="mm-dict">${TALES.map(t=>S.tales&&S.tales[t[0]]?`<div><b>${E(t[2])}</b>${t[4]?" <small>(실제 있었던 얘기)</small>":""}<br>${E(t[3])}</div>`:`<div class="no">???</div>`).join("")}</div></div>`);
   G.act("닫기",G.closeCard,true);}
+function askTrend(n){G.act("🤣 요즘 유행어 뭐예요?",()=>memeTalk(n));}
 function hookTalk(){const R=window.RPG&&(window.RPG.__raw||window.RPG);if(!R)return false;const prevTalk=R.talk;
   R.talk=function(n,...a){let r;if(prevTalk){try{r=prevTalk.call(this,n,...a);}catch(e){console.warn("RPG talk",e);}}
-    try{if(G&&n&&!n.isCat&&n!==PROF&&n.name){G.act("🤣 요즘 유행어 뭐예요?",()=>memeTalk(n));if(!EN)G.act("🗣️ 재밌는 얘기 없어요?",()=>taleTalk(n));}}catch(e){}return r;};return true;}
+    try{if(G&&n&&!n.isCat&&n!==PROF&&n.name){if(EN)askTrend(n);else G.act("🗣️ 재밌는 얘기 없어요?",()=>taleTalk(n));}}catch(e){}return r;};return true;}
 
 /* ───────── 밈 사전 ───────── */
 function dictCard(){css();const ids=Object.keys(M);const got=ids.filter(k=>S.heard[k]);
@@ -1218,16 +1145,13 @@ function mkProf(){const o=G.person("#b48a5a");
   // 학사모 대신 뿔테 안경 대용: 머리 위 작은 '개그 전구'
   const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.16,10,8),new THREE.MeshBasicMaterial({color:"#ffe27a"}));bulb.position.y=2.45/o.scale.y;o.add(bulb);
   if(G.makeLabel){const t=G.makeLabel("아재 교수 (E)");t.scale.multiplyScalar(0.32/o.scale.x);t.position.y=2.9/o.scale.y;o.add(t);window.Labels&&Labels.register("npc",t);}
-  o.visible=false;G.scene.add(o);PROF={obj:o,bulb,x:0,z:0,slot:null,bub:null,bubT:0,nextBub:0};}
-function profBubble(txt){if(!PROF||!G.makeLabel)return;const o=PROF.obj;if(PROF.bub){o.remove(PROF.bub);try{PROF.bub.material.map.dispose();PROF.bub.material.dispose();}catch(e){}}
-  const s=G.makeLabel(txt);s.scale.multiplyScalar(0.45/o.scale.x);s.position.y=3.5/o.scale.y;o.add(s);PROF.bub=s;PROF.bubT=5;}
-function profFrame(rdt){if(!PROF){try{mkProf();}catch(e){console.warn("[memes] prof",e);return;}}
+  o.visible=false;G.scene.add(o);PROF={obj:o,bulb,x:0,z:0,slot:null};}
+function profFrame(){if(!PROF){try{mkProf();}catch(e){console.warn("[memes] prof",e);return;}}
   const P=G.P,sl=slotNow();if(sl!==PROF.slot){PROF.slot=sl;if(sl){const sp=spot(sl);if(sp){let [x,z]=sp;try{if(G.buildingAt&&G.buildingAt(x,z,1)){const f=G.freeSpot(x,z,x+1,z);x=f[0];z=f[1];}}catch(e){}try{if(window.PlacementFix&&PlacementFix.spot){[x,z]=PlacementFix.spot(x,z,0.5);}}catch(e){}PROF.x=x;PROF.z=z;}else PROF.slot=null;}}
   const o=PROF.obj;const d=Math.hypot(P.x-PROF.x,P.z-PROF.z);o.visible=!!PROF.slot&&!P.inside&&d<220;if(!o.visible)return;
   const t=performance.now();o.position.set(PROF.x,G.hAt(PROF.x,PROF.z)+Math.abs(Math.sin(t/420))*0.05,PROF.z);o.rotation.y=Math.atan2(P.x-PROF.x,P.z-PROF.z);
   PROF.bulb.material.color.set((t%2400)<1200?"#ffe27a":"#fff6c9");
-  if(PROF.bub){PROF.bubT-=rdt||0.016;if(PROF.bubT<=0){o.remove(PROF.bub);try{PROF.bub.material.map.dispose();PROF.bub.material.dispose();}catch(e){}PROF.bub=null;}}
-  if(!EN&&d<22&&t>PROF.nextBub){PROF.nextBub=t+28000+rr()*12000;const day=DAY();const k=hashS("j"+day+":"+Math.floor(t/30000))%JOKES.length;profBubble(rr()<0.5?pk(PROF_BUB.concat(tutLines())):JOKES[k][0]);}}
+}
 const nearProf=()=>!!(PROF&&PROF.obj.visible&&!G.P.inside&&!G.P.riding&&Math.hypot(G.P.x-PROF.x,G.P.z-PROF.z)<5);
 
 function jokeOfDay(){const d=DAY();const used=S.seenJ[d]||[];const order=[];for(let i=0;i<JOKES.length;i++)order.push(i);
@@ -1255,9 +1179,8 @@ function tutorCard(){css();const d=DAY();const t=tutNext();if(S.tutDay===d||!t){
   for(const [lbl,ok] of opts)G.act(lbl,()=>tutAnswer(ok,t));}
 function tutAnswer(ok,t){const d=DAY();S.tutDay=d;S.tut=S.tut||{};let extra="";
   if(ok){S.tut[t[0]]=d;heard(t[0]);rimshot();try{const R=window.RPG&&window.RPG._;R&&R.xp&&R.xp(20,"유행어 과외");}catch(e){}
-    const n=tutN();if(n===3)title("교수님의 과외 선생");if(n===TUTOR.length){title("젠지어 명예 조교");extra="<p>교수님이 수첩을 덮으신다. \"이제 나도 요즘 사람일세.\" 학생들은 박수를 쳤다. 반은 진심이었다.</p>";}
-    profBubble(t[5]);}
-  else{chillSnd();profBubble("…그런가?");}
+    const n=tutN();if(n===3)title("교수님의 과외 선생");if(n===TUTOR.length){title("젠지어 명예 조교");extra="<p>교수님이 수첩을 덮으신다. \"이제 나도 요즘 사람일세.\" 학생들은 박수를 쳤다. 반은 진심이었다.</p>";}}
+  else chillSnd();
   save();
   G.cardOpen(ok?"📚 과외 성공":"🤔 과외 실패","유행어 과외",ok
     ?`<div class="mm-card"><p>"오호, 그런 뜻이었나!" 교수님이 수첩에 받아 적으신다. 그리고 바로 써 보신다.</p><p class="mm-q">"${E(t[5])}"</p>${extra}<p class="note">경험치 +20, 교수님이 배운 말 ${tutN()}/${TUTOR.length}. 배운 말은 교수님 인사에 섞여 나온다.</p></div>`
@@ -1272,9 +1195,8 @@ function answer(ok,j){const d=DAY();S.quiz[d]={ok};S.qn++;for(const k in S.quiz)
   if(ok){S.qok++;S.streak=(S.lastOk===d-1?S.streak:0)+1;S.lastOk=d;rimshot();clap("👏 바둠츠!");
     try{const R=window.RPG&&window.RPG._;R&&R.xp&&R.xp(25,"아재개그 퀴즈");}catch(e){}G.P.pay=(G.P.pay|0)+1000;
     if(S.qok===1)G.badge("ajae1","아재개그 첫 정답");if(S.qok===3)title("아재개그 청강생");if(S.qok===7){title("아재력 만렙");if(giveItem("mm_trophy"))extra="<p>🏆 아재개그 트로피를 받았다!</p>";}if(S.qok===15)title("썰렁학과 명예교수");
-    if(S.streak===3)G.post("관악당봇","누군가 아재 교수 퀴즈 3일 연속 정답. 아재 교수가 처음으로 박수를 받았다는 소문");
-    profBubble("정답! 레게노!");}
-  else{S.streak=0;chillSnd();frost();try{const R=window.RPG&&window.RPG._;R&&R.st&&R.st(-2);}catch(e){}profBubble("…(귀뚜라미)");}
+    if(S.streak===3)G.post("관악당봇","누군가 아재 교수 퀴즈 3일 연속 정답. 아재 교수가 처음으로 박수를 받았다는 소문");}
+  else{S.streak=0;chillSnd();frost();try{const R=window.RPG&&window.RPG._;R&&R.st&&R.st(-2);}catch(e){}}
   save();
   G.cardOpen(ok?"👏 정답!":"🥶 썰렁…","아재 교수의 퀴즈",`<div class="mm-card"><p class="mm-q"><b>Q.</b> ${E(j[0])}<br><b>A.</b> ${E(j[1])}</p><p>"${E(pk(ok?OK_LINE:NO_LINE))}"</p>${extra}<p class="note">${ok?"경험치 +25, 관악페이 +1,000원":"체온(체력) −2, 내일 또 도전!"}</p></div>`);
   G.act("계속",profCard,true);sugAct("joke",j[0]+" → "+j[1]);G.act("닫기",G.closeCard);}
@@ -1287,7 +1209,7 @@ function wire(){X=window.RPGX;G=window.__g;
   for(const k in PACK.items)if(X._.ITEMS&&!X._.ITEMS[k])X._.ITEMS[k]=PACK.items[k];
   hookTalk();
   const bf=X.frame,bi=X.interact,bh=X.hint;
-  X.frame=(...a)=>{const r=bf?bf(...a):undefined;try{profFrame(a[0]);}catch(e){}return r;};
+  X.frame=(...a)=>{const r=bf?bf(...a):undefined;try{profFrame();}catch(e){}return r;};
   X.interact=(...a)=>{if(nearProf()){profCard();return true;}return bi?bi(...a):undefined;};
   X.hint=(h,...a)=>{if(nearProf())return `<kbd>E</kbd> 아재 교수와 이야기${S.quiz[DAY()]?"":", 오늘의 퀴즈!"}`;return bh?bh(h,...a):undefined;};
   setInterval(()=>{dayCheck();syncHeard();},5000);}

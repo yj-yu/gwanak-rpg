@@ -140,7 +140,14 @@ OSM에 아직 없는 건물은 `tools/extra_buildings.json`(출처·추정 범�
 - 확인: `node tests/run.js tests/clibtunnel.js 출력폴더` → 통로, 포털 자동 이동 통과(lift 최대, 높이 처음과 끝), 벽, 코어 막힘, 스크린샷 clt_portal, clt_doraji, clt_steps, clt_tunnel.
 - 상태(2026-11-29): 문법 검사 + node 모의 실행(three.min.js, campus.json, 가짜 __g)으로만 확인. 통로 103.7m, 디딤판 43, 높이차 6.1m, 통로 벽 바깥, 코어 막힘 true, 포털 계단과 대계단 걷는 높이 값 정상, 도라지 데크 (78,358) 높이 71.6, 은행나무 (46.7,356.5), 정원 219, 그리기 호출 9. 브라우저 스모크, 스크린샷은 Playwright 잠금 줄이 길어 못 돌림(tests/clibtunnel.js 는 만들어 둠).
 - 알려진 문제: 도라지 발밑 지면이 67.1~71.3m 로 기울어 데크(지면 최고 + 0.3)가 낮은 쪽에서 4m 넘게 뜬다. 입구 디딤 계단은 12단 상한이라 단이 높을 수 있음 → 데크 높이를 입구 쪽 지면에 맞추거나 다른 변으로 옮기기. 통로 SE 입구 안쪽은 0.5m 마다 한 단(0.16m)까지로 다듬어 턱은 없지만 지면 메시가 몇 m 바닥 위로 비칠 수 있음.
-- 다음 후보: 통로 안에서 카메라가 본관 지붕 위로 나가면 지붕에 가려짐(카메라 거리 줄이기 고리 필요, index.html 카메라). 도라지 실제 위치 확인(사용자 사진 원본 블로그 blog.naver.com/ccff1212). 통로 안 게시판, 자판기 같은 소품. 행정관 쪽 libsteps 두 줄 계단 옆 정원.
+- 다음 후보: 도라지 실제 위치 확인(사용자 사진 원본 블로그 blog.naver.com/ccff1212). 통로 안 게시판, 자판기 같은 소품. 행정관 쪽 libsteps 두 줄 계단 옆 정원.
+
+## 7-3. 중앙도서관 비례와 통로 시야 (central-library.js)
+- 앞 절의 초기 치수 중 본관 창과 관정관 상부는 아래 값이 최신이다.
+- [서울대 설계 자료](https://friends.snu.ac.kr/?page_id=25)와 [단면도](https://friends.snu.ac.kr/wp-content/themes/snufriends/asset/img/campaign/main-bd-img2.jpg)를 참고해 본관은 위층 간격 4.5m, 차양 2.44×1.95m로 잡았다. 창 깊이 0.58m와 중심 간격 약 2.62m는 추정값이다. 지붕 기준고는 유지하고 경사에 따라 아래쪽 층을 드러낸다.
+- 관정관 상부는 [포스코 건축 설명](https://newsroom.posco.com/kr/%EC%8A%A4%ED%8B%B8%EB%A1%9C-%EB%A7%8C%EB%93%A4%EC%96%B4%EB%82%B8-%EB%B0%98%EC%A7%9D%EC%9D%B4%EB%8A%94-%EB%8F%84%EC%84%9C%EA%B4%80-%EC%84%9C%EC%9A%B8%EB%8C%80%ED%95%99%EA%B5%90-%EA%B4%80%EC%A0%95/) 기준 165×30m, 1.25m 단위의 [16도 접힌 면](https://newsroom.posco.com/en/innovilt-fantasia-1-the-new-library-of-snu-kwanjeong-is-shining-with-steel/)이다. 원경에서도 같은 간격으로 접힘을 표시한다. [유태용의 관정관 건축이야기](https://www.archivecenter.net/YTYA/archive/srch/ArchiveNewSrchView.do?i_id=124314) 2쪽 설계 개요는 지상 8층과 최고 높이 42.75m를 명시한다. 13쪽 단면도에서 1층(105.00m)부터 지붕(142.50m)까지 37.5m는 건축물대장 수치와 일치한다. 모형은 기존대로 띠 아래 지형 최저점에서 42.75m를 쓴다. 실측 기준점과 게임 지형의 일치 여부는 미확인이다. 세로 2.25m 단위와 단차는 18쪽 외벽 그림을 단순화했다.
+- `node tests/library-scale.cjs`로 원근 모델, 기둥 밑면, 보행 여유와 양방향 시야를 확인한다. 본관 통로에서는 천장 단면으로 근거리 카메라만 제한하고 밖으로 걸어 나가면 선택한 거리로 되돌린다.
+
 ## 8. 75동 융합관, 75-1동 제3학생식당 (b75.js, 2026-11-29)
 - buildings.js 는 B75 가 켜져 있으면 75, 75-1 을 건너뜀(`?b75=0` 이면 예전 일반 생성). 자세한 근거, 해석, 남은 확인은 [[gwanak-b75]].
 ## 8. 자연대 500동 단지 b500.js (2026-11-29)

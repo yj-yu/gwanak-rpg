@@ -183,7 +183,7 @@ function doAct(){const r=role(),j=job(r);if(!j||!j.rp)return;const a=j.rp.act;if
 let seenT=0;
 function rpTick(r){const j=job(r);if(!j||!j.rp||QUIET)return;const s=my(r);const h=H();
   if(s.mornD!==day()&&h>=5&&h<12&&cardFree()){s.mornD=day();T(()=>G.toast(`☀️ ${tr(j.rp.hi)} ${tr(j.rp.morn)}`));}
-  if(!s.welcome&&cardFree()){s.welcome=1;const cn=T(()=>Cosmetics.info(j.cos).n,"");
+  if(!s.welcome&&cardFree()){s.welcome=1;const cn=T(()=>window.Cosmetics?.info(j.cos)?.n,"");
     note("📒 "+tr(j.n),L("직업 수첩에서 이야기와 오늘 할 일을 볼 수 있어요","See your story and today's tasks in the job notebook")+(cn?`. 👕 ${L("추천 복장","Suggested outfit")}: ${cn}`:""));}
   const now=Date.now();if(now-seenT<20000||G.P.inside)return;seenT=now;
   const n=nearNpc(10);if(!n||n._jqSeen===day()+":"+r||Math.random()>0.4)return;n._jqSeen=day()+":"+r;
@@ -229,7 +229,7 @@ function open(){if(!G)return;const r=role();if(!r){G.toast(L("먼저 신분을 �
       else if(!ok){pr=" 📍"+plabel(place(d.at))+(d.w&&WIN[d.w]?" ⏰ "+WIN[d.w][2]:"");}
       h+=`<li style="margin:3px 0">${ok?"✅":d.wk?"🗓️":"☀️"} ${E(tr(d.d))}<small>${E(pr)}</small></li>`;}
     h+=`</ul>`;}
-  if(j.cos){const cn=T(()=>Cosmetics.info(j.cos).n,"");if(cn)h+=`<p class="note">👕 ${E(L("추천 복장","Suggested outfit"))}: ${E(cn)} ${T(()=>Cosmetics.owned(j.cos),false)?"✅":"("+E(L("이야기를 끝내면 받아요","earned by finishing the story"))+")"}</p>`;}
+  if(j.cos){const cn=T(()=>window.Cosmetics?.info(j.cos)?.n,"");if(cn)h+=`<p class="note">👕 ${E(L("추천 복장","Suggested outfit"))}: ${E(cn)} ${T(()=>Cosmetics.owned(j.cos),false)?"✅":"("+E(L("이야기를 끝내면 받아요","earned by finishing the story"))+")"}</p>`;}
   G.cardOpen(L("📒 직업 수첩","📒 Job notebook"),`${ro.icon} ${ro.name}: ${tr(j.n)}`,h);
   if(cs&&avail(r,cs)&&cs.k!=="cnt"){
     const here=atTg(place(cs.at));
@@ -241,7 +241,8 @@ function open(){if(!G)return;const r=role();if(!r){G.toast(L("먼저 신분을 �
   if(spotAct)G.act(spotAct[0],()=>{G.closeCard();spotAct[1]();},true);
   if(jd&&jd.abil)G.act(jd.abil[0],()=>{G.closeCard();jd.abil[1]();});
   if(j.rp)G.act(`${j.rp.act.e} ${tr(j.rp.act.l)}`,()=>{G.closeCard();doAct();});
-  if(window.Custom&&Custom.open)G.act(L("👕 옷장","👕 Wardrobe"),()=>{G.closeCard();T(()=>Custom.open());});
+  const wardrobe=window.CampusAvatar||window.Custom;
+  if(wardrobe?.open)G.act(L("👕 옷장","👕 Wardrobe"),()=>{G.closeCard();wardrobe.open();});
   if(window.JobCoop){G.act(L("🤝 상생 의뢰판","🤝 Co-op Board"),()=>T(()=>JobCoop.open()));G.act(L("🧭 지금 뭐 하지?","🧭 What now?"),()=>T(()=>JobCoop.compass()));}
   if(window.JobsExt)G.act(L("🪜 직업 단계","🪜 Job stages"),()=>T(()=>JobsExt.card()));
   G.act(L("닫기","Close"),G.closeCard,true);}

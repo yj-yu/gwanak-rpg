@@ -1,0 +1,96 @@
+// node tests/building-preview.cjs
+// Exercise the real boot loop before the district models arrive.
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const THREE = require('../three.min.js');
+const D = require('../campus.json');
+const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+const index = read('index.html');
+const start = index.indexOf('const B=[];\nD.b.forEach(');
+const end = index.indexOf('const NAMED=B.filter',start);
+assert.ok(start >= 0 && end > start);
+const scene = new THREE.Scene();
+const context = vm.createContext({ THREE, D, scene, styleOf:()=>'stone', MATS:{stone:new THREE.MeshBasicMaterial()} });
+context.window = context;
+vm.runInContext(read('campus-register.js'),context);
+vm.runInContext(read('building-geometry.js'),context);
+const {BuildingGeometry:geometry,CampusRegister:register} = context;
+const build = vm.runInContext('(hAt)=>{'+index.slice(start,end)+'\nreturn B;}',context);
+const close = (a,b) => assert.ok(Math.abs(a-b)<.0001, a+' != '+b);
+const snapshot = JSON.stringify(D.b);
+
+for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
+  const result = build(terrain);
+  const tower = result.find(b=>b.dong==='302');
+  assert.equal(tower.fl,10,'302 must start with its registered ten floors');
+  close(tower.h,39.7);
+  let corrected = 0;
+  for (const b of result) {
+    const raw=D.b[b.i], heights=b.p.map(([x,z])=>terrain(x,z));
+    const low=Math.min(...heights), high=Math.max(...heights);
+    const profile=geometry.shellProfile(raw,low,high);
+    if (!profile) {
+      assert.equal(b.fl,raw.fl);
+      assert.equal(b.h,raw.h);
+      continue;
+    }
+    corrected++;
+    const r=register[b.dong];
+    assert.ok(r && r.height && r.floors);
+    assert.equal(b.fl,r.floors);
+    close(b.h,r.height);
+    assert.ok(b.top>=low+r.height-.001 && b.top<=high+r.height+.001);
+    close(b.H,b.top-low);
+    const mesh=b.mesh.geometry;
+    mesh.computeBoundingBox();
+    close(mesh.boundingBox.max.y+b.mesh.position.y,b.top);
+    close(mesh.boundingBox.min.y+b.mesh.position.y,low-.3);
+    const old=geometry.shell(b.p,raw.h+high-low,false);
+    assert.deepEqual(mesh.index.array,old.index.array);
+    assert.equal(mesh.attributes.position.count,old.attributes.position.count);
+    const uv=mesh.attributes.uv, i=mesh.index.getX(mesh.groups[1].start);
+    close((uv.getY(i)-uv.getY(i+2))*b.h/mesh.boundingBox.max.y,3.8*b.fl);
+    old.dispose();
+  }
+  assert.equal(corrected,75);
+  assert.equal(JSON.stringify(D.b),snapshot);
+  for (const b of result) {scene.remove(b.mesh);b.mesh.geometry.dispose();}
+}
+for (const input of [{d:'62-1'},{d:'16-1'},{d:'302',layer:1},{d:'302',wingOf:'301'},
+                     {d:'302',shelterType:'gazebo'},{d:'_test'}]) {
+  assert.equal(geometry.shellProfile(input,5,10),null);
+}
+// With the engineering module present, one visible tower and its lower wings
+// replace the single full-height block before the road model is ready.
+Object.assign(context,{location:{search:''},URLSearchParams,navigator:{userAgent:'node'},
+  innerWidth:1080,innerHeight:820,setTimeout(){},setInterval(){},addEventListener(){}});
+vm.runInContext(read('eng-towers.js'),context);
+assert.equal(context.EngTowers.ready,false);
+const early=build(()=>50);
+for (const [id,probes] of [
+  ['301',[[125,1288,17.08],[121,1340,17.08],[128,1380,73.47]]],
+  ['302',[[128,1450,30.3],[126,1501,27.5],[120,1522,39.7]]]
+]) {
+  const b=early.find(x=>x.dong===id), mesh=b.mesh, geo=mesh.geometry;
+  const simple=geometry.shell(b.p,b.H+.3,false);
+  assert.ok(geo.index.count<=simple.index.count);
+  simple.dispose();
+  assert.equal(geo.groups.length,2);
+  assert.equal(geo.groups[0].count,geo.groups[1].start);
+  assert.equal(geo.groups[1].start+geo.groups[1].count,geo.index.count);
+  mesh.updateMatrixWorld();
+  for (const [x,z,roof] of probes){
+    const ray=new THREE.Raycaster(new THREE.Vector3(x,200,z),new THREE.Vector3(0,-1,0));
+    const hit=ray.intersectObject(mesh,false)[0];
+    assert.ok(hit,'missing roof on '+id+' over '+x+', '+z);
+    close(hit.point.y,50+roof);
+  }
+}
+for(const b of early){scene.remove(b.mesh);b.mesh.geometry.dispose();}
+assert.equal(JSON.stringify(D.b),snapshot);
+context.CampusRegister=undefined;
+assert.equal(geometry.shellProfile({d:'302'},5,10),null);
+console.log('PASS campus shell grades, floor spacing and bounded triangle counts on level and sloping sites');

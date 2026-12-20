@@ -269,6 +269,8 @@ function boot(){X=window.RPGX;G=window.__g;if(!X||!G||!window.THREE||!window.RPG
     ready=true;console.log("[SpecialNPC]",D.npcs.length);
   }).catch(e=>console.warn("SNPC load",e));}
 window.SpecialNPC={get S(){return S;},get D(){return D;},get RT(){return RT;},list:()=>D?D.npcs.map(n=>n.id):[],talk,open:notebook,notebook,place,hauntNow:id=>hauntNow(byId(id)),frame,press,
+  // 카메라가 멀리 있어도 대화 안내가 가리키는 인물은 그리도록 같은 판정을 내준다.
+  get talkTarget(){const n=nearest();return n?RT[n.id].obj:null;},
   active:id=>{const r=RT[id];return !!(r&&r.obj.visible);},lvOf,st,_t:{arrive,setLv:(id,l)=>{st(id).fp=LV[l];save();},questTick,betResolve,lunchOn,reset:()=>{S=S0();save();}}};
 boot();
 })();

@@ -61,26 +61,28 @@ if(API.off){API.ready=true;API.stats=()=>({off:true});API.setGhosts=()=>{};API.s
 
 /* ───────── 사람 몸: KO-OP 거리 시민 아키타입(koop/crowd-body.js, avatar-assets/citizens) ─────────
    아키타입 7종을 지오메트리 하나로 합치고, 구운 걷기와 서기 뼈 텍스처로 움직인다. 쉬는 틈에 받으니 첫 화면 크기는 그대로.
-   인스턴스 속성: iC0 윗옷, iC1 아래옷, iC2 피부, iC3 머리, iC4 소품, iAnim(위상, 걷는 정도, 비트 + 32 * 아키타입). 비트 16 안경 */
+   인스턴스 속성: iC0 윗옷, iC1 아래옷, iC2 피부, iC3 머리, iAnim(위상, 걷는 정도, 비트 + 32 * 아키타입). 비트 16 안경 */
 let BODY=null,bodyP=null;
 function loadBody(){return bodyP||(bodyP=(async()=>{
   if(!T.GLTFLoader)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="gltf-loader.js";s.onload=ok;s.onerror=no;document.head.appendChild(s);});
-  const m=await import(new URL("koop/crowd-body.js",document.baseURI).href);
+  const m=await import(new URL("koop/crowd-body.js?v=2",document.baseURI).href);
   BODY=await m.loadCrowdBody(T,new URL("avatar-assets/citizens/",document.baseURI).href);return BODY;})());}
 // 신분에 맞는 아키타입: 학생은 젊은이, 교수와 교직원은 직장인, 동네 어르신은 어르신, 식당과 시설은 작업복
 const ARCH_BODY={fresh:["kr-youth-m","kr-youth-f"],senior:["kr-youth-m","kr-youth-f"],grad:["kr-youth-m","kr-youth-f","kr-office-m"],club:["kr-youth-m","kr-youth-f"],
   prof:["kr-office-m","kr-office-f","kr-senior-m"],admin:["kr-office-m","kr-office-f"],staff:["kr-worker"],tour:["kr-youth-f","kr-office-m","kr-senior-f"],
   hiker:["kr-senior-m","kr-senior-f","kr-office-m","kr-worker"],resident:["kr-senior-m","kr-senior-f","kr-office-f"],exchange:["kr-youth-m","kr-youth-f"]};
 function bodyFor(arch,r){const ids=ARCH_BODY[arch]||ARCH_BODY.fresh,A=BODY&&BODY.arch||{};for(let t=0;t<ids.length;t++){const b=A[ids[(Math.floor(r*ids.length)+t)%ids.length]];if(b)return b;}return {k:2,h:1.75};}
-function fitBody(lk,arch,r){const b=bodyFor(arch,r);lk.k=b.k;lk.h*=1.78/b.h;return lk;}
+// 시민 GLB는 이미 미터 단위다. 일반 행인은 모델 고유의 키에 개인차만 곱한다.
+function fitBody(lk,arch,r,profile){
+  const b=bodyFor(arch,r);lk.k=b.k;
+  if(profile)BODY.fitProfile(lk,profile,b.h);
+  return lk;}
 
 /* ───────── 그리기 묶음 ───────── */
-const R={near:null,far:null,mat:null,cap:0,ms:0};
-function mkIM(geo,cap){const g=new T.BufferGeometry();g.index=geo.index;for(const k in geo.attributes)g.setAttribute(k,geo.attributes[k]);g.boundingSphere=geo.boundingSphere;const att={};for(const k of ["iC0","iC1","iC2","iC3","iC4","iAnim"]){const a=new T.InstancedBufferAttribute(new Float32Array(cap*3),3);a.setUsage(T.DynamicDrawUsage);g.setAttribute(k,a);att[k]=a;}
-  const im=new T.InstancedMesh(g,R.mat,cap);im.customDepthMaterial=BODY.depth;im.instanceMatrix.setUsage(T.DynamicDrawUsage);im.frustumCulled=false;im.count=0;im.name="crowd";im.userData.att=att;return im;}
-function alloc(cap){const G=window.__g;if(!BODY)return;if(!R.mat)R.mat=BODY.material;
-  for(const k of ["near","far"])if(R[k]){G.scene.remove(R[k]);for(const n of ["iC0","iC1","iC2","iC3","iC4","iAnim"])R[k].geometry.deleteAttribute(n);R[k].dispose&&R[k].dispose();}
-  R.near=mkIM(BODY.geometry,cap);R.far=mkIM(BODY.geometry,cap);R.cap=cap;R.near.castShadow=shadowOK();R.near.receiveShadow=false;R.far.castShadow=false;
+const R={near:null,far:null,cap:0,ms:0};
+function alloc(cap){const G=window.__g;if(!BODY)return;
+  for(const k of ["near","far"])if(R[k]){G.scene.remove(R[k]);R[k].dispose();R[k].geometry.dispose();}
+  R.near=BODY.makeBatch(cap);R.far=BODY.makeBatch(cap);R.cap=cap;R.near.castShadow=shadowOK();R.near.receiveShadow=false;R.far.castShadow=false;
   G.scene.add(R.near,R.far);}
 const shadowOK=()=>!MOBILE&&!(window.GFX&&GFX.tier==="low");
 addEventListener("gwanak:gfx",()=>{if(R.near)R.near.castShadow=shadowOK();});
@@ -104,16 +106,33 @@ function makeLook(arch){const LK=(window.ASSETS&&ASSETS.looks)||{};const k=ARCH_
   if(arch==="grad"&&rnd()<0.3)fl|=1;if(rnd()<0.32&&arch!=="hiker")fl|=4;if((arch==="grad"||arch==="prof")&&rnd()<0.55)fl|=16;if(rnd()<0.55&&arch!=="prof")fl|=8;
   return fitBody({c:[rgb(top),rgb(pick(lk.bot)),rgb(pick(SKIN)),rgb(old?pick(GRAY):pick(HAIR)),rgb(pick(ACC))],fl,h:0.97+rnd()*0.06,w:0.95+rnd()*0.1},arch,rnd());}
 // 분신(부재중 캐릭터)의 차림: 꾸미기 look이 있으면 그 색, 없으면 몸 색(body)과 id에서 나온 고정 색
-const ghostLookCache=new Map();
-function ghostLook(c){const key=c.id+"|"+JSON.stringify(c.look||null)+"|"+c.role;let g=ghostLookCache.get(key);if(g)return g;
-  const l=c.look||{},h=H32(c.id),hx=v=>typeof v==="string"&&/^#[0-9a-fA-F]{6}$/.test(v);
+const ghostLookCache=new Map(),EMPTY_LOOK={};
+function sameLook(a,b){
+  return a.av1===b.av1&&a.av2===b.av2&&a.av3===b.av3&&a.sex===b.sex&&a.h===b.h&&a.w===b.w&&
+    a.top===b.top&&a.body===b.body&&a.bot===b.bot&&a.skin===b.skin&&a.hair===b.hair&&a.face===b.face;
+}
+function ghostLook(c){
+  const av=window.CampusAvatar?.status==="ready"?window.CampusAvatar:null;
+  // 이동 정보가 갱신되어도 옷이 같으면 문자열이나 새 색상 배열을 만들지 않는다.
+  const l=c.look||EMPTY_LOOK,prev=ghostLookCache.get(c.id);
+  if(prev&&prev.av===av&&prev.role===c.role&&prev.sex===c.sex&&sameLook(prev.l,l))return prev.g;
+  const h=H32(c.id),hx=v=>typeof v==="string"&&/^#[0-9a-fA-F]{6}$/.test(v);
   const top=hx(l.top)?l.top:hx(l.body)?l.body:"#3f6fb5",bot=hx(l.bot)?l.bot:["#2f3e55","#3b5b8a","#2c2c33","#5c5246"][h%4];
-  const skin=hx(l.skin)?l.skin:SKIN[(h>>>3)%SKIN.length],hair=hx(l.hair)?l.hair:HAIR[(h>>>6)%HAIR.length],acc=hx(l.hatc)?l.hatc:hx(l.packc)?l.packc:ACC[(h>>>9)%ACC.length];
-  let fl=0;if((l.back&&l.back!=="none")||c.role==="hiker"||(!l.kind&&c.role==="student"&&h%3))fl|=1;if((l.hat&&l.hat!=="none")||c.role==="hiker")fl|=2;if(/long|bob|pony/.test(l.hs||""))fl|=4;
-  if(/glass/.test(l.face||""))fl|=16;if(!hx(l.shoe)||col.set(l.shoe).getHSL({h:0,s:0,l:0}).l>0.5)fl|=8;
-  const ar=c.role==="prof"?"prof":c.role==="hiker"?"hiker":c.role==="staff"?"staff":"fresh",sx=/^f/.test(String(c.sex||l.sex||""))?1:/^m/.test(String(c.sex||l.sex||""))?0:(h>>>12)%2;
-  g=fitBody({c:[rgb(top),rgb(bot),rgb(skin),rgb(hair),rgb(acc)],fl,h:Math.max(0.9,Math.min(1.1,+l.h||1)),w:Math.max(0.9,Math.min(1.12,+l.w||1))},ar,ar==="fresh"?sx*0.5+0.25:((h>>>15)%97)/97);
-  if(ghostLookCache.size>600)ghostLookCache.clear();ghostLookCache.set(key,g);return g;}
+  const skin=hx(l.skin)?l.skin:SKIN[(h>>>3)%SKIN.length],hair=hx(l.hair)?l.hair:HAIR[(h>>>6)%HAIR.length];
+  let fl=/glass/.test(l.face||"")?16:0;
+  // 근경(koop/campus.js)과 같은 꾸미기 정보를 쓴다. 예전 분신은 기존 look으로 표시한다.
+  let profile=null;
+  if(av?.decode)for(const t of [l.av1,l.av2,l.av3]){
+    if(typeof t==="string"&&/^[vw][0-9a-z]{15}$/.test(t)&&(profile=av.decode(t)))break;
+  }
+  const colors=profile?.colors||{};
+  if(profile?.acc?.glasses)fl|=16;
+  const ar=c.role==="prof"?"prof":c.role==="hiker"?"hiker":c.role==="staff"?"staff":"fresh";
+  const sex=profile?.body||c.sex||l.sex||"",sx=/^f/.test(sex)?1:/^m/.test(sex)?0:(h>>>12)%2;
+  const r=profile||ar==="fresh"?(Math.min(sx,ARCH_BODY[ar].length-1)+.5)/ARCH_BODY[ar].length:((h>>>15)%97)/97;
+  const g=fitBody({c:[rgb(hx(colors.top)?colors.top:top),rgb(hx(colors.bottom)?colors.bottom:bot),
+    rgb(hx(colors.skin)?colors.skin:skin),rgb(hx(colors.hair)?colors.hair:hair)],fl,h:Math.max(0.9,Math.min(1.1,+l.h||1)),w:Math.max(0.9,Math.min(1.12,+l.w||1))},ar,r,profile);
+  if(ghostLookCache.size>600)ghostLookCache.clear();ghostLookCache.set(c.id,{av,role:c.role,sex:c.sex,l:{...l},g});return g;}
 
 /* ───────── 가고 싶은 곳(핫스팟) ───────── */
 let HS=[];const KINDS=["FOOD","LECT","LIB","LAB","DORM","CLUB","GATE","PARK","MOUNT","ADMIN","FEST"];
@@ -203,10 +222,6 @@ let last=performance.now(),fpsAcc=0,fpsN=0,fpsT=0,denseT=0,target=0,activeN={n:0
 function poolSize(){return Math.round(BASE*API.mult*POOL_K);}
 function resize(){const n=poolSize();while(W.length<n)W.push(makeWalker(W.length));if(W.length>n){for(const w of W.slice(n))if(w.st)activeN.n--;W.length=n;}
   const cap=n+API.ghostCaps().lod+8;if(cap>R.cap)alloc(Math.ceil(cap*1.2));}
-function writeInst(im,idx,x,y,z,yaw,lk,ph,amp){const a=im.instanceMatrix.array,o=idx*16,s=1.12*lk.h,sw=s*lk.w,c=Math.cos(yaw),sn=Math.sin(yaw);
-  a[o]=c*sw;a[o+1]=0;a[o+2]=-sn*sw;a[o+3]=0;a[o+4]=0;a[o+5]=s;a[o+6]=0;a[o+7]=0;a[o+8]=sn*sw;a[o+9]=0;a[o+10]=c*sw;a[o+11]=0;a[o+12]=x;a[o+13]=y;a[o+14]=z;a[o+15]=1;
-  const at=im.userData.att,j=idx*3;for(let k=0;k<5;k++){const cc=lk.c[k],arr=at["iC"+k].array;arr[j]=cc[0];arr[j+1]=cc[1];arr[j+2]=cc[2];}
-  const an=at.iAnim.array;an[j]=ph;an[j+1]=amp;an[j+2]=(lk.fl&31)+32*(lk.k||0);}
 const yAt=(x,z)=>G.hAt(x,z)+(window.Roads&&Roads.lift?Roads.lift(x,z):0);
 function tick(now){requestAnimationFrame(tick);if(!G||!R.near)return;BODY.uniforms.uT.value=now/1000;
   const rdt=Math.min(0.1,(now-last)/1000);last=now;frame++;if(document.hidden)return;const t0=performance.now();
@@ -219,11 +234,11 @@ function tick(now){requestAnimationFrame(tick);if(!G||!R.near)return;BODY.unifor
   runPaths(MOBILE?1.2:2.5);
   const cam=G.camera,cx=cam.position.x,cz=cam.position.z;pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);fr.setFromProjectionMatrix(pm);
   const nearCap=Math.round((MOBILE?40:150)*budget*Math.min(1.5,API.mult)),drawCap=Math.round(R.cap*budget);
-  let nN=0,nF=0;const N=R.near,F=R.far;
+  let nN=0,nF=0;const N=R.near,F=R.far,{writeInst,finishBatch}=BODY;
   // 분신 원경 먼저(사람이 만든 캐릭터가 우선)
-  for(const a of GH){if(nN+nF>=drawCap)break;const lk=ghostLook(a.c);const d=Math.hypot(a.x-cx,a.z-cz);if(d>VIEW_R)continue;
+  for(const a of GH){if(nN+nF>=drawCap)break;const d=Math.hypot(a.x-cx,a.z-cz);if(d>VIEW_R)continue;
     const y=yAt(a.x,a.z);sp.center.set(a.x,y+1,a.z);if(!fr.intersectsSphere(sp))continue;
-    let g=ghPh.get(a.id);if(!g){g={ph:H32(a.id)%628/100,amp:0,x:a.x,z:a.z};ghPh.set(a.id,g);if(ghPh.size>800)ghPh.clear();}
+    const lk=ghostLook(a.c);let g=ghPh.get(a.id);if(!g){g={ph:H32(a.id)%628/100,amp:0,x:a.x,z:a.z};ghPh.set(a.id,g);if(ghPh.size>800)ghPh.clear();}
     const mv=Math.hypot(a.x-g.x,a.z-g.z);g.x=a.x;g.z=a.z;g.ph+=Math.min(mv,1.2)*3.2;g.amp+=((mv>0.01||a.mv?0.7:0)-g.amp)*Math.min(1,rdt*8);
     if(d<NEAR_R&&nN<nearCap)writeInst(N,nN++,a.x,y,a.z,a.yaw||0,lk,g.ph,g.amp);else writeInst(F,nF++,a.x,y,a.z,a.yaw||0,lk,g.ph,g.amp);}
   // 행인: 화면에 보이는 사람은 매 프레임, 화면 밖이나 시야 밖은 16프레임에 한 번 움직인다(밀린 시간은 모아서).
@@ -237,7 +252,7 @@ function tick(now){requestAnimationFrame(tick);if(!G||!R.near)return;BODY.unifor
     sp.center.set(w.x,y+1,w.z);w.vis=fr.intersectsSphere(sp);if(!w.vis)continue;
     const mv=w.st===1;w.amp+=((mv?0.7:0)-w.amp)*Math.min(1,rdt*8);if(mv)w.ph+=Math.min(w.v*gdt0,1.2)*3.2;
     if(w.dist<NEAR_R&&nN<nearCap)writeInst(N,nN++,w.x,y,w.z,w.yaw,w.lk,w.ph,w.amp);else writeInst(F,nF++,w.x,y,w.z,w.yaw,w.lk,w.ph,w.amp);}
-  for(const [im,n] of [[N,nN],[F,nF]]){im.count=n;im.visible=n>0;if(n){im.instanceMatrix.needsUpdate=true;for(const k in im.userData.att)im.userData.att[k].needsUpdate=true;}}
+  finishBatch(N,nN);finishBatch(F,nF);
   R.drawn=[nN,nF];const tc=performance.now()-t0;R.ms=R.ms*0.95+tc*0.05;}
 
 /* ───────── 설정 > 화면 > 인파 ───────── */

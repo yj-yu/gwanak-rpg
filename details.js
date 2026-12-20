@@ -87,13 +87,61 @@ const LIBS=(G.LIBS||[]),FOODS=(G.FOODS||[]),DORMS=(G.DORMS||[]),LECTS=(G.LECTS||
   for(const d of doorsOf(G.NAMED.slice(0,80)))if(rnd()<0.3){const [x,z]=at(d,4,3);P3.push([x,z,rnd()*6,0.5]);}
   stats.pot=inst(pot,P1);stats.parcel=inst(boxes,P2);SP.parcel=P2;{const cim=new T.InstancedMesh(cup,MAT,Math.max(1,P3.length));P3.forEach((l,i)=>{Q.setFromAxisAngle(Y,l[2]);M.compose(V.set(l[0],G.hAt(l[0],l[1])+0.5,l[1]),Q,ONE);cim.setMatrixAt(i,M);});cim.count=P3.length;scene.add(cim);SP.cup={list:P3,im:cim};stats.cup=P3.length;}}
 
-/* 8) 캠퍼스 지도 안내판: 정문 */
-{const c=document.createElement("canvas");c.translate=false;c.width=512;c.height=320;const g=c.getContext("2d");g.fillStyle="#0e3b6b";g.fillRect(0,0,512,320);g.fillStyle="#fff";g.font="bold 28px sans-serif";g.fillText("캠퍼스 안내도",20,40);
-  g.fillStyle="#cfe3c4";g.fillRect(20,56,472,244);const xs=G.NAMED.map(b=>b.c[0]),zs=G.NAMED.map(b=>b.c[1]);const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
-  for(const b of G.NAMED){const px=24+(b.c[0]-x0)/(x1-x0||1)*464,py=60+(b.c[1]-z0)/(z1-z0||1)*236;g.fillStyle=b===G.LIB?"#e74c3c":"#8a6d5a";g.fillRect(px-3,py-3,6,6);}
-  const GP0=A.gate?[A.gate.position.x,A.gate.position.z]:G.GATE;const gx=24+(GP0[0]-x0)/(x1-x0||1)*464,gy=60+(GP0[1]-z0)/(z1-z0||1)*236;g.fillStyle="#e67e22";g.beginPath();g.arc(gx,gy,8,0,7);g.fill();g.fillStyle="#000";g.font="bold 16px sans-serif";g.fillText("현위치",gx+10,gy+5);
-  const tex=new T.CanvasTexture(c);const g2=new T.Group();g2.add(new T.Mesh(merge([box("#2c3e50",0,1.45,-0.06,3.3,2.2,0.1),box("#2c3e50",-1.5,0.5,-0.06,0.12,1,0.12),box("#2c3e50",1.5,0.5,-0.06,0.12,1,0.12)]),MAT));
-  const f=new T.Mesh(new T.PlaneGeometry(3.1,1.95),new T.MeshLambertMaterial({map:tex}));f.position.set(0,1.45,0);g2.add(f);const [gx0,gz0]=A.gate?[A.gate.position.x,A.gate.position.z]:G.GATE;const x=gx0+6,z=gz0+12;/* 정문 아치 바로 안쪽 보행 광장(OSM highway=pedestrian) */g2.position.set(x,G.hAt(x,z),z);g2.rotation.y=Math.atan2(gx0-x,gz0-z);scene.add(g2);stats.mapboard=1;SP.mapboard=[[x,z]];}
+/* 8) 정문 안내도. 교표와 연못을 비우고 동쪽에 둔다. E 상호작용도 같은 좌표를 쓴다. */
+{
+  const [gx,gz]=A.gate?[A.gate.position.x,A.gate.position.z]:G.GATE;
+  const plaza=window.GatePlaza&&!GatePlaza.off&&A.gate;
+  const x=gx+(plaza?12:6),z=gz+12;
+  const c=document.createElement("canvas");c.translate=false;c.width=512;c.height=320;
+  const g=c.getContext("2d"),en=window.I18N?.lang==="en";
+  const navy="#153769",orange="#c64b1c";
+  g.fillStyle=navy;g.fillRect(0,0,512,320);
+  g.fillStyle="#fff";g.font="bold 24px sans-serif";
+  g.fillText(en?"Gwanak Campus":"관악캠퍼스 안내도",18,34);
+  g.font="bold 15px sans-serif";g.textAlign="right";g.fillText(en?"SNU":"서울대학교",494,32);
+  g.textAlign="left";g.fillStyle="#fbfaf7";g.fillRect(6,50,500,264);
+  // 기존 512×320 텍스처 한 장. 지도는 북쪽이 위, 두 축이 같은 축척이다.
+  const D=G.D,[x0,z0,x1,z1]=D.bounds,s=Math.min(236/(x1-x0),246/(z1-z0));
+  const X=u=>132+(u-(x0+x1)/2)*s,Z=v=>182+(v-(z0+z1)/2)*s;
+  const trace=pts=>{
+    g.moveTo(X(pts[0][0]),Z(pts[0][1]));
+    for(let i=1;i<pts.length;i++)g.lineTo(X(pts[i][0]),Z(pts[i][1]));
+  };
+  g.fillStyle="#dbe7db";g.fillRect(12,56,240,252);
+  g.save();g.beginPath();g.rect(12,56,240,252);g.clip();
+  g.beginPath();
+  for(const r of D.r)if(/^(service|residential|primary|secondary|tertiary|trunk|unclassified)$/.test(r.t)&&r.p?.length>1)trace(r.p);
+  g.lineWidth=1.4;g.strokeStyle="#fff";g.stroke();
+  g.fillStyle="#617781";g.beginPath();
+  for(const b of D.b)if(b.p?.length>=3){trace(b.p);g.closePath();}
+  g.fill();g.restore();
+  g.fillStyle=navy;g.font="bold 15px sans-serif";g.fillText("N",22,91);
+  g.beginPath();g.moveTo(28,60);g.lineTo(22,75);g.lineTo(34,75);g.closePath();g.fill();
+  g.fillRect(21,294,s*500,3);g.font="13px sans-serif";g.fillText("500 m",21,291);
+  const pin=(i,pos,title)=>{
+    const marker=(u,v)=>{
+      g.beginPath();g.arc(u,v,10,0,Math.PI*2);
+      g.fillStyle=i?navy:orange;g.fill();g.strokeStyle="#fff";g.lineWidth=1.5;g.stroke();
+      g.fillStyle="#fff";g.font="bold 14px sans-serif";g.textAlign="center";g.fillText(i||"•",u,v+5);
+    };
+    const y=90+60*i;
+    marker(X(pos[0]),Z(pos[1]));marker(278,y);
+    g.textAlign="left";g.fillStyle=i?navy:orange;g.font="bold 19px sans-serif";g.fillText(title,298,y+7,198);
+  };
+  pin(0,[x,z],en?"You are here":"현위치");
+  const sites=[["149","대운동장","Stadium"],["62","중앙도서관","Central Library"],["301","제1공학관","Engineering I"]];
+  sites.forEach(([id,ko,name],i)=>{const b=D.b.find(b=>b.d===id);if(b)pin(i+1,b.c,en?name:ko);});
+  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
+  const board=new T.Group();board.name="gate-mapboard";
+  board.add(new T.Mesh(merge([box("#2c3e50",0,1.45,0,3.3,2.2,.1),
+    box("#2c3e50",-1.5,.45,0,.12,1.2,.12),box("#2c3e50",1.5,.45,0,.12,1.2,.12)]),MAT));
+  // 앞뒤 UV가 각각 바로 읽히는 한 메시. 기존 테두리에서 양면을 1cm씩 띄운다.
+  const face=new T.Mesh(new T.BoxGeometry(3.1,1.95,.12),new T.MeshLambertMaterial({map:tex}));
+  face.position.y=1.45;board.add(face);
+  const ground=window.GatePlaza?.walkHeight?.(x,z)??G.standingHeight?.(x,z)??G.hAt(x,z);
+  board.position.set(x,ground,z);board.rotation.y=Math.atan2(gx-x,gz-z);
+  scene.add(board);stats.mapboard=1;SP.mapboard=[[x,z]];
+}
 
 /* ── 움직이는 것들 ── */
 /* 9) 비둘기 무리: 식당, 학생회관 앞에서 콕콕, 가까이 가면 날아오름 */

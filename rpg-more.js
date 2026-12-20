@@ -18,7 +18,7 @@ const NEWROLES={
  driver:{name:"셔틀 기사",icon:"🚌",color:"#2e8b57",tag:"셔틀 기사",
    pitch:"교내 셔틀 운전대를 잡았어요. 정문부터 신소재까지 실제 정류장 순서대로 달리고, 정류장에 서면 E로 문을 열어 승객을 태우세요. 문을 안 열고 지나치면 민원이 들어와요.",
    ability:"셔틀 운전, 정류장 승객 태우기, 기다려 주기(인기 +)",goals:[["pax","승객 수송",150],["served","정류장 정차 처리",30],["missedLow","놓친 정류장 3곳 이하",1],["laps","왕복 완주",3]]},
- cat:{name:"캠퍼스 고양이",icon:"🐈",color:"#f3a64a",tag:"고양이",
+ cat:{name:"캠퍼스 고양이",icon:"🐈",color:"#f3a64a",tag:"고양이",start:faceDeck,
    pitch:"자하연 출신 노란 고양이로 하루를 살아요. 사람에게 애교를 부려 간식을 얻고, 볕 좋은 곳에서 낮잠을 자고, 고양이 명당을 내 영역으로 만드세요. 건물 안에는 못 들어가요.",
    ability:"애교(간식 획득), 낮잠(체력 회복), 영역 표시",goals:[["snack","간식 얻기",10],["nap","낮잠(분)",240],["turf","영역 표시",5],["photo","사진 찍히기",3]]},
  // 5차: 식당 조리사. 일과, 배식 러시, 신메뉴, 단골은 rpg-life.js
@@ -111,6 +111,13 @@ function driverServe(){const b=myBus();if(!(b&&b.wait>0&&b.stop))return false;if
   return true;}
 
 /* ───────── 캠퍼스 고양이 ───────── */
+// 정문을 향하던 기본 시점은 자하연 버드나무 안에 걸린다. 출발할 때만 수변 데크를 향한다.
+function faceDeck(opt,g){
+  const {x,z}=g.P,at=opt?.resumeAt;
+  if(g.fpv||(at&&Math.hypot(at.x-x,at.z-z)>1))return;
+  const shore=g.JAHA?.p,end=shore?.[shore.length-1];
+  if(end){g.camYaw=Math.atan2(x-end[0],z-end[1]);g.camPitch=.31;}
+}
 const TURF=[["jaha","자하연 벤치",()=>{const a=G.D.a.find(a=>a.n==="자하연");return a?[a.p.reduce((s,p)=>s+p[0],0)/a.p.length,a.p.reduce((s,p)=>s+p[1],0)/a.p.length]:null;}],
  ["budle","버들골 잔디",()=>{const a=G.D.a.find(a=>a.n==="버들골");return a?[a.p.reduce((s,p)=>s+p[0],0)/a.p.length,a.p.reduce((s,p)=>s+p[1],0)/a.p.length]:null;}],
  ["lib","중앙도서관 앞 계단",()=>G.LIB?G.NODES[G.LIB.door].slice(0,2):null],["su","학생회관 뒤 그늘",()=>G.SU?G.NODES[G.SU.door].slice(0,2):null],
@@ -127,7 +134,9 @@ function snapshot(){const P=G.P;try{localStorage.setItem(SAVE,JSON.stringify({v:
   W:{stats:W.stats,bag:W.bag,eq:W.eq,boss:[...W.boss]},S:{done:[...S.done],titles:S.titles,title:S.title,found:S.found,story:S.story,step:S.step},
   M:{coop:M.coop,brk:M.brk,quizOk:M.quizOk,histOk:M.histOk,ojak:M.ojak,titles:[...M.titles],pax:M.pax,stopsServed:M.stopsServed,missed:M.missed,laps:M.laps,snack:M.snack,nap:M.nap,turf:[...M.turf],photo:M.photo}}));M.lastSave=Date.now();}catch(_){}}
 function loadSave(){try{const j=JSON.parse(localStorage.getItem(SAVE)||"null");return j&&j.v===1?j:null;}catch(_){return null;}}
-function restore(j){if(!G)G=window.__g;const P=G.P;A.startRole(j.role,{dept:j.dept});G.closeCard();
+function restore(j){if(!G)G=window.__g;const P=G.P;const opt={dept:j.dept};
+  if(j.role==="cat")opt.resumeAt=j.P;
+  A.startRole(j.role,opt);G.closeCard();
   Object.assign(R,{lv:j.lv,xp:j.xp,club:j.club,climb:j.climb||0});R.perks=new Set(j.perks);R.s=j.s||{};Object.assign(R.cnt,j.cnt||{});R.stamps=new Set(j.stamps||[]);R.evDone=new Set(j.evDone||[]);
   if(j.lab!=null)R.lab=G.B[j.lab];if(j.office!=null)R.office=G.B[j.office];
   Object.assign(P,{x:j.P.x,z:j.P.z,st:j.P.st,gpa:j.P.gpa,rep:j.P.rep,pay:j.P.pay,major:j.P.major});

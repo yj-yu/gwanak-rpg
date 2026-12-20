@@ -1,30 +1,13 @@
-/* central-library.js: 중앙도서관 본관(62동)과 관정관(62-1동) 절차 모델 (중앙도서관 에셋 스레드, 2026-11-29)
-   buildings.js 는 이 두 동을 건너뛰고(?clib=0 이면 예전처럼 buildings.js 가 짓는다), 이 파일이 b.mesh 의 지오메트리와 재질을 바꿔 다시 짓는다.
-   이름표, 건물 카드, 들어가기(도서관 공부), 클릭, 부수기는 b 객체와 b.mesh 를 그대로 쓰므로 그대로 동작한다.
-   모양 근거(자세한 출처는 project/memory/gwanak-buildings.md):
-   - 관정관: 포스코 뉴스룸 '스틸로 만들어낸 반짝이는 도서관, 서울대학교 관정도서관'(길이 165m, 전면 폭 30m, 지상 8층, 층고 4.5m,
-     6~8층 112.5m 메가 트러스, 본관 우측면과 상부를 ㄱ자로 덮음, 스틸 커튼월과 아노다이징 패널이 교차 반복, 16도 기울인 사다리꼴 모듈,
-     본관과 학생회관 사이 중앙계단 보존, 공사 2013-06 ~ 2014-12), Stylepark 'Pattern at the study garden'(테제건축 유태용, 2015 완공, 8층),
-     OSM 외곽선(127×13m 띠)과 그 띠를 가로지르는 OSM 터널 계단(highway=steps, tunnel). 상자는 띠를 남서쪽으로 24m 늘이고(전체 약 151m)
-     본관 쪽으로 폭 30m. 계단이 지나는 곳에 큰 관통 개구부(포털), 그 양옆은 짙은 유리층. 외벽 무늬는 사용자 사진(참고만)에서 본
-     근경에서는 금속판을 16도로 접어 세운 뒤 유리를 반 칸 엇갈려 넣는다. 원경에서는 셰이더가 같은 입면의 무늬를 그린다.
-   - 본관: 1975 준공(이승우 설계, 포스코 뉴스룸), 노출 콘크리트, 층마다 두꺼운 차양 띠(일부 실제 압출), 깊이 들인 창(근경은 개구부와 세로 루버, 원경은 셰이더 시차),
-     짙은 청록 창틀, 북서쪽 긴 면과 짧은 꺾인 면은 세로 루버, 1층 필로티 열주 회랑. 높이는 사용자 사진과 공용 사진 판독으로 앞쪽 지면 기준 6개 층.
-   그리기 호출: 관정관 1 + 본관 1(둘 다 b.mesh 재사용, 재질 1개 공유) + 기둥, 포털 보 1 + 옥상 설비 1 + 계단 1 = 5. 가까이 있을 때만 기둥, 설비, 계단.
-   저사양(Render.tier low, 휴대폰): 창 깊이 시차, 패널 기울기 빛 끄기, 옥상 실외기 줄임, 가까이 거리 줄임.
-   앞 계단 광장(아크로폴리스 쪽 넓은 계단, 화단, 나무)은 landmarks.js, real-details.js 몫. 여기서는 포털 아래 터널 계단과 본관 출입 디딤 계단만.
-   2차(2026-11-29, 터널, 도라지 스레드):
-   - 본관 아래 통로(OSM highway=pedestrian, tunnel=yes, 원형 광장 쪽에서 인문대 쪽으로 약 105m): 바닥 디딤판, 석재 벽, 줄 조명 천장, 입구 인방. b.p 를 통로 띠를 뺀
-     두 조각 고리로 바꿔 플레이어가 걸어서 지나가고 벽은 막힌다. 관정관 b.p 도 띠 + 남서쪽 코어 고리로(코어가 이제 플레이어도 막음).
-   - 포털 계단 폭 12m(사진 비율), 포털 개구부를 남서쪽으로 넓힘, 스테인리스 손잡이 네 줄. 관정관 외벽은 금색, 은색이 톱니처럼 접힌 세로 핀(셰이더),
-     본관 창 상자 옆면 주황, 하부 기단 짙은 회색 석재와 유리 출입구.
-   - 걷는 높이: 디딤판, 통로 바닥, 도라지 데크, 도서관 둘레 OSM 계단(landmarks.js 와 같은 높이 규칙)을 회전 사각형으로 등록하고 Roads.lift 를 감싼다.
-     index.html 카메라 높이도 Roads.lift 를 더한다. ?roads=0 이면 Roads 가 없어 높이 보정이 빠진다.
-   - 대계단(사진 lib-ref4) 양옆 화강석 옆벽, 정원 둥근 향나무와 관목(InstancedMesh 1), 원형 광장 은행나무와 원형 화단, 도라지(아틀라스 메시 1 + 벤치 InstancedMesh 1 + 유리 1).
-   - E: 도라지 벤치 앉기, 중도 계단 앉아 멍때리기(체력은 Balance.gate). 칭호 2개.
-   3차(2026-11-29, 중도 계단 스레드): 대계단(사진 lib-ref4)과 학생회관 쪽 비스듬한 계단 줄은 lib-stairs.js 가 덧땅, 화강석 대계단, 난간벽, 가로수로 다시 짓는다.
-     여기서는 그 두 줄을 건너뛰어 옆벽, 둥근 향나무, 걷는 높이를 만들지 않는다(?libstairs=0 이면 예전대로). 계단 앉기(E)는 LibStair.inStair 로 그대로.
-   API: window.CentralLib = { ready, off, stats, frame, tunnel, doraji, ginkgo, walkTop(x,z), S() } */
+/* 중앙도서관 본관(62동)과 관정관(62-1동). ?clib=0이면 buildings.js의 기본 모형을 쓴다.
+   기존 b.mesh와 상호작용을 유지한다. 두 동은 한 재질과 저마다의 원근 메시를 사용한다.
+   - 서울대학교 도서관 친구들 https://friends.snu.ac.kr/?page_id=25
+     본관의 2.44×1.95m 루버, 패독 단면도와 관정관의 1.25m 모듈을 참조했다.
+   - 포스코 뉴스룸, 스틸로 만들어낸 반짝이는 도서관, 서울대학교 관정관
+     장변 165m, 폭 30m, 6~8층의 112.5m 트러스, 16도 접힌 금속판과 유리.
+   본관 통로, 관정관 포털, 도라지는 아래의 보행면과 건물 판정을 함께 사용한다.
+   앞 광장은 landmarks.js, 두 대계단은 lib-stairs.js가 맡는다.
+   출처와 배치 기록은 project/memory/gwanak-buildings.md, 치수와 접지 검사는 tests/library-scale.cjs 참조.
+   API: window.CentralLib = {ready, off, stats, frame, tunnel, doraji, ginkgo, walkTop(x,z), S()} */
 (function(){
 "use strict";
 const T=window.THREE;if(!T)return;
@@ -75,13 +58,13 @@ function face4(A,P,N,F,k){
   const i=A.k.length;for(let j=0;j<4;j++)vertex(A,P[j],N,F[j],k);
   if(forward)A.indices.push(i,i+1,i+2,i,i+2,i+3);else A.indices.push(i,i+2,i+1,i,i+3,i+2);
 }
-// 벽: a,c=[x,z], 아래 ya0,yc0 위 ya1,yc1, n=[nx,nz] 바깥 법선. 가로 좌표 s 는 접선 (nz,-nx) 방향 투영(셰이더 시차와 같은 방향)
-function wall(A,a,c,ya0,yc0,ya1,yc1,n,k,fy,off){if(ya1-ya0<0.02&&yc1-yc0<0.02)return;const Tx=n[1],Tz=-n[0];off=off||0;const sa=a[0]*Tx+a[1]*Tz+off,sc=c[0]*Tx+c[1]*Tz+off;
-  face4(A,[[a[0],ya0,a[1]],[c[0],yc0,c[1]],[c[0],yc1,c[1]],[a[0],ya1,a[1]]],[n[0],0,n[1]],[[sa,fy(ya0)],[sc,fy(yc0)],[sc,fy(yc1)],[sa,fy(ya1)]],k);}
+// 벽: a,c=[x,z], n=[nx,nz] 바깥 법선. 접선 (nz,-nx)을 따라 한 칸(pitch)씩 좌표가 1 증가한다.
+function wall(A,a,c,ya0,yc0,ya1,yc1,n,k,fy,off,pitch=1){if(ya1-ya0<0.02&&yc1-yc0<0.02)return;const Tx=n[1],Tz=-n[0];off=off||0;const sa=(a[0]*Tx+a[1]*Tz+off)/pitch,sc=(c[0]*Tx+c[1]*Tz+off)/pitch;
+  face4(A,[[a[0],ya0,a[1]],[c[0],yc0,c[1]],[c[0],yc1,c[1]],[a[0],ya1,a[1]]],[n[0],0,n[1]],[[sa,fy(ya0,ya0)],[sc,fy(yc0,yc0)],[sc,fy(yc1,yc0)],[sa,fy(ya1,ya0)]],k);}
 // 땅에 닿는 벽: 지형을 따라가도록 최대 seg m 마다 나눈다(아래 = 지면 - 0.8, 사이에서 뜨지 않게)
-function wallG(A,a,c,bot,top,n,k,fy,seg,off){const L=Math.hypot(c[0]-a[0],c[1]-a[1]);const m=Math.max(1,Math.ceil(L/(seg||5)));
+function wallG(A,a,c,bot,top,n,k,fy,seg,off,pitch){const L=Math.hypot(c[0]-a[0],c[1]-a[1]);const m=Math.max(1,Math.ceil(L/(seg||5)));
   for(let i=0;i<m;i++){const t0=i/m,t1=(i+1)/m;const p0=[a[0]+(c[0]-a[0])*t0,a[1]+(c[1]-a[1])*t0],p1=[a[0]+(c[0]-a[0])*t1,a[1]+(c[1]-a[1])*t1];
-    wall(A,p0,p1,bot(p0[0],p0[1]),bot(p1[0],p1[1]),top(p0[0],p0[1]),top(p1[0],p1[1]),n,k,fy,off);}}
+    wall(A,p0,p1,bot(p0[0],p0[1]),bot(p1[0],p1[1]),top(p0[0],p0[1]),top(p1[0],p1[1]),n,k,fy,off,pitch);}}
 // 수평 면: contour [x,z][], holes, y(x,z) 함수 또는 수, up=true 면 위를 봄. fuv = (x, z)
 function cap(A,contour,holes,y,up,k){const yF=typeof y==="function"?y:()=>y;const toV=p=>new T.Vector2(p[0],p[1]);let C=contour.map(toV);if(T.ShapeUtils.isClockWise(C))C.reverse();
   const Hs=(holes||[]).map(h=>{let v=h.map(toV);if(!T.ShapeUtils.isClockWise(v))v.reverse();return v;});
@@ -111,8 +94,17 @@ function toGeo(A,base,facade){
 
 /* ───────── 공유 재질: MeshStandard + 셰이더 무늬 (텍스처 0장) ─────────
    ck: 0 관정관 외벽(패널+파란 유리 픽셀), 1 짙은 유리층, 2 포털, 상자 밑면, 3 옥상, 4 두겁(샴페인 금속), 5 어두운 석재, 6 옥상 정원
-       10 본관 창 띠(깊은 창 + 차양 띠), 11 세로 루버, 12 노출 콘크리트, 13 옥상, 14 필로티 안 유리벽, 15 회랑 천장 */
-const U={uNight:{value:0},uBoxH:{value:27},uTop:{value:90},uFloor:{value:3.8}};
+       10 본관 창 띠(깊은 창 + 차양 띠), 11 세로 루버, 12 노출 콘크리트, 13 옥상, 14 필로티 안 유리벽, 15 회랑 천장
+       18,19 관정관 금속판, 21 유리, 22 본관 차양 옆면, 23 창틀, 24 창유리, 25,26 기단, 27 세로 루버 뒤 유리 */
+// 서울대 중앙도서관 설계 자료(https://friends.snu.ac.kr/?page_id=25).
+// 관정관의 1.25m 모듈을 반으로 접는다. 2.25m 패널 위아래의 잔여 높이는 끝 단에서 흡수한다.
+const GW_WIDTH=1.25,GW_HEIGHT=2.25;
+const WIN_W=2.44,WIN_H=1.95,WIN_DEPTH=.58,WIN_PITCH=2.62;
+function bayCount(length,louver){
+  // 벽 길이는 OSM 그대로 두고 남는 폭을 콘크리트 벽에 분배한다. 2.62m 간격과 최소 두께 .12m는 사진 기반 추정. 옆면의 세로 루버는 별도 간격.
+  return Math.max(1,louver?Math.round(length/1.24):Math.min(Math.round(length/WIN_PITCH),Math.floor(length/(WIN_W+.12))));
+}
+const U={uNight:{value:0},uBoxH:{value:27},uTop:{value:90},uFloor:{value:4.5}};
 const GLSL_COMMON=`
 uniform float uNight;uniform float uBoxH;uniform float uTop;uniform float uFloor;
 varying vec2 vF;varying float vK;varying vec3 vWP;varying vec3 vWN;
@@ -122,6 +114,18 @@ float vn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2
 float nlOcc(float fl){return mix(0.3,1.6,h21(vec2(fl*1.9,8.8)));}
 vec3 nlW(vec2 id,float fl){float lvl=mix(0.6,1.15,h21(vec2(fl*0.73,4.1)));float pk=h21(vec2(fl,2.7));if(h21(id+vec2(8.3,1.9))<0.25)pk=h21(id+vec2(3.3,7.7));
   vec3 col=pk<0.5?vec3(1.0,0.80,0.56):pk<0.85?vec3(0.80,0.82,0.86):vec3(0.70,0.82,0.88);return col*lvl*(0.8+0.4*h21(id+vec2(5.1,0.3)));}
+
+// One recess and glazing profile for the street mesh and the distant wall.
+// The frame remains visible without aliasing a sub-pixel divider into a solid line.
+vec3 clGlazing(vec2 p,vec2 id,vec2 px,bool fin,out float glass){
+  vec2 margins=.5-abs(p-.5);
+  vec2 edge=smoothstep(vec2(.036,.045)-px*.5,vec2(.036,.045)+px*.5,margins);
+  float rail=1.-smoothstep(.017-.5*px.x,.017+.5*px.x,abs(p.x-.5));
+  glass=fin?1.:edge.x*edge.y*(1.-rail*min(1.,.06/px.x));
+  vec3 tint=mix(vec3(.035,.079,.091),vec3(.106,.186,.207),h21(id));
+  tint*=.62+.38*smoothstep(.04,.36,1.-p.y);
+  return mix(vec3(.024,.047,.047),tint,glass);
+}
 `;
 const FRAG_MAIN=`
 float clR=-1.0,clM=-1.0,clTilt=0.0;vec3 clE=vec3(0.0);
@@ -130,30 +134,28 @@ float clR=-1.0,clM=-1.0,clTilt=0.0;vec3 clE=vec3(0.0);
   vec3 Vw=normalize(cameraPosition-vWP);vec3 Nw=normalize(vWN);vec3 Tw=normalize(vec3(Nw.z,0.0,-Nw.x)+1e-5);
   float vnn=max(dot(Vw,Nw),0.18),vt=dot(Vw,Tw),vy=Vw.y;
   float grain=0.9+0.1*vn2(F*vec2(1.7,1.3))+0.04*(h21(floor(F*24.0))-0.5);
-  if(k<1.0){
-    // 관정관: 1.25m 세로 핀이 톱니처럼 접힘(사용자 사진 lib-ref2, lib-ref3). 한 칸 안에서 앞 56%는 금색 면, 나머지는 은색 면,
-    // 2.25m 줄마다 반 칸 엇갈림. 접힌 면마다 노멀을 반대로 기울여 해가 비치는 쪽이 번갈아 밝다. 사이사이 옅은 청백색 유리 조각.
-    float cw=1.25,rh=2.25;float rowi=floor(F.y/rh);float sx=F.x/cw+0.5*mod(rowi,2.0);float col=floor(sx),fx=fract(sx);
-    float ry=fract(F.y/rh);float hf=clamp(F.y/uBoxH,0.0,1.0);
-    float band=0.5+0.5*sin(col*0.37-rowi*0.6);
-    float pg=-0.10+0.30*hf+0.22*band*(0.35+hf);
-    float r=h21(vec2(col,rowi)+7.0);
-    bool isG=r<pg&&F.y>0.5&&F.y<uBoxH-1.4;
-    if(isG&&fx>0.1&&fx<0.9&&ry>0.06&&ry<0.94){
-      c=mix(vec3(0.50,0.63,0.76),vec3(0.74,0.83,0.91),h21(vec2(rowi,col)+3.1));
-      c*=mix(0.85,1.08,ry);clR=0.06;clM=0.45;
-      if(h21(vec2(col*1.7,rowi+9.0))<0.6*nlOcc(floor(rowi*0.5)))clE=nlW(vec2(col,rowi),floor(rowi*0.5))*uNight*0.9;
+  if(k<1.0||(k>=18.0&&k<22.0)){
+    // 거리와 무관하게 같은 열과 반 단의 엇갈림, 같은 유리와 금속을 쓴다.
+    float rows=floor(uBoxH/${GW_HEIGHT}+.5),odd=mod(floor(F.x),2.);
+    float y=(F.y-.5*(uBoxH-rows*${GW_HEIGHT}))/${GW_HEIGHT};
+    vec2 grid=vec2(F.x,k<1.?clamp(y,0.,rows-.001)+odd*.5:F.y);
+    vec2 id=floor(grid),d=.5-abs(fract(grid)-.5);
+    bool pane=k<1.?id.y>=odd&&id.y<rows&&mod(id.y+floor(id.x*.5),2.)>.5:k>=21.;
+    if(pane){
+      c=mix(vec3(.40,.48,.50),vec3(.67,.71,.69),h21(id));
+      clR=.23;clM=.38;
+      if(h21(id+3.)<.48)clE=vec3(.87,.76,.53)*uNight*.48;
     }else{
-      float v=h21(vec2(col,rowi));bool gf=fx<0.56;
-      vec3 gold=mix(vec3(0.80,0.62,0.34),vec3(0.92,0.75,0.46),v);
-      vec3 silv=mix(vec3(0.74,0.75,0.76),vec3(0.88,0.88,0.86),v);
-      // 위로 갈수록 은색 면이 조금 넓어 보이게(사진: 위쪽이 더 하얗게 빛남)
-      c=(gf?gold*mix(0.80,1.06,fx/0.56):silv*mix(1.06,0.84,(fx-0.56)/0.44))*grain;
-      if(fx<0.03||fx>0.985)c*=0.38;// 접힘 바깥 모서리 그림자
-      if(abs(fx-0.56)<0.012)c*=1.12;// 접힘 능선 하이라이트
-      if(ry<0.04)c*=0.55;else if(ry<0.09)c*=0.8;// 줄 아래 그림자
-      clR=gf?0.34:0.28;clM=0.4;clTilt=gf?0.42:-0.42;
+      bool gold=k<1.?fract(grid.x)<.5:k<19.;
+      c=(gold?vec3(.65,.52,.32):vec3(.62,.56,.43))*(.94+.06*h21(id));
+      clR=.49;clM=.28;
+      if(k<1.)clTilt=gold?-.267:.267;
     }
+    // Panel joints are narrower than one pixel on much of the mobile view.
+    vec2 px=max(fwidth(F),vec2(.001));if(k<1.)px.y/=${GW_HEIGHT};
+    vec2 seam=1.-smoothstep(vec2(0.),vec2(.012,.006)+px*.5,d);
+    seam*=min(vec2(1.),vec2(.035,.018)/px);
+    c*=1.-.53*max(seam.x,seam.y);
   }else if(k<2.0){
     // 짙은 유리층: 1.5m 멀리언, 4.5m 트랜섬
     float mx=fract(F.x/1.5),my=fract(F.y/4.5);
@@ -180,45 +182,26 @@ float clR=-1.0,clM=-1.0,clTilt=0.0;vec3 clE=vec3(0.0);
     c=mix(vec3(0.30,0.42,0.22),vec3(0.42,0.52,0.28),vn2(F*0.35))*grain;clR=0.95;clM=0.0;
     if(vn2(F*0.9+3.0)>0.72)c*=0.7;
     if(abs(fract(F.y/14.0)-0.5)<0.09){c=vec3(0.55,0.42,0.30)*(0.9+0.1*step(0.5,fract(F.x/0.3)))*grain;clR=0.8;}
-  }else if(k<11.0){
-    // 본관 창 띠: 위에서부터 층(층고 uFloor), 층 맨 위 32% = 두꺼운 콘크리트 띠, 아래 창, 창은 3m 칸에 0.55m 깊이로 들어감
-    float f=(uTop-F.y)/uFloor;float fy=fract(f);float fi=floor(f);
-    float bw=3.0;float sx=F.x/bw;float bx=fract(sx),bi=floor(sx);
-    vec3 conc=vec3(0.73,0.70,0.63)*(0.93+0.08*h21(vec2(bi,fi)))*grain;
-    conc*=1.0-0.18*smoothstep(0.55,1.0,vn2(vec2(F.x*0.6,F.y*0.12)))*smoothstep(0.32,0.6,fy);// 빗물 자국
-    c=conc;clR=0.85;clM=0.0;
-    float wx0=0.1,wx1=0.9,wy0=0.36,wy1=0.88;
-    if(f>0.0&&bx>wx0&&bx<wx1&&fy>wy0&&fy<wy1){
-#ifdef CL_LOW
-      float ps=bx-0.05,py=fy;
-#else
-      float D=0.7;float ps=bx-D*vt/vnn/bw,py=fy+D*vy/vnn/uFloor;
-#endif
-      if(ps>wx0+0.025&&ps<wx1-0.025&&py>wy0+0.02&&py<wy1-0.02){
-        bool fr=ps<wx0+0.045||ps>wx1-0.045||abs(ps-0.5)<0.012||py<wy0+0.035||py>wy1-0.035||abs(py-0.62)<0.008;
-        if(fr){c=vec3(0.07,0.27,0.27);clR=0.45;clM=0.3;}
-        else{c=mix(vec3(0.10,0.18,0.20),vec3(0.20,0.30,0.32),h21(vec2(bi,fi)+2.0));clR=0.07;clM=0.75;
-          if(h21(vec2(bi*1.3,fi+5.0))<0.55*nlOcc(fi))clE=nlW(vec2(bi,fi),fi)*uNight*0.75;}
-        c*=1.0-0.45*smoothstep(wy0+0.16,wy0+0.02,py);// 위 차양 띠 그림자
-      }else if(ps<=wx0+0.025||ps>=wx1-0.025){
-        // 창 상자 옆면: 주황빛 패널(사진 lib-ref2, lib-ref3), 안쪽으로 갈수록 그늘
-        c=vec3(0.86,0.48,0.24)*(0.92+0.1*h21(vec2(bi,fi)+11.0))*grain*mix(0.62,1.0,smoothstep(wy0,wy1,py));clR=0.7;clM=0.0;
-      }else{c=conc*(py<wy0+0.03?0.38:0.55);}
-    }
   }else if(k<12.0){
-    // 세로 루버(0.9m 간격, 0.5m 깊이): 보는 각도에 따라 루버 옆면이 보임
-    float f=(uTop-F.y)/uFloor;float fy=fract(f);float L=0.9;float lx=fract(F.x/L);
-    vec3 conc=vec3(0.75,0.72,0.65)*grain;c=conc;clR=0.85;clM=0.0;
-    if(fy>0.18&&f>0.0){
-      float w=0.3;
-#ifdef CL_LOW
-      float sw=0.12;
-#else
-      float sw=clamp(0.5*abs(vt)/vnn/L,0.0,0.6);
-#endif
-      if(lx<w){c=conc;}
-      else if((vt>0.0&&lx<w+sw)||(vt<=0.0&&lx>1.0-sw)){c=conc*0.68;}
-      else{c=vec3(0.10,0.17,0.18);clR=0.1;clM=0.6;vec2 wi=vec2(floor(F.x/L),floor(f));if(h21(wi)<0.45*nlOcc(wi.y+40.0))clE=nlW(wi,wi.y+40.0)*uNight*0.5;}
+    // 본관. F.x는 벽마다 실제 창 개수로 정규화된다. 기둥 사이 창과 짧은 면의 세로 루버.
+    bool fin=k>11.;
+    float f=(uTop-F.y)/uFloor,bw=fin?1.24:${WIN_PITCH};
+    vec2 id=floor(vec2(F.x,f));
+    vec2 size=fin?vec2(bw-.32,uFloor-.85):vec2(${WIN_W},${WIN_H});
+    vec2 d=vec2((fract(F.x)-.5)*bw,(.5-fract(f))*uFloor+(fin?.205:0.));
+    // Differentiate the continuous coordinates, not the jumps at bay boundaries.
+    vec2 px=max(fwidth(vec2(F.x*bw,F.y))/size,vec2(.001));
+    vec3 conc=vec3(.74,.71,.64)*grain;
+    c=conc;clR=.85;clM=0.;
+    if(f>0.&&all(lessThan(abs(d),size*.5))){
+      vec2 p=(d-(fin?.50:${WIN_DEPTH})*vec2(vt,vy)/vnn)/size+.5;
+      if(all(greaterThan(p,vec2(0.)))&&all(lessThan(p,vec2(1.)))){
+        float glazing;
+        c=clGlazing(p,id,px,fin,glazing);clR=.26;clM=.36;
+        if(h21(id+8.)<.5)clE=vec3(.96,.85,.68)*uNight*.58*glazing;
+      }else if(!fin&&(p.x<0.||p.x>1.)){
+        c=vec3(.56,.20,.081)*grain;clR=.76;clM=.02;
+      }else c=conc*.54;
     }
   }else if(k<13.0){
     c=vec3(0.74,0.71,0.64)*grain;clR=0.85;clM=0.0;
@@ -245,24 +228,14 @@ float clR=-1.0,clM=-1.0,clTilt=0.0;vec3 clE=vec3(0.0);
     c=vec3(0.30,0.30,0.31)*grain;if(fract(F.x/0.3)<0.25)c*=0.7;clR=0.7;clM=0.2;
     if(abs(F.y)<0.12){c=vec3(1.0,0.97,0.9);clE=vec3(1.0,0.93,0.8)*(0.9+0.4*uNight);}
     else if(length(vec2(fract(F.x/6.0)-0.5,0.0)*6.0+vec2(0.0,abs(F.y)-2.1))<0.16){c=vec3(1.0);clE=vec3(1.0,0.9,0.72)*(0.7+0.5*uNight);}
-  }else if(k<20.0){
-    // Physical anodised pivot facets. The angle that catches the sun is in the mesh normals.
-    vec3 alloy=k<19.0?vec3(.65,.52,.32):vec3(.62,.56,.43);
-    c=alloy*(.94+.06*h21(floor(F+.01)));clR=.49;clM=.28;
-  }else if(k<21.0){
-    c=vec3(.052,.062,.062);clR=.64;clM=.14;
-  }else if(k<22.0){
-    c=mix(vec3(.40,.48,.50),vec3(.67,.71,.69),h21(floor(F+.01)));
-    clR=.23;clM=.38;
-    if(h21(floor(F+.01)+3.0)<.48)clE=vec3(.87,.76,.53)*uNight*.48;
   }else if(k<23.0){
-    c=vec3(.66,.34,.15)*grain;clR=.76;clM=.02;
+    c=vec3(.56,.20,.081)*grain;clR=.76;clM=.02;
   }else if(k<24.0){
     c=vec3(.10,.22,.22);clR=.40;clM=.32;
-  }else if(k<25.0){
-    vec2 cell=floor(F/vec2(3.06,uFloor));
-    c=mix(vec3(.09,.15,.15),vec3(.26,.33,.31),h21(cell));clR=.19;clM=.38;
-    if(h21(cell+8.0)<.5)clE=vec3(.96,.85,.68)*uNight*.58;
+  }else if(k<25.0||k>27.){
+    float glazing;
+    c=clGlazing(fract(F),floor(F),max(fwidth(F),vec2(.001)),k>27.,glazing);clR=.26;clM=.36;
+    if(h21(floor(F)+8.)<.5)clE=vec3(.96,.85,.68)*uNight*.58*glazing;
   }else{
     float bay=floor(F.x/1.55);
     c=k<26.0?vec3(.36,.45,.41):vec3(.38,.42,.44);
@@ -283,7 +256,7 @@ function makeMat(){const m=new T.MeshStandardMaterial({color:0xffffff,roughness:
       .replace("#include <metalnessmap_fragment>","#include <metalnessmap_fragment>\nif(clM>=0.0)metalnessFactor=clM;")
       .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n#ifndef CL_LOW\nif(abs(clTilt)>0.0){vec3 nw=normalize(normalize(vWN)*0.93+normalize(vec3(vWN.z,0.0,-vWN.x)+1e-5)*clTilt);normal=normalize((viewMatrix*vec4(nw,0.0)).xyz);}\n#endif")
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=clE;");};
-  m.customProgramCacheKey=()=>"clib2"+(LOW?"L":"");return m;}
+  m.customProgramCacheKey=()=>"clib3"+(LOW?"L":"");return m;}
 
 /* ───────── 작은 캔버스 텍스처(기둥, 설비, 계단) ───────── */
 function cv(N){const c=document.createElement("canvas");c.translate=false;c.width=c.height=N;return [c,c.getContext("2d")];}
@@ -311,83 +284,115 @@ function boxInto(S,cx,cz,ry,w,d,y0,y1){const ca=Math.cos(ry),sa=Math.sin(ry);con
     const ex=[B0[0]-A0[0],0,B0[2]-A0[2]],ey=[0,1,0];const cr=[ex[1]*ey[2]-ex[2]*ey[1],ex[2]*ey[0]-ex[0]*ey[2],ex[0]*ey[1]-ex[1]*ey[0]];
     const pts=(cr[0]*n[0]+cr[2]*n[2])>=0?[A0,B0,B1,A1]:[B0,A0,A1,B1];push(pts,n,[[0,y0],[L,y0],[L,y1],[0,y1]],0.72);}}
 
-// The Gwanjeong curtain wall has projecting triangular pivot units. Its
-// aluminium faces are inclined 16 degrees (POSCO, Korean Institute of Architects).
 function* foldedWall(A,a,c,n,yB,yT){
   const length=Math.hypot(c[0]-a[0],c[1]-a[1]);
   const axis=[(c[0]-a[0])/length,(c[1]-a[1])/length];
   const P=(x,y,d)=>[a[0]+axis[0]*x+n[0]*d,y,a[1]+axis[1]*x+n[1]*d];
-  const columns=Math.max(1,Math.round(length/1.32)),pitch=length/columns;
-  const course=(yT-yB)/Math.max(1,Math.round((yT-yB)/2.25));
-  wall(A,a,c,yB,yB,yT,yT,n,20,y=>y-yB);
+  const columns=Math.max(1,Math.round(length/GW_WIDTH)),pitch=length/columns;
+  const rows=Math.round((yT-yB)/GW_HEIGHT),start=yB+(yT-yB-rows*GW_HEIGHT)/2;
+  const rise=pitch*.5*Math.tan(16*Math.PI/180);
   for(let i=0;i<columns;i++){
     if(i%4===0)yield;
-    const left=i*pitch+.021,right=(i+1)*pitch-.021;
-    const peak=left+(right-left)*.66,rise=(peak-left)*Math.tan(16*Math.PI/180);
-    // Neighbouring vertical stacks are half a panel high out of phase.
-    for(let row=0,lo=yB-(i%2)*course/2;lo<yT;row++,lo+=course){
-      const low=Math.max(yB+.022,lo+.022),high=Math.min(yT-.022,lo+course-.022);
-      if(low>=high)continue;
+    const left=i*pitch,right=(i+1)*pitch,peak=(left+right)/2,odd=i%2;
+    for(let row=0;row<rows+odd;row++){
+      const lo=start+(row-.5*odd)*GW_HEIGHT;
+      const low=row?lo:yB,high=row+1===rows+odd?yT:lo+GW_HEIGHT;
+      // 닿는 모서리를 공유한다. 원경에서 깜박이던 틈은 재질에서 폭을 제한해 표현한다.
       function leaf(x0,x1,d0,d1,kind){
         const slope=(d1-d0)/(x1-x0),norm=Math.hypot(1,slope);
         const N=[(n[0]-slope*axis[0])/norm,0,(n[1]-slope*axis[1])/norm];
+        const u=x0/pitch,v=x1/pitch;
         face4(A,[P(x0,low,d0),P(x1,low,d1),P(x1,high,d1),P(x0,high,d0)],N,
-          [[i,row],[i+.97,row],[i+.97,row+.97],[i,row+.97]],kind);
+          [[u,row],[v,row],[v,row+1],[u,row+1]],kind);
       }
-      const endCourse=lo<yB||lo+course>yT;
-      if(!endCourse&&(row+Math.floor(i/2))%2===1){
-        // At every other storey the pane is in the curtain wall behind the
-        // projecting metal leaves. From below, their dark undersides are visible.
-        leaf(left,right,.008,.008,21);
+      if(row>=odd&&row<rows&&(row+Math.floor(i/2))%2===1){
+        leaf(left,right,0,0,21);
         continue;
       }
-      leaf(left,peak,.016,rise+.016,18);
-      leaf(peak,right,rise+.016,.016,19);
-      // The triangular returns can be seen from the public stair and the roof terrace.
+      leaf(left,peak,0,rise,18);
+      leaf(peak,right,rise,0,19);
       for(const [y,ny] of [[low,-1],[high,1]]){
-        const cap=[P(left,y,.016),P(peak,y,rise+.016),P(right,y,.016)];
-        const along=axis[0]*n[1]-axis[1]*n[0];
-        if(ny*along<0)cap.reverse();
-        tri(A,cap,[0,ny,0],[[0,0],[.66,1],[1,0]],19);
+        const cap=[P(left,y,0),P(peak,y,rise),P(right,y,0)];
+        if(ny*(axis[0]*n[1]-axis[1]*n[0])<0)cap.reverse();
+        tri(A,cap,[0,ny,0],[[0,0],[.5,1],[1,0]],19);
       }
     }
   }
 }
 
-function* mainLibraryWindows(A,a,c,n,baseAt,wallTop,T0,story,louver){
+function* mainLibraryWindows(A,a,c,n,baseAt,wallTop,T0,story,louver,levels){
   const length=Math.hypot(c[0]-a[0],c[1]-a[1]),axis=[(c[0]-a[0])/length,(c[1]-a[1])/length];
-  const count=Math.max(1,Math.round(length/(louver?1.24:3.06))),pitch=length/count;
+  const count=bayCount(length,louver),pitch=length/count;
   wall(A,a,c,wallTop,wallTop,T0,T0,n,12,y=>y);
   for(let bay=0;bay<count;bay++){
     if(bay%3===0)yield;
     const s=bay*pitch,x=a[0]+axis[0]*s,z=a[1]+axis[1]*s;
-    const g0=baseAt(x,z),g1=baseAt(x+axis[0]*pitch,z+axis[1]*pitch);
+    const g0=levels?levels[bay]:baseAt(x,z),g1=levels?g0:baseAt(x+axis[0]*pitch,z+axis[1]*pitch);
     for(let top=wallTop;top>Math.min(g0,g1)+.01;top-=story){
       const floor=top-story;
       if(floor<Math.max(g0,g1)-.02){
         wall(A,[x,z],[x+axis[0]*pitch,z+axis[1]*pitch],Math.min(top,g0),Math.min(top,g1),top,top,n,12,y=>y);
         break;
       }
-      const inset=louver?.16:.24;
-      const opening={left:inset,right:pitch-inset,bottom:louver?.22:.95,top:story-(louver?.63:.97),
-        depth:louver?.50:.58,frame:louver?.045:.07,verticals:louver?[]:[.46],horizontals:louver?[]:[.77]};
+      const inset=louver?.16:(pitch-WIN_W)/2;
+      const opening={left:inset,right:pitch-inset,bottom:louver?.22:(story-WIN_H)/2,top:louver?story-.63:(story+WIN_H)/2,
+        depth:louver?.50:WIN_DEPTH,frame:.045};
       if(pitch<inset*2+.1){wall(A,[x,z],[x+axis[0]*pitch,z+axis[1]*pitch],floor,floor,top,top,n,12,y=>y);continue;}
       const emit=(kind,points,normal)=>{
         const N=[axis[0]*normal[0]+n[0]*normal[2],normal[1],axis[1]*normal[0]+n[1]*normal[2]];
         const world=points.map(([u,v,d])=>[x+axis[0]*u+n[0]*d,floor+v,z+axis[1]*u+n[1]*d]);
-        const fuv=points.map(([u,v])=>[s+u,floor+v]);
-        const material=kind==="glass"?24:kind==="frame"?23:kind==="reveal"&&!louver&&normal[0]!==0?22:12;
+        const fuv=kind==="glass"?points.map(([u,v])=>[
+          bay+.002+.996*(u-inset)/(pitch-2*inset),(wallTop-top)/story+.002+.996*(v-opening.bottom)/(opening.top-opening.bottom)
+        ]):points.map(([u,v])=>[s+u,floor+v]);
+        const material=kind==="glass"?(louver?27:24):kind==="frame"?23:kind==="reveal"&&!louver&&normal[0]!==0?22:12;
         face4(A,world,N,fuv,material);
       };
       window.FacadeOpening.surround(emit,pitch,story,opening);
-      window.FacadeOpening.write(emit,opening);
+      // 깊은 벽면과 유리는 실제로 파고, 본관의 가는 검은 틀은 유리 재질에서 그린다.
+      window.FacadeOpening.write(emit,opening,louver?"all":"inset");
     }
   }
 }
 
 
+// 양쪽 진입부는 길의 높이를 유지한다. 내부는 디딤판 앞뒤의 지형 삼각형과
+// 보행용 높이를 모두 덮는다. 디딤 폭은 30cm 이상, 한 단의 높이는 16cm다.
+function tunnelProfile(TN,hAt,surface){
+  const RS=.16,NS=Math.max(8,Math.floor(TN.L/.30)),ds=TN.L/NS;
+  const tops=[],gmins=[],rise=h=>Math.ceil((h+.03)/RS);
+  const y0=hAt(...TN.a),y1=hAt(...TN.b);
+  const start=rise(Math.max(y0,hAt(...TN.at(.25,0))));
+  const end=rise(Math.max(y1,hAt(...TN.at(TN.L-.25,0))));
+  let prevMin,prevMax;
+  for(let j=0;j<=NS;j++){
+    const s=j*ds;
+    let lo=Infinity,hi=y0+(y1-y0)*j/NS;
+    for(let i=-2;i<=2;i++){
+      const [x,z]=TN.at(s,i*TN.hw/2),mesh=surface(x,z),h=hAt(x,z);
+      hi=Math.max(hi,mesh,h);lo=Math.min(lo,mesh,h);
+    }
+    if(j){
+      // 높이를 단 수로 표현해 오차가 누적되지 않게 한다.
+      const need=rise(Math.max(prevMax,hi)+.02);
+      tops.push(Math.min(need,start+j-1,end+NS-j));
+      gmins.push(Math.min(prevMin,lo));
+    }
+    prevMax=hi;prevMin=lo;
+  }
+  // 높은 칸을 낮추면 경사면이 다시 드러난다. 이웃한 낮은 칸을 한 단 이내까지 끌어올린다.
+  for(let j=1;j<NS;j++)tops[j]=Math.max(tops[j],tops[j-1]-1);
+  for(let j=NS-2;j>=0;j--)tops[j]=Math.max(tops[j],tops[j+1]-1);
+  for(let j=0;j<NS;j++)tops[j]*=RS;
+  const jOf=s=>clamp(Math.floor(s/TN.L*NS),0,NS-1);TN.floorAt=s=>tops[jOf(s)];
+  const ceilAt=s=>{let m=-1e9;for(let j=jOf(s-5);j<=jOf(s+5);j++)m=Math.max(m,tops[j]);return m+3.7;};TN.ceilAt=ceilAt;
+  return {NS,tops,gmins,jOf,ceilAt};
+}
+
 function run(G){
   const t0=performance.now();const hAt=G.hAt,scene=G.scene;
+  // 보행 높이와 지형 삼각형의 높이가 경사면에서 다르다. 받침과 벽 하단은 낮은 쪽까지 묻는다.
+  const surface=window.Roads?.groundHeight||(G.campusHeight?((x,z)=>G.campusHeight(x,z,undefined,true)):hAt);
+  const foundation=(x,z)=>Math.min(hAt(x,z),surface(x,z));
   const B62=G.B.find(b=>b.dong==="62"),B621=G.B.find(b=>b.dong==="62-1");if(!B62||!B621){API.error="no 62/62-1";API.ready=true;return;}
   LOW=MOBILE||(window.Render&&Render.tier==="low");const MAT=makeMat();if(LOW)MAT.defines={CL_LOW:""};
   const facadeLods=[];
@@ -409,7 +414,13 @@ function run(G){
   const addWalk=(cx,cz,ry,w,d,top,tag)=>{const ca=Math.cos(ry),sa=Math.sin(ry),r=Math.hypot(w,d)/2;const o={cx,cz,ca,sa,hw:w/2,hd:d/2,top,tag};WALK.push(o);
     for(let gx=Math.floor((cx-r)/WC);gx<=Math.floor((cx+r)/WC);gx++)for(let gz=Math.floor((cz-r)/WC);gz<=Math.floor((cz+r)/WC);gz++){const k=gx+","+gz;if(!WG.has(k))WG.set(k,[]);WG.get(k).push(o);}return o;};
   const walkHit=(x,z)=>{const l=WG.get(Math.floor(x/WC)+","+Math.floor(z/WC));if(!l)return null;let best=null;
-    for(const w of l){const dx=x-w.cx,dz=z-w.cz;const lx=dx*w.ca-dz*w.sa,lz=dx*w.sa+dz*w.ca;if(Math.abs(lx)>w.hw||Math.abs(lz)>w.hd)continue;const t=typeof w.top==="function"?w.top(lz):w.top;if(!best||t>best.y)best={y:t,w};}return best;};
+    for(const w of l){const dx=x-w.cx,dz=z-w.cz;const lx=dx*w.ca-dz*w.sa,lz=dx*w.sa+dz*w.ca;if(Math.abs(lx)>w.hw||Math.abs(lz)>w.hd)continue;const t=typeof w.top==="function"?w.top(lz):w.top;if(!best||t>best.y)best={y:t,w};}
+    // The mapped flight by the pond overlaps the cafeteria's own treads.
+    // Leave the entrance to Roads once the detailed stairs have been built.
+    if(best?.w.tag==="steps"&&window.ZoneHumSoc?.jahaSteps?.(x,z)!=null)return null;
+    // 양 끝의 열린 계단이 언덕과 만나는 가장자리에서는 노출된 지면 위를 걷는다.
+    if(best?.w.openSlope)best.y=Math.max(best.y,surface(x,z));
+    return best;};
   API.walkTop=(x,z)=>{const h=walkHit(x,z);return h?h.y:null;};
   /* 본관 아래 통로: OSM highway=pedestrian, tunnel=yes 선(본관 외곽선 안을 지나는 30m 넘는 구간) */
   const p62=clean(B62.p);let TP=null;const D0=G.D||{};
@@ -422,9 +433,11 @@ function run(G){
   if(TN.sIn===null){TN.sIn=0;TN.sOut=TN.L;}
   TN.inBand=(x,z,pad)=>{const [s,d]=TN.sd(x,z);return s>TN.sIn-3&&s<TN.sOut+3&&Math.abs(d)<TN.hw+(pad||0);};
   API.tunnel=TN;
-  // 변 a→c 에서 통로 띠 안 구간을 빼고 남은 조각들(필로티 유리벽을 통로 입구에서 뚫는다)
-  const cutBand=(a,c)=>{const [sa,da]=TN.sd(a[0],a[1]),[sc,dc]=TN.sd(c[0],c[1]);if(Math.abs(dc-da)<1e-6)return Math.abs(da)<TN.hw&&sa>TN.sIn-6&&sa<TN.sOut+6?[]:[[a,c]];
-    let ta=(-TN.hw-da)/(dc-da),tb=(TN.hw-da)/(dc-da);if(ta>tb){const t=ta;ta=tb;tb=t;}ta=clamp(ta,0,1);tb=clamp(tb,0,1);if(tb-ta<1e-4)return [[a,c]];
+  // 통로 양쪽의 유리는 벽 안으로 들어간 카메라의 최소 거리만큼 물린다.
+  // 통로 벽과 바닥, 통행 판정에는 원래 폭을 쓴다.
+  const glassCut=TN.hw+1.15;
+  const cutBand=(a,c)=>{const [sa,da]=TN.sd(a[0],a[1]),[sc,dc]=TN.sd(c[0],c[1]);if(Math.abs(dc-da)<1e-6)return Math.abs(da)<glassCut&&sa>TN.sIn-6&&sa<TN.sOut+6?[]:[[a,c]];
+    let ta=(-glassCut-da)/(dc-da),tb=(glassCut-da)/(dc-da);if(ta>tb){const t=ta;ta=tb;tb=t;}ta=clamp(ta,0,1);tb=clamp(tb,0,1);if(tb-ta<1e-4)return [[a,c]];
     const sm=sa+(sc-sa)*(ta+tb)/2;if(sm<TN.sIn-6||sm>TN.sOut+6)return [[a,c]];const Pt=t=>[a[0]+(c[0]-a[0])*t,a[1]+(c[1]-a[1])*t];const out=[];if(ta>0.002)out.push([a,Pt(ta)]);if(tb<0.998)out.push([Pt(tb),c]);return out;};
 
   /* ── 관정관 좌표계: OSM 띠의 가장 긴 변을 u 축, v 는 본관 반대쪽(+) ── */
@@ -442,19 +455,24 @@ function run(G){
   const PU=(u,v)=>flip?P(bl-u,v):P(u,v);const uOf=(x,z)=>{const u=UV(x,z)[0];return flip?bl-u:u;};
   const tuC=flip?bl-tu:tu;
   const V0=vMax-30,V1=vMax;// 폭 30m(본관 쪽으로)
-  const U1=bl,U0=U1-165; // 학교 시설기록의 165 m 장변
+  const U1=bl,U0=U1-165; // 포스코 건물 개요에 나온 165m 장변
   const PU0=tuC-13,PU1=tuC+11;// 포털(터널 계단이 지나는 곳): 사진 lib-ref3 비율로 넓힌 12m 계단이 다 들어가게
   const gMinStrip=Math.min(...pS.map(q=>hAt(q[0],q[1])));
-  // The 42.75 m overall height is from SNU's facilities record. The folded skin
-  // encloses the upper three storeys carried on the 112.5 m mega-truss. Its
-  // bottom and the set-back ribbon were checked from both sides of the car park.
+  // 유태용, 관정관 건축이야기(2016) 2쪽은 최고 높이 42.75m, 13쪽은 1층부터 지붕까지 37.5m다.
+  // 여기서는 기존 띠 최저 지면을 최고 높이의 기준으로 유지한다. 상부 세 층은 112.5m 트러스에 걸친다.
   const yT=gMinStrip+42.75,yB=yT-16,yR=yT-.9;
   U.uBoxH.value=yT-yB;
-  {const A=Acc(),edges=[],distant=Acc();const g=(x,z)=>hAt(x,z)-0.8;
+  {const A=Acc(),edges=[],distant=Acc();const g=(x,z)=>foundation(x,z)-0.8;
     const box=[PU(U0,V0),PU(U1,V0),PU(U1,V1),PU(U0,V1)];const s=Math.sign(area(box))||1;
     const nOf=(a,c)=>{const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);return [s*dz/L,-s*dx/L];};
     const fyB=y=>y-yB;
-    for(let i=0;i<4;i++){const a=box[i],c=box[(i+1)%4];const n=nOf(a,c);wall(distant,a,c,yB,yB,yT,yT,n,0,fyB,i*37.5);edges.push([a,c,n,yB,yT]);}
+    for(let i=0;i<4;i++){
+      const a=box[i],c=box[(i+1)%4],n=nOf(a,c);
+      // Both meshes count panels from the same end, increasing along the shader tangent.
+      const first=s>0?c:a,last=s>0?a:c;
+      wall(distant,first,last,yB,yB,yT,yT,n,0,fyB,first[1]*n[0]-first[0]*n[1],GW_WIDTH);
+      edges.push([first,last,n,yB,yT]);
+    }
     // 상자 밑면(포털 천장 포함), 옥상, 안쪽 파라펫, 두겁
     cap(A,box,null,yB,false,2);
     const ib=offsetRaw(box,0.35);cap(A,ib,null,yR,true,3);cap(A,box,[ib],yT,true,4);
@@ -514,18 +532,60 @@ function run(G){
 
   /* ── 본관 ── */
   {const p=clean(B62.p);const s=Math.sign(area(p))||1;const gs=p.map(q=>hAt(q[0],q[1])).sort((a,b)=>a-b);
-    const g25=gs[Math.floor(gs.length*0.25)];const FLR=3.8;
-    const T0=Math.max(g25+6*FLR+1.2,gs[gs.length-1]+7);const wallTop=T0-1.1,yRf=T0-1.0;U.uTop.value=wallTop;U.uFloor.value=FLR;
-    const A=Acc(),edges=[],distant=Acc();const g=(x,z)=>hAt(x,z)-0.8;const pil=(x,z)=>Math.min(hAt(x,z)+4.2,wallTop-3);
+    // 패독 단면도(1972)의 상부 층 간격 4.5m를 기준으로 근사한다. 지붕 기준고는 기존 캠퍼스와 같다.
+    const FLR=4.5,g25=gs[Math.floor(gs.length*0.25)];
+    const T0=Math.max(g25+24,gs[gs.length-1]+7),wallTop=T0-1.1,yRf=T0-1.0;
+    U.uTop.value=wallTop;U.uFloor.value=FLR;
+    const A=Acc(),edges=[],distant=Acc(),g=(x,z)=>foundation(x,z)-.8;
     const nOf=(a,c)=>{const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);return [s*dz/L,-s*dx/L];};
     let inner=null;for(const d of [3.2,2.6,2.0])if(!inner)inner=inset(p,d);
     const fyA=y=>y;
-    for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<0.05)continue;const n=nOf(a,c);
-      const louv=L<10.5;const k=louv?11:10;
-      wallG(distant,a,c,inner?pil:g,()=>T0,n,k,fyA,6,i*7.3);
-      edges.push([a,c,n,inner?pil:g,wallTop,T0,FLR,louv]);
-      // 차양 띠(실제 압출 0.6m): 층 줄마다, 필로티 위에서만
-      for(let f=1;f<12;f++){const y=wallTop-f*FLR;if(y<Math.max(pil(a[0],a[1]),pil(c[0],c[1]))+1.0)break;
+    // 지면의 굴곡을 그대로 천장에 옮기지 않는다. 창 한 칸 단위로 층을 정하고 같은 높이는 한 면으로 묶는다.
+    const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+    // 통로 입구의 회랑 하부가 계단 위 천장을 침범하지 않게 한다.
+    const passage=tunnelProfile(TN,hAt,surface);
+    const clearance=q=>{
+      if(!TN.inBand(...q,1))return hAt(...q)+2.3;
+      const [s]=TN.sd(...q);
+      return Math.max(hAt(...q)+4.1,TN.ceilAt(s)+.05);
+    };
+    const levels=inner&&p.map((a,i)=>{
+      const c=p[(i+1)%p.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]),count=bayCount(L,L<10.5);
+      const datum=wallTop-.55;
+      return Array.from({length:count},(_,b)=>{
+        const y=Math.max(clearance(lerp(a,c,b/count)),clearance(lerp(a,c,(b+.5)/count)),clearance(lerp(a,c,(b+1)/count)));
+        return datum-clamp(Math.floor((datum-y)/FLR),1,5)*FLR;
+      });
+    });
+    for(let i=0;i<p.length;i++){
+      const j=(i+1)%p.length,a=p[i],c=p[j],L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<.05)continue;
+      const n=nOf(a,c),louv=L<10.5,k=louv?11:10,first=s>0?c:a,last=s>0?a:c;
+      const pitch=L/bayCount(L,louv),off=first[1]*n[0]-first[0]*n[1];
+      const row=levels&&levels[i];
+      edges.push([first,last,n,g,wallTop,T0,FLR,louv,row&&s>0?row.slice().reverse():row]);
+      if(!row)wallG(distant,first,last,g,()=>T0,n,k,fyA,6,off,pitch);
+      else{
+        const prev=levels[(i+p.length-1)%p.length];
+        let bottom=prev[prev.length-1];
+        for(let b=0,end;b<row.length;b=end){
+          const y=row[b];
+          end=b+1;while(end<row.length&&row[end]===y)end++;
+          const u=b/row.length,v=end/row.length;
+          const x0=lerp(a,c,u),x1=lerp(a,c,v),q0=lerp(inner[i],inner[j],u),q1=lerp(inner[i],inner[j],v);
+          wall(distant,x0,x1,y,y,T0,T0,n,k,fyA,off,pitch);
+          const soffit=[x0,x1,q1,q0];
+          face4(A,soffit.map(([x,z])=>[x,y,z]),[0,-1,0],soffit,15);
+          if(bottom!==y){
+            const low=Math.min(bottom,y),high=Math.max(bottom,y);
+            wall(A,x0,q0,low,low,high,high,y>bottom?nOf(x0,q0):nOf(q0,x0),12,fyA);
+          }
+          for(const [v0,v1] of cutBand(q0,q1))wallG(A,v0,v1,g,()=>y,n,14,(h,foot)=>h-foot-.8,4,i*3.1);
+          bottom=y;
+        }
+      }
+      // 층간 차양은 한쪽 끝이라도 회랑에 뜨는 층에는 달지 않는다.
+      const ymin=row?Math.max(...row):Math.max(hAt(...a),hAt(...c));
+      for(let f=1;f<12;f++){const y=wallTop-f*FLR;if(y<ymin+.5)break;
         const o=0.6;const a2=[a[0]+n[0]*o,a[1]+n[1]*o],c2=[c[0]+n[0]*o,c[1]+n[1]*o];
         // 이웃 변과 모서리가 이어지게: 마이터 대신 모서리에서 양쪽으로 o 만큼 늘림
         const e=[(c[0]-a[0])/L,(c[1]-a[1])/L];const a3=[a2[0]-e[0]*o,a2[1]-e[1]*o],c3=[c2[0]+e[0]*o,c2[1]+e[1]*o];
@@ -535,13 +595,19 @@ function run(G){
     // 파라펫 안쪽, 두겁, 옥상
     const ip=offsetRaw(p,0.35);cap(A,ip,null,yRf,true,13);cap(A,p,[ip],T0,true,12);
     for(let i=0;i<ip.length;i++){const a=ip[i],c=ip[(i+1)%ip.length];const n=nOf(a,c);wall(A,a,c,yRf,yRf,T0,T0,[-n[0],-n[1]],12,fyA);}
-    // 필로티: 안쪽 유리벽, 회랑 천장, 기둥
-    if(inner){for(let i=0;i<inner.length;i++){const a=inner[i],c=inner[(i+1)%inner.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<0.05)continue;
-        for(const [q0,q1] of cutBand(a,c))wallG(A,q0,q1,g,pil,nOf(a,c),14,(y)=>y-hAt(a[0],a[1]),5,i*3.1);}
-      cap(A,p,[inner],(x,z)=>pil(x,z),false,15);
-      for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length];const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);if(L<4)continue;const n=nOf(a,c);
-        const m=Math.max(1,Math.round(L/6.5));for(let j=0;j<=m;j++){if((j===0||j===m)&&L<8)continue;const t=j/m;const x=a[0]+dx*t-n[0]*0.6,z=a[1]+dz*t-n[1]*0.6;if(TN.inBand(x,z,0.9))continue;const gq=hAt(x,z);
-          COLS.push([x,gq-0.3,z,0.95,pil(x,z)-gq+0.3,0.95,Math.atan2(dx,dz),0xd8d3c8]);}}}
+    // 기둥 밑면 전체가 경사면에 묻히도록 하고, 기둥 머리는 수평 보에 닿게 한다.
+    if(levels)for(let i=0;i<p.length;i++){
+      const a=p[i],c=p[(i+1)%p.length],dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);if(L<4)continue;
+      const n=nOf(a,c),m=Math.max(1,Math.round(L/6.5)),row=levels[i];
+      for(let j=0;j<=m;j++){
+        if((j===0||j===m)&&L<8)continue;
+        const t=j/m,x=a[0]+dx*t-n[0]*.6,z=a[1]+dz*t-n[1]*.6;if(TN.inBand(x,z,.9))continue;
+        const top=row[Math.min(row.length-1,Math.floor(t*row.length))];
+        let foot=foundation(x,z);
+        for(const u of [-.48,.48])for(const v of [-.48,.48])foot=Math.min(foot,foundation(x+u*n[0]+v*n[1],z+u*n[1]-v*n[0]));
+        COLS.push([x,foot-.3,z,.95,top-foot+.3,.95,Math.atan2(dx,dz),0xd8d3c8]);
+      }
+    }
     // 옥상 설비, 안테나(앞쪽 날개)
     // The two pale, square plant rooms are separated by an open length of roof.
     const RY=yRf,ry0=Math.atan2(ax[0],ax[1]);
@@ -557,20 +623,44 @@ function run(G){
     }
     {let fa=p[0],fd=1e9;for(const q of p){const [u,v]=UV(q[0],q[1]);const d=uOf(q[0],q[1])+(-v)*0.2;if(d<fd){fd=d;fa=q;}}// 포털에서 먼, 앞 날개 꼭짓점 쪽
       const cx=fa[0]+(B62.c[0]-fa[0])*0.12,cz=fa[1]+(B62.c[1]-fa[1])*0.12;if(pip(cx,cz,p)){ROOFI.push([cx,RY,cz,0.22,9,0.22,0,0x9ea4a8]);ROOFI.push([cx+2.2,RY,cz+1.5,0.16,6,0.16,0,0x9ea4a8]);ROOFI.push([cx+1.1,RY,cz+0.7,1.6,1.4,1.2,ry0,0xc0c0bb]);}}
-    /* ── 본관 아래 통로(실제로 걸어서 지나간다): 바닥 디딤판(0.16m 단, 같은 높이는 참으로 합침), 양쪽 석재 벽, 줄 조명 천장, 입구 위 석재 인방 ──
-       바닥 = max(두 입구 지면을 잇는 직선, 통로 폭 안 지면 최고점) 을 단 높이로 올림. 지면 메시가 바닥을 뚫고 나오지 않는다. 천장은 앞뒤 5m 안 가장 높은 바닥 + 3.7m */
-    {const RS=0.16,NS=Math.max(8,Math.ceil(TN.L/0.5)),y0=hAt(TN.a[0],TN.a[1]),y1=hAt(TN.b[0],TN.b[1]);const tops=[],gmins=[];
-      for(let j=0;j<NS;j++){const sm=(j+0.5)*TN.L/NS;let gmax=-1e9,gmin=1e9;const inb=sm>TN.sIn+1&&sm<TN.sOut-1;for(const d of (inb?[-TN.hw,-TN.hw/2,0,TN.hw/2,TN.hw]:[0])){const q=TN.at(sm,d);const h=hAt(q[0],q[1]);gmax=Math.max(gmax,h);gmin=Math.min(gmin,h);}
-        tops.push(Math.ceil(Math.max(y0+(y1-y0)*sm/TN.L,gmax+0.03)/RS)*RS);gmins.push(gmin);}
-      for(let j=1;j<NS;j++)tops[j]=Math.min(tops[j],tops[j-1]+RS);for(let j=NS-2;j>=0;j--)tops[j]=Math.min(tops[j],tops[j+1]+RS);// 한 칸(0.5m)에 한 단까지: 입구 턱 없이 계단으로
-      const jOf=s=>clamp(Math.floor(s/TN.L*NS),0,NS-1);TN.floorAt=s=>tops[jOf(s)];
-      const ceilAt=s=>{let m=-1e9;for(let j=jOf(s-5);j<=jOf(s+5);j++)m=Math.max(m,tops[j]);return m+3.7;};TN.ceilAt=ceilAt;
+    // 본관 아래 통로 바닥과 석재 벽, 천장과 입구 인방
+    {const {NS,tops,gmins,jOf,ceilAt}=passage;
       const ry=Math.atan2(TN.t[0],TN.t[1]);let run=null,nT=0;
       const flush=()=>{if(!run)return;const s0=run.j0*TN.L/NS,s1=(run.j1+1)*TN.L/NS,sm=(s0+s1)/2;const q=TN.at(sm,0);
-        boxInto(STEP,q[0],q[1],ry,TN.hw*2+0.5,s1-s0+0.02,run.gmin-0.6,run.top);addWalk(q[0],q[1],ry,TN.hw*2,s1-s0+0.02,run.top,"tunnel");nT++;run=null;};
+        boxInto(STEP,q[0],q[1],ry,TN.hw*2+0.5,s1-s0+0.02,run.gmin-0.6,run.top);
+        // 회전 좌표를 왕복해도 벽과 디딤판이 만나는 선을 포함한다.
+        const step=addWalk(q[0],q[1],ry,TN.hw*2+1e-6,s1-s0+.02,run.top,"tunnel");
+        step.openSlope=s0<TN.sIn||s1>TN.sOut;nT++;run=null;};
       for(let j=0;j<NS;j++){if(run&&Math.abs(run.top-tops[j])<1e-3){run.j1=j;run.gmin=Math.min(run.gmin,gmins[j]);}else{flush();run={j0:j,j1:j,top:tops[j],gmin:gmins[j]};}}flush();
       const sA=Math.max(0,TN.sIn-0.2),sB=Math.min(TN.L,TN.sOut+0.2);const st=[];for(let s=sA;s<sB;s+=2)st.push(s);st.push(sB);
-      for(let i=0;i+1<st.length;i++){const s0=st[i],s1=st[i+1];let fmin=1e9;for(let j=jOf(s0);j<=jOf(s1);j++)fmin=Math.min(fmin,tops[j]);const c0=ceilAt(s0),c1=ceilAt(s1),f0=TN.floorAt(s0),f1=TN.floorAt(s1);
+      // 통로 천장을 이루는 같은 2m 간격의 단면을 쓴다. 두 입구 바깥 7m에서 서서히 풀어 준다.
+      const overhead=st.map(ceilAt);
+      const xMin=Math.min(TN.a[0],TN.b[0])-10,xMax=Math.max(TN.a[0],TN.b[0])+10;
+      const zMin=Math.min(TN.a[1],TN.b[1])-10,zMax=Math.max(TN.a[1],TN.b[1])+10;
+      const ceiling=s=>{
+        const i=clamp(Math.floor((s-sA)*.5),0,st.length-2);
+        return overhead[i]+(overhead[i+1]-overhead[i])*clamp((s-st[i])/(st[i+1]-st[i]),0,1);
+      };
+      TN.cameraLimit=(target,dx,dz,dy,dist)=>{
+        if(target.x<xMin||target.x>xMax||target.z<zMin||target.z>zMax||B62.collapsed)return dist;
+        const x=target.x-TN.a[0],z=target.z-TN.a[1],s=x*TN.t[0]+z*TN.t[1];
+        const edge=Math.max(sA-s,s-sB,0)/7;
+        if(edge>=1||Math.abs(x*TN.l[0]+z*TN.l[1])>=TN.hw)return dist;
+        // 카메라가 천장을 뚫기 직전의 거리를 보간한다. 보행면과 사용자의 줌 설정은 바꾸지 않는다.
+        let a=ceiling(s)-target.y-.38;
+        if(a<=0||a>5)return dist;
+        const ds=dx*TN.t[0]+dz*TN.t[1];
+        for(let q=0;q<dist;){
+          const r=Math.min(dist,q+2),b=ceiling(s+ds*r)-target.y-dy*r-.38;
+          if(b<=0){
+            const hit=Math.max(1.15,q+(r-q)*a/(a-b));
+            return hit+(dist-hit)*edge*edge*(3-2*edge);
+          }
+          q=r;a=b;
+        }
+        return dist;
+      };
+      for(let i=0;i+1<st.length;i++){const s0=st[i],s1=st[i+1];let fmin=1e9;for(let j=jOf(s0);j<=jOf(s1);j++)fmin=Math.min(fmin,tops[j]);const c0=overhead[i],c1=overhead[i+1],f0=TN.floorAt(s0),f1=TN.floorAt(s1);
         for(const sg of [-1,1]){const d=sg*TN.hw;const p0=TN.at(s0,d),p1=TN.at(s1,d);const N=[-sg*TN.l[0],0,-sg*TN.l[1]];
           face4(A,[[p0[0],fmin-0.3,p0[1]],[p1[0],fmin-0.3,p1[1]],[p1[0],c1,p1[1]],[p0[0],c0,p0[1]]],N,[[s0,fmin-0.3-f0],[s1,fmin-0.3-f1],[s1,c1-f1],[s0,c0-f0]],16);}
         const a0=TN.at(s0,-TN.hw),a1=TN.at(s1,-TN.hw),b0=TN.at(s0,TN.hw),b1=TN.at(s1,TN.hw);

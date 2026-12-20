@@ -123,7 +123,11 @@ function makeFlowerbeds(G){
       if(!okSpot(x,z))continue;
       const y=G.standingHeight?G.standingHeight(x,z):G.hAt(x,z);
       if(!Number.isFinite(y))continue;
-      spots.push({x,y,z,ry:rnd()*6.283,s:0.78+rnd()*0.55,pick:rnd()});got++;
+      // 같은 시드로 심은 다른 장소의 꽃은 옮기지 않는다. 줄기와 꽃잎을 한 묶음으로 거른다.
+      const spot={x,y,z,ry:rnd()*6.283,s:0.78+rnd()*0.55,pick:rnd()};got++;
+      if(window.GatePlaza?.onPaving?.(x,z,.35)||window.Landmarks?.blocksFlowerbed?.(x,z,.35)||
+         window.LibStair?.inStair?.(x,z)||window.CentralLib?.walkTop?.(x,z)!=null)continue;
+      spots.push(spot);
     }
   }
   if(!spots.length)return null;
@@ -231,8 +235,11 @@ function boot(G){
   const drifters=makeDrifters(MOBILE?55:130);
   root.add(drifters.mesh);ST.petals=MOBILE?55:130;
 
-  const beds=makeFlowerbeds(G);
-  if(beds){root.add(beds.leafMesh);root.add(beds.flowerMesh);}
+  // 지도 모듈보다 이 파일이 먼저 준비되어도 광장 경계가 정해진 뒤 한 번만 심는다.
+  function plant(){
+    const beds=makeFlowerbeds(G);
+    if(beds){root.add(beds.leafMesh,beds.flowerMesh);ST.draws+=2;}
+  }
 
   const halos=makeLampHalos(G);
   if(halos)root.add(halos.mesh);
@@ -240,7 +247,10 @@ function boot(G){
   const beams=!MOBILE?makeSunbeams():null;
   if(beams)root.add(beams.grp);
 
-  ST.draws=1+(beds?2:0)+(halos?1:0)+(beams?1:0);
+  ST.draws=1+(halos?1:0)+(beams?1:0);
+  const lm=window.Landmarks;
+  if(lm&&!lm.off&&!lm.ready)window.addEventListener("landmarks:ready",plant,{once:true});
+  else plant();
   ST.ms=Math.round(performance.now()-t0);
 
   let lastSeason="",lastT=performance.now();

@@ -41,9 +41,9 @@ const results=[];const ok=(n,c,i='')=>{results.push(c);console.log(c?'PASS':'FAI
  // 유머 손질: 새내기 첫인사 여러 벌, 아재 퀴즈 수, 로딩 문구
  const hum=await p.evaluate(()=>{__g.closeCard();const seen=new Set();for(let i=0;i<40;i++){RPGX._ids.issue('student');const q=document.querySelector('#cbody .jq');if(q)seen.add(q.textContent);}__g.closeCard();
    return {greets:seen.size,old:[...seen].some(s=>/웃을 걸세/.test(s)),jokes:Memes.JOKES.length,shape:Memes.JOKES.every(j=>j.length===4&&j.every(x=>typeof x==='string'&&x)),uniq:new Set(Memes.JOKES.map(j=>j[0])).size===Memes.JOKES.length,
-     gags:LoadingLines.GAGS.length,gagUniq:new Set(LoadingLines.GAGS).size===LoadingLines.GAGS.length,tipSug:LoadingLines.TIPS.some(t=>/건의함/.test(t))};});
+     gags:LoadingLines.GAGS.length,extras:Memes.GAGS.length,added:Memes.GAGS.every(g=>LoadingLines.GAGS.includes(g)),gagUniq:new Set(LoadingLines.GAGS).size===LoadingLines.GAGS.length,tipSug:LoadingLines.TIPS.some(t=>/건의함/.test(t))};});
  ok('새내기 첫인사가 여러 벌이고 옛 문장은 없음',hum.greets>=3&&!hum.old,hum);
- ok('아재 퀴즈 70개 이상(겹치는 문제 없음), 로딩 문구 겹침 없음, 건의함 꿀팁',hum.jokes>=70&&hum.shape&&hum.uniq&&hum.gags>=100&&hum.gagUniq&&hum.tipSug,hum);
+ ok('아재 퀴즈 70개 이상(겹치는 문제 없음), 로딩 문구 겹침 없음, 건의함 꿀팁',hum.jokes>=70&&hum.shape&&hum.uniq&&hum.gags>=70&&hum.extras===4&&hum.added&&hum.gagUniq&&hum.tipSug,hum);
  ok('페이지 오류 없음',errs.length===0,errs.slice(0,3));
  await ctx.close();}
 // 2) 혼자 하기(?server=off): 보내지 않고 적어 둔다

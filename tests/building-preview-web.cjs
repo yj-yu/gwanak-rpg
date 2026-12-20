@@ -1,0 +1,58 @@
+// node tests/run.js tests/building-preview-web.cjs
+// Compare the first roof with the model that succeeds it, in the same browser.
+// bq=0 removes the time-slicing delay in this geometry check.
+'use strict';
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+
+(async () => {
+  const browser = await chromium.launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
+  try {
+    const page = await browser.newPage({viewport:{width:1152,height:768}});
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    // Capture the actual meshes just once, before any district can replace them.
+    await page.addInitScript(() => {
+      Object.defineProperty(window, '__g', {configurable:true, set(g) {
+        Object.defineProperty(window, '__g', {value:g, configurable:true, enumerable:true, writable:true});
+        window.earlyRoofs = [];
+        for (const b of g.B) {
+          const row = g.D.b[b.i];
+          const high = Math.max(...row.p.map(([x,z]) => g.hAt(x,z)));
+          if (!BuildingGeometry.shellProfile(row,b.ground,high)) continue;
+          const mesh = b.mesh.geometry;
+          mesh.computeBoundingBox();
+          window.earlyRoofs.push({i:b.i, id:b.dong, raw:high+row.h, fl:b.fl, h:b.h,
+            top:b.top, roof:b.mesh.position.y+mesh.boundingBox.max.y});
+        }
+      }});
+    });
+    const url = new URL(process.argv[2]);
+    url.search = '?server=off&role=student&gfx=low&tut=0&bq=0';
+    await page.goto(url.href,{waitUntil:'commit',timeout:120000});
+    await page.waitForFunction(() => window.earlyRoofs &&
+      ['ZoneHumSoc','ZoneEng','ZoneNatsci','ZoneArts','ZoneSouth','B200','B500','EngTowers','Sangsan']
+        .every(k=>window[k]?.ready), null, {timeout:480000,polling:500});
+    const data = await page.evaluate(() => earlyRoofs.map(s => {
+      const b = __g.B.find(v => v.i===s.i);
+      return {...s, final:b.top, floors:b.fl, record:CampusRegister[s.id]};
+    }));
+    assert.ok(data.length>0);
+    let previous=0, current=0;
+    for (const d of data) {
+      assert.equal(d.fl,d.record.floors,d.id);
+      assert.equal(d.h,d.record.height,d.id);
+      assert.equal(d.fl,d.floors,d.id);
+      assert.ok(Math.abs(d.roof-d.top)<.001,'roof and label disagree at '+d.id);
+      const a=Math.abs(d.raw-d.final), b=Math.abs(d.top-d.final);
+      assert.ok(b<a,'check preview base at '+d.id+' (old '+a+', new '+b+')');
+      previous+=a;
+      current+=b;
+    }
+    assert.deepEqual(errors,[]);
+    console.log('PASS',data.length,'buildings, mean change in roof elevation (m)',
+      (previous/data.length).toFixed(2),'->',(current/data.length).toFixed(2));
+  } finally {
+    await browser.close();
+  }
+})().catch(error=>{console.error(error);process.exitCode=1;});

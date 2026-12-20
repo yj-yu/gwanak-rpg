@@ -753,12 +753,15 @@ D.b.forEach((b,idx)=>{
   let minG=1e9,maxG=-1e9;for(const p of b.p){const h=hAt(p[0],p[1]);minG=Math.min(minG,h);maxG=Math.max(maxG,h);}
   const openShelter=b.shelterType==="gazebo"||b.shelterType==="workshop";
   const clearance=openShelter?b.h-.2:b.layer>0?3.3*b.layer:0;
-  const H=openShelter ? .2 : clearance?Math.max(2.9,b.h-clearance):b.h+(maxG-minG);
+  const profile=BuildingGeometry.shellProfile?.(b,minG,maxG,hAt);
+  const H=openShelter ? .2 : clearance?Math.max(2.9,b.h-clearance):(profile?.H??b.h+(maxG-minG));
   const baseY=clearance?maxG+clearance:minG-.3;
-  const geo=BuildingGeometry.shell(b.p,H,clearance>0);
+  // 임시 외벽도 지면에 묻는 30cm 때문에 지붕이 낮아지지 않게 한다.
+  const geo=BuildingGeometry.shell(b.p,profile?H+.3:H,clearance>0,profile);
   const style=styleOf(k,b.n,idx,b.d);const m=new THREE.Mesh(geo,MATS[style]);m.position.y=baseY;m.castShadow=true;m.receiveShadow=true;scene.add(m);
   let label=(b.n||"").replace(/\(\d+(-\d+)?\)$/,"");if(b.d&&!label.startsWith(b.d+"동"))label=b.d+"동 "+label;if(!label&&/^\d/.test(b.n))label=b.n;
   const obj={i:idx,name:b.n,label,dong:b.d,al:b.al||[],en:b.en,fl:b.fl,k,p:b.p,c:b.c,h:b.h,H,top:minG+H,ground:minG,inCampus:b.in,mesh:m,occ:0,door:null,hs:b.hs,style};
+  if(profile){obj.fl=profile.fl;obj.h=profile.h;}
   if(b.wingOf)obj.wingOf=b.wingOf;
   if(clearance){obj.layer=b.layer;obj.shelterType=b.shelterType;obj.walkThrough=()=>true;obj.top=baseY+H;}
   let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const p of b.p){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);z0=Math.min(z0,p[1]);z1=Math.max(z1,p[1]);}obj.bb=[x0,z0,x1,z1];
@@ -1203,6 +1206,13 @@ let followDistance=camDist;
 function followCamera(target,dx,dz,dy,dt,free){
   let limit=camDist;
   if(!free&&camDist<=28){
+    if(target.x>128&&target.x<142&&target.z>126&&target.z<140){
+      const rise=window.ZoneHumSoc?.jahaView?.(target,dx,dz,dy)??dy;
+      if(rise<dy){
+        const k=Math.sqrt((1-rise*rise)/(dx*dx+dz*dz));
+        dx*=k;dz*=k;dy=rise;
+      }
+    }
     for(let step=1;step<=Math.ceil(camDist);step++){
       const d=Math.min(step,camDist),x=target.x+dx*d,z=target.z+dz*d;
       const wall=buildingAt(x,z);
@@ -1211,6 +1221,7 @@ function followCamera(target,dx,dz,dy,dt,free){
         break;
       }
     }
+    limit=window.CentralLib?.tunnel?.cameraLimit?.(target,dx,dz,dy,limit)??limit;
   }
   if(free||camDist>28||limit<=followDistance)followDistance=limit;
   else followDistance+=(limit-followDistance)*(-Math.expm1(-9*dt));
@@ -1304,10 +1315,6 @@ function nearbyBuilding(r){const external=window.Yeongeon?.nearbyBuilding?.(P.x,
   return entranceBuilding(best);}
 let facing=null; // 가까운 건물
 function chooseDest(b){const L=b.line,here=b.stop;cardOpen("셔틀 탑승",L.name+(b.extra?", 증편":"")+", 어디서 내릴까요?",`<p class="note">${esc(L.name)} 노선 순서대로예요. 정류장에 도착하면 자동으로 내려요. 창을 닫으면 E로 다음 정류장에서 내릴 수 있어요.</p>`);
-  act(I18N.L("연건캠퍼스 산책","Visit Yeongeon Campus"),()=>{
-    const prompt=I18N.L("셔틀에서 내려 연건캠퍼스 산책 페이지로 이동할까요?","Leave the shuttle and open the Yeongeon campus walk?");
-    if(window.confirm(I18N.t(prompt))) location.assign("regions/yeongeon/index.html"+(I18N.lang==="en"?"?lang=en":""));
-  });
   const s=busS(b),tau=((s%L.T)+L.T)%L.T,N=L.stops.length,i0=b.atIdx>=0?b.atIdx+1:b.next,seen=new Set([here]);
   for(let k=0;k<N;k++){const j=(i0+k)%N,st=L.stops[j];if(seen.has(st))continue;seen.add(st);let d=L.arr[j]-tau;if(d<=1e-6)d+=L.T;const m=busDt(b,d);
     act(st.name+" (약 "+Math.max(1,Math.round(m))+"분)",()=>{P.busDest=st;$("card").hidden=true;toast(st.name+"에서 내려요");},st===STOPS[STOPS.length-1]||st===STOPS[0]);}}

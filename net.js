@@ -647,7 +647,11 @@ function applyBlob(str, at) {
         try {
           if (RS().apply(b.rpg, { keepTime: true }) === true) {
             try { localStorage.removeItem(PENDING); } catch (e) {}
-            holdSave = false; G.toast("☁️ 서버 세이브를 불러왔어요"); return;
+            holdSave = false;
+            // 페이지가 유지돼도 칭호 수치와 착용 외형은 불러온 캐릭터를 따른다.
+            try { globalThis.Titles?.restoreLedger?.(b.ls, b.lsFull); } catch (e) { console.warn("[Titles]", e); }
+            try { globalThis.CampusAvatar?.restoreLook?.(b.lsFull ? null : Object.keys(b.ls || {})); } catch (e) { console.warn("[CampusAvatar]", e); }
+            G.toast("☁️ 서버 세이브를 불러왔어요"); return;
           }
         } catch (e) {}
       }

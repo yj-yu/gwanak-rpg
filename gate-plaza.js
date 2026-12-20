@@ -47,6 +47,8 @@ const gatePadLevel=(x,z,base)=>{
 let BB=[1e9,1e9,-1e9,-1e9];for(const p of GP){BB[0]=Math.min(BB[0],p[0]);BB[1]=Math.min(BB[1],p[1]);BB[2]=Math.max(BB[2],p[0]);BB[3]=Math.max(BB[3],p[1]);}
 function pip(x,z,P){let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;}
 function edgeDist(x,z,P){let m=1e9;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[j],b=P[i],dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz||1;const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l));m=Math.min(m,Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t));}return m;}
+// 소품이 남는 셔틀 승강장도 같은 판석이다. 랜드마크 모듈을 끈 경우에도 쓸 수 있다.
+API.onPaving=(x,z,r=0)=>x>=BB[0]-r&&x<=BB[2]+r&&z>=BB[1]-r&&z<=BB[3]+r&&(pip(x,z,GP)||(r>0&&edgeDist(x,z,GP)<r));
 const inDeck=(x,z,inset=0.2)=>x>=BB[0]&&x<=BB[2]&&z>=BB[1]&&z<=BB[3]&&pip(x,z,GP)&&edgeDist(x,z,GP)>=inset&&Math.hypot(x-STOP1A[0],z-STOP1A[1])>KEEP_R;
 
 /* ───────── 1) 지형: 광장 자리를 한 단으로 (본문 start() 전에만) ───────── */
@@ -659,7 +661,8 @@ hideGate(window.ASSETS?.gate);
 try{const LMS=window.Landmarks&&Landmarks._dbg&&Landmarks._dbg.LMS;const st=LMS&&LMS.find(s=>s.id==="gateplaza");if(st&&st.g&&st.g.parent){st.g.parent.remove(st.g);ST.landmarkGroup="removed";}}catch(e){}
 const PROT=new Set();try{for(const n of G.npcs||[])if(n.obj)PROT.add(n.obj);for(const c of G.CATS||[])if(c.obj)PROT.add(c.obj);for(const b of G.buses||[])if(b.mesh)PROT.add(b.mesh);}catch(e){}
 const COLLAPSE=/^(real-details|landmarks2|zone-assets|asset-lib|za-|zone-|clubFairTents)/;
-const SKIPTOP=o=>o===root||/^(roads|landmarks|gate-plaza)$/.test(o.name||"")||o.isLight||o.isCamera;
+// E로 여는 캠퍼스 안내도는 장식 정리 대상에서 제외한다.
+const SKIPTOP=o=>o===root||/^(roads|landmarks|gate-plaza|gate-mapboard)$/.test(o.name||"")||o.isLight||o.isCamera;
 const lastPos=new Map();const box3=new T.Box3(),m4=new T.Matrix4(),ZERO=new T.Matrix4().makeScale(0,0,0);let groundMesh=null;
 scene.traverse(o=>{if(!groundMesh&&o.isMesh&&o.geometry&&o.geometry.type==="PlaneGeometry"&&o.geometry.parameters.width>800)groundMesh=o;});
 function protectedObj(o){let p=o;while(p&&p!==scene){if(PROT.has(p))return true;p=p.parent;}return false;}

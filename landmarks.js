@@ -721,7 +721,7 @@ function pondSurface(P,level){
 const G_REED=new T.ConeGeometry(.5,1,5);const BERM1=[0.9,0.9,0.9],BERM2=[1,1,1];const BERMMAT=new T.MeshLambertMaterial({vertexColors:true,color:0x6f9446});
 function pond(st,P,level,o={}){
   const w=pondSurface(P,level);st.g.add(w);
-  const n=P.length,parts=[];let sgn=null;const berm={pos:[],nor:[],col:[]};
+  const n=P.length,parts=[],starts=[],ends=[],berm={pos:[],nor:[],col:[]};
   const tri=(p1,p2,p3,c)=>{const ax=p2[0]-p1[0],ay=p2[1]-p1[1],az=p2[2]-p1[2],bx=p3[0]-p1[0],by=p3[1]-p1[1],bz=p3[2]-p1[2];let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;if(ny<0){[p2,p3]=[p3,p2];nx=-nx;ny=-ny;nz=-nz;}const l=Math.hypot(nx,ny,nz)||1;
     for(const q of [p1,p2,p3]){berm.pos.push(q[0],q[1],q[2]);berm.nor.push(nx/l,ny/l,nz/l);berm.col.push(c[0],c[1],c[2]);}};
   // Reuse the signed depth to merge exposed slivers into the seasonal berm.
@@ -737,6 +737,7 @@ function pond(st,P,level,o={}){
       tri(lip(i),lip(i+1),lip(i+2),BERM1);
     }
   }
+  const bankStart=berm.pos.length;
   for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];if(o.skip&&o.skip(a,b))continue;const L2=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L2<0.3)continue;const k=Math.max(1,Math.ceil(L2/1.4)),ang=Math.atan2(b[0]-a[0],b[1]-a[1]);
     let nx=(b[1]-a[1])/L2,nz=-(b[0]-a[0])/L2;const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if(pip(mx+nx*0.4,mz+nz*0.4,P)){nx=-nx;nz=-nz;}// 바깥쪽
     const S=[];for(let j=0;j<=k;j++){const x=a[0]+(b[0]-a[0])*j/k,z=a[1]+(b[1]-a[1])*j/k,g=gH(x,z);const low=g<level+0.22;const wd=low?clamp((level+0.2-g)*1.9,0.8,4.5):0;S.push({x,z,g,low,wd});}
@@ -745,9 +746,36 @@ function pond(st,P,level,o={}){
         // 잔디 둑: 갓돌 바깥에서 땅까지 비탈
         const w0=Math.max(s0.wd,0.6),w1=Math.max(s1.wd,0.6);const i0=[s0.x+nx*0.25,level+0.2,s0.z+nz*0.25],i1=[s1.x+nx*0.25,level+0.2,s1.z+nz*0.25];
         const o0x=s0.x+nx*(0.25+w0),o0z=s0.z+nz*(0.25+w0),o1x=s1.x+nx*(0.25+w1),o1z=s1.z+nz*(0.25+w1);const o0=[o0x,Math.min(level+0.2,gH(o0x,o0z))-0.04,o0z],o1=[o1x,Math.min(level+0.2,gH(o1x,o1z))-0.04,o1z];
+        if(j===0)starts[i]=[i0,o0];
+        if(j===k-1)ends[(i+1)%n]=[i1,o1];
         const c=j%2?BERM1:BERM2;tri(i0,i1,o1,c);tri(i0,o1,o0,c);}
       else if(rnd()<0.35)rock(st,x,z,0.5+rnd()*0.5,0,true);}}
-  if(berm.pos.length){const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(berm.pos,3));g.setAttribute("normal",new T.Float32BufferAttribute(berm.nor,3));g.setAttribute("color",new T.Float32BufferAttribute(berm.col,3));const m=new T.Mesh(g,BERMMAT);m.receiveShadow=true;st.g.add(m);}
+  // Each bank strip ends on its own outward normal. Fill the open wedge
+  // between the two sides without moving the shoreline or the stone edging.
+  for(let i=0;i<n;i++){
+    if(!ends[i]||!starts[i])continue;
+    const [x,z]=P[i],center=[x,level+.24,z];
+    let [inner,outer]=ends[i];
+    const [last,foot]=starts[i];
+    const angle=p=>Math.atan2(p[2]-z,p[0]-x),a=angle(inner),diff=angle(last)-a;
+    const turn=Math.atan2(Math.sin(diff),Math.cos(diff)),steps=Math.ceil(Math.abs(turn)/.55);
+    const radius=Math.hypot(outer[0]-x,outer[2]-z);
+    for(let k=1;k<=steps;k++){
+      const t=a+turn*k/steps,dx=Math.cos(t),dz=Math.sin(t),u=x+radius*dx,v=z+radius*dz;
+      const p=k===steps?last:[x+.25*dx,level+.2,z+.25*dz];
+      const q=k===steps?foot:[u,Math.min(level+.2,gH(u,v))-.04,v];
+      tri(center,inner,p,BERM1);tri(inner,p,q,BERM1);tri(inner,q,outer,BERM1);
+      inner=p;outer=q;
+    }
+  }
+  if(berm.pos.length){
+    const g=new T.BufferGeometry();
+    g.setAttribute("position",new T.Float32BufferAttribute(berm.pos,3));
+    g.setAttribute("normal",new T.Float32BufferAttribute(berm.nor,3));
+    g.setAttribute("color",new T.Float32BufferAttribute(berm.col,3));
+    const m=new T.Mesh(g,BERMMAT);m.name="lm-jaha-bank";m.receiveShadow=true;st.g.add(m);
+    window.Jahayeon?.setBank?.(g.attributes.position.array.subarray(bankStart));
+  }
   // 얕은 물가(땅이 수면보다 높은 곳): 갈대 덤불
   if(o.reeds){let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const p of P){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);z0=Math.min(z0,p[1]);z1=Math.max(z1,p[1]);}
     for(let x=x0;x<x1;x+=1.5)for(let z=z0;z<z1;z+=1.5){const xx=x+(rnd()-.5),zz=z+(rnd()-.5),g=gH(xx,zz);if(!pip(xx,zz,P)||g<level+0.03||rnd()<0.5)continue;
@@ -1166,6 +1194,9 @@ let beaconT=null;
 API.focus=function(id,opt={}){const d=API.get(id);if(!d)return null;beacon.position.set(d.x,gH(d.x,d.z),d.z);beacon.visible=true;clearTimeout(beaconT);beaconT=setTimeout(()=>{beacon.visible=false;},(opt.ms||15000));
   if(opt.walk&&G.walkTo)try{G.walkTo(d.x,d.z);}catch(e){}try{dispatchEvent(new CustomEvent("landmarks:focus",{detail:d}));}catch(e){}return d;};
 API.stats={landmarks:LMS.length,steps:stepCount,stepChunks:STEP_CH.size,trees:SEASON_IMS.reduce((a,m)=>a+m.count,0),culledForeignTrees:culled,ms:Math.round(performance.now()-tb),season:SEA};
+// 광장과 연못의 원래 윤곽을 조경도 같이 쓴다. 총장잔디에는 꽃이 자랄 수 있다.
+const noBeds=LMS.filter(st=>["gateplaza","acro","circle","jaha"].includes(st.id)).flatMap(st=>(st.cull||[]).map(c=>c.P));
+API.blocksFlowerbed=(x,z,r)=>noBeds.some(P=>pip(x,z,P)||(r>0&&edgeDist(x,z,P)<r));
 API._dbg={LMS,gH,applySeason,cullForeign,WU};API.ready=true;
 try{dispatchEvent(new CustomEvent("landmarks:ready",{detail:API.list()}));}catch(e){}
 console.log("[LANDMARKS] ready",JSON.stringify(API.stats));

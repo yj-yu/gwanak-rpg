@@ -1186,6 +1186,21 @@ function jahayeonFront(A,P,c,Y0,fh){
   }
   c.cafe={e:edge,u:cafeU,base:floor,cap:base-canopy*.115,depth:canopy,plantings};
   c.bank={e:edge,u:bankU,base:bank,end:prev,endU:backU};
+  // Keep a close, uphill view below the cafe awning. Limit the elevation
+  // along the sight line to the outer lip or side edge, whichever comes first.
+  const tx=Math.cos(edge.angle),tz=Math.sin(edge.angle),lip=c.cafe.cap-.14;
+  API.jahaView=(target,dx,dz,dy)=>{
+    const x=target.x-origin[0],z=target.z-origin[1],d=x*edge.n[0]+z*edge.n[1],u=x*tx+z*tz;
+    if(d<0||d>=canopy||Math.abs(u)>=2.6||target.y>lip||G.BYDONG.get("109")?.collapsed)return dy;
+    const out=dx*edge.n[0]+dz*edge.n[1],side=dx*tx+dz*tz;
+    if(out<=0)return dy;
+    const end=Math.min((canopy-d)/out,side?(Math.sign(side)*2.6-u)/side:Infinity);
+    const room=Math.max(.1,lip-target.y-.36);
+    if(dy*end<=room)return dy;
+    const safe=room/Math.hypot(end*Math.hypot(dx,dz),room);
+    const fade=Math.max(0,(Math.abs(u)-half)/(2.6-half));
+    return safe+(dy-safe)*fade;
+  };
   API.jahaSteps=(x,z)=>{
     const dx=x-origin[0],dz=z-origin[1],along=dx*Math.cos(edge.angle)+dz*Math.sin(edge.angle),d=dx*edge.n[0]+dz*edge.n[1];
     if(Math.abs(along)>half||d<0||d>apron)return null;
@@ -1561,7 +1576,8 @@ function dongwonHall(A,P,c,y){
 
 function useMesh(b,geo,mats){if(b.bldGeo){try{b.bldGeo.near&&b.bldGeo.near.dispose();b.bldGeo.far&&b.bldGeo.far.dispose();}catch(e){}b.bldGeo=null;}
   const m=b.mesh;if(m.geometry&&m.geometry!==geo)m.geometry.dispose();m.geometry=geo;m.material=mats;m.position.set(0,0,0);m.rotation.set(0,0,0);m.scale.set(1,1,1);
-  m.castShadow=true;m.receiveShadow=true;m.userData.humsoc=1;m.updateMatrixWorld(true);return m;}
+  // The placeholder may already be frozen. Its base offset is not part of this world-space mesh.
+  m.updateMatrix();m.castShadow=true;m.receiveShadow=true;m.userData.humsoc=1;m.updateMatrixWorld(true);return m;}
 
 function nightK(){const N=window.NightLights;try{if(N){if(typeof N.windowK==="function")return +N.windowK()||0;}}catch(e){}
   return G.MATS&&G.MATS.brick&&G.MATS.brick[1]?G.MATS.brick[1].emissiveIntensity:0;}

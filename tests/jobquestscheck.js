@@ -1,12 +1,12 @@
 // 직업 이야기 자료 검사 (Node만): node tests/jobquestscheck.js
-// 모든 신분에 이야기(3~5걸음), 날마다 할 일(2~3), 칭호, 꾸미기, 기념품, 성장 방식, 롤플레이가 있는지,
+// 모든 신분에 이야기(3~5걸음), 날마다 할 일(2~3), 칭호, 이전 꾸미기 기록, 기념품, 성장 방식, 롤플레이가 있는지,
 // 걸음과 할 일의 자리(at)와 값(c)이 실제로 있는 키인지, 영어(en)가 같은 모양으로 있는지, 가운뎃점이 없는지 본다.
 "use strict";
 const fs = require("fs"), path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 const rd = f => fs.readFileSync(path.join(ROOT, f), "utf8");
 const D = JSON.parse(rd("jobquests.json"));
-const js = rd("jobquests.js"), jx = rd("jobs-ext.js"), cos = rd("cosmetics.js");
+const js = rd("jobquests.js"), jx = rd("jobs-ext.js");
 const campus = JSON.parse(rd("campus.json"));
 const errs = [];
 const bad = (r, m) => errs.push(r + ": " + m);
@@ -25,7 +25,18 @@ const cv = new Set(["study", "paper", "prop", "met", "gig", "lect", "desk", "fix
 for (const m of jx.matchAll(/R_\("[a-z]+","[a-z0-9]+","([a-z]+)"/g)) cv.add(m[1]);
 const gv = new Set([...[...jx.matchAll(/C\.gv\("([a-z]+)"/g)].map(m => m[1]), "prTp", "prPatrol", "prGreet", "prLm"]);
 const jj = new Set([...jx.matchAll(/C\.jj\("([a-z]+)"/g)].map(m => m[1]));
-const cosIds = new Set([...cos.matchAll(/^ \["([a-z0-9_]+)","[a-z]+"/gm)].map(m => m[1]));
+// The current wardrobe has no cosmetics.js catalog. Preserve the old
+// story references for existing saves without treating them as wearable parts.
+const legacyCos = {
+  hiker: "hikeboot", monk: "fxleaf", pastor: "knitvest", rotc: "loafer", grad: "labgown",
+  prof: "monocle", student: "topglass", staff: "clipboard", rider: "ledshoe", guard: "headlamp",
+  driver: "earmuff", cook: "tray", exchange: "snutee", gosi: "darkcircle", alum: "album",
+  visitor: "pinwheel", resident: "petmagpie", pungsu: "gat", cat: "trcat", duck: "trduck",
+  butler: "overall", librarian: "bookpile", squirrel: "trleaf", creator: "dronepack", clicker: "fxbulb",
+  clubpres: "janggu", gardener: "rainboot", catphoto: "heartglass", stargazer: "petowl", menuchef: "traypack",
+  tourguide: "visor", tutor: "pointer", reporter: "magnifier", cheer: "sparkler", lostfound: "turtle",
+  busker: "mic", yaksuman: "hikepants", president: "gradgown",
+};
 const keep = new Set([...js.matchAll(/^ ?(?: )?([a-z]+):\["/gm)].map(m => m[1]));
 const okAt = (at) => at && (at.startsWith("b:") ? dongs.has(at.slice(2)) : keys.has(at));
 const okC = c => c && (c.startsWith("gv:") ? gv.has(c.slice(3)) : c.startsWith("jj:") ? jj.has(c.slice(3)) : cv.has(c));
@@ -34,9 +45,9 @@ const WIN = new Set(["dawn", "morn", "day", "eve", "night", "late"]);
 for (const r of roles) {
   const j = D.jobs[r];
   if (!j) { bad(r, "이야기 없음"); continue; }
-  for (const f of ["n", "title", "end", "pitch", "cos"]) if (!j[f]) bad(r, f + " 없음");
+  for (const f of ["n", "title", "end", "pitch"]) if (!j[f]) bad(r, f + " 없음");
   for (const f of ["n", "title", "end", "pitch"]) if (!j.en || !j.en[f]) bad(r, "en." + f + " 없음");
-  if (!cosIds.has(j.cos)) bad(r, "없는 꾸미기 " + j.cos);
+  if (legacyCos[r] !== j.cos) bad(r, "이전 꾸미기 연결이 바뀜");
   if (!new RegExp("\\b" + r + ":\\[\"").test(js)) bad(r, "기념품(KEEP) 없음");
   for (const f in (j.ev || {})) if (!j.en.ev || !j.en.ev[f]) bad(r, "en.ev." + f + " 없음");
   const st = j.steps || [];
@@ -74,6 +85,7 @@ for (const r of roles) {
   else if (!j.en.rp || !j.en.rp.act || !j.en.rp.act.l || (j.en.rp.npc || []).length !== p.npc.length) bad(r, "롤플레이 영어 없음");
   else if (!["wave", "bow", "dance", "sit", "clap", "vee", "doze", "heart"].includes(p.act.p)) bad(r, "없는 몸짓 " + p.act.p);
 }
+for (const r in legacyCos) if (D.jobs[r]?.cos !== legacyCos[r]) bad(r, "기존 직업 이야기 보상 누락");
 for (const r in D.jobs) if (!roles.has(r)) bad(r, "목록에 없는 신분");
 const raw = rd("jobquests.json");
 if (raw.includes("·")) errs.push("가운뎃점(·)이 있음");

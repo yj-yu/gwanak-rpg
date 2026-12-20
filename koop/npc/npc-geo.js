@@ -6,7 +6,7 @@ export function create(THREE) {
   // 2026-12-11: 예전 눈은 얼굴 가운데 가장 앞쪽 z에 떠 있는 마름모라, 볼이 뒤로 휘는 자리에서 얼굴 밖으로 튀어나와 보였다.
   // 이제 머리 삼각형에 앞쪽에서 광선을 쏴 얼굴 표면 높이를 구하고, 동그란 눈(가장자리 정점마다 표면을 따라감), 작은 흰 반짝임,
   // 피부색에서 살짝 분홍으로 섞은 볼터치를 데칼처럼 표면 바로 위에 붙인다.
-  const eyes = g => {
+  const eyes = (g, withProps = true) => {
     const at = g?.attributes;
     if (!at?.position || !at.normal || !at.color || !at.uv || !g.index) return g;
     const pos = at.position.array, uv = at.uv.array, col = at.color.array, idx = g.index.array, nv0 = at.position.count;
@@ -108,37 +108,39 @@ export function create(THREE) {
     }
     if (mOk) for (let k = 0; k < MC - 1; k++) I.push(mb + k, mb + k + 1, mb + MC + k + 1, mb + k, mb + MC + k + 1, mb + MC + k);
     else { const keep = mb - nv0; P.length = keep * 3; N.length = keep * 3; Cc.length = keep * 3; U.length = keep * 2; K.length = keep; }
-    // 마스크(분류 8): 눈 아래부터 턱 위까지 얼굴 표면을 따르는 흰 패치(13 x 8 격자, 표면 위 7.5 mm: 성기면 코와 볼이 격자 사이로 비쳐 얼룩졌다). 쓴 사람만 보이고(셰이더 walk-style uMsk), 아니면 머리 속으로 넣는다.
-    // 머리 본(5)에만 붙어 고개를 돌려도 얼굴에서 뜨지 않는다 (예전 npc-places 마스크는 따로 놓아 떴다)
-    const kb = nv0 + P.length / 3, KX = 13, KY = 8, mx0 = dx + h * .085, yB = eyeY - h * .085; let kOk = 0, yA = eyeY - h * .34;
-    // 긴 머리로 머리 높이를 넓게 잡은 여자 원형은 턱이 더 위에 있다: 아래 끝 가운데가 얼굴에 닿을 때까지 올린다 (입보다 아래까지만)
-    for (let q = 0; q < 8 && !surf(cx, yA - h * .021); q++) yA += h * .02;
-    kOk = !!surf(cx, yA - h * .021) && yA < eyeY - h * .22;
-    for (let r = 0; r < KY && kOk; r++) for (let k = 0; k < KX; k++) {
-      const u = k / (KX - 1) * 2 - 1, v = r / (KY - 1), x = cx + u * mx0, y = yA + (yB - yA) * v - (1 - u * u) * h * .02 * (v > .99 ? 0 : 1) + (v > .99 ? -Math.abs(u) * h * .04 : 0), sf0 = surf(x, y);
-      let sf = sf0, xs = x; for (let q = 0; q < 6 && !sf; q++) { xs = cx + (xs - cx) * .85; sf = surf(xs, y); } // 얼굴 가장자리 밖이면 가운데 쪽으로 당긴다
-      if (!sf) { kOk = 0; break; }
-      P.push(xs, y, sf[0] + .0075); N.push(0, 0, 1); Cc.push(.93, .94, .95); U.push(5 * 256 + 5, 1.001); K.push(8); // uv.y 1.001: 머리 본 하나, 머리 중심(pivot) 계산에서는 빠진다
-    }
-    if (kOk) { for (let r = 0; r < KY - 1; r++) for (let k = 0; k < KX - 1; k++) { const a = kb + r * KX + k; I.push(a, a + 1, a + KX + 1, a, a + KX + 1, a + KX); } }
-    else { const keep = kb - nv0; P.length = keep * 3; N.length = keep * 3; Cc.length = keep * 3; U.length = keep * 2; K.length = keep; }
-    // 휴대폰(분류 9): 왼손(손목 본 9, 모델 +x 쪽) 손바닥 안쪽 면에 쥔 7 x 14.5 x 1 cm 상자. 통화와 화면 보기 걸음(walk-style call, screen)일 때만 보이고
-    // 아니면 몸속으로 넣는다. 근거리 아바타는 같은 크기의 휴대폰 메시를 손에 붙인다(avatar-motion makePhone)
-    {
-      let n = 0, x0 = 9, z0 = 9, z1 = -9, yc = 0;
-      for (let i = 0; i < nv0; i++) { const b = Math.round(uv[i * 2]); if (b >> 8 === 9 && uv[i * 2 + 1] > .9) { n++; const x = pos[i * 3]; if (x < x0) x0 = x; const z = pos[i * 3 + 2]; if (z < z0) z0 = z; if (z > z1) z1 = z; yc += pos[i * 3 + 1]; } }
-      if (n > 8 && x0 > 0) {
-        yc /= n;
-        const xa = x0 - .007, xb = x0 + .003, ya = yc + .025, yb = ya - .145, zm = (z0 + z1) / 2, za = zm - .035, zb = zm + .035;
-        const back = [.05, .052, .058], scr = [.1, .13, .17];
-        // 여섯 면, 면마다 정점 4개(각진 법선). 안쪽 면(-x)이 화면
-        const F = [[[-1, 0, 0], xa, scr], [[1, 0, 0], xb, back]];
-        const quad = (pts, nr, c) => { const b = nv0 + P.length / 3; for (const p of pts) { P.push(...p); N.push(...nr); Cc.push(...c); U.push(9 * 256 + 9, 1); K.push(9); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); };
-        for (const [nr, x, c] of F) quad(nr[0] < 0 ? [[x, ya, za], [x, yb, za], [x, yb, zb], [x, ya, zb]] : [[x, ya, za], [x, ya, zb], [x, yb, zb], [x, yb, za]], nr, c);
-        quad([[xa, ya, za], [xa, ya, zb], [xb, ya, zb], [xb, ya, za]], [0, 1, 0], back);
-        quad([[xa, yb, za], [xb, yb, za], [xb, yb, zb], [xa, yb, zb]], [0, -1, 0], back);
-        quad([[xa, ya, zb], [xa, yb, zb], [xb, yb, zb], [xb, ya, zb]], [0, 0, 1], back);
-        quad([[xa, ya, za], [xb, ya, za], [xb, yb, za], [xa, yb, za]], [0, 0, -1], back);
+    if (withProps) {
+      // 마스크(분류 8): 눈 아래부터 턱 위까지 얼굴 표면을 따르는 흰 패치(13 x 8 격자, 표면 위 7.5 mm: 성기면 코와 볼이 격자 사이로 비쳐 얼룩졌다). 쓴 사람만 보이고(셰이더 walk-style uMsk), 아니면 머리 속으로 넣는다.
+      // 머리 본(5)에만 붙어 고개를 돌려도 얼굴에서 뜨지 않는다 (예전 npc-places 마스크는 따로 놓아 떴다)
+      const kb = nv0 + P.length / 3, KX = 13, KY = 8, mx0 = dx + h * .085, yB = eyeY - h * .085; let kOk = 0, yA = eyeY - h * .34;
+      // 긴 머리로 머리 높이를 넓게 잡은 여자 원형은 턱이 더 위에 있다: 아래 끝 가운데가 얼굴에 닿을 때까지 올린다 (입보다 아래까지만)
+      for (let q = 0; q < 8 && !surf(cx, yA - h * .021); q++) yA += h * .02;
+      kOk = !!surf(cx, yA - h * .021) && yA < eyeY - h * .22;
+      for (let r = 0; r < KY && kOk; r++) for (let k = 0; k < KX; k++) {
+        const u = k / (KX - 1) * 2 - 1, v = r / (KY - 1), x = cx + u * mx0, y = yA + (yB - yA) * v - (1 - u * u) * h * .02 * (v > .99 ? 0 : 1) + (v > .99 ? -Math.abs(u) * h * .04 : 0), sf0 = surf(x, y);
+        let sf = sf0, xs = x; for (let q = 0; q < 6 && !sf; q++) { xs = cx + (xs - cx) * .85; sf = surf(xs, y); } // 얼굴 가장자리 밖이면 가운데 쪽으로 당긴다
+        if (!sf) { kOk = 0; break; }
+        P.push(xs, y, sf[0] + .0075); N.push(0, 0, 1); Cc.push(.93, .94, .95); U.push(5 * 256 + 5, 1.001); K.push(8); // uv.y 1.001: 머리 본 하나, 머리 중심(pivot) 계산에서는 빠진다
+      }
+      if (kOk) { for (let r = 0; r < KY - 1; r++) for (let k = 0; k < KX - 1; k++) { const a = kb + r * KX + k; I.push(a, a + 1, a + KX + 1, a, a + KX + 1, a + KX); } }
+      else { const keep = kb - nv0; P.length = keep * 3; N.length = keep * 3; Cc.length = keep * 3; U.length = keep * 2; K.length = keep; }
+      // 휴대폰(분류 9): 왼손(손목 본 9, 모델 +x 쪽) 손바닥 안쪽 면에 쥔 7 x 14.5 x 1 cm 상자. 통화와 화면 보기 걸음(walk-style call, screen)일 때만 보이고
+      // 아니면 몸속으로 넣는다. 근거리 아바타는 같은 크기의 휴대폰 메시를 손에 붙인다(avatar-motion makePhone)
+      {
+        let n = 0, x0 = 9, z0 = 9, z1 = -9, yc = 0;
+        for (let i = 0; i < nv0; i++) { const b = Math.round(uv[i * 2]); if (b >> 8 === 9 && uv[i * 2 + 1] > .9) { n++; const x = pos[i * 3]; if (x < x0) x0 = x; const z = pos[i * 3 + 2]; if (z < z0) z0 = z; if (z > z1) z1 = z; yc += pos[i * 3 + 1]; } }
+        if (n > 8 && x0 > 0) {
+          yc /= n;
+          const xa = x0 - .007, xb = x0 + .003, ya = yc + .025, yb = ya - .145, zm = (z0 + z1) / 2, za = zm - .035, zb = zm + .035;
+          const back = [.05, .052, .058], scr = [.1, .13, .17];
+          // 여섯 면, 면마다 정점 4개(각진 법선). 안쪽 면(-x)이 화면
+          const F = [[[-1, 0, 0], xa, scr], [[1, 0, 0], xb, back]];
+          const quad = (pts, nr, c) => { const b = nv0 + P.length / 3; for (const p of pts) { P.push(...p); N.push(...nr); Cc.push(...c); U.push(9 * 256 + 9, 1); K.push(9); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); };
+          for (const [nr, x, c] of F) quad(nr[0] < 0 ? [[x, ya, za], [x, yb, za], [x, yb, zb], [x, ya, zb]] : [[x, ya, za], [x, ya, zb], [x, yb, zb], [x, yb, za]], nr, c);
+          quad([[xa, ya, za], [xa, ya, zb], [xb, ya, zb], [xb, ya, za]], [0, 1, 0], back);
+          quad([[xa, yb, za], [xb, yb, za], [xb, yb, zb], [xa, yb, zb]], [0, -1, 0], back);
+          quad([[xa, ya, zb], [xa, yb, zb], [xb, yb, zb], [xb, ya, zb]], [0, 0, 1], back);
+          quad([[xa, ya, za], [xb, ya, za], [xb, yb, za], [xa, yb, za]], [0, 0, -1], back);
+        }
       }
     }
     const catF = (a, b) => { const o = new Float32Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };

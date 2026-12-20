@@ -7,7 +7,7 @@
           셔틀 타기, 셔틀 놓치기(정류장 30m 안에서 서 있는데 셔틀이 떠남), 탈것, 밤 산책, 접속한 날
        ③ 카드 선택과 알림 글: G.cardOpen/G.act/G.toast를 감싸 카드 제목과 고른 버튼에서 낱말(조별과제, 지각, 돕기, 고양이, 오리, 청설모, 커피, 데자와, 시험, 축제, 사진, 수강신청)을 센다.
    - 칭호는 기존 칭호 목록(RPGX._story.S.titles, 이름 문자열)에 넣는다. 그래서 머리 위 칭호, 함께하기 프로필(서버 title 필드 20자), 자랑 카드에 그대로 실린다.
-   - 머리 위 표시: 이름표 위나 아래(옷장 '세트'의 칭호 자리, 다른 사람에게는 look.acc 압축값으로 전달)에 등급 색 테두리 칭호 패를 따로 단다.
+   - 머리 위 표시: 이름표 위나 아래(칭호 고르기의 칭호 자리, 다른 사람에게는 look.acc 압축값으로 전달)에 등급 색 테두리 칭호 패를 따로 단다.
      칭호 패는 이름표 스프라이트의 자식이라 이름표와 함께 보이고 숨는다. 글자 텍스처는 칭호마다 하나를 함께 쓴다.
    - 칭호 고르기 화면: 등급 필터, 얻은 것/못 얻은 것/숨은 칭호/특별 칭호, 찾기, 진행 막대, 보상 꾸미기. 기존 '칭호' 버튼과 RPGX._more.titleCard를 이 화면으로 바꾼다.
    - 획득 연출: 등급 색 배너(빛 줄기), 희귀 이상은 반짝이 조각, 발밑에 퍼지는 빛 고리, 소리, 경험치(등급별). 한꺼번에 여러 개면 한 번에 모아 보여 준다.
@@ -23,8 +23,14 @@ const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">
 const $=id=>document.getElementById(id);
 const KEY="gwanak-titles-v1";
 const AUTO=!!navigator.webdriver;
-let S={v:1,c:{},got:{},init:false,d3:{},d6:{},lastDate:"",tsw:0};
-try{const o=JSON.parse(localStorage.getItem(KEY)||"null");if(o&&o.v===1)S=Object.assign(S,o);}catch(_){}
+const isRecord=o=>!!o&&typeof o==="object"&&!Array.isArray(o);
+function titleState(o){
+  const state={v:1,c:{},got:{},init:false,d3:{},d6:{},lastDate:"",tsw:0,...o};
+  for(const key of ["c","got","d3","d6"])if(!isRecord(state[key]))state[key]={};
+  return state;
+}
+let S=titleState();
+try{const o=JSON.parse(localStorage.getItem(KEY)||"null");if(o?.v===1)S=titleState(o);}catch(_){}
 let saveT=0;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(_){}},400);};
 
 /* ───────── 등급 ───────── */
@@ -120,8 +126,8 @@ const LIST=[
  ["faint5",L("다시 일어나는 자","One Who Gets Back Up"),"c","faint",5,L("5번 쓰러지기","Faint 5 times")],
  ["faint30",L("불사조 학번","Phoenix Class"),"r","faint",30,L("30번 쓰러지기","Faint 30 times")],
  // 꾸미기, 칭호
- ["cos20",L("패셔니스타","Fashionista"),"r","cos",15,L("얻은 꾸미기 15가지","Obtain 15 outfit items")],
- ["cos60",L("걸어다니는 옷장","Walking Wardrobe"),"e","cos",50,L("얻은 꾸미기 50가지","Obtain 50 outfit items")],
+ ["cos20",L("패셔니스타","Fashionista"),"r","cos",15,L("옷과 머리 모양 15종을 골라 저장하기","Wear and save 15 different clothing items or hairstyles")],
+ ["cos60",L("걸어다니는 옷장","Walking Wardrobe"),"e","cos",50,L("옷과 머리 모양 50종을 골라 저장하기","Wear and save 50 different clothing items or hairstyles")],
  ["outfit20",L("옷장 마술사","Wardrobe Magician"),"u","outfit",20,L("차림 20번 바꾸기","Change outfits 20 times")],
  ["tswitch10",L("오늘의 칭호는","Today's Title Is..."),"c","tswitch",10,L("칭호 10번 바꿔 달기","Switch titles 10 times")],
  ["titles20",L("이름표 부자","Many-Titled One"),"r","titles",20,L("칭호 20개","Collect 20 titles")],
@@ -159,7 +165,7 @@ const DER={
  lv:()=>R().lv,pay:()=>G_().P.pay,gpa:()=>G_().P.gpa,rep:()=>G_().P.rep,
  legend:()=>Object.keys(Legends.S.done).length,craft:()=>Items.S.tot.craft,drop:()=>Items.S.tot.drop,gather:()=>Items.S.tot.gather,
  wildw:()=>Wild.S.win,faint:()=>Vitals.Z.faints,quiz:()=>RPGX._more.M.quizOk,catact:()=>RPGX._more.M.snack,
- titles:()=>window.__rpgs.titles.length,cos:()=>Cosmetics.ownedCount(),hidden:()=>LIST.filter(t=>t.hid&&S.got[t.id]).length
+ titles:()=>window.__rpgs.titles.length,cos:()=>window.Cosmetics?.ownedCount?.()||0,hidden:()=>LIST.filter(t=>t.hid&&S.got[t.id]).length
 };
 const FN={zero:()=>G_().P.pay===0&&R().started,swim:()=>swimNow,apr1:()=>dm(4,1),nov11:()=>dm(11,11),xmas:()=>dm(12,24)||dm(12,25),jan1:()=>dm(1,1)};
 const dm=(m,d)=>{const t=new Date();return t.getMonth()+1===m&&t.getDate()===d;};
@@ -230,7 +236,7 @@ function check(){const st=story();if(!st||!R().started)return;const fresh=[];
   let xp=0;for(const t of fresh)xp+=Math.round(GR[t.g].xp*(t.hid?1.5:1));T_(()=>window.RPG._.xp(Math.min(400,xp),L("칭호","Title")));
   if(!st.title){st.title=fresh[fresh.length-1].n;retag(true);}
   if(fresh.length>3||quiet)pop({many:fresh});else for(const t of fresh)pop({t});
-  T_(()=>__net.saveNow());T_(()=>Cosmetics&&Cosmetics.count());}
+  T_(()=>__net.saveNow());T_(()=>window.Cosmetics?.count?.());}
 
 /* ───────── 획득 연출 ───────── */
 const CSS=`#tt-pop{position:fixed;left:50%;top:13%;transform:translateX(-50%);z-index:75;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:8px}
@@ -284,11 +290,49 @@ function titleMat(name){const g=gradeOf(name),key=name+"|"+g+"|"+(window.I18N&&I
 function attach(parent,name,pos,two){if(!parent||!name)return null;const m=titleMat(name),s=new THREE.Sprite(m);s.renderOrder=11;s.userData.tt=1;
   const hk=two?0.42:0.55,H=parent.scale.y*hk,W=H*m.userData.aspect;s.scale.set(W/parent.scale.x,hk,1);
   const off=0.5+hk/2+0.04;if(pos==="d"){s.position.y=-off;parent.position.y+=parent.scale.y*(hk+0.04);}else s.position.y=off;parent.add(s);return s;}
+// Only successful edits in a running game count. Keep achievement progress
+// across wardrobe upgrades without storing a wearable profile here.
+function recordOutfit(parts){
+  if(!R().started||!Array.isArray(parts))return;
+  const seen=new Set(Array.isArray(S.worn)?S.worn:[]);
+  const size=seen.size;
+  for(const id of parts)if(typeof id==="string"&&id&&seen.size<50)seen.add(id);
+  if(seen.size>size){
+    S.worn=[...seen];
+    S.c.cos=(+S.c.cos||0)+seen.size-size;
+  }
+  bump("outfit");
+}
+// applyBlob can switch characters without reloading this script. Use the
+// received ledger directly so a pending local write cannot replace it first.
+function restoreLedger(ls,full){
+  const present=Object.prototype.hasOwnProperty.call(ls||{},KEY);
+  if(!present&&!full)return;
+  let next;
+  if(present){
+    try{next=JSON.parse(ls[KEY]);}catch(_){return;}
+    if(next?.v!==1||!isRecord(next.c)||!isRecord(next.got))return;
+  }
+  clearTimeout(saveT);
+  S=titleState(next);
+  // Older bundles may contain only the earned names. Never grant their XP twice.
+  const earned=new Set(story()?.titles||[]);
+  for(const t of LIST)if(!S.got[t.id]&&earned.has(t.n))S.got[t.id]=true;
+  lastP=lastH=null;idleRun=gateRun=0;swimNow=wasRiding=false;busWait.clear();
+  save();retag(true);render();
+}
+const position=()=>S.tagPosition==="d"?"d":"u";
+function setPosition(pos){
+  if((pos!=="u"&&pos!=="d")||position()===pos)return;
+  S.tagPosition=pos;save();retag(true);
+}
+// Reuse the existing look.acc layout. Empty accessory slots, position at 6.
+const positionToken=()=>position()==="d"?"k00000d":null;
 const posOf=look=>{const a=look&&look.acc;return typeof a==="string"&&a[0]==="k"&&a[6]==="d"?"d":"u";};
 /* 내 이름표: rpg-story의 setTag가 만든 이름표(높이 3.0 스프라이트)를 칭호 패가 붙은 것으로 바꾼다 */
 let tagKey="";
 function retag(force){const G=G_(),st=story();if(!G||!G.P||!G.P.obj||!st)return;const P=G.P;
-  const ro=T_(()=>window.RPG._.roleOf(),null);if(!ro)return;const pos=T_(()=>Custom.S.tpos,"u")||"u";
+  const ro=T_(()=>window.RPG._.roleOf(),null);if(!ro)return;const pos=position();
   const show=!(window.UIOpt&&!UIOpt.titleOn()),cr=T_(()=>window.Scores&&Scores.crown&&Scores.crown()?"👑 ":"","");
   const key=(show?st.title||"":"")+"|"+cr+ro.tag+"|"+pos+"|"+(window.I18N&&I18N.lang);
   const tags=P.obj.children.filter(ch=>ch.isSprite&&(ch.userData.ttTag||Math.abs(ch.position.y-3.0)<0.01));
@@ -304,20 +348,26 @@ const PANEL_CSS=`#ttp{position:fixed;left:50%;top:50%;transform:translate(-50%,-
 #ttp[hidden]{display:none}
 #ttp header,#ttp .tcur,#ttp .tbar,#ttp footer{flex:none}
 #ttp header{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line,#3a4b5c)}#ttp header b{flex:1;font-size:16px}
-#ttp .tcur{display:flex;align-items:center;gap:8px;padding:10px 14px;flex-wrap:wrap}
+#ttp .tcur{display:flex;align-items:center;gap:6px;padding:8px 14px;flex-wrap:wrap}
+#ttp .tname{min-width:0;overflow-wrap:anywhere}
+#ttp .tpos{margin-left:auto;display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:12px}
+#ttp .tpos button{font-size:12px;min-width:44px}
 #ttp .chip{display:inline-block;padding:3px 12px;border-radius:999px;border:2px solid var(--gc);color:var(--gc);font-weight:700;background:#0005}
 #ttp .tbar{display:flex;gap:4px;padding:0 14px 8px;flex-wrap:wrap;align-items:center}
-#ttp .tbar button{font-size:11.5px;padding:3px 9px}#ttp .tbar button.on{border-color:var(--amber,#f0b33a);background:#f0b33a22}
+#ttp .tbar button{font-size:11.5px;padding:3px 9px}#ttp .tbar button.on{border-color:var(--amber,#f0b33a);background:#f0b33a22;color:#ffd37c}
 #ttp .tbar input{flex:1;min-width:120px;font-size:12px;padding:4px 8px}
-#ttp .tlist{flex:1;min-height:0;overflow:auto;align-content:start;padding:4px 14px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px}
-#ttp .it{display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 10px;border-left:4px solid var(--gc);position:relative}
-#ttp .it b{color:var(--gc);font-size:13.5px}#ttp .it small{color:var(--muted,#a7b3bd);font-size:11px}
-#ttp .it.off{opacity:.62}#ttp .it.off b{color:#9aa6b2}
+#ttp .tlist{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;align-content:start;grid-auto-rows:max-content;padding:4px 14px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px}
+#ttp .it{display:flex;flex-direction:column;min-width:0;gap:3px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-align:left;padding:8px 10px;border-left:4px solid var(--gc);position:relative}
+#ttp .it b{color:var(--gc);font-size:13.5px;padding-right:58px}#ttp .it small{color:#c0cdda;font-size:12px}
+#ttp .it.off{background:#ffffff07}#ttp .it.off b{color:#d1dfeb}
 #ttp .it.on{background:#f0b33a1f;border-color:var(--amber,#f0b33a)}
 #ttp .it .gr{position:absolute;right:8px;top:6px;font-size:10px;color:var(--gc)}
-#ttp .pg{height:4px;background:#0006;border-radius:3px;overflow:hidden;margin-top:3px}#ttp .pg i{display:block;height:100%;background:var(--gc)}
+#ttp .pg{flex:none;height:4px;background:#0006;border-radius:3px;overflow:hidden;margin-top:3px}#ttp .pg i{display:block;height:100%;background:var(--gc)}
 #ttp footer{display:flex;gap:6px;padding:10px 14px;border-top:1px solid var(--line,#3a4b5c)}#ttp footer button{flex:1}
-@media (max-width:640px){#ttp{top:auto;bottom:6px;transform:translateX(-50%);max-height:84vh}#ttp .tlist{grid-template-columns:1fr}}`;
+@media (max-width:640px){#ttp{top:auto;bottom:6px;transform:translateX(-50%);max-height:84vh}#ttp .tlist{grid-template-columns:minmax(0,1fr)}}
+@media (max-height:540px){#ttp{max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px)}
+#ttp header,#ttp .tcur,#ttp footer{padding:3px 10px}#ttp .tbar{padding:0 10px 5px;flex-wrap:nowrap;overflow-x:auto}
+#ttp .tbar button{flex:none}#ttp .tlist{padding:3px 10px 6px}}`;
 let el=null,flt="all",q="";
 const FLT=[["all",L("전체","All")],["got",L("얻은 것","Earned")],["todo",L("못 얻은 것","Not yet")],["hid",L("숨은 칭호","Hidden")],["sp",L("특별","Special")],["c",GR.c.n],["u",GR.u.n],["r",GR.r.n],["e",GR.e.n],["l",GR.l.n]];
 function build(){if(el)return;injectCSS();el=document.createElement("div");el.id="ttp";el.hidden=true;el.setAttribute("role","dialog");el.setAttribute("aria-label",L("칭호 고르기","Choose a title"));
@@ -327,7 +377,7 @@ function build(){if(el)return;injectCSS();el=document.createElement("div");el.id
   document.body.appendChild(el);
   el.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
     if(d.a==="close")close();else if(d.a==="off")setTitle(null);else if(d.a==="wardrobe"){close();T_(()=>(window.CampusAvatar?CampusAvatar.open():Custom.open()));}
-    else if(d.f){flt=d.f;render();}else if(d.pos){T_(()=>Custom.setMeta("tpos",d.pos));render();}
+    else if(d.f){flt=d.f;render();}else if(d.pos){setPosition(d.pos);render();}
     else if(d.pick!=null){setTitle(d.pick);}});
   el.addEventListener("input",e=>{if(e.target.id==="ttp-q"){q=e.target.value.trim();renderList();}});
   for(const t of ["keydown","keyup"])el.addEventListener(t,ev=>{if(ev.key==="Escape"){close();ev.stopPropagation();return;}ev.stopPropagation();});}
@@ -335,9 +385,9 @@ function rows(){const st=story()||{titles:[]};const other=(st.titles||[]).filter
   return LIST.map(t=>({...t,got:has(t.id)||(st.titles||[]).includes(t.n)})).concat(other);}
 function render(){if(!el||el.hidden)return;const st=story()||{};const all=rows(),got=all.filter(r=>r.got).length;
   $("ttp-n").textContent=`${got} / ${all.length}`;
-  const cur=st.title,pos=T_(()=>Custom.S.tpos,"u")||"u";
-  $("ttp-cur").innerHTML=`${E(L("지금 칭호","Current title"))}: ${cur?`<span class="chip" style="--gc:${color(cur)}">${E(tr(cur))}</span>`:`<span style="color:#9aa6b2">${E(L("없음","None"))}</span>`}
-   <span style="margin-left:auto;font-size:12px">${E(L("칭호 자리","Position"))}</span><button type="button" data-pos="u" class="${pos!=="d"?"on":""}" style="font-size:11.5px">${E(L("이름 위","Above name"))}</button><button type="button" data-pos="d" class="${pos==="d"?"on":""}" style="font-size:11.5px">${E(L("이름 아래","Below name"))}</button>`;
+  const cur=st.title,pos=position();
+  $("ttp-cur").innerHTML=`<span class="tname">${E(L("지금 칭호","Current title"))}: ${cur?`<span class="chip" style="--gc:${color(cur)}">${E(tr(cur))}</span>`:`<span style="color:#9aa6b2">${E(L("없음","None"))}</span>`}</span>
+   <span class="tpos"><span>${E(L("칭호 자리","Position"))}</span><button type="button" data-pos="u" class="${pos!=="d"?"on":""}" aria-pressed="${pos!=="d"}">${E(L("이름 위","Above name"))}</button><button type="button" data-pos="d" class="${pos==="d"?"on":""}" aria-pressed="${pos==="d"}">${E(L("이름 아래","Below name"))}</button></span>`;
   $("ttp-bar").innerHTML=FLT.map(([k,n])=>`<button type="button" data-f="${k}" class="${flt===k?"on":""}">${E(n)}</button>`).join("")+`<input id="ttp-q" type="search" placeholder="${E(L("찾기","Search"))}" value="${E(q)}" aria-label="${E(L("칭호 찾기","Search titles"))}">`;
   renderList();}
 function renderList(){const st=story()||{};const cur=st.title;let list=rows();
@@ -361,9 +411,9 @@ function hookUI(){const X=window.RPGX;if(X&&X._more&&X._more.titleCard!==open)X.
 let tick=0;
 setInterval(()=>{if(!G_())return;try{wrapG();hookUI();sample();if(++tick%2===0)check();retag(false);}catch(e){console.warn("Titles",e);}},1000);
 
-window.Titles={LIST,BYID,GR,open,close,has,name:id=>BYID[id]?BYID[id].n:id,gradeOf,color,colorOf,attach,posOf,bump,value,retag,setTitle,check,
+window.Titles={LIST,BYID,GR,open,close,has,name:id=>BYID[id]?BYID[id].n:id,gradeOf,color,colorOf,attach,posOf,positionToken,recordOutfit,restoreLedger,bump,value,retag,setTitle,check,
   count:()=>LIST.length,hiddenCount:()=>LIST.filter(t=>t.hid).length,
   sheetHTML(){const st=story()||{},cur=st.title;const got=rows().filter(r=>r.got).length;
     return `<h4>${E(L("칭호와 꾸미기","Titles and outfit"))}</h4><p class="note" style="margin:0">${E(L("지금 칭호","Current title"))}: ${cur?`<b style="color:${color(cur)}">${E(tr(cur))}</b>`:E(L("없음","None"))}, ${E(L("칭호 {#}개","{#} titles").replace("{#}",got))}${window.Cosmetics?", "+E(L("얻은 꾸미기 {#}가지","{#} outfit items obtained").replace("{#}",Cosmetics.ownedCount())):""}</p>`;},
-  get S(){return S;},collect:()=>JSON.parse(JSON.stringify(S)),apply:o=>{if(o&&o.v===1){S=Object.assign({v:1,c:{},got:{},init:true,d3:{},d6:{},lastDate:"",tsw:0},o);save();}}};
+  get S(){return S;},collect:()=>JSON.parse(JSON.stringify(S)),apply:o=>{if(o&&o.v===1){S=titleState({init:true,...o});save();}}};
 })();

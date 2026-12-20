@@ -15,6 +15,23 @@ const { chromium } = require('playwright');
       document.querySelector('#loading')?.hidden, null, { timeout: 300000 });
     assert.equal(await disabled.evaluate(() => !!window.Yeongeon), false, 'default start must not evaluate the regional module');
     assert.deepEqual(disabledRequests, [], 'default Gwanak must not fetch Yeongeon map or models');
+    // Board an ordinary campus shuttle. Every choice must be a stop on this line.
+    const route = await disabled.evaluate(() => {
+      const g = window.__g;
+      window.GameMenu?.hideTitle?.();
+      window.GameMenu?.close?.();
+      g.setSpeed(0);
+      const bus = g.SH.buses.find(b => !b.taken && b.line?.stops?.some(stop => stop !== b.stop));
+      if (!bus || !g.SH.boardBus(bus, null, true)) throw Error('Could not board a campus shuttle');
+      return [...new Set(bus.line.stops.filter(stop => stop !== bus.stop).map(stop => stop.name))];
+    });
+    const choices = disabled.locator('#cacts button');
+    const labels = await choices.allTextContents();
+    const stops = labels.map(label => label.replace(/ \(약 \d+분\)$/, ''));
+    assert.deepEqual(stops.slice().sort(), route.slice().sort(), 'ordinary shuttle offers only its own stops');
+    await choices.first().click();
+    assert.equal(await disabled.evaluate(() => window.__g.P.busDest?.name), stops[0]);
+    assert.equal(await disabled.locator('#card').isHidden(), true);
     await disabled.close();
 
     const page = await browser.newPage({ viewport: { width: 960, height: 720 } });

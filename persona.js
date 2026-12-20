@@ -162,10 +162,13 @@ function luckAdd(){const lv=stressLv();return sumK(S.traits,"luck")-(lv>=2?0.05:
 function persistLocal(){if(!HAS_DOM)return;try{localStorage.setItem(LS_KEY,JSON.stringify(collect()));}catch(e){}}
 function collect(){return {v:1,traits:S.traits.slice(),bg:S.bg?{...S.bg}:null,stress:Math.round(S.stress*10)/10,cnt:JSON.parse(JSON.stringify(S.cnt)),coping:{...S.coping},calmDays:S.calmDays,
   major:S.major?{...S.major}:null,chosen:!!S.chosen,lvOffer:{...S.lvOffer},born:S.born};}
+// 이어하기 직후 다시 저장해도 시작 화면의 임시 학과가 남지 않게 한다.
+function syncStudentDept(){
+  if(R&&R.role==="student"&&S.major?.dept&&G.P.major===S.major.dept&&R.dept!==S.major.dept)R.dept=S.major.dept;}
 function applyState(o,fromSave){if(!o||o.v!==1||!valid(o.traits||[]))return false;
   S.traits=o.traits.slice();S.bg=o.bg||rollBg(Math.random,S.traits);S.stress=cl(+o.stress||0,0,100);S.cnt=Object.assign({allnight:0,early:0,talkIds:[],bigSpend:0,smashHits:0},o.cnt||{});
-  S.coping=o.coping||{};S.calmDays=o.calmDays|0;S.lvOffer=o.lvOffer||{};S.born=o.born|0;
-  if(fromSave){S.major=o.major||null;S.chosen=!!(o.major);}
+  S.coping=o.coping||{};S.calmDays=o.calmDays|0;S.lvOffer=o.lvOffer||{};S.born=Number.isSafeInteger(o.born)?o.born:0;
+  if(fromSave){S.major=o.major||null;S.chosen=!!(o.major);syncStudentDept();}
   refresh();return true;}
 
 /* ═════════ 4. 게임 연결 도우미 ═════════ */
@@ -412,7 +415,7 @@ function tick(){if(!ready||!G||!G.P)return;eqSync();const s=snapshot();const p=K
     if(!S.traits.includes("squirrel")&&(R.climb||0)>=500)addTrait("squirrel","오르막 500m");
     if(!S.traits.includes("gourmet")&&(R.cnt.meals|0)>=15)addTrait("gourmet","학식 15번");
     if(!S.traits.includes("veteran")&&R.lv>=5)addTrait("veteran","Lv 5");}
-  if(R&&R.role==="student"&&S.major&&G.P.major===S.major.dept&&R.dept!==S.major.dept)R.dept=S.major.dept;// 지갑 복원 뒤 학과 이름 맞추기
+  syncStudentDept();// 지갑 복원 뒤 학과 이름 맞추기
   if(!S.traits.includes("insider")&&s.met>=25)addTrait("insider","아는 사람 25명");
   if(S.traits.includes("calm")&&S.cnt.smashHits>=40)addTrait("temper","부수기 40번",true);
   hudChip();}

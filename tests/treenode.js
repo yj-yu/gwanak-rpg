@@ -20,12 +20,21 @@ const regs={};
 const win={RPGX,RPG:{_:{xp,st:n=>{P.st+=n},stat:(k,n,lo,hi)=>{R.s[k]=Math.min(hi,(R.s[k]||0)+n)},mental:()=>{},EVENTS,ROLES,roleOf:()=>ROLES[R.role],good:()=>true}},
   __g:G,__rpg:R,RPGSave:{register:(k,o)=>regs[k]=o},Custom:custom,__rpgid:{unlocked:new Set(),wallet:{},meta:{maxLv:12}},Balance:{state:()=>({salt:"s"}),grant:(k,tg,o)=>{if(o.xp)xp(o.xp);if(o.money)P.pay+=o.money;if(o.rep)P.rep+=o.rep;return o;}}};
 win.window=win;
-const ctx=vm.createContext({window:win,navigator:{webdriver:true},location:{search:""},document:{hidden:false,addEventListener(){},getElementById:()=>({hidden:true}),querySelector:()=>null,createElement:()=>({style:{},addEventListener(){},appendChild(){}}),head:{appendChild(){}},body:{appendChild(){}}},addEventListener(){},setInterval:()=>0,performance:{now:()=>Date.now()},
+// 빠른 기술 칸이 생성하는 패널과 슬롯을 실제 DOM과 같은 순서로 붙인다.
+const skillElement=()=>({
+  style:{},dataset:{},classList:{contains:()=>false},children:[],
+  addEventListener(){},appendChild(child){this.append(child);return child;},append(...nodes){this.children.push(...nodes);}
+});
+const ctx=vm.createContext({window:win,navigator:{webdriver:true},location:{search:""},document:{hidden:false,addEventListener(){},getElementById:()=>({hidden:true}),querySelector:()=>null,createElement:skillElement,head:{appendChild(){}},body:{appendChild(){}}},addEventListener(){},setInterval:()=>0,performance:{now:()=>Date.now()},
   setTimeout:(f)=>0,console,RPGSave:win.RPGSave,QuestNav:undefined,localStorage:{getItem:()=>null,setItem(){}},Math,JSON,Object,Array,Set,Map,String,Number,Date,isFinite});
 win.Grow={Z:{sk:{study:{l:3},body:{l:2}}},SK:{study:{e:'📖',n:'공부'},body:{e:'💪',n:'몸'}}};
 for(const f of ['rpg-peak.js','rpg-tree.js','skills-ext.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,'..',f),'utf8'),ctx);
 
-const Tr=win.Tree;const ok=(n,c,i)=>console.log((c?"PASS":"FAIL")+" | "+n+(c?"":" | "+JSON.stringify(i)));
+const Tr=win.Tree;
+const ok=(n,c,i)=>{
+  if(!c)process.exitCode=1;
+  console.log((c?"PASS":"FAIL")+" | "+n+(c?"":" | "+JSON.stringify(i)));
+};
 const all=Object.values(Tr.NODES);ok("공통 트리 8갈래 192노드",all.length===192&&Object.keys(Tr.BR).length===8,all.length);
 R.lv=12;win.__rpgid.meta.maxLv=12;const pt=Tr.points();ok("점수 = 레벨 11 + 솜씨 5 + 명성 0",pt.earned===16,pt);
 ok("뿌리 노드 배우기",Tr.learn("study0")&&Tr.rank("study0")===1);

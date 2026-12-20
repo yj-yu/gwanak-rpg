@@ -4,7 +4,40 @@
   'use strict';
   const T = window.THREE;
 
-  function shell(footprint, height, underside) {
+  // The provisional roof should not jump by several floors while its district
+  // is built. Use only single-building register records checked against the
+  // dedicated models. These are grades on the GAME footprint (low, halfway up,
+  // high), not surveyed elevations. Never write back to campus.json.
+  const previewBase = new Map();
+  for (const id of '25-1 26 38 42 42-1 44-1 48 49 52-1 56 57 65 69 76 81 83 84 85 101 113 131 133 139-1 143 312 314 316 500'.split(' ')) previewBase.set(id, 0);
+  for (const id of '43-2 98 104 125-1 152-1 221 302 313 918 933 935 941-1'.split(' ')) previewBase.set(id, .5);
+  for (const id of '8 12 14 16 17 20 28 32-1 47 59 80 82 86 97 104-1 127 129 132 137-1 139 141 152 153 200 203 301 310 903 904 931 932 934 940 943 946'.split(' ')) previewBase.set(id, 1);
+
+  function shellProfile(source, low, high, hAt) {
+    const base = previewBase.get(source.d);
+    if (base == null || source.wingOf || source.layer > 0 || source.shelterType) return null;
+    const entry = window.CampusRegister?.[source.d];
+    if (!(entry?.height > 0 && entry.floors > 0)) return null;
+    // The provisional span includes the downhill plinth. h is the registered
+    // height above the reference level, H includes the exposed plinth.
+    const profile = {fl:entry.floors, h:entry.height, H:entry.height+(high-low)*base};
+    if (hAt && (source.d === '301' || source.d === '302')) {
+      const parts = window.EngTowers?.previewMassing?.(source.d, hAt, low+profile.H);
+      if (parts?.length && parts.every(m=>m.top>low)) {
+        const roof = Math.max(...parts.map(m=>m.top));
+        profile.H = roof-low;
+        profile.parts = parts.map(m=>({p:m.p, drop:roof-m.top}));
+      }
+    }
+    return profile;
+  }
+
+  function addShell(out, footprint, height, underside, profile) {
+    const {p,n,uv,indices,sides}=out;
+    // The starting facade repeats every 3.8 UV units. Keep full storeys
+    // between the registered base and roof, even on a steep site.
+    const topV = profile ? -3.8 * profile.fl : 1-height;
+    const bottomV = profile ? topV * (1-height/profile.h) : 1;
     const points = [];
     for (const [x,z] of footprint) {
       const last = points[points.length-1];
@@ -12,7 +45,6 @@
     }
     if (!T.ShapeUtils.isClockWise(points)) points.reverse();
     const faces = T.ShapeUtils.triangulateShape(points, []);
-    const p = [], n = [], uv = [], indices = [];
     function cap(y, up) {
       const start = p.length / 3;
       for (const a of points) { p.push(a.x,y,-a.y); n.push(0,up,0); uv.push(a.x,a.y); }
@@ -20,7 +52,7 @@
     }
     if (underside) cap(0,-1);
     cap(height,1);
-    const caps = indices.length;
+    out.caps = indices.length;
     for (let i=0; i<points.length; i++) {
       const a=points[i], b=points[(i+points.length-1)%points.length];
       const dx=Math.fround(b.x)-Math.fround(a.x), dz=Math.fround(a.y)-Math.fround(b.y), len=Math.hypot(dx,dz);
@@ -28,10 +60,23 @@
       const start=p.length/3, useX=Math.abs(b.x-a.x)>Math.abs(a.y-b.y);
       const u=useX?a.x:a.y, v=useX?b.x:b.y;
       p.push(a.x,0,-a.y, b.x,0,-b.y, b.x,height,-b.y, a.x,height,-a.y);
-      uv.push(u,1, v,1, v,1-height, u,1-height);
+      uv.push(u,bottomV, v,bottomV, v,topV, u,topV);
       for (let k=0;k<4;k++) n.push(-dz/len,0,dx/len);
-      indices.push(start,start+1,start+3,start+1,start+2,start+3);
+      sides.push(start,start+1,start+3,start+1,start+2,start+3);
     }
+  }
+
+  function shell(footprint, height, underside, profile) {
+    const p=[], n=[], uv=[], indices=[];
+    const parts=profile?.parts;
+    const out={p,n,uv,indices,sides:parts?[]:indices,caps:0};
+    if(parts){
+      // All roofs precede the walls in the index so both buildings keep
+      // the same two material groups as a single shell.
+      for(const part of parts) addShell(out,part.p,height-part.drop,false,profile);
+      indices.push(...out.sides);
+    }else addShell(out,footprint,height,underside,profile);
+    const caps=out.caps;
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(p,3));
     g.setAttribute('normal',new T.Float32BufferAttribute(n,3));
@@ -224,5 +269,5 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     material.customProgramCacheKey = () => 'building-fill-light';
     return material;
   }
-  window.BuildingGeometry={shell,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  window.BuildingGeometry={shell,shellProfile,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();

@@ -68,24 +68,41 @@ const C=new T.Color();const col=h=>{C.set(h);return [C.r,C.g,C.b];};
 
 /* ───────── 높이 계산(지형만 있으면 언제든: night-gimmicks 의 창문도 이걸 쓴다) ───────── */
 let TOPS=null;
-function computeTops(hAt){if(TOPS)return TOPS;TOPS={};
+function forecourt(hAt){
   // Set the podium threshold from the actual northern forecourt, including its crossfall.
   const survey=x=>Math.max(hAt(x,1269),hAt(x,1271),hAt(x,1273));
   const west=survey(104),east=survey(144);
-  plazaSlope=clamp((east-west)/40,-.055,.055);
-  plazaDatum=Math.max(west+22*plazaSlope,east-18*plazaSlope,survey(126))+.08;
+  const plazaSlope=clamp((east-west)/40,-.055,.055);
+  const plazaDatum=Math.max(west+22*plazaSlope,east-18*plazaSlope,survey(126))+.08;
+  return {plazaSlope,plazaDatum};
+}
+function edgeDatum(hAt,p){
+  let level=0,length=0;
+  for(let i=0;i<p.length;i++){
+    const a=p[i],b=p[(i+1)%p.length],mid=lerp2(a,b,.5),edge=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    level+=edge*(hAt(...a)+4*hAt(...mid)+hAt(...b))/6;length+=edge;
+  }
+  return level/length;
+}
+// 도로를 고르기 전의 임시 외벽. 주탑 높이를 저층동의 정면 전체로 늘리지 않는다.
+// 정밀 모델의 꼭짓점을 읽기만 하고 도로가 준비된 뒤 계산하는 TOPS에는 쓰지 않는다.
+API.previewMassing=(id,hAt,roof)=>{
+  if(id==="302")return MASS[id].map(({p,drop})=>({p,top:roof-drop}));
+  if(id!=="301")return null;
+  const [tower,a,,c]=MASS[id];
+  const wing=[a.p[0],a.p[1],a.p[2],...c.p.slice(1),c.p[0],a.p[3]];
+  return [{p:tower.p,top:edgeDatum(hAt,tower.p)+REGISTER[id].height},
+          {p:wing,top:forecourt(hAt).plazaDatum+POD_H}];
+};
+function computeTops(hAt){if(TOPS)return TOPS;TOPS={};
+  ({plazaSlope,plazaDatum}=forecourt(hAt));
   const gi=m=>{const pts=m.p.slice();for(let i=0;i<m.p.length;i++)pts.push(lerp2(m.p[i],m.p[(i+1)%m.p.length],0.5));pts.push(cen(m.p));
     let lo=1e9,hi=-1e9;for(const q of pts){const h=hAt(q[0],q[1]);lo=Math.min(lo,h);hi=Math.max(hi,h);}m.gLo=lo;m.gHi=hi;};
   for(const d in MASS)for(const m of MASS[d])gi(m);
   // 입면에 닿는 지반을 변 길이로 가중한다. 인접 경사동과 높이 원점을 공유하지 않는다.
   for(const [d,parts] of Object.entries(MASS)){
     const main=d==="302"?parts.find(m=>m.id==="head"):parts[0],p=main.p;
-    let level=0,length=0;
-    for(let i=0;i<p.length;i++){
-      const a=p[i],b=p[(i+1)%p.length],mid=lerp2(a,b,.5),edge=Math.hypot(b[0]-a[0],b[1]-a[1]);
-      level+=edge*(hAt(...a)+4*hAt(...mid)+hAt(...b))/6;length+=edge;
-    }
-    main.datum=level/length;
+    main.datum=edgeDatum(hAt,p);
     if(d==="301")tops301();
     else for(const m of parts){
       if(m.id==="head"||m.id==="neck"){
