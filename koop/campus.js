@@ -30,8 +30,7 @@ const WORLD_K = 6, WALK = 1.45, RUN = 3.3;
 
 export async function createCampusAvatars(G, { THREE = window.THREE, low = () => false, preview = false } = {}) {
   const T = THREE;
-  const cfg = await getJson('./data/avatar-ui.json');
-  const tplP = getJson('./data/npc/templates.json');
+  const [cfg, tpl] = await Promise.all([getJson('./data/avatar-ui.json'), getJson('./data/npc/templates.json')]);
   const env = { tod: 'day' };
   const game = globalThis.__game = {
     get renderer() { return G.renderer || null; }, env,
@@ -132,7 +131,7 @@ export async function createCampusAvatars(G, { THREE = window.THREE, low = () =>
   }
 
   /* ---------------- 다른 사람들(NPC, 등산객, 멀티 상대, 기타) ---------------- */
-  const tpl = await tplP; setNpcTemplates(tpl);
+  setNpcTemplates(tpl);
   const agents = new WeakMap();
   function agentFor(key, role, uid) {
     let a = agents.get(key); if (a) return a;

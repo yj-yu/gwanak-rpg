@@ -30,7 +30,12 @@ async function exercise(browser, touch, interrupted = false) {
     for (const slot of ['auto','1','2','3']) put('gwanak.rpg.v2.'+slot, {slot,level:7,bag:['card']});
     put('gwanak-net-v1', {fixture:'keep'});
   }, touch);
-  let manifests = 0;
+  let manifests = 0, templates = 0, metadata = 0;
+  if (interrupted) {
+    const invalid = r => r.fulfill({contentType:'application/json',body:'{'});
+    await page.route('**/koop/data/npc/templates.json*', r => ++templates === 1 ? invalid(r) : r.fallback());
+    await page.route('**/koop/data/avatar-meta.json*', r => ++metadata === 1 ? invalid(r) : r.fallback());
+  }
   // On the phone, interrupt the first manifest. The real manager retries without a page reload.
   if (touch) await page.route('**/avatar-assets/manifest.json*', r => ++manifests === 1
     ? r.fulfill({contentType:'application/json',body:'{"bodies":'})
@@ -54,6 +59,19 @@ async function exercise(browser, touch, interrupted = false) {
       addEventListener('keydown', e => keys.push(e.key));
     });
     await page.waitForFunction(() => ['ready','failed'].includes(CampusAvatar.status));
+    if (interrupted) {
+      assert.equal(await page.evaluate(() => CampusAvatar.status), 'failed');
+      assert.deepEqual([templates,metadata],[1,0]);
+      await page.keyboard.press('v');
+      await page.waitForFunction(() => CampusAvatar.status === 'failed');
+      assert.deepEqual([templates,metadata],[2,1]);
+      // Repeated open keys during the retry must join the same request.
+      await page.evaluate(() => { CampusAvatar.open(); CampusAvatar.open(); });
+      await page.waitForFunction(() => CampusAvatar.isOpen && document.querySelector('.aw-look'));
+      assert.deepEqual([templates,metadata],[3,2]);
+      assert.equal(await page.evaluate(() => CampusAvatar.error), '');
+      await click('#aw-cancel');
+    }
     if (touch) {
       await page.waitForFunction(() => window.__game?.avatar?.ready);
       assert(manifests >= 2, 'the real manifest was not retried');

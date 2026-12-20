@@ -119,7 +119,7 @@ export const loadAvatarMeta = () => (amP ||= fetch(new URL('../data/avatar-meta.
   PRULES = d.propRules.map(([re, x, y, z]) => [new RegExp(re), V3(x, y, z)]);
   FGEO = Object.fromEntries(Object.entries(d.faceGeo).map(([k, [c, ...a]]) => [k, new GMAP[c](...a)]));
   return d;
-}));
+}).catch(e => { amP = null; throw e; }));
 
 const faceMat = new THREE.MeshToonMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24, side: THREE.DoubleSide });
 const accMat = new THREE.MeshToonMaterial({ vertexColors: true }), packMat = accMat.clone();

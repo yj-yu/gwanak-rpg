@@ -19,6 +19,7 @@ function loadGltf(){
  return new Promise((ok,fail)=>{const s=document.createElement("script");s.src=new URL("gltf-loader.js",SRC).href;s.onload=ok;s.onerror=()=>fail(Error("gltf-loader"));document.head.appendChild(s);});
 }
 function start(G,preview){
+ status="loading";error="";
  loadGltf().then(()=>import(new URL("./koop/campus.js?v=3",SRC).href)).then(m=>m.createCampusAvatars(G,{THREE:T,low,preview})).then(c=>{
   core=c;return c.mgr.ensureReady();
  }).then(ok=>{
@@ -61,6 +62,8 @@ window.CampusAvatar={
  },
  open(){
    if(busyUi())try{window.GameMenu?.close?.();}catch(_){}
+   // 초기 UI, NPC 목록이나 메타데이터 요청이 끊겼다면 다음 옷장 열기에서만 다시 시도한다.
+   if(!core&&status==="failed"&&(window.__g||window.RoomPreview))start(window.__g||{},!!window.RoomPreview);
    whenReady(()=>{
      if(core.mgr.wardrobeOpen||document.querySelector("#gm-title,#gm-pause,dialog[open]"))return;
      window.__g?.clearWalkKeys?.();
