@@ -81,6 +81,42 @@ export function beardOf(r, sex, age) {
   return pickW(r, [[0, o ? 86 : 90], [1, 6], [2, o ? 4 : 1], [3, 2], [4, o ? 2 : 1]]);
 }
 export const seasonOf = mo => (mo >= 11 || mo <= 3) ? 'w' : (mo >= 6 && mo <= 8) ? 's' : 'm';
+// 실황 체감온도(실황이 없으면 평년 날씨 추정 체감온도)가 있으면 달 대신 그날 날씨로 옷 철을 고른다 (추정 경계: 8도 아래 겨울옷, 23도 이상 여름옷). 포근한 12월, 쌀쌀한 5월 아침
+export const TEMP_SEA = { w: 8, s: 23 };
+export const seasonByTemp = t => t < TEMP_SEA.w ? 'w' : t >= TEMP_SEA.s ? 's' : 'm';
+const liveFeels = () => { const W = globalThis.__game?.weather; return W?.liveOn || W?.climOn ? W.feelsC : null; };
+
+// 각 열은 같은 사람이 날씨에 따라 고르는 세 벌의 상의다. 진한 남색 코트는
+// 간절기의 청록 재킷과 여름의 옥스퍼드 셔츠로 이어진다. 값과 비중은 연출용 추정.
+// 첫 두 줄은 출근복과 일상복 공용, 마지막 줄은 채도가 높은 나들이 옷이다.
+const swatches = s => s.split(' ').map(x => '#' + x);
+const layers = {
+  w: swatches('1e2b42 464958 303330 6b493e 45546d 595143 214e50 753046 735a78 6e8682 883f34 3d5a82 835647 39533e a098ac 263648 b0bdc9 586b82 376d73 8a926c 87705c 962f48 a57829 405fa4 27706a 9a4d30 785399 e2e5e3'),
+  m: swatches('2e5361 485c78 35343b 937768 505771 6d6359 287879 9c4d62 876e98 91ada0 a34839 40709d 874b48 586e52 b6b4cd 305282 cbdce8 6e95a7 42948f 93a16e 948575 b6405c c69233 497bd2 358673 b75b37 956cc1 f1f1e8'),
+  s: swatches('a1c8e3 627d9b 34425a b5c7d1 8182ae f1f2ee 8ed1c9 b75873 b3a5cd a8d3b4 a4404a 76a7d7 934349 648966 d6d8ed 376ba4 e8eef2 96bdcb 569f95 91ab76 9aa0aa d55371 dba735 638de2 48ac9c d06045 a689cf f9f8ee')
+};
+const trousers = swatches('212329 303b50 554840 5a626c 393b40 3d5773 314369 626546 726453 7e8ea2 687c94 dfe0db 9b9fa3');
+const twoPiece = swatches('1c2537 333c4d 423c42 4b535c 393a34 5e4741 3f5454 4f4a63');
+function dress(look, id, group, season) {
+  const r = rng(hashOf('closet:' + id)), pick = a => a[Math.floor(r()*a.length)];
+  const office = group === 'office', young = group === 'youth' || group === 'child';
+  // A separate stream keeps the face, age, glasses and body unchanged.
+  const full = office && r() < .24;
+  const high = r() < (young ? .43 : office ? .09 : .23);
+  const k = high ? 21 + Math.floor(r()*7) : Math.floor(r()*21);
+  const top = full ? pick(twoPiece) : layers[season][k];
+  const light = k === 16 || k === 27 || season === 's' && [0,3,5,6,8,9,11,14,17].includes(k);
+  const bottoms = light ? '0123456678' : office ? '012344678bc' : '0123456789abc';
+  const bottom = full ? top : trousers[parseInt(pick(bottoms),16)];
+  let trim = '';
+  if (office) trim = pick(['','','','pin','check']);
+  else if (group === 'senior' && look.sex === 'm') trim = r() < .38 ? 'check' : '';
+  else if (group !== 'worker') {
+    const varsity = young && look.sex === 'm' && !light && season !== 's';
+    trim = pick(['','','',light ? 'stripe' : 'track', varsity ? 'varsity' : 'argyle', varsity ? 'varsity' : '']);
+  }
+  return { ...look, top, bottom, formal:full, trim };
+}
 
 /**
  * 시민 한 명의 겉모습. c: { uuid, age, sex('남자'|'여자'|'m'|'f'), occupation? }, o: { month, formal }
@@ -88,14 +124,15 @@ export const seasonOf = mo => (mo >= 11 || mo <= 3) ? 'w' : (mo >= 6 && mo <= 8)
  */
 export function citizenLook(c, o = {}) {
   const h = hashOf(c?.uuid ?? c?.id ?? 'x'), r = rng(h), age = +c?.age || 35, sex = /^(f|여)/.test(String(c?.sex || '')) ? 'f' : 'm';
-  const mo = o.month || (new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1), sea = seasonOf(mo);
+  const mo = o.month || (new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1), tc = o.month ? null : o.tempC ?? liveFeels(), sea = Number.isFinite(tc) ? seasonByTemp(tc) : seasonOf(mo);
   const skin = skinOf(r, sex, age), hair = hairOf(r, sex, age);
   const formal = !!o.formal, suit = formal ? pickW(r, SUIT) : null;
   const top = formal ? suit : pickW(r, TOP[sea]), bottom = formal ? suit : pickW(r, BOT);
   const glasses = r() < glassesRate(age) ? (r() < .55 ? 'square' : 'round') : null;
   // 새 항목은 뒤에서 뽑는다(앞의 값들이 예전과 같게)
   const bw = buildOf(r, sex, age), bd = beardOf(r, sex, age);
-  return { sex, age, skin, hair, top, bottom, glasses, formal, bw, bd };
+  const look = { sex, age, skin, hair, top, bottom, glasses, formal, bw, bd };
+  return o.street ? dress(look, c.uuid, o.street, sea) : look;
 }
 
 /** 겉모습 → 아바타 꾸미기 값(colors, acc). base 프로필에 덮어쓴다 */
@@ -127,7 +164,7 @@ const AGE_OF = { child: 9, youth: 26, office: 40, senior: 71, worker: 46 };
 /** 시민 n(없으면 해시 hs0)의 체형 arch에 맞는 겉모습. 성별은 체형을 따른다(길에서 보이는 몸과 늘 같게) */
 export function archLook(n, arch, hs0 = 0) {
   const k = String(arch || '').replace('kr-', ''), b = k.split('-')[0], f = /-f$|girl/.test(k);
-  return citizenLook({ uuid: n?.uuid || 'h' + hs0, age: n?.age ?? AGE_OF[b] ?? 35, sex: f ? 'f' : 'm' }, { formal: b === 'office' });
+  return citizenLook({ uuid: n?.streetId || n?.uuid || 'h' + hs0, age: n?.age ?? AGE_OF[b] ?? 35, sex: f ? 'f' : 'm' }, { formal: b === 'office', street:b });
 }
 // 일상 표정은 눈꼬리와 눈썹 곡선을 함께 고른다. 윙크 등은 직접 선택한 경우에만 쓴다.
 export function portraitFeatures(r) {
@@ -143,7 +180,7 @@ export function archAvatar(n, arch, extra = {}, look = archLook(n, arch), seed =
   const P = ARCH[arch] || ARCH['kr-youth-m'];
   // 얼굴을 아이디에 묶어 계절이나 옷이 달라져도 유지한다.
   return toAvatar(look, { body: P[0], head: P[1], top: P[2], legs: P[3], feet: P[4],
-    ...portraitFeatures(rng(hashOf(n?.uuid || 'h' + seed))), ...extra });
+    ...(look.trim && { trim:look.trim }), ...portraitFeatures(rng(hashOf(n?.streetId || n?.uuid || 'h' + seed))), ...extra });
 }
 
 // 8차 사이즈코리아 20~30대 평균을 반올림한 기준 키(m). 꾸미기 높이 한 단계는 4%다.

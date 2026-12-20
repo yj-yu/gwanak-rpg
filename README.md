@@ -86,6 +86,7 @@ AI가 다음 개발 항목과 PR의 채택 여부를 판단하는 운영 체계�
 - 지도: © OpenStreetMap contributors (ODbL), 고도: AWS Terrain Tiles
 - 사진: Wikimedia Commons (각 사진의 저작자와 라이선스는 `photos/photos.json`)
 - 3D 모델: Kenney 등 CC0 에셋(`models/cc0/CREDITS.txt`), Higgsfield 생성 모델, 3D 엔진 three.js (MIT)
+- 캐릭터, 동작, 꾸미기 창: KO-OP (Korea Openworld Opensource Project), https://github.com/yj-yu/koreaworld-rpg (코드 AGPL-3.0-or-later, 캐릭터 부품 Quaternius CC0)
 - 비공식 팬 프로젝트이며 서울대학교와 관계가 없습니다.
 
 개발과 운영 문서는 `docs/DEVELOPMENT.md`에 있습니다.

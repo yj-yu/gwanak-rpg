@@ -20,8 +20,10 @@ export const collection = [
 ];
 
 export function trimFor(top, trim) {
+  if (top === 'm-worker-top' && (trim === 'work' || trim === 'check')) return trim;
+  if ((trim === 'pin' || trim === 'check') && (top === 'f-suit-top' || top === 'm-suit-top')) return trim;
   if (top === 'm-casualhoodie-top' && trim === 'varsity') return trim;
-  if ((trim === 'stripe' || trim === 'track') && ['m-casualhoodie-top','m-casual2-top','f-casual-top'].includes(top)) return trim;
+  if ((trim === 'stripe' || trim === 'track' || trim === 'argyle') && ['m-casualhoodie-top','m-casual2-top','f-casual-top'].includes(top)) return trim;
   return '';
 }
 
@@ -39,6 +41,23 @@ export function tailor(material, trim) {
     float badge=step(abs(crest.x)+abs(crest.y)*.74,.031)*front;
     ivory=max(ivory,max(seam,max(stud,badge)));
     vec3 ink=mix(vec3(.94,.86,.68),vec3(.8,.31,.08),step(abs(crest.x)+abs(crest.y)*.74,.019)*front);`
+    : trim === 'pin' || trim === 'check' ? `
+    // Warp along the sleeve instead of drawing rings down the arm.
+    vec2 st = mix(vCloth.xy,vCloth.yx,step(.163,x)) * ${trim === 'pin' ? '26.' : '12.'};
+    vec2 aa=clamp(fwidth(st),vec2(.012),vec2(.5));
+    vec2 grid=(1.-smoothstep(vec2(.025),vec2(.052)+aa,abs(fract(st+.5)-.5)))*(1.-smoothstep(vec2(.13),vec2(.47),aa));
+    float light=step(.37,dot(diffuseColor.rgb,vec3(.21,.72,.07)));
+    float ivory=${trim === 'pin' ? '.24*grid.x' : '.23*max(grid.x,grid.y)+.14*grid.x*grid.y'};
+    vec3 ink=mix(vec3(.68,.71,.74),vec3(.06,.08,.11),light);`
+    : trim === 'argyle' ? `
+    vec2 st=vec2(vCloth.x*10.,(y-.018)*6.7);
+    vec2 uv=abs(fract(st)-.5);
+    float d=uv.x+uv.y;
+    float aa=clamp(fwidth(d),.015,.28);
+    float knit=1.-smoothstep(.43-aa,.43+aa,d);
+    float thread=1.-smoothstep(.01,.024+aa,abs(d-.56));
+    float ivory=(.84*knit+.72*thread)*step(abs(st.y),1.0)*(1.-smoothstep(.15,.28,aa));
+    vec3 ink=mix(vec3(.04,.086,.125),vec3(.94,.87,.73),max(step(0.,st.y),thread));`
     : trim === 'stripe' ? `
     float ivory=step(abs(fract(y*17.)-.5),.14)*step(y,.126);
     vec3 ink=vec3(.021,.042,.083);`

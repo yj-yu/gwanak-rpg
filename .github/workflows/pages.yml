@@ -25,9 +25,7 @@ jobs:
         run: |
           node --check campus-avatar.js
           node --check roe-jump.js
-          node tests/avatar-contact.cjs
-          node tests/koreaworld-motion.cjs
-          node tests/koop-npc.mjs
+          node tests/koop-check.mjs
           node tests/i18ncheck.js
           node tools/loadsize.js
       - name: Leave the server code out of the site

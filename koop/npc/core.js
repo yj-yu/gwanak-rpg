@@ -1,3 +1,5 @@
+import { canStop, sameLevel, introductionTie } from './citizen-ties.js';
+
 export const SEOUL_ORIGIN = /*#__PURE__*/ Object.freeze({
   lat: 37.5665, lon: 126.978, kx: 111320 * Math.cos(37.5665 * Math.PI / 180), kz: 110950,
 });
@@ -30,13 +32,39 @@ const todKoOf = h => T.tk[h < 10 ? 0 : h < 14 ? 1 : h < 18 ? 2 : 3];
 const isRainW = w => npcRe('rw', w || '');
 const normH = (h, d = 12.5) => ((+num(h, d)) % 24 + 24) % 24;
 const isDay = (h, w) => h >= 7.5 && h <= 19.5 && !isRainW(w);
+// 수업 시간: 학교 가는 날(평일, 방학 아님) 9:00~13:30에는 초등학생 또래 아이들이 교실에 있어 거리에 드물다. 미취학 아이와 아픈 아이 몫으로
+// KIDS_AT_SCHOOL(0.3, 추정)만 남김. 학교 가는 날인지는 부르는 쪽이 setSchoolDay(fn)로 알려 줌(npc.js: 생활 요일과 방학)
+export const SCHOOL_HOURS = [9, 13.5], KIDS_AT_SCHOOL = 0.3;
+let schoolDay = () => false;
+export const setSchoolDay = fn => { schoolDay = typeof fn === 'function' ? fn : () => false; };
+export const inClass = h => h >= SCHOOL_HOURS[0] && h < SCHOOL_HOURS[1] && !!schoolDay();
+// 쉬는 날(토, 일, 공휴일)에는 정장 차림 직장인(arGrp 0)이 거리에 드묾: OFFICE_REST(0.3, 추정; 쉬는 날 출근하는 직장인 몫과 나들이 정장 어림).
+// 그 몫만큼 평상복 시민(청년, 노년 등)의 비중이 커짐. 부르는 쪽이 setRestDay(fn)로 알려 줌
+// 16차 비평: 영어 화면에서 길 대화 말풍선이 한국어였다 (시간대, 장소를 채운 뒤 잘라 사전이 맞추지 못함).
+//   틀(en.json 키)과 값(화제, 장소, 동네, 시간대)을 따로 옮긴 뒤 채운다. I: window.__i18n (꺼져 있으면 한국어 그대로)
+export function socSay(e, I) {
+  if (!I?.on) return e.reply;
+  const H = /[가-힣]/, en = s => { let r = I.tr(String(s ?? '')); if (H.test(r)) r = I.place(r); return r; };
+  const t = e.tpl && I.tr(e.tpl);
+  if (t && t !== e.tpl && !H.test(t)) return fmtTpl(t, [en(e.args[0]).replace(/^(The|A|Word)\b/, w => w.toLowerCase()), en(e.args[1]), en(e.args[2]), en(e.args[3]).toLowerCase()]);
+  const r = I.tr(e.reply); return H.test(r) ? en(r) : r;
+}
+export const OFFICE_REST = 0.3;
+let restDayFn = () => false;
+export const setRestDay = fn => { restDayFn = typeof fn === 'function' ? fn : () => false; };
+// 어린이날(5월 5일): 낮 거리의 아이(arGrp 3) 비중 KIDS_DAY배(가족 나들이, 추정). 부르는 쪽이 setKidsDay(fn)로 알려 줌
+export const KIDS_DAY = 1.6;
+let kidsDayFn = () => false;
+export const setKidsDay = fn => { kidsDayFn = typeof fn === 'function' ? fn : () => false; };
+export const kidsDay = () => !!kidsDayFn();
 const distOf = n => n?.districtShort || String(n?.district || T.pr.d.dist).replace(/^서울-/, '');
 const plOf = (a, n) => a.placeLabel || a.target?.label || distOf(n);
 const distAg = (a, b) => (fin(a.x) && fin(b.x) ? hy(a.x - b.x, a.z - b.z) : distanceMeters(a.lat, a.lon, b.lat, b.lon));
 
+let swMemo = new WeakMap();
 export function setNpcTemplates(tpl) {
   if (!tpl) return;
-  T = tpl; Object.assign(HONORIFIC_REGISTERS, tpl.reg); R = { npk: (tpl.npk || []).map(([p, l]) => [new RegExp(p), l]) };
+  T = tpl; swMemo = new WeakMap(); Object.assign(HONORIFIC_REGISTERS, tpl.reg); R = { npk: (tpl.npk || []).map(([p, l]) => [new RegExp(p), l]) };
   (tpl.ar || []).forEach((k, i) => {
     const [cadence, l0] = CG[arGrp(i)], strideLen = rd(l0 - ((i & 1) ^ (i > 4)) * 0.06, 2);
     ARCHETYPE_CADENCE[k] = { cadence, speed: rd(cadence * strideLen * 0.82, 2), strideLen };
@@ -262,7 +290,22 @@ export function stepTrack(t, h, w, lat, lon) {
   }
   return !t.in && t.ind && distanceMeters(lat, lon, a.lat, a.lon) <= 45 ? (t.in = 1, 2) : 0;
 }
+// The street roster asks this for thousands of citizens each time the player walks or drives 55 m, and the answer only changes when
+// one of its inputs does. Keep the last answer per citizen with those inputs (hour window and plan row, weather, zone, district,
+// event, the anchors it can point at, profile fields) and return it while they all match. Same object fields as computing anew.
+const samePf = (a, n) => { if (!a) return !T.pf; for (let i = 0; i < a.length; i++) if (a[i] !== n[T.pf[i]]) return false; return true; };
 export function computeSpawnWeight(n, c = {}) {
+  if (!n || typeof n !== 'object') return spawnWeight0(n, c);
+  const h = normH(c.todHour), br = todReg(h), pb = !isRainW(c.weather) && planAt(n, h), an = n.anchors, ak = T.sp.ak, M = swMemo.get(n);
+  if (M && M.T === T && M.br === br && M.pb === pb && M.w === c.weather && M.z === c.zoneType && M.g === c.district && M.e === c.activeEvent &&
+      M.an === an && (!an || M.a0 === an[ak[0]] && M.a1 === an[ak[1]] && M.a2 === an[ak[2]] && M.a3 === an[ak[3]] && M.a4 === (pb ? an[pb[3]] : undefined) && M.hm === an.home && M.wk === an.work) &&
+      M.age === n.age && M.oc === n.occupation && M.ht === n.housing_type && M.ds === n.districtShort && M.di === n.district && samePf(M.pf, n)) return M.r;
+  const r = spawnWeight0(n, c);
+  swMemo.set(n, { T, br, pb, w: c.weather, z: c.zoneType, g: c.district, e: c.activeEvent, an, a0: an?.[ak[0]], a1: an?.[ak[1]], a2: an?.[ak[2]], a3: an?.[ak[3]],
+    a4: pb && an ? an[pb[3]] : undefined, hm: an?.home, wk: an?.work, age: n.age, oc: n.occupation, ht: n.housing_type, ds: n.districtShort, di: n.district, pf: T.pf ? T.pf.map(k => n[k]) : null, r });
+  return r;
+}
+function spawnWeight0(n, c = {}) {
   const h = normH(c.todHour), isR = isRainW(c.weather), br = todReg(h), S = T.sp, W = S.w, [HM, WK, LE, SH] = S.ak, Z = S.z;
   const cat = occCat(n), age = num(n?.age, 35), an = n?.anchors || {}, d = distOf(n), ez = !import.meta.env?.PROD && !/auto|mix/.test(c.zoneType || 'auto') ? c.zoneType : '';
   let w = 1, ak = HM, ti = 0, cg = null;
@@ -298,11 +341,29 @@ export const fitLook = (a, n, pool, hs, ok) => {
   return !m && n && !isKid(n) ? [a, mkKid(n, i - 5, hs >>> 0)] : m?.length ? [a, m[(hs >>> 0) % m.length]] : n && ok(b) ? [b, n] : [a, n];
 };
 
+// Before a population tile arrives, several sidewalk slots can draw
+// the same local profile. Keep its first appearance and look for another
+// matching person in the small template pool. Never relabel a census ID.
+export function freeProfile(arch, person, pool, seed, used) {
+  if (!person?.uuid || !used.has(person.uuid)) return person;
+  if (person.npc_id) return null;
+  for (let i = 0; i < pool.length; i++) {
+    const p = pool[((seed >>> 0) + i) % pool.length];
+    if (!p.uuid || used.has(p.uuid) || p.npc_id) continue;
+    if (arFits(arch, p)) return p;
+    if (person.guardianUuid && !isKid(p) && !used.has('child:' + p.uuid)) {
+      return mkKid(p, T.ar.indexOf(arch) - 5, seed >>> 0);
+    }
+  }
+  return null;
+}
+
 // 실제 키: 성인은 사이즈코리아 8차(2020~21) 성별, 나이대 평균 키, 아이와 청소년은 2017 소아청소년 성장도표 50백분위(질병관리청), 사람마다 표준편차 약 5.4cm.
 // 값은 공개 표를 반올림한 추정이며, 모델 키(manifest heightM)로 나눠 인스턴스 배율로 쓴다
 export const HB = [96, 103, 110, 116, 122, 128, 133, 139, 145, 151, 159, 165, 169, 171, 173, 174], HG = [95, 102, 109, 115, 121, 127, 133, 139, 146, 152, 156, 158, 160, 160, 160, 161];
 export const HM = [174, 174, 172, 170, 167, 164], HF = [161, 161, 159, 157, 155, 151];
 export const realHs = (n, h0, mh) => {
+  if (n?.streetId) h0 = hashString(n.streetId);
   const z = cl((((h0 >>> 4) & 255) + ((h0 >>> 12) & 255) + ((h0 >>> 20) & 255)) / 255 - 1.5, -1.5, 1.5) * 2, f = n?.sex === T.ch.sx[1];
   if (!n) return .96 + (h0 % 8) * .01;
   const age = cl(+n.age || 35, 3, 99), cm = age < 19 ? (f ? HG : HB)[cl(Math.round(age) - 3, 0, 15)] * (1 + z * .025) : (f ? HF : HM)[cl(Math.floor(age / 10) - 2, 0, 5)] + z * 5.4;
@@ -322,7 +383,8 @@ export const stepWalkPhase = (p, d, a, s = 1) => ((p || 0) + (d > 0 ? d / (getAr
 const cwRow = (d = '', h0 = 12.5, w = 'clear', z = '') => {
   const h = normH(h0), dy = isDay(h, w);
   const o = (h >= 17.5 && npcRe('ts', d) ? 1 : h >= 7.5 && h <= 19 && (z === 'park' || npcRe('z2', d) || /송파|여의도|반포/.test(d)) ? 2 : h >= 7.5 && h < 18 && (npcRe('z3', d) || npcRe('nf', d) || /종로|중구/.test(d)) ? 3 : h >= 18 ? 4 : 0) * 5;
-  return i => { const g = arGrp(i), v = CW.charCodeAt(o + g) - 97; return dy || g < 3 ? v : g === 3 ? 0 : mn(v, 7); };
+  const cls = inClass(h), rest = !!restDayFn(), kd = dy && kidsDay();
+  return i => { const g = arGrp(i), v = CW.charCodeAt(o + g) - 97; return g === 0 && rest ? rn(v * OFFICE_REST) : g === 3 && cls ? rn(v * KIDS_AT_SCHOOL) : g === 3 && kd ? rn(v * KIDS_DAY) : dy || g < 3 ? v : g === 3 ? 0 : mn(v, 7); };
 };
 export const getDistrictCrowdWeights = (d, h, w, z) => { const g = cwRow(d, h, w, z); return Object.fromEntries(T.ar.map((k, i) => [k, g(i) / 10])); };
 
@@ -333,36 +395,39 @@ export function pickCrowdArchetype(d, h, w, seed, av = T.ar, z = '') {
   return av[0];
 }
 
-const greetingCandidates = [], greetingGroups = [];
+const greetingCandidates = [], greetingGroups = [], greetingX = [], greetingZ = [];
 export function stepNeighborGreeting(ag = [], now = 0, dt = 0, o = {}) {
   const md = !import.meta.env?.PROD ? (o.maxDistM ?? 2.3) : 2.3, cd = !import.meta.env?.PROD ? (o.cooldownSec ?? 18) : 18, mp = !import.meta.env?.PROD ? (o.maxPairs ?? 2) : 2;
   let n = 0;
-  const ok = a => a && !(a.ab || a.hl || a.grT || a.talkT || a.specT || a.wt) && ((!import.meta.env?.PROD && !a.pts) || a.pts.length > 2) && now - (a.grCd ?? -1e9) >= cd && (a.gu || (!import.meta.env?.PROD && a.npc?.districtShort));
+  const ok = a => a && canStop(a) && !(a.hl || a.grT || a.talkT || a.specT || a.wt || a.afterMeet || a.chatGap > 0) && ((!import.meta.env?.PROD && !a.pts) || a.pts.length > 2) && now - (a.grCd ?? -1e9) >= cd && (a.gu || (!import.meta.env?.PROD && a.npc?.districtShort));
   for (const a of ag) if (a?.grT > 0 && !(a.grT = mx(0, a.grT - dt))) a.grW = null;
-  greetingCandidates.length = greetingGroups.length = 0;
+  // Snapshot only positions. A greeting can claim a later candidate in this same pass.
+  let count = 0;
   for (let i = 0; i < ag.length; i++) {
-    const group = ok(ag[i]);
-    if (group) { greetingCandidates.push(i); greetingGroups.push(group); }
+    const a = ag[i], group = ok(a);
+    if (!group) continue;
+    greetingCandidates[count] = i; greetingGroups[count] = group;
+    greetingX[count] = a.x; greetingZ[count++] = a.z;
   }
   // Keep the original pair order and indexes, including the indexes used by the seed.
-  for (let k = 0; k < greetingCandidates.length && n < mp; k++) {
-    const i = greetingCandidates[k], a = ag[i], ga = greetingGroups[k], planar = fin(a.x);
+  for (let k = 0; k < count && n < mp; k++) {
+    const i = greetingCandidates[k], a = ag[i], ga = greetingGroups[k], x = greetingX[k], z = greetingZ[k], planar = fin(x);
     if (a.grT) continue;
-    for (let l = k + 1; l < greetingCandidates.length; l++) {
+    for (let l = k + 1; l < count; l++) {
+      if (planar && fin(greetingX[l]) && (Math.abs(x - greetingX[l]) > md || Math.abs(z - greetingZ[l]) > md)) continue;
       if (greetingGroups[l] !== ga) continue;
       const j = greetingCandidates[l], b = ag[j];
-      if (b.grT || (planar && fin(b.x) && (Math.abs(a.x - b.x) > md || Math.abs(a.z - b.z) > md)) || !(distAg(a, b) <= md)) continue;
+      if (b.grT || !(distAg(a, b) <= md) || !sameLevel(a,b)) continue;
       a.grT = b.grT = (120 + (((a.hs0 ^ b.hs0 ^ i ^ j ^ ~~(now / cd)) >>> 0) % 61)) / 100;
       a.grW = b; b.grW = a; a.grCd = b.grCd = now; n++; break;
     }
   }
-  greetingCandidates.length = greetingGroups.length = 0;
   return n;
 }
 
 export function expandMultiGenRoster(scored, c = {}) {
   const lim = c.limit ?? 24, ch = T?.ch;
-  const kidsN = ch && isDay(normH(c.todHour), c.weather) ? mn(4, mx(2, rn(lim * 0.14))) : 0;
+  const kidsN = ch && isDay(normH(c.todHour), c.weather) && !inClass(normH(c.todHour)) ? mn(4, mx(2, rn(lim * 0.14))) : 0;
   const aLim = mx(1, lim - kidsN), out = [], used = new Set(), seenA = new Set(), seenG = new Set();
   for (const p of [1, 0]) for (const r of scored) {
     if (out.length >= aLim) break;
@@ -438,49 +503,69 @@ export function computeAffinity(a, b) {
 
 export class SocialEngine {
   constructor(o = {}) {
-    this.edges = new Map(); this.topics = new Map(); this._cd = new Map(); this.feed = []; this.activeTopic = null;
+    this.edges = new Map(); this.topics = new Map(); this._cd = new Map(); this.feed = []; this._topic = null; this.journal = o.journal;
     this._r = mulberry32(o.seed ?? 2026); this._s = [0, 0, 0, 0, 0];
   }
-  hasTopic(u, t) { return hasT(this.topics, u, t); }
+  get activeTopic() { return this.journal ? this.journal.active(Date.now()) : this._topic; }
+  hasTopic(u, t, now = Date.now()) { return this.journal ? !!this.journal.heard(u, now, t) : hasT(this.topics, u, t); }
+  knownTopic(u, now = Date.now()) { return this.journal ? this.journal.heard(u, now)?.text : topT(this.topics, u); }
   getEdge(a, b) { const k = pK(a.uuid, b.uuid); return this.edges.get(k) || this.edges.set(k, mkO(6, [a.uuid, b.uuid, a.displayName, b.displayName, computeAffinity(a, b), 0, 'L1', [], 0])).get(k); }
   injectTopic(n, raw, o = {}) {
-    const tp = sanitizeUntrustedText(raw, 64).text; if (!n || !tp) return null;
-    addT(this.topics, n.uuid, tp); this.activeTopic = tp; this._s[4]++;
+    const tp = sanitizeUntrustedText(raw, 64).text.slice(0,64); if (!n || !tp) return null;
+    if (this.journal) {
+      if (!this.journal.apply({ type:'seed', id:n.uuid, text:tp, at:o.now ?? Date.now() })) return null;
+    } else { addT(this.topics, n.uuid, tp); this._topic = tp; }
+    this._s[4]++;
     addM(o.memory, 0, [tp], num(o.now, Date.now()), 0.94, o.lat ?? n.anchors?.home?.lat, o.lon ?? n.anchors?.home?.lon, ['topic', 'seed', tp]);
     return mkO(7, [T.soc.ev[0], n.uuid, n.displayName, distOf(n), tp, o.place || distOf(n)]);
   }
   diffusionReach(t = this.activeTopic, u = []) {
-    const r = t ? u.filter(x => hasT(this.topics, x, t)).length : 0;
+    const r = t ? u.filter(x => this.hasTopic(x, t)).length : 0;
     return mkO(8, [t || null, r, u.length, u.length ? rd(r / u.length, 4) : 0]);
   }
   stepSocialTick(o = {}) {
     const ag = o.agents || [], now = o.now || 0, wallNow = num(o.wallNow, now), rng = (!import.meta.env?.PROD && o.rng) || this._r, maxP = o.maxPairs ?? 3, enc = [], evs = !import.meta.env?.PROD ? [] : null, busy = new Set();
-    const { _cd: cd, topics: tm, _s: s, feed, activeTopic: at } = this, todKo = todKoOf(o.todHour ?? 12.5);
-    const ok = x => x && !busy.has(x.npc.uuid) && x.activity !== 'home_rest' && !(x.talkT > 0);
+    const { _cd: cd, _s: s, feed } = this, at = this.journal ? this.journal.active(wallNow) : this._topic, todKo = todKoOf(o.todHour ?? 12.5);
+    const knows = id => this.hasTopic(id, at, wallNow), recent = id => this.knownTopic(id, wallNow);
+    const ok = x => x && !busy.has(x.npc.uuid) && x.activity !== 'home_rest' && !(x.talkT > 0) &&
+      (!o.natural3d || canStop(x) && !x.afterMeet && !(x.chatGap > 0 || x.wt > 0 && x.meetUntil > o.todHour));
     for (let i = 0; i < ag.length && enc.length < maxP; i++) if (ok(ag[i])) {
       for (let j = i + 1; j < ag.length && enc.length < maxP; j++) if (ok(ag[j])) {
         const a = ag[i], b = ag[j], au = a.npc.uuid, bu = b.npc.uuid, k = pK(au, bu), d = distAg(a, b);
-        if (d > (o.maxDistM ?? 4.5) || now - (cd.get(k) ?? -1e9) < (o.cooldownSec ?? 18)) continue;
-        const [sp, li] = (at ? hasT(tm, bu, at) && !hasT(tm, au, at) : !topT(tm, au) && topT(tm, bu)) ? [b, a] : [a, b];
+        if (d > (o.maxDistM ?? 4.5) || (o.natural3d && !sameLevel(a,b)) || now - (cd.get(k) ?? -1e9) < (o.cooldownSec ?? 18)) continue;
+        const [sp, li] = (at ? knows(bu) && !knows(au) : !recent(au) && recent(bu)) ? [b, a] : [a, b];
         const sn = sp.npc, ln = li.npc, pair = [sn.uuid, ln.uuid, sn.displayName, ln.displayName], ed = this.getEdge(sn, ln), fam = cl01((ed.affinity + 1) * 0.5), same = occCat(sn) === occCat(ln);
         const reg = selectHonorificRegister(sn, { ...ln, familiarity: fam, relation: fam >= 0.72 ? 'friend' : '' }, { setting: sp.activity === 'work_focus' ? 'work' : '' }), lvl = reg.level;
-        let tp = at && hasT(tm, pair[0], at) && !hasT(tm, pair[1], at) ? at : topT(tm, pair[0]);
+        let tp = at && knows(pair[0]) && !knows(pair[1]) ? at : recent(pair[0]);
+        const source = tp && this.journal?.heard(pair[0],wallNow,tp);
+        if (source?.hold) tp = null;
         if (o.natural3d && tp && ed.affinity < 0.06 && sp.clusterId !== li.clusterId && rng() < 0.62) tp = null;
-        const pl = plOf(sp, sn), pool = T.soc.ln[lvl][tp ? 't' : 'c'], reply = (!import.meta.env?.PROD && o.replyFn?.(sn, ln, reg, tp, pl)) || fmtTpl(pool[~~(rng() * pool.length)], [spkTp(tp), pl, distOf(sn), todKo]), cp = evaluateHonorificCompliance(reply, lvl);
-        cd.set(k, now); busy.add(pair[0]); busy.add(pair[1]); s[0]++; s[1]++; s[2] += !cp.compliant;
+        const pl = plOf(sp, sn);
         let diff = false;
-        if (tp && !hasT(tm, pair[1], tp)) {
-          const p = cl(0.45 + 0.4 * ed.affinity, 0.2, 0.95);
-          if (rng() < p) {
-            addT(tm, pair[1], tp); diff = true; s[3]++; ed.sharedTopics.push(tp);
+        if (tp && !this.hasTopic(pair[1], tp, wallNow)) {
+          // Estimated willingness to retell, never a measure of truth. A trusted
+          // direct source helps, while each extra intermediary adds hesitation.
+          const trust = source ? (source.tie ? .1 : 0) - .1 * Math.max(0,source.hops - 1) : 0;
+          const p = cl(0.45 + 0.4 * ed.affinity + trust, 0.2, 0.95);
+          if (rng() < p && (!this.journal || this.journal.apply({type:'share', id:sn.uuid, name:sn.displayName, to:ln.uuid, text:tp, at:wallNow, tie:introductionTie(sn,ln)}))) {
+            if (!this.journal) addT(this.topics, pair[1], tp);
+            diff = true; s[3]++; ed.sharedTopics.push(tp);
+            if (ed.sharedTopics.length > 8) ed.sharedTopics.shift();
             addM(o.getMemory?.(ln), 1, [pair[2], tp, pl], wallNow, 0.9, li.lat, li.lon, ['topic', 'diffused', tp]);
             if (!import.meta.env?.PROD) evs.push(mkE(9, 1, [...pair, tp, rd(p), ed.affinity, pl]));
           }
         }
+        if (this.journal && tp && !this.hasTopic(pair[1], tp, wallNow)) tp = null;
+        const pool = T.soc.ln[lvl][tp ? 't' : 'c'], tpl = pool[~~(rng() * pool.length)], args = [spkTp(tp), pl, distOf(sn), todKo], reply = (!import.meta.env?.PROD && o.replyFn?.(sn, ln, reg, tp, pl)) || fmtTpl(tpl, args), cp = evaluateHonorificCompliance(reply, lvl);
+        cd.set(k, now); busy.add(pair[0]); busy.add(pair[1]); s[0]++; s[1]++; s[2] += !cp.compliant;
+        if (this.journal) {
+          if (cd.size > 512) cd.delete(cd.keys().next().value);
+          if (this.edges.size > 512) this.edges.delete(this.edges.keys().next().value);
+        }
         ed.turns++; ed.lastHonorific = lvl; ed.lastTs = now; ed.affinity = rd(cl(ed.affinity + (diff || same ? 0.08 : 0.05), -1, 1));
         for (const [x, y] of [[sp, pair[3]], [li, pair[2]]]) addM(o.getMemory?.(x.npc), 2, [y, pl, lvl, fmtA(ed.affinity), reply.slice(0, 48)], wallNow, 0.72, x.lat, x.lon, ['social', lvl, pl]);
         const ev = mkE(10, 2, [...pair, lvl, cp.detectedLevel, cp.compliant, ed.affinity, ed.turns, tp, diff, rd(d, 2), pl, o.weather || 'clear', reply]);
-        feed.unshift(ev) > 24 && feed.pop(); enc.push({ ...ev, sp, li }); if (!import.meta.env?.PROD) evs.push(ev);
+        feed.unshift(ev) > 24 && feed.pop(); enc.push({ ...ev, sp, li, tpl: reply === fmtTpl(tpl, args) ? tpl : null, args }); if (!import.meta.env?.PROD) evs.push(ev); // 16차: 영어 화면은 보일 때 틀과 값을 따로 옮긴다 (socSay)
         break; // the speaker and listener are both busy until the next tick
       }
     }

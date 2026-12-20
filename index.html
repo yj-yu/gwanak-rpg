@@ -1910,7 +1910,7 @@ function frame(now){
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
     camera.position.fromArray(photo.eye);camera.lookAt(...photo.lookAt);
   }
-  lastRainDt=rdt;lighting();if(!window.__indoor)renderer.render(scene,camera);
+  window.CampusAvatar?.frameCamera?.(camera);lastRainDt=rdt;lighting();if(!window.__indoor)renderer.render(scene,camera);
   // Refresh maps and outdoor HUD on return, not behind a full-screen room.
   if(window.__indoor){hudT=0.15;miniT=0;requestAnimationFrame(frame);return;}
   hudT-=rdt;if(hudT<=0){hudT=0.15;window.MountainTrailArt?.follow(photo?photo.lookAt[0]:P.x,photo?photo.lookAt[2]:P.z);flushHud();flushSide();}
@@ -1974,9 +1974,7 @@ if(HK("init",window.__g)!==true)welcome();
 </script>
 <script src="campus-cars.js"></script>
 <script src="assets.js"></script>
-<script src="custom.js"></script><!-- 캐릭터 꾸미기: 옷장(V), 프리셋, 해금, 멀티 아바타 (custom.js) -->
-<script src="avatar-catalog.js"></script><!-- 캐릭터 확장 카탈로그: 16종 조각 헤어, 12종 아우터, 10종 원단 패턴, 모자/안경/가방, 캠퍼스 프리셋 (avatar-catalog.js) -->
-<script src="campus-avatar.js"></script><!-- 통합 스켈레탈 캐릭터: KAIST·대학 RPG와 동일한 62관절 모듈형 GLB 아바타, 최적화 예산/풀/거리별 틱, window.CampusAvatar (?avatar=classic 끄기) -->
+<script src="campus-avatar.js"></script><!-- 사람 캐릭터: KO-OP(koreaworld-rpg) 아바타, 모션, 꾸미기 창(V). 플레이어, NPC, 등산객, 함께하기 상대 모두 (campus-avatar.js, koop/) -->
 <script src="textures.js"></script><!-- Higgsfield 실사 텍스처: 외벽, 옥상, 바닥 (textures.js, tex/) -->
 <script src="facade-opening.js"></script>
 <script src="sign-lettering.js"></script>
@@ -2000,7 +1998,7 @@ if(HK("init",window.__g)!==true)welcome();
 <script src="movement.js"></script><!-- 이동 편의: 달리기 고정, 자동 달리기, 공유 킥보드(B), 경사 보정, 조이스틱 설정, Move.walkTo, window.Move (movement.js) -->
 <script src="taxi.js"></script><script src="fleet-transit.js"></script><!-- 관악 택시: X, 🚕로 부르기, 차도 따라 운전, 요금, 심야 할증, 총장 무료, window.Taxi (taxi.js) -->
 <!-- (idle-mods.js가 쉬는 틈에 읽음) streetview.js -->
-<script src="npc-looks.js"></script><script src="crowd.js"></script><!-- 캠퍼스 인파: 시간대, 지역별 행인(데스크톱 약 160명, 휴대폰 약 26명), 먼 분신 원경, 인스턴스 메시 2개, 설정 > 인파, ?crowd=0.5 배율 (crowd.js) --><!-- NPC 차림 다양화: 과잠, 가방, 이어폰, 자전거, 계절 옷, 비 오면 우산, window.NPCLooks (npc-looks.js) -->
+<script src="crowd.js"></script><!-- 캠퍼스 인파: 시간대, 지역별 행인(데스크톱 약 160명, 휴대폰 약 26명), 먼 분신 원경, 인스턴스 메시 2개, 설정 > 인파, ?crowd=0.5 배율 (crowd.js) -->
 <script src="critters.js"></script><!-- 캠퍼스 생물(까치, 물까치, 청설모, 자하연 잉어, 고라니)과 소품 window.Props(부스, 현수막, 식판, 배식대, 입간판) (critters.js) -->
 <script src="polish.js"></script><!-- 매시간 다듬기: 머리 위 이름표 크기 상한, 건물 이름 가림, 휴대폰 목표, 스탬프 카드 작게, ?polish=0 끄기, window.Polish (polish.js) -->
 <script src="core-loop.js"></script><!-- 핵심 재미 고리: 첫걸음, 출석, 오늘의 관악, 오늘의 목표, 학기 여정, 해태의 부탁, 졸업 앨범, 손맛 (core-loop.js, window.CoreLoop) -->
@@ -2091,8 +2089,7 @@ if(HK("init",window.__g)!==true)welcome();
 <!-- (idle-mods.js가 쉬는 틈에 읽음) rooms.js: 작은 실내 공간 엔진(window.Rooms, 방마다 캠퍼스와 따로 떨어진 3D 공간, 열려 있는 동안 window.__indoor로 본 장면 그리기를 쉼), room-danfung.js: 36동 단풍 동방 B102와 합주실 B101 -->
 <!-- (idle-mods.js가 쉬는 틈에 읽음) snupi-lab.js: 138동 컴퓨터연구소 3D 실내 공간(5층 SNUPI 연구실 512호 & 6층 민상렬 홀, 270도 통유리 관악산 파노라마 전망, 4가지 날씨 분위기, 야외 옥상 정원, 3인칭/1인칭 산책), window.SnupiLab (snupi-lab.js) -->
 <!-- (idle-mods.js가 쉬는 틈에 읽음) npc-possess.js: 유저형 로밍 NPC(2줄 이름표, 발밑 링, 이모트, 활발한 산책) & 영혼 빙의(Soul Shift, 원래 몸 자율 대기, 연쇄 빙의, 8대 신분 고유 행동/버프/속마음/도감, 단축키 G), window.NpcPossess (npc-possess.js) -->
-<!-- (idle-mods.js가 쉬는 틈에 읽음) npc-art.js: NPC 개성 아트웍(24종 3D 헤어/표정/소품 + 고양이 스타일링) & 실시간 2D 일러스트 초상화 & 3D/2D NPC 아트웍 스튜디오(Shift+C), window.NpcArt (npc-art.js) -->
-<script src="idle-mods.js" data-idle="rooms.js room-danfung.js gfx-beauty.js lecture-fun.js jaha-life.js deptgames.js night-gimmicks.js retaining-walls-build.js engineering-overpass.js south-street-exteriors.js science-street-exteriors.js lower-engineering-exteriors.js campus-contact.js sk-hall.js ibk-center.js dure.js b138.js b300.js sculpture-studios.js snu-bear.js car-lights.js fleet-door-batch.js parking.js duel.js researchgames.js eggdrop.js campus-footbridges.js trail-surfaces.js snu-facts.js engineering-falls-details.js streetscape.js road-north-details.js mountain-trail-art.js residence-courtyard.js road-east-fixtures.js flowerbeds.js bench-poem.js dorm-room.js fishing.js farm.js ensemble.js busker.js sportsday.js radio.js photocontest.js roe-jump.js cluehunt.js pets.js sitcom.js booth.js robo-duck.js job-acts.js chat-quiz.js job-coop.js job-specs.js skills-fun.js deepest.js stargaze.js cafe-barista.js art-atelier.js club-skills.js codex-plus.js job-depth.js campus-daily.js monster-arena.js gwanak-brew.js snupi-lab.js npc-possess.js npc-art.js vehicle-garage.js lens-drops.js moon-eclipse.js air-rides.js memes.js atlas-head-exhibit.js bike-rack.js suggest.js streetview.js festival-days.js brag-show.js brag-rare.js brag-read.js mishaps.js rpg-endgame.js special-npcs.js parody.js campus-dining.js cup.js world-events.js semester-pass.js club-league.js siege-puzzles.js siege.js campus-news.js"></script><!-- 첫 화면에 필요 없는 놀이 및 확장 모듈은 게임이 뜬 뒤 쉬는 틈에 차례로 읽는다 (idle-mods.js, tools/loadsize.js) -->
+<script src="idle-mods.js" data-idle="rooms.js room-danfung.js gfx-beauty.js lecture-fun.js jaha-life.js deptgames.js night-gimmicks.js retaining-walls-build.js engineering-overpass.js south-street-exteriors.js science-street-exteriors.js lower-engineering-exteriors.js campus-contact.js sk-hall.js ibk-center.js dure.js b138.js b300.js sculpture-studios.js snu-bear.js car-lights.js fleet-door-batch.js parking.js duel.js researchgames.js eggdrop.js campus-footbridges.js trail-surfaces.js snu-facts.js engineering-falls-details.js streetscape.js road-north-details.js mountain-trail-art.js residence-courtyard.js road-east-fixtures.js flowerbeds.js bench-poem.js dorm-room.js fishing.js farm.js ensemble.js busker.js sportsday.js radio.js photocontest.js roe-jump.js cluehunt.js pets.js sitcom.js booth.js robo-duck.js job-acts.js chat-quiz.js job-coop.js job-specs.js skills-fun.js deepest.js stargaze.js cafe-barista.js art-atelier.js club-skills.js codex-plus.js job-depth.js campus-daily.js monster-arena.js gwanak-brew.js snupi-lab.js npc-possess.js vehicle-garage.js lens-drops.js moon-eclipse.js air-rides.js memes.js atlas-head-exhibit.js bike-rack.js suggest.js streetview.js festival-days.js brag-show.js brag-rare.js brag-read.js mishaps.js rpg-endgame.js special-npcs.js parody.js campus-dining.js cup.js world-events.js semester-pass.js club-league.js siege-puzzles.js siege.js campus-news.js"></script><!-- 첫 화면에 필요 없는 놀이 및 확장 모듈은 게임이 뜬 뒤 쉬는 틈에 차례로 읽는다 (idle-mods.js, tools/loadsize.js) -->
 <script src="rpg-grow.js"></script><!-- 성장 심화: 행동으로 오르는 솜씨 5가지, 잠과 컨디션, 인연 약속과 ♥5 혜택, 주간 시험과 회고, 사건 카드 솜씨 선택지 (rpg-grow.js, window.Grow) -->
 <script src="rpg-peak.js"></script><!-- 고레벨 성장과 엔드게임: 전문화(Lv 15), 명성(Lv 20, 상한 Lv 40 뒤에도), 주간 도전, 기말 주간 연쇄 보스, 숨은 탐험 기록, 탈것 도장, 명예의 벽, 새 학기 (rpg-peak.js) -->
 <script src="rpg-tree.js"></script><script src="skills-ext.js"></script><!-- 월드 기술(MP, 대기 시간, 빠른 칸 1~5), 직업 고유 기술, 스킬 상시 효과 연결 (skills-ext.js) --><script src="vitals.js"></script><script src="orbs.js"></script><!-- 구슬 게이지(HP, MP, 기력 유리 구슬, 설정에서 구슬/바)와 월드 회복 구슬(전투, 사건, 채집 때 떨어짐, 회복 샘), window.Orbs (orbs.js) --><!-- HP, MP, 기력 세 줄 바와 초상, 쓰러짐과 랜덤 리스폰, 보건진료소, 상태 이상 아이콘, 피해 숫자, 레벨업 연출, 캐릭터 정보 창, window.Vitals (vitals.js) --><!-- 통합 스킬트리: 공통 5갈래 80노드, 전직별 직업 트리, 전투 기술, 생활 기술, 노드 그래프 화면 (rpg-tree.js) -->
@@ -2102,7 +2099,7 @@ if(HK("init",window.__g)!==true)welcome();
 <script src="fun-together.js"></script><!-- 재미 더하기 3: 상성과 연승 콤보 window.FunCombo, 학기 회고 카드, 선배 모드, 주간 친구 과제 (fun-together.js) -->
 <script src="jobs-ext.js"></script><script src="jobquests.js"></script><!-- 직업 이야기와 직업 수첩: 모든 신분의 4~5걸음 이야기, 날마다 할 일, 직업 숙련, 직업 행동 (jobquests.js, jobquests.json) --><!-- 신분 확장과 직업 단계: 스님, 목사, 고양이 집사, 사서, 다람쥐, 크리에이터, 모든 신분의 4단계 전직 사다리와 단계 시험 (jobs-ext.js) -->
 <!-- (idle-mods.js가 쉬는 틈에 읽음) special-npcs.js -->
-<script src="items-data.js"></script><script src="cosmetics.js"></script><script src="titles.js"></script><script src="items.js"></script><!-- 아이템 드랍, 채집, 제작: 재료 87종(몬스터, 채집, 학과, 희귀), 월드 드랍과 채집 지점, 제작대 5곳과 타이밍 품질, 레시피 해금, window.Items (items-data.js, items.js) -->
+<script src="items-data.js"></script><script src="titles.js"></script><script src="items.js"></script><!-- 아이템 드랍, 채집, 제작: 재료 87종(몬스터, 채집, 학과, 희귀), 월드 드랍과 채집 지점, 제작대 5곳과 타이밍 품질, 레시피 해금, window.Items (items-data.js, items.js) -->
 <script src="shops.js"></script><!-- 공통 상점: 생협 매점, 문구점, 서점, 기념품 샵, 단과대 매점, 관악사 매점, 정문 밖 노점, 사기/팔기 탭, 요일, 축제, 인맥 할인, 판매 하루 상한, 전설 팩 가게 흡수, window.Shops (shops.js) -->
 <!-- (idle-mods.js가 쉬는 틈에 읽음) parody.js, campus-dining.js, cup.js, world-events.js, semester-pass.js, club-league.js, siege-puzzles.js, siege.js, campus-news.js -->
 <script src="academia.js"></script><!-- 학사 상호작용: 학위논문 디펜스(대학원생), 심사위원(교수), 성적 이의 신청과 응대, 오피스아워, 추천서, 조별과제, 장학금 면접, 강의평가, 휴학 상담, 컨택 메일, 대학원 면접, 지도교수 면담, 학회 Q&A, 민원 창구, 수강신청 정정. 카드 + 게이지 대화 대결, 자료는 academia.json, window.Academia (academia.js) -->

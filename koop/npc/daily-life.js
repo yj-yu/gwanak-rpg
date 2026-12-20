@@ -2,13 +2,26 @@ export const SECONDS_PER_HOUR = 90;
 
 // 접속 중에는 현실 시각을 읽고, 혼자 하던 시계와 배속은 멈춰 둔다.
 // 접속 상태가 바뀌어도 이미 걷고 있는 시민이 새 시간 단위를 쓴다.
-export const onlineHour = () => globalThis.__gwanakKoopEnv?.online?.hour;
-export const hourSeconds = (local = SECONDS_PER_HOUR) => onlineHour() == null ? (globalThis.__gwanakKoopEnv?.hourSeconds ?? local) : 3600;
+export const onlineHour = () => globalThis.__game?.online?.hour;
+export const hourSeconds = (local = SECONDS_PER_HOUR) => onlineHour() == null ? (globalThis.__game?.hourSeconds ?? local) : 3600;
 
-export function lifeHour(S, dt, effH) {
+// 9차 (단순화): 시계 하나(90초에 1시간)가 실제 속도의 걷기와 버스에 그대로 걸려 1 km 걷기가 몇 시간이 되던 것.
+//   깃든 몸이 걸어서 움직이는 동안은 벽시계 대신 걸은 거리로 (80 m에 1분, 도보 약 4.8 km/h),
+//   버스에 앉아 있는 동안은 간 거리 / 16 km/h(서울 시내버스 표정속도 추정, 정류장 정차 포함)와 탈 때 기다림 3분으로 흐른다.
+//   서 있거나 실내, 차, 비행은 이제까지처럼 90초에 1시간. 순간이동(한 번에 30 m 넘게)은 거리에 넣지 않는다 (지하철, 택시는 따로 advClock)
+export const WALK_M_PER_MIN = 80, BUS_KMH = 16, BUS_WAIT_MIN = 3;
+export const walkHours = m => m / WALK_M_PER_MIN / 60;
+// 걸어서 가면 일과 칸이 끝나기 전에 닿는지 (접속 중에는 현실 시각이라 1.4 m/s)
+export const walkLate = (m, hoursLeft) => onlineHour() == null ? walkHours(m) > hoursLeft : m / 1.4 > hoursLeft * 3600;
+export function lifeHour(S, dt, effH, px, pz, how) {
   const h = onlineHour();
   if (h != null) return h;
-  return S.simClockH = ((S.simClockH ?? effH()) + dt / SECONDS_PER_HOUR) % 24;
+  let step = dt / SECONDS_PER_HOUR;
+  const p = S.lifeP, d = p && Number.isFinite(px) ? Math.hypot(px - p[0], pz - p[1]) : 0;
+  if (how === 'bus') step = (d < 30 ? d / 1000 / BUS_KMH : 0) + (S.lifeHow === 'bus' ? 0 : BUS_WAIT_MIN / 60);
+  else if (how === 'walk' && d < 30 && d > dt * .4) step = walkHours(d);
+  S.lifeP = Number.isFinite(px) ? [px, pz] : null; S.lifeHow = how;
+  return S.simClockH = ((S.simClockH ?? effH()) + step) % 24;
 }
 
 export function advanceLife(S, minutes) {

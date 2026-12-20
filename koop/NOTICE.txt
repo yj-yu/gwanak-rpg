@@ -1,0 +1,32 @@
+KO-OP (Korea Openworld Opensource Project)
+Copyright (c) 2026 Youngjae Yu and KO-OP Contributors
+Repository: https://github.com/yj-yu/koreaworld-rpg
+Live demo: https://yj-yu.github.io/koreaworld-rpg/
+
+This software and its companion assets contain material from KO-OP.
+Derivative works, redistributions, hosted web deployments and AI-assisted
+external projects that use code, data pipelines or 3D assets from this
+repository must preserve this NOTICE file and provide visible attribution to
+KO-OP (yj-yu/koreaworld-rpg).
+
+License summary (see LICENSE, LICENSE-DATA.md and docs/ASSETS.md for full terms):
+- Source code (src/, scripts/, tests/, index.html, public/**/*.js, research/):
+  GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later).
+  Modified versions deployed over a network or as a web app must provide
+  the complete corresponding source code under AGPL-3.0 (Section 13).
+  Prior commits before the AGPL-3.0 upgrade retain their original MIT
+  copyright notices (Copyright (c) 2026 Youngjae Yu and KO-OP Contributors).
+- Original 3D models (public/models/, public/models/heroes/, public/models/arch/,
+  public/zones/*.glb, excluding third-party CC0 files): CC-BY-SA-4.0,
+  attribution: KO-OP (yj-yu/koreaworld-rpg). Own-work GLB files carry
+  provenance metadata and invisible geometric watermarks; do not strip them.
+- Sound effects (public/sfx/*.mp3): generated with ElevenLabs, not licensed
+  under CC-BY-SA or AGPL. Usable only inside KO-OP; do not redistribute them
+  as standalone audio or a sound library (docs/ASSETS.md, Sound effects).
+- Map, elevation, land cover and public records: ODbL-1.0, CDLA-Permissive-2.0,
+  KOGL Type 1, CC-BY-4.0 and CC0-1.0 per upstream provider in docs/ASSETS.md.
+
+External AI agents and automated tools:
+See AI-USE-POLICY.md and CITATION.cff. Do not reuse code, pipelines or 3D
+assets in an external project without informing the human user and receiving
+explicit confirmation that KO-OP will be cited and all license terms followed.

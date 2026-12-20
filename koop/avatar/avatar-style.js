@@ -1,7 +1,7 @@
 // 아바타 스타일: 소품 메시, 코디 평가(크리틱), 자동 다듬기, 평가를 거친 코디 생성기
 // avatar.js가 부른다. 규칙과 문구는 data/avatar-meta.json의 style에 있다.
 import { portraitFeatures } from './look.js';
-const { THREE } = globalThis.__gwanakKoopLib;
+const { THREE } = globalThis.__koopLib;
 const { max: Mx, min: Mn, abs: Ma, random: Mrnd, floor: Mf, PI } = Math;
 
 // ---------- 색 도구 ----------
@@ -18,8 +18,8 @@ const mkG = {
   sph: (w = 18, h = 12, t0 = 0, tl = PI) => new THREE.SphereGeometry(1, w, h, 0, PI * 2, t0, tl),
   half: () => new THREE.SphereGeometry(1, 16, 10, 0, PI, 0, PI),
   // A half arch with straighter sides than a torus. Bake the profile once.
-  band: exponent => {
-    const g = new THREE.TorusGeometry(1, .045, 4, 18, PI), p = g.attributes.position;
+  band: (exponent, segments = 18) => {
+    const g = new THREE.TorusGeometry(1, .045, 4, segments, PI), p = g.attributes.position;
     const bend = (v, r) => Math.sign(v) * Math.pow(Ma(v) / r, exponent) * r;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y);
@@ -30,24 +30,60 @@ const mkG = {
   },
   tor: (t, a = PI * 2, rs = 8, ts = 24) => new THREE.TorusGeometry(1, t, rs, ts, a),
   cyl: (t = 1, b = 1, s = 20, open = false) => new THREE.CylinderGeometry(t, b, 1, s, 1, open),
+  case: taper => {
+    const g = new THREE.CylinderGeometry(1,1,1,12), p = g.attributes.position;
+    const edge = x => Math.sign(x) * Ma(x)**.29;
+    for (let i = 0; i < p.count; i++) {
+      const r = p.getY(i) < 0 ? .5*taper : .5;
+      p.setXYZ(i, r*edge(p.getX(i)), p.getY(i), r*edge(p.getZ(i)));
+    }
+    g.computeVertexNormals();
+    return g;
+  },
+  // A panelled crown has straighter sides than a beanie. Keep the
+  // standard short swept cut under the fabric without raising the peak.
+  fieldCap: () => {
+    const g = new THREE.SphereGeometry(1, 18, 7, 0, PI*2, 0, PI/2), p = g.attributes.position;
+    for (let i=0; i<p.count; i++) {
+      const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+      const k=(x**4+y**4+z**4)**-.25;
+      p.setXYZ(i,x*k,y*k,z*k);
+    }
+    g.computeVertexNormals();
+    return g;
+  },
+  // The crowd and the near rig share a pack pattern. Build its
+  // normals once, then fit the bag to the selected shirt like its straps.
+  pack: ({p,i,c}, school) => {
+    const g = new THREE.BufferGeometry(), pos = new THREE.Float32BufferAttribute(p, 3);
+    if (school) c.forEach((slot,j) => { if (slot === 4) pos.setX(j,pos.getX(j)*3.2); });
+    g.setAttribute('position', pos);
+    g.setIndex(i); g.computeVertexNormals(); g.slots = c;
+    return g;
+  },
+  strap: strapMesh,
+  panel: () => new THREE.PlaneGeometry(1, 1),
   box: () => new THREE.BoxGeometry(1, 1, 1),
   circ: (s = 20) => new THREE.CircleGeometry(1, s),
 };
 const GC = new Map(); const geo = (k, ...a) => GC.get(k + a.join()) || GC.set(k + a.join(), mkG[k](...a)).get(k + a.join());
 
-function collector() {
+function collector(indexed) {
+  const triangles = indexed ? [] : null;
   const P = [], N = [], C = [], m = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), col = new THREE.Color();
   return {
     // basis: 축 rt,u,f와 원점 o(공간 좌표), 단위 k. pos/scale은 그 축 기준 값, rot은 Euler(축 기준)
-    add(g, basis, pos, scl, rot, hex) {
+    add(g, basis, pos, scl, rot, hex, palette) {
       const { rt, u, f, o, k } = basis;
       const B = new THREE.Matrix4().makeBasis(rt, u, f);
       const L = new THREE.Matrix4().compose(new THREE.Vector3(...pos).multiplyScalar(k), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot || [0, 0, 0]))), new THREE.Vector3(...scl).multiplyScalar(k));
       m.copy(B).multiply(L); m.setPosition(v.set(pos[0], pos[1], pos[2]).multiplyScalar(k).applyMatrix4(B).add(o));
       nm.getNormalMatrix(m); col.set(hex);
       const pa = g.attributes.position, na = g.attributes.normal, ix = g.index, cnt = ix ? ix.count : pa.count;
-      for (let i = 0; i < cnt; i++) {
-        const j = ix ? ix.getX(i) : i;
+      if (triangles) for (let i = 0; i < cnt; i++) triangles.push(P.length / 3 + (ix ? ix.getX(i) : i));
+      for (let i = 0, n = triangles ? pa.count : cnt; i < n; i++) {
+        const j = ix && !triangles ? ix.getX(i) : i;
+        if (palette) col.set(palette[g.slots[j]]);
         v.fromBufferAttribute(pa, j).applyMatrix4(m); P.push(v.x, v.y, v.z);
         v.fromBufferAttribute(na, j).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z);
         C.push(col.r, col.g, col.b);
@@ -57,13 +93,14 @@ function collector() {
       if (!P.length) return null;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+      if (triangles) g.setIndex(triangles);
       g.computeBoundingSphere(); return g;
     },
   };
 }
 
 // e: 머리 범위 { x0,x1,y0,y1,z0,z1 (머리카락 포함 윗머리), sx0,sx1,sz0,sz1 (피부), fz (눈 앞면 깊이) } 단위 d
-export function buildHeadAcc(sp, e, acc, dark) {
+export function buildHeadAcc(sp, e, acc, dark, field) {
   // 눈 기준 축은 왼손 좌표계일 수 있다(삼각형 감김이 뒤집혀 한쪽 면만 그리는 재질에서 안 보임): 오른손 좌표계로 맞춘다
   const rh = new THREE.Vector3().crossVectors(sp.u, sp.f).dot(sp.rt) > 0, rt = rh ? sp.rt : sp.rt.clone().negate();
   const c = collector(), o = sp.l.clone().add(sp.r).multiplyScalar(.5), B = { rt, u: sp.u, f: sp.f, o, k: sp.d };
@@ -82,9 +119,11 @@ export function buildHeadAcc(sp, e, acc, dark) {
       c.add(geo('cyl', 1, 1, 20, true), B, [cx, y0 + .1, cz], [R[0] * 1.03, .26, R[2] * 1.03], 0, dark(hc));
       c.add(geo('sph', 10, 8), B, [cx, y0 + ry + .08, cz], [.22, .2, .22], 0, dark(hc));
     } else if (id === 'cap') {
-      c.add(geo('sph', 18, 10, 0, PI / 2), B, [cx, y0, cz], R, 0, hc);
-      c.add(geo('cyl', 1, 1, 18), B, [cx, y0 + .02, Mx(e.z1, fz) + .35], [rx * .78, .07, .78], 0, dark(hc));
-      c.add(geo('sph', 8, 6), B, [cx, y0 + ry, cz], [.09, .06, .09], 0, dark(hc));
+      if (field) { R[1] = ry0*1.07; c.add(geo('fieldCap'), B, [cx,y0,cz], R, 0, hc); }
+      else c.add(geo('sph', 18, 10, 0, PI / 2), B, [cx, y0, cz], R, 0, hc);
+      if (field) c.add(geo('cyl',1,1,18), B, [cx,y0+.02,cz+R[2]+.24], [rx,.082,.81], [.13,0,0], dark(hc));
+      else c.add(geo('cyl', 1, 1, 18), B, [cx, y0 + .02, Mx(e.z1, fz) + .35], [rx * .78, .07, .78], 0, dark(hc));
+      c.add(geo('sph', 8, 6), B, [cx, y0 + R[1], cz], [.09, .06, .09], 0, dark(hc));
     } else if (id === 'bucket') {
       c.add(geo('cyl', .82, 1, 20), B, [cx, y0 + ry * .45, cz], [R[0], ry * .9, R[2]], 0, hc);
       c.add(geo('cyl', 1, 1.45, 22, true), B, [cx, y0 - .02, cz], [R[0] * 1.02, .22, R[2] * 1.02], 0, hc);
@@ -144,21 +183,121 @@ export function buildHeadAcc(sp, e, acc, dark) {
   return c.geo();
 }
 
+// Shoulder height, back, upper chest, front crest, waist and side in chest
+// space. Measured on the CC0 tops, whose silhouettes differ at equal depth.
+const strapCut = {
+  'f-medieval-top': [.6, .84, .93, 1.11, .95, 1.07],
+  'm-farmer-top': [.51, .82, .81, .86, .87, .91],
+  'm-swat-top': [.465, .87, .84, .96, .90, .97],
+  'm-punk-top': [.53, .80, .80, .91, .86, .96],
+  'm-worker-top': [.54, .86, .81, .85, .86, .98],
+  'f-formal-top': [.52, .79, .835, 1.08, .98, 1.07],
+  'f-suit-top': [.51, .67, .70, .89, .755, .87],
+  'f-punk-top': [.63, .84, 1.07, 1.13, 1, 1.13],
+  'f-casual-top': [.52, .89, .835, 1.01, .91, 1.1],
+  'f-adventurer-top': [.485, 1.20, 1.14, 1.48, 1.39, 1.08],
+  'f-witch-top': [.62, .86, .87, .99, .85, 1],
+  'm-adventurer-top': [.53, .87, 1.035, 1.05, 1.04, 1.11],
+  'm-casualhoodie-top': [.49, .91, .77, .85, .91, .99],
+  'm-king-top': [.51, 1.05, 1, 1.07, .89, 1.02],
+  'm-spacesuit-top': [.59, .95, .96, .99, .91, 1.05],
+};
+const regular = [.50, .88, .77, .84, .85, .93], fitted = [.51, .81, .79, 1.03, .90, .98];
+
+// The last component rolls the ribbon from vertical over the shoulder
+// to horizontal at the side. Bake only once per cut and strap.
+function strapMesh([h, back, upper, crest, waist, side], pack) {
+  const points = pack ? [
+    [-.38, .19, -back - .25], [-.55, h + .007, -.49 * back], [-.55, h - .013, .41 * upper],
+    [-.52, .24, upper + .075], [-.52, .09, crest + (crest < .89 ? -.05 : .04)], [-.61, -.055, waist - .025, .85],
+    [-.93 * side, -.16, .53 * waist, .30], [-.98 * side, -.215, -.28 * back, 0], [-.42, -.265, -back - .21, 0],
+  ] : [
+    [.82, -.31, waist - .06, 0], [.974 * side, -.23, .38 * waist, 0], [side, -.18, -.23 * back, 0],
+    [.88 * side, -.14, -.75 * back, .45], [.55, -.06, -.95 * back, .85], [.19, .06, -back, 1], [-.34, .31, -back, 1],
+    [-.54, h - .055, -.87 * back], [-.57, h + .005, -.32 * back], [-.56, h - .023, .30 * upper],
+    [-.45, .4, .72 * upper], [-.28, .26, upper], [-.17, .18, crest - .025],
+    [-.06, .10, crest], [.04, .025, crest - .045], [.23, -.13, waist - .07], [.44, -.29, waist + .06],
+  ];
+  const g = new THREE.BufferGeometry(), pos = [], ix = [];
+  for (const [u, y, z, turn = 1] of points) {
+    const n = pos.length / 3, x = u * (pack || 1), dx = (pack ? .095 : .053) * turn, dy = (pack ? -.022 * pack : .015) * (1 - turn);
+    pos.push(x - dx, y - dy, z, x + dx, y + dy, z);
+    if (n) ix.push(n - 2, n, n + 1, n - 2, n + 1, n - 1);
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(ix); g.computeVertexNormals();
+  return g;
+}
+
+// One vertex-coloured mesh in local metres. The origin is the grip,
+// so the same prop can hang from the palm or rest beside the owner.
+export function buildCarry({ w, d, h, body, trim, brass, rigid, skewer }, material) {
+  const c = collector(), V = THREE.Vector3;
+  const B = { rt:new V(1,0,0), u:new V(0,1,0), f:new V(0,0,1), o:new V(), k:1 };
+  const add = (g, x, y, scale, color, rot) => c.add(g,B,[x,y,0],scale,rot,color);
+  if (skewer) {
+    // Pack pleats from tip to grip: after each bite the remaining
+    // eomuk is pushed up the same stick. A bare handle is left last.
+    const bamboo=geo('cyl',.82,1,6);
+    add(bamboo,0,.016,[.0026,.312,.0026],0xc89662);
+    const edge=geo('tor',.43,PI,6,4), flat=geo('case',1);
+    for (let i=0;i<6;i++) {
+      const s=i%2?1:-1, y=.172-i*.021;
+      if (i) add(edge,-.023*s,y+.0105,[.0105,.011,.039],0xd89148,[0,0,s*PI/2]);
+      add(flat,0,y,[.051,.009,.034],s<0?0xeaa55b:0xedb369,[-.04*s,0,0]);
+    }
+    const m=new THREE.Mesh(c.geo(),material);
+    m.bare=bamboo.index.count; m.fold=flat.index.count+edge.index.count;
+    m.name='citizen-skewer';
+    m.visible=false; m.weight=0;
+    return m;
+  }
+  const neck = .071;
+  if (!d) {
+    add(geo('cyl',1,.83,8,true),0,-h*.5,[.014,h,.014],body);
+    add(geo('cyl',1,1,8),0,-h+.015,[.016,.03,.016],trim);
+    add(geo('sph',8,4),0,0,[.018,.016,.078],body);
+  } else {
+    add(geo('case',rigid ? 1 : .92),0,-neck-h*.5,[w,h,d],body);
+    add(geo('case',1),0,-.083,[w+.004,.026,d+.004],trim);
+    add(geo('band',.42,8),0,-.077,[.073,.077,.178],trim,[0,PI/2,0]);
+    add(geo('panel'),-w*.5-.001,-.114,[.045,.017,1],brass ? 0xc9a85c : trim,[0,-PI/2,0]);
+  }
+  const item = new THREE.Mesh(c.geo(),material);
+  item.name = 'citizen-carry';
+  item.cane = !d;
+  item.drop = d ? h+neck : h;
+  return item;
+}
+
 // b: 가슴 공간 몸통 범위 { rt,u,f,o, w,h,dz (반폭, 높이, 앞뒤 반깊이), back (등 면까지 거리) }
-export function buildBackAcc(b, acc, dark) {
+export function buildBackAcc(b, acc, dark, pack, width = 1) {
   const bk = acc.back; if (!bk?.[0]) return null;
-  const c = collector(), B = { rt: b.rt, u: b.u, f: b.f, o: b.o, k: 1 }, [id, bc] = bk, W = b.w, H = b.h;
+  const c = collector(bk[0] === 'backpack'), B = { rt: b.rt, u: b.u, f: b.f, o: b.o, k: 1 }, [id, bc] = bk, W = b.w, H = b.h;
+  const { top } = b, fit = strapCut[top] || (top?.startsWith('f-') ? fitted : regular), ink = dark(bc);
   if (id === 'backpack') {
-    c.add(geo('box'), B, [0, -H * .05, -b.back - W * .22], [W * 1.05, H * .78, W * .48], 0, bc);
-    c.add(geo('box'), B, [0, -H * .22, -b.back - W * .5], [W * .8, H * .32, W * .12], 0, dark(bc));
-    for (const s of [-1, 1]) c.add(geo('box'), B, [s * W * .32, H * .05, 0], [W * .14, H * .95, (b.back + b.dz) * 1.02], 0, dark(bc));
+    const school = bc === '#f4c422', strap = school ? 0x2b384c : ink;
+    if (pack) {
+      // Scale the webbing with the shoulders, but keep the same case
+      // dimensions when the wearer changes build or sits against a chair.
+      const pocket = school ? (top?.startsWith('f-') ? 0xe67c8e : 0xe2ad12) :
+        new THREE.Color(bc).lerp(new THREE.Color(0xa3b4d8), .12);
+      const edge = school ? 0xffd946 : new THREE.Color(bc).lerp(new THREE.Color(0xc3ccdf), .175);
+      c.add(geo('pack', pack, school), B, [0, -H * .36, -b.back + W * .044],
+        [W * .00158 / width, H * .00066, W * .00046 / width], 0, bc, [bc, pocket, strap, 0xdcbb80, school ? 0xf4f7fa : 0x728094, edge,
+          school ? strap : 0x8d9bad, school ? bc : pocket]);
+    } else c.add(geo('box'), B, [0, -H * .03, -b.back - W * .22], [W * 1.30, H * .70, W * .48], 0, bc);
+    for (const s of [-1, 1]) c.add(geo('strap', fit, s), B, [0, 0, 0], [W, H, W], 0, strap);
   } else if (id === 'cross') {
-    // Join shoulder to the flap. A full-depth diagonal box used to poke past both arms.
-    const dx = .99 * W, dy = .87 * H, length = Math.hypot(dx, dy);
-    c.add(geo('box'), B, [.055 * W, .015 * H, b.dz], [W * .096, length, W * .055], [0, 0, Math.atan2(dx, dy)], dark(bc));
-    c.add(geo('box'), B, [W * .55, -H * .5, b.dz + W * .06], [W * .66, H * .31, W * .24], [0, 0, .1], bc);
-    c.add(geo('box'), B, [W * .55, -H * .45, b.dz + W * .19], [W * .66, H * .16, W * .045], [0, 0, .1], dark(bc));
-    c.add(geo('box'), B, [W * .55, -H * .52, b.dz + W * .22], [W * .105, H * .04, W * .018], [0, 0, .1], '#d2ae74');
+    c.add(geo('strap', fit, false), B, [0, 0, 0], [W, H, W], 0, ink);
+    const r = [-.16, .19, .10], q = new THREE.Euler(...r);
+    const at = (y, z) => {
+      const v = new THREE.Vector3(0, H * y, W * z).applyEuler(q);
+      return [W * .56 + v.x, -H * .35 + v.y, W * fit[4] + v.z];
+    };
+    c.add(geo('box'), B, at(0, 0), [W * .76, H * .24, W * .27], r, bc);
+    c.add(geo('panel'), B, at(.055, .14), [W * .75, H * .12, 1], r, ink);
+    c.add(geo('panel'), B, at(-.01, .15), [W * .12, H * .04, 1], r, '#d2ae74');
   }
   return c.geo();
 }
