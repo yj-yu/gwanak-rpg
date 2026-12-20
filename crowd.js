@@ -7,7 +7,7 @@
       - 길은 게임 길 그래프(astar, 인도와 횡단보도 우선)를 따른다. 경로는 캐시하고 한 프레임에 쓰는 시간을 정해 둔다.
    2) 분신 원경: net.js가 고른 부재중 캐릭터(분신) 가운데 멀리 있는 것을 같은 인스턴스 메시로 그 사람의 옷, 머리 색으로 그린다(가까운 몇 명만 꾸미기 전체 모습과 이름표).
    성능
-   - 모든 사람을 셰이더 하나, 인스턴스 메시 두 개(가까운 상세, 먼 저폴리)로 그린다: 그리기 호출 2회(+그림자 1회). 팔다리 흔들기, 옷 색, 가방, 모자 유무까지 정점 셰이더에서.
+   - 몸은 KO-OP 거리 시민 아키타입 7종을 합친 지오메트리 하나와 구운 걷기 뼈 텍스처(koop/crowd-body.js, avatar-assets/citizens). 인스턴스 메시 두 개(가까운, 먼): 그리기 호출 2회(+그림자 1회). 2026-12-20 다시 켬(옛 각진 몸 때문에 12-08부터 꺼 두었다).
    - 화면 밖은 그리지 않고(절두체 검사), 시야 반경(데스크톱 460m, 휴대폰 260m) 밖은 숨긴다. 먼 사람과 화면 밖 사람은 4~16프레임에 한 번만 움직임을 계산한다.
    - 프레임 시간을 재서 느리면 그리는 수를 줄이고 넉넉하면 되돌린다(휴대폰 30fps, 데스크톱 45fps 기준).
    설정: 설정 > 화면 > 인파(낮음, 보통, 많음; 이 기기에만 저장). 주소 ?crowd=0.5 처럼 배율(0이면 끔).
@@ -22,7 +22,7 @@ const LEVELS={low:0.5,mid:1,high:1.6};
 let ST={};try{ST=JSON.parse(localStorage.getItem(LSK)||"{}")||{};}catch(e){}
 const qc=QS.get("crowd");const QM=qc!=null&&qc!==""&&isFinite(+qc)?Math.max(0,Math.min(3,+qc)):null;
 const L=(k,e)=>window.I18N&&I18N.L?I18N.L(k,e):k;
-const API=window.Crowd={ready:false,off:true,level:LEVELS[ST.level]?ST.level:"mid",get mult(){return QM!=null?QM:LEVELS[API.level];},hotspots:[]};
+const API=window.Crowd={ready:false,off:QM===0,level:LEVELS[ST.level]?ST.level:"mid",get mult(){return QM!=null?QM:LEVELS[API.level];},hotspots:[]};
 const BASE=MOBILE?26:160;            // 보통 단계 한낮(밀도 1) 기준 활동 인원
 const POOL_K=1.25;                    // 축제 날 여유분까지 만들어 둔다(평소 최대 80%만 나옴)
 const VIEW_R=MOBILE?260:460,NEAR_R=MOBILE?55:95;
@@ -59,62 +59,28 @@ API.ghostLine=function(c){const a=(c&&LINES[c.role])||[];const all=a.concat(LINE
 
 if(API.off){API.ready=true;API.stats=()=>({off:true});API.setGhosts=()=>{};API.set=lv=>{if(LEVELS[lv]){API.level=lv;ST.level=lv;try{localStorage.setItem(LSK,JSON.stringify(ST));}catch(e){}}};return;}
 
-/* ───────── 사람 지오메트리: 정점마다 색 칸(aSlot), 팔다리(aLimb), 선택 부품(aOpt) ───────── */
-// 칸: 0 윗옷, 1 바지, 2 피부, 3 머리, 4 신발, 5 눈(검정), 6 소품(가방, 모자)
-// 팔다리: 1 왼다리, 2 오른다리, 3 왼팔, 4 오른팔 (엉덩이 0.86, 어깨 1.4를 축으로 셰이더가 흔든다)
-// 선택 부품: 비트 1 가방, 2 모자, 4 긴 머리, 16 안경. 음수면 그 비트가 없을 때만 보인다
-const BOXG=new T.BoxGeometry(1,1,1).toNonIndexed(),ICOG=new T.IcosahedronGeometry(0.5,1),ICO0=new T.IcosahedronGeometry(0.5,0);
-const _m=new T.Matrix4(),_q=new T.Quaternion(),_e=new T.Euler(),_v=new T.Vector3(),_s=new T.Vector3();
-function part(geo,slot,limb,opt,x,y,z,sx,sy,sz,rx){const g=(geo.index?geo.toNonIndexed():geo.clone());
-  _m.compose(_v.set(x,y,z),_q.setFromEuler(_e.set(rx||0,0,0)),_s.set(sx,sy,sz));g.applyMatrix4(_m);
-  const n=g.attributes.position.count;g.setAttribute("aSlot",new T.BufferAttribute(new Float32Array(n).fill(slot),1));
-  g.setAttribute("aLimb",new T.BufferAttribute(new Float32Array(n).fill(limb),1));g.setAttribute("aOpt",new T.BufferAttribute(new Float32Array(n).fill(opt),1));
-  for(const k of Object.keys(g.attributes))if(!["position","normal","aSlot","aLimb","aOpt"].includes(k))g.deleteAttribute(k);return g;}
-function merge(ps){let n=0;for(const p of ps)n+=p.attributes.position.count;const out=new T.BufferGeometry();
-  for(const [k,w] of [["position",3],["normal",3],["aSlot",1],["aLimb",1],["aOpt",1]]){const a=new Float32Array(n*w);let o=0;for(const p of ps){a.set(p.attributes[k].array,o);o+=p.attributes[k].array.length;}out.setAttribute(k,new T.BufferAttribute(a,w));}
-  for(const p of ps)p.dispose();out.computeBoundingSphere();return out;}
-const bx=(s,l,o,x,y,z,w,h,d,rx)=>part(BOXG,s,l,o,x,y,z,w,h,d,rx);
-function nearGeo(){const p=[];
-  p.push(bx(1,0,0,0,0.92,0,0.38,0.16,0.22),bx(0,0,0,0,1.16,0,0.42,0.48,0.24),bx(0,0,0,0,1.38,0,0.46,0.1,0.25),bx(2,0,0,0,1.47,0,0.1,0.08,0.1));
-  p.push(part(ICOG,2,0,0,0,1.62,0,0.26,0.3,0.27));
-  p.push(part(ICOG,3,0,-2,0,1.69,-0.02,0.29,0.2,0.3),bx(3,0,0,0,1.62,-0.1,0.25,0.18,0.08));
-  p.push(bx(3,0,4,0,1.44,-0.13,0.27,0.34,0.07),bx(3,0,4,-0.13,1.52,-0.02,0.04,0.24,0.16),bx(3,0,4,0.13,1.52,-0.02,0.04,0.24,0.16));
-  p.push(bx(5,0,0,-0.055,1.63,0.13,0.035,0.035,0.02),bx(5,0,0,0.055,1.63,0.13,0.035,0.035,0.02),bx(5,0,16,0,1.635,0.14,0.22,0.02,0.02));
-  p.push(bx(6,0,1,0,1.15,-0.2,0.34,0.42,0.16),part(ICOG,6,0,2,0,1.71,0,0.28,0.14,0.29),bx(6,0,2,0,1.7,0.16,0.22,0.02,0.14));
-  for(const [sx,lb] of [[-1,1],[1,2]])p.push(bx(1,lb,0,sx*0.1,0.46,0,0.17,0.8,0.19),bx(4,lb,0,sx*0.1,0.04,0.04,0.18,0.08,0.28));
-  for(const [sx,lb] of [[-1,3],[1,4]])p.push(bx(0,lb,0,sx*0.29,1.18,0,0.12,0.46,0.13),bx(2,lb,0,sx*0.29,0.87,0.01,0.1,0.14,0.1));
-  return merge(p);}
-function farGeo(){const p=[];
-  p.push(bx(0,0,0,0,1.14,0,0.44,0.56,0.25),bx(1,0,0,0,0.9,0,0.38,0.12,0.22),part(ICO0,2,0,0,0,1.6,0,0.28,0.32,0.28),bx(3,0,-2,0,1.71,-0.02,0.27,0.12,0.28),bx(6,0,2,0,1.72,0.02,0.3,0.12,0.33),bx(6,0,1,0,1.15,-0.2,0.32,0.4,0.14));
-  for(const [sx,lb] of [[-1,1],[1,2]])p.push(bx(1,lb,0,sx*0.1,0.43,0,0.17,0.86,0.19));
-  for(const [sx,lb] of [[-1,3],[1,4]])p.push(bx(0,lb,0,sx*0.29,1.1,0,0.12,0.6,0.13));
-  return merge(p);}
-
-/* ───────── 재질: 람버트 + 색 칸, 팔다리 흔들기 ───────── */
-function makeMat(){const m=new T.MeshLambertMaterial({color:0xffffff});
-  m.onBeforeCompile=sh=>{
-    sh.vertexShader=sh.vertexShader.replace("#include <common>",`#include <common>
-attribute float aSlot;attribute float aLimb;attribute float aOpt;attribute vec3 iC0;attribute vec3 iC1;attribute vec3 iC2;attribute vec3 iC3;attribute vec3 iC4;attribute vec3 iAnim;
-varying vec3 vCrCol;float crA;float crPy;`)
-    .replace("#include <beginnormal_vertex>",`#include <beginnormal_vertex>
-{float sw=sin(iAnim.x)*iAnim.y;crA=aLimb<0.5?0.0:aLimb<1.5?sw:aLimb<2.5?-sw:aLimb<3.5?-sw*0.8:sw*0.8;crPy=aLimb<2.5?0.86:1.4;
- float c=cos(crA),s=sin(crA);objectNormal=vec3(objectNormal.x,objectNormal.y*c-objectNormal.z*s,objectNormal.y*s+objectNormal.z*c);}`)
-    .replace("#include <begin_vertex>",`#include <begin_vertex>
-{float c=cos(crA),s=sin(crA);float py=transformed.y-crPy;transformed=vec3(transformed.x,py*c-transformed.z*s+crPy,py*s+transformed.z*c);
- float o=abs(aOpt);if(o>0.5){bool has=mod(floor(iAnim.z/o),2.0)>0.5;if((aOpt>0.0&&!has)||(aOpt<0.0&&has))transformed=vec3(0.0,1.2,0.0);}
- float shoe=mod(floor(iAnim.z/8.0),2.0);
- vCrCol=aSlot<0.5?iC0:aSlot<1.5?iC1:aSlot<2.5?iC2:aSlot<3.5?iC3:aSlot<4.5?mix(vec3(0.03),vec3(0.8),shoe):aSlot<5.5?vec3(0.015):iC4;}`);
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vCrCol;").replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=vCrCol;");};
-  m.customProgramCacheKey=()=>"crowd-v1";return m;}
+/* ───────── 사람 몸: KO-OP 거리 시민 아키타입(koop/crowd-body.js, avatar-assets/citizens) ─────────
+   아키타입 7종을 지오메트리 하나로 합치고, 구운 걷기와 서기 뼈 텍스처로 움직인다. 쉬는 틈에 받으니 첫 화면 크기는 그대로.
+   인스턴스 속성: iC0 윗옷, iC1 아래옷, iC2 피부, iC3 머리, iC4 소품, iAnim(위상, 걷는 정도, 비트 + 32 * 아키타입). 비트 16 안경 */
+let BODY=null,bodyP=null;
+function loadBody(){return bodyP||(bodyP=(async()=>{
+  if(!T.GLTFLoader)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="gltf-loader.js";s.onload=ok;s.onerror=no;document.head.appendChild(s);});
+  const m=await import(new URL("koop/crowd-body.js",document.baseURI).href);
+  BODY=await m.loadCrowdBody(T,new URL("avatar-assets/citizens/",document.baseURI).href);return BODY;})());}
+// 신분에 맞는 아키타입: 학생은 젊은이, 교수와 교직원은 직장인, 동네 어르신은 어르신, 식당과 시설은 작업복
+const ARCH_BODY={fresh:["kr-youth-m","kr-youth-f"],senior:["kr-youth-m","kr-youth-f"],grad:["kr-youth-m","kr-youth-f","kr-office-m"],club:["kr-youth-m","kr-youth-f"],
+  prof:["kr-office-m","kr-office-f","kr-senior-m"],admin:["kr-office-m","kr-office-f"],staff:["kr-worker"],tour:["kr-youth-f","kr-office-m","kr-senior-f"],
+  hiker:["kr-senior-m","kr-senior-f","kr-office-m","kr-worker"],resident:["kr-senior-m","kr-senior-f","kr-office-f"],exchange:["kr-youth-m","kr-youth-f"]};
+function bodyFor(arch,r){const ids=ARCH_BODY[arch]||ARCH_BODY.fresh,A=BODY&&BODY.arch||{};for(let t=0;t<ids.length;t++){const b=A[ids[(Math.floor(r*ids.length)+t)%ids.length]];if(b)return b;}return {k:2,h:1.75};}
+function fitBody(lk,arch,r){const b=bodyFor(arch,r);lk.k=b.k;lk.h*=1.78/b.h;return lk;}
 
 /* ───────── 그리기 묶음 ───────── */
 const R={near:null,far:null,mat:null,cap:0,ms:0};
-function mkIM(geo,cap){const g=geo.clone();const att={};for(const k of ["iC0","iC1","iC2","iC3","iC4","iAnim"]){const a=new T.InstancedBufferAttribute(new Float32Array(cap*3),3);a.setUsage(T.DynamicDrawUsage);g.setAttribute(k,a);att[k]=a;}
-  const im=new T.InstancedMesh(g,R.mat,cap);im.instanceMatrix.setUsage(T.DynamicDrawUsage);im.frustumCulled=false;im.count=0;im.name="crowd";im.userData.att=att;return im;}
-let NEARG=null,FARG=null;
-function alloc(cap){const G=window.__g;if(!R.mat)R.mat=makeMat();if(!NEARG){NEARG=nearGeo();FARG=farGeo();}
-  for(const k of ["near","far"])if(R[k]){G.scene.remove(R[k]);R[k].geometry.dispose();R[k].dispose&&R[k].dispose();}
-  R.near=mkIM(NEARG,cap);R.far=mkIM(FARG,cap);R.cap=cap;R.near.castShadow=shadowOK();R.near.receiveShadow=false;R.far.castShadow=false;
+function mkIM(geo,cap){const g=new T.BufferGeometry();g.index=geo.index;for(const k in geo.attributes)g.setAttribute(k,geo.attributes[k]);g.boundingSphere=geo.boundingSphere;const att={};for(const k of ["iC0","iC1","iC2","iC3","iC4","iAnim"]){const a=new T.InstancedBufferAttribute(new Float32Array(cap*3),3);a.setUsage(T.DynamicDrawUsage);g.setAttribute(k,a);att[k]=a;}
+  const im=new T.InstancedMesh(g,R.mat,cap);im.customDepthMaterial=BODY.depth;im.instanceMatrix.setUsage(T.DynamicDrawUsage);im.frustumCulled=false;im.count=0;im.name="crowd";im.userData.att=att;return im;}
+function alloc(cap){const G=window.__g;if(!BODY)return;if(!R.mat)R.mat=BODY.material;
+  for(const k of ["near","far"])if(R[k]){G.scene.remove(R[k]);for(const n of ["iC0","iC1","iC2","iC3","iC4","iAnim"])R[k].geometry.deleteAttribute(n);R[k].dispose&&R[k].dispose();}
+  R.near=mkIM(BODY.geometry,cap);R.far=mkIM(BODY.geometry,cap);R.cap=cap;R.near.castShadow=shadowOK();R.near.receiveShadow=false;R.far.castShadow=false;
   G.scene.add(R.near,R.far);}
 const shadowOK=()=>!MOBILE&&!(window.GFX&&GFX.tier==="low");
 addEventListener("gwanak:gfx",()=>{if(R.near)R.near.castShadow=shadowOK();});
@@ -136,7 +102,7 @@ function makeLook(arch){const LK=(window.ASSETS&&ASSETS.looks)||{};const k=ARCH_
   const old=arch==="prof"||(arch==="resident"&&rnd()<0.5);let fl=0;
   if(arch==="fresh"&&rnd()<0.65)fl|=1;if(arch==="hiker")fl|=1|2;if(arch==="senior"&&rnd()<0.35)fl|=2;if(arch==="tour"&&rnd()<0.5)fl|=2;if(arch==="exchange")fl|=1;
   if(arch==="grad"&&rnd()<0.3)fl|=1;if(rnd()<0.32&&arch!=="hiker")fl|=4;if((arch==="grad"||arch==="prof")&&rnd()<0.55)fl|=16;if(rnd()<0.55&&arch!=="prof")fl|=8;
-  return {c:[rgb(top),rgb(pick(lk.bot)),rgb(pick(SKIN)),rgb(old?pick(GRAY):pick(HAIR)),rgb(pick(ACC))],fl,h:0.94+rnd()*0.12,w:0.92+rnd()*0.16};}
+  return fitBody({c:[rgb(top),rgb(pick(lk.bot)),rgb(pick(SKIN)),rgb(old?pick(GRAY):pick(HAIR)),rgb(pick(ACC))],fl,h:0.97+rnd()*0.06,w:0.95+rnd()*0.1},arch,rnd());}
 // 분신(부재중 캐릭터)의 차림: 꾸미기 look이 있으면 그 색, 없으면 몸 색(body)과 id에서 나온 고정 색
 const ghostLookCache=new Map();
 function ghostLook(c){const key=c.id+"|"+JSON.stringify(c.look||null)+"|"+c.role;let g=ghostLookCache.get(key);if(g)return g;
@@ -145,7 +111,8 @@ function ghostLook(c){const key=c.id+"|"+JSON.stringify(c.look||null)+"|"+c.role
   const skin=hx(l.skin)?l.skin:SKIN[(h>>>3)%SKIN.length],hair=hx(l.hair)?l.hair:HAIR[(h>>>6)%HAIR.length],acc=hx(l.hatc)?l.hatc:hx(l.packc)?l.packc:ACC[(h>>>9)%ACC.length];
   let fl=0;if((l.back&&l.back!=="none")||c.role==="hiker"||(!l.kind&&c.role==="student"&&h%3))fl|=1;if((l.hat&&l.hat!=="none")||c.role==="hiker")fl|=2;if(/long|bob|pony/.test(l.hs||""))fl|=4;
   if(/glass/.test(l.face||""))fl|=16;if(!hx(l.shoe)||col.set(l.shoe).getHSL({h:0,s:0,l:0}).l>0.5)fl|=8;
-  g={c:[rgb(top),rgb(bot),rgb(skin),rgb(hair),rgb(acc)],fl,h:Math.max(0.85,Math.min(1.15,+l.h||1)),w:Math.max(0.85,Math.min(1.2,+l.w||1))};
+  const ar=c.role==="prof"?"prof":c.role==="hiker"?"hiker":c.role==="staff"?"staff":"fresh",sx=/^f/.test(String(c.sex||l.sex||""))?1:/^m/.test(String(c.sex||l.sex||""))?0:(h>>>12)%2;
+  g=fitBody({c:[rgb(top),rgb(bot),rgb(skin),rgb(hair),rgb(acc)],fl,h:Math.max(0.9,Math.min(1.1,+l.h||1)),w:Math.max(0.9,Math.min(1.12,+l.w||1))},ar,ar==="fresh"?sx*0.5+0.25:((h>>>15)%97)/97);
   if(ghostLookCache.size>600)ghostLookCache.clear();ghostLookCache.set(key,g);return g;}
 
 /* ───────── 가고 싶은 곳(핫스팟) ───────── */
@@ -239,9 +206,9 @@ function resize(){const n=poolSize();while(W.length<n)W.push(makeWalker(W.length
 function writeInst(im,idx,x,y,z,yaw,lk,ph,amp){const a=im.instanceMatrix.array,o=idx*16,s=1.12*lk.h,sw=s*lk.w,c=Math.cos(yaw),sn=Math.sin(yaw);
   a[o]=c*sw;a[o+1]=0;a[o+2]=-sn*sw;a[o+3]=0;a[o+4]=0;a[o+5]=s;a[o+6]=0;a[o+7]=0;a[o+8]=sn*sw;a[o+9]=0;a[o+10]=c*sw;a[o+11]=0;a[o+12]=x;a[o+13]=y;a[o+14]=z;a[o+15]=1;
   const at=im.userData.att,j=idx*3;for(let k=0;k<5;k++){const cc=lk.c[k],arr=at["iC"+k].array;arr[j]=cc[0];arr[j+1]=cc[1];arr[j+2]=cc[2];}
-  const an=at.iAnim.array;an[j]=ph;an[j+1]=amp;an[j+2]=lk.fl;}
+  const an=at.iAnim.array;an[j]=ph;an[j+1]=amp;an[j+2]=(lk.fl&31)+32*(lk.k||0);}
 const yAt=(x,z)=>G.hAt(x,z)+(window.Roads&&Roads.lift?Roads.lift(x,z):0);
-function tick(now){requestAnimationFrame(tick);if(!G||!R.near)return;
+function tick(now){requestAnimationFrame(tick);if(!G||!R.near)return;BODY.uniforms.uT.value=now/1000;
   const rdt=Math.min(0.1,(now-last)/1000);last=now;frame++;if(document.hidden)return;const t0=performance.now();
   // 프레임 예산: 3초마다 FPS를 보고 그리는 수를 줄이거나 되돌린다
   fpsAcc+=rdt;fpsN++;if(fpsAcc>=3){lastFps=fpsN/fpsAcc;const lo=MOBILE?28:45,hi=MOBILE?40:57;if(lastFps<lo&&budget>0.35)budget*=0.8;else if(lastFps>hi&&budget<1)budget=Math.min(1,budget*1.12);fpsAcc=0;fpsN=0;}
@@ -291,8 +258,10 @@ API.stats=function(){const npcs=G&&G.npcs?G.npcs.length:0;return {pool:W.length,
 /* ───────── 시작: 게임과 에셋(등산로 표지 자리)이 준비된 뒤 ───────── */
 (function wait(n){const g=window.__g;
   if(!g||!g.npcs||!g.NODES||!g.camera||!((window.ASSETS&&ASSETS.ready)||n>100)){if(n<600)setTimeout(()=>wait(n+1),200);return;}
+  loadBody().then(()=>start(g),e=>console.warn("[Crowd] body",e));})(0);
+function start(g){
   G=g;try{HS=buildHotspots(G);API.hotspots=HS;if(!HS.length)return;
     resize();target=Math.round(W.length*targetFrac(G));
     for(const w of W){if(activeN.n>=target)break;if(spawn(w,true))activeN.n++;}
-    API.ready=true;requestAnimationFrame(tick);console.log("[Crowd] ready",API.stats());}catch(e){console.warn("[Crowd]",e);}})(0);
+    API.ready=true;requestAnimationFrame(tick);console.log("[Crowd] ready",API.stats());}catch(e){console.warn("[Crowd]",e);}}
 })();
