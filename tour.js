@@ -172,13 +172,14 @@ const SEGS=[
 ];
 
 /* 사진 미션 (사진 찍기 게임처럼): 셔터를 누를 때 조건을 본다 */
+const L=(ko,en)=>window.I18N?.L?.(ko,en)??ko;
 const SNAPS=[
- {id:"gate",name:"정문을 화면에 담기",hint:"정문에서 120m 안, 정문이 화면 가운데쯤",lm:"gate",dist:120},
- {id:"libnight",name:"중앙도서관 야경",hint:"19시 이후 중앙도서관을 화면에",lm:"lib",dist:200,when:h=>h>=19||h<5},
- {id:"jaha",name:"자하연 물가",hint:"자하연에서 80m 안",lm:"jaha",dist:80},
+ {id:"gate",name:"정문을 화면에 담기",hint:L("120m 안에서 정문을 화면 중앙에","Center the Main Gate within 120 m"),lm:"gate",dist:120},
+ {id:"libnight",name:"중앙도서관 야경",hint:L("19~05시, 200m 안에서 도서관을 화면 중앙에","7 pm to 5 am, center the library within 200 m"),lm:"lib",dist:200,when:h=>h>=19||h<5},
+ {id:"jaha",name:"자하연 물가",hint:L("80m 안에서 연못을 화면 중앙에","Center the pond within 80 m"),lm:"jaha",dist:80},
  {id:"budlesun",name:"버들골 노을",hint:"17~19시 30분, 버들골에서",inArea:"버들골",when:h=>h>=17&&h<19.5},
- {id:"moa",name:"떠 있는 미술관",hint:"미술관 MoA를 화면에",lm:"moa",dist:150},
- {id:"kyu",name:"규장각 앞에서",hint:"규장각에서 80m 안",lm:"kyu",dist:80},
+ {id:"moa",name:"떠 있는 미술관",hint:L("150m 안에서 미술관을 화면 중앙에","Center the museum within 150 m"),lm:"moa",dist:150},
+ {id:"kyu",name:"규장각 앞에서",hint:L("80m 안에서 규장각을 화면 중앙에","Center Kyujanggak within 80 m"),lm:"kyu",dist:80},
  {id:"view",name:"산자락에서 내려다본 캠퍼스",hint:"해발 200m 넘는 곳에서",alt:200},
  {id:"cat",name:"캠퍼스 고양이",hint:"고양이를 25m 안에서 화면에",cat:true},
  {id:"bus",name:"셔틀과 한 컷",hint:"셔틀 버스를 60m 안에서 화면에",bus:true},
@@ -186,15 +187,15 @@ const SNAPS=[
  {id:"dawn",name:"아무도 없는 새벽",hint:"5~7시 아무 곳에서나",when:h=>h>=5&&h<7},
  {id:"snow",name:"눈 내린 관악",hint:"설정에서 계절을 겨울로",season:"winter"},
  {id:"sakura",name:"중간고사 벚꽃",hint:"봄에 자하연, 버들골, 중앙도서관 근처에서 (벚꽃은 늘 중간고사 때 핀다)",season:"spring",nearAny:["jaha","budle","lib","nocheon","dorm"]},
- {id:"chongjang",name:"총장잔디 한가운데",hint:"총장잔디에서 60m 안, 잔디를 화면에",lm:"chongjang",dist:60},
- {id:"kjgarden",name:"옥상정원 열린 시간",hint:"평일 8~19시, 관정관을 화면에",lm:"kjgarden",dist:120,when:h=>h>=8&&h<19,weekday:true},
+ {id:"chongjang",name:"총장잔디 한가운데",hint:L("60m 안에서 잔디를 화면 중앙에","Center the lawn within 60 m"),lm:"chongjang",dist:60},
+ {id:"kjgarden",name:"옥상정원 열린 시간",hint:L("평일 8~19시, 120m 안에서 관정관을 화면 중앙에","Weekdays 8 am to 7 pm, center Kwanjeong within 120 m"),lm:"kjgarden",dist:120,when:h=>h>=8&&h<19,weekday:true},
  {id:"rain",name:"비 오는 관악",hint:"비 오는 날 아무 곳에서나",rain:true},
- {id:"gatenight",name:"정문 야경",hint:"21시 이후 정문을 화면에",lm:"gate",dist:150,when:h=>h>=21||h<5},
+ {id:"gatenight",name:"정문 야경",hint:L("21~05시, 150m 안에서 정문을 화면 중앙에","9 pm to 5 am, center the Main Gate within 150 m"),lm:"gate",dist:150,when:h=>h>=21||h<5},
  {id:"hillnight",name:"윗공대에서 본 밤",hint:"밤(20~4시) 해발 180m 넘는 곳에서",alt:180,when:h=>h>=20||h<4},
  {id:"foliage",name:"단풍 든 관악",hint:"가을, 버들골, 식물원, 노천강당, 자하연 근처에서",realSeason:"autumn",nearAny:["budle","garden","nocheon","jaha"]},
- {id:"valley",name:"여름 계곡",hint:"여름, 관악산 계곡 입구에서 80m 안",lm:"valley",dist:80,realSeason:"summer"},
+ {id:"valley",name:"여름 계곡",hint:L("여름, 80m 안에서 계곡 입구를 화면 중앙에","In summer, center the valley entrance within 80 m"),lm:"valley",dist:80,realSeason:"summer"},
  {id:"lastbus",name:"막차 셔틀",hint:"21~23시 20분, 셔틀을 60m 안에서",bus:true,when:h=>h>=21&&h<23.34},
- {id:"walkroad",name:"가로등 켜진 걷고 싶은 길",hint:"18~21시, 걷고 싶은 길에서 60m 안",lm:"walkroad",dist:60,when:h=>h>=18&&h<21},
+ {id:"walkroad",name:"가로등 켜진 걷고 싶은 길",hint:L("18~21시, 60m 안에서 길을 화면 중앙에","6 to 9 pm, center the walkway within 60 m"),lm:"walkroad",dist:60,when:h=>h>=18&&h<21},
  {id:"nightcat",name:"밤 산책 나온 고양이",hint:"밤(20~5시) 고양이를 25m 안에서",cat:true,when:h=>h>=20||h<5}
 ];
 
