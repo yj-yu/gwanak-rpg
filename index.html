@@ -1427,10 +1427,52 @@ function checkQuests(type,target){for(const q of P.quests)if(!q.done&&q.type===t
 /* 건물 카드와 사진 */
 function photoFor(b){const n=(b.name||"")+" "+(b.label||"");return PHOTOS.find(p=>p.match&&new RegExp(p.match).test(n));}
 // 탭 이동: 실제 보행로를 따라 길을 찾아 걷는다
+// Do not move the discovery or photo target. For a large building its
+// centroid can be behind a wall, or its road node well outside the stamp.
+function walkEntry(b,origin,radius=Infinity){
+  const desired=(b&&NODES[b.door])?.slice(0,2)||origin;
+  const at=buildingAt;
+  if(b?.walkEntry)return b.walkEntry.slice();
+  if(b?.dong==="62-1")return desired; // Gate 5, including the approach to 9.
+  b=b||at(...origin);
+  if(!b?.p?.length)return desired;
+  if(!b.dong&&!at(...origin))return origin;
+  const dist=(a,c)=>Math.hypot(a[0]-c[0],a[1]-c[1]);
+  let best=Infinity,stop=null;
+  for(let i=0;i<b.p.length;i++){
+    const a=b.p[i],c=b.p[(i+1)%b.p.length];
+    const u=c[0]-a[0],v=c[1]-a[1],len=Math.hypot(u,v);
+    if(len<.1)continue;
+    // Check both sides to handle either winding and concave corners.
+    for(const ref of [desired,origin]){
+      const t=Math.max(.04,Math.min(.96,((ref[0]-a[0])*u+(ref[1]-a[1])*v)/(len*len)));
+      const x=a[0]+t*u,z=a[1]+t*v;
+      const gap=Math.min(1.65,Math.max(.39,radius-dist([x,z],origin)-1.27));
+      for(const h of [gap,-gap]){
+        const r=[x-h*v/len,z+h*u/len],miss=dist(r,origin);
+        if(miss>radius-1.21||at(...r)||at(x-h*v/len/8,z+h*u/len/8))continue;
+        const score=dist(r,desired)+miss*.05;
+        if(score<best){best=score;stop=r;}
+      }
+    }
+  }
+  return stop||desired;
+}
+function walkPath(x,z){
+  if(window.Move?.planWalk){
+    const route=window.Move.planWalk([P.x,P.z],[x,z],{NODES,ADJ,astar,buildingAt,hAt});
+    if(route)return route;
+  }
+  if(Math.hypot(x-P.x,z-P.z)<30)return [[x,z]];
+  const r=astar(nearestNode(P.x,P.z),nearestNode(x,z));
+  const path=r?r.map(i=>[NODES[i][0],NODES[i][1]]):[];
+  path.push([x,z]);
+  return path;
+}
 function walkTo(x,z,b){b=entranceBuilding(b);if(window.FieldLink?.view)window.FieldLink.stopView();
   if(window.Vehicles?.riding()){window.QuestNav?.trackPoint(x,z,b?.label,{inside:b});return;}
-  P.mtB=b;const direct=Math.hypot(x-P.x,z-P.z)<30;
-  if(direct){P.route=[[x,z]];}else{const r=astar(nearestNode(P.x,P.z),nearestNode(x,z));P.route=r?r.map(i=>[NODES[i][0],NODES[i][1]]):[];P.route.push([x,z]);}
+  if(b?.walkEntry&&x===NODES[b.door]?.[0]&&z===NODES[b.door]?.[1])[x,z]=b.walkEntry;
+  P.mtB=b;P.route=walkPath(x,z);
   P.mt=P.route.shift();}
 function enterBuilding(b){b=entranceBuilding(b);
   P.outPos=[P.x,P.z];P.inside=b;P.mt=null;P.mtB=null;P.obj.visible=false;
@@ -1990,7 +2032,7 @@ function welcome(){const g=PHOTOS.find(p=>p.match==="__GATE__");
   `<p>OpenStreetMap의 실제 건물 ${B.length}동과 길, 실제 고도로 만든 관악캠퍼스예요. ${COURSES.length?`서울대 캠퍼스맵의 동 번호와 층 정보, ${esc(CRS.sem)} 실제 강좌 ${COURSES.length.toLocaleString()}개가 들어 있어요. 학생들은 각자 실제 시간표대로 강의실을 오갑니다. `:""}${P.classes[0]?`첫 수업은 ${fmt(P.classes[0].h*60)} <b>${esc(P.classes[0].name)}</b>, ${esc(P.classes[0].room||P.classes[0].b.label)}입니다.`:""} 노란 화살표를 따라가거나, 정문 정류장에서 셔틀을 타 보세요.</p><p class="note">이동 WASD(달리기 Shift), 말 걸기, 입장, 셔틀 E, 드래그로 시점 회전. 휴대폰은 화면을 눌러 이동.</p>`);
  act("출발하기",()=>{$("card").hidden=true;},true);if(COURSES.length){act("단과대 고르고 시간표 짜기",()=>pickMajor(true));act("내 시간표 보기",showTT);}}
 requestAnimationFrame(frame);
-window.__g={clearWalkKeys,campusTrees:TREES,ADJ,astar,resetNpcRouting,renderer,skyDome,RAIN,MATS,HK,say,nearestNode,makeQuest,OUT_GATE,OUT_E,npcLeave,welcome,cardOpen,act,toast,post,badge,renderBuildingCard,skipMinutes,closeCard,newDayClasses,mkSched,sleep,walkTo,makeLabel,updatePhotoLabel,person,scene,D,BASE,LECTS,LABS,LIBS,DORMS,CLUBS,LIB,SU,ADMIN,ARCH,LINES,buildTT,isUG,isGrad,roomName,dateOf,hourOf,dayIdx,poiBy,GATE,BUDLE,JAHA,checkQuests,attendCheck,get speed(){return speed},get clockRate(){return travelClockRate()},markSide:()=>{sideDirty=true},COURSES,LECT_AT,BYDONG,setMajor,showTT,pickMajor,nowLectures,wday,pick:(x,y)=>{mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(mv,camera);const objs=[ground];for(const b of B)if(!b.collapsed)objs.push(b.ch?b.ch.im:b.mesh);const h=ray.intersectObjects(objs,false)[0];if(!h||h.object===ground)return null;return B.find(b=>b.mesh===h.object||(b.ch&&b.ch.im===h.object))||null;},joy,enableTouch,get camDist(){return camDist},set camDist(v){if(+v<=0)setFpv(true);else{if(fpv)setFpv(false);camDist=clamp(+v||65,8,220);}},get camYaw(){return camYaw},set camYaw(v){if(isFinite(v))camYaw=+v;},get camPitch(){return camPitch},set camPitch(v){if(isFinite(v))camPitch=clamp(+v,fpv?-1.15:0.15,fpv?1.15:1.35);},get fpv(){return fpv},set fpv(v){setFpv(!!v);},setFpv,camera,freeSpot,buildingAt,P,npcs,B,NAMED,STOPS,buses,get t(){return tmin},set t(v){setCampusTime(v);},simStep,enterBuilding,exitBuilding,openTalk,busPts,NODES,interact,nearStop,boardableBus,busEta,SH,nearbyBuilding,SM,setSmash,hitAt,smashRay,restoreAll,smashResult,selectWeapon,FOODS,activeRumor,CATS,setSpeed,get facing(){return facing},hAt,campusHeight,standingHeight,walkable,faceTrail(dx,dz,distance=19){
+window.__g={clearWalkKeys,campusTrees:TREES,ADJ,astar,resetNpcRouting,renderer,skyDome,RAIN,MATS,HK,say,nearestNode,makeQuest,OUT_GATE,OUT_E,npcLeave,welcome,cardOpen,act,toast,post,badge,renderBuildingCard,skipMinutes,closeCard,newDayClasses,mkSched,sleep,walkTo,walkPath,walkEntry,makeLabel,updatePhotoLabel,person,scene,D,BASE,LECTS,LABS,LIBS,DORMS,CLUBS,LIB,SU,ADMIN,ARCH,LINES,buildTT,isUG,isGrad,roomName,dateOf,hourOf,dayIdx,poiBy,GATE,BUDLE,JAHA,checkQuests,attendCheck,get speed(){return speed},get clockRate(){return travelClockRate()},markSide:()=>{sideDirty=true},COURSES,LECT_AT,BYDONG,setMajor,showTT,pickMajor,nowLectures,wday,pick:(x,y)=>{mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(mv,camera);const objs=[ground];for(const b of B)if(!b.collapsed)objs.push(b.ch?b.ch.im:b.mesh);const h=ray.intersectObjects(objs,false)[0];if(!h||h.object===ground)return null;return B.find(b=>b.mesh===h.object||(b.ch&&b.ch.im===h.object))||null;},joy,enableTouch,get camDist(){return camDist},set camDist(v){if(+v<=0)setFpv(true);else{if(fpv)setFpv(false);camDist=clamp(+v||65,8,220);}},get camYaw(){return camYaw},set camYaw(v){if(isFinite(v))camYaw=+v;},get camPitch(){return camPitch},set camPitch(v){if(isFinite(v))camPitch=clamp(+v,fpv?-1.15:0.15,fpv?1.15:1.35);},get fpv(){return fpv},set fpv(v){setFpv(!!v);},setFpv,camera,freeSpot,buildingAt,P,npcs,B,NAMED,STOPS,buses,get t(){return tmin},set t(v){setCampusTime(v);},simStep,enterBuilding,exitBuilding,openTalk,busPts,NODES,interact,nearStop,boardableBus,busEta,SH,nearbyBuilding,SM,setSmash,hitAt,smashRay,restoreAll,smashResult,selectWeapon,FOODS,activeRumor,CATS,setSpeed,get facing(){return facing},hAt,campusHeight,standingHeight,walkable,faceTrail(dx,dz,distance=19){
   camYaw=Math.atan2(-dx,-dz);camPitch=fpv?0.05:.43;if(!fpv)camDist=distance;P.yaw=Math.atan2(dx,dz);
 },keys};
 if(D.hiking&&mountainGround){

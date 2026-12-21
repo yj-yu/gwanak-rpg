@@ -411,7 +411,100 @@ function walkTo(x,z,opt){opt=opt||{};if(!G)return false;const P=G.P;if(P.riding)
   const b=opt.b!==undefined?opt.b:G.buildingAt(x,z,6);let tx=x,tz=z;if(b&&b.door!=null&&G.NODES[b.door]&&opt.door!==false){tx=G.NODES[b.door][0];tz=G.NODES[b.door][1];}
   if(window.Vehicles?.riding()){window.QuestNav?.trackPoint(tx,tz,opt.label||b?.label,{inside:b});return true;}
   if(st.auto)setAuto(false,true);G.walkTo(tx,tz,b||null);st.runTo=!!opt.run;if(opt.label)toast((opt.run?"🏃 ":"🚶 ")+opt.label+(opt.run?"까지 달려가요":"(으)로 걸어가요"));return true;}
-Object.assign(MV,{buildVehicle,scooter:(v,f)=>setRide(v===undefined?undefined:!!v,f),scooterState:()=>G?scooterState():null,SHARE,walkTo,set,ride:setRide,autorun:setAuto,runLock:setLock,fpv:toggleFpv,onFpv,tp,back,get hist(){return st.hist;},setFree,onSteps,openSettings,VEH,
+// Only for a player's selected walk. No work on ordinary frames. Use a
+// private start and end rather than welding the tap into the shared graph.
+function planWalk(from,to,{NODES,ADJ,buildingAt:at,astar,hAt}){
+  const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
+  const clear=(a,b,wide=false)=>{
+    const dx=b[0]-a[0],dz=b[1]-a[1],n=Math.ceil(Math.hypot(dx,dz)/.6);
+    for(let j=1;j<=n;j++)if(at(a[0]+dx*j/n,a[1]+dz*j/n))return false;
+    // A long crossing can clip a narrow vertex between samples. Check
+    // the two shoulders as well on the approach to or from the road.
+    if(wide&&n>20){
+      const x=.42*dz/(n*.6),z=-.42*dx/(n*.6);
+      for(let j=3;j<n-2;j++){
+        const u=a[0]+dx*j/n,v=a[1]+dz*j/n;
+        if(at(u+x,v+z)||at(u-x,v-z))return false;
+      }
+    }
+    return true;
+  };
+  const straight=distance(from,to);
+  if(straight<30&&clear(from,to))return [to];
+  if(at(to[0],to[1]))return null;
+  const nodes=NODES.slice(),s=nodes.length,t=s+1;
+  nodes.push(from,to);
+  const blocked=new Map(),checked=new Set();
+  function reject(i,j){
+    if(!blocked.has(i))blocked.set(i,new Set());
+    blocked.get(i).add(j);
+  }
+  // Prefer sidewalks and existing slope costs. A single nearest node can
+  // belong to a long dead end or sit just beyond a wall.
+  function connectors(q,radius,reverse){
+    const nearby=[],h=hAt(q[0],q[1]);
+    for(let i=0;i<s;i++){
+      const p=nodes[i],r=(p[0]-q[0])**2+(p[1]-q[1])**2;
+      if(r>radius*radius||!ADJ[i]?.length)continue;
+      const m=Math.sqrt(r),rise=Math.max(0,reverse?h-p[2]:p[2]-h);
+      const cost=m*1.2+Math.max(0,m-20)*1.05+5*rise;
+      nearby.push([i,cost]);
+    }
+    nearby.sort((a,b)=>a[1]-b[1]);
+    const edges=[];
+    for(const e of nearby){
+      if(!clear(q,nodes[e[0]]))continue;
+      edges.push(e);
+      if(edges.length===35)break;
+    }
+    return edges;
+  }
+  function search(radius){
+    const out=connectors(from,radius,false),into=new Map();
+    for(const [i,cost] of connectors(to,radius,true))into.set(i,ADJ[i].concat([[t,cost]]));
+    if(!out.length||!into.size)return null;
+    function edges(i){
+      const links=i===s?out:(into.get(i)||ADJ[i]),bad=blocked.get(i);
+      return bad?links.filter(e=>!bad.has(e[0])):links;
+    }
+    for(let iter=0;iter<5;iter++){
+      const path=astar(s,t,false,nodes,ADJ,edges);
+      if(!path)return null;
+      let pass=true,len=0,foot=from;
+      for(let k=1;k<path.length;k++){
+        const i=path[k-1],j=path[k],a=nodes[i],b=nodes[j];
+        const meters=distance(a,b),leg=distance(foot,b),code=i*nodes.length+j;
+        len+=meters;
+        // Player motion switches targets within 1.2 m. Also check the
+        // chord taken by a player turning a little before the corner.
+        if((i!==s&&j!==t&&!checked.has(code)&&!clear(a,b))||!clear(foot,b,i===s||j===t)){
+          reject(i,j);reject(j,i);pass=false;
+        }else checked.add(code);
+        if(leg>1.19)foot=[b[0]+(foot[0]-b[0])*1.19/leg,b[1]+(foot[1]-b[1])*1.19/leg];
+      }
+      if(pass){
+        const route=[];
+        // Duplicate junctions would cost a stationary frame at every seam.
+        for(let k=1;k<path.length;k++){
+          const p=nodes[path[k]];
+          if(distance(nodes[path[k-1]],p)>.001)route.push(p.slice(0,2));
+        }
+        if(route.length)route[route.length-1]=to.slice(0,2);
+        else route.push(to.slice(0,2));
+        return {route,len};
+      }
+    }
+    return null;
+  }
+  let result=search(32);
+  if(!result||result.len>straight*1.65+72){
+    // Interior courtyards and playing fields can be far from a road.
+    const alt=search(106);
+    if(alt&&(!result||alt.len<result.len))result=alt;
+  }
+  return result?.route||null;
+}
+Object.assign(MV,{planWalk,buildVehicle,scooter:(v,f)=>setRide(v===undefined?undefined:!!v,f),scooterState:()=>G?scooterState():null,SHARE,walkTo,set,ride:setRide,autorun:setAuto,runLock:setLock,fpv:toggleFpv,onFpv,tp,back,get hist(){return st.hist;},setFree,onSteps,openSettings,VEH,
   interceptNextWalk(fn){st.intercept=fn;setTimeout(()=>{if(st.intercept===fn)st.intercept=null;},500);},
   get lastPick(){return st.lastPick;},state:()=>({fpv:!!(G&&G.fpv),ride:st.ride,rideOk:st.rideOk,auto:st.auto,lock:st.lock,runTo:st.runTo,free:{...free},mult:MV.mult,alt:st.curAlt,steps:G?onSteps(G.P.x,G.P.z):false})});
 window.Move=MV;

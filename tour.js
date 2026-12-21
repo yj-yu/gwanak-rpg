@@ -217,6 +217,29 @@ function resolve(L){const a=L.at;let b=null,c=null,r=L.r||0,poly=null;
 const lmById=id=>LM.find(l=>l.id===id);
 const near=(id,pad=0)=>{const q=POS[id];if(!q)return false;const p=P();if(q.b&&p.inside===q.b)return true;if(q.poly&&pipT(p.x,p.z,q.poly))return true;return Math.hypot(p.x-q.c[0],p.z-q.c[1])<q.r+pad;};
 const distTo=id=>{const q=POS[id];if(!q)return 1e9;const p=P();return Math.hypot(p.x-q.c[0],p.z-q.c[1]);};
+// Keep beacons, photo missions and discovery radii centred on the landmark.
+// Only the walking action and its preview target the same door as a map tap.
+function walkingPoint(q){
+  const b=q.b?.wingOf?(G.BYDONG.get(q.b.wingOf)||q.b):q.b;
+  return G.walkEntry?.(b,q.c,q.r)||G.NODES[b?.door]||q.c;
+}
+function walkingText(id,short=false){
+  const q=POS[id];if(!q)return "";
+  const [x,z]=walkingPoint(q);
+  const p=P();let px=p.x,pz=p.z,metres=0;
+  for(const [u,v] of G.walkPath(x,z)){
+    metres+=Math.hypot(px-u,pz-v);px=u;pz=v;
+  }
+  const suffix=Math.round(metres)+"m";
+  if(short)return suffix;
+  return (q.b?L("입구까지 걷기","Walk to entrance"):L("여기로 걷기","Walk here"))+", "+suffix;
+}
+function straightText(id){
+  return L("직선","Direct")+" "+Math.round(distTo(id))+"m";
+}
+function walkHere(q){
+  const [x,z]=walkingPoint(q);G.walkTo(x,z,q.b||null);
+}
 let PHOTOS=[];fetch("photos/photos.json").then(r=>r.json()).then(j=>{PHOTOS=j||[];}).catch(()=>{});
 const photoFor=L=>L.photo?PHOTOS.find(p=>p.match===L.photo):null;
 
@@ -607,7 +630,7 @@ function geoReveal(){if(!GEO.guess)return;const R=GEO.rounds[GEO.i];const d=Math
   $("tg-msg").innerHTML=`${geoEmo(pts)} <b>${E(R.name)}</b> <small>${E(R.sub)}</small>, ${d<1000?Math.round(d)+"m":(d/1000).toFixed(1)+"km"} 차이, <b>+${pts.toLocaleString()}점</b>${R.d?`<br><span class="note">${E(R.d)}</span>`:""}`;
   const go=$("tg-go");go.disabled=false;go.textContent=GEO.i<GEO.rounds.length-1?"다음 문제":"결과 보기";go.onclick=()=>{GEO.i++;if(GEO.i<GEO.rounds.length)geoRound();else geoEnd();};
   // 실제 그곳으로 걸어 갈 수 있게
-  if(!$("tg-walk")){const w=document.createElement("button");w.type="button";w.id="tg-walk";w.textContent="그곳으로 걸어가기";w.onclick=()=>{const v=R.vp;geoClose();G.walkTo(R.c[0],R.c[1],R.b||null);G.toast(`${R.name}(으)로 걸어가요`);};go.before(w);}}
+  if(!$("tg-walk")){const w=document.createElement("button");w.type="button";w.id="tg-walk";w.textContent="그곳으로 걸어가기";w.onclick=()=>{geoClose();walkHere(R);G.toast(`${R.name}(으)로 걸어가요`);};go.before(w);}}
 function geoEnd(){const el=$("tour-geo");const tot=GEO.score,max=GEO.rounds.length*5000;const d=today();
   S.geo.plays=(S.geo.plays||0)+1;dprog("geo",1);if(tot>=15000)dprog("geo15",1);tp(Math.round(tot/500),"게서");
   let first=false;if(GEO.daily){if(!S.geo.best[d]||tot>S.geo.best[d].s){first=!S.geo.best[d];S.geo.best[d]={s:tot,e:GEO.res.map(geoEmo).join("")};}}
@@ -817,11 +840,11 @@ function render(){const el=$("tour-pp");if(!el)return;const n=Object.keys(S.stam
    <div class="pp-tabs" role="tablist">${TABS.map(([k,l])=>`<button type="button" role="tab" data-tab="${k}" class="${tab===k?"on":""}" aria-selected="${tab===k}">${l}</button>`).join("")}</div><div class="pp-body">${body}</div></div>`;
   el.querySelector(".pp-x").onclick=close;el.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;detail=null;render();});
   el.querySelectorAll("[data-lm]").forEach(b=>b.onclick=()=>{tab="stamps";detail=b.dataset.lm;render();});
-  el.querySelectorAll("[data-walk]").forEach(b=>b.onclick=()=>{const q=POS[b.dataset.walk];if(!q)return;close();G.walkTo(q.c[0],q.c[1],q.b||null);G.toast(`${lmById(b.dataset.walk).name}(으)로 걸어가요. 방향키를 누르면 멈춰요`);});
+  el.querySelectorAll("[data-walk]").forEach(b=>b.onclick=()=>{const q=POS[b.dataset.walk];if(!q)return;close();walkHere(q);G.toast(`${lmById(b.dataset.walk).name}(으)로 걸어가요. 방향키를 누르면 멈춰요`);});
   el.querySelectorAll("[data-route]").forEach(b=>b.onclick=()=>{startRoute(b.dataset.route);render();});
   el.querySelectorAll("[data-quiz]").forEach(b=>b.onclick=()=>answer(b.dataset.quiz,b.dataset.v==="1"));
   el.querySelectorAll("[data-season]").forEach(b=>b.onclick=()=>{setSeason(b.dataset.season);render();});
-  el.querySelectorAll("[data-segwalk]").forEach(b=>b.onclick=()=>{const s=SEGS.find(x=>x.id===b.dataset.segwalk);const q=POS[s.from];close();G.walkTo(q.c[0],q.c[1],q.b||null);G.toast(`출발선(${lmById(s.from).name})으로 가요. 원 밖으로 나가는 순간 시작!`);});
+  el.querySelectorAll("[data-segwalk]").forEach(b=>b.onclick=()=>{const s=SEGS.find(x=>x.id===b.dataset.segwalk);const q=POS[s.from];close();walkHere(q);G.toast(`출발선(${lmById(s.from).name})으로 가요. 원 밖으로 나가는 순간 시작!`);});
   const on=(id,fn)=>{const b=$(id);if(b)b.onclick=fn;};
   on("pp-geo-d",()=>geo(true));on("pp-geo-p",()=>geo(false));on("pp-photo",()=>photo(true));on("pp-back",()=>{detail=null;render();});
   on("pp-tr",treasureOn);on("pp-stoproute",()=>{startRoute(null);render();});
@@ -830,22 +853,22 @@ function tabToday(){const st=dstate();const L=lmById(DAILY.lm);const q=POS[DAILY
   const ms=DAILY.list.map(m=>{const v=Math.min(st.p[m.k]||0,m.n);return `<li class="${v>=m.n?"ok":""}"><span>${v>=m.n?"✅":"⬜"} ${E(m.t)}</span><small>${v}/${m.n}</small></li>`;}).join("");
   const nx=nextStop();
   return `<section><h3>오늘의 관악 <small>${E(today())}, 매일 바뀜</small></h3><ul class="pp-ms">${ms}</ul><p class="note">${st.done?`오늘 완료! 연속 ${streakNow()}일째 여행 중이에요.`:"셋 다 하면 연속 기록이 하루 늘어요. 하루 건너뛰면 다시 1일부터."}</p></section>
-  ${L?`<section class="pp-today"><h3>오늘의 명소</h3><button type="button" class="pp-card big" data-lm="${L.id}" style="--c:${CATC[L.cat]}">${thumb(L)}<span><small>${E(L.cat)}, ${RARE[L.rare]}</small><b>${E(L.name)}</b><span>${E(L.d)}</span></span></button><div class="acts"><button type="button" data-walk="${L.id}" class="pri">여기로 걷기, ${Math.round(distTo(L.id))}m</button></div></section>`:""}
+  ${L?`<section class="pp-today"><h3>오늘의 명소</h3><button type="button" class="pp-card big" data-lm="${L.id}" style="--c:${CATC[L.cat]}">${thumb(L)}<span><small>${E(L.cat)}, ${RARE[L.rare]}</small><b>${E(L.name)}</b><span>${E(L.d)}</span></span></button><div class="acts"><button type="button" data-walk="${L.id}" class="pri">${E(walkingText(L.id))}</button></div></section>`:""}
   ${TR?`<section><h3>오늘의 보물</h3><p>${TR.found?`찾았어요! <b>${E(TR.loot)}</b>`:`캠퍼스 길가 어딘가에 <b>${E(TR.loot)}</b>이(가) 떨어져 있어요. 힌트: ${E(TR.b.dong.split("-")[0].length>=3?TR.b.dong[0]+"00번대":"두 자리 번호")} 동 근처. 탐지기를 켜고 걸으면 뜨거워요, 차가워요로 알려 줘요.`}</p>${TR.found?"":`<div class="acts"><button type="button" id="pp-tr" class="pri">${TRD.on?"탐지 중":"탐지기 켜기"}</button></div>`}</section>`:""}
   <section><h3>오늘의 게서</h3><p>${gb?`오늘 기록 ${gb.s.toLocaleString()}점 ${gb.e}`:"매일 같은 다섯 문제. 캠퍼스 풍경을 보고 지도에서 위치를 맞혀요."}</p><div class="acts"><button type="button" id="pp-geo-d" class="pri">${gb?"다시 도전":"오늘의 문제 풀기"}</button><button type="button" id="pp-photo">📷 사진 모드 (P)</button></div></section>
-  ${(()=>{const L2=ltdNow().map(e=>({e,d:distTo(e.lm)})).sort((a,b)=>a.d-b.d).slice(0,4);return L2.length?`<section><h3>지금만 열린 한정 명소 <small>계절, 시간 한정, ${Object.keys(S.ltdLog||{}).length}/${LTD.length}</small></h3><ul class="pp-ms">${L2.map(x=>`<li><span>${x.e.ico} ${E(x.e.t)}</span><small><button type="button" data-walk="${x.e.lm}">${E(lmById(x.e.lm).name)}, ${Math.round(x.d)}m</button></small></li>`).join("")}</ul></section>`:"";})()}
+  ${(()=>{const L2=ltdNow().map(e=>({e,d:distTo(e.lm)})).sort((a,b)=>a.d-b.d).slice(0,4);return L2.length?`<section><h3>지금만 열린 한정 명소 <small>계절, 시간 한정, ${Object.keys(S.ltdLog||{}).length}/${LTD.length}</small></h3><ul class="pp-ms">${L2.map(x=>`<li><span>${x.e.ico} ${E(x.e.t)}</span><small><button type="button" data-walk="${x.e.lm}">${E(lmById(x.e.lm).name)}, ${walkingText(x.e.lm,true)}</button></small></li>`).join("")}</ul></section>`:"";})()}
   ${nx?`<section><h3>진행 중인 코스</h3><p>${E(activeRoute.name)}, 다음 <b>${E(nx.name)}</b> (${Math.round(distTo(nx.id))}m). 노란 화살표와 빛기둥을 따라가세요.</p></section>`:""}
   ${S.first?`<p class="note">명소 근처에 가면 빛기둥이 보이고, 가까이 가면 스탬프가 자동으로 찍혀요. 진행은 이 브라우저에 저장돼 다음 판에도 이어집니다. 단축키: J 수첩, P 사진.</p>`:""}`;}
 function thumb(L){const st=S.stamps[L.id],ph=photoFor(L);if(st&&st.img)return `<img src="${st.img}" alt="">`;if(st&&ph)return `<img src="${E(ph.file)}" alt="">`;return `<i class="pp-q">${st?"📮":"?"}</i>`;}
 function tabStamps(){const cats=[...new Set(LM.map(l=>l.cat))];const n=Object.keys(S.stamps).length;
-  return `<p class="note">모은 명소 ${n}/${LM.length}. 카드 그림은 내가 도착한 순간의 화면이에요. 아직 못 간 곳은 물음표.</p>`+cats.map(c=>`<h3 style="color:${CATC[c]}">${E(c)}</h3><div class="pp-grid">${LM.filter(l=>l.cat===c).map(L=>{const st=S.stamps[L.id];return `<button type="button" class="pp-card ${st?"got":""}" data-lm="${L.id}" style="--c:${CATC[L.cat]}">${thumb(L)}<span><b>${st?E(L.name):"???"}</b><small>${RARE[L.rare]}${st?"":", "+Math.round(distTo(L.id))+"m"}${L.q&&st&&S.quiz[L.id]===undefined?", 퀴즈":""}</small></span></button>`;}).join("")}</div>`).join("");}
+  return `<p class="note">모은 명소 ${n}/${LM.length}. 카드 그림은 내가 도착한 순간의 화면이에요. 아직 못 간 곳은 물음표.</p>`+cats.map(c=>`<h3 style="color:${CATC[c]}">${E(c)}</h3><div class="pp-grid">${LM.filter(l=>l.cat===c).map(L=>{const st=S.stamps[L.id];return `<button type="button" class="pp-card ${st?"got":""}" data-lm="${L.id}" style="--c:${CATC[L.cat]}">${thumb(L)}<span><b>${st?E(L.name):"???"}</b><small>${RARE[L.rare]}${st?"":", "+straightText(L.id)}${L.q&&st&&S.quiz[L.id]===undefined?", 퀴즈":""}</small></span></button>`;}).join("")}</div>`).join("");}
 function tabDetail(id){const L=lmById(id),st=S.stamps[id],ph=photoFor(L);const qa=S.quiz[id];
   const quiz=L.q?(st?(qa===undefined?`<div class="pp-quiz"><b>OX 퀴즈</b><p>${E(L.q[0])}</p><div class="acts"><button type="button" data-quiz="${id}" data-v="1">⭕ 맞다</button><button type="button" data-quiz="${id}" data-v="0">❌ 아니다</button></div></div>`:`<div class="pp-quiz ${qa?"ok":"no"}"><b>${qa?"정답!":"아쉬워요"}</b> ${E(L.q[0])} → ${L.q[1]?"⭕":"❌"}<p class="note">${E(L.q[2])}</p></div>`):`<p class="note">스탬프를 찍으면 OX 퀴즈가 열려요.</p>`):"";
   return `<button type="button" id="pp-back" class="pp-back">‹ 도감</button><div class="pp-det" style="--c:${CATC[L.cat]}">
    ${st&&st.img?`<figure><img src="${st.img}" alt="${E(L.name)}에 도착한 순간"><figcaption>내가 도착한 순간, ${E(st.date)}${st.season?", "+E(SEASONS[st.season].split(", ")[0]):""}</figcaption></figure>`:""}
    ${ph&&st?`<figure><img src="${E(ph.file)}" alt="${E(ph.alt)}"><figcaption>${E(ph.title)}, ${E(ph.artist)}, ${E(ph.lic)}, 위키미디어 공용</figcaption></figure>`:""}
    <small>${E(L.cat)}, ${RARE[L.rare]}</small><h3>${st?E(L.name):"??? (아직 못 가 본 곳)"}</h3><p>${st?E(L.d):"가까이 가면 정체가 드러나요. 빛기둥을 찾아보세요."}</p>${quiz}
-   <div class="acts"><button type="button" data-walk="${id}" class="pri">여기로 걷기, ${Math.round(distTo(id))}m</button></div>
+   <div class="acts"><button type="button" data-walk="${id}" class="pri">${E(walkingText(id))}</button></div>
    <p class="note">${ROUTES.filter(r=>r.stops.includes(id)).map(r=>"코스: "+E(r.name)).join(", ")}</p></div>`;}
 function answer(id,v){const L=lmById(id);if(!L||!L.q||S.quiz[id]!==undefined)return;const ok=v===L.q[1];S.quiz[id]=ok;save();
   if(ok){dprog("quiz",1);tp(15,"퀴즈");snd("good");const p=P();p.rep=(p.rep||0)+1;G.toast("정답! 인맥 +1");if(Object.values(S.quiz).filter(Boolean).length>=8)G.badge("quiz8","관악 상식왕");}else{snd("bad");G.toast("아쉬워요. 해설을 읽어 보세요");}
