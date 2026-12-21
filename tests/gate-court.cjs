@@ -3,7 +3,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const read=f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8");
 const D=require("../campus.json");
-function courtyard(compact,height){
+function courtyard(compact,height,late=false){
   const paint=new Proxy({},{get(o,k){
     if(k==="measureText")return ()=>({width:64});
     if(k==="getImageData"||k==="createImageData")return (w,h)=>({data:new Uint8ClampedArray(w*h*4)});
@@ -11,11 +11,13 @@ function courtyard(compact,height){
   }});
   const document={createElementNS:()=>({addEventListener(){},removeEventListener(){}}),
     createElement:()=>({getContext:()=>paint,style:{}}),body:{dataset:{season:"spring"}}};
-  let boot;
-  const ctx={document,Image:class{},console,performance,URLSearchParams,addEventListener(){},
+  let boot,elapsed=0;
+  const event=new EventTarget();
+  const ctx={document,Image:class{},console,performance:{now:()=>elapsed},URLSearchParams,
+    addEventListener:(...a)=>event.addEventListener(...a),
     __isMobile:compact,screen:{width:compact?390:1366,height:824},location:{search:compact?"?gfx=low":""},navigator:{userAgent:"node"},innerWidth:compact?390:1366,innerHeight:824,
     setTimeout(cb){if(cb.name==="boot")boot=cb;},setInterval(){},
-    Roads:{off:true},Landmarks:{off:true}};
+    Roads:{off:true},Landmarks:{ready:false}};
   ctx.window=ctx.self=ctx;vm.createContext(ctx);
   vm.runInContext(read("three.min.js"),ctx);
   const T=ctx.THREE,tree=[...read("index.html").matchAll(/<script>([\s\S]*?)<\/script>/g)].find(([,src])=>src.includes("window.WoodlandTrees ="));
@@ -24,7 +26,20 @@ function courtyard(compact,height){
   camera.position.set(0,20,-460);
   ctx.__g={scene,camera,P:{},B:[],D,hAt:height,renderer:{capabilities:{getMaxAnisotropy:()=>4}}};
   vm.runInContext(read("gate-plaza.js"),ctx,{filename:"gate-plaza.js"});
+  // Exercise the actual timeout branch. No wall-clock waits.
+  const fallback=new T.Group(),neighbour=new T.Group();
+  const publish=()=>{
+    scene.add(fallback,neighbour);
+    ctx.Landmarks._dbg={LMS:[{id:"artpark",g:neighbour},{id:"gateplaza",g:fallback}]};
+    ctx.Landmarks.ready=true;
+    event.dispatchEvent(new Event("landmarks:ready"));
+  };
+  if(!late)publish();
+  elapsed=late?45100:80;
   boot();
+  if(late)publish();
+  assert.equal(fallback.parent===null,true,"old plaza still visible, late="+late);
+  assert.equal(neighbour.parent===scene,true,"adjacent park lost");
   const gate=ctx.GatePlaza;
   assert.ok(gate.ready);assert.equal(gate.error,undefined);
   gate.root.updateMatrixWorld(true);
@@ -44,7 +59,7 @@ function courtyard(compact,height){
 }
 for(const compact of [false,true]){
   const h=compact?(x,z)=>18+(Math.max(0,x+213)*.08):()=>18;
-  const {gate,hits,props,along,T}=courtyard(compact,h);
+  const {gate,hits,props,along,T}=courtyard(compact,h,compact);
   const wallLayer=gate.root.getObjectByName("gplaza-decal");
   const trees=gate.root.getObjectByName("gate-saplings");
   const blockers=[props,trees];

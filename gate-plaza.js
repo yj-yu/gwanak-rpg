@@ -736,7 +736,14 @@ function hideGate(o){
   o.visible=false;o.userData.gplazaHidden=1;ST.oldGate=(ST.oldGate||0)+1;
 }
 hideGate(window.ASSETS?.gate);
-try{const LMS=window.Landmarks&&Landmarks._dbg&&Landmarks._dbg.LMS;const st=LMS&&LMS.find(s=>s.id==="gateplaza");if(st&&st.g&&st.g.parent){st.g.parent.remove(st.g);ST.landmarkGroup="removed";}}catch(e){}
+// The gate can finish before the shared landmark queue on a slow boot.
+// Retire only the fallback once the dedicated plaza is ready in either order.
+function retireFallback(){
+  const group=window.Landmarks?._dbg?.LMS?.find(s=>s.id==="gateplaza")?.g;
+  if(group?.parent){group.parent.remove(group);ST.landmarkGroup="removed";}
+}
+if(window.Landmarks?.ready)retireFallback();
+else if(!window.Landmarks?.off)addEventListener("landmarks:ready",retireFallback,{once:true});
 const PROT=new Set();try{for(const n of G.npcs||[])if(n.obj)PROT.add(n.obj);for(const c of G.CATS||[])if(c.obj)PROT.add(c.obj);for(const b of G.buses||[])if(b.mesh)PROT.add(b.mesh);}catch(e){}
 const COLLAPSE=/^(real-details|landmarks2|zone-assets|asset-lib|za-|zone-|clubFairTents)/;
 // E로 여는 캠퍼스 안내도는 장식 정리 대상에서 제외한다.
