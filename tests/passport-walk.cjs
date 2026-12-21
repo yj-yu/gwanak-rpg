@@ -43,7 +43,7 @@ const G=new Function("D","window","P","B","BYDONG",`
   ${game.match(/^const inBounds=.*$/m)[0]}
   ${part(game,"function segDist(","function chooseDest(")}
   ${part(game,"function playerFloor(","let sideDirty=true;")}
-  return {P,keys,playerStep,nearbyBuilding,get facing(){return facing;},NODES,ADJ,walkEntry,mapWalkPoint,buildingAt,nearestNode,BYDONG,astar,walkTo,toast(){},walkPath};
+  return {P,keys,playerStep,nearbyBuilding,get facing(){return facing;},NODES,ADJ,walkEntry,mapWalkPoint,mapWalkPlan,buildingAt,nearestNode,BYDONG,astar,walkTo,toast(){},walkPath};
 `)(D,window,P,B,BYDONG);
 const snapshot=JSON.stringify([G.NODES,G.ADJ]);
 const door=G.NODES[wing.door].slice(0,2),plaza=D.r[290].p[0];
@@ -336,7 +336,7 @@ assert.equal(P.mt,null);
   G.clockRate=1;
   function mapped(b,from=start){
     Object.assign(P,{x:from[0],z:from[1],st:100,yaw:0,mt:null,mtB:null,route:[]});
-    const stop=G.mapWalkPoint(b).slice(0,2);
+    const stop=G.mapWalkPlan(b).point;
     assert(!G.buildingAt(...stop),b.dong+" blocked goal");
     const previous=JSON.stringify(P),info=preview(b);
     assert.equal(JSON.stringify(P),previous,"preview moved the player");
@@ -390,7 +390,13 @@ assert.equal(P.mt,null);
   mapped(hospital,next);
   mapped(annex,at);
   const x=BYDONG.get("143"),road=G.NODES[x.door].slice(0,2);
-  assert.notDeepEqual(G.mapWalkPoint(x),road);
+  const west=mapped(x);
+  assert(dist(west,[154.9,420.6])>1&&dist(west,[154.9,420.6])<2);
+  assert.deepEqual(mapped(x,G.mapWalkPoint(BYDONG.get("20"))),west);
+  const court=G.mapWalkPoint(x);
+  assert.notDeepEqual(court,road);assert.notDeepEqual(west,court);
+  assert.deepEqual(mapped(x,court),court);
+  assert.deepEqual(mapped(x,G.mapWalkPoint(BYDONG.get("65"))),court);
   // Taxi intercepts the original road coordinates. Driving uses them too.
   let sent;
   const walk=G.walkTo;

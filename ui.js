@@ -122,11 +122,7 @@ function setup(g){
     const P=g.P;
     if(P.riding||P.inside||window.Vehicles?.riding()||window.Taxi?.riding()||window.AirRides?.riding())return "";
     // Run once per selection. Keep this out of draw(), which also runs while panning.
-    const goal=g.mapWalkPoint(b);
-    let x=P.x,z=P.z,d=0;
-    for(const [u,v] of g.walkPath(goal[0],goal[1])){
-      d+=Math.hypot(u-x,v-z);x=u;z=v;
-    }
+    const d=g.mapWalkPlan(b).length;
     const minutes=Math.round(d/80*g.clockRate);
     return minutes>0?`<small>${Math.round(d)}m, 약 ${minutes}분</small>`:`<small>${Math.round(d)}m</small>`;
   }
