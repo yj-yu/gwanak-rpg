@@ -58,6 +58,9 @@ function onDrive(p){
   const v=sub(apron,road),d=sub(p,road),l=len(v),t=(d[0]*v[0]+d[1]*v[1])/l;
   return t>=0&&t<=l&&Math.abs(d[0]*v[1]-d[1]*v[0])<1.4*l;
 }
+// Do not trap an arrival or an older save inside the wall during streaming.
+API.blocks=(x,z,u,v)=>u>209&&u<232&&v>575&&v<601&&API.ready&&!API.error&&!API.skipped&&
+  !!API.band(x,z,u,v)&&!API.band(x,z);
 API.driveway=(from,to,connect,clear)=>{
   if(API.skipped||API.error)return null;
   const a=API.onDeck(...from),b=API.onDeck(...to);

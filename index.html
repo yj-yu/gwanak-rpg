@@ -1726,7 +1726,8 @@ function playerStep(rdt){ // 실제 이동 시간(초). 정지 중이면 0
     const e0=playerFloor(P.x,P.z),stride=Math.min(leg,spd*rdt);
     const slope=(playerFloor(P.x+vx*stride,P.z+vz*stride)-e0)/Math.max(0.001,stride);
     spd*=1/(1+Math.max(0,slope)*4*(P.slopeMul==null?1:P.slopeMul));const step=Math.min(leg,spd*rdt),sx=P.x+vx*step,sz=P.z+vz*step;
-    if(falls?.crossesFace?.(P.x,P.z,sx,sz)||window.Roads?.tennisBridge?.blocks(P.x,P.z,sx,sz,e0)){if(P.mt){P.mt=null;P.mtB=null;P.route=[];}return;}
+    if(falls?.crossesFace?.(P.x,P.z,sx,sz)||window.Roads?.tennisBridge?.blocks(P.x,P.z,sx,sz,e0)||
+       window.RetainingWalls?.blocks?.(P.x,P.z,sx,sz)){if(P.mt){P.mt=null;P.mtB=null;P.route=[];}return;}
     const hitB=buildingAt(sx,sz);
     if(hitB){facing=entranceBuilding(hitB);if(P.mt){if(P.route&&P.route.length)P.mt=P.route.shift();else P.mt=null;}}
     else{if(!inBounds([sx,sz]))return;const dh=playerFloor(sx,sz)-e0;P.x=sx;P.z=sz;P.st=Math.max(0,P.st-(Math.max(0,dh)*0.35+step/(P.spdMul||1)*0.006*(run?3:1)));

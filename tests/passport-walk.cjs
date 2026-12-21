@@ -445,6 +445,20 @@ assert.equal(P.mt,null);
     checkLot(p,lane);checkLot(p,landing);
   }
   mapped(lot,lane);
+  // Walk into the solid span, then step away. A player who was already
+  // inside the strip before the mesh arrived must be able to leave it.
+  function approach(z,key){
+    Object.assign(P,{x:219,z,st:100,mt:null,mtB:null,route:[]});
+    G.keys[key]=true;
+    for(let i=0;i<28;i++)G.playerStep(.05);
+    G.keys[key]=false;
+    return P.z;
+  }
+  const below=approach(583.1,"s"),above=approach(588.7,"w");
+  assert(below>584&&below<585.6&&above>585.8&&above<587);
+  assert(stone.band(219,585.4));
+  assert(approach(585.4,"w")<584);
+  assert(approach(585.4,"s")>587);
   const x=BYDONG.get("143"),road=G.NODES[x.door].slice(0,2);
   const west=mapped(x);
   assert(dist(west,[154.9,420.6])>1&&dist(west,[154.9,420.6])<2);
