@@ -173,6 +173,13 @@ OSM에 아직 없는 건물은 `tools/extra_buildings.json`(출처·추정 범�
 - [영문 캠퍼스 지도](https://summer.snu.ac.kr/_skin/eng/images/site/Gwanak_Campusmap_eng.pdf), [학생회관](https://en.snu.ac.kr/snunow/snu_media/news?bbsidx=121944&md=v), [자연대 시설](https://science.snu.ac.kr/en/research/institute/facility)을 참고했다. 게임에서 쓰는 건물 번호와 한국어 이름은 유지했다.
 - 도감의 m 표시는 지도 좌표로 계산한 게임 속 보행 경로의 수평 거리다. 출발점, 코너, 마지막 문 앞을 포함한다. 실제 캠퍼스에서 걸음 수로 잰 거리와는 오차가 있다. `tests/passport-walk.cjs`는 경사와 꺾인 경로를, `tests/arrival-choice.cjs`는 대화 중 입장 조건과 버튼의 유효 범위를 검사한다. `node tests/run.js tests/passport-walk-ui.js /tmp/entry-check`는 행정관 쪽에서 도감으로 본관에 도착해 입장하는 경로다. `node tests/run.js tests/student-hall.js /tmp/student-hall`는 외벽 로드 전후의 목적지를 대조하고, 대화 중 입장과 학식 반납까지 확인한다.
 
+## 7-7. 아크로폴리스와 행정관, 중앙도서관 (2026-12-21)
+
+- 행정관은 [1층 안내도](https://health.snu.ac.kr/일반공지/?mod=document&uid=5891), [준공 뒤 정면](https://www.snu.ac.kr/about/president/news?bbsidx=177272&md=v)과 [커먼즈 개관](https://www.snu.ac.kr/snunow/snu_story?bbsidx=177683&md=v)을 대조했다. 지도상의 약 85.9 × 21.8m 외곽 안에서 로비와 커먼즈로 들어가는 두 문, 민원실과 회의실, 열린 필로티를 구분했다. 게임 안에서 번호표, 도장, 화면 전환은 방문 중에만 유효하다.
+- [서울대 설계공모의 광장 전경](https://designcampus.snu.ac.kr/competition/snu-commons-행정관60동-및-주변-오픈스페이스-조성-설계/)과 [도서관 도면](https://designcampus.snu.ac.kr/competition/snu62/)에서 기둥 간격 7.5m를 기준으로 잡았다. OSM 계단 중심선 두 개는 각각 41.16m와 38.64m, 행정관 필로티 중심에서 도서관 현관까지는 게임에서 약 60m다. 계단 폭 18m, 다섯 구간과 네 곳의 참, 1번 출입구의 차양 깊이 3.17m와 4개 층의 창틀 돌출 52cm는 사진과 평면을 이용한 추정치다. 관목과 가구 위치는 보행을 고려한 재구성이다. 화강석은 128 × 128으로 생성하고 기존 계단 메시를 공유한다.
+- [1층 지식문화의 전당](https://www.snu.ac.kr/snunow/press?bbsidx=153130&md=v)은 [실내 사진](https://www.snu.ac.kr/brochure/slide/6.jpg)을 참고했다. 입구에서 꺾여 이어지는 미디어월과 관람석을 재현한 범위는 약 30 × 12m다. 세 장면은 게임용으로 새로 그렸다. [4층 안내도](https://gsep.snu.ac.kr/boards/notice/37306/detail/news/notice/)와 [완공된 헤리티지 라이브러리](https://www.snu.ac.kr/snunow/snu_story?bbsidx=167156&md=v)에 맞춰 전시와 열람 공간을 잇고 관정관 2층에서 양방향 이동을 지원한다. 실내 벽과 좌석별 치수는 추정이다.
+- `node tests/admin-commons.cjs`, `node tests/acropolis.cjs`, `node tests/library-scale.cjs`로 초기와 정밀 모델, 기초 지형과 산 지형, 기둥과 책상, 회랑과 창의 위치를 확인한다. `tests/administration.js`, `tests/passport-walk-ui.js`, `tests/plaza-surfaces.js`, `tests/mediahalltest.js`, `tests/library-passage.js`는 `node tests/run.js tests/검사명.js /tmp/검사명`으로 한 번에 하나씩 실행한다. 도감 검사는 필로티 앞에 배치한 뒤 실제 버튼을 눌러 62동까지 걷는다.
+
 ## 8. 75동 융합관, 75-1동 제3학생식당 (b75.js, 2026-11-29)
 - buildings.js 는 B75 가 켜져 있으면 75, 75-1 을 건너뜀(`?b75=0` 이면 예전 일반 생성). 자세한 근거, 해석, 남은 확인은 [[gwanak-b75]].
 ## 8. 자연대 500동 단지 b500.js (2026-11-29)
