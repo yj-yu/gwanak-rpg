@@ -6,6 +6,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 const survey = JSON.parse(fs.readFileSync(path.join(__dirname, '../project/data/osm/buildings.geojson')));
 
+// A facility's floor or directions do not identify the entire building.
+for (const b of campus.b) {
+  assert.doesNotMatch(b.en || '', /(?:next to the entrance|\bbulding\b|\bBLD\s*[.,]#)/i, b.d);
+}
+for (const [id, expected] of Object.entries({
+  '45': 'Center for Astronomy and Space Science',
+  '46': 'SNU Astronomical Observatory',
+  '48-1': 'Seoul Radio Astronomical Observatory',
+  '63': 'Student Center',
+  '105': 'Institute of Molecular Biology and Genetics',
+  '943': 'SK Telecom R&D Center',
+  '946': 'BK International House',
+})) assert.equal(campus.b.find(b => b.d === id)?.en, expected, id);
+
 for (const number of ['30', '30-2', '80', '80-1', '109', '111']) {
   const matches = campus.b.filter(b => b.d === number || b.al?.includes(number));
   assert.equal(matches.length, 1, 'unique game destination ' + number);

@@ -146,10 +146,66 @@ if any(b.get('dn')=='80-1' for b in bs):
   for b in bs:
     if b.get('dn')=='80' and '80-1' in b.get('alias',[]):
       b['alias']=[a for a in b['alias'] if a!='80-1'] or None
+# The campus amenity feed also returns directions to a facility inside
+# the building (for example the student clinic in 63). Only replace those
+# location strings. Keep newer building names supplied without directions.
+# https://econ.snu.ac.kr/webdata/uploaded/files/CampusMap_2016.3_EN.pdf
+# https://summer.snu.ac.kr/_skin/eng/images/site/Gwanak_Campusmap_eng.pdf
+# https://science.snu.ac.kr/en/research/institute/facility
+# https://sees.snu.ac.kr/  https://imbg.snu.ac.kr/en/  https://sepri.snu.ac.kr/
+# https://childfamily.snu.ac.kr/en/kidshome/
+# https://lei.snu.ac.kr/mobile/kr/lei/introduction/history.jsp
+# https://eng.snu.ac.kr/sites/default/files/welcome_compass.pdf
+facility_buildings={
+  '7':'College of Humanities',
+  '23':'College of Natural Sciences',
+  '27':'College of Natural Sciences',
+  '45':'Center for Astronomy and Space Science',
+  '46':'SNU Astronomical Observatory',
+  '47':'Atmospheric Observatory',
+  '48':'Seismological Observatory',
+  '48-1':'Seoul Radio Astronomical Observatory',
+  '60':'Administration Building',
+  '62-1':'Kwanjeong Library',
+  '63':'Student Center',
+  '65':'Faculty Club',
+  '67':'Dure Cultural Center',
+  '70':'University Museum',
+  '71':'Gymnasium',
+  '71-2':'POSCO Sports Center',
+  '72':'Law Library',
+  '76':'Seodanggol Cafeteria',
+  '97':'Institute of Environmental Protection and Safety',
+  '98':'Institute of Environmental Protection and Safety',
+  '103':'Kyujanggak Archives',
+  '104-1':'Semiconductor Education Building',
+  '105':'Institute of Molecular Biology and Genetics',
+  '125':'Hoam Faculty House',
+  '125-1':'Hoam Convention Center',
+  '127':'Hoam Guest House',
+  '130':'SNU Electric Power Research Institute',
+  '137':'Language Education Institute',
+  '137-1':'Language Education Institute, New Building',
+  '138':'Institute of Computer Technology',
+  '141':'College of Pharmacy',
+  '151':'Museum of Art',
+  '152':'CJ International Center',
+  '310':'Engineer House',
+  '311':'Institute of Chemical Processes',
+  '331':'Vehicle Maintenance Garage',
+  '901':'Graduate Residence Hall',
+  '940':'Main Research Center',
+  '941':'Baekhak Daycare Center',
+  '941-1':'Neutinamu Daycare Center',
+  '943':'SK Telecom R&D Center',
+  '946':'BK International House',
+}
 out_b=[]
 for b in bs:
   name=cleanname(b.get('snu'),b['n'],b.get('dn'))
   en=b.get('snuen') or b['en']
+  if re.search(r'\b(?:bldg?|bulding)\b',en or '',re.I):
+    en=facility_buildings.get(b.get('dn'),en)
   # Corrections to a facade label must preserve existing gameplay destinations.
   k=kind(name) if name else ('other' if not b['in'] else 'lecture')
   # 지도 검색의 주차장 POI 대신 건물명을 사용한다 (SNU Gwanak Campus Map).
