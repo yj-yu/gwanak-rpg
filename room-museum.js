@@ -13,7 +13,7 @@ Rooms.register("gw-museum",{
   n:L("서울대학교 박물관 1층","SNU Museum 1F"),
   sub:L("중정 왼쪽은 미술과 민속, 오른쪽은 고고역사실입니다","Art and folk life to the left, archaeology to the right"),
   bounds,h:4.8,far:92,
-  spawn:{x:-20,z:19.33,cam:-.047,pitch:-.021},
+  spawn:{x:-20,z:18.166,cam:-.047,pitch:-.021},
   cams:[
     {id:"jar",n:L("백자","Porcelain"),pos:[.72,1.82,1.29],look:[0,1.66,-1.28],viewSpot:()=>"moon"},
     {id:"bench",n:L("청자","Celadon"),pos:[-2.65,1.61,.87],look:[-4.36,1.34,-.01],viewSpot:()=>"celadon"},
@@ -487,7 +487,7 @@ Rooms.register("gw-museum",{
       solid(-20+s*2.61-.25,-20+s*2.61+.25,20.69,21.74);
     }
     signboard(L("출구","Exit"),"S N U   M U S E U M",-20,2.948,21.523,1.839,pi);
-    spot({id:"exit",x:-20,z:20.976,r:.71,n:L("박물관 나가기","Leave the museum"),fn(){Rooms.close();return false;}});
+    spot({id:"exit",x:-20,z:20.165,r:1.242,n:L("박물관 나가기","Leave the museum"),fn(){Rooms.close();return false;}});
     const smallLight=(x,z,h=4.741)=>{
       disc(.143,.143,.062,charcoal,x,h,z);disc(.117,.117,.019,led,x,h-.036,z);
     };
@@ -622,8 +622,24 @@ Rooms.register("gw-museum",{
     solid(-44.71,-43.787,3.21,13.313);
     spot({id:"painting",x:-40.818,z:8.32,r:1.311,pick:[-44.16,2.24,8.304,.357,3.25,9.66],
       n:L("꽃 병풍 살펴보기","Look at the flower screen"),
-      d:L("병풍 여섯 폭의 산등성이가 하나로 이어져요. 붉은 해 아래 흰 꽃을 찾아보세요.",
-        "The ridges connect across six panels. Can you find the white flowers below the red sun?")});
+      fn(){
+        // Step back optically while keeping the visitor beside the work.
+        // The six panels share one illustration. Show the outer edges even
+        // in portrait and keep the bottom visible over the album cases.
+        const action={n:L("가까이 보기","See detail"),fn(){end?.();return false;}};
+        let aspect=0,fov=0;
+        const end=c.follow(action,(_,cam)=>{
+          if(aspect===cam.aspect&&fov===cam.fov)return;
+          aspect=cam.aspect;fov=cam.fov;
+          const half=Math.tan(fov*pi/360)*aspect;
+          const fit=(window.innerHeight||720)<=470&&aspect>1?.65:.877;
+          const d=Math.min(16.485,Math.max(4.87,4.89/(half*fit)));
+          cam.position.set(-44.131+d,Math.max(2.261,.87+.165*d),8.303);
+          cam.lookAt(-44.131,2.261,8.303);
+        });
+        return L("여섯 폭을 가로지르는 산등성이를 따라가 보세요.",
+          "Follow the mountain ridge across all six panels.");
+      }});
     // Ink albums on supports under glass. Each pair of leaves shares a case.
     const pages=plain(0xffffff,tex(224,128,(g,w,h)=>{
       g.fillStyle="#efd89f";g.fillRect(0,0,w,h);
@@ -721,7 +737,7 @@ Rooms.register("gw-museum",{
     };
     plinth(-35.3,-23.908);dress(-35.3,.364,-23.908,3);
     spot({id:"sash",x:-35.3,z:-20.829,r:1.533,pick:[-35.3,1.68,-23.91,2.1,2.82,1.877],
-      n:L("저고리와 치마 살펴보기","Look at the hanbok"),
+      n:L("한복 살펴보기","See the hanbok"),
       d:L("소매 끝의 배색과 가슴에 맨 옷고름이 유리 너머로 보입니다.",
         "Look through the glass for the contrasting cuffs and the knot of the jacket ribbons.")});
     b(.192,4.721,11.678,maroon,-44.543,2.38,-11.328);

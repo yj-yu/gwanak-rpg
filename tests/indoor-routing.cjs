@@ -492,6 +492,55 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
       console.log("PASS: "+id+" landings, floor geometry and clearance");
     }
+    if(id==="gw-museum"){
+      const {Vector3,PerspectiveCamera,Raycaster}=window.THREE;
+      const sim=make(def,room),base=room.spots;
+      assert.deepEqual(sim.check().unreachable,[]);
+      for(const spot of base){
+        assert(!sim.blocked(spot.x,spot.z),"walk to "+spot.id);
+        if(spot.id!=="exit")assert(spot.hitBox,spot.id+" pick volume");
+      }
+      const exit=base.find(s=>s.id==="exit");
+      assert(Math.hypot(def.spawn.x-exit.x,def.spawn.z-exit.z)>exit.r+.5);
+      for(const key of def.cams.slice(0,3))assert(base.some(s=>s.id===key.viewSpot()));
+      for(const [x,z] of [[-17,-4],[-22,4.1],[-15,-12],[-44.31,8],[-35.3,-23.9],
+        [-26.51,-3.1],[-7.35,1.77],[4,4.6],[0,-1.28],[-6.953,-4.25],[11.833,12.7],
+        [0,-14.592],[-44.31,-8.46],[-44.38,16.15]]){
+        assert(sim.blocked(x,z),"garden, case, wall or desk "+[x,z]);
+      }
+      for(const [x,z] of [[-26.564,11.484],[-26.564,-7.98],[-7.373,4.179],[-24.98,-11],
+        [-8.69,-1.45],[1.62,8.3],[-20,18.94],[-16.21,-16],[5.84,-7.343],[.556,-12.15]]){
+        assert(!sim.blocked(x,z),"open visitor aisle "+[x,z]);
+      }
+      let step,detail,back=false;
+      const viewing=build({...def,build(c){
+        c.follow=(a,fn)=>{step=fn;detail=a;return ()=>{back=true;};};
+        def.build(c);
+      }});
+      viewing.scene.updateMatrixWorld(true);
+      assert.match(viewing.spots.find(s=>s.id==="painting").fn(),/six panels/);
+      // The frames fill the width in the narrowest view. The foreground
+      // display cases must not obscure the bottom of the painting.
+      for(const [w,h] of [[1280,800],[320,568],[390,844],[568,320],[375,812],[360,800],[1366,768]]){
+        window.innerWidth=w;window.innerHeight=h;
+        const cam=new PerspectiveCamera(w/h<.8?74:60,w/h,.08,92);
+        step(1/60,cam);cam.updateMatrixWorld(true);
+        let mx=0,my=0,miss=0;
+        for(let j=0;j<6;j++)for(const z of [-.592,0,.592])for(const y of [-1.375,-.73,0,.91,1.375]){
+          const p=new Vector3(-44.131,2.261+y,4.27+1.613*j+z);
+          const q=p.clone().project(cam);
+          mx=Math.max(mx,Math.abs(q.x));my=Math.max(my,Math.abs(q.y));
+          const eye=cam.position;
+          const ray=new Raycaster(eye,p.clone().sub(eye).normalize(),0,eye.distanceTo(p)+.002);
+          const hit=ray.intersectObjects(viewing.scene.children,true).find(h=>h.object.material?.colorWrite);
+          if(!hit||hit.point.distanceTo(p)>.002)miss++;
+        }
+        assert(mx<(w===568?.649:.89)&&my<.59,"frame all panels at "+w+"x"+h);
+        assert.equal(miss,0,"no obstructions in front of the art");
+      }
+      delete window.innerWidth;delete window.innerHeight;
+      detail.fn();assert(back);
+    }
     if(id==="gw-kyujanggak"){
       const sim=make(def,room);
       const exit=room.spots.find(s=>s.id==="exit");
