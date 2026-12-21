@@ -43,7 +43,7 @@ const G=new Function("D","window","P","B","BYDONG",`
   ${game.match(/^const inBounds=.*$/m)[0]}
   ${part(game,"function segDist(","function chooseDest(")}
   ${part(game,"function playerFloor(","let sideDirty=true;")}
-  return {P,keys,playerStep,nearbyBuilding,get facing(){return facing;},NODES,ADJ,walkEntry,buildingAt,nearestNode,BYDONG,astar,walkTo,toast(){},walkPath};
+  return {P,keys,playerStep,nearbyBuilding,get facing(){return facing;},NODES,ADJ,walkEntry,mapWalkPoint,buildingAt,nearestNode,BYDONG,astar,walkTo,toast(){},walkPath};
 `)(D,window,P,B,BYDONG);
 const snapshot=JSON.stringify([G.NODES,G.ADJ]);
 const door=G.NODES[wing.door].slice(0,2),plaza=D.r[290].p[0];
@@ -307,11 +307,48 @@ check(plaza,"kjgarden");
 G.keys.w=true;G.playerStep(.02);G.keys.w=false;
 assert.equal(P.mt,null);assert.equal(P.mtB,null);
 assert.deepEqual(P.route,[],"a movement key must interrupt the guide");
-// Taps without the passport keep the usual arrival radius.
+// A free tap outside the guide and the map keeps the usual arrival radius.
 [P.x,P.z]=gate.c;
 G.walkTo(P.x+.75,P.z,null);G.playerStep(.05);
 assert.deepEqual([P.x,P.z],gate.c);
 assert.equal(P.mt,null);
+// The big map used road nodes unconditionally, even inside building 143.
+// Run the real map button and player, including the inaccessible side of 59.
+{
+  const ui=read("ui.js"),start=[-219,-438];
+  const mapGo=new Function("g","window","closeMap",part(ui,"function goTo(b)","function openMap()")+";return goTo;")(G,window,()=>{});
+  function mapped(b,from=start){
+    Object.assign(P,{x:from[0],z:from[1],st:100,yaw:0,mt:null,mtB:null,route:[]});
+    const stop=G.mapWalkPoint(b).slice(0,2);
+    assert(!G.buildingAt(...stop),b.dong+" blocked goal");
+    mapGo(b);
+    const path=[from,P.mt,...P.route].filter(Boolean);
+    assert.deepEqual(path.at(-1),stop);
+    let walked=0,n=0;
+    while(P.mt&&n++<14000){
+      const pos=[P.x,P.z];G.playerStep(.05);walked+=dist(pos,[P.x,P.z]);
+    }
+    assert.equal(P.mt,null,b.dong+" stopped moving");
+    assert(dist(stop,[P.x,P.z])<1e-5,b.dong+" stopped early");
+    const length=path.slice(1).reduce((d,p,i)=>d+dist(p,path[i]),0);
+    assert(Math.abs(length-walked)<1e-5,b.dong+" cut a corner");
+    assert.equal(G.facing?.dong,b.dong);
+    return stop;
+  }
+  for(const dong of ["70","151","62-1","103","59","143","32-1","919","942"])mapped(BYDONG.get(dong));
+  const science=BYDONG.get("500");
+  assert.deepEqual(mapped(science),G.NODES[science.door].slice(0,2));
+  const x=BYDONG.get("143"),road=G.NODES[x.door].slice(0,2);
+  assert.notDeepEqual(G.mapWalkPoint(x),road);
+  // Taxi intercepts the original road coordinates. Driving uses them too.
+  let sent;
+  const walk=G.walkTo;
+  G.walkTo=(u,v,b)=>{sent=[u,v,b.dong];};
+  mapGo(x);assert.deepEqual(sent,[...road,"143"]);G.walkTo=walk;
+  window.Vehicles={riding:()=>true};window.QuestNav={trackPoint:(u,v)=>{sent=[u,v];}};
+  mapGo(x);assert.deepEqual(sent,road);assert.equal(P.mt,null);
+  delete window.Vehicles;delete window.QuestNav;
+}
 assert.equal(JSON.stringify([G.NODES,G.ADJ]),snapshot,"shared paths must stay intact");
 let marked;
 window.Vehicles={riding:()=>true};window.QuestNav={trackPoint:(x,z)=>{marked=[x,z];}};

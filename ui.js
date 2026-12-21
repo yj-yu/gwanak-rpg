@@ -127,7 +127,9 @@ function setup(g){
     $("ui-go").onclick=()=>{goTo(b);};$("ui-close2").onclick=closeMap;draw();}
   function goTo(b){const P=g.P;if(P.riding||P.inside){window.toastUI&&toastUI("셔틀이나 건물 안에서는 바로 걸을 수 없어요");}
     if(P.inside&&g.exitBuilding)g.exitBuilding();
-    if(g.walkTo&&b.door!=null&&g.NODES[b.door]){g.walkTo(g.NODES[b.door][0],g.NODES[b.door][1],b);}else if(g.walkTo){g.walkTo(b.c[0],b.c[1],b);}
+    // Taxi and driving directions intercept the original road point.
+    const target=g.NODES[b.door]||b.c;
+    if(g.walkTo)g.walkTo(target[0],target[1],b,"map");
     closeMap();}
   function openMap(){if(!mapEl)buildMap();if(setOpen)closeSettings();mapOpen=true;mapEl.hidden=false;const P=g.P;view=view||{s:innerWidth<760?0.55:0.8};view.cx=P.x;view.cz=P.z;
     const sq=$("ui-search");sq.value="";$("ui-results").hidden=true;if(selEv&&evList().some(e=>e.k===selEv))selectEv(selEv,false);else if(sel)selectB(sel,false);evStrip();draw();clearInterval(redraw);redraw=setInterval(()=>{evStrip();draw();},400);if(innerWidth>760)setTimeout(()=>$("ui-search").focus(),30);window.__audio&&__audio.play("open");}
