@@ -316,6 +316,16 @@ assert.equal(P.mt,null);
 // Run the real map button and player, including the inaccessible side of 59.
 {
   const ui=read("ui.js"),start=[-219,-438];
+  const describe=new Function("I18N",part(game,"function buildingUse(","const KIND=")+
+    game.match(/^const KIND=.*$/m)[0]+";return buildingUse;")({L:ko=>ko});
+  for(const [dong,name] of [["70","전시 시설"],["151","전시 시설"],["62-1","도서관"],
+      ["100","공연장"],["80","동물병원"],["80-1","동물병원"],["63","학생 공간, 식당"]]){
+    const b=Object.freeze({dong,k:"lecture"});
+    assert.equal(describe(b),name);
+  }
+  assert.equal(describe({wingOf:"80",k:"lab"}),"동물병원");
+  assert.equal(describe({dong:"2",k:"lab"}),"연구동");
+  assert.equal((ui.match(/esc\(g\.buildingUse\(b\)\)/g)||[]).length,2);
   const mapGo=new Function("g","window","closeMap",part(ui,"function goTo(b)","function openMap()")+";return goTo;")(G,window,()=>{});
   const preview=new Function("g","window",part(ui,"function mapWalkInfo(","function selectB(")+";return mapWalkInfo;")(G,window);
   G.clockRate=1;

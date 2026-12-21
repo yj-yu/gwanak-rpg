@@ -5,6 +5,9 @@
 I18N.add({
   "직선 {#}m": "{#}m direct",
   "{#}m, 약 {#}분": "{#}m, about {#} min",
+  "학생 공간, 식당": "Student space and dining",
+  "전시 시설": "Exhibitions",
+  "공연장": "Performance venue",
   "약대시약창고": "College of Pharmacy Reagent Storage",
   "위험물옥내저장소": "Hazardous Materials Storage",
   "수의대시약보관창고": "College of Veterinary Medicine Reagent Storage",
