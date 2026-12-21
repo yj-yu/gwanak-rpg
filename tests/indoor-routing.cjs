@@ -493,11 +493,42 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       console.log("PASS: "+id+" landings, floor geometry and clearance");
     }
     if(id==="gw-kyujanggak"){
-      const {Raycaster,Vector3}=window.THREE;
+      const sim=make(def,room);
+      const exit=room.spots.find(s=>s.id==="exit");
+      assert(Math.hypot(def.spawn.x-exit.x,def.spawn.z-exit.z)>exit.r+.32,"E on entry must not send visitors outside");
+      for(const [x,z] of [[-16.52,-11.01],[-12,-5],[-20.2,-2],[10,1],[0,-2.2]]){
+        assert(sim.blocked(x,z),"info desk, projection room, glazed cases and folio table");
+      }
+      for(const key of ["folio","screen","seal"]){
+        const s=room.spots.find(q=>q.id===key);
+        assert(s.hitBox&&!sim.blocked(s.x,s.z),key+" can be reached and tapped");
+      }
+      assert.deepEqual(sim.check().unreachable,[]);
+      const {Raycaster,Vector3,PerspectiveCamera}=window.THREE;
       room.scene.updateMatrixWorld(true);
+      // Both ends of the seal and the book must fit, including after rotation.
+      const views=[[0,1.56,-.694]];
+      const book=def.cams.find(s=>s.id==="book");
+      for(const [w,h] of [[1230,760],[320,568],[568,320],[390,844],[720,720],[790,970],[896,414]]){
+        window.innerWidth=w;window.innerHeight=h;
+        const pos=book.pos,eye=new PerspectiveCamera(w/h<.8?74:60,w/h,.08,60);
+        eye.position.set(...pos);eye.lookAt(...book.look);eye.updateMatrixWorld(true);
+        views.push(pos);
+        assert(pos[1]<def.h);
+        for(const x of [-.775,.775])for(const v of [-.393,.393]){
+          const q=new Vector3(x,v,.061).applyAxisAngle(new Vector3(1,0,0),-1.076)
+            .add(new Vector3(0,1.227,-2.2)).project(eye);
+          assert(Math.abs(q.x)<.94&&Math.abs(q.y)<.84&&q.z<1,"page fits "+w+" x "+h);
+          if(w===568){
+            const px=w*(1+q.x)/2;
+            assert(px>110&&px<w-132,"page clears landscape controls");
+          }
+        }
+      }
+      delete window.innerWidth;delete window.innerHeight;
       // Cast to the actual painted page. A support crossing its face can
       // cover the illustration or the visitor's stamp only at certain angles.
-      for(const pos of [[0,2.26,-1.62],[0,3.3,-1.11],[0,1.56,-.694]]){
+      for(const pos of views){
         const eye=new Vector3(...pos);
         for(const x of [-.724,-.596,-.494,-.083,.083,.494,.596,.724]){
           for(const v of [-.359,-.30,-.22,-.15,-.06,.033,.15,.358]){
@@ -511,6 +542,15 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
           }
         }
       }
+      // Follow the gallery plan counterclockwise from the entrance hall.
+      let metres=0;
+      for(const [x,z] of [[-17.69,-10.11],[-17.7,6.95],[7.27,7.51],[6.69,-1.19],[0,-.98],[6.69,-1.19],[6.91,-9.63],[-17.68,-9.73],[exit.x,exit.z]]){
+        const end=action("visit",x,z),from={x:sim.av.x,z:sim.av.z};
+        sim.go(end);finish(sim,.05);assert.equal(end.hits,1);
+        assert(Math.hypot(x-sim.av.x,z-sim.av.z)<.01,"continuous B1 visitor loop");
+        metres+=Math.hypot(x-from.x,z-from.z);
+      }
+      console.log("PASS: 103 B1 visitor circuit",metres.toFixed(2),"m between waypoints");
     }
     if(id==="gw-admin"){
       const sim=make(def,room),use=k=>room.spots.find(s=>s.id===k).fn();
@@ -763,7 +803,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
     }
   }
-  assert.equal(legs,1336);
+  assert.equal(legs,1345);
   assert(turns<2*legs,"avoid grid zigzags on open stretches");
   console.log("PASS: guided walks across campus",legs,"routes,",turns,"turns");
 }

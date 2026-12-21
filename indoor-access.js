@@ -32,7 +32,7 @@ const entryNames=()=>({
   maru:L("1층 5번 출입구에서 걷기","Walk from Gate 5 on 1F"),
   studygarden:L("관정관 2층 헤리티지 라운지","Kwanjeong Heritage Lounge 2F"),
   admin:L("행정관 1층과 SNU 커먼즈","Administration and SNU Commons"),
-  kyujanggak:L("규장각 전시실","Kyujanggak exhibition"),
+  kyujanggak:L("규장각 지하 1층 전시실","Kyujanggak B1 Gallery"),
   moalobby:L("미술관 1층 중앙홀","MoA 1F atrium"),
   moa:L("미술관 2층 조각 전시실","MoA 2F sculpture gallery"),
   moalight:L("미술관 3층 빛 전시실","MoA 3F light gallery"),
