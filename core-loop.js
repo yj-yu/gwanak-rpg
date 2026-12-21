@@ -9,8 +9,8 @@
 , 매일: 출석(실제 한국 날짜, 끊겨도 '휴강 쿠폰'으로 메우고, 모자라면 연속 기록을 절반만 깎는다), '오늘의 관악' 카드
      (날씨, 학식, 오늘의 사건, 공동 보스/번개 모임 시각, 친구 소식), 오늘의 목표 3개(여러 시스템에서 날짜 시드로 뽑음),
      럭키 장소 🍀(추적기에 올림)와 숨은 물건 🎁(위치는 힌트만, 가까이 가면 줍는다).
-, 학기 여정: 무료 시즌 패스. 여정 도장 ★ 6개마다 한 단계, 30단계. 단계 보상은 칭호, 꾸미기 해금(Custom.UNLOCK에 '또는' 조건을 더함), 
-     킥보드 색, 스티커, 이야기 장. 학기는 실제 날짜(3~8월 봄, 9~2월 가을)로 바뀌고, 꾸미기 해금은 영구.
+, 학기 여정: 무료 시즌 패스. 여정 도장 ★ 6개마다 한 단계, 30단계. 단계 보상은 칭호, 도장(이전 옷장에서는 꾸미기 해금),
+     킥보드 색, 스티커, 이야기 장. 학기는 실제 날짜(3~8월 봄, 9~2월 가을)로 바뀌고, 도장은 영구.
      게임 속 학기 주간(RPGLife.semNow)마다 '주간 도전'(오늘의 목표 5개)이 하나씩.
 , 이야기 '해태의 부탁' 10장: 관악산 불기운을 누르는 봉인(풍수사, 해태 물길, 시간의 조각, 봉인의 고리, 전설 '불의 산')을 잇는 메인 줄기.
      장은 여정 단계로 열리고, 과제는 기존 시스템의 진행으로 끝난다. 다음 장 제목은 미리 보인다.
@@ -126,8 +126,14 @@ const TIERS={1:{stk:"sakura"},2:{title:"관악 입문생"},3:{story:2},4:{skin:"
  9:{story:4},10:{skin:"maple"},11:{title:"관악 산책가"},12:{custom:"gradcap"},13:{story:5},14:{stk:"fest"},15:{custom:"pethaetae"},16:{story:6},17:{title:"관악 소식통"},
  18:{skin:"night"},19:{story:7},20:{custom:"wings"},21:{title:"오늘도 출석"},22:{story:8},23:{skin:"cherry"},24:{custom:"crown"},25:{story:9},26:{title:"학기의 주인공"},
  27:{custom:"halo"},28:{stk:"cap"},29:{story:10},30:{title:"관악 개근왕",skin:"rainbow"}};
-const CUSTN={medal:"메달",cape:"망토",gradcap:"학사모",pethaetae:"어깨 위 해태",wings:"날개",crown:"왕관",halo:"천사 고리"};
-function rewardText(r){const a=[];if(r.title)a.push("칭호 「"+r.title+"」");if(r.custom)a.push("꾸미기 "+(CUSTN[r.custom]||r.custom));if(r.skin)a.push("킥보드 색 "+SKINS[r.skin][0]);if(r.stk){const s=STK.find(x=>x[0]===r.stk);a.push("스티커 "+(s?s[1]+s[2]:""));}if(r.story)a.push("이야기 "+r.story+"장");return a.join(", ");}
+const CUSTN={medal:"메달",cape:"망토",gradcap:"학사모",pethaetae:"어깨 위 해태",wings:"날개",crown:"왕관",halo:"천사 고리",megaphone:L("메가폰","Megaphone"),fxfire:L("불꽃 효과","Flame effect")};
+// 지금 옷장에서 입을 수 없는 보상은 여정표와 앨범에 도장으로 남는다.
+// 획득 여부는 계속 jp.maxTier와 album.claimed를 쓴다.
+const STAMPS={medal:L("메달 도장","Medal stamp"),cape:L("망토 도장","Cape stamp"),gradcap:L("학사모 도장","Graduation cap stamp"),
+  pethaetae:L("해태 도장","Haetae stamp"),wings:L("날개 도장","Wings stamp"),crown:L("왕관 도장","Crown stamp"),
+  halo:L("천사 고리 도장","Halo stamp"),megaphone:L("메가폰 도장","Megaphone stamp"),fxfire:L("불꽃 도장","Flame stamp")};
+function souvenir(id){return window.Custom?.UNLOCK?.[id]?"꾸미기 "+CUSTN[id]:STAMPS[id];}
+function rewardText(r){const a=[];if(r.title)a.push("칭호 「"+r.title+"」");if(r.custom)a.push(souvenir(r.custom));if(r.skin)a.push("킥보드 색 "+SKINS[r.skin][0]);if(r.stk){const s=STK.find(x=>x[0]===r.stk);a.push("스티커 "+(s?s[1]+s[2]:""));}if(r.story)a.push("이야기 "+r.story+"장");return a.join(", ");}
 function giveTitle(t){try{window.RPGX._story.giveTitle(t);}catch(_){toast("칭호: "+t);}}
 function seasonCheck(){const s=season();if(S.jp.season===s.id)return;if(S.jp.season&&S.jp.pts>0)S.jp.hist.unshift({id:S.jp.season,tier:S.jp.tier,pts:S.jp.pts});S.jp.hist=S.jp.hist.slice(0,8);S.jp.season=s.id;S.jp.pts=0;S.jp.tier=0;saveSoon();}
 function addPts(n,why){if(!(n>0))return;seasonCheck();S.jp.pts+=n;float("+"+n+" ★ 여정"+(why?", "+why:""),"#f0b33a");
@@ -185,7 +191,7 @@ function albumData(){const a=[];const put=(ic,n,f,g)=>{const v=T(f,null);if(!v||
   a.push({ic:"🏅",n:"스티커",got:STK.filter(s=>S.stk[s[0]]).length,tot:STK.length,grp:"관악 여정"});a.push({ic:"🎁",n:"숨은 물건",got:TRK.filter(s=>S.trk[s[0]]).length,tot:TRK.length,grp:"관악 여정"});
   a.push({ic:"🦁",n:"해태의 부탁",got:S.story.done.length,tot:CH.length,grp:"관악 여정"});return a;}
 const albumPct=d=>{d=d||albumData();return d.length?Math.round(100*d.reduce((s,x)=>s+x.got/x.tot,0)/d.length):0;};
-const ALBR={10:{title:"앨범 첫 장"},25:{txt:"꾸미기 메가폰"},50:{title:"관악 수집가"},75:{txt:"꾸미기 불꽃 효과"},100:{title:"관악 졸업생",skin:"rainbow"}};
+const ALBR={10:{title:"앨범 첫 장"},25:{get txt(){return souvenir("megaphone");}},50:{title:"관악 수집가"},75:{get txt(){return souvenir("fxfire");}},100:{title:"관악 졸업생",skin:"rainbow"}};
 function albumTick(){const p=albumPct();for(const m of [10,25,50,75,100])if(p>=m&&!S.album.claimed.includes(m)){S.album.claimed.push(m);const r=ALBR[m];if(r.title)giveTitle(r.title);if(r.skin)S.jp.skin=S.jp.skin||r.skin;addPts(3,"앨범 "+m+"%");banner("📔","졸업 앨범 "+m+"%",r.title?"칭호 「"+r.title+"」":r.txt);saveSoon();}}
 
 /* ───────── 늘어난 만큼 세기 ───────── */
@@ -330,14 +336,14 @@ function today(){S.day.opened=true;S.day.shown=true;saveSoon();badgeDot();const 
 const TABS=[["pass","🎓 학기 여정"],["story","🦁 이야기"],["album","📔 졸업 앨범"],["rec","🏆 기록"]];
 function render(body,tab){tab=tab||"pass";let h=`<div class="cl-tabs">${TABS.map(t=>`<button type="button" data-t="${t[0]}" class="${t[0]===tab?"on":""}">${t[1]}</button>`).join("")}</div>`;
   if(tab==="pass"){const tier=S.jp.tier;h+=`<p class="cl-lead">${E(season().name)}, ★ ${S.jp.pts}, ${tier}/${MAXT}단계 ${semName()?", 게임 속 학기: "+E(semName()):""}</p>${bar(100*tier/MAXT,"#f0b33a")}
-   <p class="cl-st"><small>★ 모으는 법: 출석 1(7일째 3), 오늘의 목표 1씩, 모두 2, 럭키 장소 1, 숨은 물건 1, 이야기 장 2, 주간 도전 3 (오늘의 목표 5개), 앨범 단계 3. 꾸미기 해금은 학기가 바뀌어도 남아요.</small></p>
+   <p class="cl-st"><small>${L("★ 모으는 법: 출석 1(7일째 3), 오늘의 목표 1씩, 모두 2, 럭키 장소 1, 숨은 물건 1, 이야기 장 2, 주간 도전 3 (오늘의 목표 5개), 앨범 단계 3.","Earn stars from attendance (1, or 3 on day 7), daily goals (1 each, 2 extra for all), lucky spots (1), hidden objects (1), story chapters (2), weekly challenges (3 for five daily goals) and album milestones (3).")} <span>${window.Custom?.UNLOCK?L("꾸미기 해금은 학기가 바뀌어도 남아요.","Unlocked cosmetics carry over to the next semester."):L("도장은 학기가 바뀌어도 여정표에 남아요.","Stamps stay on your journey list across semesters.")}</span></small></p>
    <ol class="cl-tiers">${Object.keys(TIERS).map(Number).map(t=>`<li class="${t<=tier?"got":t===tier+1?"next":""}"><b>${t}</b><span>${E(rewardText(TIERS[t]))}</span>${t<=S.jp.maxTier&&t>tier?"<em>지난 학기에 받음</em>":""}</li>`).join("")}</ol>
    <h4>킥보드 색</h4><div class="cl-skins"><button type="button" data-skin="" class="${!S.jp.skin?"on":""}">기본</button>${Object.entries(SKINS).map(([k,v])=>{const own=Object.entries(TIERS).some(([t,r])=>r.skin===k&&tierOK(+t))||(k==="rainbow"&&S.album.claimed.includes(100));return `<button type="button" data-skin="${k}" ${own?"":"disabled"} class="${S.jp.skin===k?"on":""}"><i style="background:${v[1]}"></i>${E(v[0])}${own?"":" 🔒"}</button>`;}).join("")}</div>
    <h4>나는 왜 관악에 왔나</h4><div class="cl-skins">${STYLES.map(s=>`<button type="button" data-style="${s[0]}" class="${S.intro.style===s[0]?"on":""}">${s[1]} ${E(s[2])}</button>`).join("")}</div><p class="cl-st"><small>내일부터 오늘의 목표가 이 이유에 맞게 더 자주 나와요.</small></p>`;}
   if(tab==="story"){h+=`<p class="cl-lead">관악산의 불기운을 누르는 봉인이 흐려졌다. 정문 해태의 부탁을 따라 봉인을 다시 채우자. 장은 학기 여정 단계로 열리고, 과제는 캠퍼스에서 한 일로 끝난다.</p><ol class="cl-ch">${CH.map(c=>{const d=S.story.done.includes(c.id),o=chOpen(c);
     return `<li class="${d?"got":o?"next":""}"><b>${E(c.t)}</b><span>${d?E(c.end):o?E(c.task)+(c.prog?", "+E(T(c.prog,"")):""):"🔒 학기 여정 "+c.tier+"단계에서 열림"}</span>${o&&!d?`<button type="button" data-ch="${c.id}">이야기 보기</button>`:""}</li>`;}).join("")}</ol>`;}
   if(tab==="album"){const d=albumData(),p=albumPct(d);const grp={};for(const x of d)(grp[x.grp]=grp[x.grp]||[]).push(x);
-    h+=`<p class="cl-lead">관악 졸업 앨범 <b>${p}%</b>, 모든 수집을 한 장에. 10, 25, 50, 75, 100%마다 보상.</p>${bar(p,"#ff8fc4")}<p class="cl-st"><small>${[10,25,50,75,100].map(m=>(S.album.claimed.includes(m)?"✔ ":"")+m+"% "+(ALBR[m].title?"「"+ALBR[m].title+"」":ALBR[m].txt)).join(", ")}</small></p>
+    h+=`<p class="cl-lead">관악 졸업 앨범 <b>${p}%</b>, 모든 수집을 한 장에. 10, 25, 50, 75, 100%마다 보상.</p>${bar(p,"#ff8fc4")}<p class="cl-st"><small>${[10,25,50,75,100].map(m=>(S.album.claimed.includes(m)?"✔ ":"")+m+"% "+(ALBR[m].title?"「"+ALBR[m].title+"」":"<span>"+E(ALBR[m].txt)+"</span>")).join(", ")}</small></p>
     ${Object.entries(grp).map(([g,xs])=>`<h4>${E(g)}</h4><ul class="cl-alb">${xs.map(x=>`<li><span>${x.ic} ${E(x.n)}</span>${bar(100*x.got/x.tot,x.got>=x.tot?"#7ed957":"")}<b>${x.got}/${x.tot}</b></li>`).join("")}</ul>`).join("")}
     <h4>스티커</h4><div class="cl-stk">${STK.map(s=>`<span class="${S.stk[s[0]]?"on":""}" title="${E(s[2])}">${S.stk[s[0]]?s[1]:"❔"}${S.stk[s[0]]>1?`<sub>${S.stk[s[0]]}</sub>`:""}</span>`).join("")}</div>
     <h4>숨은 물건</h4><div class="cl-stk">${TRK.map(s=>`<span class="${S.trk[s[0]]?"on":""}" title="${E(S.trk[s[0]]?s[2]:"???")}">${S.trk[s[0]]?s[1]:"❔"}</span>`).join("")}</div>`;}
