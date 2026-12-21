@@ -302,7 +302,11 @@
       {p:rect(back,front,west,east),fl:1,h:6.05,drop:11.45},
       {p:rect(tunnel.a,tunnel.b,tunnel.side,tunnel.side+tunnel.wall),fl:1,h:6.05,drop:11.45}
     ];
-    return {fl:3,H,h,walkThrough,walkEntry,parts};
+    // Exclude the tunnels under the glass wings and the rear of the
+    // service core, even if a player turns to face its wall.
+    const entryDistance=(x,z)=>plan.uOf(x,z)<front-.05||Math.abs(plan.wOf(x,z)-plan.door)>3.24?
+      Infinity:Math.hypot(x-walkEntry[0],z-walkEntry[1]);
+    return {fl:3,H,h,walkThrough,walkEntry,entryDistance,parts};
   }
 
   function shellProfile(source, low, high, hAt, campusHeight) {

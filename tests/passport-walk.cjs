@@ -42,7 +42,7 @@ const G=new Function("D","window","P","B","BYDONG",`
   ${game.match(/^const inBounds=.*$/m)[0]}
   ${part(game,"function segDist(","function chooseDest(")}
   ${part(game,"function playerFloor(","let sideDirty=true;")}
-  return {P,keys,playerStep,nearbyBuilding,NODES,ADJ,walkEntry,buildingAt,nearestNode,BYDONG,astar,walkTo,toast(){},walkPath};
+  return {P,keys,playerStep,nearbyBuilding,get facing(){return facing;},NODES,ADJ,walkEntry,buildingAt,nearestNode,BYDONG,astar,walkTo,toast(){},walkPath};
 `)(D,window,P,B,BYDONG);
 const snapshot=JSON.stringify([G.NODES,G.ADJ]);
 const door=G.NODES[wing.door].slice(0,2),plaza=D.r[290].p[0];
@@ -155,7 +155,7 @@ function follow(from,id,dt){
 // too far from the actual front door to trigger a manual visit.
 const art=BYDONG.get("151");
 const artShell=window.BuildingGeometry.shellProfile({d:"151",p:art.p},25,28,()=>26);
-Object.assign(art,{walkEntry:artShell.walkEntry,walkThrough:artShell.walkThrough});
+Object.assign(art,{walkEntry:artShell.walkEntry,walkThrough:artShell.walkThrough,entryDistance:artShell.entryDistance});
 POS.moa={b:art,c:art.c,r:50.816};
 const routeStart=[-219,-438],serviceEnd=D.r[745].p.at(-1);
 check(routeStart,"moa",art.walkEntry,"en");
@@ -168,6 +168,27 @@ for(const dt of [1/60,1/20,1/30]){
   P.mtB=null;
   assert.equal(G.nearbyBuilding(4.5),art);
 }
+// Under the cantilever the west path and the east tunnel pass right
+// through the upper footprint. A blank wall is not a visitor entrance.
+const artPlan=window.BuildingGeometry.artMuseum(art.p);
+function prompt(u,w,aim){
+  const {W}=artPlan;
+  [P.x,P.z]=W(u,w);
+  const [x,z]=W(...aim);
+  P.yaw=Math.atan2(x-P.x,z-P.z);P.mtB=null;P.mt=null;P.route=[];
+  G.playerStep(1/30);
+  return [G.facing===art,G.nearbyBuilding(4.5)===art];
+}
+for(let u=8;u<=46;u+=.5){
+  assert.deepEqual(prompt(u,2.18,[u,6]),[false,false],"west wall "+u);
+  assert.deepEqual(prompt(u,21.5,[u,18]),[false,false],"east tunnel "+u);
+}
+for(const u of [41.8,42.59,43.6,45.6]){
+  for(const w of [15.88,16.88,17.88])assert.deepEqual(prompt(u,w,[41,16.88]),[true,true]);
+}
+assert.deepEqual(prompt(40.12,20.99,[40,19]),[false,false],"behind the door");
+P.mtB=art;G.playerStep(1/30);assert.notEqual(G.facing,art,"stale goal behind the wall");
+P.mtB=null;
 // Include the real post-step slope correction. Its previous position is
 // reset at a guided turn so an extra push cannot carry the player past it.
 const move=read("movement.js");

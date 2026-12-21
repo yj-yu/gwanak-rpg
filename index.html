@@ -764,6 +764,7 @@ D.b.forEach((b,idx)=>{
   const obj={i:idx,name:b.n,label,dong:b.d,al:b.al||[],en:b.en,fl:b.fl,k,p:b.p,c:b.c,h:b.h,H,top:minG+H,ground:minG,inCampus:b.in,mesh:m,occ:0,door:null,hs:b.hs,style};
   if(profile){obj.fl=profile.fl;obj.h=profile.h;}
   if(profile?.walkEntry)obj.walkEntry=profile.walkEntry;
+  if(profile?.entryDistance)obj.entryDistance=profile.entryDistance;
   if(profile?.postAt)obj.postAt=profile.postAt;
   if(profile?.walkThrough)obj.walkThrough=profile.walkThrough;
   if(b.wingOf)obj.wingOf=b.wingOf;
@@ -1338,9 +1339,11 @@ const _nbSeen=new Set();
 function nearbyBuilding(r){const external=window.Yeongeon?.nearbyBuilding?.(P.x,P.z,r);if(external)return external;let best=null,bd=r;const gx=Math.floor(P.x/GRID),gz=Math.floor(P.z/GRID);_nbSeen.clear();
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=bgrid.get(gcell(gx+i,gz+j));if(!l)continue;for(const b of l){if(_nbSeen.has(b)||b.collapsed)continue;_nbSeen.add(b);
     if(P.x<b.bb[0]-r||P.x>b.bb[2]+r||P.z<b.bb[1]-r||P.z>b.bb[3]+r)continue;
-    // The museum doors are 7 m in from the edge of the cantilever.
-    let d=b.dong==="151"&&b.walkEntry?Math.hypot(P.x-b.walkEntry[0],P.z-b.walkEntry[1]):1e9;
-    for(let k=0,m=b.p.length-1;k<b.p.length;m=k++)d=Math.min(d,segDist(P.x,P.z,b.p[m],b.p[k]));if(d<bd){bd=d;best=b;}}}
+    // A recessed door can be well inside the overhead footprint.
+    let d=1e9;
+    if(b.entryDistance&&r<=4.5)d=b.entryDistance(P.x,P.z);
+    else for(let k=0,m=b.p.length-1;k<b.p.length;m=k++)d=Math.min(d,segDist(P.x,P.z,b.p[m],b.p[k]));
+    if(d<bd){bd=d;best=b;}}}
   return entranceBuilding(best);}
 let facing=null; // 가까운 건물
 function chooseDest(b){const L=b.line,here=b.stop;cardOpen("셔틀 탑승",L.name+(b.extra?", 증편":"")+", 어디서 내릴까요?",`<p class="note">${esc(L.name)} 노선 순서대로예요. 정류장에 도착하면 자동으로 내려요. 창을 닫으면 E로 다음 정류장에서 내릴 수 있어요.</p>`);
@@ -1693,6 +1696,7 @@ function playerStep(rdt){ // 실제 이동 시간(초). 정지 중이면 0
   if(Math.hypot(P.x-GATE[0],P.z-GATE[1])<40)P.walkFlag=true;
   if(!facing)facing=nearbyBuilding(4.5);
   if(!P.mt&&P.mtB){const nb=nearbyBuilding(25);if(nb===P.mtB||Math.hypot(NODES[P.mtB.door][0]-P.x,NODES[P.mtB.door][1]-P.z)<6)facing=P.mtB;else if(Math.hypot(P.mtB.c[0]-P.x,P.mtB.c[1]-P.z)>200)P.mtB=null;}
+  if(facing?.entryDistance&&facing.entryDistance(P.x,P.z)>4.5)facing=null;
 }
 
 /* ───────── 화면 갱신 ───────── */

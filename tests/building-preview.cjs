@@ -136,6 +136,8 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
       assert.equal(profile.parts.length,3);
       assert(profile.parts[0].raised);
       assert.deepEqual(b.walkEntry,W(front+1.33,door));
+      close(b.entryDistance(...b.walkEntry),0);
+      assert.equal(b.entryDistance(...W(front-1,door)),Infinity);
       assert.equal(b.walkThrough(...W(front-1,door)),false);
       for(const w of [2.25,21.5])for(let u=0;u<60;u+=.25)assert(b.walkThrough(...W(u,w)));
       const mesh=b.mesh.geometry;
