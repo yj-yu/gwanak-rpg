@@ -94,12 +94,16 @@ function start(){const g=G();if(!g||!g.scene||!g.NODES||!window.ASSETS||!ASSETS.
 setTimeout(start,1500);
 
 // 1) 자전거 거치대와 자전거: 중앙도서관, 학생회관 문 옆 (zone-assets의 경영, 사회대 거치대와 다른 곳)
-function bikes(g){for(const b of [g.LIB,g.SU].filter(Boolean)){const d=door(b);if(!d)continue;const tx=-d.nz,tz=d.nx;let site=null;
+function bikes(g){for(const b of [g.LIB,g.SU].filter(Boolean)){const rack=window.BuildingGeometry?.libraryApron?.(b)?.rack;
+  const d=rack||door(b);if(!d)continue;
+  const tx=-d.nz,tz=d.nx;
+  if(rack&&![-2,0,2].every(k=>ok(d.x+tx*k,d.z+tz*k,1.2)))continue;
+  let site=rack||null;
   for(const off of [6,-6,9,-9,12,-12])for(const out of [6,8,10]){if(site)break;const x=d.x+d.nx*out+tx*off,z=d.z+d.nz*out+tz*off;
     if([-2,0,2].every(k=>ok(x+tx*k,z+tz*k,1.2)))site={x,z};}
   if(!site)continue;const ry=Math.atan2(tx,tz)-Math.PI/2;// 거치대 x축을 건물 벽과 나란히
   AL.scene.sites.push({kind:"bikes",x:site.x,z:site.z,b:b.name});
-  AL.near(site.x,site.z,200,()=>{const y=g.hAt(site.x,site.z);const c=Math.cos(ry),s=Math.sin(ry);const A=[],Bv=[];
+  AL.near(site.x,site.z,200,()=>{const y=rack?g.standingHeight(site.x,site.z):g.hAt(site.x,site.z);const c=Math.cos(ry),s=Math.sin(ry);const A=[],Bv=[];
     for(let i=0;i<5;i++){if(rnd()<0.25)continue;const lx=-1.6+i*0.8,x=site.x+lx*c,z=site.z-lx*s;(rnd()<0.5?A:Bv).push({x,y,z,ry:ry+(rnd()-0.5)*0.12,color:[0xffffff,0xd8e6ff,0xffe0d8,0xe8ffe0][i%4]});}
     AL.instance("bike_rack",[{x:site.x,y,z:site.z,ry}],{parent:root,far:170});
     if(A.length)AL.instance("bicycle",A,{parent:root,far:150});if(Bv.length)AL.instance("bicycle_b",Bv,{parent:root,far:150});});}}
@@ -125,18 +129,27 @@ function birds(g){const avoid=[...(g.FOODS||[]),g.SU,g.LIB].filter(Boolean).map(
 
 // 3) 축제 부스 틀: 아크로폴리스 광장 가장자리에 빈 천막 3동, 현수막 틀, 파라솔 탁자
 function festival(g){const lm=window.Landmarks&&Landmarks.list?Landmarks.list().find(l=>l.id==="acro"):null;const cx=lm?lm.x:45,cz=lm?lm.z:262;
-  let site=null;for(const r of [16,20,24,12])for(let k=0;k<12&&!site;k++){const a=k/12*6.28,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r;const tx=-Math.sin(a),tz=Math.cos(a);
+  // The point 16 m east of the plaza centre is now the sloping median.
+  // Leave both stair flights clear and use the Student Center side instead.
+  const flights=!!window.Landmarks?.acroWidth;
+  let site=null;
+  if(flights){
+    const x=8.8,z=280.2,len=Math.hypot(cx-x,cz-z);
+    const tx=(cz-z)/len,tz=(x-cx)/len;
+    if([-4,0,4].every(o=>ok(x+tx*o,z+tz*o,2)))site={x,z,tx,tz};
+  }else for(const r of [16,20,24,12])for(let k=0;k<12&&!site;k++){const a=k/12*6.28,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r;const tx=-Math.sin(a),tz=Math.cos(a);
     if([-4,0,4].every(o=>ok(x+tx*o,z+tz*o,2)))site={x,z,tx,tz,a};}
   if(!site)return;AL.scene.sites.push({kind:"festival",x:site.x,z:site.z});
   AL.near(site.x,site.z,200,()=>{const ry=Math.atan2(cx-site.x,cz-site.z);// 앞이 광장 가운데를 본다
     AL.instance("canopy",[-1,0,1].map(o=>({x:site.x+site.tx*o*3.3,z:site.z+site.tz*o*3.3,ry,color:o?0xffffff:0xfff0e0})),{parent:root,far:180});
-    const fx=site.x+(cx-site.x)*0.18+site.tx*6.5,fz=site.z+(cz-site.z)*0.18+site.tz*6.5;
+    const reach=flights?16/Math.hypot(cx-site.x,cz-site.z):1;
+    const fx=site.x+(cx-site.x)*reach*.18+site.tx*6.5,fz=site.z+(cz-site.z)*reach*.18+site.tz*6.5;
     AL.make("banner_frame").then(m=>{const grp=new T.Group();grp.add(m);const cv=document.createElement("canvas");cv.width=512;cv.height=128;const c=cv.getContext("2d");
       c.fillStyle="#f7f7f2";c.fillRect(0,0,512,128);c.fillStyle="#1f4e8c";c.font="bold 46px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(I18N.L("관악 축제 부스 자리","Festival booth spot"),256,52);
       c.fillStyle="#555";c.font="26px sans-serif";c.fillText(I18N.L("동아리, 학과 신청은 학생회관에서","Clubs and departments sign up at the Student Center"),256,100);
       const pl=new T.Mesh(new T.PlaneGeometry(3.86,0.96),new T.MeshLambertMaterial({map:new T.CanvasTexture(cv)}));pl.position.set(0,1.75,0.03);grp.add(pl);
-      grp.position.set(fx,g.hAt(fx,fz),fz);grp.rotation.y=ry;grp.userData.__pfDone=1;root.add(grp);FAR.push({o:grp,far:160});});
-    const P=[];const T2=[];for(const o of [-1,1]){const x=site.x+(cx-site.x)*0.3+site.tx*o*2.2,z=site.z+(cz-site.z)*0.3+site.tz*o*2.2;if(ok(x,z,1.2)){P.push({x,z});T2.push({x,z});}}
+      grp.position.set(fx,g.standingHeight(fx,fz),fz);grp.rotation.y=ry;grp.userData.__pfDone=1;root.add(grp);FAR.push({o:grp,far:160});});
+    const P=[];const T2=[];for(const o of [-1,1]){const x=site.x+(cx-site.x)*reach*.3+site.tx*o*2.2,z=site.z+(cz-site.z)*reach*.3+site.tz*o*2.2;if(ok(x,z,1.2)){P.push({x,z});T2.push({x,z});}}
     if(P.length){AL.instance("parasol",P,{parent:root,far:150});AL.instance("cafe_table",T2,{parent:root,far:120});}
     const bx=site.x+site.tx*5.6,bz=site.z+site.tz*5.6;if(ok(bx,bz,0.5))AL.instance("trash_bin",[{x:bx,z:bz,ry}],{parent:root,far:110});});}
 

@@ -193,7 +193,7 @@ for(const r of D.r){
   if(r.t!=="steps"||r.tu)continue;
   for(let i=1;i<r.p.length;i++){
     const a=r.p[i-1],b=r.p[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
-    const width=r.width??window.Landmarks?.lawnStairWidth?.(a,b)??(len>30?10:len>18?5:2.8);
+    const width=window.Landmarks?.acroWidth?.(a,b)??r.width??window.Landmarks?.lawnStairWidth?.(a,b)??(len>30?10:len>18?5:2.8);
     if(width>0)stamp(...a,...b,width/2+.35,32);
   }
 }

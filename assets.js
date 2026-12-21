@@ -365,6 +365,8 @@ API.propDoor=(g,b)=>{
   // At 300 the map door ends in the garage. The outdoor tables and their
   // interaction points belong on the pedestrian forecourt beside the shop.
   if(b.dong==="300"&&window.B300?.off!==true)return {b,x:136.75,z:1206.5,nx:0,nz:-1};
+  const front=b.dong==="62"&&window.BuildingGeometry?.libraryApron?.(b);
+  if(front)return {b,...front.furniture,porch:front};
   const shift=b.dong==="76"&&renewedCafeteria;
   return {b,x:d[0]-(shift?12:0),z:d[1]-(shift?7.3:0),nx:dx/length,nz:dz/length};
 };

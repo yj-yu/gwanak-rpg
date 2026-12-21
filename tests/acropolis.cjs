@@ -44,6 +44,43 @@ async function verifyStructure(scene,porch,g,box,floor){
   assert.deepEqual(body.instanceMatrix.array,before,"fixed columns and gate bases must not move");
 }
 
+// The same nominal door is used for graph routing. It is seven metres
+// downhill of the porch and cannot also be the origin for loose props.
+function verifyApron(g,box,lm,flights) {
+  const b=g.B.find(q=>q.dong==="62");
+  assert.equal(b._clibP.length,13);
+  assert.notEqual(b.p.length,b._clibP.length,"the tunnel has been cut");
+  const active={...b,door:0},early={...active,p:b._clibP,_clibP:null};
+  const door=flights.flatMap(r=>r.p).find(q=>Math.hypot(q[0]-58.2,q[1]-281.9)<.1);
+  const world={THREE,location:{search:""},URLSearchParams,performance,BuildingGeometry:box.BuildingGeometry,
+    navigator:{userAgent:"node"},document:{currentScript:{hasAttribute:name=>name==="data-preview"}}};
+  world.window=world;
+  vm.runInNewContext(script("assets.js"),world,{filename:"assets.js"});
+  const prop=q=>world.ASSETS.propDoor({NODES:[door]},q);
+  const front=prop(active),before=prop(early);
+  assert(!!front.porch&&!!before.porch);
+  assert.deepEqual([front.x,front.z],[before.x,before.z]);
+  const slot=(point,r)=>{
+    for(const [dx,dz] of [[0,0],[r,0],[-r,0],[0,r],[0,-r]]){
+      const x=point.x+dx,z=point.z+dz;
+      assert(lm.stairFloor(x,z)==null,"prop overlaps a flight at "+x+", "+z);
+      assert(Number.isFinite(lm.plazaFloor(x,z)),"prop outside the plaza");
+    }
+  };
+  assert.equal(world.BuildingGeometry.libraryApron({...b,dong:"99"}),null);
+  for(const name of ["marker","rack"]){
+    assert.deepEqual(front.porch[name],before.porch[name]);
+    slot(front.porch[name],name==="rack"?2:.66);
+  }
+  for(const f of flights)assert.equal(lm.acroWidth(...f.p),18);
+  assert.equal(lm.acroWidth([0,0],[0,37]),null);
+  const {x,z,nx,nz}=front;
+  for(const [f,s,r] of [[2.2,-3.2,.55],[4,3,.8],[4,4.6,.45],[1.6,-2.2,.32],[1.6,2.2,.32],
+      [6,-1.2,1.4],[6,2.3,1.4],[6,5.8,1.4]]){
+    slot({x:x+nx*f+nz*s,z:z+nz*f-nx*s},r);
+  }
+}
+
 async function check(survey){
   const world={THREE}; world.window=world;
   vm.runInNewContext(script("building-geometry.js"),world);
@@ -72,6 +109,7 @@ async function check(survey){
   const grass=scene.getObjectByName("acro-garden");
   const flights=campus.r.filter(r=>r.t==="steps"&&lm.acroStair(...r.p));
   assert.equal(flights.length,2);
+  verifyApron(g,box,lm,flights);
   const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0));
 
   let rays=0,peak=0,edging=0;

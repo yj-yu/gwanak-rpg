@@ -185,6 +185,7 @@ const ACRO_FLIGHTS=[[[28.6,253.3],[58.2,281.9]],[[50.8,233.1],[77,261.5]]];
 API.acroStair=(a,b)=>ACRO_FLIGHTS.some(([p,q])=>
   (Math.hypot(a[0]-p[0],a[1]-p[1])<.5&&Math.hypot(b[0]-q[0],b[1]-q[1])<.5)||
   (Math.hypot(a[0]-q[0],a[1]-q[1])<.5&&Math.hypot(b[0]-p[0],b[1]-p[1])<.5));
+API.acroWidth=(a,b)=>API.acroStair(a,b)?ACRO_WIDTH:null;
 API.profileForSteps=(a,b,width,count,ground,paving)=>{
   const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),ux=dx/length,uz=dz/length,half=width/2;
   // The DEM does not resolve each riser. Use the mapped count when present, otherwise

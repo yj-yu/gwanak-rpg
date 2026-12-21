@@ -166,7 +166,7 @@ const TREE={
   flower:{trunk:null,can:null,pal:{spring:["#f6d84b","#f39ac0","#ffffff"],summer:["#e8455a","#ffffff","#a55bd6"],autumn:["#f2c230","#e7a12a","#f3e2b0"],winter:["#d9d2e6","#a8c7a0"]}}
 };
 const TREES=[];
-function tree(sp,x,z,s=1,src=""){const c=chunk(x,z);const y=gH(x,z);const ry=rnd()*6.283,ss=s*(.85+rnd()*.3);const d=TREE[sp];
+function tree(sp,x,z,s=1,src="",y=gH(x,z)){const c=chunk(x,z);const ry=rnd()*6.283,ss=s*(.85+rnd()*.3);const d=TREE[sp];
   if(d.trunk){const g=proto("trunk-"+sp,d.trunk).clone();M4.compose(VV.set(x,y-.05,z),QQ.setFromAxisAngle(UP,ry),SV.set(ss,ss,ss));g.applyMatrix4(M4);c.parts.push(g);}
   c.trees.push({sp,x,y:y-.05+ss*d.size[2],z,scale:ss,yaw:ry,j:rnd()});TREES.push(sp);use(x,z,1.2);}
 function flowers(x,y,z,w,d,n){const c=chunk(x,z);const l=[];for(let i=0;i<n;i++)l.push(part(G_ICO,"#ffffff",x+(rnd()-.5)*w,y,z+(rnd()-.5)*d,0,0,0,.26,.2,.26));const g=merge(l);c.trees.push({sp:"flower",g,j:rnd()});}
@@ -402,8 +402,21 @@ yield* place("rails",function*(){const inBp=p=>p[0]>X0+2&&p[0]<X1-2&&p[1]>Z0+2&&
 // 2-3b) 중앙도서관, 관정관 계단 둘레 적송(gwanjeong-snow.jpg: 계단길 옆 소나무)
 yield* place("cals-entrance-pine",function*(){if(new URLSearchParams(location.search).get("b200")!=="0")tree("pine",-177.869,480.207,1.04,"200동 현관 돌 화단");});
 yield* place("libpines",function*(){let n=0;for(const r of D.r){if(r.t!=="steps"||r.tu)continue;const m=r.p[Math.floor(r.p.length/2)];if(m[0]<20||m[0]>170||m[1]<230||m[1]>380)continue;
-    for(let i=1;i<r.p.length&&n<8;i++){const a=r.p[i-1],b=r.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<4)continue;if(window.LibStair&&LibStair.owns&&LibStair.owns(a,b))continue;const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;const W=L>30?10:L>18?5:2.8;
-      for(const sd of [-1,1]){const t=L*(.3+rnd()*.4),o=sd*(W/2+2.6);const x=a[0]+ux*t-uz*o,z=a[1]+uz*t+ux*o;if(free(x,z,2.2,{noWalk:true,lm:0}))  {tree("pine",x,z,.95);n++;}}}}
+    for(let i=1;i<r.p.length&&n<8;i++){
+      const a=r.p[i-1],b=r.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      if(L<4||window.LibStair?.owns?.(a,b))continue;
+      const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;
+      const apron=window.Landmarks?.acroWidth?.(a,b),W=apron??(L>30?10:L>18?5:2.8);
+      for(const sd of [-1,1]){
+        const t=L*(.3+rnd()*.4),o=sd*(W/2+2.6);
+        const x=a[0]+ux*t-uz*o,z=a[1]+uz*t+ux*o;
+        if(!free(x,z,2.2,{noWalk:true,lm:0}))continue;
+        // The banks follow the landings, several metres above the coarse DEM.
+        const y=apron?window.Landmarks.plazaFloor?.(x,z):null;
+        tree("pine",x,z,.95,"",y??gH(x,z));n++;
+      }
+    }
+  }
   CNT["도서관 계단 소나무"]=n;});
 
 // 2-4) 학생회관 앞: 나무 사각 화분(계절 꽃, kyujanggak.jpg 화분 형태) + 지붕 있는 자전거 거치대

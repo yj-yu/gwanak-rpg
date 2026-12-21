@@ -32,7 +32,21 @@
       const u=Math.abs((px-x)*a+(pz-z)*b-door),v=(px-x)*b-(pz-z)*a;
       return Math.abs(u-side)<post/2+pad&&Math.abs(v-front)<post/2+pad;
     };
-    return {at,bay,mid,door,side,front,post,yaw:Math.atan2(a,b),walkEntry,postAt};
+    // The old map node is the last stair. Keep the number stone, seating
+    // and rack on the apron and out of both approaches to the glass.
+    const outside=(u,v)=>{
+      const [x,z]=at(u,v);
+      return {x,z,nx:-b,nz:a};
+    };
+    const furniture=outside(door+2.2*bay,0);
+    const rack=outside(mid-bay,-3.8);
+    const marker=outside(door-.75*bay,-3.9);
+    return {at,bay,mid,door,side,front,post,yaw:Math.atan2(a,b),walkEntry,postAt,furniture,rack,marker};
+  }
+  // The tunnel replaces b.p with a split collision ring. Furniture
+  // installed before and after that cut follows the same street frontage.
+  function libraryApron(b) {
+    return b?.dong==="62"?libraryPorch(b._clibP||b.p):null;
   }
   // Keep the foot of the colonnade level before generating roads, plaza,
   // treads and shells. Work on the active ground mesh only. The saved map
@@ -510,5 +524,5 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     material.customProgramCacheKey = () => 'building-fill-light';
     return material;
   }
-  window.BuildingGeometry={shell,shellProfile,administration,adminSection,studentCenter,studentPorch,libraryPorch,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  window.BuildingGeometry={shell,shellProfile,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();

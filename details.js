@@ -40,7 +40,7 @@ const LIBS=(G.LIBS||[]),FOODS=(G.FOODS||[]),DORMS=(G.DORMS||[]),LECTS=(G.LECTS||
 /* 3) 파라솔 테이블: 식당, 학생회관, 도서관 앞 */
 {const pc=["#e74c3c","#2e86de","#27ae60","#f39c12"];const geos=pc.map(c=>{const p=[cyl("#ddd",0,0.72,0,0.5,0.04),cyl("#888",0,0.36,0,0.04,0.72),cyl("#ccc",0,1.4,0,0.025,1.4),part(CONE,c,0,2.25,0,0,0,0,2.4,0.55,2.4),cyl(c,0,2.0,0,1.2,0.04)];
     for(let i=0;i<4;i++){const a=i*Math.PI/2+0.4,x=Math.cos(a)*0.85,z=Math.sin(a)*0.85;p.push(box("#f5f5f5",x,0.45,z,0.4,0.05,0.4),box("#f5f5f5",x+Math.cos(a)*0.18,0.7,z+Math.sin(a)*0.18,0.06,0.45,0.4,0,-a,0),box("#aaa",x,0.22,z,0.04,0.45,0.04));}return merge(p);});
-  const pls=pc.map(()=>[]);let n=0;for(const d of doorsOf([...FOODS,G.SU,...LIBS].filter(Boolean)))for(let i=0;i<3;i++){const [x,z]=at(d,7+((i%2)*3),-4+i*3.4);if(free(x,z,1.5)){pls[(n++)%pc.length].push([x,z,rnd()*6]);}}
+  const pls=pc.map(()=>[]);let n=0;for(const d of doorsOf([...FOODS,G.SU,...LIBS].filter(Boolean)))for(let i=0;i<3;i++){const [x,z]=d.porch?at(d,6,-1.2+i*3.5):at(d,7+((i%2)*3),-4+i*3.4);if(free(x,z,1.5)){pls[(n++)%pc.length].push([x,z,rnd()*6]);}}
   stats.parasol=pls.reduce((a,pl,i)=>a+inst(geos[i],pl),0);SP.parasol=pls.flat();}
 
 /* 4) 게시판 포스터 (동아리 모집, 학생회, 스터디, 분실물) */
