@@ -111,6 +111,24 @@ function banks({api,seat,top,floor}){
   }
   assert.equal(api.stats.draws,3);assert(api.stats.tris.stone<10000);
 }
+function fixtures({api}){
+  const {heads,shell,beams}=api.meshes,verts=beams.geometry.attributes.position;
+  const ray=new T.Raycaster(),up=new T.Vector3(0,1,0),tips=new Map();
+  for(let i=0;i<verts.count;i++){
+    const p=new T.Vector3().fromBufferAttribute(verts,i);
+    if(p.y>api.Y0+.6)tips.set(p.toArray().join(),p);
+  }
+  assert.equal(tips.size,4);
+  for(const p of tips.values()){
+    assert(p.y>api.Y0+7,"clear the performers and sightlines");
+    ray.set(p,up);
+    const roof=ray.intersectObject(shell,false)[0],lamp=ray.intersectObject(heads,false)[0];
+    assert(roof&&roof.distance<.44,"fixture mounted on the underside of the hood");
+    assert(lamp&&lamp.distance<.42,"beam starts at its lamp");
+  }
+  beams.onBeforeRender();
+  assert(beams.material.transparent&&beams.material.opacity>0&&beams.material.opacity<=.125);
+}
 function routes({api,seat,b,floor,window}){
   function part(file,start,stop){
     const src=read(file),i=src.indexOf(start),j=src.indexOf(stop,i+1);
@@ -237,5 +255,6 @@ for(const mobile of [false,true]){
   banks(site);
   routes(site);
   stories(site);
+  fixtures(site);
 }
 console.log("OK Pungsan aisles, banks, routes, stories, both detail levels");

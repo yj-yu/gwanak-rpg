@@ -363,11 +363,24 @@ function build(){
   const shellGeo=toGeo(SHL);
   /* 무대 조명: 캐노피 밑 등기구(등 머리 메시) + 빛줄기, 바닥 빛 웅덩이(가산 혼합 메시 하나) */
   const BM2=Acc();const FIX=[[-24,7.4,"#ffe2a8"],[-8,7.0,"#ff7ad1"],[8,7.0,"#7ad8ff"],[24,7.4,"#ffe2a8"]];
-  for(const [ad,r,hc] of FIX){const t=PI+ad*D2R,p=at(t,r);const q=S.reduce((m,s)=>{const d=Math.hypot(s.x-p[0],s.z-p[1]);return d<m.d?{d,s}:m;},{d:1e9,s:S[0]}).s;
-    const yTop=q.yr+q.H-1.2;box(LH,p[0],yTop,p[1],0.45,0.45,0.4,t+ROT,[1,1,1]);
-    const tg=[SC[0]+(p[0]-SC[0])*0.15,SC[1]+(p[1]-SC[1])*0.15];const c=col(hc),N=14,R=2.3,yS=Y0+SH+0.02;
+  const under=q=>secPt(q,1-(1-archStart(q))/NV,false);
+  for(const [ad,r,hc] of FIX){
+    // Attach to a triangle under the lip. The closest point on the
+    // spine in plan can be the low end wall, a metre above the stage.
+    const t=PI+ad*D2R,target=at(t,r);
+    const gap=q=>{
+      const [x,,z]=under(q);
+      return Math.hypot(x-target[0],z-target[1]);
+    };
+    const q=mouth.reduce((a,b)=>gap(a)<gap(b)?a:b);
+    const i=mouth.indexOf(q),other=mouth[i+1]||mouth[i-1];
+    const mid=blend(under(q),under(other),.35);
+    const [x,y,z]=blend(mid,secPt(q,1,false),.22),yTop=y-.37;
+    box(LH,x,yTop,z,.45,.45,.4,t+ROT,[1,1,1]);
+    const spread=ad/15;
+    const tg=[SC[0]+cs*spread,SC[1]-sn*spread];const c=col(hc),N=14,R=2.3,yS=Y0+SH+0.02;
     for(let k=0;k<N;k++){const a0=k/N*2*PI,a1=(k+1)/N*2*PI;const b0=[tg[0]+Math.cos(a0)*R,yS,tg[1]+Math.sin(a0)*R],b1=[tg[0]+Math.cos(a1)*R,yS,tg[1]+Math.sin(a1)*R];
-      tri(BM2,[p[0],yTop,p[1]],b0,b1,UVG,UVG,UVG,[c,c.map(v=>v*0.12),c.map(v=>v*0.12)]);
+      tri(BM2,[x,yTop,z],b0,b1,UVG,UVG,UVG,[c,c.map(v=>v*0.12),c.map(v=>v*0.12)]);
       tri(BM2,[tg[0],yS,tg[1]],b0,b1,UVG,UVG,UVG,[c.map(v=>v*0.55),[0,0,0],[0,0,0]]);}}
   /* 재질, 메시 */
   const env=()=>(window.Render&&Render.envMap)||G.scene.environment||null;
@@ -383,7 +396,9 @@ function build(){
   const stone=new T.Mesh(toGeo(ST),STM);stone.receiveShadow=true;stone.castShadow=!MOBILE;stone.name="pungsan-stone";
   const heads=new T.Mesh(toGeo(LH),LHM);heads.name="pungsan-lamps";
   const beams=new T.Mesh(toGeo(BM2),BMM);beams.name="pungsan-beams";beams.visible=false;beams.renderOrder=3;
-  beams.onBeforeRender=()=>{const t=performance.now()/1000;BMM.opacity=0.42+0.12*Math.sin(t*2.1)+0.06*Math.sin(t*5.3);};
+  // Four double-sided cones can add eight layers on the same pixel.
+  // Keep the original timing, but let the paving show through the overlay.
+  beams.onBeforeRender=()=>{const t=performance.now()/1000;BMM.opacity=(.42+.12*Math.sin(t*2.1)+.06*Math.sin(t*5.3))*.18;};
   grp.add(stone,heads,beams);
   // 이름표, 높이 정보
   // The stamp belongs on the open plaza even after the venue gets a building number.
