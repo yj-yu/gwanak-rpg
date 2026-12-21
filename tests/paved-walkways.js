@@ -145,8 +145,41 @@ const {chromium} = require("playwright");
           }
         }
       }
-      return {samples,min,max,lowPoint,highPoint,probes,corner129,oldGaps,painted:[...new Set(painted)].sort(),cameraCut,road138,timber,lanes,plazas,court906,underpass,deckErrors,creekUnderpass,kerbClearance,treads,lamps:lamps.length,lampClashes};
+      // The strip is in the sign atlas, so its embossing reuses one draw.
+      // Compare the drawn tile centres with walking height, independent of
+      // the triangulation used to compute it. Do not count roadside signs.
+      const lawn=g.scene.getObjectByName("lm-chongjang");
+      const stone=lawn.getObjectByName("lawn-forecourt");
+      const tiles=[],corners=[];
+      let heightError=0,spaceError=0,roads=0,across=0,bias=false;
+      lawn.traverse(o=>{
+        if(!o.isMesh||!o.material?.transparent||!o.material.map)return;
+        const {uv,position:p}=o.geometry.attributes;if(!uv)return;
+        for(let i=0;i+5<p.count;i+=6){
+          const u=uv.getX(i),v=uv.getY(i);
+          if(u<=.5||u>=.75||v<=.25||v>=.375)continue;
+          const x=(p.getX(i)+p.getX(i+2))/2,z=(p.getZ(i)+p.getZ(i+2))/2;
+          const h=(p.getY(i)+p.getY(i+2))/2;
+          if(u>.625)corners.push(tiles.length);
+          else if(v!==uv.getY(i+1))across++;
+          heightError=Math.max(heightError,Math.abs(h-g.standingHeight(x,z)));
+          for(let j=i;j<i+6;j++)
+            if(Roads.isRoad(p.getX(j),p.getZ(j))||Roads.isCrosswalk(p.getX(j),p.getZ(j)))roads++;
+          if(tiles.length){
+            const a=tiles.at(-1);
+            spaceError=Math.max(spaceError,Math.abs(.3-Math.hypot(a[0]-x,a[1]-z)));
+          }
+          tiles.push([x,z]);
+          bias=o.material.polygonOffset&&o.material.polygonOffsetFactor===stone.material.polygonOffsetFactor;
+        }
+      });
+      const promenade={count:tiles.length,corners,spaceError,heightError,roads,across,bias};
+      return {promenade,samples,min,max,lowPoint,highPoint,probes,corner129,oldGaps,painted:[...new Set(painted)].sort(),cameraCut,road138,timber,lanes,plazas,court906,underpass,deckErrors,creekUnderpass,kerbClearance,treads,lamps:lamps.length,lampClashes};
     });
+    const walk=result.promenade;
+    assert.equal(walk.count,385);assert.deepEqual(walk.corners,[0,234,240,384]);
+    assert.equal(walk.across,5);assert.equal(walk.roads,0);
+    assert(walk.bias&&walk.spaceError<.001&&walk.heightError<.002,"broken tactile walk "+JSON.stringify(walk));
     assert(result.samples>0 && result.min>=0 && result.max<.035, "Pavement crossed or bridged terrain "+JSON.stringify(result));
     assert(result.probes.every(h => h!==null && Math.abs(h)<.08), "Broken paving across a surveyed route "+JSON.stringify(result.probes));
 

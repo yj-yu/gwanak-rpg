@@ -247,6 +247,27 @@ drawBoard(7,"공대폭포","관악산 계곡물이 쉬어 가는 곳");
 drawBoard(8,"6·15 남북공동선언 기념공원","",{bg:"#8e8a82",fg:"#2c2a27",plain:true,center:true,ts:40});
 drawBoard(9,"조형물, 무제","스테인리스, 화강석, 청동",{bg:"#2b2b2b",bar:"#bbbbbb",ts:40});
 drawBoard(10,"관악산공원 입구","서울둘레길, 관악산역, 계곡 물놀이장");
+// 남쪽 보행로. 안내판 도화지의 빈 11번 칸에 30cm 선형과 점형 블록을 같이 담는다.
+{
+  const [sx,sy]=slotRect(11);
+  ag.save();
+  for(let i=0;i<2;i++){
+    ag.save();ag.translate(sx+i*128,sy);
+    ag.fillStyle="#b79344";ag.fillRect(0,0,128,128);
+    ag.fillStyle="#8d7237";ag.fillRect(6,6,116,116);
+    ag.fillStyle="#d8af4e";ag.fillRect(8,8,112,112);
+    for(let y=0;y<(i?6:1);y++)for(let x=0;x<(i?6:4);x++){
+      const a=i?19.5+x*17.8:23.5+x*27,b=i?19.5+y*17.8:64;
+      for(const [d,c] of [[1.7,"#af843a"],[-1.1,"#f8dc86"],[0,"#ebc659"]]){
+        ag.fillStyle=c;
+        if(i){ag.beginPath();ag.arc(a+d,b+d,5,0,Math.PI*2);ag.fill();}
+        else ag.fillRect(a-5+d,13+d,10,102);
+      }
+    }
+    ag.restore();
+  }
+  ag.restore();
+}
 drawBoard(12,"민주화의 길 →","4·19 기념탑에서 1.2km",{bg:"#3a4652",bar:"#f2f2f2"});
 drawBoard(13,"원형 광장","중앙도서관 남쪽 계단길");
 drawBoard(14,"정문 광장","24시간 깨어 있는 학문의 전당");
@@ -435,9 +456,76 @@ function ring(P,step,inset){const out=[];const n=P.length;let sgn=null;
       out.push({x:x+nx*inset,z:z+nz*inset,nx,nz,ang:Math.atan2(ux,uz)});}}return out;}
 
 /* ═════════ 1) 총장잔디 ═════════ */
+// Keep the existing floor queries on the actual triangles, including the
+// crowns of the stone walk and the shallow folds between the two squares.
+// drape and merge both return unindexed, world-space geometry. A cell keeps
+// only an array reference and vertex offset per face. Build once on load.
+function plazaGrid(){
+  const cells=new Map();
+  function add(g){
+    const p=g.attributes.position.array;
+    for(let j=0;j<p.length;j+=9){
+      const x0=Math.floor(Math.min(p[j],p[j+3],p[j+6])/3),x1=Math.floor(Math.max(p[j],p[j+3],p[j+6])/3);
+      const z0=Math.floor(Math.min(p[j+2],p[j+5],p[j+8])/3),z1=Math.floor(Math.max(p[j+2],p[j+5],p[j+8])/3);
+      for(let i=x0;i<=x1;i++)for(let k=z0;k<=z1;k++){
+        const key=i*256+k;
+        let bucket=cells.get(key);if(!bucket)cells.set(key,bucket=[]);
+        bucket.push(p,j);
+      }
+    }
+  }
+  function at(x,z){
+    if(x< -110||x>110||z<86||z>324)return;
+    const v=cells.get(Math.floor(x/3)*256+Math.floor(z/3));
+    if(!v)return;
+    let top;
+    for(let i=0;i<v.length;i+=2){
+      const p=v[i],j=v[i+1],ax=p[j],az=p[j+2],dx=x-ax,dz=z-az;
+      const a=p[j+3]-ax,b=p[j+5]-az,d=p[j+6]-ax,e=p[j+8]-az,det=a*e-b*d;
+      if(Math.abs(det)<1e-8)continue;
+      const u=(dx*e-dz*d)/det,w=(dz*a-dx*b)/det;
+      if(u< -1e-5||w< -1e-5||u+w>1.00001)continue;
+      const h=p[j+1],y=h+u*(p[j+4]-h)+w*(p[j+7]-h);
+      if(top==null||y>top)top=y;
+    }
+    return top;
+  }
+  return {add,at};
+}
+const plaza=plazaGrid();
+// 정보화본부와 행정관 사이. 서울대 2026.8 보도 정비도에서 두 모서리를
+// OSM 1544364826의 교차점에 맞췄다. 진행 방향은 짧게 꺾여 다시 광장으로 향한다.
+function guideBlocks(owner){
+  const ox=-78.3,oz=195.7,len=Math.hypot(49.5,49.8),c=49.5/len,s=49.8/len;
+  const pos=[],uv=[],size=.3,[sx,sy]=slotRect(11);
+  function tile(i,j,dots,across=false){
+    const corners=[];
+    for(const [a,b] of [[0,0],[1,0],[1,1],[0,1]]){
+      const side=size*(i+a-.5),along=size*(j+b-.5),x=ox+c*along-s*side,z=oz+s*along+c*side;
+      const y=plaza.at(x,z);if(y==null||RDQ(x,z))return;
+      corners.push([x,y+.009,z,(sx+(dots?128:0)+6+(across?b:a)*116)/1024,1-(sy+6+(across?a:b)*116)/1024]);
+    }
+    for(const k of [0,1,2,0,2,3]){
+      const [x,y,z,u,v]=corners[k];pos.push(x,y,z);uv.push(u,v);
+    }
+  }
+  for(let j=0;j<=234;j++)tile(0,j,j===0||j===234);
+  for(let i=1;i<=6;i++)tile(i,234,i===6,true);
+  for(let j=235;j<=378;j++)tile(6,j,j===378);
+  if(!pos.length)return;
+  const g=new T.BufferGeometry();
+  g.setAttribute("position",new T.Float32BufferAttribute(pos,3));
+  g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  plaza.add(g);owner.sign.push(g);
+  // Match the stone's slope bias. Otherwise the paving can occlude the
+  // strip only a few metres from a pedestrian camera at grazing angles.
+  const {polygonOffset,polygonOffsetFactor,polygonOffsetUnits}=ovMat("granite");
+  owner.signMaterial=Object.assign(SIGNMAT.clone(),{polygonOffset,polygonOffsetFactor,polygonOffsetUnits});
+}
+let forecourt;
 const CJ=[[-99.0,160.7],[-29.1,93.2],[21.1,144.4],[-48.9,211.9],[-68.4,192.0]];
 {const st=L("chongjang",70);const ax=Math.atan2(93.2-160.7,-29.1+99.0),ca=Math.cos(ax),sa=Math.sin(ax);
-  overlay(st,CJ,"lawn",{lift:0.07,maxE:3.5,uv:(x,z)=>[(x*ca+z*sa)/10,(-x*sa+z*ca)/10]});
+  const grass=overlay(st,CJ,"lawn",{lift:0.07,maxE:3.5,uv:(x,z)=>[(x*ca+z*sa)/10,(-x*sa+z*ca)/10]});
   curb(st,CJ,0.17,0.26);
   // 둘레 산책로 띠(화강석) — 잔디 바로 바깥 1.6m
   {const out=[];const cc=centroid(CJ);for(const p of CJ){const dx=p[0]-cc[0],dz=p[1]-cc[1],l=Math.hypot(dx,dz);out.push([p[0]+dx/l*2.3,p[1]+dz/l*2.3]);}
@@ -453,6 +541,16 @@ const CJ=[[-99.0,160.7],[-29.1,93.2],[21.1,144.4],[-48.9,211.9],[-68.4,192.0]];
     const [x,z]=at(u,v);st.parts.push(box(color,x,(bottom+top)/2,z,width,top-bottom,depth,angle));};
   const paving=overlay(st,rect(-2,99,-0.8,39.5),"granite",{lift:0.095,maxE:2});
   paving.name="lawn-forecourt";
+  // 도면의 북쪽 좁은 보도부터 60동 앞까지 이어 붙인다. 서쪽 536번
+  // 진입로와 남쪽 아크로폴리스의 경계를 넘지 않게 끝점을 공유한다.
+  const laneRing=[
+    at(104,-35.5),at(101.6,-16.3),at(98.6,-15.6),at(98.6,-.8),at(99,-.8),at(99,39.5),
+    at(95,39.5),at(95,46),at(97.2,46),at(97.2,56.6),at(95,56.6),at(95,69.3),
+    [1,262],[-8.25,271.25],at(109.6,38.9),at(108.1,36.4),at(110.15,-34.2)
+  ];
+  const lane=drape(laneRing,{lift:.095,maxE:2});
+  paving.geometry=merge([paving.geometry,lane],true);
+  plaza.add(paving.geometry);forecourt=st;
   // 잔디 양옆의 포장 띠와 가느다란 포장선은 사진처럼 잔디 안쪽에서 끝난다.
   const pavingPolys=[];
   const path=(p)=>pavingPolys.push(drape(p,{lift:0.115,maxE:2}));
@@ -464,6 +562,7 @@ const CJ=[[-99.0,160.7],[-29.1,93.2],[21.1,144.4],[-48.9,211.9],[-68.4,192.0]];
     }
   }
   const fingers=new T.Mesh(merge(pavingPolys,true),ovMat("granite"));
+  plaza.add(grass.geometry);plaza.add(fingers.geometry);
   fingers.receiveShadow=true;st.g.add(fingers);
 
   // 낮은 화강석 앉음벽, 목재 좌판, 관목과 작은 교목. 섬 사이를 보행로로 열어 둔다.
@@ -554,11 +653,14 @@ const CJ=[[-99.0,160.7],[-29.1,93.2],[21.1,144.4],[-48.9,211.9],[-68.4,192.0]];
       pg.push(box(C.wood,0,0.52,-0.85,3.4,0.08,0.52),box(C.wood,0,0.52,0.85,3.4,0.08,0.52));
       for(const z0 of [-0.85,0.85])for(const x0 of [-1.3,1.3])pg.push(box(C.iron,x0,0.3,z0,0.08,0.42,0.42));
       st.parts.push(xf(merge(pg),px,y,pz,ang));}}
-  st.cull=[{P:CJ,inset:1},{P:rect(-2,99,0,39),inset:0.6}];}
+  st.cull=[{P:CJ,inset:1},{P:rect(-2,99,0,39),inset:0.6},{P:laneRing,inset:.35}];}
 
 /* ═════════ 2) 아크로폴리스 + 3) 중앙도서관 앞 계단 ═════════ */
 const ACRO=[[1,262],[63,202],[104,247],[64,288],[39,311],[6,321],[-15,278]];
-{const st=L("acro",60);overlay(st,ACRO,"granite",{lift:0.11,maxE:2.5,uv:(x,z)=>[x/6,z/6]});
+{const st=L("acro",60);const pavement=overlay(st,ACRO,"granite",{lift:0.11,maxE:2.5,uv:(x,z)=>[x/6,z/6]});
+  plaza.add(pavement.geometry);
+  guideBlocks(forecourt);
+  API.plazaFloor=plaza.at;
   // 대자보 벽: 학생회관 쪽 낮은 벽에 색색 종이
   {const ax=-6,az=283,ang=Math.atan2(21,45)+Math.PI/2;const ps=[box("#d9d2c4",0,0.9,0,7.5,1.8,0.25),box("#8c8578",0,1.84,0,7.7,0.1,0.35)];
     const cols=["#fff8dc","#ffffff","#ffe4b5","#f5f5f5","#fff0f5","#e0ffe0","#ffffe0"];for(let i=0;i<9;i++){const w=0.55+rnd()*0.35,h=0.7+rnd()*0.35;ps.push(box(cols[i%7],-3.3+i*0.8,0.95+(rnd()-.5)*0.3,0.14,w,h,0.01));ps.push(box(i%3?"#1a1a1a":"#c0392b",-3.3+i*0.8,1.18+(rnd()-.5)*0.2,0.15,w*0.7,0.06,0.005));}
@@ -1123,7 +1225,7 @@ for(const st of LMS){
   if(st.parts.length){const m=new T.Mesh(merge(st.parts),MAT);m.castShadow=true;m.receiveShadow=true;st.g.add(m);st.static=m;}
   if(st.detParts.length){const m=new T.Mesh(merge(st.detParts),MAT);m.castShadow=true;m.receiveShadow=true;st.det.add(m);}
   if(st.glow.length){st.det.add(new T.Mesh(merge(st.glow),GLOW));}
-  if(st.sign.length){const g=merge(st.sign.map(f=>{if(!f.attributes.normal)f.computeVertexNormals();return f;}),true);st.det.add(new T.Mesh(g,SIGNMAT));}
+  if(st.sign.length){const g=merge(st.sign.map(f=>{if(!f.attributes.normal)f.computeVertexNormals();return f;}),true);st.det.add(new T.Mesh(g,st.signMaterial||SIGNMAT));}
   if(st.flowers.length){const m=new T.Mesh(merge(st.flowers.map(shadeY)),FLOWER);st.det.add(m);}
   try{if(G.makeLabel&&st.id!=="libsteps"&&st.id!=="ojak"){const s=G.makeLabel(st.d.name,"랜드마크");s.scale.multiplyScalar(0.62);const [x,z]=st.c;s.position.set(x,gH(x,z)+(st.id==="m419"?15:st.id==="fall"?8:6.5),z);s.visible=false;root.add(s);st.label=s;window.Labels&&Labels.register("landmark",s);}}catch(e){}
   st.parts=st.detParts=st.glow=st.sign=st.flowers=null;}

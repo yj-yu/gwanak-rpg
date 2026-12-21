@@ -2987,7 +2987,13 @@ function entranceFloor(x,z){
   if(x>=85&&x<=146&&z>=1266&&z<=1498)return window.EngTowers?.surf301?.(x,z);
   if(x>7&&x<16&&z>1469&&z<1494)return window.ZoneEng?.entry310Floor?.(x,z);
   if(x>66&&x<73.4&&z>1441&&z<1449)return window.ZoneEng?.entry311Floor?.(x,z);
-  if(!(ras(x,z)&(1|4)))return window.Landmarks?.stairFloor?.(x,z)??window.CampusWalkways?.groundDeckHeight?.(x,z);
+  if(!(ras(x,z)&(1|4))){
+    const steps=window.Landmarks?.stairFloor?.(x,z)??window.CampusWalkways?.groundDeckHeight?.(x,z);
+    if(steps!=null)return steps;
+    const y=window.Landmarks?.plazaFloor?.(x,z);
+    if(y!=null)return Math.max(y,visibleGround(x,z));
+    return;
+  }
   return window.CampusWalkways?.groundDeckHeight?.(x,z,roadSurface);
 }
 API.lift=(x,z)=>{if(x<X0||x>X1||z<Z0||z>Z1)return 0;const floor=entranceFloor(x,z);if(floor!=null)return floor-G.hAt(x,z);const landing=corner129Offset(x,z);if(landing!=null)return gH(x,z)+LIFT+landing-G.hAt(x,z);const r=ras(x,z);if(!(r&(1|4)))return visibleGround(x,z)-G.hAt(x,z);return gH(x,z)-G.hAt(x,z)+LIFT+calmingHeight(x,z)+((r&4)&&!(r&8)?CURB:0);};
