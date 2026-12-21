@@ -105,6 +105,11 @@ ok("회귀 확인: Peak.cV에 FUNKEYS('drill')가 등록되어 전직/단계 시
   [G.P.x,G.P.z]=[393.6,402.2];
   ok("광장에서 의뢰 시간을 소비하지 않음",clear());
   [G.P.x,G.P.z]=c;
+  ok("버들골 중심에서 열기구 탑승을 가로채지 않음",clear());
+  const balloon=[435.91,373.65];
+  ok("안내 목적지와 열기구 탑승 반경이 겹치지 않음",
+    dest&&Math.hypot(dest.x-balloon[0],dest.z-balloon[1])>dest.r+13);
+  [G.P.x,G.P.z]=[dest.x,dest.z];
   ok("같은 요청이 잔디에서 한 번만 완료됨",/자리 정돈/.test(X.hint(""))&&X.interact()&&item.done&&!X.interact()&&spent===20&&lawn.r===60);
 }
 
