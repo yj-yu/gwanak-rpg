@@ -316,6 +316,66 @@ function polyline(pts){const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i
   let j=0;return {len:cum[cum.length-1],at(s){s=Math.max(0,Math.min(cum[cum.length-1],s));if(cum[j]>s)j=0;while(j<cum.length-2&&cum[j+1]<s)j++;const a=pts[j],b=pts[j+1]||a,L=(cum[j+1]-cum[j])||1,t=(s-cum[j])/L;
     const dx=(b[0]-a[0])/L,dz=(b[1]-a[1])/L;return {x:a[0]+(b[0]-a[0])*t,z:a[1]+(b[1]-a[1])*t,dx,dz};}};}
 
+// Fitting by height can leave a boulder more than 4 m wide on each
+// side. Keep its centre and orientation, but fit the entire model into
+// the available grass. Run once, after the road raster is available.
+function fitBoulders(roads,obj,placements,batches,pad,ways,walk){
+  if(!batches.length)return;
+  const p=new T.Vector3(),m=new T.Matrix4(),adjust=new T.Matrix4();
+  let r2=0;
+  // glbInstanced has already updated the fitted model's world matrices.
+  obj.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    const a=mesh.geometry.attributes.position;
+    for(let i=0;i<a.count;i++){
+      p.fromBufferAttribute(a,i).applyMatrix4(mesh.matrixWorld);
+      r2=Math.max(r2,p.x*p.x+p.z*p.z);
+    }
+  });
+  const radius=Math.sqrt(r2);
+  // The traffic mask covers streets, steps and kerbs. Park paths belong
+  // to a different layer. Use the same centrelines and widths as their paving.
+  const room=placements.map(p=>p[4]*radius);
+  if(walk&&ways)for(let wi=0;wi<ways.length;wi++){
+    const r=ways[wi];
+    if(!walk.pavedSurface(r,wi)&&!walk.isDirtTrail(r,wi))continue;
+    const margin=walk.width(r,wi)/2+.12;
+    const line=r.p;
+    for(let j=1;j<line.length;j++){
+      const [a,b]=line[j-1],[c,d]=line[j],dx=c-a,dz=d-b,len2=dx*dx+dz*dz;
+      const x0=Math.min(a,c)-margin,x1=Math.max(a,c)+margin,z0=Math.min(b,d)-margin,z1=Math.max(b,d)+margin;
+      for(let i=0;i<placements.length;i++){
+        const x=placements[i][0],z=placements[i][2],limit=room[i];
+        if(x<x0-limit||x>x1+limit||z<z0-limit||z>z1+limit)continue;
+        const t=len2?Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/len2)):0;
+        room[i]=Math.min(limit,Math.max(0,Math.hypot(x-a-t*dx,z-b-t*dz)-margin));
+      }
+    }
+  }
+  let changed=false;
+  for(let i=0;i<placements.length;i++){
+    const [x,y,z,,scale]=placements[i],r=radius*scale;
+    let fit=room[i];
+    if(fit>pad&&roads.blocked(x,z,fit)&&!roads.blocked(x,z,pad)){
+      let lo=pad,hi=fit;
+      for(let j=0;j<5;j++){
+        const mid=(lo+hi)/2;
+        if(roads.blocked(x,z,mid))hi=mid;else lo=mid;
+      }
+      fit=lo;
+    }
+    if(fit>=r)continue;
+    const k=fit/r;
+    // Premultiply around the common base so the top and sides stay together.
+    adjust.makeScale(k,k,k);
+    if(k)adjust.setPosition(x*(1-k),y*(1-k),z*(1-k));
+    for(const im of batches){
+      im.getMatrixAt(i,m);im.setMatrixAt(i,m.premultiply(adjust));
+    }
+    changed=true;
+  }
+  if(changed)for(const im of batches)im.instanceMatrix.needsUpdate=true;
+}
 /* GLB 하나를 여러 곳에 인스턴싱 (메시마다 InstancedMesh 하나) */
 function glbInstanced(scene,obj,pl,shadow=true,instances){if(!obj||!pl.length)return 0;obj.updateMatrixWorld(true);const M=new T.Matrix4(),q=new T.Quaternion(),Y=new T.Vector3(0,1,0);
   obj.traverse(m=>{if(!m.isMesh)return;const local=m.matrixWorld.clone();const im=new T.InstancedMesh(m.geometry,m.material,pl.length);
@@ -544,8 +604,15 @@ function attach(G){
         [bag.fr,bag.fy,bag.fp][i%3].push([x,G.hAt(x,z),z,rng()*6,1.2]);
       }
     }
-    const put=(n,a)=>{const c0=scene.children.length;st3[n]=(st3[n]||0)+glbInstanced(scene,NAT[n],a,false);
-      for(const im of scene.children.slice(c0))if(im.isInstancedMesh){im.name=im.name||"veg-"+n;im.userData.veg=VPAD;if(RD&&RD.whenReady)RD.whenReady(R=>R.clearInstances(im,VPAD));}};
+    const put=(n,a)=>{
+      const items=[];
+      st3[n]=(st3[n]||0)+glbInstanced(scene,NAT[n],a,false,items);
+      for(const im of items){im.name=im.name||"veg-"+n;im.userData.veg=VPAD;}
+      if(items.length&&RD?.whenReady)RD.whenReady(R=>{
+        if(n==="rock_largeA")fitBoulders(R,NAT[n],a,items,VPAD,G.D?.r,window.CampusWalkways);
+        for(const im of items)R.clearInstances(im,VPAD);
+      });
+    };
     put("rock_largeA",bag.rock);put("rock_smallA",bag.rockS);put("plant_bushDetailed",bag.bush);put("plant_bushLarge",bag.bushL);put("grass_large",bag.grass);
     put("flower_redA",bag.fr);put("flower_yellowA",bag.fy);put("flower_purpleA",bag.fp);put("stump_round",bag.stump);put("log",bag.log);
     // 등산로 입구 표지

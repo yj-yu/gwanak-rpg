@@ -342,17 +342,20 @@ function check(mobile,sloped=false) {
   const boot=script('index.html'),start=boot.indexOf('  pts.forEach(([x,z],i)=>{');
   const loop=boot.slice(start,boot.indexOf('  if(window.Forest&&Forest.thin){seed=',start));
   assert.ok(start>=0&&loop.includes('setMatrixAt(j,o3.matrix)'));
-  const pts=[[50.9156265,373.618744],[13.5,378.6],[46.53,382.17],[42.2,336.7]];
+  const artCourt=ctx.BuildingGeometry.artMuseum(campus.b.find(b=>b.d==="151").p);
+  const pts=[[50.9156265,373.618744],[13.5,378.6],artCourt.W(49,2.1),
+             [46.53,382.17],[42.2,336.7],artCourt.W(50,19)];
   let calls=0;
-  const batch=()=>new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial(),2);
+  const batch=()=>new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial(),3);
   const pine=batch(),broad=batch();
-  vm.runInNewContext(loop,{pts,half:2,pine,broad,o3:new THREE.Object3D(),col:new THREE.Color(),hAt:height,
+  vm.runInNewContext(loop,{pts,half:3,pine,broad,artCourt,o3:new THREE.Object3D(),col:new THREE.Color(),hAt:height,
     rnd:()=>{calls++;return .65;},BuildingGeometry:ctx.BuildingGeometry});
   assert.equal(calls,6*pts.length);
   for(const m of [pine,broad]){
     const matrix=new THREE.Matrix4();
     m.getMatrixAt(0,matrix);assert.equal(matrix.elements[5],0);
     m.getMatrixAt(1,matrix);assert.ok(matrix.elements[5]>1);
+    m.getMatrixAt(2,matrix);assert.equal(matrix.elements[5],0,"trees outside the museum paving only");
   }
   for(const file of ['facade-opening.js','central-library.js'])vm.runInContext(script(file),ctx,{filename:file});
   assert.equal(ctx.CentralLib.error,undefined);
