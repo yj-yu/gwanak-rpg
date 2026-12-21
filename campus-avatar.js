@@ -65,7 +65,7 @@ window.CampusAvatar={
    // 초기 UI, NPC 목록이나 메타데이터 요청이 끊겼다면 다음 옷장 열기에서만 다시 시도한다.
    if(!core&&status==="failed"&&(window.__g||window.RoomPreview))start(window.__g||{},!!window.RoomPreview);
    whenReady(()=>{
-     if(core.mgr.wardrobeOpen||document.querySelector("#gm-title,#gm-pause,dialog[open]"))return;
+     if(core.mgr.wardrobeOpen||document.querySelector("#gm-title,#gm-pause,dialog[open],#wl-turn:not([hidden])"))return;
      window.__g?.clearWalkKeys?.();
      core.mgr.toggleWardrobe(true);
    });
