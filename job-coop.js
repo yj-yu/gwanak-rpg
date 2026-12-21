@@ -75,9 +75,9 @@ const placeOf=at=>{
   const PX=window.Peak&&Peak._ext;if(!PX||!G)return null;
   const tg=T(()=>PX.tgP[at](),null);
   // The general lawn marker is inside the balloon launch. The gathering
-  // is on the grass 16 m south, away from both seats and boarding prompts.
+  // is on the grass 28 m south, away from both seats and boarding prompts.
   if(at!=="budle"||!tg?.point||!tg.c)return tg;
-  return {...tg,c:[tg.c[0],tg.c[1]+16],r:8,label:L("버들골 모임 자리","Budeulgol gathering spot")};
+  return {...tg,c:[tg.c[0],tg.c[1]+28],r:8,label:L("버들골 모임 자리","Budeulgol gathering spot")};
 };
 const placeLabel=at=>{const tg=placeOf(at);return tg?tr(tg.label||tg.name||""):"";};
 const atPlace=at=>{const PX=window.Peak&&Peak._ext,tg=placeOf(at);return !!(PX&&tg&&T(()=>PX.atTg(tg),false));};
