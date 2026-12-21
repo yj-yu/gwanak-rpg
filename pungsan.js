@@ -433,7 +433,10 @@ API.aisleRoute=(from,to,roads,clear)=>{
   if(!API.ready||!b?._pungsanP||b.collapsed)return null;
   const near=(p,q)=>Math.abs(p[0]-q[0])<1.3&&Math.abs(p[1]-q[1])<1.3;
   const mark=p=>near(p,API.seats)||near(p,b.c);
-  if(near(from,to)||!mark(to)&&(!mark(from)||Math.hypot(to[0]-O[0],to[1]-O[1])<42))return null;
+  if(near(from,to))return null;
+  const byDoor=p=>depth(...p)>=glassDepth&&b.entryDistance(...p)<=4.5;
+  const entering=byDoor(to),leaving=byDoor(from);
+  if(!entering&&!leaving&&!mark(to)&&(!mark(from)||Math.hypot(to[0]-O[0],to[1]-O[1])<42))return null;
   const arc=11.1;
   function access(p){
     const [r,t]=polar(p[0],p[1]);
@@ -445,8 +448,22 @@ API.aisleRoute=(from,to,roads,clear)=>{
     path.push(at(angle,arc));
     return {angle,path};
   }
-  const start=access(from),end=access(to);
-  if(!start&&!end||start&&end&&start.angle===end.angle)return null;
+  let start=access(from),end=access(to);
+  if(entering||leaving){
+    // Stay on the pavement skirting the east end of the arched building.
+    // Trips wholly on the street side still use their usual sidewalks.
+    if(entering&&leaving)return null;
+    const audience=entering?from:to;
+    let inside=entering?start:end;
+    if(!inside&&Math.hypot(audience[0]-O[0],audience[1]-O[1])<11.5)
+      inside={angle:110*D2R,path:[at(110*D2R,arc)]};
+    if(!inside)return null;
+    const door={angle:110*D2R,path:[at(163*D2R,18.55),at(143*D2R,18.72),
+      at(124*D2R,18.8),at(113*D2R,15.4),at(110*D2R,arc)]};
+    start=entering?inside:door;
+    end=entering?door:inside;
+  }
+  if(!start&&!end||!entering&&!leaving&&start&&end&&start.angle===end.angle)return null;
   // The front entrance is best from the bus loop. Footpaths coming
   // up the Budeulgol lawn reach the top of the stand from the south.
   const front={angle:110*D2R,path:[apron,at(121*D2R,18.8),at(113*D2R,15.4),at(110*D2R,arc)]};

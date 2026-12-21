@@ -145,7 +145,7 @@ function routes({api,seat,b,floor,window}){
     assert(dist(target.c,stop.c)>target.r);
   }
   const pip=new Function(read("index.html").match(/^function pip\(.*$/m)[0]+";return pip;")();
-  const buildingAt=(x,z)=>pip(x,z,b.p)?b:null;
+  const buildingAt=(x,z)=>pip(x,z,b.p)&&!b.walkThrough(x,z)?b:null;
   const plan=new Function("globalThis",part("movement.js","function planWalk(","Object.assign(MV,{planWalk")+
     "return planWalk;")(window);
   const env={NODES:[],ADJ:[],buildingAt,hAt:ground};
@@ -163,6 +163,20 @@ function routes({api,seat,b,floor,window}){
     }
     assert(dist(prev,q)<.001);
     return {d,route};
+  }
+  assert(dist(b.walkEntry,seat(180,16.75,2.10))<.01);
+  assert(b.entryDistance(...b.walkEntry)<2);
+  assert(b.entryDistance(...seat(180,10.5))<2);
+  assert.equal(b.entryDistance(...seat(180,15.9,-5)),Infinity);
+  assert(b.walkThrough(...seat(180,15.8,2.10),.3));
+  assert(!b.walkThrough(...seat(180,14.9,2.10)));
+  assert(!b.walkThrough(...seat(180,14.1,2.10)));
+  assert(buildingAt(...seat(180,14.1,2.10)));
+  // From the public footway the porch is across ten metres of paving.
+  // The same door from the stands must go around the covered stage.
+  for(const [p,lo,hi] of [[[373.7,387.1],10,11],[b.c,59,63],[api.seats,49,54]]){
+    const there=path(p,b.walkEntry),back=path(b.walkEntry,p);
+    assert(there.d>lo&&there.d<hi&&Math.abs(there.d-back.d)<.01);
   }
   const up=path(b.c,api.seats),down=path(api.seats,b.c);
   assert(up.d>26&&up.d<27&&Math.abs(up.d-down.d)<.001);
