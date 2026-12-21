@@ -178,6 +178,19 @@ function routes({api,seat,b,floor,window}){
     const there=path(p,b.walkEntry),back=path(b.walkEntry,p);
     assert(there.d>lo&&there.d<hi&&Math.abs(there.d-back.d)<.01);
   }
+  // Coincident corners in the plane of the glass must share their tint.
+  // A different colour across a diagonal leaves a visible triangular stripe.
+  const geo=api.meshes.stone.geometry,{position,color}=geo.attributes;
+  const [ox,oz]=seat(180,14.9),[fx,fz]=seat(180,15.9);
+  const pane=new Map();
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+    if(y<api.Y0-1.6||Math.abs((x-ox)*(fx-ox)+(z-oz)*(fz-oz))>.00005)continue;
+    const pos=[x,y,z].join(),tint=[color.getX(i),color.getY(i),color.getZ(i)].join();
+    if(pane.has(pos))assert.equal(tint,pane.get(pos),"same colour on adjoining glass corners");
+    pane.set(pos,tint);
+  }
+  assert(pane.size>48);
   const up=path(b.c,api.seats),down=path(api.seats,b.c);
   assert(up.d>26&&up.d<27&&Math.abs(up.d-down.d)<.001);
   assert(dist(up.route.at(-2),seat(38,11.1))<.02);
