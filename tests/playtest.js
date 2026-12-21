@@ -20,17 +20,41 @@ await p.evaluate(()=>__g.welcome());
 ok('게임 소개 카드',await p.evaluate(()=>!document.getElementById('card').hidden));
 await p.keyboard.press('e');ok('E로 소개 카드 닫기',await p.evaluate(()=>document.getElementById('card').hidden));
 // 1) 정문 정류장. 시계 배속은 승객이 탄 셔틀의 주행 시간을 바꾸지 않는다.
-const busReady=await p.evaluate(()=>{const g=__g,s=g.STOPS[0];
-  g.P.x=s.c[0]+6;g.P.z=s.c[1]+4;g.P.mt=null;
+const pickup=await p.evaluate(()=>{
+  const g=__g, gate=g.STOPS[0];
+  g.closeCard();g.P.mt=null;
+  g.P.x=gate.c[0]+6;g.P.z=gate.c[1]+4;
   for(let i=0;i<180&&!g.boardableBus();i++)g.simStep(.25,true);
-  return !!g.boardableBus();
+  const bus=g.boardableBus();
+  if(!bus||bus.stop!==gate)throw Error('정문에서 기다리는 셔틀이 없다');
+  // The arrival time and nearby walkers vary. Find a point on foot where
+  // E genuinely refers to boarding, without moving anyone or disabling actions.
+  for(const gap of [11,8,6.5])for(const radius of [7,11,15,19,22]){
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8,x=gate.c[0]+radius*Math.cos(a),z=gate.c[1]+radius*Math.sin(a);
+      const near=n=>Math.hypot(n.x-x,n.z-z)<gap;
+      if(!g.walkable(x,z)||g.npcs.some(n=>n.vis&&near(n))||g.CATS.some(near))continue;
+      g.P.x=x;g.P.z=z;
+      if(g.boardableBus()===bus&&!window.Explore?.find?.()&&!window.Vehicles?.actionLabel?.()&&!window.SpecialNPC?.talkTarget)
+        return {stop:gate.name,line:bus.line.name,far:g.STOPS[g.STOPS.length-1].name};
+    }
+  }
+  throw Error('정문에서 셔틀에 탈 수 있는 보행 지점을 찾지 못함');
 });
-ok('셔틀이 정류장에 와서 기다림',busReady,await p.evaluate(()=>document.getElementById('hint').innerText));
-await p.evaluate(()=>{document.getElementById('card').hidden=true;});
+const boardHint=await waitFor(p,line=>{
+  const hint=document.getElementById('hint');
+  return !hint.hidden&&hint.textContent.includes('셔틀 타기')&&hint.textContent.includes(line);
+},+(process.env.TAP_TIMEOUT||60000),pickup.line);
+const boarding=await p.evaluate(()=>({hint:document.getElementById('hint').textContent,stop:__g.boardableBus()?.stop?.name}));
+ok('셔틀이 정류장에 와서 기다림',boardHint&&boarding.stop===pickup.stop,boarding.hint);
+if(!boardHint)throw Error('정문 탑승 안내를 기다리는 중 표시된 대상 '+boarding.hint);
 await p.keyboard.press('e');
-ok('E로 셔틀 탑승',await p.evaluate(()=>!!__g.P.riding));
-ok('목적지 고르기 카드',await p.evaluate(()=>!document.getElementById('card').hidden&&document.getElementById('cwho').innerText.includes('셔틀')));
-const destName=await p.evaluate(()=>{const g=__g;if(!g.P.riding)return null;const here=g.P.riding.stop;const far=g.STOPS[0]===here?g.STOPS[g.STOPS.length-1]:g.STOPS[0];const btn=[...document.querySelectorAll('#cacts button')].find(x=>x.textContent.startsWith(far.name));btn&&btn.click();return far.name;});
+const seated=await p.evaluate(()=>({line:__g.P.riding?.line.name,who:document.getElementById('card').hidden?'':document.getElementById('cwho').textContent}));
+ok('E로 셔틀 탑승',seated.line===pickup.line);
+ok('목적지 고르기 카드',seated.who.includes('셔틀'));
+if(!seated.line||!seated.who.includes('셔틀'))throw Error('셔틀 E 입력 결과 '+JSON.stringify(seated));
+const destName=pickup.far;
+await p.locator('#cacts button').filter({hasText:destName+' ('}).first().click();
 // 셔틀의 실제 정차와 자동 하차를 게임 시간 15초 단위로 진행한다.
 const trip=await p.evaluate(n=>{
   const g=__g,s=g.STOPS.find(s=>s.name===n);
@@ -56,12 +80,18 @@ ok('나간 뒤 건물 안에 갇히지 않음',!blocked);
 const talked=await p.evaluate(()=>{
   const g=__g;
   g.closeCard();g.setSpeed(0);g.P.mt=null;
+  // The lunch fixture set the displayed time directly. Let the next minute
+  // dispatch walkers on their actual schedule before looking for a speaker.
+  g.skipMinutes(1);
   for(const n of g.npcs){
     if(!n.vis||n.fixed||n.contactActive)continue;
-    const x=n.x+2,z=n.z+1;
-    if(!g.walkable(x,z)||g.npcs.some(a=>a!==n&&a.vis&&Math.hypot(a.x-x,a.z-z)<4))continue;
-    g.P.x=x;g.P.z=z;
-    if(!window.Vehicles?.actionLabel?.()&&!window.SpecialNPC?.talkTarget)return n.name;
+    for(let i=0;i<8;i++){
+      const x=n.x+2*Math.cos(i*Math.PI/4),z=n.z+2*Math.sin(i*Math.PI/4);
+      const near=a=>Math.hypot(a.x-x,a.z-z)<4;
+      if(!g.walkable(x,z)||g.buildingAt(x,z,.5)||g.npcs.some(a=>a!==n&&a.vis&&near(a))||g.CATS.some(near))continue;
+      g.P.x=x;g.P.z=z;
+      if(!window.Explore?.find?.()&&!window.Vehicles?.actionLabel?.()&&!window.SpecialNPC?.talkTarget)return n.name;
+    }
   }
   throw Error('대화할 행인을 찾지 못함');
 });
