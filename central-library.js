@@ -248,11 +248,27 @@ float clR=-1.0,clM=-1.0,clTilt=0.0;vec3 clE=vec3(0.0);
     if(F.y>0.15&&F.y<3.2&&ex<0.2){float gx=fract(F.x/1.3);c=vec3(0.08,0.10,0.11);clR=0.06;clM=0.7;
       if(gx<0.04||F.y>3.05||abs(F.y-2.35)<0.03){c=vec3(0.18,0.18,0.19);clR=0.4;}else clE=vec3(1.0,0.88,0.66)*(0.12+0.8*uNight);}
   }else if(k<7.0){
-    // 옥상 정원(관정관): 잔디, 낮은 관목 무늬, 14m 간격 나무 데크 길
-    c=mix(vec3(0.30,0.42,0.22),vec3(0.42,0.52,0.28),vn2(F*0.35))*grain;clR=0.95;clM=0.0;
-    if(vn2(F*0.9+3.0)>0.72)c*=0.7;
-    if(abs(fract(F.y/14.0)-0.5)<0.09){c=vec3(0.55,0.42,0.30)*(0.9+0.1*step(0.5,fract(F.x/0.3)))*grain;clR=0.8;}
-  }else if(k<12.0){
+    // 본관 옥상. F는 관정관 장변을 따른 좌표(m). 선형 색공간에서
+    // 회색 화강석과 잔디를 구분하고 멀리서는 이음새를 평균으로 보낸다.
+    vec2 px=max(fwidth(F),vec2(.001));
+    if(F.y<15.4||F.y>=27.2){
+      vec2 plank=vec2(F.x/.17,F.y/3.4);
+      plank.y+=.5*mod(floor(plank.x),2.);
+      c=vec3(.238,.122,.06)*(.79+.31*h21(floor(plank)))*grain;
+      float edge=min(fract(plank.x),1.-fract(plank.x))*.17;
+      float gap=1.-smoothstep(.0,.005+px.x,edge);
+      c*=1.-.67*gap*min(1.,.011/px.x);
+    }else if(F.y>20.9&&F.y<25.1&&F.x> -20.8&&F.x<54.2){
+      c=mix(vec3(.052,.12,.009),vec3(.204,.29,.034),vn2(F*.71));
+      c*=grain*(.86+.23*vn2(F*5.8));
+    }else{
+      vec2 tile=F/.22,d=min(fract(tile),1.-fract(tile));
+      vec2 edge=1.-smoothstep(vec2(.0),.014+px/.22,d);
+      edge*=min(vec2(1.),.012/px);
+      c=vec3(.095,.096,.099)*(.79+.34*h21(floor(tile)))*grain;
+      c*=1.-.55*max(edge.x,edge.y);
+    }
+    clR=.91;clM=.0;  }else if(k<12.0){
     // 본관. F.x는 벽마다 실제 창 개수로 정규화된다. 기둥 사이 창과 짧은 면의 세로 루버.
     bool fin=k>11.;
     float f=(uTop-F.y)/uFloor,bw=fin?1.24:${WIN_PITCH};
@@ -329,7 +345,12 @@ float clR=-1.0,clM=-1.0,clTilt=0.0;vec3 clE=vec3(0.0);
     if(h21(floor(F)+8.)<.5)clE=vec3(.96,.85,.68)*uNight*.58*glazing;
   }else{
     float bay=floor(F.x/1.55);
-    c=k<26.0?vec3(.36,.45,.41):vec3(.38,.42,.44);
+    c=k<26.0?vec3(.36,.45,.41):vec3(.038,.066,.078);
+    if(k>=26.){
+      float head=step(3.16,F.y);
+      c*=.76+.24*head+.26*clamp(F.y/4.,.0,1.);
+      if(abs(F.y-3.16)<.046||abs(F.y-1.08)<.024||F.y<.115)c*=.38;
+    }
     c*=.90+.14*h21(vec2(bay,2.0));
     if(fract(F.x/1.55)<.025)c*=.57;
     clR=.28;clM=.26;
@@ -498,7 +519,7 @@ function run(G){
       return toGeo(street,base);
     }));
   }
-  const COLS=[],ROOFI=[];// [x,y0,z,sx,sy,sz,ry,(color)]
+  const COLS=[],ROOFI=[],roofTrees=[];// [x,y0,z,sx,sy,sz,ry,(color)]
   const STEP={p:[],n:[],u:[],c:[]};
   /* 걷는 높이 목록: 회전 사각형(계단 디딤판, 통로 바닥, 데크). 위 높이는 수 또는 함수(lz). 8m 격자로 찾는다. Roads.lift 감싸기로 사람, NPC 높이에 더한다 */
   const WALK=[],WG=new Map(),WC=8;
@@ -692,7 +713,6 @@ function run(G){
     // 옥상 설비: 남서쪽 큰 설비 박스(사진), 북동쪽 작은 박스, 실외기 줄
     const rb=(u0,u1,v0,v1,h,col)=>{const q=PU((u0+u1)/2,(v0+v1)/2);ROOFI.push([q[0],yR,q[1],u1-u0,h,v1-v0,Math.atan2(-ax[1],ax[0]),col]);};
     rb(-14,8,V0+6,V0+18,yT-yR,0xc9c8c2);rb(120,126,V0+8,V0+16,Math.min(3,yT-yR),0xbdbcb6);rb(38,44,V0+10,V0+14,Math.min(2.6,yT-yR),0xb5b5b0);
-    {const gr=[PU(48,V0+3),PU(118,V0+3),PU(118,V1-3),PU(48,V1-3)];cap(A,gr,null,yR+0.06,true,6);}// 옥상 정원(투어 '관정관 옥상정원')
     // Four long grey strips and their transverse seams are visible in the roof image.
     for(const v of [V0+4.5,V0+9.8,V0+15.1,V0+20.4]){
       rb(9,U1-9,v,v+1.08,.23,0x929797);
@@ -792,10 +812,59 @@ function run(G){
         COLS.push([x,foot-.3,z,.95,top-foot+.3,.95,Math.atan2(dx,dz),0xd8d3c8]);
       }
     }
+    // Gate 9 opens onto the main library's roof garden on Kwanjeong 5F.
+    const yard=BuildingGeometry.libraryGarden(),[west,east,rim]=yard.edge;
+    const toRoof=(x,z)=>PU(U1-46.875-x,V1-15-z);
+    const pitch=Math.atan2(-ax[1],ax[0]);
+    const piece=(x,z,w,d,y,h,col)=>{
+      const [a,b]=toRoof(x,z);
+      ROOFI.push([a,yRf+y,b,w,h,d,pitch,col]);
+    };
+    const terrace=(x0,x1,z0,z1,h)=>{
+      const corners=[[x0,z0],[x0,z1],[x1,z1],[x1,z0]];
+      const pts=corners.map(([x,z])=>{const [a,b]=toRoof(x,z);return [a,yRf+h,b];});
+      face4(A,pts,[0,1,0],corners,6);
+    };
+    terrace(west,east,13.1,yard.lip,.024);
+    terrace(west,east,yard.crest,rim,yard.deck+.024);
+    terrace(-10.8,yard.gate[0],3,13.1,.024);
+    for(const [a,b,z0,z1] of yard.beds){
+      const h=z0>20?1.02:.84;
+      piece((a+b)/2,(z0+z1)/2,b-a,z1-z0,0,h,0x454442);
+      piece((a+b)/2,(z0+z1)/2,b-a-.14,z1-z0-.14,h,.07,0x67783d);
+    }
+    for(const x of yard.stairs)for(let i=0;i<yard.rises;i++)
+      piece(x,yard.lip+(i+.5)*yard.run,yard.width,yard.run,0,(i+1)*yard.step+.024,0x8a613d);
+    for(const [x,z] of yard.benches){
+      piece(x,z,6,.64,.33,.15,0x945826);
+      for(const dx of [-2.4,2.4])piece(x+dx,z,.12,.53,0,.33,0x393738);
+    }
+    for(const [x,z,h] of yard.trees){
+      const [a,b]=toRoof(x,z),foot=z>20?1.09:.91;
+      piece(x,z,.114,.114,foot,h*.76,0x84745b);
+      roofTrees.push([a,yRf+foot+h*.68,b,.52,h*.365,.47,x,h>2.62?0x65873a:0x779740]);
+    }
+    for(const x of [west,east])piece(x,32.35,.12,rim-yard.lip,0,1.67,0x505355);
+    piece((west+east)/2,rim,east-west,.13,0,1.71,0x565956);
+    const lobby=(a,b,front)=>{
+      const points=[[a,2.55],[b,2.55],[b,front],[a,front]].map(p=>toRoof(...p));
+      cap(A,points,null,yRf+4.9,true,13);
+      for(let i=0;i<4;i++){
+        const p=points[i],q=points[(i+1)%4];
+        const len=Math.hypot(q[0]-p[0],q[1]-p[1]);
+        const n=[(q[1]-p[1])/len,(p[0]-q[0])/len];
+        wall(A,p,q,yRf,yRf,yRf+4.66,yRf+4.66,n,26,y=>y-yRf);
+        wall(A,p,q,yRf+4.66,yRf+4.66,yRf+4.9,yRf+4.9,n,4,y=>y);
+      }
+    };
+    lobby(-11.4,yard.gate[0],3.55);
+    lobby(yard.gate[0],57.5,13.05);
+    API.garden={floor:yRf,door:toRoof(...yard.gate),lawn:yard.lawn,trees:yard.trees.length};
     // 옥상 설비, 안테나(앞쪽 날개)
     // The two pale, square plant rooms are separated by an open length of roof.
     const RY=yRf,ry0=Math.atan2(ax[0],ax[1]);
-    for(const [x,z] of [[82.3,302.5],[111.3,276.0]]){
+    for(const [a,b] of yard.plant){
+      const [x,z]=toRoof(a,b);
       ROOFI.push([x,RY,z,15.1,4.05,15.4,ry0,0xc4c0b8]);
       ROOFI.push([x,RY+4.05,z,15.45,.19,15.72,ry0,0xe0dcd1]);
       const back=[x-nn[0]*4.3,z-nn[1]*4.3];
@@ -932,6 +1001,7 @@ function run(G){
     const [x,,z]=TOPI[i],v=UV(x,z)[1]-gateV;
     if(v>-19.4&&v<depth+1.2&&Math.abs(uOf(x,z)-gateU)<15.2)TOPI.splice(i,1);
   }
+  TOPI.push(...roofTrees);
   if(TOPI.length){const geo=new T.IcosahedronGeometry(1,1);const tm=new T.MeshLambertMaterial({color:0xffffff});const im=new T.InstancedMesh(geo,tm,TOPI.length);const o3=new T.Object3D(),col=new T.Color();
     TOPI.forEach((r,i)=>{o3.position.set(r[0],r[1],r[2]);o3.rotation.set(0,r[6],0);o3.scale.set(r[3],r[4],r[5]);o3.updateMatrix();im.setMatrixAt(i,o3.matrix);im.setColorAt(i,col.set(r[7]));});
     im.instanceMatrix.needsUpdate=true;im.instanceColor.needsUpdate=true;im.castShadow=true;im.receiveShadow=true;im.computeBoundingSphere();scene.add(im);EX2.push(im);}

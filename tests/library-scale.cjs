@@ -317,6 +317,23 @@ function check(mobile,sloped=false) {
     close(p.h,b.h);
   }
   close(main.top-1,ctx.CentralLib.gate5.threshold+18);
+  const garden=ctx.CentralLib.garden,plan=ctx.BuildingGeometry.libraryGarden();
+  close(garden.floor,ctx.CentralLib.gate5.threshold+18);
+  assert.ok(garden.trees>=24);
+  const roofMesh=(mesh,mainRoof)=>{
+    const {ck,position:p,normal:n}=mesh.geometry.attributes;
+    let lawn=0;
+    for(let i=0;i<p.count;i++){
+      if(ck.getX(i)!==6)continue;
+      assert.ok(mainRoof,"no lawn on 8A");
+      assert.equal(n.array[i*3+1],127);
+      const y=p.getY(i)+mesh.position.y-garden.floor-.024;
+      close(y>.5?plan.deck:0,y);
+      lawn++;
+    }
+    assert.equal(lawn,mainRoof?12:0);
+  };
+  roofMesh(main.mesh,true);roofMesh(wing.mesh,false);
   const far=[main.mesh.geometry,wing.mesh.geometry];
   assert.equal(jobs.length,2);
   const surfaces=[];
@@ -338,6 +355,7 @@ function check(mobile,sloped=false) {
   close(wing.top-wing.ground,42.75);
   for(const step of jobs)assert.equal(step(Infinity),true);
   tick();
+  roofMesh(main.mesh,true);roofMesh(wing.mesh,false);
   const near=[main.mesh.geometry,wing.mesh.geometry];
   for(const [i,geo] of near.entries()){
     assert.notEqual(geo,far[i]);

@@ -58,6 +58,31 @@
     const x=50.317987,z=381.948622;
     return Math.max(hAt(x,z),campusHeight(x,z,undefined,true))+.06;
   }
+  // Metres in the same frame as the 8A window view. Gate 9 comes from the
+  // library's 5F guide. The rear plant rooms follow the roof in the architect's
+  // p.24 plan. Internal dimensions and planting intervals are photo estimates.
+  function libraryGarden() {
+    const gate=[34.5,8.2],lawn=[-20.8,54.2,20.9,25.1];
+    const stairs=[-14,8,30.8,49.2],beds=[],trees=[];
+    const benches=[[-3,19.6],[23,19.6],[42,19.6],[-19,26.4],[.8,26.4],[16.2,26.4],[37.5,26.4]];
+    const rises=6,step=.15,run=.34,width=3.6;
+    const lip=27.2,deck=step*rises,crest=lip+rises*run;
+    for(const [z0,z1] of [[15.4,18.8],[lip,30.6]]){
+      let a=-24.9;
+      for(const x of stairs.concat(60)){
+        const b=x-width/2;
+        beds.push([a,b,z0,z1]);
+        const n=Math.max(1,Math.floor((b-a)/3.4));
+        for(let i=0;i<n;i++){
+          const j=trees.length;
+          trees.push([a+(i+.5)*(b-a)/n,(z0+z1)/2+.43*Math.sin(j*3.7),2.6+.57*Math.cos(j*2.2)]);
+        }
+        a=x+width/2;
+      }
+    }
+    return {gate,lawn,stairs,beds,benches,trees,rises,step,run,width,lip,deck,crest,
+      plant:[[-1.2,53.9],[33.45,53.9]],edge:[-24.9,58.2,37.5]};
+  }
   function shellProfile(source, low, high, hAt, campusHeight) {
     if (source.wingOf || source.layer > 0 || source.shelterType) return null;
     if (libraryEnabled && (source.d === '62' || source.d === '62-1') && hAt && source.p?.length >= 3) {
@@ -325,5 +350,5 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     material.customProgramCacheKey = () => 'building-fill-light';
     return material;
   }
-  window.BuildingGeometry={shell,shellProfile,libraryRoof,libraryLanding,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  window.BuildingGeometry={shell,shellProfile,libraryRoof,libraryLanding,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();
