@@ -158,6 +158,14 @@ OSM에 아직 없는 건물은 `tools/extra_buildings.json`(출처·추정 범�
 - 회귀 검사로 `node tests/library-scale.cjs`, `node tests/entrance-eye.cjs`, `node tests/run.js tests/kwanjeongtest.js /tmp/room-check`를 쓴다. `tests/kwanjeong-approach.js`는 솔로로 시작해 지도 290번 보행로 시작점에 한 번 배치하고 이후 W, E, 실내 버튼으로 8층과 2층을 거쳐 원래 문으로 돌아온다.
 
 
+## 7-5. 관정관 로비와 본관 옥상정원 (2026-12-21)
+
+- [관정마루](https://friends.snu.ac.kr/?mod=document&page_id=113&uid=197), [라운지 개관](https://www.snu.ac.kr/snunow/events?bbsidx=164857&md=v), [설계사 사진과 평면](https://gubo.kr/project/대신파이낸셜그룹-서울대학교-헤리티지-라운지/)을 참고했다. 5번 문에 들어온 뒤 1층에서 2층으로 이어지는 계단, 2층 양쪽의 작은 열람 공간과 목재 단을 걸을 수 있다. 로비의 유리 너머에는 안내대를 표현했다. 층고 4.5m와 외벽 모듈을 기준으로 게임용 구간을 잡았으며 개별 좌석 위치는 추정이다. 진행 기록과 호환되도록 2층 방의 내부 이름 `gw-studygarden`은 유지한다.
+- [도서관 정원 안내](https://friends.snu.ac.kr/?mod=document&page_id=118&uid=824), [옥상녹화 기록](https://www.lak.co.kr/greenn/view.php?cid=874&id=35&theme=greenn), [기존 단면과 배치도](https://www.archivecenter.net/YTYA/archive/srch/ArchiveNewSrchView.do?i_id=124314)를 대조했다. 관정관 5층 9번 문과 중앙도서관 본관 옥상의 기준면은 5번 문보다 18m 높다. 창가와 본관 지붕에서 보이는 정원과 1m 난간을 같은 치수로 그린다. 잔디, 완만한 단, 둘레 벤치의 간격과 수목 위치는 도면과 사진에서 추정했다.
+- 실내 장면에서는 5층 9번 문에서 덱까지 걷고 벤치에 앉을 수 있다. 높은 시점과 낮은 시점 모두 창밖의 정원과 발아래 높이가 이어져야 한다. `tests/library-scale.cjs`와 `tests/floor-transfer.cjs`로 높이, 접근로와 복귀 지점을 확인한 뒤 `node tests/run.js tests/roofwalktest.js /tmp/roof-check`로 검사한다.
+- 총장잔디 가장자리는 [서울대 63동에서 102동 보행로 정비 안내](https://gses.snu.ac.kr/news/notice/notice?bbsidx=6173&md=v)와 지도 720번 보행로의 대각선 구간을 참고했다. 좌표로 계산한 70.2m와 도면에서 환산한 약 70m가 일치한다. 30cm 유도 블록의 배치와 점자 돌기는 게임용 근사다. 385개 중심에서 포장 삼각형 위의 보행 높이와 차도 침범을 `tests/paved-walkways.js`로 검사한다.
+- 5번 문 앞 보행로에서 건물을 향하는 각도에 따라 가까운 나무의 저해상도 복제본이 화면을 가리는 문제가 있었다. 건물 생성이 지연돼도 먼저 돌바닥 영역을 비워 둔다. 임의 수열은 건드리지 않으며 `clib=0`에서는 빈 영역을 만들지 않는다.
+
 ## 8. 75동 융합관, 75-1동 제3학생식당 (b75.js, 2026-11-29)
 - buildings.js 는 B75 가 켜져 있으면 75, 75-1 을 건너뜀(`?b75=0` 이면 예전 일반 생성). 자세한 근거, 해석, 남은 확인은 [[gwanak-b75]].
 ## 8. 자연대 500동 단지 b500.js (2026-11-29)
