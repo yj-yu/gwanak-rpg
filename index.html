@@ -776,7 +776,7 @@ D.b.forEach((b,idx)=>{
   const style=styleOf(k,b.n,idx,b.d);const m=new THREE.Mesh(geo,MATS[style]);m.position.y=baseY;m.castShadow=true;m.receiveShadow=true;scene.add(m);
   let label=(b.n||"").replace(/\(\d+(-\d+)?\)$/,"");if(b.d&&!label.startsWith(b.d+"동"))label=b.d+"동 "+label;if(!label&&/^\d/.test(b.n))label=b.n;
   const obj={i:idx,name:b.n,label,dong:b.d,al:b.al||[],en:b.en,fl:b.fl,k,p:b.p,c:b.c,h:b.h,H,top:minG+H,ground:minG,inCampus:b.in,mesh:m,occ:0,door:null,hs:b.hs,style};
-  if(profile){obj.fl=profile.fl;obj.h=profile.h;}
+  if(profile){obj.fl=profile.fl;obj.h=profile.h;if(profile.floorSource)obj.floorSource=profile.floorSource;}
   if(profile?.walkEntry)obj.walkEntry=profile.walkEntry;
   if(profile?.entryDistance)obj.entryDistance=profile.entryDistance;
   if(profile?.postAt)obj.postAt=profile.postAt;

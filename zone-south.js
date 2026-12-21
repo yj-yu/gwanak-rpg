@@ -30,6 +30,7 @@ const TR={W:0,LG:1,DG:2,RF:3,RG:4,GR:5,BE:6,RB:7,YE:8,DK:9,SO:10,PK:11,BR:12,TE:
    stair 유리 계단실 칸, cyl 원통, bands 층 띠 마감 칸, cap 파라펫 마감, roof 'flat' | 'hip', roofT 옥상 칸, tiers 층별 외곽 줄이기,
    canopy 출입 캐노피, ends 변 양 끝 칸 막힘, dorm 기숙사 불빛 */
 const S_=(o)=>Object.assign({fh:3.8,cap:TR.W,roofT:TR.RF,roof:"flat",kit:true},o);
+const annex80=window.BuildingGeometry.veterinaryAnnex;
 const SPEC={
   "85-1":S_({fl:1,fh:3.10,wall:TL.STNb,blank:TL.STNb,kit:false}),
   "98-2":S_({fl:1,fh:3.20,wall:TL.STNb,blank:TL.STNb,kit:false}),
@@ -37,7 +38,7 @@ const SPEC={
   // 수의대(사진 079~083)
   "80":S_({fl:3,fh:5.23,floorSource:"서울시 건축물대장 표제부",wall:TL.RED,blank:TL.REDb,base:TL.STO,stair:TL.GCL,canopy:1,ends:1,src:"079"}),
   "vet-center":S_({fl:3,fh:4.2,floorSource:"80동 병원 마당의 2026년 7월 거리뷰에서 3개 창 층을 확인, 높이는 사진 비례 추정",wall:TL.RED,blank:TL.REDb,kit:false}),
-  "80-1":S_({fl:4,registeredHeight:14.6,floorSource:"서울시 건축물대장 표제부 · 2017 신관",fh:(14.6-1.55)/4,wall:TL.RED,blank:TL.REDb,cap:TR.LG,kit:false}),
+  "80-1":S_({fl:annex80.floors,registeredHeight:annex80.height,floorSource:annex80.floorSource+" (2017 신관)",fh:(annex80.height-1.55)/annex80.floors,wall:TL.RED,blank:TL.REDb,cap:TR.LG,kit:false}),
   "81":S_({fl:6,fh:4.75,floorSource:"서울시 건축물대장 표제부",exterior:biotechHall,src:"081"}),
   "85":S_({fl:10,registeredHeight:46.85,fh:(46.85-.47)/10,floorSource:"서울시 건축물대장 표제부",wall:TL.STN,blank:TL.STNb,strip:{tile:TL.GTE,at:[0.72]},base:TL.STO,stair:TL.GTE,ends:1,src:"082"}),
   // 행정대학원, 환경대학원(092~095)
@@ -2031,12 +2032,7 @@ function* buildOne(b,key,MF,MFd,MT){
   }
   if(S.registeredHeight&&!S.exterior){
     // 측량 원점이 없으므로 산쪽 꼭짓점 대신 외벽 주변 지반의 길이 가중 평균에서 대장 높이를 잰다.
-    let total=0,perimeter=0;
-    for(let i=0;i<P0.length;i++){
-      const a=P0[i],c=P0[(i+1)%P0.length],edge=Math.hypot(c[0]-a[0],c[1]-a[1]);
-      total+=edge*(gh(...a)+4*gh((a[0]+c[0])/2,(a[1]+c[1])/2)+gh(...c))/6;perimeter+=edge;
-    }
-    level=total/perimeter;
+    level=window.BuildingGeometry.perimeterGrade(P0,gh);
   }
   const fh=S.fh,nf=S.fl,Y0=level;const FMIN=-Math.max(0,Math.ceil((Y0-(gmin-0.6))/fh-0.02));
   if(S.exterior){

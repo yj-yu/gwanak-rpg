@@ -374,8 +374,26 @@
     return null;
   }
 
+  // Use the same perimeter-weighted reference elevation before and after
+  // streaming a registered facade on a hill.
+  function perimeterGrade(P0,gh){
+    let total=0,perimeter=0;
+    for(let i=0;i<P0.length;i++){
+      const a=P0[i],c=P0[(i+1)%P0.length],edge=Math.hypot(c[0]-a[0],c[1]-a[1]);
+      total+=edge*(gh(...a)+4*gh((a[0]+c[0])/2,(a[1]+c[1])/2)+gh(...c))/6;perimeter+=edge;
+    }
+    return total/perimeter;
+  }
+  const veterinaryAnnex={floors:4,height:14.6,floorSource:"서울시 건축물대장 표제부"};
+
   function shellProfile(source, low, high, hAt, campusHeight) {
     if (source.wingOf || source.layer > 0 || source.shelterType) return null;
+    if (source.d==='80-1' && source.p?.length>=3 && hAt &&
+        (!south || south==='1' || south.split(',').includes('80-1'))) {
+      const {floors:fl,height:h,floorSource}=veterinaryAnnex;
+      const datum=perimeterGrade(source.p,hAt);
+      if(Number.isFinite(datum))return {fl,h,H:h+datum-low,floorSource};
+    }
     if (source.d==='70' && hAt) {
       const entry=museumEntrance(source.p);
       if(!entry)return null;
@@ -741,5 +759,5 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     return {drive,foyer,wing,route,paved,board,approach};
   })();
 
-  window.BuildingGeometry={hospitalAccess,shell,shellProfile,archiveEntrance,museumEntrance,museumApproach,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  window.BuildingGeometry={hospitalAccess,veterinaryAnnex,perimeterGrade,shell,shellProfile,archiveEntrance,museumEntrance,museumApproach,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();
