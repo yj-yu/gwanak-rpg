@@ -377,6 +377,7 @@ function fire(s){if(!s)return false;K.snd("click");let msg=null;
 function useNear(){
   if(!ro)return false;
   if(freeCam?.action)return fire(freeCam.action);
+  if(freeCam?.focus)return fire(freeCam.focus);
   if(waitSpot?.guide){stopWalk();return true;}
   return fire(nearest(av.x,av.z,true));
 }
@@ -498,6 +499,7 @@ function tap(e){if(!ro)return;if(freeCam?.action){fire(freeCam.action);return;}c
   const hit=ray.intersectObjects(ro.floors,false)[0];
   const prop=pickProp(ray.ray,hit?.distance??Infinity);
   if(prop){
+    if(freeCam?.focus===prop){fire(prop);return;}
     resume();
     const cam=cur.cams?.find(c=>c.walk===prop.id);
     if(cam)setCam(cam.id);
@@ -552,7 +554,14 @@ function setCam(id){const c=(cur.cams||[]).find(x=>x.id===id);if(!c)return;
   }
   if(c.use){$("rmCams").classList.remove("expanded");API.use(c.use);return;}
   const TH=window.THREE;
-  stopWalk();dropView();freeCam={id,pos:new TH.Vector3(...c.pos),look:new TH.Vector3(...c.look)};header();camera.position.copy(freeCam.pos);camera.lookAt(freeCam.look);note("🎥 "+tr(c.n),1800);}
+  stopWalk();dropView();
+  // Keep keyboard and touch on the object in this close-up, even when
+  // the walker is standing next to another activity.
+  const target=c.viewSpot?.(ro.visitData);
+  const focus=target?ro.spots.find(s=>s.id===target):null;
+  freeCam={id,focus,pos:new TH.Vector3(...c.pos),look:new TH.Vector3(...c.look)};
+  header();camera.position.copy(freeCam.pos);camera.lookAt(freeCam.look);
+  updateUse(focus);note("🎥 "+tr(c.n),1800);}
 API.setCam=setCam;
 
 // Keep collision steps at most 13 cm even on slow phones. Simulate only
@@ -677,7 +686,7 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
   // 가까운 것 안내 단추는 0.2초마다만 고친다
   if(freeCam?.track){
     if(freeCam.label!==freeCam.action.n){freeCam.label=freeCam.action.n;updateUse(freeCam.action);}
-  }else if((hintT-=dt)<=0){hintT=0.2;updateUse(freeCam?null:nearest(av.x,av.z,true));}
+  }else if((hintT-=dt)<=0){hintT=0.2;updateUse(freeCam?freeCam.focus:nearest(av.x,av.z,true));}
   renderer.render(ro.scene,camera);
   if(ro.snapshot){
     const draw=ro.snapshot;ro.snapshot=null;

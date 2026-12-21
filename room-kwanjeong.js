@@ -12,9 +12,10 @@ Rooms.register("gw-kwanjeong",{
   h:4.5,bounds:{x0:-9.24,x1:9.24,z0:-7,z1:7},
   spawn:{x:0,z:4.9,cam:0,pitch:.018},
   cams:[
-    {id:"window",n:L("창가","Window"),pos:[.54,1.59,-6.26],look:[1.62,1.54,-12.26]},
-    {id:"seat",n:L("열람석","Desk"),pos:[-1.95,1.27,1.75],look:[-3.93,.775,.65]},
-    {id:"bag",n:L("낡은 가방","Satchel"),pos:[5.68,1.39,-5.53],look:[6.15,.92,-6.36]},
+    {id:"window",n:L("창가","Window"),viewSpot:()=>"weather",pos:[.54,1.59,-6.26],look:[1.62,1.54,-12.26]},
+    {id:"seat",n:L("열람석","Desk"),viewSpot:()=>"lamp",pos:[-1.95,1.27,1.75],look:[-3.93,.775,.65]},
+    {id:"bag",n:L("낡은 가방","Satchel"),viewSpot:s=>s.read&&!s.replied?"reply":"note",
+      pos:[5.68,1.39,-5.53],look:[6.15,.92,-6.36]},
     {id:"sky",n:L("풍경 전환","Change sky"),use:"weather"},
     {id:"lift",n:L("2층 스터디가든","2F Study Garden"),use:"lift"}
   ],
@@ -469,7 +470,7 @@ Rooms.register("gw-kwanjeong",{
     spot({id:"note",x:6.15,z:-5.12,r:.92,n:L("가방의 쪽지 읽기","Read the note on the bag"),fn(){
       read=true;stay.read=true;redraw(replied?2:1);Rooms.setCam("bag");
       return replied?L("네가 쓴 쪽지가 맨 위에 놓여 있어요.","Your reply is on top."):
-        L("“가끔은 쉬어 가도 괜찮아.” 왼쪽 빈자리에서 답장을 남겨 보세요.","“Take a break. You earned it.” Leave a reply at the empty desk to the left.");
+        L("“가끔은 쉬어 가도 괜찮아.” 답장을 남겨 볼까요?","“Take a break. You earned it.” Would you like to leave a reply?");
     }});
     book(4.074,-6.139,.09,2);
     spot({id:"reply",x:4.04,z:-5.12,r:.79,n:L("응원 쪽지 남기기","Leave a note"),fn(){
