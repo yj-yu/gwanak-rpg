@@ -3,6 +3,7 @@
    키는 화면에 나오는 한국어, 숫자는 {#}, 아무 글자는 {s}. 새 콘텐츠는 가능하면 여기보다 I18N.L(ko,en)이나 데이터 en 필드로. */
 /* Campus building references, physical signs, and photo views. */
 I18N.add({
+  "지상 1층": "1 floor above ground",
   "직선 {#}m": "{#}m direct",
   "{#}m, 약 {#}분": "{#}m, about {#} min",
   "학생 공간, 식당": "Student space and dining",

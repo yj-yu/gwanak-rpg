@@ -326,6 +326,11 @@ assert.equal(P.mt,null);
   assert.equal(describe({wingOf:"80",k:"lab"}),"동물병원");
   assert.equal(describe({dong:"2",k:"lab"}),"연구동");
   assert.equal((ui.match(/esc\(g\.buildingUse\(b\)\)/g)||[]).length,2);
+  // Each variable phrase needs its own translation boundary.
+  const card=part(ui,"function selectB(","function goTo(");
+  assert(card.includes('<span>${esc(g.buildingUse(b))}</span>'));
+  assert(card.includes('<span>지상 ${b.fl}층</span>'));
+  assert(read("i18n-en-2.js").includes('"지상 1층": "1 floor above ground"'));
   const mapGo=new Function("g","window","closeMap",part(ui,"function goTo(b)","function openMap()")+";return goTo;")(G,window,()=>{});
   const preview=new Function("g","window",part(ui,"function mapWalkInfo(","function selectB(")+";return mapWalkInfo;")(G,window);
   G.clockRate=1;

@@ -134,7 +134,7 @@ function setup(g){
     const P=g.P,d=Math.hypot(b.c[0]-P.x,b.c[1]-P.z);
     const lect=(g.LECT_AT&&g.LECT_AT.get&&g.LECT_AT.get(b))||null;const cls=(P.classes||[]).filter(c=>c.b===b&&c.st==="todo");
     const pk=$("ui-pick");pk.hidden=false;
-    pk.innerHTML=`<h3>${b.dong?`<span class="ui-no">${esc(b.dong)}</span>`:""}${esc((b.label||"이름 없는 건물").replace(/^\S+동 /,""))}</h3><div class="note">${esc(g.buildingUse(b))}${b.fl?`, 지상 ${b.fl}층`:""}, <span>직선 ${Math.round(d)}m</span></div>${cls.length?`<div style="margin-top:4px;color:var(--amber)">오늘 여기서 수업: ${cls.map(c=>fmt(c.h*60)+" "+esc(c.name)).join(", ")}</div>`:""}
+    pk.innerHTML=`<h3>${b.dong?`<span class="ui-no">${esc(b.dong)}</span>`:""}${esc((b.label||"이름 없는 건물").replace(/^\S+동 /,""))}</h3><div class="note"><span>${esc(g.buildingUse(b))}</span>${b.fl?`, <span>지상 ${b.fl}층</span>`:""}, <span>직선 ${Math.round(d)}m</span></div>${cls.length?`<div style="margin-top:4px;color:var(--amber)">오늘 여기서 수업: ${cls.map(c=>fmt(c.h*60)+" "+esc(c.name)).join(", ")}</div>`:""}
     <div class="acts"><button type="button" class="pri" id="ui-go"><span>${routeButtonLabel()}</span>${mapWalkInfo(b)}</button><button type="button" id="ui-close2">지도 닫기</button></div>`;
     $("ui-go").onclick=()=>{goTo(b);};$("ui-close2").onclick=closeMap;draw();}
   function goTo(b){const P=g.P;if(P.riding||P.inside){window.toastUI&&toastUI("셔틀이나 건물 안에서는 바로 걸을 수 없어요");}
