@@ -37,7 +37,7 @@ const poiP=(re,label,fb,r)=>{const p=T(()=>G.poiBy(re),null);const c=p?[p.c[0],p
 const EX={
  entry:()=>poiP(/^관악산입구 \/ 관악산역$/,L("관악산 입구","Gwanaksan trail entrance"),[-328,-561],30),
  dulle:()=>poiP(/둘레길 호암산 코스1 스탬프/,L("서울둘레길 스탬프함","Seoul Trail stamp box"),[-362,-614],26),
- nocheon:()=>poiP(/^노천강당$/,L("노천강당","Open-air Amphitheater"),null,34)||{c:[G.GATE[0],G.GATE[1]],label:L("정문","Main Gate"),r:30,point:true},
+ nocheon:()=>window.Pungsan?.seats?{c:window.Pungsan.seats.slice(),label:L("풍산마당 객석","Pungsan Madang seating"),r:34,point:true}:poiP(/^노천강당$/,L("노천강당","Open-air Amphitheater"),null,34)||{c:[G.GATE[0],G.GATE[1]],label:L("정문","Main Gate"),r:30,point:true},
  back:()=>poiP(/^서울대후문\.연구공원$/,L("후문 연구공원","Back Gate Research Park"),null,32)||{c:[G.GATE[0],G.GATE[1]],label:L("정문","Main Gate"),r:30,point:true},
  // 깔딱고개: 자운암과 능선 최고 지점 사이 가운데에서 가장 가까운 '자운암능선' 산길 점(예전 가운데 점은 길 없는 숲 비탈이었다)
  kkal:()=>{if(EX.kkal.c)return {c:EX.kkal.c.slice(),label:L("깔딱고개","Kkaldak Pass"),r:30,point:true};const a=T(()=>PX.tgP.jaun().c,[278,1452]),b=T(()=>PX.topPt().c,[278,1600]);const m=[a[0]*0.5+b[0]*0.5,a[1]*0.5+b[1]*0.5];

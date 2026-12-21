@@ -158,10 +158,33 @@ function routes({api,seat,b,floor,window}){
   assert.equal(floor(...api.seats),ground(...api.seats));
   window.Pungsan=api;
 }
+function stories({api,window}){
+  const quests=read("jobquests.js"),legends=read("legends.js");
+  const G={poiBy:re=>campus.poi.find(p=>p.n&&re.test(p.n))};
+  const job=new Function("window","G","T","L",quests.slice(quests.indexOf("const poiP="),
+    quests.indexOf("function place(at)"))+"return EX.nocheon();")(window,G,fn=>fn(),s=>s);
+  assert.deepEqual(job.c,api.seats);
+  const place=new Function("window","G",legends.slice(legends.indexOf("const PC=new Map();"),
+    legends.indexOf("const P=()=>G.P;",legends.indexOf("function place(a)")))+"return place;")(window,G);
+  const packs=["p01-gwanak-legends","p07-easter-egg-festival","p08-four-seasons"];
+  const seen=[];
+  for(const file of packs){
+    JSON.parse(read("legends/"+file+".json"),(k,v)=>{
+      if(k==="at"&&v?.poi==="^노천강당$"){
+        const q=place(v);
+        assert(q.paving);assert.deepEqual(q.c,file===packs[0]?api.stage:api.seats);
+        seen.push(file);
+      }
+      return v;
+    });
+  }
+  assert.deepEqual(seen,packs);
+}
 for(const mobile of [false,true]){
   const site=setup(mobile);
   aisles(site);
   banks(site);
   routes(site);
+  stories(site);
 }
-console.log("OK Pungsan aisles, banks, routes, both detail levels");
+console.log("OK Pungsan aisles, banks, routes, stories, both detail levels");

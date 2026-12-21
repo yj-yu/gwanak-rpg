@@ -675,6 +675,7 @@
   {
    "id": "ap_snowfoot",
    "at": {
+    "pungsan": "seats",
     "poi": "^노천강당$",
     "r": 30
    },

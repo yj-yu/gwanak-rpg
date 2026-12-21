@@ -127,6 +127,9 @@ function place(a){if(!a||!G)return null;if(typeof a==="object"&&PCW.has(a))retur
     else if(a.key){b=G[a.key];if(b&&Array.isArray(b))out={c:b,r:a.r||25,label:a.label||a.key};else if(b&&Array.isArray(b.p)&&!b.c)out={c:centroid(b.p),r:a.r||45,label:a.label||b.n||a.key};}
     if(b&&!out){const d=G.NODES&&b.door!=null?G.NODES[b.door]:null;out={b,c:b.c,door:d,r:a.r||30,label:b.label||b.name};}
     else if(a.area){const ar=G.D.a.find(x=>x.n===a.area);if(ar)out={c:centroid(ar.p),r:a.r||40,label:a.area};}
+    else if((a.pungsan==="stage"||a.pungsan==="seats")&&window.Pungsan?.[a.pungsan]){
+      out={c:window.Pungsan[a.pungsan].slice(),r:a.r||20,label:a.pungsan==="stage"?"버들골 풍산마당":"풍산마당 객석",paving:true};
+    }
     else if(a.poi){const p=G.poiBy(new RegExp(a.poi));if(p)out={c:p.c,r:a.r||20,label:a.label||p.n||a.poi};}
     else if(a.hike){const h=(window.RPG._.HIKE||[]).find(x=>x.id===a.hike);if(h)out={c:h.c,r:a.r||22,label:h.name};}
     else if(a.c)out={c:a.c,r:a.r||20,label:a.label||""};
@@ -288,6 +291,7 @@ function apStep(now,scan){for(const a of L.apparitions){const seenK=a.once==="ev
     if(want&&!o){const pl=place(a.at);if(!pl)continue;const src=(pl.b&&Array.isArray(pl.door)?pl.door:pl.c)||(pl.b&&pl.b.c);if(!src||!isFinite(src[0]))continue;let x=src[0],z=src[1];const off=(hashS(a.id)%628)/100;x+=Math.cos(off)*(pl.b?4:3);z+=Math.sin(off)*(pl.b?4:3);
       if(G.buildingAt&&G.buildingAt(x,z,1)){const f=G.freeSpot(x,z,x+1,z);x=f[0];z=f[1];}
       const m=mkLook(a.look);m.position.set(x,G.hAt(x,z),z);m.userData.y0=m.position.y;
+      if(pl.paving)window.Pungsan.onPaving([x,z],h=>{m.userData.y0=m.position.y=h;});
       if(a.label&&G.makeLabel){const t=G.makeLabel(a.label);t.scale.multiplyScalar(0.35);t.position.y=a.look==="cat"||a.look==="dog"?1.6:3.2;m.add(t);window.Labels&&Labels.register("npc",t);}
       G.scene.add(m);o={m,a,x,z};AP.set(a.id,o);}
     else if(!want&&o){G.scene.remove(o.m);AP.delete(a.id);continue;}
