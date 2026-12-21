@@ -19,7 +19,8 @@ const wing=BYDONG.get("62-1"),P={route:[],x:0,z:0};
 const API={};
 new Function("API",part(read("central-library.js"),"API.entranceLink=","const MOBILE="))(API);
 const route=part(read("movement.js"),"function planWalk(","Object.assign(MV,{planWalk");
-const window={CentralLib:API,Move:{planWalk:new Function(route+";return planWalk;")()}};
+const window={CentralLib:API,__g:{BYDONG}};
+window.Move={planWalk:new Function("globalThis",route+";return planWalk;")(window)};
 // The main library keeps the same pedestrian door throughout streaming.
 // Include the canopy supports before marking a segment as walkable.
 new Function("window",read("building-geometry.js"))(window);
@@ -197,9 +198,18 @@ for(const u of [-5.52,-3.08,-1.31,0,1.28,3.39,5.14]){
 }
 assert.equal(annex.entryDistance(...museumPlan.at(0,-.36)),Infinity);
 const platform=D.r[522].p.at(-1);
+for(const distance of [31.5,34.1,36,38.8,41.5]){
+  const from=museumPlan.at(0,distance);
+  assert.ok(Math.abs(check(from,"museum",annex.walkEntry)-(distance-1.42))<1e-5,"no U turn on the apron");
+  assert.equal(P.route.length,0);
+  assert(window.BuildingGeometry.museumApproach(annex.walkEntry,from));
+  for(const u of [-3.2,2.4])assert(!window.BuildingGeometry.museumApproach(museumPlan.at(u,distance),annex.walkEntry));
+}
+assert(!window.BuildingGeometry.museumApproach(platform,annex.walkEntry));
+assert(!window.BuildingGeometry.museumApproach(museumPlan.at(0,35),art.walkEntry));
 for(const [from,lang] of [[platform,"ko"],[museumPlan.at(0,36),"en"],[museum,"ko"],[gate.c,"en"],[art.walkEntry,"ko"]]){
   const length=check(from,"museum",annex.walkEntry,lang);
-  console.log("70 from",from,"m",length);
+  assert(length>=dist(from,annex.walkEntry)-1e-6);
   for(const dt of [1/60,1/30,1/20])follow(from,"museum",dt);
   P.mtB=null;
   assert.equal(G.nearbyBuilding(4.5),annex);

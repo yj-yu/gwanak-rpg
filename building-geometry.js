@@ -337,6 +337,21 @@
     return {at,cx,cz,w,dx,dz,nx:-dz,nz:dx,walkEntry,entryDistance,datum};
   }
 
+  // The pavement extends straight to the edge of the west road. A
+  // visitor already in this lane need not walk back to the road node.
+  function museumApproach(from,to) {
+    const b=window.__g?.BYDONG?.get("70"),end=b?.walkEntry;
+    if(!end)return false;
+    const same=pt=>Math.abs(pt[0]-end[0])<.01&&Math.abs(pt[1]-end[1])<.01;
+    const pt=same(to)?from:same(from)?to:null;
+    if(!pt)return false;
+    const door=museumEntrance(b.p);
+    if(!door)return false;
+    const x=pt[0]-door.cx,z=pt[1]-door.cz;
+    const u=x*door.dx+z*door.dz,v=x*door.nx+z*door.nz;
+    return Math.abs(u)<1.9&&v>=0&&v<=42.1;
+  }
+
   // B1 at 103 faces the paved court off walkway 727. Both adjacent
   // walls share the vertex nearest the road node. Align the entrance
   // with the recessed 11.54 m span, independent of winding or load order.
@@ -654,5 +669,5 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     material.customProgramCacheKey = () => 'building-fill-light';
     return material;
   }
-  window.BuildingGeometry={shell,shellProfile,archiveEntrance,museumEntrance,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  window.BuildingGeometry={shell,shellProfile,archiveEntrance,museumEntrance,museumApproach,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();
