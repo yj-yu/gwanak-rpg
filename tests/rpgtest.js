@@ -22,10 +22,14 @@ await p.evaluate(()=>document.querySelector('#colGrid button').click());
 const prof=await p.evaluate(()=>({role:__rpg.role,tt:__g.P.tt.length,dept:__rpg.dept,office:__rpg.office&&__rpg.office.label}));
 ok('교수: 실제 학과 강좌를 맡음',prof.role==='prof'&&prof.tt>0,prof);
 ok('교수: 단과대를 고르면 추가 확인 없이 시작',await p.evaluate(()=>__rpg.started&&document.getElementById('card').hidden));
-const lect=await p.evaluate(()=>{const g=__g;let d=1;while(d%7>4)d++;g.t=d*1440+7*60;g.simStep(1,true);const c=g.P.classes[0];if(!c)return {err:'no class'};
+const lect=await p.evaluate(()=>{const g=__g;// 담당 과목이 화요일에 있다는 보장이 없다. 다음 수업일의 실제 시간표를 쓴다.
+  const days=g.P.tt.flatMap(c=>c.slots.map(s=>s.d===0?7:s.d)).filter(d=>Number.isInteger(d)&&d>=1&&d<=7);
+  if(!days.length)return {err:'no scheduled slots'};
+  const d=Math.min(...days);
+  g.t=d*1440+7*60;g.simStep(1,true);const c=g.P.classes[0];if(!c)return {err:'no class',d,days};
   g.t=d*1440+Math.round(c.h*60)-5;g.simStep(1,true);g.enterBuilding(c.b);const verb=[...document.querySelectorAll('#cacts button')].find(x=>x.textContent.includes('강의하기'));verb&&verb.click();
   const go=[...document.querySelectorAll('#cacts button')].find(x=>x.textContent.includes('강의 진행'));go&&go.click();const styles=document.querySelectorAll('#styleGrid button');styles[0]&&styles[0].click();
-  return {verb:!!verb,go:!!go,styles:styles.length,lect:__rpg.cnt.lect,eval:__rpg.s.eval,inside:!!g.P.inside,c:document.getElementById('cwho').innerText,cls:g.P.classes.map(c=>c.st)};});
+  return {d,verb:!!verb,go:!!go,styles:styles.length,lect:__rpg.cnt.lect,eval:__rpg.s.eval,inside:!!g.P.inside,c:document.getElementById('cwho').innerText,cls:g.P.classes.map(c=>c.st)};});
 ok('교수: 강의하기 → 강의 진행 방식 고르기',lect.verb&&lect.go&&lect.styles===4&&lect.lect===1&&lect.eval>0,lect);
 await p.evaluate(()=>(__g.P.inside&&__g.exitBuilding()));
 const office=await p.evaluate(()=>{const g=__g;g.t=Math.floor(g.t/1440)*1440+14*60;g.simStep(1,true);g.enterBuilding(__rpg.office);const b=[...document.querySelectorAll('#cacts button')].find(x=>x.textContent.includes('제안서'));const p0=__rpg.s.prop;b&&b.click();return {btn:!!b,prop:__rpg.s.prop>p0};});
@@ -138,12 +142,14 @@ ok('학생, 대학원생: 오류 없음',p.errs.length===0,p.errs.slice(0,3).joi
 p=await boot(b);
 await p.evaluate(()=>{RPG._.startRole('student');__g.closeCard();});
 ok('운세가 정해짐',await p.evaluate(()=>!!__rpgs.fortune),await p.evaluate(()=>__rpgs.fortune&&__rpgs.fortune.g));
-const story=await p.evaluate(async()=>{const g=__g,X=RPGX._story,S=X.S,log=[];const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const story=await p.evaluate(async()=>{const g=__g,X=RPGX._story,S=X.S,log=[];
   for(let guard=0;guard<8&&S.story;guard++){const sp=X.curStep();g.closeCard();if(g.P.inside)g.exitBuilding();
-    if(sp.talk){let n=g.npcs.find(n=>n.vis&&n.arch===sp.talk);if(!n){n=g.npcs.find(n=>n.arch===sp.talk);n.loc=null;n.vis=true;n.obj.visible=true;n.x=g.P.x+3;n.z=g.P.z;}g.P.x=n.x+2;g.P.z=n.z+1;g.openTalk(n);await sleep(200);const bt=[...document.querySelectorAll('#cacts button')].find(x=>x.textContent.startsWith('📖'));log.push('talk:'+!!bt);bt&&bt.click();}
-    else{const t=X.target(sp);if(!t){log.push('no target '+sp.title);break;}if(t.point){g.P.x=t.c[0]+2;g.P.z=t.c[1]+2;await sleep(400);log.push('pt');}
-      else{g.enterBuilding(t);await sleep(100);const bt=[...document.querySelectorAll('#cacts button')].find(x=>x.textContent.startsWith('📖'));log.push('b:'+!!bt);if(bt)bt.click();else await sleep(300);}}
-    await sleep(200);}
+    if(sp.talk){let n=g.npcs.find(n=>n.vis&&n.arch===sp.talk);if(!n){n=g.npcs.find(n=>n.arch===sp.talk);n.loc=null;n.vis=true;n.obj.visible=true;n.x=g.P.x+3;n.z=g.P.z;}g.P.x=n.x+2;g.P.z=n.z+1;g.openTalk(n);const bt=[...document.querySelectorAll('#cacts button')].find(x=>x.textContent.startsWith('📖'));log.push('talk:'+!!bt);bt&&bt.click();}
+    else{const t=X.target(sp);if(!t){log.push('no target '+sp.title);break;}if(t.point){g.P.x=t.c[0]+2;g.P.z=t.c[1]+2;log.push('pt');}
+      else{g.enterBuilding(t);const bt=[...document.querySelectorAll('#cacts button')].find(x=>x.textContent.startsWith('📖'));log.push('b:'+!!bt);if(bt)bt.click();}}
+    // 장소 도착은 RPGX.frame에서 판정한다. 느린 기기에서도 판정 전에 다음 단계로 넘기지 않는다.
+    for(let i=0;i<30&&sp===X.curStep();i++)await new Promise(requestAnimationFrame);
+    if(sp===X.curStep()){log.push('stuck '+sp.title);break;}}
   g.closeCard();if(g.P.inside)g.exitBuilding();return {done:[...S.done],step:S.step,title:S.title,log,item:RPGX._.W.bag.includes('cheesefur')};});
 ok('이야기: 사라진 치즈 완료 → 칭호, 장비',story.done.includes('cheese')&&story.title==='고양이 탐정'&&story.item,story);
 const shiny=await p.evaluate(async()=>{const X=RPGX._story,S=X.S;X.spawnShiny(true);const s=S.shiny.slice();__g.P.x=s[0]+1;__g.P.z=s[1]+1;for(let i=0;i<30&&S.shiny;i++)await new Promise(requestAnimationFrame);return {found:S.found,left:!!S.shiny};});
