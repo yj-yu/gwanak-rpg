@@ -33,7 +33,7 @@ Rooms.register("gw-kyujanggak",{
   dong:"103",batch:true,first:true,icon:"📜",
   n:L("규장각 지하 1층 전시실","Kyujanggak B1 Gallery"),
   sub:L("안내대 앞에서 오른쪽으로 돌면 전시가 시작돼요","Turn right at the desk to start the exhibition"),
-  bounds,h:4.7,spawn:{x:-24.42,z:-10.16,cam:-pi/2-.064,pitch:-.054},
+  bounds,h:4.7,spawn:{x:-24.42,z:-10.16,cam:-pi/2+.123,pitch:-.054},
   cams:[
     {id:"book",n:L("그림책","Folio"),viewSpot:()=>"folio",get pos(){return bookEye();},get look(){return [lens().offset,1.22,-2.2];}},
     {id:"art",n:L("산수 병풍","Landscape"),viewSpot:()=>"screen",get pos(){return landscapeEye();},look:[0,2.12,-6.43]},

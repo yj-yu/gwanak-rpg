@@ -542,6 +542,17 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
           }
         }
       }
+      // Holding W from the spawn should first bring the actual guide,
+      // not the side gallery, to the middle of the interaction view.
+      const {person}=room,{x,z,cam}=def.spawn;
+      for(let i=1;i<=71;i++){
+        const px=x-i*.1*Math.sin(cam),pz=z-i*.1*Math.cos(cam);
+        assert(!sim.blocked(px,pz),"straight approach to the information desk");
+        if(i<69)continue;
+        const dx=person.x-px,dz=person.z-pz;
+        assert(Math.hypot(px-person.tx,pz-person.tz)<.46,"guide prompt in reach");
+        assert(-(dx*Math.sin(cam)+dz*Math.cos(cam))/Math.hypot(dx,dz)>.995,"guide centered");
+      }
       // Follow the gallery plan counterclockwise from the entrance hall.
       let metres=0;
       for(const [x,z] of [[-17.69,-10.11],[-17.7,6.95],[7.27,7.51],[6.69,-1.19],[0,-.98],[6.69,-1.19],[6.91,-9.63],[-17.68,-9.73],[exit.x,exit.z]]){
