@@ -80,6 +80,77 @@ function signTex(){const [c,g]=cv(512,128);g.clearRect(0,0,512,128);g.textAlign=
 const U_FILL={value:new T.Color(0,0,0)};
 
 /* ───────── 짓기 ───────── */
+// The west court in the museum visitor photo ends in nine risers.
+// Tread sizes and the planted margins are estimates. Build the apron
+// and the walk surface together, before the optional details arrive.
+function makeCourt(entry,Y0,gh,stone){
+  const {at,cx,cz,dx,dz,nx,nz}=entry;
+  const lip=25,tread=.38,count=9,half=6.34,toe=lip+(count-1)*tread;
+  const ground=(u,v)=>gh(...at(u,v));
+  const foot=Math.max(ground(-half,toe),ground(0,toe),ground(half,toe));
+  const rise=clamp((Y0-foot-.055)/count,0,.155);
+  const band=[1.9,3.21,4.4,5,5.65,half,6.57,7.15,7.8,8.6,9.45,10.3,11.2,12.1,12.75];
+  const us=band.slice().reverse().map(x=>-x).concat(0,band);
+  const vs=[-.018,...Array.from({length:24},(_,i)=>i+1),
+    ...Array.from({length:count},(_,i)=>lip+i*tread),toe+tread,
+    ...Array.from({length:9},(_,i)=>29.2+i*.79)];
+  const end=vs.at(-1),edge=us.at(-1);
+  const ramp=(v,a,b)=>clamp((v-a)/(b-a),0,1);
+  function elevation(u,v,step){
+    const h=ground(u,v)+.024;
+    // Taper back to the terrain at the stone by the entrance and the
+    // two narrow side paths. The road and its sidewalks stay untouched.
+    const shoulder=u<0?7.8+(edge-7.8)*ramp(v,11,21):edge;
+    const wing=1-ramp(Math.abs(u),half,shoulder);
+    const approach=1-ramp(v,toe+tread,end);
+    return h+Math.max(0,Y0-h-step*rise)*wing*approach;
+  }
+  const point=(u,v,y,k,tu,tv,n=[0,1,0])=>{
+    const [x,z]=at(u,v);return [x,y,z,...n,tu,tv,...k];
+  };
+  const rows=[];
+  for(let j=0;j<vs.length-1;j++){
+    const a=vs[j],b=vs[j+1];
+    const step=clamp(Math.round((a-lip)/tread)+1,0,count);
+    const front=us.map(u=>elevation(u,a,step));
+    const back=us.map(u=>elevation(u,b,step));
+    const prev=rows.at(-1)?.back;
+    for(let i=0;i<us.length-1;i++){
+      const l=us[i],r=us[i+1],u=(l+r)/2,v=(a+b)/2;
+      const width=v<4||v>13?half:5;
+      const side=Math.abs(u)>width;
+      const cheek=Math.abs(u)>half&&Math.abs(u)<6.57&&v>=lip-1&&v<toe+tread;
+      const k=cheek?[.73,.77,.72]:side?[.226,.374,.142]:v<toe?[.92,.905,.805]:[.58,.571,.526];
+      const P=(u,v,y)=>point(u,v,y,k,u/1.84,(v-lip)/3.04);
+      quad(stone,P(l,a,front[i]),P(r,a,front[i+1]),P(r,b,back[i+1]),P(l,b,back[i]));
+      if(prev&&a>=lip&&a<=toe){
+        const col=side?k:[.574,.56,.515];
+        const V=(u,y)=>point(u,a,y,col,u/2.8,(y-Y0)/3.04,[nx,0,nz]);
+        quad(stone,V(l,front[i]),V(r,front[i+1]),V(r,prev[i+1]),V(l,prev[i]));
+      }
+    }
+    rows.push({front,back});
+  }
+  const below=(arr,q)=>{
+    let a=0,b=arr.length-1;
+    while(a+1<b){const mid=(a+b)>>1;if(arr[mid]<=q)a=mid;else b=mid;}
+    return a;
+  };
+  // Interpolate over the same diagonal as BuildingGeometry.quad.
+  function floor(u,v){
+    if(Math.abs(u)>edge||v<vs[0]||v>end)return null;
+    // Round-off in the rotated frame should not change the tread on a lateral walk.
+    const i=below(us,u),j=below(vs,v+1e-8);
+    const du=(u-us[i])/(us[i+1]-us[i]),dv=Math.max(0,(v-vs[j])/(vs[j+1]-vs[j]));
+    const {front,back}=rows[j];
+    return du>=dv?
+      (1-du)*front[i]+(du-dv)*front[i+1]+dv*back[i+1]:
+      (1-dv)*front[i]+(dv-du)*back[i]+du*back[i+1];
+  }
+  API.stats.court={lip,tread,count,rise,half,toe};
+  return {floor,world:(x,z)=>floor((x-cx)*dx+(z-cz)*dz,(x-cx)*nx+(z-cz)*nz)};
+}
+
 let G=null,b=null;
 function build(){
   b=G.BYDONG&&G.BYDONG.get(DONG)||G.B.find(o=>o.dong===DONG);if(!b){console.warn("[MU] 70동 없음");return;}
@@ -178,7 +249,8 @@ function build(){
       box(CK,[cx-0.3,cz],yb,w+1.2,0.45,d+1.0,0,0.95,true);}}
 
   /* 세부: 입구 앞 화강석 포장과 계단, 글자, 옥상 설비 */
-  const XS=Acc(),XT=Acc();
+  const XS=Acc(true),XT=Acc();
+  const court=entry&&makeCourt(entry,Y0,gh,XS);
   // Campus map photo F_BUILD_0000086: the recessed glass lobby spans both west-facing
   // edges of the footprint. Two stone piers frame its central pair of doors.
   let EM=null;
@@ -204,11 +276,13 @@ function build(){
     for(const u of [center-doorWidth/2,center,center+doorWidth/2])
       box(CK,at(u,-recess+.045),Y0,.055,2.35,.09,ery,.85);
     box(CK,at(center,-recess+.045),Y0+2.35,doorWidth+.055,.08,.09,ery,.85);
-    // 포장(1층 바닥 높이, 지면까지 채움)과 계단(바깥 지면이 낮으면)
-    const pc=[EM[0]+ENX*5,EM[1]+ENZ*5];const gP=Math.min(gh(pc[0],pc[1]),gh(EM[0]+ENX*9.5,EM[1]+ENZ*9.5));
-    box(XS,pc,Math.min(gP,Y0)-0.6,EL+8,Y0-0.03-(Math.min(gP,Y0)-0.6),10,ery,0.86);
-    const fc=[EM[0]+ENX*11,EM[1]+ENZ*11];const g2=gh(fc[0],fc[1]);const steps=clamp(Math.round((Y0-g2)/0.16),0,8);
-    for(let k=0;k<steps;k++){const off=10.2+0.36*k,top=Y0-(k+1)*(Y0-g2)/(steps+1);box(XS,[EM[0]+ENX*off,EM[1]+ENZ*off],g2-0.4,EL+4,top-g2+0.4,0.36,ery,0.88);}
+    if(!court){
+      // Legacy placement when the registered entrance is disabled.
+      const pc=[EM[0]+ENX*5,EM[1]+ENZ*5];const gP=Math.min(gh(pc[0],pc[1]),gh(EM[0]+ENX*9.5,EM[1]+ENZ*9.5));
+      box(XS,pc,Math.min(gP,Y0)-0.6,EL+8,Y0-0.03-(Math.min(gP,Y0)-0.6),10,ery,0.86);
+      const fc=[EM[0]+ENX*11,EM[1]+ENZ*11];const g2=gh(fc[0],fc[1]);const steps=clamp(Math.round((Y0-g2)/0.16),0,8);
+      for(let k=0;k<steps;k++){const off=10.2+0.36*k,top=Y0-(k+1)*(Y0-g2)/(steps+1);box(XS,[EM[0]+ENX*off,EM[1]+ENZ*off],g2-0.4,EL+4,top-g2+0.4,0.36,ery,0.88);}
+    }
     // '박 물 관': 입구동 석재 띠 가운데(유리 위, 두겁 아래)
     {const y0=Y0+GLH+0.25,hh=HE-CAP-GLH-0.5,w=Math.min(EL*0.8,hh*5.2);const f=[EM[0]+ENX*0.03,EM[1]+ENZ*0.03];
       const L=[f[0]-RT[0]*w/2,f[1]-RT[1]*w/2],Rr=[f[0]+RT[0]*w/2,f[1]+RT[1]*w/2];
@@ -240,6 +314,7 @@ function build(){
 
   b.custom=true;b.fl=2;b.h=HD;b.ground=gmin;b.top=Y0+HD;b.H=b.top-gmin;if(b.labelS)b.labelS.position.y=b.top+5;
   b.museum70={Y0};
+  if(court)API.floorAt=(x,z)=>b.collapsed?null:court.world(x,z);
 
   /* 매 0.3초: 세부 거리 숨김, 밤 유리 불빛, 채움빛 */
   const NEAR=MOBILE?450:700;let hemi=null;
