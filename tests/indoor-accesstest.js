@@ -18,7 +18,7 @@ url.search="?server=off&gfx=low&tut=0&role=student&sw=0";
     const g=__g;g.setSpeed(0);
     const selected=g.B.filter(IndoorAccess.route);
     return [selected.length,new Set(selected.map(b=>b.dong).filter(Boolean)).size,
-      performance.getEntriesByType("resource").filter(r=>/(room-(agorium|broadcast|tank|pharmacy|physics|pottery|law|music|bloom|haedong|culture|commons|design|pool|studio|lookout|observatory|slab|jahayeon|gym|dure|moa|atrium|lecture|library|cafeteria|kwanjeong|studygarden|roofwalk|admin|museum|kyujanggak)|kwanjeong-vista)\.js/.test(r.name)).length];
+      performance.getEntriesByType("resource").filter(r=>/(room-(agorium|broadcast|tank|pharmacy|physics|pottery|law|music|bloom|haedong|culture|commons|design|pool|studio|lookout|observatory|slab|jahayeon|gym|dure|moa|atrium|lecture|library|cafeteria|kwanjeong|studygarden|roofwalk|admin|museum|pungsan|kyujanggak)|kwanjeong-vista)\.js/.test(r.name)).length];
   });
   console.log("Available interiors, unique building numbers, builders on boot",count);
   assert.ok(count[1]>=180&&count[2]===0);
@@ -365,6 +365,7 @@ url.search="?server=off&gfx=low&tut=0&role=student&sw=0";
   for(const [dong,kind,actions] of [
     ["60","admin",["ticket","counter","guide"]],
     ["70","museum",["moon","restore","restore","restore","light"]],
+    ["100","pungsan",["rack","rack","rack","rack","program"]],
     ["103","kyujanggak",["folio","seal","screen"]]
   ]){
     await enter(dong,"gw-"+kind);
