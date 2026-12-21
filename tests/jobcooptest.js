@@ -99,7 +99,11 @@ ok("회귀 확인: Peak.cV에 FUNKEYS('drill')가 등록되어 전직/단계 시
   const clear=()=>!X.hint("")&&!X.interact()&&!item.done&&spent===0;
   [G.P.x,G.P.z]=[415.65,396.19];
   ok("미수락 잔디 의뢰가 풍산마당 객석에서 실행되지 않음",clear());
-  JC.accept(item.uid);
+  const button={dataset:{acc:item.uid}},guided=[];
+  ctx.document.querySelectorAll=sel=>sel==="#cbody [data-acc]"?[button]:[];
+  ctx.QuestNav.autoTo=id=>guided.push(id);
+  JC.openBoard();button.onclick();
+  ok("수락한 의뢰를 한 번에 안내",guided.length===1&&guided[0]==="coop:"+item.uid,guided);
   const dest=navProviders.flatMap(p=>p.fn()||[]).find(x=>x.id==="coop:"+item.uid);
   ok("수락 후에도 무대와 객석은 잔디 의뢰 구역 밖",!!dest&&dest.r>0&&dest.r<Math.hypot(dest.x-395.5,dest.z-393)-27.2&&clear());
   [G.P.x,G.P.z]=[393.6,402.2];
@@ -112,6 +116,8 @@ ok("회귀 확인: Peak.cV에 FUNKEYS('drill')가 등록되어 전직/단계 시
   }
   [G.P.x,G.P.z]=[dest.x,dest.z];
   ok("같은 요청이 잔디에서 한 번만 완료됨",/자리 정돈/.test(X.hint(""))&&X.interact()&&item.done&&!X.interact()&&spent===20&&lawn.r===60);
+  button.onclick();
+  ok("이미 처리된 의뢰는 다른 목표의 안내를 켜지 않음",guided.length===1&&JC.S.active===null);
 }
 
 process.exit(bad?1:0);

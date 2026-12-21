@@ -109,11 +109,11 @@ function postMyRole(){ensureBoard();const r=role();if(!r)return false;
   save();G.toast(`🤝 ${L("상생 의뢰를 올렸어요! 다른 신분으로 갈아타거나 동료가 해결할 수 있어요","Posted a co-op request! Switch identities or let a peer complete it")} (+${rw.xp||15} XP)`);
   return uid;}
 
-function accept(uid){ensureBoard();const it=S.board.find(x=>x.uid===uid);if(!it||it.done)return false;
+function accept(uid,guide=false){ensureBoard();const it=S.board.find(x=>x.uid===uid);if(!it||it.done)return false;
   if(!canDo(it)){G.toast(L("다른 신분증으로 갈아 끼우면 이 의뢰를 수행할 수 있어요","Switch to another identity in your wallet to take this request"));return false;}
   S.active=uid;save();const c=defOf(it.id);
   G.toast(`🤝 ${L("상생 의뢰 수락","Accepted co-op request")}: ${tr(c.t)} (${placeLabel(c.at)})`);
-  if(window.QuestNav&&QuestNav.track)setTimeout(()=>T(()=>QuestNav.track("coop:"+uid)),60);
+  if(!guide&&window.QuestNav&&QuestNav.track)setTimeout(()=>{if(S.active===uid)T(()=>QuestNav.track("coop:"+uid));},60);
   return true;}
 
 function fulfill(uid){ensureBoard();const it=S.board.find(x=>x.uid===(uid||S.active));if(!it||it.done)return false;
@@ -209,7 +209,7 @@ function openBoard(){if(!G||!R||!R.started)return;ensureBoard();const r=role(),r
   const hist=S.log.length?`<h4 style="margin:8px 0 2px">${E(L("최근 상생 기록","Recent Co-op Log"))}</h4><ul class="note" style="margin:0;padding-left:18px">${S.log.slice(0,4).map(l=>`<li>${E(l)}</li>`).join("")}</ul>`:"";
   G.cardOpen(L("🤝 직업 상생 의뢰판","🤝 Job Co-op Board"),`🤝 ${L("상생 인장","Co-op Seals")} ${S.seals} (${L("모든 신분 경험치","All-role XP")} +${bonus}%), ${L("오늘 발행","Posted today")} ${S.dayPost}/3`,
     `<p class="note">${E(L("지금 신분으로 필요한 품앗이를 올려 두고 지갑의 다른 신분으로 갈아 끼워 직접 해결하거나, 캠퍼스 동료들의 의뢰를 해결해 보세요. 두 신분 모두 직업 숙련이 오릅니다!","Post a request from your current identity and switch to another identity in your wallet to fulfill it, or help campus peers. Both identities gain job mastery!"))}</p>${cards}${hist}`);
-  document.querySelectorAll("#cbody [data-acc]").forEach(b=>b.onclick=()=>{const u=b.dataset.acc;accept(u);G.closeCard();T(()=>QuestNav.autoTo());});
+  document.querySelectorAll("#cbody [data-acc]").forEach(b=>b.onclick=()=>{const u=b.dataset.acc;if(!accept(u,true))return;G.closeCard();T(()=>QuestNav.autoTo("coop:"+u));});
   document.querySelectorAll("#cbody [data-do]").forEach(b=>b.onclick=()=>fulfill(b.dataset.do));
   if(S.dayPost<3)G.act(`📮 ${ro.icon} ${ro.name} ${L("품앗이 의뢰 올리기","Post Co-op Request")} (${3-S.dayPost})`,()=>{postMyRole();openBoard();},true);
   if(window.SkillsFun)G.act("⚡ "+L("고유기 & 공명","Skills & Resonance"),()=>SkillsFun.openCard(openBoard));
