@@ -506,6 +506,22 @@ function planWalk(from,to,env,venue=true){
         }
         if(route.length)route[route.length-1]=to.slice(0,2);
         else route.push(to.slice(0,2));
+        // Starting partway along a footpath should not send the walker
+        // to the junction behind them and straight back along the same edge.
+        if(path.length>=4&&distance(nodes[path[1]],from)>.001&&
+           ADJ[path[1]].some(([j,,car])=>j===path[2]&&car===false)){
+          const [a,b]=route,d=distance(a,b),ux=(b[0]-a[0])/d,uz=(b[1]-a[1])/d;
+          const along=(from[0]-a[0])*ux+(from[1]-a[1])*uz;
+          if(along>3&&along<d-4&&Math.abs((from[0]-a[0])*uz-(from[1]-a[1])*ux)<3){
+            const join=[a[0]+(along+1.5)*ux,a[1]+(along+1.5)*uz],m=distance(from,join);
+            const early=join.map((v,i)=>v+(from[i]-v)*1.19/m);
+            if(Math.abs(hAt(...join)-hAt(...from))<.8&&clear(from,join,true)&&
+               clear(join,b,true)&&clear(early,b,true)){
+              len+=m+distance(join,b)-distance(from,a)-d;
+              route[0]=join;
+            }
+          }
+        }
         return {route,len};
       }
     }

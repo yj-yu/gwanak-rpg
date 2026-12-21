@@ -46,6 +46,19 @@ const G=new Function("D","window","P","B","BYDONG",`
   return {P,keys,playerStep,nearbyBuilding,get facing(){return facing;},NODES,ADJ,walkEntry,mapWalkPoint,mapWalkPlan,buildingAt,nearestNode,BYDONG,astar,walkTo,toast(){},walkPath};
 `)(D,window,P,B,BYDONG);
 const snapshot=JSON.stringify([G.NODES,G.ADJ]);
+// The old connector remains valid when the footpath cannot be joined.
+{
+  const a=[-12,0,0],z=[46,0,0];
+  const trial=(car=false,at=()=>false,hAt=()=>0,y=2.5)=>window.Move.planWalk([0,y],z.slice(0,2),{
+    NODES:[a,z],ADJ:[[[1,58,car]],[[0,58,car]]],astar:G.astar,buildingAt:at,hAt
+  })[0];
+  const back=a.slice(0,2);
+  assert.deepEqual(trial(),[1.5,0]);
+  assert.deepEqual(trial(true),back);
+  assert.deepEqual(trial(false,(x,y)=>x>.51&&x<1.08&&y>.7&&y<1.9),back);
+  assert.deepEqual(trial(false,undefined,x=>x>1&&x<2?2:0),back);
+  assert.deepEqual(trial(false,undefined,undefined,3.4),back);
+}
 const door=G.NODES[wing.door].slice(0,2),plaza=D.r[290].p[0];
 const site={c:wing.c,b:wing,r:18},gate={c:[-237.8,-398.1],r:26};
 const lib=BYDONG.get("62"),POS={kjgarden:site,gate,lib:{b:lib,c:lib.c,r:60}};
@@ -362,6 +375,14 @@ assert.equal(P.mt,null);
   assert.deepEqual(mapped(science),G.NODES[science.door].slice(0,2));
   const hospital=BYDONG.get("80"),central=B.find((b,i)=>D.b[i].wingOf==="80");
   central.wingOf="80";
+  // The gate spawn is alongside the middle of the footpath. The old first
+  // waypoint took players 14.5 m back in the wrong direction.
+  for(const id of ["71-2","80","80-1","86","85-1"]){
+    const dest=BYDONG.get(id);
+    [P.x,P.z]=start;
+    const first=G.mapWalkPlan(dest).path[0];
+    assert(first[1]<start[1]&&(dist(start,first)<4||dist(first,[-225.5,-476.7])<.01),id+" should join the footpath ahead");
+  }
   const at=mapped(hospital);
   assert.deepEqual(G.mapWalkPoint(central),at);
   assert.equal(G.nearbyBuilding(4.5),hospital);
