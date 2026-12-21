@@ -72,8 +72,36 @@ function aisles({api,seat,b,top,floor}){
     assert.equal(floor(...point),ground(...point));
   }
 }
+function banks({api,seat,top,floor}){
+  const pos=api.meshes.stone.geometry.attributes.position.array;
+  for(let i=1;i<pos.length;i+=3)assert(Number.isFinite(pos[i])&&pos[i]>api.Y0-25,"no void in the soil skirt");
+  for(const angle of [106.3,115.2,121.7,150.3,178.1,-151.3,-143.2,-119.6,-111.7,-105.2,81.7,1.1,-72.5]){
+    const back=Math.abs(angle)>105;
+    const last=Math.abs(angle)>=127.5?22.1:34.2;
+    let h=floor(...seat(angle,back?12.4:27.17));
+    for(let r=back?12.506:27.251;r<last+.5;r+=.1){
+      const p=seat(angle,r),y=floor(...p);
+      assert(Math.abs(y-h)<.27,`edge ${angle}, ${r}, ${h}, ${y}`);
+      h=y;
+      if(r<last-.05&&Math.round(r*10)%7===0){
+        assert(Math.abs(top(...p)-y)<.003,`bank ${angle}, ${r}`);
+      }
+    }
+  }
+  for(const sign of [-1,1])for(let r=12.7;r<34.2;r+=.25){
+    const h1=floor(...seat(sign*104.989,r)),h2=floor(...seat(sign*105.011,r));
+    assert(Math.abs(h1-h2)<.23,"no sideways drop behind the seating");
+  }
+  for(const [r,h] of [[6.29,.5],[6.63,.25],[6.97,0]]){
+    const center=seat(180,1.5),p=[center[0]+r,center[1]];
+    assert(Math.abs(floor(...p)-api.Y0-h)<.001);
+    assert(Math.abs(floor(...p)-top(...p))<.001);
+  }
+  assert.equal(api.stats.draws,3);assert(api.stats.tris.stone<10000);
+}
 for(const mobile of [false,true]){
   const site=setup(mobile);
   aisles(site);
+  banks(site);
 }
-console.log("OK Pungsan aisles, both detail levels");
+console.log("OK Pungsan aisles, banks, both detail levels");

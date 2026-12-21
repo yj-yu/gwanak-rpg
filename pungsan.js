@@ -7,7 +7,7 @@
      ,  무대 원형 단, 회색 블록 포장 원형 광장, 가로등.
    - 방향: 무대 셸은 북쪽(도로, 주차 쪽, 회전 교차로 (366,354) 방향), 객석은 남쪽 버들골 잔디 쪽으로 오른다.
    - 지형: 지형 격자를 건드리지 않는다(이 파일은 본문 뒤에 붙어 campus.json 을 다듬을 수 없음). 광장 높이 Y0 = 광장 안 지면 최고점 +6cm,
-     광장, 단 둘레엔 지면 아래까지 내려가는 치마벽, 객석은 Y0 위에 쌓은 덩어리 + 바깥 잔디 둔덕이 지면까지 내려가 언덕에 묻힌 모양.
+     무대 뒤 포장은 북서쪽 보행로까지 낮아진다. 양쪽 객석 끝은 디딤 높이 중간에서 잔디 사면으로 이어진다.
      걷는 높이: Roads.surfaceH와 Roads.lift가 함께 쓰는 바닥에 연결해 광장, 무대, 객석 단, 둔덕 위에서 사람이 그 면을 딛게 한다(밖은 원래 값 그대로).
    - 충돌, 길찾기: 건물 객체(b)는 그대로 두고(이름표, 문, 건물 카드, 부수기 유지) b.p 를 셸 바닥 띠(낮은 벽 + 무대 뒤 공간)로 바꾼다.
      객석, 광장은 걸어 들어갈 수 있다. b.mesh 는 셸 메시로 바꿔 쓴다(그리기 호출 1개 재사용).
@@ -36,7 +36,7 @@ const wrapA=a=>{while(a>PI)a-=2*PI;while(a<=-PI)a+=2*PI;return a;};
 const polar=(x,z)=>{const dx=x-O[0],dz=z-O[1];return [Math.hypot(dx,dz),wrapA(Math.atan2(dx,dz)-ROT)];};
 const R0=12.6,ROWS=13,RD=0.95,RISE=0.42,RW=R0+ROWS*RD,RT=RW+2.25,RB=RT+7,TH=105*D2R;
 const plazaR=t=>{const a=Math.abs(t);return a<=TH?R0:a>=125*D2R?17:lerp(R0,17,(a-TH)/(20*D2R));};
-const SC=at(PI,1.5),SR=6.5,SH=0.5;// 무대 원형 단
+const SC=at(PI,1.5),SR=6.5,SH=0.5,lip=.36;// 무대 원형 단
 // 셸 등뼈: [θ°, 바닥 반지름, 높이, 안쪽으로 내민 길이]. 서쪽 낮은 벽 → 무대 위 날개 → 동쪽 다리
 const SPINE=[[-50,RT+1.3,1.1,0],[-80,RT+1.2,1.3,0.1],[-108,RT+0.4,1.6,0.3],[-128,RT-3.5,2.4,0.8],[-146,20.5,4.6,3.0],[-161,18.2,8.0,6.8],[-176,17.2,10.2,9.4],[168,17.2,10.4,9.8],[153,17.6,9.4,8.4],[140,16.8,5.8,4.0],[129,15.4,2.2,1.0],[121,14.6,0.4,0.1]];
 
@@ -79,6 +79,41 @@ const aisles=[-72,-38,0,38,72].map(ad=>{
   const t=ad*D2R;
   return {t,s:Math.sin(t+ROT),c:Math.cos(t+ROT)};
 });
+// Each side of the stand tapers into the grass. Join the rear apron
+// to the footpath near (373.7, 387.1) without a vertical skirt.
+const sectors=Math.round(2*PI/span),side=9,rings=5,landing=10;
+const last=ROWS+1+rings,bankStep=(RB-RT)/rings;
+const rim=i=>i<=ROWS?R0+i*RD:RT+(i-ROWS-1)*bankStep;
+const terrace=j=>j>=seatSegments&&j<sectors;
+const mid=j=>j>=seatSegments+side&&j<sectors-side;
+const bank=[];
+function makeBanks(){
+  for(let j=0;j<sectors;j++){
+    const edge=j>=seatSegments?Math.min(j-seatSegments,sectors-j):0;
+    const col=bank[j]=[];
+    for(let i=0;i<=last;i++){
+      if(j>0&&j<seatSegments&&i<=ROWS||edge>side&&i>landing)continue;
+      const [x,z]=at(j*span-TH,rim(i)),g=gh(x,z)+.012;
+      const yard=lerp(Y0,g,clamp((i-3)/(landing-3),0,1));
+      const k=Math.max(0,(i-ROWS-1)/rings);
+      // Between the seats and grass, meet each riser at half its height.
+      const hill=i<=ROWS?rowY(i-1)+RISE/2:lerp(YT,g,k*k*(3-2*k));
+      col[i]=lerp(hill,yard,Math.min(1,edge/side));
+    }
+  }
+  bank[sectors]=bank[0];
+}
+// Interpolate on the exact diagonal of the two triangles drawn below.
+// 'along' is the component on the second radial edge of the sector.
+function bankFloor(j,radius,along){
+  const i=radius<RW?Math.floor((radius-R0)/RD):
+    radius<RT?ROWS:ROWS+1+Math.floor((radius-RT)/bankStep);
+  if(i>=last||mid(j)&&i>=landing)return null;
+  const a=rim(i),b=rim(i+1),u=(radius-a)/(b-a);
+  const p=bank[j],q=bank[j+1];
+  if(along<=b*u)return lerp(p[i],p[i+1],u)+(q[i+1]-p[i+1])*along/b;
+  return lerp(q[i],q[i+1],u)+(p[i]-q[i])*(radius-along)/a;
+}
 function surf(x,z){
   if(!gh||b?.collapsed)return null;
   const dx=x-O[0],dz=z-O[1];
@@ -89,10 +124,15 @@ function surf(x,z){
     const a=(Math.atan2(u,v)+PI)%step-step/2;
     const stageR=Math.hypot(u,v)*Math.cos(a)/Math.cos(step/2);
     if(stageR<SR)return Y0+SH;
-    if(stageR<SR+.25)return Y0+.02;
+    if(stageR<SR+lip)return Y0+SH/2;
   }
-  if(Math.abs(t)>TH)return r<plazaR(t)?Y0:null;
-  const radius=r*Math.cos((t+TH)%span-span/2)/Math.cos(span/2);
+  const sector=(t+TH<0?t+TH+2*PI:t+TH)/span;
+  const j=Math.min(sectors-1,Math.floor(sector)),angle=(sector-j)*span;
+  const radius=r*Math.cos(angle-span/2)/Math.cos(span/2);
+  if(terrace(j)||radius>=RT){
+    if(radius<R0)return Y0;
+    return bankFloor(j,radius,r*Math.sin(angle)/Math.sin(span));
+  }
   const tier=Math.floor((radius-R0)/RD);
   if(tier<ROWS){
     // The short steps rest on the lower tread, before the next riser.
@@ -105,9 +145,7 @@ function surf(x,z){
     if(tier<0)return r>=R0-1.1?Y0+.03:Y0;
     return rowY(tier);
   }
-  if(radius<RT)return YT;
-  const k=clamp((r-RT)/(RB-RT),0,1);
-  return lerp(YT,gh(x,z)-.15,k*k*(3-2*k));
+  return YT;
 }
 API.surf=surf;
 
@@ -117,17 +155,17 @@ function build(){
   // 광장 높이: 광장 안 지면 최고점 + 6cm (지면이 광장을 뚫고 나오지 않게)
   let mx=-1e9,mn=1e9;for(let r=0;r<=17;r+=1.5)for(let k=0;k<48;k++){const t=k/48*2*PI-PI;if(r>plazaR(t))continue;const p=at(t,r),h=gh(p[0],p[1]);mx=Math.max(mx,h);mn=Math.min(mn,h);}
   Y0=mx+0.06;YT=rowY(ROWS);API.Y0=Y0;API.O=O;
-  sd=11;const ST=Acc(),LH=Acc(),SHL=Acc(),BM=Acc();
+  makeBanks();
+  sd=11;const ST=Acc(),LH=Acc(),SHL=Acc();
   const K={pave:col("#b3b5b4"),paveD:col("#9fa1a0"),brick:col("#9b4a3b"),seat:col("#dedcd5"),seat2:col("#d3d1ca"),riser:col("#c2c0b9"),walk:col("#cfcec8"),stage:col("#c6c7c4"),stageS:col("#8f918f"),
     grass:col("#86ad62"),grass2:col("#7a9f58"),soil:col("#7c6a52"),pole:col("#3d434a"),metal:[1,1,1],glass:col("#26323d"),glassF:col("#5a6068")};
   const UVG=[0.12,0.12];// 이음줄 없는 텍스처 자리(잔디, 흙)
-  /* 광장(원형 블록 포장) + 치마벽 */
-  {const NA=120;for(let j=0;j<NA;j++){const t0=-PI+j/NA*2*PI,t1=-PI+(j+1)/NA*2*PI;const R0a=plazaR(t0),R1a=plazaR(t1);
+  /* 광장(원형 블록 포장) */
+  {const NA=sectors;for(let j=0;j<NA;j++){const t0=-PI+j/NA*2*PI,t1=-PI+(j+1)/NA*2*PI;const R0a=R0,R1a=R0;
       const rings=[0,4.5,9,null];for(let q=0;q<3;q++){const ra0=rings[q],rb0=rings[q+1]===null?R0a:Math.min(rings[q+1],R0a),rb1=rings[q+1]===null?R1a:Math.min(rings[q+1],R1a);
         const a0=at(t0,ra0),a1=at(t1,ra0),c0=at(t0,rb0),c1=at(t1,rb1);const y=Y0;const kk=q===1?K.paveD:K.pave;
         quad(ST,[a0[0],y,a0[1]],[c0[0],y,c0[1]],[c1[0],y,c1[1]],[a1[0],y,a1[1]],[a0[0]/1.6,a0[1]/1.6],[c0[0]/1.6,c0[1]/1.6],[c1[0]/1.6,c1[1]/1.6],[a1[0]/1.6,a1[1]/1.6],kk);}
-      const p0=at(t0,R0a),p1=at(t1,R1a);if(Math.abs(t0)>TH-0.02||Math.abs(t1)>TH-0.02){const g0=gh(p0[0],p0[1])-0.5,g1=gh(p1[0],p1[1])-0.5;const L=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]);
-        quad(ST,[p0[0],g0,p0[1]],[p1[0],g1,p1[1]],[p1[0],Y0,p1[1]],[p0[0],Y0,p0[1]],[0,g0/1.6],[L/1.6,g1/1.6],[L/1.6,Y0/1.6],[0,Y0/1.6],K.paveD);}}}
+    }}
   /* 무대 앞 붉은 벽돌 띠 */
   {const NA=72;for(let j=0;j<NA;j++){const t0=-TH+j/NA*2*TH,t1=-TH+(j+1)/NA*2*TH;const y=Y0+0.03;const a0=at(t0,R0-1.1),a1=at(t1,R0-1.1),c0=at(t0,R0),c1=at(t1,R0);const u0=t0*R0/0.8,u1=t1*R0/0.8;
       quad(ST,[a0[0],y,a0[1]],[c0[0],y,c0[1]],[c1[0],y,c1[1]],[a1[0],y,a1[1]],[u0,0],[u0,1.1/0.4],[u1,1.1/0.4],[u1,0],K.brick);}}
@@ -135,8 +173,10 @@ function build(){
   {const NA=64;const y1=Y0+SH;for(let j=0;j<NA;j++){const t0=j/NA*2*PI,t1=(j+1)/NA*2*PI;const a=[SC[0]+Math.sin(t0)*SR,SC[1]+Math.cos(t0)*SR],c=[SC[0]+Math.sin(t1)*SR,SC[1]+Math.cos(t1)*SR];
       tri(ST,[SC[0],y1,SC[1]],[a[0],y1,a[1]],[c[0],y1,c[1]],[SC[0]/1.6,SC[1]/1.6],[a[0]/1.6,a[1]/1.6],[c[0]/1.6,c[1]/1.6],K.stage);
       const u0=t0*SR/1.6,u1=t1*SR/1.6;quad(ST,[a[0],Y0-0.2,a[1]],[c[0],Y0-0.2,c[1]],[c[0],y1,c[1]],[a[0],y1,a[1]],[u0,0],[u1,0],[u1,0.4],[u0,0.4],K.stageS);
-      const a2=[SC[0]+Math.sin(t0)*(SR+0.25),SC[1]+Math.cos(t0)*(SR+0.25)],c2=[SC[0]+Math.sin(t1)*(SR+0.25),SC[1]+Math.cos(t1)*(SR+0.25)];// 단 둘레 밝은 테
-      quad(ST,[a[0],Y0+0.02,a[1]],[a2[0],Y0+0.02,a2[1]],[c2[0],Y0+0.02,c2[1]],[c[0],Y0+0.02,c[1]],UVG,UVG,UVG,UVG,K.walk);}}
+      const a2=[SC[0]+Math.sin(t0)*(SR+lip),SC[1]+Math.cos(t0)*(SR+lip)],c2=[SC[0]+Math.sin(t1)*(SR+lip),SC[1]+Math.cos(t1)*(SR+lip)];// 단 둘레 밝은 테
+      const y=Y0+SH/2;
+      quad(ST,[a[0],y,a[1]],[a2[0],y,a2[1]],[c2[0],y,c2[1]],[c[0],y,c[1]],UVG,UVG,UVG,UVG,K.walk);
+      quad(ST,[a2[0],Y0,a2[1]],[a2[0],y,a2[1]],[c2[0],y,c2[1]],[c2[0],Y0,c2[1]],UVG,UVG,UVG,UVG,K.stageS);}}
   /* 계단식 객석 13단 + 맨 위 산책 단 + 잔디 둔덕 */
   const NA=seatSegments;
   const gmin=(t,r0,r1)=>{const p=at(t,r0),q=at(t,r1);return Math.min(gh(p[0],p[1]),gh(q[0],q[1]))-0.6;};
@@ -152,13 +192,26 @@ function build(){
     const [x,z]=at(t,R0+i*RD-RD/4);
     box(ST,x,rowY(i-1),z,halfWidth*2,RD/2,RISE/2,t+ROT,K.walk,1.6);
   }
-  // 잔디 둔덕: 산책 단 바깥에서 지면까지
-  {const NR=5;for(let j=0;j<NA;j++){const t0=-TH+j/NA*2*TH,t1=-TH+(j+1)/NA*2*TH;
-      for(let q=0;q<NR;q++){const ra=RT+(RB-RT)*q/NR,rb=RT+(RB-RT)*(q+1)/NR;const P=(t,r)=>{const p=at(t,r);const y=surf(p[0],p[1]);return [p[0],y==null?gh(p[0],p[1]):y,p[1]];};
-        const kk=(j+q)%3?K.grass:K.grass2;quad(BM,P(t0,ra),P(t0,rb),P(t1,rb),P(t1,ra),UVG,UVG,UVG,UVG,kk);}}
-    for(const s of [-1,1]){const t=s*TH;for(let q=0;q<NR;q++){const ra=RT+(RB-RT)*q/NR,rb=RT+(RB-RT)*(q+1)/NR;const a=at(t,ra),c=at(t,rb);const ya=surf(a[0],a[1]),yc=surf(c[0],c[1]);
-        quad(BM,[a[0],gh(a[0],a[1])-0.6,a[1]],[c[0],gh(c[0],c[1])-0.6,c[1]],[c[0],yc,c[1]],[a[0],ya,a[1]],UVG,UVG,UVG,UVG,K.soil);}}}
-  for(let n=0;n<BM.p.length;n++)ST.p.push(BM.p[n]);for(let n=0;n<BM.u.length;n++)ST.u.push(BM.u[n]);for(let n=0;n<BM.c.length;n++)ST.c.push(BM.c[n]);
+  const bankPoint=(j,i)=>{
+    const [x,z]=at(j*span-TH,rim(i));
+    return [x,bank[j][i],z];
+  };
+  for(let j=0;j<sectors;j++){
+    const rear=terrace(j),end=mid(j)?landing:last;
+    if(rear&&!mid(j)){
+      const a=bankPoint(j,0),c=bankPoint(j+1,0);
+      quad(ST,[a[0],Y0,a[2]],[c[0],Y0,c[2]],c,a,UVG,UVG,UVG,UVG,K.riser);
+    }
+    for(let i=rear?0:ROWS+1;i<end;i++){
+      const a=bankPoint(j,i),c=bankPoint(j,i+1),d=bankPoint(j+1,i+1),e=bankPoint(j+1,i);
+      if(j>=seatSegments+6&&j<sectors-6&&i<landing){
+        const uv=p=>[p[0]/1.6,p[2]/1.6];
+        quad(ST,a,c,d,e,uv(a),uv(c),uv(d),uv(e),i<4?K.pave:K.paveD);
+      }else{
+        quad(ST,a,c,d,e,UVG,UVG,UVG,UVG,(i+j)%3?K.grass:K.grass2);
+      }
+    }
+  }
   /* 가로등: 산책 단과 무대 뒤 포장 */
   const LAMPS=[[-80,RT-0.45],[-40,RT-0.45],[0,RT-0.45],[40,RT-0.45],[80,RT-0.45],[131,13.2],[-134,15.5]];
   for(const [ad,r] of LAMPS){const t=ad*D2R,p=at(t,r);const y=surf(p[0],p[1]);const y0=y==null?gh(p[0],p[1]):y;const inw=t+ROT+PI;// 머리는 안쪽(무대)으로
