@@ -50,12 +50,33 @@ function museum(compact,height,direction=false){
 }
 
 
+// Read the stone, curb, pines and lamppost as placed in the running game.
+function garden(T,plan){
+  const file=read("landmarks.js");
+  const [,x,z]=file.match(/id:"museumstone",name:"[^"]+",x:([.0-9-]+),z:([.0-9-]+)/);
+  const st={c:[+x,+z],parts:[]},trees=[],lamps=[];
+  const begin=file.indexOf('{const st=L("museumstone",');
+  assert(begin>0);
+  vm.runInNewContext(file.slice(begin,file.indexOf("st.ry=ry;}",begin)+10),{
+    T,L:()=>st,gH:()=>0,part:()=>({}),shadeY:s=>s,plate(){},G_ICO:{},
+    lamp:(s,x,z)=>lamps.push([x,z]),tree:(s,key,x,z)=>trees.push([x,z]),
+    curb:(s,poly)=>{s.bed=poly;}
+  });
+  assert.equal(trees.length,2);assert.equal(lamps.length,1);
+  for(const [x,z] of [st.c,...trees,...st.bed,...lamps]){
+    const u=(x-plan.cx)*plan.dx+(z-plan.cz)*plan.dz;
+    const v=(x-plan.cx)*plan.nx+(z-plan.cz)*plan.nz;
+    assert(u< -5&&v>4&&v<11,"keep the pines and marker out of the entrance path");
+  }
+}
+
 const roads=read("roads.js"),start=roads.indexOf("function entranceFloor(x,z){");
 assert(start>0);
 const entryFloor=new Function("window","ras",roads.slice(start,roads.indexOf("API.lift=",start))+";return entranceFloor;");
 for(const mobile of [true,false])for(const reverse of [false,true]){
   const height=(x,z)=>45+.056*(x-71)+.026*(z+280);
   const {api,cast,plan,y,meshes,shell,ctx}=museum(mobile,height,reverse);
+  garden(ctx.THREE,plan);
   const {stats}=api,{lip,tread,rise,count,half,toe}=stats.court;
   assert.equal(shell.fl,2);assert.equal(shell.h,14.4);
   assert.equal(count,9);assert(rise>.114&&rise<.161);

@@ -62,7 +62,7 @@ const DEFS=[
  {id:"park615",name:"6·15 남북공동선언 기념공원",x:-141,z:713,vis:300,
   desc:"공대 입구 쪽의 작은 기념공원. 표지석은 게임용 안내 표지다.",
   src:"OSM leisure=park name=615 남북공동선언 기념공원"},
- {id:"museumstone",name:"박물관 표석",x:58.6,z:-288.5,vis:300,
+ {id:"museumstone",name:"박물관 표석",x:64.4,z:-292.1,vis:300,
   desc:"박물관(70동) 앞 자연석 표석. 세로로 '서울大學校博物館'이 새겨져 있고 소나무와 검은 가로등이 곁에 있다.",
   src:"위키미디어 공용 'Seoul National University Museum building and stele.jpg' (EllalineSeoul, CC0)"},
  {id:"mtgate",name:"관악산공원 입구 시계, 분수",x:-428,z:-702,tour:"valley",vis:340,
