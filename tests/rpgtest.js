@@ -18,10 +18,14 @@ ok('HUD에 역할 줄',await p.evaluate(()=>!!document.getElementById('rpgRole')
 // 교수: 단과대 고르기 → 강의
 await p.evaluate(()=>document.querySelector('#roleGrid button[data-role=prof]').click());
 ok('교수: 단과대 목록',await p.evaluate(()=>document.querySelectorAll('#colGrid button').length>3));
-await p.evaluate(()=>document.querySelector('#colGrid button').click());
-const prof=await p.evaluate(()=>({role:__rpg.role,tt:__g.P.tt.length,dept:__rpg.dept,office:__rpg.office&&__rpg.office.label}));
+// 선택과 동시에 시작하는지 본다. 다음 프레임에 첫 강의 준비 안내가 열릴 수 있다.
+const prof=await p.evaluate(()=>{
+  document.querySelector('#colGrid button').click();
+  return {role:__rpg.role,tt:__g.P.tt.length,dept:__rpg.dept,office:__rpg.office&&__rpg.office.label,
+    started:__rpg.started,hidden:document.getElementById('card').hidden};
+});
 ok('교수: 실제 학과 강좌를 맡음',prof.role==='prof'&&prof.tt>0,prof);
-ok('교수: 단과대를 고르면 추가 확인 없이 시작',await p.evaluate(()=>__rpg.started&&document.getElementById('card').hidden));
+ok('교수: 단과대를 고르면 추가 확인 없이 시작',prof.started&&prof.hidden,prof);
 const lect=await p.evaluate(()=>{const g=__g;// 담당 과목이 화요일에 있다는 보장이 없다. 다음 수업일의 실제 시간표를 쓴다.
   const days=g.P.tt.flatMap(c=>c.slots.map(s=>s.d===0?7:s.d)).filter(d=>Number.isInteger(d)&&d>=1&&d<=7);
   if(!days.length)return {err:'no scheduled slots'};
