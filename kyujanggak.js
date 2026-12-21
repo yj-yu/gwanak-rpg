@@ -7,7 +7,7 @@
    - 그 아래: 띠창(짙은 프레임 유리)과 짙은 회색 난간 패널 띠, 그 밑 굵은 원기둥 열주(InstancedMesh 1개), 기둥 뒤로 들인 벽(격자 유리 일부).
    - 한쪽 끝: 짙은 돌 굴뚝형 탑이 지붕을 뚫고 올라가고 위에 작은 기와 갓.
    - 기단: 외곽선을 따라 짙은 회색 전돌 벽, 판석 옥상 테라스, 흰 금속 난간(입구 반대편), 기와 얹은 담(입구 쪽), 작은 창 띠, 천창, 화단.
-   - 입구(길 노드에 가장 가까운 벽): 밝은 평지붕 캐노피, 유리문 벽, 금속 글자 현판 '奎章閣', 앞에 글씨 새긴 자연석 표지석, 소나무, 둥근 향나무.
+   - 입구(727번 길과 마주한 11.54m 벽): 밝은 얇은 처마, 유리문과 가로대, 금속 글자 현판 '奎章閣', 앞에 글씨 새긴 자연석 표지석, 소나무와 길가 화분.
    그리기 호출: 가까이 5(기와, 벽, 유리, 글자, 기둥), 멀리 3(기와, 벽, 유리), 1500m 밖은 숨김. 휴대폰, 품질 '낮음'은 난간 살, 나무, 곡면 분할을 줄인다.
    ?kyu=0 이면 끄고 buildings.js 의 예전 기와 모임지붕으로 돌아간다. window.KYUJANGGAK.stats 로 확인. */
 (function(){
@@ -73,7 +73,7 @@ function glassTex(){const W=MOBILE?128:256,H=W/2;const [c,g]=cv(W,H),[ce,ge]=cv(
 // 글자: 위 줄은 표지석(오른쪽부터 읽는 閣章奎, 새긴 먹색), 아래 줄은 현판(奎章閣, 금속 청동색)
 function textTex(){const [c,g]=cv(512,256);g.clearRect(0,0,512,256);g.textAlign="center";g.textBaseline="middle";
   const F="'Noto Serif CJK KR','Noto Serif KR','Source Han Serif K','Batang','바탕','Noto Sans CJK KR','Malgun Gothic',serif";/*i18n-skip*/
-  const stoneAspect=(3.6/1.05)/(512/(256*.44)),lintelAspect=(4.2/1.0)/(512/(256*.44));
+  const stoneAspect=(3.6/1.05)/(512/(256*.44)),lintelAspect=(2.68/.462)/(512/(256*.44));
   g.font="bold 104px "+F;const r1="閣章奎",r2="奎章閣";
   for(let i=0;i<3;i++){g.fillStyle="#3b3631";SignLettering.line(g,r1[i],86+i*170,66,160,stoneAspect);g.fillStyle="rgba(255,255,255,0.25)";SignLettering.line(g,r1[i],88+i*170,69,160,stoneAspect);g.fillStyle="#2a2521";SignLettering.line(g,r1[i],86+i*170,66,160,stoneAspect);}
   g.font="bold 96px "+F;for(let i=0;i<3;i++){g.fillStyle="#2b2620";SignLettering.line(g,r2[i],88+i*170,196,160,lintelAspect);g.fillStyle="#7a6648";SignLettering.line(g,r2[i],86+i*170,193,160,lintelAspect);}
@@ -92,6 +92,7 @@ function run(G){
   let s0=1e9,s1=-1e9,q0=1e9,q1=-1e9;for(const q of P0){const [s,t]=toL(q[0],q[1]);s0=Math.min(s0,s);s1=Math.max(s1,s);q0=Math.min(q0,t);q1=Math.max(q1,t);}
   // 문(길 노드) 방향
   const dn=G.NODES&&b.door!=null?G.NODES[b.door]:null;
+  const door=window.BuildingGeometry?.archiveEntrance?.(P0);
   const W=(s,t)=>[s*ax+t*bx,s*az+t*bz];// 지역 → 세계 xz
   const W3=(s,y,t)=>{const w=W(s,t);return [w[0],y,w[1]];};
   const dirW=(ds,dy,dt)=>[ds*ax+dt*bx,dy,ds*az+dt*bz];
@@ -264,7 +265,8 @@ function run(G){
     for(let i=0;i<n;i++){const a=p[i],c=p[(i+1)%n];const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);if(L<0.05)continue;
       let nx=dz/L,nz=-dx/L;const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2;if(pip(mx+nx*0.3,mz+nz*0.3,p)){nx=-nx;nz=-nz;}
       const mL=toL(mx,mz);const fd=(mL[0]-sc)*dL[0]+(mL[1]-tc)*dL[1];// 입구 쪽이면 +
-      edges.push({a,c,L,nx,nz,dx:dx/L,dz:dz/L,front:fd>0});}
+      const atDoor=door&&Math.hypot(mx-door.cx,mz-door.cz)<.01;
+      edges.push({a,c,L,nx,nz,dx:dx/L,dz:dz/L,front:fd>0&&!atDoor,atDoor});}
     let uRun=0;
     for(const e of edges){if(!far)yield;const ns=Math.max(1,Math.ceil(e.L/(far?40:6)));const hn=[e.nx,0,e.nz];
       for(let k=0;k<ns;k++){const f0=k/ns,f1=(k+1)/ns;const x0=e.a[0]+(e.c[0]-e.a[0])*f0,z0=e.a[1]+(e.c[1]-e.a[1])*f0,x1=e.a[0]+(e.c[0]-e.a[0])*f1,z1=e.a[1]+(e.c[1]-e.a[1])*f1;
@@ -273,7 +275,7 @@ function run(G){
         const u0=(uRun+e.L*f0)/UVS,u1=(uRun+e.L*f1)/UVS;
         quad(Wl,[x0,yb0,z0],[x1,yb1,z1],[x1,top,z1],[x0,top,z0],[u0,yb0/UVS],[u1,yb1/UVS],[u1,top/UVS],[u0,top/UVS],e.front?K.brickDark:K.brick,hn);
         // 작은 창 띠(기단 안 층): 땅 위로 충분히 높을 때만
-        if(!far&&e.L>9){const wy0=yT-2.9,wy1=yT-1.5;const gmax=Math.max(g0,g1);if(wy0>gmax+0.6){const segL=e.L/ns;const nw=Math.max(1,Math.floor(segL/3.2));
+        if(!far&&!e.atDoor&&e.L>9){const wy0=yT-2.9,wy1=yT-1.5;const gmax=Math.max(g0,g1);if(wy0>gmax+0.6){const segL=e.L/ns;const nw=Math.max(1,Math.floor(segL/3.2));
           for(let j=0;j<nw;j++){const c0=(j+0.5)/nw-0.5*(1.3/segL),c1=(j+0.5)/nw+0.5*(1.3/segL);const xa=x0+(x1-x0)*c0+e.nx*0.03,za=z0+(z1-z0)*c0+e.nz*0.03,xb=x0+(x1-x0)*c1+e.nx*0.03,zb=z0+(z1-z0)*c1+e.nz*0.03;
             quad(Gl,[xa,wy0,za],[xb,wy0,zb],[xb,wy1,zb],[xa,wy1,za],[0.27,0.05],[0.47,0.05],[0.47,0.72],[0.27,0.72],[0.85,0.88,0.9],hn);}}}}
       uRun+=e.L;}
@@ -351,42 +353,78 @@ function run(G){
   const near=new T.Group();near.visible=false;
   function* createDetail(){
     const G0=yield* build(false);
-  // 입구: 길 노드 쪽 6m 이상 벽 중 가장 가까운 것 → 평지붕 캐노피, 유리문 벽, 현판, 표지석, 향나무
-  let ent=null;
-  if(dn){let bd=1e9;for(const e of G0.edges){if(e.L<8)continue;const d=segD(dn[0],dn[1],e.a,e.c);if(d<bd){bd=d;ent=e;}}}
+  // The shared entrance faces the walkway across the forecourt.
+  let ent=G0.edges.find(e=>e.atDoor);
+  if(!ent&&dn){let bd=1e9;for(const e of G0.edges){if(e.L<8)continue;const d=segD(dn[0],dn[1],e.a,e.c);if(d<bd){bd=d;ent=e;}}}
   yield;
   const roadSegs=[];for(const r of (G.D&&G.D.r)||[]){if(!r.p)continue;for(let i=0;i+1<r.p.length;i++){const a=r.p[i],c=r.p[i+1];if(Math.min(a[0],c[0])>b.bb[2]+60||Math.max(a[0],c[0])<b.bb[0]-60||Math.min(a[1],c[1])>b.bb[3]+60||Math.max(a[1],c[1])<b.bb[1]-60)continue;roadSegs.push([a,c,r.t]);}}
   const nearRoad=(x,z,m)=>roadSegs.some(([a,c,t])=>segD(x,z,a,c)<m+(/footway|path|steps|pedestrian/.test(t||"")?1.2:4));
   const freeAt=(x,z,m)=>!nearRoad(x,z,m)&&!pip(x,z,P0)&&!(G.buildingAt&&G.buildingAt(x,z,1.5));
   if(ent){const e=ent;const {R,Wl,Gl,Tx}=G0;const hn=[e.nx,0,e.nz];const cw=Math.min(e.L-2,26);const mt=0.5;const mx=e.a[0]+(e.c[0]-e.a[0])*mt,mz=e.a[1]+(e.c[1]-e.a[1])*mt;
-    const g=hAt(mx+e.nx*2,mz+e.nz*2);let yC=Math.min(g+4.0,yT-1.5);if(yC<g+2.8)yC=g+2.8;const D=3.4,FH=1.35;
-    const P=(along,out,y)=>[mx+e.dx*along+e.nx*out,y,mz+e.dz*along+e.nz*out];
-    // 유리문 벽
-    quad(Gl,P(-cw/2,0.06,g-0.2),P(cw/2,0.06,g-0.2),P(cw/2,0.06,yC),P(-cw/2,0.06,yC),[0,0.05],[cw/1.6,0.05],[cw/1.6,0.95],[0,0.95],[0.92,0.95,1],hn);
-    // 캐노피 판 + 두꺼운 앞 띠(현판 자리)
-    box2(Wl,P,-cw/2-0.3,cw/2+0.3,0,D,yC,yC+0.35,K.canopy);
-    quad(Wl,P(-cw/2-0.3,D,yC-0.25),P(cw/2+0.3,D,yC-0.25),P(cw/2+0.3,D,yC+FH),P(-cw/2-0.3,D,yC+FH),PLAIN,PLAIN,PLAIN,PLAIN,K.canopy,hn);
-    quad(Wl,P(-cw/2-0.3,D-0.4,yC+FH),P(cw/2+0.3,D-0.4,yC+FH),P(cw/2+0.3,D,yC+FH),P(-cw/2-0.3,D,yC+FH),PLAIN,PLAIN,PLAIN,PLAIN,K.canopy,[0,1,0]);
-    quad(Wl,P(-cw/2-0.3,0,yC-0.25),P(cw/2+0.3,0,yC-0.25),P(cw/2+0.3,D,yC-0.25),P(-cw/2-0.3,D,yC-0.25),PLAIN,PLAIN,PLAIN,PLAIN,K.soffit,[0,-1,0]);
-    for(const sgn of [-1,1])box2(Wl,P,sgn*(cw/2-0.2)-0.2,sgn*(cw/2-0.2)+0.2,D-0.6,D-0.2,g-0.2,yC-0.25,K.canopy);
-    // 현판 금속 글자 奎章閣(캐노피 앞 띠)
-    // 밖에서 볼 때 오른쪽 = (nz,-nx). 벽 방향이 반대면 글자 uv 를 뒤집는다
-    const rs=(e.dx*e.nz-e.dz*e.nx)>0;const ua=rs?0:1,ub=rs?1:0;
-    const lw=4.2,lh=1.0,ly=yC+0.2;quad(Tx,P(-lw/2,D+0.03,ly),P(lw/2,D+0.03,ly),P(lw/2,D+0.03,ly+lh),P(-lw/2,D+0.03,ly+lh),[ua,0.03],[ub,0.03],[ub,0.47],[ua,0.47],[1,1,1],hn);
-    // 전통 화강석 석등 한 쌍(입구 캐노피 좌우, 추가 그리기 호출 0)
-    // 석등의 처마까지 왼쪽 건물 날개 바깥에 두고, 양쪽을 캐노피 중심선에 맞춘다.
-    const lanternGround=window.Roads?.groundHeight||hAt;
-    for(const sgn of [-1,1]){const la=sgn*(cw/2+0.5),lo=D+0.9;const lp=P(la,lo,0),lg=lanternGround(lp[0],lp[2]);
-      if(freeAt(lp[0],lp[2],0.5)){box2(Wl,P,la-0.42,la+0.42,lo-0.42,lo+0.42,lg-0.2,lg+0.22,K.pave);
-        box2(Wl,P,la-0.18,la+0.18,lo-0.18,lo+0.18,lg+0.22,lg+1.28,K.canopy);
-        box2(Wl,P,la-0.34,la+0.34,lo-0.34,lo+0.34,lg+1.28,lg+1.42,K.pave);
-        box2(Wl,P,la-0.24,la+0.24,lo-0.24,lo+0.24,lg+1.42,lg+1.84,K.soffit);
-        box2(Wl,P,la-0.46,la+0.46,lo-0.46,lo+0.46,lg+1.84,lg+2.0,K.pave);
-        box2(Wl,P,la-0.26,la+0.26,lo-0.26,lo+0.26,lg+2.0,lg+2.14,K.pave);
-        box2(Wl,P,la-0.09,la+0.09,lo-0.09,lo+0.09,lg+2.14,lg+2.3,K.canopy);}}
-    // Four slatted square planters separate the stone forecourt from the walk.
-    // The central pedestrian approach and the existing exhibition entrance remain open.
+    const basis=door||e;
+    const P=(along,out,y)=>[mx+basis.dx*along+e.nx*out,y,mz+basis.dz*along+e.nz*out];
     const finish=window.Roads?.groundHeight||hAt;
+    const level=(u,v)=>{const [x,,z]=P(u,v,0);return finish(x,z);};
+    // Keep the slab over the doors thin. Size the transom from the local
+    // grade, not from the uphill terrace above the exhibition hall.
+    const ground=level(0,.25),lower=ground-.4,span=cw/2,depth=2.82;
+    const head=Math.max(ground+2.76,Math.min(ground+3.18,yT-.73));
+    const sill=ground+2.28,band=head+.62;
+    const metal=col("#899399"),silver=col("#bdc6c7"),shadow=col("#35393c");
+    function frame(a,b,v0,v1,lo,hi,paint){
+      box2(Wl,P,a,b,v0,v1,lo,hi,paint);
+    }
+    function pane(a,b,lo,hi,v,tint){
+      // Sample the inside of a single pane. The mullions and push bars
+      // are physical and stay in place as the viewing angle changes.
+      quad(Gl,P(a,v,lo),P(b,v,lo),P(b,v,hi),P(a,v,hi),
+        [.058,.085],[.194,.085],[.194,.905],[.058,.905],tint,hn);
+    }
+    for(let k=-4;k<4;k++){
+      const a=k*span/4,b=(k+1)*span/4;
+      const leaf=k>=-2&&k<2;
+      pane(a,b,lower,sill,leaf?.125:.083,leaf?[.28,.48,.40]:[.19,.32,.29]);
+      pane(a,b,sill,head,.086,[.24,.37,.34]);
+      if(leaf){
+        const x=(k%2===0?b-.13:a+.13);
+        frame(x-.025,x+.025,.144,.238,ground+.79,ground+1.35,silver);
+        frame(a+.04,b-.04,.145,.171,ground+.94,ground+.983,K.metal);
+        frame(a,b,.11,.155,ground-.28,ground+.11,metal);
+      }
+    }
+    for(let k=-4;k<=4;k++){
+      const a=k*span/4;
+      frame(a-.031,a+.031,.05,.152,lower,head,silver);
+    }
+    frame(-span,span,.069,.171,sill-.038,sill+.055,metal);
+    frame(-span-.08,span+.08,.02,.15,head-.082,head,K.fasciaDark);
+    // A glazed corner, silver reveal and two rolled edges below the title.
+    const full=span+.26;
+    frame(-full,full,0,depth,head,band,K.stoneW);
+    frame(-full-.035,full+.035,0,depth+.054,band,band+.078,K.metal);
+    frame(-full,full,depth-.09,depth+.028,head-.09,head,K.panel);
+    frame(-full,full,depth-.07,depth+.036,head-.022,head+.02,silver);
+    frame(-full,full,depth-.06,depth+.012,band-.04,band,metal);
+    for(const sign of [-1,1]){
+      const a=sign*(span+.087),bottom=level(a,depth-.21);
+      frame(a-.078,a+.078,depth-.31,depth-.11,bottom-.16,head,metal);
+      frame(a-.078,a+.078,depth-.118,depth-.093,bottom-.16,head,silver);
+    }
+    const rs=basis.dx*e.nz-basis.dz*e.nx>0,ua=rs?0:1,ub=1-ua;
+    const lw=2.68,lh=.462,ly=head+.066,F=depth+.038;
+    quad(Tx,P(-lw/2,F,ly),P(lw/2,F,ly),P(lw/2,F,ly+lh),P(-lw/2,F,ly+lh),
+      [ua,.03],[ub,.03],[ub,.47],[ua,.47],K.metal,hn);
+    // Handrail along the left return. Keep the approach from the eastern
+    // end of 727 and the stone path through the centre free of uprights.
+    const rail=.54,cap=level(3.59,rail)+.932;
+    for(const x of [2.58,3.68,4.78]){
+      frame(x-.026,x+.026,rail-.026,rail+.026,level(x,rail)-.12,cap,silver);
+    }
+    for(const h of [cap,cap-.36])frame(2.55,4.81,rail-.027,rail+.027,h-.021,h+.021,silver);
+    frame(-span-.04,-span+.12,.156,.19,sill-.3,sill+.042,shadow);
+    frame(-span-.032,-span+.112,.19,.198,sill-.12,sill-.02,col("#90281e"));
+    API.stats.door=[mx,mz];API.stats.head=+(head-ground).toFixed(3);
+    // Four slatted planters by the walkway.
     for(const [i,x] of [-89.2,-84.6,-80.0,-75.4].entries()){
       const z=-70.4-(x+89.2)*.13,ground=finish(x,z);
       const place=(u,v,y)=>[x+u*.992+v*.129,y,z-u*.129+v*.992];
@@ -410,9 +448,13 @@ function run(G){
       const cx=rp[0]+fx*fz,cz=rp[1]+fzv*fz,cy=gy+0.25+0.2;
       quad(Tx,[cx-rx*tw/2,cy-th/2,cz-rz*tw/2],[cx+rx*tw/2,cy-th/2,cz+rz*tw/2],[cx+rx*tw/2,cy+th/2,cz+rz*tw/2],[cx-rx*tw/2,cy+th/2,cz-rz*tw/2],[0,0.53],[1,0.53],[1,0.97],[0,0.97],[1,1,1],[fx,0,fzv]);
       API.stats.stone=[+rp[0].toFixed(1),+rp[1].toFixed(1)];}
-    // 둥근 향나무: 입구 양옆
-    for(const sgn of [-1,1])for(let j=0;j<(tierLow?1:2);j++){const q=P(sgn*(cw/2+1.6+j*2.6),1.8+j*0.6,0);if(!freeAt(q[0],q[2],0.6))continue;const gy=hAt(q[0],q[2]);
-      addGeo(Wl,ICO,new T.Matrix4().compose(new T.Vector3(q[0],gy+1.0,q[2]),new T.Quaternion(),new T.Vector3(0.9,1.3,0.9)),K.juniper,PLAIN);}
+    // A light rail rims the terrace directly over the glass span.
+    const coping=band+.078;
+    for(let i=0;i<=8;i++){
+      const u=(2*i/8-1)*(full-.032);
+      frame(u-.021,u+.021,.35,.392,coping,coping+.984,silver);
+    }
+    for(const h of [.916,.617,.312])frame(-full,full,.349,.393,coping+h,coping+h+.04,silver);
     API.stats.entrance=true;}
   function box2(A,P,a0,a1,o0,o1,y0,y1,k){const c=[P(a0,o0,0),P(a1,o0,0),P(a1,o1,0),P(a0,o1,0)];const cx=(c[0][0]+c[2][0])/2,cz=(c[0][2]+c[2][2])/2;
     for(let i=0;i<4;i++){const a=c[i],d=c[(i+1)%4];const hn=[(a[0]+d[0])/2-cx,0,(a[2]+d[2])/2-cz];quad(A,[a[0],y0,a[2]],[d[0],y0,d[2]],[d[0],y1,d[2]],[a[0],y1,a[2]],PLAIN,PLAIN,PLAIN,PLAIN,k,hn);}
