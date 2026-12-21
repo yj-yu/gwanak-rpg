@@ -18,7 +18,7 @@ context.window = context;
 vm.runInContext(read('campus-register.js'),context);
 vm.runInContext(read('building-geometry.js'),context);
 const {BuildingGeometry:geometry,CampusRegister:register} = context;
-const build = vm.runInContext('(hAt)=>{'+index.slice(start,end)+'\nreturn B;}',context);
+const build = vm.runInContext('(hAt,campusHeight=hAt)=>{'+index.slice(start,end)+'\nreturn B;}',context);
 const close = (a,b) => assert.ok(Math.abs(a-b)<.0001, a+' != '+b);
 const snapshot = JSON.stringify(D.b);
 
@@ -34,9 +34,9 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
     const low=Math.min(...heights), high=Math.max(...heights);
     const profile=geometry.shellProfile(raw,low,high,terrain);
     if(raw.d==='62'||raw.d==='62-1'){
-      const main=raw.d==='62', q=heights.sort((a,b)=>a-b)[Math.floor(heights.length/4)];
+      const main=raw.d==='62', landing=terrain(50.317987,381.948622)+.06;
       assert.equal(b.fl,main?6:8,'library floors before detail at '+raw.d);
-      close(b.top,main?Math.max(q+24,high+7):low+42.75);
+      close(b.top,main?Math.max(landing+19,high+7):low+42.75);
       close(b.h,b.top-low);
       const mesh=b.mesh.geometry,old=geometry.shell(b.p,raw.h+high-low,false);
       mesh.computeBoundingBox();

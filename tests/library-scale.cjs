@@ -316,6 +316,7 @@ function check(mobile,sloped=false) {
     assert.equal(p.fl,b.fl);
     close(p.h,b.h);
   }
+  close(main.top-1,ctx.CentralLib.gate5.threshold+18);
   const far=[main.mesh.geometry,wing.mesh.geometry];
   assert.equal(jobs.length,2);
   const surfaces=[];

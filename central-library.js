@@ -716,8 +716,8 @@ function run(G){
     API.core=coreR;API.base=baseR;}
 
   /* ── 본관 ── */
-  {const p=clean(B62.p);const s=Math.sign(area(p))||1;const {ground,g25,top:T0}=BuildingGeometry.libraryRoof("62",p,hAt);
-    // 패독 단면도(1972)의 상부 층 간격 4.5m를 기준으로 근사한다. 지붕 기준고는 기존 캠퍼스와 같다.
+  {const p=clean(B62.p);const s=Math.sign(area(p))||1;const {ground,g25,top:T0}=BuildingGeometry.libraryRoof("62",p,hAt,threshold);
+    // 패독 단면도(1972)의 상부 층 간격 4.5m를 기준으로 근사한다. 옥상 바닥은 관정관 5층과 잇는다.
     const FLR=4.5,wallTop=T0-1.1,yRf=T0-1.0;
     U.uTop.value=wallTop;U.uFloor.value=FLR;
     const A=Acc(),edges=[],distant=Acc(),g=(x,z)=>foundation(x,z)-.8;

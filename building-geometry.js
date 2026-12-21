@@ -17,12 +17,15 @@
   // on cold loads when the boot loop can run before that script is available.
   const query = window.location?.search ? new URLSearchParams(window.location.search) : null;
   const libraryEnabled = query?.get('clib') !== '0';
-  function libraryRoof(dong, polygon, hAt) {
+  function libraryRoof(dong, polygon, hAt, landing) {
     const heights = polygon.map(([x,z])=>hAt(x,z)).sort((a,b)=>a-b);
     const ground = heights[0];
     if (dong === '62-1') return {ground, top:ground+42.75};
     const g25 = heights[Math.floor(heights.length/4)];
-    return {ground, g25, top:Math.max(g25+24,heights[heights.length-1]+7)};
+    // The main building's garden meets Kwanjeong 5F at 118.50, 18 m
+    // above gate 5. Allow a metre for the parapet. Keep clearance over
+    // the uphill service side on other terrain profiles.
+    return {ground, g25, top:Math.max((landing??libraryLanding(hAt))+19,heights[heights.length-1]+7)};
   }
 
   // The campus map groups A through I under 122. The seven register entries
@@ -49,10 +52,17 @@
   const south = query?.get('zs');
   const showHousing = !south || south === '1' || south.split(',').includes('122');
 
-  function shellProfile(source, low, high, hAt) {
+  // Gate 5's uphill glass jamb on the campus footprint. Use the higher
+  // of actor grade and the visible terrain triangle, as at the real door.
+  function libraryLanding(hAt,campusHeight=hAt) {
+    const x=50.317987,z=381.948622;
+    return Math.max(hAt(x,z),campusHeight(x,z,undefined,true))+.06;
+  }
+  function shellProfile(source, low, high, hAt, campusHeight) {
     if (source.wingOf || source.layer > 0 || source.shelterType) return null;
     if (libraryEnabled && (source.d === '62' || source.d === '62-1') && hAt && source.p?.length >= 3) {
-      const {ground, top} = libraryRoof(source.d, source.p, hAt);
+      const landing=source.d==='62' ? libraryLanding(hAt,campusHeight) : undefined;
+      const {ground, top} = libraryRoof(source.d, source.p, hAt, landing);
       return {fl:source.d === '62' ? 6 : 8, h:top-ground, H:top-low};
     }
     if (showHousing && !source.d && facultyHousing.matches(source.n,source.c)) {
@@ -315,5 +325,5 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     material.customProgramCacheKey = () => 'building-fill-light';
     return material;
   }
-  window.BuildingGeometry={shell,shellProfile,libraryRoof,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  window.BuildingGeometry={shell,shellProfile,libraryRoof,libraryLanding,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();

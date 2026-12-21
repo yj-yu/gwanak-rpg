@@ -753,7 +753,7 @@ D.b.forEach((b,idx)=>{
   let minG=1e9,maxG=-1e9;for(const p of b.p){const h=hAt(p[0],p[1]);minG=Math.min(minG,h);maxG=Math.max(maxG,h);}
   const openShelter=b.shelterType==="gazebo"||b.shelterType==="workshop";
   const clearance=openShelter?b.h-.2:b.layer>0?3.3*b.layer:0;
-  const profile=BuildingGeometry.shellProfile?.(b,minG,maxG,hAt);
+  const profile=BuildingGeometry.shellProfile?.(b,minG,maxG,hAt,campusHeight);
   const H=openShelter ? .2 : clearance?Math.max(2.9,b.h-clearance):(profile?.H??b.h+(maxG-minG));
   const baseY=clearance?maxG+clearance:minG-.3;
   // 임시 외벽도 지면에 묻는 30cm 때문에 지붕이 낮아지지 않게 한다.
