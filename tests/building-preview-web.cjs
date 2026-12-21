@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
         for (const b of g.B) {
           const row = g.D.b[b.i];
           const high = Math.max(...row.p.map(([x,z]) => g.hAt(x,z)));
-          if (!BuildingGeometry.shellProfile(row,b.ground,high)) continue;
+          if (!BuildingGeometry.shellProfile(row,b.ground,high,g.hAt)) continue;
           const mesh = b.mesh.geometry;
           mesh.computeBoundingBox();
           window.earlyRoofs.push({i:b.i, id:b.dong, raw:high+row.h, fl:b.fl, h:b.h,
@@ -31,7 +31,7 @@ const { chromium } = require('playwright');
     url.search = '?server=off&role=student&gfx=low&tut=0&bq=0';
     await page.goto(url.href,{waitUntil:'commit',timeout:120000});
     await page.waitForFunction(() => window.earlyRoofs &&
-      ['ZoneHumSoc','ZoneEng','ZoneNatsci','ZoneArts','ZoneSouth','B200','B500','EngTowers','Sangsan']
+      ['CentralLib','ZoneHumSoc','ZoneEng','ZoneNatsci','ZoneArts','ZoneSouth','B200','B500','EngTowers','Sangsan']
         .every(k=>window[k]?.ready), null, {timeout:480000,polling:500});
     const data = await page.evaluate(() => earlyRoofs.map(s => {
       const b = __g.B.find(v => v.i===s.i);
@@ -39,7 +39,15 @@ const { chromium } = require('playwright');
     }));
     assert.ok(data.length>0);
     let previous=0, current=0;
+    const library=[];
     for (const d of data) {
+      if (d.id==='62'||d.id==='62-1') {
+        assert.ok(Math.abs(d.roof-d.top)<.001 && Math.abs(d.top-d.final)<.001,'library roof at '+d.id);
+        assert.equal(d.fl,d.floors,d.id);
+        library.push(d.id);
+        console.log('PASS',d.id,d.fl,'storeys, roof change (m)',(d.final-d.raw).toFixed(2),'->',(d.final-d.top).toFixed(2));
+        continue;
+      }
       assert.equal(d.fl,d.record.floors,d.id);
       assert.equal(d.h,d.record.height,d.id);
       assert.equal(d.fl,d.floors,d.id);
@@ -49,9 +57,11 @@ const { chromium } = require('playwright');
       previous+=a;
       current+=b;
     }
+    assert.deepEqual(library.sort(),['62','62-1']);
     assert.deepEqual(errors,[]);
-    console.log('PASS',data.length,'buildings, mean change in roof elevation (m)',
-      (previous/data.length).toFixed(2),'->',(current/data.length).toFixed(2));
+    const registered=data.length-library.length;
+    console.log('PASS',registered,'buildings, mean change in roof elevation (m)',
+      (previous/registered).toFixed(2),'->',(current/registered).toFixed(2));
   } finally {
     await browser.close();
   }

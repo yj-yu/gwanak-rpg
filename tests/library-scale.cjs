@@ -155,10 +155,20 @@ function check(mobile,sloped=false) {
   ctx.window=ctx;
   const tick=()=>timers.forEach(fn=>fn());
   camera.position.set(33,80,315);
-  for(const file of ['facade-opening.js','central-library.js'])vm.runInContext(script(file),ctx,{filename:file});
+  for(const file of ['building-geometry.js','facade-opening.js','central-library.js'])vm.runInContext(script(file),ctx,{filename:file});
   assert.equal(ctx.CentralLib.error,undefined);
   assert.equal(ctx.CentralLib.ready,true);
   const main=B.find(b=>b.dong==='62'),wing=B.find(b=>b.dong==='62-1');
+  for(const b of B){
+    // Reuse the original footprint. The final model has already cut out its passage.
+    const row=campus.b.find(r=>r.d===b.d);
+    const grades=row.p.map(([x,z])=>height(x,z));
+    const p=ctx.BuildingGeometry.shellProfile(row,Math.min(...grades),Math.max(...grades),height);
+    assert.ok(p,'missing library preview at '+b.d);
+    close(p.H+b.ground,b.top);
+    assert.equal(p.fl,b.fl);
+    close(p.h,b.h);
+  }
   const far=[main.mesh.geometry,wing.mesh.geometry];
   assert.equal(jobs.length,2);
   const widths=[];
