@@ -806,7 +806,9 @@ let TREES=null;
   const daycareApron=D.daycareApron=[[664,-470],[669,-480],[681,-485],[692,-475],[689,-463]];
   const guestApron=D.hoamGuestApron=[[797.2,-638],[807.7,-608.5],[796.4,-604.5],[785.9,-634]];
   g.fillStyle="#fff";for(const apron of [daycareApron,guestApron]){g.beginPath();apron.forEach(([x,z],i)=>i?g.lineTo((x-X0)*k,(z-Z0)*k):g.moveTo((x-X0)*k,(z-Z0)*k));g.closePath();g.fill();}
-  for(const b of B){if(!b.walkThrough)continue;g.beginPath();b.p.forEach(([x,z],i)=>i?g.lineTo((x-X0)*k,(z-Z0)*k):g.moveTo((x-X0)*k,(z-Z0)*k));g.closePath();g.fill();}
+  // Keep the same tree samples when opening up the undercroft of 151.
+  const museum=BYDONG.get("151"),artCourt=BuildingGeometry.artMuseum(museum?.p);
+  for(const b of B){if(!b.walkThrough||b===museum)continue;g.beginPath();b.p.forEach(([x,z],i)=>i?g.lineTo((x-X0)*k,(z-Z0)*k):g.moveTo((x-X0)*k,(z-Z0)*k));g.closePath();g.fill();}
   const road=g.getImageData(0,0,RM,rmz).data;rc.width=rc.height=0;const onRoad=(x,z)=>road[(Math.floor((z-Z0)*k)*RM+Math.floor((x-X0)*k))*4]>0;
   const vegetationAreas=D.landCover?/^(park|garden)$/:/wood|forest|scrub|park|garden|grass/;
   const AR=D.a.filter(a=>a.p.some(inBounds)&&vegetationAreas.test(a.t)).map(a=>{let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const p of a.p){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);z0=Math.min(z0,p[1]);z1=Math.max(z1,p[1]);}return {a,bb:[x0,z0,x1,z1],dens:/wood|forest/.test(a.t)?0.9:a.t==="scrub"?0.5:0.07};});
@@ -818,7 +820,7 @@ let TREES=null;
       const c=D.landCover(x,z),stand=forestDensity?forestDensity(x,z):(c===10?1:c===20 ? .6 : 0);
       pr=Math.max(stand,c===30?pr:0);
     }else{const e=hAt(x,z)+BASE;if(e>125)pr=Math.max(pr,clamp((e-125)/80,0,0.85));}
-    if(pr&&rnd()<pr&&!onRoad(x,z)&&!buildingAt(x,z,0))pts.push([x,z]);}
+    if(pr&&rnd()<pr&&!onRoad(x,z)&&!buildingAt(x,z,0)&&!(artCourt&&pip(x,z,museum.p)))pts.push([x,z]);}
   const PTS0=pts.length;if(window.Forest&&Forest.thin){pts=Forest.thin(pts,{hAt,BASE,D});}const SEED0=seed;// forest.js: 숲 안쪽 나무는 솎고 가장자리만(아래에서 난수 소비를 원래대로 맞춤)
   const half=Math.ceil(pts.length/2);
   const pine=new THREE.InstancedMesh(WoodlandTrees.geometry("pine",9.2,6.13),WoodlandTrees.material("pine"),half);
@@ -830,7 +832,7 @@ let TREES=null;
     const m=i<half?pine:broad,j=i<half?i:i-half;
     // Reserve the stone apron before tree impostors take their copy. Keep
     // the index and all random draws stable for every other tree and NPC.
-    if(BuildingGeometry.libraryForecourt.contains(x,z))o3.matrix.makeScale(0,0,0);
+    if(BuildingGeometry.libraryForecourt.contains(x,z)||artCourt?.paved(x,z))o3.matrix.makeScale(0,0,0);
     m.setMatrixAt(j,o3.matrix);
     col.setRGB(.81+rnd()*.17,.82+rnd()*.18,.80+rnd()*.18);m.setColorAt(j,col);
   });
@@ -1335,7 +1337,10 @@ function segDist(px,pz,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz||1;con
 const _nbSeen=new Set();
 function nearbyBuilding(r){const external=window.Yeongeon?.nearbyBuilding?.(P.x,P.z,r);if(external)return external;let best=null,bd=r;const gx=Math.floor(P.x/GRID),gz=Math.floor(P.z/GRID);_nbSeen.clear();
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=bgrid.get(gcell(gx+i,gz+j));if(!l)continue;for(const b of l){if(_nbSeen.has(b)||b.collapsed)continue;_nbSeen.add(b);
-    if(P.x<b.bb[0]-r||P.x>b.bb[2]+r||P.z<b.bb[1]-r||P.z>b.bb[3]+r)continue;let d=1e9;for(let k=0,m=b.p.length-1;k<b.p.length;m=k++)d=Math.min(d,segDist(P.x,P.z,b.p[m],b.p[k]));if(d<bd){bd=d;best=b;}}}
+    if(P.x<b.bb[0]-r||P.x>b.bb[2]+r||P.z<b.bb[1]-r||P.z>b.bb[3]+r)continue;
+    // The museum doors are 7 m in from the edge of the cantilever.
+    let d=b.dong==="151"&&b.walkEntry?Math.hypot(P.x-b.walkEntry[0],P.z-b.walkEntry[1]):1e9;
+    for(let k=0,m=b.p.length-1;k<b.p.length;m=k++)d=Math.min(d,segDist(P.x,P.z,b.p[m],b.p[k]));if(d<bd){bd=d;best=b;}}}
   return entranceBuilding(best);}
 let facing=null; // 가까운 건물
 function chooseDest(b){const L=b.line,here=b.stop;cardOpen("셔틀 탑승",L.name+(b.extra?", 증편":"")+", 어디서 내릴까요?",`<p class="note">${esc(L.name)} 노선 순서대로예요. 정류장에 도착하면 자동으로 내려요. 창을 닫으면 E로 다음 정류장에서 내릴 수 있어요.</p>`);

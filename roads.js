@@ -2523,7 +2523,8 @@ if(TREES_.length&&qs.get("roadtrees")!=="0"){const tg=new T.CylinderGeometry(0.1
 root.traverse(o=>{if(o.isMesh)boundRoadMaterial(o.material);});
 let installTerrain;
 /* ── 식생 마스크: 차도, 인도, 횡단보도, 주차장(래스터 1|4|8, 주차장은 1로 찍힘)과 그 둘레 pad m. 풀, 덤불, 꽃, 나무를 뿌리는 모든 코드가 이것 하나를 쓴다 ── */
-API.blocked=(x,z,pad)=>{if((ras(x,z)&45)||window.KYUJANGGAK?.inForecourt?.(x,z)||window.BuildingGeometry?.libraryForecourt?.contains(x,z)||window.EastRoadDetails?.contains(x,z))return true;pad=pad||0;if(pad<=0)return false;const r=Math.ceil(pad),r2=(pad+0.5)*(pad+0.5);
+const museumCourt=window.BuildingGeometry?.artMuseum?.(G.BYDONG?.get("151")?.p);
+API.blocked=(x,z,pad)=>{if((ras(x,z)&45)||museumCourt?.paved(x,z)||window.KYUJANGGAK?.inForecourt?.(x,z)||window.BuildingGeometry?.libraryForecourt?.contains(x,z)||window.EastRoadDetails?.contains(x,z))return true;pad=pad||0;if(pad<=0)return false;const r=Math.ceil(pad),r2=(pad+0.5)*(pad+0.5);
   for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){if((i||j)&&i*i+j*j<=r2&&(ras(x+i,z+j)&45))return true;}return false;};
 // InstancedMesh 에서 마스크에 걸린 인스턴스를 0 크기로(그리기 호출은 그대로). 이미 0 크기인 것은 건너뜀
 API.vegCleared=0;
@@ -2943,6 +2944,7 @@ API.drivingRoute=(ax,az,bx,bz)=>{
 API.offsetPath=(pts,lane)=>{if(!pts||pts.length<2)return pts;const out=[];for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
   const o=API.laneOffset({ax:a[0],az:a[1],bx:b[0],bz:b[1]},lane);out.push([pts[i][0]-dz*o,pts[i][1]+dx*o].concat(pts[i].slice(2)));}return out;};
 function entranceFloor(x,z){
+  if(x> -140&&x< -67&&z> -524&&z< -429){const y=window.MoA?.floorAt?.(x,z);if(y!=null)return y;}
   if(x> -22&&x<66&&z>176&&z<265){const y=window.AdminHall?.floorAt?.(x,z);if(y!=null)return y;}
   if(x>128&&x<142&&z>126&&z<140){const y=window.ZoneHumSoc?.jahaSteps?.(x,z);if(y!=null)return y;}
   if(x>54&&x<69&&z> -2&&z<12){const y=window.LawLib?.entryFloor?.(x,z);if(y!=null)return y;}

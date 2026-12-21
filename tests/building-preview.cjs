@@ -27,7 +27,7 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
   const tower = result.find(b=>b.dong==='302');
   assert.equal(tower.fl,10,'302 must start with its registered ten floors');
   close(tower.h,39.7);
-  let approaches = 0, corrected = 0, libraries = 0, halls = 0;
+  let approaches = 0, corrected = 0, libraries = 0, halls = 0, museums = 0;
   const apartments = [];
   for (const b of result) {
     const raw=D.b[b.i], heights=b.p.map(([x,z])=>terrain(x,z));
@@ -122,10 +122,31 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
       assert.equal(b.h,raw.h);
       continue;
     }
-    corrected++;
     const r=register[b.dong];
     assert.ok(r && r.height && r.floors);
     assert.equal(b.fl,r.floors);
+    if(raw.d==='151'){
+      // The register gives 16 m. For the cantilever, follow the 17.5 m
+      // exterior described by Lamberts and used by the detailed MoA mesh.
+      // https://www.lamberts.info/en/project/national-university-museum-of-art
+      const plan=geometry.artMuseum(b.p),{W,datum,front,door}=plan;
+      const landing=datum((u,w)=>terrain(...W(u,w)));
+      close(r.height,16);
+      close(b.h,17.5);close(b.top,landing+17.5);close(b.H,b.top-low);
+      assert.equal(profile.parts.length,3);
+      assert(profile.parts[0].raised);
+      assert.deepEqual(b.walkEntry,W(front+1.33,door));
+      assert.equal(b.walkThrough(...W(front-1,door)),false);
+      for(const w of [2.25,21.5])for(let u=0;u<60;u+=.25)assert(b.walkThrough(...W(u,w)));
+      const mesh=b.mesh.geometry;
+      mesh.computeBoundingBox();
+      close(mesh.boundingBox.max.y+b.mesh.position.y,b.top);
+      close(mesh.boundingBox.min.y+b.mesh.position.y,low-.3);
+      assert.equal(mesh.groups.length,2);
+      museums++;
+      continue;
+    }
+    corrected++;
     close(b.h,r.height);
     assert.ok(b.top>=low+r.height-.001 && b.top<=high+r.height+.001);
     close(b.H,b.top-low);
@@ -141,6 +162,7 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
     old.dispose();
   }
   assert.equal(corrected,75);
+  assert.equal(museums,1);
   assert.equal(libraries,2);
   assert.equal(halls,1);
   assert.equal(approaches,1);
@@ -153,10 +175,10 @@ for (const input of [{d:'62-1'},{d:'63'},{d:'16-1'},{d:'302',layer:1},{d:'302',w
   assert.equal(geometry.shellProfile(input,5,10),null);
 }
 // Opting out of a district must keep the ordinary boot shells.
-const off=vm.createContext({THREE,location:{search:'?clib=0&zs=0&zarts=0&admin=0'},URLSearchParams});
+const off=vm.createContext({THREE,location:{search:'?clib=0&zs=0&zarts=0&admin=0&moa=0'},URLSearchParams});
 off.window=off;
 vm.runInContext(read('building-geometry.js'),off);
-for(const b of D.b.filter(b=>b.d==='60'||b.d==='62'||b.d==='62-1'||b.d==='63'||/^[A-I]$/.test(b.n))){
+for(const b of D.b.filter(b=>b.d==='60'||b.d==='62'||b.d==='62-1'||b.d==='63'||b.d==='151'||/^[A-I]$/.test(b.n))){
   assert.equal(off.BuildingGeometry.shellProfile(b,50,50,()=>50),null);
 }
 // With the engineering module present, one visible tower and its lower wings

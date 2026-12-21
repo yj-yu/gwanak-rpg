@@ -248,8 +248,66 @@
     return {fl:NF,H:ground+h-low,h,walkThrough,walkEntry,parts};
   }
 
+  // 151. The two narrow ends face Gwanak-ro (u=0) and the entrance
+  // terrace (u=LU). w increases towards the hillside and the service court.
+  // Plan scale from the built outline and OMA P-1, not the old 5F extrusion.
+  // https://arquitecturaviva.com/works/museo-de-la-universidad-nacional-de-seul-10
+  // East passage dimensions, Jeong Ukju, Landscape Architecture Korea 2015.04.
+  // https://lak.co.kr/greenn/view.php?ca=all&cid=959
+  function artMuseum(p) {
+    if(query?.get("moa")==="0"||query?.get("bld")==="0"||p?.length!==4)return null;
+    const [P0,P1,P2]=p;
+    const LU=Math.hypot(P0[0]-P1[0],P0[1]-P1[1]),LW=Math.hypot(P2[0]-P1[0],P2[1]-P1[1]);
+    if(Math.abs(LU-60)>.5||Math.abs(LW-24)>.5)return null;
+    const eU=[(P0[0]-P1[0])/LU,(P0[1]-P1[1])/LU],eW=[(P2[0]-P1[0])/LW,(P2[1]-P1[1])/LW];
+    const W=(u,w)=>[P1[0]+eU[0]*u+eW[0]*w,P1[1]+eU[1]*u+eW[1]*w];
+    const det=eU[0]*eW[1]-eU[1]*eW[0];
+    if(det>-.99)return null;
+    const uOf=(x,z)=>((x-P1[0])*eW[1]-(z-P1[1])*eW[0])/det;
+    const wOf=(x,z)=>((z-P1[1])*eU[0]-(x-P1[0])*eU[1])/det;
+    const UC=LU/2,back=UC-12.25,front=UC+11.25,west=3.75,east=20.45;
+    const tunnel={a:UC-10,b:UC+10,side:east+2.2,wall:.32,clear:2.8};
+    const door=16.88,walkEntry=W(front+1.33,door);
+    // R756 runs in front of the museum. Its first segment is oblique
+    // to the walls, so the outer edge follows the same line in plan.
+    const limit=w=>92.58+.273*w;
+    const paved=(x,z)=>{
+      if(x< -141||x> -66||z< -525||z> -427)return false;
+      const u=uOf(x,z),w=wOf(x,z);
+      return w>=0&&w<=24.3&&u>=0&&u<=limit(w)+.4;
+    };
+    const seats=[50.9,54.6].map(u=>({u,w:3.48,len:2.6,width:.58}));
+    const rail={u:50.15,end:LU-.41,w:.89,r:.145};
+    const walkThrough=(x,z,pad=0)=>{
+      const u=uOf(x,z),w=wOf(x,z),r=Math.max(.21,pad);
+      if(u>=back-r&&u<=front+r&&w>=west-r&&w<=east+r)return false;
+      if(u>=rail.u-r&&u<=rail.end+r&&Math.abs(w-rail.w)<=rail.r+r)return false;
+      for(const s of seats)if(u>=s.u-r&&u<=s.u+s.len+r&&w>=s.w-r&&w<=s.w+s.width+r)return false;
+      return !(u>=tunnel.a-r&&u<=tunnel.b+r&&w>=tunnel.side-r&&w<=tunnel.side+tunnel.wall+r);
+    };
+    // The campus road is higher than the park. Use this same interior datum
+    // for the boot mesh, the entrance paving and the 17.5 m roof.
+    const datum=g=>g(front+2,door)+.32;
+    return {LU,LW,eU,eW,W,UC,uOf,wOf,back,front,west,east,tunnel,door,seats,rail,limit,paved,walkThrough,walkEntry,datum};
+  }
+
+  function museumShell(p,low,hAt) {
+    const plan=artMuseum(p);
+    if(!plan||!hAt)return null;
+    const {W,back,front,west,east,tunnel,walkThrough,walkEntry,datum}=plan;
+    const ground=datum((u,w)=>hAt(...W(u,w))),h=17.5,H=ground+h-low;
+    const rect=(a,b,c,d)=>[W(b,c),W(a,c),W(a,d),W(b,d)];
+    const parts=[
+      {p,raised:true,fl:2,h:11.45,drop:0},
+      {p:rect(back,front,west,east),fl:1,h:6.05,drop:11.45},
+      {p:rect(tunnel.a,tunnel.b,tunnel.side,tunnel.side+tunnel.wall),fl:1,h:6.05,drop:11.45}
+    ];
+    return {fl:3,H,h,walkThrough,walkEntry,parts};
+  }
+
   function shellProfile(source, low, high, hAt, campusHeight) {
     if (source.wingOf || source.layer > 0 || source.shelterType) return null;
+    if (source.d==='151') return museumShell(source.p,low,hAt);
     if (source.d==='60') return administrationShell(source.p,low,hAt);
     if (source.d==='63' && hAt) {
       const hall=studentCenter(source.p);
@@ -524,5 +582,5 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     material.customProgramCacheKey = () => 'building-fill-light';
     return material;
   }
-  window.BuildingGeometry={shell,shellProfile,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  window.BuildingGeometry={shell,shellProfile,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();

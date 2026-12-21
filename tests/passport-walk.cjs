@@ -42,7 +42,7 @@ const G=new Function("D","window","P","B","BYDONG",`
   ${game.match(/^const inBounds=.*$/m)[0]}
   ${part(game,"function segDist(","function chooseDest(")}
   ${part(game,"function playerFloor(","let sideDirty=true;")}
-  return {P,keys,playerStep,NODES,ADJ,walkEntry,buildingAt,nearestNode,BYDONG,astar,walkTo,toast(){},walkPath};
+  return {P,keys,playerStep,nearbyBuilding,NODES,ADJ,walkEntry,buildingAt,nearestNode,BYDONG,astar,walkTo,toast(){},walkPath};
 `)(D,window,P,B,BYDONG);
 const snapshot=JSON.stringify([G.NODES,G.ADJ]);
 const door=G.NODES[wing.door].slice(0,2),plaza=D.r[290].p[0];
@@ -151,10 +151,22 @@ function follow(from,id,dt){
   assert.ok(dist([P.x,P.z],goal)<1e-6,id+" arrival");
   assert.ok(Math.abs(moved-length)<1e-5,id+" travelled "+moved+" of "+length);
 }
+// 151 opens out over the plaza. The perimeter of the glass storeys is
+// too far from the actual front door to trigger a manual visit.
+const art=BYDONG.get("151");
+const artShell=window.BuildingGeometry.shellProfile({d:"151",p:art.p},25,28,()=>26);
+Object.assign(art,{walkEntry:artShell.walkEntry,walkThrough:artShell.walkThrough});
+POS.moa={b:art,c:art.c,r:50.816};
+const routeStart=[-219,-438],serviceEnd=D.r[745].p.at(-1);
+check(routeStart,"moa",art.walkEntry,"en");
 for(const dt of [1/60,1/20,1/30]){
   follow([-3.3,221.9],"lib",dt);
   follow(plaza,"kjgarden",dt);
   follow(museum,"stadium",dt);
+  follow(routeStart,"moa",dt);
+  follow(serviceEnd,"moa",dt);
+  P.mtB=null;
+  assert.equal(G.nearbyBuilding(4.5),art);
 }
 // Include the real post-step slope correction. Its previous position is
 // reset at a guided turn so an extra push cannot carry the player past it.
