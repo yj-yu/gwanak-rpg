@@ -600,6 +600,9 @@ function stairPlan(L2,dh){let n;if(L2<12)n=Math.max(2,Math.round(L2/0.42));else 
 
 // The pond uses the existing campus reflection probe. No mirrored scene render.
 const JA_FOUNTAINS=[[103.8,154.5],[91.6,147.5]],JA_LAMPS=[[82,137],[113,166]];
+// Pond uniforms are live as soon as the surface joins the scene, even
+// while the remaining landmarks are being constructed.
+let sunL=null;scene.traverse(o=>{if(o.isDirectionalLight&&!sunL)sunL=o;});
 function pondSurface(P,level){
   // Sample the same refined bed used by the ground and fishing at build time.
   const surface=drape(P,{flatY:level,maxE:2.5,uv:(x,z)=>[level-gH(x,z),0]});
@@ -1147,7 +1150,6 @@ function applySeason(s){SEA=s;for(const m of OVL)m.map=tex(m.userData.kind,s);
 function checkSeason(){const s=document.body.dataset.season||monthSeason();if(s!==SEA)applySeason(s);}
 
 /* ───────── 거리별 숨김 + 애니메이션 루프 ───────── */
-let sunL=null;scene.traverse(o=>{if(o.isDirectionalLight&&!sunL)sunL=o;});
 let lodT=0,secT=0,seaT=0,last=performance.now(),tt=0;const camP=new T.Vector3();
 function lod(){const c=G.camera.position,P=G.P||{x:c.x,z:c.z};const inside=!!(G.P&&G.P.inside);
   for(const st of LMS){const dc=Math.hypot(c.x-st.c[0],c.z-st.c[1]),dp=Math.hypot(P.x-st.c[0],P.z-st.c[1]);const d=Math.min(dc,dp)-st.ext;
