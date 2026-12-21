@@ -16,8 +16,18 @@ ok('만들어진 것: 칸 300개 이상, 구역 9, 전망 6, 조각 14, 해태 6
 const fog=await p.evaluate(async()=>{const g=__g,X=Explore;const n0=X.cells.size;const nodes=g.NODES;let k=0;for(let i=0;i<nodes.length&&k<12;i+=Math.floor(nodes.length/14)){g.P.x=nodes[i][0];g.P.z=nodes[i][1];X.frame();k++;}return {n0,n1:X.cells.size,pct:X.totalPct()};});
 ok('걸으면 안개가 걷힌다',fog.n1>=fog.n0+6&&fog.pct>0,fog);
 // 전망 포인트
-await calm();await p.waitForTimeout(500);
-const vis=await p.evaluate(async()=>{const g=__g,X=Explore;const v=X.VISTA[0];const n0=X.cells.size;g.P.x=v.c[0]+2;g.P.z=v.c[1]+2;await new Promise(r=>setTimeout(r,600));X.frame();return {got:X.S.vista.length,add:X.cells.size-n0,t:document.getElementById('cwho').innerText,btn:[...document.querySelectorAll('#cacts button')].some(b=>/돌탑/.test(b.textContent))};});
+// 탐험 경험치로 레벨이 올랐다면 특성을 먼저 고른다. 카드가 열려 있으면 전망 안내는 기다린다.
+await calm();
+const vis=await p.evaluate(async()=>{
+  const g=__g,X=Explore,v=X.VISTA[0],card=document.getElementById('card'),n0=X.cells.size;
+  g.P.x=v.c[0]+2;g.P.z=v.c[1]+2;
+  for(let i=0;i<30&&!X.S.vista.length;i++){
+    if(!card.hidden)document.querySelector('#perkGrid button')?.click();
+    X.frame();
+    if(!X.S.vista.length)await new Promise(r=>setTimeout(r,200));
+  }
+  return {got:X.S.vista.length,add:X.cells.size-n0,t:document.getElementById('cwho').innerText,btn:[...document.querySelectorAll('#cacts button')].some(b=>/돌탑/.test(b.textContent))};
+});
 ok('전망 포인트: 도착하면 둘레 안개가 걷히고 돌탑 버튼',vis.got===1&&vis.add>=5&&/전망 포인트/.test(vis.t)&&vis.btn,vis);
 // 돌탑: 가운데에서 올리면 단이 오른다
 const tw=await p.evaluate(async()=>{[...document.querySelectorAll('#cacts button')].find(b=>/돌탑/.test(b.textContent)).click();let ups=0;for(let i=0;i<400&&ups<3;i++){await new Promise(r=>setTimeout(r,15));const d=document.getElementById('twDot');if(!d)break;const pos=parseFloat(d.style.left.replace('calc(',''));if(Math.abs(pos-50)<3){[...document.querySelectorAll('#cacts button')].find(b=>/돌 올리기/.test(b.textContent)).click();ups++;await new Promise(r=>setTimeout(r,200));}}
@@ -48,6 +58,6 @@ await calm();
 const ui=await p.evaluate(()=>{document.getElementById('exBtn').click();const cv=document.getElementById('exMap');const a={t:document.getElementById('cwho').innerText,cv:cv&&cv.width>100,zones:document.querySelectorAll('.exz>div').length,rank:Explore.rank(),pts:Explore.points()};
   [...document.querySelectorAll('#cacts button')].find(b=>/연대기/.test(b.textContent)).click();const ch=document.querySelectorAll('.exc li').length;__g.closeCard();window.dispatchEvent(new Event('beforeunload'));const sv=JSON.parse(localStorage.getItem('gwanak-explore-v1'));return {a,ch,sv:{cells:sv.cells.length,vista:sv.vista.length,frag:sv.frag.length,hae:sv.hae.length,hunts:sv.hunts}};});
 ok('탐험 수첩: 지도, 구역, 연대기 14줄, 저장',/탐험 수첩/.test(ui.a.t)&&ui.a.cv&&ui.a.zones>=7&&ui.ch===14&&ui.sv.cells>10&&ui.sv.vista===1&&ui.sv.frag===1&&ui.sv.hae===2&&ui.sv.hunts===1,ui);
-await p.evaluate(()=>{Explore.reveal(__g.P.x,__g.P.z,900);Explore.book();});await p.waitForTimeout(8000);await p.screenshot({path:OUT+'/탐험-수첩.png'});
+await p.evaluate(()=>{Explore.reveal(__g.P.x,__g.P.z,900);Explore.book();});await p.waitForTimeout(8000);await p.screenshot({path:OUT+'/탐험-수첩.png',timeout:150000});
 ok('오류 없음',errs.length===0,errs.slice(0,5).join(' | '));
-}catch(e){ok('예외',false,String(e&&e.stack||e).slice(0,600));}finally{await b.close();console.log(results.filter(Boolean).length+'/'+results.length+' 통과');}})();
+}catch(e){ok('예외',false,String(e&&e.stack||e).slice(0,600));}finally{await b.close();console.log(results.filter(Boolean).length+'/'+results.length+' 통과');if(results.some(c=>!c))process.exitCode=1;}})();

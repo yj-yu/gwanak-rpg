@@ -1,25 +1,27 @@
 // 직업(신분) 시스템 스모크 테스트: 정문 검문, 신분 발급, 갈아 끼우기, 새 신분 9종 핵심 행동, 해금, 저장, 불러오기
 // 사용: node tests/run.js tests/jobstest.js [출력폴더]   (소프트웨어 GL에서는 부팅이 1~2분 걸린다)
 const {chromium}=require('playwright');
-const URL=process.argv[2]+'?rpg=1&server=off',OUT=process.argv[3]||'.';
+const URL=process.argv[2]+'?server=off&title=1&rpg=1',OUT=process.argv[3]||'.';
 const results=[];const ok=(n,c,i='')=>{results.push([c?'PASS':'FAIL',n,typeof i==='string'?i:JSON.stringify(i)]);console.log(c?'PASS':'FAIL',n,c?'':(typeof i==='string'?i:JSON.stringify(i)));};
 const ARGS=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'];
-const card=p=>p.evaluate(()=>document.getElementById('card').hidden?'':document.getElementById('cwho').innerText+' | '+document.getElementById('cbody').innerText.slice(0,200));
 (async()=>{const b=await chromium.launch({args:ARGS});try{
 const ctx=await b.newContext({viewport:{width:1100,height:700}});const p=await ctx.newPage();const errs=[];
 p.on('pageerror',e=>errs.push('pageerror: '+e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errs.push(m.text().slice(0,200));if(m.type()==='warning'&&/RPG/.test(m.text()))errs.push('warn: '+m.text().slice(0,200));});
-await p.goto(URL,{waitUntil:'commit'});await p.waitForFunction(()=>window.__g&&window.RPG&&window.RPG._&&window.RPGJobs,null,{timeout:300000});await p.waitForTimeout(800);
-// 메뉴 시작 화면이 떠 있으면 닫는다
-await p.evaluate(()=>{try{window.GameMenu&&GameMenu.hideTitle();}catch(_){}});
-// 1) 정문 검문
-await p.waitForFunction(()=>!!document.querySelector('#roleGrid button[data-role=rider]'),null,{timeout:20000});
-const g1=await p.evaluate(()=>({title:document.getElementById('cwho').innerText,open:document.querySelectorAll('#roleGrid button[data-role]').length,lock:document.querySelectorAll('#roleGrid button[data-lock]').length,q:document.getElementById('cbody').innerText.includes('뭐 하러 관악에 왔나')}));
-ok('첫 화면: 정문 검문, 열린 신분 6 + 잠긴 신분 11',g1.q&&g1.open===6&&g1.lock===11,g1);
-// 2) 등산객 발급: 소속(산악회) 고르기 → 시작
+p.setDefaultTimeout(150000);await p.goto(URL,{waitUntil:'commit'});await p.waitForFunction(()=>window.__g&&window.RPG&&window.RPG._&&window.RPGJobs&&document.getElementById('loading').hidden,null,{timeout:300000});await p.waitForTimeout(800);
+// 1) 새로 시작은 해금된 여섯 신분만 보여 준다.
+await p.locator('#gm-title [data-a=new]').click({timeout:180000});
+await p.locator('#roleGrid button[data-role=rider]').waitFor({state:'visible',timeout:90000});
+const g1=await p.evaluate(()=>({open:document.querySelectorAll('#roleGrid button[data-role]').length,lock:document.querySelectorAll('#roleGrid button[data-lock]').length,q:document.getElementById('cbody').innerText.includes('뭐 하러 관악에 왔나')}));
+ok('첫 화면: 정문 검문, 열린 신분 6개만',g1.q&&g1.open===6&&g1.lock===0,g1);
+await p.locator('#roleGrid button[data-role=student]').click({timeout:90000});
+ok('새내기 한 번에 시작',await p.evaluate(()=>__rpg.started&&__rpg.role==='student'&&!document.getElementById('jsub')));
+// 2) 잠긴 신분과 산악회 선택은 시작 후 지갑에서만 보인다.
+const wallet=await p.evaluate(()=>{RPGJobs.wallet();return {locked:document.querySelectorAll('#roleGrid button[data-lock]:disabled').length,total:RPGJobs.list().filter(r=>!r.open).length,visitor:!!document.querySelector('#roleGrid [data-lock=visitor]:disabled')};});
+ok('지갑: 잠긴 신분이 모두 표시되고 선택 불가',wallet.locked===wallet.total&&wallet.locked>=11&&wallet.visitor,wallet);
 await p.evaluate(()=>document.querySelector('#roleGrid button[data-role=hiker]').click());
 const g2=await p.evaluate(()=>({subs:document.querySelectorAll('#jsub button').length,t:document.getElementById('cwho').innerText}));
 ok('등산객: 신분증 발급 카드와 산악회 3종',g2.subs===3&&/등산 스틱/.test(g2.t),g2);
-await p.evaluate(()=>{document.querySelectorAll('#jsub button')[0].click();[...document.querySelectorAll('#cacts button')].find(x=>/들어간다/.test(x.textContent)).click();});
+await p.evaluate(()=>{document.querySelectorAll('#jsub button')[0].click();[...document.querySelectorAll('#cacts button')].find(x=>/갈아 끼운다/.test(x.textContent)).click();});
 const r1=await p.evaluate(()=>{const g=__g;g.closeCard();return {role:__rpg.role,slope:g.P.slopeMul,stats:__rpgw.stats};});
 ok('등산객: 시작하면 오르막 배율 0.5',r1.role==='hiker'&&r1.slope===0.5&&r1.stats.STA===7,r1);
 // 3) 갈아 끼우기: 등산객 → 견학생(잠김) 거부, → 라이더(rpg-jobs.js) → 돌아오기
@@ -66,14 +68,30 @@ const sv=await p.evaluate(()=>{const g=__g;RPGJobs.begin('gosi',{quiet:true});g.
   __rpgid.wallet={};__rpgid.s={};__rpgid.rings=[];const okk=RPGSave.load('1');g.closeCard();return {has,okk,role:__rpg.role,n:__rpgid.s.gosi&&__rpgid.s.gosi.prog,n0:n,w:Object.keys(__rpgid.wallet).length,pres:RPGSave.presence().sched.length,v:RPGSave.validate(o)};});
 ok('저장: 지갑, 신분별 진행이 세이브에 들어가고 불러오면 복원',sv.has&&sv.okk&&sv.role==='gosi'&&sv.n===sv.n0&&sv.n0>0&&sv.w>=8&&sv.pres>0&&sv.v===null,sv);
 // 7) 지갑 화면, 같은 사건 다른 풀이, 하루 정산
-const ui=await p.evaluate(()=>{const g=__g;document.getElementById('jobBtn').click();const w={t:document.getElementById('cwho').innerText,n:document.querySelectorAll('#roleGrid button').length,rings:!!document.querySelector('.jrings')};g.closeCard();
+const ui=await p.evaluate(()=>{const g=__g;document.getElementById('jobBtn').click();const ids=[...document.querySelectorAll('#roleGrid button')].map(b=>b.dataset.role||b.dataset.lock).sort();
+  const catalog=RPGJobs.list().map(r=>r.id).sort();
+  const w={t:document.getElementById('cwho').innerText,n:ids.length,match:ids.length===catalog.length&&ids.every((id,i)=>id===catalog[i])&&new Set(ids).size===ids.length,rings:!!document.querySelector('.jrings')};g.closeCard();
   const ev=RPG._.EVENTS.find(e=>e.id==='x_lawn');const a=ev.ch.length;RPGJobs.begin('hiker',{quiet:true});g.closeCard();const hk=ev.ch[0][0];RPG._.runEvent(ev);const shown=document.getElementById('cacts').innerText;g.closeCard();return {w,a,hk,shown,slope:g.P.slopeMul};});
-ok('지갑 화면: 신분 17장과 봉인의 고리',/신분증 지갑/.test(ui.w.t)&&ui.w.n===17&&ui.w.rings,ui.w);
+ok('지갑 화면: 모든 신분이 한 장씩 표시되고 봉인의 고리가 보임',/신분증 지갑/.test(ui.w.t)&&ui.w.n>=37&&ui.w.match&&ui.w.rings,ui.w);
 ok('같은 사건 다른 풀이: 등산객의 잔디광장',/등산로/.test(ui.hk)&&/등산로/.test(ui.shown)&&ui.slope===0.5,ui);
-await p.evaluate(()=>{const g=__g;RPGJobs.begin('gosi',{quiet:true});g.closeCard();g.t=(Math.floor(g.t/1440)+1)*1440+8*60;g.simStep(1,true);});await p.waitForTimeout(1500);
-let txt=await card(p);for(let i=0;i<6&&!/하루 정산|결산/.test(txt);i++){await p.evaluate(()=>{const b=document.querySelector('#perkGrid button');if(b)b.click();else __g.closeCard();});await p.waitForTimeout(600);txt=await card(p);}
-ok('새 신분도 하루 정산 카드가 뜬다',/하루 정산|결산/.test(txt),txt);
+await p.evaluate(()=>{const g=__g;RPGJobs.begin('gosi',{quiet:true});g.closeCard();g.t=(Math.floor(g.t/1440)+1)*1440+8*60;g.simStep(1,true);});
+const summary=await p.evaluate(async()=>{
+  // Unlock and level-up cards can precede the daily summary.
+  const first=performance.now(),seen=[],card=document.getElementById('card');
+  while(performance.now()-first<120000){
+    await new Promise(requestAnimationFrame);
+    if(card.hidden)continue;
+    const title=document.getElementById('cwho').innerText;
+    if(/하루 정산|결산/.test(title))return {title,seen};
+    seen.push(title.slice(0,48));
+    const perk=card.querySelector('#perkGrid button');
+    if(perk)perk.click();else __g.closeCard();
+    if(seen.length>40)break;
+  }
+  return {title:'',seen,pending:__rpg.queue.length};
+});
+ok('새 신분도 하루 정산 카드가 뜬다',/하루 정산|결산/.test(summary.title),summary);
 await p.screenshot({path:OUT+'/jobs_wallet.png'});
 ok('오류 없음',errs.length===0,errs.slice(0,5).join(' | '));
 }catch(e){ok('테스트 진행 중 예외',false,String(e&&e.stack||e).slice(0,600));}
-finally{await b.close();const pass=results.filter(r=>r[0]==='PASS').length;console.log(`${pass}/${results.length} 통과`);}})();
+finally{await b.close();const pass=results.filter(r=>r[0]==='PASS').length;console.log(`${pass}/${results.length} 통과`);if(pass!==results.length)process.exitCode=1;}})();

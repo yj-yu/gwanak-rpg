@@ -27,11 +27,24 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
   const tower = result.find(b=>b.dong==='302');
   assert.equal(tower.fl,10,'302 must start with its registered ten floors');
   close(tower.h,39.7);
-  let corrected = 0;
+  let corrected = 0, libraries = 0;
   for (const b of result) {
     const raw=D.b[b.i], heights=b.p.map(([x,z])=>terrain(x,z));
     const low=Math.min(...heights), high=Math.max(...heights);
-    const profile=geometry.shellProfile(raw,low,high);
+    const profile=geometry.shellProfile(raw,low,high,terrain);
+    if(raw.d==='62'||raw.d==='62-1'){
+      const main=raw.d==='62', q=heights.sort((a,b)=>a-b)[Math.floor(heights.length/4)];
+      assert.equal(b.fl,main?6:8,'library floors before detail at '+raw.d);
+      close(b.top,main?Math.max(q+24,high+7):low+42.75);
+      close(b.h,b.top-low);
+      const mesh=b.mesh.geometry,old=geometry.shell(b.p,raw.h+high-low,false);
+      mesh.computeBoundingBox();
+      close(b.mesh.position.y+mesh.boundingBox.max.y,b.top);
+      assert.deepEqual(mesh.index.array,old.index.array);
+      old.dispose();
+      libraries++;
+      continue;
+    }
     if (!profile) {
       assert.equal(b.fl,raw.fl);
       assert.equal(b.h,raw.h);
@@ -56,12 +69,20 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
     old.dispose();
   }
   assert.equal(corrected,75);
+  assert.equal(libraries,2);
   assert.equal(JSON.stringify(D.b),snapshot);
   for (const b of result) {scene.remove(b.mesh);b.mesh.geometry.dispose();}
 }
 for (const input of [{d:'62-1'},{d:'16-1'},{d:'302',layer:1},{d:'302',wingOf:'301'},
                      {d:'302',shelterType:'gazebo'},{d:'_test'}]) {
   assert.equal(geometry.shellProfile(input,5,10),null);
+}
+// Opting out of the detailed library must keep the ordinary boot shell.
+const off=vm.createContext({THREE,location:{search:'?clib=0'},URLSearchParams});
+off.window=off;
+vm.runInContext(read('building-geometry.js'),off);
+for(const b of D.b.filter(b=>b.d==='62'||b.d==='62-1')){
+  assert.equal(off.BuildingGeometry.shellProfile(b,50,50,()=>50),null);
 }
 // With the engineering module present, one visible tower and its lower wings
 // replace the single full-height block before the road model is ready.

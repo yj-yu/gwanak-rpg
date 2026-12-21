@@ -1,6 +1,6 @@
 /* 관악 밈 대잔치 (memes.js): 최신(2024~2026) 한국 인터넷, 방송, 드라마 유행어와 검증된 고전 밈, 미국, 세계 밈, 서울대 학생들 사이의 농담, 캠퍼스 아재개그를 게임 곳곳에 뿌린다.
    다른 모듈 파일은 고치지 않고 공개 API로만 넣는다.
-, NPC 잡담: window.RPG 고리(chatter)를 한 겹 감싸, 지금 있는 장소(자하연, 중도, 학관, 셔틀, 공대 언덕, 버들골, 정문 '샤')에 맞는 밈 한 줄을 가끔 말한다.
+, NPC 잡담: window.RPG 고리(chatter)를 한 겹 감싸, 지금 있는 장소(자하연, 중도, 학관, 셔틀 정류장, 정문)에 맞는 밈 한 줄을 가끔 말한다.
 , NPC 대화: 캠퍼스 일화에서 직접 유행어를 물어볼 때만 사전 수집용 대사를 꺼낸다.
 , 로딩 화면: window.LoadingLines.GAGS/TIPS에 문구 추가.
 , 관악당 베스트: window.MIND_BOARD에 글, 댓글 추가.
@@ -8,7 +8,7 @@
 , 아재 교수(가상 인물, 실명 아님): 시간대별로 정문 셔틀 정류장(8~11시) → 학생회관 앞(11~14시) → 자하연(14~17시) → 중앙도서관 앞(17~21시)에 서 있다.
      E로 말 걸기. 하루 한 번 아재개그 퀴즈: 맞히면 '바둠츠' 효과음 + 경험치, 관악페이, 틀리면 귀뚜라미, 찬바람 효과음과 화면 서리('썰렁~').
 , 밈 사전: 들은 밈이 모인다(아재 교수 카드, NPC 밈 카드에서 열기). 밈을 모르는 사람도 웃을 수 있게 모든 밈에 한 줄 해설.
-   빈도: 같은 밈은 잡담에서 게임 하루 한 번, 같은 대사 줄도 하루 한 번, 잡담 밈은 실제 40초에 많아야 한 번. 사건은 Legends 하루 굴림(chance)으로 하루에 몇 개만.
+   빈도: 같은 밈은 잡담에서 게임 하루 한 번, 같은 대사 줄도 하루 한 번, 잡담 밈은 실제 90초에 많아야 한 번. 사건은 Legends 하루 굴림(chance)으로 하루에 몇 개만.
    규칙: 노래 가사, 대본은 옮기지 않고 짧은 유행어, 패턴만. 실존 인물 실명, 얼굴 금지, 특정인 조롱, 혐오, 차별, 성적, 정치적 밈 금지, 사건, 사고, 비극에서 나온 밈 금지.
    영어판(?lang=en)에서는 말장난이 번역되지 않으므로 잡담, 로딩 문구, 관악당 글은 넣지 않는다(사건, 이스터에그, 아재 교수는 한국어 그대로).
    진행 저장: localStorage "gwanak-memes-v1" (gwanak* 라서 멀티플레이 서버 저장에 같이 실린다).
@@ -706,6 +706,28 @@ const OK_LINE=["정답! 자네, 아재의 길에 소질이 있구먼.","허허, 
 const NO_LINE=["땡! …(귀뚜라미 소리)","아이고, 강의실이 썰렁해졌구먼.","오답! 하지만 중꺾마, 내일 또 오게.","틀렸네. 괜찮아, 나도 처음 들었을 땐 못 맞혔어. 내가 지은 건데도.","틀렸네. 문제가 썰렁해서 그렇다고? 그럼 건의함에 더 좋은 문제를 내 보게."];
 
 /* ───────── 관악당 베스트 글 ───────── */
+// 캠퍼스의 짧은 일화와 답글 하나씩만 자동 게시판에 보낸다.
+const L=window.I18N?.L||(ko=>ko);
+const AUTO_BOARD=[
+ {t:L("종강 날 교수님이 '마지막으로 한마디만' 하셨는데 그 한마디에 목차가 있었음",
+     "On the last day of class the professor had one final thought. It had a table of contents."),
+  tags:["end","prof"],c:[L("1절 감사, 2절 당부, 3절 기말 범위",
+     "Chapter 1, thanks. Chapter 2, advice. Chapter 3, everything on the final.")]},
+ {t:L("붕어빵 줄이 셔틀 줄보다 길길래 붕어빵 줄에 섰다. 후회 없음",
+     "The line for fish-shaped pastries was longer than the shuttle line. I went for the pastries. No regrets."),
+  tags:["cold","shuttle"],c:[L("셔틀은 또 오지만 붕어빵은 식는다",
+     "There’s always another shuttle. The pastries get cold.")]},
+ {t:L("정문 샤 밑에서 당근 들고 서 있었더니 세 명이 '당근이세요?' 함. 눈사람 코인데",
+     "I stood under the main gate with a carrot. Three people thought I was meeting them to sell something on Karrot. It was a nose for a snowman."),
+  tags:["cold"],c:[L("코 없는 눈사람이 기다립니다",
+     "Somewhere a noseless snowman is waiting.")]},
+ {t:L("기숙사 반려동물 금지라 종이 강아지 접음. 룸메가 산책 당번표를 짜 옴",
+     "No pets in the dorm, so I folded a paper dog. My roommate made us a walking schedule."),
+  tags:["fresh"],c:[L("비 오는 날은 휴무",
+     "Rainy days off.")]}
+];
+
+// 기존 자료와 새 계절 글은 Memes.BOARD에 그대로 남긴다.
 const BOARD=[
  {t:"자하연엔 슬픈 전설이 있어. 난 전설 따윈 믿지 않아. …그런데 오늘 중간고사 성적 나옴",tags:["exam","mid"],c:["그게 바로 슬픈 전설이다","전설은 매 학기 갱신됩니다","나는 오늘부터 믿기로 했다"]},
  {t:"꽁꽁 얼어붙은 자하연 위로 고양이가 걸어다닙니다 (실제 상황)",tags:["cold","cat"],c:["치즈였다고 합니다","기자님 현장 연결 부탁드려요","살얼음이라 위험해 ㅠ 내려와"]},
@@ -1070,7 +1092,7 @@ if(!EN){
   /* 쉬는 틈에 읽히므로(idle-mods.js) 보통은 로딩 화면이 이미 닫혀 있다. 다음 로딩 때 loading.js가 섞도록 남겨 두고, 아직 쓰는 중이면 겹치지 않게 더한다. */
   try{const LL=window.LoadingLines;if(LL&&LL.GAGS){const g=new Set(LL.GAGS),t=new Set(LL.TIPS);LL.GAGS.push(...GAGS.filter(v=>!g.has(v)));LL.TIPS.push(...TIPS.filter(v=>!t.has(v)));}}catch(e){}
   try{localStorage.setItem("snurpg-loading-extra",JSON.stringify({v:2,g:GAGS,t:TIPS}));}catch(e){}
-  try{if(Array.isArray(window.MIND_BOARD))window.MIND_BOARD.push(...BOARD);}catch(e){}
+  try{if(Array.isArray(window.MIND_BOARD))window.MIND_BOARD.push(...AUTO_BOARD);}catch(e){}
 }
 if(window.Legends&&Legends.add)Legends.add(PACK);else (window.LEGEND_PACKS=window.LEGEND_PACKS||[]).push(PACK);
 

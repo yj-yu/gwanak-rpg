@@ -119,7 +119,7 @@ export const loadAvatarMeta = () => (amP ||= fetch(new URL('../data/avatar-meta.
   PRULES = d.propRules.map(([re, x, y, z]) => [new RegExp(re), V3(x, y, z)]);
   FGEO = Object.fromEntries(Object.entries(d.faceGeo).map(([k, [c, ...a]]) => [k, new GMAP[c](...a)]));
   return d;
-}));
+}).catch(e => { amP = null; throw e; }));
 
 const faceMat = new THREE.MeshToonMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24, side: THREE.DoubleSide });
 const accMat = new THREE.MeshToonMaterial({ vertexColors: true }), packMat = accMat.clone();
@@ -680,7 +680,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   }
 
   // 코디,부품 이름은 [한국어, 영어] 쌍: 영어 화면에선 영어를 쓴다 (로마자로 바뀌어 'Jeongjang A'가 되던 문제)
-  const lbl = p => p.label?.[globalThis.__i18n?.on ? 1 : 0] || p.label?.[0] || p.id;
+  const lbl = p => p.label?.[wardrobeEnglish() ? 1 : 0] || p.label?.[0] || p.id;
   const sameP = (a, b) => a && b && a.body === b.body && PARTS.every(s => a[s] === b[s]) && (hairIdOf(a) || null) === (hairIdOf(b) || null);
   const dispInst = ins => {
     if (!ins) return;
@@ -1022,6 +1022,18 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     }
   }
 
+  // Three r160 updates the shadow pass after incrementing info.render.frame.
+  // If the next pass skips shadows, the body can reuse the previous
+  // frame's bone matrices while hair already follows the current head.
+  function markShadowPose(renderer) {
+    this._avatarShadowFrame = renderer.info.render.frame;
+  }
+  function syncAfterShadow(renderer) {
+    if (this._avatarShadowFrame !== renderer.info.render.frame - 1) return;
+    this._avatarShadowFrame = -1; // One refresh even with multiple material groups.
+    this.skeleton.update();
+  }
+
   async function wear(p) {
     const gen = ++lGen; status = 'loading';
     try {
@@ -1037,6 +1049,10 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       paintInst(ins, p);
       if (!reuse) {
         playClip(ins, AVC[25], 1); ins.mx.update(0); for (const [b, v] of ins.sh) b.scale.copy(v);
+        if (THREE.REVISION === '160') for (const { m } of ins.pc) if (m.isSkinnedMesh) {
+          m.onBeforeShadow = markShadowPose;
+          m.onBeforeRender = syncAfterShadow;
+        }
         const old = act; act = ins; const host = skins.casual;
         if (host) { for (const c of host.children) if (c.name !== AVC[22] && c !== ins.w) c.visible = false; if (ins.w.parent !== host) host.add(ins.w); ins.w.visible = true; }
         if (old) dispInst(old);
@@ -1081,19 +1097,58 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   }));
   let fails = 0, retryT = 0;
 
+  const wardrobeEnglish = () => globalThis.I18N?.lang === 'en' || !!globalThis.__i18n?.on;
+  // The normal HUD, including its toasts, is hidden in the wardrobe.
+  function outfitError(message) {
+    if (!wOpen || !panelEl) { onToast?.(message); return; }
+    panelEl.querySelector('.aw-save-error')?.remove();
+    const note = mkEl('div', { className: 'aw-save-error', textContent: message });
+    note.setAttribute('role', 'alert');
+    panelEl.querySelector('.aw-bar').before(note);
+  }
   function storeLook(key, value) {
     panelEl?.querySelector('.aw-save-error')?.remove();
     try { svJ(key, value); return true; }
     catch (e) {
-      const message = e?.name === 'QuotaExceededError' ? '저장 공간이 모자라요' : '저장 실패: 브라우저 저장소가 막혀 있어요';
-      // The normal HUD, including its toasts, is hidden in the wardrobe.
-      if (wOpen && panelEl) {
-        const note = mkEl('div', { className: 'aw-save-error', textContent: message });
-        note.setAttribute('role', 'alert');
-        panelEl.querySelector('.aw-bar').before(note);
-      } else onToast?.(message);
+      const en = wardrobeEnglish();
+      outfitError(e?.name === 'QuotaExceededError'
+        ? (en ? 'Not enough storage space.' : '저장 공간이 모자라요')
+        : (en ? 'Browser storage is unavailable.' : '브라우저 저장소가 막혀 있어요'));
       return false;
     }
+  }
+  // Save only what was actually worn. A failed, cancelled or superseded fitting
+  // must never replace the previous outfit or earn progress for the new one.
+  let fitting = null, returning = null, opening = 0;
+  function previewDraft() {
+    panelEl?.querySelector('.aw-save-error')?.remove();
+    const pending = fitting = { value: draft };
+    pending.done = wear(draft).then(ok => {
+      if (fitting !== pending || !wOpen || draft !== pending.value) return false;
+      fitting = null;
+      if (!ok) outfitError(wardrobeEnglish()
+        ? 'Could not load this outfit. Try again or cancel.'
+        : '옷을 불러오지 못했어요. 다시 적용하거나 취소해 주세요.');
+      return ok;
+    });
+    return pending.done;
+  }
+  async function withPreview(save) {
+    const current = draft;
+    if (!current || !wOpen) return;
+    if (status !== 'ready' || JSON.stringify(normalize(prof)) !== JSON.stringify(normalize(current))) {
+      const ready = await (fitting?.value === current ? fitting.done : previewDraft());
+      if (!ready || !wOpen || draft !== current) return;
+    }
+    save(current);
+  }
+  function finishOutfit(wave) {
+    return withPreview(p => {
+      if (!saveProfile(normalize(p))) return;
+      if (wave) waveT = 1.6;
+      closeW(true);
+      onToast?.(AM.ui.saved);
+    });
   }
   function saveProfile(profile) {
     const saved = globalThis.__game?.npc?.saveNamedLook?.(profile);
@@ -1177,7 +1232,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       $(AVC[12]).onclick = () => toggleWardrobe(false); $(AVC[13]).onclick = () => closeW(false); // 닫기는 지금 모습을 지키고, 취소만 되돌린다
       $(AVC[14]).onclick = () => { waveT = 1.6; };
       $(AVC[15]).onclick = () => runGen();
-      $(AVC[16]).onclick = async () => { if (draft && await apply(draft, true)) { waveT = 1.6; closeW(true); onToast?.(AU.saved); } };
+      $(AVC[16]).onclick = () => finishOutfit(true);
     }
   }
 
@@ -1199,7 +1254,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     to.push(draft);
     draft = from.pop();
     genMsg = realMsg = critMsg = null;
-    wear(draft);
+    previewDraft();
     renderWardrobe();
   }
   function runGen() {
@@ -1207,7 +1262,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     remember();
     const r = generate(sCtx(), normalize, { vibe: genOpt.vibe, theme: genOpt.theme }), T = AM.style.txt;
     genMsg = { line: fill(T.genRes, r.n, r.avg, r.best, r.final), fixed: r.fixed }; critMsg = null;
-    draft = r.p; tab = 'look'; wear(draft); renderWardrobe();
+    draft = r.p; tab = 'look'; previewDraft(); renderWardrobe();
   }
 
   function renderWardrobe() {
@@ -1228,7 +1283,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       const value = normalize(nx);
       if (JSON.stringify(value) === JSON.stringify(draft)) return;
       remember(); draft = value; critMsg = null;
-      wear(draft); renderWardrobe();
+      previewDraft(); renderWardrobe();
     };
     const sec = (l, p = bodyEl) => { const r = mk('div', 'aw-sec', null, p); mk('b', '', l, r); return mk('div', AVC[1], null, r); };
     const chips = (l, opts, cur, fn) => { const c = sec(l); for (const [v, tx] of opts) btn(AVC[2], tx, c, cur === v, () => fn(v)); return c; };
@@ -1274,7 +1329,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     for (const g of cr.good) mk('div', 'aw-good', g, cb);
     for (const n of cr.notes.slice(0, 3)) mk('div', 'aw-bad', n.msg, cb);
     if (critMsg) for (const m of critMsg) mk('div', 'aw-done', m, cb);
-    if (cr.notes.length) btn('aw-fix', T.fix, cb, null, () => { const r = improve(draft, sCtx(), normalize); critMsg = r.fixed.length ? r.fixed : [T.noIssue]; remember(); draft = r.p; wear(draft); renderWardrobe(); });
+    if (cr.notes.length) btn('aw-fix', T.fix, cb, null, () => { const r = improve(draft, sCtx(), normalize); critMsg = r.fixed.length ? r.fixed : [T.noIssue]; remember(); draft = r.p; previewDraft(); renderWardrobe(); });
     mk('div', 'aw-fine', T.fiction, cb);
     // 탭
     // Keep the tabs outside the scrolling list and retain keyboard focus.
@@ -1355,12 +1410,12 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       for (let i = 0; i < 4; i++) {
         const r = mk('div', 'aw-look', null, lc), has = L[i] && typeof L[i] === 'object';
         const lb = btn(AVC[2], has ? fill(T.lookN, i + 1) : T.empty, r, null, () => has && setD(L[i])); lb.disabled = !has;
-        btn('aw-save', T.save, r, null, () => {
-          const next = L.slice(0, 4);
-          next[i] = structuredClone(draft);
+        btn('aw-save', T.save, r, null, () => withPreview(p => {
+          const next = ldJ(LOOKS, []).slice(0, 4);
+          next[i] = structuredClone(p);
           if (!storeLook(LOOKS, next)) return;
           onToast?.(fill(T.savedLook, i + 1)); renderWardrobe();
-        });
+        }));
       }
     } else if (tab === 'face') {
       const fA = { brow: UI.brows, mouth: UI.mouths, cheek: UI.cheeks };
@@ -1604,6 +1659,10 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     frameCam();
   }
   function closeW(kept) {
+    // Restoring a cancelled look (or undoing back to the original) can
+    // finish after the player has already pressed V again.
+    if (kept && fitting) returning = fitting.done;
+    fitting = null;
     past.length = future.length = 0;
     panelEl?.querySelector('.aw-save-error')?.remove();
     wOpen = false; if (panelEl) panelEl.style.display = 'none';
@@ -1614,7 +1673,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     if (camR && camera?.clearViewOffset) { camera.zoom = oldZoom; camera.clearViewOffset(); }
     for (const [el, display] of hiddenHud) el.style.display = display;
     hiddenHud.clear();
-    if (!kept && before) { wear(before); if (prevSk === 'suit') setSkinMode?.('suit', true); }
+    if (!kept && before) { returning = wear(before); if (prevSk === 'suit') setSkinMode?.('suit', true); }
     if (camR) { Object.assign(st, camR); camR = null; }
     before = null;
   }
@@ -1623,11 +1682,9 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     ensureUI(); const nx = force != null ? !!force : !wOpen; if (nx === wOpen) return wOpen;
     // 닫기, Esc, 집이나 가게 들어가기처럼 옷장이 닫히면 보이던 새 모습을 저장한다. 예전엔 되돌려서 '들어갔다 나오니 옛날 모습'이 됐다 (취소 버튼만 되돌림)
     if (!nx) {
-      if (edited()) {
-        if (!saveProfile(normalize(draft))) return true;
-        onToast?.(AM.ui.saved);
-      }
-      closeW(true); return false;
+      if (edited()) await finishOutfit(false);
+      else closeW(true);
+      return wOpen;
     }
     D.pointerLockElement && D.exitPointerLock(); if (st.mode === 'drive') setMode?.(AVC[26]);
     prevSk = getPerson?.() === skins.suit ? 'suit' : 'avatar'; setSkinMode?.('avatar', true); wOpen = true;
@@ -1641,8 +1698,12 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     const hit = coll?.push(V3(st.pos.x + Ms(st.yaw) * 2.8, st.pos.y + 1, st.pos.z + Mc(st.yaw) * 2.8), .4, st.pos.y + 1);
     st.camYaw = hit ? st.yaw + PI : st.yaw; genMsg = critMsg = null; st.lastMouse = performance.now();
     past.length = future.length = 0;
+    const session = ++opening;
     draft = null; openPreview();
-    await ensureReady(); if (!wOpen) return false;
+    await ensureReady();
+    if (returning) await returning;
+    if (!wOpen || session !== opening) return false;
+    returning = null;
     previewFill(act);
     before = prof ? structuredClone(prof) : null; draft = normalize(before || {}); renderWardrobe(); return true;
   }

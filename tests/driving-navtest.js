@@ -12,11 +12,14 @@ const {chromium}=require("playwright");
   if(output)fs.mkdirSync(output,{recursive:true});
   try{
     const page=await browser.newPage({viewport:{width:1280,height:840}}),errors=[];
+    // On software rendering, the wall time for a handful of game frames can
+    // exceed the input timeout. Always wait for the actual navigation state.
+    page.setDefaultTimeout(+process.env.TAP_TIMEOUT||120000);
     page.on("pageerror",e=>errors.push(e.message));
     await page.goto(process.argv[2]+"?role=student&server=off&tut=0&gfx=low",{waitUntil:"commit"});
     await page.waitForFunction(()=>document.querySelector("#loading")?.hidden&&window.__rpg?.started&&
       window.Roads?.drivingRoute&&window.ASSETS?.traffic?.length&&window.QuestNav?.path&&window.Vehicles?.nearby,
-    null,{timeout:150000});
+    null,{timeout:+process.env.BOOT_TIMEOUT||420000});
     const cold=await page.evaluate(()=>{
       const g=__g,original=g.buildingAt;let probes=0;
       g.buildingAt=(...args)=>{probes++;return original(...args);};
@@ -42,7 +45,7 @@ const {chromium}=require("playwright");
     await page.locator("#ui-results button").first().click();
     assert.match(await page.locator("#ui-go").innerText(),/차량/);
     await page.locator("#ui-go").click();
-    await page.waitForFunction(()=>QuestNav.path()?.mode==="drive"&&QuestNav.current()?.b?.dong==="60",null,{timeout:15000});
+    await page.waitForFunction(()=>QuestNav.path()?.mode==="drive"&&QuestNav.current()?.b?.dong==="60");
     await page.keyboard.press("g");
     assert.equal(await page.evaluate(()=>!!QuestNav.auto),false,"Driving directions must leave the player at the wheel");
     const inspect=()=>page.evaluate(()=>{
@@ -98,7 +101,7 @@ const {chromium}=require("playwright");
         marker=__g.scene.getObjectByName("quest-navigation-marker");
       return pin?.hidden&&tracker?.classList.contains("qn-driving")&&getComputedStyle(tracker).display==="none"&&
         marker?.visible&&!marker.userData.beam.visible&&!marker.userData.gem.visible;
-    },null,{timeout:10000});
+    });
     const drive=await inspect(),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
     console.log("Driving route",JSON.stringify({...drive,misses:drive.misses.slice(0,6),off:drive.off.slice(0,5)}));
     assert.ok(drive.samples>60&&drive.misses.length===0,"Route left rendered asphalt "+JSON.stringify(drive.misses.slice(0,12)));
@@ -108,14 +111,14 @@ const {chromium}=require("playwright");
     if(output){
       await page.keyboard.press("h");
       await page.evaluate(()=>{window.UIOpt?.set("lbNpc",false);window.UIOpt?.set("lbTitle",false);window.Labels?.apply();});
-      await page.waitForFunction(()=>!document.querySelector("#tour-stamp:not([hidden])"),null,{timeout:20000});
+      await page.waitForFunction(()=>!document.querySelector("#tour-stamp:not([hidden])"));
       await page.keyboard.down("w");
       try{
-        await page.waitForFunction(()=>Vehicles.state().v>3,null,{timeout:6000});
+        await page.waitForFunction(()=>Vehicles.state().v>3);
         await page.screenshot({path:path.join(output,"driving-directions.png")});
       }finally{await page.keyboard.up("w");}
       await page.keyboard.down("Space");
-      try{await page.waitForFunction(()=>Math.abs(Vehicles.state().v)<.45,null,{timeout:30000});}
+      try{await page.waitForFunction(()=>Math.abs(Vehicles.state().v)<.45);}
       finally{await page.keyboard.up("Space");}
       await page.keyboard.press("h");
     }
@@ -123,12 +126,12 @@ const {chromium}=require("playwright");
     await page.waitForFunction(()=>{
       const it=QuestNav.current(),mark=__g.scene.getObjectByName("quest-navigation-marker")?.position;
       return !Vehicles.driving()&&QuestNav.path()?.mode==="walk"&&it&&mark&&Math.hypot(mark.x-it.x,mark.z-it.z)<1;
-    },null,{timeout:10000});
+    });
     await page.waitForFunction(()=>!VehicleEntry.pulling(__g.P.obj));
     await page.waitForFunction(()=>{
       const marker=__g.scene.getObjectByName("quest-navigation-marker"),tracker=document.querySelector("#qn-tracker");
       return marker?.visible&&marker.userData.gem.visible&&!tracker?.classList.contains("qn-driving");
-    },null,{timeout:10000});
+    });
     const foot=await inspect();
     assert.ok(foot.approach===null&&dist(foot.endpoint,drive.goal)<1&&dist(foot.pin,foot.building)<1&&foot.pinVisible,
       "Exiting should restore the same destination's walking route and marker "+JSON.stringify(foot));
@@ -144,7 +147,7 @@ const {chromium}=require("playwright");
       await page.evaluate(([x,z])=>__ui.focusAt(x,z,3),points[i]);
       await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
       await page.locator("#ui-mapc").click({modifiers:i?["Shift"]:[]});
-      await page.waitForFunction(n=>QuestNav.waypoints().length===n,i+1,{timeout:12000});
+      await page.waitForFunction(n=>QuestNav.waypoints().length===n,i+1);
     }
     const destinations=await page.evaluate(()=>QuestNav.waypoints());
     assert.equal(destinations.length,2,"Shift-click should add a driving waypoint");
@@ -152,8 +155,8 @@ const {chromium}=require("playwright");
     await page.waitForFunction(()=>!__ui.mapOpen&&QuestNav.path()?.mode==="drive");
     await page.keyboard.down("w");
     try{
-      await page.waitForFunction(id=>QuestNav.current()?.id===id,destinations[1].id,{timeout:45000});
-      await page.waitForFunction(()=>QuestNav.path()?.left<7,null,{timeout:30000});
+      await page.waitForFunction(id=>QuestNav.current()?.id===id,destinations[1].id);
+      await page.waitForFunction(()=>QuestNav.path()?.left<7);
     }catch(e){
       const status=await page.evaluate(()=>({car:Vehicles.state(),path:QuestNav.path(),goal:QuestNav.current()?.id,
         controls:document.querySelector("#vh-hud")?.innerText}));
@@ -162,7 +165,7 @@ const {chromium}=require("playwright");
     assert.ok(await page.evaluate(()=>Vehicles.driving()&&!QuestNav.auto),"The driver keeps control at the waypoint");
     assert.equal(await page.evaluate(()=>QuestNav.waypoints().length),1,"The driver must keep the final destination until exiting");
     await page.keyboard.down("Space");
-    try{await page.waitForFunction(()=>Math.abs(Vehicles.state().v)<.45,null,{timeout:30000});}
+    try{await page.waitForFunction(()=>Math.abs(Vehicles.state().v)<.45);}
     finally{await page.keyboard.up("Space");}
     await page.keyboard.press("e");
     await page.waitForFunction(()=>!Vehicles.driving());
@@ -171,9 +174,9 @@ const {chromium}=require("playwright");
     await page.evaluate(({x,z})=>{const g=__g;g.camYaw=Math.atan2(g.P.x-x,g.P.z-z);},last);
     await page.keyboard.down("w");
     try{
-      await page.waitForFunction(({x,z})=>!QuestNav.waypoints().length||Math.hypot(__g.P.x-x,__g.P.z-z)<1.5,last,{timeout:30000});
+      await page.waitForFunction(({x,z})=>!QuestNav.waypoints().length||Math.hypot(__g.P.x-x,__g.P.z-z)<1.5,last);
     }finally{await page.keyboard.up("w");}
-    await page.waitForFunction(()=>QuestNav.waypoints().length===0,null,{timeout:18000});
+    await page.waitForFunction(()=>QuestNav.waypoints().length===0);
     console.log("Passed the first waypoint, completed the last on foot",destinations.map(w=>[w.x,w.z]));
     assert.deepEqual(errors,[]);
     console.log("Walking destination",foot.endpoint);

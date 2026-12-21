@@ -13,9 +13,25 @@
   for (const id of '43-2 98 104 125-1 152-1 221 302 313 918 933 935 941-1'.split(' ')) previewBase.set(id, .5);
   for (const id of '8 12 14 16 17 20 28 32-1 47 59 80 82 86 97 104-1 127 129 132 137-1 139 141 152 153 200 203 301 310 903 904 931 932 934 940 943 946'.split(' ')) previewBase.set(id, 1);
 
+  // Share the library's two elevation datums with central-library.js, including
+  // on cold loads when the boot loop can run before that script is available.
+  const libraryEnabled = !(window.location?.search && new URLSearchParams(window.location.search).get('clib') === '0');
+  function libraryRoof(dong, polygon, hAt) {
+    const heights = polygon.map(([x,z])=>hAt(x,z)).sort((a,b)=>a-b);
+    const ground = heights[0];
+    if (dong === '62-1') return {ground, top:ground+42.75};
+    const g25 = heights[Math.floor(heights.length/4)];
+    return {ground, g25, top:Math.max(g25+24,heights[heights.length-1]+7)};
+  }
+
   function shellProfile(source, low, high, hAt) {
+    if (source.wingOf || source.layer > 0 || source.shelterType) return null;
+    if (libraryEnabled && (source.d === '62' || source.d === '62-1') && hAt && source.p?.length >= 3) {
+      const {ground, top} = libraryRoof(source.d, source.p, hAt);
+      return {fl:source.d === '62' ? 6 : 8, h:top-ground, H:top-low};
+    }
     const base = previewBase.get(source.d);
-    if (base == null || source.wingOf || source.layer > 0 || source.shelterType) return null;
+    if (base == null) return null;
     const entry = window.CampusRegister?.[source.d];
     if (!(entry?.height > 0 && entry.floors > 0)) return null;
     // The provisional span includes the downhill plinth. h is the registered
@@ -269,5 +285,5 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     material.customProgramCacheKey = () => 'building-fill-light';
     return material;
   }
-  window.BuildingGeometry={shell,shellProfile,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  window.BuildingGeometry={shell,shellProfile,libraryRoof,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();

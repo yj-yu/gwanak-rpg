@@ -457,10 +457,10 @@ function run(G){
   const V0=vMax-30,V1=vMax;// 폭 30m(본관 쪽으로)
   const U1=bl,U0=U1-165; // 포스코 건물 개요에 나온 165m 장변
   const PU0=tuC-13,PU1=tuC+11;// 포털(터널 계단이 지나는 곳): 사진 lib-ref3 비율로 넓힌 12m 계단이 다 들어가게
-  const gMinStrip=Math.min(...pS.map(q=>hAt(q[0],q[1])));
+  const {ground:gMinStrip,top:yT}=BuildingGeometry.libraryRoof("62-1",pS,hAt);
   // 유태용, 관정관 건축이야기(2016) 2쪽은 최고 높이 42.75m, 13쪽은 1층부터 지붕까지 37.5m다.
   // 여기서는 기존 띠 최저 지면을 최고 높이의 기준으로 유지한다. 상부 세 층은 112.5m 트러스에 걸친다.
-  const yT=gMinStrip+42.75,yB=yT-16,yR=yT-.9;
+  const yB=yT-16,yR=yT-.9;
   U.uBoxH.value=yT-yB;
   {const A=Acc(),edges=[],distant=Acc();const g=(x,z)=>foundation(x,z)-0.8;
     const box=[PU(U0,V0),PU(U1,V0),PU(U1,V1),PU(U0,V1)];const s=Math.sign(area(box))||1;
@@ -531,10 +531,9 @@ function run(G){
     API.core=coreR;API.base=baseR;}
 
   /* ── 본관 ── */
-  {const p=clean(B62.p);const s=Math.sign(area(p))||1;const gs=p.map(q=>hAt(q[0],q[1])).sort((a,b)=>a-b);
+  {const p=clean(B62.p);const s=Math.sign(area(p))||1;const {ground,g25,top:T0}=BuildingGeometry.libraryRoof("62",p,hAt);
     // 패독 단면도(1972)의 상부 층 간격 4.5m를 기준으로 근사한다. 지붕 기준고는 기존 캠퍼스와 같다.
-    const FLR=4.5,g25=gs[Math.floor(gs.length*0.25)];
-    const T0=Math.max(g25+24,gs[gs.length-1]+7),wallTop=T0-1.1,yRf=T0-1.0;
+    const FLR=4.5,wallTop=T0-1.1,yRf=T0-1.0;
     U.uTop.value=wallTop;U.uFloor.value=FLR;
     const A=Acc(),edges=[],distant=Acc(),g=(x,z)=>foundation(x,z)-.8;
     const nOf=(a,c)=>{const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);return [s*dz/L,-s*dx/L];};
@@ -670,7 +669,7 @@ function run(G){
       API.stats.tunnelTreads=nT;API.stats.tunnelLen=+(sB-sA).toFixed(1);API.stats.tunnelRise=+(tops[NS-1]-tops[0]).toFixed(2);}
     installFacade(B62,A,distant,edges,mainLibraryWindows);
     B62.fl=6;B62.floorSource="서울대 62동 공간 도면 · 본관 6층";
-    B62.ground=gs[0];B62.h=B62.H=T0-gs[0];B62.top=T0;if(B62.labelS)B62.labelS.position.y=T0+5;
+    B62.ground=ground;B62.h=B62.H=T0-ground;B62.top=T0;if(B62.labelS)B62.labelS.position.y=T0+5;
     // 출입 디딤 계단: 문(길 노드)에서 가장 가까운 8m 이상 변 앞에 3단
     const dn=B62.door!=null&&G.NODES&&G.NODES[B62.door];if(dn){let best=null;for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<8)continue;const d=segD(dn[0],dn[1],a,c);if(!best||d<best.d)best={d,a,c,L};}
       if(best&&best.d<40){const {a,c,L}=best;const n=nOf(a,c);const dx=c[0]-a[0],dz=c[1]-a[1];const t=clamp(((dn[0]-a[0])*dx+(dn[1]-a[1])*dz)/(L*L),5.5/L,1-5.5/L);

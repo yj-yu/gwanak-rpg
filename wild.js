@@ -1031,9 +1031,12 @@ const STEP=55,PROB=[0,.12,.23,.42],COOL=[1e9,78,40,18];// 2026-12-01 자연 출�
 let walk=0,lx=null,lz=null,cd=performance.now()+12000,forceRoll=false,searchCd=0;
 const busy=()=>{const P=G.P;try{if(!window.__rpg.started)return true;}catch(e){return true;}return !!(offFoot()||(window.QuestNav&&QuestNav.auto));};
 const vis=el=>el.getClientRects().length>0&&getComputedStyle(el).visibility!=="hidden";
-function uiWhy(){const c=$("card");if(c&&!c.hidden)return "card";if(window.GameMenu&&GameMenu.isOpen)return "menu";try{if(window.Custom&&(typeof Custom.isOpen==="function"?Custom.isOpen():Custom.isOpen))return "custom";}catch(e){}
+function uiWhy(){if(window.CampusAvatar?.isOpen)return "custom";const c=$("card");if(c&&!c.hidden)return "card";if(window.GameMenu&&GameMenu.isOpen)return "menu";try{if(window.Custom&&(typeof Custom.isOpen==="function"?Custom.isOpen():Custom.isOpen))return "custom";}catch(e){}
   if(document.body.classList.contains("ui-map")||document.querySelector("#ui-map:not([hidden])"))return "map";if(dexOpen())return "dex";try{if(X._.W.inFight)return "fight";}catch(e){}return "";}
-let uiT=0,uiV=false;const uiOpen=()=>{const t=now();if(t-uiT>200){uiT=t;uiV=!!uiWhy();}return uiV;};
+let uiT=0,uiV=false;const uiOpen=()=>{
+  // V can open the wardrobe between two cached menu checks. Keep this guard live.
+  if(window.CampusAvatar?.isOpen)return true;
+  const t=now();if(t-uiT>200){uiT=t;uiV=!!uiWhy();}return uiV;};
 function calm(){if(busy()||uiOpen()||G.speed<=0)return false;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;return true;}
 function roll(){const p=PROB[S.freq]??PROB[1];if(rr()>=p)return false;const w=pickWild();cd=now()+(COOL[S.freq]??COOL[2])*1000;const m=spawn(w);if(!m)return false;
   if(w.tier===1&&!w.peace&&!w.fairy&&rr()<(S.freq>=2?.25:.15)){const w2=pickWild();if(w2&&w2.tier===1&&!w2.peace&&w2.id!==w.id)spawn(w2);}return true;}

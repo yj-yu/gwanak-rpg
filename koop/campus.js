@@ -30,8 +30,7 @@ const WORLD_K = 6, WALK = 1.45, RUN = 3.3;
 
 export async function createCampusAvatars(G, { THREE = window.THREE, low = () => false, preview = false } = {}) {
   const T = THREE;
-  const cfg = await getJson('./data/avatar-ui.json');
-  const tplP = getJson('./data/npc/templates.json');
+  const [cfg, tpl] = await Promise.all([getJson('./data/avatar-ui.json'), getJson('./data/npc/templates.json')]);
   const env = { tod: 'day' };
   const game = globalThis.__game = {
     get renderer() { return G.renderer || null; }, env,
@@ -61,7 +60,7 @@ export async function createCampusAvatars(G, { THREE = window.THREE, low = () =>
   if (!document.getElementById('koop-avatar-css')) {
     const l = document.createElement('link'); l.id = 'koop-avatar-css'; l.rel = 'stylesheet'; l.href = here('./avatar/avatar.css'); document.head.appendChild(l);
   }
-  const AV = await import('./avatar/avatar.js?v=2');
+  const AV = await import('./avatar/avatar.js?v=3');
   await AV.loadAvatarMeta(); AV.setAvatarUi(cfg.avatarUi);
   const P = G.P || { x: 0, z: 0, yaw: 0 };
   const host = new T.Group(); host.name = 'koop-player';
@@ -132,7 +131,7 @@ export async function createCampusAvatars(G, { THREE = window.THREE, low = () =>
   }
 
   /* ---------------- 다른 사람들(NPC, 등산객, 멀티 상대, 기타) ---------------- */
-  const tpl = await tplP; setNpcTemplates(tpl);
+  setNpcTemplates(tpl);
   const agents = new WeakMap();
   function agentFor(key, role, uid) {
     let a = agents.get(key); if (a) return a;

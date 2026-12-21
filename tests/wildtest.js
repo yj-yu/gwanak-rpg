@@ -8,7 +8,7 @@ const results=[];const ok=(n,c,i='')=>{results.push(c);console.log(c?'PASS':'FAI
 const p=await b.newPage({viewport:{width:1100,height:760}});const errs=[];
 p.on('pageerror',e=>errs.push('pageerror: '+e.message));p.on('console',m=>{if(/\[wild\]/.test(m.text()))errs.push('console: '+m.text().slice(0,200));});
 await p.addInitScript(()=>{try{localStorage.removeItem('gwanak-wild-v1');}catch(_){}});
-await p.goto(URL,{waitUntil:'commit'});await p.waitForFunction(()=>window.__g&&window.__wild&&window.__rpg&&__rpg.started,null,{timeout:BOOT});
+p.setDefaultTimeout(120000);await p.goto(URL,{waitUntil:'commit'});await p.waitForFunction(()=>window.__g&&window.__wild&&window.__rpg&&__rpg.started,null,{timeout:BOOT});
 await p.waitForFunction(()=>{const l=document.getElementById('loading');return !l||l.hidden||getComputedStyle(l).display==='none';},null,{timeout:BOOT}).catch(()=>{});await p.waitForTimeout(800);
 const quiet=()=>p.evaluate(()=>{try{window.GameMenu&&GameMenu.hideTitle();}catch(_){}__g.closeCard();if(RPG._.R.queue)RPG._.R.queue.length=0;RPG._.R.nextEvt=1e12;if(__g.P.inside)__g.exitBuilding();if(__g.speed===0)__g.setSpeed(1);});
 await quiet();await p.waitForTimeout(300);
@@ -21,7 +21,11 @@ ok('걷다가 3D 몬스터가 월드에 나타남(시간 안 멈춤)',rl.n>=1&&r
 
 // 턴제(2026-11-30 "포켓몬식 전투를 유지해"): 다가가면 그 자리 3D에서 차례대로 겨룬다
 const fight=await p.evaluate(async()=>{const g=__g,P=g.P,c=g.camera;g.closeCard();if(RPG._.R.queue)RPG._.R.queue.length=0;void __wild.why;let fx=P.x-c.position.x,fz=P.z-c.position.z;const L=Math.hypot(fx,fz)||1;fx/=L;fz/=L;
-  const m=__wild.spawn('kick',{shiny:false,lv:5,at:[P.x+fx*6,P.z+fz*6]});const cx=c.position.x;for(let i=0;i<40&&!__wild.menu.length;i++)await new Promise(r=>setTimeout(r,200));let calls=0;m.g.traverse(o=>{if(o.isMesh||o.isSprite)calls++;});
+  const m=__wild.spawn('kick',{shiny:false,lv:5,at:[P.x+fx*6,P.z+fz*6]});const cx=c.position.x;
+  // 첫 겨루기는 강한 상대 경고와 조작 안내가 끝나야 메뉴가 생긴다.
+  const deadline=performance.now()+60000;
+  while(!__wild.menu.length&&performance.now()<deadline)await new Promise(r=>setTimeout(r,200));
+  let calls=0;m.g.traverse(o=>{if(o.isMesh||o.isSprite)calls++;});
   const el=document.getElementById('wl-turn');const hid=id=>{const e=document.getElementById(id);return !e||getComputedStyle(e).visibility==='hidden'||!e.getClientRects().length;};const clean=['hud','qn-tracker','toasts','hx-bar','hx-now'].every(hid)&&document.body.classList.contains('wl-fight');return {clean,st:m.st,tgt:__wild.target===m,B:!!__wild.B,ui:!!el&&!el.hidden,menu:__wild.menu,calls,camMoved:Math.abs(c.position.x-cx)>0.01,flat:!document.getElementById('wild'),why:__wild.why};});
 ok('다가가면 턴제 겨루기 시작, 3D 무대 위 메뉴(기술, 가방, 📸, 살펴보기, 도망), 다른 패널 숨김, 그리기 호출 적음',fight.clean&&fight.st==='fight'&&fight.tgt&&fight.B&&fight.ui&&fight.menu.length===5&&/기술/.test(fight.menu[0])&&/가방/.test(fight.menu[1])&&/도망/.test(fight.menu[4])&&fight.calls<=16&&fight.flat,fight);
 await p.screenshot({path:OUT+'/wild-fight.png'});

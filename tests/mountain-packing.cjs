@@ -31,8 +31,10 @@ function fingerprint(terrain) {
   const batches=mesh.getObjectsByProperty("name","gwanak-distant-slope-batch");
   assert.equal(fine.length,coarse.length);
   assert.ok(batches.length>0);
+  // The shipped ground is static. Moving it in a test also requires updating its local matrix.
   mesh.position.x=12;
   mesh.rotation.y=.03;
+  mesh.updateMatrix();
   geometryWorld.scene.updateMatrixWorld(true);
   // Changing the parent refreshes every range once. Stationary ground shares those results.
   const tile=fine[0], update=tile.updateMatrixWorld;
@@ -41,10 +43,12 @@ function fingerprint(terrain) {
   geometryWorld.scene.updateMatrixWorld();
   assert.equal(visits,0);
   mesh.position.z+=5;
+  mesh.updateMatrix();
   geometryWorld.scene.updateMatrixWorld();
   assert.equal(visits,1);
   assert.ok(tile.matrixWorld.equals(mesh.matrixWorld));
   mesh.position.z-=5;
+  mesh.updateMatrix();
   geometryWorld.scene.updateMatrixWorld();
   delete tile.updateMatrixWorld;
   const camera=new THREE.PerspectiveCamera(55,1.68,.3,7000);

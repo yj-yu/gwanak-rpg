@@ -43,7 +43,7 @@ window.SNUFacts.put();ok('두 번 넣어도 겹치지 않음',fake.FACTS.length=
 const store={};const noop=()=>{};
 global.window={RPG:{_:{R:{role:'student'},xp:noop,st:noop}}};Object.defineProperty(globalThis,"navigator",{value:{webdriver:true},configurable:true,writable:true});global.location={search:''};
 global.localStorage={getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=v;}};
-global.document={getElementById:()=>null,querySelector:()=>null,createElement:()=>({}),head:{appendChild:noop},body:{appendChild:noop}};
+global.document={addEventListener:noop,getElementById:()=>null,querySelector:()=>null,createElement:()=>({}),head:{appendChild:noop},body:{appendChild:noop}};
 global.addEventListener=noop;global.fetch=async()=>({ok:false});global.performance={now:()=>Date.now()};
 eval(fs.readFileSync(R+'/legends.js','utf8'));const Lg=window.Legends;const badges=[];
 const P={x:0,z:0,quests:[],pay:0,rep:0};let day=3;

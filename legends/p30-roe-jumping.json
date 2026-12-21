@@ -64,6 +64,7 @@
         "sound": "badge"
        },
        "en": {
+        "label": "Kwanak mountain noru jumping",
         "txt": "The interviewer drops his pen. His shoulders shake as he picks it up. In the end you both laugh. \"The deer, the mountain, the jumping, it's all there. The meaning came through perfectly.\" The interviewer swallows a laugh. \"Still, nobody fails over the interview. Nobody did back then either.\"",
         "memo": "Answered the first sentence with 'Kwanak mountain 노루 jumping'."
        },
@@ -238,6 +239,7 @@
         "xp": 20
        },
        "en": {
+        "label": "Kwanak mountain noru jumping,",
         "txt": "The poet slaps their knee. \"Half English, half Korean! I can see the deer jumping between the two languages. That's poetry.\" Then points toward the valley. \"The deer's at that forest edge, they say. Don't run, or the poem runs off.\"",
         "memo": "First line: Kwanak mountain 노루 jumping,"
        }

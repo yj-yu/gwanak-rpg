@@ -1163,6 +1163,15 @@ function setMajor(college){P.major=college;P.tt=freshmanTT(college);P.profOf=new
 function newDayClasses(){if(!COURSES.length||!P.tt){newDayClassesRandom();return;}const w=wday();
   P.classes=P.tt.flatMap(c=>c.slots.filter(x=>x.d===w).map(x=>({h:x.s/60,end:x.e/60,name:c.name,code:c.code,room:roomName(x),b:x.b,st:"todo",prof:P.profOf&&P.profOf.get(c),c}))).sort((a,b)=>a.h-b.h);
   const h=hourOf();for(const c of P.classes)if(dayIdx()===0&&h>c.h+0.5)c.st="skip";}
+// 기숙사 취침이나 이어하기로 자정을 건너뛰어도 새 날짜의 수업과 식사 상태를 쓴다.
+function refreshDayPlan(){
+  for(const n of npcs)if(!n.fixed)n.sched=mkSched(n.arch,n);
+  newDayClasses();P.ateMeal={};sideDirty=true;
+}
+function setCampusTime(value){
+  const prev=dayIdx();tmin=value;lastMin=Math.floor(value);
+  if(dayIdx()!==prev)refreshDayPlan();
+}
 function ttHTML(){if(!P.tt||!P.tt.length)return `<p class="note">강좌 정보를 불러오지 못해 임의 시간표를 씁니다.</p>`;
   if(innerWidth<640){const cr0=P.tt.reduce((a,c)=>a+(c.credit||0),0);let h="";for(let d=0;d<5;d++){const L=P.tt.flatMap(c=>c.slots.filter(x=>x.d===d).map(x=>({c,x}))).sort((a,b)=>a.x.s-b.x.s);
       h+=`<div class="lect${d===wday()?" now":""}"><b>${DAYN[d]}요일</b>${L.length?L.map(o=>`<div>${fmt(o.x.s)}~${fmt(o.x.e)} ${esc(o.c.name)}, ${esc(roomName(o.x))}</div>`).join(""):`<div class="note">수업 없음</div>`}</div>`;}
@@ -1462,7 +1471,7 @@ function sleep(wake,msg){const staminaBeforeSleep=P.st,h=hourOf();const W=(typeo
     if(was===night){P.st=Math.min(STMAX(),staminaBeforeSleep+15);toast("오늘 밤은 이미 한 번 잤다. 잠깐 눈만 붙였다");out();return;}
     try{localStorage.setItem("gwanak.net.slept",night);}catch(_){}toast("푹 잤다. 체력이 가득 찼어요 (함께하기에서는 시간이 건너뛰지 않아요)");out();return;}
   for(const n of npcs){if(n.loc&&!n.loc.hidden)n.loc.occ=Math.max(0,n.loc.occ-1);n.loc=null;n.path=[];n.dest=null;}
-  tmin=next-1;lastMin=Math.floor(tmin);simStep(1.01,true);
+  setCampusTime(next-1);simStep(1.01,true);
   for(const n of npcs){const t=slotTarget(n);if(t!=="WANDER"){n.loc=t;t.occ++;n.vis=false;n.obj.visible=false;n.path=[];n.dest=null;}}
   prepareOccupiedOrigins();
   toast(msg||"푹 잤다. 다음 날 08:00");out();}
@@ -1543,9 +1552,10 @@ function attendCheck(){const h=hourOf();for(const c of P.classes){if(c.st!=="tod
   if(P.inside===c.b&&h>=c.h-0.25&&h<c.h+0.5){const late=h>c.h+0.1;c.st=late?"late":"done";P.gpa=Math.min(4.3,P.gpa+(late?0.01:0.03));toast(`${c.name} ${late?"지각":"출석"}${c.room?", "+c.room:""}`);if(c.prof)c.prof.rel++;sideDirty=true;}
   else if(h>=c.h+0.5){c.st="miss";P.gpa=Math.max(0,P.gpa-0.02);toast(c.name+" 결석. 교수님이 기억합니다");sideDirty=true;}}}
 function onMinute(m){const h=(m%1440)/60;
+  if(m%1440===0)refreshDayPlan();
   for(const n of npcs)npcMinute(n);
   if(m%1440===8*60)seedRumor();
-  if(m%1440===0){for(const n of npcs)n.sched=mkSched(n.arch,n);newDayClasses();P.ateMeal={};post("관악당봇",`${dateOf(dayIdx())}. ${P.classes.length?"오늘 수업: "+P.classes.map(c=>c.name+"("+(c.room||c.b.label)+")").join(", "):"오늘은 수업 없는 날"}`);}
+  if(m%1440===0){post("관악당봇",`${dateOf(dayIdx())}. ${P.classes.length?"오늘 수업: "+P.classes.map(c=>c.name+"("+(c.room||c.b.label)+")").join(", "):"오늘은 수업 없는 날"}`);}
   attendCheck();HK("minute",m);if(m%120===0)autoPost(h);if(m%10===0)sideDirty=true;}
 function autoPost(h){const opts=[];const lib=LIB?LIB.occ:0,r=activeRumor();
   if(lib>=6)opts.push(`중도 지금 ${lib}명... 자리 없음`);
@@ -1966,7 +1976,7 @@ function welcome(){const g=PHOTOS.find(p=>p.match==="__GATE__");
   `<p>OpenStreetMap의 실제 건물 ${B.length}동과 길, 실제 고도로 만든 관악캠퍼스예요. ${COURSES.length?`서울대 캠퍼스맵의 동 번호와 층 정보, ${esc(CRS.sem)} 실제 강좌 ${COURSES.length.toLocaleString()}개가 들어 있어요. 학생들은 각자 실제 시간표대로 강의실을 오갑니다. `:""}${P.classes[0]?`첫 수업은 ${fmt(P.classes[0].h*60)} <b>${esc(P.classes[0].name)}</b>, ${esc(P.classes[0].room||P.classes[0].b.label)}입니다.`:""} 노란 화살표를 따라가거나, 정문 정류장에서 셔틀을 타 보세요.</p><p class="note">이동 WASD(달리기 Shift), 말 걸기, 입장, 셔틀 E, 드래그로 시점 회전. 휴대폰은 화면을 눌러 이동.</p>`);
  act("출발하기",()=>{$("card").hidden=true;},true);if(COURSES.length){act("단과대 고르고 시간표 짜기",()=>pickMajor(true));act("내 시간표 보기",showTT);}}
 requestAnimationFrame(frame);
-window.__g={clearWalkKeys,campusTrees:TREES,ADJ,astar,resetNpcRouting,renderer,skyDome,RAIN,MATS,HK,say,nearestNode,makeQuest,OUT_GATE,OUT_E,npcLeave,welcome,cardOpen,act,toast,post,badge,renderBuildingCard,skipMinutes,closeCard,newDayClasses,mkSched,sleep,walkTo,makeLabel,updatePhotoLabel,person,scene,D,BASE,LECTS,LABS,LIBS,DORMS,CLUBS,LIB,SU,ADMIN,ARCH,LINES,buildTT,isUG,isGrad,roomName,dateOf,hourOf,dayIdx,poiBy,GATE,BUDLE,JAHA,checkQuests,attendCheck,get speed(){return speed},get clockRate(){return travelClockRate()},markSide:()=>{sideDirty=true},COURSES,LECT_AT,BYDONG,setMajor,showTT,pickMajor,nowLectures,wday,pick:(x,y)=>{mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(mv,camera);const objs=[ground];for(const b of B)if(!b.collapsed)objs.push(b.ch?b.ch.im:b.mesh);const h=ray.intersectObjects(objs,false)[0];if(!h||h.object===ground)return null;return B.find(b=>b.mesh===h.object||(b.ch&&b.ch.im===h.object))||null;},joy,enableTouch,get camDist(){return camDist},set camDist(v){if(+v<=0)setFpv(true);else{if(fpv)setFpv(false);camDist=clamp(+v||65,8,220);}},get camYaw(){return camYaw},set camYaw(v){if(isFinite(v))camYaw=+v;},get camPitch(){return camPitch},set camPitch(v){if(isFinite(v))camPitch=clamp(+v,fpv?-1.15:0.15,fpv?1.15:1.35);},get fpv(){return fpv},set fpv(v){setFpv(!!v);},setFpv,camera,freeSpot,buildingAt,P,npcs,B,NAMED,STOPS,buses,get t(){return tmin},set t(v){tmin=v;lastMin=Math.floor(v);},simStep,enterBuilding,exitBuilding,openTalk,busPts,NODES,interact,nearStop,boardableBus,busEta,SH,nearbyBuilding,SM,setSmash,hitAt,smashRay,restoreAll,smashResult,selectWeapon,FOODS,activeRumor,CATS,setSpeed,get facing(){return facing},hAt,campusHeight,standingHeight,walkable,faceTrail(dx,dz,distance=19){
+window.__g={clearWalkKeys,campusTrees:TREES,ADJ,astar,resetNpcRouting,renderer,skyDome,RAIN,MATS,HK,say,nearestNode,makeQuest,OUT_GATE,OUT_E,npcLeave,welcome,cardOpen,act,toast,post,badge,renderBuildingCard,skipMinutes,closeCard,newDayClasses,mkSched,sleep,walkTo,makeLabel,updatePhotoLabel,person,scene,D,BASE,LECTS,LABS,LIBS,DORMS,CLUBS,LIB,SU,ADMIN,ARCH,LINES,buildTT,isUG,isGrad,roomName,dateOf,hourOf,dayIdx,poiBy,GATE,BUDLE,JAHA,checkQuests,attendCheck,get speed(){return speed},get clockRate(){return travelClockRate()},markSide:()=>{sideDirty=true},COURSES,LECT_AT,BYDONG,setMajor,showTT,pickMajor,nowLectures,wday,pick:(x,y)=>{mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(mv,camera);const objs=[ground];for(const b of B)if(!b.collapsed)objs.push(b.ch?b.ch.im:b.mesh);const h=ray.intersectObjects(objs,false)[0];if(!h||h.object===ground)return null;return B.find(b=>b.mesh===h.object||(b.ch&&b.ch.im===h.object))||null;},joy,enableTouch,get camDist(){return camDist},set camDist(v){if(+v<=0)setFpv(true);else{if(fpv)setFpv(false);camDist=clamp(+v||65,8,220);}},get camYaw(){return camYaw},set camYaw(v){if(isFinite(v))camYaw=+v;},get camPitch(){return camPitch},set camPitch(v){if(isFinite(v))camPitch=clamp(+v,fpv?-1.15:0.15,fpv?1.15:1.35);},get fpv(){return fpv},set fpv(v){setFpv(!!v);},setFpv,camera,freeSpot,buildingAt,P,npcs,B,NAMED,STOPS,buses,get t(){return tmin},set t(v){setCampusTime(v);},simStep,enterBuilding,exitBuilding,openTalk,busPts,NODES,interact,nearStop,boardableBus,busEta,SH,nearbyBuilding,SM,setSmash,hitAt,smashRay,restoreAll,smashResult,selectWeapon,FOODS,activeRumor,CATS,setSpeed,get facing(){return facing},hAt,campusHeight,standingHeight,walkable,faceTrail(dx,dz,distance=19){
   camYaw=Math.atan2(-dx,-dz);camPitch=fpv?0.05:.43;if(!fpv)camDist=distance;P.yaw=Math.atan2(dx,dz);
 },keys};
 if(D.hiking&&mountainGround){

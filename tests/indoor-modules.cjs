@@ -1,0 +1,46 @@
+// Resolve the same door and lift destinations as indoor-access.js, without WebGL or network.
+"use strict";
+const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),assert=require("node:assert/strict");
+const root=path.resolve(__dirname,"..");
+async function indoorScripts(){
+  const read=f=>fs.readFileSync(path.join(root,f),"utf8");
+  const requested=new Set(),Rooms={defs:{},register(id,d){this.defs[id]=d;}};
+  const ctx=vm.createContext({
+    location:{search:""},innerWidth:1100,innerHeight:700,URLSearchParams,Rooms,addEventListener(){},
+    PlayKit:{L:(ko,en,...args)=>en.replace(/\{[s#]\}/g,()=>args.shift()),hour:()=>12,rain:()=>false},
+    document:{createElement(){return {};},head:{appendChild(s){
+      const file=s.src;
+      assert.match(file,/^[a-z0-9-]+\.js$/);
+      requested.add(file);
+      vm.runInContext(read(file),ctx,{filename:file});
+      s.onload();
+    }}}
+  });
+  ctx.window=ctx;
+  vm.runInContext(read("indoor-access.js"),ctx,{filename:"indoor-access.js"});
+  const api=ctx.IndoorAccess;
+  assert.equal(requested.size,0,"no room built on initial entry");
+  let doors=0,otherFloors=0;
+  for(const [i,raw] of JSON.parse(read("campus.json")).b.entries()){
+    if(raw.p.length<3)continue;
+    const b={i,dong:raw.d,k:/학생회관/.test(raw.n)?"food":raw.k,name:raw.n,en:raw.en,
+      inCampus:raw.in,wingOf:raw.wingOf,shelterType:raw.shelterType};
+    if(!api.route(b))continue;
+    const floors=[];let offered=false;
+    api.offer(b,(text,click,main,id)=>{
+      assert(text&&!text.includes("undefined"),"room label "+id);
+      if(main)offered=true;
+      else floors.push(id.match(/^indoor-(-?\d+)f$/)[1]);
+    });
+    assert(offered,"no door for "+b.dong);
+    for(const f of [undefined,...floors]){
+      const room=await api.prepare(b,f);
+      assert.equal(typeof room.build,"function","missing builder for "+b.dong+" at "+f);
+      if(f==null)doors++;else otherFloors++;
+    }
+  }
+  assert(doors&&otherFloors);
+  return {requested,doors,otherFloors};
+}
+module.exports=indoorScripts;
+if(require.main===module)indoorScripts().then(({requested,doors,otherFloors})=>console.log("Indoor routes",doors,otherFloors,requested.size)).catch(e=>{console.error(e);process.exitCode=1;});

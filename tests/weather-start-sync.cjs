@@ -1,4 +1,5 @@
-// Replay both production scripts with an isolated clock and no WebGL or saved game.
+// Replay the forecast and the current landmark weather hook without a GPU or a save.
+// LensDrops was removed. The Engineering Falls spray still depends on late startup sync.
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -45,41 +46,49 @@ function replay(hour, season="spring") {
     }
     now = until;
   }
-  return {ctx,body,weather,advance,loadLens:()=>load("lens-drops.js"),
-    init:()=>ctx.RPG.init(game),
+  // Reuse the shipped initialization, event listener and spray decision. The
+  // small stand-in stream records visibility without constructing the campus.
+  function loadFalls(){
+    const src=fs.readFileSync(path.join(__dirname,"..","landmarks.js"),"utf8");
+    const hook=src.slice(src.indexOf("let SEA=null,WXk="),src.indexOf("const monthSeason="));
+    const from=src.indexOf("const raining=WXrain||");
+    const logic=src.slice(from,src.indexOf("const ok=!raining",from));
+    assert(hook.includes("gwanak:weather")&&logic.includes("FALL_ST.fallSpray.visible"));
+    return vm.runInContext("(()=>{"+hook+
+      "const FALL_ST={stream:{scale:{}},fallSpray:{},impact:{}};return ()=>{SEA=document.body.dataset.season;"+
+      logic+"return [WXrain,FALL_ST.fallSpray.visible,FALL_ST.stream.scale.z];};})()",ctx);
+  }
+  return {ctx,body,weather,advance,loadFalls,init:()=>ctx.RPG.init(game),
     minute(at){hour=at;ctx.RPG.minute(Math.floor(game.t));}};
 }
 
-test("starting during scheduled rain notifies an already loaded lens once",()=>{
-  const r=replay(14);
-  r.loadLens();r.init();
+test("starting during scheduled rain notifies an already loaded landmark once",()=>{
+  const r=replay(14), read=r.loadFalls();
+  r.init();
   assert.deepEqual([r.ctx.Mind.W.rain.h0,r.ctx.Mind.W.rain.h1],[13,16]);
   r.minute(14.1);r.advance(2000);
   assert.deepEqual(r.weather.map(e=>e.rain),[true]);
   assert(r.body.classList.contains("mind-rain"));
-  assert(r.ctx.LensDrops.made>0);
+  assert.deepEqual([...read()],[true,true,1]);
 });
 
-test("a lens loaded after rain starts catches up, then dries at the scheduled end",()=>{
+test("a landmark loaded after the weather event catches up and dries at the end",()=>{
   const r=replay(11);
   r.init();r.ctx.Mind.trigger("rain");r.minute(11.1);
   assert.equal(r.weather.at(-1).rain,true);
-  r.loadLens();r.advance(2000);
-  const made=r.ctx.LensDrops.made;
-  assert(made>0);
-  assert.match(r.body.children[0].style.cssText,/pointer-events:none/);
+  const read=r.loadFalls();r.advance(2000);
+  assert.deepEqual([...read()],[true,true,1]);
   r.minute(13);r.advance(6000);
   assert.equal(r.weather.at(-1).rain,false);
-  assert.equal(r.ctx.LensDrops.made,made);
-  assert.equal(r.ctx.LensDrops.n,0);
+  assert(!r.body.classList.contains("mind-rain"));
+  assert.deepEqual([...read()],[false,false,.31]);
 });
 
-test("a future forecast and winter precipitation do not create lens drops",()=>{
-  const r=replay(11);
-  r.init();r.loadLens();r.advance(2000);
-  assert.equal(r.ctx.LensDrops.made,0);
+test("future rain and winter precipitation do not trigger spray",()=>{
+  const r=replay(11);r.init();const read=r.loadFalls();r.advance(2000);
+  assert.deepEqual([...read()],[false,false,.31]);
   r.body.dataset.season="winter";
   r.minute(14);r.advance(2000);
   assert.equal(r.weather.at(-1).rain,true);
-  assert.equal(r.ctx.LensDrops.made,0);
+  assert.deepEqual([...read()],[true,false,.21]);
 });
