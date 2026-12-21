@@ -1,6 +1,6 @@
-/* Kwanjeong, upper windows facing Gwanaksan. Compressed scenic geometry,
-   not a map. Four opaque draws share one small noise tile. The room owns
-   all resources. Keep the sky at far depth so walls reject its fragments. */
+/* Kwanjeong 8A. On campus, read the existing terrain, buildings, roads and trees
+   once on entry. The standalone preview has a separate simplified horizon.
+   Four draws share one small noise tile. All resources belong to this visit. */
 (function(){
 "use strict";
 window.KwanjeongVista=function(c,light){
@@ -86,26 +86,42 @@ window.KwanjeongVista=function(c,light){
       gl_FragColor=vec4(sky,1.);
     }`,990);
   sky.frustumCulled=false;
-  // Four interlocking spurs with granite crests, forest folds and a sunlit saddle.
-  // Concentrate vertices near the centre and leave peripheral ridges in mist.
-  const nx=low?146:232,nz=low?68:108;
-  const hill=new T.PlaneGeometry(1,1,nx,nz),pos=hill.attributes.position;
-  const {sin,cos,exp,abs}=Math;
-  const bell=u=>exp(-u*u);
-  function altitude(x,z){
-    const s=-z;
-    const far=3.96+.54*sin(x*.51)+.29*cos(x*1.47)+.2*sin(x*3.24);
-    const peak=3.9+2.15*bell((x+5.9)/3.2)+.45*sin(1.22*x)+.16*sin(x*4.5)-1.52*bell((x-7)/4);
-    const side=2.1+.8*sin(.4*x)+.34*sin(1.9*x)+1.58*bell((x-12)/5.5);
-    const apron=.53+.59*sin(x*.66)+.64*sin(.29*x)+1.26*bell((x+13)/7);
-    const h=Math.max(-4.38+3.7*bell((abs(x)-37)/9), far-.28*(s-39+sin(x*.36))**2,peak-.178*(s-32+.9*sin(x*.6))**2,
-       side-.243*(s-26-1.16*cos(x*.43))**2,apron-.35*(s-20+.46*sin(x*.9))**2);
-    return h+.12*sin(7*x+s)*cos(4.1*s)+.08*sin(x*11+5.8*s);
+  // These axes are the same as in central-library.js. +X is the long edge
+  // towards the southwest. +Z looks across the old library. Use the campus
+  // already in memory, never start a second map download for an interior.
+  const g=window.__g,D=g?.D,hm=D?.hm;
+  const site=hm&&D.bounds&&Array.isArray(g.B)&&g.B.find(b=>b.dong==="62-1");
+  const {sin,cos,abs,hypot}=Math;
+  const axisX=.728753064,axisZ=.684776586,ox=131.879276,oz=321.363956;
+  const local=(x,z)=>[-(x-ox)*axisX+(z-oz)*axisZ,-(x-ox)*axisZ-(z-oz)*axisX];
+  // Gate 5 is level 100.50 in the section, 8A is 135.75. When a player
+  // jumps directly to the room before the exterior finishes, use the
+  // same uphill jamb for the entrance grade.
+  const grade=window.Roads?.groundHeight||g?.hAt;
+  const jamb=[50.317987,381.948622];
+  const landing=site?(window.CentralLib?.gate5?.threshold??
+    Math.max(grade(...jamb),g.hAt(...jamb))+.06):0;
+  const floor=landing+35.25;
+  // Standalone room previews do not load geography. Preserve the broad
+  // direction of the ridge and the footprint of the opposite library wing.
+  function previewHeight(x,z){
+    const k=Math.max(0,-z);
+    const ridge=Math.min(1,k/220);
+    return -34-Math.min(15,z*.119)+ridge*(21+.016*k+13*sin(x*.015)+10*cos(z*.036))+3*sin(x*.017);
   }
+  const original=site?hm.n-1:96,n=low?original/2:original;
+  const hill=new T.PlaneGeometry(1,1,n,n),pos=hill.attributes.position;
   for(let i=0;i<pos.count;i++){
-    const u=2*(i%(nx+1))/nx-1;
-    const x=53*u*(.381+.619*u*u),z=-7.405-Math.floor(i/(nx+1))/nz*35;
-    pos.setXYZ(i,x,altitude(x,z)+.16*(random()-.5),z);
+    const u=(i%(n+1))/n,v=Math.floor(i/(n+1))/n;
+    if(site){
+      const x=D.bounds[0]+u*(D.bounds[2]-D.bounds[0]),z=D.bounds[1]+v*(D.bounds[3]-D.bounds[1]);
+      const p=local(x,z);
+      const y=abs(p[0])<260&&abs(p[1])<260?grade(x,z):hm.v[Math.round(v*original)*hm.n+Math.round(u*original)]-40;
+      pos.setXYZ(i,p[0],y-floor,p[1]);
+    }else{
+      const x=(u-.5)*2150,z=(.5-v)*2150;
+      pos.setXYZ(i,x,previewHeight(x,z),z);
+    }
   }
   hill.computeVertexNormals();
   add(hill,`
@@ -114,73 +130,138 @@ window.KwanjeongVista=function(c,light){
   `,`
     varying vec3 n;
     void main(){
-      vec3 norm=normalize(n);
-      vec2 q=p.xy+vec2(.19,.38)*p.z;
+      vec3 norm=normalize(n);if(norm.y<0.)norm=-norm;
+      vec2 q=(p.xy+vec2(.19,.38)*p.z)*.064;
       float foliage=grain(q*8.)*.54+grain(q*22.)*.46;
-      float rock=smoothstep(3.24,5.82,p.y+foliage*.8)*smoothstep(.38,.92,1.-abs(norm.y));
+      float rock=smoothstep(75.,230.,p.y+foliage*61.)*smoothstep(.38,.92,1.-abs(norm.y));
       float diffuse=clamp(dot(norm,vec3(.79,.41,.37)),0.,1.);
       vec3 green=mix(vec3(.056,.167,.13),vec3(.304,.424,.175),foliage);
       vec3 land=mix(green,vec3(.61,.554,.484),rock);
       land*=.6+diffuse*.64+foliage*.31;
       land*=mix(vec3(.164,.232,.383),vec3(1.),day);
       land=mix(land,vec3(.164,.106,.155)+vec3(.44,.203,.098)*diffuse*.53,dusk*.8);
-      float distanceHaze=smoothstep(14.,44.,-p.z+abs(p.x)*.19);
+      float distanceHaze=smoothstep(110.,1880.,length(p.xz));
       float fog=.08+.65*distanceHaze;
-      fog+=.16*max(0.,1.-smoothstep(.5,4.,p.y))*distanceHaze;
+      fog+=.16*max(0.,1.-smoothstep(1.,105.,p.y))*distanceHaze;
       fog=mix(fog,.82+.16*distanceHaze,rain*.81);
       land=mix(land,haze(),fog);
       land+=vec3(.23,.105,.044)*exp(-length(normalize(p-cameraPosition)-sun)*5.)*dusk*(1.-rain);
       gl_FragColor=vec4(land,1.);
     }
   `,50);
-  // Hand-scaled campus district. Coordinates are compressed more toward
-  // the back. Parapets, penthouses and trees retain their own silhouettes.
-  const verts=[],indices=[],details=[],districtBounds=[];
+  // Place surrounding roofs in metres on their game footprints. One draw
+  // groups walls, parapets, roof planes, the approach roads and parking bays.
+  const verts=[],indices=[],details=[];
   function quad(a,b,d,e,type,factor,u,v){
     const k=verts.length/3;
     verts.push(...a,...b,...d,...e);
     details.push(0,0,type,factor,u,0,type,factor,u,v,type,factor,0,v,type,factor);
     indices.push(k,k+1,k+2,k,k+2,k+3);
   }
-  function wing(x,z,angle,width,depth,height,style){
-    districtBounds.push([x,z,width*.5,depth*.5]);
-    const dx=cos(angle),dz=sin(angle);
-    const P=(a,b,h)=>[x+a*dx-b*dz,h,z+a*dz+b*dx];
-    function block(a,b,y,w,d,h,type){
-      const corners=[[-1,-1],[1,-1],[1,1],[-1,1]];
-      const points=t=>corners.map(([i,j])=>P(a+i*w*.5,b+j*d*.5,t));
-      const base=points(y),top=points(y+h);
-      quad(top[0],top[1],top[2],top[3],3,.84,w,d);
-      for(let i=0;i<4;i++){
-        const j=(i+1)%4;
-        quad(base[i],base[j],top[j],top[i],type,[.56,.93,.77,.52][i],i%2?d:w,h);
+  function building(points,top,floors,type){
+    // The elevation immediately opposite 8A belongs to Pharmacy 3 (20).
+    // Follow zone-natsci.js's five floors above the exposed base, dark
+    // glazing and 1.55 m fins. Share the surrounding district's draw.
+    const pharmacy=type===6;
+    if(pharmacy){
+      top-=.86;floors=5;
+    }
+    const contour=points.map(([x,z])=>new T.Vector2(x,z));
+    const tris=T.ShapeUtils.triangulateShape(contour,[]);
+    const base=verts.length/3;
+    for(const p of contour){
+      verts.push(p.x,top,p.y);details.push(p.x,p.y,3,.82);
+    }
+    for(const tri of tris)for(const j of tri)indices.push(base+j);
+    const bottom=top-(pharmacy?4.1:3.78)*floors;
+    for(let j=0;j<points.length;j++){
+      const [x,z]=points[j],[a,b]=points[(j+1)%points.length];
+      const w=hypot(x-a,z-b);
+      if(w<.01)continue;
+      const bright=.69+.18*(z-b)/w+.08*(x-a)/w;
+      const edge=y=>[[x,y,z],[a,y,b]];
+      const band=(y0,y1,style,bias,n,bays=Math.max(1,Math.round(w/2.24)))=>{
+        const [p,q]=edge(y0),[t,r]=edge(y1);
+        quad(p,q,r,t,style,bias,bays,n);
+      };
+      band(bottom-17,bottom,3,.52,1);
+      if(pharmacy){
+        const bays=Math.max(1,Math.round(w/1.55));
+        band(bottom,bottom+4.1,7,.81,1,bays);
+        band(bottom+4.1,top,6,.93,4,bays);
+        if(x<a&&abs(z-b)<1&&w>12){
+          // Extruded edges reflect the light even on an oblique approach.
+          for(let k=0;k<=bays;k++){
+            if(w>60&&k/bays>.53&&k/bays<.61)continue;
+            const u=x+(a-x)*k/bays,v=z+(b-z)*k/bays;
+            const wide=k%5===0,half=wide?.32:.135,d=wide?.67:.51;
+            const Y=bottom+4.1;
+            quad([u-half,Y,v+d],[u+half,Y,v+d],[u+half,top,v+d],[u-half,top,v+d],8,.94,1,1);
+            for(const s of [-half,half])quad([u+s,Y,v],[u+s,Y,v+d],[u+s,top,v+d],[u+s,top,v],8,s<0?.65:.74,1,1);
+          }
+        }
+      }else band(bottom,top,type,bright,floors);
+      band(top,top+(pharmacy?.45:.51),3,bright+.19,1);
+    }
+    if(pharmacy){
+      const xs=points.map(p=>p[0]),mid=(Math.min(...xs)+Math.max(...xs))*.5,len=Math.max(...xs)-Math.min(...xs);
+      for(const t of [-.25,.2]){
+        const x=mid+t*len,w=.1*len,y=top+.73;
+        quad([x-w,top,-52.7],[x+w,top,-52.7],[x+w,y,-52.7],[x-w,y,-52.7],7,.73,10,1);
+        quad([x-w,y,-52.7],[x+w,y,-52.7],[x+w,y,-63.4],[x-w,y,-63.4],7,.84,10,1);
+        for(const a of [x-w,x+w])quad([a,top,-52.7],[a,top,-63.4],[a,y,-63.4],[a,y,-52.7],8,.52,1,1);
       }
     }
-    block(0,0,-4.8,width,depth,height+4.8,style);
-    for(const s of [-1,1]){
-      block(0,s*(depth-.042)/2,height,width,.042,.091,3);
-      block(s*(width-.042)/2,0,height,.042,depth,.091,3);
+  }
+  if(site){
+    for(const b of g.B){
+      if(b===site||b.collapsed||!Number.isFinite(b.top)||b.p.length<3)continue;
+      const [x,z]=local(...b.c);
+      if(hypot(x,z)>(low?310:435))continue;
+      const p=b._clibP||b.p,kind=b.dong==="20"?6:b.dong==="62"?1:2;
+      const top=kind===6?Math.min(...p.map(q=>grade(...q)))+6*4.10+.86:b.top;
+      building(p.map(q=>local(...q)),top-floor,Math.max(1,b.fl||1),kind);
     }
-    block(-width*.29,.025,height,width*.196,depth*.51,.293,3);
-    for(let i=-1;i<2;i++)block(width*.203+.235*i,0,height,.18,.26,.107,3);
+    // Narrow pedestrian paths and the wider service roads share their
+    // centre curves with the outdoor map. This distant view is visual only.
+    const widths={living_street:5,service:4.4,residential:7.4,tertiary:7.4,unclassified:6,pedestrian:4,footway:2.1,steps:2.6};
+    for(const r of D.r){
+      const w=widths[r.t];
+      if(!w||r.tu)continue;
+      for(let i=1;i<r.p.length;i++){
+        const [x,z]=r.p[i-1],[a,b]=r.p[i],dx=a-x,dz=b-z,len=hypot(dx,dz);
+        if(len<.1||hypot(x-ox,z-oz)>275)continue;
+        const count=Math.ceil(len/9),left=-dz/len*w/2,right=dx/len*w/2;
+        const edge=(j,s)=>{
+          const e=x+dx*j/count+left*s,f=z+dz*j/count+right*s;
+          const [u,v]=local(e,f);
+          return [u,grade(e,f)-floor+.32,v];
+        };
+        for(let j=0;j<count;j++)quad(edge(j,-1),edge(j+1,-1),edge(j+1,1),edge(j,1),4,w>=4.4?.51:.89,len/count,w);
+      }
+    }
+  }else{
+    building([[-37,52],[-37,27],[-27,27],[-27,2],[61,2],[61,52]],-16.5,6,1);
+    // Simplified OSM outlines and grades for the map-free room preview.
+    building([[58.4,-47.3],[58.5,-67.9],[-36.4,-68.7],[-36.4,-48],[32.1,-47.4]],1.45,5,6);
+    building([[160,-96],[151,-115],[68,-77],[77,-58]],-6.8,4,2);
+    building([[-9,-88],[37,-87],[69,-98],[65,-111],[43,-99],[-7,-100]],5.2,6,2);
+    building([[-144,-82],[-49,-68],[-56,-49],[-114,-70]],-10.5,4,1);
   }
-  wing(-6.65,-17.7,.14,5.2,1.92,1.18,1);
-  wing(-11.74,-13.7,-.35,4.8,1.68,-.09,2);
-  wing(-2.57,-15.38,-.19,3.91,1.2,.14,2);
-  wing(4.32,-17.69,-.16,4.82,1.27,.8,1);
-  wing(7.73,-14.3,.28,3.92,1.67,.24,2);
-  wing(.55,-11.51,.08,4.1,1.28,-1.31,1);
-  for(const side of [-1,1])for(let j=0;j<5;j++)
-    wing(side*(14.1+5.4*j),-16,.44*side,4.25,1.41,.26+random(),j%2+1);
-  // Flashing and opaque returns on the outside of the window. They cover
-  // the compressed district at the very bottom and grazing lateral angles.
-  quad([-12,-.79,-7.40],[12,-.79,-7.40],[12,-.79,-8.82],[-12,-.79,-8.82],3,.68,23,1.42);
-  quad([-12,-.79,-8.82],[12,-.79,-8.82],[12,-.68,-8.82],[-12,-.68,-8.82],3,.52,23,.11);
-  for(const sx of [-1,1]){
-    const x=11.7*sx;
-    quad([x,-.79,-7.4],[x,4.77,-7.4],[x,4.77,-8.9],[x,-.79,-8.9],3,.81,5,1.5);
+  // The terrace in roads.js sits behind the pedestrian approach.
+  const parking=[[101.1,382.8],[163.8,323.9],[174.8,335.5],[112.1,394.4]];
+  const parkingPoint=(t,u)=>{
+    const x=parking[0][0]+62.7*t+11*u,z=parking[0][1]-58.9*t+11.6*u;
+    const [a,b]=local(x,z);
+    return [a,site?grade(x,z)-floor+.35:-27+t*3,b];
+  };
+  for(let k=0;k<34;k++){
+    const a=k/34,b=(k+1)/34;
+    quad(parkingPoint(a,0),parkingPoint(b,0),parkingPoint(b,1),parkingPoint(a,1),5,.43,1,1);
   }
-  const district=new T.BufferGeometry();
+  for(const s of [-1,1]){
+    quad([-46.75,-.7,14.36*s],[46.75,-.7,14.36*s],[46.75,-.7,15.3*s],[-46.75,-.7,15.3*s],3,.74,12,1);
+  }  const district=new T.BufferGeometry();
   district.setAttribute("position",new T.Float32BufferAttribute(verts,3));
   district.setAttribute("detail",new T.Float32BufferAttribute(details,4));
   district.setIndex(indices);
@@ -199,10 +280,28 @@ window.KwanjeongVista=function(c,light){
       float lit=0.;
       vec2 q=p.xy+p.z*vec2(.54,.62);
       float v=grain((p.xz+.41*q)*36.);
-      if(info.z>2.5){
+      if(info.z>7.5){
+        colour=mix(vec3(.486,.427,.372),vec3(.749,.68,.565),info.x);
+        colour*=info.w*(.91+.13*v);
+      }else if(info.z>5.5){
+        vec2 b=fract(info.xy);
+        float lamp=grain(floor(info.xy)+vec2(.5,.5));
+        vec3 panel=vec3(.139,.186,.212);
+        vec3 skyGlass=mix(vec3(.231,.341,.389),vec3(.485,.586,.638),.58*lamp+.42*b.y);
+        bool amber=info.z<6.5&&p.x>-.11&&p.x<5.4;
+        colour=mix(panel,skyGlass,step(.22,b.y));
+        if(amber)colour=mix(colour,vec3(.882,.622,.324),.65);
+        if(b.x<.037||abs(b.x-.5)<.012||b.y<.022||abs(b.y-.74)<.012)colour=vec3(.169,.203,.223);
+        if(b.y>.96)colour=vec3(.625,.647,.612);
+        colour*=info.w*(.94+.08*v);
+        lit=smoothstep(.72,.944,lamp)*step(.245,b.y)*step(.055,b.x)*.72;
+      }else if(info.z>3.5){
+        colour=vec3(.52,.55,.57)*info.w*(.91+v*.14);
+        if(info.z>4.5&&info.x<.042&&(info.y<.315||info.y>.685))colour=vec3(.91);
+      }else if(info.z>2.5){
         colour=vec3(.641,.654,.614)*info.w*(.86+v*.23);
       }else{
-        vec2 a=info.xy*vec2(4.86,2.91);
+        vec2 a=info.xy;
         vec2 b=fract(a);
         float w=grain(floor(a)+.5);
         colour=info.z<1.5?vec3(.81,.779,.702):vec3(.62,.427,.301);
@@ -216,7 +315,7 @@ window.KwanjeongVista=function(c,light){
       colour*=mix(vec3(.125,.17,.27),vec3(1.),day);
       colour=mix(colour,colour*vec3(1.,.62,.37)+vec3(.087,.046,.067),dusk);
       colour+=vec3(1.,.739,.386)*lit*max(1.-day,dusk);
-      float mist=smoothstep(7.,24.,-p.z);
+      float mist=smoothstep(52.,395.,length(p.xz));
       gl_FragColor=vec4(mix(colour,haze(),mist*(.226+.446*rain)),1.);
     }
   `,33);
@@ -244,25 +343,42 @@ window.KwanjeongVista=function(c,light){
   }
   const leaves=new T.CanvasTexture(canvas);leaves.anisotropy=1;
   const clusters=[],tufts=[],tris=[];
-  const count=low?305:439;
-  for(let i=0;i<count+90;i++){
-    const border=i>=count;
-    const x=border?(i-count)*.42-19:(random()-.5)*(i<count*.76?29:82);
-    const z=border?-9.62-random()*.45:-9.79-random()*11;
-    if(districtBounds.some(([a,b,w,d])=>abs(x-a)<w+.1&&abs(z-b)<d+.13))continue;
-    const y=border?-1.69+random()*.49:Math.max(-1.33+.46*sin(x*1.26)+.31*cos(z*2),altitude(x,z)-.65)+random()*.62;
-    const r=.49+.47*random(),lightness=(border?.73:.77)+.34*random();
+  // Read only the existing vegetation transforms. Camera turns never rebuild
+  // the district. A preview without the campus gets sparse procedural trees.
+  const woods=[];
+  if(site&&g.campusTrees){
+    for(const [key,m] of Object.entries(g.campusTrees)){
+      if(!m?.isInstancedMesh)continue;
+      const a=m.instanceMatrix.array;
+      for(let i=0;i<m.count;i++){
+        const k=i*16,x=a[k+12],z=a[k+14];
+        if(!Number.isFinite(x+z)||hypot(x-ox,z-oz)>(low?210:310))continue;
+        const [u,v]=local(x,z);
+        if(abs(u)<48&&abs(v)<19)continue;
+        const h=Math.abs(a[k+5])*(key==="pine"?9.2:8.1);
+        if(h>.6&&h<28)woods.push([u,a[k+13]-floor+h*.73,v,h*.316]);
+      }
+    }
+  }else if(!site){
+    for(let i=0;i<410;i++){
+      const x=(random()-.5)*435,z=(i%2?1:-1)*(72+135*random());
+      woods.push([x,previewHeight(x,z)+6,z,2.15+random()*1.83]);
+    }
+  }
+  for(const [x,y,z,r] of woods){
+    const lightness=.76+.36*random();
     for(let j=0;j<4;j++){
-      const a=x+(j===1?-1:j===2?1:0)*r*.68,b=z+random()*.36;
+      const a=x+(j===1?-1:j===2?1:0)*r*.68,b=z+random()*.56;
       const base=j===3;
       const k=clusters.length/3;
       for(let l=0;l<4;l++){
-        clusters.push(a,y-(j===0?0:base?1.1:.48),b);
+        clusters.push(a,y-(j===0?0:base?1.22:.52)*r,b);
         tufts.push(l===1||l===2?1:-1,l>1?1:-1,r*(j===0?1:base?1.24:.84),lightness*(j===0?1:base?.5:.81));
       }
       tris.push(k,k+1,k+2,k,k+2,k+3);
     }
   }
+  if(!clusters.length){leaves.dispose();return;}
   const grove=new T.BufferGeometry();
   grove.setAttribute("position",new T.Float32BufferAttribute(clusters,3));
   grove.setAttribute("tuft",new T.Float32BufferAttribute(tufts,4));
@@ -276,7 +392,6 @@ window.KwanjeongVista=function(c,light){
       vec3 right=vec3(viewMatrix[0].x,viewMatrix[1].x,viewMatrix[2].x);
       vec3 up=vec3(viewMatrix[0].y,viewMatrix[1].y,viewMatrix[2].y);
       p=position+(right*tuft.x+up*tuft.y)*tuft.z;
-      p.z=min(p.z,-8.9);
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,`
     uniform sampler2D crown;
@@ -287,7 +402,7 @@ window.KwanjeongVista=function(c,light){
       vec3 colour=leaf.rgb*info.w+vec3(.01,.035,.037);
       colour*=mix(vec3(.087,.151,.254),vec3(1.),day);
       colour=mix(colour,colour*vec3(.93,.57,.39)+vec3(.056,.027,.047),dusk);
-      float mist=smoothstep(7.,24.,-p.z);
+      float mist=smoothstep(52.,395.,length(p.xz));
       colour=mix(colour,haze(),mist*(.236+.46*rain));
       gl_FragColor=vec4(colour,1.);
     }
