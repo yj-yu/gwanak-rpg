@@ -648,7 +648,8 @@ function run(G){
     // Ease the height of the landing back into the slope at either edge.
     const ry=Math.atan2(-(flip?-1:1)*ax[1],(flip?-1:1)*ax[0]);
     addWalk(...PU(gateU,gateV+depth/2),ry,width,depth+.002,threshold,"gate5");
-    const cols=40,rows=26,step=.7,half=cols*step/2,len=rows*step;
+    const {cols,rows,step,half,len,contains}=BuildingGeometry.libraryForecourt;
+    API.inForecourt=contains;
     const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
     const endGrade=Array.from({length:cols+1},(_,i)=>surface(...PU(gateU+(i-cols/2)*step,gateV-len)));
     const sideGrade=Array.from({length:rows+1},(_,j)=>surface(...PU(gateU-9.1,gateV+(j-rows)*step)));

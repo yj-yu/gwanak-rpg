@@ -197,6 +197,14 @@ function checkGate(g,lib,wing) {
   close(F.roof-F.legY,33.75);
   close(F.roof-F.yB,13.5);
   const n=F.nn,u=F.ax;
+  const onStone=(a,b)=>lib.inForecourt(gate.front[0]+u[0]*a+n[0]*b,gate.front[1]+u[1]*a+n[1]*b);
+  assert.equal(lib.inForecourt(50.92,373.62),true,"tree obscured Gate 5 on approach");
+  for(const side of [-1,1]){
+    assert.ok(onStone(side*13.99,-18.19));
+    assert.ok(!onStone(side*14.01,-9));
+    assert.ok(!onStone(side*5,-18.21));
+    assert.ok(!onStone(side*5,.1));
+  }
   const bushes=g.scene.children.find(o=>o.isInstancedMesh&&o.count===lib.stats.topiary&&o.geometry.type==="IcosahedronGeometry");
   assert.ok(bushes,"garden plants remain outside the entrance");
   const m=new THREE.Matrix4();
@@ -302,7 +310,24 @@ function check(mobile,sloped=false) {
   ctx.window=ctx;
   const tick=()=>timers.forEach(fn=>fn());
   camera.position.set(33,80,315);
-  for(const file of ['building-geometry.js','facade-opening.js','central-library.js'])vm.runInContext(script(file),ctx,{filename:file});
+  vm.runInContext(script('building-geometry.js'),ctx,{filename:'building-geometry.js'});
+  // Use the boot loop with the real tree location before the library and roads load.
+  const boot=script('index.html'),start=boot.indexOf('  pts.forEach(([x,z],i)=>{');
+  const loop=boot.slice(start,boot.indexOf('  if(window.Forest&&Forest.thin){seed=',start));
+  assert.ok(start>=0&&loop.includes('setMatrixAt(j,o3.matrix)'));
+  const pts=[[50.9156265,373.618744],[13.5,378.6],[46.53,382.17],[42.2,336.7]];
+  let calls=0;
+  const batch=()=>new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial(),2);
+  const pine=batch(),broad=batch();
+  vm.runInNewContext(loop,{pts,half:2,pine,broad,o3:new THREE.Object3D(),col:new THREE.Color(),hAt:height,
+    rnd:()=>{calls++;return .65;},BuildingGeometry:ctx.BuildingGeometry});
+  assert.equal(calls,6*pts.length);
+  for(const m of [pine,broad]){
+    const matrix=new THREE.Matrix4();
+    m.getMatrixAt(0,matrix);assert.equal(matrix.elements[5],0);
+    m.getMatrixAt(1,matrix);assert.ok(matrix.elements[5]>1);
+  }
+  for(const file of ['facade-opening.js','central-library.js'])vm.runInContext(script(file),ctx,{filename:file});
   assert.equal(ctx.CentralLib.error,undefined);
   assert.equal(ctx.CentralLib.ready,true);
   const main=B.find(b=>b.dong==='62'),wing=B.find(b=>b.dong==='62-1');

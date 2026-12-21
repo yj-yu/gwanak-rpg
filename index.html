@@ -824,6 +824,9 @@ let TREES=null;
     const sc=.7+rnd()*.7;
     o3.position.set(x,hAt(x,z)-.2,z);o3.rotation.y=rnd()*6;o3.scale.set(sc,sc*(.8+rnd()*.5),sc);o3.updateMatrix();
     const m=i<half?pine:broad,j=i<half?i:i-half;
+    // Reserve the stone apron before tree impostors take their copy. Keep
+    // the index and all random draws stable for every other tree and NPC.
+    if(BuildingGeometry.libraryForecourt.contains(x,z))o3.matrix.makeScale(0,0,0);
     m.setMatrixAt(j,o3.matrix);
     col.setRGB(.81+rnd()*.17,.82+rnd()*.18,.80+rnd()*.18);m.setColorAt(j,col);
   });

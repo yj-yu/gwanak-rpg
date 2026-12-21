@@ -52,6 +52,19 @@
   const south = query?.get('zs');
   const showHousing = !south || south === '1' || south.split(',').includes('122');
 
+  // Road and tree meshes can be ready before the library is built. Use
+  // Gate 5's centre and local axes on the campus footprint from first draw.
+  const libraryForecourt = (() => {
+    const x0=47.044881,z0=382.554241,ux=.728753064,uz=-.684776586;
+    const cols=40,rows=26,step=.7,half=cols*step/2,len=rows*step;
+    function contains(x,z) {
+      if (!libraryEnabled || Math.abs(z-z0)>24 || Math.abs(x-x0)>24) return false;
+      const dx=x-x0,dz=z-z0,v=dz*ux-dx*uz;
+      return v<=0 && v>=-len && Math.abs(dx*ux+dz*uz)<=half;
+    }
+    return {cols,rows,step,half,len,contains};
+  })();
+
   // Gate 5's uphill glass jamb on the campus footprint. Use the higher
   // of actor grade and the visible terrain triangle, as at the real door.
   function libraryLanding(hAt,campusHeight=hAt) {
@@ -350,5 +363,5 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     material.customProgramCacheKey = () => 'building-fill-light';
     return material;
   }
-  window.BuildingGeometry={shell,shellProfile,libraryRoof,libraryLanding,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  window.BuildingGeometry={shell,shellProfile,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();
