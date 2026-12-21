@@ -27,12 +27,48 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
   const tower = result.find(b=>b.dong==='302');
   assert.equal(tower.fl,10,'302 must start with its registered ten floors');
   close(tower.h,39.7);
-  let corrected = 0, libraries = 0, halls = 0;
+  let approaches = 0, corrected = 0, libraries = 0, halls = 0;
   const apartments = [];
   for (const b of result) {
     const raw=D.b[b.i], heights=b.p.map(([x,z])=>terrain(x,z));
     const low=Math.min(...heights), high=Math.max(...heights);
     const profile=geometry.shellProfile(raw,low,high,terrain);
+    if(raw.d==='60'){
+      const o=geometry.administration(raw.p);assert(o);
+      const {W,LU,LW,UC,bay,passage,columns}=o;
+      const slab=o.datum((u,w)=>terrain(...W(u,w)))+7.6;
+      close(b.top,slab+12.8);close(b.fl,5);close(b.h,20.4);
+      assert.deepEqual(b.walkEntry,W(UC,.045));assert(b.walkThrough(...b.walkEntry));
+      assert(!b.walkThrough(...W(UC,1.22)),"do not walk through the vestibule");
+      assert(!b.walkThrough(...W(o.commons,1.49)));
+      assert(!b.walkThrough(...W(UC,LW/2)));
+      assert(!b.walkThrough(...W(passage-bay+1,LW/2),1));
+      assert(b.walkThrough(...W(passage-bay+1,LW/2),.32));
+      for(const [u,w] of columns)assert(!b.walkThrough(...W(u,w)));
+      const [a,d]=D.r[504].p,ray=new THREE.Raycaster(),up=new THREE.Vector3(0,1,0);
+      b.mesh.updateMatrixWorld();
+      for(let j=0;j<=44;j++){
+        const [x,z]=a.map((v,k)=>v+(d[k]-v)*j/44),w=o.wOf(x,z);
+        if(w<.01||w>LW-.03)continue;
+        assert(b.walkThrough(x,z,.35),"doorway and footprint match before detail loads");
+        ray.set(new THREE.Vector3(x,terrain(x,z)+1.56,z),up);
+        const hit=ray.intersectObject(b.mesh)[0];assert(hit,"underside above path");
+        close(hit.point.y,slab);
+      }
+      for(const [u,w] of [[passage-2.2,LW/2],[passage+2.2,LW/2]]){
+        const [x,z]=W(u,w),step=W(u+1,w);
+        ray.set(new THREE.Vector3(x,terrain(x,z)+1.5,z),new THREE.Vector3(step[0]-x,0,step[1]-z));
+        const hit=ray.intersectObject(b.mesh)[0];assert(hit,"a side wall at the second bay");
+        // The midpoint intersects a granite column before the opposite wall.
+        close(hit.distance,(u<passage?passage-.5:passage+bay)-u);
+      }
+      const mesh=b.mesh.geometry;
+      assert.equal(mesh.groups.length,2);assert(mesh.index.count<=3*222);
+      assert.equal(b.walkThrough(...W(LU-.1,LW-.3)),false);
+      assert.equal(geometry.administration(raw.p.slice(1)),null);
+      assert.equal(geometry.administration(raw.p.slice().reverse()),null);
+      approaches++;continue;
+    }
     if(raw.d==='63'){
       const scene=b.mesh,mesh=scene.geometry,base=terrain(-21.8,309.5)+.12;
       const r=register[raw.d];
@@ -107,6 +143,7 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
   assert.equal(corrected,75);
   assert.equal(libraries,2);
   assert.equal(halls,1);
+  assert.equal(approaches,1);
   assert.equal(apartments.sort().join(''),'ABCDEFGHI');
   assert.equal(JSON.stringify(D.b),snapshot);
   for (const b of result) {scene.remove(b.mesh);b.mesh.geometry.dispose();}
@@ -116,10 +153,10 @@ for (const input of [{d:'62-1'},{d:'63'},{d:'16-1'},{d:'302',layer:1},{d:'302',w
   assert.equal(geometry.shellProfile(input,5,10),null);
 }
 // Opting out of a district must keep the ordinary boot shells.
-const off=vm.createContext({THREE,location:{search:'?clib=0&zs=0&zarts=0'},URLSearchParams});
+const off=vm.createContext({THREE,location:{search:'?clib=0&zs=0&zarts=0&admin=0'},URLSearchParams});
 off.window=off;
 vm.runInContext(read('building-geometry.js'),off);
-for(const b of D.b.filter(b=>b.d==='62'||b.d==='62-1'||b.d==='63'||/^[A-I]$/.test(b.n))){
+for(const b of D.b.filter(b=>b.d==='60'||b.d==='62'||b.d==='62-1'||b.d==='63'||/^[A-I]$/.test(b.n))){
   assert.equal(off.BuildingGeometry.shellProfile(b,50,50,()=>50),null);
 }
 // With the engineering module present, one visible tower and its lower wings

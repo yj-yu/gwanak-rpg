@@ -177,8 +177,66 @@
       part(middle,2,4*step+par,true),part(high,2,6*step+par,true),part(plant,0,h,true)]};
   }
 
+  // 60 keeps its two-bay link to the library while Roads and the detailed
+  // facade load. Share axes, thresholds, piers and collision in both builds.
+  const adminSection={FH:3.8,NF:5,LOWF:2,EAVEH:1.4};
+  function administration(p) {
+    if(query?.get("admin")==="0"||query?.get("bld")==="0"||p?.length!==6)return null;
+    const [PA,PB,pc,PD]=p;
+    if(Math.hypot(PA[0]+14.4,PA[1]-243.8,PB[0]-.7,PB[1]-259.5,
+      pc[0]-62.8,pc[1]-200.1,PD[0]-47.6,PD[1]-184.4)>.5)return null;
+    const RECESS=3.4,COLW=1;
+    const LU=Math.hypot(PD[0]-PA[0],PD[1]-PA[1]),LW=Math.hypot(PB[0]-PA[0],PB[1]-PA[1]);
+    const eU=[(PD[0]-PA[0])/LU,(PD[1]-PA[1])/LU],eW=[(PB[0]-PA[0])/LW,(PB[1]-PA[1])/LW];
+    const W=(u,w)=>[PA[0]+eU[0]*u+eW[0]*w,PA[1]+eU[1]*u+eW[1]*w];
+    // Twelve front piers. The two-bay through route on the 1F plan is
+    // 2.5 bays to the right of the lobby when seen from the lawn.
+    const UC=LU/2,bay=7.2,nB=12,PIL=bay,passage=UC-2.5*bay;
+    const west=passage-PIL,east=passage+PIL,commons=UC+2*bay;
+    const doors=[
+      {id:"exit",u:UC,half:3.277,w:.98},
+      {id:"lounge",u:commons,half:1.775,w:1.385}
+    ];
+    const det=eU[0]*eW[1]-eU[1]*eW[0];
+    const uOf=(x,z)=>((x-PA[0])*eW[1]-(z-PA[1])*eW[0])/det;
+    const wOf=(x,z)=>((z-PA[1])*eU[0]-(x-PA[0])*eU[1])/det;
+    const columns=[];
+    for(let i=0;i<nB;i++)columns.push([UC+(i-5.5)*bay,.9]);
+    for(const w of [8.24,10.98,LW-.63])columns.push([passage,w]);
+    const walkThrough=(x,z,pad=0)=>{
+      const u=uOf(x,z),w=wOf(x,z),r=Math.max(.19,pad);
+      if(w>=RECESS-.16-r&&(u<west+.13+r||u>east-.13-r))return false;
+      if(w<RECESS)for(const d of doors)if(Math.abs(u-d.u)<d.half+.06+r&&w>=d.w-.085-r)return false;
+      for(const [a,c] of columns)if(Math.abs(a-u)<COLW*.5+r&&Math.abs(c-w)<COLW*.5+r)return false;
+      return true;
+    };
+    const datum=g=>Math.max(g(commons,-2.48)+.665,g(UC,0)+.27,g(passage,0)+.28);
+    return {RECESS,COLW,LU,LW,eU,eW,W,UC,bay,nB,passage,west,east,
+      commons,doors,det,uOf,wOf,columns,datum,walkThrough,walkEntry:W(UC,.045)};
+  }
+
+  function administrationShell(p,low,hAt) {
+    const plan=administration(p);
+    if(!plan||!hAt)return null;
+    const {FH,NF,LOWF,EAVEH}=adminSection;
+    const {RECESS,COLW,LU,LW,W,west,east,doors,columns,datum,walkThrough,walkEntry}=plan;
+    const ground=datum((u,w)=>hAt(...W(u,w))),h=NF*FH+EAVEH;
+    if(!Number.isFinite(ground))return null;
+    const slab=h-LOWF*FH;
+    const parts=[{p,raised:true,fl:NF-LOWF,h:slab,drop:0}];
+    // Cross the upper shell by a centimetre so no cap is coplanar with its soffit.
+    function base(u0,u1,w0,w1){
+      parts.push({p:[W(u0,w0),W(u0,w1),W(u1,w1),W(u1,w0)],fl:LOWF,h:LOWF*FH,drop:slab-.01});
+    }
+    base(0,west,RECESS,LW);base(east,LU,RECESS,LW);
+    for(const {u,half,w} of doors)base(u-half,u+half,w,RECESS+.01);
+    for(const [u,w] of columns)base(u-COLW/2,u+COLW/2,w-COLW/2,w+COLW/2);
+    return {fl:NF,H:ground+h-low,h,walkThrough,walkEntry,parts};
+  }
+
   function shellProfile(source, low, high, hAt, campusHeight) {
     if (source.wingOf || source.layer > 0 || source.shelterType) return null;
+    if (source.d==='60') return administrationShell(source.p,low,hAt);
     if (source.d==='63' && hAt) {
       const hall=studentCenter(source.p);
       if (hall) return {...hall,H:hAt(...hall.entry)+.12+hall.h-low};
@@ -452,5 +510,5 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     material.customProgramCacheKey = () => 'building-fill-light';
     return material;
   }
-  window.BuildingGeometry={shell,shellProfile,studentCenter,studentPorch,libraryPorch,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  window.BuildingGeometry={shell,shellProfile,administration,adminSection,studentCenter,studentPorch,libraryPorch,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();

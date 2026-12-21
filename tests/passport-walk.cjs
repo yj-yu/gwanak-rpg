@@ -25,6 +25,8 @@ const window={CentralLib:API,Move:{planWalk:new Function(route+";return planWalk
 new Function("window",read("building-geometry.js"))(window);
 const main=BYDONG.get("62"),porch=window.BuildingGeometry.libraryPorch(main.p);
 Object.assign(main,{walkEntry:porch.walkEntry,postAt:porch.postAt});
+const admin=BYDONG.get("60");
+const shell=window.BuildingGeometry.shellProfile({d:"60",p:admin.p},44,50,()=>47);
 const G=new Function("D","window","P","B","BYDONG",`
   const campus=D,hAt=siteHeight;
   ${part(read("tests/library-scale.cjs"),"function siteHeight(","function checkPortico(")}
@@ -91,8 +93,15 @@ assert.ok(check(gate.c,"kjgarden",door)>dist(gate.c,door)+30);
 assert.ok(check(door,"gate",gate.c)>dist(door,gate.c)+30);
 assert.equal(check([gate.c[0]-8,gate.c[1]],"gate",gate.c,"en"),8);
 // With only the main library built and no administration module, avoid the solid placeholder at 60.
-const meters=check([-3.3,221.9],"lib",porch.walkEntry);
-assert.ok(meters>130&&meters<200);
+const square=[-3.3,221.9],detour=check(square,"lib",porch.walkEntry);
+assert.ok(detour>160&&detour<200);
+// The default first frame already has the two-bay link. The graph itself
+// stays unchanged. The route should now use 504 and the right-hand stair.
+Object.assign(admin,{walkThrough:shell.walkThrough,walkEntry:shell.walkEntry});
+const meters=check(square,"lib",porch.walkEntry);
+assert.ok(Math.abs(meters-93.019)<.01&&meters+70<detour);
+assert.deepEqual([P.mt,...P.route],[[23.6,248.5],[28.6,253.3],[58.2,281.9],porch.walkEntry]);
+
 assert.deepEqual(P.route.at(-1),porch.walkEntry);
 assert.ok(dist(P.route.at(-1),lib.c)<POS.lib.r);
 assert.equal(G.buildingAt(...P.route.at(-1)),null);

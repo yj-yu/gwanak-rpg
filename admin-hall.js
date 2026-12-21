@@ -32,11 +32,9 @@ const toGeo=FacadeOpening.geometry;
 function cv(w,h){const c=document.createElement("canvas");c.translate=false;c.width=w;c.height=h;return [c,c.getContext("2d")];}
 function canvasTex(c){const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;t.wrapS=t.wrapT=T.RepeatWrapping;return t;}
 
-/* ───────── 배치: 외곽선 꼭짓점(campus.json, 6점 중 정면 쪽 두 점은 일직선 위라 직사각형 네 모서리만) ─────────
-   A 정면 북서 끝, D 정면 남동 끝, B 뒤 북서 끝. u: A → D (약 86m), w: A → B (약 22m, 정면에서 안쪽) */
-const PA=[-14.4,243.8],PD=[47.6,184.4],PB=[0.7,259.5];
-const FH=3.8,NF=5,LOWF=2;              // 층고, 층수, 아래 커튼월 층수
-const RECESS=3.4,COLW=1.0,FIN=1.5,BEAMD=0.85,EAVE=1.6,EAVEH=1.4;
+/* 1층 도면, 축, 열주와 통행 범위는 첫 화면과 공유한다. */
+const {FH,NF,LOWF,EAVEH}=window.BuildingGeometry.adminSection;
+const FIN=1.5,BEAMD=.85,EAVE=1.6;
 const GT_W=18,GT_H=FH*3;               // 위층 유리 텍스처 한 장 = 12칸(1.5m) x 3층
 const BT_W=6,BT_H=FH*LOWF;             // 브론즈 커튼월 한 장 = 4칸 x 2층
 
@@ -155,29 +153,19 @@ let G=null,b=null;
 function build(){
   b=G.BYDONG&&G.BYDONG.get(DONG)||G.B.find(o=>o.dong===DONG);if(!b){console.warn("[AdminHall] 60동 없음");return;}
   const gh=(window.Roads&&Roads.groundHeight)?Roads.groundHeight:G.hAt;
-  const LU=Math.hypot(PD[0]-PA[0],PD[1]-PA[1]),LW=Math.hypot(PB[0]-PA[0],PB[1]-PA[1]);
-  const eU=[(PD[0]-PA[0])/LU,(PD[1]-PA[1])/LU],eW=[(PB[0]-PA[0])/LW,(PB[1]-PA[1])/LW];
-  const W=(u,w)=>[PA[0]+eU[0]*u+eW[0]*w,PA[1]+eU[1]*u+eW[1]*w];
+  const plan=window.BuildingGeometry.administration(b.p);
+  if(!plan)return;
+  const {LU,LW,eU,eW,W,UC,bay,nB,passage,west,east,commons,doors,det,uOf,wOf,RECESS,COLW,
+    columns,datum,walkThrough,walkEntry}=plan;
   const g=(u,w)=>{const q=W(u,w);return gh(q[0],q[1]);};
   const P3=(u,w,y)=>{const q=W(u,w);return [q[0],y,q[1]];};
   const V=(p,n,uu,vv,k)=>[p[0],p[1],p[2],n[0],n[1],n[2],uu,vv,k];
   const NF0=[-eW[0],0,-eW[1]],NBK=[eW[0],0,eW[1]],NU0=[-eU[0],0,-eU[1]],NU1=[eU[0],0,eU[1]],UP=[0,1,0],DN=[0,-1,0];
-  // Twelve front piers. The two-bay through route on the 1F plan is
-  // 2.5 bays to the right of the lobby when seen from the lawn.
-  const UC=LU/2,bay=7.2,nB=12,PIL=bay,passage=UC-2.5*bay;
-  const west=passage-PIL,east=passage+PIL,commons=UC+2*bay;
-  const doors=[
-    {id:"exit",u:UC,half:3.277,w:.98},
-    {id:"lounge",u:commons,half:1.775,w:1.385}
-  ];
-  const det=eU[0]*eW[1]-eU[1]*eW[0];
-  const uOf=(x,z)=>((x-PA[0])*eW[1]-(z-PA[1])*eW[0])/det;
-  const wOf=(x,z)=>((z-PA[1])*eU[0]-(x-PA[0])*eU[1])/det;
   // Datum from the four steps below entrance 2. The lawn slopes
   // across the frontage. Keep the western and eastern margins at grade.
   let gMin=Infinity;
   for(let j=0;j<=nB;j++)for(let k=0;k<=4;k++)gMin=Math.min(gMin,g(j*LU/nB,k*LW/4));
-  const Y0=Math.max(g(commons,-2.48)+.665,g(UC,0)+.27,g(passage,0)+.28);
+  const Y0=datum(g);
   const YL=Y0+FH*LOWF,YW=Y0+FH*NF,YE=YW+EAVEH;
 
   const CA=Acc(),GA=Acc(),BA=Acc(),SA=Acc();// 콘크리트, 위층 유리, 브론즈, 화강석
@@ -342,14 +330,10 @@ function build(){
   API.stats.steps=4;
   // Black stone columns continue right up to the soffit. From the
   // lawn, route 504 passes just to the right of the central pier.
-  const columns=[];
-  const column=(u,w)=>{
+  for(const [u,w] of columns){
     const r=COLW/2;
     boxUW(SA,u-r,u+r,w-r,w+r,g(u,w)-.21,YL,1.18,"fblr",1.4);
-    columns.push([u,w]);
-  };
-  for(let i=0;i<nB;i++)column(UC+(i-5.5)*bay,.9);
-  for(const w of [8.24,10.98,LW-.63])column(passage,w);
+  }
   // Original bronze vestibules. Align the windows and their handles
   // with the two interior thresholds. Set the Commons name above the left leaf.
   for(const {u,half,w,id} of doors){
@@ -461,7 +445,7 @@ function build(){
   m.add(flags);
 
   /* 높이 정보, 이름표 */
-  b.fl=NF;b.floorSource="정림건축 준공기록 · 지상 5층, 지하 1층";b.ground=gMin;b.H=YE-gMin;b.h=YE-Y0;b.top=YE;
+  b.fl=NF;b.floorSource="정림건축 준공기록, 지상 5층, 지하 1층";b.ground=gMin;b.H=YE-gMin;b.h=YE-Y0;b.top=YE;
   if(b.labelS)b.labelS.position.set(b.c[0],b.top+5,b.c[1]);
 
   /* 0.3초마다: 거리 LOD(루버, 보, 기둥, 기단, 계단, 국기는 가까이만), 밤 불빛(행정동이라 일찍 꺼지는 편) */
@@ -472,14 +456,8 @@ function build(){
   setInterval(tick,300);tick();
   // Keep the campus polygon for selection and discovery. Only the
   // colonnade and the opening drawn above are clear below the slab.
-  b.walkThrough=(x,z,pad=0)=>{
-    const u=uOf(x,z),w=wOf(x,z),r=Math.max(.19,pad);
-    if(w>=RECESS-.16-r&&(u<west+.13+r||u>east-.13-r))return false;
-    if(w<RECESS)for(const d of doors)if(Math.abs(u-d.u)<d.half+.06+r&&w>=d.w-.085-r)return false;
-    for(const [a,c] of columns)if(Math.abs(a-u)<COLW*.5+r&&Math.abs(c-w)<COLW*.5+r)return false;
-    return true;
-  };
-  b.walkEntry=W(UC,.045);
+  b.walkThrough=walkThrough;
+  b.walkEntry=walkEntry;
   API.floorAt=(x,z)=>b.collapsed?null:floor(uOf(x,z),wOf(x,z));
   // At high pitch the ordinary 2D wall test cannot see the ceiling.
   API.cameraLimit=(p,dx,dz,dy,limit)=>{

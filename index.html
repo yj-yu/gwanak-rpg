@@ -765,6 +765,7 @@ D.b.forEach((b,idx)=>{
   if(profile){obj.fl=profile.fl;obj.h=profile.h;}
   if(profile?.walkEntry)obj.walkEntry=profile.walkEntry;
   if(profile?.postAt)obj.postAt=profile.postAt;
+  if(profile?.walkThrough)obj.walkThrough=profile.walkThrough;
   if(b.wingOf)obj.wingOf=b.wingOf;
   if(clearance){obj.layer=b.layer;obj.shelterType=b.shelterType;obj.walkThrough=()=>true;obj.top=baseY+H;}
   let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const p of b.p){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);z0=Math.min(z0,p[1]);z1=Math.max(z1,p[1]);}obj.bb=[x0,z0,x1,z1];

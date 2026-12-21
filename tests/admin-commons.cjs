@@ -41,6 +41,8 @@ function check(mobile,sloped=false) {
   for(const file of ['building-geometry.js','facade-opening.js','admin-hall.js'])vm.runInContext(script(file),ctx,{filename:file});
   const a=ctx.AdminHall,b=B[0];
   assert.equal(a.error,undefined);assert.equal(a.ready,true);
+  const preview=ctx.BuildingGeometry.shellProfile({d:'60',p:b.p},45,60,height);
+  assert(preview);
   const distant=b.mesh.geometry;
   for(const job of jobs)assert(job(Infinity));
   tick();
@@ -90,13 +92,16 @@ function check(mobile,sloped=false) {
   assert(!open(axis,8.24)&&!open(axis,10.98)&&!open(axis,LW-.63));
   assert(open(center,.045)&&open(entry,.04));
   assert.deepEqual(Array.from(b.walkEntry),pt(center,.045));
+  assert.deepEqual(Array.from(preview.walkEntry),Array.from(b.walkEntry));
   const ref=campus.r.find(r=>r.tu&&r.p[0][0]===-3.3&&r.p[0][1]===221.9);
   assert(ref);
   const [start,end]=ref.p;
   const len=Math.hypot(end[0]-start[0],end[1]-start[1]);
   let offset=-1,peak;
   for(let u=0;u<85.7;u+=.33)for(let w=-6.335;w<LW+3.2;w+=.21){
-    let [x,z]=pt(u,w),p=a.floorAt(x,z);if(p==null||w>=0&&!b.walkThrough(x,z))continue;
+    const [x,z]=pt(u,w),p=a.floorAt(x,z);
+    for(const pad of [0,.33])assert.equal(preview.walkThrough(x,z,pad),b.walkThrough(x,z,pad));
+    if(p==null||w>=0&&!b.walkThrough(x,z))continue;
     if(siteHeight(x,z)-p>offset){offset=siteHeight(x,z)-p;peak=[u,w,offset];}
   }
   if(sloped)assert(offset<=.001,"terrain through paving at "+peak);

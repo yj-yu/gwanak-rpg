@@ -1,4 +1,4 @@
-// Check the real passport's walking button around the corner of Building 60.
+// Check the real passport walk through Building 60 and into the Main Library.
 // node tests/run.js tests/passport-walk-ui.js [screenshots]
 "use strict";
 const {chromium}=require("playwright");
@@ -19,6 +19,8 @@ const shotEnabled=out!==".";
 
     const snap=async name=>{if(shotEnabled)await p.screenshot({path:path.join(out,name+".png")});};
     if(shotEnabled)fs.mkdirSync(out,{recursive:true});
+    const requests=[];
+    p.on("request",q=>requests.push(new URL(q.url()).pathname));
     await p.goto(url.href,{waitUntil:"commit"});
     await p.waitForFunction(()=>window.__g&&document.getElementById("loading").hidden,null,{timeout:+(process.env.BOOT_TIMEOUT||360000)});
     await p.locator("#roleGrid button[data-role=student]").click();
@@ -85,6 +87,7 @@ const shotEnabled=out!==".";
     await p.keyboard.down("w");
     try{await p.waitForFunction(()=>!__g.P.mt);}finally{await p.keyboard.up("w");}
     const data=await choose("plaza","lib","plaza");
+    assert(Math.abs(data.length-93.019)<.1,"straight through the piloti");
     await p.evaluate(()=>{
       const {P,buildingAt}=__g;
       window.legLog=[];
@@ -139,9 +142,25 @@ const shotEnabled=out!==".";
     }
     await p.waitForFunction(()=>__g.P.inside?.dong==="62",null,{timeout:162000});
     await snap("card");
+    const art=()=>requests.filter(s=>s.endsWith("/room-mediahall.js")).length;
+    assert.equal(art(),0);
+    await p.locator('[data-key="indoor-1f"]').click();
+    await p.waitForFunction(()=>window.Rooms?.state().room==="gw-mediahall"&&Rooms.state().calls>0);
+    assert.equal(art(),1);
+    assert.deepEqual(await p.evaluate(()=>Rooms.check().unreachable),[]);
+    await p.keyboard.press("1");
+    await p.waitForFunction(()=>!document.getElementById("rmUse").hidden&&
+      document.getElementById("rmUse").textContent.includes("다음 작품")&&document.getElementById("rmStop").hidden);
+    await snap("media");
+    await p.keyboard.press("e");
+    await p.waitForFunction(()=>document.getElementById("rmNote").textContent.includes("관악의 능선"));
+    await snap("changed");
+    await p.keyboard.press("Escape");
+    await p.waitForFunction(()=>!window.__indoor);
+    assert.equal(await p.evaluate(()=>__g.speed),1);
     assert.ok(snapshots.legs.every(e=>!e.wall&&e.stopped<70));
     assert.deepEqual(failures,[]);
-    console.log("PASS measured passport walk and entry into #62");
+    console.log("PASS measured passport walk via #60 to #62 media wall");
   }finally{
     if(shotEnabled)fs.writeFileSync(path.join(out,"measures.json"),JSON.stringify({failures,snapshots},null,2));
     await browser.close();
