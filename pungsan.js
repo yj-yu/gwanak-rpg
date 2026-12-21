@@ -435,8 +435,17 @@ API.aisleRoute=(from,to,roads,clear)=>{
   const mark=p=>near(p,API.seats)||near(p,b.c);
   if(near(from,to))return null;
   const byDoor=p=>depth(...p)>=glassDepth&&b.entryDistance(...p)<=4.5;
-  const entering=byDoor(to),leaving=byDoor(from);
-  if(!entering&&!leaving&&!mark(to)&&(!mark(from)||Math.hypot(to[0]-O[0],to[1]-O[1])<42))return null;
+  const toPorch=p=>depth(...p)>glassDepth+.75&&across(...p)>doorU&&
+    Math.hypot(p[0]-b.walkEntry[0],p[1]-b.walkEntry[1])<12;
+  const entering=byDoor(to)||mark(from)&&toPorch(to);
+  const leaving=byDoor(from)||mark(to)&&toPorch(from);
+  if(!entering&&!leaving&&!mark(to)){
+    if(!mark(from))return null;
+    // Keep short movements in the audience direct, but use the side paths
+    // when leaving for the bus loop or the footway behind the stage.
+    const [r,t]=polar(...to);
+    if(r<42&&(r<17||Math.abs(t)<114*D2R))return null;
+  }
   const arc=11.1;
   function access(p){
     const [r,t]=polar(p[0],p[1]);
@@ -460,6 +469,7 @@ API.aisleRoute=(from,to,roads,clear)=>{
     if(!inside)return null;
     const door={angle:110*D2R,path:[at(163*D2R,18.55),at(143*D2R,18.72),
       at(124*D2R,18.8),at(113*D2R,15.4),at(110*D2R,arc)]};
+    if(!byDoor(entering?to:from))door.path.unshift(b.walkEntry);
     start=entering?inside:door;
     end=entering?door:inside;
   }

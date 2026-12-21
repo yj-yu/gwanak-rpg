@@ -185,7 +185,10 @@ function routes({api,seat,b,floor,window}){
     const lawn=[446.30,379.65];
     assert(path(lawn,q).d<70);
     assert(path(q,lawn).d<70);
-    assert(path(stop.c,q).d<80);
+    for(const [point,max] of [[stop.c,66],[[373.7,387.1],73]]){
+      const inTrip=path(point,q),outTrip=path(q,point);
+      assert(inTrip.d<max&&Math.abs(inTrip.d-outTrip.d)<.01,"walk both ways by the stage");
+    }
   }
   assert.deepEqual(stop.c,center);
   window.Pungsan={off:true};
