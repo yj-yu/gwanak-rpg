@@ -421,7 +421,10 @@ function planWalk(from,to,env,venue=true){
   const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
   const clear=(a,b,wide=false)=>{
     const dx=b[0]-a[0],dz=b[1]-a[1],n=Math.ceil(Math.hypot(dx,dz)/.6);
-    for(let j=1;j<=n;j++)if(at(a[0]+dx*j/n,a[1]+dz*j/n))return false;
+    // The end of the open arcade at 81 clips less than 8 cm of the
+    // approach to 85. Keep the coarser checks on ordinary road edges.
+    const samples=wide?n*10:n;
+    for(let j=1;j<=samples;j++)if(at(a[0]+dx*j/samples,a[1]+dz*j/samples))return false;
     // A long crossing can clip a narrow vertex between samples. Check
     // the two shoulders as well on the approach to or from the road.
     if(wide&&n>20){
@@ -492,7 +495,8 @@ function planWalk(from,to,env,venue=true){
         len+=meters;
         // Player motion switches targets within 1.2 m. Also check the
         // chord taken by a player turning a little before the corner.
-        if((i!==s&&j!==t&&!checked.has(code)&&!clear(a,b))||!clear(foot,b,i===s||j===t)){
+        // Guided walkers reach the vertex itself before turning.
+        if((i!==s&&!checked.has(code)&&!clear(a,b,j===t))||!clear(foot,b,i===s||j===t)){
           reject(i,j);reject(j,i);pass=false;
         }else checked.add(code);
         if(leg>1.19)foot=[b[0]+(foot[0]-b[0])*1.19/leg,b[1]+(foot[1]-b[1])*1.19/leg];

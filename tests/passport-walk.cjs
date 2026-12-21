@@ -46,6 +46,17 @@ const G=new Function("D","window","P","B","BYDONG",`
   return {P,keys,playerStep,nearbyBuilding,get facing(){return facing;},NODES,ADJ,walkEntry,mapWalkPoint,mapWalkPlan,buildingAt,nearestNode,BYDONG,astar,walkTo,toast(){},walkPath};
 `)(D,window,P,B,BYDONG);
 const snapshot=JSON.stringify([G.NODES,G.ADJ]);
+// 85 is beyond the open ground floor of 81. Just the end of the jamb
+// crosses the line from the bend in road 751 to the veterinary entrance.
+{
+  const start=[261,-527],a=[256.7,-551.7,0],bend=[254.3,-560.8,0];
+  const stop=G.mapWalkPoint(BYDONG.get("85"));
+  const jamb=(x,z)=>Math.hypot(x-257.33364,z+554.9927)<.04;
+  const env={NODES:[a,bend],ADJ:[[[1,15,true]],[[0,15,true]]],astar:G.astar,buildingAt:jamb,hAt:()=>0};
+  const plan=window.Move.planWalk(start,stop,env);
+  assert.deepEqual(plan,[a.slice(0,2),bend.slice(0,2),stop]);
+  assert.deepEqual(window.Move.planWalk(start,stop,{...env,buildingAt:()=>false}),[a.slice(0,2),stop]);
+}
 // The old connector remains valid when the footpath cannot be joined.
 {
   const a=[-12,0,0],z=[46,0,0];
