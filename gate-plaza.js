@@ -772,10 +772,36 @@ function parkLevel(x,z){
     stem(shoulder,split,.075,.034,"#574034");
     pad(tip,w,w*.57);pad(split,w*.74,w*.49);
   }
-  const pine=WoodlandTrees.instances("pine",tips,true);
+  const pine=gateLeaves(WoodlandTrees.instances("pine",tips,true),true);
   pine.name="gate-pine";root.add(pine);
 }
-const saplingMesh=WoodlandTrees.instances("broad",saplings);
+// Up close, the plaza trees are also seen from directly below and from
+// the raised camera above the footpath. Fill the gaps between the vertical
+// sprays using the existing tilted boughs. Their centre/edge alpha tags
+// belong to WoodlandTrees. Work on local templates only, once per species.
+function gateLeaves(mesh,pine){
+  const geometry=mesh.geometry.clone();
+  const {position,color,uv}=geometry.attributes;
+  for(let i=0;i<color.count;i++){
+    const alpha=color.getW(i),y=position.getY(i);
+    let scale;
+    if(alpha===0||alpha===.5){
+      const high=!pine&&y>.605;
+      scale=pine?1.31:high?1.42:1.28;
+      if(!pine&&alpha===0)scale*=1+.105*Math.sin(i*19.96);
+      color.setW(i,alpha===.5||pine?1:.18);
+      if(pine||high)position.setY(i,y+(pine?.114:.157));
+    }else if(!pine&&uv.getY(i)>.25){
+      scale=uv.getY(i)>.94?.93:.96;
+    }else continue;
+    position.setX(i,position.getX(i)*scale);
+    position.setZ(i,position.getZ(i)*scale);
+  }
+  geometry.computeBoundingSphere();
+  mesh.geometry=geometry;
+  return mesh;
+}
+const saplingMesh=gateLeaves(WoodlandTrees.instances("broad",saplings),false);
 saplingMesh.name="gate-saplings";root.add(saplingMesh);
 // 서쪽(진입로 쪽) 가로등 줄과 가운데 하나
 {const west=[[-247.4,-512],[-247.4,-506.7],[-245.5,-484.5],[-244.7,-476.7],[-223.6,-428.8]];let acc=0,last=-1e9;const pts=along(west,1,null);

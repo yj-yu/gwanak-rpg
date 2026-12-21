@@ -55,11 +55,11 @@ function courtyard(compact,height,late=false){
       for(const w of [0,-.86,.86])fn(x+u*s-v*w,z+v*s+u*w,s,w,l);
     }
   }
-  return {gate,hits,props,along,T};
+  return {gate,hits,props,along,T,kit:ctx.WoodlandTrees};
 }
 for(const compact of [false,true]){
   const h=compact?(x,z)=>18+(Math.max(0,x+213)*.08):()=>18;
-  const {gate,hits,props,along,T}=courtyard(compact,h,compact);
+  const {gate,hits,props,along,T,kit}=courtyard(compact,h,compact);
   const wallLayer=gate.root.getObjectByName("gplaza-decal");
   const trees=gate.root.getObjectByName("gate-saplings");
   // Exclude the pair of coplanar layers on the NW corner. Verify
@@ -83,6 +83,25 @@ for(const compact of [false,true]){
   console.log("deck",gate.stats.deckTris,"coverage",area,"gross",gross);
   const pine=gate.root.getObjectByName("gate-pine");
   assert(pine&&pine.isInstancedMesh&&pine.count>8);
+  // The leaves retain the atlas material and instancing but the upper
+  // boughs shade a player below them. Do not change the woodland template.
+  for(const [mesh,kind,crown] of [[trees,"broad",false],[pine,"pine",true]]){
+    const src=kit.geometry(kind,1,1,crown),dst=mesh.geometry;
+    assert.notEqual(dst,src);
+    assert.equal(mesh.material,kit.material(kind));
+    assert.equal(src.index.count,dst.index.count);
+    let caps=0;
+    for(let i=0;i<src.attributes.color.count;i++){
+      if(src.attributes.color.getW(i)===.5){
+        caps++;
+        assert.equal(dst.attributes.color.getW(i),1);
+      }
+      const attr=dst.attributes.position;
+      const pt=new T.Vector3().fromBufferAttribute(attr,i);
+      assert(pt.distanceTo(dst.boundingSphere.center)<dst.boundingSphere.radius+.0001);
+    }
+    assert(caps>0);
+  }
   const trunk=[-242,-512.44];
   pine.computeBoundingBox();
   assert(pine.boundingBox.min.y>h(...trunk)+2.8);
