@@ -18,7 +18,7 @@ url.search="?server=off&gfx=low&tut=0&role=student&sw=0";
     const g=__g;g.setSpeed(0);
     const selected=g.B.filter(IndoorAccess.route);
     return [selected.length,new Set(selected.map(b=>b.dong).filter(Boolean)).size,
-      performance.getEntriesByType("resource").filter(r=>/(room-(agorium|broadcast|tank|pharmacy|physics|pottery|law|music|bloom|haedong|culture|commons|design|pool|studio|lookout|observatory|slab|jahayeon|gym|dure|moa|atrium|lecture|library|cafeteria|kwanjeong|studygarden|admin|museum|kyujanggak)|kwanjeong-vista)\.js/.test(r.name)).length];
+      performance.getEntriesByType("resource").filter(r=>/(room-(agorium|broadcast|tank|pharmacy|physics|pottery|law|music|bloom|haedong|culture|commons|design|pool|studio|lookout|observatory|slab|jahayeon|gym|dure|moa|atrium|lecture|library|cafeteria|kwanjeong|studygarden|roofwalk|admin|museum|kyujanggak)|kwanjeong-vista)\.js/.test(r.name)).length];
   });
   console.log("Available interiors, unique building numbers, builders on boot",count);
   assert.ok(count[1]>=180&&count[2]===0);
@@ -343,8 +343,8 @@ url.search="?server=off&gfx=low&tut=0&role=student&sw=0";
   await enter("62-1","gw-kwanjeong");
   await shot("kwanjeong");
   assert.ok(await p.evaluate(()=>["note","reply","lamp","weather","window"].every(id=>Rooms.use(id))));
-  const floor=async id=>{
-    await p.evaluate(()=>Rooms.use("lift"));
+  const floor=async (id,button="lift")=>{
+    await p.evaluate(s=>Rooms.use(s),button);
     await p.waitForFunction(id=>Rooms.state().room===id&&Rooms.state().calls>0,id,{timeout:50000});
     await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
     assert.ok(await p.evaluate(()=>__indoor&&__g.P.inside?.dong==="62-1"&&Rooms.state().calls<160));
@@ -353,7 +353,9 @@ url.search="?server=off&gfx=low&tut=0&role=student&sw=0";
   await floor("gw-studygarden");
   await shot("garden");
   assert.ok(await p.evaluate(()=>["leaves","notebook","lamps"].every(id=>Rooms.use(id))));
-  await floor("gw-kwanjeong");
+  await floor("gw-roofwalk","roof");
+  await shot("roofwalk");
+  await floor("gw-kwanjeong","read");
   assert.ok(await p.evaluate(()=>Rooms.use("reply")&&document.getElementById("rmNote").textContent.includes("다음 사람")));
   await p.evaluate(()=>document.getElementById("rmMenu").click());
   assert.ok(await p.evaluate(()=>__g.P.inside?.dong==="62-1"&&!document.getElementById("card").hidden));

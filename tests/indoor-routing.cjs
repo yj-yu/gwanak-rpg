@@ -178,10 +178,10 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
 // Test every guided leg in the interiors below, including the two
 // arrivals and trips between side rooms that have to go through two doors.
 {
-  const window={THREE:require("../three.min.js")};
+  const window={THREE:require("../three.min.js"),KwanjeongVista(){}};
   const Rooms=window.Rooms={defs:{},register(id,d){this.defs[id]=d;}};
   const kit=window.PlayKit={L:(_,en,...args)=>en.replace(/\{[s#]\}/g,()=>args.shift()),hour:()=>12,rain:()=>false};
-  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-agorium.js","room-broadcast.js","room-tank.js","room-pharmacy.js","room-physics.js","room-pottery.js","room-studygarden.js"]){
+  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-agorium.js","room-broadcast.js","room-tank.js","room-pharmacy.js","room-physics.js","room-pottery.js","room-studygarden.js","building-geometry.js","room-roofwalk.js"]){
     new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"..",file),"utf8"))(
       window,Rooms,kit);
   }
@@ -379,8 +379,52 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     assert.deepEqual(data.last,[true,true,false,true]);assert.equal(data.best,4);
     assert.match(use("report"),/3\/4.*4\/4/);
   }
+  {
+    const {Raycaster,Vector3}=window.THREE;
+    const def=Rooms.defs["gw-roofwalk"],room=build(def),q=window.BuildingGeometry.libraryGarden();
+    assert.deepEqual(make(def,room).check().unreachable,[],"all seats and both doors on the roof");
+    const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0));
+    for(const x of q.stairs)for(let k=-1;k<=q.rises;k++){
+      const z=q.lip+(k+.5)*q.run;
+      ray.ray.origin.set(x,12,z);
+      const hits=ray.intersectObjects(room.floors,false);
+      assert(hits.length,"tread "+x+" "+k);
+      const h=hits[0].point.y;
+      assert(Math.abs(def.level(x,z)-h)<.0001);
+      assert(Math.abs(Math.max(0,Math.min(k+1,q.rises))*q.step-h)<.0001);
+    }
+    assert.equal(room.spots.filter(s=>s.id.startsWith("bench")).length,q.benches.length);
+    assert.equal(room.floors.length,3,"one pick mesh for each surface material");
+    for(const [x,z] of [[0,23],[30.8,12],[26.25,26.84],[1,35]]){
+      ray.ray.origin.set(x,12,z);
+      const hits=ray.intersectObjects(room.floors,false);
+      assert(hits.length&&hits.every(h=>Math.abs(h.point.y-def.level(x,z))<.0001));
+    }
+    for(const x of q.stairs){
+      // The first-person eye eases onto the initial riser without a jump.
+      for(let i=-6;i<q.rises*10+6;i++){
+        const z=q.lip+i*q.run/10;
+        const rise=def.level(x,z+q.run/10,true)-def.level(x,z,true);
+        assert(rise>=-1e-9&&rise<=q.step/10+1e-9);
+        assert(Math.abs(def.level(x,z,true)-def.level(x,z))<=q.step/2+.0001);
+      }
+    }
+    const screen=room.scene.getObjectByName("kw-roof-screen");
+    assert(screen);
+    const {position,normal}=screen.geometry.attributes;
+    for(let i=0;i<position.count;i++){
+      const n=new Vector3().fromBufferAttribute(normal,i);
+      assert(Math.abs(n.length()-1)<.0001,"all canopy and facade faces have a normal");
+    }
+    room.scene.traverse(part=>{
+      if(!part.isMesh)return;
+      assert(part.matrixWorld.elements.every(Number.isFinite));
+      if(part.instanceMatrix)assert(part.instanceMatrix.array.every(Number.isFinite));
+    });
+    console.log("PASS: Gate 9, seats, lawn and four flights of six steps");
+  }
   for(const id of [...examples,"gw-agorium","gw-dain","gw-broadcast","gw-tank","gw-pharmacy","gw-exchange","gw-balance","gw-physics","gw-pottery","gw-bloom","gw-law","gw-lawstacks","gw-music","gw-haedong","gw-council","gw-culture",
-    "gw-commons-919","gw-commons-918","gw-commons-923","gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk","gw-pool","gw-poolview","gw-design","gw-printroom","gw-maru","gw-studygarden"]){
+    "gw-commons-919","gw-commons-918","gw-commons-923","gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk","gw-pool","gw-poolview","gw-design","gw-printroom","gw-maru","gw-studygarden","gw-roofwalk"]){
     const def=Rooms.defs[id],room=build(def);
     if(id.startsWith("gw-lecture-")){
       const use=id=>room.spots.find(s=>s.id===id).fn();
@@ -521,7 +565,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
     }
   }
-  assert.equal(legs,1100);
+  assert.equal(legs,1116);
   assert(turns<2*legs,"avoid grid zigzags on open stretches");
   console.log("PASS: guided walks across campus",legs,"routes,",turns,"turns");
 }

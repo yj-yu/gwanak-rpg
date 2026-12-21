@@ -3,7 +3,7 @@
    Four draws share one small noise tile. All resources belong to this visit. */
 (function(){
 "use strict";
-window.KwanjeongVista=function(c,light){
+window.KwanjeongVista=function(c,light,height=35.25){
   const {TH:T,scene,low}=c;
   let seed=6291;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -101,7 +101,7 @@ window.KwanjeongVista=function(c,light){
   const jamb=[50.317987,381.948622];
   const landing=site?(window.CentralLib?.gate5?.threshold??
     Math.max(grade(...jamb),g.hAt(...jamb))+.06):0;
-  const floor=landing+35.25;
+  const roof=height===18,floor=landing+height;
   // Standalone room previews do not load geography. Preserve the broad
   // direction of the ridge and the footprint of the opposite library wing.
   function previewHeight(x,z){
@@ -201,7 +201,7 @@ window.KwanjeongVista=function(c,light){
           }
         }
       }else band(bottom,top,type,bright,floors);
-      band(top,top+(pharmacy?.45:.51),3,bright+.19,1);
+      band(top,top+(pharmacy?.45:roof&&type===1?1.04:.51),3,bright+.19,1);
     }
     if(pharmacy){
       const xs=points.map(p=>p[0]),mid=(Math.min(...xs)+Math.max(...xs))*.5,len=Math.max(...xs)-Math.min(...xs);
@@ -213,9 +213,21 @@ window.KwanjeongVista=function(c,light){
       }
     }
   }
+  if(roof){
+    // The planted terrace covers only the front of the main roof. Both
+    // service rooms and the space between them need the rest of that slab.
+    // The collision outline has a cut for the tunnel below, the roof does not.
+    const main=site&&g.B.find(b=>b.dong==="62");
+    const outer=main&&(main._clibP||main.p);
+    const points=outer?.length>=3?outer.map(q=>local(...q)):
+      [[59.15,72.54],[59.21,51.74],[66,51.81],[66.17,18.63],[60.86,18.58],
+       [60.91,1.89],[-27.48,.89],[-27.57,27.7],[-37.33,27.58],[-37.42,52.2],
+       [-29.56,52.31],[-29.67,71.56],[25.74,72.17]];
+    building(points,-.04,6,1);
+  }
   if(site){
     for(const b of g.B){
-      if(b===site||b.collapsed||!Number.isFinite(b.top)||b.p.length<3)continue;
+      if(b===site||(roof&&b.dong==="62")||b.collapsed||!Number.isFinite(b.top)||b.p.length<3)continue;
       const [x,z]=local(...b.c);
       if(hypot(x,z)>(low?310:435))continue;
       const p=b._clibP||b.p,kind=b.dong==="20"?6:b.dong==="62"?1:2;
@@ -241,7 +253,7 @@ window.KwanjeongVista=function(c,light){
       }
     }
   }else{
-    building([[-37,52],[-37,27],[-27,27],[-27,2],[61,2],[61,52]],-16.5,6,1);
+    if(!roof)building([[-37,52],[-37,27],[-27,27],[-27,2],[61,2],[61,52]],-16.5,6,1);
     // Simplified OSM outlines and grades for the map-free room preview.
     building([[58.4,-47.3],[58.5,-67.9],[-36.4,-68.7],[-36.4,-48],[32.1,-47.4]],1.45,5,6);
     building([[160,-96],[151,-115],[68,-77],[77,-58]],-6.8,4,2);
@@ -354,7 +366,7 @@ window.KwanjeongVista=function(c,light){
         const k=i*16,x=a[k+12],z=a[k+14];
         if(!Number.isFinite(x+z)||hypot(x-ox,z-oz)>(low?210:310))continue;
         const [u,v]=local(x,z);
-        if(abs(u)<48&&abs(v)<19)continue;
+        if(abs(u)<48&&abs(v)<19||roof&&u>-38&&u<67&&v>0&&v<73)continue;
         const h=Math.abs(a[k+5])*(key==="pine"?9.2:8.1);
         if(h>.6&&h<28)woods.push([u,a[k+13]-floor+h*.73,v,h*.316]);
       }

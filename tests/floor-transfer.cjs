@@ -46,7 +46,7 @@ const {goFloor}=win.IndoorAccess;
     win.IndoorAccess.offer(b,(_label,_fn,_primary,key)=>buttons.push(key));
     const direct=["indoor-visit","indoor-"+floor+"f"];
     if(dong==="62-1"){
-      direct.splice(1,0,"indoor-1f");
+      direct.splice(1,0,"indoor-1f");direct.push("indoor-5f");
       // Two walking entrances share an interior. Picking the lower one
       // must not cause a separate fetch or open the reading hall.
       Rooms.defs["gw-maru"]={id:"gw-maru",dong};
@@ -76,6 +76,26 @@ const {goFloor}=win.IndoorAccess;
     assert(await goFloor(current,"gw-"+alt));
     assert.equal(current,"gw-"+alt);
     assert.equal(requested.length,n+(dong==="62-1"?2:1));
+    if(dong==="62-1"){
+      const start=requested.length,roof="gw-roofwalk";
+      // In the standalone preview, the footprint script hasn't run yet.
+      // During a normal campus visit, the shared script is already available.
+      const up=goFloor(current,roof);
+      assert.equal(requested[start].src,"building-geometry.js?v=123abc");
+      win.BuildingGeometry={};requested[start].onload();
+      await new Promise(resolve=>setImmediate(resolve));
+      assert.equal(requested[start+1].src,"room-roofwalk.js?v=123abc");
+      Rooms.defs[roof]={id:roof,dong};requested[start+1].onload();
+      assert(await up);assert.equal(current,roof);
+      assert.equal((await win.IndoorAccess.prepare(b,"5")).id,roof);
+      for(const target of [main,"gw-maru",garden]){
+        assert(await goFloor(roof,target));
+        assert.equal(current,target);
+        assert(await goFloor(target,roof));
+        assert.equal(current,roof);
+      }
+      assert.equal(requested.length,start+2);
+    }
   }
   // Three floors share one lazy script. Test each directed journey,
   // including upper-to-upper, and reject cross-building and no-op requests.

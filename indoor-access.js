@@ -26,6 +26,7 @@ const entryNames=()=>({
   commons:L("생활관 상상 찻집","Imagined residence tea lounge"),
   library:L("중앙도서관 열람실","Central Library reading room"),
   kwanjeong:L("관정관 8A 열람실","Kwanjeong Library 8A"),
+  roofwalk:L("5층 9번 문과 옥상정원","Gate 9 and rooftop garden on 5F"),
   maru:L("1층 5번 출입구에서 걷기","Walk from Gate 5 on 1F"),
   studygarden:L("관정관 2층 헤리티지 라운지","Kwanjeong Heritage Lounge 2F"),
   admin:L("행정관 안내홀","Administration Hall"),
@@ -73,7 +74,8 @@ function connect(main,...others){
 connect("agorium",{floor:-1,room:"dain"});
 connect("law",{floor:3,room:"lawstacks"});
 connect("haedong",{floor:3,room:"council"});
-connect("kwanjeong",{floor:1,room:"maru",builder:"studygarden"},{floor:2,room:"studygarden",builder:"studygarden"});
+connect("kwanjeong",{floor:1,room:"maru",builder:"studygarden"},{floor:2,room:"studygarden",builder:"studygarden"},
+  {floor:5,room:"roofwalk",builder:"roofwalk"});
 connect("moa",{floor:3,room:"moalight"});
 connect("dure",{floor:3,room:"rehearsal"});
 connect("observatory",{floor:2,room:"dome"});
@@ -106,8 +108,9 @@ function load(src){
 }
 async function dedicated(kind){
   const builder=builders.get(kind)||kind;
+  if(kind==="roofwalk"&&!window.BuildingGeometry)await load("building-geometry.js");
   const script=load("room-"+builder+".js");
-  if(kind==="kwanjeong")await Promise.all([script,load("kwanjeong-vista.js")]);
+  if(kind==="kwanjeong"||kind==="roofwalk")await Promise.all([script,load("kwanjeong-vista.js")]);
   else await script;
   const def=Rooms.defs[kind==="cafeteria"?"gw-dining":"gw-"+kind];
   if(!def)throw Error("Missing room "+kind);

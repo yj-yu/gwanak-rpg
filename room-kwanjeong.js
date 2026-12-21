@@ -25,7 +25,8 @@ Rooms.register("gw-kwanjeong",{
     {id:"bag",n:L("낡은 가방","Satchel"),viewSpot:s=>s.read&&!s.replied?"reply":"note",
       pos:[5.83,1.382,-sill+.752],look:[6.242,.97,-sill+.057]},
     {id:"sky",n:L("풍경 전환","Change sky"),use:"weather"},
-    {id:"lift",n:L("2층 헤리티지 라운지","2F Heritage Lounge"),use:"lift"}
+    {id:"lift",n:L("2층 헤리티지 라운지","2F Heritage Lounge"),use:"lift"},
+    {id:"roof",n:L("5층 옥상정원","Rooftop garden 5F"),use:"roof"}
   ],
   build(c){
     const {TH:T,scene,low,mat,tex,box,cyl,panel,solid,spot,visitData:stay}=c;
@@ -269,19 +270,25 @@ Rooms.register("gw-kwanjeong",{
     }
     label("8A",L("이성의 방","Reading Room"),2.72,.67,back-.28,3.41,0,-pi/2);
     label("8F",L("나가는 곳","Exit"),1.43,.351,back-.282,2.914,1.91,-pi/2);
-    const liftZ=5.79;
-    box(.19,2.62,2.16,ink,back-.341,1.31,liftZ,no);
-    for(const side of sides){
-      box(.064,2.418,.971,metal,back-.472,1.21,liftZ+side*.493,no);
-      box(.021,2.394,.04,champagne,back-.515,1.2,liftZ+side*.961,no);
+    const loungeZ=5.79,roofZ=9.16;
+    for(const liftZ of [loungeZ,roofZ]){
+      box(.19,2.62,2.16,ink,back-.341,1.31,liftZ,no);
+      for(const side of sides){
+        box(.064,2.418,.971,metal,back-.472,1.21,liftZ+side*.493,no);
+        box(.021,2.394,.04,champagne,back-.515,1.2,liftZ+side*.961,no);
+      }
+      box(.09,.33,.141,ink,back-.318,1.16,liftZ+1.23,no);
+      cyl(.039,.039,.013,lamp,back-.368,1.09,liftZ+1.23,{rz:pi/2,cast:false});
+      label(liftZ===loungeZ?"2F":"5F",liftZ===loungeZ?L("헤리티지 라운지","Heritage Lounge"):L("옥상정원","Roof garden"),1.73,.423,back-.321,2.94,liftZ,-pi/2);
     }
-    box(.09,.33,.141,ink,back-.318,1.16,liftZ+1.23,no);
-    cyl(.039,.039,.013,lamp,back-.368,1.09,liftZ+1.23,{rz:pi/2,cast:false});
-    label("2F",L("헤리티지 라운지","Heritage Lounge"),1.73,.423,back-.321,2.94,liftZ,-pi/2);
     solid(X-.71,X,-Z,Z);
     spot({id:"exit",x:back-.97,z:0,r:.82,n:L("열람실 나가기","Leave the reading room"),fn(){Rooms.close();return false;}});
-    spot({id:"lift",x:back-1.06,z:liftZ,r:.904,n:L("엘리베이터로 2층 헤리티지 라운지 가기","Take the lift to the 2F Heritage Lounge"),
+    spot({id:"lift",x:back-1.06,z:loungeZ,r:.904,n:L("엘리베이터로 2층 헤리티지 라운지 가기","Take the lift to the 2F Heritage Lounge"),
       fn(){IndoorAccess.goFloor("gw-kwanjeong","gw-studygarden");return false;}});
+
+    spot({id:"roof",x:back-1.06,z:roofZ,r:.904,n:L("엘리베이터로 5층 옥상정원 가기","Take the lift to the 5F garden"),
+      pick:[back-.528,1.36,roofZ,.097,2.71,2.1],
+      fn(){IndoorAccess.goFloor("gw-kwanjeong","gw-roofwalk");return false;}});
 
     // One moulded swivel chair mesh reused at every table. The off-white
     // shell narrows at the base and wraps a recessed slate-coloured back.

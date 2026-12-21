@@ -732,11 +732,11 @@ API.input=e=>{
 };
 function bind(){if(kd)return;
   const key=e=>/^Key[A-Z]$/.test(e.code)&&/^[\u3131-\u318e\uac00-\ud7a3]$/.test(e.key)?e.code.slice(3).toLowerCase():(e.key||"").toLowerCase();
-  kd=e=>{if(!openFlag)return;const k=key(e);
-    if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","e","v","escape","1","2","3","4","5","6"," "].includes(k)){e.preventDefault();e.stopImmediatePropagation();}
+  kd=e=>{if(!openFlag)return;const k=key(e),number=/^[1-7]$/.test(k);
+    if(number||["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","e","v","escape"," "].includes(k)){e.preventDefault();e.stopImmediatePropagation();}
     if(k==="escape"){close();return;}if(k==="e"||k===" "){if(!e.repeat)useNear();return;}
     if(k==="v"){if(!e.repeat)$("rmView").onclick();return;}
-    if(/^[1-6]$/.test(k)){const c=(cur.cams||[])[+k-1];if(c&&!e.repeat)setCam(c.id);return;}
+    if(number){const c=(cur.cams||[])[+k-1];if(c&&!e.repeat)setCam(c.id);return;}
     keys[k]=true;};
   ku=e=>{keys[key(e)]=false;};rs=()=>resize();
   if(!window.IndoorAccess){addEventListener("keydown",kd,true);addEventListener("keyup",ku,true);}

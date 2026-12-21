@@ -33,6 +33,7 @@ function level(x,z,smooth){
 const base={id:"steps",n:L("계단 아래","Lower steps"),walk:"base",yaw:pi/2,pitch:-.19};
 const landing={id:"up",n:L("마루 위","Upper steps"),walk:"top",yaw:pi/2,pitch:.05};
 const lift={id:"lift",n:L("8층 열람실","Reading room 8F"),use:"lift"};
+const roof={id:"roof",n:L("5층 옥상정원","Rooftop garden 5F"),use:"roof"};
 const lower={id:"gate",n:L("5번 출입구","Gate 5"),walk:"exit",yaw:pi,pitch:.01};
 const canopy={id:"canopy",n:L("나무 그늘","Canopy"),viewSpot:()=>"leaves",
   pos:[-39.86,H+1.36,-1.35],look:[-40.56,H+1.37,-2.69]};
@@ -46,7 +47,7 @@ for(const lowerEntry of [true,false]){
       L("2층 관악의 테이블과 빛의 길","Gwanak Table and Path of Light, 2F"),
     bounds:{x0:left,x1:7.45,z0:rear,z1:gate},h:2.4,far:110,level,
     spawn:lowerEntry?{x:0,z:gate-1.91,cam:0,pitch:-.021}:{x:-38.86,z:.045,cam:pi/2,pitch:.032},
-    cams:lowerEntry?[base,landing,canopy,lift,journal,lower]:[canopy,journal,base,lift,lower,landing],
+    cams:lowerEntry?[base,landing,canopy,lift,journal,lower,roof]:[canopy,journal,base,lift,lower,landing,roof],
     build
   });
 }
@@ -429,7 +430,7 @@ function build(c){
   }
   sign(L("← 관정마루","← Kwanjeong Maru"),"02    HERITAGE LOUNGE",3.01,.686,.05,2.48,-3.23);
   for(const s of sides)box(.014,.998,.014,slate,.05+s*1.19,3.306,-3.23,no);
-  // The lift is a transfer to the reading room. Taking the stairs to 2F
+  // The lift goes to the reading room or to the garden. Taking the stairs to 2F
   // stays inside this scene. The campus doorway remains the same on exit.
   const liftX=4.472;
   box(3.827,3.82,.356,walnut,liftX,1.91,-3.163,no);
@@ -442,6 +443,14 @@ function build(c){
   spot({id:"lift",x:liftX,z:-2.226,r:.888,n:L("8층 열람실로 이동","Go to the 8F reading room"),
     pick:[liftX,1.408,-2.91,2.435,2.815,.095],fn(){
       IndoorAccess.goFloor(c.def.id,"gw-kwanjeong");return false;
+    }});
+  const call=liftX-1.632;
+  sign(L("5층 정원","Garden"),"5F",.538,.417,call,1.83,-2.911);
+  box(.144,.348,.104,dark,call,1.218,-2.956,no);
+  box(.077,.079,.048,lit,call,1.261,-2.887,no);
+  spot({id:"roof",x:call,z:-2.226,r:.754,n:L("5층 옥상정원으로","Go to the 5F rooftop garden"),
+    pick:[call,1.529,-2.895,.55,1.1,.083],fn(){
+      IndoorAccess.goFloor(c.def.id,"gw-roofwalk");return false;
     }});
   // The 2026 layout has a low central ceiling, a slightly higher rest area
   // and an atrium open toward the old library. Keep the two axes free.
