@@ -100,6 +100,7 @@
     g.setIndex(indices);
     g.addGroup(0,caps,0);
     g.addGroup(caps,indices.length-caps,1);
+    g.userData.campusShell=true;
     return g;
   }
 

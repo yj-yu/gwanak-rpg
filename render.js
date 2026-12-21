@@ -1300,7 +1300,21 @@ function install(g){G=g;R=g.renderer;
     const scLen=G.scene.children.length;
     if(bqPend>0||staticFrozen===scLen)return;
     staticFrozen=scLen;
-    for(const b of G.B){const m=b.mesh;if(!m||b.collapsed)continue;if(m.matrixAutoUpdate||m._fy!==m.position.y){m._fy=m.position.y;m.updateMatrix();m.updateMatrixWorld(false);m.matrixAutoUpdate=false;}}
+    for(const b of G.B){
+      const m=b.mesh;
+      if(!m||b.collapsed||(!m.matrixAutoUpdate&&m._fy===m.position.y))continue;
+      // A builder can arrive after the queue first empties. It reuses the
+      // mesh but replaces its ground-relative shell with world coordinates.
+      if(m._fy===undefined&&m.geometry?.userData?.campusShell){
+        const shell=m.geometry;
+        shell.addEventListener("dispose",function release(){
+          shell.removeEventListener("dispose",release);
+          m.matrixAutoUpdate=true;
+          staticFrozen=0;
+        });
+      }
+      m._fy=m.position.y;m.updateMatrix();m.updateMatrixWorld(false);m.matrixAutoUpdate=false;
+    }
     for(const nm of ["gwanak-mountain-streams","gwanaksan-summit-landmarks","clubFairTents","gigBoard","siegePoles","siegeFlags"]){
       const g0=G.scene.getObjectByName(nm);if(!g0||g0._gwFrz)continue;g0._gwFrz=true;g0.updateMatrixWorld(true);
       g0.traverse(o=>{if(!o.isSkinnedMesh)o.matrixAutoUpdate=false;});
