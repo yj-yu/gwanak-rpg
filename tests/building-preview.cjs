@@ -28,6 +28,7 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
   assert.equal(tower.fl,10,'302 must start with its registered ten floors');
   close(tower.h,39.7);
   let corrected = 0, libraries = 0;
+  const apartments = [];
   for (const b of result) {
     const raw=D.b[b.i], heights=b.p.map(([x,z])=>terrain(x,z));
     const low=Math.min(...heights), high=Math.max(...heights);
@@ -43,6 +44,20 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
       assert.deepEqual(mesh.index.array,old.index.array);
       old.dispose();
       libraries++;
+      continue;
+    }
+    if (!raw.d && /^[A-I]$/.test(raw.n) && raw.c[0]>500 && raw.c[1]<-550) {
+      apartments.push(raw.n);
+      assert.equal(b.fl,5,raw.n+' needs five storeys before the district loads');
+      close(b.h,14.95);
+      close(b.top,low+.08+14.95);
+      const mesh=b.mesh.geometry,old=geometry.shell(b.p,raw.h+high-low,false);
+      mesh.computeBoundingBox();
+      close(mesh.boundingBox.max.y+b.mesh.position.y,b.top);
+      assert.deepEqual(mesh.index.array,old.index.array);
+      old.dispose();
+      assert.equal(geometry.shellProfile({...raw,c:[0,0]},low,high,terrain),null);
+      assert.equal(geometry.shellProfile({...raw,n:'J'},low,high,terrain),null);
       continue;
     }
     if (!profile) {
@@ -70,6 +85,7 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
   }
   assert.equal(corrected,75);
   assert.equal(libraries,2);
+  assert.equal(apartments.sort().join(''),'ABCDEFGHI');
   assert.equal(JSON.stringify(D.b),snapshot);
   for (const b of result) {scene.remove(b.mesh);b.mesh.geometry.dispose();}
 }
@@ -77,11 +93,11 @@ for (const input of [{d:'62-1'},{d:'16-1'},{d:'302',layer:1},{d:'302',wingOf:'30
                      {d:'302',shelterType:'gazebo'},{d:'_test'}]) {
   assert.equal(geometry.shellProfile(input,5,10),null);
 }
-// Opting out of the detailed library must keep the ordinary boot shell.
-const off=vm.createContext({THREE,location:{search:'?clib=0'},URLSearchParams});
+// Opting out of either district must keep the ordinary boot shells.
+const off=vm.createContext({THREE,location:{search:'?clib=0&zs=0'},URLSearchParams});
 off.window=off;
 vm.runInContext(read('building-geometry.js'),off);
-for(const b of D.b.filter(b=>b.d==='62'||b.d==='62-1')){
+for(const b of D.b.filter(b=>b.d==='62'||b.d==='62-1'||/^[A-I]$/.test(b.n))){
   assert.equal(off.BuildingGeometry.shellProfile(b,50,50,()=>50),null);
 }
 // With the engineering module present, one visible tower and its lower wings

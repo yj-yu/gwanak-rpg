@@ -105,8 +105,8 @@ SPEC["86"]=S_({fl:6,fh:4.37,floorSource:"서울시 건축물대장 표제부",wa
 SPEC["68"]=S_({fl:2,fh:5.5,exterior:powerPlant68,src:"198"});
 SPEC["68-1"]=S_({fl:4,fh:4.99,floorSource:"서울시 건축물대장 표제부",wall:TL.CRM,blank:TL.CRM,strip:{tile:TL.GTE,at:[0.3,0.7]},src:"199"});
 SPEC["121"]=S_({registeredHeight:11,fl:3,fh:3.37,floorSource:"서울시 건축물대장 표제부",wall:TL.BEI,blank:TL.BEIb,alt:{when:"odd",tile:TL.APW,blank:TL.APW},cap:TR.W,kit:false,src:"170"});
-// The seven faculty apartment register entries share a 14.95 m height and five storeys.
-SPEC["122"]=S_({fl:5,fh:2.75,registeredHeight:14.95,floorSource:"서울시 건축물대장 표제부",wall:TL.APS,blank:TL.BEIb,
+const facultyHousing=window.BuildingGeometry.facultyHousing;
+SPEC["122"]=S_({fl:facultyHousing.floors,fh:2.75,registeredHeight:facultyHousing.height,floorSource:"서울시 건축물대장 표제부",wall:TL.APS,blank:TL.BEIb,
   roof:"flat",roofT:TR.DG,dorm:1,kit:false,src:"SNU Campus Map 122-1…122-7"});
 SPEC["936"]=S_({fl:10,fh:(30.5-.88)/10,registeredHeight:30.5,floorSource:"서울시 건축물대장 표제부",dorm:1,wall:TL.STN,blank:TL.STNb});
 for(const d of ["922","923","924","925","926"])SPEC[d]=Object.assign({},SPEC["921"],{src:String(186+(+d-922))});
@@ -128,10 +128,10 @@ for(const key of ["931","932","933","934","935"]){
 // 동 번호 없는 외곽선(이름, 중심)
 const NAMED=[["수의대부속동물병원 중앙 건물",[187.2,-672.7],"vet-center"],["수의대부속 동물병원",[154.1,-679.4],"80-1"],["대림국제관",[252.5,-494.5],"137-2"],["학생군사교육단",[312.5,596.4],"66b"],
   ["국제백신연구소",[781.0,-301.2],"950"],["국제백신연구소",[768.4,-226.7],"950b"],["코웨이 R&D 센터",[835.5,-360.0],"945"],
-  ["삼성전자서울대연구소",[833.2,-549.4],"944"],["게스트하우스",[810.2,-626.5],"125-2"],["919D",[691.1,-64.2],"919D"],["919A",[654.9,-159.6],"919A"],["919C",[694.5,-85.1],"919C"],["총장 공관",[561.7,-531.0],"121"],["파워플랜트",[349.1,-466.1],"68"],["신림변전소",[337.4,-518.3],"68-1"],["직원아파트",[774.7,-556.2],"936"],
-  ...[["A",[543.7,-556.6]],["B",[578.6,-583.1]],["C",[522.7,-579.5]],["D",[570.3,-613.9]],["E",[527.0,-638.7]],["F",[566.5,-665.2]],["G",[523.1,-665.2]],["H",[560.7,-688.3]],["I",[532.1,-707.0]]].map(([n,c])=>[n,c,"122"])];
+  ["삼성전자서울대연구소",[833.2,-549.4],"944"],["게스트하우스",[810.2,-626.5],"125-2"],["919D",[691.1,-64.2],"919D"],["919A",[654.9,-159.6],"919A"],["919C",[694.5,-85.1],"919C"],["총장 공관",[561.7,-531.0],"121"],["파워플랜트",[349.1,-466.1],"68"],["신림변전소",[337.4,-518.3],"68-1"],["직원아파트",[774.7,-556.2],"936"]];
 function keyOf(b){if(!b)return null;
   if(b.dong){if(b.dong==="950"||b.dong==="945"||b.dong==="944")return null;return SPEC[b.dong]?b.dong:null;}
+  if(facultyHousing.matches(b.name,b.c))return "122";
   for(const [n,c,k] of NAMED)if(b.name===n&&Math.hypot(b.c[0]-c[0],b.c[1]-c[1])<3)return k;return null;}
 API.keyOf=keyOf;
 const OTHER=b=>{try{const d=b.dong;return !!((window.ZoneNatsci&&ZoneNatsci.owns&&ZoneNatsci.owns(d))||(window.ZoneHumSoc&&!ZoneHumSoc.off&&ZoneHumSoc.owns(b))||(window.ZoneArts&&ZoneArts.owns&&ZoneArts.owns(b))||(window.ZoneEng&&!ZoneEng.off&&ZoneEng.owns&&ZoneEng.owns(b))||(d==="138"&&QS.get("b138")!=="0"));}catch(e){return false;}};

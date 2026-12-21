@@ -15,7 +15,8 @@
 
   // Share the library's two elevation datums with central-library.js, including
   // on cold loads when the boot loop can run before that script is available.
-  const libraryEnabled = !(window.location?.search && new URLSearchParams(window.location.search).get('clib') === '0');
+  const query = window.location?.search ? new URLSearchParams(window.location.search) : null;
+  const libraryEnabled = query?.get('clib') !== '0';
   function libraryRoof(dong, polygon, hAt) {
     const heights = polygon.map(([x,z])=>hAt(x,z)).sort((a,b)=>a-b);
     const ground = heights[0];
@@ -24,11 +25,39 @@
     return {ground, g25, top:Math.max(g25+24,heights[heights.length-1]+7)};
   }
 
+  // The campus map groups A through I under 122. The seven register entries
+  // agree on height and storeys but do not identify nine separate addresses.
+  // Match the district's existing footprints by both name and map position.
+  const housingCenters = new Map([
+    ['A', [543.7, -556.6]],
+    ['B', [578.6, -583.1]],
+    ['C', [522.7, -579.5]],
+    ['D', [570.3, -613.9]],
+    ['E', [527.0, -638.7]],
+    ['F', [566.5, -665.2]],
+    ['G', [523.1, -665.2]],
+    ['H', [560.7, -688.3]],
+    ['I', [532.1, -707.0]]
+  ]);
+  const facultyHousing = {
+    floors:5, height:14.95,
+    matches(name,center) {
+      const c = housingCenters.get(name);
+      return !!(c && center && Math.hypot(center[0]-c[0],center[1]-c[1])<3);
+    }
+  };
+  const south = query?.get('zs');
+  const showHousing = !south || south === '1' || south.split(',').includes('122');
+
   function shellProfile(source, low, high, hAt) {
     if (source.wingOf || source.layer > 0 || source.shelterType) return null;
     if (libraryEnabled && (source.d === '62' || source.d === '62-1') && hAt && source.p?.length >= 3) {
       const {ground, top} = libraryRoof(source.d, source.p, hAt);
       return {fl:source.d === '62' ? 6 : 8, h:top-ground, H:top-low};
+    }
+    if (showHousing && !source.d && facultyHousing.matches(source.n,source.c)) {
+      // As in the detailed facade, start 8 cm above the downhill corner.
+      return {fl:facultyHousing.floors, h:facultyHousing.height, H:facultyHousing.height+.08};
     }
     const base = previewBase.get(source.d);
     if (base == null) return null;
@@ -286,5 +315,5 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     material.customProgramCacheKey = () => 'building-fill-light';
     return material;
   }
-  window.BuildingGeometry={shell,shellProfile,libraryRoof,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  window.BuildingGeometry={shell,shellProfile,libraryRoof,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();

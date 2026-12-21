@@ -35,17 +35,28 @@ const { chromium } = require('playwright');
         .every(k=>window[k]?.ready), null, {timeout:480000,polling:500});
     const data = await page.evaluate(() => earlyRoofs.map(s => {
       const b = __g.B.find(v => v.i===s.i);
-      return {...s, final:b.top, floors:b.fl, record:CampusRegister[s.id]};
+      return {...s, final:b.top, floors:b.fl, record:CampusRegister[s.id],
+        apartment:ZoneSouth.keyOf(b)==='122'?b.name:null};
     }));
     assert.ok(data.length>0);
     let previous=0, current=0;
-    const library=[];
+    const library=[],apartments=[];
     for (const d of data) {
       if (d.id==='62'||d.id==='62-1') {
         assert.ok(Math.abs(d.roof-d.top)<.001 && Math.abs(d.top-d.final)<.001,'library roof at '+d.id);
         assert.equal(d.fl,d.floors,d.id);
         library.push(d.id);
         console.log('PASS',d.id,d.fl,'storeys, roof change (m)',(d.final-d.raw).toFixed(2),'->',(d.final-d.top).toFixed(2));
+        continue;
+      }
+      if (d.apartment) {
+        const from=Math.abs(d.final-d.raw),to=Math.abs(d.final-d.top);
+        assert.equal(d.fl,5,d.apartment);
+        assert.equal(d.floors,d.fl,d.apartment);
+        assert.equal(d.h,14.95,d.apartment);
+        assert.ok(Math.abs(d.roof-d.top)<.001 && to<.2 && to<from,'faculty housing '+d.apartment);
+        apartments.push(d.apartment);
+        console.log('PASS housing',d.apartment,from.toFixed(2),'->',to.toFixed(2));
         continue;
       }
       assert.equal(d.fl,d.record.floors,d.id);
@@ -59,7 +70,9 @@ const { chromium } = require('playwright');
     }
     assert.deepEqual(library.sort(),['62','62-1']);
     assert.deepEqual(errors,[]);
-    const registered=data.length-library.length;
+    assert.equal(apartments.sort().join(''),'ABCDEFGHI');
+    const registered=data.length-library.length-apartments.length;
+    assert.equal(registered,75);
     console.log('PASS',registered,'buildings, mean change in roof elevation (m)',
       (previous/registered).toFixed(2),'->',(current/registered).toFixed(2));
   } finally {
