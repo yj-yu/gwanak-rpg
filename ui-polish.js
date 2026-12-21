@@ -167,7 +167,29 @@ body:has(#core-pill:not([hidden])) #hx-now{display:none}
   #gm-menu .gm-head .sp{display:none}
   #gm-menu .gm-x{grid-column:2;grid-row:1/3}
  }
- #ui-map .ui-sheet{height:92vh!important}
+ /* The sheet is zoomed for text legibility. Size it in its grid cell. */
+ #ui-map{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+ #ui-map.ui-ov>.ui-sheet{box-sizing:border-box;width:100%!important;max-height:min(100%,88vh)!important;height:92vh!important}
+ #ui-map .ui-legend{right:64px}
+ #ui-map #ui-pick{box-sizing:border-box;overflow:auto;overflow-wrap:anywhere;z-index:1;max-height:calc(50% - 30px);padding:6px}
+ #ui-map #ui-pick h3{font-size:16px;line-height:1.2}
+ #ui-map #ui-pick .acts{gap:4px;margin-top:4px}
+ #ui-map #ui-pick .acts button{padding:3px 5px}
+ #ui-map #ui-pick :is(#ui-go,#tx-go,#ui-close2){flex:1 1 0;min-width:0;padding-inline:3px;line-height:1.2;word-break:keep-all;overflow-wrap:anywhere}
+ #ui-map #ui-pick #ui-go{flex-grow:1.73}
+ #ui-map #ui-pick #tx-go{min-width:49px}
+ #ui-map #ui-go small{white-space:normal;word-break:keep-all;text-wrap:balance}
+ @media (orientation:landscape) and (max-height:500px){
+  #ui-map .ui-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;padding-block:4px}
+  #ui-map .ui-head .sp{display:none}
+  #ui-map #ui-search{order:0;width:100%;box-sizing:border-box}
+  #ui-map #ui-pick{left:5px;bottom:5px;right:auto;width:min(305px,calc(50% - 24px));max-height:calc(100% - 10px);padding:5px}
+  #ui-map .ui-mapwrap:has(#ui-pick:not([hidden])) .ui-legend{left:min(300px,calc(50% - 12px))}
+  #ui-map .ui-legend{top:8px;bottom:auto;max-width:none;overflow-x:auto;flex-wrap:nowrap}
+  #ui-map .ui-mf{flex-wrap:nowrap}
+  #ui-map .ui-mf button{flex:none}
+  #ui-map .ui-lg2{display:none}
+ }
 }
 @media (max-width:760px) and (prefers-reduced-motion:no-preference),(max-height:500px) and (pointer:coarse) and (prefers-reduced-motion:no-preference){.ui-ov>.ui-sheet,#gm-menu .book,.cl-ov .cl-box{animation:hxUp .22s ease-out}}
 @keyframes hxUp{from{transform:translateY(40px);opacity:.5}}
