@@ -123,12 +123,13 @@ ok('W로 걷기',w1.d>1&&w4.d>1,JSON.stringify([w1,w4]));
 const ratio=(w4.d/w4.minutes)/(w1.d/w1.minutes);
 ok('시계가 네 배 빠르면 게임 1분 동안 걸은 거리는 약 4분의 1',w1.speed===1&&w4.speed===4&&ratio>.18&&ratio<.32,ratio);
 // 5) 부수기. 카메라가 옮겨진 뒤 실제 화면에서 도서관에 닿는 점을 한 번 누른다.
-// 건물의 중심은 빈 중정에 있을 수 있고, 위쪽은 상태판에 가려질 수 있다.
+// 빈 중정과 뒤늦게 뜨는 보상 알림 자리는 피해 도서관을 옆에 두고 찾는다.
 await p.evaluate(()=>{
   const g=__g,lib=g.BYDONG.get('62');
   const [x,z]=g.freeSpot(lib.c[0]-37,lib.c[1]-39,...lib.c);
   g.P.x=x;g.P.z=z;
-  g.setSmash(true);g.camDist=128;g.camPitch=1.04;g.camYaw=Math.atan2(x-lib.c[0],z-lib.c[1]);
+  g.setSmash(true);g.camDist=180;g.camPitch=1.04;
+  g.camYaw=Math.atan2(x-lib.c[0],z-lib.c[1])+Math.PI/2;
   window.__lib=lib;
 });
 await p.keyboard.press('2');
@@ -138,8 +139,8 @@ const clickTarget=await p.waitForFunction(()=>{
   const v=new THREE.Vector3(b.c[0],b.top-2,b.c[1]).project(g.camera);
   if(v.z>=1||v.z<=-1)return false;
   const cx=Math.round((v.x+1)*innerWidth/2),cy=Math.round((1-v.y)*innerHeight/2);
-  const hits=(x,y)=>document.elementFromPoint(x,y)?.id==='c'&&g.pick(x,y)===b;
-  for(const dy of [0,55,110,165,220,-55])for(const dx of [0,75,-75,150,-150,225,-225]){
+  const hits=(x,y)=>y>innerHeight*.33&&y<innerHeight*.8&&document.elementFromPoint(x,y)?.id==='c'&&g.pick(x,y)===b;
+  for(const dy of [0,55,-55,110,165])for(const dx of [0,-75,75,-150,150]){
     const x=cx+dx,y=cy+dy;
     if(hits(x,y)&&hits(x-5,y-5)&&hits(x+5,y+5))return [x,y];
   }
