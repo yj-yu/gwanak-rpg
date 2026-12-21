@@ -71,7 +71,13 @@ const COOP=[
    act:L("🎪 버들골 모임 자리 정돈하기 (20분)","🎪 Set up Budeulgol gathering spot (20 min)"),
    res:L("의자를 반듯하게 맞추고 안내판을 세웠다. 모임 준비 끝!","Lined up the chairs and planted the sign. Ready for the gathering!")}];
 
-const placeOf=at=>{const PX=window.Peak&&Peak._ext;if(!PX||!G)return null;return T(()=>PX.tgP[at](),null);};
+const placeOf=at=>{
+  const PX=window.Peak&&Peak._ext;if(!PX||!G)return null;
+  const tg=T(()=>PX.tgP[at](),null);
+  // The stands start 25 m from the lawn marker. Keep the co-op prompt,
+  // board and guide on the lawn without changing other Budeulgol goals.
+  return at==="budle"&&tg?.point&&tg.r>24?{...tg,r:24}:tg;
+};
 const placeLabel=at=>{const tg=placeOf(at);return tg?tr(tg.label||tg.name||""):"";};
 const atPlace=at=>{const PX=window.Peak&&Peak._ext,tg=placeOf(at);return !!(PX&&tg&&T(()=>PX.atTg(tg),false));};
 

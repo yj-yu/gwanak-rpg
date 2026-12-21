@@ -83,4 +83,29 @@ ok("회귀 확인: JX.val('meet')가 교수 R.cnt.meet를 정상 반환",JX.val(
 R.role="clicker";JX.Z.r.clicker={drill:7};
 ok("회귀 확인: Peak.cV에 FUNKEYS('drill')가 등록되어 전직/단계 시험에서 읽힘",ctx.Peak._ext.cV.drill&&ctx.Peak._ext.cV.drill()===7);
 
+// A board request on the lawn must not spend 20 minutes when E means take a seat.
+{
+  const park=require("../campus.json").a.find(a=>a.n==="버들골").p;
+  const c=park.reduce(([x,z],[u,v])=>[x+u/park.length,z+v/park.length],[0,0]);
+  const lawn=Object.freeze({c,r:60,label:"버들골",point:true}),px=ctx.Peak._ext;
+  px.tgP.budle=()=>lawn;
+  px.atTg=tg=>tg.point&&Math.hypot(G.P.x-tg.c[0],G.P.z-tg.c[1])<tg.r;
+  const item={id:"club_stage",uid:"lawn",fromRole:"busker",mine:false,done:false};
+  R.role="student";
+  JC.S.board=[item];JC.S.active=null;
+  let spent=0;
+  G.skipMinutes=n=>{spent+=n;};
+  const X=ctx.RPGX;
+  const clear=()=>!X.hint("")&&!X.interact()&&!item.done&&spent===0;
+  [G.P.x,G.P.z]=[415.65,396.19];
+  ok("미수락 잔디 의뢰가 풍산마당 객석에서 실행되지 않음",clear());
+  JC.accept(item.uid);
+  const dest=navProviders.flatMap(p=>p.fn()||[]).find(x=>x.id==="coop:"+item.uid);
+  ok("수락 후에도 무대와 객석은 잔디 의뢰 구역 밖",!!dest&&dest.r>0&&dest.r<Math.hypot(dest.x-395.5,dest.z-393)-27.2&&clear());
+  [G.P.x,G.P.z]=[393.6,402.2];
+  ok("광장에서 의뢰 시간을 소비하지 않음",clear());
+  [G.P.x,G.P.z]=c;
+  ok("같은 요청이 잔디에서 한 번만 완료됨",/자리 정돈/.test(X.hint(""))&&X.interact()&&item.done&&!X.interact()&&spent===20&&lawn.r===60);
+}
+
 process.exit(bad?1:0);
