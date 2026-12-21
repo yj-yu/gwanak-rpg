@@ -4,6 +4,18 @@ const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),asse
 const root=path.resolve(__dirname,"..");
 async function indoorScripts(){
   const read=f=>fs.readFileSync(path.join(root,f),"utf8");
+  const first=read("index.html").match(/<script>([\s\S]*?)<\/script>/)[1];
+  function preview(search,pathname="/gwanak-rpg/"){
+    const effects=[],hash="#visit";
+    const location={search,pathname,hash,replace(url){effects.push(url);}};
+    vm.runInNewContext(first,{URLSearchParams,location,window:{stop(){effects.push("stop");}}});
+    return effects;
+  }
+  for(const q of ["?interior=100&lang=en","?server=off&interior=70&floor=0","?interior=62-1&floor=8"])
+    assert.deepEqual(preview(q),["stop","interior.html"+q+"#visit"]);
+  for(const q of ["","?interior=not-listed","?interior=100&rooms=0","?interior=70&mode=gps","?mode=field&interior=100"])
+    assert.deepEqual(preview(q),[]);
+  assert.deepEqual(preview("?interior=100","/gwanak-rpg/interior.html"),[]);
   const requested=new Set(),Rooms={defs:{},register(id,d){this.defs[id]=d;}};
   const ctx=vm.createContext({
     location:{search:""},innerWidth:1100,innerHeight:700,URLSearchParams,Rooms,addEventListener(){},
