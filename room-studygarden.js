@@ -34,6 +34,7 @@ const base={id:"steps",n:L("계단 아래","Lower steps"),walk:"base",yaw:pi/2,p
 const landing={id:"up",n:L("마루 위","Upper steps"),walk:"top",yaw:pi/2,pitch:.05};
 const lift={id:"lift",n:L("8층 열람실","Reading room 8F"),use:"lift"};
 const roof={id:"roof",n:L("5층 옥상정원","Rooftop garden 5F"),use:"roof"};
+const mainDoor={id:"heritage",n:L("본관 연결 통로","Main Library passage"),walk:"walk",yaw:pi,pitch:-.093};
 const lower={id:"gate",n:L("5번 출입구","Gate 5"),walk:"exit",yaw:pi,pitch:.01};
 const canopy={id:"canopy",n:L("나무 그늘","Canopy"),viewSpot:()=>"leaves",
   pos:[-39.86,H+1.36,-1.35],look:[-40.56,H+1.37,-2.69]};
@@ -47,7 +48,8 @@ for(const lowerEntry of [true,false]){
       L("2층 관악의 테이블과 빛의 길","Gwanak Table and Path of Light, 2F"),
     bounds:{x0:left,x1:7.45,z0:rear,z1:gate},h:2.4,far:110,level,
     spawn:lowerEntry?{x:0,z:gate-1.91,cam:0,pitch:-.021}:{x:-38.86,z:.045,cam:pi/2,pitch:.032},
-    cams:lowerEntry?[base,landing,canopy,lift,journal,lower,roof]:[canopy,journal,base,lift,lower,landing,roof],
+    passageSpawn:{x:cross,z:6.75,cam:0,pitch:.023},
+    cams:lowerEntry?[base,landing,canopy,lift,journal,lower,roof,mainDoor]:[canopy,journal,base,lift,lower,landing,roof,mainDoor],
     build
   });
 }
@@ -551,9 +553,28 @@ function build(c){
   panel(6.531,2.33,basic(0xffffff,ridge),cross,H+1.332,rear+.046);
   spot({id:"ridge",x:cross,z:-6.73,r:.91,n:L("관악산 능선 살펴보기","Look at the ridge"),
     d:L("뒤를 돌아 빛의 길을 걸으면 본관의 옛 창이 보여요.","Turn around and follow the Path of Light to the windows of the old building.")});
-  sign(L("본관","Main Library"),"VERITAS  LUX  MEA",2.328,.55,cross,H+2.283,front-.545,pi);
-  spot({id:"walk",x:cross,z:10.34,r:.91,n:L("진리의 길","Path of Truth"),
-    d:L("1975년에 지은 본관의 바깥 벽이 지금은 관정관 안에 있어요.","You are standing inside Kwanjeong by the old library's 1975 outer wall.")});
+  // The old facade has a glazed double door at the crossing.
+  const portal=basic(0xffffff,tex(128,128,(g,w,h)=>{
+    const a=g.createLinearGradient(0,0,0,h);
+    for(const [i,c] of [[0,"#819697"],[.367,"#cad5cd"],[.65,"#e7e3d4"],[1,"#9f9c91"]])a.addColorStop(i,c);
+    g.fillStyle=a;g.fillRect(0,0,w,h);
+    g.fillStyle="#fff9e7c8";g.fillRect(0,58,w,5);g.fillRect(0,65,w,1);
+  })),bar=mat(0x696358,.48);
+  box(3.19,2.72,.214,slate,cross,H+1.36,front-.261,no);
+  box(3.02,2.61,.055,portal,cross,H+1.305,front-.383,no);
+  for(const s of sides){
+    const x=cross+s*1.154;
+    box(.571,2.575,.028,oldWindow,x,H+1.308,front-.426,no);
+    for(const v of [.008,.855])box(.032,2.615,.042,bar,cross+s*v,H+1.307,front-.436,no);
+    box(.85,.04,.031,bar,cross+s*.43,H+.82,front-.437,no);
+    box(.04,.745,.063,brass,cross+s*.16,H+1.07,front-.474,no);
+  }
+  box(3.15,.344,.051,slate,cross,H+2.445,front-.451,no);
+  sign(L("본관 4층","Main Library 4F"),"HERITAGE LIBRARY",2.326,.348,cross,H+2.451,front-.487,pi);
+  spot({id:"walk",x:cross,z:9.275,r:1.33,n:L("본관 4층으로","Main Library 4F"),
+    pick:[cross,H+1.3,front-.514,2.73,2.59,.11],fn(){
+      IndoorAccess.crossLibrary(c.def.id);return false;
+    }});
   // The two halves of the Gwanak Table stop short of the north-south
   // walkway. One continuous top per half avoids seams across the returns.
   const linen=mat(0xe1ceaa),chairWood=mat(0x94633f),seatSide=mat(0xac8056);

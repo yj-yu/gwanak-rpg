@@ -97,6 +97,51 @@ const {goFloor}=win.IndoorAccess;
       assert.equal(requested.length,start+2);
     }
   }
+  // A level public passage joins two distinct lift groups. It only
+  // opens from a real entrance and cannot bypass a stale visit check.
+  {
+    const archive="gw-heritage",stack="gw-library",maru="gw-maru",buttons=[],n=requested.length;
+    const {crossLibrary}=win.IndoorAccess;
+    win.IndoorAccess.offer({dong:"62"},(_label,_fn,_primary,key)=>buttons.push(key));
+    assert.deepEqual(buttons,["indoor-visit","indoor-4f"]);
+    current=garden;
+    assert.equal(await crossLibrary(maru),false);
+    assert.equal(await goFloor(garden,archive),false);
+    for(const from of [main,"gw-roofwalk",stack,"gw-agorium"]){
+      current=from;assert.equal(await crossLibrary(from),false);
+    }
+    assert.equal(requested.length,n);
+    current=maru;
+    const stale=crossLibrary(maru);
+    assert.equal(requested[n].src,"room-heritage.js?v=123abc");
+    current=null;
+    const dest=Rooms.defs[archive]={id:archive,dong:"62",passageSpawn:{x:0,z:-4.54}};
+    requested[n].onload();assert.equal(await stale,false);assert.equal(current,null);
+    assert.equal(await win.IndoorAccess.prepare({dong:"62"},4),dest);
+    Rooms.defs[garden].passageSpawn={x:-56.65,z:6.75};
+    Rooms.visit=(def,b)=>{
+      assert.equal(b,null);assert.equal(def.passageFrom,current);
+      assert.equal(def.spawn,Rooms.defs[def.id].passageSpawn);
+      assert.equal(Rooms.defs[def.id].spawn,undefined);
+      current=def.id;return true;
+    };
+    current=maru;
+    dest.dong="63";assert.equal(await crossLibrary(maru),false);dest.dong="62";
+    for(const from of [maru,garden]){
+      current=from;
+      const a=crossLibrary(from),b=crossLibrary(from);
+      assert.equal(await a,false);assert.equal(await b,true);assert.equal(current,archive);
+      assert.equal(await goFloor(current,garden),false);
+      assert.equal(await crossLibrary(archive),true);assert.equal(current,garden);
+    }
+    current=archive;
+    const read=goFloor(archive,stack);
+    assert.equal(requested[n+1].src,"room-library.js?v=123abc");
+    Rooms.defs[stack]={id:stack,dong:"62"};requested[n+1].onload();
+    assert(await read);assert.equal(current,stack);
+    assert(await goFloor(stack,archive));assert.equal(current,archive);
+    assert.equal(requested.length,n+2);
+  }
   // Three floors share one lazy script. Test each directed journey,
   // including upper-to-upper, and reject cross-building and no-op requests.
   for(const [dong,rooms,levels] of [

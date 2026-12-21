@@ -181,7 +181,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
   const window={THREE:require("../three.min.js"),KwanjeongVista(){}};
   const Rooms=window.Rooms={defs:{},register(id,d){this.defs[id]=d;}};
   const kit=window.PlayKit={L:(_,en,...args)=>en.replace(/\{[s#]\}/g,()=>args.shift()),hour:()=>12,rain:()=>false};
-  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-agorium.js","room-broadcast.js","room-tank.js","room-pharmacy.js","room-physics.js","room-pottery.js","room-studygarden.js","building-geometry.js","room-roofwalk.js","room-cafeteria.js"]){
+  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-agorium.js","room-broadcast.js","room-tank.js","room-pharmacy.js","room-physics.js","room-pottery.js","room-studygarden.js","building-geometry.js","room-roofwalk.js","room-cafeteria.js","room-library.js","room-heritage.js"]){
     new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"..",file),"utf8"))(
       window,Rooms,kit);
   }
@@ -424,13 +424,41 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     console.log("PASS: Gate 9, seats, lawn and four flights of six steps");
   }
   for(const id of [...examples,"gw-agorium","gw-dain","gw-broadcast","gw-tank","gw-pharmacy","gw-exchange","gw-balance","gw-physics","gw-pottery","gw-bloom","gw-law","gw-lawstacks","gw-music","gw-haedong","gw-council","gw-culture",
-    "gw-commons-919","gw-commons-918","gw-commons-923","gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk","gw-pool","gw-poolview","gw-design","gw-printroom","gw-maru","gw-studygarden","gw-roofwalk","gw-dining"]){
+    "gw-commons-919","gw-commons-918","gw-commons-923","gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk","gw-pool","gw-poolview","gw-design","gw-printroom","gw-maru","gw-studygarden","gw-roofwalk","gw-dining","gw-library","gw-heritage"]){
     const def=Rooms.defs[id],room=build(def);
     if(id.startsWith("gw-lecture-")){
       const use=id=>room.spots.find(s=>s.id===id).fn();
       const title=use("slides");
       assert.match(title,new RegExp({"2":"pond","302":"cable-stayed","201":"Pinnate","23":"Frequency"}[def.dong],"i"));
       use("board");use("board");use("slides");use("slides");assert.equal(use("slides"),title);
+    }
+    if(id==="gw-heritage"){
+      const sim=make(def,room);
+      assert.deepEqual(sim.check().unreachable,[]);
+      assert(!sim.blocked(def.passageSpawn.x,def.passageSpawn.z));
+      for(const [x,z] of [[-31.6,-5.4],[16,-7.5],[-25.5,-12.01],[12.5,-2.4],[-25,-2.4]]){
+        assert(sim.blocked(x,z),"no walking through raised displays, glass or columns");
+      }
+      for(let i=0;i<=312;i++){
+        const x=-28.6+i*.25;
+        assert(!sim.blocked(x,x<0?-5.57:-4.61),"clear public gallery at "+x);
+      }
+      for(const s of room.spots){
+        assert(!sim.blocked(s.x,s.z),"stand at "+s.id);
+        assert(s.hitBox,"touch target for "+s.id);
+      }
+      for(let i=0;i<=220;i++){
+        const x=-28.49+i*.1;
+        assert(!sim.blocked(x,-1.724),"window aisle clear at "+x);
+      }
+      for(const p of [def.spawn,def.passageSpawn]){
+        for(const q of room.spots){
+          assert(Math.hypot(q.x-p.x,q.z-p.z)>=q.r+(q.id==="exit"?.32:.9),"stand clear of "+q.id);
+        }
+      }
+      const sheet=room.spots.find(s=>s.id==="fold");
+      assert.match(sheet.fn(),/1975/);assert.match(sheet.fn(),/Same level/);
+      assert.deepEqual(room.anims,[]);
     }
     if(id==="gw-dining"){
       const {Ray,Vector3,Matrix4}=window.THREE;
@@ -560,7 +588,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     }
     const stops=def.cams.filter(s=>s.walk).map(cam=>({cam,spot:room.spots.find(s=>s.id===cam.walk)}));
     assert(stops.every(s=>s.spot),id+" walking destinations");
-    const arrivals=[def.spawn,...def.liftSpawn?[def.liftSpawn]:[],...stops.map(s=>s.spot)];
+    const arrivals=[def.spawn,...def.liftSpawn?[def.liftSpawn]:[],...def.passageSpawn?[def.passageSpawn]:[],...stops.map(s=>s.spot)];
     for(const spawn of arrivals){
       for(const {cam,spot} of stops){
         if(spawn===spot)continue;
@@ -601,7 +629,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
     }
   }
-  assert.equal(legs,1141);
+  assert.equal(legs,1206);
   assert(turns<2*legs,"avoid grid zigzags on open stretches");
   console.log("PASS: guided walks across campus",legs,"routes,",turns,"turns");
 }

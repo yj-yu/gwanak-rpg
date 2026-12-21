@@ -71,7 +71,9 @@ function build(def){
   function unit(key,make){if(!units.has(key))units.set(key,make());return units.get(key);}
   // Share small interaction flags between floors of a single visit. Do not
   // keep any old scenes, textures or references to campus save objects here.
-  r.visitData=ro&&def.dong&&cur.dong===def.dong?ro.visitData:Object.create(null);
+  // A passage explicitly links two indoor doors within this visit.
+  const linked=ro&&def.passageFrom&&def.passageFrom===cur.id;
+  r.visitData=ro&&def.dong&&(cur.dong===def.dong||linked)?ro.visitData:Object.create(null);
   const c={TH,scene,low,def,visitData:r.visitData,
     mat(col,rough,extra){const k=extra&&extra.map?null:col+"|"+rough+"|"+(extra?JSON.stringify(extra):"");let m=k&&mats.get(k);
       if(!m){m=new TH.MeshStandardMaterial(Object.assign({color:col,roughness:rough==null?0.82:rough},extra||{}));if(k)mats.set(k,m);}return m;},
@@ -732,7 +734,7 @@ API.input=e=>{
 };
 function bind(){if(kd)return;
   const key=e=>/^Key[A-Z]$/.test(e.code)&&/^[\u3131-\u318e\uac00-\ud7a3]$/.test(e.key)?e.code.slice(3).toLowerCase():(e.key||"").toLowerCase();
-  kd=e=>{if(!openFlag)return;const k=key(e),number=/^[1-7]$/.test(k);
+  kd=e=>{if(!openFlag)return;const k=key(e),number=/^[1-8]$/.test(k);
     if(number||["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","e","v","escape"," "].includes(k)){e.preventDefault();e.stopImmediatePropagation();}
     if(k==="escape"){close();return;}if(k==="e"||k===" "){if(!e.repeat)useNear();return;}
     if(k==="v"){if(!e.repeat)$("rmView").onclick();return;}
