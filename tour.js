@@ -493,7 +493,15 @@ function photo(on){if(on===undefined)on=!PH.on;PH.on=on;document.body.classList.
     $("tp-lab").onclick=()=>{S.labels=!S.labels;save();$("tp-lab").textContent="이름표: "+(S.labels?"보임":"숨김");labelsLive(!S.labels);};
     $("tp-shot").onclick=shoot;$("tp-x").onclick=()=>photo(false);}
   S.labels=false;$("tp-lab").textContent="이름표: 숨김";labelsLive(true);$("c").style.filter=FILTERS[PH.f][1];el.hidden=false;tpWhere();}
-addEventListener("keydown",e=>{if(!G)return;const result=$("tp-res");if(result&&!result.hidden&&e.key==="Escape"){result.hidden=true;e.preventDefault();return;}if(e.target&&(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.closest?.("#tp-res")))return;const k=e.key.toLowerCase();
+addEventListener("keydown",e=>{if(!G)return;
+  // A hidden result can keep keyboard focus until the next layout.
+  const result=$("tp-res");
+  if(result&&!result.hidden){
+    if(e.key==="Escape"){result.hidden=true;e.preventDefault();}
+    return;
+  }
+  if(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  const k=e.key.toLowerCase();
   if((k==="p"||k==="o")&&!G.SM.on){photo();e.preventDefault();}
   else if(k==="j"&&!G.SM.on&&!PH.on){ppOpen?close():open();}
   else if(PH.on&&(e.key==="Enter"||k==="c")){shoot();e.preventDefault();}
