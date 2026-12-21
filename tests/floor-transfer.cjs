@@ -45,6 +45,7 @@ const {goFloor}=win.IndoorAccess;
     const b={dong},buttons=[];
     win.IndoorAccess.offer(b,(_label,_fn,_primary,key)=>buttons.push(key));
     const direct=["indoor-visit","indoor-"+floor+"f"];
+    if(dong==="151")direct.push("indoor-1f");
     if(dong==="62-1"){
       direct.splice(1,0,"indoor-1f");direct.push("indoor-5f");
       // Two walking entrances share an interior. Picking the lower one
@@ -76,6 +77,22 @@ const {goFloor}=win.IndoorAccess;
     assert(await goFloor(current,"gw-"+alt));
     assert.equal(current,"gw-"+alt);
     assert.equal(requested.length,n+(dong==="62-1"?2:1));
+    if(dong==="151"){
+      const id="gw-moalobby",lift={x:8.51,z:-3.98},stairs={x:-5.55,z:7.05},origin={x:8.17,z:-4.78};
+      const entry=Rooms.defs[id]={id,dong,spawn:origin,liftSpawn:lift,stairsFrom:{"gw-moa":stairs}};
+      assert.equal(await win.IndoorAccess.prepare(b,1),entry);
+      let at;
+      Rooms.visit=def=>{current=def.id;at=def.spawn;return true;};
+      assert.equal(await goFloor("gw-moa",id,"stairs"),false); // stale
+      assert(await goFloor(current,id));assert.equal(at,lift);
+      assert(await goFloor(id,"gw-moa"));
+      assert(await goFloor("gw-moa",id,"stairs"));assert.equal(at,stairs);
+      assert(await goFloor(id,"gw-moa"));
+      assert(await goFloor("gw-moa",id));assert.equal(at,lift);
+      assert.equal(entry.spawn,origin);
+      assert.equal(requested.length,n+1);
+      delete Rooms.visit;
+    }
     if(dong==="62-1"){
       const start=requested.length,roof="gw-roofwalk";
       // In the standalone preview, the footprint script hasn't run yet.

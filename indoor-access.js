@@ -33,6 +33,7 @@ const entryNames=()=>({
   studygarden:L("관정관 2층 헤리티지 라운지","Kwanjeong Heritage Lounge 2F"),
   admin:L("행정관 1층과 SNU 커먼즈","Administration and SNU Commons"),
   kyujanggak:L("규장각 전시실","Kyujanggak exhibition"),
+  moalobby:L("미술관 1층 중앙홀","MoA 1F atrium"),
   moa:L("미술관 2층 조각 전시실","MoA 2F sculpture gallery"),
   moalight:L("미술관 3층 빛 전시실","MoA 3F light gallery"),
   dure:L("두레문예관 공연장","Dure Theater"),
@@ -79,7 +80,7 @@ connect("haedong",{floor:3,room:"council"});
 connect("library",{floor:1,room:"mediahall",builder:"mediahall"},{floor:4,room:"heritage",builder:"heritage"});
 connect("kwanjeong",{floor:1,room:"maru",builder:"studygarden"},{floor:2,room:"studygarden",builder:"studygarden"},
   {floor:5,room:"roofwalk",builder:"roofwalk"});
-connect("moa",{floor:3,room:"moalight"});
+connect("moa",{floor:3,room:"moalight"},{floor:1,room:"moalobby"});
 connect("dure",{floor:3,room:"rehearsal"});
 connect("observatory",{floor:2,room:"dome"});
 connect("slab",{floor:4,room:"seminar"});
@@ -136,9 +137,9 @@ async function prepare(b,floor){
 let token=0;
 // Only the current floor is live. Keep the entrance and progress while its
 // replacement loads; never reopen the building if the visitor already left.
-async function goFloor(from,to){
+async function goFloor(from,to,via){
   const destination=lifts.get(from)?.find(room=>"gw-"+room===to);
-  return transfer(from,destination);
+  return transfer(from,destination,null,via);
 }
 // The two buildings meet at grade here, despite their different floor numbers.
 // Keep this public passage separate from each building's lift destinations.
@@ -147,7 +148,7 @@ function crossLibrary(from){
   if(from==="gw-heritage")return transfer(from,"studygarden",["62","62-1"]);
   return Promise.resolve(false);
 }
-async function transfer(from,destination,pair){
+async function transfer(from,destination,pair,via){
   if(!destination||window.Rooms?.state().room!==from)return false;
   const to="gw-"+destination;
   const job=++token;
@@ -163,7 +164,9 @@ async function transfer(from,destination,pair){
     if(Rooms.defs[from].dong!==def.dong)return false;
     // Keep the ordinary entrance for new visits. A lift transfer can land
     // beside the destination door without mutating the shared definition.
-    return def.liftSpawn?Rooms.visit({...def,spawn:def.liftSpawn},null):Rooms.open(to);
+    const stairs=via==="stairs"&&def.stairsFrom?.[from];
+    const spawn=stairs||def.liftFrom?.[from]||def.liftSpawn;
+    return spawn?Rooms.visit({...def,spawn},null):Rooms.open(to);
   }catch(e){
     if(token===job&&Rooms.state().room===from)Rooms.note(L("이동하지 못했어요. 다시 눌러 주세요.","Could not change floors. Tap to retry."));
     console.warn("[rooms] floor",e);return false;
