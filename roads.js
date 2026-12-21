@@ -2944,6 +2944,7 @@ API.drivingRoute=(ax,az,bx,bz)=>{
 API.offsetPath=(pts,lane)=>{if(!pts||pts.length<2)return pts;const out=[];for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
   const o=API.laneOffset({ax:a[0],az:a[1],bx:b[0],bz:b[1]},lane);out.push([pts[i][0]-dz*o,pts[i][1]+dx*o].concat(pts[i].slice(2)));}return out;};
 function entranceFloor(x,z){
+  if(x>361&&x<430&&z>358&&z<428&&window.Pungsan?.ready){const y=window.Pungsan.surf(x,z);if(y!=null)return y;}
   if(x>34&&x<73&&z> -297&&z< -267){const y=window.Museum70?.floorAt?.(x,z);if(y!=null)return y;}
   if(x> -140&&x< -67&&z> -524&&z< -429){const y=window.MoA?.floorAt?.(x,z);if(y!=null)return y;}
   if(x> -22&&x<66&&z>176&&z<265){const y=window.AdminHall?.floorAt?.(x,z);if(y!=null)return y;}

@@ -8,7 +8,7 @@
    - 방향: 무대 셸은 북쪽(도로, 주차 쪽, 회전 교차로 (366,354) 방향), 객석은 남쪽 버들골 잔디 쪽으로 오른다.
    - 지형: 지형 격자를 건드리지 않는다(이 파일은 본문 뒤에 붙어 campus.json 을 다듬을 수 없음). 광장 높이 Y0 = 광장 안 지면 최고점 +6cm,
      광장, 단 둘레엔 지면 아래까지 내려가는 치마벽, 객석은 Y0 위에 쌓은 덩어리 + 바깥 잔디 둔덕이 지면까지 내려가 언덕에 묻힌 모양.
-     걷는 높이: Roads.lift 를 감싸 광장, 무대, 객석 단, 둔덕 위에서 사람이 그 면을 딛게 한다(밖은 원래 값 그대로).
+     걷는 높이: Roads.surfaceH와 Roads.lift가 함께 쓰는 바닥에 연결해 광장, 무대, 객석 단, 둔덕 위에서 사람이 그 면을 딛게 한다(밖은 원래 값 그대로).
    - 충돌, 길찾기: 건물 객체(b)는 그대로 두고(이름표, 문, 건물 카드, 부수기 유지) b.p 를 셸 바닥 띠(낮은 벽 + 무대 뒤 공간)로 바꾼다.
      객석, 광장은 걸어 들어갈 수 있다. b.mesh 는 셸 메시로 바꿔 쓴다(그리기 호출 1개 재사용).
    - 그리기 호출: 셸(b.mesh) 1 + 석재, 잔디, 가로등 기둥 1 + 등 머리 1 + 무대 조명 빛줄기 1(켜질 때만) = 3~4. 450m(휴대폰 300m) 밖이면 셸만 남김.
@@ -73,12 +73,42 @@ function box(A,x,y0,z,w,d,h,ry,k,us){const c=Math.cos(ry),s=Math.sin(ry);const P
 let G=null,b=null,gh=null,Y0=0,YT=0;
 const rowY=i=>Y0+RISE*(i+1);// i번째 단 윗면
 // 사람이 딛는 면(광장, 무대, 객석, 둔덕). 해당 없으면 null
-function surf(x,z){if(!gh)return null;const dx=x-O[0],dz=z-O[1];if(dx*dx+dz*dz>RB*RB)return null;const [r,t]=polar(x,z);const a=Math.abs(t);
-  if(Math.hypot(x-SC[0],z-SC[1])<SR)return Y0+SH;
-  if(r<plazaR(t))return Y0;
-  if(a<=TH){if(r<RW)return rowY(Math.floor((r-R0)/RD));if(r<RT)return YT;
-    const k=(r-RT)/(RB-RT);return lerp(YT,gh(x,z)-0.15,k*k*(3-2*k));}
-  return null;}
+// Measure the same chords as the stone mesh at the edge of each row.
+const seatSegments=84,span=2*TH/seatSegments,halfWidth=.375;
+const aisles=[-72,-38,0,38,72].map(ad=>{
+  const t=ad*D2R;
+  return {t,s:Math.sin(t+ROT),c:Math.cos(t+ROT)};
+});
+function surf(x,z){
+  if(!gh||b?.collapsed)return null;
+  const dx=x-O[0],dz=z-O[1];
+  if(dx*dx+dz*dz>RB*RB)return null;
+  const [r,t]=polar(x,z);
+  if(r<9){
+    const u=x-SC[0],v=z-SC[1],step=2*PI/64;
+    const a=(Math.atan2(u,v)+PI)%step-step/2;
+    const stageR=Math.hypot(u,v)*Math.cos(a)/Math.cos(step/2);
+    if(stageR<SR)return Y0+SH;
+    if(stageR<SR+.25)return Y0+.02;
+  }
+  if(Math.abs(t)>TH)return r<plazaR(t)?Y0:null;
+  const radius=r*Math.cos((t+TH)%span-span/2)/Math.cos(span/2);
+  const tier=Math.floor((radius-R0)/RD);
+  if(tier<ROWS){
+    // The short steps rest on the lower tread, before the next riser.
+    if(tier>=-1&&r>R0-RD){
+      const edge=R0+(tier+1)*RD;
+      for(const {s,c} of aisles){
+        if(Math.abs(dx*c-dz*s)<=halfWidth&&dx*s+dz*c>=edge-RD/2)return rowY(tier)+RISE/2;
+      }
+    }
+    if(tier<0)return r>=R0-1.1?Y0+.03:Y0;
+    return rowY(tier);
+  }
+  if(radius<RT)return YT;
+  const k=clamp((r-RT)/(RB-RT),0,1);
+  return lerp(YT,gh(x,z)-.15,k*k*(3-2*k));
+}
 API.surf=surf;
 
 function build(){
@@ -108,7 +138,7 @@ function build(){
       const a2=[SC[0]+Math.sin(t0)*(SR+0.25),SC[1]+Math.cos(t0)*(SR+0.25)],c2=[SC[0]+Math.sin(t1)*(SR+0.25),SC[1]+Math.cos(t1)*(SR+0.25)];// 단 둘레 밝은 테
       quad(ST,[a[0],Y0+0.02,a[1]],[a2[0],Y0+0.02,a2[1]],[c2[0],Y0+0.02,c2[1]],[c[0],Y0+0.02,c[1]],UVG,UVG,UVG,UVG,K.walk);}}
   /* 계단식 객석 13단 + 맨 위 산책 단 + 잔디 둔덕 */
-  const NA=84;
+  const NA=seatSegments;
   const gmin=(t,r0,r1)=>{const p=at(t,r0),q=at(t,r1);return Math.min(gh(p[0],p[1]),gh(q[0],q[1]))-0.6;};
   for(let i=0;i<=ROWS;i++){const top=i<ROWS;const r0=top?R0+i*RD:RW,r1=top?r0+RD:RT,y=top?rowY(i):YT,yb=i===0?Y0:rowY(i-1);const ks=top?(i%2?K.seat2:K.seat):K.walk;
     for(let j=0;j<NA;j++){const t0=-TH+j/NA*2*TH,t1=-TH+(j+1)/NA*2*TH;const a0=at(t0,r0),a1=at(t1,r0),c0=at(t0,r1),c1=at(t1,r1);
@@ -118,7 +148,10 @@ function build(){
     for(const s of [-1,1]){const t=s*TH;const a=at(t,r0),c=at(t,r1),g0=gmin(t,r0,r1);// 끝 막음 벽(옹벽)
       quad(ST,[a[0],g0,a[1]],[c[0],g0,c[1]],[c[0],y,c[1]],[a[0],y,a[1]],[r0/1.6,g0/1.6],[r1/1.6,g0/1.6],[r1/1.6,y/1.6],[r0/1.6,y/1.6],K.riser);}}
   // 통로 디딤 블록(사진의 '객석 사이 작은 블록')
-  for(const ad of [-72,-38,0,38,72])for(let i=1;i<ROWS;i++){const t=ad*D2R,r=R0+i*RD+0.28,p=at(t,r);box(ST,p[0],rowY(i-1),p[1],0.75,0.5,RISE/2,t+ROT,K.seat,1.6);}
+  for(const {t} of aisles)for(let i=0;i<=ROWS;i++){
+    const [x,z]=at(t,R0+i*RD-RD/4);
+    box(ST,x,rowY(i-1),z,halfWidth*2,RD/2,RISE/2,t+ROT,K.walk,1.6);
+  }
   // 잔디 둔덕: 산책 단 바깥에서 지면까지
   {const NR=5;for(let j=0;j<NA;j++){const t0=-TH+j/NA*2*TH,t1=-TH+(j+1)/NA*2*TH;
       for(let q=0;q<NR;q++){const ra=RT+(RB-RT)*q/NR,rb=RT+(RB-RT)*(q+1)/NR;const P=(t,r)=>{const p=at(t,r);const y=surf(p[0],p[1]);return [p[0],y==null?gh(p[0],p[1]):y,p[1]];};
@@ -201,8 +234,6 @@ function build(){
   b.h=11;b.H=11;b.ground=Y0;b.top=Y0+11;if(b.labelS)b.labelS.position.y=b.top+4;
   API.meshes={shell:m,stone,heads,beams,group:grp};
   API.stats={Y0:+Y0.toFixed(2),terrainMin:+mn.toFixed(2),terrainMax:+mx.toFixed(2),tris:{shell:shellGeo.index.count/3,stone:ST.p.length/9,heads:LH.p.length/9,beams:BM2.p.length/9},draws:3};
-  /* 걷는 높이: Roads.lift 감싸기 */
-  if(window.Roads&&Roads.lift&&!Roads.lift._pungsan){const orig=Roads.lift;const f=(x,z)=>{const s=surf(x,z);if(s==null)return orig(x,z);return s-G.hAt(x,z);};f._pungsan=1;Roads.lift=f;}
   /* 매 0.3초: 거리 숨김, 조명 */
   const FAR=MOBILE?300:450;let lastLit=null;
   setInterval(()=>{try{const c=G.camera.position,d=Math.hypot(c.x-O[0],c.z-O[1]);grp.visible=d<FAR;
