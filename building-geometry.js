@@ -17,6 +17,52 @@
   // on cold loads when the boot loop can run before that script is available.
   const query = window.location?.search ? new URLSearchParams(window.location.search) : null;
   const libraryEnabled = query?.get('clib') !== '0';
+  // The Acropolis facade has two collinear edges in the surveyed footprint.
+  // The original 1F plan has nine full 7.5 m bays across the glazed lobby.
+  function libraryPorch(p) {
+    if(!libraryEnabled||p?.length!==13)return null;
+    const [x,z]=p[11],dx=p[0][0]-x,dz=p[0][1]-z,length=Math.hypot(dx,dz);
+    if(Math.hypot(x-104.5,z-248.9)>.6||Math.hypot(p[0][0]-39.1,p[0][1]-309)>.6)return null;
+    const a=dx/length,b=dz/length;
+    if(Math.abs((p[12][0]-x)*b-(p[12][1]-z)*a)>.12)return null;
+    const bay=7.5,mid=length/2,door=mid+bay,side=2.31,front=-3.2,post=.32;
+    const at=(u,v)=>[x+a*u+b*v,z+b*u-a*v];
+    const walkEntry=at(door,-1.55);
+    const postAt=(px,pz,pad=0)=>{
+      const u=Math.abs((px-x)*a+(pz-z)*b-door),v=(px-x)*b-(pz-z)*a;
+      return Math.abs(u-side)<post/2+pad&&Math.abs(v-front)<post/2+pad;
+    };
+    return {at,bay,mid,door,side,front,post,yaw:Math.atan2(a,b),walkEntry,postAt};
+  }
+  // Keep the foot of the colonnade level before generating roads, plaza,
+  // treads and shells. Work on the active ground mesh only. The saved map
+  // and the original elevations used to restore checkpoints stay intact.
+  function prepareLibraryCourt(data,campusHeight,base) {
+    const view=libraryPorch(data.b.find(b=>b.d==="62")?.p);
+    if(!view)return;
+    const {v,n}=data.hm,[x0,z0,x1,z1]=data.bounds;
+    const sx=(x1-x0)/(n-1),sz=(z1-z0)/(n-1);
+    if(!(sx>11&&sx<12&&sz>16&&sz<17))return;
+    const {door,at}=view,[x,z]=at(0,0),[dx1,dz1]=at(1,0),a=dx1-x,b=dz1-z;
+    const y=campusHeight(...at(door,2.8),v,true)+base;
+    if(!Number.isFinite(y))return;
+    for(let j=Math.ceil((245-z0)/sz);j<=(316-z0)/sz;j++){
+      for(let i=Math.ceil((36-x0)/sx);i<=(113-x0)/sx;i++){
+        const dx=x0+i*sx-x,dz=z0+j*sz-z;
+        const u=dx*a+dz*b,w=dx*b-dz*a;
+        // The right-hand landing projects beyond the line of the front columns.
+        const nearStairs=u>6*view.bay&&u<9*view.bay;
+        if(u<11||u>80||w>15)continue;
+        if(w>=-10)v[j*n+i]=y;
+        else if(nearStairs&&w>=-14){
+          // Leave room for the final rise under the treads. Extending the
+          // flat court here would create a step at the foot of the hill.
+          const k=j*n+i;
+          v[k]=Math.min(y,Math.max(y-1.25,v[k]));
+        }
+      }
+    }
+  }
   function libraryRoof(dong, polygon, hAt, landing) {
     const heights = polygon.map(([x,z])=>hAt(x,z)).sort((a,b)=>a-b);
     const ground = heights[0];
@@ -140,7 +186,10 @@
     if (libraryEnabled && (source.d === '62' || source.d === '62-1') && hAt && source.p?.length >= 3) {
       const landing=source.d==='62' ? libraryLanding(hAt,campusHeight) : undefined;
       const {ground, top} = libraryRoof(source.d, source.p, hAt, landing);
-      return {fl:source.d === '62' ? 6 : 8, h:top-ground, H:top-low};
+      const porch=source.d==='62'&&libraryPorch(source.p);
+      const profile={fl:source.d === '62' ? 6 : 8, h:top-ground, H:top-low};
+      if(porch){profile.walkEntry=porch.walkEntry;profile.postAt=porch.postAt;}
+      return profile;
     }
     if (showHousing && !source.d && facultyHousing.matches(source.n,source.c)) {
       // As in the detailed facade, start 8 cm above the downhill corner.
@@ -403,5 +452,5 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     material.customProgramCacheKey = () => 'building-fill-light';
     return material;
   }
-  window.BuildingGeometry={shell,shellProfile,studentCenter,studentPorch,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  window.BuildingGeometry={shell,shellProfile,studentCenter,studentPorch,libraryPorch,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();

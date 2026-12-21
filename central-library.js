@@ -595,7 +595,11 @@ function run(G){
   U.uBoxH.value=roof-yB;
   // Leave by the same door. The centre of the 165 m span points sideways
   // from here. Other sides of this building keep the normal exit rule.
+  const porch=BuildingGeometry.libraryPorch(B62.p);
+  let porchLimit=null;
   API.exitStep=(b,o)=>{
+    if(b===B62&&porch&&Math.hypot(o[0]-porch.walkEntry[0],o[1]-porch.walkEntry[1])<4)
+      return [-Math.cos(porch.yaw),Math.sin(porch.yaw)];
     if(b!==B621||Math.abs(uOf(...o)-gateU)>width/2+.5)return null;
     const d=UV(...o)[1]-gateV;
     return d>=-2.5&&d<=depth?[-nn[0],-nn[1]]:null;
@@ -760,6 +764,7 @@ function run(G){
     const levels=inner&&p.map((a,i)=>{
       const c=p[(i+1)%p.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]),count=bayCount(L,L<10.5);
       const datum=wallTop-.55;
+      if(porch&&i>=11)return Array(count).fill(datum-4*FLR);
       return Array.from({length:count},(_,b)=>{
         const y=Math.max(clearance(lerp(a,c,b/count)),clearance(lerp(a,c,(b+.5)/count)),clearance(lerp(a,c,(b+1)/count)));
         return datum-clamp(Math.floor((datum-y)/FLR),1,5)*FLR;
@@ -805,6 +810,7 @@ function run(G){
     for(let i=0;i<ip.length;i++){const a=ip[i],c=ip[(i+1)%ip.length];const n=nOf(a,c);wall(A,a,c,yRf,yRf,T0,T0,[-n[0],-n[1]],12,fyA);}
     // 기둥 밑면 전체가 경사면에 묻히도록 하고, 기둥 머리는 수평 보에 닿게 한다.
     if(levels)for(let i=0;i<p.length;i++){
+      if(porch&&i>=11)continue;
       const a=p[i],c=p[(i+1)%p.length],dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);if(L<4)continue;
       const n=nOf(a,c),m=Math.max(1,Math.round(L/6.5)),row=levels[i];
       for(let j=0;j<=m;j++){
@@ -815,6 +821,73 @@ function run(G){
         for(const u of [-.48,.48])for(const v of [-.48,.48])foot=Math.min(foot,foundation(x+u*n[0]+v*n[1],z+u*n[1]-v*n[0]));
         COLS.push([x,foot-.3,z,.95,top-foot+.3,.95,Math.atan2(dx,dz),0xd8d3c8]);
       }
+    }
+    if(porch&&levels){
+      const {at,bay,mid,yaw,door,side,front,post}=porch;
+      const a=Math.sin(yaw),b=Math.cos(yaw),base=surface(...at(door,2.8));
+      const sill=base+.154,soffit=wallTop-.55-4*FLR;
+      const block=(u,v,w,d,y0,y1,color)=>{
+        const [x,z]=at(u,v);COLS.push([x,y0,z,d,y1-y0,w,yaw,color]);
+      };
+      // The columns form one continuous row across the two mapped edges.
+      // Keep the sill, spandrel and the windows above it horizontal.
+      for(let i=0;i<10;i++){
+        const u=mid+(i-4.5)*bay;
+        let foot=base-.44;
+        for(const du of [-.53,.53])for(const v of [1.64,2.76])
+          foot=Math.min(foot,foundation(...at(u+du,v))-.25);
+        block(u,2.2,1.02,1.04,foot,soffit,0xf2f2eb);
+      }
+      block(mid,3.05,bay*9,.37,sill+2.54,soffit-1.32,0xbcbfbd);
+      block(mid,3.01,bay*9,.52,sill+2.5,sill+2.58,0x6a7474);
+
+      // A sheltered pair of glass doors under the sixth full bay.
+      const white=0xffffff,bronze=0x445052;
+      const glass=(u,v,du,dv,n)=>{
+        const start=at(door+u,v),end=at(door+u+du,v+dv);
+        const off=-start[0]*n[1]+start[1]*n[0];
+        wall(A,start,end,sill-.085,sill-.085,sill+2.64,sill+2.64,n,14,h=>h-sill+.46,off,.75);
+      };
+      // Recess the middle pair. The side panels, mullions and the two
+      // access lanes are real geometry, also visible on the low tier.
+      for(const sign of [-1,1]){
+        glass(sign*1.2,1.72,sign*1.2,0,[-b,a]);
+        glass(sign*2.4,1.72,0,1.5,[a*sign,b*sign]);
+        block(door+sign*1.19,2.45,.095,1.52,sill,sill+2.56,bronze);
+        block(door+sign*2.4,1.70,.095,.12,sill,sill+2.56,bronze);
+        block(door+sign*1.8,1.65,1.14,.018,sill+1.1,sill+1.153,0xe5eaeb);
+      }
+      for(const i of [-1,0,1]){
+        const u=door+i*1.01;
+        block(u,2.56,.17,1.09,sill,sill+.92,0x929d9b);
+        block(u,2.56,.21,1.13,sill+.92,sill+.982,bronze);
+        block(u,2.09,.12,.12,sill+.982,sill+1.01,0x8bebc5);
+      }
+      block(door,1.71,4.88,.17,sill+2.46,sill+2.59,bronze);
+      block(door,2.43,4.9,1.56,sill+2.57,sill+2.87,0xa6b2b1);
+      block(door,1.71,4.9,.19,sill,sill+.035,0x909992);
+
+      // The light fascia projects over the top of the right-hand stair.
+      const under=sill+2.74,width=5.48,end=front-.55,depth=2.4-end;
+      block(door,end+depth/2,width,depth,under,under+.225,white);
+      block(door,end+depth/2,width+.11,depth+.11,under+.225,under+.317,white);
+      for(const sign of [-1,1])for(const v of [front,1.29]){
+        const u=door+sign*side;
+        block(u,v,post,post,Math.min(base,foundation(...at(u,v)))-.4,under,white);
+      }
+      // The same granite surface supports the visible feet and the door.
+      const [x,z]=at(mid,.82);
+      boxInto(STEP,x,z,yaw,5.12,5.4*bay,base-.53,sill);
+      addWalk(x,z,yaw,5.12,5.4*bay,sill,"forecourt");
+      const [cx,cz]=at(door,end+depth/2);
+      porchLimit=(target,dx,dz,dy,dist)=>{
+        if(dy<=0||target.y>=under||B62.collapsed)return dist;
+        const t=(under-target.y)/dy;
+        if(t>dist+.35)return dist;
+        const x=target.x+t*dx-cx,z=target.z+t*dz-cz;
+        return Math.abs(x*a+z*b)<width/2+.18&&Math.abs(x*b-z*a)<depth/2+.18
+          ?Math.min(dist,Math.max(1.15,t-.45)):dist;
+      };
     }
     // Gate 9 opens onto the main library's roof garden on Kwanjeong 5F.
     const yard=BuildingGeometry.libraryGarden(),[west,east,rim]=yard.edge;
@@ -899,6 +972,8 @@ function run(G){
         return overhead[i]+(overhead[i+1]-overhead[i])*clamp((s-st[i])/(st[i+1]-st[i]),0,1);
       };
       TN.cameraLimit=(target,dx,dz,dy,dist)=>{
+        if(porchLimit&&target.x>49&&target.x<81&&target.z>266&&target.z<299)
+          dist=porchLimit(target,dx,dz,dy,dist);
         if(target.x<xMin||target.x>xMax||target.z<zMin||target.z>zMax||B62.collapsed)return dist;
         const x=target.x-TN.a[0],z=target.z-TN.a[1],s=x*TN.t[0]+z*TN.t[1];
         const edge=Math.max(sA-s,s-sB,0)/7;
@@ -928,11 +1003,6 @@ function run(G){
     installFacade(B62,A,distant,edges,mainLibraryWindows);
     B62.fl=6;B62.floorSource="서울대 62동 공간 도면 · 본관 6층";
     B62.ground=ground;B62.h=B62.H=T0-ground;B62.top=T0;if(B62.labelS)B62.labelS.position.y=T0+5;
-    // 출입 디딤 계단: 문(길 노드)에서 가장 가까운 8m 이상 변 앞에 3단
-    const dn=B62.door!=null&&G.NODES&&G.NODES[B62.door];if(dn){let best=null;for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<8)continue;const d=segD(dn[0],dn[1],a,c);if(!best||d<best.d)best={d,a,c,L};}
-      if(best&&best.d<40){const {a,c,L}=best;const n=nOf(a,c);const dx=c[0]-a[0],dz=c[1]-a[1];const t=clamp(((dn[0]-a[0])*dx+(dn[1]-a[1])*dz)/(L*L),5.5/L,1-5.5/L);
-        const ex=a[0]+dx*t,ez=a[1]+dz*t;const ge=hAt(ex,ez);const ry=Math.atan2(dx,dz);
-        for(let j=0;j<3;j++){const off=0.3+j*0.42;const x=ex+n[0]*off,z=ez+n[1]*off;const gq=hAt(x,z);boxInto(STEP,x,z,ry,9-j*0.01,0.44,Math.min(gq,ge)-0.6,Math.max(gq+0.05,ge+0.48-j*0.16));}}}
     // 충돌: 통로 띠(|d| < 폭/2)를 비운 두 조각을 한 고리로(같은 선분 왕복으로 이어 짝홀 판정에서 상쇄). index.html 의 플레이어 충돌이 b.p 를 그대로 쓴다
     {const clipH=(poly,sg)=>{const out=[];const f=q=>sg*TN.sd(q[0],q[1])[1]-TN.hw;for(let i=0;i<poly.length;i++){const P0=poly[i],P1=poly[(i+1)%poly.length];const f0=f(P0),f1=f(P1);if(f0>=0)out.push(P0);
         if((f0>=0)!==(f1>=0)){const t=f0/(f0-f1);out.push([P0[0]+(P1[0]-P0[0])*t,P0[1]+(P1[1]-P0[1])*t]);}}return clean(out);};
@@ -1167,6 +1237,7 @@ function run(G){
   sg.setAttribute("uv",new T.BufferAttribute(new Float32Array(STEP.u),2));sg.setAttribute("color",new T.BufferAttribute(new Float32Array(STEP.c),3));sg.computeBoundingSphere();
   const gt=graniteTex();gt.repeat.set(1/1.2,1/1.2);const stepMat=new T.MeshLambertMaterial({color:0xffffff,map:gt,vertexColors:true});
   const steps=new T.Mesh(sg,stepMat);steps.receiveShadow=true;scene.add(steps);
+  steps.name="library-paving";IMC.name="library-structure";
   const extras=[IMC,IMR,steps].concat(EX2);
 
   /* ── 남서쪽 코어 충돌: __g.buildingAt 감싸기(움직임, 소품 정리가 이걸 씀). 포털은 비어 있어 지나갈 수 있다 ── */

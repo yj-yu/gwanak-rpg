@@ -7,7 +7,23 @@ const THREE=require("../three.min.js"),campus=require("../campus.json");
 const build=require("./landmark-water-init.cjs");
 const script=name=>fs.readFileSync(path.join(__dirname,"..",name),"utf8");
 
+// Use the supplied height grid for the sloped run. The terrain mesh splits each
+// square along its diagonal, whereas an actor can use the bilinear sample.
+function siteHeight(x,z,values=campus.hm.v,mesh=false) {
+  const [x0,z0,x1,z1]=campus.bounds,n=campus.hm.n;
+  const u=(x-x0)/(x1-x0)*(n-1),v=(z-z0)/(z1-z0)*(n-1);
+  const i=Math.floor(u),j=Math.floor(v),s=u-i,t=v-j,k=j*n+i;
+  const a=values[k],b=values[k+n],c=values[k+1],d=values[k+n+1];
+  if(mesh)return (s+t<=1 ? a+(c-a)*s+(b-a)*t : d+(b-d)*(1-s)+(c-d)*(1-t))-40;
+  return (a*(1-s)+c*s)*(1-t)+(b*(1-s)+d*s)*t-40;
+}
+
 function check(survey){
+  const world={THREE}; world.window=world;
+  vm.runInNewContext(script("building-geometry.js"),world);
+  const values=campus.hm.v.slice();
+  world.BuildingGeometry.prepareLibraryCourt(campus,siteHeight,40);
+  const porch=world.BuildingGeometry.libraryPorch(campus.b.find(b=>b.d==="62").p);
   // The library also wraps Roads.surfaceH for its tunnel and nearby stairs.
   // Check that the wrapper uses the same landing profile as the visible treads.
   const box=build(false),{Landmarks:lm,__g:g}=box,{scene}=g;
@@ -18,6 +34,7 @@ function check(survey){
     ...b,dong:b.d,mesh:new THREE.Mesh(),bb:[0,225,175,415]
   }));
   box.Roads={surfaceH:mapped,groundHeight:lm._dbg.gH};
+  box.RPGX={};
   box.BuildQueue={add:(key,fn)=>fn(),slices(){}};
   box.setInterval=()=>{};
   for(const name of ["building-geometry.js","facade-opening.js","central-library.js"]){
@@ -39,6 +56,10 @@ function check(survey){
     const ux=(b[0]-a[0])/length,uz=(b[1]-a[1])/length;
     const at=(t,w)=>[a[0]+ux*t-uz*w,a[1]+uz*t+ux*w];
     lanes.push((s,w)=>at(s*length,w));
+    for(const endpoint of [a,b]){
+      const top=lm.stairFloor(...endpoint);
+      assert.ok(Number.isFinite(top)&&Math.abs(top-floor(...endpoint))<.001,"Mapped endpoint uses the last tread");
+    }
     let gaps=0;
     for(let j=-36;j<=36;j++){
       const w=j*.25;
@@ -88,6 +109,52 @@ function check(survey){
     const y=ray.intersectObject(grass)[0]?.point.y;
     assert.ok(Math.abs(y-floor(x,z))<.001,"Median at "+[x,z]);rays++;
   }
+  const geom=world.BuildingGeometry,cl=box.CentralLib;
+  const {at,bay,door,mid,side,front,walkEntry}=porch;
+  const b=campus.b.find(b=>b.d==="62");
+  const early=geom.shellProfile(b,49,74,siteHeight,siteHeight);
+  assert.equal(bay,7.5);
+  assert.deepEqual(early.walkEntry,walkEntry,"Same destination before the facade streams in");
+  assert.ok(campus.hm.v.filter((v,i)=>v!==values[i]).length<=12);
+  assert.equal(geom.libraryPorch(b.p.slice(1)),null);
+  const foot=floor(...walkEntry);
+  const slabs=scene.getObjectByName("library-paving"),posts=scene.getObjectByName("library-structure");
+  assert.ok(slabs&&posts);
+  const cast=(mesh,[x,z],y)=>{
+    ray.ray.origin.set(x,y,z);
+    return ray.intersectObject(mesh)[0]?.point.y;
+  };
+  const approach=flights.flatMap(r=>r.p).find(p=>Math.hypot(p[0]-58.2,p[1]-281.9)<.1);
+  let edge=0,previous=floor(...approach);
+  for(let j=0;j<=180;j++){
+    const [x,z]=approach.map((v,i)=>v+(walkEntry[i]-v)*j/180);
+    assert.ok(!early.postAt(x,z,.33),"Leave a clear path under the canopy");
+    const h=floor(x,z);
+    edge=Math.max(edge,Math.abs(h-previous));previous=h;
+  }
+  assert.ok(edge<.075,"Last stair to front door "+edge);
+  for(const dir of [-1,1]){
+    const post=at(door+dir*side,front);
+    assert.ok(early.postAt(...post));
+    assert.ok(!early.postAt(...at(door+dir*side,front-.7)));
+    const q=at(door+dir*side,front-.7);
+    ray.ray.origin.set(q[0],floor(...post)+.08,q[1]);
+    ray.ray.direction.set(Math.cos(porch.yaw),0,-Math.sin(porch.yaw));
+    assert.ok(Math.abs(ray.intersectObject(posts)[0]?.distance-(.7-porch.post/2))<.002,"A post reaches the ground");
+    ray.ray.direction.set(0,-1,0);
+  }
+  for(let u=mid-19;u<=mid+19;u+=.47){
+    const q=at(u,-1.32);
+    assert.ok(Math.abs(cast(slabs,q,foot+1)-floor(...q))<.001,"Threshold at "+u);
+  }
+  const [x,z]=walkEntry,under=cast(posts,walkEntry,foot+4);
+  assert.ok(under>foot+2.55&&under<foot+3.45);
+  const target={x,z,y:foot+1.4},limit=cl.tunnel.cameraLimit;
+  assert.equal(limit(target,0,1,0,9),9);
+  const cam=limit(target,-Math.cos(porch.yaw)*.8,Math.sin(porch.yaw)*.8,.6,9);
+  assert.ok(target.y+.6*cam<under-.28&&cam>1,"Canopy must not hide the avatar");
+  console.log("Door",edge,foot);
+  campus.hm.v=values;
   console.log("PASS Acropolis",survey?"mountain":"fallback",{rays,peak,edging});
 }
 

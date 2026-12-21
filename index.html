@@ -499,6 +499,7 @@ function campusHeight(x,z,heights=HV,triangles=false){const u=clamp((x-X0)/(X1-X
   }
   if(triangles)return (fu+fv<=1?a+(d-a)*fu+(b-a)*fv:e+(b-e)*(1-fu)+(d-e)*(1-fv))-BASE;
   return a*(1-fu)*(1-fv)+d*fu*(1-fv)+b*(1-fu)*fv+e*fu*fv-BASE;}
+BuildingGeometry.prepareLibraryCourt(D,campusHeight,BASE);
 window.ZoneEng?.gradeEngineerHouse?.(D,campusHeight(12,1483.9)+BASE);
 const onCampus=(x,z)=>x>=X0&&x<=X1&&z>=Z0&&z<=Z1;
 function hAt(x,z){if(window.Yeongeon?.active&&window.Yeongeon.contains(x,z))return window.Yeongeon.heightAt(x,z);const basin=falls?.heightAt?.(x,z)??pond?.heightAt?.(x,z)??formerPool?.heightAt?.(x,z)??window.Parking917?.heightAt?.(x,z)??window.ResearchParking?.heightAt?.(x,z);if(basin!=null)return basin;return !onCampus(x,z)&&MountainTerrain.contains(x,z)?MountainTerrain.heightAt(x,z):campusHeight(x,z);}
@@ -763,6 +764,7 @@ D.b.forEach((b,idx)=>{
   const obj={i:idx,name:b.n,label,dong:b.d,al:b.al||[],en:b.en,fl:b.fl,k,p:b.p,c:b.c,h:b.h,H,top:minG+H,ground:minG,inCampus:b.in,mesh:m,occ:0,door:null,hs:b.hs,style};
   if(profile){obj.fl=profile.fl;obj.h=profile.h;}
   if(profile?.walkEntry)obj.walkEntry=profile.walkEntry;
+  if(profile?.postAt)obj.postAt=profile.postAt;
   if(b.wingOf)obj.wingOf=b.wingOf;
   if(clearance){obj.layer=b.layer;obj.shelterType=b.shelterType;obj.walkThrough=()=>true;obj.top=baseY+H;}
   let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const p of b.p){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);z0=Math.min(z0,p[1]);z1=Math.max(z1,p[1]);}obj.bb=[x0,z0,x1,z1];
@@ -792,7 +794,7 @@ function freshmanTT(college){const own=c=>c.college===college&&isUG(c)&&c.year<=
 function pip(x,z,pts){let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const xi=pts[i][0],zi=pts[i][1],xj=pts[j][0],zj=pts[j][1];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))ins=!ins;}return ins;}
 const GRID=40,bgrid=new Map();const gcell=(gx,gz)=>((gx+2048)<<12)|(gz+2048),gkey=(x,z)=>gcell(Math.floor(x/GRID),Math.floor(z/GRID));
 for(const b of B){for(let gx=Math.floor(b.bb[0]/GRID);gx<=Math.floor(b.bb[2]/GRID);gx++)for(let gz=Math.floor(b.bb[1]/GRID);gz<=Math.floor(b.bb[3]/GRID);gz++){const k=gcell(gx,gz);if(!bgrid.has(k))bgrid.set(k,[]);bgrid.get(k).push(b);}}
-function buildingAt(x,z,pad=0){if(x>128&&x<148&&z>1208&&z<1234&&window.B300?.garageWall?.(x,z,pad)){const owner=BYDONG.get("300");if(owner&&!owner.collapsed)return owner;}if(x>279&&x<314&&z> -349&&z< -300&&window.ResearchParking?.blocked(x,z,pad)){const owner=BYDONG.get("220");if(owner&&!owner.collapsed)return owner;}if(x>392&&x<425&&z>85&&z<122){const west=window.ZoneArts?.junctionWall?.(x,z,pad);if(west&&!west.collapsed)return west;}if(x>272&&x<285&&z>-599&&z< -577){const wall=window.ZoneSouth?.biotechWallAt?.(x,z,pad);if(wall&&!wall.collapsed)return wall;}if(x>635&&x<686&&z>22&&z<68){const link=window.ZoneSouth?.graduateLinkAt?.(x,z,pad);if(link&&!link.collapsed)return link;}const external=window.Yeongeon?.buildingAt?.(x,z,pad);if(external)return external;const annex=window.ZoneHumSoc?.lawCourtAt?.(x,z);if(annex)return annex;if(x>173&&x<183&&z>-429&&z< -414){const wall=window.ZoneSouth?.administrationWall?.(x,z,pad);if(wall&&!wall.collapsed)return wall;}const l=bgrid.get(gkey(x,z));if(!l)return null;for(const b of l){if(b.collapsed)continue;if(x<b.bb[0]-pad||x>b.bb[2]+pad||z<b.bb[1]-pad||z>b.bb[3]+pad)continue;if(pip(x,z,b.p)&&!b.walkThrough?.(x,z,pad))return b;}return null;}
+function buildingAt(x,z,pad=0){if(x>128&&x<148&&z>1208&&z<1234&&window.B300?.garageWall?.(x,z,pad)){const owner=BYDONG.get("300");if(owner&&!owner.collapsed)return owner;}if(x>279&&x<314&&z> -349&&z< -300&&window.ResearchParking?.blocked(x,z,pad)){const owner=BYDONG.get("220");if(owner&&!owner.collapsed)return owner;}if(x>392&&x<425&&z>85&&z<122){const west=window.ZoneArts?.junctionWall?.(x,z,pad);if(west&&!west.collapsed)return west;}if(x>272&&x<285&&z>-599&&z< -577){const wall=window.ZoneSouth?.biotechWallAt?.(x,z,pad);if(wall&&!wall.collapsed)return wall;}if(x>635&&x<686&&z>22&&z<68){const link=window.ZoneSouth?.graduateLinkAt?.(x,z,pad);if(link&&!link.collapsed)return link;}const external=window.Yeongeon?.buildingAt?.(x,z,pad);if(external)return external;const annex=window.ZoneHumSoc?.lawCourtAt?.(x,z);if(annex)return annex;if(x>173&&x<183&&z>-429&&z< -414){const wall=window.ZoneSouth?.administrationWall?.(x,z,pad);if(wall&&!wall.collapsed)return wall;}const l=bgrid.get(gkey(x,z));if(!l)return null;for(const b of l){if(b.collapsed)continue;if(x<b.bb[0]-pad||x>b.bb[2]+pad||z<b.bb[1]-pad||z>b.bb[3]+pad)continue;if((pip(x,z,b.p)&&!b.walkThrough?.(x,z,pad))||b.postAt?.(x,z,pad))return b;}return null;}
 
 let TREES=null;
 /* 나무: OSM 숲, 공원 면 + 관악산 사면, 건물과 길은 피함 */

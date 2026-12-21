@@ -121,7 +121,10 @@ API.stairFloor=(x,z)=>{
   let floor;
   for(const f of nearby){
     const dx=x-f.ax,dz=z-f.az,t=dx*f.ux+dz*f.uz,across=-dx*f.uz+dz*f.ux;
-    if(t<0||t>f.length||Math.abs(across)>f.half+(f.breaks?1e-5:0))continue;
+    // Converting the mapped endpoint to flight coordinates can round past
+    // the last riser. Do not fall back to the old ramp at just that point.
+    const eps=f.breaks?1e-5:0;
+    if(t< -eps||t>f.length+eps||Math.abs(across)>f.half+eps)continue;
     const h=f.height(t,across);
     floor=floor==null?h:Math.max(floor,h);
   }
@@ -150,7 +153,13 @@ function acroRows(a,length,ux,uz,half,count,ground,paving){
   const top=clearance(length)+.066;
   const n=count||Math.max(32,Math.ceil((top-Math.min(...start))/.15));
   const breaks=[0];
-  for(const [first,last,end,share] of [[0,.076,.207,.129],[.207,.288,.348,.25],[.348,.495,.567,.44],[.567,.704,.772,.61],[.772,1,1,1]]){
+  // The right approach reaches its upper landing before the left.
+  // Distribute the climb over the five flights and keep each rest clear.
+  const right=a[0]<40;
+  const layout=right?[[0,.087,.207,.166],[.207,.287,.348,.32],[.348,.495,.567,.56],
+    [.567,.72,.772,.87],[.772,1,1,1]]:[[0,.076,.207,.129],[.207,.288,.348,.25],
+    [.348,.495,.567,.44],[.567,.704,.772,.61],[.772,1,1,1]];
+  for(const [first,last,end,share] of layout){
     const need=Math.ceil((clearance(length*end,start)+.072)/.16);
     const target=count?Math.round(n*share):Math.min(n,Math.max(need,Math.round(n*share)));
     const steps=target-breaks.length+1;

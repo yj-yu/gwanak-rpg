@@ -20,6 +20,11 @@ const API={};
 new Function("API",part(read("central-library.js"),"API.entranceLink=","const MOBILE="))(API);
 const route=part(read("movement.js"),"function planWalk(","Object.assign(MV,{planWalk");
 const window={CentralLib:API,Move:{planWalk:new Function(route+";return planWalk;")()}};
+// The main library keeps the same pedestrian door throughout streaming.
+// Include the canopy supports before marking a segment as walkable.
+new Function("window",read("building-geometry.js"))(window);
+const main=BYDONG.get("62"),porch=window.BuildingGeometry.libraryPorch(main.p);
+Object.assign(main,{walkEntry:porch.walkEntry,postAt:porch.postAt});
 const G=new Function("D","window","P","B","BYDONG",`
   const campus=D,hAt=siteHeight;
   ${part(read("tests/library-scale.cjs"),"function siteHeight(","function checkPortico(")}
@@ -85,12 +90,17 @@ assert.ok(check(plaza,"kjgarden",door,"en")<32);
 assert.ok(check(gate.c,"kjgarden",door)>dist(gate.c,door)+30);
 assert.ok(check(door,"gate",gate.c)>dist(door,gate.c)+30);
 assert.equal(check([gate.c[0]-8,gate.c[1]],"gate",gate.c,"en"),8);
-// A road through 60 exists in the map but is solid at the player's height.
-const meters=check([-3.3,221.9],"lib");
+// With only the main library built and no administration module, avoid the solid placeholder at 60.
+const meters=check([-3.3,221.9],"lib",porch.walkEntry);
 assert.ok(meters>130&&meters<200);
-assert.ok(dist(P.route.at(-1),G.NODES[lib.door])<6);
+assert.deepEqual(P.route.at(-1),porch.walkEntry);
 assert.ok(dist(P.route.at(-1),lib.c)<POS.lib.r);
 assert.equal(G.buildingAt(...P.route.at(-1)),null);
+for(const sign of [-1,1]){
+  const p=porch.at(porch.door+sign*porch.side,porch.front);
+  assert.equal(G.buildingAt(...p),main);
+  check(porch.at(porch.door+sign*5.2,porch.front-3),"lib",porch.walkEntry);
+}
 // A restaurant location is a discovery point inside a building. Navigate
 // just outside it without losing the radius or moving the original point.
 POS.duref={c:[-220.5,614.3],r:18};

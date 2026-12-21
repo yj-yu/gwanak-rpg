@@ -99,6 +99,30 @@ const {chromium} = require("playwright");
     const roads=await page.evaluate(()=>__g.D.r.filter(r=>r.t==="steps"&&r.p.length===2&&Landmarks.acroStair(...r.p)).map(r=>r.p));
     const [right,left]=roads.sort((u,v)=>u[1][0]-v[1][0]);
     await sample(right[1],right[0],Math.hypot(...right[0].map((v,i)=>v-right[1][i]))-.2,"up",true);
+
+    // Continue on foot from the last tread, without restarting on the plaza.
+    const shelf=await page.evaluate(()=>{
+      const g=__g,b=g.BYDONG.get("62"),p=BuildingGeometry.libraryPorch(b._clibP||b.p);
+      const start=[g.P.x,g.P.z],opening=p.at(p.door,1.7);
+      const posts=[-1,1].map(dir=>p.at(p.door+dir*p.side,p.front));
+      const wall=posts.map(q=>g.buildingAt(...q)?.dong);
+      const approach=g.walkEntry(b,b.c,99);
+      g.faceTrail(opening[0]-start[0],opening[1]-start[1]);
+      return {start,opening,approach,posts,wall,axis:p.walkEntry};
+    });
+    assert.deepEqual(shelf.wall,["62","62"]);
+    assert.deepEqual(shelf.approach,shelf.axis);
+    await raf();await shot("toward-porch");
+    const passage=await sample(shelf.start,shelf.approach,
+      Math.hypot(...shelf.start.map((v,i)=>v-shelf.approach[i]))-.1,"porch",true);
+    const close=await page.evaluate(({opening,approach})=>{
+      const g=__g;
+      g.faceTrail(opening[0]-g.P.x,opening[1]-g.P.z);
+      return {building:g.facing?.dong,dist:Math.hypot(g.P.x-approach[0],g.P.z-approach[1]),hint:document.getElementById("hint")?.textContent.slice(0,70)};
+    },shelf);
+    assert.equal(close.building,"62");assert.ok(close.dist<1.32);
+    await raf();await shot("porch-door");
+    console.log("porch",JSON.stringify({close,wall:shelf.wall,length:passage.hits.at(-1)[2]}));
     await sample(left[0],left[1],Math.hypot(...left[0].map((v,i)=>v-left[1][i]))-.2,"down",false);
     if(out)fs.writeFileSync(path.join(out,"measures.json"),JSON.stringify(snapshots,null,2));
     assert.deepEqual(errors,[]);
