@@ -219,9 +219,10 @@ const lmById=id=>LM.find(l=>l.id===id);
 const near=(id,pad=0)=>{const q=POS[id];if(!q)return false;const p=P();if(q.b&&p.inside===q.b)return true;if(q.poly&&pipT(p.x,p.z,q.poly))return true;return Math.hypot(p.x-q.c[0],p.z-q.c[1])<q.r+pad;};
 const distTo=id=>{const q=POS[id];if(!q)return 1e9;const p=P();return Math.hypot(p.x-q.c[0],p.z-q.c[1]);};
 // Keep beacons, photo missions and discovery radii centred on the landmark.
-// Only the walking action and its preview target the same door as a map tap.
+// Open-air venues have a courtyard stamp separate from the indoor door.
 function walkingPoint(q){
   const b=q.b?.wingOf?(G.BYDONG.get(q.b.wingOf)||q.b):q.b;
+  if(b?.plazaEntry)return b.plazaEntry;
   return G.walkEntry?.(b,q.c,q.r)||G.NODES[b?.door]||q.c;
 }
 function walkingText(id,short=false){
@@ -233,6 +234,7 @@ function walkingText(id,short=false){
   }
   const suffix=Math.round(metres)+"m";
   if(short)return suffix;
+  if(q.b?.plazaEntry)return L("광장까지 걷기","Walk to plaza")+", "+suffix;
   return (q.b?L("입구까지 걷기","Walk to entrance"):L("여기로 걷기","Walk here"))+", "+suffix;
 }
 function straightText(id){

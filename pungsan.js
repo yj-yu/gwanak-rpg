@@ -74,6 +74,34 @@ let G=null,b=null,gh=null,Y0=0,YT=0;
 const rowY=i=>Y0+RISE*(i+1);// i번째 단 윗면
 // 사람이 딛는 면(광장, 무대, 객석, 둔덕). 해당 없으면 null
 // Measure the same chords as the stone mesh at the edge of each row.
+// The road and the audience see opposite sides of the covered stage.
+// Measurements inferred from the bays and double doors in VOID's photos.
+// https://www.voidarch.com/amphi
+const back=PI+ROT,sn=Math.sin(back),cs=Math.cos(back);
+const bay=1.05,glassDepth=14.9,doorU=2*bay,vestibuleDrop=1.42;
+const streetPoint=(u,d)=>[O[0]+cs*u+sn*d,O[1]-sn*u+cs*d];
+const across=(x,z)=>(x-O[0])*cs-(z-O[1])*sn;
+const depth=(x,z)=>(x-O[0])*sn+(z-O[1])*cs;
+function lobbyDoor(o){
+  o.walkEntry=streetPoint(doorU,glassDepth+1.85);
+  // Walk beneath the overhang, as far as the outside of the double doors.
+  o.walkThrough=(x,z,pad=0)=>depth(x,z)>glassDepth+.34+pad&&Math.abs(across(x,z))<5.65-pad;
+  o.entryDistance=(x,z)=>{
+    const d=depth(x,z),u=across(x,z);
+    if(d>=glassDepth&&Math.abs(u-doorU)<3.35)return Math.hypot(u-doorU,d-glassDepth-.34);
+    // Preserve the performance entrance from the stage, not through the side wall.
+    if(d>=6.8&&d<=11.7&&Math.abs(u)<4.6)return Math.abs(11.4-Math.hypot(d,u));
+    return Infinity;
+  };
+}
+function backApron(x,z,floor,g){
+  const u=Math.abs(across(x,z)),d=depth(x,z);
+  if(d<12.6||u>=11.7)return floor;
+  const slab=Y0-vestibuleDrop*clamp((d-12.6)/1.85,0,1);
+  const lip=lerp(slab,g,clamp((Math.hypot(d,u)-18.3)/3.8,0,1));
+  return lerp(floor,lip,clamp((11.7-u)/4.25,0,1));
+}
+
 const seatSegments=84,span=2*TH/seatSegments,halfWidth=.375;
 const aisles=[-72,-38,0,38,72].map(ad=>{
   const t=ad*D2R;
@@ -94,7 +122,7 @@ function makeBanks(){
     for(let i=0;i<=last;i++){
       if(j>0&&j<seatSegments&&i<=ROWS||edge>side&&i>landing)continue;
       const [x,z]=at(j*span-TH,rim(i)),g=gh(x,z)+.012;
-      const yard=lerp(Y0,g,clamp((i-3)/(landing-3),0,1));
+      const yard=backApron(x,z,lerp(Y0,g,clamp((i-3)/(landing-3),0,1)),g);
       const k=Math.max(0,(i-ROWS-1)/rings);
       // Between the seats and grass, meet each riser at half its height.
       const hill=i<=ROWS?rowY(i-1)+RISE/2:lerp(YT,g,k*k*(3-2*k));
@@ -233,30 +261,102 @@ function build(){
   const secLen=q=>{let l=0,p=secPt(q,0,false);for(let k=1;k<=8;k++){const n=secPt(q,k/8,false);l+=Math.hypot(n[0]-p[0],n[1]-p[1],n[2]-p[2]);p=n;}return l;};
   SHL.i=[];const grid=(rows,cols,fn)=>{const v0=SHL.p.length/3;for(let a=0;a<=rows;a++)for(let c=0;c<=cols;c++){const [p,u,k]=fn(a,c);SHL.p.push(...p);SHL.u.push(...u);SHL.c.push(...k);}
     for(let a=0;a<rows;a++)for(let c=0;c<cols;c++){const i0=v0+a*(cols+1)+c,i1=i0+1,i2=i0+cols+1,i3=i2+1;SHL.i.push(i0,i2,i1,i1,i2,i3);}};
-  // From the road the silver canopy lifts into an arch. Trim the metal itself
-  // at the opening so it does not hide the recessed glass wall behind it.
-  function archStart(q){
-    const t=wrapA(polar(q.x,q.z)[1]-PI)/(.42*PI);
-    if(Math.abs(t)>=1)return 0;
-    const lip=Y0+6.45*Math.sqrt(1-t*t),height=q.yr+q.H-q.yb;
-    return 1-Math.sqrt(1-clamp((lip-q.yb)/height,0,.87));
+  // Split only the panels facing the entrance. The two reveals below
+  // meet these exact vertices so daylight cannot leak beside the glazing.
+  const mouth=S.filter(q=>Math.abs(wrapA(polar(q.x,q.z)[1]-PI))<30*D2R);
+  const width=mouth.length-1;
+  const side=i=>1-2*i/width;
+  for(let i=0;i<=width;i++){
+    const q=mouth[i],u=side(i);
+    const lift=Math.pow(Math.max(0,1-Math.abs(u)**3),.55);
+    const lip=lerp(q.yb,Y0+5.53-.53*u,lift);
+    q.cut=1-Math.sqrt(1-clamp((lip-q.yb)/(q.yr+q.H-q.yb),0,.86));
   }
+  const archStart=q=>q.cut||0;
   const SL=S.map(secLen);
   for(const back of [false,true])grid(NS,NV,(a,c)=>{const q=S[a],floor=archStart(q),v=lerp(floor,1,c/NV);return [secPt(q,v,back),[q.len/6,v*SL[a]/4],K.metal];});
   grid(NS,1,(a,c)=>{const q=S[a];return [secPt(q,archStart(q),c===1),[q.len/6,c*.1],K.metal];});
   grid(NS,1,(a,c)=>{const q=S[a];return [secPt(q,1,c===1),[q.len/6,c*0.1],K.metal];});// 날개 끝 테두리
   for(const a of [0,NS])grid(NV,1,(v,c)=>{const q=S[a];return [secPt(q,v/NV,c===1),[c*0.1,v/NV*SL[a]/4],K.metal];});
-  /* 아치 입구: 반타원 굴(가로 12m, 높이 7.4m)이 무대 뒤로 6m 들어가 셸 안으로 묻힌다 */
-  {const A=6.8,Bh=7.8,TK=0.45,NP=24,r0=9.4,r1=14.4;const dc=dir(PI),lat=[Math.cos(PI+ROT),-Math.sin(PI+ROT)];
-    const P=(phi,r,o)=>{const l=(A+o)*Math.cos(phi),y=Y0-0.3+(Bh+o)*Math.sin(phi);return [O[0]+dc[0]*r+lat[0]*l,y,O[1]+dc[1]*r+lat[1]*l];};
-    for(const o of [0,TK])grid(NP,2,(a,c)=>{const phi=a/NP*PI,r=lerp(r0,r1,c/2);return [P(phi,r,o),[phi*(A+o)/6,(r-r0)/4],K.metal];});
-    grid(NP,1,(a,c)=>{const phi=a/NP*PI;return [P(phi,r0,c*TK),[phi*A/6,c*0.12],K.metal];});}
-  /* 무대 뒤 유리벽(아치 안쪽 공간) */
-  {const NG=24,rg=13.2,t0=153*D2R,t1=207*D2R,h=6.2;grid(NG,1,(a,c)=>{const t=lerp(t0,t1,a/NG),p=at(t,rg);return [[p[0],c?Y0+h:Y0-0.3,p[1]],[t*rg/1.5,c?h/1.0:0],c?K.glassF:K.glass];});}
-  for(let i=0;i<=12;i++){
-    const t=(153+54*i/12)*D2R,p=at(t,13.35);
-    box(ST,p[0],Y0-.25,p[1],.085,.085,6.47,t+ROT,K.pole);
-    if(i<12){const q=at(t+2.25*D2R,13.35);box(ST,q[0],Y0+2.75,q[1],1.12,.085,.075,t+ROT,K.pole);}
+  // The glass wall is recessed on the roundabout side. The audience
+  // sees a second, lower arch and the dark stage return from the other side.
+  const sill=Y0-vestibuleDrop,half=7*bay;
+  const glassTop=u=>4.5*(1-.105*u)*Math.pow(Math.max(0,1-Math.abs(u)**3),.55);
+  const gate=(u,h,d=glassDepth)=>{const [x,z]=streetPoint(u,d);return [x,sill+h,z];};
+  const portal=(u,r=11.38,k=0)=>{
+    const [x,z]=at(PI+u*.683,r);
+    return [x,Y0-.32+(5.42+k)*Math.sqrt(Math.max(0,1-u*u)),z];
+  };
+  const blend=(p,q,f)=>p.map((v,i)=>lerp(v,q[i],f));
+  grid(width,4,(i,j)=>{
+    const u=side(i),q=mouth[i],p=secPt(q,archStart(q),true),v=j/4;
+    const end=gate(half*u,glassTop(u)),pos=blend(p,end,v);
+    pos[1]+=.38*Math.sin(v*PI)*(1-u*u);
+    return [pos,[i/8,j/5],K.metal];
+  });
+  grid(width,3,(i,j)=>{
+    const u=side(i),q=mouth[i],p=secPt(q,archStart(q),false);
+    return [blend(p,portal(u,11.38,.36),j/3),[i/7,j/5],K.metal];
+  });
+  // Keep the stage surround in the same material and draw call as the shell.
+  grid(width,1,(i,j)=>[portal(side(i),10.98+j*.4,.36),[i/6,j*.22],K.metal]);
+  grid(width,1,(i,j)=>[portal(side(i),10.98,.36*j),[i/6,j*.1],K.metal]);
+  grid(width,1,(i,j)=>[portal(side(i),10.98+.4*j),[i/6,j*.22],K.metal]);
+  const panel=(a,b,c,d,k)=>quad(ST,a,b,c,d,UVG,UVG,UVG,UVG,k);
+  for(let i=0;i<width;i++){
+    const a=portal(side(i)),d=portal(side(i+1));
+    const bottom=p=>[p[0],Y0-.35,p[2]];
+    const frame=i%3?col("#3d4349"):col("#42494e"),shade=col("#182231");
+    panel(a,bottom(a),bottom(d),d,[shade,frame,frame,shade]);
+  }
+  // Arch and soffit close over the glass. The short return below the
+  // sill stays buried on the sloping sides of the forecourt.
+  grid(width,1,(i,j)=>{
+    const u=side(i);
+    return [gate(half*u,j?glassTop(u):-.46,glassDepth-.05),[.12,.12],K.glass];
+  });
+  const frame=col("#273339"),aluminium=col("#c9c9c2"),rubber=col("#151f24");
+  const post=(u,h,w,l,k,off=.05,d=.075)=>{
+    const p=gate(u,h,glassDepth+off);
+    box(ST,p[0],p[1],p[2],w,d,l,back,k);
+  };
+  const pane=(u,v,lo,hi,front,k)=>{
+    const p=(x,y)=>gate(x,y,glassDepth+front);
+    panel(p(u,lo),p(v,lo),p(v,hi),p(u,hi),k);
+  };
+  // A single bank of tinted panes, split at the transom. Vary the
+  // reflected horizon continuously across the bays without another map.
+  for(let i=0;i<width;i++){
+    const edge=u=>{
+      const h=glassTop(u),m=Math.min(h,1.46+.12*Math.sin(9*u)+.2*u);
+      const heights=[-.27,m-.1,m,h];
+      const glow=Math.max(0,1-Math.abs(u+.28)*1.3);
+      const colors=[col("#384547"),col("#556757"),col("#91aab4"),col("#a9bdc1")];
+      const warm=col("#e4cc9c");
+      for(let j=0;j<2;j++)colors[j]=blend(colors[j],warm,glow*(j?.21:.68));
+      return {p:heights.map(y=>gate(half*u,y)),c:colors};
+    };
+    const a=edge(side(i+1)),d=edge(side(i));
+    for(let j=0;j<3;j++)panel(a.p[j],d.p[j],d.p[j+1],a.p[j+1],[a.c[j],d.c[j],d.c[j+1],a.c[j+1]]);
+  }
+  for(let i=-6;i<=6;i++)post(i*bay,-.18,.056,glassTop(i/7)+.19,frame);
+  post(0,2.38,12.84,.057,frame);
+  post(0,0,14.57,.075,frame);
+  for(const s of [-1,1]){
+    const u=doorU+s*bay*.49;
+    pane(u-.51,u+.51,.03,2.53,.116,[frame,frame,col("#475a64"),col("#6a8086")]);
+    post(doorU+s*bay,-.06,.148,2.64,frame,.11,.25);
+    post(doorU+s*.127,.76,.042,.94,aluminium,.214,.052);
+    post(doorU+s*.129,.767,.029,.9,rubber,.248,.026);
+    post(doorU+s*.523,.08,1,.053,aluminium,.168,.04);
+  }
+  post(doorU,0,.042,2.52,rubber,.14,.06);
+  post(doorU,2.47,bay*2+.2,.15,frame,.148,.31);
+  post(doorU,2.42,bay*2-.13,.057,aluminium,.19,.085);
+  for(const u of [-2.03,-.18]){
+    const q=gate(u,.02,glassDepth+.129);
+    post(u,0,.117,1.73,frame,.13,.116);
+    box(LH,q[0],sill+1.71,q[2],.117,.116,.38,back,[1,1,.88]);
   }
   const shellGeo=toGeo(SHL);
   /* 무대 조명: 캐노피 밑 등기구(등 머리 메시) + 빛줄기, 바닥 빛 웅덩이(가산 혼합 메시 하나) */
@@ -285,7 +385,7 @@ function build(){
   grp.add(stone,heads,beams);
   // 이름표, 높이 정보
   // The stamp belongs on the open plaza even after the venue gets a building number.
-  b.walkEntry=b.c.slice();
+  b.plazaEntry=b.c.slice();
   b.h=11;b.H=11;b.ground=Y0;b.top=Y0+11;if(b.labelS)b.labelS.position.y=b.top+4;
   API.meshes={shell:m,stone,heads,beams,group:grp};
   API.stats={Y0:+Y0.toFixed(2),terrainMin:+mn.toFixed(2),terrainMax:+mx.toFixed(2),tris:{shell:shellGeo.index.count/3,stone:ST.p.length/9,heads:LH.p.length/9,beams:BM2.p.length/9},draws:3};
@@ -314,7 +414,7 @@ function footprint(){const n=SPINE.length-1,pts=[],inner=[];
     pts.push([+x.toFixed(2),+z.toFixed(2)]);const ux=(O[0]-x)/r,uz=(O[1]-z)/r;inner.push([+(x+ux*d).toFixed(2),+(z+uz*d).toFixed(2)]);}
   return pts.concat(inner.reverse());}
 function setFootprint(){const bb=G.B.find(o=>o.name===NAME);if(!bb||bb._pungsanP)return;const p=footprint();bb._pungsanP=bb.p;bb.p=p;
-  let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const q of p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}bb.bb=[x0,z0,x1,z1];API.footprint=p;}
+  let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const q of p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}bb.bb=[x0,z0,x1,z1];API.footprint=p;lobbyDoor(bb);}
 
 /* ───────── 객석에 앉기(E) ───────── */
 // The former outdoor auditorium shares the site with Pungsan Madang.

@@ -131,7 +131,11 @@ function routes({api,seat,b,floor,window}){
   assert.equal(seats.r,50);
   assert.equal(seats.n,"풍산마당 객석");
   assert.deepEqual(stageStop.c,b.c);
-  assert.deepEqual(b.walkEntry,stageStop.c);
+  const walk=new Function("G",part("tour.js","function walkingPoint(q){","function walkingText(")+"return walkingPoint;")({
+    walkEntry:o=>o.walkEntry
+  });
+  assert.deepEqual(walk(stageStop),b.c);
+  assert(Math.hypot(...b.walkEntry.map((v,i)=>v-b.c[i]))>20);
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   assert(dist(seatStop.c,stageStop.c)>seatStop.r+stageStop.r,"independent stamps");
   for(const target of [seatStop,stageStop]){
