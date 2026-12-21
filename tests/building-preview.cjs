@@ -27,12 +27,33 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
   const tower = result.find(b=>b.dong==='302');
   assert.equal(tower.fl,10,'302 must start with its registered ten floors');
   close(tower.h,39.7);
-  let corrected = 0, libraries = 0;
+  let corrected = 0, libraries = 0, halls = 0;
   const apartments = [];
   for (const b of result) {
     const raw=D.b[b.i], heights=b.p.map(([x,z])=>terrain(x,z));
     const low=Math.min(...heights), high=Math.max(...heights);
     const profile=geometry.shellProfile(raw,low,high,terrain);
+    if(raw.d==='63'){
+      const scene=b.mesh,mesh=scene.geometry,base=terrain(-21.8,309.5)+.12;
+      const r=register[raw.d];
+      assert.equal(r.floors,6);
+      assert.equal(b.fl,r.floors);close(b.h,r.height);close(b.top,base+26.7);
+      close(b.H,b.top-low);
+      assert.equal(mesh.groups.length,2);assert.ok(mesh.index.count/3<=110);
+      assert.equal(profile.parts.length,4);
+      scene.updateMatrixWorld();
+      for(const [x,z,h] of [[-6,320,8.8],[-41,278,16.6],[-13,335,24.4],[-41,315,26.7]]){
+        const ray=new THREE.Raycaster(new THREE.Vector3(x,200,z),new THREE.Vector3(0,-1,0));
+        const hit=ray.intersectObject(scene,false)[0];
+        assert.ok(hit);close(hit.point.y,base+h);
+      }
+      for(const part of profile.parts.slice(1)){
+        assert.ok(part.raised);
+        close(part.h+part.drop+(part.fl?2*profile.parts.indexOf(part):6)*profile.step,r.height);
+      }
+      halls++;
+      continue;
+    }
     if(raw.d==='62'||raw.d==='62-1'){
       const main=raw.d==='62', landing=terrain(50.317987,381.948622)+.06;
       assert.equal(b.fl,main?6:8,'library floors before detail at '+raw.d);
@@ -85,19 +106,20 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
   }
   assert.equal(corrected,75);
   assert.equal(libraries,2);
+  assert.equal(halls,1);
   assert.equal(apartments.sort().join(''),'ABCDEFGHI');
   assert.equal(JSON.stringify(D.b),snapshot);
   for (const b of result) {scene.remove(b.mesh);b.mesh.geometry.dispose();}
 }
-for (const input of [{d:'62-1'},{d:'16-1'},{d:'302',layer:1},{d:'302',wingOf:'301'},
+for (const input of [{d:'62-1'},{d:'63'},{d:'16-1'},{d:'302',layer:1},{d:'302',wingOf:'301'},
                      {d:'302',shelterType:'gazebo'},{d:'_test'}]) {
   assert.equal(geometry.shellProfile(input,5,10),null);
 }
-// Opting out of either district must keep the ordinary boot shells.
-const off=vm.createContext({THREE,location:{search:'?clib=0&zs=0'},URLSearchParams});
+// Opting out of a district must keep the ordinary boot shells.
+const off=vm.createContext({THREE,location:{search:'?clib=0&zs=0&zarts=0'},URLSearchParams});
 off.window=off;
 vm.runInContext(read('building-geometry.js'),off);
-for(const b of D.b.filter(b=>b.d==='62'||b.d==='62-1'||/^[A-I]$/.test(b.n))){
+for(const b of D.b.filter(b=>b.d==='62'||b.d==='62-1'||b.d==='63'||/^[A-I]$/.test(b.n))){
   assert.equal(off.BuildingGeometry.shellProfile(b,50,50,()=>50),null);
 }
 // With the engineering module present, one visible tower and its lower wings

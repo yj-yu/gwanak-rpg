@@ -96,8 +96,47 @@
     return {gate,lawn,stairs,beds,benches,trees,rises,step,run,width,lip,deck,crest,
       plant:[[-1.2,53.9],[33.45,53.9]],edge:[-24.9,58.2,37.5]};
   }
+  // Student Center 63. 1F, 4F and 6F plans published in December 2025:
+  // https://gsep.snu.ac.kr/boards/notice/39100/detail/news/notice/
+  // Keep the mapped lower footprint. The 6.8 m grid sets the study and
+  // club wings. The fit to the map, projecting edges and levels between
+  // the ground and the 26.7 m register height (102212779) are estimates.
+  const artsEnabled=query?.get('zarts')!=='0';
+  function studentPorch(length) {
+    const bays=Math.max(1,Math.round(length/3.6)),l=1-4/bays,r=1-1/bays;
+    return {l,r,split:l+(r-l)*.43};
+  }
+  function studentCenter(p) {
+    if (!artsEnabled || p?.length!==14) return null;
+    const [x,z]=p[2],dx=p[0][0]-x,dz=p[0][1]-z,len=Math.hypot(dx,dz);
+    if (Math.abs(len-59.29)>.5 || Math.hypot(x+4.8,z-345.6)>.5) return null;
+    const at=(a,b)=>[x+(dx*a-dz*b)/len,z+(dz*a+dx*b)/len];
+    const bay=6.8,u=3.36,v=.42,right=u+8*bay,front=v+3*bay;
+    const high=[at(u,v),at(right,v),at(right,front),at(u,front)];
+    // In front of the club wing the street turns by about 1.6 degrees.
+    const street=Math.atan2(1.31,47.62),span=7*bay;
+    const middle=[high[0],high[1],at(right,39.43),at(84.2,39.43),at(84.2,40.8),
+      at(88.7,40.8),at(88.7,54.4),at(84.2,54.4),at(36.2+span*Math.cos(street),
+        61.8+span*Math.sin(street)),at(36.2,61.8),at(u+5*bay,front),high[3]];
+    const plant=[at(u+6*bay,v+bay),at(u+7*bay,v+bay),at(u+7*bay,front),at(u+6*bay,front)];
+    const step=3.9,par=1,h=26.7;
+    const part=(p,fl,top,raised=false)=>({p,fl,h:fl?fl*step+par:h-6*step,drop:h-top,raised});
+    // Compute the walk target with the first shell, before the sliced facade build.
+    // Edge 4 faces the courtyard. Keep its road node and street grade unchanged.
+    const [ax,az]=p[4],ex=p[5][0]-ax,ez=p[5][1]-az,width=Math.hypot(ex,ez);
+    const {l,split}=studentPorch(width),t=(l+split)/2;
+    const walkEntry=Math.abs(width-37.53)<.5
+      ?[ax+ex*t-.24*ez/width,az+ez*t+.24*ex/width]:undefined;
+    return {fl:6,h,step,par,walkEntry,entry:[-21.8,309.5],parts:[part(p,2,2*step+par),
+      part(middle,2,4*step+par,true),part(high,2,6*step+par,true),part(plant,0,h,true)]};
+  }
+
   function shellProfile(source, low, high, hAt, campusHeight) {
     if (source.wingOf || source.layer > 0 || source.shelterType) return null;
+    if (source.d==='63' && hAt) {
+      const hall=studentCenter(source.p);
+      if (hall) return {...hall,H:hAt(...hall.entry)+.12+hall.h-low};
+    }
     if (libraryEnabled && (source.d === '62' || source.d === '62-1') && hAt && source.p?.length >= 3) {
       const landing=source.d==='62' ? libraryLanding(hAt,campusHeight) : undefined;
       const {ground, top} = libraryRoof(source.d, source.p, hAt, landing);
@@ -130,7 +169,8 @@
     // The starting facade repeats every 3.8 UV units. Keep full storeys
     // between the registered base and roof, even on a steep site.
     const topV = profile ? -3.8 * profile.fl : 1-height;
-    const bottomV = profile ? topV * (1-height/profile.h) : 1;
+    const base = profile?.raised ? height-profile.h : 0;
+    const bottomV = profile ? topV * (1-(height-base)/profile.h) : 1;
     const points = [];
     for (const [x,z] of footprint) {
       const last = points[points.length-1];
@@ -143,7 +183,7 @@
       for (const a of points) { p.push(a.x,y,-a.y); n.push(0,up,0); uv.push(a.x,a.y); }
       for (const [a,b,c] of faces) indices.push(start+a,start+(up>0?b:c),start+(up>0?c:b));
     }
-    if (underside) cap(0,-1);
+    if (underside) cap(base,-1);
     cap(height,1);
     out.caps = indices.length;
     for (let i=0; i<points.length; i++) {
@@ -152,7 +192,7 @@
       if (!len) continue;
       const start=p.length/3, useX=Math.abs(b.x-a.x)>Math.abs(a.y-b.y);
       const u=useX?a.x:a.y, v=useX?b.x:b.y;
-      p.push(a.x,0,-a.y, b.x,0,-b.y, b.x,height,-b.y, a.x,height,-a.y);
+      p.push(a.x,base,-a.y, b.x,base,-b.y, b.x,height,-b.y, a.x,height,-a.y);
       uv.push(u,bottomV, v,bottomV, v,topV, u,topV);
       for (let k=0;k<4;k++) n.push(-dz/len,0,dx/len);
       sides.push(start,start+1,start+3,start+1,start+2,start+3);
@@ -166,7 +206,7 @@
     if(parts){
       // All roofs precede the walls in the index so both buildings keep
       // the same two material groups as a single shell.
-      for(const part of parts) addShell(out,part.p,height-part.drop,false,profile);
+      for(const part of parts) addShell(out,part.p,height-part.drop,part.raised,part.h?part:profile);
       indices.push(...out.sides);
     }else addShell(out,footprint,height,underside,profile);
     const caps=out.caps;
@@ -363,5 +403,5 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     material.customProgramCacheKey = () => 'building-fill-light';
     return material;
   }
-  window.BuildingGeometry={shell,shellProfile,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  window.BuildingGeometry={shell,shellProfile,studentCenter,studentPorch,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();

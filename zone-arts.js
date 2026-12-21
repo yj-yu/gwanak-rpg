@@ -2065,7 +2065,7 @@ function campusCafe(A,c){
 // 교보문고 옆 출입구는 1층 평면도에서 안마당을 향한 서점 벽의 끝에 열린다.
 const bookstoreFace=e=>segDist(-21.8,309.5,e.a,e.c)<.8;
 function commonsEntrance(A,e,c){
-  const bays=Math.max(1,Math.round(e.L/3.6)),l=(bays-4)/bays,r=(bays-1)/bays,m=(l+r)/2;
+  const {l,r,split}=BuildingGeometry.studentPorch(e.L),m=(l+r)/2;
   const base=c.Y0,ceiling=base+c.FH-.25,back=-1.22,lip=.94;
   const w=(r-l)*e.L,depth=lip-back;
   for(const t of [l,r])box(A,along(e,t,(lip+back)/2),base-.23,.15,ceiling-base+.23,depth,e.ry,K.T_DARK,.65);
@@ -2087,7 +2087,6 @@ function commonsEntrance(A,e,c){
     });
     quad(A,...vertices);
   }
-  const split=l+(r-l)*.43;
   wallQ(A,along(e,l,back),along(e,split,back),e.n,base-.25,base-.25,ceiling,K.CAFE_GLASS,0,1,0,.88);
   for(let i=1;i<4;i++){
     const t=l+(split-l)*i/4;
@@ -2101,6 +2100,78 @@ function commonsEntrance(A,e,c){
     const dx=x-e.a[0],dz=z-e.a[1],s=dx*u[0]+dz*u[1];
     return s>l*e.L+.09+pad&&s<r*e.L-.09-pad&&dx*e.n[0]+dz*e.n[1]>back+.12+pad;
   };
+}
+
+// Student Center, opposite the Administration Building. Compare the campus
+// panorama with the view up the street. The projecting white frame covers
+// two storeys. Only the rear bar reaches six. All surfaces use the zone atlas.
+// https://www.snu.ac.kr/snunow/snu_story?bbsidx=168734&md=v
+// https://www.snua.or.kr/magazine?md=v&seqidx=13489
+function studentHall(A,b){
+  const plan=BuildingGeometry.studentCenter(b.p),cfg={...SPEC["63"],build:null};
+  if(!plan)return buildOne(A,b,cfg);
+  const {parts,h,step,par,entry}=plan;
+  const base=buildOne(A,b,{...cfg,nf:2,fh:step,streetGrade:()=>entry,
+    par:{h:par,d:.14,t:K.T_WHITE}});
+  const datum=base.Y0;
+  for(const [index,part] of parts.entries()){
+    if(!index)continue;
+    const {p,fl,drop}=part,top=datum+h-drop;
+    const bottom=top-part.h,slab=top-par;
+    const middle=index===1;
+    if(!fl){
+      const e=edgeAt(p,0),q=inside(p);
+      box(A,q,bottom+.1,e.L,top-bottom-.1,edgeAt(p,1).L,e.ry,K.WP,1,K.ROOF);
+      box(A,along(e,.5,.038),bottom+1.25,e.L*.7,.82,.11,e.ry,K.LOUVER,.93);
+      continue;
+    }
+    if(middle)flat(A,p,bottom,K.T_WHITE,.73,true);
+    for(let i=0;i<p.length;i++){
+      const e=edgeAt(p,i),street=middle&&i===8,court=middle&&i===9;
+      const bays=street?7:Math.max(1,Math.round(e.L/3.4));
+      const shade=shadeK(e.n);
+      for(let k=0;k<bays;k++){
+        const a=along(e,k/bays),d=along(e,(k+1)/bays);
+        for(let f=0;f<fl;f++){
+          const y=bottom+f*step;
+          let tile=e.L<5?K.WP:f?K.UNION_UPPER:K.WP_WIN;
+          if(street&&!f&&k>=2)tile=K.WP;
+          if(court&&k>=bays-3&&k<bays-1)tile=K.WOOD;
+          // Match the lower footprint's tangent. Opposite winding
+          // would allocate a second instanced mesh for the same frames.
+          wallQ(A,d,a,e.n,y,y,y+step,tile,0,1,0,shade);
+          base.quads++;
+        }
+      }
+      if(street){
+        // Seven 6.8 m bays. The posts meet the ground just inside the
+        // existing boundary so there are no new obstacles in the footway.
+        for(let j=0;j<=bays;j++){
+          const t=clamp(j/bays,.012,.988),q=along(e,t,-1.34);
+          const y=gh(...q)-.18;
+          box(A,q,y,.46,bottom-y,.46,e.ry,K.T_WHITE,1);
+          box(A,along(e,t,.05),bottom,.26,slab-bottom,.19,e.ry,K.T_WHITE,1);
+        }
+        for(const y of [bottom,bottom+step,slab-.12])
+          box(A,along(e,.5,.096),y-.125,e.L+.18,.25,.35,e.ry,K.T_WHITE,1);
+        sign(A,along(e,.93,.15),e.n,slab-.48,1.94,.91,27);
+      }
+      if(court){
+        for(let j=0;j<3;j++){
+          const l=.06+j*.273,r=l+.254,m=(l+r)/2,w=(r-l)*e.L;
+          const y=bottom+.11,depth=1.06;
+          wallQ(A,along(e,r,depth),along(e,l,depth),e.n,y,y,y+step-.28,K.WP_WIN,0,1,0,shade);
+          for(const t of [l,r])box(A,along(e,t,.57),y,.18,step-.22,1.2,e.ry,K.T_WHITE,1);
+          for(const a of [y,y+step-.32])box(A,along(e,m,.57),a-.02,w,.18,1.2,e.ry,K.T_WHITE,1);
+        }
+      }
+    }
+    ring(A,p,.16,slab,top,K.T_WHITE,slab+.15,.29);
+    flat(A,offsetPoly(p,-.29),slab+.15,K.ROOF,.9);
+  }
+  b.fl=plan.fl;b.h=h;b.top=datum+h;b.H=b.top-b.ground;
+  if(b.labelS)b.labelS.position.y=b.top+5;
+  return base;
 }
 
 // 서당골 76동. 2024년 12월 보행 촬영 2:42(남동 모서리), 2:56(정면).
@@ -2296,36 +2367,20 @@ const SPEC={
      // Six long parallel ribs, seen from the campus aerial on the main hall roof.
      const le=edgeAt(clean(c.b.p),11);
      for(let j=0;j<6;j++)box(A,along(le,.47,-14.0-j*4.20),c.YT+.20,le.L*.57,.67,.82,le.ry,K.T_WHITE,.85);}},
- "63":{nf:6,fh:3.9,tile:c=>{if(c.f===0&&bookstoreFace(c.e)&&c.k>=c.nb-4&&c.k<c.nb-1)return -1;if(c.e.front&&c.k>=c.nb-3&&c.k<c.nb-1&&c.f<c.nf)return K.WOOD;if(c.f===0)return c.k%3===2?K.WP:K.SHOP;if(c.e.L<6)return K.WP;if(c.f===c.nf-1)return K.UNION_UPPER;return c.k%5===4?K.WP:K.WP_WIN;},lower:()=>K.STONE,
-   par:{h:1.0,d:0.2,t:K.T_WHITE},cl:"su",sign:[19,"front",0.4,"top",8],
-   extra:(A,c)=>{// 튀어나온 창 상자(사진 162: 흰 틀 상자가 벽에서 0.6m), 1층 상가 차양
-     const P=c.P;for(let i=0;i<P.length;i++){const e=edgeAt(P,i);if(e.L<14)continue;
+ "63":{build:studentHall,nf:6,fh:3.9,cl:"su",sign:[19,"front",0.4,"top",8],
+   tile:({e,k,nb,f})=>{
+     if(f===0&&bookstoreFace(e)&&k>=nb-4&&k<nb-1)return -1;
+     if(e.front&&k>=nb-3&&k<nb-1)return K.WOOD;
+     if(f===0)return k%3===2?K.WP:K.SHOP;
+     return e.L<6?K.WP:K.UNION_UPPER;
+   },lower:()=>K.STONE,
+   extra:(A,c)=>{
+     for(let i=0;i<c.P.length;i++){
+       const e=edgeAt(c.P,i);
        if(bookstoreFace(e))commonsEntrance(A,e,c);
-       else if(i===c.front||e.L>30)box(A,along(e,.5,1.1),c.Y0+3.4,e.L*.9,.25,2.2,e.ry,K.T_DARK,1);
-       // Three projecting glazed boxes overlook the inside corner and the main steps.
-       const middle=along(e,.5),court=middle[0]>-34&&middle[1]>277&&middle[1]<325&&e.n[0]*.53-e.n[1]*.85>.35;
-       if(court){
-         const count=3;
-         const bottom=c.Y0+(c.nf-2)*c.FH-.12,ceiling=bottom+c.FH-.10;
-         for(let j=0;j<count;j++){
-           const l=.09+.82*(j+.025)/count,r=.09+.82*(j+.975)/count,m=(l+r)/2,w=(r-l)*e.L;
-           const a=along(e,l,1.08),b=along(e,r,1.08);
-           wallQ(A,a,b,e.n,bottom,bottom,c.FH+bottom-.1,K.WP_WIN,0,1,0,1);
-           for(const t of [l,r])box(A,along(e,t,.63),bottom,.16,ceiling-bottom,1.36,e.ry,K.T_WHITE,1);
-           for(const y of [bottom,ceiling-.10])box(A,along(e,m,.63),y,w,.16,1.36,e.ry,K.T_WHITE,1);
-         }
-         for(let j=0;j<=count;j+=2){
-           const p=along(e,.09+.82*j/count,.87),y=gh(...p)-.16;
-           if(bottom>y)box(A,p,y,.48,bottom-y,.53,e.ry,K.T_WHITE,1);
-         }
-       }
-       // Continuous white fascia turns the corners; dark inset sash remains open underneath.
-       const bandY=c.Y0+(c.nf-1)*c.FH;
-       box(A,along(e,.5,.19),bandY-.20,e.L,.36,.42,e.ry,K.T_WHITE,1);
+       else if(e.L>30)box(A,along(e,.5,.88),c.Y0+3.47,e.L*.94,.2,1.8,e.ry,K.T_GREY,1);
      }
-     penthouse(A,c,9,3.4,7);
-     const e=edgeAt(P,c.front);// 나무 판 탑 위 '63' 표지
-     sign(A,along(e,(e.L-3.6*2)/e.L),e.n,c.YT-2.2,2.4,1.2,27);}},
+   }},
 };
 // 222: 긴 변 축(왼쪽 벽돌 덩어리와 오른쪽 회색 패널 덩어리 나눔)
 function axisOf(P){const i=longest(P),e=edgeAt(P,i);let x=0,z=0;for(const p of P){x+=p[0];z+=p[1];}return {c:[x/P.length,z/P.length],u:[Math.cos(e.ry),Math.sin(e.ry)],L:e.L};}

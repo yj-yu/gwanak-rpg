@@ -762,6 +762,7 @@ D.b.forEach((b,idx)=>{
   let label=(b.n||"").replace(/\(\d+(-\d+)?\)$/,"");if(b.d&&!label.startsWith(b.d+"동"))label=b.d+"동 "+label;if(!label&&/^\d/.test(b.n))label=b.n;
   const obj={i:idx,name:b.n,label,dong:b.d,al:b.al||[],en:b.en,fl:b.fl,k,p:b.p,c:b.c,h:b.h,H,top:minG+H,ground:minG,inCampus:b.in,mesh:m,occ:0,door:null,hs:b.hs,style};
   if(profile){obj.fl=profile.fl;obj.h=profile.h;}
+  if(profile?.walkEntry)obj.walkEntry=profile.walkEntry;
   if(b.wingOf)obj.wingOf=b.wingOf;
   if(clearance){obj.layer=b.layer;obj.shelterType=b.shelterType;obj.walkThrough=()=>true;obj.top=baseY+H;}
   let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const p of b.p){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);z0=Math.min(z0,p[1]);z1=Math.max(z1,p[1]);}obj.bb=[x0,z0,x1,z1];
