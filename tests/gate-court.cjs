@@ -62,6 +62,45 @@ for(const compact of [false,true]){
   const {gate,hits,props,along,T}=courtyard(compact,h,compact);
   const wallLayer=gate.root.getObjectByName("gplaza-decal");
   const trees=gate.root.getObjectByName("gate-saplings");
+  // Exclude the pair of coplanar layers on the NW corner. Verify
+  // coverage after subdivision independently of the tessellation.
+  const pavement=gate.root.getObjectByName("gplaza-deck");
+  const vertices=pavement.geometry.attributes.position;
+  let area=0,min=Infinity;
+  // The final two boxes are the original gate footings. Their
+  // undersides face down. This fixture has no additional sidewalks.
+  const limit=vertices.count-2*12*3;
+  for(let i=0;i<limit;i+=3){
+    const x=vertices.getX(i),z=vertices.getZ(i);
+    const a=(vertices.getZ(i+1)-z)*(vertices.getX(i+2)-x)
+      -(vertices.getX(i+1)-x)*(vertices.getZ(i+2)-z);
+    area+=a*.5;min=Math.min(min,a*.5);
+  }
+  const route=D.r[796].p;
+  const gross=.5*Math.abs(route.slice(1).reduce((r,[x,z],i)=>r+route[i][0]*z-x*route[i][1],0));
+  assert(min>0&&Math.abs(gross-area-85.30)<.024,JSON.stringify({area,gross,min}));
+  assert(gate.stats.deckTris<7000);
+  console.log("deck",gate.stats.deckTris,"coverage",area,"gross",gross);
+  const pine=gate.root.getObjectByName("gate-pine");
+  assert(pine&&pine.isInstancedMesh&&pine.count>8);
+  const trunk=[-242,-512.44];
+  pine.computeBoundingBox();
+  assert(pine.boundingBox.min.y>h(...trunk)+2.8);
+  assert(pine.boundingBox.max.y>h(...trunk)+8.5);
+  assert(pine.boundingBox.max.y<h(...trunk)+12);
+  assert(gate.stats.drawCalls<=9);
+  for(const u of [-4,-3.2,-1.5,.23,3.6,4.6])for(const v of [-2.7,-.73,.05,2.81]){
+    const x=-239.52+(u*18+v*2.1)/Math.hypot(18,2.1);
+    const z=-512.73+(v*18-u*2.1)/Math.hypot(18,2.1);
+    const y=gate.walkHeight(x,z);
+    assert(Math.abs(y-h(x,z)-.28)<.013);
+    assert(!hits(x,z,[pavement]).length,"second ground beneath NW slab");
+    const top=hits(x,z,[props]).find(a=>a.point.y<y+2);
+    assert(top&&Math.abs(top.point.y-y)<.018,"floating granite at "+x+","+z);
+  }
+  along(840,0,(x,z,s,w,l)=>{
+    if(s>1.44&&s<l-1.44)assert(Math.abs(gate.walkHeight(x,z)-h(x,z)-.1)<.002);
+  });
   const blockers=[props,trees];
   let n=0;
   for(const [id,j] of [[761,0],[761,1],[803,13],[803,14],[803,15],[840,0]]){

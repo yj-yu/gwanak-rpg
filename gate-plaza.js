@@ -380,13 +380,45 @@ const OUTF=9.0,HAO=11.0,K=HAO/OUTF,LEGW=2.0,HW=LEGW/Math.sin(Math.atan(K)),INF=O
 API.dims={outer:OUTF*2,apex:HAO,innerApex:+(INF*K).toFixed(2),legWidth:LEGW,depth:DEP};
 
 /* ═════ 바닥 ═════ */
-{const b=Buf();const shp=GP.map(p=>new T.Vector2(p[0],p[1]));const tris=T.ShapeUtils.triangulateShape(shp,[]);
+// Main Gate Plaza, NW corner (Haeahn Architecture, project 2850).
+// Approximate bounds from the apron and legs in the oblique view.
+// The crossing follows way 840 just south of these slabs.
+const PX=-239.52,PZ=-512.73;
+const pineAt=(u,v)=>[PX+EX*u+NX*v,PZ+EZ*u+NZ*v];
+function pineSeat(x,z){
+  if(x<PX-5.5||x>PX+5.5||z<PZ-3.8||z>PZ+3.8)return 0;
+  const u=(x-PX)*EX+(z-PZ)*EZ,v=(x-PX)*NX+(z-PZ)*NZ;
+  return Math.abs(u)<=5&&Math.abs(v)<=3 ? .18 : 0;
+}
+const bed=[[-5,-3.7],[-3,-3.7],[-3,-4.38],[3,-4.38],[3,-3.7],[5,-3.7],
+  [5,-3],[5.66,-3],[5.66,3],[5,3],[5,3.7],[-1,3.7],[-1,3],[-2,3],[-2,3.7],
+  [-5,3.7],[-5,3],[-5.66,3],[-5.66,-3],[-5,-3]];
+{
+  const b=Buf(),shp=GP.map(p=>new T.Vector2(p[0],p[1]));
+  // With the ground-level polygon offset, paving beneath the stones
+  // breaks through at a shallow viewing angle. Cut its footprint out.
+  const verge=bed.map(([u,v])=>pineAt(u,v)),outline=GP.concat(verge);
+  const tris=T.ShapeUtils.triangulateShape(shp,[verge.map(p=>new T.Vector2(...p))]);
   const uvOf=(x,z)=>{const dx=x-GATE[0],dz=z-GATE[1];return [(dx*EX+dz*EZ)/4,(dx*NX+dz*NZ)/4];};
   const put=(a,c,d)=>{for(const v of [a,d,c]){b.p.push(v[0],deckY(v[0],v[1]),v[1]);const uv=uvOf(v[0],v[1]);b.u.push(uv[0],uv[1]);}};
-  const sub=(a,c,d,dep)=>{const l=Math.max(Math.hypot(a[0]-c[0],a[1]-c[1]),Math.hypot(c[0]-d[0],c[1]-d[1]),Math.hypot(d[0]-a[0],d[1]-a[1]));
-    if(l<2.6||dep>7)return put(a,c,d);const m1=[(a[0]+c[0])/2,(a[1]+c[1])/2],m2=[(c[0]+d[0])/2,(c[1]+d[1])/2],m3=[(d[0]+a[0])/2,(d[1]+a[1])/2];
-    sub(a,m1,m3,dep+1);sub(m1,c,m2,dep+1);sub(m3,m2,d,dep+1);sub(m1,m2,m3,dep+1);};
-  for(const t of tris)sub(GP[t[0]],GP[t[1]],GP[t[2]],0);
+  // Split long edges in half so neighbours insert exactly the same
+  // intermediate points on the hillside. Don't split the short edges.
+  const len2=(p,q)=>(p[0]-q[0])**2+(p[1]-q[1])**2;
+  function sub(a,c,d){
+    const ac=len2(a,c),cd=len2(c,d),da=len2(d,a);
+    if(Math.max(ac,cd,da)<2.6**2)return put(a,c,d);
+    if(cd>=ac&&cd>=da)[a,c,d]=[c,d,a];
+    else if(da>ac)[a,c,d]=[d,a,c];
+    const m=[(a[0]+c[0])*.5,(a[1]+c[1])*.5];
+    sub(a,m,d);sub(m,c,d);
+  }
+  for(const t of tris){
+    const [a,c,d]=t.map(i=>outline[i]);
+    // A rotated notch can produce a collinear ear. Its area rounds
+    // either way when the vertex attributes are stored in float32.
+    if(Math.abs((a[0]-d[0])*(c[1]-d[1])-(a[1]-d[1])*(c[0]-d[0]))<1e-8)continue;
+    sub(a,c,d);
+  }
   const [ax,,az,bx,,bz,cx,,cz]=b.p;
   if((bx-ax)*(cz-az)>(bz-az)*(cx-ax))flipWind(b);
   // 차도 쪽 보도는 광장과 같은 밝은 판석이다. 연석과 횡단 경사로의 실제 높이를 따른다.
@@ -664,6 +696,84 @@ function parkLevel(x,z){
   }
   // A large canopy on the tree island. Path 761 stays clear on the south.
   saplings.push({x:HX,y:parkLevel(HX,HZ),z:HZ,width:12.7,height:11.1,yaw:1.93,color:"#92a675"});
+}
+// Raised granite, staggered grass edge and a grate around the old tree.
+{
+  const point=(u,v,r)=>{
+    const [x,z]=pineAt(u,v);return [x,deckY(x,z)+r,z];
+  };
+  const tile=(u,v,w,d,r,c)=>{
+    const p=(a,b)=>point(u+a*w,v+b*d,r);
+    slabTop(p(0,0),p(1,0),p(1,1),p(0,1),c);
+  };
+  const colors=["#7e8e9c","#778999","#84929d","#788898","#7a8c9a"];
+  for(let i=0;i<10;i++)for(let j=0;j<6;j++){
+    const trunk=i===2&&(j===2||j===3),u=i-5,v=j-3;
+    tile(u,v,1,1,.17,trunk?"#473d30":"#53606c");
+    if(trunk){
+      for(const s of [-.48,.4])tile(u+.5+s,v+.01,.08,.98,.182,"#31383b");
+    }else tile(u+.009,v+.009,.982,.982,.181,colors[(i*7+j*3+i*j)%5]);
+  }
+  const skirt=(u,v,a,b)=>{
+    const p=(x,z)=>point(x,z,.17),q=(x,z)=>point(x,z,-.006);
+    slabFace(p(u,v),p(a,b),q(a,b),q(u,v),"#4b535c");
+  };
+  for(let u=-5;u<5;u++){skirt(u,-3,u+1,-3);skirt(u+1,3,u,3);}
+  for(let v=-3;v<3;v++){skirt(5,v,5,v+1);skirt(-5,v+1,-5,v);}
+  for(let u=-5;u<5;u++){
+    for(const v of [-3.7,3]){
+      if(v>0&&u===-2)continue;
+      tile(u,v,1,.7,.022,u%3?"#617040":"#697743");
+    }
+    if(u>=-3&&u<=2)tile(u,-4.38,1,.68,.022,"#66743c");
+  }
+  for(let v=-3;v<3;v++)for(const u of [-5.66,5])tile(u,v,.66,1,.022,"#6c7646");
+  for(let i=0;i<bed.length;i++){
+    const [u,v]=bed[i],[a,b]=bed[(i+1)%bed.length];
+    slabFace(point(u,v,.022),point(a,b,.022),point(a,b,-.01),point(u,v,-.01),"#5e653d");
+  }
+  for(const [u,v,r] of [[-2.5,-3.53,.46],[-2.04,-3.8,.24],[-4.2,3.35,.25],[.16,-4,.29]]){
+    const [x,y,z]=point(u,v,.036);
+    blob(pb,"#aa9780",x,y,z,r*2,r*1.35,r*1.6);
+  }
+  // Taper each segment between a pair of branch knots. The pine atlas
+  // already used on campus provides all the leaf clusters in one draw.
+  const [x,y,z]=point(-2.5,0,.164),unit=new T.Vector3(0,1,0);
+  const tips=[];
+  const knot=(dx,h,dz)=>new T.Vector3(x+dx,y+h,z+dz);
+  function stem(a,b,low,high,color){
+    const dir=b.clone().sub(a),len=dir.length();
+    const g=new T.CylinderGeometry(high,low,len+.055,low>.16?8:5,1,true);
+    const q=new T.Quaternion().setFromUnitVectors(unit,dir.normalize());
+    addGeo(pb,g,new T.Matrix4().compose(a.clone().lerp(b,.5),q,new T.Vector3(1,1,1)),color);
+    g.dispose();
+  }
+  const base=knot(0,-.1,0),elbow=knot(.1,2.84,-.25);
+  const fork=knot(.62,4.58,.04),bent=knot(.39,6.7,.4),peak=knot(1.24,8.48,.32);
+  stem(base,elbow,.354,.28,"#544137");
+  stem(elbow,fork,.29,.225,"#6b4938");
+  stem(fork,bent,.22,.153,"#724b39");
+  stem(bent,peak,.16,.077,"#6c493b");
+  const pad=(p,w,h)=>tips.push({x:p.x,y:p.y,z:p.z,width:w,height:h});
+  pad(peak,4.81,3.36);
+  for(const [origin,dx,dy,dz,end,h,w] of [
+    [elbow,-1.53,4.45,.46,-3.2,5.04,3.35],
+    [elbow,1.47,4.15,1.61,2.94,5.05,3.81],
+    [fork,2.4,5.61,-1.91,4.65,5.95,4.27],
+    [fork,-.42,5.46,-1.67,-1.92,6.12,4.47],
+    [fork,-1.15,6.05,1.4,-2.13,7.05,3.9],
+    [bent,1.29,7.19,1.63,2.65,7.47,3.89],
+    [bent,-.52,7.8,-.48,-1.39,8,3.44]
+  ]){
+    const shoulder=knot(dx,dy,dz),tip=knot(end,h,1.44*dz);
+    const split=knot(dx+.66,h+.44,2.31*dz);
+    stem(origin,shoulder,.141,.09,"#624539");
+    stem(shoulder,tip,.098,.049,"#573c31");
+    stem(shoulder,split,.075,.034,"#574034");
+    pad(tip,w,w*.57);pad(split,w*.74,w*.49);
+  }
+  const pine=WoodlandTrees.instances("pine",tips,true);
+  pine.name="gate-pine";root.add(pine);
 }
 const saplingMesh=WoodlandTrees.instances("broad",saplings);
 saplingMesh.name="gate-saplings";root.add(saplingMesh);
@@ -1021,7 +1131,8 @@ function lod(){
 lod();setInterval(()=>{try{lod();}catch(e){}},400);
 // Match the paving once it is visible. Keep the bus stop and curb on the road surface.
 API.walkHeight=(x,z)=>inParkCourt(x,z)?parkLevel(x,z):
-  inDeck(x,z)||x>=-213.75&&x<=-212&&z>=HZ&&z<=HZ+HR&&x>=parkEdge(z)-.4?deckY(x,z):null;
+  inDeck(x,z)?deckY(x,z)+pineSeat(x,z):
+  x>=-213.75&&x<=-212&&z>=HZ&&z<=HZ+HR&&x>=parkEdge(z)-.4?deckY(x,z):null;
 ST.ms=Math.round(performance.now()-tb);API._atlas=ATL.image;API.ready=true;
 console.log("[GATE-PLAZA] ready",JSON.stringify(ST));
 try{dispatchEvent(new CustomEvent("gateplaza:ready",{detail:ST}));}catch(e){}
