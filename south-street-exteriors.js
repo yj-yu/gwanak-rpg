@@ -994,24 +994,56 @@ function centralVetHospital(F,Tm,cleaned,unused,S){
   for(const [x,z,w,h,d] of [[191.0,-688.4,4.55,1.25,8.7],[192.5,-681.0,4.55,.86,5.9],[195.1,-666.7,5.2,1.14,7.6]]){
     const ry=-.19;boxT(Tm,[x,z],roof+.02,w,h,d,ry,TR.LG);boxT(Tm,[x,z],roof+h,w+.17,.13,d+.17,ry,TR.W);
   }
-  // The public approach is visible all the way from the street panorama to
-  // the lobby. Follow the walkable surface, including the rounded apron edge.
-  const destination=point(front,.5,.14),drive=[[169,-714,4.4],[171.7,-707.3,4.35],[172.1,-697.7,4.0],
-    [175.3,-688.2,3.9],[178.2,-681.0,3.6],[...destination,wide*.51]];
+  // Connect the existing apron to the Gwanak-ro sidewalk. The street end
+  // follows the edge of the northbound lane. Widths between them are estimates.
+  const site=window.BuildingGeometry.hospitalAccess;
+  const destination=point(front,.5,.14);
+  const lane=site.approach.map(([x,z])=>[x,z,4.4]);
+  const drive=[...lane,[171.7,-707.3,4.35],[172.1,-697.7,4.0],
+    [175.3,-688.2,3.9],[178.2,-681,3.6],[...destination,wide*.51]];
   const ground=(x,z)=>window.Roads?.surfaceH?.(x,z)??gh(x,z);
   const line=drive.map(([x,z,half],i)=>{
-    const a=drive[Math.max(0,i-1)],b=drive[Math.min(drive.length-1,i+1)],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(i===0)return [x,z,-.471*half,.882*half];
+    const a=drive[i-1],b=drive[Math.min(drive.length-1,i+1)],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
     return [x,z,-(b[1]-a[1])/length*half,(b[0]-a[0])/length*half];
   });
+  const bands=[0,1,3,5,7,9,11,13,15,17,18,19,21,23,24],fine=Array.from({length:25},(_,i)=>i);
   for(let i=1;i<line.length;i++){
-    const a=line[i-1],b=line[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.42);
+    const a=line[i-1],b=line[i],tight=i<=3||i>lane.length;
+    const cols=tight?fine:bands;
+    // Finer at either sidewalk and over the steep part of the hill.
+    const pitch=i===3 ? .60 : tight ? .31 : i===4 ? .65 : 1.75;
+    const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/pitch);
     const earth=(t,u,k,tile)=>{
       const x=a[0]+(b[0]-a[0])*t+(a[2]+(b[2]-a[2])*t)*u,z=a[1]+(b[1]-a[1])*t+(a[3]+(b[3]-a[3])*t)*u;
-      return [x,ground(x,z)+.065,z,0,1,0,...trimUV(tile,k===1||k===2?1:0,k>1?1:0),1];
+      return [x,ground(x,z)+.08,z,0,1,0,...trimUV(tile,k===1||k===2?1:0,k>1?1:0),1];
     };
-    for(let j=0;j<n;j++)for(let k=0;k<24;k++){
-      const left=k/12-1,right=(k+1)/12-1,tile=k===0||k===23||i===line.length-1?TR.LG:TR.RF;
+    for(let j=0;j<n;j++)for(let k=1;k<cols.length;k++){
+      const l=cols[k-1],left=l/12-1,right=cols[k]/12-1;
+      const foot=i>1&&i<lane.length&&l>=18;
+      const tile=foot&&l===18?TR.W:foot&&l<23?TR.BE:l===0||l===23||i===line.length-1?TR.LG:TR.RF;
       quad(Tm,earth(j/n,left,0,tile),earth(j/n,right,1,tile),earth((j+1)/n,right,2,tile),earth((j+1)/n,left,3,tile));
+    }
+  }
+  {
+    // Entrance sign mentioned by the hospital's visitor directions. Both
+    // faces share the clinic lettering already on the building.
+    const board=site.board,rot=.77,co=Math.cos(rot),si=Math.sin(rot);
+    const place=(u,d=0)=>[board[0]+co*u-si*d,board[1]+si*u+co*d];
+    const rail=ground(...board)+1.04;
+    for(const u of [-1.3,1.3]){
+      const base=ground(...place(u))-.25;
+      boxT(Tm,place(u),base,.17,rail-base+.04,.17,rot,TR.DG,.86);
+    }
+    boxT(Tm,board,rail,3.61,1.04,.15,rot,TR.TE,.57);
+    boxT(Tm,board,rail+1.04,3.7,.065,.22,rot,TR.W,.93);
+    boxT(Tm,board,rail-.042,3.64,.047,.17,rot,TR.LG,.82);
+    for(const flip of [-1,1]){
+      letterFace(F,"vet-sign",place(-.31,.075*flip),[-si*flip,co*flip],rail+.17,2.63,.70);
+      const arrow=(u,v)=>[...place(u,.09*flip),v];
+      const vertex=([x,z,h])=>[x,rail+h,z,-si*flip,0,co*flip,...trimUV(TR.W,.5,.5),1];
+      const corners=[arrow(1.04,.23),arrow(1.04,.81),arrow(1.59,.52)].map(vertex);
+      tri(Tm,...(flip===1?corners.reverse():corners));
     }
   }
   return {top:Math.max(roof+1.42,ceiling+.23),count};

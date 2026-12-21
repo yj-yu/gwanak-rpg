@@ -847,7 +847,7 @@ let TREES=null;
     const m=i<half?pine:broad,j=i<half?i:i-half;
     // Reserve the stone apron before tree impostors take their copy. Keep
     // the index and all random draws stable for every other tree and NPC.
-    if(BuildingGeometry.libraryForecourt.contains(x,z)||artCourt?.paved(x,z))o3.matrix.makeScale(0,0,0);
+    if(BuildingGeometry.libraryForecourt.contains(x,z)||artCourt?.paved(x,z)||BuildingGeometry.hospitalAccess.paved(x,z))o3.matrix.makeScale(0,0,0);
     m.setMatrixAt(j,o3.matrix);
     col.setRGB(.81+rnd()*.17,.82+rnd()*.18,.80+rnd()*.18);m.setColorAt(j,col);
   });

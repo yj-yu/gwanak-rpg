@@ -51,6 +51,24 @@ function inspect() {
     const point=v=>[a[0]+u*t*axis[0]+v*inner[0],a[1]+u*t*axis[1]+v*inner[1]];
     inclines.push((foot(point(-1))-foot(point(-7.9)))/6.9);
   }
+  const route=BuildingGeometry.hospitalAccess,centre=byKey("vet-center");
+  const apron=[];
+  for(let i=1;i<route.drive.length;i++){
+    const a=route.drive[i-1],b=route.drive[i];
+    for(const t of [.1,.5,.9]){
+      const p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],y=foot(p);
+      const deck=hit(centre,p,y+.25,[0,-1,0]);
+      apron.push({lift:(deck?.point.y??-1e4)-y,open:!g.buildingAt(...p)});
+    }
+  }
+  let trunks=0;
+  for(const mesh of Object.values(g.campusTrees)){
+    const a=mesh.instanceMatrix.array;
+    for(let i=0;i<mesh.count;i++){
+      const k=i*16;
+      if(a[k+5]&&route.paved(a[k+12],a[k+14]))trunks++;
+    }
+  }
   const vet=byKey("80-1"),garage=frame(vet,2);
   const drive=[-1,.2,2,5,8,11.75].map(d=>{
     const door=garage.at(garage.w*.38,0),p=d<0?garage.at(garage.w*.38,d):[door[0]+1.25*d/12,door[1]+17.6*d/12],y=foot(p);
@@ -69,7 +87,7 @@ function inspect() {
   const absent=homes.filter(key=>!built.has(key));
   const northPath=[722.528,-128.94],insideNorth=[726.9,-128.94];
   const path922=!g.buildingAt(...northPath)&&g.buildingAt(...insideNorth)===byKey("922");
-  return {absent,path922,canopy,plaza,stairs,drive,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
+  return {absent,path922,canopy,plaza,stairs,drive,apron,trunks,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
     lobbyHit,lobbyEntry:!g.buildingAt(...outside)&&g.buildingAt(...inside)===dorm,
     lg:!!lg&&laneReadable&&last&&!g.buildingAt(...last)&&network.length>2,inclines};
 }
@@ -95,6 +113,8 @@ function inspect() {
       assert.ok(m.lobbyEntry&&m.lobbyHit>.8&&m.lobbyHit<1.1,"905's connector has glazing and collision on the same line");
       assert.ok(m.lg,"942's access driveway is connected to the road graph and ends inside the open piloti");
       assert.ok(m.inclines.every(s=>Math.abs(s)<.13),"936's forecourt slopes gently to its parking road");
+      assert.ok(m.apron.every(p=>p.open&&p.lift>0&&p.lift<.18),"the hospital walk stays on the paved approach");
+      assert.equal(m.trunks,0,"a tree occupies the veterinary approach");
       assert.ok(m.drive.every(v=>v.open&&v.error<.025&&v.clearance>-.04)&&m.vetBack,"80-1's sloping garage meets the player and stops at its back wall");
       assert.ok(m.drive[0].y-m.drive.at(-1).y>2,"the hospital drive rises from the service road");
       assert.ok(m.glassD[0]<2&&m.glassD[1]>5.85,"81's glass storey projects out in front of the open gallery");

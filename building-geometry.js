@@ -725,7 +725,20 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
       }
       return steps.length?steps:[to];
     }
-    return {drive,foyer,wing,route};
+    // Mask only the public approach and both entrances. Keep the
+    // sample indices stable for tree instancing, distant trees and NPCs.
+    const board=[72.8,-741.95],approach=[[58.4,-734.45],...drive];
+    const court=[approach[0],...foyer];
+    function paved(x,z){
+      if(x<52||x>186||z< -744||z> -674)return false;
+      for(const list of [court,wing])for(let i=list===wing?6:1;i<list.length;i++){
+        const [u,v]=list[i-1],dx=list[i][0]-u,dz=list[i][1]-v;
+        const t=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz)));
+        if((x-u-t*dx)**2+(z-v-t*dz)**2<(list===wing?13:28))return true;
+      }
+      return (x-board[0])**2+(z-board[1])**2<8;
+    }
+    return {drive,foyer,wing,route,paved,board,approach};
   })();
 
   window.BuildingGeometry={hospitalAccess,shell,shellProfile,archiveEntrance,museumEntrance,museumApproach,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
