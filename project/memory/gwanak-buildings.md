@@ -148,6 +148,16 @@ OSM에 아직 없는 건물은 `tools/extra_buildings.json`(출처·추정 범�
 - 관정관 상부는 [포스코 건축 설명](https://newsroom.posco.com/kr/%EC%8A%A4%ED%8B%B8%EB%A1%9C-%EB%A7%8C%EB%93%A4%EC%96%B4%EB%82%B8-%EB%B0%98%EC%A7%9D%EC%9D%B4%EB%8A%94-%EB%8F%84%EC%84%9C%EA%B4%80-%EC%84%9C%EC%9A%B8%EB%8C%80%ED%95%99%EA%B5%90-%EA%B4%80%EC%A0%95/) 기준 165×30m, 1.25m 단위의 [16도 접힌 면](https://newsroom.posco.com/en/innovilt-fantasia-1-the-new-library-of-snu-kwanjeong-is-shining-with-steel/)이다. 원경에서도 같은 간격으로 접힘을 표시한다. [유태용의 관정관 건축이야기](https://www.archivecenter.net/YTYA/archive/srch/ArchiveNewSrchView.do?i_id=124314) 2쪽 설계 개요는 지상 8층과 최고 높이 42.75m를 명시한다. 13쪽 단면도에서 1층(105.00m)부터 지붕(142.50m)까지 37.5m는 건축물대장 수치와 일치한다. 모형은 기존대로 띠 아래 지형 최저점에서 42.75m를 쓴다. 실측 기준점과 게임 지형의 일치 여부는 미확인이다. 세로 2.25m 단위와 단차는 18쪽 외벽 그림을 단순화했다.
 - `node tests/library-scale.cjs`로 원근 모델, 기둥 밑면, 보행 여유와 양방향 시야를 확인한다. 본관 통로에서는 천장 단면으로 근거리 카메라만 제한하고 밖으로 걸어 나가면 선택한 거리로 되돌린다.
 
+## 7-4. 관정관 5번 문에서 8A 열람실까지 (2026-12-21)
+
+- [건축가 기록의 단면과 평면](https://www.archivecenter.net/YTYA/archive/srch/ArchiveNewSrchView.do?i_id=124314) 13, 16, 20, 21, 27쪽과 [현행 안내도](https://lib.snu.ac.kr/about/floor-guide/central-lib-facility/kwanjeongbuilding/)를 대조했다. 옛 B1(100.50)이 현재 1층 5번 출입구이고 8층 8A는 135.75, 옥상 슬래브는 142.50이다. 지도에서 출입구 바닥을 잡고 여기에 각각 35.25m, 42m를 더한다. 절대 표고와 상세 문폭은 현장 실측값이 아니다.
+- 165×30m 외곽에서 남서쪽 30m 날개는 아래까지 내려온다. 상부 긴 구간은 6단, 짧은 구간은 15단, 한 칸은 1.25×2.25m다. 유리와 샴페인색 접힌 판의 반 칸 엇갈림을 간략 면과 근접 메시에서 공유한다.
+- 보행 그래프에서 광장 교차점 (44.1, 373.1)에 마지막 보행로만 연결했다. 정지점 (46.84, 382.33)은 유리 기준 2.10m 앞에 있다. 출구는 광장 쪽으로 1.5m 물러난다. 지도 원본과 차로, 화분과 표석의 원래 지점은 그대로 둔다. 실내 방문 전 출입 카드도 해당 보행면 눈높이를 사용한다.
+- [8층 안내도](https://lib.snu.ac.kr/about/floor-guide/central-lib-facility/kwanjeongbuilding/8f/)와 [개관 당시 기록](https://friends.snu.ac.kr/?mod=document&page_id=118&uid=786) 기준으로 8A에 728석을 표현했다. 출입구 쪽 두 줄과 책장 위치, 열람실 내부 92.5×28.75m와 세부 책상 간격은 추정이다. 현시점의 좌석 예약 가능 수와는 구분한다. [열람실 사용 안내](https://gsep.snu.ac.kr/boards/notice/28489/detail/introduction/news/)에 맞춰 책상 위 노트북은 두지 않았다.
+- 의자는 좌석마다 메시를 만들지 않고 한 묶음으로 그린다. 창밖은 현재 지도와 지형을 쓰고 8A에 들어올 때만 만든다. 단독 실내 미리보기는 지도를 받지 않으므로 간략 풍경을 쓴다. 가방, 조명과 창가를 확대한 동안 화면의 조작과 E 키가 같은 대상을 가리킨다.
+- 회귀 검사로 `node tests/library-scale.cjs`, `node tests/entrance-eye.cjs`, `node tests/run.js tests/kwanjeongtest.js /tmp/room-check`를 쓴다. `tests/kwanjeong-approach.js`는 솔로로 시작해 지도 290번 보행로 시작점에 한 번 배치하고 이후 W, E, 실내 버튼으로 8층과 2층을 거쳐 원래 문으로 돌아온다.
+
+
 ## 8. 75동 융합관, 75-1동 제3학생식당 (b75.js, 2026-11-29)
 - buildings.js 는 B75 가 켜져 있으면 75, 75-1 을 건너뜀(`?b75=0` 이면 예전 일반 생성). 자세한 근거, 해석, 남은 확인은 [[gwanak-b75]].
 ## 8. 자연대 500동 단지 b500.js (2026-11-29)
