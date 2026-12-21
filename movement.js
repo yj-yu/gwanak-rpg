@@ -445,6 +445,11 @@ function planWalk(from,to,env,venue=true){
     const path=access.route(from,to,(a,b)=>planWalk(a,b,env,false),clear);
     if(path)return path;
   }
+  const drive=globalThis.RetainingWalls?.driveway;
+  if(drive){
+    const path=drive(from,to,(a,b)=>planWalk(a,b,env,false),clear);
+    if(path)return path;
+  }
   const straight=distance(from,to);
   // A direct shortcut still needs the same corner check as an approach.
   const acrossCourt=straight>=30&&straight<42&&globalThis.BuildingGeometry?.museumApproach?.(from,to);

@@ -27,4 +27,66 @@ for(const S of SITES){S.lv=(x)=>S.level+(x-S.x0)*S.slope;S.sgn=innerSign(S);cons
 for(const S of SITES){
   (window.RoadSmoothPads=window.RoadSmoothPads||[]).push({name:"rwall-"+S.id,poly:S.padLine.concat(S.close.map(p=>p)),edge:.4,level:S.level,levelFn:x=>S.lv(x)});}
 API.SITES=SITES;API.C={PAD_IN,FACE_T,RAIL_IN};API.sub=sub;API.len=len;
+// Clip the walk segment to the same open rectangles as the stone wall.
+API.band=(x,z,toX=x,toZ=z)=>{
+  for(const s of SITES)for(let i=0;i<s.wall.length-1;i++){
+    if(s.open?s.open.has(i):i===s.wall.length-2)continue;
+    const [ax,az]=s.wall[i],b=s.wall[i+1],dx=b[0]-ax,dz=b[1]-az,length=Math.hypot(dx,dz);
+    const ux=dx/length,uz=dz/length;
+    const u=(x-ax)*ux+(z-az)*uz,v=((z-az)*ux-(x-ax)*uz)*s.sgn;
+    if(u>0&&u<length&&v>-.1&&v<.9)return s;
+    if(x===toX&&z===toZ)continue;
+    let enter=0,exit=1;
+    function overlaps(k,delta,min,max){
+      if(!delta)return k>min&&k<max;
+      const a=(min-k)/delta,b=(max-k)/delta;
+      enter=Math.max(enter,Math.min(a,b));
+      exit=Math.min(exit,Math.max(a,b));
+      return enter<exit;
+    }
+    if(overlaps(u,(toX-x)*ux+(toZ-z)*uz,0,length)&&
+       overlaps(v,((toZ-z)*ux-(toX-x)*uz)*s.sgn,-.1,.9))return s;
+  }
+  return null;
+};
+// Road 302 passes below 142. Keep both directions on the same final
+// driveway span, including walks planned before the wall mesh streams.
+const lot=SITES[0],deck=lot.wall.concat(lot.close);
+API.onDeck=(x,z)=>x>210&&x<235&&z>576&&z<599&&sideOf(deck,[x,z]);
+const road=[226.6,577.29],apron=[230.45,579.42];
+function onDrive(p){
+  const v=sub(apron,road),d=sub(p,road),l=len(v),t=(d[0]*v[0]+d[1]*v[1])/l;
+  return t>=0&&t<=l&&Math.abs(d[0]*v[1]-d[1]*v[0])<1.4*l;
+}
+API.driveway=(from,to,connect,clear)=>{
+  if(API.skipped||API.error)return null;
+  const a=API.onDeck(...from),b=API.onDeck(...to);
+  if(!a&&!b)return null;
+  // A straight line from the west bays can cross the retaining wall
+  // or the return of the L-shaped lab. Check the paved floor in between.
+  function across(p,q){
+    return !API.band(p[0],p[1],q[0],q[1])&&clear(p,q,true);
+  }
+  function aisle(p,q){
+    if(p[0]>q[0])return aisle(q,p)?.reverse();
+    if(across(p,q))return [p,q];
+    const west=[215,593],corner=[229.8,589.3];
+    for(const k of [corner,west,apron])if(across(p,k)&&across(k,q))return [p,k,q];
+    if(across(p,west)&&across(west,corner)&&across(corner,q))return [p,west,corner,q];
+  }
+  let line;
+  if(a&&b)line=aisle(from,to);
+  else{
+    const out=a?to:from,inside=a?from:to;
+    const top=onDrive(inside)?inside:apron,junction=onDrive(out)?out:road;
+    const path=aisle(inside,top);
+    if(!path||!across(junction,top))return null;
+    const trunk=junction===out?[]:a?connect(junction,to):connect(from,junction);
+    if(!trunk)return null;
+    line=a?[...path,junction,...trunk]:[from,...trunk,...path.reverse()];
+  }
+  if(!line)return null;
+  const route=line.slice(1).filter((p,i)=>len(sub(p,line[i]))>.001).map(p=>p.slice(0,2));
+  return route.length?route:[to];
+};
 })();

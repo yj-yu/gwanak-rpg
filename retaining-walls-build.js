@@ -88,10 +88,7 @@ function build(G){const t0=performance.now();const T=THREE,sH=(x,z)=>Roads.surfa
   const mob=matchMedia&&matchMedia("(pointer:coarse)").matches,FAR=mob?560:900;const C0=stone.geometry.boundingSphere.center;
   setInterval(()=>{const c=G.camera.position,v=Math.hypot(c.x-C0.x,c.z-C0.z)<FAR;stone.visible=misc.visible=v;},700);
   // 충돌: 석축 띠
-  const band=(x,z)=>{for(const S of SITES){const W=S.wall;for(let i=0;i<W.length-1;i++){if(S.open&&S.open.has(i))continue;const a=W[i],b=W[i+1],t=sub(b,a),l2=t[0]*t[0]+t[1]*t[1],u=Math.max(0,Math.min(1,((x-a[0])*t[0]+(z-a[1])*t[1])/l2));
-        const px=a[0]+t[0]*u,pz=a[1]+t[1]*u,dx=x-px,dz=z-pz,d=Math.hypot(dx,dz),side=Math.sign((t[0]*dz-t[1]*dx)*S.sgn);// +면 안쪽
-        if(u>0&&u<1&&((side>=0&&d<.9)||(side<0&&d<.1)))return S;}}return null;};
-  API.band=band;
+  const band=API.band;
   if(G.buildingAt&&!G.buildingAt._rwall){const ob=G.buildingAt;const f=function(x,z,pad){const r=ob.apply(this,arguments);if(r)return r;if(pad>0)return null;
       if(x<200||x>240||z<570||z>612)return null;const S=band(x,z);return S?(S.pseudo||(S.pseudo={p:S.wall,c:S.wall[Math.floor(S.wall.length/2)],name:window.I18N?I18N.L("석축","Retaining wall"):"석축",label:window.I18N?I18N.L("석축","Retaining wall"):"석축",dong:"",h:0,H:0,top:S.level+1,ground:S.level,_rwall:1})):null;};
     for(const k in ob)if(!(k in f))f[k]=ob[k];f._rwall=1;G.buildingAt=f;}

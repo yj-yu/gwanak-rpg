@@ -421,6 +421,30 @@ assert.equal(P.mt,null);
   }
   mapped(hospital,next);
   mapped(annex,at);
+  // The last span of the retaining wall, level with the lane, is the
+  // driveway. Use it in both directions even while details are loading.
+  new Function("window","location",read("retaining-walls.js"))(window,{search:""});
+  const stone=window.RetainingWalls,lot=BYDONG.get("142"),lane=[223.8,581.7];
+  const landing=G.mapWalkPoint(lot);
+  assert.ok(stone.band(...lane,...landing));
+  function checkLot(from,to){
+    P.x=from[0];P.z=from[1];
+    const path=[from,...G.walkPath(...to)];
+    for(let i=1;i<path.length;i++){
+      assert.ok(!stone.band(...path[i-1],...path[i]),"crossed the stone edge");
+    }
+    assert.deepEqual(path.at(-1),to);
+    return path;
+  }
+  const inbound=checkLot(lane,landing);
+  assert.equal(inbound.length,4);
+  assert.deepEqual(checkLot(landing,lane),inbound.slice().reverse());
+  stone.SITES[0].open=new Set([9]);stone.ready=true;
+  assert.deepEqual(checkLot(lane,landing),inbound);
+  for(const p of [[211.6,589.7],[216.1,598.2],[224.1,584.7],[228.1,580.2]]){
+    checkLot(p,lane);checkLot(p,landing);
+  }
+  mapped(lot,lane);
   const x=BYDONG.get("143"),road=G.NODES[x.door].slice(0,2);
   const west=mapped(x);
   assert(dist(west,[154.9,420.6])>1&&dist(west,[154.9,420.6])<2);
