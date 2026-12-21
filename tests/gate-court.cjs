@@ -1,0 +1,79 @@
+// node tests/gate-court.cjs
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const read=f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8");
+const D=require("../campus.json");
+function courtyard(compact,height){
+  const paint=new Proxy({},{get(o,k){
+    if(k==="measureText")return ()=>({width:64});
+    if(k==="getImageData"||k==="createImageData")return (w,h)=>({data:new Uint8ClampedArray(w*h*4)});
+    return ()=>paint;
+  }});
+  const document={createElementNS:()=>({addEventListener(){},removeEventListener(){}}),
+    createElement:()=>({getContext:()=>paint,style:{}}),body:{dataset:{season:"spring"}}};
+  let boot;
+  const ctx={document,Image:class{},console,performance,URLSearchParams,addEventListener(){},
+    __isMobile:compact,screen:{width:compact?390:1366,height:824},location:{search:compact?"?gfx=low":""},navigator:{userAgent:"node"},innerWidth:compact?390:1366,innerHeight:824,
+    setTimeout(cb){if(cb.name==="boot")boot=cb;},setInterval(){},
+    Roads:{off:true},Landmarks:{off:true}};
+  ctx.window=ctx.self=ctx;vm.createContext(ctx);
+  vm.runInContext(read("three.min.js"),ctx);
+  const T=ctx.THREE,tree=[...read("index.html").matchAll(/<script>([\s\S]*?)<\/script>/g)].find(([,src])=>src.includes("window.WoodlandTrees ="));
+  vm.runInContext(tree[1],ctx);
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera();
+  camera.position.set(0,20,-460);
+  ctx.__g={scene,camera,P:{},B:[],D,hAt:height,renderer:{capabilities:{getMaxAnisotropy:()=>4}}};
+  vm.runInContext(read("gate-plaza.js"),ctx,{filename:"gate-plaza.js"});
+  boot();
+  const gate=ctx.GatePlaza;
+  assert.ok(gate.ready);assert.equal(gate.error,undefined);
+  gate.root.updateMatrixWorld(true);
+  const meshes=gate.root.children.filter(o=>o.isMesh),props=gate.props,ray=new T.Raycaster();
+  function hits(x,z,batch=meshes){
+    ray.set(new T.Vector3(x,78,z),new T.Vector3(0,-1,0));
+    return ray.intersectObjects(batch,false);
+  }
+  function along(id,j,fn){
+    const [[x,z],[a,b]]=D.r[id].p.slice(j,j+2),l=Math.hypot(a-x,b-z),u=(a-x)/l,v=(b-z)/l;
+    for(let n=0;n<=Math.ceil(l*8);n++){
+      const s=Math.min(l,n/8);
+      for(const w of [0,-.86,.86])fn(x+u*s-v*w,z+v*s+u*w,s,w,l);
+    }
+  }
+  return {gate,hits,props,along,T};
+}
+for(const compact of [false,true]){
+  const h=compact?(x,z)=>18+(Math.max(0,x+213)*.08):()=>18;
+  const {gate,hits,props,along,T}=courtyard(compact,h);
+  const wallLayer=gate.root.getObjectByName("gplaza-decal");
+  const trees=gate.root.getObjectByName("gate-saplings");
+  const blockers=[props,trees];
+  let n=0;
+  for(const [id,j] of [[761,0],[761,1],[803,13],[803,14],[803,15],[840,0]]){
+    along(id,j,(x,z)=>{
+      if(x<-248||z<-530||x> -192)return;
+      const floor=gate.walkHeight(x,z)??h(x,z);
+      const top=hits(x,z,blockers)[0];
+      assert(!top||top.point.y-floor<.26,"plaza fixture on "+id+" at "+x+","+z);
+      ++n;
+    });
+  }
+  assert(gate.stats.leaves>=150&&gate.stats.youngTrees>=4);
+  assert(gate.root.getObjectByName("gplaza-pond"));
+  assert(gate.root.getObjectByName("gplaza-emblem"));
+  assert(gate.dims.outer===18);
+  // From the plaza the opening starts at the slanted end of the wall.
+  const cast=(z,y)=>{
+    const beam=new T.Raycaster(new T.Vector3(-216,h(-213,z)+.1+y,z),new T.Vector3(1,0,0));
+    return beam.intersectObjects([props,wallLayer],false).filter(i=>i.point.x> -214.1&&i.point.x< -212.35);
+  };
+  assert(cast(-505.57,.45).some(i=>i.object===props));
+  assert(!cast(-505.57,1.45).some(i=>i.object===props));
+  function sign(z){
+    const words=cast(z,1.084).find(i=>i.object===wallLayer&&i.uv.y>.25&&i.uv.y<.30);
+    assert(words&&words.face.normal.x<-.98,"the name must face the plaza");
+    return words.uv.x;
+  }
+  assert(sign(-504.3)<sign(-499.3),"letters must read left to right");
+  console.log(compact?"phone":"desktop","walkway probes",n,"draws",gate.stats.drawCalls,"vertices",gate.stats.verts);
+}

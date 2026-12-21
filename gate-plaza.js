@@ -6,7 +6,7 @@
    - 바닥: 밝은 흰색, 연회색 판석. 교표에서 바깥으로 흩날리는 회색 월계수 잎 인레이, ㅅ 다리 사이 교표 인레이(사용자가 준 공식 교표, tex/snu-emblem.png),
      그 뒤 짙은 삼각 연못(반사 수면, 잔물결, 석재 테두리). 아치 안쪽 삼각면에는 짙은 파란 판.
      교표는 사용자(저장소 주인, 교수)가 준 공식 교표 원본을 알파 마스크로 바꿔 씀(tex/snu-emblem.png, 사용 허락 2026-11-29).
-   - 가장자리: 동쪽 낮은 흰 곡선 석벽(바깥면에 SEOUL NATIONAL UNIVERSITY 음각), 벽 안쪽 잔디 띠와 어린 가로수, 짙은 회색 T자 가로등 두 줄, 양 끝 볼라드 줄.
+   - 가장자리: 동쪽의 비스듬히 끝나는 벽(광장 쪽에 SEOUL NATIONAL UNIVERSITY 양각), 벽 안쪽 잔디 띠와 어린 가로수, 짙은 회색 T자 가로등 두 줄, 양 끝 볼라드 줄.
    - 진입로(OSM 390, 4차로): 광장 쪽 두 차로에 파랑, 분홍 유도선과 노면 글자 '신림역 관악구청'(나가는 차 기준으로 바로 읽힘),
      건너편 인도에 초록 캐릭터 볼라드와 주황 콘, 정류장 쉼터 둘.
    - 지형: campus.json 고도를 광장 자리만 한 단으로 고른다(sports-pad.js 와 같은 방식, 본문 start() 전에. 늦으면 지형은 그대로).
@@ -116,9 +116,40 @@ const AS=2048;
 const contactPads=[[1056,1120,128,128],[1312,1120,128,128]];
 const ATL=(()=>{const [c,g]=cv(AS,AS);g.clearRect(0,0,AS,AS);
   /* 교표는 사용자가 준 공식 교표 원본(tex/snu-emblem.png, 알파 마스크)을 따로 씀 */
-  /* 벽 음각 글씨 */
-  g.save();g.font="500 80px 'Noto Serif','Times New Roman',serif";g.textAlign="center";g.textBaseline="middle";
-  const wt="S E O U L   N A T I O N A L   U N I V E R S I T Y";g.fillStyle="rgba(255,255,255,0.55)";g.fillText(wt,1026,1492,2000);g.fillStyle="rgba(120,118,112,0.8)";g.fillText(wt,1024,1488,2000);g.restore();
+  // North end. Cast concrete and the raised white lettering share the
+  // unused upper right of the existing atlas with the road markings.
+  g.save();
+  let castSeed=137;
+  const pour=()=>((castSeed=Math.imul(castSeed,1664525)+1013904223>>>0)/4294967296);
+  for(let p=0;p<4;p++){
+    g.save();g.translate(1056+482*(p%2),32+454*(p>>1));
+    const w=456,h=416;
+    const tone=[195,192,198,202][p],tile=g.createImageData(w+8,h+8),a=tile.data;
+    for(let i=0;i<a.length;i+=4){
+      const noise=pour(),k=tone+(noise-.5)*28-(noise<.012?25:0);
+      a[i]=k+6;a[i+1]=k;a[i+2]=k-11;a[i+3]=255;
+    }
+    g.putImageData(tile,-4,-4);
+    for(let i=0;i<108;i++){
+      const x=pour()*w,y=pour()*h,r=.5+pour()*1.7;
+      g.fillStyle="rgba(43,37,30,.25)";g.beginPath();g.ellipse(x,y,r*.68,r,0,0,Math.PI*2);g.fill();
+      g.fillStyle="rgba(255,250,242,.39)";g.fillRect(x-.3,y+r,1,1);
+    }
+    for(const x of [97,359])for(const y of [98,318]){
+      g.fillStyle="#988e83";g.beginPath();g.arc(x,y,4.7,0,Math.PI*2);g.fill();
+      g.fillStyle="#706458";g.beginPath();g.arc(x,y-.6,2.95,0,Math.PI*2);g.fill();
+      g.fillStyle="#e2dbcf";g.fillRect(x-2,y+4,5,1.8);
+    }
+    g.fillStyle="rgba(75,64,54,.49)";g.fillRect(0,0,w,2.8);g.fillRect(0,0,2.4,h);
+    g.fillStyle="rgba(255,255,249,.62)";g.fillRect(0,3,w,1.7);g.fillRect(2.4,0,1.6,h);
+    g.restore();
+  }
+  g.font="600 83px 'Noto Serif','Times New Roman',serif";g.textAlign="center";g.textBaseline="middle";
+  const wt="S E O U L   N A T I O N A L   U N I V E R S I T Y";
+  g.fillStyle="#574e42";g.fillText(wt,1028,1494,1996);
+  g.fillStyle="#998e7c";g.fillText(wt,1026,1490,1996);
+  g.fillStyle="#fffefa";g.fillText(wt,1024,1487,1996);
+  g.restore();
   /* 잎: 월계수 잎 한 장(왼쪽 잎자루, 오른쪽 뾰족한 끝), 바닥 인레이 회색 */
   g.save();g.fillStyle="#82858a";g.beginPath();g.moveTo(30,1664);g.lineTo(70,1664);
   g.bezierCurveTo(150,1572,360,1574,492,1664);g.bezierCurveTo(360,1754,150,1756,70,1664);g.closePath();g.fill();
@@ -484,33 +515,80 @@ function bollard(x,z,col="#4a4e52"){const y=deckY(x,z);cyl(pb,col,x,y+0.4,z,0.1,
 // 가장자리 선(광장 다각형) 따라 점 찍기
 function along(P,step,fn,inset=0){const pts=[];for(let i=0;i<P.length-1;i++){const a=P[i],c=P[i+1],L=Math.hypot(c[0]-a[0],c[1]-a[1]);const n=Math.max(1,Math.round(L/step));for(let k=0;k<n;k++){const t=k/n;pts.push([a[0]+(c[0]-a[0])*t,a[1]+(c[1]-a[1])*t,(c[0]-a[0])/L,(c[1]-a[1])/L]);}}return pts;}
 const inward=(x,z,tx,tz,d)=>{let nx=-tz,nz=tx;if(!pip(x+nx*0.6,z+nz*0.6,GP)){nx=-nx;nz=-nz;}return [x+nx*d,z+nz*d,nx,nz];};
-// 동쪽 석벽 선: 광장 동쪽 가장자리(남쪽 끝에서 북동 모서리를 돌아 북쪽 앞면 일부까지), 두 번 다듬어 곡선
-let WALL=[[-206.1,-419.2],[-213.4,-494.3],[-213.2,-505.9],[-213.0,-511.5],[-215.2,-518.6],[-218.8,-526.8],[-229.5,-524.3]];
-for(let it=0;it<2;it++){const o=[WALL[0]];for(let i=0;i<WALL.length-1;i++){const a=WALL[i],c=WALL[i+1];o.push([a[0]*0.75+c[0]*0.25,a[1]*0.75+c[1]*0.25],[a[0]*0.25+c[0]*0.75,a[1]*0.25+c[1]*0.75]);}o.push(WALL[WALL.length-1]);WALL=o;}
-{const TH=0.42,UP=0.5;let wallLen=0,textDone=false;
-  const segs=along(WALL,1.6,null);
-  for(let i=0;i<WALL.length-1;i++){const a=WALL[i],c=WALL[i+1],L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<0.05)continue;const tx=(c[0]-a[0])/L,tz=(c[1]-a[1])/L;
-    let nx=-tz,nz=tx;const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2;if(pip(mx+nx*0.8,mz+nz*0.8,GP)){nx=-nx;nz=-nz;}// 바깥쪽
-    const top=Math.max(deckY(a[0],a[1]),deckY(c[0],c[1]))+UP;const bot=Math.min(gH(a[0]+nx*1.5,a[1]+nz*1.5),gH(c[0]+nx*1.5,c[1]+nz*1.5),gH(mx,mz))-0.6;
-    const h=top-bot,cxw=mx+nx*TH/2,czw=mz+nz*TH/2;box(pb,"#cbc8c0",cxw,bot+h/2,czw,L+0.06,h,TH,Math.atan2(tx,tz)+Math.PI/2);
-    box(pb,"#d9d6cf",cxw,top+0.03,czw,L+0.06,0.06,TH+0.06,Math.atan2(tx,tz)+Math.PI/2);
-    wallLen+=L;
-    // 음각 글씨: 북쪽 끝에서 약 14m 떨어진 바깥면(동쪽을 봄), 한 번만
-    if(!textDone&&mz<-513&&mz>-517){textDone=true;const W=7.2,Hh=0.45;const fx=mx+nx*(TH+0.012),fz=mz+nz*(TH+0.012),fy=top-0.32;
-      // 바깥에서 볼 때 글씨가 왼→오른쪽: 바깥 법선(nx,nz)을 보는 사람의 오른쪽 = (-nz, nx)?? 법선 쪽에서 보면 오른쪽은 (nz,-nx)
-      const rx=nz,rz=-nx;const q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([s,t])=>[fx+rx*s*W/2,fy+t*Hh/2,fz+rz*s*W/2,ruv(RECT.wall,(s+1)/2,(t+1)/2)]);
-      for(const k of [0,1,2,0,2,3]){const v=q[k];db.p.push(v[0],v[1],v[2]);db.n.push(nx,0,nz);db.u.push(v[3][0],v[3][1]);}}}
-  ST.wall=Math.round(wallLen);}
-// 잔디 띠(벽 안쪽 1.7m)와 어린 가로수, 동쪽 가로등 줄
-{let k=0;for(let i=0;i<WALL.length-1;i++){const a=WALL[i],c=WALL[i+1],L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<0.05)continue;const tx=(c[0]-a[0])/L,tz=(c[1]-a[1])/L;
-    let nx=-tz,nz=tx;const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2;if(!pip(mx+nx*0.8,mz+nz*0.8,GP)){nx=-nx;nz=-nz;}// 안쪽
-    if(mx<-226)continue;const W=1.7;box(pb,"#6c9a45",mx+nx*W/2,deckY(mx,mz)+0.02,mz+nz*W/2,L+0.05,0.12,W,Math.atan2(tx,tz)+Math.PI/2);}
-  const saplings=[],pts=along(WALL,1,null);let acc=0,lastT=-1e9,lastL=-1e9;
-  for(let i=1;i<pts.length;i++){acc+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);const [x,z,tx,tz]=pts[i];if(x<-226)continue;
-    if(acc-lastT>=8.5){lastT=acc;const [px,pz]=inward(x,z,tx,tz,0.85);const y=deckY(px,pz);const s=0.85+rnd()*0.3;
-      saplings.push({x:px,y,z:pz,width:2.4*s,height:3.9*s,yaw:k*2.4});k++;}
-    if(acc-lastL>=12&&acc>4){lastL=acc;const [px,pz]=inward(x,z,tx,tz,2.6);if(inDeck(px,pz,0.5))tLamp(px,pz,Math.atan2(tz,-tx)+Math.PI/2);}}
-  const saplingMesh=WoodlandTrees.instances("broad",saplings);saplingMesh.name="gate-saplings";root.add(saplingMesh);ST.youngTrees=k;}
+// Photo from the northeast, Haeahn project 2850. The wall ends on
+// the plaza side of the fork at the OSM paving vertex (-213.2,-505.9).
+// Extending it around the bend crosses both park paths (761 and 803).
+const WALL=[[-213.2,-505.9],[-213.4,-494.3],[-209.35,-452.62]];
+{
+  const order=[0,1,2,0,2,3],thick=.42;
+  function face(corners,color,tex){
+    const b=tex?db:pb,normal=new T.Triangle(...corners.slice(0,3)).getNormal(new T.Vector3());
+    if(!tex)CC.set(color);
+    for(const i of order){
+      const v=corners[i];
+      b.p.push(v.x,v.y,v.z);b.n.push(normal.x,normal.y,normal.z);
+      if(tex)b.u.push(...tex[i]);else b.c.push(CC.r,CC.g,CC.b);
+    }
+  }
+  let total=0,course=0;
+  const panel="#c6bfb5";
+  for(let j=1;j<WALL.length;j++){
+    const [x,z]=WALL[j-1],[cx,cz]=WALL[j],len=Math.hypot(cx-x,cz-z),dx=(cx-x)/len,dz=(cz-z)/len;
+    const cols=Math.round(len/1.06);
+    // Positive distance runs towards the campus. Face west across the plaza.
+    const at=(s,h,t=0)=>new T.Vector3(x+dx*s-dz*t,h,z+dz*s+dx*t);
+    const base=s=>deckY(x+dx*s,z+dz*s);
+    const top=s=>base(s)+1.74-.41*Math.max(0,(total+s-17)/37);
+    const tilt=(s,y)=>s===0&&j===1?(y-base(0))*.46:0;
+    for(let i=0;i<cols;i++,course++){
+      const a=i*len/cols,c=(i+1)*len/cols;
+      const point=(s,r,t=0)=>{const y=base(s)+(top(s)-base(s))*r;return at(s+tilt(s,y),y,t);};
+      const corners=(l,r,t)=>[point(a,l,t),point(c,l,t),point(c,r,t),point(a,r,t)];
+      face(corners(-.22,1),panel);
+      face(corners(-.22,1,-thick).reverse(),"#bcb4a9");
+      face([point(a,1),point(c,1),point(c,1,-thick),point(a,1,-thick)],"#ddd6cb");
+      for(let row=0;row<2;row++){
+        const p=(course*3+(course>>2)+row*2)%4;
+        const tile=[1056+482*(p%2),32+454*(p>>1),456,416];
+        const lead=point(a,row*.5),tail=point(a,row*.5+.5);
+        const d=s=>Math.max(0,(s.z-z)*dz+(s.x-x)*dx-a)/(c-a);
+        face(corners(row*.5,row*.5+.5,.004),null,[ruv(tile,d(lead),0),ruv(tile,1,0),ruv(tile,1,1),ruv(tile,d(tail),1)]);
+      }
+      if(!i)face([point(a,-.22,-thick),point(a,-.22),point(a,1),point(a,1,-thick)],"#c7bcb0");
+      if(i===cols-1)face([point(c,-.22),point(c,-.22,-thick),point(c,1,-thick),point(c,1)],"#c7bcb0");
+    }
+    if(j===1){
+      const name=(s,h)=>at(s,base(s)+h,.029);
+      face([name(1,.85),name(7.18,.85),name(7.18,1.29),name(1,1.29)],null,
+        [[0,0],[1,0],[1,1],[0,1]].map(([u,v])=>ruv(RECT.wall,u,v)));
+    }
+    total+=len;
+  }
+  ST.wall=Math.round(total*10)/10;
+}
+// Keep the toe of the wall and the tree crowns out of the sign and fork.
+const saplings=[];
+{
+  const widths=Array.from({length:13},()=>.85+rnd()*.3);
+  const [a,c,d]=WALL;
+  const length=Math.hypot(d[0]-c[0],d[1]-c[1]),tx=(d[0]-c[0])/length,tz=(d[1]-c[1])/length;
+  const lawn=(s,t)=>[c[0]+tx*s-tz*t,c[1]+tz*s+tx*t];
+  for(let i=0;i<19;i++){
+    const l=length/19,[x,z]=lawn((i+.5)*l,.55);
+    box(pb,"#647e41",x,deckY(x,z)-.046,z,l+.02,.142,1.07,-Math.atan2(tz,tx));
+  }
+  for(let i=0;i<5;i++){
+    const [x,z]=lawn(2.36+8.76*i,.69),s=widths[i];
+    saplings.push({x,y:deckY(x,z),z,width:2.52*s,height:3.96*s,yaw:i*2.4});
+  }
+  tLamp(a[0]-1.16,a[1]+.42,DIR);
+  for(const s of [5.2,20.6,35.6]){
+    const [x,z]=lawn(s,1.74);tLamp(x,z,-Math.atan2(tz,tx));
+  }
+  ST.youngTrees=saplings.length;
+}
+const saplingMesh=WoodlandTrees.instances("broad",saplings);
+saplingMesh.name="gate-saplings";root.add(saplingMesh);
 // 서쪽(진입로 쪽) 가로등 줄과 가운데 하나
 {const west=[[-247.4,-512],[-247.4,-506.7],[-245.5,-484.5],[-244.7,-476.7],[-223.6,-428.8]];let acc=0,last=-1e9;const pts=along(west,1,null);
   for(let i=1;i<pts.length;i++){acc+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);if(acc-last<17)continue;const [x,z,tx,tz]=pts[i];const [px,pz]=inward(x,z,tx,tz,0.9);if(!inDeck(px,pz,0.4))continue;last=acc;tLamp(px,pz,Math.atan2(tz,-tx)+Math.PI/2);}
