@@ -115,6 +115,8 @@ function build(def){
       }
       r.spots.push(o);return o;
     },
+    // Keep walkable meshes in the tap raycast and out of static batches.
+    floor(mesh){r.floors.push(mesh);return mesh;},
     anim(fn){r.anims.push(fn);},
     // A room may supply a close-up at an interaction point. Keep the
     // walking controls and suspend the covered WebGL scene until departure.
@@ -142,7 +144,7 @@ function build(def){
     // 바닥, 네 벽, 천장, 천장 등. floor/wall/ceil은 색(숫자)이나 재질
     shell(o){o=o||{};const b=def.bounds,W=b.x1-b.x0,D=b.z1-b.z0,H=def.h||2.6,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;
       const M=v=>v&&v.isMaterial?v:c.mat(v==null?0x8a8f96:v,0.9);
-      const fl=c.panel(W,D,M(o.floor),cx,0,cz,{rx:-Math.PI/2});fl.name="floor";r.floors.push(fl);
+      const fl=c.panel(W,D,M(o.floor),cx,0,cz,{rx:-Math.PI/2});fl.name="floor";c.floor(fl);
       const wm=M(o.wall);
       if(!o.openFront)c.panel(W,H,wm,cx,H/2,b.z0);
       c.panel(W,H,wm,cx,H/2,b.z1,{ry:Math.PI});
@@ -205,8 +207,10 @@ function hostStep(r,dt){
       p.actor=actor;p.yaw=p.dir;p.time=0;p.wave=0;p.line=0;
       r.scene.add(actor.obj);
       const shade=contactShade(r);
-      shade.position.set(p.x,.009,p.z);
+      p.base=r.def.level?.(p.x,p.z)??0;
+      shade.position.set(p.x,p.base+.009,p.z);
       actor.pose(p.x,p.z,p.dir,false,true,1/60);
+      if(p.base)actor.obj.position.y=p.base;
       r.spots.push({id:"talk",n:p.name,x:p.tx??p.x,z:p.tz??p.z,r:.91,fn(){
         p.wave=1.25;return tr(p.lines[p.line++%p.lines.length]);
       }});
@@ -219,6 +223,7 @@ function hostStep(r,dt){
   p.yaw+=Math.atan2(Math.sin(facing-p.yaw),Math.cos(facing-p.yaw))*(-Math.expm1(-5*p.time));
   p.wave=Math.max(0,p.wave-p.time);
   p.actor.pose(p.x,p.z,p.yaw,false,true,p.time,p.wave>0);p.time=0;
+  if(p.base)p.actor.obj.position.y=p.base;
 }
 function buildAvatar(TH,low){
   const g=new TH.Group();let shirt="#c8553d";
@@ -512,7 +517,7 @@ function tap(e){if(!ro)return;if(freeCam?.action){fire(freeCam.action);return;}c
   // 멀리 있는 것을 누르면 그 앞까지 걸어가고, 가까이 있으면 바로 살펴본다
   if(s&&Math.hypot(av.x-s.x,av.z-s.z)<reach(s)){stopWalk();fire(s);return;}
   walkTo(s?s.x:hit.point.x,s?s.z:hit.point.z,s);}
-function thirdCam(){const b=cur.bounds,H=cur.h||2.6;
+function thirdCam(base=cur.level?.(av.x,av.z,true)??0){const b=cur.bounds,H=cur.h||2.6;
   const ox=Math.sin(camYaw)*Math.cos(camPitch)*camDist,oz=Math.cos(camYaw)*Math.cos(camPitch)*camDist,oy=Math.sin(camPitch)*camDist;
   let k=1;const m=0.12;
   if(ox<0&&av.x+ox<b.x0+m)k=Math.min(k,(b.x0+m-av.x)/ox);if(ox>0&&av.x+ox>b.x1-m)k=Math.min(k,(b.x1-m-av.x)/ox);
@@ -528,8 +533,8 @@ function thirdCam(){const b=cur.bounds,H=cur.h||2.6;
     const floorTarget=eye-(range+2.4)*Math.tan(down);
     target+=Math.min(0,floorTarget-target)*Math.max(0,1-Math.abs(camPitch-.03)*2.4);
   }
-  chase.pos.set(av.x+ox*k,eye,av.z+oz*k);
-  chase.look.set(av.x-Math.sin(camYaw)*2.4,target,av.z-Math.cos(camYaw)*2.4);
+  chase.pos.set(av.x+ox*k,base+eye,av.z+oz*k);
+  chase.look.set(av.x-Math.sin(camYaw)*2.4,base+target,av.z-Math.cos(camYaw)*2.4);
   return chase;}
 function setCam(id){const c=(cur.cams||[]).find(x=>x.id===id);if(!c)return;
   if(c.walk){
@@ -611,7 +616,7 @@ function guideView(dt){
     const approaching=route.length<=1&&d+lastLeg<=1.85;
     if(focus&&Math.hypot(waitSpot.x-av.x,waitSpot.z-av.z)<=(focus.within??Infinity)){
       yaw=Math.atan2(av.x-focus.x,av.z-focus.z);
-      pitch=Math.atan2(1.56-focus.y,Math.hypot(av.x-focus.x,av.z-focus.z));
+      pitch=Math.atan2((cur.level?.(av.x,av.z,true)??0)+1.56-focus.y,Math.hypot(av.x-focus.x,av.z-focus.z));
     }else if(!av.sidestep&&!approaching){
       // Look a short distance along the next leg before reaching the
       // corner. This changes the view only, never the collision path.
@@ -622,6 +627,10 @@ function guideView(dt){
         x+=nx*f;z+=nz*f;
       }
       yaw=Math.atan2(-x,-z);pitch=.09;
+      if(cur.level){
+        const rise=cur.level(av.x-3*Math.sin(yaw),av.z-3*Math.cos(yaw),true)-cur.level(av.x,av.z,true);
+        pitch-=Math.atan2(rise,3);
+      }
     }
   }
   camYaw+=turnBy(yaw-camYaw,dt,5,10);
@@ -657,29 +666,36 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
     freeCam.draw(dt);
     return;
   }
+  // Feet rest on individual stair treads. The camera follows the slope
+  // continuously to avoid jolting on each riser. Flat rooms have no level.
+  const feet=cur.level?.(av.x,av.z)??0,base=cur.level?.(av.x,av.z,true)??0;
   if(freeCam?.track)freeCam.track(Math.min(.25,elapsed),camera);
   else if(freeCam){camera.position.lerp(freeCam.pos,Math.min(1,dt*6));camera.lookAt(freeCam.look);}
-  else if(viewMode==="first"){camera.position.set(av.x,1.56,av.z);const ch=Math.cos(camPitch);
-    camera.lookAt(av.x-Math.sin(camYaw)*ch*6,1.56-Math.sin(camPitch)*6,av.z-Math.cos(camYaw)*ch*6);}
+  else if(viewMode==="first"){camera.position.set(av.x,base+1.56,av.z);const ch=Math.cos(camPitch);
+    camera.lookAt(av.x-Math.sin(camYaw)*ch*6,base+1.56-Math.sin(camPitch)*6,av.z-Math.cos(camYaw)*ch*6);}
   else{
-    const c=thirdCam(),p=camera.position;
+    const c=thirdCam(base),p=camera.position;
     p.lerp(c.pos,1-Math.exp(-11*walkTime));
     if(ro.walls){
       const k=segmentLimit(p.x,p.z,ro.walls,.16);
       if(k<=1){
         p.x=av.x+(p.x-av.x)*k;p.z=av.z+(p.z-av.z)*k;
-        p.y=1.56+(p.y-1.56)*k;
+        p.y=base+1.56+(p.y-base-1.56)*k;
       }
     }
+    if(cur.level)p.y=Math.max(p.y,cur.level(p.x,p.z,true)+.55);
     camera.lookAt(c.look);
   }
   const showing=viewMode!=="first"&&!freeCam&&Math.hypot(camera.position.x-av.x,camera.position.z-av.z)>.75;
   if(viewMode!=="first"&&!freeCam)prepareActor(ro);
   if(showing&&cur.batch&&!ro.shade)ro.shade=contactShade(ro);
-  if(ro.shade){ro.shade.visible=showing;ro.shade.position.set(av.x,.009,av.z);}
-  if(ro.actor)ro.actor.pose(av.x,av.z,av.bodyYaw,moving,showing,walkTime);
+  if(ro.shade){ro.shade.visible=showing;ro.shade.position.set(av.x,feet+.009,av.z);}
+  if(ro.actor){
+    ro.actor.pose(av.x,av.z,av.bodyYaw,moving,showing,walkTime);
+    if(cur.level&&showing)ro.actor.obj.position.y=feet;
+  }
   const a=ro.avatar;a.grp.visible=showing&&!ro.actor;
-  a.grp.position.set(av.x,moving?Math.abs(Math.sin(av.bob))*0.035:0,av.z);a.grp.rotation.y=av.bodyYaw;
+  a.grp.position.set(av.x,feet+(moving?Math.abs(Math.sin(av.bob))*0.035:0),av.z);a.grp.rotation.y=av.bodyYaw;
   const sw=moving?Math.sin(av.bob)*0.45:0;a.legL.rotation.x=sw;a.legR.rotation.x=-sw;a.armL.rotation.x=-sw*0.7;a.armR.rotation.x=sw*0.7;
   hostStep(ro,dt);
   for(const fn of ro.anims)fn(animT,dt);

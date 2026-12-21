@@ -26,7 +26,8 @@ const entryNames=()=>({
   commons:L("생활관 상상 찻집","Imagined residence tea lounge"),
   library:L("중앙도서관 열람실","Central Library reading room"),
   kwanjeong:L("관정관 8A 열람실","Kwanjeong Library 8A"),
-  studygarden:L("관정관 2층 스터디가든","Kwanjeong Study Garden 2F"),
+  maru:L("1층 5번 출입구에서 걷기","Walk from Gate 5 on 1F"),
+  studygarden:L("관정관 2층 헤리티지 라운지","Kwanjeong Heritage Lounge 2F"),
   admin:L("행정관 안내홀","Administration Hall"),
   kyujanggak:L("규장각 전시실","Kyujanggak exhibition"),
   moa:L("미술관 2층 조각 전시실","MoA 2F sculpture gallery"),
@@ -72,7 +73,7 @@ function connect(main,...others){
 connect("agorium",{floor:-1,room:"dain"});
 connect("law",{floor:3,room:"lawstacks"});
 connect("haedong",{floor:3,room:"council"});
-connect("kwanjeong",{floor:2,room:"studygarden",builder:"studygarden"});
+connect("kwanjeong",{floor:1,room:"maru",builder:"studygarden"},{floor:2,room:"studygarden",builder:"studygarden"});
 connect("moa",{floor:3,room:"moalight"});
 connect("dure",{floor:3,room:"rehearsal"});
 connect("observatory",{floor:2,room:"dome"});

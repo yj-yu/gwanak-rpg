@@ -169,7 +169,7 @@ const shotEnabled=out!==".";
     for(let i=0;i<2;i++)assert.ok(Math.abs(door.pos[i]-end.pos[i]-[.684776586,.728753064][i]*1.5)<.025,"step back towards the plaza");
     assert.equal(end.speed,1);
     assert.deepEqual(failures,[]);
-    console.log("PASS walk through gate 5, reading hall, study garden and back");
+    console.log("PASS walk through gate 5, reading hall, Heritage Lounge and back");
 
   }finally{
     if(shotEnabled)fs.writeFileSync(path.join(out,"measures.json"),JSON.stringify({frames,failures,snapshots},null,2));

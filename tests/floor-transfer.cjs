@@ -44,7 +44,17 @@ const {goFloor}=win.IndoorAccess;
   ]){
     const b={dong},buttons=[];
     win.IndoorAccess.offer(b,(_label,_fn,_primary,key)=>buttons.push(key));
-    assert.deepEqual(buttons,["indoor-visit","indoor-"+floor+"f"]);
+    const direct=["indoor-visit","indoor-"+floor+"f"];
+    if(dong==="62-1"){
+      direct.splice(1,0,"indoor-1f");
+      // Two walking entrances share an interior. Picking the lower one
+      // must not cause a separate fetch or open the reading hall.
+      Rooms.defs["gw-maru"]={id:"gw-maru",dong};
+      const seen=requested.length;
+      assert.equal((await win.IndoorAccess.prepare(b,1)).id,"gw-maru");
+      assert.equal(requested.length,seen);
+    }
+    assert.deepEqual(buttons,direct);
     const n=requested.length;
     const dest=win.IndoorAccess.prepare(b,String(floor));
     if(dong!=="62-1"){

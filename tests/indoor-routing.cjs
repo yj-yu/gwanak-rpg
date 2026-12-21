@@ -181,7 +181,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
   const window={THREE:require("../three.min.js")};
   const Rooms=window.Rooms={defs:{},register(id,d){this.defs[id]=d;}};
   const kit=window.PlayKit={L:(_,en,...args)=>en.replace(/\{[s#]\}/g,()=>args.shift()),hour:()=>12,rain:()=>false};
-  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-agorium.js","room-broadcast.js","room-tank.js","room-pharmacy.js","room-physics.js","room-pottery.js"]){
+  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-agorium.js","room-broadcast.js","room-tank.js","room-pharmacy.js","room-physics.js","room-pottery.js","room-studygarden.js"]){
     new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"..",file),"utf8"))(
       window,Rooms,kit);
   }
@@ -317,6 +317,39 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     assert(Math.abs(d.last.distance-.825)<1e-8);
   }
   assert(Math.max(...results)-Math.min(...results)<.08);
+  {
+    const {Raycaster,Vector3}=window.THREE;
+    const def=Rooms.defs["gw-maru"],room=build(def),sim=make(def,room);
+    assert.deepEqual(sim.check().unreachable,[],"upstairs from Gate 5");
+    const upper=Rooms.defs["gw-studygarden"];
+    assert.deepEqual(make(upper,room).check().unreachable,[],"down from the lounge");
+    const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0));
+    const at=(x,z)=>{
+      ray.ray.origin.set(x,10,z);
+      const hits=ray.intersectObjects(room.floors,false);
+      assert(hits.length,"missing floor "+[x,z]);
+      const y=hits[0].point.y;
+      assert(Math.abs(y-def.level(x,z))<.00001,"wrong floor "+[x,z,y]);
+      return Number(y.toFixed(5));
+    };
+    assert.equal(at(.32,14.15),0);
+    assert.equal(at(-39,.411),4.5);
+    const stone=new Set(),wood=new Set();
+    for(let i=0;i<409;i++){
+      const x=-24-i*.035;
+      stone.add(at(x,1.485));wood.add(at(x,-2.11));
+      const prev=def.level(x+.035,1.485,true),eye=def.level(x,1.485,true);
+      assert(eye>=prev&&eye-prev<=.014001,"camera follows the slope");
+    }
+    assert.equal(stone.size,28);assert.equal(wood.size,10);
+    const use=id=>room.spots.find(s=>s.id===id).fn();
+    const views=[];Rooms.setCam=id=>views.push(id);
+    assert.match(use("notebook"),/first inspect/i);
+    assert.match(use("leaves"),/leaf/);assert.match(use("notebook"),/sketched/);
+    assert.deepEqual(views,["journal"]);
+    assert.match(use("lamps"),/off/);assert.match(use("lamps"),/on/);
+    console.log("PASS: 27 stone steps, nine wooden risers, 4.5 m rise, walkable targets, field journal");
+  }
   let legs=0,turns=0;
   // Exercise the actual switcher clock, including late cuts and a repeated
   // cue. Returning to the floor mid-take must not publish a partial score.
@@ -347,7 +380,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     assert.match(use("report"),/3\/4.*4\/4/);
   }
   for(const id of [...examples,"gw-agorium","gw-dain","gw-broadcast","gw-tank","gw-pharmacy","gw-exchange","gw-balance","gw-physics","gw-pottery","gw-bloom","gw-law","gw-lawstacks","gw-music","gw-haedong","gw-council","gw-culture",
-    "gw-commons-919","gw-commons-918","gw-commons-923","gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk","gw-pool","gw-poolview","gw-design","gw-printroom"]){
+    "gw-commons-919","gw-commons-918","gw-commons-923","gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk","gw-pool","gw-poolview","gw-design","gw-printroom","gw-maru","gw-studygarden"]){
     const def=Rooms.defs[id],room=build(def);
     if(id.startsWith("gw-lecture-")){
       const use=id=>room.spots.find(s=>s.id===id).fn();
@@ -488,7 +521,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
     }
   }
-  assert.equal(legs,1082);
+  assert.equal(legs,1100);
   assert(turns<2*legs,"avoid grid zigzags on open stretches");
   console.log("PASS: guided walks across campus",legs,"routes,",turns,"turns");
 }

@@ -25,7 +25,7 @@ Rooms.register("gw-kwanjeong",{
     {id:"bag",n:L("낡은 가방","Satchel"),viewSpot:s=>s.read&&!s.replied?"reply":"note",
       pos:[5.83,1.382,-sill+.752],look:[6.242,.97,-sill+.057]},
     {id:"sky",n:L("풍경 전환","Change sky"),use:"weather"},
-    {id:"lift",n:L("2층 스터디가든","2F Study Garden"),use:"lift"}
+    {id:"lift",n:L("2층 헤리티지 라운지","2F Heritage Lounge"),use:"lift"}
   ],
   build(c){
     const {TH:T,scene,low,mat,tex,box,cyl,panel,solid,spot,visitData:stay}=c;
@@ -277,10 +277,10 @@ Rooms.register("gw-kwanjeong",{
     }
     box(.09,.33,.141,ink,back-.318,1.16,liftZ+1.23,no);
     cyl(.039,.039,.013,lamp,back-.368,1.09,liftZ+1.23,{rz:pi/2,cast:false});
-    label("2F",L("스터디가든","Study Garden"),1.73,.423,back-.321,2.94,liftZ,-pi/2);
+    label("2F",L("헤리티지 라운지","Heritage Lounge"),1.73,.423,back-.321,2.94,liftZ,-pi/2);
     solid(X-.71,X,-Z,Z);
     spot({id:"exit",x:back-.97,z:0,r:.82,n:L("열람실 나가기","Leave the reading room"),fn(){Rooms.close();return false;}});
-    spot({id:"lift",x:back-1.06,z:liftZ,r:.904,n:L("엘리베이터로 2층 스터디가든 가기","Take the lift to the 2F Study Garden"),
+    spot({id:"lift",x:back-1.06,z:liftZ,r:.904,n:L("엘리베이터로 2층 헤리티지 라운지 가기","Take the lift to the 2F Heritage Lounge"),
       fn(){IndoorAccess.goFloor("gw-kwanjeong","gw-studygarden");return false;}});
 
     // One moulded swivel chair mesh reused at every table. The off-white
