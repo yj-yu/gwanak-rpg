@@ -73,6 +73,29 @@ const gallery="gw-museum";
       if(!touch){
         await press("e");await settle();assert.equal(await page.evaluate(()=>Rooms.state().room),gallery);
       }
+      // Approach in the public first-person mode, with no room API teleport.
+      await page.keyboard.down("w");
+      try{await page.waitForFunction(()=>Rooms.state().avatar.z<6.32);}
+      finally{await page.keyboard.up("w");}
+      const map=page.locator("#rmInspect");
+      const byDesk=await page.evaluate(()=>Rooms.state().avatar);
+      assert(byDesk.z>5.1&&Math.abs(byDesk.x+19.46)<.4);
+      await page.waitForFunction(()=>document.getElementById("rmUse").textContent.includes("1층 안내도"));
+      await snap("counter");
+      await use();await map.waitFor();await settle();
+      assert.deepEqual(await map.evaluate(a=>[a.width,a.height]),[780,960]);
+      assert.equal(await page.evaluate(()=>Rooms.state().calls),0);
+      await snap("guide");
+      if(touch){
+        await page.setViewportSize({width:568,height:320});
+        await settle();await snap("guide-wide");
+        await use();await map.waitFor({state:"detached"});
+        await page.setViewportSize({width:320,height:568});await settle();
+      }else{
+        await use();await map.waitFor({state:"detached"});
+      }
+      await page.waitForFunction(()=>Rooms.state().calls>0);
+      assert.deepEqual(await page.evaluate(()=>Rooms.state().avatar),byDesk);
       // A close-up used to activate the item at the walker's feet or do nothing.
       await choose(1,"jar");await use();await read("푸른 꽃가지");await settle();await snap("jar");
       if(touch){

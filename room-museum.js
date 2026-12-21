@@ -501,7 +501,52 @@ Rooms.register("gw-museum",{
       for(let i=0;i<23;i++)halo(g,sample()*w,sample()*h,44,19,"#fffffb",.49);
     }));
     panel(cw,cd,skylight,cx,4.72,cz,{rx:pi/2});
-    panel(cw,cd,mat(0x77765a),cx,.013,cz,{rx:-pi/2});
+    // Pine boughs above a planted court. The exterior continues each
+    // trunk above the ceiling line. Keep the ground shadows in one tile.
+    const trees=[[-20.71,-4.2],[-14.26,-7.56],[-18.26,-10.655]];
+    let plot=703;
+    const sprig=()=>((plot=Math.imul(plot,22695477)+1>>>0)/4294967296);
+    const soil=tex(384,384,(g,w,h)=>{
+      g.fillStyle="#717c44";g.fillRect(0,0,w,h);
+      for(let i=0;i<270;i++)halo(g,sprig()*w,sprig()*h,14+sprig()*37,14+sprig()*32,
+        ["#b9b574","#464d28","#707128","#abab5d"][i%4],.42);
+      for(let i=0;i<12600;i++){
+        g.fillStyle=["#ecdc9663","#4141294a","#3a512245"][i%3];g.fillRect(sprig()*w,sprig()*h,2.85,.9);
+      }
+      g.save();g.scale(w/cw,h/cd);g.translate(cw/2-cx,cd/2-cz);
+      for(const [x,z] of trees){
+        halo(g,x-.24,z+1.09,3.5,3.67,"#112a1a",.94);
+        halo(g,x,z,.78,.59,"#141d0d",.95);
+      }
+      for(const s of sides){
+        halo(g,cx+cw*s/2,cz,1.3,15,"#152414",.77);
+        halo(g,cx,cz+cd*s/2,15,1.3,"#152414",.77);
+      }
+      g.restore();
+    });
+    panel(cw,cd,mat(0xffffff,.92,{map:soil}),cx,.013,cz,{rx:-pi/2});
+    const needles=plain(0xffffff,tex(256,192,(g,w,h)=>{
+      // Cut-out fans share one alpha-tested texture and one plane batch.
+      for(let j=0;j<185;j++){
+        const a=sprig()*tau,p=Math.sqrt(sprig());
+        const x=127+Math.cos(a)*101*p,y=101+Math.sin(a)*45*p+22*Math.abs(x-127)/107;
+        const tone=(y-60)*.43+25*sprig();
+        g.strokeStyle=tone<24?"#638b49":tone<37?"#416739":tone<50?"#2f573d":"#1b392d";
+        g.lineWidth=1.63;
+        g.beginPath();
+        for(let k=-5;k<=5;k++){
+          const b=k*.27+(x-127)*.006,d=7+sprig()*16;
+          g.moveTo(x,y);g.lineTo(x+Math.sin(b)*d,y-Math.cos(b)*d);
+        }
+        g.stroke();
+      }
+    }),{side:T.DoubleSide,alphaTest:.46});
+    const bark=mat(0x634333),up=new T.Vector3(0,1,0);
+    function branch(a,v,base){
+      const axis=v.clone().sub(a),d=axis.length(),p=a.clone().lerp(v,.5);
+      const o=disc(base*.5,base,d+.022,bark,p.x,p.y,p.z,7);
+      o.quaternion.setFromUnitVectors(up,axis.normalize());
+    }
     const edge=(x,z,w,turn)=>{
       const o=group(x,0,z,turn);
       for(const [h,d,y,m] of [[.332,.269,.166,stone],[.095,.152,2.814,caseMetal],[.261,.21,4.591,caseMetal]]){
@@ -522,12 +567,19 @@ Rooms.register("gw-museum",{
       const m=new T.Mesh(leaf,i%4===0?stone:green[i%3]);m.scale.set(sc,sc*(.39+sample()*.48),sc*.915);
       c.add(m,cx+Math.cos(a)*r,.176,cz+Math.sin(a)*r,off);
     }
-    for(const [x,z] of [[-20.71,-4.2],[-14.26,-7.56],[-18.26,-10.655]]){
-      disc(.056,.139,3.53,oak,x,1.778,z);
+    for(const [x,z] of trees){
+      const bend=new T.Vector3(x+.18,1.79,z+.163),tip=new T.Vector3(x-.219,4.741,z-.157);
+      branch(new T.Vector3(x,.02,z),bend,.174);branch(bend,tip,.093);
       for(let i=0;i<13;i++){
-        const m=new T.Mesh(leaf,green[(i+1)%3]);
-        m.scale.set(1+sample()*.52,.498+sample()*.55,1.067);
-        c.add(m,x+1.127*Math.cos(i*2.399),2.42+i*.114,z+1.077*Math.sin(i*2.399),off);
+        const a=i*2.399+x,sc=sample(),rise=sample();
+        const t=(i+.49)/14,w=.81+sc*.42;
+        const u=x+w*Math.cos(a),v=z+w*Math.sin(a),h=2.41+t*1.931+rise*.169;
+        branch(bend.clone().lerp(tip,t*.866),new T.Vector3(u,h,v),.046);
+        for(let j=0;j<3;j++){
+          const b=a+j*tau/3,off=j?.486:0;
+          panel(1.858-j*.128,1.291,needles,u+off*Math.sin(b),h+j*.064,v+off*Math.cos(b),
+            {ry:b,rx:j===2?1.321:-.33});
+        }
       }
     }
     // Freestanding information counter with a lowered end and a diagram.
@@ -541,20 +593,72 @@ Rooms.register("gw-museum",{
     for(const x of [-20.1,-16.55]){
       b(.147,.311,.119,ink,x,1.309,3.894);b(.695,.418,.064,charcoal,x,1.541,3.864);
     }
-    const printMap=plain(0xffffff,tex(320,416,(g,w,h)=>{
-      g.fillStyle="#ede6d6";g.fillRect(0,0,w,h);
-      g.fillStyle="#273b3c";g.font="bold 33px serif";g.fillText("70   /   1F",25,47);
-      const px=x=>21+(x+44.71)*4.84,pz=z=>72+(z+34.56)*5.35;
-      for(const [x,z,a,d,col] of [[-26,-34,18,12,"#a6a496"],[-23.5,-13.3,12.65,14.1,"#689675"],[-44,-34,17,29,"#8d4645"],
-        [-44,-4.6,17,26,"#203a45"],[-7,-22,19,29,"#b08356"],[-22,3,7,2,"#4f514d"]]){
-        g.fillStyle=col;g.fillRect(px(x),pz(z),a*4.84,d*5.35);
+    // Both the desk sign and its readable version use the same metre grid.
+    // The highlighted breaks are the actual openings in the room partitions.
+    function drawPlan(g,w){
+      g.save();g.scale(w/780,w/780);
+      const page="#fbf8ef",ink="#1d3937",paper="#fffdf8",hall="#e9e6da",accent="#b53319";
+      const px=x=>33.375+(x-bounds.x0)*12.5,pz=z=>122+(z-bounds.z0)*12.5;
+      const area=(x0,x1,z0,z1,tint)=>{
+        g.fillStyle=tint;g.fillRect(px(x0),pz(z0),(x1-x0)*12.5,(z1-z0)*12.5);
+      };
+      const label=(title,x,y,sz,color=ink,weight=700,align="center",cap=695)=>{
+        g.font=weight+" "+sz+"px sans-serif";g.textAlign=align;g.textBaseline="middle";
+        g.fillStyle=color;g.fillText(title,x,y,cap);
+      };
+      g.fillStyle=page;g.fillRect(0,0,780,960);
+      label(L("서울대학교 박물관","SNU Museum"),33,66,45,ink,750,"left",507);
+      label("70    /    1F",746,66,34,ink,600,"right",194);
+      area(-44.71,12.35,-34.56,21.74,hall);
+      area(-44.71,-26.73,-4.66,21.74,"#235364");
+      area(-44.71,-26.73,-34.56,-4.99,"#873e36");
+      area(-7.21,7.21,-22.14,7,"#87602f");
+      area(-26.42,-7.52,-34.56,-21.3,"#cbcabe");
+      area(-7.52,12.35,-34.56,-22.14,"#dcd9cc");
+      area(7.21,12.35,-22.14,7,"#dcd9cc");
+      area(cx-cw/2,cx+cw/2,cz-cd/2,cz+cd/2,"#b8cfaa");
+      area(-13.52,12.35,7.23,21.74,"#e1d6bd");
+      area(-22.527,-14.569,3.29,4.905,ink);
+      for(const [x,z,num,name] of [
+        [-35.72,8.6,"01",L("전통미술실","Traditional Art")],
+        [-35.72,-19.78,"02",L("인류민속실","Folk Life")],
+        [0,-7.57,"03",L("고고역사실","Archaeology")]]){
+        label(num,px(x),pz(z)-33,45,paper);
+        label(name,px(x),pz(z)+25,32,paper,700,"center",num==="03"?163:195);
       }
-      g.fillStyle="#b33423";g.beginPath();g.arc(px(-20),pz(12),8,0,tau);g.fill();
-      g.font="bold 18px sans-serif";g.fillStyle="#ffffed";
-      for(const [x,z,v] of [[-39,10,"01"],[-39,-19,"02"],[-1,-4,"03"]])g.fillText(v,px(x),pz(z));
-    }));
+      for(const [x,z,t,cap] of [[-17.22,-6.25,L("중정","Garden"),135],[-16.97,-27.95,L("강당","Auditorium"),195],
+        [-.54,14.42,L("휴게실","Lounge"),205]])label(t,px(x),pz(z),30,ink,600,"center",cap);
+      // Notch the colored gallery walls exactly where players can pass.
+      for(const [x,z,a] of [[-26.58,11.484,1],[-26.58,-7.98,1],[-7.37,4.179,-1]]){
+        area(x-1.63,x+1.63,z-1.78,z+1.78,hall);
+        g.strokeStyle=ink;g.lineWidth=6;g.lineJoin="round";
+        g.beginPath();g.moveTo(px(x)+a*9,pz(z)-11);g.lineTo(px(x)-a*3,pz(z));g.lineTo(px(x)+a*9,pz(z)+11);g.stroke();
+      }
+      g.beginPath();g.arc(px(-19.46),pz(5.94),12,0,tau);g.fillStyle=accent;g.fill();
+      g.strokeStyle=page;g.lineWidth=4;g.stroke();
+      label(L("안내대","Info desk"),px(-18.55),pz(9.26),31,accent,700,"center",154);
+      g.strokeStyle=ink;g.lineWidth=6;
+      g.beginPath();g.moveTo(px(-20),858);g.lineTo(px(-20),799);g.moveTo(px(-20)-16,815);
+      g.lineTo(px(-20),799);g.lineTo(px(-20)+16,815);g.stroke();
+      label(L("출입구","Entrance"),px(-20),895,34);
+      g.fillStyle=ink;g.fillRect(619,909,125,5);g.fillRect(619,899,5,15);g.fillRect(739,899,5,15);
+      label("10 m",681.5,880,30);
+      g.restore();
+    }
+    const printMap=plain(0xffffff,tex(312,384,drawPlan));
+    let visitorMap;
+    spot({id:"map",x:-19.46,z:5.94,r:1.68,n:L("1층 안내도","1F visitor map"),
+      pick:[-18.21,1.03,4.023,8.653,2.176,1.779],fn(){
+        if(!visitorMap){
+          visitorMap=window.document.createElement("canvas");
+          visitorMap.width=780;visitorMap.height=960;
+          drawPlan(visitorMap.getContext("2d"),780);
+        }
+        const close=c.inspect(visitorMap,{n:L("안내도 닫기","Close map"),fn(){close?.();return false;}},()=>{});
+        return false;
+      }});
     b(1.043,2.172,.138,caseMetal,-14.445,1.093,4.451);
-    panel(.948,1.232,printMap,-14.445,1.45,4.535);
+    panel(.968,1.192,printMap,-14.445,1.45,4.535);
     solid(-15,-13.886,4.362,4.555);
     signboard(L("전통미술실","Traditional Art"),"01   /   ART",-26.256,3.652,11.484,2.588,pi/2);
     signboard(L("인류민속실","Folk Life"),"02   /   PEOPLE",-26.256,3.652,-7.98,2.588,pi/2);

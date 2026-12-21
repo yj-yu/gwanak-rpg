@@ -54,7 +54,7 @@ const entryNames=()=>({
   pool:L("포스코스포츠센터 3층 수영장","POSCO Sports Center 3F Pool"),
   poolview:L("포스코스포츠센터 4층 수영장 전망대","POSCO Sports Center 4F Pool Overlook"),
   gym:L("종합체육관 농구장과 탁구장","Gym basketball and table tennis"),
-  museum:L("박물관 전시실","Museum gallery"),
+  museum:L("박물관 1층 상설전시실","Museum 1F permanent galleries"),
   cafeteria:L("학생회관 식당","Student Center cafeteria"),
   lecture:L("강의실","Lecture hall"),
   gallery:L("전시 로비","Exhibition lobby"),

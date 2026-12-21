@@ -512,6 +512,30 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
         [-8.69,-1.45],[1.62,8.3],[-20,18.94],[-16.21,-16],[5.84,-7.343],[.556,-12.15]]){
         assert(!sim.blocked(x,z),"open visitor aisle "+[x,z]);
       }
+      const counter=base.find(s=>s.id==="map");
+      const door=def.spawn;
+      for(let i=1;i<=122;i++){
+        const x=door.x-.1*i*Math.sin(door.cam),z=door.z-.1*i*Math.cos(door.cam);
+        assert(!sim.blocked(x,z),"walk up to the plan");
+        if(i>117)assert.deepEqual(base.filter(s=>Math.hypot(x-s.x,z-s.z)<s.r).map(s=>s.id),["map"]);
+      }
+      assert.equal(counter.x,-19.46);
+      const plans=[];
+      let closing=0;
+      window.document={createElement:name=>{assert.equal(name,"canvas");return {getContext:()=>g};}};
+      const reception=build({...def,build(c){
+        c.inspect=(image,action)=>{plans.push({image,action});return ()=>closing++;};
+        def.build(c);
+      }});
+      for(let i=0;i<2;i++){
+        assert.equal(reception.spots.find(s=>s.id==="map").fn(),false);
+        const {image,action}=plans[i];
+        assert.deepEqual([image.width,image.height],[780,960]);
+        assert.match(action.n,/close map/i);
+        action.fn();assert.equal(closing,i+1);
+      }
+      assert.equal(plans[0].image,plans[1].image);
+      delete window.document;
       let step,detail,back=false;
       const viewing=build({...def,build(c){
         c.follow=(a,fn)=>{step=fn;detail=a;return ()=>{back=true;};};
