@@ -184,7 +184,30 @@
   async function loadCover() {
     const img = new Image();
     img.src = "terrain/gwanak-landcover.png";
-    await img.decode();
+    try {
+      await img.decode();
+    } catch (error) {
+      // Recover a single transient response while the elevation grid loads.
+      // Missing files and invalid image data keep the normal fallback.
+      const timing=window.performance?.getEntriesByName?.(img.src,"resource")?.at(-1);
+      if (![502,503,504].includes(timing?.responseStatus)) throw error;
+      await new Promise(resolve=>setTimeout(resolve,180));
+      let timer;
+      try {
+        img.src = "terrain/gwanak-landcover.png";
+        await Promise.race([
+          img.decode(),
+          new Promise((_,reject)=>{
+            timer=setTimeout(()=>{
+              img.removeAttribute("src");
+              reject(error);
+            },1500);
+          })
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
     const isMob = Math.min(innerWidth||9999,innerHeight||9999)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
     const canvas = document.createElement("canvas");
     canvas.width=isMob?Math.max(1,img.naturalWidth>>1):img.naturalWidth;
