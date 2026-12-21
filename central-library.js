@@ -1049,7 +1049,7 @@ function run(G){
       const top=lz=>ya+0.14+Math.min(S.n,Math.max(0,Math.floor((lz+L2/2)/S.d))+1)*S.rise;
       const w=addWalk(mx,mz,ry,W,L2,top,"steps");nStepW++;
       w.acro=!!window.Landmarks?.acroStair?.(a,b);
-      if(W>=10){const o={a,b,L2,ux,uz,ya,yb,S,W,ry,mx,mz,w};w.big=o;BIG.push(o);}}}
+      if(W>=10){const o={a,b,L2,ux,uz,ya,yb,S,W,ry,mx,mz,w,library:w.acro||edgeDist(mx,mz,p62)<28};w.big=o;BIG.push(o);}}}
   API.stats.stepWalk=nStepW;API.stats.bigSteps=BIG.length;
   // 사진 lib-ref4 의 대계단(학생회관 앞에서 원형 광장, 관정관 포털 쪽으로 오르는 계단): 중점이 (42,343) 근처인 넓은 계단
   const REF4=BIG.filter(o=>Math.hypot(o.mx-42.5,o.mz-343)<14);
@@ -1263,21 +1263,28 @@ function run(G){
   const examTime=()=>{const d=new Date(),m=d.getMonth()+1,dd=d.getDate();return (m===4&&dd>=14)||(m===6&&dd>=8&&dd<=22)||(m===10&&dd>=14&&dd<=31)||(m===12&&dd>=5&&dd<=20);};
   const STEP_LINES=["계단 아래로 아크로가 내려다보인다. 아무 생각도 안 하기로 했다.","관악산 능선에 구름이 걸렸다. 다음 수업까지 10분.","비둘기 한 마리가 옆 단에 앉았다. 서로 모른 척.","누가 기타를 친다. 아는 노래인데 제목이 기억 안 난다.","해가 계단 돌을 데워 놨다. 엉덩이가 따뜻하다."];
   const EXAM_LINES=["시험기간이다. 계단에 앉은 사람마다 손에 커피가 들려 있다.","중도 자리를 못 잡은 사람들이 계단에 모였다. 동지애가 느껴진다.","오픈북이었으면 좋겠다는 생각을 열한 번째 했다."];
+  // The same rest action also appears on wide steps at other buildings.
+  const COMMON_STEPS=STEP_LINES.slice(1),COMMON_EXAMS=[EXAM_LINES[0],EXAM_LINES[2]];
+  const atLibrary=o=>o.library||o===window.LibStair?.big;
   function sitPose(){try{window.Emote&&Emote.pose&&Emote.pose("sit",{hold:true});}catch(_){}}
   function rest(target,amt){const P=G.P;let g=amt;try{if(window.Balance&&Balance.gate)g=Balance.gate("rest",target,amt,"st");}catch(_){}g=Math.max(0,Math.round(g||0));P.st=Math.min((window.Vitals?Vitals.stMax:100),P.st+g);return g;}
   function sitDoraji(){const P=G.P;let best=null,bd=1e9;for(const q of DJ.seats||[]){const d=Math.hypot(q[0]-P.x,q[1]-P.z);if(d<bd){bd=d;best=q;}}
     if(best&&bd<4){P.x=best[0];P.z=best[1];}P.yaw=Math.atan2(DJ.n[0],DJ.n[1]);P.mt=null;if(P.route)P.route=[];sitPose();try{G.skipMinutes(10);}catch(_){}
     const g=rest("doraji",12);SV.dsit++;saveSV();G.toast(`도라지 벤치에 앉았다. 유리 난간 너머로 나뭇잎이 흔들린다.${g?` 체력 +${g}`:" (오늘은 충분히 쉬었다)"}`);try{G.markSide();}catch(_){}}
   function sitSteps(o){const P=G.P;P.yaw=Math.atan2(-o.ux,-o.uz);P.mt=null;if(P.route)P.route=[];sitPose();try{G.skipMinutes(10);}catch(_){}
-    const ex=examTime();const L=ex&&Math.random()<0.6?EXAM_LINES:STEP_LINES;const g=rest("libsteps",8);SV.ssit++;saveSV();
-    G.toast(`🪜 중도 계단에 앉아 멍때리기. ${L[Math.floor(Math.random()*L.length)]}${g?` 체력 +${g}`:""}`);try{G.markSide();}catch(_){}
+    const library=atLibrary(o),exam=examTime()&&Math.random()<0.6;
+    const lines=library?(exam?EXAM_LINES:STEP_LINES):(exam?COMMON_EXAMS:COMMON_STEPS);
+    const g=rest("libsteps",8),text=lines[Math.floor(Math.random()*lines.length)];
+    if(library){SV.ssit++;saveSV();}
+    const gain=g?` 체력 +${g}`:"";
+    G.toast(library?`🪜 중도 계단에 앉아 멍때리기. ${text}${gain}`:`🪜 계단에 앉아 쉬기. ${text}${gain}`);try{G.markSide();}catch(_){}
     try{const X=window.RPGX;X&&X._more&&X._more.checkTitles&&X._more.checkTitles();}catch(_){}}
   (function wireE(k){const WX=window.RPGX;if(!WX){if(k<60)setTimeout(()=>wireE(k+1),400);return;}if(WX._clibE)return;WX._clibE=1;
     const sitting=()=>{try{return window.Emote&&Emote.sitting&&Emote.sitting();}catch(_){return false;}};
     const where=()=>{const P=G.P;if(!P||P.inside||P.riding||sitting())return null;if(DJ.inDeck&&DJ.inDeck(P.x,P.z))return "dj";let fb=null;try{fb=G.facing;}catch(_){}if(fb)return null;const o=onBig(P.x,P.z);return o?o:null;};
     const bi=WX.interact,bh=WX.hint;
     WX.interact=(...a)=>{const w=where();if(w==="dj"){sitDoraji();return true;}if(w){sitSteps(w);return true;}return bi?bi(...a):undefined;};
-    WX.hint=(h,...a)=>{const w=where();if(w==="dj")return "<kbd>E</kbd> 도라지 벤치에 앉아 쉬기";if(w)return "<kbd>E</kbd> 중도 계단에 앉아 멍때리기";return bh?bh(h,...a):undefined;};})(0);
+    WX.hint=(h,...a)=>{const w=where();if(w==="dj")return "<kbd>E</kbd> 도라지 벤치에 앉아 쉬기";if(w)return atLibrary(w)?"<kbd>E</kbd> 중도 계단에 앉아 멍때리기":"<kbd>E</kbd> 계단에 앉아 쉬기";return bh?bh(h,...a):undefined;};})(0);
 
   /* ── 매 0.3초: 밤 불빛, 거리 숨김, 품질 단계 ── */
   const FAR=MOBILE?450:700;// 일반 시야 거리 안에서는 숨기지 않는다(사용자 결정 2026-11-29)

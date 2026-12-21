@@ -154,6 +154,28 @@ function check(survey){
   const cam=limit(target,-Math.cos(porch.yaw)*.8,Math.sin(porch.yaw)*.8,.6,9);
   assert.ok(target.y+.6*cam<under-.28&&cam>1,"Canopy must not hide the avatar");
   console.log("Door",edge,foot);
+  // Test the same E action that runs after leaving the admin hall or
+  // climbing the two flights in front of the library.
+  const near=(x,z)=>{g.P.x=x;g.P.z=z;return box.RPGX.hint();};
+  const saved=cl.S(),seen=[];
+  saved.ssit=4;
+  g.P.st=42;g.toast=t=>seen.push(t);
+  assert.match(near(-14.15,210.6),/계단에 앉아 쉬기/);
+  assert.equal(box.RPGX.interact(),true);
+  assert.doesNotMatch(seen.at(-1),/중도|아크로/);
+  assert.equal(g.P.st,50);
+  assert.equal(saved.ssit,4,"A remote flight must not complete the library title");
+  for(const r of flights){
+    const [p,q]=r.p;
+    assert.match(near((p[0]+q[0])/2,(p[1]+q[1])/2),/중도 계단/);
+  }
+  assert.equal(box.RPGX.interact(),true);
+  assert.match(seen.at(-1),/중도 계단/);
+  assert.equal(saved.ssit,5);
+  assert.equal(g.P.st,58);
+  g.facing=b;
+  assert.equal(box.RPGX.hint(),undefined,"Let the building prompt through");
+  g.facing=null;
   campus.hm.v=values;
   console.log("PASS Acropolis",survey?"mountain":"fallback",{rays,peak,edging});
 }

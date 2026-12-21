@@ -2713,6 +2713,8 @@ I18N.add({
 "🪜 중도 계단에 앉아 멍때리기. {s}{s}":"🪜 Zoning out on the Central Library steps. {s}{s}",
 "도라지 벤치에 앉아 쉬기":"Rest on a Dorazi bench",
 "중도 계단에 앉아 멍때리기":"Zone out on the Central Library steps",
+"계단에 앉아 쉬기":"Rest on the steps",
+"🪜 계단에 앉아 쉬기. {s}{s}":"🪜 Resting on the steps. {s}{s}",
 "4·19 학생혁명 기념탑":"April 19 Student Revolution Memorial Tower",
 "4·19 혁명 때 희생된 학생들을 기리는 탑과 추모비가 있는 기념공원. 민주화 운동 희생자 기념비를 잇는 1.2km '민주화의 길'이 이곳에서 시작한다.":"A memorial park with a tower and monuments honoring students who died in the April 19 Revolution. The 1.2 km \"Road of Democracy\" connecting memorials to victims of the democracy movement starts here.",
 "6·15 남북공동선언 기념공원":"June 15 North-South Joint Declaration Memorial Park",
