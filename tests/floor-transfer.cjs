@@ -103,7 +103,7 @@ const {goFloor}=win.IndoorAccess;
     const archive="gw-heritage",stack="gw-library",maru="gw-maru",buttons=[],n=requested.length;
     const {crossLibrary}=win.IndoorAccess;
     win.IndoorAccess.offer({dong:"62"},(_label,_fn,_primary,key)=>buttons.push(key));
-    assert.deepEqual(buttons,["indoor-visit","indoor-4f"]);
+    assert.deepEqual(buttons,["indoor-visit","indoor-1f","indoor-4f"]);
     current=garden;
     assert.equal(await crossLibrary(maru),false);
     assert.equal(await goFloor(garden,archive),false);
@@ -141,6 +141,20 @@ const {goFloor}=win.IndoorAccess;
     assert(await read);assert.equal(current,stack);
     assert(await goFloor(stack,archive));assert.equal(current,archive);
     assert.equal(requested.length,n+2);
+    const media="gw-mediahall";
+    current=stack;
+    const watch=goFloor(stack,media);
+    assert.equal(requested[n+2].src,"room-mediahall.js?v=123abc");
+    Rooms.defs[media]={id:media,dong:"62"};requested[n+2].onload();
+    assert(await watch);assert.equal(current,media);
+    assert.equal(await crossLibrary(media),false);
+    assert.equal(await goFloor(media,maru),false);
+    assert.equal(await win.IndoorAccess.prepare({dong:"62"},1),Rooms.defs[media]);
+    for(const dest of [archive,stack]){
+      assert(await goFloor(media,dest));assert.equal(current,dest);
+      assert(await goFloor(dest,media));assert.equal(current,media);
+    }
+    assert.equal(requested.length,n+3);
   }
   // Three floors share one lazy script. Test each directed journey,
   // including upper-to-upper, and reject cross-building and no-op requests.

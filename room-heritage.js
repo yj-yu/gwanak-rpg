@@ -30,7 +30,8 @@ Rooms.register("gw-heritage",{
       pos:[13.693,1.29,-5.98],look:[14.37,1.24,-6.99]},
     {id:"lobby",n:L("관정관 연결 통로","Kwanjeong passage"),walk:"cross",yaw:pi,pitch:-.108},
     {id:"stack",n:L("본관 열람실","Reading room"),walk:"stacks",yaw:0,pitch:-.108},
-    {id:"gate",n:L("밖으로 나가기","Go outside"),walk:"exit",yaw:0,pitch:-.108}
+    {id:"gate",n:L("밖으로 나가기","Go outside"),walk:"exit",yaw:0,pitch:-.108},
+    {id:"media",n:L("1층 미디어월","Media wall on 1F"),walk:"media",yaw:-.43,pitch:.32}
   ],
   build
 });
@@ -259,7 +260,9 @@ function build(c){
     g.fillStyle="#856742";g.fillRect(33,74,506,2);
     g.font="bold 47px sans-serif";
     g.fillText(L("←   박완서 아카이브","←   Park Wansuh Archive"),32,157,493);
-    g.textAlign="right";g.fillText(L("보이는 수장고   →","Visible Storage   →"),w-36,246,493);
+    g.textAlign="right";g.fillText(L("보이는 수장고   →","Visible Storage   →"),w-36,229,493);
+    g.fillStyle="#375766";g.textAlign="left";g.font="bold 30px sans-serif";
+    g.fillText(L("↓   1층 미디어월","↓   1F media wall"),32,297,493);
   }));
   box(2.285,1.322,.065,white,0,1.527,-9.711,no);
   for(const s of sides){
@@ -267,6 +270,10 @@ function build(c){
     box(.066,2.67,.061,oak,s*4.493,1.343,-9.724,no);
   }
   panel(2.21,1.23,direction,0,1.527,-9.672);
+  spot({id:"media",x:-.57,z:-8.945,r:.747,n:L("1층 미디어월로","1F media wall"),
+    pick:[0,1.09,-9.663,2.18,.335,.036],fn(){
+      IndoorAccess.goFloor(c.def.id,"gw-mediahall");return false;
+    }});
   box(2.265,.028,.095,lit,0,.848,-9.695,no);
   box(8.705,.031,8.755,white,0,H-.02,-4.84,no);
   for(const s of sides){

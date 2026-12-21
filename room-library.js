@@ -14,7 +14,8 @@ Rooms.register("gw-library",{
     {id:"stacks",n:L("서가","Stacks"),pos:[4.88,1.52,2.6],look:[5.6,1.38,-.5]},
     {id:"desks",n:L("열람석","Reading desks"),pos:[-1.12,1.38,4.92],look:[-3,1.06,3.58]},
     {id:"window",n:L("관악산 창가","Window seats"),pos:[4.63,1.63,-5.77],look:[-.8,1.52,-7.3]},
-    {id:"heritage",n:L("4층 전시실","Exhibits on 4F"),walk:"up",yaw:Math.PI,pitch:.02}
+    {id:"heritage",n:L("4층 전시실","Exhibits on 4F"),walk:"up",yaw:Math.PI,pitch:.02},
+    {id:"media",n:L("1층 미디어월","Media wall on 1F"),walk:"media",yaw:Math.PI,pitch:.03}
   ],
   build(c){
     const {TH:T,mat,scene,low}=c,pi=Math.PI;
@@ -412,6 +413,16 @@ Rooms.register("gw-library",{
     c.spot({id:"up",x:-1.68,z:7.165,r:.79,pick:[-1.67,1.526,7.809,.606,.478,.087],
       n:L("4층 전시실로","4F exhibits"),fn(){
         IndoorAccess.goFloor(c.def.id,"gw-heritage");return false;
+      }});
+    const downstairs=basic(c.tex(192,152,(g,w,h)=>{
+      g.fillStyle="#262930";g.fillRect(0,0,w,h);g.textAlign="center";g.fillStyle="#b8effa";
+      g.font="bold 58px sans-serif";g.fillText("1F",w/2,77);
+      g.font="19px sans-serif";g.fillText("SNU COMMONS",w/2,116);
+    }));
+    c.panel(.606,.478,downstairs,1.67,1.526,7.809,{ry:pi});
+    c.spot({id:"media",x:1.68,z:7.165,r:.79,pick:[1.67,1.526,7.809,.606,.478,.087],
+      n:L("1층 미디어월로","1F media wall"),fn(){
+        IndoorAccess.goFloor(c.def.id,"gw-mediahall");return false;
       }});
     const clockTex=c.tex(256,256,(g)=>{
       g.fillStyle="#f4efde";g.fillRect(0,0,256,256);g.translate(128,128);g.fillStyle="#172523";
