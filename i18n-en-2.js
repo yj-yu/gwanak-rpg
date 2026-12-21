@@ -3,6 +3,8 @@
    키는 화면에 나오는 한국어, 숫자는 {#}, 아무 글자는 {s}. 새 콘텐츠는 가능하면 여기보다 I18N.L(ko,en)이나 데이터 en 필드로. */
 /* Campus building references, physical signs, and photo views. */
 I18N.add({
+  "직선 {#}m": "{#}m direct",
+  "{#}m, 약 {#}분": "{#}m, about {#} min",
   "약대시약창고": "College of Pharmacy Reagent Storage",
   "위험물옥내저장소": "Hazardous Materials Storage",
   "수의대시약보관창고": "College of Veterinary Medicine Reagent Storage",

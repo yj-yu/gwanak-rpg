@@ -64,6 +64,7 @@
 #ui-pick h3{margin:0 0 2px;font-family:var(--display);font-weight:400;font-size:19px;display:flex;gap:8px;align-items:center}
 #ui-pick .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 #ui-pick .acts button{font-size:13px;padding:6px 12px}
+#ui-go small{display:block;font-size:12px;font-weight:500;white-space:nowrap}
 .ui-legend{position:absolute;left:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:4px 10px;max-width:calc(100% - 360px);font-size:11px;color:var(--map-ink);background:#ffffffd0;border-radius:8px;padding:5px 8px}
 .ui-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .ui-zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px}

@@ -317,10 +317,14 @@ assert.equal(P.mt,null);
 {
   const ui=read("ui.js"),start=[-219,-438];
   const mapGo=new Function("g","window","closeMap",part(ui,"function goTo(b)","function openMap()")+";return goTo;")(G,window,()=>{});
+  const preview=new Function("g","window",part(ui,"function mapWalkInfo(","function selectB(")+";return mapWalkInfo;")(G,window);
+  G.clockRate=1;
   function mapped(b,from=start){
     Object.assign(P,{x:from[0],z:from[1],st:100,yaw:0,mt:null,mtB:null,route:[]});
     const stop=G.mapWalkPoint(b).slice(0,2);
     assert(!G.buildingAt(...stop),b.dong+" blocked goal");
+    const previous=JSON.stringify(P),info=preview(b);
+    assert.equal(JSON.stringify(P),previous,"preview moved the player");
     mapGo(b);
     const path=[from,P.mt,...P.route].filter(Boolean);
     assert.deepEqual(path.at(-1),stop);
@@ -331,6 +335,9 @@ assert.equal(P.mt,null);
     assert.equal(P.mt,null,b.dong+" stopped moving");
     assert(dist(stop,[P.x,P.z])<1e-5,b.dong+" stopped early");
     const length=path.slice(1).reduce((d,p,i)=>d+dist(p,path[i]),0);
+    const minutes=Math.round(length/80*G.clockRate);
+    const expected=Math.round(length)+"m"+(minutes>0?", 약 "+minutes+"분":"");
+    assert(info.includes(">"+expected+"<"),b.dong+" preview did not match its walk");
     assert(Math.abs(length-walked)<1e-5,b.dong+" cut a corner");
     assert.equal(G.facing?.dong,b.dong);
     return stop;
@@ -347,6 +354,7 @@ assert.equal(P.mt,null);
   mapGo(x);assert.deepEqual(sent,[...road,"143"]);G.walkTo=walk;
   window.Vehicles={riding:()=>true};window.QuestNav={trackPoint:(u,v)=>{sent=[u,v];}};
   mapGo(x);assert.deepEqual(sent,road);assert.equal(P.mt,null);
+  assert.equal(preview(x),"","do not show walking time to a driver");
   delete window.Vehicles;delete window.QuestNav;
 }
 assert.equal(JSON.stringify([G.NODES,G.ADJ]),snapshot,"shared paths must stay intact");
