@@ -1340,13 +1340,28 @@ function companionHospital(F,Tm,P,base,top,fh){
   };
   for(let i=0;i<20;i++)for(let j=0;j<7;j++)paving(i/20,(i+1)/20,j*1.3,Math.min(9,(j+1)*1.3),TR.RF,.075);
   for(let i=0;i<=9;i++)for(let j=0;j<4;j++)paving(.58+i*.04,.58+i*.04+.085/yard.L,3.4+j*1.20,4.6+j*1.2,TR.W,.102);
-  const ledge=base+fh-.16;
-  lengthBar(yard,.355,.611,1.6,ledge,.28,3.5,TR.LG);
-  const door=point(yard,.47,.38),floor=gh(...door)+.04;
-  for(const t of [.386,.43,.475,.52,.575]){
-    const q=point(yard,t,.07);boxT(Tm,q,floor-.07,.075,Math.max(.9,ledge-floor),.13,angle(yard),TR.DG,.98);
+  // The courtyard is a storey above the low side of the parking wing.
+  // Set the entrance on this side of the slope without moving the roof.
+  const door=point(yard,.47,.38),floor=surface(door)+.08;
+  const ledge=Math.max(base+fh-.16,floor+3.10);
+  const gate=streetFacade(F,Tm,yard.a,yard.c,yard.n),centre=yard.L*.47;
+  const {slab}=gate;
+  facadeGlass(F,Tm,gate,centre-3.78,centre+3.78,floor-.28,ledge,.14,6);
+  // Two sliding leaves flank the centre line. The road comes up to the glass.
+  for(const side of [-1,1]){
+    const u=centre+side*1.26;
+    slab(u-.05,u+.05,.22,.36,floor-.22,2.62,TR.DG);
+    const grip=centre+side*.115;
+    slab(grip-.022,grip+.022,.24,.31,floor+.79,.61,TR.LG);
   }
+  slab(centre-1.35,centre+1.35,.22,.39,floor+2.34,.13,TR.DG);
+  for(const u of [centre-3.78,centre+3.78]){
+    slab(u-.10,u+.10,.02,.42,floor-.30,ledge-floor+.33,TR.LG);
+  }
+  lengthBar(yard,.355,.611,1.6,ledge,.28,3.5,TR.LG);
   lengthBar(yard,.353,.615,3.27,ledge-.04,.15,.17,TR.DG);
+  slab(centre-1.31,centre+1.31,3.34,3.49,ledge-.12,.59,TR.LG);
+  letterFace(F,"80",point(yard,.47,3.49),yard.n,ledge-.055,2.44,.48);
   lengthBar(yard,0,.57,.24,top-.10,.28,.66,TR.LG);
   // The glass end's gridded canopy projects on all three exposed sides.
   const roof=top+1.38,depth=13,extension=2.15;

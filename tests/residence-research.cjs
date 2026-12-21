@@ -70,6 +70,16 @@ function inspect() {
     }
   }
   const vet=byKey("80-1"),garage=frame(vet,2);
+  const entrance=frame(vet,6),stop=g.mapWalkPoint(vet);
+  const courtDoor=entrance.at(entrance.w*.47,1.82);
+  const thresholdGap=Math.hypot(stop[0]-courtDoor[0],stop[1]-courtDoor[1]);
+  const headroom=[];
+  for(const u of [.39,.47,.57])for(const d of [1,1.82,3]){
+    const p=entrance.at(entrance.w*u,d),y=foot(p);
+    const cap=hit(vet,p,y+4,[0,-1,0]);
+    headroom.push((cap?.point.y??-1e4)-y-.28);
+  }
+  const panel=hit(vet,courtDoor,foot(courtDoor)+1.55,[-entrance.n[0],0,-entrance.n[1]])?.distance;
   const drive=[-1,.2,2,5,8,11.75].map(d=>{
     const door=garage.at(garage.w*.38,0),p=d<0?garage.at(garage.w*.38,d):[door[0]+1.25*d/12,door[1]+17.6*d/12],y=foot(p);
     return {y,error:Math.abs(y-(hit(vet,p,y+.16,[0,-1,0])?.point.y??1e4)),open:!g.buildingAt(...p),clearance:y-ground(p)};
@@ -87,7 +97,7 @@ function inspect() {
   const absent=homes.filter(key=>!built.has(key));
   const northPath=[722.528,-128.94],insideNorth=[726.9,-128.94];
   const path922=!g.buildingAt(...northPath)&&g.buildingAt(...insideNorth)===byKey("922");
-  return {absent,path922,canopy,plaza,stairs,drive,apron,trunks,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
+  return {absent,path922,canopy,plaza,stairs,drive,apron,trunks,thresholdGap,panel,headroom,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
     lobbyHit,lobbyEntry:!g.buildingAt(...outside)&&g.buildingAt(...inside)===dorm,
     lg:!!lg&&laneReadable&&last&&!g.buildingAt(...last)&&network.length>2,inclines};
 }
@@ -115,6 +125,8 @@ function inspect() {
       assert.ok(m.inclines.every(s=>Math.abs(s)<.13),"936's forecourt slopes gently to its parking road");
       assert.ok(m.apron.every(p=>p.open&&p.lift>0&&p.lift<.18),"the hospital walk stays on the paved approach");
       assert.equal(m.trunks,0,"a tree occupies the veterinary approach");
+      assert.ok(m.thresholdGap<.01&&m.panel>1.3&&m.panel<1.8,"80-1 map stop faces the glazed entrance");
+      assert.ok(m.headroom.every(v=>v>2.25&&v<3.4),"80-1 canopy clears the high courtyard");
       assert.ok(m.drive.every(v=>v.open&&v.error<.025&&v.clearance>-.04)&&m.vetBack,"80-1's sloping garage meets the player and stops at its back wall");
       assert.ok(m.drive[0].y-m.drive.at(-1).y>2,"the hospital drive rises from the service road");
       assert.ok(m.glassD[0]<2&&m.glassD[1]>5.85,"81's glass storey projects out in front of the open gallery");
