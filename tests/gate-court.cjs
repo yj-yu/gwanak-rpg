@@ -68,11 +68,33 @@ for(const compact of [false,true]){
     along(id,j,(x,z)=>{
       if(x<-248||z<-530||x> -192)return;
       const floor=gate.walkHeight(x,z)??h(x,z);
-      const top=hits(x,z,blockers)[0];
+      const top=hits(x,z,blockers).find(v=>v.object!==trees||v.point.y<floor+2.2);
       assert(!top||top.point.y-floor<.26,"plaza fixture on "+id+" at "+x+","+z);
       ++n;
     });
   }
+  let count=0,err=0,floating=0;
+  const circle=[-199.35,-514.1];
+  const ranges=[-1.02,-.46,0,.48,1.04];
+  for(const w of ranges){
+    let last=null;
+    for(let i=0;i<=470;i++){
+      const x=-218+i*.062,z=x<=-212.7?-508-(x+228.4)*1.9/15.7+w:-509.9+(x+212.7)*5.2/63.7+w;
+      const y=gate.walkHeight(x,z),d=Math.hypot(x-circle[0],z-circle[1]);
+      if(y==null){
+        if(x>-199.35&&d>=8.18)break;
+        throw Error("no ground "+x+","+z);
+      }
+      const top=hits(x,z,[props,gate.root.getObjectByName("gplaza-deck")]).find(v=>v.point.y-y<.3);
+      assert(top,`virtual ground outside paving at ${x},${z}`);
+      let delta=Math.abs(top.point.y-y);
+      err=Math.max(err,delta);
+      if(last!==null)floating=Math.max(floating,Math.abs(last-y));
+      last=y;count++;
+    }
+  }
+  assert(count>1900&&err<.022&&floating<.032,JSON.stringify({count,err,floating}));
+  console.log("tree court",count,"max offset",err,"step",floating);
   assert(gate.stats.leaves>=150&&gate.stats.youngTrees>=4);
   assert(gate.root.getObjectByName("gplaza-pond"));
   assert(gate.root.getObjectByName("gplaza-emblem"));

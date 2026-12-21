@@ -48,7 +48,20 @@ let BB=[1e9,1e9,-1e9,-1e9];for(const p of GP){BB[0]=Math.min(BB[0],p[0]);BB[1]=M
 function pip(x,z,P){let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;}
 function edgeDist(x,z,P){let m=1e9;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[j],b=P[i],dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz||1;const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l));m=Math.min(m,Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t));}return m;}
 // 소품이 남는 셔틀 승강장도 같은 판석이다. 랜드마크 모듈을 끈 경우에도 쓸 수 있다.
-API.onPaving=(x,z,r=0)=>x>=BB[0]-r&&x<=BB[2]+r&&z>=BB[1]-r&&z<=BB[3]+r&&(pip(x,z,GP)||(r>0&&edgeDist(x,z,GP)<r));
+// The tree on the east side of the gate sits inside circular bands of
+// stone. Estimate its position from the aerial, the wall end and way 761.
+const HX=-199.35,HZ=-514.1,HR=8.2,SECTORS=56;
+const parkEdge=z=>-212.7-(z+509.9)*.125;
+const inParkCourt=(x,z,r=0)=>x>=-213.55-r&&x<=HX+HR+r&&z>=HZ-HR-r&&z<=HZ+HR+r&&
+  (x<=HX&&z>=HZ-r&&x>=parkEdge(z)-r||(x-HX)**2+(z-HZ)**2<=(HR+r)**2);
+// Only the outer band needs the exact edge of the polygon. Avoid the
+// cost of trigonometry for points away from its rim.
+const sector=2*Math.PI/SECTORS,apothem=Math.cos(sector*.5);
+function outerBand(dx,dz){
+  const a=(Math.floor(Math.atan2(dz,dx)/sector)+.5)*sector;
+  return (dx*Math.cos(a)+dz*Math.sin(a))/apothem;
+}
+API.onPaving=(x,z,r=0)=>inParkCourt(x,z,r)||x>=BB[0]-r&&x<=BB[2]+r&&z>=BB[1]-r&&z<=BB[3]+r&&(pip(x,z,GP)||(r>0&&edgeDist(x,z,GP)<r));
 const inDeck=(x,z,inset=0.2)=>x>=BB[0]&&x<=BB[2]&&z>=BB[1]&&z<=BB[3]&&pip(x,z,GP)&&edgeDist(x,z,GP)>=inset&&Math.hypot(x-STOP1A[0],z-STOP1A[1])>KEEP_R;
 
 /* ───────── 1) 지형: 광장 자리를 한 단으로 (본문 start() 전에만) ───────── */
@@ -587,6 +600,71 @@ const saplings=[];
   }
   ST.youngTrees=saplings.length;
 }
+// Lay in metres, sampling the same ground as the player. All the stone
+// surfaces and bark go into the existing vertex colour batch.
+function slabFace(a,b,c,d,color){
+  const shade=CC.set(color);
+  const put=(p,q,r)=>{
+    const ux=q[0]-p[0],uy=q[1]-p[1],uz=q[2]-p[2];
+    const vx=r[0]-p[0],vy=r[1]-p[1],vz=r[2]-p[2];
+    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+    const len=Math.sqrt(nx*nx+ny*ny+nz*nz);
+    if(len<1e-7)return;
+    for(const v of [p,q,r]){
+      pb.p.push(v[0],v[1],v[2]);
+      pb.n.push(nx/len,ny/len,nz/len);
+      pb.c.push(shade.r,shade.g,shade.b);
+    }
+  };
+  put(a,b,c);if(d)put(a,c,d);
+}
+function slabTop(a,b,c,d,tint){
+  // All upper faces are visible from above, including the sloping approach.
+  if((b[0]-a[0])*(c[2]-a[2])>(c[0]-a[0])*(b[2]-a[2]))slabFace(a,d,c,b,tint);
+  else slabFace(a,b,c,d,tint);
+}
+function parkLevel(x,z){
+  const dx=x-HX,dz=z-HZ;
+  if((dx<=0&&dz>=0)||dx*dx+dz*dz<7.58*7.58)return gH(x,z)+.098;
+  const r=outerBand(dx,dz);
+  if(r>HR+.00001)return null;
+  // Taper towards the brick footpath. Keep the plaza join level.
+  const fade=Math.min(1,Math.max(dx,-dz)/.90)*Math.max(0,(r-7.62)/(HR-7.62));
+  return gH(x,z)+.098-.077*fade;
+}
+{
+  const n=SECTORS,turn=sector;
+  const pt=(x,z,lift=0)=>[x,(parkLevel(x,z)??gH(x,z)+.098)+lift,z];
+  const radial=(r,i,lift=0)=>pt(HX+r*Math.cos(i*turn),HZ+r*Math.sin(i*turn),lift);
+  const cool=["#a19c94","#9e9996","#aaa59f","#9c9791","#a5a29b","#ada8a0","#a39f9b"];
+  const gray=["#bdb9b2","#bbb8b0","#c1bcb5","#c6c1b9","#bfbcb6"];
+  const rings=[.66,1.28,1.4,2.38,2.54,3.28,4.04,4.19,4.93,5.75,5.92,6.76,7.62,7.77,HR];
+  const dark=new Set([2,4,7,10,13]);
+  for(let i=0;i<n;i++){
+    for(let j=1;j<rings.length;j++){
+      const r=rings[j-1],s=rings[j],tint=dark.has(j)?"#666460":
+        j===1?"#827a69":cool[(i*3+j*11+(i>>3))%cool.length];
+      slabTop(radial(r,i),radial(s,i),radial(s,i+1),radial(r,i+1),tint);
+    }
+    slabTop(radial(.01,i),radial(.66,i),radial(.66,i+1),radial(.01,i+1),"#6d5e4d");
+    const a=radial(HR,i),b=radial(HR,i+1);
+    if(i<n/4||i>=n/2)slabFace(a,b,radial(HR,i+1,-.2),radial(HR,i,-.2),"#888478");
+  }
+  // The park-side quarter of the circle opens directly onto the gate.
+  // Reuse the exact outer vertices and extend the paving into the plaza.
+  const strips=12;
+  const join=(i,k)=>{
+    const [x,,z]=radial(HR,i),edge=parkEdge(z)-.35;
+    const u=edge+(x-edge)*k/strips;
+    return pt(u,z);
+  };
+  for(let i=n/4;i<n/2;i++)for(let k=0;k<strips;k++){
+    slabTop(join(i,k),join(i,k+1),join(i+1,k+1),join(i+1,k),
+      k===5||k===6?"#adaba6":gray[(i*2+k*3+(i>>1))%gray.length]);
+  }
+  // A large canopy on the tree island. Path 761 stays clear on the south.
+  saplings.push({x:HX,y:parkLevel(HX,HZ),z:HZ,width:12.7,height:11.1,yaw:1.93,color:"#92a675"});
+}
 const saplingMesh=WoodlandTrees.instances("broad",saplings);
 saplingMesh.name="gate-saplings";root.add(saplingMesh);
 // 서쪽(진입로 쪽) 가로등 줄과 가운데 하나
@@ -942,7 +1020,8 @@ function lod(){
   gateUplightU.uNight.value=nk;mWater.emissiveIntensity=nk*0.45;}
 lod();setInterval(()=>{try{lod();}catch(e){}},400);
 // Match the paving once it is visible. Keep the bus stop and curb on the road surface.
-API.walkHeight=(x,z)=>inDeck(x,z)?deckY(x,z):null;
+API.walkHeight=(x,z)=>inParkCourt(x,z)?parkLevel(x,z):
+  inDeck(x,z)||x>=-213.75&&x<=-212&&z>=HZ&&z<=HZ+HR&&x>=parkEdge(z)-.4?deckY(x,z):null;
 ST.ms=Math.round(performance.now()-tb);API._atlas=ATL.image;API.ready=true;
 console.log("[GATE-PLAZA] ready",JSON.stringify(ST));
 try{dispatchEvent(new CustomEvent("gateplaza:ready",{detail:ST}));}catch(e){}
