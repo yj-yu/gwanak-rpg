@@ -180,6 +180,13 @@ OSM에 아직 없는 건물은 `tools/extra_buildings.json`(출처·추정 범�
 - [1층 지식문화의 전당](https://www.snu.ac.kr/snunow/press?bbsidx=153130&md=v)은 [실내 사진](https://www.snu.ac.kr/brochure/slide/6.jpg)을 참고했다. 입구에서 꺾여 이어지는 미디어월과 관람석을 재현한 범위는 약 30 × 12m다. 세 장면은 게임용으로 새로 그렸다. [4층 안내도](https://gsep.snu.ac.kr/boards/notice/37306/detail/news/notice/)와 [완공된 헤리티지 라이브러리](https://www.snu.ac.kr/snunow/snu_story?bbsidx=167156&md=v)에 맞춰 전시와 열람 공간을 잇고 관정관 2층에서 양방향 이동을 지원한다. 실내 벽과 좌석별 치수는 추정이다.
 - `node tests/admin-commons.cjs`, `node tests/acropolis.cjs`, `node tests/library-scale.cjs`로 초기와 정밀 모델, 기초 지형과 산 지형, 기둥과 책상, 회랑과 창의 위치를 확인한다. `tests/administration.js`, `tests/passport-walk-ui.js`, `tests/plaza-surfaces.js`, `tests/mediahalltest.js`, `tests/library-passage.js`는 `node tests/run.js tests/검사명.js /tmp/검사명`으로 한 번에 하나씩 실행한다. 도감 검사는 필로티 앞에 배치한 뒤 실제 버튼을 눌러 62동까지 걷는다.
 
+## 7-8. 정문 미술관과 공원 쪽 보행로 (2026-12-22)
+
+- [서울대미술관](https://www.snumoa.org/page.php?nid=2), [설계사](https://www.oma.com/projects/seoul-national-university-museum-of-art), [평면과 단면](https://arquitecturaviva.com/works/museo-de-la-universidad-nacional-de-seul-10), [유리 제작사](https://www.lamberts.info/en/project/national-university-museum-of-art) 자료를 대조했다. OSM 상부 외곽은 약 60.0 × 24.2m다. 건축물대장의 16m는 변경하지 않았다. 경사면을 포함한 외관은 제작사에 나온 17.5m 기준이며 실제 지면에서의 높이는 면마다 다르다.
+- [공원 옆 통로 자료](https://lak.co.kr/greenn/view.php?ca=all&cid=959&id=&page=325)에 나온 동쪽 터널의 폭 2.2m, 높이 2.8m, 길이 20m를 사용했다. 양쪽 길에서 벽이 가까워도 출입구 앞이 아니면 E로 들어가지 않는다. 주 출입구를 향한 도감 길은 정문 쪽 (-219, -438)에서 게임 좌표로 약 202m였다. 지도상의 모든 거리나 측량한 길이를 뜻하지 않는다.
+- [학교가 소개한 층 구성](https://snu.ac.kr/snunow/events?bbsidx=178235&md=v)을 참고했다. 지상 1층 중앙홀은 23.5 × 16.7m, 2층과 3층은 상부 외곽 안에 전시실과 경사 강의실을 배치했다. 실내 치수, 단수, 240석 배치와 색을 바꾸고 조각을 정렬하는 작품은 게임용 해석이다. 지하층은 구현하지 않았다.
+- `node tests/moa-court.cjs`, `node tests/footway-rocks.cjs`, `node tests/library-scale.cjs`로 넓은 마당, 유리 아래 길, 벤치와 나무, 공원 쪽 보도에 걸친 바위를 확인한다. `node tests/indoor-routing.cjs`는 두 계단과 강의실 단을 검사한다. `node tests/run.js tests/moa-walk.js /tmp/moa`는 독립 실내 화면에서 키보드와 320 × 568 및 568 × 320 터치를 사용한다.
+
 ## 8. 75동 융합관, 75-1동 제3학생식당 (b75.js, 2026-11-29)
 - buildings.js 는 B75 가 켜져 있으면 75, 75-1 을 건너뜀(`?b75=0` 이면 예전 일반 생성). 자세한 근거, 해석, 남은 확인은 [[gwanak-b75]].
 ## 8. 자연대 500동 단지 b500.js (2026-11-29)
