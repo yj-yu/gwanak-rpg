@@ -18,7 +18,33 @@ function siteHeight(x,z,values=campus.hm.v,mesh=false) {
   return (a*(1-s)+c*s)*(1-t)+(b*(1-s)+d*s)*t-40;
 }
 
-function check(survey){
+async function verifyStructure(scene,porch,g,box,floor){
+  const body=scene.getObjectByName("library-structure");
+  assert.ok(body);
+  const before=body.instanceMatrix.array.slice();
+  const placements=new THREE.Scene();
+  // A loose item at the same gate should still be moved out of the wall.
+  const loose=new THREE.InstancedMesh(new THREE.BoxGeometry(.16,.92,1.09),new THREE.MeshBasicMaterial(),1);
+  const [x,z]=porch.at(porch.door,2.56);
+  loose.setMatrixAt(0,new THREE.Matrix4().makeTranslation(x,floor(x,z)+.46,z));
+  placements.add(body,loose);
+  const game=script("index.html");
+  const buildingAt=vm.runInNewContext(game.slice(game.indexOf("function pip("),game.indexOf("let TREES="))+"\nbuildingAt;",{B:g.B,window:box});
+  const BuildQueue={slices:(name,fn)=>fn(Infinity)};
+  const Roads={ready:true,isRoad:()=>false,isCrosswalk:()=>false,lift:()=>0};
+  const win={BuildQueue,Roads,ASSETS:{ready:true},__g:{scene:placements,B:g.B,standingHeight:floor,buildingAt}};
+  vm.runInNewContext(script("placement-fix.js"),{window:win,BuildQueue,THREE,Roads,performance,URLSearchParams,location:{search:""},
+    innerWidth:1440,innerHeight:900,setTimeout:(fn,ms)=>{if(ms===900)setImmediate(fn);}});
+  const place=win.PlacementFix;
+  await place.sweep();
+  assert.equal(place.stats.passes,1);
+  assert.ok(place.stats.moved>0);
+  const moved=loose.instanceMatrix.array;
+  assert.ok(Math.hypot(moved[12]-x,moved[14]-z)>1);
+  assert.deepEqual(body.instanceMatrix.array,before,"fixed columns and gate bases must not move");
+}
+
+async function check(survey){
   const world={THREE}; world.window=world;
   vm.runInNewContext(script("building-geometry.js"),world);
   const values=campus.hm.v.slice();
@@ -176,12 +202,13 @@ function check(survey){
   g.facing=b;
   assert.equal(box.RPGX.hint(),undefined,"Let the building prompt through");
   g.facing=null;
+  await verifyStructure(scene,porch,g,box,floor);
   campus.hm.v=values;
   console.log("PASS Acropolis",survey?"mountain":"fallback",{rays,peak,edging});
 }
 
-check(false);
 async function withMountains() {
+  await check(false);
   const paint={drawImage(){},getImageData(){return {data:new Uint8Array(4)};}};
   const world={THREE,innerWidth:1280,innerHeight:800,navigator:{userAgent:'node'},
     document:{createElement:()=>({getContext:()=>paint})},
@@ -195,6 +222,6 @@ async function withMountains() {
   vm.runInNewContext(script('mountain-terrain.js'),world);
   await world.MountainTerrain.load();
   world.MountainTerrain.applyCampus(campus);
-  check(true);
+  await check(true);
 }
 withMountains().catch(e=>{console.error(e);process.exitCode=1;});

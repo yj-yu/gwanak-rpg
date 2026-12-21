@@ -1238,6 +1238,9 @@ function run(G){
   const gt=graniteTex();gt.repeat.set(1/1.2,1/1.2);const stepMat=new T.MeshLambertMaterial({color:0xffffff,map:gt,vertexColors:true});
   const steps=new T.Mesh(sg,stepMat);steps.receiveShadow=true;scene.add(steps);
   steps.name="library-paving";IMC.name="library-structure";
+  // Fixed architectural elements straddle the footprint by design. Moving
+  // the bases as loose props leaves the readers and lintels in midair.
+  IMC.userData.__pfDone=1;
   const extras=[IMC,IMR,steps].concat(EX2);
 
   /* ── 남서쪽 코어 충돌: __g.buildingAt 감싸기(움직임, 소품 정리가 이걸 씀). 포털은 비어 있어 지나갈 수 있다 ── */
