@@ -157,7 +157,16 @@ body:has(#core-pill:not([hidden])) #hx-now{display:none}
  .ui-ov,.gm-ov,.cl-ov{align-items:end!important;place-items:end center!important;padding:0!important;padding-top:max(30px,env(safe-area-inset-top,0px))!important}
  .ui-ov>.ui-sheet,#gm-menu .book,#gm-pause .box,.cl-ov .cl-box{width:100vw!important;max-width:100vw!important;max-height:88vh!important;border-radius:18px 18px 0 0!important;padding-bottom:env(safe-area-inset-bottom,0px)}
  .ui-ov>.ui-sheet::before,#gm-menu .book::before,#gm-pause .box::before,.cl-ov .cl-box::before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#ffffff40;margin:6px auto 0;flex:none}
- #gm-menu .book{height:88vh!important}
+ /* 손잡이가 메뉴 그리드의 첫 칸을 차지하면 탭이 제목 아래로 밀린다. 글자를 키워도 닫기 버튼은 화면 안에 둔다. */
+ #gm-menu{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+ #gm-menu.gm-ov>.book{height:88vh!important;max-width:100%!important;max-height:100%!important;box-sizing:border-box;position:relative;padding-top:12px}
+ #gm-menu .book::before{position:absolute;top:0;left:0;right:0}
+ #gm-menu .gm-head{overflow-wrap:anywhere}
+ @media (max-width:440px){
+  #gm-menu .gm-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
+  #gm-menu .gm-head .sp{display:none}
+  #gm-menu .gm-x{grid-column:2;grid-row:1/3}
+ }
  #ui-map .ui-sheet{height:92vh!important}
 }
 @media (max-width:760px) and (prefers-reduced-motion:no-preference),(max-height:500px) and (pointer:coarse) and (prefers-reduced-motion:no-preference){.ui-ov>.ui-sheet,#gm-menu .book,.cl-ov .cl-box{animation:hxUp .22s ease-out}}
