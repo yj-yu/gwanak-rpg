@@ -1892,7 +1892,8 @@ function frame(now){
     const dec=Math.exp(-rdt*10);camVelY*=dec;camVelP*=dec;if(Math.abs(camVelY)<0.01)camVelY=0;if(Math.abs(camVelP)<0.01)camVelP=0;
   }
   const roleKey=window.__rpg&&window.__rpg.role;const eyeH=P.riding?2.35:(roleKey==="cat"||roleKey==="duck"||roleKey==="squirrel"?0.55:1.65);
-  const py=(P.inside||P.riding?hAt(P.x,P.z):footY)+eyeH;
+  // The entrance card stays over the outdoor scene on the same pavement.
+  const py=(P.riding?hAt(P.x,P.z):footY)+eyeH;
   if(fpv){
     if(!photo&&camera.fov!==68){camera.fov=68;camera.updateProjectionMatrix();}
     const moving=!!(keys.w||keys.a||keys.s||keys.d||keys.arrowup||keys.arrowdown||keys.arrowleft||keys.arrowright||joy.on||P.mt)&&!P.inside&&!P.riding&&speed>0;
