@@ -1,0 +1,82 @@
+// Check the real arrival and camera hooks with a controlled clock.
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const source = fs.readFileSync('tour.js','utf8');
+const i=source.indexOf('const pendingStamps=')>=0?source.indexOf('const pendingStamps='):source.indexOf('function captureNext('), j=source.indexOf('const LIS=',i);
+assert.ok(i>=0 && j>i);
+const start = new Function('G','P','S','document','setTimeout','requestAnimationFrame',`
+ const RND=()=>G.renderer, window={}, ppOpen=false;
+ const LM=[], skip=()=>{}, save=skip, checkRoutes=skip, updateQuest=skip, showStamp=skip, dprog=skip;
+ const isTodayLM=()=>false, tp=skip, emit=skip, snd=skip, lmById=()=>({rare:2,name:'자하연'});
+ const seasonNow=()=>'spring', today=()=>1;
+ const blitCanvas=(src,w,h)=>({toDataURL:()=>src.image+'-'+w+'x'+h});
+ `+source.slice(i,j)+'\n return stampNow;');
+function setup(pair=false){
+  let now=0, frames=[];
+  const timers=[], listeners=new Set(), timer=(f,ms)=>timers.push({at:now+ms,f});
+  const advance=ms=>{
+    const end=now+ms;
+    while(timers.sort((a,b)=>a.at-b.at)[0]?.at<=end) {
+      const t=timers.shift(); now=t.at; t.f();
+    }
+    now=end;
+  };
+  const frame=()=>{const list=frames;frames=[];for(const f of list)f(now);};
+  const document={hidden:false,addEventListener:(e,f)=>listeners.add(f), removeEventListener:(e,f)=>listeners.delete(f)};
+  const S={labels:true,stamps:{}}, player={};
+  const orig=function(scene,camera){this.domElement.image=scene.tag+'-'+camera.tag;return 17;};
+  const renderer={domElement:{},render:orig,getRenderTarget(){return this.offscreen||null}};
+  const G={scene:{tag:'campus'},camera:{tag:'player'},renderer,dayIdx:()=>0,t:560,badge:()=>{}};
+  const stamp=start(G,()=>player,S,document,timer,f=>frames.push(f));
+  assert.equal(stamp('jaha'),true);
+  assert.equal(stamp('jaha'),false);
+  if(pair)assert.equal(stamp('ojak'),true);
+  advance(900);
+  const draw=()=>assert.equal(renderer.render(G.scene,G.camera),17);
+  const restored=()=>{assert.equal(renderer.render,orig);assert.equal(listeners.size,0);};
+  const hide=()=>{document.hidden=true;for(const f of listeners)f()};
+  return {advance,frame,hide,S,G,renderer,player,draw,restored};
+}
+for(const delay of [80,3500]){
+  const {advance,frame,S,G,renderer,draw,restored}=setup();
+  renderer.render({tag:'mirror'},G.camera);
+  renderer.render(G.scene,{tag:'other'});
+  renderer.offscreen={};draw();renderer.offscreen=null;
+  advance(delay);
+  frame();draw();frame();advance(100);
+  restored();
+  assert.equal(S.stamps.jaha.img,'campus-player-240x150','capture the first real game frame after '+delay+'ms');
+  console.log('PASS arrival after '+delay+'ms');
+}
+{
+  const {S,advance,frame,restored}=setup();
+  advance(2000);frame();frame();advance(2000);
+  assert.equal(S.stamps.jaha.img,null);
+  restored();
+}
+{
+  const {S,hide,draw,advance,restored}=setup();
+  hide();draw();advance(500);
+  assert.equal(S.stamps.jaha.img,null);
+  restored();
+}
+for(const resetBeforeFrame of [true,false]){
+  const {S,advance,draw,restored}=setup();
+  if(!resetBeforeFrame)draw();
+  S.stamps={jaha:{img:'another visit'}};
+  if(resetBeforeFrame)draw();
+  advance(200);
+  assert.equal(S.stamps.jaha.img,'another visit');
+  restored();
+}
+console.log('PASS unrelated renders, backgrounding, abandoned capture, replaced stamp');
+
+{
+  const {S,advance,draw,restored}=setup(true);
+  draw(); advance(120);
+  assert.equal(S.stamps.jaha.img,'campus-player-240x150');
+  assert.equal(S.stamps.ojak.img,S.stamps.jaha.img);
+  restored();
+  console.log('PASS two nearby stamps release the renderer');
+}

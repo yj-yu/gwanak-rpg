@@ -247,18 +247,50 @@ function renderView(opt){const R=RND();if(!R)return null;opt=opt||{};const W=opt
   const go=()=>{R.render(G.scene,cam);out=blitCanvas(src,W,H,opt.filter);};
   try{opt.day?withDay(go):go();}catch(e){console.warn("tour render",e);}finally{unhide();if(sky&&skyP)sky.position.copy(skyP);if(dirty)try{R.render(G.scene,G.camera);}catch(_){}}
   return out;}
-function captureNext(W,H,cb){const R=RND();if(!R)return cb(null);if(!S.labels){cb(renderView({w:W,h:H}));return;}
+const pendingStamps=new WeakMap();
+function captureNext(cb){const W=240,H=150,R=RND();if(!R)return cb(null);if(!S.labels){cb(renderView({w:W,h:H}));return;}
+  // 한 프레임 전에 여러 도장이 찍혀도 촬영과 렌더 함수 복원은 한 번만 한다.
+  const next=pendingStamps.get(R);
+  if(next){next.push(cb);return;}
+  const recipients=[cb];
+  pendingStamps.set(R,recipients);
   const orig=R.render;let done=false;
+  const release=()=>{
+    if(done)return;
+    done=true;
+    pendingStamps.delete(R);
+    if(R.render===wrap)R.render=orig;
+    document.removeEventListener("visibilitychange",release);
+  };
   const wrap=function(sc,cam){const res=orig.apply(this,arguments);
-    if(!done&&sc===G.scene&&cam===G.camera&&!R.getRenderTarget()){done=true;if(R.render===wrap)R.render=orig;try{cb(blitCanvas(R.domElement,W,H));}catch(_){cb(null);}}
+    if(!done&&sc===G.scene&&cam===G.camera&&!R.getRenderTarget()){
+      release();
+      let image=null;
+      try{image=blitCanvas(R.domElement,W,H);}catch(_){}
+      for(const receive of recipients)receive(image);
+    }
     return res;};
-  R.render=wrap;setTimeout(()=>{if(!done){done=true;if(R.render===wrap)R.render=orig;}},1500);}
+  R.render=wrap;
+  document.addEventListener("visibilitychange",release);
+  // 큰 구역을 불러오면 첫 화면을 그리기 전에 1.5초가 지날 수 있다.
+  // 그때도 게임의 다음 그리기 기회를 한 번 주고, 장면이 바뀌었으면 정리한다.
+  setTimeout(()=>{if(!done)requestAnimationFrame(()=>{if(!done)requestAnimationFrame(release);});},1500);}
 const jpg=(cv,q)=>{try{return cv.toDataURL("image/jpeg",q||0.72);}catch(e){return null;}};
 
 /* ───────── 스탬프 ───────── */
 function stampNow(id,silent){const L=lmById(id);if(!L||S.stamps[id])return false;const p=P();
-  S.stamps[id]={day:G.dayIdx(),t:Math.floor(G.t%1440),date:today(),img:null,season:seasonNow()};save();
-  if(!p.inside&&!p.riding)setTimeout(()=>{if(P().inside||P().riding||window.__indoor||document.hidden)return;captureNext(240,150,cv=>{if(!cv)return;const fin=()=>{S.stamps[id].img=jpg(cv,0.7);save();if(ppOpen)render();};if(window.requestIdleCallback)requestIdleCallback(fin,{timeout:2000});else setTimeout(fin,60);});},900);
+  const stamp=S.stamps[id]={day:G.dayIdx(),t:Math.floor(G.t%1440),date:today(),img:null,season:seasonNow()};save();
+  if(!p.inside&&!p.riding)setTimeout(()=>{
+    if(S.stamps[id]!==stamp||P().inside||P().riding||window.__indoor||document.hidden)return;
+    captureNext(cv=>{
+      if(!cv)return;
+      const fin=()=>{
+        if(S.stamps[id]!==stamp)return;
+        stamp.img=jpg(cv,0.7);save();if(ppOpen)render();
+      };
+      if(window.requestIdleCallback)requestIdleCallback(fin,{timeout:2000});else setTimeout(fin,60);
+    });
+  },900);
   dprog("stamp",1);if(isTodayLM(id))dprog("todaylm",1);
   tp(10*L.rare,"명소");snd("stamp");
   const n=Object.keys(S.stamps).length;
