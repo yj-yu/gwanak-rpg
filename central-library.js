@@ -103,11 +103,14 @@ function toGeo(A,base,facade){
 /* ───────── 공유 재질: MeshStandard + 셰이더 무늬 (텍스처 0장) ─────────
    ck: 0 관정관 외벽(패널+파란 유리 픽셀), 1 짙은 유리층, 2 포털, 상자 밑면, 3 옥상, 4 두겁(샴페인 금속), 5 어두운 석재, 6 옥상 정원
        10 본관 창 띠(깊은 창 + 차양 띠), 11 세로 루버, 12 노출 콘크리트, 13 옥상, 14 필로티 안 유리벽, 15 회랑 천장
-       18,19 관정관 금속판, 21 유리, 22 본관 차양 옆면, 23 창틀, 24 창유리, 25,26 기단, 27 세로 루버 뒤 유리 */
+       18,19 관정관 금속판, 21 유리, 22 본관 차양 옆면, 23 창틀, 24 창유리, 25,26 기단, 27 세로 루버 뒤 유리
+       33 본관 광장 쪽 외벽, 34 돌출된 창틀, 35 원경의 창 띠 */
 // 서울대 중앙도서관 설계 자료(https://friends.snu.ac.kr/?page_id=25).
 // 관정관의 1.25m 모듈을 반으로 접는다. 2.25m 패널 위아래의 잔여 높이는 끝 단에서 흡수한다.
 const GW_WIDTH=1.25,GW_HEIGHT=2.25;
 const WIN_W=2.44,WIN_H=1.95,WIN_DEPTH=.58,WIN_PITCH=2.62;
+// Four rows face Acropolis. Projections estimated from the SNU Commons competition photograph.
+const ACRO_ROWS=4,ACRO_LIP=.52,ACRO_BAND=.14;
 function bayCount(length,louver){
   // 벽 길이는 OSM 그대로 두고 남는 폭을 콘크리트 벽에 분배한다. 2.62m 간격과 최소 두께 .12m는 사진 기반 추정. 옆면의 세로 루버는 별도 간격.
   return Math.max(1,louver?Math.round(length/1.24):Math.min(Math.round(length/WIN_PITCH),Math.floor(length/(WIN_W+.12))));
@@ -185,13 +188,34 @@ vec3 clLobby(vec2 p,vec2 dir,float blur) {
   }
   return col;
 }
+// Acropolis elevation. F.x follows the bay count in both levels of detail.
+// The joints and the darker underside of the sill survive without shadows.
+vec3 clPanel(vec2 uv,float grain){
+  float drop=uTop-uv.y;
+  vec2 px=max(fwidth(uv),vec2(.001));
+  float s=fract(uv.x),edge=min(s,1.-s);
+  float joint=1.-smoothstep(.009-px.x*.45,.009+px.x*.45,edge);
+  joint*=min(1.,.053/px.x);
+  float stain=vn2(vec2(uv.x*6.,uv.y*.46));
+  float strip=1.-smoothstep(.055,.16,edge);
+  if(drop<1.11){
+    return vec3(.255,.246,.235)*grain*(.73+.45*stain)*(1.-.35*joint-.13*strip);
+  }
+  float d=mod(drop-(uFloor+${WIN_H})*.5-${ACRO_BAND}+.002,uFloor);
+  float rim=1.-smoothstep(.15,.55,d);
+  float belt=1.-smoothstep(.018,.064+px.y,abs(d-1.61));
+  vec3 base=vec3(.49,.474,.44)*grain*(.81+.27*stain);
+  base*=.953+.094*h21(vec2(floor(uv.x),floor((drop+uFloor*.5)/uFloor)));
+  return base*(1.-.39*joint-.145*strip-.18*belt)*(.98-.47*rim);
+}
 vec3 clGlazing(vec2 p,vec2 id,vec2 px,bool fin,out float glass){
   vec2 margins=.5-abs(p-.5);
   vec2 edge=smoothstep(vec2(.036,.045)-px*.5,vec2(.036,.045)+px*.5,margins);
   float rail=1.-smoothstep(.017-.5*px.x,.017+.5*px.x,abs(p.x-.5));
   glass=fin?1.:edge.x*edge.y*(1.-rail*min(1.,.06/px.x));
-  vec3 tint=mix(vec3(.035,.079,.091),vec3(.106,.186,.207),h21(id));
-  tint*=.62+.38*smoothstep(.04,.36,1.-p.y);
+  vec3 tint=mix(vec3(.018,.05,.072),vec3(.064,.143,.189),h21(id));
+  tint*=.38+.62*smoothstep(.04,.47,1.-p.y);
+  tint*=.72+.28*smoothstep(.027,.28,min(p.x,1.-p.x));
   return mix(vec3(.024,.047,.047),tint,glass);
 }
 `;
@@ -268,23 +292,26 @@ float clR=-1.0,clM=-1.0,clTilt=0.0;vec3 clE=vec3(0.0);
       c=vec3(.095,.096,.099)*(.79+.34*h21(floor(tile)))*grain;
       c*=1.-.55*max(edge.x,edge.y);
     }
-    clR=.91;clM=.0;  }else if(k<12.0){
+    clR=.91;clM=.0;
+  }else if(k<12.0||k>35.){
     // 본관. F.x는 벽마다 실제 창 개수로 정규화된다. 기둥 사이 창과 짧은 면의 세로 루버.
-    bool fin=k>11.;
+    bool front=k>35.,fin=k>11.&&!front;
     float f=(uTop-F.y)/uFloor,bw=fin?1.24:${WIN_PITCH};
     vec2 id=floor(vec2(F.x,f));
     vec2 size=fin?vec2(bw-.32,uFloor-.85):vec2(${WIN_W},${WIN_H});
     vec2 d=vec2((fract(F.x)-.5)*bw,(.5-fract(f))*uFloor+(fin?.205:0.));
     // Differentiate the continuous coordinates, not the jumps at bay boundaries.
     vec2 px=max(fwidth(vec2(F.x*bw,F.y))/size,vec2(.001));
-    vec3 conc=vec3(.74,.71,.64)*grain;
+    vec3 conc=front?clPanel(F,grain):vec3(.74,.71,.64)*grain;
     c=conc;clR=.85;clM=0.;
     if(f>0.&&all(lessThan(abs(d),size*.5))){
       vec2 p=(d-(fin?.50:${WIN_DEPTH})*vec2(vt,vy)/vnn)/size+.5;
       if(all(greaterThan(p,vec2(0.)))&&all(lessThan(p,vec2(1.)))){
         float glazing;
-        c=clGlazing(p,id,px,fin,glazing);clR=.26;clM=.36;
+        c=clGlazing(p,id,px,fin,glazing);clR=.32;clM=.07;
         if(h21(id+8.)<.5)clE=vec3(.96,.85,.68)*uNight*.58*glazing;
+      }else if(front){
+        c=vec3(.30,.27,.23)*grain;
       }else if(!fin&&(p.x<0.||p.x>1.)){
         c=vec3(.56,.20,.081)*grain;clR=.76;clM=.02;
       }else c=conc*.54;
@@ -318,6 +345,9 @@ float clR=-1.0,clM=-1.0,clTilt=0.0;vec3 clE=vec3(0.0);
     c=vec3(.56,.20,.081)*grain;clR=.76;clM=.02;
   }else if(k<24.0){
     c=vec3(.10,.22,.22);clR=.40;clM=.32;
+  }else if(k>33.0){
+    c=k<34.?clPanel(F,grain):vec3(.57,.53,.46)*grain;
+    clR=.86;clM=.0;
   }else if(k>30.0&&k<33.0){
     if(k<31.0){
       vec2 tile=F/vec2(1.5,.72);tile.x+=.5*mod(floor(tile.y),2.);
@@ -341,7 +371,7 @@ float clR=-1.0,clM=-1.0,clTilt=0.0;vec3 clE=vec3(0.0);
     }
   }else if(k<25.0||k>27.){
     float glazing;
-    c=clGlazing(fract(F),floor(F),max(fwidth(F),vec2(.001)),k>27.,glazing);clR=.26;clM=.36;
+    c=clGlazing(fract(F),floor(F),max(fwidth(F),vec2(.001)),k>27.,glazing);clR=.32;clM=.07;
     if(h21(floor(F)+8.)<.5)clE=vec3(.96,.85,.68)*uNight*.58*glazing;
   }else{
     float bay=floor(F.x/1.55);
@@ -432,10 +462,32 @@ function* foldedWall(A,a,c,n,yB,yT){
   }
 }
 
-function* mainLibraryWindows(A,a,c,n,baseAt,wallTop,T0,story,louver,levels){
+function* mainLibraryWindows(A,a,c,n,baseAt,wallTop,T0,story,louver,levels,joint){
+  const front=!!joint;
   const length=Math.hypot(c[0]-a[0],c[1]-a[1]),axis=[(c[0]-a[0])/length,(c[1]-a[1])/length];
   const count=bayCount(length,louver),pitch=length/count;
-  wall(A,a,c,wallTop,wallTop,T0,T0,n,12,y=>y);
+  wall(A,a,c,wallTop,wallTop,T0,T0,n,front?33:12,y=>y,front?a[1]*n[0]-a[0]*n[1]:0,front?pitch:1);
+  // A ribbon of projecting concrete frames. Two continuous strips per
+  // storey close the top and bottom of the returns and share the wall batch.
+  const lip=ACRO_LIP,band=ACRO_BAND;
+  if(front){
+    const outer=([x,z])=>[x+n[0]*lip,z+n[1]*lip],L=outer(a),R=outer(c);
+    const ledge=(lo,hi,up)=>{
+      const y=up?hi:lo;
+      wall(A,L,R,lo,lo,hi,hi,n,34,y=>y);
+      face4(A,[[a[0],y,a[1]],[c[0],y,c[1]],[R[0],y,R[1]],[L[0],y,L[1]]],
+        [0,up?1:-1,0],[[0,0],[length,0],[length,lip],[0,lip]],34);
+    };
+    for(let i=0;i<ACRO_ROWS;i++){
+      const center=wallTop-(i+.5)*story,bottom=center-WIN_H/2,top=center+WIN_H/2;
+      ledge(bottom-band,bottom,false);ledge(top,top+band,true);
+      for(const [p,q,sign] of [[a,L,-1],[c,R,1]]){
+        if(Math.hypot(p[0]-joint[0],p[1]-joint[1])<.1)continue;
+        wall(A,p,q,bottom-band,bottom-band,top+band,top+band,
+          [sign*axis[0],sign*axis[1]],34,y=>y);
+      }
+    }
+  }
   for(let bay=0;bay<count;bay++){
     if(bay%3===0)yield;
     const s=bay*pitch,x=a[0]+axis[0]*s,z=a[1]+axis[1]*s;
@@ -452,11 +504,20 @@ function* mainLibraryWindows(A,a,c,n,baseAt,wallTop,T0,story,louver,levels){
       if(pitch<inset*2+.1){wall(A,[x,z],[x+axis[0]*pitch,z+axis[1]*pitch],floor,floor,top,top,n,12,y=>y);continue;}
       const emit=(kind,points,normal)=>{
         const N=[axis[0]*normal[0]+n[0]*normal[2],normal[1],axis[1]*normal[0]+n[1]*normal[2]];
-        const world=points.map(([u,v,d])=>[x+axis[0]*u+n[0]*d,floor+v,z+axis[1]*u+n[1]*d]);
+        const panel=front&&kind==="wall"&&points[0][1]!==opening.bottom;
+        const world=points.map(([u,v,d])=>{
+          if(front){
+            if(!panel)d+=lip;
+            else if(v===opening.bottom)v-=band;
+            else if(v===opening.top)v+=band;
+          }
+          return [x+axis[0]*u+n[0]*d,floor+v,z+axis[1]*u+n[1]*d];
+        });
         const fuv=kind==="glass"?points.map(([u,v])=>[
           bay+.002+.996*(u-inset)/(pitch-2*inset),(wallTop-top)/story+.002+.996*(v-opening.bottom)/(opening.top-opening.bottom)
-        ]):points.map(([u,v])=>[s+u,floor+v]);
-        const material=kind==="glass"?(louver?27:24):kind==="frame"?23:kind==="reveal"&&!louver&&normal[0]!==0?22:12;
+        ]):points.map(([u,v],i)=>[panel?bay+u/pitch:s+u,world[i][1]]);
+        const material=kind==="glass"?(louver?27:24):front?(panel?33:34):
+          kind==="frame"?23:kind==="reveal"&&!louver&&normal[0]!==0?22:12;
         face4(A,world,N,fuv,material);
       };
       window.FacadeOpening.surround(emit,pitch,story,opening);
@@ -764,7 +825,7 @@ function run(G){
     const levels=inner&&p.map((a,i)=>{
       const c=p[(i+1)%p.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]),count=bayCount(L,L<10.5);
       const datum=wallTop-.55;
-      if(porch&&i>=11)return Array(count).fill(datum-4*FLR);
+      if(porch&&i>=11)return Array(count).fill(datum-ACRO_ROWS*FLR);
       return Array.from({length:count},(_,b)=>{
         const y=Math.max(clearance(lerp(a,c,b/count)),clearance(lerp(a,c,(b+.5)/count)),clearance(lerp(a,c,(b+1)/count)));
         return datum-clamp(Math.floor((datum-y)/FLR),1,5)*FLR;
@@ -772,10 +833,11 @@ function run(G){
     });
     for(let i=0;i<p.length;i++){
       const j=(i+1)%p.length,a=p[i],c=p[j],L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<.05)continue;
-      const n=nOf(a,c),louv=L<10.5,k=louv?11:10,first=s>0?c:a,last=s>0?a:c;
+      const joint=porch&&i>=11&&levels?p[12]:null;
+      const n=nOf(a,c),louv=L<10.5,k=joint?35:louv?11:10,first=s>0?c:a,last=s>0?a:c;
       const pitch=L/bayCount(L,louv),off=first[1]*n[0]-first[0]*n[1];
       const row=levels&&levels[i];
-      edges.push([first,last,n,g,wallTop,T0,FLR,louv,row&&s>0?row.slice().reverse():row]);
+      edges.push([first,last,n,g,wallTop,T0,FLR,louv,row&&s>0?row.slice().reverse():row,joint]);
       if(!row)wallG(distant,first,last,g,()=>T0,n,k,fyA,6,off,pitch);
       else{
         const prev=levels[(i+p.length-1)%p.length];
@@ -796,6 +858,7 @@ function run(G){
           bottom=y;
         }
       }
+      if(joint)continue;
       // 층간 차양은 한쪽 끝이라도 회랑에 뜨는 층에는 달지 않는다.
       const ymin=row?Math.max(...row):Math.max(hAt(...a),hAt(...c));
       for(let f=1;f<12;f++){const y=wallTop-f*FLR;if(y<ymin+.5)break;
@@ -825,7 +888,7 @@ function run(G){
     if(porch&&levels){
       const {at,bay,mid,yaw,door,side,front,post}=porch;
       const a=Math.sin(yaw),b=Math.cos(yaw),base=surface(...at(door,2.8));
-      const sill=base+.154,soffit=wallTop-.55-4*FLR;
+      const sill=base+.154,soffit=wallTop-.55-ACRO_ROWS*FLR;
       const block=(u,v,w,d,y0,y1,color)=>{
         const [x,z]=at(u,v);COLS.push([x,y0,z,d,y1-y0,w,yaw,color]);
       };

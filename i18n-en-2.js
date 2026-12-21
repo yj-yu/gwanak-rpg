@@ -27,7 +27,7 @@ I18N.add({
   "신림동": "Sillim-dong",
   "입구역": "Entrance Station",
   "액체질소": "Liquid nitrogen",
-  "정림건축 준공기록 · 지상 5층, 지하 1층": "Junglim Architecture’s completion record lists five aboveground floors and one basement level.",
+  "정림건축 준공기록, 지상 5층, 지하 1층": "Junglim Architecture’s completion record lists five aboveground floors and one basement level.",
   "2020 대한건축사협회 건축사 작품 기록, 서울시 건축물대장 표제부(지상 6·지하 1층, 28.5m)": "The 2020 Korean Institute of Registered Architects project record and Seoul’s building register list six aboveground floors, one basement level, and a height of 28.5 m.",
   "IDS 준공 자료 · 지상 7층": "IDS’s completion record lists seven aboveground floors.",
   "자 연 과 학 대 학": "College of Natural Sciences",

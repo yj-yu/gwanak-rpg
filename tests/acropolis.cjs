@@ -106,6 +106,19 @@ async function check(survey){
   assert.ok(box.CentralLib.surfaceHooked,box.CentralLib.error);
   const floor=box.Roads.surfaceH;
   const stairs=scene.getObjectByName("lm-steps");
+  const paved=stairs.children.filter(m=>m.material.map?.isDataTexture);
+  assert.equal(paved.length,1,'both flights share their existing campus chunk');
+  const tile=paved[0].material.map.image,{position,uv}=paved[0].geometry.attributes;
+  assert.deepEqual([tile.width,tile.height],[128,128]);
+  assert.equal(position.count,uv.count);
+  assert.ok(uv.array.every(Number.isFinite));
+  // Check that stairs sharing the chunk sample white instead of granite.
+  const sample=8.5/128;
+  let plain=0;
+  for(let i=0;i<uv.count;i++)if(uv.getX(i)===sample&&uv.getY(i)===sample)plain++;
+  assert.ok(plain>0&&plain<uv.count);
+  const offset=(8*tile.width+8)*4;
+  assert.deepEqual(Array.from(tile.data.slice(offset,offset+4)),[255,255,255,255]);
   const grass=scene.getObjectByName("acro-garden");
   const flights=campus.r.filter(r=>r.t==="steps"&&lm.acroStair(...r.p));
   assert.equal(flights.length,2);

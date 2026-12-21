@@ -22,6 +22,33 @@ function siteHeight(x,z,values=campus.hm.v,mesh=false) {
   return (a*(1-s)+c*s)*(1-t)+(b*(1-s)+d*s)*t-40;
 }
 
+function checkFront(ctx,main,far,near){
+  const porch=ctx.BuildingGeometry.libraryPorch(main._clibP||main.p);
+  const [ox,oz]=porch.at(0,0),ca=Math.cos(porch.yaw),sa=Math.sin(porch.yaw);
+  const span=(geo,kind)=>{
+    // The near and far views share vertex attributes, but use different indices.
+    const {position:p,ck}=geo.attributes;
+    const depths=[],heights=new Set();
+    let min=Infinity,max=-Infinity;
+    for(const i of new Set(geo.index.array)){
+      if(ck.getX(i)!==kind)continue;
+      const x=p.getX(i)-ox,z=p.getZ(i)-oz;
+      const d=ca*x-sa*z,u=sa*x+ca*z;
+      depths.push(d);
+      min=Math.min(u,min);max=Math.max(u,max);
+      heights.add(Math.round(p.getY(i)*100));
+    }
+    return {depths,heights,width:max-min};
+  };
+  const wall=span(near,33),sills=span(near,34),flat=span(far,35);
+  assert.ok(!span(near,35).depths.length&&!span(far,34).depths.length);
+  for(const face of [flat,wall,sills])close(face.width,Math.hypot(65.4,60.1));
+  for(const face of [flat,wall])assert.ok(face.depths.every(d=>Math.abs(d)<.005));
+  close(Math.min(...sills.depths),-.52);
+  assert.ok(Math.max(...sills.depths)<.066);
+  assert.equal(sills.heights.size,4*4);
+}
+
 function checkPortico(g,lib,geo){
   const {ck,position:p}=geo.attributes,idx=geo.index;
   let flat=0;
@@ -390,6 +417,7 @@ function check(mobile,sloped=false) {
   const {ck,position:p}=near[0].attributes;
   if(sloped)checkPassage(main.mesh,ctx.CentralLib);
   checkCamera(ctx,main);
+  checkFront(ctx,main,far[0],near[0]);
   const posts=checkPortico(g,ctx.CentralLib,near[0]);
   let windows=0;
   for(let i=0;i<ck.count;i++)if(ck.getX(i)===24){

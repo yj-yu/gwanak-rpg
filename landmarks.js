@@ -823,21 +823,35 @@ function acroGarden(st,paving,flights){
     const [x,z]=mix(at(right,s,-right.half),at(left,s,left.half),.5);
     host.trees.push({sp:"zel",x,z,y:plaza.at(x,z),s:.98+.08*j,ry:4*j,j:.32+.21*j});
   }
-  function bush(p,scale,i){
+  // A few clipped azalea groups leave the middle open around the zelkovas.
+  // Keep the sequence local so no other landmark changes between loads.
+  let state=505;
+  const random=()=>((state=state*16807%2147483647)/2147483647);
+  function bush(p,scale,round){
     const y=plaza.at(...p);
     if(y==null||onRd(...p,.8)||bAt(...p,.7))return;
-    const shade=["#496634","#56753a","#4d702e","#657f3f"][i%4];
-    st.detParts.push(part(G_ICO0,shade,p[0],y+.17*scale,p[1],0,i*2.4,0,1.7*scale,.94*scale,1.56*scale));
+    const shade=["#43582e","#627a39","#4a6535","#708747","#7c8749","#546d32"][Math.floor(random()*6)];
+    const h=(.84+random()*.39)*scale;
+    const crown=part(round?G_ICO:G_ICO0,shade,p[0],y+.14*h,p[1],0,random()*6.28,0,1.78*scale,h,(1.16+random()*.55)*scale);
+    st.detParts.push(shadeY(crown,.45));
   }
   for(const f of [right,left]){
     const sign=f===right?1:-1;
-    for(let i=0;i<9;i++){
-      const s=.08+.10*i;
-      bush(at(f,s,-sign*(f.half+1.43)),.87,i);
-      for(let j=0;j<5;j++){
-        const t=s+Math.sin(i+j*5)*.038;
-        const w=1.8+2.5*j+.86*Math.cos(i*12+j*19);
-        bush(at(f,t,sign*(f.half+w)),1.22+.4*Math.sin(i*9+j),i+j);
+    for(const s of [.09,.31,.6,.88]){
+      const t=s+random()*.03;
+      const side=-sign*(f.half+1.48);
+      bush(at(f,t,side),.77+random()*.24,true);
+      if(random()>.45)bush(at(f,t+.03,side),.76,false);
+    }
+    for(const [u,v] of [[.16,4.5],[.36,8.9],[.44,2.5],[.56,6.1],[.69,3.2],[.76,10.7],[.86,6.7]]){
+      const s=u+random()*.06-.03,w=v+random()-.5;
+      const point=(ds,dw)=>at(f,s+ds,sign*(f.half+Math.max(1.48,w+dw)));
+      bush(point(0,0),1.26+random()*.54,true);
+      const count=3+Math.floor(random()*4);
+      for(let j=0;j<count;j++){
+        const angle=6.28*(j+random()*.4)/count,dist=1.5+random()*1.16;
+        const size=.74+random()*.56;
+        bush(point(Math.cos(angle)*dist/f.length,Math.sin(angle)*dist),size,size>1.09);
       }
     }
   }
@@ -1299,8 +1313,30 @@ const CLOCKS=[],fountain=L("mtgate",60),pendingFountainSurfaces=[];
 function MAT_K(){return MAT_K.m||(MAT_K.m=new T.MeshLambertMaterial({color:0x1d1d1d}));}
 
 /* ═════════ 14) 캠퍼스 전체 OSM 계단 → 실제 계단 (200m 덩어리별 LOD) ═════════ */
+const STONE_SAMPLE=8.5/128;
+// Four staggered granite blocks by eight courses. Keep one neutral
+// texel for the ordinary stairs sharing this same mesh.
+function acroGranite(){
+  const n=128,data=new Uint8Array(n*n*4);
+  let seed=62;
+  const noise=()=>((seed=seed*16807%2147483647)/2147483647);
+  const tone=Array.from({length:32},()=>199+noise()*46);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const row=y>>4,off=(x+16*(row%2))%n,edge=!(off%32)||!(y%16);
+    const c=tone[4*row+(off>>5)]+(noise()-.5)*20;
+    const neutral=x===8&&y===8;
+    const i=4*(x+y*n);
+    data[i]=data[i+1]=data[i+2]=neutral?255:Math.floor(edge?c*.68:c);
+    data[i+3]=255;
+  }
+  const t=new T.DataTexture(data,n,n);
+  t.wrapS=t.wrapT=T.RepeatWrapping;
+  t.generateMipmaps=true;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;
+  t.needsUpdate=true;
+  return new T.MeshLambertMaterial({map:t,vertexColors:true});
+}
 const STEP_CH=new Map();let stepCount=0;
-{const col=(c,k)=>{CC.set(c);return [CC.r*k,CC.g*k,CC.b*k];};const cPlaza=col("#c9c8c5",1),cT=col("#d6cdbd",1),cT2=col("#cbc2b2",1),cR=col("#a39b8e",1),cS=col("#a8a195",1),cN=col("#8d867b",1);
+{const col=(c,k)=>{CC.set(c);return [CC.r*k,CC.g*k,CC.b*k];};const cPlaza=col("#dadad9",1),cFace=col("#b3b1b0",1),cEdge=col("#938c81",1),cT=col("#d6cdbd",1),cT2=col("#cbc2b2",1),cR=col("#a39b8e",1),cS=col("#a8a195",1),cN=col("#8d867b",1);
   for(const [wi,r] of D.r.entries()){if(r.t!=="steps"||r.tu)continue;const pts=r.p;
     const count=Number(window.CampusRoadSurvey?.ways[wi]?.step_count)||0;
     const total=pts.reduce((m,p,j)=>m+(j?Math.hypot(p[0]-pts[j-1][0],p[1]-pts[j-1][1]):0),0);
@@ -1319,8 +1355,19 @@ const STEP_CH=new Map();let stepCount=0;
       const ux=(b[0]-a[0])/L2,uz=(b[1]-a[1])/L2,px=-uz*W/2,pz=ux*W/2;const wood=!!(profile&&window.Roads?.plankMaterial&&window.CampusRoadSurvey?.ways[wi]?.surface==="wood");
       const key=Math.floor(mx/200)+","+Math.floor(mz/200)+(wood?",wood":"");
       let ch=STEP_CH.get(key);if(!ch){ch={pos:[],nor:[],col:[],idx:[],uv:wood?[]:null,cx:(Math.floor(mx/200)+0.5)*200,cz:(Math.floor(mz/200)+0.5)*200};STEP_CH.set(key,ch);}
-      const quad=(v,n,c)=>{const o=ch.pos.length/3;for(const p of v){ch.pos.push(p[0],p[1],p[2]);ch.nor.push(n[0],n[1],n[2]);ch.col.push(c[0],c[1],c[2]);
-        if(ch.uv){const x=p[0]-a[0],z=p[2]-a[1];ch.uv.push((-uz*x+ux*z)/2,ux*x+uz*z+(n[1]===0?p[1]:0));}
+      const stone=!!profile?.breaks&&!wood;
+      if(stone&&!ch.uv){
+        ch.granite=true;
+        ch.uv=new Array(ch.pos.length/3*2).fill(STONE_SAMPLE);
+      }
+      const quad=(v,n,c,course=0)=>{const o=ch.pos.length/3;for(const p of v){ch.pos.push(p[0],p[1],p[2]);ch.nor.push(n[0],n[1],n[2]);ch.col.push(c[0],c[1],c[2]);
+        if(ch.granite){
+          if(stone){
+            const x=p[0]-a[0],z=p[2]-a[1];
+            const row=n[1]===1?(ux*x+uz*z)/3.6:(course+.38)/8;
+            ch.uv.push((-uz*x+ux*z)/3.6,row);
+          }else ch.uv.push(STONE_SAMPLE,STONE_SAMPLE);
+        }else if(ch.uv){const x=p[0]-a[0],z=p[2]-a[1];ch.uv.push((-uz*x+ux*z)/2,ux*x+uz*z+(n[1]===0?p[1]:0));}
       }ch.idx.push(o,o+1,o+2,o,o+2,o+3);};
       if(animal){
         // Short granite approaches follow the crowned road all the way to the flight.
@@ -1332,7 +1379,7 @@ const STEP_CH=new Map();let stepCount=0;
       }
       if(profile){
         const rock=window.CampusRoadSurvey?.ways[wi]?.surface==="rock";
-        const surface=profile.breaks?cPlaza:wood?[1,1,1]:rock?col("#b0a99f",1):cT,nose=wood?[.68,.66,.63]:cN;
+        const surface=stone?cPlaza:wood?[1,1,1]:rock?col("#b0a99f",1):cT,nose=stone?cEdge:wood?[.68,.66,.63]:cN;
         const point=(t,side,y)=>[a[0]+ux*t-uz*side,y,a[1]+uz*t+ux*side];
         for(let k=0;k<profile.n;k++){
           const lo=profile.breaks?.[k]??k*profile.d,hi=profile.breaks?.[k+1]??(k+1)*profile.d,lip=lo+Math.min(.045,(hi-lo)*.15);
@@ -1343,7 +1390,7 @@ const STEP_CH=new Map();let stepCount=0;
             quad([point(lo,l,h[j]),point(lo,r,h[j+1]),point(lip,r,h[j+1]),point(lip,l,h[j])],[0,1,0],nose);
             quad([point(lip,l,h[j]),point(lip,r,h[j+1]),point(hi,r,h[j+1]),point(hi,l,h[j])],[0,1,0],surface);
             if(k){const face=[point(lo,l,prev[j]),point(lo,r,prev[j+1]),point(lo,r,h[j+1]),point(lo,l,h[j])];
-              const up=h[j]+h[j+1]>=prev[j]+prev[j+1];quad(up?face:face.reverse(),up?[-ux,0,-uz]:[ux,0,uz],cR);}
+              const up=h[j]+h[j+1]>=prev[j]+prev[j+1];quad(up?face:face.reverse(),up?[-ux,0,-uz]:[ux,0,uz],stone?cFace:cR,k);}
           }
           for(const sign of [-1,1]){
             const side=sign*profile.half,top=h[sign<0?0:div];
@@ -1365,7 +1412,7 @@ const STEP_CH=new Map();let stepCount=0;
   const sg=new T.Group();sg.name="lm-steps";root.add(sg);
   for(const ch of STEP_CH.values()){const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(ch.pos,3));g.setAttribute("normal",new T.Float32BufferAttribute(ch.nor,3));g.setAttribute("color",new T.Float32BufferAttribute(ch.col,3));
     if(ch.uv)g.setAttribute("uv",new T.Float32BufferAttribute(ch.uv,2));
-    g.setIndex(ch.pos.length/3>65535?new T.Uint32BufferAttribute(ch.idx,1):new T.Uint16BufferAttribute(ch.idx,1));g.computeBoundingSphere();const m=new T.Mesh(g,ch.uv?Roads.plankMaterial:MAT);m.receiveShadow=true;m.castShadow=false;sg.add(m);ch.mesh=m;ch.pos=ch.nor=ch.col=ch.idx=ch.uv=null;}}
+    g.setIndex(ch.pos.length/3>65535?new T.Uint32BufferAttribute(ch.idx,1):new T.Uint16BufferAttribute(ch.idx,1));g.computeBoundingSphere();const m=new T.Mesh(g,ch.granite?acroGranite():ch.uv?Roads.plankMaterial:MAT);m.receiveShadow=true;m.castShadow=false;sg.add(m);ch.mesh=m;ch.pos=ch.nor=ch.col=ch.idx=ch.uv=null;}}
 
 /* ───────── 마무리: 랜드마크별 메시 합치기, 나무 인스턴스, 이름표 ───────── */
 acroGarden(acroLawn,acroData.paving,acroData.flights);
