@@ -58,7 +58,10 @@ function courtyard(compact,height,late=false){
   return {gate,hits,props,along,T,kit:ctx.WoodlandTrees};
 }
 for(const compact of [false,true]){
-  const h=compact?(x,z)=>18+(Math.max(0,x+213)*.08):()=>18;
+  // The approach to the crossing drops 2 m on the west side of the pine.
+  // Exercise a break in grade inside a former metre-wide granite tile.
+  const ramp=(x,z)=>Math.min(2,Math.max(0,(-242.88-x+.045*(z+513))*1.09));
+  const h=compact?(x,z)=>18+Math.max(0,x+213)*.08-ramp(x,z):()=>18;
   const {gate,hits,props,along,T,kit}=courtyard(compact,h,compact);
   const wallLayer=gate.root.getObjectByName("gplaza-decal");
   const trees=gate.root.getObjectByName("gate-saplings");
@@ -81,6 +84,11 @@ for(const compact of [false,true]){
   assert(min>0&&Math.abs(gross-area-85.30)<.024,JSON.stringify({area,gross,min}));
   assert(gate.stats.deckTris<7000);
   console.log("deck",gate.stats.deckTris,"coverage",area,"gross",gross);
+  for(let i=0;i<64;i++){
+    const x=-245.06+i*.046,z=-515.12+i%9*.411;
+    const top=hits(x,z,[pavement])[0];
+    assert(top&&Math.abs(top.point.y-gate.walkHeight(x,z))<.035,"west approach "+x+","+z);
+  }
   const pine=gate.root.getObjectByName("gate-pine");
   assert(pine&&pine.isInstancedMesh&&pine.count>8);
   // The leaves retain the atlas material and instancing but the upper
@@ -102,15 +110,15 @@ for(const compact of [false,true]){
     }
     assert(caps>0);
   }
-  const trunk=[-242,-512.44];
+  const trunk=[-240.55,-512.61];
   pine.computeBoundingBox();
   assert(pine.boundingBox.min.y>h(...trunk)+2.8);
   assert(pine.boundingBox.max.y>h(...trunk)+8.5);
   assert(pine.boundingBox.max.y<h(...trunk)+12);
   assert(gate.stats.drawCalls<=9);
   for(const u of [-4,-3.2,-1.5,.23,3.6,4.6])for(const v of [-2.7,-.73,.05,2.81]){
-    const x=-239.52+(u*18+v*2.1)/Math.hypot(18,2.1);
-    const z=-512.73+(v*18-u*2.1)/Math.hypot(18,2.1);
+    const x=-236.08+(u*18+v*2.1)/Math.hypot(18,2.1);
+    const z=-513.13+(v*18-u*2.1)/Math.hypot(18,2.1);
     const y=gate.walkHeight(x,z);
     assert(Math.abs(y-h(x,z)-.28)<.013);
     assert(!hits(x,z,[pavement]).length,"second ground beneath NW slab");

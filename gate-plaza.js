@@ -383,7 +383,9 @@ API.dims={outer:OUTF*2,apex:HAO,innerApex:+(INF*K).toFixed(2),legWidth:LEGW,dept
 // Main Gate Plaza, NW corner (Haeahn Architecture, project 2850).
 // Approximate bounds from the apron and legs in the oblique view.
 // The crossing follows way 840 just south of these slabs.
-const PX=-239.52,PZ=-512.73;
+// The road shoulder drops by 2 m inside the NW tip of the polygon.
+// Keep the whole slab on the upper grade, with the pine at its west end.
+const PX=-236.08,PZ=-513.13;
 const pineAt=(u,v)=>[PX+EX*u+NX*v,PZ+EZ*u+NZ*v];
 function pineSeat(x,z){
   if(x<PX-5.5||x>PX+5.5||z<PZ-3.8||z>PZ+3.8)return 0;
@@ -402,15 +404,35 @@ const bed=[[-5,-3.7],[-3,-3.7],[-3,-4.38],[3,-4.38],[3,-3.7],[5,-3.7],
   const uvOf=(x,z)=>{const dx=x-GATE[0],dz=z-GATE[1];return [(dx*EX+dz*EZ)/4,(dx*NX+dz*NZ)/4];};
   const put=(a,c,d)=>{for(const v of [a,d,c]){b.p.push(v[0],deckY(v[0],v[1]),v[1]);const uv=uvOf(v[0],v[1]);b.u.push(uv[0],uv[1]);}};
   // Split long edges in half so neighbours insert exactly the same
-  // intermediate points on the hillside. Don't split the short edges.
+  // intermediate points on the hillside. Refine bends near the curb.
   const len2=(p,q)=>(p[0]-q[0])**2+(p[1]-q[1])**2;
-  function sub(a,c,d){
+  function needsEdge(a,c){
+    // The road shoulder bends between the smooth pad and the gutter.
+    // Base each split on the shared edge, regardless of triangle order.
+    if(len2(a,c)<.12**2)return false;
+    const x=(a[0]+c[0])*.5,z=(a[1]+c[1])*.5;
+    const ya=deckY(...a),yc=deckY(...c),mid=deckY(x,z);
+    if(Math.abs(mid-.5*(ya+yc))>.025)return true;
+    if(len2(a,c)<.38**2)return false;
+    return Math.abs(deckY((a[0]+x)/2,(a[1]+z)/2)-.5*(ya+mid))>.025||
+           Math.abs(deckY((c[0]+x)/2,(c[1]+z)/2)-.5*(yc+mid))>.025;
+  }
+  function split(a,c,d,steps){
+    const m=[(a[0]+c[0])*.5,(a[1]+c[1])*.5];
+    sub(a,m,d,steps+1);sub(m,c,d,steps+1);
+  }
+  function sub(a,c,d,steps=0){
+    if(steps>27)return put(a,c,d);
     const ac=len2(a,c),cd=len2(c,d),da=len2(d,a);
-    if(Math.max(ac,cd,da)<2.6**2)return put(a,c,d);
     if(cd>=ac&&cd>=da)[a,c,d]=[c,d,a];
     else if(da>ac)[a,c,d]=[d,a,c];
-    const m=[(a[0]+c[0])*.5,(a[1]+c[1])*.5];
-    sub(a,m,d);sub(m,c,d);
+    if(Math.max(ac,cd,da)>=2.6**2)return split(a,c,d,steps);
+    if(Math.min(a[0],c[0],d[0])<-238&&Math.min(a[1],c[1],d[1])<-462){
+      if(needsEdge(a,c))return split(a,c,d,steps);
+      if(needsEdge(c,d))return split(c,d,a,steps);
+      if(needsEdge(d,a))return split(d,a,c,steps);
+    }
+    put(a,c,d);
   }
   for(const t of tris){
     const [a,c,d]=t.map(i=>outline[i]);
@@ -708,7 +730,7 @@ function parkLevel(x,z){
   };
   const colors=["#7e8e9c","#778999","#84929d","#788898","#7a8c9a"];
   for(let i=0;i<10;i++)for(let j=0;j<6;j++){
-    const trunk=i===2&&(j===2||j===3),u=i-5,v=j-3;
+    const trunk=i===0&&(j===2||j===3),u=i-5,v=j-3;
     tile(u,v,1,1,.17,trunk?"#473d30":"#53606c");
     if(trunk){
       for(const s of [-.48,.4])tile(u+.5+s,v+.01,.08,.98,.182,"#31383b");
@@ -738,7 +760,7 @@ function parkLevel(x,z){
   }
   // Taper each segment between a pair of branch knots. The pine atlas
   // already used on campus provides all the leaf clusters in one draw.
-  const [x,y,z]=point(-2.5,0,.164),unit=new T.Vector3(0,1,0);
+  const [x,y,z]=point(-4.5,0,.164),unit=new T.Vector3(0,1,0);
   const tips=[];
   const knot=(dx,h,dz)=>new T.Vector3(x+dx,y+h,z+dz);
   function stem(a,b,low,high,color){
