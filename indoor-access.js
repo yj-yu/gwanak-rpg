@@ -30,7 +30,7 @@ const entryNames=()=>({
   roofwalk:L("5층 9번 문과 옥상정원","Gate 9 and rooftop garden on 5F"),
   maru:L("1층 5번 출입구에서 걷기","Walk from Gate 5 on 1F"),
   studygarden:L("관정관 2층 헤리티지 라운지","Kwanjeong Heritage Lounge 2F"),
-  admin:L("행정관 안내홀","Administration Hall"),
+  admin:L("행정관 1층과 SNU 커먼즈","Administration and SNU Commons"),
   kyujanggak:L("규장각 전시실","Kyujanggak exhibition"),
   moa:L("미술관 2층 조각 전시실","MoA 2F sculpture gallery"),
   moalight:L("미술관 3층 빛 전시실","MoA 3F light gallery"),
@@ -177,7 +177,8 @@ async function visit(b,atDoor,button,floor){
     const def=await prepare(b,floor),card=document.getElementById("card");
     if(job!==token||window.__indoor||b.collapsed||atDoor&&g.P.inside!==b||
        button&&(!button.isConnected||card?.hidden))return false;
-    if(!def||!Rooms.visit(def,atDoor?b:null))throw Error("Unable to open room");
+    const side=atDoor&&def?.commonsSpawn&&window.AdminHall?.atCommons?.(b,g.P.outPos);
+    if(!def||!Rooms.visit(side?{...def,spawn:def.commonsSpawn}:def,atDoor?b:null))throw Error("Unable to open room");
     if(card&&(button||atDoor))card.hidden=true;
     return true;
   }catch(e){

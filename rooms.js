@@ -768,11 +768,11 @@ function visit(def,building){if(!def)return false;
   if(!def.first)note(`${tr(def.n)}. ${tr(def.sub||"")}`,3600);
   else if(MOB)note(L("왼쪽 스틱으로 걷고 화면을 끌어 둘러보세요","Use the left stick to walk, drag to look around"),2300);
   T(()=>def.onOpen&&def.onOpen());return true;}
-function close(menu=false){if(!openFlag)return;openFlag=false;window.__indoor=false;
+function close(menu=false,door){if(!openFlag)return;openFlag=false;window.__indoor=false;
   if(rafId){cancelAnimationFrame(rafId);rafId=0;}unbind();if(ov)ov.hidden=true;
   const d=cur;dropView();dispose(ro);ro=null;cur=null;if(renderer)renderer.renderLists&&renderer.renderLists.dispose();
   clearTimeout(noteTimer);const b=host;host=null;const g=window.__g;
-  if(b&&g?.P.inside===b){if(menu===true)g.renderBuildingCard(b);else g.exitBuilding();}
+  if(b&&g?.P.inside===b){if(menu===true)g.renderBuildingCard(b);else g.exitBuilding(door);}
   K.snd("click");T(()=>d&&d.onClose&&d.onClose(false));
   window.RoomPreview?.leave();
 }

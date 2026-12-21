@@ -2943,6 +2943,7 @@ API.drivingRoute=(ax,az,bx,bz)=>{
 API.offsetPath=(pts,lane)=>{if(!pts||pts.length<2)return pts;const out=[];for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
   const o=API.laneOffset({ax:a[0],az:a[1],bx:b[0],bz:b[1]},lane);out.push([pts[i][0]-dz*o,pts[i][1]+dx*o].concat(pts[i].slice(2)));}return out;};
 function entranceFloor(x,z){
+  if(x> -22&&x<66&&z>176&&z<265){const y=window.AdminHall?.floorAt?.(x,z);if(y!=null)return y;}
   if(x>128&&x<142&&z>126&&z<140){const y=window.ZoneHumSoc?.jahaSteps?.(x,z);if(y!=null)return y;}
   if(x>54&&x<69&&z> -2&&z<12){const y=window.LawLib?.entryFloor?.(x,z);if(y!=null)return y;}
   if(x>132&&x<147&&z> -80&&z< -69){const y=window.ZoneArts?.art50Floor?.(x,z);if(y!=null)return y;}
