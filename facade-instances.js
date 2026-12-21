@@ -255,7 +255,7 @@
     mesh.receiveShadow=mesh.castShadow=true;
     yield mesh;
   }
-  function buildZone(name,work,api,immediateFallback=false){
+  function buildZone(name,work,api,immediateFallback=false,distance){
     let elapsed=0,waiting=false;
     function step(deadline){
       if(waiting)return false;
@@ -273,7 +273,7 @@
       elapsed+=performance.now()-start;return false;
     }
     if(immediateFallback&&!window.BuildQueue?.slices)step(Infinity);
-    else scheduleSlices(name,step);
+    else scheduleSlices(name,step,window.BuildQueue?.off?undefined:distance);
   }
   window.FacadeInstances={create,paintGlass,buildZone,prepareSurface};
 })();

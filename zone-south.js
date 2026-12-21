@@ -3011,7 +3011,35 @@ function guardHouse(MF,MT){const LM=window.Landmarks2,s=LM&&LM.guardSpot;if(!s)r
   const mesh=new T.Mesh(toGeo([[F,0],[Tm,1],[F.letters,2]]),[MF,MT,labels.material]);mesh.name="zs-guard144";mesh.castShadow=true;mesh.receiveShadow=true;G.scene.add(mesh);return mesh;}
 
 let streetDetails;
-function* build(){
+// Sort when a player reaches a different part of campus. An unranked
+// district otherwise waits behind every earlier district, even across the road.
+function southQueue(G,pending){
+  let x,z,active;
+  const gap=b=>Math.hypot(b.c[0]-G.P.x,b.c[1]-G.P.z);
+  function nearest(){
+    if(x===undefined||Math.abs(x-G.P.x)+Math.abs(z-G.P.z)>60){
+      x=G.P.x;z=G.P.z;
+      pending.sort((a,b)=>gap(b)-gap(a));
+    }
+    return pending.at(-1);
+  }
+  return {
+    priority(){
+      // Do not make the title screen wait for optional models.
+      if(!window.__rpg?.started)return Number.MAX_VALUE;
+      const next=nearest();
+      const d=Math.min(active?gap(active):Infinity,next?gap(next):Infinity);
+      return d<120?d:Number.MAX_VALUE;
+    },
+    *[Symbol.iterator](){
+      while(pending.length){
+        nearest();active=pending.pop();
+        yield active;active=null;
+      }
+    }
+  };
+}
+function* build(targets){
   gh=(window.Roads&&Roads.groundHeight)?Roads.groundHeight:G.hAt;
   streetDetails=window.SouthStreetExteriors?.({SPEC,TL,TR,GLASS_START,gh,boxT,quad,tri,trimUV,offsetRaw,longestEdge,edgeFacing,outN,streetFacade,policyWindows,inset,flat,ring,walls,cylinder,facadeLettering,surveyPaving,facilityFrame,facilityFace,boxF,API,letterFace,hipRoof,surveyEdge,tileUV,BAYM,FLM,G,T,clamp,activeBuilding:()=>windowBuilding});
   const SZ=MOBILE?512:1024;const fa=yield* facadeAtlas(SZ);yield;labels=labelAtlas();
@@ -3026,8 +3054,6 @@ function* build(){
   const done=[];const miss=[];
   const tick=()=>{try{windows.update(G,MOBILE);const e=nightK(G)*1.15;MF.emissiveIntensity=e;MFd.emissiveIntensity=e;}catch(err){console.warn("[ZoneSouth]",err);}};
   setInterval(tick,300);API.windows=windows.stats;
-  const targets=G.B.filter(b=>API.owns(b)).sort((a,b)=>
-    Math.hypot(a.c[0]-G.P.x,a.c[1]-G.P.z)-Math.hypot(b.c[0]-G.P.x,b.c[1]-G.P.z));
   for(const b of targets){
     const key=keyOf(b);
     try{const r=yield* buildOne(b,key,MF,MFd,MT);if(r)done.push(r);else miss.push(key);}
@@ -3044,7 +3070,12 @@ function* build(){
 (function wait(n){const g=window.__g;const BL=window.BUILDINGS;
   if(g&&g.B&&g.scene&&g.hAt&&g.camera&&(!BL||BL.off||BL.ready||n>300)){G=g;
     let started=false;
-    const go=()=>{if(started)return;started=true;window.FacadeInstances.buildZone("ZoneSouth",build(),API);};
+    const go=()=>{
+      if(started)return;
+      started=true;
+      const targets=southQueue(G,G.B.filter(b=>API.owns(b)));
+      window.FacadeInstances.buildZone("ZoneSouth",build(targets),API,false,targets.priority);
+    };
     if(window.Roads&&!Roads.ready&&n<400)return setTimeout(()=>wait(n+1),100);
     if(window.SouthStreetExteriors||!window.IdleMods)go();
     else{addEventListener("gwanak:south-street",go,{once:true});IdleMods.ready(go);}}
