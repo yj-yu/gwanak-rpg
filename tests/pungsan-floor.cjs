@@ -45,6 +45,16 @@ function setup(mobile=false){
 }
 function aisles({api,seat,b,top,floor}){
   const y=api.Y0;
+  // The red band starts at a chord, a few millimetres inside the circle.
+  for(let i=0;i<84;i++){
+    const a=-105+(i+.5)*2.5;
+    const edge=11.5*Math.cos(1.25*Math.PI/180);
+    for(const r of [edge-.001,edge+.001,11.5]){
+      const p=seat(a,r),visual=top(...p);
+      assert(Math.abs(visual-floor(...p))<.003,"same paving at the inner edge of the band");
+      assert(Math.abs(visual-y-(r<edge?0:.03))<.003);
+    }
+  }
   for(const a of [-72,-38,0,38,72]){
     for(let i=0;i<14;i++){
       for(const u of [-.62,-.35,0,.35,.62])for(const dr of [-.56,-.44,-.25,-.065,.088,.265,.375]){

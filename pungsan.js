@@ -142,7 +142,7 @@ function surf(x,z){
         if(Math.abs(dx*c-dz*s)<=halfWidth&&dx*s+dz*c>=edge-RD/2)return rowY(tier)+RISE/2;
       }
     }
-    if(tier<0)return r>=R0-1.1?Y0+.03:Y0;
+    if(tier<0)return radius>=R0-1.1?Y0+.03:Y0;
     return rowY(tier);
   }
   return YT;
@@ -167,7 +167,7 @@ function build(){
         quad(ST,[a0[0],y,a0[1]],[c0[0],y,c0[1]],[c1[0],y,c1[1]],[a1[0],y,a1[1]],[a0[0]/1.6,a0[1]/1.6],[c0[0]/1.6,c0[1]/1.6],[c1[0]/1.6,c1[1]/1.6],[a1[0]/1.6,a1[1]/1.6],kk);}
     }}
   /* 무대 앞 붉은 벽돌 띠 */
-  {const NA=72;for(let j=0;j<NA;j++){const t0=-TH+j/NA*2*TH,t1=-TH+(j+1)/NA*2*TH;const y=Y0+0.03;const a0=at(t0,R0-1.1),a1=at(t1,R0-1.1),c0=at(t0,R0),c1=at(t1,R0);const u0=t0*R0/0.8,u1=t1*R0/0.8;
+  {const NA=seatSegments;for(let j=0;j<NA;j++){const t0=-TH+j/NA*2*TH,t1=-TH+(j+1)/NA*2*TH;const y=Y0+0.03;const a0=at(t0,R0-1.1),a1=at(t1,R0-1.1),c0=at(t0,R0),c1=at(t1,R0);const u0=t0*R0/0.8,u1=t1*R0/0.8;
       quad(ST,[a0[0],y,a0[1]],[c0[0],y,c0[1]],[c1[0],y,c1[1]],[a1[0],y,a1[1]],[u0,0],[u0,1.1/0.4],[u1,1.1/0.4],[u1,0],K.brick);}}
   /* 무대 원형 단 */
   {const NA=64;const y1=Y0+SH;for(let j=0;j<NA;j++){const t0=j/NA*2*PI,t1=(j+1)/NA*2*PI;const a=[SC[0]+Math.sin(t0)*SR,SC[1]+Math.cos(t0)*SR],c=[SC[0]+Math.sin(t1)*SR,SC[1]+Math.cos(t1)*SR];
