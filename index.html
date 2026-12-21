@@ -1518,7 +1518,7 @@ function renderBuildingCard(b){
   const inside=npcs.filter(n=>n.loc===b);
   let html="";
   if(ph)html+=`<figure><img src="${esc(ph.file)}" alt="${esc(ph.alt||b.label)}"><figcaption>${esc(ph.title)}, ${esc(ph.artist)}, ${esc(ph.lic)}, 위키미디어 공용</figcaption></figure>`;
-  const HS={height:"OSM 높이",levels:"OSM 층수",snumap:"캠퍼스맵 층 정보","snumap+default":"캠퍼스맵 + 추정","news+추정":"보도자료 층수, 높이, 윤곽 추정",register:"서울시 건축물대장",snu2026gown:"2026년 서울대 학위복 대여 안내",default:"추정"};/*i18n-skip*/
+  const HS={height:"OSM 높이",levels:"OSM 층수",snumap:"캠퍼스맵 층 정보","snumap+default":"캠퍼스맵 + 추정","news+추정":"보도자료 층수, 높이, 윤곽 추정",register:"서울시 건축물대장",snu2026gown:"2026년 서울대 학위복 대여 안내",snu2015stage:"서울대 준공 자료 지상 2층, 지붕 높이 추정",default:"추정"};/*i18n-skip*/
   const modelFloors=window.BUILDINGS?.FLOORS?.[b.dong];
   const floorSource=b.floorSource||(modelFloors&&modelFloors[0]===b.fl&&modelFloors[1])||
     (b.fl&&window.CampusRegister?.[b.dong]?.floors===b.fl?"서울시 건축물대장":HS[b.hs]||"추정");

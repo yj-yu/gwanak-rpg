@@ -236,6 +236,11 @@ for b in bs:
     fl=5;hs='snu2026gown'
   out_b.append({'n':name,'d':b.get('dn'),'al':b.get('alias'),'en':en,'fl':int(fl),'h':round(h,1),'hs':hs,'p':b['p'],'c':b['c'],'k':k,'in':b['in'],
    'mat':b['osm'].get('building:material'),'col':b['osm'].get('building:colour'),'rcol':b['osm'].get('roof:colour')})
+  # https://culture.snu.ac.kr/spaces/ (venue and number)
+  # https://www.snu.ac.kr/snunow/snu_story?bbsidx=122079&md=v (two floors)
+  # 11 m is the existing canopy estimate, not a surveyed height.
+  if name=='버들골 풍산마당':
+    out_b[-1].update({'d':'100','en':'Pungsan Madang','fl':2,'h':11,'hs':'snu2015stage','k':'art'})
   if b['way_id']=='1138174384' and b['osm'].get('amenity')=='toilets':
     out_b[-1].update({'fl':1,'h':4.5,'hs':'streetview','osmWay':int(b['way_id']),'amenity':'toilets'})
   if b['osm'].get('shelter_type')=='gazebo' and b['osm'].get('amenity')=='shelter':

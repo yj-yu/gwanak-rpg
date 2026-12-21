@@ -284,6 +284,8 @@ function build(){
   beams.onBeforeRender=()=>{const t=performance.now()/1000;BMM.opacity=0.42+0.12*Math.sin(t*2.1)+0.06*Math.sin(t*5.3);};
   grp.add(stone,heads,beams);
   // 이름표, 높이 정보
+  // The stamp belongs on the open plaza even after the venue gets a building number.
+  b.walkEntry=b.c.slice();
   b.h=11;b.H=11;b.ground=Y0;b.top=Y0+11;if(b.labelS)b.labelS.position.y=b.top+4;
   API.meshes={shell:m,stone,heads,beams,group:grp};
   API.stats={Y0:+Y0.toFixed(2),terrainMin:+mn.toFixed(2),terrainMax:+mx.toFixed(2),tris:{shell:shellGeo.index.count/3,stone:ST.p.length/9,heads:LH.p.length/9,beams:BM2.p.length/9},draws:3};

@@ -5,6 +5,8 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
 const T=require("../three.min.js"),campus=require("../campus.json");
 const read=f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8");
 const raw=campus.b.find(b=>b.n==="버들골 풍산마당");
+assert.deepEqual([raw.d,raw.fl,raw.en,raw.k],["100",2,"Pungsan Madang","art"]);
+assert.equal(campus.b.filter(b=>b.d==="100"||b.al?.includes("100")).length,1);
 const heights=read("tests/library-scale.cjs");
 const ground=new Function("campus",heights.slice(heights.indexOf("function siteHeight("),
   heights.indexOf("function checkPortico("))+";return siteHeight;")(campus);
@@ -125,6 +127,7 @@ function routes({api,seat,b,floor,window}){
   const seatStop=marks("nocheon"),stageStop=marks("pungsan");
   assert.deepEqual(seatStop.c,api.seats);
   assert.deepEqual(stageStop.c,b.c);
+  assert.deepEqual(b.walkEntry,stageStop.c);
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   assert(dist(seatStop.c,stageStop.c)>seatStop.r+stageStop.r,"independent stamps");
   for(const target of [seatStop,stageStop]){

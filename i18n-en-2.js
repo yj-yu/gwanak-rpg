@@ -3380,6 +3380,7 @@ I18N.add({
 "차 빼기 퍼즐 하나 풀기":"Solve one car escape puzzle",
 "차 빼기 퍼즐 24개 모두 풀기":"Solve all 24 car escape puzzles",
 "원형극장 객석":"Amphitheater seats",
+"서울대 준공 자료 지상 2층, 지붕 높이 추정":"Two floors per SNU's opening notice, roof height estimated",
 "풍산마당 객석":"Pungsan Madang seating",
 "옛 노천강당 자리에 들어선 야외 공연장. 무대 앞 붉은 벽돌 띠를 따라가면 객석 사이로 낮은 계단이 보인다.":"This venue replaced the old open-air theater. Follow the red brick band in front of the stage to find the shallow steps between the seats.",
 "가을, 버들골, 식물원, 풍산마당, 자하연 근처에서":"In autumn near Beodeulgol, the botanical garden, Pungsan Madang or Jahayeon",
