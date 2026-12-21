@@ -18,7 +18,8 @@ function museum(compact,height,direction=false){
     Roads:{groundHeight:height}};
   ctx.window=ctx.self=ctx;vm.createContext(ctx);
   vm.runInContext(read("three.min.js"),ctx);
-  const T=ctx.THREE;
+  const T=ctx.THREE,tree=[...read("index.html").matchAll(/<script>([\s\S]*?)<\/script>/g)].find(([,src])=>src.includes("window.WoodlandTrees ="));
+  vm.runInContext(tree[1],ctx);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera();
   camera.position.set(46,46,-281);
   vm.runInContext(read("building-geometry.js"),ctx);
@@ -36,7 +37,7 @@ function museum(compact,height,direction=false){
   shell.mesh.traverseVisible(o=>{
     if(!o.isMesh)return;
     for(const attr of Object.values(o.geometry.attributes))assert(attr.array.every(Number.isFinite));
-    meshes.push(o);
+    if(!o.isInstancedMesh)meshes.push(o);
   });
   const wallRay=new T.Raycaster();
   const cast=(u,v,y,t,s,h)=>{
@@ -80,7 +81,40 @@ for(const mobile of [true,false])for(const reverse of [false,true]){
   const {stats}=api,{lip,tread,rise,count,half,toe}=stats.court;
   assert.equal(shell.fl,2);assert.equal(shell.h,14.4);
   assert.equal(count,9);assert(rise>.114&&rise<.161);
-  assert.equal(stats.draws,5);
+  assert.equal(stats.draws,6);
+  const pine=shell.mesh.getObjectByName("museum70-pines");
+  assert.equal(pine.count,11);
+  assert(pine.instanceMatrix.array.every(Number.isFinite));
+  assert(stats.tris<(mobile?11500:15600));
+  assert.equal(stats.vaults.length,4);
+  const {u:pu,d:pd,w:pw,l:pl}=stats.patio;
+  for(const du of [-.42,0,.42])for(const dv of [-.38,0,.38]){
+    const u=pu+du*pw,v=-(pd+dv*pl),h=shell.museum70.Y0;
+    const terrace=cast(u,v,h+14.6,u,v,h-.5)[0];
+    assert(terrace&&terrace.point.y<h+4.8,"see into the court from the roof");
+  }
+  for(const [u,v] of [[-4.05,-27],[9.47,-27],[0,-20.55],[0,-35.68]]){
+    const h=shell.museum70.Y0,hit=cast(u,v,h+14.6,u,v,h-1)[0];
+    assert(hit&&hit.point.y>h+4.8,"roof closes against the garden");
+  }
+  const crown=Math.max(...meshes.map(o=>{
+    o.geometry.computeBoundingBox();
+    return o.geometry.boundingBox.max.y;
+  }));
+  assert(Math.abs(crown-shell.top)<.001,"uppermost roof at registered height");
+  assert(stats.board[0]>half+.72);
+  assert.equal(stats.pots.length,10);
+  for(const [u,v,h] of stats.pots){
+    assert(Math.abs(u)>2.38&&Math.abs(u)<3&&v<lip-1,"clear central walking lane");
+    assert(Math.abs(h-api.floorAt(...plan.at(u,v)))<.001);
+  }
+  for(const [u,a,b,r,h] of stats.vaults){
+    const v=-(a+b)*.5,z=shell.museum70.Y0+h;
+    const hit=cast(u,v,z+.5,u,v,z-.153)[0];
+    assert(hit&&Math.abs(hit.point.y-z)<.057,"vault crown");
+  }
+  assert(Math.hypot(stats.door[0]-plan.cx,stats.door[1]-plan.cz)<.03);
+  assert(stats.doorWidth>2.4);
   assert.equal(meshes.length,2);
   const sample=entryFloor(ctx,()=>0),H=(u,v)=>sample(...plan.at(u,v));
   const Y=shell.museum70.Y0;
@@ -97,7 +131,11 @@ for(const mobile of [true,false])for(const reverse of [false,true]){
     assert(Number.isFinite(h)&&h>=y(u,v)-.001,"uncovered ground "+u+","+v);
     const contact=cast(u,v,h+.078,u,v,h-.106);
     assert(contact.length,"missing pavement at "+u+","+v);
-    near(contact[0].point.y,h);rays++;
+    // Foliage in the two garden strips can be above the substrate.
+    if(Math.abs(u)>half&&v>10&&v<23.5){
+      assert(contact.some(o=>Math.abs(o.point.y-h)<1e-4),"soil below low shrubs");
+    }else near(contact[0].point.y,h);
+    rays++;
   };
   for(const u of [-10.38,-7.32,-5.46,-1.971,.012,1.983,5.736,8.241,10.47]){
     for(const v of [.183,1.419,2.86,5.2,9.3,11.841,14.76,18.851,22.457,24.976,28.069,28.856,30.17,33.1,35.22])ground(u,v);
