@@ -29,6 +29,17 @@ async function run(source,data){
   const K=window.SpecialNPC;ok(K.D===data,"NPC data loaded");
   K.frame();const ids=["seopyeong","shasoon","seopyeong_handsome"];
   ok(ids.every(id=>K.RT[id]?.simple),"three library NPCs initially use fallback");
+  const feetMatch=()=>ids.every(id=>{
+    const a=K.RT[id],p=a.obj.position;
+    return p.x===a.c[0]&&p.z===a.c[1]&&p.y===(G.standingHeight?.(...a.c)??G.hAt(...a.c));
+  });
+  ok(feetMatch(),"initial terrain without the road module");
+  G.standingHeight=(x,z)=>.86+x*.01+z*.02;
+  clock=1600;K.frame();
+  ok(feetMatch(),"visible NPCs must follow the raised paving when it loads");
+  G.standingHeight=()=>0;
+  clock=2200;K.frame();
+  ok(feetMatch(),"a zero-height walking surface is valid");
   const r=K.RT.shasoon,old=r.body;r.body.position.y=.17;
   window.ASSETS={ready:true,makePerson(kind,look,seed){attempts++;if(attempts<=3)throw Error("assets temporarily incomplete");created++;const m=new Group();m.seed=seed;return m;}};
   clock=4500;K.frame();ok(r.body===old&&r.simple,"failed upgrade keeps fallback");
@@ -40,7 +51,9 @@ async function run(source,data){
   ok(new Set(ids.map(id=>K.RT[id].body.seed)).size===3,"stable distinct appearance seeds");
   clock=12000;K.frame();ok(created===3,"no repeat allocation");
   P.x=10000;clock=13000;K.frame();ok(ids.every(id=>!K.active(id)),"distant NPCs hidden");
+  G.standingHeight=(x,z)=>.38+x*.02+z*.05;
   P.x=0;clock=14000;K.frame();ok(ids.every(id=>K.active(id)),"returning NPCs reuse their models");
+  ok(feetMatch(),"NPCs return to the current surface without resetting their pose");
   const quest=data.npcs.find(n=>n.id==="shasoon").quest;
   const other={id:"fossil",i:0,day:5};K.S.q=other;
   K.talk("shasoon");buttons.find(b=>b.t.includes(quest.offer.n)).fn();

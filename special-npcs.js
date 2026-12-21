@@ -243,8 +243,12 @@ function frame(){if(!ready)return;const now=performance.now();const P=G.P;
   for(const n of D.npcs){const h=R.started?hauntNow(n):null;let r=RT[n.id];
     if(!h){if(r)r.obj.visible=false;continue;}
     if(!r){const p=place(h.at);if(!p||Math.hypot(P.x-p.c[0],P.z-p.c[1])>SHOW+60)continue;r=RT[n.id]=build(n);}
-    if(r.at!==h.at||(h.at.startsWith("cat:")&&now-(r.catT||0)>4000)){const c=spot(h);if(!c){r.obj.visible=false;continue;}r.c=c;r.at=h.at;r.catT=now;r.obj.position.set(c[0],G.hAt(c[0],c[1]),c[1]);}
+    if(r.at!==h.at||(h.at.startsWith("cat:")&&now-(r.catT||0)>4000)){const c=spot(h);if(!c){r.obj.visible=false;continue;}r.c=c;r.at=h.at;r.catT=now;}
     const d=Math.hypot(P.x-r.c[0],P.z-r.c[1]);const vis=d<SHOW&&!P.inside;r.obj.visible=vis;if(!vis)continue;
+    // Steps and terraces can finish after the NPC appears. Refresh at
+    // the existing half-second visibility check, leaving the pose alone.
+    const [x,z]=r.c;
+    r.obj.position.set(x,G.standingHeight?.(x,z)??G.hAt(x,z),z);
     upgradeBody(n,r,now);
     r.obj.rotation.y=Math.atan2(P.x-r.c[0],P.z-r.c[1]);
     if(d<32&&d>NEAR&&now>r.nextCall&&$("card").hidden){r.nextCall=now+40000+rr()*20000;const rl=rr()<0.4?reactLine(n):null;bubble(r,rl||tx(pk(n.calls)));}}
