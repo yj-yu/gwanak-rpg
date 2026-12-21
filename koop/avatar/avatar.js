@@ -1034,7 +1034,9 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     this.skeleton.update();
   }
 
-  async function wear(p) {
+  // Keep the fitting room private even when a tab switch triggers an online save.
+  let publicProfile = null;
+  async function wear(p, deferPublication = false) {
     const gen = ++lGen; status = 'loading';
     try {
       const reuse = act && sameP(act.p, p), ins = reuse ? act : await buildInst(p, () => gen === lGen);
@@ -1058,6 +1060,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         if (old) dispInst(old);
       }
       if (wOpen) { studio?.sync(); previewFill(ins); }
+      if (!deferPublication) publicProfile = p;
       prof = p; status = 'ready'; return true;
     } catch (e) { if (gen === lGen) { status = act ? 'ready' : 'error'; console.warn(e); } return false; }
   }
@@ -1123,7 +1126,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   function previewDraft() {
     panelEl?.querySelector('.aw-save-error')?.remove();
     const pending = fitting = { value: draft };
-    pending.done = wear(draft).then(ok => {
+    pending.done = wear(draft, true).then(ok => {
       if (fitting !== pending || !wOpen || draft !== pending.value) return false;
       fitting = null;
       if (!ok) outfitError(wardrobeEnglish()
@@ -1154,6 +1157,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     const saved = globalThis.__game?.npc?.saveNamedLook?.(profile);
     if (saved === false) return false;
     if (saved == null && !storeLook(SKEY, profile)) return false;
+    publicProfile = profile;
     // This display preference is optional. The profile is already durable.
     try { svJ(PKEY, 'avatar'); } catch {}
     if (wOpen && edited()) onOutfitSaved?.(PARTS.map(slot => profile[slot]));
@@ -1168,7 +1172,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       // 편집 중인 옷은 유지하고 취소할 때 돌아갈 모습만 새로 불러온 옷으로 바꾼다.
       const dirty = edited();
       before = structuredClone(next);
-      if (dirty) return true;
+      if (dirty) { publicProfile = before; return true; }
       draft = next;
       past.length = future.length = 0;
     }
@@ -1178,7 +1182,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     let look;
     if (!act && raw && !persist) { look = firstLook = { raw }; ++lGen; }
     await ensureReady();
-    const ok = look ? !!look.worn : await wear(normalize(raw));
+    const ok = look ? !!look.worn : await wear(normalize(raw), persist);
     if (ok && wOpen) { draft = normalize(prof); renderWardrobe(); }
     if (ok && persist) return saveProfile(prof);
     return ok;
@@ -1198,13 +1202,13 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     const g = Mx(0, GL.indexOf(p.acc?.glasses?.[0] || null)), bd = Mn(4, Mx(0, p.bd | 0));
     return 'v' + B36[(p.body === 'f' ? 5 : 0) + Mn(4, Mx(0, (p.bw | 0) + 2))] + PARTS.map(s => B36[Mn(35, Mx(0, slotIds(s).indexOf(p[s])))]).join('') + ['skin', 'hair', 'top', 'bottom'].map(k => cq(p.colors?.[k])).join('') + B36[Mn(35, Mx(0, p.face | 0))] + B36[g * 5 + bd];
   }
-  // Publish runs every frame. Repack only after wear replaces the profile.
+  // Repack only when the public appearance changes.
   let sentProfile, sentToken;
   function onlineToken() {
-    if (!prof) return '';
-    if (prof !== sentProfile) {
-      sentToken = collectionToken(prof, cq) || tok(prof);
-      sentProfile = prof;
+    if (!publicProfile) return '';
+    if (publicProfile !== sentProfile) {
+      sentToken = collectionToken(publicProfile, cq) || tok(publicProfile);
+      sentProfile = publicProfile;
     }
     return sentToken;
   }

@@ -117,6 +117,9 @@ async function exercise(browser, touch, interrupted = false) {
   try {
     await boot();
     const initial = await frame(false);
+    const publicOutfit = () => page.evaluate(() => CampusAvatar.netLook()?.av1);
+    const base = await publicOutfit();
+    assert.ok(base);
     assert.notEqual(initial[1], 2, 'legacy profile was imported');
     await open();
     assert.deepEqual(await slots(), [false,false,false,false]);
@@ -136,6 +139,7 @@ async function exercise(browser, touch, interrupted = false) {
     await click('.aw-cover[aria-pressed="false"]');
     const chosen = await frame(true);
     assert.notDeepEqual(chosen, initial);
+    assert.ok(await publicOutfit() === base, 'the fitting room preview is private');
     if (touch) {
       await page.evaluate(() => {
         const write = Storage.prototype.setItem;
@@ -156,9 +160,11 @@ async function exercise(browser, touch, interrupted = false) {
       assert.deepEqual(await frame(true), chosen);
       assert.match(await notice.innerText(), /저장 공간이 모자라요/);
       assert.equal(await page.evaluate(() => styled.length), 0, 'no credit for failed saves');
+      assert.ok(await publicOutfit() === base, 'a failed save keeps the public outfit');
       await page.evaluate(() => restoreWrites());
     }
     await click('.aw-save');
+    assert.ok(await publicOutfit() === base, 'a local slot is not the active outfit');
     assert.equal(await page.locator('#avatar-wardrobe [role=alert]').count(), 0);
     await click('#aw-ok');
     await page.waitForFunction(() => !CampusAvatar.isOpen);
@@ -169,6 +175,7 @@ async function exercise(browser, touch, interrupted = false) {
     assert(credit[0][0].every(id => typeof id === 'string' && id));
     assert.equal(credit[1].acc, 'k00000d');
     assert.match(credit[1].av1, /^[a-z0-9]{2,16}$/);
+    assert.ok(credit[1].av1 !== base, 'the saved outfit is published');
     const changed = await page.evaluate(() => [...new Set([...Object.keys(original),...Object.keys(localStorage)])]
       .filter(k => original[k] !== localStorage.getItem(k)).sort());
     assert.deepEqual(changed, ['gwanak.avatar.koop.v2','koop.gwanak.looks.v2','koop.gwanak.skin.v2']);
@@ -182,6 +189,7 @@ async function exercise(browser, touch, interrupted = false) {
     await click('#aw-cancel');
     assert.deepEqual(await frame(false), chosen);
     assert.equal(await page.evaluate(() => styled.length), 0, 'no credit for reload or cancel');
+    assert.ok(await publicOutfit() === credit[1].av1, 'cancel after a reload preserves the saved outfit');
     await page.evaluate(() => { __g.fpv = true; });
     await open();
     await frame(true);
@@ -402,8 +410,11 @@ async function checkTransfer(page, frame, open, click, initial) {
   assert.notDeepEqual(draft,incoming);
   await receive('legacy');
   assert.deepEqual(await frame(true), draft);
+  const published = await page.evaluate(() => CampusAvatar.netLook()?.av1);
   await click('#aw-cancel');
   assert.deepEqual(await frame(false), initial);
+  assert.ok(await page.evaluate(() => CampusAvatar.netLook()?.av1) === published,
+    'the restored appearance is public while a local draft is open');
   await receive('current');
   assert.deepEqual(await frame(false), incoming);
   await receive('legacy');
