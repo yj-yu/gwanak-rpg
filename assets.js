@@ -360,7 +360,7 @@ const API=window.ASSETS={looks:LOOKS,makePerson,buildBus,buildGate,buildCat,buil
 // 76동의 새 계단과 좌단은 통행 공간이다. 실외 가구는 같은 현관 왼편 마당을 사용한다.
 const renewedCafeteria=new URLSearchParams(location.search).get("zarts")!=="0";
 API.propDoor=(g,b)=>{
-  const d=b&&b.door!=null&&g.NODES[b.door];if(!d)return null;
+  const d=b&&b.door!=null&&g.NODES[b.propDoor??b.door];if(!d)return null;
   const dx=d[0]-b.c[0],dz=d[1]-b.c[1],length=Math.hypot(dx,dz)||1;
   // At 300 the map door ends in the garage. The outdoor tables and their
   // interaction points belong on the pedestrian forecourt beside the shop.

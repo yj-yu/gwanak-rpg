@@ -138,6 +138,153 @@ function checkCamera(ctx,main){
   g.camera.position.set(33,80,315);
 }
 
+// Run the game's own pedestrian graph, including the nearest-node lookup.
+// This needs to work before the detailed mesh and its colliders are ready.
+function graph(g,ctx) {
+  const page=script('index.html');
+  const roads=page.slice(page.indexOf('const NODES=[],NIDX='),page.indexOf('/* ───────── 장소 고르기'));
+  const grid=page.match(/^const GRID=.*$/m)[0],car=page.match(/^const CAR=.*$/m)[0];
+  assert.ok(roads.includes('function astar(')&&roads.includes('nearestNode('));
+  return vm.runInContext(`(()=>{
+    const {hAt,B,D}=__g;
+    ${grid}
+    ${car}
+    ${roads}
+    return {NODES,ADJ,nearestNode,astar};
+  })()`,ctx);
+}
+
+function checkLink(g,lib,wing) {
+  const stop=g.NODES[wing.door],gate=lib.gate5;
+  const plaza=g.nearestNode(51.8,354.5),junction=g.nearestNode(44.1,373.1);
+  const offset=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+  assert.ok(offset(stop,gate.glass)<2.3,'walk target should be at the public doors');
+  assert.equal(g.nearestNode(...gate.front),wing.door);
+  const walk=g.astar(plaza,wing.door);
+  assert.deepEqual(Array.from(walk),[plaza,junction,wing.door]);
+  assert.deepEqual(Array.from(g.astar(wing.door,plaza)),[wing.door,junction,plaza]);
+  assert.equal(g.astar(junction,wing.door,true),null,'the pavement is not a vehicle shortcut');
+  assert.equal(g.ADJ[wing.door].length,1);
+  // Outdoor furnishings keep their previous entrance. Putting the paired
+  // planters on the navigation point would put one in front of the glass.
+  const props=script("assets.js").split("API.propDoor=")[1].split("API.forget=")[0];
+  const propDoor=new Function("renewedCafeteria","return "+props)(true);
+  const d=propDoor(g,wing);
+  assert.deepEqual([d.x,d.z],Array.from(g.NODES[g.nearestNode(...wing.c)].slice(0,2)));
+  for(const s of [-2.2,2.2]){
+    const pot=[d.x+d.nx*1.6+d.nz*s,d.z+d.nz*1.6-d.nx*s];
+    assert.ok(offset(pot,gate.glass)>4,"a planter should not protrude from the stone at the glass");
+  }
+  const through=offset(g.NODES[plaza],g.NODES[junction])+offset(g.NODES[junction],stop);
+  assert.ok(through>29&&through<30.5);
+  const [a,b]=campus.r[290].p;
+  assert.equal(g.NODES[plaza][0],a[0]);assert.equal(g.NODES[junction][0],b[0]);
+  const visitors=require('../special-npcs.json').npcs.flatMap(n=>n.haunts.filter(h=>h.at==='b:62-1'));
+  assert.equal(visitors.length,3);
+  for(const {off} of visitors){
+    const spot=[stop[0]+off[0],stop[1]+off[1]];
+    for(const point of [stop,gate.glass])assert.ok(offset(point,spot)>7.3,'keep E clear for the doors');
+  }
+}
+
+function checkGate(g,lib,wing) {
+  const gate=lib.gate5,F=lib.frame;
+  assert.equal(wing.en,"Kwanjeong Library");
+  close(F.roof-gate.threshold,42);
+  close(F.roof-6.75-gate.threshold,35.25);
+  assert.ok(F.yT>F.roof);
+  close(F.legU-F.U0,30);
+  close(F.roof-F.legY,33.75);
+  close(F.roof-F.yB,13.5);
+  const n=F.nn,u=F.ax;
+  const bushes=g.scene.children.find(o=>o.isInstancedMesh&&o.count===lib.stats.topiary&&o.geometry.type==="IcosahedronGeometry");
+  assert.ok(bushes,"garden plants remain outside the entrance");
+  const m=new THREE.Matrix4();
+  for(let i=0;i<bushes.count;i++){
+    bushes.getMatrixAt(i,m);
+    const [x,,z]=m.elements.slice(12),dx=x-gate.front[0],dz=z-gate.front[1];
+    const across=u[0]*dx+u[1]*dz,depth=n[0]*dx+n[1]*dz;
+    assert.ok(Math.abs(across)>14.9||depth<-19.1||depth>2.7,
+      "shrub in the forecourt at "+x+", "+z);
+  }
+  const pt=(along,across=0)=>[0,1].map(i=>gate.front[i]+n[i]*along+u[i]*across);
+  const inside=(x,z)=>{
+    let v=false;
+    for(let i=0,j=wing.p.length-1;i<wing.p.length;j=i++){
+      const a=wing.p[i],b=wing.p[j];
+      if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])v=!v;
+    }
+    return v;
+  };
+  for(const side of [-1,1])assert.ok(inside(...pt(.3,side*3.1)),'solid jamb');
+  const block=rayMesh(wing.mesh,THREE.DoubleSide);
+  const ray=new THREE.Raycaster();
+  ray.ray.direction.set(0,-1,0);
+  // A 68 degree first-person frustum at 16:9 reaches 0.85 m from the
+  // player. Leave room in the recess to turn around without clipping.
+  for(const offset of [-1.6,0,1.6]){
+    assert.ok(inside(...pt(gate.depth-.87,offset)),"keep glass behind the near plane");
+    assert.ok(!inside(...pt(.72,offset)),"allow a step into the entrance");
+    const exit=lib.exitStep(wing,pt(.72,offset));
+    assert.ok(exit);
+    for(let k=0;k<2;k++)close(exit[k],-n[k]);
+    assert.ok(!inside(...pt(.72-1.5,offset)));
+  }
+  assert.equal(lib.exitStep(wing,pt(-35)),null);
+  assert.equal(lib.exitStep({dong:"62"},pt(.7)),null);
+  for(const offset of [-2,0,2]){
+    let prev=null;
+    for(let i=-95;i<=17;i++){
+      const [x,z]=pt(i/10,offset);
+      if(i<0||i<=7&&!offset)assert.ok(!inside(x,z),'clear approach');
+      const y=lib.walkTop(x,z);
+      assert.ok(Number.isFinite(y));
+      const ground=g.campusHeight(x,z,undefined,true);
+      assert.ok(y>=ground-.005,'stone under ground at '+i+', '+offset);
+      if(prev!=null)assert.ok(Math.abs(y-prev)<.11,'landing step at '+i+', '+offset);
+      prev=y;
+      ray.ray.origin.set(x,y+2,z);
+      const hit=ray.intersectObject(block,false)[0];
+      assert.ok(hit);
+      close(hit.distance,2);
+    }
+    const [x,z]=pt(-2,offset);
+    ray.ray.origin.set(x,gate.threshold+1.5,z);
+    ray.ray.direction.set(n[0],0,n[1]);
+    const glass=ray.intersectObject(block,false)[0];
+    close(glass.distance,2+gate.depth);
+    assert.ok(inside(...pt(gate.depth+.01,offset)),'glass limits the walk');
+    ray.ray.direction.set(0,-1,0);
+  }
+  block.geometry.dispose();block.material.dispose();
+  // Limit steps where the mapped path meets the new forecourt. The
+  // campus stair at the far edge of the circular plaza has its own treads.
+  {
+    const [plaza,turn]=campus.r[290].p;
+    for(const [a,b,from] of [[plaza,turn,.38],[turn,gate.glass,0]]){
+      let last=null;
+      for(let i=Math.round(from*300);i<=300;i++){
+        const x=a[0]+(b[0]-a[0])*i/300,z=a[1]+(b[1]-a[1])*i/300;
+        const ground=g.campusHeight(x,z,undefined,true),y=lib.walkTop(x,z)??ground;
+        assert.ok(y>=ground-.006,'grass exposed at '+x+', '+z);
+        if(last!==null)assert.ok(Math.abs(y-last)<.09,'step to forecourt at '+x+', '+z);
+        last=y;
+      }
+    }
+  }
+  checkLink(g,lib,wing);
+  for(const [index,count] of [[290,2],[292,1],[412,2]]){
+    const route=campus.r[index].p;
+    for(let k=0;k<count;k++){
+      const a=route[k],b=route[k+1];
+      for(let j=0;j<=150;j++){
+        const x=a[0]+(b[0]-a[0])*j/150,z=a[1]+(b[1]-a[1])*j/150;
+        assert.ok(!inside(x,z),'blocked path '+index+' at '+x+', '+z);
+      }
+    }
+  }
+}
+
 function check(mobile,sloped=false) {
   const B = campus.b.filter(b=>b.d==='62'||b.d==='62-1').map(b=>{
     const x=b.p.map(q=>q[0]), z=b.p.map(q=>q[1]);
@@ -151,7 +298,7 @@ function check(mobile,sloped=false) {
   const ctx=vm.createContext({THREE,__g:g,location:{search:''},innerWidth:mobile?390:1280,innerHeight:800,
     navigator:{userAgent:'node'},performance,URLSearchParams,console,addEventListener(){},
     document:{createElement:()=>({getContext:()=>paint})},
-    setTimeout(){},setInterval(fn){timers.push(fn);},BuildQueue:{add(name,fn){fn();},slices(name,step){jobs.push(step);}}});
+    setTimeout(){},setInterval(fn){timers.push(fn);},BuildQueue:{add(name,fn){Object.assign(g,graph(g,ctx));fn();},slices(name,step){jobs.push(step);}}});
   ctx.window=ctx;
   const tick=()=>timers.forEach(fn=>fn());
   camera.position.set(33,80,315);
@@ -171,15 +318,22 @@ function check(mobile,sloped=false) {
   }
   const far=[main.mesh.geometry,wing.mesh.geometry];
   assert.equal(jobs.length,2);
-  const widths=[];
+  const surfaces=[];
   const a=far[1].attributes;
-  for(let i=0;i<a.ck.count;i++)if(a.ck.getX(i)===0){
+  for(let i=0;i<a.ck.count;i++)if([0,28,29].includes(a.ck.getX(i))){
     close(a.fuv.getX(i),0);
-    widths.push(a.fuv.getX(i+1));
-    close(length(a.position,i,i+1),1.25*a.fuv.getX(i+1));
+    const width=Math.round(a.fuv.getX(i+1));
+    close(length(a.position,i,i+1),1.25*width);
+    const rows=(a.position.getY(i+2)-a.position.getY(i))/2.25;
+    close(rows,Math.round(rows));
+    assert.equal(Math.round(rows),({0:6,28:15,29:9})[a.ck.getX(i)]);
+    surfaces.push(width+'x'+Math.round(rows));
     i+=3;
   }
-  assert.deepEqual(widths.sort((a,b)=>a-b),[24,24,132,132]);
+  // Two long faces are each 108+24 bays (165 m). The two ends
+  // and the inside return are each 24 bays (30 m).
+  assert.deepEqual(surfaces.sort(),['108x6','108x6','24x15','24x15','24x15','24x6','24x9']);
+  checkGate(g,ctx.CentralLib,wing);
   close(wing.top-wing.ground,42.75);
   for(const step of jobs)assert.equal(step(Infinity),true);
   tick();
@@ -202,6 +356,7 @@ function check(mobile,sloped=false) {
     i+=3;
   }
   assert.ok(windows>100);
+  checkGate(g,ctx.CentralLib,wing);
   const folded=near[1].attributes;
   let leaves=0;
   for(let i=0;i<folded.ck.count;i++)if(folded.ck.getX(i)===18){

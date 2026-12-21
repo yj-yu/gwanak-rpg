@@ -14,6 +14,14 @@ const T=window.THREE;if(!T)return;
 const QS=new URLSearchParams(location.search);
 const API=window.CentralLib={ready:false,off:QS.get("clib")==="0",stats:{}};
 if(API.off)return;
+// Estimate the final few metres of the pedestrian approach from the
+// existing plaza junction to gate 5. Append it only to the walking graph,
+// before any characters are placed. Original OSM node indices stay stable.
+API.entranceLink=roads=>{
+  const path=roads.find(r=>r.t==="pedestrian"&&r.p.some(([x,z])=>x===44.1&&z===373.1));
+  if(path)return {t:"footway",p:[[44.1,373.1],[46.84,382.33]]};
+};
+
 const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let sd=11;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
@@ -134,25 +142,27 @@ float clR=-1.0,clM=-1.0,clTilt=0.0;vec3 clE=vec3(0.0);
   vec3 Vw=normalize(cameraPosition-vWP);vec3 Nw=normalize(vWN);vec3 Tw=normalize(vec3(Nw.z,0.0,-Nw.x)+1e-5);
   float vnn=max(dot(Vw,Nw),0.18),vt=dot(Vw,Tw),vy=Vw.y;
   float grain=0.9+0.1*vn2(F*vec2(1.7,1.3))+0.04*(h21(floor(F*24.0))-0.5);
-  if(k<1.0||(k>=18.0&&k<22.0)){
+  bool screen=k<1.0||(k>28.&&k<30.);
+  if(screen||(k>=18.0&&k<22.0)){
     // 거리와 무관하게 같은 열과 반 단의 엇갈림, 같은 유리와 금속을 쓴다.
-    float rows=floor(uBoxH/${GW_HEIGHT}+.5),odd=mod(floor(F.x),2.);
-    float y=(F.y-.5*(uBoxH-rows*${GW_HEIGHT}))/${GW_HEIGHT};
-    vec2 grid=vec2(F.x,k<1.?clamp(y,0.,rows-.001)+odd*.5:F.y);
+    float skin=k<28.?uBoxH:(k<29.?33.75:20.25);
+    float rows=floor(skin/${GW_HEIGHT}+.5),odd=mod(floor(F.x),2.);
+    float y=(F.y-.5*(skin-rows*${GW_HEIGHT}))/${GW_HEIGHT};
+    vec2 grid=vec2(F.x,screen?clamp(y,0.,rows-.001)+odd*.5:F.y);
     vec2 id=floor(grid),d=.5-abs(fract(grid)-.5);
-    bool pane=k<1.?id.y>=odd&&id.y<rows&&mod(id.y+floor(id.x*.5),2.)>.5:k>=21.;
+    bool pane=screen?id.y>=odd&&id.y<rows&&mod(id.y+rows+floor(id.x*.5),2.)>.5:k>=21.;
     if(pane){
       c=mix(vec3(.40,.48,.50),vec3(.67,.71,.69),h21(id));
       clR=.23;clM=.38;
       if(h21(id+3.)<.48)clE=vec3(.87,.76,.53)*uNight*.48;
     }else{
-      bool gold=k<1.?fract(grid.x)<.5:k<19.;
+      bool gold=screen?fract(grid.x)<.5:k<19.;
       c=(gold?vec3(.65,.52,.32):vec3(.62,.56,.43))*(.94+.06*h21(id));
       clR=.49;clM=.28;
-      if(k<1.)clTilt=gold?-.267:.267;
+      if(screen)clTilt=gold?-.267:.267;
     }
     // Panel joints are narrower than one pixel on much of the mobile view.
-    vec2 px=max(fwidth(F),vec2(.001));if(k<1.)px.y/=${GW_HEIGHT};
+    vec2 px=max(fwidth(F),vec2(.001));if(screen)px.y/=${GW_HEIGHT};
     vec2 seam=1.-smoothstep(vec2(0.),vec2(.012,.006)+px*.5,d);
     seam*=min(vec2(1.),vec2(.035,.018)/px);
     c*=1.-.53*max(seam.x,seam.y);
@@ -232,6 +242,25 @@ float clR=-1.0,clM=-1.0,clTilt=0.0;vec3 clE=vec3(0.0);
     c=vec3(.56,.20,.081)*grain;clR=.76;clM=.02;
   }else if(k<24.0){
     c=vec3(.10,.22,.22);clR=.40;clM=.32;
+  }else if(k>30.0&&k<33.0){
+    if(k<31.0){
+      vec2 tile=F/vec2(1.5,.72);tile.x+=.5*mod(floor(tile.y),2.);
+      vec2 edge=min(fract(tile),1.-fract(tile));
+      c=vec3(.171,.157,.142)*grain*(.87+.24*h21(floor(tile)));
+      c*=.77+.23*smoothstep(.001,.014,min(edge.x,edge.y));
+      c*=.82+.18*smoothstep(0.,3.,F.y);clR=.68;clM=.09;
+    }else if(k<32.0){
+      c=mix(vec3(.019,.041,.045),vec3(.090,.136,.154),clamp((F.y+.5)/4.,0.,1.));
+      c*=.71+.19*h21(vec2(floor(F.x),1.));
+      clE=vec3(.98,.72,.41)*(.04+uNight*.31)*smoothstep(.01,1.8,F.y);clR=.17;clM=.6;
+    }else{
+      vec2 tile=F*vec2(1.,2.);tile.x+=.5*mod(floor(tile.y),2.);
+      vec2 edge=min(fract(tile),1.-fract(tile));
+      c=vec3(.56,.515,.445)*grain*(.84+.23*h21(floor(tile)));
+      c*=.76+.24*smoothstep(.001,.018,min(edge.x,edge.y));
+      if(abs(abs(F.x-20.)-5.5)<.5)c*=vec3(.57,.48,.42);
+      clR=.89;clM=.0;
+    }
   }else if(k<25.0||k>27.){
     float glazing;
     c=clGlazing(fract(F),floor(F),max(fwidth(F),vec2(.001)),k>27.,glazing);clR=.26;clM=.36;
@@ -256,7 +285,7 @@ function makeMat(){const m=new T.MeshStandardMaterial({color:0xffffff,roughness:
       .replace("#include <metalnessmap_fragment>","#include <metalnessmap_fragment>\nif(clM>=0.0)metalnessFactor=clM;")
       .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n#ifndef CL_LOW\nif(abs(clTilt)>0.0){vec3 nw=normalize(normalize(vWN)*0.93+normalize(vec3(vWN.z,0.0,-vWN.x)+1e-5)*clTilt);normal=normalize((viewMatrix*vec4(nw,0.0)).xyz);}\n#endif")
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=clE;");};
-  m.customProgramCacheKey=()=>"clib3"+(LOW?"L":"");return m;}
+  m.customProgramCacheKey=()=>"clib4"+(LOW?"L":"");return m;}
 
 /* ───────── 작은 캔버스 텍스처(기둥, 설비, 계단) ───────── */
 function cv(N){const c=document.createElement("canvas");c.translate=false;c.width=c.height=N;return [c,c.getContext("2d")];}
@@ -305,7 +334,7 @@ function* foldedWall(A,a,c,n,yB,yT){
         face4(A,[P(x0,low,d0),P(x1,low,d1),P(x1,high,d1),P(x0,high,d0)],N,
           [[u,row],[v,row],[v,row+1],[u,row+1]],kind);
       }
-      if(row>=odd&&row<rows&&(row+Math.floor(i/2))%2===1){
+      if(row>=odd&&row<rows&&(row+rows+Math.floor(i/2))%2===1){
         leaf(left,right,0,0,21);
         continue;
       }
@@ -414,7 +443,7 @@ function run(G){
   const addWalk=(cx,cz,ry,w,d,top,tag)=>{const ca=Math.cos(ry),sa=Math.sin(ry),r=Math.hypot(w,d)/2;const o={cx,cz,ca,sa,hw:w/2,hd:d/2,top,tag};WALK.push(o);
     for(let gx=Math.floor((cx-r)/WC);gx<=Math.floor((cx+r)/WC);gx++)for(let gz=Math.floor((cz-r)/WC);gz<=Math.floor((cz+r)/WC);gz++){const k=gx+","+gz;if(!WG.has(k))WG.set(k,[]);WG.get(k).push(o);}return o;};
   const walkHit=(x,z)=>{const l=WG.get(Math.floor(x/WC)+","+Math.floor(z/WC));if(!l)return null;let best=null;
-    for(const w of l){const dx=x-w.cx,dz=z-w.cz;const lx=dx*w.ca-dz*w.sa,lz=dx*w.sa+dz*w.ca;if(Math.abs(lx)>w.hw||Math.abs(lz)>w.hd)continue;const t=typeof w.top==="function"?w.top(lz):w.top;if(!best||t>best.y)best={y:t,w};}
+    for(const w of l){const dx=x-w.cx,dz=z-w.cz;const lx=dx*w.ca-dz*w.sa,lz=dx*w.sa+dz*w.ca;if(Math.abs(lx)>w.hw||Math.abs(lz)>w.hd)continue;const t=typeof w.top==="function"?w.top(lz,lx):w.top;if(!best||t>best.y)best={y:t,w};}
     // The mapped flight by the pond overlaps the cafeteria's own treads.
     // Leave the entrance to Roads once the detailed stairs have been built.
     if(best?.w.tag==="steps"&&window.ZoneHumSoc?.jahaSteps?.(x,z)!=null)return null;
@@ -460,23 +489,50 @@ function run(G){
   const {ground:gMinStrip,top:yT}=BuildingGeometry.libraryRoof("62-1",pS,hAt);
   // 유태용, 관정관 건축이야기(2016) 2쪽은 최고 높이 42.75m, 13쪽은 1층부터 지붕까지 37.5m다.
   // 여기서는 기존 띠 최저 지면을 최고 높이의 기준으로 유지한다. 상부 세 층은 112.5m 트러스에 걸친다.
-  const yB=yT-16,yR=yT-.9;
-  U.uBoxH.value=yT-yB;
+  // Gate 5 faces the plaza. The recess and the bay sizes are estimates
+  // from the outdoor photograph on p.20 and the ground floor plan.
+  const gateU=U0+14.4,gateV=V0+1.5,width=5.6,depth=1.8;
+  const gateL=gateU-width/2,gateR=gateU+width/2;
+  const legU=U0+30,coreL=U0+5.75,coreRgt=legU-1.25;
+  const groundAt=(u,v)=>{const pt=PU(u,v);return Math.max(surface(...pt),hAt(...pt));};
+  let threshold=-Infinity;
+  for(let j=0;j<=8;j++)for(const v of [gateV,gateV+depth]){
+    threshold=Math.max(threshold,groundAt(gateL+width*j/8,v)+.06);
+  }
+  const lintel=threshold+3.35;
+  // The current 1F (Gate 5 and gallery) is B1 at 100.50 in the section
+  // on p.13. The present 2F study garden is the old 1F at 105.00.
+  // Upper reading floor 135.75, roof slab 142.50. Match the 42.75 m
+  // overall height on the existing site datum with the roof plant.
+  const roof=threshold+42,yB=roof-6*GW_HEIGHT,yR=roof-.9;
+  const legY=roof-15*GW_HEIGHT;
+  U.uBoxH.value=roof-yB;
+  // Leave by the same door. The centre of the 165 m span points sideways
+  // from here. Other sides of this building keep the normal exit rule.
+  API.exitStep=(b,o)=>{
+    if(b!==B621||Math.abs(uOf(...o)-gateU)>width/2+.5)return null;
+    const d=UV(...o)[1]-gateV;
+    return d>=-2.5&&d<=depth?[-nn[0],-nn[1]]:null;
+  };
   {const A=Acc(),edges=[],distant=Acc();const g=(x,z)=>foundation(x,z)-0.8;
-    const box=[PU(U0,V0),PU(U1,V0),PU(U1,V1),PU(U0,V1)];const s=Math.sign(area(box))||1;
+    const rect=(a,b)=>[PU(a,V0),PU(b,V0),PU(b,V1),PU(a,V1)];
+    const box=rect(U0,U1),leg=rect(U0,legU),span=rect(legU,U1),s=Math.sign(area(box))||1;
     const nOf=(a,c)=>{const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);return [s*dz/L,-s*dx/L];};
-    const fyB=y=>y-yB;
-    for(let i=0;i<4;i++){
-      const a=box[i],c=box[(i+1)%4],n=nOf(a,c);
-      // Both meshes count panels from the same end, increasing along the shader tangent.
-      const first=s>0?c:a,last=s>0?a:c;
-      wall(distant,first,last,yB,yB,yT,yT,n,0,fyB,first[1]*n[0]-first[0]*n[1],GW_WIDTH);
-      edges.push([first,last,n,yB,yT]);
-    }
-    // 상자 밑면(포털 천장 포함), 옥상, 안쪽 파라펫, 두겁
-    cap(A,box,null,yB,false,2);
-    const ib=offsetRaw(box,0.35);cap(A,ib,null,yR,true,3);cap(A,box,[ib],yT,true,4);
-    for(let i=0;i<4;i++){const a=ib[i],c=ib[(i+1)%4];const n=nOf(a,c);wall(A,a,c,yR,yR,yT,yT,[-n[0],-n[1]],4,y=>y);}
+    // Split both long faces at a whole 1.25 m bay. Keep the panel
+    // phase and the stagger of the glazing identical at both distances.
+    const screen=(r,i,lo,hi,kind)=>{
+      const a=r[i],b=r[(i+1)%4],n=nOf(a,b);
+      const first=s>0?b:a,last=s>0?a:b;
+      wall(distant,first,last,lo,lo,hi,hi,n,kind,y=>y-lo,first[1]*n[0]-first[0]*n[1],GW_WIDTH);
+      edges.push([first,last,n,lo,hi]);
+    };
+    for(const i of [0,1,2])screen(span,i,yB,roof,0);
+    for(const i of [0,2,3])screen(leg,i,legY,roof,28);
+    screen(leg,1,legY,yB,29);
+    cap(A,span,null,yB,false,2);
+    cap(A,leg,null,legY,false,2);
+    const ib=offsetRaw(box,0.35);cap(A,ib,null,yR,true,3);cap(A,box,[ib],roof,true,4);
+    for(let i=0;i<4;i++){const a=ib[i],c=ib[(i+1)%4];const n=nOf(a,c);wall(A,a,c,yR,yR,roof,roof,[-n[0],-n[1]],4,y=>y);}
     // 하부 기단(띠 안, 포털 북동쪽 + 남서쪽 코어): 땅에서 상자 밑까지 짙은 회색 석재와 유리 출입구(사진 lib-ref3). 무늬 높이는 블록 최저 지면 기준
     const blk=(u0,u1,v0,v1,k,top=yB)=>{const r=[PU(u0,v0),PU(u1,v0),PU(u1,v1),PU(u0,v1)];const sr=Math.sign(area(r))||1;const gm=Math.min(...r.map(q=>hAt(q[0],q[1])));
       for(let i=0;i<4;i++){const a=r[i],c=r[(i+1)%4];const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);wallG(A,a,c,g,()=>top,[sr*dz/L,-sr*dx/L],k,y=>y-gm,5,i*11);}return r;};
@@ -484,7 +540,75 @@ function run(G){
     cap(A,baseR,null,yB-8.3,true,13);
     const endCore=U0+112.5+17;
     blk(endCore,U1-1.2,V0+2,V1-2.6,5);
-    const coreR=blk(U0+0.8,PU0-0.6,V0+1.5,V1-1.5,5);
+    // Follow the actual recess up to the glass in both the model
+    // and the collision contour.
+    const flank=[[coreL,gateV],[gateL,gateV],[gateL,gateV+depth],[gateR,gateV+depth],
+      [gateR,gateV],[coreRgt,gateV],[coreRgt,V1-3],[gateR,V1-3],
+      [gateR,0],[coreL,0]];
+    const facade=flank.map(q=>PU(...q));
+    // Recessed handles, jambs and the 0.5 m near plane all need clearance.
+    // Preserve the full width of the glazing and the two central door leaves.
+    const coreR=flank.map(([u,v],i)=>{
+      if(i<1||i>4)return PU(u,v);
+      return PU(u+(i<=2?1:-1),v-(i===2||i===3?1:0));
+    });
+    for(let i=0;i<facade.length;i++){
+      const a=facade[i],b=facade[(i+1)%facade.length],n=nOf(a,b);
+      wallG(A,a,b,g,()=>i>=1&&i<=3?lintel:legY,n,i===2?31:30,y=>y-threshold,2);
+    }
+    const a=facade[1],b=facade[4];
+    wall(A,a,b,lintel,lintel,legY,legY,nOf(a,b),30,y=>y-threshold);
+    cap(A,facade.slice(1,5),null,lintel,false,30);
+    API.gate5={front:PU(gateU,gateV),glass:PU(gateU,gateV+depth),width,depth,threshold,lintel};
+    // Both the stone surface and walking height use the same triangles.
+    // Ease the height of the landing back into the slope at either edge.
+    const ry=Math.atan2(-(flip?-1:1)*ax[1],(flip?-1:1)*ax[0]);
+    addWalk(...PU(gateU,gateV+depth/2),ry,width,depth+.002,threshold,"gate5");
+    const cols=40,rows=26,step=.7,half=cols*step/2,len=rows*step;
+    const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+    const endGrade=Array.from({length:cols+1},(_,i)=>surface(...PU(gateU+(i-cols/2)*step,gateV-len)));
+    const sideGrade=Array.from({length:rows+1},(_,j)=>surface(...PU(gateU-9.1,gateV+(j-rows)*step)));
+    const sample=(i,j)=>{
+      const u=(i-cols/2)*step,v=(j-rows)*step;
+      const q=PU(gateU+u,gateV+v);
+      // Fade below the circular paving from landmarks.js at the uphill corner.
+      const radius=Math.hypot(q[0]-49.94,q[1]-353.42);
+      const outside=ease((radius-13.4)/1.35);
+      const base=surface(...q)+.034+.033*outside;
+      // Fan the landing out towards the plaza and blend into the terrain.
+      const mix=ease((half-Math.abs(u))/4.6)*outside;
+      // The west path bends around the corner. Limit the fill from both
+      // open edges so the turn does not become a hump or a drop.
+      const end=endGrade[i]+.067+.36*(len+v);
+      const west=sideGrade[j]+.067+.34*(u+9.1);
+      const slope=Math.hypot(v,Math.max(0,Math.abs(u)-width/2),1.4)-1.4;
+      const target=Math.min(threshold-.16*slope,threshold+.216*(radius-27.64),end,west);
+      const y=j===rows&&Math.abs(u)<=width/2?threshold:base+Math.max(0,target-base)*mix;
+      return [q[0],y,q[1]];
+    };
+    const grid=Array.from({length:rows+1},(_,j)=>Array.from({length:cols+1},(_,i)=>sample(i,j)));
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+      face4(A,[grid[j][i],grid[j][i+1],grid[j+1][i+1],grid[j+1][i]],
+        [0,1,0],[[i,j],[i+1,j],[i+1,j+1],[i,j+1]],32);
+    }
+    // Share the apron vertices across the threshold. A single long
+    // edge here can leave a thin crack at the door on float32 hardware.
+    const seam=grid[rows];
+    const back=i=>{const q=PU(gateU+(i-cols/2)*step,gateV+depth);return [q[0],threshold,q[1]];};
+    const first=Math.round((half-width/2)/step);
+    for(let i=first;i<cols-first;i++){
+      const v=rows+depth/step;
+      face4(A,[seam[i],seam[i+1],back(i+1),back(i)],[0,1,0],
+        [[i,rows],[i+1,rows],[i+1,v],[i,v]],32);
+    }
+    const landing=(lz,lx)=>{
+      const u=clamp((lx+half)/step,0,cols),v=clamp((lz*s+len/2)/step,0,rows);
+      const i=Math.min(cols-1,Math.floor(u)),j=Math.min(rows-1,Math.floor(v)),a=u-i,b=v-j;
+      const q=grid[j],r=grid[j+1];
+      return q[i][1]*(1-Math.max(a,b))+r[i+1][1]*Math.min(a,b)+
+        (a>b?q[i+1][1]*(a-b):r[i][1]*(b-a));
+    };
+    addWalk(...PU(gateU,gateV-len/2),ry,half*2,len,landing,"gate5");
     // A continuous glazed gallery hangs below the screen. Its underside is
     // visible from the uphill car park, with a clear slot over the lower roof.
     const gallery=[PU(PU1,V0+3.5),PU(endCore,V0+3.5),PU(endCore,V1-2.3),PU(PU1,V1-2.3)];
@@ -498,15 +622,13 @@ function run(G){
       const q=PU(u,V1-2.25);
       COLS.push([q[0],yB-4.7,q[1],.065,4.05,.10,Math.atan2(-ax[1],ax[0]),0x818887]);
     }
-    // 코어 모서리 어두운 석재 기둥 띠(아래 6m)
-    for(const [u,v] of [[U0+0.8,V0+1.5],[PU0-0.6,V0+1.5],[PU0-0.6,V1-1.5],[U0+0.8,V1-1.5]]){const q=PU(u,v);const gq=hAt(q[0],q[1]);COLS.push([q[0],gq-0.3,q[1],1.6,yB-gq+0.3,1.6,Math.atan2(ax[0],ax[1]),0x56565a]);}
     // 포털: 북동쪽 유리층 앞에 메가 기둥 두 개, 천장에 가로 보
     for(const v of [V1-1.2,Math.max(V1-vMax+1.2,1.2)]){const q=PU(PU1-0.9,v);const gq=hAt(q[0],q[1]);COLS.push([q[0],gq-0.3,q[1],1.8,yB-gq+0.3,1.8,Math.atan2(ax[0],ax[1]),0x5c5c60]);}
     for(let v=V0+3;v<V1-1;v+=6){const q=PU((PU0+PU1)/2,v);COLS.push([q[0],yB-1.1,q[1],PU1-PU0,1.1,0.6,Math.atan2(ax[0],ax[1])+Math.PI/2,0x3e3e40]);}
-    API.frame={O,ax,nn,flip,bl,U0,U1,V0,V1,PU0,PU1,yB,yT,tuC};
+    API.frame={O,ax,nn,flip,bl,U0,U1,V0,V1,PU0,PU1,yB,yT,roof,legU,legY,tuC};
     // 옥상 설비: 남서쪽 큰 설비 박스(사진), 북동쪽 작은 박스, 실외기 줄
     const rb=(u0,u1,v0,v1,h,col)=>{const q=PU((u0+u1)/2,(v0+v1)/2);ROOFI.push([q[0],yR,q[1],u1-u0,h,v1-v0,Math.atan2(-ax[1],ax[0]),col]);};
-    rb(-14,8,V0+6,V0+18,4.2,0xc9c8c2);rb(120,126,V0+8,V0+16,3.0,0xbdbcb6);rb(38,44,V0+10,V0+14,2.6,0xb5b5b0);
+    rb(-14,8,V0+6,V0+18,yT-yR,0xc9c8c2);rb(120,126,V0+8,V0+16,Math.min(3,yT-yR),0xbdbcb6);rb(38,44,V0+10,V0+14,Math.min(2.6,yT-yR),0xb5b5b0);
     {const gr=[PU(48,V0+3),PU(118,V0+3),PU(118,V1-3),PU(48,V1-3)];cap(A,gr,null,yR+0.06,true,6);}// 옥상 정원(투어 '관정관 옥상정원')
     // Four long grey strips and their transverse seams are visible in the roof image.
     for(const v of [V0+4.5,V0+9.8,V0+15.1,V0+20.4]){
@@ -519,7 +641,7 @@ function run(G){
     }
     installFacade(B621,A,distant,edges,foldedWall);
     // 높이, 이름표
-    B621.fl=8;B621.floorSource="서울대 중앙도서관 층별안내 8층";B621.ground=gMinStrip;B621.h=B621.H=yT-gMinStrip;B621.top=yT;if(B621.labelS)B621.labelS.position.y=yT+5;
+    B621.en="Kwanjeong Library";B621.fl=8;B621.floorSource="서울대 중앙도서관 층별안내 8층";B621.ground=gMinStrip;B621.h=B621.H=yT-gMinStrip;B621.top=yT;if(B621.labelS)B621.labelS.position.y=yT+5;
     // 충돌: 포털 부분을 비우고(지나갈 수 있게) 띠의 북동쪽만 b.p, 남서쪽 코어는 buildingAt 감싸기로
     const keep=pS.filter(q=>uOf(q[0],q[1])>PU1+1);const np=[PU(PU1,0),PU(PU1,vMax)];
     const nP=keep.length>=2?clean(np.concat(keep)):null;
@@ -742,6 +864,11 @@ function run(G){
       const juni=rnd()<0.55;const s=juni?0.6+rnd()*0.45:0.4+rnd()*0.3;const g=gH(x,z);
       TOPI.push([x,g+s*(juni?0.72:0.45),z,s*(juni?1.0:1.35),s*(juni?0.86:0.6),s*(juni?1.0:1.2),rnd()*6,juni?(rnd()<0.5?0x34552f:0x3d6236):(rnd()<0.5?0x4f7a3a:0x5d8742)]);}}
   if(TOPI.length>220)TOPI.length=220;
+  // Keep the random sequence outside the work area unchanged.
+  for(let i=TOPI.length-1;i>=0;i--){
+    const [x,,z]=TOPI[i],v=UV(x,z)[1]-gateV;
+    if(v>-19.4&&v<depth+1.2&&Math.abs(uOf(x,z)-gateU)<15.2)TOPI.splice(i,1);
+  }
   if(TOPI.length){const geo=new T.IcosahedronGeometry(1,1);const tm=new T.MeshLambertMaterial({color:0xffffff});const im=new T.InstancedMesh(geo,tm,TOPI.length);const o3=new T.Object3D(),col=new T.Color();
     TOPI.forEach((r,i)=>{o3.position.set(r[0],r[1],r[2]);o3.rotation.set(0,r[6],0);o3.scale.set(r[3],r[4],r[5]);o3.updateMatrix();im.setMatrixAt(i,o3.matrix);im.setColorAt(i,col.set(r[7]));});
     im.instanceMatrix.needsUpdate=true;im.instanceColor.needsUpdate=true;im.castShadow=true;im.receiveShadow=true;im.computeBoundingSphere();scene.add(im);EX2.push(im);}
@@ -768,6 +895,14 @@ function run(G){
     ag.fillStyle="#f2f0ea";ag.font="bold 58px 'Noto Sans KR','Malgun Gothic',sans-serif";ag.textAlign="center";ag.textBaseline="middle";ag.fillText("도 라 지",384,322);}
   ag.fillStyle="#ffffff";ag.fillRect(0,384,256,128);eg.fillStyle="#ffffff";eg.fillRect(132,388,120,120);
   const R_WOOD=RG(0,0,256,256),R_CEIL=RG(256,0,256,256),R_STEEL=RG(0,256,256,128),R_SIGN=RG(256,256,256,128),R_WHITE=RG(0,388,120,120),R_GLOW=RG(132,388,120,120);
+  // The existing atlas has one unused rectangle. Letter the small
+  // plaque beside the glass without a second texture or a sprite.
+  const gateLabel=window.I18N?.L?.("관정관","Kwanjeong")||"관정관";
+  ag.fillStyle="#514d49";ag.fillRect(256,384,256,128);
+  ag.textAlign="left";ag.textBaseline="middle";ag.fillStyle="#e6d6ae";
+  ag.font="600 41px sans-serif";ag.fillText(gateLabel,276,426,214);
+  ag.fillStyle="#e6dbc1";ag.font="500 24px sans-serif";ag.fillText("GATE 5",278,474);
+  const R_GATE=RG(256,384,256,128);
   const amap=new T.CanvasTexture(acv);amap.colorSpace=T.SRGBColorSpace;amap.anisotropy=4;const aemi=new T.CanvasTexture(ecv);aemi.colorSpace=T.SRGBColorSpace;
 
   // 쌓개: q4(네 점, 법선, uv 4, 색) 감김 자동, wbox(중심, 축 A, 반길이 ha, 반폭 hb, 아래, 위, 색, uv 칸, 앞(+A)칸, 뒤(-A)칸)
@@ -783,6 +918,21 @@ function run(G){
       q4(S,[[fc[0]-R[0]*hw,h0,fc[1]-R[1]*hw],[fc[0]+R[0]*hw,h0,fc[1]+R[1]*hw],[fc[0]+R[0]*hw,h1,fc[1]+R[1]*hw],[fc[0]-R[0]*hw,h1,fc[1]-R[1]*hw]],[n[0],0,n[1]],ruv(rr),col);}
     const K=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[c[0]+A[0]*ha*i+B[0]*hb*j,c[1]+A[1]*ha*i+B[1]*hb*j]);
     q4(S,K.map(k=>[k[0],h1,k[1]]),[0,1,0],ruv(r),col);q4(S,K.map(k=>[k[0],h0,k[1]]),[0,-1,0],ruv(r),col);};
+  // Metal frames and push bars sit in the recess, clear of the walk.
+  {
+    const front=[-nn[0],-nn[1]],back=gateV+depth;
+    const detail=(u,v,w,d,y,h,col,face)=>wbox(DA,PU(gateU+u,v),front,d/2,w/2,
+      threshold+y,threshold+y+h,col,R_WHITE,face);
+    for(const i of [-2,-1,0,1,2])detail(i*width/4,back-.053,.062,.093,0,3.35,0x514e4b);
+    for(const y of [.045,2.44,3.26])detail(0,back-.068,width,.106,y,.084,0x716d65);
+    for(const sign of [-1,1]){
+      detail(sign*.145,back-.152,.037,.045,.77,.67,0xd9cbbb);
+      for(const y of [.80,1.41])detail(sign*.145,back-.098,.04,.1,y,.035,0xb9ae9e);
+      detail(sign*1.28,gateV+.50,.65,.18,3.295,.052,0xfff8e9,R_GLOW);
+    }
+    detail(0,back-.018,width,.028,.9,.066,0x97a8ac);
+    detail(-width/2-1.63,gateV-.052,2.46,.094,.43,1.2,0xfefbf6,R_GATE);
+  }
   const addGeo=(S,geo,m4,col,r)=>{const g=geo.index?geo.toNonIndexed():geo.clone();g.applyMatrix4(m4);const p=g.attributes.position.array,n=g.attributes.normal.array;col=C3(col);
     const uu=(r.u0+r.u1)/2,vv=(r.v0+r.v1)/2;for(let i=0;i<p.length/3;i++){S.p.push(p[i*3],p[i*3+1],p[i*3+2]);S.n.push(n[i*3],n[i*3+1],n[i*3+2]);S.u.push(uu,vv);S.c.push(col[0],col[1],col[2]);}g.dispose();};
   const M4=new T.Matrix4(),QQ=new T.Quaternion(),VV=new T.Vector3(),SS=new T.Vector3();

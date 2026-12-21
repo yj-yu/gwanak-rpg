@@ -854,7 +854,8 @@ for(const b of NAMED){const s=makeLabel(b.label);s.position.set(b.c[0],b.top+5,b
 const NODES=[],NIDX=new Map(),ADJ=[];
 const nk=p=>Math.round(p[0]*2)+","+Math.round(p[1]*2);
 function nodeOf(p){const k=nk(p);let i=NIDX.get(k);if(i===undefined){i=NODES.length;NODES.push([p[0],p[1],hAt(p[0],p[1])]);NIDX.set(k,i);ADJ.push([]);}return i;}
-for(const r of D.r){if(/trunk|primary$|construction/.test(r.t)&&!/link/.test(r.t))continue;
+const libraryWalk=window.CentralLib?.entranceLink?.(D.r);
+for(const r of libraryWalk?[...D.r,libraryWalk]:D.r){if(/trunk|primary$|construction/.test(r.t)&&!/link/.test(r.t))continue;
   for(let i=1;i<r.p.length;i++){const a=nodeOf(r.p[i-1]),b=nodeOf(r.p[i]);if(a===b)continue;const A=NODES[a],Bn=NODES[b];const d=Math.hypot(A[0]-Bn[0],A[1]-Bn[1]);const dh=Bn[2]-A[2];
     const car=CAR(r.t);ADJ[a].push([b,d*(1+Math.max(0,dh)/d*5)*(car?1.15:1),car]);ADJ[b].push([a,d*(1+Math.max(0,-dh)/d*5)*(car?1.15:1),car]);}}
 // 가장 큰 연결 덩어리만 사용
@@ -920,6 +921,11 @@ function astar(s,t,carOnly,nodes=NODES,adj=ADJ,edgesAt){
 for(const b of B){
   const entrance=b.dong==="57"?[183.9,-415.9]:b.c;
   b.door=nearestNode(entrance[0],entrance[1]);
+  if(b.dong==="62-1"&&libraryWalk){
+    // Seat the flowerpots and building stone on the original terrace.
+    b.propDoor=b.door;
+    b.door=nearestNode(...libraryWalk.p[1]);
+  }
 }
 
 /* ───────── 장소 고르기 ───────── */
@@ -1460,7 +1466,10 @@ function freeSpot(x,z,awayX,awayZ){// 건물 밖 빈자리를 찾는다: 건물 
   for(let r=2;r<80;r+=2)for(let k=0;k<16;k++){const a=a0+(k%2?1:-1)*Math.ceil(k/2)*Math.PI/8;const nx=x+Math.cos(a)*r,nz=z+Math.sin(a)*r;if(!buildingAt(nx,nz,0))return [nx,nz];}
   return [x,z];}
 function exitBuilding(){const b=P.inside;P.inside=null;$("card").hidden=true;P.obj.visible=true;
-  const o=P.outPos||[b.c[0],b.c[1]];const dx=o[0]-b.c[0],dz=o[1]-b.c[1],d=Math.hypot(dx,dz)||1;const f=freeSpot(o[0]+dx/d*1.5,o[1]+dz/d*1.5,b.c[0],b.c[1]);P.x=f[0];P.z=f[1];}
+  const o=P.outPos||[b.c[0],b.c[1]];
+  const step=window.CentralLib?.exitStep?.(b,o);
+  const [dx,dz]=step||[o[0]-b.c[0],o[1]-b.c[1]],d=Math.hypot(dx,dz)||1;
+  const f=freeSpot(o[0]+dx/d*1.5,o[1]+dz/d*1.5,b.c[0],b.c[1]);P.x=f[0];P.z=f[1];}
 function eat(b,meal){P.ateMeal[meal]=true;const r=activeRumor();const special=r&&r.food===b&&meal==="점심";const cost=special?6000:5000;P.pay-=cost;P.st=Math.min(STMAX(),P.st+(special?70:50));
   P.dexF.add(b.label+(special?" 특식":""));toast(`${b.label}에서 ${meal}${special?" (특식이 진짜였다!)":""} −${cost.toLocaleString()}원`);badge("meal","첫 학식");if(meal==="점심")checkQuests("food",b);if(special)post("익명","특식 진짜 나옴. 소문 믿길 잘했다");renderBuildingCard(b);sideDirty=true;}
 function skipMinutes(m){if(window.__mclock){P.st=Math.max(0,P.st-Math.min(8,m/20));return;}/* 함께하기: 공동 시계라 시간을 건너뛰지 않는다. 대신 걸린 시간만큼 체력이 조금 든다(1시간에 3) */const end=tmin+m;while(tmin<end){simStep(Math.min(2,end-tmin),true);}}

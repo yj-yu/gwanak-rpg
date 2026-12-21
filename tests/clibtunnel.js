@@ -26,7 +26,7 @@ console.log(JSON.stringify(await walk('tunnel',tn)));
 const pt=await p.evaluate(()=>{const F=CentralLib.frame;const P=(u,v)=>[F.O[0]+F.ax[0]*u+F.nn[0]*v,F.O[1]+F.ax[1]*u+F.nn[1]*v];return [[57,358],[62.2,362.2],[69.8,367.9],[94.1,383.9],[97,386]];});
 console.log(JSON.stringify(await walk('portal',pt)));
 // 벽은 막히는지: 통로 벽 바깥 1m, 코어 안
-console.log(await p.evaluate(()=>{const TN=CentralLib.tunnel,g=__g;const w=TN.at(TN.L/2,TN.hw+1.5),c=CentralLib.core;const cc=[c.reduce((s,q)=>s+q[0],0)/4,c.reduce((s,q)=>s+q[1],0)/4];
+console.log(await p.evaluate(()=>{const TN=CentralLib.tunnel,g=__g;const w=TN.at(TN.L/2,TN.hw+1.5),c=CentralLib.core;const cc=[c.reduce((s,q)=>s+q[0],0)/c.length,c.reduce((s,q)=>s+q[1],0)/c.length];
   const b62=g.B.find(b=>b.dong==="62"),b621=g.B.find(b=>b.dong==="62-1");const pip=(x,z,pts)=>{let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const xi=pts[i][0],zi=pts[i][1],xj=pts[j][0],zj=pts[j][1];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))ins=!ins;}return ins;};
   const mid=TN.at(TN.L/2,0);return JSON.stringify({wallBlocked:pip(w[0],w[1],b62.p),tunnelOpen:!pip(mid[0],mid[1],b62.p),coreBlocked:pip(cc[0],cc[1],b621.p)});}));
 // 스크린샷: 카메라 고정

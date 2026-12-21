@@ -82,7 +82,7 @@ function numSlot(t){if(NSLOT.has(t))return NSLOT.get(t);if(nK>=210)return -1;con
   ng.fillStyle="#efe9da";ng.textAlign="center";ng.textBaseline="middle";ng.font=`700 ${t.length>4?30:36}px ${FONT}`;SignLettering.line(ng,t,x+NSW/2,y+NSH/2+2,NSW-8,(.62/.30)/(NSW/NSH));NSLOT.set(t,k);return k;}
 const stones=[];
 {const seen=new Set();for(const b of G.B){if(!b.dong||!b.inCampus||b.door==null||seen.has(b)||!G.NODES[b.door])continue;if(!/^\d{1,3}(-\d{1,2})?$/.test(b.dong))continue;seen.add(b);
-  const d=G.NODES[b.door],dx=d[0]-b.c[0],dz=d[1]-b.c[1],l=Math.hypot(dx,dz)||1,nx=dx/l,nz=dz/l;
+  const d=G.NODES[b.propDoor??b.door],dx=d[0]-b.c[0],dz=d[1]-b.c[1],l=Math.hypot(dx,dz)||1,nx=dx/l,nz=dz/l;
   for(const [f,s] of [[2.6,3.6],[2.6,-3.6],[3.4,5],[3.4,-5],[1.8,2.8],[1.8,-2.8]]){const x=d[0]+nx*f+nz*s,z=d[1]+nz*f-nx*s;if(!clear(x,z,0.9,{pad:0.4,lm:4}))continue;const k=numSlot(b.dong);if(k<0)break;
     stones.push({x,z,ry:Math.atan2(nx,nz),k,dong:b.dong});use(x,z,0.9);break;}}}
 const SGEO=(()=>{const l=[box("#9d978c",0,0.06,0,1.0,0.12,0.5),box("#b3ada2",0,0.45,0,0.82,0.7,0.32),box("#a29c91",0,0.82,0,0.86,0.05,0.36)];return merge(l);})();
