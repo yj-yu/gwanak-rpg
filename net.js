@@ -615,7 +615,7 @@ function saveNow(force) {
   // 바뀐 게 있는지: 저장 시각, 게임 시계처럼 저절로 변하는 값은 빼고 비교한다
   let sig = ""; try { sig = String(hash(JSON.stringify([rpg && { ...rpg, savedAt: 0, game: 0 }, ls.o]))); } catch (e) {}
   if (!force && sig && sig === saveSig) return false;
-  if (!force && Date.now() - lastSaveAt < 8500) return false;
+  if (!force && saveDelay() > 0) return false;
   let s = JSON.stringify(blob); if (s.length > 92000) { blob.ls = {}; blob.lsFull = false; s = JSON.stringify(blob); }
   // 아직 역할을 고르지 않았으면(게임 시작 전) 공개 정보만 보낸다. 빈 진행으로 서버 세이브를 덮지 않는다.
   const ok = send(started ? { t: "save", blob: s, pub: myPub(), base: ST.lastUp || 0, force: force ? 1 : 0 } : { t: "save", pub: myPub() });
@@ -629,6 +629,7 @@ function saveNow(force) {
   else if (force) G.toast("서버에 연결돼 있지 않아요");
   return ok;
 }
+function saveDelay() { return 8500 - (Date.now() - lastSaveAt); }
 function autoSave() { if (document.hidden || Date.now() - lastAct > 3 * 60e3 || document.getElementById("gm-title")) return false; return saveNow(); }   // 시작 화면에서는 올리지 않는다(뒤에서 시작된 판이 서버 세이브를 덮지 않게)
 function applyBlob(str, at) {
   let b; try { b = JSON.parse(str); } catch (e) { return G.toast("세이브를 읽지 못했어요"); }
@@ -1144,7 +1145,19 @@ ${blocks.size ? `<p style="margin-top:8px">차단한 사람 ${blocks.size}명</p
   $("net-dodel").onclick = () => { const h = $("net-mehint"); if (!$("net-dodel").dataset.sure) { $("net-dodel").dataset.sure = 1; $("net-dodel").textContent = "정말 지우기 (되돌릴 수 없음)"; h.textContent = me.hasPin === false ? "확인용 비밀번호 칸에 캐릭터 이름을 넣고 한 번 더 누르세요." : "비밀번호를 넣고 한 번 더 누르면 캐릭터와 서버 세이브가 지워져요."; h.className = "bad"; return; }
     send({ t: "delete", pin: mepin(), confirm: mepin() }); };
   lob.querySelectorAll("button[data-unb]").forEach(b => b.onclick = () => { block(b.dataset.unb, false); setTimeout(lobbyMe, 300); });
-  $("net-save").onclick = () => saveNow(true);
+  // A fresh automatic save also starts the server cooldown. Never send a
+  // rejected manual save or advance its local timestamp. A timer only restores
+  // the button, since a delayed forced write could replace a newer save.
+  const saveButton = $("net-save");
+  const refreshSave = () => {
+    const wait = Date.now() < lastSaveAt ? 0 : saveDelay();
+    saveButton.disabled = wait > 0;
+    saveButton.textContent = wait > 0 ? IL.L("잠시 후 저장 가능","Save available soon") : IL.L("지금 서버에 저장","Save to server now");
+    if (wait > 0) setTimeout(() => { if (saveButton.isConnected) refreshSave(); }, wait);
+    return wait <= 0;
+  };
+  saveButton.onclick = () => { if (refreshSave() && saveNow(true)) refreshSave(); };
+  refreshSave();
   { const a = lob.querySelector(".acts"), b = document.createElement("button"); b.type = "button"; b.id = "net-sharegps";
     const lab = () => { b.textContent = ST.shareGps ? "📍 실제 위치 보이기: 켬" : "📍 실제 위치 보이기: 끔"; }; lab();
     b.title = "실제 위치 연동(📍 GPS)을 켰을 때, 내 아바타 위치(진짜 내 위치)를 다른 사람에게 보일지 정해요. 끄면 연동을 켜기 전 자리에 서 있는 것으로 보여요";
