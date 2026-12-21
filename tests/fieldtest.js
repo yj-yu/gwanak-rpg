@@ -63,7 +63,18 @@ ok('하루 돌아보기: 걸은 길 그림, 요약, 한 줄 일기, 엽서 그�
 await p.evaluate(()=>{Field.hush();});
 // ── 3단계: 수집(숨은 역사, 전설, 동 번호, 쪽지, 업적) ──
 const lore=await p.evaluate(()=>{const F=Field,L=F.LORE;return {h:L.hist.length,l:L.leg.length,n:L.notes.length,d:F.DONGS.length,a:F.ACH.length,allLore:L.leg.every(x=>x.lore&&x.c&&x.n),tales:L.leg.filter(x=>x.cat==='지어낸 괴담').length,srcOk:L.leg.filter(x=>x.cat==='실화').every(x=>x.src),risky:L.leg.filter(x=>/벙커|저류조|수영장|지하|맨홀|옥상/.test(x.n+x.teaser+x.lore)).length};});
-ok('수집품 글: 역사 14, 전설 60, 쪽지 61, 동 번호 171, 업적 23, 실화에는 근거, 위험한 장소를 떠올리게 하는 전설은 없음',lore.h===14&&lore.l===60&&lore.n===61&&lore.d===171&&lore.a===23&&lore.allLore&&lore.tales>=10&&lore.srcOk&&lore.risky===0,lore);
+const campusIds=await p.evaluate(()=>{
+  const F=Field;
+  const ids=F.DONGS.map(b=>b.d);
+  const hall=F.M.spots.find(s=>s.id==="nocheon");
+  return {unique:new Set(ids).size,hasBoth:ids.includes("73")&&ids.includes("100"),
+    service:ids.filter(d=>["128","127-1","21-1","30-1","85-1","98-2"].includes(d)),
+    hall:[hall.n,hall.c,hall.r]};
+});
+ok("공연장 두 곳의 동 번호와 풍산마당 객석, 관리 시설은 수집 대상에서 제외",
+  campusIds.unique===181&&campusIds.hasBoth&&!campusIds.service.length&&
+  JSON.stringify(campusIds.hall)===JSON.stringify(["풍산마당 객석",[416,396],50]),campusIds);
+ok('수집품 글: 역사 14, 전설 60, 쪽지 61, 동 번호 181, 업적 23, 실화에는 근거, 위험한 장소를 떠올리게 하는 전설은 없음',lore.h===14&&lore.l===60&&lore.n===61&&lore.d===181&&lore.a===23&&lore.allLore&&lore.tales>=10&&lore.srcOk&&lore.risky===0,lore);
 const col0=await p.evaluate(()=>Field.counts());
 ok('걷는 동안 모인 것: 동 번호와 쪽지(씨앗 개화, 새 발자국)가 이미 늘어 있다',col0.dong>=8&&col0.notes>=1,col0);
 const hs=await p.evaluate(()=>{const F=Field,h=F.LORE.hist.find(x=>!F.S.hist[x.id]);Field.hush();const far=F.toLL(h.c[0]+70,h.c[1]);F.feed({lat:far[0],lon:far[1],acc:8,speed:1,t:F.me.t+1e6});const miss=!!F.S.hist[h.id];

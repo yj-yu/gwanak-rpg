@@ -126,6 +126,10 @@ function routes({api,seat,b,floor,window}){
     'return id=>resolve(LM.find(l=>l.id===id));')(window,G);
   const seatStop=marks("nocheon"),stageStop=marks("pungsan");
   assert.deepEqual(seatStop.c,api.seats);
+  const seats=require("../field-map.json").spots.find(s=>s.id==="nocheon");
+  assert.deepEqual(seats.c,api.seats.map(Math.round));
+  assert.equal(seats.r,50);
+  assert.equal(seats.n,"풍산마당 객석");
   assert.deepEqual(stageStop.c,b.c);
   assert.deepEqual(b.walkEntry,stageStop.c);
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);

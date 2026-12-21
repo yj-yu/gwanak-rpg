@@ -24,6 +24,8 @@ function resolve(L){const a=L.at;let b=null,c=null,r=L.r||0,poly=null;
   if(a.gate){c=GATE.slice();r=r||26;}
   else if(a.dong)b=BYDONG.get(a.dong);
   else if(a.name)b=NAMED.find(x=>a.name.test(x.n||''));
+  // The old stop keeps its own location in transit data.
+  else if(Array.isArray(a.seats))c=a.seats.slice();
   else if(a.poi){const p=poiBy(a.poi);if(p)c=p.c.slice();}
   else if(a.area){const A=D.a.find(x=>x.n===a.area);if(A){poly=A.p;let sx=0,sz=0;for(const p of A.p){sx+=p[0];sz+=p[1];}c=[sx/A.p.length,sz/A.p.length];let m=0;for(const p of A.p)m=Math.max(m,Math.hypot(p[0]-c[0],p[1]-c[1]));r=r||Math.min(70,Math.max(22,m*0.6));}}
   else if(a.c)c=a.c.slice();
@@ -43,7 +45,7 @@ for(const L of LM){const q=resolve(L);if(!q){miss.push(L.id);continue;}
 const AREA_T={water:'w',park:'g',garden:'g',pitch:'p',stadium:'p',wood:'f'};
 const out={v:1,origin:D.origin,k:[111320*Math.cos(D.origin[1]*Math.PI/180),110574],bounds:D.bounds.map(R),
   campus:RP(thin(CAMPUS)),
-  b:B.map(b=>({p:RP(b.p),d:b.d||undefined,n:b.inC?(b.n||undefined):undefined,c:[R(b.c[0]),R(b.c[1])],i:b.inC?1:undefined})),
+  b:B.map(b=>({p:RP(b.p),d:b.d||undefined,mapOnly:/(?:창고|위험물옥내저장소|관리실)$/.test(b.n||"")||undefined,n:b.inC?(b.n||undefined):undefined,c:[R(b.c[0]),R(b.c[1])],i:b.inC?1:undefined})),
   r:D.r.map(r=>({t:/path|footway|steps|pedestrian|track|cycleway/.test(r.t)?0:1,p:RP(thin(r.p))})).filter(r=>r.p.length>1),
   a:D.a.filter(a=>AREA_T[a.t]).map(a=>({t:AREA_T[a.t],n:a.n||undefined,p:RP(thin(a.p))})),
   spots,gate:[R(GATE[0]),R(GATE[1])],attr:'지도 © OpenStreetMap 기여자 (ODbL)'};

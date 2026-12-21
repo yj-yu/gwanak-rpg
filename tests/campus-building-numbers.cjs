@@ -40,5 +40,18 @@ for (const number of ['30', '30-2', '80', '80-1', '109', '111']) {
   });
   assert.ok(matchesOutline, 'survey footprint ' + number);
 }
+// The pocket map keeps whole metres. Preserve the building IDs and the
+// same polylines at the road endpoints even where the line is simplified.
+const wholeMetres=p=>p.map(n=>Math.round(n)+0); // JSON stores -0 as 0.
+assert.equal(field.b.length,campus.b.length);
+for(const [i,b] of campus.b.entries()){
+  assert.equal(field.b[i].d||null,b.d||null);
+  assert.deepEqual(field.b[i].c,wholeMetres(b.c));
+}
+assert.equal(field.r.length,campus.r.length);
+for(const [i,r] of campus.r.entries()){
+  for(const j of [0,-1])assert.deepEqual(field.r[i].p.at(j),wholeMetres(r.p.at(j)));
+}
+assert.equal(field.spots.find(s=>s.id==="pungsan").dong,"100");
 assert.equal(field.spots.find(s => s.id === 'jahaf').dong, '109');
 console.log('Game entrances and field markers agree with the six surveyed footprints.');

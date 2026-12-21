@@ -16,7 +16,7 @@
    글은 전부 이미 게임에 있는 것(field-lore.json, tools/build_field.js가 만든다). 새 사실을 쓰지 않는다.
    - 숨은 역사 14: 시간의 조각. 탐지기처럼 거리만 알려 준다(방향 없음). 45m 안에서 발견.
    - 전설 60: 실화, 전통, 지어낸 괴담. 그 이야기의 장소에 가면 열린다(1분에 한 편씩). 출처(src)와 '지어낸 괴담' 표시를 그대로 보여 준다.
-   - 동 번호 171: 건물 곁을 지나면 그 동 번호가 수첩에 적힌다.
+   - 동 번호: 건물 곁을 지나면 그 동 번호가 수첩에 적힌다.
    - 쪽지 61: 씨앗이 필 때, 새 발자국 5칸마다 한 장.
    - 업적 23: 위 기록들로 계산한다.
    외부 API(테스트용): window.Field = {ready, S, me, M, feed(fix), toXZ, toLL, start, startSim, pick, state} */
@@ -59,7 +59,8 @@ function distCampus(x,z){if(inCampus(x,z))return 0;let m=1e12;const p=M.campus;f
 const cellKey=(x,z)=>Math.floor(x/CELL)+","+Math.floor(z/CELL);
 function prep(){for(const k of ["b","r","a"])for(const o of M[k])o.bb=bbOf(o.p);
   SPOTS=M.spots;const cb=bbOf(M.campus);M.cbb=cb;
-  {const seen={};for(const b of M.b)if(b.d&&b.i&&!seen[b.d]){seen[b.d]=1;DONGS.push(b);}}
+  // Keep storage and maintenance buildings on the map, out of the collection route.
+  {const seen={};for(const b of M.b)if(b.d&&b.i&&!b.mapOnly&&!seen[b.d]){seen[b.d]=1;DONGS.push(b);}}
   for(const r of M.r)for(const q of r.p){if(!inCampus(q[0],q[1])||M.b.some(b=>q[0]>b.bb[0]&&q[0]<b.bb[2]&&q[1]>b.bb[1]&&q[1]<b.bb[3]&&pip(q[0],q[1],b.p)))continue;const k=cellKey(q[0],q[1]);(roadPts[k]||(roadPts[k]=[])).push(q);}
   for(let x=Math.floor(cb[0]/CELL);x<=Math.floor(cb[2]/CELL);x++)for(let z=Math.floor(cb[1]/CELL);z<=Math.floor(cb[3]/CELL);z++)if(inCampus((x+.5)*CELL,(z+.5)*CELL))cellTotal++;}
 
