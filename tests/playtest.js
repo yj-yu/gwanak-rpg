@@ -122,13 +122,34 @@ const w1=await walk(1),w4=await walk(4);await p.evaluate(()=>__g.setSpeed(1));
 ok('W로 걷기',w1.d>1&&w4.d>1,JSON.stringify([w1,w4]));
 const ratio=(w4.d/w4.minutes)/(w1.d/w1.minutes);
 ok('시계가 네 배 빠르면 게임 1분 동안 걸은 거리는 약 4분의 1',w1.speed===1&&w4.speed===4&&ratio>.18&&ratio<.32,ratio);
-// 5) 부수기
-await p.evaluate(()=>{const g=__g;const lib=g.NAMED.find(b=>/^중앙도서관/.test(b.name));{const dv=new THREE.Vector3();g.camera.getWorldDirection(dv);const L=Math.hypot(dv.x,dv.z)||1;const f=g.freeSpot(lib.c[0]-dv.x/L*60,lib.c[1]-dv.z/L*60,lib.c[0],lib.c[1]);g.P.x=f[0];g.P.z=f[1];}/* 카메라가 보는 방향 앞쪽에 건물이 오도록 선다 */g.setSmash(true);window.__lib=lib;});
-await p.waitForTimeout(2500);
-// 도서관을 화면 좌표로 바꿔 실제 클릭
-const sc=await p.evaluate(()=>{for(const lib of [__lib,...__g.NAMED])for(const fy of [0.2,0.4,0.6]){const v=new THREE.Vector3(lib.c[0],lib.ground+lib.h*fy,lib.c[1]).project(__g.camera);const x=(v.x+1)/2*innerWidth,y=(1-v.y)/2*innerHeight;const el=document.elementFromPoint(x,y);if(el&&el.id==='c'&&v.z<1)return [x,y];}return [550,350];});
-await p.keyboard.press('2');for(let i=0;i<4;i++){await p.mouse.click(sc[0],sc[1]);await p.waitForTimeout(200);}
-ok('부수기 클릭으로 점수',await p.evaluate(()=>__g.SM.score>0),await p.evaluate(()=>'점수 '+__g.SM.score+' 화면 '+JSON.stringify([innerWidth,innerHeight])),);
+// 5) 부수기. 카메라가 옮겨진 뒤 실제 화면에서 도서관에 닿는 점을 한 번 누른다.
+// 건물의 중심은 빈 중정에 있을 수 있고, 위쪽은 상태판에 가려질 수 있다.
+await p.evaluate(()=>{
+  const g=__g,lib=g.BYDONG.get('62');
+  const [x,z]=g.freeSpot(lib.c[0]-37,lib.c[1]-39,...lib.c);
+  g.P.x=x;g.P.z=z;
+  g.setSmash(true);g.camDist=128;g.camPitch=1.04;g.camYaw=Math.atan2(x-lib.c[0],z-lib.c[1]);
+  window.__lib=lib;
+});
+await p.keyboard.press('2');
+const clickTarget=await p.waitForFunction(()=>{
+  const g=__g,b=__lib;
+  if(!g.SM.on||g.SM.w!==1||!b.mesh.visible)return false;
+  const v=new THREE.Vector3(b.c[0],b.top-2,b.c[1]).project(g.camera);
+  if(v.z>=1||v.z<=-1)return false;
+  const cx=Math.round((v.x+1)*innerWidth/2),cy=Math.round((1-v.y)*innerHeight/2);
+  const hits=(x,y)=>document.elementFromPoint(x,y)?.id==='c'&&g.pick(x,y)===b;
+  for(const dy of [0,55,110,165,220,-55])for(const dx of [0,75,-75,150,-150,225,-225]){
+    const x=cx+dx,y=cy+dy;
+    if(hits(x,y)&&hits(x-5,y-5)&&hits(x+5,y+5))return [x,y];
+  }
+  return false;
+},null,{timeout:90000,polling:500});
+const [px,py]=await clickTarget.jsonValue();
+await clickTarget.dispose();
+await p.mouse.click(px,py);
+const clicked=await p.evaluate(()=>({score:__g.SM.score,library:__g.SM.touched.has(__lib)}));
+ok('부수기 클릭으로 점수',clicked.library&&clicked.score>0,JSON.stringify({px,py,...clicked}));
 const col=await p.evaluate(()=>{const g=__g;const lib=__lib;let n=0;for(const q of lib.p){if(lib.collapsed)break;g.hitAt({x:q[0],y:lib.ground+2,z:q[1]},2);n++;}for(let i=0;i<30&&!lib.collapsed;i++){const x=lib.bb[0]+Math.random()*(lib.bb[2]-lib.bb[0]),z=lib.bb[1]+Math.random()*(lib.bb[3]-lib.bb[1]);g.hitAt({x,y:lib.ground+2,z},2);n++;}return [lib.collapsed,n,lib.ch&&lib.ch.alive,lib.ch&&lib.ch.total];});
 ok('건물 붕괴',col[0],JSON.stringify(col));
 await p.waitForTimeout(2500);await p.screenshot({path:OUT+'/play_smash.png'});
