@@ -309,8 +309,40 @@
     return {fl:3,H,h,walkThrough,walkEntry,entryDistance,parts};
   }
 
+  // B1 at 103 faces the paved court off walkway 727. Both adjacent
+  // walls share the vertex nearest the road node. Align the entrance
+  // with the recessed 11.54 m span, independent of winding or load order.
+  function archiveEntrance(p) {
+    if(query?.get("kyu")==="0"||query?.get("bld")==="0"||!p?.length)return null;
+    for(let i=0;i<p.length;i++){
+      const [x,z]=p[i],[a,b]=p[(i+1)%p.length];
+      const cx=(a+x)*.5,cz=(b+z)*.5,w=Math.hypot(a-x,b-z);
+      if(Math.hypot(cx+78.55,cz+60)>.55||Math.abs(w-11.54)>.6)continue;
+      const dx=(a-x)/w*Math.sign(a-x),dz=(b-z)/w*Math.sign(a-x);
+      if(dx<.65||dz>-.55)continue;
+      const at=(u,v)=>[cx+u*dx+v*dz,cz+u*dz-v*dx];
+      const walkEntry=at(0,1.58);
+      function entryDistance(x,z) {
+        const u=(x-cx)*dx+(z-cz)*dz,v=(x-cx)*dz-(z-cz)*dx;
+        return Math.abs(u)>2.55||v<-.03 ? Infinity : Math.hypot(u,v-1.58);
+      }
+      return {at,cx,cz,w,dx,dz,nx:dz,nz:-dx,walkEntry,entryDistance};
+    }
+    return null;
+  }
+
   function shellProfile(source, low, high, hAt, campusHeight) {
     if (source.wingOf || source.layer > 0 || source.shelterType) return null;
+    if (source.d==='103') {
+      const entry=archiveEntrance(source.p);
+      if(!entry)return null;
+      // Use the high side of the plinth for the registered roof height.
+      const record=window.CampusRegister?.["103"];
+      const h=record?.height??source.h,fl=record?.floors??source.fl;
+      if(!(h>0&&fl>0))return null;
+      return {fl,h,H:h+high-low,
+        walkEntry:entry.walkEntry,entryDistance:entry.entryDistance};
+    }
     if (source.d==='151') return museumShell(source.p,low,hAt);
     if (source.d==='60') return administrationShell(source.p,low,hAt);
     if (source.d==='63' && hAt) {
@@ -586,5 +618,5 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     material.customProgramCacheKey = () => 'building-fill-light';
     return material;
   }
-  window.BuildingGeometry={shell,shellProfile,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  window.BuildingGeometry={shell,shellProfile,archiveEntrance,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();

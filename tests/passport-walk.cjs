@@ -173,6 +173,36 @@ Object.assign(art,{walkEntry:artShell.walkEntry,walkThrough:artShell.walkThrough
 POS.moa={b:art,c:art.c,r:50.816};
 const routeStart=[-219,-438],serviceEnd=D.r[745].p.at(-1);
 check(routeStart,"moa",art.walkEntry,"en");
+const archive=BYDONG.get("103"),kyuBase=window.BuildingGeometry.shellProfile({d:"103",p:archive.p,fl:4,h:16.4},33.8,37.8,()=>34.72);
+if(kyuBase?.walkEntry)Object.assign(archive,{walkEntry:kyuBase.walkEntry,entryDistance:kyuBase.entryDistance});
+POS.kyu={b:archive,c:archive.c,r:60};
+const first=[-87.2,-71.7],last=D.r[727].p.at(-1);
+const archPlan=window.BuildingGeometry.archiveEntrance(archive.p);
+const revPlan=window.BuildingGeometry.archiveEntrance(archive.p.slice().reverse());
+assert.deepEqual(revPlan.walkEntry,archive.walkEntry);
+assert.equal(window.BuildingGeometry.archiveEntrance(art.p),null);
+for(const mode of ["?kyu=0","?bld=0"]){
+  const view={location:{search:mode}};
+  new Function("window",read("building-geometry.js"))(view);
+  assert.equal(view.BuildingGeometry.archiveEntrance(archive.p),null);
+}
+for(const u of [-4.92,-3.1,-1.37,0,1.45,3.22,5.21]){
+  [P.x,P.z]=archPlan.at(u,1.53);
+  P.mt=P.mtB=null;P.route=[];
+  P.yaw=Math.atan2(-archPlan.nx,-archPlan.nz);
+  G.playerStep(1/30);
+  assert.equal(G.facing===archive,Math.abs(u)<2.5);
+  assert.equal(G.nearbyBuilding(4.5)===archive,Math.abs(u)<2.5);
+}
+assert.equal(archive.entryDistance(...archPlan.at(0,-.14)),Infinity);
+for(const [from,lang] of [[first,"ko"],[last,"en"],[[-116,-68],"ko"],[routeStart,"en"],[square,"ko"]]){
+  check(from,"kyu",archive.walkEntry,lang);
+  for(const dt of [1/60,1/30,1/20])follow(from,"kyu",dt);
+  P.mtB=null;
+  assert.equal(G.nearbyBuilding(4.5),archive);
+  assert.equal(archive.entryDistance(P.x,P.z)<.001,true);
+}
+
 for(const dt of [1/60,1/20,1/30]){
   follow([-3.3,221.9],"lib",dt);
   follow(plaza,"kjgarden",dt);

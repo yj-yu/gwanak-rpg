@@ -148,6 +148,13 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
       museums++;
       continue;
     }
+    if(raw.d==='103'){
+      close(b.top,high+21.25);
+      const q=geometry.archiveEntrance(raw.p);
+      close(b.entryDistance(...q.walkEntry),0);
+      close(b.walkEntry[0],-79.618265);
+      close(b.walkEntry[1],-61.164135);
+    }
     corrected++;
     close(b.h,r.height);
     assert.ok(b.top>=low+r.height-.001 && b.top<=high+r.height+.001);
@@ -163,7 +170,7 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
     close((uv.getY(i)-uv.getY(i+2))*b.h/mesh.boundingBox.max.y,3.8*b.fl);
     old.dispose();
   }
-  assert.equal(corrected,75);
+  assert.equal(corrected,76);
   assert.equal(museums,1);
   assert.equal(libraries,2);
   assert.equal(halls,1);
