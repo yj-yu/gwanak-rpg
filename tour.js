@@ -320,7 +320,14 @@ function startRoute(id){activeRoute=ROUTES.find(r=>r.id===id)||null;S.active=act
 function nextStop(){if(!activeRoute)return null;const id=activeRoute.stops.find(s=>!S.stamps[s]&&POS[s]);return id?lmById(id):null;}
 let tq=null;
 function updateQuest(){const p=P();if(!p||!p.quests)return;const nx=nextStop();
-  if(tq&&(!nx||tq.lm!==nx.id)){tq.done=true;tq=null;}
+  if(tq&&(!nx||tq.lm!==nx.id)){
+    // An old waypoint is not a completed NPC request. Other modules can still
+    // hold its reference, so retire it before removing just that entry.
+    tq.done=true;
+    const i=p.quests.indexOf(tq);
+    if(i!==-1)p.quests.splice(i,1);
+    tq=null;
+  }
   if(nx&&!tq){const q=POS[nx.id];tq={rpg:true,kind:"tour",type:"tour",lm:nx.id,target:{c:q.c,top:q.top,label:nx.name},title:`여행: ${nx.name}`,from:{name:activeRoute.name},done:false};p.quests.unshift(tq);}
   G.markSide&&G.markSide();}
 function postcard(R){const cv=renderView({w:720,h:450});if(!cv){G.toast(`코스 완주: ${R.name}`);return;}

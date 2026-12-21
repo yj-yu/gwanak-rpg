@@ -34,3 +34,25 @@ for(const routeFirst of [true,false])test(routeFirst?"Tour starts before role se
   assert.deepEqual(targets(),[]);
   assert.deepEqual(p.quests.map(q=>q.kind),["npc"]);
 });
+test("stopping or advancing a route never counts as completing an NPC request",()=>{
+  const {p,S,startRole,startRoute,updateQuest}=campus();
+  startRole("student");
+  const npc=p.quests[0];
+  npc.done=true;
+  for(let i=0;i<3;i++){
+    startRoute("first");
+    const previous=p.quests[0];
+    assert.equal(previous.lm,"gate");
+    startRoute(null);
+    assert.equal(previous.done,true);
+    assert.deepEqual(p.quests,[npc]);
+  }
+  startRoute("first");
+  S.stamps.gate={};
+  updateQuest();
+  assert.equal(p.quests[0].lm,"library");
+  assert.deepEqual(p.quests.filter(q=>q.done),[npc]);
+  S.stamps.library={};
+  updateQuest();
+  assert.deepEqual(p.quests,[npc]);
+});
