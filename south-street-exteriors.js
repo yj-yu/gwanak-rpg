@@ -1009,10 +1009,10 @@ function centralVetHospital(F,Tm,cleaned,unused,S){
   });
   const bands=[0,1,3,5,7,9,11,13,15,17,18,19,21,23,24],fine=Array.from({length:25},(_,i)=>i);
   for(let i=1;i<line.length;i++){
-    const a=line[i-1],b=line[i],tight=i<=3||i>lane.length;
+    const a=line[i-1],b=line[i],tight=i<=2||i>lane.length;
     const cols=tight?fine:bands;
-    // Finer at either sidewalk and over the steep part of the hill.
-    const pitch=i===3 ? .60 : tight ? .31 : i===4 ? .65 : 1.75;
+    // Only the joins to the existing pavement need a finer grid.
+    const pitch=tight ? .31 : 1.75;
     const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/pitch);
     const earth=(t,u,k,tile)=>{
       const x=a[0]+(b[0]-a[0])*t+(a[2]+(b[2]-a[2])*t)*u,z=a[1]+(b[1]-a[1])*t+(a[3]+(b[3]-a[3])*t)*u;

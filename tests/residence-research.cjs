@@ -61,6 +61,14 @@ function inspect() {
       apron.push({lift:(deck?.point.y??-1e4)-y,open:!g.buildingAt(...p)});
     }
   }
+  const ramp=[];
+  const level=(x,offset=0)=>{
+    const i=x<route.drive[2][0]?1:2,a=route.drive[i],b=route.drive[i+1];
+    return foot([x,a[1]+(x-a[0])*(b[1]-a[1])/(b[0]-a[0])+offset]);
+  };
+  for(let x=80;x<=130;x+=.25){
+    ramp.push({rise:level(x+2)-level(x),cross:Math.abs(level(x,4)-level(x,-4))});
+  }
   let trunks=0;
   for(const mesh of Object.values(g.campusTrees)){
     const a=mesh.instanceMatrix.array;
@@ -97,7 +105,7 @@ function inspect() {
   const absent=homes.filter(key=>!built.has(key));
   const northPath=[722.528,-128.94],insideNorth=[726.9,-128.94];
   const path922=!g.buildingAt(...northPath)&&g.buildingAt(...insideNorth)===byKey("922");
-  return {absent,path922,canopy,plaza,stairs,drive,apron,trunks,thresholdGap,panel,headroom,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
+  return {absent,path922,canopy,plaza,stairs,drive,apron,ramp,trunks,thresholdGap,panel,headroom,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
     lobbyHit,lobbyEntry:!g.buildingAt(...outside)&&g.buildingAt(...inside)===dorm,
     lg:!!lg&&laneReadable&&last&&!g.buildingAt(...last)&&network.length>2,inclines};
 }
@@ -124,6 +132,7 @@ function inspect() {
       assert.ok(m.lg,"942's access driveway is connected to the road graph and ends inside the open piloti");
       assert.ok(m.inclines.every(s=>Math.abs(s)<.13),"936's forecourt slopes gently to its parking road");
       assert.ok(m.apron.every(p=>p.open&&p.lift>0&&p.lift<.18),"the hospital walk stays on the paved approach");
+      assert.ok(m.ramp.every(p=>p.rise>.18&&p.rise<.45&&p.cross<.4),"no hollow or steep camber on the hospital drive");
       assert.equal(m.trunks,0,"a tree occupies the veterinary approach");
       assert.ok(m.thresholdGap<.01&&m.panel>1.3&&m.panel<1.8,"80-1 map stop faces the glazed entrance");
       assert.ok(m.headroom.every(v=>v>2.25&&v<3.4),"80-1 canopy clears the high courtyard");

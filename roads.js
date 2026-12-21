@@ -613,6 +613,22 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
     const t=Math.min(1,Math.max(0,(d-8)/36));
     return bridge75-4.52*(1-t*t*(3-2*t))-.03;
   });
+  // Smooth the uphill section between the road and hospital court.
+  // Leave the sidewalk and its junction with Gwanak-ro at their old grade.
+  const vetRoad=window.BuildingGeometry?.hospitalAccess?.drive;
+  if(vetRoad&&!window.ZoneSouth?.off){
+    const a=vetRoad[1],b=vetRoad[3],dx=b[0]-a[0],dz=b[1]-a[1];
+    const len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len;
+    const low=edgeHeight(a),high=edgeHeight(b),skip=5;
+    // Subdivide the long, narrow drive in short sections to keep the
+    // refined tiles local to the lane, outside the hospital car park.
+    const size=(len-skip)/5;
+    for(let i=0;i<5;i++){
+      const t=skip+(i+.5)*size;
+      gradeApron(a[0]+t*ux,a[1]+t*uz,ux,uz,size/2,5.1,2.6,
+        (x,z)=>low+(high-low)*((x-a[0])*ux+(z-a[1])*uz)/len,true);
+    }
+  }
   // The animal hospital's brick and glass lobby faces the short rising forecourt.
   const vetEntrance=edgeHeight([172,-703]);
   vetApronHeight=(x,z)=>vetEntrance+(z+703)*.029+(x-172)*.004;
