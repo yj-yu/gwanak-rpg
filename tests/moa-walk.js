@@ -75,6 +75,22 @@ const foyer="gw-moalobby",gallery="gw-moa",upper="gw-moalight";
       await use();await read("해 질 녘");
       await go(6,"climb","3층 빛");await snap("landing");
       await use();near(await at(upper),28.97,8.593);
+      if(touch){
+        await page.setViewportSize({width:568,height:320});
+        await page.locator("#rmAngles").tap();
+        const controls=await page.locator("#rmCams").evaluate(menu=>{
+          const visible=Array.from(menu.children).filter(b=>{
+            const r=b.getBoundingClientRect();
+            return r.left>=0&&r.top>=0&&r.bottom<=innerHeight&&r.right<=innerWidth&&
+              b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+          });
+          return [visible.length,menu.scrollHeight<=menu.clientHeight+1];
+        });
+        assert.deepEqual(controls,[8,true],"every shortcut fits in landscape");
+        await snap("landscape");
+        await page.locator("#rmAngles").tap();
+        await page.setViewportSize({width:320,height:568});
+      }
       await go(5,"ring","정문");await snap("art");
       await use();
       await page.waitForFunction(()=>document.querySelector('[data-cam="focus"]').getAttribute("aria-pressed")==="true");

@@ -283,6 +283,12 @@ function css(){if($("rooms-css"))return;const s=document.createElement("style");
  #rooms-ov #rmCams{position:absolute;bottom:calc(100% + 5px);right:0;flex-direction:column;max-height:calc(100dvh - 95px);overflow-y:auto;background:#101c27ef;padding:5px;border-radius:12px;box-shadow:0 5px 20px #0004}
  #rooms-ov #rmCams:not(.expanded){display:none}
  #rooms-ov #rmCams button{min-height:40px}
+ @media(min-width:520px) and (max-height:470px){
+  #rooms-ov #rmCams.expanded:has(>button:nth-child(6)){
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(332px,calc(100vw - 165px));gap:4px;
+  }
+  #rooms-ov #rmCams.expanded:has(>button:nth-child(6)) button{white-space:normal;overflow-wrap:anywhere}
+ }
  #rooms-ov .rm-bot{left:auto;right:var(--rr);bottom:calc(62px + var(--rb));transform:none;align-items:flex-end;max-width:calc(100% - 158px)}
  #rooms-ov .rm-note{font-size:12px;text-align:left}
  #rooms-ov #rmUse,#rooms-ov #rmStop{min-height:46px;white-space:normal}
