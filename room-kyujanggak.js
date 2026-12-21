@@ -4,7 +4,7 @@
 "use strict";
 if(!window.Rooms||Rooms.off||!window.PlayKit||Rooms.defs["gw-kyujanggak"])return;
 const {L}=PlayKit,pi=Math.PI,sides=[-1,1];
-const tall=innerWidth/innerHeight<.86;
+const tall=window.innerWidth/window.innerHeight<.86;
 Rooms.register("gw-kyujanggak",{
   dong:"103",batch:true,first:true,icon:"📜",
   n:L("규장각 고서 전시실","Kyujanggak Book Gallery"),
@@ -284,7 +284,10 @@ Rooms.register("gw-kyujanggak",{
         B(.23,.076,.205,timber,1.273*s,.64,z+f*.52);
       }
       B(.058,.233,1.256,walnut,s*1.5,.941,z);
-      B(.09,.057,.972,red,s*.599,1.107,z,{rx:-.43});
+      // The underside rises towards the back. Keep the supports behind the
+      // reading surface so they cannot cover the corners of either page.
+      B(.105,.25,.102,walnut,s*.599,1.14,z-.26);
+      B(.119,.026,.124,bronze,s*.599,1.032,z-.26);
     }
     solid(-1.54,1.54,z-.67,z+.67);
     bundle(-1.116,1.018,z,3,.17);

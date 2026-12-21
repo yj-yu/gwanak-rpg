@@ -181,7 +181,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
   const window={THREE:require("../three.min.js"),KwanjeongVista(){}};
   const Rooms=window.Rooms={defs:{},register(id,d){this.defs[id]=d;}};
   const kit=window.PlayKit={L:(_,en,...args)=>en.replace(/\{[s#]\}/g,()=>args.shift()),hour:()=>12,rain:()=>false,season:()=>"autumn"};
-  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-agorium.js","room-broadcast.js","room-tank.js","room-pharmacy.js","room-physics.js","room-pottery.js","room-studygarden.js","building-geometry.js","room-roofwalk.js","room-cafeteria.js","room-library.js","room-heritage.js","room-mediahall.js","room-admin.js","room-moa.js"]){
+  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-agorium.js","room-broadcast.js","room-tank.js","room-pharmacy.js","room-physics.js","room-pottery.js","room-studygarden.js","building-geometry.js","room-roofwalk.js","room-cafeteria.js","room-library.js","room-heritage.js","room-mediahall.js","room-admin.js","room-moa.js","room-kyujanggak.js"]){
     new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"..",file),"utf8"))(
       window,Rooms,kit);
   }
@@ -424,7 +424,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     console.log("PASS: Gate 9, seats, lawn and four flights of six steps");
   }
   for(const id of [...examples,"gw-agorium","gw-dain","gw-broadcast","gw-tank","gw-pharmacy","gw-exchange","gw-balance","gw-physics","gw-pottery","gw-bloom","gw-law","gw-lawstacks","gw-music","gw-haedong","gw-council","gw-culture",
-    "gw-commons-919","gw-commons-918","gw-commons-923","gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk","gw-pool","gw-poolview","gw-design","gw-printroom","gw-maru","gw-studygarden","gw-roofwalk","gw-dining","gw-library","gw-heritage","gw-mediahall","gw-admin","gw-moalobby","gw-moa","gw-moalight"]){
+    "gw-commons-919","gw-commons-918","gw-commons-923","gw-slab","gw-seminar","gw-observatory","gw-dome","gw-lookout","gw-foodcourt","gw-duremidam","gw-studio","gw-woosuk","gw-pool","gw-poolview","gw-design","gw-printroom","gw-maru","gw-studygarden","gw-roofwalk","gw-dining","gw-library","gw-heritage","gw-mediahall","gw-admin","gw-moalobby","gw-moa","gw-moalight","gw-kyujanggak"]){
     const def=Rooms.defs[id],room=build(def);
     if(id.startsWith("gw-lecture-")){
       const use=id=>room.spots.find(s=>s.id===id).fn();
@@ -491,6 +491,26 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
         assert(!sim.blocked(20.6+13.67,0));
       }
       console.log("PASS: "+id+" landings, floor geometry and clearance");
+    }
+    if(id==="gw-kyujanggak"){
+      const {Raycaster,Vector3}=window.THREE;
+      room.scene.updateMatrixWorld(true);
+      // Cast to the actual painted page. A support crossing its face can
+      // cover the illustration or the visitor's stamp only at certain angles.
+      for(const pos of [[0,2.26,-1.62],[0,3.3,-1.11],[0,1.56,-.694]]){
+        const eye=new Vector3(...pos);
+        for(const x of [-.724,-.596,-.494,-.083,.083,.494,.596,.724]){
+          for(const v of [-.359,-.30,-.22,-.15,-.06,.033,.15,.358]){
+            const p=new Vector3(x,v,.061).applyAxisAngle(new Vector3(1,0,0),-1.076).add(new Vector3(0,1.227,-2.2));
+            const ray=new Raycaster(eye,p.clone().sub(eye).normalize(),0,eye.distanceTo(p)+.002);
+            const page=ray.intersectObjects(room.scene.children,true).find(h=>{
+              for(let o=h.object;o;o=o.parent)if(!o.visible)return false;
+              return true;
+            });
+            assert(page&&page.point.distanceTo(p)<.002,"clear folio at "+x+","+v);
+          }
+        }
+      }
     }
     if(id==="gw-admin"){
       const sim=make(def,room),use=k=>room.spots.find(s=>s.id===k).fn();
