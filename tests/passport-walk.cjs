@@ -360,6 +360,35 @@ assert.equal(P.mt,null);
   for(const dong of ["70","151","62-1","103","59","143","32-1","919","942"])mapped(BYDONG.get(dong));
   const science=BYDONG.get("500");
   assert.deepEqual(mapped(science),G.NODES[science.door].slice(0,2));
+  const hospital=BYDONG.get("80"),central=B.find((b,i)=>D.b[i].wingOf==="80");
+  central.wingOf="80";
+  const at=mapped(hospital);
+  assert.deepEqual(G.mapWalkPoint(central),at);
+  assert.equal(G.nearbyBuilding(4.5),hospital);
+  const side=BYDONG.get("80-1"),next=mapped(side,at);
+  // Both stops are on the open side of a modelled entrance.
+  assert(dist(at,[179.731,-679.832])<.01);
+  assert(dist(next,[150.976,-702.299])<.01);
+  assert.equal(G.nearbyBuilding(4.5),side);
+  const {drive,wing,foyer}=window.BuildingGeometry.hospitalAccess;
+  function via(a,b){
+    P.x=a[0];P.z=a[1];
+    const path=G.walkPath(...b);
+    assert.deepEqual(path.at(-1),b);
+    assert(path.some(p=>dist(p,[159,-716.6])<.01),"missing turn at parking area");
+    return path.reduce((d,p,i)=>d+dist(i?path[i-1]:a,p),0);
+  }
+  assert(Math.abs(via(at,next)-63.38)<.1);
+  assert(Math.abs(via(next,at)-63.38)<.1);
+  for(const [b,path] of [[hospital,foyer],[side,wing]]){
+    const door=mapped(b,drive[0]);
+    const arc=path.slice(1).reduce((d,p,i)=>d+dist(path[i],p),0);
+    assert(Math.abs(via(drive[0],door)-arc)<.01);
+    assert(Math.abs(via(door,drive[0])-arc)<.01);
+    mapped(b,drive[2]);
+  }
+  mapped(hospital,next);
+  mapped(annex,at);
   const x=BYDONG.get("143"),road=G.NODES[x.door].slice(0,2);
   assert.notDeepEqual(G.mapWalkPoint(x),road);
   // Taxi intercepts the original road coordinates. Driving uses them too.

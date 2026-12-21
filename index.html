@@ -1511,7 +1511,8 @@ function mapWalkPoint(b){
   if(!b.dong||b.dong==="500")return node;
   // The two footways meet outside 59. The old node sits inside the hall.
   if(b.dong==="59")return [165.3,-348.7];
-  if(b.dong==="80"||b.dong==="80-1")return node;
+  if(b.dong==="80")return window.BuildingGeometry.hospitalAccess.foyer.at(-1).slice();
+  if(b.dong==="80-1")return window.BuildingGeometry.hospitalAccess.wing.at(-1).slice();
   return walkEntry(b,b.c);
 }
 function walkPath(x,z){

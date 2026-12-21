@@ -669,5 +669,64 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     material.customProgramCacheKey = () => 'building-fill-light';
     return material;
   }
-  window.BuildingGeometry={shell,shellProfile,archiveEntrance,museumEntrance,museumApproach,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  // Shared centre lines for the approach from the Gwanak-ro footpath.
+  // The visitor map gives the order of the turns, not survey coordinates.
+  // The far ends line up with the two existing entrance meshes.
+  const hospitalAccess=(()=>{
+    const drive=[[63,-734.9],[73.4,-735.5],[107.8,-729.1],[132.7,-723.3],[148.6,-719.4],[159,-716.6],[165.5,-715.1],[169,-714]];
+    const foyer=drive.concat([[171.7,-707.3],[172.1,-697.7],[175.3,-688.2],[178.2,-681],[179.73,-679.83]]);
+    const wing=drive.slice(0,6).concat([[157,-711.3],[153.7,-706.2],[150.98,-702.3]]);
+    const junction=drive[0];
+    const near=p=>p[0]>67&&p[0]<188&&p[1]>-743&&p[1]<-676;
+    function route(from,to,connect,clear){
+      if(!near(from)&&!near(to))return null;
+      const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+      // Walk either direction, including a start anywhere on the driveway.
+      function attach(p){
+        if(!near(p))return null;
+        let gate=null,best=7.5;
+        for(const list of [foyer,wing])for(let i=1;i<list.length;i++){
+          const a=list[i-1],b=list[i],x=b[0]-a[0],z=b[1]-a[1];
+          const u=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*z)/(x*x+z*z)));
+          const foot=[a[0]+u*x,a[1]+u*z],gap=dist(p,foot);
+          if(gap>=best||!clear(p,foot))continue;
+          gate=[...list.slice(0,i),foot,p];best=gap;
+        }
+        return gate;
+      }
+      const a=attach(from),b=attach(to);
+      if(!a&&!b)return null;
+      if(dist(from,to)<30&&clear(from,to,true))return [to];
+      let path;
+      if(a&&b){
+        let i=1;
+        while(i<Math.min(a.length,b.length)&&dist(a[i],b[i])<.01)i++;
+        // A partial segment on the same lane may be joined directly.
+        // At the fork, keep the turn out of the parking bays.
+        const [x,z]=a[i-1],l=a[i],r=b[i];
+        const collinear=l&&r&&Math.abs((l[0]-x)*(r[1]-z)-(l[1]-z)*(r[0]-x))<.01;
+        const join=collinear&&clear(l,r,true)?i:i-1;
+        path=a.slice(join).reverse().concat(b.slice(i));
+      }else if(b){
+        const approach=connect(from,junction);
+        if(!approach)return null;
+        path=[from,...approach,...b.slice(1)];
+      }else{
+        const exit=connect(junction,to);
+        if(!exit)return null;
+        path=a.reverse().concat(exit);
+      }
+      const steps=[];
+      let prev=from;
+      for(const p of path.slice(1)){
+        if(dist(prev,p)<.0001)continue;
+        if(!clear(prev,p))return null;
+        steps.push(p.slice(0,2));prev=p;
+      }
+      return steps.length?steps:[to];
+    }
+    return {drive,foyer,wing,route};
+  })();
+
+  window.BuildingGeometry={hospitalAccess,shell,shellProfile,archiveEntrance,museumEntrance,museumApproach,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();
