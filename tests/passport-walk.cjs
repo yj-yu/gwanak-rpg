@@ -151,6 +151,20 @@ function follow(from,id,dt){
   assert.ok(dist([P.x,P.z],goal)<1e-6,id+" arrival");
   assert.ok(Math.abs(moved-length)<1e-5,id+" travelled "+moved+" of "+length);
 }
+// A 25 m diagonal from the eastern end of 727 just clips the southeast
+// corner of 103. Neither the old 60 cm samples nor a 12 cm grid sees it.
+{
+  const to=[-79.6183,-61.1641],from=D.r[727].p.at(-1);
+  const sx=to[0]-from[0],sz=to[1]-from[1];
+  assert.equal(G.buildingAt(from[0]+sx*.763,from[1]+sz*.763)?.dong,"103");
+  for(const dt of [1/20,1/30,1/60]){
+    Object.assign(P,{x:from[0],z:from[1],obj:{position:{x:from[0],y:10,z:from[1]}},st:100,yaw:0});
+    G.walkTo(...to,null,true);
+    assert(P.route.length,"short approach through the masonry");
+    let n=0;while(P.mt&&n++<900)G.playerStep(dt);
+    assert(dist([P.x,P.z],to)<1e-6,"blocked on approach to 103");
+  }
+}
 // 151 opens out over the plaza. The perimeter of the glass storeys is
 // too far from the actual front door to trigger a manual visit.
 const art=BYDONG.get("151");

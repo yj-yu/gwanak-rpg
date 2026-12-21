@@ -433,7 +433,8 @@ function planWalk(from,to,{NODES,ADJ,buildingAt:at,astar,hAt}){
     return true;
   };
   const straight=distance(from,to);
-  if(straight<30&&clear(from,to))return [to];
+  // A direct shortcut still needs the same corner check as an approach.
+  if(straight<30&&clear(from,to,true))return [to];
   if(at(to[0],to[1]))return null;
   const nodes=NODES.slice(),s=nodes.length,t=s+1;
   nodes.push(from,to);
