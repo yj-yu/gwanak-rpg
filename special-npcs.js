@@ -109,7 +109,7 @@ function talk(n){if(typeof n==="string")n=byId(n);if(!n)return;const s=st(n.id),
   const q=S.q&&S.q.id===n.id?S.q:null;
   if(q&&q.i>=n.quest.steps.length){finish(n);return;}
   if(q)html+=`<p class="note">${E(L("부탁 진행 중: ","Errand: ")+tx(n.quest.steps[q.i].label))}</p>`;
-  open(n,html);acts(n);}
+  open(n,html);acts(n);G.offerWalkEntry?.();}
 function acts(n){const s=st(n.id),Q=n.quest,lv=lvOf(n.id);
   if(Q&&Q.kind!=="story"&&!(S.q&&S.q.id===n.id)){const can=lv>=(Q.minLv||0);if(can){const again=s.done>0;
       if(!again||s.qday!==day()||Q.kind==="react")G.act((Q.emoji||"❗")+" "+tx(again?(Q.again||Q.offer):Q.offer),()=>startQuest(n),true);}

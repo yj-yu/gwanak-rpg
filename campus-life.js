@@ -307,7 +307,7 @@ async function wire(){X=window.RPGX;G=window.__g;LG=window.Legends;
   const bf=X.frame,bb=X.bcard,bi=X.interact,bh=X.hint;
   X.frame=(...a)=>{const r=bf?bf(...a):undefined;frame(a[0]||0.016);return r;};
   X.bcard=(b,...a)=>{const r=bb?bb(b,...a):undefined;try{bcard(b);}catch(e){console.warn("[clife] bcard",e);}return r;};
-  X.interact=(...a)=>{try{if(interact())return true;}catch(e){console.warn("[clife] E",e);}return bi?bi(...a):undefined;};
+  X.interact=(...a)=>{try{if(interact()){G.offerWalkEntry?.();return true;}}catch(e){console.warn("[clife] E",e);}return bi?bi(...a):undefined;};
   X.hint=(h,...a)=>{let m=null;try{m=hint();}catch(e){}return m||(bh?bh(h,...a):undefined);};
   const t=setInterval(()=>{if(wrapEmote())clearInterval(t);},1000);setTimeout(()=>clearInterval(t),60000);
   try{window.FunHub&&FunHub.add("clife",{label:"🏮 관악 생활 도감",sub:"특별한 사람들, 괴담, 사건, 숨은 재미",fn:()=>open(),badge:()=>Object.keys(S.met).length+"/"+D.npcs.length});}catch(e){}

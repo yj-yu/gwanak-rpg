@@ -1304,7 +1304,7 @@ function wire(){X=window.RPGX;G=window.__g;
   hookTalk();
   const bf=X.frame,bi=X.interact,bh=X.hint;
   X.frame=(...a)=>{const r=bf?bf(...a):undefined;try{profFrame();}catch(e){}return r;};
-  X.interact=(...a)=>{if(nearProf()){profCard();return true;}return bi?bi(...a):undefined;};
+  X.interact=(...a)=>{if(nearProf()){profCard();G.offerWalkEntry?.();return true;}return bi?bi(...a):undefined;};
   X.hint=(h,...a)=>{if(nearProf())return `<kbd>E</kbd> 아재 교수와 이야기${S.quiz[DAY()]?"":", 오늘의 퀴즈!"}`;return bh?bh(h,...a):undefined;};
   setInterval(()=>{dayCheck();syncHeard();},5000);}
 wire();
