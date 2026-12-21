@@ -414,6 +414,19 @@ function run(G){
     const lw=2.68,lh=.462,ly=head+.066,F=depth+.038;
     quad(Tx,P(-lw/2,F,ly),P(lw/2,F,ly),P(lw/2,F,ly+lh),P(-lw/2,F,ly+lh),
       [ua,.03],[ub,.03],[ub,.47],[ua,.47],K.metal,hn);
+    // The stone directly under the canopy belongs to the entry, even
+    // before the optional surrounding path surfaces arrive. Follow the
+    // local grade, a few millimetres above the plaza's 10 mm finish.
+    const threshold=(a,j)=>{
+      const u=(a/16*2-1)*full,v=.029+(depth+.462)*j/7;
+      return P(u,v,level(u,v)+.023);
+    };
+    const edgeStone=col("#a7a7a4"),slabs=[col("#cbc9c1"),col("#c8c6c2"),col("#c5c4be")];
+    for(let j=0;j<7;j++)for(let i=0;i<16;i++){
+      const k=j===6||i===0||i===15?edgeStone:slabs[(i+2*j)%3];
+      quad(Wl,threshold(i,j),threshold(i+1,j),threshold(i+1,j+1),threshold(i,j+1),
+        PLAIN,PLAIN,PLAIN,PLAIN,k,[0,1,0]);
+    }
     // Handrail along the left return. Keep the approach from the eastern
     // end of 727 and the stone path through the centre free of uprights.
     const rail=.54,cap=level(3.59,rail)+.932;

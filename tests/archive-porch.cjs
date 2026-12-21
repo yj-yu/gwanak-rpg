@@ -70,6 +70,12 @@ for(const mobile of [true,false]){
       }
     }
     // Positive u runs to the left when the visitor faces the doors.
+    for(const u of [-4.27,-2.06,-.78,.79,2.13,4.308]){
+      for(const v of [.387,1.08,1.58,2.282,3.029]){
+        const h=y(u,v),under=cast(u,v,h+.337,u,v,h-.18);
+        assert(under.some(p=>Math.abs(p.point.y-h-.023)<.002),"stone at "+u+","+v);
+      }
+    }
     const lintel=u=>{
       const z=floor+stats.head+.27,hit=cast(u,4,z,u,-.08,z)[0];
       assert(hit&&hit.object===text&&hit.uv.y>.1&&hit.uv.y<.46);
