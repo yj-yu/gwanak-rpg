@@ -125,6 +125,66 @@ vec3 nlW(vec2 id,float fl){float lvl=mix(0.6,1.15,h21(vec2(fl*0.73,4.1)));float 
 
 // One recess and glazing profile for the street mesh and the distant wall.
 // The frame remains visible without aliasing a sub-pixel divider into a solid line.
+// The gate looks into the actual 1F layout. Trace from the glass (in
+// metres) to the first wall, floor or ceiling. No second scene or texture.
+vec3 clLobby(vec2 p,vec2 dir,float blur) {
+  vec2 span=vec2(dir.x<0.?p.x+2.85:7.45-p.x,dir.y<0.?p.y:3.82-p.y);
+  vec2 t=span/max(abs(dir),vec2(.00001));
+  float d=max(0.,min(21.02,min(t.x,t.y)));
+  vec2 q=p+d*dir;
+  float z=17.7-d,x=q.x,y=q.y;
+  vec3 wall=vec3(.32,.28,.21),shade=vec3(.028,.026,.024);
+  vec3 col=wall;
+  float px=clamp(blur+.0016*d,.002,.18);
+  if(t.y<t.x&&t.y<21.02){
+    vec2 uv=vec2(x,z)/(dir.y>0.?vec2(1.25,1.66):vec2(.8,1.2));
+    vec2 edge=abs(fract(uv)-.5);
+    float lamp=length(edge);
+    float seam=1.-smoothstep(.0,px,.5-max(edge.x,edge.y));
+    if(dir.y>0.){
+      col=vec3(.45,.412,.35)*(.85+.25*(1.-lamp));
+      col+=vec3(2.,1.93,1.75)*(1.-smoothstep(.045,.046+px,lamp))*min(1.,.067/px);
+    }else{
+      col=vec3(.31,.268,.228)*(.91+.12*h21(floor(uv)));
+      if(abs(x)<2.352&&d<1.86)col=shade;
+    }
+    col*=1.-seam*min(.36,.004/px);
+    col*=.44+.56*smoothstep(.0,1.,min(min(7.45-x,x+2.85),21.02-d));
+  }else{
+    col*=.52+.48*smoothstep(.0,.85,min(y,3.82-y));
+    if(y<.132)col=shade;
+    if(t.x<21.02){
+      col*=.77+.23*abs(sin(1.89*z));
+      if(x<0.&&z<3.32)col=vec3(.105,.076,.047);
+      // Framed landscape prints along the right wall.
+      float offset=mod(z-2.48,2.64)-1.32;
+      if(x>0.&&z>2.48&&z<15.68&&abs(offset)<.64&&abs(y-1.61)<.925){
+        col=vec3(.4,.42,.386);
+        if(abs(offset)>.608||abs(y-1.61)>.89)col=shade;
+        else if(abs(offset)<.57&&y>.93&&y<1.98+.12*sin(offset*4.+floor(z/2.64)))col=vec3(.034,.097,.109);
+      }
+    }else if(abs(x-4.472)<1.91){
+      col=vec3(.19,.094,.042);
+      float u=abs(x-4.472);
+      if(u<1.224&&y<2.59)col=u<1.11&&u>.02&&y<2.41?vec3(.14,.16,.17):shade;
+    }else if(abs(x-.05)<1.5&&abs(y-2.48)<.343){
+      col=shade;
+      if(abs(y-2.46)<.04&&abs(x)<1.1)col=vec3(.75,.58,.32);
+    }
+  }
+  // Reception desk at (-2.16, 8.92), including its top and inner edge.
+  float frontX=p.x+6.49*dir.x;
+  float hit=frontX> -1.5665||frontX< -2.7535?
+    (clamp(frontX,-2.7535,-1.5665)-p.x)/(abs(dir.x)<.00001?.00001:dir.x):6.49;
+  if(hit>=6.49&&hit<=min(d,11.07)&&p.y+dir.y*hit<.907){
+    float height=p.y+dir.y*hit;
+    col=height>.778?vec3(.71,.48,.23):vec3(.176,.088,.036)*(.68+.32*smoothstep(.0,.31,height));
+  }else if(dir.y<0.){
+    float top=(.907-p.y)/dir.y;
+    if(top>=6.49&&top<=min(d,11.07)&&abs(p.x+dir.x*top+2.16)<.5935)col=vec3(.56,.37,.207);
+  }
+  return col;
+}
 vec3 clGlazing(vec2 p,vec2 id,vec2 px,bool fin,out float glass){
   vec2 margins=.5-abs(p-.5);
   vec2 edge=smoothstep(vec2(.036,.045)-px*.5,vec2(.036,.045)+px*.5,margins);
@@ -250,9 +310,11 @@ float clR=-1.0,clM=-1.0,clTilt=0.0;vec3 clE=vec3(0.0);
       c*=.77+.23*smoothstep(.001,.014,min(edge.x,edge.y));
       c*=.82+.18*smoothstep(0.,3.,F.y);clR=.68;clM=.09;
     }else if(k<32.0){
-      c=mix(vec3(.019,.041,.045),vec3(.090,.136,.154),clamp((F.y+.5)/4.,0.,1.));
-      c*=.71+.19*h21(vec2(floor(F.x),1.));
-      clE=vec3(.98,.72,.41)*(.04+uNight*.31)*smoothstep(.01,1.8,F.y);clR=.17;clM=.6;
+      float reflection=.11+.54*pow(1.-min(vnn,1.),3.);
+      c=vec3(.017,.034,.05)*(.68+.32*vnn);
+      clE=clLobby(F,-vec2(vt,vy)/vnn,length(cameraPosition-vWP)*.00175)
+        *vec3(.84,.92,.97)*mix(.83,1.01,uNight)*(1.-reflection);
+      clR=.32;clM=.23;
     }else{
       vec2 tile=F*vec2(1.,2.);tile.x+=.5*mod(floor(tile.y),2.);
       vec2 edge=min(fract(tile),1.-fract(tile));
@@ -554,7 +616,8 @@ function run(G){
     });
     for(let i=0;i<facade.length;i++){
       const a=facade[i],b=facade[(i+1)%facade.length],n=nOf(a,b);
-      wallG(A,a,b,g,()=>i>=1&&i<=3?lintel:legY,n,i===2?31:30,y=>y-threshold,2);
+      wallG(A,a,b,g,()=>i>=1&&i<=3?lintel:legY,n,i===2?31:30,y=>y-threshold,2,
+        i===2?((a[1]+b[1])*n[0]-(a[0]+b[0])*n[1])*.5:0);
     }
     const a=facade[1],b=facade[4];
     wall(A,a,b,lintel,lintel,legY,legY,nOf(a,b),30,y=>y-threshold);
