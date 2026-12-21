@@ -28,7 +28,14 @@ const G=new Function("D","window","P","B","BYDONG",`
   ${game.match(/^const entranceBuilding=.*$/m)[0]}
   ${part(game,"const NODES=[],NIDX=","/* ───────── 장소 고르기")}
   ${part(game,"// 탭 이동:","function enterBuilding(")}
-  return {P,NODES,ADJ,walkEntry,buildingAt,nearestNode,BYDONG,astar,walkTo,toast(){},walkPath};
+  const keys={},joy={},GATE=[-237.8,-398.1],BUDLE=null;
+  const [X0,Z0,X1,Z1]=D.bounds,standingHeight=(x,z)=>window.floor?.(x,z)??siteHeight(x,z);
+  const speed=1,runToggle=false,falls=null,camYaw=0;
+  ${game.match(/^const clamp=.*$/m)[0]}
+  ${game.match(/^const inBounds=.*$/m)[0]}
+  ${part(game,"function segDist(","function chooseDest(")}
+  ${part(game,"function playerFloor(","let sideDirty=true;")}
+  return {P,keys,playerStep,NODES,ADJ,walkEntry,buildingAt,nearestNode,BYDONG,astar,walkTo,toast(){},walkPath};
 `)(D,window,P,B,BYDONG);
 const snapshot=JSON.stringify([G.NODES,G.ADJ]);
 const door=G.NODES[wing.door].slice(0,2),plaza=D.r[290].p[0];
@@ -108,6 +115,64 @@ for(const target of [P.mt,...P.route]){
   }
 }
 assert.ok(dist(foot,POS.stadium.c)<=1.2);
+// Use playerStep at multiple tick intervals. Check the actual ground path,
+// including the last few centimetres where a full stride would overshoot.
+function follow(from,id,dt){
+  Object.assign(P,{obj:{position:{x:from[0],y:10,z:from[1]}},st:100,yaw:0});
+  const length=check(from,id),goal=P.route.at(-1)||P.mt;
+  let moved=0,ticks=0;
+  while(P.mt&&ticks++<18000){
+    const old=[P.x,P.z];
+    G.playerStep(dt);
+    const stride=dist(old,[P.x,P.z]);
+    assert.ok(stride<=8*dt+1e-7,"normal walking speed");
+    moved+=stride;
+  }
+  assert.equal(P.mt,null);
+  assert.ok(dist([P.x,P.z],goal)<1e-6,id+" arrival");
+  assert.ok(Math.abs(moved-length)<1e-5,id+" travelled "+moved+" of "+length);
+}
+for(const dt of [1/60,1/20,1/30]){
+  follow([-3.3,221.9],"lib",dt);
+  follow(plaza,"kjgarden",dt);
+  follow(museum,"stadium",dt);
+}
+// Include the real post-step slope correction. Its previous position is
+// reset at a guided turn so an extra push cannot carry the player past it.
+const move=read("movement.js");
+window.floor=(x,z)=>(x+z)*.22;
+const incline=new Function("G","window",`
+  const S={slope:true,slide:true},st={phys:{}},MV=window.Move,free={};
+  const B=()=>G.bounds,onSteps=()=>true;
+  const vehicleMesh=()=>{},ringStep=()=>{},hudChip=()=>{};
+  ${part(move,"const inB=","function slide(")}
+  return {frame,reset:()=>{st.prev=null;}};
+`)({...G,bounds:D.bounds,joy:{},speed:1,standingHeight:window.floor},window);
+// Set the same 22% uphill plane for both halves of each simulation.
+for(const dt of [.10,.05,1/60]){
+  const from=[gate.c[0]-9,gate.c[1]],length=check(from,"gate");
+  incline.reset();incline.frame(dt);
+  let travelled=0,ticks=0;
+  while(P.mt&&ticks++<600){
+    const start=[P.x,P.z];
+    const steps=Math.ceil(dt*14);
+    for(let j=0;j<steps;j++)G.playerStep(dt/steps);
+    incline.frame(dt);
+    travelled+=dist(start,[P.x,P.z]);
+  }
+  assert.ok(dist([P.x,P.z],gate.c)<1e-7,"slope arrival at "+dt+" s, error "+dist([P.x,P.z],gate.c));
+  assert.ok(Math.abs(travelled-length)<1e-7);
+}
+delete window.floor;
+check(plaza,"kjgarden");
+G.keys.w=true;G.playerStep(.02);G.keys.w=false;
+assert.equal(P.mt,null);assert.equal(P.mtB,null);
+assert.deepEqual(P.route,[],"a movement key must interrupt the guide");
+// Taps without the passport keep the usual arrival radius.
+[P.x,P.z]=gate.c;
+G.walkTo(P.x+.75,P.z,null);G.playerStep(.05);
+assert.deepEqual([P.x,P.z],gate.c);
+assert.equal(P.mt,null);
 assert.equal(JSON.stringify([G.NODES,G.ADJ]),snapshot,"shared paths must stay intact");
 let marked;
 window.Vehicles={riding:()=>true};window.QuestNav={trackPoint:(x,z)=>{marked=[x,z];}};

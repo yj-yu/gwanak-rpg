@@ -238,7 +238,7 @@ function straightText(id){
   return L("직선","Direct")+" "+Math.round(distTo(id))+"m";
 }
 function walkHere(q){
-  const [x,z]=walkingPoint(q);G.walkTo(x,z,q.b||null);
+  const [x,z]=walkingPoint(q);G.walkTo(x,z,q.b||null,true);
 }
 let PHOTOS=[];fetch("photos/photos.json").then(r=>r.json()).then(j=>{PHOTOS=j||[];}).catch(()=>{});
 const photoFor=L=>L.photo?PHOTOS.find(p=>p.match===L.photo):null;

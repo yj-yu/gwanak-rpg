@@ -78,6 +78,9 @@ function push(ex,ez,noclip){const P=G.P,L=Math.hypot(ex,ez);if(L<1e-5)return 1;c
     if(!noclip&&(G.buildingAt(nx,nz)||window.EngineeringFalls?.crossesFace?.(P.x,P.z,nx,nz)))break;
     P.x=nx;P.z=nz;
   }return k/n;}
+// playerStep may finish a guided leg between the two substeps of one
+// frame. Apply slope assistance to the new leg only, never past the door.
+MV.walkCorner=(x,z)=>{st.prev=[x,z];};
 function camFwd(){const v=new THREE.Vector3();G.camera.getWorldDirection(v);const L=Math.hypot(v.x,v.z)||1;return [v.x/L,v.z/L];}
 function inputDir(keysSrc,joySrc){const k=keysSrc;let ix=0,iz=0;if(k.w||k.arrowup)iz++;if(k.s||k.arrowdown)iz--;if(k.a||k.arrowleft)ix--;if(k.d||k.arrowright)ix++;
   if(joySrc&&joySrc.on){ix+=G.joy.x;iz-=G.joy.y;}if(!ix&&!iz)return null;const [fx,fz]=camFwd(),rx=-fz,rz=fx;let vx=fx*iz+rx*ix,vz=fz*iz+rz*ix;const L=Math.hypot(vx,vz)||1;return [vx/L,vz/L];}

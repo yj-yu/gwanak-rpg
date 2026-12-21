@@ -1469,10 +1469,12 @@ function walkPath(x,z){
   path.push([x,z]);
   return path;
 }
-function walkTo(x,z,b){b=entranceBuilding(b);if(window.FieldLink?.view)window.FieldLink.stopView();
+// Only the passport promises a length along this exact polyline.
+let guidedWalk=null;
+function walkTo(x,z,b,guided=false){b=entranceBuilding(b);if(window.FieldLink?.view)window.FieldLink.stopView();
   if(window.Vehicles?.riding()){window.QuestNav?.trackPoint(x,z,b?.label,{inside:b});return;}
   if(b?.walkEntry&&x===NODES[b.door]?.[0]&&z===NODES[b.door]?.[1])[x,z]=b.walkEntry;
-  P.mtB=b;P.route=walkPath(x,z);
+  P.mtB=b;P.route=walkPath(x,z);guidedWalk=guided?P.route:null;
   P.mt=P.route.shift();}
 function enterBuilding(b){b=entranceBuilding(b);
   P.outPos=[P.x,P.z];P.inside=b;P.mt=null;P.mtB=null;P.obj.visible=false;
@@ -1633,17 +1635,28 @@ function playerStep(rdt){ // 실제 이동 시간(초). 정지 중이면 0
   if(window.Vehicles?.riding()||window.Vehicles?.pulling(P.obj)||window.Taxi?.riding()||window.AirRides?.riding())return;
   let ix=0,iz=0;if(keys.w||keys.arrowup)iz++;if(keys.s||keys.arrowdown)iz--;if(keys.a||keys.arrowleft)ix--;if(keys.d||keys.arrowright)ix++;
   if(joy.on){ix+=joy.x;iz-=joy.y;}
-  let vx=0,vz=0;
+  let vx=0,vz=0,leg=Infinity;
   if(ix||iz){if(window.FieldLink?.view)window.FieldLink.stopView();P.mt=null;P.route=[];P.mtB=null;const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw);const rx=-fz,rz=fx;vx=fx*iz+rx*ix;vz=fz*iz+rz*ix;}
-  else if(P.mt){const dx=P.mt[0]-P.x,dz=P.mt[1]-P.z,d=Math.hypot(dx,dz);if(d<1.2){P.mt=P.route&&P.route.length?P.route.shift():null;}else{vx=dx/d;vz=dz/d;}}
+  else if(P.mt){
+    const dx=P.mt[0]-P.x,dz=P.mt[1]-P.z,d=Math.hypot(dx,dz);
+    const precise=guidedWalk&&P.route===guidedWalk;
+    if(d<(precise?1e-6:1.2))P.mt=P.route&&P.route.length?P.route.shift():null;
+    else{vx=dx/d;vz=dz/d;if(precise)leg=d;}
+  }
   const L=Math.hypot(vx,vz);
   if(L&&speed>0){vx/=L;vz/=L;const run=(keys.shift||runToggle)&&P.st>5;P.running=run;const tired=P.st<=0?0.45:1;let spd=(run?14:8)*tired*(P.spdMul||1);
-    const e0=playerFloor(P.x,P.z),nx=P.x+vx*spd*rdt,nz=P.z+vz*spd*rdt;const slope=(playerFloor(nx,nz)-e0)/Math.max(0.001,spd*rdt);
-    spd*=1/(1+Math.max(0,slope)*4*(P.slopeMul==null?1:P.slopeMul));const sx=P.x+vx*spd*rdt,sz=P.z+vz*spd*rdt;
+    const e0=playerFloor(P.x,P.z),stride=Math.min(leg,spd*rdt);
+    const slope=(playerFloor(P.x+vx*stride,P.z+vz*stride)-e0)/Math.max(0.001,stride);
+    spd*=1/(1+Math.max(0,slope)*4*(P.slopeMul==null?1:P.slopeMul));const step=Math.min(leg,spd*rdt),sx=P.x+vx*step,sz=P.z+vz*step;
     if(falls?.crossesFace?.(P.x,P.z,sx,sz)||window.Roads?.tennisBridge?.blocks(P.x,P.z,sx,sz,e0)){if(P.mt){P.mt=null;P.mtB=null;P.route=[];}return;}
     const hitB=buildingAt(sx,sz);
     if(hitB){facing=entranceBuilding(hitB);if(P.mt){if(P.route&&P.route.length)P.mt=P.route.shift();else P.mt=null;}}
-    else{if(!inBounds([sx,sz]))return;const dh=playerFloor(sx,sz)-e0;P.x=sx;P.z=sz;P.st=Math.max(0,P.st-(Math.max(0,dh)*0.35+spd/(P.spdMul||1)*rdt*0.006*(run?3:1)));}
+    else{if(!inBounds([sx,sz]))return;const dh=playerFloor(sx,sz)-e0;P.x=sx;P.z=sz;P.st=Math.max(0,P.st-(Math.max(0,dh)*0.35+step/(P.spdMul||1)*0.006*(run?3:1)));
+      if(step===leg){
+        P.mt=P.route.shift()||null;
+        window.Move?.walkCorner?.(sx,sz);
+      }
+    }
     P.yaw=Math.atan2(vx,vz);}
   else{P.running=false;const ahead=buildingAt(P.x+Math.sin(P.yaw)*1.6,P.z+Math.cos(P.yaw)*1.6);if(ahead)facing=entranceBuilding(ahead);}
   if(BUDLE&&pip(P.x,P.z,BUDLE.p)&&!L)P.st=Math.min(STMAX(),P.st+rdt*0.5);
