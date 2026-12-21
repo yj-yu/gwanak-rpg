@@ -166,6 +166,13 @@ OSM에 아직 없는 건물은 `tools/extra_buildings.json`(출처·추정 범�
 - 총장잔디 가장자리는 [서울대 63동에서 102동 보행로 정비 안내](https://gses.snu.ac.kr/news/notice/notice?bbsidx=6173&md=v)와 지도 720번 보행로의 대각선 구간을 참고했다. 좌표로 계산한 70.2m와 도면에서 환산한 약 70m가 일치한다. 30cm 유도 블록의 배치와 점자 돌기는 게임용 근사다. 385개 중심에서 포장 삼각형 위의 보행 높이와 차도 침범을 `tests/paved-walkways.js`로 검사한다.
 - 5번 문 앞 보행로에서 건물을 향하는 각도에 따라 가까운 나무의 저해상도 복제본이 화면을 가리는 문제가 있었다. 건물 생성이 지연돼도 먼저 돌바닥 영역을 비워 둔다. 임의 수열은 건드리지 않으며 `clib=0`에서는 빈 영역을 만들지 않는다.
 
+## 7-6. 학생회관과 도감 보행 (2026-12-21)
+
+- [서울대 학생회관 층별 도면](https://gsep.snu.ac.kr/boards/notice/39100/detail/news/notice/)과 [전경](https://www.snu.ac.kr/snunow/snu_story?bbsidx=168734&md=v)을 대조했다. 지도에 있는 63동 외곽선 위에 2층, 4층, 6층 부분을 구분했다. 6.8m 간격의 외벽 모듈, 서점 옆 통로, 안마당과 출입구를 맞췄다. 층 높이와 설비실은 사진에 따른 추정이다. 원거리 표시가 남아 있을 때부터 같은 문으로 안내한다.
+- [생협 식당 안내](https://snuco.snu.ac.kr/식당안내/)의 380석을 적용하고 [동창신문 사진](https://www.snua.or.kr/magazine?md=v&seqidx=13489)을 참고했다. 1층 식당의 꺾인 평면과 두 배식 동선, 창가와 중앙의 테이블을 구현했다. 38.6m × 25.4m 범위와 좌석별 배치는 도면과 사진으로 추정했다. `tests/student-center.cjs`, `tests/indoor-routing.cjs`와 `node tests/run.js tests/cafeteriatest.js /tmp/hall-check`로 확인할 수 있다.
+- [영문 캠퍼스 지도](https://summer.snu.ac.kr/_skin/eng/images/site/Gwanak_Campusmap_eng.pdf), [학생회관](https://en.snu.ac.kr/snunow/snu_media/news?bbsidx=121944&md=v), [자연대 시설](https://science.snu.ac.kr/en/research/institute/facility)을 참고했다. 게임에서 쓰는 건물 번호와 한국어 이름은 유지했다.
+- 도감의 m 표시는 지도 좌표로 계산한 게임 속 보행 경로의 수평 거리다. 출발점, 코너, 마지막 문 앞을 포함한다. 실제 캠퍼스에서 걸음 수로 잰 거리와는 오차가 있다. `tests/passport-walk.cjs`는 경사와 꺾인 경로를, `tests/arrival-choice.cjs`는 대화 중 입장 조건과 버튼의 유효 범위를 검사한다. `node tests/run.js tests/passport-walk-ui.js /tmp/entry-check`는 행정관 쪽에서 도감으로 본관에 도착해 입장하는 경로다. `node tests/run.js tests/student-hall.js /tmp/student-hall`는 외벽 로드 전후의 목적지를 대조하고, 대화 중 입장과 학식 반납까지 확인한다.
+
 ## 8. 75동 융합관, 75-1동 제3학생식당 (b75.js, 2026-11-29)
 - buildings.js 는 B75 가 켜져 있으면 75, 75-1 을 건너뜀(`?b75=0` 이면 예전 일반 생성). 자세한 근거, 해석, 남은 확인은 [[gwanak-b75]].
 ## 8. 자연대 500동 단지 b500.js (2026-11-29)
