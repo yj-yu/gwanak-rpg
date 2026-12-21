@@ -76,8 +76,8 @@ const LM=[
  {id:"budle",name:"버들골",cat:"자연",rare:2,at:{area:"버들골"},
   d:"캠퍼스 동쪽의 넓은 잔디 언덕. 날 좋으면 돗자리, 축제 때는 무대가 선다. 여기서 쉬면 체력이 찬다.",
   q:["버들골은 캠퍼스 안의 넓은 잔디 언덕이다.",true,"게임에서도 버들골에 가만히 있으면 체력이 회복된다."]},
- {id:"nocheon",name:"노천강당",cat:"생활",rare:2,at:{poi:/^노천강당$/},r:30,
-  d:"산자락을 깎아 만든 계단식 야외 강당. 큰 행사와 공연이 열린다."},
+ {id:"nocheon",name:"풍산마당 객석",cat:"생활",rare:2,at:{seats:true,poi:/^노천강당$/},r:30,
+  d:"옛 노천강당 자리에 들어선 야외 공연장. 무대 앞 붉은 벽돌 띠를 따라가면 객석 사이로 낮은 계단이 보인다."},
  {id:"stadium",name:"대운동장",cat:"생활",rare:1,at:{area:"대운동장"},
   d:"트랙이 있는 큰 운동장. 저녁이면 달리는 사람들로 붐빈다.",
   q:["관악캠퍼스 넓이는 약 463만㎡(140만 평)이다.",true,"정문에서 단과대 건물까지 20분을 더 걸어야 한다는 말이 괜히 나온 게 아니다."]},
@@ -192,7 +192,7 @@ const SNAPS=[
  {id:"rain",name:"비 오는 관악",hint:"비 오는 날 아무 곳에서나",rain:true},
  {id:"gatenight",name:"정문 야경",hint:L("21~05시, 150m 안에서 정문을 화면 중앙에","9 pm to 5 am, center the Main Gate within 150 m"),lm:"gate",dist:150,when:h=>h>=21||h<5},
  {id:"hillnight",name:"윗공대에서 본 밤",hint:"밤(20~4시) 해발 180m 넘는 곳에서",alt:180,when:h=>h>=20||h<4},
- {id:"foliage",name:"단풍 든 관악",hint:"가을, 버들골, 식물원, 노천강당, 자하연 근처에서",realSeason:"autumn",nearAny:["budle","garden","nocheon","jaha"]},
+ {id:"foliage",name:"단풍 든 관악",hint:"가을, 버들골, 식물원, 풍산마당, 자하연 근처에서",realSeason:"autumn",nearAny:["budle","garden","nocheon","jaha"]},
  {id:"valley",name:"여름 계곡",hint:L("여름, 80m 안에서 계곡 입구를 화면 중앙에","In summer, center the valley entrance within 80 m"),lm:"valley",dist:80,realSeason:"summer"},
  {id:"lastbus",name:"막차 셔틀",hint:"21~23시 20분, 셔틀을 60m 안에서",bus:true,when:h=>h>=21&&h<23.34},
  {id:"walkroad",name:"가로등 켜진 걷고 싶은 길",hint:L("18~21시, 60m 안에서 길을 화면 중앙에","6 to 9 pm, center the walkway within 60 m"),lm:"walkroad",dist:60,when:h=>h>=18&&h<21},
@@ -207,6 +207,7 @@ function resolve(L){const a=L.at;let b=null,c=null,r=L.r||0,poly=null;
   if(a.gate){c=G.GATE.slice();r=r||26;}
   else if(a.dong){b=G.BYDONG.get(a.dong);}
   else if(a.name){b=G.NAMED.find(x=>a.name.test(x.name||""));}
+  else if(a.seats&&window.Pungsan?.seats){c=window.Pungsan.seats.slice();r=5.5;}
   else if(a.poi){const p=G.poiBy(a.poi);if(p)c=p.c.slice();}
   else if(a.area){const A=G.D.a.find(x=>x.n===a.area);if(A){poly=A.p;let sx=0,sz=0;for(const p of A.p){sx+=p[0];sz+=p[1];}c=[sx/A.p.length,sz/A.p.length];let m=0;for(const p of A.p)m=Math.max(m,Math.hypot(p[0]-c[0],p[1]-c[1]));r=r||Math.min(70,Math.max(22,m*0.6));}}
   else if(a.c)c=a.c.slice();
@@ -411,7 +412,14 @@ function buildBeacons(){
     const ring=new THREE.Mesh(ringG,rMat);ring.rotation.x=Math.PI/2;ring.position.y=0.6;grp.add(ring);
     const gy=G.hAt(q.c[0],q.c[1]);
     grp.position.set(q.c[0],gy,q.c[1]);
-    grp.visible=false;G.scene.add(grp);BEAC.push({L,q,gy,grp,beam,ring,lab:null});if(window.Labels){Labels.register("marker",beam);Labels.register("marker",ring);}}}
+    grp.visible=false;G.scene.add(grp);
+    const beacon={L,q,gy,grp,beam,ring,lab:null};
+    BEAC.push(beacon);
+    if(L.at.seats||L.id==="pungsan")window.Pungsan?.onPaving?.(q.c,y=>{
+      grp.position.y=beacon.gy=y;
+      if(L.at.seats){q.top=y+2;ring.position.y=1.8;}
+    });
+    if(window.Labels){Labels.register("marker",beam);Labels.register("marker",ring);}}}
 function ensureBeacLab(b){if(b.lab)return b.lab;const {L,q,gy,grp}=b;
   const lab=G.makeLabel(RARE[L.rare]+" "+L.name);lab.scale.multiplyScalar(0.55);if(q.b&&lab.material)lab.material.depthTest=true;/* 건물 위 명소 글씨판도 건물 이름표처럼 앞 건물 벽에 가려지게 */
   lab.position.y=(q.b?Math.max(8,q.b.top-gy):6)+(q.b?1.4:4);/* 건물 위 명소 글씨판은 건물 이름표(지붕+5m) 아래로, 겹치지 않게 */
@@ -782,7 +790,7 @@ const LTD=[
  {id:"stars",lm:"obs",h:[21,4],per:"day",ico:"🔭",t:"밤 한정, 천문대의 별",d:"산자락 천문대 위로 별이 뜬다. 캠퍼스 불빛이 적은 쪽이라 별이 잘 보인다.",tp:10},
  {id:"sunrise",lm:"jaun",h:[5,7.5],per:"day",ico:"🌅",t:"새벽 한정, 자운암 해돋이",d:"자운암에서 내려다보는 캠퍼스 위로 해가 뜬다. 부지런한 여행자에게만.",tp:12},
  {id:"lastbus",lm:"admin",h:[22.8,23.3],per:"day",ico:"🚌",t:"밤 한정, 23시 10분 막차",d:"행정관 앞, 학기 중 야간 도서관 셔틀 막차가 떠나는 시각. 다들 뛰어온다.",tp:10},
- {id:"nocheon",lm:"nocheon",h:[18,21],weekend:true,per:"day",ico:"🎭",t:"주말 저녁, 노천강당",d:"산자락을 깎은 계단식 야외 강당에 노을이 내려앉는다. 주말 저녁엔 누군가 꼭 노래를 부른다.",tp:10},
+ {id:"nocheon",lm:"nocheon",h:[18,21],weekend:true,per:"day",ico:"🎭",t:"주말 저녁, 풍산마당 객석",d:"산자락을 깎은 계단식 야외 강당에 노을이 내려앉는다. 주말 저녁엔 누군가 꼭 노래를 부른다.",tp:10},
  {id:"anniv",lm:"gate",real:{m:10,d:15},per:"year",ico:"🎂",t:"10월 15일 한정, 개교기념일",d:"1946년 10월 15일 서울대가 문을 열었다. 2026년은 80번째 생일.",tp:30},
  {id:"chongnight",lm:"chongjang",h:[0,4],per:"day",ico:"🌙",t:"새벽 한정, 총장잔디의 맨홀",d:"새벽 총장잔디 한가운데 납작한 맨홀. 분수대가 될 뻔했던 자리에 이슬이 맺힌다.",tp:10}
 ];

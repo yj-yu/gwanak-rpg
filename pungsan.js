@@ -292,7 +292,9 @@ function build(){
   setInterval(()=>{try{const c=G.camera.position,d=Math.hypot(c.x-O[0],c.z-O[1]);grp.visible=d<FAR;
     const L=lit(),h=G.hourOf(),night=h>=18||h<6;const key=L+"|"+night;if(key!==lastLit){lastLit=key;beams.visible=L;LHM.color.set(L||night?"#fff3c8":"#bdbdb6");}
     API.stats.draws=1+(grp.visible?2+(beams.visible?1:0):0);}catch(e){}},300);
-  API.ready=true;console.log("[PUNGSAN]",JSON.stringify(API.stats));
+  API.ready=true;
+  for(const set of markers.splice(0))set();
+  console.log("[PUNGSAN]",JSON.stringify(API.stats));
 }
 let forced=null;
 function isFest(){try{const e=window.Mind&&Mind.eventToday&&Mind.eventToday();return !!(e&&e.id==="fest");}catch(e){return false;}}
@@ -313,6 +315,84 @@ function setFootprint(){const bb=G.B.find(o=>o.name===NAME);if(!bb||bb._pungsanP
   let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const q of p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}bb.bb=[x0,z0,x1,z1];API.footprint=p;}
 
 /* ───────── 객석에 앉기(E) ───────── */
+// The former outdoor auditorium shares the site with Pungsan Madang.
+// Keep the old stop in the transit data. Walk around the stage and up
+// the aisle instead of steering into the hillside or the back of the shell.
+const viewing=38*D2R,apron=at(127*D2R,22.7);
+API.seats=Object.freeze(at(viewing,20.4));
+API.stage=Object.freeze(SC.slice());
+// Wayfinding labels can be created before the 3D landmark is built.
+const markers=[];
+API.onPaving=(p,place)=>{
+  const set=()=>{const h=surf(p[0],p[1]);if(h!=null)place(h);};
+  if(API.ready)set();else markers.push(set);
+};
+API.aisleRoute=(from,to,roads,clear)=>{
+  if(!API.ready||!b?._pungsanP||b.collapsed)return null;
+  const near=(p,q)=>Math.abs(p[0]-q[0])<1.3&&Math.abs(p[1]-q[1])<1.3;
+  const mark=p=>near(p,API.seats)||near(p,b.c);
+  if(near(from,to)||!mark(to)&&(!mark(from)||Math.hypot(to[0]-O[0],to[1]-O[1])<42))return null;
+  const arc=11.1;
+  function access(p){
+    const [r,t]=polar(p[0],p[1]);
+    if(Math.abs(t)>TH||r>RT)return null;
+    if(r<R0-RD/2)return {angle:t,path:[]};
+    const angle=aisles.reduce((a,q)=>Math.abs(t-q.t)<Math.abs(t-a)?q.t:a,0);
+    const path=[];
+    if(Math.abs(t-angle)*r>.24)path.push(at(angle,r));
+    path.push(at(angle,arc));
+    return {angle,path};
+  }
+  const start=access(from),end=access(to);
+  if(!start&&!end||start&&end&&start.angle===end.angle)return null;
+  // The front entrance is best from the bus loop. Footpaths coming
+  // up the Budeulgol lawn reach the top of the stand from the south.
+  const front={angle:110*D2R,path:[apron,at(121*D2R,18.8),at(113*D2R,15.4),at(110*D2R,arc)]};
+  const [x,z]=start?to:from;
+  const aisle=(start||end).angle===viewing||x>O[0]&&z<O[1]+40?viewing:0;
+  const skirt=aisle===0?3*D2R:aisle;
+  const upper={angle:aisle,path:[at(skirt,RB),at(skirt,26.7),at(aisle,25.6),at(aisle,arc)]};
+  let best=null,distance=Infinity;
+  function candidate(gate){
+    const a=start||gate,c=end||gate,delta=c.angle-a.angle;
+    const points=a.path.slice(),opposite=c.path.slice();
+    if(delta===0&&gate===upper&&(start||end).path.length){
+      // The seat is part-way up this very aisle.
+      points.pop();opposite.pop();
+    }else{
+      const steps=Math.ceil(Math.abs(delta)/(32*D2R));
+      for(let j=1;j<steps;j++)points.push(at(a.angle+delta*j/steps,arc));
+    }
+    points.push(...opposite.reverse());
+    if(gate){
+      const outside=start?to:from,link=gate.path[0];
+      const [r,t]=polar(...outside);
+      let road;
+      if(gate===front&&r<57&&Math.abs(t)>=114*D2R&&clear(outside,link,true)){
+        road=[start?outside:link];
+      }else if(gate===upper&&r<81&&r>RT&&t> -TH&&t<TH&&clear(outside,link,true)){
+        road=[start?outside:link];
+      }else road=start?roads(link,to):roads(from,link);
+      if(!road)return;
+      if(start)points.push(...road);
+      else points.unshift(...road.slice(0,-1));
+    }
+    if(end)points.push(to);
+    const path=[];
+    let prev=from,total=0;
+    for(const p of points){
+      const d=Math.hypot(prev[0]-p[0],prev[1]-p[1]);
+      if(d<.001)continue;
+      if(!clear(prev,p))return;
+      path.push(p.slice(0,2));prev=p;total+=d;
+    }
+    if(path.length&&total<distance){distance=total;best=path;}
+  }
+  if(start&&end)candidate(null);
+  else{candidate(front);candidate(upper);}
+  return best;
+};
+
 function inSeats(x,z){const [r,t]=polar(x,z);return Math.abs(t)<=TH&&r>=R0&&r<RT;}
 function wireE(){const WX=window.RPGX;if(!WX||!G){setTimeout(wireE,300);return;}
   const xp=(n,w)=>{try{window.RPG._.xp(n,w);}catch(e){}};const P=()=>G.P;let day=-1,did={};

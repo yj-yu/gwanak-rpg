@@ -416,7 +416,8 @@ function walkTo(x,z,opt){opt=opt||{};if(!G)return false;const P=G.P;if(P.riding)
   if(st.auto)setAuto(false,true);G.walkTo(tx,tz,b||null);st.runTo=!!opt.run;if(opt.label)toast((opt.run?"🏃 ":"🚶 ")+opt.label+(opt.run?"까지 달려가요":"(으)로 걸어가요"));return true;}
 // Only for a player's selected walk. No work on ordinary frames. Use a
 // private start and end rather than welding the tap into the shared graph.
-function planWalk(from,to,{NODES,ADJ,buildingAt:at,astar,hAt}){
+function planWalk(from,to,env,venue=true){
+  const {NODES,ADJ,buildingAt:at,astar,hAt}=env;
   const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
   const clear=(a,b,wide=false)=>{
     const dx=b[0]-a[0],dz=b[1]-a[1],n=Math.ceil(Math.hypot(dx,dz)/.6);
@@ -432,6 +433,10 @@ function planWalk(from,to,{NODES,ADJ,buildingAt:at,astar,hAt}){
     }
     return true;
   };
+  if(venue&&globalThis.Pungsan?.aisleRoute){
+    const path=globalThis.Pungsan.aisleRoute(from,to,(a,b)=>planWalk(a,b,env,false),clear);
+    if(path)return path;
+  }
   const straight=distance(from,to);
   // A direct shortcut still needs the same corner check as an approach.
   const acrossCourt=straight>=30&&straight<42&&globalThis.BuildingGeometry?.museumApproach?.(from,to);

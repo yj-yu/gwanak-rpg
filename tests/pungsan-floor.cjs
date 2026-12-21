@@ -99,9 +99,69 @@ function banks({api,seat,top,floor}){
   }
   assert.equal(api.stats.draws,3);assert(api.stats.tris.stone<10000);
 }
+function routes({api,seat,b,floor,window}){
+  function part(file,start,stop){
+    const src=read(file),i=src.indexOf(start),j=src.indexOf(stop,i+1);
+    assert(i>=0&&j>i,start);
+    return src.slice(i,j);
+  }
+  const G={P:{},hAt:ground,NAMED:[b],poiBy:re=>campus.poi.find(p=>p.n&&re.test(p.n))};
+  const stop=G.poiBy(/^노천강당$/);
+  assert.equal(stop.t,"bus_stop");
+  const center=stop.c.slice();
+  const marks=new Function("window","G",part("tour.js","const LM=[","const ROUTES=[")+
+    part("tour.js","function resolve(L){","const lmById=")+
+    'return id=>resolve(LM.find(l=>l.id===id));')(window,G);
+  const seatStop=marks("nocheon"),stageStop=marks("pungsan");
+  assert.deepEqual(seatStop.c,api.seats);
+  assert.deepEqual(stageStop.c,b.c);
+  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  assert(dist(seatStop.c,stageStop.c)>seatStop.r+stageStop.r,"independent stamps");
+  for(const target of [seatStop,stageStop]){
+    let y;
+    api.onPaving(target.c,h=>{y=h;});
+    assert.equal(y,floor(...target.c));
+    assert(dist(target.c,stop.c)>target.r);
+  }
+  const pip=new Function(read("index.html").match(/^function pip\(.*$/m)[0]+";return pip;")();
+  const buildingAt=(x,z)=>pip(x,z,b.p)?b:null;
+  const plan=new Function("globalThis",part("movement.js","function planWalk(","Object.assign(MV,{planWalk")+
+    "return planWalk;")(window);
+  const env={NODES:[],ADJ:[],buildingAt,hAt:ground};
+  function path(p,q){
+    const route=plan(p,q,env);
+    assert(route&&route.length>0);
+    let prev=p,d=0;
+    for(const point of route){
+      const len=dist(prev,point),n=Math.ceil(len/.1);
+      for(let i=1;i<=n;i++){
+        const x=prev[0]+(point[0]-prev[0])*i/n,z=prev[1]+(point[1]-prev[1])*i/n;
+        assert(!buildingAt(x,z),"no cutting through the canopy");
+      }
+      d+=len;prev=point;
+    }
+    assert(dist(prev,q)<.001);
+    return {d,route};
+  }
+  const up=path(b.c,api.seats),down=path(api.seats,b.c);
+  assert(up.d>26&&up.d<27&&Math.abs(up.d-down.d)<.001);
+  assert(dist(up.route.at(-2),seat(38,11.1))<.02);
+  for(const q of [api.seats,b.c]){
+    const lawn=[446.30,379.65];
+    assert(path(lawn,q).d<70);
+    assert(path(q,lawn).d<70);
+    assert(path(stop.c,q).d<80);
+  }
+  assert.deepEqual(stop.c,center);
+  window.Pungsan={off:true};
+  assert.deepEqual(marks("nocheon").c,center);
+  assert.equal(floor(...api.seats),ground(...api.seats));
+  window.Pungsan=api;
+}
 for(const mobile of [false,true]){
   const site=setup(mobile);
   aisles(site);
   banks(site);
+  routes(site);
 }
-console.log("OK Pungsan aisles, banks, both detail levels");
+console.log("OK Pungsan aisles, banks, routes, both detail levels");
