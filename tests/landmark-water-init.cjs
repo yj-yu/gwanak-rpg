@@ -52,7 +52,12 @@ function exercise(withLight){
     water.onBeforeRender();
     assert.equal(water.material.uniforms.uLight.value.getHex(),sun.color.getHex());
   }
+  return box;
 }
-exercise(false);
-exercise(true);
-console.log("PASS pond initialization, immediate draw and subsequent sunlight changes");
+
+module.exports=exercise;
+if(require.main===module){
+  exercise(false);
+  exercise(true);
+  console.log("PASS pond initialization, immediate draw and subsequent sunlight changes");
+}

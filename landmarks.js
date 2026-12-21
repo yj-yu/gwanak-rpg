@@ -121,19 +121,62 @@ API.stairFloor=(x,z)=>{
   let floor;
   for(const f of nearby){
     const dx=x-f.ax,dz=z-f.az,t=dx*f.ux+dz*f.uz,across=-dx*f.uz+dz*f.ux;
-    if(t<0||t>f.length||Math.abs(across)>f.half)continue;
+    if(t<0||t>f.length||Math.abs(across)>f.half+(f.breaks?1e-5:0))continue;
     const h=f.height(t,across);
     floor=floor==null?h:Math.max(floor,h);
   }
   return floor;
 };
-// Parallel mapped flights cross the paved Acropolis. Their existing stone
-// wing posts are 10.8 m apart on both sides of each stair.
+// Two centre lines from OSM. The SNU Commons brief shows five flights,
+// four broad landings and a planted median. Width and runs are estimates.
+const ACRO_WIDTH=18;
+function acroRows(a,length,ux,uz,half,count,ground,paving){
+  const level=(t,w)=>{
+    const x=a[0]+t*ux-w*uz,z=a[1]+t*uz+w*ux;
+    return Math.max(ground(x,z)+.035,paving?.(x,z)??-Infinity);
+  };
+  const start=[-half,-half/2,0,half/2,half].map(w=>level(0,w));
+  const clearance=(t,row)=>{
+    let y=-Infinity;
+    for(let j=0;j<=24;j++){
+      const i=Math.min(3,Math.floor(j/6)),f=j/6-i;
+      const low=row?row[i]*(1-f)+row[i+1]*f:0;
+      y=Math.max(y,level(t,(j/12-1)*half)-low);
+    }
+    return y;
+  };
+  // Keep a slight crossfall where the lower promenade meets the first
+  // riser. Level the rest, including the approach to the colonnade.
+  const top=clearance(length)+.066;
+  const n=count||Math.max(32,Math.ceil((top-Math.min(...start))/.15));
+  const breaks=[0];
+  for(const [first,last,end,share] of [[0,.076,.207,.129],[.207,.288,.348,.25],[.348,.495,.567,.44],[.567,.704,.772,.61],[.772,1,1,1]]){
+    const need=Math.ceil((clearance(length*end,start)+.072)/.16);
+    const target=count?Math.round(n*share):Math.min(n,Math.max(need,Math.round(n*share)));
+    const steps=target-breaks.length+1;
+    for(let j=1;j<steps;j++)breaks.push(length*(first+j*(last-first)/steps));
+    if(steps>0)breaks.push(length*end);
+  }
+  const rows=[];
+  for(let k=0;k<n;k++){
+    const lo=breaks[k],hi=breaks[k+1];
+    const row=start.map(y=>y+(top-y)*(k+1)/n);
+    const lift=Math.max(0,Math.max(clearance(lo,row),clearance((lo+hi)/2,row),clearance(hi,row))+.054);
+    rows.push(row.map(y=>y+lift));
+  }
+  // Do not bury treads when the DEM rises across a landing. Spread the
+  // rise across adjoining steps and preserve the mapped span.
+  for(let k=n-2;k>=0;k--)for(let j=0;j<5;j++)
+    rows[k][j]=Math.max(rows[k][j],rows[k+1][j]-.166);
+  for(let k=1;k<n;k++)for(let j=0;j<5;j++)
+    rows[k][j]=Math.max(rows[k][j],rows[k-1][j]);
+  return {rows,breaks};
+}
 const ACRO_FLIGHTS=[[[28.6,253.3],[58.2,281.9]],[[50.8,233.1],[77,261.5]]];
 API.acroStair=(a,b)=>ACRO_FLIGHTS.some(([p,q])=>
   (Math.hypot(a[0]-p[0],a[1]-p[1])<.5&&Math.hypot(b[0]-q[0],b[1]-q[1])<.5)||
   (Math.hypot(a[0]-q[0],a[1]-q[1])<.5&&Math.hypot(b[0]-p[0],b[1]-p[1])<.5));
-API.profileForSteps=(a,b,width,count,ground)=>{
+API.profileForSteps=(a,b,width,count,ground,paving)=>{
   const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),ux=dx/length,uz=dz/length,half=width/2;
   // The DEM does not resolve each riser. Use the mapped count when present, otherwise
   // limit the typical run on steeper flights and let shallow paths have wider landings.
@@ -141,24 +184,21 @@ API.profileForSteps=(a,b,width,count,ground)=>{
   for(let k=1,n=Math.ceil(length/1.5);k<=n;k++){
     const h=ground(a[0]+dx*k/n,a[1]+dz*k/n);climb+=Math.abs(h-last);last=h;
   }
-  const n=count||Math.max(2,Math.min(Math.ceil(length/.28),Math.max(Math.ceil(length/1.3),Math.round(climb/.15))));
-  const d=length/n,rows=[],plaza=API.acroStair(a,b);
-  let breaks;
-  if(plaza){
-    const first=Math.floor(n/3),second=Math.floor(2*n/3),landing=1.8,run=(length-2*landing)/(n-2);
-    breaks=[0];
-    for(let i=0;i<n;i++)breaks.push(breaks[i]+(i===first||i===second?landing:run));
-  }
+  const plaza=API.acroStair(a,b)?acroRows(a,length,ux,uz,half,count,ground,paving):null;
+  const n=plaza?.rows.length||count||Math.max(2,Math.min(Math.ceil(length/.28),Math.max(Math.ceil(length/1.3),Math.round(climb/.15))));
+  const d=length/n,rows=plaza?.rows||[],breaks=plaza?.breaks;
   const level=(t,w)=>ground(a[0]+t*ux-w*uz,a[1]+t*uz+w*ux);
-  for(let k=0;k<n;k++){
-    const lo=breaks?breaks[k]:k*d,hi=breaks?breaks[k+1]:(k+1)*d;
-    rows.push([-half,0,half].map(w=>Math.max(level(lo,w),level((lo+hi)/2,w),level(hi,w))+(plaza ? .27 : .025)));
+  if(!plaza)for(let k=0;k<n;k++){
+    const lo=k*d,hi=(k+1)*d;
+    rows.push([-half,0,half].map(w=>Math.max(level(lo,w),level((lo+hi)/2,w),level(hi,w))+.025));
   }
   const height=(t,w=0)=>{
     const next=breaks?.findIndex(v=>v>t);
     const k=breaks?(next===-1?n-1:Math.max(0,next-1)):Math.max(0,Math.min(n-1,Math.floor(t/d)));
-    const row=rows[k];
-    return row[1]+(row[w<0?0:2]-row[1])*Math.min(1,Math.abs(w)/half);
+    const row=rows[k],cells=row.length-1;
+    const pos=Math.max(0,Math.min(1,.5+w/(2*half)))*cells;
+    const i=Math.min(cells-1,Math.floor(pos));
+    return row[i]+(row[i+1]-row[i])*(pos-i);
   };
   return {n,d,half,rows,breaks,length,ux,uz,ax:a[0],az:a[1],height};
 };
@@ -656,9 +696,11 @@ const CJ=[[-99.0,160.7],[-29.1,93.2],[21.1,144.4],[-48.9,211.9],[-68.4,192.0]];
   st.cull=[{P:CJ,inset:1},{P:rect(-2,99,0,39),inset:0.6},{P:laneRing,inset:.35}];}
 
 /* ═════════ 2) 아크로폴리스 + 3) 중앙도서관 앞 계단 ═════════ */
+const acroData={flights:[]};
 const ACRO=[[1,262],[63,202],[104,247],[64,288],[39,311],[6,321],[-15,278]];
 {const st=L("acro",60);const pavement=overlay(st,ACRO,"granite",{lift:0.11,maxE:2.5,uv:(x,z)=>[x/6,z/6]});
   plaza.add(pavement.geometry);
+  acroData.paving=pavement;
   guideBlocks(forecourt);
   API.plazaFloor=plaza.at;
   // 대자보 벽: 학생회관 쪽 낮은 벽에 색색 종이
@@ -678,17 +720,118 @@ const ACRO=[[1,262],[63,202],[104,247],[64,288],[39,311],[6,321],[-15,278]];
   for(const [x,z] of [[38,232],[70,236],[24,284]])tree(st,"zel",x,z,1.1);
   board(st,1,12,262,Math.atan2(45-12,262-262));
   st.cull=[{P:ACRO,inset:0}];}
-{const st=L("libsteps",30);// 계단 자체는 전역 계단 빌더가 넓게(10m) 만든다. 여기선 난간 기둥과 화단.
-  for(const [a,b] of ACRO_FLIGHTS){
-    const length=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/length,uz=(b[1]-a[1])/length;
-    const ang=Math.atan2(ux,uz),span=length/8;
-    for(const side of [-1,1])for(let i=0;i<8;i++){
-      const t=(i+.5)*span,x=a[0]+ux*t-uz*side*5.25,z=a[1]+uz*t+ux*side*5.25;
-      const y0=gH(x-ux*span/2,z-uz*span/2),y1=gH(x+ux*span/2,z+uz*span/2),rise=y1-y0;
-      const tilt=-Math.atan2(rise,span),run=Math.hypot(span,rise);
-      st.parts.push(part(G_BOX,C.granite,x,(y0+y1)/2+.28,z,tilt,ang,0,.5,.65,run,"YXZ"));
+const acroLawn=L("libsteps",38);
+// Join both flights to the upper plaza and to one walkable planted slope.
+// Build it once, using the same vertices for the visible skin and the floor.
+function acroGarden(st,paving,flights){
+  if(flights.length!==2)return;
+  const [right,left]=flights.sort((a,b)=>a.ax-b.ax),rows=42;
+  const at=(f,s,w,run=0)=>[f.ax+(s*f.length+run)*f.ux-w*f.uz,f.az+(s*f.length+run)*f.uz+w*f.ux];
+  const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+  const stone=[],lawn=[],rim=[];
+  function point(p,y){return [p[0],y,p[1]];}
+  function face(out,a,b,c){
+    if((b[0]-a[0])*(c[2]-a[2])>(c[0]-a[0])*(b[2]-a[2]))out.push(...a,...c,...b);
+    else out.push(...a,...b,...c);
+  }
+  function strip(out,a,b){
+    if(!a)return;
+    for(let j=0;j+1<a.length;j++){
+      face(out,a[j],b[j],a[j+1]);
+      face(out,a[j+1],b[j],b[j+1]);
     }
-  }}
+  }
+  const height=p=>Math.max(gH(...p)+.05,plaza.at(...p)??-Infinity);
+  const previous=new Map();
+  function band(out,key,row){strip(out,previous.get(key),row);previous.set(key,row);}
+  for(let i=0;i<=rows+6;i++){
+    const s=Math.min(i/rows,1),run=Math.max(0,i-rows)*.86;
+    const tail=Math.max(0,run-3.42)*.32;
+    const toe=(f,w)=>{
+      const p=at(f,s,w,run),base=height(p);
+      if(i===0)return point(p,base+.038);
+      const t=s*f.length;
+      const y=s===1?f.height(t,w):(f.height(t-.31,w)+f.height(t+.15,w))*.5;
+      return point(p,run?Math.max(base+.036,y+(base-y+.026)*run/5.16)-tail:y-.014);
+    };
+    for(const f of [right,left]){
+      const key=f===right?"r":"l";
+      if(i>=rows){
+        const apron=Array.from({length:13},(_,j)=>toe(f,f.half*(j/6-1)));
+        band(stone,key,apron);
+      }
+      // Granite caps continue the rise along each low cheek wall.
+      for(const sign of [-1,1]){
+        const [,level]=toe(f,sign*f.half);
+        const q=[0,.47].map(offset=>point(at(f,s,sign*(f.half+offset),run),level+.047));
+        const last=previous.get(key+sign);
+        if(last){
+          for(const side of [0,1]){
+            const [a,b]=side===(sign>0?1:0)?[last[side],q[side]]:[q[side],last[side]];
+            const down=([x,y,z])=>[x,y-.42,z];
+            rim.push(...a,...b,...down(b),...a,...down(b),...down(a));
+          }
+        }
+        band(rim,key+sign,q);
+      }
+    }
+    const verge=(a,sa,b,sb,key)=>{
+      const start=toe(a,sa*a.half),end=b?toe(b,sb*b.half):null;
+      const p=at(a,s,sa*(a.half+.47),run),q=b?at(b,s,sb*(b.half+.47),run):at(a,s,sa*(a.half+14.7),run);
+      const row=[];
+      for(let j=0;j<=10;j++){
+        const w=j/10,loc=mix(p,q,w),y=height(loc);
+        const fitted=start[1]+((end?end[1]:y+.034-tail)-start[1])*w;
+        const edge=j===0||j===10&&end;
+        row.push(point(loc,edge?fitted:Math.max(y+.058-tail,fitted+.085*Math.sin(w*Math.PI))));
+      }
+      band(lawn,key,row);
+    };
+    verge(right,1,null,0,"west");
+    verge(right,-1,left,1,"central");
+    verge(left,-1,null,0,"east");
+  }
+  function mesh(points){
+    const geo=new T.BufferGeometry(),uv=[];
+    for(let i=0;i<points.length;i+=3)uv.push(points[i]/6,points[i+2]/6);
+    geo.setAttribute("position",new T.Float32BufferAttribute(points,3));
+    geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+    geo.computeVertexNormals();
+    plaza.add(geo);
+    return geo;
+  }
+  const grass=new T.Mesh(mesh(lawn),ovMat("lawn"));
+  grass.receiveShadow=true;grass.name="acro-garden";st.g.add(grass);
+  paving.geometry=merge([paving.geometry,mesh(stone)],true);
+  const edging=mesh(rim);
+  st.parts.push(part(edging,"#e3e1dd"));
+  edging.dispose();
+  // A line of shade trees, with clipped shrubs on either side of the steps.
+  // Keep local variations independent from the rest of the campus.
+  const host=LMS.find(o=>o.id==="acro");
+  for(const [j,s] of [.16,.46,.76].entries()){
+    const [x,z]=mix(at(right,s,-right.half),at(left,s,left.half),.5);
+    host.trees.push({sp:"zel",x,z,y:plaza.at(x,z),s:.98+.08*j,ry:4*j,j:.32+.21*j});
+  }
+  function bush(p,scale,i){
+    const y=plaza.at(...p);
+    if(y==null||onRd(...p,.8)||bAt(...p,.7))return;
+    const shade=["#496634","#56753a","#4d702e","#657f3f"][i%4];
+    st.detParts.push(part(G_ICO0,shade,p[0],y+.17*scale,p[1],0,i*2.4,0,1.7*scale,.94*scale,1.56*scale));
+  }
+  for(const f of [right,left]){
+    const sign=f===right?1:-1;
+    for(let i=0;i<9;i++){
+      const s=.08+.10*i;
+      bush(at(f,s,-sign*(f.half+1.43)),.87,i);
+      for(let j=0;j<5;j++){
+        const t=s+Math.sin(i+j*5)*.038;
+        const w=1.8+2.5*j+.86*Math.cos(i*12+j*19);
+        bush(at(f,t,sign*(f.half+w)),1.22+.4*Math.sin(i*9+j),i+j);
+      }
+    }
+  }
+}
 function stairPlan(L2,dh){let n;if(L2<12)n=Math.max(2,Math.round(L2/0.42));else n=clamp(Math.round(dh/0.13),Math.ceil(L2/4.5),Math.floor(L2/0.4));n=Math.min(n,70);
   const rise=clamp(dh/n,L2>18?0.1:0.07,Math.max(dh+0.5,L2>18?n*0.1:0)/n);return {n,rise,d:L2/n};}
 
@@ -1147,7 +1290,7 @@ function MAT_K(){return MAT_K.m||(MAT_K.m=new T.MeshLambertMaterial({color:0x1d1
 
 /* ═════════ 14) 캠퍼스 전체 OSM 계단 → 실제 계단 (200m 덩어리별 LOD) ═════════ */
 const STEP_CH=new Map();let stepCount=0;
-{const col=(c,k)=>{CC.set(c);return [CC.r*k,CC.g*k,CC.b*k];};const cT=col("#d6cdbd",1),cT2=col("#cbc2b2",1),cR=col("#a39b8e",1),cS=col("#a8a195",1),cN=col("#8d867b",1);
+{const col=(c,k)=>{CC.set(c);return [CC.r*k,CC.g*k,CC.b*k];};const cPlaza=col("#c9c8c5",1),cT=col("#d6cdbd",1),cT2=col("#cbc2b2",1),cR=col("#a39b8e",1),cS=col("#a8a195",1),cN=col("#8d867b",1);
   for(const [wi,r] of D.r.entries()){if(r.t!=="steps"||r.tu)continue;const pts=r.p;
     const count=Number(window.CampusRoadSurvey?.ways[wi]?.step_count)||0;
     const total=pts.reduce((m,p,j)=>m+(j?Math.hypot(p[0]-pts[j-1][0],p[1]-pts[j-1][1]):0),0);
@@ -1158,8 +1301,9 @@ const STEP_CH=new Map();let stepCount=0;
       const stairGround=lectureLot&&window.Roads?.surfaceH?Roads.surfaceH:window.Roads?.groundHeight||gH;
       const L2=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L2<1.2)continue;const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if(bAt(mx,mz,0))continue;if(window.LibStair&&LibStair.owns&&LibStair.owns(a,b))continue;// 중도 대계단: lib-stairs.js
       let ya=animal?.low??stairGround(...a),yb=animal?.high??stairGround(...b);if(ya>yb){[a,b]=[b,a];[ya,yb]=[yb,ya];}const special=animal||lectureLot||API.lawnStairWidth(a,b)!=null||wi===521;
-      const W=animal?.width??lectureLot?.width??API.lawnStairWidth(a,b)??(wi===521||API.acroStair(a,b)?10:window.CampusWalkways.width(r,wi));if(!W)continue;
-      const profile=special?null:API.profileForSteps(a,b,W,count?Math.max(1,Math.round(count*L2/total)):0,stairGround);
+      const W=animal?.width??lectureLot?.width??API.lawnStairWidth(a,b)??(API.acroStair(a,b)?ACRO_WIDTH:wi===521?10:window.CampusWalkways.width(r,wi));if(!W)continue;
+      const profile=special?null:API.profileForSteps(a,b,W,count?Math.max(1,Math.round(count*L2/total)):0,stairGround,plaza.at);
+      if(profile?.breaks)acroData.flights.push(profile);
       const S=animal?.plan||profile||stairPlan(L2,yb-ya),lift=animal?0:STEP_LIFT;
       if(profile)registerStair(profile,b);
       const ux=(b[0]-a[0])/L2,uz=(b[1]-a[1])/L2,px=-uz*W/2,pz=ux*W/2;const wood=!!(profile&&window.Roads?.plankMaterial&&window.CampusRoadSurvey?.ways[wi]?.surface==="wood");
@@ -1178,12 +1322,13 @@ const STEP_CH=new Map();let stepCount=0;
       }
       if(profile){
         const rock=window.CampusRoadSurvey?.ways[wi]?.surface==="rock";
-        const surface=wood?[1,1,1]:rock?col("#b0a99f",1):cT,nose=wood?[.68,.66,.63]:cN;
+        const surface=profile.breaks?cPlaza:wood?[1,1,1]:rock?col("#b0a99f",1):cT,nose=wood?[.68,.66,.63]:cN;
         const point=(t,side,y)=>[a[0]+ux*t-uz*side,y,a[1]+uz*t+ux*side];
         for(let k=0;k<profile.n;k++){
           const lo=profile.breaks?.[k]??k*profile.d,hi=profile.breaks?.[k+1]??(k+1)*profile.d,lip=lo+Math.min(.045,(hi-lo)*.15);
-          for(let j=0;j<2;j++){
-            const l=(j-1)*profile.half,r=j*profile.half,h=profile.rows[k];
+          const h=profile.rows[k],div=h.length-1;
+          for(let j=0;j<div;j++){
+            const l=W*j/div-profile.half,r=W*(j+1)/div-profile.half;
             const prev=profile.rows[Math.max(0,k-1)];
             quad([point(lo,l,h[j]),point(lo,r,h[j+1]),point(lip,r,h[j+1]),point(lip,l,h[j])],[0,1,0],nose);
             quad([point(lip,l,h[j]),point(lip,r,h[j+1]),point(hi,r,h[j+1]),point(hi,l,h[j])],[0,1,0],surface);
@@ -1191,7 +1336,7 @@ const STEP_CH=new Map();let stepCount=0;
               const up=h[j]+h[j+1]>=prev[j]+prev[j+1];quad(up?face:face.reverse(),up?[-ux,0,-uz]:[ux,0,uz],cR);}
           }
           for(const sign of [-1,1]){
-            const side=sign*profile.half,top=profile.rows[k][sign<0?0:2];
+            const side=sign*profile.half,top=h[sign<0?0:div];
             const v0=point(lo,side,top),v1=point(hi,side,top);
             const face=[[v0[0],stairGround(v0[0],v0[2])-.06,v0[2]],[v1[0],stairGround(v1[0],v1[2])-.06,v1[2]],v1,v0];
             quad(sign>0?face:face.reverse(),[-uz*sign,0,ux*sign],cS);
@@ -1213,14 +1358,15 @@ const STEP_CH=new Map();let stepCount=0;
     g.setIndex(ch.pos.length/3>65535?new T.Uint32BufferAttribute(ch.idx,1):new T.Uint16BufferAttribute(ch.idx,1));g.computeBoundingSphere();const m=new T.Mesh(g,ch.uv?Roads.plankMaterial:MAT);m.receiveShadow=true;m.castShadow=false;sg.add(m);ch.mesh=m;ch.pos=ch.nor=ch.col=ch.idx=ch.uv=null;}}
 
 /* ───────── 마무리: 랜드마크별 메시 합치기, 나무 인스턴스, 이름표 ───────── */
+acroGarden(acroLawn,acroData.paving,acroData.flights);
 const SEASON_IMS=[];
 for(const st of LMS){
   // 나무 줄기 → 정적 메시, 수관 → 종류별 InstancedMesh
-  const bySp={};for(const t of st.trees){st.parts.push(xf(TREEDEF[t.sp].trunk,t.x,gH(t.x,t.z)-0.1,t.z,t.ry,t.s));(bySp[t.sp]=bySp[t.sp]||[]).push(t);}
+  const bySp={};for(const t of st.trees){st.parts.push(xf(TREEDEF[t.sp].trunk,t.x,(t.y??gH(t.x,t.z))-0.1,t.z,t.ry,t.s));(bySp[t.sp]=bySp[t.sp]||[]).push(t);}
   for(const sp in bySp){const list=bySp[sp];const d=TREEDEF[sp],kind=sp==="pine"?"pine":sp==="willow"?"willow":"broad";
     const g=WoodlandTrees.geometry(kind,d.height,d.width,true).clone().translate(0,d.middle,0);
     const im=new T.InstancedMesh(g,WoodlandTrees.material(kind),list.length);im.castShadow=true;im.receiveShadow=false;
-    list.forEach((t,i)=>{M4.compose(VV.set(t.x,gH(t.x,t.z)-0.1,t.z),QQ.setFromAxisAngle(UP,t.ry),SV.set(t.s,t.s,t.s));im.setMatrixAt(i,M4);im.setColorAt(i,CC.set("#4f8a3a"));});
+    list.forEach((t,i)=>{M4.compose(VV.set(t.x,(t.y??gH(t.x,t.z))-0.1,t.z),QQ.setFromAxisAngle(UP,t.ry),SV.set(t.s,t.s,t.s));im.setMatrixAt(i,M4);im.setColorAt(i,CC.set("#4f8a3a"));});
     im.userData={sp,list,lm:1};st.g.add(im);SEASON_IMS.push(im);}
   if(st.parts.length){const m=new T.Mesh(merge(st.parts),MAT);m.castShadow=true;m.receiveShadow=true;st.g.add(m);st.static=m;}
   if(st.detParts.length){const m=new T.Mesh(merge(st.detParts),MAT);m.castShadow=true;m.receiveShadow=true;st.det.add(m);}
@@ -1245,7 +1391,7 @@ const monthSeason=()=>{try{const m=new Date(2026,2,2+G.dayIdx()).getMonth()+1;re
 const pickC=(v,j)=>Array.isArray(v)?v[Math.floor(j*v.length)%v.length]:v;
 const FLOWER_C={spring:"#ffd84d",summer:"#ff7a9c",autumn:"#f0a830",winter:"#f2f5f8"};
 function applySeason(s){SEA=s;for(const m of OVL)m.map=tex(m.userData.kind,s);
-  for(const im of SEASON_IMS){const {sp,list}=im.userData;const pal=TREEDEF[sp].pal[s];list.forEach((t,i)=>{const hide=pal==null;M4.compose(VV.set(t.x,gH(t.x,t.z)-0.1,t.z),QQ.setFromAxisAngle(UP,t.ry),hide?SV.set(0,0,0):SV.set(t.s,t.s,t.s));im.setMatrixAt(i,M4);
+  for(const im of SEASON_IMS){const {sp,list}=im.userData;const pal=TREEDEF[sp].pal[s];list.forEach((t,i)=>{const hide=pal==null;M4.compose(VV.set(t.x,(t.y??gH(t.x,t.z))-0.1,t.z),QQ.setFromAxisAngle(UP,t.ry),hide?SV.set(0,0,0):SV.set(t.s,t.s,t.s));im.setMatrixAt(i,M4);
       if(!hide){CC.set(pickC(pal,t.j));CC.offsetHSL(0,0,(t.j-0.5)*0.08);im.setColorAt(i,WoodlandTrees.tint(CC));}});im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;}
   FLOWER.color.set(FLOWER_C[s]||"#ffffff");BERMMAT.color.set({spring:"#7cab4c",summer:"#6f9446",autumn:"#8e984a",winter:"#e9eef2"}[s]||"#6f9446");const frozen=s==="winter";WU.uFrozen.value=frozen?1:0;PU.uOn.value=frozen?0:1;FU.uOn.value=frozen?0:1;JETMAT.visible=SPRAY.visible=!frozen;
   for(const st of LMS)if(st.lily)st.lily.visible=s==="spring"||s==="summer";API.stats.season=s;}

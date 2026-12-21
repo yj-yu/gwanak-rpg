@@ -527,6 +527,9 @@ function run(G){
     for(let gx=Math.floor((cx-r)/WC);gx<=Math.floor((cx+r)/WC);gx++)for(let gz=Math.floor((cz-r)/WC);gz<=Math.floor((cz+r)/WC);gz++){const k=gx+","+gz;if(!WG.has(k))WG.set(k,[]);WG.get(k).push(o);}return o;};
   const walkHit=(x,z)=>{const l=WG.get(Math.floor(x/WC)+","+Math.floor(z/WC));if(!l)return null;let best=null;
     for(const w of l){const dx=x-w.cx,dz=z-w.cz;const lx=dx*w.ca-dz*w.sa,lz=dx*w.sa+dz*w.ca;if(Math.abs(lx)>w.hw||Math.abs(lz)>w.hd)continue;const t=typeof w.top==="function"?w.top(lz,lx):w.top;if(!best||t>best.y)best={y:t,w};}
+    // Preserve the rest interaction here, but walk on the Acropolis flights
+    // once Landmarks has built their landings. The fallback has uniform steps.
+    if(best?.w.acro)best.y=window.Landmarks.stairFloor(x,z)??best.y;
     // The mapped flight by the pond overlaps the cafeteria's own treads.
     // Leave the entrance to Roads once the detailed stairs have been built.
     if(best?.w.tag==="steps"&&window.ZoneHumSoc?.jahaSteps?.(x,z)!=null)return null;
@@ -974,7 +977,9 @@ function run(G){
       let ya=stairGround(...a),yb=stairGround(...b);if(ya>yb){[a,b]=[b,a];[ya,yb]=[yb,ya];}const S=stairPlan(L2,yb-ya);const W=L2>30?10:L2>18?5:2.8;
       const ux=(b[0]-a[0])/L2,uz=(b[1]-a[1])/L2,ry=Math.atan2(ux,uz);
       const top=lz=>ya+0.14+Math.min(S.n,Math.max(0,Math.floor((lz+L2/2)/S.d))+1)*S.rise;
-      const w=addWalk(mx,mz,ry,W,L2,top,"steps");nStepW++;if(W>=10){const o={a,b,L2,ux,uz,ya,yb,S,W,ry,mx,mz,w};w.big=o;BIG.push(o);}}}
+      const w=addWalk(mx,mz,ry,W,L2,top,"steps");nStepW++;
+      w.acro=!!window.Landmarks?.acroStair?.(a,b);
+      if(W>=10){const o={a,b,L2,ux,uz,ya,yb,S,W,ry,mx,mz,w};w.big=o;BIG.push(o);}}}
   API.stats.stepWalk=nStepW;API.stats.bigSteps=BIG.length;
   // 사진 lib-ref4 의 대계단(학생회관 앞에서 원형 광장, 관정관 포털 쪽으로 오르는 계단): 중점이 (42,343) 근처인 넓은 계단
   const REF4=BIG.filter(o=>Math.hypot(o.mx-42.5,o.mz-343)<14);
