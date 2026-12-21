@@ -99,7 +99,9 @@ function build(){
   const inDrum=(x,z,pad)=>DR&&Math.hypot(x-DR.x,z-DR.z)<DR.r+(pad||0);
 
   /* 1층 바닥: 입구동 서쪽 면 앞 지면 */
-  const eFront=[CUTX-12.5,(CUTZ+CUTE)/2-2];const Y0=clamp(gh(eFront[0],eFront[1])+0.15,gmin+0.05,gmax+0.05);
+  const entry=window.BuildingGeometry?.museumEntrance?.(p);
+  const eFront=[CUTX-12.5,(CUTZ+CUTE)/2-2];
+  const Y0=entry?entry.datum(gh):clamp(gh(...eFront)+.15,gmin+.05,gmax+.05);
   const CS=Acc(),CK=Acc(),CG=Acc();// 0 석재, 1 짙은 두겁, 2 유리
   const aoK=(y,g)=>clamp(0.72+0.28*(y-g)/2.4,0.72,1);
 
@@ -236,7 +238,7 @@ function build(){
   m.castShadow=true;m.receiveShadow=true;m.visible=true;m.userData.museum70=1;m.updateMatrixWorld(true);
   const det=new T.Mesh(toGeo([[XS,0],[XT,1]]),[MS,MT]);det.name="museum70-detail";det.castShadow=true;det.receiveShadow=true;m.add(det);
 
-  b.custom=true;b.fl=3;b.h=HT;b.ground=gmin;b.top=Y0+HD+0.1;b.H=b.top-gmin;if(b.labelS)b.labelS.position.y=b.top+5;
+  b.custom=true;b.fl=2;b.h=HD;b.ground=gmin;b.top=Y0+HD;b.H=b.top-gmin;if(b.labelS)b.labelS.position.y=b.top+5;
   b.museum70={Y0};
 
   /* 매 0.3초: 세부 거리 숨김, 밤 유리 불빛, 채움빛 */

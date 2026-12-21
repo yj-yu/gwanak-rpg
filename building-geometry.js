@@ -309,6 +309,34 @@
     return {fl:3,H,h,walkThrough,walkEntry,entryDistance,parts};
   }
 
+  // Museum 70 has a corner nearest the road beside the rounded wing.
+  // The glass doors are on the west face, across two nearly collinear
+  // edges: from the break in the stone at z=-287 to the south pier.
+  function museumEntrance(p) {
+    if(query?.get("museum")==="0"||query?.get("bld")==="0"||!p?.length)return null;
+    const i=p.findIndex(([x,z])=>Math.hypot(x-71.2,z+281.2)<.5);
+    if(i<0)return null;
+    const middle=p[i],a=p[(i+p.length-1)%p.length],b=p[(i+1)%p.length];
+    const north=a[1]<b[1]?a:b,south=north===a?b:a;
+    const z=-287;
+    if(north[1]>=z||Math.hypot(south[0]-70.7,south[1]+274.7)>.6)return null;
+    const t=(z-middle[1])/(north[1]-middle[1]);
+    const x=middle[0]+t*(north[0]-middle[0]);
+    const w=Math.hypot(south[0]-x,south[1]-z);
+    const dx=(south[0]-x)/w,dz=(south[1]-z)/w;
+    if(dz<.99||Math.abs(w-12.34)>.6)return null;
+    const cx=x+dx*w*.52,cz=z+dz*w*.52;
+    const at=(u,v)=>[cx+u*dx-v*dz,cz+u*dz+v*dx];
+    const walkEntry=at(0,1.42);
+    function entryDistance(x,z) {
+      const u=(x-cx)*dx+(z-cz)*dz,v=-(x-cx)*dz+(z-cz)*dx;
+      return Math.abs(u)>2.42||v<-.04 ? Infinity : Math.hypot(u,v-1.42);
+    }
+    // Use the door end of the slope. The back of the building is uphill.
+    const datum=hAt=>Math.max(hAt(...at(0,0)),hAt(x,z),hAt(...south))+.035;
+    return {at,cx,cz,w,dx,dz,nx:-dz,nz:dx,walkEntry,entryDistance,datum};
+  }
+
   // B1 at 103 faces the paved court off walkway 727. Both adjacent
   // walls share the vertex nearest the road node. Align the entrance
   // with the recessed 11.54 m span, independent of winding or load order.
@@ -333,6 +361,14 @@
 
   function shellProfile(source, low, high, hAt, campusHeight) {
     if (source.wingOf || source.layer > 0 || source.shelterType) return null;
+    if (source.d==='70' && hAt) {
+      const entry=museumEntrance(source.p);
+      if(!entry)return null;
+      const record=window.CampusRegister?.["70"];
+      const h=record?.height??14.4,fl=record?.floors??2;
+      const y=Math.max(low,Math.min(high,entry.datum(hAt)));
+      return {fl,h,H:h+y-low,walkEntry:entry.walkEntry,entryDistance:entry.entryDistance};
+    }
     if (source.d==='103') {
       const entry=archiveEntrance(source.p);
       if(!entry)return null;
@@ -618,5 +654,5 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     material.customProgramCacheKey = () => 'building-fill-light';
     return material;
   }
-  window.BuildingGeometry={shell,shellProfile,archiveEntrance,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  window.BuildingGeometry={shell,shellProfile,archiveEntrance,museumEntrance,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();

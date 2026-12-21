@@ -173,6 +173,39 @@ Object.assign(art,{walkEntry:artShell.walkEntry,walkThrough:artShell.walkThrough
 POS.moa={b:art,c:art.c,r:50.816};
 const routeStart=[-219,-438],serviceEnd=D.r[745].p.at(-1);
 check(routeStart,"moa",art.walkEntry,"en");
+// The plaza on the west is the entrance to #70. The stone on the
+// north side and the round corner next to it are not extra doors.
+const annex=BYDONG.get("70"),museumPlan=window.BuildingGeometry.museumEntrance(annex.p);
+const facade70=window.BuildingGeometry.shellProfile({d:"70",p:annex.p,fl:4,h:16.4},43.8,49.7,()=>45);
+assert.equal(facade70.fl,2);assert.equal(facade70.h,14.4);
+Object.assign(annex,{walkEntry:facade70.walkEntry,entryDistance:facade70.entryDistance});
+POS.museum={b:annex,c:annex.c,r:65};
+assert.deepEqual(window.BuildingGeometry.museumEntrance(annex.p.slice().reverse()).walkEntry,annex.walkEntry);
+assert.equal(window.BuildingGeometry.museumEntrance(art.p),null);
+for(const mode of ["?museum=0","?bld=0"]){
+  const view={location:{search:mode}};
+  new Function("window",read("building-geometry.js"))(view);
+  assert.equal(view.BuildingGeometry.museumEntrance(annex.p),null);
+}
+for(const u of [-5.52,-3.08,-1.31,0,1.28,3.39,5.14]){
+  [P.x,P.z]=museumPlan.at(u,1.46);
+  P.mt=P.mtB=null;P.route=[];
+  P.yaw=Math.atan2(-museumPlan.nx,-museumPlan.nz);
+  G.playerStep(1/30);
+  assert.equal(G.facing===annex,Math.abs(u)<2.42);
+  assert.equal(G.nearbyBuilding(4.5)===annex,Math.abs(u)<2.42);
+}
+assert.equal(annex.entryDistance(...museumPlan.at(0,-.36)),Infinity);
+const platform=D.r[522].p.at(-1);
+for(const [from,lang] of [[platform,"ko"],[museumPlan.at(0,36),"en"],[museum,"ko"],[gate.c,"en"],[art.walkEntry,"ko"]]){
+  const length=check(from,"museum",annex.walkEntry,lang);
+  console.log("70 from",from,"m",length);
+  for(const dt of [1/60,1/30,1/20])follow(from,"museum",dt);
+  P.mtB=null;
+  assert.equal(G.nearbyBuilding(4.5),annex);
+  assert(annex.entryDistance(P.x,P.z)<.001);
+}
+
 const archive=BYDONG.get("103"),kyuBase=window.BuildingGeometry.shellProfile({d:"103",p:archive.p,fl:4,h:16.4},33.8,37.8,()=>34.72);
 if(kyuBase?.walkEntry)Object.assign(archive,{walkEntry:kyuBase.walkEntry,entryDistance:kyuBase.entryDistance});
 POS.kyu={b:archive,c:archive.c,r:60};
