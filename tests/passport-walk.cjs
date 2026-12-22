@@ -379,13 +379,14 @@ assert.equal(P.mt,null);
     const previous=JSON.stringify(P),plan=G.mapWalkPlan;
     let previews=0;
     G.mapWalkPlan=(...a)=>{ previews++;return plan(...a); };
-    const {label:info,direct}=preview(b);
+    const {label:info,direct,line}=preview(b);
     G.mapWalkPlan=plan;
     assert.equal(previews,1);
     assert(Math.abs(direct-dist(from,stop))<1e-5,"direct and walking distances must end at the same door");
     assert.equal(JSON.stringify(P),previous,"preview moved the player");
     mapGo(b);
     const path=[from,P.mt,...P.route].filter(Boolean);
+    assert.deepEqual(line,path,"the map should trace the same turns as a walk");
     assert.deepEqual(path.at(-1),stop);
     let walked=0,n=0;
     while(P.mt&&n++<14000){
@@ -498,6 +499,7 @@ assert.equal(P.mt,null);
   const byCar=preview(x);
   assert.equal(byCar.label,"","do not show walking time to a driver");
   assert.equal(byCar.direct,dist([P.x,P.z],x.c));
+  assert.equal(byCar.line,undefined);
   delete window.Vehicles;delete window.QuestNav;
 }
 assert.equal(JSON.stringify([G.NODES,G.ADJ]),snapshot,"shared paths must stay intact");

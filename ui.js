@@ -88,7 +88,7 @@ function setup(g){
     nx.innerHTML=`<span><b>다음 수업 ${fmt(start)}</b> ${esc(c.name)}<br><span style="color:var(--muted)">${esc(c.room||c.b.label)}${dist}</span></span><span class="eta">${mins>0?mins+"분 후":"지금"}</span>`;},700);
 
   /* ── 큰 지도 ── */
-  let mapOpen=false,view=null,sel=null,mapEl=null,mc=null,redraw=0;
+  let mapOpen=false,view=null,sel=null,previewLine=null,mapEl=null,mc=null,redraw=0;
   function buildMap(){mapEl=document.createElement("div");mapEl.id="ui-map";mapEl.className="ui-ov";mapEl.hidden=true;mapEl.setAttribute("role","dialog");mapEl.setAttribute("aria-label","캠퍼스 지도");
     mapEl.innerHTML=`<div class="ui-sheet"><div class="ui-head"><h2>캠퍼스 안내도</h2><input id="ui-search" type="search" placeholder="동 번호나 이름 (예: 301, 중앙도서관, 학생회관)" autocomplete="off" aria-label="건물 찾기"><span class="sp"></span><button type="button" class="ui-x" id="ui-mapX" aria-label="지도 닫기">✕</button></div>
     <div class="ui-mapwrap"><canvas id="ui-mapc"></canvas><div id="ui-mapev" aria-label="지금 열린 공동 이벤트"></div><div id="ui-results" hidden></div>
@@ -128,10 +128,11 @@ function setup(g){
     if(!plan)return {direct,label:""};
     const d=plan.length,minutes=Math.round(d/80*g.clockRate);
     const label=minutes>0?`<small>${Math.round(d)}m, 약 ${minutes}분</small>`:`<small>${Math.round(d)}m</small>`;
-    return {direct,label};
+    return {direct,label,line:[[P.x,P.z],...plan.path]};
   }
   function selectB(b,center){sel=b;selEv=null;if(center){view.cx=b.c[0];view.cz=b.c[1];view.s=Math.max(view.s,1.1);}
     const P=g.P,walk=mapWalkInfo(b);
+    previewLine=walk.line;
     const lect=(g.LECT_AT&&g.LECT_AT.get&&g.LECT_AT.get(b))||null;const cls=(P.classes||[]).filter(c=>c.b===b&&c.st==="todo");
     const pk=$("ui-pick");pk.hidden=false;
     pk.innerHTML=`<h3>${b.dong?`<span class="ui-no">${esc(b.dong)}</span>`:""}${esc((b.label||"이름 없는 건물").replace(/^\S+동 /,""))}</h3><div class="note"><span>${esc(g.buildingUse(b))}</span>${b.fl?`, <span>지상 ${b.fl}층</span>`:""}, <span>직선 ${Math.round(walk.direct)}m</span></div>${cls.length?`<div style="margin-top:4px;color:var(--amber)">오늘 여기서 수업: ${cls.map(c=>fmt(c.h*60)+" "+esc(c.name)).join(", ")}</div>`:""}
@@ -145,7 +146,7 @@ function setup(g){
     closeMap();}
   function openMap(){if(!mapEl)buildMap();if(setOpen)closeSettings();mapOpen=true;mapEl.hidden=false;const P=g.P;view=view||{s:innerWidth<760?0.55:0.8};view.cx=P.x;view.cz=P.z;
     const sq=$("ui-search");sq.value="";$("ui-results").hidden=true;if(selEv&&evList().some(e=>e.k===selEv))selectEv(selEv,false);else if(sel)selectB(sel,false);evStrip();draw();clearInterval(redraw);redraw=setInterval(()=>{evStrip();draw();},400);if(innerWidth>760)setTimeout(()=>$("ui-search").focus(),30);window.__audio&&__audio.play("open");}
-  function closeMap(){if(!mapEl)return;mapOpen=false;mapEl.hidden=true;clearInterval(redraw);$("ui-results").hidden=true;window.__audio&&__audio.play("close");}
+  function closeMap(){if(!mapEl)return;mapOpen=false;previewLine=null;mapEl.hidden=true;clearInterval(redraw);$("ui-results").hidden=true;window.__audio&&__audio.play("close");}
   // Geometry in the same CSS pixels as the map canvas, including user zoom.
   function mapScaleBar(r,s,pick,zoom){
     let right=r.right-16,y=r.bottom-14;
@@ -172,6 +173,18 @@ function setup(g){
         c.strokeStyle=pass?(/foot|path|steps|track/.test(rd.t)?"#f6f3ea":"#ffffff"):"#c9c3b5";c.lineWidth=Math.max(pass?0.8:1.6,wd+(pass?0:2));c.lineCap="round";c.lineJoin="round";path(rd.p);c.stroke();}}
     // 건물
     for(const b of g.B){if(!vis(b.p))continue;c.fillStyle=b.collapsed?"#b9a89a":(KCOL[b.k]||KCOL.other);path(b.p);c.closePath();c.fill();c.strokeStyle=b===sel?"#f0b33a":"#8f8676";c.lineWidth=b===sel?3:0.8;c.stroke();}
+    // Trace the walk measured when opening the card.
+    // Draw beneath labels. The red active walk keeps its own line.
+    if(sel&&previewLine?.length>1&&!g.P.mt){
+      const start=previewLine[0],end=previewLine[previewLine.length-1];
+      if(Math.hypot(start[0]-g.P.x,start[1]-g.P.z)<1){
+        c.save();c.lineJoin=c.lineCap="round";path(previewLine);
+        c.strokeStyle="#fff";c.lineWidth=5.2;c.stroke();
+        c.strokeStyle="#087776";c.lineWidth=2.7;c.stroke();
+        c.fillStyle="#087776";c.strokeStyle="#fff";c.lineWidth=2;
+        c.beginPath();c.arc(X(end[0]),Z(end[1]),4.6,0,7);c.fill();c.stroke();c.restore();
+      }
+    }
     // 수업 건물 강조
     const nc=nextClass();if(nc&&nc.b){const t=(performance.now()/600)%1;c.strokeStyle=`rgba(240,179,58,${1-t})`;c.lineWidth=3;c.beginPath();c.arc(X(nc.b.c[0]),Z(nc.b.c[1]),14+t*18,0,7);c.stroke();}
     // 동 번호 배지 (확대에 따라 이름도)
