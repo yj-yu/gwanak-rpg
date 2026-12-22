@@ -355,6 +355,20 @@ assert.equal(P.mt,null);
   assert(card.includes('<span>${esc(g.buildingUse(b))}</span>'));
   assert(card.includes('<span>지상 ${b.fl}층</span>'));
   assert(read("i18n-en-2.js").includes('"지상 1층": "1 floor above ground"'));
+  // At 6x the old 100m bar was 600 pixels wide, and sat behind the
+  // selection in a narrow portrait view even at the initial map scale.
+  const bar=new Function(part(ui,"function mapScaleBar(","function draw()")+";return mapScaleBar;")();
+  for(const [w,h,pick] of [[318,380,298],[566,216,266],[478,158,215],[958,520,338]]){
+    const box={left:1,top:50,right:1+w,bottom:50+h,width:w};
+    const panel={right:pick+1,top:box.bottom-112},zoom={left:w-58,bottom:box.top+158};
+    for(const scale of [.12,.55,1.1,2.5,6]){
+      const m=bar(box,scale,panel,zoom);
+      assert.ok(m&&m.x>=0&&m.y>=24&&m.x+m.width<w);
+      assert.equal(m.width,m.metres*scale);
+      assert.ok(m.y+box.top+4<=panel.top||m.x+box.left>=panel.right);
+      assert.ok(m.y+box.top-24>=zoom.bottom||m.x+box.left+m.width<=zoom.left);
+    }
+  }
   const mapGo=new Function("g","window","closeMap",part(ui,"function goTo(b)","function openMap()")+";return goTo;")(G,window,()=>{});
   const preview=new Function("g","window",part(ui,"function mapWalkInfo(","function selectB(")+";return mapWalkInfo;")(G,window);
   G.clockRate=1;

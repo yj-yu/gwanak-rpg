@@ -146,6 +146,17 @@ function setup(g){
   function openMap(){if(!mapEl)buildMap();if(setOpen)closeSettings();mapOpen=true;mapEl.hidden=false;const P=g.P;view=view||{s:innerWidth<760?0.55:0.8};view.cx=P.x;view.cz=P.z;
     const sq=$("ui-search");sq.value="";$("ui-results").hidden=true;if(selEv&&evList().some(e=>e.k===selEv))selectEv(selEv,false);else if(sel)selectB(sel,false);evStrip();draw();clearInterval(redraw);redraw=setInterval(()=>{evStrip();draw();},400);if(innerWidth>760)setTimeout(()=>$("ui-search").focus(),30);window.__audio&&__audio.play("open");}
   function closeMap(){if(!mapEl)return;mapOpen=false;mapEl.hidden=true;clearInterval(redraw);$("ui-results").hidden=true;window.__audio&&__audio.play("close");}
+  // Geometry in the same CSS pixels as the map canvas, including user zoom.
+  function mapScaleBar(r,s,pick,zoom){
+    let right=r.right-16,y=r.bottom-14;
+    if(pick&&pick.right>r.left+r.width*.55)y=Math.min(y,pick.top-10);
+    if(zoom.bottom>y-24)right=Math.min(right,zoom.left-8);
+    const free=right-(pick&&pick.top<y?pick.right:r.left);
+    const room=Math.min(160,r.width*.38,free-10);
+    const metres=[1000,500,200,100,50,20,10,5,2,1].find(m=>m*s<=room);
+    if(!metres||free<50||y<r.top+24)return null;
+    return {metres,width:metres*s,x:right-r.left-metres*s,y:y-r.top};
+  }
   function draw(){if(!mapOpen||!mc)return;const r=mc.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);const W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);if(!W||!H)return;if(mc.width!==W||mc.height!==H){mc.width=W;mc.height=H;}
     const c=mc.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);const w=r.width,h=r.height,s=view.s;const X=x=>(x-view.cx)*s+w/2,Z=z=>(z-view.cz)*s+h/2;
     c.fillStyle="#e3e7da";c.fillRect(0,0,w,h);
@@ -213,7 +224,14 @@ function setup(g){
     // 나
     const mx=X(P.x),my=Z(P.z);c.fillStyle="#e9776b33";c.beginPath();c.arc(mx,my,16,0,7);c.fill();c.save();c.translate(mx,my);c.rotate(-(P.yaw||0)+Math.PI);c.fillStyle="#e9776b";c.strokeStyle="#fff";c.lineWidth=2;c.beginPath();c.moveTo(0,-10);c.lineTo(7,7);c.lineTo(0,3);c.lineTo(-7,7);c.closePath();c.fill();c.stroke();c.restore();
     // 축척 막대
-    const m100=100*s;c.fillStyle="#1b2733";c.fillRect(w-20-m100,h-16,m100,3);c.font="11px 'IBM Plex Sans KR',sans-serif";c.textAlign="right";c.fillText("100m",w-20,h-24);c.textAlign="center";
+    const panel=$("ui-pick"),bar=mapScaleBar(r,s,panel.hidden?null:panel.getBoundingClientRect(),$("ui-me").getBoundingClientRect());
+    if(bar){
+      const {x,y,width,metres}=bar;
+      c.save();c.font="600 11px 'IBM Plex Sans KR',sans-serif";c.textAlign="right";c.textBaseline="bottom";
+      c.strokeStyle="#fff";c.lineWidth=3;c.lineJoin="round";c.strokeText(metres+"m",x+width,y-4);
+      c.fillStyle="#fff";c.fillRect(x-1,y-1,width+2,5);
+      c.fillStyle="#1b2733";c.fillRect(x,y,width,3);c.fillText(metres+"m",x+width,y-4);c.restore();
+    }
   }
 
   /* ── 공동 이벤트(__net.boss / __net.meetup) ── */
