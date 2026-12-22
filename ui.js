@@ -120,18 +120,22 @@ function setup(g){
   const routeButtonLabel=()=>window.Vehicles?.riding()?I18N.L("차량 길안내","Driving directions"):"여기로 걷기";
   function mapWalkInfo(b){
     const P=g.P;
-    if(P.riding||P.inside||window.Vehicles?.riding()||window.Taxi?.riding()||window.AirRides?.riding())return "";
-    // Run once per selection. Keep this out of draw(), which also runs while panning.
-    const d=g.mapWalkPlan(b).length;
-    const minutes=Math.round(d/80*g.clockRate);
-    return minutes>0?`<small>${Math.round(d)}m, 약 ${minutes}분</small>`:`<small>${Math.round(d)}m</small>`;
+    const riding=P.riding||P.inside||window.Vehicles?.riding()||window.Taxi?.riding()||window.AirRides?.riding();
+    // A large building may have a nearby door well before its centre.
+    // Use one preview for both distances. Never plan during map redraws.
+    const plan=riding?null:g.mapWalkPlan(b);
+    const [x,z]=plan?.point||b.c,direct=Math.hypot(x-P.x,z-P.z);
+    if(!plan)return {direct,label:""};
+    const d=plan.length,minutes=Math.round(d/80*g.clockRate);
+    const label=minutes>0?`<small>${Math.round(d)}m, 약 ${minutes}분</small>`:`<small>${Math.round(d)}m</small>`;
+    return {direct,label};
   }
   function selectB(b,center){sel=b;selEv=null;if(center){view.cx=b.c[0];view.cz=b.c[1];view.s=Math.max(view.s,1.1);}
-    const P=g.P,d=Math.hypot(b.c[0]-P.x,b.c[1]-P.z);
+    const P=g.P,walk=mapWalkInfo(b);
     const lect=(g.LECT_AT&&g.LECT_AT.get&&g.LECT_AT.get(b))||null;const cls=(P.classes||[]).filter(c=>c.b===b&&c.st==="todo");
     const pk=$("ui-pick");pk.hidden=false;
-    pk.innerHTML=`<h3>${b.dong?`<span class="ui-no">${esc(b.dong)}</span>`:""}${esc((b.label||"이름 없는 건물").replace(/^\S+동 /,""))}</h3><div class="note"><span>${esc(g.buildingUse(b))}</span>${b.fl?`, <span>지상 ${b.fl}층</span>`:""}, <span>직선 ${Math.round(d)}m</span></div>${cls.length?`<div style="margin-top:4px;color:var(--amber)">오늘 여기서 수업: ${cls.map(c=>fmt(c.h*60)+" "+esc(c.name)).join(", ")}</div>`:""}
-    <div class="acts"><button type="button" class="pri" id="ui-go"><span>${routeButtonLabel()}</span>${mapWalkInfo(b)}</button><button type="button" id="ui-close2">지도 닫기</button></div>`;
+    pk.innerHTML=`<h3>${b.dong?`<span class="ui-no">${esc(b.dong)}</span>`:""}${esc((b.label||"이름 없는 건물").replace(/^\S+동 /,""))}</h3><div class="note"><span>${esc(g.buildingUse(b))}</span>${b.fl?`, <span>지상 ${b.fl}층</span>`:""}, <span>직선 ${Math.round(walk.direct)}m</span></div>${cls.length?`<div style="margin-top:4px;color:var(--amber)">오늘 여기서 수업: ${cls.map(c=>fmt(c.h*60)+" "+esc(c.name)).join(", ")}</div>`:""}
+    <div class="acts"><button type="button" class="pri" id="ui-go"><span>${routeButtonLabel()}</span>${walk.label}</button><button type="button" id="ui-close2">지도 닫기</button></div>`;
     $("ui-go").onclick=()=>{goTo(b);};$("ui-close2").onclick=closeMap;draw();}
   function goTo(b){const P=g.P;if(P.riding||P.inside){window.toastUI&&toastUI("셔틀이나 건물 안에서는 바로 걸을 수 없어요");}
     if(P.inside&&g.exitBuilding)g.exitBuilding();
