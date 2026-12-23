@@ -428,7 +428,8 @@ vec3 ecFloor(vec2 p,vec3 eco){
         vec3 gwNrm=normalize(gwTerrainN), n=abs(gwNrm);
         vec3 eco=ecAt(gwTerrainP.xz);
         float gwPix=ecPx(gwTerrainP.xz);
-        float gwCrownH=ecCrown(gwTerrainP.xz);
+        vec2 gwSkew=gwTerrainP.xz+gwTerrainP.y*vec2(0.50,0.65);
+        float gwCrownH=ecCrown(gwSkew);
         // The summit's exposed rock can occupy less than a 10 m WorldCover pixel.
         // Use Sentinel's actual rock/vegetation colour only on the steep uplands.
         float greenness=(diffuseColor.g-max(diffuseColor.r,diffuseColor.b))/max(diffuseColor.g,0.01);
@@ -452,10 +453,10 @@ vec3 ecFloor(vec2 p,vec3 eco){
         float wooded=woodland*(1.0-granite)*(1.0-0.85*land.b);
         if(wooded>0.004)diffuseColor.rgb=mix(diffuseColor.rgb,ecWood(gwTerrainP.xz,gwNrm,eco,luminance,gwCrownH,gwPix,distanceXZ),wooded);
         #if GW_FQ > 0
-          if(wooded>0.01&&gwPix<14.0)gwBumpS=ecSlope(gwTerrainP.xz,gwCrownH,gwPix)*wooded*(1.0-nearGround)*(1.0-smoothstep(5.0,14.0,gwPix))*6.0;
+          if(wooded>0.01&&gwPix<14.0)gwBumpS=ecSlope(gwSkew,gwCrownH,gwPix)*wooded*(1.0-nearGround)*(1.0-smoothstep(5.0,14.0,gwPix))*6.0;
         #endif
         if (forestMix>0.001) {
-          diffuseColor.rgb=mix(diffuseColor.rgb,ecFloor(gwTerrainP.xz,eco),forestMix*0.92);
+          diffuseColor.rgb=mix(diffuseColor.rgb,ecFloor(gwSkew,eco),forestMix*0.92);
         }
         // 관악산 화강암 암릉: 도메인 워핑 불규칙 화강암 절리 + 실사 화강암 텍스처(원경 1탭 / 근경 2중 트라이플래너) + 화면공간 암반 요철
         float rockVis=granite*(1.0-0.45*smoothstep(3000.0,7000.0,distanceXZ));

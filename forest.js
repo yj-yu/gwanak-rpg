@@ -278,7 +278,9 @@ const FS_COLOR=`
   float gwCm = texture2D( gwFCm, gwMu ).r;
   float gwD = distance( gwP, gwFCam.xy ), gwPix = ecPx( gwP );
   vec3 gwNrm = normalize( vGwNw ), eco = ecAt( gwP );
-  float gwCrownH = ecCrown( gwP );
+  // 가파른 사면에서 무늬가 세로로 늘어나지 않게 높이만큼 비켜 읽는다
+  vec2 gwQ = gwP + ( vGwFW.w + gwFL.w ) * vec2( 0.50, 0.65 );
+  float gwCrownH = ecCrown( gwQ );
   float gwEdge = mix( 0.5, ecN( gwP / 2.7 ) * 0.45 + ecN( gwP / 8.5 + 3.0 ) * 0.55, 1.0 - smoothstep( 3.0, 9.0, gwPix ) );
   gwCanK = smoothstep( 0.36, 0.62, gwM.r + ( gwEdge - 0.5 ) * 0.62 ) * gwGreen;
   float gwNear = ( 1.0 - smoothstep( mix( 70.0, 170.0, gwCm ), mix( 210.0, 430.0, gwCm ), gwD ) ) * mix( 1.0, 0.70, smoothstep( 60.0, 200.0, gwD ) );
@@ -287,7 +289,7 @@ const FS_COLOR=`
     vec3 gwFloor = diffuseColor.rgb, gwCol = vec3( 0.0 );
     // 무게가 0 인 쪽은 계산하지 않는다(휴대폰)
     if ( gwNear > 0.004 ) {
-      gwFloor = ecFloor( gwP, eco );
+      gwFloor = ecFloor( gwQ, eco );
 #ifdef GW_GROUND
       gwFloor = mix( diffuseColor.rgb, gwFloor, smoothstep( 35.0, 110.0, gwD ) ); // 발밑은 지면 스캔의 낙엽을 그대로 쓴다
 #endif
@@ -296,7 +298,7 @@ const FS_COLOR=`
     gwCol = mix( gwCol, gwFloor, gwNear );
     diffuseColor.rgb = mix( diffuseColor.rgb, gwCol, gwCanK );
 #if GW_FQ > 0
-    if ( gwPix < 14.0 ) gwSlope = ecSlope( gwP, gwCrownH, gwPix ) * gwCanK * ( 1.0 - gwNear ) * ( 1.0 - smoothstep( 5.0, 14.0, gwPix ) ) * 6.0;
+    if ( gwPix < 14.0 ) gwSlope = ecSlope( gwQ, gwCrownH, gwPix ) * gwCanK * ( 1.0 - gwNear ) * ( 1.0 - smoothstep( 5.0, 14.0, gwPix ) ) * 6.0;
 #endif
   }
   // 암릉: 여름 식생 지수가 낮은 숲 화소와 지도의 바위 면. 교내에서는 옹벽, 지붕을 바위로 읽지 않게 지도 바위만 쓴다.
@@ -533,7 +535,7 @@ async function buildRidge(G){
   vec2 ridgeP=vGwRW.xz;
   vec3 ridgeN=normalize(vGwRN),eco=ecAt(ridgeP);
   float ridgePx=ecPx(ridgeP);
-  vec3 wood=ecWood(ridgeP,ridgeN,eco,ecoLum,ecCrown(ridgeP),ridgePx,distance(ridgeP,cameraPosition.xz));
+  vec3 wood=ecWood(ridgeP,ridgeN,eco,ecoLum,ecCrown(ridgeP+vGwRW.y*vec2(0.50,0.65)),ridgePx,distance(ridgeP,cameraPosition.xz));
   diffuseColor.rgb=mix(diffuseColor.rgb,wood,leaf);
   float rock=smoothstep(0.24,0.50,1.0-abs(ridgeN.y)+0.16*(ecN(ridgeP/31.0)-0.5))*smoothstep(200.0,380.0,vGwRW.y)*(1.0-leaf*0.8);
   diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(0.34),vec3(0.52,0.50,0.46),ecN(ridgeP/17.0)),rock*0.7);
