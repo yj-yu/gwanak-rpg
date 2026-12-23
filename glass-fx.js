@@ -12,7 +12,7 @@
    그리는 것
      프레넬 반사(Render.envMap, 퐁 재질은 envCube), 판마다 1도 안팎 기울기와 울렁임, 해 글린트, 맞은편 건물 그림자(높음은 큐브맵에 실제 실루엣이 있어 약하게),
      방 깊이(interior mapping: 천장 형광등, 뒷벽, 옆벽, 바닥), 창턱 짐, 롤 블라인드와 버티컬, 기숙사는 커튼도, 먼지.
-     색은 짙은 청회색으로 낮추되 청록, 녹색 유리로 칠한 동(72, 74, 10-1, 39, 43동 등)은 그 색을 더 남긴다.
+     색은 짙은 청회색으로 낮추되 청록, 녹색 유리로 칠한 동(72, 10-1, 39, 43동 등)은 그 색을 더 남긴다.
    낮은 품질(휴대폰, ?gfx=low): 방 깊이와 짐은 셰이더에서 빼고 판별 밝기, 블라인드, 프레넬만.
    밤: 켜짐, 색, 밝기는 night-lights.js 가 정한 값을 그대로 쓰고 방 안 명암만 조금 얹는다(평균 1).
    붙는 때: NightLights.patch 를 감싸 재질이 처음 컴파일되기 전에 붙인다. 이미 그려진 재질은 새 프로그램을 뒤에서 준비한 뒤 하나씩 바꾼다.
@@ -30,7 +30,7 @@ API.low=LOW;
 if(API.off){API.measure=function*(){};return;}
 
 /* 공유 uniform. glU: 낮 세기, 방 깊이 켜기, 맞은편 건물 그림자, 방 밝기. */
-const U={glU:{value:new T.Vector4(1,LOW?0:1,LOW?.8:.6,1)},glCube:{value:null},glCubeOn:{value:0}};
+const U={glU:{value:new T.Vector4(1,LOW?0:1,LOW?.65:.45,1)},glCube:{value:null},glCubeOn:{value:0}};
 API.uniforms=U;
 
 const COMMON=`
@@ -91,8 +91,9 @@ const MAIN=`
     vec4 r=mix(vec4(0.5),glH(vec2(room,fl)+11.0),near);
     float day=glU.x;
 
-    float teal=smoothstep(-0.07,0.08,(c.g-c.b)/mx);
-    vec3 tint=mix(vec3(0.93,1.01,1.01),clamp(c/max(lum,1e-3),0.35,1.6),mix(0.16,0.62,teal)*glM.z);
+    // 녹색 쪽이거나 붉은 기가 아주 적은 청록만 제 색을 남긴다. 흔한 청회색 그라데이션은 무채색에 가깝게
+    float teal=max(smoothstep(-0.07,0.08,(c.g-c.b)/mx),smoothstep(0.62,0.80,(mx-c.r)/mx)*smoothstep(-0.36,-0.20,(c.g-c.b)/mx))*glM.z;
+    vec3 tint=mix(vec3(0.93,1.01,1.01),clamp(c/max(lum,1e-3),0.35,1.6),mix(0.16,0.50,teal)+0.24*(1.0-teal)*smoothstep(0.76,0.90,(mx-c.r)/mx));// 38, 126, 943동처럼 짙은 청색으로 칠한 유리는 푸른 기를 조금 더
 
     // 판유리마다 조금씩 다른 기울기, 강화유리 특유의 잔물결
     vec2 tl=(h.xy-0.5)*0.030;
@@ -110,7 +111,7 @@ const MAIN=`
       float az=(s+dot(R.xz,tg)/max(length(R.xz),0.05)*45.0)/13.0;
       float top=cameraPosition.y+3.0+13.0*glH(vec2(floor(az),floor(dot(P.xz,gN.xz)/60.0))).x;
       float under=1.0-smoothstep(top-0.6,top+0.6,yh);
-      glSky=mix(1.0,0.34+0.16*step(0.45,fract(yh/3.6)),under*glU.z);}
+      glSky=mix(1.0,0.38+0.07*step(0.45,fract(yh/3.6)),under*glU.z);}
 
     // 유리 안쪽
     float pane=1.0-smoothstep(2.9,3.3,ch),head=mix(0.55,0.0,pane);
@@ -164,8 +165,8 @@ const MAIN=`
     float dust=0.010+0.016*glN(P.xz*0.35+vec2(P.y*0.5,s*0.2)).x+0.03*has*pane*(1.0-smoothstep(0.0,0.22,ch-yt));
 
     float rl=mix(0.09,0.17,smoothstep(0.06,0.42,lum));
-    glF0=rl*mix(vec3(1.0),tint,0.6);
-    vec3 dc=mix(vec3(0.012)+sp*0.10*lum,bc*0.62,bm)*tint+vec3(0.50,0.48,0.43)*dust;
+    glF0=rl*mix(vec3(1.0),tint,0.6+0.2*teal);
+    vec3 dc=mix(vec3(0.012)+sp*0.10*lum,bc*0.62,bm)*tint+c*teal*(0.10-0.05*bm)+vec3(0.50,0.48,0.43)*dust;
     diffuseColor.rgb=mix(diffuseColor.rgb,dc,glG);
     glE=inC*tint*(1.0-bm)*(1.0-sp)*(1.0-rl)*(1.0-fr)*glG*day;
     glNs=mix(1.0,glNs*(1.0-0.22*bm),glG*(1.0-day));
@@ -310,7 +311,7 @@ function tick(){
   if(!G){const g=window.__g;if(!g||!g.scene||!g.renderer||!g.camera)return;G=g;R=g.renderer;parallel=R.extensions.has("KHR_parallel_shader_compile");}
   const sky=window.GFX&&GFX._sky,tier=(window.GFX&&GFX.tier)||"mid";
   const day=sky?sky.day*(1-.35*(sky.k||0)):1;
-  U.glU.value.x=day;U.glU.value.y=LOW||tier==="low"||tier==="ultralow"?0:1;U.glU.value.z=tier==="high"?.45:.8;
+  U.glU.value.x=day;U.glU.value.y=LOW||tier==="low"||tier==="ultralow"?0:1;U.glU.value.z=tier==="high"?.45:.65;
   const cube=window.Render&&Render.envCube;U.glCube.value=cube||null;U.glCubeOn.value=cube?1:0;
   try{
     const now=performance.now();
