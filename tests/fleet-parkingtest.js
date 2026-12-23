@@ -1,39 +1,43 @@
-// Run with node tests/fleet-parkingtest.js. The clock and index response are controlled independently.
+// Run with node tests/fleet-parkingtest.js. Placement, paint, contact shadows, distance meshes and leases without a browser.
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const vm=require("node:vm");
 const T=require("../three.min.js");
-const indices=require("../models/fleet-distance.json");
 global.window=global;global.THREE=T;
-require("../fleet-specs.js");require("../fleet-details.js");require("../fleet-models.js");
+require("../fleet-specs.js");require("../fleet-details.js");require("../fleet-generic.js");require("../fleet-models.js");
 const source=fs.readFileSync(require.resolve("../campus-cars.js"),"utf8");
 const poses=new Map();
-for(let x=0;poses.size<Object.keys(indices).length;x++){
+for(let x=0;poses.size<FleetGeneric.ids.length&&x<5000;x++){
   const id=FleetSpawn.parkedModel(x,0);
-  if(!poses.has(id))poses.set(id,{x,y:0,z:0,ry:0});
+  if(!poses.has(id))poses.set(id,{x:poses.size*3,y:0,z:0,ry:0,at:x});
 }
-async function run(arrival,queued){
-  const calls=[],jobs=[],scene=new T.Scene();
-  let reply,tick;
+assert.equal(poses.size,FleetGeneric.ids.length);
+for(const [id,p] of poses)p.x=p.at;
+// 비율: 흰색, 검정, 회색, 은색이 대부분이고 유채색은 열에 하나 안팎
+let vivid=0;const share={},N=20000;
+for(let i=0;i<N;i++){
+  const x=i*2.5,z=(i%97)*5,id=FleetSpawn.parkedModel(x,z);share[id]=(share[id]||0)+1;
+  const c=new T.Color(FleetGeneric.colour("g_sedan",FleetSpawn.parkedPaint(x,z))).getHSL({});
+  if(c.s>.2)vivid++;
+}
+assert(vivid/N>.05&&vivid/N<.15,"vivid paint share "+vivid/N);
+assert((share.g_sedan+share.g_large)/N>.36&&share.g_suv/N>.27&&share.g_truck/N>.02,JSON.stringify(share));
+function run(queued){
+  const calls=[],jobs=[],scene=new T.Scene();let tick;
   const context={
-    THREE:T,FleetSpawn,performance,atob,
-    __g:{camera:{position:new T.Vector3()}},
-    FleetModels:{...FleetModels,
-      parked(id){calls.push(id);return FleetModels.parked(id);},
-      parkedGeometry(id){throw Error("Index fetch requested an unplaced rig "+id);}
-    },
-    fetch:()=>new Promise(resolve=>{reply=()=>resolve({ok:true,json:async()=>indices});}),
+    THREE:T,FleetSpawn,FleetGeneric,performance,
+    __g:{scene,camera:{position:new T.Vector3(0,2,-4000)}},
+    location:{search:""},innerWidth:1400,innerHeight:900,
+    FleetModels:{...FleetModels,parkedFar(id){calls.push(id);return FleetModels.parkedFar(id);}},
     setInterval:fn=>{tick=fn;}
   };
   if(queued)context.BuildQueue={slices:(name,fn)=>jobs.push(fn)};
   context.window=context;
   vm.runInNewContext(source,context);
-  const deliver=async()=>{reply();await new Promise(resolve=>setImmediate(resolve));};
   const lot=context.CampusCars.place(scene,[...poses.values()]);
   assert.equal(lot.parent,scene);
-  if(queued)assert.equal(lot.children.length,0);
-  if(arrival==="before"){await deliver();if(queued)assert.equal(calls.length,0);}
   if(queued){
+    assert.equal(lot.children.length,0);
     let done;
     do{
       const before=calls.length;
@@ -41,33 +45,45 @@ async function run(arrival,queued){
       assert(calls.length-before<=1,"multiple cold models in one expired slice");
     }while(!done);
   }
-  assert.equal(lot.children.length,poses.size);
-  assert.equal(calls.length,poses.size);
-  const full=new Map(lot.children.map(mesh=>[mesh,mesh.geometry]));
-  context.__g.camera.position.set(120,0,120);tick();
-  if(arrival==="after"){
-    for(const [mesh,geo] of full)assert.equal(mesh.geometry,geo);
-    await deliver();tick();
+  const cars=lot.children.filter(m=>m.name!=="parked-contact"),floors=lot.children.filter(m=>m.name==="parked-contact");
+  assert.equal(calls.length,cars.length);
+  assert.equal(floors.reduce((n,m)=>n+m.count,0),poses.size);
+  assert.equal(cars.reduce((n,m)=>n+m.count,0),poses.size);
+  const pools=()=>scene.children.filter(m=>m.name.startsWith("parked-near-"));
+  const drawn=()=>{let n=0;const m=new T.Matrix4();for(const mesh of cars)for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,m);if(m.determinant()!==0)n++;}return n;};
+  for(const mesh of cars){
+    const id=mesh.name.slice("parked-".length);
+    assert(mesh.instanceColor,id+" has no paint");
+    assert.equal(mesh.geometry,FleetModels.parkedFar(id));
   }
-  for(const [mesh,geo] of full){
-    const id=mesh.name.slice("parked-".length),row=indices[id],far=mesh.geometry;
-    assert.notEqual(far,geo);
-    for(const [key,attribute] of Object.entries(geo.attributes))assert.equal(far.attributes[key],attribute);
-    assert.equal(far.boundingSphere,geo.boundingSphere);
-    assert.deepEqual(Buffer.from(far.index.array.buffer),Buffer.from(row.indices,"base64"));
-    context.__g.camera.position.copy(mesh.boundingSphere.center);tick();
-    assert.equal(mesh.geometry,geo);
-    context.__g.camera.position.set(120,0,120);tick();assert.equal(mesh.geometry,far);
-    const pose=poses.get(id),record=context.CampusCars.resolve("p:"+pose.x.toFixed(1)+":0.0");
-    const original=new T.Matrix4(),leased=new T.Matrix4();
-    mesh.getMatrixAt(0,original);
+  // Walk past every car: the detailed copy replaces exactly the cars around the camera, never both.
+  for(const pose of poses.values()){
+    context.__g.camera.position.set(pose.x,2,6);
+    for(let k=0;k<FleetGeneric.ids.length+1;k++)tick();
+    const near=[...poses.values()].filter(p=>Math.hypot(p.x-pose.x,6)<58).length;
+    assert.equal(pools().reduce((n,m)=>n+m.count,0),near);
+    assert.equal(drawn(),poses.size-near);
+  }
+  for(const mesh of pools())assert.equal(mesh.geometry,FleetModels.parkedGeometry(mesh.name.slice(12)));
+  context.__g.camera.position.set(0,2,-4000);tick();
+  assert.equal(pools().reduce((n,m)=>n+m.count,0),0);assert.equal(drawn(),poses.size);
+  for(const [id,pose] of poses){
+    const record=context.CampusCars.resolve("p:"+pose.x.toFixed(1)+":0.0");
+    const mesh=cars.find(m=>m.name==="parked-"+id),original=new T.Matrix4(),leased=new T.Matrix4();
+    let slot=0;for(;slot<mesh.count;slot++){mesh.getMatrixAt(slot,original);if(Math.abs(original.elements[12]-pose.x)<.01)break;}
+    if(slot===mesh.count)continue; // another 160 m cell holds this one
+    const hidden=()=>floors.reduce((n,f)=>{for(let i=0;i<f.count;i++){f.getMatrixAt(i,leased);if(leased.determinant()===0)n++;}return n;},0);
     assert.equal(context.CampusCars.claim(record).userData.fleetId,id);
-    mesh.getMatrixAt(0,leased);assert.equal(leased.determinant(),0);
+    mesh.getMatrixAt(slot,leased);assert.equal(leased.determinant(),0);assert.equal(hidden(),1);
     context.CampusCars.release(record);
-    mesh.getMatrixAt(0,leased);assert(leased.equals(original));
+    mesh.getMatrixAt(slot,leased);assert(leased.equals(original));assert.equal(hidden(),0);
+    // Taking a car that is drawn in detail removes the detailed copy at once.
+    context.__g.camera.position.set(pose.x,2,6);for(let k=0;k<9;k++)tick();
+    const before=pools().reduce((n,m)=>n+m.count,0);
+    context.CampusCars.claim(record);assert.equal(pools().reduce((n,m)=>n+m.count,0),before-1);
+    context.CampusCars.release(record);tick();assert.equal(pools().reduce((n,m)=>n+m.count,0),before);
+    context.__g.camera.position.set(0,2,-4000);tick();
   }
 }
-(async()=>{
-  await run("before",true);await run("after",true);await run("after",false);
-  console.log("PASS seven parked models, sliced and synchronous placement, early/late distance indices, shared attributes and near/far swaps");
-})().catch(e=>{console.error(e);process.exitCode=1;});
+run(true);run(false);
+console.log("PASS generic parked cars: mix, paint, sliced and synchronous placement, contact shadows, near/far swaps and leases",share);

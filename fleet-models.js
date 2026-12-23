@@ -23,19 +23,30 @@ function rgb(n){if(!colorCache.has(n))colorCache.set(n,new T.Color(n));return co
 const laminatedGlass=new T.MeshPhongMaterial({vertexColors:true,specular:0x8eb3c7,shininess:96,transparent:true,opacity:.72,depthWrite:false,side:T.DoubleSide});
 const fleetBrake={value:0},fleetNight={value:0},zeroBrake={value:0};
 const carFinishFrag=`
-if(vCoat>.5){
+float carCoat=0.,carF0=.04;
+if(vCoat>4.5){
+  // 5 금속, 6 고무, 7 유광 검정, 8 램프 렌즈, 9 번호판
+  bool metal=vCoat<5.5,rubber=vCoat>5.5&&vCoat<6.5;
+  roughnessFactor=metal?.30:rubber?.88:vCoat>8.5?.42:.09;
+  metalnessFactor=metal?.82:0.;
+}else if(vCoat>.5){
   bool isGlass=vCoat>1.5&&vCoat<2.5;
   bool isPaint=vCoat<1.5;
-  roughnessFactor=isGlass?.105:isPaint?.245:.18;
-  metalnessFactor=isGlass?.10:isPaint?.31:.05;
+  // 도장: 거친 바탕 위에 맑은 투명막. 은색과 회색 계열만 금속 펄이 섞인다
+  float tone=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+  float flake=smoothstep(.02,.12,tone)*(1.-smoothstep(.52,.70,tone));
+  roughnessFactor=isGlass?.07:isPaint?mix(.46,.36,flake):.18;
+  metalnessFactor=isGlass?.02:isPaint?.05+.45*flake:.05;
+  if(isPaint)carCoat=1.;
   if(isGlass){
     float rim=1.-abs(dot(normal,normalize(vViewPosition)));
-    diffuseColor.rgb=diffuseColor.rgb*.66+vec3(.012,.028,.045)+vec3(.075,.125,.165)*rim*rim;
+    diffuseColor.rgb=diffuseColor.rgb*.60+vec3(.008,.012,.014)+vec3(.030,.040,.046)*rim*rim;
+    carCoat=.55;carF0=.03;
   }
 #ifdef FLEET_LED
   else if(vCoat>2.5){
     bool front=vCoat<3.5;
-    float x=abs(vLamp.x),y=vLamp.y;
+    float x=abs(vCar.x),y=vCar.y;
     float cell=x*17.+y*4.;
 #if defined(GL_OES_standard_derivatives) || __VERSION__ >= 300
     float aa=smoothstep(.17,.65,fwidth(cell));
@@ -48,29 +59,60 @@ if(vCoat>.5){
   }
 #endif
 }else{
-  roughnessFactor=.57;
-  metalnessFactor=.03;
+  roughnessFactor=.62;
+  metalnessFactor=.02;
 }
+#ifdef FLEET_DUST
+if(vCoat<5.5){
+  // 세워 둔 차의 먼지: 아랫단에 튄 흙과 윗면에 앉은 먼지. 차마다 정도가 다르다
+  vec3 upView=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+  float level=smoothstep(.55,.95,dot(normal,upView));
+  vec2 cell=vec2(vCar.z*2.7+vDust*31.,vCar.x*3.1+vCar.y*4.3),ci=floor(cell),cf=fract(cell);cf=cf*cf*(3.-2.*cf);
+  #define carHash(p) fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453)
+  float blot=mix(mix(carHash(ci),carHash(ci+vec2(1,0)),cf.x),mix(carHash(ci+vec2(0,1)),carHash(ci+vec2(1,1)),cf.x),cf.y);
+  float dirt=(smoothstep(.62,.16,vCar.y)*.62+level*.20)*(.18+1.05*vDust*vDust)*(.55+.75*blot);
+  dirt=clamp(dirt,0.,.62);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.205,.17),dirt);
+  roughnessFactor=mix(roughnessFactor,.85,dirt);metalnessFactor*=1.-dirt;carCoat*=1.-dirt*1.3;
+}
+#endif
 #include <lights_physical_fragment>`;
+// 투명막이 비추는 하늘과 주변. 정면은 4%, 비스듬할수록 거울처럼 강해진다.
+// ?carfx=0 은 투명막 반사, 먼지, 접지 그림자를 끈다.
+const carFx=!/[?&]carfx=0\b/.test(globalThis.location?.search||"");
+const carCoatFrag=`#include <lights_fragment_end>
+#if defined(CAR_COAT) && defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
+if(carCoat>0.){
+  vec3 coatView=normalize(vViewPosition);
+  float coatFresnel=carF0+(1.-carF0)*pow(1.-saturate(dot(normal,coatView)),5.);
+  reflectedLight.indirectSpecular+=carCoat*coatFresnel*getIBLRadiance(coatView,normal,.05);
+  reflectedLight.indirectDiffuse*=1.-carCoat*coatFresnel;
+  reflectedLight.directDiffuse*=1.-carCoat*coatFresnel;
+}
+#endif`;
 function makeCarMaterial(led,brakeUniform,cacheKey){
   const m=new T.MeshStandardMaterial({vertexColors:true,metalness:.17,roughness:.43,side:T.DoubleSide,envMapIntensity:1.15});
   m.defines=led?{CAR_FINISH:1,FLEET_LED:1}:{CAR_FINISH:1};
+  if(carFx){m.defines.CAR_COAT=1;if(!led)m.defines.FLEET_DUST=1;}
   m.customProgramCacheKey=()=>cacheKey;
   m.onBeforeCompile=shader=>{
     shader.uniforms.fleetNight=fleetNight;
     shader.uniforms.fleetBrake=brakeUniform;
     shader.vertexShader=shader.vertexShader
-      .replace("#include <common>","#include <common>\nattribute float aCoat; varying float vCoat; varying vec2 vLamp;")
-      .replace("#include <begin_vertex>","#include <begin_vertex>\nvCoat=aCoat;vLamp=position.xy;");
+      .replace("#include <common>","#include <common>\nattribute float aCoat; varying float vCoat; varying vec3 vCar; varying float vDust;")
+      // 주차 묶음의 인스턴스 색은 도장 면에만 칠한다
+      .replace("#include <color_vertex>","#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif(abs(aCoat-1.)>.5)vColor.xyz=color.xyz;\n#endif")
+      .replace("#include <begin_vertex>","#include <begin_vertex>\nvCoat=aCoat;vCar=position;vDust=.3;\n#ifdef USE_INSTANCING\nvDust=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);\n#endif");
     shader.fragmentShader=shader.fragmentShader
-      .replace("#include <common>","#include <common>\nuniform float fleetBrake,fleetNight; varying float vCoat; varying vec2 vLamp;")
-      .replace("#include <lights_physical_fragment>",carFinishFrag);
+      .replace("#include <common>","#include <common>\nuniform float fleetBrake,fleetNight; varying float vCoat; varying vec3 vCar; varying float vDust;")
+      .replace("#include <lights_physical_fragment>",carFinishFrag)
+      .replace("#include <lights_fragment_end>",carCoatFrag);
   };
   return m;
 }
-const surface=makeCarMaterial(true,zeroBrake,"gwCarSurf1");
-const playerSurface=makeCarMaterial(true,fleetBrake,"gwCarSurf1");
-const parkedSurface=makeCarMaterial(false,zeroBrake,"gwCarPark1");
+const surface=makeCarMaterial(true,zeroBrake,"gwCarSurf2");
+const playerSurface=makeCarMaterial(true,fleetBrake,"gwCarSurf2");
+const parkedSurface=makeCarMaterial(false,zeroBrake,"gwCarPark2");
 const occupantSurface=new T.MeshStandardMaterial({vertexColors:true,metalness:.08,roughness:.58,side:T.DoubleSide});
 const cache=new Map(),parkedCache=new Map(), localRigs=new WeakMap();
 // Positions can be rounded on emission. Keep colors in double precision until
@@ -753,7 +795,7 @@ function scooter(g,spec,finish){
 }
 // Smooth small changes of panel curvature while retaining the stamped creases. Shared
 // vertices are grouped once per vehicle; frames and narrow lamp strips keep sharp normals.
-function paintNormals(model){
+function paintNormals(model,shade=true){
   const threshold=Math.cos(Math.PI/5.6);
   for(const part of model.children){
     const g=part.geometry;if(!g?.attributes.normal||!g.attributes.color)continue;
@@ -767,7 +809,7 @@ function paintNormals(model){
         ? ((x+65536)*131072+y+65536)*131072+z+65536 : x+","+y+","+z;
       next[i]=pool.get(key)??-1;pool.set(key,i);
     }
-    const dst=new Float32Array(norm.count*3),paint=part.name==="body"||part.name.startsWith("door-");
+    const dst=new Float32Array(norm.count*3),paint=shade&&(part.name==="body"||part.name.startsWith("door-"));
     for(const first of pool.values()){
       for(let i=first;i>=0;i=next[i]){
         const ax=norm.getX(i),ay=norm.getY(i),az=norm.getZ(i);
@@ -832,6 +874,7 @@ function classifyCoat(root,id){
     g.setAttribute("aCoat",new T.BufferAttribute(kind,1));
   }
 }
+const generic=id=>!!window.FleetGeneric?.has(id);
 function template(id,finish){
   const spec=specs[id];if(!spec)throw new RangeError("Unknown campus vehicle "+id);
   const key=id+":"+(id===policeID?"default":finish??"default");let root=cache.get(key);if(root)return root;
@@ -840,11 +883,12 @@ function template(id,finish){
   if(id==="shuttle")slots=shuttle(root,spec,finish);
   else if(id==="pcx")slots=scooter(root,spec,finish);
   else if(id===policeID)slots=window.FleetPoliceModel?FleetPoliceModel.build(root,spec,{shape,tri,quad,beam,box,part,wheel,cushion,seatList}):shell(id,root,undefined,spec);
+  else if(generic(id))slots=FleetGeneric.build(id,root,spec,finish,{shape,tri,part});
   else if(koreanCars.has(id))slots=shell(id,root,finish,spec);
   else slots=FleetDetails.build(id,root,spec,finish,{shape,tri,quad,beam,box,part,wheel,cushion,seatList});
   root.userData.seats=slots;
-  if(id!=="shuttle"&&id!=="cybertruck")paintNormals(root);
-  classifyCoat(root,id);
+  if(id!=="shuttle"&&id!=="cybertruck")paintNormals(root,!generic(id));
+  if(!generic(id))classifyCoat(root,id);
   cache.set(key,root);return root;
 }
 let prepareDoorBatch;
@@ -859,6 +903,7 @@ function batchDoorDamage(root,damaged){
   r.damaged=damaged;r.refreshDoors?.(r);
 }
 function create(id,finish,batchDoors=false){
+  if(finish==null&&generic(id))finish=0xe9eae8;
   const source=template(id,finish),model=source.clone(true);
   if(id===policeID&&!window.FleetPoliceModel)loadPolice(model);
   // Police door decals move on their named parent and the patrol can upgrade in flight.
@@ -872,11 +917,15 @@ function create(id,finish,batchDoors=false){
 function parkedGeometry(id,finish){
   if(id===policeID&&!window.FleetPoliceModel)loadPolice();
   const key=id+":"+(id===policeID?"default":finish??"default");if(parkedCache.has(key))return parkedCache.get(key);
-  const model=template(id,finish),meshes=[],v=new T.Vector3(),rotation=new T.Matrix3();
+  const geo=flattenRest(template(id,finish));
+  parkedCache.set(key,geo);return geo;
+}
+function flattenRest(model){
+  const meshes=[],v=new T.Vector3(),rotation=new T.Matrix3();
   let count=0;
   model.updateMatrixWorld();
   model.traverseVisible(o=>{
-    if(!o.isMesh||!o.geometry.attributes.color)return;
+    if(!o.isMesh||!o.geometry.attributes.color||o.userData.interior)return;
     meshes.push(o);count+=o.geometry.index?.count??o.geometry.attributes.position.count;
   });
   // The distant parking index addresses this exact expanded vertex order.
@@ -899,8 +948,17 @@ function parkedGeometry(id,finish){
   const geo=new T.BufferGeometry();
   geo.setAttribute("position",new T.BufferAttribute(positions,3));geo.setAttribute("color",new T.BufferAttribute(colors,3));
   geo.setAttribute("normal",new T.BufferAttribute(normals,3));geo.setAttribute("aCoat",new T.BufferAttribute(coats,1));
-  geo.computeBoundingSphere();
-  parkedCache.set(key,geo);return geo;
+  geo.computeBoundingSphere();return geo;
+}
+// 멀리서 쓰는 성긴 차체. 이름 없는 차만 같은 함수에서 새로 뽑는다.
+const farCache=new Map();
+function parkedFar(id){
+  if(!generic(id))return null;
+  if(farCache.has(id))return farCache.get(id);
+  const root=new T.Group();
+  FleetGeneric.build(id,root,specs[id],undefined,{shape,tri,part},true);
+  paintNormals(root,false);
+  const geo=flattenRest(root);farCache.set(id,geo);return geo;
 }
 function parked(id,finish){
   const m=new T.Mesh(parkedGeometry(id,finish),parkedSurface);m.name=id;m.userData.fleetId=id;m.castShadow=true;m.receiveShadow=true;return m;
@@ -929,9 +987,9 @@ function rig(root){
   return record;
 }
 function doorIndex(id,index){
-  if(id==="bongo"&&index===2)return 1;
+  if((id==="bongo"||id==="g_truck")&&index===2)return 1;
   if(id==="sl63"||id==="roadster"||id==="cybercab")return index%2;
-  if(id==="sorento"&&index>=4)return 2+index%2;
+  if((id==="sorento"||id==="g_van")&&index>=4)return 2+index%2;
   return index>3?3:index;
 }
 // Different seats can share a physical door, particularly in the shuttle and the Bongo.
@@ -1017,5 +1075,5 @@ function occupant(root,index,visible){
   }
   if(m)m.visible=!!visible;
 }
-window.FleetModels={specs,create,parked,parkedGeometry,enableDoorBatches,batchDoorDamage,door,doorKey,roof,thrust,occupant,seat,entry,setLights,setActiveLights};
+window.FleetModels={specs,create,parked,parkedGeometry,parkedFar,parkedSurface,enableDoorBatches,batchDoorDamage,carFx,door,doorKey,roof,thrust,occupant,seat,entry,setLights,setActiveLights};
 })();

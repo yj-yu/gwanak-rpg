@@ -34,7 +34,8 @@ const {chromium} = require("playwright");
       const fleet = window.FleetModels;
       const seats = {
         avante:5, tucson:5, grandeur:5, ray:4, sorento:6, modely:5, cybertruck:5,
-        roadster:2, ioniq5police:5, bongo:3, sonata:5, cybercab:2, shuttle:21, sl63:2, pcx:2
+        roadster:2, ioniq5police:5, bongo:3, sonata:5, cybercab:2, shuttle:21, sl63:2, pcx:2,
+        g_sedan:5, g_large:5, g_suv:5, g_hatch:5, g_kei:4, g_van:6, g_truck:3
       };
       function check(ok, message) { if (!ok) throw Error(message); }
       function checkClosedDoors(id, reference) {
@@ -170,7 +171,7 @@ const {chromium} = require("playwright");
         const baked = fleet.parkedGeometry(id);
         let offset = 0;
         other.traverseVisible(part => {
-          if (!part.isMesh || !part.geometry.attributes.color) return;
+          if (!part.isMesh || !part.geometry.attributes.color || part.userData.interior) return;
           const world = part.geometry.clone().applyMatrix4(part.matrixWorld);
           const expanded = world.index ? world.toNonIndexed() : world;
           for (const key of ["position", "color", "normal"]) {
@@ -187,18 +188,19 @@ const {chromium} = require("playwright");
         check(offset === baked.getAttribute("position").count, id + " incomplete parking mesh");
       }
 
-      const lod = await (await fetch("models/fleet-distance.json")).json();
-      const parked = ["avante", "tucson", "grandeur", "ray", "sorento", "modely", "cybertruck"];
-      check(Object.keys(lod).sort().join() === parked.sort().join(), "Missing or unexpected distance model");
+      const parked = FleetGeneric.ids;
       for (const id of parked) {
-        const full = fleet.parkedGeometry(id), row = lod[id];
+        const full = fleet.parkedGeometry(id), far = fleet.parkedFar(id);
         check(fleet.parked(id).geometry === full, id + " parking bypasses shared geometry");
-        check(row.vertices === full.attributes.position.count, id + " distance mesh out of date");
-        const bytes = Uint8Array.from(atob(row.indices), c => c.charCodeAt(0));
-        const indices = new Uint16Array(bytes.buffer);
-        check(indices.length >= 3 && indices.length % 3 === 0 && indices.length < row.vertices, id + " distance triangles");
-        check(indices.every(i => i < row.vertices), id + " invalid distance mesh index");
+        check(far.attributes.position.count < full.attributes.position.count / 4, id + " distance mesh too heavy");
+        for (const geo of [full, far]) {
+          geo.computeBoundingBox();
+          const size = geo.boundingBox.getSize(new THREE.Vector3()), spec = fleet.specs[id];
+          check(Math.abs(size.z - spec.length) < .12 && Math.abs(size.y - spec.height) < .06, id + " does not match its real size");
+          check(geo.attributes.position.array.every(Number.isFinite) && geo.attributes.normal.array.every(Number.isFinite), id + " NaN vertex");
+        }
       }
+      check(fleet.parkedFar("avante") === null, "Only generic cars have a coded distance mesh");
       return {models: models.length, seats: occupied, distanceModels: parked.length};
     });
     assert.deepEqual(errors, []);
