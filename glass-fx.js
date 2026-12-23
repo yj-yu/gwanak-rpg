@@ -4,7 +4,7 @@
 
    어느 픽셀이 유리인가
      외벽 아틀라스는 모듈이 달라도 창 자리의 거칠기 맵을 낮게(0.1~0.37) 칠해 둔다. 거칠기가 낮고 색이 푸르거나 청록인 픽셀만 유리로 본다.
-     창틀은 무채색이나 따뜻한 색이라 빠진다(금속 반사만 끈다). 아틀라스에 그려 둔 블라인드는 칸마다 똑같이 되풀이되므로, 0.3m 둘레와 색이 같은
+     창틀은 무채색이나 따뜻한 색이라 빠진다(금속 반사만 끈다). 아틀라스에 그려 둔 블라인드는 칸마다 똑같이 되풀이되므로, 0.2m 둘레와 색이 같은
      넓은 면이면 유리로 되돌리고 아래 블라인드로 바꾼다. 301, 302동의 금속도 높은 띠(스팬드럴)는 방 없이 매끈한 판으로 둔다.
    유리 한 장의 자리(glz 속성)
      벽이나 창 사각형마다 [왼쪽에서, 위에서, 판 폭, 판 높이](1/200 m). GlassFX.measure 가 지오메트리를 읽어 채운다. 큰 면은 3.6m 칸으로 나눈다.
@@ -62,10 +62,10 @@ const MAIN=`
     vec3 c=diffuseColor.rgb;float mx=max(c.r,max(c.g,c.b))+1e-4;
     float bl=smoothstep(0.15,0.30,(max(c.b,c.g)-c.r)/mx);
     #if defined(USE_MAP)&&!defined(GLASS_CUBE)
-      if(bl<0.99&&glFoot<0.12){
-        vec3 wide=textureLod(map,vMapUv,clamp(log2(max(glTpm*0.30,1.0)),2.0,6.0)).rgb;
+      if(bl<0.99&&glFoot<0.24){
+        vec3 wide=textureLod(map,vMapUv,clamp(log2(max(glTpm*0.20,1.0)),2.0,6.0)).rgb;
         float a=dot(sampledDiffuseColor.rgb,vec3(0.213,0.715,0.072)),b=dot(wide,vec3(0.213,0.715,0.072));
-        glPaint=(1.0-bl)*smoothstep(0.16,0.30,a)*smoothstep(0.62,0.80,b/a)*(1.0-smoothstep(0.06,0.12,glFoot));
+        glPaint=(1.0-bl)*smoothstep(0.16,0.30,a)*smoothstep(0.44,0.54,b/a)*(1.0-smoothstep(0.12,0.24,glFoot));
         bl=max(bl,glPaint);
       }
     #endif
@@ -163,7 +163,7 @@ const MAIN=`
     bm*=show;
     float dust=0.010+0.016*glN(P.xz*0.35+vec2(P.y*0.5,s*0.2)).x+0.03*has*pane*(1.0-smoothstep(0.0,0.22,ch-yt));
 
-    float rl=mix(0.075,0.21,smoothstep(0.06,0.42,lum));
+    float rl=mix(0.09,0.17,smoothstep(0.06,0.42,lum));
     glF0=rl*mix(vec3(1.0),tint,0.6);
     vec3 dc=mix(vec3(0.012)+sp*0.10*lum,bc*0.62,bm)*tint+vec3(0.50,0.48,0.43)*dust;
     diffuseColor.rgb=mix(diffuseColor.rgb,dc,glG);
