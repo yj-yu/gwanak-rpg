@@ -165,7 +165,9 @@ const BODY=low=>`#include <map_fragment>
   pc=mix(pc,pe*vec3(0.80,0.88,0.82)*gl,green*0.95);
   pc=mix(pc,A*1.05,smoothstep(0.0,0.55,road));
  }
- diffuseColor.rgb=mix(lin,mix(nc,pc,paint),dAmt)*diffuse;}`;
+ diffuseColor.rgb=mix(lin,mix(nc,pc,paint),dAmt)*diffuse;
+ // tour.js 의 겨울 발광(#a3adb6)은 결을 회백색으로 덮는다. 눈은 gfx-plus.js 가 얼룩으로 얹으므로 조금만 남긴다
+ totalEmissiveRadiance*=0.15;}`;
 function hook(mat){
   // 숲 지붕(forest.js), 겨울 눈(gfx-plus.js)이 먼저 걸려 있든 나중에 걸리든 서로 다른 include 자리를 쓰거나 원래 include 를 남기므로 순서가 바뀌어도 된다.
   const prev=mat.onBeforeCompile,prevKey=mat.customProgramCacheKey,base=T.Material.prototype;
