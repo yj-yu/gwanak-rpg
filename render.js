@@ -4,7 +4,8 @@
    - 대기: 안개 셰이더 조각(ShaderChunk fog_*)을 바꿔 높이 안개 + 대기 원근(멀수록 푸르게, 해 쪽은 따뜻하게). 하늘 지평선과 같은 색이라 관악산이 하늘로 녹아든다
    - 빛: 해, 하늘광 색과 세기, 노출(밤에 눈이 적응하듯), 밤에는 달빛, 가로등 아래 빛 웅덩이
    - 그림자: 카메라가 보는 쪽으로 범위를 옮기고 확대 정도에 맞춰 크기 조절, 텍셀 단위로 붙여 흔들림 방지, 품질별 해상도
-   - 후처리(높음만): HDR 렌더타깃(MSAA) → 블룸 2단 → ACES → 시간대 색보정(스플릿 토닝, 채도, 대비) → 비네팅, 디더
+   - 톤 곡선: 모든 단계가 gwTone 하나(ShaderChunk 의 CustomToneMapping 과 합성 셰이더가 같은 함수를 쓴다)
+   - 후처리(높음만): HDR 렌더타깃(MSAA) → SSAO → 블룸 → gwTone → 노을과 밤만 살짝 색 가르기 → 디더
    - 나무: 바람 흔들림 + 나무마다 기울기, 수관 폭 다양화(정점 셰이더, 그림자도 같이), 근거리 풀(높음)
    - 날씨: "gwanak:weather" 비 → 하늘 흐림, 안개 짙게, 겨울이면 비 대신 눈, 폭우에 번개(흔들림 줄이기 설정이면 끔)
    - 품질: 기본은 데스크톱 보통 고정, 휴대폰과 태블릿은 자동. 선택한 품질은 localStorage gwanak.gfx.v1에 저장. ?gfx=low|mid|high|auto로 시작 모드 지정, ?gfx=0 이 모듈 끔
@@ -84,9 +85,32 @@ vec2 gwCloudUV(vec3 p,vec3 ray){
   return (p.xz+ray.xz*(max(1200.0-p.y,100.0)/(max(ray.y,0.0)+0.11)))/6400.0;
 }`;
 
+/* 톤 곡선 하나(2026-12-24 빛과 색 정리). 전에는 낮음, 보통이 three 의 AgX, 높음이 합성 셰이더의 AgX + 대비, 채도, 비네팅이라 단계마다 달랐고,
+   AgX 기본 곡선이 흰 벽(선형 1.0)을 화면값 190쯤에 묶어 맑은 낮이 뿌옜다. 이제 모든 단계가 gwTone 하나를 쓴다.
+   중간(0.1~0.53)은 직선이라 회색 0.18 이 그대로 118, 선형 0.82 는 224, 1.0 은 235, 2.0 은 253 으로 눕는다. 발끝은 얕아(1.18 제곱) 그늘이 남는다.
+   앞뒤 행렬은 밝은 색이 한 채널만 잘리지 않고 흰색으로 빠지게 하는 채널 섞기(AgX 의 안쪽, 바깥쪽 행렬). JS 판 toneJS 는 화면 색 안개에 쓴다. */
+const GW_TONE=`vec3 gwTone(vec3 c){
+  const mat3 I=mat3(vec3(0.84247906,0.04232824,0.04237565),vec3(0.0784336,0.87846864,0.0784336),vec3(0.07922375,0.07916613,0.87914297));
+  const mat3 O=mat3(vec3(1.196879,-0.05289685,-0.05297163),vec3(-0.09802088,1.15190313,-0.09804345),vec3(-0.09902974,-0.09896118,1.15107367));
+  c=I*max(c,vec3(0.0));
+  vec3 toe=0.22*pow(c/0.22+1e-6,vec3(1.18)),sho=1.0-0.468*exp(-2.13675*(c-0.532));
+  c=mix(mix(toe,c,smoothstep(0.0,0.22,c)),sho,step(0.532,c));
+  return clamp(O*c,0.0,1.0);}
+`;
+function toneJS(c,ex,out){
+  const r=Math.max(0,c.r)*ex,g=Math.max(0,c.g)*ex,b=Math.max(0,c.b)*ex;
+  const f=x=>{if(x>=.532)return 1-.468*Math.exp(-2.13675*(x-.532));const t=.22*Math.pow(x/.22+1e-6,1.18);return lerp(t,x,sstep(0,.22,x));};
+  const x=f(.84247906*r+.0784336*g+.07922375*b),y=f(.04232824*r+.87846864*g+.07916613*b),z=f(.04237565*r+.0784336*g+.87914297*b);
+  return out.setRGB(clamp(1.196879*x-.09802088*y-.09902974*z,0,1),clamp(-.05289685*x+1.15190313*y-.09896118*z,0,1),clamp(-.05297163*x-.09804345*y+1.15107367*z,0,1));
+}
 const CA={x:0,y:0,z:0,w:0.3},FA={x:0,y:0.00028,z:1/170,w:0},FB={x:0,y:1,z:0,w:0},FH={x:0.7,y:0.8,z:0.9},FS={x:1,y:0.8,z:0.6};
 API.fogUniforms={gwFogA:FA,gwFogB:FB,gwHaze:FH,gwSunHaze:FS,gwCloudA:CA};
 {const C=T.ShaderChunk;
+  C.tonemapping_pars_fragment=C.tonemapping_pars_fragment.replace("vec3 CustomToneMapping( vec3 color ) { return color; }",GW_TONE+"vec3 CustomToneMapping( vec3 color ) { return gwTone( color * toneMappingExposure ); }");
+  // 간접광 한 줄기: 표준 재질만 환경맵 확산광을 덧받아 램버트 벽보다 그늘이 두 배 밝던 것을 없앤다. 야외(안개 있는 장면)의 확산 간접광은 반구광만, 환경맵은 반사만.
+  C.lights_fragment_maps=C.lights_fragment_maps.replace("iblIrradiance += getIBLIrradiance( geometryNormal );","#ifndef USE_FOG\n\t\tiblIrradiance += getIBLIrradiance( geometryNormal );\n\t\t#endif");
+  // 그림자 범위 끝에서 그림자가 칼로 자른 듯 끊기지 않게 마지막 6%에서 풀어 준다
+  C.shadowmap_pars_fragment=C.shadowmap_pars_fragment.replace(/return shadow;(\s*\})/,"vec2 gwSE = abs( shadowCoord.xy - 0.5 );\n\t\treturn mix( shadow, 1.0, smoothstep( 0.44, 0.5, max( gwSE.x, gwSE.y ) ) );$1");
   C.fog_pars_vertex="#ifdef USE_FOG\n\tvarying float vFogDepth;\n\tvarying vec3 vFogW;\n#endif";
   C.fog_vertex="#ifdef USE_FOG\n\tvFogDepth = - mvPosition.z;\n\tvFogW = vec3( dot( viewMatrix[0].xyz, mvPosition.xyz ), dot( viewMatrix[1].xyz, mvPosition.xyz ), dot( viewMatrix[2].xyz, mvPosition.xyz ) );\n#endif";
   C.fog_pars_fragment=`#ifdef USE_FOG
@@ -99,7 +123,7 @@ API.fogUniforms={gwFogA:FA,gwFogB:FB,gwHaze:FH,gwSunHaze:FS,gwCloudA:CA};
   float gwCloudShadow(vec3 wp){
     if(gwCloudA.x<0.01)return 1.0;
     float n=texture2D(gwCloudMap,gwCloudUV(wp,gwFogB.xyz)+gwCloudA.yz).r;
-    return 1.0-gwCloudA.x*smoothstep(-0.055,0.20,n+gwCloudA.w-1.0);
+    return 1.0-gwCloudA.x*smoothstep(-0.03,0.15,n+gwCloudA.w-1.0);
   }
   #ifdef FOG_EXP2
     uniform float fogDensity;
@@ -124,8 +148,10 @@ API.fogUniforms={gwFogA:FA,gwFogB:FB,gwHaze:FH,gwSunHaze:FS,gwCloudA:CA};
 		float gwS = max( dot( gwDir, gwFogB.xyz ), 0.0 );
 		float gwMie = gwFogB.w * ( pow( gwS, 2.5 ) * 0.32 + pow( gwS, 10.0 ) * 0.68 );
 		gwFC = mix( gwHaze, gwSunHaze, clamp( gwMie, 0.0, 1.0 ) );
-		float gwVal = ( 1.0 - smoothstep( -4.0, 52.0, cameraPosition.y + vFogW.y ) ) * smoothstep( 85.0, 420.0, gwD ) * ( 0.05 + 0.11 * gwFogB.w );
+		float gwVal = ( 1.0 - smoothstep( -4.0, 52.0, cameraPosition.y + vFogW.y ) ) * smoothstep( 85.0, 420.0, gwD ) * ( 0.015 + 0.12 * gwFogB.w );
 		fogFactor = clamp( max( fogFactor, gwEf ) + gwVal * ( 1.0 - fogFactor ), 0.0, 1.0 );
+		// 화면 값에서 섞을 때(보통, 낮음)는 빛으로 섞는 높음보다 먼 산이 덜 옅어진다. 같은 인상이 되게 비율을 휜다.
+		if ( gwFogA.x > 1.5 ) fogFactor = pow( fogFactor, 0.65 );
 	}
 	float gwLum = dot( gl_FragColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( gwLum ), fogFactor * 0.22 );
@@ -139,7 +165,7 @@ API.fogUniforms={gwFogA:FA,gwFogB:FB,gwHaze:FH,gwSunHaze:FS,gwCloudA:CA};
 const DPR=window.devicePixelRatio||1;
 const TIERS={
   ultralow:{pr:Math.min(DPR,0.75),shadow:512,soft:false,shadowR:55,shadowEvery:4,post:false,grass:0,oct:1,snow:250,treeRecv:false,cloudSh:0,ao:false,near:95,env:32},
-  low: {pr:Math.min(DPR,1),   shadow:MOBILE?512:1024,soft:false,shadowR:MOBILE?72:80, shadowEvery:MOBILE?3:2,post:false,grass:0,  oct:2,snow:700, treeRecv:false,cloudSh:0,  ao:false,near:MOBILE?135:160,env:64},
+  low: {pr:Math.min(DPR,1),   shadow:MOBILE?512:1024,soft:false,shadowR:MOBILE?72:80, shadowEvery:MOBILE?3:2,post:false,grass:0,  oct:2,snow:700, treeRecv:false,cloudSh:0,  ao:true,near:MOBILE?135:160,env:64},
   mid: {pr:Math.min(DPR,1.25),shadow:2048,soft:true, shadowR:110,shadowEvery:2,post:false,grass:MOBILE?0:1,oct:3,snow:1500,treeRecv:true,cloudSh:0.5,ao:true, near:220,env:128},
   high:{pr:Math.min(DPR,1.5), shadow:2048,soft:true, shadowR:140,shadowEvery:1,post:true, grass:1,  oct:4,snow:2600,treeRecv:true,cloudSh:0.55,ao:true,near:300,env:128}};
 const ORDER=["ultralow","low","mid","high"];
@@ -169,16 +195,16 @@ void main(){
   vec3 d=normalize(vD);float h=max(d.y,0.0);
   float s=clamp(dot(d,sunDir),0.0,1.0);
   vec3 hz=mix(hor,uSunHaze,uScat*pow(s,4.5));
-  vec3 c=mix(hz,top,pow(h,0.37));
+  vec3 c=mix(hz,top,pow(h,0.42));
   // 낮 지평선 띠: 두꺼운 공기층 산란(실사 하늘 그라데이션)
-  c=mix(c,hz*1.07,pow(1.0-h,11.0)*(1.0-uNight)*0.4);
+  c=mix(c,hz*1.05,pow(1.0-h,11.0)*(1.0-uNight)*0.4);
   c+=uSunHaze*uScat*(pow(s,3.0)*0.22+pow(s,14.0)*0.18)*(1.0-h*0.85);
   // 별: 3차원 칸마다 하나, 크기와 색온도(따뜻한 별/푸른 별) 다양화, 지평선 근처와 구름 뒤는 가림
   if(uNight>0.01){vec3 q=d*165.0;vec3 cell=floor(q);float r=h31(cell);
-    if(r>0.974){vec3 sp=cell+0.5+(vec3(h31(cell+7.1),h31(cell+3.3),h31(cell+1.7))-0.5)*0.62;float dd=length(q-sp);
-      float tw=0.7+0.3*sin(uTime*(1.8+r*2.8)+r*60.0);float mag=pow((r-0.974)/0.026,1.6);
+    if(r>0.985){vec3 sp=cell+0.5+(vec3(h31(cell+7.1),h31(cell+3.3),h31(cell+1.7))-0.5)*0.62;float dd=length(q-sp);
+      float tw=0.7+0.3*sin(uTime*(1.8+r*2.8)+r*60.0);float mag=pow((r-0.985)/0.015,2.2);
       vec3 scol=mix(vec3(1.0,0.88,0.76),vec3(0.76,0.86,1.0),h31(cell+11.3));
-      c+=scol*(1.0-smoothstep(0.0,0.28,dd))*uNight*tw*(0.35+1.35*mag)*smoothstep(0.04,0.32,d.y);}}
+      c+=scol*(1.0-smoothstep(0.0,0.10+0.07*mag,dd))*uNight*tw*(0.16+1.3*mag)*smoothstep(0.06,0.45,d.y);}}
   // 달: 해 방향으로 위상이 저절로 생긴다
   float md=dot(d,uMoonDir);float mR=0.0105;
   if(md>0.999&&uMoonDir.y>-0.05){vec3 up=abs(uMoonDir.y)<0.99?vec3(0,1,0):vec3(1,0,0);vec3 rt=normalize(cross(up,uMoonDir));vec3 u2=cross(uMoonDir,rt);
@@ -193,37 +219,43 @@ void main(){
   float horizon=1.0-smoothstep(0.01,0.36,h);
   float forwardSun=pow(s,5.0);
   c=mix(c,mix(vec3(0.68,0.21,0.18),vec3(1.6,0.39,0.065),forwardSun),
-        dusk*horizon*(0.28+0.43*forwardSun));
+        dusk*horizon*(0.20+0.40*forwardSun));
   if(uOct>2.5&&h>0.01&&uNight<0.65){
     vec2 high=uv*vec2(0.71,1.25)-uCloud.yz*0.54;
     float sweep=texture2D(gwCloudMap,high+vec2(0.28,0.53)).a;
     float veil=texture2D(gwCloudMap,vec2(high.x+high.y*0.38,high.y*3.3+sweep*0.27)).r;
-    float wisps=smoothstep(0.49,0.80,veil)*smoothstep(0.32,0.68,sweep);
-    vec3 silk=mix(uCloudLit*1.15,vec3(1.9,0.63,0.33),dusk);
-    c=mix(c,silk,wisps*(0.54-uCloud.x*0.43)*smoothstep(0.02,0.19,h)*(1.0-uNight));
+    float wisps=smoothstep(0.52,0.86,veil)*smoothstep(0.46,0.76,sweep);
+    vec3 silk=mix(uCloudLit*1.05,vec3(1.9,0.63,0.33),dusk);
+    c=mix(c,silk,wisps*0.34*smoothstep(0.05,0.30,h)*(1.0-uNight));
   }
-  // A shared, slowly evolving silhouette with softly shaded bases. One tap
-  // on low, a second moving detail layer on medium, a finer rim on high.
+  // Fair-weather cumulus: a shared, slowly evolving silhouette. The second density
+  // tap is taken toward the sun, so tops and sunward edges stay white while the
+  // thick core and the far side fall into blue-grey shade.
   float den=0.0;
   if(h>0.0){
     vec4 field=texture2D(gwCloudMap,uv);
-    float n=field.r;
-    if(uOct>2.5){
+    float n=field.r,fine=0.0,edge=0.055;
+    if(uOct>1.5){
       vec2 detail=uv*4.7+vec2(0.7,0.36)-uCloud.yz*1.15+field.a*0.14;
-      n+=(texture2D(gwCloudMap,detail).r-0.5)*0.29;
-      if(uOct>3.5)n+=(texture2D(gwCloudMap,detail*3.1).r-0.5)*0.12;
+      fine=texture2D(gwCloudMap,detail).r-0.5;
+      n+=fine*0.30;
+      if(uOct>2.5)n+=(texture2D(gwCloudMap,detail*3.1).r-0.5)*0.13;
+      edge=0.0;
     }
     float depth=n+uCloud.x-1.0;
-    den=smoothstep(-0.082,0.106,depth)*smoothstep(0.0,0.13,h);
-    float mass=smoothstep(-0.08,0.24,depth);
-    float sunward=clamp(0.5-dot(field.gb-0.5,sunDir.xz)*1.7,0.0,1.0);
-    float rim=(1.0-smoothstep(0.0,0.13,depth))*(0.48+0.52*sunward);
-    vec3 lit=mix(uCloudLit*1.28,vec3(1.65,0.54,0.26),dusk*(0.45+0.55*sunward));
-    vec3 shade=mix(uCloudDark,top*0.65+vec3(0.095,0.045,0.065),dusk*0.8);
-    vec3 cc=mix(lit,shade,clamp(mass*(0.8+uCloud.w*0.35)+(0.5-sunward)*0.46,0.0,1.0));
-    cc+=sunCol*rim*(0.4+1.65*forwardSun+2.3*pow(s,36.0));
-    cc=mix(cc,hz,0.28*horizon);
-    c=mix(c,cc,den*0.95);
+    den=smoothstep(-0.015-edge,0.095+edge,depth)*smoothstep(0.0,0.10,h);
+    float toward=depth;
+    if(uOct>1.5)toward=texture2D(gwCloudMap,uv+sunDir.xz/max(sunDir.y,0.3)*0.022).r+fine*0.22+uCloud.x-1.0;
+    if(den>0.001){
+      float light=clamp(exp(-(max(depth,0.0)*4.2+max(toward,0.0)*5.0))*1.08,0.0,1.0);
+      vec3 lit=mix(uCloudLit*1.18,vec3(1.65,0.54,0.26),dusk*(0.45+0.55*light));
+      vec3 shade=mix(uCloudDark,top*0.65+vec3(0.095,0.045,0.065),dusk*0.8);
+      vec3 cc=mix(shade,lit,light*(1.6-uCloud.w));
+      float rim=1.0-smoothstep(0.0,0.12,depth);
+      cc+=sunCol*rim*(0.10+0.9*forwardSun+2.3*pow(s,36.0))*(1.0-uNight);
+      cc=mix(cc,hz,0.45*horizon);
+      c=mix(c,cc,den*0.96);
+    }
   }
   // The bright core is dimmed by cloud cover, even in the reflection probe.
   float disc=smoothstep(1.0-uSunSize,1.0-uSunSize*0.6,s);
@@ -238,31 +270,34 @@ const SU={gwCloudMap:{value:cloudField},uEye:{value:new T.Vector3()},uSunHaze:{v
 
 /* ───────── 4) 시간대 색 표 (해 고도 °). 색은 sRGB 16진수 → 선형으로 보간 ───────── */
 // [고도, 천정, 지평선(해 반대), 지평선(해 쪽), 햇빛색, 햇빛세기, 하늘광 위, 하늘광 아래, 하늘광 세기, 노출, 해쪽 산란]
+// 노출은 gwTone 기준: 맑은 낮 햇빛 받은 흰 벽(반사율 0.8)이 화면값 225~236, 같은 벽의 그늘쪽이 150 안팎, 그늘진 아스팔트가 55~60.
+// 밤 노출은 낮추고(창, 가로등이 하얗게 타지 않게) 그만큼 하늘광을 올려 길과 건물 윤곽의 밝기는 지킨다.
 const KEYS=[
-  [-18,"#070d1d","#15203b","#18233e","#a8beff",0.0,"#586fa6","#252936",0.84,1.62,0.0],
-  [-9, "#0d1a3d","#24325c","#3b3356","#a8beff",0.0,"#667bb5","#2b2e3a",0.88,1.54,0.25],
-  [-3.5,"#1f3168","#596090","#de7e5c","#ff8248",0.12,"#8090c4","#433b34",0.92,1.44,0.88],
-  [0.5,"#305294","#b598a8","#ff9452","#ff8e47",0.72,"#a6b6e0","#64503c",0.98,1.3,1.0],
-  [5,  "#4270b8","#cbbec0","#ffb87a","#ffbc78",1.75,"#c0d0ee","#70634c",0.95,1.15,0.9],
-  [14, "#3a78c8","#b4cce6","#f4dec2","#ffe6c8",2.6,"#d4e4fa","#7d7e63",0.93,1.04,0.55],
-  [32, "#185edd","#99c6f2","#e2ebf2","#fff4e6",3.05,"#dceaff","#828968",0.96,1.02,0.3],
-  [70, "#1454d0","#96bef0","#e4ecf4","#fff9f0",3.2,"#dceaff","#848b6a",0.96,1.02,0.25]];
+  [-18,"#0c1427","#1c2b4d","#202f51","#a8beff",0.0,"#586fa6","#252936",1.72,1.08,0.0],
+  [-9, "#12224c","#2c3d70","#483f69","#a8beff",0.0,"#667bb5","#2b2e3a",1.68,1.12,0.25],
+  [-3.5,"#243a77","#656da3","#f88e68","#ff8248",0.16,"#8090c4","#433b34",1.55,1.2,0.88],
+  [0.5,"#305294","#b598a8","#ff9452","#ff8e47",0.88,"#a6b6e0","#64503c",1.46,1.28,1.0],
+  [5,  "#4270b8","#cbbec0","#ffb87a","#ffbc78",1.8,"#c0d0ee","#70634c",1.42,1.3,0.9],
+  [14, "#3f79c4","#bacce2","#f4dec2","#ffe2c0",2.45,"#c6d8f8","#7d7a62",1.44,1.3,0.5],
+  [32, "#3a72c0","#b4cce6","#dfe8f0","#fff4e6",2.95,"#c4d8fb","#85866c",1.46,1.3,0.22],
+  [70, "#326ab8","#b0cae4","#e0e8f0","#fff9f0",3.7,"#c4d8fb","#87886e",1.46,1.3,0.18]];
 const KC=KEYS.map(k=>k.map(v=>typeof v==="string"?new T.Color(v):v));
 // 색보정(높음 후처리): [고도, 그림자 색조, 밝은 곳 색조, 채도, 대비, 블룸]
 // 밤 블룸은 가로등 머리만 살짝(창 불빛은 night-lights.js 로 문턱 아래, 2026-11-29 야간 조명 줄이기)
-const GRADE=[[-18,"#bacaff","#ffe6c8",0.88,1.04,0.32],[-4,"#b8beff","#ffd09e",1.02,1.05,0.34],[1,"#c4c0ff","#ffce94",1.14,1.06,0.32],[6,"#d6daf6","#ffe1b4",1.11,1.06,0.2],[20,"#f2f6ff","#fffaf0",1.09,1.07,0.12],[70,"#f4f8ff","#fffcf6",1.09,1.07,0.12]];
+// 낮은 거의 손대지 않는다(낮음, 보통과 같은 인상). 노을과 밤만 그림자를 푸르게, 밝은 곳을 따뜻하게 살짝 가른다.
+const GRADE=[[-18,"#d2dcff","#fff0dc",0.94,1.0,0.26],[-4,"#d4d8ff","#ffe6cc",1.02,1.0,0.28],[1,"#dcdaff","#ffe4c4",1.06,1.0,0.26],[6,"#e8eafa","#fff0da",1.05,1.0,0.16],[20,"#f8faff","#fffdf8",1.03,1.0,0.09],[70,"#fafcff","#fffefb",1.03,1.0,0.09]];
 const GC=GRADE.map(k=>k.map(v=>typeof v==="string"?new T.Color(v):v));
 const tc=[new T.Color(),new T.Color(),new T.Color(),new T.Color(),new T.Color(),new T.Color()];
 function sample(tab,deg,i,out){let a=tab[0],b=tab[tab.length-1];if(deg<=a[0])a=b=tab[0];else if(deg>=b[0])a=b;else for(let j=1;j<tab.length;j++){if(deg<=tab[j][0]){a=tab[j-1];b=tab[j];break;}}
   const t=a===b?0:(deg-a[0])/(b[0]-a[0]);if(out)return out.copy(a[i]).lerp(b[i],t);return lerp(a[i],b[i],t);}
 
 /* ───────── 5) 날씨 상태 ───────── */
-const WX={rain:false,heavy:false,k:0,snowK:0,flash:0,nextFlash:6};
+const WX={rain:false,heavy:false,snap:false,k:0,snowK:0,flash:0,nextFlash:6};
 addEventListener("gwanak:weather",e=>{const d=e.detail||{};WX.rain=!!d.rain;WX.heavy=!!d.heavy;});
 function season(){const s=document.body&&document.body.dataset.season;if(s)return s;try{if(window.ASSETS&&ASSETS.season&&ASSETS.season.cur)return ASSETS.season.cur;}catch(e){}return "spring";}
 const calm=()=>!!(window.__uiPrefs&&__uiPrefs.calm);
 
-/* ───────── 6) 후처리 (높음: Karis 항-플리커 + 3단 Dual-Kawase 블룸 + HDR-안전 CAS + AgX) ───────── */
+/* ───────── 6) 후처리 (높음: SSAO + Karis 항-플리커 + 3단 Dual-Kawase 블룸 + HDR-안전 CAS + gwTone) ───────── */
 const PP={rt:null,b1:null,b2:null,b3:null,b4:null,w:0,h:0,ok:null};
 const FSQ=(()=>{const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),3));g.setAttribute("uv",new T.BufferAttribute(new Float32Array([0,0,2,0,0,2]),2));return g;})();
 const QV="varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}";
@@ -282,17 +317,10 @@ const M_KUP=mkPass(`uniform sampler2D tSrc,tAdd;uniform vec2 uTx;uniform float u
   void main(){vec3 c=(texture2D(tSrc,vUv+vec2(-uTx.x*2.0,0.0)).rgb+texture2D(tSrc,vUv+vec2(uTx.x*2.0,0.0)).rgb+texture2D(tSrc,vUv+vec2(0.0,-uTx.y*2.0)).rgb+texture2D(tSrc,vUv+vec2(0.0,uTx.y*2.0)).rgb)*0.0833333;
   c+=(texture2D(tSrc,vUv+vec2(-uTx.x,-uTx.y)).rgb+texture2D(tSrc,vUv+vec2(uTx.x,-uTx.y)).rgb+texture2D(tSrc,vUv+vec2(-uTx.x,uTx.y)).rgb+texture2D(tSrc,vUv+vec2(uTx.x,uTx.y)).rgb)*0.1666667;
   gl_FragColor=vec4(mix(c,c+texture2D(tAdd,vUv).rgb,uMix),1.0);}`,{tSrc:{value:null},tAdd:{value:null},uTx:{value:new T.Vector2()},uMix:{value:0.55}});
-const M_COMP=mkPass(`uniform sampler2D tScene,tB1,tB2;uniform vec2 uTx,uSunUV;uniform float uExp,uBloom,uVig,uSat,uCon,uFlash,uShaft;uniform vec3 uShTint,uHiTint;
+const M_COMP=mkPass(`uniform sampler2D tScene,tB1,tB2,tAO;uniform vec2 uTx,uSunUV;uniform float uAO,uExp,uBloom,uVig,uSat,uCon,uFlash,uShaft;uniform vec3 uShTint,uHiTint;
   varying vec2 vUv;
-  // AgX 필름 톤매핑(Troy Sobotka, ACES와 같은 비용으로 노을/벚꽃/조명 색 번짐이 훨씬 자연스러움)
-  vec3 agxCurve(vec3 x){vec3 x2=x*x,x4=x2*x2;return 15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+0.4298*x2+0.1191*x-0.00232;}
-  vec3 agx(vec3 c){
-    const mat3 I=mat3(vec3(0.84247906,0.04232824,0.04237565),vec3(0.0784336,0.87846864,0.0784336),vec3(0.07922375,0.07916613,0.87914297));
-    const mat3 O=mat3(vec3(1.196879,-0.05289685,-0.05297163),vec3(-0.09802088,1.15190313,-0.09804345),vec3(-0.09902974,-0.09896118,1.15107367));
-    c=max(c*uExp,vec3(1e-6));c=I*c;
-    c=clamp((log2(c)-(-12.47393))/(4.026069-(-12.47393)),0.0,1.0);
-    c=agxCurve(c);c=O*c;return clamp(pow(max(c,vec3(0.0)),vec3(2.2)),0.0,1.0);}
-  vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1.0/2.4))-0.055,step(vec3(0.0031308),c));}
+  // 톤 곡선은 낮음, 보통과 같은 gwTone 하나
+  ${GW_TONE}  vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1.0/2.4))-0.055,step(vec3(0.0031308),c));}
   void main(){
     vec3 c=texture2D(tScene,vUv).rgb;
     // HDR-안전 5탭 대비 적응형 샤프닝(CAS, 밝은 외벽에서도 링잉 없이 윤곽 또렷하게)
@@ -302,29 +330,71 @@ const M_COMP=mkPass(`uniform sampler2D tScene,tB1,tB2;uniform vec2 uTx,uSunUV;un
     vec3 avg=(n+s_+e+w)*0.25;float lm=dot(mn,vec3(0.2126,0.7152,0.0722)),lx=dot(mx,vec3(0.2126,0.7152,0.0722));
     float lmn=lm/(1.0+lm),lmx=lx/(1.0+lx);float amp=clamp(min(lmn,1.0-lmx)/max(lmx,0.001),0.0,1.0);
     c=clamp(c+(c-avg)*(0.22*sqrt(amp)),mn,mx);
+    // 주변광 가림(SSAO): 그늘에는 그대로, 햇빛 받은 밝은 면에는 40%만(직사광은 가려지지 않는다)
+    if(uAO>0.0){float ao=mix(1.0,texture2D(tAO,vUv).r,uAO);c*=mix(ao,1.0,0.6*smoothstep(0.30,1.1,dot(c,vec3(0.2126,0.7152,0.0722))*uExp));}
     vec3 b=texture2D(tB1,vUv).rgb*0.58+texture2D(tB2,vUv).rgb*0.42;c+=b*uBloom;
     if(uShaft>0.005){vec2 sd=(uSunUV-vUv)*0.115;vec3 sh=vec3(0.0);float sw=1.0;vec2 su=vUv;
       for(int i=0;i<6;i++){su+=sd;sh+=texture2D(tB1,clamp(su,0.002,0.998)).rgb*sw;sw*=0.78;}
       float rD=length((vUv-uSunUV)*vec2(1.77,1.0));c+=sh*uShaft*0.11*smoothstep(1.35,0.05,rD);}
     c*=1.0+uFlash;
-    c=agx(c);float l=dot(c,vec3(0.2126,0.7152,0.0722));c=mix(vec3(l),c,uSat);c*=mix(uShTint,uHiTint,smoothstep(0.04,0.55,l));
-    c+=vec3(0.0035,0.0042,0.0062)*(1.0-smoothstep(0.0,0.14,l));
+    c=gwTone(c*uExp);float l=dot(c,vec3(0.2126,0.7152,0.0722));c=mix(vec3(l),c,uSat);c*=mix(uShTint,uHiTint,smoothstep(0.04,0.55,l));
     c=srgb(clamp(c,0.0,1.0));c=clamp((c-0.5)*uCon+0.5,0.0,1.0);vec2 q=vUv-0.5;c*=1.0-uVig*dot(q,q)*2.0;
     c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-0.5)/255.0;gl_FragColor=vec4(c,1.0);}`,
-  {tScene:{value:null},tB1:{value:null},tB2:{value:null},uTx:{value:new T.Vector2(1/1280,1/720)},uSunUV:{value:new T.Vector2(0.5,0.5)},uExp:{value:1},uBloom:{value:0.2},uVig:{value:0.28},uSat:{value:1},uCon:{value:1},uFlash:{value:0},uShaft:{value:0},uShTint:{value:new T.Color(1,1,1)},uHiTint:{value:new T.Color(1,1,1)}});
+  {tScene:{value:null},tB1:{value:null},tB2:{value:null},tAO:{value:null},uAO:{value:0},uTx:{value:new T.Vector2(1/1280,1/720)},uSunUV:{value:new T.Vector2(0.5,0.5)},uExp:{value:1},uBloom:{value:0.2},uVig:{value:0.08},uSat:{value:1},uCon:{value:1},uFlash:{value:0},uShaft:{value:0},uShTint:{value:new T.Color(1,1,1)},uHiTint:{value:new T.Color(1,1,1)}});
+/* SSAO(높음만): 장면 렌더타깃의 깊이를 그대로 읽어 반 해상도에서 12점을 재고, 깊이를 보는 4x4 상자로 한 번 흐린다. 장면을 다시 그리지 않으므로 그리기 호출은 +2.
+   벽과 땅이 만나는 곳, 창틀, 계단, 나무 밑동에 접지 그늘이 생긴다. 90m 부터 옅어져 180m 에서 사라진다. 보통, 낮음은 aoBuild 의 접지 띠가 대신한다. ?ssao=0 끄기 */
+const SSAO=QS.get("ssao")!=="0";
+const M_AO=mkPass(`uniform sampler2D tDepth;uniform vec2 uTx,uProj,uNF;varying vec2 vUv;
+  float vz(vec2 uv){return uNF.x*uNF.y/(uNF.y-texture2D(tDepth,uv).x*(uNF.y-uNF.x));}
+  vec3 vp(vec2 uv){float z=vz(uv);return vec3((uv*2.0-1.0)*uProj*z,-z);}
+  void main(){
+    vec3 p=vp(vUv);float z=-p.z;
+    if(z>180.0){gl_FragColor=vec4(1.0,1.0,1.0,1.0);return;}
+    vec3 l=p-vp(vUv-vec2(uTx.x,0.0)),r=vp(vUv+vec2(uTx.x,0.0))-p,d=p-vp(vUv-vec2(0.0,uTx.y)),u=vp(vUv+vec2(0.0,uTx.y))-p;
+    vec3 dx=abs(l.z)<abs(r.z)?l:r,dy=abs(d.z)<abs(u.z)?d:u;
+    vec3 n=normalize(cross(dx,dy));
+    float R=1.6,R2=R*R;vec2 rs=min(vec2(R/z)/(2.0*uProj),vec2(0.14));
+    vec2 px=mod(floor(gl_FragCoord.xy),4.0);float rot=(px.x*4.0+px.y+mod(px.x+px.y,2.0)*0.5)*0.3926991;
+    float occ=0.0;
+    for(int i=0;i<12;i++){
+      float a=(float(i)+0.5)/12.0,t=float(i)*2.3999632+rot;
+      vec3 v=vp(vUv+vec2(cos(t),sin(t))*rs*(0.06+0.94*a*a))-p;
+      float vv=dot(v,v),f=max(1.0-vv/R2,0.0);
+      occ+=f*f*max((dot(v,n)-0.012-0.0022*z)/(sqrt(vv)+0.02),0.0);
+    }
+    float ao=clamp(1.0-occ*0.25,0.25,1.0);
+    ao=mix(ao*ao*0.5+ao*0.5,1.0,smoothstep(90.0,180.0,z));
+    gl_FragColor=vec4(vec3(ao),1.0);
+  }`,{tDepth:{value:null},uTx:{value:new T.Vector2()},uProj:{value:new T.Vector2(1,1)},uNF:{value:new T.Vector2(.5,4000)}});
+const M_AOB=mkPass(`uniform sampler2D tSrc,tDepth;uniform vec2 uTx,uNF;varying vec2 vUv;
+  float vz(vec2 uv){return uNF.x*uNF.y/(uNF.y-texture2D(tDepth,uv).x*(uNF.y-uNF.x));}
+  void main(){float z=vz(vUv),s=0.0,w=0.0;
+    if(z>180.0){gl_FragColor=vec4(1.0);return;}
+    for(int y=0;y<4;y++)for(int x=0;x<4;x++){vec2 uv=vUv+(vec2(float(x),float(y))-1.5)*uTx;
+      float k=max(1.0-abs(vz(uv)-z)/(0.12+0.02*z),0.001);s+=texture2D(tSrc,uv).r*k;w+=k;}
+    gl_FragColor=vec4(vec3(s/w),1.0);}`,{tSrc:{value:null},tDepth:{value:null},uTx:{value:new T.Vector2()},uNF:{value:new T.Vector2(.5,4000)}});
 const QS_=new T.Scene(),QM=new T.Mesh(FSQ,M_KDOWN),QC=new T.OrthographicCamera(-1,1,1,-1,0,1);QM.frustumCulled=false;QS_.add(QM);
 function postSupported(){if(PP.ok!==null)return PP.ok;const c=R.capabilities;PP.ok=!!(c.isWebGL2&&(R.extensions.has("EXT_color_buffer_float")||R.extensions.has("EXT_color_buffer_half_float")));return PP.ok;}
 const _rtSz=new T.Vector2();
 function ensureRT(){const v=R.getDrawingBufferSize(_rtSz);const w=Math.max(2,v.x|0),h=Math.max(2,v.y|0);if(PP.rt&&PP.w===w&&PP.h===h)return;
-  for(const k of ["rt","b1","b2","b3","b4"])if(PP[k])PP[k].dispose();
+  for(const k of ["rt","b1","b2","b3","b4","ao","aob"])if(PP[k])PP[k].dispose();
   const o={type:T.HalfFloatType,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:false};
   PP.rt=new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,samples:w*h>1440000?2:4});
+  if(SSAO){PP.rt.depthTexture=new T.DepthTexture(w,h,T.UnsignedIntType);
+    const ow=Math.max(2,w>>1),oh=Math.max(2,h>>1),q={depthBuffer:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter};
+    PP.ao=new T.WebGLRenderTarget(ow,oh,q);PP.aob=new T.WebGLRenderTarget(ow,oh,q);}
   const w4=Math.max(2,w>>2),h4=Math.max(2,h>>2),w8=Math.max(2,w>>3),h8=Math.max(2,h>>3),w16=Math.max(2,w>>4),h16=Math.max(2,h>>4);
   PP.b1=new T.WebGLRenderTarget(w4,h4,o);PP.b2=new T.WebGLRenderTarget(w8,h8,o);PP.b3=new T.WebGLRenderTarget(w16,h16,o);PP.b4=new T.WebGLRenderTarget(w8,h8,o);PP.w=w;PP.h=h;}
 function pass(mat,target){QM.material=mat;R.setRenderTarget(target);PREV(QS_,QC);}
 function renderPost(scene,cam,prepareNearby){ensureRT();const ac=R.autoClear;
   R.setRenderTarget(PP.rt);prepareNearby();PREV(scene,cam);
-  const U=M_BRIGHT.uniforms;U.tSrc.value=PP.rt.texture;U.uTx.value.set(1/PP.w,1/PP.h);U.uExp.value=M_COMP.uniforms.uExp.value;U.uThr.value=0.95;pass(M_BRIGHT,PP.b1);
+  const ao=!!PP.ao&&!(G.P&&G.P.inside);
+  if(ao){const A=M_AO.uniforms,B=M_AOB.uniforms,e=cam.projectionMatrix.elements;
+    A.tDepth.value=B.tDepth.value=PP.rt.depthTexture;A.uTx.value.set(1/PP.w,1/PP.h);A.uProj.value.set(1/e[0],1/e[5]);A.uNF.value.set(cam.near,cam.far);B.uNF.value.copy(A.uNF.value);
+    pass(M_AO,PP.ao);B.tSrc.value=PP.ao.texture;B.uTx.value.set(1/PP.ao.width,1/PP.ao.height);pass(M_AOB,PP.aob);
+    M_COMP.uniforms.tAO.value=PP.aob.texture;}
+  M_COMP.uniforms.uAO.value=ao?1:0;
+  const U=M_BRIGHT.uniforms;U.tSrc.value=PP.rt.texture;U.uTx.value.set(1/PP.w,1/PP.h);U.uExp.value=M_COMP.uniforms.uExp.value;U.uThr.value=lerp(1.75,1.05,API._sky?.night??0);pass(M_BRIGHT,PP.b1);
   const D=M_KDOWN.uniforms;D.tSrc.value=PP.b1.texture;D.uTx.value.set(1/PP.b1.width,1/PP.b1.height);pass(M_KDOWN,PP.b2);
   D.tSrc.value=PP.b2.texture;D.uTx.value.set(1/PP.b2.width,1/PP.b2.height);pass(M_KDOWN,PP.b3);
   const K=M_KUP.uniforms;K.tSrc.value=PP.b3.texture;K.tAdd.value=PP.b2.texture;K.uTx.value.set(1/PP.b3.width,1/PP.b3.height);K.uMix.value=0.55;pass(M_KUP,PP.b4);
@@ -469,7 +539,9 @@ const PT_INJ="#include <logdepthbuf_vertex>\n\tgl_PointSize *= smoothstep( 3.0, 
 function patchPoints(m){if(!m||m.userData.gwPts)return;m.userData.gwPts=1;const prev=m.onBeforeCompile;
   m.onBeforeCompile=function(sh,r){if(prev&&prev!==T.Material.prototype.onBeforeCompile)prev.call(this,sh,r);sh.vertexShader=sh.vertexShader.replace("#include <logdepthbuf_vertex>",PT_INJ);};
   const pk=m.customProgramCacheKey;m.customProgramCacheKey=function(){return (pk?pk.call(this):"")+"|gwPts";};m.needsUpdate=true;}
-function pointsTick(){for(const o of G.scene.children)if(o.isPoints&&!o.frustumCulled&&o.material&&o.material.isPointsMaterial&&o.material.sizeAttenuation&&o.material.blending===T.NormalBlending)patchPoints(o.material);}
+function pointsTick(){for(const o of G.scene.children)if(o.isPoints&&!o.frustumCulled&&o.material&&o.material.isPointsMaterial&&o.material.sizeAttenuation&&o.material.blending===T.NormalBlending){patchPoints(o.material);
+  // 계절 입자(tour.js): 실제 꽃잎, 낙엽은 몇 cm 이고 드물다. 40cm 점 수백 개가 먼지 얼룩처럼 보이던 것을 크기 1/4, 수 1/8 로
+  const cfg=o.userData.cfg;if(cfg&&!cfg.night&&!o.userData.gwRare){o.userData.gwRare=1;o.material.size=cfg.size*.25;o.geometry.setDrawRange(0,Math.ceil(cfg.n/8));}}}
 
 /* High quality bakes nearby campus silhouettes and the surveyed mountain skyline
    into the existing sky cube. The main scene and its materials are never rendered
@@ -616,12 +688,12 @@ function envTick(now,deg,k){
     const daylight=API._sky?.day??1;
     ENV.sky.scale.setScalar(high?9:1);ENV.gnd.scale.setScalar(high?8:1);
     ENV.gnd.position.y=high?-7:-3;
-    ENV.gnd.material.color.set("#6a675a").multiplyScalar(.06+.5*daylight*(1-.4*k));
+    ENV.gnd.material.color.set("#6a675a").multiplyScalar(.06+1.3*daylight*(1-.55*k));
     if(moved)reflectionProxy(x,(window.Roads?.groundHeight?.(x,z)??G.hAt(x,z))+7,z,ridge);
     if(ENV.local){
       ENV.local.visible=high;
-      ENV.ambient.color.copy(HEMI.color);ENV.ambient.intensity=.045+daylight*(.84+.22*k);
-      ENV.sun.color.copy(SUN.color);ENV.sun.position.copy(SKYU.sunDir.value);ENV.sun.intensity=daylight*(1-.85*k)*1.35;
+      ENV.ambient.color.copy(HEMI.color);ENV.ambient.intensity=.06+daylight*HEMI.intensity*.8;
+      ENV.sun.color.copy(SUN.color);ENV.sun.position.copy(SKYU.sunDir.value);ENV.sun.intensity=daylight*SUN.intensity*.9;
     }
     if(!ENV.cube||ENV.size!==size){if(ENV.cube)ENV.cube.dispose();ENV.size=size;
       ENV.cube=new T.WebGLCubeRenderTarget(size,{type:postSupported()?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:false});ENV.cam=new T.CubeCamera(1,1000,ENV.cube);
@@ -683,7 +755,7 @@ function aoTick(){const on=P.ao&&G.B;if(!on){if(AO.mesh)AO.mesh.visible=false;re
       m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace("#include <fog_fragment>","#ifdef USE_FOG\n gl_FragColor.a *= 1.0 - smoothstep( 160.0, 420.0, vFogDepth );\n#endif");};m.customProgramCacheKey=()=>"gwAO";
       AO.mesh=new T.Mesh(aoBuild(),m);AO.mesh.renderOrder=1;AO.mesh.frustumCulled=false;AO.mesh.userData.gwAO=1;G.scene.add(AO.mesh);AO.key=key;}
   else if(key!==AO.key){AO.key=key;AO.mesh.geometry.dispose();AO.mesh.geometry=aoBuild();}
-  AO.mesh.visible=!(G.P&&G.P.inside);}
+  AO.mesh.material.opacity=P.post&&SSAO&&PP.ok!==false?0.6:1;AO.mesh.visible=!(G.P&&G.P.inside);}
 
 // 먼 나무 임포스터: 원래 나무 InstancedMesh 둘은 숨기고(계절 색, 도로가 숨긴 나무는 원본에서 계속 읽음),
 // 가까운 나무만 원래 모양으로(복사본), 먼 나무는 카메라를 향하는 사진 한 장(삼각형 2개)으로 그린다
@@ -742,7 +814,7 @@ function impTick(force){if(!IMP.on)return;
     L.near.count=n;L.near.instanceMatrix.needsUpdate=true;L.near.instanceColor.needsUpdate=true;L.near.receiveShadow=P.treeRecv;}}
 
 /* 노면 밝기(사용자 2026-11-29 "도로랑 맵이 좀 더 밝으면, 날씨 화창할 때 잘 드러나게"): roads.js 아스팔트(텍스처 평균 sRGB 72, 반사율 ~4.5%로 거의 검정)와
-   보도블록 재질 색에 배율을 곱한다. 늘 1.5배(실제 낡은 아스팔트 반사율 ~7%), 맑은 낮(해 고도 8~25도 위, 비 없음)에는 2.9배(~13%, 밝은 회색)까지.
+   보도블록 재질 색에 배율을 곱한다. 늘 1.5배(실제 낡은 아스팔트 반사율 ~7%), 맑은 낮(해 고도 8~25도 위, 비 없음)에는 2.2배(~10%, 마른 아스팔트)까지. 2026-12-24 노출을 바로잡으면서 3배에서 낮춤.
    roads.js 의 젖은 노면(Roads.wet)은 그대로 곱해 비 오면 어둡게. 재질 색만 바꾸므로 그리기 호출, 텍스처 추가 없음 */
 const roadSurfaceColors=new Map();
 RENDER.prepareRoadMaterial=function(material,asphalt){
@@ -767,7 +839,7 @@ function roadLift(deg,k){
   if(!roads?.ready)return;
   const clear=sstep(8,25,deg)*(1-clamp(k*1.5,0,1)),wet=roads.wet();
   for(const [material,{base,asphalt}] of roadSurfaceColors){
-    const light=asphalt?1.85+1.15*clear:1.10+0.20*clear;
+    const light=asphalt?1.85+0.35*clear:1.05+0.05*clear;
     material.color.copy(base).multiplyScalar(light*(1-(asphalt ? .38 : .3)*wet));
   }
 }
@@ -802,7 +874,7 @@ function setTier(t,why){if(!TIERS[t]||(t===tier&&appliedMode===API.mode))return;
   if(sun.shadow.mapSize.x!==P.shadow){sun.shadow.mapSize.set(P.shadow,P.shadow);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
   R.shadowMap.autoUpdate=P.shadowEvery===1;R.shadowMap.needsUpdate=true;
   SU.uOct.value=P.oct;snowInit(P.snow);for(const m of TREES.meshes)m.receiveShadow=P.treeRecv;
-  if(!P.post&&PP.rt){for(const k of ["rt","b1","b2","b3","b4"])if(PP[k]){PP[k].dispose();PP[k]=null;}PP.w=0;}
+  if(!P.post&&PP.rt){for(const k of ["rt","b1","b2","b3","b4","ao","aob"])if(PP[k]){PP[k].dispose();PP[k]=null;}PP.w=0;}
   if(old){grassTick(true);try{impTick(true);aoTick();}catch(e){}}
   dvScale();try{dispatchEvent(new CustomEvent("gwanak:gfx",{detail:{tier:t,mode:API.mode}}));}catch(e){}}
 /* ───────── 휴대폰: 낮음 아래 '더 가볍게' 두 칸 + 적응형 FPS 조절(2026-11-30 사용자: "모바일 최적화 해줄래?") ─────────
@@ -886,7 +958,7 @@ function requestAutoTier(t,why){
   if(P.post===TIERS[t].post||!postSupported()){setTier(t,why);return;}
   if(t==="high"&&autoPostFailed)return;
   const job={tier:t,why,start:performance.now(),probe:new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false}),
-    seen:new Set(),queue:new Map(),ready:new Set(),waiting:new Set(),passes:t==="high"?[M_BRIGHT,M_KDOWN,M_KUP,M_COMP]:[],
+    seen:new Set(),queue:new Map(),ready:new Set(),waiting:new Set(),passes:t==="high"?[M_BRIGHT,M_KDOWN,M_KUP,...(SSAO?[M_AO,M_AOB]:[]),M_COMP]:[],
     grass:t==="high",probeMeshes:t==="high"?[]:null,draw:R.renderBufferDirect};
   // The same material can draw an ordinary mesh, instanced geometry and RGBA
   // vertices in one frame. Read the actual program for each draw before the
@@ -974,12 +1046,47 @@ function autoStep(rdt,now){if(API.mode!=="auto"||document.hidden)return;
 
 /* ───────── 11) 매 프레임: index 의 lighting() 다음, 렌더 직전 ───────── */
 const V1=new T.Vector3(),V2=new T.Vector3(),V3=new T.Vector3(),V4=new T.Vector3(),UP=new T.Vector3(0,1,0);
-const C_RAIN=new T.Color("#7f8a93"),C_RAIN_N=new T.Color("#1e2329"),cA=new T.Color(),cB=new T.Color();
+const C_RAIN=new T.Color("#8d969e"),C_RAIN_N=new T.Color("#1e2329"),cA=new T.Color(),cB=new T.Color();
+/* 눈의 적응: 나무가 우거진 그늘에 들어가면 노출을 최대 2배(한 스톱)까지 올린다(카메라 자동 노출). 화면을 되읽지 않고 카메라 둘레 9m 의 나무 수로 정한다.
+   숲과 가로수는 IMP 의 가까운 나무에서, 건물 모듈이 따로 심은 나무(WoodlandTrees 재질)는 adaptScan 이 모은 자리에서 센다.
+   카메라가 3m 넘게 움직였을 때만 다시 세고, 25m 넘게 건너뛰면 바로 맞춘다. */
+const ADAPT={v:1,to:1,x:1e9,z:1e9,n:-1,pts:[],sig:""};
+const _am=new T.Matrix4(),_ap=new T.Vector3(),_as=new T.Vector3(),_aq=new T.Quaternion();
+function adaptScan(){
+  const sig=G.scene.children.length+"|"+(window.IdleMods?.done?.length||0)+"|"+(window.BuildQueue?.pending||0);
+  if(sig===ADAPT.sig)return;ADAPT.sig=sig;
+  const skip=new Set(findTrees());for(const L of IMP.list){skip.add(L.near);skip.add(L.far);}
+  const pts=[],wood=new Set(["broad","pine","willow"].map(k=>window.WoodlandTrees?.material(k)));
+  G.scene.traverse(o=>{
+    if(!o.isInstancedMesh||skip.has(o)||o.userData.gwHero||!(wood.has(o.material)||o.geometry.userData.wood||/^woodland-/.test(o.material?.name||"")))return;
+    const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();o.updateWorldMatrix(true,false);
+    for(let i=0;i<o.count;i++){
+      o.getMatrixAt(i,_am);_am.premultiply(o.matrixWorld).decompose(_ap,_aq,_as);
+      if((g.boundingBox.max.y-g.boundingBox.min.y)*_as.y>3.5)pts.push(_ap.x,_ap.z);
+    }
+  });
+  ADAPT.pts=pts;ADAPT.n=-1;
+}
+function adaptStep(dt,c,day){
+  let n=0;for(const L of IMP.list)n+=L.near.count;
+  const moved=Math.hypot(c.x-ADAPT.x,c.z-ADAPT.z),first=moved>25;
+  if(moved>3||n!==ADAPT.n){
+    let w=0;
+    if(c.y-G.hAt(c.x,c.z)<5)for(const L of IMP.list){const a=L.near.instanceMatrix.array;
+      for(let i=0,e=L.near.count*16;i<e;i+=16){const d=Math.hypot(a[i+12]-c.x,a[i+14]-c.z);if(d<9)w+=1-d/9;}}
+    if(c.y-G.hAt(c.x,c.z)<5)for(let i=0,a=ADAPT.pts;i<a.length;i+=2){const d=Math.hypot(a[i]-c.x,a[i+1]-c.z);if(d<9)w+=1-d/9;}
+    ADAPT.to=1+sstep(.5,2.2,w);ADAPT.x=c.x;ADAPT.z=c.z;ADAPT.n=n;
+  }
+  const to=1+(ADAPT.to-1)*day;ADAPT.v=first?to:ADAPT.v+(to-ADAPT.v)*Math.min(1,dt*1.4);
+  return ADAPT.v;
+}
 let lastT=performance.now(),frameN=0,cloudOff=[0,0],dayCover=-1,dayKey=-1;
 function update(cam){const now=performance.now(),rdt=Math.min(0.1,(now-lastT)/1000);lastT=now;frameN++;
   const d=G.dayIdx(),h=G.hourOf();const S=sunAt(d,h),deg=S.el*180/Math.PI,Mo=moonAt(d,h),mdeg=Mo.el*180/Math.PI;
   // 날씨
-  const tgt=WX.rain?(WX.heavy?1:0.65):0;WX.k+=(tgt-WX.k)*Math.min(1,rdt*0.9);const k=WX.k;const winter=season()==="winter";WX.snowK+=((winter?k:0)-WX.snowK)*Math.min(1,rdt*0.9);
+  const tgt=WX.rain?(WX.heavy?1:0.65):0;WX.k+=(tgt-WX.k)*(WX.snap?1:Math.min(1,rdt*0.9));const k=WX.k;const winter=season()==="winter";WX.snowK+=((winter?k:0)-WX.snowK)*(WX.snap?1:Math.min(1,rdt*0.9));WX.snap=false;
+  // 건물 모듈마다 따로 더하던 그늘 채움빛(반구광의 1.4배)은 반구광 하나로 모았다. 벽끼리 주고받는 빛만큼만 남긴다(?fill= 로 되돌려 볼 수 있다)
+  if(window.BUILDINGS&&!QS.has("fill"))BUILDINGS.fillK=0.15;
   // 바람
   const gust=Math.sin(now/1000*0.23)*0.5+Math.sin(now/1000*0.61+1)*0.3;WIND.gwTime.value=now/1000;const ws=0.35+0.25*gust+k*0.9;WIND.gwWind.value.set(0.8,0.6,Math.max(0.1,ws),k*0.15);
   // 색 표
@@ -987,38 +1094,39 @@ function update(cam){const now=performance.now(),rdt=Math.min(0.1,(now-lastT)/10
   let sunI=sample(KC,deg,5),hemiI=sample(KC,deg,8),expo=sample(KC,deg,9),scat=sample(KC,deg,10);
   const day=clamp((deg+4)/14,0,1),night=1-clamp((deg+10)/8,0,1);
   // 밤 서울 하늘: 지평선이 도시 불빛으로 살짝 주황
-  if(night>0){cA.set("#2a2530");hzA.lerp(cA,night*0.35);hzS.lerp(cA,night*0.35);}
+  if(night>0){cA.set("#282838");hzA.lerp(cA,night*0.35);hzS.lerp(cA,night*0.35);}
   // 비: 회색으로
   if(k>0.01){const g=cA.copy(C_RAIN_N).lerp(C_RAIN,day);zen.lerp(g,k*0.85);hzA.lerp(g,k*0.85);hzS.lerp(g,k*0.9);sunI*=1-0.85*k;hemiI*=1-0.12*k;scat*=1-k;hSky.lerp(g,k*0.5);}
   // 하늘 셰이더
   const U=SKYU;U.top.value.copy(zen);U.hor.value.copy(hzA);U.sunDir.value.set(S.x,S.y,S.z);
   U.sunCol.value.copy(sunC).multiplyScalar(sstep(-2,1,deg)*(1-k*0.95)*1.2);SU.uSunHaze.value.copy(hzS);SU.uScat.value=scat;SU.uTime.value=now/1000;
   SU.uNight.value=night*(1-k)*(1-0.6*Math.max(0,Mo.y));SU.uMoonDir.value.set(Mo.x,Mo.y,Mo.z);SU.uMoonCol.value.set("#dfe6ff").multiplyScalar(0.9*(1-k)*(0.25+0.75*night));if(window.MoonEcl){const ec=MoonEcl.at(d,h);if(ec>0){const c=SU.uMoonCol.value.multiplyScalar(1-0.75*ec),r=0.9*(1-k)*(0.25+0.75*night),w=ec*ec;c.setRGB(c.r+(0.38*r-c.r)*w,c.g+(0.1*r-c.g)*w,c.b+(0.05*r-c.b)*w);}} // 월식(moon-eclipse.js): 가려질수록 어둡고 다 가리면 붉게
-  if(d!==dayKey){dayKey=d;const r=Math.sin(d*12.9898)*43758.5453;dayCover=0.415+0.19*(r-Math.floor(r));}
+  if(d!==dayKey){dayKey=d;const r=Math.sin(d*12.9898)*43758.5453;dayCover=0.33+0.10*(r-Math.floor(r));/* 하늘의 15~40%, 보통 30% 안팎 */}
   SU.uEye.value.copy(cam.position);
   cloudOff[0]+=rdt*0.00084*(1+k*2);cloudOff[1]+=rdt*0.00054*(1+k*2);
-  const cov=lerp(dayCover,0.97,k);SU.uCloud.value.set(cov,cloudOff[0],cloudOff[1],0.45+0.5*k);
-  cB.copy(sunC).multiplyScalar(0.55*day+0.04).add(cA.copy(hSky).multiplyScalar(0.55));if(night>0)cB.lerp(cA.set("#2b3346"),night);SU.uCloudLit.value.copy(cB).lerp(cA.copy(C_RAIN).multiplyScalar(0.4+0.6*day),k*0.7);
-  SU.uCloudDark.value.copy(SU.uCloudLit.value).multiplyScalar(0.55).lerp(zen,0.2);
+  const cov=lerp(dayCover,0.97,k);SU.uCloud.value.set(cov,cloudOff[0],cloudOff[1],0.6+0.6*k);
+  cB.copy(sunC).multiplyScalar(0.62*day+0.04).add(cA.copy(hSky).multiplyScalar(0.42));if(night>0)cB.lerp(cA.set("#2b3346"),night);SU.uCloudLit.value.copy(cB).lerp(cA.copy(C_RAIN).multiplyScalar(0.4+0.6*day),k*0.7);
+  SU.uCloudDark.value.copy(SU.uCloudLit.value).multiplyScalar(0.44).lerp(zen,0.22);
   // 안개, 대기 원근
   const fog=G.scene.fog;fog.color.copy(hzA);G.scene.background&&G.scene.background.copy&&G.scene.background.copy(hzA);
   fog.near=lerp(2600,90,k);fog.far=lerp(4200,650,k);
-  FA.x=1;FA.y=0.00036+k*0.0011;FA.z=1/lerp(170,260,k);FA.w=Math.exp(-Math.max(0,cam.position.y)*FA.z);FB.x=S.x;FB.y=S.y;FB.z=S.z;FB.w=scat;
+  FA.x=P.post&&postSupported()?1:2;FA.y=0.00032+k*0.0011;FA.z=1/lerp(170,260,k);FA.w=Math.exp(-Math.max(0,cam.position.y)*FA.z);FB.x=S.x;FB.y=S.y;FB.z=S.z;FB.w=scat;
   // In r160 the fog chunk runs AFTER colorspace_fragment. HDR buffers
   // need linear radiance, but a direct canvas needs display-space haze.
-  const linear=P.post&&postSupported();
-  const skyFog=linear?hzA:cA.copy(hzA).convertLinearToSRGB();
-  const sunFog=linear?hzS:cB.copy(hzS).convertLinearToSRGB();
+  // 화면에 바로 그릴 때는 안개도 하늘과 같은 노출, 같은 톤 곡선을 거쳐야 먼 산이 지평선 색으로 이어진다.
+  const linear=P.post&&postSupported(),ex=expo*(1+0.38*k*day)*adaptStep(rdt,cam.position,day);
+  const skyFog=linear?hzA:toneJS(hzA,ex,cA).convertLinearToSRGB();
+  const sunFog=linear?hzS:toneJS(hzS,ex,cB).convertLinearToSRGB();
   FH.x=skyFog.r;FH.y=skyFog.g;FH.z=skyFog.b;FS.x=sunFog.r;FS.y=sunFog.g;FS.z=sunFog.b;
   // 해, 달빛
   const sun=SUN,hemi=HEMI;const camP=cam.position;
   let L=V1.set(S.x,Math.max(S.y,0.05),S.z).normalize();
   const moonUp=mdeg>-1,moonK=moonUp?sstep(-1,8,mdeg):0;
-  if(deg<-3.5&&moonUp){L=V1.set(Mo.x,Math.max(Mo.y,0.08),Mo.z).normalize();sun.color.set("#a9bdf5");sun.intensity=0.35*moonK*sstep(-3.5,-9,deg)*(1-k*0.8);}
+  if(deg<-3.5&&moonUp){L=V1.set(Mo.x,Math.max(Mo.y,0.08),Mo.z).normalize();sun.color.set("#a9bdf5");sun.intensity=0.55*moonK*sstep(-3.5,-9,deg)*(1-k*0.8);}
   else{sun.color.copy(sunC);sun.intensity=sunI;}
   hemi.color.copy(hSky);hemi.groundColor.copy(hGnd);hemi.intensity=hemiI*(1+0.15*night*moonK);
   // 땅 되튐빛: 햇빛 받은 바닥(반사율 ~0.2)이 그늘진 외벽, 처마 밑을 밝힌다 — 해 반대쪽 흰 콘크리트가 검게 뜨던 것(매시간 2회차)
-  if(sunI>0.05&&S.y>0){cB.copy(sunC).multiplyScalar(sunI*S.y*0.14/Math.max(0.3,hemiI));cB.r*=0.95;cB.b*=0.85;hemi.groundColor.add(cB);}
+  if(sunI>0.05&&S.y>0){cB.copy(sunC).multiplyScalar(sunI*S.y*0.16/Math.max(0.3,hemiI));cB.r*=0.95;cB.b*=0.85;hemi.groundColor.add(cB);}
   // 그림자: 카메라가 보는 쪽 앞으로, 확대 정도에 맞춰 범위
   const p=G.P,cd=G.camDist||60;V2.set(p.x-camP.x,0,p.z-camP.z);if(V2.lengthSq()<1e-4)V2.set(0,0,1);V2.normalize();
   const Rr=clamp(Math.max(P.shadowR,cd*1.9),40,P.shadowR*1.8);const ctr=V3.set(p.x+V2.x*Rr*0.35,G.hAt(p.x,p.z),p.z+V2.z*Rr*0.35);
@@ -1039,9 +1147,9 @@ function update(cam){const now=performance.now(),rdt=Math.min(0.1,(now-lastT)/10
     if(POOL.mesh){POOL.mesh.visible=lit>0.02;POOL.mesh.material.opacity=0.14*lit;}
     if(POOL.halo){POOL.halo.visible=lit>0.02;POOL.halo.material.uniforms.uLit.value=lit;POOL.halo.material.uniforms.uScale.value=innerHeight*0.9;}}
   // 노출, 색보정
-  const ex=expo*(1+0.25*k*day);R.toneMappingExposure=ex;
+  R.toneMappingExposure=ex;
   const C=M_COMP.uniforms;C.uExp.value=ex;sample(GC,deg,1,C.uShTint.value);sample(GC,deg,2,C.uHiTint.value);C.uSat.value=sample(GC,deg,3)*(1-0.22*k);C.uCon.value=sample(GC,deg,4);
-  C.uBloom.value=sample(GC,deg,5)+0.15*k*night;C.uFlash.value=fl*0.8;C.uVig.value=0.3;
+  C.uBloom.value=sample(GC,deg,5)+0.15*k*night;C.uFlash.value=fl*0.8;C.uVig.value=0.08;
   {V4.copy(camP).addScaledVector(S,1000).project(cam);const inF=V4.z<1&&!(G.P&&G.P.inside);
     C.uSunUV.value.set(V4.x*0.5+0.5,V4.y*0.5+0.5);
     C.uShaft.value=inF?sstep(0.5,5,deg)*(1-0.52*sstep(16,38,deg))*(1-k)*sstep(1.45,0.3,Math.hypot(V4.x,V4.y))*0.82:0;}
@@ -1256,7 +1364,7 @@ function install(g){G=g;R=g.renderer;
   SKY=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:SKYU,vertexShader:SKY_VS,fragmentShader:SKY_FS});g.skyDome.material=SKY;old.dispose();
   // 안개를 지수로 바꾸지 않고 선형 Fog 를 '비, 먼 끝' 용으로 남긴다
   if(!g.scene.fog)g.scene.fog=new T.Fog(0xcccccc,2600,4200);
-  R.shadowMap.enabled=true;
+  R.shadowMap.enabled=true;R.toneMapping=T.CustomToneMapping;
   R.domElement.addEventListener("webglcontextrestored",()=>{
     cancelTierChange();autoPostFailed=false;AUTO.lock=false;AUTO.t0=performance.now();AUTO.win=AUTO.n=0;
     ENV.recover=true;ENV.t=-Infinity;ENV.key="";
@@ -1323,12 +1431,12 @@ function install(g){G=g;R=g.renderer;
   setInterval(()=>{if(document.hidden||window.__gwCtxLost)return;try{const nw=performance.now(),age=nw-BOOT_AT,ph=(tickP++)&3;
     if(ph===0){if(age>700){impInit();impTick(false);}}
     else if(ph===1){treeTick();pointsTick();if(age>250&&P.ao)aoTick();}
-    else if(ph===2){if(age>1150&&P.grass)grassTick(false);}
+    else if(ph===2){if(age>1150&&P.grass)grassTick(false);if(age>2500)adaptScan();}
     else{freezeStatic();const refGap=tier==="ultralow"||(MOBILE&&tier==="low")?45000:12000;if(age>1700&&(!REF.n||nw-(REF._t||0)>refGap)){REF._t=nw;refTick();}}
   }catch(e){if(ST.errors++<5)console.warn("[render] tick",e);}},250);treeTick();
   API.releaseTargets=()=>{
     cancelTierChange();
-    for(const key of ["rt","b1","b2","b3","b4"]){PP[key]?.dispose();PP[key]=null;}
+    for(const key of ["rt","b1","b2","b3","b4","ao","aob"]){PP[key]?.dispose();PP[key]=null;}
     PP.w=PP.h=0;PP.ok=null;
     if(g.scene.environment===RENDER.envMap)g.scene.environment=null;
     RENDER.envMap=RENDER.envCube=null;
@@ -1336,8 +1444,9 @@ function install(g){G=g;R=g.renderer;
     ENV.rt=ENV.cube=ENV.cam=ENV.pm=ENV.job=null;ENV.t=-Infinity;ENV.key="";
   };
   API.stepDown=(why)=>{const i=ORDER.indexOf(tier);if(i>0)setTier(ORDER[i-1],why||"recover");};
-  API.stats=()=>({mode:API.mode,tier,sub:SUBI,gov:GOV.on?GOV.i:null,drs:DRS.scale,dv:window.DistVis&&DistVis.scale,pr:R.getPixelRatio(),fps:ST.fps,shadow:P.shadow,post:!!(P.post&&PP.ok),postMs:Math.round(ST.postMs*10)/10,grass:GR.n,trees:TREES.meshes.length,lampPools:POOL.mesh?POOL.mesh.count:0,env:ENV.n,refl:REF.n,wet:+REF.wet.toFixed(2),ao:!!(AO.mesh&&AO.mesh.visible),nearTrees:IMP.list.map(L=>L.near.count),impostor:IMP.on,auto:AUTO.samples.slice(-5),why:ST.why,errors:ST.errors,sky:API._sky&&{deg:+API._sky.deg.toFixed(1),moon:+API._sky.mdeg.toFixed(1),rain:+API._sky.k.toFixed(2)}});
+  API.stats=()=>({mode:API.mode,tier,sub:SUBI,gov:GOV.on?GOV.i:null,drs:DRS.scale,dv:window.DistVis&&DistVis.scale,pr:R.getPixelRatio(),fps:ST.fps,shadow:P.shadow,post:!!(P.post&&PP.ok),postMs:Math.round(ST.postMs*10)/10,grass:GR.n,trees:TREES.meshes.length,lampPools:POOL.mesh?POOL.mesh.count:0,env:ENV.n,refl:REF.n,wet:+REF.wet.toFixed(2),adapt:+ADAPT.v.toFixed(2),plantedTrees:ADAPT.pts.length/2,ao:!!(AO.mesh&&AO.mesh.visible),nearTrees:IMP.list.map(L=>L.near.count),impostor:IMP.on,auto:AUTO.samples.slice(-5),why:ST.why,errors:ST.errors,sky:API._sky&&{deg:+API._sky.deg.toFixed(1),moon:+API._sky.mdeg.toFixed(1),rain:+API._sky.k.toFixed(2)}});
   API.sky=()=>({top:SKYU.top.value.clone(),horizon:SKYU.hor.value.clone(),sunHaze:SU.uSunHaze.value.clone(),sunDir:SKYU.sunDir.value.clone(),fog:FA});
+  API.settle=()=>{WX.snap=true;};// 테스트, 촬영용: 날씨 전환을 다음 프레임에 끝낸다
   API.TIERS=TIERS;API.ready=true;}
 (function wait(n){const g=window.__g;if(g&&g.renderer&&g.scene&&g.camera&&g.skyDome&&g.P&&g.hourOf){try{install(g);}catch(e){console.warn("[render] install",e);API.ready=true;API.error=String(e);}}else if(n<1200)setTimeout(()=>wait(n+1),50);})(0);
 })();

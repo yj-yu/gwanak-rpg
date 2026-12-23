@@ -42,10 +42,10 @@ function rayTex(){
 
 /* 1) 계절별 부유 꽃잎·낙엽·반딧불이·눈송이 (100% GPU 정점 셰이더, CPU 부하 0) */
 function makeDrifters(count){
-  const g=new T.PlaneGeometry(0.22,0.16,2,1);
+  const g=new T.PlaneGeometry(0.05,0.036,2,1);
   // 살짝 휘어진 꽃잎/나뭇잎 모양
   const p=g.attributes.position;
-  for(let i=0;i<p.count;i++){const x=p.getX(i);p.setZ(i,Math.abs(x)*0.14);}
+  for(let i=0;i<p.count;i++){const x=p.getX(i);p.setZ(i,Math.abs(x)*0.3);}
   const seeds=new Float32Array(count*4);
   let s=20261207;const rnd=()=>{s=(s*16807)%2147483647;return (s-1)/2147483646;};
   for(let i=0;i<count;i++){seeds[i*4]=rnd();seeds[i*4+1]=rnd();seeds[i*4+2]=rnd();seeds[i*4+3]=rnd();}
@@ -80,7 +80,7 @@ function makeDrifters(count){
         lp=vec3(lp.x,lp.y*c2-lp.z*s2,lp.y*s2+lp.z*c2);
         vec4 mv=viewMatrix*vec4(wp+lp,1.0);
         float dist=length(off.xz);
-        vFade=smoothstep(span*0.48,span*0.26,dist)*smoothstep(-2.4,0.6,off.y)*smoothstep(hSpan-2.6,hSpan-6.0,off.y);
+        vFade=smoothstep(span*0.48,span*0.26,dist)*smoothstep(-2.4,0.6,off.y)*smoothstep(hSpan-2.6,hSpan-6.0,off.y)*smoothstep(1.5,4.0,-mv.z);
         gl_Position=projectionMatrix*mv;
       }`,
     fragmentShader:`
@@ -232,8 +232,9 @@ function boot(G){
   if(tier==="ultralow"){API.ready=true;return;}
   root=new T.Group();root.name="gfx-beauty";root.userData.__pfDone=1;G.scene.add(root);
 
-  const drifters=makeDrifters(MOBILE?55:130);
-  root.add(drifters.mesh);ST.petals=MOBILE?55:130;
+  // 드물게: 46m 사방에 데스크톱 36장, 휴대폰 16장(2026-12-24, 먼지 얼룩처럼 보이던 것)
+  const drifters=makeDrifters(MOBILE?16:36);
+  root.add(drifters.mesh);ST.petals=MOBILE?16:36;
 
   // 지도 모듈보다 이 파일이 먼저 준비되어도 광장 경계가 정해진 뒤 한 번만 심는다.
   function plant(){
@@ -274,8 +275,8 @@ function boot(G){
       else{drifters.u.uColA.value.set("#fff6c4");drifters.u.uColB.value.set("#d9f99d");drifters.u.uScale.value=0.65;drifters.u.uFall.value=0.25;}
     }
     // 여름 밤에는 반딧불이처럼 은은히 반짝임
-    if(sea==="summer"&&night>0.3){drifters.u.uColA.value.set("#d9ff66");drifters.u.uColB.value.set("#fff480");drifters.u.uAlpha.value=0.9*night;}
-    else{drifters.u.uAlpha.value=sea==="summer"?0.38*(1-night*0.6):0.82*(1-night*0.55);}
+    if(sea==="summer"&&night>0.3){drifters.u.uColA.value.set("#d9ff66");drifters.u.uColB.value.set("#fff480");drifters.u.uScale.value=1.6;drifters.u.uAlpha.value=0.9*night;}
+    else{if(sea==="summer")drifters.u.uScale.value=0.65;drifters.u.uAlpha.value=(sea==="summer"?0.2:0.82)*(1-night*0.75);}
 
     // 야간 가로등 글로우 (GPU 빌보드: CPU 행렬 업로드 0)
     if(halos){
@@ -286,7 +287,7 @@ function boot(G){
     if(beams){
       const golden=(h>=7&&h<=10.2)?Math.sin((h-7)/3.2*Math.PI):(h>=16.2&&h<=18.9)?Math.sin((h-16.2)/2.7*Math.PI):0;
       const rainOn=!!(G.RAIN&&G.RAIN.visible);
-      const op=rainOn?0:golden*0.14*(1-night);
+      const op=rainOn?0:golden*0.07*(1-night);
       beams.grp.visible=op>0.005;
       if(beams.grp.visible){
         beams.mat.opacity=op;
