@@ -16,7 +16,7 @@ const N=512,LAYERS=["grass","worn","soil","litter","stone","needle"];
 const SIZE=[1.5,2.2,2.1,1.9,2.8,2.0]; // 타일 한 변(m)
 /* 계절별 평균색(sRGB). 순서는 LAYERS + 마른 잔디. 사진 색은 이 평균 둘레의 변화로만 쓴다 */
 const SEASON={
-  spring:["#757c4f","#7e7a59","#8c7b63","#77664f","#857d6b","#74624c","#a39768"],
+  spring:["#74834c","#7f8159","#8c7b63","#77664f","#857d6b","#74624c","#a39768"],
   summer:["#647a3f","#747a4b","#87765e","#6d5e48","#807865","#6c5c47","#87894f"],
   autumn:["#8b8551","#8e8055","#8c7a60","#8d6c40","#857b67","#7b6347","#a8935f"],
   winter:["#a69468","#9a8763","#8a7a64","#836a4d","#867e6e","#75624d","#b7a578"]};
@@ -63,7 +63,7 @@ function buildMask(G,R){
   const D=G.D,[x0,z0,x1,z1]=D.bounds,W=lowNow()?768:1536,H=Math.round(W*(z1-z0)/(x1-x0));mk=W/(x1-x0);
   MC=document.createElement("canvas");MC.translate=false;MC.__keep2d=true;MC.width=W;MC.height=H;mg=MC.getContext("2d");MX=x=>(x-x0)*mk;MZ=z=>(z-z0)*mk;
   // 10m 토지피복은 '무엇이 있나'만 정한다: [흙 드러남, 낙엽]. 건물 사이(50)는 풀, 닳은 땅, 흙이 섞인 화단과 비탈이다(항공사진 2026-01).
-  const C={10:[.44,.74],20:[.42,.48],30:[.20,.05],40:[.42,.08],50:[.41,.20],60:[.74,.04],80:[.55,.05],90:[.36,.10]};
+  const C={10:[.44,.74],20:[.42,.48],30:[.20,.05],40:[.42,.08],50:[.37,.20],60:[.74,.04],80:[.55,.05],90:[.36,.10]};
   const rw=212,rh=Math.round(rw*H/W),s=document.createElement("canvas");s.width=rw;s.height=rh;const c=s.getContext("2d"),im=c.createImageData(rw,rh);
   for(let j=0;j<rh;j++)for(let i=0;i<rw;i++){const v=C[D.landCover?.(x0+(i+.5)/rw*(x1-x0),z0+(j+.5)/rh*(z1-z0))]||C[30],k=(j*rw+i)*4;im.data[k]=v[0]*255;im.data[k+1]=v[1]*255;im.data[k+3]=255;}
   c.putImageData(im,0,0);mg.imageSmoothingEnabled=true;mg.imageSmoothingQuality="high";mg.drawImage(s,0,0,W,H);s.width=s.height=0;
@@ -111,7 +111,7 @@ const float gdSz[6]=float[6](${SIZE.map(v=>v.toFixed(2)).join(",")});
 vec4 gdMat(int l,float sat,float far){float s=gdSz[l],q=s*3.7;
   vec4 a=textureGrad(gdArr,vec3(gdR1*vWXZ/s,float(l)),gdR1*gdDx/s,gdR1*gdDy/s);
   vec4 b=textureGrad(gdArr,vec3(gdR2*vWXZ/q+0.37,float(l)),gdR2*gdDx/q,gdR2*gdDy/q);
-  vec3 r=max(vec3(0.12),1.0+(a.rgb/gdMean[l]-1.0)*(1.0-0.55*far)+(b.rgb/gdMean[l]-1.0)*(0.30+0.45*far));
+  vec3 r=max(vec3(0.12),1.0+(a.rgb/gdMean[l]-1.0)*(1.25-0.65*far)+(b.rgb/gdMean[l]-1.0)*(0.42+0.58*far));
   float lu=dot(r,vec3(0.2126,0.7152,0.0722));return vec4(mix(vec3(lu),r,sat),mix(a.a,b.a,0.25));}
 void gdRelief(int l,float k){float s=gdSz[l];vec2 n=textureGrad(gdNrm,vec3(gdR1*vWXZ/s,float(l)),gdR1*gdDx/s,gdR1*gdDy/s).rg*2.0-1.0;
   n=n*gdR1;gdBump=vec3(n.x,0.0,n.y)*k;}`}`;
@@ -120,12 +120,12 @@ const BODY=low=>`#include <map_fragment>
  float far=smoothstep(6.0,34.0,d);
  vec3 M=texture2D(gdMask,(vWXZ-gdMB.xy)*gdMB.zw).rgb;
  float n1=gdN(vWXZ/10.7),n2=gdN(vWXZ/3.1+7.3),n3=gdN(vWXZ*1.37+3.1);
- ${low?"vec4 K=texture2D(gdPack,gdR1*vWXZ/1.9)*2.0;float n4=clamp(K.a*0.5,0.0,1.0);":"gdDx=dFdx(vWXZ);gdDy=dFdy(vWXZ);float n4=mix(gdN(vWXZ*4.9),0.5,far);"}
+ ${low?"vec4 K=texture2D(gdPack,gdR1*vWXZ/1.9)*2.0;float n4=clamp(K.a*0.5,0.0,1.0);":"gdDx=dFdx(vWXZ)*0.7;gdDy=dFdy(vWXZ)*0.7; /* 비스듬히 볼 때 뭉개지지 않게 한 단계 덜 흐리게 */ float n4=mix(gdN(vWXZ*4.9),0.5,far);"}
  // 알파 ${API.ALPHA} 은 자연 지면, 255 는 칠한 포장. 경계는 잡음으로 들쭉날쭉하게 한 번에 자른다
  float f=clamp((ca-${(API.ALPHA/255).toFixed(4)})/${(1-API.ALPHA/255).toFixed(4)},0.0,1.0),e=0.07+min(0.4,fwidth(f)*0.7);
  float paint=smoothstep(0.5-e,0.5+e,f+(n3-0.5)*0.24+(n4-0.5)*0.18);
  // 칠이 반쯤 섞인 화소에서 자연 지면 몫을 빼 원래 포장 색을 되찾는다
- vec3 pe=f>0.97?lin:clamp((lin-(1.0-f)*mix(vec3(0.28,0.28,0.155),vec3(0.10,0.12,0.06),clamp(M.g*1.3,0.0,1.0)))/max(f,0.3),0.0,1.0);
+ vec3 pe=f>0.97?lin:clamp((lin-(1.0-f)*mix(vec3(0.28,0.28,0.155),vec3(0.10,0.12,0.06),clamp(M.g*1.3,0.0,1.0)))/max(f,0.3),lin*0.7,lin*1.45);
  vec3 s=pow(max(paint>0.004?pe:lin,vec3(0.0)),vec3(1.0/2.2)),nc=vec3(0.0),pc=vec3(0.0);
  if(paint<0.996){
   float inPr=step(gdPr.x,vWXZ.x)*step(vWXZ.x,gdPr.z)*step(gdPr.y,vWXZ.y)*step(vWXZ.y,gdPr.w)*smoothstep(${((API.ALPHA*.5+API.PRACTICE_ALPHA*.5)/255+.02).toFixed(4)},${((API.ALPHA*.5+API.PRACTICE_ALPHA*.5)/255-.02).toFixed(4)},ca);
@@ -136,10 +136,10 @@ const BODY=low=>`#include <map_fragment>
   float lit=(M.g+(n1-0.5)*0.36+(n2-0.5)*0.44+(n3-0.5)*0.32+(n4-0.5)*0.18+dDry*0.16)*(1.0-inPr);
   float wd=0.055+min(0.30,d*0.0045);
   // 마른 풀 얼룩: 한지형 잔디가 아니라 들잔디라 봄에도 누런 자리가 남는다
-  vec3 tg=mix(gdT[0],gdT[6],smoothstep(0.46,0.80,n1*0.55+n2*0.45)*0.62);tg*=mix(vec3(1.0),vec3(0.80,0.93,0.76),smoothstep(0.62,0.80,gdN(vWXZ/5.3+19.0))*0.7);
+  vec3 tg=mix(gdT[0],gdT[6],smoothstep(0.46,0.80,n1*0.55+n2*0.45)*0.48);tg*=mix(vec3(1.0),vec3(0.80,0.93,0.76),smoothstep(0.62,0.80,gdN(vWXZ/5.3+19.0))*0.7);
  ${low?`
   float ks=smoothstep(-wd,wd,bare-0.60+(K.g-K.r)*0.09),kw=smoothstep(-wd*2.0,wd*2.0,bare-0.40+(K.g-K.r)*0.08)*(1.0-ks),kl=smoothstep(-wd,wd,lit-0.55+(K.b-1.0)*0.10);
-  nc=mix(tg*mix(1.0,K.r,0.92),gdT[1]*mix(K.r,K.g,0.55),kw);
+  nc=mix(tg*mix(1.0,K.r,1.15),gdT[1]*mix(K.r,K.g,0.55),kw);
   nc=mix(nc,mix(gdT[2],gdT[4],steep)*K.g,ks);nc=mix(nc,mix(gdT[3],gdT[5],smoothstep(0.52,0.60,gdN(vWXZ/17.0+4.0)))*mix(1.0,K.b,0.9),kl);`:`
   vec4 g=gdMat(0,0.60,far);float h=g.a,ks=0.0,kl=0.0,kw=0.0;nc=tg*g.rgb;int top=0;
   if(bare>0.18){vec4 w=gdMat(1,0.42,far);kw=smoothstep(-wd*1.7,wd*1.7,bare-0.40+(w.a-h)*0.16);nc=mix(nc,gdT[1]*w.rgb,kw);h=mix(h,w.a,kw);if(kw>0.5)top=1;}
@@ -149,7 +149,7 @@ const BODY=low=>`#include <map_fragment>
   float nk=(1.0-smoothstep(10.0,36.0,d))*(1.0-paint);if(nk>0.01)gdRelief(top,0.62*nk);`}
   // 벽 밑: 흙때와 빗물 튄 자국, 접지 그늘
   nc*=1.0-0.36*smoothstep(0.25,1.0,wall);nc*=mix(1.0,0.84+0.34*n4,wk);
-  nc*=0.89+0.22*gdN(vWXZ/37.0+1.7);
+  nc*=(0.89+0.22*gdN(vWXZ/37.0+1.7))*(0.88+0.24*n3);
   // 숲은 멀어지면 바닥이 아니라 수관이 보인다: 위성 관찰 색으로
   nc=mix(nc,lin*vec3(0.80,0.90,0.84),smoothstep(110.0,330.0,d)*clamp(M.g*1.25-0.1,0.0,1.0)*0.85);
  }
