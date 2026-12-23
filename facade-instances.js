@@ -9,7 +9,10 @@
     ["#b4c7d0","#7c98a4","#475b66"],["#aecfcb","#739e98","#426e68"],
     ["#72858a","#48585f","#293c42"],["#d5ddd9","#a2b0b1","#6b8084"],
   ];
+  // glass-fx.js 가 반사, 방, 블라인드를 셰이더로 그릴 때는 색조만 칠한다. 밝기는 코팅 반사율로, 색은 틴트로 읽힌다.
+  const plainGlass=["#6f8792","#6f9a92","#3d5059","#94aab4"];
   function paintGlass(ctx,x,y,w,h,variant){
+    if(window.GlassFX&&!GlassFX.off){ctx.fillStyle=plainGlass[variant%4];ctx.fillRect(x,y,w,h);return;}
     const colors=glassColors[variant%4],shine=ctx.createLinearGradient(x,y,x+w*.18,y+h);
     shine.addColorStop(0,colors[0]);shine.addColorStop(.54,colors[1]);shine.addColorStop(1,colors[2]);
     ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
@@ -44,7 +47,12 @@
         for(const o of active){rect(left,o.left,b,t,0);left=Math.max(left,o.right);}
         rect(left,W,b,t,0);
       }
-      for(const o of holes)rect(o.left,o.right,o.bottom,o.top,-o.depth,o.glassTile);
+      for(const o of holes){
+        rect(o.left,o.right,o.bottom,o.top,-o.depth,o.glassTile);
+        // 고르게 나뉜 창살이면 판유리 수를 적는다(glass-fx.js 가 판마다 반사와 블라인드를 달리 그림)
+        const v=o.verticals||[],n=v.length+1;
+        if(surfaces.length)surfaces[surfaces.length-1][6]=v.every((x,i)=>typeof x==='number'&&Math.abs(x-(i+1)/n)<.03)?n:1;
+      }
       const result={holes,surfaces,geometry:[]};templates.set(tile,result);return result;
     }
     function profile(layout,mirror) {
@@ -159,11 +167,14 @@
       const uv1=nightCells?new T.Float32BufferAttribute(verts*2,2):null;
       geo.setAttribute('position',pos);geo.setAttribute('normal',norm);geo.setAttribute('color',color);geo.setAttribute('uv',uv);
       if(uv1)geo.setAttribute('uv1',uv1);
+      // 유리 자리 [왼쪽, 위, 판 폭, 판 높이](1/200 m). glass-fx.js 가 방 깊이와 블라인드를 그릴 때 읽는다.
+      const glz=window.GlassFX&&!GlassFX.off?new T.BufferAttribute(new Int16Array(verts*4),4):null;
+      if(glz)geo.setAttribute('glz',glz);
       const idx=verts>65535?new Uint32Array(quads*6):new Uint16Array(quads*6);
       geo.setIndex(new T.BufferAttribute(idx,1));
       r.frames=frames;r.wall=new T.Mesh(geo,r.wallMat);r.wall.castShadow=true;r.wall.receiveShadow=true;
       r.wall.name='facade-glazing-'+(r.b.dong||r.b.name);r.wall.userData.__pfDone=1;
-      r.work={pos,norm,color,uv,uv1,idx,vertex:0,next:0,matrix:new T.Matrix4()};
+      r.work={pos,norm,color,uv,uv1,glz,idx,vertex:0,next:0,matrix:new T.Matrix4()};
     }
     function buildCell(entry,i) {
       const work=entry.work;
@@ -173,11 +184,11 @@
       const width=Math.hypot(sx,sz),x=type.mirror?bx:ax,z=type.mirror?bz:az;
       work.matrix.set(nz*width,0,nx,x,0,h,0,bottom,-nx*width,0,nz,z,0,0,0,1);
       type.mesh.setMatrixAt(type.written++,work.matrix);
-      for(const [l,r,lo,hi,d,glass] of type.layout.surfaces){
+      for(const [l,r,lo,hi,d,glass,panes=1] of type.layout.surfaces){
         const texture=glass==null?type.tile:glass+blind;
         const uv0=tileUV(texture,glass==null?l/W:0,glass==null?lo/H:0);
         const uv1=tileUV(texture,glass==null?r/W:1,glass==null?hi/H:1);
-        const v=work.vertex;
+        const v=work.vertex,paneW=(r-l)*width*200,paneH=(hi-lo)*h*200;
         for(let i=0;i<4;i++){
           const right=i===1||i===2,up=i>=2,u=right?r:l,y=bottom+(up?hi:lo)*h;
           const U=right?uv1[0]:uv0[0],V=up?uv1[1]:uv0[1],j=v+i;
@@ -186,6 +197,8 @@
           const k=nightCells?Math.max(.8,Math.min(1,.8+.2*(y-(right?gc:ga))/3)):shade;
           work.color.setXYZ(j,k,k,k);work.uv.setXY(j,U,V);
           if(work.uv1)work.uv1.setXY(j,cx+U,cy+V);
+          // 셰이더의 가로축은 (-nz, nx). 칸이 놓인 방향이 반대면 왼쪽부터 다시 센다.
+          if(work.glz)work.glz.setXYZW(j,right===(nx*(bz-az)>=nz*(bx-ax))?paneW:0,up?0:paneH,paneW/panes,paneH);
         }
         const tri=type.mirror?reverse:forward;
         for(let i=0;i<6;i++)work.idx[v/4*6+i]=v+tri[i];
