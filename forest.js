@@ -5,7 +5,7 @@
       위에서 본 수관을 그린다. 소나무와 참나무류의 분포, 암릉, 골짜기 그늘은 Sentinel-2 와 실측 표고에서 온다. 지오메트리 추가 없음.
    ② 3D 나무는 길가만: index.html 이 뿌리던 숲 나무(최대 8000)는 길(차도, 인도, 계단)에서 12m 안 것만 남긴다(Forest.thin).
       공원과 잔디의 나무, 가로수, 숲 나무가 같은 사진 아틀라스를 공유한다. 줄기와 잎을 한 메시로 그린다.
-   ③ 보통, 높음은 플레이어 둘레 고리(90/130m) 안의 길가 숲 띠(길에서 9~10m)를 격자+해시 위치의 진짜 나무로 촘촘히 채운다.
+   ③ 보통, 높음은 플레이어 둘레 고리(90/130m) 안의 길가 숲 띠(길에서 14~34m)를 격자+해시 위치의 진짜 나무로 촘촘히 채운다.
       render.js '가까운 나무 복사본'(고정 크기 InstancedMesh) 빈칸에 넣으므로 그리기 호출, 버퍼 0 추가. 차도, 인도(Roads.blocked), 건물 2.5m, 
       체육시설, 잔디, 광장(마스크에서 뺌)은 피한다. 낮음은 반경과 밀도를 줄여 길가 나무를 표시한다.
    ④ 지도 밖 산: Copernicus GLO-30 지표고와 Sentinel-2 자연색 영상으로 관악산과 주변 시가지를 잇는다.
@@ -21,7 +21,7 @@ const GFXOFF=/^(0|off)$/.test(QS.get("gfx")||"");
 // band: 근경 고리에서 진짜 나무를 채우는 길가 띠 폭(m, 0 = 고리 안 씀). 낮음은 셰이더와 작은 고리를 쓴다.
 // 정점 들어 올림(lift)은 거친 ground 칸과 잘게 나눈 roads-terrain/국소 지형 타일 경계에 T-접합 갈라짐(산 사면 틈)을
 // 만들므로 0으로 둔다. 프래그먼트 셰이더의 수관 텍스처, 가짜 노멀, 화강암, 계절 색은 그대로 유지한다.
-const TIER={low:{ring:55,cell:5.6,fill:0.90,band:12,lift:0,q:0},mid:{ring:90,cell:4.6,fill:0.95,band:9,lift:0,q:1},high:{ring:130,cell:4.0,fill:1,band:10,lift:0,q:1}};
+const TIER={low:{ring:55,cell:5.6,fill:0.90,band:14,lift:0,q:0},mid:{ring:90,cell:4.6,fill:0.95,band:22,lift:0,q:1},high:{ring:130,cell:4.0,fill:1,band:34,lift:0,q:1}};
 API.quality=()=>TIER[tierNow()].q;
 const tierNow=()=>{const t=window.GFX&&GFX.tier;return t==="ultralow"?"low":TIER[t]?t:(MOBILE?"low":"mid");};
 const ST={thin:null,ring:[0,0],fills:0,ringMs:0,canopy:false,ridge:false,season:"",maskBytes:0,errors:0};
@@ -281,7 +281,7 @@ const FS_COLOR=`
   float gwCrownH = ecCrown( gwP );
   float gwEdge = mix( 0.5, ecN( gwP / 2.7 ) * 0.45 + ecN( gwP / 8.5 + 3.0 ) * 0.55, 1.0 - smoothstep( 3.0, 9.0, gwPix ) );
   gwCanK = smoothstep( 0.36, 0.62, gwM.r + ( gwEdge - 0.5 ) * 0.62 ) * gwGreen;
-  float gwNear = 1.0 - smoothstep( mix( 40.0, 240.0, gwCm ), mix( 150.0, 580.0, gwCm ), gwD );
+  float gwNear = 1.0 - smoothstep( mix( 70.0, 240.0, gwCm ), mix( 210.0, 580.0, gwCm ), gwD );
   if ( gwCanK > 0.001 ) {
     float gwLum = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
     vec3 gwFloor = ecFloor( gwP, eco );

@@ -1,6 +1,6 @@
 /* mountain-horizon.js: 산 능선의 나무 요철과 먼 동네 (2026-12-24)
    ① 숲 덩어리: 능선과 가까운 산비탈에 나무 몇 그루를 한 장에 담은 판을 세운다. 땅 셰이더의 수관 무늬만으로는 매끈하던
-      능선 윤곽이 들쭉날쭉해진다. 색은 mountain-terrain.js 의 ecology 로 땅과 똑같이 계산한다. 카메라 110m 안에서는 사라진다.
+      능선 윤곽이 들쭉날쭉해진다. 색은 mountain-terrain.js 의 ecology 로 땅과 똑같이 계산한다. 카메라 60m 안에서는 사라진다.
    ② 먼 동네: OSM 윤곽이 없는 시가지(ESA WorldCover 시가지 화소)에 상자 건물을 놓는다. 신림동, 낙성대 쪽의 다세대주택과
       아파트 단지 느낌을 내는 실루엣이다. 위치, 높이, 방향, 색은 모두 추정이고 실제 건물 자료가 아니다.
    그리기 호출은 둘을 합쳐 2번이다. forest.js 가 첫 화면 뒤에 부른다. ?horizon=0 이면 만들지 않는다. */
@@ -73,7 +73,7 @@ function clumpMaterial(){
         vec3 objectNormal=normalize(gwN+gwSide*position.x*1.1+vec3(0.0,0.15,0.0));`)
       .replace("#include <begin_vertex>",`#include <begin_vertex>
         float gwSeed=fract(iN.w*7.31),gwKind=floor(iN.w*4.0);
-        float gwGrow=smoothstep(95.0,170.0,gwFlat+(gwSeed-0.5)*50.0);
+        float gwGrow=smoothstep(55.0,105.0,gwFlat+(gwSeed-0.5)*30.0);
         vec2 gwSize=iP.w*mix(vec2(1.0),vec2(1.12,1.0),gwSeed)*vec2(23.0,11.5);
         gwSize.y*=1.0+0.25*smoothstep(1200.0,3200.0,gwFlat);
         transformed=iP.xyz+gwSide*position.x*gwSize.x*gwGrow+vec3(0.0,(position.y*gwSize.y-2.6)*gwGrow,0.0);
@@ -84,7 +84,7 @@ function clumpMaterial(){
       .replace("#include <color_fragment>",`#include <color_fragment>
         vec4 gwC=texture2D(gwClump,vClump.xy);
         if(gwC.a<0.5)discard;
-        diffuseColor.rgb=vLeaf*(0.36+1.12*gwC.r)*mix(0.74,1.10,smoothstep(0.1,0.75,vClump.z));`)
+        diffuseColor.rgb=vLeaf*(0.26+1.30*gwC.r)*mix(0.74,1.10,smoothstep(0.1,0.75,vClump.z));`)
       .replace("#include <normal_fragment_begin>",T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection[^\n]*\n/,"float faceDirection=1.0;\n"));
   };
   mat.side=T.DoubleSide;
@@ -151,7 +151,7 @@ function* place(G){
         if(!cover(x,z,9,10))continue;
         if(inside&&F?.masks?.ok&&(F.campAt(x,z)>.05||F.densAt(x,z)<.6||F.edgeAt(x,z)<11||F.roadAt(x,z)<9))continue;
         const h=at(i,j),ridge=h-(at(i-4,j)+at(i+4,j)+at(i,j-4)+at(i,j+4))/4;
-        trees.push([ridge/5+Math.max(0,1-away/1000)*1.5+hash(i,j,3)*.7,x,z,(at(i-1,j)-at(i+1,j))/(2*C),(at(i,j-1)-at(i,j+1))/(2*C),hash(i,j,4)]);
+        trees.push([ridge/5+Math.max(0,1-away/900)*4+hash(i,j,3)*.7,x,z,(at(i-1,j)-at(i+1,j))/(2*C),(at(i,j-1)-at(i,j+1))/(2*C),hash(i,j,4)]);
       }else{
         if(!away||!cover(x,z,8,50))continue;
         // 지도에 있는 건물, 길, 캠퍼스 둘레는 비운다

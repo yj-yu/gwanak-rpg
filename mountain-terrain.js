@@ -276,7 +276,7 @@
       gwEcoA:{value:new T.Vector3()},gwEcoB:{value:new T.Vector3()},gwEcoC:{value:new T.Vector3()},gwEcoP:{value:new T.Vector3()}},
     // 선형 반사율 [참나무류, 밝은 잎, 산벚과 단풍, 소나무, 문턱, 눈, 낙엽]. 봄 비율은 4월 26일 Sentinel-2 의 활엽/침엽 화소에서 읽었다.
     palette:{
-      spring:[[.112,.182,.056],[.182,.236,.082],[.40,.34,.32],[.036,.066,.034],.80,0,0],
+      spring:[[.112,.182,.056],[.182,.236,.082],[.34,.325,.27],[.036,.066,.034],.80,0,0],
       summer:[[.066,.118,.038],[.100,.150,.050],[.135,.165,.062],[.034,.062,.032],.78,0,0],
       autumn:[[.172,.114,.050],[.228,.162,.062],[.235,.082,.040],[.040,.068,.034],.70,0,.15],
       winter:[[.172,.139,.108],[.215,.178,.142],[.250,.214,.176],[.042,.068,.038],.80,.5,1]},
@@ -324,7 +324,7 @@ vec3 ecWood(vec2 p,vec3 nrm,vec3 eco,float lum,float crown,float px,float dist){
   vec3 leaf=mix(gwEcoA,gwEcoB,smoothstep(0.28,0.72,broadN));
   float fine=1.0-smoothstep(3.0,8.0,px);
   float accent=mix((1.0-gwEcoS.y)*0.10,smoothstep(gwEcoS.y-0.05,gwEcoS.y+0.03,ecN(p/8.3+vec2(7.0,2.0))*0.8+0.2*ecN(p/57.0)),fine);
-  leaf=mix(leaf,gwEcoC,accent*0.8);
+  leaf=mix(leaf,gwEcoC,accent*0.65);
   vec3 c=mix(leaf,gwEcoP,pine);
   // 위성 영상의 밝기에서 임도, 빈터, 바위 섞인 숲이 이어진다
   c*=mix(1.0,clamp(lum/mix(0.070,0.050,pine),0.70,1.55),0.55);
@@ -339,8 +339,8 @@ vec3 ecWood(vec2 p,vec3 nrm,vec3 eco,float lum,float crown,float px,float dist){
 // 바위 노출량. 10m 화소 경계를 잡음으로 깨고, 드러난 능선과 가파른 곳을 조금 더 연다.
 float ecRock(vec2 p,vec3 nrm,vec3 eco,float asl,float px){
   float n=mix(0.5,ecN(p/6.5+1.3),1.0-smoothstep(2.0,6.5,px))*0.35+mix(0.5,ecN(p/19.0+8.1),1.0-smoothstep(6.0,18.0,px))*0.65;
-  float open=smoothstep(0.80,0.96,eco.g)*0.14+smoothstep(0.80,0.55,nrm.y)*0.22;
-  return smoothstep(0.50,0.72,eco.r+(n-0.5)*0.62+open)*smoothstep(130.0,230.0,asl);
+  float open=smoothstep(0.80,0.96,eco.g)*0.14+smoothstep(0.80,0.55,nrm.y)*0.22+smoothstep(300.0,520.0,asl)*0.15;
+  return smoothstep(0.47,0.68,eco.r+(n-0.5)*0.62+open)*smoothstep(130.0,230.0,asl);
 }
 /* 가까운 숲 바닥: 낙엽 사진 두 크기, 드러난 흙, 이끼와 풀 */
 vec3 ecFloor(vec2 p,vec3 eco){
@@ -349,8 +349,8 @@ vec3 ecFloor(vec2 p,vec3 eco){
   // 원본 사진은 붉은 솔잎 바닥이라 참나무 낙엽의 회갈색으로 옮긴다
   litter=mix(vec3(dot(litter,vec3(0.3,0.59,0.11))),litter,0.40)*1.25;
   float patches=ecN(p/5.3)*0.6+ecN(p/1.7+4.0)*0.4,wide=ecN(p/27.0+2.0);
-  vec3 c=litter*mix(vec3(1.04,0.92,0.74),vec3(0.88,0.82,0.70),wide);
-  float green=smoothstep(0.56,0.80,patches+(wide-0.5)*0.35)*(1.0-gwEcoS.w)*0.55;
+  vec3 c=litter*mix(vec3(1.00,0.95,0.72),vec3(0.86,0.84,0.67),wide);
+  float green=smoothstep(0.56,0.80,patches+(wide-0.5)*0.35)*(1.0-gwEcoS.w)*0.68;
   float lit=dot(litter,vec3(0.3,0.59,0.11));
   c=mix(c,lit*vec3(0.74,1.12,0.42),green);
   c*=mix(0.74,1.04,smoothstep(0.2,0.7,patches))*mix(0.75,1.0,smoothstep(0.44,0.80,eco.g));
@@ -444,7 +444,7 @@ vec3 ecFloor(vec2 p,vec3 eco){
         // 여름 식생 지수가 낮은 암릉. 도시 화소와 낮은 마을 뒷산은 뺀다.
         granite=max(granite,ecRock(gwTerrainP.xz,gwNrm,eco,gwTerrainP.y,gwPix)*(1.0-smoothstep(0.05,0.35,land.b)));
         float distanceXZ=distance(gwTerrainP.xz,cameraPosition.xz);
-        float nearGround=1.0-smoothstep(18.0,90.0,distanceXZ);
+        float nearGround=1.0-smoothstep(70.0,210.0,distanceXZ);
         float forestMix=mix(0.34*(1.0-land.b),1.0,woodland)*nearGround*(1.0-granite);
         ${window.Forest?.mountainImageGrade||""}
         // 위성 영상은 숲의 밝기만 남기고, 수종과 계절은 생태 자료에서 다시 칠한다.
