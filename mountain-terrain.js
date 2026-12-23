@@ -276,7 +276,7 @@
       gwEcoA:{value:new T.Vector3()},gwEcoB:{value:new T.Vector3()},gwEcoC:{value:new T.Vector3()},gwEcoP:{value:new T.Vector3()}},
     // 선형 반사율 [참나무류, 밝은 잎, 산벚과 단풍, 소나무, 문턱, 눈, 낙엽]. 봄 비율은 4월 26일 Sentinel-2 의 활엽/침엽 화소에서 읽었다.
     palette:{
-      spring:[[.112,.182,.056],[.182,.236,.082],[.34,.325,.27],[.036,.066,.034],.80,0,0],
+      spring:[[.120,.182,.050],[.190,.236,.074],[.34,.325,.27],[.036,.066,.034],.80,0,0],
       summer:[[.066,.118,.038],[.100,.150,.050],[.135,.165,.062],[.034,.062,.032],.78,0,0],
       autumn:[[.172,.114,.050],[.228,.162,.062],[.235,.082,.040],[.040,.068,.034],.70,0,.15],
       winter:[[.172,.139,.108],[.215,.178,.142],[.250,.214,.176],[.042,.068,.038],.80,.5,1]},
@@ -340,7 +340,8 @@ vec3 ecWood(vec2 p,vec3 nrm,vec3 eco,float lum,float crown,float px,float dist){
 float ecRock(vec2 p,vec3 nrm,vec3 eco,float asl,float px){
   float n=mix(0.5,ecN(p/6.5+1.3),1.0-smoothstep(2.0,6.5,px))*0.35+mix(0.5,ecN(p/19.0+8.1),1.0-smoothstep(6.0,18.0,px))*0.65;
   float open=smoothstep(0.80,0.96,eco.g)*0.14+smoothstep(0.80,0.55,nrm.y)*0.22+smoothstep(300.0,520.0,asl)*0.15;
-  return smoothstep(0.47,0.68,eco.r+(n-0.5)*0.62+open)*smoothstep(130.0,230.0,asl);
+  // 식생 지수가 온전히 높은 숲은 가팔라도 바위로 바꾸지 않는다
+  return smoothstep(0.47,0.68,eco.r+((n-0.5)*0.62+open)*smoothstep(0.10,0.34,eco.r))*smoothstep(130.0,230.0,asl);
 }
 /* 가까운 숲 바닥: 낙엽 사진 두 크기, 드러난 흙, 이끼와 풀 */
 vec3 ecFloor(vec2 p,vec3 eco){

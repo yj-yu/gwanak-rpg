@@ -8,7 +8,7 @@
 "use strict";
 const T=window.THREE,QS=new URLSearchParams(location.search);
 const API=window.MountainHorizon={off:/^(0|off)$/.test(QS.get("horizon")||""),ready:false,stats:{}};
-const LIMIT={ultralow:[2600,1500],low:[3600,2200],mid:[8500,5000],high:[15000,9000]};
+const LIMIT={ultralow:[2600,1500],low:[4500,2200],mid:[11000,5000],high:[22000,9000]};
 const tierLimit=()=>LIMIT[window.GFX?.tier]||LIMIT.mid;
 const hash=(a,b,c)=>{let h=(Math.imul(a,73856093)^Math.imul(b,19349663)^Math.imul(c,83492791))>>>0;h=Math.imul(h^(h>>>15),2246822507)>>>0;h=Math.imul(h^(h>>>13),3266489909)>>>0;return ((h^(h>>>16))>>>0)/4294967296;};
 function noise(x,z,s){const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,a=u*u*(3-2*u),b=v*v*(3-2*v);
@@ -65,7 +65,7 @@ function clumpMaterial(){
   mat.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,eco.uniforms,{gwClump:tex});
     atmosphere(sh);
-    sh.vertexShader="#define GW_ECO_VERTEX 1\nattribute vec4 iP;attribute vec4 iN;varying vec3 vClump;varying vec3 vLeaf;\n"+eco.glsl+sh.vertexShader
+    sh.vertexShader="#define GW_ECO_VERTEX 1\nattribute vec4 iP;attribute vec4 iN;varying vec3 vClump;varying vec3 vLeaf;varying vec2 vPhoto;\n"+eco.glsl+sh.vertexShader
       .replace("#include <beginnormal_vertex>",`
         vec3 gwN=normalize(iN.xyz),gwTo=cameraPosition-iP.xyz;
         float gwFlat=max(length(gwTo.xz),0.01);
@@ -79,12 +79,14 @@ function clumpMaterial(){
         transformed=iP.xyz+gwSide*position.x*gwSize.x*gwGrow+vec3(0.0,(position.y*gwSize.y-2.6)*gwGrow,0.0);
         vec3 gwE=ecAt(iP.xz);
         vLeaf=ecWood(iP.xz,gwN,gwE,0.064,0.0,14.0,gwFlat);
-        vClump=vec3((gwKind+mix(uv.x,1.0-uv.x,step(0.5,gwSeed))*0.984+0.008)*0.25,uv.y*0.97+0.015,uv.y);`);
-    sh.fragmentShader="uniform sampler2D gwClump;varying vec3 vClump;varying vec3 vLeaf;\n"+sh.fragmentShader
+        vClump=vec3((gwKind+mix(uv.x,1.0-uv.x,step(0.5,gwSeed))*0.984+0.008)*0.25,uv.y*0.97+0.015,uv.y);
+        vPhoto=vec2(iP.x+iP.z+position.x*gwSize.x,position.y*gwSize.y+iP.y)/31.0;`);
+    sh.fragmentShader="uniform sampler2D gwClump,gwEcoCrown;varying vec3 vClump;varying vec3 vLeaf;varying vec2 vPhoto;\n"+sh.fragmentShader
       .replace("#include <color_fragment>",`#include <color_fragment>
         vec4 gwC=texture2D(gwClump,vClump.xy);
         if(gwC.a<0.5)discard;
-        diffuseColor.rgb=vLeaf*(0.26+1.30*gwC.r)*mix(0.74,1.10,smoothstep(0.1,0.75,vClump.z));`)
+        float gwLeafy=sqrt(texture2D(gwEcoCrown,vPhoto).g)-0.345;
+        diffuseColor.rgb=vLeaf*(0.10+1.50*gwC.r)*mix(0.58,1.14,smoothstep(0.08,0.72,vClump.z))*clamp(1.0+gwLeafy*2.6,0.45,1.6);`)
       .replace("#include <normal_fragment_begin>",T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection[^\n]*\n/,"float faceDirection=1.0;\n"));
   };
   mat.side=T.DoubleSide;
@@ -151,7 +153,10 @@ function* place(G){
         if(!cover(x,z,9,10))continue;
         if(inside&&F?.masks?.ok&&(F.campAt(x,z)>.05||F.densAt(x,z)<.6||F.edgeAt(x,z)<11||F.roadAt(x,z)<9))continue;
         const h=at(i,j),ridge=h-(at(i-4,j)+at(i+4,j)+at(i,j-4)+at(i,j+4))/4;
-        trees.push([ridge/5+Math.max(0,1-away/900)*4+hash(i,j,3)*.7,x,z,(at(i-1,j)-at(i+1,j))/(2*C),(at(i,j-1)-at(i,j+1))/(2*C),hash(i,j,4)]);
+        const slope=[(at(i-1,j)-at(i+1,j))/(2*C),(at(i,j-1)-at(i,j+1))/(2*C)],rank=ridge/5+Math.max(0,1-away/900)*4+hash(i,j,3)*.7;
+        trees.push([rank,x,z,...slope,hash(i,j,4)]);
+        // 캠퍼스에서 바로 보이는 비탈은 칸마다 하나 더
+        if(away<350){const a=x+(hash(i,j,12)<.5?-10:10),b=z+(hash(i,j,13)-.5)*18;if(cover(a,b,7,10)&&(!inside||!F?.masks?.ok||F.densAt(a,b)>.6&&F.edgeAt(a,b)>11&&F.roadAt(a,b)>9&&F.campAt(a,b)<.05))trees.push([rank-.6,a,b,...slope,hash(i,j,14)]);}
       }else{
         if(!away||!cover(x,z,8,50))continue;
         // 지도에 있는 건물, 길, 캠퍼스 둘레는 비운다
