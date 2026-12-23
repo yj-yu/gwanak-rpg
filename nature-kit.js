@@ -204,11 +204,11 @@ K.seasonIdx=()=>SI[K.season()]??1;
    사용법: K.plantTrees, K.plantShrubs, K.plantHedges, WoodlandTrees.geometry(종, 높이, 폭) */
 // cells: 잎 칸, twig: 겨울 맨가지 칸, bark: 수피 반쪽, ratio: 높이/폭, [p, q]: 수관 옆모습 sin(πs^p)^q
 const SPECIES={
-  zelkova:{cells:[0,1],twig:[8,9],ratio:1.12,shape:[1.16,.40],low:.24},
-  cherry:{cells:[4,0],twig:[9,8],bark:1,ratio:.92,shape:[1,.46],low:.24,lean:1.6},
-  maple:{cells:[2],twig:[8,9],ratio:1.0,shape:[.92,.5],low:.22,lean:1.3},
+  zelkova:{cells:[0,1],twig:[8,9],ratio:1.12,shape:[1.16,.42],low:.31,lump:1.45},
+  cherry:{cells:[4,0],twig:[9,8],bark:1,ratio:.92,shape:[1,.46],low:.30,lean:1.6,lump:1.3},
+  maple:{cells:[2],twig:[8,9],ratio:1.0,shape:[.92,.5],low:.27,lean:1.3,lump:1.2},
   ginkgo:{cells:[3],twig:[9,8],ratio:1.75,shape:[.62,.8],low:.17,leader:1},
-  oak:{cells:[1,0,4],twig:[8,9],ratio:1.2,shape:[1.08,.42],low:.26,lump:1.6},
+  oak:{cells:[1,0,4],twig:[8,9],ratio:1.2,shape:[1.08,.42],low:.30,lump:1.7},
   magnolia:{cells:[6,4],twig:[9,8],ratio:1.25,shape:[.8,.55],low:.2},
   willow:{cells:[11],twig:[8,9],ratio:1.12,shape:[1.3,.5],low:.2,hang:1},
   pine:{needle:1,cells:[0,1,4],ratio:1.5,form:"pads"},
@@ -303,9 +303,9 @@ function broadTree(b,sp,near,crownOnly,r){
   if(!crownOnly||near){
     const base=.021,lean=(sp.lean||1)*.018,fork=(low+.10)*H,trunk=[];
     if(!crownOnly){
-      const rings=near?6:1,sides=near?8:4;
-      for(let k=0;k<=rings;k++){const t=k/rings,y=-.075*H+t*(fork+.075*H);trunk.push([Math.sin(t*2.6+f1)*lean*t,y,Math.cos(t*2.2+f2)*lean*t]);}
-      b.limb(trunk,(t,a)=>base*(near?1.25-.42*t+(sp.flare||1)*Math.exp(-t*8)*(.75+.3*Math.cos(5*a+f1)):1.45-.62*t),sides,t=>bark*(.82+.18*ramp(0,.25,t))*(1-.28*ramp(.7,1,t)));
+      const rings=near?6:1,sides=near?8:4,soil=.075*H/(fork+.075*H);// 땅과 만나는 t
+      for(let k=0;k<=rings;k++){const t=near?[0,.75*soil,1.15*soil,.32,.5,.75,1][k]:k,y=-.075*H+t*(fork+.075*H);trunk.push([Math.sin(t*2.6+f1)*lean*t,y,Math.cos(t*2.2+f2)*lean*t]);}
+      b.limb(trunk,(t,a)=>base*(near?1.20-.40*t+(sp.flare||1)*Math.exp(-Math.max(0,t-soil)*11)*(.62+.34*Math.cos(5*a+f1)):1.45-.62*t),sides,t=>bark*(.82+.18*ramp(0,.25,t))*(1-.28*ramp(.7,1,t)));
     }
     const top=trunk[trunk.length-1]||[0,low*H,0],n=near?(sp.leader?8:6):crownOnly?0:2;
     for(let k=0;k<n;k++){
@@ -317,9 +317,9 @@ function broadTree(b,sp,near,crownOnly,r){
     if(sp.leader&&near)b.limb([top,[0,H*.62,0],[0,H*.93,0]],t=>base*.8*(1-.85*t),5,()=>bark*.7);
   }
   if(!sp.hang){// 잎 덩이 자리는 두 모양이 같다. 먼 모양은 덩이마다 화면을 보는 카드 한 장, 가까운 모양은 카드 예닐곱 장을 둥글게 두른다
-    const N=crownOnly?22:19,size=.40;
+    const N=crownOnly?20:17,size=.42;
     for(let i=0;i<N;i++){
-      const t=(i+.5)/N,s=.5-.5*Math.cos(Math.PI*(.10+.82*t)),a=i*GOLD+f2,inner=i%6===5,k=inner?.35:.74,R=Math.max(0,reach(a,s)-.10)*(k+.12*spare[i*2])/.86,y=low+span*(.5+(s-.5)*.76),w=size*(.86+.34*spare[i*2+1]);
+      const t=(i+.5)/N,s=.5-.5*Math.cos(Math.PI*(.10+.82*t)),a=i*GOLD+f2,inner=i%6===5,k=inner?.35:.74,R=Math.max(0,reach(a,s)-.10)*(k+.12*spare[i*2])/.86,y=low+span*(.5+(s-.5)*.76),w=size*(.74+.50*spare[i*2+1]);
       const c=[Math.cos(a)*R,y*H,Math.sin(a)*R],[n]=shade([c[0]*1.3,mid+(c[1]-mid)*1.25,c[2]*1.3]),dark=(.60+.40*ramp(.1,.40,R))*(.80+.24*t);
       if(!near){b.puff(c,w,w*.94,sp.cells[i%sp.cells.length],n,dark,false,a+.8);continue;}
       const m=inner?4:8,rad=w*(.33+.10*r()),dir=unit(n);
@@ -345,7 +345,7 @@ function pineTree(b,sp,near,crownOnly,r){
   const color=t=>{const k=ramp(.22,.5,t);return [(.72+.42*k)*(1-.1*t),(.74+.09*k)*(1-.1*t),(.76-.12*k)*(1-.1*t)];};
   if(!crownOnly){
     const pts=[],n=near?9:2;for(let k=0;k<=n;k++)pts.push(axis(-.06+k/n*1.0));
-    b.limb(pts,(t,a)=>.0185*(1.12-.80*t+(near?Math.exp(-t*13)*(.8+.3*Math.cos(5*a+f)):.25*(1-t))),near?8:4,color);
+    b.limb(pts,(t,a)=>.0185*(1.12-.80*t+(near?Math.exp(-Math.max(0,t-.06)*22)*(.62+.34*Math.cos(5*a+f)):.25*(1-t))),near?8:3,color);
   }
   const n=near?12:7;
   for(let k=0;k<n;k++){
@@ -462,7 +462,8 @@ const VEG_VERTEX=`#include <color_vertex>
 vGwBloom = vec2( 0.0 );
 if ( gwVeg.z < 0.5 ) vColor.rgb = color.rgb;
 #ifdef USE_INSTANCING_COLOR
-else if ( gwVeg.z < 1.5 ) {
+else if ( gwVeg.z > 1.5 ) vColor.rgb *= vec3( 1.22, 1.30, 1.34 );
+else {
   // 분홍 = 봄 벚나무, 철쭉(roads.js 는 빨강 2로 표시). 잎 칸 대신 꽃 칸
   if ( instanceColor.r > 1.5 || ( instanceColor.r - instanceColor.g > 0.09 && instanceColor.b > instanceColor.g * 1.02 ) ) {
     vGwBloom.x = 1.0; vMapUv = vec2( 0.25, 0.5 ) + gwVeg.xy * 0.25;
@@ -489,7 +490,7 @@ const VEG_FACE=`if ( gwVeg.w > 2.0001 && gwCard.w != 0.0 ) {
 const VEG_FOLD=`#include <project_vertex>
 ${VEG_FACE}
 #ifdef USE_INSTANCING
-if ( gwVeg.w > 1.5 ) { vec4 gwAt = modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ); if ( distance( gwAt.xz, gwHero.xy ) < gwHero.z ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); }
+if ( gwVeg.w > 1.5 && fract( gwVeg.z ) < 0.1 ) { vec4 gwAt = modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ); if ( distance( gwAt.xz, gwHero.xy ) < gwHero.z ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); }
 #endif`;
 // 햇빛: 앞면은 조금 감싸고, 뒤에서 온 빛은 잎을 지나 노랗게 비친다. 해를 마주 보면 더 밝다
 const VEG_LIGHT=`#include <lights_lambert_pars_fragment>
@@ -511,7 +512,7 @@ gwLeaf = step( 0.25, vMapUv.y );
   diffuseColor.a *= 1.0 + 0.24 * clamp( 0.5 * log2( max( dot( gwDx, gwDx ), dot( gwDy, gwDy ) ) ), 0.0, 5.0 );
   // 옆에서 본 카드는 종이처럼 보이는 줄이 되므로 지운다
   vec3 gwFlat = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
-  if ( gwLeaf > 0.5 ) diffuseColor.a *= smoothstep( 0.06, 0.34, abs( dot( gwFlat, normalize( vViewPosition ) ) ) );
+  if ( gwLeaf > 0.5 ) diffuseColor.a *= smoothstep( 0.12, 0.46, abs( dot( gwFlat, normalize( vViewPosition ) ) ) ) * smoothstep( 0.5, 1.7, length( vViewPosition ) );// 눈앞을 가리는 잎도 비운다
 }
 #endif
 #ifdef USE_COLOR_ALPHA
@@ -680,7 +681,7 @@ if(Woodland)(function(){
     HERO.shown=0;for(const h of HERO.meshes.values()){h.visible=h.count>0;HERO.shown+=h.count;if(h.count){h.instanceMatrix.needsUpdate=true;h.instanceColor.needsUpdate=true;}}
   }
   // 새 잎이 돋는 봄은 밝은 연두, 가을에 아직 물들지 않은 잎은 누르스름하다
-  const TONES={spring:[1.26,1.20,1.06],summer:[1,1,1],autumn:[1.22,1.04,.78],winter:[1,1,1]};let season="";
+  const TONES={spring:[1.52,1.56,1.50],summer:[1.22,1.32,1.34],autumn:[1.52,1.38,1.10],winter:[1.1,1.1,1.1]};let season="";
   function seasons(){
     const s=K.season();if(s===season)return;season=s;U_TONE.value.set(...(TONES[s]||TONES.summer),s==="winter"?.75:0);// 겨울은 잎 그늘을 걷는다
     bareSeason=s==="winter";for(const g of vegGeometries)bare(g,bareSeason);for(const m of planted)paint(m);HERO.at=0;

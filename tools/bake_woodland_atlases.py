@@ -109,7 +109,7 @@ class Cell:
     def finish(self, target, contrast=1.0):
         """줄이고, 투명한 곳까지 잎 색을 번지게 하고, 평균 색을 target(sRGB 0..255)에 맞춘다."""
         a = cv2.resize(self.a, (CELL, CELL), interpolation=cv2.INTER_AREA)
-        pre = cv2.resize(self.rgb * self.a[..., None], (CELL, CELL), interpolation=cv2.INTER_AREA)
+        pre = cv2.resize(self.rgb, (CELL, CELL), interpolation=cv2.INTER_AREA)  # 빈 바탕(0) 위에 겹쳤으므로 이미 알파가 곱해져 있다
         rgb = pre / np.maximum(a, .02)[..., None]
         solid = a > .5
         want = to_linear(np.array(target, np.float32) / 255)
