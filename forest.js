@@ -13,6 +13,8 @@
 (function(){
 "use strict";
 const T=window.THREE;const QS=new URLSearchParams(location.search);
+// 배포가 스크립트 주소에 붙이는 ?v= 를 나중에 받는 모듈에도 붙인다
+const VERSION=(document.currentScript?.src||"").match(/\?v=[^#]*/)?.[0]||"";
 const API=window.Forest={off:!T||QS.get("forest")==="0",stats:()=>({off:true})};
 if(API.off)return;
 const MOBILE=window.__isMobile??(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||Math.min(screen.width,screen.height)<760);
@@ -615,7 +617,7 @@ function install(G){if(!M.ok)buildMask(G.D,G.hAt,G.BASE||40);buildRidge(G);ridge
     clearOccupiedTrees(G);}catch(e){if(ST.errors++<5)console.warn("[forest]",e);}};
   setInterval(tick,1000);tick();
   // 능선 나무 요철과 먼 동네는 첫 화면 뒤에 받는다(그리기 호출 2)
-  if(!/^(0|off)$/.test(QS.get("horizon")||""))setTimeout(()=>{const js=document.createElement("script");js.src="mountain-horizon.js";js.onerror=()=>console.warn("[forest] mountain-horizon.js");document.head.appendChild(js);},navigator.webdriver?300:3500);
+  if(!/^(0|off)$/.test(QS.get("horizon")||""))setTimeout(()=>{const js=document.createElement("script");js.src="mountain-horizon.js"+VERSION;js.onerror=()=>console.warn("[forest] mountain-horizon.js");document.head.appendChild(js);},navigator.webdriver?300:3500);
   API.stats=()=>({tier:tierNow(),season:season(),thin:ST.thin,ring:ST.ring.slice(),ringMs:ST.ringMs,fills:ST.fills,canopy:ST.canopy,ridge:ST.ridge,ridgeVerts:ST.ridgeVerts,maskBytes:ST.maskBytes,maskSize:ST.maskSize,maskMs:M.ms,errors:ST.errors,ecology:ECO().ready,granite:!!FT.gr,texGpuKB:ST.texGpuKB||0,texErr:FT.err});
   API.ready=true;}
 (function wait(n){const G=window.__g;if(G&&G.scene&&G.D&&G.hAt&&G.renderer){try{install(G);}catch(e){console.warn("[forest] install",e);API.error=String(e);}}else if(n<1200)setTimeout(()=>wait(n+1),100);})(0);
