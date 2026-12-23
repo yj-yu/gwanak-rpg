@@ -2438,7 +2438,7 @@ function* build(finishes){
     put(cls,K.METAL,[TL.GREYR,TL.WHITER,TL.GREY,TL.GREENR,TL.CHAMP,TL.YELLOW,TL.SHED]);
     put(cls,K.PAINT,[TL.WHITE,TL.SLOT,TL.LOUV,TL.BAND,TL.WWIN]);
     WallWear.patch(MF,{name:"eng",cells:[8,4],size:[3.6,3.8],inset:[.004,.004],cls});
-    put(finish,K.PAINT,[TR.W,TR.TEAL]);put(finish,K.STONE,[TR.RUBBLE]);put(finish,K.METAL,[TR.DARK,TR.SILVER]);
+    put(finish,WallWear.part(K.PAINT),[TR.W,TR.TEAL]);put(finish,WallWear.part(K.STONE),[TR.RUBBLE]);put(finish,K.METAL,[TR.DARK,TR.SILVER]);
     WallWear.patch(MT,{name:"eng-trim",cells:[4,4],size:[1,1],inset:[.01,.01],cls:finish});
   }
   window.Render?.prepareProbeGlazing?.(MF);

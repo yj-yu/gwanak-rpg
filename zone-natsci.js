@@ -1429,7 +1429,7 @@ function* build(){
   if(window.WallWear){
     const K=WallWear.K,cls=[],put=(kind,ids)=>{for(const id of ids)cls[id]=kind;};
     put(K.BRICK,[TL.RB,TL.RBW,TL.RBX,TL.RB2,TL.RB2X,TL.OB,TL.OBX,TL.BRG]);put([K.BRICK,.21,.068],[TL.BR,TL.BRX]);put([K.GREYBRICK,.21,.068],[TL.GRX]);
-    put(K.PAINT,[TL.GR,TL.WBAND,TL.WHITE,TL.STUC,TL.STUCX,TL.BEIGE,TL.RED]);put(K.CONC,[TL.CONC,TL.CONCW]);
+    put(K.PAINT,[TL.GR,TL.WBAND,TL.STUC,TL.STUCX]);put(WallWear.part(K.PAINT),[TL.WHITE,TL.BEIGE,TL.RED]);put(K.CONC,[TL.CONC,TL.CONCW]);
     put(K.STONE,[TL.SLIT,TL.TILE,TL.TILEX,TL.STONE,TL.STONEW,TL.TERRA,TL.TERRAX]);put(K.METAL,[TL.CU,TL.CUX,TL.DM,TL.DARK,TL.CPW,TL.CPX,TL.DOME]);
     WallWear.patch(MAT,{name:"natsci",cells:[NC,NC],size:[BAYM,FHM],inset:[.008,.008],cls});
   }

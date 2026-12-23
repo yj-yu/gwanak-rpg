@@ -307,7 +307,9 @@ function* facadeAtlas(S){
     for(let r=0,y=0;y<FLM;r++,y+=ch)for(let x=-(r%2)*cw/2;x<BAYM;x+=cw){const k=1-vr/2+rnd()*vr,q=rnd();const m=q<0.1?0.8:q<0.2?1.12:1;
       g.fillStyle=`rgb(${clamp(rgb[0]*k*m,0,255)|0},${clamp(rgb[1]*k*m,0,255)|0},${clamp(rgb[2]*k*m,0,255)|0})`;const r0=R(Math.max(0,x),y,Math.min(BAYM,x+cw),y+ch);g.fillRect(r0[0]+0.5,r0[1]+0.5,Math.max(0.5,r0[2]-1),Math.max(0.5,r0[3]-1));}
     noise(W8*H4/50,0.05);streaks();rm(235,0,0,0,BAYM,FLM);};
-  const panel=(col,joint,pw,ph)=>{fill(col,0,0,BAYM,FLM);for(let i=0;i<14;i++){g.fillStyle=`rgba(${rnd()<0.5?0:255},${rnd()<0.5?0:255},${rnd()<0.5?0:255},0.025)`;const r=R(rnd()*BAYM,rnd()*FLM,BAYM,FLM);g.fillRect(r[0],r[1],r[2]*0.4,r[3]*0.3);}
+  const panel=(col,joint,pw,ph)=>{fill(col,0,0,BAYM,FLM);for(let i=0;i<14;i++){
+      // 판의 옅은 얼룩은 무채색. 채널마다 따로 뽑아 흰 벽에 분홍, 하늘색 네모가 비쳤다
+      const v=rnd()<0.5?0:255;rnd();rnd();g.fillStyle=`rgba(${v},${v},${v},0.02)`;const r=R(rnd()*BAYM,rnd()*FLM,BAYM,FLM);g.fillRect(r[0],r[1],r[2]*0.4,r[3]*0.3);}
     g.fillStyle=joint;for(let x=0;x<=BAYM+0.01;x+=pw){const r=R(x-0.012,0,x+0.012,FLM);g.fillRect(r[0],r[1],Math.max(1,r[2]),r[3]);}
     for(let y=0;y<=FLM+0.01;y+=ph){const r=R(0,y-0.012,BAYM,y+0.012);g.fillRect(r[0],r[1],r[2],Math.max(1,r[3]));}
     noise(W8*H4/70,0.04);streaks();rm(200,0,0,0,BAYM,FLM);};
@@ -3020,7 +3022,7 @@ function* build(){
     put(cls,K.PAINT,[TL.WTE,TL.APS,TL.APW,TL.HNK,TL.WHITE_END,TL.DORM_WHITE,TL.DORM_STAIR,TL.BK_LEFT,TL.BK_RIGHT,TL.FAMILY_AC]);
     for(const [tile,brick] of window.CampusFacades60?.tiles||[])cls[tile]=brick?[K.BRICK,.24,.075]:K.STONE;
     for(const m of [MF,MFd])WallWear.patch(m,{name:"south",cells:[8,FACADE_ROWS],size:[BAYM,FLM],inset:[.008,.008],cls});
-    put(finish,K.PAINT,[TR.W,TR.LG,TR.DG,TR.BE,TR.YE,TR.PK,TR.BR,TR.TE,TR.CR]);put(finish,K.BRICKTONE,[TR.RB]);put(finish,K.METAL,[TR.BK]);
+    put(finish,WallWear.part(K.PAINT),[TR.W,TR.LG,TR.DG,TR.BE,TR.YE,TR.PK,TR.BR,TR.TE,TR.CR]);put(finish,K.BRICKTONE,[TR.RB]);put(finish,K.METAL,[TR.BK]);
     WallWear.patch(MT,{name:"south-trim",cells:[4,4],size:[1,1],inset:[.03,.03],cls:finish});
   }
   window.Render?.prepareProbeGlazing?.(MF);

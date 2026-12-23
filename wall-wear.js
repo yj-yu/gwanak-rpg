@@ -6,7 +6,7 @@
    재질 종류는 아틀라스 칸 번호 표(cells)로 정점 셰이더에서 정한다(칸 경계 번짐 없음). 창은 거칠기 맵(유리 0.16 안팎)으로 빼므로 풍화가 묻지 않는다.
    그리기 호출 0, 텍스처 추가 읽기: 낮음 1번(창턱 밑), 보통과 높음 2번. 처마 높이와 땅 높이는 3m 격자 지도 한 장(정점 셰이더에서만 읽음).
    수준은 잘 관리되는 대학 건물. ?wear=0 끔(유령 창 막기는 남는다). WebGL2 가 아니면 풍화는 쉰다.
-   API: WallWear.patch(material,{cells:[열,행],size:[m,m],inset:[u,v],cls:[...]} 또는 {kind,glass,mask}), WallWear.sharp(), WallWear.K, stats */
+   API: WallWear.patch(material,{cells:[열,행],size:[m,m],inset:[u,v],cls:[...]} 또는 {kind,glass,mask}), WallWear.sharp(), WallWear.part(종류), WallWear.at(x,z), WallWear.K, stats */
 (function(){
 "use strict";
 const T=window.THREE;if(!T)return;
@@ -155,7 +155,8 @@ WW_MASK
     float based=step(-3.0,h)*step(h,40.0),capped=step(-0.6,dt)*step(dt,90.0);
     // 넓은 얼룩: 몇 미터 폭의 밝기와 온기 차
     float n1=wwN(vec2(u*0.13,y*0.19)),n2=wwN(vec2(u*0.63+9.0,y*0.87));
-    float broad=((n1-0.5)*0.17+(n2-0.5)*0.09)*(1.0-0.55*metal);
+    // 밝은 칠일수록 얼룩이 잘 보인다
+    float broad=((n1-0.5)*0.17+(n2-0.5)*0.09)*(1.0-0.55*metal)*(1.0+0.45*smoothstep(0.45,0.8,lum));
     #ifndef WW_LOW
     float n3=wwN(vec2(u*3.7+4.0,y*4.3));
     broad+=(n3-0.5)*0.06*(1.0-0.6*metal)*(1.0-smoothstep(0.09,0.25,px));
@@ -169,15 +170,24 @@ WW_MASK
     float streak=smoothstep(0.38,0.80,s1*0.55+s2*0.45);
     float cap=capped*exp(-max(dt,0.0)*mix(1.15,0.36,s1));
     float dirt=cap*(0.10+0.62*streak)+under*(0.05+0.42*streak);
+    #ifdef WW_CELLS
+    // 층마다 있는 줄눈과 돌림띠에서도 흘러내린다. 지붕 높이가 부분마다 다른 동도 여기서 결이 생긴다
+    if(fract(vWwT.z)<0.6){
+      float drop=max(wwGrid.w-vWwT.y,0.0);
+      dirt+=exp(-drop*mix(1.9,0.45,s1))*smoothstep(-0.10,0.30,drop)*(0.02+0.40*streak)*(0.20+0.95*n1)*(1.0-0.72*brick);
+      // 칠한 벽의 층 이어치기 줄. 물이 여기서 내려온다
+      if(cls==5.0)c*=1.0-0.20*k*(1.0-smoothstep(0.010+px*0.4,0.020+px,drop))*(1.0-smoothstep(0.03,0.14,px));
+    }
+    #endif
     // 땅에서 튄 흙은 들쭉날쭉한 높이로
     float nb=wwN(vec2(u*1.6,y*1.1+3.0));
-    float splash=based*(1.0-smoothstep(0.04,0.28+0.62*nb,h));
+    float splash=based*(1.0-smoothstep(0.05,0.42+0.80*nb,h));
     float moss=based*(1.0-smoothstep(0.02,0.10+0.55*nb,h))*smoothstep(0.42,0.72,n2*0.5+nb*0.5)*smoothstep(-0.35,0.75,-wn.z)*(1.0-metal);
     c=mix(c,c*vec3(0.56,0.53,0.49),clamp(dirt*dirtK,0.0,0.7)*k);
-    c=mix(c,c*vec3(0.70,0.62,0.52),splash*0.62*k*(1.0-0.4*metal));
+    c=mix(c,c*vec3(0.66,0.58,0.48),splash*0.72*k*(1.0-0.4*metal));
     c=mix(c,vec3(0.085,0.105,0.052),moss*0.36*k);
     // 접지와 두겁 바로 밑 그늘
-    c*=1.0-k*based*0.30*(1.0-smoothstep(-0.05,0.24,h));
+    c*=1.0-k*based*0.32*(1.0-smoothstep(-0.05,0.34,h));
     c*=1.0-k*capped*0.15*exp(-max(dt-0.4,0.0)*1.7);
     #ifndef WW_LOW
     vec2 fine=mod(vec2(u,y),64.0);
@@ -256,6 +266,13 @@ const MASK_DARK=`{float l=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722));wwGl=
 `;
 const proto=T.Material.prototype,done=new Set();
 let webgl2=null;
+// 난간, 창대, 기둥처럼 층 높이와 무관한 부품 칸
+API.part=kind=>[kind,.9,.075];
+// 지도 값 확인용: 벽 바로 바깥 땅(셰이더와 같은 식)과 그 칸의 두겁 높이
+API.at=(x,z)=>{if(!map.data)return null;const g=T.DataUtils.fromHalfFloat,u=(x-map.x)/CELL-.5,v=(z-map.z)/CELL-.5,c=Math.floor(u),r=Math.floor(v);let s=0,t=0;
+  for(const [i,j] of [[0,0],[1,0],[0,1],[1,1]]){const h=g(map.data[((r+j)*map.w+c+i)*2]);if(!(h>-900))continue;const w=(i?u-c:1-u+c)*(j?v-r:1-v+r);s+=w*h;t+=w;}
+  const q=(Math.floor((z-map.z)/CELL)*map.w+Math.floor((x-map.x)/CELL))*2+1,top=g(map.data[q]);
+  return {ground:t>.01?s/t+BASE:null,top:top>-900?top+BASE:null};};
 function patch(m,o){
   if(!m||!m.isMaterial||m.userData.ww||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial))return m;
   o=o||{};m.userData.ww=o.name||1;

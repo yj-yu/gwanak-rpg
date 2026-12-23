@@ -183,7 +183,7 @@ function wearClasses(){
   const K=WallWear.K,cls=[],put=(kind,ids)=>{for(const id of ids)cls[id]=kind;};
   put(K.BRICK,[TL.BUFW,TL.BUF,TL.BUFB,TL.RBW,TL.RB,TL.RRND,TL.VRW,TL.VR,TL.VBW,TL.VB,TL.BRW,TL.BR]);
   put(K.STONE,[TL.TAUW,TL.TAU,TL.TAUT,TL.GPW,TL.GP,TL.STONE,TL.KBW,TL.KBX]);put(K.CONC,[TL.STANDW]);put(K.METAL,[TL.DARK]);
-  put(K.PAINT,[TL.DOOR,TL.TAUB,TL.WHITE,TL.APTW,TL.APTB,TL.APT,TL.STUW,TL.STU]);return cls;}
+  put(WallWear.part(K.PAINT),[TL.WHITE]);put(K.PAINT,[TL.DOOR,TL.TAUB,TL.APTW,TL.APTB,TL.APT,TL.STUW,TL.STU]);return cls;}
 function nightMask(){const CW=24,[c,g]=cv(CW*NT,CW);g.fillStyle="#000";g.fillRect(0,0,CW*NT,CW);const k=CW/BAYM;
   for(const t in WINR){for(const r of WINR[t]){g.fillStyle="#fff";g.fillRect(+t*CW+r[0]*k+0.5,CW-r[3]*k+0.5,(r[2]-r[0])*k-1,(r[3]-r[1])*k-1);}}
   const tx=texOf(c,true,true);tx.channel=1;tx.anisotropy=1;return tx;}

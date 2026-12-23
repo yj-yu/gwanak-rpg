@@ -1767,7 +1767,8 @@ function* build(at){
     for(const id of [TL.HUM,TL.RED])cls[id]=K.BRICK;
     cls[TL.TAN]=[K.BRICK,.22,.068];for(const id of [TL.BROWN,TL.CLAY,TL.RUST])cls[id]=[K.BRICK,.226,.075];
     for(const id of [TL.PUNCH,TL.PANEL,TL.BEIGE,TL.STONE,TL.CLAD,TL.SAND])cls[id]=K.STONE;
-    for(const id of [TL.HUMG,TL.RIB,TL.FIN,TL.GLASS,TL.TRIM,TL.JAHA])cls[id]=K.PAINT;
+    for(const id of [TL.HUMG,TL.RIB,TL.FIN,TL.GLASS,TL.JAHA])cls[id]=K.PAINT;
+    for(const id of [TL.TRIM,TL.MEMBERS])cls[id]=WallWear.part(K.PAINT);
     for(const id of [TL.METAL,TL.STRIPE,TL.ORANGE])cls[id]=K.METAL;
     WallWear.patch(MF,{name:"humsoc",cells:[4,NR],size:[BAY,3.8],inset:[.004,.004],cls});
   }
