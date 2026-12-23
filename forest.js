@@ -281,7 +281,7 @@ const FS_COLOR=`
   float gwCrownH = ecCrown( gwP );
   float gwEdge = mix( 0.5, ecN( gwP / 2.7 ) * 0.45 + ecN( gwP / 8.5 + 3.0 ) * 0.55, 1.0 - smoothstep( 3.0, 9.0, gwPix ) );
   gwCanK = smoothstep( 0.36, 0.62, gwM.r + ( gwEdge - 0.5 ) * 0.62 ) * gwGreen;
-  float gwNear = 1.0 - smoothstep( mix( 70.0, 240.0, gwCm ), mix( 210.0, 580.0, gwCm ), gwD );
+  float gwNear = 1.0 - smoothstep( mix( 70.0, 240.0, gwCm ), mix( 210.0, 580.0, gwCm ), gwD ) * mix( 1.0, 0.70, smoothstep( 60.0, 200.0, gwD ) );
   if ( gwCanK > 0.001 ) {
     float gwLum = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
     vec3 gwFloor = ecFloor( gwP, eco );

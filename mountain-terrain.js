@@ -347,7 +347,7 @@ vec3 ecFloor(vec2 p,vec3 eco){
   vec3 a=texture2D(gwEcoDuff,p*0.29).rgb,b=texture2D(gwEcoDuff,mat2(0.77,0.64,-0.64,0.77)*p*0.083+0.31).rgb;
   vec3 litter=mix(a,b,0.42);
   // 원본 사진은 붉은 솔잎 바닥이라 참나무 낙엽의 회갈색으로 옮긴다
-  litter=mix(vec3(dot(litter,vec3(0.3,0.59,0.11))),litter,0.40)*1.25;
+  litter=mix(vec3(dot(litter,vec3(0.3,0.59,0.11))),litter,0.32)*1.25;
   float patches=ecN(p/5.3)*0.6+ecN(p/1.7+4.0)*0.4,wide=ecN(p/27.0+2.0);
   vec3 c=litter*mix(vec3(1.00,0.95,0.72),vec3(0.86,0.84,0.67),wide);
   float green=smoothstep(0.56,0.80,patches+(wide-0.5)*0.35)*(1.0-gwEcoS.w)*0.68;
