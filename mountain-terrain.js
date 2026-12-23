@@ -449,7 +449,7 @@ vec3 ecFloor(vec2 p,vec3 eco){
         ${window.Forest?.mountainImageGrade||""}
         // 위성 영상은 숲의 밝기만 남기고, 수종과 계절은 생태 자료에서 다시 칠한다.
         float wooded=woodland*(1.0-granite)*(1.0-0.85*land.b);
-        diffuseColor.rgb=mix(diffuseColor.rgb,ecWood(gwTerrainP.xz,gwNrm,eco,luminance,gwCrownH,gwPix,distanceXZ),wooded);
+        if(wooded>0.004)diffuseColor.rgb=mix(diffuseColor.rgb,ecWood(gwTerrainP.xz,gwNrm,eco,luminance,gwCrownH,gwPix,distanceXZ),wooded);
         #if GW_FQ > 0
           if(wooded>0.01&&gwPix<14.0)gwBumpS=ecSlope(gwTerrainP.xz,gwCrownH,gwPix)*wooded*(1.0-nearGround)*(1.0-smoothstep(5.0,14.0,gwPix))*6.0;
         #endif

@@ -284,11 +284,16 @@ const FS_COLOR=`
   float gwNear = 1.0 - smoothstep( mix( 70.0, 240.0, gwCm ), mix( 210.0, 580.0, gwCm ), gwD ) * mix( 1.0, 0.70, smoothstep( 60.0, 200.0, gwD ) );
   if ( gwCanK > 0.001 ) {
     float gwLum = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-    vec3 gwFloor = ecFloor( gwP, eco );
+    vec3 gwFloor = diffuseColor.rgb, gwCol = vec3( 0.0 );
+    // 무게가 0 인 쪽은 계산하지 않는다(휴대폰)
+    if ( gwNear > 0.004 ) {
+      gwFloor = ecFloor( gwP, eco );
 #ifdef GW_GROUND
-    gwFloor = mix( diffuseColor.rgb, gwFloor, smoothstep( 35.0, 110.0, gwD ) ); // 발밑은 지면 스캔의 낙엽을 그대로 쓴다
+      gwFloor = mix( diffuseColor.rgb, gwFloor, smoothstep( 35.0, 110.0, gwD ) ); // 발밑은 지면 스캔의 낙엽을 그대로 쓴다
 #endif
-    vec3 gwCol = mix( ecWood( gwP, gwNrm, eco, gwLum, gwCrownH, gwPix, gwD ), gwFloor, gwNear );
+    }
+    if ( gwNear < 0.996 ) gwCol = ecWood( gwP, gwNrm, eco, gwLum, gwCrownH, gwPix, gwD );
+    gwCol = mix( gwCol, gwFloor, gwNear );
     diffuseColor.rgb = mix( diffuseColor.rgb, gwCol, gwCanK );
 #if GW_FQ > 0
     if ( gwPix < 14.0 ) gwSlope = ecSlope( gwP, gwCrownH, gwPix ) * gwCanK * ( 1.0 - gwNear ) * ( 1.0 - smoothstep( 5.0, 14.0, gwPix ) ) * 6.0;
