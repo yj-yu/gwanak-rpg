@@ -202,7 +202,7 @@ def pine(seed, tufts, spread=1.0):
     nodes = []
     for b in range(9):
         lean = (b / 8 - .5) * 2
-        stem, end = curve(r, HI * .5, HI * .97, lean * .95 * spread, HI * (.80 - .18 * abs(lean)) * (.8 + .25 * r.random()), lean * .35)
+        stem, end = curve(r, HI * .5, HI * .97, lean * .95 * spread, HI * (.74 - .20 * abs(lean)) * (.8 + .25 * r.random()), lean * .35)
         c.line(stem, 12, 4, (.10, .058, .032))
         for i in range(3, len(stem)):
             x, y = stem[i]
@@ -211,6 +211,7 @@ def pine(seed, tufts, spread=1.0):
                 twig, e2 = curve(r, x, y, end + side * .8, HI * (.09 + .08 * r.random()), -side * .5, 4)
                 c.line(twig, 6, 3, (.09, .055, .032))
                 nodes += [(*twig[-1], e2), (*twig[2], e2 - side * .2)]
+    nodes = [q for q in nodes if math.hypot(q[0] / HI - .5, q[1] / HI - .52) < .385]  # 다발이 칸 끝에서 잘리지 않게
     r.shuffle(nodes)
     total = min(tufts, len(nodes))
     for i, (x, y, a) in enumerate(nodes[:total]):

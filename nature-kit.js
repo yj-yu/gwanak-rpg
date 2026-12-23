@@ -348,7 +348,7 @@ function pineTree(b,sp,near,crownOnly,r){
   }
   const n=near?12:7;
   for(let k=0;k<n;k++){
-    const t=k/(n-1),h=low+(.93-low)*Math.pow(t,.85),a=f+k*GOLD,R=k===n-1?.03:(.31-.13*t)*(.80+.34*r()),at=axis(Math.min(1,h)),pad=(.225-.05*t)*(.9+.2*r());
+    const t=k/(n-1),h=low+(.93-low)*Math.pow(t,.85),a=f+k*GOLD,R=k===n-1?.03:(.31-.13*t)*(.80+.34*r())*(near?1:.78),at=axis(Math.min(1,h)),pad=(.225-.05*t)*(.9+.2*r());
     const c=[at[0]+Math.cos(a)*R,h*H+.02,at[2]+Math.sin(a)*R];
     if(near&&k<n-1){const from=axis(Math.max(.28,h-.10+.02*r()));b.limb([from,[(from[0]+c[0])*.5,from[1]+(c[1]-from[1])*.35-.01,(from[2]+c[2])*.5],[c[0],c[1]-.02,c[2]]],q=>.0092*(1.1-.75*q),4,()=>color(h*.9));}
     const shade=v=>{const x=(v[0]-c[0])/pad,y=(v[1]-c[1])/(pad*.62),z=(v[2]-c[2])/pad;return [[x*.7+v[0]*.8,y*.55+.62,z*.7+v[2]*.8],.44+.60*ramp(-.95,.75,y)];};
@@ -471,9 +471,14 @@ else {
 }
 #endif
 #endif`;
-// 먼 모양의 잎 덩이를 화면 쪽으로 펼친다
+// 화면을 보는 카드는 네 꼭짓점이 모두 가운데 점에서 출발한다. render.js 의 바람, 흔들림이 begin_vertex 를 바꿔도 카드가 찌그러지지 않는다
+const VEG_START=`vec3 gwFrom = ( gwVeg.w > 2.0001 || gwVeg.w < - 1.0001 ) && gwCard.w != 0.0 ? gwCard.xyz : position;
+#define position gwFrom
+#include <begin_vertex>
+#undef position`;
+// 잎 덩이를 화면 쪽으로 펼친다
 const VEG_FACE=`if ( ( gwVeg.w > 2.0001 || gwVeg.w < - 1.0001 ) && gwCard.w != 0.0 ) {
-  vec4 gwMid = vec4( transformed - position + gwCard.xyz, 1.0 ); vec2 gwOff = ( gwVeg.xy - 0.5 ) * vec2( abs( gwCard.w ), gwVeg.w > 0.0 ? gwVeg.w - 2.0 : - gwVeg.w - 1.0 );
+  vec4 gwMid = vec4( transformed, 1.0 ); vec2 gwOff = ( gwVeg.xy - 0.5 ) * vec2( abs( gwCard.w ), gwVeg.w > 0.0 ? gwVeg.w - 2.0 : - gwVeg.w - 1.0 );
   #ifdef USE_INSTANCING
     gwMid = instanceMatrix * gwMid; gwOff *= vec2( length( instanceMatrix[0].xyz ), length( instanceMatrix[1].xyz ) );
   #endif
@@ -540,7 +545,7 @@ if ( vMapUv.y < 0.25 ) {
 #endif`;
 function vegShader(shader,needle){
   shader.uniforms.gwHero=U_HERO;shader.uniforms.gwTone=U_TONE;
-  shader.vertexShader="attribute vec4 gwVeg;\nattribute vec4 gwCard;\nuniform vec4 gwHero;\nuniform vec4 gwTone;\nvarying vec2 vGwBloom;\n"+shader.vertexShader.replace("#include <color_vertex>",VEG_VERTEX).replace("#include <project_vertex>",VEG_FOLD);
+  shader.vertexShader="attribute vec4 gwVeg;\nattribute vec4 gwCard;\nuniform vec4 gwHero;\nuniform vec4 gwTone;\nvarying vec2 vGwBloom;\n"+shader.vertexShader.replace("#include <color_vertex>",VEG_VERTEX).replace("#include <begin_vertex>",VEG_START).replace("#include <project_vertex>",VEG_FOLD);
   let head="varying vec2 vGwBloom;\nfloat gwLeaf = 1.0;\n";
   if(barkNormal){shader.uniforms.gwBark={value:barkNormal};head="#define GW_BARK_N\nuniform sampler2D gwBark;\nconst float gwBarkRow = "+(needle?"0.0":"0.5")+";\n"+head;}
   shader.fragmentShader=head+shader.fragmentShader.replace("#include <lights_lambert_pars_fragment>",VEG_LIGHT).replace("#include <map_fragment>",VEG_MAP).replace("#include <normal_fragment_begin>",VEG_BARK).replace("#include <emissivemap_fragment>",VEG_GLOW);
@@ -549,7 +554,7 @@ function vegShader(shader,needle){
 const planted=new Set(),PAINT=new T.Color();
 // K.leafMat 용: 카드 면만 잎 사진을 읽고 둥근 노멀을 쓴다. 꽃 송이는 초록 인스턴스에서 접는다
 function leafCards(sh){
-  sh.vertexShader="attribute vec4 gwVeg;\nattribute vec4 gwCard;\nvarying vec4 vGwCard;\n"+sh.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\nvec3 gwRound = normalize( transformedNormal );\n"+VEG_FACE.replace("#ifndef FLAT_SHADED\n    vNormal = normalize( vNormal +","#if 1\n    gwRound = normalize( gwRound +")+
+  sh.vertexShader="attribute vec4 gwVeg;\nattribute vec4 gwCard;\nvarying vec4 vGwCard;\n"+sh.vertexShader.replace("#include <begin_vertex>",VEG_START).replace("#include <project_vertex>","#include <project_vertex>\nvec3 gwRound = normalize( transformedNormal );\n"+VEG_FACE.replace("#ifndef FLAT_SHADED\n    vNormal = normalize( vNormal +","#if 1\n    gwRound = normalize( gwRound +")+
     "\nvGwCard = vec4( gwRound, step( 1.5, gwVeg.w ) );\n#ifdef USE_INSTANCING_COLOR\nif ( leaf > 0.9 && gwVeg.w > 1.5 && instanceColor.g >= instanceColor.r ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );\n#endif");
   sh.fragmentShader="varying vec4 vGwCard;\n"+sh.fragmentShader.replace("#include <map_fragment>","diffuseColor *= mix( vec4( 1.0 ), texture2D( map, vMapUv ), vGwCard.w );")
     .replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nif ( vGwCard.w > 0.5 ) normal = normalize( vGwCard.xyz );");
@@ -564,7 +569,7 @@ if(Woodland)(function(){
   const materials=[false,true].map(needle=>{
     const m=original.material(needle?"pine":"broad");
     m.alphaTest=.36;m.onBeforeCompile=shader=>vegShader(shader,needle);
-    m.customProgramCacheKey=()=>"woodland-veg1"+(needle?"n":"b")+(barkNormal?"+":"");
+    m.customProgramCacheKey=()=>"woodland-veg2"+(needle?"n":"b")+(barkNormal?"+":"");
     delete m.userData.gwTree;// render.js 가 바람을 다시 입힌다(새 도형을 보면 treeTick 이 부른다)
     m.needsUpdate=true;return m;
   });
@@ -630,14 +635,24 @@ if(Woodland)(function(){
   Woodland.bushGeometry=()=>solidBush||(solidBush=oldBush());
   if(oldBush)solidBush=oldBush();
 
+  // render.js 의 먼 나무 판은 구운 초록 그림에 인스턴스 색을 그대로 곱해 벚꽃과 단풍이 갈색이 된다.
+  // 가까운 나무와 같이 명암만 남겨 색을 입히고 줄기는 물들이지 않는다(기존 고리 뒤에 이어 붙임)
+  function dressImpostor(mesh){
+    const m=mesh.material;if(m.userData.gwVeg)return;m.userData.gwVeg=1;const hook=m.onBeforeCompile,key=m.customProgramCacheKey;
+    m.onBeforeCompile=function(sh,renderer){hook.call(this,sh,renderer);sh.fragmentShader=sh.fragmentShader.replace("diffuseColor.rgb *= vGwC * gwTint",
+      "float gwCrown=smoothstep(0.22,0.36,vMapUv.y);float gwWarm=smoothstep(0.025,0.24,vGwC.r-vGwC.g)*gwCrown;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(0.22,0.67,0.11))*4.2),gwWarm);diffuseColor.rgb *= mix(vec3(1.0),vGwC,gwCrown) * gwTint");};
+    m.customProgramCacheKey=function(){return key.call(this)+"|veg";};m.needsUpdate=true;
+  }
+
   /* 가까운 나무: 카메라 둘레의 몇 그루를 정밀한 모양으로 */
-  const HERO={cap:SMALL?9:22,range:SMALL?20:34,meshes:new Map(),x:1e9,z:1e9,at:0,shown:0};
+  const HERO={cap:SMALL?8:19,range:SMALL?20:34,meshes:new Map(),x:1e9,z:1e9,at:0,shown:0};
   let sources=[];const E=new T.Matrix4(),at=new T.Vector3();
   const heroOn=QS.get("veg")!=="0";
   function adopt(){
     const G=window.__g;if(!G||!G.scene)return;sources=[];
     G.scene.traverse(o=>{
       if(!o.isMesh||!o.geometry||o.userData.gwHero)return;const m=o.material;
+      if(o.userData.gwImp&&o.geometry.attributes.gwC){dressImpostor(o);return;}
       if(!o.geometry.userData.wood){
         if(m&&m.name&&m.name.startsWith("woodland-")){if(!upgrade(o))return;}else{if(o.isInstancedMesh)dressSolid(o);if(!o.geometry.userData.wood)return;}
       }
