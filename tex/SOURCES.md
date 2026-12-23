@@ -83,3 +83,8 @@ PY
 - `asphalt.jpg`, `asphalt-1k.webp`, `asphalt-normal.jpg` — Amal Kumar의 2 m 아스팔트 스캔. 관악캠퍼스 공대 도로 사진에 맞춰 갈색 바인더를 회색으로 조정하고 골재 명암을 유지했다. [Poly Haven · Asphalt 05](https://polyhaven.com/a/asphalt_05)
 - `paver.jpg`, `paver-1k.webp`, `paver-normal.jpg` — Charlotte Baglioni의 2 m 헤링본 포장 스캔. 벽돌별로 회갈색·적갈색을 입히고 줄눈과 마모 형상은 원본을 사용했다. [Poly Haven · Herringbone Pavement](https://polyhaven.com/a/herringbone_pavement)
 - 두 스캔의 라이선스는 [CC0](https://polyhaven.com/license)다.
+
+## 지면 디테일 (2026-12-24, ground-detail.js)
+
+- `ground-grass.webp`, `ground-worn.webp`, `ground-soil.webp`, `ground-litter.webp`, `ground-stone.webp`, `ground-needle.webp`: ambientCG 스캔 [Grass004](https://ambientcg.com/a/Grass004), [Ground037](https://ambientcg.com/a/Ground037), [Ground103](https://ambientcg.com/a/Ground103), [Ground023](https://ambientcg.com/a/Ground023), [Ground109](https://ambientcg.com/a/Ground109), [Ground076](https://ambientcg.com/a/Ground076). 라이선스 [CC0](https://docs.ambientcg.com/license/).
+- 512 × 1024 한 장에 위 절반은 색, 아래 절반은 높이. 큰 명암 기울기를 75% 걷어 반복이 덜 보이게 했다. 합계 약 660KB. 휴대폰(낮음)은 grass, soil, litter 세 장(약 365KB)만 받는다. 화면의 평균색은 이 사진이 아니라 ground-detail.js 의 계절별 색표가 정한다.
