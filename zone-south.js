@@ -282,7 +282,9 @@ function tileUV(t,fu,fv){const col=t&7,row=t>>3;return [(col+0.008+fu*0.984)/8,1
 function trimUV(r,fu,fv){const col=r&3,row=r>>2;return [(col+0.03+fu*0.94)/4,1-(row+1)/4+(0.03+fv*0.94)/4];}
 function* facadeAtlas(S){
   const W8=S/8,H4=S/4;const height=H4*FACADE_ROWS;
-  const [c,g]=cv(S,height),[ce,ge]=cv(S/2,height/2),[cr,gr]=cv(S/4,height/4);
+  // 세로는 이미 1m 에 67px 이므로 가로만 두 배로 촘촘하게 그린다
+  const dense=window.WallWear?.sharp()||1;
+  const [c,g]=cv(S*dense,height),[ce,ge]=cv(S/2,height/2),[cr,gr]=cv(S/4,height/4);g.scale(dense,1);
   ge.fillStyle="#000";ge.fillRect(0,0,ce.width,ce.height);gr.fillStyle="rgb(0,235,0)";gr.fillRect(0,0,cr.width,cr.height);
   const mx=W8/BAYM,my=H4/FLM;let X0=0,Y0=0;
   let activeTile;
@@ -3009,6 +3011,18 @@ function* build(){
   const MF=mk(),MFd=mk();
   const MT=new T.MeshLambertMaterial({color:"#ffffff",map:yield* trimAtlas(MOBILE?128:256),vertexColors:true});
   if(window.NightLights&&NightLights.patch){try{NightLights.patch(MF,{kind:"lab",cells:[1,1],base:1,seed:31});NightLights.patch(MFd,{kind:"dorm",cells:[1,1],base:1,seed:57});}catch(e){}}
+  if(window.WallWear){
+    const K=WallWear.K,cls=[],finish=[];
+    const put=(list,kind,ids)=>{for(const id of ids)list[id]=kind;};
+    put(cls,[K.BRICK,.24,.075],[TL.BEI,TL.BEIb,TL.RED,TL.REDb,TL.DRK,TL.DRKb,TL.BRN,TL.BRNb,TL.WELFARE,TL.TAN,TL.FAMILY,TL.OCULUS,TL.FAMILY_END,TL.BTL,TL.BTL_BLANK,TL.ASIA,TL.ASIA_SIGN,TL.DAELIM]);
+    put(cls,K.STONE,[TL.STN,TL.STNb,TL.BGP,TL.BGPb,TL.CRM,TL.GLOBAL,TL.GLOBAL_BLANK,TL.CJ_STONE,TL.CJ_SIGN,TL.DORM_TILE]);
+    put(cls,K.METAL,[TL.MTL,TL.MTLb,TL.DGR,TL.DGRb,TL.ORG,TL.YEL,TL.STL,TL.LOTTE_SIGN]);
+    put(cls,K.PAINT,[TL.WTE,TL.APS,TL.APW,TL.HNK,TL.WHITE_END,TL.DORM_WHITE,TL.DORM_STAIR,TL.BK_LEFT,TL.BK_RIGHT,TL.FAMILY_AC]);
+    for(const [tile,brick] of window.CampusFacades60?.tiles||[])cls[tile]=brick?[K.BRICK,.24,.075]:K.STONE;
+    for(const m of [MF,MFd])WallWear.patch(m,{name:"south",cells:[8,FACADE_ROWS],size:[BAYM,FLM],inset:[.008,.008],cls});
+    put(finish,K.PAINT,[TR.W,TR.LG,TR.DG,TR.BE,TR.YE,TR.PK,TR.BR,TR.TE,TR.CR]);put(finish,K.BRICKTONE,[TR.RB]);put(finish,K.METAL,[TR.BK]);
+    WallWear.patch(MT,{name:"south-trim",cells:[4,4],size:[1,1],inset:[.03,.03],cls:finish});
+  }
   window.Render?.prepareProbeGlazing?.(MF);
   window.Render?.prepareProbeGlazing?.(MFd);
   addEventListener("gwanak:env",e=>{const em=e&&e.detail&&e.detail.envMap;if(em){for(const m of [MF,MFd]){m.envMap=em;m.needsUpdate=true;}}});

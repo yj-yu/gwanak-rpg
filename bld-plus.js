@@ -52,7 +52,8 @@ function signUV(name,fu,fv){const i=Math.max(0,SIGNS.indexOf(name)),t=SIGNT[i>>2
 function cv(w,h){const c=document.createElement("canvas");c.width=w;c.height=h||w;return [c,c.getContext("2d")];}
 function texOf(c,srgb,rep){const t=new T.CanvasTexture(c);if(srgb)t.colorSpace=T.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t;}
 function* atlas(S){
-  const [c,g]=cv(S,S),RS=S/4,[cr,gr]=cv(RS,RS);gr.fillStyle="rgb(0,236,0)";gr.fillRect(0,0,RS,RS);
+  const dense=window.WallWear?.sharp()||1;
+  const [c,g]=cv(S*dense,S*dense),RS=S/4,[cr,gr]=cv(RS,RS);g.scale(dense,dense);gr.fillStyle="rgb(0,236,0)";gr.fillRect(0,0,RS,RS);
   const TW=S/NC,mx=TW/BAYM;
   let X0=0,Y0=0;// 현재 칸의 왼쪽 위(px)
   const PX=x=>X0+x*mx,PY=y=>Y0+TW-y*mx;// 미터 → 칸 안 px(y 는 아래에서 위로)
@@ -177,6 +178,12 @@ function* atlas(S){
     g.save();g.beginPath();g.rect(X0,Y0,TW,TW);g.clip();paint();g.restore();
   }
   return {map:texOf(c,true),rm:texOf(cr,false)};}
+// 칸마다 외벽 재질 종류(wall-wear.js)
+function wearClasses(){
+  const K=WallWear.K,cls=[],put=(kind,ids)=>{for(const id of ids)cls[id]=kind;};
+  put(K.BRICK,[TL.BUFW,TL.BUF,TL.BUFB,TL.RBW,TL.RB,TL.RRND,TL.VRW,TL.VR,TL.VBW,TL.VB,TL.BRW,TL.BR]);
+  put(K.STONE,[TL.TAUW,TL.TAU,TL.TAUT,TL.GPW,TL.GP,TL.STONE,TL.KBW,TL.KBX]);put(K.CONC,[TL.STANDW]);put(K.METAL,[TL.DARK]);
+  put(K.PAINT,[TL.DOOR,TL.TAUB,TL.WHITE,TL.APTW,TL.APTB,TL.APT,TL.STUW,TL.STU]);return cls;}
 function nightMask(){const CW=24,[c,g]=cv(CW*NT,CW);g.fillStyle="#000";g.fillRect(0,0,CW*NT,CW);const k=CW/BAYM;
   for(const t in WINR){for(const r of WINR[t]){g.fillStyle="#fff";g.fillRect(+t*CW+r[0]*k+0.5,CW-r[3]*k+0.5,(r[2]-r[0])*k-1,(r[3]-r[1])*k-1);}}
   const tx=texOf(c,true,true);tx.channel=1;tx.anisotropy=1;return tx;}
@@ -465,7 +472,8 @@ function* build(){
   const S=MOBILE?512:1024;const at=yield* atlas(S);yield;const mask=nightMask();
   const env=()=>(window.Render&&Render.envMap)||G.scene.environment||null;
   const mk=(kind,seed)=>{const m=new T.MeshStandardMaterial({color:"#ffffff",map:at.map,roughness:1,metalness:1,roughnessMap:at.rm,metalnessMap:at.rm,vertexColors:true,emissive:0xffe2b8,emissiveMap:mask,emissiveIntensity:0,envMapIntensity:0.8});
-    if(env())m.envMap=env();if(window.NightLights&&!NightLights.off){try{NightLights.patch(m,{kind,cells:[NT,1],base:1,seed});}catch(e){}}return m;};
+    if(env())m.envMap=env();if(window.NightLights&&!NightLights.off){try{NightLights.patch(m,{kind,cells:[NT,1],base:1,seed});}catch(e){}}
+    window.WallWear?.patch(m,{name:"bplus-"+kind,cells:[NC,NC],size:[BAYM,BAYM],inset:[.008,.008],cls:wearClasses()});return m;};
   const MATS={dorm:mk("dorm",31),lab:mk("lab",37)};
   addEventListener("gwanak:env",e=>{const em=e&&e.detail&&e.detail.envMap;if(em)for(const k in MATS){MATS[k].envMap=em;MATS[k].needsUpdate=true;}});
   const near=MOBILE?450:700,merge=QS.get("bpmerge")!=="0",cellSize=250;

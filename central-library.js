@@ -568,6 +568,8 @@ function run(G){
   const foundation=(x,z)=>Math.min(hAt(x,z),surface(x,z));
   const B62=G.B.find(b=>b.dong==="62"),B621=G.B.find(b=>b.dong==="62-1");if(!B62||!B621){API.error="no 62/62-1";API.ready=true;return;}
   LOW=MOBILE||(window.Render&&Render.tier==="low");const MAT=makeMat();if(LOW)MAT.defines={CL_LOW:""};
+  // 유리 갈래는 거칠기(clR)가 0.34 이하다. 나머지 면만 풍화하고, 석재 벽에 실내 칸이 비치던 유령 창을 막는다
+  window.WallWear?.patch(MAT,{name:"library",kind:WallWear.K.AUTO,mask:"wwGl=step(0.0,clR)*step(clR,0.34);wwOpq=1.0-wwGl;"});
   const facadeLods=[];
   function installFacade(b,body,panels,edges,detail){
     const base=b.mesh.position.y,permanent=body.indices.length,far=toGeo(body,base,panels);
