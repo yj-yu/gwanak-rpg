@@ -174,9 +174,9 @@ function leafGeo(hedge,cards){const pos=[],nor=[],uv=[],al=[],idx=[],v=(x,y,z,nx
     for(const [i,[z,y]] of S.entries())for(const x of [-.53,.53])v(x,y,z,0,Math.max(.15,y-.45)*1.5,z*2,x+.53,w[i],1,ao(y));
     for(let i=0;i<S.length-1;i++){const a=i*2;idx.push(a,a+1,a+3,a,a+3,a+2);}
     for(const sx of [-1,1]){const c=v(sx*.53,.5,0,sx,.2,0,.5,.5,1,.7),b=pos.length/3;for(const [z,y] of S)v(sx*.53,y,z,sx,.3,z,z+.5,y,1,ao(y));for(let i=0;i<S.length-1;i++)sx>0?idx.push(c,b+i,b+i+1):idx.push(c,b+i+1,b+i);idx.push(...(sx>0?[c,b+S.length-1,b]:[c,b,b+S.length-1]));}}
-  else if(!cards){const N=LOW?6:8,RG=[[.40,0],[.49,.38],[.38,.76]];for(const [r,y] of RG)for(let i=0;i<=N;i++){const a=i/N*Math.PI*2,k=1+.10*Math.sin(a*3+y*5);v(Math.cos(a)*r*k,y,Math.sin(a)*r*k,Math.cos(a),y*1.4+.1,Math.sin(a),i/N*3,y*1.2,1,ao(y));}
+  else if(!cards){const N=LOW?6:8,RG=[[.40,0],[.49,.38],[.38,.76]];for(const [r,y] of RG)for(let i=0;i<=N;i++){const a=i/N*Math.PI*2,k=1+.10*Math.sin(a*3+y*5);v(Math.cos(a)*r*k,y,Math.sin(a)*r*k,Math.cos(a),y*1.4+.1,Math.sin(a),i/N*3,y*.72,1,ao(y));}
     for(let q=0;q<RG.length-1;q++)for(let i=0;i<N;i++){const a=q*(N+1)+i,b=a+N+1;idx.push(a,b,a+1,a+1,b,b+1);}
-    const t=v(0,.93,0,0,1,0,.5,1.5,1,1.05);for(let i=0;i<N;i++){const a=(RG.length-1)*(N+1)+i;idx.push(a,t,a+1);}}
+    const t=v(0,.93,0,0,1,0,0,0,1,1.05),b=pos.length/3,[r,y]=RG[2];for(let i=0;i<=N;i++){const a=i/N*Math.PI*2,k=1+.10*Math.sin(a*3+y*5),x=Math.cos(a)*r*k,z=Math.sin(a)*r*k;v(x,y,z,Math.cos(a),y*1.4+.1,Math.sin(a),x*1.1,z*1.4,1,ao(y));}for(let i=0;i<N;i++)idx.push(b+i,t,b+i+1);}
   else{const r=rng(hedge?77:91),n=hedge?(LOW?9:19):(LOW?9:20);
     for(let i=0;i<n;i++){let x,y,z,nx,ny,nz,s;
       if(hedge){const t=(i+.5)/n;x=(t-.5)*1.02+(r()-.5)*.1;const w=i%3;if(w===0){y=.93;z=(r()-.5)*.6;nx=(r()-.5)*.5;ny=1;nz=z*.8;}else{const sd=w===1?1:-1;y=.38+r()*.42;z=sd*.46;nx=(r()-.5)*.6;ny=.45;nz=sd;}s=.20+r()*.07;}
@@ -288,7 +288,7 @@ function clip(P0,x0,z0,x1,z1){let p=P0;for(const [ax,v,s] of [[0,x0,1],[0,x1,-1]
 
 /* ───────── 6) 옥상: 위에서 본 높이 칸 ───────── */
 const RS=.5,roofQ=[],roofs=new Map();API.roofAt=d=>{const r=roofs.get(String(d));return r?{levels:r.levels,placed:r.placed,skipped:r.skipped}:null;};
-const ROOFCOL={green:["#7fa58c",L.roof],grey:["#b3b5b4",L.roof],white:["#e6e6e2",L.roof],gravel:["#e8e5dd",3],metal:["#b9c1c6",L.roof],brown:["#a88670",L.roof]};
+const ROOFCOL={green:["#86a290",L.roof],grey:["#b3b5b4",L.roof],white:["#e6e6e2",L.roof],gravel:["#e8e5dd",3],metal:["#b9c1c6",L.roof],brown:["#a88670",L.roof]};
 function* roofGrid(b){let best=0,ang=0;for(let i=0,j=b.p.length-1;i<b.p.length;j=i++){const dx=b.p[i][0]-b.p[j][0],dz=b.p[i][1]-b.p[j][1],l=Math.hypot(dx,dz);if(l>best){best=l;ang=Math.atan2(dz,dx);}}
   const c=Math.cos(ang),s=Math.sin(ang),[cx,cz]=b.c,uv=(x,z)=>[(x-cx)*c+(z-cz)*s,-(x-cx)*s+(z-cz)*c],P0=b.p.map(p=>uv(p[0],p[1])),bb=box2(P0),u0=bb[0]-RS,v0=bb[1]-RS,nu=Math.ceil((bb[2]-u0)/RS)+2,nv=Math.ceil((bb[3]-v0)/RS)+2;
   if(nu*nv>400000)return null;const mask=new Uint8Array(nu*nv),H=new Float32Array(nu*nv).fill(-1e9);let nm=0;
@@ -334,7 +334,16 @@ function* buildRoof(job){const {d,base,items,garden}=job,b=job.b,g=yield* roofGr
   const at=(i,j)=>{const u=g.u0+i*RS,v=g.v0+j*RS;return [g.cx+u*g.c-v*g.s,g.cz+u*g.s+v*g.c];};
   const slab=(i,j,w,h,y,col,l,u)=>{const a=at(i,j+h),b2=at(i+w,j+h),c=at(i+w,j),e=at(i,j),t=1/u;bag.quad([a[0],y,a[1]],[b2[0],y,b2[1]],[c[0],y,c[1]],[e[0],y,e[1]],col,l,[i*RS*t,(j+h)*RS*t],[(i+w)*RS*t,(j+h)*RS*t],[(i+w)*RS*t,j*RS*t],[i*RS*t,j*RS*t]);};
   const inner=(k,i,j)=>i>0&&j>0&&i<g.nu-1&&j<g.nv-1&&g.mask[k-1]&&g.mask[k+1]&&g.mask[k-g.nu]&&g.mask[k+g.nu];
-  yield;const [bc,bl]=ROOFCOL[base]||[];if(bc)rects(g,(k,i,j)=>inner(k,i,j)?levelOf(g,k):null,(l,i,j,w,h)=>slab(i,j,w,h,l.y+.03,bc,bl,bl===3?1.6:4));yield;
+  yield;const [bc,bl]=ROOFCOL[base]||[];
+  if(bc){const u=bl===3?1.6:5.5,P1=b.p.map(p=>g.uv(p[0],p[1])),lv=new Array(g.nu*g.nv).fill(null);for(let k=0;k<lv.length;k++)lv[k]=levelOf(g,k)||null;yield;
+    // 바로 옆이 난간이나 옥탑처럼 더 높은 칸이면 그 밑까지 깔아 톱니가 보이지 않게 한다
+    const wide=lv.slice();for(let j=1;j<g.nv-1;j++)for(let i=1;i<g.nu-1;i++){const k=j*g.nu+i;if(lv[k])continue;for(const q of [-1,1,-g.nu,g.nu,-g.nu-1,-g.nu+1,g.nu-1,g.nu+1]){const l=lv[k+q];if(l&&(g.H[k]>l.y||!g.mask[k])){wide[k]=l;break;}}}yield;
+    const full=(k,i,j)=>inner(k,i,j)&&g.mask[k-g.nu-1]&&g.mask[k-g.nu+1]&&g.mask[k+g.nu-1]&&g.mask[k+g.nu+1];
+    rects(g,(k,i,j)=>full(k,i,j)?wide[k]:null,(l,i,j,w,h)=>slab(i,j,w,h,l.y+.03,bc,bl,u));yield;
+    rects(g,(k,i,j)=>wide[k]&&!full(k,i,j)?wide[k]:null,(l,i,j,w,h)=>{const c=clip(P1,g.u0+i*RS,g.v0+j*RS,g.u0+(i+w)*RS,g.v0+(j+h)*RS);if(c.length<3||area(c)<.005)return;
+      const W=c.map(([a,q])=>[g.cx+a*g.c-q*g.s,l.y+.03,g.cz+a*g.s+q*g.c]),T2=c.map(([a,q])=>[(a-g.u0)/u,(q-g.v0)/u]);
+      for(let [x,y,z] of T.ShapeUtils.triangulateShape(c.map(q=>new T.Vector2(q[0],q[1])),[])){if((c[y][0]-c[x][0])*(c[z][1]-c[x][1])-(c[z][0]-c[x][0])*(c[y][1]-c[x][1])>0)[y,z]=[z,y];bag.quad(W[x],W[y],W[z],W[z],bc,bl,T2[x],T2[y],T2[z],T2[z]);bag.p.length-=9;bag.n.length-=9;bag.c.length-=9;bag.d.length-=9;}});}
+  yield;
   for(const P0 of garden){rects(g,(k,i,j)=>{if(!inner(k,i,j)||g.occ[k])return null;const p=at(i+.5,j+.5);return pip(p[0],p[1],P0)?levelOf(g,k):null;},(l,i,j,w,h)=>{if(w*h<4)return;const m=at(i+w/2,j+h/2);bag.box({x:m[0],y:l.y,z:m[1],c:g.c,s:g.s},0,0,0,w*RS,.22,h*RS,"#cfcdc6",-1,1,{top:"#d6e6bf",topL:8});
       const r=rng(i*977+j),n=Math.floor(w*h*RS*RS/3.2);for(let q=0;q<n;q++){const p=at(i+1+r()*(w-2),j+1+r()*(h-2));plantBush(P.shrub,r()<.5?0:r()<.6?1:2,p[0],l.y+.18,p[1],r()*6,.7+r()*.4,.4+r()*.35,.7+r()*.4,0,r());}
       for(let a=j;a<j+h;a++)for(let q=i;q<i+w;q++)g.occ[a*g.nu+q]=1;});yield;}
@@ -362,17 +371,17 @@ function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.no
   z.state="ready";z.ms=Math.round(performance.now()-t0);cnt("zones");}
 
 /* ───────── 8) 주차 차 ───────── */
-const parkQ=[],KIND={sedan:["avante","grandeur"],suv:["tucson","sorento"],hatch:["ray","avante"],van:["ray","sorento"],truck:["sorento"],compact:["ray"],bus:["sorento"]};
+const parkQ=[],KIND={sedan:["avante","grandeur"],suv:["tucson","sorento"],hatch:["ray"],van:["ray"],truck:["sorento"],compact:["ray"],bus:["sorento"]};
 function cars(J,rnd){const o=[],add=(x,z,yaw,k)=>{const c=Math.floor(x/160)+","+Math.floor(z/160);let g=o.find(q=>q.c===c);if(!g)o.push(g={c,x:0,z:0,l:[]});g.l.push([x,z,yaw,k]);g.x+=x;g.z+=z;};
   for(const [x,z,y,k] of J.cars||[])add(x/10,z/10,y,CK[k]);
   for(const [ax,az,bx,bz,y,n,f] of J.carRows||[])for(let i=0;i<n;i++){if(rnd()*100>f*Q.carFill)continue;const t=n>1?i/(n-1):.5;add((ax+(bx-ax)*t)/10+(rnd()-.5)*.15,(az+(bz-az)*t)/10+(rnd()-.5)*.25,y+(rnd()<.18?180:0)+(rnd()-.5)*3,["sedan","suv","sedan","suv","compact"][Math.floor(rnd()*5)]);}
   for(const g of o){g.x/=g.l.length;g.z/=g.l.length;}return o;}
-function park(g){if(!window.CampusCars||!window.FleetSpawn)return;const out=[],alt=strSeed(g.c)%2;
+function park(g){if(!window.CampusCars||!window.FleetSpawn)return;const out=[],alt=strSeed(g.c)%2;let n=alt;
   for(let [x,z,yaw,k] of g.l){if(R.isRoad(x,z,true)||R.isCrosswalk(x,z)||R.isSidewalk(x,z)||G.buildingAt(x,z,0)||bldDist(x,z,1.1)<1.1)continue;const ra=R.roadAt(x,z);if(ra&&ra.dist<ra.half-1.6){cnt("carSkip");continue;}
     const pw=PH.get(key(x,z));if(pw&&pw.some(([a,b,w])=>seg(x,z,a,b)<w+.6)){cnt("carSkip");continue;}
     if(out.some(c=>Math.hypot(c.x-x,c.z-z)<2.1)||!CampusCars.parked(x,z,2.3).next().done||treeNear(x,z,1.2)){cnt("carSkip");continue;}
-    // 모델은 자리 해시로 정해진다(모두에게 같게). 20cm 안에서 자리를 옮겨 원하는 차급이 나오게 하고, 한 칸에 모델 셋만 쓴다
-    const want=k==="hatch"||k==="compact"?["ray"]:[(KIND[k]||KIND.sedan)[alt]||KIND[k][0]];let bx=x,bz=z,ok=false;for(let i=0;i<81&&!ok;i++){const a=x+((i%9)-4)*.1,b=z+(Math.floor(i/9)-4)*.1;if(want.includes(FleetSpawn.parkedModel(a,b))){bx=a;bz=b;ok=true;}}
+    // 모델은 자리 해시로 정해진다(모두에게 같게). 20cm 안에서 자리를 옮겨 원하는 차급이 나오게 하고, 한 칸에 모델 넷만 쓴다
+    const l=KIND[k]||KIND.sedan,want=k==="sedan"?[l[++n%2]]:[l[alt]||l[0]];let bx=x,bz=z,ok=false;for(let i=0;i<81&&!ok;i++){const a=x+((i%9)-4)*.1,b=z+(Math.floor(i/9)-4)*.1;if(want.includes(FleetSpawn.parkedModel(a,b))){bx=a;bz=b;ok=true;}}
     const ry=Math.PI-yaw*Math.PI/180,dx=Math.sin(ry),dz=Math.cos(ry),h=R.vehH||sy;out.push({x:bx,z:bz,y:h(bx,bz)+.02,ry,rx:-Math.atan2(h(bx+dx*1.3,bz+dz*1.3)-h(bx-dx*1.3,bz-dz*1.3),2.6),rz:Math.atan2(h(bx+dz*.8,bz-dx*.8)-h(bx-dz*.8,bz+dx*.8),1.6)});}
   if(out.length){CampusCars.place(root,out,!LOW,Q.cars);cnt("cars",out.length);}}
 
