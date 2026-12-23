@@ -247,8 +247,10 @@ function* build(G,R){const T=THREE,scene=G.scene,gH=(R&&R.groundHeight)||G.hAt;
   cells.forEach((c,i)=>{o3.position.set(c[0],c[2],c[1]);o3.rotation.set(0,0,0);o3.scale.set(1,1,1);o3.updateMatrix();soilM.setMatrixAt(i,o3.matrix);});soilM.count=cells.length;
   const leafG=new T.IcosahedronGeometry(0.5,0);leafG.translate(0,0.5,0);
   const flG=new T.IcosahedronGeometry(0.5,0);flG.translate(0,0.5,0);
-  const leafM=new T.InstancedMesh(leafG,new T.MeshLambertMaterial({color:"#ffffff",flatShading:true}),Math.max(1,plant.length));
-  const flM=new T.InstancedMesh(flG,new T.MeshLambertMaterial({color:"#ffffff",flatShading:true}),Math.max(1,plant.length));
+  // 잎과 꽃은 사진 잎 카드(nature-kit.js). 아직 안 읽혔으면 예전 다면체
+  const kit=window.NatureKit?.tuftGeo?window.NatureKit:null,flat=()=>new T.MeshLambertMaterial({color:"#ffffff",flatShading:true}),card=kit&&kit.leafMat();
+  const leafM=new T.InstancedMesh(kit?kit.tuftGeo(false):leafG,card||flat(),Math.max(1,plant.length));
+  const flM=new T.InstancedMesh(kit?kit.tuftGeo(true):flG,card||flat(),Math.max(1,plant.length));
   leafM.count=flM.count=plant.length;API.stats.flowers=plant.length;
   for(const m of [curbM,soilM,leafM,flM]){m.receiveShadow=true;m.castShadow=false;root.add(m);}
   curbM.name="beds-curb";soilM.name="beds-soil";leafM.name="beds-leaf";flM.name="beds-flower";
@@ -258,7 +260,7 @@ function* build(G,R){const T=THREE,scene=G.scene,gH=(R&&R.groundHeight)||G.hAt;
     plant.forEach((p,i)=>{const [x,y,z,sc,band,id,kind]=p;
       // 잎(아래): 겨울엔 회양목처럼 둥글고 낮게, 그 밖엔 꽃 아래 잎 덤불
       const lh=win?0.32:0.16,lw=win?0.5:0.34;o3.position.set(x,y+0.02,z);o3.rotation.set(0,hash(i,7)*6.28,0);o3.scale.set(lw*sc,lh*sc,lw*sc);o3.updateMatrix();leafM.setMatrixAt(i,o3.matrix);
-      col.set(P.leaf).offsetHSL((hash(i,3)-0.5)*0.03,0,(hash(i,5)-0.5)*0.06);if(win)col.lerp(c2.set("#f2f6fa"),hash(i,9)<0.6?0.55:0.3);leafM.setColorAt(i,col);
+      col.set(P.leaf).offsetHSL((hash(i,3)-0.5)*0.03,0,(hash(i,5)-0.5)*0.06);if(win)col.lerp(c2.set("#f2f6fa"),hash(i,9)<0.6?0.55:0.3);if(kit)col.multiplyScalar(2.2);leafM.setColorAt(i,col);// 잎 사진에 곱해지므로 밝게
       // 꽃(위): 띠/군락 색, 가장자리(-1)는 잎만. 겨울은 꽃 없음
       if(win||band<0||!P.fl.length){o3.scale.set(0,0,0);o3.updateMatrix();flM.setMatrixAt(i,o3.matrix);flM.setColorAt(i,col.set("#ffffff"));return;}
       const grp=P.fl[(band+id)%P.fl.length];const hk=hash(i,11);col.set(hk<0.72?grp[0]:grp[1+Math.floor((hk-0.72)/0.28*(grp.length-1))]||grp[0]);// 띠마다 한 색이 주가 되게

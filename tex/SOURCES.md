@@ -72,14 +72,16 @@ PY
 - `gate-steel.jpg`, `gate-steel-normal.jpg`는 이 정문을 위해 절차적으로 만든 512px 타일이다. 판금 이음매, 접시머리 체결부와 압연 결의 위치를 두 맵에서 맞췄다. 기둥과 가로대의 비례는 기존 `photos/main-gate.jpg`를 참고했다.
 - `gate-zelkova.webp`는 OpenAI ImageGen으로 만든 느티나무 전신 컷아웃을 투명 WebP로 축소한 것이다. 정문 난간 밖 나무 세 줄의 인스턴스가 공유한다.
 
-## 산책로 근거리 수목
-
-- `woodland-pine.webp`는 Rico Cilliers·Rob Tuytel의 CC0 **Pine Sapling Medium** 중 B형을 Blender에 불러와 직교하는 두 방향에서 투명 배경으로 렌더링한 1024×768 아틀라스다. 발밑을 기준으로 좌우 사진을 맞췄다. [Poly Haven 원본 모델](https://polyhaven.com/a/pine_sapling_medium) · [CC0](https://polyhaven.com/license)
-- `woodland-bark.jpg`는 Rico Cilliers의 CC0 **Tree Small 02**에서 가지 껍질의 확산색 이미지 `tree_small_02_branch_diff_1k`를 256×256으로 축소한 것이다. [Poly Haven 원본 재질](https://polyhaven.com/a/tree_small_02) · [CC0](https://polyhaven.com/license)
-- 활엽수는 위에 표기된 `gate-zelkova.webp`의 잎과 가지를 공유한다. 산책로의 개별 수종과 나무 위치는 수림 분류 및 탐방로 폭을 바탕으로 배치한 시각적 표현이다.
-
 ## 캠퍼스 차도와 보도
 
 - `asphalt.jpg`, `asphalt-1k.webp`, `asphalt-normal.jpg` — Amal Kumar의 2 m 아스팔트 스캔. 관악캠퍼스 공대 도로 사진에 맞춰 갈색 바인더를 회색으로 조정하고 골재 명암을 유지했다. [Poly Haven · Asphalt 05](https://polyhaven.com/a/asphalt_05)
 - `paver.jpg`, `paver-1k.webp`, `paver-normal.jpg` — Charlotte Baglioni의 2 m 헤링본 포장 스캔. 벽돌별로 회갈색·적갈색을 입히고 줄눈과 마모 형상은 원본을 사용했다. [Poly Haven · Herringbone Pavement](https://polyhaven.com/a/herringbone_pavement)
 - 두 스캔의 라이선스는 [CC0](https://polyhaven.com/license)다.
+
+# 나무와 관목 (nature-kit.js, 2026-12-24)
+원본은 저장소에 넣지 않았다. `python3 tools/bake_woodland_atlases.py <내려받은 폴더>` 로 다시 굽는다(폴더 구조는 스크립트 머리말).
+- woodland-broad-atlas(.webp, -small), woodland-pine-atlas(.webp, -small): 잔가지 묶음 카드와 수피. 가지, 바늘잎, 은행잎, 꽃, 메타세쿼이아 잔잎은 코드로 그렸고, 나머지 잎은 ambientCG 사진을 한 장씩 떼어 붙였다. 모두 CC0
+  - LeafSet010(단풍잎), LeafSet014, LeafSet024(느티, 벚 잎), LeafSet019(침엽 잔가지), LeafSet022(두꺼운 타원 잎): https://ambientcg.com/view?id=LeafSet024 처럼 id 로 찾는다
+  - 수피: Poly Haven japanese_zelkova_bark, sakura_bark, pine_bark, metasequoia_bark (https://polyhaven.com/a/japanese_zelkova_bark), CC0
+- woodland-bark-n.webp: 같은 수피 네 가지의 노멀
+- 색: 잎 평균색을 한국 여름 수목의 어두운 올리브 초록(sRGB 80, 99, 50 안팎)으로 맞췄다(추정값, 사진 측색 아님)

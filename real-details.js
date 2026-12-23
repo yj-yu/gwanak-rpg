@@ -152,23 +152,16 @@ function flagCell(){return cell("flag",(g,w,h)=>{// 태극기(국기, 로고 아
 function face(k,w,h){const g=new T.PlaneGeometry(w,h);const x=(k%4)*256,y=Math.floor(k/4)*128;const u0=x/1024,u1=(x+256)/1024,v1=1-y/1024,v0=1-(y+128)/1024;const uv=g.attributes.uv;uv.setXY(0,u0,v1);uv.setXY(1,u1,v1);uv.setXY(2,u0,v0);uv.setXY(3,u1,v0);const n=g.toNonIndexed();g.dispose();return n;}
 function addFace(k,w,h,x,y,z,ry,off=0.02,both=false){if(k<0)return;for(const r of both?[ry,ry+Math.PI]:[ry]){const f=face(k,w,h);M4.compose(VV.set(x+Math.sin(r)*off,y,z+Math.cos(r)*off),QQ.setFromAxisAngle(UP,r),SV.set(1,1,1));f.applyMatrix4(M4);chunk(x,z).faces.push(f);}}
 
-/* ───── 나무(계절 색): 줄기는 정적 병합, 수관은 덩어리별 메시 하나(정점색을 계절마다 다시 칠함) ───── */
-const TREE={
-  zel:{trunk:()=>[cyl(C.bark,0,1.6,0,.24,3.2),...[0,2.1,4.2].map(a=>part(G_CYL,C.bark,Math.sin(a)*.5,3.4,Math.cos(a)*.5,.55,a,0,.16,2.2,.16,"YXZ"))],
-    size:[7.8,4.3,5.35],
-    pal:{spring:["#9ccb64"],summer:["#4f8a3a","#568f3f"],autumn:["#c8742f","#b5562a","#d9a13a"],winter:null}},
-  cherry:{trunk:()=>[cyl(C.cherryBark,0,1.1,0,.21,2.2),...[.4,2.5,4.6].map(a=>part(G_CYL,C.cherryBark,Math.sin(a)*.7,2.6,Math.cos(a)*.7,.8,a,0,.13,2,.13,"YXZ"))],
-    size:[7.4,3.55,4.05],
-    pal:{spring:["#f7c6d9","#f4b6cc","#fbd8e5"],summer:["#5d9a45"],autumn:["#c4492b","#d0662e","#b23a2a"],winter:null}},
-  pine:{trunk:()=>[part(G_CYL,C.pineBark,.15,1,0,0,0,-.15,.3,2.1,.3),part(G_CYL,C.pineBark,.5,2.6,.1,0,0,-.35,.24,1.6,.24),part(G_CYL,C.pineBark,.55,3,-.3,.5,0,.4,.13,1.4,.13)],
-    size:[4.9,2.75,4.1],
-    pal:{spring:["#3f6e3c"],summer:["#2f5e34"],autumn:["#3a5f33"],winter:["#9fb3a4","#b9c8bd"]}},
-  flower:{trunk:null,can:null,pal:{spring:["#f6d84b","#f39ac0","#ffffff"],summer:["#e8455a","#ffffff","#a55bd6"],autumn:["#f2c230","#e7a12a","#f3e2b0"],winter:["#d9d2e6","#a8c7a0"]}}
+/* ───── 나무(계절 색): 덩어리마다 종류별 InstancedMesh 하나. 줄기까지 한 도형(모양과 재질은 nature-kit.js 의 WoodlandTrees) ───── */
+const TREE={// size: 폭, 높이
+  zel:{kind:"zelkova",size:[7.0,7.5],pal:{spring:["#9ccb64"],summer:["#4f8a3a","#568f3f"],autumn:["#c8742f","#b5562a","#d9a13a"],winter:["#8a8073"]}},
+  cherry:{kind:"cherry",size:[6.4,5.8],pal:{spring:["#f7c6d9","#f4b6cc","#fbd8e5"],summer:["#5d9a45"],autumn:["#c4492b","#d0662e","#b23a2a"],winter:["#7d7068"]}},
+  pine:{kind:"pine",size:[4.1,5.5],pal:{spring:["#3f6e3c"],summer:["#2f5e34"],autumn:["#3a5f33"],winter:["#9fb3a4","#b9c8bd"]}},
+  flower:{pal:{spring:["#f6d84b","#f39ac0","#ffffff"],summer:["#e8455a","#ffffff","#a55bd6"],autumn:["#f2c230","#e7a12a","#f3e2b0"],winter:["#d9d2e6","#a8c7a0"]}}
 };
 const TREES=[];
-function tree(sp,x,z,s=1,src="",y=gH(x,z)){const c=chunk(x,z);const ry=rnd()*6.283,ss=s*(.85+rnd()*.3);const d=TREE[sp];
-  if(d.trunk){const g=proto("trunk-"+sp,d.trunk).clone();M4.compose(VV.set(x,y-.05,z),QQ.setFromAxisAngle(UP,ry),SV.set(ss,ss,ss));g.applyMatrix4(M4);c.parts.push(g);}
-  c.trees.push({sp,x,y:y-.05+ss*d.size[2],z,scale:ss,yaw:ry,j:rnd()});TREES.push(sp);use(x,z,1.2);}
+function tree(sp,x,z,s=1,src="",y=gH(x,z)){const c=chunk(x,z);const ry=rnd()*6.283,ss=s*(.85+rnd()*.3);
+  c.trees.push({sp,x,y:y-.05,z,scale:ss,yaw:ry,j:rnd()});TREES.push(sp);use(x,z,1.2);}
 function flowers(x,y,z,w,d,n){const c=chunk(x,z);const l=[];for(let i=0;i<n;i++)l.push(part(G_ICO,"#ffffff",x+(rnd()-.5)*w,y,z+(rnd()-.5)*d,0,0,0,.26,.2,.26));const g=merge(l);c.trees.push({sp:"flower",g,j:rnd()});}
 
 /* ═════════ 소품 원형 (로컬 좌표, 앞 +z) ═════════ */
@@ -648,8 +641,8 @@ for(const c of CH.values()){yield;if(c.parts.length){const m=new T.Mesh(merge(c.
     }
     for(const sp of ["zel","cherry","pine"]){
       const trees=c.trees.filter(t=>t.sp===sp);if(!trees.length)continue;
-      const [width,height]=TREE[sp].size,kind=sp==="pine"?"pine":"broad";
-      const mesh=new T.InstancedMesh(WoodlandTrees.geometry(kind,height,width,true),WoodlandTrees.material(kind),trees.length);
+      const {kind,size:[width,height]}=TREE[sp];
+      const mesh=new T.InstancedMesh(WoodlandTrees.geometry(kind,height,width),WoodlandTrees.material(kind),trees.length);mesh.userData.woodKind=kind;
       trees.forEach((tree,i)=>{
         M4.compose(VV.set(tree.x,tree.y,tree.z),QQ.setFromAxisAngle(UP,tree.yaw),SV.setScalar(tree.scale));
         mesh.setMatrixAt(i,M4);
@@ -659,7 +652,7 @@ for(const c of CH.values()){yield;if(c.parts.length){const m=new T.Mesh(merge(c.
   }
   c.parts=c.faces=c.fence=c.trees=null;}
 
-/* ───── 계절: 꽃 색과 잎 색을 바꾸고 낙엽이 진 나무는 가지만 남긴다 ───── */
+/* ───── 계절: 꽃 색과 잎 색을 바꾼다(겨울 맨가지는 nature-kit.js) ───── */
 const monthSeason=()=>{try{const m=new Date(2026,2,2+G.dayIdx()).getMonth()+1;return m>=3&&m<=5?"spring":m<=8?"summer":m<=11?"autumn":"winter";}catch(e){return "summer";}};
 let SEA=null;
 function applySeason(s){SEA=s;
