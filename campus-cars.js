@@ -147,12 +147,11 @@ function refine(camera,scene){
     row.gap=Math.hypot(row.x-x,row.z-z);if(row.gap<NEAR)nearby.push(row);
   }
   nearby.sort((a,b)=>a.gap-b.gap);
-  const next=new Set(),used=new Map(),touched=new Set();
+  const next=new Set(),used=new Map();let built=0;
   for(const row of nearby){
     const n=used.get(row.model)||0;if(n===POOL)continue;
-    // 차가운 차체는 한 번에 하나만 만든다
-    if(!pools.has(row.model)&&touched.has("built")){stale=true;continue;}
-    if(!pools.has(row.model))touched.add("built");
+    // 처음 보는 차종은 가까운 것부터 한 번에 둘까지만 만든다
+    if(!pools.has(row.model)){if(built===2){stale=true;continue;}built++;}
     const pool=poolOf(row,scene);
     pool.setMatrixAt(n,row.matrix);if(row.paint)pool.setColorAt(n,row.paint);
     pool.castShadow=pool.castShadow||row.im.castShadow;

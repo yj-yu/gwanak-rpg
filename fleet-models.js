@@ -41,7 +41,7 @@ if(vCoat>4.5){
   if(isGlass){
     float rim=1.-abs(dot(normal,normalize(vViewPosition)));
     diffuseColor.rgb=diffuseColor.rgb*.60+vec3(.008,.012,.014)+vec3(.030,.040,.046)*rim*rim;
-    carCoat=.55;carF0=.03;
+    carCoat=.18;carF0=.02;
   }
 #ifdef FLEET_LED
   else if(vCoat>2.5){
@@ -72,7 +72,7 @@ if(vCoat<5.5){
   float blot=mix(mix(carHash(ci),carHash(ci+vec2(1,0)),cf.x),mix(carHash(ci+vec2(0,1)),carHash(ci+vec2(1,1)),cf.x),cf.y);
   float dirt=(smoothstep(.62,.16,vCar.y)*.62+level*.20)*(.18+1.05*vDust*vDust)*(.55+.75*blot);
   // 유리와 무광 플라스틱은 도장보다 덜 탄 것처럼 보인다
-  dirt=clamp(dirt*(vCoat<.5?.40:vCoat>1.5?.34:1.),0.,.50);
+  dirt=clamp(dirt*(vCoat<.5?.40:vCoat>1.5?.22:1.),0.,.50);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.18,.15),dirt);
   roughnessFactor=mix(roughnessFactor,.85,dirt);metalnessFactor*=1.-dirt;carCoat*=1.-dirt*1.3;
 }
