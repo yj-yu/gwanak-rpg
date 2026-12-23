@@ -332,6 +332,12 @@ vec3 ecWood(vec2 p,vec3 nrm,vec3 eco,float lum,float crown,float px,float dist){
   c*=mix(vec3(0.80,0.90,0.95),vec3(1.08,1.03,0.92),south);
   c*=mix(0.40,1.12,smoothstep(0.44,0.90,eco.g));
   c*=clamp(1.0+crown*mix(2.3,4.2,smoothstep(2.0,9.0,px))*(1.0-0.45*smoothstep(12.0,40.0,px)),0.38,1.75);
+#ifdef GW_FQ
+#if GW_FQ == 0
+  // 낮음은 요철 노멀이 없어 수관 음영을 색으로 조금 더 준다
+  c*=clamp(1.0+crown*1.9,0.6,1.4);
+#endif
+#endif
   // 눈: 활엽수 사이 땅과 수관 윗면
   float snow=gwEcoS.z*mix(0.75,0.35,pine)*smoothstep(-0.10,0.12,crown+0.10*(1.0-south));
   return mix(c,vec3(0.74,0.78,0.84),snow);

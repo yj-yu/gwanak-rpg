@@ -8,7 +8,7 @@
 "use strict";
 const T=window.THREE,QS=new URLSearchParams(location.search);
 const API=window.MountainHorizon={off:/^(0|off)$/.test(QS.get("horizon")||""),ready:false,stats:{}};
-const LIMIT={ultralow:[2600,1500],low:[4500,2200],mid:[11000,5000],high:[22000,9000]};
+const LIMIT={ultralow:[5000,1500],low:[9000,2200],mid:[11000,5000],high:[22000,9000]};
 const tierLimit=()=>LIMIT[window.GFX?.tier]||LIMIT.mid;
 const hash=(a,b,c)=>{let h=(Math.imul(a,73856093)^Math.imul(b,19349663)^Math.imul(c,83492791))>>>0;h=Math.imul(h^(h>>>15),2246822507)>>>0;h=Math.imul(h^(h>>>13),3266489909)>>>0;return ((h^(h>>>16))>>>0)/4294967296;};
 function noise(x,z,s){const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,a=u*u*(3-2*u),b=v*v*(3-2*v);
