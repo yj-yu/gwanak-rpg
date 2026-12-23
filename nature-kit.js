@@ -213,7 +213,7 @@ const SPECIES={
   willow:{cells:[11],twig:[8,9],ratio:1.12,shape:[1.3,.5],low:.2,hang:1},
   pine:{needle:1,cells:[0,1,4],ratio:1.5,form:"pads"},
   fir:{needle:1,cells:[2,7,11],bark:1,ratio:1.95,form:"cone",rise:-.16},
-  metasequoia:{needle:1,cells:[3,10],twig:[8,9],bark:1,ratio:2.5,form:"cone",rise:.3,flare:2}};
+  metasequoia:{needle:1,cells:[3,10],twig:[8,9],bark:1,ratio:2.5,form:"cone",rise:.3,flare:1.2}};
 const ALIAS={broad:"zelkova",redmaple:"maple",zel:"zelkova",acer:"maple"};
 const SHRUBS={
   boxwood:{cells:[7],box:.62,h:.75,w:.95},euonymus:{cells:[6,7],box:.7,h:1.1,w:1.2},
@@ -476,7 +476,7 @@ const VEG_START=`vec3 gwFrom = ( gwVeg.w > 2.0001 || gwVeg.w < - 1.0001 ) && gwC
 #define position gwFrom
 #include <begin_vertex>
 #undef position`;
-// 잎 덩이를 화면 쪽으로 펼친다
+// 잎 덩이를 화면 쪽으로 펼친다. 관목은 속 덩어리에 카드가 잘려 줄이 생기지 않게 카메라 쪽으로 조금 당긴다
 const VEG_FACE=`if ( ( gwVeg.w > 2.0001 || gwVeg.w < - 1.0001 ) && gwCard.w != 0.0 ) {
   vec4 gwMid = vec4( transformed, 1.0 ); vec2 gwOff = ( gwVeg.xy - 0.5 ) * vec2( abs( gwCard.w ), gwVeg.w > 0.0 ? gwVeg.w - 2.0 : - gwVeg.w - 1.0 );
   #ifdef USE_INSTANCING
@@ -487,7 +487,7 @@ const VEG_FACE=`if ( ( gwVeg.w > 2.0001 || gwVeg.w < - 1.0001 ) && gwCard.w != 0
   else { float gwA = ( fract( gwCard.x * 37.7 + gwCard.z * 91.3 ) - 0.5 ) * 1.9; gwUp = vec3( sin( gwA ), cos( gwA ), 0.0 ); gwRight = vec3( gwUp.y, - gwUp.x, 0.0 ); }
   vec3 gwOut = gwRight * gwOff.x + gwUp * gwOff.y;
   mvPosition = modelViewMatrix * gwMid; mvPosition.xyz += gwOut;
-  if ( fract( gwVeg.z ) > 0.1 ) mvPosition.xyz -= normalize( mvPosition.xyz ) * abs( gwOff.x ) * 0.9; // 관목 속 덩어리에 카드가 잘려 줄이 생기지 않게 앞으로 gl_Position = projectionMatrix * mvPosition;
+  if ( fract( gwVeg.z ) > 0.1 ) mvPosition.xyz -= normalize( mvPosition.xyz ) * abs( gwOff.x ) * 0.9; gl_Position = projectionMatrix * mvPosition;
   #ifndef FLAT_SHADED
     vNormal = normalize( vNormal + gwOut * ( fract( gwVeg.z ) > 0.1 ? 0.45 : 1.1 ) / max( 0.01, abs( gwOff.x ) + abs( gwOff.y ) ) );
   #endif
@@ -569,7 +569,7 @@ if(Woodland)(function(){
   const materials=[false,true].map(needle=>{
     const m=original.material(needle?"pine":"broad");
     m.alphaTest=.36;m.onBeforeCompile=shader=>vegShader(shader,needle);
-    m.customProgramCacheKey=()=>"woodland-veg2"+(needle?"n":"b")+(barkNormal?"+":"");
+    m.customProgramCacheKey=()=>"woodland-veg3"+(needle?"n":"b")+(barkNormal?"+":"");
     delete m.userData.gwTree;// render.js 가 바람을 다시 입힌다(새 도형을 보면 treeTick 이 부른다)
     m.needsUpdate=true;return m;
   });

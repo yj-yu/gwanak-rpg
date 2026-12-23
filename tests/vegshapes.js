@@ -33,5 +33,11 @@ const rows=g=>{const u=g.attributes.uv,v=g.attributes.gwVeg,s=new Set();for(let 
 const pineRows=rows(W.geometry('pine',8,6)),zelkova=W.geometry('zelkova',8,6);assert.deepEqual(rows(zelkova),[3]);
 document.body.dataset.season='winter';K.veg.season();assert.deepEqual(rows(zelkova),[1]);assert.deepEqual(rows(W.geometry('pine',8,6)),pineRows);
 document.body.dataset.season='autumn';K.veg.season();assert.deepEqual(rows(zelkova),[3]);
+// 셰이더 문장이 줄 주석에 먹히지 않았는지(한 번 그래서 잎이 모두 사라졌다), 카드가 펼쳐지는 문장이 살아 있는지
+for(const m of [W.material('broad'),W.material('pine'),K.leafMat({flatShading:true})]){
+  const sh={uniforms:{},vertexShader:T.ShaderLib.lambert.vertexShader,fragmentShader:T.ShaderLib.lambert.fragmentShader};m.onBeforeCompile(sh);
+  for(const line of (sh.vertexShader+'\n'+sh.fragmentShader).split('\n')){const k=line.indexOf('//');assert.ok(k<0||!line.slice(k).includes(';'),line);}
+  assert.match(sh.vertexShader,/mvPosition\.xyz \+= gwOut;[\s\S]*\n?.*gl_Position = projectionMatrix \* mvPosition;/);assert.match(sh.vertexShader,/#define position gwFrom\n#include <begin_vertex>\n#undef position/);
+}
 const g=K.shrubGeo(1,8);sound(g);assert.equal(g.attributes.leaf.count,g.attributes.position.count);assert.ok(tris(g)<164,'옛 관목보다 가볍다');
 console.log('vegshapes ok',{shrubGeo:tris(g),hedge:tris(hedge.geometry)});
