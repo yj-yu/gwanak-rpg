@@ -229,13 +229,13 @@ const vegKind=(kind,o)=>o&&SHRUBS[kind]?kind:speciesOf(kind);
 const SMALL=LOW||/^(ultra)?low$/.test(QS.get("gfx")||"");
 // 정점 하나: 위치, 노멀, 아틀라스 uv, 음영(정점색), 칸 안 좌표와 갈래(0 수피, 1 낙엽수 잎, 2 늘푸른 잎, 관목은 +0.25)
 class VegBuffer{
-  constructor(sp,near){this.p=[];this.n=[];this.u=[];this.c=[];this.v=[];this.cell=[];this.i=[];this.f=[];this.sp=sp;this.flag=(sp.twig||sp.bloom?1:2)+(sp.h?.25:0);this.mark=near?1:2;}
+  constructor(sp,near){this.p=[];this.n=[];this.u=[];this.c=[];this.v=[];this.cell=[];this.i=[];this.f=[];this.sp=sp;this.flag=(sp.twig||sp.bloom?1:2)+(sp.h?.25:0);this.near=near;}
   get count(){return this.p.length/3;}
   vertex(p,n,u,v,color,lu=0,lv=0,flag=0,cell=255,face=[0,0,0,0],high=0){
     const l=Math.hypot(n[0],n[1],n[2])||1;
     this.p.push(p[0],p[1],p[2]);this.n.push(n[0]/l,n[1]/l,n[2]/l);this.u.push(u,v);
     if(typeof color==="number")this.c.push(color,color,color,1);else this.c.push(color[0],color[1],color[2],1);
-    this.v.push(lu,lv,flag,this.mark+high);this.f.push(face[0],face[1],face[2],face[3]);this.cell.push(cell);
+    this.v.push(lu,lv,flag,this.near?-1-high:2+high);this.f.push(face[0],face[1],face[2],face[3]);this.cell.push(cell);
   }
   // 가지: 점 목록을 따라 원통. radius(t, 각) 로 뿌리목 벌어짐까지. 수피는 마디마다 뒤집어 이어 붙인다
   limb(points,radius,sides,color){
@@ -260,7 +260,8 @@ class VegBuffer{
     }
     this.i.push(start,start+1,start+2,start,start+2,start+3);
   }
-  // 화면을 보는 잎 덩이(먼 모양). 셰이더가 가운데 점에서 펼친다. upright 면 세로축으로만 돈다(전나무 층).
+  // gwVeg.w: 먼 모양 2 + 카드 높이, 가까운 모양 -1 - 카드 높이. gwCard: 카드 가운데 점과 폭(0 이면 고정된 면)
+  // 화면을 보는 잎 덩이. 셰이더가 가운데 점에서 펼친다. upright 면 세로축으로만 돈다(전나무 층).
   // 여기 적은 네 꼭짓점은 그림자용으로, 비스듬히 세워 둔다
   puff(c,w,h,cell,n,ao,upright=false,turn=0){
     const start=this.count,x=[Math.cos(turn),0,Math.sin(turn)],tilt=upright?0:.45,u=[-x[2]*Math.sin(tilt),Math.cos(tilt),x[0]*Math.sin(tilt)],u0=(cell%4)/4,v0=1-((cell>>2)+1)/4;
@@ -277,8 +278,8 @@ class VegBuffer{
       P[i]*=w;P[i+1]=P[i+1]*sy+dy;P[i+2]*=w;
       const x=N[i]/w,y=N[i+1]/sy,z=N[i+2]/w,l=Math.hypot(x,y,z)||1;N[i]=x/l;N[i+1]=y/l;N[i+2]=z/l;
     }
-    for(let i=0;i<this.f.length;i+=4){if(!this.f[i+3])continue;this.f[i]*=w;this.f[i+1]=this.f[i+1]*sy+dy;this.f[i+2]*=w;this.f[i+3]*=w;this.v[i+3]=2+(this.v[i+3]-2)*sy;}
-    for(const [name,data,size] of [["position",P,3],["normal",N,3],["uv",this.u,2],["color",this.c,4],["gwVeg",this.v,4],...(this.mark===2?[["gwCard",this.f,4]]:[])])g.setAttribute(name,new T.Float32BufferAttribute(data,size));
+    for(let i=0;i<this.f.length;i+=4){if(!this.f[i+3])continue;this.f[i]*=w;this.f[i+1]=this.f[i+1]*sy+dy;this.f[i+2]*=w;this.f[i+3]*=w;const m=this.near?-1:2;this.v[i+3]=m+(this.v[i+3]-m)*sy;}
+    for(const [name,data,size] of [["position",P,3],["normal",N,3],["uv",this.u,2],["color",this.c,4],["gwVeg",this.v,4],["gwCard",this.f,4]])g.setAttribute(name,new T.Float32BufferAttribute(data,size));
     g.setIndex(this.i);g.computeBoundingSphere();
     g.userData.wood=Object.assign(wood,{cells:Uint8Array.from(this.cell),bare:false});
     return g;
@@ -304,10 +305,10 @@ function broadTree(b,sp,near,crownOnly,r){
     const base=.021,lean=(sp.lean||1)*.018,fork=(low+.10)*H,trunk=[];
     if(!crownOnly){
       const rings=near?6:1,sides=near?8:4,soil=.075*H/(fork+.075*H);// 땅과 만나는 t
-      for(let k=0;k<=rings;k++){const t=near?[0,.75*soil,1.15*soil,.32,.5,.75,1][k]:k,y=-.075*H+t*(fork+.075*H);trunk.push([Math.sin(t*2.6+f1)*lean*t,y,Math.cos(t*2.2+f2)*lean*t]);}
-      b.limb(trunk,(t,a)=>base*(near?1.20-.40*t+(sp.flare||1)*Math.exp(-Math.max(0,t-soil)*11)*(.62+.34*Math.cos(5*a+f1)):1.45-.62*t),sides,t=>bark*(.82+.18*ramp(0,.25,t))*(1-.28*ramp(.7,1,t)));
+      for(let k=0;k<=rings;k++){const t=near?[0,.75*soil,1.15*soil,.32,.5,.75,1][k]:k,y=-.075*H+t*((near?fork:H*.66)+.075*H);trunk.push([Math.sin(t*2.6+f1)*lean*t,y,Math.cos(t*2.2+f2)*lean*t]);}
+      b.limb(trunk,(t,a)=>base*(near?1.20-.40*t+(sp.flare||1)*Math.exp(-Math.max(0,t-soil)*11)*(.62+.34*Math.cos(5*a+f1)):1.45-1.15*t),sides,t=>bark*(.82+.18*ramp(0,.25,t))*(1-.28*ramp(.7,1,t)));
     }
-    const top=trunk[trunk.length-1]||[0,low*H,0],n=near?(sp.leader?8:6):crownOnly?0:2;
+    const top=near&&trunk[trunk.length-1]||[0,fork,0],n=near?(sp.leader?8:6):crownOnly?0:2;
     for(let k=0;k<n;k++){
       const a=f1+k*GOLD,s=sp.leader?.15+.75*k/n:.52+.34*((k*.618)%1),R=reach(a,s)*(near?.80:.62),y=(low+span*s)*H;
       const from=sp.leader?[0,Math.min(y-.10,top[1]+(H*.8-top[1])*k/n),0]:[top[0],top[1]-(near?.03*(k%3):.02),top[2]];
@@ -319,16 +320,14 @@ function broadTree(b,sp,near,crownOnly,r){
   if(!sp.hang){// 잎 덩이 자리는 두 모양이 같다. 먼 모양은 덩이마다 화면을 보는 카드 한 장, 가까운 모양은 카드 예닐곱 장을 둥글게 두른다
     const N=crownOnly?20:17,size=.42;
     for(let i=0;i<N;i++){
-      const t=(i+.5)/N,s=.5-.5*Math.cos(Math.PI*(.10+.82*t)),a=i*GOLD+f2,inner=i%6===5,k=inner?.35:.74,R=Math.max(0,reach(a,s)-.10)*(k+.12*spare[i*2])/.86,y=low+span*(.5+(s-.5)*.76),w=size*(.74+.50*spare[i*2+1]);
+      const t=(i+.5)/N,s=.5-.5*Math.cos(Math.PI*(.21+.72*t)),a=i*GOLD+f2,inner=i%6===5,k=inner?.35:.74,R=Math.max(0,reach(a,s)-.10)*(k+.12*spare[i*2])/.86,y=low+span*(.5+(s-.5)*.76),w=size*(.74+.50*spare[i*2+1]);
       const c=[Math.cos(a)*R,y*H,Math.sin(a)*R],[n]=shade([c[0]*1.3,mid+(c[1]-mid)*1.25,c[2]*1.3]),dark=(.60+.40*ramp(.1,.40,R))*(.80+.24*t);
       if(!near){b.puff(c,w,w*.94,sp.cells[i%sp.cells.length],n,dark,false,a+.8);continue;}
-      const m=inner?4:8,rad=w*(.33+.10*r()),dir=unit(n);
-      const puff=v=>{const d=sub(v,c),l=dot(d,dir)/rad;return [[n[0]*.8+d[0]/rad*.45,n[1]*.8+d[1]/rad*.45,n[2]*.8+d[2]/rad*.45],dark*(.70+.34*ramp(-.9,1.1,l*.6+d[1]/rad*.6))];};
+      // 작은 카드 여러 장이 덩이를 둥글게 이룬다. 카드가 화면을 보므로 옆에서 본 종이가 드러나지 않는다
+      const m=inner?3:7,rad=w*(.30+.10*r()),dir=unit(n),x=unit(cross(Math.abs(dir[1])>.9?[1,0,0]:[0,1,0],dir)),q=cross(dir,x);
       for(let j=0;j<m;j++){
-        // 덩이 바깥쪽 반구에 고루 둔다
-        const g=j*GOLD+i,z=1-1.25*(j+.5)/m,q=Math.sqrt(1-z*z),x=unit(cross(Math.abs(dir[1])>.9?[1,0,0]:[0,1,0],dir)),yy=cross(dir,x);
-        const o=[0,1,2].map(e=>dir[e]*z+(x[e]*Math.cos(g)+yy[e]*Math.sin(g))*q),face=[o[0]+(r()-.5)*1.1,o[1]+(r()-.5)*1.0,o[2]+(r()-.5)*1.1],cw=w*(.46+.34*r());
-        b.card([c[0]+o[0]*rad,c[1]+o[1]*rad*.9,c[2]+o[2]*rad],[o[0]*.8+(r()-.5)*.7,.5+o[1]*.4,o[2]*.8+(r()-.5)*.7],face,cw,cw*(.92+.16*r()),sp.cells[(i+j)%sp.cells.length],puff,cw*.08,r()<.5);
+        const g=j*GOLD+i,z=1-1.35*(j+.5)/m,e=Math.sqrt(1-z*z),o=[0,1,2].map(k=>dir[k]*z+(x[k]*Math.cos(g)+q[k]*Math.sin(g))*e),k=.85+.3*r(),cw=w*(.44+.26*r());
+        b.puff([c[0]+o[0]*rad*k,c[1]+o[1]*rad*k*.9,c[2]+o[2]*rad*k],cw,cw*.94,sp.cells[(i+j)%sp.cells.length],[n[0]*.8+o[0]*.5,n[1]*.8+o[1]*.5,n[2]*.8+o[2]*.5],dark*(.74+.32*ramp(-.8,1,z*.5+o[1]*.6))*(.93+.14*r()),false,g);
       }
     }return;
   }
@@ -413,14 +412,14 @@ function shrub(b,sp,r,hedge,cards){
   }
   if(!sp.wild||sp.bloom){
     const sides=6,rows=[0,.45,.84],s0=b.count,k=sp.wild?.72:.86;
-    for(const s of rows)for(let j=0;j<=sides;j++){const p=surface(j/sides*6.2832,s);solid([p[0]*k,p[1]*k,p[2]*k],.30+.22*s);}
-    solid([0,.96*k,0],.55);
+    for(const s of rows)for(let j=0;j<=sides;j++){const p=surface(j/sides*6.2832,s);solid([p[0]*k,p[1]*k,p[2]*k],.32+.36*s);}
+    solid([0,.96*k,0],.74);
     for(let m=0;m<2;m++)for(let j=0;j<sides;j++){const a=s0+m*(sides+1)+j,c=a+sides+1;b.i.push(a,c,a+1,a+1,c,c+1);}
     for(let j=0;j<sides;j++)b.i.push(s0+2*(sides+1)+j,s0+3*(sides+1),s0+2*(sides+1)+j+1);
   }
   const N=cards||(sp.wild?30:34);// 잎 덩이는 화면을 본다: 둥근 어깨에서 카드 끝이 꽃잎처럼 들뜨지 않는다
   for(let i=0;i<N;i++){
-    const t=(i+.5)/N,s=Math.min(.95,.10+.88*Math.pow(t,.9)),a=i*GOLD+f,p=surface(a,s),w=(sp.wild?.42:.40)*(.80+.40*r()),k=sp.wild?.80:.86;
+    const t=(i+.5)/N,s=Math.min(1,.10+.94*Math.pow(t,.78)),a=i*GOLD+f,p=surface(a,s),w=(sp.wild?.42:.40)*(.80+.40*r()),k=sp.wild?.80:.86;
     const c=[p[0]*k,Math.max(w*.40,p[1]*k),p[2]*k],[n,ao]=shade(p);
     b.puff(c,w,w,sp.cells[i%sp.cells.length],n,ao*(.90+.2*r()),false,a+.8);
   }
@@ -473,8 +472,8 @@ else {
 #endif
 #endif`;
 // 먼 모양의 잎 덩이를 화면 쪽으로 펼친다
-const VEG_FACE=`if ( gwVeg.w > 2.0001 && gwCard.w != 0.0 ) {
-  vec4 gwMid = vec4( transformed - position + gwCard.xyz, 1.0 ); vec2 gwOff = ( gwVeg.xy - 0.5 ) * vec2( abs( gwCard.w ), gwVeg.w - 2.0 );
+const VEG_FACE=`if ( ( gwVeg.w > 2.0001 || gwVeg.w < - 1.0001 ) && gwCard.w != 0.0 ) {
+  vec4 gwMid = vec4( transformed - position + gwCard.xyz, 1.0 ); vec2 gwOff = ( gwVeg.xy - 0.5 ) * vec2( abs( gwCard.w ), gwVeg.w > 0.0 ? gwVeg.w - 2.0 : - gwVeg.w - 1.0 );
   #ifdef USE_INSTANCING
     gwMid = instanceMatrix * gwMid; gwOff *= vec2( length( instanceMatrix[0].xyz ), length( instanceMatrix[1].xyz ) );
   #endif
@@ -482,7 +481,8 @@ const VEG_FACE=`if ( gwVeg.w > 2.0001 && gwCard.w != 0.0 ) {
   if ( gwCard.w < 0.0 ) { gwUp = normalize( viewMatrix[1].xyz ); gwRight = normalize( cross( gwUp, vec3( 0.0, 0.0, 1.0 ) ) + vec3( 1e-4, 0.0, 0.0 ) ); }
   else { float gwA = ( fract( gwCard.x * 37.7 + gwCard.z * 91.3 ) - 0.5 ) * 1.9; gwUp = vec3( sin( gwA ), cos( gwA ), 0.0 ); gwRight = vec3( gwUp.y, - gwUp.x, 0.0 ); }
   vec3 gwOut = gwRight * gwOff.x + gwUp * gwOff.y;
-  mvPosition = modelViewMatrix * gwMid; mvPosition.xyz += gwOut; gl_Position = projectionMatrix * mvPosition;
+  mvPosition = modelViewMatrix * gwMid; mvPosition.xyz += gwOut;
+  if ( fract( gwVeg.z ) > 0.1 ) mvPosition.xyz -= normalize( mvPosition.xyz ) * abs( gwOff.x ) * 0.9; // 관목 속 덩어리에 카드가 잘려 줄이 생기지 않게 앞으로 gl_Position = projectionMatrix * mvPosition;
   #ifndef FLAT_SHADED
     vNormal = normalize( vNormal + gwOut * ( fract( gwVeg.z ) > 0.1 ? 0.45 : 1.1 ) / max( 0.01, abs( gwOff.x ) + abs( gwOff.y ) ) );
   #endif
@@ -525,7 +525,7 @@ if ( gwLeaf > 0.5 && vGwBloom.y > 0.0 ) { // 단풍: 사진의 초록은 버리�
 // 나무 밑은 그늘이라도 잎을 지난 빛이 돈다(그림자를 받지 않는 옅은 빛)
 const VEG_GLOW=`#include <emissivemap_fragment>
 #if NUM_DIR_LIGHTS > 0
-totalEmissiveRadiance += diffuseColor.rgb * directionalLights[ 0 ].color * mix( vec3( 0.035, 0.038, 0.028 ), vec3( 0.075, 0.078, 0.045 ), gwLeaf );
+totalEmissiveRadiance += diffuseColor.rgb * directionalLights[ 0 ].color * mix( vec3( 0.05, 0.052, 0.042 ), vec3( 0.11, 0.115, 0.075 ), gwLeaf );
 #endif`;
 const VEG_BARK=`#include <normal_fragment_begin>
 normal *= faceDirection; nonPerturbedNormal = normal;
@@ -631,7 +631,7 @@ if(Woodland)(function(){
   if(oldBush)solidBush=oldBush();
 
   /* 가까운 나무: 카메라 둘레의 몇 그루를 정밀한 모양으로 */
-  const HERO={cap:SMALL?9:20,range:SMALL?20:34,meshes:new Map(),x:1e9,z:1e9,at:0,shown:0};
+  const HERO={cap:SMALL?9:22,range:SMALL?20:34,meshes:new Map(),x:1e9,z:1e9,at:0,shown:0};
   let sources=[];const E=new T.Matrix4(),at=new T.Vector3();
   const heroOn=QS.get("veg")!=="0";
   function adopt(){
@@ -681,7 +681,7 @@ if(Woodland)(function(){
     HERO.shown=0;for(const h of HERO.meshes.values()){h.visible=h.count>0;HERO.shown+=h.count;if(h.count){h.instanceMatrix.needsUpdate=true;h.instanceColor.needsUpdate=true;}}
   }
   // 새 잎이 돋는 봄은 밝은 연두, 가을에 아직 물들지 않은 잎은 누르스름하다
-  const TONES={spring:[1.52,1.56,1.50],summer:[1.22,1.32,1.34],autumn:[1.52,1.38,1.10],winter:[1.1,1.1,1.1]};let season="";
+  const TONES={spring:[1.60,1.52,1.64],summer:[1.28,1.30,1.42],autumn:[1.52,1.38,1.10],winter:[1.1,1.1,1.1]};let season="";
   function seasons(){
     const s=K.season();if(s===season)return;season=s;U_TONE.value.set(...(TONES[s]||TONES.summer),s==="winter"?.75:0);// 겨울은 잎 그늘을 걷는다
     bareSeason=s==="winter";for(const g of vegGeometries)bare(g,bareSeason);for(const m of planted)paint(m);HERO.at=0;
