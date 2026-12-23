@@ -161,7 +161,7 @@ function build(id,root,spec,finish,tools,lod){
       sq(side,s,p.chrome?METAL:TRIM,p.chrome?C.metal:C.trim,shoulder(a),G(a,ya[1],.004),G(b,yb[1],.004),shoulder(b));
       const post=pillars.some(([z,h])=>Math.abs(m-z)<h);
       if(ya[2]>ya[1]+.002||yb[2]>yb[1]+.002)
-        sq(side,s,post?GLOSS:GLASS,post?C.gloss:C.glass,G(a,ya[1]),G(a,ya[2]),G(b,yb[2]),G(b,yb[1]));
+        sq(side,s,GLASS,post?C.gloss:C.glass,G(a,ya[1]),G(a,ya[2]),G(b,yb[2]),G(b,yb[1]));
       if(!lod&&(ya[2]>ya[1]+.01&&yb[2]>yb[1]+.01)){
         const t=v=>Math.min(v+.016,1e9);
         sq(side,s,p.chrome?METAL:TRIM,p.chrome?C.metal:C.trim,G(a,ya[2],.002),G(a,t(ya[2]),.002),G(b,t(yb[2]),.002),G(b,yb[2],.002));
@@ -188,7 +188,7 @@ function build(id,root,spec,finish,tools,lod){
       const u=Math.max(Math.abs(fr[i]),Math.abs(fr[i-1])),glazed=wind&&(lod||u<.94)&&(wind>0||!p.truck||t<.75);
       const frit=glazed&&!lod&&(t<.12||t>.88||u>.90);
       const s=wind>0&&glazed?screen:body;
-      quad(s,glazed?(frit?GLOSS:GLASS):PAINT,glazed?(frit?C.frit:C.glass):paint,cap(a,fr[i-1]),cap(b,fr[i-1]),cap(b,fr[i]),cap(a,fr[i]));
+      quad(s,glazed?GLASS:PAINT,glazed?(frit?C.frit:C.glass):paint,cap(a,fr[i-1]),cap(b,fr[i-1]),cap(b,fr[i]),cap(a,fr[i]));
     }
   }
   // 카울(앞 유리 밑)과 뒤 유리 밑의 벌어진 틈을 메운다
