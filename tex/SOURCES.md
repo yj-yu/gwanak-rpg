@@ -83,3 +83,10 @@ PY
 - `asphalt.jpg`, `asphalt-1k.webp`, `asphalt-normal.jpg` — Amal Kumar의 2 m 아스팔트 스캔. 관악캠퍼스 공대 도로 사진에 맞춰 갈색 바인더를 회색으로 조정하고 골재 명암을 유지했다. [Poly Haven · Asphalt 05](https://polyhaven.com/a/asphalt_05)
 - `paver.jpg`, `paver-1k.webp`, `paver-normal.jpg` — Charlotte Baglioni의 2 m 헤링본 포장 스캔. 벽돌별로 회갈색·적갈색을 입히고 줄눈과 마모 형상은 원본을 사용했다. [Poly Haven · Herringbone Pavement](https://polyhaven.com/a/herringbone_pavement)
 - 두 스캔의 라이선스는 [CC0](https://polyhaven.com/license)다.
+
+## 캠퍼스 단장 (campus-dressing.js, 2026-12-24)
+
+- `dress-ground.webp`(1024x1024, 256px 타일 16칸)와 `dress-leaf.webp`(1024x768 알파)는 [ambientCG](https://ambientcg.com) 재질(모두 [CC0](https://docs.ambientcg.com/license/))을 줄이고 채도와 밝기를 맞춰 `tools/dressing_tex.py`로 합쳤다.
+  흙 [Ground106](https://ambientcg.com/a/Ground106), 낙엽 [Ground023](https://ambientcg.com/a/Ground023)에 [LeafSet030](https://ambientcg.com/a/LeafSet030), 담쟁이 [Ground048](https://ambientcg.com/a/Ground048)에 [LeafSet017](https://ambientcg.com/a/LeafSet017), 우드칩 Ground048, 자갈 [Gravel023](https://ambientcg.com/a/Gravel023), 보도블록 [PavingStones099](https://ambientcg.com/a/PavingStones099), 콘크리트 [Concrete034](https://ambientcg.com/a/Concrete034), 데크 [Planks012](https://ambientcg.com/a/Planks012), 닳은 잔디 [Ground013](https://ambientcg.com/a/Ground013), 석축 [Bricks089](https://ambientcg.com/a/Bricks089), 블록 옹벽 [Bricks066](https://ambientcg.com/a/Bricks066), 콘크리트 옹벽과 옥상 도막 [Concrete036](https://ambientcg.com/a/Concrete036). 아스팔트 칸은 위의 `asphalt.jpg`. 실외기 살과 태양광 판은 코드로 그렸다.
+- 생울타리, 관목 잎은 [LeafSet009](https://ambientcg.com/a/LeafSet009) 잎을 종별 색으로 바꿔 뭉치로 붙였고, 주목 바늘잎, 철쭉 꽃, 겨울 가지는 코드로 그렸다.
+- 구역 자료(`dressing/src/*.json`)의 배치는 항공사진과 거리뷰 기록을 눈으로 보고 적은 좌표다. 사진 자체는 저장소에 없다.
