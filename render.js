@@ -362,8 +362,9 @@ const M_AO=mkPass(`uniform sampler2D tDepth;uniform vec2 uTx,uProj,uNF;varying v
       float vv=dot(v,v),f=max(1.0-vv/R2,0.0);
       occ+=f*f*max((dot(v,n)-0.012-0.0022*z)/(sqrt(vv)+0.02),0.0);
     }
-    float ao=clamp(1.0-occ*0.25,0.25,1.0);
-    ao=mix(ao*ao*0.5+ao*0.5,1.0,smoothstep(90.0,180.0,z));
+    // 잎이 겹친 수관은 어디나 가려진 것으로 잡혀 나무 밑이 검게 죽으므로 0.5 아래로는 내리지 않는다
+    float ao=clamp(1.0-occ*0.24,0.5,1.0);
+    ao=mix(ao,1.0,smoothstep(90.0,180.0,z));
     gl_FragColor=vec4(vec3(ao),1.0);
   }`,{tDepth:{value:null},uTx:{value:new T.Vector2()},uProj:{value:new T.Vector2(1,1)},uNF:{value:new T.Vector2(.5,4000)}});
 const M_AOB=mkPass(`uniform sampler2D tSrc,tDepth;uniform vec2 uTx,uNF;varying vec2 vUv;
@@ -541,7 +542,9 @@ function patchPoints(m){if(!m||m.userData.gwPts)return;m.userData.gwPts=1;const 
   const pk=m.customProgramCacheKey;m.customProgramCacheKey=function(){return (pk?pk.call(this):"")+"|gwPts";};m.needsUpdate=true;}
 function pointsTick(){for(const o of G.scene.children)if(o.isPoints&&!o.frustumCulled&&o.material&&o.material.isPointsMaterial&&o.material.sizeAttenuation&&o.material.blending===T.NormalBlending){patchPoints(o.material);
   // 계절 입자(tour.js): 실제 꽃잎, 낙엽은 몇 cm 이고 드물다. 40cm 점 수백 개가 먼지 얼룩처럼 보이던 것을 크기 1/4, 수 1/8 로
-  const cfg=o.userData.cfg;if(cfg&&!cfg.night&&!o.userData.gwRare){o.userData.gwRare=1;o.material.size=cfg.size*.25;o.geometry.setDrawRange(0,Math.ceil(cfg.n/8));}}}
+  const cfg=o.userData.cfg;if(cfg&&!cfg.night&&!o.userData.gwRare){o.userData.gwRare=1;o.material.size=cfg.size*.25;o.geometry.setDrawRange(0,Math.ceil(cfg.n/8));}
+  // 조명을 받지 않는 점이라 밤에 하얗게 떠 보인다. 하늘 밝기에 맞춰 어둡게
+  if(cfg&&!cfg.night||SNOW&&o===SNOW.pts){const base=o.userData.gwCol||(o.userData.gwCol=o.material.color.clone());o.material.color.copy(base).multiplyScalar(.14+.86*(API._sky?.day??1));}}}
 
 /* High quality bakes nearby campus silhouettes and the surveyed mountain skyline
    into the existing sky cube. The main scene and its materials are never rendered
