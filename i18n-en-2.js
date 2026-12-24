@@ -10191,3 +10191,11 @@ I18N.add({
  "버스킹": "Busking",
  "배추": "Napa cabbage",
 });
+
+/* KO-OP 아바타 최신본(2026-12-24)에서 새로 생긴 꾸미기 문구 */
+I18N.add({
+"도서관 가는 길":"Off to the library",
+"학관 점심":"Lunch at the Student Center",
+"발표 날":"Presentation day",
+"동아리 공연":"Club show"
+});

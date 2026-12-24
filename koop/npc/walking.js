@@ -28,7 +28,22 @@ export function pedestrianFlow(canStep) {
   const heads = new Array(64 * 64).fill(null), used = [];
   let prevDt = 0, cells = 0;
   const visitor = {}, leads = new Set();
-  function frame(people, dt, player, dx, dz) {
+  function insert(a, pair, limit, rate) {
+    const { x, z } = a;
+    const w = a._walk ??= { x, z, y: a.y, vx: 0, vz: 0, pair, next: null,
+      intentX: undefined, intentZ: undefined, headingX: undefined, headingZ: undefined,
+      avQ: null, passX: null, passZ: null, passSide: 0, avS: 0, lean: 0, room: 1, by: null, blocked: 0, yielding: false,
+      fx: undefined, fz: undefined, scale: undefined };
+    const dx = x - w.x, dz = z - w.z, k = cell(floor(x / 4), floor(z / 4));
+    const inv = dx * dx + dz * dz <= limit ? rate : 0;
+    w.vx = dx * inv; w.vz = dz * inv;
+    w.x = x; w.z = z; w.y = a.y; w.pair = pair;
+    w.headingX = w.intentX; w.headingZ = w.intentZ;
+    w.intentX = w.intentZ = 0;
+    if (!heads[k]) used[cells++] = k;
+    w.next = heads[k]; heads[k] = w;
+  }
+  function frame(people, dt, player, dx, dz, ambient, props) {
     // Most cells are empty even on a busy street. Retain the scratch storage.
     for (let i = 0; i < cells; ++i) heads[used[i]] = null;
     cells = 0;
@@ -38,17 +53,12 @@ export function pedestrianFlow(canStep) {
     for (const a of people) if (a.cmp && !a.ab) leads.add(a.cmp);
     for (const a of people) {
       if (a.ab) continue;
-      const w = a._walk ??= { x: a.x, z: a.z };
-      const dx = a.x - w.x, dz = a.z - w.z, k = cell(floor(a.x / 4), floor(a.z / 4));
-      const inv = dx * dx + dz * dz <= limit ? rate : 0;
-      w.vx = dx * inv; w.vz = dz * inv;
-      w.x = a.x; w.z = a.z; w.y = a.y;
-      w.pair = !!(a.cmp || a.npc && leads.has(a.npc.uuid) || a._pairNow);
-      w.headingX = w.intentX; w.headingZ = w.intentZ;
-      w.intentX = w.intentZ = 0;
-      if (!heads[k]) used[cells++] = k;
-      w.next = heads[k]; heads[k] = w;
+      insert(a, !!(a.cmp || leads.size && a.npc && leads.has(a.npc.uuid) || a._pairNow), limit, rate);
     }
+    // Proxies never have companions. Preserve the old insertion order without
+    // copying the entire crowd into another array on every frame.
+    if (ambient) for (const a of ambient) insert(a, false, limit, rate);
+    if (props) for (const a of props) insert(a, false, limit, rate);
     // 기존 근접 탐색에 장을 보는 플레이어 한 사람의 보폭을 함께 기록한다.
     // 텔레포트와 빠른 이동은 제외한다. 별도의 군중이나 스캔을 추가하지 않는다.
     visitor.next = null; visitor.headingX = visitor.headingZ = 0;
@@ -70,8 +80,9 @@ export function pedestrianFlow(canStep) {
     const me = a._walk, x = floor(me.x / 4), z = floor(me.z / 4);
     me.intentX = fx; me.intentZ = fz;
     const oncoming = a.marketWalk && visitor.headingX*fx + visitor.headingZ*fz < -.88;
+    if (!(me.lean <= 9)) { me.lean = 0; me.room = 1; me.avS ||= 0; } // a record made elsewhere, without these
     let meet = 0, queueAt = 0, queueSide = 1.65;
-    let turn = 0, brake = 1, offset = 0, facing = false, stopped = null, tq = null;
+    let turn = 0, brake = 1, offset = 0, facing = false, stopped = null, tq = null, left = 0, right = 0, still = false;
     const ext = a.strl ? .7 : 0; // 유모차를 미는 사람은 유모차 앞에서부터 앞사람과의 거리를 잰다
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       for (let q = heads[cell(x + i, z + j)]; q; q = q.next) {
@@ -79,6 +90,7 @@ export function pedestrianFlow(canStep) {
         if (q === visitor && (!a.ch?.sky && (!a.marketWalk || a.ch?.c !== 6) || !canStop(a) || a._rd || a._np || a._g ||
             a._escort || a.cmp || shoulder || a.afterMeet?.room || !sameLevel(a,q))) continue;
         const dx = q.x - me.x - fx * ext, dz = q.z - me.z - fz * ext, ahead = dx * fx + dz * fz;
+        if (q === me.by && dx * dx + dz * dz < 2.25) still = true;
         if (ahead <= 0 || dx * dx + dz * dz > 16) continue;
         if (oncoming && q !== visitor && !q.vx && !q.vz) {
           const gap = (q.x-visitor.x)*visitor.headingZ - (q.z-visitor.z)*visitor.headingX;
@@ -98,6 +110,7 @@ export function pedestrianFlow(canStep) {
         const side = dz * fx - dx * fz;
         if (oncoming && q === visitor) meet = t;
         const strength = min(1, ((yieldTo ? 1.3 : .95) - miss) * 1.5) / (.45 + t) * (keep ? .4 : 1);
+        if (q.vx || q.vz) { if (side > .1) right = max(right, strength); else left = max(left, strength); }
         if (strength > abs(turn)) {
           turn = side > .1 ? -strength : strength;
           offset = abs(side); tq = q;
@@ -112,6 +125,25 @@ export function pedestrianFlow(canStep) {
           brake = min(brake, max(0, (ahead - .62) / .95));
       }
     }
+    // Two people coming by on both sides: dodging each in turn is a tremble. Keep to one side of a pair
+    // walking together, and let two strangers pass by going straight and slowing down for them.
+    if (min(left, right) > .5 * max(left, right) && !stopped && tq !== visitor && !shoulder)
+      turn = tq.pair && !me.pair && me.avQ ? me.avS * abs(turn) : 0;
+    // Already squeezed past somebody at arm's length: stand rather than turn round to dodge the next one.
+    else if (still && tq && tq !== me.by && brake < .3 && !stopped && tq !== visitor && !shoulder && turn * me.avS < 0) { turn = 0; tq = me.by; }
+    if (tq) me.by = tq; else if (!still) me.by = null;
+    // People slow at once but pick up their pace over about .4 s (estimated). Somebody on the edge of
+    // being in the way would otherwise stop and start this walker every other frame.
+    me.room = brake = me.by && !shoulder ? min(brake, me.room + 2.5 * dt) : brake;
+    // The same for the sidestep: ease into it and out of it (about .12 s, estimated), at once for the player.
+    const ease = shoulder || tq === visitor ? 1 : min(1, 8 * dt);
+    if (!turn && brake === 1 && !shoulder && abs(me.lean) < .1) {
+      me.lean = 0;
+      me.avQ = me.passX = null;
+      me.blocked = 0; me.yielding = false;
+      me.fx = fx; me.fz = fz; me.scale = 1;
+      return me;
+    }
     // 유모차 앞이 서 있는 사람에 닿으면 멈춰 버리지 않고 천천히 틀어 돌아간다 (밀던 사람이 핸들을 꺾어 비켜 가듯)
     if (ext && stopped && turn) brake = max(brake, .3);
     // 마주칠 지점 곁에 손님이 서 있다면 둘 사이의 좁은 틈을 피한다.
@@ -124,9 +156,13 @@ export function pedestrianFlow(canStep) {
       if (me.avQ === tq) turn = abs(turn) * me.avS;
       else { me.avQ = tq; me.avS = turn > 0 ? 1 : -1; }
     } else if (!turn) me.avQ = null;
+    // Round a standing person too, unless they are clearly on that side.
+    else if (me.avQ === tq && offset < .35) turn = abs(turn) * me.avS;
+    else { me.avQ = tq; me.avS = turn > 0 ? 1 : -1; }
     let side = 0;
     if (!stopped || !me.headingX && !me.headingZ) me.passX = null;
-    if (turn) {
+    const minTurn = .12;
+    if (turn || me.lean) {
       // 보도 끝에 멈춰 있는 사람은 바로 옆 한 걸음이 열려 있어도 지나갈 폭이
       // 부족할 수 있다. 아직 거리가 있을 때 그 사람 옆의 통과 공간을 확인한다.
       if (stopped && me.passX === stopped.x && me.passZ === stopped.z) {
@@ -141,14 +177,15 @@ export function pedestrianFlow(canStep) {
           turn = -turn;
         }
       }
+      turn = me.lean += (turn - me.lean) * ease;
       // 보도 가장자리에서는 옆걸음을 줄인다. 이미 비켜선 사람 쪽으로 방향을 뒤집지 않는다.
       const look = max(.15, speed * dt), forward = max(.25, brake);
-      for (let s = turn; abs(s) > .12; s *= .5) {
+      for (let s = turn; abs(s) > minTurn; s *= .5) {
         const d = look / sqrt(forward * forward + s * s);
         const x = me.x + fx * forward * d, z = me.z + fz * forward * d;
         if (canStep(x - fz * s * d, z + fx * s * d, a)) { side = s; break; }
         if (offset < .1 && canStep(x + fz * s * d, z - fx * s * d, a)) {
-          side = -s;
+          side = me.lean = -s; me.avS = -me.avS;
           // On a skew crossing the normal passing side can face a red
           // signal. Keep the safe side until past the person at the kerb.
           if (stopped && a.xg === 1) {
@@ -161,7 +198,10 @@ export function pedestrianFlow(canStep) {
     }
     // Yield a little shoulder room to a friend, only on free pavement.
     // Avoidance always takes priority and can still make this walker stop.
-    if (!turn && shoulder && canStep(me.x + (fx - fz*shoulder)*.4, me.z + (fz + fx*shoulder)*.4, a))
+    // Below the steering cutoff a neighbour can suggest the same sidestep
+    // without actually moving us. Don't let that close the player's lane.
+    const sameSide = turn*shoulder > 0 && abs(turn) <= minTurn && brake === 1 && a.afterMeet?.room*shoulder > 0;
+    if (shoulder && (!turn || sameSide) && canStep(me.x + (fx - fz*shoulder)*.4, me.z + (fz + fx*shoulder)*.4, a))
       side = shoulder;
     // 나란히 설 수도 없는 좁은 길에서 서로 마주 보고 멈췄을 때만 한 사람이 돌아선다.
     me.blocked = !side && facing && brake < .08 ? (me.blocked || 0) + dt : 0;
@@ -188,7 +228,8 @@ export function pedestrianFlow(canStep) {
     const inv = 1 / (sqrt(forward * forward + side * side) || 1);
     me.fx = (fx * forward - fz * side) * inv;
     me.fz = (fz * forward + fx * side) * inv;
-    me.scale = side ? .72 + .28 * brake : brake;
+    // Pace grows with the sidestep, so that a slight one never switches between standing and .72.
+    me.scale = brake + .72 * (1 - brake) * min(1, abs(side) * 2);
     return me;
   }
   return { frame, steer };
@@ -313,6 +354,29 @@ function canPair(a,p,now) {
     a.grT > 0 || a.talkT > 0 || a.specT > 0 || a.bkT > now - 7 || a.activity === 'dog_walk');
 }
 
+// A friend can be walking with the player before the four shared metres
+// are complete. A random stop to text or rest would cancel the walk.
+function sharingWalk(a, partner, now) {
+  return a.afterMeet || a.strollUntil > now || partner === a;
+}
+
+export function canPauseAlone(a, partner, now) {
+  return !a.cmp && !a.sit && !a.st && !a.strl && !(a.wt > 0) && canStop(a) &&
+    !sharingWalk(a, partner, now);
+}
+
+// Optional stops at a path vertex are separate from signals and scheduled arrivals.
+// Keep the original roll for the direction and duration of a stop.
+export function pauseAtWaypoint(a, partner, now, chance, scale, random = Math.random) {
+  if (sharingWalk(a, partner, now)) return;
+  const r = random();
+  if (chance && r < chance[1] * scale) {
+    a.wt = chance[2] + random() * (chance[3] - chance[2]);
+    a.ph = a.wt >= 5.3 && r < chance[1] * .25;
+    return r;
+  }
+}
+
 // A real conversation can lead directly to a walk, even without earlier rain.
 // Leave routes, right of way and the player's walking speed untouched.
 export function canJoinWalk(a,p,now,paved) {
@@ -379,10 +443,10 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
     for (const a of nearby) {
       if (a.walkBack) {
         if (a.gm === a.walkBack.bubble) a.gm = 0;
-        if (a.walkBack.look) delete a.meetTurn;
-        delete a.walkBack;
+        if (a.walkBack.look) a.meetTurn = undefined;
+        a.walkBack = undefined;
       }
-      delete a.afterMeet;
+      a.afterMeet = undefined;
       a.strollUntil = a.rainBit = a.rainHeard = a.rainGreeting = 0;
       if (!a.rainUntil || a.gm !== a.rainUntil) continue;
       a.gl = '';
@@ -578,6 +642,19 @@ export function pedestrianRoute(pts, grid, cellOf) {
 // Alleys are shared space. Their source lines often run all the way to
 // the centre of a much wider road. Cut the *walk* there without touching
 // the vehicle graph. Keep both sides, and never bridge over the cut.
+// Neighbouring pieces of pavement overlap at their ends by up to some metres. Somebody who steps over to the next piece heads for the first
+// point that still lies before them, not back to its end. vi: the end they come in at, d: the way they go along it.
+export function passed(p, vi, d, x, z, reach = 9) {
+  const end = d > 0 ? (p.length >> 1) - 1 : 0;
+  for (let gone = 0; vi !== end && gone < reach; vi += d) {
+    const ax = p[2 * vi], az = p[2 * vi + 1], dx = p[2 * (vi + d)] - ax, dz = p[2 * (vi + d) + 1] - az, L = Math.hypot(dx, dz) || 1;
+    // before this point, or on another line altogether
+    if ((x - ax) * dx + (z - az) * dz <= 0 || Math.abs((x - ax) * dz - (z - az) * dx) > 5 * L) break;
+    gone += L;
+  }
+  return vi;
+}
+
 export function* trimAlleys(chains, coll, height, cover, buildings, grid) {
   if (!coll.inTrafficLane) return chains;
   const out = [];

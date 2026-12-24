@@ -1,3 +1,4 @@
+import { SEEKING, UNEMPLOYED } from '../lib/kr-occupation.js';
 import { stepWalkPhase } from './core.js';
 
 // Follow the steering direction without sliding backwards through tight turns.
@@ -101,6 +102,23 @@ export function writeFade(a, attr, k, arch) {
 // instances fetch the extra rows, after the merged-mesh archetype check.
 export function blendPoses(sh, grip) {
   sh.vertexShader = sh.vertexShader
+    // A batch can cover all four reflection views. Reject an entire
+    // out-of-view instance before fetching its pose textures. Use a
+    // generous local sphere for strides, leaning, bags and held objects.
+    .replace(/void\s+main\s*\(\s*\)\s*\{/, `void main(){
+#ifdef USE_INSTANCING
+  if(projectionMatrix[2][3]==-1.){
+    vec4 foot=modelViewMatrix*instanceMatrix[3];
+    vec4 centre=projectionMatrix*foot;
+    vec2 scale=vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
+    float radius=4.*max(1.,length(instanceMatrix[1].xyz));
+    if(any(greaterThan(abs(centre.xy),centre.w+(1.1+abs(scale))*radius))){
+      gl_Position=vec4(2.,2.,2.,1.);
+      return;
+    }
+  }
+#endif
+`)
     .replace('attribute vec3 aAnim;', 'attribute vec3 aAnim; attribute vec4 aFade;')
     .replace('objectNormal=normalize(vec3(dot(_r0.xyz', `
 if(aFade.z>0.){
@@ -173,7 +191,7 @@ if(aFade.w!=0. && b>=upper && b<upper+3){
 // restart a gesture every frame. Never extend a wait to finish a pose.
 // 직업 묶음 (시민 occupation 자유 문장): 책상 일, 몸 쓰는 일, 손님 맞는 일, 구직
 const JOB = [[/사무|비서|상담|프로그래머|전문가|변호사|컨설턴트|설계사|관리자|관제|연구원/, 'desk'], [/건설|청소|경비|포장|정비|조작원|운전원|설치|배달/, 'manual'], [/판매|서비스|영업|바텐더|모집인|접수/, 'serve']];
-const jobOf = o => !o ? '' : /구직|무직/.test(o) ? 'idle' : JOB.find(([r]) => r.test(o))?.[1] || '';
+const jobOf = o => !o ? '' : (SEEKING.test(o) || UNEMPLOYED.test(o)) ? 'idle' : JOB.find(([r]) => r.test(o))?.[1] || '';
 export function idleCue(a, dt, busy, wet, hour, tempC) {
   if (busy || a.xg || a.sit || !(a.wt > 0)) {
     a.restIn = 0;

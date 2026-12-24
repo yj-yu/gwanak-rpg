@@ -96,7 +96,8 @@ const FALLBACK={fresh:{top:["#f2c94c","#9ad1ff","#ffffff","#ff9e9e","#b5e48c","#
   hiker:{top:["#ff4d6d","#ff9f1c","#2ec4b6","#e71d36","#7b2cbf","#06d6a0"],bot:["#3d3a33","#4a4e3c","#2f3b4a"]}};
 const SEASON_TOP=["#1c2230","#3d3d46","#24324a","#5c4a3a","#e8ecf2","#2f3e55"]; // 겨울 패딩 색
 const col=new T.Color();const rgb=h=>{col.set(h);return [col.r,col.g,col.b];};
-const ARCHS=[["fresh",30],["senior",18],["grad",12],["club",5],["prof",4],["admin",6],["tour",8],["hiker",10],["resident",4],["exchange",3]];
+// 대학생 위주(2026-12-24): 학부생, 대학원생, 동아리, 교환학생이 열에 여덟쯤, 나머지가 교수, 교직원, 방문객, 등산객
+const ARCHS=[["fresh",36],["senior",24],["grad",12],["club",8],["prof",3],["admin",4],["tour",4],["hiker",4],["resident",1],["exchange",4]];
 const ARCH_LOOK={resident:"senior",exchange:"tour"};
 function makeLook(arch){const LK=(window.ASSETS&&ASSETS.looks)||{};const k=ARCH_LOOK[arch]||arch;const lk=LK[k]&&LK[k].top?LK[k]:(FALLBACK[k]||FALLBACK.fresh);
   const winter=(()=>{try{const m=new Date().getMonth();return m===11||m<2;}catch(e){return false;}})();

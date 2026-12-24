@@ -9,6 +9,40 @@ import { schedulePace, streetPace } from './npc/pace.js';
 import { idleCue, stepGait } from './npc/gait.js';
 import { pedestrianFlow } from './npc/walking.js';
 import { batchOutfit } from './avatar/outfit-batch.js';
+import { collection } from './avatar/collection.js';
+
+/* ---------------- 대학생 위주로: 꾸미기 추천 이름, 코디 칩, 학생 NPC 옷 ---------------- */
+// 완성 코디(썸네일은 순서대로 looks.webp 칸)는 옷은 그대로 두고 이름만 캠퍼스 하루로 바꾼다
+const CAMPUS_NAMES = [['과잠 입은 날', 'Varsity day'], ['전시 과제', 'Gallery assignment'], ['자하연 산책', 'Jahayeon stroll'], ['잔디밭 피크닉', 'Lawn picnic'],
+  ['조교 출근길', 'TA on the way in'], ['축제 무대', 'Festival stage'], ['공대 실습실', 'Engineering lab'], ['소개팅 날', 'Blind date'], ['자전거 등교', 'Bike to class'], ['운동장 한 바퀴', 'Track lap']];
+collection.forEach((c, i) => { if (CAMPUS_NAMES[i]) c.label = CAMPUS_NAMES[i]; });
+// 색 코디 칩(옷 모양 + 세 색)
+const L = (ko, en) => (window.I18N?.L ? I18N.L(ko, en) : ko);
+globalThis.__koopLooks = body => {
+  const make = (name, outfit, top, bottom, shoes) => { const id = body + '-' + outfit; return { name, parts: { top: id + '-top', legs: id + '-legs', feet: id + '-feet' }, colors: { top, bottom, shoes } }; };
+  return [
+    make(L('도서관 가는 길', 'Off to the library'), body === 'm' ? 'casualhoodie' : 'casual', '#5b6e8c', '#2b3342', '#ece6da'),
+    make(L('학관 점심', 'Lunch at the Student Center'), body === 'm' ? 'casual2' : 'casual', '#e8d5b0', '#4a5a6e', '#f2efe8'),
+    make(L('발표 날', 'Presentation day'), 'suit', '#3d4a63', '#262c3a', '#1a1d24'),
+    make(L('동아리 공연', 'Club show'), 'punk', '#2f2a3a', '#1f1d26', '#d8d2e6'),
+  ];
+};
+// 학생 NPC는 시민 체형(청년)의 옷 한 벌만 입지 않고, 캠퍼스 학생 옷 가운데서 고른다(색은 시민 규칙 그대로)
+const STUDENT_FIT = {
+  m: [['casualhoodie', 'casual2', 'casualhoodie', 'varsity'], ['casualhoodie', 'casual2', 'casualhoodie', ''], ['casual2', 'casual2', 'casual2', 'stripe'],
+    ['casual2', 'worker', 'casual2', ''], ['casualhoodie', 'casualhoodie', 'casualhoodie', 'track'], ['adventurer', 'casual2', 'worker', '']],
+  f: [['casual', 'casual', 'casual', ''], ['casual', 'formal', 'casual', 'stripe'], ['formal', 'formal', 'formal', ''], ['casual', 'casual', 'casual', 'track'],
+    ['suit', 'casual', 'suit', ''], ['adventurer', 'casual', 'casual', '']],
+};
+const VARSITY = ['#1f3a5f', '#203a2e', '#5a1f2b', '#26262c', '#3a2f55'];
+function dressStudent(av, seed) {
+  const b = av.body === 'f' ? 'f' : 'm', set = STUDENT_FIT[b], [top, legs, feet, trim] = set[(seed >>> 7) % set.length];
+  av.top = `${b}-${top}-top`; av.legs = `${b}-${legs}-legs`; av.feet = `${b}-${feet}-feet`;
+  av.trim = trim; if (trim === 'varsity') av.colors = { ...av.colors, top: VARSITY[(seed >>> 11) % VARSITY.length] };
+  if ((seed >>> 13) % 3 === 0) av.acc = { ...av.acc, back: ['backpack', ['#242830', '#3b4a5e', '#5a3a2e', '#2e4a3a'][(seed >>> 15) % 4]] };
+  return av;
+}
+const STUDENT_ROLES = new Set(['fresh', 'senior', 'club', 'student', 'exchange']);
 
 const here = p => new URL(p, import.meta.url).href;
 const getJson = async p => { const r = await fetch(here(p)); if (!r.ok) throw Error(p + ' ' + r.status); return r.json(); };
@@ -31,7 +65,8 @@ const WORLD_K = 6, WALK = 1.45, RUN = 3.3;
 export async function createCampusAvatars(G, { THREE = window.THREE, low = () => false, preview = false } = {}) {
   const T = THREE;
   const [cfg, tpl] = await Promise.all([getJson('./data/avatar-ui.json'), getJson('./data/npc/templates.json')]);
-  const env = { tod: 'day' };
+  // plainView(): 휴대폰과 낮은 화질이면 KO-OP이 가벼운 부품(lite.bin)을 쓰고 디테일 버전(신발 끈, 시계)을 빼게 한다
+  const env = { tod: 'day', get quality() { return low() ? 'low' : 'high'; } };
   const game = globalThis.__game = {
     get renderer() { return G.renderer || null; }, env,
     get weather() { return { mode: weatherMode() } },
@@ -139,6 +174,7 @@ export async function createCampusAvatars(G, { THREE = window.THREE, low = () =>
     const npc = { uuid: uid, sex: seed % 2 ? tpl.ch.sx[1] : tpl.ch.sx[0], age: lo + (seed >>> 4) % (hi - lo + 1), occupation, districtShort: 'Gwanak', plan: [] };
     const arch = pickCitizenArchetype(npc), hM = realHs(npc, seed, 1.68) * 1.68;
     const avatar = citizenAvatar(npc, arch, seed, hM);
+    if (STUDENT_ROLES.has(role) || (role === 'grad' && seed % 2)) dressStudent(avatar, seed);
     a = { npc, arch, avatar, hM, hs: hM / 1.68, hs0: seed, spd: realSpd(npc), p: (seed % 1000) / 1000, gesture: 'none', wt: 0, grT: 0, hdY: 0, pq: .5, wf: 1 };
     agents.set(key, a); return a;
   }
