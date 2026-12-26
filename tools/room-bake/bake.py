@@ -71,7 +71,7 @@ def bake(where,rays,keep):
         G=F
     lum=np.array([.2126,.7152,.0722],np.float32)
     # 밝기 맞추기: 바닥과 벽 평균 B 를 목표로
-    a=sum((M[k][0]@lum)[M[k][1]>0].mean()*w for k,w in ((0,.45),(2,.12),(3,.12),(4,.12),(5,.12),(1,.07)) if (M[k][1]>0).any());k=q.get('target',.66)/max(a,1e-6)
+    a=sum((M[k][0]@lum)[M[k][1]>0].mean()*w for k,w in ((0,.45),(2,.12),(3,.12),(4,.12),(5,.12),(1,.07)) if (M[k][1]>0).any());k=float(q.get('target',.66)/max(a,1e-6))
     top=lambda v:float(np.percentile(v,99.7))*1.25
     pos,ah=shelf({i:S[i] for i in S},max(1024,min(2048,max(w for w,h in S.values())+0)));aw=max(x+w for x,y,w,h in pos.values());A=np.zeros((ah,aw,3),np.float32);sA=min(9.,max(top(M[i][0])*k for i in M));rise=0;al=np.full((ah,aw),255,np.uint8)
     for i,(x,y,w,h) in pos.items():A[y:y+h,x:x+w]=M[i][0]*k
