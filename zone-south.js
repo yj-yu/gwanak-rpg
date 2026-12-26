@@ -385,9 +385,9 @@ function* facadeAtlas(S){
   yield;
   at(TL.LG_GLASS);curtain(["#789da8","#276578","#19475c"],1.23,[.29,.54,3.46],"#3c5155",{rough:30});
   at(TL.SK_GLASS);curtain(["#82a1ad","#39718a","#20445e"],1.78,[.31,3.46],"#465861",{rough:28});
-  // 944: blue glass, narrow silver uprights and bronze-coloured opaque fins.
-  at(TL.SAMSUNG_GLASS);curtain(["#a9ced3","#598f9f","#3d6575"],BAYM/4,[.38,3.12],"#a9b9b7",{rough:31});
-  for(const [x,tint] of [[.03,"#aabbb9"],[.50,"#b6a17a"],[.77,"#6b8d91"]]){
+  // 944: 파란 유리와 가는 은색 세로대, 주황 세로판(1212805556)
+  at(TL.SAMSUNG_GLASS);curtain(["#9cc3df","#4683ad","#2a5a86"],BAYM/4,[.38,3.12],"#8fa9b6",{rough:31});
+  for(const [x,tint] of [[.03,"#cdd3d2"],[.50,"#d08a52"],[.77,"#7fa3b8"]]){
     fill(tint,BAYM*x,0,BAYM*(x+.048),FLM);emi("#000",BAYM*x,0,BAYM*(x+.048),FLM);
   }
   at(TL.GCL);curtain(["#c9d8de","#7d969f","#4b5e66"],1.5,[3.3],"#e9ecee",{interior:true,rough:24,metal:90,lit:"#fff4e0"});
@@ -2028,6 +2028,24 @@ function courtyardRoom(F,Tm,e,k,count,f,base,fh,tile,opening){
   policyWindows(F,Tm,s,e.n,0,s.w,base+f*fh,fh,1,tile,opening);
 }
 
+// 연구공원 섬 남동쪽 지하 주차장 환기구: 흰 벽에 검은 비늘창, 유리 네모뿔 지붕(1212805524 에서 앞면 두 모서리를 잼)
+function ventHouse(F,Tm){
+  const u=[-.475,.88],v=[.88,.475],W=8.6,D=8,ry=Math.atan2(u[1],u[0]),at=(a,b)=>[819.65+u[0]*a+v[0]*(b+D/2),-391.4+u[1]*a+v[1]*(b+D/2)];
+  const grade=[[-W/2,-D/2],[W/2,-D/2],[W/2,D/2],[-W/2,D/2]].map(([a,b])=>gh(...at(a,b))),y=gh(...at(0,-D/2-.6))+.05,low=Math.min(...grade)-.3,top=y+2.72;
+  boxF(F,Tm,at(0,0),low,W,top-low,D,ry,TL.WHITE_END,null,top-low);
+  boxT(Tm,at(0,0),top,W+.36,.30,D+.36,ry,TR.DG);
+  for(const [n,span,half] of [[[0,-1],W,D/2],[[0,1],W,D/2],[[-1,0],D,W/2],[[1,0],D,W/2]])for(const t of [-.31,0,.31]){
+    const a=n[0]?n[0]*(half+.02):t*span,b=n[0]?t*span:n[1]*(half+.02),r=ry+(n[0]?Math.PI/2:0);
+    boxT(Tm,at(a,b),y+.72,1.32,1.38,.09,r,TR.BK,.7);for(let k=0;k<5;k++)boxT(Tm,at(a+n[0]*.05,b+n[1]*.05),y+.86+k*.26,1.24,.05,.07,r,TR.DG);
+  }
+  const eave=top+.30,rise=2.45,c=[[-W/2-.1,-D/2-.1],[W/2+.1,-D/2-.1],[W/2+.1,D/2+.1],[-W/2-.1,D/2+.1]],apex=at(0,0);
+  for(let i=0;i<4;i++){
+    const p=at(...c[i]),q=at(...c[(i+1)%4]),m=[(p[0]+q[0])/2-apex[0],(p[1]+q[1])/2-apex[1]],l=Math.hypot(...m),L=Math.hypot(rise,l),n=[m[0]/l*rise/L,l/L,m[1]/l*rise/L];
+    const V=(P,h,a,b)=>[P[0],h,P[1],...n,...tileUV(TL.PYR,a,b),1,0,0];
+    const ccw=(q[0]-p[0])*(apex[1]-p[1])-(q[1]-p[1])*(apex[0]-p[0])>0;
+    if(ccw)tri(F,V(q,eave,1,0),V(p,eave,0,0),V(apex,eave+rise,.5,1));else tri(F,V(p,eave,0,0),V(q,eave,1,0),V(apex,eave+rise,.5,1));
+  }
+}
 function dormUtilityCage(F,Tm,e,key,share=key==="921"?.75:.26){
   const face=streetFacade(F,Tm,e.a,e.c,e.n),{w,at,slab}=face;
   const center=w*share,left=center-1.6,right=center+1.6;
@@ -2534,6 +2552,7 @@ function* buildOne(b,key,MF,MFd,MT){
   if(key==="905")graduateLink(F,Tm,b);
   if(photoEdge){
     if(key==="945"||key==="950")researchLobby(F,Tm,b,key,photoEdge,fh,nf,Y0);
+    if(key==="945")ventHouse(F,Tm);
     else if(key==="900")graduateNorthCourt(F,Tm,photoEdge,Y0,fh,nf);
     else graduateEntrance(F,Tm,b,key,photoEdge,nf,fh,Y0);
   }
@@ -2712,8 +2731,8 @@ function* buildOne(b,key,MF,MFd,MT){
         const face=streetFacade(F,Tm,e.a,e.c,e.n);
         if(j===0){
           const width=Math.min(4.6,e.L*.16),y=gh(...face.at(e.L-width*.5,.7))-.12;
-          face.slab(e.L-width,e.L+.17,-1.05,1.48,y,yTop+1.74-y,TR.CR);
-          face.slab(-.12,e.L+.12,-.21,.44,yTop-.62,.75,TR.CR);
+          face.slab(e.L-width,e.L+.17,-1.05,1.48,y,yTop+1.74-y,TR.W);
+          face.slab(-.12,e.L+.12,-.21,.44,yTop-.62,.75,TR.LG);
           for(let f=1;f<nf;f++)face.slab(width,e.L-width,-.08,.12,Y0+f*fh-.14,.19,TR.LG);
         }else continue;
       }

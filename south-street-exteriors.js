@@ -1730,7 +1730,35 @@ SPEC["98"].exterior=environmentalSafetyHall;
 function samsungLab(F,Tm,P,base,S){
   const {at,rect,w,d,ry}=facilityFrame(P,[.736474,-.676465],[.676465,.736474]);
   const fh=S.fh,deck=base+4*fh,top=base+S.fl*fh;
-  let count=walls(F,P,base,0,4,fh,()=>TL.SAMSUNG_GLASS,{bay:5.5});
+  let count=0;
+  // 아래 두 층(2026년 7월 로드뷰 1212805556): 초록 유리 사이의 주황 기둥과 회색 비늘살, 그 위 넓은 테라코타 판 띠와 파란 유리 틈, 남색 현관 차양.
+  // 땅이 13m 오르므로 8.6m 토막마다 땅에 닿는 층을 골라 층 높이 단위로 올린다
+  const tone=(rgb,draw)=>{const start=Tm.c.length;draw();for(let j=start;j<Tm.c.length;j+=3)for(let c=0;c<3;c++)Tm.c[j+c]*=rgb[c];};
+  const AMBER=[.80,.43,.18],CLAY=[.70,.27,.115],NAVY=[.035,.075,.32];
+  for(let i=0;i<P.length;i++){
+    const a=P[i],c=P[(i+1)%P.length],n=outN(a,c,P),s=streetFacade(F,Tm,a,c,n),len=s.w,seg=Math.max(1,Math.round(len/8.6));
+    const level=u=>Math.max(0,Math.min(2,Math.round((gh(...s.at(u,1.6))-base)/fh-.12)));
+    for(let k=0;k<seg;k++){
+      const l=len*k/seg,r=len*(k+1)/seg,g=level((l+r)/2),y=base+g*fh,m=Math.max(1,Math.round((r-l)/2.64)),step=(r-l)/m;count+=m*4;
+      s.panel(l,r,base-1.2,y-base+1.2,0,TL.STNb,m);
+      s.panel(l,r,y,2*fh,-.05,GLASS_START+1,m);
+      for(let f=g+2;f<4;f++)s.panel(l,r,base+f*fh,fh,0,TL.SAMSUNG_GLASS,2);
+      tone(AMBER,()=>{for(let q=0;q<m;q++)s.slab(l+q*step,l+q*step+.27,-.06,.08,y,fh+.1,TR.W);});
+      for(let q=0;q<m;q++){
+        s.slab(l+(q+.5)*step,l+(q+.5)*step+.18,-.06,.05,y,fh+.1,TR.LG);
+        if((q+k)%2)for(const lo of [.2,2.65])for(let t=0;t<7;t++)s.slab(l+(q+.5)*step+.2,l+(q+1)*step-.02,-.05,.02,y+lo+t*.31,.17,TR.LG);
+      }
+      for(const h of [0,2.45,fh+.02])s.slab(l,r,-.06,.06,y+h,.14,TR.LG);
+      s.panel(l,r,y+fh+.95,2.8,-.02,GLASS_START+2,m);
+      tone(CLAY,()=>s.slab(l+.42,r-.42,-.06,.12,y+fh+.95,2.8,TR.W));
+      s.slab(l,r,-.05,.07,y+2*fh-.1,.14,TR.LG);
+    }
+    if(n[0]*.671+n[1]*.742>.9&&len>60){// 현관: 남색 차양과 테라코타 덩어리
+      const near=s.at(0)[0]<s.at(len)[0],U=t=>near?t:len-t,L=Math.min(U(57),U(72)),R=Math.max(U(57),U(72)),l=Math.min(U(72),U(80)),r=Math.max(U(72),U(80)),y=gh(...s.at((L+R)/2,3.2));
+      tone(NAVY,()=>s.slab(L,R,0,6.4,y+5.0,.75,TR.W));for(const u of [L+.9,R-.9])s.slab(u-.16,u+.16,5.5,5.82,y-1.2,6.3,TR.LG);
+      tone(CLAY,()=>s.slab(l,r,.1,3.6,y+3.6,8.6,TR.W));
+    }
+  }
   flat(Tm,P,deck+.04,TR.RF);
   ring(Tm,P,.12,deck-.12,deck+.30,TR.LG);
   const southwest=rect(.012*w,.374*d,.427*w,.971*d);
