@@ -235,17 +235,19 @@ function wall(t,h,P0){for(const r of runs(P0,1.5,(x,z)=>clear(x,z,{b:.6,r:.3,w:.
     for(let i=1;i<n;i++){const a=r[i-1],b=r[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]),ya=lo[i-1]-.5,yb=lo[i]-.5;
       for(const s of [1,-1]){const A=[a[0]+N[i-1][0]*w*s,a[1]+N[i-1][1]*w*s],B=[b[0]+N[i][0]*w*s,b[1]+N[i][1]*w*s];const q=[[A[0],ya,A[1]],[B[0],yb,B[1]],[B[0],top[i],B[1]],[A[0],top[i-1],A[1]]],uv=[[run/u,ya/u],[(run+d)/u,yb/u],[(run+d)/u,top[i]/u],[run/u,top[i-1]/u]];
         s>0?bag.quad(q[0],q[1],q[2],q[3],col,l,...uv):bag.quad(q[1],q[0],q[3],q[2],col,l,uv[1],uv[0],uv[3],uv[2]);}
-      bag.bar([a[0],top[i-1]-.02,a[1]],[b[0],top[i]-.02,b[1]],.46,.12,"#c9c6bd");run+=d;}
+      run+=d;}
+    // 두겁, 겉판, 배수공은 부품 상자(kit-rail.js)가 얹는다. 부품을 못 받으면 옛 두겁을 그린다
+    const cope=()=>{const b=new Bag();for(let i=1;i<n;i++)b.bar([r[i-1][0],top[i-1]-.02,r[i-1][1]],[r[i][0],top[i]-.02,r[i][1]],.46,.12,"#c9c6bd");addSolid(r[n>>1][0],r[n>>1][1],b);};if(!window.KitRail?.wall?.(t,h,r,N,lo,top,w,cope))cope();
     for(const i of [0,n-1]){const f=frame(r[i][0],lo[i]-.5,r[i][1],Math.atan2(N[i][1],N[i][0])*180/Math.PI);bag.box(f,0,0,0,.36,top[i]-lo[i]+.5,.05,col,l,u);}
     addSolid(r[n>>1][0],r[n>>1][1],bag);cnt("wallM",Math.round(run));}}
-function fence(t,h,P0){const st=t==="greenmesh"?2:t==="rail"?1.5:2;for(const r of runs(P0,st,(x,z)=>clear(x,z,{b:.3,r:t==="guardrail"?.1:.3,w:.5,d:3}))){const bag=new Bag(),y=r.map(p=>gy(p[0],p[1]));h=h||1.1;
+function fence(t,h,P0){const st=t==="greenmesh"?2:t==="rail"?1.5:2;for(const r of runs(P0,st,(x,z)=>clear(x,z,{b:.3,r:t==="guardrail"?.1:.3,w:.5,d:3}))){const old=()=>{const bag=new Bag(),y=r.map(p=>gy(p[0],p[1]));h=h||1.1;
     const col=t==="greenmesh"?"#3f7257":t==="rail"?"#4a4f52":"#b9c0c4";
     r.forEach((p,i)=>{const a=r[Math.max(0,i-1)],b=r[Math.min(r.length-1,i+1)],f=frame(p[0],y[i]-.3,p[1],Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI),w=t==="guardrail"?.1:.055;bag.box(f,0,0,t==="guardrail"?.08:0,w,(t==="guardrail"?.75:h)+.3,w,col);
       if(!i)return;const q=(k,yy)=>[r[k][0],y[k]+yy,r[k][1]];
       if(t==="greenmesh"){const d=Math.hypot(p[0]-r[i-1][0],p[1]-r[i-1][1]);bag.quad(q(i-1,.06),q(i,.06),q(i,h-.03),q(i-1,h-.03),"#467a5e",L.mesh,[0,0],[d,0],[d,h],[0,h]);bag.bar(q(i-1,h-.05),q(i,h-.05),.045,.045,col);bag.bar(q(i-1,.05),q(i,.05),.03,.03,col);}
       else if(t==="rail")for(const k of [h-.05,h*.62,h*.3])bag.bar(q(i-1,k),q(i,k),.045,.045,col);
       else{bag.bar(q(i-1,.42),q(i,.42),.05,.12,"#cfd5d8");bag.bar(q(i-1,.60),q(i,.60),.05,.12,"#cfd5d8");bag.bar(q(i-1,.53),q(i,.53),.02,.08,"#8f989d");}});
-    addSolid(r[r.length>>1][0],r[r.length>>1][1],bag);cnt("fences");}}
+    addSolid(r[r.length>>1][0],r[r.length>>1][1],bag);};if(!window.KitRail?.fence?.(t,h||1.1,r,old))old();cnt("fences");}}
 const PROPS={
   pole:(b,f)=>{b.cyl(f,0,-.3,0,.17,9.3,"#a5a39c",8,{r2:.11});b.box(f,0,8.1,0,1.7,.1,.1,"#77797a");b.box(f,0,7.4,0,1.2,.1,.1,"#77797a");for(const x of [-.75,-.3,.3,.75])b.cyl(f,x,8.2,0,.05,.16,"#d9d6cc",5);b.cyl(f,.32,6.1,0,.2,.8,"#8b9094",8);},
   sign:(b,f)=>{b.cyl(f,0,-.2,0,.035,2.5,"#8b9298",6);b.box(f,0,1.62,-.05,.62,.62,.03,"#2f5f9a",-1,1,{bottom:true});b.box(f,0,1.68,-.068,.5,.08,.005,"#eef0ee");b.box(f,0,1.95,-.068,.36,.16,.005,"#eef0ee");},

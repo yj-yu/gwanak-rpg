@@ -218,7 +218,7 @@ const table=()=>{const t=new T.DataTexture(new Uint32Array(TW*4),TW,4,T.RedInteg
 class Family{
   constructor(name,D){
     this.name=name;this.D=D;this.low=lowNow();this.parts=D.J.parts;this.idx=new Map(D.J.parts.map((p,i)=>[p.id,i]));this.cast=D.J.parts.some(p=>p.cast);this.hasClear=D.J.parts.some(p=>p.lods.some(l=>l[4]));
-    for(const p of this.parts){const b=p.box;p.mode={"":0,x:1,xy:2,xyz:3}[p.s||""];p.c=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2];p.r=Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2;}
+    for(const p of this.parts){const b=p.box;p.mode={"":0,x:1,xy:2,xyz:3}[p.s||""];if(p.mode>1){const L=p.lods[p.lods.length-1];p.ly=[0,0];for(let v=L[2];v<L[2]+L[3];v++){const y=D.P[v*4+1]/32767*p.e;if(y<p.ly[0])p.ly[0]=y;if(y>p.ly[1])p.ly[1]=y;}}/* 늘어나는 몫(anchor)을 뺀 국소 높이 */p.c=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2];p.r=Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2;}
     const g=this.geo=new T.BufferGeometry(),P=new T.BufferAttribute(D.P,4),N=new T.BufferAttribute(D.N,4,true);
     g.setAttribute("position",P);g.setAttribute("aP",P);g.setAttribute("normal",N);g.setAttribute("aN",N);g.setAttribute("aC",new T.BufferAttribute(D.C,4,true));g.setAttribute("aT",new T.BufferAttribute(D.X,2,true));
     g.setIndex(new T.BufferAttribute(D.idx,1));g.setDrawRange(0,0);g.boundingSphere=new T.Sphere(new T.Vector3(),1e6);g.boundingBox=new T.Box3();
@@ -270,7 +270,7 @@ class Family{
     // 공: 가운데와 반지름
     let cx,cy,cz,r;if(p.mode===0){cx=p.c[0]*S[0];cy=p.c[1]*S[1];cz=p.c[2]*S[2];r=p.r*Math.max(S[0],S[1],S[2]);}
     else if(p.mode===1){cx=0;cy=p.c[1]*S[1];cz=p.c[2]*S[2];r=Math.hypot(S[0]/2+.05,(p.box[4]-p.box[1])/2*S[1],(p.box[5]-p.box[2])/2*S[2]);}
-    else{cx=0;cy=S[1]/2;cz=0;r=Math.hypot(S[0]/2+.12,S[1]/2+.12,p.mode===3?S[2]/2+.12:(p.box[5]-p.box[2])*S[2]);}
+    else{const lo=Math.min(0,S[1])+p.ly[0],hi=Math.max(0,S[1])+p.ly[1];cx=0;cy=(lo+hi)/2;cz=0;r=Math.hypot(S[0]/2+.12,(hi-lo)/2+.12,p.mode===3?S[2]/2+.12:(p.box[5]-p.box[2])*S[2]);}
     const qx=R[a+4],qy=R[a+5],qz=R[a+6],qw=Math.sqrt(Math.max(0,1-qx*qx-qy*qy-qz*qz)),ux=qy*cz-qz*cy+qw*cx,uy=qz*cx-qx*cz+qw*cy,uz=qx*cy-qy*cx+qw*cz;
     const B=this.ball,b=i*4;B[b]=x+cx+2*(qy*uz-qz*uy);B[b+1]=y+cy+2*(qz*ux-qx*uz);B[b+2]=z+cz+2*(qx*uy-qy*ux);B[b+3]=r;
     const s=Math.sqrt(2*r);this.lim[i*3]=Math.max(4,10*s);this.lim[i*3+1]=Math.max(11,26*s);this.lim[i*3+2]=o.far||p.far||Math.min(1400,Math.max(60,360*r*2));

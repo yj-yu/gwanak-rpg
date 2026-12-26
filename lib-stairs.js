@@ -127,12 +127,12 @@ function run(G){
   const wallKnots=[tB-0.35];for(const g of seg){wallKnots.push(g.t0,g.t1);}wallKnots.push(tEnd);
   const KN=[...new Set(wallKnots.map(v=>+v.toFixed(3)))].filter(t=>t>=tB-0.36&&t<=tTop+1.5).sort((a,b)=>a-b);if(KN[KN.length-1]<tTop+1.5)KN.push(+(tTop+1.5).toFixed(3));
   const wTop=t=>t<tB?yB+WH:(low(t)+WH);
-  let nWall=0;
+  let nWall=0;API.cheeks=[];// 옆벽 갓돌: [시작, 끝, 높이, 높이, 옆 치우침]. 부품 상자(kit-rail.js)가 이음 있는 두겁을 얹는다
   for(const sg of [-1,1]){const si=sg*HW,so=sg*HO;
     for(let i=0;i+1<KN.length;i++){let ta=KN[i],tb=KN[i+1];
       // 오른쪽(+s) 벽 옆길 틈
       const parts=[];if(sg>0&&OPEN&&tb>OPEN[0]&&ta<OPEN[1]){if(ta<OPEN[0])parts.push([ta,OPEN[0]]);if(tb>OPEN[1])parts.push([OPEN[1],tb]);}else parts.push([ta,tb]);
-      for(const [a,b] of parts){if(b-a<0.05)continue;const ya=wTop(a),yb=wTop(b);
+      for(const [a,b] of parts){if(b-a<0.05)continue;const ya=wTop(a),yb=wTop(b);API.cheeks.push([a,b,ya,yb,(si+so)/2]);
         const bot=t=>{let m=1e9;for(const s of [si,so,so+sg*0.4]){const q=at(t,s);m=Math.min(m,orig(q[0],q[1]));}return Math.min(m,low(t))-0.45;};const ba=bot(a),bb=bot(b);
         const len=b-a;
         quad(ST,[P3(a,si,ba),P3(b,si,bb),P3(b,si,yb),P3(a,si,ya)],sg>0?RT:LF,[[a/SU,ba/SU],[b/SU,bb/SU],[b/SU,yb/SU],[a/SU,ya/SU]],g3(1.0));// 안쪽 면
