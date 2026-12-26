@@ -37,6 +37,7 @@ async function load(id) {
   setNpcTemplates(templates);
   const student = (id,sex) => ({uuid:'gwanak-campus-'+id,sex,age:20,occupation:'대학생',districtShort:'Gwanak'});
   const look = n => citizenAvatar(n,pickCitizenArchetype(n),hashString(n.uuid));
+  function drawPose() {} function endPose() {}
   for (const sex of templates.ch.sx.slice(0,2)) {
     const p = look(student(130,sex));
     assert.deepEqual(look(student(130,sex)),p,'stable outfit across re-entry');
@@ -67,6 +68,8 @@ async function load(id) {
         assert(joints.every(Boolean),'all clothing joints exist on the same rig');
         if (broken && sl==='feet') joints[0] = new T.Bone();
         m.bind(new T.Skeleton(joints,src.skeleton.boneInverses),src.bindMatrix);
+        // avatar.js localSkin 이 부품마다 다는 고리(뼈 팔레트의 원점을 되돌림). 묶은 옷도 같은 고리를 가져야 제자리에 그려진다
+        m.onBeforeRender = m.onBeforeShadow = drawPose; m.onAfterRender = m.onAfterShadow = endPose;
         group.add(m);
         return {sl,m};
       });
@@ -85,6 +88,10 @@ async function load(id) {
     assert.equal(first.batch.geometry,second.batch.geometry);
     assert.notEqual(first.batch.skeleton,second.batch.skeleton);
     assert.notEqual(first.batch.material,second.batch.material);
+    for (const {batch} of [first,second]) {
+      assert(batch.onBeforeRender===drawPose && batch.onBeforeShadow===drawPose,'the batched outfit restores the pose origin before drawing');
+      assert(batch.onAfterRender===endPose && batch.onAfterShadow===endPose,'and puts the inverse bind matrix back afterwards');
+    }
     const palette = ({batch}) => {
       const shader = {uniforms:{},vertexShader:'',fragmentShader:''};
       batch.material.onBeforeCompile(shader);

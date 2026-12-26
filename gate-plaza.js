@@ -1069,11 +1069,14 @@ function* filterTris(mesh,yTop){const g=mesh.geometry,P=g.attributes.position;if
     const c=cen(t,t+1,t+2);if(inDeck(c.x,c.z,0.25)&&c.y<yTop){for(let k=1;k<3;k++)P.setXYZ(t+k,P.getX(t),P.getY(t),P.getZ(t));n++;}}if(n)P.needsUpdate=true;}
   return n;}
 let sweepN=0;
+// 사람과 동물은 치우지 않는다. 정문에 가만히 서 있으면 뼈에 붙은 머리카락, 얼굴, 가방이 옛 소품으로 잡혀 숨겨졌다(머리가 민머리가 되던 문제)
+const living=(top,objects)=>top===G.P?.obj||(G.npcs||[]).some(n=>n?.obj===top)||objects.some(o=>o.isBone||o.isSkinnedMesh||o.userData.koop||o.name==="koop-player");
 function* sweep(list){if(API.error)return;sweepN++;let hid=0,zer=0,tri=0;
   for(const top of list){
     if(top.parent!==scene||SKIPTOP(top))continue;
     yield;
     const objects=[];top.traverse(o=>objects.push(o));
+    if(living(top,objects))continue;
     yield* checkGate(top,objects);
     let small;
     for(const o of objects){

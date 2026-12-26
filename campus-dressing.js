@@ -21,7 +21,7 @@ const Q=LOW?{load:300,treeNear:55,treeFar:380,treeThin:200,keep:.55,plant:110,ca
            :{load:560,treeNear:115,treeFar:640,treeThin:330,keep:1,plant:210,cards:62,ground:300,solid:760,cars:240,carFill:1,step:1,roof:620,fine:170};
 const SP=["zelkova","cherry","pine","maple","ginkgo","metasequoia","oak","fir","magnolia"],HS=["boxwood","azalea","yew","euonymus"];
 const GT=["soil","ivy","leaf","gravel","mulch","paver","concrete","deck","worn","asphalt"],CK=["sedan","suv","hatch","van","truck","bus","compact"];
-const WT=["stone","concrete","block"],FT=["greenmesh","rail","guardrail"],RB=["green","grey","white","gravel","metal","brown"],RI=["hvac","tank","stair","solar","duct","fan","skylight"];
+const WT=["stone","concrete","block","rubble","form","liner","brick","gabion","boulder","render"],FT=["greenmesh","rail","guardrail","link","iron","bal","flat","ssbar","ssbal","glass","timber","rope","cable","open","design","panel"],TOP=["auto","granite","conc","tile","none"],RB=["green","grey","white","gravel","metal","brown"],RI=["hvac","tank","stair","solar","duct","fan","skylight"];
 const PT=["pole","sign","bin","manhole","bollard","vent","box","cone","bench","bikerack"];
 const L={stone:10,block:11,wall:12,louver:13,solar:14,roof:15,plain:-1,mesh:-2};
 const ST=API.stats,cnt=(k,n=1)=>{ST[k]=(ST[k]||0)+n;};
@@ -90,7 +90,7 @@ async function materials(){
   const W=window.GFX&&GFX.wind;U.gwTime=W?W.gwTime:{value:0};U.gwWind=W?W.gwWind:{value:new T.Vector4(.8,.6,.3,0)};
   const own=(m,name,fn)=>{m.name=name;m.userData.gwTree=1;/* render, gfx-plus 가 나무 바람이나 웅덩이 고리를 덧붙이지 않게 */m.onBeforeCompile=fn;m.customProgramCacheKey=()=>name+"3";return m;};
   // 바닥 데칼: color = (가장자리 0~1, 층, 부드러움), uv = m
-  mGround=own(new T.MeshLambertMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),"dress-ground",s=>{Object.assign(s.uniforms,{gwDA:U.gwDA,uSnow:U.uSnow,uFar:U.uFar});
+  mGround=own(new T.MeshLambertMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4}),"dress-ground",s=>{Object.assign(s.uniforms,{gwDA:U.gwDA,uSnow:U.uSnow,uFar:U.uFar});
     s.vertexShader="attribute vec3 aG;attribute vec2 aUv;varying vec3 vG;varying vec2 vQ;varying float vD;\n"+s.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\nvG=aG;vQ=aUv;vD=length(mvPosition.xyz);");
     s.fragmentShader=DA+"uniform float uFar;varying vec3 vG;varying vec2 vQ;varying float vD;\n"+s.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
 { float l=floor(vG.y+.5);vec3 t=texture(gwDA,vec3(vQ,l)).rgb;vec3 t2=texture(gwDA,vec3(vQ.yx*.137+.31,l)).rgb;float m=dot(t2,vec3(.33)),k=dot(t,vec3(.33));
@@ -226,30 +226,35 @@ function mergeSolid(s){s.dirty=0;const on=s.chunks.filter(c=>!c.gone);let n=0;fo
 
 /* 옹벽: 두 옆 땅 높이를 재어 낮은 쪽 땅에서 h 만큼 세운다. 길, 건물, 출입구를 만나면 끊는다 */
 const resample=(P0,step)=>{const o=[];for(let i=1;i<P0.length;i++){const a=P0[i-1],b=P0[i],n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/step));for(let k=i>1?1:0;k<=n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}return o;};
-function runs(P0,step,ok){const S=resample(P0,step),n=S.length,N=S.map((p,i)=>{const a=S[Math.max(0,i-1)],b=S[Math.min(n-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [-(b[1]-a[1])/l,(b[0]-a[0])/l];}),go=(i,d)=>[S[i][0]+N[i][0]*d,S[i][1]+N[i][1]*d];
+function runs(P0,step,ok,min=4){const S=resample(P0,step),n=S.length,N=S.map((p,i)=>{const a=S[Math.max(0,i-1)],b=S[Math.min(n-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [-(b[1]-a[1])/l,(b[0]-a[0])/l];}),go=(i,d)=>[S[i][0]+N[i][0]*d,S[i][1]+N[i][1]*d];
   let off=S.map((p,i)=>{for(const d of [0,.5,-.5,1,-1,1.5,-1.5,2,-2])if(ok(...go(i,d)))return d;return null;});for(let k=0;k<3;k++)off=off.map((d,i)=>{if(d==null)return null;let s=d*2,m=2;for(const q of [off[i-1],off[i+1]])if(q!=null){s+=q;m++;}return s/m;});
-  const o=[];let r=[];const end=()=>{if((r.length-1)*step>=4)o.push(r);r=[];};off.forEach((d,i)=>{const p=d==null?null:go(i,d);if(p&&ok(...p))r.push(p);else end();});end();return o;}
-function wall(t,h,P0){for(const r of runs(P0,1.5,(x,z)=>clear(x,z,{b:.6,r:.3,w:.5,d:3}))){const bag=new Bag(),n=r.length,N=r.map((p,i)=>{const a=r[Math.max(0,i-1)],b=r[Math.min(n-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [-(b[1]-a[1])/l,(b[0]-a[0])/l];});
+  const o=[];let r=[];const end=()=>{if((r.length-1)*step>=min)o.push(r);r=[];};off.forEach((d,i)=>{const p=d==null?null:go(i,d);if(p&&ok(...p))r.push(p);else end();});end();return o;}
+// 로드뷰 답사로 적은 줄(o.survey)은 본 자리 그대로 세운다: 차도 위와 건물 안만 피한다
+// 줄의 6할 넘게 차도 위면 중앙분리대이므로 건물 안만 피한다
+const SEEN={b:.12,r:0,w:-.4,d:0},seen=P0=>{const S=resample(P0,2),mid=S.filter(p=>R.blocked(p[0],p[1],0)).length>S.length*.6;return (x,z)=>mid?!G.buildingAt(x,z,0):clear(x,z,SEEN);},css=c=>"#"+(c>>>0).toString(16).padStart(6,"0");
+function wall(t,h,P0,o={}){for(const r of runs(P0,1.5,o.survey?seen(P0):(x,z)=>clear(x,z,{b:.6,r:.3,w:.5,d:3}),o.survey?1.4:4)){
+    if((t==="gabion"||t==="boulder")&&window.KitRail?.stack?.(t,h,r,()=>wall("stone",h,P0,o),o)){cnt("wallM",Math.round(r.length*1.5));continue;}
+    const bag=new Bag(),n=r.length,N=r.map((p,i)=>{const a=r[Math.max(0,i-1)],b=r[Math.min(n-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [-(b[1]-a[1])/l,(b[0]-a[0])/l];});
     let lo=[],hi=[];for(let i=0;i<n;i++){const [x,z]=r[i],[nx,nz]=N[i],a=gy(x+nx*.7,z+nz*.7),b=gy(x-nx*.7,z-nz*.7);lo.push(Math.min(a,b));hi.push(Math.max(a,b));}
     let top=lo.map((v,i)=>Math.max(v+h,Math.min(hi[i]+.12,v+h*1.7)));for(let k=0;k<4;k++)top=top.map((v,i)=>(top[Math.max(0,i-1)]+v*2+top[Math.min(n-1,i+1)])/4);top=top.map((v,i)=>Math.max(v,lo[i]+.3));
-    const col=t==="stone"?"#f4f1ea":t==="block"?"#e9e6df":"#e4e2dc",l=t==="stone"?L.stone:t==="block"?L.block:L.wall,u=t==="stone"?2.2:t==="block"?2:3,w=.17;let run=0;
+    const col=o.c!=null?css(o.c):t==="stone"||t==="rubble"?"#f4f1ea":t==="block"?"#e9e6df":t==="brick"?"#a5674f":"#e4e2dc",l=t==="stone"||t==="rubble"?L.stone:t==="block"?L.block:L.wall,u=t==="stone"?2.2:t==="block"?2:3,w=.17;let run=0;
     for(let i=1;i<n;i++){const a=r[i-1],b=r[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]),ya=lo[i-1]-.5,yb=lo[i]-.5;
       for(const s of [1,-1]){const A=[a[0]+N[i-1][0]*w*s,a[1]+N[i-1][1]*w*s],B=[b[0]+N[i][0]*w*s,b[1]+N[i][1]*w*s];const q=[[A[0],ya,A[1]],[B[0],yb,B[1]],[B[0],top[i],B[1]],[A[0],top[i-1],A[1]]],uv=[[run/u,ya/u],[(run+d)/u,yb/u],[(run+d)/u,top[i]/u],[run/u,top[i-1]/u]];
         s>0?bag.quad(q[0],q[1],q[2],q[3],col,l,...uv):bag.quad(q[1],q[0],q[3],q[2],col,l,uv[1],uv[0],uv[3],uv[2]);}
       run+=d;}
     // 두겁, 겉판, 배수공은 부품 상자(kit-rail.js)가 얹는다. 부품을 못 받으면 옛 두겁을 그린다
-    const cope=()=>{const b=new Bag();for(let i=1;i<n;i++)b.bar([r[i-1][0],top[i-1]-.02,r[i-1][1]],[r[i][0],top[i]-.02,r[i][1]],.46,.12,"#c9c6bd");addSolid(r[n>>1][0],r[n>>1][1],b);};if(!window.KitRail?.wall?.(t,h,r,N,lo,top,w,cope))cope();
+    const cope=()=>{const b=new Bag();for(let i=1;i<n;i++)b.bar([r[i-1][0],top[i-1]-.02,r[i-1][1]],[r[i][0],top[i]-.02,r[i][1]],.46,.12,"#c9c6bd");addSolid(r[n>>1][0],r[n>>1][1],b);};if(!window.KitRail?.wall?.(t,h,r,N,lo,top,w,cope,o))cope();
     for(const i of [0,n-1]){const f=frame(r[i][0],lo[i]-.5,r[i][1],Math.atan2(N[i][1],N[i][0])*180/Math.PI);bag.box(f,0,0,0,.36,top[i]-lo[i]+.5,.05,col,l,u);}
-    if(KG)KN.wallLine(KG,r,N,top,w);
+    if(KG&&!o.survey)KN.wallLine(KG,r,N,top,w);// 담쟁이는 추정이라 답사한 담에는 얹지 않는다
     addSolid(r[n>>1][0],r[n>>1][1],bag);cnt("wallM",Math.round(run));}}
-function fence(t,h,P0){const st=t==="greenmesh"?2:t==="rail"?1.5:2;for(const r of runs(P0,st,(x,z)=>clear(x,z,{b:.3,r:t==="guardrail"?.1:.3,w:.5,d:3}))){const old=()=>{const bag=new Bag(),y=r.map(p=>gy(p[0],p[1]));h=h||1.1;
-    const col=t==="greenmesh"?"#3f7257":t==="rail"?"#4a4f52":"#b9c0c4";
+function fence(t,h,P0,o={}){const st=t==="greenmesh"?2:t==="rail"?1.5:2;for(const r of runs(P0,st,o.survey?seen(P0):(x,z)=>clear(x,z,{b:.3,r:t==="guardrail"?.1:.3,w:.5,d:3}),o.survey?1.4:4)){const old=()=>{const bag=new Bag(),y=r.map(p=>gy(p[0],p[1]));h=h||1.1;
+    const col=o.c!=null?css(o.c):t==="greenmesh"||t==="link"?"#3f7257":t==="guardrail"?"#b9c0c4":"#4a4f52";
     r.forEach((p,i)=>{const a=r[Math.max(0,i-1)],b=r[Math.min(r.length-1,i+1)],f=frame(p[0],y[i]-.3,p[1],Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI),w=t==="guardrail"?.1:.055;bag.box(f,0,0,t==="guardrail"?.08:0,w,(t==="guardrail"?.75:h)+.3,w,col);
       if(!i)return;const q=(k,yy)=>[r[k][0],y[k]+yy,r[k][1]];
-      if(t==="greenmesh"){const d=Math.hypot(p[0]-r[i-1][0],p[1]-r[i-1][1]);bag.quad(q(i-1,.06),q(i,.06),q(i,h-.03),q(i-1,h-.03),"#467a5e",L.mesh,[0,0],[d,0],[d,h],[0,h]);bag.bar(q(i-1,h-.05),q(i,h-.05),.045,.045,col);bag.bar(q(i-1,.05),q(i,.05),.03,.03,col);}
-      else if(t==="rail")for(const k of [h-.05,h*.62,h*.3])bag.bar(q(i-1,k),q(i,k),.045,.045,col);
+      if(t==="greenmesh"||t==="link"){const d=Math.hypot(p[0]-r[i-1][0],p[1]-r[i-1][1]);bag.quad(q(i-1,.06),q(i,.06),q(i,h-.03),q(i-1,h-.03),"#467a5e",L.mesh,[0,0],[d,0],[d,h],[0,h]);bag.bar(q(i-1,h-.05),q(i,h-.05),.045,.045,col);bag.bar(q(i-1,.05),q(i,.05),.03,.03,col);}
+      else if(t!=="guardrail")for(const k of [h-.05,h*.62,h*.3])bag.bar(q(i-1,k),q(i,k),.045,.045,col);
       else{bag.bar(q(i-1,.42),q(i,.42),.05,.12,"#cfd5d8");bag.bar(q(i-1,.60),q(i,.60),.05,.12,"#cfd5d8");bag.bar(q(i-1,.53),q(i,.53),.02,.08,"#8f989d");}});
-    addSolid(r[r.length>>1][0],r[r.length>>1][1],bag);};if(!window.KitRail?.fence?.(t,h||1.1,r,old))old();cnt("fences");}}
+    addSolid(r[r.length>>1][0],r[r.length>>1][1],bag);};if(!window.KitRail?.fence?.(t,h||1.1,r,old,o))old();cnt("fences");}}
 const PROPS={
   pole:(b,f)=>{b.cyl(f,0,-.3,0,.17,9.3,"#a5a39c",8,{r2:.11});b.box(f,0,8.1,0,1.7,.1,.1,"#77797a");b.box(f,0,7.4,0,1.2,.1,.1,"#77797a");for(const x of [-.75,-.3,.3,.75])b.cyl(f,x,8.2,0,.05,.16,"#d9d6cc",5);b.cyl(f,.32,6.1,0,.2,.8,"#8b9094",8);},
   sign:(b,f)=>{b.cyl(f,0,-.2,0,.035,2.5,"#8b9298",6);b.box(f,0,1.62,-.05,.62,.62,.03,"#2f5f9a",-1,1,{bottom:true});b.box(f,0,1.68,-.068,.5,.08,.005,"#eef0ee");b.box(f,0,1.95,-.068,.36,.16,.005,"#eef0ee");},
@@ -264,6 +269,10 @@ const PROPS={
 function prop(t,x,z,yaw){const flat=t==="manhole";if(!flat){const s=nudge(x,z,2,(a,b)=>clear(a,b,PROP_OK));if(!s){cnt("propSkip");return;}[x,z]=s;}else if(G.buildingAt(x,z,0))return;
   // 벤치, 상자, 안내판, 쓰레기통, 거치대는 블렌더 부품으로(kit-yard.js). 부품을 못 받으면 옛 모양을 그린다
   const old=()=>{const b=new Bag();PROPS[t](b,frame(x,sy(x,z)+(flat?.008:0),z,yaw));addSolid(x,z,b);};if(!window.KitYard?.prop(t,x,z,yaw,old))old();cnt("props");}
+/* 답사로 적은 길가 물건 하나씩: {부품:[[x,z,yaw,크기 %,색]...]}. 묶음은 이미 받은 것을 같이 쓴다 */
+function* parts(fam,list){if(!window.Kit||Kit.off)return;if(fam==="green"){if(KG)for(const sp in list)for(const [X,Z,yaw,s] of list[sp]){KG.bush(sp,X/10,sy(X/10,Z/10),Z/10,{k:s?s/100:1,yaw:yaw*Math.PI/180});cnt("survey");}return;}const my=gen;let ok=false,f=null;Kit.load(fam).then(v=>{ok=true;f=v;});for(let i=0;i<4000&&!ok;i++){yield;if(my!==gen)return;}if(!f)return;const B=Kit.batch(fam);let n=0;
+  for(const id in list)for(const [X,Z,yaw,s,c] of list[id]){const x=X/10,z=Z/10,h=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1,o={yaw:Math.PI-yaw*Math.PI/180+(h-.5)*.03,age:.2+h*.45,keep:1};if(s)o.s=s/100;if(c!=null&&c>=0)o.c=c;B.put(id,x,sy(x,z),z,o);cnt("survey");if(++n%24===0)yield;}KP.push(B);}
+const KP=[];
 function nudge(x,z,max,ok){if(ok(x,z))return [x,z];for(let r=.5;r<=max;r+=.5)for(let k=0;k<8;k++){const a=k*Math.PI/4+r,X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r;if(ok(X,Z))return [X,Z];}return null;}
 
 /* ───────── 5) 바닥 데칼 ───────── */
@@ -278,7 +287,7 @@ function* ground(list){const cells=new Map();
       for(let j=0;j<H-1;j++){for(let i=0;i<W-1;i++){const a=al[j*W+i],b=al[j*W+i+1],c=al[(j+1)*W+i+1],d=al[(j+1)*W+i];if(a+b+c+d<.05)continue;const x=(i0+i)*step,z=(j0+j)*step;if(G.buildingAt(x+step/2,z+step/2,0)&&a*b*c*d>.9)continue;cell(x,z).q.push([ti,1,[[x,z,a],[x+step,z,b],[x+step,z+step,c],[x,z+step,d]],uv]);}yield;}}
     else for(let j=j0;j<j1;j++){for(let i=i0;i<i1;i++){const x=i*step,z=j*step,c=clip(P0,x,z,x+step,z+step);if(c.length>2&&area(c)>.02)cell(x,z).q.push([ti,0,c.map(p=>[p[0],p[1],1]),uv]);}yield;}}
   for(const c of cells.values()){
-    const fill=function*(o){let n=0;for(const [ti,soft,p,uv] of c.q){if(++n%60===0)yield;const id=p.map(q=>{const u=uv(q[0],q[1]);return o.v(q[0],gy(q[0],q[1])+.02+ti*.0012,q[1],0,1,0,u[0],u[1],q[2],ti,soft);});
+    const fill=function*(o){let n=0;for(const [ti,soft,p,uv] of c.q){if(++n%60===0)yield;const id=p.map(q=>{const u=uv(q[0],q[1]);const g0=gy(q[0],q[1]),s0=soft?0:sy(q[0],q[1])-g0;return o.v(q[0],g0+(s0>.012&&s0<.075?s0+.010:.02)+ti*.0012,q[1],0,1,0,u[0],u[1],q[2],ti,soft);/* 아스팔트 길과 겹친 단단한 바닥은 그 위로 올려 길이 조각조각 비쳐 나오지 않게 */});
         const tri=id.length===4?[[0,1,2],[0,2,3]]:T.ShapeUtils.triangulateShape(p.map(q=>new T.Vector2(q[0],q[1])),[]);for(const t of tri)o.tri(id[t[0]],id[t[1]],id[t[2]],[0,1,0]);}};
     let g;if(R.fitTrailGeometrySteps)g=yield* R.fitTrailGeometrySteps(fill);if(!g||!g.index?.count)continue;yield;
     g.computeVertexNormals();g.setAttribute("aG",g.attributes.color);g.setAttribute("aUv",g.attributes.uv);g.deleteAttribute("color");g.deleteAttribute("uv");g.computeBoundingSphere();
@@ -374,7 +383,7 @@ function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.no
   for(const [s,f] of Object.entries(J.trees||{})){let x=0,q=0;const si=SP.indexOf(s);for(let i=0;i<f.length;i+=3){x+=f[i];q+=f[i+1];if(treeNear(x/10,q/10,2.6)){cnt("treeHave");continue;}const p=nudge(x/10,q/10,2.5,(a,b)=>clear(a,b,TREE_OK));if(!p){cnt("treeSkip");continue;}plantTree(si,p[0],p[1],f[i+2]/10,0,rnd);if(i%45===0)yield;}}
   share();yield;
   for(const [sp,mix,h0,h1,g10,f] of J.groves||[]){const P0=poly(f),bb=box2(P0),A0=area(P0),gap=Math.max(3,g10/10)*(Q.keep<1?1/Math.sqrt(Q.keep):1),n=Math.min(40000,Math.ceil(A0/(gap*gap)*4.5));const sum=mix.reduce((a,b)=>a+b,0)||1;
-    for(let i=0;i<n;i++){if(i%24===0){yield;if(my!==gen)return;}const x=bb[0]+rnd()*(bb[2]-bb[0]),q=bb[1]+rnd()*(bb[3]-bb[1]);if(!pip(x,q,P0)||treeNear(x,q,gap*.82)||!clear(x,q,TREE_OK))continue;
+    for(let i=0;i<n;i++){if(i%24===0){yield;if(my!==gen)return;}const x=bb[0]+rnd()*(bb[2]-bb[0]),q=bb[1]+rnd()*(bb[3]-bb[1]);if(!pip(x,q,P0)||treeNear(x,q,gap*.82)||!clear(x,q,TREE_OK)||window.Survey?.cut("tree",x,q))continue;
       let m=rnd()*sum,k=0;while(k<sp.length-1&&(m-=mix[k])>0)k++;const e=Math.min(1,edge(x,q,P0)/6);plantTree(sp[k],x,q,(h0+(h1-h0)*rnd())/10*(.82+.18*e),rnd(),rnd);}
     share();}
   for(const [si,h,w,f] of J.hedges||[]){const P0=poly(f);yield;let run=0;for(let i=1;i<P0.length;i++){const a=P0[i-1],b=P0[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(l)),dx=(b[0]-a[0])/l,dz=(b[1]-a[1])/l;if(l<.3)continue;
@@ -382,7 +391,10 @@ function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.no
           plantBush(P.hedge,si,x,(y0+y1)/2-.06,q,-Math.atan2(dz,dx),l/n*1.03,h/10*(.95+rnd()*.1)+.06,w/10,Math.atan2(y1-y0,s*2),rnd());run++;}}cnt("hedgeM",run);share();}
   for(const [si,g10,h10,f] of J.shrubs||[]){const P0=poly(f),bb=box2(P0),gap=Math.max(.8,g10/10)*(LOW?1.2:1),h=h10?h10/10:[.6,.75,.95,.9][si];let row=0;
     for(let q=bb[1];q<=bb[3];q+=gap*.87,row++){for(let x=bb[0]+(row%2)*gap/2;x<=bb[2];x+=gap){const X=x+(rnd()-.5)*gap*.45,Z=q+(rnd()-.5)*gap*.45;if(!pip(X,Z,P0)||!clear(X,Z,PLANT_OK))continue;const s=gap*(1.12+rnd()*.35);plantBush(P.shrub,si,X,gy(X,Z)-.08,Z,rnd()*6.28,s,h*(.8+rnd()*.4)+.08,s*(.9+rnd()*.2),0,rnd());cnt("shrubs");}yield;}if(KG){const ok=(a,b)=>clear(a,b,PLANT_OK);if(si!==2&&bb[2]-bb[0]+bb[3]-bb[1]>7)KN.edging(KG,P0,ok);cnt("stones",KN.stones(KG,P0,ok));}share();}
-  for(const [t,h,f] of J.walls||[]){wall(WT[t],h/10,poly(f));yield;}for(const [t,h,f] of J.fences||[]){fence(FT[t],h/10,poly(f));yield;}for(const p of J.props||[]){prop(PT[p[0]],p[1]/10,p[2]/10,p[3]);yield;}
+  const sv=!!J.survey,tint=c=>c==null||c<0?undefined:c;
+  for(const [t,h,f,c,top,on] of J.walls||[]){wall(WT[t],h/10,poly(f),{survey:sv,c:tint(c),top:TOP[top||0],fence:on?{t:FT[on[0]],h:on[1]/10,c:tint(on[2])}:null});yield;}
+  for(const [t,h,f,c,base] of J.fences||[]){fence(FT[t],h/10,poly(f),{survey:sv,c:tint(c),base:(base||0)/10});yield;}
+  for(const fam in J.kit||{})yield* parts(fam,J.kit[fam]);for(const p of J.props||[]){prop(PT[p[0]],p[1]/10,p[2]/10,p[3]);yield;}
   if(my!==gen)return;
   for(const [d,[base,items,garden]] of Object.entries(J.roofs||{})){const b=G.BYDONG.get(d);if(!b||roofQ.some(q=>q.b===b))continue;roofQ.push({d,b,base:RB[base],items:items.map(i=>[RI[i[0]],i[1]/10,i[2]/10,i[3]/10,i[4]/10,i[5]/10,i[6]]),garden:garden.map(poly),tries:0,next:0});}
   if(KN)for(const [ti,f] of J.ground||[])if(ti===3||ti>4&&ti!==8)KN.block(poly(f));else if(ti===2||ti===4)KN.litter(poly(f));
@@ -426,7 +438,7 @@ function tick(){try{if(document.hidden)return;const [x,z]=near(),now=performance
   ST.shown=Object.fromEntries(Object.entries(P).map(([k,p])=>[k,p.shown||0]));ST.loaded=API.zones.filter(q=>q.state==="ready").length;ST.roofLeft=roofQ.filter(q=>!q.done).length;
 }catch(e){ST.error=String(e&&e.stack||e);if((ST.errors=(ST.errors||0)+1)<4)console.warn("[dress]",e);}}
 let idleDone=false;
-function reset(){gen++;KG?.remove();KG=KN?.group("dressing")||null;for(const p of Object.values(P))p.dispose();for(const s of solid.values()){s.vis?.remove();s.mesh?.removeFromParent();s.mesh?.geometry.dispose();}solid.clear();for(const d of decals.values()){d.v?.remove();d.m?.removeFromParent();d.m?.geometry.dispose();}decals.clear();roofQ.length=roofQ.kr=0;parkQ.length=0;roofs.clear();busy=roofBusy=false;for(const k of Object.keys(ST))delete ST[k];lx=lz=1e9;}
+function reset(){gen++;for(const b of KP.splice(0))b.remove();KG?.remove();KG=KN?.group("dressing")||null;for(const p of Object.values(P))p.dispose();for(const s of solid.values()){s.vis?.remove();s.mesh?.removeFromParent();s.mesh?.geometry.dispose();}solid.clear();for(const d of decals.values()){d.v?.remove();d.m?.removeFromParent();d.m?.geometry.dispose();}decals.clear();roofQ.length=roofQ.kr=0;parkQ.length=0;roofs.clear();busy=roofBusy=false;for(const k of Object.keys(ST))delete ST[k];lx=lz=1e9;}
 // 자료를 다시 읽어 처음부터 짓는다(차는 CampusCars 에 이미 등록되어 그대로 둔다)
 API.rebuild=async function(){const again=!!A;reset();const my=gen;await new Promise(ok=>run("DRESS-masks",(function*(){yield* masks();ok();})()));if(my!==gen)return;pools();
   A=await (await fetch("dressing/index.json"+V)).json();if(my!==gen)return;API.zones=A.zones.map(z=>Object.assign({state:"wait"},z));ST.again=again;if(!timer)timer=setInterval(tick,400);tick();API.ready=true;};

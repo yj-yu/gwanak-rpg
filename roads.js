@@ -2550,8 +2550,11 @@ const add=(b,m,name,shadow)=>{if(!b.i.length)return null;const me=new T.Mesh(b.g
   for(const i of CRB.i)MRK.i.push(i+base);CRB.i.length=0;}
 // 구역(청크) 나누기: 삼각형 무게중심으로 CHUNK m 칸에 나눠 담고, 칸마다 재질별 메시 하나(그리기 호출 = 보이는 칸 × 3)
 const CHUNK=320,FAR=LOW?520:800,chunks=new Map();
-function* split(b,material,name){
-  const p=b.p,index=b.i,bins=new Map();
+// pave: 로드뷰 답사(survey.js)에서 포장이 다르다고 적은 보도와 보행로. 삼각형마다 종류를 묻고 아스팔트는 아스팔트 재질로, 나머지는 보도 재질로 옮긴다.
+// 종류는 gwLane.y(폭)에 64 씩 얹어 넘긴다(road-wear.js 가 읽는다). 한 정점을 두 종류가 나눠 쓰지 않게 종류마다 정점을 따로 둔다
+const PAVE=WEAR&&window.Survey?.walks?.length?window.Survey:null;
+function* split(b,material,name,pave){
+  const p=b.p,index=b.i,bins=new Map(),kinds=pave&&PAVE?new Uint8Array(index.length/3):null;
   // Cull only faces that collapse to zero area at GPU position precision.
   for(let t=0;t<index.length;t+=3){
     if(t%12288===0)yield;
@@ -2560,27 +2563,32 @@ function* split(b,material,name){
     const vx=Math.fround(p[c])-Math.fround(p[a]),vy=Math.fround(p[c+1])-Math.fround(p[a+1]),vz=Math.fround(p[c+2])-Math.fround(p[a+2]);
     if(uy*vz===uz*vy && uz*vx===ux*vz && ux*vy===uy*vx)continue;
     const cx=Math.floor((p[a]+p[bb]+p[c])/(3*CHUNK)),cz=Math.floor((p[a+2]+p[bb+2]+p[c+2])/(3*CHUNK));
-    const key=cx+65536*cz;
+    let to=material;
+    if(kinds){const k=PAVE.pave((p[a]+p[bb]+p[c])/3,(p[a+2]+p[bb+2]+p[c+2])/3);if(k){kinds[t/3]=k;to=k===6?mAsp:mSwk;if(k===6)kinds[t/3]=0;}}
+    const key=cx+65536*cz+(to===material?0:to===mAsp?.25:.5);
     let bin=bins.get(key);
-    if(!bin){bin={cx,cz,triangles:[]};bins.set(key,bin);}
-    bin.triangles.push(t);
+    if(!bin){bin={cx,cz,to,triangles:[],kinds:0};bins.set(key,bin);}
+    bin.triangles.push(t);if(kinds&&kinds[t/3])bin.kinds=1;
   }
   // Resolve shared corners directly into one typed array per attribute. Only
   // vertices referenced by this material and tile get copied to its GPU buffer.
   const owner=new Uint32Array(p.length/3),local=new Uint32Array(owner.length);
   let serial=0;
-  for(const {cx,cz,triangles} of bins.values()){
+  for(const {cx,cz,to,triangles,kinds:mixed} of bins.values()){
     yield;
-    serial++;
-    const source=[],count=triangles.length*3;
-    for(const t of triangles)for(let k=t;k<t+3;k++){
-      const i=index[k];
-      if(owner[i]!==serial){owner[i]=serial;local[i]=source.length;source.push(i);}
+    const source=[],kindOf=mixed?[]:null,count=triangles.length*3,local3=new Uint32Array(count);
+    if(mixed)triangles.sort((s,t)=>kinds[s/3]-kinds[t/3]);
+    let cursor=0,last=-1;
+    for(const t of triangles){
+      const kind=mixed?kinds[t/3]:0;if(kind!==last){last=kind;serial++;}
+      for(let k=t;k<t+3;k++){
+        const i=index[k];
+        if(owner[i]!==serial){owner[i]=serial;local[i]=source.length;source.push(i);kindOf?.push(kind);}
+        local3[cursor++]=local[i];
+      }
     }
-    const size=source.length,order=size>65535?new Uint32Array(count):new Uint16Array(count);
-    let cursor=0;
-    for(const t of triangles)for(let k=t;k<t+3;k++)order[cursor++]=local[index[k]];
-    const position=new Float32Array(size*3),normal=new Int8Array(size*3),uv=new Float32Array(size*2),color=new Uint16Array(size*3),lane=b.w&&new Float32Array(size*3);
+    const size=source.length,order=size>65535?local3:new Uint16Array(local3),moved=to!==material;
+    const position=new Float32Array(size*3),normal=new Int8Array(size*3),uv=new Float32Array(size*2),color=new Uint16Array(size*3),lane=(b.w||mixed)&&new Float32Array(size*3);
     for(let j=0;j<size;j++){
       if(j%8192===0)yield;
       const i=source[j];
@@ -2590,7 +2598,10 @@ function* split(b,material,name){
         color[3*j+k]=T.DataUtils.toHalfFloat(b.c[3*i+k]);
       }
       uv[2*j]=b.u[2*i];uv[2*j+1]=b.u[2*i+1];
-      if(lane)for(let k=0;k<3;k++)lane[3*j+k]=b.w[3*i+k];
+      if(moved&&to===mAsp){uv[2*j]=p[3*i]*AU;uv[2*j+1]=p[3*i+2]*AU;}
+      if(b.w)for(let k=0;k<3;k++)lane[3*j+k]=b.w[3*i+k];
+      if(kindOf)lane[3*j+1]+=64*kindOf[j];
+      if(moved&&!b.w&&lane)lane[3*j]=0;
     }
     const geo=new T.BufferGeometry();
     geo.setAttribute("position",new T.BufferAttribute(position,3));
@@ -2602,7 +2613,7 @@ function* split(b,material,name){
     const key=cx+","+cz;
     let group=chunks.get(key);
     if(!group){group=new T.Group();group.name="roads-chunk-"+key;group.userData.c=[(cx+.5)*CHUNK,(cz+.5)*CHUNK];group.visible=nearCamera(group,G.camera);chunks.set(key,group);root.add(group);}
-    const mesh=new T.Mesh(geo,material);mesh.name="roads-"+name;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;group.add(mesh);
+    const mesh=new T.Mesh(geo,to);mesh.name="roads-"+name;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;group.add(mesh);
     if(name==="plain")mesh.renderOrder=1;
   }
 }
@@ -2627,13 +2638,13 @@ API.fitTrailGeometry=fill=>finish(API.fitTrailGeometrySteps(fill));
 function* addGroundMesh(name,fill,material,fit){
   const batch=yield* fillMesh(fill);
   if(fit)yield* fitPavement(batch,batch.i.length,visibleGround,.009);
-  yield* split(batch,material,name);
+  yield* split(batch,material,name,fit);
 }
 API.addWalkwayMeshSteps=(surface,fill,material,fit=true)=>addGroundMesh(fit?"walkway-"+surface:surface,
   fill,material||(surface==="asphalt"?mAsp:mSwk),fit);
 API.addWalkwayMesh=(...args)=>finish(API.addWalkwayMeshSteps(...args));
 API.addRoadDetailMesh=(name,fill,material)=>finish(addGroundMesh(name,fill,material,true));
-yield* split(ASP,mAsp,"asphalt");yield* split(BRICK,mSwk,"asphalt");yield* split(SWK,mSwk,"sidewalk");yield* split(MRK,mMrk,"plain");const mkM=null;
+yield* split(ASP,mAsp,"asphalt");yield* split(BRICK,mSwk,"asphalt");yield* split(SWK,mSwk,"sidewalk",true);yield* split(MRK,mMrk,"plain");const mkM=null;
 add(DEC,mDec,"decal");add(POLE,mPole,"signal",!LOW);const lr=add(LR,mR,"lampR"),lg=add(LG,mG,"lampG");
 // 먼 칸은 렌더 직전 카메라를 기준으로 숨긴다.
 // 젖은 노면: Roads.setWet(0~1) 로 직접, setWet(null) 이면 비(__g.RAIN)를 보고 저절로 젖었다 마른다

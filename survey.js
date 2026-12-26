@@ -1,0 +1,19 @@
+/* survey.js: 로드뷰 답사 자료 읽기 (2026-12-26). window.Survey
+   survey-data.js(tools/dressing_build.py 가 dressing/src 의 cut 과 walks 를 모아 구움)를 칸으로 나눠 둔다.
+   규칙이나 옛 모듈이 세운 울타리, 난간, 담, 생울타리, 관목, 나무, 바위, 길가 물건 가운데 실물에 없는 자리를 알려 준다.
+   Survey.cut(종류,x,z) 빼야 하는 자리인가. 종류: fence rail wall hedge shrub tree stone prop (답사 자료가 직접 놓은 것은 부르는 쪽에서 묻지 않는다)
+   Survey.pave(x,z) 보도 포장 종류 번호(0 이면 원래대로, 1 mix 2 redbrick 3 grey 4 light 5 granite 6 asphalt 7 concrete 8 deck 9 soil 10 gravel), Survey.walks 포장 줄. ?survey=0 끄기. 점검 tests/survey-unit.cjs */
+(function(root){
+"use strict";
+const D=root.SurveyData,off=!D||/[?&]survey=0/.test(root.location?.search||""),C=16;
+const API=root.Survey={off,mask:0,kinds:D?.k||[],paves:D?.t||[],walks:[],cut:()=>false,pave:()=>0};
+if(off)return;
+const line=f=>{const o=[];let x=0,z=0;for(let i=0;i<f.length;i+=2){x+=f[i];z+=f[i+1];o.push([x/10,z/10]);}return o;};
+const key=(i,j)=>i*8192+j,BIT=Object.fromEntries(D.k.map((k,i)=>[k,1<<i]));
+function grid(list){const H=new Map();for(const [v,w,f] of list){const P=line(f),r=w/20;for(let k=1;k<P.length;k++){const [ax,az]=P[k-1],[bx,bz]=P[k],s=[v,ax,az,bx-ax,bz-az,r*r,((bx-ax)**2+(bz-az)**2)||1e-9];
+  for(let i=Math.floor((Math.min(ax,bx)-r)/C);i<=Math.floor((Math.max(ax,bx)+r)/C);i++)for(let j=Math.floor((Math.min(az,bz)-r)/C);j<=Math.floor((Math.max(az,bz)+r)/C);j++){const q=key(i,j);let l=H.get(q);if(!l)H.set(q,l=[]);l.push(s);}}}return H;}
+function hit(H,x,z,ok){const l=H.get(key(Math.floor(x/C),Math.floor(z/C)));if(!l)return 0;let best=0,bd=1;for(const s of l){if(!ok(s[0]))continue;const dx=x-s[1],dz=z-s[2],t=Math.max(0,Math.min(1,(dx*s[3]+dz*s[4])/s[6])),d=((dx-s[3]*t)**2+(dz-s[4]*t)**2)/s[5];if(d<bd){bd=d;best=s[0];}}return best;}
+const CUT=grid(D.cut),WALK=grid(D.walks.map(([t,w,f])=>[t+1,w,f]));for(const c of D.cut)API.mask|=c[0];
+API.cut=(k,x,z)=>{const b=typeof k==="number"?k:BIT[k]||0;return (API.mask&b)!==0&&hit(CUT,x,z,v=>(v&b)!==0)!==0;};
+API.pave=(x,z)=>WALK.size?hit(WALK,x,z,()=>true):0;API.walks=D.walks.map(([t,w,f])=>({t,w:w/10,p:line(f)}));
+})(typeof window==="undefined"?globalThis:window);
