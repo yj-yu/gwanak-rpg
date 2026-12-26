@@ -130,7 +130,7 @@ diffuseColor.rgb*=vAo;{float SN=vUp;${SNOW}}`).replace("#include <normal_fragmen
 const PC=48;
 class Pool{constructor(name,geo,mat,o){this.name=name;this.geo=geo;this.mat=mat;this.o=o;this.cells=new Map();this.total=0;this.mesh=null;this.cap=0;this.dirty=false;}
   add(e,x,z,c,sp,r){const k=Math.floor(x/PC)+","+Math.floor(z/PC);let l=this.cells.get(k);if(!l)this.cells.set(k,l={x:(Math.floor(x/PC)+.5)*PC,z:(Math.floor(z/PC)+.5)*PC,m:[],sp:[],r:[],c:null,s:""});if(l.m instanceof Float32Array)l.m=Array.from(l.m);for(let i=0;i<16;i++)l.m.push(e[i]);l.sp.push(sp);l.r.push(r);l.c=null;this.total++;this.dirty=true;}
-  grow(n){const cap=Math.ceil(n*1.3/64)*64;if(!this.mesh){const g=new T.BufferGeometry();for(const [k,a] of Object.entries(this.geo.attributes))g.setAttribute(k,a);g.setIndex(this.geo.index);g.boundingSphere=new T.Sphere(new T.Vector3(),1e5);
+  grow(n){const cap=Math.ceil(n*1.3/64)*64;if(!this.mesh){const g=new T.BufferGeometry();for(const [k,a] of Object.entries(this.geo.attributes))g.setAttribute(k,a);g.setIndex(this.geo.index);if(this.geo.userData.wood)g.userData.wood=Object.assign({},this.geo.userData.wood);/* 나무 엔진이 가까운 나무를 정밀 모델로 바꿀 때 읽는다. 빠지면 34m 안에서 나무가 사라진다 */g.boundingSphere=new T.Sphere(new T.Vector3(),1e5);
       const m=this.mesh=new T.InstancedMesh(g,this.mat,cap);m.name="dress-"+this.name;m.frustumCulled=false;m.castShadow=!!this.o.shadow&&!LOW;m.receiveShadow=!LOW;m.matrixAutoUpdate=false;m.userData.__pfDone=1;m.userData.gwImp=1;if(this.o.raycast!==true)m.raycast=()=>{};root.add(m);}
     else this.mesh.dispose();
     const m=this.mesh;m.instanceMatrix=new T.InstancedBufferAttribute(new Float32Array(cap*16),16);m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(cap*3),3);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.instanceColor.setUsage(T.DynamicDrawUsage);
@@ -300,7 +300,7 @@ function* roofGrid(b){let best=0,ang=0;for(let i=0,j=b.p.length-1;i<b.p.length;j
     for(let j=f;j<=g;j++)for(let i=a;i<=d;i++){const px=i-q[0],pz=j-q[1],m=(px*vz-pz*vx)/D,n=(ux*pz-uz*px)/D;if(m<-1e-6||n<-1e-6||m+n>1.000001)continue;const y=q[2]+(q[5]-q[2])*m+(q[8]-q[2])*n,k=j*nu+i;if(y>H[k])H[k]=y;}}
   let n=0;const st=G.scene.children.slice();
   while(st.length){const o=st.pop();if(++n%150===0)yield;if(!o.visible||o===root||o.isSprite||o.isPoints||o.isLine||o.isLight||o===G.P.obj||o===G.skyDome||/^(roads|forest|regional|street|parked|campus-unpaved|trails)/.test(o.name)||o.userData.gwGrass||o.userData.gwImp||o.userData.gwAO)continue;for(const k of o.children)st.push(k);
-    if(!o.isMesh||!o.geometry?.attributes.position||/^woodland-/.test(o.material?.name||""))continue;const g=o.geometry,A=g.attributes.position,ix=g.index,cntT=Math.min(ix?ix.count:A.count,g.drawRange.count);
+    if(!o.isMesh||!o.geometry?.attributes.position||o.material?.visible===false/* 숨긴 껍데기는 지붕이 아니다 */||/^woodland-/.test(o.material?.name||""))continue;const g=o.geometry,A=g.attributes.position,ix=g.index,cntT=Math.min(ix?ix.count:A.count,g.drawRange.count);
     if(!g.boundingSphere)g.computeBoundingSphere();if(!g.boundingSphere||!(g.boundingSphere.radius>0))continue;
     if(o.isInstancedMesh){if(cntT>1200)continue;for(let i=0;i<o.count;i++){o.getMatrixAt(i,im);im.premultiply(o.matrixWorld);const e=im.elements;if(Math.hypot(e[12]-cx,e[14]-cz)>rad+4||(!e[0]&&!e[5]))continue;for(let t=0;t<cntT;t+=3)tri(A,ix,t,e);if(i%200===199)yield;}continue;}
     bs.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);if(Math.hypot(bs.center.x-cx,bs.center.z-cz)>bs.radius+rad||bs.center.y+bs.radius<low)continue;
@@ -395,7 +395,8 @@ function tick(){try{if(document.hidden)return;const [x,z]=near(),now=performance
   }
   if(!roofBusy&&(!window.IdleMods||!IdleMods.ready||idleDone)){let j=null,bd=Q.roof;for(const q of roofQ){if(q.done||q.next>now||q.b.collapsed)continue;const d=Math.hypot(q.b.c[0]-x,q.b.c[1]-z)-Math.hypot(q.b.bb[2]-q.b.bb[0],q.b.bb[3]-q.b.bb[1])/2;if(d<bd){bd=d;j=q;}}
     if(j){roofBusy=true;const s=buildRoof(j);run("DRESS-roof-"+j.d,(function*(){try{yield* s;}catch(e){j.done=true;ST.error=String(e&&e.stack||e);console.warn("[dress] roof",j.d,e);}share();roofBusy=false;})(),()=>Math.max(0,Math.hypot(j.b.c[0]-near()[0],j.b.c[1]-near()[1])));}}
-  for(let i=parkQ.length-1;i>=0;i--)if(Math.hypot(parkQ[i].x-x,parkQ[i].z-z)<Q.cars-20)park(parkQ.splice(i,1)[0]);
+  // 차 모듈이 아직이면 줄에 남겨 두고 다음 번에 놓는다(예전에는 줄에서 빼고 버렸다)
+  if(window.CampusCars&&window.FleetSpawn&&window.FleetModels)for(let i=parkQ.length-1;i>=0;i--)if(Math.hypot(parkQ[i].x-x,parkQ[i].z-z)<Q.cars-20)park(parkQ.splice(i,1)[0]);
   for(const s of solid.values()){for(const c of s.chunks)if(c.b){const g=!!(c.b.collapsed||c.b.ch);if(g!==c.gone){c.gone=g;s.dirty=1;}}if(s.dirty&&now-s.dirty>(API.ready?900:0)||s.dirty===1)mergeSolid(s);}
   for(const s of decals.values())if(s.dirty&&now-s.dirty>900)mergeGround(s);
   const sea=season(),moved=Math.hypot(x-lx,z-lz)>9,dirty=Object.values(P).some(p=>p.dirty)&&now-lf>700;
