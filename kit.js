@@ -113,8 +113,13 @@ void kitSurface(){
     c=mix(c,vec3(.200,.088,.036)*(.7+.6*w.z),r*.75);kR=mix(kR,.93,r);kM*=1.-r*.85;
   }
   if(kind==7.)c*=1.+wear*.16;
-  if(kind==13.)c=mix(c,vec3(dot(c,vec3(.33)))*1.12,age*.55*(.5+.5*up));
+#ifndef KIT_IN
+  if(kind==13.)c=mix(c,vec3(dot(c,vec3(.33)))*1.12,age*.55*(.5+.5*up));// 나무가 볕에 바램
+#endif
   float dirt=vKb.z*((1.-kO)*.50+low*(.30+.55*w.y)+side*smoothstep(.50,.86,w.x)*(kind==7.?.42:.24)+up*.20*w.y)*(.50+.85*age);
+#ifdef KIT_IN
+  dirt=vKb.z*(1.-kO)*.30*(.3+age);// 실내: 빗물 자국도 땅에서 튄 흙도 없다. 구석의 손때만
+#endif
   dirt=clamp(dirt,0.,.72);c=mix(c,c*.30+vec3(.030,.025,.018),dirt);kR=mix(kR,.94,dirt*.9);kM*=1.-dirt*.7;
   if(kind==1.){c=vec3(.012,.016,.018)+c*.10;kR=.045+.25*dirt;}
   if(kind>14.5){c=mix(kind==15.?vec3(.030,.040,.040):vec3(.010,.012,.014),c*.25,.4);kR=.04+.3*dirt;}
@@ -144,8 +149,8 @@ function prepareGL(r){// 렌더러마다 한 번. 다중 그리기 확장을 돌
 /* 무대: 부품 묶음을 그리는 렌더러 한 벌. 캠퍼스는 WORLD, 실내 방은 방마다 하나(API.stage). md 다중 그리기, U 공용 값, eye 그림자 단계를 정할 때 보는 이, extend 방 조명을 덧붙이는 고리 */
 const WORLD={world:true,r:null,md:null,U,eye:new T.Vector3(),low:lowNow,extend:null,key:""};
 function hook(m,f,depth,clear){
-  const S=f.stage,MD=S.md,low=f.low,key=`kit4|${depth?"d":""}${clear?"c":""}${low?"L":""}${MD?"M":""}${f.atlas?"A":""}${depth?"":S.key}`;
-  m.defines=Object.assign(m.defines||{},MD?{KIT_MD:1}:{},low?{KIT_LOW:1}:{},f.atlas?{KIT_ATLAS:1}:{});
+  const S=f.stage,MD=S.md,low=f.low,key=`kit4|${S.world?"":"i"}${depth?"d":""}${clear?"c":""}${low?"L":""}${MD?"M":""}${f.atlas?"A":""}${depth?"":S.key}`;
+  m.defines=Object.assign(m.defines||{},S.world?{}:{KIT_IN:1},MD?{KIT_MD:1}:{},low?{KIT_LOW:1}:{},f.atlas?{KIT_ATLAS:1}:{});
   m.userData.gwTree=1;m.userData.gpKind="kit";
   m.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,S.U,{uKitI:f.uI,uKitO:depth?f.uOs:f.uO,uKitA:f.uA});
@@ -406,6 +411,7 @@ API.stage=(r,scene,o={})=>{
   s.load=async name=>{if(s.fams.has(name))return s.fams.get(name);try{const D=await read(name);if(s.gone)return null;let f=s.fams.get(name);if(!f){f=new Family(name,D,s);s.fams.set(name,f);}return f;}catch(e){console.warn("Kit "+name,e);return null;}};
   s.batch=name=>{const f=s.fams.get(name);return f?batch(f):none;};
   s.mount=()=>{for(const f of s.fams.values())if(f.n&&!f.mesh)f.mount(scene);};
+  s.family=n=>s.fams.get(n)||null;
   s.find=(id,names)=>{for(const n of names||s.fams.keys())if(s.fams.get(n)?.idx.has(id))return n;return null;};
   s.dispose=()=>{s.gone=true;stages.delete(s);for(const f of s.fams.values()){f.mesh?.removeFromParent();f.mesh2?.removeFromParent();f.geo.dispose();for(const m of [f.mat,f.depth,f.glass])m?.dispose();f.uI.value?.dispose();f.uA.value?.dispose();f.uO.value.dispose();f.uOs.value.dispose();}s.fams.clear();};
   return s;
