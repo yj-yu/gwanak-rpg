@@ -1700,9 +1700,9 @@ function graduateNorthCourt(F,Tm,edge,base,h,nf){
     }
   }
   for(const u of [.10,r+.12])slab(u-.05,u+.05,.0,.11,base+h,(nf-1)*h,TR.BR);
-  // 길 쪽은 콘크리트 턱 위의 가는 금속 난간이고 그 뒤에 낮은 활엽수가 줄지어 선다(residence-courtyard.js).
-  const edgeDepth=12.6;
-  surveyPaving(Tm,at,-.6,w+1.8,4.8,edgeDepth,TR.GR);
+  // 길 바로 옆이 콘크리트 턱 위의 가는 금속 난간이고 그 뒤에 낮은 활엽수가 줄지어 선다(residence-courtyard.js).
+  // 난간은 로드뷰 카메라에서 4.7m, 건물 면에서는 21m 떨어져 있다.
+  const edgeDepth=20.9;
   for(let j=0;j<10;j++){
     const u=-.6+(w+2.4)*(j+.5)/10,g=[0,1].map(t=>gh(...at(-.6+(w+2.4)*(j+t)/10,edgeDepth)));
     slab(u-(w+2.4)/20-.01,u+(w+2.4)/20+.01,edgeDepth-.13,edgeDepth+.17,Math.min(...g)-.2,Math.max(...g)-Math.min(...g)+.58,TR.LG);
@@ -2411,15 +2411,17 @@ function* buildOne(b,key,MF,MFd,MT){
     facadeGlass(F,Tm,tower,.2,tower.w-.2,foot,head-.35,.05,5);
   }
   if(key==="915"){
-    // 길에서 915동 북동쪽 모서리에 붙은 한 층짜리 주차 현관: 짙은 기둥 위 석재 처마, 안쪽은 어둡고 위는 화단
-    // (카카오 로드뷰 2026년 7월). 깊이와 뒷벽 자리는 추정.
-    const s=streetFacade(F,Tm,[577.2,-358.6],[589.4,-358.6],[0,-1]),{w,at,slab,panel}=s,depth=9.6;
-    const foot=gh(...at(w*.6,-1.5)),low=Math.min(foot,gh(...at(0,-depth)),gh(...at(w,-depth)))-.5,head=foot+3.15;
-    slab(-.25,w+.45,-depth,.45,head,.95,TR.CR);slab(-.10,w+.30,-depth,.30,head+.95,.16,TR.LG);
-    slab(.2,w-.1,-depth+.2,-.2,head+1.0,.35,TR.GR);
+    // 915동 북동쪽 모서리에 붙은 한 층짜리 주차 현관(카카오 로드뷰 2026년 7월): 짙은 기둥 위에 석재 처마가 길에서 5m 남짓 높이로 놓이고
+    // 길 쪽 두 면이 열려 있다. 안쪽 끝은 비탈에 묻히고 지붕은 화단이다. 깊이와 뒷벽 자리는 추정.
+    const s=streetFacade(F,Tm,[577.2,-359.6],[592.6,-359.6],[0,-1]),{w,at,slab,panel}=s,depth=10.6; // u=0 이 길 쪽(동쪽) 끝
+    const foot=gh(...at(.6,-.5)),low=Math.min(foot,gh(...at(0,-depth)),gh(...at(w,-depth)))-.5,head=foot+4.1;
+    slab(-.40,w,-depth,.45,head,.95,TR.CR);slab(-.25,w,-depth,.30,head+.95,.16,TR.LG);
+    slab(.1,w-.1,-depth+.2,-.1,head+1.0,.35,TR.GR);
     panel(0,w,low,head-low,-depth+.5,TL.DGRb,4);
-    slab(0,.35,-depth,-.4,low,head-low,TR.DG);
-    for(const u of [.45,w*.36,w*.68,w-.45])for(const d of [-.35,-depth*.55])slab(u-.24,u+.24,d-.24,d+.24,Math.min(low,gh(...at(u,d))-.3),head-Math.min(low,gh(...at(u,d))-.3),TR.DG);
+    slab(w-.35,w,-depth,.1,low,head-low,TR.DG);
+    for(const [u,d] of [[.35,-.35],[.35,-depth*.5],[.35,-depth+.75],[w*.36,-.35],[w*.70,-.35],[w*.36,-depth*.55]]){
+      const g=Math.min(low,gh(...at(u,d))-.3);slab(u-.24,u+.24,d-.24,d+.24,g,head-g,TR.DG);
+    }
   }
   if(towers)for(const [i,near] of towers){
     const a=P0[i],c=P0[(i+1)%P0.length],portico=key==="900"&&i===5;
@@ -2867,14 +2869,16 @@ function* buildOne(b,key,MF,MFd,MT){
     const e=surveyEdge(P0,3),s=streetFacade(F,Tm,e.a,e.c,e.n),{w,slab,panel,at}=s;
     const north=Math.hypot(s.at(0)[0]-e.a[0],s.at(0)[1]-e.a[1])<.1,u=x=>north?x:w-x;
     const bar=(a,b,d0,d1,y,h,t)=>slab(Math.min(u(a),u(b)),Math.max(u(a),u(b)),d0,d1,y,h,t);
-    const ground=gh(...at(u(3.4),6.4)),floor=Math.max(Y0,ground+.55),roof=floor+2.75,foot=ground-.5;
-    bar(.05,7.2,.02,4.9,foot,floor-foot,TR.LG);
-    for(let k=0;k<4;k++)bar(1.0,4.6,4.9+.32*k,4.9+.32*(k+1),foot,floor-foot-(floor-ground)*(k+1)/5,TR.LG);
-    for(const x of [.4,4.9,7.0])bar(x-.17,x+.17,4.4,4.74,floor,roof-floor,TR.W);
-    bar(-.1,7.5,.02,5.2,roof,.16,TR.W);bar(-.1,7.5,4.95,5.25,roof-.10,.52,TR.TE);bar(7.3,7.55,.02,5.2,roof-.10,.52,TR.TE);bar(-.1,7.5,.02,5.2,roof+.38,.05,TR.TE);
-    panel(Math.min(u(1.4),u(4.4)),Math.max(u(1.4),u(4.4)),floor,2.5,.05,GLASS_START+2,2);
-    panel(Math.min(u(5.0),u(7.0)),Math.max(u(5.0),u(7.0)),floor+.75,1.75,4.62,GLASS_START+2,2);bar(5.0,7.0,4.56,4.66,floor,.75,TR.W);
-    facadeLettering(F,"925",at(u(1.6),5.27),e.n,roof-.05);
+    const ground=gh(...at(u(5.0),6.9)),floor=Math.max(Y0,ground+.55),roof=floor+2.75,foot=ground-.5;
+    // x 는 북쪽 날개에 붙은 오목한 모서리에서 남쪽으로 잰다. 길에서 보면 왼쪽(남)이 계단으로 트인 칸, 오른쪽(북)이 유리 칸이다.
+    const out=5.6;
+    bar(.05,7.4,.02,out,foot,floor-foot,TR.LG);
+    for(let k=0;k<4;k++)bar(2.95,7.0,out+.32*k,out+.32*(k+1),foot,floor-foot-(floor-ground)*(k+1)/5,TR.LG);
+    for(const x of [.25,2.7,7.2])bar(x-.17,x+.17,out-.5,out-.16,floor,roof-floor,TR.W);
+    bar(-.05,7.6,.02,out+.3,roof,.16,TR.W);bar(-.05,7.6,out+.05,out+.35,roof-.10,.52,TR.TE);bar(7.4,7.65,.02,out+.3,roof-.10,.52,TR.TE);bar(-.05,7.6,.02,out+.3,roof+.38,.05,TR.TE);
+    panel(Math.min(u(3.0),u(6.8)),Math.max(u(3.0),u(6.8)),floor,2.5,.05,GLASS_START+2,3);
+    panel(Math.min(u(.45),u(2.5)),Math.max(u(.45),u(2.5)),floor+.75,1.75,out-.28,GLASS_START+2,2);bar(.42,2.53,out-.36,out-.26,floor,.75,TR.W);
+    facadeLettering(F,"925",at(u(6.2),out+.37),e.n,roof-.05);
   }
   if(openGallery){
     // Coordinates across the entrance go left to right as seen from the east road.
