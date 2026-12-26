@@ -21,7 +21,7 @@ const Q=LOW?{load:300,treeNear:55,treeFar:380,treeThin:200,keep:.55,plant:110,ca
            :{load:560,treeNear:115,treeFar:640,treeThin:330,keep:1,plant:210,cards:62,ground:300,solid:760,cars:240,carFill:1,step:1,roof:620,fine:170};
 const SP=["zelkova","cherry","pine","maple","ginkgo","metasequoia","oak","fir","magnolia"],HS=["boxwood","azalea","yew","euonymus"];
 const GT=["soil","ivy","leaf","gravel","mulch","paver","concrete","deck","worn","asphalt"],CK=["sedan","suv","hatch","van","truck","bus","compact"];
-const WT=["stone","concrete","block","rubble","form","liner","brick","gabion","boulder","render"],FT=["greenmesh","rail","guardrail","link","iron","bal","flat","ssbar","ssbal","glass","timber","rope","cable","open","design","panel"],TOP=["auto","granite","conc","tile","none"],RB=["green","grey","white","gravel","metal","brown"],RI=["hvac","tank","stair","solar","duct","fan","skylight"];
+const WT=["stone","concrete","block","rubble","form","liner","brick","gabion","boulder","render","diamond"],FT=["greenmesh","rail","guardrail","link","iron","bal","flat","ssbar","ssbal","glass","timber","rope","cable","open","design","panel","slat","ring","twobar","balr","hoop","loop"],TOP=["auto","granite","conc","tile","none"],RB=["green","grey","white","gravel","metal","brown"],RI=["hvac","tank","stair","solar","duct","fan","skylight"];
 const PT=["pole","sign","bin","manhole","bollard","vent","box","cone","bench","bikerack"];
 const L={stone:10,block:11,wall:12,louver:13,solar:14,roof:15,plain:-1,mesh:-2};
 const ST=API.stats,cnt=(k,n=1)=>{ST[k]=(ST[k]||0)+n;};

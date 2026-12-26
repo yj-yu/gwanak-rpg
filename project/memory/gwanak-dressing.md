@@ -22,7 +22,7 @@ metadata:
 모든 찻길과 주요 보행로를 카카오 로드뷰로 보고 담장, 울타리, 난간, 옹벽, 보도 포장, 가로수, 길가 물건을 실제 자리에 적는다. 규칙으로 세운 것 가운데 실물에 없는 것은 뺀다.
 - `dressing/src/zNN.json` 에 더해진 항목(검사는 `tools/dressing_build.py --check`)
   - `walls` {t,h,p,c?,top?,fence?}: stone rubble concrete form liner block brick gabion boulder render, 두겁 granite conc tile none, 담 위 울타리
-  - `fences` {t,h,p,c?,base?}: greenmesh link iron bal flat ssbar ssbal glass timber rope cable open design guardrail panel, base 는 밑 콘크리트 턱
+  - `fences` {t,h,p,c?,base?}: greenmesh link iron bal flat ssbar ssbal glass timber rope cable open design guardrail panel, 그리고 로드뷰로 새로 만든 slat(순환도로 390 개울 난간) ring(12동 고리) hoop(220동 말굽 살) twobar(200동 뒤 관 두 줄) balr(18동, 35동 뒤 붉은 갈색 손잡이) loop(낙성대로 파란 울타리). base 는 밑 콘크리트 턱
   - `cut` {k:[fence rail wall hedge shrub tree stone prop],p,w}: 줄 둘레 띠에서 규칙과 옛 모듈이 세운 것을 뺀다
   - `walks` {t,p,w}: 보도와 보행로 포장(mix redbrick grey light granite asphalt concrete deck soil gravel)
   - `roads` {r,half,left,right,lanes?,parking?,p?}: 잰 차도 반폭과 보도 폭(0 이면 없음), p 는 잰 중심선(갈림길 점은 원래 좌표 그대로)
