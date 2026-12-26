@@ -40,5 +40,6 @@ for _,r in d.iterrows():
   yr=re.match(r'\d',r['학년']);yr=int(yr.group()) if yr else 0
   sub=r['부제명'].strip()
   out.append([r['교과목명'].strip()+(' ('+sub+')' if sub else ''),r['교과목번호']+'('+r['강좌번호']+')',r['개설대학'],r['개설학과'],r['교과구분'],yr,r['이수과정'],int(float(r['학점'] or 0)),cap,en,r['강의언어'],slots])
-json.dump({'sem':'2026학년도 1학기','src':'서울대학교 수강신청 사이트 강좌검색(sugang.snu.ac.kr), 담당교수 정보는 제외','f':['name','code','college','dept','cat','year','level','credit','cap','enrolled','lang','slots'],'c':out},open('courses.json','w'),ensure_ascii=False,separators=(',',':'))
-import os;print(len(out),os.path.getsize('courses.json'));print(miss.most_common(20))
+json.dump({'sem':'2026학년도 1학기','src':'서울대학교 수강신청 사이트 강좌검색(sugang.snu.ac.kr), 담당교수 정보는 제외','f':['name','code','college','dept','cat','year','level','credit','cap','enrolled','lang','slots'],'c':out},open('/tmp/courses-rows.json','w'),ensure_ascii=False,separators=(',',':'))
+import subprocess,sys,pathlib;subprocess.run([sys.executable,str(pathlib.Path(__file__).with_name('pack_courses.py')),'/tmp/courses-rows.json','courses-v2.json'],check=True)  # 열별로 눌러 담기(첫 화면 크기)
+import os;print(len(out),os.path.getsize('courses-v2.json'));print(miss.most_common(20))

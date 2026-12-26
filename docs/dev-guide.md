@@ -27,7 +27,7 @@
 | `ui.js` `ui.css` `menus.js` `menus.css` `audio.js` `loading.js` | 지도, 설정(`window.__ui`), 게임 메뉴(`window.GameMenu`), 소리(`window.__audio`), 로딩 화면(`window.LoadingLines`) |
 | `i18n.js` `i18n-en.js` | 언어 전환(`window.I18N`)과 생성된 영어 사전 |
 | `net.js` `config.js` | 멀티플레이 클라이언트(`window.__net`), 서버 주소, 총장 해시 |
-| `campus.json` `courses.json` `photos/` | 캠퍼스 지도(OSM→미터 좌표, 고도), 실제 강의 시간표, 위키미디어 사진(라이선스 `photos/photos.json`) |
+| `campus.json` `courses-v2.json` `photos/` | 캠퍼스 지도(OSM→미터 좌표, 고도), 실제 강의 시간표, 위키미디어 사진(라이선스 `photos/photos.json`) |
 | `server/` | `world.js`(핵심, 환경 무관 순수 JS), `worker.js`(Cloudflare DO), `node.js`(로컬/VPS), `admin.js`(운영 페이지), `wrangler.toml` |
 | `tests/` | Playwright 테스트와 서버 로직 테스트 |
 | `tools/` | 데이터 빌드(build_campus.py, build_courses.py, fetch_osm.py, mapsearch.js), `tools/i18n/`, `tools/icons/` |
