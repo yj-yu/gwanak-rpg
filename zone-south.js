@@ -1386,7 +1386,7 @@ function policyWindows(F,Tm,side,n,l,r,y,h,bays,wall,opt={}){
       const face=kind==="wall"||kind==="glass",texture=kind==="glass"?(opt.glass??GLASS_START+3):wall;
       const nn=[ux*normal[0]+n[0]*normal[2],normal[1],uz*normal[0]+n[1]*normal[2]];
       const points=verts.map(([x,dy,d])=>{
-        const pt=side.at(x+x0,d),uv=face?tileUV(texture,x/w,dy/h):trimUV(kind==="reveal"?TR.LG:opt.frameTrim??TR.DG,.5,.5);
+        const pt=side.at(x+x0,d),uv=face?tileUV(texture,x/w,dy/h):trimUV(kind==="reveal"?TR.LG:opt.trim??TR.DG,.5,.5);
         return [pt[0],y+dy,pt[1],...nn,...uv,kind==="reveal"?.77:1,id+uv[0],32+uv[1]];
       });
       const from=F.c.length;
@@ -1418,12 +1418,12 @@ function woojungHall(F,Tm,P,ground,S){
         const y=level+y0,h=y1-y0,glazed=lo!=null;
         for(const [l,r] of [[0,.10],[.19,.29],[.68,.79],[.88,1]])s.panel(l*w,r*w,y,h,0,wall);
         for(const t of strips){
-          if(glazed)policyWindows(F,Tm,s,n,(t-.02)*w,(t+.07)*w,y,h,1,wall,{left:.02*w,right:.07*w,sill:.03,head:h-.03,depth:.16,glass:GLASS_START+1,tint:teal,frameTrim:TR.LG,verticals:[],horizontals:[.33,.67]});
+          if(glazed)policyWindows(F,Tm,s,n,(t-.02)*w,(t+.07)*w,y,h,1,wall,{left:.02*w,right:.07*w,sill:.03,head:h-.03,depth:.16,glass:GLASS_START+1,tint:teal,trim:TR.LG,verticals:[],horizontals:[.33,.67]});
           else s.panel((t-.02)*w,(t+.07)*w,y,h,0,wall);
         }
         if(!glazed){s.panel(.29*w,.68*w,y,h,0,wall);continue;}
         sides.forEach((side,k)=>{const L=side.w;
-          policyWindows(F,Tm,side,outN(bay[k],bay[k+1],[...bay].reverse()),0,L,y,h,1,wall,{left:.05,right:L-.05,sill:lo-y0,head:hi-y0,depth:.14,glass:GLASS_START+1,tint:teal,frameTrim:TR.LG,verticals:k===1?[.25,.5,.75]:[.5],horizontals:[.22]});});
+          policyWindows(F,Tm,side,outN(bay[k],bay[k+1],[...bay].reverse()),0,L,y,h,1,wall,{left:.05,right:L-.05,sill:lo-y0,head:hi-y0,depth:.14,glass:GLASS_START+1,tint:teal,trim:TR.LG,verticals:k===1?[.25,.5,.75]:[.5],horizontals:[.22]});});
         count+=5;
       }
       flat(Tm,bay,level+19.15,TR.LG);flat(Tm,bay,level,TR.LG,.8,null,true);
@@ -1437,7 +1437,7 @@ function woojungHall(F,Tm,P,ground,S){
     rows.forEach(([y0,y1,lo,hi],f)=>cols.forEach(([l,r],k)=>{
       const slot=f===4,wide=r-l>1.7;count++;
       policyWindows(F,Tm,s,n,seam[k],seam[k+1],level+y0,y1-y0,1,wall,{left:l-seam[k],right:r-seam[k],sill:lo-y0,head:hi-y0,
-        depth:slot?.45:.2,glass:slot?TL.DGRb:GLASS_START+1,tint:slot?null:teal,frameTrim:TR.LG,verticals:!slot&&wide?[[.5,0,.27]]:[],horizontals:slot?[]:[.27]});
+        depth:slot?.45:.2,glass:slot?TL.DGRb:GLASS_START+1,tint:slot?null:teal,trim:TR.LG,verticals:!slot&&wide?[[.5,0,.27]]:[],horizontals:slot?[]:[.27]});
     }));
     // 1층: 돌기둥 사이의 물러난 유리. 길 쪽 세 면은 깊은 현관
     const deep=front?2.4:.9,n0=Math.max(1,Math.round(w/7.6));
