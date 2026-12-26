@@ -1,0 +1,241 @@
+/* mountain-horizon.js: 산 능선의 나무 요철과 먼 동네 (2026-12-24)
+   ① 숲 덩어리: 능선과 가까운 산비탈에 나무 몇 그루를 한 장에 담은 판을 세운다. 땅 셰이더의 수관 무늬만으로는 매끈하던
+      능선 윤곽이 들쭉날쭉해진다. 색은 mountain-terrain.js 의 ecology 로 땅과 똑같이 계산한다. 카메라 60m 안에서는 사라진다.
+   ② 먼 동네: OSM 윤곽이 없는 시가지(ESA WorldCover 시가지 화소)에 상자 건물을 놓는다. 신림동, 낙성대 쪽의 다세대주택과
+      아파트 단지 느낌을 내는 실루엣이다. 위치, 높이, 방향, 색은 모두 추정이고 실제 건물 자료가 아니다.
+   그리기 호출은 둘을 합쳐 2번이다. forest.js 가 첫 화면 뒤에 부른다. ?horizon=0 이면 만들지 않는다. */
+(function(){
+"use strict";
+const T=window.THREE,QS=new URLSearchParams(location.search);
+const API=window.MountainHorizon={off:/^(0|off)$/.test(QS.get("horizon")||""),ready:false,stats:{}};
+const LIMIT={ultralow:[5000,1500],low:[9000,2200],mid:[11000,5000],high:[22000,9000]};
+const tierLimit=()=>LIMIT[window.GFX?.tier]||LIMIT.mid;
+const hash=(a,b,c)=>{let h=(Math.imul(a,73856093)^Math.imul(b,19349663)^Math.imul(c,83492791))>>>0;h=Math.imul(h^(h>>>15),2246822507)>>>0;h=Math.imul(h^(h>>>13),3266489909)>>>0;return ((h^(h>>>16))>>>0)/4294967296;};
+function noise(x,z,s){const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,a=u*u*(3-2*u),b=v*v*(3-2*v);
+  return (hash(i,j,s)*(1-a)+hash(i+1,j,s)*a)*(1-b)+(hash(i,j+1,s)*(1-a)+hash(i+1,j+1,s)*a)*b;}
+
+/* 숲 덩어리 텍스처: 128×64 네 칸(활엽 셋, 소나무 하나). R 밝기, A 윤곽 */
+function clumpTexture(){
+  const W=512,H=64,data=new Uint8Array(W*H*4);
+  for(let k=0;k<4;k++){
+    const pine=k===3,crowns=[];
+    for(let i=0;i<(pine?9:8);i++){
+      const x=.11+.78*(i+.5)/(pine?9:8)+(hash(i,k,1)-.5)*.07,edge=1-Math.pow(Math.abs(x-.5)*2,3)*.45;
+      const top=(pine?.60:.62)*edge+hash(i,k,2)*.32*edge;
+      if(pine)for(let j=0;j<3;j++)crowns.push([x+(hash(i,j,k+5)-.5)*.05,top-.08-j*.17,.060+j*.022+hash(i,j,9)*.030,.135]);
+      else crowns.push([x,top-.20,.085+hash(i,k,3)*.045,.22],[x+(hash(i,k,6)-.5)*.09,top-.36,.10,.20]);
+    }
+    for(let y=0;y<H;y++)for(let x=0;x<128;x++){
+      const u=x/127,v=y/63,n=noise(x/5.2,y/5.2,k+20)*.6+noise(x/2.1,y/2.1,k+30)*.4;
+      let a=-1,lum=.42;
+      for(const [cx,cy,rx,ry] of crowns){
+        const dx=(u-cx)/rx,dy=(v-cy)/ry,d=1-dx*dx-dy*dy+(n-.5)*1.15;
+        if(d>a){a=d;lum=.62+dy*.27-dx*.10+(n-.5)*.62;}
+      }
+      const base=.30*(1-Math.pow(Math.abs(u-.5)*2,5))+(n-.5)*.14-v;
+      if(base*4>a){a=base*4;lum=.40+v*.7+(n-.5)*.5;}
+      const p=(y*W+k*128+x)*4,l=Math.max(20,Math.min(255,lum*255));
+      data[p]=data[p+1]=data[p+2]=l;data[p+3]=Math.max(0,Math.min(255,128+a*420));
+    }
+  }
+  const tex=new T.DataTexture(data,W,H);
+  tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;
+  return tex;
+}
+/* 창 무늬 한 장: 두 칸 × 두 층. R 유리, G 창틀과 난간의 밝기 */
+function windowTexture(){
+  const N=64,data=new Uint8Array(N*N*4);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const bay=x>>5,u=(x&31)/32,v=(y&31)/32,wide=bay?.36:.24;
+    const glass=Math.abs(u-.5)<wide&&v>.32&&v<.80&&Math.abs(u-.5)>.018;
+    const sill=v>.93||v<.03,p=(y*N+x)*4;
+    data[p]=glass?255:0;data[p+1]=sill?170:128;data[p+2]=0;data[p+3]=255;
+  }
+  const tex=new T.DataTexture(data,N,N);
+  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;
+  tex.generateMipmaps=true;tex.anisotropy=4;tex.needsUpdate=true;
+  return tex;
+}
+const night={value:0};
+function atmosphere(sh){window.Forest?.mountainAtmosphere?.(sh);}
+
+// 멀수록 화소보다 작아지는 요철은 조금 키워 윤곽을 지킨다(gwSize.y).
+function clumpMaterial(){
+  const mat=new T.MeshLambertMaterial({color:0xffffff}),tex={value:clumpTexture()},eco=MountainTerrain.ecology;
+  mat.onBeforeCompile=sh=>{
+    Object.assign(sh.uniforms,eco.uniforms,{gwClump:tex});
+    atmosphere(sh);
+    sh.vertexShader="#define GW_ECO_VERTEX 1\nattribute vec4 iP;attribute vec4 iN;varying vec3 vClump;varying vec3 vLeaf;varying vec2 vPhoto;\n"+eco.glsl+sh.vertexShader
+      .replace("#include <beginnormal_vertex>",`
+        vec3 gwN=normalize(iN.xyz),gwTo=cameraPosition-iP.xyz;
+        float gwFlat=max(length(gwTo.xz),0.01);
+        vec3 gwSide=vec3(gwTo.z,0.0,-gwTo.x)/gwFlat;
+        vec3 objectNormal=normalize(gwN+gwSide*position.x*1.1+vec3(0.0,0.15,0.0));`)
+      .replace("#include <begin_vertex>",`#include <begin_vertex>
+        float gwSeed=fract(iN.w*7.31),gwKind=floor(iN.w*4.0);
+        float gwGrow=smoothstep(55.0,105.0,gwFlat+(gwSeed-0.5)*30.0);
+        vec2 gwSize=iP.w*mix(vec2(1.0),vec2(1.12,1.0),gwSeed)*vec2(23.0,11.5);
+        gwSize.y*=1.0+0.25*smoothstep(1200.0,3200.0,gwFlat);
+        transformed=iP.xyz+gwSide*position.x*gwSize.x*gwGrow+vec3(0.0,(position.y*gwSize.y-2.6)*gwGrow,0.0);
+        vec3 gwE=ecAt(iP.xz);
+        vLeaf=ecWood(iP.xz,gwN,gwE,0.064,0.0,14.0,gwFlat);
+        vClump=vec3((gwKind+mix(uv.x,1.0-uv.x,step(0.5,gwSeed))*0.984+0.008)*0.25,uv.y*0.97+0.015,uv.y);
+        vPhoto=vec2(iP.x+iP.z+position.x*gwSize.x,position.y*gwSize.y+iP.y)/31.0;`);
+    sh.fragmentShader="uniform sampler2D gwClump,gwEcoCrown;varying vec3 vClump;varying vec3 vLeaf;varying vec2 vPhoto;\n"+sh.fragmentShader
+      .replace("#include <color_fragment>",`#include <color_fragment>
+        vec4 gwC=texture2D(gwClump,vClump.xy);
+        if(gwC.a<0.5)discard;
+        float gwLeafy=sqrt(texture2D(gwEcoCrown,vPhoto).g)-0.345;
+        diffuseColor.rgb=vLeaf*(0.10+1.50*gwC.r)*mix(0.58,1.14,smoothstep(0.08,0.72,vClump.z))*clamp(1.0+gwLeafy*2.6,0.45,1.6);`)
+      .replace("#include <normal_fragment_begin>",T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection[^\n]*\n/,"float faceDirection=1.0;\n"));
+  };
+  mat.side=T.DoubleSide;
+  mat.customProgramCacheKey=()=>"gwClump"+(window.Forest?.quality?.()??1);
+  return mat;
+}
+// 벽(gwW): 흰 타일, 베이지 석재, 회색 콘크리트, 붉은 벽돌, 30m 넘으면 밝은 도장. 옥상(gwT): 녹색 방수 도장이 많고 회색이 섞인다.
+function cityMaterial(){
+  const mat=new T.MeshLambertMaterial({color:0xffffff}),tex={value:windowTexture()};
+  mat.onBeforeCompile=sh=>{
+    Object.assign(sh.uniforms,{gwWin:tex,gwNight:night});
+    atmosphere(sh);
+    sh.vertexShader="attribute vec4 iP;attribute vec4 iS;varying vec3 vWall;varying vec4 vFace;\n"+sh.vertexShader
+      .replace("#include <beginnormal_vertex>",`
+        float gwC=cos(iP.w),gwS=sin(iP.w);
+        vec3 objectNormal=vec3(normal.x*gwC+normal.z*gwS,normal.y,normal.z*gwC-normal.x*gwS);`)
+      .replace("#include <begin_vertex>",`#include <begin_vertex>
+        vec3 gwL=position*iS.xyz;
+        transformed=iP.xyz+vec3(gwL.x*gwC+gwL.z*gwS,gwL.y,gwL.z*gwC-gwL.x*gwS);
+        float gwQ=fract(iS.w*13.7),gwRoof=step(0.5,normal.y);
+        vec3 gwW=gwQ<0.34?vec3(0.62,0.60,0.55):gwQ<0.58?vec3(0.50,0.44,0.35):gwQ<0.80?vec3(0.36,0.36,0.35):vec3(0.30,0.15,0.10);
+        gwW=mix(gwW,vec3(0.66,0.65,0.61),step(30.0,iS.y));
+        float gwR=fract(iS.w*29.3);
+        vec3 gwT=gwR<0.42?vec3(0.13,0.25,0.17):gwR<0.86?vec3(0.33,0.33,0.32):vec3(0.24,0.17,0.13);
+        vWall=mix(gwW,gwT,gwRoof)*(0.86+0.28*fract(iS.w*61.1));
+        float gwRun=abs(normal.x)>0.5?iS.z:iS.x;
+        vFace=vec4(uv.x*floor(gwRun/3.3+0.5)*0.5,gwL.y/6.0,1.0-gwRoof,iS.w);`);
+    sh.fragmentShader="uniform sampler2D gwWin;uniform float gwNight;varying vec3 vWall;varying vec4 vFace;\n"+sh.fragmentShader
+      .replace("#include <color_fragment>",`#include <color_fragment>
+        vec2 gwT=texture2D(gwWin,vFace.xy).rg;
+        float gwGlass=gwT.r*vFace.z;
+        diffuseColor.rgb=mix(vWall*mix(1.0,gwT.g*2.0,vFace.z),vec3(0.055,0.075,0.095),gwGlass*0.88);
+        diffuseColor.rgb*=mix(1.0,mix(0.62,1.0,smoothstep(0.0,1.1,vFace.y)),vFace.z);`)
+      .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+        vec2 gwCell=floor(vFace.xy*2.0)+vFace.w*917.0;
+        float gwOn=step(0.58,fract(sin(dot(gwCell,vec2(12.9898,78.233)))*43758.5453));
+        totalEmissiveRadiance+=vec3(1.0,0.72,0.42)*gwGlass*gwOn*gwNight*0.9;`);
+  };
+  mat.customProgramCacheKey=()=>"gwFarTown"+(window.Forest?.quality?.()??1);
+  return mat;
+}
+API._materials=()=>({clump:clumpMaterial(),town:cityMaterial()});
+
+/* 자리 찾기: 20m 격자 표고 한 번을 능선 판정과 건물 바닥이 같이 쓴다. 조금씩 나눠 계산한다. */
+function* place(G){
+  const MT=MountainTerrain,F=window.Forest,[X0,Z0,X1,Z1]=MT.bounds,C=20,W=Math.floor((X1-X0)/C),H=Math.floor((Z1-Z0)/C);
+  const y=new Float32Array(W*H),[bx0,bz0,bx1,bz1]=G.D.bounds,ring=G.D.campus[0];
+  let cx0=1e9,cz0=1e9,cx1=-1e9,cz1=-1e9;for(const [x,z] of ring){cx0=Math.min(cx0,x);cx1=Math.max(cx1,x);cz0=Math.min(cz0,z);cz1=Math.max(cz1,z);}
+  const inMap=(x,z)=>x>bx0&&x<bx1&&z>bz0&&z<bz1;
+  for(let j=0;j<H;j++){
+    for(let i=0;i<W;i++){const x=X0+(i+.5)*C,z=Z0+(j+.5)*C,h=inMap(x,z)?G.hAt(x,z):MT.heightAt(x,z);y[j*W+i]=Number.isFinite(h)?h:0;}
+    yield;
+  }
+  const at=(i,j)=>y[Math.max(0,Math.min(H-1,j))*W+Math.max(0,Math.min(W-1,i))];
+  const cover=(x,z,d,c)=>MT.landCover(x,z)===c&&MT.landCover(x+d,z)===c&&MT.landCover(x-d,z)===c&&MT.landCover(x,z+d)===c&&MT.landCover(x,z-d)===c;
+  const ground=(x,z)=>inMap(x,z)?G.hAt(x,z):MT.heightAt(x,z);
+  const trees=[],town=[],dry=window.Roads?.blocked;
+  for(let j=1;j<H-1;j++){
+    for(let i=1;i<W-1;i++){
+      const x=X0+(i+.12+.76*hash(i,j,1))*C,z=Z0+(j+.12+.76*hash(i,j,2))*C,k=MT.landCover(x,z);
+      if(k!==10&&k!==50)continue;
+      const away=Math.hypot(Math.max(cx0-x,0,x-cx1),Math.max(cz0-z,0,z-cz1)),inside=inMap(x,z);
+      if(k===10){
+        if(!cover(x,z,9,10))continue;
+        if(inside&&F?.masks?.ok&&(F.campAt(x,z)>.05||F.densAt(x,z)<.6||F.edgeAt(x,z)<11||F.roadAt(x,z)<9))continue;
+        const h=at(i,j),ridge=h-(at(i-4,j)+at(i+4,j)+at(i,j-4)+at(i,j+4))/4;
+        const slope=[(at(i-1,j)-at(i+1,j))/(2*C),(at(i,j-1)-at(i,j+1))/(2*C)],rank=ridge/5+Math.max(0,1-away/900)*4+hash(i,j,3)*.7;
+        trees.push([rank,x,z,...slope,hash(i,j,4)]);
+        // 캠퍼스에서 바로 보이는 비탈은 칸마다 하나 더
+        if(away<350){const a=x+(hash(i,j,12)<.5?-10:10),b=z+(hash(i,j,13)-.5)*18;if(cover(a,b,7,10)&&(!inside||!F?.masks?.ok||F.densAt(a,b)>.6&&F.edgeAt(a,b)>11&&F.roadAt(a,b)>9&&F.campAt(a,b)<.05))trees.push([rank-.6,a,b,...slope,hash(i,j,14)]);}
+      }else{
+        if(!away||!cover(x,z,8,50))continue;
+        // 지도에 있는 건물, 길, 캠퍼스 둘레는 비운다
+        if(inside&&F?.masks?.ok){
+          if(F.roadAt(x,z)<8||G.buildingAt(x,z,10)||dry?.(x,z,6))continue;
+          let near=false;for(const [dx,dz] of [[0,0],[55,0],[-55,0],[0,55],[0,-55]])if(F.campAt(x+dx,z+dz)>.02){near=true;break;}
+          if(near)continue;
+        }
+        const estate=away>650&&noise(x/430+3,z/430+9,41)>.67&&cover(x,z,45,50),block=hash(Math.floor(x/270),Math.floor(z/270),42),yaw=(block-.5)*1.3;
+        let w,d,fl;
+        if(estate){if(i%3||j%3)continue;w=36+14*hash(i,j,5);d=12.5;fl=13+Math.floor(12*hash(Math.floor(x/200),Math.floor(z/200),6));}
+        else{
+          if(away>1700&&(i+j)%2)continue;
+          const big=hash(i,j,7);w=10.5+6*hash(i,j,5);d=9.5+5*hash(i,j,6);fl=3+Math.floor(2.6*hash(i,j,8));
+          if(big>.93){w+=9;d+=5;fl+=3+Math.floor(5*hash(i,j,9));}
+        }
+        let low=1e9;for(const [dx,dz] of [[0,0],[7,7],[-7,7],[7,-7],[-7,-7]])low=Math.min(low,ground(x+dx,z+dz));
+        if(!Number.isFinite(low))continue;
+        town.push([away+hash(i,j,10)*700-(estate?500:0),x,low-.6,z,yaw,w,fl*3+1.6,d,hash(i,j,11)]);
+      }
+    }
+    if(j%2)yield;
+  }
+  trees.sort((a,b)=>b[0]-a[0]);yield;
+  town.sort((a,b)=>a[0]-b[0]);yield;
+  trees.length=Math.min(trees.length,LIMIT.high[0]);town.length=Math.min(town.length,LIMIT.high[1]);
+  for(let i=0;i<trees.length;i++){trees[i].y=ground(trees[i][1],trees[i][2]);if(i%256===0)yield;}
+  return {trees:trees.filter(t=>Number.isFinite(t.y)),town};
+}
+function instanced(base,attributes,material,name){
+  const geo=new T.InstancedBufferGeometry();
+  for(const key in base.attributes)geo.setAttribute(key,base.attributes[key]);
+  geo.setIndex(base.index);
+  for(const key in attributes)geo.setAttribute(key,new T.InstancedBufferAttribute(attributes[key],4));
+  geo.boundingSphere=new T.Sphere(new T.Vector3(0,100,400),9000);
+  const mesh=new T.Mesh(geo,material);
+  mesh.name=name;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.castShadow=mesh.receiveShadow=false;
+  mesh.raycast=()=>{};mesh.userData.__pfDone=1;
+  return mesh;
+}
+function build(G,{trees,town}){
+  const quad=new T.PlaneGeometry(1,1);quad.translate(0,.5,0);
+  const p=new Float32Array(trees.length*4),n=new Float32Array(trees.length*4);
+  trees.forEach((t,i)=>{p.set([t[1],t.y,t[2],.78+.5*((t[5]*17)%1)],i*4);n.set([t[3],1,t[4],t[5]],i*4);});
+  const box=new T.BoxGeometry(1,1,1);box.translate(0,.5,0);
+  // 밑면은 보이지 않는다
+  box.setIndex([...box.index.array].filter((_,i)=>i<18||i>=24));
+  const q=new Float32Array(town.length*4),s=new Float32Array(town.length*4);
+  town.forEach((t,i)=>{q.set([t[1],t[2],t[3],t[4]],i*4);s.set([t[5],t[6],t[7],t[8]],i*4);});
+  const forest=API.forest=instanced(quad,{iP:p,iN:n},clumpMaterial(),"mountain-tree-line");
+  const city=API.town=instanced(box,{iP:q,iS:s},cityMaterial(),"far-town");
+  city.onBeforeRender=()=>{night.value=Math.max(0,Math.min(1,1-(window.GFX?._sky?.day??1)*1.6));};
+  let last="";
+  function limit(){
+    const tier=window.GFX?.tier||"mid";if(tier===last)return;last=tier;
+    const [a,b]=tierLimit();forest.geometry.instanceCount=Math.min(a,trees.length);city.geometry.instanceCount=Math.min(b,town.length);
+    forest.material.needsUpdate=city.material.needsUpdate=true;
+    Object.assign(API.stats,{tier,trees:forest.geometry.instanceCount,town:city.geometry.instanceCount});
+  }
+  limit();setInterval(limit,1500);
+  G.scene.add(forest,city);
+  Object.assign(API.stats,{treeSites:trees.length,townSites:town.length});API.ready=true;
+}
+if(API.off||!window.MountainTerrain)return;
+(function wait(n){
+  const G=window.__g;
+  if(!G?.scene||!MountainTerrain.mesh||!window.Forest?.masks?.ok||(window.Roads&&!Roads.ready&&!Roads.off&&!Roads.error)){if(n<600)setTimeout(()=>wait(n+1),200);return;}
+  const job=place(G);let ms=0;
+  const idle=window.requestIdleCallback||(f=>setTimeout(f,16));
+  (function step(){
+    const start=performance.now();
+    try{
+      for(;;){
+        const r=job.next();
+        if(r.done){ms+=performance.now()-start;API.stats.ms=Math.round(ms);build(G,r.value);return;}
+        if(performance.now()-start>4)break;
+      }
+    }catch(error){console.warn("[horizon]",error);API.error=String(error);return;}
+    ms+=performance.now()-start;idle(step);
+  })();
+})(0);
+})();

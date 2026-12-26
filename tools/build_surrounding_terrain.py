@@ -21,7 +21,7 @@ from rasterio.windows import from_bounds as window_from_bounds, Window
 
 ROOT = Path(__file__).resolve().parents[1]
 TCI = ('https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/'
-       '52/S/CG/2024/8/S2B_52SCG_20240829_0_L2A/TCI.tif')
+       '52/S/CG/2025/4/S2B_52SCG_20250426_0_L2A/TCI.tif')
 PHOTO_RADIUS = 8320
 OFFSETS = [*range(0, 1201, 24), *range(1240, 3041, 40),
            *range(3120, 6401, 80), *range(6560, PHOTO_RADIUS+1, 160),
@@ -76,9 +76,9 @@ def satellite(bounds, campus_bounds, destination):
     if np.all(out == 0, axis=0).any():
         raise ValueError('Satellite RGB coverage has a gap')
     image = Image.fromarray(out.transpose(1,2,0))
-    image.save(destination, quality=85, optimize=True)
+    image.save(destination, quality=82, optimize=True)
     small = image.resize((width//2, height//2), Image.Resampling.LANCZOS)
-    small.save(destination.with_stem(destination.stem+'-small'), quality=82, optimize=True)
+    small.save(destination.with_stem(destination.stem+'-small'), quality=80, optimize=True)
     west, south, east, north = campus_bounds
     left, top = ~target * (west, north)
     right, bottom = ~target * (east, south)

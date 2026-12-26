@@ -263,6 +263,128 @@
     adjusted.add(data);
   }
 
+  /* ───────── 숲과 바위의 분포(terrain/gwanak-ecology.webp) ─────────
+     R 바위와 맨땅(여름 NDVI), G 하늘 트임(실측 표고), B 늘푸른나무(잎 나기 전 3월 NDVI). tools/build_mountain_ecology.py 참조.
+     바깥 산, 캠퍼스 지면(forest.js), 원경 고리, 숲 덩어리(mountain-horizon.js)가 같은 함수와 uniform 을 써서 색이 이어진다.
+     ?ecology=0 이면 자료를 받지 않고 평균값으로 그린다. */
+  const ecoData=new T.DataTexture(new Uint8Array([20,184,70,255]),1,1,T.RGBAFormat);ecoData.needsUpdate=true;
+  const grey=new T.DataTexture(new Uint8Array([54,54,54,255]),1,1,T.RGBAFormat);grey.needsUpdate=true;
+  const ecology={ready:false,season:"",
+    uniforms:{gwEco:{value:ecoData},gwEcoCrown:{value:grey},gwEcoDuff:{value:grey},gwEcoMap:{value:new T.Vector4(0,0,0,0)},
+      // x 자료 무게, y 꽃과 단풍의 문턱(1 = 없음), z 눈, w 잎 떨어짐
+      gwEcoS:{value:new T.Vector4(0,1,0,0)},
+      gwEcoA:{value:new T.Vector3()},gwEcoB:{value:new T.Vector3()},gwEcoC:{value:new T.Vector3()},gwEcoP:{value:new T.Vector3()}},
+    // 선형 반사율 [참나무류, 밝은 잎, 산벚과 단풍, 소나무, 문턱, 눈, 낙엽]. 봄 비율은 4월 26일 Sentinel-2 의 활엽/침엽 화소에서 읽었다.
+    palette:{
+      spring:[[.120,.182,.050],[.190,.236,.074],[.34,.325,.27],[.036,.066,.034],.80,0,0],
+      summer:[[.066,.118,.038],[.100,.150,.050],[.135,.165,.062],[.034,.062,.032],.78,0,0],
+      autumn:[[.172,.114,.050],[.228,.162,.062],[.235,.082,.040],[.040,.068,.034],.70,0,.15],
+      winter:[[.172,.139,.108],[.215,.178,.142],[.250,.214,.176],[.042,.068,.038],.80,.5,1]},
+    setSeason(name){
+      const c=this.palette[name]||this.palette.summer,u=this.uniforms;this.season=name;
+      u.gwEcoA.value.fromArray(c[0]);u.gwEcoB.value.fromArray(c[1]);u.gwEcoC.value.fromArray(c[2]);u.gwEcoP.value.fromArray(c[3]);
+      u.gwEcoS.value.y=c[4];u.gwEcoS.value.z=c[5];u.gwEcoS.value.w=c[6];
+    },
+    glsl:`
+#ifndef GW_ECO
+#define GW_ECO 1
+uniform sampler2D gwEco,gwEcoCrown,gwEcoDuff;
+uniform vec4 gwEcoMap,gwEcoS;
+uniform vec3 gwEcoA,gwEcoB,gwEcoC,gwEcoP;
+float ecH(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float ecN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(ecH(i),ecH(i+vec2(1,0)),f.x),mix(ecH(i+vec2(0,1)),ecH(i+vec2(1,1)),f.x),f.y);}
+// 자료 바깥(3km 밖)은 평균값으로 부드럽게 넘어간다
+vec3 ecAt(vec2 p){
+  vec2 uv=vec2(p.x-gwEcoMap.x,gwEcoMap.y-p.y)*gwEcoMap.zw;
+  vec2 e=min(uv,1.0-uv);
+  float inside=smoothstep(0.0,0.03,min(e.x,e.y))*gwEcoS.x;
+  return mix(vec3(0.08,0.72,0.27),texture2D(gwEco,clamp(uv,0.0,1.0)).rgb,inside);
+}
+// 화소 하나가 덮는 땅의 크기(m). 비스듬한 비탈에서도 한쪽으로 지나치게 커지지 않게 두 방향의 기하평균을 쓴다.
+#ifndef GW_ECO_VERTEX
+float ecPx(vec2 p){return clamp(sqrt(max(length(dFdx(p))*length(dFdy(p)),1e-6)),0.02,80.0);}
+#endif
+// 61m 짜리 수관 사진 한 장과 돌려 늘린 137m 를 섞는다. 되돌리는 값은 평균 0 근처의 수관 높이
+float ecCrown(vec2 p){
+  float a=sqrt(texture2D(gwEcoCrown,p/61.0).g),b=sqrt(texture2D(gwEcoCrown,mat2(0.8,-0.6,0.6,0.8)*p/137.0+vec2(0.37,0.19)).g);
+  return a*0.58+b*0.42-0.345;
+}
+vec2 ecSlope(vec2 p,float h,float px){
+  float e=max(1.3,px);
+  return vec2(ecCrown(p+vec2(e,0.0))-h,ecCrown(p+vec2(0.0,e))-h)/e;
+}
+float ecPine(vec2 p,vec3 eco,float px){
+  float n=mix(0.5,ecN(p/9.5),1.0-smoothstep(3.0,9.0,px))*0.6+mix(0.5,ecN(p/34.0+3.1),1.0-smoothstep(11.0,32.0,px))*0.4;
+  return smoothstep(-0.13,0.13,eco.b*0.92-n+0.06);
+}
+/* 숲 색: 수종(소나무, 참나무류, 산벚과 단풍), 남북 사면, 골짜기 그늘, 수관 덩어리 음영 */
+vec3 ecWood(vec2 p,vec3 nrm,vec3 eco,float lum,float crown,float px,float dist){
+  float pine=ecPine(p,eco,px);
+  float broadN=mix(0.5,ecN(p/21.0+11.0),1.0-smoothstep(7.0,20.0,px))*0.55+ecN(p/83.0+5.0)*0.45;
+  vec3 leaf=mix(gwEcoA,gwEcoB,smoothstep(0.28,0.72,broadN));
+  float fine=1.0-smoothstep(3.0,8.0,px);
+  float accent=mix((1.0-gwEcoS.y)*0.10,smoothstep(gwEcoS.y-0.05,gwEcoS.y+0.03,ecN(p/8.3+vec2(7.0,2.0))*0.8+0.2*ecN(p/57.0)),fine);
+  leaf=mix(leaf,gwEcoC,accent*0.65);
+  vec3 c=mix(leaf,gwEcoP,pine);
+  // 위성 영상의 밝기에서 임도, 빈터, 바위 섞인 숲이 이어진다
+  c*=mix(1.0,clamp(lum/mix(0.070,0.050,pine),0.70,1.55),0.55);
+  float south=smoothstep(-0.38,0.38,nrm.z);
+  c*=mix(vec3(0.80,0.90,0.95),vec3(1.08,1.03,0.92),south);
+  c*=mix(0.40,1.12,smoothstep(0.44,0.90,eco.g));
+  c*=clamp(1.0+crown*mix(2.3,4.2,smoothstep(2.0,9.0,px))*(1.0-0.45*smoothstep(12.0,40.0,px)),0.38,1.75);
+#ifdef GW_FQ
+#if GW_FQ == 0
+  // 낮음은 요철 노멀이 없어 수관 음영을 색으로 조금 더 준다
+  c*=clamp(1.0+crown*1.9,0.6,1.4);
+#endif
+#endif
+  // 눈: 활엽수 사이 땅과 수관 윗면
+  float snow=gwEcoS.z*mix(0.75,0.35,pine)*smoothstep(-0.10,0.12,crown+0.10*(1.0-south));
+  return mix(c,vec3(0.74,0.78,0.84),snow);
+}
+// 바위 노출량. 10m 화소 경계를 잡음으로 깨고, 드러난 능선과 가파른 곳을 조금 더 연다.
+float ecRock(vec2 p,vec3 nrm,vec3 eco,float asl,float px){
+  float n=mix(0.5,ecN(p/6.5+1.3),1.0-smoothstep(2.0,6.5,px))*0.35+mix(0.5,ecN(p/19.0+8.1),1.0-smoothstep(6.0,18.0,px))*0.65;
+  float open=smoothstep(0.80,0.96,eco.g)*0.14+smoothstep(0.80,0.55,nrm.y)*0.22+smoothstep(300.0,520.0,asl)*0.15;
+  // 식생 지수가 온전히 높은 숲은 가팔라도 바위로 바꾸지 않는다
+  return smoothstep(0.47,0.68,eco.r+((n-0.5)*0.62+open)*smoothstep(0.10,0.34,eco.r))*smoothstep(130.0,230.0,asl);
+}
+/* 가까운 숲 바닥: 낙엽 사진 두 크기, 드러난 흙, 이끼와 풀 */
+vec3 ecFloor(vec2 p,vec3 eco){
+  vec3 a=texture2D(gwEcoDuff,p*0.29).rgb,b=texture2D(gwEcoDuff,mat2(0.77,0.64,-0.64,0.77)*p*0.083+0.31).rgb;
+  vec3 litter=mix(a,b,0.42);
+  // 원본 사진은 붉은 솔잎 바닥이라 참나무 낙엽의 회갈색으로 옮긴다
+  litter=mix(vec3(dot(litter,vec3(0.3,0.59,0.11))),litter,0.32)*1.25;
+  float patches=ecN(p/5.3)*0.6+ecN(p/1.7+4.0)*0.4,wide=ecN(p/27.0+2.0);
+  vec3 c=litter*mix(vec3(1.00,0.95,0.72),vec3(0.86,0.84,0.67),wide);
+  float green=smoothstep(0.56,0.80,patches+(wide-0.5)*0.35)*(1.0-gwEcoS.w)*0.68;
+  float lit=dot(litter,vec3(0.3,0.59,0.11));
+  c=mix(c,lit*vec3(0.74,1.12,0.42),green);
+  c*=mix(0.74,1.04,smoothstep(0.2,0.7,patches))*mix(0.75,1.0,smoothstep(0.44,0.80,eco.g));
+  return mix(c,vec3(0.70,0.74,0.80),gwEcoS.z*smoothstep(0.42,0.80,patches));
+}
+#endif
+`};
+  function loadEcology(G) {
+    const u=ecology.uniforms,lo=window.GFX?.tier==="low"||window.GFX?.tier==="ultralow"||matchMedia("(max-width: 760px)").matches;
+    const max=Math.min(lo?2:8,G.renderer.capabilities.getMaxAnisotropy()),loader=new T.TextureLoader();
+    function tile(url,target) {
+      loader.load(url,texture=>{
+        texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=max;target.value=texture;
+      });
+    }
+    tile("tex/canopy-256.jpg",u.gwEcoCrown);tile("terrain/trail-ground.jpg",u.gwEcoDuff);
+    if (/^(0|off)$/.test(new URLSearchParams(location.search).get("ecology")||"")) return;
+    loader.load(lo?"terrain/gwanak-ecology-small.webp":"terrain/gwanak-ecology.webp",texture=>{
+      // 색이 아니라 자료라서 색 공간을 바꾸지 않는다
+      texture.colorSpace=T.NoColorSpace;texture.anisotropy=max;u.gwEco.value=texture;ecology.ready=true;
+      const start=performance.now(),timer=setInterval(()=>{
+        u.gwEcoS.value.x=Math.min(1,(performance.now()-start)/900);
+        if(u.gwEcoS.value.x>=1)clearInterval(timer);
+      },40);
+    },undefined,()=>console.warn("Missing mountain ecology map"));
+  }
+
   function surfaceMaterial(G) {
     const material=new T.MeshLambertMaterial({color:0x65775a});
     if (!cover) return material;
@@ -288,29 +410,32 @@
       texture.anisotropy=Math.min(4,G.renderer.capabilities.getMaxAnisotropy());
       return texture;
     }
-    const duff=detail("terrain/trail-ground.jpg"), granite=detail("terrain/trail-bedrock.jpg");
-    const crowns=detail("tex/canopy-256.jpg");
+    const granite=detail("terrain/trail-bedrock.jpg");
     const classes = new T.Vector4(bounds[0],bounds[3],1/(bounds[2]-bounds[0]),1/(bounds[3]-bounds[1]));
-    const tint={value:new T.Vector4(1,1,1,0)};
-    api.tint=tint.value;
     material.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{
-        gwCover:{value:coverage},gwForestGround:{value:duff},gwStoneGround:{value:granite},gwCrownMap:{value:crowns},
-        gwCoverMap:{value:classes},gwMountainTint:tint
-      });
+        gwCover:{value:coverage},gwStoneGround:{value:granite},gwCoverMap:{value:classes}
+      },ecology.uniforms);
       shader.vertexShader="varying vec3 gwTerrainP; varying vec3 gwTerrainN;\n"+shader.vertexShader
         .replace("#include <begin_vertex>","#include <begin_vertex>\ngwTerrainP=position;gwTerrainN=normal;");
       shader.fragmentShader=`
         varying vec3 gwTerrainP; varying vec3 gwTerrainN;
-        uniform sampler2D gwCover,gwForestGround,gwStoneGround,gwCrownMap;
-        uniform vec4 gwCoverMap,gwMountainTint;
+        uniform sampler2D gwCover,gwStoneGround;
+        uniform vec4 gwCoverMap;
         float gwGH(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
         float gwGN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gwGH(i),gwGH(i+vec2(1,0)),f.x),mix(gwGH(i+vec2(0,1)),gwGH(i+vec2(1,1)),f.x),f.y);}
-      `+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+        vec2 gwBumpS=vec2(0.0);
+      `+ecology.glsl+shader.fragmentShader.replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
+        normal=normalize(normal-mat3(viewMatrix)*vec3(gwBumpS.x,0.0,gwBumpS.y));
+      `).replace("#include <color_fragment>",`#include <color_fragment>
         vec2 groundUv=vec2(gwTerrainP.x-gwCoverMap.x,gwCoverMap.y-gwTerrainP.z)*gwCoverMap.zw;
         vec3 land=texture2D(gwCover,groundUv).rgb;
         float woodland=land.r, bare=land.g;
-        vec3 n=abs(normalize(gwTerrainN));
+        vec3 gwNrm=normalize(gwTerrainN), n=abs(gwNrm);
+        vec3 eco=ecAt(gwTerrainP.xz);
+        float gwPix=ecPx(gwTerrainP.xz);
+        vec2 gwSkew=gwTerrainP.xz+gwTerrainP.y*vec2(0.50,0.65);
+        float gwCrownH=ecCrown(gwSkew);
         // The summit's exposed rock can occupy less than a 10 m WorldCover pixel.
         // Use Sentinel's actual rock/vegetation colour only on the steep uplands.
         float greenness=(diffuseColor.g-max(diffuseColor.r,diffuseColor.b))/max(diffuseColor.g,0.01);
@@ -324,32 +449,23 @@
         vec2 summitOffset=(gwTerrainP.xz-vec2(1170.5,1860.1))*vec2(1.12,0.92);
         float summitRock=1.0-smoothstep(16.0,26.0,length(summitOffset)+2.0*(0.2-luminance));
         granite=max(granite,summitRock);
+        // 여름 식생 지수가 낮은 암릉. 도시 화소와 낮은 마을 뒷산은 뺀다.
+        granite=max(granite,ecRock(gwTerrainP.xz,gwNrm,eco,gwTerrainP.y,gwPix)*(1.0-smoothstep(0.05,0.35,land.b)));
         float distanceXZ=distance(gwTerrainP.xz,cameraPosition.xz);
-        float nearGround=1.0-smoothstep(18.0,90.0,distanceXZ);
+        float nearGround=1.0-smoothstep(70.0,210.0,distanceXZ);
         float forestMix=mix(0.34*(1.0-land.b),1.0,woodland)*nearGround*(1.0-granite);
         ${window.Forest?.mountainImageGrade||""}
-        diffuseColor.rgb*=mix(vec3(1.0),gwMountainTint.rgb,woodland*(1.0-granite));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.38,0.41,0.40),woodland*gwMountainTint.a);
-        float canopy=woodland*(1.0-granite)*smoothstep(15.0,60.0,distanceXZ)*(1.0-smoothstep(1400.0,3800.0,distanceXZ));
-        if(canopy>0.001) {
-          vec2 ground=gwTerrainP.xz;
-          // 52~75m 큰 얼룩 대신 14~24m 실제 수관 알갱이 + 소나무(암녹)/참나무(온녹) 군락 색차 + 화면공간 수관 요철
-          float cFine=texture2D(gwCrownMap,ground/14.5).g;
-          float cMid=texture2D(gwCrownMap,mat2(0.8,-0.6,0.6,0.8)*ground/25.0+vec2(0.37,0.19)).g;
-          float cMix=mix(cFine,cMid,0.42);
-          float stipple=0.82+0.36*smoothstep(0.04,0.34,cMix);
-          float crownRel=clamp((dFdx(cMix)+dFdy(cMix))*3.2,-0.15,0.17);
-          float stand=gwGN(ground*0.014+vec2(3.1,7.4))*0.65+gwGN(ground*0.035+1.2)*0.35;
-          vec3 species=mix(vec3(0.84,0.93,0.89),vec3(1.07,1.04,0.88),smoothstep(0.28,0.78,stand));
-          float ridgeLit=mix(0.88,1.06,smoothstep(0.55,0.92,n.y));
-          diffuseColor.rgb*=mix(vec3(1.0),species*stipple*ridgeLit*(1.0+crownRel),canopy);
-        }
+        // 위성 영상은 숲의 밝기만 남기고, 수종과 계절은 생태 자료에서 다시 칠한다.
+        float wooded=woodland*(1.0-granite)*(1.0-0.85*land.b);
+        if(wooded>0.004)diffuseColor.rgb=mix(diffuseColor.rgb,ecWood(gwTerrainP.xz,gwNrm,eco,luminance,gwCrownH,gwPix,distanceXZ),wooded);
+        #if GW_FQ > 0
+          if(wooded>0.01&&gwPix<14.0)gwBumpS=ecSlope(gwSkew,gwCrownH,gwPix)*wooded*(1.0-nearGround)*(1.0-smoothstep(5.0,14.0,gwPix))*6.0;
+        #endif
         if (forestMix>0.001) {
-          vec3 litter=texture2D(gwForestGround,gwTerrainP.xz*0.26).rgb;
-          diffuseColor.rgb=mix(diffuseColor.rgb,litter*vec3(0.82,0.85,0.72),forestMix*0.82);
+          diffuseColor.rgb=mix(diffuseColor.rgb,ecFloor(gwSkew,eco),forestMix*0.92);
         }
         // 관악산 화강암 암릉: 도메인 워핑 불규칙 화강암 절리 + 실사 화강암 텍스처(원경 1탭 / 근경 2중 트라이플래너) + 화면공간 암반 요철
-        float rockVis=granite*(1.0-smoothstep(1900.0,3800.0,distanceXZ));
+        float rockVis=granite*(1.0-0.45*smoothstep(3000.0,7000.0,distanceXZ));
         if (rockVis>0.001) {
           float rockNear=1.0-smoothstep(70.0,280.0,distanceXZ);
           vec2 rw=vec2(gwGN(gwTerrainP.xz*0.028+vec2(1.7,4.2)),gwGN(gwTerrainP.xz*0.028+vec2(8.3,2.9)))-0.5;
@@ -362,14 +478,14 @@
           float streak=0.82+0.18*gwGN(vec2((gwTerrainP.x*0.7-gwTerrainP.z*0.7)*0.09+rw.x*0.6,gwTerrainP.y*0.022));
           // 원경도 실제 화강암 사진 텍스처를 1탭 샘플링해 진짜 돌 입자감 확보
           vec2 farUv=gwTerrainP.xz*0.024+vec2(gwTerrainP.y*0.019,-gwTerrainP.y*0.014)+rw*0.18;
-          vec3 photoFar=texture2D(gwStoneGround,farUv).rgb;
+          vec3 photoFar=texture2D(gwStoneGround,farUv).rgb*vec3(0.94,1.0,0.97);
           vec3 paleGran=mix(vec3(0.55,0.55,0.53),vec3(0.76,0.75,0.71),smoothstep(0.24,0.80,blockN));
           vec3 warmGran=mix(paleGran,vec3(0.65,0.60,0.52),smoothstep(0.52,0.86,gwGN(gwTerrainP.xz*0.022+4.3))*0.48);
           vec3 cragCol=mix(warmGran,photoFar*1.12,0.48)*mix(0.45,1.08,crack)*mix(1.0,streak,1.0-n.y);
           float ledgeMoss=smoothstep(0.68,0.92,n.y)*smoothstep(0.46,0.82,gwGN(gwTerrainP.xz*0.065+1.7))*(1.0-smoothstep(410.0,540.0,gwTerrainP.y));
           cragCol=mix(cragCol,vec3(0.25,0.31,0.21),ledgeMoss*0.42);
           float relief=clamp((dFdx(blockN*crack)+dFdy(blockN*crack))*3.2,-0.20,0.22);
-          cragCol*=1.0+relief;
+          cragCol*=(1.0+relief)*mix(0.62,1.06,smoothstep(0.44,0.90,eco.g));
           vec3 rockCol=mix(diffuseColor.rgb*0.42+cragCol*0.72,cragCol,0.68);
           if (rockNear>0.001) {
             vec3 weights=pow(n,vec3(4.0)); weights/=max(dot(weights,vec3(1.0)),0.001);
@@ -389,8 +505,9 @@
         }
       `);
       window.Forest?.mountainAtmosphere?.(shader);
+      if(!/#define GW_FQ/.test(shader.fragmentShader))shader.fragmentShader="#define GW_FQ 1\n"+shader.fragmentShader;
     };
-    material.customProgramCacheKey=()=>"gwMtnSurf";
+    material.customProgramCacheKey=()=>"gwMtnEco"+(window.Forest?.quality?.()??1);
     return material;
   }
 
@@ -489,6 +606,8 @@
     geometry.setAttribute("uv",new T.BufferAttribute(uv,2));
     geometry.setIndex(new T.BufferAttribute(indices,1));
     geometry.computeVertexNormals();
+    ecology.uniforms.gwEcoMap.value.set(bounds[0],bounds[3],1/(bounds[2]-bounds[0]),1/(bounds[3]-bounds[1]));
+    ecology.setSeason("spring");loadEcology(G);
     material=surfaceMaterial(G);
     // This single physics target retains the full surface when camera LOD changes.
     // Frustum culling and draw calls belong to its independently bounded children.
@@ -516,6 +635,6 @@
     return api.mesh;
   }
 
-  const api=window.MountainTerrain={load,contains,heightAt,drapePolygon,landCover,applyCampus,mount,setMosaic,
+  const api=window.MountainTerrain={load,contains,heightAt,drapePolygon,landCover,applyCampus,mount,setMosaic,ecology,refresh(){if(material)material.needsUpdate=true;},
     mesh:null,get bounds(){return bounds;}};
 })();
