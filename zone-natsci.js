@@ -246,7 +246,7 @@ function* atlas(S){
   at(TL.RB2,()=>{bricks(0,BAYM,"#c9b3a0",ORB);grain(260,0.05);rect(0,1.03,3.6,2.96,"#d9d9ce");win(.12,1.12,3.48,2.88,{frame:"#b9c4c0",mull:4,transom:.75,depth:.08,g0:"#c0d2cd",g1:"#9db2af",g2:"#738d88"});});
   at(TL.RB2X,()=>{bricks(0,BAYM,"#c9b3a0",ORB);grain(260,0.05);});
   // 11, 12 구리색 금속 패널(56)
-  const copper=()=>{for(let r=0;r<3;r++)for(let k=0;k<3;k++){const v=0.9+rnd()*0.18;rect(k*1.2,r*1.2,k*1.2+1.2,r*1.2+1.2,`rgb(${168*v|0},${110*v|0},${74*v|0})`);}
+  const copper=()=>{for(let r=0;r<3;r++)for(let k=0;k<3;k++){const v=0.9+rnd()*0.18;rect(k*1.2,r*1.2,k*1.2+1.2,r*1.2+1.2,`rgb(${152*v|0},${106*v|0},${88*v|0})`);}
     g.fillStyle="rgba(60,36,24,0.55)";for(let k=0;k<=3;k++){g.fillRect(PX(k*1.2)-1,PY(BAYM),2,TW);g.fillRect(PX(0),PY(k*1.2)-1,TW,2);}grain(400,0.05);rm(0,0,BAYM,BAYM,120,140);};
   at(TL.CU,()=>{copper();win(0,1.0,3.6,2.55,{frame:"#3b3a38",mull:3,transom:0.44,depth:0.07,sill:"#705b49"});});
   at(TL.CUX,copper);
@@ -941,8 +941,10 @@ SPEC["56-1"]=(A,b,P)=>{
   return {fl:4,top,r:{Y,gmin:Math.min(base,...P.map(p=>gh(...p)))}};
 };
 
+/* 56동. 동쪽 길 면과 남쪽 끝은 짙은 숯빛 금속판에 띠창(로드뷰 1213022554, 1213022549, 2026-08), 서쪽은 붉은 갈색 벽에 흰 창(1213022587). */
 SPEC["56"]=(A,b,P)=>{const M=frame(P);const ls=lowSide(M);const FH=4.01,nf=5;
-  const tile=c=>{const end=Math.abs(c.e.n[0]*M.ax[0]+c.e.n[1]*M.ax[1])>0.7;if(end&&c.e.L>8)return TL.GLC;if(c.f<0)return TL.CUX;return c.k===0||c.k===c.nb-1?TL.CUX:TL.CU;};
+  const tile=c=>{const end=Math.abs(c.e.n[0]*M.ax[0]+c.e.n[1]*M.ax[1])>0.7,dark=c.e.n[0]>.5||c.e.n[1]>.5;if(end&&c.e.L>8&&!dark)return TL.GLC;
+    const solid=c.f<0||c.k===0||c.k===c.nb-1;return dark?solid?TL.DARK:TL.DM:solid?TL.CUX:TL.CU;};
   const r=slab(A,P,{nf,FH,seed:56,M,tile});const YT=r.Y+nf*FH;capParapet(A,P,YT,0.7,TL.CUX,W1);
   for(const sg of [-1,1])for(const s of [-M.len*0.36,M.len*0.38]){const q=M.at(s,sg*(M.wid/2+0.35));const g0=gh(q[0],q[1]);box(A,q,g0-0.2,0.7,YT+0.7-g0+0.2,0.7,M.ry,TL.WHITE);}
   penthouse(A,M,-M.len*0.35,0,YT+0.15,6,3.2,7,TL.WHITE);
