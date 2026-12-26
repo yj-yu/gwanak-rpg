@@ -15,7 +15,7 @@ async function place(roofs,BY){
   const puts=[],err=[],w={location:{search:'?gfx=low',href:'http://x/'},document:{currentScript:{src:'http://x/kit.js'},hidden:false},navigator:{userAgent:''},performance,URLSearchParams,URL,Response,Blob,DecompressionStream,TextDecoder,addEventListener(){},setTimeout:(f,t)=>setTimeout(f,0),clearTimeout,setInterval(){},Math,Map,Set,JSON,Object,Array,Promise,console:{warn:(...a)=>err.push(a.map(q=>q&&q.stack||q).join(' ')),log(){}},
     fetch:async u=>{const f=String(u).replace(/^http:\/\/x\//,'').split('?')[0],b=fs.readFileSync(path.join(ROOT,f));return {ok:true,json:async()=>f==='kit/roof-layout.json'?{roofs}:JSON.parse(b),arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};}};w.window=w.self=w.globalThis=w;vm.createContext(w);vm.runInContext(rd('three.min.js'),w);err.length=0;
   w.RoofKit={on:true,own:d=>!!roofs[d]};vm.runInContext(rd('kit.js'),w,{filename:'kit.js'});w.Kit.scene={add(){}};w.Kit.renderer={capabilities:{isWebGL2:true},getContext:()=>({getExtension:()=>null})};{const orig=w.Kit.batch;w.Kit.batch=n=>{const b=orig(n),put=b.put;b.put=(id,x,y,z,o={})=>{puts.push([id,x,y,z,o]);return put(id,x,y,z,o);};return b;};}
-  const cam={position:{x:0,y:0,z:0},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,500,0,1]}};w.__g={scene:null,camera:cam,BYDONG:BY};vm.runInContext(rd('kit-roof.js').replace('window.__g.scene&&','').replace('G.scene.add(m)','0'),w,{filename:'kit-roof.js'});const K=w.KitRoof;for(let i=0;i<600&&!K.ready;i++)await new Promise(r=>setTimeout(r,10));
+  const cam={position:{x:0,y:0,z:0},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,500,0,1]}};w.__g={scene:null,camera:cam,BYDONG:BY,B:[...BY.values()]};vm.runInContext(rd('kit-roof.js').replace('window.__g.scene&&','').replace('G.scene.add(m)','0'),w,{filename:'kit-roof.js'});const K=w.KitRoof;for(let i=0;i<600&&!K.ready;i++)await new Promise(r=>setTimeout(r,10));
   return {w,K,puts,err,cam};
 }
 
@@ -24,14 +24,21 @@ async function plain(){
   ok(own.length===keys.length&&own.every(d=>J[d]),`buildings.js 의 RoofKit 동 목록이 자리표와 같음 ${own.length} / ${keys.length}`);
   const PT=parts(),mode=Object.fromEntries(PT.map(p=>[p.id,p.s||'']));
   const BY=new Map();for(const b of D.b)if(b.d&&!BY.has(b.d))BY.set(b.d,{dong:b.d,p:b.p,c:b.c,h:b.h,ground:100,top:100+b.h});
+  D.b.forEach((b,i)=>{if(!b.d)BY.set('@'+i,{dong:null,i,p:b.p,c:b.c,h:b.h,ground:100,top:100+b.h});});// 동 번호 없는 건물
   const {w,K,puts,err,cam}=await place(J,BY);
   const N=keys.reduce((n,d)=>n+J[d].items.length,0);ok(K.ready&&!K.stats.error&&!err.length,'오류 없이 놓음 '+(K.stats.error||err[0]||''));ok(K.stats.roofs===keys.length&&K.stats.items===N,`${K.stats.roofs}동, 항목 ${K.stats.items} / ${N}, 부품 ${puts.length}`);
   ok(puts.every(q=>q[0] in mode),'모르는 부품 없음 '+[...new Set(puts.filter(q=>!(q[0] in mode)).map(q=>q[0]))]);
   ok(puts.every(([,x,y,z,o])=>[x,y,z,...(o.size||[]),...(o.q||[]),...[].concat(o.s??[])].every(Number.isFinite)&&(o.size||[].concat(o.s??[])).every(v=>v>0)),'자리와 크기가 올바른 수');
   const st=new Set(PT.filter(p=>p.s).map(p=>p.id));ok(puts.every(q=>!st.has(q[0])||q[4].size),'늘어나는 부품에는 크기가 있음');
   const kinds=new Set(K.kinds),odd=[],off=[],far=[];for(const d of keys){const r=J[d],b=BY.get(d);if(!b){odd.push(d);continue;}if(r.y.length!==r.items.length)odd.push(d+' y');
-    r.items.forEach((q,i)=>{if(!kinds.has(q[0]))odd.push(d+' '+q[0]);if(!pip(q[1],q[2],b.p)&&edge(q[1],q[2],b.p)>.6)off.push(`${d}:${q[0]}`);const y=[].concat(r.y[i])[0];if(!(y>1.5&&y<b.h+16))far.push(`${d}:${q[0]} ${y}`);});}
-  ok(!odd.length,'종류와 높이 줄 '+odd.slice(0,6));ok(!off.length,'설비 가운데가 건물 밖인 것 '+off.slice(0,8));ok(!far.length,'높이가 이상한 것 '+far.slice(0,8));
+    r.items.forEach((q,i)=>{if(!kinds.has(q[0]))odd.push(d+' '+q[0]);if(d!=='62-1'&&!pip(q[1],q[2],b.p)&&edge(q[1],q[2],b.p)>.6)off.push(`${d}:${q[0]}`);const y=[].concat(r.y[i])[0];if(!(y>1.5&&y<b.h+36))far.push(`${d}:${q[0]} ${y}`);});}
+  ok(!odd.length,'종류와 높이 줄 '+odd.slice(0,6));ok(!off.length,'설비 가운데가 건물 밖인 것(62-1 은 모듈 건물이 외곽선보다 넓어 뺌) '+off.slice(0,8));ok(!far.length,'높이가 이상한 것(비탈 건물은 땅에서 36m 까지 더 높다) '+far.slice(0,8));
+  // 구워 둔 바닥 면(f): 칸 안에 들고, 설비가 앉은 높이와 맞는다. 다시 구우려면 게임에서 __roofBake=1 로 CampusDressing.rebuild() 하고 roofAt(동).f 를 모은다
+  {const F=keys.filter(d=>J[d].f),out=[],lift=[];for(const d of F){const r=J[d],[,,lv,q]=r.f,P=BY.get(d).p;let bl=0,an=0;for(let i=0,j=P.length-1;i<P.length;j=i++){const x=P[i][0]-P[j][0],z=P[i][1]-P[j][1],l=Math.hypot(x,z);if(l>bl){bl=l;an=Math.atan2(z,x);}}
+      const c=Math.cos(an),s=Math.sin(an),[X,Z]=BY.get(d).c,U=P.map(p=>[(p[0]-X)*c+(p[1]-Z)*s,-(p[0]-X)*s+(p[1]-Z)*c]),w=(Math.max(...U.map(a=>a[0]))-Math.min(...U.map(a=>a[0])))*2+5,h=(Math.max(...U.map(a=>a[1]))-Math.min(...U.map(a=>a[1])))*2+5;
+      for(let k=0;k<q.length;k+=5)if(!(lv[q[k]]>1&&q[k+1]>=0&&q[k+2]>=0&&q[k+3]>0&&q[k+4]>0&&q[k+1]+q[k+3]<=w&&q[k+2]+q[k+4]<=h)){if(!/^62/.test(d))out.push(d);break;}/* 62, 62-1 은 모듈이 외곽선을 바꾼다 */
+      r.items.forEach((it,i)=>{if(!r.on?.includes(i)&&!Array.isArray(r.y[i])&&!lv.some(y=>Math.abs(y-r.y[i])<.2))lift.push(`${d}:${it[0]} ${r.y[i]}`);});}
+    ok(F.length>keys.length*.9&&!out.length,`구워 둔 바닥 면 ${F.length}동 `+out.slice(0,6));ok(lift.length<=N*.03,`바닥 면과 높이가 다른 설비 ${lift.length} `+lift.slice(0,6));}
   // 바닥 표정: 평평한 지붕 칸 하나로
   const d=keys.find(k=>J[k].items.length>4),b=BY.get(d),x0=Math.min(...b.p.map(p=>p[0])),z0=Math.min(...b.p.map(p=>p[1])),nu=Math.ceil((Math.max(...b.p.map(p=>p[0]))-x0)*2)+2,nv=Math.ceil((Math.max(...b.p.map(p=>p[1]))-z0)*2)+2,g={c:1,s:0,cx:0,cz:0,u0:x0-.5,v0:z0-.5,nu,nv,mask:new Uint8Array(nu*nv),occ:new Uint8Array(nu*nv)},lv={y:b.top},n0=puts.length;
   for(let j=0;j<nv;j++)for(let i=0;i<nu;i++)if(pip(g.u0+(i+.5)/2,g.v0+(j+.5)/2,b.p))g.mask[j*nu+i]=1;K.mark(d,g);const occ=g.occ.reduce((a,v)=>a+v,0);for(const _ of K.near(d,b,g,(q,k)=>q.mask[k]?lv:null));

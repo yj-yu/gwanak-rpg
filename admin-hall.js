@@ -367,12 +367,13 @@ function build(){
   // toward the north-east and smaller equipment banks on the south-west end.
   // The tall parapet hides most of this assembly from the lawn.
   boxUW(CA,9,LU-8,LW*.53,LW*.86,YE+.12,YE+.46,.73,"fblrt");
+  if(!window.RoofKit?.own("60")){// 설비동과 냉각탑, 실외기는 kit-roof.js 가 놓는다
   boxUW(CA,LU*.54,LU*.74,LW*.53,LW*.84,YE+.45,YE+2.10,.82,"fblrt");
   boxUW(CA,LU*.54-.16,LU*.74+.16,LW*.53-.16,LW*.84+.16,YE+2.10,YE+2.25,1.04,"fblrt");
   for(const u of [17,20,23,29,32,35]){
     boxUW(CA,u,u+1.72,LW*.56,LW*.80,YE+.46,YE+1.41,.70,"fblrt");
     for(let rib=0;rib<7;rib++)boxUW(CA,u+.1+rib*.23,u+.19+rib*.23,LW*.55,LW*.81,YE+1.41,YE+1.48,.92,"fblrt");
-  }
+  }}
   // Bronze mullions continue down the two sides of the double-height passage.
   for(const [u,sign] of [[west,1],[east,-1]]){
     const xa=Math.min(u,u+sign*.11),xb=Math.max(u,u+sign*.11);

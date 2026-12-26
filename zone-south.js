@@ -2733,7 +2733,7 @@ function* buildOne(b,key,MF,MFd,MT){
   }
   // 옥탑, 실외기
   const area0=Math.abs(area(PT));
-  if(S.kit&&S.roof!=="hip"&&area0>150&&!window.RoofKit?.own(key)){const le=longestEdge(PT);const ry=Math.atan2(le.c[1]-le.a[1],le.c[0]-le.a[0]);let cx=0,cz=0;for(const v of PT){cx+=v[0];cz+=v[1];}cx/=PT.length;cz/=PT.length;
+  if(S.kit&&S.roof!=="hip"&&area0>150&&!window.RoofKit?.own(key)&&!window.RoofKit?.own(b)){const le=longestEdge(PT);const ry=Math.atan2(le.c[1]-le.a[1],le.c[0]-le.a[0]);let cx=0,cz=0;for(const v of PT){cx+=v[0];cz+=v[1];}cx/=PT.length;cz/=PT.length;
     if(pip(cx,cz,PT)&&edgeDist(cx,cz,PT)>4){const w=clamp(Math.sqrt(area0)*0.22,4,9);boxT(Tm,[cx,cz],yTop+0.25,w,3.2,w*0.7,ry,TR.W,0.97);boxT(Tm,[cx,cz],yTop+3.45,w+0.3,0.25,w*0.7+0.3,ry,TR.LG,1);top=Math.max(top,yTop+3.7);
       for(let k=0;k<4;k++){const t=0.2+k*0.18;const q=[le.a[0]+(le.c[0]-le.a[0])*t-le.n[0]*2.4,le.a[1]+(le.c[1]-le.a[1])*t-le.n[1]*2.4];if(pip(q[0],q[1],PT)&&edgeDist(q[0],q[1],PT)>1.2)boxT(Tm,q,yTop+0.25,1.3,1.1,0.9,ry,TR.LG,0.85);}}}
   // 유리 계단실: 가장 긴 변 가운데에서 0.8m 내밀고 지붕 위 한 층

@@ -361,9 +361,9 @@ function build301(F,addDetail,SF,clear,hAt,info,entry){const t=info.tower,A=info
     const nz=Math.round((xb-xa)/2.7);for(let j=0;j<=nz;j++){const xq=xa+(xb-xa)*j/nz;beam(SF,[xq,yb,zt],[xq,yt,zt],0.26,WH);
       if(j<nz){const xr=xa+(xb-xa)*(j+1)/nz;beam(SF,j%2?[xq,yb,zt]:[xq,yt,zt],j%2?[xr,yt,zt]:[xr,yb,zt],0.26,WH);addDetail(beam,[xq,yt,zt],[xq,yt,zf-sg*1.2],0.18,WH);}}}
   barrelRoof301(SF,[x0+bw-.1,1384],[x1-bw+.1,1384],Tm+.06,3.9);
-  boxR(SF,119,Tm+.10,1372,4,3.0,4,0,col("#d6d7d3"));
+  if(!window.RoofKit?.own("301")){boxR(SF,119,Tm+.10,1372,4,3.0,4,0,col("#d6d7d3"));// 옥탑, 안테나, 실외기는 kit-roof.js 가 놓는다
   for(const [x,z,h] of [[109.6,1364,8],[109.6,1404,6],[144.2,1366,5]])addDetail(boxR,x,Tb,z,0.28,h,0.28,0,MAST);
-  for(let k=0;k<5;k++)addDetail(boxR,121+k*3,Tm+.10,1398,1.5,1.1,1.1,0,GR);
+  for(let k=0;k<5;k++)addDetail(boxR,121+k*3,Tm+.10,1398,1.5,1.1,1.1,0,GR);}
   const reveal=col("#51606a"),sill=col("#a5b1b4");
   for(const z of [1368.2,1394.4]){
     for(let y=Tm-TFL;y>t.datum+TFL*.9;y-=TFL){

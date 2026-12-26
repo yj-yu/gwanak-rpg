@@ -1527,7 +1527,7 @@ function mass(A,P,c,Y0,gmin){const nf=c.nf,fh=c.fh;const FMIN=-Math.min(4,Math.m
   }
   roof(A,P,YT+0.15,TR.ROOF,0.9);
   // 옥상: 계단실, 실외기
-  const ip=inner(P),L0=longest(P);if(c.ty!=="stone"&&!window.RoofKit?.own(c.id)&&polyDist(ip[0],ip[1],P)>3.5){boxT(A,ip,YT+0.15,Math.min(7,polyDist(ip[0],ip[1],P)*1.4),3.1,4.5,L0.ry,TRM(TR.WHITE),TRM(TR.ROOF),0.97);
+  const ip=inner(P),L0=longest(P);if(c.ty!=="stone"&&!window.RoofKit?.own(c.id==="@자하연식당"?"109":c.id)/*i18n-skip*/&&polyDist(ip[0],ip[1],P)>3.5){boxT(A,ip,YT+0.15,Math.min(7,polyDist(ip[0],ip[1],P)*1.4),3.1,4.5,L0.ry,TRM(TR.WHITE),TRM(TR.ROOF),0.97);
     for(let k=0;k<4;k++){const p=[ip[0]+Math.cos(L0.ry)*(5+k*1.6),ip[1]+Math.sin(L0.ry)*(5+k*1.6)];if(pip(p[0],p[1],P)&&polyDist(p[0],p[1],P)>1.5)boxT(A,p,YT+0.15,1.2,1.0,0.8,L0.ry,TRM(TR.METAL),TRM(TR.METAL),0.85);}}
   return {top,FMIN,YT,nw};}
 

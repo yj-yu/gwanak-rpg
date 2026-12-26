@@ -359,7 +359,8 @@ function* build(){
     const U0=lerp(u0,u1,fu0),U1=lerp(u0,u1,fu1),V0=lerp(v0,v1,fv0),V1=lerp(v0,v1,fv1);const MW=1.05,ML=1.7,GAP=0.55;
     for(let v=V0;v+ML<=V1;v+=ML+GAP)for(let u=U0;u+MW<=U1;u+=MW+0.03){const cs=[[u,v],[u+MW,v],[u+MW,v+ML],[u,v+ML]].map(([a,bq])=>[a*c-bq*s,a*s+bq*c]);if(!cs.every(q=>pip(q[0],q[1],I)))continue;
       const y=B.roof;module([cs[0][0],y+0.5,cs[0][1]],[cs[1][0],y+0.5,cs[1][1]],[cs[2][0],y+0.26,cs[2][1]],[cs[3][0],y+0.26,cs[3][1]]);}};
-  array(BL.NW,0.02,0.55,0.02,0.98);array(BL.NW,0.55,0.98,0.02,0.33);
+  if(window.RoofKit?.own("303"))array(BL.NW,0.55,0.98,0.02,0.98);// 항공사진: 북서동은 동쪽 절반에만 패널이 있다(서쪽 절반의 작은 환기구는 kit-roof.js)
+  else{array(BL.NW,0.02,0.55,0.02,0.98);array(BL.NW,0.55,0.98,0.02,0.33);}
   array(BL.NE,0.36,0.99,0.02,0.98);array(BL.SE,0.02,0.98,0.32,0.98);array(BL.SW,0.02,0.98,0.02,0.98);array(BL.WP,0.6,0.97,0.1,0.92);
   // 남쪽 경사면(CS): 경사에 붙여서
   {const I=inset(CS,0.7);const ux=-RN[1],uz=RN[0];// 용마루 방향(동쪽)

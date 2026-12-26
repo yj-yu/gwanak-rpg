@@ -524,7 +524,7 @@ function* build(){
         const P=clean(b.p);if(P.length<3)continue;
         const A=Acc(),D={ops:[]};
         NID=(hashS(b.i)*1000)|0;sd=1+((b.i*7919)%2147483646);
-        ROOFD=b.dong||"";const result=fn(A,D,b,P),a0=vertices;
+        ROOFD=b;const result=fn(A,D,b,P),a0=vertices;
         vertices+=A.p.length/3;
         records.push({b,A,ops:D.ops,a0,a1:vertices,d0:0,d1:0});
         bodyTris+=A.indices.length/3;b.fl=result.fl;b.ground=result.r.gmin;b.top=result.top;

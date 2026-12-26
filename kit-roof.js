@@ -76,13 +76,13 @@ const PUT={
     for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const u=(i-(nu-1)/2)*1.16*Math.cos(tu),v=(j-(nv-1)/2)*2.33*Math.cos(tv);f.p("pv",u,v,.12+(g?g[1]*u+g[2]*v:0),0,{q});}},
   st(f,w,d){const n=units(w,2.4);for(let i=0;i<n;i++)f.p("solar-thermal",(i-(n-1)/2)*2.4,0,0,0);},
   /* 옥탑: o 글자 하나는 벽 색, 문이 나는 쪽은 f(0 앞 1 오른쪽 2 뒤 3 왼쪽) */
-  house(f,w,d,h,o={}){f.p("house",0,0,0,0,{size:[w,h,d],c:num(WALL[o.c||"w"]),fix:1});const top=o.top===undefined?f.R.top:num(o.top);if(top!=null)f.p("seam",0,0,h+.012,0,{size:[w-.1,1,(d-.1)/.1],c:top,fix:1});
+  house(f,w,d,h,o={}){f.p("house",0,0,0,0,{size:[w,h,d],c:num(WALL[o.c||"w"]),fix:1});const top=o.top===undefined?f.R.top:num(o.top);if(top!=null)f.p("seam",0,0,h+.045,0,{size:[w-.1,1,(d-.1)/.1],c:top,fix:1,far:700});
     const side=o.f??0,A=[[0,1,d/2,w],[1,0,w/2,d],[0,-1,d/2,w],[-1,0,w/2,d]],wall=(i,q,id,dy,opt)=>{const [a,b,e,l]=A[(i+4)%4],t=[0,Math.PI/2,Math.PI,-Math.PI/2][(i+4)%4],s=q*l;f.p(id,a*e+(b?s*b:0),b*e-(a?s*a:0),dy,t,{fix:1,...opt});};
     if(h>=2.15&&!o.nd)wall(side,w>3&&d>3?-.22:0,"roof-door",0,{c:[0x6d7f86,0x8b8f8c,0x7d6f5c][Math.floor(f.r(4)*3)]});
     if(h>=1.7&&Math.min(w,d)>3){const l=[1,3][Math.floor(f.r(5)*2)],L=A[(side+l)%4][3];wall(side+l,.1,"louver",h*.42,{size:[Math.min(2.4,L*.4),Math.min(1.1,h*.36),1],c:0xc9cdcc});}
     if(h>=2.3&&w*d>16)wall(side+2,.32,"ladder",0,{size:[.6,h,1]});if(w*d>30&&!o.nv)f.p("vent-mushroom",(f.r(6)-.5)*w*.5,(f.r(7)-.5)*d*.4,h+.01);if(w*d>60&&!o.nv)f.p("hatch",-w*.28,d*.12,h+.01);},
   /* 한 단 높은 지붕(복도 위 높은 단, 층 단차): 벽과 바닥색 지붕 */
-  rise(f,w,d,h,o={}){f.p("house",0,0,0,0,{size:[w,h,d],c:num(WALL[o.c||"w"]),fix:1});const top=o.top?num(o.top):f.R.top;if(top!=null)f.p("seam",0,0,h+.012,0,{size:[w-.1,1,(d-.1)/.1],c:top,fix:1});},
+  rise(f,w,d,h,o={}){f.p("house",0,0,0,0,{size:[w,h,d],c:num(WALL[o.c||"w"]),fix:1});const top=o.top?num(o.top):f.R.top;if(top!=null)f.p("seam",0,0,h+.045,0,{size:[w-.1,1,(d-.1)/.1],c:top,fix:1,far:700});},
   scr(f,w,d,h,o={}){const c=num(WALL[o.c||"m"]);for(const [l,e,t,ax] of [[w,d/2,0,0],[d,w/2,Math.PI/2,1],[w,-d/2,Math.PI,0],[d,-w/2,-Math.PI/2,1]])for(const [q,s] of split(l,2.6))f.p("louver",ax?e:q,ax?q:e,0,t,{size:[s,h,1],c,fix:1});},
   /* 콘크리트 살: n 개가 폭을 따라 늘어선다. lat 은 가로세로 격자(옥상 퍼걸러) */
   beams(f,w,d,h,o={}){const n=o.n||Math.max(1,Math.round(w/2)),c=num(WALL[o.c||"w"]);for(let i=0;i<n;i++)f.p("cap-conc",n>1?((i+.5)/n-.5)*w:0,0,Math.max(0,o.y||0),Math.PI/2,{size:[d,Math.max(2,h*10),1],c,fix:1});},
@@ -90,8 +90,8 @@ const PUT={
     for(const i of [-1,1])for(const [q] of split(d,7))f.p("pad",i*(w/2-.25),q,0,0,{size:[.34,y,.34],fix:1});},
   hatch(f){f.p("hatch",0,0);},lad(f,w,d,h){f.p("ladder",0,0,0,0,{size:[.6,h,1],fix:1});},
   sky(f,w,d,h){const r=d>w,L=r?d:w,D=r?w:d;for(const [u,l] of split(L,6))f.p("skylight",r?0:u,r?u:0,0,r?Math.PI/2:0,{size:[l,Math.max(.45,h),D],fix:1});},
-  /* 유리 평천창, 다른 색 바닥, 데크: 얇은 판 하나 */
-  plate(f,w,d,h,o){f.p("seam",0,0,(h||0)+.006,0,{size:[w,1,d/.1],c:num(BASE[o]||o||"#8a8f8d"),fix:1});},
+  /* 유리 평천창, 다른 색 바닥, 데크: 얇은 판 하나. 5cm 띄우고 700m 에서 끊어 먼 데서 바닥과 깜빡이지 않게 한다 */
+  plate(f,w,d,h,o){f.p("seam",0,0,(h||0)+.05,0,{size:[w,1,d/.1],c:num(BASE[o]||o||"#8a8f8d"),fix:1,far:700});},
   pad(f,w,d,h){f.p("pad",0,0,0,0,{size:[w,h,d],fix:1});},
   plant(f,w,d,h){for(const [u,l] of split(w,3))f.p("planter",u,0,0,0,{size:[l-.05,h,d],fix:1});},
   rail(f,w,d,h,o){const c=num(WALL[o||"m"]),line=(l,U,VV,t)=>{for(const [q,s] of split(l,2.5))f.p("rail",U+(t?0:q),VV+(t?q:0),0,t?Math.PI/2:0,{size:[s,1,1],c,fix:1});};if(d<.3)line(w,0,0,0);else{line(w,0,d/2,0);line(w,0,-d/2,0);line(d,w/2,0,1);line(d,-w/2,0,1);}},
@@ -103,7 +103,7 @@ API.kinds=Object.keys(PUT);
 
 /* ───────── 동 하나 놓기 ───────── */
 let LAY=null,G=null,kit=null,box=null;
-const byDong=d=>G.BYDONG?.get(d);
+const byDong=d=>d[0]==="@"?G.B?.find(b=>b.i===+d.slice(1)):G.BYDONG?.get(d);// "@203" 은 동 번호 없는 건물(campus.json 의 b 순서)
 function* build(d){
   const J=LAY.roofs[d],b=byDong(d);if(!J||!b||API.roofs.has(d))return;
   const R={d,b0:b,b:kit?Kit.batch("roof"):box,n:0,at:[],top:J.base?num(BASE[J.base]||J.base):null,g:b.ground,floor:null};API.roofs.set(d,R);
@@ -163,7 +163,7 @@ API.near=function*(d,b,g,levelOf){
   for(let t=0;t<900&&(st<14||dr<7);t++){if(t%120===119)yield;const i=2+Math.floor(hash(b.c[0],b.c[1],t+90)*(g.nu-4)),j=2+Math.floor(hash(b.c[1],b.c[0],t+91)*(g.nv-4)),l=lvl(i,j);if(!l)continue;
     let ex=0,ez=0,open=true;for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){if(lvl(i+x,j+y)!==l)open=false;if(lvl(i+2*x,j+2*y)!==l){ex+=x;ez+=y;}}if(!open)continue;const u=g.u0+(i+.5)*RS,v=g.v0+(j+.5)*RS,p=pos(u,v),q=hash(p[0],p[1],5);
     if((ex||ez)&&dr<7&&q<.5){F.put("drain",p[0],l.y+.036,p[1],{yaw:q*6,far:90});const k=.55+q*.5;stain(u-ex*k*.75,v-ez*k*.75,l,q,k,k,tone(.88),160);dr++;}
-    else if(!ex&&!ez&&st<14&&kind!=="none"&&A>400&&stain(u,v,l,q,.7+q*1.3,.6+q,tone(.93+.05*q),200))st++;}
+    else if(!ex&&!ez&&st<14&&kind!=="none"&&A>400&&stain(u,v,l,q,.6+q*.9,.8+q*1.1,tone(.95+.035*q),170))st++;}
   yield;
   for(let k=0;k<F.n;k++)veil(R,F.ids,k,k+1,f.rows[F.ids[k]*12+1]+.2,.3);R.hid=API.stale=true;// 바닥에 붙은 것은 눈이 지붕보다 높을 때만
   F.done();ST.floor=(ST.floor||0)+F.n;
@@ -171,7 +171,7 @@ API.near=function*(d,b,g,levelOf){
 /* 옥상 정원이 설비 밑에 심기지 않게 칸을 막는다 */
 API.mark=(d,g)=>{const J=LAY?.roofs[d];if(!J)return;const RS=.5;for(const [t,x,z,w,dd,,yaw] of J.items){if(t==="plate"||t==="rail")continue;const a=(yaw||0)*RAD,c=Math.cos(a),s=Math.sin(a),W=(w||1)/2+.2,D=(dd||1)/2+.2;
   for(let p=-W;p<=W+.01;p+=.4)for(let q=-D;q<=D+.01;q+=.4){const X=x+p*c-q*s,Z=z+p*s+q*c,u=(X-g.cx)*g.c+(Z-g.cz)*g.s,v=-(X-g.cx)*g.s+(Z-g.cz)*g.c,i=Math.floor((u-g.u0)/RS),j=Math.floor((v-g.v0)/RS);if(i>=0&&j>=0&&i<g.nu&&j<g.nv)g.occ[j*g.nu+i]=1;}}};
-API.owns=d=>!!LAY?.roofs[d];API.base=d=>LAY?.roofs[d]?.base||null;API.garden=d=>LAY?.roofs[d]?.garden||null;
+API.owns=d=>!!LAY?.roofs[d];API.floor=d=>LAY?.roofs[d]?.f||null;API.list=()=>Object.keys(LAY?.roofs||{}).map(d=>[d,byDong(d)]).filter(q=>q[1]);API.base=d=>LAY?.roofs[d]?.base||null;API.garden=d=>LAY?.roofs[d]?.garden||null;
 
 /* ───────── 시작 ───────── */
 function* all(){const p=G.camera?.position||{x:0,z:0},L=Object.keys(LAY.roofs).filter(d=>byDong(d)).sort((a,b)=>{const q=d=>{const c=byDong(d).c;return Math.hypot(c[0]-p.x,c[1]-p.z);};return q(a)-q(b);});
@@ -185,5 +185,7 @@ async function start(){
     const g=!!(R.b0.collapsed||R.b0.ch);if(g!==!!R.gone){R.gone=g;if(kit)show(R);R.b.show?.(!g);R.m?.show(!g);R.floor?.show?.(!g);API.stale=true;}}},1000);
   if(kit)setInterval(()=>{if(!document.hidden)API.sight();},70);
 }
+/* 자리표만 고쳤을 때 게임을 다시 띄우지 않고 새로 놓기(점검용). 바닥 표정은 CampusDressing.rebuild() 뒤 다시 깔린다 */
+API.reload=async()=>{const J=await fetch("kit/roof-layout.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json());for(const R of API.roofs.values()){R.b.remove();R.m?.remove();R.floor?.remove();}API.roofs.clear();LAY=J;Object.assign(ST,{roofs:0,items:0,parts:0,floor:0,fixed:0});if(kit)for(const _ of all());return ST;};
 (function wait(n){if(window.__g?.BYDONG&&window.__g.scene&&(!window.Roads||Roads.ready||n>100))start().catch(e=>{console.warn("[kit-roof]",e);ST.error=String(e);API.ready=true;});else if(n<600)setTimeout(()=>wait(n+1),200);})(0);
 })();
