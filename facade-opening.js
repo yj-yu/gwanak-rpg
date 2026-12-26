@@ -109,7 +109,11 @@
   // the final arrays so constructing a detailed elevation doesn't keep a second
   // expanded set of JS numbers alive. Linear colours may exceed 1 in shaded
   // porticos, so store them as half floats instead of clamping highlights.
+  // geometrySteps 는 같은 일을 조금씩 나눠 한다(걷는 중에 가까운 모양을 짓는 곳에서 yield* 로 부른다)
   function geometry(groups, compactAtlas=false) {
+    const steps=geometrySteps(groups,compactAtlas);let r;do r=steps.next();while(!r.done);return r.value;
+  }
+  function* geometrySteps(groups, compactAtlas=false) {
     const T=window.THREE, g=new T.BufferGeometry();
     const size=groups.reduce((sum,[a])=>sum+a.p.length/3,0);
     const indexed=groups.some(([a])=>a.indices);
@@ -128,7 +132,9 @@
         for(let i=0;i<a.u.length;i++)uv[offset*2+i]=Math.round(65535*Math.max(0,Math.min(1,a.u[i])));
       }else uv.set(a.u,offset*2);
       if(uv1&&a.u1)uv1.set(a.u1,offset*2);
+      yield;
       for(let i=0;i<a.p.length;i++){
+        if(i%6000===5999)yield;
         normal[offset*3+i]=Math.round(127*Math.max(-1,Math.min(1,a.n[i])));
         color[offset*3+i]=T.DataUtils.toHalfFloat(a.c[i]);
       }
@@ -248,5 +254,5 @@
     return update;
   }
 
-  window.FacadeOpening = {write, surround, geometry, streamFacade};
+  window.FacadeOpening = {write, surround, geometry, streamFacade,geometrySteps};
 })();

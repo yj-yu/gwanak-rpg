@@ -541,7 +541,7 @@ function build(){
     const A=Acc();
     for(const args of jobs){windowBay(A,...args);yield;}
     jobs.length=0;
-    return toGeo([[A,0]]);
+    return yield* FacadeOpening.geometrySteps([[A,0]]);
   }
   const updateWindows=FacadeOpening.streamFacade(b,geo,permanent,MOBILE?140:240,
     ()=>Math.hypot(G.camera.position.x-b.c[0],G.camera.position.z-b.c[1]),windows,
