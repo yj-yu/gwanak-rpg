@@ -1567,8 +1567,8 @@ function staffApartments(F,Tm,P,minGround,S){
   for(let i=0;i<=columns;i++)for(const v of [-1,0,1,2,3.15])
     threshold=Math.max(threshold,gh(...at(i*columnsWidth,v)));
   const base=threshold+.08;
-  // The paired white sashes in 127 share the same brick surround.
-  const roomTile=window.CampusFacades60?.wallTile("127",TL.RED,TL)??TL.RED;
+  // 2026년 7월 로드뷰(1212805664): 짙은 벽돌, 층마다 흰 띠, 흰 창틀의 넓은 창, 동마다 앞을 보는 박공
+  const room={width:.60,sill:.95,head:2.42,glass:GLASS_START+1,verticals:[.34,.67],horizontals:[],trim:TR.W};
   const highest=base+S.fl*fh;
   let count=0;
   for(let k=0;k<3;k++){
@@ -1576,7 +1576,7 @@ function staffApartments(F,Tm,P,minGround,S){
     const pts=[at(l,front),at(r,front),at(r,d),at(l,d)];
     for(let i=0;i<4;i++){
       const a=pts[i],c=pts[(i+1)%4],n=outN(a,c,pts);
-      const {w:span,at:point,panel,slab,rail}=streetFacade(F,Tm,a,c,n);
+      const face=streetFacade(F,Tm,a,c,n),{w:span,at:point,panel,slab,rail}=face;
       const frontFace=i===0,rear=i===2,neighbor=i===1?k+1:i===3?k-1:-1;
       if(i===0||i===2||neighbor<0||neighbor>=3)
         panel(0,span,minGround-.4,base-minGround+.4,0,TL.STNb,Math.max(1,Math.round(span/3.6)));
@@ -1593,7 +1593,7 @@ function staffApartments(F,Tm,P,minGround,S){
           panel(0,span,y,fh,0,TL.DRKb,bays);count+=bays;
         }else if(rear){
           const bays=Math.max(2,Math.round(span/3.45));
-          panel(0,span,y,fh,0,roomTile,bays);count+=bays;
+          policyWindows(F,Tm,face,n,0,span,y,fh,bays,TL.DRKb,room);count+=bays;
         }else{
           const bays=k===1?6:4,bay=span/bays;count+=bays;
           for(let j=0;j<bays;j++){
@@ -1609,7 +1609,7 @@ function staffApartments(F,Tm,P,minGround,S){
                 panel(a,b,y,fh,-.95,TL.STO);
                 slab(a,a+.16,-1,.03,y,fh,TR.BE);slab(b-.16,b,-1,.03,y,fh,TR.BE);
                 slab(a,b,-1,.12,y+fh-.28,.28,TR.BE);
-              }else panel(a,b,y,fh,0,roomTile);
+              }else policyWindows(F,Tm,face,n,a,b,y,fh,1,TL.DRKb,room);
               continue;
             }
             const depth=1.08;
@@ -1624,15 +1624,25 @@ function staffApartments(F,Tm,P,minGround,S){
             if(f===nf-1)slab(a-.15,b+.15,-.04,depth+.21,top-.12,.20,TR.BE);
           }
         }
-        slab(0,span,-.045,.055,y-.025,.095,TR.LG);
+        slab(0,span,-.045,.075,y-.08,.17,TR.W);
       }
     }
-    hipRoof(Tm,pts,top,.28,Math.min(4.1,(r-l)*.30),.88,TR.BR);
+    // 앞을 보는 낮은 박공: 처마는 양옆, 용마루는 앞뒤로
+    const rise=Math.min(2.6,(r-l)*.17),m=(l+r)/2,o=.45,N=[-.35399,-.93525],U=[.93525,-.35399],k1=rise/((r-l)/2),L=Math.hypot(1,k1);
+    const v=(q,y,n,t,c)=>[q[0],y,q[1],...n,...trimUV(t,.5,.5),c];
+    for(const side of [-1,1]){
+      const e=side<0?l-o:r+o,drop=top-o*k1,nn=[U[0]*side*k1/L,1/L,U[1]*side*k1/L],R=[at(e,front-o),at(m,front-o),at(m,d+o),at(e,d+o)],Y=[drop,top+rise,top+rise,drop];
+      quad(Tm,...R.map((q,i)=>v(q,Y[i]+.12,nn,TR.DG,.95)));quad(Tm,...R.map((q,i)=>v(q,Y[i]-.02,[0,-1,0],TR.DG,.5)).reverse());
+      for(const [z,s] of [[front-o,1],[d+o,-1]]){// 박공 끝의 흰 띠
+        const f=[at(e,z),at(m,z),at(m,z),at(e,z)],h=[drop-.12,top+rise-.12,top+rise+.13,drop+.13];quad(Tm,...f.map((q,i)=>v(q,h[i],[N[0]*s,0,N[1]*s],TR.W,1)));
+      }
+    }
+    for(const [z,s] of [[front,1],[d,-1]])tri(Tm,...[[l,top],[r,top],[m,top+rise]].map(([u,y])=>v(at(u,z),y,[N[0]*s,0,N[1]*s],TR.BR,1)));
   }
   // A raised threshold meets a short paved approach to the parking lane. Sample
   // the lane end first, then use the very same triangles for drawing and walking.
   const road=window.Roads,oldSurface=road?.surfaceH,oldLift=road?.lift;
-  if(!oldSurface||!oldLift)return {top:highest+.88,count};
+  if(!oldSurface||!oldLift)return {top:highest+2.6,count};
   const origin=at(0,0),north=-12,rows=Array.from({length:12},(_,i)=>north+i).concat(3.15);
   const heights=[];
   for(let i=0;i<=columns;i++){
@@ -1683,7 +1693,7 @@ function staffApartments(F,Tm,P,minGround,S){
   }
   road.surfaceH=(x,z)=>approach(x,z)??oldSurface(x,z);
   road.lift=(x,z)=>{const h=approach(x,z);return h==null?oldLift(x,z):h-G.hAt(x,z);};
-  return {top:highest+.88,count};
+  return {top:highest+2.6,count};
 }
 SPEC["936"].exterior=staffApartments;
 function environmentalSafetyHall(F,Tm,P,ground,S){
