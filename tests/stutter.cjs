@@ -46,7 +46,8 @@ sv.listen(0,"127.0.0.1",async()=>{
     for(let i=0;i<300;i++){const s=await p.evaluate(()=>[window.IdleMods?IdleMods.done.length===IdleMods.list.length:true,window.BuildQueue?BuildQueue.pending:0]);if(s[0]&&!s[1]&&i>4)break;
       for(const sel of ['#gm-title [data-a="new"]'])try{const e=p.locator(sel);if(await e.isVisible())await e.click({timeout:1500});}catch(e){}try{const e=p.getByRole("button",{name:/합격통지서를 내민다/});if(await e.isVisible())await e.click({timeout:1500});}catch(e){}await p.waitForTimeout(1500);}
     const cdp=await c.newCDPSession(p);if(+(process.env.THROTTLE||COND.thr)>1)await cdp.send("Emulation.setCPUThrottlingRate",{rate:+(process.env.THROTTLE||COND.thr)});
-    await cdp.send("Profiler.enable");await cdp.send("Profiler.setSamplingInterval",{interval:400});let prof=null;await p.exposeFunction("__prof",async v=>{if(v)await cdp.send("Profiler.start");else prof=(await cdp.send("Profiler.stop")).profile;});
+    await cdp.send("Performance.enable");const met=async()=>Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map(m=>[m.name,m.value]));let M0=null,M1=null;
+    await cdp.send("Profiler.enable");await cdp.send("Profiler.setSamplingInterval",{interval:400});let prof=null;await p.exposeFunction("__prof",async v=>{if(v){M0=await met();await cdp.send("Profiler.start");}else{prof=(await cdp.send("Profiler.stop")).profile;M1=await met();}});
     const r=await p.evaluate(async({route,secs})=>{
       const g=__g,r=g.renderer,S=window.__st;try{g.closeCard()}catch(e){}g.setSpeed(0);g.t=28*1440+780;r.render=window.__rr;const ss=r.setSize.bind(r);r.setSize=()=>{};ss(160,100,false);
       const P={walk:[[10,-560],[40,-440],[0,-300],[-20,-160],[60,-40],[120,120],[60,300],[20,480]],drive:[[-150,-1100],[-60,-900],[60,-620],[150,-430],[330,-120],[420,260],[330,620],[180,900],[120,1200],[60,1400]],warp:[[0,-300],[60,1330],[620,140],[-150,-1100],[60,480],[300,-150]]}[route];
@@ -64,9 +65,15 @@ sv.listen(0,"127.0.0.1",async()=>{
     if(prof){const T=new Map(),N=new Map(prof.nodes.map(n=>[n.id,n]));prof.samples.forEach((id,i)=>{const f=N.get(id).callFrame,k=(f.functionName||"(이름 없음)")+" "+f.url.split("/").pop().split("?")[0]+":"+(f.lineNumber+1);T.set(k,(T.get(k)||0)+(prof.timeDeltas[i]||0)/1000);});
       const M=new Map();for(const [k,v] of T){const m=k.split(" ").pop().split(":")[0]||k;M.set(m,(M.get(m)||0)+v);}
       const per=v=>Math.round(v/r.frames*1000)/1000;r.selfTop=[...T].sort((a,b)=>b[1]-a[1]).slice(0,60).map(([k,v])=>[k,per(v)]);r.fileTop=[...M].sort((a,b)=>b[1]-a[1]).slice(0,40).map(([k,v])=>[k,per(v)]);}
+    if(prof){// three 안쪽과 브라우저 함수가 쓴 시간을 부른 쪽(게임 파일)에 달아 준다
+      const N=new Map(prof.nodes.map(n=>[n.id,n])),up=new Map();for(const n of prof.nodes)for(const c of n.children||[])up.set(c,n.id);const own=new Map(),O=new Map(),inner=/^(three\.min\.js|scene-rest\.js|)$/;
+      const who=id=>{if(own.has(id))return own.get(id);const n=N.get(id),f=n.callFrame,u=f.url.split("/").pop().split("?")[0];let v=!/^https?:|^blob:/.test(f.url)||inner.test(u)?(up.has(id)?who(up.get(id)):f.functionName):f.functionName+" "+u+":"+(f.lineNumber+1);own.set(id,v);return v;};
+      prof.samples.forEach((id,i)=>{const k=who(id);O.set(k,(O.get(k)||0)+(prof.timeDeltas[i]||0)/1000);});r.ownerTop=[...O].sort((a,b)=>b[1]-a[1]).slice(0,60).map(([k,v])=>[k,Math.round(v/r.frames*1000)/1000]);
+      if(process.env.PROFILE)fs.writeFileSync(process.env.PROFILE,JSON.stringify(prof));}
+    if(M0&&M1){const d=k=>Math.round((M1[k]-M0[k])*1000)/1000;r.dom={layouts:d("LayoutCount"),styles:d("RecalcStyleCount"),layoutMs:Math.round(d("LayoutDuration")*1000),styleMs:Math.round(d("RecalcStyleDuration")*1000),scriptMs:Math.round(d("ScriptDuration")*1000),taskMs:Math.round(d("TaskDuration")*1000),nodes:M1.Nodes,heapMB:Math.round(M1.JSHeapUsedSize/1048576)};}
     r.cond=cond;r.route=route;r.errors=err;fs.writeFileSync(out,JSON.stringify(r,null,1));
     console.log(cond,route,"tier",r.tier,"frames",r.frames,"js",JSON.stringify(r.js),"draw",JSON.stringify(r.draw),"tri",JSON.stringify(r.tri),"\n올린 텍스처",JSON.stringify(r.tex),"버퍼",JSON.stringify(r.buf),"밉맵",r.mips,"셰이더",r.programs,"긴 일",r.long.length,"오류",err.slice(0,3));
-    console.log("물체",JSON.stringify(r.objects),"프레임당 ms, 파일별:",JSON.stringify(r.fileTop?.slice(0,22)));console.log("함수별:");for(const t of (r.selfTop||[]).slice(0,30))console.log("  ",t.join("  "));console.log("오래 쓰는 것:");for(const t of r.tasks.slice(0,16))console.log("  ",t.join("  "));console.log("한 번이 긴 것:");for(const t of r.worst.slice(0,16))console.log("  ",t.join("  "));
+    console.log("물체",JSON.stringify(r.objects),"프레임당 ms, 파일별:",JSON.stringify(r.fileTop?.slice(0,22)));console.log("화면 배치",JSON.stringify(r.dom));console.log("부른 쪽별:");for(const t of (r.ownerTop||[]).slice(0,40))console.log("  ",t.join("  "));console.log("함수별:");for(const t of (r.selfTop||[]).slice(0,30))console.log("  ",t.join("  "));console.log("오래 쓰는 것:");for(const t of r.tasks.slice(0,16))console.log("  ",t.join("  "));console.log("한 번이 긴 것:");for(const t of r.worst.slice(0,16))console.log("  ",t.join("  "));
   }catch(e){console.log("실패",String(e).slice(0,600));process.exitCode=1;}
   await b.close();sv.close();process.exit();
 });

@@ -40,6 +40,12 @@ function tick(){
     if(ctx.style.getPropertyValue("left")){if(!r||!ch||Math.abs(r.top-ch.top)>ch.height+8)clr(ctx,"left","right","transform","max-width");}
     else if(r&&ch&&hit(r,ch)){const z=zoomOf(ctx);set(ctx,"left",((ch.right+6)/z)+"px");set(ctx,"right",(10/z)+"px");set(ctx,"transform","none");set(ctx,"max-width","none");}}
 }
-setInterval(tick,600);addEventListener("resize",()=>setTimeout(tick,50));
+// 상자를 재면 브라우저가 화면 배치를 다시 셈하므로, 크기가 바뀐 상자가 있을 때(ResizeObserver)와 3초에 한 번만 잰다
+const IDS=["nt-stack","net-event","nt-banner","pwa-pill","fm-pill","hx-now","hx-ctx","pn-mini","ob-panel","hud","qn-tracker","ph-chatbtn"],seen=new Map();let dirty=true,ran=-1e9;
+const RO=typeof ResizeObserver==="function"?new ResizeObserver(()=>{if(performance.now()-ran>120)dirty=true;}):null;
+function due(){
+  if(RO)for(const id of IDS){const e=$(id),o=seen.get(id);if(e===o||!e&&!o)continue;if(o)RO.unobserve(o);seen.set(id,e);if(e)RO.observe(e);dirty=true;}
+  const n=performance.now();if(RO&&!dirty&&n-ran<3000)return;dirty=false;ran=n;tick();}
+setInterval(due,600);addEventListener("resize",()=>{dirty=true;setTimeout(tick,50);});
 window.HudGuard={tick};
 })();
