@@ -1616,6 +1616,22 @@ if(wooseokJunction){
 
 // Between the business-school junctions the outer strips provide kerbside parking.
 function kerbsideParking(a,x){return a.i===791&&x>-42&&x<306;}
+// 답사로 적은 노면 선(survey.js 의 marks). 가운데 1 없음 2 노란 한 줄 3 겹노란 4 노란 점선 5 흰 점선 6 흰 줄, 가장자리 1 없음 2 노랑 3 흰색 4 겹노랑. 0 은 원래대로
+const INK=[YE,WH,[.17,.50,.88],[.76,.22,.17],[.92,.45,.55],[.20,.62,.38]];// yellow white blue red pink green
+function surveyPaint(c,begin,end,a,[mid,left,right]){
+  const plain=Boolean(a.major||a.finish),q=at(c,(begin+end)/2);
+  for(const side of [-1,1]){
+    const k=(side>0)===!a.rev?right:left,g=grate(q.x+q.nx*side*a.h,q.z+q.nz*side*a.h),off=g?a.h-g-.2:a.h-.3-a.parkingWidth;
+    if(k===1||!k&&!plain)continue;
+    const col=k?k===3?WH:YE:a.finish?.throughEdges==="yellow"||g?YE:WH;
+    line(c,begin,end,side*off,.13,col);if(k===4)line(c,begin,end,side*(off-.26),.13,col);
+  }
+  const k=mid||(plain&&!a.one?a.finish?.centre===0?1:a.finish?.centre===1?2:3:1);
+  if(k===3){line(c,begin,end,.125,.15,YE);line(c,begin,end,-.125,.15,YE);}
+  else if(k>1)line(c,begin,end,0,.15,k===2||k===4?YE:WH,k===4||k===5?3:0,k===5?5:3);
+  const n=Math.floor(a.lanes/2);
+  if(plain&&!a.one)for(let j=1;j<n;j++)for(const side of [-1,1])line(c,begin,end,side*(.2+(a.h-.5)*j/n),.13,WH,3,5);
+}
 function photoPaint(c,begin,end,a,parking=false,underpass=false){
   const f=underpass?{centre:0,throughEdges:"white"}:a.finish,edge=a.h-.3-a.parkingWidth;
   const yellowEdges=f?.throughEdges==="yellow"||a.i===221||parking;
@@ -1643,7 +1659,11 @@ for(const c of CH){
   const S=c.S;// 같은 속성 구간별로
   let k0=0;for(let k=1;k<=S.length;k++){if(k<S.length&&S[k].a===S[k0].a)continue;const a=S[k0].a;const s0=Math.max(S[k0].s,c.markS),s1=Math.min(S[k-1<S.length?Math.min(k,S.length-1):S.length-1].s,c.len-c.markE);k0=k;
     if(s1-s0<2)continue;
-    if([221,302,791,935,1018].includes(a.i)){
+    if(window.Survey?.marked?.(a.i)){// 자리마다 적은 선이 바뀌는 곳에서 끊는다
+      let start=s0,was;const flush=u=>{if(was)surveyPaint(c,start,u,a,was);else if(was===null&&(a.major||a.finish))photoPaint(c,start,u,a);};
+      for(let u=s0;u<s1;u=Math.min(s1,u+1)){const p=at(c,(u+Math.min(s1,u+1))/2),m=Survey.mark(a.i,p.x,p.z)||null;if(m!==was){flush(u);start=u;was=m;}}
+      flush(s1);
+    }else if([221,302,791,935,1018].includes(a.i)){
       let start=s0,state;
       for(let u=s0;u<s1;u=Math.min(s1,u+1)){
         const p=at(c,(u+Math.min(s1,u+1))/2);
@@ -1656,6 +1676,21 @@ for(const c of CH){
       if(state)photoPaint(c,start,s1,a,state===2,state===3);
     }else if(a.major||a.finish)photoPaint(c,s0,s1,a);
   }}
+// 답사로 적은 길가 평행 주차 칸: 차도 쪽 긴 선과 칸막이 선
+for(const b of window.Survey?.bays||[])for(const c of CH){
+  let from=-1,a=null;const S=c.S;
+  const draw=(s0,s1)=>{const side=b.right===!a.rev?1:-1,far=side*(a.h-.12),near=side*(a.h-b.w),lo=Math.min(far,near),hi=Math.max(far,near),col=INK[b.c];line(c,s0,s1,near,.12,col);
+    if(b.len)for(const [p,q] of allowed(c,s0,s1,near))for(let s=p+.06,n=Math.max(1,Math.floor((q-p)/b.len)),d=(q-p-.12)/n,j=0;j<=n;j++)strip(c,s+d*j-.06,s+d*j+.06,lo,hi,col);};
+  for(let k=1;k<=S.length;k++){const p=S[k-1],q=S[k],on=q&&p.a.i===b.r&&b.on((p.x+q.x)/2,(p.z+q.z)/2);if(on&&from<0){from=p.s;a=p.a;}else if(!on&&from>=0){if(p.s-from>1.5)draw(from,p.s);from=-1;}}
+  yield;
+}
+// 답사로 적은 낱줄: 주차장 칸, 빗금 섬, 유도선
+for(const l of window.Survey?.lines||[]){
+  const P=l.p,D0=[0];for(let i=1;i<P.length;i++)D0.push(D0[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
+  const total=D0[P.length-1],col=INK[l.c],on=(t,w)=>{let i=1;while(i<P.length-1&&D0[i]<t)i++;const f=(t-D0[i-1])/(D0[i]-D0[i-1]||1),A=P[i-1],Q=P[i],ux=(Q[0]-A[0])/(D0[i]-D0[i-1]||1),uz=(Q[1]-A[1])/(D0[i]-D0[i-1]||1),x=A[0]+(Q[0]-A[0])*f-uz*w,z=A[1]+(Q[1]-A[1])*f+ux*w;return MRK.v(x,gH(x,z)+MLIFT,z,0,1,0,0,0,...col);};
+  for(let t=0,step=l.dash||total;t<total-.02;t+=step+(l.dash?l.gap||l.dash:1)){const end=Math.min(total,t+step),cut=[t,...D0.filter(d=>d>t+.01&&d<end-.01),end];
+    for(let i=1;i<cut.length;i++){const n=Math.max(1,Math.ceil((cut[i]-cut[i-1])/1.2));for(let j=0;j<n;j++){const p=cut[i-1]+(cut[i]-cut[i-1])*j/n+(j?0:.001),q=cut[i-1]+(cut[i]-cut[i-1])*(j+1)/n-(j===n-1?.001:0);MRK.quad(on(p,-l.w/2),on(p,l.w/2),on(q,l.w/2),on(q,-l.w/2),UP);}}}
+}
 // 정지선, 횡단보도 줄무늬, 예고 ◇, 글자
 for(const c of CH){
   yield;
