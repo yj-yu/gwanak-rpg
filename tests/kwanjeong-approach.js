@@ -122,9 +122,8 @@ const shotEnabled=out!==".";
         if(window.drawSample||!window.__indoor)return ret;
         const mesh=this.getObjectByName("kwanjeong-8a-seats");
         if(mesh){
-          const {calls,triangles:tris}=renderer.info.render,pts=new Set(),v=mesh.instanceMatrix.array;
-          for(let i=0;i<mesh.count*16;i+=16)pts.add(v[i+12].toFixed(2)+","+v[i+14].toFixed(2));
-          window.drawSample={calls,tris,seats:mesh.count,unique:pts.size,failed:renderer.info.programs.filter(q=>q.diagnostics?.runnable===false).length,geo:(mesh.geometry.index?.count||mesh.geometry.attributes.position.count)/3};
+          const {calls,triangles:tris}=renderer.info.render,seats=mesh.userData.points,pts=new Set(seats.map(q=>q[0].toFixed(2)+","+q[1].toFixed(2)));
+          window.drawSample={calls,tris,seats:seats.length,unique:pts.size,failed:renderer.info.programs.filter(q=>q.diagnostics?.runnable===false).length};
           sceneType.onAfterRender=orig;
         }
         return ret;

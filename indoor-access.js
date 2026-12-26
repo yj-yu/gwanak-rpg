@@ -25,7 +25,7 @@ const entryNames=()=>({
   council:L("해동첨단공학관 3층 304호 대회의실","Haedong Conference Room 304"),
   bloom:L("농생대 2층 로비의 상상 정원","CALS 2F Imaginary Garden"),
   commons:L("생활관 상상 찻집","Imagined residence tea lounge"),
-  library:L("중앙도서관 열람실","Central Library reading room"),
+  library:L("본관 제3A열람실","Main Library Reading Room 3A"),
   mediahall:L("본관 1층 지식문화의 전당","Main Library 1F, SNU Commons"),
   heritage:L("본관 4층 헤리티지 라이브러리","Main Library 4F, Heritage Library"),
   kwanjeong:L("관정관 8A 열람실","Kwanjeong Library 8A"),

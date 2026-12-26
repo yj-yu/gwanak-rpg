@@ -39,3 +39,8 @@ ambientCG(CC0): [LeafSet011](https://ambientcg.com/a/LeafSet011), [LeafSet022](h
 모두 코드로 만든 자체 제작이다. 상호와 로고는 없다. 표지 글(`facade-atlas.webp`)은 규정 문구만 Noto Sans CJK(SIL OFL 1.1)로, 번호 숫자는 DejaVu Sans Bold 로 그렸다.
 치수 근거: 1팬 실외기 870 x 650 x 330mm([제조사 제원](https://www.lge.co.kr/product/air-conditioners/sw07ek1wes)), 연결송수구 쌍구형 65mm, 지면에서 0.5~1m([연결송수관설비](https://itwiki.kr/w/%EC%97%B0%EA%B2%B0%EC%86%A1%EC%88%98%EA%B4%80%EC%84%A4%EB%B9%84)), 가스계량기 바닥에서 1.6~2m, 지상 가스배관 황색, 고정 간격 2~3m(도시가스사업법 시행규칙 별표 7). 나머지 치수는 흔한 제품 크기로 추정했다.
 자리(`facade-place.gz`)는 게임이 지은 벽 메시를 훑어 규칙으로 정했다. 동별 개수와 위치는 추정이다. 실외기, 홈통, 방범창, 노출 배관이 있다고 거리뷰 기록에 적힌 동(9, 18, 29, 52, 52-1, 75-1, 221, 906, 921, 924, 931~935)은 그 항목을 늘렸고, 2026년 로드뷰와 맞춘 동에는 기록에 없는 비상계단, 차양, 셔터를 더하지 않았다.
+
+### in-lib, in-lib-lounge (도서관 실내, `tools/blender/kit/in_lib.py`)
+모두 코드로 만든 자체 제작이다. 스캔이나 남의 모델, 사진은 쓰지 않았다. 나무결과 책 그림판(`in-lib-lounge-atlas.webp`)은 `in_lib_atlas.py` 가 그린 것이고 책등에 읽을 수 있는 글이 없다. 상표, 책 제목, 미술 작품은 옮기지 않았다.
+치수와 모양의 근거(사진은 눈으로만 보고 저장하지 않았다): 관정관 8A 와 헤리티지 라운지는 설계사와 대학 누리집의 준공 사진, 책상 자리는 [좌석 배치도](http://libseat.snu.ac.kr/roomview5.asp?room_no=9), 옛 중앙도서관 책상 900 x 600 은 [구보건축 설명](https://gubo.kr/project/대신파이낸셜그룹-서울대학교-헤리티지-라운지/), 본관 창과 4층은 [서울대 소식](https://www.snu.ac.kr/snunow/snu_story?md=v&bbsidx=167156).
+잰 값이 아니다. 사진의 원근과 좌석 간격으로 셈한 어림이고, 게이트 기둥(`gate-lane`), 세로 블라인드, 소지품(`it-*`)은 흔한 크기로 추정했다.
