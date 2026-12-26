@@ -50,7 +50,7 @@ def road(x,z,pad=0):
 DS={b['d'] for b in D['b']}
 def parts():
     o={}
-    for f in ('street','street-util','yard','yard-green','yard-booth','yard-ride','yard-moto','rail','facade','nature'):
+    for f in ('street','street-util','yard','yard-green','yard-booth','yard-ride','yard-moto','rail','facade','nature','street-more','street-stop'):
         q=ROOT/'kit'/(f+'.kit.gz')
         if not q.exists():continue
         b=gzip.decompress(q.read_bytes());n=struct.unpack('<I',b[4:8])[0]
@@ -113,7 +113,7 @@ def check(J,size):
     for p in J.get('kit',[]):
         if isinstance(p,list) and p and p[0] not in PARTS:err.append(f'kit 부품 이름 없음 {p[0]}')
     J['kit']=[p for p in J.get('kit',[]) if not(isinstance(p,list) and p and p[0] not in PARTS)]
-    keep('kit',part,lambda p:'건물 안' if bld(p[1],p[2]) else '차도 위' if road(p[1],p[2],-.4) and not re.match('chevron|delineator|cone|drum|barrier|barricade|work-|road-stud|refl|gate-|pay-|bollard|speedbump|manhole|valve|gully|trench|tactile|sign-|mirror|sandbag|wheelstop',p[0]) else None)
+    keep('kit',part,lambda p:'건물 안' if bld(p[1],p[2]) else '차도 위' if road(p[1],p[2],-.4) and not re.match('chevron|delineator|cone|drum|barrier|barricade|work-|road-stud|refl|gate-|pay-|bollard|speedbump|manhole|valve|gully|trench|tactile|sign-|mirror|sandbag|wheelstop|guard-|stand-nopark|guide-|stop-pole|banner-(?:post|span|gate)',p[0]) else None)
     keep('props',lambda p:p[0] in PT and len(p)==4 and num(*p[1:]),lambda p:'건물 안' if bld(p[1],p[2]) else None)
     R={}
     for d,r in J.get('roofs',{}).items():
@@ -179,6 +179,14 @@ def kerb(q):
             u,v=P[i-1],P[i];d=math.dist(u,v) or 1;n[0]-=(v[1]-u[1])/d;n[1]+=(v[0]-u[0])/d
         d=math.hypot(*n) or 1;o.append((a[0]+(b[0]-a[0])*f+n[0]/d*s*h,a[1]+(b[1]-a[1])*f+n[1]/d*s*h))
     return o
+# 답사로 놓은 등의 머리 자리(부품 기준 오른쪽, 앞, 높이 m). streetscape.js 가 여기에 밤 불빛을 켜고, 둘레 16m 에는 규칙 가로등을 세우지 않는다
+HEAD={'lamp-twin':((-.72,0,5.72),(.72,0,5.72)),'lamp-y':((-1.5,0,6.72),(1.5,0,6.72)),'lamp-disc':((0,0,3.2),),'lamp-globe1':((0,0,2.7),),'lamp-globe2':((-.52,0,3.6),(.52,0,3.6)),'lamp-globe4':((0,0,3.9),),'lamp-bell':((0,0,4.08),),'light-cross':((0,1.1,4.2),),'lamp-8m':((0,1.72,7.71),),'lamp-6m':((0,1.05,5.78),)}
+def heads(J):
+    o=[]
+    for p in J.get('kit',[]):
+        k=p[4].get('s',1) if len(p)>4 else 1;q=math.radians(p[3])
+        for r,f,h in HEAD.get(p[0],()):o+=[i10(p[1]+(f*math.sin(q)-r*math.cos(q))*k),i10(p[2]-(f*math.cos(q)+r*math.sin(q))*k),i10(h*k)]
+    return o
 def survey(all):
     # 뺄 것: [종류 비트, 폭 dm, 줄], 포장: [종류, 폭 dm, 줄]
     c=[[sum(1<<CUT.index(k) for k in set(q['k'])),i10(q.get('w',3)),flat(q['p'])] for J in all for q in J.get('cut',[])]
@@ -187,7 +195,7 @@ def survey(all):
     c+=[[3,24,flat(q['p'])] for J in seen for q in J['fences']]+[[7,26,flat(q['p'])] for J in seen for q in J['walls']]
     w=[[WK.index(q['t']),i10(q.get('w',2.5)),flat(q['p'])] for J in all for q in J.get('walks',[])]
     return ('/* 로드뷰 답사로 적은 뺄 것과 보도 포장. tools/dressing_build.py 생성물이라 손대지 않는다(자료는 dressing/src). 읽는 쪽은 survey.js */\n'
-      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'roads':[[q['r'],i10(q['half']),i10(q['left']) if 'left' in q else -1,i10(q['right']) if 'right' in q else -1]+tail(q.get('lanes',0),i10(q.get('parking',0))) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[]) if q.get('p')],'hide':twins([q for J in all for q in J.get('roads',[])]),'drains':[[i10(q.get('w',.5)),28,flat(kerb(q))] for J in all for q in J.get('drains',[])],'gone':[q['b'] for J in all for q in J.get('gone',[])]},separators=(',',':'))+';\n')
+      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'lamps':[v for J in all for v in heads(J)],'roads':[[q['r'],i10(q['half']),i10(q['left']) if 'left' in q else -1,i10(q['right']) if 'right' in q else -1]+tail(q.get('lanes',0),i10(q.get('parking',0))) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[]) if q.get('p')],'hide':twins([q for J in all for q in J.get('roads',[])]),'drains':[[i10(q.get('w',.5)),28,flat(kerb(q))] for J in all for q in J.get('drains',[])],'gone':[q['b'] for J in all for q in J.get('gone',[])]},separators=(',',':'))+';\n')
 def pack(J):
     def rows(l):
         T={}
