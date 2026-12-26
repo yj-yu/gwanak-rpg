@@ -316,7 +316,7 @@ function toGeo(list,far){// list: [Acc, materialIndex][] → BufferGeometry with
   const g=new T.BufferGeometry();let o=0;
   for(const [A,mi] of list){const k=A.pos.length/3;if(!k)continue;pos.set(A.pos,o*3);nor.set(A.nor,o*3);uv.set(A.uv,o*2);col.set(A.col,o*3);lit.set(A.lit,o);g.addGroup(o,k,mi);o+=k;}
   g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3));g.setAttribute("uv",new T.BufferAttribute(uv,2));
-  g.setAttribute("color",new T.BufferAttribute(col,3));if(far)for(let i=0;i<lit.length;i++)lit[i]=-Math.abs(lit[i]);g.setAttribute("blit",new T.BufferAttribute(lit,1));g.computeBoundingBox();g.computeBoundingSphere();return g;}
+  g.setAttribute("color",new T.BufferAttribute(col,3));if(far)for(let i=0;i<lit.length;i++)lit[i]=-Math.abs(lit[i]);g.setAttribute("blit",new T.BufferAttribute(lit,1));g.computeBoundingBox();g.computeBoundingSphere();window.MemDiet?.scrap(...list.map(e=>e[0]));return g;}
 
 /* ───────── 인스턴스 소품 ─────────
    종류마다 InstancedMesh 하나(그리기 호출 = 종류 수, 약 10). 가까운 건물의 소품만 행렬을 채우고 먼 건물은 0 크기로 둔다. */

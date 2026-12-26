@@ -264,7 +264,7 @@ function toGeo(list){
   }
   g.setIndex(new T.BufferAttribute(indices,1));
   g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3));g.setAttribute("uv",new T.BufferAttribute(uv,2));g.setAttribute("color",new T.BufferAttribute(cl,3));
-  g.computeBoundingBox();g.computeBoundingSphere();return g;}
+  g.computeBoundingBox();g.computeBoundingSphere();window.MemDiet?.scrap(...list.map(e=>e[0]));return g;}
 // 외벽 아틀라스 덧판(X 상자 뒤, 계단 코어, 출입문): a → b 가 바깥에서 본 왼쪽 → 오른쪽
 function facPanel(F,a,b,y0,y1,n,off,skin,tint,rowSeed){const K=tint||[1,1,1];const fl=Math.max(1,Math.round((y1-y0)/FLOOR));
   for(let r=0;r<fl;r++){const ya=y0+(y1-y0)*r/fl,yb=y0+(y1-y0)*(r+1)/fl;const [u0,u1]=facU(skin,false);const [vt,vb]=facV((rowSeed+r*3)%ROWS,(yb-ya)/FLOOR);
