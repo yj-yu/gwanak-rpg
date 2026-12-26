@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* 끊김 찾기: 게임을 띄워 정해진 길을 달리게 하고, 화면이 멈칫할 만한 일을 모두 적는다.
-   node tests/stutter.cjs <출력.json> [조건 phone|phonelow|laptop|desktop] [길 이름 walk|drive|warp] [초]
+   node tests/stutter.cjs <출력.json> [조건 phone|phonelow|laptop|desktop] [길 이름 walk|drive|warp|start] [초]
    - 주 스레드: 모든 콜백(rAF, 타이머, 유휴, 메시지, 이벤트, 약속)을 감싸 걸린 시간과 만든 파일을 적는다. 50ms 넘으면 끊김
    - 그림칩으로 보내는 일: 프레임마다 컴파일한 셰이더 수, 올린 텍스처와 버퍼 바이트, 밉맵 만들기, 그리기 호출
    소프트웨어 그림칩이라 실제 FPS 는 재지 않는다. 화면을 아주 작게(160x100) 두고 자바스크립트 쪽 비용만 본다. THROTTLE=4 면 CPU 를 네 배 느리게. */
@@ -13,7 +13,7 @@ const COND={
   desktop:{q:"gfx=high",vp:{width:1920,height:1080},dpr:1,mem:16,cpu:12,thr:1}}[cond];
 const TY={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript",".json":"application/json",".css":"text/css",".png":"image/png",".jpg":"image/jpeg",".webp":"image/webp",".svg":"image/svg+xml",".wasm":"application/wasm"};
 const sv=http.createServer((q,r)=>{let f=path.join(ROOT,decodeURIComponent(q.url.split("?")[0]));if(!f.startsWith(ROOT)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.statusCode=404;return r.end();}r.setHeader("content-type",TY[path.extname(f)]||"application/octet-stream");fs.createReadStream(f).pipe(r);});
-function probe({mem,cpu}){
+function probe({mem,cpu,nodraw}){
   try{Object.defineProperty(navigator,"deviceMemory",{get:()=>mem});Object.defineProperty(navigator,"hardwareConcurrency",{get:()=>cpu});}catch(e){}
   const S=window.__st={on:false,frames:[],tasks:new Map(),long:[],prog:[],cur:null,uploads:[]};let depth=0;
   const who=()=>{const l=(new Error().stack||"").split("\n").slice(3).map(s=>(/\/([\w.-]+\.(?:js|html))[^:]*:(\d+)/.exec(s)||[]).slice(1,3).join(":")).filter(s=>s&&!/^(three\.min|perf\.js)/.test(s));return l[0]||"?";};
@@ -32,26 +32,33 @@ function probe({mem,cpu}){
     T("texImage2D",(c,b)=>{c.tex+=size(b);});T("texSubImage2D",(c,b)=>{c.tex+=ArrayBuffer.isView(b[8])?Math.min(b[8].byteLength,b[4]*b[5]*16):size(b);});T("texSubImage3D",(c,b)=>{c.tex+=size(b);});T("texImage3D",(c,b)=>{c.tex+=size(b);});
     T("bufferData",(c,b)=>{c.buf+=typeof b[1]==="number"?0:b[1]?.byteLength||0;});T("bufferSubData",(c,b)=>{c.buf+=b[2]?.byteLength||0;});T("generateMipmap",c=>{c.mip++;});
     T("linkProgram",c=>{c.prog++;S.prog.push([Math.round(performance.now()),who()]);});
-    for(const n of ["drawElements","drawArrays","drawElementsInstanced","drawArraysInstanced"])T(n,(c,b)=>{c.draw++;c.tri+=(n[4]==="E"?b[1]*(b[4]||1):b[2]*(b[3]||1))/3;});}return g;};
+    // 그리기는 세기만 하고 하지 않는다(소프트웨어 그림칩이 CPU 를 나눠 써 자바스크립트 시간이 부푸는 것을 막는다). DRAW=1 이면 그린다
+    for(const n of ["drawElements","drawArrays","drawElementsInstanced","drawArraysInstanced"]){const o=g[n];g[n]=function(...b){if(S.on&&S.cur){S.cur.draw++;S.cur.tri+=(n[4]==="E"?b[1]*(b[4]||1):b[2]*(b[3]||1))/3;}if(!nodraw)return o.apply(g,b);};}
+    const ge=g.getExtension;g.getExtension=function(k){const e=ge.call(g,k);if(e&&/multi_draw/.test(k)&&!e.__st){e.__st=1;for(const n of ["multiDrawElementsInstancedWEBGL","multiDrawElementsWEBGL","multiDrawArraysInstancedWEBGL","multiDrawArraysWEBGL"]){const o=e[n];if(!o)continue;e[n]=function(...b){if(S.on&&S.cur)S.cur.draw++;if(!nodraw)return o.apply(e,b);};}}return e;};}return g;};
   try{new PerformanceObserver(l=>{for(const e of l.getEntries())if(S.on)S.long.push([Math.round(e.startTime),"longtask",Math.round(e.duration)]);}).observe({entryTypes:["longtask"]});}catch(e){}
 }
 sv.listen(0,"127.0.0.1",async()=>{
   const exe=["/usr/bin/google-chrome","/usr/bin/chromium"].find(f=>fs.existsSync(f)),b=await pw.chromium.launch({executablePath:exe,args:["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]});
   try{
     const c=await b.newContext({viewport:COND.vp,deviceScaleFactor:COND.dpr,userAgent:COND.ua,isMobile:!!COND.mobile,hasTouch:!!COND.mobile}),p=await c.newPage(),err=[];p.on("pageerror",e=>err.push(e.message.slice(0,200)));
-    await p.addInitScript(probe,{mem:COND.mem,cpu:COND.cpu});await p.route(/fonts\.(googleapis|gstatic)\.com/,r=>r.fulfill({status:200,contentType:"text/css",body:""}));if(p.routeWebSocket)await p.routeWebSocket(/workers\.dev/,w=>{try{w.close();}catch(e){}});
+    await p.addInitScript(probe,{mem:COND.mem,cpu:COND.cpu,nodraw:process.env.DRAW!=="1"});await p.route(/fonts\.(googleapis|gstatic)\.com/,r=>r.fulfill({status:200,contentType:"text/css",body:""}));if(p.routeWebSocket)await p.routeWebSocket(/workers\.dev/,w=>{try{w.close();}catch(e){}});
     await p.goto(`http://127.0.0.1:${sv.address().port}/index.html?server=off&tut=0&mode=single&role=student&sw=0&${COND.q}`,{waitUntil:"commit"});await p.waitForFunction(()=>window.__g&&__g.renderer,null,{timeout:300000});
-    // 준비하는 동안은 그리지 않는다
+    const rate=+(process.env.THROTTLE||COND.thr),cdp=await c.newCDPSession(p),slow=async()=>{if(rate>1)await cdp.send("Emulation.setCPUThrottlingRate",{rate});};
+    if(route==="start"){// 로딩 화면이 걷히고 첫 1분. 뒤에서 짓는 일이 가장 많은 때
+      await slow();const t0=Date.now();for(let i=0;i<900;i++){for(const sel of ['#gm-title [data-a="new"]'])try{const e=p.locator(sel);if(await e.isVisible())await e.click({timeout:1500});}catch(e){}try{const e=p.getByRole("button",{name:/합격통지서를 내민다/});if(await e.isVisible())await e.click({timeout:1500});}catch(e){}
+        if(await p.evaluate(()=>{const l=document.getElementById("loading"),t=document.getElementById("gm-title");return !!window.__g&&(!l||l.hidden)&&(!t||t.hidden||!t.isConnected||getComputedStyle(t).display==="none");}))break;await p.waitForTimeout(500);}
+      console.log("로딩 화면이 걷힐 때까지",Math.round((Date.now()-t0)/1000)+"초(느리게 한 CPU)");}
+    else{// 준비하는 동안은 그리지 않는다
     await p.evaluate(()=>{const r=__g.renderer;window.__rr=r.render;let n=0;r.render=function(...a){if(n++%60===0||a[0]!==__g.scene)return window.__rr.apply(r,a);};});
     for(let i=0;i<300;i++){const s=await p.evaluate(()=>[window.IdleMods?IdleMods.done.length===IdleMods.list.length:true,window.BuildQueue?BuildQueue.pending:0]);if(s[0]&&!s[1]&&i>4)break;
       for(const sel of ['#gm-title [data-a="new"]'])try{const e=p.locator(sel);if(await e.isVisible())await e.click({timeout:1500});}catch(e){}try{const e=p.getByRole("button",{name:/합격통지서를 내민다/});if(await e.isVisible())await e.click({timeout:1500});}catch(e){}await p.waitForTimeout(1500);}
-    const cdp=await c.newCDPSession(p);if(+(process.env.THROTTLE||COND.thr)>1)await cdp.send("Emulation.setCPUThrottlingRate",{rate:+(process.env.THROTTLE||COND.thr)});
+    await slow();}
     await cdp.send("Performance.enable");const met=async()=>Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map(m=>[m.name,m.value]));let M0=null,M1=null;
     await cdp.send("Profiler.enable");await cdp.send("Profiler.setSamplingInterval",{interval:400});let prof=null;await p.exposeFunction("__prof",async v=>{if(v){M0=await met();await cdp.send("Profiler.start");}else{prof=(await cdp.send("Profiler.stop")).profile;M1=await met();}});
     const r=await p.evaluate(async({route,secs})=>{
-      const g=__g,r=g.renderer,S=window.__st;try{g.closeCard()}catch(e){}g.setSpeed(0);g.t=28*1440+780;r.render=window.__rr;const ss=r.setSize.bind(r);r.setSize=()=>{};ss(160,100,false);
-      const P={walk:[[10,-560],[40,-440],[0,-300],[-20,-160],[60,-40],[120,120],[60,300],[20,480]],drive:[[-150,-1100],[-60,-900],[60,-620],[150,-430],[330,-120],[420,260],[330,620],[180,900],[120,1200],[60,1400]],warp:[[0,-300],[60,1330],[620,140],[-150,-1100],[60,480],[300,-150]]}[route];
-      const speed=route==="walk"?6:24;let i=0,x=P[0][0],z=P[0][1];Object.assign(g.P,{x,z,route:[],mt:null});await new Promise(k=>setTimeout(k,6000));let objs=0,auto=0,vis=0;g.scene.traverse(o=>{objs++;if(o.matrixAutoUpdate)auto++;});g.scene.traverseVisible(()=>vis++);await window.__prof(true);S.on=true;const t0=performance.now();let last=t0;
+      const g=__g,r=g.renderer,S=window.__st;try{g.closeCard()}catch(e){}g.setSpeed(0);g.t=28*1440+780;if(window.__rr)r.render=window.__rr;const ss=r.setSize.bind(r);r.setSize=()=>{};ss(160,100,false);
+      const P={walk:[[10,-560],[40,-440],[0,-300],[-20,-160],[60,-40],[120,120],[60,300],[20,480]],start:[[-245,-470],[-215,-380],[-190,-290],[-150,-200],[-120,-100],[-60,0],[20,60],[60,160]],drive:[[-150,-1100],[-60,-900],[60,-620],[150,-430],[330,-120],[420,260],[330,620],[180,900],[120,1200],[60,1400]],warp:[[0,-300],[60,1330],[620,140],[-150,-1100],[60,480],[300,-150]]}[route];
+      const speed=route==="walk"||route==="start"?6:24;let i=0,x=P[0][0],z=P[0][1];Object.assign(g.P,{x,z,route:[],mt:null});await new Promise(k=>setTimeout(k,route==="start"?200:6000));let objs=0,auto=0,vis=0;g.scene.traverse(o=>{objs++;if(o.matrixAutoUpdate)auto++;});g.scene.traverseVisible(()=>vis++);await window.__prof(true);S.on=true;const t0=performance.now();let last=t0;
       await new Promise(done=>{(function step(){const n=performance.now(),dt=Math.min(.1,(n-last)/1000);last=n;if(n-t0>secs*1000)return done();
         if(route==="warp"){const j=Math.floor((n-t0)/(secs*1000/P.length));if(j!==i&&j<P.length){i=j;Object.assign(g.P,{x:P[j][0],z:P[j][1],route:[],mt:null});}}
         else{const q=P[(i+1)%P.length],d=Math.hypot(q[0]-x,q[1]-z);if(d<2)i=(i+1)%P.length;else{x+=(q[0]-x)/d*speed*dt;z+=(q[1]-z)/d*speed*dt;Object.assign(g.P,{x,z,route:[],mt:null});}}
