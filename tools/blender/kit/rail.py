@@ -512,11 +512,12 @@ def stone(b, p, W, H, y0, d, bev, gap, mat, color, rg, l, lump=.010, seam=True):
             F.append([n+i, n+j, 2*n])
     else:
         V = [(x, z, y0-d*.8) for x, z in (q if l == 1 else o)]; F = [list(range(n))]
-    b.raw([(0, y, z) for x, z, y in V], F, mat, color, 24, anchors=[A(x) for x, z, y in V])
+    b.raw([(0, y, z) for x, z, y in V], F, mat, color, 24, anchors=[A(x) for x, z, y in V], ao=[.62]*n+[.97]*n+[1] if l == 0 else [1]*n)
 
 
-def mortar(b, W, H, color, mat="concrete", y=0):
-    k = [(0, 0)]; b.raw([(0, y, -H), (0, y, -H), (0, y, 0), (0, y, 0)], [[0, 1, 2, 3]], mat, color, anchors=[(0, 0, .5), (1, 1, .5), (1, 1, .5), (0, 0, .5)])
+def mortar(b, W, H, color, mat="concrete", y=0, ao=.84):
+    """줄눈 바탕 한 장. 그늘(ao)은 굽지 않고 준다: 네 귀가 돌에 가려 0 으로 구워지면 결 그림이 없는 저품질에서 줄눈이 까맣고 굵어 보인다"""
+    b.raw([(0, y, -H), (0, y, -H), (0, y, 0), (0, y, 0)], [[0, 1, 2, 3]], mat, color, anchors=[(0, 0, .5), (1, 1, .5), (1, 1, .5), (0, 0, .5)], ao=[ao]*4)
 
 
 def shade(c, k, warm=0):
@@ -524,7 +525,7 @@ def shade(c, k, warm=0):
 
 
 def masonry(b, l, seed):  # 견치돌 찰쌓기(골쌓기): 30cm 남짓 네모 돌을 모로 세워 맞물린다. 칸 1.70m x 1.70m, 위아래와 옆으로 이어진다
-    W = H = 1.70; S = W/4; mortar(b, W, H, "#b0aca2")
+    W = H = 1.70; S = W/4; mortar(b, W, H, "#b8b4aa")
     for j in range(-1, 9):
         for i in range(-1, 5):
             cx, cz = (i+(j % 2)*.5)*S, -j*S/2; edge = cx < S*.55 or cx > W-S*.55 or cz > -S*.55 or cz < -H+S*.55
@@ -541,7 +542,7 @@ for k_, id_ in enumerate(("stone-a", "stone-b", "stone-c")):
 
 @part("skin-liner", "M", stretch=SH, ground=False, cast=False)
 def f(b, l):  # 29동과 142동의 무늬 거푸집 옹벽: 1m 거푸집 두 장(가로 2m, 높이 2.4m), ㄱ자로 맞물린 거친 돌 무늬
-    W, H, CX, CZ = 2.0, 2.4, .25, .24; nx, nz = 8, 10; g = [[None]*nx for _ in range(nz)]; rg = random.Random(29); ids = 0; mortar(b, W, H, "#8d8578")
+    W, H, CX, CZ = 2.0, 2.4, .25, .24; nx, nz = 8, 10; g = [[None]*nx for _ in range(nz)]; rg = random.Random(29); ids = 0; mortar(b, W, H, "#9a9285", ao=.72)
     SHP = [((0, 0), (1, 0), (0, 1)), ((0, 0), (1, 0), (1, 1)), ((0, 0), (0, 1), (1, 1)), ((0, 0), (0, 1), (-1, 1)), ((0, 0), (1, 0)), ((0, 0), (0, 1)), ((0, 0), (0, 1), (0, 2)), ((0, 0), (1, 0), (0, 1), (1, 1)), ((0, 0),)]; WT = [4, 4, 4, 4, 2, 3, 1.2, 1.2, .2]
     for j in range(nz):
         for i in range(nx):
@@ -571,7 +572,7 @@ def f(b, l):  # 29동과 142동의 무늬 거푸집 옹벽: 1m 거푸집 두 장
 
 @part("skin-form", "S", stretch=SH, ground=False, cast=False)
 def f(b, l):  # 노출 콘크리트 벽판: 유로폼 600 x 1200 줄눈, 폼타이 자리, 판마다 조금 다른 빛깔. 가로 1.8m, 높이 2.4m
-    W, H = 1.8, 2.4; rg = random.Random(7); mortar(b, W, H, "#99958b")
+    W, H = 1.8, 2.4; rg = random.Random(7); mortar(b, W, H, "#99958b", ao=.80)
     for j in range(2):
         for i in range(3):
             x0, z1 = i*.6, -j*1.2; p = [(x0, z1-1.2), (x0+.6, z1-1.2), (x0+.6, z1), (x0, z1)]; o, q = poly_in(p, [.0010]*4), poly_in(p, [.0040]*4); A = lambda x: (x/W, x/W, .5); d = .005+rg.uniform(0, .003); c = shade("#b4afa5", rg.uniform(.95, 1.04), rg.uniform(-.006, .008))
@@ -588,7 +589,7 @@ def f(b, l):  # 노출 콘크리트 벽판: 유로폼 600 x 1200 줄눈, 폼타�
 
 @part("block-geo", "S", stretch=SH, ground=False, cast=False)
 def f(b, l):  # 보강토 블록: 450 x 200mm, 앞면을 쪼갠 세 면. 가로 1.8m, 높이 2m(열 단), 단마다 반 칸 엇갈림
-    W, H, w, h = 1.8, 2.0, .45, .20; mortar(b, W, H, "#6e6a62")
+    W, H, w, h = 1.8, 2.0, .45, .20; mortar(b, W, H, "#8f897e", ao=.74)
     for j in range(10):
         for i in range(-1, 5):
             x0 = (i+(j % 2)*.5)*w; p = clip([(x0, -(j+1)*h), (x0+w, -(j+1)*h), (x0+w, -j*h), (x0, -j*h)], W, H)
@@ -626,7 +627,7 @@ def cells(W, H, nx, nz, seed, jit=.36):
 
 
 def rubble(b, l, seed):  # 자연석 찰쌓기: 25~55cm 막돌을 모르타르로 붙인 담과 석축. 칸 2.0m x 1.6m
-    W, H = 2.0, 1.6; mortar(b, W, H, "#a29d92")
+    W, H = 2.0, 1.6; mortar(b, W, H, "#b0ab9f")
     for p, k in cells(W, H, 6, 5, seed):
         rg = random.Random(k*17+3); tone = rg.choice(("#9c988e", "#a39a89", "#8e8c86", "#aaa294", "#94897a", "#9fa09b"))
         stone(b, p, W, H, 0, rg.uniform(.022, .040), .034, .009, "rock", shade(tone, rg.uniform(.82, 1.14), rg.uniform(-.010, .022)), rg, l, .030)
@@ -639,7 +640,7 @@ for k_, id_ in enumerate(("rubble-a", "rubble-b", "rubble-c")):
 @part("skin-brick", "S", stretch=SH, ground=False, cast=False)
 def f(b, l):  # 벽돌 담 겉면: 190 x 57mm 벽돌, 줄눈 10mm, 길이쌓기. 가로 1.6m(여덟 장), 높이 1.2m(열여덟 켜). 벽돌 색은 자리 색
     W, H, w, h, g = 1.6, 1.2, .2, 1.2/18, .005; A = lambda x: (x/W, x/W, .5)
-    if l == 2: mortar(b, W, H, "@#dcd6d0", "brick", -.004); return
+    if l == 2: mortar(b, W, H, "@#dcd6d0", "brick", -.004, 1); return
     mortar(b, W, H, "#a8a298")
     for j in range(18):
         for i in range(-1, 8):
@@ -952,11 +953,101 @@ def f(b, l):  # 순환도로 905 동쪽 축대(2026-08 로드뷰): 마름모 칸
             r = .012 if l == 0 else .004; o = [(x, z, -D) for x, z in hexa]; q = [(x, z, -D) for x, z in poly_in(hexa, [r]*6)]; m = [(x, z, -.010) for x, z in hole]
             if l == 0: [put([o[t], o[(t+1) % 6], q[(t+1) % 6], q[t]], shade(base, k*1.05, w), 20) for t in range(6)]
             else: q = o
-            lo, hi = shade(base, k*1.02, w), shade(base, k*.90, w)
+            lo, hi = shade(base, k*1.02, w), shade(base, k*.90, w); up = lambda c: None if l == 0 else .80 if c == hi else .95
             for f_, c in (((q[0], q[1], m[1], m[0]), hi), ((q[1], q[2], m[1]), hi), ((q[2], q[3], m[2], m[1]), hi), ((q[3], q[4], m[3], m[2]), lo), ((q[4], q[5], m[4], m[3]), lo), ((q[5], q[0], m[0], m[4]), lo)):
-                if len(f_) == 4: put([f_[0], f_[1], f_[2]], c); put([f_[0], f_[2], f_[3]], c)  # 비틀린 네모는 세모 둘로
-                else: put(list(f_), c)
-            q2 = [(x, z, y) for x, z, y in m]; put(q2, "#564c3e", 20)
+                if len(f_) == 4: put([f_[0], f_[1], f_[2]], c, ao=up(c)); put([f_[0], f_[2], f_[3]], c, ao=up(c))  # 비틀린 네모는 세모 둘로
+                else: put(list(f_), c, ao=up(c))
+            q2 = [(x, z, y) for x, z, y in m]; put(q2, "#564c3e", 20, None if l == 0 else .62)
+
+
+ASH = (.28, .30, .29, .29)  # 켜 높이. 합 1.16m
+
+
+def ashrows(seed, W=2.0):
+    """켜마다 돌의 [왼쪽, 오른쪽, 열쇠]. 0, 2 켜는 돌 하나가 칸 경계에 걸치고(이웃 판과 이어진다) 1, 3 켜는 경계에 줄눈이 온다. 위아래 켜의 세로 줄눈은 9cm 넘게 어긋난다"""
+    EDGE = {0: (.27, .21), 2: (.19, .30)}; out = []; up = []
+    for j in range(4):
+        L, R = (EDGE[j][0], W-EDGE[j][1]) if j in EDGE else (0, W); rg = random.Random(seed*97+j*13)
+        for _ in range(4000):
+            w = [rg.uniform(.35, .70) for _ in range(rg.choice((3, 4, 4, 5)))]; k = (R-L)/sum(w); w = [v*k for v in w]; x = [L]
+            for v in w: x.append(x[-1]+v)
+            if min(w) > .34 and max(w) < .71 and all(abs(p-q) > .09 for p in x[1:-1] for q in up): break
+        else: raise SystemExit(f"켜 {j} 의 줄눈을 못 맞춤")
+        row = [(x[i], x[i+1], seed*1000+j*50+i) for i in range(len(w))]
+        if j in EDGE: row = [(0, L, j)]+row+[(R, W, j)]
+        out.append(row); up = [v for v in x if 1e-3 < v < W-1e-3]
+    return out
+
+
+def dressed(b, l, W, x0, x1, z0, z1, key, cut=(False, False), base="#fbf9f4", d=None):
+    """정으로 거칠게 다듬은 네모 돌 하나(앞이 -y, 줄눈 면이 y 0). cut 은 왼쪽, 오른쪽 변이 칸 경계에서 잘렸는지. 색은 자리 색을 곱한다"""
+    rg = random.Random(key*7+5); g, e = .0050, (.011, .006, 0)[l]; k = rg.uniform(.83, 1.0); w = rg.uniform(-.010, .016); d = d or rg.uniform(.013, .022); c = srgb(shade(base, k, w))
+    if l == 1: d *= .6  # 보통 단계(휴대폰은 이것이 가장 가까운 단계)는 얕게: 해를 등진 모따기가 굵은 검은 줄로 보이지 않는다
+    a, z_ = [x0+(0 if cut[0] else g+e), x1-(0 if cut[1] else g+e)], [z0+g+e, z1-g-e]; nx = (max(2, round((a[1]-a[0])/.15)), max(1, round((a[1]-a[0])/.26)), 1)[l]; nz = (2, 1, 1)[l]
+    X, Z = [a[0]+(a[1]-a[0])*i/nx for i in range(nx+1)], [z_[0]+(z_[1]-z_[0])*j/nz for j in range(nz+1)]; V, C, F = [], [], []
+    for j, z in enumerate(Z):
+        for i, x in enumerate(X):
+            q = random.Random(key*31+j+1000) if (i == 0 and cut[0]) or (i == nx and cut[1]) else rg; rim = i in (0, nx) and not (cut[0] if i == 0 else cut[1]) or j in (0, nz)  # 경계의 점은 이웃 판과 같은 난수
+            t, u = q.uniform(-1, 1), q.uniform(-1, 1); jx = 0 if i in (0, nx) or l else t*.018; V.append((x+jx, z+(0 if j in (0, nz) or l else u*.030), -d+(0 if l == 2 else (.0022*t if rim else .0085*u-.0018)))); C.append(np.clip(c*(1+.055*u*(l < 2 and not any(cut))), 0, 1))  # 경계에 걸친 돌은 한 빛깔이라야 이음매가 안 보인다
+    m = nx+1; F += [[j*m+i, j*m+i+1, (j+1)*m+i+1, (j+1)*m+i] for j in range(nz) for i in range(nx)]; n = len(V)
+    if l < 2:  # 둘레 모따기: 앞면 가장자리 점마다 줄눈 면의 점 하나
+        S = [[i for i in range(m)], [j*m+nx for j in range(nz+1)], [nz*m+i for i in range(nx, -1, -1)], [j*m for j in range(nz, -1, -1)]]  # 아래, 오른쪽, 위, 왼쪽
+        ex = lambda q: (V[q][0]-(e if not cut[0] and q % m == 0 else 0)+(e if not cut[1] and q % m == nx else 0), V[q][1]-(e if q < m else 0)+(e if q >= nz*m else 0), 0)
+        B = {}
+        for side_, r in enumerate(S):
+            if (side_ == 1 and cut[1]) or (side_ == 3 and cut[0]): continue
+            for q in r:
+                if q not in B: B[q] = len(V); V.append(ex(q)); C.append(np.clip(c*.94, 0, 1))
+            F += [[B[p], B[q], q, p] for p, q in zip(r, r[1:])]
+    b.raw([(0, y, z) for x, z, y in V], F, "rock", "@#ffffff", (42, 88, 20)[l], anchors=[(min(1, max(0, x/W)),)*2+(.5,) for x, z, y in V], ao=[1]*n+[.66]*(len(V)-n), colors=[tuple(q) for q in C])
+
+
+def ashlar(b, l, seed):  # 네모 화강석 켜쌓기: 켜 높이 28~30cm, 돌 너비 35~70cm, 정으로 거칠게 다듬은 앞면, 얕은 모르타르 줄눈. 칸 2.0m x 1.16m. 색은 자리 색
+    W, H = 2.0, 1.16; mortar(b, W, H, "#aeaaa0", ao=.86); z = 0
+    for h, row in zip(ASH, ashrows(seed)):
+        for i, (x0, x1, key) in enumerate(row): edge = key < 50; dressed(b, l, W, x0, x1, z-h, z, key, (edge and i == 0, edge and i > 0), d=.018 if edge else None)
+        z -= h
+
+
+for k_, id_ in enumerate(("ashlar-a", "ashlar-b")):
+    part(id_, "S", stretch=SH, ground=False, cast=False)(lambda b, l, k=k_: ashlar(b, l, k+1))
+
+
+# 담 끝면(폭 .424m). 옆 겉판의 앞면까지 덮는다. 앞이 담이 끝나는 쪽
+@part("end-ashlar", "XS", stretch=SH, ground=False, cast=False)
+def f(b, l):  # 켜마다 모서리 돌 하나. 켜 높이는 ashlar 와 같다. 골쌓기 담의 끝에도 쓴다
+    W, H = .424, 1.16; mortar(b, W, H, "#aeaaa0", ao=.86); z = 0
+    for j, h in enumerate(ASH): dressed(b, l, W, 0, W, z-h, z, 9000+j, d=.018); z -= h
+
+
+@part("end-rubble", "XS", stretch=SH, ground=False, cast=False)
+def f(b, l):  # 막돌 다섯 켜: 한 켜에 하나나 둘, 귀가 둥근 돌
+    W, H = .424, 1.6; mortar(b, W, H, "#b0ab9f"); z = 0
+    for j, (h, s) in enumerate(((.33, 0), (.28, .24), (.37, 0), (.29, .17), (.33, 0))):
+        for i, (x0, x1) in enumerate(((0, W),) if not s else ((0, s), (s, W))):
+            rg = random.Random(j*19+i*7+3); r = lambda: rg.uniform(.022, .060); q = [r() for _ in range(8)]; t = shade(rg.choice(("#9c988e", "#a39a89", "#8e8c86", "#aaa294")), rg.uniform(.86, 1.12), rg.uniform(-.010, .022))
+            p = [(x0+q[0], z-h), (x1-q[1], z-h), (x1, z-h+q[2]), (x1, z-q[3]), (x1-q[4], z), (x0+q[5], z), (x0, z-q[6]), (x0, z-h+q[7])]; stone(b, p if l < 2 else p[1::2], W, H, 0, .024, .030, .008, "rock", t, rg, l, .024, seam=False)
+        z -= h
+
+
+@part("end-block", "XS", stretch=SH, ground=False, cast=False)
+def f(b, l):  # 보강토 블록 열 단
+    W, H, h = .424, 2.0, .20; mortar(b, W, H, "#8f897e", ao=.74)
+    for j in range(10): rg = random.Random(j*101+5); stone(b, [(0, -(j+1)*h), (W, -(j+1)*h), (W, -j*h), (0, -j*h)], W, H, 0, .020, .020, .0025, "rock", shade("#a99f92", rg.uniform(.88, 1.08), rg.uniform(-.004, .014)), rg, l, .012, seam=False)
+
+
+@part("end-brick", "XS", stretch=SH, ground=False, cast=False)
+def f(b, l):  # 벽돌 두 장 나비로 열여덟 켜. 색은 자리 색
+    W, H, h, g = .424, 1.2, 1.2/18, .005; A = lambda x: (x/W, x/W, .5)
+    if l == 2: mortar(b, W, H, "@#dcd6d0", "brick", -.004, 1); return
+    mortar(b, W, H, "#a8a298")
+    for j in range(18):
+        for x0, x1 in ((0, W/2), (W/2, W)) if j % 2 else ((0, W/4), (W/4, W*3/4), (W*3/4, W)):
+            rg = random.Random(int(x0*100)*13+j*101); c = "@"+shade("#e9e4e0", rg.choice((.78, .92, 1, 1, 1.05))*rg.uniform(.95, 1.04), rg.uniform(-.02, .03)); a, e, z1, z0 = x0+g*(x0 > 0), x1-g*(x1 < W), -j*h-g, -(j+1)*h+g
+            b.raw([(0, -.006, z) for x, z in ((a, z0), (e, z0), (e, z1), (a, z1))], [[0, 1, 2, 3]], "brick", c, 20, anchors=[A(a), A(e), A(e), A(a)], ao=[1]*4)
+
+
+NOM.update({"ashlar-a": (2, 0, 0), "ashlar-b": (2, 0, 0), "end-ashlar": (.424, 0, 0), "end-rubble": (.424, 0, 0), "end-block": (.424, 0, 0), "end-brick": (.424, 0, 0)})
 
 
 @part("post-slat", "XS", stretch=SH)

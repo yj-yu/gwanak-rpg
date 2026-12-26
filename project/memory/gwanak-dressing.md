@@ -21,7 +21,9 @@ metadata:
 ## 로드뷰 답사(2026-12-26, 사용자 "구석구석이 다 똑같도록, 담장도 똑같고, 모든게 같도록 개선해")
 모든 찻길과 주요 보행로를 카카오 로드뷰로 보고 담장, 울타리, 난간, 옹벽, 보도 포장, 가로수, 길가 물건을 실제 자리에 적는다. 규칙으로 세운 것 가운데 실물에 없는 것은 뺀다.
 - `dressing/src/zNN.json` 에 더해진 항목(검사는 `tools/dressing_build.py --check`)
-  - `walls` {t,h,p,c?,top?,fence?}: stone rubble concrete form liner block brick gabion boulder render, 그리고 로드뷰로 새로 만든 diamond(마름모 블록 축대, z03 과 z05), 두겁 granite conc tile none, 담 위 울타리
+  - `walls` {t,h,p,c?,top?,fence?}: stone rubble concrete form liner block brick gabion boulder render, 그리고 로드뷰로 새로 만든 diamond(마름모 블록 축대, z03, z05, z19), gyeonchi(견치돌 골쌓기), 두겁 granite conc tile none, 담 위 울타리
+    - `stone` 은 네모 화강석 켜쌓기(kit-rail.js 의 ashlar, 색은 c)로, `gyeonchi` 는 견치돌을 모로 세운 골쌓기(stone-a~c)로 그린다. 답사 전에 항공사진으로 읽은 옛 stone 여섯 줄(z02, z04, z07, z16 둘, z17)은 gyeonchi 로 바꿔 적었다. 돌 무늬를 찍은 콘크리트 옹벽은 liner
+    - 담 끝에는 겉판과 같은 돌(end-*)이 선다. 단장이 그리는 몸체는 겉판의 평균 색(campus-dressing.js 의 BODY)이라 새 담 종류를 넣으면 FACE, ENDS, BODY 세 곳에 같이 적는다
   - `fences` {t,h,p,c?,base?}: greenmesh link iron bal flat ssbar ssbal glass timber rope cable open design guardrail panel, 그리고 로드뷰로 새로 만든 slat(순환도로 390 개울 난간) ring(12동 고리) hoop(220동 말굽 살) twobar(200동 뒤 관 두 줄) balr(18동, 35동 뒤 붉은 갈색 손잡이) loop(낙성대로 파란 울타리). base 는 밑 콘크리트 턱
   - `cut` {k:[fence rail wall hedge shrub tree stone prop],p,w}: 줄 둘레 띠에서 규칙과 옛 모듈이 세운 것을 뺀다
   - `walks` {t,p,w}: 보도와 보행로 포장(mix redbrick grey light granite asphalt concrete deck soil gravel block band sett. band 는 38동 앞처럼 1m 간격 검은 띠, sett 는 잔돌)
