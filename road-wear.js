@@ -164,7 +164,7 @@ const PAVING=`
   diffuseColor.rgb*=k;
 }`;
 
-// 연석과 노면 표시는 한 재질이다. v<-1.9 측구, -1.9~0 연석, 0보다 크면 세계 좌표 xz/2 (페인트와 흙)
+// 연석과 노면 표시는 한 재질이다. v<-3.9 격자 덮개 측구, v<-1.9 측구, -1.9~0 연석, 0보다 크면 세계 좌표 xz/2 (페인트와 흙)
 const PAINT=`
 {
   float gx=max(length(dFdx(vMapUv)),length(dFdy(vMapUv)))*2.;
@@ -178,6 +178,16 @@ const PAINT=`
       vec3 bed=texture2D(map,vMapUv).rgb*vec3(1.9,1.85,1.75);
       diffuseColor.rgb=mix(diffuseColor.rgb*mix(vec3(.84,.82,.77),vec3(1.),rwN(wp*.4)),bed,worn);
     }
+  }else if(vMapUv.y<-3.9){
+    // 격자 덮개 측구: 1m 판마다 이음, 가로살, 받침살 둘, 테두리. 화면에서 살이 한 칸보다 가늘어지면 평균 색으로 바꾼다
+    float px=gx*.5,u=vMapUv.x,t=(vMapUv.y+4.3)/.3,f=abs(fract(u/.036)-.5)*2.,aa=min(1.,px/.018);
+    float bar=mix(smoothstep(.50-aa,.62+aa,f),.46,smoothstep(.35,1.,px/.036));
+    float rod=smoothstep(.80,.88,abs(fract(t*3.)-.5)*2.),rim=max(step(t,.07),step(.93,t));
+    float plate=rwH(vec2(floor(u),31.)),joint=1.-smoothstep(.006,.012+px,abs(fract(u)-.5)*-1.+.5);
+    float rust=smoothstep(.52,.78,rwN(vMapUv*vec2(1.1,3.))+.25*plate);
+    vec3 steel=mix(vec3(.30,.30,.295),vec3(.20,.135,.085),rust*.65)*(.82+.36*plate);
+    vec3 pit=mix(vec3(.018),vec3(.085,.062,.040),smoothstep(.55,.75,rwN(vMapUv*vec2(2.3,5.)+7.)));
+    diffuseColor.rgb=mix(pit,steel,max(max(bar,rod*(1.-smoothstep(.02,.08,px))),rim)*(1.-joint*.85));
   }else{
     float stone=floor(vMapUv.x+.5);
     float speck=texture2D(map,vMapUv*vec2(2.7,2.7)).g;

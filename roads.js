@@ -1314,6 +1314,7 @@ function smoothEdge(pts,keys=[["inX","inZ"],["outX","outZ"]]){
 }
 // 연석 모서리는 2cm 깎고(품질 낮음은 생략), 차도 쪽에 콘크리트 측구를 붙인다
 const GUTTER=.22,BEVEL=LOW||!EDGES?0:.02;
+const grate=(x,z)=>window.Survey?.drain?.(x,z)||0;// 턱 앞 격자 덮개 측구(로드뷰 답사). 결은 road-wear.js 가 v<-3.9 에서 그린다
 const KERBS=[];// 턱 선 [종류 0 보도 1 보도 없는 길, (x, z, 바깥 방향 x, z, 턱 높이, 보도 폭)...]. 부품 상자(kit-rail.js)가 가까이에서 돌 하나하나를 얹는다
 API.kerbs=()=>KERBS;
 function sidewalkStrip(pts,corner=false){// 측구, 연석 앞면, 연석 윗면, 보도 윗면, 바깥 면
@@ -1333,7 +1334,9 @@ function sidewalkStrip(pts,corner=false){// 측구, 연석 앞면, 연석 윗면
       const gx=q.inX-q.ux*GUTTER,gz=q.inZ-q.uz*GUTTER;
       r.k=CRB.v(gx,gH(gx,gz)+LIFT+.013,gz,0,1,0,along,-2.22,.62,.61,.58);
       r.l=CRB.v(q.inX,yi+.010,q.inZ,0,1,0,along,-2,.57,.56,.53);
-      if(prev)CRB.quad(prev.k,prev.l,r.l,r.k,UP);
+      const w=corner?0:grate(q.inX,q.inZ);
+      if(w){const x=q.inX-q.ux*w,z=q.inZ-q.uz*w;r.m=CRB.v(x,gH(x,z)+LIFT+.014,z,0,1,0,along,-4.3,1,1,1);r.n=CRB.v(q.inX,yi+.012,q.inZ,0,1,0,along,-4,1,1,1);}
+      if(prev)if(prev.m!==undefined&&r.m!==undefined)CRB.quad(prev.m,prev.n,r.n,r.m,UP);else CRB.quad(prev.k,prev.l,r.l,r.k,UP);
       if(prev&&BEVEL)CRB.quad(prev.b,prev.c,r.c,r.b,[-q.ux,1,-q.uz]);
     }
     if(prev){CRB.quad(prev.a,prev.b,r.b,r.a,[-q.ux,0,-q.uz]);CRB.quad(prev.c,prev.d,r.d,r.c,UP);SWK.quad(prev.e,prev.f,r.f,r.e,UP);CRB.quad(prev.g,prev.h,r.h,r.g,[q.ux,0,q.uz]);}
@@ -1893,8 +1896,9 @@ if(EDGES){
         row(BEVEL,LIFT+top,0,1,0,-1,1,1,.98),row(.15,LIFT+top,0,1,0,-.85,1,1,.98),
         // v=0: 병합할 때 세계 좌표로 바뀌어 흙띠에 노면 알갱이가 비친다
         row(.15,LIFT+top-.03,0,1,0,0,.150,.135,.085),row(.36,-.07,0,1,0,0,.170,.175,.085)];
+      const w=grate(q.x,q.z);if(w)r.m=[row(-w,LIFT+.014,0,1,0,-4.3,1,1,1),row(0,LIFT+.012,0,1,0,-4,1,1,1)];
       if(prev){
-        EDGE.quad(prev[0],prev[1],r[1],r[0],UP);
+        if(prev.m&&r.m)EDGE.quad(prev.m[0],prev.m[1],r.m[1],r.m[0],UP);else EDGE.quad(prev[0],prev[1],r[1],r[0],UP);
         EDGE.quad(prev[2],prev[3],r[3],r[2],back);
         if(BEVEL)EDGE.quad(prev[3],prev[4],r[4],r[3],[-ux,1,-uz]);
         EDGE.quad(prev[4],prev[5],r[5],r[4],UP);
@@ -1944,7 +1948,7 @@ if(EDGES){
         }
         strips.push(smoothEdge(R,[["x","z"]]));
         // 빗물받이는 측구 안에 20m 남짓마다
-        for(let s=first+6+rr()*9;s<last-3;s+=18+rr()*8)decals.push({c,s,off:side*(at(c,s).a.h-.20),d:1,cell:5,w:.36,l:.72});
+        for(let s=first+6+rr()*9;s<last-3;s+=18+rr()*8)if(!grate(R[0].x+(R[R.length-1].x-R[0].x)*(s-first)/(last-first),R[0].z+(R[R.length-1].z-R[0].z)*(s-first)/(last-first)))decals.push({c,s,off:side*(at(c,s).a.h-.20),d:1,cell:5,w:.36,l:.72});
       };
       for(let j=0;j<=n;j++){
         const s=s0+(s1-s0)*j/n,p=at(c,s),S=c.S,A=S[p.k],Z=S[Math.min(S.length-1,p.k+1)];
