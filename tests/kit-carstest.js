@@ -1,8 +1,51 @@
-// 블렌더로 만든 차(fleet-kit.js, kit/cars*.kit.gz): 옛 모양에서 갈아입기, 문, 좌석, 바퀴, 찌그러짐, 멀어지면 한 덩이, 주차 묶음, 빌리고 돌려주기.
-// 게임을 띄우지 않고 tests/kitview.html 위에서 본다. 사용: flock /tmp/pw.lock node tests/run.js tests/kit-carstest.js <출력폴더>
-const assert=require("node:assert/strict"),fs=require("fs"),path=require("path");const {chromium}=require("playwright");
+// 블렌더로 만든 차(fleet-kit.js, kit/cars*.kit.gz).
+// 1. 브라우저 없이 몇 초: 게임 스크립트를 순서대로 읽고 실제 묶음을 켠 뒤 fleet-handlingtest.js 의 검사 본문(바퀴 닿기, 찌그러짐과 수리, 한 문으로 함께 타기)을 새 모양으로 돌린다.
+//    달리다가 갈아입기, 모는 차의 제동등 재질, 등 자리, 나눠 굽기도 본다. 따로: node tests/kit-carstest.js --node [low]
+// 2. tests/kitview.html 위에서: 갈아입기, 문, 좌석, 바퀴, 멀어지면 한 덩이, 주차 묶음, 빌리고 돌려주기, 그림. 사용: flock /tmp/pw.lock node tests/run.js tests/kit-carstest.js <출력폴더>
+const assert=require("node:assert/strict"),fs=require("fs"),path=require("path");
 const OUT=process.argv[3]||".",LOW=!!process.env.LOW;
-(async()=>{
+async function driveCheck(LOW){
+  const ROOT=path.join(__dirname,".."),T=require("../three.min.js"),vm=require("vm");global.window=global;global.THREE=T;global.addEventListener=()=>{};global.innerWidth=1400;global.innerHeight=900;console.warn=()=>{};
+  const any=()=>new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:k==="data"?new Uint8ClampedArray(4*512*512):any(),set:()=>true,apply:any,construct:any});
+  const el=()=>({style:{setProperty(){}},dataset:{},classList:{add(){},remove(){},toggle(){},contains:()=>false},children:[],width:64,height:64,append(){},appendChild(){},remove(){},setAttribute(){},getAttribute:()=>null,addEventListener(){},removeEventListener(){},querySelector:()=>null,querySelectorAll:()=>[],getContext:any,toDataURL:()=>""});
+  global.document={baseURI:"http://x/index.html",hidden:false,currentScript:null,head:el(),body:el(),documentElement:el(),createElement:el,createElementNS:el,getElementById:()=>null,querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){}};
+  global.location={search:"?server=off&gfx="+(LOW?"low":"high"),href:"http://x/index.html"};global.localStorage={getItem:()=>null,setItem(){},removeItem(){}};
+  global.fetch=async u=>{const f=path.join(ROOT,decodeURIComponent(new URL(String(u),"http://x/").pathname));if(!f.endsWith(".kit.gz"))return {ok:false,status:404};const b=fs.readFileSync(f);return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)};};
+  const load=f=>{document.currentScript={src:"http://x/"+f,getAttribute:()=>null};vm.runInThisContext(fs.readFileSync(path.join(ROOT,f),"utf8"),{filename:f});};
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1.5,.1,2000);camera.position.set(0,2,9);camera.updateMatrixWorld();
+  const person=()=>{const g=new T.Group(),rig={};g.add(new T.Mesh(new T.BoxGeometry(.4,1.7,.3),new T.MeshBasicMaterial()));for(const k of ["aL","aR","lL","lR"])g.add(rig[k]=new T.Group());Object.assign(g.userData,{model:g,rig});return g;};
+  global.__g={scene,camera,speed:1,P:{x:0,z:0,obj:person()},person,hAt:()=>0,standingHeight:()=>0,walkable:()=>true,buildingAt:()=>null,renderer:{capabilities:{isWebGL2:true},getContext:()=>({getExtension:()=>null}),render(){}}};
+  global.Roads={ready:true,vehH:()=>0,isRoad:()=>true};global.ASSETS={makePerson:person,forget(){},disposeCharacter(){}};
+  const jobs=[],drain=()=>{let n=0;while(jobs.length){if(jobs[0](0))jobs.shift();if(++n>1e5)throw Error("끝나지 않는 일");}return n;};global.BuildQueue={get pending(){return jobs.length;},slices:(name,fn)=>{jobs.push(fn);}};
+  for(const f of ["fleet-specs.js","fleet-coast.js","fleet-roadster.js","fleet-details.js","fleet-shuttle.js","fleet-police-model.js","fleet-generic.js","fleet-models.js","campus-cars.js","kit.js","vehicle-pose.js","vehicle-entry.js","fleet-drive-ext.js","vehicles.js"])load(f);
+  // 묶음을 받기 전에 이미 달리던 차와 세워만 둔 소품
+  const old=Vehicles.sharedModel({model:"avante"}),prop=FleetModels.parked("bongo");scene.add(old);FleetModels.setActiveLights(old,true);const rig=FleetDriveExt.wheelRig(old);rig.update(1,0);FleetModels.door(old,0,.6);const plain=prop.geometry;assert(!old.userData.kit);
+  for(const f of ["fleet-kit.js","car-lights.js","fleet-door-batch.js"])load(f);// index.html 의 data-idle 순서
+  assert.equal(await FleetKit.load(),true,"묶음을 못 받았다");assert.equal(FleetKit.stats().shapes.length,0,"묶음을 받는 순간 한꺼번에 굽는다");
+  const steps=drain(),shapes=FleetKit.stats().shapes.length;assert(steps>shapes*20,"굽는 걸음이 크다 "+steps);await FleetShuttle.ready;drain();
+  const skin=(m,re)=>m.children.filter(o=>o.isMesh&&re.test(o.name)).map(o=>[].concat(o.material)[0].name);
+  assert(old.userData.kit&&prop.geometry!==plain,"갈아입지 않았다");assert(Math.abs(old.getObjectByName("door-0").rotation.y)>.4,"갈아입으며 문이 닫혔다");assert(skin(old,/^(body|door-|wheels)/).every(n=>n==="fleet-kit-driven"),"모는 차 재질");
+  const wheel=old.children.find(o=>o.name==="wheels"),was=wheel.instanceMatrix.array.slice();rig.update(.4,.3);assert(was.some((v,i)=>Math.abs(v-wheel.instanceMatrix.array[i])>.01),"갈아입은 뒤 바퀴가 안 돈다");
+  FleetModels.setActiveLights(old,false);assert(!skin(old,/./).includes("fleet-kit-driven"),"내린 뒤에도 제동등이 켜진다");scene.remove(old);
+  // fleet-handlingtest.js 의 검사 본문 그대로. 새 모양이 쓰였는지도 센다
+  const src=fs.readFileSync(path.join(__dirname,"fleet-handlingtest.js"),"utf8"),open="const rows = await page.evaluate(",a=src.indexOf(open)+open.length,b=src.indexOf(");\n    assert.deepEqual(pageErrors,[]);",a);assert(a>open.length&&b>a,"fleet-handlingtest.js 의 본문을 못 찾았다");
+  const real=Vehicles.sharedModel,seen={};Vehicles.sharedModel=c=>{const m=real(c);seen[c.model]=!!m.userData.kit;return m;};const rows=await vm.runInThisContext("("+src.slice(a,b)+")")();Vehicles.sharedModel=real;assert.deepEqual(FleetKit.ids.filter(id=>!seen[id]),[],"옛 모양으로 검사한 차");
+  for(const id of FleetKit.ids){
+    // 몰다가 부딪히고 고치면 재질과 바퀴가 돌아온다
+    const m=real({model:id});scene.add(m);FleetModels.setActiveLights(m,true);const r=FleetDriveExt.wheelRig(m),mats=()=>skin(m,/./).join();r.update(.5,.2);const m0=mats();Vehicles.paintCondition(m,30);FleetModels.door(m,0,.5);FleetModels.door(m,0,0);r.update(.5,-.2);Vehicles.paintCondition(m,100);assert.equal(mats(),m0,id+" 고친 뒤 재질");FleetModels.setActiveLights(m,false);scene.remove(m);
+    // 밤 불빛을 놓는 자리(car-lights.js)가 빛나는 앞등과 뒷등 면 안에 있다
+    const L=FleetKit.lens(m),v=new T.Vector3();for(const [i,kind,name] of [[0,3,"앞등"],[1,4,"뒷등"]]){
+      const box=new T.Box3();for(const o of m.children){const g=o.isMesh&&!o.isInstancedMesh&&o.name!=="distant"&&o.geometry.attributes,q=g?.aSurf;if(q)for(let k=0;k<q.count;k++)if(q.getW(k)===kind&&g.position.getX(k)+o.position.x>.05)box.expandByPoint(v.fromBufferAttribute(g.position,k).add(o.position));}
+      if(box.isEmpty()){assert(LOW&&id==="shuttle"&&i===1,id+" "+name+" 빛나는 면이 없다");continue;}// 휴대폰 단계의 버스 뒷등은 색만 있다
+      assert(box.distanceToPoint(v.set(Math.abs(L[i][0]+L[i][3])/2,(L[i][1]+L[i][4])/2,(L[i][2]+L[i][5])/2))<.1,id+" "+name+" 자리가 어긋났다");
+    }
+  }
+  console.log("PASS 새 모양으로 운전 검사("+(LOW?"휴대폰 단계":"높음")+"): "+rows.length+"종 가운데 새 모양 "+Object.values(seen).filter(Boolean).length+"종, 본 "+shapes+"개를 "+steps+"걸음에 나눠 구움");
+}
+if(process.argv.includes("--node")){setTimeout(()=>{console.error("60초 넘김");process.exit(1);},60000);driveCheck(process.argv.includes("low")).then(()=>process.exit(0),e=>{console.error(e);process.exit(1);});}
+else (async()=>{
+  for(const t of LOW?["low"]:["high","low"])require("child_process").execFileSync(process.execPath,[__filename,"--node",t],{stdio:"inherit"});
+  const {chromium}=require("playwright");
   const browser=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]});
   try{
     const page=await browser.newPage({viewport:{width:1200,height:700}}),errors=[];
