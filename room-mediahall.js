@@ -21,7 +21,7 @@ Rooms.register("gw-mediahall",{
   dong:"62",floor:1,batch:true,first:true,icon:"🌙",
   n:L("지식문화의 전당","SNU Commons"),
   sub:L("본관 1층, 미디어월","Main Library 1F, media wall"),
-  bounds:{x0:left,x1:right,z0:back,z1:0},h:H,far:38,bg:0x070913,bright:.62,
+  bounds:{x0:left,x1:right,z0:back,z1:0},h:H,far:38,bg:0x070913,bright:.7,
   kits:["indoor-fix","indoor-door","indoor-floor","in-lib"],bake:{env:[11,1.5,-5.2]},
   spawn:{x:0,z:-2.269,cam:0,pitch:.016},
   cams:[

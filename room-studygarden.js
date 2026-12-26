@@ -49,7 +49,7 @@ for(const lowerEntry of [true,false]){
     sub:lowerEntry?L("5번 출입구에서 관정마루를 지나 2층으로","From Gate 5 up the steps to Heritage Lounge"):
       L("2층 관악의 테이블과 빛의 길","Gwanak Table and Path of Light, 2F"),
     bounds:{x0:left,x1:7.45,z0:rear,z1:gate},h:2.4,far:110,level,
-    light:"gw-studygarden",bake:{h:bakeTop,env:[-46,H+1.5,-5.2]},// 두 층은 한 장면이라 구운 빛도 하나다
+    light:"gw-studygarden",bright:.86,bake:{h:bakeTop,env:[-46,H+1.5,-5.2]},// 두 층은 한 장면이라 구운 빛도 하나다
     spawn:lowerEntry?{x:0,z:gate-1.91,cam:0,pitch:-.021}:{x:-38.86,z:.045,cam:pi/2,pitch:.032},
     passageSpawn:{x:cross,z:6.75,cam:0,pitch:.023},
     cams:lowerEntry?[base,landing,canopy,lift,journal,lower,roof,mainDoor]:[canopy,journal,base,lift,lower,landing,roof,mainDoor],
