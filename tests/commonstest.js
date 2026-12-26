@@ -34,7 +34,7 @@ function open(id){
   const exit=stop("exit");
   assert(Math.hypot(exit.x-def.spawn.x,exit.z-def.spawn.z)>exit.r+.32,"Avoid accidental exit");
   assert(room.person);
-  assert(parts.length>90&&lamps>=28&&windows===5,"Furnished and lit like the photos");
+  assert(parts.length>90&&lamps>=27&&windows===5,"Furnished and lit like the photos");
   assert.equal(parts.filter(id=>id==="chair-round").length,8);
   assert.equal(parts.filter(id=>id==="lounge-wood").length,6);
   const steam=room.scene.children.find(o=>o.isGroup&&o.userData.live);

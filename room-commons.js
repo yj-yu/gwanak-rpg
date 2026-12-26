@@ -105,8 +105,8 @@ function* lounge(c,seed,side,names,L){
   // 바닥, 천장
   const f=c.floor(P(12,10,wood,0,0,0,{rx:-pi/2}));f.name="floor";P(12,10,ceiling,0,H,0,{rx:pi/2});
   for(let i=-2;i<=2;i++)for(const z of [-3.6,-1.2,1.2,3.6])lamp(i*2.4,z);
-  // 붉은 바닥에서 되비친 빛에 흰 천장이 분홍으로 물들지 않게(사진의 천장은 따뜻한 흰색이다), 천장 바로 밑에 위만 비추는 넓고 약한 빛 한 장을 깐다
-  c.lamp(0,H-.27,0,11.8,9.8,{c:0xfff0e4,i:.034,down:0});
+  // 굽기에서만 바닥을 덜 붉고 조금 밝은 색으로 셈한다: 흰 천장이 받는 빛은 거의 다 바닥에서 되비친 것이라, 그대로 두면 사진과 달리 천장이 분홍으로 물든다
+  if(wood.userData.surf)wood.userData.surf.c=0x9a928b;
   for(const a of [-1,1]){put("ac-cassette",a*3.6,H,0,{});put("speaker-ceil",a*3.6,H,2.4,{});}
   put("smoke",0,H,0,{});for(const x of [-3.6,0,3.6])for(const z of [-2.4,2.4])if(z<0||x)put("sprinkler",x,H,z+(x?.5:0),{});
 
