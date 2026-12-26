@@ -76,7 +76,11 @@ function settle(x,z,r,o){
 API.face=(x,z)=>{const w=WALL.near(x,z,9);if(w)return atan2(w.x-x,w.z-z);const p=PATH.near(x,z,16);return p&&p.d>.3?atan2(x-p.x,z-p.z):p?atan2(-p.tz,p.tx):0;};
 const toPath=(x,z,d)=>{const p=PATH.near(x,z,14);return p&&p.d>.3?atan2(p.x-x,p.z-z):d;};
 
-const put=(id,x,y,z,o)=>{const f=OWN[id];if(!f)return -1;ST.parts++;ST.add[id]=(ST.add[id]||0)+1;return B[f].put(id,x,y,z,o);};
+// 작은 물건은 화면에서 서너 점이 되는 거리까지만 그린다(m). 낮음 단계에서는 부품 상자가 0.6배로 줄인다
+const REACH=[[/^(bike|table|stake|guard)/,300],[/^(kick|chair|ash|sign-aboard)/,240],[/^(rack-hoop|drink|tap|outlet)/,240],[/^rack-rail/,120],[/^(bench|sort|moto|planter|post|pay|gate-box|bin)/,430]],far={};
+const put=(id,x,y,z,o)=>{const f=OWN[id];if(!f)return -1;ST.parts++;ST.add[id]=(ST.add[id]||0)+1;const d=far[id]??=(REACH.find(r=>r[0].test(id))?.[1]||0);if(d&&!o.far)o.far=d;const i=B[f].put(id,x,y,z,o);if(HOLD){B[f].hide(i,true);HOLD.push([B[f],i]);}return i;};
+// 바꿔 끼울 때는 숨긴 채 놓아 두었다가 옛 모양을 치우는 순간 함께 보인다. 휴대폰은 몇 초에 걸쳐 놓으므로 둘이 겹쳐 깜빡이지 않게
+let HOLD=null;const flip=old=>{const l=HOLD||[];HOLD=[];for(const [b,i] of l)b.hide(i,false);old?.();};
 
 /* ───────── 색 ───────── */
 const FRAME=[0x33526e,0x3b4044,0x2f5140,0x5b4534],TOP=[0xe9e6de,0xb98a5c,0x8d9499],SHADE=[0xd9ceb6,0x2f5b49,0x2c4260,0x7c3034],SHELL=[0x7ed957,0xf0c435,0x39c2b4,0xe8ebea];
@@ -94,9 +98,9 @@ const SET=API.SET={
   ring(x,z,a){put("bench-ring",x,H(x,z),z,{yaw:a,tilt:lean(x,z,.9,.08)});},
   // 지붕 있는 게시판: 넓으면 가운데 기둥을 세우고 양쪽 칸에 종이를 붙인다
   board(x,z,a,o={}){const L=o.L||2.6,y=o.y??low(x,z,a,L/2-.1),at=loc(x,z,a),wide=L>2.95,c=o.c??pick(FRAME,wallHash(x,z));put("board-stand",x,y,z,{yaw:a,size:[L,1,1],c});if(wide)put("board-mid",x,y,z,{yaw:a,c});
-    for(const s of wide?[-1,1]:[0])papers(at,s*L/4,wide?L/2-.22:L-.22,y+1.05,.036,a,hash(x,z,s+5),o.bare);},
+    for(const s of wide?[-1,1]:[0])papers(at,s*L/4,wide?L/2-.22:L-.22,y+1.05,.036,a,hash(x,z,5),s>0?2:0,o.bare);},
   // 벽 게시판. (x,z)는 벽면
-  wallBoard(x,z,a,o={}){const L=o.L||2.2,y=(o.y??H(x,z))+.95,at=loc(x,z,a);put("board-wall",x,y,z,{yaw:a,size:[L,1.2,1]});papers(at,0,L-.16,y+.09,.056,a,hash(x,z,9));},
+  wallBoard(x,z,a,o={}){const L=o.L||2.2,y=(o.y??H(x,z))+.95,at=loc(x,z,a);put("board-wall",x,y,z,{yaw:a,size:[L,1.2,1]});papers(at,0,L-.16,y+.09,.056,a,hash(x,z,9),0);},
   bigBoard(x,z,a,o={}){const L=o.L||2.44,y=low(x,z,a,L/2),at=loc(x,z,a);put("board-big",x,y,z,{yaw:a,size:[L,1,1]});const n=max(1,floor(L/1.75));for(let i=0;i<n;i++){const h=hash(x+i,z,2),[p,q]=at((i-(n-1)/2)*1.72+(h-.5)*.08,.014);put("sheets-"+(h<.5?0:1),p,y+.58+h*.05,q,{yaw:a,wall:1});}},
   sign(x,z,a){put("sign-bldg",x,low(x,z,a,.6),z,{yaw:a});},
   map(x,z,a){put("sign-map",x,low(x,z,a,1.3),z,{yaw:a});},
@@ -147,8 +151,9 @@ const SET=API.SET={
 };
 if(LOG)for(const k in SET)if(k!=="hoops"&&k!=="planter"){const f=SET[k];SET[k]=(x,z,a,o)=>{LOG.placed.push([k,x,z,a,o]);return f(x,z,a,o);};}
 API.set=(k,x,z,a,o)=>{if(SET[k])SET[k](x,z,a,o);};
-function papers(at,cx,w,y,dz,a,h,bare){const n=max(1,Math.round(w/.98)),s=min(1,(w-.04)/(n*1.05));for(let i=0;i<n;i++){const k=floor(h*97+i*3)%4,r=hash(cx*10+i,h*50);if(bare||r<.08)continue;const [p,q]=at(cx+(i-(n-1)/2)*1.05*s+(r-.5)*.03,dz);put("papers-"+k,p,y+(1-s)*.5,q,{yaw:a,s,wall:1});}}
-function planter(x,y,z,a,k,p,o={}){LOG?.placed.push(["planter",x,z,a,o]);const h=hash(x,z,12);k=k||pick(["wood","round","conc","mobile"],h);p=p||(h*7%1<.5?"ball":"bloom");const L=o.L||{wood:.66,conc:1.2,mobile:1.2}[k],soil={wood:.55,conc:.40,round:.45,mobile:.54}[k],at=loc(x,z,a);
+// 종이 묶음 넷을 한 판 안에서는 겹치지 않게 돌려 붙인다. 가끔 빈 칸
+function papers(at,cx,w,y,dz,a,h,from,bare){const n=max(1,Math.round(w/.98)),s=min(1,(w-.04)/(n*1.05)),step=h<.5?1:3;for(let i=0;i<n;i++){const k=(floor(h*97)+(i+from)*step)%4,r=hash(cx*10+i,h*50,3);if(bare||r<.1)continue;const [p,q]=at(cx+(i-(n-1)/2)*1.05*s+(r-.5)*.05,dz);put("papers-"+k,p,y+(1-s)*.5+(r-.5)*.03,q,{yaw:a,s:s*(.96+r*.04),wall:1});}}
+function planter(x,y,z,a,k,p,o={}){LOG?.placed.push(["planter",x,z,a,o]);const h=hash(x,z,12);k=k||pick(["wood","round","conc","mobile"],h);p=p||(h*7%1<.5?"ball":"bloom");const L=k==="round"?.8:o.L||{wood:.66,conc:1.2,mobile:1.2}[k],soil={wood:.55,conc:.40,round:.45,mobile:.54}[k],at=loc(x,z,a);
   put("planter-"+k,x,y,z,k==="round"?{yaw:a,c:o.c??pick([0x8f5f45,0x6f7376,0xb7b1a5],h*5%1)}:{yaw:a,size:[L,1,1],c:o.c});
   const n=k==="round"?1:max(1,Math.round(L/(p==="ball"?.58:.42))),R=k==="round"?1.12:k==="mobile"||k==="conc"?.72:.9;
   for(let i=0;i<n;i++){const j=hash(x+i,z,13),[u,v]=at((i-(n-1)/2)*L/n,0);const q={yaw:j*6.28,s:R*(.92+j*.16)*(o.s||1)};
@@ -216,14 +221,14 @@ function* swapReal(){
   for(const [k,x,y,z,a] of Q.at){yield;
     if(RACK[k]){if(window.BikeRack?.spots?.().some(s=>s.k!=="pm"&&hypot((s._c?.[0]??s.x)-x,(s._c?.[1]??s.z)-z)<8))continue;const s=seat(x,z,1.7,{raw:true});if(s)rack(s[0],s[1],a+PI,{n:RACK[k][0],roof:RACK[k][1],fill:.5});continue;}
     const d=REAL[k];if(!d)continue;const s=seat(x,z,d[0],{raw:true});if(s)d[1](s[0],s[1],a,abs(y-H(x,z))>.25?{y}:undefined);}
-  Q.hide();done("real",Q.at.length);
+  flip(()=>Q.hide());done("real",Q.at.length);
 }
 const ZONE={
   vend:[.6,(x,z,a,i)=>SET.vend(x,z,a,{k:i%2?"vend-can":"vend-coffee"})],recyc:[1,(x,z,a)=>SET.sort(x,z,a,{n:4})],bench:[.9,(x,z,a)=>SET.bench(x,z,a)],board:[1.2,(x,z,a)=>SET.board(x,z,a,{L:2.4})],
   bike:[.6,(x,z,a,i)=>SET.bikes(x,z,a+PI/2,{n:i%2?2:1})],rack6:[1.9,(x,z,a)=>rack(x,z,a+PI,{n:5,fill:.7})],pergola:[2.6,(x,z,a)=>SET.pergola(x,z,a)],
   cafe:[3.6,(x,z,a,i,y)=>{const at=loc(x,z,a),Y=y+.1;[[-1.9,-.5],[.1,.7],[2,-.5]].forEach(([u,v],k)=>{const [p,q]=at(u,v);SET.table(p,q,a+k,{y:Y,n:k%2?2:3,shade:k%2?0:1,c:0xd9ceb6});});for(const [u,v,b,L] of [[-2.85,-1.45,PI/2,1],[2.85,-1.45,PI/2,1],[0,-1.8,0,2.4]]){const [p,q]=at(u,v);planter(p,Y,q,a+b,"mobile","ball",{L});}const [p,q]=at(2.6,1.75);put("sign-aboard",p,Y,q,{yaw:a-.2});}]
 };
-function* swapZone(){const Q=window.ZoneAssets?.yard;if(!Q?.at.length)return;for(const [k,x,y,z,a,i] of Q.at){yield;const d=ZONE[k],s=seat(x,z,d[0],{raw:k==="cafe"||k==="pergola"});if(s)d[1](s[0],s[1],a,i,y);}Q.hide();done("zone",Q.at.length);}
+function* swapZone(){const Q=window.ZoneAssets?.yard;if(!Q?.at.length)return;for(const [k,x,y,z,a,i] of Q.at){yield;const d=ZONE[k],s=seat(x,z,d[0],{raw:k==="cafe"||k==="pergola"});if(s)d[1](s[0],s[1],a,i,y);}flip(()=>Q.hide());done("zone",Q.at.length);}
 // assets.js: 이름 있는 건물 앞 벤치, 자판기, 거치대, 분리수거함. 메시에 이름이 없어 놓인 차례(가까운 모양과 먼 모양 한 쌍씩)로 알아본다
 function* swapAssets(){
   const S=A.spots||{},LM=A._lib?.MAT,SM=window.StreetProps?.material,pairs=G.scene.children.filter(o=>o.isInstancedMesh&&!o.name&&o.userData.__pfDone&&(o.material===SM||o.material===LM));
@@ -234,16 +239,16 @@ function* swapAssets(){
     for(const q of S.bin){const s=seat(q[0],q[1],.85);if(s){q[0]=s[0];q[1]=s[1];SET.sort(s[0],s[1],q[2],{n:hash(q[0],q[1])<.3?4:3});}else q[0]=q[1]=1e6;yield;}
     for(const [x,z,a] of benches){const s=seat(x,z,.95);if(s)SET.bench(s[0],s[1],a);yield;}
     for(const [x,z,a] of racks){const s=seat(x,z,1.7);if(s)rack(s[0],s[1],a+PI,{n:4,fill:.45+hash(x,z)*.35});yield;}
-    pairs.forEach(veil);done("assets",S.vend.length+S.bin.length+benches.length+racks.length);
+    flip(()=>pairs.forEach(veil));done("assets",S.vend.length+S.bin.length+benches.length+racks.length);
   }else ST.swap.assets="skip "+pairs.length;
   // details.js: 크기로 알아본다
   const like=(o,w,h,d)=>{const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();const b=g.boundingBox;return abs(b.max.x-b.min.x-w)<.06&&abs(b.max.y-b.min.y-h)<.09&&(d==null||abs(b.max.z-b.min.z-d)<.08);};
   const loose=G.scene.children.filter(o=>o.isInstancedMesh&&!o.name&&!o.userData.__pfDone&&o.material===LM);let n=0;
   const kicks=loose.find(o=>o.count===S.kick?.length&&like(o,.5,1.18)),down=S.kickDown?.im;yield;
-  if(kicks&&down){for(const q of S.kick){const s=seat(q[0],q[1],.45);if(s){q[0]=s[0];q[1]=s[1];kick(s[0],s[1],q[2]);}else q[0]=q[1]=1e6;n++;yield;}veil(kicks);fallen(down);veil(down);n+=down.count;}
-  const shades=loose.filter(o=>like(o,2.4,2.525));if(S.parasol&&shades.reduce((a,o)=>a+o.count,0)===S.parasol.length){for(const q of S.parasol){const s=seat(q[0],q[1],1.45);if(s){q[0]=s[0];q[1]=s[1];SET.table(s[0],s[1],q[2]);}else q[0]=q[1]=1e6;n++;yield;}shades.forEach(veil);}
-  const pots=loose.find(o=>like(o,.9,1.2));if(pots){const e=pots.instanceMatrix.array;for(let i=0;i<pots.count;i++){const x=e[i*16+12],z=e[i*16+14],s=seat(x,z,.42,{raw:true}),w=WALL.near(x,z,6);if(s&&!bad(s[0],s[1],.2))planter(s[0],H(s[0],s[1]),s[1],w?atan2(s[0]-w.x,s[1]-w.z):0,pick(["round","wood","round","conc"],w?hash(w.o.c[0],w.o.c[1],14):.5),(w?hash(w.o.c[0],w.o.c[1],15):.5)<.6?"ball":"bloom",{L:.9});n++;yield;}veil(pots);}
-  for(const q of S.board||[]){const g=G.scene.children.find(o=>o.isGroup&&o.children.length===2&&abs(o.position.x-q[0])<.01&&abs(o.position.z-q[1])<.01);if(!g)continue;const s=seat(q[0],q[1],1.25);if(s){q[0]=s[0];q[1]=s[1];SET.board(s[0],s[1],g.rotation.y,{L:2.6});}else q[0]=q[1]=1e6;veil(g);g.visible=false;n++;yield;}
+  if(kicks&&down){for(const q of S.kick){const s=seat(q[0],q[1],.45);if(s){q[0]=s[0];q[1]=s[1];kick(s[0],s[1],q[2]);}else q[0]=q[1]=1e6;n++;yield;}fallen(down);flip(()=>{veil(kicks);veil(down);});n+=down.count;}
+  const shades=loose.filter(o=>like(o,2.4,2.525));if(S.parasol&&shades.reduce((a,o)=>a+o.count,0)===S.parasol.length){for(const q of S.parasol){const s=seat(q[0],q[1],1.45);if(s){q[0]=s[0];q[1]=s[1];SET.table(s[0],s[1],q[2]);}else q[0]=q[1]=1e6;n++;yield;}flip(()=>shades.forEach(veil));}
+  const pots=loose.find(o=>like(o,.9,1.2));if(pots){const e=pots.instanceMatrix.array;for(let i=0;i<pots.count;i++){const x=e[i*16+12],z=e[i*16+14],s=seat(x,z,.42,{raw:true}),w=WALL.near(x,z,6);if(s&&!bad(s[0],s[1],.2))planter(s[0],H(s[0],s[1]),s[1],w?atan2(s[0]-w.x,s[1]-w.z):0,pick(["round","wood","round","conc"],w?hash(w.o.c[0],w.o.c[1],14):.5),(w?hash(w.o.c[0],w.o.c[1],15):.5)<.6?"ball":"bloom",{L:.9});n++;yield;}flip(()=>veil(pots));}
+  for(const q of S.board||[]){const g=G.scene.children.find(o=>o.isGroup&&o.children.length===2&&abs(o.position.x-q[0])<.01&&abs(o.position.z-q[1])<.01);if(!g)continue;const s=seat(q[0],q[1],1.25);if(s){q[0]=s[0];q[1]=s[1];SET.board(s[0],s[1],g.rotation.y,{L:2.6});}else q[0]=q[1]=1e6;flip(()=>{g.visible=false;});n++;yield;}
   done("details",n);
 }
 // 넘어진 킥보드. fun.js 가 행렬을 고쳐 일으키면 따라 세운다
@@ -262,7 +267,7 @@ function* swapStreet(){
   for(const [x,,z,a] of rows("board")){const s=seat(x,z,1.25,{raw:true});if(s)SET.board(s[0],s[1],a,{L:2.6});n++;yield;}
   for(const [x,,z,a] of rows("moto")){const s=seat(x,z,.42,{raw:true});if(s)moto(s[0],s[1],a);n++;yield;}
   for(const [x,,z,a] of rows("aframe")){const s=seat(x,z,.4,{raw:true});if(s)SET.aframe(s[0],s[1],a);n++;yield;}
-  for(const k of ["rack","bike","bins","bin","vend","board","moto","aframe"]){veil(L[k]?.mesh);veil(L[k]?.farMesh);}
+  flip(()=>{for(const k of ["rack","bike","bins","bin","vend","board","moto","aframe"]){veil(L[k]?.mesh);veil(L[k]?.farMesh);}});
   done("street",n);
 }
 // 정류장 쉼터: 자리 표시를 다른 모듈이 늦게 옮길 수 있어 따라간다
@@ -297,7 +302,7 @@ function* approach(){
   for(let i=0;i<4;i++){const [x,z,u]=along(S0+3.4+i*4.4,4.05),a=atan2(u[1],-u[0]);SET.board(x,z,a,{L:3.9,c:0x33526e,y:min(low(x,z,a,1.9),Y(x,z))-.02});mark(x,z,1.9);done("drive",1);yield;}
   for(let i=0;i<7;i++){const [x,z,u]=along(8.8+i*12.4,i<2?-4.5:-3.65);SET.banner(x,z,atan2(-u[1],u[0])+PI/2,{y:Y(x,z),c:i%2?[0xeceaf0,0x6a5a94]:[0x6a5a94,0xeceaf0]});mark(x,z,.5);done("drive",1);yield;}
   if(C?.young)for(const [x,z] of C.young()){SET.stake(x,z,hash(x,z)*6.28);mark(x,z,.8);done("drive",1);yield;}
-  if(old){old.visible=false;veil(old);}
+  flip(()=>veil(old));
 }
 function* grates(){let n=0;for(const [x,z] of R.treeSpots?.()||[]){if(++n%4===0)yield;if(!R.isSidewalk(x,z))continue;const p=PATH.near(x,z,9);SET.grate(x,z,p?atan2(-p.tz,p.tx):0);mark(x,z,.62);}}
 
@@ -334,8 +339,9 @@ async function boot(){
   if(window.BikeRack?.kit&&BikeRack.ready)await run("racks",BikeRack.kit(API));
   await until(()=>(!window.RealDetails||RealDetails.ready||RealDetails.off)&&(!window.ZoneAssets||ZoneAssets.ready||ZoneAssets.off)&&window.ASSETS?.spots?.kick,60000);A=window.ASSETS;
   if(window.CenterGrounds)await until(()=>CenterGrounds.ready,20000);
-  shelters();await run("approach",approach());await run("real",swapReal());await run("zone",swapZone());if(A?.spots)await run("assets",swapAssets());
-  await until(()=>!window.Streetscape||Streetscape.ready||Streetscape.off||Streetscape.error,60000);await run("street",swapStreet());
+  shelters();const swap=async(n,g)=>{HOLD=[];await run(n,g);flip();HOLD=null;};
+  await swap("approach",approach());await swap("real",swapReal());await swap("zone",swapZone());if(A?.spots)await swap("assets",swapAssets());
+  await until(()=>!window.Streetscape||Streetscape.ready||Streetscape.off||Streetscape.error,60000);await swap("street",swapStreet());
   API.state="ready";for(const [t,x,z,yaw] of LATE.splice(0))prop(t,x,z,yaw);
   await run("grates",grates());
   if(J&&!QS.has("yardlog"))await run("more",spread(J));

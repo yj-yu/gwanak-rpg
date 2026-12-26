@@ -1,7 +1,8 @@
 /* 마당 물건 자리 고르기 (yard_plan.js): 게임 화면 안에서 한 번 돌려 kit/yard-spots.json 을 만든다. 게임은 만들어진 json 만 읽는다(kit-yard.js 2번).
-   쓰는 법: 게임을 띄우고 KitYard.ready 가 된 뒤 이 파일을 통째로 평가하면 window.YardPlan 이 생긴다.
-     await YardPlan.make()   자리 고르기. {v,items:[[차림,x,z,yaw도,옵션]],fix:{"x,z":[새x,새z] 또는 0}} 를 돌려준다. 그대로 kit/yard-spots.json 에 적는다
-     await YardPlan.audit()  이미 바꿔 끼운 물건이 계단, 화단, 다른 모형에 박혔는지 재어 fix 를 만든다(주소에 yardlog=1 을 붙여 띄운 뒤 make 보다 먼저)
+   쓰는 법: 주소에 yardlog=1 을 붙여 게임을 띄우고 KitYard.ready 가 된 뒤 이 파일을 통째로 평가하면 window.YardPlan 이 생긴다.
+     YardPlan.run()   캠퍼스를 160m 칸씩 돌며(가까이 가야 지어지는 모형이 많다) 자리를 고른다. 몇 분 걸린다. YardPlan.state 로 진행을 본다
+     YardPlan.out()   {v,items:[[차림,x,z,yaw도,옵션]],fix:{"x,z":[새x,새z] 또는 0}} 그대로 kit/yard-spots.json 에 적는다
+   fix 는 이미 바꿔 끼운 물건이 계단, 화단, 다른 모형에 박혔을 때 옮길 자리다.
    고르는 법: 건물 문과 벽, 보행로에서 후보를 뽑고(실제 캠퍼스의 습관: 문 옆 화분, 벽에 붙은 분리수거함, 건물 옆구리의 자전거와 흡연 자리)
    그 자리를 위에서 내려다본 높이 그림(정사영 깊이 그리기, 5cm 칸)으로 재서 땅 위에 다른 것이 있거나 땅이 꺼졌으면 버린다.
    로드뷰와 사진에 있는 자리(SURVEY)를 먼저 넣는다. 도로, 건물 모형이 크게 바뀌면 다시 돌린다. */
@@ -18,7 +19,7 @@ function prepare(){// 움직이는 것, 하늘, 풀, 나무 갓, 이 부품들�
   hid=[];const off=o=>{if(o&&o.visible){o.visible=false;hid.push(o);}};
   for(const n of G.npcs||[])off(n.obj);for(const b of G.buses||[])off(b.mesh);for(const t of ASSETS.traffic||[])off(t.o);for(const t of ASSETS.hikers||[])off(t.o);off(G.P.obj);off(G.skyDome);
   for(const o of G.scene.children)if(o.isPoints||o.isSprite||o.isLight||o.userData.kit&&/^kit-yard/.test(o.name)||/label|weather|rain|snow|water/i.test(o.name))off(o);
-  G.scene.traverse(o=>{if(o.isMesh&&(o.userData.gwGrass||/crown|leaves|canopy|foliage|willow|petal|glow/i.test(o.name)||o.material?.isShaderMaterial||o.material?.isMeshBasicMaterial&&o.material.transparent||o.isSprite))off(o);});
+  G.scene.traverse(o=>{if(o.isMesh&&(o.userData.gwGrass||o.isInstancedMesh&&o.instanceMatrix.usage===T.DynamicDrawUsage&&!/^zm-/.test(o.name)||/crown|leaves|canopy|foliage|willow|petal|glow/i.test(o.name)||o.material?.isShaderMaterial||o.material?.isMeshBasicMaterial&&o.material.transparent||o.isSprite))off(o);});
 }
 function restore(){for(const o of hid||[])o.visible=true;hid=null;}
 // (x,z) 둘레 half m 를 땅에서 up m 위에서 내려다본다. 칸마다 땅보다 얼마나 높은지
@@ -62,26 +63,28 @@ const pause=()=>new Promise(r=>setTimeout(r,0));
 
 /* ───── 로드뷰와 사진에 적힌 자리(먼저) ───── */
 const B=d=>G.BYDONG.get(String(d));
-async function survey(){
-  // 203동 동쪽 광장: U자 거치대 줄
-  for(const [d,side,n] of [["203",[1,0],2],["901",[0,1],1],["903",[0,1],1]]){const b=B(d);if(!b)continue;let k=0;const S=[...along(b,3.2,3.6,{gap:5})].map(q=>[...q,sin(q[2])*side[0]+cos(q[2])*side[1]]).filter(q=>q[4]>.5);for(const [x,z,a] of S){if(k>=n)break;if(add("hoops",x,z,a+PI,{n:4,fill:.6}))k++;}P.log["조사 "+d]=k;}
-  // 17동 정문 계단 옆 화분 줄, 301동 마당 둥근 관목 화분, 33/34/36/37 사이 광장
-  for(const [d,k,p,n,f] of [["17","round","ball",6,[2.4,3.4,4.6]],["301","round","ball",8,[5,6.5,8.5,11]],["83","conc","grass",4,[2.4,3.6]]]){const D=B(d)&&doorOf(B(d));if(!D)continue;let c=0;for(const q of f)for(const s of [2.6,-2.6,4.4,-4.4,6.2,-6.2,8,-8,9.8,-9.8]){if(c>=n)break;const [x,z]=beside(D,q,s);if(add("planter",x,z,atan2(D.nx,D.nz),{k,p}))c++;}P.log["조사 화분 "+d]=c;}
-  {let c=0;for(let x=-6;x<30;x+=7)for(let z=656;z<700;z+=8){if(c>=4)break;if(R.isRoad(x,z)||G.buildingAt(x,z,2.4))continue;const it=["ring",x,z,0];if(!P.items.some(q=>hypot(q[1]-x,q[2]-z)<9)&&!Y.hit(x,z,1.2)){it.r=1.2;P.items.push(it);c++;}}P.log["조사 붉은광장 둥근 벤치"]=c;}
-  // 10동 현관 옆 게시판
-  {const D=B("10")&&doorOf(B("10"));if(D)P.log["조사 10동 게시판"]=!!tryAt("board",D,[[.5,3.4],[.5,-3.4],[2,4.4],[2,-4.4],[3.4,5.5],[3.4,-5.5]],atan2(D.nx,D.nz),{L:2});}
-  // 69동 퍼걸러와 화단: (155,517) 둘레
-  {const b=B("69");let ok=false;if(b)for(const off of [4.5,6.5,9,12])for(const [x,z,a] of along(b,off,3)){if(add("pergola",x,z,a,{W:4.8,D:3})){ok=true;break;}if(ok)break;}else for(let r=0;r<16&&!ok;r+=2)for(let i=0;i<8&&!ok;i++)ok=add("pergola",155+cos(i*.785)*r,517+sin(i*.785)*r,i,{W:4.8,D:3});P.log["조사 69동 퍼걸러"]=ok;}
-  // 129동, 57동 앞 차단기: 가까운 주차장 들머리(길가)
-  for(const d of ["129","57"]){const b=B(d);if(!b)continue;let ok=false;for(let q=4;q<34&&!ok;q+=2)for(let i=0;i<32&&!ok;i++){const t=i*PI/16,x=b.c[0]+cos(t)*(q+14),z=b.c[1]+sin(t)*(q+14);const e=R.roadAt?.(x,z);if(!e||e.major||e.half>3.4||e.dist>.6)continue;const l=hypot(e.nx,e.nz)||1,nx=e.nx/l,nz=e.nz/l,X=x+nx*(e.half+.35),Z=z+nz*(e.half+.35);if(R.isRoad(X,Z)||G.buildingAt(X,Z,.5)||Y.hit(X,Z,.5))continue;const it=["gate",r2(X),r2(Z),deg(atan2(nz,-nx)),{L:r2(min(4.4,e.half*2+.1)),kiosk:1}];it.r=.5;P.items.push(it);ok=true;}P.log["조사 차단기 "+d]=ok;}
-  await pause();
+function survey(d,b){
+  const D=doorOf(b),face=D?atan2(D.nx,D.nz):0,log=(k,v)=>{P.log["조사 "+k]=v;};
+  // 203동 동쪽 광장의 U자 거치대 줄, 901동과 903동 거치대
+  const row={203:[1,0,2],901:[0,1,1],903:[0,1,1]}[d];
+  if(row){let k=0;for(const [x,z,a] of [...along(b,3.2,3.6,{gap:5})].filter(q=>sin(q[2])*row[0]+cos(q[2])*row[1]>.5)){if(k>=row[2])break;if(add("hoops",x,z,a+PI,{n:4,fill:.6}))k++;}log(d+"동 거치대",k);}
+  // 17동 정문 계단 옆 화분 줄, 301동 마당 둥근 관목 화분
+  const pots={17:["round","ball",6,[2.4,3.4,4.6]],301:["round","ball",8,[5,6.5,8.5,11]],83:["conc","grass",4,[2.4,3.6]]}[d];
+  if(pots&&D){let c=0;for(const q of pots[3])for(const s of [2.6,-2.6,4.4,-4.4,6.2,-6.2,8,-8,9.8,-9.8]){if(c>=pots[2])break;const [x,z]=beside(D,q,s);if(add("planter",x,z,face,{k:pots[0],p:pots[1]}))c++;}log(d+"동 화분",c);}
+  // 33, 34, 36, 37동 사이 붉은광장: 나무 칸 둘레 둥근 벤치
+  if(d==="37"){let c=0;for(let x=-6;x<30;x+=7)for(let z=656;z<700;z+=8){if(c>=4)break;if(R.isRoad(x,z)||G.buildingAt(x,z,2.4)||P.items.some(q=>hypot(q[1]-x,q[2]-z)<9)||Y.hit(x,z,1.2))continue;const it=["ring",x,z,0];it.r=1.2;P.items.push(it);c++;}log("붉은광장 둥근 벤치",c);}
+  if(d==="10"&&D)log("10동 게시판",!!tryAt("board",D,[[.5,3.4],[.5,-3.4],[2,4.4],[2,-4.4],[3.4,5.5],[3.4,-5.5]],face,{L:2}));
+  if(d==="69"){let ok=false;for(const off of [4.5,6.5,9,12]){for(const [x,z,a] of along(b,off,3))if(add("pergola",x,z,a,{W:4.8,D:3})){ok=true;break;}if(ok)break;}log("69동 퍼걸러",ok);}
+  // 129동, 57동 앞 차단기: 가까운 주차장 들머리(좁은 찻길 가)
+  if(d==="129"||d==="57"){let ok=false;for(let q=4;q<34&&!ok;q+=2)for(let i=0;i<32&&!ok;i++){const t=i*PI/16,x=b.c[0]+cos(t)*(q+14),z=b.c[1]+sin(t)*(q+14),e=R.roadAt?.(x,z);if(!e||e.major||e.half>3.4||e.dist>.6)continue;const l=hypot(e.nx,e.nz)||1,nx=e.nx/l,nz=e.nz/l,X=x+nx*(e.half+.35),Z=z+nz*(e.half+.35);
+      if(R.isRoad(X,Z)||G.buildingAt(X,Z,.5)||Y.hit(X,Z,.5))continue;const it=["gate",r2(X),r2(Z),deg(atan2(nz,-nx)),{L:r2(min(4.4,e.half*2+.1)),kiosk:1}];it.r=.5;P.items.push(it);ok=true;}log(d+"동 차단기",ok);}
 }
 
 /* ───── 건물마다 ───── */
-async function buildings(){
+async function buildings(list){
   const LECT=new Set(G.LECTS),LIB=new Set(G.LIBS),DORM=new Set(G.DORMS),LAB=new Set(G.LABS),FOOD=new Set(G.FOODS),SU=G.SU,big=new Set([...LECT].sort((a,b)=>area(b)-area(a)).slice(0,24));
-  const list=(G.B||[]).filter(b=>b.inCampus&&b.p&&b.dong&&!b.collapsed);let n=0;
-  for(const b of list){
+  for(const b of list)survey(String(b.dong),b);
+  let n=0;for(const b of list){
     if(++n%3===0)await pause();const D=doorOf(b),h=k=>hash(b.c[0],b.c[1],k),A=area(b);if(A<120)continue;
     const study=LECT.has(b)||LAB.has(b)||b.k==="lab"||b.k==="lect",dorm=DORM.has(b),lib=LIB.has(b),su=b===SU,food=FOOD.has(b),busy=su||lib||big.has(b),face=D?atan2(D.nx,D.nz):0;
     if(D){
@@ -116,8 +119,8 @@ async function buildings(){
 }
 
 /* ───── 보행로와 잔디: 벤치와 쓰레기통 ───── */
-async function paths(){
-  let n=0;const D=G.D,camp=(x,z)=>x>-420&&x<780&&z>-700&&z<1560;
+async function paths(camp){
+  let n=0;const D=G.D;
   for(const r of D.r){if(!/footway|pedestrian|path/.test(r.t)||r.tu||!r.p)continue;const hw={footway:1.4,pedestrian:3,path:1.3}[r.t];let left=14+hash(r.p[0][0],r.p[0][1])*30;
     for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i],L=hypot(b[0]-a[0],b[1]-a[1]);if(L<1)continue;const tx=(b[0]-a[0])/L,tz=(b[1]-a[1])/L;let s=left;for(;s<L;s+=8){const x=a[0]+tx*s,z=a[1]+tz*s;if(!camp(x,z))continue;let ok=false;
         for(const sd of hash(x,z)<.5?[1,-1]:[-1,1]){const X=x-tz*sd*(hw+.75),Z=z+tx*sd*(hw+.75),yaw=atan2(tz*sd,-tx*sd);if(P.items.some(q=>q[0]==="bench"&&hypot(q[1]-X,q[2]-Z)<34)||near("bench",X,Z,26))continue;if(add("bench",X,Z,yaw,null)){ok=true;if(hash(X,Z,3)<.35)add("bin",X+tx*1.5,Z+tz*1.5,yaw,null);break;}}
@@ -125,14 +128,22 @@ async function paths(){
 }
 const near=(k,x,z,r)=>{for(const f of Object.values(Kit.families))for(const id of k==="bench"?["bench-back","bench-flat","bench-stone","bench-conc"]:[k]){const p=f.idx.get(id);if(p==null)continue;for(let i=0;i<f.n;i++)if(f.on[i]&&f.part[i]===p&&hypot(f.ball[i*4]-x,f.ball[i*4+2]-z)<r)return true;}return false;};
 
-P.make=async()=>{P.items=[];P.log={};P.probes=0;const t=performance.now();prepare();try{await survey();await buildings();await paths();}finally{restore();}P.ms=round(performance.now()-t);
-  return {v:1,items:P.items.map(q=>q.slice()),fix:P.fix};};
-
 /* ───── 이미 바꿔 끼운 물건 재기 ───── */
-P.audit=async()=>{const o=[];P.fix={};prepare();try{let n=0;for(const [k,x,z,yaw,o1] of Y.log?.placed||[]){const F=FOOT[k];if(!F||o1?.y!=null)continue;if(++n%20===0)await pause();if(clear(x,z,F[0],F[1],yaw,.06))continue;
-    // 가까운 빈자리를 찾아 본다
-    let to=0;for(const d of [.8,1.6,2.6,3.8,5.2]){for(let i=0;i<8&&!to;i++){const t=i*PI/4+d,X=x+cos(t)*d,Z=z+sin(t)*d;if(Y.bad(X,Z,.6)||Y.hit(X,Z,(F[0]+F[1])/2))continue;if(clear(X,Z,F[0],F[1],yaw,.04))to=[r2(X),r2(Z)];}if(to)break;}
-    const id=Y.log.seat.get(x.toFixed(1)+","+z.toFixed(1));if(id)P.fix[id]=to;o.push([k,r2(x),r2(z),to,id||null]);}}finally{restore();}return o;};
+async function audit(here){let n=0;for(const [k,x,z,yaw,o1] of Y.log?.placed||[]){const F=FOOT[k];if(!F||o1?.y!=null||!here(x,z))continue;if(++n%20===0)await pause();P.seen++;if(clear(x,z,F[0]*.9,F[1]*.9,yaw,.06))continue;
+    let to=0;for(const d of [.8,1.6,2.6,3.8,5.2]){for(let i=0;i<8&&!to;i++){const t=i*PI/4+d,X=x+cos(t)*d,Z=z+sin(t)*d;if(Y.bad(X,Z,.6)||Y.hit(X,Z,(F[0]+F[1])/2)||P.items.some(q=>hypot(q[1]-X,q[2]-Z)<q.r+.8))continue;if(clear(X,Z,F[0],F[1],yaw,.04))to=[r2(X),r2(Z)];}if(to)break;}
+    const id=Y.log.seat.get(x.toFixed(1)+","+z.toFixed(1));if(id)P.fix[id]=to;P.stuck.push([k,r2(x),r2(z),to,id||null]);}}
+
+/* ───── 캠퍼스 한 바퀴 ───── */
+const CELL=160,cell=(x,z)=>floor(x/CELL)+","+floor(z/CELL),wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function go(x,z){G.P.route=[];G.P.x=x;G.P.z=z;const t=performance.now();let calm=0;while(performance.now()-t<(P.patience||45000)){await wait(500);G.P.x=x;G.P.z=z;calm=performance.now()-t>3000&&!(BuildQueue.pending>0)?calm+1:0;if(calm>=3)break;}}
+P.run=async()=>{
+  Object.assign(P,{items:[],log:{},fix:{},stuck:[],probes:0,seen:0});const S=new Map(),put=(x,z,b)=>{const k=cell(x,z);let c=S.get(k);if(!c)S.set(k,c={k,x:0,z:0,n:0,b:[]});c.x+=x;c.z+=z;c.n++;if(b)c.b.push(b);};
+  for(const b of G.B||[])if(b.inCampus&&b.p&&b.dong&&!b.collapsed)put(b.c[0],b.c[1],b);for(const [,x,z] of Y.log?.placed||[])if(S.has(cell(x,z)))put(x,z);
+  const L=[...S.values()].sort((a,b)=>floor(a.z/a.n/CELL)-floor(b.z/b.n/CELL)||a.x/a.n-b.x/b.n),t=performance.now();
+  for(const [i,c] of L.entries()){if(P.stop)break;P.state=`${i+1}/${L.length} 칸 ${c.k} 물건 ${P.items.length} 고침 ${P.stuck.length} 잰 것 ${P.probes} ${round((performance.now()-t)/1000)}초`;await go(c.x/c.n,c.z/c.n);const here=(x,z)=>cell(x,z)===c.k;
+    prepare();try{await audit(here);await buildings(c.b);await paths(here);}catch(e){P.error=String(e&&e.stack||e);}finally{restore();}}
+  P.state="끝 "+P.state;return P.items.length;};
+P.out=()=>({v:1,items:P.items.map(q=>q.slice()),fix:P.fix});
 P.clear=clear;P.look=look;P.prepare=prepare;P.restore=restore;P.add=add;
 return "ready";
 })()
