@@ -70,8 +70,8 @@ for(const practice of [false,true]){
     sub:practice?L("드럼과 건반을 조합하고 공연장으로 가져가세요","Mix drums and keys, then take your loop to the stage"):
       L("객석 통로 계단을 따라 무대까지 내려가 보세요","Take the aisle steps down to the stage"),
     h:H,far:practice?undefined:70,bright:practice?.92:1.3,live:!practice,bounds:{x0:-X,x1:X,z0:-Z,z1:Z},level:practice?null:climb,
-    spawn:practice?{x:0,z:5.4,cam:0,pitch:.0}:{x:-2.4,z:10.55,cam:-.14,pitch:-.27},
-    liftSpawn:practice?{x:4.6,z:-5.0,cam:2.53,pitch:.0}:{x:6.6,z:-9.4,cam:2.3,pitch:.02},
+    spawn:practice?{x:0,z:6.1,cam:0,pitch:.0}:{x:-2.4,z:10.55,cam:-.14,pitch:-.27},
+    liftSpawn:practice?{x:4.6,z:-5.25,cam:2.53,pitch:.0}:{x:6.6,z:-9.4,cam:2.3,pitch:.02},
     cams:[
       {id:"play",n:practice?L("합주 / 정지","Play / stop"):L("공연 / 정지","Show / stop"),use:"play"},
       {id:"drums",n:practice?L("리듬 변경","Rhythm"):L("무대 조명","Lights"),use:practice?"beat":"lights"},
