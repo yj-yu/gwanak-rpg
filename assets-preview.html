@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>html,body{margin:0;height:100%;background:#cfe3f0;font-family:sans-serif}canvas{display:block}#t{position:fixed;left:12px;top:10px;background:#fffd;padding:6px 10px;border-radius:8px;font-size:13px}</style>
 <div id="t">관악 RPG 로우폴리 에셋, 드래그로 회전, <a href="index.html">게임으로</a></div>
-<script src="three.min.js"></script><script src="gltf-loader.js"></script><script src="fleet-specs.js"></script><script src="fleet-roadster.js"></script><script src="fleet-details.js"></script><script src="fleet-police-model.js"></script><script src="fleet-shuttle.js"></script><script src="fleet-models.js"></script><script src="fleet-door-batch.js"></script><script src="assets.js" data-preview></script>
+<script src="three.min.js"></script><script src="gltf-loader.js"></script><script src="fleet-specs.js"></script><script src="fleet-roadster.js"></script><script src="fleet-details.js"></script><script src="fleet-police-model.js"></script><script src="fleet-shuttle.js"></script><script src="fleet-generic.js"></script><script src="fleet-models.js"></script><script src="fleet-door-batch.js"></script><script src="assets.js" data-preview></script>
 <script>
 const A=window.ASSETS,r=new THREE.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(2,devicePixelRatio));r.shadowMap.enabled=true;document.body.appendChild(r.domElement);
 const s=new THREE.Scene();s.background=new THREE.Color("#cfe3f0");s.add(new THREE.HemisphereLight(0xffffff,0x88aa77,0.9));const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(20,40,25);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40});sun.shadow.mapSize.set(2048,2048);s.add(sun);

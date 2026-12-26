@@ -14,3 +14,7 @@ metadata:
 - 레이싱: busPts(순환로) 위 hill(0→302동), loop(전체), down(기숙사삼거리→끝). 6m 표본, 체크포인트 ~120m+, 링 메시 2개 재사용, 이탈 4초면 마지막 체크포인트(+3초), 고스트 0.5초 샘플 localStorage gwanak.vehghost.v1, 기록 ext.vehicles.rec, 최소 시간보다 빠르면 무효. 보상 Balance.grant('event','race:id') 코스마다 하루 한 번+실제 3분 간격. 레이스 중 코스 13m 안 NPC, 고양이, 셔틀, 교통, 등산객은 그리기 동안만 숨기고 충돌에서도 뺌.
 - 테스트 tests/vehicletest.js(구매, 소환, 운전, 보행자 정지, 저장, 사딸라, 레이싱, 스크린샷 veh_drive/veh_race_start/veh_race_run). 첫 화면이 일시정지라 GameMenu.hideTitle + setSpeed(1) 필요.
 - 남은 일: 멀티 레이싱 순위판(서버), 실제 차량 GLB(Kenney sedan 등) 교체, 코스 추가.
+- 주차 차 교체(2026-12-24): 세워 둔 차는 fleet-generic.js 의 이름 없는 일곱 가지(g_sedan, g_large, g_suv, g_hatch, g_kei, g_van, g_truck). 특정 차종이 아니라 국내 차급 치수만 따르고 상표와 번호 글자가 없다. 비율은 fleet-specs.js lotShare(천분율), 색은 FleetGeneric.colour(유채색 약 10%), 둘 다 자리 좌표 해시로 정해져 모든 접속자가 같다. 서버도 FleetSpawn.parkedModel 로 검증하므로 fleet-specs.js 를 바꾸면 서버도 같이 배포해야 한다.
+- 표면 함수로 만든 차체라 램프, 번호판, 이음선은 faceZ, pt 로 투영한다. aCoat 재질 번호: 0 플라스틱 1 도장 2 유리 3 앞 램프 4 뒤 램프 5 금속 6 고무 7 유광 검정 8 렌즈 9 번호판. 인스턴스 색은 1번에만 칠한다. 투명막 반사와 먼지는 fleet-models.js 셰이더(FLEET_DUST 는 주차용 재질만).
+- LOD: campus-cars.js 는 160m 묶음을 parkedFar(약 700삼각형)로만 그리고, 카메라 58m(휴대폰 34m) 안의 차만 차종별 공용 묶음 parked-near-*(약 5천삼각형)로 옮긴다. 접지 그림자는 parked-contact. models/fleet-distance.json 과 만드는 도구는 없앴다. 시험 tests/fleet-parkingtest.js.
+- 도로를 달리는 차와 살 수 있는 차는 예전 차종 모델 그대로다.

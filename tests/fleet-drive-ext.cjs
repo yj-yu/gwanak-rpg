@@ -29,6 +29,7 @@ for (const file of [
   "fleet-roadster.js",
   "fleet-details.js",
   "fleet-police-model.js",
+  "fleet-generic.js",
   "fleet-models.js",
   "fleet-drive-ext.js"
 ]) {

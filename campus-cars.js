@@ -12,7 +12,7 @@ function register(poses,visible,take){
     const key=cell(p.x)+","+cell(p.z);
     if(!cells.has(key))cells.set(key,[]);
     const id="p:"+p.x.toFixed(1)+":"+p.z.toFixed(1);
-    const car={id,x:p.x,y:p.y,z:p.z,ry:p.ry,model:p.model,visible:()=>visible(i),take:()=>take(i),source:"parked"};
+    const car={id,x:p.x,y:p.y,z:p.z,ry:p.ry,model:p.model,visible:()=>visible(i),take:()=>take(i),source:"parked",row:p.row};
     cells.get(key).push(car);byId.set(id,car);
   });
 }
@@ -94,70 +94,140 @@ function syncTraffic(hour){
   FleetModels.occupant(mesh,0,true);old.parent?.add(mesh);old.removeFromParent();
   t.o=mesh;traffic.delete(t);
 }
-const patches=[],distant=new Map();
-let indexRequest;
-function loadDistanceModels(){
-  if(indexRequest)return;
-  indexRequest=fetch("models/fleet-distance.json").then(r=>r.ok?r.json():{}).then(rows=>{
-    for(const [id,row] of Object.entries(rows)){
-      const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(row.indices):Uint8Array.from(atob(row.indices),c=>c.charCodeAt(0));
-      const index=new T.BufferAttribute(new Uint16Array(bytes.buffer),1);
-      distant.set(id,{vertices:row.vertices,index,geometry:null});
-    }
-  }).catch(()=>{}); // The full model is already available offline.
-}
-function distanceGeometry(model,full){
-  // The index can arrive before any parking lot. Bind it to an existing batch's
-  // attributes when used, without creating every full-detail rig in the fetch callback.
-  const row=distant.get(model);
-  if(!row||row.vertices!==full.attributes.position.count)return full;
-  if(!row.geometry){
-    const geo=new T.BufferGeometry();
-    for(const [key,attribute] of Object.entries(full.attributes))geo.setAttribute(key,attribute);
-    geo.setIndex(row.index);geo.boundingSphere=full.boundingSphere;row.geometry=geo;
+const patches=[];
+// 차 밑 접지 그림자: 묶음마다 인스턴스 하나. 그림자맵이 없는 저사양에서도 차가 바닥에 붙어 보인다.
+let contactGeo,contactMat;
+function contactShadow(items){
+  if(!contactGeo){
+    contactGeo=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
+    contactMat=new T.MeshBasicMaterial({color:0x000000,transparent:true,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4});
+    contactMat.onBeforeCompile=sh=>{
+      sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec4 vUnder;")
+        .replace("#include <begin_vertex>","#include <begin_vertex>\nvec2 underSize=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz));vUnder=vec4(position.xz*underSize,underSize*.5);");
+      // 차체 아래는 짙고 바퀴 바깥으로 35cm 에 걸쳐 풀린다
+      sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec4 vUnder;")
+        .replace("#include <color_fragment>",`#include <color_fragment>
+vec2 under=abs(vUnder.xy)-(vUnder.zw-vec2(.62));
+float away=length(max(under,0.))+min(max(under.x,under.y),0.);
+diffuseColor.a=.80*pow(1.-smoothstep(-.30,.60,away),1.6);`);
+    };
+    contactMat.customProgramCacheKey=()=>"car-contact-1";
   }
-  return row.geometry;
+  const im=new T.InstancedMesh(contactGeo,contactMat,items.length);
+  im.name="parked-contact";im.userData.__pfDone=true;im.renderOrder=1;im.raycast=()=>{};
+  return im;
+}
+// 세워 둔 차의 도장 색은 자리로 정해진다. 문을 열어 몰고 나가도 같은 색이다.
+const paintOf=(model,p)=>window.FleetGeneric?.has(model)?FleetGeneric.colour(model,FleetSpawn.parkedPaint(p.x,p.z)):undefined;
+// 묶음(160m)은 늘 성긴 차체로 그리고, 카메라 둘레의 차만 차종마다 하나뿐인 자세한 묶음으로 옮겨 그린다.
+// 차가 몇 대 늘어도 자세한 차체는 화면 앞 몇십 대로 묶이고 그리기 호출은 차종 수만큼만 는다.
+const LITE=/[?&]gfx=low\b/.test(window.location?.search||"")||Math.min(window.innerWidth||1e4,window.innerHeight||1e4)<760;
+const NEAR=LITE?34:58,POOL=LITE?20:56,hollow=new T.Matrix4().makeScale(0,0,0);
+const pools=new Map(),nearby=[];
+let detailed=new Set(),eyeX=NaN,eyeZ=NaN,stale=true;
+function poolOf(row,scene){
+  let pool=pools.get(row.model);
+  if(!pool){
+    const rest=FleetModels.parked(row.model);
+    pool=new T.InstancedMesh(rest.geometry,rest.material,POOL);
+    pool.name="parked-near-"+row.model;pool.userData.__pfDone=true;pool.receiveShadow=true;pool.count=0;pool.visible=false;
+    pool.instanceColor=new T.InstancedBufferAttribute(new Float32Array(POOL*3).fill(1),3);
+    pool.instanceMatrix.setUsage(T.DynamicDrawUsage);pool.instanceColor.setUsage(T.DynamicDrawUsage);
+    pool.raycast=()=>{};
+    pools.set(row.model,pool);scene.add(pool);
+  }
+  return pool;
+}
+function refine(camera,scene){
+  const {x,z}=camera.position;
+  if(!stale&&Math.hypot(x-eyeX,z-eyeZ)<4)return;
+  stale=false;eyeX=x;eyeZ=z;nearby.length=0;
+  for(let i=cell(x-NEAR);i<=cell(x+NEAR);i++)for(let j=cell(z-NEAR);j<=cell(z+NEAR);j++)for(const car of cells.get(i+","+j)||[]){
+    const row=car.row;if(!row||row.taken||!shown(row.im))continue;
+    row.gap=Math.hypot(row.x-x,row.z-z);if(row.gap<NEAR)nearby.push(row);
+  }
+  nearby.sort((a,b)=>a.gap-b.gap);
+  const next=new Set(),used=new Map();let built=0;
+  for(const row of nearby){
+    const n=used.get(row.model)||0;if(n===POOL)continue;
+    // 처음 보는 차종은 가까운 것부터 한 번에 둘까지만 만든다
+    if(!pools.has(row.model)){if(built===2){stale=true;continue;}built++;}
+    const pool=poolOf(row,scene);
+    pool.setMatrixAt(n,row.matrix);if(row.paint)pool.setColorAt(n,row.paint);
+    pool.castShadow=pool.castShadow||row.im.castShadow;
+    used.set(row.model,n+1);next.add(row);
+  }
+  for(const row of detailed)if(!next.has(row)&&!row.taken){row.im.setMatrixAt(row.i,row.matrix);row.im.instanceMatrix.needsUpdate=true;}
+  for(const row of next)if(!detailed.has(row)){row.im.setMatrixAt(row.i,hollow);row.im.instanceMatrix.needsUpdate=true;}
+  detailed=next;
+  for(const [model,pool] of pools){
+    pool.count=used.get(model)||0;pool.visible=pool.count>0;
+    if(!pool.visible)continue;
+    pool.instanceMatrix.needsUpdate=true;pool.instanceColor.needsUpdate=true;pool.computeBoundingSphere();
+  }
 }
 setInterval(()=>{
   if(pendingTraffic)syncTraffic(fleetHour);
-  const camera=window.__g?.camera;if(!camera)return;
+  const g=window.__g,camera=g?.camera;if(!camera)return;
   for(const b of patches){
-    const distance=Math.hypot(camera.position.x-b.x,camera.position.z-b.z)-b.radius;
-    b.mesh.visible=distance<b.far;
-    b.mesh.geometry=distance>45?distanceGeometry(b.model,b.full):b.full;
+    const distance=Math.hypot(camera.position.x-b.x,camera.position.z-b.z)-b.radius,visible=distance<b.far;
+    if(b.mesh.visible!==visible){b.mesh.visible=visible;stale=true;}
   }
-},700);
-function* placeSteps(parent,poses,shadow=true,far=420,root=new T.Group()){
-  loadDistanceModels();
-  const batches=new Map();
+  if(g.scene)refine(camera,g.scene);
+},350);
+function* placeSteps(parent,poses,shadow=true,reach=420,root=new T.Group()){
+  const batches=new Map(),floors=new Map();
   root.userData.__pfDone=true;parent.add(root);
   for(const [i,p] of poses.entries()){
     if(i%64===0)yield;
     const model=FleetSpawn.parkedModel(p.x,p.z),cx=Math.floor(p.x/160),cz=Math.floor(p.z/160);
     const key=cx+","+cz+":"+model;
     if(!batches.has(key))batches.set(key,{model,items:[]});
-    batches.get(key).items.push({...p,model});
+    const item={...p,model},cell=cx+","+cz;
+    batches.get(key).items.push(item);
+    if(!floors.has(cell))floors.set(cell,[]);
+    item.floor=floors.get(cell);item.slot=item.floor.push(item)-1;
   }
-  const dummy=new T.Object3D(),zero=new T.Matrix4().makeScale(0,0,0);
+  const dummy=new T.Object3D(),zero=new T.Matrix4().makeScale(0,0,0),paint=new T.Color();
+  for(const items of floors.values()){
+    yield;
+    const im=items.mesh=contactShadow(items);
+    items.forEach((p,i)=>{
+      const spec=FleetModels.specs[p.model];
+      dummy.position.set(p.x,p.y+.012,p.z);dummy.rotation.set(p.rx||0,p.ry||0,p.rz||0,"YXZ");
+      dummy.scale.set(spec.width+.78,1,spec.length+.70);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);
+    });
+    dummy.scale.set(1,1,1);im.computeBoundingSphere();root.add(im);
+    const {center,radius}=im.boundingSphere;
+    patches.push({mesh:im,x:center.x,z:center.z,far:FleetModels.carFx===false?-Infinity:Math.min(reach,190),radius});
+  }
   for(const {model,items} of batches.values()){
     yield;
-    const rest=FleetModels.parked(model);
-    const im=new T.InstancedMesh(rest.geometry,rest.material,items.length);
+    const far=FleetModels.parkedFar?.(model),rest=far?FleetModels.parkedSurface:FleetModels.parked(model);
+    const im=new T.InstancedMesh(far||rest.geometry,far?rest:rest.material,items.length);
     im.name="parked-"+model;im.userData.__pfDone=true;
     im.castShadow=shadow;im.receiveShadow=true;
     items.forEach((p,i)=>{
       dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx||0,p.ry||0,p.rz||0,"YXZ");
       dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);
+      const finish=paintOf(model,p);if(finish!==undefined)im.setColorAt(i,paint.set(finish));
+      if(far)p.row={im,i,model,x:p.x,z:p.z,matrix:dummy.matrix.clone(),paint:finish===undefined?null:paint.clone(),taken:false};
     });
     im.computeBoundingSphere();root.add(im);
     const {center,radius}=im.boundingSphere;
-    patches.push({mesh:im,x:center.x,z:center.z,far,radius,model,full:rest.geometry});
+    patches.push({mesh:im,x:center.x,z:center.z,far:reach,radius});stale=true;
     register(items,()=>shown(im),i=>{
-      const matrix=new T.Matrix4();im.getMatrixAt(i,matrix);
-      const mesh=FleetModels.create(model,undefined,true);
+      const row=items[i].row,matrix=new T.Matrix4();
+      if(row){matrix.copy(row.matrix);row.taken=true;}else im.getMatrixAt(i,matrix);
+      const {floor,slot}=items[i],under=floor.mesh,shade=new T.Matrix4();under.getMatrixAt(slot,shade);
+      const mesh=FleetModels.create(model,paintOf(model,items[i]),true);
       im.setMatrixAt(i,zero);im.instanceMatrix.needsUpdate=true;
+      under.setMatrixAt(slot,zero);under.instanceMatrix.needsUpdate=true;
+      if(row&&detailed.has(row)){stale=true;refine(window.__g.camera,window.__g.scene);}
       return {mesh,restore(){
         mesh.removeFromParent();im.setMatrixAt(i,matrix);im.instanceMatrix.needsUpdate=true;
+        if(row){row.taken=false;detailed.delete(row);stale=true;}
+        under.setMatrixAt(slot,shade);under.instanceMatrix.needsUpdate=true;
       }};
     });
   }

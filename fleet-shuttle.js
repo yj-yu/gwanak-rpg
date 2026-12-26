@@ -12,6 +12,42 @@ const gates=[[z(910),z(989)],[z(442),z(551)]];
 const sill=2.98-(251-1)/254*(2.98-.35);
 const lintel=2.98-(39-1)/254*(2.98-.35);
 const material=new T.MeshStandardMaterial({vertexColors:true,metalness:0,roughness:.7});
+// 그려 둔 창은 어두운 유리로, 흰색과 남색 판은 투명막 도장으로 비춘다. 창은 아틀라스에서 짙고 푸르스름한 칸으로 가린다.
+material.onBeforeCompile=shader=>{
+  shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vBus;")
+    .replace("#include <begin_vertex>","#include <begin_vertex>\nvBus=position;");
+  shader.fragmentShader=shader.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vBus;")
+    .replace("#include <lights_physical_fragment>",`float busCoat=0.;
+#ifdef USE_MAP
+{
+  vec3 ink=diffuseColor.rgb;float most=max(ink.r,max(ink.g,ink.b));
+  vec2 cell=vMapUv;
+  bool tyre=cell.x>.5&&cell.y>.5&&cell.y<.75,roof=cell.y>.75;
+  float pane=tyre||roof?0.:(1.-smoothstep(.17,.24,most))*smoothstep(.48,.62,ink.g/max(ink.b,.001));
+  // 가로 띠의 맨 아래(고무 턱)는 유리가 아니다
+  float band=cell.y<.5?fract(cell.y*4.):0.;pane*=1.-smoothstep(.955,.965,band);
+  diffuseColor.rgb=mix(ink,ink*vec3(.42,.36,.33)+vec3(.004,.006,.007),pane);
+  roughnessFactor=tyre?.82:mix(.42,.06,pane);
+  float splash=(tyre||roof||cell.y>.5)?0.:smoothstep(.72,.97,band);
+  float n=fract(sin(dot(floor(vBus.zy*vec2(26.,40.)),vec2(41.3,289.1)))*43758.5453);
+  splash*=.16+.10*n;
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.18,.15),splash);
+  roughnessFactor=mix(roughnessFactor,.85,splash);
+  busCoat=tyre?0.:mix(1.,.8,pane)*(1.-splash*2.);
+}
+#endif
+#include <lights_physical_fragment>`)
+    .replace("#include <lights_fragment_end>",`#include <lights_fragment_end>
+#if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
+{
+  vec3 busView=normalize(vViewPosition);
+  float busFresnel=.04+.96*pow(1.-saturate(dot(normal,busView)),5.);
+  reflectedLight.indirectSpecular+=busCoat*busFresnel*getIBLRadiance(busView,normal,.06);
+  reflectedLight.indirectDiffuse*=1.-busCoat*busFresnel;
+}
+#endif`);
+};
+material.customProgramCacheKey=()=>"gwShuttle1";
 const geometries=new Map(),data=new Map();
 function upgrade(name,source){
   data.set(name,source);

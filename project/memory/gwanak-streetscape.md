@@ -16,3 +16,5 @@ metadata:
 - 다른 모듈 고침: assets.js 셔틀 노선 가로등(노선에서 6.5m 고정, 4차로면 차도 위)은 ?street=0 일 때만. render.js 빛 웅덩이는 lampGlowMesh 를 먼저 보고 높이는 Roads.surfaceH. 높이를 보이는 면(Roads.surfaceH)으로: asset-lib.js 기본 y, details.js inst, zone-assets.js groundY, landmarks2.js 동 번호 표지석. real-details.js, landmarks2.js 는 Roads 준비를 25초까지 기다림(전에는 Roads 가 늦으면 차도 위, 연석 속에 놓임).
 - 감사(tests/streetshots.js, overlapaudit 바탕): 가로등은 팔이 차도 위로 나와 상자 가운데가 차도라 'road', 'floating' 으로 잡히지만 기둥 자리(ssRoad)는 0. 주차장 차는 주차장도 차도 래스터라 'road' 로 잡힘(정상).
 - 다음 후보: 광장 화분(landmarks.js 가 벤치, 가로등은 이미 둠), 경사 주차장 차 기울이기, 볼라드 모양 구역별(화강석 공), 가로등 밤 불빛 셰이더 정리.
+- 소품 모양과 재질은 street-props.js(window.StreetProps, 2026-12-24). 정점 속성 aSurf(거칠기, 금속, 나뭇결, 칠)로 재질 하나에 담고 바닥 때, 빗물 자국은 셰이더. 새 소품은 kit() 로 만들고 이 재질로 그린다(정점에 aSurf 가 없으면 Lambert 를 쓸 것). 치수는 국내 일반 규격 추정. 낮음은 Lambert. ?props=0 은 예전 상자 모양.
+- 자전거, 거치대, 배달 스쿠터는 42m 밖에서 옛 모양(street-far-*). assets.js 벤치, 자판기, 거치대, 쓰레기통도 45m 안만 새 모양(nearFar). 정류장 쉼터는 ASSETS.shelters 가 이제 자리만 표시하는 Group 이고 그림은 stop-shelters, stop-glass 두 인스턴스 메시다(real-details.js 의 쉼터 교체는 Mesh 만 보므로 건너뛴다).

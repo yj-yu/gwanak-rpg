@@ -271,7 +271,46 @@ function buildGate(){
   const m=new T.Mesh(merge(p),MAT);m.castShadow=true;m.receiveShadow=true;return m;}
 
 /* ───────── 정류장 쉼터 ───────── */
-function buildShelter(){const p=[],F="#5d6b75",R="#2f7d4f";
+const PROPS=window.StreetProps;
+let shelterParts=null;
+const shelterGeo=()=>shelterParts||(shelterParts=[PROPS.shelter(),PROPS.shelterGlass()]);
+function buildShelter(){
+  if(PROPS){
+    const [frame,panes]=shelterGeo(),g=new T.Group(),m=new T.Mesh(frame,PROPS.material);
+    m.castShadow=m.receiveShadow=true;g.add(m,new T.Mesh(panes,PROPS.glazing));return g;
+  }
+  return boxShelter();
+}
+// 쉼터 전부를 틀 하나, 유리 하나로 그린다. 자리 표시(Group)는 다른 모듈이 늦게 옮길 수 있어 1초마다 따라간다.
+function mountShelters(scene,anchors){
+  if(!anchors.length)return;
+  const [frame,panes]=shelterGeo();
+  const pair=[[frame,PROPS.material],[panes,PROPS.glazing]].map(([geo,mat],i)=>{
+    const im=new T.InstancedMesh(geo,mat,anchors.length);im.name=i?"stop-glass":"stop-shelters";im.userData.__pfDone=1;
+    im.castShadow=!i;im.receiveShadow=!i;scene.add(im);return im;
+  });
+  const sync=()=>{
+    let moved=false;const a=pair[0].instanceMatrix.array;
+    anchors.forEach((o,i)=>{o.updateMatrix();const e=o.matrix.elements;for(let k=0;k<16;k++)if(a[i*16+k]!==Math.fround(e[k])){moved=true;break;}});
+    if(!moved)return;
+    for(const im of pair){anchors.forEach((o,i)=>im.setMatrixAt(i,o.matrix));im.instanceMatrix.needsUpdate=true;im.computeBoundingSphere();}
+  };
+  sync();setInterval(sync,1000);
+}
+// 가까운 소품만 이음새까지 있는 모양으로, 나머지는 원래의 싼 모양으로 그린다.
+const NEAR_PROP=45,FAR_PROP=360;
+function nearFar(scene,G,near,far,rows){
+  const mk=(geo,mat)=>{const im=new T.InstancedMesh(geo,mat,Math.max(1,rows.length));im.castShadow=true;im.receiveShadow=true;im.userData.__pfDone=1;scene.add(im);return im;};
+  const A=mk(near,PROPS.material),B=mk(far,MAT);let at=null;
+  const pack=()=>{
+    const c=G.camera?.position;if(!c||at&&Math.hypot(c.x-at[0],c.z-at[1])<8)return;at=[c.x,c.z];
+    let a=0,b=0;
+    for(const m of rows){const d=Math.hypot(m.elements[12]-c.x,m.elements[14]-c.z);if(d<NEAR_PROP)A.setMatrixAt(a++,m);else if(d<FAR_PROP)B.setMatrixAt(b++,m);}
+    for(const [im,n] of [[A,a],[B,b]]){im.count=n;im.visible=n>0;im.instanceMatrix.needsUpdate=true;im.boundingSphere=null;}
+  };
+  A.count=B.count=0;pack();setInterval(pack,700);
+}
+function boxShelter(){const p=[],F="#5d6b75",R="#2f7d4f";
   for(const x of [-1.8,1.8])p.push(box(F,x,1.25,-0.6,0.12,2.5,0.12),box(F,x,1.25,0.6,0.12,2.5,0.12));
   p.push(box(R,0,2.55,0,4.2,0.16,1.7));p.push(box("#cfd8dc",0,1.4,-0.62,3.5,1.6,0.04));
   p.push(box("#8d6e63",0,0.5,-0.35,3.2,0.08,0.4),box(F,-1.3,0.25,-0.35,0.08,0.5,0.3),box(F,1.3,0.25,-0.35,0.08,0.5,0.3));
@@ -513,9 +552,10 @@ function attach(G){
   // placement-fix.js 가 있으면 표지, 쉼터를 실제 정류장 쪽 인도(연석에서 0.5m)로 맞춘 자리(s.shel)에, 없으면 예전처럼 표지 옆
   try{if(window.PlacementFix&&PlacementFix.alignStops)PlacementFix.alignStops(G);}catch(e){console.warn("ASSETS stops",e);}
   API.shelters=[];
-  for(const s of G.STOPS){s._sh=[];if(s.shel&&s.shel.length){for(const p of s.shel){const sh=buildShelter();sh.position.set(p.x,G.standingHeight(p.x,p.z),p.z);sh.rotation.y=p.ry;sh.userData.stopId=s.id;scene.add(sh);API.shelters.push(sh);s._sh.push(sh);}continue;}
-    const sh=buildShelter();const [x,z]=s.c;sh.position.set(x+2.5,G.standingHeight(x+2.5,z),z);sh.userData.stopId=s.id;
+  for(const s of G.STOPS){s._sh=[];if(s.shel&&s.shel.length){for(const p of s.shel){const sh=PROPS?new T.Group():buildShelter();sh.position.set(p.x,G.standingHeight(p.x,p.z),p.z);sh.rotation.y=p.ry;sh.userData.stopId=s.id;scene.add(sh);API.shelters.push(sh);s._sh.push(sh);}continue;}
+    const sh=PROPS?new T.Group():buildShelter();const [x,z]=s.c;sh.position.set(x+2.5,G.standingHeight(x+2.5,z),z);sh.userData.stopId=s.id;
     let best=null,bd=1e9;for(const p of G.busPts){const d=Math.hypot(p[0]-x,p[1]-z);if(d<bd){bd=d;best=p;}}if(best)sh.rotation.y=Math.atan2(x-best[0],z-best[1]);scene.add(sh);API.shelters.push(sh);s._sh.push(sh);}
+  if(PROPS)mountShelters(scene,API.shelters);
   // 가로등: 셔틀 노선(차도)을 따라 32m 간격, 양쪽 번갈아
   // streetscape.js(?street=0 이 아니면)가 도로 전체에 연석 기준으로 놓으므로 여기서는 건너뛴다. 불빛 재질(API.lampGlow)은 그쪽이 같이 쓴다
   const STREET=new URLSearchParams(location.search).get("street")!=="0";
@@ -532,7 +572,9 @@ function attach(G){
     const x=d.x+d.nx*4+d.nz*3,z=d.z+d.nz*4-d.nx*3;
     if(!G.buildingAt(x,z,.8))benches.push([x,z,Math.atan2(d.nx,d.nz)]);
   }
-  const bim=new T.InstancedMesh(benchGeo(),MAT,Math.max(1,benches.length));benches.forEach((l,i)=>{q.setFromAxisAngle(new T.Vector3(0,1,0),l[2]);M.compose(new T.Vector3(l[0],G.standingHeight(l[0],l[1]),l[1]),q,one);bim.setMatrixAt(i,M);});bim.count=benches.length;bim.castShadow=true;scene.add(bim);
+  const matrixOf=l=>{q.setFromAxisAngle(new T.Vector3(0,1,0),l[2]);return new T.Matrix4().compose(new T.Vector3(l[0],G.standingHeight(l[0],l[1]),l[1]),q,one);};
+  if(PROPS)nearFar(scene,G,PROPS.bench(),benchGeo(),benches.map(matrixOf));
+  else{const bim=new T.InstancedMesh(benchGeo(),MAT,Math.max(1,benches.length));benches.forEach((l,i)=>{q.setFromAxisAngle(new T.Vector3(0,1,0),l[2]);M.compose(new T.Vector3(l[0],G.standingHeight(l[0],l[1]),l[1]),q,one);bim.setMatrixAt(i,M);});bim.count=benches.length;bim.castShadow=true;scene.add(bim);}
   API.stats={...API.stats,npcs:G.npcs.length,buses:G.buses.length,lamps:lamps.length,benches:benches.length,ms:Math.round(performance.now()-t0),glb:Object.keys(GLB)};
 
   // ── 2차: 고양이, 차량, 등산객, 소품 ──
@@ -558,10 +600,10 @@ function attach(G){
     }
     return out;
   };
-  const inst=(geo,pl)=>{const im=new T.InstancedMesh(geo,MAT,Math.max(1,pl.length));pl.forEach((l,i)=>{q.setFromAxisAngle(new T.Vector3(0,1,0),l[2]);M.compose(new T.Vector3(l[0],G.standingHeight(l[0],l[1]),l[1]),q,one);im.setMatrixAt(i,M);});im.count=pl.length;im.castShadow=true;scene.add(im);return pl.length;};
-  API.spots={};const vendPl=placeNear([...(G.FOODS||[]),...(G.LIBS||[]),...(G.DORMS||[]),G.SU].filter(Boolean),null,[2.2,-3.2]);API.spots.vend=vendPl;const vend=inst(vendGeo(),vendPl);
-  const racks=inst(rackGeo(),placeNear([...(G.LECTS||[]).slice(0,40),...(G.DORMS||[])],null,[5,-4]));
-  const binPl=placeNear(G.NAMED.slice(0,80),null,[4,4.6]);API.spots.bin=binPl;const bins=inst(binGeo(),binPl);
+  const inst=(geo,pl,near)=>{if(PROPS&&near){nearFar(scene,G,near(),geo,pl.map(matrixOf));return pl.length;}const im=new T.InstancedMesh(geo,MAT,Math.max(1,pl.length));pl.forEach((l,i)=>{q.setFromAxisAngle(new T.Vector3(0,1,0),l[2]);M.compose(new T.Vector3(l[0],G.standingHeight(l[0],l[1]),l[1]),q,one);im.setMatrixAt(i,M);});im.count=pl.length;im.castShadow=true;scene.add(im);return pl.length;};
+  API.spots={};const vendPl=placeNear([...(G.FOODS||[]),...(G.LIBS||[]),...(G.DORMS||[]),G.SU].filter(Boolean),null,[2.2,-3.2]);API.spots.vend=vendPl;const vend=inst(vendGeo(),vendPl,PROPS?.vend);
+  const racks=inst(rackGeo(),placeNear([...(G.LECTS||[]).slice(0,40),...(G.DORMS||[])],null,[5,-4]),PROPS?.rackBikes);
+  const binPl=placeNear(G.NAMED.slice(0,80),null,[4,4.6]);API.spots.bin=binPl;const bins=inst(binGeo(),binPl,PROPS?.shapes.bins);
   API.stats={...API.stats,cats:G.CATS?G.CATS.length:0,traffic:traffic.length,hikers:hikers.length,vend,racks,bins};
   API.ambient=function(dt){const sp=G.speed;const h=G.hourOf();const run=sp>0?Math.min(dt,0.1)*sp:0; // 게임 배속 반영 (NPC, 셔틀과 같은 기준)
     const VP=window.VehPose,WEXT=window.FleetDriveExt?.wheelRig,cp=G.camera?.position;

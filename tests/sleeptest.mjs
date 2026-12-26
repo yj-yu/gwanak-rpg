@@ -288,7 +288,7 @@ test("랭킹: 점수 보고, 범위와 증가 속도 검사, 순위, 주간, 차
 
 const carMsg=(c,op,id,more={})=>c.say({t:"car",op,id,...more});
 const lastCar=(c,op)=>c.out.findLast(m=>m.t==="car"&&m.op===op);
-const roadCar={id:"p:1.3:1.0",source:"parked",model:"ray",kind:"car",x:1.3,z:1,yaw:0,hp:100};
+const roadCar={id:"p:1.3:1.0",source:"parked",model:FleetSpawn.parkedModel(1.3,1),kind:"car",x:1.3,z:1,yaw:0,hp:100};
 async function carClients(w,names){
   const clients=[];
   for (const name of names) {

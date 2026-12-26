@@ -13,7 +13,7 @@
    - 주차장(OSM amenity=parking): roads.js 가 그린 주차 칸(10m 넘는 변, 2.5m 간격, 깊이 5m)마다 차를 65%(낮음 40%) 세운다.
      차도와 겹치는 칸, 다른 모듈이 차를 세운 주차장(303동 서쪽, 102동 옆)은 건너뛴다.
    모두 땅(Roads.surfaceH)에 붙이고, 1m 칸 공간 해시로 서로, 그리고 이미 씬에 있는 소품(InstancedMesh 인스턴스, 작은 메시)과 겹치지 않게 한다.
-   성능: 종류마다 InstancedMesh 하나(그리기 호출 약 20). 0.5초마다 카메라가 15m 넘게 움직였으면 종류별 거리(가로등 600m, 차 420m,
+   성능: 종류마다 InstancedMesh 하나(그리기 호출 약 20). 자전거, 거치대, 배달 스쿠터는 42m, 가로등은 75m 밖에서 싼 모양으로 바꾼다. 모양과 재질은 street-props.js. 0.5초마다 카메라가 15m 넘게 움직였으면 종류별 거리(가로등 600m, 차 420m,
    작은 소품 260m, 낮음은 줄임) 안의 인스턴스만 앞으로 모아 count 를 줄인다(DistVis 와 같은 거리 숨김을 인스턴스 단위로).
    그림자는 품질 '낮음'이 아닐 때 가로등과 차만. 텍스처는 표지 아틀라스 캔버스 한 장(512x256).
    ?street=0 끄기(assets.js 의 셔틀 노선 가로등이 대신 나온다). API window.Streetscape { off, ready, stats, layers, ok(x,z,r) } */
@@ -112,12 +112,13 @@ function signGeo(i,size){// 앞면(+Z) 과 뒷면(-Z) 두 장, UV 는 아틀라�
 
 /* ───────── 층(종류마다 InstancedMesh 하나, 카메라 거리로 앞쪽에 모으기) ───────── */
 const LAYERS=[];
-function layer(name,geo,mat,o){const L={name,geo,mat,far:o.far||260,shadow:!!o.shadow,items:[],mesh:null,colors:!!o.colors,keep:!!o.keep};LAYERS.push(L);API.layers[name]=L;return L;}
+function layer(name,geo,mat,o){const L={name,geo,mat,far:o.far||260,shadow:!!o.shadow,items:[],mesh:null,colors:!!o.colors,keep:!!o.keep,near:o.near||0,farGeo:o.farGeo||null,farMat:o.farMat||null};LAYERS.push(L);API.layers[name]=L;return L;}
 const _M=new T.Matrix4(),_Q=new T.Quaternion(),_V=new T.Vector3(),_S=new T.Vector3(),_E=new T.Euler(),UP=new T.Vector3(0,1,0);
 function add(L,x,y,z,ry,s,c,sy){_Q.setFromAxisAngle(UP,ry||0);_S.set(s||1,sy||s||1,s||1);_M.compose(_V.set(x,y,z),_Q,_S);L.items.push({x,z,e:_M.elements.slice(),c:c==null?null:c});}
 // Upload the visible subset on first publication as well as after camera movement.
 function compactLayer(L,camera){
-  const im=L.mesh,matrices=im.instanceMatrix.array,colors=im.instanceColor?.array,far2=L.far*L.far;
+  const im=L.mesh,matrices=im.instanceMatrix.array,colors=im.instanceColor?.array,reach=L.farMesh?L.near:L.far,far2=reach*reach;
+  if(L.farMesh)compactFar(L,camera);
   let n=0;
   for(const it of L.items){
     if(it.taken)continue;
@@ -133,11 +134,33 @@ function compactLayer(L,camera){
   if(colors)im.instanceColor.needsUpdate=true;
   im.boundingSphere=null;
 }
+// 가까운 것은 이음새까지 있는 모양, 먼 것은 같은 치수의 싼 모양으로 나눠 담는다.
+function compactFar(L,camera){
+  const im=L.farMesh,m=im.instanceMatrix.array,colors=im.instanceColor?.array,near2=L.near*L.near,far2=L.far*L.far;
+  let n=0;
+  if(camera)for(const it of L.items){
+    if(it.taken)continue;
+    const dx=it.x-camera.position.x,dz=it.z-camera.position.z,d=dx*dx+dz*dz;
+    if(d<=near2||d>far2)continue;
+    m.set(it.e,n*16);
+    if(colors){col.set(it.c==null?0xffffff:it.c);col.toArray(colors,n*3);}
+    n++;
+  }
+  im.count=n;im.visible=n>0;im.instanceMatrix.needsUpdate=true;
+  if(colors)im.instanceColor.needsUpdate=true;
+  im.boundingSphere=null;
+}
 function mountLayer(root,L,camera){
   if(!L.items.length)return;
   const n=L.items.length,im=L.mesh=new T.InstancedMesh(L.geo,L.mat,n);
   im.name="street-"+L.name;im.castShadow=L.shadow&&!LOW;im.receiveShadow=true;im.userData.__pfDone=1;
   if(L.colors)im.instanceColor=new T.InstancedBufferAttribute(new Float32Array(n*3),3);
+  if(L.farGeo){
+    const far=L.farMesh=new T.InstancedMesh(L.farGeo,L.farMat,n);
+    far.name="street-far-"+L.name;far.castShadow=im.castShadow;far.receiveShadow=true;far.userData.__pfDone=1;
+    if(L.colors)far.instanceColor=new T.InstancedBufferAttribute(new Float32Array(n*3),3);
+    root.add(far);
+  }
   compactLayer(L,camera);root.add(im);
   if(L.name.startsWith("car-")||L.name.startsWith("sign-"))window.Render?.prepareDetail?.(im);
 }
@@ -173,12 +196,16 @@ function* prepareStatic(D,prepared){
       stamp(...r.p[k-1],...r.p[k],r.t==="track"?0:r.t==="steps"?2.0:1.1,walk);
     }
   }
-  for(const [name,shape] of Object.entries(SHAPES)){yield;prepared.shapes[name]=shape();}
+  const detailed=window.StreetProps?.shapes||{};
+  for(const [name,shape] of Object.entries(SHAPES)){yield;prepared.shapes[name]=(detailed[name]||shape)();}
+  // 삼각형이 많거나 멀리까지 보이는 것은 멀리서 옛 상자 모양을 쓴다.
+  prepared.far={};
+  for(const name of ["lampTall","lampShort","rack","bike","moto"])if(detailed[name]){yield;prepared.far[name]=SHAPES[name]();}
   yield;prepared.atlas=atlas();
   prepared.done=true;
 }
 function prepare(D){
-  const prepared={shapes:{},done:false,ms:0};
+  const prepared={shapes:{},far:{},done:false,ms:0};
   const steps=prepareStatic(D,prepared);
   prepared.step=deadline=>{
     const start=performance.now();
@@ -277,16 +304,17 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   const ST=API.stats;const cnt=k=>{ST[k]=(ST[k]||0)+1;};
 
   /* 재질, 층 */
-  const MAT=new T.MeshLambertMaterial({vertexColors:true});
+  const LMAT=new T.MeshLambertMaterial({vertexColors:true}),MAT=window.StreetProps?.material||LMAT;
+  const lod=(name,near=LOW?28:42)=>prepared.far[name]?{near,farGeo:prepared.far[name],farMat:LMAT}:{};
   const SMAT=new T.MeshLambertMaterial({map:prepared.atlas,alphaTest:0.5,side:T.FrontSide});
   const FAR_S=LOW?150:260,FAR_L=LOW?420:600,FAR_C=LOW?280:420;
-  const L_lampT=layer("lampTall",prepared.shapes.lampTall,MAT,{far:FAR_L,shadow:true}),L_lampS=layer("lampShort",prepared.shapes.lampShort,MAT,{far:FAR_L,shadow:true});
+  const L_lampT=layer("lampTall",prepared.shapes.lampTall,MAT,{far:FAR_L,shadow:true,...lod("lampTall",LOW?40:75)}),L_lampS=layer("lampShort",prepared.shapes.lampShort,MAT,{far:FAR_L,shadow:true,...lod("lampShort",LOW?40:75)});
   const glowMat=A.lampGlow||new T.MeshBasicMaterial({color:0xfff1b8,transparent:true,opacity:0});const L_glow=layer("glow",prepared.shapes.glow,glowMat,{keep:true});
   const L_boll=layer("bollard",prepared.shapes.bollard,MAT,{far:FAR_S}),L_pole=layer("pole",prepared.shapes.pole,MAT,{far:FAR_S+60});
   const L_sign={};for(const [k,i] of Object.entries(SIGN))L_sign[k]=layer("sign-"+k,signGeo(i,k==="nosmoke"?0.45:k==="bus"?0.55:0.72),SMAT,{far:FAR_S+60});
-  const L_rail=layer("rail",prepared.shapes.rail,MAT,{far:FAR_S+140}),L_rack=layer("rack",prepared.shapes.rack,MAT,{far:FAR_S}),L_bike=layer("bike",prepared.shapes.bike,MAT,{far:FAR_S-40,colors:true});
+  const L_rail=layer("rail",prepared.shapes.rail,MAT,{far:FAR_S+140}),L_rack=layer("rack",prepared.shapes.rack,MAT,{far:FAR_S,...lod("rack")}),L_bike=layer("bike",prepared.shapes.bike,MAT,{far:FAR_S-40,colors:true,...lod("bike")});
   const L_bins=layer("bins",prepared.shapes.bins,MAT,{far:FAR_S}),L_bin=layer("bin",prepared.shapes.bin,MAT,{far:FAR_S}),L_vend=layer("vend",prepared.shapes.vend,MAT,{far:FAR_S,colors:true});
-  const L_board=layer("board",prepared.shapes.board,MAT,{far:FAR_S}),L_moto=layer("moto",prepared.shapes.moto,MAT,{far:FAR_S-40,colors:true}),L_af=layer("aframe",prepared.shapes.aframe,MAT,{far:FAR_S-60});
+  const L_board=layer("board",prepared.shapes.board,MAT,{far:FAR_S}),L_moto=layer("moto",prepared.shapes.moto,MAT,{far:FAR_S-40,colors:true,...lod("moto")}),L_af=layer("aframe",prepared.shapes.aframe,MAT,{far:FAR_S-60});
   const ryOf=(dx,dz)=>Math.atan2(dx,dz);// 앞(+Z)을 (dx,dz)로
   const sign=(k,x,z,fx,fz,hp)=>{const y=surf(x,z);add(L_pole,x,y,z,0,1,null,hp+0.32);add(L_sign[k],x+fx*0.05,y+hp,z+fz*0.05,ryOf(fx,fz));mark(x,z,0.5,1);cnt("sign_"+k);};
 
@@ -368,7 +396,7 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
     // Leave the approach to the entrance open at the south end.
     const crown=window.WoodlandTrees?.bushGeometry?WoodlandTrees.bushGeometry().clone():new T.IcosahedronGeometry(1,1);
     const hedge=layer("301-hedge",merge([part(crown,"#47703d",0,.69,0,0,.12,0,1.32,.88,1.7),
-      part(crown,"#557d40",.45,.7,.55,0,.6,0,.95,.64,1.36)]),MAT,{far:FAR_S});
+      part(crown,"#557d40",.45,.7,.55,0,.6,0,.95,.64,1.36)]),LMAT,{far:FAR_S});
     crown.dispose();
     for(let i=0;i<19;i++){
       const z=1327+i*2.42,x=97.55+.025*(z-1330)+.16*Math.sin(i*2);

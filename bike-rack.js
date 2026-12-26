@@ -142,6 +142,22 @@ function build(){
   geo.rotateX(-Math.PI/2);
   const mat=new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:0.78,
     depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  // 노면 도색: 흰 테두리 10cm 안쪽에 색칠, 바퀴에 닳아 아스팔트가 비친다
+  mat.onBeforeCompile=sh=>{
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec4 vPad;varying vec2 vPadAt;")
+      .replace("#include <begin_vertex>","#include <begin_vertex>\nvec2 padSize=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz));vPad=vec4(position.xz*padSize,padSize*.5);vPadAt=instanceMatrix[3].xz+position.xz*padSize;");
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>",`#include <common>
+varying vec4 vPad;varying vec2 vPadAt;
+float padHash(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
+float padNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(padHash(i),padHash(i+vec2(1,0)),f.x),mix(padHash(i+vec2(0,1)),padHash(i+vec2(1,1)),f.x),f.y);}`)
+      .replace("#include <color_fragment>",`#include <color_fragment>
+vec2 padIn=vPad.zw-abs(vPad.xy);float padEdge=min(padIn.x,padIn.y),padAA=max(fwidth(padEdge),.004);
+float padLine=1.-smoothstep(.10-padAA,.10+padAA,padEdge);
+float padWear=smoothstep(.30,.78,padNoise(vPadAt*3.1)*.55+padNoise(vPadAt*23.)*.45);
+diffuseColor.rgb=mix(diffuseColor.rgb*.78,vec3(.62,.63,.60),padLine);
+diffuseColor.a*=(1.-padWear*.62)*smoothstep(0.,padAA*2.,padEdge);`);
+  };
+  mat.customProgramCacheKey=()=>"bike-pad-1";
   mesh=new THREE.InstancedMesh(geo,mat,SPOTS.length);
   mesh.name="bikeRackPaint";
   mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(SPOTS.length*3),3);
@@ -222,7 +238,9 @@ function vehMesh(kind,max){
 function props(){
   const AL=window.AssetLib,TH=window.THREE;
   if(!AL||!AL.get||!TH)return;
-  Promise.all([AL.get("bike_rack")]).then(([ra])=>{
+  // 거치대 모양은 street-props.js 의 스테인리스 U자관을 쓰고, 꺼져 있으면 예전 모델을 받는다
+  const SP=window.StreetProps;
+  Promise.all([SP?{id:"props",geometry:SP.shapes.rack(),material:SP.material}:AL.get("bike_rack")]).then(([ra])=>{
     const im=new TH.InstancedMesh(ra.geometry,ra.material,RACK_MAX);im.name="bikeRack:"+ra.id;im.count=0;
     im.instanceMatrix.setUsage(TH.DynamicDrawUsage);im.userData.__pfDone=1;im.frustumCulled=false;G.scene.add(im);
     rackIM=im;
