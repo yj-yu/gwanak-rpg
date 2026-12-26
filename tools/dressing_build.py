@@ -138,6 +138,25 @@ def kit(L):
         e=p[4] if len(p)>4 else {}
         o.setdefault(PARTS[p[0]],{}).setdefault(p[0],[]).append([i10(p[1]),i10(p[2]),round(p[3])]+tail(round(e.get('s',1)*100) if e.get('s',1)!=1 else 0,rgb(e.get('c'))))
     return o
+def twins(roads):
+    """답사한 길의 보도와 겹쳐 따로 적힌 보행로 번호: 길이의 8할 넘게 그 보도 띠 안을 나란히 지나는 것"""
+    o=set()
+    for q in roads:
+        P=q.get('p') or D['r'][q['r']]['p'];seg=[(a,b) for a,b in zip(P,P[1:]) if math.dist(a,b)>.01];lo=min(p[0] for p in P)-20;hi=max(p[0] for p in P)+20;lz=min(p[1] for p in P)-20;hz=max(p[1] for p in P)+20
+        for i,w in enumerate(D['r']):
+            if w['t'] not in ('footway','path','pedestrian') or w.get('tu') or i in o or not all(lo<c[0]<hi and lz<c[1]<hz for c in w['p']):continue
+            s=[(a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n) for a,b in zip(w['p'],w['p'][1:]) for n in [max(1,int(math.dist(a,b)/3))] for k in range(n)]
+            if len(s)<6:continue
+            hit=0
+            for x,z in s:
+                m=(1e9,0)
+                for a,b in seg:
+                    dx,dz=b[0]-a[0],b[1]-a[1];L=math.hypot(dx,dz);t=max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/L/L));d=math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)
+                    if d<m[0]:m=(d,((x-a[0])*-dz+(z-a[1])*dx)/L)  # 양수면 오른쪽
+                width=q.get('right' if m[1]>0 else 'left',2.8)
+                if width and q['half']-1<m[0]<q['half']+width+1.4:hit+=1
+            if hit/len(s)>.8:o.add(i)
+    return sorted(o)
 def survey(all):
     # 뺄 것: [종류 비트, 폭 dm, 줄], 포장: [종류, 폭 dm, 줄]
     c=[[sum(1<<CUT.index(k) for k in set(q['k'])),i10(q.get('w',3)),flat(q['p'])] for J in all for q in J.get('cut',[])]
@@ -146,7 +165,7 @@ def survey(all):
     c+=[[3,24,flat(q['p'])] for J in seen for q in J['fences']]+[[7,26,flat(q['p'])] for J in seen for q in J['walls']]
     w=[[WK.index(q['t']),i10(q.get('w',2.5)),flat(q['p'])] for J in all for q in J.get('walks',[])]
     return ('/* 로드뷰 답사로 적은 뺄 것과 보도 포장. tools/dressing_build.py 생성물이라 손대지 않는다(자료는 dressing/src). 읽는 쪽은 survey.js */\n'
-      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'roads':[[q['r'],i10(q['half']),i10(q['left']) if 'left' in q else -1,i10(q['right']) if 'right' in q else -1]+tail(q.get('lanes',0),i10(q.get('parking',0))) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[]) if q.get('p')]},separators=(',',':'))+';\n')
+      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'roads':[[q['r'],i10(q['half']),i10(q['left']) if 'left' in q else -1,i10(q['right']) if 'right' in q else -1]+tail(q.get('lanes',0),i10(q.get('parking',0))) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[]) if q.get('p')],'hide':twins([q for J in all for q in J.get('roads',[])])},separators=(',',':'))+';\n')
 def pack(J):
     T={}
     for s,x,z,h in sorted(J['trees'],key=lambda t:(t[0],t[1],t[2])):T.setdefault(s,[]).append((i10(x),i10(z),i10(h)))

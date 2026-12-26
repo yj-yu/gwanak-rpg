@@ -280,7 +280,12 @@ function stair([ti,ax,az,bx,bz,W,n,rl,side]){const a=[ax/10,az/10],b=[bx/10,bz/1
 const L_STEP=-1;
 /* 답사로 적은 길가 물건 하나씩: {부품:[[x,z,yaw,크기 %,색]...]}. 묶음은 이미 받은 것을 같이 쓴다 */
 function* parts(fam,list){if(!window.Kit||Kit.off)return;if(fam==="green"){if(KG)for(const sp in list)for(const [X,Z,yaw,s] of list[sp]){KG.bush(sp,X/10,sy(X/10,Z/10),Z/10,{k:s?s/100:1,yaw:yaw*Math.PI/180});cnt("survey");}return;}const my=gen;let ok=false,f=null;Kit.load(fam).then(v=>{ok=true;f=v;});for(let i=0;i<4000&&!ok;i++){yield;if(my!==gen)return;}if(!f)return;const B=Kit.batch(fam);let n=0;
-  for(const id in list)for(const [X,Z,yaw,s,c] of list[id]){const x=X/10,z=Z/10,h=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1,o={yaw:Math.PI-yaw*Math.PI/180+(h-.5)*.03,age:.2+h*.45,keep:1};if(s)o.s=s/100;if(c!=null&&c>=0)o.c=c;B.put(id,x,sy(x,z),z,o);cnt("survey");if(++n%24===0)yield;}KP.push(B);}
+  for(const id in list){const p=f.parts[f.idx.get(id)];if(!p)continue;const b=p.box,W=b[3]-b[0],H=b[4]-Math.max(0,b[1]),D=b[5]-b[2],plate=PLATE.test(id);
+    for(const [X,Z,yaw,s,c] of list[id]){const x=X/10,z=Z/10,h=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1,k=s?s/100:1,o={yaw:Math.PI-yaw*Math.PI/180+(h-.5)*.03,age:.2+h*.45,keep:1};
+      // 늘어나는 부품은 크기를 m 로 받으므로 원래 크기에 배율을 곱한다. 표지판 판은 기둥 위 높이에 단다
+      if(p.mode)o.size=id==="sign-post"?[.1,2.6*k,1]:p.mode===1?[W*k,1,1]:p.mode===2?[W*k,H*k,1]:[W*k,H*k,D*k];else if(s)o.s=k;if(c!=null&&c>=0)o.c=c;
+      if(plate)o.wall=true;B.put(id,x,sy(x,z)+(plate?2.25:id==="gate-arm"?1:0),z,o);cnt("survey");if(++n%24===0)yield;}}KP.push(B);}
+const PLATE=/^sign-(back|cross|child|bump|speed30|nopark|noentry|stop|oneway|parking|nosmoke)$/;
 const KP=[];
 function nudge(x,z,max,ok){if(ok(x,z))return [x,z];for(let r=.5;r<=max;r+=.5)for(let k=0;k<8;k++){const a=k*Math.PI/4+r,X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r;if(ok(X,Z))return [X,Z];}return null;}
 
