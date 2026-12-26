@@ -99,7 +99,7 @@ function wbeam(P,road,o={}){if(!o.keep&&window.Survey?.mask&&P.some(p=>gone(p[0]
 /* ───────── 3) 옹벽 겉면 ─────────
    L: [x,윗선 높이,z] 들(벽 바깥 면), out: 바깥 쪽 단위 벡터 [x,z] 를 주는 함수(i), foot(x,z): 바깥 땅 높이 */
 const SKIN={liner:[["skin-liner"],2,2.4],form:[["skin-form"],1.8,2.4],stone:[["stone-a","stone-b","stone-c"],1.7,1.7],block:[["block-geo"],1.8,2],
-  rubble:[["rubble-a","rubble-b","rubble-c"],2,1.6],brick:[["skin-brick"],1.6,1.2],plain:[["skin-plain"],2.4,2.4],diamond:[["skin-diamond"],2,1]};
+  rubble:[["rubble-a","rubble-b","rubble-c"],2,1.6],brick:[["skin-brick"],1.6,1.2],plain:[["skin-plain"],2.4,2.4],diamond:[["skin-diamond"],2,1],ashlar:[["ashlar-a","ashlar-b"],2,1.16]};
 function along(L){const s=[0];for(let i=1;i<L.length;i++)s.push(s[i-1]+dist(L[i-1],L[i]));return {len:s[s.length-1],at(d){let i=1;while(i<L.length-1&&s[i]<d)i++;return mix(L[i-1],L[i],Math.max(0,Math.min(1,(d-s[i-1])/((s[i]-s[i-1])||1))));}};}
 const turn=(p,q,r)=>{const d=Math.atan2(r[2]-q[2],r[0]-q[0])-Math.atan2(q[2]-p[2],q[0]-p[0]);return Math.abs(Math.atan2(Math.sin(d),Math.cos(d)));};
 function face(kind,L,sgn,foot,o={}){let a=0;for(let i=1;i<L.length;i++)if(i===L.length-1||turn(L[i-1],L[i],L[i+1])>.44){skins(kind,L.slice(a,i+1),sgn,foot,o);a=i;}}// 25도 넘게 꺾인 모서리에서는 판을 끊는다
@@ -180,13 +180,21 @@ function curb(P,h){for(let i=1;i<P.length;i++)lay("cope-conc",lift(P[i-1],-.10),
 // 휀스 문: 한 칸(2m)을 두 짝 여닫이로 채운다. 경첩은 양쪽 기둥, 빗장은 가운데
 function gate(a,b){const L=dist(a,b),yaw=yawTo(a,b),k=L/2.02,u=(L/2-.51*k)/L;for(const s of [-1,1]){const m=mix(a,b,.5+s*u);B.put("gate-mesh",m[0],Math.min(a[1],b[1])+.02,m[2],{yaw:s<0?yaw:yaw+Math.PI,s:k,c:GREEN,far:200});}cnt("gate");}
 /* 옹벽: r 가운데 선 [x,z], N 법선, lo 낮은 쪽 땅, top 윗선, w 반 두께. 몸체는 단장이 그리고 여기서는 겉판, 두겁, 배수공, 위 난간을 붙인다 */
-const FACE={stone:"stone",concrete:"form",form:"form",liner:"liner",block:"block",rubble:"rubble",brick:"brick",render:"plain",diamond:"diamond"};// diamond: 순환도로 905 동쪽 축대의 마름모 칸 콘크리트 블록
+const FACE={stone:"stone",gyeonchi:"stone",concrete:"form",form:"form",liner:"liner",block:"block",rubble:"rubble",brick:"brick",render:"plain",diamond:"diamond"};// diamond: 순환도로 905 동쪽 축대의 마름모 칸 콘크리트 블록
+/* 답사로 적은 stone 은 네모 화강석 켜쌓기(ashlar), 항공사진으로 읽은 stone 과 gyeonchi 는 견치돌을 모로 세운 골쌓기(stone-a~c) */
+// 담 끝면: 겉판과 같은 돌로 막는다. [부품, 한 장 높이, 색(없으면 자리 색)]
+const ENDS={ashlar:["end-ashlar",1.16],stone:["end-ashlar",1.16,0xaaa69d],rubble:["end-rubble",1.6],block:["end-block",2],brick:["end-brick",1.2],form:["skin-plain",2.4,0xb4afa5],liner:["skin-plain",2.4,0xa59d8e],plain:["skin-plain",2.4],diamond:["skin-plain",2.4,0xb9b09f]};
+function wallEnds(kind,L,N,c,keep){const [id,H,own]=ENDS[kind],n=L.length,col=own??c;for(const [i,j] of [[0,1],[n-1,n-2]]){const p=L[i],q=L[j],l=dist(p,q)||1,tx=(p[0]-q[0])/l,tz=(p[2]-q[2])/l,x=p[0]+tx*.003,z=p[2]+tz*.003,[nx,nz]=N[i],k=.212;// (tx,tz) 는 담이 끝나는 쪽
+    const low=Math.min(gy(x+tx*.25,z+tz*.25),gy(x+nx*.35,z+nz*.35),gy(x-nx*.35,z-nz*.35));if(p[1]-low<.12)continue;
+    for(let h=0;h===0||p[1]-h>low;h+=H)panel(id,[x-tz*k,p[1],z+tx*k],[x+tz*k,p[1],z-tx*k],-h,{far:200,age:.5,keep,...(col!=null?{c:col}:{})});cnt("wallEnd");}}
 API.wall=(t,h,r,N,lo,top,w,old,o={})=>{if(API.failed)return false;if(!F){waiting.push(()=>API.wall(t,h,r,N,lo,top,w,old,o),old);return true;}if(!once("w",t,h,r))return true;
   if(typeof t==="number")t=["stone","concrete","block"][t];
-  const kind=FACE[t]||"form",L=r.map((p,i)=>[p[0],top[i]-.02,p[1]]);let sum=[0,0];
-  for(const [k,s] of [[0,1],[1,-1]]){const E=L.map((p,i)=>[p[0]+N[i][0]*w*s,p[1],p[2]+N[i][1]*w*s]);sum[k]=E.reduce((a,p,i)=>a+Math.max(0,p[1]-gy(p[0]+N[i][0]*s*.5,p[2]+N[i][1]*s*.5)),0)/E.length;if(sum[k]>.2)face(kind,E,s,gy,{off:.022,keep:o.survey?1:0,c:o.c,weep:!o.free&&kind!=="diamond"&&sum[k]>=Math.max(...sum)-.01&&Math.min(...sum)<.35});}
-  const cap=o.top&&o.top!=="auto"?o.top:kind==="stone"||kind==="rubble"?"granite":kind==="block"&&o.survey?"none":"conc";
-  const kp=o.survey?{keep:1}:{};if(cap==="tile")cope("cope-tile",L.map(p=>lift(p,.02)),.40,kp);else if(cap!=="none")cope(cap==="granite"?"cope-granite":"cope-conc",L.map(p=>lift(p,-.03)),kind==="diamond"?.62:.46,cap==="granite"?{h:1.7,...kp}:kp);
+  const kind=t==="stone"&&o.survey?"ashlar":FACE[t]||"form",tone=o.c??(kind==="ashlar"?0xb5b1a8:undefined),L=r.map((p,i)=>[p[0],top[i]-.02,p[1]]);let sum=[0,0];
+  for(const [k,s] of [[0,1],[1,-1]]){const E=L.map((p,i)=>[p[0]+N[i][0]*w*s,p[1],p[2]+N[i][1]*w*s]);sum[k]=E.reduce((a,p,i)=>a+Math.max(0,p[1]-gy(p[0]+N[i][0]*s*.5,p[2]+N[i][1]*s*.5)),0)/E.length;if(sum[k]>.2)face(kind,E,s,gy,{off:.022,keep:o.survey?1:0,c:tone,weep:!o.free&&kind!=="diamond"&&sum[k]>=Math.max(...sum)-.01&&Math.min(...sum)<.35});}
+  const cap=o.top&&o.top!=="auto"?o.top:kind==="stone"||kind==="rubble"||kind==="ashlar"?"granite":kind==="block"&&o.survey?"none":"conc";
+  const kp=o.survey?{keep:1}:{},ring=dist(L[0],L[L.length-1])<.4,C=L.slice(),m=C.length-1;
+  if(!ring){wallEnds(kind,L,N,tone,o.survey?1:0);for(const [i,j] of [[0,1],[m,m-1]]){const d=.045/(dist(L[i],L[j])||1);C[i]=[L[i][0]+(L[i][0]-L[j][0])*d,L[i][1],L[i][2]+(L[i][2]-L[j][2])*d];}}// 두겁은 끝돌보다 조금 더 나온다
+  if(cap==="tile")cope("cope-tile",C.map(p=>lift(p,.02)),.40,kp);else if(cap!=="none")cope(cap==="granite"?"cope-granite":"cope-conc",C.map(p=>lift(p,-.03)),kind==="diamond"?.62:.46,cap==="granite"?{h:1.7,...kp}:kp);
   if(o.fence){const f=o.fence,y=(x,z)=>{let b=1e9,q=0;for(let i=0;i<r.length;i++){const d=Math.hypot(r[i][0]-x,r[i][1]-z);if(d<b){b=d;q=i;}}const near=[q-1,q+1].filter(i=>r[i]).map(i=>[Math.hypot(r[i][0]-x,r[i][1]-z),i]).sort((a,b)=>a[0]-b[0])[0];if(!near)return top[q]+.09;const k=b/(b+near[0]||1);return top[q]*(1-k)+top[near[1]]*k+(cap==="none"?0:.09);};API.fence(f.t,f.h,r,()=>{},{c:f.c,y,nogate:1});}
   else if(!o.survey&&Math.max(...sum)>1.0)later.push([L,N,w,sum]);return true;};
 /* 돌망태와 조경석 쌓기는 몸체 없이 부품만 쌓는다 */
