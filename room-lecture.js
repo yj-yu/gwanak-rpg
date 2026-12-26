@@ -133,12 +133,12 @@ function create(dong,label){
   else P={lect:[-W/2+1.55,f+1.55],slides:[-1.55,f+2.02],board:[2.55,f+.95],desk:[1.18,f+5.32],sit:[-1.18,f+6.6],seat:[-.37,f+6.72],note:[.41,.732,f+5.1,.06]};
   const S=p.type==="hall"?[p.style==="green"?0:-.35,2.62,f+.12]:p.type==="seminar"?[-.35,1.5,f+.1]:[0,1.72,f+.16];
   const aim=(a,x,y,z)=>({yaw:Math.atan2(a[0]-x,a[1]-z),pitch:Math.atan2(1.56+up(a[0],a[1])-y,Math.hypot(a[0]-x,a[1]-z))});
-  const bd=p.type==="hall"&&p.style!=="green"?[W/2-1.75,1.45,f+.75]:p.type==="seminar"?[W/2,1.45,-.9]:[2.55,1.5,f];
+  const bd=p.type==="hall"&&p.style!=="green"?[W/2-1.75,1.32,f+.75]:p.type==="seminar"?[W/2,1.45,-.9]:[2.55,1.5,f];
   const eye=1.19+up(P.seat[0],P.seat[1]),back=D/2;
   const kind=p.type==="hall"?L("계단식 강의실","Tiered lecture hall"):p.type==="seminar"?L("세미나실","Seminar room"):L("강의실","Classroom");
   const view={id:"seat",pos:[P.seat[0],eye,P.seat[1]],look:[S[0],S[1]-.25,S[2]]};
   const rear=p.type==="hall"?[p.mid*p.seat/2+.5,back-.8]:p.type==="old"?[1.32,back-.75]:p.type==="seminar"?[.95,back-.55]:[1.18,back-.8];
-  return {n:label||L("{s}동 강의실","Bldg {s} classroom",id),icon:"📐",kits:KITS,bg:0xc9dbe6,
+  return {n:label||L("{s}동 강의실","Bldg {s} classroom",id),icon:"📐",kits:p.type==="hall"&&p.style!=="green"?[...KITS,"indoor-floor"]:KITS,bg:0xc9dbe6,
     sub:kind+"  "+L("교탁에서 슬라이드를 넘겨 보세요","Change slides at the lectern"),
     dong:id,first:true,batch:true,bounds:{x0:-W/2,x1:W/2,z0:-D/2,z1:D/2},h:H,far:70,level:level||undefined,
     spawn:{x:rear[0],z:rear[1],yaw:0,cam:Math.atan2(rear[0]-S[0]*.6,rear[1]-S[2]),pitch:p.type==="hall"?.16:.05},
@@ -194,7 +194,7 @@ function build(c,id,seed,L,p,at,S,bd){
   /* ── 그림판 ── */
   const [sx,sy]=S,sw=hall?(W>12?5.6:4.6):type==="seminar"?1.9:type==="old"?2.4:2.9,sh=sw*9/16;
   const chalk=type!=="seminar"&&!(hall&&style!=="green"),ink=chalk?"#f4f4e4":"#24313c",hi=chalk?"#fae296":"#b8432c";
-  const bw=type==="seminar"?2.6:hall?(style==="green"?W-.9:1.76):type==="old"?6:7.2,bh=1.16,by=1.5;
+  const bw=type==="seminar"?2.6:hall?(style==="green"?W-.9:1.76):type==="old"?6:7.2,bh=1.16,by=hall&&style!=="green"?1.32:1.5;
   const long=chalk?bw/2:bw,tw=chalk?(c.low?768:1024):768,th=Math.round(tw*bh/long);
   function haze(g,w,h){// 지우개 자국만 옅게 남은 빈 판
     g.clearRect(0,0,w,h);
@@ -273,7 +273,7 @@ function build(c,id,seed,L,p,at,S,bd){
   }else if(type==="seminar"){
     const to=c.group(W/2,0,bd[2],-HALF);part("board",W/2,by-bh/2-.02,bd[2],{size:[bw,1.2,1],c:0xf4f5f3,yaw:-HALF});writing([erasable],bw-.06,0,.034,to);
   }else{// 바퀴 달린 화이트보드
-    const to=c.group(bd[0],0,bd[2],-.2);part("board-mobile",bd[0],0,bd[2],{yaw:-.2});writing([erasable],bw,0,.03,to);
+    const to=c.group(bd[0],0,bd[2],-.2);part("board-mobile",bd[0],0,bd[2],{size:[1.8,1.2,1],c:0xf4f5f3,yaw:-.2});writing([erasable],bw,0,.03,to);
     c.solid(bd[0]-1,bd[0]+1,bd[2]-.34,bd[2]+.34);
   }
   // 전자 교탁. 안내 화면은 듣는 쪽에서 안 보인다
@@ -319,7 +319,7 @@ function build(c,id,seed,L,p,at,S,bd){
       if(i===6&&k===8)continue;
       const open=random()<.62||i===1&&k===5;
       part(open?"chair-tablet":"chair-tablet-down",x,0,z,{c:plastic,yaw});
-      if(open&&!(i===1&&k===5))litter(x-.17,.735,z-.17,0);
+      if(open&&!(i===1&&k===5))litter(x+.17,.735,z-.17,0);
     }
     for(let i=0;i<7;i++)for(let b=0;b<3;b++)c.solid((b-1)*2.65-.95,(b-1)*2.65+.95,f+2.95+i*.93-.36,f+2.95+i*.93+.46);
   }else if(type==="seminar"){
@@ -455,7 +455,7 @@ function build(c,id,seed,L,p,at,S,bd){
     else{notice(-1.1,1.5,rw,PI);clock(.7,2.15,rw,PI);}
     part("skirt",W/2,0,0,{size:[D,1,1],c:0x55534f,yaw:-HALF});part("skirt",0,0,f,{size:[W,1,1],c:0x55534f});part("skirt",0,0,rw-(type==="flat"?.05:0),{size:[W,1,1],c:0x55534f,yaw:PI});
     // 뒤 구석 휴지통과 소화기
-    part("bin-office",W/2-.24,0,rw-(type==="seminar"?1.55:.26),{c:0x4a4d50});part("extinguisher",W/2-.18,0,rw-1.95,{yaw:-HALF});
+    c.cyl(.135,.115,.30,dark,W/2-.24,.15,rw-(type==="seminar"?1.55:.26));part("extinguisher",W/2-.18,0,rw-1.95,{yaw:-HALF});
   }else clock(0,(p.rows-1)*p.rise+2.35,rw-.05,PI);
 
   /* ── 천장의 등과 냉난방기 ── */
