@@ -1,16 +1,20 @@
 {
 "gw-admin": "437f5108",
-"gw-design": "335ce61d",
-"gw-gym": "dc52f04d",
+"gw-design": "3de7c94d",
+"gw-gym": "88bd2029",
 "gw-haedong": "2dccc9b1",
+"gw-heritage": "0cbc11d6",
 "gw-kwanjeong": "2cceed24",
+"gw-law": "b69b72aa",
+"gw-lawstacks": "3705eddc",
 "gw-library": "172ab2ce",
 "gw-mediahall": "7fd0c9cb",
-"gw-music": "04e2774a",
+"gw-music": "e081242a",
 "gw-pharmacy": "1a14988c",
-"gw-pool": "3c4e9809",
-"gw-pottery": "e1a263bb",
-"gw-printroom": "ee0b5db6",
-"gw-studio": "0cac141c",
-"gw-woosuk": "e5e0e1aa"
+"gw-pool": "43ea1947",
+"gw-pottery": "b17b73d7",
+"gw-printroom": "c327d4df",
+"gw-studio": "4f7d6d07",
+"gw-studygarden": "20332567",
+"gw-woosuk": "c94c3a45"
 }
