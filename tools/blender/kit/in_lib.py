@@ -280,6 +280,15 @@ def _(b, l):
         for s in (-1, 1): rod(b, (s*.985, -.03, -1.55), (s*.985, -.03, -.03), .0022, 4, "plastic", "#e5e2da", False)
 
 
+@P(L, "vblind-side", "S", ground=False, cast=False, tint="천 #ece6d8(상아색)", use="걷어서 한쪽에 모은 세로 블라인드. 원점은 창 폭 2.06 의 가운데(레일), 날개는 왼쪽(-x)에 모였다. 오른쪽에 모으려면 yaw 를 3.14 돌린다")
+def _(b, l):
+    """걷은 세로 블라인드: 날개 25장이 창과 거의 직각으로 돌아 0.40m 폭에 모였다. 레일은 창 폭 그대로"""
+    bx(b, -1.03, 1.03, -.022, .022, -.035, 0, "alu", "#cfcfca", .002); n = (25, 14, 8)[l]
+    for i in range(n):
+        x = -.99+.40*(i+.5)/n; a = rad(82+7*math.sin(i*2.3)); w = .0445; dx, dy = w*cos(a), w*sin(a); V = [(x-dx, -dy, -2), (x+dx, dy, -2), (x+dx, dy, -.03), (x-dx, -dy, -.03)]; quads(b, V, [[0, 1, 2, 3]], "fabric", TINT, None, True)
+    if l == 0: rod(b, (-1.0, -.03, -1.55), (-1.0, -.03, -.03), .0022, 4, "plastic", "#e5e2da", False)
+
+
 def bx_strap(b, p, q, w, color):
     """납작한 끈 한 토막(앞뒤로 보인다). 폭 방향은 x"""
     quads(b, [(p[0]-w/2, p[1], p[2]), (p[0]+w/2, p[1], p[2]), (q[0]+w/2, q[1], q[2]), (q[0]-w/2, q[1], q[2])], [[0, 1, 2, 3]], "rubber", color, None, True)
