@@ -18,7 +18,7 @@ const pm=new THREE.PMREMGenerator(R);const env=()=>{const s=new THREE.Scene();s.
 Kit.scene=S;Kit.renderer=R;Kit.camera=C;Kit.start();
 let batch=null;
 window.view=async o=>{
-  const f=await Kit.load(o.family);if(!f)return {error:"묶음 없음"};if(batch)batch.remove();batch=Kit.batch(o.family);wall.visible=!!o.wall;
+  const f=await Kit.load(o.family);if(!f)return {error:"묶음 없음"};for(let i=0;i<160&&!f.shown;i++)await new Promise(k=>setTimeout(k,50));if(batch)batch.remove();batch=Kit.batch(o.family);wall.visible=!!o.wall;
   const ids=(o.parts&&o.parts.length?o.parts:f.parts.map(p=>p.id)).map(p=>typeof p==="string"?{id:p}:p),rows=o.rows||Math.max(1,Math.round(Math.sqrt(ids.length/2.2))),per=Math.ceil(ids.length/rows);
   let z=0,W=0,H=0,D=0,names=[],first=0;
   for(let r=0;r<rows;r++){let x=0,deep=0;const row=ids.slice(r*per,r*per+per).map(p=>{const P=f.parts[f.idx.get(p.id)];if(!P)return null;const b=P.box,m=P.mode,S=p.size||(m?[1.5,m>1?1.5:1,m===3?.4:1]:[1,1,1].map(()=>p.s||1));

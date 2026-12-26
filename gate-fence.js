@@ -142,6 +142,7 @@ const imT=new T.InstancedMesh(WoodlandTrees.geometry("broad",7,6.2),WoodlandTree
 TR.forEach(([x,z,sc,h],i)=>{o3.position.set(x,gH(x,z)-0.1,z);o3.rotation.set(0,h*6.28,0);o3.scale.set(sc,sc*(0.9+rr()*0.3),sc);o3.updateMatrix();imT.setMatrixAt(i,o3.matrix);
   col.setRGB(.76+.21*h,.80+.15*h,.76+.17*(1-h));imT.setColorAt(i,col);});
 for(const m of [imP,imB,imT]){m.userData.gateFence=1;m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere();m.receiveShadow=true;root.add(m);}
+API.panels=PN.filter(([a,b])=>b-a>.01).map(([a,b])=>[a,b].map(s=>{const p=atS(s);return [p.x,gH(p.x,p.z)-.02,p.z];}));API.railMesh=imP;// 부품 상자(kit-rail.js)가 같은 자리에 바꿔 끼운다
 imP.name="gate-fence-rail";imB.name="gate-fence-bollard";imT.name="gate-fence-trees";imT.castShadow=!LOW;
 G.scene.add(root);API.root=root;
 // 멀면 숨김

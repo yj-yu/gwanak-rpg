@@ -449,17 +449,31 @@ function build(){
     }
   }
   // The east road looks into a tall glazed bay inside a pale stone frame.
-  {const E=ef([0,D5],[0,5],neg(NU)),wins=[],lo=.50*E.L,hi=.83*E.L;
+  // 로드뷰 1213023131(2026-08): 유리벽 북쪽은 막힌 크림 석재에 큰 루버 네 개, 그 아래로 가로 띠창이 북쪽 끝까지, 맨 아래는 붉은 벽돌.
+  // 북쪽 끝 위 모서리에 '75'.
+  {const E=ef([0,D5],[0,5],neg(NU)),wins=[],lo=.38*E.L,hi=.60*E.L;
     wins.push({s0:lo,s1:hi,y0:Y0+.45,y1:BPAR-.62,tint:[.47,.64,.65],frame:true,frameCol:CREAM,mull:1.43,rec:.50,screen:true});
-    for(let j=0;j<5;j++){
-      const u=1.05+j*3.48;
+    wins.push({s0:hi+.7,s1:E.L,y0:Y0+FB+.10,y1:Y0+FB+1.15,tint:[.55,.66,.70],frame:true,mull:1.6,rec:.18,rv:[1,1,1,0]});
+    for(let j=0;j<4;j++){
+      const u=.75+j*3.48;
       for(const f of [0,1])wins.push({s0:u,s1:u+1.78,y0:Y0+f*FB+.40,y1:Y0+(f+1)*FB-.25,tint:G75,frame:true,rec:.25});
     }
     facade(E,{acc:S5,col:CREAM,ybot:yb5(E),ytop:()=>BPAR,wins,joints:J5,uvS:sUV5(0),glass:GL5,glassUV:gUV5(0)});
-    for(let j=0;j<3;j++)for(let k=0;k<5;k++){
-      const q=E.pos(.88*E.L+j*1.65,Y0+FB+1.0+k*.24,.12);
-      ibox(q[0],q[1],q[2],[E.t[0]*1.18,0,E.t[1]*1.18],[0,.09,0],[E.n[0]*.19,0,E.n[1]*.19],STEEL);
+    const pitch=(E.L-hi-1.2)/4;
+    for(let j=0;j<4;j++)for(let k=0;k<8;k++){
+      const q=E.pos(hi+1.2+(j+.44)*pitch,Y0+FB+2.0+k*.26,.05);
+      ibox(q[0],q[1],q[2],[E.t[0]*pitch*.72,0,E.t[1]*pitch*.72],[0,k%2?.19:.09,0],[E.n[0]*(k%2?.10:.18),0,E.n[1]*(k%2?.10:.18)],k%2?[.62,.64,.66]:STEEL);
     }
+    // 벽돌 밑단과 유리 상자 옆면의 띠창, 동 번호
+    const S=ef([0,5],[0,0],neg(NU)),dado=Y0+1.25;
+    for(const [W5,from,to] of [[E,hi+.3,E.L],[S,0,S.L]])for(let s=from;s<to-.01;s+=3){
+      const e=Math.min(to,s+3),a=W5.pos(s,0,.05),c=W5.pos(e,0,.05),ya=gh(a[0],a[2])-.4,yc=gh(c[0],c[2])-.4;if(Math.min(ya,yc)>dado)continue;
+      quad(BK5,[a[0],ya,a[2]],[c[0],yc,c[2]],[c[0],dado,c[2]],[a[0],dado,a[2]],[s/1.8,ya/1.8],[e/1.8,yc/1.8],[e/1.8,dado/1.8],[s/1.8,dado/1.8],BR,E.N);
+    }
+    {const ya=Y0+FB+.10,yb=ya+1.05;quad(GL5,S.pos(0,ya,.03),S.pos(S.L-.5,ya,.03),S.pos(S.L-.5,yb,.03),S.pos(0,yb,.03),[0,0],[S.L/6,0],[S.L/6,.13],[0,.13],[.55,.66,.70],S.N);
+      for(let x=.3;x<S.L;x+=1.4){const q=S.pos(x,ya,.05);ibox(q[0],q[1],q[2],[E.t[0]*.07,0,E.t[1]*.07],[0,1.05,0],[E.n[0]*.06,0,E.n[1]*.06],STEEL);}
+      const w=3.3,h=w*128/(512*.4),x1=S.L-.45,y0=GB.yT-.5-h;
+      quad(SG,S.pos(x1-w,y0,.04),S.pos(x1,y0,.04),S.pos(x1,y0+h,.04),S.pos(x1-w,y0+h,.04),[.55,.5],[.95,.5],[.95,1],[.55,1],[1,1,1],S.N);}
   }
   // 기단 두겁(크림), 안쪽 파라펫, 지붕
   const baseRoof=[[0,GB.v1],[uN0,GB.v1],[uN0,vN],[uN1,vN],[uN1,vW],[L5,vW],[L5,D5],[0,D5]];
@@ -623,11 +637,12 @@ function build(){
   addEventListener("gwanak:env",e=>{const m=e&&e.detail&&e.detail.envMap;if(m){GLM.envMap=m;GLM.metalness=0.35;GLM.needsUpdate=true;}});
   const PVM=new T.MeshLambertMaterial({color:"#ffffff",map:paveTex(),vertexColors:true});
   const SGM=new T.MeshLambertMaterial({map:signTex(),transparent:true,alphaTest:0.45,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-  const TRM=new T.MeshLambertMaterial({color:"#ffffff"});
+  // gwTree: 정점이 24개인 상자 인스턴스를 gfx-plus.js 가 수관으로 넘겨짚어 잎 무늬(대리석 얼룩)를 씌우지 않게
+  const TRM=new T.MeshLambertMaterial({color:"#ffffff"});TRM.userData.gwTree=1;
   const setBody=(b,geo,mats)=>{const m=b.mesh;if(m.geometry)m.geometry.dispose();m.geometry=geo;m.material=mats;m.position.set(0,0,0);m.rotation.set(0,0,0);m.scale.set(1,1,1);m.castShadow=true;m.receiveShadow=true;m.userData.b75=1;return m;};
   const g1=geoOf([S1,GL1]),g5g=geoOf([S5,GL5,BK5]);
   const m1=setBody(b1,g1,[STM,GLM]),m5=setBody(b5,g5g,[STM,GLM,BKM]);
-  const grp=new T.Group();grp.name="b75";G.scene.add(grp);
+  const grp=new T.Group();grp.name="b75";grp.userData.__pfDone=1;/* 핀 몇 개가 placement-fix.js 에 밀려 건물 밖에 따로 서던 것 */G.scene.add(grp);
   const pave=new T.Mesh(geoOf([PV]),PVM);pave.name="b75-pave";pave.receiveShadow=true;pave.castShadow=!LOW;
   const sign=new T.Mesh(geoOf([SG]),SGM);sign.name="b75-sign";
   const UB_=new T.BoxGeometry(1,1,1);UB_.translate(0,0.5,0);

@@ -171,7 +171,7 @@ body.touch #hint kbd,body.touch .keys{display:none}
 <button id="hint" class="panel" type="button" hidden></button>
 <div id="card" class="panel" hidden role="dialog" aria-live="polite"><div class="who" id="cwho"></div><div id="cbody"></div><div class="acts" id="cacts"></div></div>
 
-<script src="three.min.js"></script>
+<script src="three.min.js"></script><script src="scene-rest.js"></script>
 <script src="indoor-access.js"></script>
 <script src="fleet-specs.js"></script><script src="fleet-coast.js"></script><script src="fleet-roadster.js"></script><script src="fleet-details.js"></script><script src="fleet-shuttle.js"></script><script src="fleet-generic.js"></script><script src="fleet-models.js"></script>
 <script src="building-geometry.js"></script>
@@ -676,6 +676,7 @@ else{const bl=Math.max(2,4*sx),k=bl>=6?4:2,ao=document.createElement("canvas");a
   tc.save();tc.globalCompositeOperation="source-atop";tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality="high";tc.drawImage(ao,0,0,TEX,tex.height);tc.restore();ao.width=ao.height=0;}
 /* ───────── three.js 장면 ───────── */
 const canvas=$("c"),renderer=new THREE.WebGLRenderer({canvas,antialias:!MOBILE,powerPreference:"high-performance"});
+renderer.debug.checkShaderErrors=!!navigator.webdriver||/[?&]glcheck=1/.test(location.search);// 셰이더마다 오류 글을 받아 오느라 그림칩을 기다리던 것. 자동 테스트와 ?glcheck=1 에서만 켠다
 renderer.setPixelRatio(Math.min(MOBILE?1:2,devicePixelRatio||1));renderer.shadowMap.enabled=true;renderer.shadowMap.type=MOBILE?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.AgXToneMapping!==undefined?THREE.AgXToneMapping:THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
 const scene=new THREE.Scene();scene.matrixAutoUpdate=false; // The campus uses a fixed world origin.
@@ -2096,7 +2097,7 @@ if(HK("init",window.__g)!==true)welcome();
 }
 </script>
 <script src="campus-cars.js"></script>
-<script src="kit.js"></script><script src="street-props.js"></script><script src="assets.js"></script>
+<script src="kit.js"></script><script src="static-batch.js"></script><script src="street-props.js"></script><script src="assets.js"></script>
 <script src="campus-avatar.js"></script><!-- 사람 캐릭터: KO-OP(koreaworld-rpg) 아바타, 모션, 꾸미기 창(V). 플레이어, NPC, 등산객, 함께하기 상대 모두 (campus-avatar.js, koop/) -->
 <script src="textures.js"></script><!-- Higgsfield 실사 텍스처: 외벽, 옥상, 바닥 (textures.js, tex/) -->
 <script src="facade-opening.js"></script>
@@ -2145,7 +2146,7 @@ if(HK("init",window.__g)!==true)welcome();
 <!-- 두레문예관(67동): 곡면 녹청 유리 커튼월, 석재 줄눈 판, 계단식 매스와 옥상 유리띠, 현판, 화강석 계단 광장, 화단, 구형 가로등, ?dure=0 끄기 (dure.js) -->
 <script src="gate-plaza.js"></script><!-- 정문 광장: 절차 정문(ㄱ, ㅅ, ㄷ), 판석, 교표 인레이, 천창, 석벽, T자 가로등, 진입로 유도선과 노면 글자, 광장 지형 고르기, window.GatePlaza, ?gplaza=0 끄기 (gate-plaza.js) -->
 <script src="gate-fence.js"></script><!-- 정문 옆 관악산 쪽 울타리와 나무 띠: 진입로 서쪽 인도 바깥 철제 난간, 볼라드, 나무 세 줄, 난간 충돌(쥐구멍 둘), window.GateFence, ?fence=0 끄기 (gate-fence.js) -->
-<script src="nature-kit.js"></script><!-- 식물원, 등산로 공용 도구: 나무꼴, 물 재질, 글자 아틀라스, 거리 인스턴서 (nature-kit.js) -->
+<script src="trees.js"></script><!-- 나무: 모든 모듈이 심은 나무를 실제 가지 뼈대와 사진 잔가지로 한데 모아 그린다. 계절, 바람, 먼 그림판. ?trees=0 이면 옛 모양 (trees.js, tree-grow.js, trees/) --><script src="nature-kit.js"></script><!-- 식물원, 등산로 공용 도구: 나무꼴, 물 재질, 글자 아틀라스, 거리 인스턴서 (nature-kit.js) -->
 <script src="garden.js"></script><!-- 관악산공원 야외식물원(데크, 흙길, 로프 울타리, 구역 화단, 안내판, 정자)과 호수공원 연못(석축, 섬, 육각정 자하정), window.Garden, ?garden=0 끄기 (garden.js) -->
 <script src="trails.js"></script><!-- 관악산 등산 코스 셋(계곡길, 공대 계곡길, 자운암 능선길): 흙길, 계단, 이정표, 길가 숲, 계곡물, 소, 돌다리, window.Trails, ?trails=0 끄기 (trails.js) -->
 <script src="pavilion.js"></script><!-- 관악산 숲속 이름 없는 작은 건물을 정자(팔각정, 육각정, 사각정)로: 단청, 마루, 계단, 돌 기단, 기둥만 충돌, 마루에 앉기(E), window.Pavilion, ?pavilion=0 끄기 (pavilion.js) -->
@@ -2183,7 +2184,7 @@ if(HK("init",window.__g)!==true)welcome();
 <!-- (idle-mods.js가 쉬는 틈에 읽음) rooms.js: 작은 실내 공간 엔진(window.Rooms, 방마다 캠퍼스와 따로 떨어진 3D 공간, 열려 있는 동안 window.__indoor로 본 장면 그리기를 쉼), room-danfung.js: 36동 단풍 동방 B102와 합주실 B101 -->
 <!-- (idle-mods.js가 쉬는 틈에 읽음) snupi-lab.js: 138동 컴퓨터연구소 3D 실내 공간(5층 SNUPI 연구실 512호 & 6층 민상렬 홀, 270도 통유리 관악산 파노라마 전망, 4가지 날씨 분위기, 야외 옥상 정원, 3인칭/1인칭 산책), window.SnupiLab (snupi-lab.js) -->
 <!-- (idle-mods.js가 쉬는 틈에 읽음) npc-possess.js: 유저형 로밍 NPC(2줄 이름표, 발밑 링, 이모트, 활발한 산책) & 영혼 빙의(Soul Shift, 원래 몸 자율 대기, 연쇄 빙의, 8대 신분 고유 행동/버프/속마음/도감, 단축키 G), window.NpcPossess (npc-possess.js) -->
-<script src="idle-mods.js" data-idle="rooms.js room-danfung.js gfx-beauty.js lecture-fun.js jaha-life.js retaining-walls-build.js engineering-overpass.js south-street-exteriors.js science-street-exteriors.js lower-engineering-exteriors.js campus-contact.js sk-hall.js ibk-center.js dure.js b138.js b300.js sculpture-studios.js snu-bear.js car-lights.js fleet-door-batch.js campus-footbridges.js trail-surfaces.js snu-facts.js engineering-falls-details.js streetscape.js road-north-details.js mountain-trail-art.js residence-courtyard.js road-east-fixtures.js flowerbeds.js job-coop.js snupi-lab.js npc-possess.js vehicle-garage.js moon-eclipse.js air-rides.js memes.js atlas-head-exhibit.js bike-rack.js suggest.js streetview.js festival-days.js mishaps.js rpg-endgame.js special-npcs.js parody.js campus-dining.js kit-roof.js campus-dressing.js"></script><!-- 첫 화면에 필요 없는 놀이 및 확장 모듈은 게임이 뜬 뒤 쉬는 틈에 차례로 읽는다 (idle-mods.js, tools/loadsize.js) -->
+<script src="idle-mods.js" data-idle="rooms.js room-danfung.js gfx-beauty.js lecture-fun.js jaha-life.js retaining-walls-build.js center-grounds.js engineering-overpass.js south-street-exteriors.js science-street-exteriors.js lower-engineering-exteriors.js campus-contact.js sk-hall.js ibk-center.js dure.js b138.js b300.js sculpture-studios.js snu-bear.js fleet-kit.js car-lights.js fleet-door-batch.js campus-footbridges.js trail-surfaces.js snu-facts.js engineering-falls-details.js streetscape.js road-north-details.js mountain-trail-art.js residence-courtyard.js road-east-fixtures.js flowerbeds.js job-coop.js snupi-lab.js npc-possess.js vehicle-garage.js moon-eclipse.js air-rides.js memes.js atlas-head-exhibit.js bike-rack.js suggest.js streetview.js festival-days.js mishaps.js rpg-endgame.js special-npcs.js parody.js campus-dining.js kit-rail.js kit-yard.js kit-nature.js kit-roof.js campus-dressing.js kit-street.js kit-facade.js"></script><!-- 첫 화면에 필요 없는 놀이 및 확장 모듈은 게임이 뜬 뒤 쉬는 틈에 차례로 읽는다 (idle-mods.js, tools/loadsize.js) -->
 <script src="rpg-grow.js"></script><!-- 성장 심화: 행동으로 오르는 솜씨 5가지, 잠과 컨디션, 인연 약속과 ♥5 혜택, 주간 시험과 회고, 사건 카드 솜씨 선택지 (rpg-grow.js, window.Grow) -->
 <script src="rpg-peak.js"></script><!-- 고레벨 성장과 엔드게임: 전문화(Lv 15), 명성(Lv 20, 상한 Lv 40 뒤에도), 주간 도전, 기말 주간 연쇄 보스, 숨은 탐험 기록, 탈것 도장, 명예의 벽, 새 학기 (rpg-peak.js) -->
 <script src="rpg-tree.js"></script><script src="skills-ext.js"></script><!-- 월드 기술(MP, 대기 시간, 빠른 칸 1~5), 직업 고유 기술, 스킬 상시 효과 연결 (skills-ext.js) --><script src="vitals.js"></script><script src="orbs.js"></script><!-- 구슬 게이지(HP, MP, 기력 유리 구슬, 설정에서 구슬/바)와 월드 회복 구슬(전투, 사건, 채집 때 떨어짐, 회복 샘), window.Orbs (orbs.js) --><!-- HP, MP, 기력 세 줄 바와 초상, 쓰러짐과 랜덤 리스폰, 보건진료소, 상태 이상 아이콘, 피해 숫자, 레벨업 연출, 캐릭터 정보 창, window.Vitals (vitals.js) --><!-- 통합 스킬트리: 공통 5갈래 80노드, 전직별 직업 트리, 전투 기술, 생활 기술, 노드 그래프 화면 (rpg-tree.js) -->

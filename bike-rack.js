@@ -18,6 +18,8 @@
      구역 밖에서 내리려 하면 한 번 막고, 6초 안에 다시 누르면 견인료를 물고 두고 간다.
      movement.js 는 Move.on("ride")로 알림을 받고, 규칙은 여기 gate()에 묻는다.
    - 빌린 자리에서는 세워 둔 전기자전거가 한 대 줄고, 반납하면 그 구역에 다시 선다.
+   - 2026-12-26: 부품 상자가 켜져 있으면 거치대와 탈것은 kit-yard.js 가 블렌더 부품으로 놓는다(API.kit). 자리마다 한 번만 놓고
+     빌린 한 대만 숨겼다 다시 보인다. 부품을 못 받으면(?kit=0, WebGL1) 위의 인스턴스 통이 그대로 나온다.
 
    API: window.BikeRack = { ready, spots(), nearest(x,z,kind), inZone(x,z,kind), count(), props(),
                             gate(phase,x,z,kind), took(x,z,kind), FEE, ZONE } */
@@ -41,7 +43,7 @@ const FAR=260;      // 이보다 멀면 바닥 표시를 숨긴다(m)
 const API=window.BikeRack={ready:false,FEE,ZONE,REACH,
   spots:()=>SPOTS.slice(),count:()=>SPOTS.length,
   nearest,inZone,gate,took,at,offer,front,closest,stock,
-  props:()=>({rack:rackIM?rackIM.count:0,bike:bikeIM?bikeIM.count:0,ebike:ebIM?ebIM.count:0,
+  props:()=>Y?kitCount():({rack:rackIM?rackIM.count:0,bike:bikeIM?bikeIM.count:0,ebike:ebIM?ebIM.count:0,
               share:shIM?shIM.count:0,placed:PLACED.length})};
 
 let G=null,SPOTS=[],mesh=null,lastPay=0;
@@ -235,7 +237,48 @@ function vehMesh(kind,max){
   G.scene.add(im);return im;
 }
 
-function props(){
+/* ───────── 부품 상자로 그리기 ─────────
+   yard 는 kit-yard.js 가 넘겨주는 도구: face(x,z) 가까운 벽을 보는 방향, park(종류,x,z,yaw) 탈것 하나, rack(x,z,yaw,{...}) 거치대 줄.
+   park 와 rack 은 {x,z,show(bool)} 을 돌려준다. 거치대에는 공유 자전거 옆에 개인 자전거도 섞어 세운다 */
+let Y=null;
+const COVER={r38:0x4d8a68,r39:0x4d8a68,r40:0x4d8a68,r46:0x9fb0b8,r54:0x9fb0b8,r73:0x9fb0b8,r52:0x8c979d};// 지붕 있는 거치대(로드뷰와 OSM 기록): 933동 녹색 덮개, 902동 차양
+API.kit=function*(yard){
+  Y=yard;
+  for(const sp of SPOTS){
+    const st=stock(sp),R=seeded(hash(sp.id)+29),[cx,cz]=sp._c||(sp._c=clearAt(sp.x,sp.z)),yaw=sp._yaw=yard.face(cx,cz);
+    sp._v=[];
+    if(sp.k==="pm"){
+      const list=[];for(const k of ["share","ebike"])for(let j=0;j<(st[k]||0);j++)list.push(k);
+      list.forEach((kind,k)=>{const lx=(k-(list.length-1)/2)*GAP,x=cx+lx*Math.cos(yaw),z=cz-lx*Math.sin(yaw);sp._v.push({kind,...yard.park(kind,x,z,yaw+(R()-.5)*.16)});});
+    }else for(const v of yard.rack(cx,cz,yaw,{n:sp.k==="rental"?6:5,share:st.cycle||0,fill:sp.k==="rental"?.12:.35+R()*.35,roof:COVER[sp.id]}))sp._v.push({kind:"cycle",...v});
+    yield;
+  }
+  kitRefresh();clearInterval(timer);timer=setInterval(()=>{try{hint();}catch(e){console.warn("[BIKERACK]",e);}},600);
+};
+function kitRefresh(){
+  PLACED.length=0;
+  for(const sp of SPOTS){
+    let gone=rented&&rented.id===sp.id?rented.kind:null;   // 내가 타고 나온 한 대는 자리에 없다
+    for(const v of sp._v||[]){
+      const away=v.kind===gone;if(away)gone=null;
+      if(v.away!==away&&(away||v.away)){v.show(!away);v.away=away;}
+      if(!away)PLACED.push({kind:v.kind,x:v.x,z:v.z,id:sp.id,name:spotName(sp)});
+    }
+  }
+}
+function kitCount(){
+  const P=G&&G.P,o={rack:0,bike:0,ebike:0,share:0,placed:PLACED.length,kit:true};if(!P)return o;
+  for(const s of SPOTS)if(s._v&&s.k!=="pm"&&Math.hypot(s.x-P.x,s.z-P.z)<SHOW)o.rack++;
+  for(const p of PLACED)if(Math.hypot(p.x-P.x,p.z-P.z)<SHOW)o[p.kind==="cycle"?"bike":p.kind]++;
+  return o;
+}
+
+function props(old){
+  // 부품 상자가 켜져 있으면 kit-yard.js 를 기다린다. 부품을 못 받았다고 하면 옛 모양으로
+  if(!old&&window.Kit&&!Kit.off){
+    let n=0;const iv=setInterval(()=>{const K=window.KitYard;if(Y)clearInterval(iv);else if(K?.state==="off"||(!K&&++n>90)){clearInterval(iv);props(true);}},1000);
+    return;
+  }
   const AL=window.AssetLib,TH=window.THREE;
   if(!AL||!AL.get||!TH)return;
   // 거치대 모양은 street-props.js 의 스테인리스 U자관을 쓰고, 꺼져 있으면 예전 모델을 받는다
@@ -255,6 +298,7 @@ function props(){
 }
 
 function refresh(force){
+  if(Y)return kitRefresh();
   if(!rackIM||!G||!G.P)return;
   const TH=window.THREE,P=G.P;
   if(!force&&lastAt&&Math.hypot(P.x-lastAt[0],P.z-lastAt[1])<MOVED)return;

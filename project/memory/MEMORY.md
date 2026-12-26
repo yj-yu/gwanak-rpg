@@ -104,3 +104,4 @@
 - [gwanak-lecture-links](gwanak-lecture-links.md) — 수업 📚 더 알아보기 외부 학습 링크 lecture-links.json(45과목 216개, 카드 229개), 고르는 기준, 막힌 출처, 가끔 `node tools/checklinks.js`로 다시 확인
 - [coordination.md](coordination.md): 여러 세션 병렬 작업 방법, 에이전트 공통 규칙, 정기 작업, tools/merge.sh
 - [gwanak-rooms](gwanak-rooms.md) — 작은 실내 공간 엔진 rooms.js(window.Rooms): 방마다 캠퍼스와 따로 떨어진 3D 공간, 36동 단풍 동방과 합주실 room-danfung.js, 새 방 넣는 법
+- [gwanak-center-grounds](gwanak-center-grounds.md) — 60동 진입로, 잔디광장 아래 회랑, 관정관 화단과 주차, 102동 포치, 73동 앞 옹벽(center-grounds.js)

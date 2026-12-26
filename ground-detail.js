@@ -20,6 +20,9 @@ const SEASON={
   summer:["#647a3f","#747a4b","#87765e","#6d5e48","#807865","#6c5c47","#87894f"],
   autumn:["#8b8551","#8e8055","#8c7a60","#8d6c40","#857b67","#7b6347","#a8935f"],
   winter:["#a69468","#9a8763","#8a7a64","#836a4d","#867e6e","#75624d","#b7a578"]};
+/* 나무 밑: [낙엽이 물러나는 만큼, 맨흙이 물러나는 만큼, 낙엽 사이로 올라온 풀과 이끼]. 실제 캠퍼스 비탈은 봄, 여름에 풀과 덤불이 덮고 가을에야 낙엽이 덮는다(로드뷰 2026-08) */
+const UNDER={spring:[.20,.17,.62],summer:[.27,.22,.80],autumn:[.02,.02,.14],winter:[.08,0,0]};
+const MOSS={spring:"#64733f",summer:"#566b36",autumn:"#7b7748",winter:"#8f8460"};
 const wait0=()=>new Promise(r=>setTimeout(r,0));
 const loadImage=src=>new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src;});
 const LIN=new Float32Array(256);for(let i=0;i<256;i++){const s=i/255;LIN[i]=s<=.04045?s/12.92:Math.pow((s+.055)/1.055,2.4);}
@@ -31,7 +34,7 @@ function sampler(t,srgb,R){t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.Linear
 
 const U={gdPack:{value:null},gdArr:{value:null},gdNrm:{value:null},gdMask:{value:null},gdMB:{value:new T.Vector4(0,0,1,1)},
   gdPr:{value:new T.Vector4(1e6,1e6,-1e6,-1e6)},gdT:{value:Array.from({length:7},()=>new T.Color())},gdMean:{value:LAYERS.map(()=>new T.Vector3(.2,.2,.2))},
-  dAsph:{value:null},dPave:{value:null},dAmt:{value:1},dDry:{value:0}};
+  gdUnder:{value:new T.Vector3()},gdSnow:{value:0},gdMoss:{value:new T.Color()},dAsph:{value:null},dPave:{value:null},dAmt:{value:1},dDry:{value:0}};
 API.uniforms=U;
 
 /* 낮음: 잔디, 흙, 낙엽, 아스팔트의 명암비(평균 0.5)를 한 장에 */
@@ -99,7 +102,7 @@ function scanTrees(G){const list=[],m=new T.Matrix4();
 /* ───────── 셰이더 ───────── */
 const HEAD=low=>`#include <common>
 varying vec2 vWXZ;varying float vWY;varying vec3 vWN;
-uniform sampler2D gdMask;uniform vec4 gdMB,gdPr;uniform vec3 gdT[7];uniform float dAmt,dDry;
+uniform sampler2D gdMask;uniform vec4 gdMB,gdPr;uniform vec3 gdT[7];uniform float dAmt,dDry;uniform vec3 gdUnder,gdMoss;
 ${low?"uniform sampler2D gdPack;":"uniform sampler2D dAsph,dPave;uniform mediump sampler2DArray gdArr,gdNrm;uniform vec3 gdMean[6];"}
 vec3 gdBump=vec3(0.0);
 const mat2 gdR1=mat2(0.819,0.574,-0.574,0.819);const mat2 gdR2=mat2(-0.454,0.891,-0.891,-0.454);
@@ -131,20 +134,24 @@ const BODY=low=>`#include <map_fragment>
   float inPr=step(gdPr.x,vWXZ.x)*step(vWXZ.x,gdPr.z)*step(gdPr.y,vWXZ.y)*step(vWXZ.y,gdPr.w)*smoothstep(${((API.ALPHA*.5+API.PRACTICE_ALPHA*.5)/255+.02).toFixed(4)},${((API.ALPHA*.5+API.PRACTICE_ALPHA*.5)/255-.02).toFixed(4)},ca);
   float slope=1.0-clamp(normalize(vWN).y,0.0,1.0),steep=smoothstep(0.09,0.26,slope+(n2-0.5)*0.07);
   float wall=M.b*(1.0-inPr),wk=smoothstep(0.62,0.78,wall+(n3-0.5)*0.30+(n4-0.5)*0.22);
-  float bare=M.r+(n1-0.5)*0.40+(n2-0.5)*0.34+(n3-0.5)*0.22+(n4-0.5)*0.14+steep*0.26+wk*0.55;
+  float wood=smoothstep(0.16,0.62,M.g)*(1.0-inPr);
+  float bare=M.r-wood*gdUnder.y+(n1-0.5)*0.40+(n2-0.5)*0.34+(n3-0.5)*0.22+(n4-0.5)*0.14+steep*0.26+wk*0.55;
   bare=mix(bare,1.0-0.85*clamp((s.g-s.r+0.0196)*10.2,0.0,1.0)+(n3-0.5)*0.4+(n4-0.5)*0.2,inPr);
-  float lit=(M.g+(n1-0.5)*0.36+(n2-0.5)*0.44+(n3-0.5)*0.32+(n4-0.5)*0.18+dDry*0.16)*(1.0-inPr);
+  float lit=(min(M.g,0.70)-gdUnder.x+(n1-0.5)*0.36+(n2-0.5)*0.44+(n3-0.5)*0.32+(n4-0.5)*0.18+dDry*0.16)*(1.0-inPr);
   float wd=0.055+min(0.30,d*0.0045);
   // 마른 풀 얼룩: 한지형 잔디가 아니라 들잔디라 봄에도 누런 자리가 남는다
   vec3 tg=mix(gdT[0],gdT[6],smoothstep(0.46,0.80,n1*0.55+n2*0.45)*0.48);tg*=mix(vec3(1.0),vec3(0.80,0.93,0.76),smoothstep(0.62,0.80,gdN(vWXZ/5.3+19.0))*0.7);
+  // 나무 밑 풀은 짙은 이끼빛과 섞이고, 낙엽 사이로 새순이 올라온다
+  tg=mix(tg,gdMoss*(0.86+0.34*n3),wood*(0.35+0.45*n2));
+  float sprout=gdUnder.z*smoothstep(0.34,0.72,n3*0.45+n4*0.30+n2*0.25);
  ${low?`
   float ks=smoothstep(-wd,wd,bare-0.60+(K.g-K.r)*0.09),kw=smoothstep(-wd*2.0,wd*2.0,bare-0.40+(K.g-K.r)*0.08)*(1.0-ks),kl=smoothstep(-wd,wd,lit-0.55+(K.b-1.0)*0.10);
   nc=mix(tg*mix(1.0,K.r,1.15),gdT[1]*mix(K.r,K.g,0.55),kw);
-  nc=mix(nc,mix(gdT[2],gdT[4],steep)*K.g,ks);nc=mix(nc,mix(gdT[3],gdT[5],smoothstep(0.52,0.60,gdN(vWXZ/17.0+4.0)))*mix(1.0,K.b,0.9),kl);`:`
+  nc=mix(nc,mix(gdT[2],gdT[4],steep)*K.g,ks);nc=mix(nc,mix(gdT[3],gdT[5],smoothstep(0.52,0.60,gdN(vWXZ/17.0+4.0)))*mix(1.0,K.b,0.9)*1.12,kl*(1.0-sprout*0.85));`:`
   vec4 g=gdMat(0,0.60,far);float h=g.a,ks=0.0,kl=0.0,kw=0.0;nc=tg*g.rgb;int top=0;
   if(bare>0.18){vec4 w=gdMat(1,0.42,far);kw=smoothstep(-wd*1.7,wd*1.7,bare-0.40+(w.a-h)*0.16);nc=mix(nc,gdT[1]*w.rgb,kw);h=mix(h,w.a,kw);if(kw>0.5)top=1;}
   if(bare>0.36){int l=steep+(n3-0.5)*0.5>0.62?4:2;vec4 w=gdMat(l,0.8,far);ks=smoothstep(-wd,wd,bare-0.60+(w.a-h)*0.24);nc=mix(nc,gdT[l]*w.rgb,ks);h=mix(h,w.a,ks);if(ks>0.5)top=l;}
-  if(lit>0.30){int l=gdN(vWXZ/17.0+4.0)+(n3-0.5)*0.15>0.57?5:3;vec4 w=gdMat(l,l==3?0.62:0.55,far);kl=smoothstep(-wd,wd,lit-0.55+(w.a-0.5)*0.34);nc=mix(nc,gdT[l]*w.rgb,kl);h=mix(h,w.a,kl);if(kl>0.5)top=l;}
+  if(lit>0.30){int l=gdN(vWXZ/17.0+4.0)+(n3-0.5)*0.15>0.57?5:3;vec4 w=gdMat(l,l==3?0.62:0.55,far);kl=smoothstep(-wd,wd,lit-0.55+(w.a-0.5)*0.34);kl*=1.0-sprout*0.85;nc=mix(nc,gdT[l]*w.rgb*1.12,kl);h=mix(h,w.a,kl);if(kl>0.5)top=l;}
   nc*=mix(0.76+0.42*h,0.96,far);
   float nk=(1.0-smoothstep(10.0,36.0,d))*(1.0-paint);if(nk>0.01)gdRelief(top,0.62*nk);`}
   // 벽 밑: 흙때와 빗물 튄 자국, 접지 그늘
@@ -177,17 +184,39 @@ function hook(mat){
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>",HEAD(low)).replace("#include <map_fragment>",BODY(low));
     if(!low)sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(normal+mat3(viewMatrix)*gdBump);");};
   mat.onBeforeCompile.gwWraps=prev;
-  mat.customProgramCacheKey=function(){const key=prevKey!==base.customProgramCacheKey?prevKey.call(this):prev!==base.onBeforeCompile?String(prev):"";return key+"|gd1"+(API.low?"L":"H");};
+  mat.customProgramCacheKey=function(){const key=prevKey!==base.customProgramCacheKey?prevKey.call(this):prev!==base.onBeforeCompile?String(prev):"";return key+"|gd2"+(API.low?"L":"H");};
   mat.needsUpdate=true;}
+/* campus-dressing.js 가 숲과 비탈에 덮는 낙엽, 바크, 흙 조각은 한 장을 늘린 짙은 고동색이라 봄, 여름에도 언덕 전체가 갈색이었다.
+   같은 재질에 고리를 이어 붙여 세계 좌표 잡음으로 군데군데 걷어 내 밑의 풀, 이끼(위 셰이더)가 보이게 하고, 남은 곳은 색을 밝힌다. 가을에는 거의 그대로 둔다 */
+let dressed=false;
+function dressHook(mat){
+  dressed=true;if(mat.userData.gdDress)return;mat.userData.gdDress=1;const prev=mat.onBeforeCompile,key=mat.customProgramCacheKey;
+  mat.onBeforeCompile=function(sh,r){prev.call(this,sh,r);sh.uniforms.gdUnder=U.gdUnder;sh.uniforms.gdSnow=U.gdSnow;
+    sh.vertexShader="varying vec2 vGdW;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvGdW=(modelMatrix*vec4(position,1.0)).xz;");
+    sh.fragmentShader=`varying vec2 vGdW;uniform vec3 gdUnder;uniform float gdSnow;
+float gdDH(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float gdDN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gdDH(i),gdDH(i+vec2(1,0)),f.x),mix(gdDH(i+vec2(0,1)),gdDH(i+vec2(1,1)),f.x),f.y);}
+`+sh.fragmentShader.replace("#include <alphamap_fragment>",`{ float gl=floor(vG.y+0.5),litter=step(1.5,gl)*step(gl,2.5)+step(3.5,gl)*step(gl,4.5),soil=step(gl,0.5);
+  if(litter+soil>0.5){
+    float n=gdDN(vGdW/6.3)*0.42+gdDN(vGdW/1.9+7.0)*0.34+gdDN(vGdW*1.7+3.0)*0.24,cut=0.5+gdUnder.z*(litter>0.5?0.17:0.02)-0.22*(1.0-gdUnder.z);
+    diffuseColor.a*=mix(0.04+0.30*(1.0-gdUnder.z),1.0,smoothstep(cut-0.09,cut+0.09,n));
+    float lum=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722));
+    vec3 dry=mix(lum*vec3(1.14,0.98,0.74),diffuseColor.rgb,0.45)*mix(1.0,gl>3.5?2.1:1.45,litter);
+    diffuseColor.rgb=mix(dry,diffuseColor.rgb,clamp(gdSnow*1.5,0.0,1.0));// 눈이 덮은 만큼은 흰 채로 둔다
+  } }
+#include <alphamap_fragment>`);};
+  mat.customProgramCacheKey=function(){return key.call(this)+"|gd";};mat.needsUpdate=true;}
 let season="";
-function applySeason(){const s=document.body.dataset.season||"spring";if(s===season)return;season=s;(SEASON[s]||SEASON.spring).forEach((c,i)=>U.gdT.value[i].set(c));}
+function applySeason(){const s=document.body.dataset.season||"spring";if(s===season)return;season=s;(SEASON[s]||SEASON.spring).forEach((c,i)=>U.gdT.value[i].set(c));U.gdUnder.value.fromArray(UNDER[s]||UNDER.spring);U.gdMoss.value.set(MOSS[s]||MOSS.spring);}
 /* asph, pave: textures.js 가 도로와 같이 쓰는 타일을 만드는 함수 */
 API.install=async function(G,ground,paveTiles){
   const R=G.renderer;let low=lowNow();
   if(!low&&!(await buildArrays(R)&&await paveTiles(U)))low=true;
   if(low&&!await buildPack(R))return false;
   API.low=low;U.dDry.value=window.TEXTURES?.dry||0;applySeason();buildMask(G,R);scanTrees(G);hook(ground.material);
-  let busy=false,n=0;setInterval(async()=>{applySeason();if(++n%6===0&&n<200)scanTrees(G);
+  let busy=false,n=0;setInterval(async()=>{applySeason();U.gdSnow.value=+window.GfxPlus?.snow?.()||0;
+    if(!dressed)window.CampusDressing?.root?.traverse(o=>{if(o.material?.name==="dress-ground")dressHook(o.material);});// 단장 조각이 처음 놓이면 1초 안에 고리를 건다
+    if(++n%6===0&&n<200)scanTrees(G);
     const want=lowNow();if(want===API.low||busy)return;busy=true;
     try{if(want?await buildPack(R):await buildArrays(R)&&await paveTiles(U)){API.low=want;ground.material.needsUpdate=true;}}finally{busy=false;}},1000);
   API.ready=true;return true;};

@@ -115,7 +115,7 @@ function run(G){
   const OV=5;const Ae=Lh/2+OV,Be=Wh/2+OV;const LIFT=1.35,BULGE=1.0,TH=0.5;
   const yE=y3+0.35;const dR=Be*0.56;const Ar=Ae-dR,Br=Be-dR;const yR=yE+TH+dR*0.36;const yG=yR+Br*0.58;
 
-  const K={roof:col("#e6eaee"),ridge:col("#8d939a"),fascia:col("#e2e0da"),soffit:col("#c9c7c1"),gable:col("#6e6a66"),gableTrim:col("#d8d4cb"),
+  const K={roof:col("#e6eaee"),ridge:col("#8d939a"),fascia:col("#e2e0da"),soffit:col("#77787a"),gable:col("#6e6a66"),gableTrim:col("#d8d4cb"),
     brick:col("#8f9195"),brickDark:col("#7c7f84"),stone:col("#c9c6be"),stoneW:col("#b8b4ab"),pave:col("#d5d1c8"),panel:col("#5d6168"),fasciaDark:col("#4a4e54"),
     core:col("#bdbbb5"),rail:col("#eef0f0"),tower:col("#66696d"),canopy:col("#d0cec8"),trunk:col("#6a4b35"),
     juniper:col("#4f7a32"),shrub:col("#48663a"),soil:col("#5d4a3a"),rock:col("#c0b6a4"),metal:col("#9aa0a6")};

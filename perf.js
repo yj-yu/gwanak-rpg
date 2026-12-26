@@ -66,6 +66,34 @@ if(ON){
 const SMALLWIN=Math.min(innerWidth||9999,innerHeight||9999)<760&&(()=>{try{if((navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4)return true;return !matchMedia("(hover:hover) and (pointer:fine)").matches;}catch(e){return true;}})();
 const MOBILE=SMALLWIN||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"")||(/Macintosh/.test(navigator.userAgent||"")&&navigator.maxTouchPoints>1)||(()=>{try{return matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<820;}catch(e){return false;}})();
 window.__isMobile=MOBILE;
+if(QS.get("perf")==="1"){const s=document.createElement("script");s.src="perf-hud.js";document.head.appendChild(s);}// 실제 기기에서 재는 판
+/* ───────── 창 크기 기억하기 ─────────
+   innerWidth, innerHeight 를 읽으면 브라우저는 그 자리에서 화면 배치를 다시 셈한다. 프레임마다 읽는 모듈이 여럿이라 휴대폰에서 한 프레임에 수십 ms 를 썼다.
+   처음 읽은 값을 적어 두고, 창 크기가 바뀌거나 0.5초가 지나면 다시 읽는다. ?vpcache=0 끄기 */
+if(QS.get("vpcache")!=="0")try{
+  const drops=[],drop=()=>{for(const f of drops)f();};
+  for(const k of ["innerWidth","innerHeight"]){
+    const d=Object.getOwnPropertyDescriptor(window,k);if(!d||!d.get||!d.configurable)continue;let v=0,at=-1e9;
+    drops.push(()=>{at=-1e9;});
+    Object.defineProperty(window,k,{configurable:true,enumerable:true,get(){const t=now();if(t-at>500){v=d.get.call(window);at=t;}return v;},set(n){if(d.set)d.set.call(window,n);at=-1e9;}});
+  }
+  for(const e of ["resize","orientationchange","fullscreenchange"])addEventListener(e,drop,true);if(window.visualViewport)visualViewport.addEventListener("resize",drop,true);
+}catch(e){}
+/* ───────── 타이머 나눠 돌리기 ─────────
+   모듈 수십 개가 저마다 setInterval(0.1~몇 초)을 돌린다. 여러 개가 한 프레임에 겹치면 화면이 툭 멈춘다.
+   한 프레임에 타이머 일이 예산을 넘으면 나머지는 다음 프레임에 이어서 한다. 순서는 그대로이고 늦어지는 것은 몇 프레임이다.
+   0.1초보다 잦은 타이머, 숨은 탭, 프레임이 멈춘 때에는 손대지 않는다. ?spread=0 끄기 */
+if(QS.get("spread")!=="0"){
+  const si=window.setInterval,ci=window.clearInterval,ct=window.clearTimeout,LIMIT=MOBILE?3:5,W=[],rec=new Map();let spent=0,frameAt=-1e9;// 밀린 지 0.25초가 넘으면 예산을 늘려 늦어도 1초 안에는 모두 돈다
+  const fire=r=>{const t=now();try{r.fn.apply(window,r.args);}finally{spent+=now()-t;}};
+  const turn=()=>{requestAnimationFrame(turn);frameAt=now();spent=0;while(W.length&&spent<LIMIT*Math.min(4,1+Math.max(0,frameAt-W[0].since-250)/250)){const r=W.shift();r.wait=false;if(!r.off)fire(r);}};requestAnimationFrame(turn);
+  window.setInterval=function(fn,ms,...args){
+    if(typeof fn!=="function"||!(ms>=100))return si.apply(window,arguments);
+    const r={fn,args,wait:false,off:false},id=si(()=>{if(r.wait)return;if(document.hidden||now()-frameAt>250||spent<LIMIT&&!W.length){fire(r);return;}r.wait=true;r.since=now();W.push(r);},ms);
+    rec.set(id,r);return id;};
+  const stop=(f,id)=>{const r=rec.get(id);if(r){r.off=true;rec.delete(id);}return f.call(window,id);};
+  window.clearInterval=function(id){return stop(ci,id);};window.clearTimeout=function(id){return stop(ct,id);};
+}
 const BUDGET=MOBILE?2.5:4,OFF=QS.get("bq")==="0";const Q=[];let started=false,firstFrame=false,pending=false;const st={done:0,ms:0,max:["",0],log:[]};
 function posOf(t){const o=t.at;if(!o)return null;if(typeof o==="function"){try{return o();}catch(e){return null;}}
   if(Array.isArray(o))return o;if(o.dong!=null){const g=window.__g;const b=g&&g.BYDONG&&g.BYDONG.get(String(o.dong));if(b&&b.c)return b.c;}if(o.x!=null)return [o.x,o.z];return null;}

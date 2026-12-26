@@ -224,7 +224,7 @@ function* build(G,R){const T=THREE,scene=G.scene,gH=(R&&R.groundHeight)||G.hAt;
       let ax=1,az=0;{let xx=0,zz=0,xz=0;for(const k of mem){const dx=X0+k%W+0.5-cx,dz=Z0+((k/W)|0)+0.5-cz;xx+=dx*dx;zz+=dz*dz;xz+=dx*dz;}const th=0.5*Math.atan2(2*xz,xx-zz);ax=Math.cos(th);az=Math.sin(th);}
       for(const s2 of set){if(++processed%64===0)yield;const [a,b]=s2.split(",").map(Number);const x=a/2+0.25,z=b/2+0.25,y=gH(x,z);cells.push([x,z,y]);
         // 경계석: 이웃 칸이 화단이 아니면 그 변에
-        for(const [da,db,ry] of [[1,0,0],[-1,0,0],[0,1,Math.PI/2],[0,-1,Math.PI/2]]){if(set.has(key(a+da,b+db)))continue;const ex=x+da*0.25,ez=z+db*0.25;curbs.push([ex,ez,gH(ex,ez),ry]);}
+        for(const [da,db,ry] of [[1,0,Math.PI/2],[-1,0,Math.PI/2],[0,1,0],[0,-1,0]]){if(set.has(key(a+da,b+db)))continue;const ex=x+da*0.25,ez=z+db*0.25;curbs.push([ex,ez,gH(ex,ez),ry]);}
         // 꽃: 칸마다 2~4송이(군락 또는 줄무늬 띠)
         const u=(x-cx)*az-(z-cz)*ax;const band=long?Math.floor(u/1.3+100)%4:Math.floor(hash(Math.floor(x/1.6),Math.floor(z/1.6))*4);
         const edgeCell=[[1,0],[-1,0],[0,1],[0,-1]].some(([da,db])=>!set.has(key(a+da,b+db)));
@@ -268,7 +268,9 @@ function* build(G,R){const T=THREE,scene=G.scene,gH=(R&&R.groundHeight)||G.hAt;
     // 흙: 겨울엔 눈
     const sc2=new T.Color(win?"#eef2f5":"#6b4f36");for(let i=0;i<soilM.count;i++)soilM.setColorAt(i,sc2);
     for(const m of [leafM,flM,soilM]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
-    flM.visible=!win;sd=r0;API.stats.season=s;}
+    flM.visible=!win;sd=r0;API.stats.season=s;kitBeds(s);}
+  // 꽃과 잎은 스캔 잎으로 만든 포기로 바꿔 심는다(kit-nature.js). 부품을 못 받으면 위의 카드가 그대로 남는다
+  function kitBeds(s){const N=window.KitNature;if(!N||N.off)return;N.loaded.then(ok=>{if(ok&&API.stats.season===s&&N.beds(plant,PAL[s]||PAL.spring,s))for(const m of [leafM,flM])m.layers.mask=0;});}
   API.apply=apply;API.season=()=>seasonNow(G);let cur=null;
   const check=()=>{const s=seasonNow(G);if(s!==cur){cur=s;apply(s);}};check();
   for(const m of [curbM,soilM,leafM,flM])m.computeBoundingSphere();

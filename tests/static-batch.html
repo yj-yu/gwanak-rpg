@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><title>묶어 그리기 시험</title><style>body{margin:0;background:#333}</style><body>
+<script src="../three.min.js"></script><script src="../scene-rest.js"></script>
+<script>
+/* 게임 없이 static-batch.js 만 시험한다. 여러 모양(인덱스 있음, 없음, 재질 여럿, 정점색, 그림, 기운 자리, 비스듬한 크기)을 흩어 놓고
+   묶어 그린 화면과 원래대로 그린 화면이 같은지, 움직이거나 바뀐 물체가 바로 풀리는지 본다. tests/static-batchtest.cjs 가 쓴다 */
+const T=THREE,R=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});R.setPixelRatio(1);R.setSize(640,400);document.body.appendChild(R.domElement);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap;
+const S=new T.Scene(),C=new T.PerspectiveCamera(55,1.6,.1,600);S.background=new T.Color(0x88aacc);S.fog=new T.Fog(0x88aacc,80,300);
+const sun=new T.DirectionalLight(0xffffff,2.5);sun.position.set(30,60,20);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-60,right:60,top:60,bottom:-60,far:200});sun.shadow.mapSize.set(1024,1024);S.add(sun,sun.target,new T.HemisphereLight(0xaaccff,0x665544,1));
+let q=7;const rnd=()=>(q=(q*16807)%2147483647)/2147483647;
+const cv=document.createElement("canvas");cv.width=cv.height=64;const x=cv.getContext("2d");x.fillStyle="#c96";x.fillRect(0,0,64,64);x.fillStyle="#543";for(let i=0;i<8;i++)x.fillRect(0,i*8,64,2);const map=new T.CanvasTexture(cv);map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;
+const hooked=new T.MeshLambertMaterial({color:0x99bb88});hooked.onBeforeCompile=s=>{s.vertexShader="varying float vH;varying vec3 vW;\n"+s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvH=position.y;vW=(modelMatrix*vec4(position,1.)).xyz;");s.fragmentShader="varying float vH;varying vec3 vW;\n"+s.fragmentShader.replace("#include <color_fragment>","diffuseColor.rgb*=.5+.5*step(.5,fract(vH*2.))*step(.3,fract(vW.x));");};hooked.customProgramCacheKey=()=>"hooked";
+const M=[new T.MeshStandardMaterial({map,roughness:.8}),new T.MeshLambertMaterial({vertexColors:true}),hooked,new T.MeshPhongMaterial({color:0x8899cc,side:T.DoubleSide}),new T.MeshStandardMaterial({color:0xddccaa,roughness:.4,metalness:.3})],hidden=new T.MeshLambertMaterial({visible:false});
+const color=g=>{const n=g.attributes.position.count,c=new Float32Array(n*3);for(let i=0;i<n*3;i++)c[i]=.3+.7*rnd();g.setAttribute("color",new T.BufferAttribute(c,3));return g;},root=new T.Group();root.position.set(3,0,-2);root.rotation.y=.4;S.add(root);const all=[];
+for(let i=0;i<90;i++){
+  const k=i%6;let g,m;if(k===0){g=new T.BoxGeometry(3,2+rnd()*4,3);m=[M[0],M[4],M[0],M[4],M[0],hidden];}else if(k===1){g=color(new T.IcosahedronGeometry(1.4,1));m=M[1];}else if(k===2){g=new T.CylinderGeometry(1,1.3,3,9);m=M[2];g.clearGroups();}else if(k===3){g=new T.TorusGeometry(1.2,.4,6,14);m=M[3];}else if(k===4){g=new T.SphereGeometry(1.3,10,7);m=M[4];}else{g=new T.BoxGeometry(2,2,2).toNonIndexed();g.clearGroups();m=M[0];}
+  const o=new T.Mesh(g,m);o.position.set((rnd()-.5)*70,1+rnd()*3,-10-rnd()*70);o.rotation.set(rnd()*.5,rnd()*6,rnd()*.4);if(i%7===0)o.scale.set(1.5,.6,1);o.castShadow=i%3!==0;o.receiveShadow=i%4!==1;(i%2?root:S).add(o);all.push(o);}
+const floor=new T.Mesh(new T.PlaneGeometry(200,200).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x777766}));floor.receiveShadow=true;S.add(floor);
+C.position.set(0,9,14);C.lookAt(0,2,-30);window.__g={scene:S,camera:C,renderer:R};
+const frame=()=>{R.info.autoReset=false;R.info.reset();R.render(S,C);const g=R.getContext(),p=new Uint8Array(640*400*4);g.readPixels(0,0,640,400,g.RGBA,g.UNSIGNED_BYTE,p);return {p,calls:R.info.render.calls,tris:R.info.render.triangles,err:g.getError()};};
+const diff=(a,b)=>{let n=0,m=0;for(let i=0;i<a.p.length;i+=4){const d=Math.max(Math.abs(a.p[i]-b.p[i]),Math.abs(a.p[i+1]-b.p[i+1]),Math.abs(a.p[i+2]-b.p[i+2]));if(d>6)n++;if(d>m)m=d;}return [n,m];};
+window.test=async()=>{
+  const out={},view=v=>{C.layers.__view=v;};let first=frame();
+  for(let i=0;i<200;i++){R.render(S,C);await new Promise(k=>setTimeout(k,60));const s=StaticBatch.stats();if(s.groups&&!s.busy&&s.veiled)break;}
+  for(let i=0;i<12;i++){R.render(S,C);await new Promise(k=>setTimeout(k,20));}
+  const on=frame();view(false);const off=frame();view(true);out.stats=StaticBatch.stats();out.on=[on.calls,on.tris,on.err];out.off=[off.calls,off.tris,off.err];out.same=diff(on,off);out.first=diff(first,off);
+  // 색 바꾸기는 바로 따라가고, 움직인 것과 재질을 바꾼 것은 스스로 그린다
+  M[4].color.set(0x44dd66);all[1].position.y+=2.5;all[4].material=M[3];all[9].visible=false;all[0].geometry.groups[0].count=0;const a=frame();view(false);const b=frame();view(true);out.changed=diff(a,b);out.after=StaticBatch.stats();
+  // 다른 카메라는 원래 메시로
+  const C2=C.clone();C2.layers=new T.Layers();C2.position.set(20,12,10);C2.lookAt(0,0,-30);C2.updateMatrixWorld();R.render(S,C2);const g=R.getContext(),p=new Uint8Array(4);g.readPixels(320,200,1,1,g.RGBA,g.UNSIGNED_BYTE,p);out.other=[...p];
+  // 쉬는 물체: 부모가 움직이면 아래가 따라오는지, 숨은 채 움직였다가 다시 보일 때 맞는지, 옮겨 붙였을 때 맞는지
+  const w=o=>{const m=new T.Matrix4();const c=[];for(let p=o;p;p=p.parent)c.unshift(p);for(const p of c)m.multiply(new T.Matrix4().compose(p.position,p.quaternion,p.scale));return m;},bad=()=>{S.updateMatrixWorld();let n=0;S.traverse(o=>{if(o.matrixAutoUpdate&&!w(o).elements.every((v,i)=>Math.abs(v-o.matrixWorld.elements[i])<1e-5))n++;});return n;};
+  out.rest=[bad()];const kid=root.children[3];root.position.x+=2;out.rest.push(bad());root.visible=false;for(let i=0;i<20;i++)S.updateMatrixWorld();root.position.z-=3;S.updateMatrixWorld();S.updateMatrixWorld();root.visible=true;out.rest.push(bad());
+  S.add(kid);out.rest.push(bad());kid.rotation.y+=1;out.rest.push(bad());kid.matrix.makeTranslation(9,9,9);out.rest.push(bad());S.position.y=.5;out.rest.push(bad());S.position.y=0;bad();
+  const ray=new T.Raycaster();ray.layers.set(0);for(let i=-9;i<10;i++){ray.setFromCamera(new T.Vector2(i/10,-.12),C);out.hits=(out.hits||0)+ray.intersectObjects(all).length;}out.err=String(StaticBatch.err||"");return out;};
+</script><script src="../static-batch.js"></script><script>window.ready=1;</script>
