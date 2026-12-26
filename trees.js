@@ -272,10 +272,10 @@ function material(kind,low,cover){
 }
 
 /* ───────── 자리표: 나무 하나에 48바이트. 자리(x,y,z)와 번호 | 회전과 세로 배율 | 가로 배율, 잎 색, 사라지는 거리, 크기 몫 ───────── */
-const ROWS={cap:0,n:0,a:null,x:null,y:null,z:null,r:null,k:null,part:null,on:null,h:null,dirty:[1e9,-1],free:[]};
+const ROWS={cap:0,n:0,a:null,x:null,y:null,z:null,r:null,k:null,part:null,on:null,h:null,g:null,dirty:[1e9,-1],free:[]};
 function grow(n){
   if(n<=ROWS.cap)return;let cap=Math.max(4096,ROWS.cap);while(cap<n)cap*=2;const H=Math.ceil(cap*3/TW);cap=Math.floor(TW*H/3);
-  const g=(A,Ty,k)=>{const b=new Ty(k);if(A)b.set(A);return b;},R=ROWS;R.a=g(R.a,Float32Array,TW*H*4);for(const k of ["x","y","z","r","k","h"])R[k]=g(R[k],Float32Array,cap);R.part=g(R.part,Uint8Array,cap);R.on=g(R.on,Uint8Array,cap);R.cap=cap;
+  const g=(A,Ty,k)=>{const b=new Ty(k);if(A)b.set(A);return b;},R=ROWS;R.a=g(R.a,Float32Array,TW*H*4);for(const k of ["x","y","z","r","k","h"])R[k]=g(R[k],Float32Array,cap);R.part=g(R.part,Uint8Array,cap);R.on=g(R.on,Uint8Array,cap);R.g=g(R.g,Uint32Array,cap);R.cap=cap;
   U.uTi.value?.dispose();const t=U.uTi.value=new T.DataTexture(R.a,TW,H,T.RGBAFormat,T.FloatType);t.needsUpdate=true;R.dirty=[1e9,-1];
 }
 function block(n){// 이어진 자리 n 개
@@ -293,6 +293,10 @@ function flush(r){
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,y0,TW,y1-y0+1,gl.RGBA,gl.FLOAT,R.a.subarray(y0*TW*4,(y1+1)*TW*4));
 }
 let stamp=1,PARTS=[],BY=[],sea="",seaT=null;
+// 카메라 둘레만 담고 움직일 때마다 차례가 바뀌는 모음(구역 단장, 숲길 고리): 나무를 자리로 알아보고 새로 온 나무만 적고 떠난 나무만 지운다
+const keyed=()=>({map:new Map(),free:[],gen:0}),keyOf=(x,z)=>Math.round(x*16)*4194304+Math.round(z*16);
+function take(s,id){if(!s.free.length){const at=block(256);for(let i=255;i>=0;i--)s.free.push(at+i);}const row=s.free.pop();s.map.set(id,row);ROWS.g[row]=s.gen;return row;}
+function sweep(s){for(const [id,row] of s.map)if(ROWS.g[row]!==s.gen){hide(row);s.map.delete(id);s.free.push(row);}}
 const hash=(x,z)=>{let n=Math.imul(Math.round(x*7),73856093)^Math.imul(Math.round(z*7),19349663);n=Math.imul(n^n>>>15,2246822507);n=Math.imul(n^n>>>13,3266489909);return (n^n>>>16)>>>0;};
 const pack=c=>{const q=v=>Math.round(Math.sqrt(clamp(v))*255);return q(c[0])<<16|q(c[1])<<8|q(c[2]);};
 const _c=[0,0,0];
@@ -436,7 +440,7 @@ async function load(){
     U.uSpray.value?.dispose();U.uBark.value?.dispose();U.uSpray.value=arrayTexture(sp,T.ClampToEdgeWrapping,low?1:4);U.uBark.value=arrayTexture(bk,T.RepeatWrapping,low?2:6);
     geo?.dispose();geo=geometry(B);fit(B);grow(1);dress();
     if(!mesh){mesh=new TreeMesh(geo,mats.near,mats.shade);farMesh=new FarMesh(mats.far);scene.add(mesh,farMesh);}else mesh.geometry=geo;
-    mesh.visible=farMesh.visible=true;API.active=true;API.ready=true;stamp++;wantBake=true;for(const q of srcs.values())q.mv=-1;scan();
+    mesh.visible=farMesh.visible=true;API.active=true;API.ready=true;stamp++;wantBake=true;for(const q of srcs.values())q.mv=-1;repaint();scan();
   }catch(e){console.warn("Trees",e);API.error=String(e&&e.stack||e);if(!API.ready)quit();}
   busy=false;
 }
@@ -457,15 +461,19 @@ function describe(o){
   let tall=0;if(w.crownOnly){const a=o.instanceMatrix.array;for(let i=0;i<o.count;i++)tall=Math.max(tall,a[i*16+5]*w.height);if(tall<2.3)return null;}
   return {h:w.height,w:w.width,kind:o.userData.sp||o.userData.woodKind||w.kind,crown:w.crownOnly};
 }
-function scan(){
-  if(!API.active)return;const G=window.__g,sc=G?.scene||scene;let n=0;
-  sc.traverse(o=>{
-    if(!o.isInstancedMesh||srcs.has(o))return;const d=describe(o);if(!d)return;
-    const q={o,d,mask:o.layers.mask,mv:-1,cv:-1,n:-1,vis:null,at:-1,cap:0,old:null};srcs.set(o,q);o.layers.mask=0;n++;
-  });
+const top=()=>window.__g?.scene||scene;
+function* scanSteps(){// 장면을 조금씩 훑어 새로 온 나무 메시를 찾는다
+  const st=[top()];let n=0,k=0;
+  while(st.length){
+    const o=st.pop();if(++k%700===0)yield;for(const c of o.children)st.push(c);if(!o.isInstancedMesh||srcs.has(o))continue;const d=describe(o);if(!d)continue;
+    srcs.set(o,{o,d,mask:o.layers.mask,mv:-1,cv:-1,n:-1,vis:null,at:-1,cap:0,old:null});o.layers.mask=0;n++;
+  }
   return n;
 }
-const shown=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true;};
+let looking=null;
+function scan(){if(!API.active)return 0;looking=null;const g=scanSteps();let r;do r=g.next();while(!r.done);return r.value;}
+// 보이는가: 숨긴 묶음 안에 있거나 장면에서 떨어져 나갔으면 아니다
+const shown=o=>{const s=top();for(;o;o=o.parent){if(!o.visible)return false;if(o===s)return true;}return false;};
 const near2=(list,v)=>{let h=v,o=null;for(const [w,k] of list){if(h<w)return k;h-=w;}return list[list.length-1][1];};
 const MIX={park:[[.40,"zelkova"],[.20,"cherry"],[.17,"maple"],[.10,"ginkgo"],[.09,"oak"],[.04,"magnolia"]],wood:[[.66,"oak"],[.12,"cherry"],[.11,"maple"],[.11,"zelkova"]],street:[[.44,"zelkova"],[.32,"cherry"],[.18,"ginkgo"],[.06,"oak"]],door:[[.50,"zelkova"],[.22,"cherry"],[.28,"maple"]],gate:[[.82,"zelkova"],[.18,"ginkgo"]],
   pinepark:[[.86,"pine"],[.10,"fir"],[.04,"metasequoia"]],pinewood:[[.95,"pine"],[.05,"fir"]]};
@@ -491,7 +499,6 @@ function dressKind(pine,ratio,c,s,x,z){
 const _q=new T.Quaternion(),_s=new T.Vector3(),_w=new T.Matrix4();
 function kindOf(q,x,z,ratio,i,h){
   const d=q.d,n=q.o.name||"",a=q.o.instanceColor?.array,c=a?[a[i*3],a[i*3+1],a[i*3+2]]:[1,1,1];
-  if(d.pool)return dressKind(d.kind==="pine",ratio,c,sea,x,z);
   if(d.street){const key=Math.round(x*10)*65536+Math.round(z*10);if(c[0]>1.5)known.set(key,"cherry");const k=known.get(key);if(k)return k;}
   else if(sea==="spring"&&c[0]>c[1]*1.12&&c[2]>c[1]*1.02)return "cherry";
   if(d.kind!=="broad"&&d.kind!=="pine"&&NAMES[d.kind])return NAMES[d.kind];
@@ -533,24 +540,46 @@ function claim(q,row,x,z){
   for(let i=-1;i<2;i++)for(let k=-1;k<2;k++){const c=claims.get((Math.round(x)+i)*65536+Math.round(z)+k);if(c&&Math.hypot(c[1]-x,c[2]-z)<.7){if(q.d.kind!=="willow"||c[4]===q)return false;hide(c[3]);claims.delete(c[0]);}}
   const c=[Math.round(x)*65536+Math.round(z),x,z,row,q];claims.set(c[0],c);q.claims.push(c);return true;
 }
+const pools={...keyed(),due:false};
+function* poolSteps(){
+  const s=pools;s.due=false;s.gen++;let k=0;
+  for(const q of [...srcs.values()]){
+    if(!q.d.pool)continue;const o=q.o,I=o.instanceMatrix,a=I.array,n=o.count,v=I.version,C=o.instanceColor?.array;q.mv=v;q.n=n;q.vis=shown(o);if(!q.vis)continue;
+    for(let i=0;i<n;i++){
+      const j=i*16;if(a[j]===0&&a[j+5]===0)continue;const x=a[j+12],z=a[j+14],id=keyOf(x,z);let row=s.map.get(id);
+      if(row!==undefined&&Math.abs(ROWS.a[row*F+1]-a[j+13])<.02)ROWS.g[row]=s.gen;
+      else{
+        if(row===undefined)row=take(s,id);else ROWS.g[row]=s.gen;const sx=Math.hypot(a[j],a[j+1],a[j+2]),sy=Math.hypot(a[j+4],a[j+5],a[j+6]),h=sy*q.d.h,w=sx*q.d.w,wild=wood(x,z);
+        put(row,{x,y:a[j+13],z,h:wild?Math.max(5,h*1.12):h,w:wild?0:w,sp:ID[dressKind(q.d.kind==="pine",w/h,C?[C[i*3],C[i*3+1],C[i*3+2]]:[1,1,1],sea,x,z)]??0,form:wild?1:0,yaw:Math.atan2(a[j+8],a[j])});k+=3;
+      }
+      if(++k>700){k=0;yield;if(o.instanceMatrix!==I||I.version!==v||o.count!==n){s.due=true;return;}}// 그새 다시 채웠으면 처음부터
+    }
+  }
+  sweep(s);
+}
 let work=null;const queue=[];
 function check(){
   for(const q of srcs.values()){
-    const o=q.o;if(!o.parent){if(q.at>=0)release(q.at,q.cap);o.layers.mask=q.mask;srcs.delete(o);continue;}
+    const o=q.o,pool=q.d.pool;if(!o.parent){if(pool)pools.due=true;else if(q.at>=0)release(q.at,q.cap);o.layers.mask=q.mask;srcs.delete(o);continue;}
     if(o.layers.mask){q.mask=o.layers.mask;o.layers.mask=0;}const vis=shown(o);
+    if(pool){if(vis!==q.vis||q.mv!==o.instanceMatrix.version||q.n!==o.count)pools.due=true;continue;}
     if(!q.wait&&(vis!==q.vis||q.mv!==o.instanceMatrix.version||q.n!==o.count||q.d.street&&q.cv!==o.instanceColor?.version||q.cap!==o.instanceMatrix.count&&!q.d.drop)){q.vis=vis;q.wait=true;queue.push(q);}
   }
 }
-function step(ms){const end=performance.now()+ms;while(performance.now()<end){if(!work){const q=queue.shift();if(!q)return;q.wait=false;work=update(q);}if(work.next().done)work=null;}}
-/* 숲길 둘레 나무(forest.js 가 카메라 둘레 고리에 채우는 것) */
-const ring={at:-1,cap:1500,x:1e9,z:1e9,n:0,up:0,m:null,c:null,seen:""};
+function step(ms){const end=performance.now()+ms;while(performance.now()<end){if(!work){const q=queue.shift();if(q){q.wait=false;work=update(q);}else if(pools.due)work=poolSteps();else if(looking)work=looking,looking=null;else return;}if(work.next().done)work=null;}}
+/* 숲길 둘레 나무(forest.js 가 카메라 둘레 고리에 채우는 것). 한 번에 한 종류씩, 고리에 새로 들어온 나무만 적고 벗어난 나무만 지운다 */
+const ring={m:null,c:null,n:0,sets:[["broad",8.1,960,1],["pine",9.2,540,0]].map(([k,H,cap,idx])=>({...keyed(),k,H,cap,idx,x:1e9,z:1e9,key:"",due:false}))};
 function forestRing(c){
-  const Fo=window.Forest,G=window.__g;if(!Fo?.fillNear||Fo.off||!G?.campusTrees)return;const dirty=Fo.dirty?.(),key=sea+tierNow();if(!dirty&&key===ring.seen&&Math.hypot(c.x-ring.x,c.z-ring.z)<12)return;
-  if(ring.at<0){ring.at=block(ring.cap);ring.m=new Float32Array(ring.cap*16);ring.c=new Float32Array(ring.cap*3);}ring.x=c.x;ring.z=c.z;ring.seen=key;
-  const edge={low:55,ultralow:55,mid:90,high:130}[tierNow()]-12;let n=0;const m=ring.m;
-  for(const [i,k,H] of [[0,"pine",9.2],[1,"broad",8.1]]){const a=n;n=Fo.fillNear(G.campusTrees[k].geometry,m,ring.c,n,Math.min(ring.cap,a+(k==="pine"?540:960)),c.x,c.z,i);
-    for(let r=a;r<n;r++){const j=r*16,x=m[j+12],z=m[j+14],u=hash(x,z)/4294967296;put(ring.at+r,{x,y:m[j+13],z,h:Math.max(6,Math.hypot(m[j+4],m[j+5],m[j+6])*H*1.12),sp:ID[near2(k==="pine"?MIX.pinewood:MIX.wood,frac(u*3.1))],form:1,edge});}}
-  for(let r=n;r<ring.up;r++)hide(ring.at+r);ring.up=ring.n=n;
+  const Fo=window.Forest,G=window.__g;if(!Fo?.fillNear||Fo.off||!G?.campusTrees)return;const key=sea+tierNow();if(Fo.dirty?.())for(const s of ring.sets)s.due=true;
+  const s=ring.sets.find(s=>s.due||s.key!==key||Math.hypot(c.x-s.x,c.z-s.z)>=12);if(!s)return;if(!ring.m){ring.m=new Float32Array(960*16);ring.c=new Float32Array(960*3);}
+  const m=ring.m,n=Fo.fillNear(G.campusTrees[s.k].geometry,m,ring.c,0,s.cap,c.x,c.z,s.idx),fresh=s.key!==key,edge={low:55,ultralow:55,mid:90,high:130}[tierNow()]-12,mix=s.k==="pine"?MIX.pinewood:MIX.wood;
+  s.x=c.x;s.z=c.z;s.key=key;s.due=false;s.gen++;
+  for(let r=0;r<n;r++){
+    const j=r*16,x=m[j+12],z=m[j+14],id=keyOf(x,z);let row=s.map.get(id);if(row!==undefined&&!fresh&&Math.abs(ROWS.a[row*F+1]-m[j+13])<.04){ROWS.g[row]=s.gen;continue;}
+    if(row===undefined)row=take(s,id);else ROWS.g[row]=s.gen;const u=hash(x,z)/4294967296;
+    put(row,{x,y:m[j+13],z,h:Math.max(6,Math.hypot(m[j+4],m[j+5],m[j+6])*s.H*1.12),sp:ID[near2(mix,frac(u*3.1))],form:1,edge});
+  }
+  sweep(s);ring.n=ring.sets.reduce((t,q)=>t+q.map.size,0);
 }
 
 /* ───────── 돌리기 ───────── */
@@ -560,7 +589,7 @@ function tick(){
   if(!API.active||document.hidden)return;const now=performance.now(),G=window.__g,c=window.FieldLink?.view?.eye?{x:FieldLink.view.eye[0],z:FieldLink.view.eye[2]}:camera.position;
   try{
     const s=season();if(s!==sea&&!busy)setSeason(s);if(lowNow()!==low&&!busy)load();
-    const g=(G?.scene.children.length||0)+"|"+(window.IdleMods?.done?.length||0)+"|"+(window.BuildQueue?.pending||0);if(G&&(g!==sig&&now-lastScan>1200||now-lastScan>9000)){sig=g;lastScan=now;scan();}
+    const g=(G?.scene.children.length||0)+"|"+(window.IdleMods?.done?.length||0)+"|"+(window.BuildQueue?.pending||0);if(G&&(g!==sig&&now-lastScan>1200||now-lastScan>9000)){sig=g;lastScan=now;looking=scanSteps();}
     check();if(G)forestRing(c);
     U.uWx.value.x=clamp(window.Roads?.wet?.()||0);U.uWx.value.y=clamp(window.GfxPlus?.snow?+GfxPlus.snow()||0:0);
     if(!sun?.parent)sun=scene.children.find(o=>o.isDirectionalLight&&o.castShadow)||scene.children.find(o=>o.isDirectionalLight)||null;
@@ -569,7 +598,7 @@ function tick(){
 function frame(){
   requestAnimationFrame(frame);if(!API.active)return;
   if(sun)U.uSunW.value.copy(sun.position).sub(sun.target.position).normalize();
-  if(queue.length||work)step(wall()?16:2.2);
+  if(queue.length||work||pools.due||looking)step(wall()?16:2.2);
   if(wantBake&&!busy&&!FAR.job){wantBake=false;FAR.job=bakeSteps(R3);}
   if(FAR.job&&!R3.getContext().isContextLost()){const n=wall()||navigator.webdriver?10:1;try{for(let i=0;i<n&&FAR.job;i++)if(FAR.job.next().done){FAR.job=null;stamp++;}}catch(e){FAR.job=null;API.errors=(API.errors||0)+1;console.warn("Trees bake",e);}}
 }
@@ -577,7 +606,7 @@ API.start=o=>{
   const G=window.__g;scene=o?.scene||G?.scene;R3=o?.renderer||G?.renderer;camera=o?.camera||G?.camera;if(!scene||!R3||!camera)return false;
   if(!R3.capabilities.isWebGL2){quit();return true;}prepareGL(R3);if(window.GFX?.wind){U.gwTime=GFX.wind.gwTime;U.gwWind=GFX.wind.gwWind;}
   // 로딩 화면은 둘레 나무가 다 설 때까지 기다린다
-  window.BuildQueue?.slices?.("trees",()=>API.off||API.ready&&srcs.size>0&&!queue.length&&!work,()=>0);
+  window.BuildQueue?.slices?.("trees",()=>API.off||API.ready&&srcs.size>0&&!queue.length&&!work&&!pools.due,()=>0);
   load();setInterval(tick,250);requestAnimationFrame(frame);addEventListener("gwanak:gfx",()=>{if(API.active&&lowNow()===low){dress();stamp++;}});
   R3.domElement.addEventListener("webglcontextrestored",()=>{FAR.ready=false;wantBake=true;});return true;
 };
@@ -587,7 +616,7 @@ API.set=(name,l)=>{const o=own.get(name);if(o)release(o[0],o[1]);own.delete(name
 API.near=(x,z,r)=>{const R=ROWS,o=[];for(let i=0;i<R.n;i++)if(R.on[i]){const d=Math.hypot(R.x[i]-x,R.z[i]-z);if(d<r)o.push({x:R.x[i],y:R.y[i]-R.h[i]*.5,z:R.z[i],h:R.h[i],d,sp:SP[(R.a[i*F+3]>>6)&15]});}return o;};
 API.shade=(x,z)=>{const R=ROWS;let w=0;for(let i=0;i<R.n;i++)if(R.on[i]&&R.h[i]>3.5){const dx=R.x[i]-x,dz=R.z[i]-z,d=dx*dx+dz*dz;if(d<81)w+=1-Math.sqrt(d)/9;}return w;};
 Object.defineProperty(API,"stamp",{get:()=>stamp});
-API.busy=()=>busy||!!work||queue.length>0||!!FAR.job||wantBake;API.count=()=>{let n=0;for(let i=0;i<ROWS.n;i++)n+=ROWS.on[i];return n;};
+API.busy=()=>busy||!!work||queue.length>0||pools.due||!!looking||!!FAR.job||wantBake;API.count=()=>{let n=0;for(let i=0;i<ROWS.n;i++)n+=ROWS.on[i];return n;};
 API.stats=()=>({active:API.active,low,season:sea,md:!!MD,trees:API.count(),sources:srcs.size,ring:ring.n,parts:PARTS.length,q:+Qk.toFixed(2),main:[main.draws,main.inst,Math.round(main.tris)],shadow:[shade.draws,shade.inst,Math.round(shade.tris)],far:FAR.ready?ROWS.n:0,bake:FAR.px.value.toArray(),stumps:[...stumps],errors:API.errors||0,error:API.error});
 API.rows=ROWS;API.scan=scan;API.parts=()=>PARTS;API.species=SP;API.refresh=()=>{stamp++;main.stamp=shade.stamp=-1;};API.setSeason=setSeason;API.force=l=>{TIER.high.lod=TIER.mid.lod=l;stamp++;main.stamp=-1;};
 if(QS.get("treeview")!=="1")(function go(n){if(window.__g?.renderer&&API.start()||n>1200)return;setTimeout(()=>go(n+1),100);})(0);

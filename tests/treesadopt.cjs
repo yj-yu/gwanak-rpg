@@ -31,6 +31,11 @@ sv.listen(0,"127.0.0.1",async()=>{
       const d1=pool("dress-broad",["zelkova","cherry","maple","ginkgo","oak","magnolia"],7.3,8.1),d2=pool("dress-pine",["pine","metasequoia","fir"],6.13,9.2);await settle();
       const score={};for(const k of K){const l=Trees.near(K.indexOf(k)*30,2160,170).filter(t=>Math.abs(t.x-K.indexOf(k)*30)<1);score[k]=+(l.filter(t=>t.sp===k).length/Math.max(1,l.length)).toFixed(2);}
       for(const k of K)say(score[k]>.95,k+" 알아보기 "+score[k]);
+      // 구역 단장은 움직일 때마다 차례를 바꿔 다시 채운다: 나무가 깜박이지 않고 자리표도 그대로여야 한다
+      {const A=d1.instanceMatrix.array,C=d1.instanceColor.array,n=d1.count,a0=A.slice(),c0=C.slice(),before=base(),st=Trees.stamp;let low=1e9;
+        for(let i=0;i<n;i++){A.set(a0.subarray((n-1-i)*16,(n-i)*16),i*16);C.set(c0.subarray((n-1-i)*3,(n-i)*3),i*3);}d1.instanceMatrix.needsUpdate=true;d1.instanceColor.needsUpdate=true;
+        for(let i=0;i<40;i++){await new Promise(requestAnimationFrame);low=Math.min(low,base());}say(low===before,"차례만 바뀌었는데 나무가 사라짐 "+low+"/"+before);say(Trees.stamp===st,"차례만 바뀌었는데 자리표를 고쳐 씀");
+        d1.count=n-40;await settle();say(base()===before-40,"둘레를 벗어난 나무 "+(before-base()));d1.count=n;await settle();say(base()===before,"돌아온 나무 "+base()+"/"+before);}
       await season("summer");const again=Trees.near(30,2160,170).filter(t=>Math.abs(t.x-30)<1);say(again.every(t=>t.sp==="cherry"),"여름에도 벚나무로 남아야");
       // 3 수관만 있는 나무: 줄기 하나에 하나, 원기둥은 치운다
       const gr=new T.Group();S.add(gr);const tg=new T.CylinderGeometry(.4,.5,1,7).translate(0,.5,0),trunk=new T.InstancedMesh(tg,new T.MeshLambertMaterial(),4),o=new T.Object3D();trunk.name="zm-trunk";for(let i=0;i<4;i++){o.position.set(3000+i*12,0,0);o.scale.set(.5,4,.5);o.updateMatrix();trunk.setMatrixAt(i,o.matrix);}gr.add(trunk);
@@ -43,6 +48,7 @@ sv.listen(0,"127.0.0.1",async()=>{
       {const a=Trees.rows.a,i=row();say(i>=0&&Math.hypot(a[i*12+4],a[i*12+6])>.5,"넘어진 나무가 서 있음");}
       const n1=base();broad.setMatrixAt(151,new T.Matrix4().makeScale(0,0,0));broad.instanceMatrix.needsUpdate=true;await settle();say(base()===n1-1,"치운 나무가 남음");
       broad.count=100;await settle();say(base()<n1-150,"count 를 줄여도 남음");d1.removeFromParent();d2.removeFromParent();const n2=base();await settle();say(base()<=n2-360,"떼어 낸 메시의 나무가 남음 "+(n2-base()));
+      {const n3=base();gr.removeFromParent();await settle();say(base()===n3-4,"떼어 낸 묶음 안의 나무가 남음 "+(n3-base()));S.add(gr);await settle();say(base()===n3,"다시 붙인 묶음 "+(base()-n3));}
       await season("winter");await season("autumn");const s=Trees.stats();say(!s.errors,"오류 "+s.errors+" "+(s.error||""));
       return {bad,score,trees:s.trees,sources:s.sources,season:s.season};
     });
