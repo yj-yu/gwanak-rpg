@@ -16,7 +16,7 @@ const sv=http.createServer((q,r)=>{let f=path.join(ROOT,decodeURIComponent(q.url
 function probe({mem,cpu}){
   try{Object.defineProperty(navigator,"deviceMemory",{get:()=>mem});Object.defineProperty(navigator,"hardwareConcurrency",{get:()=>cpu});}catch(e){}
   const S=window.__st={on:false,frames:[],tasks:new Map(),long:[],prog:[],cur:null,uploads:[]};let depth=0;
-  const who=()=>{const l=(new Error().stack||"").split("\n").slice(3).map(s=>(/\/([\w.-]+\.(?:js|html))[^:]*:(\d+)/.exec(s)||[]).slice(1,3).join(":")).filter(s=>s&&!/^three\.min/.test(s));return l[0]||"?";};
+  const who=()=>{const l=(new Error().stack||"").split("\n").slice(3).map(s=>(/\/([\w.-]+\.(?:js|html))[^:]*:(\d+)/.exec(s)||[]).slice(1,3).join(":")).filter(s=>s&&!/^(three\.min|perf\.js)/.test(s));return l[0]||"?";};
   const run=(kind,src,f,self,args)=>{
     if(!S.on||depth)return f.apply(self,args);depth++;const t=performance.now();try{return f.apply(self,args);}finally{depth--;const d=performance.now()-t,k=kind+" "+src,o=S.tasks.get(k)||{n:0,sum:0,max:0};o.n++;o.sum+=d;if(d>o.max)o.max=d;S.tasks.set(k,o);if(d>16)S.long.push([Math.round(performance.now()),k,Math.round(d*10)/10]);if(S.cur)S.cur.js+=d;}};
   const wrap=(o,name,i=0)=>{const g=o[name];if(!g)return;o[name]=function(...a){if(typeof a[i]==="function"){const f=a[i],s=who();a[i]=function(...b){return run(name,s,f,this,b);};}return g.apply(this,a);};};
