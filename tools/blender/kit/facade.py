@@ -245,6 +245,18 @@ def acr(b, lod):
             for z in (0, h): b.box(.07, .005, .07, (s*(X-.02), -.0025, z-.035), mat="plastic", color=c); bolt(b, s*(X-.035), -.005, z+.018, .007, .006)
 
 
+@part("ac-base", size="XS", stretch="xy", smooth=30)
+def acbase(b, lod):
+    """실외기 콘크리트 받침. 비탈에서 수평을 잡는다. 폭과 높이가 늘어나고 깊이는 420. 원점은 아래 가운데"""
+    c, e, d = "@#b9b5ab", .014, .21
+    if lod == 2: bar(b, (0, 0), (1, 0), -d, d, (0, 0), (1, 0), "concrete", c, skip="-z"); return
+    bar(b, (0, 0), (1, 0), -d, d, (0, 0), (1, -e), "concrete", c, skip="-z+z")
+    V, N = [], []
+    for k, z in ((0, -e), (e, 0)):
+        for (x, sx), y in (((0, 1), -1), ((1, -1), -1), ((1, -1), 1), ((0, 1), 1)): V.append((sx*k, y*(d-k), z)); N.append((x, 1, .5))
+    b.raw(V, [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7]], "concrete", c, smooth=20, anchors=N)
+
+
 @W("ac-tail", size="S")
 def act(b, lod):
     """실외기 오른쪽 밸브에서 벽으로 들어가는 배관과 물받이 호스. 원점은 실외기 바닥 가운데 뒤의 벽(실외기 몸통 가운데는 벽에서 0.28m)"""
@@ -282,7 +294,7 @@ def actr(b, lod):
     """냉매 배관 커버(플라스틱 몰딩 77 x 64, 세로)"""
     c = "@#e9e5dc"; p = [(-.0385, 0), (-.034, -.050), (-.022, -.064), (.022, -.064), (.034, -.050), (.0385, 0)]
     if lod == 2: ext(b, [p[0], (-.028, -.058), (.028, -.058), p[5]], "z", (0, 0), (1, 0), "plastic", c, closed=False, smooth=80); return
-    ext(b, p, "z", (0, 0), (1, 0), "plastic", c, closed=False, caps="1", smooth=50)
+    ext(b, p, "z", (0, .071 if lod == 0 else 0), (1, -.071), "plastic", c, closed=False, smooth=50)  # 이음 덮개 속에 든 끝은 그늘 값이 검어 긴 면이 물든다. 덮개 밖에서 시작한다
     q = [(x*1.10, y*1.06) for x, y in p]
     for z in ((0, .5, 1) if lod == 0 else (1,)):
         o = (0, .07) if z == 0 else (-.035, .035) if z == .5 else (-.07, 0)
@@ -479,7 +491,7 @@ def drise(b, lod):
     for ax in range(4):
         q = [(0, 0), (1, 0), (1, 1), (0, 1)][ax]; r = [(1, 0), (1, 1), (0, 1), (0, 0)][ax]; m = ((q[0]+r[0])/2, (q[1]+r[1])/2); n = [(0, -.006), (.006, 0), (0, .006), (-.006, 0)][ax]
         if ax == 2 and lod: continue
-        V = [(0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (n[0], n[1], 0)]; N = [(q[0], 0, q[1]), (r[0], 0, r[1]), (r[0], 1, r[1]), (q[0], 1, q[1]), (m[0], .5, m[1])]
+        V = [(0, 0, 0), (0, 0, 0), (0, 0, -.036), (0, 0, -.036), (n[0], n[1], 0)]; N = [(q[0], 0, q[1]), (r[0], 0, r[1]), (r[0], 1, r[1]), (q[0], 1, q[1]), (m[0], .5, m[1])]
         b.raw(V, [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]], "galv", c, smooth=1, anchors=N)
     t = .035
     for z0, z1 in ((-.034, -.019), (-.015, 0)): bar(b, (0, -t), (1, t), (0, -t), (1, t), (1, z0), (1, z1), "galv", "#a4abad")
@@ -1205,12 +1217,12 @@ def atlas(fn):
     S.resize((ATL, ATL), Image.LANCZOS).save(fn, "WEBP", quality=82, method=6)
 
 
-NOM = {"dp-round": (.2, .2, 3.6), "dp-rect": (.2, .2, 3.6), "ac-bracket": (.54, .2, 1), "ac-line": (.2, .2, 3), "ac-trunk": (.2, .2, 3), "ac-drain": (.2, .2, 2), "gutter": (3, .2, 1), "pipe": (.2, .2, 3),
+NOM = {"ac-base": (.98, .2, .2), "dp-round": (.2, .2, 3.6), "dp-rect": (.2, .2, 3.6), "ac-bracket": (.54, .2, 1), "ac-line": (.2, .2, 3), "ac-trunk": (.2, .2, 3), "ac-drain": (.2, .2, 2), "gutter": (3, .2, 1), "pipe": (.2, .2, 3),
        "louver": (.9, .2, .7), "duct-rise": (.45, .40, 1.5), "sill": (1.8, .2, 1), "drip": (1.8, .2, 1), "guard": (1.5, .2, 1.4), "screen": (.8, .2, 1.4), "shade": (2.4, .2, 1), "win-shutter": (.6, .2, 1.5), "blind": (1, .2, 2),
        "door-auto": (3, .2, 2.6), "door-glass": (1.8, .2, 2.3), "shutter": (3, .2, 2.7), "canopy-glass": (3.2, 1.5, .9), "canopy-steel": (3.6, 1.6, 1.0), "canopy-conc": (3, 1.4, 1), "mat": (1.5, .2, 1), "ramp-rail": (1.8, .2, 1),
        "sign-base": (2.4, .2, .5), "conduit": (.2, .2, 3), "coping": (3, .2, 1), "joint-cover": (.2, .2, 6), "stair-legs": (.2, .2, 1)}
 # 가늘고 긴 부품은 크기(둘레 공)로 거리를 정하면 한 화소보다 가늘어진 뒤에도 그린다. 폭이 반 화소쯤 되는 거리에서 끊는다(m)
-FAR = {"dp-round": 300, "dp-rect": 300, "dp-head": 260, "dp-foot": 200, "gutter": 320, "pipe": 180, "pipe-elbow": 120, "gas-meter": 240, "ac-line": 160, "ac-trunk": 200, "ac-drain": 60, "ac-tail": 140, "ac-bracket": 160, "ac-rack": 260,
+FAR = {"ac-base": 200, "dp-round": 300, "dp-rect": 300, "dp-head": 260, "dp-foot": 200, "gutter": 320, "pipe": 180, "pipe-elbow": 120, "gas-meter": 240, "ac-line": 160, "ac-trunk": 200, "ac-drain": 60, "ac-tail": 140, "ac-bracket": 160, "ac-rack": 260,
        "vent-cap": 130, "vent-fan": 200, "louver": 420, "sill": 170, "drip": 80, "guard": 180, "screen": 80, "shade": 420, "win-shutter": 300, "blind": 200, "fire-inlet": 160, "sign-base": 300, "num-plate": 200, "lamp-wall": 220, "lamp-porch": 260, "flood": 260,
        "cctv-dome": 150, "cctv-bullet": 150, "fire-light": 130, "box-tel": 240, "conduit": 180, "outlet": 70, "hole-cap": 60, "card-reader": 70, "mat": 120, "ramp-rail": 260, "coping": 600, "joint-cover": 300, "ladder": 320, "ladder-cage": 360, "stair-legs": 420}
 for _p in PARTS: _p.far = FAR.get(_p.id, 110 if _p.id[0] == "d" and len(_p.id) == 2 or _p.id == "dash" else 80 if _p.id.startswith("notice") else _p.far)

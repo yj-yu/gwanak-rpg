@@ -3,6 +3,7 @@
 
     node tools/blender/kit/facade_dump.cjs /tmp/fac/dump          # 게임을 띄워 벽 메시 받기(약 5분)
     python3 tools/blender/kit/facade_place.py /tmp/fac/dump       # 벽 훑기와 자리 고르기(약 3분). 뒤에 동 번호를 적으면 그 동만(시험용. FACADE_OUT 에 적은 파일로만 쓴다)
+    python3 tools/blender/kit/facade_place.py /tmp/fac/dump --patch 71 52   # 있던 자료에서 그 동만 새로(벽을 고친 동이 몇 개뿐일 때. 받기도 facade_dump.cjs <폴더> 71 52 로 줄일 수 있다)
 
 규칙(실제 관악캠퍼스에서 흔한 모습. 동별 기록이 있으면 RECORD 가 우선, 나머지는 추정):
 - 실외기는 뒤와 옆 벽, 창 아래 받침대나 땅에 줄지어. 정면에는 거의 없다. 오래된 동에 많고 유리 건물에는 없다
@@ -27,12 +28,14 @@ WET = S("18 19 22 23 24 25 26 27 21 29 30 31 33 34 35 36 37 41 42 45 56 104 105 
 # 거리뷰, 로드뷰 기록에 있는 것(/tmp/ctx/observations.md 와 project/reviews/campus-realism). 값은 규칙 세기에 더한다
 RECORD = {"9": {"ac": .4}, "29": {"guard": 1, "pipe": 1, "ac": .5}, "47": {"ac": .6}, "52": {"copper": 1, "box": 1, "duct": 1}, "52-1": {"copper": 1, "box": 1}, "75-1": {"row": 1}, "906": {"dp": 1}, "921": {"row": 1, "ac": .3}, "924": {"row": 1, "ac": .3},
           "931": {"rack": 1}, "932": {"rack": 1}, "933": {"rack": 1}, "934": {"rack": 1}, "935": {"rack": 1}, "35": {"noac": 1}, "221": {"dp": 1}, "14": {"dp": 1}, "18": {"dp": 1}, "904": {"dp": 1, "brown": 1}, "905": {"dp": 1, "brown": 1}}  # 904, 905: 모서리마다 갈색 홈통(zone-south.js 가 이미 그림). 가운데 것만 같은 색으로 더한다
+# 2026년 로드뷰와 맞춰 벽을 다시 지은 동(project/reviews 의 카카오 로드뷰 대조). 기록에 없는 큰 것(비상계단, 차양, 셔터)은 더하지 않고 길 쪽 실외기도 줄인다
+SEEN = S("71 80-1 86 137-1 52-1 49 53 55 50 222 82 70 140-1 140-2 221 151 60 73 102 62-1 103 302 301 300 312 316 331 34 36 39 44 44-1 38 133 131 105 43-1 30-2 35 13 12 3 4 5 10 16 16-1 15-1 17 83 57 57-1 58 223 24 22 23 25 27 28 500 129 200 75 21 20 143 18 19 142 29 138 139 900 901 902 903 904 905 918 915 916 946 919 922 924 921 925 931 935 940 941")
 SKIP = S("62 62-1 151 70 103 129 73 149 150 32 100")  # 실물에 부속이 거의 없거나 벽과 창을 셰이더로 그려 훑을 수 없는 동(도서관 둘, 미술관, 박물관, 규장각, 상산, 문화관, 본부석, 공사 중인 32동, 유리 셸 100동)
 NODOOR = S("43-2 100")  # 모듈이 문을 따로 만든 동
 # 늘어나는 부품의 방식: 1 가로, 2 가로 세로, 3 셋 다
 MODE = {"ac-bracket": 1, "gutter": 1, "sill": 1, "drip": 1, "shade": 1, "mat": 1, "ramp-rail": 1, "coping": 1, "canopy-glass": 3, "canopy-steel": 3, "canopy-conc": 3, "duct-rise": 3}
-for k in "ac-line ac-trunk ac-drain dp-round dp-rect pipe louver guard screen win-shutter blind door-auto door-glass shutter sign-base conduit joint-cover stair-legs".split(): MODE[k] = 2
-LOW = S("ac-1fan ac-2fan ac-vrf dp-foot door-auto door-glass door-steel door-steel2 shutter gas-meter stair-fire ladder mat ramp-rail box-elec")  # 밑동에 흙때
+for k in "ac-line ac-trunk ac-drain dp-round dp-rect pipe louver guard screen win-shutter blind door-auto door-glass shutter sign-base conduit joint-cover stair-legs ac-base".split(): MODE[k] = 2
+LOW = S("ac-base ac-1fan ac-2fan ac-vrf dp-foot door-auto door-glass door-steel door-steel2 shutter gas-meter stair-fire ladder mat ramp-rail box-elec")  # 밑동에 흙때
 
 
 def hexc(s): return int(s, 16)
@@ -112,12 +115,16 @@ class Site:
             if w.doorDist < 12: w.ent.append((w.doorU-2.4, w.doorU+2.4))
             for q in w.pw:
                 q["f"] = self.ground(w, q["u0"], q["u1"], 0, .5)[1]; q["wall"] = None; u0, u1, v0, v1 = q["u0"], q["u1"], q["v0"], q["v1"]; q["glass"] = (u0, u1, v0, v1)
+                near = []
                 for box in ((u0-.12, u1+.12, v0-.65, v0-.30), (u0-.12, u1+.12, v0-.35, v0-.12), (u0-.55, u0-.25, v0, v1), (u1+.25, u1+.55, v0, v1)):
                     s = w.rect(*box); c = w.C[s] == 1
-                    if c.size and c.mean() > .7: q["wall"] = float(np.median(w.D[s][c])); break
-                if q["wall"] is None or q["d"] > q["wall"]-.05: continue
-                # 들어간 창: 창틀까지 넓혀 진짜 뚫린 자리를 찾는다(창대석과 방범창이 틀 위에 걸치지 않게)
-                def deep(*box): s = w.rect(*box); return w.D[s].size > 0 and float(np.median(w.D[s])) < q["wall"]-.035
+                    if c.size and c.mean() > .7: near.append(float(np.median(w.D[s][c])))
+                near = [z for z in near if -.03 < z-q["d"] < .6]  # 유리에서 60cm 넘게 나온 것은 이 창의 벽이 아니다(아래층 지붕, 앞 기둥)
+                if not near: continue
+                q["wall"] = min(near)
+                if q["d"] > q["wall"]-.05: continue
+                # 들어간 창: 창틀까지 넓혀 진짜 뚫린 자리를 찾는다(창대석과 방범창이 틀 위에 걸치지 않게). 옆 창의 유리 앞에서 멈춘다
+                def deep(*box): s = w.rect(*box); return w.D[s].size > 0 and float(np.median(w.D[s])) < q["wall"]-.035 and (w.C[s] == 2).mean() < .3 and (w.C[s] == 0).mean() < .3
                 for _ in range(7):
                     if deep(u0+.1, u1-.1, v0-.05, v0): v0 -= .05
                     if deep(u0+.1, u1-.1, v1, v1+.05): v1 += .05
@@ -201,7 +208,7 @@ class Site:
     # ── 비상계단, 사다리 ─────────────────────────
     def stairs(self):
         R = self.R; fl = self.b["fl"] or 1
-        if self.glassy < .5 and 3 <= fl <= 6 and self.old >= 1 and R.random() < .42 and self.dong != "926":  # 926동은 이미 있다
+        if self.glassy < .5 and 3 <= fl <= 6 and self.old >= 1 and R.random() < .55 and self.dong != "926" and self.dong not in SEEN:  # 926동은 이미 있다
             for w in sorted((w for w in self.walls if w.role != "front" and w.L > 5.2), key=lambda w: (w.role != "back", w.L)):
                 for u in np.arange(2.5, w.L-2.5, .5):
                     e0, e1 = self.ground(w, u+1.1, u+2.25, 1.3, 2.4); f0, f1 = self.ground(w, u-2.3, u+2.3, .1, 2.4); n = fl-1; H = self.fh
@@ -268,7 +275,7 @@ class Site:
                     if s is None or s[2]-f1 < 2.6: continue
                     m, hi, t, capped = s; h = t-f1+.06; n = max(1, round(h/self.fh)); part = "dp-rect" if rect_ else "dp-round"; foot = f1-f0 < .12 and R.random() < .45 and self.soft(w, u, f1); z = f1-.06+(.42+.06 if foot else 0); L = (t-z)/n
                     for i in range(n): self.put(w, part, u, z+L*i, hi, (.2, L, 1), col)
-                    if foot: self.put(w, "dp-foot", u, f1-.01, hi, c=col)
+                    if foot: self.put(w, "dp-foot", u, f1-.01, hi, c=col); w.mark(u-.24, u+.24, f0-.1, f1+.25)
                     if not capped: self.put(w, "dp-head", u, t, hi, c=col); t += .5
                     w.mark(u-.14, u+.14, f0-.5, t); used.append(u); every.append((p[0], p[2])); break
         # 노출 배관 묶음(오래된 실험동, 기록이 있는 동)
@@ -363,7 +370,7 @@ class Site:
                 lw, lh = R.choice(((.9, .6), (1.2, .9), (.6, .6), (1.6, .8))); u = R.uniform(lw/2+.2, w.L-lw/2-.2); f = self.ground(w, u-.3, u+.3)[1]; z = f+R.choice((.35, 2.3, 2.5)); q = w.blank(u-lw/2-.08, u+lw/2+.08, z-.06, z+lh+.06)
                 if q is not None: self.put(w, "louver", u, z, q, (lw, lh, 1), c=0xe6e3da if self.brick else None); w.mark(u-lw/2-.1, u+lw/2+.1, z-.1, z+lh+.1)
         # 셔터: 공방, 실험동, 창고
-        if self.dong in WORK:
+        if self.dong in WORK and self.dong not in SEEN:
             put_ = 0
             for w in back[:5]:
                 if put_ >= 2: break
@@ -416,23 +423,26 @@ class Site:
         style = R.random()
         for w in self.walls:
             if w.L < 3 or w.main or self.rec.get("noac"): continue
-            role = {"front": .12, "side": .55, "back": 1}[w.role]*k
+            role = {"front": .12, "side": .33 if self.dong in SEEN else .55, "back": 1}[w.role]*k
             # 땅에 줄지어
             m = 0
-            for _ in range(int(w.L/16+1.5)):
-                if R.random() > (.75*role+(.4 if self.rec.get("row") and w.role != "front" else 0)): continue
-                n = R.choice((1, 2, 2, 3, 3, 4, 5, 6)); two = R.random() < .4; pitch = R.uniform(1.18, 1.32); u = R.uniform(.7, max(.71, w.L-pitch*n)); lined = R.random() < .5
+            row = self.rec.get("row") and w.role != "front"; done = 0
+            for _ in range(24 if row else int(w.L/16+1.5)):
+                if (done >= 2 if row else R.random() > .75*role): continue
+                n = R.choice((1, 2, 2, 3, 3, 4, 5, 6)); two = R.random() < .4; pitch = R.uniform(1.18, 1.32); u = R.uniform(.7, max(.71, w.L-pitch*n)); lined = R.random() < .5; pad = R.random() < .3
                 for j in range(n):
                     x = u+pitch*j; t2 = two if R.random() < .8 else not two; h = 1.42 if t2 else .70; f0, f1 = self.ground(w, x-.45, x+.45, .1, .62)
-                    if x+.7 > w.L or f1-f0 > .10 or self.busy(w, x-.5, x+.6): continue
+                    if x+.7 > w.L or f1-f0 > .32 or self.busy(w, x-.5, x+.6): continue
+                    f2, f1 = f0, f1+(.04 if f1-f0 > .05 else .12 if pad else 0)  # 비탈이면 콘크리트 받침으로 수평을 잡는다
                     d = w.blank(x-.50, x+.52, f1+.06, f1+h, need=1.1)
                     if d is None and t2: t2 = False; h = .70; d = w.blank(x-.50, x+.52, f1+.06, f1+h, need=1.1)
                     if d is None or w.front[w.rect(x-.5, x+.5, f1+.1, f1+h)].any(): continue
                     self.unit(w, x, f1, d, t2); m += 1
+                    if f1-f2 > .05: self.put(w, "ac-base", x, f2-.06, d+.28, (.98, f1-f2+.06, 1))
                     if lined:  # 위층으로 올라가는 배관
                         g = f1+.62; top = f1+.62+R.choice((1.5, self.fh, self.fh, 2*self.fh)); s = self.strip(w, x+.567, .075, g, min(top, self.top(w, x+.5, x+.63)-.4))
                         if s: hh = min(top, self.top(w, x+.5, x+.63)-.4)-g+.1; self.put(w, "ac-trunk" if style < .35 else "ac-line", x+.567, g-.1, s[1], (.2, hh, 1)); self.put(w, "hole-cap", x+.567, g-.1+hh+.02, s[0]); w.mark(x+.48, x+.66, g, g+hh+.1)
-                    w.mark(x-.52, x+.64, f1-.1, f1+h+.05)
+                    w.mark(x-.52, x+.64, f2-.1, f1+h+.05); done += j == 0
             # 창 아래 벽 받침
             share = min(.5, .24*role*(1.9 if self.rec.get("rack") or self.rec.get("ac") else 1)); cols = {}
             for q in w.pw:
@@ -452,9 +462,10 @@ class Site:
         # 시스템 실외기: 뒤쪽 넓은 땅
         if (self.rec.get("row") or abs(area(self.b["p"])) > 900 and R.random() < .30) and self.glassy < .8:
             for w in sorted((w for w in self.walls if w.role != "front" and w.L > 8), key=lambda w: (w.role != "back", -w.L)):
-                n = R.choice((2, 3, 3, 4)); p = self.spot(w, 1.36*n, 1.8, flat=.10, deep=1.3, tries=60)
+                n = R.choice((2, 3, 3, 4)); p = self.spot(w, 1.36*n, 1.9, flat=.32, deep=1.3, tries=60)
                 if p:
-                    u, f, d = p
+                    u, f, d = p; f0 = self.ground(w, u-.68*n, u+.68*n, .05, 1.3)[0]; f += .08
+                    for q in (.51, .85): self.put(w, "ac-base", u, f0-.06, d+q, (1.36*n+.04, f-f0+.06, 1))
                     for j in range(n): self.put(w, "ac-vrf", u+(j-(n-1)/2)*1.36, f, d+.68, c=R.choice((None, 0xf2efe6)))
                     w.mark(u-.7*n, u+.7*n, f-.2, f+1.85); break
 
@@ -482,22 +493,30 @@ class Site:
         out = []
         for q in sorted((q for q in w.pw if q["wall"] is not None), key=lambda q: (round(q["v0"]/.08), q["u0"])):
             g = out[-1] if out else None
-            if g and abs(q["v0"]-g["v0"]) < .04 and abs(q["v1"]-g["v1"]) < .06 and abs(q["wall"]-g["wall"]) < .015 and -.01 < q["u0"]-g["u1"] < .5 and q["u1"]-g["u0"] < 12:
-                s = w.rect(g["u1"], q["u0"], q["v0"]-.12, q["v0"]-.03)
+            if g and abs(q["v0"]-g["v0"]) < .04 and abs(q["v1"]-g["v1"]) < .06 and abs(q["wall"]-g["wall"]) < .015 and -.4 < q["u0"]-g["u1"] < .5 and q["u1"]-g["u0"] < 16:
+                s = w.rect(g["u1"], max(g["u1"], q["u0"]), q["v0"]-.12, q["v0"]-.03)
                 if not w.D[s].size or (np.abs(w.D[s]-g["wall"]).max() < .02 and not w.occ[s].any()): g["u1"] = q["u1"]; continue
             out.append(dict(q))
+            if g and abs(q["v0"]-g["v0"]) < .2 and g["u1"]-.5 < q["u0"] < g["u1"]+.012: out[-1]["u0"] = g["u1"]+.012  # 길이 때문에 끊긴 자리는 맞대기만 한다
         return out
 
     def windows(self):
-        R = self.R; stone = self.glassy < .62; sc = R.choice((0x8d9294, 0x74797c)) if float(self.color @ np.array([.213, .715, .072])) < .035 and not self.brick else 0xffffff if not self.brick else R.choice((0xffffff, 0xf2ece0, 0xe4e6e6)); guard = self.rec.get("guard") or (self.old >= .4 and R.random() < (.85 if self.dorm else .5)); drip = self.old >= 1 and R.random() < .30; shade = .4 <= self.old and not self.dorm and (self.b["fl"] or 1) <= 5 and R.random() < .12
-        shut = R.choice((1, 2, 3)) if self.old >= .4 and not self.dorm and R.random() < (.4 if self.dong in WORK else .12) else 0; shc = R.choice((0xffffff, 0xcfd3cf, 0xb8c2b8, 0xc9bda8))
+        R = self.R; stone = self.glassy < .62; sc = R.choice((0x8d9294, 0x74797c)) if float(self.color @ np.array([.213, .715, .072])) < .035 and not self.brick else 0xffffff if not self.brick else R.choice((0xffffff, 0xf2ece0, 0xe4e6e6)); guard = self.rec.get("guard") or (self.old >= .4 and R.random() < (.85 if self.dorm else .5)); drip = self.old >= 1 and R.random() < .30; shade = .4 <= self.old and self.dong not in SEEN and not self.dorm and (self.b["fl"] or 1) <= 5 and R.random() < .12
+        shut = R.choice((1, 2, 3)) if self.old >= .4 and self.dong not in SEEN and not self.dorm and R.random() < (.4 if self.dong in WORK else .12) else 0; shc = R.choice((0xffffff, 0xcfd3cf, 0xb8c2b8, 0xc9bda8))
         for w in self.walls:
-            for q in self.runs(w):  # 창대석과 물끊기. 이미 창턱이 있으면 놔둔다
-                u0, u1, v0, v1, d = q["u0"], q["u1"], q["v0"], q["v1"], q["wall"]; wd = u1-u0; uc = (u0+u1)/2; low = v0-q["f"]
+            runs = self.runs(w)
+            for q in runs:  # 창대석과 물끊기. 이미 창턱이 있으면 놔둔다
+                u0, u1, v0, v1, d = q["u0"], q["u1"], q["v0"], q["v1"], q["wall"]; low = v0-q["f"]
+                def room(a, b, h0, h1, u):  # 양옆으로 내밀 길이: 옆 창의 것이나 홈통, 배관에 닿지 않게
+                    near = min((abs(o["u0"]-u) if a >= u-.001 else abs(u-o["u1"]) for o in runs if o is not q and abs(o["v0"]-v0) < .2 and (o["u0"] > u-.2 if a >= u-.001 else o["u1"] < u+.2)), default=9)
+                    return 0 if w.occ[w.rect(a, b, h0, h1)].any() or a < 0 or b > w.L else max(0, min(.06, near/2-.005))
                 s = w.rect(u0+.1, u1-.1, v0-.16, v0); q["has"] = has = (float(np.percentile(w.D[s], 90))-d if w.D[s].size else 1) > .018 or w.occ[s].any()
-                if stone and self.old >= .4 and not has and .25 < low < 24 and v1-v0 < 3: self.put(w, "sill", uc, v0+.004, d, (wd+.12, 1, 1), sc, far=130)
+                if stone and self.old >= .4 and not has and .25 < low < 24 and v1-v0 < 3:
+                    a, b = u0-room(u0-.07, u0, v0-.08, v0+.02, u0), u1+room(u1, u1+.07, v0-.08, v0+.02, u1); self.put(w, "sill", (a+b)/2, v0+.004, d, (b-a, 1, 1), sc, far=130)
                 s = w.rect(u0, u1, v1+.01, v1+.12); a = w.D[s]
-                if drip and low < 7.5 and a.size and float(a.max())-d < .015 and v1+.1 < w.H*RES: self.put(w, "drip", uc, v1+.02, d, (wd+.06, 1, 1), far=70)
+                if drip and low < 7.5 and a.size and float(a.max())-d < .015 and v1+.1 < w.H*RES and not w.occ[s].any(): self.put(w, "drip", (u0+u1)/2, v1+.02, d, (u1-u0-.01, 1, 1), far=70)
+                if shade and w.n[1] > .5 and low > 2.5 and 1.4 < u1-u0 < 7 and w.blank(u0, u1, v1+.05, v1+.3) is not None:
+                    a, b = u0-min(.15, 2.4*room(u0-.15, u0, v1, v1+.4, u0)), u1+min(.15, 2.4*room(u1, u1+.15, v1, v1+.4, u1)); self.put(w, "shade", (a+b)/2, v1+.18, d, (b-a, 1, 1)); w.mark(u0, u1, v1, v1+.35)
             for q in w.pw:
                 if q["wall"] is None: continue
                 u0, u1, v0, v1, d = q["u0"], q["u1"], q["v0"], q["v1"], q["wall"]; wd = u1-u0; uc = (u0+u1)/2; low = v0-q["f"]
@@ -506,7 +525,7 @@ class Site:
                     n = max(2, round(wd/.62)); g = (wd+.08)/n; shut -= 1
                     for i in range(n): self.put(w, "win-shutter", u0-.04+g*(i+.5), v0+.005, d, (g-.008, v1-v0-.01, 1), shc)
                     w.mark(u0, u1, v0, v1); continue
-                if guard and .35 < low < 2.3 and w.role != "front" and wd < 6 and v1-v0 < 2.4 and not has:
+                if guard and .35 < low < 2.3 and w.role != "front" and wd < 6 and v1-v0 < 2.4 and not has and not w.occ[w.rect(u0, u1, v0, v1)].any():
                     n = max(1, round(wd/1.6)); g = wd/n
                     if w.blank(u0-.07, u0-.02, v0+.1, v1-.1, tol=.04, share=.85) is not None and w.blank(u1+.02, u1+.07, v0+.1, v1-.1, tol=.04, share=.85) is not None:
                         for i in range(n): self.put(w, "guard", u0+g*(i+.5), v0, d, (g-(.05 if n > 1 else 0), v1-v0, 1))
@@ -515,7 +534,6 @@ class Site:
                 if .07 < rec < .5 and wd < 4.4 and .8 < v1-v0 < 3 and low < 13 and R.random() < (.20 if self.dorm else .13*self.old):
                     p = self.pane(w, q)
                     if p: self.put(w, "screen", (p[0]+p[1])/2, p[2]+.005, q["d"]+.012, (p[1]-p[0]-.01, p[3]-p[2]-.01, 1), far=60)
-                if shade and w.n[1] > .5 and low > 2.5 and 1.4 < wd < 7 and w.blank(u0, u1, v1+.05, v1+.3) is not None: self.put(w, "shade", uc, v1+.18, d, (wd+.3, 1, 1)); w.mark(u0, u1, v1, v1+.35)
 
     # ── 환기구와 작은 것 ─────────────────────────
     def vents(self):
@@ -590,8 +608,11 @@ class Site:
                 i = j
 
 
-def write(dump, sites, save):
-    parts, colors = [], []; AGE = [.30, .55, .42, .68, .36, .5, .75, .4, .6, .25, .47, .58, .33]
+def write(dump, sites, save, patch=False):
+    f = os.environ.get("FACADE_OUT") or os.path.join(ROOT, "kit", "facade-place.gz"); parts, colors, was = [], [], []
+    if patch:  # 있던 자료에서 이번에 훑은 동만 바꾼다
+        L = gzip.decompress(open(f, "rb").read()).decode().split("\n"); J = json.loads(L[0]); parts, colors = J["parts"], J["colors"]; was = list(zip(J["b"], L[1:]))
+    AGE = [.30, .55, .42, .68, .36, .5, .75, .4, .6, .25, .47, .58, .33]
     def pi(l, x):
         if x not in l: l.append(x)
         return l.index(x)
@@ -618,7 +639,9 @@ def write(dump, sites, save):
     json.dump(flat_, open(os.environ.get("FACADE_FLAT", "/tmp/fac/place.json"), "w"))
     if save:
         # 첫 줄은 표, 다음은 한 줄에 건물 하나(게임이 건물마다 나눠 읽어 한 번에 오래 멈추지 않게)
-        J = dict(v=2, n=len(flat_), parts=parts, low=[int(p in LOW) for p in parts], colors=colors, age=AGE, b=[[o["i"], o["d"], *o["c"], o["t"]] for o in out]); raw = "\n".join(json.dumps(x, separators=(",", ":")) for x in [J]+[o["w"] for o in out]).encode(); f = os.environ.get("FACADE_OUT") or os.path.join(ROOT, "kit", "facade-place.gz")
+        pack = lambda x: json.dumps(x, separators=(",", ":")); new = {o["i"]: ([o["i"], o["d"], *o["c"], o["t"]], pack(o["w"])) for o in out}; mine = {s.b["i"] for s in sites}
+        rows = [new.pop(h[0]) if h[0] in new else (h, l) for h, l in was if h[0] in new or h[0] not in mine]+list(new.values())
+        J = dict(v=2, n=sum(len(w[4]["p"]) for _, l in rows for w in json.loads(l)), parts=parts, low=[int(p in LOW) for p in parts], colors=colors, age=AGE, b=[h for h, _ in rows]); raw = "\n".join([pack(J)]+[l for _, l in rows]).encode()
         with open(f, "wb") as h: h.write(gzip.compress(raw, 9, mtime=0))
         cnt = {}
         for e in flat_: cnt[e["p"]] = cnt.get(e["p"], 0)+1
@@ -638,7 +661,7 @@ def main():
         if not only and (b["dong"] in SKIP or b["layer"] or b["shelter"]): continue
         s = Site(dump, b, kind); s.run(); s.free(); sites.append(s)
         print(f"{b['dong'] or b['name'] or b['i']:>8} 벽 {len(s.walls):2d} 유리 {s.glassy:.2f} {'벽돌' if s.brick else '    '} 부품 {len(s.out):4d}", " ".join(f"{k}:{v}" for k, v in sorted(s.log.items(), key=lambda q: -q[1])[:9]), flush=True)
-    write(dump, sites, not only or "FACADE_OUT" in os.environ); print(f"{sum(len(s.out) for s in sites)}개, {time.time()-t0:.0f}초")
+    patch = "--patch" in sys.argv; write(dump, sites, patch or not only or "FACADE_OUT" in os.environ, patch); print(f"{sum(len(s.out) for s in sites)}개, {time.time()-t0:.0f}초")
 
 
 if __name__ == "__main__": main()
