@@ -49,6 +49,12 @@ GONE={q['b'] for f in SRC.glob('z*.json') for q in json.loads(f.read_text(encodi
 SEG=[(p[i],p[i+1],WIDTH[k]['half'] if k in WIDTH else WD[r['t']]) for k,r in enumerate(D['r']) if r['t'] in WD and not r.get('tu') for p in [WIDTH.get(k,{}).get('p') or r['p']] for i in range(len(p)-1)]
 def road(x,z,pad=0):
     return any(sd(x,z,a,b)<w+pad for a,b,w in SEG if min(a[0],b[0])-9<=x<=max(a[0],b[0])+9 and min(a[1],b[1])-9<=z<=max(a[1],b[1])+9)
+def curb(t):
+    """본 가로수(끝에 1)가 잰 오차로 차도 가장자리에 걸리면 턱 뒤로 1.6m 까지 밀어 준다"""
+    x,z=t[1],t[2];m=min(((sd(x,z,a,b)-w,a,b,w) for a,b,w in SEG if min(a[0],b[0])-9<=x<=max(a[0],b[0])+9 and min(a[1],b[1])-9<=z<=max(a[1],b[1])+9),default=None)
+    if not m or not -1.2<m[0]<.35:return t
+    _,a,b,w=m;dx,dz=b[0]-a[0],b[1]-a[1];l=dx*dx+dz*dz or 1;k=max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/l));px,pz=a[0]+dx*k,a[1]+dz*k;d=math.hypot(x-px,z-pz) or 1
+    return [t[0],round(px+(x-px)/d*(w+.45),1),round(pz+(z-pz)/d*(w+.45),1),*t[3:]]
 DS={b['d'] for b in D['b']}
 def parts():
     o={}
@@ -92,6 +98,7 @@ def check(J,size):
         J[key]=out
     none=lambda v:None
     need(J.get('zone') and J.get('src'),'zone, src 필요');need(size<60000,'60KB 이하로')
+    J['trees']=[curb(t) if isinstance(t,list) and len(t)>4 and num(*t[1:4]) else t for t in J.get('trees',[])]
     keep('trees',lambda t:t[0] in SP and num(*t[1:4]) and 2<=t[3]<=25 and t[4:] in ([],[1]),lambda t:'건물 안' if bld(t[1],t[2]) else '차도 위' if road(t[1],t[2],.3) else None)
     keep('groves',lambda g:g['sp'] and set(g['sp'])<=set(SP) and poly(g['p'],3) and g.get('gap',4)>=3 and num(*g.get('h',[8,12])),none)
     keep('hedges',lambda h:h['sp'] in HS and poly(h['p'],2),lambda h:(lambda l:f'{"건물 안" if bld(*l[0]) else "차도 위"} {l[0]}' if len(l)*2>len(h['p']) else None)([p for p in h['p'] if bld(*p) or road(*p)]))
