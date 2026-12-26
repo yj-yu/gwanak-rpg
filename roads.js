@@ -54,9 +54,9 @@ const survey=window.CampusRoadSurvey||{ways:{},calming:[],crossings:D.poi.filter
 const engineeringBridge=457001535;
 const parkingBy75=new Set([engineeringBridge,347806724]);
 const engineeringFrontage=new Set([481787202,1513607847]);
-// 62-1/current-kakao.jpg and the reverse road view show two rows of spaces on
-// a level terrace between the service lane and the library, above the hillside.
-const libraryParking={t:"parking",p:[[101.1,382.8],[163.8,323.9],[174.8,335.5],[112.1,394.4]]};
+// 카카오 로드뷰 2026-07(1212805280, 1212805286, 1212805292): 관정관 앞 주차는 화단을 등진 한 줄이고 차로는 20동 쪽에 붙는다.
+// 주차 줄과 건물 사이 약 20m 는 관목 화단과 보행로다(높이는 central-library.js 의 kwanjeong-terrace).
+const libraryParking={t:"parking",p:[[109.1,391.3],[171.8,332.4],[176.1,336.9],[113.4,395.8]]};
 // Naver 220/current-naver-second.jpg: a short row of bays across the music-school
 // approach. Its curb direction and extent are estimates from the two street views.
 const lectureParking={t:"parking",p:[[230.3,-177.3],[253.1,-164.85],[247.6,-154.85],[224.8,-167.3]]};
@@ -138,7 +138,8 @@ function attrOf(r,i){
     return fallback;
   };
   // 공대 테니스장 위 다리는 인도 없이 양쪽 주차칸 바로 바깥에 쇠 난간이 선다(카카오 로드뷰 2026-08).
-  const left=g.id!==engineeringBridge&&hasSide("left"),right=g.id!==engineeringBridge&&hasSide("right");
+  // 관정관과 20동 사이 377번 길의 북서쪽은 보도 없이 주차 칸과 화단이 바로 붙는다(카카오 로드뷰 2026-07, 1212805280~1212805298).
+  const left=g.id!==engineeringBridge&&i!==377&&hasSide("left"),right=g.id!==engineeringBridge&&hasSide("right");
   return {t,lanes,ow,one,major,park,camp,h:w/2,left,right,sw:left||right,ws:/primary|secondary/.test(t)&&!camp?3.2:2.8,
     i,id:g.id,finish,parkingWidth,speed:Number(g.maxspeed)||0,frontage:engineeringFrontage.has(g.id)};
 }
@@ -1736,7 +1737,7 @@ for(const p of D.poi){if(p.t!=="bus_stop"||window.EastRoadDetails?.surveyedStop(
     const dx=pb[0]-pa[0],dz=pb[1]-pa[1],L=Math.hypot(dx,dz)||1,ux=-dz/L*0.075,uz=dx/L*0.075;const q=[[pa[0]-ux,pa[1]-uz],[pa[0]+ux,pa[1]+uz],[pb[0]+ux,pb[1]+uz],[pb[0]-ux,pb[1]-uz]].map(v=>MRK.v(v[0],gH(v[0],v[1])+MLIFT,v[1],0,1,0,0,0,...YE));MRK.quad(q[0],q[1],q[2],q[3],UP);}
   strip(c,s0,s1,o1-0.075,o1+0.075,YE);strip(c,s0,s1,o0-0.075,o0+0.075,YE);
   decals.push({c,s:n.s,off:(o0+o1)/2,d:-sd||1,cell:7,w:2.0,l:2.0});nBus++;}
-// The two facing rows uphill of Gwanjeong Hall are visible from both ends of
+// The row uphill of Gwanjeong Hall is visible from both ends of
 // the July 2026 road view (62-1/current-kakao*.jpg). The map omits this lot.
 const libraryStalls=[],lectureStalls=[],instrumentStalls=[];
 // Measured from the three inside-facing pictures at 138, 139 and the field's east gate.
@@ -1774,7 +1775,7 @@ function drawParking(ar,visualOnly=false,paintHeight){
   if(!visualOnly)for(let j=Math.floor(z0);j<=z1;j++)for(let i=Math.floor(x0);i<=x1;i++)if(pip(i+0.5,j+0.5)){const ii=Math.floor(i-X0),jj=Math.floor(j-Z0);if(ii>=0&&jj>=0&&ii<RW_&&jj<RH_)RAS[jj*RW_+ii]|=1;}
   // 주차 칸: 10m 넘는 변마다 안쪽으로 5m, 2.5m 간격
   const area=pts.reduce((s2,p,i)=>{const q=pts[(i+1)%pts.length];return s2+p.x*q.y-q.x*p.y;},0);const ccw=area>0?1:-1;
-  for(let i=0;i<pts.length;i++){const A=pts[i],Bv=pts[(i+1)%pts.length];const L=A.distanceTo(Bv);if(L<10||(ar.rowEdge!==undefined&&i!==ar.rowEdge)||(ar===libraryParking&&i%2===1)||(ar===lectureParking&&i!==0))continue;const tx=(Bv.x-A.x)/L,tz=(Bv.y-A.y)/L;let nx=-tz*ccw,nz=tx*ccw;// 안쪽
+  for(let i=0;i<pts.length;i++){const A=pts[i],Bv=pts[(i+1)%pts.length];const L=A.distanceTo(Bv);if(L<10||(ar.rowEdge!==undefined&&i!==ar.rowEdge)||(ar===libraryParking&&i!==0)||(ar===lectureParking&&i!==0))continue;const tx=(Bv.x-A.x)/L,tz=(Bv.y-A.y)/L;let nx=-tz*ccw,nz=tx*ccw;// 안쪽
     if(!pip(A.x+tx*L/2+nx*2,A.y+tz*L/2+nz*2)){nx=-nx;nz=-nz;}
     const lectureRow=ar===lectureParking,parallel=ar===computerBays,spacing=parallel?5.7:lectureRow?4.5:2.5;
     const depth=parallel?2.4:5;
@@ -1788,7 +1789,7 @@ function drawParking(ar,visualOnly=false,paintHeight){
       }
       if(ar===libraryParking&&s<L-3.8){
         const bay=Math.floor(s/2.5);
-        if((i===0?bay<21:bay>21)&&bay%7!==4){
+        if(bay%7!==4){
           libraryStalls.push({x:bx+1.25*tx+2.6*nx,z:bz+1.25*tz+2.6*nz,ry:Math.atan2(nx,nz)});
         }
       }
@@ -1838,7 +1839,7 @@ if(EDGES){
     }
   }
   // 다른 모듈이나 아래 9절이 따로 포장하는 앞마당과 지하 주차장 진입로
-  const yards=[computerApron.p,computerBays.p,...instrumentLots.map(l=>l.p),...(window.EastRoadDetails?.aprons||[]).map(a=>a.ring),
+  const yards=[/* 관정관 남서쪽 노란 빗금 구역 */[[78.5,411.5],[83.3,413.3],[76.2,433.4],[71.2,431.8]],/* 102동 앞마당: 길과 주차가 한 아스팔트 면 */[[-127,235],[-113,229],[-119,262],[-117.5,277],[-122,302],[-135.5,304],[-138,297],[-151,290.5],[-135,251]],computerApron.p,computerBays.p,...instrumentLots.map(l=>l.p),...(window.EastRoadDetails?.aprons||[]).map(a=>a.ring),
     [[255.2,876.9],[258.7,874.1],[272.9,884.2],[271.5,892.4],[267.2,892.6],[264.2,888.7]],
     [[8,1437],[62,1437],[62,1505],[8,1505]],[[268.1,620.3],[292,623.9],[305.1,630.7],[308.1,625],[295,618.2],[269,614.1]],
     [[277,-317],[296,-317],[296,-297],[277,-297]],[[576,-430],[596,-430],[596,-412],[576,-412]],
@@ -2055,6 +2056,8 @@ for(const R of RUNS){if(!R.pts[0].major)continue;const c=R.c;const camp=R.pts[0]
     TREES_.push({x,z,y:gH(x,z)+LIFT+CURB,ux:q.ux,uz:q.uz});last=q.s;}}
 for(let i=TREES_.length-1;i>=0;i--)if((ras(TREES_[i].x,TREES_[i].z)&32)||window.EastRoadDetails?.contains(TREES_[i].x,TREES_[i].z))TREES_.splice(i,1);
 const MAXT=LOW?350:900;if(TREES_.length>MAXT){const k=TREES_.length/MAXT;const keep=[];for(let i=0;i<TREES_.length;i+=k)keep.push(TREES_[Math.floor(i)]);TREES_.length=0;TREES_.push(...keep);}
+// 잔디광장 아래 회랑 자리에는 가로수가 없다(카카오 로드뷰 2026-08).
+if(window.CommonsPad)for(let i=TREES_.length-1;i>=0;i--)if(CommonsPad.covers(TREES_[i].x,TREES_[i].z))TREES_.splice(i,1);
 // Keep the photographed gate plaza approach clear of the generic sidewalk trees and pits.
 if(window.GatePlaza?.onCurbApron)for(let i=TREES_.length-1;i>=0;i--){
   if(GatePlaza.onCurbApron(TREES_[i].x,TREES_[i].z))TREES_.splice(i,1);
@@ -2757,7 +2760,7 @@ root.traverse(o=>{if(o.isMesh)boundRoadMaterial(o.material);});
 let installTerrain;
 /* ── 식생 마스크: 차도, 인도, 횡단보도, 주차장(래스터 1|4|8, 주차장은 1로 찍힘)과 그 둘레 pad m. 풀, 덤불, 꽃, 나무를 뿌리는 모든 코드가 이것 하나를 쓴다 ── */
 const museumCourt=window.BuildingGeometry?.artMuseum?.(G.BYDONG?.get("151")?.p);
-API.blocked=(x,z,pad)=>{if((ras(x,z)&45)||museumCourt?.paved(x,z)||window.KYUJANGGAK?.inForecourt?.(x,z)||window.BuildingGeometry?.libraryForecourt?.contains(x,z)||window.EastRoadDetails?.contains(x,z))return true;pad=pad||0;if(pad<=0)return false;const r=Math.ceil(pad),r2=(pad+0.5)*(pad+0.5);
+API.blocked=(x,z,pad)=>{if((ras(x,z)&45)||window.CommonsPad?.covers(x,z)||museumCourt?.paved(x,z)||window.KYUJANGGAK?.inForecourt?.(x,z)||window.BuildingGeometry?.libraryForecourt?.contains(x,z)||window.EastRoadDetails?.contains(x,z))return true;pad=pad||0;if(pad<=0)return false;const r=Math.ceil(pad),r2=(pad+0.5)*(pad+0.5);
   for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){if((i||j)&&i*i+j*j<=r2&&(ras(x+i,z+j)&45))return true;}return false;};
 // InstancedMesh 에서 마스크에 걸린 인스턴스를 0 크기로(그리기 호출은 그대로). 이미 0 크기인 것은 건너뜀
 API.vegCleared=0;

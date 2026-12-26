@@ -20,6 +20,22 @@
 */
 (function(){
 "use strict";
+/* 잔디광장 서쪽 회랑(center-grounds.js 가 그림)의 자리와 높이. 카카오 로드뷰 2026-08(1213022597, 1213022618): 셔틀 도로보다
+   약 4.5m 높은 지붕판이 광장 바닥과 이어지고 그 아래가 뚫린 보행 회랑이다. 고도 자료는 이 단차를 뭉갠 비탈로 담고 있어
+   도로 고르기(RoadSmoothPads)로 회랑 뒤 땅을 지붕 높이까지 올리고 광장 안쪽 18m 에 걸쳐 원래 높이로 내린다.
+   s: 셔틀 도로를 따라 남서에서 북동(m), d: 도로 가운데에서 광장 쪽(m). 계단 두 곳(OSM steps)은 원래 비탈을 둔다. */
+if(!/[?&]center=0/.test(location.search)){
+  const o=[-109.7,159.6],e=[.7043,-.7099],n=[.7099,.7043],at=(s,d)=>[o[0]+e[0]*s+n[0]*d,o[1]+e[1]*s+n[1]*d];
+  const sd=(x,z)=>{const a=x-o[0],b=z-o[1];return [a*e[0]+b*e[1],a*n[0]+b*n[1]];};
+  const memo=new Map(),ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+  const knot=k=>{// 도로 높이를 앞뒤 30m 평균한다. 4m 마디를 기억해 두고 사이는 곧게 잇는다
+    if(!memo.has(k)){const h=window.__g.hAt;let y=0;for(let d=-30;d<=30;d+=10)y+=h(...at(Math.max(0,Math.min(92,k*4+d)),0))/7;memo.set(k,y+4.5);}
+    return memo.get(k);};
+  const deck=s=>{const k=Math.floor(s/4),f=s/4-k;return knot(k)*(1-f)+knot(k+1)*f;};
+  window.CommonsPad={at,sd,deck,e,n,s0:9,s1:86,stairs:[[29,40],[57.5,69]],covers:(x,z)=>{const [s,d]=sd(x,z);return s>5&&s<89&&d>3.9&&d<17.5;}};
+  for(const [a,b] of [[11,26],[43,54.5],[72,84]])(window.RoadSmoothPads=window.RoadSmoothPads||[]).push({name:"commons-"+a,edge:.4,level:50,poly:[at(a,16),at(b,16),at(b,36),at(a,36)],
+    levelFn:(x,z,level)=>{const g=window.__g;if(!g?.hAt)return level;const [s,d]=sd(x,z),base=g.hAt(x,z);return base+Math.max(0,deck(s)-.12-base)*(1-ease((d-17)/19));}});
+}
 const QS=new URLSearchParams(location.search);const OFF=QS.get("lm")==="0";
 
 /* ───────── 랜드마크 정의 (좌표는 campus.json 기준 미터: x 동쪽, z 남쪽) ───────── */
