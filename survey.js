@@ -2,14 +2,14 @@
    survey-data.js(tools/dressing_build.py 가 dressing/src 의 cut 과 walks 를 모아 구움)를 칸으로 나눠 둔다.
    규칙이나 옛 모듈이 세운 울타리, 난간, 담, 생울타리, 관목, 나무, 바위, 길가 물건 가운데 실물에 없는 자리를 알려 준다.
    Survey.cut(종류,x,z) 빼야 하는 자리인가. 종류: fence rail wall hedge shrub tree stone prop (답사 자료가 직접 놓은 것은 부르는 쪽에서 묻지 않는다)
-   Survey.drain(x,z) 턱 앞 격자 덮개 측구의 폭 m(없으면 0)
+   Survey.drain(x,z) 턱 앞 격자 덮개 측구의 폭 m(없으면 0), Survey.open(x,z) 분리대가 끊긴 자리인가
    Survey.finish(길 번호,x,z) 찻길 바닥 [종류 1 red 2 block 3 band 4 sett, 쪽 0 온 폭 1 왼쪽 2 오른쪽] (없으면 undefined), Survey.tables 고원식 횡단보도, Survey.humps 과속방지턱
    Survey.mark(길 번호,x,z) 가운데 선과 양쪽 가장자리 선의 종류, Survey.bays 길가 평행 주차 칸, Survey.lines 따로 긋는 선(이름은 dressing_build.py 의 MKC, MKS, LC 순서)
    Survey.pave(x,z) 보도 포장 종류 번호(0 이면 원래대로, 1 mix 2 redbrick 3 grey 4 light 5 granite 6 asphalt 7 concrete 8 deck 9 soil 10 gravel 11 block 12 band 13 sett 14 dot), Survey.walks 포장 줄, Survey.lamps 답사로 놓은 등(streetscape.js 가 밤 불빛을 켠다). ?survey=0 끄기. 점검 tests/survey-unit.cjs */
 (function(root){
 "use strict";
 const D=root.SurveyData,off=!D||/[?&]survey=0/.test(root.location?.search||""),C=16;
-const API=root.Survey={off,mask:0,kinds:D?.k||[],paves:D?.t||[],walks:[],lamps:[],cut:()=>false,pave:()=>0,drain:()=>0,lot:()=>false,skips:[],road:()=>undefined,finish:()=>undefined,ends:()=>[],tables:[],humps:[],marked:()=>false,mark:()=>undefined,bays:[],lines:[],apply(){},hidden:()=>false};
+const API=root.Survey={off,mask:0,kinds:D?.k||[],paves:D?.t||[],walks:[],lamps:[],cut:()=>false,pave:()=>0,drain:()=>0,open:()=>false,lot:()=>false,skips:[],road:()=>undefined,finish:()=>undefined,ends:()=>[],tables:[],humps:[],marked:()=>false,mark:()=>undefined,bays:[],lines:[],bare:()=>false,apply(){},hidden:()=>false};
 if(off)return;
 const line=f=>{const o=[];let x=0,z=0;for(let i=0;i<f.length;i+=2){x+=f[i];z+=f[i+1];o.push([x/10,z/10]);}return o;};
 const key=(i,j)=>i*8192+j,BIT=Object.fromEntries(D.k.map((k,i)=>[k,1<<i]));
@@ -26,11 +26,13 @@ API.finish=(r,x,z)=>FIN.get(r)?.find(f=>!f.g||hit(f.g,x,z,()=>true))?.v;
 const span=f=>f&&grid([[1,8,f]]),within=(g,x,z)=>!g||hit(g,x,z,()=>true)>0,MARK=new Map();
 for(const [r,c,l,q,f] of D.marks||[]){if(!MARK.has(r))MARK.set(r,[]);MARK.get(r).push({v:[c,l,q],g:span(f)});}
 API.marked=r=>MARK.has(r);API.mark=(r,x,z)=>MARK.get(r)?.find(m=>within(m.g,x,z))?.v;
+const BARE=(D.bare||[]).map(([r,side,f])=>({r,right:side===2,g:span(f)}));API.bare=(r,right,x,z)=>BARE.some(b=>b.r===r&&b.right===right&&within(b.g,x,z));// 그 쪽 보도가 그 구간만 없는가
 API.bays=(D.bays||[]).map(([r,side,w,len,c,f])=>{const g=span(f);return {r,right:side===2,w:w/10,len:len/10,c,on:(x,z)=>within(g,x,z)};});API.lines=(D.lines||[]).map(([c,w,dash,gap,f])=>({c,w:w/100,dash:dash/10,gap:gap/10,p:line(f)}));
 API.ends=r=>(FIN.get(r)||[]).flatMap(f=>f.p?[f.p[0],f.p[f.p.length-1]]:[]);// 바닥이 바뀌는 자리(그 점에서 길을 끊어 그린다)
 API.tables=(D.tables||[]).map(([x,z,w,red,ramp])=>({p:[x/10,z/10],w:w/10,red:!!red,ramp:(ramp||0)/10}));API.humps=(D.humps||[]).map(([x,z,striped,w])=>({p:[x/10,z/10],striped:!!striped,w:(w||0)/10}));
 // 중심선이 실제 포장과 어긋난 길: 그리는 선만 옮긴다(갈림길 점은 그대로라 길찾기는 원래 선을 쓴다). index.html 이 지도를 읽은 바로 뒤 한 번 부른다
 const HIDE=new Set(D.hide||[]);API.hidden=r=>HIDE.has(r);// 답사로 폭을 잰 길의 보도와 같은 것을 따로 그린 보행로(지도에 둘로 적힌 것): 그리지 않는다
+const GAP=grid(D.gaps||[]);API.open=(x,z)=>GAP.size>0&&hit(GAP,x,z,()=>true)>0;// 분리대가 끊긴 자리
 const DRAIN=grid(D.drains||[]);API.drain=(x,z)=>DRAIN.size?hit(DRAIN,x,z,()=>true)/10:0;// 턱 앞 격자 덮개 측구의 폭(m), 없으면 0
 // 답사한 아스팔트 마당: 길과 한 면이라 턱을 두지 않는다
 const LOT=(D.lots||[]).map(f=>{const p=line(f);return {p,x0:Math.min(...p.map(q=>q[0])),x1:Math.max(...p.map(q=>q[0])),z0:Math.min(...p.map(q=>q[1])),z1:Math.max(...p.map(q=>q[1]))};});
