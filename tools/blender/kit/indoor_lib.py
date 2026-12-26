@@ -51,7 +51,7 @@ GROUPS, NOMINAL, INFO = {}, {}, {}
 def P(group, id, size="S", nominal=None, tint="", use="", **kw):
     """묶음을 정해 부품을 등록한다. tint: 놓을 때 준 색(c)을 받는 곳과 권하는 색, use: 놓는 법(목록 문서에 적힌다). nominal 은 기준 크기(폭, 높이, 깊이)"""
     def deco(fn):
-        kw.setdefault("smooth", 50); keep = kitlib.PARTS[:]; kitlib.PARTS.clear(); part(id, size, **kw)(fn); p = kitlib.PARTS.pop(); kitlib.PARTS[:] = keep
+        assert id not in INFO, f"이름이 겹친다: {id}"; kw.setdefault("smooth", 50); keep = kitlib.PARTS[:]; kitlib.PARTS.clear(); part(id, size, **kw)(fn); p = kitlib.PARTS.pop(); kitlib.PARTS[:] = keep
         GROUPS.setdefault(group, []).append(p); INFO[id] = {"group": group, "doc": " ".join((fn.__doc__ or "").split()), "tint": tint, "use": use, "stretch": p.stretch}
         if nominal: NOMINAL[id] = (nominal[0], nominal[2], nominal[1])  # (폭, 높이, 깊이) 로 받아 블렌더 축(x, y, z)으로
         return fn
@@ -84,9 +84,9 @@ def outline(w, d, r=0, n=3, stx=False, sty=False):
     return out
 
 
-def body(b, w, d, levels, r=0, n=3, at=(0, 0, 0), rot=(0, 0, 0), mat="plastic", color="#888888", caps="both", stx=False, sty=False, smooth=None, capc=None, capm=None):
+def body(b, w, d, levels, r=0, n=3, at=(0, 0, 0), rot=(0, 0, 0), mat="plastic", color="#888888", caps="both", stx=False, sty=False, smooth=None, capc=None, capm=None, botc=None):
     """둘레를 쌓은 덩어리(판, 방석, 상자). levels 는 아래에서 위로 (안으로 들인 양, z[, 그 위 띠의 색[, 그 위 띠의 재질[, 위아래 anchor]]]).
-    caps: both, top, bottom, none. capc, capm 은 윗면의 색과 재질"""
+    caps: both, top, bottom, none. capc, capm 은 윗면의 색과 재질, botc 는 밑면의 색"""
     rf, rb = r if isinstance(r, tuple) else (r, r); R = []
     for L in levels:
         i = L[0]; az = L[4] if len(L) > 4 else b._anchor[1]; o = outline(w-2*i, d-2*i, (max(rf-i, .0006 if rf > 2e-4 else 0), max(rb-i, .0006 if rb > 2e-4 else 0)), n, stx, sty)
@@ -96,24 +96,27 @@ def body(b, w, d, levels, r=0, n=3, at=(0, 0, 0), rot=(0, 0, 0), mat="plastic", 
         for i in range(len(R)-1):
             L = levels[i]; c = (L[2] if len(L) > 2 else None) or color; m = (L[3] if len(L) > 3 else None) or mat
             b.raw(R[i][0]+R[i+1][0], [[j, (j+1) % k, k+(j+1) % k, k+j] for j in range(k)], m, c, smooth, anchors=R[i][1]+R[i+1][1])
-        if caps in ("both", "bottom"): b.raw(R[0][0], [list(range(k))[::-1]], levels[0][3] if len(levels[0]) > 3 and levels[0][3] else mat, (levels[0][2] if len(levels[0]) > 2 else None) or color, smooth, anchors=R[0][1])
+        if caps in ("both", "bottom"): b.raw(R[0][0], [list(range(k))[::-1]], levels[0][3] if len(levels[0]) > 3 and levels[0][3] else mat, botc or (levels[0][2] if len(levels[0]) > 2 else None) or color, smooth, anchors=R[0][1])
         if caps in ("both", "top"): b.raw(R[-1][0], [list(range(k))], capm or mat, capc or color, smooth, anchors=R[-1][1])
     return b
 
 
 def slab(b, w, d, t, at=(0, 0, 0), r=0, e=.0012, n=2, rot=(0, 0, 0), mat="wood", color=BEECH, edge=None, edgemat=None, caps="both", stx=False, sty=False, under=None):
     """얇은 판: 두께 t, 귀 둥글림 r, 모서리 눕힘 e, 옆 띠(엣지) 색 edge, 밑면 색 under. at 은 밑면 가운데"""
-    if b.lod == 2 or e <= 0: return body(b, w, d, [(0, 0, edge, edgemat), (0, t)], r if b.lod < 2 else 0, n, at, rot, mat, color, caps, stx, sty, capc=color)
+    if b.lod == 2 or e <= 0: return body(b, w, d, [(0, 0, edge, edgemat), (0, t)], r if b.lod < 2 else 0, n, at, rot, mat, color, caps, stx, sty, capc=color, botc=under)
     L = [(e, 0, edge, edgemat), (0, e, edge, edgemat), (0, t-e, edge, edgemat), (e, t)]
     if b.lod == 1: L = [(0, 0, edge, edgemat), (0, t-e, edge, edgemat), (e, t)]
-    if under: L = [(L[0][0], L[0][1], under, edgemat)]+L[1:]
-    return body(b, w, d, L, r, n, at, rot, mat, color, caps, stx, sty, capc=color)
+    return body(b, w, d, L, r, n, at, rot, mat, color, caps, stx, sty, capc=color, botc=under)
 
 
 def cushion(b, w, d, h, at=(0, 0, 0), r=.05, n=3, rot=(0, 0, 0), mat="fabric", color=TINT, crown=.012, seam=True, pipec=None, bottom=True, soft=.018, stx=False, sty=False):
     """천을 씌운 방석: 옆면이 살짝 부풀고 위가 도톰하다. 위 테두리에 박음선. at 은 밑면 가운데"""
     l = b.lod; s = min(soft, h*.45, w*.2, d*.2); c = color
-    if l == 2: return body(b, w, d, [(.004, 0), (0, h-s*.6), (s*.8, h+crown*.5)], r, 1 if max(r if isinstance(r, tuple) else (r,)) > .02 else 0, at, rot, mat, c, "both" if bottom else "top", stx, sty)
+    if l == 2:  # 윗면은 가운데 점을 둔 부채꼴: 네 귀의 그늘이 온 면으로 번지지 않는다
+        n = 1 if max(r if isinstance(r, tuple) else (r,)) > .02 else 0; body(b, w, d, [(.004, 0), (0, h-s*.6), (s*.8, h+crown*.5)], r, n, at, rot, mat, c, "bottom" if bottom else "none", stx, sty)
+        o = outline(w-s*1.6, d-s*1.6, tuple(max(.0006, q-s*.8) for q in r) if isinstance(r, tuple) else max(.0006, r-s*.8) if r > 2e-4 else 0, n, stx, sty); X = stx if isinstance(stx, tuple) else (0., 1.); Y = sty if isinstance(sty, tuple) else (0., 1.); k = len(o); z = b._anchor[1]
+        with b.at(at, rot): b.raw([(x, y, h+crown*.5) for x, y, *_ in o]+[(0, 0, h+crown)], [[i, (i+1) % k, k] for i in range(k)], mat, c, 60, anchors=[(A if stx else b._anchor[0], z, B if sty else b._anchor[2]) for *_, A, B in o]+[(sum(X)/2 if stx else b._anchor[0], z, sum(Y)/2 if sty else b._anchor[2])])
+        return b
     if l == 1: L = [(.004, 0), (0, h*.45), (.002, h-s*.7), (s*.7, h), (s*.7+min(w, d)*.16, h+crown)]
     else:
         dk = pipec or shade(c, .55); L = [(.005, 0), (.0005, s*.35), (0, h*.45), (.001, h-s*.85)]
@@ -275,6 +278,35 @@ def veneer(b, x0, z0, x1, z1, y, uv, color=TINT, back=False, tw=.30, th=.74, put
             if back: b.quad(put(c, d), put(a, d), put(a, e), put(c, e), "photo", color, (U_[1], V_[0], U_[0], V_[1]))
             else: b.quad(put(a, d), put(c, d), put(c, e), put(a, e), "photo", color, (U_[0], V_[0], U_[1], V_[1]))
     return b
+
+
+def _grain(b, i0, k, segs, P_, S_, cell, off, loft=True):
+    """i0 부터 만든 띠 면들에 나뭇결 자리를 준다: 가로는 둘레 길이, 세로(결)는 길이 방향"""
+    u0, v0, u1, v1 = cell; U_ = lambda p: u0+(u1-u0)*min(1, off+p/.30); V_ = lambda s: v0+(v1-v0)*min(1, .06+s/.88); flip = b.stack[-1].determinant() < 0
+    for i in range(segs):
+        for j in range(k):
+            a, c, d, e = U_(P_[j]), U_(P_[j+1]), V_(S_[i]), V_(S_[i+1]); q = [(a, d), (a, e), (c, e), (c, d)] if loft else [(a, d), (c, d), (c, e), (a, e)]; b.uvs[i0+i*k+j] = q[::-1] if flip else q
+    for f in range(i0+segs*k, len(b.f)): n = len(b.f[f]); b.uvs[f] = [(U_(.02+.012*cos(2*pi*t/n)), V_(.05+.012*sin(2*pi*t/n))) for t in range(n)]
+
+
+def wsweep(b, prof, path, cell, color=TINT, up=(0, 0, 1), caps=True, smooth=50, off=.1):
+    """결이 길이를 따라가는 나무 막대(의자 다리, 등받이 널). cell 은 그림판의 wood 칸"""
+    i0 = len(b.f); b.sweep(prof, path, True, caps, "photo", color, up, smooth=smooth); k = len(prof); P_, S_ = [0], [0]
+    for j in range(k): P_.append(P_[-1]+math.dist(prof[j], prof[(j+1) % k]))
+    for i in range(1, len(path)): S_.append(S_[-1]+math.dist(path[i], path[i-1]))
+    _grain(b, i0, k, len(path)-1, P_, S_, cell, off); return b
+
+
+def wbar(b, a, c, w, h, cell, color=TINT, up=(0, 0, 1), caps=True, bev=0., off=.1):
+    q = bev if b.lod == 0 else 0; p = [(-w/2, -h/2), (w/2, -h/2), (w/2, h/2), (-w/2, h/2)] if not q else [(-w/2+q, -h/2), (w/2-q, -h/2), (w/2, -h/2+q), (w/2, h/2-q), (w/2-q, h/2), (-w/2+q, h/2), (-w/2, h/2-q), (-w/2, -h/2+q)]
+    return wsweep(b, p, [a, c], cell, color, up, caps, off=off)
+
+
+def wlathe(b, prof, n, at, rot, cell, color=TINT, caps="both", off=.1):
+    """결이 길이를 따라가는 둥근 나무 다리"""
+    i0 = len(b.f); b.lathe(prof, n, at, rot, "photo", color, caps); r = max(p[0] for p in prof); S_ = [0]
+    for i in range(1, len(prof)): S_.append(S_[-1]+math.dist(prof[i], prof[i-1]))
+    _grain(b, i0, n, len(prof)-1, [2*pi*r*j/n for j in range(n+1)], S_, cell, off, False); return b
 
 
 def frac(x): return x-math.floor(x)
