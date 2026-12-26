@@ -13,7 +13,7 @@ const API=window.StaticBatch={off:!T||QS.get("batch")==="0",groups:[],stats:()=>
 if(API.off)return;
 const COPY=0x8F37;// 정점 배열(VAO) 상태를 건드리지 않고 올리는 자리(COPY_WRITE_BUFFER)
 const BYTES=1.2e6,SLICE=3,MINITEMS=2,MAXV=window.__isMobile?1.5e6:5e6;// 한 번에 올리는 바이트, 한 번에 쓰는 ms, 묶음이 되는 최소 개수
-class Veiled extends T.Layers{test(l){return l.__view?false:super.test(l);}}
+class Veiled extends T.Layers{get __veiled(){return true;}test(l){return l.__view?false:super.test(l);}}
 class OnlyView extends T.Layers{test(l){return !!l.__view;}}
 const base=T.Mesh.prototype,proto=T.Material.prototype,seen=new WeakMap(),meshes=new Set(),groups=new Map();
 let G=null,R=null,gl=null,MD=null,root=null,serial=0,jobs=[],busy=false,frame=0;
@@ -161,7 +161,7 @@ function veil(r,on){
   if(r.on===on)return;r.on=on;const o=r.o;
   if(on){const l=new Veiled();l.mask=o.layers.mask;r.own=o.layers;r.veil=o.layers=l;
 trash.push(r);}
-  else if(o.layers===r.veil)o.layers=r.own;
+  else if(o.layers===r.veil){o.layers=r.own;window.SceneRest?.touch?.(G.scene);}
 }
 const trash=[];// 원래 정점 버퍼는 묶음이 자리 잡은 뒤 조금씩 그림칩에서 내린다. 다시 그리게 되면 three 가 올린다
 function sweep(){for(let i=0;i<3&&trash.length;i++){const r=trash.shift();if(!r.on||r.freed)continue;if((uses.get(r.g)||1)>1)continue;r.freed=1;r.g.dispose();}}
@@ -220,9 +220,9 @@ API.scan=()=>{if(root&&!scanning){scanning=true;jobs.push(scan());}};
 API.stats=()=>{let veiled=0;for(const r of meshes)if(r.on)veiled++;return {md:!!MD,groups:API.groups.filter(g=>g.ready).length,meshes:meshes.size,veiled,items:API.groups.reduce((a,g)=>a+g.items.length,0),vertices:API.groups.reduce((a,g)=>a+(g.nv||0),0),main:API.groups.reduce((a,g)=>a+g.main.n,0),shadow:API.groups.reduce((a,g)=>a+g.shade.n,0),busy:jobs.length};};
 function start(){
   G=window.__g;R=G?.renderer;if(!R||!G.scene||!G.camera)return false;if(!R.capabilities.isWebGL2){API.off=true;return true;}
-  gl=R.getContext();MD=QS.get("batchmd")==="0"?null:gl.getExtension("WEBGL_multi_draw");G.camera.layers.__view=true;
+  gl=R.getContext();MD=QS.get("batchmd")==="0"?null:gl.getExtension("WEBGL_multi_draw");G.camera.layers.__view=true;if(window.SceneRest&&!SceneRest.off){SceneRest.main=G.camera;SceneRest.before=(r,s)=>{if(s===G.scene)try{tick();}catch(e){if(!API.err){API.err=e;console.warn("[static-batch]",e);}}};}
   root=new T.Group();root.name="static-batches";root.matrixAutoUpdate=false;root.traverse=root.traverseVisible=()=>{};G.scene.add(root);
-  const before=G.scene.onBeforeRender;G.scene.onBeforeRender=function(r,s,c,t){before.call(this,r,s,c,t);if(c===G.camera)try{tick();}catch(e){if(!API.err){API.err=e;console.warn("[static-batch]",e);}}};
+  const before=G.scene.onBeforeRender;G.scene.onBeforeRender=function(r,s,c,t){before.call(this,r,s,c,t);if(c===G.camera&&!window.SceneRest?.before)try{tick();}catch(e){if(!API.err){API.err=e;console.warn("[static-batch]",e);}}};
   const quiet=()=>(!window.IdleMods||IdleMods.done.length>=IdleMods.list.length)&&!(window.BuildQueue?.pending>0);let calm=0;
   setInterval(()=>{if(document.hidden)return;calm=quiet()?calm+1:0;if(calm>=2&&calm%4===2)API.scan();},1500);
   (function loop(){pump();requestAnimationFrame(loop);})();

@@ -90,7 +90,7 @@ async function materials(){
   const W=window.GFX&&GFX.wind;U.gwTime=W?W.gwTime:{value:0};U.gwWind=W?W.gwWind:{value:new T.Vector4(.8,.6,.3,0)};
   const own=(m,name,fn)=>{m.name=name;m.userData.gwTree=1;/* render, gfx-plus 가 나무 바람이나 웅덩이 고리를 덧붙이지 않게 */m.onBeforeCompile=fn;m.customProgramCacheKey=()=>name+"3";return m;};
   // 바닥 데칼: color = (가장자리 0~1, 층, 부드러움), uv = m
-  mGround=own(new T.MeshLambertMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4}),"dress-ground",s=>{Object.assign(s.uniforms,{gwDA:U.gwDA,uSnow:U.uSnow,uFar:U.uFar});
+  mGround=own(new T.MeshLambertMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6}),"dress-ground",s=>{Object.assign(s.uniforms,{gwDA:U.gwDA,uSnow:U.uSnow,uFar:U.uFar});
     s.vertexShader="attribute vec3 aG;attribute vec2 aUv;varying vec3 vG;varying vec2 vQ;varying float vD;\n"+s.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\nvG=aG;vQ=aUv;vD=length(mvPosition.xyz);");
     s.fragmentShader=DA+"uniform float uFar;varying vec3 vG;varying vec2 vQ;varying float vD;\n"+s.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
 { float l=floor(vG.y+.5);vec3 t=texture(gwDA,vec3(vQ,l)).rgb;vec3 t2=texture(gwDA,vec3(vQ.yx*.137+.31,l)).rgb;float m=dot(t2,vec3(.33)),k=dot(t,vec3(.33));
@@ -280,7 +280,12 @@ function stair([ti,ax,az,bx,bz,W,n,rl,side]){const a=[ax/10,az/10],b=[bx/10,bz/1
 const L_STEP=-1;
 /* 답사로 적은 길가 물건 하나씩: {부품:[[x,z,yaw,크기 %,색]...]}. 묶음은 이미 받은 것을 같이 쓴다 */
 function* parts(fam,list){if(!window.Kit||Kit.off)return;if(fam==="green"){if(KG)for(const sp in list)for(const [X,Z,yaw,s] of list[sp]){KG.bush(sp,X/10,sy(X/10,Z/10),Z/10,{k:s?s/100:1,yaw:yaw*Math.PI/180});cnt("survey");}return;}const my=gen;let ok=false,f=null;Kit.load(fam).then(v=>{ok=true;f=v;});for(let i=0;i<4000&&!ok;i++){yield;if(my!==gen)return;}if(!f)return;const B=Kit.batch(fam);let n=0;
-  for(const id in list)for(const [X,Z,yaw,s,c] of list[id]){const x=X/10,z=Z/10,h=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1,o={yaw:Math.PI-yaw*Math.PI/180+(h-.5)*.03,age:.2+h*.45,keep:1};if(s)o.s=s/100;if(c!=null&&c>=0)o.c=c;B.put(id,x,sy(x,z),z,o);cnt("survey");if(++n%24===0)yield;}KP.push(B);}
+  for(const id in list){const p=f.parts[f.idx.get(id)];if(!p)continue;const b=p.box,W=b[3]-b[0],H=b[4]-Math.max(0,b[1]),D=b[5]-b[2],plate=PLATE.test(id);
+    for(const [X,Z,yaw,s,c] of list[id]){const x=X/10,z=Z/10,h=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1,k=s?s/100:1,o={yaw:Math.PI-yaw*Math.PI/180+(h-.5)*.03,age:.2+h*.45,keep:1};
+      // 늘어나는 부품은 크기를 m 로 받으므로 원래 크기에 배율을 곱한다. 표지판 판은 기둥 위 높이에 단다
+      if(p.mode)o.size=id==="sign-post"?[.1,2.6*k,1]:p.mode===1?[W*k,1,1]:p.mode===2?[W*k,H*k,1]:[W*k,H*k,D*k];else if(s)o.s=k;if(c!=null&&c>=0)o.c=c;
+      if(plate)o.wall=true;B.put(id,x,sy(x,z)+(plate?2.25:id==="gate-arm"?1:0),z,o);cnt("survey");if(++n%24===0)yield;}}KP.push(B);}
+const PLATE=/^sign-(back|cross|child|bump|speed30|nopark|noentry|stop|oneway|parking|nosmoke)$/;
 const KP=[];
 function nudge(x,z,max,ok){if(ok(x,z))return [x,z];for(let r=.5;r<=max;r+=.5)for(let k=0;k<8;k++){const a=k*Math.PI/4+r,X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r;if(ok(X,Z))return [X,Z];}return null;}
 
@@ -289,7 +294,7 @@ const GC=200,SOFT=new Set([0,1,2,3,4,8]),TILE=[2.4,1.7,1.7,1.3,1.8,1.7,3.2,2.2,3
 function* ground(list){const cells=new Map();
   const cell=(x,z)=>{const k=Math.floor(x/GC)+","+Math.floor(z/GC);let c=cells.get(k);if(!c)cells.set(k,c={x:(Math.floor(x/GC)+.5)*GC,z:(Math.floor(z/GC)+.5)*GC,q:[]});return c;};
   for(const [ti,f] of list){const P0=poly(f),bb=box2(P0);if(area(P0)<1)continue;let per=0,best=0,ang=0;for(let i=0,j=P0.length-1;i<P0.length;j=i++){const l=Math.hypot(P0[i][0]-P0[j][0],P0[i][1]-P0[j][1]);per+=l;if(l>best){best=l;ang=Math.atan2(P0[i][1]-P0[j][1],P0[i][0]-P0[j][0]);}}
-    const wide=2*area(P0)/per,soft=SOFT.has(ti),step=soft?Math.max(.6,Math.min(2.4,wide/3))*Q.step:2.4*Q.step,feather=Math.min(1.1,wide/3),ca=Math.cos(ang)/TILE[ti],sa=Math.sin(ang)/TILE[ti];
+    const wide=2*area(P0)/per,soft=SOFT.has(ti),step=soft?Math.max(.6,Math.min(2.4,wide/3))*Q.step:1.6*Q.step,feather=Math.min(1.1,wide/3),ca=Math.cos(ang)/TILE[ti],sa=Math.sin(ang)/TILE[ti];
     const uv=(x,z)=>[x*ca+z*sa,-x*sa+z*ca],i0=Math.floor(bb[0]/step),i1=Math.ceil(bb[2]/step),j0=Math.floor(bb[1]/step),j1=Math.ceil(bb[3]/step);
     if(soft){const W=i1-i0+1,H=j1-j0+1,al=new Float32Array(W*H);
       for(let j=0;j<H;j++){for(let i=0;i<W;i++){const x=(i0+i)*step,z=(j0+j)*step;if(!pip(x,z,P0)||R.isRoad(x,z)||R.isSidewalk(x,z))continue;al[j*W+i]=Math.max(.03,Math.min(1,edge(x,z,P0)/feather));}yield;}
