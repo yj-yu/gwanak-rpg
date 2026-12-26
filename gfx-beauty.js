@@ -13,7 +13,7 @@ const T=window.THREE;
 if(!T||window.GfxBeauty)return;
 const QS=new URLSearchParams(location.search);
 const OFF=QS.get("beauty")==="0"||/^(0|off)$/i.test(QS.get("gfx")||"");
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const ST={petals:0,flowers:0,halos:0,rays:0,draws:0,season:"spring",ms:0};
 const API=window.GfxBeauty={off:OFF,ready:false,enabled:!OFF,stats:()=>({...ST,ready:API.ready,enabled:API.enabled}),setEnabled(b){API.enabled=!!b;if(root)root.visible=API.enabled;}};
 if(OFF)return;

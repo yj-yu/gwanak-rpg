@@ -24,7 +24,7 @@ const QS=new URLSearchParams(location.search);
 const API=window.IBKCenter={ready:false,off:QS.get("ibk")==="0",stats:{}};
 if(API.off)return;
 const DONG="64";
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 let sd=64;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
 

@@ -36,7 +36,7 @@ const photoDescription=english?"This scene follows an August 2026 site photograp
 const designDescription=english?"Design preview of the future Cultural Center.":"새 문화관 완공 조감도를 바탕으로 만든 미리보기입니다.";
 const opening=english?"The university plans to open the new venue in the second half of 2028.":"새 문화관은 2028년 하반기 개관 예정입니다.";
 const NOTE=[PREVIEW?designDescription:siteDescription,API.mode==="construction"?photoDescription:"",opening].filter(Boolean).join(" ");
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 
 /* ───────── 대지 좌표 ───────── */

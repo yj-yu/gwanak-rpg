@@ -12,7 +12,7 @@ const QS=new URLSearchParams(location.search);
 const API=window.SKHall={ready:false,off:QS.get("skh")==="0",stats:{}};
 if(API.off)return;
 const DONG="58";
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let sd=58;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
 const FL=6,FH=(17.42-.9)/6,PAR=0.9,BAY=3.6;

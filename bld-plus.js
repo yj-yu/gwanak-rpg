@@ -30,7 +30,7 @@ function groupOf(b){if(!b)return null;const d=b.dong;
 // buildings.js 건너뛰기 줄은 다른 전용 모듈 줄들 뒤에 있어서, 여기까지 온 건물은 다른 모듈 몫이 아니다
 API.owns=b=>{const g=groupOf(b);if(!g||(ONLY&&!ONLY.has(g)))return false;
   try{if(window.Pavilion&&!Pavilion.off&&Pavilion.owns&&Pavilion.owns(b))return false;}catch(e){}b._bplus=g;return true;};
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let sd=18;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
 const hashS=s=>{let h=2166136261;s=String(s);for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)/4294967296;};

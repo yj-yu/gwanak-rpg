@@ -521,7 +521,7 @@ function standingHeight(x,z){
 const inBounds=p=>(p[0]>X0&&p[0]<X1&&p[1]>Z0&&p[1]<Z1)||(window.Yeongeon?.active&&window.Yeongeon.contains(p[0],p[1]));
 
 /* ───────── 바닥 텍스처: 고도 음영 + OSM 면 + 길 ───────── */
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const LOWMEM=(()=>{try{const g=JSON.parse(localStorage.getItem("gwanak.gfx.v1")||"{}");if(g.mode==="ultralow"||g.mode==="low")return true;}catch(_){}return !!(navigator.deviceMemory&&navigator.deviceMemory<=4);})();
 const TEXM=MOBILE?1024:(LOWMEM?2048:4096),ASP=(Z1-Z0)/(X1-X0),TEX=Math.round(ASP>1?TEXM/ASP:TEXM),tex=document.createElement("canvas");tex.width=TEX;tex.height=Math.round(TEX*ASP);
 /* 자연 지면은 알파 GA, 그 위에 칠한 길과 포장은 255. ground-detail.js 셰이더가 이 차이로 풀밭과 포장을 가른다 */const GA=window.GroundDetail?.ALPHA??255;

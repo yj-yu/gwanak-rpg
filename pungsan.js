@@ -24,7 +24,7 @@ const QS=new URLSearchParams(location.search);
 const NAME="버들골 풍산마당";
 const API=window.Pungsan={ready:false,off:QS.get("pungsan")==="0",stats:{},zone:{x:395.5,z:393,r:36}};
 if(API.off)return;
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const D2R=Math.PI/180,PI=Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 
 /* ───────── 배치 (campus.json 미터 좌표: x 동쪽, z 남쪽) ─────────

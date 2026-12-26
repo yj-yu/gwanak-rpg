@@ -36,7 +36,7 @@ const T=window.THREE;if(!T)return;
 const QS=new URLSearchParams(location.search);
 const API=window.BUILDINGS={ready:false,off:QS.get("bld")==="0",stats:{},fillK:QS.has("fill")?+QS.get("fill"):1.4};
 if(API.off)return;
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const ENG_OWN=new Set(QS.get("eng")==="0"?[]:["301","302"]);// eng-towers.js 담당(?eng=0 이면 여기서 평소대로)
 if(QS.get("b300")!=="0")ENG_OWN.add("300");// b300.js 가 유회진 학술정보관을 따로 짓는다(?b300=0 이면 평소대로)
 

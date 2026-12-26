@@ -11,7 +11,7 @@
 "use strict";
 const T=window.THREE;if(!T)return;const QS=new URLSearchParams(location.search);
 const API=window.CarLights={off:QS.get("carlights")==="0",ready:false,stats:()=>({off:true})};if(API.off)return;
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const MAXV=28,clamp=(v,a,b)=>v<a?a:v>b?b:v;
 let G=null,LAMP=null,POOL=null,SPOT=null,lit=0;const ST={cars:0,lamps:0,pools:0,lit:0,spot:false};
 const LAYOUT=new WeakMap(),lightStates=new WeakMap();

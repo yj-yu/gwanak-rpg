@@ -62,7 +62,9 @@ if(ON){
 }
 
 /* ───────── BuildQueue ───────── */
-const MOBILE=Math.min(innerWidth||9999,innerHeight||9999)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"")||(/Macintosh/.test(navigator.userAgent||"")&&navigator.maxTouchPoints>1)||(()=>{try{return matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<820;}catch(e){return false;}})();
+// 창이 낮은 노트북(1366x768 등)까지 휴대폰으로 보고 텍스처를 절반으로 묶던 것(2026-12-26): 마우스가 있고 메모리, 코어가 넉넉하면 창 크기로는 휴대폰이라 하지 않는다
+const SMALLWIN=Math.min(innerWidth||9999,innerHeight||9999)<760&&(()=>{try{if((navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4)return true;return !matchMedia("(hover:hover) and (pointer:fine)").matches;}catch(e){return true;}})();
+const MOBILE=SMALLWIN||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"")||(/Macintosh/.test(navigator.userAgent||"")&&navigator.maxTouchPoints>1)||(()=>{try{return matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<820;}catch(e){return false;}})();
 window.__isMobile=MOBILE;
 const BUDGET=MOBILE?2.5:4,OFF=QS.get("bq")==="0";const Q=[];let started=false,firstFrame=false,pending=false;const st={done:0,ms:0,max:["",0],log:[]};
 function posOf(t){const o=t.at;if(!o)return null;if(typeof o==="function"){try{return o();}catch(e){return null;}}

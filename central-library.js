@@ -22,7 +22,7 @@ API.entranceLink=roads=>{
   if(path)return {t:"footway",p:[[44.1,373.1],[46.84,382.33]]};
 };
 
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let sd=11;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
 

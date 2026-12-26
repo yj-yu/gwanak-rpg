@@ -41,7 +41,7 @@ async function build(G,A){
 const T=THREE,Lb=A._lib,{part,merge,box,cyl,BOX,CYL,CYL6,CONE,MAT}=Lb;
 const scene=G.scene,D=G.D,tb=performance.now();
 const R=(window.Roads&&Roads.ready&&!Roads.off&&Roads.isRoad)?window.Roads:null;
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const LOW=(window.GFX&&GFX.tier==="low")||MOBILE||(navigator.hardwareConcurrency||8)<=4||/[?&]gfx=low/.test(QS);
 const DENS=LOW?0.55:1,VIS=LOW?260:430,VIS_SM=LOW?110:175,VIS_FL=LOW?210:360,DYN=LOW?130:210;
 const ICO0=new T.IcosahedronGeometry(0.5,0),PYR=new T.ConeGeometry(0.5,1,4),TRI=new T.CylinderGeometry(0.5,0.5,1,3);

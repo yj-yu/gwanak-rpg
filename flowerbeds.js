@@ -32,7 +32,7 @@ function boot(){const G=window.__g,R=window.Roads,el=performance.now()-t0;
   if(window.BuildQueue)BuildQueue.add("FLOWERBEDS",run,{x:-100,z:-200});else run();}
 setTimeout(boot,1500);
 
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const LOW=(window.GFX&&GFX.tier==="low")||MOBILE||/[?&]gfx=low/.test(location.search);
 
 /* ───────── 계절 꽃 색 ───────── */

@@ -21,7 +21,7 @@
     const xs=outline.map(p=>p[0]),zs=outline.map(p=>p[1]);
     const i0=Math.floor((Math.min(...xs)-margin-x0)/cw),i1=Math.ceil((Math.max(...xs)+margin-x0)/cw);
     const j0=Math.floor((Math.min(...zs)-margin-z0)/ch),j1=Math.ceil((Math.max(...zs)+margin-z0)/ch);
-    const low=window.__isMobile||Math.min(innerWidth,innerHeight)<760||new URLSearchParams(location.search).get("gfx")==="low";
+    const low=window.__isMobile||new URLSearchParams(location.search).get("gfx")==="low";
     const sub=subdivisions??(low?18:24),left=x0+i0*cw,top=z0+j0*ch,cols=(i1-i0)*sub,rows=(j1-j0)*sub,sx=cw/sub,sz=ch/sub;
     const geo=new THREE.PlaneGeometry(cols*sx,rows*sz,cols,rows);
     geo.rotateX(-Math.PI/2);geo.translate(left+cols*sx/2,0,top+rows*sz/2);

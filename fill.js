@@ -113,7 +113,7 @@ function plan(D,o){o=o||{};const t0=Date.now();const CS=o.cell||2;const ring=D.c
 const API={off:false,plan,lot:LOT,EXCL,stats:{}};
 if(NODE){module.exports=API;return;}
 const QS=new URLSearchParams(location.search);API.off=QS.get("fill")==="0";window.CampusFill=API;if(API.off)return;
-const T=window.THREE;const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const T=window.THREE;const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const ST=API.stats;const SENT=-1e4;// 지도 밖 표시 좌표(침엽 쪽 남는 칸)
 /* ───────── 1) Forest.thin 고리: 원래 솎기 뒤 채우기 나무를 덧붙인다(앞 절반 침엽, 뒤 절반 활엽 순서 유지) ───────── */
 const F=window.Forest||(window.Forest={off:true});const orig=F.thin||(p=>p);

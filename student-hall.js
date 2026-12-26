@@ -21,7 +21,7 @@ const QS=new URLSearchParams(location.search);
 const API=window.StudentHall={ready:false,off:QS.get("shall")==="0"||QS.get("zarts")!=="0",stats:{}};// 2026-11-29: 사진(흰 패널 띠창)에 맞춘 zone-arts.js 가 63동을 대신 짓는다. ?zarts=0 이면 이 파일이 다시 짓는다
 if(API.off)return;
 const DONG="63";
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let sd=63;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
 const FL=5,FH=3.8,PAR=1.1,INSET=1.8,BAY=7.2;

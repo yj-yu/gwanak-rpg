@@ -21,7 +21,7 @@ const T=window.THREE;if(!T)return;
 const QS=new URLSearchParams(location.search);
 const API=window.B500={ready:false,off:QS.get("b500")==="0",stats:{},members:null,owns:()=>false};
 if(API.off)return;
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const FH=3.9,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 let sd=500;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
 

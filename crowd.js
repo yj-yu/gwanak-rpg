@@ -16,7 +16,7 @@
 "use strict";
 const T=window.THREE;if(!T||window.Crowd)return;
 const QS=new URLSearchParams(location.search);
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const LSK="snu.crowd.v1"; // gwanak 접두어를 쓰지 않는다: 서버 세이브에 실려 다른 기기(휴대폰)로 옮겨 가지 않게
 const LEVELS={low:0.5,mid:1,high:1.6};
 let ST={};try{ST=JSON.parse(localStorage.getItem(LSK)||"{}")||{};}catch(e){}

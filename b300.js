@@ -18,7 +18,7 @@ const T=window.THREE;if(!T)return;
 const QS=new URLSearchParams(location.search);
 const API=window.B300={ready:false,off:QS.get("b300")==="0",stats:{}};
 if(API.off)return;
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const NEAR=MOBILE?450:700,HIDE=1700,LOADR=900,FL=4.2,CELL=9.6;
 

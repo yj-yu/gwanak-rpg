@@ -22,7 +22,7 @@ const API=window.GfxPlus={on:true,ready:false,off:QS.get("gfxplus")==="0"||/^(0|
 if(API.off)return;
 try{const s=JSON.parse(localStorage.getItem(LS)||"{}");if(s&&s.on===false)API.on=false;}catch(e){}
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 let G=null,R=null,SUN=null,HEMI=null;
 const ST={patched:0,birds:0,flocks:0,glare:0,ghost:0,snow:0,wet:0,errors:0,hm:false};
 const tierNow=()=>(window.GFX&&GFX.tier)||(MOBILE?"low":"mid");

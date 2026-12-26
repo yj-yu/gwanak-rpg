@@ -24,7 +24,7 @@ API.owns=(a,b)=>{if(!API.on||!a||!b)return false;const mx=(a[0]+b[0])/2,mz=(a[1]
 API.inStair=()=>false;API.walkY=()=>null;
 if(!API.on)return;
 const T=window.THREE;if(!T){API.on=false;return;}
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 let sd=20261129;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};

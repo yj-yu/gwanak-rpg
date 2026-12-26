@@ -23,7 +23,7 @@ const QS=new URLSearchParams(location.search);
 const API=window.Museum70={ready:false,off:QS.get("museum")==="0",stats:{}};
 if(API.off)return;
 const DONG="70";
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let sd=70;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
 // West wing, entrance, middle, south gallery, drum and rear wing.

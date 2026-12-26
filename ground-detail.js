@@ -10,7 +10,7 @@
 const T=window.THREE,QS=new URLSearchParams(location.search);
 const API=window.GroundDetail={off:!T||QS.get("grounddetail")==="0"||QS.get("tex")==="0",ALPHA:224,PRACTICE_ALPHA:192,ready:false,stats:{}};
 if(API.off){API.ALPHA=255;API.PRACTICE_ALPHA=250;return;}
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const lowNow=()=>{const t=(window.GFX&&GFX.tier)||QS.get("gfx")||(MOBILE?"low":"mid");return t==="low"||t==="ultralow";};
 const N=512,LAYERS=["grass","worn","soil","litter","stone","needle"];
 const SIZE=[1.5,2.2,2.1,1.9,2.8,2.0]; // 타일 한 변(m)

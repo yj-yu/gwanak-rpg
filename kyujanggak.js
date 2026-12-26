@@ -16,7 +16,7 @@ const T=window.THREE;if(!T)return;
 const QS=new URLSearchParams(location.search);
 const API=window.KYUJANGGAK={ready:false,off:QS.get("kyu")==="0"||QS.get("bld")==="0",stats:{}};
 if(API.off)return;
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 
 /* ───────── 작은 도구 ───────── */
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));

@@ -14,7 +14,7 @@ const QS=new URLSearchParams(location.search);
 // 재질 종류. BR*: [종류, 벽돌 길이, 단 높이](m). 7, 8 은 단을 맞출 수 없는 벽돌(색 차만)
 const K={NONE:0,BRICK:1,CONC:2,STONE:3,METAL:4,PAINT:5,GREYBRICK:6,BRICKTONE:7,AUTO:9};
 const API=window.WallWear={off:QS.get("wear")==="0",K,stats:{patched:0,scanned:0,texels:0},patch,sharp};
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const tier=()=>(window.GFX&&GFX.tier)||(MOBILE?"low":"mid");
 const low=()=>/low/.test(tier());
 // 외벽 아틀라스 배율. 1024px 아틀라스는 벽 1m 에 35px 라 5m 앞에서 두 배로 늘어나 뭉갰다.

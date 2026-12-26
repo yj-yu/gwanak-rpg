@@ -73,7 +73,7 @@ function flowerPositions(geometry){
   return points;
 }
 const flowers=flowerPositions(detailed);
-assert.equal(flowers.length,8*8*3*3);
+assert.equal(flowers.length,8*4*3);
 assert.deepEqual(flowerPositions(distant),flowers);
 camera.zoom=5;camera.updateProjectionMatrix();win.Garden._vis();
 assert.equal(plants.geometry,detailed);

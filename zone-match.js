@@ -54,7 +54,7 @@ function* build(G){
 const T=THREE,scene=G.scene,D=G.D;
 const R=(window.Roads&&Roads.ready&&!Roads.off&&Roads.isRoad)?window.Roads:null;
 const PF=window.PlacementFix&&PlacementFix.okAt?window.PlacementFix:null;
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const LOW=(window.GFX&&GFX.tier==="low")||MOBILE||(navigator.hardwareConcurrency||8)<=4||/[?&]gfx=low/.test(QS);
 const DENS=LOW?0.6:1,VIS=LOW?240:400;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));

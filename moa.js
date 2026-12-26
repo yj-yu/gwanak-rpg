@@ -22,7 +22,7 @@ const QS=new URLSearchParams(location.search);
 const DONG="151";
 const API=window.MoA={ready:false,off:QS.get("moa")==="0"||QS.get("bld")==="0",stats:{}};
 if(API.off)return;
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let sd=151;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
 

@@ -23,7 +23,7 @@ const QS=new URLSearchParams(location.search);
 const API=window.LawLib={ready:false,off:QS.get("lawlib")==="0",stats:{}};
 if(API.off)return;
 const DONG="72";
-const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let sd=72;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
 const NF=6,FH=3.78,PAR=1.2,BAY=3.0,TS=4.8;// 층수, 층고, 파라펫, 커튼월 텍스처 한 장(2칸), 화강석 타일
