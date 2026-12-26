@@ -1330,7 +1330,7 @@ function run(G){
   const IMC=mkIM(COLS,colMat,true),IMR=mkIM(ROOFI,roofMat,!LOW);
   // 계단 메시
   const sg=new T.BufferGeometry();sg.setAttribute("position",new T.BufferAttribute(new Float32Array(STEP.p),3));sg.setAttribute("normal",new T.BufferAttribute(new Float32Array(STEP.n),3));
-  sg.setAttribute("uv",new T.BufferAttribute(new Float32Array(STEP.u),2));sg.setAttribute("color",new T.BufferAttribute(new Float32Array(STEP.c),3));sg.computeBoundingSphere();
+  sg.setAttribute("uv",new T.BufferAttribute(new Float32Array(STEP.u),2));sg.setAttribute("color",new T.BufferAttribute(new Float32Array(STEP.c),3));sg.computeBoundingSphere();window.MemDiet?.scrap(STEP);
   const gt=graniteTex();gt.repeat.set(1/1.2,1/1.2);const stepMat=new T.MeshLambertMaterial({color:0xffffff,map:gt,vertexColors:true});
   const steps=new T.Mesh(sg,stepMat);steps.receiveShadow=true;scene.add(steps);
   steps.name="library-paving";IMC.name="library-structure";
