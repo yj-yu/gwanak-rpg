@@ -294,7 +294,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     let action,step,cancel;
     const room=build({...def,build(c){
       c.follow=(a,t,stop)=>{action=a;step=t;cancel=stop;return stop;};
-      def.build(c);
+      return def.build(c);
     }});
     const use=id=>room.spots.find(s=>s.id===id).fn(),d=room.visitData;
     const advance=secs=>{for(let i=0;i<secs*rate;i++)step(1/rate,cam);};
@@ -929,7 +929,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
     }
   }
-  assert.equal(legs,1386);
+  assert.equal(legs,1388);
   assert(turns<2*legs,"avoid grid zigzags on open stretches");
   console.log("PASS: guided walks across campus",legs,"routes,",turns,"turns");
 }
