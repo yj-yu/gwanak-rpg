@@ -16,7 +16,7 @@ function create(dong,label,kind){
   };
   const walk=(id,yaw,pitch)=>({id,walk:id,n:names[id],yaw,pitch});
   return {dong,first:true,batch:true,icon:"🍵",n:label||L("{s}동","Building {s}",dong),
-    kits:["in-food-dorm","indoor-store","indoor-fix","indoor-door","indoor-small","indoor-floor"],light:"commons-"+(side>0?"a":"b"),far:40,bake:{target:.80},
+    kits:["in-food-dorm","indoor-store","indoor-fix","indoor-door","indoor-small","indoor-floor"],light:"commons-"+(side>0?"a":"b"),far:40,bake:{target:.76},
     sub:L("벽돌 기둥과 넓은 창이 있는 생활관 라운지에서 차를 우려 보세요","Brew tea in a residence lounge with brick piers and wide windows"),
     bounds:{x0:-6,x1:6,z0:-5,z1:5},h:H,
     spawn:{x:-.94*side,z:3.82,cam:-.185*side,pitch:.035},
@@ -96,7 +96,7 @@ function* lounge(c,seed,side,names,L){
   const C=(r,q,h,m,x,y,z,o)=>c.cyl(r,q,h,m,x,y,z,{...off,...o});
   const basic=(color,map=null,extra)=>new T.MeshBasicMaterial({color,map,toneMapped:false,...extra});
   const put=(id,x,y,z,o)=>c.part(id,x,y,z,{age:.06,...o});
-  const brick=c.surf("brick",{c:0x6e5d52,s:.78}),white=c.surf("paint",{c:0xefece4}),yellow=c.surf("paint",{c:0xe6c15f}),wood=c.surf("oak",{c:0x80503f,tint:1,r:.10}),deck=c.surf("oak",{c:0x6b3d2e,tint:1}),
+  const brick=c.surf("brick",{c:0x6e5d52,s:.78}),white=c.surf("paint",{c:0xefece4}),yellow=c.surf("paint",{c:0xe6c15f}),wood=c.surf("oak",{c:0x733b29,tint:1,r:.12}),deck=c.surf("oak",{c:0x5f3324,tint:1}),
     ceiling=c.surf("ceil-tile",{c:0xf1efe9}),stone=c.surf("granite",{c:0x9a9a98}),tile=c.surf("tile-white",{s:.7}),unit=c.surf("paint",{c:0xe7e5df}),dark=M(0x22252a,.55),pale=M(0xeceae4,.5);
   const [chairA,chairB,seatC]=[[0x8fc31f,0xf0c419,0x5f6a3c],[0x8fc31f,0x8fc31f,0x6b4a35],[0xf0c419,0x8fc31f,0x3d4a5c]][Math.floor(seed/2)%3];
   // 켜 둔 등: 둥근 매입등 스무 개
@@ -105,8 +105,8 @@ function* lounge(c,seed,side,names,L){
   // 바닥, 천장
   const f=c.floor(P(12,10,wood,0,0,0,{rx:-pi/2}));f.name="floor";P(12,10,ceiling,0,H,0,{rx:pi/2});
   for(let i=-2;i<=2;i++)for(const z of [-3.6,-1.2,1.2,3.6])lamp(i*2.4,z);
-  // 붉은 바닥에서 되비친 빛에 흰 천장이 물들지 않게, 천장 쪽으로만 옅은 흰빛을 더한다(사진의 천장은 희다)
-  for(const x of [-4,0,4])for(const z of [-2.6,2.4])c.lamp(x,H-.5,z,1.1,1.1,{c:0xf2f6ff,i:.42,down:0});
+  // 붉은 바닥에서 되비친 빛에 흰 천장이 분홍으로 물들지 않게(사진의 천장은 따뜻한 흰색이다), 천장 바로 밑에 위만 비추는 넓고 약한 빛 한 장을 깐다
+  c.lamp(0,H-.27,0,11.8,9.8,{c:0xfff0e4,i:.034,down:0});
   for(const a of [-1,1]){put("ac-cassette",a*3.6,H,0,{});put("speaker-ceil",a*3.6,H,2.4,{});}
   put("smoke",0,H,0,{});for(const x of [-3.6,0,3.6])for(const z of [-2.4,2.4])if(z<0||x)put("sprinkler",x,H,z+(x?.5:0),{});
 

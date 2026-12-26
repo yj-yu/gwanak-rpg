@@ -24,3 +24,9 @@ Related: [[gwanak-clubs]] [[gwanak-snupi]]
 - `Rooms.prepare(def)`: 부품과 빛을 받고, 방을 8ms 씩 끊어 짓고(build 가 function* 이면 yield 마다), 셰이더를 미리 컴파일한 뒤 연다. 그동안 캠퍼스 화면은 계속 움직인다.
 - 부품 무대: 방은 렌더러가 따로라 `Kit.stage(renderer,scene,...)` 로 묶음을 새로 올린다. 실내에서는 KIT_IN 으로 빗물 자국과 흙때를 끈다.
 - 사진 자료는 눈으로만 보고 사실(크기, 재료, 색, 배치)만 옮겼다. 작품, 유물, 책 표지, 상호는 지어낸 것이다.
+### 식당과 학생 공간 (2026-12-26)
+- 방과 근거: 학생회관 식당(room-cafeteria.js), 자하연 2층과 3층(room-jahayeon.js), 전망대 3~5층(room-lookout.js), 행정관 1층과 커먼즈(room-admin.js), 생활관 라운지(room-commons.js), 64동 스튜디오(room-broadcast.js)는 사진을 보고 맞췄다. 링크는 각 파일 머리글과 `kit/SOURCES.md`. 36동 동방과 합주실(room-danfung.js)은 사진을 찾지 못해 흔한 밴드방 모습으로 추정했다.
+- 부품은 `tools/blender/kit/in_food.py`(in-food 여덟 묶음). 한 벌만 만들 때는 묶음 이름이나 부품 id 를 준다. 부품 id 만 주면 저장소가 아니라 /tmp 에 쓴다.
+- 생활관 라운지는 좌우가 다른 두 모양뿐이다. 구운 빛도 둘(commons-a, commons-b)이고 가구 자리는 모양마다 같아야 한다(room-commons.js 의 `place()`). 동마다 다른 것은 의자 색, 그림, 책, 창밖이다.
+- 36동은 `interior.html?interior=` 로 열리지 않는다. 캠퍼스에서 곧장 열면 `rooms-look.js` 가 아직 없을 수 있어, 간단한 방을 먼저 보였다가 다 받으면 같은 방을 다시 연다(room-danfung.js 의 `fetchLook`).
+- 창밖 풍경은 빛을 받지 않는 상자 한 덩어리로 이어 한 번에 그린다(행정관 `scenery`, 식당 `outside`). 되풀이하는 작은 상자도 `pile()` 로 이어 붙인다.
