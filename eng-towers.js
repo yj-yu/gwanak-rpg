@@ -238,12 +238,12 @@ function cyl(A,x,y0,z,r,h,seg,k){const uv=regUV(REG.plain);for(let i=0;i<seg;i++
     quad4(A,[p0,p1,[p1[0],y0+h,p1[2]],[p0[0],y0+h,p0[2]]],n,uv,[k.map(v=>v*0.85),k.map(v=>v*0.85),k,k]);
     vtx(A,[x,y0+h,z],[0,1,0],[0.25,0.25],k);vtx(A,[p0[0],y0+h,p0[2]],[0,1,0],[0.25,0.25],k);vtx(A,[p1[0],y0+h,p1[2]],[0,1,0],[0.25,0.25],k);}}
 // 수평 다각형(위를 봄)
-// 비탈 앞에 반쯤 묻힌 자연석. 일그러진 칠각 고리 세 단과 꼭대기 하나(42면)
-function boulder(A,x,z,w,h,g,seed){const uv=regUV(REG.plain),u=uv[0],R=j=>hashI(seed,j,91)%100/100,turn=R(0)*6.28,base=.27+.10*R(1);
+// 비탈 앞에 반쯤 묻힌 자연석(tint 를 풀빛으로 주면 둥글게 다듬은 관목). 일그러진 칠각 고리 세 단과 꼭대기 하나(42면)
+function boulder(A,x,z,w,h,g,seed,tint=[1.03,.98,.90]){const uv=regUV(REG.plain),u=uv[0],R=j=>hashI(seed,j,91)%100/100,turn=R(0)*6.28,base=.27+.10*R(1);
   const ring=(s,y,o)=>Array.from({length:7},(_,i)=>{const a=turn+(i+o)/7*6.283,k=s*(.82+.36*R(3+i+o*9));return [x+Math.cos(a)*w*.5*k,g+y+(y>0?h*.12*(R(20+i)-.5):0),z+Math.sin(a)*w*.36*k];});
   const lo=ring(1,-.35,0),mid=ring(1.02,h*.42,0),cap=ring(.62,h*.90,0),top=[x+w*.12*(R(2)-.5),g+h,z];
   const tri=(a,b,c,k)=>{const p=b.map((v,i)=>v-a[i]),q=c.map((v,i)=>v-a[i]);let n=[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]];const m=(a[0]+b[0]+c[0])/3-x,l=(a[2]+b[2]+c[2])/3-z,L=Math.hypot(...n)||1;
-    if(n[0]*m+n[2]*l+n[1]*.4<0){n=n.map(v=>-v);[b,c]=[c,b];}n=n.map(v=>v/L);const s=base*k*(.8+.3*Math.max(0,n[1]));for(const v of [a,b,c])vtx(A,v,n,u,[s*1.03,s*.98,s*.90]);};
+    if(n[0]*m+n[2]*l+n[1]*.4<0){n=n.map(v=>-v);[b,c]=[c,b];}n=n.map(v=>v/L);const s=base*k*(.8+.3*Math.max(0,n[1]));for(const v of [a,b,c])vtx(A,v,n,u,tint.map(q=>s*q));};
   for(let i=0;i<7;i++){const j=(i+1)%7,k=.86+.28*R(30+i);tri(lo[i],lo[j],mid[j],k*.8);tri(lo[i],mid[j],mid[i],k*.85);tri(mid[i],mid[j],cap[j],k);tri(mid[i],cap[j],cap[i],k*.94);tri(cap[i],cap[j],top,k);}}
 function capUp(A,poly,y,k){const V=poly.map(p=>new T.Vector2(p[0],p[1]));if(T.ShapeUtils.isClockWise(V))V.reverse();
   const f=T.ShapeUtils.triangulateShape(V,[]);
@@ -736,7 +736,7 @@ function buildDong(d,hAt){const F=Acc(),SF=Acc(),clear=Acc(),jobs=[];
     aprons.push({x0:edge-.75,x1:xw,z0:zc-half,z1:zc+half,y:floorAt});
     const K=col("#596365"),sill=col("#949b99"),glassTint=[.74,.94,.92];
     const uv=regUV(REG.plain),quad=(acc,pts,n,k)=>quad4(acc,pts,n,uv,[k,k,k,k]);
-    const paving=["#bcaa92","#c6b49e","#c0ab96","#b4a391"].map(col);
+    const paving=["#bd9c8c","#c8a898","#b89383","#c2a293"].map(col);// 카카오 로드뷰 1213023433: 분홍 기가 도는 벽돌
     for(let j=1;j<levels.length;j++){
       const za=levels[j-1][0],zb=levels[j][0];
       const lip=edge-.75;
@@ -797,7 +797,12 @@ function buildDong(d,hAt){const F=Acc(),SF=Acc(),clear=Acc(),jobs=[];
   const rocks=d==="302"?[[100.5,1456.5,1.5,.9],[100.4,1461,1.1,.6],[100.7,1466,1.9,1.1],[100.6,1469.2,1,.6],[101,1474.6,1.6,.9],[101.1,1480,2.2,1.2],[101.2,1484.4,1.1,.7],[101.4,1489.8,1.8,1],[101.7,1494,1.2,.7],[102.8,1499.6,2,1.1],[103,1503.5,1.4,.8]]:
     [[125.6,1227.6,1.7,.9],[124.4,1230.6,1.2,.7],[122.7,1233,2.1,1.1],[121,1236.6,1.4,.8],[119.4,1239.6,2.3,1.2],[118,1243,1.3,.8],[116.6,1246,1.9,1],[115,1249.6,1.4,.8],[127.6,1230.2,1.5,.9],[125.2,1238.4,1.6,1]];
   rocks.forEach(([x,z,w,h],i)=>boulder(SF,x,z,w,h,Math.min(hAt(x,z),hAt(x-.5,z),hAt(x+.5,z)),i+(d==="302"?1:40)));
-  if(d==="301")build301(F,addDetail,SF,clear,hAt,info,entry);
+  if(d==="301"){
+    build301(F,addDetail,SF,clear,hAt,info,entry);
+    const y=apronAt(97.4,1380.3)??hAt(97.4,1380.3);
+    boxR(SF,97.4,y-.1,1380.3,.95,.56,2.1,0,col("#cfccc4"));boxR(SF,97.4,y+.42,1380.3,.75,.06,1.9,0,col("#5b4a3a"));
+    boulder(SF,97.4,1380.3,2.1,1.15,y+.30,77,[.40,.80,.27]);
+  }
   if(d==="302"){const b=info.body,bt=b.wallTop,by=bt+0.1,bc=cen(b.p),ry=ryOf(b);
     // 본체 옥상: 동쪽 긴 초록 지붕, 흰 냉각탑 3, 설비실, 실외기 무리(항공 사진)
     boxR(SF,bc[0]+14,by,bc[1]+1.7,5,1.6,44.5,ry,G1,REG.rib);
@@ -1020,6 +1025,21 @@ function run(G){const t0=performance.now();
     // The inspection API can explicitly request either level for raycast comparisons.
     Object.defineProperty(R,"near",{get:update.finish});
     LIST.push({b,m,R,cur:"far",r,update});
+  }
+  // 302동 서쪽 비탈의 소나무와 느티, 312동 앞 길가에 벽처럼 이어진 소나무(카카오 로드뷰 1213023411, 1213023463).
+  // 단장 엔진은 보도와 계단에서 1.5m 떨어진 자리에만 심으므로 폭 2m 남짓한 이 띠는 여기서 심는다. 종마다 그리기 호출 하나.
+  const kit=window.NatureKit,ground=GH||G.hAt;
+  if(kit&&kit.plantTrees){
+    const rows=[["pine",100.3,1439,8.4],["pine",100.3,1445.5,9.2],["pine",100.9,1459,9.6],["pine",101,1464.4,8.4],["pine",101.1,1470,9.3],["pine",101.2,1475.6,7.8],["pine",101.4,1481.4,9],["pine",101.5,1486.8,8.2],
+      ["zelkova",101.7,1492.8,7.6],["zelkova",102.7,1499.4,7.2],["zelkova",103.3,1509.4,8.8],
+      ["pine",103.6,1218.4,9.2],["pine",102.2,1222.4,8.2],["pine",100.6,1226.6,9.6],["pine",99,1230.4,8.6],["pine",97.2,1234.4,9.1]];
+    for(const mesh of kit.plantTrees(rows.map(([sp,x,z,h])=>({sp,x,y:ground(x,z)-.12,z,h})),{name:"eng-roadside"})){G.scene.add(mesh);window.DistVis?.add(mesh,{x:100,z:1360,far:MOBILE?600:860});}
+    // 소나무 밑을 빈틈없이 덮은 둥근 관목. 길에서 건물로 올라가는 계단 앞(z 1453)은 비운다
+    const mounds=[];
+    for(let i=0,z=1437;z<1497;z+=1.35,i++){if(z>1451.2&&z<1456.6)continue;
+      const j=k=>(hashI(i,k,302)%100)/100,x=(z<1455?100.05:100.35+(z-1455)*.034)+(i%2?.75:0)+.3*j(1);
+      mounds.push({sp:"boxwood",x,y:ground(x,z)-.06,z,h:.85+.5*j(2),w:1.5+.5*j(3),d:1.5+.4*j(4)});}
+    for(const mesh of kit.plantShrubs?.(mounds,{name:"eng-slope"})||[]){G.scene.add(mesh);window.DistVis?.add(mesh,{x:100.5,z:1467,far:MOBILE?170:260});}
   }
   const podium=LIST.find(o=>o.b.dong==="301");if(podium)podium.site=site301(G,SOL);
   const tris=g=>{let n=0;for(const gr of g.groups)n+=gr.count/3;return n;};
