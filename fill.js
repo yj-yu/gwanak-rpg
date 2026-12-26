@@ -184,5 +184,8 @@ function lot(G){if(API.lotDone)return;API.lotDone=true;const R=window.Roads;
     const bl=[];for(let s=SA+1;s<=SL-SA-1;s+=1.7)bl.push(P(s,LOT.T0+(T1-LOT.T0)/2+(rnd()-0.5)*0.4));
     for(let s=1;s<=SL-1;s+=2.2)bl.push(P(s,T2+1.6+(rnd()-0.5)*0.5));for(let t=T1+1;t<=T2;t+=2.2){bl.push(P(-1.6,t));bl.push(P(SL+1.6,t));}
     const ok=window.PlacementFix&&PlacementFix.okAt;const list=bl.filter(q=>!ok||ok(q[0],q[1],0.6,0.5)).map(q=>({x:q[0],z:q[1],y:surf(q[0],q[1])-0.05,ry:rnd()*6.28,s:0.8+rnd()*0.45,color:new T.Color().setHSL(0.27+rnd()*0.05,0.3,0.78+rnd()*0.12)}));
-    if(AL.instance)AL.instance("bush",list,{far:FAR,shadow:false}).then(im=>{im.name="fill-shrubs";ST.shrubs=list.length;}).catch(e=>console.warn("[FILL] bush",e));});}
+    const plain=()=>{if(AL.instance)AL.instance("bush",list,{far:FAR,shadow:false}).then(im=>{im.name="fill-shrubs";ST.shrubs=list.length;}).catch(e=>console.warn("[FILL] bush",e));};
+    // 잎이 있는 관목(kit-nature.js)으로. 부품을 못 쓰면 옛 덤불
+    let n=0;(function real(){const N=window.KitNature;if(!N){if(n++<240)setTimeout(real,500);else plain();return;}
+      N.loaded.then(ok=>{const E=ok&&N.group("fill-shrubs");if(!E){plain();return;}for(const [i,q] of list.entries())E.bush(i%7<4?"boxwood":i%7<6?"azalea":"euonymus",q.x,q.y,q.z,{w:.95*q.s,h:.78*q.s,yaw:q.ry});ST.shrubs=list.length;});})();});}
 })();

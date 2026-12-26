@@ -72,12 +72,12 @@ if(QS.get("perf")==="1"){const s=document.createElement("script");s.src="perf-hu
    한 프레임에 타이머 일이 예산을 넘으면 나머지는 다음 프레임에 이어서 한다. 순서는 그대로이고 늦어지는 것은 몇 프레임이다.
    0.1초보다 잦은 타이머, 숨은 탭, 프레임이 멈춘 때에는 손대지 않는다. ?spread=0 끄기 */
 if(QS.get("spread")!=="0"){
-  const si=window.setInterval,ci=window.clearInterval,ct=window.clearTimeout,LIMIT=MOBILE?3:5,W=[],rec=new Map();let spent=0,frameAt=-1e9;
+  const si=window.setInterval,ci=window.clearInterval,ct=window.clearTimeout,LIMIT=MOBILE?3:5,W=[],rec=new Map();let spent=0,frameAt=-1e9;// 밀린 지 0.25초가 넘으면 예산을 늘려 늦어도 1초 안에는 모두 돈다
   const fire=r=>{const t=now();try{r.fn.apply(window,r.args);}finally{spent+=now()-t;}};
-  const turn=()=>{requestAnimationFrame(turn);frameAt=now();spent=0;while(W.length&&spent<LIMIT){const r=W.shift();r.wait=false;if(!r.off)fire(r);}};requestAnimationFrame(turn);
+  const turn=()=>{requestAnimationFrame(turn);frameAt=now();spent=0;while(W.length&&spent<LIMIT*Math.min(4,1+Math.max(0,frameAt-W[0].since-250)/250)){const r=W.shift();r.wait=false;if(!r.off)fire(r);}};requestAnimationFrame(turn);
   window.setInterval=function(fn,ms,...args){
     if(typeof fn!=="function"||!(ms>=100))return si.apply(window,arguments);
-    const r={fn,args,wait:false,off:false},id=si(()=>{if(r.wait)return;if(document.hidden||now()-frameAt>250||spent<LIMIT&&!W.length){fire(r);return;}r.wait=true;W.push(r);},ms);
+    const r={fn,args,wait:false,off:false},id=si(()=>{if(r.wait)return;if(document.hidden||now()-frameAt>250||spent<LIMIT&&!W.length){fire(r);return;}r.wait=true;r.since=now();W.push(r);},ms);
     rec.set(id,r);return id;};
   const stop=(f,id)=>{const r=rec.get(id);if(r){r.off=true;rec.delete(id);}return f.call(window,id);};
   window.clearInterval=function(id){return stop(ci,id);};window.clearTimeout=function(id){return stop(ct,id);};
