@@ -77,7 +77,7 @@ const SPEC={
   "133":S_({fl:5,wall:TL.MTL,blank:TL.MTLb,bands:TR.W,tiers:[[0,2,0],[2,4,1.6],[4,5,3.2]],src:"145"}),
   "135":S_({fl:5,wall:TL.RED,blank:TL.REDb,canopy:1,ends:1,src:"146"}),
   // 연구공원(156~161, 197)
-  "940":S_({fl:5,fh:4.84,floorSource:"서울시 건축물대장 표제부",wall:TL.GBL,blank:TL.GBL,tiers:[[0,1,0,TL.STO],[1,2,3.4],[2,3,6.8],[3,5,11.0]],podRoof:"glass",src:"156"}),
+  "940":S_({fl:5,fh:4.84,floorSource:"서울시 건축물대장 표제부",wall:TL.SK_GLASS,blank:TL.SK_GLASS,tiers:[[0,1,0,TL.STO],[1,2,3.4],[2,3,6.8],[3,5,11.0]],podRoof:"glass",cap:TR.DG,src:"156"}),
   "942":S_({fl:5,fh:4.46,floorSource:"서울시 건축물대장 표제부",wall:TL.LG_GLASS,blank:TL.LG_GLASS,base:"pil",cap:TR.DG,kit:false,src:"157"}),
   "943":S_({fl:6,fh:4.52,floorSource:"서울시 건축물대장 표제부",wall:TL.SK_GLASS,blank:TL.SK_GLASS,base:TL.STO,cap:TR.LG,kit:false,src:"158"}),
   "944":S_({fl:10,fh:4.89,floorSource:"서울시 건축물대장 표제부",src:"159",wall:TL.GCL,blank:TL.STNb}),

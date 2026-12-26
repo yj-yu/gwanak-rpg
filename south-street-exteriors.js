@@ -1776,24 +1776,36 @@ function samsungLab(F,Tm,P,base,S){
   return {top:top+1.92,count};
 }
 SPEC["944"].exterior=samsungLab;
+// 2026년 7월 로드뷰(1212805746): 밖으로 내민 청회색 금속 처마 띠, 길 쪽(북)은 큰 유리와 짙은 나무벽, 서쪽은 유리 가게 앞. 동쪽과 남쪽은 보이지 않아 흰 벽 그대로
 function hoamOffice(F,Tm,P,ground,S){
-  const street=edgeFacing(P,[-1,-.12]),top=ground+S.registeredHeight;
+  const top=ground+S.registeredHeight,eave=ground+2.62,Q=offsetRaw(P,-.95);
   let count=0;
   for(let i=0;i<P.length;i++){
-    const a=P[i],c=P[(i+1)%P.length],n=outN(a,c,P),s=streetFacade(F,Tm,a,c,n),w=s.w;
+    const j=(i+1)%P.length,a=P[i],c=P[j],n=outN(a,c,P),s=streetFacade(F,Tm,a,c,n),w=s.w,north=n[1]<-.8,west=n[0]<-.8;
     s.panel(0,w,ground-.55,.59,0,TL.STNb);
-    if(i===street.i){
-      const door=w*.47,end=w*.70;
-      policyWindows(F,Tm,s,n,0,door,ground,2.91,2,TL.WHITE_END,{width:.87,sill:.32,head:2.53,glass:GLASS_START+1});
-      s.panel(door,end,ground,2.91,-.40,TL.STO,2);
-      policyWindows(F,Tm,s,n,end,w,ground,2.91,1,TL.WHITE_END,{width:.71,sill:.78,head:2.44});
-      s.slab(0,w,-.03,1.13,top-.47,.47,TR.LG);
+    // t 는 북서쪽 모서리에서 잰 거리
+    const far=s.at(0),near=s.at(w),flip=north?far[0]>near[0]:far[1]>near[1],span=(p,q)=>flip?[w-q,w-p]:[p,q];
+    if(north||west){
+      const glass=north?[[.35,3.25,2]]:[[.35,1.75,1],[2.0,w-.35,Math.round((w-2.4)/2.3)]];
+      s.panel(0,w,ground,eave-ground,0,TL.STNb,2);
+      for(const [p,q,cells] of glass){
+        const [l,r]=span(p,q);s.panel(l,r,ground+.10,2.42,.04,GLASS_START+1,cells);count+=cells;
+        for(let k=0;k<=cells;k++){const u=l+(r-l)*k/cells;s.slab(u-.045,u+.045,.02,.13,ground+.06,2.5,TR.LG);}
+        for(const h of [.06,1.02,2.46])s.slab(l,r,.02,.12,ground+h,.08,TR.LG);
+      }
+      if(north){// 짙은 갈색 나무 판벽
+        const [l,r]=span(3.45,w-.05);s.slab(l,r,.01,.09,ground+.04,eave-ground-.04,TR.BR,.8);
+        for(let u=l+.12;u<r-.05;u+=.24)s.slab(u-.02,u+.02,.085,.11,ground+.06,eave-ground-.08,TR.SO,.62);
+      }
     }else if(w<8)s.panel(0,w,ground,2.95,0,TL.WHITE_END,3);
-    else policyWindows(F,Tm,s,n,0,w,ground,2.95,3,TL.WHITE_END,{width:.57,sill:1.08,head:2.46});
-    s.panel(0,w,ground+2.91,top-ground-2.91,0,TL.MTLb,Math.ceil(w/1.4));count+=3;
+    else{policyWindows(F,Tm,s,n,0,w,ground,2.95,3,TL.WHITE_END,{width:.57,sill:1.08,head:2.46});count+=3;}
+    // 세로 이음이 있는 금속 처마 띠
+    const f=streetFacade(F,Tm,Q[i],Q[j],n),yaw=Math.atan2(Q[j][1]-Q[i][1],Q[j][0]-Q[i][0]),ribs=Math.round(f.w/.48);
+    boxT(Tm,f.at(f.w/2,-.05),eave,f.w,top+.02-eave,.10,yaw,TR.LG,.80);
+    for(let k=0;k<=ribs;k++)f.slab(f.w*k/ribs-.014,f.w*k/ribs+.014,-.01,.03,eave+.02,top-eave-.04,TR.LG);
   }
-  flat(Tm,P,top,TR.RF);ring(Tm,P,.14,top-.16,top,TR.LG);
-  return {top,count};
+  flat(Tm,Q,eave+.01,TR.LG,.72,[],true);flat(Tm,Q,top,TR.RF);ring(Tm,Q,.04,top-.03,top+.07,TR.LG);
+  return {top:top+.07,count};
 }
 SPEC["127-1"].exterior=hoamOffice;
 return {details,environmentDeck,geneticsAnnex};
