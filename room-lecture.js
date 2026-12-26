@@ -149,10 +149,11 @@ function create(dong,label){
       {id:"slides",walk:"slides",n:L("슬라이드","Slides"),...aim(P.slides,...S)},
       {id:"board",walk:"board",n:L("칠판","Board"),...aim(P.board,...bd)},
       {id:"desk",walk:"desk",n:L("필기 노트","Notebook"),...aim(P.desk,P.note[0],P.note[1],P.note[2])}],
-    build(c){build(c,id,hash,L,p,P,S,bd);}};
+    build:c=>build(c,id,hash,L,p,P,S,bd)};
 }
 
-function build(c,id,seed,L,p,at,S,bd){
+// 그림판을 그릴 때마다 한 번씩 쉬어(yield) 화면이 멈추지 않게 한다
+function* build(c,id,seed,L,p,at,S,bd){
   const {TH:T,scene,box:B,panel:F,mat:M}=c,{type,W,D,H}=p,f=-D/2,hall=type==="hall";
   const theme=lectureTheme(id,L),accent=accents[seed%4];
   let state=seed;
@@ -198,7 +199,7 @@ function build(c,id,seed,L,p,at,S,bd){
   const long=chalk?bw/2:bw,tw=chalk?(c.low?768:1024):768,th=Math.round(tw*bh/long);
   function haze(g,w,h){// 지우개 자국만 옅게 남은 빈 판
     g.clearRect(0,0,w,h);
-    for(let i=0;i<70;i++){const x=random()*w,y=random()*h,r=30+random()*120;
+    for(let i=0;i<24;i++){const x=random()*w,y=random()*h,r=50+random()*130;
       g.save();g.translate(x,y);g.rotate(-.35+random()*.3);g.scale(1,.28);const q=g.createRadialGradient(0,0,0,0,0,r);
       q.addColorStop(0,chalk?"rgba(230,238,226,.06)":"rgba(70,90,110,.05)");q.addColorStop(1,"rgba(255,255,255,0)");paint(g,q,-r,-r,2*r,2*r);g.restore();}
   }
@@ -224,7 +225,7 @@ function build(c,id,seed,L,p,at,S,bd){
   const inked=t=>M(0xffffff,.8,{map:t,transparent:true,depthWrite:false});
   // 칠판 부품 앞에 필기 판을 얹는다. to 는 벽이나 보드 틀의 좌표
   const writing=(maps,w,x,z,to)=>maps.forEach((m,i)=>F(w/maps.length-.002,bh,inked(m),x-w/2+(i+.5)*w/maps.length,by,z,{to}));
-  const erasable=c.tex(tw,th,(g,w,h)=>lesson(g,w,h,1));
+  yield;const erasable=c.tex(tw,th,(g,w,h)=>lesson(g,w,h,1));yield;
   let page=0;
   const titles=theme?.titles||[L("파동의 원리","Wave motion"),L("주파수와 파장","Frequency and wavelength"),L("두 파동의 합","Adding two waves")];
   function slide(g,w,h){
@@ -250,7 +251,7 @@ function build(c,id,seed,L,p,at,S,bd){
     text(g,["y = A sin (kx − ωt)","v = f λ","y = y₁ + y₂"][page],80,492,"italic 32px serif","#163f61");
     g.restore();
   }
-  const screenMap=c.tex(c.low?512:960,c.low?288:540,slide),lit=basic(screenMap);
+  const screenMap=c.tex(c.low?512:960,c.low?288:540,slide),lit=basic(screenMap);yield;
 
   /* ── 앞벽 ── */
   if(hall&&style!=="green"){
@@ -269,7 +270,7 @@ function build(c,id,seed,L,p,at,S,bd){
   for(const s of [-1,1])if(type!=="seminar")part("speaker-wall",s*(W/2-(hall?.55:.42)),hall?3.72:H-.38,zs-.01,{c:0x232527,yaw:-s*.3,tilt:[.16,0]});
   if(chalk){
     const n=Math.ceil(bw/3.7),q=bw/n;for(let i=0;i<n;i++)part("board",-bw/2+(i+.5)*q,by-bh/2-.02,f,{size:[q,1.2,1],c:0x2f4a3d});
-    writing([c.tex(tw,th,(g,w,h)=>lesson(g,w,h,0)),erasable],bw-.06,0,f+.034);
+    const first=c.tex(tw,th,(g,w,h)=>lesson(g,w,h,0));yield;writing([first,erasable],bw-.06,0,f+.034);
   }else if(type==="seminar"){
     const to=c.group(W/2,0,bd[2],-HALF);part("board",W/2,by-bh/2-.02,bd[2],{size:[bw,1.2,1],c:0xf4f5f3,yaw:-HALF});writing([erasable],bw-.06,0,.034,to);
   }else{// 바퀴 달린 화이트보드
@@ -284,6 +285,7 @@ function build(c,id,seed,L,p,at,S,bd){
     lines:theme?[theme.question,theme.note]:[L("파도가 더 자주 오는데 속력은 같다면, 마루 사이 거리는 어떻게 될까요?","If waves arrive more often at the same speed, what happens to the distance between crests?"),
       L("파장이 짧아지죠. 교탁에서 다음 화면을 넘겨 확인해 보세요.","Their wavelength gets shorter. Try the next slide at the lectern.")]});
 
+  yield;
   /* ── 책상과 의자 ── */
   const cloth=id==="302"?0x2c2e31:pick([0x2c2e31,0x3a4656,0x5f6467]),books=[M(0x3b5a78,.7),M(0xa9483a,.7)];
   const sheet=basic(c.tex(128,176,(g,w,h)=>{
@@ -372,6 +374,7 @@ function build(c,id,seed,L,p,at,S,bd){
     }
   }
 
+  yield;
   /* ── 옆벽, 창, 문 ── */
   const door=(x,y,z,ry,name)=>{
     const ex=Math.cos(ry),ez=-Math.sin(ry),nx=Math.sin(ry),nz=Math.cos(ry);// 벽을 따라가는 쪽과 방 안쪽
@@ -403,7 +406,7 @@ function build(c,id,seed,L,p,at,S,bd){
         for(let i=0;i<10;i++)for(let j=0;j<6;j++)paint(g,random()<.2?"#a7bbba":"#7c9098",x+5+i*10,y+10+j*17,6.5,10);}
       for(let i=0;i<2600;i++){const x=random()*1024,y=206+64*random()+14*Math.sin(x*.025);g.beginPath();g.arc(x,y,2+random()*11,0,PI*2);g.fillStyle=["#617e50","#819451","#95a853","#67864a","#789748"][i%5];g.fill();}
     }));
-    F(46,11.5,far,-W/2-9,3.4,0,{ry:HALF});
+    yield;F(46,11.5,far,-W/2-9,3.4,0,{ry:HALF});
     // 복도 쪽 벽과 문 둘
     const high=type==="old"?[-1.6,.35,2.3].map(z=>[z-.72,z+.72,2.12,H-.28]):[];
     side("R",wall,high);
@@ -458,6 +461,7 @@ function build(c,id,seed,L,p,at,S,bd){
     c.cyl(.135,.115,.30,dark,W/2-.24,.15,rw-(type==="seminar"?1.55:.26));part("extinguisher",W/2-.18,0,rw-1.95,{yaw:-HALF});
   }else clock(0,(p.rows-1)*p.rise+2.35,rw-.05,PI);
 
+  yield;
   /* ── 천장의 등과 냉난방기 ── */
   if(!hall){
     const xs=type==="flat"?[-3.35,-1.15,1.15,3.35]:type==="old"?[-2.7,0,2.7]:[-1.55,1.55],n=type==="flat"?5:type==="old"?4:3,sq=type==="seminar";

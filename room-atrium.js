@@ -33,10 +33,11 @@ function create(dong,label,kind){
       {id:"lighting",walk:"lighting",n:L("조명","Lighting"),yaw:-Math.PI/2,pitch:.24},
       {id:"palette",walk:"palette",n:L("벽 그림","Wall painting"),yaw:-Math.PI/2,pitch:-.02},
       {id:"exit",walk:"exit",n:L("출구","Exit"),yaw:Math.PI,pitch:-.02}],
-    build(c){build(c,{dong,label,L,translate,seed,science,gallery,social,accent,ex,era,W,D,H,f,b,px,pz,dx,dz,az});}
+    build:c=>build(c,{dong,label,L,translate,seed,science,gallery,social,accent,ex,era,W,D,H,f,b,px,pz,dx,dz,az})
   };
 }
-function build(c,q){
+// 그림판을 그릴 때마다 한 번씩 쉬어(yield) 화면이 멈추지 않게 한다
+function* build(c,q){
   const {TH:T,scene,mat,tex,group,panel,solid,spot}=c,{dong,label,L,translate,seed,science,gallery,social,accent,ex,era,W,D,H,f,b,px,pz,dx,dz,az}=q;
   const pi=Math.PI,HP=pi/2,old=era==="old",brick=era==="brick",modern=era==="glass";
   let s=seed;
@@ -48,10 +49,10 @@ function build(c,q){
   /* 재료 */
   const dark=mat(0x263036,.45),bronze=mat(0xb08a52,.35,{metalness:.5}),gold=mat(0xe5ae58,.29,{metalness:.15}),cloth=mat(accent,.9),paper=mat(0xf4f1e8,.85),brass=mat(0xb9995a,.35,{metalness:.7});
   const frame=old?0xc6cacc:brick?0x4a3a30:0x26292c,fm=mat(frame,.45,{metalness:.35});
-  const wall=c.surf("paint",{c:old?0xe9e6dc:0xefeee9}),floor=old?c.surf("terrazzo",{c:0xb7b3a9}):brick?c.surf("granite",{c:0xb3aca1}):c.surf("porcelain",{c:0xc6c7c5});
-  const rear=brick?c.surf("brick"):modern?c.surf("conc"):wall,left=brick?c.surf("brick"):wall;
+  const wall=c.surf("paint",{c:old?0xe9e6dc:0xefeee9}),floor=old?c.surf("terrazzo",{c:0xc3bfb4,tint:true}):brick?c.surf("granite",{c:0xb3aca1}):c.surf("porcelain",{c:0xb2b3b1});
+  const rear=brick?c.surf("brick",{c:0x93503c}):modern?c.surf("conc-form",{c:0xb3b2ae}):wall,left=brick?c.surf("brick",{c:0x93503c}):wall;
   const ceil=old?c.surf("ceil-tile",{c:0xf0eee8}):c.surf("paint",{c:0xf5f4f0});
-  const dado=old?c.surf("paint",{c:0x9aa59f}):null,stair=old?c.surf("terrazzo",{c:0xa9a59b}):brick?c.surf("granite",{c:0x9d968b}):c.surf("porcelain",{c:0xb4b5b3});
+  const dado=old?c.surf("paint",{c:0x9aa59f}):null,stair=old?c.surf("terrazzo",{c:0xb0aca2,tint:true}):brick?c.surf("granite",{c:0x9d968b}):c.surf("porcelain",{c:0xb4b5b3});
 
   /* 벽: 구멍 [시작, 끝, 아래, 위] 을 뺀 자리를 두께 있는 상자로 채운다 */
   const TK=.28;
@@ -108,6 +109,7 @@ function build(c,q){
   solid(sa,sb,f-.4,f+.05);solid(ca,cb,f-.4,f+.03);
   part("hydrant-box",cb+.46,0,f,{c:old?0xe4e0d4:0xc9cccd});part("aed",-1.72,1.28,f);
 
+  yield;
   // 층별 안내판과 건물 이름
   const card=(w,h,px0,face)=>tex(px0,Math.round(px0*h/w),face);
   const name=translate(label||L("{s}동","Building {s}",dong)),floors=[4,3,2,1];
@@ -124,6 +126,7 @@ function build(c,q){
   }),roughness:.55}),-5.0,1.62,f+.023);
   panel(2.4,.42,new T.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:.5,map:tex(768,134,(g,w,h)=>{g.fillStyle=brick||modern?"#f7f5ee":"#2b3338";g.textAlign="center";g.font="bold 76px sans-serif";g.fillText(name,w/2,96,w-24);})}),0,ch+(modern?.62:.27),f+.012);
 
+  yield;
   /* ── 현관: 유리문 두 짝, 옆 유리, 위 유리 ── */
   const fw=modern?W-.8:brick?6.6:5.6,fh=modern?H-.35:brick?2.95:2.55,dh=2.3;
   side("B",modern?wall:left===rear&&brick?rear:wall,[[-fw/2,fw/2,0,fh]]);
@@ -150,6 +153,7 @@ function build(c,q){
   }));
   panel(52,12,view,0,4.2,b+12,{ry:pi});panel(52,12,view,-W/2-12,4.2,0,{ry:HP});
 
+  yield;
   /* ── 창가: 앉는 자리 ── */
   if(modern){
     const a=f+1.3,z=b-.35,k=Math.round((z-a)/1.45),u=(z-a)/k,x=-W/2-TK/2;side("L",wall,[[a,z,0,H-.3]]);
@@ -169,6 +173,7 @@ function build(c,q){
   part("vend-can",-W/2+.44,0,f+1.05,{yaw:HP});part("vend-coffee",-W/2+.38,0,f+1.95,{yaw:HP});solid(-W/2,-W/2+.85,f+.5,f+2.3);
   part("water",-W/2+.25,0,f+2.55,{yaw:HP,c:0xf1f1ee});solid(-W/2,-W/2+.5,f+2.3,f+2.8);
 
+  yield;
   /* ── 오른쪽 벽: 그림, 긴 의자, 게시판 ── */
   side("R",wall);
   const pw=2.7,ph=1.35,py=1.62;
@@ -186,6 +191,7 @@ function build(c,q){
   const sk=(a,z,y,x0,z0,yaw)=>part("skirt",x0,0,z0,{size:[z-a,1.1,1],c:old?0x5b5a57:brick?0x6e6a63:0x3a3c3e,yaw});
   sk(-W/2,ca,0,(-W/2+ca)/2,f,0);sk(cb,sa,0,(cb+sa)/2,f,0);sk(sb,W/2,0,(sb+W/2)/2,f,0);sk(f,b,0,W/2,0,-HP);
 
+  yield;
   /* ── 안내대 ── */
   const front=modern?c.surf("wood-slat",{c:0xb98a5c}):old?c.surf("wood-panel",{c:0xa97a49}):c.surf("wood-panel",{c:0x7d5738}),top=modern?mat(0xe9e8e3,.35):mat(0x4a4642,.35);
   box(.06,1.04,2.3,front,dx-.34,.52,dz);for(const k of [-1,1])box(.72,1.04,.05,front,dx+.0,.52,dz+k*1.13);box(.80,.05,2.4,top,dx-.02,1.065,dz);box(.6,.03,2.2,paper,dx+.06,.74,dz);box(.10,.09,2.3,dark,dx-.31,.045,dz);
@@ -202,10 +208,11 @@ function build(c,q){
     lines:[L("유리 상자 안의 작품에 다가가면 돌리거나 멈출 수 있어요.","Walk up to the piece in the glass case to turn it on or off."),
       L("오른쪽 벽의 그림은 색을 바꿀 수 있어요. 조명도 바꿔 보세요.","Change the colors of the art on the right wall and try a different lighting setting.")]});
 
+  yield;
   /* ── 기둥, 천장 ── */
   const colx=modern?3.5:2.95,colz=f+5.9;
   for(const k of [-1,1]){
-    if(modern)c.cyl(.3,.3,H,c.surf("conc"),k*colx,H/2,colz,{seg:28});else{box(.55,H,.55,brick?c.surf("brick"):wall,k*colx,H/2,colz);if(old)box(.562,1.08,.562,dado,k*colx,.54,colz);}
+    if(modern)c.cyl(.3,.3,H,c.surf("conc"),k*colx,H/2,colz,{seg:28});else{box(.55,H,.55,brick?c.surf("brick",{c:0x93503c}):wall,k*colx,H/2,colz);if(old)box(.562,1.08,.562,dado,k*colx,.54,colz);}
     solid(k*colx-.3,k*colx+.3,colz-.3,colz+.3);
   }
   const lamp=(id,x,z,w,d,o,cc,y=H-.012)=>{part(id,x,o.y??H,z,o);c.lamp(x,y,z,w,d,{c:cc});};
@@ -217,11 +224,12 @@ function build(c,q){
   part("cctv-ceil",1.4,H,b-1.3,{});for(const x of [-1.5,1.5])part("speaker-ceil",x,H,.2,{});
 
   /* ── 둘러볼 곳 ── */
-  const glow=new T.PointLight(0xffe2b4,2.2,5,2);glow.position.set(px,2.35,pz+.35);scene.add(glow);
+  // 전시 조명은 빛나는 면의 밝기와 창밖 색만 바꾼다(빛의 수는 그대로)
   const wash=mat(0xfff7e8,.7,{emissive:0xffe9c0,emissiveIntensity:.9});box(.05,.03,pw*.9,wash,W/2-.12,py+ph/2+.16,az);
+  const halo=mat(0xf6f2e8,.6,{emissive:0xffe2b4,emissiveIntensity:.25});box(.56,.012,.56,halo,px,.948,pz);
   let show=false;
   spot({id:"lighting",x:dx-1.15,z:dz-.55,r:.9,pick:[dx,1.33,dz-.55,.2,.42,.62],n:L("조명 전환","Switch lighting"),fn(){
-    show=!show;glow.intensity=show?7:2.2;wash.emissiveIntensity=show?2.6:.9;view.color.set(show?0x93adbb:0xffffff);
+    show=!show;halo.emissiveIntensity=show?1.5:.25;wash.emissiveIntensity=show?2.6:.9;view.color.set(show?0x93adbb:0xffffff);
     return show?L("전시 조명","Exhibit lighting"):L("일반 조명","Daylighting");
   }});
   spot({id:"exit",x:0,z:b-.62,r:.51,pick:[0,1.2,b+.1,2.0,2.4,.3],n:L("밖으로 나가기","Go outside"),fn:()=>{window.Rooms.close();return false;}});
@@ -316,6 +324,7 @@ function build(c,q){
         g.lineTo(w,h);g.closePath();g.fillStyle=p[(2+j)%4];g.fill();
       }
     }
+  yield;
   const canvas=tex(c.low?512:1024,c.low?256:512,paint),wallArt=panel(pw,ph,new T.MeshStandardMaterial({map:canvas,roughness:.75}),W/2-.052,py,az,{ry:-HP});wallArt.name="lobby-painting";
   spot({id:"palette",x:W/2-2.35,z:az,r:1.02,pick:[W/2-.06,py,az,.16,ph,pw],n:L("그림 색감 바꾸기","Change the palette"),fn(){
     current=(current+1)%palettes.length;
