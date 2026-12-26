@@ -322,21 +322,23 @@ return {lowerCampusFront,campusAnnex,serviceHalls,chemicalFront,engineeringStree
       for(let k=0;isEnd && k<bays;k++){
         const bay=edge.L/bays;
         const fraction=edge===solidEnd||(westScreen&&edge.a[1]>828)?0.98:0.70;
-        const frameMat=westScreen?TR.SILVER:TR.WOOD;
+        // 카카오 로드뷰 1213022426(2026-08): 길 쪽 끝벽은 나무색이 아니라 짙은 회색 세로 날개다.
+        const frameMat=TR.SILVER,dull=westScreen?1:.62;
         const width=bay*fraction, center=(k+0.5)/bays;
-        box(Tm,along(edge,center,0.11),base+0.22,width,height-0.45,0.25,edge.ry,frameMat,westScreen?.65:.8);
+        box(Tm,along(edge,center,0.11),base+0.22,width,height-0.45,0.25,edge.ry,frameMat,.60*dull);
         const blades=Math.ceil(width/0.42);
         for(let i=0;i<blades;i++){
           const t=center+((i+0.5)/blades-0.5)*width/edge.L;
-          box(Tm,along(edge,t,0.28),base+0.24,0.12,height-0.48,0.22,edge.ry,frameMat,0.96);
+          box(Tm,along(edge,t,0.28),base+0.24,0.12,height-0.48,0.22,edge.ry,frameMat,(i%4===1?.74:.92)*dull);
         }
       }
       if(edge.n[1]<-.9&&edge.L>42){
         const count=Math.round(edge.L/4.3);
         for(let k=0;k<count;k++){
           const t=(k+.5)/count;
-          for(let j=0;j<3;j++)box(Tm,along(edge,t,.23),base+j*height/3+.34,.16,height/3-.50,.40,edge.ry,TR.SILVER,.8);
-          for(let j=1;j<4;j++)box(Tm,along(edge,t,.19),base+j*height/4-.19,edge.L/count-.20,.18,.30,edge.ry,TR.SILVER,.77);
+          // 북쪽 긴 면은 콘크리트 기둥과 난간이 층마다 도는 깊은 격자다.
+          box(Tm,along(edge,t,.36),base,.30,height,.62,edge.ry,TR.W,.96);
+          for(let j=1;j<S.fl;j++)box(Tm,along(edge,t,.56),I.Y0+j*I.FH+1.02,edge.L/count-.30,.07,.07,edge.ry,TR.SILVER,.72);
         }
       }
       for(let level=1;level<S.fl;level++){
