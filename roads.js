@@ -2820,6 +2820,8 @@ if(mkM)mkM.renderOrder=1;
 // 보행 신호: 게임 속 40초 주기로 초록/빨강
 if(lr&&lg){const dimR=new T.Color("#3a1512"),dimG=new T.Color("#123a1d"),onR=new T.Color("#ff3b2f"),onG=new T.Color("#2fe06a");lr.onBeforeRender=()=>{const t=(G.t||0)*60;const ph=(t%40)<18;const blink=(t%40)>14&&(t%40)<18&&(Math.floor(performance.now()/300)%2);mG.color.copy(ph&&!blink?onG:dimG);mR.color.copy(ph?dimR:onR);};}
 // 가로수(간단한 느티나무꼴, 렌더 품질 스레드가 Roads.treeSpots()로 바꿔 그릴 수 있음)
+// 길 폭이나 선을 답사로 고친 뒤 찻길 안에 들게 된 나무는 뺀다
+for(let i=TREES_.length-1;i>=0;i--){const t=TREES_[i],n=nearestSample(t.x,t.z,14);if(n&&n.d<n.a.h+.35)TREES_.splice(i,1);}
 if(TREES_.length&&qs.get("roadtrees")!=="0"){const tg=new T.CylinderGeometry(0.13,0.2,2.6,5,1,true);tg.translate(0,1.3,0);const cg=WoodlandTrees.geometry("broad",5.8,4.2);
   const tr=new T.InstancedMesh(tg,new T.MeshLambertMaterial({color:"#5d4634"}),TREES_.length),cn=new T.InstancedMesh(cg,new T.MeshLambertMaterial({color:"#ffffff",flatShading:true}),TREES_.length);
   const o3=new T.Object3D(),col=new T.Color();let sd=77;const rr=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};

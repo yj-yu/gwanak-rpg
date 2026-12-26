@@ -184,16 +184,16 @@ const FACE={stone:"stone",gyeonchi:"stone",concrete:"form",form:"form",liner:"li
 /* 답사로 적은 stone 은 네모 화강석 켜쌓기(ashlar), 항공사진으로 읽은 stone 과 gyeonchi 는 견치돌을 모로 세운 골쌓기(stone-a~c) */
 // 담 끝면: 겉판과 같은 돌로 막는다. [부품, 한 장 높이, 색(없으면 자리 색)]
 const ENDS={ashlar:["end-ashlar",1.16],stone:["end-ashlar",1.16,0xaaa69d],rubble:["end-rubble",1.6],block:["end-block",2],brick:["end-brick",1.2],form:["skin-plain",2.4,0xb4afa5],liner:["skin-plain",2.4,0xa59d8e],plain:["skin-plain",2.4],diamond:["skin-plain",2.4,0xb9b09f]};
-function wallEnds(kind,L,N,c,keep){const [id,H,own]=ENDS[kind],n=L.length,col=own??c;for(const [i,j] of [[0,1],[n-1,n-2]]){const p=L[i],q=L[j],l=dist(p,q)||1,tx=(p[0]-q[0])/l,tz=(p[2]-q[2])/l,x=p[0]+tx*.003,z=p[2]+tz*.003,[nx,nz]=N[i],k=.212;// (tx,tz) 는 담이 끝나는 쪽
-    const low=Math.min(gy(x+tx*.25,z+tz*.25),gy(x+nx*.35,z+nz*.35),gy(x-nx*.35,z-nz*.35));if(p[1]-low<.12)continue;
-    for(let h=0;h===0||p[1]-h>low;h+=H)panel(id,[x-tz*k,p[1],z+tx*k],[x+tz*k,p[1],z-tx*k],-h,{far:200,age:.5,keep,...(col!=null?{c:col}:{})});cnt("wallEnd");}}
+function wallEnd(kind,L,N,i,j,c,keep){const [id,H,own]=ENDS[kind],col=own??c,p=L[i],q=L[j],l=dist(p,q)||1,tx=(p[0]-q[0])/l,tz=(p[2]-q[2])/l,x=p[0]+tx*.003,z=p[2]+tz*.003,[nx,nz]=N[i],k=.212;// (tx,tz) 는 담이 끝나는 쪽
+    const low=Math.min(gy(x+tx*.25,z+tz*.25),gy(x+nx*.35,z+nz*.35),gy(x-nx*.35,z-nz*.35));if(p[1]-low<.12)return;
+    for(let h=0;h===0||p[1]-h>low;h+=H)panel(id,[x-tz*k,p[1],z+tx*k],[x+tz*k,p[1],z-tx*k],-h,{far:200,age:.5,keep,...(col!=null?{c:col}:{})});cnt("wallEnd");}
 API.wall=(t,h,r,N,lo,top,w,old,o={})=>{if(API.failed)return false;if(!F){waiting.push(()=>API.wall(t,h,r,N,lo,top,w,old,o),old);return true;}if(!once("w",t,h,r))return true;
   if(typeof t==="number")t=["stone","concrete","block"][t];
   const kind=t==="stone"&&o.survey?"ashlar":FACE[t]||"form",tone=o.c??(kind==="ashlar"?0xb5b1a8:undefined),L=r.map((p,i)=>[p[0],top[i]-.02,p[1]]);let sum=[0,0];
   for(const [k,s] of [[0,1],[1,-1]]){const E=L.map((p,i)=>[p[0]+N[i][0]*w*s,p[1],p[2]+N[i][1]*w*s]);sum[k]=E.reduce((a,p,i)=>a+Math.max(0,p[1]-gy(p[0]+N[i][0]*s*.5,p[2]+N[i][1]*s*.5)),0)/E.length;if(sum[k]>.2)face(kind,E,s,gy,{off:.022,keep:o.survey?1:0,c:tone,weep:!o.free&&kind!=="diamond"&&sum[k]>=Math.max(...sum)-.01&&Math.min(...sum)<.35});}
   const cap=o.top&&o.top!=="auto"?o.top:kind==="stone"||kind==="rubble"||kind==="ashlar"?"granite":kind==="block"&&o.survey?"none":"conc";
   const kp=o.survey?{keep:1}:{},ring=dist(L[0],L[L.length-1])<.4,C=L.slice(),m=C.length-1;
-  if(!ring){wallEnds(kind,L,N,tone,o.survey?1:0);for(const [i,j] of [[0,1],[m,m-1]]){const d=.045/(dist(L[i],L[j])||1);C[i]=[L[i][0]+(L[i][0]-L[j][0])*d,L[i][1],L[i][2]+(L[i][2]-L[j][2])*d];}}// 두겁은 끝돌보다 조금 더 나온다
+  [[0,1],[m,m-1]].forEach(([i,j],k)=>{if(o.ends?!o.ends[k]:ring)return;wallEnd(kind,L,N,i,j,tone,o.survey?1:0);const d=.045/(dist(L[i],L[j])||1);C[i]=[L[i][0]+(L[i][0]-L[j][0])*d,L[i][1],L[i][2]+(L[i][2]-L[j][2])*d];});// 끝이 드러난 쪽(o.ends)에만. 두겁은 끝돌보다 조금 더 나온다
   if(cap==="tile")cope("cope-tile",C.map(p=>lift(p,.02)),.40,kp);else if(cap!=="none")cope(cap==="granite"?"cope-granite":"cope-conc",C.map(p=>lift(p,-.03)),kind==="diamond"?.62:.46,cap==="granite"?{h:1.7,...kp}:kp);
   if(o.fence){const f=o.fence,y=(x,z)=>{let b=1e9,q=0;for(let i=0;i<r.length;i++){const d=Math.hypot(r[i][0]-x,r[i][1]-z);if(d<b){b=d;q=i;}}const near=[q-1,q+1].filter(i=>r[i]).map(i=>[Math.hypot(r[i][0]-x,r[i][1]-z),i]).sort((a,b)=>a[0]-b[0])[0];if(!near)return top[q]+.09;const k=b/(b+near[0]||1);return top[q]*(1-k)+top[near[1]]*k+(cap==="none"?0:.09);};API.fence(f.t,f.h,r,()=>{},{c:f.c,y,nogate:1});}
   else if(!o.survey&&Math.max(...sum)>1.0)later.push([L,N,w,sum]);return true;};
