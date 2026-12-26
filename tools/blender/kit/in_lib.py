@@ -264,9 +264,9 @@ def _(b, l):
     """본관 옛 외벽의 창 상자를 밖에서 본 모양: 굵은 모래빛 골재 콘크리트, 비스듬한 옆면, 가장자리 짙은 쇠띠, 안쪽 짙은 갈색 창. 2.5 x 2.6, 튀어나온 깊이 0.62"""
     H, o, D = 2.60, 1.25, .62; w0, w1, z0, z1 = -.86, .86, .34, 2.30; y = -.06; t = .045; n = (3, 2, 1)[l]
     a, c = [(-o+t, -D, t), (o-t, -D, t), (o-t, -D, H-t), (-o+t, -D, H-t)], [(w0, y, z0), (w1, y, z0), (w1, y, z1), (w0, y, z1)]
-    for i in range(4): j = (i+1) % 4; b.quad(a[i], a[j], c[j], c[i], "concrete", ("#b5a288", "#a58f73", "#97836a", "#ad987c")[i])
+    for i in range(4): j = (i+1) % 4; b.quad(a[i], a[j], c[j], c[i], "asphalt", ("#b5a288", "#a58f73", "#97836a", "#ad987c")[i])
     for x0, x1, q0, q1 in ((-o, -o+t, 0, H), (o-t, o, 0, H), (-o+t, o-t, 0, t), (-o+t, o-t, H-t, H)): b.quad((x0, -D, q0), (x1, -D, q0), (x1, -D, q1), (x0, -D, q1), "alu", "#5a5047")
-    b.quad((o, -D, 0), (o, 0, 0), (o, 0, H), (o, -D, H), "concrete", "#9c876c"); b.quad((-o, 0, 0), (-o, -D, 0), (-o, -D, H), (-o, 0, H), "concrete", "#9c876c"); b.quad((-o, -D, H), (o, -D, H), (o, 0, H), (-o, 0, H), "concrete", "#a8967c"); b.quad((-o, 0, 0), (o, 0, 0), (o, -D, 0), (-o, -D, 0), "concrete", "#8d7a62")
+    b.quad((o, -D, 0), (o, 0, 0), (o, 0, H), (o, -D, H), "asphalt", "#9c876c"); b.quad((-o, 0, 0), (-o, -D, 0), (-o, -D, H), (-o, 0, H), "asphalt", "#9c876c"); b.quad((-o, -D, H), (o, -D, H), (o, 0, H), (-o, 0, H), "asphalt", "#a8967c"); b.quad((-o, 0, 0), (o, 0, 0), (o, -D, 0), (-o, -D, 0), "asphalt", "#8d7a62")
     bx(b, w0-.02, w1+.02, -.20, y+.02, z0-.07, z0, "granite", "#b9b3a7", .004)
     for x0, x1, q0, q1 in ((w0, w0+.06, z0, z1), (w1-.06, w1, z0, z1), (w0+.06, w1-.06, z0, z0+.06), (w0+.06, w1-.06, z1-.06, z1), (-.33, -.27, z0+.06, z1-.06)): bx(b, x0, x1, y-.02, y+.05, q0, q1, "alu", BRONZE, 0, "+y")
     glass(b, w0+.06, z0+.06, w1-.06, z1-.06, y+.02)
