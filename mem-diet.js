@@ -6,11 +6,11 @@
       묶음(static-batch.js)이 대신 그리는 메시는 원래 버퍼도 지우고 묶음의 버퍼에서 되살린다(adopt).
    4) 임시 배열: 건물을 짓는 모듈이 정점을 모으던 일반 배열({p:[],n:[],...})은 BufferGeometry 로 옮긴 뒤 비운다.
       다 지은 뒤에도 읽어야 하는 배열은 MemDiet.keep(배열) 로 뺀다. 고리를 거치지 않는 배열은 MemDiet.scrap(배열, ...) 으로 알려 준다.
-   그래픽 메모리를 운영체제가 거둬 가면(context lost) 저장하고 페이지를 다시 읽어 그 자리에서 이어 간다.
-   ?diet=0 끄기, ?diet=tex,canvas,geo,scrap 가운데 골라 켜기. stats() 로 줄인 양을 본다. 점검 tests/memdiettest.js, 재기 tests/memory.cjs */
+   기본은 4)만 켠다(2026-12-26): 1)~3)은 원본이 그림칩에만 남아 운영체제가 그래픽 메모리를 거둬 가면 제자리 복구(perf.js)가 안 된다. 백업을 갖추기 전에는 켜지 않는다.
+   페이지를 스스로 다시 읽지 않는다. ?diet=0 끄기, ?diet=1 모두 켜기(시험용), ?diet=tex,canvas,geo,scrap 가운데 골라 켜기. stats() 로 줄인 양을 본다. 점검 tests/memdiettest.js, 재기 tests/memory.cjs */
 (function(){
 "use strict";
-const T=window.THREE,QS=new URLSearchParams(location.search),opt=QS.get("diet"),on=k=>opt===null||opt==="1"||opt.split(",").includes(k);
+const T=window.THREE,QS=new URLSearchParams(location.search),opt=QS.get("diet"),on=k=>opt===null?k==="scrap":opt==="1"||opt.split(",").includes(k);
 const API=window.MemDiet={off:!T||opt==="0"||!window.WebGL2RenderingContext||!window.WeakRef,log:[],keep(){},scrap(){},peek:a=>a.array,adopt(){return false;},stats:()=>({off:true})};
 if(API.off)return;
 const now=()=>performance.now(),C2=WebGL2RenderingContext.prototype,MB=v=>Math.round(v/1048576*10)/10;
@@ -22,7 +22,7 @@ const note=k=>{const w=k+" "+caller();ST.woke[w]=(ST.woke[w]||0)+1;};
 const bufOf=new WeakMap(),alloc=new WeakMap(),backB=new WeakMap(),backT=new WeakMap();// backB, backT: 이 버퍼나 텍스처에 기대는 놓아 준 원본의 수
 const reg=window.FinalizationRegistry?new FinalizationRegistry(f=>f()):null;
 const sz=(v,l)=>Math.max(1,v>>l),isMain=g=>g.canvas&&g.canvas.id==="c";
-{const bd=C2.bufferData;C2.bufferData=function(t,d,...r){bd.call(this,t,d,...r);if(d&&d.buffer&&d.byteLength>1023&&(t===0x8892||t===0x8893)&&isMain(this))bufOf.set(d,this.getParameter(t===0x8892?0x8894:0x8895));};
+if(on("tex")||on("canvas")||on("geo")){const bd=C2.bufferData;C2.bufferData=function(t,d,...r){bd.call(this,t,d,...r);if(d&&d.buffer&&d.byteLength>1023&&(t===0x8892||t===0x8893)&&isMain(this))bufOf.set(d,this.getParameter(t===0x8892?0x8894:0x8895));};
   const s2=C2.texStorage2D,s3=C2.texStorage3D,okF=f=>f===0x8058||f===0x8C43;
   // 압축할 만한 그림은 나중에 형식을 바꿀 수 있게 texImage 로 자리를 잡는다
   C2.texStorage2D=function(t,n,f,w,h){const big=t===0x0DE1&&w*h>=16384;if(!big||!okF(f)||!isMain(this)||this.getParameter(0x88EF)){s2.call(this,t,n,f,w,h);if(big)alloc.set(this.getParameter(0x8069),{t,n,f,w,h,d:1,fixed:true});return;}
@@ -173,11 +173,8 @@ API._={seenA,slim,bufOf,alloc,held,recs};// 재기용
 API.idle=()=>{if(calm<20||packing||heap.length)return false;for(const r of recs){const t=r.t.deref();if(t&&!r.done&&!r.busy&&(R.properties.get(t).__webglTexture))return false;}return round>2;};
 function start(){
   G=window.__g;R=G?.renderer;if(!R||!G.scene)return false;gl=R.getContext();if(!(gl instanceof WebGL2RenderingContext)){API.off=true;return true;}
-  R.domElement.addEventListener("webglcontextlost",()=>{// 놓아 준 원본은 그림칩에만 있었다. 저장(perf.js)한 뒤 다시 읽어 이어 간다
-    let last=0;try{last=+sessionStorage.getItem("gwanak.ctxlost")||0;sessionStorage.setItem("gwanak.ctxlost",Date.now());if(window.RPGSave)sessionStorage.setItem("gwanak.title.cont","1");}catch(e){}
-    const go=()=>{if(document.hidden)return document.addEventListener("visibilitychange",go,{once:true});location.reload();};setTimeout(go,Date.now()-last<60000?15000:1200);});
   const later=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:4000}):setTimeout(f,500);
-  later(()=>{const s=document.createElement("script");s.src="tex-pack.js"+(API.v||"");s.onload=async()=>{try{
+  if(on("tex")||on("canvas"))later(()=>{const s=document.createElement("script");s.src="tex-pack.js"+(API.v||"");s.onload=async()=>{try{
       if(!TexPack.start(gl)){packOK=false;return;}const tick=()=>new Promise(k=>requestAnimationFrame(k));while(!TexPack.ready()){if(!TexPack.kind){packOK=false;return;}await tick();}
       const r=await TexPack.selftest(async()=>{TexPack.step(4096);R.resetState();await tick();});R.resetState();packOK=r.ok;if(!r.ok)console.warn("[mem-diet] 이 기기에서는 텍스처를 압축하지 않음",r);}catch(e){packOK=false;console.warn("[mem-diet]",e);}};
     s.onerror=()=>{packOK=false;};document.head.appendChild(s);});
