@@ -58,7 +58,7 @@ function cam(id,n,yaw=0,pitch=-.23){
   return {id,n,walk:id,yaw,pitch};
 }
 Rooms.register("gw-culture",{
-  dong:"73",icon:"🎹",batch:true,first:true,h:13.4,live:true,bright:.9,kits:["in-show-stage","in-art","indoor-fix","indoor-door"],
+  dong:"73",icon:"🎹",batch:true,first:true,h:13.4,live:true,bright:.32,kits:["in-show-stage","in-art","indoor-fix","indoor-door"],
   n:L("문화관 뉴하우스 콘서트홀 미리보기","New House concert hall preview"),
   sub:L("공사 계획을 바탕으로 상상한 공연장입니다. 피아노 앞에서 연주를 시작하세요.",
     "An imagined hall based on the renovation plans. Start playing by the piano."),
@@ -172,7 +172,7 @@ function mason(c){
     const g=new T.BufferGeometry(),F=a=>new T.Float32BufferAttribute(a,3);g.setAttribute("position",F(b.p));g.setAttribute("normal",F(b.n));if(b.c)g.setAttribute("color",F(b.c));
     const o=c.add(new T.Mesh(g,m),0,0,0,off);o.receiveShadow=false;if(m.userData.walk)c.floor(o);
   }}
-  const oak=c.surf("wood-panel",{c:0xb07c50}),perf=c.surf("wood-perf",{c:0xa87348}),ground=c.surf("oak",{c:0x6f5038,tint:1}),deck=c.surf("maple",{c:0xc99d6c,tint:1}),night=c.surf("paint",{c:0x2c2724});
+  const oak=c.surf("wood-panel",{c:0x9c7858}),perf=c.surf("wood-perf",{c:0x947255}),ground=c.surf("oak",{c:0x6f5038,tint:1}),deck=c.surf("maple",{c:0xc99d6c,tint:1}),night=c.surf("paint",{c:0x2c2724});
   ground.userData.walk=true;
   return {tri,quad,at,pour,oak,perf,ground,deck,night,paint:h=>({m:matte,h}),metal:h=>({m:shiny,h}),glow:h=>({m:lamp,h})};
 }
@@ -242,7 +242,7 @@ function walls(c){
     for(let i=0;i<n;i++)quad(night,node[i][5],node[i+1][5],at3(len*(i+1)/n,13.4,.02),at3(len*i/n,13.4,.02));
     const yaw=Math.atan2(nx,nz),mid=at3(len/2,2.72,.09);
     at(len,.05,.07,paint(0x3b2a20),mid[0],2.71,mid[2],{ry:yaw});at(len-.2,.012,.02,glow(0xffd9a0),mid[0]+nx*.03,2.68,mid[2]+nz*.03,{ry:yaw});
-    c.lamp(mid[0]+nx*.06,2.66,mid[2]+nz*.06,len-.3,.03,{ry:yaw,c:0xffdcae,i:2.4});
+    c.lamp(mid[0]+nx*.16,2.64,mid[2]+nz*.16,len-.6,.08,{ry:yaw,c:0xffe6c6,i:1.1});
     at(len,.12,.03,paint(0x2a1f19),mid[0]-nx*.02,.06,mid[2]-nz*.02,{ry:yaw});
   }
   // 합창석 뒤 벽의 가는 빛줄기: 조명 단추에 따라 빛깔이 바뀐다
@@ -259,14 +259,14 @@ function ceiling(c){
   const {quad,at,night,paint,glow}=c,H=13.4;
   quad(night,[-15,H,-16],[15,H,-16],[15,H,15],[-15,H,15]);
   for(const z of [-13.4,-9.9,-6.2,-2.4,1.6,5.6,9.6])for(let i=0;i<5;i++)c.part("grid-pipe",(i-2)*4.6,12.75,z,{size:[4.6,1,1],age:.05});
-  const lamp=(x,y,z,yaw,i,down=.45)=>{c.part("spot-stage",x,y,z,{yaw,age:.05});c.lamp(x+Math.sin(yaw)*.25,y-.42,z+Math.cos(yaw)*.25,.16,.16,{c:0xffeed6,i});};
+  const lamp=(x,y,z,yaw,i,down=.45)=>{c.part("spot-stage",x,y,z,{yaw,age:.05});c.lamp(x+Math.sin(yaw)*.25,y-.42,z+Math.cos(yaw)*.25,.16,.16,{c:0xfff3e2,i});};
   for(let i=0;i<8;i++)lamp((i-3.5)*1.9,12.75,1.6,pi-(i-3.5)*.12,30);
   for(let i=0;i<6;i++)lamp((i-2.5)*2.3,12.75,-9.9,(i-2.5)*-.2,22);
   for(const s of sides)for(let i=0;i<3;i++)lamp(s*7.9,12.75,-7.8+i*2.4,-s*pi/2,18);
   // 객석 위 작은 매입등: 공연 전처럼 은은하게
-  for(const x of [-12,-8,-4,4,8,12])for(const z of [3.4,7.2,11]){if(Math.abs(x)>11&&z>10)continue;c.part("downlight",x,H,z,{s:1.4,age:.05});c.lamp(x,H-.02,z,.2,.2,{c:0xffe6c4,i:9});}
-  for(const s of sides)for(const z of [-9,-6,-3,0]){c.part("downlight",s*11.6,H,z,{s:1.4,age:.05});c.lamp(s*11.6,H-.02,z,.2,.2,{c:0xffe6c4,i:7});}
-  for(const x of [-6,-2,2,6]){c.part("downlight",x,H,-14.2,{s:1.4,age:.05});c.lamp(x,H-.02,-14.2,.2,.2,{c:0xffe6c4,i:7});}
+  for(const x of [-12,-8,-4,4,8,12])for(const z of [3.4,7.2,11]){if(Math.abs(x)>11&&z>10)continue;c.part("downlight",x,H,z,{s:1.4,age:.05});c.lamp(x,H-.02,z,.2,.2,{c:0xffeed8,i:9});}
+  for(const s of sides)for(const z of [-9,-6,-3,0]){c.part("downlight",s*11.6,H,z,{s:1.4,age:.05});c.lamp(s*11.6,H-.02,z,.2,.2,{c:0xffeed8,i:7});}
+  for(const x of [-6,-2,2,6]){c.part("downlight",x,H,-14.2,{s:1.4,age:.05});c.lamp(x,H-.02,-14.2,.2,.2,{c:0xffeed8,i:7});}
   // 음향 반사판: 다섯 줄로 엇갈려 매단 휜 나무판
   const rows=[[-10.2,10.3,5],[-7.6,10.9,4],[-5.0,11.1,5],[-2.4,10.9,4],[.3,10.5,5],[3.0,10.1,4]];
   rows.forEach(([z,y,n],j)=>{for(let i=0;i<n;i++){const x=(i-(n-1)/2)*2.92,k=y-Math.abs(x)*.05;c.part("reflector",x,k,z,{size:[2.6,H-k,1],c:j%2?0xcfa877:0xc99e6b,age:.05,yaw:0});}});

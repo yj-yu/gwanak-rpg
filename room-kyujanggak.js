@@ -14,7 +14,9 @@ function lens(){
 function bookEye(){
   const {half,offset}=lens();
   const d=Math.min(3.55,Math.max(offset?1.482:1.192,(1.001+offset)/half));
-  return [offset,Math.min(2.86,1.22+.88*d),-2.2+.475*d];
+  // 천장(3.06m) 아래에 머물도록 높이를 누르고, 모자란 거리는 뒤로 물러나 채운다
+  const up=Math.min(H-.2-1.22,.88*d);
+  return [offset,1.22+up,-2.2+Math.max(.475*d,Math.sqrt(Math.max(0,d*d-up*up)))];
 }
 function filmEye(){
   const {half}=lens(),d=Math.min(9.3,Math.max(3.5,2.86/half));
