@@ -362,8 +362,8 @@ function start(){
 API.start=start;
 // 밤, 젖음, 눈, 보는 이
 function sky(){
-  const G=window.__g,s=window.Render?.sky?.(),S=U.uKitS.value;
-  if(s){S.x=Math.max(0,Math.min(1,s.night||0));}
+  const G=window.__g,s=window.GFX?._sky,S=U.uKitS.value;// 밤 정도는 GFX._sky 에 있다(Render.sky() 는 색만 준다)
+  if(s)S.x=Math.max(0,Math.min(1,s.night||0));
   S.y=Math.max(0,Math.min(1,window.Roads?.wet?.()||0));S.z=API.snow||0;
   const c=API.camera||G?.camera;if(c)API.eye.setFromMatrixPosition(c.matrixWorld);
 }
