@@ -160,7 +160,10 @@ function* assemble(def,pre){
         const p=new TH.PointLight(l[2]||0xfff1dc,l[3]||0.7,10,1.5);p.position.set(l[0],H-0.3,l[1]);
         if(i===0&&!low){p.castShadow=true;p.shadow.mapSize.set(512,512);p.shadow.bias=-0.004;}scene.add(p);});}
   };
-  window.RoomLook?.tools(c,r,pre,low);
+  if(window.RoomLook)window.RoomLook.tools(c,r,pre,low);
+  else{// 부품 층을 못 받았어도 방은 열린다: 부품은 빠지고 표면은 단색
+    const nop={set(){},hide(){}};c.part=()=>nop;c.partMesh=(id,o)=>new TH.Mesh(new TH.BoxGeometry(.01,.01,.01),c.mat(0x888888));c.surf=(n,o)=>c.mat(o?.c??0xbdb8ae,.8);c.window=c.lamp=()=>{};c.baked=false;
+  }
   try{
     const steps=def.build(c);if(steps?.next)yield* steps;
     if(def.batch)batchStatic(r,TH);yield;

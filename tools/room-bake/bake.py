@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""실내 빛 굽기: python3 tools/room-bake/bake.py <동[@층]> [...] [--rays 1.0] [--keep]
+"""실내 빛 굽기: python3 tools/room-bake/bake.py <동[@층][:갈래]> [...] [--rays 1.0] [--keep]
+  갈래는 여러 동이 같이 쓰는 방에만: 302:lecture, 220:lab, 14:general
   방을 띄워 모양과 빛깔, 창(c.window), 등(c.lamp), 해(def.sun)를 뽑고(dump.cjs) C 로 짠 광선 추적(bake.c)으로 빛을 구해 room-light/<방 id>.bin.gz 와 index.json 에 적는다. 방 하나에 30초~3분(CPU 둘).
   방의 배치, 색, 창, 등을 고치면 다시 구워야 한다. 게임은 rooms-look.js 가 읽는다. 밝기는 방마다 평균을 맞추고, 어두운 방은 def.bright(0.5~1.3)로 낮춘다.
 파일: 'RLT1', JSON 길이, JSON, 격자 둘(RGBA8: 색의 제곱근 / 치우친 쪽), 지도 그림(webp), 둘레 그림(webp)"""
