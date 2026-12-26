@@ -48,6 +48,7 @@
   const medians=[median,areas.find(a=>a.dong==="903")];
   const contains=(x,z)=>areas.some(a=>inArea(a,x,z));
   const medianAt=(x,z)=>medians.some(a=>inArea(a,x,z));
-  const surveyedStop=([x,z])=>(x===504.4&&z===131.5)||(x===597.2&&z===-351.2);
+  // 2025~2026년 로드뷰로 본 기숙사 큰길과 낙성대로에는 노란 지그재그 정차선이 없다(정차 칸은 road-east-fixtures.js 가 그린다)
+  const surveyedStop=([x,z])=>x>480&&x<900&&z>-760&&z<200;
   window.EastRoadDetails={aprons:areas.filter(a=>!medians.includes(a)),median,medians,contains,medianAt,surveyedStop};
 })();

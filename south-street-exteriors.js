@@ -392,7 +392,6 @@ function details(F,Tm,b,key,P,y,top){
     "85":[[212,-596,5.9,4.8],[198,-603,7,4.1],[223,-580,5.7,3.9]],
     "86":[[165,-746,5.4,4.3],[176,-736,5.9,4.9],[183,-730,5.0,4.0]],
     "101":[[-70,-160,5.8,4.3],[-62,-153,6.7,4.8],[-83,-146,5.3,4.6]],
-    "121":[[584,-544,5.2,3.8],[586,-540,4.3,3.4],[578,-552,5.8,4.3],[591,-528,4.5,3.8]],
     "125-2":[[795,-637,4.1,2.9],[814,-607,4.7,3.1],[824,-613,5.6,4.8]],
     "137":[[184,-510,6.2,4],[192,-515,7.0,4.6],[185,-524,3.7,3.5]]
   };
@@ -402,15 +401,7 @@ function details(F,Tm,b,key,P,y,top){
       .map(([x,z,height,width],i)=>({x,z,y:gh(x,z)-.06,height,width,yaw:i*2.2,color:0xa4b692}));
     if(positions.length){const grove=WoodlandTrees.instances("broad",positions);grove.name="street-garden-"+key;b.mesh.add(grove);}
   }
-  if(key==="121"){
-    // White roadside boundary and square piers. Leave the break at the driveway.
-    const pts=[[582.1,-550.8],[587.5,-541.0],[591.7,-532.8],[597.3,-522.5]];
-    for(const [i,j] of [[0,1],[2,3]]){
-      const a=pts[i],c=pts[j],w=Math.hypot(c[0]-a[0],c[1]-a[1]),n=[(c[1]-a[1])/w,(a[0]-c[0])/w],side=streetFacade(F,Tm,a,c,n);
-      for(let k=0;k<4;k++){const l=w*k/4,r=w*(k+1)/4,base=gh(...side.at((l+r)/2))-.16;side.slab(l,r,-.15,.15,base,1.49,TR.W);}
-      const q=pts[i===0?j:i];boxT(Tm,q,gh(...q)-.12,.58,1.85,.58,0,TR.LG);
-    }
-  }else if(key==="102"){
+  if(key==="102"){
     const s=facade(F,Tm,P,[.52,-.85]),w=s.w,span=Math.min(14,w*.60);
     for(const u of [w/2-span*.44,w/2+span*.44])s.slab(u-.13,u+.13,3.08,3.39,y-.12,3.35,TR.LG);
   }else if(key==="125-1"){

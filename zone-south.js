@@ -184,7 +184,7 @@ const LETTERING={
   "98":["98","#303b39",null],
   "102":["102","#294368","#e3e2db"],
   "104-1":["104-1","#485967","#ccc1bd"],
-  "105":["105","#8b949a",null],"132":["132","#f3f1ec",null],
+  "105":["105","#8b949a",null],"919A":["919","#565f5d",null],"132":["132","#f3f1ec",null],
   "125":["호암교수회관","#e4e2da",null],
   "125-1":["삼성컨벤션센터","#fff3d8",null,"SAMSUNG CONVENTION CENTER"],
   "137-2":["137-2","#f3eee1",null],
@@ -211,7 +211,7 @@ const WALL_MARKS={
     "104-1":[-.86,-.50,.23,2.42,2.10,.64],"105":[.94,.33,.13,1.98,1.75,.88],
     "125":[.99,0,.47,1.55,5.1,.67],"137":[.99,0,.84,1.4,1.9,.75],
     "137-1":[-.93,.36,.82,1.30,2.10,.70],"946":[-.98,-.18,.88,4.10,1.55,.75],
-    "904":[.18,-.98,.13,2.05,1.9,.91]
+    "904":[.18,-.98,.13,2.05,1.9,.91],"919A":[-1,0,.55,6.3,2.2,1.05]
   };
 const CUSTOM_LABEL_SIZES={
   "vet-sign":[5.4,1.42],"vet-number":[1.2,.75],
@@ -2311,6 +2311,11 @@ function* buildOne(b,key,MF,MFd,MT){
       if(k%4===3)return TL.FAMILY_END;
       return k%4===1?TL.OCULUS:TL.FAMILY;
     }
+    if(S.stairHeads&&e.L>6){
+      // 919동: 끝 벽은 아래 세 층이 분홍 도는 베이지, 북쪽 긴 면은 흰 벽 사이에 발코니 창 띠와 연어색 난간벽(1198672590, 1212805054)
+      if(altOn(e))return f<3?TL.APW:Bk;
+      if(e.n[1]<-.7&&e.L>18&&f>=0)return k%4===0?TL.DORM_WHITE:k%4===2?((k>>2)+f&1?TL.BK_LEFT:TL.BK_RIGHT):TL.APS;
+    }
     if(S.stripe&&k%S.stripe.every===1)return S.stripe.tile;
     if(S.strip&&e.L>=med&&nb>=4&&S.strip.at.some(t=>k===Math.floor(nb*t)))return S.strip.tile;
     if(S.ends&&nb>=5&&(k===0||k===nb-1))return Bk;
@@ -2840,7 +2845,7 @@ function* buildOne(b,key,MF,MFd,MT){
           tri(F,v(-width/2,-0.02,0,0),v(width/2,-0.02,1,0),v(0,0.62,0.5,0.2));
         }else if(S.stairHeads&&i===shaftEdge&&S.strip.at.some(t=>k===Math.floor(nb*t))){
           const q=[x-n[0]*1.84,z-n[1]*1.84];
-          boxT(Tm,q,yTop+.17,2.84,2.96,3.61,ry,TR.W,.99);top=Math.max(top,yTop+3.13);
+          boxT(Tm,q,yTop+.17,2.84,2.96,3.61,ry,TR.PK,1.5);boxT(Tm,q,yTop+3.13,3.0,.16,3.77,ry,TR.W,.99);top=Math.max(top,yTop+3.29);
         }
       }
     }
@@ -3118,7 +3123,8 @@ function* installSouth(b,key,S,F,Tm,MF,MFd,MT,gmin,top,FMIN,nW){
 
 /* ───────── 후문 수위실(144): 청기와 팔작지붕, 흰 기둥 넷, 아래 붉은 벽돌 + 창, '안내' 띠 ───────── */
 function guardHouse(MF,MT){const LM=window.Landmarks2,s=LM&&LM.guardSpot;if(!s)return null;
-  const F=Acc(),Tm=Acc();const c=[s.x,s.z],ry=s.ry,y=gh(s.x,s.z);const cs=Math.cos(ry),sn=Math.sin(ry);const L=(u,v)=>[c[0]+u*cs-v*sn,c[1]+u*sn+v*cs];
+  const F=Acc(),Tm=Acc();const c=[s.x,s.z],ry=s.ry,y=gh(s.x+Math.sin(ry)*2.9,s.z-Math.cos(ry)*2.9);// 바닥은 앞 보도 높이(뒤는 비탈을 파고든다)
+  const cs=Math.cos(ry),sn=Math.sin(ry);const L=(u,v)=>[c[0]+u*cs-v*sn,c[1]+u*sn+v*cs];
   const w=6.4,d=4.45,h=2.7;boxT(Tm,c,y-0.3,w+1.2,0.45,d+1.2,ry,TR.LG,0.95);
   const pts=[L(-w/2,-d/2),L(w/2,-d/2),L(w/2,d/2),L(-w/2,d/2)];
   for(let i=0;i<4;i++){
