@@ -111,17 +111,17 @@ def slab(b, w, d, t, at=(0, 0, 0), r=0, e=.0012, n=2, rot=(0, 0, 0), mat="wood",
 
 def cushion(b, w, d, h, at=(0, 0, 0), r=.05, n=3, rot=(0, 0, 0), mat="fabric", color=TINT, crown=.012, seam=True, pipec=None, bottom=True, soft=.018, stx=False, sty=False):
     """천을 씌운 방석: 옆면이 살짝 부풀고 위가 도톰하다. 위 테두리에 박음선. at 은 밑면 가운데"""
-    l = b.lod; s = min(soft, h*.45, w*.2, d*.2); c = color
+    l = b.lod; mn = min(1. if stx else w, 1. if sty else d); s = min(soft, h*.45, mn*.2); c = color; mn = min(mn, .6)  # 늘어나는 쪽의 w, d 는 더하는 길이라 크기로 치지 않는다
     if l == 2:  # 윗면은 가운데 점을 둔 부채꼴: 네 귀의 그늘이 온 면으로 번지지 않는다
         n = 1 if max(r if isinstance(r, tuple) else (r,)) > .02 else 0; body(b, w, d, [(.004, 0), (0, h-s*.6), (s*.8, h+crown*.5)], r, n, at, rot, mat, c, "bottom" if bottom else "none", stx, sty)
         o = outline(w-s*1.6, d-s*1.6, tuple(max(.0006, q-s*.8) for q in r) if isinstance(r, tuple) else max(.0006, r-s*.8) if r > 2e-4 else 0, n, stx, sty); X = stx if isinstance(stx, tuple) else (0., 1.); Y = sty if isinstance(sty, tuple) else (0., 1.); k = len(o); z = b._anchor[1]
         with b.at(at, rot): b.raw([(x, y, h+crown*.5) for x, y, *_ in o]+[(0, 0, h+crown)], [[i, (i+1) % k, k] for i in range(k)], mat, c, 60, anchors=[(A if stx else b._anchor[0], z, B if sty else b._anchor[2]) for *_, A, B in o]+[(sum(X)/2 if stx else b._anchor[0], z, sum(Y)/2 if sty else b._anchor[2])])
         return b
-    if l == 1: L = [(.004, 0), (0, h*.45), (.002, h-s*.7), (s*.7, h), (s*.7+min(w, d)*.16, h+crown)]
+    if l == 1: L = [(.004, 0), (0, h*.45), (.002, h-s*.7), (s*.7, h), (s*.7+mn*.16, h+crown)]
     else:
         dk = pipec or shade(c, .55); L = [(.005, 0), (.0005, s*.35), (0, h*.45), (.001, h-s*.85)]
         if seam: L += [(.0035, h-s*.72, dk), (.0035, h-s*.62)]
-        L += [(s*.35, h-s*.18), (s*1.1, h), (s*1.1+min(w, d)*.10, h+crown*.62), (s*1.1+min(w, d)*.24, h+crown)]
+        L += [(s*.35, h-s*.18), (s*1.1, h), (s*1.1+mn*.10, h+crown*.62), (s*1.1+mn*.24, h+crown)]
     return body(b, w, d, L, r, n, at, rot, mat, c, "both" if bottom else "top", stx, sty)
 
 

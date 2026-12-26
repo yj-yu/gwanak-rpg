@@ -250,7 +250,7 @@ def lab(b, l, sides, nf, sink=False, rack=True):
     else:  # 개수대 자리를 비운다
         s0, s1 = -.27, .27; bx(b, ya, H-T, yb, H, 0, s0, 0, .5, "tile", top, bev=.004); bx(b, ya, H-T, yb, H, s1, 0, .5, 1, "tile", top, bev=.004); bx(b, ya, H-T, ya+.13, H, s0, s1, .5, .5, "tile", top); bx(b, yb-.17, H-T, yb, H, s0, s1, .5, .5, "tile", top)
         b.anchor(.5, 0, .5); yc = (ya+.13+yb-.17)/2; dy = (yb-.17-ya-.13); b.box(s1-s0, dy, .26, (0, yc, H-T-.24), mat="tile", color="#35393c", open="+z"); R_ = [(s0, ya+.13), (s1, ya+.13), (s1, yb-.17), (s0, yb-.17)]; V = [(x, y, z) for z in (H-.002, H-.235) for x, y in R_]
-        b.raw(V, [[4+i, 4+(i+1) % 4, (i+1) % 4, i] for i in range(4)]+[[4, 5, 6, 7]], "tile", "#1f2224", 20); l < 2 and b.cyl(.022, .003, (0, yc, H-.235), mat="stainless", color=STEEL, n=(12, 7)[l], caps="top")
+        b.raw(V, [[i, (i+1) % 4, 4+(i+1) % 4, 4+i] for i in range(4)]+[[4, 5, 6, 7]], "tile", "#2b2f31", 20); l < 2 and b.cyl(.022, .003, (0, yc, H-.235), mat="stainless", color=STEEL, n=(12, 7)[l], caps="top")
         g = spline([(0, yb-.085, H), (0, yb-.085, H+.27), (0, yb-.15, H+.345), (0, yb-.235, H+.325), (0, yb-.245, H+.27)], (4, 2, 1)[l]); b.tube(g, .010, (8, 5, 4)[l], "chrome", CHROME, caps=True); b.lathe([(.024, 0), (.022, .05), (.012, .06)], (12, 7, 5)[l], (0, yb-.085, H), mat="chrome", color=CHROME, caps="none"); l < 2 and rod(b, (.02, yb-.085, H+.035), (.085, yb-.095, H+.055), .006, None, "chrome", CHROME)
     for q in sides:
         yf = y0+q*(D-.055); yk = y0+q*(D-.11); lo, hi = sorted((yf, y0+q*.0)); bx(b, lo, .10, hi, H-T, .012, -.012, mat="panel", color=body_, caps=True) if not sink else bx(b, lo, .10, hi, .53, .012, -.012, mat="panel", color=body_, caps=True)
