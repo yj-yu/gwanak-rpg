@@ -272,25 +272,26 @@ function material(kind,low,cover){
 }
 
 /* ───────── 자리표: 나무 하나에 48바이트. 자리(x,y,z)와 번호 | 회전과 세로 배율 | 가로 배율, 잎 색, 사라지는 거리, 크기 몫 ───────── */
-const ROWS={cap:0,n:0,a:null,x:null,y:null,z:null,r:null,k:null,part:null,on:null,h:null,g:null,dirty:[1e9,-1],free:[]};
+const ROWS={cap:0,n:0,a:null,x:null,y:null,z:null,r:null,k:null,part:null,on:null,h:null,g:null,lines:null,dirty:false,free:[]};
 function grow(n){
   if(n<=ROWS.cap)return;let cap=Math.max(4096,ROWS.cap);while(cap<n)cap*=2;const H=Math.ceil(cap*3/TW);cap=Math.floor(TW*H/3);
   const g=(A,Ty,k)=>{const b=new Ty(k);if(A)b.set(A);return b;},R=ROWS;R.a=g(R.a,Float32Array,TW*H*4);for(const k of ["x","y","z","r","k","h"])R[k]=g(R[k],Float32Array,cap);R.part=g(R.part,Uint8Array,cap);R.on=g(R.on,Uint8Array,cap);R.g=g(R.g,Uint32Array,cap);R.cap=cap;
-  U.uTi.value?.dispose();const t=U.uTi.value=new T.DataTexture(R.a,TW,H,T.RGBAFormat,T.FloatType);t.needsUpdate=true;R.dirty=[1e9,-1];
+  U.uTi.value?.dispose();const t=U.uTi.value=new T.DataTexture(R.a,TW,H,T.RGBAFormat,T.FloatType);t.needsUpdate=true;R.lines=new Uint8Array(H);R.dirty=false;
 }
 function block(n){// 이어진 자리 n 개
   const R=ROWS;for(let i=0;i<R.free.length;i++){const f=R.free[i];if(f[1]>=n){const at=f[0];f[0]+=n;f[1]-=n;if(!f[1])R.free.splice(i,1);return at;}}
   const at=R.n;R.n+=n;grow(R.n);return at;
 }
 function release(at,n){for(let i=at;i<at+n;i++)hide(i);ROWS.free.push([at,n]);}
-function mark(i){const d=ROWS.dirty;if(i<d[0])d[0]=i;if(i>d[1])d[1]=i;}
-function hide(i){const R=ROWS;if(!R.on[i]&&R.a[i*F+7]===0)return;R.on[i]=0;R.a[i*F+7]=0;mark(i);stamp++;}
-function flush(r){
-  const R=ROWS,t=U.uTi.value;if(R.dirty[1]<0||!t)return;const [a,b]=R.dirty;R.dirty=[1e9,-1];
-  const p=r.properties.get(t);if(!p.__webglTexture||t.version!==p.__version){t.needsUpdate=true;return;}
-  const gl=r.getContext(),y0=Math.floor(a*3/TW),y1=Math.floor((b*3+2)/TW);r.state.activeTexture(gl.TEXTURE0);r.state.bindTexture(gl.TEXTURE_2D,p.__webglTexture);
+function mark(i){const l=ROWS.lines;l[i*3>>10]=l[i*3+2>>10]=1;ROWS.dirty=true;}
+// 가까운 나무 목록은 둘레에서 바뀐 것이 있을 때만 다시 고른다
+function touch(x,z){const dx=x-main.nx,dz=z-main.nz,m=Math.max(main.nf,shade.nf)*1.4+20;if(dx*dx+dz*dz<m*m)stamp++;}
+function hide(i){const R=ROWS;if(!R.on[i]&&R.a[i*F+7]===0)return;R.on[i]=0;R.a[i*F+7]=0;mark(i);touch(R.x[i],R.z[i]);}
+function flush(r){// 바뀐 줄(341그루, 16KB)만 올린다
+  const R=ROWS,t=U.uTi.value;if(!R.dirty||!t)return;R.dirty=false;const L=R.lines,p=r.properties.get(t);if(!p.__webglTexture||t.version!==p.__version){t.needsUpdate=true;L.fill(0);return;}
+  const gl=r.getContext();r.state.activeTexture(gl.TEXTURE0);r.state.bindTexture(gl.TEXTURE_2D,p.__webglTexture);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
-  gl.texSubImage2D(gl.TEXTURE_2D,0,0,y0,TW,y1-y0+1,gl.RGBA,gl.FLOAT,R.a.subarray(y0*TW*4,(y1+1)*TW*4));
+  for(let y=0;y<L.length;y++){if(!L[y])continue;let e=y;while(e<L.length&&L[e])L[e++]=0;gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,TW,e-y,gl.RGBA,gl.FLOAT,R.a.subarray(y*TW*4,e*TW*4));y=e;}
 }
 let stamp=1,PARTS=[],BY=[],sea="",seaT=null;
 // 카메라 둘레만 담고 움직일 때마다 차례가 바뀌는 모음(구역 단장, 숲길 고리): 나무를 자리로 알아보고 새로 온 나무만 적고 떠난 나무만 지운다
@@ -310,13 +311,13 @@ function put(i,t){
   A[a]=t.x;A[a+1]=t.y;A[a+2]=t.z;A[a+3]=P.i|sp<<6|Math.floor(frac(s*11.1)*255)<<10;
   if(q){A[a+4]=q[0];A[a+5]=q[1];A[a+6]=q[2];}else{const l=(frac(s*17.9)-.5)*.055,m=(frac(s*23.3)-.5)*.055,sn=Math.sin(yaw/2);A[a+4]=l*Math.cos(yaw/2)*.5;A[a+5]=sn;A[a+6]=m*Math.cos(yaw/2)*.5;if(Math.cos(yaw/2)<0){A[a+4]*=-1;A[a+5]*=-1;A[a+6]*=-1;}}
   A[a+7]=sy;A[a+8]=sx;A[a+9]=paint(sp,s);A[a+10]=t.edge||0;const k=A[a+11]=clamp((t.h/11)**.7,.42,1.35);
-  R.x[i]=t.x;R.y[i]=t.y+t.h*.5;R.z[i]=t.z;R.r[i]=Math.hypot(t.h*.5,P.wide*sx)*1.02;R.k[i]=k;R.h[i]=t.h;R.part[i]=P.i;R.on[i]=1;mark(i);stamp++;
+  R.x[i]=t.x;R.y[i]=t.y+t.h*.5;R.z[i]=t.z;R.r[i]=Math.hypot(t.h*.5,P.wide*sx)*1.02;R.k[i]=k;R.h[i]=t.h;R.part[i]=P.i;R.on[i]=1;mark(i);touch(t.x,t.z);
 }
-function repaint(){const R=ROWS;for(let i=0;i<R.n;i++)if(R.on[i]){const a=i*F,sp=(R.a[a+3]>>6)&15;R.a[a+9]=paint(sp,hash(R.a[a],R.a[a+2])/4294967296);}if(R.n){mark(0);mark(R.n-1);}}
+function repaint(){const R=ROWS;for(let i=0;i<R.n;i++)if(R.on[i]){const a=i*F,sp=(R.a[a+3]>>6)&15;R.a[a+9]=paint(sp,hash(R.a[a],R.a[a+2])/4294967296);}if(R.n){R.lines.fill(1,0,(R.n*3>>10)+1);R.dirty=true;}}
 
 /* ───────── 보이는 나무 고르기 ───────── */
 const table=()=>{const t=new T.DataTexture(new Uint32Array(TW*4),TW,4,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;return t;};
-const mkPass=()=>({u:{value:table()},size:TW*4,draws:0,tris:0,inst:0,stamp:-1,pos:new T.Vector3(1e9,0,0),dir:new T.Vector3(),zoom:0,s:new Int32Array(256),c:new Int32Array(256),n:new Int32Array(256),b:new Int32Array(256),near:null,nn:0,nx:1e9,nz:1e9,ns:-1});
+const mkPass=()=>({u:{value:table()},size:TW*4,draws:0,tris:0,inst:0,stamp:-1,pos:new T.Vector3(1e9,0,0),dir:new T.Vector3(),zoom:0,s:new Int32Array(256),c:new Int32Array(256),n:new Int32Array(256),b:new Int32Array(256),near:null,nn:0,nx:1e9,nz:1e9,nf:0,ns:-1});
 const main=mkPass(),shade=mkPass(),bakePass=mkPass();
 // 품질별: 접힌 카드까지, 모든 잔가지까지, 셋에 하나가 되는 곳, 그림판으로 바뀌는 곳(m, 키 11m 나무 기준), 그림자 거리, 삼각형 상한
 const TIER={high:{lod:[15,20,58,108],shade:165,most:170,cap:9e5},mid:{lod:[0,14,44,82],shade:135,most:120,cap:5.5e5},low:{lod:[0,7,24,46],shade:80,most:56,cap:1.9e5},ultralow:{lod:[0,5,17,32],shade:55,most:30,cap:1e5}};// most: 그림자를 드리우는 나무 수(가까운 것부터)
