@@ -144,7 +144,7 @@ function attrOf(r,i){
   const seen=window.Survey?.road?.(i);
   if(seen){
     const l=seen.left??(left?2.8:0),e=seen.right??(right?2.8:0);
-    return {t,lanes:seen.lanes||lanes,ow,one,major,park,camp,h:seen.half||w/2,left:l>0,right:e>0,sw:l>0||e>0,ws:Math.max(l,e)||2.8,wl:l,wr:e,
+    return {t,lanes:seen.lanes||lanes,ow,one,major,park,camp,h:seen.half||w/2,left:l>0,right:e>0,sw:l>0||e>0,ws:Math.max(l,e)||2.8,wl:l,wr:e,seen:1,
       i,id:g.id,finish,parkingWidth:seen.parking??0,speed:Number(g.maxspeed)||0,frontage:engineeringFrontage.has(g.id)};
   }
   return {t,lanes,ow,one,major,park,camp,h:w/2,left,right,sw:left||right,ws:/primary|secondary/.test(t)&&!camp?3.2:2.8,
@@ -1569,11 +1569,13 @@ function kerbsideParking(a,x){return a.i===791&&x>-42&&x<306;}
 function photoPaint(c,begin,end,a,parking=false,underpass=false){
   const f=underpass?{centre:0,throughEdges:"white"}:a.finish,edge=a.h-.3-a.parkingWidth;
   const yellowEdges=f?.throughEdges==="yellow"||a.i===221||parking;
-  if(f?.throughEdges||yellowEdges||a.major){
-    for(const side of [-1,1])line(c,begin,end,side*edge,.13,yellowEdges?YE:WH);
+  // 로드뷰로 본 순환도로: 산 쪽 격자 측구 옆은 노란 실선, 가운데는 겹노란선
+  const mid=at(c,(begin+end)/2),drain=a.seen?[-1,1].map(s=>grate(mid.x+mid.nx*s*a.h,mid.z+mid.nz*s*a.h)):[0,0];
+  if(f?.throughEdges||yellowEdges||a.major||drain[0]||drain[1]){
+    for(const side of [-1,1]){const g=drain[side>0?1:0];line(c,begin,end,side*(g?a.h-g-.2:edge),.13,yellowEdges||g?YE:WH);}
   }
   if(!a.one){
-    const count=f?.centre??(a.parkingWidth||a.lanes>=4&&!a.frontage?2:1);
+    const count=a.seen&&a.major&&a.lanes===2?2:f?.centre??(a.parkingWidth||a.lanes>=4&&!a.frontage?2:1);
     if(count===2){line(c,begin,end,.125,.15,YE);line(c,begin,end,-.125,.15,YE);}
     else if(count===1)line(c,begin,end,0,.15,YE,f?.dashed?2.8:0,4);
     const n=parking?1:Math.max(1,Math.floor(a.lanes/2));
@@ -1868,8 +1870,8 @@ if(EDGES){
     }
     return inside;
   });
-  const free=(x,z,ux,uz)=>{
-    if(!inCampus(x,z)||ras(x+ux*1.15,z+uz*1.15)&5||ras(x+ux*.6,z+uz*.6)&4||B(x+ux*.35,z+uz*.35)||inYard(x+ux*.4,z+uz*.4)||window.Survey?.lot?.(x+ux*.7,z+uz*.7))return false;
+  const free=(x,z,ux,uz,seen)=>{// seen: 로드뷰로 턱을 본 길은 교지 경계 밖이라도 두른다(순환도로 산 쪽)
+    if(!seen&&!inCampus(x,z)||ras(x+ux*1.15,z+uz*1.15)&5||ras(x+ux*.6,z+uz*.6)&4||B(x+ux*.35,z+uz*.35)||inYard(x+ux*.4,z+uz*.4)||window.Survey?.lot?.(x+ux*.7,z+uz*.7))return false;
     return Math.abs(gH(x+ux*.4,z+uz*.4)-gH(x-ux*.4,z-uz*.4))<.3;
   };
   const strips=[];
@@ -1926,7 +1928,7 @@ if(EDGES){
   }
   for(const c of CH){
     yield;
-    if(!c.S.some(q=>q.a.camp))continue;
+    if(!c.S.some(q=>q.a.camp||q.a.seen))continue;
     for(const side of [1,-1]){
       const ci=side>0?0:1,s0=c.trimS[ci],s1=c.len-c.trimE[ci];
       if(s1-s0<3)continue;
@@ -1954,7 +1956,7 @@ if(EDGES){
         const s=s0+(s1-s0)*j/n,p=at(c,s),S=c.S,A=S[p.k],Z=S[Math.min(S.length-1,p.k+1)];
         const f=Z.s>A.s?(s-A.s)/(Z.s-A.s):0,h=A.a.h+(Z.a.h-A.a.h)*f,mit=Math.hypot(p.nx,p.nz)||1;
         const ux=p.nx/mit*side,uz=p.nz/mit*side,x=p.x+p.nx*side*h,z=p.z+p.nz*side*h;
-        if(p.a.id===engineeringBridge||!free(x,z,ux,uz)){flush();continue;}
+        if(p.a.id===engineeringBridge||!free(x,z,ux,uz,p.a.seen)){flush();continue;}
         run.push({s,x,z,ux,uz,top:RISE});
       }
       flush();

@@ -200,6 +200,11 @@ def survey(all):
     hide,skip=twins([q for J in all for q in J.get('roads',[])])
     return ('/* 로드뷰 답사로 적은 뺄 것과 보도 포장. tools/dressing_build.py 생성물이라 손대지 않는다(자료는 dressing/src). 읽는 쪽은 survey.js */\n'
       'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'roads':[[q['r'],i10(q['half']),i10(q['left']) if 'left' in q else -1,i10(q['right']) if 'right' in q else -1]+tail(q.get('lanes',0),i10(q.get('parking',0))) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[]) if q.get('p')],'hide':hide,'skip':skip,'ways':[[q['r'],q['w']] for J in all for q in J.get('ways',[])],'lots':[flat(q['p']) for J in all for q in J.get('ground',[]) if q['t']=='asphalt'],'drains':[[i10(q.get('w',.5)),28,flat(kerb(q))] for J in all for q in J.get('drains',[])],'gone':[q['b'] for J in all for q in J.get('gone',[])]},separators=(',',':'))+';\n')
+GRATE=[]
+def undrain(J):
+    """턱 앞 격자 측구 줄(drains)과 같은 자리에 낱개로 적은 측구 부품은 뺀다"""
+    if not GRATE:GRATE.extend((a,b) for f in sorted(SRC.glob('z*.json')) for q in json.loads(f.read_text(encoding='utf-8')).get('drains',[]) for P in [kerb(q)] for a,b in zip(P,P[1:]))
+    J['kit']=[p for p in J['kit'] if not(p[0] in ('gutter-u','trench-1m') and any(sd(p[1],p[2],a,b)<3 for a,b in GRATE))]
 def pack(J):
     def rows(l):
         T={}
@@ -252,7 +257,7 @@ def main():
         n={k:len(v) for k,v in J.items() if isinstance(v,(list,dict)) and v}
         print(('실패 ' if err else '통과 ')+f.name,n);[print('  오류',m) for m in err[:20]];[print('  뺌',m) for m in drop[:12]]
         if err or (a.strict and drop):bad+=1;continue
-        good.append(J);bb=bounds(J)
+        undrain(J);good.append(J);bb=bounds(J)
         if bb:
             zones.append({'id':J['zone'],'f':J['zone']+'.json','bb':bb,'n':n});made[J['zone']]=(json.dumps(pack(J),ensure_ascii=False,separators=(',',':')),raw)
     if bad:print(f'{bad}개 파일 실패')
