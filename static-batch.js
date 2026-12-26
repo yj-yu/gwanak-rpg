@@ -179,9 +179,11 @@ function sweep(){for(let i=0;i<3&&trash.length;i++){const r=trash.shift();if(!r.
 // 묶음이 정점을 모두 갖고 있으니 원래 배열은 놓는다. 다시 읽으면 묶음의 버퍼에서 되살린다(mem-diet.js)
 function adopt(r){
   const D=window.MemDiet,g=r.g,P=r.parts,n0=g.attributes.position.count,x=g.index,xn=x?x.count:n0;if(!D||D.off||!P.every(it=>it.g.ready&&it.map!==undefined)||P.reduce((a,it)=>a+it.count,0)<xn)return;
+  // 산비탈, 땅 조각은 정점 속성 하나를 여러 모양이 나눠 쓴다. 이 메시가 쓰는 정점만으로 되살리면 남의 정점이 0 이 되므로, 빠짐없이 갖고 있을 때만 놓는다
+  let full=true;{const seen=new Uint8Array(n0);let c=0;for(const it of P){const q=it.map;for(let v=0;v<it.nv;v++){const i=typeof q==="number"?q+v:q[v];if(!seen[i]){seen[i]=1;c++;}}}full=c===n0;}if(!full)return;
   const m={};for(const k of P[0].g.names){const a=g.attributes[k],z=a.itemSize,K=AR(a).constructor;
     m[k]=()=>{const o=new K(n0*z);for(const it of P){const d=fetch(it,k,z,K),q=it.map;if(typeof q==="number"){o.set(d,q*z);continue;}for(let v=0;v<q.length;v++)for(let c=0;c<z;c++)o[q[v]*z+c]=d[v*z+c];}return o;};}
-  if(x){const K=AR(x).constructor,n=AR(x).length;m.index=()=>{const o=new K(n);for(const it of P){const d=D.readBuf(it.g.ib,it.ib*4,it.count,Uint32Array),q=it.map,num=typeof q==="number";for(let i=0;i<d.length;i++){const v=d[i]-it.vb;o[it.start+i]=num?q+v:q[v];}}return o;};}
+  if(x&&(uses.get(g)||1)<2){const K=AR(x).constructor,n=AR(x).length;m.index=()=>{const o=new K(n);for(const it of P){const d=D.readBuf(it.g.ib,it.ib*4,it.count,Uint32Array),q=it.map,num=typeof q==="number";for(let i=0;i<d.length;i++){const v=d[i]-it.vb;o[it.start+i]=num?q+v:q[v];}}return o;};}
   D.adopt(g,m);}
 // 묶음에 담은 형식에서 원래 형식으로
 function fetch(it,k,z,K){const o=it.g.out[k],D=window.MemDiet,n=it.nv,at=it.vb*o.stride,F=K===Float32Array;
