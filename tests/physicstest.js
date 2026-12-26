@@ -17,10 +17,10 @@ const fs=require("node:fs"),path=require("node:path");
   await p.goto(url.href,{waitUntil:"commit"});
   await p.waitForFunction(()=>window.Rooms?.state().room==="gw-physics"&&Rooms.state().resident&&Rooms.state().calls>0);
   const [ck,s]=await p.evaluate(()=>[Rooms.check(),Rooms.state()]);
-  console.log(ck,s);assert(!ck.spawnBlocked&&!ck.unreachable.length&&s.saved>100);
+  console.log(ck,s);assert(!ck.spawnBlocked&&!ck.unreachable.length&&s.calls<60);
   async function shot(name){
     const calls=await p.evaluate(()=>Rooms.state().calls);
-    console.log(name,calls);assert(calls>0&&calls<140);
+    console.log(name,calls);assert(calls>0&&calls<60);
     if(dir&&dir!=="."){fs.mkdirSync(dir,{recursive:true});await p.screenshot({path:path.join(dir,name+".png")});}
   }
   async function go(i,id,x,z){
@@ -34,14 +34,14 @@ const fs=require("node:fs"),path=require("node:path");
     await use();const msg=await p.locator("#rmNote").textContent();console.log(msg);assert.match(msg,pattern);
   }
   await shot("arrival");
-  await go(1,"wave",-5,3.36);await action(/¼/);await shot("wave");
+  await go(1,"wave",-2.5,-1.85);await action(/¼/);await shot("wave");
   await action(pc?/정지/:/Paused/);await action(/60/);
-  await go(2,"look",-8.56,-1.1);await use();
+  await go(2,"look",-2.5-1.75,-3.35);await use();
   await p.waitForFunction(()=>/돌아가기|Back to bench/.test(document.getElementById("rmUse").textContent));
   await shot("side");await use();
-  await go(3,"light",3.36,1.1);await action(/530 nm/);await shot("light");
-  await go(4,"gap",6.64,1.1);await action(/0.40 mm/);await action(/5.30 mm/);await shot("gap");
-  await go(5,"read",5,1.48);await action(/1\/3/);await shot("read");
+  await go(3,"light",2.45-.72,-1.85);await action(/530 nm/);await shot("light");
+  await go(4,"gap",2.45,-1.85);await action(/0.40 mm/);await action(/5.30 mm/);await shot("gap");
+  await go(5,"read",2.45+.72,-1.85);await action(/1\/3/);await shot("read");
   await action(pc?/너무 멀어요/:/Too wide/);
   for(const [i,next] of [[2,"2/3"],[3,"3/3"]]){
    const msg=await p.evaluate(()=>{
@@ -52,7 +52,7 @@ const fs=require("node:fs"),path=require("node:path");
   await shot("done");
   await action(pc?/새 측정/:/new round/);
   assert.equal(await p.evaluate(()=>performance.getEntriesByType("resource").filter(e=>e.name.includes("room-physics.js")).length),1);
-  await go(6,"exit",-5,5.04);await use();await p.waitForSelector("#outside",{state:"attached"});
+  await go(6,"exit",6-.66,3.95);await use();await p.waitForSelector("#outside",{state:"attached"});
   assert.deepEqual(errors,[]);console.log("PASS physics walk, pendulum view, fringes, restart and exit");
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -27,7 +27,7 @@ for(const [i,stop] of floors.entries()){
  const others=floors.filter(d=>d!==stop);
  const focus=i===2?{x:0,y:1.2,z:-2.5,within:2.6}:null;
  Rooms.register(stop.id,{
-  dong:"21",floor:stop.f,n:stop.n,sub:stop.hint,icon:"🏛",batch:true,first:true,h:H,
+  dong:"21",floor:stop.f,n:stop.n,sub:stop.hint,icon:"🏛",batch:true,first:true,h:H,bright:i===0?.72:.92,
   kits:i===2?["in-eng-mus","in-eng-old","indoor-door","indoor-fix","indoor-desk"]:i===1?["in-eng-mus","in-eng-old","indoor-door","indoor-fix"]:["in-eng-mus","indoor-door","indoor-fix"],
   bounds:{x0:-X,x1:X,z0:-Z,z1:Z},spawn:{x:0,z:5.0,cam:0,pitch:.02},
   liftSpawn:{x:-2.75,z:5.0,cam:-.36,pitch:.02},
