@@ -22,7 +22,7 @@ for(const st of JX.PRS.steps){if(!st.d)fail("PRS 설명");if(st.k==="cnt"?!CV.ha
 for(const id of ["monk","pastor","rotc","butler","librarian","squirrel","creator"]){const c=JX.CATS.find(x=>x.id===id);if(!c||!c.lock||typeof c.test!=="function")fail("해금 경로 없음 "+id);}
 if(!JX.CRS.bud.test("불교철학의 이해")||!JX.CRS.bud.test("명상과 수행")||!JX.CRS.faithC.test("성서와 기독교 사상의 이해")||!JX.CRS.mil.test("안보학(군사학)"))fail("수업 이름 매칭");
 // 실제 강좌 목록에 해금 수업이 있어야 한다
-{const cj=JSON.parse(fs.readFileSync(path.join(ROOT,"courses.json"),"utf8"));const names=cj.n||(cj.c||[]).map(c=>c[0]);for(const k of ["bud","faithC","mil"])if(!names.some(n=>JX.CRS[k].test(n)))fail("courses.json에 수업 없음 "+k);}
+{const cj=JSON.parse(fs.readFileSync(path.join(ROOT,"courses-v2.json"),"utf8"));const names=cj.n||(cj.c||[]).map(c=>c[0]);for(const k of ["bud","faithC","mil"])if(!names.some(n=>JX.CRS[k].test(n)))fail("courses.json에 수업 없음 "+k);}
 for(const [id,o] of Object.entries(JX.FUN)){if(o.r.length!==3)fail("일과 셋 아님 "+id);if(!JX.PROPS[id]||JX.PROPS[id].length!==2)fail("소품 "+id);if(!o.abil||!o.sk||o.sk.length!==3)fail("능력 "+id);}
 if(Object.keys(JX.FUN).length<13)fail("재밌는 직업 수");
 if(!JX.buildSquirrel)fail("다람쥐 모델");

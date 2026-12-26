@@ -46,7 +46,7 @@
 | `boss-fx.js` | 공동 보스 연출 `window.GwanakBoss`(make/update/hit/down/dispose/meetMarker). 코드 모델 6종 + `models/hf/boss-*.glb`(Higgsfield) 지연 교체, `models/hf/bosses.json`. assets.js가 자동으로 붙임 |
 | `rpg-life.js` | 생활 콘텐츠 `window.RPGLife`: 식당 조리사 일과(배식 러시·신메뉴·단골), 역할 간 사건, 학기 이벤트 주간 체인, 의뢰 게시판, 선물·우정, 도감. 역할 등록 API `window.RPGRoles.register(id, def)`(rpg.js), 저장 확장 `RPGSave.register(key,{collect,apply})` |
 | `rpg-grow.js` | 성장 심화 `window.Grow`: 행동으로 오르는 솜씨 5가지(공부, 몸, 손재주, 말솜씨, 길눈, Lv 3/6/9 능력치는 `RPGX._.stat` 감싸기), 사건 카드 솜씨 선택지(`EVENTS[].ch` getter), 잠든 시각 컨디션(xpMul), 낮잠, 버들골 쉬기, 인연 약속(♥2, QuestNav), ♥5 혜택, 새내기와 교환학생 금요일 시험(학점), 7일 회고와 다짐. 저장 `ext.grow`, 보상 Balance(social, study, daily, gig), 테스트 `tests/growtest.js` |
-| `campus.json`, `courses.json`, `photos/` | 캠퍼스 지도 데이터(OSM→미터 좌표, 고도), 실제 강의 시간표, 위키미디어 사진 |
+| `campus.json`, `courses-v2.json`, `photos/` | 캠퍼스 지도 데이터(OSM→미터 좌표, 고도), 실제 강의 시간표, 위키미디어 사진 |
 | `server/` | 월드 서버: `world.js`(핵심), `worker.js`(Cloudflare DO), `node.js`(로컬/VPS), `admin.js`(운영 페이지), `wrangler.toml`. `sync_repo.py`는 옛 계정용(안 씀) |
 | `tests/` | Playwright 테스트 (`node tests/run.js tests/<name>.js <outdir>`가 폴더를 직접 서빙). 서버 로직 `node tests/servertest.mjs`, 멀티 화면 `tests/nettest.js`(페이지 안 가짜 WebSocket이 진짜 world.js를 돌림). 자동화 브라우저는 `?server=`를 직접 주지 않으면 실서버에 붙지 않는다. CPU 2개 환경에선 `flock /tmp/pw.lock node tests/run.js ...`로 하나씩 |
 | `tools/` | 데이터 빌드 스크립트(build_campus.py, build_courses.py, fetch_osm.py) |
