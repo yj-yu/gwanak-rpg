@@ -11,6 +11,7 @@ box.innerHTML='<div data-t style="white-space:pre-line"></div><canvas width="428
 const text=box.querySelector("[data-t]"),cv=box.querySelector("canvas"),c=cv.getContext("2d"),B=k=>box.querySelector(`[data-b=${k}]`);
 for(const b of box.querySelectorAll("button"))b.style.cssText="font:600 12px sans-serif;padding:6px 8px;border:0;border-radius:6px;background:#2f6f5b;color:#fff;cursor:pointer;min-height:32px";
 B("run").textContent=L("30초 재기","Measure 30 s");B("copy").textContent=L("복사","Copy");B("close").textContent=L("닫기","Close");B("close").style.background="#4a525c";
+const pace=()=>{const p=window.Pace;return p?.on?`\n${L("화면","display")} ${Math.round(1000/p.vs)}Hz  ${L("박자","pace")} ${Math.round(1000/p.interval)}`:"";};
 const gpu=()=>{try{const g=window.__g.renderer.getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER);}catch(e){return "?";}};
 const pick=(a,p)=>a.length?a[Math.min(a.length-1,Math.floor(a.length*p))]:0;
 function stats(list){const s=Array.from(list).sort((a,b)=>a-b),sum=s.reduce((a,b)=>a+b,0);return {fps:s.length?1000/(sum/s.length):0,p50:pick(s,.5),p99:pick(s,.99),worst:s[s.length-1]||0};}
@@ -21,14 +22,14 @@ function frame(now){
   const d=now-last;last=now;if(d>0&&d<5000&&!document.hidden){T[at]=d;at=(at+1)%N;n=Math.min(N,n+1);if(d>50)stall++;if(run){run.t.push(d);run.c.push(calls);run.r.push(tris);if(now-run.t0>30000)finish();}}
   if(now-lastText<250)return;lastText=now;
   const a=stats(T.subarray(0,n)),g=window.Render,st=g?.tier||"?";
-  text.textContent=`${a.fps.toFixed(0)} FPS   ${L("느린 1%","slowest 1%")} ${(1000/Math.max(1,a.p99)).toFixed(0)}\n${L("프레임","frame")} ${a.p50.toFixed(1)}ms  ${L("계산","work")} ${js.toFixed(1)}ms\n${L("그리기","draws")} ${calls}  ${L("삼각형","triangles")} ${(tris/1e6).toFixed(2)}M\n${L("품질","quality")} ${st}  ${L("멈칫","stalls")} ${stall}`+(run?`\n${L("재는 중, 돌아다녀 보세요","Measuring, walk around")} ${Math.max(0,30-(now-run.t0)/1000).toFixed(0)}`:"");
+  text.textContent=`${a.fps.toFixed(0)} FPS   ${L("느린 1%","slowest 1%")} ${(1000/Math.max(1,a.p99)).toFixed(0)}\n${L("프레임","frame")} ${a.p50.toFixed(1)}ms  ${L("계산","work")} ${js.toFixed(1)}ms\n${L("그리기","draws")} ${calls}  ${L("삼각형","triangles")} ${(tris/1e6).toFixed(2)}M\n${L("품질","quality")} ${st}  ${L("멈칫","stalls")} ${stall}${pace()}`+(run?`\n${L("재는 중, 돌아다녀 보세요","Measuring, walk around")} ${Math.max(0,30-(now-run.t0)/1000).toFixed(0)}`:"");
   c.clearRect(0,0,428,80);for(const [ms,col] of [[16.7,"#3ddc97"],[33.3,"#ffd166"],[50,"#ff6b6b"]]){c.fillStyle=col+"55";c.fillRect(0,80-ms*1.4,428,1);}
   for(let i=0;i<n;i++){const v=T[(at-n+i+N)%N];c.fillStyle=v>50?"#ff6b6b":v>34?"#ffd166":"#3ddc97";c.fillRect(i*428/N,80-Math.min(80,v*1.4),1.4,Math.min(80,v*1.4));}
 }
 let result="";
 function finish(){
   const r=run;run=null;const a=stats(r.t),m=l=>pick([...l].sort((x,y)=>x-y),.5),long=r.t.filter(v=>v>50).length;
-  result=[`gwanak-rpg perf ${new Date().toISOString().slice(0,16)}`,`GPU ${gpu()}`,`${screen.width}x${screen.height} @${devicePixelRatio} cores ${navigator.hardwareConcurrency||"?"} mem ${navigator.deviceMemory||"?"}`,`tier ${window.Render?.tier} ${JSON.stringify(window.GFX?.stats?.()||{}).slice(0,160)}`,`fps ${a.fps.toFixed(1)} p50 ${a.p50.toFixed(1)}ms p99 ${a.p99.toFixed(1)}ms worst ${a.worst.toFixed(0)}ms over50 ${long}/${r.t.length}`,`calls ${m(r.c)} tris ${(m(r.r)/1e6).toFixed(2)}M`,`batch ${JSON.stringify(window.StaticBatch?.stats?.()||{})}`,`kit ${JSON.stringify(window.Kit?.stats?.()||{}).slice(0,900)}`,navigator.userAgent].join("\n");
+  result=[`gwanak-rpg perf ${new Date().toISOString().slice(0,16)}`,`GPU ${gpu()}`,`${screen.width}x${screen.height} @${devicePixelRatio} cores ${navigator.hardwareConcurrency||"?"} mem ${navigator.deviceMemory||"?"}`,`tier ${window.Render?.tier} ${JSON.stringify(window.GFX?.stats?.()||{}).slice(0,160)}`,`fps ${a.fps.toFixed(1)} p50 ${a.p50.toFixed(1)}ms p99 ${a.p99.toFixed(1)}ms worst ${a.worst.toFixed(0)}ms over50 ${long}/${r.t.length}`,`pace ${JSON.stringify({div:window.Pace?.div,vs:window.Pace?.vs,late:window.Pace?.late,log:window.Pace?.log?.slice(-8)})}`,`calls ${m(r.c)} tris ${(m(r.r)/1e6).toFixed(2)}M`,`batch ${JSON.stringify(window.StaticBatch?.stats?.()||{})}`,`kit ${JSON.stringify(window.Kit?.stats?.()||{}).slice(0,900)}`,navigator.userAgent].join("\n");
   B("copy").hidden=false;API.result=result;console.log(result);
 }
 B("run").onclick=()=>{run={t0:performance.now(),t:[],c:[],r:[]};stall=0;B("copy").hidden=true;};

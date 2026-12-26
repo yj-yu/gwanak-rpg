@@ -79,6 +79,50 @@ if(QS.get("vpcache")!=="0")try{
   }
   for(const e of ["resize","orientationchange","fullscreenchange"])addEventListener(e,drop,true);if(window.visualViewport)visualViewport.addEventListener("resize",drop,true);
 }catch(e){}
+/* ───────── 프레임 박자 맞추기 ───────── window.Pace
+   어떤 프레임은 16ms, 어떤 프레임은 33ms 로 들쭉날쭉하면 평균 FPS 가 높아도 끊겨 보인다. 모든 모듈의 requestAnimationFrame 을 한데 모아 같은 간격으로 돌린다.
+   - 휴대폰의 90, 120Hz 화면에서는 60 안팎까지만 그린다(뜨거워져 느려지는 것도 막는다). 컴퓨터는 화면 주사율 그대로.
+   - 그 간격을 못 지키는 프레임이 많으면(해상도 낮추기 render.js DRS 를 먼저 기다린 뒤) 한 단계 느린 고른 박자로 바꾼다. 60 → 30, 120 → 60 → 40 → 30. 30 아래로는 내리지 않는다.
+   - 느린 박자로 돌 때는 그림칩이 빠른 박자 안에 일을 마치는지 울타리(fenceSync)로 지켜본다. 늘 마칠 때만 빠른 박자로 돌아가고, 그래도 못 지키면 되돌린 뒤 다음 시도를 두 배 늦춘다.
+   Pace.interval 이 지금 노리는 간격(ms), Pace.work 는 지난 프레임의 자바스크립트 시간. ?pace=0 끄기, ?pace=30 이나 60 으로 고정 */
+const PACE=window.Pace={on:false,div:1,vs:1000/60,interval:1000/60,work:0,log:[],late:0};
+if(QS.get("pace")!=="0"&&(!navigator.webdriver||QS.get("pace"))){
+  const raw=window.requestAnimationFrame.bind(window),live=new Map(),gaps=new Float32Array(120),force=+QS.get("pace")||0;
+  let list=[],next=1,asked=false,rawAt=0,ran=-1e9,gi=0,gn=0,base=1,n=0,ok=0,busy=0,since=0,bad=0,trial=0,retry=12000,idle=0,slower=0,fence=null,fit=0,seen=0;
+  const note=why=>{PACE.log.push([Math.round(now()/1000),PACE.div,why]);if(PACE.log.length>20)PACE.log.shift();};
+  const set=(d,why)=>{PACE.div=d;PACE.interval=d*PACE.vs;n=ok=busy=fit=seen=0;since=now();bad=0;note(why);};
+  const ctx=()=>{const g=window.__g?.renderer?.getContext?.();return g&&g.fenceSync&&!g.isContextLost()?g:null;};
+  const mark=()=>{const g=PACE.div>base&&ctx();if(!g)return;if(fence)g.deleteSync(fence);fence=g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE,0);g.flush();};
+  const peek=()=>{const g=fence&&ctx();if(!g)return;seen++;if(g.getSyncParameter(fence,g.SYNC_STATUS)===g.SIGNALED)fit++;g.deleteSync(fence);fence=null;};
+  const report=e=>{if(typeof reportError==="function")reportError(e);else setTimeout(()=>{throw e;});};
+  // 화면 주사율: 최근 간격 가운데 짧은 쪽 1할의 평균
+  function rate(){const a=Array.from(gaps.subarray(0,gn)).sort((p,q)=>p-q),k=Math.max(3,Math.floor(a.length*.1));let v=0;for(let i=0;i<k;i++)v+=a[i];v=Math.min(16.9,Math.max(4,v/k));
+    if(Math.abs(v-PACE.vs)<PACE.vs*.08){slower=0;return;}if(v>PACE.vs&&++slower<8)return;slower=0;PACE.vs=v;/* 프레임이 무거워 짧은 간격이 안 보이는 것과 주사율이 정말 내려간 것을 가린다 */const b=force?Math.max(1,Math.round(1000/force/v)):MOBILE?Math.max(1,Math.round(1000/60/v+.01-(v>10.5&&v<12?.5:0))):1;
+    if(b!==base){base=b;set(b,"hz "+Math.round(1000/v));}else PACE.interval=PACE.div*v;}
+  function judge(gap){// 1.5초마다 고른지 본다
+    if(force)return;const vs=PACE.vs,span=now()-since;n++;busy+=PACE.work;if(gap<(PACE.div+.4)*vs)ok++;if(span<1500)return;
+    const q=ok/n,w=busy/n;PACE.late=1-q;n=ok=busy=0;since=now();
+    if(trial){if(q<.88){retry=Math.min(300000,retry*2);idle=now()+retry;const d=trial;trial=0;set(d,"back");}else if(++bad>=2){trial=0;bad=0;note("keep");}return;}
+    if(q<.72)bad++;else bad=Math.max(0,bad-1);
+    // 자바스크립트만으로 넘치면 해상도를 낮춰도 소용없으니 바로, 아니면 해상도가 내려갈 시간을 준다
+    if(bad>=(w>vs*PACE.div*.85?2:6)&&(PACE.div+1)*vs<=34.5){
+      if((PACE.div+1)*vs>17.5&&PACE.lower?.()){bad=0;note("lower");return;}// 60 아래로 내려가기 전에 품질을 먼저 한 단계 내려 본다(render.js)
+      set(PACE.div+1,"slow");idle=now()+retry;PACE.slowed?.();return;}
+    if(PACE.div>base&&q>.94&&seen>=60){const free=fit/seen;if(free<.95||w>vs*(PACE.div-1)*.7)fit=seen=0;else if(now()>idle){trial=PACE.div;set(PACE.div-1,"try");}}
+  }
+  function beat(t){
+    asked=false;const g=t-rawAt;rawAt=t;if(g>2&&g<60){gaps[gi++%120]=g;gn=Math.min(120,gn+1);if(gi%60===0)rate();}
+    if(PACE.div>1&&t-ran<(PACE.div-.5)*PACE.vs){if(fence&&t-ran>(PACE.div-1.5)*PACE.vs)peek();ask();return;}
+    const gap=t-ran;ran=t;const q=list;list=[];const t0=now();
+    for(const c of q){const f=c.f;if(!f)continue;c.f=null;live.delete(c.id);try{f(t);}catch(e){report(e);}}
+    PACE.work=now()-t0;mark();if(gap<400&&!document.hidden)judge(gap);else{n=ok=busy=0;since=now();}
+    if(list.length)ask();
+  }
+  const ask=()=>{if(!asked){asked=true;raw(beat);}};
+  window.requestAnimationFrame=f=>{const c={id:next++,f};list.push(c);live.set(c.id,c);ask();return c.id;};
+  window.cancelAnimationFrame=id=>{const c=live.get(id);if(c){c.f=null;live.delete(id);}};
+  PACE.on=true;PACE.set=d=>set(d,"hand");if(force)set(base=Math.max(1,Math.round(1000/force/PACE.vs)),"fixed");
+}
 /* ───────── 타이머 나눠 돌리기 ─────────
    모듈 수십 개가 저마다 setInterval(0.1~몇 초)을 돌린다. 여러 개가 한 프레임에 겹치면 화면이 툭 멈춘다.
    한 프레임에 타이머 일이 예산을 넘으면 나머지는 다음 프레임에 이어서 한다. 순서는 그대로이고 늦어지는 것은 몇 프레임이다.

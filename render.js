@@ -913,6 +913,15 @@ API.gov={get on(){return GOV.on;},get level(){return GOV.i;},levels:LEVELS,stats
 // and output color space defines on every world shader. Prepare just the programs
 // used by recent draws under the new target. A 1×1 probe has the same shader key
 // as the full HDR buffer and doesn't allocate a second full-size framebuffer.
+// 고른 박자(perf.js Pace): 60을 못 지키면 박자를 늦추기 전에 품질부터 한 단계 내린다. 그래도 안 되면 30으로 고르게 돌리고 내렸던 품질은 되돌린다. 사용자가 고른 품질은 건드리지 않는다
+let qualityChosen=bootQualitySource!=="default";
+if(window.Pace){
+  Pace.lower=()=>{const now=performance.now();
+    if(GOV.on){if(API.mode!=="auto"||GOV.i<=1)return false;GOV.block=now+GOV.blockDur;GOV.blockDur=Math.min(600000,GOV.blockDur*2);setLevel(GOV.i-1,"pace");return true;}
+    const i=ORDER.indexOf(tier);if(MOBILE||!R||i<=1||qualityChosen&&API.mode!=="auto"||tierChange)return false;
+    API.mode="auto";AUTO.lock=true;AUTO.t0=now-6e4;AUTO.win=AUTO.n=AUTO.slowT=0;requestAutoTier(ORDER[i-1],"pace");return true;};
+  Pace.slowed=()=>{if(GOV.on&&API.mode==="auto"&&GOV.i<2)setLevel(2,"pace30");};
+}
 let tierChange=null,autoPostFailed=false;
 const tierBatch=new T.Group();
 let tierDraw=null;
@@ -939,7 +948,7 @@ function drsStep(rdt,now){
   // Limit the influence of one long upload without ignoring persistent slow frames.
   const ms=Math.min(rdt*1000,65);
   DRS.ema+=(ms-DRS.ema)*Math.min(.25,rdt*4);
-  const slow=DRS.ema>23,fast=DRS.ema<18.6;
+  const goal=Math.max(16.7,window.Pace?.interval||0),slow=DRS.ema>goal*1.38,fast=DRS.ema<goal*1.115;// 고른 박자(perf.js Pace)가 30이면 30을 기준으로
   DRS.bad=slow?DRS.bad+rdt:Math.max(0,DRS.bad-rdt*2);
   DRS.good=fast?DRS.good+rdt:Math.max(0,DRS.good-rdt*3);
   if(now-DRS.last<1200||tierChange)return;
@@ -1034,7 +1043,7 @@ function prepareTierChange(){
     if(ST.errors++<3)console.warn("[render] tier warmup",error);
   }
 }
-API.set=function(mode){if(!isQualityMode(mode))return;API.mode=mode;try{localStorage.setItem(LS,JSON.stringify({mode}));}catch(e){}
+API.set=function(mode){if(!isQualityMode(mode))return;qualityChosen=true;API.mode=mode;try{localStorage.setItem(LS,JSON.stringify({mode}));}catch(e){}
   if(!R)return;cancelTierChange();autoPostFailed=false;if(mode==="auto"){AUTO.t0=performance.now();AUTO.win=AUTO.n=AUTO.slowT=0;AUTO.lastUp=null;AUTO.lock=false;AUTO.samples=[];if(GOV.on){GOV.block=0;GOV.blockDur=60000;setLevel(2,"auto");}else setTier(MOBILE?"low":"mid","auto");}else{applySub(0);setTier(mode,"user");}};
 // 자동: 처음 4초씩 재서 느리면 내리고 넉넉하면 올린다. 30초 뒤에는 아주 느릴 때만 내린다
 const AUTO={t0:0,win:0,n:0,lock:false,samples:[],slowT:0,lastUp:null};
