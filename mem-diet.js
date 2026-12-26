@@ -125,6 +125,7 @@ const readBuf=(buf,at,n,K)=>{const o=new K(n);gl.bindBuffer(COPY,buf);gl.getBuff
 function slimA(o,read,drop){const v=o.array,s={ref:new WeakRef(v),n:v.length,K:v.constructor,bytes:v.byteLength,read,drop};slim.set(o,s);ST.geo+=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,get(){return wakeA(this);},set(x){slim.delete(this);ST.geo-=s.bytes;s.drop?.();Object.defineProperty(this,"array",{configurable:true,enumerable:true,writable:true,value:x});}});
   if(drop&&reg)reg.register(o,drop);}
 // 배열을 되살리지 않고 종류와 길이만 본다(static-batch.js)
+API.readBuf=(b,at,n,K)=>readBuf(b,at,n,K);
 API.peek=a=>{const s=slim.get(a);return s?{length:s.n,constructor:s.K,BYTES_PER_ELEMENT:s.K.BYTES_PER_ELEMENT,byteLength:s.bytes}:a.array;};
 API.slim=a=>slim.has(a);
 /* 아직 올라가지 않은 고정 모양의 형식을 줄인다: 법선 실수 → 8비트, 색 실수 → 반정밀도, 6만 점 아래 인덱스 → 16비트. 여러 모듈이 이미 쓰는 형식이다.
@@ -139,14 +140,9 @@ function lookA(a,age){
   if(!a||a.isGLBufferAttribute)return;const o=a.isInterleavedBufferAttribute?a.data:a;if(slim.has(o)||o.usage!==T.StaticDrawUsage&&o.usage!==undefined)return;const v=o.array;if(!v||!v.buffer||v.byteLength<1024)return;
   let q=seenA.get(o);if(!q){seenA.set(o,{v:o.version,at:now(),n:0});return;}if(q.v!==o.version){q.v=o.version;q.at=now();q.n++;return;}
   if(now()-q.at<age||q.n>3||(q.hot||0)>3)return;const buf=bufOf.get(v);if(!buf||!gl.isBuffer(buf))return;const n=v.length,K=v.constructor;slimA(o,()=>readBuf(buf,0,n,K),hold(backB,buf));}
-/* 묶음이 이 모양을 그대로 갖고 있을 때: 되살릴 곳을 묶음의 버퍼로 바꾼다. parts: {이름:{buf,at,n,K,norm,sub}} */
-API.adopt=(g,parts)=>{if(!on("geo"))return false;for(const k in parts){const a=k==="index"?g.index:g.attributes[k],p=parts[k];if(!a||a.isInterleavedBufferAttribute)continue;
-    const F=p.K===Float32Array,read=()=>{// 묶음이 담은 형식에서 원래 형식으로
-      if(p.q==="n"){const s=readBuf(p.buf,p.at,p.n/3*4,Int8Array),o=new p.K(p.n);for(let i=0,j=0;i<p.n;i+=3,j+=4)for(let c=0;c<3;c++)o[i+c]=F?s[j+c]/127:s[j+c];return o;}
-      if(p.q==="c"&&F){const s=readBuf(p.buf,p.at,p.n,Uint16Array),o=new p.K(p.n);for(let i=0;i<p.n;i++)o[i]=T.DataUtils.fromHalfFloat(s[i]);return o;}
-      if(p.q==="tu"&&F||p.q==="tf"&&!F){const s=readBuf(p.buf,p.at,p.n,F?Uint16Array:Float32Array),o=new p.K(p.n),w=F?1/65535:65535;for(let i=0;i<p.n;i++)o[i]=F?s[i]*w:Math.round(s[i]*w);return o;}
-      const s=readBuf(p.buf,p.at,p.n,p.sub===undefined?p.K:Uint32Array);if(p.sub===undefined)return s;const o=new p.K(p.n);for(let i=0;i<p.n;i++)o[i]=s[i]-p.sub;return o;};
-    const s=slim.get(a);if(s){s.drop?.();s.drop=null;s.read=read;}else if(a.array.byteLength>1023)slimA(a,read,null);}ST.adopt=(ST.adopt||0)+1;return true;};
+/* 묶음이 이 모양을 갖고 있을 때: 되살리는 함수를 묶음 쪽 것으로 바꾼다. read: {이름: () => 배열} */
+API.adopt=(g,read)=>{if(!on("geo"))return false;for(const k in read){const a=k==="index"?g.index:g.attributes[k];if(!a||a.isInterleavedBufferAttribute)continue;
+    const s=slim.get(a);if(s){s.drop?.();s.drop=null;s.read=read[k];}else if(a.array.byteLength>1023)slimA(a,read[k],null);}ST.adopt=(ST.adopt||0)+1;return true;};
 
 /* ───────── 임시 배열 비우기 ───────── */
 const spy=QS.has("dietlog")?new Proxy(Array.prototype,{get(t,k,r){if(typeof k==="string"&&k!=="constructor"){const w="read-after-scrap "+(/^\d+$/.test(k)?"[n]":k)+" "+caller();ST.woke[w]=(ST.woke[w]||0)+1;}return Reflect.get(t,k,r);}}):null;

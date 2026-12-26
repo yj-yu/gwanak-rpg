@@ -105,4 +105,7 @@
 - [coordination.md](coordination.md): 여러 세션 병렬 작업 방법, 에이전트 공통 규칙, 정기 작업, tools/merge.sh
 - [gwanak-in-lib](gwanak-in-lib.md) — 도서관과 법학도서관 실내의 근거와 추정, 창밖 풍경(RoomView)과 다시 찍는 법
 - [gwanak-rooms](gwanak-rooms.md) — 작은 실내 공간 엔진 rooms.js(window.Rooms): 방마다 캠퍼스와 따로 떨어진 3D 공간, 36동 단풍 동방과 합주실 room-danfung.js, 새 방 넣는 법
+- [gwanak-indoor-show](gwanak-indoor-show.md): 미술관, 규장각, 박물관, 문화관, 두레, 아고리움, 풍산마당 실내의 사진 근거와 추정, 전시와 공연 부품 묶음(in-show 셋), 빛 굽기에서 배운 것
+- [gwanak-dressing](gwanak-dressing.md) — 구역 단장 campus-dressing.js 와 로드뷰 답사 자료(dressing/src/zNN.json → tools/dressing_build.py → survey-data.js, survey.js): 담, 울타리, 뺄 것, 포장, 길 폭, 측구, 가로수, 부품. 본 자리 기록은 docs/survey/
+- [gwanak-kit](gwanak-kit.md) — 부품 상자 kit.js(블렌더 tools/blender/kit/*.py → kit/*.kit.gz): 부품을 한 번에 그리는 인스턴싱, 놓는 법, 담장과 난간(kit-rail.js), 실내 무대(Kit.stage)
 - [gwanak-center-grounds](gwanak-center-grounds.md) — 60동 진입로, 잔디광장 아래 회랑, 관정관 화단과 주차, 102동 포치, 73동 앞 옹벽(center-grounds.js)

@@ -469,7 +469,7 @@ function build(){
     yield* channelWall('w1',LU,NE,(s,y)=>P3(s,LW,y),s=>yb(s,LW));
     yield* channelWall('u0',LW,NU0,(s,y)=>P3(0,s,y),s=>yb(0,s));
     yield* channelWall('u1',LW,NU1,(s,y)=>P3(LU,s,y),s=>yb(LU,s));
-    return toGeo([[FA,3],[GA,1],[CA,2]]);
+    return yield* FacadeOpening.geometrySteps([[FA,3],[GA,1],[CA,2]]);
   }
   if(b.bldGeo){try{b.bldGeo.near&&b.bldGeo.near.dispose();b.bldGeo.far&&b.bldGeo.far.dispose();}catch(e){}b.bldGeo=null;}
   const m=b.mesh;if(m.geometry)m.geometry.dispose();m.geometry=far;m.material=[MF,MG,MC,channelsMat];m.position.set(0,0,0);m.rotation.set(0,0,0);m.scale.set(1,1,1);

@@ -6,14 +6,15 @@ const requested=[],opened=[],notes=[],main="gw-kwanjeong",garden="gw-studygarden
 let current=main;
 const document={
   currentScript:{src:"https://game.local/indoor-access.js?v=123abc"},
-  createElement:()=>({remove(){}}),head:{appendChild:s=>requested.push(s)}
+  createElement:()=>({remove(){}}),head:{appendChild:s=>{if(/^(rooms-look|room-arts)\.js/.test(s.src))queueMicrotask(()=>s.onload());else requested.push(s);}}// 여러 방이 같이 쓰는 도구는 바로 받은 것으로 친다
+ 
 };
-const Rooms={defs:{[main]:{id:main,dong:"62-1"}},state:()=>({room:current}),
-  note:t=>notes.push(t),open(id){opened.push(id);current=id;return true;}};
-const win={document,URLSearchParams,location:{search:""},Rooms,addEventListener(){},console:{warn(){}}};
+const Rooms={defs:{[main]:{id:main,dong:"62-1"}},state:()=>({room:current}),prepare:async d=>d,
+  note:t=>notes.push(t),open(id){opened.push(id);current=id;return true;},visit(d){return this.open(d.id);}};
+const win={document,URLSearchParams,location:{search:""},Rooms,addEventListener(){},console:{warn(...a){process.env.V&&console.log("WARN",...a);}}};
 win.window=win;
 vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../indoor-access.js"),"utf8"),win);
-const {goFloor}=win.IndoorAccess;
+const {goFloor}=win.IndoorAccess,settle=()=>new Promise(r=>setImmediate(r));
 (async()=>{
   assert.equal(await goFloor(main,"gw-admin"),false);
   assert.equal(await goFloor(garden,main),false);
@@ -58,6 +59,7 @@ const {goFloor}=win.IndoorAccess;
     assert.deepEqual(buttons,direct);
     const n=requested.length;
     const dest=win.IndoorAccess.prepare(b,String(floor));
+    await settle();
     if(dong!=="62-1"){
       assert.equal(requested[n].src,"room-"+base+".js?v=123abc");
       Rooms.defs["gw-"+base]={dong,id:"gw-"+base};
@@ -81,7 +83,7 @@ const {goFloor}=win.IndoorAccess;
       const id="gw-moalobby",lift={x:8.51,z:-3.98},stairs={x:-5.55,z:7.05},origin={x:8.17,z:-4.78};
       const entry=Rooms.defs[id]={id,dong,spawn:origin,liftSpawn:lift,stairsFrom:{"gw-moa":stairs}};
       assert.equal(await win.IndoorAccess.prepare(b,1),entry);
-      let at;
+      let at;const plain=Rooms.visit;
       Rooms.visit=def=>{current=def.id;at=def.spawn;return true;};
       assert.equal(await goFloor("gw-moa",id,"stairs"),false); // stale
       assert(await goFloor(current,id));assert.equal(at,lift);
@@ -91,7 +93,7 @@ const {goFloor}=win.IndoorAccess;
       assert(await goFloor("gw-moa",id));assert.equal(at,lift);
       assert.equal(entry.spawn,origin);
       assert.equal(requested.length,n+1);
-      delete Rooms.visit;
+      Rooms.visit=plain;
     }
     if(dong==="62-1"){
       const start=requested.length,roof="gw-roofwalk";
@@ -137,9 +139,12 @@ const {goFloor}=win.IndoorAccess;
     assert.equal(await win.IndoorAccess.prepare({dong:"62"},4),dest);
     Rooms.defs[garden].passageSpawn={x:-56.65,z:6.75};
     Rooms.visit=(def,b)=>{
-      assert.equal(b,null);assert.equal(def.passageFrom,current);
-      assert.equal(def.spawn,Rooms.defs[def.id].passageSpawn);
-      assert.equal(Rooms.defs[def.id].spawn,undefined);
+      assert.equal(b,null);
+      if(def.passageFrom){// 연결 통로로 건너올 때만. 승강기는 원래 정의 그대로 연다
+        assert.equal(def.passageFrom,current);
+        assert.equal(def.spawn,Rooms.defs[def.id].passageSpawn);
+        assert.equal(Rooms.defs[def.id].spawn,undefined);
+      }
       current=def.id;return true;
     };
     current=maru;
@@ -152,7 +157,7 @@ const {goFloor}=win.IndoorAccess;
       assert.equal(await crossLibrary(archive),true);assert.equal(current,garden);
     }
     current=archive;
-    const read=goFloor(archive,stack);
+    const read=goFloor(archive,stack);await settle();
     assert.equal(requested[n+1].src,"room-library.js?v=123abc");
     Rooms.defs[stack]={id:stack,dong:"62"};requested[n+1].onload();
     assert(await read);assert.equal(current,stack);
@@ -160,7 +165,7 @@ const {goFloor}=win.IndoorAccess;
     assert.equal(requested.length,n+2);
     const media="gw-mediahall";
     current=stack;
-    const watch=goFloor(stack,media);
+    const watch=goFloor(stack,media);await settle();
     assert.equal(requested[n+2].src,"room-mediahall.js?v=123abc");
     Rooms.defs[media]={id:media,dong:"62"};requested[n+2].onload();
     assert(await watch);assert.equal(current,media);
@@ -182,7 +187,7 @@ const {goFloor}=win.IndoorAccess;
     const b={dong},buttons=[],n=requested.length,stops=rooms.map(k=>"gw-"+k);
     win.IndoorAccess.offer(b,(_label,_fn,_primary,key)=>buttons.push(key));
     assert.deepEqual(buttons,["indoor-visit",...levels.slice(1).map(f=>"indoor-"+f+"f")]);
-    const top=win.IndoorAccess.prepare(b,String(levels[2]));
+    const top=win.IndoorAccess.prepare(b,String(levels[2]));await settle();
     assert.equal(requested[n].src,"room-"+rooms[0]+".js?v=123abc");
     for(const id of stops)Rooms.defs[id]={id,dong:b.dong};
     requested[n].onload();

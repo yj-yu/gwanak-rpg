@@ -6,20 +6,22 @@
   밝기(0.30 아래는 가지, 위는 잎), 덮음(알파), 잎 하나하나의 기울기 x, y
 색은 넣지 않는다. 종과 철의 색은 게임이 입힌다.
 
-사용: python3 tools/trees/sprays.py <LeafSet 폴더들이 있는 곳> [출력 폴더] [--sheet 미리보기.jpg]
-받을 것: LeafSet001 003 010 013 014 016 022 024 (1K-PNG)
+꽃이 달린 칸(-bloom)은 잎을 어둡게, 꽃잎을 밝게 적는다. 게임이 밝기로 갈라 잎은 초록, 꽃잎은 꽃 색을 입힌다.
+사용: python3 tools/trees/sprays.py <LeafSet 폴더들이 있는 곳> [출력 폴더] [--sheet 미리보기.jpg] [--only 칸,칸] [--cache 폴더]
+  --only 만 주면 그 칸만 만들어 미리보기까지. --cache 와 같이 주면 나머지 칸은 지난번 것을 꺼내 한 장으로 묶는다(다 만들면 2분)
+받을 것: LeafSet001 002 003 005 010 013 014 016 022 (1K-PNG)
 """
 import sys, os, math
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-args = [a for a in sys.argv[1:] if not a.startswith('--')]
+args = [a for i, a in enumerate(sys.argv) if i and not a.startswith('--') and not sys.argv[i - 1] in ('--sheet', '--only', '--cache')]
 SRC = args[0]
 OUT = args[1] if len(args) > 1 else os.path.join(os.path.dirname(__file__), '../../trees')
 SHEET = sys.argv[sys.argv.index('--sheet') + 1] if '--sheet' in sys.argv else None
 ONLY = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
-if SHEET in args: args.remove(SHEET)
+CACHE = sys.argv[sys.argv.index('--cache') + 1] if '--cache' in sys.argv else None
 S = 1152            # 그리는 크기. 셋으로 나눠 384 로 줄인다
 CELL, SMALL = 384, 192
 TWIG_TOP = .24      # 이 밝기 아래는 가지
@@ -466,23 +468,185 @@ def comb(seed, needle, step, width, flat, twig, droop=0., shade=(.62, .95)):
 
 
 def willow(seed):
-    """버들: 길게 늘어진 가지에 가는 잎"""
+    """버들: 밑동에서 갈라져 나란히 늘어진 가는 가지 여럿에 가는 잎"""
     def make():
         c = Cell(seed)
         r = c.r
         t = []
         for i in range(8):
-            x = (i - 3.5) * .055 + r.normal() * .01
-            pts, d = [np.array([x * .15, 0, r.normal() * .02])], unit([x * 2.2, 1, r.normal() * .2])
-            L = r.uniform(.62, .97)
-            for k in range(14):
-                d = unit(d + np.array([-pts[-1][0] * .25 + r.normal() * .05, .35, r.normal() * .04]))
-                pts.append(pts[-1] + d * L / 14)
-            t.append((np.array(pts), .0034, 1))
-        t = fit_twigs(t, .36, .86)
+            x = (i - 3.5) * .100 + r.normal() * .016
+            L = r.uniform(.64, .95) * (1 - .20 * abs(i - 3.5) / 3.5)
+            y = np.linspace(0, 1, 18)
+            fan = np.clip(y * L / .30, 0, 1)
+            sway = .012 * np.sin(y * 5 + r.random() * 6)
+            t.append((np.stack([x * fan * fan * (3 - 2 * fan) + sway * y, y * L, r.normal() * .05 * y], 1), .0030, 1))
         wood(c, t, .8, 0, .62, .012)
-        dress(c, t, sheet('LeafSet013', [1, 2, 3, 4]), .115, .020, start=.08, tilt=(38, 16), droop=.25, fold=.12, fork=(16, 34), petiole=.03)
+        dress(c, t, [slim(q, .72) for q in sheet('LeafSet013', [1, 2, 3, 4])], .092, .0150, start=.27, tilt=(46, 18), droop=.25, fold=.12, fork=(13, 30), petiole=.03)
         return c.done()
+    return make
+
+
+def slim(tex, k):
+    lum, a, bx = tex
+    col = np.linspace(0, lum.shape[1] - 1, int(lum.shape[1] * k)).astype(int)
+    return lum[:, col], a[:, col], bx
+
+
+def obovate(tex, g=1.72, k=.74):
+    """가운데가 넓은 잎을 끝 쪽이 넓고 갸름한 잎(칠엽수의 작은 잎)으로. 잎맥도 같이 옮겨 간다"""
+    lum, a, bx = slim(tex, k)
+    h = lum.shape[0]
+    v = 1 - (np.arange(h) + .5) / h
+    src = np.clip(((1 - v ** g) * h).astype(int), 0, h - 1)
+    return lum[src], a[src], bx
+
+
+def palm(c, hub, along, face, size, leaves, light=1.):
+    """손 모양 겹잎: 잎자루 끝에서 작은 잎 일곱이 펴진다"""
+    r = c.r
+    along = unit(along)
+    face = np.asarray(face, float)
+    face = unit(face - along * np.dot(face, along))
+    side = np.cross(along, face)
+    jobs = []
+    for deg, k in ((0, 1.), (33, .95), (-33, .95), (68, .78), (-68, .78), (108, .50), (-108, .50)):
+        if abs(deg) > 100 and r.random() < .35:
+            continue
+        a = math.radians(deg + r.normal() * 4)
+        jobs.append((unit(along * math.cos(a) + side * math.sin(a) - face * .10), size * k * r.uniform(.92, 1.08)))
+    r.shuffle(jobs)
+    for d, z in jobs:
+        c.leaf(leaves[int(r.random() * len(leaves))], hub, d, face, z, r.uniform(.25, .8), r.uniform(.16, .34), light * max(.6, 1 + r.normal() * .12), r.normal() * .15)
+
+
+def buckeye(seed, candles=0):
+    """칠엽수: 굵은 가지 끝에 커다란 손 모양 겹잎이 모여 난다. candles 는 위로 선 흰 꽃대 수"""
+    def make():
+        c = Cell(seed)
+        r = c.r
+        L = [obovate(q) for q in sheet('LeafSet005')[1:]]
+        t = grow(c, sides=6, angle=(38, 62), sub=0, reach=.34, taper=.28, r0=.0080, depth=.22, low=.16, top=.58 if candles else .63)
+        wood(c, t, .8, 0, .62, .03)
+        dim = .60 if candles else 1.
+        jobs = []
+        for pts, rad, order in t:
+            tip, d = pts[-1], unit(pts[-1] - pts[-2])
+            for k in range(4 if order == 0 else 3):
+                a = (k - (1.5 if order == 0 else 1)) * 1.05 + r.normal() * .25
+                e = unit([d[0] * math.cos(a) - d[1] * math.sin(a), d[0] * math.sin(a) + d[1] * math.cos(a), r.normal() * .35])
+                jobs.append((tip, e, r.uniform(.045, .10)))
+            if len(pts) > 8:
+                m = len(pts) * 5 // 9
+                e = unit([(-d[1] if r.random() < .5 else d[1]), .35, r.normal() * .4])
+                jobs.append((pts[m], e, r.uniform(.05, .09)))
+        r.shuffle(jobs)
+        for p, e, q in jobs:
+            hub = p + e * q
+            c.tube([p, p + e * q * .5, hub], .0030, .0022, .62, 0, .80 * dim)
+            f = unit(np.array([r.normal() * .38, .28 + r.normal() * .30, 1.]))
+            palm(c, hub, e, f, r.uniform(.140, .185), L, dim * r.uniform(.88, 1.12))
+        P = [petal(i, notch=.05, wide=.40) for i in range(3)]
+        for k in range(candles):
+            tip = t[0][0][-1] if k == 0 else t[1 + k][0][-1]
+            base = tip + np.array([0, -.02, .10])
+            H = r.uniform(.30, .34) * (1 if k == 0 else .82)
+            axis = unit([r.normal() * .10, 1, .05])
+            c.tube([base, base + axis * H], .0050, .0025, .6, 0, .75)
+            for i in range(105):
+                u = (i + r.random()) / 105
+                a = i * 2.4
+                R = .060 * (1 - u) ** .8 * min(1, .35 + u * 6) + .008
+                q = base + axis * H * (.10 + .90 * u) + np.array([math.cos(a) * R, -.004, math.sin(a) * R])
+                out = unit([math.cos(a), .35 + u * .6, math.sin(a) + .35])
+                x = unit(np.cross(out, [.3, 1, .2]))
+                y = np.cross(out, x)
+                for m in range(4):
+                    w = m * 1.57 + r.random()
+                    c.leaf(P[m % 3], q, unit(x * math.cos(w) + y * math.sin(w) + out * .35), out, .020 * r.uniform(.85, 1.2) * (1.05 - .45 * u), -.3, .2, 1.18 + r.normal() * .06)
+        return c.done(ao=.40 if candles else .5)
+    return make
+
+
+def ruffle(seed, n=90):
+    """배롱나무 꽃잎: 가는 자루 끝에 가장자리가 구불구불한 둥근 잎"""
+    r = np.random.default_rng(seed)
+    y, x = np.mgrid[0:n, 0:n] / n
+    x = x - .5
+    y = 1 - y
+    q = np.arctan2(x, y - .62)
+    d = np.hypot(x, y - .62)
+    rim = .335 * (1 + .10 * np.sin(q * 7 + r.random() * 6) + .08 * np.sin(q * 13 + r.random() * 6))
+    a = np.maximum((d < rim), (np.abs(x) < .035) & (y < .5)).astype(float)
+    lum = 1.02 + .26 * np.sin(q * 9 + d * 30 + r.random() * 6) * np.clip(d * 3.2, 0, 1) - .25 * (d < .09)
+    return lum, a, .5
+
+
+CRAPE = dict(sides=7, angle=(24, 48), sub=1, reach=.36, taper=.28, r0=.0050, depth=.20)
+
+
+def crape(seed, bloom=False):
+    """배롱나무: 가는 가지에 작은 타원 잎이 마주난다. bloom 이면 가지 끝마다 원뿔 꽃송이"""
+    def make():
+        c = Cell(seed)
+        r = c.r
+        t = grow(c, **CRAPE, top=.61 if bloom else .73)
+        wood(c, t, .8, 0, .62, .02)
+        dim = .60 if bloom else 1.
+        S2 = [(l * dim, a, b) for l, a, b in sheet('LeafSet002')]
+        dress(c, t, S2, .195 if bloom else .185, .056 if bloom else .046, start=.14, tilt=(30, 24), droop=.35, fold=.16, fork=(26, 52), petiole=.02)
+        if bloom:
+            P = [ruffle(i) for i in range(5)]
+            for pts, rad, order in t:
+                tip, d = pts[-1], unit(unit(pts[-1] - pts[-3]) + np.array([0, .35, .10]))
+                H = r.uniform(.19, .25) * (1 if order < 2 else .72)
+                x = unit(np.cross(d, [.2, .1, 1]))
+                y = np.cross(d, x)
+                N = int(46 * (1 if order < 2 else .7))
+                for i in range(N):
+                    u = (i + r.random()) / N
+                    a = i * 2.4 + r.random() * .5
+                    R = (.070 * (1 - u) ** .7 * min(1, .30 + u * 4) + .010) * (1 if order < 2 else .8)
+                    o = x * math.cos(a) + y * math.sin(a)
+                    q = tip + d * H * (u - .16) + o * R + np.array([0, 0, .06])
+                    out = unit(o + d * (.2 + .7 * u) + np.array([0, 0, .45]))
+                    fx = unit(np.cross(out, [.3, 1, .2]))
+                    fy = np.cross(out, fx)
+                    if r.random() < .16 + .45 * u ** 3:      # 아직 안 핀 둥근 봉오리
+                        c.needles(np.repeat(q[None], 5, 0), unit(out + r.normal(size=(5, 3)) * .4), np.full(5, .014), .010, np.full(5, 1.10), np.full(5, 1.2))
+                        continue
+                    a0, size, lt = r.random() * 6, .030 * r.uniform(.85, 1.15) * (1.05 - .25 * u), 1.10 + r.normal() * .08
+                    for m in range(6):
+                        w = a0 + m * 1.047
+                        c.leaf(P[(m + i) % 5], q, unit(fx * math.cos(w) + fy * math.sin(w) + out * r.uniform(.05, .45)), out, size, -.35, .18, lt * r.uniform(.92, 1.08), r.normal() * .4)
+        return c.done(ao=.42 if bloom else .5)
+    return make
+
+
+def juniper(seed):
+    """다듬은 향나무의 겉: 짧은 비늘잎 가지 끝이 빽빽이 바깥을 본다. 둥근 조각 하나가 칸을 채운다"""
+    def make():
+        c = Cell(seed)
+        r = c.r
+        c.tube([[0, 0, -.12], [0, .30, -.10]], .010, .006)
+        N, back = 900, 1300
+        for i in range(N + back):
+            under = i >= N
+            u = math.sqrt((i + .5) / N) if not under else math.sqrt((i - N + .5) / back) * .90
+            a = i * 2.39996 + r.normal() * .12
+            lump = 1 + .09 * math.sin(a * 3 + seed) + .07 * math.sin(a * 7 + 1.3)
+            x, y = math.cos(a) * u * .43 * lump, .49 + math.sin(a) * u * .44 * lump
+            deep = .16 * math.sqrt(max(0, 1 - u * u)) + .035 * math.sin(x * 34 + seed) * math.sin(y * 29)
+            out = unit([math.cos(a) * u * 1.5 + r.normal() * .55, math.sin(a) * u * 1.3 + .45 + r.normal() * .5, .75 + r.normal() * .25])
+            L = r.uniform(.040, .072)
+            p = np.array([x, y, deep - (.06 if under else 0)]) - out * L * .4
+            side = unit(np.cross(out, [r.normal(), r.normal(), 1]))
+            lt = r.uniform(.84, 1.22) * (.55 if under else 1)   # 칸의 평균 밝기를 다른 칸과 같게(0.85). 다르면 먼 그림판만 밝거나 어두워진다
+            c.tube([p, p + out * L * .55 + side * .004, p + out * L], .0105 if under else .0075, .0060 if under else .0036, .62, 0, lt)
+            for k in range(2 if under else 5):
+                q = p + out * L * (.18 + .17 * k)
+                b = unit(out * .75 + unit(np.cross(out, [math.cos(k * 2.4 + i), math.sin(k * 2.4 + i), .3])) * .8)
+                c.tube([q, q + b * L * .38], .0056, .0028, .62, 0, lt * r.uniform(1.0, 1.30))
+        return c.done(ao=.56, reach=.045)
     return make
 
 
@@ -516,6 +680,12 @@ CELLS = [
     ('bare-fine', bare(131, .82, fine=46, **ZIG)),
     ('bare', bare(132, .95, fine=20, **OPEN)),
     ('bare-stub', bare(133, 1.0, knots=22, sides=6, angle=(28, 44), sub=1, reach=.30, taper=.3, r0=.0075)),
+    ('plane-b', broad(82, lambda: sheet('LeafSet010'), .150, .0400, dict(OPEN, sides=7, reach=.46), droop=.60, fold=.18, tilt=(34, 30), petiole=.02)),
+    ('buckeye', buckeye(141)),
+    ('buckeye-bloom', buckeye(142, 2)),
+    ('crape', crape(151)),
+    ('crape-bloom', crape(152, True)),
+    ('juniper', juniper(161)),
 ]
 
 
@@ -523,9 +693,15 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     done = []
     for name, make in CELLS:
+        kept = CACHE and os.path.join(CACHE, name + '.npy')
         if ONLY and name not in ONLY:
+            if kept:
+                done.append((name, np.load(kept)))
             continue
-        q = make()
+        q = make().astype(np.float32)
+        if kept:
+            os.makedirs(CACHE, exist_ok=True)
+            np.save(kept, q)
         done.append((name, q))
         print(name, 'cover %.2f' % q[..., 1].mean(), flush=True)
     if SHEET:
@@ -545,12 +721,13 @@ def main():
             rgb = np.clip(rgb * a + bg * (1 - a), 0, 1) ** (1 / 2.2)
             im.paste(Image.fromarray((rgb * 255).astype(np.uint8)), (i % w * CELL, i // w * CELL))
         im.save(SHEET, quality=90)
-    if ONLY:
+    if ONLY and not CACHE:
         return
     # 한 장에: 밝기 묶음, 덮음 묶음, 그 아래 절반 크기 기울기 x | y. 모두 회색조라 색 압축에 뭉개지지 않는다
     W = 6
     H = -(-len(done) // W)
-    for size, file, quality in ((CELL, 'sprays.webp', 46), (SMALL, 'sprays-s.webp', 56)):
+    # 덮음은 반 화소쯤 부드럽게: 잘리는 경계(0.5)는 그대로이고 파일이 4분의 1 준다
+    for size, file, quality, soft in ((CELL, 'sprays.webp', 40, .55), (SMALL, 'sprays-s.webp', 50, .45)):
         half = size // 2
         big = np.zeros((H * size * 2 + H * half, W * size), np.uint8)
 
@@ -561,7 +738,7 @@ def main():
             x, y = i % W, i // W
             cov = q[..., 1]
             for ch, y0 in ((0, 0), (1, H * size)):
-                big[y0 + y * size:y0 + (y + 1) * size, x * size:(x + 1) * size] = np.round(fit(q[..., ch], size) * 255)
+                big[y0 + y * size:y0 + (y + 1) * size, x * size:(x + 1) * size] = np.round((ndi.gaussian_filter(fit(q[..., ch], size), soft) if ch else fit(q[..., ch], size)) * 255)
             for ch in (2, 3):
                 x0 = (ch - 2) * W * half + x * half
                 y0 = H * size * 2 + y * half

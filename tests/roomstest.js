@@ -14,10 +14,12 @@ const ok=(n,c,i)=>{console.log((c?"PASS ":"FAIL ")+n+(c?"":" "+JSON.stringify(i|
     await p.goto(URL,{waitUntil:"commit"});
     await p.waitForFunction(()=>window.Rooms&&Rooms.ready&&window.RoomDanfung,null,{timeout:300000});
     const r1=await p.evaluate(()=>({ok:Rooms.open("danfung"),st:Rooms.state(),ck:Rooms.check(),indoor:window.__indoor,sign:!!Rooms.defs.danfung.signPos}));
+    // 캠퍼스에서 곧장 열면 간단한 방이 먼저 보이고, 부품을 다 받으면 같은 방이 다시 열린다
+    await p.waitForFunction(()=>Rooms.state().room==="danfung"&&(Rooms.live().look?.parts.length||0)>20,null,{timeout:120000});
     await p.waitForTimeout(500);await p.screenshot({path:OUT+"/rooms_danfung_near.png"});
     await p.evaluate(()=>Rooms.setCam("wide"));await p.waitForTimeout(500);await p.screenshot({path:OUT+"/rooms_danfung_wide.png"});
     ok("동방 열림, 표지판, 닿지 않는 곳 없음",r1.ok&&r1.st.room==="danfung"&&r1.indoor&&r1.sign&&!r1.ck.spawnBlocked&&!r1.ck.unreachable.length,r1);
-    await p.evaluate(()=>Rooms.use("tojam"));await p.waitForTimeout(300);
+    await p.evaluate(()=>Rooms.use("tojam"));await p.waitForFunction(()=>Rooms.state().room==="danfung-jam",null,{timeout:120000});
     const r2=await p.evaluate(()=>({st:Rooms.state(),ck:Rooms.check()}));
     await p.waitForTimeout(400);await p.screenshot({path:OUT+"/rooms_jam_near.png"});
     await p.evaluate(()=>Rooms.setCam("wide"));await p.waitForTimeout(500);await p.screenshot({path:OUT+"/rooms_jam_wide.png"});

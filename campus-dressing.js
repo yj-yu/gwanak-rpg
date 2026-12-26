@@ -9,7 +9,7 @@
    - 옹벽, 울타리, 소품, 옥상: 240m 칸마다 병합 메시 하나. 옥상 높이는 건물 둘레 메시 삼각형을 위에서 본 0.5m 높이 칸에 한 번 찍어 구하고,
      평평한 옥상 면이 확인된 자리에만 놓는다(없으면 4m 안에서 옮겨 보고, 그래도 없으면 놓지 않는다). 건물이 부서지면 같이 사라진다.
    - 주차 차: CampusCars 에 등록(문 열기, 타기 그대로). 이미 선 차와 겹치면 건너뛴다. 칸(160m)마다 두세 모델만 써서 호출을 줄인다.
-   충돌은 없다. window.CampusDressing {off, ready, stats, zones, rebuild(), clear(x,z), roofAt(dong)}. 점검 tests/dressingtest.js, 메모 project/memory/gwanak-dressing.md */
+   충돌은 없다. window.CampusDressing {off, ready, stats, zones, rebuild(), clear(x,z), roofAt(dong), species(x,z) 심은 나무의 종}. 점검 tests/dressingtest.js, 메모 project/memory/gwanak-dressing.md */
 (function(){
 "use strict";
 const T=window.THREE,QS=new URLSearchParams(location.search);
@@ -19,9 +19,9 @@ const MOBILE=!!window.__isMobile,LOW=MOBILE||/^(ultra)?low$/.test(QS.get("gfx")|
 const V=(()=>{const m=/[?&]v=([^&#]+)/.exec((document.currentScript&&document.currentScript.src)||"");return m?"?v="+m[1]:"";})();
 const Q=LOW?{load:300,treeNear:55,treeFar:380,treeThin:200,keep:.55,plant:110,cards:30,ground:150,solid:450,cars:170,carFill:.6,step:1.5,roof:380,fine:95}
            :{load:560,treeNear:115,treeFar:640,treeThin:330,keep:1,plant:210,cards:62,ground:300,solid:760,cars:240,carFill:1,step:1,roof:620,fine:170};
-const SP=["zelkova","cherry","pine","maple","ginkgo","metasequoia","oak","fir","magnolia"],HS=["boxwood","azalea","yew","euonymus"];
+const SP=["zelkova","cherry","pine","maple","ginkgo","metasequoia","oak","fir","magnolia","plane","buckeye","crape","willow","juniper"],HS=["boxwood","azalea","yew","euonymus"];
 const GT=["soil","ivy","leaf","gravel","mulch","paver","concrete","deck","worn","asphalt"],CK=["sedan","suv","hatch","van","truck","bus","compact"];
-const WT=["stone","concrete","block","rubble","form","liner","brick","gabion","boulder","render"],FT=["greenmesh","rail","guardrail","link","iron","bal","flat","ssbar","ssbal","glass","timber","rope","cable","open","design","panel"],TOP=["auto","granite","conc","tile","none"],RB=["green","grey","white","gravel","metal","brown"],RI=["hvac","tank","stair","solar","duct","fan","skylight"];
+const WT=["stone","concrete","block","rubble","form","liner","brick","gabion","boulder","render","diamond"],FT=["greenmesh","rail","guardrail","link","iron","bal","flat","ssbar","ssbal","glass","timber","rope","cable","open","design","panel","slat","ring","twobar","balr","hoop","loop"],TOP=["auto","granite","conc","tile","none"],RB=["green","grey","white","gravel","metal","brown"],RI=["hvac","tank","stair","solar","duct","fan","skylight"];
 const PT=["pole","sign","bin","manhole","bollard","vent","box","cone","bench","bikerack"];
 const L={stone:10,block:11,wall:12,louver:13,solar:14,roof:15,plain:-1,mesh:-2};
 const ST=API.stats,cnt=(k,n=1)=>{ST[k]=(ST[k]||0)+n;};
@@ -88,7 +88,8 @@ async function materials(){
   const [gi,li]=await Promise.all([loadImage("tex/dress-ground.webp"),loadImage("tex/dress-leaf.webp")]);
   const n=LOW?128:256,c=document.createElement("canvas");c.width=n;c.height=n*16;const g=c.getContext("2d",{willReadFrequently:true});
   for(let i=0;i<16;i++)g.drawImage(gi,i%4*256,(i>>2)*256,256,256,0,i*n,n,n);
-  const t=new T.DataArrayTexture(new Uint8Array(g.getImageData(0,0,n,n*16).data.buffer),n,n,16);c.width=c.height=0;
+  const px=new Uint8Array(n*n*64);for(let i=0;i<16;i++){px.set(g.getImageData(0,i*n,n,n).data,i*n*n*4);if(i%4===3)await new Promise(k=>setTimeout(k,0));}// 한 번에 읽으면 휴대폰에서 0.1초 멈춘다
+  const t=new T.DataArrayTexture(px,n,n,16);c.width=c.height=0;
   t.format=T.RGBAFormat;t.type=T.UnsignedByteType;t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=LOW?2:6;t.needsUpdate=true;U.gwDA.value=t;
   const leaf=new T.Texture(li);leaf.colorSpace=T.SRGBColorSpace;leaf.anisotropy=LOW?1:4;leaf.needsUpdate=true;
   const W=window.GFX&&GFX.wind;U.gwTime=W?W.gwTime:{value:0};U.gwWind=W?W.gwWind:{value:new T.Vector4(.8,.6,.3,0)};
@@ -155,9 +156,11 @@ class Pool{constructor(name,geo,mat,o){this.name=name;this.geo=geo;this.mat=mat;
   dispose(){if(this.mesh){this.mesh.removeFromParent();this.mesh.dispose();this.mesh.geometry.dispose();}}}
 const _c=new T.Color(),_c2=new T.Color(),_m=new T.Matrix4(),_q=new T.Quaternion(),_p=new T.Vector3(),_s=new T.Vector3(),_e=new T.Euler();
 // 종별 [수관 폭/높이, 침엽 도형, 봄, 여름, 가을, 겨울 색과 세기]. 원래 캠퍼스 나무(details.js)와 같은 흐름
-const TR={zelkova:[.88,0,["#9fd36a",.25],null,[["#c9702c","#a8551e","#d98c2b"],.75]],cherry:[.95,0,[["#ffd1e0","#ffc2d6","#fbe3ec","#f7b6cc"],.82],null,[["#c9471f","#b8542a","#d4783a"],.75]],
+const TR={zelkova:[.88,0,["#9fd36a",.25],null,[["#c9702c","#a8551e","#d98c2b"],.75]],cherry:[1.2,0,[["#ffd1e0","#ffc2d6","#fbe3ec","#f7b6cc"],.82],null,[["#c9471f","#b8542a","#d4783a"],.75]],
   pine:[.66,1],maple:[.82,0,["#b2d873",.35],["#8fbf5a",.15],[["#b5321c","#c9471f","#a02a1c"],.85]],ginkgo:[.52,0,["#c2de70",.4],["#b6d86a",.25],[["#f0b32f","#e8bd3c"],.9]],
-  metasequoia:[.42,1,["#b9d67a",.35],["#a6cf6a",.2],[["#b5622c","#a3552a"],.8],[["#94705a"],.7]],oak:[.76,0,["#aacb66",.3],["#86a456",.15],[["#a8703a","#96602f","#b98442"],.72]],fir:[.46,1],magnolia:[.74,0,[["#faf3ea","#f6e3e6"],.85],null,[["#b98a3c","#a87a3a"],.6]]};
+  metasequoia:[.42,1,["#b9d67a",.35],["#a6cf6a",.2],[["#b5622c","#a3552a"],.8],[["#94705a"],.7]],oak:[.76,0,["#aacb66",.3],["#86a456",.15],[["#a8703a","#96602f","#b98442"],.72]],fir:[.46,1],magnolia:[.74,0,[["#faf3ea","#f6e3e6"],.85],null,[["#b98a3c","#a87a3a"],.6]],
+  // 양버즘, 칠엽수, 배롱나무, 수양버들, 층층이 다듬은 향나무: 모양과 철 색은 trees.js 가 아래 species() 로 알아낸 종으로 그린다. 여기 색은 trees.js 를 못 쓸 때의 옛 모양에만 쓴다
+  plane:[.80,0,["#a9cf6c",.3],["#9dbb5e",.15],[["#b98a3c","#a87434"],.7]],buckeye:[.62,0,["#a6cf66",.3],["#7fa650",.2],[["#c98a2e","#b56a2a"],.8]],crape:[1.0,0,["#b0b866",.35],["#e58fb0",.6],[["#c2502a","#c9802f"],.8]],willow:[1.0,0,["#c0dc78",.4],["#a8c768",.25],[["#d0b848"],.7]],juniper:[.62,1]};
 function treeColor(si,r,s,c){const t=TR[SP[si]],h=(r*7919)%1;c.setRGB(.80+.17*h,.83+.17*h,.80+.17*h);let p=t[{spring:2,summer:3,autumn:4,winter:5}[s]];
   if(t[1]&&!p){if(SP[si]==="metasequoia")return 0;if(s==="winter")c.lerp(_c2.set("#f2f6fa"),h<.4?.4:.1);else if(s==="autumn")c.lerp(_c2.set("#6b6a2a"),.1);if(SP[si]==="fir")c.multiply(_c2.setRGB(.80,.90,.90));return 0;}
   if(!p&&s==="winter")p=h<.45?["#eef3f7",.6]:["#8a7a68",.6];if(!p)return 0;const l=Array.isArray(p[0])?p[0][Math.floor(h*p[0].length)]:p[0];c.lerp(_c2.set(l),p[1]*(.8+.2*((h*13)%1)));return 0;}
@@ -198,7 +201,9 @@ function pools(){const W=window.WoodlandTrees,near=Q.treeNear,o=(r0,r1,x)=>Objec
   const pl=(n,g,m,r1,x)=>new Pool(n,g,m,Object.assign({r1,sp:true,color:plantColor},x));
   P.hedge=pl("hedge",leafGeo(true,false),mCore,Q.plant,{shadow:true});P.hedgeLeaf=pl("hedge-leaf",leafGeo(true,true),mLeaf,Q.cards);P.shrub=pl("shrub",leafGeo(false,false),mCore,Q.plant,{shadow:true});P.shrubLeaf=pl("shrub-leaf",leafGeo(false,true),mLeaf,Q.cards);
   P.hedgeLeaf.cells=P.hedge.cells;P.shrubLeaf.cells=P.shrub.cells;}
-function plantTree(si,x,z,h,r,rnd){const n=SP[si],t=TR[n],pine=t[1],w=h*t[0]*(.9+rnd()*.2);addTree(x,z);
+// 심은 나무의 종: trees.js 가 자리로 묻는다(인스턴스 자료가 32비트라 같은 반올림으로 적는다)
+const SPOT=new Map(),spotKey=(x,z)=>Math.round(Math.fround(x)*16)*4194304+Math.round(Math.fround(z)*16);API.species=(x,z)=>SPOT.get(spotKey(x,z));
+function plantTree(si,x,z,h,r,rnd){const n=SP[si],t=TR[n],pine=t[1],w=h*t[0]*(.9+rnd()*.2);addTree(x,z);SPOT.set(spotKey(x,z),n);
   _q.setFromAxisAngle(_p.set(0,1,0),rnd()*6.283);_s.set(w/(pine?6.13:7.3),h/(pine?9.2:8.1),w/(pine?6.13:7.3));_m.compose(_p.set(x,gy(x,z)-.12,z),_q,_s);(pine?P.pine:P.broad).add(_m.elements,x,z,null,si,r);cnt("trees");}
 let KN=null,KG=null;// 잎 부품(kit-nature.js). 받았으면 관목과 생울타리는 이쪽으로 심고, 못 받으면 아래 카드로 그린다
 function plantBush(pool,si,x,y,z,ry,sx,h,sz,pitch,r){if(KG){const sp=HS[si],o={yaw:ry,t:r,pitch};return pool===P.hedge?KG.hedge(sp,x,y,z,ry,sx,h,sz,o):KG.bush(sp,x,y,z,{w:sx,h,d:sz,yaw:ry,t:r,level:o.level});}_q.setFromEuler(_e.set(0,ry,pitch||0,"YXZ"));_m.compose(_p.set(x,y,z),_q,_s.set(sx,h,sz));pool.add(_m.elements,x,z,null,si,r);}
@@ -285,10 +290,11 @@ const L_STEP=-1;
 /* 답사로 적은 길가 물건 하나씩: {부품:[[x,z,yaw,크기 %,색]...]}. 묶음은 이미 받은 것을 같이 쓴다 */
 function* parts(fam,list){if(!window.Kit||Kit.off)return;if(fam==="green"){if(KG)for(const sp in list)for(const [X,Z,yaw,s] of list[sp]){KG.bush(sp,X/10,sy(X/10,Z/10),Z/10,{k:s?s/100:1,yaw:yaw*Math.PI/180});cnt("survey");}return;}const my=gen;let ok=false,f=null;Kit.load(fam).then(v=>{ok=true;f=v;});for(let i=0;i<4000&&!ok;i++){yield;if(my!==gen)return;}if(!f)return;const B=Kit.batch(fam);let n=0;
   for(const id in list){const p=f.parts[f.idx.get(id)];if(!p)continue;const b=p.box,W=b[3]-b[0],H=b[4]-Math.max(0,b[1]),D=b[5]-b[2],plate=PLATE.test(id);
-    for(const [X,Z,yaw,s,c] of list[id]){const x=X/10,z=Z/10,h=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1,k=s?s/100:1,o={yaw:Math.PI-yaw*Math.PI/180+(h-.5)*.03,age:.2+h*.45,keep:1};
+    for(const [X,Z,yaw,s,c] of list[id]){const x=X/10,z=Z/10,h=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1,k=s?s/100:1,o={yaw:Math.PI-yaw*Math.PI/180+(ROW.test(id)?0:(h-.5)*.03),age:.2+h*.45,keep:1};
       // 늘어나는 부품은 크기를 m 로 받으므로 원래 크기에 배율을 곱한다. 표지판 판은 기둥 위 높이에 단다
       if(p.mode)o.size=id==="sign-post"?[.1,2.6*k,1]:p.mode===1?[W*k,1,1]:p.mode===2?[W*k,H*k,1]:[W*k,H*k,D*k];else if(s)o.s=k;if(c!=null&&c>=0)o.c=c;
       if(plate)o.wall=true;B.put(id,x,sy(x,z)+(plate?2.25:id==="gate-arm"?1:0),z,o);cnt("survey");if(++n%24===0)yield;}}KP.push(B);}
+const ROW=/-(bay|end)$|^banner-(post|span)$/;// 한 칸씩 이어 놓는 부품은 방향을 흔들지 않는다(이음매가 어긋난다)
 const PLATE=/^sign-(back|cross|child|bump|speed30|nopark|noentry|stop|oneway|parking|nosmoke)$/;
 const KP=[];
 function nudge(x,z,max,ok){if(ok(x,z))return [x,z];for(let r=.5;r<=max;r+=.5)for(let k=0;k<8;k++){const a=k*Math.PI/4+r,X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r;if(ok(X,Z))return [X,Z];}return null;}
@@ -457,7 +463,7 @@ function tick(){try{if(document.hidden)return;const [x,z]=near(),now=performance
   ST.shown=Object.fromEntries(Object.entries(P).map(([k,p])=>[k,p.shown||0]));ST.loaded=API.zones.filter(q=>q.state==="ready").length;ST.roofLeft=roofQ.filter(q=>!q.done).length;
 }catch(e){ST.error=String(e&&e.stack||e);if((ST.errors=(ST.errors||0)+1)<4)console.warn("[dress]",e);}}
 let idleDone=false;
-function reset(){gen++;for(const b of KP.splice(0))b.remove();KG?.remove();KG=KN?.group("dressing")||null;for(const p of Object.values(P))p.dispose();for(const s of solid.values()){s.vis?.remove();s.mesh?.removeFromParent();s.mesh?.geometry.dispose();}solid.clear();for(const d of decals.values()){d.v?.remove();d.m?.removeFromParent();d.m?.geometry.dispose();}decals.clear();roofQ.length=roofQ.kr=0;parkQ.length=0;roofs.clear();busy=roofBusy=false;for(const k of Object.keys(ST))delete ST[k];lx=lz=1e9;}
+function reset(){gen++;for(const b of KP.splice(0))b.remove();KG?.remove();KG=KN?.group("dressing")||null;SPOT.clear();for(const p of Object.values(P))p.dispose();for(const s of solid.values()){s.vis?.remove();s.mesh?.removeFromParent();s.mesh?.geometry.dispose();}solid.clear();for(const d of decals.values()){d.v?.remove();d.m?.removeFromParent();d.m?.geometry.dispose();}decals.clear();roofQ.length=roofQ.kr=0;parkQ.length=0;roofs.clear();busy=roofBusy=false;for(const k of Object.keys(ST))delete ST[k];lx=lz=1e9;}
 // 자료를 다시 읽어 처음부터 짓는다(차는 CampusCars 에 이미 등록되어 그대로 둔다)
 API.rebuild=async function(){const again=!!A;reset();const my=gen;await new Promise(ok=>run("DRESS-masks",(function*(){yield* masks();ok();})()));if(my!==gen)return;pools();
   A=await (await fetch("dressing/index.json"+V)).json();if(my!==gen)return;API.zones=A.zones.map(z=>Object.assign({state:"wait"},z));ST.again=again;if(!timer)timer=setInterval(tick,400);tick();API.ready=true;};

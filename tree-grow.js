@@ -100,7 +100,7 @@ function sprays(D,t,L,bag){
   let X=0,Y=0,Z=0,n=0;const q=D.J.q,[times,shrink]=t.k;
   const card=(id,x,y,z,ax,ay,az,turn,size,sky)=>{
     const nth=n++;if(nth%L.every)return;const [fx,fy,fz]=faceOf(ax,ay,az,turn,B3),wx=ay*fz-az*fy,wy=az*fx-ax*fz,wz=ax*fy-ay*fx,order=Math.floor(chance(id,11)*255),flip=chance(id,9)<.5,cols=L.fold?2:1;
-    const fold=L.fold?(chance(id,13)-.5)*.7:0,bend=L.fold?(chance(id,17)-.5)*.3:0,rank=(nth%3?.34+chance(id,5)*.66:chance(id,5)*.33)*32767,w=1|(chance(id,19)<.5?2:0)|(sky<.35?4:0)|order<<3;
+    const fold=L.fold?(chance(id,13)-.5)*.7:0,bend=L.fold?(chance(id,17)-.5)*.3:0,rank=(nth%3?.34+chance(id,5)*.66:chance(id,5)*.33)*32767,w=1|(chance(id,19)<.5?2:0)|(sky<.35?4:0)|order<<3|(ay>.52?2048:0);// 2048: 위로 선 잔가지(꽃대가 서는 칠엽수가 쓴다)
     bag.room(6,12);const base=bag.n;
     for(let row=0;row<2;row++)for(let i=0;i<=cols;i++){
       const u=i/cols,g=(u-.5)*size,o=(Math.abs(u-.5)*fold+row*bend)*size,up=row*size,l=row?sky:sky*.72;
@@ -137,16 +137,27 @@ async function sprayArt(url,n,keep){
   for(let k=0;k<n;k++){const cx=k%W,cy=k/W|0;let o=k*S*S*4;
     for(let y=S-1;y>=0;y--)for(let x=0;x<S;x++,o+=4){O[o]=g.o[(cy*S+y)*g.w+cx*S+x];O[o+3]=g.o[((H+cy)*S+y)*g.w+cx*S+x];O[o+1]=half(g,cx*h,ny+cy*h,h,x,y);O[o+2]=half(g,W*h+cx*h,ny+cy*h,h,x,y);}}
   if(!keep)return {size:S,n,levels:L};
-  const cover=(a,o,m,k)=>{let c=0;for(let i=o+3,e=o+m*4;i<e;i+=4)if(a[i]*k>127.5)c++;return c/m;};
-  const base=[];for(let k=0;k<n;k++)base.push(cover(O,k*S*S*4,S*S,1));
-  for(let s=S>>1,a=O,ps=S;s>=1;ps=s,s>>=1){
-    const b=new Float32Array(s*s*4*n),out=new Uint8Array(b.length);
-    for(let k=0;k<n;k++){
-      const o0=k*ps*ps*4,q0=k*s*s*4;for(let y=0;y<s;y++)for(let x=0;x<s;x++)for(let c=0;c<4;c++){const o=o0+(y*2*ps+x*2)*4+c;b[q0+(y*s+x)*4+c]=(a[o]+a[o+4]+a[o+ps*4]+a[o+ps*4+4])/4;}
-      let lo=1,hi=6;for(let i=0;i<9;i++){const m=(lo+hi)/2;cover(b,q0,s*s,m)<base[k]?lo=m:hi=m;}
-      const f=s>5?Math.min(hi,2.6):1.6;for(let i=q0,e=q0+s*s*4;i<e;i++)out[i]=(i&3)===3?Math.min(255,b[i]*f):b[i];
+  // 알파로 자르는 화면(저품질, MSAA 없음)의 작은 밉: 그냥 줄이면 카드가 큰 잎 한 장으로 뭉치거나 다 사라진다.
+  // 덮은 만큼의 넓이를 두세 화소짜리 얼룩으로 남긴다. 얼룩은 그림에 구워져 있어 걸을 때 자글거리지 않는다.
+  // 바늘잎과 버들처럼 카드 하나가 곧 가지 모양인 칸(keep[k] 가 0)은 얼룩 없이 넓이만 지키고, 1 보다 크면 그만큼 더 채운다(벚꽃)
+  let a=O,seed=9157;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  for(let s=S>>1,ps=S;s>=1;ps=s,s>>=1){
+    const b=new Float32Array(s*s*4*n),out=new Uint8Array(b.length),m=s*s,w=s>=72?0:s>=36?.45:1;let T=null;
+    if(w&&s>4){// 이어 붙여도 맞물리는 고른 분포의 얼룩
+      const c=Math.max(2,Math.round(s/2.5)),q=Float32Array.from({length:c*c},rnd),v=new Float32Array(m),f=t=>t*t*(3-2*t);
+      for(let y=0;y<s;y++)for(let x=0;x<s;x++){const u=x/s*c,z=y/s*c,i=u|0,j=z|0,g=f(u-i),h=f(z-j),i1=(i+1)%c,j1=(j+1)%c;v[y*s+x]=(q[j*c+i]*(1-g)+q[j*c+i1]*g)*(1-h)+(q[j1*c+i]*(1-g)+q[j1*c+i1]*g)*h;}
+      const o=Uint32Array.from({length:m},(_,i)=>i).sort((i,j)=>v[i]-v[j]);T=new Float32Array(m);for(let i=0;i<m;i++)T[o[i]]=(i+.5)/m;
     }
-    L.push(out);a=b;// 다음 밉은 키우기 전 값에서
+    for(let k=0;k<n;k++){
+      const o0=k*ps*ps*4,q0=k*m*4,ox=rnd()*s|0,oy=rnd()*s|0,plain=keep[k]===0;let full=1;
+      for(let y=0;y<s;y++)for(let x=0;x<s;x++){
+        const q=q0+(y*s+x)*4,o=o0+(y*2*ps+x*2)*4;for(let c=0;c<4;c++)b[q+c]=(a[o+c]+a[o+4+c]+a[o+ps*4+c]+a[o+ps*4+4+c])/4;
+        out[q]=b[q];out[q+1]=b[q+1];out[q+2]=b[q+2];const d=b[q+3]/255*1.22*(keep[k]||1),t=T?.5+(T[(y+oy)%s*s+(x+ox)%s]-.5)*w:.5;out[q+3]=Math.max(0,Math.min(255,(.5+(d-t)*(T?1.9:1.2))*255));
+      }
+      if(plain){let c0=0,lo=1,hi=6;for(let i=k*S*S*4+3,e=(k+1)*S*S*4;i<e;i+=4)if(O[i]>127)c0++;c0/=S*S;
+        for(let i=0;i<9;i++){const f=(lo+hi)/2;let c=0;for(let j=q0+3,e=q0+m*4;j<e;j+=4)if(b[j]*f>127.5)c++;c/m<c0?lo=f:hi=f;}full=s>5?Math.min(hi,2.6):1.6;for(let j=q0+3,e=q0+m*4;j<e;j+=4)out[j]=Math.min(255,b[j]*full);}
+    }
+    L.push(out);a=b;// 다음 밉은 고치기 전 값에서
   }
   return {size:S,n,levels:L};
 }

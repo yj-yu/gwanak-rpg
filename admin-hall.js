@@ -400,7 +400,7 @@ function build(){
       yield* curtain(l,r,RECESS,-1,Y0,true);
       yield* curtain(l,r,LW,1,Y0,true);
     }
-    return toGeo([[CA,0],[GA,1],[BA,2],[SA,3]]);
+    return yield* FacadeOpening.geometrySteps([[CA,0],[GA,1],[BA,2],[SA,3]]);
   }
   if(b.bldGeo){try{b.bldGeo.near&&b.bldGeo.near.dispose();b.bldGeo.far&&b.bldGeo.far.dispose();}catch(e){}b.bldGeo=null;}
   const m=b.mesh;if(m.geometry)m.geometry.dispose();m.geometry=far;m.material=[MC,MG,MB,MS];m.position.set(0,0,0);m.rotation.set(0,0,0);m.scale.set(1,1,1);
