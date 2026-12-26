@@ -1412,7 +1412,9 @@ function install(g){G=g;R=g.renderer;
     prepareNearby();return inner.call(R,scene,cam);};
   AUTO.t0=performance.now();BOOT_AT=AUTO.t0;
   const lowDev=!!(navigator.deviceMemory&&navigator.deviceMemory<=4);
-  const start=API.mode==="auto"?(MOBILE||lowDev?"low":"mid"):API.mode;setTier(start,bootQualitySource);
+  // 거듭 튕긴 뒤에는 이번만 가볍게 연다(black-box.js). 고른 설정은 그대로 두고, 설정에서 품질을 고르면 바로 풀린다
+  const wanted=API.mode;API.lighten=n=>{const to=n?["low","ultralow"][n-1]:wanted,cur=n&&isQualityMode(API.mode)&&API.mode!=="auto"&&ORDER.indexOf(API.mode)<ORDER.indexOf(to)?API.mode:to;API.mode=cur;cancelTierChange();if(cur==="auto")setTier(MOBILE||lowDev?"low":"mid","auto");else setTier(cur,"safe");};
+  const start=API.mode==="auto"?(MOBILE||lowDev?"low":"mid"):API.mode;if(window.BlackBox?.safe)API.lighten(BlackBox.safe);else setTier(start,bootQualitySource);
   let tickP=0,staticFrozen=0,smWas=false;
   function freezeStatic(){
     const sm=!!(G.SM&&G.SM.on);
