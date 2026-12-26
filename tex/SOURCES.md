@@ -89,3 +89,10 @@ PY
   - 수피: Poly Haven japanese_zelkova_bark, sakura_bark, pine_bark, metasequoia_bark (https://polyhaven.com/a/japanese_zelkova_bark), CC0
 - woodland-bark-n.webp: 같은 수피 네 가지의 노멀
 - 색: 잎 평균색을 한국 여름 수목의 어두운 올리브 초록(sRGB 80, 99, 50 안팎)으로 맞췄다(추정값, 사진 측색 아님)
+
+## 캠퍼스 단장 (campus-dressing.js, 2026-12-24)
+
+- `dress-ground.webp`(1024x1024, 256px 타일 16칸)와 `dress-leaf.webp`(1024x768 알파)는 [ambientCG](https://ambientcg.com) 재질(모두 [CC0](https://docs.ambientcg.com/license/))을 줄이고 채도와 밝기를 맞춰 `tools/dressing_tex.py`로 합쳤다.
+  흙 [Ground106](https://ambientcg.com/a/Ground106), 낙엽 [Ground023](https://ambientcg.com/a/Ground023)에 [LeafSet030](https://ambientcg.com/a/LeafSet030), 담쟁이 [Ground048](https://ambientcg.com/a/Ground048)에 [LeafSet017](https://ambientcg.com/a/LeafSet017), 우드칩 Ground048, 자갈 [Gravel023](https://ambientcg.com/a/Gravel023), 보도블록 [PavingStones099](https://ambientcg.com/a/PavingStones099), 콘크리트 [Concrete034](https://ambientcg.com/a/Concrete034), 데크 [Planks012](https://ambientcg.com/a/Planks012), 닳은 잔디 [Ground013](https://ambientcg.com/a/Ground013), 석축 [Bricks089](https://ambientcg.com/a/Bricks089), 블록 옹벽 [Bricks066](https://ambientcg.com/a/Bricks066), 콘크리트 옹벽과 옥상 도막 [Concrete036](https://ambientcg.com/a/Concrete036). 아스팔트 칸은 위의 `asphalt.jpg`. 실외기 살과 태양광 판은 코드로 그렸다.
+- 생울타리, 관목 잎은 [LeafSet009](https://ambientcg.com/a/LeafSet009) 잎을 종별 색으로 바꿔 뭉치로 붙였고, 주목 바늘잎, 철쭉 꽃, 겨울 가지는 코드로 그렸다.
+- 구역 자료(`dressing/src/*.json`)의 배치는 항공사진과 거리뷰 기록을 눈으로 보고 적은 좌표다. 사진 자체는 저장소에 없다.
