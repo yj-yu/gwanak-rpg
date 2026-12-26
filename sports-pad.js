@@ -182,7 +182,7 @@ API.prepareStadium=D=>{
     if(x< -196||x> -153||z< -280||z> -260)return edge;
     return Math.min(edge,3*Math.max(0,edgeDist(x,z,access)-1.7));
   }};
-  const mobile=window.__isMobile??(Math.min(innerWidth,innerHeight)<760||/Android|iPhone|iPad/i.test(navigator.userAgent));
+  const mobile=window.__isMobile??(!!window.__isMobile||/Android|iPhone|iPad/i.test(navigator.userAgent));
   pad.sub=mobile||QS.get("gfx")==="low"?9:8;
   let fieldY;
   // Three mapped flights (OSM ways 1469947535/37/39) alternate with level

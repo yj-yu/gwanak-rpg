@@ -23,7 +23,7 @@ const T=window.THREE;if(!T)return;
 const QS=new URLSearchParams(location.search);
 const API=window.Streetscape={off:QS.get("street")==="0",ready:false,stats:{},layers:{}};
 if(API.off)return;
-const MOBILE=Math.min(innerWidth,innerHeight)<760||/Android|iPhone|iPad/i.test(navigator.userAgent);
+const MOBILE=!!window.__isMobile||/Android|iPhone|iPad/i.test(navigator.userAgent);
 let LOW=QS.get("gfx")==="low"||MOBILE;
 
 /* ───────── 작은 도구 ───────── */

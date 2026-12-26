@@ -14,7 +14,7 @@
 const T=window.THREE;if(!T)return;
 const qs=new URLSearchParams(location.search);
 const on=qs.get("roadwear")!=="0";
-const LOW=qs.get("gfx")==="low"||(window.__isMobile??(Math.min(innerWidth,innerHeight)<760||/Android|iPhone|iPad/i.test(navigator.userAgent)));
+const LOW=qs.get("gfx")==="low"||(window.__isMobile??(!!window.__isMobile||/Android|iPhone|iPad/i.test(navigator.userAgent)));
 
 const NOISE=`
 float rwH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}

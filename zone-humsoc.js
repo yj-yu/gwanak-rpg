@@ -38,7 +38,7 @@ const T=window.THREE;if(!T)return;
 const QS=new URLSearchParams(location.search);
 const API=window.ZoneHumSoc={ready:false,off:QS.get("humsoc")==="0",stats:{},owns:()=>false};
 if(API.off)return;
-const MOBILE=Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hash=(a,b,c)=>{let h=(a*73856093)^(b*19349663)^(c*83492791);h=(h^(h>>>13))*1274126177;return ((h^(h>>>16))>>>0)/4294967296;};
 

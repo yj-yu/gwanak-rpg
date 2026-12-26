@@ -1140,7 +1140,7 @@ scheduleSweep();for(const ms of [3000,10000,24000,50000,120000])setTimeout(()=>s
 let beSea=null;setInterval(()=>{const s=window.FlowerBeds?.stats?.season;if(s&&s!==beSea){beSea=s;if(sweepN>1)scheduleSweep();}},3000);
 
 /* ═════ 4) 거리별 숨김: 일반 시야 거리(데스크톱 700m, 휴대폰, 저사양 450m) 안에서는 아무 부품도 숨기지 않는다 ═════ */
-const C0=[-228,-475];const LOWQ=/[?&]gfx=low/.test(location.search)||Math.min(innerWidth,innerHeight)<760;const FAR=LOWQ?450:700;
+const C0=[-228,-475];const LOWQ=/[?&]gfx=low/.test(location.search)||!!window.__isMobile;const FAR=LOWQ?450:700;
 if(LOWQ){mSteel.metalness=0.12;mGlass.roughness=0.2;}
 const loader=new T.TextureLoader();
 let finishesRequested=false;

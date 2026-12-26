@@ -25,7 +25,7 @@ const API=window.Roads={ready:false,off:false,stats:{}};
 const RQ=[];API.whenReady=fn=>{if(API.ready&&!API.error){try{fn(API);}catch(e){console.warn("[ROADS] whenReady",e);}}else RQ.push(fn);};
 API.blocked=()=>false;API.clearInstances=()=>0;
 if(MODE==="0"){API.off=true;return;}
-const MOBILE=window.__isMobile??(Math.min(innerWidth,innerHeight)<760||/Android|iPhone|iPad/i.test(navigator.userAgent));
+const MOBILE=window.__isMobile??(!!window.__isMobile||/Android|iPhone|iPad/i.test(navigator.userAgent));
 const LOW=qs.get("gfx")==="low"||MOBILE; // 품질 낮음: 먼 칸 더 일찍 숨김, 가로수 그림자 끔
 const CURB=0.15,LIFT=0.05,MLIFT=0.075,STEP=4;
 const CAR=/trunk|primary|secondary|tertiary|residential|living|unclassified|service/;

@@ -33,7 +33,7 @@ const PASC="Caffè Pascucci";
 const NAMES=new Set([PASC,"체육문화교육연구동","미술대학"]);// 동 번호 없는 외곽선(이름으로)
 const API=window.ZoneArts={ready:false,off:QS.get("zarts")==="0",stats:{},owns:b=>!API.off&&!!b&&!(b.dong==="70"&&window.Museum70&&!Museum70.off)&&(OWN.has(b.dong)||(!b.dong&&NAMES.has(b.name)))};
 if(API.off)return;
-const MOBILE=Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const LOW=MOBILE||(window.GFX&&GFX.tier==="low")||/[?&]gfx=low/.test(location.search);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let sd=74;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};

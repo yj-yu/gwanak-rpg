@@ -294,7 +294,7 @@ API.sweep=sweep;API.fixData=fixData;API._dbg={needFix,curbSpot,okAt,target,colle
   const ok=G&&G.scene&&A&&A.ready&&r&&r.ready&&(!Lm||Lm.ready||Lm.off||el>40000)&&(!window.BUILDINGS||BUILDINGS.ready||BUILDINGS.off||el>40000);
   if(!ok){if(el<120000)return setTimeout(wait,400);API.done=true;return;}
   if(!API._stopsDone)API.alignStops(G);
-  const mob=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760;
+  const mob=!!window.__isMobile||!!window.__isMobile;
   setTimeout(async()=>{try{fixData();await sweep();}catch(e){console.warn("[PFIX]",e);}API.done=true;console.log("[PFIX]",JSON.stringify(API.stats));
     for(const dl of (mob?[14000]:[8000,20000,45000]))setTimeout(()=>{fixData();sweep().catch(e=>console.warn("[PFIX]",e));},dl);},2500);})();
 })();

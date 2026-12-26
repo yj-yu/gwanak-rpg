@@ -23,7 +23,7 @@ const T=window.THREE;if(!T)return;
 const QS=new URLSearchParams(location.search);
 const API=window.GlassFX={off:QS.get("glass")==="0",patched:0,measured:0,errors:0};
 API.stats=()=>({off:API.off,low:LOW,patched:API.patched,measured:API.measured,waiting:Q.length+jobs.size});
-const LOW=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"")||Math.min(innerWidth,innerHeight)<760&&innerWidth<innerHeight||
+const LOW=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"")||!!window.__isMobile&&innerWidth<innerHeight||
   /^(low|ultralow)$/.test(QS.get("gfx")||"")||!!(navigator.deviceMemory&&navigator.deviceMemory<=4);
 const Q=[],jobs=new Set();
 API.low=LOW;

@@ -8,7 +8,7 @@
 const T=window.THREE;if(!T)return;
 const QS=new URLSearchParams(location.search);
 if(QS.get("props")==="0")return;
-const LOW=QS.get("gfx")==="low"||Math.min(innerWidth,innerHeight)<760||/Android|iPhone|iPad/i.test(navigator.userAgent);
+const LOW=QS.get("gfx")==="low"||!!window.__isMobile||/Android|iPhone|iPad/i.test(navigator.userAgent);
 // 거칠기, 금속, 나뭇결, 인스턴스 색을 받는 칠
 const F={galv:[.46,.72,0,0],steel:[.26,.88,0,0],coat:[.42,.12,0,0],tint:[.38,.05,0,1],plastic:[.58,0,0,0],rubber:[.92,0,0,0],wood:[.74,0,1,0],conc:[.94,0,0,0],glossy:[.12,.05,0,0],paper:[.9,0,0,0],retro:[.3,.1,0,0]};
 const col=new T.Color(),V=(x,y,z)=>new T.Vector3(x,y,z);
