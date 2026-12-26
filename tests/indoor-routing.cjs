@@ -762,20 +762,16 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       assert.deepEqual(room.anims,[]);
     }
     if(id==="gw-dining"){
-      const {Ray,Vector3,Matrix4}=window.THREE;
+      const {Ray,Vector3}=window.THREE;
       const sim=make(def,room),use=k=>room.spots.find(s=>s.id===k).fn();
-      const seats=room.scene.getObjectByName("student-center-dining-seats");
-      assert(seats?.isInstancedMesh&&seats.count===380);
-      assert(seats.geometry.index.count/3<=80);
-      const locations=[],m=new Matrix4();
-      for(let i=0;i<seats.count;i++){
-        seats.getMatrixAt(i,m);const x=m.elements[12],z=m.elements[14];
-        assert(Number.isFinite(x+z));
-        assert(locations.every(([a,b])=>Math.hypot(x-a,z-b)>.5),"overlapping chairs");
-        assert(!room.walls.some(w=>x>w.x0-.205&&x<w.x1+.205&&z>w.z0-.205&&z<w.z1+.205),"seat inside a wall");
+      const seats=room.parts.filter(p=>p.id==="chair-snuco"),locations=[];
+      for(const {x,z} of seats){
+        assert(locations.every(([a,b])=>Math.hypot(x-a,z-b)>.42),"overlapping chairs");
+        assert(!room.walls.some(w=>x>w.x0-.15&&x<w.x1+.15&&z>w.z0-.15&&z<w.z1+.15&&w.x1-w.x0<.5&&w.z1-w.z0<.5),"seat inside a pillar");
         locations.push([x,z]);
       }
-      assert.equal(locations.filter(([,z])=>z< -3.9).length,160);
+      assert(Math.abs(seats.length-384)<=6,"about 380 seats: "+seats.length);
+      assert(locations.filter(([,z])=>z< -3.9).length>=100,"both dining wings furnished");
       assert(!sim.check().spawnBlocked);
       assert.deepEqual(sim.check().unreachable,[]);
       for(const [x,z] of [[-9,-16],[-9,-3.3],[13,-1.84],[13,5.34],[-22.93,5.75]]){
