@@ -214,7 +214,7 @@ class Family{
     for(const p of this.parts){const b=p.box;p.mode={"":0,x:1,xy:2,xyz:3}[p.s||""];p.c=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2];p.r=Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2;}
     const g=this.geo=new T.BufferGeometry(),P=new T.BufferAttribute(D.P,4),N=new T.BufferAttribute(D.N,4,true);
     g.setAttribute("position",P);g.setAttribute("aP",P);g.setAttribute("normal",N);g.setAttribute("aN",N);g.setAttribute("aC",new T.BufferAttribute(D.C,4,true));g.setAttribute("aT",new T.BufferAttribute(D.X,2,true));
-    g.setIndex(new T.BufferAttribute(D.idx,1));g.setDrawRange(0,0);g.boundingSphere=new T.Sphere(new T.Vector3(),1e6);g.boundingBox=new T.Box3(new T.Vector3(-1e6,-1e6,-1e6),new T.Vector3(1e6,1e6,1e6));
+    g.setIndex(new T.BufferAttribute(D.idx,1));g.setDrawRange(0,0);g.boundingSphere=new T.Sphere(new T.Vector3(),1e6);g.boundingBox=new T.Box3();
     this.type=D.idx.BYTES_PER_ELEMENT===4?5125:5123;this.bytes=D.idx.BYTES_PER_ELEMENT;
     this.n=0;this.cap=0;this.free=[];this.cells=new Map();this.dirty=[];this.stamp=1;this.uI={value:null};this.uA={value:null};this.atlas=!!D.J.atlas;
     this.main=this.pass();this.shade=this.pass();this.uO=this.main.u;this.uOs=this.shade.u;this.grow(256);

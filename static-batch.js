@@ -1,0 +1,229 @@
+/* 움직이지 않는 메시 묶어 그리기 (static-batch.js) window.StaticBatch
+   건물, 산비탈, 길, 옹벽처럼 재질은 같은데 메시가 따로인 것 수백 개를 재질마다 그리기 호출 하나로 줄인다.
+   - 원래 메시는 씬에 그대로 둔다. 광선 검사, 켜고 끄기(DistVis, visible), 다른 카메라(사진, 초상화)는 원래 메시를 쓴다. 주 카메라와 그 그림자에서만 숨고 묶음이 대신 그린다.
+   - 정점은 물체마다 제자리 좌표로 두고 자리 행렬은 텍스처에서 읽는다. 그래서 position 이나 modelMatrix 를 쓰는 다른 모듈의 셰이더 고리가 그대로 맞는다.
+   - 재질은 원래 재질을 원형(prototype)으로 삼은 변형이라 색, 밝기, 텍스처를 바꾸면 바로 따라간다.
+   - 물체가 움직이거나, 모양이나 재질이 바뀌거나, 가까운 창 때문에 인덱스를 다시 쓰면 그 물체만 원래 메시로 돌아가 스스로 그린다.
+   - 만들기는 프레임마다 몇 밀리초씩, 그림칩에 올리는 양도 나눠서 한다. 셰이더는 미리 컴파일한 뒤에 바꿔 끼운다.
+   ?batch=0 끄기. API: stats(), scan(), release(mesh). 점검 tests/static-batchtest.js, 메모 project/memory/gwanak-perf.md */
+(function(){
+"use strict";
+const T=window.THREE,QS=new URLSearchParams(location.search);
+const API=window.StaticBatch={off:!T||QS.get("batch")==="0",groups:[],stats:()=>({off:true}),scan(){},release(){}};
+if(API.off)return;
+const COPY=0x8F37;// 정점 배열(VAO) 상태를 건드리지 않고 올리는 자리(COPY_WRITE_BUFFER)
+const BYTES=1.2e6,SLICE=3,MINITEMS=2;// 한 번에 올리는 바이트, 한 번에 쓰는 ms, 묶음이 되는 최소 개수
+class Veiled extends T.Layers{test(l){return l.__view?false:super.test(l);}}
+class OnlyView extends T.Layers{test(l){return !!l.__view;}}
+const base=T.Mesh.prototype,proto=T.Material.prototype,seen=new WeakMap(),meshes=new Set(),groups=new Map();
+let G=null,R=null,gl=null,MD=null,root=null,serial=0,jobs=[],busy=false,frame=0;
+const sortedNames=g=>Object.keys(g.attributes).sort();
+const kindOf=(k,a)=>k==="normal"&&a.itemSize===3?"n":`${a.itemSize}${a.array.constructor.name[0]}${a.array.BYTES_PER_ELEMENT}${a.normalized?"n":""}`;
+const DECAL=/^(campus-unpaved-trails|dress-ground|roads-decal)/;// 바닥에 붙는 반투명 그림: 차례가 상관없어 묶어도 된다
+const okMat=(m,decal)=>m&&(m.visible===false||!m.transparent||decal)&&!m.wireframe&&!m.isShaderMaterial&&!m.isPointsMaterial&&(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshBasicMaterial)&&!m.morphTargets&&!(m.transmission>0)&&!m.clippingPlanes&&!m.userData.noBatch&&m.stencilWrite!==true&&m.depthTest&&(m.depthWrite||decal)&&m.colorWrite;
+function eligible(o){
+  if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.isBatchedMesh||o.userData.kit||o.userData.noBatch||o.layers.mask!==1||o.layers.constructor!==T.Layers)return false;
+  if(o.onAfterRender!==base.onAfterRender||o.onBeforeShadow!==base.onBeforeShadow||o.customDepthMaterial||o.morphTargetInfluences?.length)return false;
+  const g=o.geometry;if(!g||!g.attributes.position||Object.keys(g.morphAttributes).length||g.isInstancedBufferGeometry)return false;
+  for(const k in g.attributes){const a=g.attributes[k];if(a.isInterleavedBufferAttribute||a.isGLBufferAttribute||!a.array||a.array.length<a.count*a.itemSize||a.itemSize>4||a.isInstancedBufferAttribute)return false;if(a.usage===T.DynamicDrawUsage)return false;}
+  if(g.index&&!g.index.array)return false;
+  const M=Array.isArray(o.material)?o.material:[o.material],decal=DECAL.test(o.name||o.parent?.name||"");
+  if(Array.isArray(o.material)){if(!g.groups.length)return false;for(const q of g.groups)if(!okMat(M[q.materialIndex],decal))return false;if(g.groups.every(q=>M[q.materialIndex].visible===false))return false;}else if(!okMat(M[0],decal)||M[0].visible===false)return false;
+  return g.attributes.position.count>0;
+}
+// 그리기 직전 고리가 같은 함수인 것끼리는 묶어도 된다(묶음에서 한 번만 부른다)
+const hooks=new Map(),hookId=f=>{if(f===base.onBeforeRender)return 0;let i=hooks.get(f);if(!i)hooks.set(f,i=hooks.size+1);return i;};
+const upright=e=>{const a=e[0]*e[0]+e[1]*e[1]+e[2]*e[2],b=e[4]*e[4]+e[5]*e[5]+e[6]*e[6],c=e[8]*e[8]+e[9]*e[9]+e[10]*e[10],m=Math.max(a,b,c)||1;return Math.abs(a-b)<m*1e-3&&Math.abs(b-c)<m*1e-3;};
+const shown=o=>{for(let p=o;p;p=p.parent)if(p.visible===false)return false;return true;};
+
+/* ───────── 묶음 ───────── */
+const HEAD=`attribute float sbItem;uniform highp sampler2D sbTex;
+mat4 sbModel;mat4 sbView;mat3 sbNormal;
+void sbLoad(){int i=int(sbItem+.5)*6;
+  vec4 a=texelFetch(sbTex,ivec2(i&255,i>>8),0),b=texelFetch(sbTex,ivec2((i+1)&255,(i+1)>>8),0),c=texelFetch(sbTex,ivec2((i+2)&255,(i+2)>>8),0);
+  vec3 p=texelFetch(sbTex,ivec2((i+3)&255,(i+3)>>8),0).xyz,q=texelFetch(sbTex,ivec2((i+4)&255,(i+4)>>8),0).xyz,r=texelFetch(sbTex,ivec2((i+5)&255,(i+5)>>8),0).xyz;
+  sbModel=mat4(a.x,b.x,c.x,0.,a.y,b.y,c.y,0.,a.z,b.z,c.z,0.,a.w,b.w,c.w,1.);sbView=viewMatrix*sbModel;sbNormal=mat3(viewMatrix)*mat3(p,q,r);}
+#define modelMatrix sbModel
+#define modelViewMatrix sbView
+#define normalMatrix sbNormal
+`;
+const intoVertex=v=>HEAD+v.replace(/void\s+main\s*\(\s*(?:void)?\s*\)\s*\{/,"$&\n sbLoad();");
+function variant(mat,tex){
+  const v=Object.create(mat),id=1e8+serial++;
+  const hook=function(sh,r){mat.onBeforeCompile.call(mat,sh,r);sh.uniforms.sbTex=tex;sh.vertexShader=intoVertex(sh.vertexShader);};
+  Object.defineProperties(v,{id:{value:id},uuid:{value:"sb-"+id},onBeforeCompile:{get:()=>hook,set(f){mat.onBeforeCompile=f;}},customProgramCacheKey:{get:()=>()=>mat.customProgramCacheKey()+"|sb1",set(f){mat.customProgramCacheKey=f;}},
+    needsUpdate:{set(b){if(b)mat.needsUpdate=true;}},_listeners:{value:undefined,writable:true}});
+  return v;
+}
+function depthFor(tex){
+  const d=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});let map=null;
+  Object.defineProperty(d,"map",{get:()=>d.alphaTest>0?map:null,set(m){map=m;}});// 잘라 내지 않는 재질은 그림자에서 그림을 읽지 않는다
+  d.onBeforeCompile=sh=>{sh.uniforms.sbTex=tex;sh.vertexShader=intoVertex(sh.vertexShader);};d.customProgramCacheKey=()=>"sbdepth1";return d;
+}
+const _s=new T.Sphere(),_v=new T.Vector3(),_m=new T.Matrix4(),_n=new T.Matrix3(),_P=new Float64Array(24);
+class BatchMesh extends T.Mesh{
+  constructor(g){super(g.geo,g.mat);this.g=g;this.name="static-batch";this.frustumCulled=false;this.matrixAutoUpdate=false;this.castShadow=g.items.some(i=>i.r.o.castShadow);this.receiveShadow=g.receive;this.renderOrder=g.order0-(g.src.transparent?.25:0);this.customDepthMaterial=g.depth;this.layers=new OnlyView();this.userData.__pfDone=1;}
+  raycast(){}
+  onBeforeRender(r,s,cam,geo,mat,grp){this.g.hook?.call(this,r,s,cam,geo,mat,grp);this.g.pick(cam,this.g.main,false);}
+  onAfterRender(){this.g.draw(this.g.main);}
+  onBeforeShadow(r,o,cam,scam){this.g.pick(scam,this.g.shade,true);}
+  onAfterShadow(){this.g.draw(this.g.shade);}
+}
+class Group{
+  constructor(key,mat,names,receive,order){this.order0=order||0;this.key=key;this.src=mat;this.names=names;this.receive=receive;this.items=[];this.ready=false;this.main={s:new Int32Array(64),c:new Int32Array(64),n:0,tri:0};this.shade={s:new Int32Array(64),c:new Int32Array(64),n:0,tri:0};}
+  /* 자리표를 만들고 물체마다 정점과 인덱스를 옮긴다. 몇 밀리초마다 쉰다 */
+  *build(){
+    let nv=0,ni=0;
+    for(const it of this.items){// 이 재질이 쓰는 정점만 골라 번호를 다시 매긴다
+      const g=it.r.o.geometry,ix=g.index?.array,n0=g.attributes.position.count,end=Math.min(it.start+it.count,ix?ix.length:n0);it.count=Math.max(0,end-it.start);
+      const whole=it.r.parts.length===1;
+      if(ix&&!whole){const map=new Int32Array(n0).fill(-1),use=[];const out=new Uint32Array(it.count);for(let i=0;i<it.count;i++){const v=ix[it.start+i];let k=map[v];if(k<0){k=map[v]=use.length;use.push(v);}out[i]=k;}it.use=use;it.ix=out;it.nv=use.length;}
+      else if(ix){it.use=null;it.ix=ix;it.nv=n0;it.ix0=it.start;}
+      else{it.use=null;it.from=it.start;it.nv=it.count;it.ix=null;}
+      it.vb=nv;it.ib=ni;nv+=it.nv;ni+=it.count;
+      if(performance.now()>API._until)yield;
+    }
+    this.nv=nv;this.ni=ni;const f=this.items[0].r.o.geometry.attributes,geo=this.geo=new T.BufferGeometry(),bufs=[];
+    const make=(k,size,type,bytes,norm)=>{const b=gl.createBuffer();gl.bindBuffer(COPY,b);gl.bufferData(COPY,nv*size*bytes,gl.STATIC_DRAW);const a=new T.GLBufferAttribute(b,type,size,bytes,nv);a.normalized=norm;a.array={constructor:Object};geo.setAttribute(k,a);bufs.push(b);return b;};
+    const GLT={Float32Array:5126,Int8Array:5120,Uint8Array:5121,Uint8ClampedArray:5121,Int16Array:5122,Uint16Array:5123,Int32Array:5124,Uint32Array:5125},out={};
+    for(const k of this.names){const a=f[k],q=kindOf(k,a);
+      if(q==="n")out[k]={b:make(k,4,5120,1,true),stride:4,q};else{const half=a.isFloat16BufferAttribute;out[k]={b:make(k,a.itemSize,half?5131:GLT[a.array.constructor.name],a.array.BYTES_PER_ELEMENT,a.normalized),stride:a.itemSize*a.array.BYTES_PER_ELEMENT,q};}}
+    out.sbItem={b:make("sbItem",2,5123,2,false),stride:4,q:"i"};
+    // 인덱스 버퍼는 처음 한 번은 인덱스 자리로 묶어야 한다(WebGL 규칙). three 의 정점 배열을 건드리지 않게 임시 배열에서
+    const ib=gl.createBuffer(),was=gl.getParameter(gl.VERTEX_ARRAY_BINDING),tmpA=gl.createVertexArray();gl.bindVertexArray(tmpA);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bindVertexArray(was);gl.deleteVertexArray(tmpA);
+    gl.bindBuffer(COPY,ib);gl.bufferData(COPY,ni*4,gl.STATIC_DRAW);bufs.push(ib);
+    const ia=new T.GLBufferAttribute(ib,5125,1,4,ni);ia.array={constructor:Object};geo.index=ia;geo.setDrawRange(0,0);geo.boundingSphere=new T.Sphere(new T.Vector3(),1e6);geo.boundingBox=new T.Box3();this.bufs=bufs;yield;
+    let sent=0;const push=(b,at,data)=>{gl.bindBuffer(COPY,b);gl.bufferSubData(COPY,at,data);sent+=data.byteLength;};
+    for(let n=0;n<this.items.length;n++){
+      const it=this.items[n],g=it.r.o.geometry,from=it.from||0,use=it.use,N=it.nv;
+      for(const k of this.names){
+        const a=g.attributes[k],z=a.itemSize,src=a.array,o=out[k];
+        for(let v0=0;v0<N;v0+=20000){// 큰 메시는 조각내어
+          const v1=Math.min(N,v0+20000),m=v1-v0;let d;
+          if(o.q==="n"){d=new Int8Array(m*4);for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;d[v*4]=Math.round(Math.max(-1,Math.min(1,src[s]))*127);d[v*4+1]=Math.round(Math.max(-1,Math.min(1,src[s+1]))*127);d[v*4+2]=Math.round(Math.max(-1,Math.min(1,src[s+2]))*127);}}
+          else if(!use)d=src.subarray((from+v0)*z,(from+v1)*z);
+          else{d=new src.constructor(m*z);for(let v=0;v<m;v++){const s=use[v0+v]*z;for(let c=0;c<z;c++)d[v*z+c]=src[s+c];}}
+          push(o.b,(it.vb+v0)*o.stride,d);
+          if(performance.now()>API._until||sent>BYTES){sent=0;yield;}
+        }
+      }
+      {const d=new Uint16Array(N*2);for(let v=0;v<N;v++)d[v*2]=n;push(out.sbItem.b,it.vb*4,d);}
+      for(let i0=0;i0<it.count;i0+=60000){const m=Math.min(60000,it.count-i0),d=new Uint32Array(m),s=it.ix,q=it.ix0||0;for(let i=0;i<m;i++)d[i]=it.vb+(s?s[q+i0+i]:i0+i);push(ib,(it.ib+i0)*4,d);if(performance.now()>API._until||sent>BYTES){sent=0;yield;}}
+      it.use=it.ix=null;
+    }
+    const W=256,H=Math.ceil(this.items.length*6/W),D=this.data=new Float32Array(W*H*4);this.tex=new T.DataTexture(D,W,H,T.RGBAFormat,T.FloatType);
+    this.items.forEach((it,n)=>this.place(it,n));this.tex.needsUpdate=true;
+    const u={value:this.tex};this.mat=variant(this.src,u);this.depth=depthFor(u);this.mesh=new BatchMesh(this);
+    yield;
+    // 셰이더를 먼저 컴파일하고(병렬 컴파일이면 기다리는 동안 멈추지 않는다) 끝나면 바꿔 끼운다
+    const before=R.getRenderTarget(),target=window.Render?.target?.()||null,tmp=new T.Group();tmp.add(this.mesh);this.mesh.layers=new T.Layers();
+    try{R.setRenderTarget(target);R.compile(tmp,G.camera,G.scene);
+      let sun=null;G.scene.traverse(o=>{if(o.isDirectionalLight&&o.castShadow&&o.shadow.map)sun=o;});
+      if(sun&&this.mesh.castShadow){const d=this.depth,m=this.src;d.side=m.shadowSide??[1,0,2][m.side];d.alphaTest=m.alphaTest;d.map=m.map;R.setRenderTarget(sun.shadow.map);this.mesh.material=d;R.compile(tmp,G.camera,G.scene);this.mesh.material=this.mat;}
+    }catch(e){}finally{this.mesh.material=this.mat;R.setRenderTarget(before);}
+    const prog=()=>R.properties.get(this.mat).currentProgram;for(let i=0;i<400&&prog()&&prog().isReady&&!prog().isReady();i++)yield "wait";
+    this.mesh.layers=new OnlyView();
+  }
+  place(it,n){
+    const e=it.r.o.matrixWorld.elements,D=this.data,a=n*24;D[a]=e[0];D[a+1]=e[4];D[a+2]=e[8];D[a+3]=e[12];D[a+4]=e[1];D[a+5]=e[5];D[a+6]=e[9];D[a+7]=e[13];D[a+8]=e[2];D[a+9]=e[6];D[a+10]=e[10];D[a+11]=e[14];
+    if(upright(e)){for(let c=0;c<3;c++)for(let r=0;r<3;r++)D[a+12+c*4+r]=e[c*4+r];}
+    else{_n.getNormalMatrix(it.r.o.matrixWorld);const q=_n.elements;for(let c=0;c<3;c++)for(let r=0;r<3;r++)D[a+12+c*4+r]=q[c*3+r];}
+  }
+  /* 보이는 물체만 골라 그리기 목록을 만든다 */
+  pick(cam,L,shadow){
+    _m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);const M=_m.elements;let np=0;
+    for(const [s,a] of [[1,0],[-1,0],[1,1],[-1,1],[1,2],[-1,2]]){const A=M[3]+s*M[a],B=M[7]+s*M[4+a],C=M[11]+s*M[8+a],D=M[15]+s*M[12+a],l=Math.hypot(A,B,C)||1;_P[np++]=A/l;_P[np++]=B/l;_P[np++]=C/l;_P[np++]=D/l;}
+    let n=0,tri=0;const I=this.order||this.items;
+    for(let i=0;i<I.length;i++){const it=I[i],r=it.r;if(!r.on||!r.vis||shadow&&!r.o.castShadow)continue;const s=r.ball;let out=false;
+      for(let j=0;j<24;j+=4)if(_P[j]*s.x+_P[j+1]*s.y+_P[j+2]*s.z+_P[j+3]<-s.r){out=true;break;}if(out)continue;
+      const c=it.live();if(!c)continue;if(n>=L.s.length){const a=new Int32Array(n*2),b=new Int32Array(n*2);a.set(L.s);b.set(L.c);L.s=a;L.c=b;}
+      L.s[n]=it.ib*4;L.c[n++]=c;tri+=c/3;}
+    L.n=n;L.tri=tri;
+  }
+  draw(L){if(!L.n)return;const i=R.info.render;if(MD){MD.multiDrawElementsWEBGL(gl.TRIANGLES,L.c,0,gl.UNSIGNED_INT,L.s,0,L.n);i.calls++;}else{for(let k=0;k<L.n;k++)gl.drawElements(gl.TRIANGLES,L.c[k],gl.UNSIGNED_INT,L.s[k]);i.calls+=L.n;}i.triangles+=L.tri;}
+  sort(x,z){if(this.items.length<3)return;for(const it of this.items)it.d=Math.hypot(it.r.ball.x-x,it.r.ball.z-z)-it.r.ball.r;this.order=this.items.slice().sort((a,b)=>a.d-b.d);}
+  drop(){root.remove(this.mesh);this.geo?.dispose();for(const b of this.bufs||[])gl.deleteBuffer(b);this.tex?.dispose();this.depth?.dispose();groups.delete(this.key);API.groups=[...groups.values()];}
+}
+class Item{
+  constructor(r,start,count,gi){this.r=r;this.start=start;this.count=count;this.gi=gi;}
+  // 지금 그려야 할 인덱스 수. 가까운 창이 평면 칸을 뒤에서 덜어 낸 만큼 줄어든다
+  live(){const g=this.r.o.geometry;let c=this.count;if(this.gi>=0){const q=g.groups[this.gi];if(!q)return 0;c=Math.min(c,q.count);}else if(g.drawRange.count!==Infinity)c=Math.min(c,g.drawRange.start+g.drawRange.count-this.start);return Math.max(0,c);}
+}
+/* ───────── 물체 살피기 ───────── */
+function record(o){
+  const g=o.geometry,e=o.matrixWorld.elements;if(!g.boundingSphere)g.computeBoundingSphere();_s.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+  return {o,g,mat:o.material,iv:g.index?.version||0,pv:g.attributes.position.version,m:[e[0],e[5],e[10],e[12],e[13],e[14],e[8],e[2]],dark:(Array.isArray(o.material)?o.material:[]).filter(m=>m&&m.visible===false),order:o.renderOrder,ball:{x:_s.center.x,y:_s.center.y,z:_s.center.z,r:_s.radius+.05},on:false,vis:true,parts:[],own:o.layers};
+}
+const still=(r,e=r.o.matrixWorld.elements,m=r.m)=>e[12]===m[3]&&e[13]===m[4]&&e[14]===m[5]&&Math.abs(e[0]-m[0])<1e-6&&Math.abs(e[5]-m[1])<1e-6&&Math.abs(e[10]-m[2])<1e-6&&Math.abs(e[8]-m[6])<1e-6&&Math.abs(e[2]-m[7])<1e-6;
+const same=r=>{const o=r.o,g=o.geometry;return g===r.g&&o.material===r.mat&&(g.index?.version||0)===r.iv&&g.attributes.position?.version===r.pv&&o.layers===r.veil&&o.renderOrder===r.order&&!r.dark.some(m=>m.visible!==false);};
+function veil(r,on){
+  if(r.on===on)return;r.on=on;const o=r.o;
+  if(on){const l=new Veiled();l.mask=o.layers.mask;r.own=o.layers;r.veil=o.layers=l;
+trash.push(r);}
+  else if(o.layers===r.veil)o.layers=r.own;
+}
+const trash=[];// 원래 정점 버퍼는 묶음이 자리 잡은 뒤 조금씩 그림칩에서 내린다. 다시 그리게 되면 three 가 올린다
+function sweep(){for(let i=0;i<3&&trash.length;i++){const r=trash.shift();if(!r.on||r.freed)continue;if((uses.get(r.g)||1)>1)continue;r.freed=1;r.g.dispose();}}
+const uses=new WeakMap();
+API.release=o=>{const r=seen.get(o);if(r&&r.parts){veil(r,false);r.dead=true;}};
+let ex=0,ez=0,sx=1e9,sz=1e9,round=0;
+function tick(){
+  if(!root)return;frame++;const c=G.camera.matrixWorld.elements;ex=c[12];ez=c[14];
+  // 움직임, 바뀜, 켜짐을 본다. 가까운 것은 매 프레임, 먼 것은 여덟 프레임에 한 번
+  round=(round+1)&7;let i=0;
+  for(const r of meshes){i++;const b=r.ball,near=Math.abs(b.x-ex)<b.r+70&&Math.abs(b.z-ez)<b.r+70;if(!near&&(i&7)!==round)continue;
+    if(r.dead)continue;const o=r.o;r.vis=shown(o);
+    if(r.on){if(!r.vis)continue;if(!still(r)){veil(r,false);r.moved=(r.moved||0)+1;if(r.moved>1)r.dead=true;}else if(!same(r))veil(r,false);}
+    else if(r.can&&still(r)&&o.geometry===r.g&&o.material===r.mat&&(r.g.index?.version||0)===r.iv&&o.layers===r.own)veil(r,true);}
+  if((frame&3)===0)sweep();
+  if(Math.hypot(ex-sx,ez-sz)>6){sx=ex;sz=ez;for(const g of API.groups)if(g.ready)g.sort(ex,ez);}
+}
+/* ───────── 묶을 것 찾기 ───────── */
+let last=new WeakMap(),counted=new WeakSet(),scanning=false;
+function* scan(){
+  const found=new Map(),stack=[G.scene];let n=0;
+  while(stack.length){
+    const o=stack.pop();if(o.isMesh&&o.geometry&&!counted.has(o)){counted.add(o);uses.set(o.geometry,(uses.get(o.geometry)||0)+1);}if(o===root||o.visible===false&&o!==G.scene&&!o.isMesh)continue;
+    if(o.isMesh&&!seen.has(o)&&eligible(o)){
+      const e=o.matrixWorld.elements,p=last.get(o),now=[e[0],e[12],e[13],e[14],e[8],o.geometry.id,o.geometry.index?.version||0,o.geometry.attributes.position.version];
+      last.set(o,now);// 두 번 살펴 그대로인 것만
+      if(p&&p.every((v,i)=>v===now[i])&&o.matrixWorld.determinant()>0){
+        const M=Array.isArray(o.material)?o.material:null,g=o.geometry,names=sortedNames(g),sig=names.map(k=>k+":"+kindOf(k,g.attributes[k])).join(",");
+        const L=M?g.groups.map((q,i)=>[M[q.materialIndex],q.start,q.count,i]):[[o.material,g.drawRange.start||0,g.drawRange.count===Infinity?(g.index?g.index.count:g.attributes.position.count):g.drawRange.count,-1]];
+        for(const [mat,s,c,gi] of L){if(mat.visible===false)continue;const key=mat.uuid+"|"+(o.receiveShadow?1:0)+"|"+o.renderOrder+"|"+hookId(o.onBeforeRender)+"|"+sig;let f=found.get(key);if(!f)found.set(key,f={mat,names,receive:o.receiveShadow,order:o.renderOrder,hook:o.onBeforeRender===base.onBeforeRender?null:o.onBeforeRender,list:[]});f.list.push([o,s,c,gi]);}
+      }
+    }
+    for(const c of o.children)stack.push(c);if((++n&63)===0&&performance.now()>API._until)yield;
+  }
+  // 모든 조각이 묶음에 들어가는 메시만. 짝이 적은 묶음이 빠지면 거기 걸친 메시도 빠지므로 되풀이해 추린다
+  for(let again=true;again;){again=false;const bad=new Set();for(const [k,f] of found){if(f.list.length>=MINITEMS)continue;for(const l of f.list)bad.add(l[0]);found.delete(k);again=true;}
+    if(bad.size)for(const [k,f] of found){const m=f.list.length;f.list=f.list.filter(l=>!bad.has(l[0]));if(f.list.length!==m){again=true;if(!f.list.length)found.delete(k);}}yield;}
+  let saved=0;for(const f of found.values())saved+=f.list.length-1;if(saved<(API.groups.length?12:4))return;
+  const made=[];
+  for(const [k,f] of found){let q=0;while(groups.has(k+"#"+q))q++;const g=new Group(k+"#"+q,f.mat,f.names,f.receive,f.order);g.hook=f.hook;
+    for(const [o,s,c,gi] of f.list){let r=seen.get(o);if(!r){r=record(o);seen.set(o,r);}const it=new Item(r,s,c,gi);r.parts.push(it);it.g=g;g.items.push(it);}
+    groups.set(g.key,g);made.push(g);}
+  for(const g of made){try{yield* g.build();root.add(g.mesh);g.ready=true;}catch(e){console.warn("[static-batch]",e);g.failed=true;}yield;}
+  for(const g of made)for(const it of g.items){const r=it.r;if(r.can!==undefined)continue;r.can=r.parts.every(p=>p.g.ready)&&still(r)&&r.o.geometry===r.g&&r.o.material===r.mat&&(r.g.index?.version||0)===r.iv;if(r.can)meshes.add(r);else r.dead=true;}
+  API.groups=[...groups.values()];sx=1e9;
+}
+function pump(){
+  if(!jobs.length||busy)return;busy=true;API._until=performance.now()+SLICE;
+  try{for(;;){const j=jobs[0],s=j.next();if(s.done){jobs.shift();scanning=false;if(!jobs.length)break;}if(s.value==="wait"||performance.now()>API._until||s.value===undefined)break;}}catch(e){console.warn("[static-batch]",e);jobs.shift();scanning=false;}
+  gl.bindBuffer(COPY,null);busy=false;
+}
+API.scan=()=>{if(root&&!scanning){scanning=true;jobs.push(scan());}};
+API.stats=()=>{let veiled=0;for(const r of meshes)if(r.on)veiled++;return {md:!!MD,groups:API.groups.filter(g=>g.ready).length,meshes:meshes.size,veiled,items:API.groups.reduce((a,g)=>a+g.items.length,0),vertices:API.groups.reduce((a,g)=>a+(g.nv||0),0),main:API.groups.reduce((a,g)=>a+g.main.n,0),shadow:API.groups.reduce((a,g)=>a+g.shade.n,0),busy:jobs.length};};
+function start(){
+  G=window.__g;R=G?.renderer;if(!R||!G.scene||!G.camera)return false;if(!R.capabilities.isWebGL2){API.off=true;return true;}
+  gl=R.getContext();MD=QS.get("batchmd")==="0"?null:gl.getExtension("WEBGL_multi_draw");G.camera.layers.__view=true;
+  root=new T.Group();root.name="static-batches";root.matrixAutoUpdate=false;root.traverse=root.traverseVisible=()=>{};G.scene.add(root);
+  const before=G.scene.onBeforeRender;G.scene.onBeforeRender=function(r,s,c,t){before.call(this,r,s,c,t);if(c===G.camera)try{tick();}catch(e){if(!API.err){API.err=e;console.warn("[static-batch]",e);}}};
+  const quiet=()=>(!window.IdleMods||IdleMods.done.length>=IdleMods.list.length)&&!(window.BuildQueue?.pending>0);let calm=0;
+  setInterval(()=>{if(document.hidden)return;calm=quiet()?calm+1:0;if(calm>=2&&calm%4===2)API.scan();},1500);
+  (function loop(){pump();requestAnimationFrame(loop);})();
+  R.domElement.addEventListener("webglcontextlost",()=>{for(const r of meshes){veil(r,false);r.dead=true;}for(const g of API.groups)root.remove(g.mesh);groups.clear();API.groups=[];API.off=true;});
+  return true;
+}
+(function go(n){if(start()||n>900)return;setTimeout(()=>go(n+1),250);})(0);
+})();
