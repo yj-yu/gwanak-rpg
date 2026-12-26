@@ -1,4 +1,4 @@
-"""행정관 커먼즈 가구(in-food-lounge)의 그림판: 잔가지와 잎 두 장, 하운드투스 천, 갈색과 겨자색 격자 천. in_food.py 가 묶기 직전에 부른다.
+"""행정관 커먼즈 가구(in-food-lounge)의 그림판: 잔가지와 잎 두 장, 하운드투스 천, 갈색과 겨자색 격자 천. 식당 화단(in-food)의 그림판: 넓은 잎 덩굴 두 장. in_food.py 가 묶기 직전에 부른다.
 사진을 쓰지 않고 셈으로만 그린다. 천 한 칸은 실제 0.48m 이고 네 변이 이어진다(weave 도구가 칸 경계에서 면을 나눠 붙인다)."""
 import math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -10,6 +10,28 @@ CELLS = {"leaf0": (236, 236), "leaf1": (236, 236), "hound": (240, 240), "check":
 SIZE = (512, 512)
 LAY = layout(CELLS, *SIZE, pad=6)
 UV = uvs(LAY, *SIZE, inset=.5)
+IVY = {"ivy0": (120, 120), "ivy1": (120, 120)}
+IVY_SIZE = (256, 128)
+IVY_LAY = layout(IVY, *IVY_SIZE, pad=2)
+IVY_UV = uvs(IVY_LAY, *IVY_SIZE, inset=.5)
+
+
+def pothos(n, seed):
+    """화단의 늘푸른 덩굴: 가운데에서 사방으로 뻗은 하트 모양 넓은 잎. 잎맥이 밝고 끝이 뾰족하다"""
+    k = 4; r = random.Random(seed); S = n*k; im = Image.new("RGBA", (S, S), (60, 110, 52, 0)); d = ImageDraw.Draw(im); pal = ("#2f6b34", "#3c7d3c", "#4f9246", "#2a5c30", "#64a552"); L = []
+    for i in range(15): a = i*2.399+r.uniform(-.3, .3); q = S*(.05+.30*math.sqrt(i/15)); L.append((S*.5+math.cos(a)*q, S*.54+math.sin(a)*q, a+r.uniform(-.5, .5), S*r.uniform(.19, .26)))
+    for x, y, a, l in sorted(L, key=lambda v: -abs(v[0]-S/2)-abs(v[1]-S/2)):
+        c = r.choice(pal); ux, uy = math.cos(a), math.sin(a); P = []
+        for t in np.linspace(0, 1, 13): h = l*.40*(math.sin(math.pi*min(1, t**.62))**.85 if t < 1 else 0); P.append((t, h))
+        V = [(x+ux*l*(t-.12*(h/l*2.2 if t < .18 else 0))-uy*h, y+uy*l*(t-.12*(h/l*2.2 if t < .18 else 0))+ux*h) for t, h in P]; W = [(x+ux*l*(t-.12*(h/l*2.2 if t < .18 else 0))+uy*h, y+uy*l*(t-.12*(h/l*2.2 if t < .18 else 0))-ux*h) for t, h in P]
+        d.line((S*.5, S*.54, x, y), fill="#4a6a34", width=5); d.polygon(V+W[::-1], fill=c); d.polygon(V+[(x+ux*l, y+uy*l), (x, y)], fill="#%02x%02x%02x" % tuple(min(255, int(int(c[j:j+2], 16)*1.16)) for j in (1, 3, 5))); d.line((x, y, x+ux*l*.94, y+uy*l*.94), fill="#a9cf8a", width=4)
+        for t in (.25, .42, .58): [d.line((x+ux*l*t, y+uy*l*t, x+ux*l*(t+.16)-s*uy*l*.24, y+uy*l*(t+.16)+s*ux*l*.24), fill="#86b56c", width=2) for s in (-1, 1)]
+    im = im.resize((n, n), Image.LANCZOS); a = np.asarray(im).astype(float); f = a[..., 3:]/255; a[..., :3] = a[..., :3]*f+np.array([58, 112, 54.])*(1-f); return Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
+
+
+def draw_ivy(out=None):
+    im = Image.new("RGBA", IVY_SIZE, (58, 112, 54, 0)); [im.paste(pothos(120, 4+i*5), IVY_LAY[f"ivy{i}"][:2]) for i in (0, 1)]
+    fn = os.path.join(out or os.path.join(ROOT, "kit"), "in-food-atlas.webp"); os.makedirs(os.path.dirname(fn), exist_ok=True); im.save(fn, quality=84, method=6, exact=True); print(fn, os.path.getsize(fn)//1024, "KB"); return fn
 
 
 def sprig(n, seed):

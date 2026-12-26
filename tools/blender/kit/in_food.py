@@ -6,7 +6,7 @@
 공용 도구는 indoor_lib.py. 앞은 -Y(게임 +Z). 벽 물건은 벽 면(y=0), 천장 물건은 천장 면(z=0)에서 아래로, 상 위의 물건은 놓이는 면이 z=0."""
 import os, sys, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import kitlib
+import kitlib, in_food_atlas
 from indoor_lib import *
 from indoor_seat import shell_back, shell_seat, shell as _sh
 G, GS, GD = "in-food", "in-food-serve", "in-food-dure"  # 식탁과 의자, 배식대와 주방, 자율 배식(두레미담과 푸드코트)
@@ -122,7 +122,7 @@ def filled(b, l, w, d, h, at, kind, seed=1, fill=.035):
 @P(G, "chair-snuco", "M", tint="좌판과 등판 #b7bb62(학생회관 연두), #e8e6df(흰색)", use="식탁 옆에 0.61m 간격으로. 원점은 앉음판 가운데 바닥")
 def _(b, l):
     """생협 식당 의자: 연두 사출 좌판과 등판, 등판 뒤를 가로지르는 회녹색 띠와 옆기둥, 회색 관 다리 넷"""
-    fr, leg = "#4c544a", "#8f9593"; shell_seat(b, l, .450, .430, -.015, .448, .007, dish=.010, fall=.022); shell_back(b, l, .450, .345, .205, .485, .007, bow=.034, lean=11, slot=False, r=.055)
+    fr, leg = "#4c544a", "#8f9593"; shell_seat(b, l, .450, .430, -.015, .448, .007, dish=.010, fall=.022); shell_back(b, l, .450, .345, .205, .485, .007, bow=.034, lean=11, slot_=False, r=.055)
     z1 = .665; yb = lambda x: .2506+.034*(1-(x/.225)**2); p = fillets([(-.203, .150, .425), (-.214, .222, .47), (-.224, yb(.222), z1)], .040, (3, 1, 0)[l])+[(x, yb(x), z1) for x in ((-.15, -.075, 0, .075, .15) if l < 2 else (0,))]+fillets([(.224, yb(.222), z1), (.214, .222, .47), (.203, .150, .425)], .040, (3, 1, 0)[l])
     b.sweep(rrect(.036, .012, .004, 1) if l == 0 else [(-.018, -.006), (.018, -.006), (.018, .006), (-.018, .006)], p, mat="plastic", color=fr, up=(0, 1, .25), smooth=55)
     for s in (-1, 1):
@@ -525,13 +525,13 @@ def _(b, l):
     ext(b, [(-.022, 0), (.022, 0), (.022, .032), (-.022, .032)], "x", .01, -.01, A, B, "alu", ALU)
 
 
-def foliage(b, k, box, z, h, size, pal, seed=1, droop=.5):
-    """잎 무더기: 굽은 잎 한 장이 네모 둘. box (x0,y0,x1,y1)"""
-    R = random.Random(seed)
+def foliage(b, k, box, z, h, size, uv, seed=1, pal=("#ffffff", "#dfe8d2", "#c6d4b6")):
+    """잎 무더기: 그림판의 잎 덩굴 카드(앞뒤 두 면)를 이리저리 눕혀 겹친다. box (x0,y0,x1,y1), uv 는 그림 자리 목록"""
+    R = random.Random(seed); m = ((box[0]+box[2])/2, (box[1]+box[3])/2)
     for i in range(k):
-        x, y = lerp(box[0], box[2], R.random()), lerp(box[1], box[3], R.random()); a = R.random()*2*pi; s = size*(.7+.6*R.random()); zz = z+h*R.random()**.7; el = .25+R.random()*.7; d = Vector((cos(a), sin(a), 0)); u = Vector((-sin(a), cos(a), 0)); w = s*.36
-        p0 = Vector((x, y, zz)); p1 = p0+d*s*.55*cos(el)+Vector((0, 0, s*.55*sin(el))); p2 = p1+d*s*.5+Vector((0, 0, s*(.18-droop*.55))); c = R.choice(pal); V = [p0+u*w*.25, p0-u*w*.25, p1-u*w*.5, p1+u*w*.5, p2-u*w*.12, p2+u*w*.12]; V = [v[:] for v in V]; F = [[0, 1, 2, 3], [3, 2, 4, 5]] if b.lod < 2 else [[0, 1, 4, 5]]
-        b.raw(V, F, "plastic", c, 80); b.raw(V, [f[::-1] for f in F], "plastic", shade(c, .8), 80)
+        x, y = lerp(box[0], box[2], (i+R.random())/k), lerp(box[1], box[3], R.random()); s = size*(.80+.45*R.random()); a = R.random()*2*pi; el = R.uniform(.15, 1.05); q = uv[i % len(uv)]
+        u = Vector((-sin(a), cos(a), 0)); v = Vector((cos(a)*sin(el), sin(a)*sin(el), cos(el))) if i % 2 else Vector((cos(a)*cos(el*.5), sin(a)*cos(el*.5), sin(el*.5))); c = Vector((x, y, z+h*(.25+.75*R.random()))); V = [(c-u*s*.5-v*s*.5)[:], (c+u*s*.5-v*s*.5)[:], (c+u*s*.5+v*s*.5)[:], (c-u*s*.5+v*s*.5)[:]]
+        n = Vector(((x-m[0])*.4, (y-m[1])*3, 1)).normalized()[:]; t = [(q[0], q[1]), (q[2], q[1]), (q[2], q[3]), (q[0], q[3])]; b.raw(V, [[0, 1, 2, 3], [3, 2, 1, 0]], "photo", R.choice(pal), 80, uv=[t, t[::-1]], normals=[n]*4, ao=[.55 if p[2] < z+h*.35 else 1. for p in V])
 
 
 @P(G, "planter-rail", "M", tint="", use="원점 바닥 가운데. 1.20 x 1.10 x 0.38. 옆으로 1.20 씩 잇는다. 끝에는 planter-end")
@@ -543,7 +543,7 @@ def _(b, l):
         for s in (-1, 1): b.box(W, .014, hh-(.012 if l < 2 else 0), (0, s*(D/2-.007), .06+hh*i), mat="wood", color=g, bevel=.0025 if l == 0 else 0, open="" if l == 0 else ("-y" if s > 0 else "+y"))
     for s in (-1, 1): b.box(W, .020, .060, (0, s*(D/2-.006), H-.035), mat="stainless", color=SUS, bevel=.002 if l == 0 else 0)
     b.quad((-W/2, -D/2+.01, H-.04), (W/2, -D/2+.01, H-.04), (W/2, D/2-.01, H-.04), (-W/2, D/2-.01, H-.04), "soil", "#3b2e24")
-    foliage(b, (165, 70, 26)[l], (-W/2+.02, -D/2+.04, W/2-.02, D/2-.04), H-.03, .17, (.125, .165, .25)[l], ("#2f6b2c", "#3f7f35", "#4f9440", "#275a28", "#68a24a"), 4)
+    foliage(b, (44, 26, 14)[l], (-W/2+.06, -D/2+.05, W/2-.06, D/2-.05), H-.02, .13, (.25, .29, .36)[l], list(in_food_atlas.IVY_UV.values()), 4)
 
 
 @P(G, "planter-end", "XS", use="planter-rail 줄의 끝 막음. 앞(+z)이 바깥")
@@ -787,7 +787,7 @@ if __name__ == "__main__":
     for fam in fams or mine:
         kitlib.PARTS[:] = [p for p in GROUPS[fam] if not ids or p.id in ids]
         if not kitlib.PARTS: continue
-        at = __import__("in_food_atlas").draw(kitlib.OUT) if fam == "in-food-lounge" else None  # 무늬 천과 잎
+        at = in_food_atlas.draw(kitlib.OUT) if fam == "in-food-lounge" else in_food_atlas.draw_ivy(kitlib.OUT) if fam == G else None  # 무늬 천과 잎
         try: build(fam, nominal=NOMINAL, preview=show, extra={"atlas": os.path.basename(at)} if at else None)
         except SystemExit: bad = 1
     if not ids: listing(ls)

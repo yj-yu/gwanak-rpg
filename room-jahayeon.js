@@ -227,7 +227,7 @@ function vista(c,upper,flat,rand){
   const palette=season==="autumn"?[0xc4744a,0xc98d4a,0xc7b45a,0xa3604a]:
     season==="spring"?[0x7fa66a,0x9bbb70,0xe6b9b4,0x6f9a68]:[0x7d9c74,0x8dac78,0x6d8f72,0x9cb683];
   // 나무는 잎 그림 카드 두 장을 엇갈려 세운다. 묶어 그려서 호출 하나
-  const leaf=flat(0xffffff);leaf.alphaTest=.42;leaf.side=T.DoubleSide;const spots=[],crowns=new T.InstancedMesh(new T.PlaneGeometry(),leaf,low?72:104);crowns.visible=false;crowns.userData.live=true;
+  const leaf=flat(0xffffff);leaf.alphaTest=.42;leaf.side=T.DoubleSide;const spots=[],crowns=new T.InstancedMesh(new T.PlaneGeometry(),leaf,96);crowns.visible=false;crowns.userData.live=true;
   leaf.map=new T.TextureLoader().load("tex/gate-zelkova.webp",()=>{crowns.visible=true;})||null;if(leaf.map)leaf.map.colorSpace=T.SRGBColorSpace;
   const mtx=new T.Matrix4(),tone=new T.Color();
   function tree(x,z,h,i){
@@ -244,6 +244,7 @@ function vista(c,upper,flat,rand){
   }
   // 창 바로 앞의 나무(사진처럼 층 높이에 잎이 닿는다). 오리를 보는 오른쪽 창은 비워 둔다
   for(const [x,z,h] of [[-9.4,-12.6,5.4],[-5.2,-13.8,6],[-1.6,-12.2,5]])tree(x,z,h+(upper?2.6:0),Math.abs(Math.round(x)));
+  crowns.count=spots.length;// 자리를 주지 않은 잎은 방 한가운데에 검게 남는다
   const reflected=flat(0xffd382,tex(128,256,g=>{
     for(let i=0;i<340;i++){
       const a=rand(),w=rand()*(10+a*28);

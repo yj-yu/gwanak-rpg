@@ -262,7 +262,7 @@ def _(b, l):
     m = Vector((0, 0, 1.72)); k = (150, 86, 40)[l]
     for i in range(k):
         c, d = tips[i % len(tips)]; u = UV["leaf%d" % (i % 2)]; o = c-m; o = o.normalized() if o.length > .05 else Vector((0, 0, 1)); g = (d*.8+o*.6+Vector((R.gauss(0, .55), R.gauss(0, .55), .30+R.gauss(0, .35)))).normalized(); s = (.34, .42, .60)[l]*R.uniform(.82, 1.18); w = g.cross(Vector((R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 1)))).normalized()*s*.5; p = c-g*s*.18+Vector((R.gauss(0, .05), R.gauss(0, .05), R.gauss(0, .05)))
-        V = [(p-w)[:], (p+w)[:], (p+w+g*s)[:], (p-w+g*s)[:]]; q = [(u[0], u[1]), (u[2], u[1]), (u[2], u[3]), (u[0], u[3])]; N = [(o*.75+Vector((0, 0, .55))).normalized()[:]]*4; dep = min(1, (c-m).length/.75); ao = [.50+.36*dep]*2+[.66+.34*dep]*2; col = R.choice(("#ffffff", "#e6ecd6", "#d6e0c4", "#f4f0d8")); b.raw(V, [[0, 1, 2, 3], [3, 2, 1, 0]], "photo", col, 80, uv=[q, q[::-1]], normals=N, ao=ao)
+        V = [(p-w)[:], (p+w)[:], (p+w+g*s)[:], (p-w+g*s)[:]]; q = [(u[0], u[1]), (u[2], u[1]), (u[2], u[3]), (u[0], u[3])]; N = [(o*.75+Vector((0, 0, .55))).normalized()[:]]*4; dep = min(1, (c-m).length/.75); ao = [.50+.36*dep]*2+[.66+.34*dep]*2; col = R.choice(("#b2bca0", "#a2b08c", "#92a47c", "#c2c4a6")); b.raw(V, [[0, 1, 2, 3], [3, 2, 1, 0]], "photo", col, 80, uv=[q, q[::-1]], normals=N, ao=ao)
 
 
 @P(G, "bed-low", "M", tint="", use="낮은 화단. 1.20 x 0.75 x 0.42, 옆으로 1.20 씩 잇는다")
@@ -272,7 +272,7 @@ def _(b, l):
     R = random.Random(3)
     for i in range((170, 64, 22)[l]):  # 가는 풀잎 다발
         x, y = (R.random()-.5)*(W-.06), (R.random()-.5)*(D-.06); a = R.random()*2*pi; h = .16+R.random()*.20; w = (.007, .012, .035)[l]; d = Vector((cos(a), sin(a), 0)); u = Vector((-d.y, d.x, 0)); p = Vector((x, y, H-.05)); m = p+d*h*.22+Vector((0, 0, h*.7)); e = p+d*h*.62+Vector((0, 0, h*.86)); c = R.choice(("#5f7f3e", "#7a9850", "#4a6a35", "#8fa35e")); V = [(p-u*w)[:], (p+u*w)[:], (m+u*w)[:], (m-u*w)[:], e[:]]; b.raw(V, [[0, 1, 2, 3], [3, 2, 4]], "plastic", c, 80); b.raw(V, [[3, 2, 1, 0], [4, 2, 3]], "plastic", c, 80)
-    foliage(b, (30, 14, 6)[l], (-W/2+.05, -D/2+.05, W/2-.05, D/2-.05), H-.04, .10, (.12, .16, .24)[l], ("#3f7f35", "#557f3a", "#86a35a"), 9)
+    foliage(b, (16, 10, 6)[l], (-W/2+.08, -D/2+.08, W/2-.08, D/2-.08), H+.02, .14, (.30, .34, .42)[l], [UV["leaf0"], UV["leaf1"]], 9, ("#c4cdb0", "#aebb98", "#94a57c"))
 
 
 @P(GH, "grille-band", "M", nominal=(2.4, 0, 0), stretch="x", ground=False, tint="#c9cacb(은회색), #2c2e31(검정)", use="높은 천장과 낮은 천장 사이의 공조 띠. 원점은 면의 아래 가운데, 앞이 +z, 높이 0.56. size [길이,1,1]")
