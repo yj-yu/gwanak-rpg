@@ -68,7 +68,9 @@ Rooms.register("gw-kwanjeong",{
       c.part(odd?"kj-win-a":"kj-win-b",x,0,-Z,{yaw:0});c.part(odd?"kj-win-b":"kj-win-a",-x,0,Z,{yaw:pi});
     }
     for(let i=0;i<23;i++)c.part(i%2?"kj-win-a":"kj-win-b",-X,0,(11-i)*1.25,{yaw:pi/2});
-    c.window(0,2.35,-Z+.02,2*X,4.1,{ry:0,sky:1});c.window(0,2.35,Z-.02,2*X,4.1,{ry:pi,sky:1});c.window(-X+.02,2.35,0,2*Z,4.1,{ry:pi/2,sky:1});
+    // 빛은 유리만큼만 든다: 칸마다 넓은 유리(폭 0.86). 바깥 접힌 판이 절반쯤 가린다
+    for(let i=0;i<74;i++){const x=(i-36.5)*1.25;c.window(x+.165,2.33,-Z+.02,.86,4.1,{ry:0,sky:.72});c.window(x-.165,2.33,Z-.02,.86,4.1,{ry:pi,sky:.72});}
+    for(let i=0;i<23;i++)c.window(-X+.02,2.33,(11-i)*1.25-.165,.86,4.1,{ry:pi/2,sky:.72});
     // 위가 모이고 아래가 벌어진 트러스 기둥, 12.5m 간격
     for(const s of sides){
       for(let i=0;i<7;i++)c.part("kj-truss",38.75-i*12.5,0,s*(Z-.37),{yaw:s>0?pi:0});
@@ -79,10 +81,9 @@ Rooms.register("gw-kwanjeong",{
     for(let i=0;i<36;i++){
       const x=43.75-i*2.5;
       for(const s of sides){
-        for(let j=0;j<4;j++)c.part("kj-slot",x,H,s*(1.45+2.9*j),{yaw:pi/2});
-        c.part("kj-slot-d",x,H,s*12.92,{yaw:pi/2});
+        for(let j=0;j<4;j++){const z=s*(1.45+2.9*j);c.part("kj-slot",x,H,z,{yaw:pi/2});c.lamp(x,H-.018,z,.25,1.2);}
+        c.part("kj-slot-d",x,H,s*12.92,{yaw:pi/2});for(const o of [-.72,.72])c.lamp(x,H-.02,s*12.92+o,.13,.13,{i:1.2,c:0xfff1dc});
       }
-      c.lamp(x,H-.02,0,.28,21.6,{i:.42});
     }
     yield;
 
@@ -175,7 +176,7 @@ Rooms.register("gw-kwanjeong",{
       box(.052,2.21,1.069,mat(0x749098,.22),back-.232,1.47,s*.622,no);
       box(.063,.74,.046,brass,back-.293,1.104,s*.194,no);
     }
-    c.lamp(back-.31,3.77,0,.1,26,{i:.35});
+    for(const s of sides)for(let i=0;i<5;i++)c.lamp(back-.31,3.77,s*(2.64+2.56*i),.1,2.5,{i:.5,c:0xfff1dc});
     label(0,2.72,.67,back-.28,3.41,0,-pi/2);label(1,1.43,.351,back-.282,2.914,1.91,-pi/2);
     const loungeZ=5.79,roofZ=9.16;
     for(const liftZ of [loungeZ,roofZ]){

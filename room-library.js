@@ -18,7 +18,7 @@ Rooms.register("gw-library",{
   enter:L("열람실 들어가기","Enter the reading room"),
   h:H,bounds:{x0:X0,x1:X1,z0:Z0,z1:Z1},spawn:{x:8.75,z:-2.05,yaw:-PI/2,cam:PI/2},
   liftSpawn:{x:-5.2,z:-1.95,yaw:PI,cam:0},
-  sun:{dir:[-.62,.62,-.48],i:2.2},
+  bake:{env:[-2,1.6,-2.05]},// 방 한가운데는 화장실 덩어리 속이다
   cams:[
     {id:"rows",n:L("책상 줄","Desk rows"),pos:[7.1,1.72,-2.0],look:[-9,1.0,-5.2]},
     {id:"window",n:L("창가 자리","Window seats"),pos:[-14.9,1.45,8.7],look:[-18.4,1.35,2.2]},
@@ -50,8 +50,9 @@ Rooms.register("gw-library",{
       for(const [p,q,,y1] of holes)axis==="x"?c.box(q-p,.012,.14,paint,(p+q)/2,y1,at):c.box(.14,.012,q-p,paint,at,y1,(p+q)/2);
     }
     const W=1.03,win=x=>[x-W,x+W,.80,2.72];
-    const north=[],west=[];for(let i=0;i<10;i++)north.push(-16.6+2.5*i);for(let i=0;i<4;i++)north.push(9.3+2.5*i);for(let i=0;i<8;i++)west.push(-8.75+2.5*i);
-    wall("x",Z0,X0,X1,0,north.map(win));wall("z",X0,Z0,Z1,PI/2,west.map(win));
+    const west=[];for(let i=0;i<8;i++)west.push(-8.75+2.5*i);
+    // 창은 배치도에 "창가쪽(인문대)" 이라 적힌 왼쪽(북동) 벽에만 있다. 위쪽(남동) 벽 밖은 3.6m 앞이 관정관이다
+    wall("x",Z0,X0,X1,0);wall("z",X0,Z0,Z1,PI/2,west.map(win));
     wall("x",Z1,X0,X1,PI);wall("z",X1,Z0,Z1,-PI/2,[[-8.95,-7.45,0,2.2],[-1.6,.1,0,2.2]]);
     thick("z",7.77,Z0,-3.1);thick("x",-3.1,7.7,X1,[[8.4,10,0,2.14]]);
     thick("z",10.57,-5.7,-3.17);thick("x",-5.7,10.5,X1,[[11.5,14.6,1.0,2.1]]);
@@ -59,17 +60,16 @@ Rooms.register("gw-library",{
 
     /* ── 창: 짙은 갈색 두 짝 창과 비스듬한 콘크리트 상자, 상아색 세로 블라인드 ── */
     const blinds=[];
-    const window_=(x,z,yaw,far)=>{
+    const window_=(x,z,yaw)=>{
       c.part("mb-win",x,0,z,{yaw});
       const nx=Math.sin(yaw),nz=Math.cos(yaw);c.window(x+nx*.01,1.76,z+nz*.01,2.06,1.92,{ry:yaw,sky:1});
       // 친 것, 반쯤 친 것, 한쪽에 모아 걷은 것이 창마다 다르다. 창가 스위치로 한꺼번에 치거나 되돌린다
-      const open=far?0:pick([0,0,0,.52,1,1]),side=rand()<.5?-1:1,at=[x+nx*.075,2.795,z+nz*.075],cloth=0xeee8da;
+      const open=pick([0,0,0,.52,1]),side=rand()<.5?-1:1,at=[x+nx*.075,2.795,z+nz*.075],cloth=0xeee8da;
       const b={open,now:open,cover:null,stack:null};
       const pose=()=>{const w=Math.max(.3,b.now)*1.03,o=side*(1.03-w);return [at[0]+Math.cos(yaw)*o,at[1],at[2]-Math.sin(yaw)*o,{yaw,s:[w,1,1],c:cloth}];};
       b.cover=c.part("vblind",...pose());b.stack=c.part("vblind-side",...at,{yaw:side<0?yaw:yaw+PI,c:cloth});
       b.show=()=>{const rolled=b.now<.05;b.cover.hide(rolled);b.stack.hide(!rolled);if(!rolled)b.cover.set(...pose());};b.show();blinds.push(b);
     };
-    for(const x of north)window_(x,Z0,0,x>8);
     for(const z of west)window_(X0,z,PI/2);
     let shut=false;
     c.anim((t,dt)=>{for(const b of blinds){const to=shut?1:b.open;if(Math.abs(to-b.now)<.004)continue;b.now+=(to-b.now)*(1-Math.exp(-4.5*dt));if(Math.abs(to-b.now)<.004)b.now=to;b.show();}});
@@ -94,7 +94,7 @@ Rooms.register("gw-library",{
       }
     });
     const sky=new T.MeshBasicMaterial({map:view,toneMapped:false});
-    c.panel(76,38,sky,-2,.2,-27,{cast:false});c.panel(76,38,sky,-35,.2,2,{ry:PI/2,cast:false});
+    c.panel(76,38,sky,-35,.2,2,{ry:PI/2,cast:false});
     yield;
 
     /* ── 가운데 덩어리: 계단실, 갱, 화장실 ── */
@@ -104,7 +104,7 @@ Rooms.register("gw-library",{
     const column=(x,z,w=.75,d=.75)=>{c.box(w,H-.1,d,clad,x,(H+.1)/2,z);c.box(w+.012,.1,d+.012,base,x,.05,z);};
     for(const [x,z] of [[-9.2,-3.55],[2.89,-3.55]]){column(x,z);c.partition(x-.375,x+.375,z-.375,z+.375);}
     for(const x of [a0+.375,-.85,a1-.375]){column(x,b0,.75,.09);column(x,b1,.75,.09);}
-    for(const x of [-15.7,-8.2,-.7,6.8,14.3])column(x,Z1-.07,.75,.16);
+    for(const x of [-15.7,-8.2,-.7,6.8,14.3]){column(x,Z1-.07,.75,.16);column(x,Z0+.07,.75,.16);}
     // 계단실 철문 두 짝과 화장실 문
     c.part("door-steel-2",-5.2,0,b0,{yaw:PI,c:0x8f9497});
     for(const z of [1.54,3.35])c.part("door-wood",a1,0,z,{yaw:PI/2,c:0xb98a55});
@@ -150,17 +150,17 @@ Rooms.register("gw-library",{
     for(let i=4;i<=10;i++)c.part("lib-screen",kx,.735,kz+.9*i+(i===10?-.02:0),{size:[1.12,1,1],c:0xc98a4e});
     const glow=c.tex(128,64,(g,w,h)=>{g.save();g.scale(w,h);const a=g.createRadialGradient(.5,.5,.05,.5,.5,.5);a.addColorStop(0,"#ffe2ad99");a.addColorStop(.6,"#ffcf8038");a.addColorStop(1,"#ffcf8000");g.fillStyle=a;g.fillRect(0,0,1,1);g.restore();});
     const shine=new T.MeshBasicMaterial({map:glow,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.75});
-    for(let i=0;i<3;i++){const z=kz+.9*(5+2*i);c.box(.05,.014,1.6,black,kx,1.212,z);c.box(.036,.006,1.56,bulb,kx,1.202,z,{cast:false});for(const e of [-.68,.68])c.box(.014,.44,.014,black,kx,.95,z+e);
+    for(let i=0;i<3;i++){const z=kz+.9*(5+2*i);c.box(.05,.014,1.6,black,kx,1.212,z);c.box(.036,.006,1.56,bulb,kx,1.202,z,{cast:false});c.lamp(kx,1.195,z,.036,1.56,{i:.5,c:0xffedd2});for(const e of [-.68,.68])c.box(.014,.44,.014,black,kx,.95,z+e);
       for(const s of [-1,1])c.panel(1.7,.54,shine,kx+s*.31,.739,z,{rx:-PI/2,rz:PI/2,cast:false});}
     yield;
 
     /* ── 천장 매입등: 책상 줄마다 한 줄, 통로에 가로로 ── */
-    const line=(x,z,n,step)=>{for(let i=0;i<n;i++)c.part("light-panel",x,H,z+step*i,{size:[.295,0,1.195]});c.lamp(x,H-.012,z+step*(n-1)/2,.3,step*(n-1)+1.2,{i:.8});};
+    const down=(x,z,w,d)=>{c.part("light-panel",x,H,z,{size:[w,0,d]});c.lamp(x,H-.012,z,w-.02,d-.02);};
+    const line=(x,z,n,step)=>{for(let i=0;i<n;i++)down(x,z+step*i,.295,1.195);},across=(z,xs)=>{for(const x of xs)down(x,z,1.195,.295);};
     for(const [x,z,n] of ROWS){const m=Math.max(2,Math.round(n*.9/1.5)),s=n*.9/m;line(x,z+s/2,m,s);}
-    const across=(z,xs)=>{for(const x of xs)c.part("light-panel",x,H,z,{size:[1.195,0,.295]});c.lamp((xs[0]+xs[xs.length-1])/2,H-.012,z,xs[xs.length-1]-xs[0]+1.2,.3,{i:.42});};
     across(-2.05,[-15.4,-12.4,-9.4,-6.4,-3.4,-.4,2.6,5.6,8.6]);across(8.95,[-16.4,-13.2,-10,-6.8,-3.6,-.4,2.8,6,9.2,12.4,15.6]);
-    across(-4.3,[8.35,9.75]);across(-8.1,[9.2,11.2,14.4,16.6]);across(-4.4,[12.2,15.4]);
-    for(const [x,z] of [[-11.8,-2.05],[.9,-2.05],[-14.6,8.95],[-2,8.95],[9.2,2.1],[14.5,8.95]])c.part("ac-cassette",x,H,z);
+    line(9.2,.6,4,2.1);line(-8.9,2.4,2,2.6);across(-4.3,[8.35,9.75]);across(-8.1,[9.2,11.2,14.4,16.6]);across(-4.4,[12.2,15.4]);
+    for(const [x,z] of [[-11.8,-2.05],[.9,-2.05],[-14.6,8.95],[-2,8.95],[11.2,3.6],[14.5,8.95]])c.part("ac-cassette",x,H,z);
 
     /* ── 글자판 한 장: 좌석 배치도, 방 이름, 층 안내, 화장실, 비상구, 포스터, 시계 ── */
     const board=c.tex(1024,512,(g,w,h)=>{
@@ -190,8 +190,8 @@ Rooms.register("gw-library",{
     // 비상구 유도등, 소화전과 소화기, 콘센트와 스위치, 창 밑 냉난방 상자
     c.part("exit-sign",9.2,2.72,-3.03,{});c.part("exit-sign",-5.2,2.38,b0,{yaw:PI});c.part("exit-sign",X1,2.42,-8.2,{yaw:-PI/2});for(const x of [-13.4,2.6])c.part("exit-hang",x,H-.36,8.95,{yaw:PI/2,size:[1,.36,1]});
     c.part("hydrant-box",a0,0,4.1,{yaw:-PI/2,c:0xe4e0d4});c.part("extinguisher",a0-.14,0,4.75,{yaw:-PI/2});c.part("extinguisher",8.15,0,-2.86,{});
-    c.part("switch",10.2,1.2,-3.03,{});c.part("thermostat",10.34,1.35,-3.03,{});for(const x of [-6.9,1,4.2])c.part("outlet",x,.3,b0,{yaw:PI});for(const x of [-14.2,-6.6,.9,8.4])c.part("outlet",x,.3,Z1,{yaw:PI});
-    for(const x of north)if(x<7)c.part("fcu",x,0,Z0+.13,{size:[1.7,1,1],c:0xdedcd3});for(const z of west)c.part("fcu",X0+.13,0,z,{yaw:PI/2,size:[1.7,1,1],c:0xdedcd3});
+    c.part("switch",10.2,1.2,-3.03,{});c.part("thermostat",10.34,1.35,-3.03,{});for(const x of [-6.9,1,4.2])c.part("outlet",x,.3,b0,{yaw:PI});for(const x of [-14.2,-6.6,.9,8.4]){c.part("outlet",x,.3,Z1,{yaw:PI});c.part("outlet",x+1.1,.3,Z0,{});}
+    for(const x of [-12,-4.4,3.1])c.part("speaker-wall",x,2.45,Z0,{c:0xe9e9e6});for(const z of west)c.part("fcu",X0+.13,0,z,{yaw:PI/2,size:[1.7,1,1],c:0xdedcd3});
     c.part("water",-8.42,0,2.2,{yaw:-PI/2,c:0xf1f1ee});c.solid(-8.7,-8.2,2.0,2.4);c.part("sort-4",-8.42,0,.75,{yaw:-PI/2});c.solid(-8.65,-8.2,0,1.5);
     c.part("cctv-ceil",-2,H,-2.6,{});c.part("cctv-ceil",9.2,H,-6.4,{});for(let i=0;i<9;i++)for(const z of [-7,-2.9,8])c.part(i%3===1?"smoke":"sprinkler",-16+i*3.9+(z>0?1.2:0),H,z+.4,{});
     // 반납 수레 둘과 소식지 선반

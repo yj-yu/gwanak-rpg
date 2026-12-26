@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """실내 빛 굽기: python3 tools/room-bake/bake.py <동[@층]> [...] [--rays 1.0] [--keep]
   방을 띄워 모양과 빛깔, 창(c.window), 등(c.lamp), 해(def.sun)를 뽑고(dump.cjs) C 로 짠 광선 추적(bake.c)으로 빛을 구해 room-light/<방 id>.bin.gz 와 index.json 에 적는다. 방 하나에 30초~3분(CPU 둘).
-  방의 배치, 색, 창, 등을 고치면 다시 구워야 한다. 게임은 rooms-look.js 가 읽는다. 밝기는 방마다 평균을 맞추고, 어두운 방은 def.bright(0.5~1.3)로 낮춘다.
+  방의 배치, 색, 창, 등을 고치면 다시 구워야 한다. 게임은 rooms-look.js 가 읽는다. 밝기는 방마다 평균을 맞추고, 어두운 방은 def.bright(0.5~1.3)로 낮춘다. 방 한가운데가 벽이나 덩어리 속이면 def.bake={env:[x,y,z]} 로 반사 그림을 찍을 자리를 준다.
 파일: 'RLT1', JSON 길이, JSON, 격자 둘(RGBA8: 색의 제곱근 / 치우친 쪽), 지도 그림(webp), 둘레 그림(webp)"""
 import sys,os,json,struct,subprocess,gzip,hashlib,math,argparse,tempfile,fcntl
 from pathlib import Path
@@ -35,6 +35,7 @@ def bake(where,rays,keep):
         s,c=math.sin(l['ry']),math.cos(l['ry']);k=LAMP*l['i'];dn=-1 if l['down'] else 1;rect(1,(l['x'],l['y']+dn*.02,l['z']),(c,0,-s),(s,0,c),(0,dn,0),l['w'],l['d'],[k*v for v in l['c']])
     for l in J['lights']:rect(2,(l['x'],l['y'],l['z']),(1,0,0),(0,1,0),(0,0,1),0,0,[6*l['i']*v for v in l['c']])
     if J['sun']:L.append('sun '+' '.join(f'{v:.5f}' for v in J['sun']['dir']+[SUN*J['sun'].get('i',3)*t for t in (1,.95,.86)]))
+    if q.get('env'):L.append('env '+' '.join(map(str,q['env'])))  # 반사 그림을 찍는 자리(방 한가운데가 벽 속일 때)
     lv=J['level']
     if lv:L.append(f"level {lv['nx']} {lv['nz']} {lv['s']} "+' '.join(map(str,lv['h'])))
     if not(J['windows'] or J['lamps'] or J['lights']):raise SystemExit('빛이 하나도 없다: c.window 나 c.lamp 를 넣어야 한다')
