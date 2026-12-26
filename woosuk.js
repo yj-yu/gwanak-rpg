@@ -429,7 +429,7 @@ function build(){
     const ins=(x,z,r)=>{if(!pip(x,z,pS))return false;for(let i=0;i<pS.length;i++){const A=pS[i],B=pS[(i+1)%pS.length];const dx=B[0]-A[0],dz=B[1]-A[1],L2=dx*dx+dz*dz||1;const t=clamp(((x-A[0])*dx+(z-A[1])*dz)/L2,0,1);if(Math.hypot(A[0]+dx*t-x,A[1]+dz*t-z)<r+1.4)return false;}return true;};
     const tryPut=r=>{for(let k=0;k<80;k++){const x=x0+rnd()*(x1-x0),z=z0+rnd()*(z1-z0);if(!ins(x,z,r))continue;if(roofSpots.some(s2=>Math.hypot(s2[0]-x,s2[1]-z)<s2[2]+r+0.8))continue;roofSpots.push([x,z,r]);return [x,z];}return null;};
     const ry0=Math.atan2(AX[1],AX[0]);
-    {const v=tryPut(4.2);if(v){box(XC,v,RY,7.2,3.4,4.8,ry0,0.94);box(XC,v,RY+3.4,7.5,0.18,5.1,ry0,0.7);}}
+    if(!window.RoofKit?.own("223")){{const v=tryPut(4.2);if(v){box(XC,v,RY,7.2,3.4,4.8,ry0,0.94);box(XC,v,RY+3.4,7.5,0.18,5.1,ry0,0.7);}}
     {const v=tryPut(3.6);if(v){// 루버 가림벽: 석재 틀 + 유리 텍스처 아래 띠(짙은 루버 느낌)
       box(XC,v,RY,6.0,2.2,4.0,ry0,0.72);}}
     for(let k=0;k<4;k++){const v=tryPut(1.6);if(!v)break;for(let j=-1;j<=1;j++)box(XC,[v[0]+Math.cos(ry0)*j*1.15,v[1]+Math.sin(ry0)*j*1.15],RY,0.95,0.9,0.7,ry0,0.84);}
@@ -437,7 +437,7 @@ function build(){
     for(let k=0;k<3;k++){const v=tryPut(2.6);if(!v)break;const w=5.0,d=1.6,h0=0.4,h1=1.1;const cs=Math.cos(ry0),sn=Math.sin(ry0);
       const P=(lx,lz,y)=>[v[0]+lx*cs-lz*sn,y,v[1]+lx*sn+lz*cs];const a=P(-w/2,-d/2,RY+h1),c=P(w/2,-d/2,RY+h1),e=P(w/2,d/2,RY+h0),f=P(-w/2,d/2,RY+h0);
       quad(XG,[...a,0,1,0,0,0.9,0.8],[...c,0,1,0,3,0.9,0.8],[...e,0,1,0,3,0.99,0.8],[...f,0,1,0,0,0.99,0.8]);
-      box(XC,[(a[0]+e[0])/2,(a[2]+e[2])/2],RY,w*0.9,h0,0.12,ry0,0.6);}}
+      box(XC,[(a[0]+e[0])/2,(a[2]+e[2])/2],RY,w*0.9,h0,0.12,ry0,0.6);}}}
 
   /* 재질, 메시 */
   const S=MOBILE?256:512;

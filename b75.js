@@ -257,7 +257,7 @@ function build(){
     for(const [p,q,nn] of fc){const n=[nn[0]*c-nn[1]*s,0,nn[0]*s+nn[1]*c];quad(A,P(p[0],p[1],y0),P(q[0],q[1],y0),P(q[0],q[1],y1),P(p[0],p[1],y1),[0,0],[1,0],[1,1],[0,1],col,n);}
     quad(A,P(-hx,-hz,y1),P(hx,-hz,y1),P(hx,hz,y1),P(-hx,hz,y1),[0,0],[1,0],[1,1],[0,1],col,UP);}
   {const cB=PB.reduce((s,p)=>[s[0]+p[0]/PB.length,s[1]+p[1]/PB.length],[0,0]);const ang=Math.atan2(F1.t[1],F1.t[0]);
-    boxW(S1,cB[0]-4,cB[1],3.2,2.4,HB-0.8,HB+2.6,BEIGE,ang);for(let i=0;i<4;i++)boxW(S1,cB[0]+5,cB[1]-6+i*1.6,0.6,0.5,HB-0.8,HB+0.1,KIT,ang);}
+    if(!window.RoofKit?.own("75-1"))boxW(S1,cB[0]-4,cB[1],3.2,2.4,HB-0.8,HB+2.6,BEIGE,ang);if(!window.RoofKit?.own("75-1"))for(let i=0;i<4;i++)boxW(S1,cB[0]+5,cB[1]-6+i*1.6,0.6,0.5,HB-0.8,HB+0.1,KIT,ang);}
   // 입구 캐노피: 석재 상자(바깥으로 2.6m, 두께 1.2m) + 밑면
   {const c0=sEnt-5.2,c1=sEnt+5.2,ya=Y1+4.0,yb=Y1+5.2,d0=-0.3,d1=2.6,E=F1,uvq=[[0,0],[1,0],[1,0.4],[0,0.4]];
     const P=(s,y,d)=>E.pos(s,y,d),nT=E.Tn,nN=E.N;
@@ -565,8 +565,8 @@ function build(){
       off+=E.L;}
     const RW=[[fu0,fv0],[fu1,fv0],[fu1,fv1],[fu0,fv1]].map(q=>W2(q[0],q[1]));roofPoly(S5,RW,UTOP-0.6,ROOF,4);
     // 옥상 설비
-    const ang=Math.atan2(eu[1],eu[0]);const c=W2((fu0+fu1)/2,(fv0+fv1)/2);boxW(S5,c[0],c[1],3.5,2.6,UTOP-0.6,UTOP+2.6,CREAM,ang);
-    for(let i=0;i<5;i++){const q=W2(fu0+3+i*1.5,fv1-4);boxW(S5,q[0],q[1],0.55,0.5,UTOP-0.6,UTOP+0.3,KIT,ang);}}
+    const ang=Math.atan2(eu[1],eu[0]);const c=W2((fu0+fu1)/2,(fv0+fv1)/2);if(!window.RoofKit?.own("75"))boxW(S5,c[0],c[1],3.5,2.6,UTOP-0.6,UTOP+2.6,CREAM,ang);
+    if(!window.RoofKit?.own("75"))for(let i=0;i<5;i++){const q=W2(fu0+3+i*1.5,fv1-4);boxW(S5,q[0],q[1],0.55,0.5,UTOP-0.6,UTOP+0.3,KIT,ang);}}
 
   /* 4. 앞 테라스(입구 높이) + 넓은 계단 광장 + 가운데 화단 + 생울타리 */
   const TV=-8.5,TU0=0,TU1=Math.min(L5-5.5,26.5);

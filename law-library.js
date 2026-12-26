@@ -270,7 +270,7 @@ function build(){
   }
   /* 옥상 설비 몇 개(화강석 상자를 어둡게) */
   let kit=0;{sd=7210;const xs=p.map(v=>v[0]),zs=p.map(v=>v[1]);const spots=[];
-    for(let t=0;t<120&&kit<6;t++){const x=Math.min(...xs)+rnd()*(Math.max(...xs)-Math.min(...xs)),z=Math.min(...zs)+rnd()*(Math.max(...zs)-Math.min(...zs));
+    if(!window.RoofKit?.own("72"))for(let t=0;t<120&&kit<6;t++){const x=Math.min(...xs)+rnd()*(Math.max(...xs)-Math.min(...xs)),z=Math.min(...zs)+rnd()*(Math.max(...zs)-Math.min(...zs));
       if(!pip(x,z,p))continue;// 아트리움 천창 위는 피함
       const lx=(x-F[0])*ux+(z-F[1])*uz,lz=-((x-F[0])*nx+(z-F[1])*nz);if(Math.abs(lx)<AW/2+2.5&&lz<AD+2.5)continue;
       let edge=1e9;for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length];const dx=B[0]-A[0],dz=B[1]-A[1],L2=dx*dx+dz*dz||1;const tt=clamp(((x-A[0])*dx+(z-A[1])*dz)/L2,0,1);edge=Math.min(edge,Math.hypot(A[0]+dx*tt-x,A[1]+dz*tt-z));}

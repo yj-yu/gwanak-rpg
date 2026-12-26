@@ -568,6 +568,7 @@ function build(){
     eaveRing(Tm,bars[i],EAVE,YTOP,YTOP+.9,YTOP+.25);roof(Tm,bars[i],YTOP+.25,1,.82);
     eaveRing(Tm,ends[i],.38,stepTop,stepTop+.64,stepTop+.12);roof(Tm,ends[i],stepTop+.12,1,.74);
     // Each photographed roof has two parallel plant runs and a transverse service housing.
+    if(window.RoofKit?.own("200"))continue;// 설비동, 덕트, 실외기는 kit-roof.js
     for(const dv of [-7.1,5.3]){
       for(const u of [-39,-18]){
         const y=YTOP+.26,v=vc+dv;

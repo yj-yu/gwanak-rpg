@@ -366,7 +366,7 @@ function build(){
     {const ct=IN.map(p=>new T.Vector2(p[0],p[1]));let tris=[];try{tris=T.ShapeUtils.triangulateShape(ct,[]);}catch(e){}
       for(const t of tris){const a=IN[t[0]],b=IN[t[1]],c=IN[t[2]];tri(WH,[a[0],yR,a[1]],[b[0],yR,b[1]],[c[0],yR,c[1]],[0,0],[1,0],[0,1],ROOF,UP);}}
     /* 옥상 설비: 흰 펜트하우스(계단실, 기계실), 실외기 줄 */
-    const F=M.F,A=Math.abs(area(P));if(A>350){sd=Math.round(M.g0*100)%9973+11;
+    const F=M.F,A=Math.abs(area(P));if(A>350&&!window.RoofKit?.own(M.b)){sd=Math.round(M.g0*100)%9973+11;
       const cuv=F.l(...P.reduce((s,p)=>[s[0]+p[0]/P.length,s[1]+p[1]/P.length],[0,0]));
       // The centre wing has a long, narrow, set-back upper roof strip in the
       // aerial. Keep the six full floors on the photographed street elevation.

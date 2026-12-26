@@ -502,7 +502,7 @@ function build(){
     quad(XT,[L[0],y0,L[1],nx,0,nz,0.8,0,1],[Rr[0],y0,Rr[1],nx,0,nz,0.97,0,1],[Rr[0],y0+h,Rr[1],nx,0,nz,0.97,0.5,1],[L[0],y0+h,L[1],nx,0,nz,0.8,0.5,1]);}
   // 옥상 설비: 전시동 지붕에 실외기 줄, 환기 상자, 날개 지붕에 작은 상자
   let kit=0;{sd=7010;const tz=zones.filter(z=>z[1]===HB);const spots=[];
-    for(let t=0;t<120&&kit<7;t++){const z=tz[(rnd()*tz.length)|0];if(!z)break;const poly=z[0];const xs=poly.map(v=>v[0]),zs=poly.map(v=>v[1]);
+    if(!window.RoofKit?.own("70"))for(let t=0;t<120&&kit<7;t++){const z=tz[(rnd()*tz.length)|0];if(!z)break;const poly=z[0];const xs=poly.map(v=>v[0]),zs=poly.map(v=>v[1]);
       const x=Math.min(...xs)+rnd()*(Math.max(...xs)-Math.min(...xs)),zz=Math.min(...zs)+rnd()*(Math.max(...zs)-Math.min(...zs));
       if(!pip(x,zz,poly)||inDrum(x,zz,3)||(Math.abs(x-crown[0])<9&&Math.abs(zz-crown[1])<8))continue;
       let edge=1e9;for(let i=0;i<poly.length;i++){const A=poly[i],B=poly[(i+1)%poly.length];const dx=B[0]-A[0],dz=B[1]-A[1],L2=dx*dx+dz*dz||1;const tt=clamp(((x-A[0])*dx+(zz-A[1])*dz)/L2,0,1);edge=Math.min(edge,Math.hypot(A[0]+dx*tt-x,A[1]+dz*tt-zz));}

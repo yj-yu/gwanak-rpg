@@ -1882,10 +1882,10 @@ function* buildOne(b,S,F,Tm){
     box(Tm,[(a[0]+c[0])/2,(a[1]+c[1])/2],YT+par+0.9,L,0.06,0.06,ry,TR.DARK,0.9);const n=Math.max(1,Math.round(L/2));for(let k=0;k<=n;k++)box(Tm,[a[0]+(c[0]-a[0])*k/n,a[1]+(c[1]-a[1])*k/n],YT+par,0.05,0.92,0.05,ry,TR.DARK,0.9);}}
   const LG=longest(P);const ar=area(P);
   // 옥상 계단실, 설비
-  if(S.fl>=2&&!["42-1","316"].includes(S.id)){const c0=inside(P,b.c,5);const w=clamp(Math.sqrt(ar)*0.22,4,9);box(Tm,c0,YT+0.2,w,3.0,w*0.7,LG.ry,TR.W,1,false);
+  if(S.fl>=2&&!["42-1","316"].includes(S.id)&&!window.RoofKit?.own(S.id)){const c0=inside(P,b.c,5);const w=clamp(Math.sqrt(ar)*0.22,4,9);box(Tm,c0,YT+0.2,w,3.0,w*0.7,LG.ry,TR.W,1,false);
     sd=(seed*1e6|0)+11;for(let k=0;k<4;k++){const q=inside(P,[c0[0]+(rnd()-0.5)*16,c0[1]+(rnd()-0.5)*16],2.5);box(Tm,q,YT+0.2,1.3,1.1,1.0,LG.ry,TR.ROOF,0.75,false);}}
   // 태양광 줄(남향, +z)
-  let nsol=0;if(S.solar){const Q=P;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const v of Q){x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);z0=Math.min(z0,v[1]);z1=Math.max(z1,v[1]);}
+  let nsol=0;if(S.solar&&!window.RoofKit?.own(S.id)){const Q=P;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const v of Q){x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);z0=Math.min(z0,v[1]);z1=Math.max(z1,v[1]);}
     for(let z=z0+3;z<z1-3;z+=4.6)for(let x=x0+2;x<x1-2;x+=2.2){if(nsol>=(S.solar>1?S.solar:70))break;if(!pip(x,z,Q)||polyDist(x,z,Q)<3)continue;panelTilt(Tm,[x,z],YT+1.0,2.0,1.7,0,0.28,TR.SOLAR);nsol++;}}
   // 번호판: 가장 긴 변 오른쪽 끝, 파라펫 위
   if(S.si!=null&&!["31","39","38","43-2"].includes(S.id)){const n=LG.n;const t=S.id==="130"?.50:.88;const p=[LG.a[0]+(LG.c[0]-LG.a[0])*t,LG.a[1]+(LG.c[1]-LG.a[1])*t];const q=[p[0]+n[0]*eav,p[1]+n[1]*eav];

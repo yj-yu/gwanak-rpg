@@ -196,9 +196,9 @@ function build(){
   box(C,-0.62,L,-0.62,0.5,YT-0.12,YT+0.12,W,TOP,1);box(C,-0.62,0.5,0.5,D+0.62,YT-0.12,YT+0.12,W,TOP,1);box(C,0.5,L,D-0.5,D+0.62,YT-0.12,YT+0.12,W,TOP,1);
   box(C,L,L+LEAN+0.62,-0.62,D+0.62,YT-0.12,YT+0.12,W,TOP,1);
   // 옥상 설비: 계단실, 승강기 기계실, 실외기 줄, 환기구
-  box(C,3,7.4,D-9.5,D-4.5,YT-0.25,YT+3.0,W,TOP);box(C,7.4,9.6,D-7.5,D-4.5,YT-0.25,YT+3.6,W,TOP);
+  if(!window.RoofKit?.own("64")){box(C,3,7.4,D-9.5,D-4.5,YT-0.25,YT+3.0,W,TOP);box(C,7.4,9.6,D-7.5,D-4.5,YT-0.25,YT+3.6,W,TOP);
   for(let i=0;i<5;i++){const u=11+i*1.35;box(C,u,u+1.05,D-6,D-5.2,YT-0.25,YT+0.75,KIT,KIT);}
-  for(let i=0;i<3;i++){const u=4+i*5.5;box(C,u,u+0.8,6,6.8,YT-0.25,YT+0.6,KIT2,KIT2);}
+  for(let i=0;i<3;i++){const u=4+i*5.5;box(C,u,u+0.8,6,6.8,YT-0.25,YT+0.6,KIT2,KIT2);}}
   // The aerial shows a broad, dark glazed centre surrounded by a light raised frame.
   // Keep the glazing below the curb so it reads as a recess from above.
   const su0=.35*L,su1=.68*L,sv0=.32*D,sv1=.64*D;

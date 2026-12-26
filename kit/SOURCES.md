@@ -8,6 +8,9 @@
 ## 부품 모델
 `tools/blender/kit/*.py` 로 만든 자체 제작이다. 스캔이나 다른 저장소에서 온 것은 묶음 이름과 함께 아래에 적는다.
 
+### roof, roof-more (옥상 설비 45종, `tools/blender/kit/roof.py`)
+모두 자체 제작. 치수는 국내에서 흔히 쓰는 제품 크기를 어림했다. 자리표 `roof-layout.json` 은 위성사진(Esri World Imagery)을 눈으로 보고 손으로 적은 것이고, 사진은 저장소나 텍스처에 넣지 않았다.
+
 ### rail (난간, 울타리, 옹벽, 계단, 경계석, 측구)
 `tools/blender/kit/rail.py` 로 만들었다. 자연석 쌓기 부품 셋만 Poly Haven 스캔([CC0](https://polyhaven.com/license))을 줄여 쓴다:
 [boulder_01](https://polyhaven.com/a/boulder_01)(boulder-a), [namaqualand_boulder_05](https://polyhaven.com/a/namaqualand_boulder_05)(boulder-b), [namaqualand_boulder_04](https://polyhaven.com/a/namaqualand_boulder_04)(boulder-c)

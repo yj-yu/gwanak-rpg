@@ -275,7 +275,7 @@ function* build(hAt,detail){const F=detail?null:Acc(),N=detail?Acc():null;// F: 
       quad4(F,[[x,yf,zf],[xb,yf,zf],[xb,yb,z],[x,yb,z]],[0,0.985,0.17],cellUV(R.solar,1,1),K4(W));
       quad4(N,[[x,y-0.3,z],[xb,y-0.3,z],[xb,yb,z],[x,yb,z]],[0,0,-1],midUV(R.plain),K4(GR));}}
     // 설비실(상층 매스 최소화: 낮게, 지붕 가운데 동쪽)
-    boxR(F,x1-6,mTop,(z0+z1)/2,7,2.6,10,0,col("#4c5155"),R.dark);boxR(N,x0+4,mTop,z0+3,2.2,1.4,2.2,0,GR);boxR(N,x0+7,mTop,z0+3,2.2,1.4,2.2,0,GR);}
+    if(!window.RoofKit?.own("300")){boxR(F,x1-6,mTop,(z0+z1)/2,7,2.6,10,0,col("#4c5155"),R.dark);boxR(N,x0+4,mTop,z0+3,2.2,1.4,2.2,0,GR);boxR(N,x0+7,mTop,z0+3,2.2,1.4,2.2,0,GR);}}
   // Street facade of the podium: recessed glazed lower level and a continuous
   // IPE terrace parapet. The two long ramp-side elevations show a second timber fascia.
   for(const e of edges(POD)){
