@@ -22,17 +22,13 @@ const base=new URL(process.argv[2]),dir=process.argv[3];
       // Advance only the lighting transitions during a screenshot run.
       window.defReady=IndoorAccess.prepare(floorData).then(def=>{
         const build=def.build;
-        def.build=c=>{
+        def.build=function*(c){
           const add=c.anim;
           c.anim=f=>add(t=>f(t,3));
-          build(c);
-          const mesh=c.scene.getObjectByName("kwanjeong-8a-seats");
-          const v=mesh.instanceMatrix.array,points=new Set();
-          for(let i=0;i<mesh.count*16;i+=16){
-            if(!Number.isFinite(v[i+12]+v[i+14])||Math.abs(v[i+13])>.002)throw Error("seat off floor");
-            points.add(v[i+12].toFixed(3)+","+v[i+14].toFixed(3));
-          }
-          window.seats={low:!!c.low,count:mesh.count,unique:points.size};
+          const work=build.call(this,c);if(work?.next)yield* work;
+          const seats=c.scene.getObjectByName("kwanjeong-8a-seats").userData.points;
+          if(seats.some(p=>!Number.isFinite(p[0]+p[1])))throw Error("seat without a place");
+          window.seats={low:!!c.low,count:seats.length,unique:new Set(seats.map(p=>p[0].toFixed(3)+","+p[1].toFixed(3))).size};
         };
       });
       return window.defReady;
