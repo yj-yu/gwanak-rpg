@@ -76,8 +76,9 @@ function wood(D,t,L,bag){
       ring=base;
     };
     if(trunk){
-      let e=0;while(e<n-1&&p[e*5+1]<1.2)e++;const x=p[0],z=p[2],o=e*5;
-      for(const y of L.roots){const k=(y+.6)/(p[o+1]+.6);cut(x+(p[o]-x)*k,y,z+(p[o+2]-z)*k,p[o+3]*(1.10-.10*k),p[o+4]*(.8+.2*k),0,1,0);}
+      let e=0;while(e<n-1&&p[e*5+1]<1.2)e++;const o=e*5;
+      // 밑동은 고른 높이마다 고리를 두되 원래 줄기를 따라간다(곧게 펴면 낮게 갈라진 단풍, 벚나무의 가지가 줄기에서 떨어진다)
+      for(const y of L.roots){const k=(y+.6)/(p[o+1]+.6);let i=0;while(i<e-1&&p[i*5+6]<y)i++;const a=i*5,b=Math.min(e,i+1)*5,u=Math.max(0,Math.min(1,(y-p[a+1])/((p[b+1]-p[a+1])||1)));cut(p[a]+(p[b]-p[a])*u,y,p[a+2]+(p[b+2]-p[a+2])*u,p[o+3]*(1.10-.10*k),p[o+4]*(.8+.2*k),0,1,0);}
       for(let i=0;i<e;i++)keep[i]=0;keep[e]=1;
       if(L.every===1)for(let i=e;i<n&&p[i*5+3]>.05;i+=p[i*5+3]>.1?2:3)keep[i]=1;
     }

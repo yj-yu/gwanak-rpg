@@ -233,7 +233,7 @@ void treeSurface(){
   float leafy=smoothstep(.26,.36,t.r);gwLeaf=step(.5,leafy);
   // 구울 때 밝기에 하늘 열림을 곱해 두었다. 잎 밝기는 고르다고 보고 열림을 되찾는다
   float x=max(t.r-.42,0.)*4.4;gwSky=mix(.60,clamp((x-.42)/.58,0.,1.),leafy);
-  vec3 leaf=vFc*.88*mix(1.,x*1.2,.30);
+  vec3 leaf=vFc*1.02*mix(1.,x*1.2,.30);
   gwCol=mix(vFb*t.r*5.6*(1.-uWx.x*.35),leaf,leafy);gwThru=leaf*vec3(1.25,1.22,.55)*vFs.z*leafy;
   vec2 b=t.gb*2.-1.;vec3 to=normalize(cross(vFr,vFt)),n=normalize(vFr*b.x+vFt*b.y+to*sqrt(max(.02,1.-dot(b,b))));
   gwOpen=normalize(mat3(viewMatrix)*n);gwNm=gwOpen;
