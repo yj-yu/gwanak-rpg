@@ -8,7 +8,7 @@
      교표는 사용자(저장소 주인, 교수)가 준 공식 교표 원본을 알파 마스크로 바꿔 씀(tex/snu-emblem.png, 사용 허락 2026-11-29).
    - 가장자리: 동쪽의 비스듬히 끝나는 벽(광장 쪽에 SEOUL NATIONAL UNIVERSITY 양각), 벽 안쪽 잔디 띠와 어린 가로수, 짙은 회색 T자 가로등 두 줄, 양 끝 볼라드 줄.
    - 진입로(OSM 390, 4차로): 광장 쪽 두 차로에 파랑, 분홍 유도선과 노면 글자 '신림역 관악구청'(나가는 차 기준으로 바로 읽힘),
-     건너편 인도에 초록 캐릭터 볼라드와 주황 콘, 정류장 쉼터 둘.
+     건너편(서쪽) 인도에 주황 콘과 짙은 회색 T자 가로등 셋(2026-08 로드뷰에서 잰 자리). 초록 안전 조형물과 들꽃 화단은 dressing/src/z01.json.
    - 지형: campus.json 고도를 광장 자리만 한 단으로 고른다(sports-pad.js 와 같은 방식, 본문 start() 전에. 늦으면 지형은 그대로).
      도로 고르기가 켜져 있으면 roads.js 평평한 바닥(RoadSmoothPads)이 광장 다각형 안을 둘레 도로 높이로 한 평면으로 만들고 덱이 그 위에 놓인다.
    - 정리: assets.js 정문 모델 숨김, landmarks.js 정문 광장 묶음(깔개, 화단 상자, 벤치, 가로등, 나무, 안내판) 떼어 냄,
@@ -568,10 +568,10 @@ const contact=(x,z,w,d,round=false)=>{
 
 /* ═════ 소품(정점색): 가로등, 볼라드, 석벽, 잔디 띠, 어린 나무, 천창 틀, 건너편 볼라드와 콘, 쉼터 ═════ */
 const DG="#3b3f43",DG2="#2c2f32",LAMPLIGHT="#f3efe0";
-function tLamp(x,z,ang){const y=deckY(x,z);cyl(pb,DG,x,y+3.2,z,0.085,6.4,G_CYL6);const bx=Math.cos(ang),bz=-Math.sin(ang);
+function tLamp(x,z,ang,y0){const y=y0??deckY(x,z);cyl(pb,DG,x,y+3.2,z,0.085,6.4,G_CYL6);const bx=Math.cos(ang),bz=-Math.sin(ang);
   box(pb,DG,x,y+6.42,z,1.9,0.14,0.16,ang);for(const s of [-1,1]){box(pb,DG2,x+bx*s*0.85,y+6.33,z+bz*s*0.85,0.5,0.14,0.26,ang);box(pb,LAMPLIGHT,x+bx*s*0.85,y+6.255,z+bz*s*0.85,0.42,0.02,0.2,ang);}
   cyl(pb,DG2,x,y+0.15,z,0.16,0.3,G_CYL6);
-  contact(x,z,1.5,1.5,true);
+  if(y0==null)contact(x,z,1.5,1.5,true);
   box(pb,"#4a4d51",x,y+.032,z,.43,.065,.43,ang);
   cyl(pb,"#767a7e",x,y+.31,z,.135,.04,G_CYL6);
   box(pb,DG2,x+Math.sin(ang)*.08,y+.65,z+Math.cos(ang)*.08,.09,.39,.013,ang);
@@ -914,24 +914,12 @@ if(roadPts.length>3){
       }
     }
   }
-  // 건너편(서쪽) 인도: 초록 캐릭터 볼라드, 주황 콘, 정류장 쉼터 둘
-  let nb=0,nc=0;for(let i=2;i<roadPts.length;i+=3){const p2=roadPts[i];if(p2[1]>-448)break;const fr=frameAt(i);const k=Math.floor(i/3);
-    if(k%2===0){const x=p2[0]-fr.ex*(HALF+0.75),z=p2[1]-fr.ez*(HALF+0.75);const y=roadY(x,z);
-      cyl(pb,"#2f9a52",x,y+0.38,z,0.17,0.76);blob(pb,"#36a95c",x,y+0.92,z,0.42,0.4,0.42,G_SPH);for(const q of [-1,1])cyl(pb,"#2a8a49",x+fr.tx*q*0.2,y+0.6,z+fr.tz*q*0.2,0.05,0.35,G_CYL6);
-      box(pb,"#ffffff",x-fr.ex*0.19,y+0.98,z-fr.ez*0.19,0.08,0.06,0.02,Math.atan2(fr.ex,fr.ez));nb++;}
-    else{const x=p2[0]-fr.ex*(HALF-0.25),z=p2[1]-fr.ez*(HALF-0.25);const y=roadY(x,z);cyl(pb,"#ef6a1c",x,y+0.33,z,0.17,0.62,G_CONE);cyl(pb,"#f4f4f0",x,y+0.42,z,0.115,0.09);box(pb,"#2a2a2a",x,y+0.02,z,0.42,0.04,0.42);nc++;}}
-  ST.greenBollards=nb;ST.cones=nc;
-  const shelters=(window.ASSETS&&ASSETS.shelters)||[];let ns=0;
-  for(const zz of [-470,-449]){let si=0,sdd=1e9;roadPts.forEach((p,i)=>{const d=Math.abs(p[1]-zz);if(d<sdd){sdd=d;si=i;}});const p3=roadPts[si],fr=frameAt(si);
-    const x=p3[0]-fr.ex*(HALF+2.4),z=p3[1]-fr.ez*(HALF+2.4);if(shelters.some(s=>s.position&&Math.hypot(s.position.x-x,s.position.z-z)<9))continue;
-    const y=roadY(x,z),ang=Math.atan2(fr.tx,fr.tz),W=6.2,Dd=2.0;// 길이 방향 = 도로 방향
-    for(const s of [-1,1])for(const q of [-1,1])box(pb,DG,x+fr.tx*s*(W/2-0.1)-fr.ex*q*(Dd/2-0.1),y+1.25,z+fr.tz*s*(W/2-0.1)-fr.ez*q*(Dd/2-0.1),0.1,2.5,0.1,ang);
-    box(pb,"#8c9297",x,y+2.56,z,0.0+Dd+0.3,0.12,W+0.3,ang);box(pb,DG,x,y+2.48,z,Dd+0.2,0.06,W+0.2,ang);
-    box(pb,"#8a6a4a",x-fr.ex*0.55,y+0.48,z-fr.ez*0.55,0.42,0.06,W-1.2,ang);box(pb,"#2e6fb8",x-fr.ex*(Dd/2-0.12)+fr.tx*(W/2-0.7),y+1.6,z-fr.ez*(Dd/2-0.12)+fr.tz*(W/2-0.7),0.06,0.9,0.9,ang);
-    // 뒷벽 유리(숲 쪽)
-    {const bx=x-fr.ex*(Dd/2-0.06),bz=z-fr.ez*(Dd/2-0.06);const g=sized(G_BOX,0.04,1.9,W-0.3);const m=mat(bx,y+1.35,bz,ang);const before=gb.p.length;addGeo(gb,g,m,null);g.dispose();gb.n.length=gb.p.length;}
-    ns++;}
-  ST.shelters=ns;}
+  // 건너편(서쪽) 인도: 주황 콘, 짙은 회색 T자 가로등 셋(로드뷰 2026-08 에서 잰 자리). 초록 안전 조형물은 dressing/z01 이 놓고, 정류장 지붕은 이 구간에 없다
+  let nc=0;for(let i=5;i<roadPts.length;i+=6){const p2=roadPts[i];if(p2[1]>-448)break;const fr=frameAt(i);
+    const x=p2[0]-fr.ex*(HALF-0.25),z=p2[1]-fr.ez*(HALF-0.25);const y=roadY(x,z);cyl(pb,"#ef6a1c",x,y+0.33,z,0.17,0.62,G_CONE);cyl(pb,"#f4f4f0",x,y+0.42,z,0.115,0.09);box(pb,"#2a2a2a",x,y+0.02,z,0.42,0.04,0.42);nc++;}
+  ST.cones=nc;
+  for(const zz of [-500,-466.3,-430.5]){let si=0,sdd=1e9;roadPts.forEach((p,i)=>{const d=Math.abs(p[1]-zz);if(d<sdd){sdd=d;si=i;}});const p3=roadPts[si],fr=frameAt(si);
+    const x=p3[0]-fr.ex*(HALF+1.0),z=p3[1]-fr.ez*(HALF+1.0);tLamp(x,z,Math.atan2(-fr.ez,fr.ex),roadY(x,z));}}
 /* 바닥 인레이(데칼): 교표, 잎, 다리 발치 바닥 틀 */
 {// 교표: 다리 사이 캠퍼스 쪽, 연못 앞. 북쪽(정문 밖)에서 볼 때 바로 읽힘: 그림 오른쪽 = 서쪽(-X), 그림 위 = 남쪽(+Z)
   const EZc=10.6,EW=11.2;const [cx,cz]=toW(0,EZc);const eb=Buf();decal(eb,cx,cz,-EX,-EZ,NX,NZ,EW,EW,(s2,t2)=>[s2,t2],(x,z)=>deckY(x,z)+0.014,4);
