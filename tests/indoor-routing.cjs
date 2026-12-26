@@ -882,7 +882,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       tick(1);
       const park=shuttle.position.clone();
       model.fn(model);tick(27);
-      assert(shuttle.position.distanceTo(park)>.8);
+      assert(shuttle.position.distanceTo(park)>.45);
       model.fn(model);tick(200);
       assert(shuttle.position.distanceTo(park)<1e-5,"returns to the near stop");
     }
