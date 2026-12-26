@@ -69,7 +69,7 @@ for(const practice of [false,true]){
     n:practice?L("두레문예관 연습실","Dure rehearsal room"):L("두레문예관 공연장","Dure black box"),
     sub:practice?L("드럼과 건반을 조합하고 공연장으로 가져가세요","Mix drums and keys, then take your loop to the stage"):
       L("객석 통로 계단을 따라 무대까지 내려가 보세요","Take the aisle steps down to the stage"),
-    h:H,far:practice?undefined:70,bounds:{x0:-X,x1:X,z0:-Z,z1:Z},level:practice?null:climb,
+    h:H,far:practice?undefined:70,bright:practice?1:.62,live:!practice,bounds:{x0:-X,x1:X,z0:-Z,z1:Z},level:practice?null:climb,
     spawn:practice?{x:0,z:5.4,cam:0,pitch:.0}:{x:-2.4,z:10.55,cam:-.14,pitch:-.27},
     liftSpawn:practice?{x:4.6,z:-5.0,cam:2.53,pitch:.0}:{x:6.6,z:-9.4,cam:2.3,pitch:.02},
     cams:[
@@ -112,7 +112,7 @@ for(const practice of [false,true]){
           for(const s of sides){
             at(1.0,y-UP/2,RUN/2,deck,s*2.4,(y-UP/2)/2,z-RUN/4);
             for(const [q,w] of [[y-UP/2,z-RUN/2],[y,z]])at(1.0,.018,.03,nose,s*2.4,q-.006,w+.012);
-            c.part("step-light",s*2.4,y-UP+.05,z-RUN/2-.002,{yaw:pi,age:.05});
+            c.part("step-light",s*2.4,y-UP+.05,z-RUN/2-.002,{yaw:pi,age:.05});c.lamp(s*2.4,y-UP+.05,z-RUN/2-.03,.08,.03,{c:0xffe2b0,i:7});
             c.part("rail-bars",s*6.66,y,z+RUN/2,{yaw:pi/2,size:[RUN,1,1],c:0x17181a,age:.06});
           }
         }
@@ -141,15 +141,14 @@ for(const practice of [false,true]){
         for(const z of bars)for(let i=0;i<4;i++)c.part("grid-pipe",-6.45+i*4.3,6.35,z,{size:[4.3,1,1],age:.05});
         for(const x of [-5.6,0,5.6])for(let i=0;i<5;i++)c.part("grid-pipe",x,6.41,-8.4+i*4.1,{yaw:pi/2,size:[4.1,1,1],age:.05});
         // 묶음 둘과 낱개: 앞쪽 걸이봉에서 무대를 비춘다
-        for(const s of sides)for(let i=0;i<5;i++)c.part("spot-stage",s*(2.2+i*.62),6.35,1.4,{yaw:pi-s*(.10+i*.07),age:.06});
-        for(const [x,z,y] of [[-5.2,-1.6,pi+.5],[-.4,-1.6,pi],[5.0,-1.6,pi-.5],[-6.2,4.6,pi+.2],[6.2,4.6,pi-.2],[0,4.6,pi]])c.part("spot-stage",x,6.35,z,{yaw:y,age:.06});
-        for(const s of sides)c.lamp(s*3.4,5.9,1.2,2.4,.25,{c:0xffdcae,i:2.6,down:1});c.lamp(0,5.9,-1.6,6,.25,{c:0xffdcae,i:1.6,down:1});
+        const beam=(x,z,a,i)=>c.lamp(x+Math.sin(a)*.25,5.86,z+Math.cos(a)*.25,.15,.15,{c:0xffe6c2,i});
+        for(const s of sides)for(let i=0;i<5;i++){const a=pi-s*(.10+i*.07);c.part("spot-stage",s*(2.2+i*.62),6.35,1.4,{yaw:a,age:.06});beam(s*(2.2+i*.62),1.4,a,16);}
+        for(const [x,z,y] of [[-5.2,-1.6,pi+.5],[-.4,-1.6,pi],[5.0,-1.6,pi-.5],[-6.2,4.6,pi+.2],[6.2,4.6,pi-.2],[0,4.6,pi]]){c.part("spot-stage",x,6.35,z,{yaw:y,age:.06});beam(x,z,y,10);}
         for(let i=0;i<8;i++){
           const x=(i-3.5)*1.35;c.part("spot-par",x,6.35,-7.0,{c:0xffdca8,age:.05});
-          cyl(.098,.098,.012,bulbs[i],x,6.35-.24-.045,-7.0+.055,{rx:.90,cast:false});
+          cyl(.098,.098,.012,bulbs[i],x,6.35-.24-.045,-7.0+.055,{rx:.90,cast:false});c.lamp(x,6.02,-6.92,.18,.18,{c:0xffd6a2,i:16});
         }
-        c.lamp(0,6.0,-7.0,10,.25,{c:0xffc58a,i:1.6,down:1});
-        for(const x of [-5.4,0,5.4])for(const z of [4.6,8.6])c.lamp(x,6.2,z,.5,.5,{c:0xffe9cf,i:.55,down:1});
+        for(const x of [-5.4,0,5.4])for(const z of [4.6,8.6]){c.part("downlight",x,H-.004,z,{s:1.4,age:.05});c.lamp(x,H-.03,z,.2,.2,{c:0xffeed8,i:5});}
         const cone=new T.CylinderGeometry(.10,1.05,5.6,low?12:24,1,true);
         haze=flat(0xffffff,tex(32,128,(g,w,h)=>{const v=g.createLinearGradient(0,0,0,h);v.addColorStop(0,"#ffffff66");v.addColorStop(.23,"#ffffff30");v.addColorStop(.87,"#ffffff0e");v.addColorStop(1,"#ffffff00");g.fillStyle=v;g.fillRect(0,0,w,h);}));
         Object.assign(haze,{transparent:true,depthWrite:false,blending:T.AdditiveBlending});
@@ -165,7 +164,7 @@ for(const practice of [false,true]){
         spot({id:"lift",x:6.6,z:-10.75,r:.9,n:studio,fn(){IndoorAccess.goFloor(id,other);return false;}});
       }
       function rehearsal(){
-        const wall=c.surf("paint",{c:0xe7e4dc}),floor=P(12,14.4,c.surf("maple",{c:0xc49a68}),0,0,0,{rx:-pi/2});floor.name="floor";c.floor(floor);
+        const wall=c.surf("paint",{c:0xe7e4dc}),floor=P(12,14.4,c.surf("maple",{c:0xc49a68,tint:1}),0,0,0,{rx:-pi/2});floor.name="floor";c.floor(floor);
         for(const s of sides)P(14.4,H,wall,s*X,H/2,0,{ry:-s*pi/2});P(12,H,wall,0,H/2,Z,{ry:pi});P(12,14.4,c.surf("ceil-600",{c:0xe9e8e3}),0,H,0,{rx:pi/2});
         // 앞쪽 벽: 미닫이창 셋과 바깥 산
         const y0=1.0,y1=2.55;P(12,y0,wall,0,y0/2,-Z);P(12,H-y1,wall,0,(H+y1)/2,-Z);for(const [a,b] of [[-6,-4.62],[-1.74,-1.38],[1.38,1.74],[4.62,6]])P(b-a,y1-y0,wall,(a+b)/2,(y0+y1)/2,-Z);
@@ -183,7 +182,7 @@ for(const practice of [false,true]){
         for(let i=0;i<7;i++)c.part("panel-acoustic",X,.62,-5.4+i*1.35,{yaw:-pi/2,size:[1.25,1.85,1],c:i%2?0x8b8f8a:0x55606a,age:.06});
         for(let i=0;i<4;i++)c.part("panel-acoustic",-3.9+i*1.3,.62,Z,{yaw:pi,size:[1.2,1.85,1],c:0xb7a98f,age:.06});
         for(const s of sides)at(.012,.10,14.4,mat(0x6f6a60,.7),s*(X-.007),.05,0);
-        for(const x of [-3.6,0,3.6])for(const z of [-4.8,-1.6,1.6,4.8]){c.part("light-panel",x,H,z,{size:[1.195,0,.295],c:0xfffdf6,age:.03});c.lamp(x,H-.02,z,1.2,.3,{c:0xfff8ec,i:1.1,down:1});}
+        for(const x of [-3.6,0,3.6])for(const z of [-4.8,-1.6,1.6,4.8]){c.part("light-panel",x,H,z,{size:[1.195,0,.295],c:0xfffdf6,age:.03});c.lamp(x,H-.02,z,1.19,.29,{c:0xfffaf1,i:1.1});}
         for(const [x,z] of [[-1.8,0],[1.8,0]])c.part("ac-cassette",x,H,z,{age:.05});
         // 보면대, 접이의자, 풍물 악기 거치대, 세워 둔 의자 더미
         for(const s of sides)for(const [z,a] of [[-.2,.3],[1.5,.5]]){c.part("music-stand",s*2.3,0,z,{yaw:-s*a,c:0x1b1c1f,age:.06});c.part("chair-fold",s*2.45,0,z+.66,{yaw:pi-s*a*.8,c:0x232527,age:.08});solid(s*1.95,s*2.75,z-.25,z+.95);}
@@ -205,7 +204,7 @@ for(const practice of [false,true]){
       const dz=-4.4+oz,kz=-4.6+oz;
       c.part("drums",-2.56,0,dz,{c:0x1f6f63,age:.05});
       const plates=[[-.80,.86,-.16,.89,0,0],[-.80,.835,-.16,.89,pi,0],[-.52,1.18,.34,1.02,.22,.17],[.62,1.10,.24,1.27,.26,-.20]].map(([x,y,z,s,rx,rz])=>{
-        const m=c.partMesh("cymbal");m.scale.setScalar(s);m.rotation.set(rx,0,rz);c.add(m,-2.56+x,y,dz+z,off);m.rotation.set(rx,0,rz);m.userData.live=true;m.userData.rx=rx;return m;});
+        const m=c.partMesh("cymbal",{m:.8,r:.26});m.scale.setScalar(s);m.rotation.set(rx,0,rz);c.add(m,-2.56+x,y,dz+z,off);m.rotation.set(rx,0,rz);m.userData.live=true;m.userData.rx=rx;return m;});
      c.part("drum-seat",-2.62,0,dz-.86,{age:.05});solid(-3.75,-1.45,dz-1.15,dz+.75);
       if(practice){c.part("piano-upright",2.65,0,kz-.35,{age:.05});c.part("piano-bench",2.65,0,kz+.72,{c:0x17181b,age:.05});solid(1.85,3.45,kz-.45,kz+1.0);}
       else{c.part("stage-keys",2.65,0,kz,{age:.05,yaw:-.12});c.part("drum-seat",2.72,0,kz-.72,{age:.05});c.part("amp",4.15,0,kz-.5,{yaw:-.25,age:.06});c.part("amp",-4.6,0,dz-.3,{yaw:.3,age:.06});solid(1.9,4.55,kz-1.05,kz+.32);solid(-5.0,-4.2,dz-.6,dz);}

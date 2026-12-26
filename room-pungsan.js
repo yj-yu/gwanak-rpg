@@ -29,8 +29,8 @@ Rooms.register("gw-pungsan",{
     const kit={...c,flat,night:hour<6||hour>=18,rain:PlayKit.rain(),
       jet:M(0x242735,.65),black:M(0x171c22,.6),gold:M(0xd8a358,.3,{metalness:.35}),
       silver:M(0xb1b6b8,.34,{metalness:.28}),milk:M(0xfff8e9),red:M(0xa23e27,.31),
-      plaster:c.surf("plaster",{c:0xf0eeea}),beam:flat(0xfffcdf)};
-    kit.plaster.side=T.DoubleSide;
+      plaster:c.surf("plaster",{c:0xf0eeea,side:T.DoubleSide}),beam:flat(0xfffcdf)};
+    
     hall(kit);forecourt(kit);
     const control=stage(kit);
     spot({id:"rack",n:mix,x:-.50,z:-2.09,r:.58,pick:[-1.8,.7,-1.68,1.3,1.58,1.1],
@@ -140,7 +140,7 @@ function hall(c){
     rim.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),tilt);
     const light=cyl(r,r,.075,lens,x,h-.088,-d,{seg:32,cast:false});
     light.quaternion.copy(rim.quaternion);
-    c.lamp(x,h-.16,-d,1.7*r,1.7*r,{c:0xf6fbff,i:c.night?.6:4,down:1});
+    c.lamp(x,h-.16,-d,1.7*r,1.7*r,{c:0xf6fbff,i:3});
     panel(5*r,5*r,bloom,x,h-.176,-d,{rx:pi/2});
     panel(6*r,4.6*r,pool,x+.26,.013,-d+.42,{rx:-pi/2});
     cyl(1.01*r,r,.004,spot,
@@ -149,7 +149,7 @@ function hall(c){
   // 검은 기둥등 여섯: 키가 1.0~2.2m 로 제각각이고 위 0.35m 가 빛난다
   for(const [x,z,h] of [[-2.03,-.36,1.35],[-.18,-.34,2.15],[3.8,-.34,1.05],[4.55,-.62,1.75],[5.62,-1.62,2.2],[8.17,-2.19,1.45]]){
     c.shadow(x,z,.81,.57);c.part("lamp-post",x,0,z,{size:[1,h,1],age:.05});c.solid(x-.11,x+.11,z-.11,z+.11);
-    c.lamp(x,h-.2,z,.12,.12,{c:0xfff4e2,i:.9});
+    c.lamp(x,h+.02,z,.12,.12,{c:0xfff4e2,i:5,down:0});
   }
   stairs(c);
   entrance(c);
@@ -346,7 +346,7 @@ function stage(c){
   const hats=[];
   for(const [x,h,z,r,rx,rz] of [[.80,.86,.16,.89,0,0],[.52,1.18,-.34,1.02,-.22,-.17],[-.62,1.10,-.24,1.27,-.26,.20]]){
     const swing=c.group(kx+x,h,kz+z);swing.userData.live=true;
-    const plate=c.partMesh("cymbal");plate.scale.setScalar(r);c.add(plate,0,0,0,{to:swing,cast:false});plate.rotation.set(rx,0,rz);hats.push(swing);
+    const plate=c.partMesh("cymbal",{m:.8,r:.26});plate.scale.setScalar(r);c.add(plate,0,0,0,{to:swing,cast:false});plate.rotation.set(rx,0,rz);hats.push(swing);
   }
   c.part("cymbal",kx+.80,.835,kz+.16,{q:[1,0,0,0],s:.89,age:.05});
   // 앰프와 스피커, 마이크

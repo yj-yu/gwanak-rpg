@@ -25,12 +25,12 @@ function reframe(){
     if(document.querySelector('#rmCams button[data-cam="'+id+'"][aria-pressed="true"]'))Rooms.setCam(id);
   }
 }
-const H=3.06,bounds={x0:-26.5,x1:10.9,z0:-13.1,z1:10.3};
+const H=3.06,bounds={x0:-26.85,x1:11.25,z0:-13.45,z1:10.65};// 벽보다 0.35m 바깥(구운 빛의 벽 지도가 진열장 뒷면에 걸리지 않게)
 Rooms.register("gw-kyujanggak",{
   dong:"103",batch:true,first:true,icon:"📜",kits:["in-show","in-show-old","indoor"],
   n:L("규장각 지하 1층 전시실","Kyujanggak B1 Gallery"),
   sub:L("안내대 앞에서 오른쪽으로 돌면 전시가 시작돼요","Turn right at the desk to start the exhibition"),
-  bounds,h:H,spawn:{x:-24.42,z:-10.16,cam:-pi/2+.123,pitch:-.054},
+  bounds,h:H,bright:.66,spawn:{x:-24.42,z:-10.16,cam:-pi/2+.123,pitch:-.054},
   cams:[
     {id:"book",n:L("그림책","Folio"),viewSpot:()=>"folio",get pos(){return bookEye();},get look(){return [lens().offset,1.22,-2.2];}},
     {id:"art",n:L("산수 영상","Landscape film"),viewSpot:()=>"screen",get pos(){return filmEye();},look:[0,2.0,-6.43]},
@@ -50,9 +50,9 @@ Rooms.register("gw-kyujanggak",{
     const sequence=n=>()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
     const random=sequence(103);
     // 재료: 꿀색 대리석, 회녹색 철판, 회백 패널, 적갈색 나무 문틀, 로비 화강석
-    const honey=c.surf("marble",{c:0xc6a675}),band=c.surf("granite",{c:0x8b8781}),lobby=c.surf("granite",{c:0xa7a199}),
+    const honey=c.surf("marble",{c:0xbb9966}),band=c.surf("granite",{c:0x8b8781}),lobby=c.surf("granite",{c:0xa7a199}),
       stone=c.surf("granite",{c:0xa5a29d}),wallM=c.surf("paint",{c:0xcfcabd}),olive=c.surf("paint",{c:0xaba892}),
-      cream=c.surf("paint",{c:0xe8e2d3}),portal=c.surf("wood-panel",{c:0x7c5136}),oak=c.surf("deco-oak",{c:0xa8764c}),
+      cream=c.surf("paint",{c:0xeeebe4}),portal=c.surf("wood-panel",{c:0x7c5136}),oak=c.surf("deco-oak",{c:0xa8764c,tint:1}),
       base=mat(0x211f1c,.6),nickel=mat(0xb9babb,.3,{metalness:.75}),seam=mat(0x9c988d,.45,{metalness:.4}),shade=mat(0x2b2621,.7),
       red=mat(0x8d3324),paper=mat(0xf3e9d2),ivory=mat(0xf0dcb0),tea=mat(0xc89742);
     const beam=(w,h,d,m,x,y,z,ry=0)=>B(w,h,d,m,x,y,z,{cast:false,ry});
@@ -102,7 +102,7 @@ Rooms.register("gw-kyujanggak",{
         const u=(i-(w>4.4?.5:0))*w*.5+(k%2?.22:-.22);
         p((k+i)%4===1?"map-sheet":"board-"+"abc"[(k+i)%3],u,y+(k+i)%4===1?y+.12:y+.16,-.712,{s:(k+i)%4===1?.94:.9});
       }
-      const s=Math.sin(a),q=Math.cos(a);c.lamp(x-.08*s,2.33,z-.08*q,w-.2,.05,{ry:a,c:0xfff0d8,i:.8,down:1});
+      const s=Math.sin(a),q=Math.cos(a);c.lamp(x-.10*s,2.285,z-.10*q,w-.2,.08,{ry:a,c:0xfff7ec,i:.9});
     }
     // 바깥 고리: 위 넷, 오른쪽 셋, 아래 다섯, 왼쪽 하나. 안쪽: 영상실 둘레 둘
     const row=(centres,w,at)=>centres.forEach(u=>at(u,w));
@@ -154,7 +154,7 @@ Rooms.register("gw-kyujanggak",{
       beam(.24,.16,3.36,nickel,x+.03,2.50,-10.16);beam(.20,.012,3.3,nickel,x+.03,.007,-10.16);
     }
     sliding(-20.72,true);beam(.23,H-2.58,3.32,stone,-20.695,(H+2.58)/2,-10.16);
-    sliding(-26.36,false);
+    sliding(-26.36,false);P(3.2,2.42,mat(0xd9d3c6,.9),-26.47,1.21,-10.16,{ry:pi/2});P(3.2,.5,mat(0x9a958c,.6),-26.465,.25,-10.16,{ry:pi/2});
     // 안내대, 의자, 소책자 선반
     beam(.62,.96,2.40,oak,-16.52,.48,-11.86);beam(.74,.035,2.52,mat(0xd9d5ca,.35),-16.52,.978,-11.86);beam(.60,.08,2.36,base,-16.53,.04,-11.86);
     beam(.03,.34,.54,mat(0x17181a,.4),-16.42,1.24,-12.2);beam(.05,.16,.06,base,-16.38,1.06,-12.2);beam(.2,.012,.22,base,-16.38,1.0,-12.2);
@@ -167,7 +167,7 @@ Rooms.register("gw-kyujanggak",{
     beam(4.7,1.62,.05,portal,-23.6,1.66,-13.06);
     for(let i=0;i<4;i++)c.part("map-sheet",-23.6+(i-1.5)*1.09,i%2?2.34:1.0,-13.03,{s:1.05,age:.05,q:i%2?[0,0,1,0]:[0,0,0,1]});
     c.part("card-wall",-20.98,1.25,-13.08,{s:1.3,age:.04});c.part("stanchion",-25.4,0,-12.25,{age:.05});c.part("stanchion",-21.8,0,-12.25,{age:.05});
-    beam(3.6,.022,.022,red,-23.6,.80,-12.25);solid(-25.55,-21.65,-13.1,-12.12);
+    beam(3.6,.022,.022,red,-23.6,.80,-12.25);for(let i=0;i<4;i++){c.part("spot",-23.6+(i-1.5)*1.25,H,-11.75,{yaw:pi,c:0xf0efec,age:.04});c.lamp(-23.6+(i-1.5)*1.25,H-.2,-11.85,.08,.08,{c:0xfff7ec,i:14});}solid(-25.55,-21.65,-13.1,-12.12);
 
     // 책상형 진열장 두 개씩 세 벌과 그 위 긴 설명판
     const plate=basic(tex(1024,176,(g,w,h)=>{
@@ -186,7 +186,7 @@ Rooms.register("gw-kyujanggak",{
       }
       P(3.5,.60,plate,x-.455*s,1.72,z-.455*k,{ry:a});
       const w=1.95*Math.abs(k)+.47*Math.abs(s),d=1.95*Math.abs(s)+.47*Math.abs(k);solid(x-w,x+w,z-d,z+d);
-      c.lamp(x-.1*s,H-.02,z-.1*k,3.2,.06,{ry:a,c:0xfff1dc,i:.7,down:1});
+      c.lamp(x-.05*s,1.36,z-.05*k,3.4,.03,{ry:a,c:0xfff7ec,i:.9});
     }
     desks(-3.61,-1.17,pi/2);desks(0,3.71,pi);
     for(const i of sides){const p=put(i*.955,-6.05,0);p("case-desk",0,0,0,{size:[1.9,1,1],c:0x3f3833,age:.08});p("scroll-open",0,.935,-.02,{rx:.347});p("card",.5,.81,.27,{});}
@@ -198,7 +198,7 @@ Rooms.register("gw-kyujanggak",{
       c.part("slot",(x0+x1)/2,H,(z0+z1)/2,{size:[len,1,1],yaw:wide?0:pi/2,age:.04});
       const k=Math.max(2,Math.round(len/1.7));
       for(let i=0;i<k;i++){const t=(i+.5)/k,x=x0+(x1-x0)*t,z=z0+(z1-z0)*t;c.part("spot",x,H-.002,z,{yaw:aim+(i%2?.22:-.22),c:0xf0efec,age:.04});
-        if(i%2===0)c.lamp(x+Math.sin(aim)*.08,H-.2,z+Math.cos(aim)*.08,.10,.10,{c:0xffefd6,i:1.1,down:1});}
+        c.lamp(x+Math.sin(aim)*.10,H-.20,z+Math.cos(aim)*.10,.08,.08,{c:0xfff7ec,i:9});}
     };
     slot(-14.0,-11.15,9.0,-11.15,pi);slot(-14.0,-7.85,3.6,-7.85,0);slot(8.95,-11.15,8.95,8.35,pi/2);slot(5.1,-7.85,5.1,5.5,-pi/2);
     slot(-19.0,8.35,8.95,8.35,0);slot(-14.0,5.5,3.6,5.5,pi);slot(-18.75,-5.0,-18.75,2.9,-pi/2);slot(-16.05,-5.0,-16.05,2.9,pi/2);
@@ -206,8 +206,10 @@ Rooms.register("gw-kyujanggak",{
     for(const x of [-24.82,-22.4,-19.3,-16.4,-12.6,-9.2,-5.8,-2.4,1.0,4.4,7.05])for(const z of [-10.2,-9.5,-4.4,-1.2,2.0,6.95]){
       const foyer=x<-20.7;if(foyer!==(z===-10.2)&&(foyer||z===-10.2))continue;
       if(foyer?z>-7:x<-15&&z>-7&&Math.abs(x+17.4)>2||x>-15&&x<4.2&&z>-7&&z<4.5)continue;
-      c.part("downlight",x,H,z,{s:.9,age:.04});c.lamp(x,H-.01,z,.12,.12,{c:0xfff0da,i:1,down:1});
+      c.part("downlight",x,H,z,{s:.9,age:.04});c.lamp(x,H-.01,z,.14,.14,{c:0xfff7ec,i:foyer?12:9});
     }
+    // 막힌 영상실 안의 등: 보이지 않지만 구운 빛의 평균과 반사 그림이 방 한가운데(영상실)를 기준으로 셈한다
+    for(const x of [-12.6,-9.5,-6.4])for(const z of [-4.6,-1.2,2.2])c.lamp(x,H-.01,z,.14,.14,{c:0xfff7ec,i:9});
     // 바닥 매입등(영상실 둘레)
     for(let i=0;i<6;i++)c.part("uplight",-13.6+i*3.1,.001,4.82,{s:.7,age:.05});
 
@@ -287,6 +289,7 @@ Rooms.register("gw-kyujanggak",{
     const film=P(fw,fh,face,0,2.06,-6.49);film.userData.live=true;
     const haze=tex(256,64,(g,w,h)=>{for(let i=0;i<26;i++){const x=random()*w,y=20+random()*30,r=10+random()*26,f=g.createRadialGradient(x,y,0,x,y,r);f.addColorStop(0,"rgba(255,250,232,.20)");f.addColorStop(1,"rgba(255,250,232,0)");g.fillStyle=f;g.fillRect(0,0,w,h);}},1,1);
     const mist=new T.MeshBasicMaterial({map:haze,transparent:true,depthWrite:false,toneMapped:false}),veil=P(fw,fh,mist,0,2.06,-6.482);veil.userData.live=true;
+    c.window(0,2.06,-6.44,fw,fh,{ry:0,sky:.16});
     const calm=!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     c.anim(t=>{if(!calm)haze.offset.x=t*.012%1;});
     spot({id:"screen",pick:[0,2.06,-6.45,fw,fh,.2],x:0,z:-5.12,n:L("영상 빛깔 바꾸기","Change the film's light"),r:.84,fn(){
@@ -303,7 +306,7 @@ Rooms.register("gw-kyujanggak",{
     beam(2.70,.34,.03,metal,0,.62,z-.35);solid(-1.54,1.54,z-.67,z+.67);
     c.part("book-pile",-1.12,1.018,z-.05,{c:0x31507a,yaw:.17,age:.05});c.part("card",-.98,1.018,z+.42,{age:.04});
     c.part("seal-box",1.10,1.018,z-.08,{c:0xc9a55a,age:.05,s:1.05});beam(.20,.022,.18,red,1.12,1.03,z+.26);beam(.16,.012,.14,mat(0x5a1510,.6),1.12,1.044,z+.26);
-    c.lamp(0,H-.01,z,.5,.5,{c:0xffefd8,i:1.3,down:1});for(const x of [-.7,.7])c.part("downlight",x,H,z+.2,{s:1,age:.04});
+    for(const x of [-.7,.7]){c.part("downlight",x,H,z+.2,{s:1,age:.04});c.lamp(x,H-.01,z+.2,.14,.14,{c:0xfff7ec,i:14});}
     const cradle=c.group(0,1.227,z);
     cradle.rotation.x=-1.076;
     B(1.704,.89,.05,green,0,0,-.061,{to:cradle});

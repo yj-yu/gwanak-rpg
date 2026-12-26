@@ -21,7 +21,7 @@ for(const lower of [false,true]){
   kits:["indoor","indoor-desk","indoor-fix","indoor-door","indoor-floor","in-show-stage",...(lower?[]:["indoor-store","indoor-small","in-art"])],
   sub:lower?L("사랑채에서 만든 곡을 다섯 개의 종으로 연주해 보세요.","Play your Sarangchae tune on five bells."):
    L("색깔 핀으로 여덟 박자를 채우고 지하 다인홀로 내려가세요.","Set eight beats with coloured pins, then take the lift down to Dain Hall."),
-  bounds:{x0:-8,x1:8,z0:-depth,z1:depth},spawn:{x:0,z:lower?8.9:3.55,cam:0,pitch:lower?-.03:-.047},
+  bounds:{x0:-8,x1:8,z0:-depth,z1:depth},bright:lower?.86:1,spawn:{x:0,z:lower?8.9:3.55,cam:0,pitch:lower?-.03:-.047},
   liftSpawn:{x:-4,z:depth-2.05,cam:-.43,pitch:-.04},
   cams:[...lower?[walk("show",show,0,.02),walk("lights",lights,0,.14),walk("seat",seat,0,-.04)]:
     [walk("edit",edit,0,-.05),walk("play",play,.31,-.02),walk("guide",guide,.2,.04)],
@@ -40,7 +40,7 @@ function build(c,lower,depth,dest){
   field=lower?c.surf("ceil-tile",{c:0x9c8e70}):c.surf("wood-perf",{c:0xc9a274}),white=c.surf("paint",{c:0xf1efe9}),
   cove=flat(lower?0xe9ffdf:0xfff0d4),dark=M(0x1d1e20,.5),steel=M(0xb9bcbe,.32,{metalness:.75}),brass=M(0xc79a4c,.33,{metalness:.55});
  const at=(w,h,l,m,x,y,z,o=off)=>B(w,h,l,m,x,y,z,o);
- const floor=P(16,depth*2,lower?c.surf("porcelain",{c:0x4f4f50}):c.surf("oak",{c:0xb78f63}),0,0,0,{rx:-pi/2});floor.name="floor";c.floor(floor);
+ const floor=P(16,depth*2,lower?c.surf("porcelain",{c:0x4f4f50}):c.surf("oak",{c:0xb78f63,tint:1}),0,0,0,{rx:-pi/2});floor.name="floor";c.floor(floor);
  P(16,H,wall,0,H/2,-depth);P(16,H,wall,0,H/2,depth,{ry:pi});
  if(lower)for(const s of sides)P(depth*2,H,wall,8*s,H/2,0,{ry:-s*pi/2});
  // 천장: 가운데가 한 단 높고 그 틈에 간접등이 숨는다. 낮은 쪽 끝은 둥글다
@@ -49,11 +49,11 @@ function build(c,lower,depth,dest){
   at(8-IN,H-F,depth*2,white,s*(8+IN)/2,(H+F)/2,0);at(IN*2,H-F,depth-DEEP,white,0,(H+F)/2,s*(depth+DEEP)/2);
   c.cyl((H-F)/2,(H-F)/2,DEEP*2,white,s*IN,(H+F)/2,0,{rx:pi/2,seg:16,cast:false});c.cyl((H-F)/2,(H-F)/2,IN*2,white,0,(H+F)/2,s*DEEP,{rz:pi/2,seg:16,cast:false});
   at(.03,.03,DEEP*2-.4,cove,s*(IN-(H-F)/2-.03),H-.03,0);at(IN*2-.4,.03,.03,cove,0,H-.03,s*(DEEP-(H-F)/2-.03));
-  c.lamp(s*(IN-.25),H-.04,0,.10,DEEP*2-.4,{c:lower?0xeaffdf:0xffecc8,i:.55});c.lamp(0,H-.04,s*(DEEP-.25),IN*2-.4,.10,{c:lower?0xeaffdf:0xffecc8,i:.55});
+  c.lamp(s*(IN-(H-F)/2-.03),H-.05,0,.05,DEEP*2-.4,{c:lower?0xf0ffe8:0xfff0d4,i:1.1});c.lamp(0,H-.05,s*(DEEP-(H-F)/2-.03),IN*2-.4,.05,{c:lower?0xf0ffe8:0xfff0d4,i:1.1});
   // 걸레받이
   at(.022,.12,depth*2,wood,s*7.988,.06,0);at(16,.12,.022,wood,0,.06,s*(depth-.012));
  }
- const light=(x,y,z,s,i)=>{c.part("downlight",x,y,z,{s,age:.04,c:0xfff3de});c.lamp(x,y-.012,z,.15*s,.15*s,{c:0xfff1da,i,down:1});};
+ const light=(x,y,z,s,i)=>{c.part("downlight",x,y,z,{s,age:.04,c:0xfff3de});c.lamp(x,y-.012,z,.14*s,.14*s,{c:0xfff6ea,i:i*6});};
  for(let j=0;j<(lower?6:3);j++)for(const x of [-3.7,0,3.7])light(x,H-.004,(j-(lower?2.5:1))*(lower?2.7:3),1.55,1.5);
  for(const s of sides)for(let j=0;j<(lower?8:5);j++)light(s*6.8,F,(j-(lower?3.5:2))*2.7,.85,.8);
  for(const s of sides)for(const x of [-4,-1.3,1.3,4])light(x,F,s*(depth-1.15),.85,.8);
@@ -115,7 +115,7 @@ function sarangchae(c){
   }
  }
  // 앞쪽: 나무살 벽과 낮은 무대
- P(9.2,H,slat,0,H/2,-6.985);at(6.4,.15,3.0,wood,0,.075,-5.45);at(6.42,.012,3.02,c.surf("maple",{c:0xc9a274}),0,.153,-5.45);solid(-3.2,3.2,-6.95,-3.95);
+ P(9.2,H,slat,0,H/2,-6.985);at(6.4,.15,3.0,wood,0,.075,-5.45);at(6.42,.012,3.02,c.surf("maple",{c:0xc9a274,tint:1}),0,.153,-5.45);solid(-3.2,3.2,-6.95,-3.95);
  word("hall",2.7,0,2.76,-6.96);
  // 악보판: 여덟 박자, 다섯 음. 핀만 움직인다
  for(const s of sides){at(.05,BOARD+1.06,.05,wood,s*1.74,(BOARD+1.06)/2,-4.12);at(.05,.05,.70,wood,s*1.74,.025,-4.12);}
@@ -192,7 +192,7 @@ function dain(c){
  c.part("table-meet",0,0,bz,{size:[2.7,.73,.9],c:0xd8c19c,age:.06});c.part("bell-frame",0,top,bz,{s:k,c:0xa9744e,age:.05});solid(-1.4,1.4,bz-.5,bz+.5);
  const bells=[],flashes=[];
  for(let j=0;j<5;j++){
-  const x=(j-2)*.24*k,bell=c.partMesh("bell-hang",{c:palette[j]});bell.scale.setScalar(k*(1.12-.07*j));c.add(bell,x,top+.395*k,bz);bell.userData.live=true;bells.push(bell);
+  const x=(j-2)*.24*k,bell=c.partMesh("bell-hang",{m:.8,r:.28});bell.scale.setScalar(k*(1.12-.07*j));c.add(bell,x,top+.395*k,bz,{cast:false});bell.userData.live=true;bells.push(bell);C(.066,.070,.024,colours[j],0,-.142,0,{to:bell,cast:false});
   const flash=C(.20,.20,.01,colours[j],(j-2)*SW*112/768,SY+SH*(.5-236/320),-depth+.14,{rx:pi/2,cast:false});flash.userData.live=true;flash.visible=false;flashes.push(flash);
  }
  c.anim(()=>{
