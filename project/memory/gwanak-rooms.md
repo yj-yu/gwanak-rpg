@@ -16,3 +16,11 @@ metadata:
 - 테스트: `node tests/roomsnode.js`(브라우저 없음), `tests/roomstest.js`(스크린샷 4장). 2026-12-11 브라우저 테스트 5개 통과, 스크린샷으로 조명과 문 색, 시작 카메라를 손봤다. 두 모듈은 data-idle 맨 앞(게임이 뜨자마자 입구가 생기게).
 - 다음 후보: 다른 동아리 동방(동아리 자료에 방 자료만 얹기), 기숙사 방 3D, 멀티에서 같은 방 사람 보이기.
 Related: [[gwanak-clubs]] [[gwanak-snupi]]
+## 실내를 실물대로(2026-12-26, 사용자 "내부도 똑같도록 자료를 찾고, 잘 수정해줘")
+- `rooms-look.js`(window.RoomLook, 방에 처음 들어갈 때 indoor-access.js 가 읽음)가 build(c) 에 도구를 더한다: `def.kits`(블렌더 부품 묶음), `c.part`, `c.partMesh`, `c.surf`(CC0 결 29종, 세계 좌표 상자 매핑, `tools/indoor_tex.py`), `c.window`, `c.lamp`, `def.sun`. 부품 목록은 `docs/kit-indoor.md`.
+- 빛은 굽는다: `python3 tools/room-bake/bake.py 62-1@2` → `room-light/<방 id>.bin.gz`. C 광선 추적(bake.c)이 방 전체의 간접광 격자(평균 색과 치우친 쪽, 3D 텍스처 둘)와 바닥, 천장, 네 벽의 빛 지도 한 장, 반사용 둘레 그림을 만든다. 배치, 색, 창, 등을 고치면 다시 굽는다. 구운 방은 실시간 등과 그림자를 계산하지 않는다(def.live=true 면 더한다). 아바타는 격자에서 선 자리의 빛을 읽는다.
+  - 등 기구 부품만 놓고 c.lamp 를 빠뜨리면 빛이 나지 않는다. 밝기는 방마다 평균을 맞추고 `def.bright` 로 낮추거나 높인다. 천장 판 높이와 def.h 가 다르면 천장이 성긴 격자로 그려져 얼룩진다.
+  - 여러 동이 같은 모양을 쓰면 `def.light` 로 구운 파일을 나눠 쓴다. `?roombake=0` 이면 굽지 않은 모습.
+- `Rooms.prepare(def)`: 부품과 빛을 받고, 방을 8ms 씩 끊어 짓고(build 가 function* 이면 yield 마다), 셰이더를 미리 컴파일한 뒤 연다. 그동안 캠퍼스 화면은 계속 움직인다.
+- 부품 무대: 방은 렌더러가 따로라 `Kit.stage(renderer,scene,...)` 로 묶음을 새로 올린다. 실내에서는 KIT_IN 으로 빗물 자국과 흙때를 끈다.
+- 사진 자료는 눈으로만 보고 사실(크기, 재료, 색, 배치)만 옮겼다. 작품, 유물, 책 표지, 상호는 지어낸 것이다.

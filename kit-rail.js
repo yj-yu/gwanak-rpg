@@ -220,6 +220,10 @@ function treads(f){
       for(let j=0;j<n;j++){const l=f.W*j/n-f.W/2,cells=Math.max(1,Math.round(f.W/n/w));for(let i=0;i<cells;i++){const o0=l+f.W/n*i/cells,o1=l+f.W/n*(i+1)/cells,y0=yAt(f,q,o0),y1=yAt(f,q,o1),L=Math.hypot(o1-o0,y1-y0),g=Math.atan2(y1-y0,o1-o0)/2,p=pt(f,(q.t0+q.t1)/2,(o0+o1)/2),e=hash(p[0]*5,p[1]*5);
         b.put(id,p[0],(y0+y1)/2-rise+.007,p[1],{q:[s*Math.sin(g),s*Math.cos(g),c*Math.sin(g),c*Math.cos(g)],size:[L,rise,D],c:id==="step-deck"?0x7a5442:undefined,wall:true,age:.2+e*.4,far:NEAR});}}}});}
   cnt("treads",f.steps.length);}
+// 답사로 적은 계단(campus-dressing.js): 가까이서 보이는 디딤판과 양옆 난간
+API.steps=(f,rail)=>{if(API.failed)return;if(!F){waiting.push(()=>API.steps(f,rail));return;}treads(f);if(!rail||rail==="none")return;
+  for(const s of [1,-1]){const o=s*(f.W/2-.08),S=SPAN[rail]||1.5,n=Math.max(1,Math.round(f.L/S)),P=[];for(let k=0;k<=n;k++){const t=.12+(f.L-.24)*k/n,q=pt(f,t,o),j=Math.min(f.steps.length-1,Math.floor(t/f.L*f.steps.length));P.push([q[0],f.steps[j].y[0],q[1]]);}
+    if(rail==="hand"){for(const p of P)post("post-ss",p,.87,yawTo(P[0],P[P.length-1]),{keep:1,...FAR});for(let k=1;k<P.length;k++)lay("pipe-ss",lift(P[k-1],.87),lift(P[k],.87),{keep:1,...FAR});}else API.guard(STYLE[rail]?rail:"ssbar",P,{p:{keep:1}});}};
 /* 손잡이가 지날 높이: 디딤판 코를 잇는 선. 계단참에서는 평평하다 */
 function line(f,o,step){const S=f.steps,P=[];if(!S.length)return P;f.deep??=S.map(q=>q.t1-q.t0).sort((a,b)=>a-b)[S.length>>1]>.7;let last=-9;
   if(f.deep){const t0=S[0].t0+.16,t1=S[S.length-1].t1-.16,n=Math.max(1,Math.round((t1-t0)/step));for(let k=0,j=0;k<=n;k++){const t=t0+(t1-t0)*k/n;while(j<S.length-1&&S[j].t1<t)j++;P.push([t,yAt(f,S[j],o)]);}}// 디딤판이 깊어 비탈길 같은 계단: 기둥은 고르게, 손잡이는 평균 기울기로

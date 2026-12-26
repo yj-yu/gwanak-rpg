@@ -18,3 +18,16 @@ metadata:
 - 점검: `node tests/dressing-unit.cjs`(브라우저 없이 약 30초), `node tests/run.js tests/dressingtest.js 출력폴더`(GFX=low).
 - 낙엽, 바크, 흙 조각의 계절 색(2026-12-26): `ground-detail.js` 의 dressHook 이 재질 `dress-ground` 에 이어 붙어 봄, 여름에는 군데군데 걷어 밑의 풀이 보이게 하고 가을, 겨울에는 거의 그대로 둔다. 계절별 양은 같은 파일 UNDER. 단장 셰이더의 `vG` 이름을 바꾸면 같이 고친다(`node tests/veg-shader.cjs` 가 본다).
 - 먼 나무 십자판(farTree)은 옛 잎 아틀라스 자리를 읽어 흰 꽃 칸까지 그리므로(흰 막대사탕) `nature-kit.js` farCross 가 싼 나무 꼴로 바꾼다.
+## 로드뷰 답사(2026-12-26, 사용자 "구석구석이 다 똑같도록, 담장도 똑같고, 모든게 같도록 개선해")
+모든 찻길과 주요 보행로를 카카오 로드뷰로 보고 담장, 울타리, 난간, 옹벽, 보도 포장, 가로수, 길가 물건을 실제 자리에 적는다. 규칙으로 세운 것 가운데 실물에 없는 것은 뺀다.
+- `dressing/src/zNN.json` 에 더해진 항목(검사는 `tools/dressing_build.py --check`)
+  - `walls` {t,h,p,c?,top?,fence?}: stone rubble concrete form liner block brick gabion boulder render, 두겁 granite conc tile none, 담 위 울타리
+  - `fences` {t,h,p,c?,base?}: greenmesh link iron bal flat ssbar ssbal glass timber rope cable open design guardrail panel, base 는 밑 콘크리트 턱
+  - `cut` {k:[fence rail wall hedge shrub tree stone prop],p,w}: 줄 둘레 띠에서 규칙과 옛 모듈이 세운 것을 뺀다
+  - `walks` {t,p,w}: 보도와 보행로 포장(mix redbrick grey light granite asphalt concrete deck soil gravel)
+  - `roads` {r,half,left,right,lanes?,parking?,p?}: 잰 차도 반폭과 보도 폭(0 이면 없음), p 는 잰 중심선(갈림길 점은 원래 좌표 그대로)
+  - `kit` [id,x,z,yaw,{s,c}?]: 길가 부품 하나씩. 관목은 종 이름, 바위는 rock-*, land-*
+  - `stairs` {t,a,b,w,n?,rail?,side?}: a 아래 가운데, b 위 가운데
+- 흐름: cut, walks, roads 는 구역을 읽기 전에 알아야 해서 `survey-data.js` 하나로 굽고 `survey.js`(window.Survey.cut, pave, road, apply)가 읽는다. 읽는 쪽: kit.js 의 put(규칙으로 놓는 rail, street, yard 부품), kit-rail.js 의 guard 와 wbeam, trees.js, kit-nature.js, real-details.js(OSM 담), roads.js(폭, 보도, 포장, 중심선), road-wear.js(포장 무늬 셰이더).
+- 답사로 적은 것은 자리를 옮기지 않는다(건물 안과 차도 위만 비운다. 줄의 6할이 차도 위면 중앙분리대로 보고 그대로). 부품에는 `keep:1` 을 준다. 안 주면 자기 둘레의 cut 에 지워진다.
+- 거리뷰 화면은 눈으로만 보았고 저장소에 넣지 않았다. 본 자리와 촬영 연월 기록은 `docs/survey/zNN.md`.
