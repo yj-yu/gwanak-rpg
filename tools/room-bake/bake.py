@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""실내 빛 굽기: python3 tools/room-bake/bake.py <동[@층]> [...] [--rays 1.0] [--keep]
+"""실내 빛 굽기: python3 tools/room-bake/bake.py <동[@층][:갈래]> [...] [--rays 1.0] [--keep]
+  갈래는 여러 동이 같이 쓰는 방에만: 302:lecture, 220:lab, 14:general
   방을 띄워 모양과 빛깔, 창(c.window), 등(c.lamp), 해(def.sun)를 뽑고(dump.cjs) C 로 짠 광선 추적(bake.c)으로 빛을 구해 room-light/<방 id>.bin.gz 와 index.json 에 적는다. 방 하나에 30초~3분(CPU 둘).
   방의 배치, 색, 창, 등을 고치면 다시 구워야 한다. 게임은 rooms-look.js 가 읽는다. 밝기는 방마다 평균을 맞추고, 어두운 방은 def.bright(0.5~1.3)로 낮춘다.
 파일: 'RLT1', JSON 길이, JSON, 격자 둘(RGBA8: 색의 제곱근 / 치우친 쪽), 지도 그림(webp), 둘레 그림(webp)"""
@@ -70,7 +71,7 @@ def bake(where,rays,keep):
         G=F
     lum=np.array([.2126,.7152,.0722],np.float32)
     # 밝기 맞추기: 바닥과 벽 평균 B 를 목표로
-    a=sum((M[k][0]@lum)[M[k][1]>0].mean()*w for k,w in ((0,.45),(2,.12),(3,.12),(4,.12),(5,.12),(1,.07)) if (M[k][1]>0).any());k=q.get('target',.66)/max(a,1e-6)
+    a=sum((M[k][0]@lum)[M[k][1]>0].mean()*w for k,w in ((0,.45),(2,.12),(3,.12),(4,.12),(5,.12),(1,.07)) if (M[k][1]>0).any());k=float(q.get('target',.66)/max(a,1e-6))
     top=lambda v:float(np.percentile(v,99.7))*1.25
     pos,ah=shelf({i:S[i] for i in S},max(1024,min(2048,max(w for w,h in S.values())+0)));aw=max(x+w for x,y,w,h in pos.values());A=np.zeros((ah,aw,3),np.float32);sA=min(9.,max(top(M[i][0])*k for i in M));rise=0;al=np.full((ah,aw),255,np.uint8)
     for i,(x,y,w,h) in pos.items():A[y:y+h,x:x+w]=M[i][0]*k
