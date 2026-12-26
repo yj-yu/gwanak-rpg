@@ -114,19 +114,31 @@ API.prepareFacade=function(materials,mesh){
     else if(patch(m,3))seen.set(m,3);
   }
 };
+// 잎 덩어리인가: 비스듬한 노멀이 절반을 넘는 둥근 꼴이고 심은 색도 초록이어야 한다.
+// 예전에는 정점 20~600개인 색칠한 인스턴스를 모두 수관으로 보아 기둥, 난간, 창틀에도 잎 무늬가 씌워졌다
+const ROUND=new WeakMap(),cL=new T.Color();
+function leafy(o){
+  const g=o.geometry,N=g.attributes.normal;if(!N||!o.count)return false;
+  let round=ROUND.get(g);
+  if(round===undefined){let n=0;for(let i=0;i<N.count;i++){const y=Math.abs(N.getY(i));if(y>.12&&y<.97)n++;}ROUND.set(g,round=n>N.count*.5);}
+  if(!round)return false;
+  let green=0,k=0;const step=Math.max(1,o.count>>4);
+  for(let i=0;i<o.count;i+=step,k++){o.getColorAt(i,cL);cL.multiply(o.material.color);if(cL.g>cL.r*1.05&&cL.g>cL.b*1.1)green++;}
+  return green>k*.5;
+}
+API.isFoliage=leafy;
 function collect(winter){const fx=FX();
   // 길: 웅덩이(보통, 높음) 또는 눈(겨울)
   if(fx.pud||winter)G.scene.traverse(o=>{if(o.isMesh&&/^roads-(asphalt|sidewalk)$/.test(o.name)&&o.material&&!Array.isArray(o.material))enqueue(o.material,2,o);});
   // 건물: 벽 밑 그늘 + 창문 유리 반사(보통, 높음) 또는 지붕 눈(겨울)
   if((fx.ao&&U.gpHM.value)||winter)for(const b of G.B||[]){const root=b.mesh;if(!root)continue;root.traverse(o=>{if(!o.isMesh||o.isInstancedMesh)return;const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)enqueue(m,3,o);});}
-  // 수목/관목(벚나무, 가로수, 철쭉, 개나리 + 랜드마크 CANOPY): 잎 덩어리 질감과 투과광, 아래쪽 그늘
-  if(fx.ao)G.scene.traverse(o=>{const m=o.material;if(!m||Array.isArray(m)||m.map||!m.isMeshLambertMaterial||m.userData.gwTree||m.userData.gpKind)return;
-    if(m.userData.gpFoliage){enqueue(m,4,o);return;}
-    // Street furniture shares one Lambert material across its bikes, bins and lamps.
-    if(!o.isInstancedMesh||!o.instanceColor||o.parent?.name==="streetscape"||o.userData.gwGrass||o.userData.gwImp)return;
-    const g=o.geometry;if(!g||!g.attributes||!g.attributes.position)return;
-    const c=g.attributes.position.count;if(c<20||c>600)return;
-    enqueue(m,4,o);});
+  // 사진 없이 색만 칠한 관목 덩어리: 잎 질감과 투과광, 아래쪽 그늘. 재질을 다른 물건과 나눠 쓰면 건드리지 않는다
+  if(fx.ao){const use=new Map();
+    G.scene.traverse(o=>{const m=o.material;if(!m||Array.isArray(m)||m.map||!m.isMeshLambertMaterial||m.userData.gwTree||m.userData.gpKind)return;
+      const c=o.geometry?.attributes?.position?.count||0;
+      const leaf=m.userData.gpFoliage||o.isInstancedMesh&&o.instanceColor&&o.parent?.name!=="streetscape"&&!o.userData.gwGrass&&!o.userData.gwImp&&c>=20&&c<=600&&leafy(o);
+      if(!leaf)use.set(m,null);else if(use.get(m)!==null)use.set(m,o);});
+    for(const [m,o] of use)if(o)enqueue(m,4,o);}
   if(!winter)return;
   // 겨울: 땅, 산, 그 밖의 큰 고정 메시(반지름 8m 넘는 것: 광장, 계단, 데크, 운동장)
   const v=new T.Vector3();G.scene.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!o.geometry||!o.material||/^roads-/.test(o.name))return;
@@ -368,7 +380,7 @@ function tick(){if(!G||document.hidden)return;const now=performance.now();const 
 
 /* ───────── 설정 > 화면 > 추가 효과 ───────── */
 API.set=function(v){API.on=!!v;try{localStorage.setItem(LS,JSON.stringify({on:API.on}));}catch(e){}if(!API.on){releasePending(true);if(GL.halo)GL.halo.visible=false;if(GL.ghosts)GL.ghosts.visible=false;}syncUI();};
-API.snow=v=>{SNOW.manual=v==null?null:clamp(+v,0,1);if(v!=null)SNOW.v=SNOW.manual;return SNOW.v;};
+API.snow=v=>{if(v===undefined)return SNOW.v;/* 읽기만 */SNOW.manual=v===null?null:clamp(+v,0,1);if(v!==null)SNOW.v=SNOW.manual;return SNOW.v;};
 API.birds=()=>{if(!G)return 0;birdInit();spawnFlock(true);return BD.flocks.length;};
 function syncUI(){const seg=document.getElementById("ui-gfxplus-seg");if(!seg)return;seg.querySelectorAll("button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===API.on));}
 function injectUI(){const row=document.getElementById("ui-gfx-row");if(!row||document.getElementById("ui-gfxplus-row"))return;

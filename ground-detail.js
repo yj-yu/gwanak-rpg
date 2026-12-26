@@ -34,7 +34,7 @@ function sampler(t,srgb,R){t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.Linear
 
 const U={gdPack:{value:null},gdArr:{value:null},gdNrm:{value:null},gdMask:{value:null},gdMB:{value:new T.Vector4(0,0,1,1)},
   gdPr:{value:new T.Vector4(1e6,1e6,-1e6,-1e6)},gdT:{value:Array.from({length:7},()=>new T.Color())},gdMean:{value:LAYERS.map(()=>new T.Vector3(.2,.2,.2))},
-  gdUnder:{value:new T.Vector3()},gdMoss:{value:new T.Color()},dAsph:{value:null},dPave:{value:null},dAmt:{value:1},dDry:{value:0}};
+  gdUnder:{value:new T.Vector3()},gdSnow:{value:0},gdMoss:{value:new T.Color()},dAsph:{value:null},dPave:{value:null},dAmt:{value:1},dDry:{value:0}};
 API.uniforms=U;
 
 /* 낮음: 잔디, 흙, 낙엽, 아스팔트의 명암비(평균 0.5)를 한 장에 */
@@ -190,9 +190,9 @@ function hook(mat){
    같은 재질에 고리를 이어 붙여 세계 좌표 잡음으로 군데군데 걷어 내 밑의 풀, 이끼(위 셰이더)가 보이게 하고, 남은 곳은 색을 밝힌다. 가을에는 거의 그대로 둔다 */
 function dressHook(mat){
   if(mat.userData.gdDress)return;mat.userData.gdDress=1;const prev=mat.onBeforeCompile,key=mat.customProgramCacheKey;
-  mat.onBeforeCompile=function(sh,r){prev.call(this,sh,r);sh.uniforms.gdUnder=U.gdUnder;
+  mat.onBeforeCompile=function(sh,r){prev.call(this,sh,r);sh.uniforms.gdUnder=U.gdUnder;sh.uniforms.gdSnow=U.gdSnow;
     sh.vertexShader="varying vec2 vGdW;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvGdW=(modelMatrix*vec4(position,1.0)).xz;");
-    sh.fragmentShader=`varying vec2 vGdW;uniform vec3 gdUnder;
+    sh.fragmentShader=`varying vec2 vGdW;uniform vec3 gdUnder;uniform float gdSnow;
 float gdDH(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float gdDN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gdDH(i),gdDH(i+vec2(1,0)),f.x),mix(gdDH(i+vec2(0,1)),gdDH(i+vec2(1,1)),f.x),f.y);}
 `+sh.fragmentShader.replace("#include <alphamap_fragment>",`{ float gl=floor(vG.y+0.5),litter=step(1.5,gl)*step(gl,2.5)+step(3.5,gl)*step(gl,4.5),soil=step(gl,0.5);
@@ -200,7 +200,8 @@ float gdDN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(g
     float n=gdDN(vGdW/6.3)*0.42+gdDN(vGdW/1.9+7.0)*0.34+gdDN(vGdW*1.7+3.0)*0.24,cut=0.5+gdUnder.z*(litter>0.5?0.17:0.02)-0.22*(1.0-gdUnder.z);
     diffuseColor.a*=mix(0.04+0.30*(1.0-gdUnder.z),1.0,smoothstep(cut-0.09,cut+0.09,n));
     float lum=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722));
-    diffuseColor.rgb=mix(lum*vec3(1.14,0.98,0.74),diffuseColor.rgb,0.45)*mix(1.0,gl>3.5?2.1:1.45,litter);
+    vec3 dry=mix(lum*vec3(1.14,0.98,0.74),diffuseColor.rgb,0.45)*mix(1.0,gl>3.5?2.1:1.45,litter);
+    diffuseColor.rgb=mix(dry,diffuseColor.rgb,clamp(gdSnow*1.5,0.0,1.0));// 눈이 덮은 만큼은 흰 채로 둔다
   } }
 #include <alphamap_fragment>`);};
   mat.customProgramCacheKey=function(){return key.call(this)+"|gd";};mat.needsUpdate=true;}
@@ -212,7 +213,7 @@ API.install=async function(G,ground,paveTiles){
   if(!low&&!(await buildArrays(R)&&await paveTiles(U)))low=true;
   if(low&&!await buildPack(R))return false;
   API.low=low;U.dDry.value=window.TEXTURES?.dry||0;applySeason();buildMask(G,R);scanTrees(G);hook(ground.material);
-  let busy=false,n=0;setInterval(async()=>{applySeason();if(++n%6===0&&n<200)scanTrees(G);
+  let busy=false,n=0;setInterval(async()=>{applySeason();U.gdSnow.value=+window.GfxPlus?.snow?.()||0;if(++n%6===0&&n<200)scanTrees(G);
     const want=lowNow();if(want===API.low||busy)return;busy=true;
     try{if(want?await buildPack(R):await buildArrays(R)&&await paveTiles(U)){API.low=want;ground.material.needsUpdate=true;}}finally{busy=false;}},1000);
   API.ready=true;return true;};

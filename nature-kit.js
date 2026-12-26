@@ -318,7 +318,7 @@ function broadTree(b,sp,near,crownOnly,r){
     if(sp.leader&&near)b.limb([top,[0,H*.62,0],[0,H*.93,0]],t=>base*.8*(1-.85*t),5,()=>bark*.7);
   }
   if(!sp.hang){// 잎 덩이 자리는 두 모양이 같다. 먼 모양은 덩이마다 화면을 보는 카드 한 장, 가까운 모양은 카드 예닐곱 장을 둥글게 두른다
-    const N=crownOnly?22:20,size=.41;
+    const N=crownOnly?(SMALL?16:22):SMALL?14:20,size=SMALL?.47:.41;// 낮음은 덩이를 줄이고 조금 크게(그루당 삼각형 12개 덜)
     for(let i=0;i<N;i++){
       const t=(i+.5)/N,s=.5-.5*Math.cos(Math.PI*(.21+.72*t)),a=i*GOLD+f2,inner=i%6===5,k=inner?.35:.74,R=Math.max(0,reach(a,s)-.10)*(k+.12*spare[i*2])/.86,y=low+span*(.5+(s-.5)*.76),w=size*(.74+.50*spare[i*2+1]);
       const c=[Math.cos(a)*R,y*H,Math.sin(a)*R],[n]=shade([c[0]*1.3,mid+(c[1]-mid)*1.25,c[2]*1.3]),dark=(.44+.56*ramp(.08,.40,R))*(.70+.34*t);// 수관 안쪽과 밑은 그늘
