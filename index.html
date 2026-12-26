@@ -676,6 +676,7 @@ else{const bl=Math.max(2,4*sx),k=bl>=6?4:2,ao=document.createElement("canvas");a
   tc.save();tc.globalCompositeOperation="source-atop";tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality="high";tc.drawImage(ao,0,0,TEX,tex.height);tc.restore();ao.width=ao.height=0;}
 /* ───────── three.js 장면 ───────── */
 const canvas=$("c"),renderer=new THREE.WebGLRenderer({canvas,antialias:!MOBILE,powerPreference:"high-performance"});
+renderer.debug.checkShaderErrors=!!navigator.webdriver||/[?&]glcheck=1/.test(location.search);// 셰이더마다 오류 글을 받아 오느라 그림칩을 기다리던 것. 자동 테스트와 ?glcheck=1 에서만 켠다
 renderer.setPixelRatio(Math.min(MOBILE?1:2,devicePixelRatio||1));renderer.shadowMap.enabled=true;renderer.shadowMap.type=MOBILE?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.AgXToneMapping!==undefined?THREE.AgXToneMapping:THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
 const scene=new THREE.Scene();scene.matrixAutoUpdate=false; // The campus uses a fixed world origin.
