@@ -211,9 +211,13 @@ const SPECIES={
   oak:{cells:[1,0,4],twig:[8,9],ratio:1.2,shape:[1.08,.42],low:.30,lump:1.7},
   magnolia:{cells:[6,4],twig:[9,8],ratio:1.25,shape:[.8,.55],low:.2},
   willow:{cells:[11],twig:[8,9],ratio:1.12,shape:[1.3,.5],low:.2,hang:1},
+  plane:{cells:[2,1],twig:[8,9],ratio:1.25,shape:[1.05,.42],low:.28,lump:1.5},
+  buckeye:{cells:[4,1],twig:[9,8],ratio:1.6,shape:[.72,.6],low:.2,leader:1},
+  crape:{cells:[0],twig:[8,9],bark:1,ratio:1.05,shape:[1.3,.5],low:.36,lean:2,lump:1.4},
   pine:{needle:1,cells:[0,1,4],ratio:1.5,form:"pads"},
   fir:{needle:1,cells:[2,7,11],bark:1,ratio:1.95,form:"cone",rise:-.16},
-  metasequoia:{needle:1,cells:[3,10],twig:[8,9],bark:1,ratio:2.5,form:"cone",rise:.3,flare:1.2}};
+  metasequoia:{needle:1,cells:[3,10],twig:[8,9],bark:1,ratio:2.5,form:"cone",rise:.3,flare:1.2},
+  juniper:{needle:1,cells:[5,6],bark:1,ratio:1.7,form:"cone",rise:0}};
 const ALIAS={broad:"zelkova",redmaple:"maple",zel:"zelkova",acer:"maple"};
 const SHRUBS={
   boxwood:{cells:[7],box:.62,h:.75,w:.95},euonymus:{cells:[6,7],box:.7,h:1.1,w:1.2},
@@ -222,7 +226,8 @@ const SHRUBS={
 const HEDGE_LEN=1.1;
 Object.assign(PAL,{redmaple:[[.01,.42,.30],[.01,.36,.24],[.0,.62,.34],[.05,.15,.32]],
   metasequoia:[[.23,.42,.42],[.26,.36,.30],[.055,.52,.36],[.06,.14,.34]],magnolia:[[.24,.42,.42],[.27,.36,.30],[.11,.45,.38],[.08,.1,.36]],
-  fir:[[.33,.26,.30],[.34,.24,.26],[.33,.22,.26],[.33,.16,.30]]});
+  fir:[[.33,.26,.30],[.34,.24,.26],[.33,.22,.26],[.33,.16,.30]],juniper:[[.29,.34,.28],[.29,.33,.25],[.28,.28,.24],[.24,.22,.26]],
+  plane:[[.24,.48,.42],[.25,.42,.30],[.10,.55,.40],[.08,.12,.36]],buckeye:[[.25,.48,.40],[.27,.44,.27],[.11,.62,.40],[.08,.12,.36]],crape:[[.17,.42,.38],[.27,.40,.29],[.03,.64,.40],[.07,.16,.42]]});
 const speciesOf=kind=>SPECIES[kind]?kind:ALIAS[kind]||"zelkova";
 const vegKind=(kind,o)=>o&&SHRUBS[kind]?kind:speciesOf(kind);
 
