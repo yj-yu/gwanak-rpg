@@ -72,14 +72,16 @@ num=lambda *v:all(isinstance(q,(int,float)) and not isinstance(q,bool) and math.
 poly=lambda P,n:isinstance(P,list) and len(P)>=n and all(isinstance(q,list) and len(q)==2 and num(*q) for q in P)
 def joints():
     n={}
+    # 찻길끼리 만나는 점만 묶는다. 계단이나 보행로만 붙은 점은 옮겨도 되고, 그때 생기는 틈은 ground 로 잇는다
     for r in D['r']:
-        for i,q in enumerate(r['p']):k=(round(q[0]*2),round(q[1]*2));n[k]=n.get(k,0)+1
+        if r['t'] in WD:
+            for q in r['p']:k=(round(q[0]*2),round(q[1]*2));n[k]=n.get(k,0)+1
     return n
 JOINT=joints()
 def moved(q):
     """옮긴 중심선이 갈림길과 양 끝을 그대로 지나는지. 어긋나면 이유를 돌려준다"""
     o=D['r'][q['r']]['p'];k=lambda c:(round(c[0]*2),round(c[1]*2));have={k(c) for c in q['p']}
-    miss=[c for i,c in enumerate(o) if (i in (0,len(o)-1) or JOINT[k(c)]>1) and k(c) not in have]
+    miss=[c for i,c in enumerate(o) if (i in (0,len(o)-1) or JOINT.get(k(c),0)>1) and k(c) not in have]
     return f'갈림길 점이 빠짐 r{q["r"]} {miss[:4]}' if miss else None
 def check(J,size):
     """형식 오류 목록, 뺄 항목 목록을 돌려준다. 뺄 항목은 J 에서 지운다"""
