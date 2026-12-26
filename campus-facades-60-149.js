@@ -14,10 +14,12 @@ const profiles={
   testing:{tile:58,panel:["#737571","#4f5655",.46,.76],windows:[[.48,.49,1.45,3.28,0,.64],[1.80,.49,2.77,3.28,0,.64]],frame:"#d8d5cb",glass:2},
   // 104 has warm orange brick below a band of pale aluminium hopper lights.
   semiconductor:{tile:59,brick:[[165,98,72],"#a18b79",.14],windows:[[.035,1.28,3.565,2.56,3,.72]],frame:"#d7d5be",glass:3},
-  biology:{tile:60,panel:["#e6e5dd","#bdc0b9",1.2,.95],windows:[[.32,1.24,3.25,2.59,2,.78]],frame:"#858e88",glass:2},
+  // 105동(카카오 로드뷰 2026-08, 1213023547): 가로로 긴 은색 금속판, 폭 2.3m 짙은 창과 위쪽 고정창. 층 높이 5.2m 에 맞춘 비례다.
+  biology:{tile:60,metal:1,panel:["#d2d8dd","#8f999f",1.8,.76],windows:[[.60,.17,2.93,2.28,1,.70]],frame:"#3f454a",glass:2},
   power:{tile:61,panel:["#dbd5bd","#b8b49e",1.20,.76],windows:[[.03,1.16,3.57,2.66,2,.70]],frame:"#826d53",glass:2},
   materials:{tile:62,panel:["#e0e1d9","#c3c6be",1.2,.62],windows:[[.11,1.54,3.49,2.43,1,0]],frame:"#9fa69e",glass:1},
-  media:{tile:63,panel:["#c9bba3","#aa9d89",.9,.76],windows:[[.05,1.03,3.55,2.67,2,.57]],frame:"#705a50",glass:1},
+  // 132동(카카오 로드뷰 2026-08, 1213023559): 옅은 분홍빛 화강석과 끊김 없는 띠창. 창 아래 3할은 여닫는 짙은 창.
+  media:{tile:63,panel:["#d9cec7","#b4a8a0",1.2,.475],windows:[[0,.95,3.6,2.76,1,.30]],frame:"#4d433e",glass:1},
   automation:{tile:64,panel:["#e3e2d9","#bfc3bc",1.2,.76],windows:[[.03,1.08,3.57,2.81,2,.70]],frame:"#657c80",glass:1},
   energy:{tile:65,brick:[[166,104,83],"#ab9588",.13],windows:[[.31,.87,3.27,2.89,1,.73]],frame:"#c9c3b4",glass:0},
   language:{tile:66,brick:[[143,112,98],"#ac9788",.11],windows:[[.40,.85,3.17,2.80,1,.67]],frame:"#a8a89c",glass:0},
@@ -49,5 +51,5 @@ function wallTile(id,tile,tiles){
   const entry=buildings[id];
   return entry&&tile===tiles[entry[1]]?profiles[entry[0]].tile:tile;
 }
-window.CampusFacades60={paint,wallTile,tiles:Object.values(profiles).map(p=>[p.tile,!!p.brick])};
+window.CampusFacades60={paint,wallTile,tiles:Object.values(profiles).map(p=>[p.tile,!!p.brick,!!p.metal])};
 })();
