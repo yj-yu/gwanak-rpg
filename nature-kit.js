@@ -753,7 +753,10 @@ if(Woodland)(function(){
     requestAnimationFrame(tick);if(document.hidden||!window.__g)return;
     try{
       if(now>nextAdopt){nextAdopt=now+(now-t0<120000?2500:9000);seasons();adopt();}
-      if(heroOn)heroes();
+      // trees.js 가 나무를 맡으면 가까운 나무 모양을 따로 그리지 않는다(관목, 생울타리는 그대로)
+      const taken=window.Trees&&window.Trees.active;
+      if(taken){if(HERO.shown){for(const h of HERO.meshes.values()){h.count=0;h.visible=false;}HERO.shown=0;U_HERO.value.z=0;}}
+      else if(heroOn)heroes();
     }catch(e){if(!tick.warned){tick.warned=1;console.warn("[veg]",e);}}
   }
   seasons();adopt();if(window.requestAnimationFrame)requestAnimationFrame(tick);
