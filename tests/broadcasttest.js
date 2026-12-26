@@ -17,10 +17,12 @@ const fs=require("node:fs"),path=require("node:path");
   await p.goto(url.href,{waitUntil:"commit"});
   await p.waitForFunction(()=>window.Rooms?.state().room==="gw-broadcast"&&Rooms.state().resident&&Rooms.state().calls>0);
   const [ck,s]=await p.evaluate(()=>[Rooms.check(),Rooms.state()]);
-  console.log(ck,s);assert(!ck.spawnBlocked&&!ck.unreachable.length&&s.saved>100);
+  console.log(ck,s);assert(!ck.spawnBlocked&&!ck.unreachable.length);
+  // Panels, lights and desks are kit parts. Each family is one draw.
+  const parts=await p.evaluate(()=>Rooms.live().look?.parts.length||0);assert(parts>250,"kit parts "+parts);
   async function shot(name){
     const calls=await p.evaluate(()=>Rooms.state().calls);
-    console.log(name,calls);assert(calls>0&&calls<140);
+    console.log(name,calls);assert(calls>0&&calls<60);
     if(dir&&dir!=="."){fs.mkdirSync(dir,{recursive:true});await p.screenshot({path:path.join(dir,name+".png")});}
   }
   async function go(i,id,x,z){
