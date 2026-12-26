@@ -35,6 +35,7 @@ metadata:
   - `stairs` {t,a,b,w,n?,rail?,side?}: a 아래 가운데, b 위 가운데
   - `trees` 항목 끝의 1: 로드뷰로 본 가로수. 보도 안 구덩이와 턱 바로 뒤에도 선다(표시가 없으면 항공사진으로 읽은 나무라 길에서 비켜 세운다)
   - `roads` 의 `finish`: 찻길 바닥 red(붉은 미끄럼 방지) block(블록) band(검은 띠) sett(잔돌). `a`,`b` 가 있으면 그 사이만, `side` left/right 면 그쪽 차로만(red 만). 폭은 그대로 두고 바닥만 적으려면 `half` 를 뺀다. survey-data.js 의 roads 일곱째 값부터(바닥, 쪽, 토막 가운데 선)
+  - 노면 선(2026-12-26 밤): `marks` {r, centre, left, right, a, b} 는 길 r 의 가운데 선(none yellow double ydash wdash white)과 가장자리 선(none yellow white yellow2)을 정한다. 적지 않은 것은 원래대로, `a`,`b` 가 있으면 그 사이만. `bays` {r, side, w 2.1, len 5.5, c, a, b} 는 턱에 붙은 평행 주차 칸(긴 선과 칸막이, len 0 이면 긴 선만). `lines` {p, c, w .15, dash, gap} 는 따로 긋는 줄(주차장 칸, 빗금 섬, 유도선). 색 이름 yellow white blue red pink green. left, right 는 길의 점 순서 기준. roads.js 의 surveyPaint 가 그린다
   - `tables` {p,w,red?,ramp?}: 고원식 횡단보도. 6m 안에 지도 횡단이 있으면 그것을 돋우고 없으면 새로 긋는다. w 는 흰 줄 폭, 오르막은 노란 흰 줄(red 면 붉은 바탕에 흰 세모), ramp 는 오르막 길이(없으면 0.85m)
   - `humps` {p,striped?,w?}: 과속방지턱(길이 3.6m). w 가 있으면 p 를 가운데로 그 폭만(주차 칸을 비운다), 없으면 찻길 가득
   - `drains` {r,side,w?,a?,b?}: 턱 앞 격자 덮개 측구를 길 번호와 쪽으로. roads.js 의 턱 메시에 같이 그려 호출이 늘지 않는다(결은 road-wear.js PAINT 의 v<-3.9). 그쪽 가장자리선은 노란 실선이 된다

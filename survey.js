@@ -4,11 +4,12 @@
    Survey.cut(종류,x,z) 빼야 하는 자리인가. 종류: fence rail wall hedge shrub tree stone prop (답사 자료가 직접 놓은 것은 부르는 쪽에서 묻지 않는다)
    Survey.drain(x,z) 턱 앞 격자 덮개 측구의 폭 m(없으면 0)
    Survey.finish(길 번호,x,z) 찻길 바닥 [종류 1 red 2 block 3 band 4 sett, 쪽 0 온 폭 1 왼쪽 2 오른쪽] (없으면 undefined), Survey.tables 고원식 횡단보도, Survey.humps 과속방지턱
+   Survey.mark(길 번호,x,z) 가운데 선과 양쪽 가장자리 선의 종류, Survey.bays 길가 평행 주차 칸, Survey.lines 따로 긋는 선(이름은 dressing_build.py 의 MKC, MKS, LC 순서)
    Survey.pave(x,z) 보도 포장 종류 번호(0 이면 원래대로, 1 mix 2 redbrick 3 grey 4 light 5 granite 6 asphalt 7 concrete 8 deck 9 soil 10 gravel 11 block 12 band 13 sett 14 dot), Survey.walks 포장 줄, Survey.lamps 답사로 놓은 등(streetscape.js 가 밤 불빛을 켠다). ?survey=0 끄기. 점검 tests/survey-unit.cjs */
 (function(root){
 "use strict";
 const D=root.SurveyData,off=!D||/[?&]survey=0/.test(root.location?.search||""),C=16;
-const API=root.Survey={off,mask:0,kinds:D?.k||[],paves:D?.t||[],walks:[],lamps:[],cut:()=>false,pave:()=>0,drain:()=>0,lot:()=>false,skips:[],road:()=>undefined,finish:()=>undefined,ends:()=>[],tables:[],humps:[],apply(){},hidden:()=>false};
+const API=root.Survey={off,mask:0,kinds:D?.k||[],paves:D?.t||[],walks:[],lamps:[],cut:()=>false,pave:()=>0,drain:()=>0,lot:()=>false,skips:[],road:()=>undefined,finish:()=>undefined,ends:()=>[],tables:[],humps:[],marked:()=>false,mark:()=>undefined,bays:[],lines:[],apply(){},hidden:()=>false};
 if(off)return;
 const line=f=>{const o=[];let x=0,z=0;for(let i=0;i<f.length;i+=2){x+=f[i];z+=f[i+1];o.push([x/10,z/10]);}return o;};
 const key=(i,j)=>i*8192+j,BIT=Object.fromEntries(D.k.map((k,i)=>[k,1<<i]));
@@ -21,6 +22,11 @@ API.road=r=>ROAD.get(r);// 길 번호(campus.json 의 r 순서)의 잰 폭
 // 찻길 바닥: 길 전체이거나 가운데 선 토막(9번째 값). 토막은 그 선 위의 점에서만 맞다
 const FIN=new Map();for(const q of D.roads||[])if(q[6]){if(!FIN.has(q[0]))FIN.set(q[0],[]);FIN.get(q[0]).push({v:[q[6],q[7]||0],p:q[8]&&line(q[8]),g:q[8]&&grid([[1,8,q[8]]])});}
 API.finish=(r,x,z)=>FIN.get(r)?.find(f=>!f.g||hit(f.g,x,z,()=>true))?.v;
+// 노면 선: 길 번호와 자리마다 [가운데, 왼쪽 가장자리, 오른쪽 가장자리](0 원래대로), 길가 평행 주차 칸, 따로 긋는 선. roads.js 가 그린다
+const span=f=>f&&grid([[1,8,f]]),within=(g,x,z)=>!g||hit(g,x,z,()=>true)>0,MARK=new Map();
+for(const [r,c,l,q,f] of D.marks||[]){if(!MARK.has(r))MARK.set(r,[]);MARK.get(r).push({v:[c,l,q],g:span(f)});}
+API.marked=r=>MARK.has(r);API.mark=(r,x,z)=>MARK.get(r)?.find(m=>within(m.g,x,z))?.v;
+API.bays=(D.bays||[]).map(([r,side,w,len,c,f])=>{const g=span(f);return {r,right:side===2,w:w/10,len:len/10,c,on:(x,z)=>within(g,x,z)};});API.lines=(D.lines||[]).map(([c,w,dash,gap,f])=>({c,w:w/100,dash:dash/10,gap:gap/10,p:line(f)}));
 API.ends=r=>(FIN.get(r)||[]).flatMap(f=>f.p?[f.p[0],f.p[f.p.length-1]]:[]);// 바닥이 바뀌는 자리(그 점에서 길을 끊어 그린다)
 API.tables=(D.tables||[]).map(([x,z,w,red,ramp])=>({p:[x/10,z/10],w:w/10,red:!!red,ramp:(ramp||0)/10}));API.humps=(D.humps||[]).map(([x,z,striped,w])=>({p:[x/10,z/10],striped:!!striped,w:(w||0)/10}));
 // 중심선이 실제 포장과 어긋난 길: 그리는 선만 옮긴다(갈림길 점은 그대로라 길찾기는 원래 선을 쓴다). index.html 이 지도를 읽은 바로 뒤 한 번 부른다

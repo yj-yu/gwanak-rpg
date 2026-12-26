@@ -175,8 +175,9 @@ const JOBS={
   // levels: 만들 단계, bare: 나무 번호마다 잎이 졌는지. 모든 나무와 단계를 한 덩어리로
   build(levels,bare){
     const bag=new Bag(),parts=data.J.trees.map((t,i)=>levels.map(l=>{const a=bag.i,L=(bare[i]?BARE:LEVELS)[l];wood(data,t,L,bag);const b=bag.i;sprays(data,t,L,bag);return [a,bag.i-a,b-a];}));
-    // 그루마다 실제 폭과 키(그림판을 구울 때 잘리지 않게)
-    const ext=parts.map((p,i)=>{const [a,n]=p[levels.length>2?1:0];let w=0,h=0;for(let k=a;k<a+n;k++){const v=bag.I[k]*4,x=bag.P[v],y=bag.P[v+1],z=bag.P[v+2];w=Math.max(w,x*x+z*z);h=Math.max(h,y);}return [Math.sqrt(w)/Q,h/Q];});
+    // 그루마다 실제 폭과 키(그림판을 구울 때 잘리지 않게), 맨 아래 잎의 높이(백에 둘은 그보다 아래)
+    const ext=parts.map((p,i)=>{const [a,n,wood]=p[levels.length>2?1:0],low=new Uint32Array(512);let w=0,h=0,c=0,s=0,l=0;for(let k=a;k<a+n;k++){const v=bag.I[k]*4,x=bag.P[v],y=bag.P[v+1],z=bag.P[v+2];w=Math.max(w,x*x+z*z);h=Math.max(h,y);if(k>=a+wood){low[Math.min(511,Math.max(0,y/Q*25|0))]++;c++;}}
+      while(l<511&&(s+=low[l])<c*.02)l++;return [Math.sqrt(w)/Q,h/Q,l/25];});
     return {ext,P:bag.P.slice(0,bag.n*4),A:bag.A.slice(0,bag.n*4),N:bag.N.slice(0,bag.n*4),U:bag.U.slice(0,bag.n*2),I:bag.I.slice(0,bag.i),parts,Q};
   },
   sprays:sprayArt,barks:barkArt
