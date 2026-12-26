@@ -1,21 +1,22 @@
-/* SNU Museum, Building 70. Three permanent galleries arranged around
-   the information desk and the courtyard. The public visitor plan at
-   museum.snu.ac.kr/v2/exhibition/permanent/archaeological/ gives the
-   order and circulation. Dimensions are fitted to the campus footprint.
-   All exhibits, paintings, garments and the hands-on replica are original. */
+/* 서울대학교박물관 70동 1층. 중정을 끼고 상설전시실 셋(전통미술실, 인류민속실, 고고역사실)이 돈다
+   동선은 박물관의 공개 안내도, 바닥과 벽, 진열장은 2023~2025년 공개 사진(인류민속실 기획전, 1층 로비)을 보고 맞췄다
+   (근거와 치수: project/memory/gwanak-indoor-show.md). 전통미술실과 고고역사실의 마감은 어림이다.
+   그릇, 그림, 옷, 석기는 모두 지어낸 것이고 실제 유물을 옮긴 것이 아니다. */
 (function(){
 "use strict";
 if(!window.Rooms||Rooms.off||!window.PlayKit||Rooms.defs["gw-museum"])return;
 const {L}=PlayKit;
 const bounds={x0:-44.71,x1:12.35,z0:-34.56,z1:21.74};
+const H=4.2,G=3.45;// 로비와 전시실 천장 높이
 Rooms.register("gw-museum",{
-  dong:"70",first:true,batch:true,icon:"🏺",
+  dong:"70",first:true,batch:true,icon:"🏺",kits:["in-show","in-show-old","indoor-desk","indoor-fix","indoor-door","indoor-floor","indoor-small"],sun:{dir:[.45,.75,.48],i:1},
   n:L("서울대학교 박물관 1층","SNU Museum 1F"),
   sub:L("중정 왼쪽은 미술과 민속, 오른쪽은 고고역사실입니다","Art and folk life to the left, archaeology to the right"),
-  bounds,h:4.8,far:92,
+  bounds,h:G,far:92,bright:.7,// h 는 전시실 천장: 구운 천장 지도가 전시실(3.45)에 맞고, 로비 천장(4.2)도 같은 지도를 읽는다
+ 
   spawn:{x:-20,z:18.166,cam:-.047,pitch:-.021},
   cams:[
-    {id:"jar",n:L("백자","Porcelain"),pos:[.72,1.82,1.29],look:[0,1.66,-1.28],viewSpot:()=>"moon"},
+    {id:"jar",n:L("백자","Porcelain"),pos:[.72,1.78,1.29],look:[0,1.62,-1.28],viewSpot:()=>"moon"},
     {id:"bench",n:L("청자","Celadon"),pos:[-2.65,1.61,.87],look:[-4.36,1.34,-.01],viewSpot:()=>"celadon"},
     {id:"studio",n:L("복원실","Studio"),pos:[3.6,1.68,5.284],look:[4.02,1.17,4.19],viewSpot:()=>"restore"},
     {id:"ceramics",n:L("달항아리","Moon jar"),walk:"moon",yaw:0,pitch:-.021,focus:{x:0,y:1.64,z:-1.28,within:3.7}},
@@ -26,7 +27,7 @@ Rooms.register("gw-museum",{
   ],
   build(c){
     const {TH:T,scene,low,mat,tex,box,panel,cyl,solid,spot,group}=c;
-    const pi=Math.PI,tau=2*pi,sides=[-1,1],en=window.I18N?.lang==="en";
+    const pi=Math.PI,tau=2*pi,sides=[-1,1],en=window.I18N?.lang==="en",say=t=>en?I18N.t(t):t;
     let seed=701;
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     const plain=(color,map=null,extra={})=>new T.MeshBasicMaterial({color,map,toneMapped:false,...extra});
@@ -46,199 +47,154 @@ Rooms.register("gw-museum",{
       }
       g.putImageData(im,0,0);
     }
-    const oak=mat(0xffffff,.56,{map:tex(384,128,(g,w,h)=>{
-      g.fillStyle="#ae6b3f";g.fillRect(0,0,w,h);
-      for(let i=0;i<510;i++){
-        const x=rand()*450-110,y=rand()*128;
-        g.strokeStyle=rand()<.5?"#471d0f30":"#ffda9850";g.lineWidth=rand()*.9;
-        g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+35,y+rand()*5,x+rand()*120+90,y);g.stroke();
-      }
-    })});
-    const floor=tex(low?512:1024,low?512:1024,(g,w,h)=>{
-      g.scale(w/14.4,h/14);g.translate(7.2,7);
-      g.fillStyle="#322d27";g.fillRect(-7.2,-7,14.4,14);
-      for(let i=-6;i<6;i++)for(let j=-7;j<7;j++){
-        const v=69+(rand()*10|0);
-        g.fillStyle="rgb("+v+","+(v-3)+","+(v-6)+")";g.fillRect(i*1.2,j,1.19,.99);
-        g.fillStyle="#fff5dc25";g.fillRect(i*1.2,j,1.19,.012);
-      }
-      for(const s of sides){
-        halo(g,s*6.81,0,.71,10,"#ffc66f",.32);
-        halo(g,s*6.32,0,.17,9,"#ffd79c",.18);
-        for(const z of [-3.75,-.01]){
-          halo(g,s*4.36,z,2.74,2.72,"#fed588",.49);
-          halo(g,s*4.36,z,1.51,1.43,"#090709");
-          halo(g,s*4.36,z,1.24,1.16,"#090709");
-        }
-        halo(g,s*4,4.19,2.25,1.15,"#100a07",.91);
-        halo(g,s*4,4.19,1.73,.64,"#090608",.74);
-        for(const z of [-5.4,-1.8,1.8,5.4]){
-          halo(g,s*2.2,z,.97,.146,"#ffe2b2",.13);
-        }
-        halo(g,s*2,6.94,4.1,.45,"#fcbf77",.33);
-      }
-      halo(g,0,-6.51,5.68,1.36,"#f5a648",.46);
-      halo(g,0,-1.28,3.85,3.85,"#ffdb98",.53);
-      halo(g,0,-1.28,1.96,1.96,"#080609",.94);
-      halo(g,0,-1.28,1.65,1.65,"#080609",.92);
-      g.strokeStyle="#dec38e80";g.lineWidth=.023;
-      for(const r of [1.82,1.92]){g.beginPath();g.arc(0,-1.28,r,0,tau);g.stroke();}
-      for(let i=0;i<48;i++){
-        g.save();g.translate(0,-1.28);g.rotate(i*tau/48);g.fillStyle="#dec38e80";g.fillRect(1.82,0,i%6?.045:.099,.016);g.restore();
-      }
-      halo(g,0,1.32,.78,1.93,"#fff4d1",.15);
-      grain(g,w,h,13);
-    });
-    // The front vestibule faces along -Z. The rotated reference axes are
-    // parallel to the west entrance. Only the visitor zones are walkable.
+    const oak=c.surf("deco-oak",{c:0xa8764c,tint:1}),walnut=c.surf("wood-panel",{c:0x8a6248});
     let r=701845;
     const sample=()=>((r=Math.imul(1664525,r)+1013904223>>>0)/4294967296);
-    const b=(w,h,d,m,x,y,z,ry=0)=>box(w,h,d,m,x,y,z,{cast:false,ry});
+    // 재질이 같은 붙박이 면은 한 덩어리로 모아 한 번에 그린다
+    const bag=new Map();
+    function gather(m,g,x=0,z=0,ry=0){if(g.index)g=g.toNonIndexed();if(ry)g.rotateY(ry);g.translate(x,0,z);if(!bag.has(m))bag.set(m,[]);bag.get(m).push(g);}
+    function pour(){
+      for(const [m,list] of bag){
+        const n=list.reduce((a,g)=>a+g.attributes.position.count,0),out=new T.BufferGeometry();
+        for(const [k,w] of [["position",3],["normal",3],["uv",2]]){const a=new Float32Array(n*w);let i=0;for(const g of list){a.set(g.attributes[k].array,i);i+=g.attributes[k].array.length;}out.setAttribute(k,new T.BufferAttribute(a,w));}
+        for(const g of list)g.dispose();out.computeBoundingSphere();c.add(new T.Mesh(out,m),0,0,0,off);
+      }
+    }
+    // 색만 다른 작은 물건은 정점 색 한 덩어리로, 같은 그림을 쓰는 그릇은 그림마다 한 덩어리로 합친다. 움직이거나(live) 색이 바뀌는 재질(keep)은 뺀다
+    function fuse(keep){
+      const sets=new Map(),still=o=>{for(let p=o;p;p=p.parent)if(p.userData.live)return false;return true;};
+      scene.updateMatrixWorld(true);
+      scene.traverse(o=>{
+        const m=o.material;if(!o.isMesh||o.isInstancedMesh||Array.isArray(m)||m.transparent||m.vertexColors||m.userData.surf||m.side!==T.FrontSide&&!m.map||keep.includes(m)||o.children.length||!o.visible||!still(o))return;
+        const lit=m.isMeshStandardMaterial;if(!lit&&(!m.isMeshBasicMaterial||m.toneMapped))return;
+        const k=m.map?m.uuid:lit?m.metalness>.2?"metal":"matte":"glow";if(!sets.has(k))sets.set(k,[]);sets.get(k).push(o);
+      });
+      for(const [k,list] of sets){
+        if(list.length<2)continue;const plainSet=k==="metal"||k==="matte"||k==="glow",parts=list.map(o=>{const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();return g.applyMatrix4(o.matrixWorld);});
+        const n=parts.reduce((a,g)=>a+g.attributes.position.count,0),out=new T.BufferGeometry();
+        for(const [name,w] of [["position",3],["normal",3],plainSet?null:["uv",2]].filter(Boolean)){const a=new Float32Array(n*w);let i=0;for(const g of parts){a.set(g.attributes[name].array,i);i+=g.attributes[name].array.length;}out.setAttribute(name,new T.BufferAttribute(a,w));}
+        if(plainSet){const a=new Float32Array(n*3);let i=0;parts.forEach((g,j)=>{const q=list[j].material.color;for(let v=0;v<g.attributes.position.count;v++){a[i++]=q.r;a[i++]=q.g;a[i++]=q.b;}});out.setAttribute("color",new T.BufferAttribute(a,3));}
+        const m=k==="glow"?new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}):plainSet?mat(0xffffff,k==="metal"?.36:.68,{vertexColors:true,metalness:k==="metal"?.4:0}):list[0].material;
+        for(const g of parts)g.dispose();for(const o of list)o.removeFromParent();c.add(new T.Mesh(out,m),0,0,0,off);
+      }
+    }
+    const b=(w,h,d,m,x,y,z,ry=0)=>gather(m,new T.BoxGeometry(w,h,d).translate(0,y,0),x,z,ry);
+    const sheet=(w,h,m,x,y,z,ry=0)=>gather(m,new T.PlaneGeometry(w,h).rotateY(ry).translate(0,y,0),x,z);// 세운 판
     const disc=(rt,rb,h,m,x,y,z,seg=12)=>cyl(rt,rb,h,m,x,y,z,{seg,cast:false});
-    const sand=mat(0xd5c9b6),paper=mat(0xffebcc),caseMetal=mat(0x312d2a),
-      charcoal=mat(0x302b29),white=mat(0xf4eee4),maroon=mat(0x70222a),
-      warmEdge=plain(0xffdda1),coolEdge=plain(0xd9f7ff),foyerGlass=plain(0x7bbdcb,null,
-        {transparent:true,opacity:.1,depthWrite:false,side:T.DoubleSide,forceSinglePass:true});
-    const paving=tex(512,512,(g,w,h)=>{
-      g.fillStyle="#776e64";g.fillRect(0,0,w,h);
-      for(let i=0;i<4;i++)for(let j=0;j<4;j++){
-        g.fillStyle="hsl(37,22%,"+(67+sample()*6)+"%)";g.fillRect(1+128*i,1+128*j,126,126);
-        for(let k=0;k<380;k++){
-          g.fillStyle=k%3?"#67574312":"#fff6d935";
-          g.fillRect(i*128+sample()*125,j*128+sample()*125,3.4,.9);
-        }
+    const paper=mat(0xf3e7cf),caseMetal=mat(0x2b2a29,.5,{metalness:.3}),charcoal=mat(0x2c2a28,.6),joint=mat(0x857b67,.8),white=c.surf("paint",{c:0xefede7}),
+      maroon=mat(0x70222a),foyerGlass=plain(0x9fc3c6,null,{transparent:true,opacity:.09,depthWrite:false,side:T.DoubleSide,forceSinglePass:true});
+    // 마감: 로비는 광낸 화강석과 돌 무늬 큰 판, 전시실은 광나는 통바닥과 옅은 회색 평천장
+    const paint=v=>c.surf("paint",{c:v}),granite=c.surf("granite",{c:0xb3aba0}),stoneWall=c.surf("stone",{c:0xb9ad94}),gloss=c.surf("epoxy",{c:0x8d857b}),
+      ceilL=paint(0xe9e6df),ceilG=paint(0xbdbab4),NAVY=paint(0x27346f),WINE=paint(0x56232f),GOLD=paint(0xcf9a35),RUST=paint(0x7a2a22),MIST=paint(0x9b9a8e),MOSS=paint(0x59625a),SAND=paint(0xb7ab98);
+    const W=bounds.x1-bounds.x0,D=bounds.z1-bounds.z0,CX=(bounds.x0+bounds.x1)/2,CZ=(bounds.z0+bounds.z1)/2;
+    const ground=panel(W,D,granite,CX,0,CZ,{rx:-pi/2});ground.name="floor";c.floor(ground);gather(ceilL,new T.PlaneGeometry(W,D).rotateX(pi/2).translate(0,H,0),CX,CZ);
+    const roomFloor=(x0,x1,z0,z1,m=gloss)=>gather(m,new T.PlaneGeometry(x1-x0,z1-z0).rotateX(-pi/2).translate(0,.004,0),(x0+x1)/2,(z0+z1)/2);
+    const v2=(x,y)=>new T.Vector2(x,y);
+    // 구멍 난 벽: 폭 방향 u, 높이 y. 구멍은 문(아치, 은행잎, 네모)과 진열장 자리
+    function hole(o){
+      const p=new T.Path();
+      if(o.kind==="arch"){const s=o.h-o.w/2;p.moveTo(o.u-o.w/2,0);p.lineTo(o.u-o.w/2,s);p.absarc(o.u,s,o.w/2,pi,0,true);p.lineTo(o.u+o.w/2,0);}
+      else if(o.kind==="leaf"){const u=o.u,w=o.w/2,h=o.h;p.moveTo(u-w*.52,0);p.bezierCurveTo(u-w*.50,h*.42,u-w*.86,h*.52,u-w,h*.76);p.bezierCurveTo(u-w*.92,h*1.02,u-w*.34,h*1.06,u,h*.90);p.bezierCurveTo(u+w*.34,h*1.06,u+w*.92,h*1.02,u+w,h*.76);p.bezierCurveTo(u+w*.86,h*.52,u+w*.50,h*.42,u+w*.52,0);}
+      else{const y=o.y||0;p.moveTo(o.u-o.w/2,y);p.lineTo(o.u-o.w/2,y+o.h);p.lineTo(o.u+o.w/2,y+o.h);p.lineTo(o.u+o.w/2,y);}
+      p.closePath();return p;
+    }
+    // 앞면 가운데가 (x, z), 앞이 ry 쪽을 보는 벽 한 장. front 색과 back 색, 문 하나, 벽 속 진열장 여럿
+    function wall(x,z,ry,w,o){
+      const s=new T.Shape([v2(-w/2,0),v2(w/2,0),v2(w/2,o.top||G),v2(-w/2,o.top||G)]),deep=o.deep||.95,doors=(o.doors||[]),cs=o.cases||[];
+      for(const q of [...doors,...cs])s.holes.push(hole(q));
+      const add=(shape,d,m,back)=>gather(m,new T.ExtrudeGeometry(shape,{depth:d,bevelEnabled:false,curveSegments:low?14:28}).translate(0,0,back),x,z,ry);
+      add(s,deep-.04,o.front,-(deep-.04));
+      const t=new T.Shape([v2(-w/2,0),v2(w/2,0),v2(w/2,o.top||G),v2(-w/2,o.top||G)]);for(const q of doors)t.holes.push(hole(q));add(t,.04,o.back||o.front,-deep);
+      const S=Math.sin(ry),K=Math.cos(ry),P=(u,v)=>[x+u*K+v*S,z-u*S+v*K];
+      // 걸레받이는 문 자리를 비운다
+      let edge=-w/2;const stops=[...doors].sort((a,q)=>a.u-q.u).map(q=>{const h=(q.kind==="leaf"?q.w*.52:q.w)/2;return [q.u-h,q.u+h];});stops.push([w/2,w/2]);
+      for(const [a,q] of stops){if(a-edge>.1){const [px,pz]=P((a+edge)/2,.006);b(a-edge,.09,.012,charcoal,px,.045,pz,ry);const p0=P(edge,0),p1=P(a,-deep);c.partition(Math.min(p0[0],p1[0]),Math.max(p0[0],p1[0]),Math.min(p0[1],p1[1]),Math.max(p0[1],p1[1]));}edge=q;}
+      for(const q of cs)if(q.set)showcase(P(q.u,0),ry,q,o);
+      return P;
+    }
+    let count=0;
+    // 놓을 물건을 진열장 좌표로. 뒤를 들어 올린 기울기는 rx
+    const place=(x,z,a)=>(id,lx,y,lz,o={})=>{
+      const s=Math.sin(a),k=Math.cos(a),h=(a+(o.yaw||0))/2,t=(o.rx||0)/2;
+      return c.part(id,x+lx*k+lz*s,y,z-lx*s+lz*k,{age:.05,...o,q:[Math.cos(h)*Math.sin(t),Math.sin(h)*Math.cos(t),-Math.sin(h)*Math.sin(t),Math.cos(h)*Math.cos(t)]});
+    };
+    const GLAZE=[0xe9e5da,0x8ea392,0xb7ab95,0x3a2b22];
+    // 전시 차림: 갈래마다 다른 물건을 흰 받침 높이를 바꿔 가며 늘어놓는다
+    const SETS={
+      ware:["jar-round","bottle","bowl","jar-shoulder","plate","bottle"],earth:["pot-point","stone-set","pot-foot","roof-end","bronze-set","pot-foot"],
+      home:["table-tray","basket","hat-gat","chest-wood","basket","table-tray"],text:["book-open-b","book-pile","scroll-open","book-open-a","book-shut","book-case"]};
+    const WIDE={"stone-set":.7,"scroll-open":1.3,"chest-wood":1.05,"table-tray":.5,"basket":.5,"book-open-b":.5,"book-open-a":.5,"bronze-set":.45};
+    function fill(p,q,set){
+      const list=SETS[set],n=Math.max(1,Math.round((q.w-.5)/.82)),y=(q.y||0)+.06;let k=count*2;
+      for(let i=0;i<n;i++){
+        const id=list[(k+i)%list.length],w=WIDE[id]||.44,u=(i-(n-1)/2)*(q.w-.6)/n,h=[.12,.30,.20,.42][(k+i*3)%4]*(id==="chest-wood"?.2:1),tilt=/^book-open/.test(id);
+        p("plinth",u,y,-.48,{size:[Math.max(.42,w),h,.46],c:0xefeeea});
+        if(tilt){p("slant",u,y+h,-.48,{size:[.56,1,1],c:0xe8e6df});p(id,u,y+h+.128,-.48,{rx:.415});}
+        else p(id,u,y+h,-.48,{c:id==="table-tray"?0x7a3a22:id==="chest-wood"?0x6b3f26:id==="basket"?0xb08c56:id==="book-pile"||id==="book-shut"?0xc99a45:id==="book-case"?0x2c4468:GLAZE[(k+i)%4],yaw:(sample()-.5)*.4});
+        p("card",u+Math.max(.42,w)/2+.06,y,-.16);
       }
-    },15,15);
-    c.shell({floor:mat(0xffffff,.28,{map:paving}),wall:sand,ceil:white,lights:[],
-      sky:0xfff2e3,ground:0xcac1b5,amb:1.169});
-    // Warm patches from the case lights are baked into each gallery floor.
-    const roomFloor=(x0,x1,z0,z1,color,lit,lamps)=>{
-      const w=x1-x0,d=z1-z0,W=low?384:640,H=low?512:896;
-      const image=tex(W,H,(g,a,b)=>{
-        g.fillStyle=color;g.fillRect(0,0,a,b);
-        g.save();g.scale(a/w,b/d);g.translate(-x0,-z0);
-        for(const [x,z,u,v] of lamps)halo(g,x,z,u,v,lit,.66);
-        g.strokeStyle="#13191b32";g.lineWidth=.024;
-        for(let i=0;i<w;i+=.96)for(let j=0;j<d;j+=1.44)g.strokeRect(x0+i,z0+j,.949,1.435);
-        g.restore();grain(g,a,b,7);
+      if(set==="ware"&&q.w>4)p("scroll-hang",q.w*.36,(q.y||0)+.75,-.875,{s:.95});
+      if(set==="home"&&q.w>4)p("board-a",-q.w*.40,(q.y||0)+.55,-.875,{s:.9});
+      if(set==="text")p("map-sheet",q.w*.30,(q.y||0)+.62,-.875,{s:.9});
+      if(set==="earth")p("board-c",q.w*.36,(q.y||0)+.55,-.875,{s:.9});
+    }
+    function showcase([x,z],ry,q,o){
+      const p=place(x,z,ry);p("case-in",0,q.y,0,{size:[q.w,q.h,1],c:q.c??o.tone??0x3a3f58});count++;
+      if(q.set)fill(p,q,q.set);
+      const s=Math.sin(ry),k=Math.cos(ry);c.lamp(x-.2*s,q.y+q.h-.02,z-.2*k,q.w-.2,.2,{ry,c:0xfff3e0,i:1.3,down:1});
+    }
+    // 천장: 둥근 우물을 뚫은 회색 평천장과 흩어진 매입등
+    function ceiling(x0,x1,z0,z1,wells,tint,grid=3.2){
+      const s=new T.Shape([v2(x0,z0),v2(x1,z0),v2(x1,z1),v2(x0,z1)]);
+      for(const [x,z,rad] of wells){const p=new T.Path();p.absarc(x,z,rad,0,tau,true);s.holes.push(p);}
+      gather(ceilG,new T.ShapeGeometry(s,low?20:36).rotateX(pi/2).translate(0,G,0));
+      const inner=mat(tint,.8,{side:T.DoubleSide});
+      for(const [x,z,rad] of wells){
+        gather(inner,new T.CylinderGeometry(rad,rad,.5,low?24:40,1,true).translate(0,G+.25,0),x,z);gather(inner,new T.CircleGeometry(rad,low?24:40).rotateX(pi/2).translate(0,G+.499,0),x,z);
+        gather(glowing,new T.CircleGeometry(rad*.78,low?24:36).rotateX(pi/2).translate(0,G+.485,0),x,z);c.lamp(x,G+.46,z,rad*1.4,rad*1.4,{c:0xffe9cc,i:1.2,down:1});
+      }
+      const nx=Math.round((x1-x0)/grid),nz=Math.round((z1-z0)/grid);
+      for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+        const x=x0+(i+.5+(j%2?.18:-.18))*(x1-x0)/nx,z=z0+(j+.5)*(z1-z0)/nz;if(wells.some(q=>Math.hypot(q[0]-x,q[1]-z)<q[2]+.3))continue;
+        c.part("downlight",x,G,z,{s:1.1,age:.04,c:0xfff3de});c.lamp(x,G-.01,z,.16,.16,{c:0xfff4e6,i:20});
+      }
+    }
+    const glowing=plain(0xfff0da);
+    // 단이 진 반원 아치 테
+    function arches(x,z,ry,w,h,cols){
+      cols.forEach((m,i)=>{
+        const a=w/2+.24*i,q=a+.24,s=h-w/2,sh=new T.Shape();sh.moveTo(-q,0);sh.lineTo(-q,s);sh.absarc(0,s,q,pi,0,true);sh.lineTo(q,0);sh.lineTo(a,0);sh.lineTo(a,s);sh.absarc(0,s,a,0,pi,false);sh.lineTo(-a,0);sh.closePath();
+        const g=new T.ExtrudeGeometry(sh,{depth:.36-.11*i,bevelEnabled:false,curveSegments:low?14:28});gather(m,g,x,z,ry);
       });
-      panel(w,d,mat(0xffffff,.35,{map:image}),(x0+x1)/2,.006,(z0+z1)/2,{rx:-pi/2});
+    }
+    // 글자는 그림 한 장에 모은다
+    const words=[];
+    let labels=null;
+    const word=(t,w,x,y,z,ry=0,style="dark")=>{words.push([t,w,x,y,z,ry,style]);};
+    function printWords(){
+      const n=words.length,rows=Math.ceil(n/2);
+      labels=plain(0xffffff,tex(1024,rows*96,(g)=>{
+        words.forEach(([t,,,,,,style],i)=>{const X=(i%2)*512,Y=(i>>1)*96;g.fillStyle={dark:"#26221f",light:"#efebe1",wood:"#5b3c29"}[style];g.fillRect(X,Y,512,96);g.fillStyle=style==="light"?"#2e2a26":"#f4ead6";g.textAlign="center";g.textBaseline="middle";g.font="bold 50px sans-serif";g.fillText(say(t),X+256,Y+50,470);});
+      }));
+      words.forEach(([,w,x,y,z,ry],i)=>{const geo=new T.PlaneGeometry(w,w*96/512),uv=geo.attributes.uv;for(let j=0;j<4;j++)uv.setXY(j,((i%2)+uv.getX(j))/2,1-((i>>1)+1-uv.getY(j))/rows);gather(labels,geo.rotateY(ry).translate(0,y,0),x,z);});
+    }
+    // 간단한 벽 덩어리
+    const passage=(x0,x1,z0,z1,m=stoneWall,h=H)=>{
+      const x=(x1+x0)*.5,z=(z1+z0)*.5,w=x1-x0,d=z1-z0;b(w,h,d,m,x,h/2,z);b(w+.02,.10,d+.02,charcoal,x,.05,z);c.partition(x0,x1,z0,z1);
     };
-    const displayStone=mat(0xd1c2a5,.72);
-    const passage=(x0,x1,z0,z1,m=sand)=>{
-      const x=(x1+x0)*.5,z=(z1+z0)*.5,w=x1-x0,d=z1-z0;
-      b(w,4.8,d,m,x,2.4,z);
-      b(w+.029,.135,d+.029,charcoal,x,.068,z);
-      c.partition(x0,x1,z0,z1);
+    // 돌판 이음(1.0 x 1.5m)
+    const seams=(x0,x1,z,face)=>{for(let x=x0+1;x<x1-.2;x+=1)b(.010,H-.1,.004,joint,x,H/2,z+.002*face);for(const y of [1.5,3.0])b(x1-x0,.010,.004,joint,(x0+x1)/2,y,z+.002*face);};
+    const seamsZ=(z0,z1,x,face)=>{for(let z=z0+1;z<z1-.2;z+=1)b(.004,H-.1,.010,joint,x+.002*face,H/2,z);for(const y of [1.5,3.0])b(.004,.010,z1-z0,joint,x+.002*face,y,(z0+z1)/2);};
+    const lintel=(x,z,w)=>{
+      b(.42,H-2.62,w,stoneWall,x,(H+2.62)/2,z);b(.50,.10,w+.12,walnut,x,2.62,z);for(const s of sides)b(.50,2.62,.10,walnut,x,1.31,z+s*(w/2+.01));
     };
-    const lintel=(x,z,w,m=oak,y=3.08)=>{
-      b(.364,4.8-y,w+.07,m,x,(4.8+y)/2,z);
-      b(.43,.104,w+.102,charcoal,x,y,z);
-      for(const s of sides)b(.401,y,.087,m,x,y/2,z+s*(w-.068)/2);
-    };
-    // Openings follow the museum plan: Traditional Art and Folk Life
-    // share the left passage. Archaeology is on the right across the court.
-    passage(-26.727,-26.422,13.292,21.74);
-    passage(-26.727,-26.422,-6.172,9.676);
-    passage(-26.727,-26.422,-34.56,-9.788);
+    // 전시실로 가는 세 문: 전통미술실, 인류민속실, 고고역사실
+    passage(-26.727,-26.422,13.292,21.74);passage(-26.727,-26.422,-6.172,9.676);passage(-26.727,-26.422,-34.56,-9.788);
     lintel(-26.58,11.484,3.616);lintel(-26.58,-7.98,3.616);
-    passage(-44.71,-26.727,-4.993,-4.658,displayStone);
-    passage(-7.52,-7.212,5.972,7.04);
-    passage(-7.52,-7.212,-22.14,2.386);
-    lintel(-7.37,4.179,3.586);
-    passage(-7.52,12.35,-34.56,-22.14);
-    passage(-7.52,12.35,6.998,7.23);
-    // Keep the glass and the wall linings outside the camera path.
-    solid(-44.71,-44.258,-17.196,21.74);
-    solid(11.719,12.35,7.531,21.339);
-    solid(6.933,7.212,-7.019,6.998);
-    solid(-7.212,-6.933,-7.019,2.383);
-    solid(-7.212,-6.933,5.964,6.998);
-    solid(-7.212,7.212,6.823,6.998);
-    passage(7.212,12.35,-22.14,6.998,charcoal);
-    passage(-26.422,-7.52,-34.56,-21.301);
+    passage(-7.52,-7.212,5.972,7.04);passage(-7.52,-7.212,-22.14,2.386);lintel(-7.37,4.179,3.586);
+    passage(-7.52,12.35,-34.56,-22.14);passage(-7.52,12.35,6.998,7.23);passage(7.212,12.35,-22.14,6.998);passage(-26.422,-7.52,-34.56,-21.301);
     passage(-13.705,-13.52,15.82,21.74,white);
-    // The glass doors remain centered on the entrance axis.
-
-    const key=new T.DirectionalLight(0xffebd3,1.68);
-    key.position.set(-3.15,5.5,3.4);key.target.position.set(0,.6,-1.25);scene.add(key,key.target);
-    if(!low){
-      key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.normalBias=.013;key.shadow.bias=-.00024;
-      Object.assign(key.shadow.camera,{left:-7.5,right:7.5,bottom:-6,top:6,near:.3,far:20});
-    }
-    const rim=new T.DirectionalLight(0xffd89f,.98);rim.position.set(3,1.4,-4);
-    const wash=new T.PointLight(0xffdb96,5.7,6,1.86);wash.position.set(.8,3.4,-2.7);
-    scene.add(rim,wash);
-    const shade=plain(0xffffff,tex(96,96,g=>halo(g,48,48,48,48,"#170c06")),{transparent:true,depthWrite:false});
-    const shadow=(x,y,z,w,d=w)=>panel(w,d,shade,x,y+.002,z,{rx:-pi/2});
-    // A painting on fibre paper, with staggered dry brush ridges and pine trees.
-    const mural=tex(1024,448,(g,w,h)=>{
-      const sky=g.createLinearGradient(0,0,0,h);
-      sky.addColorStop(0,"#c59068");sky.addColorStop(.56,"#f9e9bd");sky.addColorStop(1,"#8ca5a1");
-      g.fillStyle=sky;g.fillRect(0,0,w,h);
-      halo(g,690,144,151,151,"#ffdf8f",.99);
-      g.fillStyle="#ce4e2d";g.beginPath();g.arc(690,144,63,0,tau);g.fill();
-      for(let j=0;j<5;j++){
-        let v=0;
-        g.beginPath();g.moveTo(0,h);
-        for(let x=0;x<=w;x+=2){
-          v=.89*v+(rand()-.5)*9;
-          const y=179+j*51+28*Math.sin(.016*x+j*2)+12*Math.sin(.043*x-j)+24*Math.sin(.009*x+j)+v;
-          g.lineTo(x,y);
-        }
-        const grad=g.createLinearGradient(0,100+j*55,0,260+j*45);
-        grad.addColorStop(0,["#938471","#526968","#33545a","#223945","#132529"][j]);
-        grad.addColorStop(1,j===4?"#13292c":"#bdc9b5");
-        g.lineTo(w,h);g.fillStyle=grad;g.fill();
-      }
-      for(const s of sides)for(let i=0;i<14;i++){
-        const x=512+s*(270+rand()*242),y=412+rand()*37,l=45+rand()*124;
-        g.fillStyle="#132c2de3";g.fillRect(x,y-l,3,l);
-        for(let j=0;j<12;j++){
-          const t=l*(.18+j*.069);g.beginPath();g.ellipse(x+(rand()-.5)*26,y-t,l*(.31-t/l*.22),l*.055,.09*s,0,tau);g.fill();
-        }
-      }
-      g.strokeStyle="#172120";
-      for(let i=0;i<7;i++){
-        const x=316+i*13,y=95+16*Math.sin(i*.58);g.lineWidth=1.6;
-        g.beginPath();g.moveTo(x-6,y-3);g.quadraticCurveTo(x-1,y-2,x,y);g.quadraticCurveTo(x+3,y-5,x+7,y-4);g.stroke();
-      }
-      for(let x=128;x<1024;x+=128){g.fillStyle="#49372922";g.fillRect(x,0,1.5,h);g.fillStyle="#ffffff22";g.fillRect(x+2,0,1,h);}
-      grain(g,w,h,18);
-    });
-    box(9.87,4.36,.17,bronze,0,2.33,-6.85,off);
-    panel(9.74,4.24,plain(0xffffff,mural),0,2.33,-6.745);
-    box(10.01,.12,.21,ink,0,.124,-6.81,off);
-    box(9.88,.027,.15,led,0,.219,-6.782,off);
-    // Narrow luminous bronze tracks and timber screens carry across the entire bay.
-    for(const s of sides){
-      for(let i=0;i<12;i++)box(.061,4.66,.15,oak,s*(5.421+.133*i),2.33,-21.97,off);
-      for(let i=0;i<71;i++)if(s>0||i<46||i>66)box(.109,4.34,.063,i%6===0?bronze:oak,s*7.116,2.3,-6.866+.196*i,off);
-      for(let i=0;i<31;i++)box(.107,.088,14,stone,s*(.11+.222*i),4.751,0,off);
-      for(const x of [2.22,5.2]){
-        box(.176,.16,13.91,ink,s*x,4.573,0,off);
-        box(.019,.026,13.91,bronze,s*x,4.485,0,off);
-        for(let i=0;i<7;i++){
-          const z=-6+i*2;
-          cyl(.083,.083,.22,ink,s*x,4.346,z,off);
-          cyl(.073,.073,.019,led,s*x,4.23,z,off);
-        }
-      }
-      for(const y of [.25,4.295]){
-        box(.187,.127,s>0?14:9.18,ink,7.062*s,y,s>0?0:-2.375,off);box(.024,.034,s>0?14:9.18,led,6.958*s,y,s>0?0:-2.375,off);
-      }
-    }
-    function sign(title,sub){
-      const t=tex(512,128,(g,w,h)=>{
-        g.fillStyle="#102428";g.fillRect(0,0,w,h);
-        g.fillStyle="#ffe7b1";g.textAlign="center";g.font="600 55px serif";g.fillText(title,256,66,475);
-        g.fillStyle="#efe9d9";g.font="18px sans-serif";g.fillText(sub,256,105,482);
-      });
-      return plain(0xffffff,t);
-    }
-    for(const s of sides)box(.013,.87,.013,bronze,s*1.25,4.336,-3.702,off);
-    box(2.874,.741,.079,bronze,0,3.56,-3.702,off);
-    panel(2.82,.7,sign(en?"Clay and Light":L("흙과 빛","Clay and Light"),"S N U    M U S E U M     /     7 0"),0,3.56,-3.655);
+    seamsZ(-6.1,9.6,-26.422,1);seamsZ(13.4,21.6,-26.422,1);seamsZ(-21.2,-9.9,-26.422,1);seamsZ(-22,2.3,-7.52,-1);seams(-7.4,12.2,7.23,1);seams(-26.3,-7.6,-21.301,1);
     // The wheel-thrown profiles wrap a shared atlas. Lower and upper rims
     // curve inward to catch the key light, with a dark glazed core inside.
     function glaze(base,type){
@@ -323,10 +279,10 @@ Rooms.register("gw-museum",{
       mesh.scale.setScalar(scale);
       return mesh;
     }
-    // Central moon jar on a rotating light table. The offset profile and glaze
-    // both turn, so that the inspection controls work even on a static floor.
-    for(const [rad,y,height,m] of [[1.173,.06,.12,ink],[1.102,.144,.055,led],[1.143,.192,.051,bronze],
-      [1.125,.421,.422,navy],[1.129,.64,.017,bronze],[1.142,.703,.101,stone],[.924,.788,.056,eggshell]]){
+    const shade=plain(0xffffff,tex(96,96,g=>halo(g,48,48,48,48,"#170c06")),{transparent:true,depthWrite:false});
+    const shadow=(x,y,z,w,d=w)=>panel(w,d,shade,x,y+.002,z,{rx:-pi/2});
+    // 가운데 달항아리: 흰 둥근 받침 위에서 천천히 돈다
+    for(const [rad,y,height,m] of [[1.10,.03,.06,ink],[1.14,.42,.72,white],[.96,.797,.036,eggshell]]){
       cyl(rad,rad,height,m,0,y,-1.28,{seg:low?42:72,cast:false});
     }
     shadow(0,.816,-1.28,1.39);
@@ -334,40 +290,21 @@ Rooms.register("gw-museum",{
     rotator.scale.z=.974;rotator.userData.live=true;
     cyl(.254,.254,.028,ink,0,2.148,-1.28,off);
     solid(-.87,.87,-2.155,-.405);solid(-1.17,1.17,-1.773,-.787);solid(-.48,.48,-2.45,-.11);
-    panel(.706,.175,sign(en?"Moon Jar":L("백자 달항아리","Moon Jar"),"01     /     PORCELAIN"),0,.427,-.144);
+    c.part("card-wall",0,.52,-.128,{s:1.35,age:.04});for(const [x,z] of [[-1.55,.25],[1.55,.25]])c.part("stanchion",x,0,z,{age:.05});b(3.1,.016,.016,maroon,0,.80,.25);
     let angle=rotator.rotation.y;
     c.anim((t,dt)=>{if(angle-rotator.rotation.y>1e-4)rotator.rotation.y+=(angle-rotator.rotation.y)*(1-Math.exp(-4.1*dt));});
     spot({id:"moon",pick:[0,1.51,-1.28,1.44,1.52,1.4],x:0,z:.917,r:1.074,n:L("달항아리 돌리기","Turn the moon jar"),fn(){
       angle+=pi*.52;return L("둥근 어깨를 따라 푸른 꽃가지가 이어져요. 다시 돌려 반대편을 보세요.",
         "Follow the blue blossoms around the shoulder. Turn it again to see the other side.");
     }});
-    // Recessed cases. The frosted seams, shadow pads and light panels are shared.
-    const glass=plain(0xc1edf1,null,{transparent:true,opacity:.049,depthWrite:false,side:T.DoubleSide,forceSinglePass:true});
-    const labels=[
-      sign(en?"Celadon":L("상감청자","Inlaid celadon"),"02     /     CELADON"),
-      sign(en?"Earthenware":L("빗살무늬 토기","Comb-pattern pottery"),"03     /     EARTHENWARE")
-    ];
+    // 청자와 토기: 독립형 유리장 넷
     for(const s of sides){
       const x=4.36*s,m=s<0?jade:clay;
       for(const z of [-.01,-3.75]){
-        const high=z< -1;
-        box(1.823,.109,1.42,ink,x,.056,z,off);
-        box(1.693,.042,1.31,led,x,.132,z,off);
-        box(1.821,.734,1.451,navy,x,.516,z,off);
-        box(1.841,.026,1.468,bronze,x,.882,z,off);
-        box(1.78,.062,1.399,eggshell,x,.919,z,off);
-        box(1.775,1.172,1.351,glass,x,1.535,z,off);
-        for(const u of sides)for(const f of sides)box(.019,1.222,.019,bronze,x+.884*u,1.518,z+.672*f,off);
-        box(1.824,.043,1.42,led,x,2.125,z,off);
-        box(1.87,.093,1.455,ink,x,2.184,z,off);
-        panel(.863,.215,labels[s<0?0:1],x,.638,z+.728);
-        panel(.863,.215,labels[s<0?0:1],x-s*.913,.638,z,{ry:-s*pi/2});
-        const main=high?pot:neck;
-        vessel(main,m,x-.29*s,.953,z,high?1.49:1.2,.81);
-        vessel(bowl,m,x+.429*s,.953,z+.101,1.19);
-        shadow(x-.29*s,.95,z,.85);shadow(x+.429*s,.95,z+.101,.61);
-        solid(x-.941,x+.941,z-.753,z+.753);
-        spot({id:(s<0?"celadon":"clay")+(high?"2":""),x:x-s*1.518,z,r:1.24,pick:[x,1.493,z,1.81,1.348,1.421],
+        const high=z< -1;c.part("case-free",x,0,z,{size:[1.62,2.0,1.10],c:0x33353a,age:.05});
+        vessel(high?pot:neck,m,x-.29*s,.845,z,high?1.49:1.2,.81);vessel(bowl,m,x+.429*s,.845,z+.101,1.19);c.part("card",x+.05,.842,z+.38,{age:.04});c.part("card",x-s*.62,.842,z+.38,{age:.04});
+        c.lamp(x,1.9,z,1.3,.8,{c:0xfff1dc,i:1,down:1});solid(x-.86,x+.86,z-.60,z+.60);
+        spot({id:(s<0?"celadon":"clay")+(high?"2":""),x:x-s*1.518,z,r:1.24,pick:[x,1.4,z,1.7,1.2,1.2],
           n:s<0?L("청자 살펴보기","Inspect celadon"):L("토기 살펴보기","Inspect pottery"),
           d:s<0?L("비취색 표면에 꽃잎이 박혀 있어요. 옆 진열장의 둥근 병에도 같은 꽃이 보여요.",
             "Petals are set into a jade-green surface. The round pot in the next case has matching flowers."):
@@ -375,44 +312,23 @@ Rooms.register("gw-museum",{
             "Look at the rows of diagonal grooves. Try fitting fragments at the bench near the entrance.")});
       }
     }
-    // A quiet seat opposite the reconstruction studio.
-    const linen=mat(0x9b573e,.89);
-    for(const x of [-5.195,-2.805])box(.149,.405,.787,ink,x,.202,4.19);
-    box(3.21,.099,.82,oak,-4,.448,4.19);
-    for(let i=0;i<4;i++)box(.753,.096,.761,linen,-5.17+i*.78,.543,4.19,off);
-    solid(-5.61,-2.39,3.78,4.6);
-    const intro=sign(en?"Exhibition light":L("전시 조명","Exhibition light"),"04     /     LIGHT");
-    box(.347,.931,.316,ink,-2.037,.469,4.191);
-    box(.448,.058,.3,bronze,-2.037,.959,4.191,off);
-    cyl(.082,.082,.032,led,-2.037,1.003,4.191,off);
-    panel(.32,.121,intro,-2.037,.852,4.353);
-    solid(-2.265,-1.807,4.021,4.354);
-    let warm=true;
-    spot({id:"light",pick:[-2.053,1.146,4.19,.509,.56,.31],x:-1.451,z:4.203,r:.73,n:L("전시 조명 전환","Switch exhibition lights"),fn(){
-      warm=!warm;
-      key.color.setHex(warm?0xffebd3:0xdceaff);rim.color.setHex(warm?0xffd89f:0xa7d7ff);
-      led.color.setHex(warm?0xffe7ad:0xc6e9ff);wash.color.setHex(warm?0xffdb96:0xa2cdff);
+    // 긴 의자와 전시 조명 단추
+    c.part("bench-show",-4.1,0,4.19,{size:[2.8,1,1],c:0x1f2022,age:.06});solid(-5.55,-2.65,3.92,4.46);
+    c.part("plinth",-2.037,0,4.191,{size:[.32,.95,.32],c:0x33353a,age:.05});cyl(.075,.080,.030,led,-2.037,.965,4.191,off);solid(-2.265,-1.807,4.021,4.354);
+    // 단추를 누르면 가운데 받침 둘레의 빛 웅덩이와 그릇의 빛깔이 따뜻하게, 서늘하게 바뀐다(구운 빛 위에 얇게 더한다)
+    const pool=plain(0xffdb96,tex(128,128,g=>halo(g,64,64,64,64,"#ffffff")),{transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.20});
+    panel(6.4,6.4,pool,0,.007,-1.28,{rx:-pi/2});panel(2.2,2.2,pool,0,.7815,-1.28,{rx:-pi/2});
+    let warm=true;const glow=()=>{pool.color.setHex(warm?0xffcf86:0x9cc6ff);for(const m of [cobalt,jade,clay])m.color.setHex(warm?0xfff1dc:0xdcecff);};glow();
+    spot({id:"light",pick:[-2.037,.9,4.19,.45,.5,.4],x:-1.451,z:4.203,r:.73,n:L("전시 조명 전환","Switch exhibition lights"),fn(){
+      warm=!warm;led.color.setHex(warm?0xffe7ad:0xc6e9ff);glow();
       return warm?L("따뜻한 빛에서 흙의 붉은색이 또렷해져요.","In warm light, the reds in the clay stand out."):
         L("서늘한 빛 아래서 청자의 푸른빛을 찾아보세요.","Notice the blues of the celadon in cooler light.");
     }});
-    // The workshop uses a replica divided into sectors. Each successful
-    // fit moves the same physical fragment from its felt pad to the vessel.
+    // 복원 체험대: 조각을 맞추면 같은 조각이 자리로 옮겨 간다
     const deskZ=4.19;
-    box(3.09,.12,1.18,oak,4,.836,deskZ);
-    box(2.703,.012,1.016,navy,4,.905,deskZ,off);
-    for(const x of [2.704,5.296]){
-      box(.192,.788,1.049,oak,x,.393,deskZ);box(.21,.081,1.059,ink,x,.042,deskZ,off);
-    }
-    box(2.74,.334,.098,oak,4,.58,3.79);
-    solid(2.455,5.546,3.6,4.78);
-    panel(1.28,.32,sign(en?"Reassembly":L("토기 복원 체험","Fit the fragments"),"05     /     REPLICA"),4,.612,3.846);
-    const lampMat=plain(0xfff2c9);
-    for(const x of [2.591,5.409]){
-      cyl(.089,.119,.046,bronze,x,.923,3.766);
-      cyl(.016,.016,.844,ink,x,1.354,3.766,off);
-    }
-    box(2.896,.085,.156,ink,4,1.756,3.766,off);
-    box(2.793,.017,.124,lampMat,4,1.704,3.783,off);
+    c.part("table-meet",4,0,deskZ,{size:[3.0,.88,1.12],c:0xb98d5f,age:.06});box(2.703,.008,.92,c.surf("felt",{c:0x3a4a4a}),4,.886,deskZ,off);solid(2.455,5.546,3.6,4.78);
+    word(L("토기 복원 체험","Fit the fragments"),1.2,4,.60,4.768,0,"wood");
+    for(const x of [2.62,5.38])c.part("desk-lamp",x,.88,3.80,{yaw:x<4?.5:-.5,c:0x2a2c2e,age:.05});c.lamp(4,1.5,3.9,2.4,.12,{c:0xfff2d6,i:.9,down:1});
     const ring=cyl(.396,.4,.065,eggshell,4,.946,4.19,{seg:36});
     shadow(4,.911,4.19,1.11);shadow(4,.979,4.19,.58);
     const fragment=lathe([[.131,0],[.186,.051],[.234,.129],[.262,.219],[.258,.28],[.207,.39],
@@ -457,10 +373,7 @@ Rooms.register("gw-museum",{
       piece.rotation.y=fitted*pi/2;bulbs[fitted].color.setHex(0xffdb85);
       return steps[fitted++];
     }});
-    const signboard=(text,sub,x,y,z,w,ry=0)=>{
-      b(w+.058,w*.25+.052,.11,caseMetal,x,y,z,ry);
-      panel(w,w*.25,sign(text,sub),x+.061*Math.sin(ry),y,z+.061*Math.cos(ry),{ry});
-    };
+    // 들어오는 문: 유리 여덟 칸, 가운데 두 짝이 문
     const doorPane=plain(0xffffff,tex(192,384,(g,w,h)=>{
       const sky=g.createLinearGradient(0,0,45,h);
       sky.addColorStop(0,"#a7c3cb");sky.addColorStop(.42,"#e7eed5");
@@ -476,31 +389,26 @@ Rooms.register("gw-museum",{
       g.fillStyle="#ecf4e987";g.fillRect(0,204,w,29);
     }));
     for(let i=0;i<8;i++){
-      const x=-20+(i-3.5)*1.481;
-      panel(1.47,3.746,doorPane,x,1.884,21.645,{ry:pi});
-      b(.082,3.8,.116,caseMetal,x-.735,1.916,21.61);
-      for(const h of [.141,2.432,3.777])b(1.501,.111,.139,caseMetal,x,h,21.596);
+      const x=-20+(i-3.5)*1.481;panel(1.47,3.6,doorPane,x,1.80,21.70,{ry:pi});
+      if(i===3||i===4){c.part("leaf-glass",x,0,21.60,{yaw:pi,size:[1.40,2.40,1],age:.05});c.part("pull-long",x+(i===3?.56:-.56),.55,21.575,{yaw:pi,size:[1,1.4,1],age:.05});}
+      else c.part("win-fix",x,.10,21.62,{yaw:pi,size:[1.48,2.36,1],c:0x2f3235,age:.05});
+      c.part("win-fix",x,2.50,21.62,{yaw:pi,size:[1.48,1.18,1],c:0x2f3235,age:.05});
     }
-    for(const s of sides){
-      b(.486,4.78,1.004,displayStone,-20+s*2.61,2.39,21.21);
-      b(.052,.815,.059,bronze,-20+s*.201,1.21,21.499);
-      solid(-20+s*2.61-.25,-20+s*2.61+.25,20.69,21.74);
-    }
-    signboard(L("출구","Exit"),"S N U   M U S E U M",-20,2.948,21.523,1.839,pi);
+    b(11.9,.10,.14,caseMetal,-20,.05,21.60);b(11.9,H-3.68,.3,stoneWall,-20,(H+3.68)/2,21.58);c.window(-20,1.85,21.55,11.6,3.6,{ry:pi,sky:.45});
+    b(3.0,.012,1.5,c.surf("carpet",{c:0x3a3c3f}),-20,.008,20.6);
+    for(const s of sides){b(.62,H,.62,walnut,-20+s*2.61,H/2,21.0);b(.70,.24,.70,stone,-20+s*2.61,.12,21.0);solid(-20+s*2.61-.35,-20+s*2.61+.35,20.62,21.74);}
+    c.part("exit-sign",-20,2.62,21.55,{yaw:pi,age:.04});word(L("출구","Exit"),.9,-20,2.92,21.56,pi);
     spot({id:"exit",x:-20,z:20.165,r:1.242,n:L("박물관 나가기","Leave the museum"),fn(){Rooms.close();return false;}});
-    const smallLight=(x,z,h=4.741)=>{
-      disc(.143,.143,.062,charcoal,x,h,z);disc(.117,.117,.019,led,x,h-.036,z);
-    };
-    for(const z of [9.25,13.44,17.74])for(let j=0;j<8;j++)smallLight(-24.16+j*4.61,z);
-    for(const x of [-24.99,-9.09])for(const z of [5.35,1,-3.23,-7.43,-11.714,-15.93,-19.52])smallLight(x,z);
-    // Rooflight over the small enclosed courtyard behind the reception desk.
+    for(const z of [9.25,13.44,17.74])for(let j=0;j<8;j++){const x=-24.16+j*4.61;c.part("downlight",x,H,z,{s:1.3,age:.04,c:0xfff3de});c.lamp(x,H-.01,z,.2,.2,{c:0xfff6ea,i:36});}
+    for(const x of [-24.99,-9.09])for(const z of [5.35,-.6,-7.43,-13.6,-19.52]){c.part("downlight",x,H,z,{s:1.3,age:.04,c:0xfff3de});c.lamp(x,H-.01,z,.2,.2,{c:0xfff6ea,i:36});}
+    // 안내대 뒤 작은 중정: 하늘이 열린 소나무 정원
     const cx=-17.219,cz=-6.253,cw=12.65,cd=14.09;
     const skylight=plain(0xffffff,tex(256,256,(g,w,h)=>{
       const sky=g.createLinearGradient(0,0,0,h);
       sky.addColorStop(0,"#80aacc");sky.addColorStop(1,"#f3ede2");g.fillStyle=sky;g.fillRect(0,0,w,h);
       for(let i=0;i<23;i++)halo(g,sample()*w,sample()*h,44,19,"#fffffb",.49);
     }));
-    panel(cw,cd,skylight,cx,4.72,cz,{rx:pi/2});
+    panel(cw,cd,skylight,cx,H-.02,cz,{rx:pi/2});c.lamp(cx,H-.06,cz,cw-.6,cd-.6,{c:0xe9f3ff,i:.2});
     // Pine boughs above a planted court. The exterior continues each
     // trunk above the ceiling line. Keep the ground shadows in one tile.
     const trees=[[-20.71,-4.2],[-14.26,-7.56],[-18.26,-10.655]];
@@ -549,11 +457,11 @@ Rooms.register("gw-museum",{
     }
     const edge=(x,z,w,turn)=>{
       const o=group(x,0,z,turn);
-      for(const [h,d,y,m] of [[.332,.269,.166,stone],[.095,.152,2.814,caseMetal],[.261,.21,4.591,caseMetal]]){
+      for(const [h,d,y,m] of [[.332,.269,.166,stone],[.075,.12,2.60,caseMetal],[.20,.18,H-.10,caseMetal]]){
         box(w,h,d,m,0,y,0,{to:o,cast:false});
       }
-      for(let i=0;i<=8;i++)box(.083,4.7,.124,caseMetal,(i/8-.5)*w,2.35,0,{to:o,cast:false});
-      panel(w,4.529,foyerGlass,0,2.339,0,{to:o,cast:false});
+      for(let i=0;i<=8;i++)box(.060,H,.12,caseMetal,(i/8-.5)*w,H/2,0,{to:o,cast:false});
+      panel(w,H-.36,foyerGlass,0,H/2+.08,0,{to:o,cast:false});
     };
     for(const s of sides){
       edge(cx+s*cw/2,cz,cd,pi/2);edge(cx,cz+s*cd/2,cw,0);
@@ -568,12 +476,12 @@ Rooms.register("gw-museum",{
       c.add(m,cx+Math.cos(a)*r,.176,cz+Math.sin(a)*r,off);
     }
     for(const [x,z] of trees){
-      const bend=new T.Vector3(x+.18,1.79,z+.163),tip=new T.Vector3(x-.219,4.741,z-.157);
+      const bend=new T.Vector3(x+.18,1.79,z+.163),tip=new T.Vector3(x-.219,H-.02,z-.157);
       branch(new T.Vector3(x,.02,z),bend,.174);branch(bend,tip,.093);
       for(let i=0;i<13;i++){
         const a=i*2.399+x,sc=sample(),rise=sample();
         const t=(i+.49)/14,w=.81+sc*.42;
-        const u=x+w*Math.cos(a),v=z+w*Math.sin(a),h=2.41+t*1.931+rise*.169;
+        const u=x+w*Math.cos(a),v=z+w*Math.sin(a),h=2.25+t*1.62+rise*.14;
         branch(bend.clone().lerp(tip,t*.866),new T.Vector3(u,h,v),.046);
         for(let j=0;j<3;j++){
           const b=a+j*tau/3,off=j?.486:0;
@@ -582,19 +490,12 @@ Rooms.register("gw-museum",{
         }
       }
     }
-    // Freestanding information counter with a lowered end and a diagram.
-    b(7.739,.904,1.486,oak,-18.543,.454,4.098);
-    b(7.938,.074,1.592,caseMetal,-18.543,.934,4.098);
-    b(6.071,.233,1.373,oak,-18.006,1.004,4.102);
-    b(6.245,.067,1.494,stone,-18.006,1.143,4.092);
-    b(6.05,.033,.034,led,-18.039,.852,4.87);
-    solid(-22.527,-14.569,3.29,4.905);
-    signboard(L("안내","Information"),"I N F O R M A T I O N",-19.46,.611,4.878,1.711);
-    for(const x of [-20.1,-16.55]){
-      b(.147,.311,.119,ink,x,1.309,3.894);b(.695,.418,.064,charcoal,x,1.541,3.864);
-    }
-    // Both the desk sign and its readable version use the same metre grid.
-    // The highlighted breaks are the actual openings in the room partitions.
+    // 안내대: 호두나무 앞판과 돌 상판, 낮은 끝
+    b(6.07,1.06,.10,walnut,-18.006,.55,4.86);b(6.07,1.06,1.30,c.surf("wood-panel",{c:0x7a553e}),-18.006,.53,4.14);b(6.245,.045,1.50,c.surf("granite",{c:0x5f5b56}),-18.006,1.10,4.10);
+    b(1.60,.74,1.30,walnut,-21.75,.37,4.14);b(1.72,.045,1.50,c.surf("granite",{c:0x5f5b56}),-21.70,.765,4.10);b(7.6,.09,1.34,charcoal,-18.55,.045,4.12);
+    solid(-22.527,-14.569,3.29,4.905);word(L("안내","Information"),1.1,-19.46,.66,4.915,0,"wood");
+    for(const x of [-20.1,-16.55])c.part("pc",x,1.12,3.95,{yaw:pi,age:.05});
+    // 안내도: 벽의 트인 자리가 실제 문 자리다
     function drawPlan(g,w){
       g.save();g.scale(w/780,w/780);
       const page="#fbf8ef",ink="#1d3937",paper="#fffdf8",hall="#e9e6da",accent="#b53319";
@@ -657,35 +558,25 @@ Rooms.register("gw-museum",{
         const close=c.inspect(visitorMap,{n:L("안내도 닫기","Close map"),fn(){close?.();return false;}},()=>{});
         return false;
       }});
-    b(1.043,2.172,.138,caseMetal,-14.445,1.093,4.451);
-    panel(.968,1.192,printMap,-14.445,1.45,4.535);
+    c.part("panel-sign",-14.445,.62,4.50,{size:[1.0,1.42,1],c:0xe9e9e5,age:.05});b(.10,1.95,.06,caseMetal,-14.445,.975,4.44);panel(.90,1.108,printMap,-14.445,1.33,4.536);
     solid(-15,-13.886,4.362,4.555);
-    signboard(L("전통미술실","Traditional Art"),"01   /   ART",-26.256,3.652,11.484,2.588,pi/2);
-    signboard(L("인류민속실","Folk Life"),"02   /   PEOPLE",-26.256,3.652,-7.98,2.588,pi/2);
-    signboard(L("고고역사실","Archaeology"),"03   /   HISTORY",-7.664,3.652,4.179,2.588,-pi/2);
-    signboard(L("강당","Auditorium"),"113",-17.91,3.425,-21.189,2.307);
-    for(const x of [-20.858,-18.874,-16.89,-14.906]){
-      b(1.923,2.819,.088,oak,x,1.412,-21.229);
-      b(.043,.79,.076,bronze,x+(x<-18?.77:-.77),1.239,-21.149);
-    }
+    word(L("전통미술실","Traditional Art"),1.9,-26.31,2.98,11.484,pi/2,"dark");word(L("인류민속실","Folk Life"),1.9,-26.31,2.98,-7.98,pi/2,"dark");word(L("고고역사실","Archaeology"),1.9,-7.64,2.98,4.179,-pi/2,"dark");
+    word(L("강당","Auditorium"),1.1,-17.91,2.62,-21.28,0,"light");for(const x of [-19.3,-16.5])c.part("door-steel-2",x,0,-21.30,{c:0x6b4a36,age:.06});
+    // 로비 벽의 큰 천 현수막(글과 무늬는 지어낸 것)
+    const hang=plain(0xffffff,tex(768,544,(g,w,h)=>{
+      g.fillStyle="#27346f";g.fillRect(0,0,w,h);for(let i=0;i<9;i++){g.fillStyle=["#2f4290","#3a56a6","#c99a45","#b5533a"][i%4];g.beginPath();g.moveTo(0,h);for(let x=0;x<=w;x+=8)g.lineTo(x,230+i*36+40*Math.sin(x*.008+i*.9)+12*Math.sin(x*.03+i));g.lineTo(w,h);g.fill();}
+      g.fillStyle="#f3e7cf";g.beginPath();g.arc(600,120,52,0,tau);g.fill();g.font="bold 74px sans-serif";g.textAlign="left";g.fillText(say(L("흙과 빛, 사람","Clay, Light, People")),40,120,520);g.font="600 30px sans-serif";g.fillText(say(L("상설전시","Permanent exhibition")),44,172,480);
+    }));
+    panel(3.9,2.76,hang,-26.40,2.05,2.4,{ry:pi/2});for(const y of [.66,3.44])b(.03,.03,4.0,caseMetal,-26.39,y,2.4);
 
-    // Traditional Art. Dark lacquer, circular rooflights and a red end
-    // wall carry the composition of the museum's published gallery view.
-    roomFloor(-44.71,-26.716,-4.71,21.74,"#282122","#cf905d",
-      [[-43.78,8.3,3.48,10.98],[-35,-3.755,10.99,2.69],[-35,20.98,8.84,1.856],[-31.12,5.91,4.23,10.321]]);
-    b(17.77,.099,26.12,charcoal,-35.7,4.642,8.54);
-    b(.305,4.664,26.113,maroon,-44.531,2.334,8.534);
-    for(const x of [-40.679,-30.793]){
-      b(.201,.097,22.69,ink,x,4.426,8.391);
-      b(.118,.079,22.53,coolEdge,x,4.36,8.391);
-      for(const z of [-1.69,3.376,8.456,13.532,18.613])smallLight(x,z,4.238);
-    }
-    for(const z of [.772,8.594,16.323]){
-      disc(1.43,1.539,.192,stone,-35.7,4.496,z,24);
-      disc(1.332,1.483,.073,white,-35.7,4.372,z,24);
-      disc(.7,.752,.016,coolEdge,-35.7,4.327,z,24);
-    }
-    // Six sections of one continuous brush drawing, with narrow borders.
+    // ── 전통미술실(마감은 어림): 회갈색 벽, 긴 벽 속 유리장, 책상형 진열장
+    roomFloor(-44.71,-26.716,-4.71,21.74);
+    ceiling(-44.71,-26.727,-4.66,21.74,[[-35.7,1.2,1.05],[-35.7,8.6,1.05],[-35.7,16.0,1.05]],0x8a5a2c);
+    wall(-43.72,8.54,pi/2,26.4,{front:MIST,back:MIST,deep:.99,cases:[{u:-9.9,w:4.3,y:.60,h:2.1,c:0x3f4a48,set:"ware"},{u:.24,w:10.3,y:.42,h:2.78},{u:10.2,w:4.3,y:.60,h:2.1,c:0x3f4a48,set:"text"}] });
+    wall(-35.72,-4.60,0,17.98,{front:SAND,back:NAVY,deep:.40});
+    wall(-35.72,20.76,pi,17.98,{front:SAND,back:SAND,deep:.98,cases:[-5.6,0,5.6].map((u,i)=>({u,w:4.5,y:.60,h:2.0,c:0x5a4636,set:i===1?"text":"ware"}))});
+    passage(-26.76,-26.70,-4.66,9.676,SAND,G);passage(-26.76,-26.70,13.292,21.74,SAND,G);
+    // 여섯 폭에 이어지는 꽃 그림 병풍(지어낸 그림)
     const blossom=plain(0xffffff,tex(1024,384,(g,w,h)=>{
       g.fillStyle="#eac380";g.fillRect(0,0,w,h);
       const pr=(x,y,r,s,a,col)=>{
@@ -714,16 +605,14 @@ Rooms.register("gw-museum",{
       }
       grain(g,w,h,17);
     }));
+    // 병풍은 바닥에서 조금 띄운 긴 유리장 안에 선다
+    c.part("case-in",-43.72,.42,8.30,{yaw:pi/2,size:[10.3,2.78,1],c:0xa79f8f,age:.05});c.lamp(-43.95,3.16,8.30,10,.2,{ry:pi/2,c:0xfff0dc,i:1.4,down:1});
     for(let j=0;j<6;j++){
-      const z=4.27+1.613*j;
-      b(.144,3.328,1.522,bronze,-44.306,2.263,z);b(.131,3.166,1.41,paper,-44.205,2.263,z);
-      const geom=new T.PlaneGeometry(1.24,2.811),uv=geom.attributes.uv;
-      for(let n=0;n<uv.count;n++)uv.setX(n,(5-j+uv.getX(n))/6);
-      c.add(new T.Mesh(geom,blossom),-44.131,2.261,z,{ry:pi/2,cast:false});
-      b(.36,.043,1.347,warmEdge,-44.092,3.964,z);
+      const z=4.27+1.613*j;b(.05,2.50,1.50,bronze,-44.36,1.80,z);b(.04,2.40,1.40,paper,-44.33,1.80,z);
+      const geom=new T.PlaneGeometry(1.24,2.20),uv=geom.attributes.uv;for(let n=0;n<uv.count;n++)uv.setX(n,(5-j+uv.getX(n))/6);
+      gather(blossom,geom.rotateY(pi/2).translate(0,1.80,0),-44.300,z);
     }
-    b(.572,.408,10.094,charcoal,-44.12,.213,8.262);
-    solid(-44.71,-43.787,3.21,13.313);
+    
     spot({id:"painting",x:-40.818,z:8.32,r:1.311,pick:[-44.16,2.24,8.304,.357,3.25,9.66],
       n:L("꽃 병풍 살펴보기","Look at the flower screen"),
       fn(){
@@ -738,173 +627,117 @@ Rooms.register("gw-museum",{
           const half=Math.tan(fov*pi/360)*aspect;
           const fit=(window.innerHeight||720)<=470&&aspect>1?.65:.877;
           const d=Math.min(16.485,Math.max(4.87,4.89/(half*fit)));
-          cam.position.set(-44.131+d,Math.max(2.261,.87+.165*d),8.303);
-          cam.lookAt(-44.131,2.261,8.303);
+          cam.position.set(-44.30+d,Math.max(1.80,.80+.115*d),8.303);
+          cam.lookAt(-44.30,1.80,8.303);
         });
         return L("여섯 폭을 가로지르는 산등성이를 따라가 보세요.",
           "Follow the mountain ridge across all six panels.");
       }});
-    // Ink albums on supports under glass. Each pair of leaves shares a case.
-    const pages=plain(0xffffff,tex(224,128,(g,w,h)=>{
-      g.fillStyle="#efd89f";g.fillRect(0,0,w,h);
-      g.fillStyle="#5d3d26";for(let i=0;i<18;i++)for(let j=0;j<10;j++){
-        if(i===9||sample()<.13)continue;
-        g.fillRect(i*11+13,11+j*10,5.5,3.1);
-        g.fillRect(i*11+14,9+j*10,3.1,7.6);
-      }
-      g.fillStyle="#603835";g.fillRect(110,0,4,h);g.fillStyle="#b64026";g.fillRect(14,93,18,19);
-    }));
-    const table=(x,z,w,d)=>{
-      b(w-.178,.191,d-.17,ink,x,.101,z);b(w,.633,d,caseMetal,x,.514,z);
-      b(w+.062,.039,d+.062,bronze,x,.838,z);b(w,.043,d,paper,x,.872,z);
-      b(w,.463,d,foyerGlass,x,1.14,z);
-      for(const i of sides)for(const j of sides)b(.022,.455,.022,caseMetal,x+i*w/2,1.136,z+j*d/2);
-      for(const i of sides){
-        b(w+.07,.022,.032,caseMetal,x,1.375,z+i*d/2);b(.032,.022,d+.07,caseMetal,x+i*w/2,1.375,z);
-      }
-      solid(x-w/2,x+w/2,z-d/2,z+d/2);shadow(x,.009,z,w*1.6,d*1.65);
+    const slope=v=>.755+.305*(v+.43)/.84;
+    const desk=(x,z,a,k)=>{
+      const p=place(x,z,a);p("case-desk",0,0,0,{size:[1.9,1,1],c:0x3f3833,age:.07});p("book-open-"+"abcd"[k%4],-.44,slope(0)+.012,0,{rx:.347});p(k%2?"book-shut":"book-open-"+"bcda"[k%4],.42,slope(0)+.012,0,{rx:.347,c:0xc99a45});p("card",-.44,slope(-.27)+.006,.27);p("card",.42,slope(-.27)+.006,.27);
+      const w=.97*Math.abs(Math.cos(a))+.47*Math.abs(Math.sin(a)),d=.97*Math.abs(Math.sin(a))+.47*Math.abs(Math.cos(a));solid(x-w,x+w,z-d,z+d);
     };
-    for(const x of [-38.12,-32.422])for(const z of [1.583,8.292,15.351]){
-      table(x,z,1.42,3.549);
-      for(const j of [-1,0,1]){
-        b(.904,.079,.552,oak,x,.925,z+j*1.091);
-        panel(.8,.481,pages,x,.969,z+j*1.091,{rx:-pi/2});
-      }
+    let dk=0;for(const x of [-38.12,-32.42])for(const z of [1.58,8.29,15.35])for(const s of sides)desk(x+s*.47,z,s*pi/2,dk++);
+    for(const [x,z,id,k,s] of [[-35.3,-1.2,"jar-round",0,1],[-30.2,4.9,"jar-shoulder",1,1.05],[-30.2,11.9,"bottle",2,1.3],[-35.3,18.0,"jar-shoulder",3,1.05]]){
+      c.part("case-free",x,0,z,{size:[.72,1.9,.72],c:0xe6e3da,age:.05});c.part(id,x,.84,z,{c:GLAZE[k],s,age:.05});c.part("card",x+.18,.84,z+.24,{age:.04});solid(x-.38,x+.38,z-.38,z+.38);c.lamp(x,1.8,z,.5,.5,{c:0xfff3e0,i:.8,down:1});
     }
-    const inkPanel=plain(0xffffff,mural);
-    for(const z of [-4.55,21.574])for(const x of [-40.732,-35.51,-30.34]){
-      const s=z<0?1:-1;
-      b(4.84,3.257,.258,ink,x,2.104,z);
-      b(4.577,2.84,.074,bronze,x,2.099,z+s*.161);
-      panel(4.28,2.428,inkPanel,x,2.099,z+s*.204,{ry:s>0?0:pi});
-      b(4.548,.053,.275,warmEdge,x,3.64,z+s*.263);
-      b(4.72,.689,.688,caseMetal,x,.346,z+s*.295);
-      solid(x-2.401,x+2.401,z-.686,z+.686);
-    }
+    c.part("bench-show",-41.4,0,16.9,{yaw:pi/2,size:[2.2,1,1],c:0x1f2022,age:.06});solid(-41.65,-41.15,15.7,18.1);
 
-    // Folk Life. A free-standing costume display and bright perimeter
-    // showcases contrast with the much darker room to the south.
-    roomFloor(-44.71,-26.724,-34.56,-4.969,"#8b796a","#efcc98",
-      [[-43.72,-19,3.89,17],[-35,-32.76,11,4.27],[-34.82,-8.081,10,4.416],[-31,-20.96,3.98,10]]);
-    b(17.903,.172,29.28,white,-35.723,4.67,-19.722);
-    const veil=plain(0xffffff,tex(128,192,(g,w,h)=>{
-      const f=g.createLinearGradient(0,0,0,h);
-      f.addColorStop(0,"#8597a2");f.addColorStop(.23,"#eee8dc");f.addColorStop(.66,"#fff6de");f.addColorStop(1,"#aa8d69");
-      g.fillStyle=f;g.fillRect(0,0,w,h);
-    }));
-    const silk=[mat(0xd5b475),mat(0x763442),mat(0x263c53),mat(0xe9d8b5),mat(0x637e73),mat(0xa46445)];
-    function vitrine(x,z,w,turn){
-      const o=group(x,0,z,turn),part=(w,h,d,m,u,y,v)=>box(w,h,d,m,u,y,v,{to:o,cast:false});
-      part(w,.379,1.29,white,0,.206,.649);part(w,.541,1.28,sand,0,4.17,.644);
-      part(w,.044,1.309,coolEdge,0,3.88,.65);
-      panel(w,3.533,veil,0,2.13,.066,{to:o,cast:false});
-      panel(w,3.466,foyerGlass,0,2.133,1.25,{to:o,cast:false});
-      for(const s of [-1,-.5,0,.5,1])part(.023,3.491,.046,stone,s*(w-.04)/2,2.14,1.28);
-      const r=Math.abs(Math.cos(turn)),t=Math.abs(Math.sin(turn));
-      const a=x+Math.sin(turn)*.66,d=z+Math.cos(turn)*.66,W=r*w+t*1.323,D=t*w+r*1.323;
-      solid(a-W/2,a+W/2,d-D/2,d+D/2);
+    // ── 인류민속실: 구역마다 짙은 색 벽, 광나는 바닥, 단이 진 반원 아치와 은행잎 모양 트임
+    roomFloor(-44.71,-26.724,-34.56,-4.969);
+    ceiling(-44.71,-26.727,-34.56,-4.99,[[-40.4,-9.2,1.0],[-31.0,-9.2,1.0],[-40.4,-17.3,1.0],[-31.0,-17.3,1.0],[-40.4,-25.0,1.0],[-31.0,-25.0,1.0],[-35.3,-31.0,1.0]],0x8f2f22);
+    // 들어와서 처음 만나는 남색 구역
+    wall(-43.72,-9.0,pi/2,8.0,{front:NAVY,back:NAVY,deep:.99,cases:[{u:0,w:4.5,y:.60,h:2.0,c:0x26337a,set:"home"}]});
+    wall(-35.72,-13.05,0,17.98,{front:NAVY,back:WINE,doors:[{kind:"arch",u:.42,w:2.6,h:2.95}],cases:[{u:-5.6,w:4.2,y:.60,h:2.0,c:0x26337a,set:"home"},{u:5.55,w:1.5,y:.95,h:1.5,c:0x26337a,set:"text"}]});
+    arches(-35.30,-13.05,0,2.6,2.95,[NAVY,paint(0x31408a)]);
+    // 자주색 구역
+    wall(-43.72,-17.3,pi/2,6.6,{front:WINE,back:WINE,deep:.99,cases:[{u:0,w:4.5,y:.60,h:2.0,c:0x5a2333,set:"ware"}]});
+    wall(-35.72,-20.65,0,17.98,{front:WINE,back:GOLD,doors:[{kind:"leaf",u:.42,w:3.5,h:2.75}],cases:[{u:-5.5,w:4.5,y:.60,h:2.0,c:0x5a2333,set:"text"},{u:5.4,w:3.6,y:.60,h:2.0,c:0x5a2333,set:"home"}]});
+    // 노란 구역: 유리장 속 겉옷
+    wall(-43.72,-24.9,pi/2,6.6,{front:GOLD,back:GOLD,deep:.99,cases:[{u:0,w:4.5,y:.60,h:2.0,c:0xd9a026,set:"home"}]});
+    wall(-35.72,-28.1,0,17.98,{front:GOLD,back:RUST,doors:[{u:.42,w:2.6,h:2.5}],cases:[{u:-5.6,w:1.5,y:.95,h:1.5,c:0xd9a026,set:"ware"},{u:5.4,w:1.5,y:.95,h:1.5,c:0xd9a026,set:"ware"}]});
+    // 붉은 구역 끝: 흰 자갈밭 위 돌사람, 대나무 그림 판, 흰 문
+    wall(-43.72,-31.8,pi/2,5.5,{front:RUST,back:RUST,deep:.99,cases:[{u:0,w:3.6,y:.60,h:2.0,c:0x7a1f1a,set:"text"}]});
+    sheet(17.9,G,RUST,-35.72,G/2,-34.50);for(const [m,z0,z1] of [[NAVY,-13.05,-9.788],[WINE,-20.65,-14.0],[GOLD,-28.1,-21.6],[RUST,-34.56,-29.05]])passage(-26.79,-26.70,z0,z1,m,G);
+    passage(-26.79,-26.70,-6.172,-4.99,NAVY,G);
+    for(let i=0;i<6;i++){b(.98,2.70,.05,paper,-39.9+i*1.0,1.55,-34.42);c.part("scroll-hang",-39.9+i*1.0,.52,-34.39,{s:1.5,age:.05});}
+    for(let i=0;i<6;i++)for(let j=0;j<2;j++)c.part("pebbles",-39.9+i,.02,-33.9+j,{yaw:(i*3+j)%4*pi/2,age:.05});b(6.2,.10,.08,c.surf("granite",{c:0xb3aba0}),-37.4,.05,-32.36);solid(-40.6,-34.3,-34.56,-32.3);
+    for(const [x,s] of [[-38.6,1.02],[-36.2,.88]]){c.part("plinth",x,.03,-33.4,{size:[.62,.42,.56],c:0xefeeea,age:.05});c.part("stone-figure",x,.45,-33.4,{s,yaw:(x+37.4)*-.12,age:.18});}
+    c.part("door-wood",-29.4,0,-34.50,{c:0xf1f0ec,age:.05});c.part("exit-sign",-29.4,2.4,-34.49,{age:.04});
+    // 벽에 비춘 영상(지어낸 물결 그림)과 검은 긴 의자
+    const film=plain(0xffffff,tex(384,216,(g,w,h)=>{const s=g.createLinearGradient(0,0,0,h);s.addColorStop(0,"#142a3a");s.addColorStop(1,"#1d5160");g.fillStyle=s;g.fillRect(0,0,w,h);for(let i=0;i<14;i++){g.strokeStyle=i%3?"#8fd0c280":"#ffe2a0a0";g.lineWidth=2+i%3;g.beginPath();for(let x=0;x<=w;x+=6)g.lineTo(x,40+i*12+14*Math.sin(x*.03+i*.7));g.stroke();}}));
+    panel(3.0,1.69,film,-26.80,1.75,-17.3,{ry:-pi/2});c.part("projector",-30.4,G-.42,-17.3,{yaw:pi/2,size:[1,.42,1],age:.05});
+    c.part("bench-show",-29.9,0,-17.3,{yaw:pi/2,size:[2.0,1,1],c:0x1f2022,age:.06});solid(-30.15,-29.65,-18.35,-16.25);c.part("bench-show",-30.6,0,-9.1,{size:[2.0,1,1],c:0x1f2022,age:.06});solid(-31.65,-29.55,-9.35,-8.85);
+    // 겉옷 유리장
+    function robeCase(x,z,colour,spare){
+      c.part("plinth",x,0,z,{size:[2.40,.26,1.20],c:0x33353a,age:.05});c.part("robe",x,.26,z,{c:colour,s:1.02,age:.05});if(spare)c.part("hat-gat",x+.92,.26,z+.40,{age:.05});c.part("card",x-.9,.262,z+.48,{s:1.3,age:.04});
+      for(const s of sides){c.part("glass-pane",x,.26,z+s*.585,{size:[2.34,2.10,1],age:.03});c.part("glass-pane",x+s*1.17,.26,z,{yaw:pi/2,size:[1.16,2.10,1],age:.03});}
+      c.part("plinth",x,2.36,z,{size:[2.40,.14,1.20],c:0x33353a,age:.05});b(2.1,.01,.9,glowing,x,2.356,z);c.lamp(x,2.35,z,2.1,.9,{c:0xfff1dc,i:1.6,down:1});solid(x-1.25,x+1.25,z-.66,z+.66);
     }
-    function dress(x,y,z,i,rot=0){
-      const o=group(x,y,z,rot),coat=silk[(2*i+3)%6],skirt=silk[(2*i+2)%6];
-      const part=(w,h,d,m,u,y,v,rz=0)=>box(w,h,d,m,u,y,v,{to:o,cast:false,rz});
-      // The garments hang from a narrow wood form and a brass stand.
-      part(.442,.053,.366,ink,0,.038,0);
-      cyl(.033,.033,1.678,bronze,0,.861,0,{to:o,cast:false,seg:7});
-      cyl(.077,.091,.201,oak,0,1.687,0,{to:o,cast:false,seg:10});
-      cyl(.181,.492,1.141,skirt,0,.706,0,{to:o,cast:false,seg:20});
-      cyl(.485,.493,.031,coat,0,.146,0,{to:o,cast:false,seg:20});
-      cyl(.217,.222,.382,coat,0,1.424,0,{to:o,cast:false,seg:18});
-      for(const s of sides){
-        part(.244,.639,.233,coat,s*.281,1.264,0,.207*s);
-        part(.232,.114,.229,skirt,s*.355,.946,0,.207*s);
-        part(.056,.342,.022,paper,s*.087,1.541,.188,.53*s);
-        part(.047,.37,.033,maroon,.084+s*.053,1.201,.218,.22*s);
-        part(.119,.064,.055,maroon,.092+s*.062,1.391,.246,.216*s);
-      }
-    }
-    vitrine(-35.568,-34.516,16.489,0);vitrine(-44.667,-25.115,13.326,pi/2);
-    for(let j=0;j<5;j++)dress(-41.94+j*3.184,.408,-33.871,j);
-    for(let k=0;k<3;k++)for(let j=0;j<3;j++){
-      const z=-29.433+4.219*k,y=1.108+.775*j;
-      b(.157,.306,2.646,silk[(j+2*k)%6],-44.126,y,z);
-      for(const s of sides)b(.168,.311,.198,silk[3],-44.11,y,z+s*1.111);
-      b(.195,.35,.363,silk[(j+2*k+2)%6],-44.111,y,z);
-      b(.065,.64,.076,maroon,-43.987,y-.22,z);
-    }
-    for(const z of [-26.4,-18.75,-11.056])for(const x of [-41.05,-35.76,-30.334])smallLight(x,z,4.525);
-    const plinth=(x,z)=>{
-      b(2.048,.298,1.738,caseMetal,x,.163,z);b(2.1,.048,1.784,stone,x,.331,z);
-      b(2.009,.151,1.694,ink,x,2.819,z);b(1.908,.034,1.625,coolEdge,x,2.728,z);
-      b(1.96,2.38,1.64,foyerGlass,x,1.542,z);
-      for(const a of sides)for(const btm of sides)b(.061,2.481,.061,ink,x+a*.971,1.548,z+btm*.817);
-      solid(x-1.059,x+1.059,z-.904,z+.904);
-    };
-    plinth(-35.3,-23.908);dress(-35.3,.364,-23.908,3);
-    spot({id:"sash",x:-35.3,z:-20.829,r:1.533,pick:[-35.3,1.68,-23.91,2.1,2.82,1.877],
+    robeCase(-35.3,-24.0,0x35506f,true);robeCase(-40.4,-25.0,0xe9e6da,false);robeCase(-30.6,-25.0,0x6d2f3a,false);
+    spot({id:"sash",x:-35.3,z:-21.9,r:1.45,pick:[-35.3,1.4,-24.0,2.4,2.3,1.2],
       n:L("한복 살펴보기","See the hanbok"),
-      d:L("소매 끝의 배색과 가슴에 맨 옷고름이 유리 너머로 보입니다.",
-        "Look through the glass for the contrasting cuffs and the knot of the jacket ribbons.")});
-    b(.192,4.721,11.678,maroon,-44.543,2.38,-11.328);
-    for(const z of [-14.573,-11.24,-7.98]){
-      b(.11,2.47,2.031,ink,-44.41,2.132,z);
-      b(.07,2.31,1.864,paper,-44.311,2.132,z);
-      panel(1.702,1.965,pages,-44.268,2.142,z,{ry:pi/2});
-    }
-    for(const x of [-31.573,-39.67]){
-      table(x,-14.126,1.719,4.6);
-      for(let j=-1;j<=1;j++){
-        b(1.101,.087,.596,silk[(j+3)%6],x,.972,-14.136+j*1.38);
-        b(.146,.13,.62,maroon,x,1,-14.136+j*1.38);
-      }
-    }
+      d:L("넓은 소매와 가슴에 맨 옷고름이 유리 너머로 보입니다.",
+        "Look through the glass for the wide sleeves and the knot of the jacket ribbons.")});
 
-    // Low tables and an open passage to the lounge next to the entrance.
-    b(.393,4.712,13.69,caseMetal,12.091,2.372,14.474);
-    for(let j=0;j<6;j++){
-      panel(2.111,3.526,doorPane,11.833,2.26,8.63+j*2.204,{ry:-pi/2});
-      b(.147,.089,2.174,caseMetal,11.804,1.348,8.63+j*2.204);
+    // ── 휴게실: 창가 소파
+    sheet(25.9,H,stoneWall,-.58,H/2,21.735,pi);seams(-13.4,11.8,21.735,-1);
+    b(.30,.62,13.69,stoneWall,12.15,.31,14.474);for(let j=0;j<6;j++){panel(2.18,3.0,doorPane,12.28,2.12,8.63+j*2.204,{ry:-pi/2});c.part("win-fix",12.05,.62,8.63+j*2.204,{yaw:-pi/2,size:[2.2,2.95,1],c:0x2f3235,age:.05});}
+    b(.30,H-3.57,13.69,stoneWall,12.15,(H+3.57)/2,14.474);c.window(11.98,2.1,14.14,13.0,2.9,{ry:-pi/2,sky:.45});solid(11.719,12.35,7.531,21.339);
+    for(const x of [-6.6,.4,7.4])for(const z of [11.2,17.9]){
+      for(const s of sides){c.part("sofa-2",x,0,z+s*1.12,{yaw:s>0?pi:0,size:[1.7,1,1],c:0x5d6368,age:.08});solid(x-.9,x+.9,z+s*1.12-.42,z+s*1.12+.42);}
+      c.part("table-low",x,0,z,{size:[1.1,.42,.55],c:0x7a5a40,age:.06});solid(x-.56,x+.56,z-.28,z+.28);
     }
-    const seatSet=(x,z)=>{
-      for(const s of sides){
-        const t=z+s*1.284;
-        b(2.761,.378,.871,oak,x,.206,t);
-        b(2.774,.129,.894,silk[4],x,.469,t);
-        b(2.764,.573,.147,silk[4],x,.738,t+s*.378);
-        solid(x-1.4,x+1.4,t-.448,t+.448);
+    c.part("plant-fig",11.0,0,7.95,{c:0xefece4,s:1.05,age:.05});c.part("plant-palm",10.6,0,20.7,{c:0xefece4,s:.9,age:.05});solid(10.6,11.4,7.5,8.4);solid(9.9,11.3,20.0,21.4);word(L("휴게실","Lounge"),1.1,1,2.55,7.245,0,"light");c.part("water",-12.9,0,21.4,{yaw:pi,c:0xf1f1ee,age:.05});
+
+    // ── 고고역사실(마감은 어림): 회녹색 벽, 가운데 산수 벽 앞의 달항아리, 뒤쪽은 석기와 토기
+    roomFloor(-7.21,7.21,-22.14,6.998);
+    ceiling(-7.212,7.212,-22.14,6.998,[[0,-1.28,1.25],[0,-14.6,1.05]],0x8a5a2c,3.0);
+    // 산줄기와 소나무를 그린 벽 그림(지어낸 그림)
+    const mural=tex(1024,448,(g,w,h)=>{
+      const sky=g.createLinearGradient(0,0,0,h);
+      sky.addColorStop(0,"#c59068");sky.addColorStop(.56,"#f9e9bd");sky.addColorStop(1,"#8ca5a1");
+      g.fillStyle=sky;g.fillRect(0,0,w,h);
+      halo(g,690,144,151,151,"#ffdf8f",.99);
+      g.fillStyle="#ce4e2d";g.beginPath();g.arc(690,144,63,0,tau);g.fill();
+      for(let j=0;j<5;j++){
+        let v=0;
+        g.beginPath();g.moveTo(0,h);
+        for(let x=0;x<=w;x+=2){
+          v=.89*v+(rand()-.5)*9;
+          const y=179+j*51+28*Math.sin(.016*x+j*2)+12*Math.sin(.043*x-j)+24*Math.sin(.009*x+j)+v;
+          g.lineTo(x,y);
+        }
+        const grad=g.createLinearGradient(0,100+j*55,0,260+j*45);
+        grad.addColorStop(0,["#938471","#526968","#33545a","#223945","#132529"][j]);
+        grad.addColorStop(1,j===4?"#13292c":"#bdc9b5");
+        g.lineTo(w,h);g.fillStyle=grad;g.fill();
       }
-      b(1.73,.085,.765,oak,x,.514,z);
-      for(const s of sides)b(.142,.48,.661,ink,x+s*.69,.241,z);
-      solid(x-.87,x+.87,z-.404,z+.404);
-    };
-    for(const x of [-5.214,1.589,8.091])for(const z of [11.5,18.42])seatSet(x,z);
-    signboard(L("휴게실","Lounge"),"LOUNGE",1,2.586,7.337,2.09);
-    // Beyond the mural, a second gallery runs to the rear of the east wing.
-    roomFloor(-7.21,7.21,-22.14,6.998,"#302e30","#b28555",
-      [[0,-20.15,8.61,3.831],[-5.71,-13.344,2.737,8.41],[5.72,-13.412,2.71,9.255]]);
-    panel(14.38,13.94,mat(0xffffff,.53,{map:floor}),0,.014,-.02,{rx:-pi/2});
-    b(14.44,.127,28.98,ink,0,4.684,-7.55);
-    b(14.424,4.713,.143,navy,0,2.371,6.9);
-    b(.12,4.741,12.577,navy,7.112,2.378,-.097);
-    b(.12,4.741,9.262,navy,-7.112,2.378,-2.36);
-    b(10.24,4.62,.356,caseMetal,0,2.302,-7.101);
-    c.partition(-5.12,5.12,-7.311,-6.69);
-    for(let i=0;i<5;i++)b(2.034,.051,.092,led,-4.068+i*2.034,3.87,-7.355);
-    for(const s of sides){
-      vitrine(s*7.086,-14.372,13.44,-s*pi/2);
-      for(let i=0;i<6;i++){
-        const z=-9.32-i*2.053;
-        b(.811,.539,1.43,caseMetal,s*6.412,.649,z);
-        vessel(i%2?bowl:pot,clay,s*6.415,.93,z,1.174);
-        b(.367,.139,.226,paper,s*6.057,.946,z+.449);
-        smallLight(s*3.959,z,4.572);
+      for(const s of sides)for(let i=0;i<14;i++){
+        const x=512+s*(270+rand()*242),y=412+rand()*37,l=45+rand()*124;
+        g.fillStyle="#132c2de3";g.fillRect(x,y-l,3,l);
+        for(let j=0;j<12;j++){
+          const t=l*(.18+j*.069);g.beginPath();g.ellipse(x+(rand()-.5)*26,y-t,l*(.31-t/l*.22),l*.055,.09*s,0,tau);g.fill();
+        }
       }
-    }
-    plinth(0,-14.592);
-    b(1.4,.421,1.331,stone,0,.537,-14.593);
-    vessel(neck,jade,0,.77,-14.583,1.73);
-    signboard(L("고고역사실","Archaeology"),"03   /   HISTORY",0,2.764,-21.979,3.447);
-    b(12.979,.383,.471,oak,-.049,4.443,6.622);
-    signboard(L("안내대로","To the lobby"),"1F",-7.087,3.45,4.179,2.179,pi/2);
+      g.strokeStyle="#172120";
+      for(let i=0;i<7;i++){
+        const x=316+i*13,y=95+16*Math.sin(i*.58);g.lineWidth=1.6;
+        g.beginPath();g.moveTo(x-6,y-3);g.quadraticCurveTo(x-1,y-2,x,y);g.quadraticCurveTo(x+3,y-5,x+7,y-4);g.stroke();
+      }
+      for(let x=128;x<1024;x+=128){g.fillStyle="#49372922";g.fillRect(x,0,1.5,h);g.fillStyle="#ffffff22";g.fillRect(x+2,0,1,h);}
+      grain(g,w,h,18);
+    });
+    mural.wrapT=mural.wrapS=T.ClampToEdgeWrapping;mural.repeat.set(1,.66);mural.offset.set(0,.20);
+    wall(0,-6.86,0,10.4,{front:MOSS,back:MOSS,deep:.34});panel(9.6,2.77,plain(0xffffff,mural),0,1.78,-6.845);for(const y of [.36,3.20])b(9.7,.05,.04,bronze,0,y,-6.84);
+    sheet(14.4,G,MOSS,0,G/2,6.985,pi);sheet(14.42,G,MOSS,-7.205,G/2,-4.83,pi/2);sheet(1.1,G,MOSS,-7.205,G/2,6.48,pi/2);sheet(29.1,G,MOSS,7.205,G/2,-7.57,-pi/2);b(.02,G-2.62,3.6,MOSS,-7.20,(G+2.62)/2,4.18);
+    for(const s of sides)wall(s*6.22,-14.6,-s*pi/2,14.0,{front:MOSS,back:MOSS,deep:.99,cases:[-4.6,0,4.6].map((u,i)=>({u,w:4.2,y:.60,h:2.0,c:0x4a524c,set:i===1?"ware":"earth"}))});
+    wall(0,-21.15,0,14.4,{front:MOSS,back:MOSS,deep:.98,cases:[{u:-3.4,w:4.2,y:.60,h:2.0,c:0x4a524c,set:"earth"},{u:3.4,w:4.2,y:.60,h:2.0,c:0x4a524c,set:"earth"}]});
+    c.part("case-free",0,0,-14.6,{size:[1.5,1.95,1.5],c:0x33353a,age:.05});c.part("pot-point",0,.84,-14.6,{s:1.5,age:.05});c.lamp(0,1.86,-14.6,1.2,1.2,{c:0xfff1dc,i:1.2,down:1});solid(-.8,.8,-15.4,-13.8);
+    for(const [x,z] of [[-2.9,-10.6],[2.9,-10.6],[-2.9,-18.4],[2.9,-18.4]]){c.part("case-free",x,0,z,{size:[.8,1.85,.8],c:0x33353a,age:.05});c.part(z>-15?"bronze-set":"pot-foot",x,.84,z,{s:z>-15?1.5:1.2,age:.05});c.part("card",x,.84,z+.28,{age:.04});solid(x-.42,x+.42,z-.42,z+.42);c.lamp(x,1.76,z,.6,.6,{c:0xfff1dc,i:.8,down:1});}
+    word(L("안내대로","To the lobby"),1.5,-7.19,2.98,4.179,pi/2,"dark");
+    printWords();pour();fuse([led,...bulbs]);
     c.host({key:"museum-70",role:"grad",top:"#345b56",x:-2.23,z:1.42,dir:.48,
       name:L("전시 해설사와 대화","Talk to the gallery guide"),
       lines:[L("가운데 달항아리를 돌려 보면 앞뒤에 다른 꽃가지가 숨어 있어요.","Turn the central jar and look for different blossoms on the two sides."),

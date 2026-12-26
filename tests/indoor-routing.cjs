@@ -505,7 +505,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       assert(Math.hypot(def.spawn.x-exit.x,def.spawn.z-exit.z)>exit.r+.5);
       for(const key of def.cams.slice(0,3))assert(base.some(s=>s.id===key.viewSpot()));
       for(const [x,z] of [[-17,-4],[-22,4.1],[-15,-12],[-44.31,8],[-35.3,-23.9],
-        [-26.51,-3.1],[-7.35,1.77],[4,4.6],[0,-1.28],[-6.953,-4.25],[11.833,12.7],
+        [-26.51,-3.1],[-7.35,1.77],[4,4.6],[0,-1.28],[-4.36,-3.75],[11.833,12.7],
         [0,-14.592],[-44.31,-8.46],[-44.38,16.15]]){
         assert(sim.blocked(x,z),"garden, case, wall or desk "+[x,z]);
       }
@@ -551,8 +551,8 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
         const cam=new PerspectiveCamera(w/h<.8?74:60,w/h,.08,92);
         step(1/60,cam);cam.updateMatrixWorld(true);
         let mx=0,my=0,miss=0;
-        for(let j=0;j<6;j++)for(const z of [-.592,0,.592])for(const y of [-1.375,-.73,0,.91,1.375]){
-          const p=new Vector3(-44.131,2.261+y,4.27+1.613*j+z);
+        for(let j=0;j<6;j++)for(const z of [-.592,0,.592])for(const y of [-1.08,-.58,0,.72,1.08]){
+          const p=new Vector3(-44.300,1.80+y,4.27+1.613*j+z);
           const q=p.clone().project(cam);
           mx=Math.max(mx,Math.abs(q.x));my=Math.max(my,Math.abs(q.y));
           const eye=cam.position;

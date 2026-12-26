@@ -41,12 +41,13 @@ Rooms.register("gw-physics",{
    B(.16,.03,2.74,white,-X-.05,sill+.012,m,off);c.window(-X-.02,(sill+head)/2,m,2.7,head-sill,{ry:HP,sky:1});solid(-X,-X+.27,a,b);
   }
   put(u,Z+.1,0,H);yield;
-  const view=flat(0xffffff,tex(c.low?512:1024,256,(g,w,h)=>{
-   g.scale(w/1024,1);const q=g.createLinearGradient(0,0,0,h);q.addColorStop(0,"#9cc4e4");q.addColorStop(.5,"#e6f0ee");q.addColorStop(1,"#dbe1b4");g.fillStyle=q;g.fillRect(0,0,1024,h);
-   for(let k=0;k<3;k++){g.fillStyle=["#a9bcbc","#8fa695","#6f8a6c"][k];for(let i=0;i<1024;i+=2)g.fillRect(i,88+27*k+17*Math.sin(.017*i+k)+12*Math.cos(.037*i)+2*rand(),2,200);}
+  // 그림이 커서 한 번에 그리면 화면이 멈칫한다. 조금씩 그리며 쉰다
+  const far=tex(c.low?512:1024,256,()=>{}),view=flat(0xffffff,far);{const g=far.image.getContext("2d"),h=256;
+   g.scale((c.low?512:1024)/1024,1);const q=g.createLinearGradient(0,0,0,h);q.addColorStop(0,"#9cc4e4");q.addColorStop(.5,"#e6f0ee");q.addColorStop(1,"#dbe1b4");g.fillStyle=q;g.fillRect(0,0,1024,h);
+   for(let k=0;k<3;k++){g.fillStyle=["#a9bcbc","#8fa695","#6f8a6c"][k];for(let i=0;i<1024;i+=2)g.fillRect(i,88+27*k+17*Math.sin(.017*i+k)+12*Math.cos(.037*i)+2*rand(),2,200);yield;}
    for(let k=0;k<6;k++){const x=k*187-30,y=136+rand()*44;g.fillStyle=k%2?"#c9b79f":"#cfcbbb";g.fillRect(x,y,120,150);g.fillStyle="#7f929b";for(let i=0;i<9;i++)for(let j=0;j<6;j++)g.fillRect(x+7+i*12.4,y+10+j*17,8,10);}
-   for(let i=0;i<2400;i++){const x=rand()*1024,y=208+54*rand()+12*Math.sin(x*.025);g.beginPath();g.arc(x,y,2+rand()*11,0,pi*2);g.fillStyle=["#617e50","#819451","#95a853","#67864a","#789748"][i%5];g.fill();}
-  }));
+   for(let i=0;i<2400;i++){if(i%240===239)yield;const x=rand()*1024,y=208+54*rand()+12*Math.sin(x*.025);g.beginPath();g.arc(x,y,2+rand()*11,0,pi*2);g.fillStyle=["#617e50","#819451","#95a853","#67864a","#789748"][i%5];g.fill();}
+  far.needsUpdate=true;}
   P(44,11,view,-X-9,3.3,0,{ry:HP});yield;
   // 천장: LED 판등 네 줄, 냉난방기 둘, 감지기
   for(const x of [-4.2,-1.4,1.4,4.2])for(const z of [-3.6,-1.2,1.2,3.6]){part("light-panel",x,H,z,{size:[1.195,0,.295],c:0xffffff});c.lamp(x,H-.012,z,1.16,.26,{c:0xfffaf0});}
