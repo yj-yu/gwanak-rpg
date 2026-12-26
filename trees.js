@@ -120,7 +120,7 @@ void treeLoad(){
     vTu=vec3(aU/8192.,layer);vTc=vec4(col,aN.w);vTk=vec4(1.,Q.y,Q.z,order);
 #ifdef T_LOW
     // 성긴 단계의 카드는 1.6배로 커진다. 그림은 키우지 않고 이어 붙여 잎이 제 크기로 남게 한다(고품질은 그 거리에서 잎이 한 화소보다 작다)
-    lUv=vTu.xy;vTu.xy=(vTu.xy-vec2(.5,0.))*mix(1.,sp>=${ID.pine}&&sp<=${ID.metasequoia}||sp==${ID.willow}||sp==${ID.juniper}||vTj.w>1.5||layer==13.?1.:1.62,t)+vec2(.5,0.);// 바늘잎, 버들, 꽃송이는 카드가 곧 한 덩이라 같이 키운다
+    lUv=vTu.xy;vTu.xy=(vTu.xy-vec2(.5,0.))*mix(1.,sp>=${ID.pine}&&sp<=${ID.metasequoia}||sp==${ID.willow}||sp==${ID.juniper}||vTj.w>1.5||layer==4.||layer==5.||layer==13.?1.:1.62,t)+vec2(.5,0.);// 바늘잎, 버들, 꽃송이는 카드가 곧 한 덩이라 같이 키운다
 #endif
   }else{
     float rc=float((w>>3)&255)/34.;
@@ -500,7 +500,7 @@ async function load(){
     low=lowNow();LV=low?[1,2]:[0,1,2];const heads=await run("open",url("trees/trees.bin.gz",1));
     PARTS=heads.map((p,i)=>({...p,i,sp:ID[p.sp]}));BY=SP.map((k,i)=>{const own=PARTS.filter(p=>p.sp===(ID[SAME[k]]??i)),wild=own.filter(p=>p.f).map(p=>p.i),tame=own.filter(p=>!p.f).map(p=>p.i);return [tame,wild.length?wild:tame];});
     sea=season();seaT=SEASON[sea]||SEASON.summer;speciesTables();bareNow=bareOf(sea);
-    const k=low?"-s":"",[sp,bk,B]=await Promise.all([run("sprays",url("trees/sprays"+k+".webp",1),LAYERS,covers()?null:Array.from({length:LAYERS},(_,k)=>k===LEAF.willow[0]||k>=LEAF.pine[0]&&k<=LEAF.metasequoia[1]||k===LEAF.juniper[0]||k===13?0:1)),run("barks",url("trees/barks"+k+".webp",1),8),run("build",LV,PARTS.map(p=>bareNow&&!EVER.has(p.sp===undefined?"":SP[p.sp])))]);
+    const k=low?"-s":"",[sp,bk,B]=await Promise.all([run("sprays",url("trees/sprays"+k+".webp",1),LAYERS,covers()?null:Array.from({length:LAYERS},(_,k)=>k===LEAF.willow[0]||k>=LEAF.pine[0]&&k<=LEAF.metasequoia[1]||k===LEAF.juniper[0]||k===13?0:k===4||k===5?1.4:1)),run("barks",url("trees/barks"+k+".webp",1),8),run("build",LV,PARTS.map(p=>bareNow&&!EVER.has(p.sp===undefined?"":SP[p.sp])))]);
     U.uSpray.value?.dispose();U.uBark.value?.dispose();U.uSpray.value=arrayTexture(sp,low?T.RepeatWrapping:T.ClampToEdgeWrapping,low?1:4);U.uBark.value=arrayTexture(bk,T.RepeatWrapping,low?2:6);
     geo?.dispose();geo=geometry(B);fit(B);grow(1);dress();
     if(!mesh){mesh=new TreeMesh(geo,mats.near,mats.shade);mesh.receiveShadow=!low;farMesh=new FarMesh(mats.far);scene.add(mesh,farMesh);}else mesh.geometry=geo;
