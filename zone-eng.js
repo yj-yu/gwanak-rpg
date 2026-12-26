@@ -1126,7 +1126,8 @@ function* dataAnnexTerrace(b,S,F,Tm,P){
     return [q[0],base+(pave-.446-base)*blend,q[1]];
   };
   const tileCorners=[[0,0],[1,0],[1,1],[0,1]];
-  yield* gradedPavers(Math.ceil(east.L/1.10),9,apronPoint,
+  // 마당이 블록 포장(답사 자료 373번 길)이면 디딤돌 앞 2m 만 잇고 나머지는 길이 그린다
+  yield* gradedPavers(Math.ceil(east.L/1.10),window.Survey?.finish?.(373,34,533)?3:9,apronPoint,
     tileCorners.map(([f,v])=>trimUV(TR.ROOF,.28+f*.36,.26+v*.33)),(i,j)=>.80+.026*hash(i,j,49));
   const warningTile=(point,y)=>{
     const vertex=(u,d,fu,fv)=>{const p=point(u,d);
