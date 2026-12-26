@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* 끊김 찾기: 게임을 띄워 정해진 길을 달리게 하고, 화면이 멈칫할 만한 일을 모두 적는다.
-   node tests/stutter.cjs <출력.json> [조건 phone|phonelow|laptop|desktop] [길 이름 walk|drive|warp|start] [초]
+   node tests/stutter.cjs <출력.json> [조건 phone|phonelow|laptop|desktop] [길 이름 walk|drive|warp|start|tour] [초]
+   tour 는 캠퍼스의 모든 찻길과 넓은 보행로를 45m 마다 한 번씩 지나는 순회. TOUR=2/6 이면 여섯으로 나눈 것 가운데 둘째. 멈칫한 자리(좌표)와 그때 돌던 일을 spots 에 모은다
    - 주 스레드: 모든 콜백(rAF, 타이머, 유휴, 메시지, 이벤트, 약속)을 감싸 걸린 시간과 만든 파일을 적는다. 50ms 넘으면 끊김
    - 그림칩으로 보내는 일: 프레임마다 컴파일한 셰이더 수, 올린 텍스처와 버퍼 바이트, 밉맵 만들기, 그리기 호출
    소프트웨어 그림칩이라 실제 FPS 는 재지 않는다. 화면을 아주 작게(160x100) 두고 자바스크립트 쪽 비용만 본다. THROTTLE=4 면 CPU 를 네 배 느리게. */
@@ -18,11 +19,11 @@ function probe({mem,cpu,nodraw}){
   const S=window.__st={on:false,frames:[],tasks:new Map(),long:[],prog:[],cur:null,uploads:[]};let depth=0;
   const who=()=>{const l=(new Error().stack||"").split("\n").slice(3).map(s=>(/\/([\w.-]+\.(?:js|html))[^:]*:(\d+)/.exec(s)||[]).slice(1,3).join(":")).filter(s=>s&&!/^(three\.min|perf\.js)/.test(s));return l[0]||"?";};
   const run=(kind,src,f,self,args)=>{
-    if(!S.on||depth)return f.apply(self,args);depth++;const t=performance.now();try{return f.apply(self,args);}finally{depth--;const d=performance.now()-t,k=kind+" "+src,o=S.tasks.get(k)||{n:0,sum:0,max:0};o.n++;o.sum+=d;if(d>o.max)o.max=d;S.tasks.set(k,o);if(d>16)S.long.push([Math.round(performance.now()),k,Math.round(d*10)/10]);if(S.cur)S.cur.js+=d;}};
+    if(!S.on||depth)return f.apply(self,args);depth++;const t=performance.now();try{return f.apply(self,args);}finally{depth--;const d=performance.now()-t,k=kind+" "+src,o=S.tasks.get(k)||{n:0,sum:0,max:0};o.n++;o.sum+=d;if(d>o.max)o.max=d;S.tasks.set(k,o);if(d>4&&S.cur)(S.cur.w||(S.cur.w=[])).push([k,Math.round(d*10)/10]);if(d>16)S.long.push([Math.round(performance.now()),k,Math.round(d*10)/10]);if(S.cur)S.cur.js+=d;}};
   const wrap=(o,name,i=0)=>{const g=o[name];if(!g)return;o[name]=function(...a){if(typeof a[i]==="function"){const f=a[i],s=who();a[i]=function(...b){return run(name,s,f,this,b);};}return g.apply(this,a);};};
   wrap(window,"setTimeout");wrap(window,"setInterval");wrap(window,"requestIdleCallback");
   const raf=window.requestAnimationFrame;window.requestAnimationFrame=function(f){const s=who();return raf.call(window,t=>{
-    if(S.on&&S._t!==t){S._t=t;if(S.cur)S.frames.push(S.cur);S.cur={t:Math.round(t),js:0,tex:0,buf:0,mip:0,prog:0,draw:0,tri:0};}return run("rAF",s,f,window,[t]);});};
+    if(S.on&&S._t!==t){S._t=t;if(S.cur)S.frames.push(S.cur);S.cur={t:Math.round(t),x:Math.round(window.__g?.P?.x||0),z:Math.round(window.__g?.P?.z||0),js:0,tex:0,buf:0,mip:0,prog:0,draw:0,tri:0};}return run("rAF",s,f,window,[t]);});};
   const add=EventTarget.prototype.addEventListener,rem=EventTarget.prototype.removeEventListener,map=new WeakMap();
   EventTarget.prototype.addEventListener=function(t,f,o){if(typeof f!=="function")return add.call(this,t,f,o);let w=map.get(f);if(!w){const s=who();w=function(e){return run("event:"+t,s,f,this,[e]);};map.set(f,w);}return add.call(this,t,w,o);};
   EventTarget.prototype.removeEventListener=function(t,f,o){return rem.call(this,t,map.get(f)||f,o);};
@@ -56,9 +57,12 @@ sv.listen(0,"127.0.0.1",async()=>{
     await slow();}
     await cdp.send("Performance.enable");const met=async()=>Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map(m=>[m.name,m.value]));let M0=null,M1=null;
     await cdp.send("Profiler.enable");await cdp.send("Profiler.setSamplingInterval",{interval:400});let prof=null;await p.exposeFunction("__prof",async v=>{if(v){M0=await met();await cdp.send("Profiler.start");}else{prof=(await cdp.send("Profiler.stop")).profile;M1=await met();}});
-    const r=await p.evaluate(async({route,secs})=>{
+    const r=await p.evaluate(async({route,secs,part})=>{
       const g=__g,r=g.renderer,S=window.__st;try{g.closeCard()}catch(e){}g.setSpeed(0);g.t=28*1440+780;if(window.__rr)r.render=window.__rr;const ss=r.setSize.bind(r);r.setSize=()=>{};ss(160,100,false);
-      const P={walk:[[10,-560],[40,-440],[0,-300],[-20,-160],[60,-40],[120,120],[60,300],[20,480]],start:[[-245,-470],[-215,-380],[-190,-290],[-150,-200],[-120,-100],[-60,0],[20,60],[60,160]],drive:[[-150,-1100],[-60,-900],[60,-620],[150,-430],[330,-120],[420,260],[330,620],[180,900],[120,1200],[60,1400]],warp:[[0,-300],[60,1330],[620,140],[-150,-1100],[60,480],[300,-150]]}[route];
+      const P={walk:[[10,-560],[40,-440],[0,-300],[-20,-160],[60,-40],[120,120],[60,300],[20,480]],start:[[-245,-470],[-215,-380],[-190,-290],[-150,-200],[-120,-100],[-60,0],[20,60],[60,160]],drive:[[-150,-1100],[-60,-900],[60,-620],[150,-430],[330,-120],[420,260],[330,620],[180,900],[120,1200],[60,1400]],warp:[[0,-300],[60,1330],[620,140],[-150,-1100],[60,480],[300,-150]]}[route]||(()=>{
+        const A=[];for(const q of g.D.r){if(q.tu||!q.p||!/^(service|residential|tertiary|secondary|primary|living_street|unclassified|pedestrian|footway)$/.test(q.t))continue;let L=0;for(let k=1;k<q.p.length;k++)L+=Math.hypot(q.p[k][0]-q.p[k-1][0],q.p[k][1]-q.p[k-1][1]);if(q.t==="footway"&&L<60)continue;let left=22;for(let k=1;k<q.p.length;k++){const a=q.p[k-1],b=q.p[k],l=Math.hypot(b[0]-a[0],b[1]-a[1]);for(;left<l;left+=45)A.push([a[0]+(b[0]-a[0])*left/l,a[1]+(b[1]-a[1])*left/l]);left-=l;}}
+        const o=[],rest=new Set(A.keys());let c=[0,-560];while(rest.size){let b=-1,m=1e9;for(const i of rest){const d=(A[i][0]-c[0])**2+(A[i][1]-c[1])**2;if(d<m){m=d;b=i;}}rest.delete(b);c=A[b];if(!o.length||Math.hypot(c[0]-o[o.length-1][0],c[1]-o[o.length-1][1])>14)o.push(c);}
+        const [k,n]=(part||"1/1").split("/").map(Number);return o.slice(Math.floor((k-1)*o.length/n),Math.floor(k*o.length/n)+1);})();
       const speed=route==="walk"||route==="start"?6:24;let i=0,x=P[0][0],z=P[0][1];Object.assign(g.P,{x,z,route:[],mt:null});await new Promise(k=>setTimeout(k,route==="start"?200:6000));let objs=0,auto=0,vis=0;g.scene.traverse(o=>{objs++;if(o.matrixAutoUpdate)auto++;});g.scene.traverseVisible(()=>vis++);await window.__prof(true);S.on=true;const t0=performance.now();let last=t0;
       await new Promise(done=>{(function step(){const n=performance.now(),dt=Math.min(.1,(n-last)/1000);last=n;if(n-t0>secs*1000)return done();
         if(route==="warp"){const j=Math.floor((n-t0)/(secs*1000/P.length));if(j!==i&&j<P.length){i=j;Object.assign(g.P,{x:P[j][0],z:P[j][1],route:[],mt:null});}}
@@ -66,9 +70,9 @@ sv.listen(0,"127.0.0.1",async()=>{
         setTimeout(step,30);})();});
       S.on=false;await window.__prof(false);const F=S.frames,q=(k,p)=>{const a=F.map(f=>f[k]).sort((a,b)=>a-b);return Math.round((a[Math.floor(a.length*p)]||0)*10)/10;};
       return {objects:[objs,auto,vis],frames:F.length,js:{p50:q("js",.5),p95:q("js",.95),p99:q("js",.99),max:q("js",.9999)},draw:{p50:q("draw",.5),max:q("draw",.9999)},tri:{p50:q("tri",.5),max:q("tri",.9999)},tex:{p99:q("tex",.99),max:q("tex",.9999),sum:F.reduce((a,f)=>a+f.tex,0)},buf:{p99:q("buf",.99),max:q("buf",.9999),sum:F.reduce((a,f)=>a+f.buf,0)},
-        mips:F.reduce((a,f)=>a+f.mip,0),programs:F.reduce((a,f)=>a+f.prog,0),progBy:S.prog,spikes:F.filter(f=>f.js>33||f.tex>2e6||f.buf>1.5e6||f.prog>0).slice(0,80),
+        mips:F.reduce((a,f)=>a+f.mip,0),programs:F.reduce((a,f)=>a+f.prog,0),progBy:S.prog,points:P.length,spots:F.filter(f=>f.js>50||f.prog>0||f.tex>4e6).map(f=>({x:f.x,z:f.z,js:Math.round(f.js),prog:f.prog,tex:f.tex,buf:f.buf,w:(f.w||[]).sort((a,b)=>b[1]-a[1]).slice(0,4)})).slice(0,400),spikes:F.filter(f=>f.js>33||f.tex>2e6||f.buf>1.5e6||f.prog>0).slice(0,80),
         tasks:[...S.tasks].map(([k,o])=>[k,o.n,Math.round(o.sum),Math.round(o.max*10)/10]).sort((a,b)=>b[2]-a[2]).slice(0,60),worst:[...S.tasks].map(([k,o])=>[k,o.n,Math.round(o.sum),Math.round(o.max*10)/10]).sort((a,b)=>b[3]-a[3]).slice(0,40),long:S.long.filter(l=>l[2]>=50).slice(0,120),tier:window.Render?.tier,mem:performance.memory?.usedJSHeapSize};
-    },{route,secs:+secs});
+    },{route,secs:+secs,part:process.env.TOUR});
     // 함수별로 스스로 쓴 시간(ms)
     if(prof){const T=new Map(),N=new Map(prof.nodes.map(n=>[n.id,n]));prof.samples.forEach((id,i)=>{const f=N.get(id).callFrame,k=(f.functionName||"(이름 없음)")+" "+f.url.split("/").pop().split("?")[0]+":"+(f.lineNumber+1);T.set(k,(T.get(k)||0)+(prof.timeDeltas[i]||0)/1000);});
       const M=new Map();for(const [k,v] of T){const m=k.split(" ").pop().split(":")[0]||k;M.set(m,(M.get(m)||0)+v);}
