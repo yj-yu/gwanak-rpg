@@ -66,6 +66,7 @@ if(ON){
 const SMALLWIN=Math.min(innerWidth||9999,innerHeight||9999)<760&&(()=>{try{if((navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4)return true;return !matchMedia("(hover:hover) and (pointer:fine)").matches;}catch(e){return true;}})();
 const MOBILE=SMALLWIN||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"")||(/Macintosh/.test(navigator.userAgent||"")&&navigator.maxTouchPoints>1)||(()=>{try{return matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<820;}catch(e){return false;}})();
 window.__isMobile=MOBILE;
+if(QS.get("perf")==="1"){const s=document.createElement("script");s.src="perf-hud.js";document.head.appendChild(s);}// 실제 기기에서 재는 판
 /* ───────── 타이머 나눠 돌리기 ─────────
    모듈 수십 개가 저마다 setInterval(0.1~몇 초)을 돌린다. 여러 개가 한 프레임에 겹치면 화면이 툭 멈춘다.
    한 프레임에 타이머 일이 예산을 넘으면 나머지는 다음 프레임에 이어서 한다. 순서는 그대로이고 늦어지는 것은 몇 프레임이다.
