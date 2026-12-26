@@ -92,7 +92,7 @@ API.addTrees=function(list){if(!mg)return;mg.globalCompositeOperation="lighter";
   U.gdMask.value.needsUpdate=true;API.stats.trees=(API.stats.trees||0)+list.length;};
 const seen=new WeakMap(),planted=new Set();
 function scanTrees(G){const list=[],m=new T.Matrix4();
-  G.scene.traverse(o=>{if(o.material?.name==="dress-ground"){dressHook(o.material);return;}if(!o.isInstancedMesh||o.userData.gwImp||!o.count)return;const mat=Array.isArray(o.material)?o.material[0]:o.material;
+  G.scene.traverse(o=>{if(!o.isInstancedMesh||o.userData.gwImp||!o.count)return;const mat=Array.isArray(o.material)?o.material[0]:o.material;
     if(!/^woodland-/.test(mat?.name||"")||seen.get(o)===o.count)return;seen.set(o,o.count);
     const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();const half=Math.max(.8,(g.boundingBox.max.x-g.boundingBox.min.x)/2);
     for(let i=0;i<o.count;i++){o.getMatrixAt(i,m);const e=m.elements,sc=Math.hypot(e[0],e[2]);if(sc<.05)continue;
@@ -188,8 +188,9 @@ function hook(mat){
   mat.needsUpdate=true;}
 /* campus-dressing.js 가 숲과 비탈에 덮는 낙엽, 바크, 흙 조각은 한 장을 늘린 짙은 고동색이라 봄, 여름에도 언덕 전체가 갈색이었다.
    같은 재질에 고리를 이어 붙여 세계 좌표 잡음으로 군데군데 걷어 내 밑의 풀, 이끼(위 셰이더)가 보이게 하고, 남은 곳은 색을 밝힌다. 가을에는 거의 그대로 둔다 */
+let dressed=false;
 function dressHook(mat){
-  if(mat.userData.gdDress)return;mat.userData.gdDress=1;const prev=mat.onBeforeCompile,key=mat.customProgramCacheKey;
+  dressed=true;if(mat.userData.gdDress)return;mat.userData.gdDress=1;const prev=mat.onBeforeCompile,key=mat.customProgramCacheKey;
   mat.onBeforeCompile=function(sh,r){prev.call(this,sh,r);sh.uniforms.gdUnder=U.gdUnder;sh.uniforms.gdSnow=U.gdSnow;
     sh.vertexShader="varying vec2 vGdW;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvGdW=(modelMatrix*vec4(position,1.0)).xz;");
     sh.fragmentShader=`varying vec2 vGdW;uniform vec3 gdUnder;uniform float gdSnow;
@@ -213,7 +214,9 @@ API.install=async function(G,ground,paveTiles){
   if(!low&&!(await buildArrays(R)&&await paveTiles(U)))low=true;
   if(low&&!await buildPack(R))return false;
   API.low=low;U.dDry.value=window.TEXTURES?.dry||0;applySeason();buildMask(G,R);scanTrees(G);hook(ground.material);
-  let busy=false,n=0;setInterval(async()=>{applySeason();U.gdSnow.value=+window.GfxPlus?.snow?.()||0;if(++n%6===0&&n<200)scanTrees(G);
+  let busy=false,n=0;setInterval(async()=>{applySeason();U.gdSnow.value=+window.GfxPlus?.snow?.()||0;
+    if(!dressed)window.CampusDressing?.root?.traverse(o=>{if(o.material?.name==="dress-ground")dressHook(o.material);});// 단장 조각이 처음 놓이면 1초 안에 고리를 건다
+    if(++n%6===0&&n<200)scanTrees(G);
     const want=lowNow();if(want===API.low||busy)return;busy=true;
     try{if(want?await buildPack(R):await buildArrays(R)&&await paveTiles(U)){API.low=want;ground.material.needsUpdate=true;}}finally{busy=false;}},1000);
   API.ready=true;return true;};
