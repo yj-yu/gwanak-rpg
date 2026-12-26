@@ -115,7 +115,9 @@ static void rowmap(int k,int j,R*r){Map*m=&M[k];V n=MN[k];
       float s=m->w>1?(float)i/(m->w-1):.5f,t=m->h>1?(float)j/(m->h-1):.5f,e=.012f;V p;if(k<2){p.x=BOX[0]+s*(BOX[3]-BOX[0]);p.z=BOX[2]+t*(BOX[5]-BOX[2]);p.x=fminf(BOX[3]-e,fmaxf(BOX[0]+e,p.x));p.z=fminf(BOX[5]-e,fmaxf(BOX[2]+e,p.z));p.y=k?BOX[4]-.01f:level(p.x,p.z)+.006f;}
       else{p.y=BOX[1]+(1-t)*(BOX[4]-BOX[1]);p.y=fminf(BOX[4]-e,fmaxf(BOX[1]+e,p.y));if(k<4){p.z=BOX[2]+s*(BOX[5]-BOX[2]);p.z=fminf(BOX[5]-e,fmaxf(BOX[2]+e,p.z));p.x=k==2?BOX[0]+e:BOX[3]-e;}else{p.x=BOX[0]+s*(BOX[3]-BOX[0]);p.x=fminf(BOX[3]-e,fmaxf(BOX[0]+e,p.x));p.z=k==4?BOX[2]+e:BOX[5]-e;}}
       /* 벽 앞에 덧댄 판 속이면 그 앞면으로 나온다 */
-      for(int z=0;z<4;z++){Hit h;if(trace(p,n,k==0?.10f:.13f,&h,0)&&h.back)p=add(p,mul(n,h.t+.004f));else break;}
+      if(k<2)for(int z=0;z<4;z++){Hit h;if(trace(p,n,k==0?.10f:.13f,&h,0)&&h.back)p=add(p,mul(n,h.t+.004f));else break;}
+      else{/* 벽 지도는 벽에서 14cm 안의 면이 모두 같이 읽는다. 벽에서 조금 떠 있는 얇은 천(두루마리 가림막)이나 판 뒤에 남으면 그 면이 얼룩지므로 13cm 안의 면은 앞뒤를 가리지 않고 모두 지나 앞으로 나온다 */
+        float left=.13f;for(int z=0;z<8;z++){Hit h;if(left<=0||!trace(p,n,left,&h,0))break;p=add(p,mul(n,h.t+.003f));left-=h.t+.003f;}}
       float X=(BOX[3]-BOX[0])/m->w,Y=(BOX[4]-BOX[1])/m->h,Z=(BOX[5]-BOX[2]);if(k<2){JU=v3(X,0,0);JV=v3(0,0,Z/m->h);}else{JU=k<4?v3(0,0,Z/m->w):v3(X,0,0);JV=v3(0,Y,0);}
       m->pos[q]=p;m->ok[q]=1;m->dir[q]=direct(p,n,NS,r,1,0);m->sun[q]=SUNO;}
     else{if(i%HALF||j%HALF)continue;float bad;OUTM[k][q]=gather(m->pos[q],n,NS,r,&bad);if(JOB==1)m->ok[q]=bad<.45f;}}}
