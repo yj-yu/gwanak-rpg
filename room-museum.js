@@ -9,7 +9,7 @@ const {L}=PlayKit;
 const bounds={x0:-44.71,x1:12.35,z0:-34.56,z1:21.74};
 const H=4.2,G=3.45;// 로비와 전시실 천장 높이
 Rooms.register("gw-museum",{
-  dong:"70",first:true,batch:true,icon:"🏺",kits:["in-show","in-show-old","indoor-desk","indoor-fix","indoor-door","indoor-floor","indoor-small"],sun:{dir:[-.45,-.75,-.48],i:1},
+  dong:"70",first:true,batch:true,icon:"🏺",kits:["in-show","in-show-old","indoor-desk","indoor-fix","indoor-door","indoor-floor","indoor-small"],sun:{dir:[.45,.75,.48],i:1},
   n:L("서울대학교 박물관 1층","SNU Museum 1F"),
   sub:L("중정 왼쪽은 미술과 민속, 오른쪽은 고고역사실입니다","Art and folk life to the left, archaeology to the right"),
   bounds,h:H,far:92,

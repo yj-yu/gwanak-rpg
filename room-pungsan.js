@@ -15,7 +15,7 @@ const spawn={x:door,z:-2.31,cam:-1.451,pitch:-.047};
 Rooms.register("gw-pungsan",{
   n:L("풍산마당 1층 공연 준비","Pungsan Madang 1F Soundcheck"),
   sub:L("소리를 한 겹씩 더해 보세요","Build up a four-bar groove"),
-  dong:"100",icon:"🥁",floor:1,first:true,batch:true,kits:["in-show","in-show-stage","indoor-fix","indoor-door"],sun:{dir:[-.34,-.62,-.71],i:1.1},
+  dong:"100",icon:"🥁",floor:1,first:true,batch:true,kits:["in-show","in-show-stage","indoor-fix","indoor-door"],sun:{dir:[.34,.62,.71],i:1},
   h:5.2,far:154,bounds:{x0:-6.55,x1:12.45,z0:-9.6,z1:-.07},bg:0xc9e6f4,
   spawn,camDist:1.72,
   cams:[guide("rack",mix,1.947,.289,{x:-3,y:1.05,z:-1.5,within:3}),
@@ -127,7 +127,7 @@ function hall(c){
     const d=rear(i)-.092;
     c.shadow(i,-d,2.88,.83);
   }
-  for(let i=-4.8;i<=9.6;i+=1.6){const z=-rear(i)+.20;c.part("uplight",i,.001,z,{age:.05});c.lamp(i,.03,z,.14,.14,{c:0xfff1d8,i:1.2,up:1});}
+  for(let i=-4.8;i<=9.6;i+=1.6){const z=-rear(i)+.20;c.part("uplight",i,.001,z,{age:.05});c.lamp(i,.03,z,.14,.14,{c:0xfff1d8,i:2.2,down:0});}
   // Daylight through the circular rooflights. Use separate curved insets
   // so each rim follows the normal of the vault without a second camera.
   const shadeWell=M(0xbfb49e,.82,{side:T.DoubleSide});
