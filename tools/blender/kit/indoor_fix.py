@@ -258,7 +258,7 @@ def _(b, l):
     b.anchor(.5, 1, .5); l < 2 and b.box(.30, .040, .008, (0, 0, -.008), mat="panel", color="#e6e7e4", bevel=.001)
 
 
-GREEN, EWHITE = "#047a42", "#f6fbf6"
+GREEN, EWHITE = "#006b36", "#f6fbf6"
 def exit_face(b, l, y):
     """표준 도안 꼴: 흰 문 자리와 바닥으로 번진 빛, 그 안에 왼쪽으로 달려 나가는 초록 사람. 모두 빛나는 면"""
     face(b, -.198, -.103, .198, .103, y, "lamp", GREEN); q = lambda P_, c, e: b.raw([(x*.001, y-e, z*.001) for x, z in P_], [list(range(len(P_)))], "lamp", c)
