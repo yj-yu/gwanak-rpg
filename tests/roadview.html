@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><base href="../"><title>관악 길바닥 보기</title>
+<style>html,body{margin:0;background:#222;overflow:hidden}canvas{display:block}</style>
+<script src="three.min.js"></script><script src="survey-data.js"></script><script src="survey.js"></script><script src="road-survey.js"></script><script src="road-wear.js"></script>
+<script>
+/* 길(roads.js)만 평평한 땅 위에 띄워 보는 화면(게임 없이, 건물은 외곽선 상자). tools/roadview.cjs 가 쓴다. gfx=low 면 저품질.
+   view({eye:[x,높이,z], look:[x,높이,z], fov, sun:[방위도, 고도도], boxes:false(건물 상자 끔)}) */
+const T3=THREE,LOW=new URLSearchParams(location.search).get("gfx")==="low";let R,S,C,sun,boxes;
+const load=u=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s);});
+(async()=>{
+  const src=await (await fetch("render.js")).text(),tone=/const GW_TONE=`([\s\S]*?)`;/.exec(src)[1],D=await (await fetch("campus.json")).json();
+  THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace("vec3 CustomToneMapping( vec3 color ) { return color; }",tone+"vec3 CustomToneMapping( vec3 color ) { return gwTone( color * toneMappingExposure ); }");
+  R=new T3.WebGLRenderer({antialias:!LOW,preserveDrawingBuffer:true});R.setPixelRatio(1);R.setSize(innerWidth,innerHeight);document.body.appendChild(R.domElement);R.toneMapping=T3.CustomToneMapping;R.toneMappingExposure=1.3;
+  R.shadowMap.enabled=!LOW;S=new T3.Scene();S.background=new T3.Color(.42,.58,.80);C=new T3.PerspectiveCamera(55,innerWidth/innerHeight,.1,2500);
+  sun=new T3.DirectionalLight(0xfff9f0,3.6);S.add(sun,sun.target,new T3.HemisphereLight(0xc4d8fb,0x87886e,1.46));
+  const g=new T3.Mesh(new T3.CircleGeometry(2500,8).rotateX(-Math.PI/2),new T3.MeshLambertMaterial({color:new T3.Color(.105,.125,.050)}));g.position.y=-.02;S.add(g);
+  window.Survey?.apply(D);const B=D.b.map(b=>({p:b.p,dong:b.d,door:-1,collapsed:!b.p.length}));
+  const pip=(x,z,P)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++)if((P[i][1]>z)!==(P[j][1]>z)&&x<(P[j][0]-P[i][0])*(z-P[i][1])/(P[j][1]-P[i][1])+P[i][0])c=!c;return c;};
+  const cell=new Map();B.forEach(b=>{if(!b.p.length)return;const X=b.p.map(q=>q[0]),Z=b.p.map(q=>q[1]);b.bb=b.r=[Math.min(...X),Math.min(...Z),Math.max(...X),Math.max(...Z)];for(let i=Math.floor(b.r[0]/32);i<=Math.floor(b.r[2]/32);i++)for(let j=Math.floor(b.r[1]/32);j<=Math.floor(b.r[3]/32);j++){const k=i+","+j;(cell.get(k)||cell.set(k,[]).get(k)).push(b);}});
+  const buildingAt=(x,z)=>(cell.get(Math.floor(x/32)+","+Math.floor(z/32))||[]).find(b=>x>=b.r[0]&&x<=b.r[2]&&z>=b.r[1]&&z<=b.r[3]&&pip(x,z,b.p));
+  boxes=new T3.Group();for(const b of B)if(b.p.length>2){const s=new T3.Shape(b.p.map(q=>new T3.Vector2(q[0],-q[1]))),m=new T3.Mesh(new T3.ExtrudeGeometry(s,{depth:9,bevelEnabled:false}).rotateX(-Math.PI/2),new T3.MeshLambertMaterial({color:0xb9ada0}));boxes.add(m);}S.add(boxes);
+  window.__g={scene:S,renderer:R,camera:C,D,B,NODES:[],ADJ:[],BYDONG:new Map(B.map(b=>[b.dong,b])),BASE:0,hAt:()=>0,buildingAt};
+  /* 길가 나무는 여기서 심지 않는다 */window.WoodlandTrees={geometry:()=>new T3.BoxGeometry(.01,.01,.01),material:()=>new T3.MeshBasicMaterial()};await load("roads.js");for(let i=0;i<4000&&!Roads.ready;i++)await new Promise(k=>setTimeout(k,50));if(Roads.error)throw Roads.error;window.ready=1;
+})().catch(e=>{window.ready=1;console.error(String(e&&e.stack||e));});
+window.view=async o=>{
+  const [az,el]=(o.sun||[215,48]).map(v=>v*Math.PI/180);C.fov=o.fov||55;C.updateProjectionMatrix();C.position.set(...o.eye);C.lookAt(...o.look);C.updateMatrixWorld();boxes.visible=o.boxes!==false;
+  sun.target.position.set(o.look[0],0,o.look[2]);sun.position.copy(sun.target.position).add(new T3.Vector3(Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el)).multiplyScalar(300));sun.target.updateMatrixWorld();sun.updateMatrixWorld();
+  for(let i=0;i<20;i++)await new Promise(k=>setTimeout(k,60));R.info.autoReset=false;R.render(S,C);R.info.reset();R.render(S,C);
+  let near=0;Roads.root.traverse(m=>{if(m.isMesh)near++;});return {calls:R.info.render.calls,tris:R.info.render.triangles,meshes:near,bumps:Roads.stats.bumps,ms:Roads.stats.ms,gl:R.getContext().getError()};
+};
+</script>

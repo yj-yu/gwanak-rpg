@@ -24,11 +24,14 @@ metadata:
   - `walls` {t,h,p,c?,top?,fence?}: stone rubble concrete form liner block brick gabion boulder render, 두겁 granite conc tile none, 담 위 울타리
   - `fences` {t,h,p,c?,base?}: greenmesh link iron bal flat ssbar ssbal glass timber rope cable open design guardrail panel, base 는 밑 콘크리트 턱
   - `cut` {k:[fence rail wall hedge shrub tree stone prop],p,w}: 줄 둘레 띠에서 규칙과 옛 모듈이 세운 것을 뺀다
-  - `walks` {t,p,w}: 보도와 보행로 포장(mix redbrick grey light granite asphalt concrete deck soil gravel)
+  - `walks` {t,p,w}: 보도와 보행로 포장(mix redbrick grey light granite asphalt concrete deck soil gravel block band sett. band 는 38동 앞처럼 1m 간격 검은 띠, sett 는 잔돌)
   - `roads` {r,half,left,right,lanes?,parking?,p?}: 잰 차도 반폭과 보도 폭(0 이면 없음), p 는 잰 중심선(갈림길 점은 원래 좌표 그대로)
   - `kit` [id,x,z,yaw,{s,c}?]: 길가 부품 하나씩. 관목은 종 이름, 바위는 rock-*, land-*
   - `stairs` {t,a,b,w,n?,rail?,side?}: a 아래 가운데, b 위 가운데
   - `trees` 항목 끝의 1: 로드뷰로 본 가로수. 보도 안 구덩이와 턱 바로 뒤에도 선다(표시가 없으면 항공사진으로 읽은 나무라 길에서 비켜 세운다)
+  - `roads` 의 `finish`: 찻길 바닥 red(붉은 미끄럼 방지) block(블록) band(검은 띠) sett(잔돌). `a`,`b` 가 있으면 그 사이만, `side` left/right 면 그쪽 차로만(red 만). 폭은 그대로 두고 바닥만 적으려면 `half` 를 뺀다. survey-data.js 의 roads 일곱째 값부터(바닥, 쪽, 토막 가운데 선)
+  - `tables` {p,w,red?,ramp?}: 고원식 횡단보도. 6m 안에 지도 횡단이 있으면 그것을 돋우고 없으면 새로 긋는다. w 는 흰 줄 폭, 오르막은 노란 흰 줄(red 면 붉은 바탕에 흰 세모), ramp 는 오르막 길이(없으면 0.85m)
+  - `humps` {p,striped?,w?}: 과속방지턱(길이 3.6m). w 가 있으면 p 를 가운데로 그 폭만(주차 칸을 비운다), 없으면 찻길 가득
   - `drains` {r,side,w?,a?,b?}: 턱 앞 격자 덮개 측구를 길 번호와 쪽으로. roads.js 의 턱 메시에 같이 그려 호출이 늘지 않는다(결은 road-wear.js PAINT 의 v<-3.9). 그쪽 가장자리선은 노란 실선이 된다
   - `gone` {b,why}: 지도에는 있지만 실물에 없는 건물(campus.json 의 b 번호). 외곽선을 비워 세우지 않는다
   - `ways` {r,w}: 잰 보행로와 계단 폭

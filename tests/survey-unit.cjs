@@ -5,5 +5,9 @@ const run=D=>{const g={location:{search:""},SurveyData:D};g.globalThis=g;g.windo
 const S=run({k:["fence","rail","wall","hedge","shrub","tree","stone","prop"],t:["mix","redbrick","grey"],cut:[[3,30,[-1000,3400,200,1000]],[32,40,[0,0,3000,0]]],walks:[[1,24,[0,0,300,0]],[2,24,[300,0,300,0]]]});
 ok("띠 안의 울타리",S.cut("fence",-90,390)&&S.cut("rail",-90,390));ok("다른 종류는 그대로",!S.cut("tree",-90,390));ok("띠 밖",!S.cut("fence",-84,390));
 ok("긴 줄의 가운데(칸을 여러 개 지남)",S.cut("tree",150,1.9)&&!S.cut("tree",150,2.1));ok("숫자로도 묻는다",S.cut(1|2,-90,390)&&!S.cut(128,-90,390));
+const F=run({k:["fence"],t:["mix"],cut:[],walks:[],roads:[[7,42,20,-1,2],[8,0,-1,-1,0,0,2],[7,0,-1,-1,0,0,1,1,[100,0,200,0]]],tables:[[10,20,44,1,20]],humps:[[30,40,1,67],[50,60]]});
+ok("바닥만 적은 길은 폭이 없다",F.road(7).half===4.2&&F.road(7).lanes===2&&F.road(8)===undefined);ok("길 전체 바닥",F.finish(8,999,999)?.join()==="2,0"&&F.finish(9,0,0)===undefined);
+ok("토막 바닥과 쪽, 끊는 점",F.finish(7,20,.3)?.join()==="1,1"&&F.finish(7,31,0)===undefined&&F.finish(7,20,2)===undefined&&JSON.stringify(F.ends(7))==="[[10,0],[30,0]]"&&!F.ends(8).length);
+ok("고원식과 턱",F.tables[0].red&&F.tables[0].w===4.4&&F.tables[0].ramp===2&&F.humps[0].striped&&F.humps[0].w===6.7&&!F.humps[1].striped);
 ok("포장 번호",S.pave(10,.5)===2&&S.pave(50,-1)===3&&S.pave(50,3)===0);ok("자료가 없으면 꺼짐",run(undefined).off&&!run(undefined).cut("fence",0,0));
 process.exit(bad);

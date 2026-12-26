@@ -5,7 +5,7 @@
   python3 tools/dressing_build.py --check             검사만(파일을 쓰지 않음). 파일 이름을 더 적으면 그 파일만
 검사(예전 check_dress.py): 형식과 이름, 나무와 생울타리가 건물 안이나 차도 위인지, 차와 소품이 건물 안인지, 옥상 설비가 건물 밖인지, 60KB 이하.
 형식이 깨진 항목은 실패(exit 1). 자리가 잘못된 항목은 알리고 출력에서 뺀다(--strict 면 실패). 게임도 놓기 전에 다시 거른다.
-로드뷰 답사(2026-12-26)로 늘어난 것: fences 와 walls 의 종류, cut(실물에 없어 뺄 것), walks(보도와 보행로 포장), roads(잰 길 폭과 보도 쪽), kit(부품 하나씩). 형식은 project/memory/gwanak-dressing.md
+로드뷰 답사(2026-12-26)로 늘어난 것: fences 와 walls 의 종류, cut(실물에 없어 뺄 것), walks(보도와 보행로 포장), roads(잰 길 폭, 보도 쪽, 찻길 바닥), tables 와 humps(고원식 횡단보도와 과속방지턱), kit(부품 하나씩). 형식은 project/memory/gwanak-dressing.md
   cut 과 walks 는 구역을 읽기 전에 알아야 하므로 모두 모아 survey-data.js(window.SurveyData)로 굽는다.
 압축(v2): 좌표는 0.1m 정수, 다각형과 줄은 [x0,z0,dx,dz,...] 차이값, 나무는 종별 [dx,dz,높이dm,...]. src, note 는 dressing/src 에만 남긴다."""
 import json,sys,math,shutil,argparse,gzip,struct,re
@@ -17,7 +17,8 @@ WT=['stone','concrete','block','rubble','form','liner','brick','gabion','boulder
 FT=['greenmesh','rail','guardrail','link','iron','bal','flat','ssbar','ssbal','glass','timber','rope','cable','open','design','panel']
 TOP=['auto','granite','conc','tile','none'];CUT=['fence','rail','wall','hedge','shrub','tree','stone','prop']
 ST=['granite','conc','deck','stone'];RL=['none','ssbar','ssbal','hand','bal','timber']
-WK=['mix','redbrick','grey','light','granite','asphalt','concrete','deck','soil','gravel']
+WK=['mix','redbrick','grey','light','granite','asphalt','concrete','deck','soil','gravel','block','band','sett']
+FIN=['red','block','band','sett']  # 찻길 바닥(roads 의 finish): 붉은 미끄럼 방지, 블록, 검은 띠 줄무늬, 잔돌
 RB=['green','grey','white','gravel','metal','brown'];RI=['hvac','tank','stair','solar','duct','fan','skylight']
 PT=['pole','sign','bin','manhole','bollard','vent','box','cone','bench','bikerack']
 WD={'service':2.6,'secondary':6,'primary':8,'trunk':8,'tertiary':4.5,'residential':3,'secondary_link':3,'living_street':3,'unclassified':3}
@@ -39,7 +40,8 @@ def seen_roads():
     o={}
     for f in SRC.glob('z*.json'):
         try:
-            for q in json.loads(f.read_text(encoding='utf-8')).get('roads',[]):o[q['r']]=q
+            for q in json.loads(f.read_text(encoding='utf-8')).get('roads',[]):
+                if 'half' in q:o[q['r']]=q  # 바닥(finish)만 적은 항목은 폭을 바꾸지 않는다
         except Exception:pass
     return o
 WIDTH=seen_roads()
@@ -105,7 +107,10 @@ def check(J,size):
     keep('fences',lambda w:poly(w['p'],2) and fence(w),line)
     keep('cut',lambda c:c['k'] and set(c['k'])<=set(CUT) and poly(c['p'],2) and .5<=c.get('w',3)<=20,none)
     keep('stairs',lambda s:s['t'] in ST and poly([s['a'],s['b']],2) and .6<=s['w']<=30 and 0<=s.get('n',0)<=80 and s.get('rail','none') in RL and .8<=math.dist(s['a'],s['b'])<=40,lambda s:'건물 안' if bld(*s['a']) and bld(*s['b']) else None)
-    keep('roads',lambda q:isinstance(q['r'],int) and 0<=q['r']<len(D['r']) and D['r'][q['r']]['t'] in WD and 1.5<=q['half']<=12 and all(0<=q.get(k,0)<=8 for k in ('left','right')) and 0<=q.get('lanes',0)<=8 and 0<=q.get('parking',0)<=3 and (not q.get('p') or poly(q['p'],2)),lambda q:moved(q) if q.get('p') else None)
+    keep('roads',lambda q:isinstance(q['r'],int) and 0<=q['r']<len(D['r']) and D['r'][q['r']]['t'] in WD and (1.5<=q['half']<=12 if 'half' in q else 'finish' in q) and (q['finish'] in FIN and q.get('side') in (None,'left','right') and ('a' in q)==('b' in q) and all(len(q[k])==2 and num(*q[k]) for k in 'ab' if k in q) if 'finish' in q else not(q.keys()&{'side','a','b'})) and all(0<=q.get(k,0)<=8 for k in ('left','right')) and 0<=q.get('lanes',0)<=8 and 0<=q.get('parking',0)<=3 and (not q.get('p') or poly(q['p'],2)),lambda q:moved(q) if q.get('p') else None)
+    on=lambda q:None if road(*q['p'],-.3) else '찻길 밖'
+    keep('tables',lambda q:num(*q['p']) and len(q['p'])==2 and 1.5<=q.get('w',4)<=9 and isinstance(q.get('red',False),bool) and .5<=q.get('ramp',.85)<=2.5,on)
+    keep('humps',lambda q:num(*q['p']) and len(q['p'])==2 and isinstance(q.get('striped',True),bool) and 2<=q.get('w',4)<=14,on)
     keep('ways',lambda q:isinstance(q['r'],int) and D['r'][q['r']]['t'] in ('footway','path','pedestrian','steps','cycleway','track') and .8<=q['w']<=30,none)
     keep('gone',lambda q:isinstance(q['b'],int) and 0<=q['b']<len(D['b']) and not D['b'][q['b']]['d'] and q.get('why'),none)
     keep('drains',lambda q:isinstance(q['r'],int) and D['r'][q['r']]['t'] in WD and q['side'] in ('left','right') and .25<=q.get('w',.5)<=.9 and all(len(q[k])==2 for k in 'ab' if k in q),none)
@@ -147,6 +152,7 @@ def twins(roads):
     """답사한 길의 보도와 겹쳐 따로 적힌 보행로. 그 보도 띠 안을 나란히 지나는 길이가 8할을 넘으면 통째로, 아니면 겹친 토막 번호만"""
     L=[];o=[];part=[]
     for q in roads:
+        if 'half' not in q:continue
         P=q.get('p') or D['r'][q['r']]['p']
         for a,b in zip(P,P[1:]):
             l=math.dist(a,b)
@@ -172,9 +178,9 @@ def twins(roads):
             k=[j for j,(f,l) in enumerate(S) if f>.8]
             if sum(S[j][1] for j in k)>=15:part.append([i,k])
     return o,part
-def kerb(q):
-    """격자 측구: 길 번호와 쪽으로 적은 것을 턱 선으로 바꾼다. a, b 가 있으면 그 사이만"""
-    w=WIDTH.get(q['r'],{});P=w.get('p') or D['r'][q['r']]['p'];h=w.get('half') or WD[D['r'][q['r']]['t']];s=1 if q['side']=='right' else -1;S=[0]
+def kerb(q,centre=False):
+    """격자 측구: 길 번호와 쪽으로 적은 것을 턱 선으로 바꾼다. a, b 가 있으면 그 사이만. centre 면 길 가운데 선"""
+    w=WIDTH.get(q['r'],{});P=w.get('p') or D['r'][q['r']]['p'];h=0 if centre else w.get('half') or WD[D['r'][q['r']]['t']];s=1 if q.get('side')=='right' else -1;S=[0]
     for a,b in zip(P,P[1:]):S.append(S[-1]+math.dist(a,b))
     def along(c):
         m=(1e9,0)
@@ -190,6 +196,11 @@ def kerb(q):
             u,v=P[i-1],P[i];d=math.dist(u,v) or 1;n[0]-=(v[1]-u[1])/d;n[1]+=(v[0]-u[0])/d
         d=math.hypot(*n) or 1;o.append((a[0]+(b[0]-a[0])*f+n[0]/d*s*h,a[1]+(b[1]-a[1])*f+n[1]/d*s*h))
     return o
+def lane(q):
+    """길 한 줄: [번호, 반폭, 왼쪽, 오른쪽, 차로, 주차, 바닥, 바닥 쪽, 바닥 토막의 가운데 선]. 반폭 0 은 바닥만 적은 것"""
+    o=[q['r'],i10(q.get('half',0)),i10(q['left']) if 'left' in q else -1,i10(q['right']) if 'right' in q else -1];f=q.get('finish')
+    part=[flat(kerb(q,True))] if f and 'a' in q else []
+    return o+tail(q.get('lanes',0),i10(q.get('parking',0)),FIN.index(f)+1 if f else 0,{None:0,'left':1,'right':2}[q.get('side')],*part)
 def survey(all):
     # 뺄 것: [종류 비트, 폭 dm, 줄], 포장: [종류, 폭 dm, 줄]
     c=[[sum(1<<CUT.index(k) for k in set(q['k'])),i10(q.get('w',3)),flat(q['p'])] for J in all for q in J.get('cut',[])]
@@ -199,7 +210,8 @@ def survey(all):
     w=[[WK.index(q['t']),i10(q.get('w',2.5)),flat(q['p'])] for J in all for q in J.get('walks',[])]
     hide,skip=twins([q for J in all for q in J.get('roads',[])])
     return ('/* 로드뷰 답사로 적은 뺄 것과 보도 포장. tools/dressing_build.py 생성물이라 손대지 않는다(자료는 dressing/src). 읽는 쪽은 survey.js */\n'
-      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'roads':[[q['r'],i10(q['half']),i10(q['left']) if 'left' in q else -1,i10(q['right']) if 'right' in q else -1]+tail(q.get('lanes',0),i10(q.get('parking',0))) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[]) if q.get('p')],'hide':hide,'skip':skip,'ways':[[q['r'],q['w']] for J in all for q in J.get('ways',[])],'lots':[flat(q['p']) for J in all for q in J.get('ground',[]) if q['t']=='asphalt'],'drains':[[i10(q.get('w',.5)),28,flat(kerb(q))] for J in all for q in J.get('drains',[])],'gone':[q['b'] for J in all for q in J.get('gone',[])]},separators=(',',':'))+';\n')
+      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'roads':[lane(q) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[]) if q.get('p')],'hide':hide,'skip':skip,'ways':[[q['r'],q['w']] for J in all for q in J.get('ways',[])],'lots':[flat(q['p']) for J in all for q in J.get('ground',[]) if q['t']=='asphalt'],'drains':[[i10(q.get('w',.5)),28,flat(kerb(q))] for J in all for q in J.get('drains',[])],'gone':[q['b'] for J in all for q in J.get('gone',[])],
+      'tables':[[i10(q['p'][0]),i10(q['p'][1]),i10(q.get('w',0)),int(q.get('red',False))]+tail(i10(q.get('ramp',0))) for J in all for q in J.get('tables',[])],'humps':[[i10(q['p'][0]),i10(q['p'][1])]+tail(int(q.get('striped',True)),i10(q.get('w',0))) for J in all for q in J.get('humps',[])]},separators=(',',':'))+';\n')
 GRATE=[]
 def undrain(J):
     """턱 앞 격자 측구 줄(drains)과 같은 자리에 낱개로 적은 측구 부품은 뺀다"""
