@@ -19,14 +19,14 @@ Rooms.register("gw-music",{
   n:L("음악대학 3층 연습실","Music 3F Practice Room"),dong:"54",floor:3,batch:true,first:true,icon:"🎹",
   kits:["in-art","indoor","indoor-fix"],
   sub:L("피아노에서 여덟 음을 연주하고 다시 들어보세요","Play eight notes on the piano and listen back"),
-  bounds:{x0:-X,x1:X,z0:ZN,z1:ZS},h:H,
+  bounds:{x0:-X,x1:X,z0:ZN,z1:ZS+1.86},h:H,
   spawn:{x:1.18,z:2.95,cam:.30,pitch:.065},liftSpawn:{x:1.18,z:2.95,cam:.30,pitch:.065},
   cams:[guide("piano",play,0,.39),guide("tempo",tempo,-pi/2,.42),guide("view",view,0,-.02),guide("exit",exit,pi,.01)],
   onClose:quiet,
-  build(c){
+  *build(c){
     const {mat:M,spot,solid}=c,A=ArtRooms(c);
     const kit={...c,A,flat:(color,map=null)=>new c.TH.MeshBasicMaterial({color,map,toneMapped:false}),black:M(0x111113,.22),ivory:M(0xf0ece0,.35)};
-    studio(kit);const instrument=grand(kit),met=desk(kit);
+    studio(kit);yield;const instrument=grand(kit),met=desk(kit);solid(-X,X,ZS-.07,ZS+1.86);// the corridor is only seen through the door
     let beat=0,blue=false;
     const phrase=[];
     spot({id:"piano",n:play,x:0,z:1.68,r:.5,pick:[0,.81,-.66,1.57,1.45,2.1],fn(){
@@ -56,14 +56,14 @@ function studio(c){
   const {A,box:B,cyl:C,solid,surf,part,mat:M,flat}=c;
   const oak=surf("wood-perf",{c:0xb99f7e}),frame=M(0x1b1d1f,.5),white=surf("paint",{c:0xeceae4}),blue=surf("paint",{c:0x9cc4dd}),track=M(0x141517,.5),can=M(0xf1f1ee,.45),hot=flat(0xfff3dc);
   const put=(id,x,y,z,o={})=>part(id,x,y,z,{age:.05,...o});
-  A.quads([[-X,X,ZN,ZS]],surf("oak",{c:0xb7ab98}),{floor:true});
+  A.quads([[-X,X,ZN,ZS]],surf("oak",{c:0xb7ab98,tint:true}),{floor:true});
   for(const s of [-1,1]){B(.12,H+.3,ZS-ZN+.2,oak,s*(X+.06),(H+.3)/2,(ZN+ZS)/2);B(.018,.07,ZS-ZN,M(0x8d7657,.6),s*(X-.009),.035,(ZN+ZS)/2,off);for(let i=1;i<4;i++)B(.008,H,.006,frame,s*(X-.002),H/2,ZN+i*1.85,off);}
   // Ceiling: grooved panels, the middle bay raised by 10 cm
   for(const s of [-1,1]){B(.95,.1,ZS-ZN,oak,s*(X-.475),H+.05,(ZN+ZS)/2,off);B(.03,.10,ZS-ZN,white,s*(X-.95+.015),H+.05,(ZN+ZS)/2,off);}
   B(2.4,.1,ZS-ZN,oak,0,H+.15,(ZN+ZS)/2,off);
-  for(const s of [-1,1])for(let i=0;i<3;i++){const z=ZN+1.35+i*2.35;put("light-line",s*1.42,H+.062,z,{yaw:pi/2,size:[2.2,1,1],c:0xffffff});c.lamp(s*1.42,H-.006,z,.055,2.2,{c:0xfff4e0,i:10,down:1});}
+  for(const s of [-1,1])for(let i=0;i<3;i++){const z=ZN+1.35+i*2.35;put("light-line",s*1.42,H+.062,z,{yaw:pi/2,size:[2.2,1,1],c:0xffffff});c.lamp(s*1.42,H-.006,z,.055,2.2,{c:0xfff4e0,i:1,down:1});}
   for(const x of [-.86,0,.86]){B(.034,.03,6.6,track,x,H+.085,-.2,off);
-    for(let i=0;i<5;i++){const z=-3+i*1.42+(x?.2:0);if(!x&&i===2)continue;B(.03,.05,.10,track,x,H+.05,z,off);C(.036,.036,.15,can,x,H-.05,z,{rx:x*.5,rz:-x*.35,seg:16});C(.028,.028,.006,hot,x-x*.03,H-.126,z+x*.04,{rx:x*.5,rz:-x*.35,seg:14,cast:false});c.lamp(x,H-.13,z,.06,.06,{c:0xffeccb,i:55,down:1});}}
+    for(let i=0;i<5;i++){const z=-3+i*1.42+(x?.2:0);if(!x&&i===2)continue;B(.03,.05,.10,track,x,H+.05,z,off);C(.036,.036,.15,can,x,H-.05,z,{rx:x*.5,rz:-x*.35,seg:16});C(.028,.028,.006,hot,x-x*.03,H-.126,z+x*.04,{rx:x*.5,rz:-x*.35,seg:14,cast:false});c.lamp(x,H-.13,z,.06,.06,{c:0xffeccb,i:3,down:1});}}
   put("ac-cassette",0,H+.1,-.16);
   // Two narrow windows with black frames, a transom at two thirds
   const w=.62,y0=.42,y1=2.32,xs=[-.95,.95];let a=-X;
@@ -79,11 +79,11 @@ function studio(c){
   const d=.53;for(const s of [-1,1])B(X-d,H+.3,.2,oak,s*(X+d)/2,(H+.3)/2,ZS+.1);B(2*d,H+.3-2.17,.2,oak,0,(H+.3+2.17)/2,ZS+.1);
   put("door-sound",0,0,ZS+.075,{yaw:pi,c:0xeceae4});
   A.quads([[-3.4,3.4,ZS+.02,ZS+1.9]],surf("terrazzo",{c:0xb9b6ad}));B(6.8,2.7,.1,blue,0,1.35,ZS+1.9);B(6.8,.1,1.9,white,0,2.62,ZS+1.0,off);for(const s of [-1,1])B(.1,2.7,1.9,blue,s*3.4,1.35,ZS+.95,off);
-  put("light-line",0,2.57,ZS+1.0,{size:[2.4,1,1],c:0xffffff});c.lamp(0,2.5,ZS+1.0,2.4,.06,{c:0xffffff,i:10,down:1});A.sign(["3F"],1.05,1.7,ZS+1.84,.34,.34,{ry:pi,bg:"#f3f1ea",fg:"#2b3f55"});
+  put("light-line",0,2.57,ZS+1.0,{size:[2.4,1,1],c:0xffffff});c.lamp(0,2.5,ZS+1.0,2.4,.06,{c:0xffffff,i:1,down:1});A.sign(["3F"],1.05,1.7,ZS+1.84,.34,.34,{ry:pi,bg:"#f3f1ea",fg:"#2b3f55"});
   // Folding chairs, music stands, air purifier by the walls
   for(const [x,z,r] of [[-1.62,1.35,1.3],[-1.64,2.02,1.62],[1.62,1.75,-1.45]]){put("chair-fold",x,0,z,{yaw:r,c:0x232527});solid(x-.26,x+.26,z-.26,z+.26);}
   put("music-stand-wood",-1.02,0,1.62,{yaw:.9});put("music-stand",-1.62,0,-2.55,{yaw:.7,c:0x1b1c1f});put("music-stand",-1.28,0,-3.05,{yaw:.3,c:0x1b1c1f});solid(-1.9,-1.0,-3.4,-2.3);
-  put("purifier",1.72,0,2.62,{yaw:-pi/2});solid(1.55,X,2.4,2.85);
+  put("air-box",1.72,0,2.62,{yaw:-pi/2});solid(1.55,X,2.4,2.85);
 }
 
 function grand(c){
@@ -126,7 +126,7 @@ function score(c){
 function desk(c){
   const {A,box:B,panel:P,solid,part,surf,mat:M,flat,tex}=c;
   // Low side table with the metronome and a few scores
-  const top=surf("deco-oak",{c:0xcdb692}),leg=M(0x2a2c2f,.5),z0=-.3,x0=1.86;
+  const top=surf("deco-oak",{c:0xcdb692,tint:true}),leg=M(0x2a2c2f,.5),z0=-.3,x0=1.86;
   B(.46,.03,1.2,top,x0,.735,z0);for(const s of [-1,1])for(const k of [-1,1])B(.03,.72,.03,leg,x0+k*.20,.36,z0+s*.56);for(const s of [-1,1])B(.40,.03,.03,leg,x0,.68,z0+s*.56,off);
   solid(1.6,X,-.92,.32);
   const paper=score(c),milk=M(0xf3efe2,.85);

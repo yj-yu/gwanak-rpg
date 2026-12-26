@@ -274,6 +274,16 @@ def light_fresnel(b, l):
             for s in (-1, 1): b.cyl(.020, .016, (s*.148, 0, 0), (0, 90*s, 0), "plastic", "#111214", 10)
 
 
+@P(H, "track-spot", "S", tint="#c9ccca(회색), #1c1d1f(검정), #f1f1ee(흰색)", use="원점이 등 레일 밑면. 앞(+z) 아래를 40도로 비춘다. 레일은 폭 3.5cm 상자를 따로", ground=False, far=60)
+def track_spot(b, l):
+    """등 레일에 다는 원통 스포트라이트(지름 7cm, 길이 15cm)"""
+    n = N3(b, 16, 10, 6); b.box(.034, .13, .026, (0, 0, -.026), mat="plastic", color=TINT, bevel=.003); b.cyl(.009, .055, (0, 0, -.08), mat="panel", color=TINT, n=N3(b, 8, 5, 4), caps="none")
+    with b.at((0, 0, -.095), (50, 0, 0)):
+        b.lathe([(.026, -.055), (.035, -.045), (.035, .095), (.033, .100), (.030, .092)] if l < 2 else [(.035, -.05), (.035, .10)], n, (0, 0, 0), (180, 0, 0), "panel", TINT, "bottom"); b.lathe([(.031, .086), (0, .084)], n, (0, 0, 0), (180, 0, 0), "lamp", "#fff1da", "none")
+        if l == 0:
+            for i in range(4): b.lathe([(.0355, -.030+.012*i), (.0355, -.026+.012*i)], n, (0, 0, 0), (180, 0, 0), "dark", "#55595b", "none")
+
+
 @P(H, "camera-tripod", "L", use="앞(렌즈)이 +z. 렌즈 가운데 높이 1.42", far=40)
 def camera_tripod(b, l):
     """영상 촬영 카메라와 삼각대, 화면, 초점 고리(상표 없음)"""

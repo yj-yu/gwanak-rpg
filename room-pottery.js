@@ -20,16 +20,16 @@ Rooms.register("gw-pottery",{
   bounds:{x0:X0,x1:X1,z0:Z0,z1:Z1},h:H,spawn:{x:-1,z:2.75,cam:0,pitch:.10},
   cams:[guide("wheel",wheel,.60),guide("glaze",glaze,.42),guide("kiln",kiln,.20),
         guide("show",show,.26),guide("exit",exit,0,pi)],
-  build(c){
+  *build(c){
     const {TH:T,scene,mat:M,box:B,cyl:C,panel:P,solid,spot,add,low,surf,part}=c,A=ArtRooms(c);
     let seed=210;
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     const flat=(color,map=null)=>new T.MeshBasicMaterial({color,map,toneMapped:false}),off={cast:false};
     const put=(id,x,y,z,o={})=>part(id,x,y,z,{age:.08,...o});
-    const cream=surf("paint",{c:0xece6d2}),white=surf("paint",{c:0xeeece6}),galv=M(0xa9aeb0,.42,{metalness:.6}),ink=M(0x1d1f21,.5),tube=flat(0xfffaf0);
-    studio();
+    const cream=surf("paint",{c:0xece6d2}),white=surf("paint",{c:0xeeece6}),galv=M(0xa9aeb0,.42,{metalness:.6}),ink=M(0x1d1f21,.5);
+    yield* studio();
     /* ── 방: 바닥, 벽, 창, 등, 물레, 선반 ── */
-    function studio(){
+    function* studio(){
       const cx=(X0+X1)/2,W=X1-X0,D=Z1-Z0,cz=(Z0+Z1)/2;
       A.quads([[X0,WX,Z0,Z1]],surf("conc",{c:0xbdbeb7}),{floor:true});A.quads([[WX,X1,Z0,Z1]],surf("conc",{c:0xa3a29b}),{floor:true});
       B(W+.4,.12,D+.4,white,cx,H+.06,cz,off);B(.34,.42,D,white,-1,H-.21,cz,off);B(.5,.34,D-.4,white,WX-.42,H-.17,cz,off);// 보와 네모 덕트
@@ -48,16 +48,17 @@ Rooms.register("gw-pottery",{
       for(const z of [1.15,2.65])B(.26,2.25,.06,M(0x7d8387,.45),WX,1.125,z);B(.26,.06,1.56,M(0x7d8387,.45),WX,2.25,1.9);B(.045,2.12,.72,M(0x8d9a9c,.5),WX+.50,1.07,1.13,{ry:pi/2});solid(WX+.1,WX+.9,1.05,1.2);
       A.sign([kiln],WX-.11,2.52,1.9,.9,.24,{ry:-pi/2,bg:"#a23a24",fg:"#ffffff"});A.sign([L("210호 물레실","210 Ceramics Studio")],WX+.11,2.52,1.9,1.2,.24,{ry:pi/2,bg:"#26405a",fg:"#ffffff"});
       // 두 등짜리 흰 갓 형광등, 카세트 에어컨
-      for(const x of [-4.1,-2.35,.55,2.4])for(const z of [-2.7,-.2,2.2]){const y=H-.34;B(1.3,.055,.10,white,x,y,z,off);B(1.3,.012,.28,white,x,y-.03,z,{...off,rx:0});for(const s of [-1,1]){B(1.3,.012,.09,white,x,y-.052,z+s*.165,{...off,rx:s*.5});C(.013,.013,1.2,tube,x,y-.06,z+s*.07,{rz:pi/2,seg:8,cast:false});C(.008,.008,.30,white,x+s*.45,y+.16,z,{seg:6,cast:false});}c.lamp(x,y-.08,z,1.2,.2,{c:0xfffaf0,i:7,down:1});}
-      for(const z of [-2.6,.2,2.6]){const x=6.2,y=H-.10;B(1.3,.05,.2,white,x,y,z,off);for(const s of [-1,1])C(.013,.013,1.2,tube,x,y-.04,z+s*.06,{rz:pi/2,seg:8,cast:false});c.lamp(x,y-.06,z,1.2,.2,{c:0xfffaf0,i:7,down:1});}
+      for(const x of [-4.1,-2.35,.55,2.4])for(const z of [-2.7,-.2,2.2]){put("light-tube",x,H,z);c.lamp(x,H-.31,z,1.2,.2,{c:0xfffaf0,i:1,down:1});}
+      for(const z of [-2.6,.2,2.6]){put("light-tube",6.2,H,z);c.lamp(6.2,H-.31,z,1.2,.2,{c:0xfffaf0,i:1,down:1});}
       put("ac-cassette",-2.9,H,1.05,{age:.04});put("ac-cassette",1.5,H,1.05,{age:.04});
       // 문
-      put("door-wood",-1,0,Z1,{yaw:pi,c:0xd9cfbd});A.sign([exit],-1,2.42,Z1-.012,.62,.18,{ry:pi,bg:"#148a4a",fg:"#ffffff",glow:1});
+      put("door-wood",-1,0,Z1,{yaw:pi,c:0xd9cfbd});put("exit-sign",-1,2.40,Z1,{yaw:pi});
       // 물레와 흰 의자, 물통, 스탠드
       const seat=(x,z,yaw)=>{put("chair-stack",x,0,z,{yaw,c:0xe8e6df});solid(x-.24,x+.24,z-.26,z+.26);};
       const W8=[[-4.6,-3.12,0],[-3.2,-3.12,0],[-1.75,-3.12,0],[-.3,-3.12,0],[-4.5,1.95,pi],[-3.05,1.95,pi],[.75,2.05,pi]];
       W8.forEach(([x,z,yaw],i)=>{put("wheel-elec",x,0,z,{yaw,c:i%3===2?0xe8e6df:0xe39a2b});solid(x-.34,x+.34,z-.32,z+.32);seat(x+.04,z+(yaw?-1:1)*.74,yaw+pi+(i%3-1)*.18);if(i%2)put("bucket",x-.48,0,z+(yaw?-.1:.1),{c:[0xe4e4df,0x7f8a92,0x2f5f9e][i%3]});if(i%3===0)put("pot-cyl",x,.50,z,{c:0x9a8672,s:.9});if(i===1)put("pot-bowl",x,.50,z,{c:0x9a8672,s:.8});if(i<4&&i%2===0)put("lamp-clamp",x+.36,1.05,Z0+.06,{yaw:.2});});
       put("wheel-elec",-1,0,-1,{c:0xe39a2b});solid(-1.34,-.66,-1.32,-.70);put("bucket",-1.52,0,-1.05,{c:0xe4e4df});put("bats",-.36,0,-1.22);solid(-1.68,-1.34,-1.22,-.88);
+      yield;
       // 벽 선반(검은 봉과 합판)에 초벌 기물
       const kinds=["pot-tea","pot-cup","pot-bowl","pot-cyl","pot-jar","plates","pot-bottle"],tone=[0xeeebe4,0xe8e2d6,0xf1f0ea,0xe2d8c8,0xeae6dc,0xdccfbd,0x9fb3a0,0x6b4a33];
       const wide={"pot-tea":.14,"pot-cup":.10,"pot-bowl":.33,"pot-cyl":.13,"pot-jar":.22,plates:.25,"pot-bottle":.18,"pot-moon":.32};
@@ -67,10 +68,10 @@ Rooms.register("gw-pottery",{
           for(const d of w<.16&&deep>.24?[-.07,.075]:[0]){const px=u+w/2,dz=d*(deep/.30)+(rand()-.5)*.02;put(id,x+px*ax+dz*Math.sin(ry),y,z+px*az+dz*Math.cos(ry),{s:k,yaw:rand()*6.28,c:t,age:.03});}u+=w+.008+rand()*.022;}
       }
       const hang=(x,z,len,ry)=>{put("shelf-hang",x,0,z,{yaw:ry,size:[len,1,1]});for(let i=0;i<5;i++)pots(x+Math.sin(ry)*.17,.422+.36*i,z+Math.cos(ry)*.17,len-.3,ry,.30,i===4||i===1);};
-      hang(-4.62,Z1,1.5,pi);hang(-3.08,Z1,1.5,pi);hang(.95,Z1,1.6,pi);hang(2.58,Z1,1.6,pi);hang(WX-.1,-1.95,1.8,-pi/2);hang(WX-.1,-.12,1.8,-pi/2);
+      for(const h of [[-4.62,Z1,1.5,pi],[-3.08,Z1,1.5,pi],[.95,Z1,1.6,pi],[2.58,Z1,1.6,pi],[WX-.1,-1.95,1.8,-pi/2],[WX-.1,-.12,1.8,-pi/2]]){hang(...h);yield;}
       solid(X0,-2.3,Z1-.34,Z1);solid(.1,WX,Z1-.34,Z1);solid(WX-.44,WX,-2.9,.85);
       const cart=(x,z,ry)=>{put("rack-cart",x,0,z,{yaw:ry});for(let i=0;i<6;i++)for(const d of [-.14,.14])pots(x+Math.sin(ry)*d,.216+.28*i,z+Math.cos(ry)*d,1.16,ry,.27,i===5);};
-      cart(1.35,-3.55,0);cart(2.72,-3.55,0);solid(.68,3.38,Z0,-3.2);cart(7.86,.7,-pi/2);cart(7.86,2.1,-pi/2);solid(7.5,X1,0,2.8);
+      cart(1.35,-3.55,0);yield;cart(2.72,-3.55,0);yield;solid(.68,3.38,Z0,-3.2);cart(7.86,.7,-pi/2);cart(7.86,2.1,-pi/2);solid(7.5,X1,0,2.8);
       // 유약 탁자와 작업대, 흙 봉지
       put("table-work",-4,0,-.95,{size:[1.9,.74,.8]});solid(-4.95,-3.05,-1.35,-.55);
       put("table-work",2.45,0,2.35,{size:[1.7,.74,.8]});solid(1.6,3.3,1.95,2.75);put("clay-tools",2.1,.742,2.2);put("bats",2.95,.742,2.4,{s:.9});put("pot-bowl",2.5,.742,2.5,{c:0x9a8672,s:.9});seat(2.2,1.55,.1);

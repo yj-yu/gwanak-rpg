@@ -7,7 +7,7 @@
      A.quads([[x0,x1,z0,z1,y]...],재질)                          바닥 조각들을 한 메시로
      A.day(fn)                                                  시간과 비에 맞춰 1초에 한 번 fn({night,dusk,wet,out})
      A.mood=0x......                                            창밖 빛을 시간 대신 정한 색으로(A.mood=null 이면 시간대로)
-     A.lift(x,z,ry,이름,층) A.door(x,z,ry,이름,{w,c})             승강기와 유리 쌍문 */
+     A.lift(x,z,ry,이름,층,y) A.door(x,z,ry,이름,{w,y})           승강기(indoor-door 묶음)와 유리 쌍문 */
 (function(){
 "use strict";
 if(window.ArtRooms)return;
@@ -16,7 +16,7 @@ const tr=s=>window.I18N?.lang==="en"?I18N.t(s):s;
 const rnd=s=>()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296);
 window.ArtRooms=c=>{
   const {TH:T,box:B,mat:M}=c,signs=[],leaves=[],skies=[],outs=[];
-  const steel=M(0xb9bec1,.34,{metalness:.82}),dark=M(0x202326,.5);
+  const steel=M(0xb9bec1,.36,{metalness:.55}),dark=M(0x202326,.5);
   function quad(P,N,x,y,z,w,h,ry=0,rx=0){// 앞이 +z 인 판의 네 귀
     const cy=Math.cos(ry),sy=Math.sin(ry),cx=Math.cos(rx),sx=Math.sin(rx);
     for(const [u,v] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,-.5],[.5,.5],[-.5,.5]]){const a=u*w,b=v*h*cx,d=v*h*sx;P.push(x+a*cy+d*sy,y+b,z-a*sy+d*cy);N?.push(sy*cx,-sx,cy*cx);}
@@ -27,20 +27,18 @@ window.ArtRooms=c=>{
     woods(box,n,size,o={}){leaves.push({box,n,size,o});},
     sky(x,y,z,w,h,ry=0,ridge=0){skies.push([x,y,z,w,h,ry,ridge]);},
     quads(list,m,o={}){const P=[],N=[];for(const [x0,x1,z0,z1,y=0] of list){P.push(x0,y,z1,x1,y,z1,x1,y,z0,x0,y,z1,x1,y,z0,x0,y,z0);for(let i=0;i<6;i++)N.push(0,1,0);}
-      const g=new T.Mesh(geo({position:[P,3],normal:[N,3]}),m);g.receiveShadow=!c.low;c.scene.add(g);if(o.floor)c.floor(g);else g.userData.live=true;return g;},
+      const g=new T.Mesh(geo({position:[P,3],normal:[N,3]}),m);g.receiveShadow=!c.low;c.scene.add(g);if(o.floor)c.floor(g);return g;},
     day(fn){let next=-1;const f=t=>{if(t<next)return;next=t+.5;const h=PlayKit.hour(),night=h<6||h>=19,wet=!!PlayKit.rain(),dusk=!night&&(h<8||h>=17);fn({h,night,dusk,wet,out:night?0x1c2a46:wet?0x9fb0b8:dusk?0xffc18c:0xffffff});};f(0);c.anim(f);},
-    lift(x,z,ry,name,floor){
-      const g=c.group(x,0,z,ry),o={to:g};// 앞이 +z 인 쪽으로 문이 열린다
-      B(2.3,2.75,.14,M(0xd9dad6,.8),0,1.375,0,o);for(const s of [-1,1]){B(.09,2.3,.09,steel,s*.66,1.15,.09,o);B(.605,2.14,.03,steel,s*.306,1.07,.082,o);B(.012,2.14,.012,dark,s*.612,1.07,.10,{...o,...off});}
-      B(1.41,.12,.09,steel,0,2.24,.09,o);B(.006,2.14,.034,dark,0,1.07,.084,{...o,...off});B(1.32,.012,.14,steel,0,.006,.12,{...o,...off});B(.11,.24,.02,steel,.92,1.12,.08,{...o,...off});
-      const p=(a,b)=>[x+a*Math.cos(ry)+b*Math.sin(ry),z-a*Math.sin(ry)+b*Math.cos(ry)];let q=p(0,.136);A.sign([{t:floor,c:"#ff9a4a"}],q[0],2.24,q[1],.42,.09,{ry,bg:"#111417",glow:1});
-      q=p(.92,.092);A.sign([{t:"▲",c:"#f5c96a"}],q[0],1.17,q[1],.045,.045,{ry,bg:"#8f9598"});q=p(.92,.075);A.sign([name],q[0],1.62,q[1],.40,.17,{ry,bg:"#26405a",fg:"#ffffff"});
+    lift(x,z,ry,name,floor,y=0){// 승강기 문(공용 부품)과 층 표시, 안내판. 앞이 +z
+      const g=c.group(x,y,z,ry),o={to:g},p=(a,b)=>[x+a*Math.cos(ry)+b*Math.sin(ry),z-a*Math.sin(ry)+b*Math.cos(ry)],q=(id,a,h,b,e)=>c.part(id,a,h,b,{age:.04,to:g,...e});
+      q("elev-frame",0,0,0,{size:[1,2.1,1]});for(const s of [-1,1])q("elev-leaf",s*.25,.005,-.05,{size:[.498,2.09,1]});q("elev-panel",.80,1.05,.002);B(1.0,2.1,.02,dark,0,1.05,-.08,{...o,...off});
+      let u=p(0,.02);A.sign([{t:floor,c:"#ff9a4a"}],u[0],y+2.36,u[1],.36,.10,{ry,bg:"#111417",glow:1});u=p(.80,.006);A.sign([name],u[0],y+1.62,u[1],.44,.18,{ry,bg:"#26405a",fg:"#ffffff"});
     },
     door(x,z,ry,name,o={}){// 스테인리스 틀 유리 쌍문과 이름판
-      const w=o.w||1.8,h=2.15,g=c.group(x,0,z,ry),t={to:g},fr=o.frame||steel;
+      const w=o.w||1.8,h=2.15,y=o.y||0,g=c.group(x,y,z,ry),t={to:g},fr=o.frame||steel;
       for(const s of [-1,1]){B(.07,h+.07,.12,fr,s*(w/2+.035),h/2+.035,0,t);for(const [a,b,e,f] of [[.055,h,.0275,h/2],[.055,h,w/2-.0275,h/2],[w/2-.11,.10,w/4,.05],[w/2-.11,.09,w/4,h-.045]])B(a,b,.045,fr,s*e,f,.0,t);
         c.panel(w/2-.11,h-.19,A.glass,s*w/4,h/2+.005,0,{to:g});B(.03,.62,.035,steel,s*.10,1.05,.06,{...t,...off});}
-      B(w+.14,.07,.12,fr,0,h+.035,0,t);const s=Math.sin(ry),k=Math.cos(ry);if(name)A.sign([name],x+.07*s,h+.24,z+.07*k,.86,.20,{ry,bg:o.bg||"#1f7a4d",fg:"#ffffff",glow:1});
+      B(w+.14,.07,.12,fr,0,h+.035,0,t);const s=Math.sin(ry),k=Math.cos(ry);if(name)A.sign([name],x+.07*s,y+h+.24,z+.07*k,.86,.20,{ry,bg:o.bg||"#1f7a4d",fg:"#ffffff",glow:1});
     },
     glass:new T.MeshStandardMaterial({color:0xbfd6d6,roughness:.06,metalness:0,transparent:true,opacity:.20,depthWrite:false,side:T.DoubleSide}),
     done(){

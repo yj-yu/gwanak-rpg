@@ -243,8 +243,8 @@ def metronome(b, l):
         b.cyl(.004, .016, (.050, 0, .070), (0, 90, 0), "chrome", BRASS, N3(b, 7, 5)); b.box(.004, .026, .012, (.068, 0, .064), mat="chrome", color=BRASS, bevel=.002)
 
 
-@P("in-art", "purifier", "S", use="벽 앞. 앞이 +z")
-def purifier(b, l):
+@P("in-art", "air-box", "S", use="벽 앞. 앞이 +z")
+def air_box(b, l):
     """공기청정기(0.38 x 0.24 x 0.62m, 상표 없음)"""
     w = dict(mat="plastic", color="#eceeec"); body(b, .38, .24, [(.006, 0), (0, .01), (0, .60), (.010, .62)], .035, N3(b, 3, 2, 1), **w)
     if l < 2:

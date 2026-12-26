@@ -219,8 +219,8 @@ def fan_deck(b, l):
         if l < 2: groove(b, s*1.20-.58, .12, s*1.20+.58, .96, -.3785, .004, "#9a9d9a"); b.box(.24, .02, .30, (s*1.20+s*.42, -.385, .30), mat="panel", color="#c9ccc7")
 
 
-@P(G, "ac-stand", "M", use="스탠드 에어컨. 등을 벽이나 유리에 붙인다. 앞이 +z", far=60)
-def ac_stand(b, l):
+@P(G, "ac-tower", "M", use="스탠드 에어컨. 등을 벽이나 유리에 붙인다. 앞이 +z", far=60)
+def ac_tower(b, l):
     """키 큰 흰 스탠드 에어컨(폭 0.60, 깊이 0.36, 높이 1.86m)"""
     w = dict(mat="plastic", color="#eff0ed"); body(b, .60, .36, [(.006, 0), (0, .01), (0, 1.84), (.010, 1.86)], .03, N3(b, 3, 2, 1), **w)
     if l < 2:
