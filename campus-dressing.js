@@ -73,6 +73,10 @@ function clear(x,z,o){
   l=AH.get(k);if(l)for(const a of l)if(pip(x,z,a.p))return false;return true;}
 const TREE_OK={b:2,r:1.5,w:1,d:3},PLANT_OK={b:.7,r:.5,w:.4,d:3},PROP_OK={b:.35,r:.35,w:.25,d:3};
 API.clear=(x,z)=>!!BH&&clear(x,z,TREE_OK);
+/* 로드뷰로 본 나무: 보도 안 가로수 구덩이와 턱 바로 뒤에도 서 있으니 차도, 건물, 출입구, 보행로 한가운데만 비운다 */
+const treeSeen=(x,z)=>{const W=window.Roads;for(let k=0;k<5;k++){const r=k?.4:0,a=k*Math.PI/2;if(W?.isRoad?.(x+Math.cos(a)*r,z+Math.sin(a)*r))return false;}
+  if(bldDist(x,z,.8)<.8||G.buildingAt(x,z,0))return false;const k=key(x,z);let l=PH.get(k);if(l)for(const [a,b,w] of l)if(seg(x,z,a,b)<Math.min(.7,w*.6))return false;
+  l=DH.get(k);if(l)for(const p of l)if(Math.hypot(p[0]-x,p[1]-z)<2)return false;return true;};
 
 /* ───────── 2) 재질: 텍스처 배열(바닥, 벽, 옥상 공용), 잎 아틀라스 ───────── */
 const U={gwDA:{value:null},uSnow:{value:0},uFar:{value:Q.ground},gwTime:null,gwWind:null};
@@ -394,7 +398,7 @@ function* buildRoof(job){if(job.fine){job.done=true;const b=job.b,g=yield* roofG
 /* ───────── 7) 구역 짓기 ───────── */
 const share=()=>{P.broadFar.dirty=P.broad.dirty=P.pineFar.dirty=P.pine.dirty=P.hedge.dirty=P.hedgeLeaf.dirty=P.shrub.dirty=P.shrubLeaf.dirty=true;};
 function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.now();
-  for(const [s,f] of Object.entries(J.trees||{})){let x=0,q=0;const si=SP.indexOf(s);for(let i=0;i<f.length;i+=3){x+=f[i];q+=f[i+1];if(treeNear(x/10,q/10,2.6)){cnt("treeHave");continue;}const p=nudge(x/10,q/10,2.5,(a,b)=>clear(a,b,TREE_OK));if(!p){cnt("treeSkip");continue;}plantTree(si,p[0],p[1],f[i+2]/10,0,rnd);if(i%45===0)yield;}}
+  for(const [L,near,ok] of [[J.seenTrees,1.6,treeSeen],[J.trees,2.6,(a,b)=>clear(a,b,TREE_OK)]])for(const [s,f] of Object.entries(L||{})){let x=0,q=0;const si=SP.indexOf(s);for(let i=0;i<f.length;i+=3){x+=f[i];q+=f[i+1];if(treeNear(x/10,q/10,near)){cnt("treeHave");continue;}const p=nudge(x/10,q/10,2.5,ok);if(!p){cnt("treeSkip");continue;}plantTree(si,p[0],p[1],f[i+2]/10,0,rnd);if(i%45===0)yield;}}
   share();yield;
   for(const [sp,mix,h0,h1,g10,f] of J.groves||[]){const P0=poly(f),bb=box2(P0),A0=area(P0),gap=Math.max(3,g10/10)*(Q.keep<1?1/Math.sqrt(Q.keep):1),n=Math.min(40000,Math.ceil(A0/(gap*gap)*4.5));const sum=mix.reduce((a,b)=>a+b,0)||1;
     for(let i=0;i<n;i++){if(i%24===0){yield;if(my!==gen)return;}const x=bb[0]+rnd()*(bb[2]-bb[0]),q=bb[1]+rnd()*(bb[3]-bb[1]);if(!pip(x,q,P0)||treeNear(x,q,gap*.82)||!clear(x,q,TREE_OK)||window.Survey?.cut("tree",x,q))continue;
