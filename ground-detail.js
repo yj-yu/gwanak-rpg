@@ -120,7 +120,7 @@ const BODY=low=>`#include <map_fragment>
  float far=smoothstep(6.0,34.0,d);
  vec3 M=texture2D(gdMask,(vWXZ-gdMB.xy)*gdMB.zw).rgb;
  float n1=gdN(vWXZ/10.7),n2=gdN(vWXZ/3.1+7.3),n3=gdN(vWXZ*1.37+3.1);
- ${low?"vec4 K=texture2D(gdPack,gdR1*vWXZ/1.9)*2.0;float n4=clamp(K.a*0.5,0.0,1.0);":"gdDx=dFdx(vWXZ)*0.7;gdDy=dFdy(vWXZ)*0.7; /* 비스듬히 볼 때 뭉개지지 않게 한 단계 덜 흐리게 */ float n4=mix(gdN(vWXZ*4.9),0.5,far);"}
+ ${low?"vec4 K=texture2D(gdPack,gdR1*vWXZ/1.9)*2.0;float n4=clamp(K.a*0.5,0.0,1.0);":"gdDx=dFdx(vWXZ)*0.7;gdDy=dFdy(vWXZ)*0.7; float n4=mix(gdN(vWXZ*4.9),0.5,far);"}
  // 알파 ${API.ALPHA} 은 자연 지면, 255 는 칠한 포장. 경계는 잡음으로 들쭉날쭉하게 한 번에 자른다
  float f=clamp((ca-${(API.ALPHA/255).toFixed(4)})/${(1-API.ALPHA/255).toFixed(4)},0.0,1.0),e=0.07+min(0.4,fwidth(f)*0.7);
  float paint=smoothstep(0.5-e,0.5+e,f+(n3-0.5)*0.24+(n4-0.5)*0.18);
