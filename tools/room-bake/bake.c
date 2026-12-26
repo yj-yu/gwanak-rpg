@@ -52,7 +52,7 @@ static int trace(V o,V d,float tm,Hit*h,int any){
   return found;}
 /* 빛 */
 typedef struct{int kind;V p,u,v,n,L;float w,h,A,r;}Li;/* 0 창 1 등 2 공 */
-static Li*LI;static int NL;static V SUN,SUNL;static int HASSUN;static V SKYT,SKYH,GRD;
+static Li*LI;static int NL;static V SUN,SUNL;static int HASSUN;static V ENVP;static int HASENV;static V SKYT,SKYH,GRD;
 static inline V sky(V d){/* 창밖: 위는 하늘, 아래는 땅에서 되비친 빛 */
   if(d.y>=0){float k=powf(1-d.y,3);return add(mul(SKYT,1-k),mul(SKYH,k));}float k=fminf(1,-d.y*6);return add(mul(SKYH,1-k),mul(GRD,k));}
 static int LV_nx,LV_nz;static float LV_s;static float*LV;
@@ -88,12 +88,13 @@ static V direct(V p,V n,int ns,R*r,int face,V*dv){
   /* 빛마다 따로 고르게 뽑는다. 한꺼번에 섞어 확률로 나누면 가운데가 가려진 창이 드물게 크게 튀어 벽에 흰 점이 남는다 */
   for(int a=0;a<NL;a++){Li*l=&LI[a];float wa=(cd[a]-(a?cd[a-1]:0))/s;V to=sub(l->p,p);float D0=dot(to,to),R0=l->kind==2?.02f:(l->w*l->w+l->h*l->h)*.25f;
     if(l->kind!=2){if(-dot(to,l->n)<=0&&D0>R0*4)continue;if(face){float ex=.5f*(l->w*fabsf(dot(l->u,n))+l->h*fabsf(dot(l->v,n)));if(dot(to,n)+ex<=0)continue;}}
-    int lo=l->kind==2?1:D0<R0*4?12:D0<R0*25?5:2,m=(int)ceilf(ns*wa*2.f);if(m<lo)m=lo;if(m>ns)m=ns>lo?ns:lo;float ru=rf(r),rv=rf(r);
+    /* 멀고 몫이 작은 등은 가끔만 뽑고 그만큼 무겁게 친다(등이 백 개인 방에서 광선이 열 배로 느는 것을 막는다) */
+    float ask=ns*wa*1.5f,keep=1;int lo=l->kind==2?1:D0<R0*4?8:D0<R0*16?3:1,m=(int)ceilf(ask);if(m<lo)m=lo;if(m>ns)m=ns>lo?ns:lo;if(lo==1&&ask<1){keep=fmaxf(ask,.2f);if(rf(r)>keep)continue;}float ru=rf(r),rv=rf(r);
     for(int k=0;k<m;k++){float U=ru+k*.7548776662f,W=rv+k*.5698402910f;U-=floorf(U);W-=floorf(W);V q,ln;float g;
     V p0=p;if(face)p0=add(p,add(mul(JU,rf(r)-.5f),mul(JV,rf(r)-.5f)));
     if(l->kind==2){V z=nrm(v3(rf(r)-.5f,rf(r)-.5f,rf(r)-.5f));q=add(l->p,mul(z,l->r));}else q=add(l->p,add(mul(l->u,(U-.5f)*l->w),mul(l->v,(W-.5f)*l->h)));
     V d=sub(q,p0);float D=dot(d,d),t=sqrtf(D);d=mul(d,1/t);ln=l->n;V L=l->L;if(l->kind==2)g=l->A/fmaxf(D,.01f);else{float c=-dot(d,ln);if(c<=0)continue;g=c*l->A/fmaxf(D,.012f);if(l->kind==0)L=had(L,sky(d));}
-    float c=face?dot(d,n):1;if(c<=0)continue;Hit h;if(t>.03f&&trace(p0,d,t-.025f,&h,1))continue;float w=g*c/m;V e=mul(L,w);o=add(o,e);dir=add(dir,mul(d,lum(e)));}}
+    float c=face?dot(d,n):1;if(c<=0)continue;Hit h;if(t>.03f&&trace(p0,d,t-.025f,&h,1))continue;float w=g*c/(m*keep);V e=mul(L,w);o=add(o,e);dir=add(dir,mul(d,lum(e)));}}
 sun:SUNO=v3(0,0,0);if(HASSUN){V was=o;int m=face?36:6;for(int k=0;k<m;k++){V p0=p;if(face)p0=add(p,add(mul(JU,(k%6+rf(r))/6-.5f),mul(JV,(k/6+rf(r))/6-.5f)));V d=nrm(add(SUN,mul(v3(rf(r)-.5f,rf(r)-.5f,rf(r)-.5f),.012f)));float c=face?dot(d,n):1;if(c<=0)continue;float t;int id;if(!hitLight(p0,d,1e3f,&t,&id)||LI[id].kind!=0)continue;Hit h;if(trace(p0,d,t-.02f,&h,1))continue;V e=mul(SUNL,c/m);o=add(o,e);dir=add(dir,mul(d,lum(e)));}SUNO=mul(sub(o,was),1/(float)M_PI);}
   if(face)return mul(o,1/(float)M_PI);*dv=mul(dir,.25f/(float)M_PI);return mul(o,.25f/(float)M_PI);}
 static void basis(V n,V*a,V*b){*a=nrm(fabsf(n.y)<.9f?crs(v3(0,1,0),n):crs(v3(1,0,0),n));*b=crs(n,*a);}
@@ -139,6 +140,7 @@ int main(int c,char**v){
     else if(!strcmp(k,"grid")){for(int i=0;i<3;i++)if(fscanf(f,"%d",&G[i])!=1)return 3;for(int i=0;i<3;i++)if(fscanf(f,"%f",&GO[i])!=1)return 3;for(int i=0;i<3;i++)if(fscanf(f,"%f",&GD[i])!=1)return 3;}
     else if(!strcmp(k,"light")){LI=realloc(LI,sizeof(Li)*(NL+1));Li*l=&LI[NL++];memset(l,0,sizeof*l);if(fscanf(f,"%d %f%f%f %f%f%f %f%f%f %f%f%f %f%f %f%f%f",&l->kind,&l->p.x,&l->p.y,&l->p.z,&l->u.x,&l->u.y,&l->u.z,&l->v.x,&l->v.y,&l->v.z,&l->n.x,&l->n.y,&l->n.z,&l->w,&l->h,&l->L.x,&l->L.y,&l->L.z)!=18)return 3;l->r=.06f;l->A=l->kind==2?.05f:l->w*l->h;}
     else if(!strcmp(k,"sun")){HASSUN=1;if(fscanf(f,"%f%f%f%f%f%f",&SUN.x,&SUN.y,&SUN.z,&SUNL.x,&SUNL.y,&SUNL.z)!=6)return 3;SUN=nrm(SUN);}
+    else if(!strcmp(k,"env")){HASENV=1;if(fscanf(f,"%f%f%f",&ENVP.x,&ENVP.y,&ENVP.z)!=3)return 3;}
     else if(!strcmp(k,"sky")){if(fscanf(f,"%f%f%f%f%f%f%f%f%f",&SKYT.x,&SKYT.y,&SKYT.z,&SKYH.x,&SKYH.y,&SKYH.z,&GRD.x,&GRD.y,&GRD.z)!=9)return 3;}
     else if(!strcmp(k,"level")){if(fscanf(f,"%d%d%f",&LV_nx,&LV_nz,&LV_s)!=3)return 3;LV=malloc(sizeof(float)*LV_nx*LV_nz);for(int i=0;i<LV_nx*LV_nz;i++)if(fscanf(f,"%f",&LV[i])!=1)return 3;}
     else if(!strcmp(k,"rays")){if(fscanf(f,"%d%d%d%d",&dns,&gather1,&gather2,&gather3)!=4)return 3;}
@@ -154,7 +156,7 @@ int main(int c,char**v){
   ROWS=G[1]*G[2];for(int i=0;i<6;i++)ROWS+=M[i].h;
   run(0,dns);int gs[3]={gather1,gather2,gather3};for(int s=1;s<=3;s++){run(s,gs[s-1]);for(int i=0;i<6;i++)if(M[i].w)fill(i);memcpy(GInd,OUTG,g*sizeof(Pr));}
   /* 방 한가운데 둘레 그림(반사용) */
-  enum{EW=128,EH=64};V*env=calloc(EW*EH,12);V c0=v3((BOX[0]+BOX[3])*.5f,BOX[1]+fminf(1.7f,(BOX[4]-BOX[1])*.45f),(BOX[2]+BOX[5])*.5f);for(int t=0;t<8;t++){Hit h;if(trace(c0,v3(0.001f,1,0.002f),1.5f,&h,0)&&h.back)c0.y+=h.t+.05f;else break;}
+  enum{EW=128,EH=64};V*env=calloc(EW*EH,12);V c0=v3((BOX[0]+BOX[3])*.5f,BOX[1]+fminf(1.7f,(BOX[4]-BOX[1])*.45f),(BOX[2]+BOX[5])*.5f);if(HASENV)c0=ENVP;for(int t=0;t<8;t++){Hit h;if(trace(c0,v3(0.001f,1,0.002f),1.5f,&h,0)&&h.back)c0.y+=h.t+.05f;else break;}
   R r={12345};for(int j=0;j<EH;j++)for(int i=0;i<EW;i++){V o=v3(0,0,0);for(int s=0;s<16;s++){float u=(i+rf(&r))/EW,w=1-(j+rf(&r))/EH,ph=(u-.5f)*6.2831853f,y=sinf((w-.5f)*(float)M_PI),q=sqrtf(fmaxf(0,1-y*y));V d=v3(cosf(ph)*q,y,sinf(ph)*q);Hit h;float lt=1e9f;int li=-1;int hit=trace(c0,d,1e4f,&h,0);if(hitLight(c0,d,hit?h.t:1e4f,&lt,&li)){V L=LI[li].L;if(LI[li].kind==0)L=had(L,sky(d));o=add(o,L);continue;}if(!hit)continue;V hn=tri_n(h.id);if(dot(hn,d)>0)hn=mul(hn,-1);o=add(o,had(alb(h.id),look(add(c0,mul(d,h.t)),hn)));}env[j*EW+i]=mul(o,1/16.f);}
   f=fopen(v[3],"wb");for(int i=0;i<6;i++)if(M[i].w){long n=(long)M[i].w*M[i].h;for(long j=0;j<n;j++)M[i].dir[j]=sub(M[i].dir[j],M[i].sun[j]);fwrite(M[i].dir,12,n,f);fwrite(M[i].sun,12,n,f);fwrite(M[i].ind,12,n,f);fwrite(M[i].ok,1,n,f);}fwrite(GDir,sizeof(Pr),g,f);fwrite(GInd,sizeof(Pr),g,f);fwrite(GOK,1,g,f);fwrite(env,12,EW*EH,f);fclose(f);
   printf("삼각형 %d, 마디 %d, 빛 %d\n",m,NN,NL);return 0;}

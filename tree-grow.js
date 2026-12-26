@@ -100,7 +100,7 @@ function sprays(D,t,L,bag){
   let X=0,Y=0,Z=0,n=0;const q=D.J.q,[times,shrink]=t.k;
   const card=(id,x,y,z,ax,ay,az,turn,size,sky)=>{
     const nth=n++;if(nth%L.every)return;const [fx,fy,fz]=faceOf(ax,ay,az,turn,B3),wx=ay*fz-az*fy,wy=az*fx-ax*fz,wz=ax*fy-ay*fx,order=Math.floor(chance(id,11)*255),flip=chance(id,9)<.5,cols=L.fold?2:1;
-    const fold=L.fold?(chance(id,13)-.5)*.7:0,bend=L.fold?(chance(id,17)-.5)*.3:0,rank=(nth%3?.34+chance(id,5)*.66:chance(id,5)*.33)*32767,w=1|(chance(id,19)<.5?2:0)|(sky<.35?4:0)|order<<3;
+    const fold=L.fold?(chance(id,13)-.5)*.7:0,bend=L.fold?(chance(id,17)-.5)*.3:0,rank=(nth%3?.34+chance(id,5)*.66:chance(id,5)*.33)*32767,w=1|(chance(id,19)<.5?2:0)|(sky<.35?4:0)|order<<3|(ay>.52?2048:0);// 2048: 위로 선 잔가지(꽃대가 서는 칠엽수가 쓴다)
     bag.room(6,12);const base=bag.n;
     for(let row=0;row<2;row++)for(let i=0;i<=cols;i++){
       const u=i/cols,g=(u-.5)*size,o=(Math.abs(u-.5)*fold+row*bend)*size,up=row*size,l=row?sky:sky*.72;

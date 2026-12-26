@@ -7,11 +7,13 @@
    https://www.snu.ac.kr/brochure/slide/6.jpg
    This is a playable interpretation of the as-built photos, not a survey.
    Wing choice, screen edges, movable seats and finishes are estimates.
-   Only the entrance, link and exhibition bay are accessible here. */
+   Only the entrance, link and exhibition bay are accessible here.
+   부품은 indoor-fix, indoor-door, indoor-floor, in-lib. 빛은 room-light/gw-mediahall 에 굽는다.
+   화면은 c.window 로 빛을 내고, 바닥의 비친 화면은 바닥 아래에 뒤집어 놓은 같은 판이다. */
 (function(){
 "use strict";
 if(!window.Rooms||Rooms.off||!window.PlayKit||Rooms.defs["gw-mediahall"])return;
-const {L}=PlayKit,pi=Math.PI,H=3.62;
+const {L}=PlayKit,pi=Math.PI,H=3.62,base=typeof document==="undefined"?"":document.currentScript?.src||location.href;
 const left=-3.75,right=26.25,back=-11.95;
 const x0=4.125,x1=25.875,front=-.235,far=-10.532,near=-6.568;
 const a=front-far,b=x1-x0,d=front-near,wrap=a+b+d,height=3.148;
@@ -19,7 +21,8 @@ Rooms.register("gw-mediahall",{
   dong:"62",floor:1,batch:true,first:true,icon:"🌙",
   n:L("지식문화의 전당","SNU Commons"),
   sub:L("본관 1층, 미디어월","Main Library 1F, media wall"),
-  bounds:{x0:left,x1:right,z0:back,z1:0},h:H,far:38,bg:0x070913,
+  bounds:{x0:left,x1:right,z0:back,z1:0},h:H,far:38,bg:0x070913,bright:.62,
+  kits:["indoor-fix","indoor-door","indoor-floor","in-lib"],bake:{env:[11,1.5,-5.2]},
   spawn:{x:0,z:-2.269,cam:0,pitch:.016},
   cams:[
     {id:"hall",n:L("미디어월","Media wall"),walk:"show",yaw:-2.165,pitch:.042},
@@ -32,29 +35,20 @@ Rooms.register("gw-mediahall",{
   ],
   build
 });
-function build(c){
+function* build(c){
   const {TH:T,scene,mat,tex,box,cyl,panel,spot,solid,partition,low}=c;
-  const no={cast:false},sides=[-1,1];
+  const no={cast:false},sides=[-1,1],surf=c.surf;
   const basic=(color,map=null,opts)=>new T.MeshBasicMaterial({color,map,toneMapped:false,...opts});
-  const steel=mat(0xc7c9cb,.41,{metalness:.23}),wall=mat(0x53545b);
-  const grey=mat(0x34353d),rim=mat(0x1b1b22),coal=mat(0x12131a);
-  const black=basic(0x090911),light=basic(0xfff7df),green=basic(0x5efabb);
-  const pane=basic(0xa7f3fb,null,{transparent:true,opacity:.18,depthWrite:false,side:T.DoubleSide});
-  const twill=mat(0x5e5052),blue=mat(0x353649),linen=mat(0x736864);
-  const sky=new T.HemisphereLight(0xfffcf6,0x8e9cac,1.375),key=new T.DirectionalLight(0xd3e9ff,1.31);
-  key.position.set(-3,5,-1);scene.add(key,sky);
-  const lightWash=new T.DirectionalLight(0xa080ff,1.24);
-  lightWash.position.set(.3,.53,1.92);scene.add(lightWash);
+  const flat=m=>{m.userData.noBake=true;return m;};
+  const steel=mat(0xb9bdc1,.36,{metalness:.55});
+  const stone=surf("granite",{c:0x3f4148,tint:1,r:-.08}),dark=surf("paint",{c:0x2b2c33});
+  const black=surf("paint",{c:0x0d0e12}),rim=mat(0x17181d,.5),lid=surf("paint",{c:0xc4c0ba});
   const visit=c.visitData;
-  const shadow=[];
-  function block(x,z,w,h,heavy=false){
-    (heavy?partition:solid)(x-w/2,x+w/2,z-h/2,z+h/2);
-    shadow.push([x,z,w+.38,h+.31]);
-  }
+  function block(x,z,w,h,heavy=false){(heavy?partition:solid)(x-w/2,x+w/2,z-h/2,z+h/2);}
   // A single unwrapped drawing covers the two corners without a seam.
   // The three studies are made for the game. No exhibit photographs, video,
   // clock, network or additional render pass are used.
-  function paint(g,w,h,index){
+  function* paint(g,w,h,index){
     let seed=13675+index*719;
     const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     const tau=pi*2,ink=index===1,fall=index===2,W=wrap/height*320;
@@ -88,14 +82,14 @@ function build(c){
     if(index===0){
       // Jahayeon at dusk. The central opening in the ridge reflects the moon.
       const shore=210,mx=W*.537;
-      sky(0,320,320,[[0,"#0c1d51"],[.31,"#3f58b0"],[.52,"#ed94a1"],[.69,"#feb681"],[1,"#14315f"]]);
+      yield;sky(0,320,320,[[0,"#0c1d51"],[.31,"#3f58b0"],[.52,"#ed94a1"],[.69,"#feb681"],[1,"#14315f"]]);
       for(const x of [.064,.24,.63,.88])mist(x*W,56,496,166,"#16d0caaf");
       mist(mx,127,309,213,"#ffb575ae");
       for(let j=0;j<15;j++){
         const x=W*rnd(),y=59+96*rnd();
         mist(x,y,96+rnd()*320,3+rnd()*16,"#ffb9c860");
       }
-      stars(1015);
+      yield;stars(1015);yield;
       mist(mx,97,98,92,"#fff5b6c9");g.fillStyle="#fffddc";dot(mx,97,37);
       for(let i=0;i<5;i++){
         const y=x=>Math.min(shore,127+17*i+
@@ -110,6 +104,7 @@ function build(c){
           g.fillStyle="#172e53";
           for(let x=0;x<W;x+=3)dot(x,y(x)+5,2+3*rnd());
         }
+        yield;
       }
       // Pin lights in the lower campus, broken up in the water below.
       for(let j=0;j<28;j++){
@@ -121,6 +116,7 @@ function build(c){
         }
         mist(x+24,y,67,17,"#ffbd5e36");
       }
+      yield;
       sky(shore,320,111,[[0,"#6390ce"],[.48,"#206695"],[1,"#0a2346"]]);
       mist(mx,215,271,92,"#feb776e8");
       for(let i=0;i<2260;i++){
@@ -128,6 +124,7 @@ function build(c){
         g.fillStyle=["#a4fff5a5","#0519366f","#ec8dad87","#f7c27b82"][i%4];
         g.fillRect(x,y,(1+s*14)*rnd()*2,.68+1.31*s);
       }
+      yield;
       for(let i=0;i<156;i++){
         const s=rnd(),x=mx+(rnd()-.5)*(.29+s)*114;
         g.fillStyle=s<.38?"#fff5ae":"#ffeb9cbd";g.fillRect(x,shore+107*s,2+rnd()*15,.65+rnd()*1.8);
@@ -147,6 +144,7 @@ function build(c){
           g.quadraticCurveTo(xx+d*.5,324-high*.66,xx+d,323-high);
           g.quadraticCurveTo(xx+d*.25,325-high*.66,xx-3,322);g.fill();
         }
+        if(j%5===4)yield;
       }
     }else{
       // Flow lines follow a long horizontal gesture. Ginkgo fans in one study,
@@ -156,7 +154,7 @@ function build(c){
       for(let x=60;x<W;x+=468){
         mist(x,136+77*Math.sin(x*.03),456,243,ink?"#04aaca83":"#fa4e396d");
       }
-      stars(1820);
+      yield;stars(1820);yield;
       for(let i=0;i<(ink?128:43);i++){
         const a=i/(ink?127:42),p=a*2.24,b=a*2-1;
         g.lineWidth=i%13===0?2.27:i%4===0?1.13:.66;
@@ -169,6 +167,7 @@ function build(c){
           g.lineTo(x,y);
         }
         g.stroke();
+        if(i%6===5)yield;
       }
       if(fall){
         for(let j=0;j<288;j++){
@@ -187,6 +186,7 @@ function build(c){
             g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(.15*i,-.55,.233*i,-.94+.038*i*i);g.stroke();
           }
           g.restore();
+          if(j%48===47)yield;
         }
       }
       g.fillStyle="#ffffdf";g.strokeStyle="#ffffffda";g.lineWidth=.62;
@@ -202,17 +202,34 @@ function build(c){
   const colors=[0xcb96ca,0x62cffa,0xff9667];
   const art=tex(low?1792:3072,low?160:256,()=>{});
   const reflection=tex(low?192:384,low?16:32,()=>{});
+  const glow=basic(0xffffff,tex(64,64,(g,w,h)=>{
+    const q=g.createLinearGradient(0,0,0,h);q.addColorStop(0,"#ffffff");q.addColorStop(.34,"#6f6f6f");q.addColorStop(1,"#000000");
+    g.fillStyle=q;g.fillRect(0,0,w,h);
+  }),{transparent:true,opacity:.17,blending:T.AdditiveBlending,depthWrite:false});
+  // 그림은 뒤판에 여러 프레임에 나눠 그리고, 다 되면 한 번에 화면으로 옮긴다
+  const sheet=tex(low?1792:3072,low?160:256,()=>{}).image;
+  let turn=0;
+  function show(i){
+    const small=reflection.image;
+    art.image.getContext("2d").drawImage(sheet,0,0);
+    small.getContext("2d").drawImage(sheet,0,0,small.width,small.height);
+    glow.color.set(colors[i]);art.needsUpdate=reflection.needsUpdate=true;
+  }
   function exhibit(i){
-    const panel=art.image,small=reflection.image;
-    paint(panel.getContext("2d"),panel.width,panel.height,i);
-    const g=small.getContext("2d");
-    g.drawImage(panel,0,0,small.width,small.height);
-    art.needsUpdate=reflection.needsUpdate=true;
-    lightWash.color.set(colors[i]);
+    const job=paint(sheet.getContext("2d"),sheet.width,sheet.height,i),mine=++turn;
     visit.mediaIndex=i;
+    const step=()=>{
+      if(mine!==turn)return;
+      const t=performance.now();let s;
+      do s=job.next();while(!s.done&&performance.now()-t<6);
+      if(s.done)show(i);else requestAnimationFrame(step);
+    };
+    if(typeof requestAnimationFrame==="function")requestAnimationFrame(step);else{while(!job.next().done);show(i);}
     return names[i];
   }
-  exhibit(visit.mediaIndex??0);
+  const first=visit.mediaIndex??0;visit.mediaIndex=first;
+  yield* paint(sheet.getContext("2d"),sheet.width,sheet.height,first);
+  show(first);yield;
   // The same coordinates drive the wall and a low-resolution virtual image
   // below the floor. The reflected perspective follows the camera for free.
   const points=[[x1,far],[x1,front],[x0,front],[x0,near]];
@@ -229,189 +246,133 @@ function build(c){
   geo.setAttribute("position",new T.Float32BufferAttribute(coords,3));
   geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geo.setIndex(order);
   geo.computeBoundingSphere();
-  const face=c.add(new T.Mesh(geo,basic(0xffffff,art)),0,0,0,no);
+  const face=flat(c.add(new T.Mesh(geo,basic(0xffffff,art)),0,0,0,no));
   face.name="commons-media-wall";
-  const virtual=c.add(new T.Mesh(geo,basic(0xffffff,reflection)),0,0,0,no);
+  const virtual=flat(c.add(new T.Mesh(geo,basic(0xffffff,reflection)),0,0,0,no));
   virtual.name="commons-media-reflection";virtual.scale.y=-1;
+  // 화면이 내는 빛. 넓은 화면을 2m 남짓한 조각으로 나눠 적는다(한 덩어리면 구운 빛에 얼룩이 생긴다)
+  const mid=.045+height/2,cell=(n,f)=>{for(let i=0;i<n;i++)f((i+.5)/n);};
+  cell(10,t=>c.window(x0+b*t,mid,front-.02,b/10,height,{ry:pi,sky:.075}));
+  cell(5,t=>c.window(x1-.02,mid,far+a*t,a/5,height,{ry:-pi/2,sky:.075}));
+  cell(3,t=>c.window(x0+.02,mid,near+d*t,d/3,height,{ry:pi/2,sky:.075}));
+  // 화면 앞 바닥에 번지는 그림 빛
+  const spill=(x,z,w,ry)=>{const m=flat(panel(w,2.6,glow,x,.006,z,{rx:-pi/2}));m.rotation.order="YXZ";m.rotation.y=ry;m.renderOrder=1;};
+  spill((x0+x1)/2,front-1.3,b-.1,pi);spill(x1-1.3,(far+front)/2,a-.1,pi/2);spill(x0+1.3,(near+front)/2,d-.1,-pi/2);
+
+  // ── 글자판 한 장: 안내 여섯, 화면대 그림 ──
+  const label=[["SNU COMMONS",L("중앙도서관","Main Library")],[L("나가는 곳","Way out"),"GATE   1"],[L("본관 열람실","Reading room"),"MAIN LIBRARY"],
+    [L("4층 전시실","Exhibits on 4F"),"HERITAGE LIBRARY"],[L("미디어월   →","Media wall   →"),"SNU COMMONS"],[L("←    나가는 곳","←    Way out"),"GATE   1"]];
+  const board=tex(1024,512,(g,w,h)=>{
+    g.fillStyle="#1e232d";g.fillRect(0,0,w,h);g.textAlign="center";
+    label.forEach(([t,s],i)=>{
+      const x=(i%2)*448,y=(i>>1)*120;
+      g.fillStyle="#232935";g.fillRect(x,y,448,120);
+      g.fillStyle=i===4?"#a6e8f0":"#eef9ff";g.font="bold 40px sans-serif";g.fillText(t,x+224,y+57,420);
+      g.font="21px sans-serif";g.fillText(s,x+224,y+95,420);
+    });
+    g.save();g.translate(0,368);g.fillStyle="#102238";g.fillRect(0,0,224,130);
+    g.textAlign="left";g.fillStyle="#e8fbff";g.font="bold 21px sans-serif";g.fillText("SNU  COMMONS",14,27);
+    g.fillStyle="#96edef";g.beginPath();g.arc(113,79,31,0,2*pi);g.fill();
+    g.fillStyle="#0f2445";g.beginPath();g.moveTo(104,64);g.lineTo(104,93);g.lineTo(129,79);g.fill();g.restore();
+  });
+  const print=basic(0xe9edf2,board),cards=[];
+  function card(i,x,y,z,w,h,o={}){
+    const g=new T.PlaneGeometry(w,h),q=g.attributes.uv,[u,v,s,t]=i<0?[0,368,224,130]:[(i%2)*448,(i>>1)*120,448,120];
+    for(let k=0;k<4;k++)q.setXY(k,(u+q.getX(k)*s)/1024,1-(v+(1-q.getY(k))*t)/512);
+    const m=flat(new T.Mesh(g,print));m.position.set(x,y,z);m.rotation.set(o.rx||0,o.ry||0,0,"YXZ");m.updateMatrix();g.applyMatrix4(m.matrix);cards.push(g);
+  }
   // Both consoles switch the same picture. Keep the choice through floor transfers.
   const next=()=>exhibit((visit.mediaIndex+1)%names.length);
-  const signal=basic(0xffffff,tex(224,128,(g,w,h)=>{
-    g.fillStyle="#102238";g.fillRect(0,0,w,h);
-    g.fillStyle="#e8fbff";g.font="bold 21px sans-serif";g.fillText("SNU  COMMONS",14,27);
-    g.fillStyle="#96edef";g.beginPath();g.arc(113,79,31,0,2*pi);g.fill();
-    g.fillStyle="#0f2445";g.beginPath();g.moveTo(104,64);g.lineTo(104,93);g.lineTo(129,79);g.fill();
-  }));
   function consoleAt(id,x,z,k,n){
-    const cx=x-1.042*k,cz=z-.827;
-    box(.425,.079,.393,steel,cx,.041,cz,no);
-    box(.107,.93,.158,grey,cx,.522,cz,no);
-    const pitch=-.73,rot=k*.804;
-    const tray=c.group(cx,1.054,cz,rot);
-    tray.rotation.order="YXZ";tray.rotation.x=pitch;
-    box(.61,.402,.062,rim,0,0,0,{to:tray,cast:false});
-    panel(.538,.312,signal,0,0,.033,{to:tray});
+    const cx=x-1.042*k,cz=z-.827,rot=k*.804;
+    c.part("mh-console",cx,0,cz,{yaw:rot,age:.05});
+    const nx=Math.sin(rot),nz=Math.cos(rot),up=.0335;
+    card(-1,cx+nx*up*Math.cos(.73),1.054+up*Math.sin(.73),cz+nz*up*Math.cos(.73),.538,.312,{rx:-.73,ry:rot});
     block(cx,cz,.58,.42);
     spot({id,x,z,r:1.29,n,pick:[cx,1.034,cz,.737,.66,.56],fn:next});
   }
   consoleAt("show",5.89,-5.217,1,L("다음 작품 보기","Show next work"));
   consoleAt("end",23.861,-6.414,-1,L("작품 바꾸기","Change the artwork"));
-  // The lobby's warm diffuse downlights and the reflections on the gates
-  // are painted into small reusable textures. They add no dynamic lights.
-  const lobbyLeft=-3.75,lights=[-2.55,0,2.55];
-  function wash(g,x,y,rx,ry,color){
-    g.save();g.translate(x,y);g.scale(rx,ry);
-    const grad=g.createRadialGradient(0,0,0,0,0,1);
-    grad.addColorStop(0,color);grad.addColorStop(1,color.slice(0,7)+"00");
-    g.fillStyle=grad;g.fillRect(-1,-1,2,2);g.restore();
-  }
-  function brush(g,w,h){
-    const gradient=g.createLinearGradient(0,0,w,-.11*h);
-    for(const [u,v] of [[0,"#596368"],[.243,"#929b9d"],[.38,"#7f8588"],[.472,"#71767a"],
-      [.53,"#9c9ea1"],[.593,"#b0b2b1"],[.712,"#a2a6a4"],[.846,"#737d81"],[1,"#484e56"]]){
-      gradient.addColorStop(u,v);
-    }
-    g.fillStyle=gradient;g.fillRect(0,0,w,h);
-    for(let i=0;i<h;i++){
-      g.fillStyle=i%3?"#27292f13":"#fffdf319";g.fillRect(0,i,w,.6);
-    }
-    wash(g,w*.53,h*.16,w*.91,h*.5,"#ffecd35d");
-    g.fillStyle="#191d25";g.fillRect(0,h-6,w,6);
-  }
-  const brushed=basic(0xefeded,tex(88,156,brush));
-  const granite=basic(0xf6f6ff,tex(192,128,(g,w,h)=>{
-    g.fillStyle="#373940";g.fillRect(0,0,w,h);
-    wash(g,w*.51,-.07*h,w*.73,h*1.24,"#98958f54");
-    for(let i=0;i<4931;i++){
-      g.fillStyle=i%7<3?"#1b1d2952":"#ddd9c130";
-      g.fillRect((71*i+i%23)%w,(i*19+i%11)%h,.64+i%4*.104,.7);
-    }
-    g.fillStyle="#181b27";g.fillRect(0,h-1,w,1);
-  }));
-  const soffit=basic(0xf8f7ff,tex(192,304,(g,w,h)=>{
-    g.scale(w/7.5,h/-back);g.translate(-lobbyLeft,0);
-    g.fillStyle="#878586";g.fillRect(lobbyLeft,0,7.5,-back);
-    for(const x of lights)for(let z=-1;z>back;z-=2.35){
-      wash(g,x,-z,2.02,2.13,"#fff0d982");
-      wash(g,x,-z,.49,.493,"#fff8db77");
-    }
-  }));
-  // Gate 1. A dark stone vestibule with open security lanes, a pale lid
-  // and a view towards the column line. There is no turnstile across a lane.
-  const vestibule=-lobbyLeft;
-  panel(vestibule*2,-back,soffit,0,2.789,back/2,{rx:pi/2});
+
+  // ── 1번 출입구 ── 짙은 돌벽, 환한 낮은 천장, 열려 있는 출입 게이트
+  const hall=3.75,low_=2.789,lights=[-2.55,0,2.55];
+  panel(hall*2,-back,lid,0,low_,back/2,{rx:pi/2});box(.12,H-low_,-back,dark,hall+.06,(H+low_)/2,back/2,no);
   for(const x of lights)for(let z=-1;z>back;z-=2.35){
-    cyl(.133,.133,.019,steel,x,2.777,z,no);
-    cyl(.102,.102,.029,light,x,2.775,z,no);
+    c.part("downlight",x,low_,z,{s:1.35,c:0xfff3de});c.lamp(x,low_-.012,z,.19,.19,{i:13,c:0xfff1dc});
+  }
+  for(const [x,z] of [[-1.3,-2.2],[1.3,-6.9],[-1.3,-9.2]])c.part("sprinkler",x,low_,z);
+  c.part("smoke",1.3,low_,-3.4);c.part("smoke",-1.3,low_,-8);c.part("cctv-ceil",-2.9,low_,-6);c.part("speaker-ceil",1.3,low_,-9.2);c.part("speaker-ceil",-1.3,low_,-4.4);
+  yield;
+  for(const m of [1,-1])for(let j=0;j<4;j++){
+    const z=-1.49-j*2.99;
+    if(m>0&&j>1)continue;
+    box(.181,H,2.99,dark,m*hall,H/2,z,no);
+    for(let q=0;q<3;q++)box(.05,.916,2.975,stone,m*(hall-.115),.07+.46+q*.924,z,no);
+    box(.06,.066,2.99,rim,m*(hall-.117),.033,z,no);
   }
   for(const m of [1,-1]){
-    for(let j=0;j<4;j++){
-      const z=-1.186-j*2.96;
-      if(m>0&&j>1)continue;
-      box(.181,H,2.96,grey,m*vestibule,H/2,z,no);
-      for(let k=0;k<3;k++)box(.074,.888,2.935,granite,m*(vestibule-.107),.489+k*.906,z,no);
-      box(.043,.083,2.957,steel,m*(vestibule-.166),.106,z,no);
-    }
-    const x=m*2.465;
-    box(2.563,2.693,.103,grey,x,1.347,-.075,no);
-    box(2.535,1.886,.063,granite,x,1.439,-.207,no);
-    box(.101,2.652,.166,steel,m*1.245,1.327,-.15,no);
+    box(2.52,low_,.16,dark,m*2.47,low_/2,.02,no);box(2.42,2.66,.05,stone,m*2.44,1.40,-.085,no);
+    box(.07,2.62,.16,steel,m*1.225,1.31,-.05,no);
   }
+  box(2.52,.17,.16,steel,0,2.70,-.05,no);
   block(3.75,-3.196,.33,6.424,true);
-  panel(2.41,2.566,light,0,1.33,-.035,{ry:pi});
-  const outdoor=tex(512,296,(g,w,h)=>{
-    const sky=g.createLinearGradient(0,0,0,h);
-    sky.addColorStop(0,"#98b9d3");sky.addColorStop(.464,"#e9f4ff");
-    sky.addColorStop(.48,"#9eb698");sky.addColorStop(.679,"#7a8c7c");
-    sky.addColorStop(.682,"#afafa9");sky.addColorStop(1,"#e9dfd4");
-    g.fillStyle=sky;g.fillRect(0,0,w,h);
-    g.fillStyle="#606d6c";g.beginPath();g.moveTo(0,129);
-    for(let x=0;x<=w;x+=4)g.lineTo(x,96+16*Math.sin(x*.013)+8*Math.cos(x*.05)+2*Math.sin(x*2));
-    g.lineTo(w,162);g.lineTo(0,162);g.fill();
-    g.fillStyle="#dfdbd3";g.fillRect(66,105,380,69);
-    for(let j=0;j<3;j++)for(let i=0;i<46;i++){
-      g.fillStyle=i%11<3?"#5d6e70":"#445260";g.fillRect(74+i*8,112+j*17,6,13);
-    }
-    g.fillStyle="#555e60";g.fillRect(117,160,68,21);
-    g.fillStyle="#eae1cf";g.fillRect(137,161,22,21);
-    for(let i=0;i<60;i++){
-      const x=i*9;
-      if(x>118&&x<212)continue;
-      g.fillStyle=["#3e6462","#667a58","#6e8e59","#4e7353"][i%4];
-      g.beginPath();g.arc(x,166+17*Math.sin(3.6*i),11+7*Math.cos(4.4*i),0,2*pi);g.fill();
-    }
-    g.fillStyle="#efeee4";g.fillRect(0,195,w,9);
-    g.globalAlpha=.268;g.fillStyle="#9db8bf";g.fillRect(0,0,w,h);
-  });
-  panel(2.386,2.532,basic(0xffffff,outdoor),0,1.322,-.049,{ry:pi});
-  for(const s of sides){
-    box(.038,2.628,.142,steel,.029*s,1.323,-.106,no);
-    box(.056,.662,.082,steel,.182*s,1.13,-.255,no);
-    box(1.186,.104,.028,steel,.609*s,1.176,-.114,no);
+  // 유리문 두 짝과 문밖
+  for(const m of sides){
+    c.part("leaf-glass",m*.595,.012,-.045,{size:[1.165,2.585,1]});
+    c.part("pull-bar",m*.10,1.10,-.075,{yaw:pi,size:[.03,.9,1]});
   }
-  function sign(x,y,z,w,h,ry,t,caption,ink="#eef9ff"){
-    const map=tex(416,108,(g,w,h)=>{
-      g.fillStyle="#232935";g.fillRect(0,0,w,h);
-      g.fillStyle=ink;g.textAlign="center";
-      g.font="bold 37px sans-serif";g.fillText(t,w/2,51,w-26);
-      g.font="19px sans-serif";g.fillText(caption,w/2,87,w-26);
-    });
-    panel(w,h,basic(0xffffff,map),x,y,z,{ry});
-  }
-  sign(-3.568,1.582,-1.856,2.387,.61,pi/2,"SNU COMMONS",L("중앙도서관","MAIN LIBRARY"));
-  sign(0,2.511,-.254,1.97,.406,pi,L("나가는 곳","Way out"),"GATE   1");
+  const hour=window.PlayKit.hour?.()??12,light=Math.min(1,Math.max(0,Math.min((hour-5)/1.75,(19.6-hour)/2.05)));
+  const day=new T.Color(0x1d2b47).lerp(new T.Color(0xffffff),light),street=basic(day);
+  flat(panel(9.6,4.8,street,0,1.62,3.2,{ry:pi}));// 문밖은 광장 건너 행정관. 캠퍼스에서 이 문 앞을 찍은 그림이다
+  if(base)new T.TextureLoader().load(new URL("tex/view/gate1.webp",base).href,t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;street.map=t;street.needsUpdate=true;},undefined,()=>{});
+  flat(panel(9.6,3.2,basic(new T.Color(0xcfc9bd).multiply(day)),0,-.01,1.6,{rx:-pi/2}));
+  c.window(0,1.33,-.10,2.3,2.5,{ry:pi,sky:.26});// 깊은 처마 안이라 하늘빛이 약하다
+  c.part("exit-sign",0,2.50,-.14,{yaw:pi});
+  card(0,-3.606,1.60,-1.856,2.30,.616,{ry:pi/2});box(.05,.70,2.40,rim,-3.632,1.60,-1.856,no);
+  card(1,1.86,2.42,-.125,1.10,.295,{ry:pi});
+  c.part("umb-bag",-2.7,0,-.42,{yaw:pi});solid(-3.0,-2.4,-.62,-.12);
   spot({id:"exit",x:0,z:-.898,r:.815,n:L("밖으로 나가기","Go outside"),
     pick:[0,1.264,-.185,2.43,2.636,.185],fn(){Rooms.close();return false;}});
   for(let j=0;j<6;j++){
     const x=(j-2.5)*1.184,z=-4.695;
-    block(x,z,.251,1.49);
-    box(.251,.839,1.486,brushed,x,.423,z,no);
-    box(.264,.109,1.521,rim,x,.881,z,no);
-    box(.135,.013,.189,green,x,.941,z+.524,no);
-    box(.183,.154,.022,coal,x,.795,z+.75,no);
-    for(const m of sides){
-      box(.062,.018,.025,green,x+.019*m,.807,z+.766,{rz:-m*.75,cast:false});
-      box(.049,.015,.025,green,x+.018*m,.779,z+.766,{rz:-m*.75,cast:false});
-    }
-    box(.063,.348,.782,pane,x,1.084,z,no);
-    box(.043,.101,1.492,rim,x,.053,z,no);
+    block(x,z,.251,1.49);c.part("gate-lane-open",x,0,z,{c:0x1fc268,s:[1.12,1,1.13],age:.05});
   }
+  yield;
+  // ── 뒷벽: 승강기 둘, 안내 ──
   partition(left,right,back,back+.227);
-  box(right-left,H,.227,wall,(left+right)/2,H/2,back+.105,no);
-  function stop(x,id,title,floor,room){
-    const z=back+.291;
-    box(2.307,2.555,.16,rim,x,1.281,z,no);
-    for(const s of sides){
-      box(1.046,2.348,.041,steel,x+s*.536,1.183,z+.101,no);
-      box(.991,2.303,.027,brushed,x+s*.538,1.184,z+.127,no);
-      box(.058,.71,.106,steel,x+s*.16,1.035,z+.19,no);
-    }
-    sign(x,2.439,z+.228,1.887,.483,0,title,floor);
-    spot({id,x,z:z+1.566,r:.982,n:title,pick:[x,1.31,z+.223,2.254,2.585,.238],
+  box(right-left,H,.227,dark,(left+right)/2,H/2,back+.105,no);
+  function stop(x,id,title,k,room){
+    const z=back+.219;
+    box(2.50,2.70,.05,stone,x,1.35,z+.02,no);
+    c.part("elev-frame",x,0,z+.045,{size:[1.42,2.38,1]});
+    for(const s of sides)c.part("elev-leaf",x+s*.31,.01,z+.06,{size:[.615,2.09,1]});
+    c.part("elev-panel",x+.92,1.15,z+.05);
+    card(k,x,2.555,z+.075,1.30,.348);
+    spot({id,x,z:back+.291+1.566,r:.982,n:title,pick:[x,1.31,z+.15,2.254,2.585,.238],
       fn(){IndoorAccess.goFloor(c.def.id,room);return false;}});
   }
-  stop(-1.68,"study",L("본관 열람실","Reading room"),"MAIN LIBRARY","gw-library");
-  stop(1.68,"archive",L("4층 전시실","Exhibits on 4F"),"HERITAGE LIBRARY","gw-heritage");
-  sign(.04,2.439,-7.116,2.186,.523,0,L("미디어월   →","Media wall   →"),"SNU COMMONS","#a6e8f0");
-  box(2.193,.543,.089,grey,.04,2.439,-7.182,no);
-  // Narrow slats, exposed grid and cylindrical spot housings. Keep an
-  // unobstructed east-west route behind the columns at 7.5 m centres.
+  stop(-1.68,"study",L("본관 열람실","Reading room"),2,"gw-library");
+  stop(1.68,"archive",L("4층 전시실","Exhibits on 4F"),3,"gw-heritage");
+  box(2.193,.56,.089,rim,.04,2.439,-7.182,no);card(4,.04,2.439,-7.135,2.05,.55);
+  for(const x of [-1,1.08])c.part("light-wire",x,low_,-7.182,{size:[.05,.10,1]});
+  // ── 전시 공간 ── 검은 천장 아래 가는 살과 원통 등, 7.5m 간격 기둥, 기둥 뒤로 트인 동서 통로
   const span=right-3.75,middle=(3.75+right)/2;
-  box(span,.084,-back,black,middle,H,back/2,no);
-  box(.168,H,-back,coal,right-.068,H/2,back/2,no);
-  box(.168,H,-back,grey,left+.042,H/2,back/2,no);
-  box(span,H,.089,rim,middle,H/2,-.061,no);
-  box(.135,H,6.48,rim,x0-.096,H/2,-3.32,no);
+  box(span,.084,-back,black,middle,H+.02,back/2,no);
+  box(.168,H,-back,dark,right-.068,H/2,back/2,no);
+  box(span,H,.089,black,middle,H/2,-.061,no);
+  box(.135,H,6.48,dark,x0-.096,H/2,-3.32,no);
+  for(const [x,z,w,q] of [[(x0+x1)/2,front+.03,b+.12,0],[x1+.03,(far+front)/2,a+.12,1]]){// 화면의 검은 테
+    for(const y of [.022,.045+height+.02])box(q?.05:w,.045,q?w:.05,rim,x,y,z,no);
+  }
   partition(x1,right,far,0);
   partition(3.76,x1,front,0);
   partition(3.75,x0,near,0);
   for(let i=0;i<4;i++){
     const x=3.75+7.5*i,z=-7.05;
-    box(.826,H,.837,grey,x,H/2,z,no);
-    box(.751,3.16,.855,wall,x,1.633,z,no);
-    box(.843,.158,.874,rim,x,.085,z,no);
-    box(.851,.026,.881,steel,x,.179,z,no);
+    c.part("column-wrap",x,0,z,{size:[.80,H,.80],c:0x4a4c54,age:.05});box(.845,.09,.845,rim,x,.045,z,no);
     block(x,z,.853,.867,true);
   }
+  yield;
   for(let i=0;i<24;i++){
     const x=4.176+i*.933;
     box(.037,.073,-back,rim,x,3.484,back/2,no);
@@ -419,85 +380,54 @@ function build(c){
   }
   for(let i=0;i<14;i++){
     const z=-.442-.862*i;
-    box(span,.048,.053,grey,middle,3.43,z,no);
-    if(i%3===1)box(span,.093,.212,coal,middle,3.54,z-.238,no);
+    box(span,.048,.053,rim,middle,3.43,z,no);
+    if(i%3===1)c.part("duct-rect",middle,3.56,z-.238,{size:[span-.6,.12,.34],c:0x1a1b20});
     if(i%3)continue;
     for(let j=0;j<9;j++){
-      const x=4.852+j*2.49;
-      cyl(.099,.099,.212,coal,x,3.322,z,no);
-      cyl(.061,.061,.018,(i+j)%4===1?light:grey,x,3.207,z,no);
-      if((i+j)%4===0)box(.838,.028,.552,grey,x+.613,3.478,z+.436,no);
+      const x=4.852+j*2.49,on=(i+j)%3===1;
+      c.part("mh-spot",x,3.45,z,{c:on?0xfff1d8:0x26272b});
+      if(on)c.lamp(x,3.19,z,.07,.07,{i:95,c:0xfff0d8});
     }
   }
   for(let j=0;j<2;j++){
     const x=10.535+8.64*j;
-    box(5.352,.406,.074,black,x,2.511,back+.309,no);
-    sign(x,2.511,back+.356,1.781,.397,0,L("←    나가는 곳","←    Way out"),"GATE   1");
+    box(5.352,.406,.074,rim,x,2.511,back+.309,no);
+    card(5,x,2.511,back+.349,1.48,.396);
     for(const s of sides)box(1.403,.021,.018,steel,x+s*1.724,2.505,back+.354,no);
   }
+  c.part("hydrant-box",6.6,.95,back+.219,{c:0x33353c});c.part("extinguisher",7.35,0,back+.36);
+  c.part("exit-hang",14.9,H-.12,-9.3,{yaw:pi/2,size:[.41,.62,1]});
+  c.part("sign-stand",4.66,0,-7.86,{c:0x26282a,yaw:.35});solid(4.44,4.88,-8.04,-7.68);
+  // ── 앉는 자리 ──
   const seats=[
     [7.357,-4.246,0],[8.602,-5.314,1],[8.89,-3.901,2],[9.982,-4.989,1],
     [12.36,-3.92,0],[13.664,-4.916,2],[14.966,-5.891,1],
     [16.959,-6.342,2],[17.152,-4.988,1],[18.65,-4.554,0],
     [20.33,-5.371,1],[21.804,-4.561,2],[22.891,-3.898,0],[22.304,-5.857,1]
-  ];
-  for(const [x,z,k] of seats){
-    const m=[blue,twill,linen][k];
-    if(!k){
-      box(.438,.061,.438,coal,x,.035,z,no);
-      box(.493,.381,.493,m,x,.238,z,no);
-      box(.486,.022,.486,m,x,.435,z,no);
-      block(x,z,.496,.496);
-    }else{
-      const r=k===1?.417:.398;
-      cyl(r-.055,r-.055,.054,rim,x,.027,z,no);
-      cyl(r,r,.34,m,x,.211,z,no);
-      cyl(r-.012,r,.045,m,x,.401,z,no);
-      cyl(r-.04,r-.012,.026,m,x,.436,z,no);
-      block(x,z,r*1.889,r*1.889);
-    }
-  }
-  // Translucent stone over the virtual screen. Bake contacts once. A thin
-  // bright edge follows the actual joints, the nearby seats anchor the wash.
-  const W=right-left,D=-back;
-  function floor(g,w,h){
-    const sx=w/W,sz=h/D;
-    g.save();g.scale(sx,sz);g.translate(-left,-back);
-    g.fillStyle="#232128d8";g.fillRect(left,back,W,D);
-    for(let i=0;i<50;i++)for(let j=0;j<20;j++){
-      const x=left+i*.6,z=j*-.6;
-      g.fillStyle=["#a49a930d","#7166770d","#0000030d","#170c260f","#464a5d14"][(i*3+j*14+i*j)%5];
-      g.fillRect(x,z-.604,.601,.602);
-      g.fillStyle="#090a1339";g.fillRect(x,z-.6,.012,.6);g.fillRect(x,z-.01,.6,.01);
-    }
-    for(const x of lights)for(let z=-1;z>back;z-=2.35){
-      wash(g,x,z,2.18,2.59,"#e3dfd961");wash(g,x,z,.574,.802,"#ffefde21");
-    }
-    wash(g,0,.3,3.557,4.94,"#f5fcffcd");
-    const grad=g.createLinearGradient(left,0,7,0);
-    grad.addColorStop(0,"#60636afa");grad.addColorStop(.691,"#69697338");grad.addColorStop(1,"#16142000");
-    g.fillStyle=grad;g.fillRect(left,back,11,D);
-    for(const z of [-3.575,-5.849])for(let j=0;j<22;j++){
-      const x=-3.29+.292*j;
-      g.fillStyle="#d1a149";g.fillRect(x,z,.281,.279);
-      g.fillStyle="#efc067";
-      for(let k=0;k<5;k++)g.fillRect(x+.022+k*.051,z+.019,.028,.23);
-    }
-    function shade(x,z,w,h,dark){
-      g.save();g.translate(x,z);g.scale(w,h);
-      const t=g.createRadialGradient(0,0,.08,0,0,1);
-      t.addColorStop(0,dark?"#080610e9":"#16121c81");t.addColorStop(.6,"#09070b25");t.addColorStop(1,"#09070b00");
-      g.fillStyle=t;g.fillRect(-1,-1,2,2);g.restore();
-    }
-    for(const [x,z,u,v] of shadow){
-      shade(x,z-.122,u*.857,v*.956,true);
-      shade(x,z-.271,u*1.31,v*1.431,false);
-    }
-    g.restore();
-  }
-  const pavement=tex(low?1024:2048,low?416:832,floor);
-  const tile=panel(W,D,basic(0xffffff,pavement,{transparent:true,depthWrite:true}),(left+right)/2,0,back/2,{rx:-pi/2});
-  tile.renderOrder=-1;
-  c.floor(tile);
+  ],cloth=[0x353649,0x5e5052,0x736864];
+  seats.forEach(([x,z,k],i)=>{
+    if(!k){c.part("mh-cube",x,0,z,{c:cloth[0],yaw:i*.7,age:.06});block(x,z,.496,.496);}
+    else{const r=k===1?.417:.398;c.part("mh-pouf",x,0,z,{c:cloth[k],yaw:i*1.3,s:[r/.417,1,r/.417],age:.06});block(x,z,r*1.889,r*1.889);}
+  });
+  // ── 바닥 ── 비치는 짙은 돌: 비스듬히 볼수록 아래의 뒤집힌 화면이 더 비친다
+  const tile=surf("porcelain",{c:0x47464d,tint:1,r:-.14}),under=tile.onBeforeCompile,key=tile.customProgramCacheKey;
+  tile.transparent=true;
+  tile.onBeforeCompile=function(sh,r){under.call(this,sh,r);sh.fragmentShader=sh.fragmentShader.replace("#include <opaque_fragment>",
+    "diffuseColor.a=mix(.96,.44,pow(1.-clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.),3.));\n#include <opaque_fragment>");};
+  tile.customProgramCacheKey=()=>key()+"|gloss";
+  const ground=panel(right-left,-back,tile,(left+right)/2,0,back/2,{rx:-pi/2});
+  ground.renderOrder=-1;c.floor(ground);
+  // 바닥에 비친 낮은 천장과 문. 화면 비침과 같은 방법이다
+  flat(panel(hall*2-.3,-back,basic(0x55524e),0,-low_,back/2,{rx:-pi/2}));
+  const lamp=basic(0xfff1dc);for(const x of lights)for(let z=-1;z>back;z-=2.35)flat(cyl(.09,.09,.01,lamp,x,-low_+.01,z,{seg:12,cast:false}));
+  flat(panel(2.3,2.6,basic(new T.Color(0xaeb8bd).multiply(day)),0,-1.3,-.06,{ry:pi}));
+  const dots=surf("rubber",{c:0xc79a3c,tint:1,s:.38});// 노란 점자 블록
+  for(const z of [-3.575,-5.849])for(let j=0;j<22;j++)box(.284,.006,.284,dots,-3.066+.292*j,.002,z,no);
+  const all=merge(T,cards),m=flat(new T.Mesh(all,print));scene.add(m);for(const g of cards)g.dispose();
+}
+function merge(T,list){
+  const p=[],n=[],u=[],i=[];
+  for(const g of list){const o=p.length/3;p.push(...g.attributes.position.array);n.push(...g.attributes.normal.array);u.push(...g.attributes.uv.array);for(const k of g.index.array)i.push(k+o);}
+  const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setAttribute("normal",new T.Float32BufferAttribute(n,3));g.setAttribute("uv",new T.Float32BufferAttribute(u,2));g.setIndex(i);return g;
 }
 })();

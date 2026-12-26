@@ -3,11 +3,12 @@
    규칙이나 옛 모듈이 세운 울타리, 난간, 담, 생울타리, 관목, 나무, 바위, 길가 물건 가운데 실물에 없는 자리를 알려 준다.
    Survey.cut(종류,x,z) 빼야 하는 자리인가. 종류: fence rail wall hedge shrub tree stone prop (답사 자료가 직접 놓은 것은 부르는 쪽에서 묻지 않는다)
    Survey.drain(x,z) 턱 앞 격자 덮개 측구의 폭 m(없으면 0)
-   Survey.pave(x,z) 보도 포장 종류 번호(0 이면 원래대로, 1 mix 2 redbrick 3 grey 4 light 5 granite 6 asphalt 7 concrete 8 deck 9 soil 10 gravel), Survey.walks 포장 줄, Survey.lamps 답사로 놓은 등(streetscape.js 가 밤 불빛을 켠다). ?survey=0 끄기. 점검 tests/survey-unit.cjs */
+   Survey.finish(길 번호,x,z) 찻길 바닥 [종류 1 red 2 block 3 band 4 sett, 쪽 0 온 폭 1 왼쪽 2 오른쪽] (없으면 undefined), Survey.tables 고원식 횡단보도, Survey.humps 과속방지턱
+   Survey.pave(x,z) 보도 포장 종류 번호(0 이면 원래대로, 1 mix 2 redbrick 3 grey 4 light 5 granite 6 asphalt 7 concrete 8 deck 9 soil 10 gravel 11 block 12 band 13 sett), Survey.walks 포장 줄, Survey.lamps 답사로 놓은 등(streetscape.js 가 밤 불빛을 켠다). ?survey=0 끄기. 점검 tests/survey-unit.cjs */
 (function(root){
 "use strict";
 const D=root.SurveyData,off=!D||/[?&]survey=0/.test(root.location?.search||""),C=16;
-const API=root.Survey={off,mask:0,kinds:D?.k||[],paves:D?.t||[],walks:[],lamps:[],cut:()=>false,pave:()=>0,drain:()=>0,lot:()=>false,skips:[],road:()=>undefined,apply(){},hidden:()=>false};
+const API=root.Survey={off,mask:0,kinds:D?.k||[],paves:D?.t||[],walks:[],lamps:[],cut:()=>false,pave:()=>0,drain:()=>0,lot:()=>false,skips:[],road:()=>undefined,finish:()=>undefined,ends:()=>[],tables:[],humps:[],apply(){},hidden:()=>false};
 if(off)return;
 const line=f=>{const o=[];let x=0,z=0;for(let i=0;i<f.length;i+=2){x+=f[i];z+=f[i+1];o.push([x/10,z/10]);}return o;};
 const key=(i,j)=>i*8192+j,BIT=Object.fromEntries(D.k.map((k,i)=>[k,1<<i]));
@@ -15,8 +16,13 @@ function grid(list){const H=new Map();for(const [v,w,f] of list){const P=line(f)
   for(let i=Math.floor((Math.min(ax,bx)-r)/C);i<=Math.floor((Math.max(ax,bx)+r)/C);i++)for(let j=Math.floor((Math.min(az,bz)-r)/C);j<=Math.floor((Math.max(az,bz)+r)/C);j++){const q=key(i,j);let l=H.get(q);if(!l)H.set(q,l=[]);l.push(s);}}}return H;}
 function hit(H,x,z,ok){const l=H.get(key(Math.floor(x/C),Math.floor(z/C)));if(!l)return 0;let best=0,bd=1;for(const s of l){if(!ok(s[0]))continue;const dx=x-s[1],dz=z-s[2],t=Math.max(0,Math.min(1,(dx*s[3]+dz*s[4])/s[6])),d=((dx-s[3]*t)**2+(dz-s[4]*t)**2)/s[5];if(d<bd){bd=d;best=s[0];}}return best;}
 const CUT=grid(D.cut),WALK=grid(D.walks.map(([t,w,f])=>[t+1,w,f]));for(const c of D.cut)API.mask|=c[0];
-const ROAD=new Map((D.roads||[]).map(([r,half,left,right,lanes,parking])=>[r,{half:half/10,left:left<0?undefined:left/10,right:right<0?undefined:right/10,lanes:lanes||0,parking:(parking||0)/10}]));
+const ROAD=new Map((D.roads||[]).filter(q=>q[1]).map(([r,half,left,right,lanes,parking])=>[r,{half:half/10,left:left<0?undefined:left/10,right:right<0?undefined:right/10,lanes:lanes||0,parking:(parking||0)/10}]));
 API.road=r=>ROAD.get(r);// 길 번호(campus.json 의 r 순서)의 잰 폭
+// 찻길 바닥: 길 전체이거나 가운데 선 토막(9번째 값). 토막은 그 선 위의 점에서만 맞다
+const FIN=new Map();for(const q of D.roads||[])if(q[6]){if(!FIN.has(q[0]))FIN.set(q[0],[]);FIN.get(q[0]).push({v:[q[6],q[7]||0],p:q[8]&&line(q[8]),g:q[8]&&grid([[1,8,q[8]]])});}
+API.finish=(r,x,z)=>FIN.get(r)?.find(f=>!f.g||hit(f.g,x,z,()=>true))?.v;
+API.ends=r=>(FIN.get(r)||[]).flatMap(f=>f.p?[f.p[0],f.p[f.p.length-1]]:[]);// 바닥이 바뀌는 자리(그 점에서 길을 끊어 그린다)
+API.tables=(D.tables||[]).map(([x,z,w,red,ramp])=>({p:[x/10,z/10],w:w/10,red:!!red,ramp:(ramp||0)/10}));API.humps=(D.humps||[]).map(([x,z,striped,w])=>({p:[x/10,z/10],striped:!!striped,w:(w||0)/10}));
 // 중심선이 실제 포장과 어긋난 길: 그리는 선만 옮긴다(갈림길 점은 그대로라 길찾기는 원래 선을 쓴다). index.html 이 지도를 읽은 바로 뒤 한 번 부른다
 const HIDE=new Set(D.hide||[]);API.hidden=r=>HIDE.has(r);// 답사로 폭을 잰 길의 보도와 같은 것을 따로 그린 보행로(지도에 둘로 적힌 것): 그리지 않는다
 const DRAIN=grid(D.drains||[]);API.drain=(x,z)=>DRAIN.size?hit(DRAIN,x,z,()=>true)/10:0;// 턱 앞 격자 덮개 측구의 폭(m), 없으면 0
