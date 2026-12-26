@@ -426,7 +426,8 @@ function build(){
   const pines=[];
   const pine=(x,z,s)=>pines.push({x,y:gh(x,z),z,width:6.4*s,height:8.2*s});
   const avenue=[];
-  const ginkgo=(x,z,s)=>{const y=gh(x,z);COLS.push([x,y-0.3,z,0.17*s,4.2*s,TRUNK]);avenue.push({x,y:y+5.4*s,z,width:3.8*s,height:6.4*s});};
+  const ginkgo=(x,z,s)=>{if(window.Survey?.cut("tree",x,z))return;const y=gh(x,z);// 로드뷰에 없던 나무는 줄기도 세우지 않는다
+    COLS.push([x,y-0.3,z,0.17*s,4.2*s,TRUNK]);avenue.push({x,y:y+5.4*s,z,width:3.8*s,height:6.4*s});};
   const okGround=(x,z,pad)=>!onRoad(x,z)&&!(G.buildingAt&&G.buildingAt(x,z,pad||0));
 
   /* 동쪽 차도변 회랑: 날개 끝과 동쪽 연결동 사이를 관통하지 않도록 실제 외곽까지 따라간다. */

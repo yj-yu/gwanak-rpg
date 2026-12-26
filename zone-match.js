@@ -214,7 +214,7 @@ let curZ=null;// 지금 만드는 구역
 function add(k,x,y,z,sx,sy,sz,ry,col,extra){const m=new T.Matrix4();E.set((extra&&extra.rx)||0,ry||0,(extra&&extra.rz)||0,"YXZ");Q.setFromEuler(E);m.compose(new T.Vector3(x,y,z),Q.clone(),new T.Vector3(sx,sy,sz));
   K[k].inst.push({z:curZ,m,col:col||null,sp:(extra&&extra.sp)||null,s:[sx,sy,sz]});curZ.n[k]=(curZ.n[k]||0)+1;}
 // 나무 한 그루: sp 수종, h 높이
-function tree(sp,x,z,h){const y=gH(x,z)-0.1;const tr=sp==="pine"?0.16:sp==="willow"?0.2:0.16;const th=sp==="willow"?h*0.42:sp==="pine"?h*0.5:h*0.48;
+function tree(sp,x,z,h){if(window.Survey?.cut("tree",x,z))return;const y=gH(x,z)-0.1;const tr=sp==="pine"?0.16:sp==="willow"?0.2:0.16;const th=sp==="willow"?h*0.42:sp==="pine"?h*0.5:h*0.48;
   add("trunk",x,y,z,tr*h*0.5,th,tr*h*0.5,rnd()*6.28,sp==="plane"?"#9c958a":sp==="cherry"?"#4a3830":"#5b4a3c");
   const cw=sp==="zel"||sp==="plane"?h*0.75:sp==="cherry"?h*0.7:sp==="maple"?h*0.55:sp==="ginkgo"?h*0.38:sp==="willow"?h*0.62:h*0.5;
   if(sp==="willow"){add("crown",x,y+h*0.82,z,cw,h*0.42,cw,0,null,{sp});add("skirt",x,y+h*0.86,z,cw*0.95,h*0.62,cw*0.95,rnd()*6.28,null,{sp});}
@@ -306,7 +306,7 @@ yield* zone("ws223","우석경제관 앞",[400,-372],60,function*(z){z.src=["337
   }
   for(const [s,d,h] of [[6.2,.45,3.8],[10.8,.68,2.7],[14.1,.16,3.2]]){
     const [x,z]=bed(s,d),y=gH(x,z);
-    if(R.isRoad(x,z))continue;
+    if(R.isRoad(x,z)||window.Survey?.cut("tree",x,z))continue;
     add("trunk",x,y-.05,z,.22,h*.66,.22,0,"#60503f");
     add("crown",x,y+h*.71,z,h*.64,h*.66,h*.58,s,null,{sp:"zel"});
   }
