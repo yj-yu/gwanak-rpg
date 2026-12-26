@@ -60,6 +60,8 @@ const CFG={
 API.owns=b=>!!(b&&!(b.dong==="72"&&window.LawLib&&!LawLib.off)&&((b.dong&&CFG[b.dong])||CFG["@"+b.name]));// 72동은 law-library.js 가 켜져 있으면 그쪽 몫
 
 // 16-1동은 계단참 위로 세 층(현관층, 유리층 둘)이고 그 아래는 그늘진 필로티 주차층이다(카카오 로드뷰 2026-08, 남서쪽 회전교차로).
+// 꼭대기는 앞길에서 약 17.4m(대장 17.25m, 필로티까지 네 층). 맨 위 유리층은 천장보다 open 만큼 더 열리고 그 위를 두꺼운 들보가 덮는다.
+const RIB_TOP={cap:2.4,open:.95};
 
 /* ───────── 지오메트리 도우미(b200.js 와 같은 방식) ───────── */
 function Acc(){return {p:[],n:[],u:[],c:[],ix:[],far:[],mode:"both"};}
@@ -215,10 +217,11 @@ function fenestration(A,pa,e,w,h,y0,config,tl,f,k,nb,light) {
   const boxedFront=e.ribbonFront&&f>=config.nf-2;
   if(boxedFront){
     const outer=localBay(A,pa,e,y0,w,h,light),depth=.94;
-    const lo=.12*h,hi=.94*h;
+    const last=f===config.nf-1,lo=(last?.06:.27)*h,hi=last?h+RIB_TOP.open:.94*h;
     const left=(k===0&&e.frameStart) ? .44 : 0;
     const right=(k===nb-1&&e.frameEnd) ? w-.44 : w;
-    outer.panel(0,w,0,lo,0,42);outer.panel(0,w,hi,h,0,42);
+    outer.panel(0,w,0,lo,0,42);
+    if(last)outer.panel(0,w,.95*h,hi,-depth,40,.45);else outer.panel(0,w,hi,h,0,42);
     outer.panel(0,left,lo,hi,0,42);outer.panel(right,w,lo,hi,0,42);
     outer.face([[left,lo,0],[right,lo,0],[right,lo,-depth],[left,lo,-depth]],[0,1,0],42);
     outer.face([[left,hi,0],[right,hi,0],[right,hi,-depth],[left,hi,-depth]],[0,-1,0],42,.78);
@@ -895,7 +898,8 @@ function woocheonCourt(A,main){
   // Hall (15-1). Cars pass underneath a glazed bridge behind the stone fascia.
   const laneLeft=1.3,laneRight=left-.86,median=(laneLeft+laneRight)*.5,rear=-9.6,apron=.88+11*.68;
   stonework(laneLeft,laneRight,6.86,head);
-  stonework(.05,laneLeft,-1.8,6.86);stonework(laneRight,left,-1.8,6.86);
+  // The piers run up to the fascia. Stopping them at the lintel left a dark notch at both corners.
+  stonework(.05,laneLeft,-1.8,head);stonework(laneRight,left,-1.8,head);
   glazing(laneLeft,laneRight,3.25,6.64,-3.10,8);
   slab(median,-4.0,2.98,laneRight-laneLeft,.28,2.48,pale,.86);
   for(const u of [laneLeft,laneRight]){
@@ -1317,8 +1321,8 @@ function mass(A,P,c,Y0,gmin){const nf=c.nf,fh=c.fh;const FMIN=-Math.min(4,Math.m
   }
   else if(c.ty==="mosaic"||c.ty==="ribbon"){
     // 4동의 얇은 알루미늄 테두리, 16-1동의 두꺼운 백색 프레임과 돌출된 상층.
-    const boxed=c.ty==="ribbon",cap=boxed?0.70:0.18;
-    ring(A,P,boxed?0.32:0.09,YT,YT+cap,boxed?TR.WHITE:TR.METAL,YT+0.04);
+    const boxed=c.ty==="ribbon",cap=boxed?RIB_TOP.cap:0.18,open=boxed?RIB_TOP.open:0;
+    ring(A,P,boxed?0.32:0.09,YT+open,YT+cap,boxed?TR.WHITE:TR.METAL,YT+0.04);
     top=YT+cap;
     const center=inner(P);
     for(let i=0;i<P.length;i++){
@@ -1334,6 +1338,8 @@ function mass(A,P,c,Y0,gmin){const nf=c.nf,fh=c.fh;const FMIN=-Math.min(4,Math.m
         if(c.id==="4"&&API.surveyDoors?.[4]&&Math.hypot(foot[0]-API.surveyDoors[4].position[0],foot[1]-API.surveyDoors[4].position[1])<1.85)continue;
         if(y<Y0+fh)boxT(A,foot,y,0.33,Y0+fh-y,0.42,ry,TRM(TR.WHITE),TRM(TR.WHITE),0.97);
       }
+      // The side and rear walls close the strip that stays open above the front glazing.
+      if(boxed&&!(n[0]<-.65&&n[1]>.55))localBay(A,a,{a,c:b,L:len,n},YT,len,fh,.95).panel(0,len,0,open,0,42);
       if(boxed&&front){
         for(const q of [a,b])boxT(A,q,Y0+fh,0.46,(nf-1)*fh+cap,0.70,ry,TRM(TR.WHITE),TRM(TR.WHITE),1);
       }
@@ -1345,7 +1351,7 @@ function mass(A,P,c,Y0,gmin){const nf=c.nf,fh=c.fh;const FMIN=-Math.min(4,Math.m
       if(edge){
         // The granite flight climbs beside the south corner. Pines hide the rest of the front.
         const near=Math.hypot(edge.point(0,0)[0]+10.6,edge.point(0,0)[1]+62.4)<Math.hypot(edge.point(edge.length,0)[0]+10.6,edge.point(edge.length,0)[1]+62.4);
-        entrySteps(A,edge,near?.145:.855,Y0+.18,5.2,1.6);
+        entrySteps(A,edge,near?.107:.893,Y0+.18,4.4,1.6);
       }
     }
   }
@@ -1714,7 +1720,6 @@ function* addWallLettering(built) {
     ["5",[243,189],.84,-1.4,.12,"#d5d5cf",.73],
     ["6",[292,126],.16,-1.6,.13,"#edece1",.81],
     ["7",[277,226],.80,-2.2,.12,"#f6f3dd",.78],
-    ["16-1",[-8,-65],.83,.36,.36,"#a7a9a6",.56],
     ["17",[54,-91],.48,.66,.31,"#252326",.64],
     ["59",[193,-324],.64,-1.0,.20,"#eaebe7",1.02]
   ];
@@ -1722,6 +1727,11 @@ function* addWallLettering(built) {
     const B=built[id];if(!B)continue;
     const edge=edgeNear(B,anchor);
     place(id,id,edge,edge.length*fraction,B.parts[0].YT+offset,h*.79*id.length,h,depth,color);
+  }
+  if(built["16-1"]){
+    // The number sits on the deep front beam, above the granite steps at the south corner.
+    const B=built["16-1"],e=edgeNear(B,[-15,-67.4]),a=e.point(0,0),south=Math.hypot(a[0]+10.6,a[1]+62.4)<3;
+    place("16-1","16-1",e,south?3:e.length-3,B.parts[0].YT+(RIB_TOP.cap+RIB_TOP.open)/2,2.5,.80,.36,"#e6e5df");
   }
   if(built["16"]?.accessRoom){
     const {front,u,base}=built["16"].accessRoom;
@@ -1810,8 +1820,8 @@ function* addWallLettering(built) {
 function deckWalk(X){
   const a=[200.1,317.9],b=[294.6,276.5],L=Math.hypot(b[0]-a[0],b[1]-a[1]),tx=(b[0]-a[0])/L,tz=(b[1]-a[1])/L;
   const at=(s,d)=>[a[0]+tx*s+tz*d,a[1]+tz*s-tx*d],angle=Math.atan2(tz,tx),sh=window.Roads?.surfaceH||gh;
-  const s0=9,s1=97,step=1.5,inner=2.9,edge=5.25,n=Math.ceil((s1-s0)/step),ys=[];
-  const outer=s=>s<79||s>96?edge:s<81?edge+(s-79)/2*3.5:s>94.5?edge+(96-s)/1.5*3.5:edge+3.5;
+  const s0=9,s1=100.5,step=1.5,inner=2.9,edge=5.25,wide=2.8,n=Math.ceil((s1-s0)/step),ys=[];
+  const outer=s=>edge+wide*clamp((s-84)/2,0,1);
   const S=i=>Math.min(s1,s0+i*step),start=X.c.length;
   for(let i=0;i<=n;i++)ys.push(Math.max(sh(...at(S(i),3.3)),sh(...at(S(i),4.3)))+.05);
   const height=s=>{const f=clamp((s-s0)/step,0,n-.001),i=Math.floor(f);return ys[i]+(ys[i+1]-ys[i])*(f-i);};
@@ -1846,7 +1856,7 @@ function deckWalk(X){
   }
   const boards=X.c.length;
   const e=edge-.12;
-  rail([[s0+.2,e],[13,e]]);rail([[16.5,e],[79,e],[81,e+3.5],[94.5,e+3.5],[96,e]]);
+  rail([[s0+.2,e],[13,e]]);rail([[16.5,e],[84,e],[86,e+wide],[s1-.2,e+wide],[s1-.2,e]]);
   // 널은 빛바랜 적갈색, 난간은 짙은 밤색으로(같은 나무 칸을 꼭짓점 색으로 바꾼다)
   for(let i=start;i<X.c.length;i++)X.c[i]*=(i<boards?[.60,1.12,1.55]:[.50,.66,.95])[i%3];
   if(window.Roads?.lift){
@@ -1941,7 +1951,7 @@ function* build(at){
     const management=info.find(part=>part.c.ty==="mgmt");
     if(management){b.wings=[{dong:"59-1",name:"경영연구소·산학협동관",p:management.P,top:management.YT}];businessCourt(A,b);}
     if(c.floorSource)b.floorSource=c.floorSource;
-    b.fl=c.usableFloors||c.nf;b.h=c.nf*c.fh+1;b.ground=gmin;b.top=top;b.H=top-gmin;if(b.labelS)b.labelS.position.y=top+5;
+    b.fl=c.usableFloors||c.nf;b.h=c.ty==="ribbon"?window.CampusRegister?.[dong]?.height??17.25:c.nf*c.fh+1;b.ground=gmin;b.top=top;b.H=top-gmin;if(b.labelS)b.labelS.position.y=top+5;
     API.stats[dong]={nf:c.nf,Y0:+Y0.toFixed(1),lower:-fmin,walls:nw};}
   /* 특징 부품 */
   if(built["15"])woocheonCourt(built["15"].A,built["15"].b);
