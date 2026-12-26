@@ -365,7 +365,7 @@ function buildOne(A,b,s){
           nq++;}}}};
   if(PI){drawWalls(P,FMIN,0,false);drawWalls(PI,0,pil.f,true);drawWalls(P,pil.f,nf,false);
     // 필로티 천장
-    const Q=PI,n=P.length;for(let i=0;i<n;i++){const j=(i+1)%n;const V=(p,fu,fv)=>{const uv=tileUV(K.T_WHITE,fu,fv);return [p[0],yPil,p[1],0,-1,0,uv[0],uv[1],0.62];};quad(A,V(P[i],0,0),V(Q[i],0,1),V(Q[j],1,1),V(P[j],1,0));}
+    const Q=PI,n=P.length;for(let i=0;i<n;i++){const j=(i+1)%n;const V=(p,fu,fv)=>{const uv=tileUV(pil.soffit??K.T_WHITE,fu,fv);return [p[0],yPil,p[1],0,-1,0,uv[0],uv[1],pil.soffit!=null?.72:.62];};quad(A,V(P[i],0,0),V(Q[i],0,1),V(Q[j],1,1),V(P[j],1,0));}
     // 기둥: 바깥 변 칸 경계마다(every 칸)
     const columns=pil.lobby?P0:P;
     for(let i=0;i<columns.length;i++){const a=columns[i],c=columns[(i+1)%columns.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(pil.lobby&&L<9)continue;const nb=Math.max(1,Math.round(L/BAYW));const ne=edgeN(a,c,ccw);
@@ -2467,7 +2467,7 @@ const SPEC={
      if(c.e.n[1]>0.65)return K.GLASS;
      if(c.e.n[0]<-0.45)return c.f===2?K.METAL:c.f===4?K.FIN:K.GP_BAND;
      return c.f===4?K.DGLASS:K.METAL;
-   },lower:c=>c.f===-1?K.DGLASS:K.T_GREY,pil:{f:2,lobby:P=>P.map(([x,z])=>[333.8+(x-333)*.56,271.8+(z-274)*.69]),every:3,r:.43,round:true,t:K.T_WHITE},wallInner:K.GLASS,
+   },lower:c=>c.f===-1?K.DGLASS:K.T_GREY,pil:{f:2,lobby:P=>P.map(([x,z])=>[333.8+(x-333)*.56,271.8+(z-274)*.69]),every:3,r:.43,round:true,t:K.T_WHITE,soffit:K.T_DARK},wallInner:K.GLASS,
    par:{h:0.35,d:0.4,t:K.T_GREY},roof:educationRoof,cl:"edu",extra:educationShell},
  "13":{detailBay:teachingBay,nf:4,fh:3.6,tile:c=>{
      const end=Math.abs(c.e.n[0]*c.axis.u[0]+c.e.n[1]*c.axis.u[1])>.78;

@@ -385,7 +385,7 @@ async function run(G){
     if(window.Sports?.owns?.(b)){b.custom=true;continue;}// 149동 본부석은 sports.js가 운동장 쪽으로 배치한다.
     if(window.B500&&!B500.off&&B500.owns(b)){b.custom=true;continue;}// b500.js 가 자연대 500동 단지(벽돌 띠창 날개, 유리 계단실, 회랑, 광장, 풋살장)를 따로 짓는다(b.p 그대로)
     if(b.dong==="73"&&QS.get("munhwa")!=="0"){b.custom=true;continue;}// munhwa.js 가 새 문화관(공연장 두 동, 테라스동, 광장, 잔디)을 따로 짓는다
-    if(window.ZoneNatsci&&ZoneNatsci.owns(b.dong)){b.custom=true;continue;}// zone-natsci.js 가 자연대, 약대 동(18, 19, 22~28, 25-1, 56, 20, 21, 29, 141~143)을 따로 짓는다(b.p 그대로)
+    if(window.ZoneNatsci&&(ZoneNatsci.owns(b.dong)||ZoneNatsci.link(b))){b.custom=true;continue;}// zone-natsci.js 가 자연대, 약대 동(18, 19, 22~28, 25-1, 56, 20, 21, 29, 141~143)을 따로 짓는다(b.p 그대로)
     if((b.dong==="200"||b.dong==="203")&&QS.get("b200")!=="0"){b.custom=true;continue;}// b200.js 가 농생대 200동(ㄱ자 판상 동 두 개, 저층 유리 매스), 203동을 따로 짓는다(충돌, 길찾기 외곽 b.p 그대로)// b303.js 가 두 날개동, 유리 아트리움, 광장으로 따로 짓는다
     if(ENG_OWN.has(b.dong)){b.custom=true;const g=b.mesh.geometry;if(g&&!g.attributes.color){const n=g.attributes.position.count;g.setAttribute("color",new T.BufferAttribute(new Float32Array(n*3).fill(1),3));g.setAttribute("blit",new T.BufferAttribute(new Float32Array(n).fill(1),1));}continue;}// eng-towers.js 가 301, 302동을 따로 짓는다(충돌, 길찾기 외곽선 b.p 는 그대로)
     if(b.dong==="129"&&window.Sangsan&&!Sangsan.off){b.custom=true;continue;}

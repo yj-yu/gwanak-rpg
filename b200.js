@@ -61,7 +61,7 @@ function facadeAtlas(S){
     g.fillStyle="#cbbcaa";g.fillRect(x0,y0,TW,TH);// 줄눈
     const ch=0.075*my,cw=0.23*mx;
     for(let r=0,y=y0+TH-ch;y>y0-ch;r++,y-=ch){for(let x=x0-(r%2)*cw/2;x<x0+TW;x+=cw){const k=0.86+rnd()*0.26,q=rnd();
-        const col=q<0.1?[140,66,44]:q<0.22?[196,112,78]:q<0.3?[166,96,72]:[192,102,70];g.fillStyle=`rgb(${col[0]*k|0},${col[1]*k|0},${col[2]*k|0})`;
+        const col=q<0.1?[124,68,52]:q<0.22?[180,118,92]:q<0.3?[150,94,76]:[168,102,78];g.fillStyle=`rgb(${col[0]*k|0},${col[1]*k|0},${col[2]*k|0})`;
         const xa=Math.max(x,x0),xb=Math.min(x+cw-1,x0+TW);if(xb>xa)g.fillRect(xa+0.5,y+0.6,xb-xa-0.5,ch-1.1);}}
     for(let i=0;i<TW*TH/60;i++){const v=rnd()<0.5?50:240;g.fillStyle=`rgba(${v},${v*0.9|0},${v*0.8|0},${0.04+rnd()*0.06})`;g.fillRect(x0+rnd()*TW,y0+rnd()*TH,1+rnd()*2,1+rnd()*2);}
     // 층마다 흰 띠(바닥선) + 아래 그늘
@@ -110,7 +110,7 @@ function facadeAtlas(S){
     const brickH=TH/51,brickW=TW/15.5;
     for(let row=0;row<51;row++)for(let i=-1;i<=16;i++){
       const shade=.94+rnd()*.12;
-      g.fillStyle=`rgb(${189*shade|0},${114*shade|0},${79*shade|0})`;
+      g.fillStyle=`rgb(${170*shade|0},${108*shade|0},${84*shade|0})`;
       g.fillRect(x+(i+(row%2)*.5)*brickW,y+row*brickH,brickW-.48,brickH-.52);
     }
     g.restore();
