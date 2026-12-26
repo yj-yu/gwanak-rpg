@@ -2,17 +2,17 @@
 
     /opt/blender/venv/bin/python tools/blender/kit/indoor.py [묶음 ...] [부품id ...] [--preview]
 
-부품은 indoor_seat.py(앉는 것), indoor_desk.py(책상), indoor_store.py(수납과 책), indoor_fix.py(천장, 벽), indoor_door.py(문, 창), indoor_small.py(작은 것)에 있고
+부품은 indoor_seat.py(앉는 것), indoor_desk.py(책상), indoor_store.py(수납과 책), indoor_fix.py(천장, 벽), indoor_door.py(문, 창), indoor_small.py(책상 위), indoor_floor.py(바닥 설비와 화분)에 있고
 그림판은 indoor_atlas.py 가 그린다. 만들 때마다 부품 목록(PARTS_MD 환경변수, 기본 /tmp/ctx/in/PARTS.md)을 새로 쓴다. 치수 근거는 kit/SOURCES.md."""
 import importlib, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kitlib, indoor_atlas
 from indoor_lib import GROUPS, NOMINAL, INFO, build
 HERE = os.path.dirname(os.path.abspath(__file__))
-for m in ("indoor_seat", "indoor_desk", "indoor_store", "indoor_fix", "indoor_door", "indoor_small"):
+for m in ("indoor_seat", "indoor_desk", "indoor_store", "indoor_fix", "indoor_door", "indoor_small", "indoor_floor"):
     if os.path.exists(os.path.join(HERE, m+".py")): importlib.import_module(m)
 
-NAMES = {"indoor": "앉는 것", "indoor-desk": "책상과 탁자", "indoor-store": "수납, 책, 도서관 장치", "indoor-fix": "천장과 벽 설비", "indoor-door": "문, 창, 구조", "indoor-small": "작은 물건과 바닥 물건"}
+NAMES = {"indoor": "앉는 것", "indoor-desk": "책상과 탁자", "indoor-store": "수납, 책, 도서관 장치", "indoor-fix": "천장과 벽 설비", "indoor-door": "문, 창, 구조", "indoor-small": "책상과 식탁 위 물건", "indoor-floor": "바닥 설비, 안내물, 화분"}
 AX = {"": "", "x": "가로(size[0])", "xy": "가로와 높이(size[0], size[1])", "xyz": "가로, 높이, 깊이(size)"}
 
 

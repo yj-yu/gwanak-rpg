@@ -304,10 +304,10 @@ def _(b, l):
     if l == 0: b.lathe([(.008, 0), (.008, .003)], 10, (0, .004, .4335), (0, 0, 0), "chrome", "#c9a24a", "top")
 
 
-@P("indoor-fix", "clock", "XS", use="벽 면, 원점은 시계 가운데(보통 y 2.2). s 로 크기 조절", ground="wall")
+@P("indoor-fix", "clock", "XS", tint="테 #232527(검정), #e9e9e6(흰색), #b9bdbf(은색)", use="벽 면, 원점은 시계 가운데(보통 y 2.2). s 로 크기 조절", ground="wall")
 def _(b, l):
     """둥근 벽시계: 지름 0.33, 흰 판에 눈금, 10시 9분을 가리키는 바늘, 유리"""
-    n = (36, 18, 11)[l]; R = .165; b.lathe([(R, 0), (R, .024), (R-.004, .030), (R-.013, .030), (R-.015, .016)] if l < 2 else [(R, 0), (R-.005, .03)], n, (0, 0, 0), (90, 0, 0), "plastic", "#e9e9e6" if l < 2 else "#e9e9e6", "none" if l < 2 else "none"); r = R-.0145 if l < 2 else R-.005; y = -.0155 if l < 2 else -.030; u = U["clock"]; cx, cz = (u[0]+u[2])/2, (u[1]+u[3])/2; du, dv = (u[2]-u[0])/2, (u[3]-u[1])/2
+    n = (36, 18, 11)[l]; R = .165; b.lathe([(R, 0), (R, .024), (R-.004, .030), (R-.013, .030), (R-.015, .016)] if l < 2 else [(R, 0), (R-.005, .03)], n, (0, 0, 0), (90, 0, 0), "plastic", TINT, "none"); r = R-.0145 if l < 2 else R-.005; y = -.0155 if l < 2 else -.030; u = U["clock"]; cx, cz = (u[0]+u[2])/2, (u[1]+u[3])/2; du, dv = (u[2]-u[0])/2, (u[3]-u[1])/2
     b.raw([(r*cos(2*pi*i/n), y, r*sin(2*pi*i/n)) for i in range(n)], [list(range(n))], "photo", "#ffffff", uv=[[(cx+du*cos(2*pi*i/n), cz+dv*sin(2*pi*i/n)) for i in range(n)]])
     if l < 2:
         for a, L_, w, e in ((90-304.5, .072, .0045, .003), (90-54, .108, .0032, .0045)):
@@ -366,3 +366,13 @@ def _(b, l):
     A = lambda f: (f, 0, .5); b.raw([(.06, -.085, .6206), (-.06, -.085, .6206), (-.06, .040, .6206), (.06, .040, .6206)], [[0, 1, 2, 3]], "dark", "#2f3233", anchors=[A(0), A(1), A(1), A(0)])
     if l < 2: [bx(b, y, .618, y+.006, .6245, .06, -.06, color="@#ececec", caps=False) for y in [-.078+i*(.0165 if l == 0 else .029) for i in range((7, 4)[l])]]; bx(b, -.1212, .300, -.1196, .303, .01, -.01, mat="dark", color="#8a8a84", caps=False); b.anchor(1, 0, .5); b.box(.060, .004, .060, (-.12, -.121, .50), mat="plastic", color="#d3d5d2", bevel=.001)
 
+
+@P("indoor-fix", "duct-rect", "XS", nominal=(3, .30, .50), stretch="xyz", tint="#c3c8ca(아연), #e6e7e4(흰 칠), #2a2c2e(검은 칠)", use="천장이 드러난 방. 원점은 덕트 바닥 가운데. size [길이, 높이, 폭]", ground=False)
+def _(b, l):
+    """네모 덕트: 네 군데 플랜지 이음, 옆면의 보강 줄"""
+    c = TINT; Z = lambda y, z, az, ay: (y, z, az, ay)
+    def box_(f0, f1, o0, o1, m, col, caps):
+        R = [(m*-1, -m, 0, 0), (m, -m, 0, 1), (m, m, 1, 1), (-m, m, 1, 0)]; V = [(o0, y, z) for y, z, *_ in R]+[(o1, y, z) for y, z, *_ in R]; A = [(f0, az, ay) for *_, az, ay in R]+[(f1, az, ay) for *_, az, ay in R]
+        b.raw(V, [[i, (i+1) % 4, 4+(i+1) % 4, 4+i] for i in range(4)][:: 1]+([[3, 2, 1, 0], [4, 5, 6, 7]] if caps else []), "panel", col, 20, anchors=A)
+    box_(0, 1, 0, 0, 0, c, True)
+    for f in ((0, 1/3, 2/3, 1) if l < 2 else (0, 1)): o = .012 if f == 0 else -.012 if f == 1 else 0; box_(f, f, o-.012, o+.012, .018, "@#dcdcdc", True)
