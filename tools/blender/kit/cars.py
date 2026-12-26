@@ -260,11 +260,13 @@ def dp(P, tol, ml, nor=None, tn=1.):
 class Sheet:
     """펼친 평면에 선을 긋고, 선으로 나뉜 조각마다 재질을 준다"""
     # 단계별: 선의 어긋남, 선의 최대 길이, 가로 격자 어긋남과 길이, 세로 격자 어긋남과 길이, 격자점이 선에서 떨어질 거리, 법선 어긋남
-    TOL = [(.0020, .30, .0070, .70, .0055, .30, .024, .13), (.0070, .75, .019, 1.2, .013, .50, .065, .27), (.024, 1.7, .060, 2.4, .040, .9, .17, .7)]
+    TOL = [(.0020, .30, .0070, .70, .0055, .30, .024, .13), (.0095, .90, .024, 1.4, .016, .60, .075, .30), (.024, 1.7, .060, 2.4, .040, .9, .17, .7)]
     def __init__(k, skin, lod): k.s, k.lod = skin, lod; k.lines, k.seeds, k.spec, k.q = [], [], {}, {"F": [], "R": []}
     def line(k, name, view, pts, kind="gap", raw=False, n=8, closed=False, tol=None):
         """kind: gap 틈새, edge 재질이나 깊이가 바뀌는 금, soft 나누지 않는 결"""
-        p = np.array([q[:2] for q in pts], float) if raw else smooth(pts, n, closed); s = k.s; Q = [s.map(view, a) for a in p]; run = [Q[0]]
+        p = np.array([q[:2] for q in pts], float) if raw else smooth(pts, n, closed); s = k.s
+        if raw and view in ("side", "top", "front", "back", "F", "R"): p = np.concatenate([a+(b-a)*np.arange(m)[:, None]/m for a, b in zip(p, p[1:]) for m in [max(1, math.ceil(np.linalg.norm(b-a)/.15))]]+[p[-1:]])  # 긴 곧은 금도 면을 따라 휘게
+        Q = [s.map(view, a) for a in p]; run = [Q[0]]
         zone = lambda q: "A" if 0 <= q[0] <= s.X1 and q[1] > s.Y1 else "B"
         for a, b, pa, pb in zip(Q, Q[1:], p, p[1:]):
             if zone(a) != zone(b) and ((min(a[0], b[0]) < s.X1-.02 < s.X1+.02 < max(a[0], b[0])) or (min(a[0], b[0]) < -.02 and max(a[0], b[0]) > .02)):  # 윗면과 앞뒤 끝의 이음매를 건넌다
@@ -283,7 +285,7 @@ class Sheet:
         k.spec[name] = o
         for p in ps: k.seeds.append((name, k.s.map(view, p)))
     def solve(k):
-        s = k.s; tol, ml, tu, mu, tv, mv, dmin, tn = k.TOL[k.lod]; (a, an), (f, f_n), (r, rn) = (s.D[n] for n in "AFR"); V2, E, tag, ix = [], [], [], {}
+        s = k.s; tol, ml, tu, mu, tv, mv, dmin, tn = k.TOL[k.lod]; ml *= s.d.get("ml", 1); (a, an), (f, f_n), (r, rn) = (s.D[n] for n in "AFR"); V2, E, tag, ix = [], [], [], {}
         def vid(p):
             q = (round(float(p[0]), 6), round(float(p[1]), 6)); i = ix.get(q)
             if i is None: i = ix[q] = len(V2); V2.append(q)
@@ -308,10 +310,16 @@ class Sheet:
         if segs:
             a0 = np.array([p for p, _ in segs]); d = np.array([q for _, q in segs])-a0; l = np.maximum((d*d).sum(1), 1e-12); t = np.clip(((G[:, None]-a0)*d).sum(2)/l, 0, 1); G = G[np.linalg.norm(a0+d*t[..., None]-G[:, None], axis=2).min(1) > dmin]
         for g in G: vid(g)
-        near = lambda v, T: [q for q in v if np.sort(np.abs(T-q))[1] < (.05, .09, 0)[k.lod]]; G = np.round(G, 6)  # 촘촘한 줄(꺾이는 결)은 삼각형이 넘지 못하게 이어 둔다
-        for y in near(yv[1:-1], yv):
-            x = full(G[np.abs(G[:, 1]-y) < 2e-6, 0]); add([(q, y) for q in (full(-s.Qr[-1], x, s.X1+s.Qf[-1]) if y < s.Y1-1e-6 else full(0, x[(x > 0) & (x < s.X1)], s.X1))], -1)
-        for x in near(xu[1:-1], xu): y = full(G[np.abs(G[:, 0]-x) < 2e-6, 1]); add([(x, q) for q in full(s.Y1, y[y > s.Y1], s.Yt)], -1)
+        near = lambda v, T: [q for q in v if np.sort(np.abs(T-q))[1] < s.d.get("near", (.09, .30, .30))[k.lod]]; G = np.round(G, 6)  # 촘촘한 줄(꺾이는 결)은 삼각형이 넘지 못하게 이어 둔다
+        def chain(all_, have, put):  # 사이의 점이 선에 밀려 빠졌으면, 곧게 이어도 면에서 멀어지지 않을 때만 잇는다(모서리를 가로지르는 현이 생기지 않게)
+            Q = np.array([put(q) for q in all_]); P = s.at(Q[:, 0], np.clip(Q[:, 1], 0, s.Yt))[0]; ok = np.isin(np.round(all_, 5), np.round(have, 5)); I = np.where(ok)[0]
+            for u, v in zip(I, I[1:]):
+                if v-u > 1:
+                    d = P[v]-P[u]; t = np.clip(((P[u+1:v]-P[u]) @ d)/max(d @ d, 1e-12), 0, 1)
+                    if np.linalg.norm(P[u]+d*t[:, None]-P[u+1:v], axis=1).max() > tu*(1.2, 1.5, 1.8)[k.lod]: continue
+                add([Q[u], Q[v]], -1)
+        for y in near(yv[1:-1], yv): lo = y < s.Y1-1e-6; ends = [-s.Qr[-1], s.X1+s.Qf[-1]] if lo else [0, s.X1]; x = G[np.abs(G[:, 1]-y) < 2e-6, 0]; chain(full(xr, 0, xu, s.X1, xf) if lo else full(0, xu, s.X1), np.concatenate([x, ends]), lambda q: (q, y))
+        for x in near(xu[1:-1], xu): y = G[np.abs(G[:, 0]-x) < 2e-6, 1]; chain(full(yv[yv > s.Y1-1e-6]), np.concatenate([y, [s.Y1, s.Yt]]), lambda q: (x, q))
         out = delaunay_2d_cdt([Vector(p) for p in V2], E, [], 0, 1e-6, True); P2 = np.array([p[:] for p in out[0]]); T = np.array(out[2], int); a, b, c = P2[T[:, 0]], P2[T[:, 1]], P2[T[:, 2]]; ar = x2(b-a, c-a); m = (a+b+c)/3
         ok = (np.abs(ar) > 1e-8) & (m[:, 1] > 0) & (m[:, 1] < s.Yt) & (m[:, 0] > -s.Qr[-1]) & (m[:, 0] < s.X1+s.Qf[-1]) & ~((m[:, 1] > s.Y1) & ((m[:, 0] < 0) | (m[:, 0] > s.X1))); T, ar = T[ok], ar[ok]; T[ar < 0] = T[ar < 0][:, ::-1]; ek, et = {}, {}
         for e, o in zip(out[1], out[4]):
@@ -477,6 +485,9 @@ def ribbon(b, s, view, pts, h, depth=0., thick=0., ends=False, **o):
             for i, f in ((0, (0, 1, 2, 3)), (n-1, (3, 2, 1, 0))): b.raw([C[i], B[i], B[i]-N[i]*thick, C[i]-N[i]*thick], [f[::-1]], smooth=10, **o)
 
 
+def short(p, lod): q = np.array(p, float); return q if lod == 0 else np.concatenate([[lerp(q[0], q[1], .10)], q[1:-1], [lerp(q[-1], q[-2], .10)]])
+
+
 def seg(p, q, n): return [(p[0]+(q[0]-p[0])*i/n, p[1]+(q[1]-p[1])*i/n) for i in range(n+1)]
 
 
@@ -571,20 +582,20 @@ def spin(b, prof, n, a0=0., smooth=40, flip=False, **o):
 
 
 def tire(b, lod, R=.33, rr_=.222, w=.205, n=None):
-    n = n or (24, 13, 9)[lod]; h = w/2; T = dict(mat="rubber", color="#1b1c1d"); S = dict(mat="rubber", color="#222324")
+    n = n or (20, 12, 8)[lod]; h = w/2; T = dict(mat="rubber", color="#1b1c1d"); S = dict(mat="rubber", color="#222324")
     if lod == 0:
-        spin(b, [(-h*.95, R*.80), (-h*.97, R*.968), (-h*.80, R*.996)], n, **S)
-        spin(b, [(-h*.80, R*.996), (-h*.34, R)], n, **T); spin(b, [(-h*.34, R), (-h*.30, R-.008), (-h*.24, R)], n, smooth=10, mat="rubber", color="#0a0a0b"); spin(b, [(-h*.24, R), (h*.24, R)], n, **T); spin(b, [(h*.24, R), (h*.30, R-.008), (h*.34, R)], n, smooth=10, mat="rubber", color="#0a0a0b"); spin(b, [(h*.34, R), (h*.80, R*.996)], n, **T)
-        spin(b, [(h*.80, R*.996), (h*.98, R*.968), (h*1.04, lerp(rr_, R, .55)), (h*1.0, lerp(rr_, R, .22)), (h*.86, rr_+.002)], n, **S)
-    elif lod == 1: spin(b, [(-h*.95, R*.80), (-h*.82, R), (h*.82, R)], n, smooth=30, **T); spin(b, [(h*.82, R), (h*1.03, lerp(rr_, R, .55)), (h*.90, rr_)], n, **S)
+        spin(b, [(-h*.95, R*.80), (-h*.90, R*.985)], n, **S)
+        spin(b, [(-h*.90, R*.985), (-h*.34, R)], n, **T); spin(b, [(-h*.34, R), (-h*.30, R-.008), (-h*.24, R)], n, smooth=10, mat="rubber", color="#0a0a0b"); spin(b, [(-h*.24, R), (h*.24, R)], n, **T); spin(b, [(h*.24, R), (h*.30, R-.008), (h*.34, R)], n, smooth=10, mat="rubber", color="#0a0a0b"); spin(b, [(h*.34, R), (h*.80, R*.996)], n, **T)
+        spin(b, [(h*.80, R*.996), (h*1.0, R*.955), (h*1.04, lerp(rr_, R, .45)), (h*.86, rr_+.002)], n, **S)
+    elif lod == 1: spin(b, [(-h*.82, R), (h*.82, R)], n, smooth=30, **T); spin(b, [(h*.82, R), (h*1.03, lerp(rr_, R, .55)), (h*.90, rr_)], n, **S)
     else: spin(b, [(-h*.9, R*.98), (h*.88, R)], n, **T); spin(b, [(h*.88, R), (h*.94, rr_)], n, **S)
 
 
 def rim_(b, lod, rr_=.222, w=.205, n=None, col="#ffffff", face=.0, lip=.010):
     """림: 바깥 테두리와 안쪽 통. 재질은 자리 색을 곱하는 은빛"""
-    n = n or (24, 13, 9)[lod]; h = w/2; M = dict(mat="alu", color="@"+col); D = dict(mat="alu", color="#5f6467")
+    n = n or (20, 12, 8)[lod]; h = w/2; M = dict(mat="alu", color="@"+col); D = dict(mat="alu", color="#5f6467")
     if lod == 0: spin(b, [(h*.86, rr_+.002), (h*.90, rr_-.002), (h*.90, rr_-lip), (h*.80, rr_-lip-.006)], n, smooth=35, **M); spin(b, [(h*.80, rr_-lip-.006), (-h*.55, rr_-.026)], n, flip=False, smooth=60, **D)
-    elif lod == 1: spin(b, [(h*.90, rr_), (h*.84, rr_-.018)], n, smooth=35, **M); spin(b, [(h*.84, rr_-.018), (0, rr_-.03)], n, **D)
+    elif lod == 1: spin(b, [(h*.90, rr_), (h*.84, rr_-.018)], n, smooth=35, **M)
 
 
 def brake(b, lod, w=.205, r=.148, x=None):
@@ -592,7 +603,7 @@ def brake(b, lod, w=.205, r=.148, x=None):
     if lod == 0:
         n = 16; spin(b, [(x-.012, r), (x+.012, r), (x+.012, .075)], n, smooth=20, mat="iron", color="#8b8f92"); spin(b, [(x+.012, .075), (x+.035, .070), (x+.035, 0)], 10, smooth=20, mat="iron", color="#3c3f41"); spin(b, [(x-.055, .215), (x-.055, 0)], 12, mat="dark", color="#0a0a0b")
         with b.at((x, -r*.76, .02)): b.box(.052, .060, .125, (0, 0, 0), (12, 0, 0), mat="paint", color="#4a4e51", center=True)
-    elif lod == 1: spin(b, [(x-.03, .205), (x-.03, 0)], 12, mat="dark", color="#15161a"); spin(b, [(x, r), (x, .06)], 12, mat="iron", color="#777b7e")
+    elif lod == 1: b.raw([(x+.03, .204*math.cos(a), .204*math.sin(a)) for a in np.linspace(0, 2*math.pi, 13)[:-1]], [tuple(range(12))], "dark", "#26282b", smooth=5)
 
 
 def spoke(b, pts, th, back, mat="alu", color="@#ffffff", side="@#8d9194", smooth=25):
@@ -619,18 +630,15 @@ def five(k, wide, twist=0., split=0., conc=.022, dark=False):
     """살 k 개짜리 알로이 휠. split 은 살이 갈라지는 너비, twist 는 비틀림, conc 는 가운데가 들어간 깊이"""
     def d(b, lod, h, r):
         x1 = h*.84; x0 = x1-conc; R1 = r-.012; rim_(b, lod, r, 2*h); brake(b, lod, 2*h); hub(b, lod, x0+.002)
-        if lod == 2: b.raw([(h*.80, r*.99*math.cos(a), r*.99*math.sin(a)) for a in np.linspace(0, 2*math.pi, 10)[:-1]], [tuple(range(9))], "alu", "@#74787b", smooth=5); m = min(k, 5); 
-        if lod == 2:
-            for i in range(m): a = 2*math.pi*i/m; c, s = math.cos(a), math.sin(a); u = (r*.94*c, r*.94*s); q = .030; b.raw([(h*.82, -s*q, c*q), (h*.82, u[0]-s*q*.8, u[1]+c*q*.8), (h*.82, u[0]+s*q*.8, u[1]-c*q*.8), (h*.82, s*q, -c*q)], [(0, 3, 2, 1)], "alu", "@#ffffff", smooth=5)
-            return
+        if lod == 2: b.raw([(h*.80, r*.99*math.cos(a), r*.99*math.sin(a)) for a in np.linspace(0, 2*math.pi, 9)[:-1]], [tuple(range(8))], "plastic", "@#a4a8ab", smooth=5); return
         for i in range(k):
             a = 2*math.pi*i/k
             for g in ((-split, split) if split else (0,)):
                 q = lambda rr, w_, off, x: (rr, a+off-w_/rr/2, a+off+w_/rr/2, x)
                 if lod == 0: pts = [q(.045, wide*1.25 if not split else wide*1.5, g*.25, x0), q(r*.42, wide, g*.55+twist*.3, x0+conc*.35), q(r*.74, wide*.86, g*.86+twist*.75, x0+conc*.78), q(R1, wide*1.02, g+twist, x1-.002)]
-                else: pts = [q(.045, wide*1.4, g*.25, x0), q(R1, wide, g+twist, x1-.002)]
-                spoke(b, pts, .030 if lod == 0 else .018, x0)
-        if lod == 1: spin(b, [(x0+.004, .062), (x0+.010, 0)], 7, mat="alu", color="@#e8eaec")
+                else: pts = [q(.062, wide*1.15, g*.25, x0), q(r-.019, wide, g+twist, x1+.002)]
+                spoke(b, pts, .030, x0) if lod == 0 else b.raw([(x, -r_*math.sin(t), r_*math.cos(t)) for r_, a1, a2, x in pts for t in (a1, a2)], [(0, 2, 3, 1)], "plastic", "@#d9dcde", smooth=5)
+        if lod == 1: b.raw([(x0+.002, .066*math.cos(a), .066*math.sin(a)) for a in np.linspace(0, 2*math.pi, 8)[:-1]], [tuple(range(7))], "plastic", "@#e6e8ea", smooth=5)
     return d
 
 
@@ -817,7 +825,7 @@ def front(k, lod, d):
             for p, h, c in l.get("cells", ()): ribbon(b, s, "F", p, h, .022, .012, True, mat="chrome", color=c)
         if lod < 2:
             b.role = 1
-            for p, h in l.get("drl", ()): ribbon(b, s, "F", smooth(p, (3, 1)[lod]), h*(1, 1.2)[lod], (.010, 0)[lod], (.008, 0)[lod], mat="plastic", color="#f2f6f8")
+            for p, h in l.get("drl", ()): ribbon(b, s, "F", short(smooth(p, (3, 1)[lod]), lod), h*(1, 1.2)[lod], (.010, -.007)[lod], (.008, 0)[lod], mat="plastic", color="#f2f6f8")
             b.role = 4
             for p, h in l.get("turn", ()):
                 if lod == 0: ribbon(b, s, "F", p, h, .012, .006, mat="plastic", color="#c98a3c")
@@ -850,7 +858,7 @@ def rear(k, lod, d):
         if lod == 0: bucket(b, k, f"lampR{i}", l.get("deep", .035), l.get("shrink", .93), (0, 1, 0), dict(mat="tile", color=l.get("floor", "#5a0a10")), dict(mat="tile", color=l.get("wall", "#3a080c")))
         if lod < 2:
             b.role = 2
-            for p, h in l.get("strips", ()): ribbon(b, s, "R", smooth(p, (3, 1)[lod]), h*(1, 1.3)[lod], (.010, .0005)[lod], (.008, 0)[lod], mat="retro", color="#e0202a")
+            for p, h in l.get("strips", ()): ribbon(b, s, "R", short(smooth(p, (3, 1)[lod]), lod), h*(1, 1.3)[lod], (.010, -.007)[lod], (.008, 0)[lod], mat="retro", color="#e0202a")
             for r, key, c in ((5, "rev", "#e6eaec"), (4, "turn", "#c8762a"), (3, "stop", "#c0161f")):
                 b.role = r
                 for p, h in l.get(key, ()):
@@ -1057,7 +1065,7 @@ make("car-city", CITY)
 def cladding(k, lod, d):
     """바퀴 둘레와 옆 아랫단의 검은 플라스틱"""
     c = d["clad"]; r = d["R"]+d.get("arch", (.046, 2))[0]; w, z = c["w"], c["z"]; a, e = d["axles"]
-    for i, x in enumerate((a, e)): k.line(f"cl{i}", "side", circle(x, d["R"], r+w, -40, 220, 64, c.get("sq", 2.3)), "edge", raw=True, tol=(.0035, .009, .03)[lod]); k.region(f"cl{i}", "side", (x, d["R"]+r+w*.5), mat="plastic", color="#1c1d1f", depth=-.004 if lod < 2 else 0, wall="#161718")
+    for i, x in enumerate((a, e)): k.line(f"cl{i}", "side", circle(x, d["R"], r+w, -40, 220, 64, c.get("sq", 2.3)), "edge", raw=True, tol=(.0035, .009, .03)[lod]); k.region(f"cl{i}", "side", (x, d["R"]+r+w*.5), *[q for a_ in (0, -8, -16, -24, -32, 180, 188, 196, 204, 212) for q in circle(x, d["R"], r+w*.5, a_, a_, 1, c.get("sq", 2.3))[:1] if k.s.map("side", q)[1] > .008], mat="plastic", color="#1c1d1f", depth=-.004 if lod < 2 else 0, wall="#161718")
     k.line("clS", "side", [(a+r+w*.4, z+.012), (0, z), (e-r-w*.4, z+.004)], "edge"); lo = d["doors"]["S"][1][1]
     for n, q, pc in (("clS", ((a+e)/2, lo-.045), 0), ("clS0", (d["doors"]["seed"][0][0], (lo+z)/2), 1), ("clS1", (d["doors"]["seed"][1][0], (lo+z)/2), 3))[:3 if lod < 2 and z > lo+.02 else 1]: k.region(n, "side", q, mat="plastic", color="#1c1d1f", depth=-.004 if lod < 2 else 0, wall="#161718", piece=pc)
     b = yield
@@ -1319,11 +1327,12 @@ def steel(dual=False, R=.33, rr0=.205, w=.19):
     """강철 휠: 구멍 난 접시. dual 은 뒷바퀴 두 짝"""
     def f(b, lod):
         r = .52; n = 16; b.occ = [([(-.42 if i < n else .06, r*math.cos(2*math.pi*i/n), r*math.sin(2*math.pi*i/n)) for i in range(2*n)], [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)])]
-        h = w/2; m = dict(mat="paint", color="@#ffffff"); t = (18, 12, 9)[lod]; tire(b, lod, R, rr0, w)
+        h = w/2; m = dict(mat="paint", color="@#ffffff"); t = (18, 12, 8)[lod]; tire(b, lod, R, rr0, w)
         if dual:
-            with b.at((-w*1.18, 0, 0)): tire(b, max(1, lod), R, rr0, w)
+            if lod < 2:
+                with b.at((-w*1.18, 0, 0)): tire(b, 1, R, rr0, w)
         d = -h*.55 if dual else h*.35; spin(b, [(h*.90, rr0), (h*.80, rr0-.014), (d+.02, rr0-.022)], t, **m)
-        if lod == 2: spin(b, [(d+.02, rr0-.022), (d+.02, 0)], t, mat="paint", color="@#c9cccd"); return
+        if lod == 2: b.raw([(d+.02, (rr0-.022)*math.cos(a), (rr0-.022)*math.sin(a)) for a in np.linspace(0, 2*math.pi, 9)[:-1]], [tuple(range(8))], "plastic", "@#b4b8ba", smooth=5); return
         spin(b, [(d+.02, rr0-.022), (d+.012, rr0*.80), (d+.045, rr0*.62), (d+.050, rr0*.44), (d+.035, rr0*.40)], t, smooth=50, **m); spin(b, [(d+.035, rr0*.40), (d+.085, rr0*.36), (d+.095, rr0*.26), (d+.095, 0)], (12, 8)[lod], mat="iron", color="#55585a")
         if lod == 0:
             for i in range(8): a = 2*math.pi*(i+.5)/8; q = rr0*.71; b.cyl(.017, .001, (d+.0325, q*math.cos(a), q*math.sin(a)), (0, 90, 0), n=8, caps="top", mat="dark", color="#060606")
@@ -1342,6 +1351,141 @@ def taxisign(b, lod):
     V = [(x, y*k, .022+(z-.022)*(.6+.4*k)) for x, k in X for y, z in pr]; m = len(pr); b.raw(V, [(i*m+j, (i+1)*m+j, (i+1)*m+j+1, i*m+j+1) for i in range(len(X)-1) for j in range(m-1)]+[tuple(range(m)), tuple(range(len(V)-1, len(V)-m-1, -1))], "lamp", "#fff0c0", smooth=40); b.role = 0
     if lod == 0:
         for r, y in ((0, -.056), (180, .056)): b.text("TAXI", .075, (0, y, .042), (90, 0, r), .003, "plastic", "#1a1b1d")
+
+
+# ── 버스: 큰 셔틀(10m, 오른쪽 앞과 가운데에 접는 문)과 중형(7m, 앞바퀴 뒤에 문 하나) ───────
+def busside(k, lod, d):
+    """옆면: 창 띠와 칸, 접는 문 두 짝(오른쪽만), 점검문, 색 띠"""
+    B = d["bus"]; s = k.s; right = k.sg < 0; z0, z1 = B["win"]; gates = B["gates"] if right else []; sill, lin = B["sill"]; a, e = B["band"]; bands, c = [], a
+    for g0, g1 in sorted(gates): bands.append((c, g0-.055)); c = g1+.055
+    bands = [(p, q) for p, q in bands+[(c, e)] if q-p > .25]; g = GLS if lod == 2 else dict(mat="tinted", color="#66747a"); w = .035
+    for i, (p, q) in enumerate(bands):
+        k.line(f"band{i}", "side", rr(p, q, z0, z1, .07, 3 if lod < 2 else 1), "edge", raw=True)
+        if lod == 2: k.region(f"band{i}", "side", ((p+q)/2, (z0+z1)/2), **g); continue
+        n = max(1, round((q-p)/B["pitch"])); xs = np.linspace(p+w, q-w, n+1); k.region(f"band{i}", "side", (p+w*.4, (z0+z1)/2), mat="glass", color="#050506", depth=.003, wall="#0a0b0c")
+        for j in range(n):
+            u, v = xs[j]+(.022 if j else 0), xs[j+1]-(.022 if j < n-1 else 0); k.line(f"pane{i}{j}", "side", rr(u, v, z0+w, z1-w, .045, 2 if lod == 0 else 1), "edge", raw=True); k.region(f"pane{i}{j}", "side", ((u+v)/2, (z0+z1)/2-.07), depth=.007, wall="#050606", **g)
+            if lod == 0 and j % 2 == 0 and v-u > .9: k.line(f"vent{i}{j}", "side", [(u, z1-w-.27), (v, z1-w-.27)], "edge", raw=True); k.region(f"ventw{i}{j}", "side", ((u+v)/2, z1-w-.1), depth=.007, wall="#050606", **g)
+    for i, (g0, g1) in enumerate(gates):  # 문틀, 두 짝, 짝마다 위아래 유리
+        k.line(f"gate{i}", "side", rr(g0, g1, sill, lin, .03, 2), "gap" if lod < 2 else "edge", raw=True); m = (g0+g1)/2
+        if lod < 2: k.line(f"gatem{i}", "side", [(m, sill-.01), (m, lin+.01)], "gap", raw=True)
+        for j, (u, v) in enumerate(((g0, m), (m, g1))):
+            pid = 1+2*i+j; b_ = .055
+            if lod < 2: k.line(f"leaf{i}{j}", "side", rr(u+b_, v-b_*.8, sill+.13, lin-b_, .03, 2 if lod == 0 else 1), "edge", raw=True); k.region(f"leafg{i}{j}", "side", ((u+v)/2, 1.7), depth=.008, pid=pid, wall="#050606", **g)
+            k.region(f"leaf{i}{j}", "side", ((u+v)/2 if lod == 2 else u+b_*.5, 1.0), mat="glass" if lod == 2 else "plastic", color="#15181a", pid=pid if lod < 2 else 0)
+    # 색 띠: 뒤쪽 남색
+    if "blue" in d:
+        x = d["blue"]; col = d["bluec"]; top = k.s.d["roofz"]; k.line("blue", "side", [(x, .10), (x, z0+.02)], "edge", raw=True); y = z1+.045; k.line("blueT", "side", [(x, z1-.02), (x, y)], "edge", raw=True); k.line("blueR", "top", [(x, float(k.s.pt("side", x, y)[0][0])), (x, 0)], "edge", raw=True); k.region("blue", "side", (x-.6, .80 if lod == 2 else 1.12), (-4.2 if d["dim"][0] > 9 else -3.0, 1.12), (d["axles"][0], z0-.05), mat="carpaint", color=col); k.region("blueR", "top", (x-.6, .5), (x-.6, d["dim"][1]/2-.10), mat="carpaint", color=col); k.region("blueB", "R", (.3, 1.2), (.3, .6), mat="carpaint", color=col)
+    if lod == 0:  # 점검문 이음새
+        for i, (p, q, u, v) in enumerate(B["hatch"][0 if right else 1]): k.line(f"hatch{i}", "side", rr(p, q, u, v, .02, 2), "gap", raw=True); k.region(f"hatch{i}", "side", ((p+q)/2, (u+v)/2), mat="carpaint", color=d["bluec"] if "blue" in d and q < d["blue"] else "@#ffffff")
+    b = yield
+    if lod < 2:
+        for i, y in enumerate(B["marker"]): ribbon(b, s, "side", seg((y-.05, .62), (y+.05, .62), 1), .045, -.012, .012, True, mat="retro", color="#d98a2c")
+        ribbon(b, s, "side", seg((B["band"][0]+.1, z0-.055), (B["band"][1]-.1, z0-.055), (9, 3)[lod]), .030, -.003, (.004, 0)[lod], mat="alu", color="#a9aeb1") if not right else None
+    if "stripe" in d and lod < 2:
+        a0, a1, zz = -d["dim"][0]/2+.35, d["dim"][0]/2-.45, z0-.16
+        for p, q in [(a0, a1)] if not gates else [(a0, gates[0][0]-.05), (gates[0][1]+.05, a1)]: ribbon(b, s, "side", seg((p, zz), (q, zz), (12, 5)[lod]), .085, -.0025, 0, mat="paint", color=d["stripe"])
+    if lod == 0 and right:
+        for i, (g0, g1) in enumerate(gates):
+            m = (g0+g1)/2
+            for j, x in enumerate((m-.045, m+.045)): b.pc = 0; b.nh_ = 0; P0, N = s.pt("side", x, 1.05, -.035); P1, _ = s.pt("side", x, 1.75, -.035); old = b.pc; b.pc = 1+2*i+j; b.sweep([(.011, .011), (-.011, .011), (-.011, -.011), (.011, -.011)], [P0+N*-.03, P0, P1, P1+N*-.03], mat="paint", color="#d9b13a", smooth=60); b.pc = 0
+
+
+def busmid(b, s, lod, d):
+    """지붕 냉방기와 환기구, 앞 행선판(빈 판), 토끼 귀 거울, 와이퍼, 번호판"""
+    L, W, H = d["dim"]; r = d["roofz"]; k = L/10
+    plate(b, s, "F", d["face"]["plate"][0], lod, out=d["face"]["plate"][1] if lod < 2 else .03); plate(b, s, "R", d["tail"]["plate"][0], lod, out=.02)
+    G = dict(mat="paint", color="#d6d9d6"); D = dict(mat="plastic", color="#1a1c1e")
+    for y, l, w, h in d["ac"]:
+        b.box(w, l, h, (0, -y, r-.035), bevel=(.05, .03, 0)[lod], seg=(2, 1, 1)[lod], **G)
+        if lod == 0:
+            for x in (-w*.24, w*.24): b.lathe([(.24, 0), (.22, .012), (.20, .004), (.05, .004), (.045, .016), (0, .016)], 14, (x, -y, r-.035+h), caps="none", mat="dark", color="#1a1c1d"); [b.box(.40, .010, .006, (x, -y, r-.024+h), (0, 0, 30*i), **G) for i in range(6)]
+            for i in range(7): b.box(w*.9, .012, .02, (0, -y+l/2+.001, r+.0+i*(h-.09)/7), mat="dark", color="#141516")
+    if lod < 2:
+        for y in d["roofvent"]: b.box(.62, .62, .055, (0, -y, r-.012), bevel=(.02, 0)[lod], **G)
+    z = d["sign"]; P, N = s.pt("top", *z[:2], .012) if False else (None, None)
+    for sg in (1, -1):  # 거울
+        x, y, zz = d["ears"]; Q = np.array([sg*x, -y, zz])
+        if lod < 2: b.tube([(sg*(x-.30), -y+.16, zz+.50), (sg*(x-.12), -y-.10, zz+.52), (sg*x, -y-.14, zz+.36), (sg*x, -y-.12, zz+.12)], .018, (6, 4)[lod], caps=False, **D)
+        with b.at(scale=(sg, 1, 1)): mirror(b, np.array([x, -y-.02, zz-.05]), lod, (.21, .40, .13), arm=None, black=1)
+    if lod == 0:
+        def pt(a, x, dep): P, N = s.pt("top", a, abs(x), dep); f = np.array([-1 if x < 0 else 1, 1, 1]); return P*f, N*f
+        def fp(x, zz, dep): P, N = s.pt("front", abs(x), zz, dep); f = np.array([-1 if x < 0 else 1, 1, 1]); return P*f, N*f
+        for x0, x1, z0, z1 in d["wip"]:
+            A, N = fp(x0, z0, -.03); M, _ = fp((x0+x1)/2, (z0+z1)/2, -.035); b.sweep([(.012, .006), (-.012, .006), (-.012, -.006), (.012, -.006)], [A, M], up=N, mat="dark", color="#121314"); E = unit(np.array(fp(x1, z1, 0)[0])-np.array(fp(x0, z0, 0)[0])); V = [fp(lerp(x0, x1, t)+(z1-z0)*.0, lerp(z0, z1, t), -.018)[0] for t in (.30, .65, 1.02)]; b.sweep([(.010, 0), (0, .012), (-.010, 0), (0, -.014)], V, up=N, mat="dark", color="#0b0c0d")
+    b.role = 7; w, h = d["signsz"]
+    P, N = s.pt("front", 0.0002, d["sign"][0], .012)
+    if lod < 2:
+        with onto(b, np.array([0, P[1], P[2]]), (0, N[1], N[2])): b.box(w, .02, h, (0, .004, 0), center=True, mat="dark", color="#08090a"); b.box(w*.94, .004, h*.76, (0, -.007, 0), center=True, mat="glass", color="#20262a")
+    b.role = 0
+
+
+def busfloor(b, lod, d):
+    """실내: 바닥, 벽과 천장 안쪽, 두 줄 좌석, 손잡이 기둥, 운전석과 칸막이, 문 안 계단"""
+    L, W, H = d["dim"]; B = d["bus"]; f, top, x0, y0, y1 = d["floor"], d["roofz"]-.13, W/2-.10, -L/2+.42, L/2-.42; F = dict(mat="rubber", color="#3a3d40"); S = dict(mat="fabric", color="#34507e"); S2 = dict(mat="plastic", color="#3f4347"); Y = dict(mat="paint", color="#d9b13a"); bv = .022 if lod == 0 else 0
+    gates = sorted(B["gates"], reverse=True); q = y0; cut = [(-g1, -g0) for g0, g1 in gates]
+    b.quad((-.62, y0, f), (x0, y0, f), (x0, y1, f), (-.62, y1, f), **F)
+    for u, v in zip([y0]+[c[1] for c in cut], [c[0] for c in cut]+[y1]):
+        if v-u > .05: b.quad((-x0, u, f), (-.62, u, f), (-.62, v, f), (-x0, v, f), **F); b.quad((-x0, u, f), (-x0, v, f), (-x0, v, B["win"][0]-.03), (-x0, u, B["win"][0]-.03), "plastic", "#8f9498")
+    b.quad((x0, y1, f), (x0, y0, f), (x0, y0, B["win"][0]-.03), (x0, y1, B["win"][0]-.03), "plastic", "#8f9498"); c = x0-.09; b.quad((-c, y0+.35, top), (-c, y1, top), (c, y1, top), (c, y0+.35, top), "plastic", "#c9cdca")
+    for u, v in cut:  # 문 안 계단 두 단
+        z = B["sill"][0]+.02; m = lerp(z, f, .5); b.quad((-W/2+.06, u, z), (-.90, u, z), (-.90, v, z), (-W/2+.06, v, z), **F); b.quad((-.90, u, m), (-.62, u, m), (-.62, v, m), (-.90, v, m), **F); b.quad((-.90, u, z), (-.90, u, m), (-.90, v, m), (-.90, v, z), **S2); b.quad((-.62, u, m), (-.62, u, f), (-.62, v, f), (-.62, v, m), **S2)
+        for y, g in ((u, 1), (v, -1)): b.quad(*[(-W/2+.06, y, z), (-.62, y, z), (-.62, y, f), (-W/2+.06, y, f)][::g], **S2)
+    for x, s_, w in d["bench"]:
+        y = -s_; n = 2 if w > .6 else 1; b.box(w, .42, .09, (x, y, f+.38), bevel=bv, seg=1, open="" if lod == 0 else "-z", **S); b.box(w, .07, .62, (x, y+.20, f+.44), (-10, 0, 0), bevel=bv, seg=1, open="" if lod == 0 else "-z", **S)
+        if lod == 0: b.box(w*.8, .26, .38, (x, y+.04, f), open="+z-z", **S2); b.tube([(x-w*.42, y+.29, f+1.0), (x-w*.40, y+.32, f+1.09), (x+w*.40, y+.32, f+1.09), (x+w*.42, y+.29, f+1.0)], .013, 4, caps=False, **Y)
+    X, s0 = d["driver"]; y = -s0; b.box(.50, .46, .12, (X, y, f+.30), bevel=bv, seg=1, **SEAT); b.box(.48, .10, .74, (X, y+.22, f+.38), (-10, 0, 0), bevel=bv, seg=1, **SEAT); b.box(.30, .34, .30, (X, y, f), open="+z-z", **S2); steer(b, lod, X, s0+.47, f+.76, .225)
+    b.box(W*.84, .34, .60, (0, -L/2+.44, f+.06), bevel=.05 if lod == 0 else 0, seg=1, **DASH); b.box(.62, .30, .16, (X, -L/2+.60, f+.62), (-20, 0, 0), bevel=.03 if lod == 0 else 0, seg=1, **DASH)
+    if lod == 0:
+        b.box(.86, .03, 1.02, (X, y+.52, f), **S2)
+        for sg, s_ in d["poles"]: b.cyl(.017, top-f, (sg*.27, -s_, f), n=6, caps="none", **Y)
+        for sg in (1, -1): b.tube([(sg*.40, -L/2+1.7, top-.16), (sg*.40, L/2-.7, top-.16)], .016, 5, caps=False, **Y)
+
+
+BUS = dict(dim=(10.0, 2.50, 3.10), ml=4, near=(.085, .30, .30), axles=(-2.8, 2.9), R=.490, tw=.205, arch=(.075, 2.6), tuck=.045, belt_s=(-4.78, -4.74, 4.735, 4.765), tb=1, flare=(0, 1, 0), wheels=["wheel-steel"], rearWheel="wheel-dual", rearR=.490, roofz=2.92,
+  creases=[("A", [(u, 6) for u in range(3, 17)], .2), ("A", [(7, j) for j in range(9, 14)], .3)], ledge=(.004, .05), bulge=.004, crown=3.2, cantw=.34,
+  fa=[1, .985, .955, .90, .80, .56, .28, 0], fb=[0, .30, .56, .76, .88, .965, .99, 1], ra=[1, .990, .970, .92, .82, .56, .28, 0], rb=[0, .36, .66, .85, .94, .985, 1, 1], ha=[1, .985, .955, .90, .80, .56, .28, 0], hb=[0, .30, .56, .76, .88, .965, .99, 1], da=[1, .990, .970, .92, .82, .56, .28, 0], db=[0, .36, .66, .85, .94, .985, 1, 1],
+  plan=[(-5.0, 1.12), (-4.86, 1.215), (-4.6, 1.250), (-4.0, 1.250), (0, 1.250), (4.2, 1.250), (4.55, 1.245), (4.80, 1.200), (4.98, 1.08)],
+  rc=[-4.76, -4.78, -4.80, -4.80, -4.80, -4.79, -4.78], fc=[4.70, 4.74, 4.76, 4.77, 4.77, 4.77, 4.76],
+  rows=[[(-4.8, -.030, .300), (0, -.030, .290), (4.8, -.030, .280)], [(-4.8, -.008, .395), (0, -.008, .390), (4.8, -.008, .385)], [(-4.8, 0, .56), (0, 0, .56), (4.8, 0, .56)], [(-4.8, 0, .78), (0, 0, .78), (4.8, 0, .76)], [(-4.8, 0, 1.02), (0, 0, 1.02), (4.8, -.002, .96)], [(-4.8, -.001, 1.24), (0, -.001, 1.24), (4.8, -.006, 1.10)], [(-4.8, -.002, 1.40), (0, -.002, 1.40), (3.6, -.002, 1.40), (4.8, -.012, 1.21)]],
+  fp=[(4.90, .28), (4.97, .385), (5.0, .56), (5.0, .76), (4.99, .95), (4.98, 1.08), (4.965, 1.19)], rp=[(-4.94, .30), (-4.985, .395), (-5.0, .56), (-5.0, .78), (-5.0, 1.02), (-4.995, 1.24), (-4.99, 1.42)],
+  deck=[(-4.990, 1.42), (-4.987, 1.46), (-4.984, 1.50), (-4.981, 1.54)], hood=[(4.958, 1.235), (4.960, 1.222), (4.963, 1.206), (4.965, 1.19)],
+  cab=[(-4.976, 1.60), (-4.950, 2.10), (-4.915, 2.58), (-4.80, 2.84), (-4.3, 2.905), (-1.5, 2.920), (1.6, 2.920), (4.25, 2.905), (4.755, 2.825), (4.872, 2.42), (4.958, 1.28)],
+  cant=[(-4.80, 1.208, 1.58), (-4.775, 1.200, 2.10), (-4.735, 1.188, 2.55), (-4.63, 1.172, 2.715), (-4.2, 1.165, 2.755), (-1.5, 1.165, 2.765), (1.6, 1.165, 2.765), (4.15, 1.165, 2.757), (4.665, 1.160, 2.700), (4.735, 1.180, 2.34), (4.752, 1.212, 1.27)],
+  bus=dict(win=(1.40, 2.62), band=(-4.52, 4.36), sill=(.391, 2.587), gates=[(3.894, 4.667), (-.685, .382)], pitch=1.32, marker=(-4.3, -2.0, .9, 2.2),
+           hatch=[[(-4.55, -3.55, .52, 1.22), (-2.1, -.95, .52, 1.22), (.75, 2.05, .52, 1.22)], [(-4.55, -3.55, .52, 1.22), (-2.1, -.95, .52, 1.22), (-.7, .5, .52, 1.22), (.75, 2.05, .52, 1.22), (3.62, 4.45, .52, 1.22)]]),
+  blue=-.80, bluec="#2f4a92", ac=[(-1.75, 2.35, 1.72, .215)], roofvent=(2.55, -4.05), ears=(1.36, 4.86, 1.95), sign=(2.60, 0), signsz=(1.50, .24), wip=[(.95, .10, 1.30, 1.34), (-.10, -.90, 1.30, 1.34)],
+  ws=dict(view="front", p=[(0, 1.270), (.60, 1.270), (1.02, 1.285), (1.105, 1.36, 0), (1.085, 2.30), (1.045, 2.72, 0), (.60, 2.76), (0, 2.77)], seed=(.1, 1.9), fseed=(.1, 1.28), frit=.055), bl=dict(view="back", p=[(0, 1.66), (.98, 1.66, 0), (.96, 2.46, 0), (0, 2.47)], seed=(.1, 2.0), fseed=(.1, 1.68), frit=.045),
+  floor=.92, driver=(.66, 3.98), poles=[(1, 3.25), (-1, 3.70), (1, 1.05), (-1, .60), (-1, -.95), (1, -1.25), (1, -3.1), (-1, -3.1)],
+  bench=[(.69, 2.95-.76*i, .88) for i in range(10)]+[(-.90, 2.95-.76*i, .45) for i in range(4)]+[(-.69, -1.35-.76*i, .88) for i in range(4)], do=[arches, busside, glazing, front, rear], mid=[busmid],
+  face=dict(lamps=[dict(p=[(.74, .660, 0), (.70, .880), (.86, .985), (1.20, 1.050, 0), (1.215, .860), (1.13, .665, 0)], drl=[([(.735, .885), (.88, .955), (1.17, 1.012)], .018), ([(.775, .682), (.95, .680), (1.11, .688)], .014)], lens=[(.845, .800, .062), (1.000, .820, .062)], turn=[(seg((1.10, .80), (1.175, .815), 2), .14)], deep=.07)],
+            grilles=[dict(p=[(0, .560), (.52, .560), (.60, .53, 0), (.56, .445, 0), (0, .440)], bars=(3, .465, .54, .014), deep=.05, small=1), dict(p=[(0, .930), (.46, .928), (.54, .905, 0), (.46, .882), (0, .880)], bars=(1, .905, .905, .012, CHR), deep=.02, small=1)],
+            gaps=[("F", [(0, .640), (.60, .640), (.95, .645), (1.42, .650)]), ("F", [(0, 1.205), (.70, 1.205), (1.0, 1.195), (1.25, 1.15)])], lip=[dict(p=[(0, .383), (1.0, .383), (2.0, .383), (3.0, .383)], seed=[(.3, .34)]), dict(view="side", p=[(-2.3, .383), (0, .383), (2.4, .383)], seed=[(0, .34), (-1.5, .34)])], plate=(.720, .012)),
+  tail=dict(lamps=[dict(p=[(1.02, .62, 0), (1.03, 1.20, 0), (1.19, 1.20, 0), (1.19, .62, 0)], stop=[(seg((1.05, 1.09), (1.16, 1.09), 1), .15), (seg((1.05, .73), (1.16, .73), 1), .13)], turn=[(seg((1.05, .925), (1.16, .925), 1), .13)], rev=[(seg((1.05, .835), (1.16, .835), 1), .03)])],
+            recess=[dict(p=[(0, 1.12), (.62, 1.12, 0), (.62, .86, 0), (0, .86)], seed=[(.1, 1.0)], o=dict(mat="dark", color="#101214", depth=.03, wall="#0c0d0e"))], gaps=[("R", [(0, 1.36), (.82, 1.36, 0), (.84, .55, 0), (0, .55)])], lip=[dict(p=[(0, .383), (1.0, .383), (2.0, .383), (3.1, .383)], seed=[(.3, .34)])], strips=[(seg((0, z), (.60, z), 2), .018, dict(mat="paint", color="#2f4a92")) for z in np.linspace(.89, 1.09, 6)], refl=[(seg((.86, .50), (1.0, .50), 1), .05)], plate=(.70, .012)),
+  cabin=[("cabin-bus", 0, 0, 0, 1, 1, 1)], hinge=[], seats=[(.66, 1.30, 3.98), (-.90, 1.36, 2.95), (.48, 1.36, 2.95), (-.90, 1.36, 2.19), (.48, 1.36, 2.19), (-.90, 1.36, 1.43), (.90, 1.36, 1.43), (-.90, 1.36, .67), (.48, 1.36, .67), (.90, 1.36, 2.95), (-.48, 1.36, -1.35), (.48, 1.36, -.09), (-.90, 1.36, -1.35), (.90, 1.36, -.85), (-.48, 1.36, -2.11), (.48, 1.36, -1.61), (-.90, 1.36, -2.87), (.90, 1.36, -2.37), (-.48, 1.36, -3.63), (.48, 1.36, -3.13), (.90, 1.36, -3.89)], lf=(.80, .81, 1.05, .82, .11), lr=(1.05, 1.09, 1.16, 1.09, .15))
+def rescale(d, sm, zm, xs, **new):
+    """버스 하나에서 길이(sm), 높이(zm), 너비(xs)를 옮긴 다른 버스"""
+    S = lambda v: float(np.interp(v, *zip(*sm))); Z = lambda v: float(np.interp(v, *zip(*zm))); sz = lambda L: [(S(a), Z(b), *r) for a, b, *r in L]; az = lambda L: [(a*xs, Z(b), *r) for a, b, *r in L]; o = dict(d)
+    o.update(plan=[(S(a), b*xs) for a, b in d["plan"]], rc=[S(v) for v in d["rc"]], fc=[S(v) for v in d["fc"]], belt_s=[S(v) for v in d["belt_s"]], rows=[[(S(a), b, Z(c)) for a, b, c in r] for r in d["rows"]], cant=[(S(a), b*xs, Z(c)) for a, b, c in d["cant"]], axles=tuple(S(a) for a in d["axles"]), **{k: sz(d[k]) for k in ("fp", "rp", "deck", "hood", "cab")})
+    for k in ("ws", "bl"): o[k] = {**d[k], "p": az(d[k]["p"]), "seed": az([d[k]["seed"]])[0], "fseed": az([d[k]["fseed"]])[0]}
+    o["wip"] = [(a*xs, b*xs, Z(c), Z(e)) for a, b, c, e in d["wip"]]; o.update(new); return o
+
+
+make("bus-large", BUS)
+part("cabin-bus", "L", smooth=40, ground=False, ao=.8, lods=2, far=70, cast=False)(lambda b, lod: busfloor(b, lod, BUS))
+BUSM = rescale(BUS, [(-5, -3.55), (-2.8, -1.655), (2.9, 2.43), (5, 3.55)], [(0, 0), (.28, .27), (1.05, .86), (1.40, 1.19), (2.62, 2.24), (2.92, 2.52), (3.1, 2.70)], .832, dim=(7.10, 2.08, 2.70), R=.385, rearR=.385, tw=.195, arch=(.065, 2.5), tuck=.035, roofz=2.52, cantw=.34, crown=2.9,
+  bus=dict(win=(1.21, 2.20), band=(-3.22, 3.02), sill=(.360, 2.215), gates=[(.93, 1.72)], pitch=1.12, marker=(-2.95, -.75, .55), hatch=[[(-3.1, -2.35, .48, 1.0), (-.95, -.15, .48, 1.0)], [(-3.1, -2.35, .48, 1.0), (-.95, -.15, .48, 1.0), (.2, 1.3, .48, 1.0)]]),
+  ac=[(-1.2, 1.55, 1.30, .15)], roofvent=(1.35,), ears=(1.18, 3.42, 1.72), sign=(2.20, 0), signsz=(1.05, .20), stripe="#2f5fa8", floor=.80, driver=(.52, 2.62), poles=[(1, .62), (-1, .62), (-1, 1.95)],
+  bench=[(.55, 1.55-.74*i, .82) for i in range(7)]+[(-.72, .35-.74*i, .42) for i in range(5)]+[(-.72, 2.45, .42)], seats=[(.52, 1.18, 2.62), (-.72, 1.24, 2.45)]+[(x, 1.24, 1.55-.74*i) for i in range(7) for x in (.36, .75)]+[(-.72, 1.24, .35-.74*i) for i in range(5)],
+  face=dict(lamps=[dict(p=[(.60, .62), (.60, .76), (.655, .835), (.78, .855), (.955, .845), (.985, .78), (.965, .65), (.88, .585), (.70, .575)], drl=[([(.625, .645), (.70, .60), (.87, .608), (.94, .66)], .014)], lens=[(.735, .725, .078)], turn=[(seg((.875, .735), (.94, .742), 2), .11)], deep=.07)],
+            grilles=[dict(p=[(0, .885), (.44, .880), (.52, .845, 0), (.50, .650, 0), (0, .645)], bars=(6, .675, .855, .016), rim=dict(mat="chrome", color="#c6cacc"), rimw=.014, deep=.04), dict(p=[(0, .505), (.46, .505), (.52, .48, 0), (.48, .405, 0), (0, .400)], bars=(3, .425, .485, .012), deep=.05, small=1)],
+            gaps=[("F", [(0, 1.030), (.56, 1.030), (.80, 1.02), (1.04, .985)]), ("F", [(0, .575), (.55, .560), (.85, .545), (1.15, .56)])], lip=[dict(p=[(0, .355), (.8, .355), (1.6, .355), (2.3, .355)], seed=[(.3, .32)]), dict(view="side", p=[(-1.35, .355), (0, .355), (2.1, .355)], seed=[(0, .32)])], plate=(.540, .012)),
+  tail=dict(lamps=[dict(p=[(.80, .60, 0), (.80, 1.06, 0), (.93, 1.06, 0), (.93, .60, 0)], stop=[(seg((.825, .985), (.905, .985), 1), .11)], turn=[(seg((.825, .84), (.905, .84), 1), .11)], rev=[(seg((.825, .70), (.905, .70), 1), .09)])],
+            recess=[], gaps=[("R", [(0, 1.13), (.56, 1.13, 0), (.58, .50, 0), (0, .50)])], lip=[dict(p=[(0, .355), (.8, .355), (1.6, .355), (2.5, .355)], seed=[(.3, .32)])], strips=[(seg((0, .86), (.42, .86), 2), .035, CHR)], refl=[(seg((.66, .46), (.80, .46), 1), .045)], plate=(.70, .012)),
+  lf=(.63, .62, .935, .80, .05), lr=(.825, .985, .905, .985, .11), cabin=[("cabin-midi", 0, 0, 0, 1, 1, 1)])
+for q in ("blue", "bluec"): BUSM.pop(q)
+make("bus-mid", BUSM); part("cabin-midi", "L", smooth=40, ground=False, ao=.8, lods=2, far=60, cast=False)(lambda b, lod: busfloor(b, lod, BUSM))
 
 
 if __name__ == "__main__": kitlib.build("cars", extra=dict(cars=META))
