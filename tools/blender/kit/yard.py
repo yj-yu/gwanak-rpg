@@ -1436,6 +1436,24 @@ def _(b, l):
     if l < 2: b.box(.150, .040, .010, (0, -.088, .565), (24, 0, 0), "plastic", "#5a6165"); b.box(.10, .004, .05, (0, -.071, .20), mat="paint", color="#d9b92f", open="+y")
 
 
+@P("yard-booth", "util-box", "S")
+def _(b, l):
+    """건물 옆 통신, 전기 함: 폭 1.10 깊이 0.48 높이 1.32, 두 짝 문, 위아래 살창, 콘크리트 받침"""
+    c = "@#ffffff"; b.box(1.22, .60, .12, (0, 0, 0), mat="concrete", color=CONC, bevel=.010 if l == 0 else 0, open="-z")
+    b.box(1.10, .46, 1.16, (0, 0, .12), mat="paint", color=c, bevel=.006 if l == 0 else 0, open="-z"); b.box(1.16, .54, .040, (0, -.010, 1.28), mat="paint", color=c, bevel=.006 if l == 0 else 0)
+    if l == 2:
+        b.quad((-.004, -.2312, .14), (.004, -.2312, .14), (.004, -.2312, 1.26), (-.004, -.2312, 1.26), "dark", "#2a2d2f"); return
+    for s in (-1, 1):
+        b.box(.525, .010, 1.10, (s*.2695, -.234, .15), mat="paint", color=c, bevel=.003 if l == 0 else 0, open="+y")
+        for z in (.24, 1.04):
+            for k in range((6, 3)[l]): h = (.026, .052)[l]; b.quad((s*.27-.15, -.2396, z+k*h), (s*.27+.15, -.2396, z+k*h), (s*.27+.15, -.2396, z+k*h+h*.42), (s*.27-.15, -.2396, z+k*h+h*.42), "dark", "#3a3e40")
+    b.box(.030, .022, .13, (.045, -.248, .66), mat="stainless", color=STEEL, bevel=.004 if l == 0 else 0, open="+y")
+    b.quad((-.40, -.2397, .76), (-.24, -.2397, .76), (-.24, -.2397, .88), (-.40, -.2397, .88), "plastic", "#d9b92f")
+    if l == 0:
+        for s in (-1, 1):
+            for z in (.30, .72, 1.14): b.cyl(.009, .07, (s*.535, -.240, z), mat="galv", color=GREY, n=6)
+
+
 # ═════════ 묶기 ═════════
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("-")]; fams = [a for a in args if a in GROUPS]; ids = [a for a in args if a not in GROUPS]
