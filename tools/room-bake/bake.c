@@ -88,12 +88,13 @@ static V direct(V p,V n,int ns,R*r,int face,V*dv){
   /* 빛마다 따로 고르게 뽑는다. 한꺼번에 섞어 확률로 나누면 가운데가 가려진 창이 드물게 크게 튀어 벽에 흰 점이 남는다 */
   for(int a=0;a<NL;a++){Li*l=&LI[a];float wa=(cd[a]-(a?cd[a-1]:0))/s;V to=sub(l->p,p);float D0=dot(to,to),R0=l->kind==2?.02f:(l->w*l->w+l->h*l->h)*.25f;
     if(l->kind!=2){if(-dot(to,l->n)<=0&&D0>R0*4)continue;if(face){float ex=.5f*(l->w*fabsf(dot(l->u,n))+l->h*fabsf(dot(l->v,n)));if(dot(to,n)+ex<=0)continue;}}
-    int lo=l->kind==2?1:D0<R0*4?12:D0<R0*25?5:2,m=(int)ceilf(ns*wa*2.f);if(m<lo)m=lo;if(m>ns)m=ns>lo?ns:lo;float ru=rf(r),rv=rf(r);
+    /* 멀고 몫이 작은 등은 가끔만 뽑고 그만큼 무겁게 친다(등이 백 개인 방에서 광선이 열 배로 느는 것을 막는다) */
+    float ask=ns*wa*1.5f,keep=1;int lo=l->kind==2?1:D0<R0*4?8:D0<R0*16?3:1,m=(int)ceilf(ask);if(m<lo)m=lo;if(m>ns)m=ns>lo?ns:lo;if(lo==1&&ask<1){keep=fmaxf(ask,.2f);if(rf(r)>keep)continue;}float ru=rf(r),rv=rf(r);
     for(int k=0;k<m;k++){float U=ru+k*.7548776662f,W=rv+k*.5698402910f;U-=floorf(U);W-=floorf(W);V q,ln;float g;
     V p0=p;if(face)p0=add(p,add(mul(JU,rf(r)-.5f),mul(JV,rf(r)-.5f)));
     if(l->kind==2){V z=nrm(v3(rf(r)-.5f,rf(r)-.5f,rf(r)-.5f));q=add(l->p,mul(z,l->r));}else q=add(l->p,add(mul(l->u,(U-.5f)*l->w),mul(l->v,(W-.5f)*l->h)));
     V d=sub(q,p0);float D=dot(d,d),t=sqrtf(D);d=mul(d,1/t);ln=l->n;V L=l->L;if(l->kind==2)g=l->A/fmaxf(D,.01f);else{float c=-dot(d,ln);if(c<=0)continue;g=c*l->A/fmaxf(D,.012f);if(l->kind==0)L=had(L,sky(d));}
-    float c=face?dot(d,n):1;if(c<=0)continue;Hit h;if(t>.03f&&trace(p0,d,t-.025f,&h,1))continue;float w=g*c/m;V e=mul(L,w);o=add(o,e);dir=add(dir,mul(d,lum(e)));}}
+    float c=face?dot(d,n):1;if(c<=0)continue;Hit h;if(t>.03f&&trace(p0,d,t-.025f,&h,1))continue;float w=g*c/(m*keep);V e=mul(L,w);o=add(o,e);dir=add(dir,mul(d,lum(e)));}}
 sun:SUNO=v3(0,0,0);if(HASSUN){V was=o;int m=face?36:6;for(int k=0;k<m;k++){V p0=p;if(face)p0=add(p,add(mul(JU,(k%6+rf(r))/6-.5f),mul(JV,(k/6+rf(r))/6-.5f)));V d=nrm(add(SUN,mul(v3(rf(r)-.5f,rf(r)-.5f,rf(r)-.5f),.012f)));float c=face?dot(d,n):1;if(c<=0)continue;float t;int id;if(!hitLight(p0,d,1e3f,&t,&id)||LI[id].kind!=0)continue;Hit h;if(trace(p0,d,t-.02f,&h,1))continue;V e=mul(SUNL,c/m);o=add(o,e);dir=add(dir,mul(d,lum(e)));}SUNO=mul(sub(o,was),1/(float)M_PI);}
   if(face)return mul(o,1/(float)M_PI);*dv=mul(dir,.25f/(float)M_PI);return mul(o,.25f/(float)M_PI);}
 static void basis(V n,V*a,V*b){*a=nrm(fabsf(n.y)<.9f?crs(v3(0,1,0),n):crs(v3(1,0,0),n));*b=crs(n,*a);}
