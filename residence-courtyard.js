@@ -24,38 +24,20 @@
   }
   plant();
 
-  // 900동 북쪽 잔디(2013년 10월 거리뷰: 1층 유리가 보일 만큼 낮은 관목들). zone-south.js 가 건물 메시에 섞어 만든 색 공 24개를
-  // 같은 자리에서 접고 잎 카드 관목으로 바꾼다. 자리 계산은 zone-south.js graduateNorthCourt 와 같다. ?veg=0 과 상관없이 늘 바꾼다.
+  // 900동 북쪽 화단: 길과 건물 사이에 5m 안팎의 활엽수가 줄지어 서서 1층 유리를 거의 가린다(카카오 로드뷰 2026년 7월).
+  // 자리는 zone-south.js graduateNorthCourt 와 같은 좌표(면을 따라 u, 면에서 바깥으로 d). 그루마다 다른 종은 추정.
   function northCourt(tries){
     const g=window.__g,kit=window.NatureKit,b=g?.BYDONG?.get("900");
-    if(!b)return tries<240&&setTimeout(northCourt,500,tries+1);
-    if(!(b.custom&&b.mesh&&kit?.plantShrubs&&window.ZoneSouth?.ready))return tries<240&&setTimeout(northCourt,500,tries+1);
+    if(!(b?.custom&&b.mesh&&kit?.plantShrubs&&kit.plantTrees&&window.ZoneSouth?.ready))return tries<240&&setTimeout(northCourt,500,tries+1);
     let a=b.p[3],c=b.p[4];const w=Math.hypot(c[0]-a[0],c[1]-a[1]);let n=[(c[1]-a[1])/w,-(c[0]-a[0])/w];
     const mid=[(a[0]+c[0])/2,(a[1]+c[1])/2];if((mid[0]+n[0]-b.c[0])**2+(mid[1]+n[1]-b.c[1])**2<(mid[0]-b.c[0])**2+(mid[1]-b.c[1])**2)n=[-n[0],-n[1]];
     if((c[0]-a[0])*n[1]-(c[1]-a[1])*n[0]<0)[a,c]=[c,a];
-    const ux=(c[0]-a[0])/w,uz=(c[1]-a[1])/w,spots=[];
-    for(let j=0;j<24;j++){
-      const u=.16+(w+1.0)*j/24,d=7.6+2.18*Math.sin(2.39*j),r=.76+.32*(.5+.5*Math.cos(j*2.8));
-      spots.push([a[0]+ux*u+n[0]*d,a[1]+uz*u+n[1]*d,r,j]);
-    }
-    const T=window.THREE,v=new T.Vector3(),inverse=new T.Matrix4();let folded=0;
-    b.mesh.updateWorldMatrix(true,true);
-    b.mesh.traverse(o=>{
-      const P=o.isMesh&&!o.isInstancedMesh&&o.geometry?.attributes.position;if(!P)return;inverse.copy(o.matrixWorld).invert();let touched=false;
-      for(let i=0;i<P.count;i++){
-        v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld);
-        for(const [x,z,r] of spots){
-          const floor=roads.groundHeight(x,z);
-          if(v.y<floor-.35||v.y>floor+2.6||(v.x-x)**2+(v.z-z)**2>(r*1.06)**2||(v.y<floor+.12&&(v.x-x)**2+(v.z-z)**2>.01))continue;
-          v.set(x,floor-1,z).applyMatrix4(inverse);P.setXYZ(i,v.x,v.y,v.z);touched=true;folded++;break;
-        }
-      }
-      if(touched)P.needsUpdate=true;
-    });
-    if(!folded)return;
-    // 높이는 사진대로 허리에서 가슴 사이, 여섯에 하나는 단풍 든 낮은 떨기
-    const list=spots.map(([x,z,r,j])=>({sp:j%6===2?"azalea":j%3?"euonymus":"boxwood",x,z,y:roads.groundHeight(x,z),h:.55+r*.75,w:r*1.9,tone:(j*.618)%1}));
-    for(const mesh of kit.plantShrubs(list,{name:"900-court"})){mesh.castShadow=true;g.scene.add(mesh);}
+    const ux=(c[0]-a[0])/w,uz=(c[1]-a[1])/w,at=(u,d)=>{const x=a[0]+ux*u+n[0]*d,z=a[1]+uz*u+n[1]*d;return {x,z,y:roads.groundHeight(x,z)};};
+    const trees=[[2.2,9.3,4.7,"maple"],[5.6,8.1,5.4,"zelkova"],[9.3,9.6,4.9,"maple"],[12.6,8.3,5.6,"zelkova"],[16.2,9.8,5.0,"maple"],[19.8,8.6,5.7,"zelkova"]]
+      .map(([u,d,h,sp])=>({sp,...at(u,d),h,w:h*.92}));
+    const low=[];for(let j=0;j<16;j++)low.push({sp:j%3?"euonymus":"boxwood",...at(.4+1.33*j,10.9+.55*Math.sin(j*2.39)),h:.75+.3*(j*.618%1),w:1.35,tone:(j*.618)%1});
+    for(const mesh of kit.plantTrees(trees,{name:"900-court"}))g.scene.add(mesh);
+    for(const mesh of kit.plantShrubs(low,{name:"900-court"})){mesh.castShadow=true;g.scene.add(mesh);}
   }
   northCourt(0);
 })();
