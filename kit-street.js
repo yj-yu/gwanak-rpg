@@ -333,7 +333,7 @@ function* build(G,R){
     const lamps=(S?.lamps||[]).filter(l=>l.tall&&Math.hypot(l.x+230,l.z+484)<470&&l.z>-440&&inCampus(l.x,l.z)&&!shut(l.x,l.z)).sort((a,b)=>a.z-b.z||a.x-b.x);
     lamps.forEach((l,i)=>{put("flag",l.x,l.y+4.55,l.z,{yaw:l.ry,c:i%2?0x1d2f6b:0x4b2d7f,wall:1});});yield;
     for(const [ax,az] of [[-192,-372],[-178,170],[486,150]]){let best=null;for(const r of RUNS){const P=r.pts;if(!P||P.length<2||Math.hypot(P[0].x-ax,P[0].z-az)>400)continue;
-      for(let s=P[0].s+8;s<P[P.length-1].s-8;s+=5){yield;const q=onRun(P,s),d=Math.hypot(q.x-ax,q.z-az);if(d>90||best&&d>=best.d||nearCW(q.x,q.z,9))continue;if(q.ws<2)continue;const [x,z]=side(q,q.h+q.ws-.3),tx=-q.uz,tz=q.ux;
+      for(let s=P[0].s+8;s<P[P.length-1].s-8;s+=5){yield;const q=onRun(P,s),d=Math.hypot(q.x-ax,q.z-az);if(d>90||best&&d>=best.d||nearCW(q.x,q.z,9))continue;if(q.ws<2.3)continue;const [x,z]=side(q,q.h+q.ws-.8),tx=-q.uz,tz=q.ux;
         if([-3.2,-1.6,0,1.6,3.2].every(k=>free(x+tx*k,z+tz*k,.35,{path:true,slope:true})&&free(x+tx*k-q.ux*.9,z+tz*k-q.uz*.9,1.2,{path:true,slope:true}))&&Math.abs(surf(x+tx*3,z+tz*3)-surf(x-tx*3,z-tz*3))<.35)best={d,x,z,q};}}
       if(!best)continue;const {x,z,q}=best;put("banner-frame",x,Math.min(surf(x-q.uz*3,z+q.ux*3),surf(x+q.uz*3,z-q.ux*3)),z,{yaw:yawOf(-q.ux,-q.uz),size:[6.4,1,1],c:0x7f868a});for(const k of [-3,-1,1,3])use(x-q.uz*k,z+q.ux*k,.6);(API.list["banner-frame"]||(API.list["banner-frame"]=[])).push([x,z]);}
   }
@@ -388,14 +388,14 @@ function* build(G,R){
     for(const o of CW){if(o.tactile===false)continue;const l=Math.hypot(...o.dir)||1,tx=o.dir[0]/l,tz=o.dir[1]/l;
       for(const [bx,bz] of o.banks){yield;if(all.some(q=>Math.hypot(q.x-bx,q.z-bz)<4))continue;let nx=-tz,nz=tx;if(nx*(bx-o.x)+nz*(bz-o.z)<0){nx=-nx;nz=-nz;}
         const on=(d,k)=>walk(bx+nx*d+tx*k,bz+nz*d+tz*k);
-        let d=.45;while(d<1.8&&!(on(d,0)&&on(d+.3,0)))d+=.15;if(d>=1.8)continue;const n=Math.max(1,Math.floor(Math.min(o.width,3.7)/1.2)),yaw=Math.atan2(-tz,tx),was=tac.slice();let c=0;
-        for(let i=0;i<n;i++){const k=(i-(n-1)/2)*1.2,x=bx+nx*d+tx*k,z=bz+nz*d+tz*k;if(!on(d,k-.45)||!on(d,k+.45)||near(was,x,z,1.1))continue;flush("tactile-dot4",x,z,yaw,.58,.14,"walk",{paved:1,flat:1});tac.push([x-tx*.4,z-tz*.4],[x+tx*.4,z+tz*.4]);c++;}
-        if(c)strip(bx,bz,nx,nz,tx,tz,d,was);}}
+        let d=.45;while(d<1.8&&!(on(d,0)&&on(d+.3,0)))d+=.15;if(d>=1.8)continue;const n=Math.max(1,Math.floor(Math.min(o.width,3.7)/1.2)),yaw=Math.atan2(-tz,tx),was=tac.slice(),grp={};let c=0;
+        for(let i=0;i<n;i++){const k=(i-(n-1)/2)*1.2,x=bx+nx*d+tx*k,z=bz+nz*d+tz*k;if(!on(d,k-.45)||!on(d,k+.45)||near(was,x,z,1.1))continue;flush("tactile-dot4",x,z,yaw,.58,.14,"walk",{paved:1,flat:1,grp});tac.push([x-tx*.4,z-tz*.4],[x+tx*.4,z+tz*.4]);c++;}
+        if(c)strip(bx,bz,nx,nz,tx,tz,d,was,grp);}}
   }
   // 횡단보도 래스터는 턱 위까지 덮으므로 인도인지만 본다
   const walk=(x,z)=>R.isSidewalk(x,z)&&!R.isRoad(x,z)&&!shut(x,z)&&!G.buildingAt(x,z,.2);
   const tac=[];// 놓인 점자블록 자리
-  const strip=(x,z,nx,nz,tx,tz,d,was)=>{if(![.7,1.3].every(e=>walk(x+nx*(d+e),z+nz*(d+e))&&!near(was,x+nx*(d+e),z+nz*(d+e),.75)))return;tac.push([x+nx*(d+.5),z+nz*(d+.5)],[x+nx*(d+1.1),z+nz*(d+1.1)]);for(const k of [-.15,.15])flush("tactile-line4",x+nx*(d+.755)+tx*k,z+nz*(d+.755)+tz*k,Math.atan2(-nz,nx),.58,.14,"walk",{paved:1,flat:1});};
+  const strip=(x,z,nx,nz,tx,tz,d,was,grp={})=>{if(![.7,1.3].every(e=>walk(x+nx*(d+e),z+nz*(d+e))&&!near(was,x+nx*(d+e),z+nz*(d+e),.75)))return;tac.push([x+nx*(d+.5),z+nz*(d+.5)],[x+nx*(d+1.1),z+nz*(d+1.1)]);for(const k of [-.15,.15])flush("tactile-line4",x+nx*(d+.755)+tx*k,z+nz*(d+.755)+tz*k,Math.atan2(-nz,nx),.58,.14,"walk",{paved:1,flat:1,grp});};
 
   /* ── 노면에 맞추기 ── */
   function* settle(list){
@@ -409,19 +409,21 @@ function* build(G,R){
           for(const q of L){if(q.kind==="road"?walk||plain:q.kind==="walk"?plain:walk)continue;det=det||(bx-ax)*(cz-az)-(bz-az)*(cx-ax);if(Math.abs(det)<1e-9)break;
             const u=((q.x-ax)*(cz-az)-(q.z-az)*(cx-ax))/det,v=((bx-ax)*(q.z-az)-(bz-az)*(q.x-ax))/det;if(u<-1e-4||v<-1e-4||u+v>1.0002)continue;const y=p[a+1]+(p[b+1]-p[a+1])*u+(p[c+1]-p[a+1])*v;
             if(plain){if(y>q.g&&y-road(q.x,q.z)<.05)q.g=y;}else if(y>q.y)q.y=y;}}}}
+    const out=[],no=(it,why)=>{cnt(why);if(it.grp)it.grp.bad=1;};
     for(const it of list){yield;
       for(const q of it.p)if(q.g>-1e8&&(q.y<-1e8||q.g-q.y<.06))q.y=Math.max(q.y,q.g);
       if(it.must&&it.p.some(q=>q.y<-1e8))for(const q of it.p)if(q.y<-1e8)q.y=surf(q.x,q.z);// 길 메시가 아닌 광장 포장 위
-      const ok=it.p.filter(q=>q.y>-1e8);if(!ok.length||it.p[0].y<-1e8&&(it.paved||ok.length<3)){cnt("flushSkip");cnt("skip:"+it.id);continue;}
+      const ok=it.p.filter(q=>q.y>-1e8);if(!ok.length||it.p[0].y<-1e8&&(it.paved||ok.length<3)){no(it,"flushSkip");continue;}
       // 네 귀의 대각선 둘로 면을 잡고, 어느 귀도 묻히지 않을 만큼 올린다
       const [o,a,b,c,d]=it.p,full=ok.length===5;let y=o.y>-1e8?o.y:ok.reduce((s,q)=>s+q.y,0)/ok.length;
       if(full){const u=[a.x-b.x,a.y-b.y,a.z-b.z],v=[c.x-d.x,c.y-d.y,c.z-d.z];_n.set(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]);if(_n.y<0)_n.negate();_n.normalize();
-        if(_n.y<.9){cnt("flushSteep");if(it.paved||_n.y<.8)continue;}
+        if(_n.y<.9&&(it.paved||_n.y<.8)){no(it,"flushSteep");continue;}
         let up=0,dn=0;for(const q of it.p){const e=q.y-(y-(_n.x*(q.x-it.x)+_n.z*(q.z-it.z))/_n.y);up=Math.max(up,e);dn=Math.min(dn,e);}
-        if(it.flat&&Math.max(up,-dn)>.03){cnt("flushBent");continue;}y+=Math.min(up,.018);}
-      else{if(it.paved){cnt("flushSkip");continue;}const e=.4;_n.set((road(it.x-e,it.z)-road(it.x+e,it.z))/(2*e),1,(road(it.x,it.z-e)-road(it.x,it.z+e))/(2*e)).normalize();}
-      _q.setFromUnitVectors(UP,_n).multiply(_y.setFromAxisAngle(UP,it.yaw));put(it.id,it.x,y+(it.top?.026:.0006),it.z,{q:[_q.x,_q.y,_q.z,_q.w],s:it.s,age:it.age});
+        if(it.flat&&Math.max(up,-dn)>.022){no(it,"flushBent");continue;}y+=it.flat?up+.001:Math.min(up,.018);}
+      else{if(it.paved){no(it,"flushSkip");continue;}const e=.4;_n.set((road(it.x-e,it.z)-road(it.x+e,it.z))/(2*e),1,(road(it.x,it.z-e)-road(it.x,it.z+e))/(2*e)).normalize();}
+      _q.setFromUnitVectors(UP,_n).multiply(_y.setFromAxisAngle(UP,it.yaw));out.push([it,y+(it.top?.026:.0006),[_q.x,_q.y,_q.z,_q.w]]);
     }
+    for(const [it,y,q] of out){yield;if(it.grp?.bad)cnt("flushGroup");else put(it.id,it.x,y,it.z,{q,s:it.s,age:it.age});}
     API.flush+=list.length;
   }
 
