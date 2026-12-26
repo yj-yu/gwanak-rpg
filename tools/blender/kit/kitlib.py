@@ -22,7 +22,8 @@ OUT = os.environ.get("KIT_OUT", os.path.join(ROOT, "kit"))
 # 재질 번호. kit.js 의 표와 같은 순서여야 한다(뒤에 덧붙이기만 한다)
 MATS = ["paint", "galv", "stainless", "alu", "iron", "concrete", "granite", "brick", "wood", "plastic", "rubber", "asphalt",
         "glass", "tile", "rock", "soil", "bark", "lamp", "retro", "photo", "sign", "chrome", "rust", "copper", "fabric", "solar",
-        "plaster", "panel", "mesh", "blind", "dark", "water", "moss", "paper", "leaf", "carpaint"]
+        "plaster", "panel", "mesh", "blind", "dark", "water", "moss", "paper", "leaf", "carpaint", "clear", "tinted"]
+CLEAR = ("clear", "tinted")  # 비치는 유리: 따로 모아 반투명으로 그린다
 MAT = {k: i for i, k in enumerate(MATS)}
 # 크기 등급: 단계별 삼각형 기준(KO-OP 정적 에셋 기준 0.1). 넘으면 경고, 두 배를 넘으면 실패
 BUDGET = {"XS": (600, 250, 60), "S": (1200, 500, 150), "M": (2500, 1000, 300), "L": (7000, 3000, 900), "XL": (16000, 6000, 1800), "HERO": (90000, 26000, 5000)}
@@ -31,7 +32,7 @@ PARTS = []
 
 def srgb(c):
     if isinstance(c, str):
-        c = c.lstrip("#")
+        c = c.lstrip("@#") or "ffffff"
         return np.array([int(c[i:i+2], 16)/255 for i in (0, 2, 4)])
     return np.asarray(c, float)[:3]
 
@@ -60,7 +61,8 @@ def _frame(rot=(0, 0, 0), at=(0, 0, 0), scale=(1, 1, 1)):
 
 
 class Builder:
-    """면을 모으는 통. 길이는 미터, 각도는 도. color 는 "#rrggbb"(sRGB)."""
+    """면을 모으는 통. 길이는 미터, 각도는 도. color 는 "#rrggbb"(sRGB).
+    "@#rrggbb" 는 놓을 때 준 색(c)을 곱하는 면이다("@" 만 쓰면 흰 바탕). 차 몸통, 간판 바탕처럼 자리마다 색이 다른 곳에 쓴다."""
     def __init__(self, lod=0, seed=1):
         self.lod, self.rng = lod, random.Random(seed)
         self.v, self.f, self.fm, self.fc, self.fs, self.uvs, self.anc = [], [], [], [], [], {}, []
@@ -91,7 +93,7 @@ class Builder:
         flip = m.determinant() < 0
         for i, p in enumerate(verts):
             self.v.append(tuple(m @ Vector(p))); self.anc.append(tuple(anchors[i]) if anchors is not None else self._anchor)
-        c = srgb(color)
+        c = srgb(color); mid += 1000*(isinstance(color, str) and color.startswith("@"))  # 1000 은 자리 색으로 물들이는 표시
         for k, f in enumerate(faces):
             f = [o + i for i in f]
             if uv is not None:
@@ -308,6 +310,8 @@ def bake(b, p, nominal=(1, 1, 1)):
         if len(ts) == 2:
             s, t = ts; d = float(N[s] @ N[t])
             if d < .94 and (cen[t]-cen[s]) @ N[s] < 0: worn[a] = max(worn[a], min(1, (1-d)*1.4)); worn[c] = max(worn[c], min(1, (1-d)*1.4))
+    # 닳음은 모따기 띠처럼 좁은 면에만 준다(넓은 면은 네 귀가 모서리라 온통 번진다)
+    longest = np.max([np.linalg.norm(W[tri[:, (k+1) % 3]]-W[tri[:, k]], axis=1) for k in range(3)], 0); narrow = np.clip(1.6-(A/np.maximum(longest, 1e-9))/.022, 0, 1)
     # AO
     lo, hi = W.min(0), W.max(0); ext = float(np.linalg.norm(hi-lo)); reach = min(1.2, max(.08, ext*.45))
     bv = [Vector(x) for x in W]; bf = [tuple(int(i) for i in t) for t in tri]
@@ -329,12 +333,13 @@ def bake(b, p, nominal=(1, 1, 1)):
                     if h[0] is not None: occ += 1-(h[3]/reach)**1.5
                 a = cache[q] = max(0., 1-occ/K*1.08*p.ao)
             AO[t, k] = a
-    fc = np.array(b.fc); fm = np.array(b.fm)
+    fc = np.array(b.fc); fm = np.array(b.fm); clr = np.isin(fm % 1000, [MAT[k] for k in CLEAR])[tf]
     # 정점 합치기
     if p.stretch: UV = Anc[tri][:, :, [0, 1]]; YA = Anc[tri][:, :, 2]
     else: UV = tuv; YA = np.full((len(tri), 3), .5)
     pos = V[tri] if p.stretch else W[tri]
-    rows = np.concatenate([pos.reshape(-1, 3), CN.reshape(-1, 3), np.repeat(fc[tf], 3, 0), worn[weld[tri]].reshape(-1, 1), AO.reshape(-1, 1), UV.reshape(-1, 2), np.repeat(fm[tf], 3)[:, None], YA.reshape(-1, 1)], 1)
+    rows = np.concatenate([pos.reshape(-1, 3), CN.reshape(-1, 3), np.repeat(fc[tf], 3, 0), (worn[weld[tri]]*narrow[:, None]).reshape(-1, 1), AO.reshape(-1, 1), UV.reshape(-1, 2), np.repeat(fm[tf], 3)[:, None], YA.reshape(-1, 1)], 1)
+    if clr.any(): o = np.argsort(clr, kind="stable"); rows = rows.reshape(-1, 3, rows.shape[1])[o].reshape(-1, rows.shape[1])  # 비치는 면은 뒤로
     kk = np.round(rows*np.array([2e4]*3+[90]*3+[255]*3+[31, 63]+[65535]*2+[1, 255])).astype(np.int64)
     _, idx, inv = np.unique(kk, axis=0, return_index=True, return_inverse=True); inv = inv.ravel()
     order = np.full(len(idx), -1); nxt = 0; ind = np.empty(len(inv), int)  # 처음 쓰인 순서로 늘어놓아 캐시에 좋게
@@ -342,25 +347,26 @@ def bake(b, p, nominal=(1, 1, 1)):
         if order[k] < 0: order[k] = nxt; nxt += 1
         ind[i] = order[k]
     out = np.empty((nxt, rows.shape[1])); out[order] = rows[idx]
-    return {"v": out, "i": ind.reshape(-1, 3), "box": (W.min(0), W.max(0))}
+    return {"v": out, "i": ind.reshape(-1, 3), "box": (W.min(0), W.max(0)), "clear": int(clr.sum())*3}
 
 
 # ── 파일 쓰기 ─────────────────────────
 def pack(family, parts, kind="solid", extra=None):
     """머리 "KIT1", JSON 길이(u32), JSON, 정점(20바이트), 인덱스(u16 또는 u32). 게임 좌표계로 바꿔 적는다.
     정점: i16x4 (x,y,z 를 part.e 로 나눈 값, 재질 번호) / i8x4 (법선, AO*2-1) / u8x4 (sRGB 색, 닳음) / u16x2 (uv 또는 anchor x,z)
-    stretch 가 xyz 인 부품은 anchor y 를 재질 번호 칸에 (재질 + 64*(0~255)) 로 겹쳐 적는다."""
+    재질 칸 = 재질 번호 + 64*(stretch xyz 의 anchor y, 0~255) + 16384*(자리 색으로 물들이는 면).
+    lods 한 줄: [첫 인덱스, 불투명 인덱스 수, 첫 정점, 정점 수, 이어지는 비치는 인덱스 수]"""
     vb, ib, meta, nv = [], [], [], 0; ni = 0
     for p in parts:
         E = max(1e-3, max(float(np.abs(d["v"][:, :3]).max()) for d in p.data))*1.0001; lo = np.min([d["box"][0] for d in p.data], 0); hi = np.max([d["box"][1] for d in p.data], 0); L = []
         for d in p.data:
             v = d["v"]; n = len(v); buf = np.zeros(n, dtype=[("p", "<i2", 4), ("n", "i1", 4), ("c", "u1", 4), ("t", "<u2", 2)])
             P = np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1)/E; M = np.stack([v[:, 3], v[:, 5], -v[:, 4]], 1)
-            buf["p"][:, :3] = np.round(P*32767); m = v[:, 13]
+            buf["p"][:, :3] = np.round(P*32767); m = v[:, 13] % 1000+16384*(v[:, 13] >= 1000)
             if p.stretch == "xyz": m = m+64*np.round((1-v[:, 14])*255)  # 게임의 z 는 앞쪽이 +
             buf["p"][:, 3] = m; buf["n"][:, :3] = np.round(M*127); buf["n"][:, 3] = np.round(np.clip(v[:, 10], 0, 1)*254-127)
             buf["c"][:, :3] = np.round(np.clip(v[:, 6:9], 0, 1)*255); buf["c"][:, 3] = np.round(np.clip(v[:, 9], 0, 1)*255); buf["t"] = np.round(np.clip(v[:, 11:13], 0, 1)*65535)
-            vb.append(buf.tobytes()); ib.append(d["i"].ravel()+nv); L.append([ni, d["i"].size, nv, n]); nv += n; ni += d["i"].size
+            vb.append(buf.tobytes()); ib.append(d["i"].ravel()+nv); L.append([ni, d["i"].size-d["clear"], nv, n, d["clear"]]); nv += n; ni += d["i"].size
         meta.append({"id": p.id, "e": round(E, 5), "s": p.stretch, "cast": int(p.cast), "far": p.far, "tags": p.tags,
                      "box": [round(float(x), 3) for x in (lo[0], lo[2], -hi[1], hi[0], hi[2], -lo[1])], "lods": L})
     wide = nv > 65535; ib = np.concatenate(ib).astype("<u4" if wide else "<u2")
@@ -411,7 +417,7 @@ def mesh_object(d, p, name, mats, nominal=(1.5, .2, 1.5)):
     if p.stretch: P[:, 0] += (v[:, 11]-.5)*nominal[0]; P[:, 2] += v[:, 12]*nominal[2]; P[:, 1] += (v[:, 14]-.5)*(nominal[1] if p.stretch == "xyz" else 0)
     me = bpy.data.meshes.new(name); me.from_pydata(P.tolist(), [], d["i"].tolist())
     a = me.color_attributes.new(name="C", type="FLOAT_COLOR", domain="POINT"); c = np.ones((len(v), 4)); s = np.clip(v[:, 6:9], 0, 1); s = np.where(s <= .04045, s/12.92, ((s+.055)/1.055)**2.4); c[:, :3] = s*(.35+.65*v[:, 10:11]); a.data.foreach_set("color", c.ravel())
-    ids = v[d["i"][:, 0], 13].astype(int); used = sorted(set(ids))
+    ids = v[d["i"][:, 0], 13].astype(int) % 1000; used = sorted(set(ids))
     for k in used:
         n = MATS[k]
         if n not in mats: mats[n] = _mat(n)

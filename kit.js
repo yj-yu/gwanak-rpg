@@ -22,7 +22,7 @@ const lowNow=()=>{const t=window.Render?.tier;return t?t==="low"||t==="ultralow"
 const CELL=40,TW=1024,F=12;
 
 /* ───────── 재질 표: 거칠기, 금속, 무늬 층, 무늬 한 장 크기(m) | 결 세기, 명암 세기, 때, 종류 ─────────
-   종류 0 보통 1 유리 2 등 3 그림 4 반사띠 5 칠한 쇠 6 맨 쇠 7 돌과 콘크리트 8 물 9 철망 10 차 칠 11 잎. 순서는 kitlib.py 의 MATS 와 같다 */
+   종류 0 보통 1 유리 2 등 3 그림 4 반사띠 5 칠한 쇠 6 맨 쇠 7 돌과 콘크리트 8 물 9 철망 10 차 칠 11 잎 12 녹 없는 금속 13 나무 14 태양광 15 맑은 유리 16 짙은 유리. 순서는 kitlib.py 의 MATS 와 같다 */
 const L={flat:0,paint:1,galv:2,brush:3,iron:4,conc:5,gran:6,brick:7,wood:8,fine:9,asph:10,rock:11,soil:12,bark:13,rust:14,plast:15,moss:16,wear:17};
 API.LAYERS=L;
 const TABLE=[
@@ -32,15 +32,16 @@ const TABLE=[
   [1,0,L.soil,1,1.1,.6,0,7],[.95,0,L.bark,.9,1.2,.5,0,7],[.35,0,0,1,0,0,.1,2],[.34,.0,L.fine,.3,.06,.04,.6,4],[.62,0,0,1,0,0,.35,3],
   [.36,0,0,1,0,0,.6,3],[.09,1,0,1,0,0,.2,12],[.95,.15,L.rust,.6,.8,.7,.4,7],[.45,.9,L.rust,.8,.3,.35,.5,6],[.95,0,L.fine,.12,.5,.2,.6,0],
   [.13,.25,0,1,0,0,.35,14],[.93,0,L.plast,1.8,.5,.3,1,7],[.40,.30,L.paint,1.2,.06,.05,.7,12],[.50,.6,0,1,0,0,.3,9],[.75,0,L.fine,.2,.2,.08,.3,0],
-  [.95,0,0,1,0,0,0,0],[.03,0,0,1,0,0,0,8],[1,0,L.moss,.5,1,.6,0,7],[.90,0,L.fine,.2,.1,.05,.2,0],[.78,0,0,1,0,0,0,11],[.24,.10,L.paint,.4,.03,.02,.45,10]];
+  [.95,0,0,1,0,0,0,0],[.03,0,0,1,0,0,0,8],[1,0,L.moss,.5,1,.6,0,7],[.90,0,L.fine,.2,.1,.05,.2,0],[.78,0,0,1,0,0,0,11],[.24,.10,L.paint,.4,.03,.02,.45,10],
+  [.05,0,0,1,0,0,.2,15],[.05,0,0,1,0,0,.2,16]];
 const NM=TABLE.length,U={
   uKitM:{value:TABLE.flatMap(r=>[new T.Vector4(...r.slice(0,4)),new T.Vector4(...r.slice(4))])},
-  uKitD:{value:null},uKitS:{value:new T.Vector4(0,0,0,0)}};// 밤, 젖음, 눈, 결 받았는지
+  uKitD:{value:null},uKitS:{value:new T.Vector4(0,0,0,0)},uKitT:{value:0}};// 밤, 젖음, 눈, 결 받았는지
 API.uniforms=U;
 
 /* ───────── 셰이더 ───────── */
 const VERT=`
-uniform highp sampler2D uKitI;uniform highp usampler2D uKitO;uniform int uKitBase;uniform vec4 uKitM[${NM*2}];
+uniform highp sampler2D uKitI;uniform highp usampler2D uKitO;uniform int uKitBase;uniform float uKitT;uniform vec4 uKitM[${NM*2}];
 attribute vec4 aP;attribute vec4 aN;attribute vec4 aC;attribute vec2 aT;
 flat varying vec4 vKa;flat varying vec4 vKb;varying vec4 vKc;varying vec4 vKp;varying vec4 vKn;varying vec3 vKu;
 vec3 kitPos,kitNor;
@@ -62,8 +63,9 @@ void kitLoad(){
   }
   vec4 q=vec4(b.xyz,sqrt(max(0.,1.-dot(b.xyz,b.xyz))));
   kitPos=kitTurn(q,p)+a.xyz;kitNor=kitTurn(q,n);
+  if(uKitM[m*2+1].w==11.){float h=max(p.y,0.),t=uKitT*1.7+a.x*.31+a.z*.23;kitPos.xz+=vec2(sin(t)+.4*sin(t*2.7+p.x*3.),cos(t*.83)+.3*sin(t*3.1+p.z*3.))*min(h*h*.035+h*.006,.12);}// 잎은 바람에 흔들린다
   vec3 col=aC.rgb*aC.rgb*(aC.rgb*.305306+.682171)+aC.rgb*.0125228;
-  if(tint){int k=int(c.w+.5);vec3 t=vec3(float((k>>16)&255),float((k>>8)&255),float(k&255))/255.;col*=t*t*(t*.305306+.682171)+t*.0125228;}
+  if(tint){int k=int(c.w);vec3 t=vec3(float((k>>16)&255),float((k>>8)&255),float(k&255))/255.;col*=t*t*(t*.305306+.682171)+t*.0125228;}
   float seed=float(misc&255)/256.,age=float((misc>>8)&63)/63.;
   vKa=uKitM[m*2];vKb=uKitM[m*2+1];vKc=vec4(col,aC.w);vKp=vec4(p,aN.w*.5+.5);vKn=vec4(n,floor(age*63.)+seed);
   vKu=vec3(mode==0?aT:vec2(0.),((misc>>16)&1)==1?9.:p.y);
@@ -114,6 +116,7 @@ void kitSurface(){
   float dirt=vKb.z*((1.-kO)*.50+low*(.30+.55*w.y)+side*smoothstep(.50,.86,w.x)*(kind==7.?.42:.24)+up*.20*w.y)*(.50+.85*age);
   dirt=clamp(dirt,0.,.72);c=mix(c,c*.30+vec3(.030,.025,.018),dirt);kR=mix(kR,.94,dirt*.9);kM*=1.-dirt*.7;
   if(kind==1.){c=vec3(.012,.016,.018)+c*.10;kR=.045+.25*dirt;}
+  if(kind>14.5){c=mix(kind==15.?vec3(.030,.040,.040):vec3(.010,.012,.014),c*.25,.4);kR=.04+.3*dirt;}
   if(kind==14.){vec2 q=uv/.158,f=abs(fract(q)-.5),aa=fwidth(q);float ln=max(smoothstep(.485-aa.x,.485+aa.x,f.x),smoothstep(.485-aa.y,.485+aa.y,f.y))*(1.-smoothstep(.4,1.,max(aa.x,aa.y)));c=mix(c,vec3(.32,.34,.36),ln*.6);}
   if(kind==2.)kE=uKitS.x*2.2+.06;
   if(kind==4.)kE=uKitS.x*.10;
@@ -137,8 +140,8 @@ function prepareGL(r){
   // three.js r160 은 셰이더 첫 줄에 확장 선언을 넣을 자리가 없어, KIT_MD 셰이더만 넘기기 직전에 선언을 맨 앞으로 옮긴다
   const put=gl.shaderSource;gl.shaderSource=function(s,t){return put.call(gl,s,t.indexOf("#define KIT_MD")<0?t:t.replace("#version 300 es\n","#version 300 es\n#extension GL_ANGLE_multi_draw : require\n"));};
 }
-function hook(m,f,depth){
-  const low=f.low,key=`kit2|${depth?"d":""}${low?"L":""}${MD?"M":""}${f.atlas?"A":""}`;
+function hook(m,f,depth,clear){
+  const low=f.low,key=`kit3|${depth?"d":""}${clear?"c":""}${low?"L":""}${MD?"M":""}${f.atlas?"A":""}`;
   m.defines=Object.assign(m.defines||{},MD?{KIT_MD:1}:{},low?{KIT_LOW:1}:{},f.atlas?{KIT_ATLAS:1}:{});
   m.userData.gwTree=1;m.userData.gpKind="kit";
   m.onBeforeCompile=sh=>{
@@ -154,8 +157,10 @@ function hook(m,f,depth){
       .replace("#include <color_fragment>","#include <color_fragment>\nkitSurface();diffuseColor.rgb*=kC;")
       .replace("#include <normal_fragment_maps>",FRAG_NORMAL)
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vKc.rgb*kE;");
+    // 비치는 유리: 비스듬할수록 하늘을 더 비추고 덜 비친다
+    if(clear)fs=fs.replace("#include <opaque_fragment>",`{float f=pow(1.-abs(dot(normal,normalize(vViewPosition))),4.);diffuseColor.a=clamp((vKb.w==16.?.62:.20)+f*.7+.35*(1.-kO)*0.,0.,.96);}\n#include <opaque_fragment>`);
     if(!low)fs=fs.replace("#include <roughnessmap_fragment>","float roughnessFactor=kR;").replace("#include <metalnessmap_fragment>","float metalnessFactor=kM;")
-      .replace("#include <lights_physical_fragment>","#include <lights_physical_fragment>\nif(vKb.w==1.)material.specularColor=vec3(.085,.10,.105);else if(vKb.w==10.)material.specularColor=max(material.specularColor,vec3(.055));");
+      .replace("#include <lights_physical_fragment>","#include <lights_physical_fragment>\nif(vKb.w==1.||vKb.w>14.5)material.specularColor=vec3(.085,.10,.105);else if(vKb.w==10.)material.specularColor=max(material.specularColor,vec3(.055));");
     fs=fs.replace("#include <aomap_fragment>",`#include <aomap_fragment>
 {float ao=mix(1.,kO,.92);reflectedLight.indirectDiffuse*=ao;reflectedLight.directDiffuse*=mix(1.,ao,.35);
 #if defined(STANDARD)
@@ -189,6 +194,11 @@ function parse(buf){
 
 const qmul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
 const _q=new T.Quaternion(),_m=new T.Matrix4(),_v=new T.Vector3(),_v2=new T.Vector3(),_p=new Float64Array(24),_dir=new T.Vector3();
+class ClearMesh extends T.Mesh{
+  constructor(f){super(f.geo,f.glass);this.fam=f;this.name="kit-"+f.name+"-glass";this.frustumCulled=false;this.matrixAutoUpdate=false;this.receiveShadow=true;this.renderOrder=2;this.userData.kit=1;this.userData.__pfDone=1;}
+  raycast(){}
+  onAfterRender(r,s,cam,g,mat){this.fam.draw(r,mat,this.fam.main,true);}
+}
 class KitMesh extends T.Mesh{
   constructor(f){super(f.geo,f.mat);this.fam=f;this.name="kit-"+f.name;this.frustumCulled=false;this.matrixAutoUpdate=false;this.castShadow=f.cast;this.receiveShadow=true;this.customDepthMaterial=f.depth;this.userData.kit=1;this.userData.__pfDone=1;}
   raycast(){}
@@ -200,7 +210,7 @@ class KitMesh extends T.Mesh{
 const table=()=>{const t=new T.DataTexture(new Uint32Array(TW*4),TW,4,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;return t;};
 class Family{
   constructor(name,D){
-    this.name=name;this.D=D;this.low=lowNow();this.parts=D.J.parts;this.idx=new Map(D.J.parts.map((p,i)=>[p.id,i]));this.cast=D.J.parts.some(p=>p.cast);
+    this.name=name;this.D=D;this.low=lowNow();this.parts=D.J.parts;this.idx=new Map(D.J.parts.map((p,i)=>[p.id,i]));this.cast=D.J.parts.some(p=>p.cast);this.hasClear=D.J.parts.some(p=>p.lods.some(l=>l[4]));
     for(const p of this.parts){const b=p.box;p.mode={"":0,x:1,xy:2,xyz:3}[p.s||""];p.c=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2];p.r=Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2;}
     const g=this.geo=new T.BufferGeometry(),P=new T.BufferAttribute(D.P,4),N=new T.BufferAttribute(D.N,4,true);
     g.setAttribute("position",P);g.setAttribute("aP",P);g.setAttribute("normal",N);g.setAttribute("aN",N);g.setAttribute("aC",new T.BufferAttribute(D.C,4,true));g.setAttribute("aT",new T.BufferAttribute(D.X,2,true));
@@ -214,10 +224,12 @@ class Family{
     const low=this.low=lowNow(),old=this.mat,oldD=this.depth;
     this.mat=hook(low?new T.MeshLambertMaterial():new T.MeshStandardMaterial({envMapIntensity:1}),this,false);this.mat.name="kit-"+this.name;
     this.depth=hook(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),this,true);
+    if(this.hasClear){this.glass?.dispose();const o={transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true};
+      this.glass=hook(low?new T.MeshLambertMaterial(o):new T.MeshStandardMaterial(o),this,false,true);this.glass.name="kit-"+this.name+"-glass";if(this.mesh2)this.mesh2.material=this.glass;}
     if(this.mesh){this.mesh.material=this.mat;this.mesh.customDepthMaterial=this.depth;}
     if(old){old.dispose();oldD.dispose();}
   }
-  mount(scene){if(this.mesh)return;this.materials();this.mesh=new KitMesh(this);scene.add(this.mesh);if(this.D.J.atlas)loadAtlas(this);}
+  mount(scene){if(this.mesh)return;this.materials();this.mesh=new KitMesh(this);scene.add(this.mesh);if(this.hasClear)scene.add(this.mesh2=new ClearMesh(this));if(this.D.J.atlas)loadAtlas(this);}
   grow(n){
     if(n<=this.cap)return;let cap=Math.max(256,this.cap);while(cap<n)cap*=2;
     const H=Math.ceil(cap*3/TW),a=new Float32Array(TW*H*4);if(this.rows)a.set(this.rows);this.rows=a;this.cap=Math.floor(TW*H/3);
@@ -264,7 +276,7 @@ class Family{
   add(k,x,y,z,o){let i;if(this.free.length)i=this.free.pop();else{i=this.n++;if(this.n>this.cap)this.grow(this.n);}this.write(i,k,x,y,z,o);this.on[i]=1;this.cell(i);this.stamp++;return i;}
   // 카메라에 보이는 자리를 부품과 단계별로 늘어놓는다. 조금 넓게 잡아 카메라가 살짝 움직인 동안은 다시 쓴다
   list(r,cam,o,shadow){
-    this.flush(r);const e=cam.matrixWorld.elements,px=e[12],py=e[13],pz=e[14];_dir.set(e[8],e[9],e[10]);
+    this.flush(r);if(!shadow)U.uKitT.value=performance.now()/1000%3600;const e=cam.matrixWorld.elements,px=e[12],py=e[13],pz=e[14];_dir.set(e[8],e[9],e[10]);
     const pe=cam.projectionMatrix.elements,zoom=pe[5],keep=shadow?1.5:.35;
     if(o.stamp===this.stamp&&o.zoom===zoom&&o.pos.distanceToSquared(_v.set(px,py,pz))<keep*keep&&o.dir.dot(_dir)>.99985)return;
     o.stamp=this.stamp;o.zoom=zoom;o.pos.set(px,py,pz);o.dir.copy(_dir);
@@ -299,15 +311,15 @@ class Family{
     const A=o.u.value.image.data;let at=head,d=0,tris=0;const pos=this._pos&&this._pos.length===slots?this._pos:(this._pos=new Uint32Array(slots));
     for(let s=0;s<slots;s++){if(!cnt[s])continue;const L=parts[(s/3)|0].lods[s%3];pos[s]=at;A[d]=at;o.starts[d]=L[0]*this.bytes;o.counts[d]=L[1];o.ones[d]=cnt[s];o.bases[d]=at;d++;at+=cnt[s];tris+=L[1]/3*cnt[s];}
     for(let i=0;i<n;i++)A[pos[sl[i]]++]=ids[i];
-    o.draws=d;o.tris=tris;o.inst=n;o.u.value.needsUpdate=true;
-    if(o.arr===undefined||o.arr.s.length<d){const m=Math.max(64,d*2);o.arr={s:new Int32Array(m),c:new Int32Array(m),n:new Int32Array(m)};}
-    for(let i=0;i<d;i++){o.arr.s[i]=o.starts[i];o.arr.c[i]=o.counts[i];o.arr.n[i]=o.ones[i];}
+    o.draws=d;o.tris=tris;o.inst=n;o.u.value.needsUpdate=true;o.clear=0;
+    if(o.arr===undefined||o.arr.s.length<d){const m=Math.max(64,d*2);o.arr={s:new Int32Array(m),c:new Int32Array(m),n:new Int32Array(m),cs:new Int32Array(m),cc:new Int32Array(m)};}
+    let i=0;for(let s=0;s<slots;s++){if(!cnt[s])continue;const L=parts[(s/3)|0].lods[s%3];o.arr.s[i]=o.starts[i];o.arr.c[i]=o.counts[i];o.arr.n[i]=o.ones[i];o.arr.cs[i]=(L[0]+L[1])*this.bytes;o.arr.cc[i]=L[4]||0;o.clear+=(L[4]||0)/3*cnt[s];i++;}
   }
-  draw(r,mat,o){
-    const d=o.draws;if(!d)return;const p=r.properties.get(mat).currentProgram;if(!p)return;const u=p.getUniforms().map.uKitBase;if(!u)return;const gl=r.getContext(),ri=r.info.render;
-    if(MD){gl.uniform1i(u.addr,0);MD.multiDrawElementsInstancedWEBGL(gl.TRIANGLES,o.arr.c,0,this.type,o.arr.s,0,o.arr.n,0,d);ri.calls++;}
-    else for(let i=0;i<d;i++){gl.uniform1i(u.addr,o.bases[i]);gl.drawElementsInstanced(gl.TRIANGLES,o.counts[i],this.type,o.starts[i],o.ones[i]);ri.calls++;}
-    ri.triangles+=o.tris;
+  draw(r,mat,o,clear){
+    const d=o.draws;if(!d||clear&&!o.clear)return;const S=clear?o.arr?.cs:o.arr.s,C=clear?o.arr.cc:o.arr.c;const p=r.properties.get(mat).currentProgram;if(!p)return;const u=p.getUniforms().map.uKitBase;if(!u)return;const gl=r.getContext(),ri=r.info.render;
+    if(MD){gl.uniform1i(u.addr,0);MD.multiDrawElementsInstancedWEBGL(gl.TRIANGLES,C,0,this.type,S,0,o.arr.n,0,d);ri.calls++;}
+    else for(let i=0;i<d;i++){if(!C[i])continue;gl.uniform1i(u.addr,o.bases[i]);gl.drawElementsInstanced(gl.TRIANGLES,C[i],this.type,S[i],o.ones[i]);ri.calls++;}
+    ri.triangles+=clear?o.clear:o.tris;
   }
 }
 API.eye=new T.Vector3();
@@ -361,6 +373,9 @@ API.batch=name=>{
     done(){return this;},remove(){for(const i of ids.splice(0))f.drop(i);},show(v){for(const i of ids)f.on[i]=v?1:0;f.stamp++;},hide(i,v=true){f.on[ids[i]]=v?0:1;f.stamp++;},
     set(i,x,y,z,o,id){const j=ids[i],k=id?f.idx.get(id):f.part[j];const c=f.cells.get(f.home[j]);if(c){const q=c.ids.indexOf(j);if(q>=0)c.ids.splice(q,1);if(!c.ids.length)f.cells.delete(c.key);}f.write(j,k,x,y,z,o);f.cell(j);f.stamp++;}};
 };
+// 어느 자리 둘레의 부품을 치운다(건물 새로 짓기, 다른 모듈의 큰 물건). keep(부품 id)이 참이면 남긴다
+API.clear=(x,z,rad,keep)=>{let n=0;for(const f of Object.values(API.families)){if(!f.ball)continue;for(let a=Math.floor((x-rad)/CELL);a<=Math.floor((x+rad)/CELL);a++)for(let b=Math.floor((z-rad)/CELL);b<=Math.floor((z+rad)/CELL);b++){
+  const c=f.cells.get(a*8192+b);if(c)for(const i of c.ids){const q=i*F;if(f.on[i]&&Math.hypot(f.rows[q]-x,f.rows[q+2]-z)<rad&&!keep?.(f.parts[f.part[i]].id)){f.on[i]=0;f.stamp++;n++;}}}}return n;};
 // 따로 움직이는 물건(차단기 팔, 문)에 쓸 보통 메시용 모양. 늘어나는 부품은 size 로 편다
 API.geometry=(name,id,lod=0,size)=>{
   const f=API.families[name];if(!f)return null;const k=f.idx.get(id);if(k===undefined)return null;const p=f.parts[k],L=p.lods[Math.min(lod,p.lods.length-1)],{P,N,C,X,idx}=f.D,n=L[3],o=L[2];
@@ -368,7 +383,7 @@ API.geometry=(name,id,lod=0,size)=>{
   for(let i=0;i<n;i++){const v=o+i,m=P[v*4+3]&16383,ao=.4+.6*(N[v*4+3]/254+.5);for(let a=0;a<3;a++){pos[i*3+a]=P[v*4+a]/32767*p.e;nor[i*3+a]=N[v*4+a]/127;col[i*3+a]=lin(C[v*4+a])*ao;}
     if(p.mode){pos[i*3]+=(X[v*2]/65535-.5)*S[0];if(p.mode>1)pos[i*3+1]+=X[v*2+1]/65535*S[1];if(p.mode===3)pos[i*3+2]+=((m>>6)/255-.5)*S[2];}}
   const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3));g.setAttribute("color",new T.BufferAttribute(col,3));
-  g.setIndex(Array.from(idx.subarray(L[0],L[0]+L[1]),i=>i-o));g.computeBoundingSphere();g.computeBoundingBox();return g;
+  g.setIndex(Array.from(idx.subarray(L[0],L[0]+L[1]+(L[4]||0)),i=>i-o));g.computeBoundingSphere();g.computeBoundingBox();return g;
 };
 API.stats=()=>{const o={md:!!MD,detail:U.uKitS.value.w===1,families:{}};for(const [k,f] of Object.entries(API.families))o.families[k]={parts:f.parts.length,placed:f.n-f.free.length,cells:f.cells.size,main:[f.main.draws,f.main.inst,Math.round(f.main.tris)],shadow:[f.shade.draws,f.shade.inst,Math.round(f.shade.tris)]};return o;};
 (function go(n){if(start()||n>900)return;setTimeout(()=>go(n+1),200);})(0);
