@@ -1869,7 +1869,7 @@ if(EDGES){
     return inside;
   });
   const free=(x,z,ux,uz)=>{
-    if(!inCampus(x,z)||ras(x+ux*1.15,z+uz*1.15)&5||ras(x+ux*.6,z+uz*.6)&4||B(x+ux*.35,z+uz*.35)||inYard(x+ux*.4,z+uz*.4))return false;
+    if(!inCampus(x,z)||ras(x+ux*1.15,z+uz*1.15)&5||ras(x+ux*.6,z+uz*.6)&4||B(x+ux*.35,z+uz*.35)||inYard(x+ux*.4,z+uz*.4)||window.Survey?.lot?.(x+ux*.7,z+uz*.7))return false;
     return Math.abs(gH(x+ux*.4,z+uz*.4)-gH(x-ux*.4,z-uz*.4))<.3;
   };
   const strips=[];

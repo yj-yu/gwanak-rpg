@@ -29,6 +29,8 @@
       for(let i=1;i<line.length;i++)owned.add(segmentKey(line[i-1],line[i]));
     const g = window.__g, T = window.THREE, walks = window.CampusWalkways;
     if (!g || !walks) return;
+    // 답사로 폭을 잰 길의 보도와 겹치는 토막은 두 번 깔지 않는다
+    for(const [i,ks] of window.Survey?.skips||[]){const p=g.D.r[i]?.p;if(p)for(const k of ks)if(p[k+1])owned.add(segmentKey(p[k],p[k+1]));}
     const [xmin, zmin, xmax, zmax] = g.D.bounds;
     const chunks = new Map();
     const texture=window.NatureKit.trailSoilTexture(g.renderer);

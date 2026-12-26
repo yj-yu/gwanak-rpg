@@ -106,6 +106,7 @@ def check(J,size):
     keep('cut',lambda c:c['k'] and set(c['k'])<=set(CUT) and poly(c['p'],2) and .5<=c.get('w',3)<=20,none)
     keep('stairs',lambda s:s['t'] in ST and poly([s['a'],s['b']],2) and .6<=s['w']<=30 and 0<=s.get('n',0)<=80 and s.get('rail','none') in RL and .8<=math.dist(s['a'],s['b'])<=40,lambda s:'건물 안' if bld(*s['a']) and bld(*s['b']) else None)
     keep('roads',lambda q:isinstance(q['r'],int) and 0<=q['r']<len(D['r']) and D['r'][q['r']]['t'] in WD and 1.5<=q['half']<=12 and all(0<=q.get(k,0)<=8 for k in ('left','right')) and 0<=q.get('lanes',0)<=8 and 0<=q.get('parking',0)<=3 and (not q.get('p') or poly(q['p'],2)),lambda q:moved(q) if q.get('p') else None)
+    keep('ways',lambda q:isinstance(q['r'],int) and D['r'][q['r']]['t'] in ('footway','path','pedestrian','steps','cycleway','track') and .8<=q['w']<=30,none)
     keep('gone',lambda q:isinstance(q['b'],int) and 0<=q['b']<len(D['b']) and not D['b'][q['b']]['d'] and q.get('why'),none)
     keep('drains',lambda q:isinstance(q['r'],int) and D['r'][q['r']]['t'] in WD and q['side'] in ('left','right') and .25<=q.get('w',.5)<=.9 and all(len(q[k])==2 for k in 'ab' if k in q),none)
     keep('walks',lambda w:w['t'] in WK and poly(w['p'],2) and .8<=w.get('w',2.5)<=30,none)
@@ -143,24 +144,34 @@ def kit(L):
         o.setdefault(PARTS[p[0]],{}).setdefault(p[0],[]).append([i10(p[1]),i10(p[2]),round(p[3])]+tail(round(e.get('s',1)*100) if e.get('s',1)!=1 else 0,rgb(e.get('c'))))
     return o
 def twins(roads):
-    """답사한 길의 보도와 겹쳐 따로 적힌 보행로 번호: 길이의 8할 넘게 그 보도 띠 안을 나란히 지나는 것"""
-    o=set()
+    """답사한 길의 보도와 겹쳐 따로 적힌 보행로. 그 보도 띠 안을 나란히 지나는 길이가 8할을 넘으면 통째로, 아니면 겹친 토막 번호만"""
+    L=[];o=[];part=[]
     for q in roads:
-        P=q.get('p') or D['r'][q['r']]['p'];seg=[(a,b) for a,b in zip(P,P[1:]) if math.dist(a,b)>.01];lo=min(p[0] for p in P)-20;hi=max(p[0] for p in P)+20;lz=min(p[1] for p in P)-20;hz=max(p[1] for p in P)+20
-        for i,w in enumerate(D['r']):
-            if w['t'] not in ('footway','path','pedestrian') or w.get('tu') or i in o or not all(lo<c[0]<hi and lz<c[1]<hz for c in w['p']):continue
-            s=[(a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n) for a,b in zip(w['p'],w['p'][1:]) for n in [max(1,int(math.dist(a,b)/3))] for k in range(n)]
-            if len(s)<6:continue
-            hit=0
-            for x,z in s:
-                m=(1e9,0)
-                for a,b in seg:
-                    dx,dz=b[0]-a[0],b[1]-a[1];L=math.hypot(dx,dz);t=max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/L/L));d=math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)
-                    if d<m[0]:m=(d,((x-a[0])*-dz+(z-a[1])*dx)/L)  # 양수면 오른쪽
-                width=q.get('right' if m[1]>0 else 'left',2.8)
-                if width and q['half']-1<m[0]<q['half']+width+1.4:hit+=1
-            if hit/len(s)>.8:o.add(i)
-    return sorted(o)
+        P=q.get('p') or D['r'][q['r']]['p']
+        for a,b in zip(P,P[1:]):
+            l=math.dist(a,b)
+            if l>.01:L.append((a,b,l,q,q['half']+4.5))
+    def beside(x,z,u,v):
+        m=None;e=1e9
+        for a,b,l,q,r in L:
+            if not(min(a[0],b[0])-r<x<max(a[0],b[0])+r and min(a[1],b[1])-r<z<max(a[1],b[1])+r):continue
+            dx,dz=(b[0]-a[0])/l,(b[1]-a[1])/l;t=max(0,min(l,(x-a[0])*dx+(z-a[1])*dz));d=math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)
+            if abs(dx*u+dz*v)<.82:continue
+            w=q.get('right' if (x-a[0])*-dz+(z-a[1])*dx>0 else 'left',2.8)
+            if w and q['half']-1<d<q['half']+w+1.4 and d<e:m,e=q,d
+        return m is not None
+    for i,w in enumerate(D['r']):
+        if w['t'] not in ('footway','path','pedestrian') or w.get('tu') or len(w['p'])<2:continue
+        S=[]
+        for a,b in zip(w['p'],w['p'][1:]):
+            l=math.dist(a,b) or 1;n=max(1,int(l/3));u,v=(b[0]-a[0])/l,(b[1]-a[1])/l
+            S.append((sum(beside(a[0]+u*l*(k+.5)/n,a[1]+v*l*(k+.5)/n,u,v) for k in range(n))/n,l))
+        T=sum(l for _,l in S);H=sum(f*l for f,l in S)
+        if T>12 and H/T>.8:o.append(i)
+        else:
+            k=[j for j,(f,l) in enumerate(S) if f>.8]
+            if sum(S[j][1] for j in k)>=15:part.append([i,k])
+    return o,part
 def kerb(q):
     """격자 측구: 길 번호와 쪽으로 적은 것을 턱 선으로 바꾼다. a, b 가 있으면 그 사이만"""
     w=WIDTH.get(q['r'],{});P=w.get('p') or D['r'][q['r']]['p'];h=w.get('half') or WD[D['r'][q['r']]['t']];s=1 if q['side']=='right' else -1;S=[0]
@@ -186,8 +197,9 @@ def survey(all):
     seen=[J for J in all if J.get('survey') or J.get('cut') or J.get('walks') or J.get('kit')]
     c+=[[3,24,flat(q['p'])] for J in seen for q in J['fences']]+[[7,26,flat(q['p'])] for J in seen for q in J['walls']]
     w=[[WK.index(q['t']),i10(q.get('w',2.5)),flat(q['p'])] for J in all for q in J.get('walks',[])]
+    hide,skip=twins([q for J in all for q in J.get('roads',[])])
     return ('/* 로드뷰 답사로 적은 뺄 것과 보도 포장. tools/dressing_build.py 생성물이라 손대지 않는다(자료는 dressing/src). 읽는 쪽은 survey.js */\n'
-      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'roads':[[q['r'],i10(q['half']),i10(q['left']) if 'left' in q else -1,i10(q['right']) if 'right' in q else -1]+tail(q.get('lanes',0),i10(q.get('parking',0))) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[]) if q.get('p')],'hide':twins([q for J in all for q in J.get('roads',[])]),'drains':[[i10(q.get('w',.5)),28,flat(kerb(q))] for J in all for q in J.get('drains',[])],'gone':[q['b'] for J in all for q in J.get('gone',[])]},separators=(',',':'))+';\n')
+      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'roads':[[q['r'],i10(q['half']),i10(q['left']) if 'left' in q else -1,i10(q['right']) if 'right' in q else -1]+tail(q.get('lanes',0),i10(q.get('parking',0))) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[]) if q.get('p')],'hide':hide,'skip':skip,'ways':[[q['r'],q['w']] for J in all for q in J.get('ways',[])],'lots':[flat(q['p']) for J in all for q in J.get('ground',[]) if q['t']=='asphalt'],'drains':[[i10(q.get('w',.5)),28,flat(kerb(q))] for J in all for q in J.get('drains',[])],'gone':[q['b'] for J in all for q in J.get('gone',[])]},separators=(',',':'))+';\n')
 def pack(J):
     def rows(l):
         T={}

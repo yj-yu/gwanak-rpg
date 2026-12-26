@@ -7,7 +7,7 @@
 (function(root){
 "use strict";
 const D=root.SurveyData,off=!D||/[?&]survey=0/.test(root.location?.search||""),C=16;
-const API=root.Survey={off,mask:0,kinds:D?.k||[],paves:D?.t||[],walks:[],cut:()=>false,pave:()=>0,drain:()=>0,road:()=>undefined,apply(){},hidden:()=>false};
+const API=root.Survey={off,mask:0,kinds:D?.k||[],paves:D?.t||[],walks:[],cut:()=>false,pave:()=>0,drain:()=>0,lot:()=>false,skips:[],road:()=>undefined,apply(){},hidden:()=>false};
 if(off)return;
 const line=f=>{const o=[];let x=0,z=0;for(let i=0;i<f.length;i+=2){x+=f[i];z+=f[i+1];o.push([x/10,z/10]);}return o;};
 const key=(i,j)=>i*8192+j,BIT=Object.fromEntries(D.k.map((k,i)=>[k,1<<i]));
@@ -20,7 +20,12 @@ API.road=r=>ROAD.get(r);// 길 번호(campus.json 의 r 순서)의 잰 폭
 // 중심선이 실제 포장과 어긋난 길: 그리는 선만 옮긴다(갈림길 점은 그대로라 길찾기는 원래 선을 쓴다). index.html 이 지도를 읽은 바로 뒤 한 번 부른다
 const HIDE=new Set(D.hide||[]);API.hidden=r=>HIDE.has(r);// 답사로 폭을 잰 길의 보도와 같은 것을 따로 그린 보행로(지도에 둘로 적힌 것): 그리지 않는다
 const DRAIN=grid(D.drains||[]);API.drain=(x,z)=>DRAIN.size?hit(DRAIN,x,z,()=>true)/10:0;// 턱 앞 격자 덮개 측구의 폭(m), 없으면 0
-API.apply=map=>{for(const i of D.gone||[])if(map.b[i])map.b[i].p=[];// 지도에는 있지만 실물에 없는 건물: 외곽선을 비워 세우지 않는다(번호는 그대로)
+// 답사한 아스팔트 마당: 길과 한 면이라 턱을 두지 않는다
+const LOT=(D.lots||[]).map(f=>{const p=line(f);return {p,x0:Math.min(...p.map(q=>q[0])),x1:Math.max(...p.map(q=>q[0])),z0:Math.min(...p.map(q=>q[1])),z1:Math.max(...p.map(q=>q[1]))};});
+API.lot=(x,z)=>LOT.some(({p,x0,x1,z0,z1})=>{if(x<x0||x>x1||z<z0||z>z1)return false;let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;});
+API.skips=D.skip||[];// 일부만 보도와 겹치는 보행로: [길 번호, 그리지 않을 토막 번호들]
+API.apply=map=>{for(const [r,w] of D.ways||[])if(map.r[r])map.r[r].width=w;// 잰 보행로와 계단 폭
+  for(const i of D.gone||[])if(map.b[i])map.b[i].p=[];// 지도에는 있지만 실물에 없는 건물: 외곽선을 비워 세우지 않는다(번호는 그대로)
   for(const [r,f] of D.paths||[])if(map.r[r])map.r[r].displayPath=line(f);};
 API.cut=(k,x,z)=>{const b=typeof k==="number"?k:BIT[k]||0;return (API.mask&b)!==0&&hit(CUT,x,z,v=>(v&b)!==0)!==0;};
 API.pave=(x,z)=>WALK.size?hit(WALK,x,z,()=>true):0;API.walks=D.walks.map(([t,w,f])=>({t,w:w/10,p:line(f)}));
