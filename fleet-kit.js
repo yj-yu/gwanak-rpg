@@ -8,7 +8,7 @@
 (function(){
 "use strict";
 const T=window.THREE,QS=new URLSearchParams(window.location?.search||"");
-const API=window.FleetKit={off:!T||!window.Kit||window.Kit.off||QS.get("kitcars")==="0",ready:false,has:()=>false,when:()=>Promise.resolve(false)};
+const API=window.FleetKit={off:!T||!!window.__lean||!window.Kit||window.Kit.off||QS.get("kitcars")==="0",ready:false,has:()=>false,when:()=>Promise.resolve(false)};
 if(API.off)return;
 
 /* ───────── 이름마다 쓸 모양 ─────────

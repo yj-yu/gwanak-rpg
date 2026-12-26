@@ -13,7 +13,7 @@
 (function(){
 "use strict";
 const T=window.THREE,QS=new URLSearchParams(location.search);
-const API=window.CampusDressing={off:!T||QS.get("dress")==="0",ready:false,stats:{},zones:[],rebuild(){},clear:()=>true,roofAt:()=>null};
+const API=window.CampusDressing={off:!T||!!window.__lean||QS.get("dress")==="0",ready:false,stats:{},zones:[],rebuild(){},clear:()=>true,roofAt:()=>null};
 if(API.off){API.ready=true;return;}
 const MOBILE=!!window.__isMobile,LOW=MOBILE||/^(ultra)?low$/.test(QS.get("gfx")||"");
 const V=(()=>{const m=/[?&]v=([^&#]+)/.exec((document.currentScript&&document.currentScript.src)||"");return m?"?v="+m[1]:"";})();

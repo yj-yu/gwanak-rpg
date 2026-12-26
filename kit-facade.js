@@ -10,7 +10,7 @@
    밤에는 현관 등, 벽등, 투광등(lamp 재질)이 저절로 켜진다. ?kitfacade=0 끄기. 점검 tests/kit-facadetest.js */
 (function(){
 "use strict";
-const QS=new URLSearchParams(location.search),API=window.KitFacade={ready:false,off:QS.get("kitfacade")==="0"||!window.Kit||!!Kit.off,stats:{buildings:0,placed:0,skipped:[],ms:0,max:0,steps:0,slow:0}};
+const QS=new URLSearchParams(location.search),API=window.KitFacade={ready:false,off:!!window.__lean||QS.get("kitfacade")==="0"||!window.Kit||!!Kit.off,stats:{buildings:0,placed:0,skipped:[],ms:0,max:0,steps:0,slow:0}};
 if(API.off){API.ready=true;return;}
 const SRC=document.currentScript?.src||location.href,V=(/[?&]v=([^&#]+)/.exec(SRC)||[])[1],FILE=new URL("kit/facade-place.gz",SRC).href+(V?"?v="+V:""),FAM="facade",list=[];
 async function read(){

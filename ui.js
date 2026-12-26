@@ -318,7 +318,7 @@ function init(){const h=$("hud"),side=$("side");if(!h)return setTimeout(init,300
   eyeBtn=document.createElement("button");eyeBtn.type="button";eyeBtn.innerHTML=EYEOFF;eyeBtn.title=eyeBtn.ariaLabel="화면 UI 숨기기 (H)";eyeBtn.onclick=()=>setClean(true);
   box.append(foldBtn,eyeBtn);h.prepend(box);
   eyeFloat=document.createElement("button");eyeFloat.type="button";eyeFloat.id="ui-eye";eyeFloat.innerHTML=EYE+"<span>UI 보이기 <kbd>H</kbd></span>";eyeFloat.title="화면 UI 다시 보이기 (H)";eyeFloat.hidden=true;eyeFloat.onclick=()=>setClean(false);document.body.appendChild(eyeFloat);
-  setFold(st.fold===undefined?true:st.fold);if(st.clean)setClean(true);
+  setFold(st.fold===undefined?true:st.fold);if(st.clean&&!window.__isMobile)setClean(true);else st.clean=false;/* 휴대폰은 숨긴 채로 다시 시작하지 않는다 */
   if(side){/* 칸 제목을 누르면 접고 편다 */
     if(st.side===false&&innerWidth>=760)side.hidden=true;
     const tog=e=>{const h2=e.target.closest("#side>section>h2");if(!h2||e.target.closest("button,a,input,select"))return;const sec=h2.parentNode;const k=sec.dataset.uik||secKey(sec);if(!k)return;
