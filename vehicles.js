@@ -598,9 +598,9 @@ function ejectNPC(car,mesh,newBody){
   showPull(car,window.FleetTransit?.officerOf(car.id),-1,{x,z},newBody);
 }
 function dismount(force){if(!D.on)return false;
-  if(!force&&D.id==="drone"&&!DroneFlight.canExit(D,droneEnvironment(D))){toast(L("드론을 평평한 빈 공간에 착륙시키고 정지하세요.","Land the drone on clear, level ground and stop."));return true;}
+  if(!force&&D.id==="drone"&&!DroneFlight.canExit(D,droneEnvironment(D))){startDroneLanding();return true;}
   if(!force&&D.alt>.4){toast(L("착지한 뒤에 내릴 수 있어요.","Land before getting out."));return true;}
-  const dest=landing();
+  const dest=landing()||(D.id==="drone"?G.freeSpot(D.x+2.8,D.z,D.x,D.z):null);
   if(!dest&&!force){toast(L("차 옆에 내릴 공간이 필요해요.","Leave room beside the vehicle to get out."));return true;}
   if(D.shared){
     rides()?.request("leave",D.shared,undefined,!force);
@@ -635,7 +635,7 @@ function finishExit(force,dest,exitSpeed){
       coasting.set(D.mesh,{...exitPose,id:car?.id??D.id,mesh:D.mesh,parked,campus:!!car,v:exitSpeed,startSpeed:exitSpeed,age:0,distance:0});
     }
   }
-  D.on=false;D.shared=null;D.role=null;D.mesh=null;D.source=null;D.campus=null;D.v=0;D.steer=0;D.steerRad=0;D.dynPitch=0;D.dynRoll=0;D.drift=0;
+  D.landing=null;D.landed=false;D.on=false;D.shared=null;D.role=null;D.mesh=null;D.source=null;D.campus=null;D.v=0;D.steer=0;D.steerRad=0;D.dynPitch=0;D.dynRoll=0;D.drift=0;
   if(!P.inside&&!P.riding&&(!force||Math.hypot(P.x-D.x,P.z-D.z)<5)){P.x=px;P.z=pz;P.mt=null;P.route=[];P.mtB=null;}
   if(P.obj&&!P.inside&&!P.riding)P.obj.visible=true;
   if(!force||shared)transition(exitMesh,exitPose,P.obj,D.seatIndex,true,{x:px,z:pz},exitSpeed);
@@ -1034,9 +1034,27 @@ function blocksVehicle(x,z){
 function droneEnvironment(origin,ignoreId){
   const id=ignoreId??(origin===D?(D.shared?.id??D.id):null);
   const cars=obstacles({x:origin.x,z:origin.z,id});
-  return DroneClient.environment(G,surfY,(x,z)=>hasRoads()&&Roads.isRoad(x,z)&&!Roads.isSidewalk(x,z)&&!Roads.isCrosswalk(x,z),people(origin),cars);
+  return DroneClient.environment(G,surfY,(x,z)=>!!G.walkable(x,z),people(origin),cars);
 }
+/* 내리기를 누르면 공중이어도 알아서 내려앉은 뒤 내린다. 바로 아래에 못 앉으면 12m 안에서 가까운 빈자리를 찾는다. 조종 키를 누르면 그만둔다 */
+function startDroneLanding(){
+  if(D.landing){D.landing=null;toast(L("자동 착륙을 멈췄어요.","Automatic landing stopped."));return;}
+  const to=DroneFlight.landingSpot(D,droneEnvironment(D));
+  if(!to){toast(L("가까이에 내려앉을 빈자리가 없어요. 조금 옮겨서 다시 눌러 주세요.","No clear spot nearby. Move a little and try again."));return;}
+  D.landing=to;D.landTry=0;toast(L("착륙한 뒤 내릴게요.","Landing, then getting out."));
+}
+function autoLand(dt){// 이번 프레임을 자동 착륙이 맡았으면 true
+  if(!D.landing)return false;if(!(dt>0))return true;const env=droneEnvironment(D),next=DroneFlight.stepLanding(D,D.landing,dt,env);
+  if(next){Object.assign(D,next,{thrust:next.alt>.15?1:0,boost:false});if(D.alt<=0&&DroneFlight.canExit(D,env)){D.landing=null;D.landed=true;}}
+  else{D.v=0;D.landing=++D.landTry<20?DroneFlight.landingSpot(D,env):null;if(!D.landing)toast(L("착륙할 자리가 막혔어요. 조금 옮겨서 다시 눌러 주세요.","The landing spot is blocked. Move a little and try again."));}
+  return true;}
 function driveDrone(dt,th,st){
+  if(D.landing&&(Math.abs(th)>.2||Math.abs(st)>.2||KS[" "]||KS.control))D.landing=null;
+  if(autoLand(dt)){
+    const P=G.P;P.x=D.x;P.z=D.z;P.yaw=D.yaw;P.mt=null;P.route=[];P.mtB=null;D.pitch=0;DroneClient.place(D.mesh,D,surfY);DroneModel.update(D.mesh,dt,D.thrust>0);droneLook(dt,0);
+    if(D.landed){D.landed=false;dismount();}
+    return;
+  }
   const next=DroneClient.step(D,{throttle:D.noFuel?Math.min(.25,th):th,steer:st,ascend:!!KS[" "],descend:!!KS.control,brake:!!window.__mobBrake||th<0},dt,droneEnvironment(D));
   if(next){const distance=Math.hypot(next.x-D.x,next.z-D.z);Object.assign(D,next);fuelTick(distance);}
   else if(dt>0)D.v=0;
@@ -1438,7 +1456,7 @@ function init(g){G=g;buildUI();
   setInterval(()=>{if(!G)return;try{upkeepTick();rentTick();parkTick();syncBtns();}catch(e){console.warn("Vehicles tick",e);}},1000);}
 const wait=setInterval(()=>{const g=window.__g;if(g&&g.P&&g.D&&g.scene&&g.renderer&&window.THREE){clearInterval(wait);init(g);}},250);
 
-window.Vehicles={sharedReady:()=>!!G,droneReady,coastClearance,coastingCars:()=>coasting.values(),reportWanted,patrolContact,wanted:()=>({level:wanted.level,searching:wanted.searching,units:window.FleetTransit?.status().units||0}),CAT,condition,paintCondition,bumpBody,repair,networkImpact,setCondition,open,openRace,actionLabel,seatLabel,enterSharedWorld,sharedModel,sharedPillion,transition,sharedPlace,rememberCondition,sharedCorrection,sharedSeat,showPull,ejectNPC,pulling:body=>!!window.VehicleEntry?.pulling(body),nearby,toggleNearby,toggle,summon,dismount,driving:()=>D.on&&D.role==="driver",riding:()=>D.on,setCockpit:v=>toggleCockpit(v),cockpit:()=>!!cockpit?.on,roverRewardStatus,claimRoverReward,buy,sell,rent,giveBack,rentLeft,owned,startRace,stopRace,courses,records,netCode,avatar,forgetAvatar,wantsV,resale,
+window.Vehicles={sharedReady:()=>!!G,_drone(x,z){if(D.on&&D.id==="drone"){D.x=x;D.z=z;D.v=0;}},droneReady,coastClearance,coastingCars:()=>coasting.values(),reportWanted,patrolContact,wanted:()=>({level:wanted.level,searching:wanted.searching,units:window.FleetTransit?.status().units||0}),CAT,condition,paintCondition,bumpBody,repair,networkImpact,setCondition,open,openRace,actionLabel,seatLabel,enterSharedWorld,sharedModel,sharedPillion,transition,sharedPlace,rememberCondition,sharedCorrection,sharedSeat,showPull,ejectNPC,pulling:body=>!!window.VehicleEntry?.pulling(body),nearby,toggleNearby,toggle,summon,dismount,driving:()=>D.on&&D.role==="driver",riding:()=>D.on,setCockpit:v=>toggleCockpit(v),cockpit:()=>!!cockpit?.on,roverRewardStatus,claimRoverReward,buy,sell,rent,giveBack,rentLeft,owned,startRace,stopRace,courses,records,netCode,avatar,forgetAvatar,wantsV,resale,
   state:()=>({on:D.on,hp:D.on?condition(D):null,role:D.role||null,id:D.id,alt:D.alt||0,thrust:D.thrust||0,boost:!!D.boost,roof:!!D.roofOpen,cockpit:!!cockpit?.on,source:D.source,x:D.x,z:D.z,yaw:D.yaw,v:D.v,kmh:Math.round(Math.abs(D.v)*KMH),pitch:D.pitch,onRoad:D.on?onRoad(D.x,D.z):null,park:parkState(),
     race:R.on?{course:R.c.id,phase:R.phase,t:R.t,cp:R.cp,n:R.c.cps.length}:null,own:owned()}),
   setGhost:(cid,g)=>{GOV=cid&&g?{cid,g}:null;},ghostOf:cid=>GHOST[cid]||null,

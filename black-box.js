@@ -48,9 +48,9 @@ const me={t0:T0,beat:T0,vis:!document.hidden,stage:"boot",play:false,lost:false,
 const B=window.BlackBox={prev,hist,safe,recent,me,BAD,live,note,report,open,setSafe(v){LS&&set(LS,"safe",v);},pref,crashed:!!prev&&BAD.includes(prev.kind)};
 const save=()=>{if(LS)set(LS,"cur."+tab,me);};
 function note(kind,text){const s=Math.round((Date.now()-T0)/1000),l=me.ev[me.ev.length-1];text=String(text||"").slice(0,160);if(l&&l[1]===kind&&l[2]===text){l[3]=(l[3]||1)+1;l[0]=s;}else{me.ev.push([s,kind,text]);if(me.ev.length>14)me.ev.shift();}me.beat=Date.now();save();}
-let canB=0,frame=0,frameAt=performance.now(),n=0,lastTick=performance.now();
+let canB=0,canAt=-1e9,frame=0,frameAt=performance.now(),n=0,lastTick=performance.now();
 function live(){
-  const g=window.__g,R=g?.renderer,h=performance.memory;if(n%4===0)canB=canvas();
+  const g=window.__g,R=g?.renderer,h=performance.memory;if(performance.now()-canAt>5000){canAt=performance.now();canB=canvas();}
   const m={heap:h?Math.round(h.usedJSHeapSize/MB):null,cap:h?Math.round(h.jsHeapSizeLimit/MB):null,tex:Math.round(mem.tex/MB),buf:Math.round(mem.buf/MB),rb:Math.round(mem.rb/MB),can:Math.round(canB/MB),nt:R?R.info.memory.textures:0,ng:R?R.info.memory.geometries:0};
   m.sum=m.tex+m.buf+m.rb+m.can+(m.heap||0);return m;}
 function stage(){const g=window.__g;if(!g||!g.renderer)return "boot";const l=document.getElementById("loading");if(l&&!l.hidden)return "load";if(window.GameMenu?.titleOn)return "title";return "play";}
@@ -67,7 +67,7 @@ setInterval(tick,1000);save();
 /* ───────── 사건 ───────── */
 const src=s=>(String(s||"").split("\n").map(l=>(/([\w.-]+\.(?:js|html))[^:\s]*:(\d+)/.exec(l)||[]).slice(1,3).join(":")).filter(x=>x&&!x.startsWith("black-box"))[0]||"");
 addEventListener("webglcontextlost",e=>{if(e.target?.id!=="c")return;me.lost=true;note("gl-lost",e.statusMessage||"");},true);
-addEventListener("webglcontextrestored",e=>{if(e.target?.id!=="c")return;me.lost=false;mem.tex=mem.buf=mem.rb=0;note("gl-back");},true);
+addEventListener("webglcontextrestored",e=>{if(e.target?.id!=="c"||!me.lost)return;me.lost=false;mem.tex=mem.buf=mem.rb=0;note("gl-back");},true);
 addEventListener("error",e=>{if(!e.message)return;me.err++;note("error",e.message.slice(0,110)+" "+(e.filename?e.filename.replace(/^.*\//,"").split("?")[0]+":"+e.lineno:""));});
 addEventListener("unhandledrejection",e=>{me.err++;const r=e.reason;note("error",String(r?.message||r).slice(0,110)+" "+src(r?.stack));});
 document.addEventListener("visibilitychange",()=>{me.vis=!document.hidden;lastTick=performance.now();note(document.hidden?"hide":"show");});

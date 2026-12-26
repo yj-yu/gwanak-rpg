@@ -31,6 +31,17 @@ function regress(api){
   const noPad={...env,landing:()=>false};
   p=run({...start,alt:5},{lift:-1},3,noPad);
   ok(near(p.alt,2.4)&&!api.canExit(p,noPad),"invalid landing holds");
+  // automatic landing: own spot, then the nearest clear pad, never through a building
+  const settle=(q,e)=>{for(let i=0;i<400&&!api.canExit(q,e);i++){const to=api.landingSpot(q,e);if(!to)return null;q=api.stepLanding(q,to,.05,e);if(!q)return null;}return q;};
+  p=settle({...start,alt:20,v:9},env);
+  ok(p&&p.x===0&&p.z===0&&p.alt<=.15,"auto landing straight down");
+  const busy={...env,landing:(x,z)=>x>4};
+  p=settle({...start,alt:6},busy);
+  ok(p&&p.x>6&&api.canExit(p,busy),"auto landing moves to a clear pad");
+  const wall={...env,landing:(x,z)=>x>8,roof:(x,z)=>x>1&&x<8?15:null};
+  p=settle({...start,alt:3},wall);
+  ok(p&&p.x>10&&api.canExit(p,wall),"auto landing climbs over a roof");
+  ok(api.landingSpot({...start,alt:6},noPad)===null,"no pad nearby");
   const steep={...env,ground:(x,z)=>z*.5};
   p=run({...start,alt:10},{forward:1},2,steep);
   ok(near(p.alt,10)&&p.z>10&&!p.blocked,"terrain following over grade");
