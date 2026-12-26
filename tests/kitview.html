@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><title>관악 부품 상자 보기</title>
+<style>html,body{margin:0;background:#222;overflow:hidden}canvas{display:block}#t{position:fixed;left:8px;top:6px;font:12px/1.4 monospace;color:#fff;text-shadow:0 1px 2px #000;white-space:pre}</style>
+<div id="t"></div><script src="../three.min.js"></script><script src="../kit.js"></script>
+<script>
+/* 부품만 따로 띄워 보는 화면(게임 없이). tools/kitview.cjs 가 쓴다.
+   view({family,parts:[id 또는 {id,s,size,c,age,yaw}],lod,gap,rows,dir:[x,y,z],fov,zoom,night,wet,snow,label,wall}) */
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setPixelRatio(1);R.setSize(innerWidth,innerHeight);document.body.appendChild(R.domElement);
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.95;
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(35,innerWidth/innerHeight,.05,2000);
+const sky=new THREE.Mesh(new THREE.SphereGeometry(900,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{k:{value:1}},vertexShader:"varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+ fragmentShader:"varying vec3 d;uniform float k;void main(){vec3 n=normalize(d);float h=max(n.y,0.);vec3 c=mix(vec3(.72,.80,.88),vec3(.16,.34,.66),pow(h,.55));float cl=smoothstep(.45,.75,sin(n.x*5.+sin(n.z*7.))*.5+.5)*smoothstep(.02,.3,h);c=mix(c,vec3(.95),cl*.55);if(n.y<0.)c=mix(vec3(.50,.50,.47),vec3(.24,.24,.22),min(1.,-n.y*3.));float s=pow(max(dot(n,normalize(vec3(.5,.72,.62))),0.),900.);gl_FragColor=vec4((c+s*20.)*k,1.);}"}));
+S.add(sky);
+const sun=new THREE.DirectionalLight(0xfff0da,3.1);sun.position.set(20,29,25);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;S.add(sun,sun.target);const hemi=new THREE.HemisphereLight(0xbdd3ee,0x6b665c,.55);S.add(hemi);
+const gm=new THREE.MeshStandardMaterial({color:0x6d6d6a,roughness:.95});gm.onBeforeCompile=s=>{s.vertexShader="varying vec3 gw;\n"+s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\ngw=(modelMatrix*vec4(position,1.)).xyz;");s.fragmentShader="varying vec3 gw;\n"+s.fragmentShader.replace("#include <color_fragment>","vec2 q=abs(fract(gw.xz)-.5);float l=smoothstep(.485,.497,max(q.x,q.y));diffuseColor.rgb*=1.-l*.35;")};
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,400).rotateX(-Math.PI/2),gm);ground.receiveShadow=true;S.add(ground);
+const wall=new THREE.Mesh(new THREE.PlaneGeometry(400,60).translate(0,28,0),new THREE.MeshStandardMaterial({color:0xb9ae9e,roughness:.95}));wall.receiveShadow=true;wall.visible=false;S.add(wall);
+const pm=new THREE.PMREMGenerator(R);const env=()=>{const s=new THREE.Scene();s.add(sky.clone());S.environment=pm.fromScene(s,0,1,1000).texture;};env();
+Kit.scene=S;Kit.renderer=R;Kit.camera=C;Kit.start();
+let batch=null;
+window.view=async o=>{
+  const f=await Kit.load(o.family);if(!f)return {error:"묶음 없음"};if(batch)batch.remove();batch=Kit.batch(o.family);wall.visible=!!o.wall;
+  const ids=(o.parts&&o.parts.length?o.parts:f.parts.map(p=>p.id)).map(p=>typeof p==="string"?{id:p}:p),rows=o.rows||Math.max(1,Math.round(Math.sqrt(ids.length/2.2))),per=Math.ceil(ids.length/rows);
+  let z=0,W=0,H=0,D=0,names=[],first=0;
+  for(let r=0;r<rows;r++){let x=0,deep=0;const row=ids.slice(r*per,r*per+per).map(p=>{const P=f.parts[f.idx.get(p.id)];if(!P)return null;const b=P.box,m=P.mode,S=p.size||(m?[1.5,m>1?1.5:1,m===3?.4:1]:[1,1,1].map(()=>p.s||1));
+      return {p,P,S,w:m?S[0]+.1:(b[3]-b[0])*S[0],d:m===3?S[2]:(b[5]-b[2])*S[2],h:m>1?S[1]:b[4]*S[1],cx:m?0:(b[0]+b[3])/2*S[0],cz:m===3?0:(b[5]+b[2])/2*S[2]};}).filter(Boolean);
+    const tot=row.reduce((a,q)=>a+q.w,0)+(row.length-1)*(o.gap??.5);x=-tot/2;for(const q of row)deep=Math.max(deep,q.d);if(r)z-=deep/2+(o.gap??.5);else first=deep/2;
+    for(const q of row){const X=x+q.w/2;batch.put(q.p.id,X-q.cx,o.lift||0,z-(o.wall?0:q.cz),{size:q.P.mode?q.S:undefined,s:q.P.mode?undefined:q.p.s,c:q.p.c,age:q.p.age,yaw:q.p.yaw,seed:q.p.seed});names.push(q.p.id);x+=q.w+(o.gap??.5);H=Math.max(H,q.h);}
+    W=Math.max(W,tot);z-=deep/2;D=first-z;}
+  batch.done();if(o.lod!=null)for(const p of f.parts){p._l=p._l||p.lods;p.lods=[0,1,2].map(()=>p._l[Math.min(o.lod,p._l.length-1)]);}else for(const p of f.parts)if(p._l)p.lods=p._l;f.stamp++;
+  // 물건들의 상자 여덟 모서리가 화면에 다 들어오는 거리
+  const lift=o.lift||0,c=new THREE.Vector3(0,H/2+lift,first-D/2),dir=new THREE.Vector3(...(o.dir||[-.35,.38,1])).normalize();C.fov=o.fov||32;C.updateProjectionMatrix();
+  const ty=Math.tan(C.fov*Math.PI/360),tx=ty*C.aspect,side=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),dir).normalize(),up=new THREE.Vector3().crossVectors(dir,side);let dist=0;
+  for(const i of [-1,1])for(const j of [-1,1])for(const k of [-1,1]){const v=new THREE.Vector3(i*W/2,j*H/2,k*D/2),n=v.dot(dir);dist=Math.max(dist,n+Math.abs(v.dot(side))/tx,n+Math.abs(v.dot(up))/ty);}
+  dist=dist*1.06/(o.zoom||1);C.position.copy(c).addScaledVector(dir,dist);C.lookAt(c);C.updateMatrixWorld();if(o.eye){C.position.set(...o.eye);C.lookAt(...o.look);C.updateMatrixWorld();}
+  const s=Math.max(W,H,D)*.75+1;Object.assign(sun.shadow.camera,{left:-s,right:s,top:s,bottom:-s,near:1,far:200});sun.shadow.camera.updateProjectionMatrix();sun.target.position.copy(c);sun.position.copy(c).add(new THREE.Vector3(20,29,25).multiplyScalar(1.6));sun.target.updateMatrixWorld();
+  const u=Kit.uniforms.uKitS.value,n=o.night?1:0;sun.intensity=n?.05:3.1;hemi.intensity=n?.10:.55;sky.material.uniforms.k.value=n?.03:1;env();
+  for(let i=0;i<60&&u.w!==1&&!o.low;i++)await new Promise(k=>setTimeout(k,100));
+  u.x=n;u.y=o.wet||0;Kit.snow=o.snow||0;u.z=o.snow||0;document.getElementById("t").textContent=o.label===false?"":(o.label||names.join("  "));
+  Kit.eye.copy(C.position);R.info.reset();R.info.autoReset=false;R.render(S,C);R.info.reset();R.render(S,C);R.info.autoReset=true;
+  return {calls:R.info.render.calls,tris:R.info.render.triangles,stats:Kit.stats(),gl:R.getContext().getError()};
+};
+window.ready=1;
+</script>
