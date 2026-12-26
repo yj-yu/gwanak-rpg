@@ -64,17 +64,17 @@ function rockFor(size,kind,t){const re=RSET[kind]||RSET.any;let c=ROCKS.filter(r
 /* ───────── 묶음: 심은 것을 기억해 계절마다 다시 칠하고, 통째로 지우거나 숨긴다 ───────── */
 const groups=new Set();
 class Group{
-  constructor(name){this.name=name;this.g=Kit.batch("green");this.n=Kit.batch("nature");this.items=[];this.on=true;groups.add(this);}
+  constructor(name){this.name=name;this.cut=name==="dressing"?0:(window.Survey?.mask||0)&(8|16|64);/* 실물에 없다고 적힌 자리의 생울타리, 관목, 바위는 심지 않는다. 구역 자료가 직접 적은 것은 그대로 */this.g=Kit.batch("green");this.n=Kit.batch("nature");this.items=[];this.on=true;groups.add(this);}
   // 관목. x y z 는 밑동, o: w h d(m, 없으면 기준 크기) yaw t(0~1) far
-  bush(sp,x,y,z,o={}){const nid=SP[sp]?.id||"shrub-wild",N=SIZE[nid],t=o.t??at(x,z,1),u=at(z,x,2);let w=o.w||N[0]*(.85+.3*t),h=o.h||N[1]*(.85+.3*u),d=o.d||w*(.92+.16*u);
+  bush(sp,x,y,z,o={}){if(this.cut&16&&Survey.cut(16,x,z))return;const nid=SP[sp]?.id||"shrub-wild",N=SIZE[nid],t=o.t??at(x,z,1),u=at(z,x,2);let w=o.w||N[0]*(.85+.3*t)*(o.k||1),h=o.h||N[1]*(.85+.3*u)*(o.k||1),d=o.d||w*(.92+.16*u);
     // 부품보다 훨씬 크면 잎까지 커지지 않게 여럿으로 나눈다
     const m=Math.max(w,d)/N[0],n=m>2.6?5:m>1.7?3:1;if(n===1)return this.one(sp,x,y,z,w,h,d,o.yaw??u*6.283,t,u,o.far);
     const y0=o.yaw||0,c=Math.cos(y0),s=Math.sin(y0);for(let i=0;i<n;i++){const a=i/n*6.283+t*6,q=n===5&&i===4?0:.27,lx=Math.cos(a)*w*q,lz=Math.sin(a)*d*q,X=x+lx*c+lz*s,Z=z-lx*s+lz*c,k=n===5?.52:.62;this.one(sp,X,o.level?y:Math.min(y+.25,Math.max(y-.6,gy(X,Z)-.04)),Z,w*k,h*(.86+.14*at(X,Z,3)),d*k,a,(t+i*.137)%1,at(Z,X,4),o.far);}}
   one(sp,x,y,z,w,h,d,yaw,t,u,far){this.items.push({b:1,sp,x,y,z,w,h,d,yaw,t,u,far:(far||Q.shrub)*FK});this.paint(this.items.length-1);}
   // 생울타리 한 마디: 길이 len, 높이 h, 폭 w. 가운데 자리와 방향, pitch 는 비탈 기울기
-  hedge(sp,x,y,z,yaw,len,h,w,o={}){if(sp==="euonymus"&&h32(Math.floor(x/120),Math.floor(z/120),51)%5<2)sp="privet";/* 사철나무 울타리 다섯에 둘은 겨울에 잎 지는 쥐똥나무로(추정) */const t=o.t??at(x,z,1),u=at(z,x,2);const turn=u*97%1<.5;this.items.push({sp,x,y,z,len,h,w,yaw:yaw+(turn?Math.PI:0),t,u,pitch:(turn?-1:1)*(o.pitch||0),far:(o.far||Q.shrub)*FK});this.paint(this.items.length-1);}
+  hedge(sp,x,y,z,yaw,len,h,w,o={}){if(this.cut&8&&Survey.cut(8,x,z))return;if(sp==="euonymus"&&h32(Math.floor(x/120),Math.floor(z/120),51)%5<2)sp="privet";/* 사철나무 울타리 다섯에 둘은 겨울에 잎 지는 쥐똥나무로(추정) */const t=o.t??at(x,z,1),u=at(z,x,2);const turn=u*97%1<.5;this.items.push({sp,x,y,z,len,h,w,yaw:yaw+(turn?Math.PI:0),t,u,pitch:(turn?-1:1)*(o.pitch||0),far:(o.far||Q.shrub)*FK});this.paint(this.items.length-1);}
   put(fam,id,x,y,z,o){return (fam==="green"?this.g:this.n).put(id,x,y,z,o);}
-  rock(x,y,z,size,o={}){const t=at(x,z,5),[id,s]=rockFor(size,o.kind,t),f=o.flat||1;this.n.put(id,x,y,z,{yaw:o.yaw??t*6.283,s:[s,s*f,s],age:o.age??.25+.5*at(z,x,6),tilt:o.tilt,far:(o.far||Math.min(600,Math.max(70,size*230)))*FK});}
+  rock(x,y,z,size,o={}){if(this.cut&64&&Survey.cut(64,x,z))return;const t=at(x,z,5),[id,s]=rockFor(size,o.kind,t),f=o.flat||1;this.n.put(id,x,y,z,{yaw:o.yaw??t*6.283,s:[s,s*f,s],age:o.age??.25+.5*at(z,x,6),tilt:o.tilt,far:(o.far||Math.min(600,Math.max(70,size*230)))*FK});}
   paint(i){const p=this.items[i],[id,c]=p.b?look(p.sp,season,p.t,p.u):hedgeLook(p.sp,season,p.t,p.u,p.h),N=SIZE[id],o={c,age:.3,far:p.far};
     if(p.b){o.yaw=p.yaw;o.s=[p.w/N[0],p.h/N[1],p.d/N[2]];}
     else{o.s=[p.len*1.02/N[0],p.h/N[1],p.w/N[2]];if(p.pitch){const a=p.yaw/2,b=p.pitch/2;o.q=qm([0,Math.sin(a),0,Math.cos(a)],[0,0,Math.sin(b),Math.cos(b)]);}else o.yaw=p.yaw;}

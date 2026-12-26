@@ -109,20 +109,47 @@ const ASPHALT=`
   diffuseColor.rgb*=k;
 }`;
 
+// 로드뷰 답사로 적은 포장(survey.js 의 번호): 2 붉은 벽돌 3 회색 블록 4 밝은 블록 5 화강석 판 7 콘크리트 8 나무 판 9 흙 10 자갈. 0 과 1 은 원래 벽돌
+// 무늬는 길 방향을 따르고(보도는 gwLane, 보행로는 uv), 멀어서 줄눈이 한 점보다 작아지면 평균 색으로 간다
+const KINDS=`
+float gwRelief=1.;
+float gwSlab(vec2 q,vec2 s,float g,float px,out vec2 id){
+  vec2 c=q/s;c.x+=.5*mod(floor(c.y),2.);id=floor(c);vec2 d=(.5-abs(fract(c)-.5))*s;
+  float fade=smoothstep(.18,.5,px/min(s.x,s.y));
+  return mix(smoothstep(g-px*.5,g+px*.5,min(d.x,d.y)),1.-2.*g*(1./s.x+1./s.y),fade);
+}
+vec3 gwKind(float k,vec3 base,vec2 wp,vec2 q,float px,float n1,float n2){
+  float lum=dot(base,vec3(.3,.59,.11));vec2 id;
+  if(k<2.5)return lum*mix(vec3(1.62,.80,.60),vec3(1.40,.76,.62),n1);
+  if(k<3.5)return lum*mix(vec3(1.02,1.03,1.02),vec3(1.10,1.08,1.02),n1);
+  gwRelief=0.;
+  if(k<4.5){float m=gwSlab(q,vec2(.40,.20),.0028,px,id);return vec3(.40,.395,.375)*(.90+.20*rwH(id))*(.94+.12*rwN(wp*34.))*mix(.42,1.,m);}
+  if(k<5.5){float m=gwSlab(q,vec2(.60,.30),.0030,px,id);float s=mix(rwN(wp*150.),.5,smoothstep(.002,.012,px));return vec3(.43,.425,.41)*(.90+.18*rwH(id))*(.74+.52*s)*mix(.40,1.,m);}
+  if(k<7.5){float j=abs(fract(q.x/3.)-.5)*3.;float m=1.-(1.-smoothstep(.004,.004+px,1.5-j))*(1.-smoothstep(.05,.4,px));return vec3(.36,.35,.325)*(.86+.24*n1)*(.92+.16*rwN(wp*9.))*mix(.5,1.,m);}
+  if(k<8.5){float r=q.x/.146,i=floor(r),e=(.5-abs(fract(r)-.5))*.146;float m=mix(smoothstep(.003-px*.5,.003+px*.5,e),.94,smoothstep(.03,.09,px));
+    float g=rwN(vec2(q.y*2.2+i*7.3,q.x*58.));return mix(vec3(.23,.135,.075),vec3(.30,.21,.135),rwH(vec2(i,3.)))*(.72+.5*g)*mix(.18,1.,m);}
+  if(k<9.5)return vec3(.215,.158,.105)*(.74+.42*n2)*(.86+.28*rwN(wp*21.));
+  return mix(vec3(.30,.285,.255),vec3(.40,.385,.355),n2)*mix(.45+1.1*rwN(wp*44.),1.,smoothstep(.01,.05,px));
+}`;
 const PAVING=`
 {
   vec2 wp=vRoadXZ;float w=vGwLane.y;
   float px=max(length(dFdx(wp)),length(dFdy(wp)));
   float n1=rwN(wp*.16+5.),n2=rwN(wp*1.3+2.);
-  // 2m 스캔이 되풀이되는 색 무늬를 바래게 해 흩뜨린다
-  float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11));
-  diffuseColor.rgb=mix(diffuseColor.rgb,lum*vec3(1.05,1.,.92),.18+.42*n1);
   vec3 k=vec3(1.+.18*(n2-.5));
-  // 블록 여남은 장 묶음마다 조금씩 다른 밝기
-  vec2 b=floor((wp+vec2(wp.y,-wp.x)*.35)/vec2(.47,.31));
-  k*=1.+.13*(rwH(b)-.5)*(1.-smoothstep(.05,.25,px));
-  float broken=rwH(b+51.);
-  if(broken<.006)k*=vec3(.74,.72,.69);
+  if(vGwPave>1.5)diffuseColor.rgb=gwKind(floor(vGwPave+.5),diffuseColor.rgb,wp,w>.4?vGwLane.zx:vMapUv*2.,px,n1,n2);
+  else{
+    // 2m 스캔이 되풀이되는 색 무늬를 바래게 해 흩뜨린다
+    float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+    diffuseColor.rgb=mix(diffuseColor.rgb,lum*vec3(1.05,1.,.92),.18+.42*n1);
+  }
+  if(gwRelief>.5){
+    // 블록 여남은 장 묶음마다 조금씩 다른 밝기
+    vec2 b=floor((wp+vec2(wp.y,-wp.x)*.35)/vec2(.47,.31));
+    k*=1.+.13*(rwH(b)-.5)*(1.-smoothstep(.05,.25,px));
+    float broken=rwH(b+51.);
+    if(broken<.006)k*=vec3(.74,.72,.69);
+  }
   if(w>.4){
     // 파고 다시 깐 구간은 때가 덜 탔다
     float c=floor(vGwLane.z/23.),fresh=rwH(vec2(c,w*5.));
@@ -170,18 +197,19 @@ const PAINT=`
   }
 }`;
 
-function hook(material,name,body,anchor,lane){
+function hook(material,name,body,anchor,lane,kinds){
   if(!on||!material||material.userData.gwRoadWear)return material;
   material.userData.gwRoadWear=name;
   const prev=material.onBeforeCompile,prevKey=material.customProgramCacheKey,stock=T.Material.prototype.customProgramCacheKey;
   material.onBeforeCompile=function(shader,renderer){
     prev?.call(this,shader,renderer);
     if(lane)shader.vertexShader=shader.vertexShader
-      .replace("#include <common>","#include <common>\nattribute vec3 gwLane;\nvarying vec3 vGwLane;")
-      .replace("#include <begin_vertex>","#include <begin_vertex>\nvGwLane=gwLane;");
+      .replace("#include <common>","#include <common>\nattribute vec3 gwLane;\nvarying vec3 vGwLane;\n"+(kinds?"varying float vGwPave;\n":""))
+      .replace("#include <begin_vertex>","#include <begin_vertex>\n"+(kinds?"vGwPave=floor(gwLane.y/64.+.001);vGwLane=vec3(gwLane.x,gwLane.y-64.*vGwPave,gwLane.z);":"vGwLane=gwLane;"));
     shader.fragmentShader=shader.fragmentShader
-      .replace("#include <common>","#include <common>\n"+(LOW?"#define RW_LOW\n":"")+(lane?"varying vec3 vGwLane;\n":"")+NOISE)
+      .replace("#include <common>","#include <common>\n"+(LOW?"#define RW_LOW\n":"")+(lane?"varying vec3 vGwLane;\n":"")+(kinds?"varying float vGwPave;\n":"")+NOISE+(kinds?KINDS:""))
       .replace(anchor,anchor+"\n"+body);
+    if(kinds)shader.fragmentShader=shader.fragmentShader.replace("#include <normal_fragment_maps>",T.ShaderChunk.normal_fragment_maps.replace("mapN.xy *= normalScale;","mapN.xy *= normalScale*gwRelief;"));
   };
   material.customProgramCacheKey=function(){
     return (prevKey===stock?String(prev):prevKey.call(this))+"|roadwear-"+name+(LOW?"-low":"");
@@ -191,6 +219,6 @@ function hook(material,name,body,anchor,lane){
 }
 window.RoadWear={on,LOW,
   asphalt:m=>hook(m,"asphalt",ASPHALT,"#include <map_fragment>",true),
-  paving:m=>hook(m,"paving",PAVING,"#include <map_fragment>",true),
+  paving:m=>hook(m,"paving",PAVING,"#include <map_fragment>",true,true),
   paint:m=>hook(m,"paint",PAINT,"#include <color_fragment>",false)};
 })();

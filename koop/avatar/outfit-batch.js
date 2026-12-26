@@ -116,6 +116,9 @@ export function* batchOutfit(T,ins,nightOf,p) {
   };
   const batch=new T.SkinnedMesh(entry.g,mat);
   batch.bind(first.skeleton,first.bindMatrix);
+  // avatar.js localSkin: 뼈 행렬은 첫 관절을 원점으로 옮겨 올리고, 그리기 직전에 메시마다 그만큼 되돌린다.
+  // 묶은 옷에도 같은 고리를 달지 않으면 바지와 신발이 세계 원점에 그려져 사람이 투명해 보인다
+  for (const k of ['onBeforeRender','onAfterRender','onBeforeShadow','onAfterShadow']) if (Object.hasOwn(first,k)) batch[k]=first[k];
   batch.frustumCulled=false;
   batch.name='npc-outfit';
   first.parent.add(batch);
