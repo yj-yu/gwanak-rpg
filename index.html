@@ -641,10 +641,10 @@ const modelTrails=new URLSearchParams(location.search).get("roads")!=="0",miniTr
 for(let i=0;i<D.r.length;i++){
   const r=D.r[i],tag=surveyWays[i]||{};
   if(r.tu||!walkwayWidths[r.t]||tag.footway==="crossing"||window.Survey?.hidden?.(i))continue;
-  const surface=walkwaySurface(r,i),paving=pavedSurface(r,i),plaza=tag.area==="yes"&&r.t==="pedestrian"&&!tag.bridge;
-  if(modelTrails&&(isDirtTrail(r,i)||paving||plaza)){
+  const surface=walkwaySurface(r,i),paving=pavedSurface(r,i),plaza=tag.area==="yes"&&r.t==="pedestrian"&&!tag.bridge,bridge=tag.bridge&&tag.bridge!=="no";
+  if(modelTrails&&(isDirtTrail(r,i)||paving||plaza||bridge)){/* 다리는 따로 지으므로 그 밑 땅에 길 색을 칠하지 않는다 */
     // Draw modelled paths on the minimap without baking a blurry fringe onto the terrain.
-    const width=walkwayWidth(r,i),color=plaza?walkwayColors.paving_stones:paving?(walkwayColors[paving]||walkwayColors.concrete):"#b3a082",key=[width,color,plaza].join(",");
+    const width=walkwayWidth(r,i),color=plaza?walkwayColors.paving_stones:paving||bridge?(walkwayColors[paving]||walkwayColors.concrete):"#b3a082",key=[width,color,plaza].join(",");
     if(!miniTrails.has(key))miniTrails.set(key,{width,color,plaza,path:new Path2D()});
     const {path}=miniTrails.get(key);r.p.forEach(([x,z],n)=>n?path.lineTo(x,z):path.moveTo(x,z));if(plaza)path.closePath();
     continue;

@@ -78,22 +78,42 @@ function lowerCampusFront(S,F,Tm,I){
 
 // Public campus-map elevations. Each wall is fitted to its existing game footprint.
 function campusAnnex(b,S,F,Tm,P){
-  const edges=facadeEdges(P),pharmacy=S.id==="21-1";
-  const front=edges.reduce((best,e)=>e.n[pharmacy?0:1]>best.n[pharmacy?0:1]?e:best);
+  if(S.id==="21-1")return pharmacyStore(b,F,Tm,P);
+  const edges=facadeEdges(P);
+  const front=edges.reduce((best,e)=>e.n[1]>best.n[1]?e:best);
   const floor=gh(...along(front,.5,.5)),sides=edges.map(e=>gh(...along(e,.5,0))),low=Math.min(floor,...sides)-.18;
-  const h=pharmacy?3.05:4.1,cap=floor+h;
-  for(const e of edges){
-    cladding(F,e,0,1,low,cap,pharmacy?TL.GREY:TL.WHITE,0);
-    if(pharmacy&&e!==front)for(const u of [.25,.5,.75])box(Tm,along(e,u,.015),floor,.024,h,.032,e.ry,TR.ROOF,.77);
-  }
-  roof(Tm,P,cap,TR.ROOF,.87);eaveRing(Tm,P,.11,cap,cap+.18,cap+.15,pharmacy?TR.SILVER:TR.TEAL);
-  if(pharmacy){
-    const wing=along(front,.22,-2.0);
-    box(Tm,wing,cap,front.L*.41,.73,4.1,front.ry,TR.SILVER);
-    box(Tm,wing,cap+.73,front.L*.41+.24,.15,4.4,front.ry,TR.W);
-    box(Tm,along(front,.23,.04),floor+.15,front.L*.42,h-.26,.11,front.ry,TR.SILVER);
-  }else box(Tm,along(front,.31,.52),floor+2.37,2.24,.17,1.16,front.ry,TR.SILVER);
-  const top=cap+(pharmacy?.91:.18);
+  const h=4.1,cap=floor+h;
+  for(const e of edges)cladding(F,e,0,1,low,cap,TL.WHITE,0);
+  roof(Tm,P,cap,TR.ROOF,.87);eaveRing(Tm,P,.11,cap,cap+.18,cap+.15,TR.TEAL);
+  box(Tm,along(front,.31,.52),floor+2.37,2.24,.17,1.16,front.ry,TR.SILVER);
+  const top=cap+.18;
+  b.fl=1;b.ground=low;b.top=top;b.H=top-low;b.h=top-floor;if(b.labelS)b.labelS.position.y=top+3;
+  return {fl:1,Y0:floor,top,approach:[front.a,front.c]};
+}
+/* 21-1동 약대 시약창고(로드뷰 1212805249, 2026-07). 흰 네모 판을 두른 키 3.4m 창고가 43동 북쪽 벽까지 이어지고,
+   북쪽 절반은 키가 낮아 노출 콘크리트 틀 안쪽으로 판벽이 들어가 있다. 납작한 흰 지붕이 조금 나온다. */
+function pharmacyStore(b,F,Tm,P){
+  const edges=facadeEdges(P),front=edges.reduce((best,e)=>e.n[0]>best.n[0]?e:best);
+  const south=front.a[1]>front.c[1]?front.a:front.c,north=south===front.a?front.c:front.a,L=front.L;
+  const v=[(south[0]-north[0])/L,(south[1]-north[1])/L],s=p=>(p[0]-north[0])*v[0]+(p[1]-north[1])*v[1],cut=4.7;
+  // 43동 북쪽 벽선까지 늘인다
+  const wall=q=>{const t=(513.2+(q[0]-56.9)*.4026-q[1])/(v[1]-v[0]*.4026);return [q[0]+v[0]*t,q[1]+v[1]*t];};
+  const tall=trimPlan(P,p=>s(p)-cut).map(p=>s(p)>L-.6?wall(p):p),shed=trimPlan(P,p=>cut-s(p));
+  const floor=gh(...along(front,.5,.6)),low=Math.min(...tall.concat(P).map(p=>gh(...p)))-.25,cap=floor+3.35,capN=floor+2.62;
+  const panels=(Q,y)=>{for(const e of facadeEdges(Q)){
+    cladding(F,e,0,1,low,y,TL.WHITE,0,.93);
+    const n=Math.max(1,Math.round(e.L/1.9)),m=Math.max(2,Math.round((y-floor)/.9));
+    for(let i=0;i<=n;i++)box(Tm,along(e,i/n,.012),low,.028,y-low,.024,e.ry,TR.ROOF,.86);
+    for(let j=1;j<m;j++)box(Tm,along(e,.5,.012),floor+j*(y-floor)/m-.014,e.L,.028,.024,e.ry,TR.ROOF,.86);
+  }};
+  panels(tall,cap);panels(shed,capN);
+  for(const [Q,y] of [[tall,cap],[shed,capN]]){roof(Tm,Q,y,TR.ROOF,.9);eaveRing(Tm,Q,.24,y,y+.13,y+.1,TR.W);}
+  // 북쪽 절반 앞의 노출 콘크리트 틀(판벽이 안쪽 1.1m 뒤에 보인다)
+  const at=(m,d)=>[north[0]+v[0]*m+front.n[0]*d,north[1]+v[1]*m+front.n[1]*d],K=TR.W,ry=front.ry;
+  box(Tm,at(cut/2,.55),floor+1.95,cut,.52,1.15,ry,K,.74);
+  box(Tm,at(.42,.55),floor-.3,.84,2.26,1.15,ry,K,.74);box(Tm,at(cut-.1,.55),floor-.3,.2,2.26,1.15,ry,K,.74);
+  box(Tm,at(cut/2,.6),floor-.3,cut,.34,1.3,ry,K,.80);
+  const top=cap+.13;
   b.fl=1;b.ground=low;b.top=top;b.H=top-low;b.h=top-floor;if(b.labelS)b.labelS.position.y=top+3;
   return {fl:1,Y0:floor,top,approach:[front.a,front.c]};
 }
