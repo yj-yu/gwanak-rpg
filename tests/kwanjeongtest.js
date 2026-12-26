@@ -51,7 +51,7 @@ const base=new URL(process.argv[2]),dir=process.argv[3];
     await draw("day");
     const st=await page.evaluate(()=>Rooms.state());
     console.log(st);
-    assert.equal(st.room,"gw-kwanjeong");assert.ok(st.saved>600&&st.calls<140);
+    assert.equal(st.room,"gw-kwanjeong");assert.ok(st.calls<100);
     await page.keyboard.press("4");await draw("sunset");
     await page.keyboard.press("1");await draw("window");
     assert.match(await page.locator("#rmUse").textContent(),/풍경/);

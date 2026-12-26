@@ -115,7 +115,7 @@ async function dedicated(kind){
   const builder=builders.get(kind)||kind;
   if(kind==="roofwalk"&&!window.BuildingGeometry)await load("building-geometry.js");
   const script=load("room-"+builder+".js");
-  if(kind==="kwanjeong"||kind==="roofwalk")await Promise.all([script,load("kwanjeong-vista.js")]);
+  if(kind==="kwanjeong"||kind==="roofwalk"||kind==="library")await Promise.all([script,load("kwanjeong-vista.js")]);// 창밖 풍경
   else await script;
   const def=Rooms.defs[kind==="cafeteria"?"gw-dining":"gw-"+kind];
   if(!def)throw Error("Missing room "+kind);

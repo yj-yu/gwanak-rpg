@@ -29,7 +29,7 @@ const wing="gw-studygarden",main="gw-heritage",reading="gw-library";
         const s=await page.evaluate(()=>({check:Rooms.check(),...Rooms.state()}));
         assert(!s.check.spawnBlocked);
         assert.deepEqual(s.check.unreachable,[]);
-        assert(s.calls<164);
+        assert(s.calls<100);
         console.log(touch?"tap":"keyboard",id,s.avatar,s.calls);
         return s.avatar;
       };

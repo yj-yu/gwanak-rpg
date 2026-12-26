@@ -16,7 +16,7 @@
 (function(){
 "use strict";
 if(!window.Rooms||Rooms.off||!window.PlayKit||Rooms.defs["gw-studygarden"])return;
-const {L}=PlayKit,pi=Math.PI;
+const {L}=PlayKit,pi=Math.PI,base_=typeof document==="undefined"?"":document.currentScript?.src||location.href;
 const start=24.25,H=4.5,run=1.25,width=3.32,top=38,gate=17.7;
 const rear=-8.5,front=11.85,left=-79,cross=-56.65,aisle=1.51;
 const study=H+2.4,rest=H+2.7;
@@ -71,7 +71,7 @@ function* build(c){
   const warm=basic(0xfffcf0),lit=warm,slate=mat(0x201f1e),white=paint,paper=mat(0xfff4db);
   const brass=mat(0xaf8446,.39,{metalness:.21}),fern=mat(0x2d584d),bronze=mat(0x584833),beech=surf("wood-panel",{c:0xdcb387}),edge=sideWood,oak=oakPanel;
   const metal=mat(0xb0b8bb,.36,{metalness:.6}),dark=slate,frame=metal,iron=dark,trim=bronze,joint=bronze;
-  for(const m of [block,sideWood,plaster,gypsum,office,oakPanel,oldWall,paint,beech])m.userData.surf=1;
+  for(const m of [block,sideWood,plaster,gypsum,office,oakPanel,oldWall,paint,beech])m.userData.flat=1;
   const clear=new T.MeshStandardMaterial({color:0xcfe3e0,roughness:.05,transparent:true,opacity:.17,depthWrite:false,side:T.DoubleSide});
   const W=-top-left;
 
@@ -84,7 +84,7 @@ function* build(c){
   function longWall(m,x0,x1,z,y0,y1){quad(m,[[x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z]]);}
   // 돌리지 않은 상자도 벽과 같은 재질이면 그 메시에 넣어 그리기 호출을 줄인다
   function box(w,h,d,m,x,y,z,o){
-    if(!m.userData.surf||walk.has(m)||o&&(o.ry||o.rx||o.rz||o.to))return c.box(w,h,d,m,x,y,z,o);
+    if(!m.userData.flat||walk.has(m)||o&&(o.ry||o.rx||o.rz||o.to))return c.box(w,h,d,m,x,y,z,o);
     const [a,b,e,f,g,k]=[x-w/2,x+w/2,y-h/2,y+h/2,z-d/2,z+d/2];
     quad(m,[[a,e,k],[b,e,k],[b,f,k],[a,f,k]]);quad(m,[[b,e,g],[a,e,g],[a,f,g],[b,f,g]]);quad(m,[[b,e,k],[b,e,g],[b,f,g],[b,f,k]]);quad(m,[[a,e,g],[a,e,k],[a,f,k],[a,f,g]]);quad(m,[[a,f,k],[b,f,k],[b,f,g],[a,f,g]]);quad(m,[[a,e,g],[b,e,g],[b,e,k],[a,e,k]]);
   }
@@ -195,18 +195,9 @@ function* build(c){
   /* ── 5번 출입구와 로비 ── */
   // The far side of the doors suggests the plaza, without keeping a second
   // WebGL campus alive or downloading another copy of its assets.
-  const view=basic(0xffffff,tex(1024,512,(g,w,h)=>{
-    const a=g.createLinearGradient(0,0,0,h*.62);a.addColorStop(0,night?"#111838":"#85b4de");a.addColorStop(1,night?"#34415c":"#f3f5ef");g.fillStyle=a;g.fillRect(0,0,w,h);
-    for(let j=0;j<3;j++){g.beginPath();g.moveTo(0,h);for(let i=0;i<=w;i+=3)g.lineTo(i,168+j*40+Math.sin(i*.0098+j*2)*22+Math.cos(i*.03+j)*7+rand()*5);g.lineTo(w,h);g.fillStyle=night?["#212947","#171e33","#171c2b"][j]:["#8fa7b1","#829a91","#63826c"][j];g.fill();}
-    g.fillStyle=night?"#22262c":"#c9c6bd";g.fillRect(0,372,w,h-372);g.fillStyle=night?"#1b1f25":"#b7b3a9";for(let j=0;j<8;j++)g.fillRect(0,376+j*j*2.3,w,1.5);
-    for(let i=0;i<46;i++){
-      const x=rand()*w,d=rand(),y=300+d*88,r=22+d*34;if(Math.abs(x-w/2)<70+d*60)continue;
-      g.fillStyle=night?"#14191e":"#5a4a3a";g.fillRect(x-2-d*2,y,4+d*4,46+d*30);
-      for(let k=0;k<70;k++){const t=rand()*tau,q=Math.sqrt(rand())*r;g.fillStyle=night?pick(["#182322","#1d2a27"]):pick(["#6f8b45","#5a7a3c","#88a052","#4c6a35"]);g.globalAlpha=.85;g.beginPath();g.ellipse(x+Math.cos(t)*q,y-r*.5+Math.sin(t)*q*.85,3+rand()*6,2+rand()*4,rand()*3,0,7);g.fill();}
-      g.globalAlpha=1;
-    }
-  }));
-  panel(30,15,view,0,3.1,31,{ry:pi});
+  const hazeOut=Math.min(1,Math.max(0,Math.min((hour-5)/1.75,(19.6-hour)/2.05))),view=basic(new T.Color(0x1d2b47).lerp(new T.Color(0xffffff),hazeOut));// 문밖 그림(캠퍼스에서 5번 출입구 앞을 찍은 것)은 받는 대로 입힌다
+  if(base_)new T.TextureLoader().load(new URL("tex/view/gate5.webp",base_).href,t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=low?2:4;view.map=t;view.needsUpdate=true;},undefined,()=>{});
+  panel(26,13,view,0,1.75,31,{ry:pi}).userData.noBake=true;
   box(24,.2,14,granite,0,-.103,24.6,no);
   for(const s of sides){
     box(9.5,3.42,2,block,s*7.55,1.69,18.62,no);

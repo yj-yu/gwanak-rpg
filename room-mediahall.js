@@ -252,9 +252,9 @@ function* build(c){
   virtual.name="commons-media-reflection";virtual.scale.y=-1;
   // 화면이 내는 빛. 넓은 화면을 2m 남짓한 조각으로 나눠 적는다(한 덩어리면 구운 빛에 얼룩이 생긴다)
   const mid=.045+height/2,cell=(n,f)=>{for(let i=0;i<n;i++)f((i+.5)/n);};
-  cell(10,t=>c.window(x0+b*t,mid,front-.02,b/10,height,{ry:pi,sky:.42}));
-  cell(5,t=>c.window(x1-.02,mid,far+a*t,a/5,height,{ry:-pi/2,sky:.42}));
-  cell(3,t=>c.window(x0+.02,mid,near+d*t,d/3,height,{ry:pi/2,sky:.42}));
+  cell(10,t=>c.window(x0+b*t,mid,front-.02,b/10,height,{ry:pi,sky:.075}));
+  cell(5,t=>c.window(x1-.02,mid,far+a*t,a/5,height,{ry:-pi/2,sky:.075}));
+  cell(3,t=>c.window(x0+.02,mid,near+d*t,d/3,height,{ry:pi/2,sky:.075}));
   // 화면 앞 바닥에 번지는 그림 빛
   const spill=(x,z,w,ry)=>{const m=flat(panel(w,2.6,glow,x,.006,z,{rx:-pi/2}));m.rotation.order="YXZ";m.rotation.y=ry;m.renderOrder=1;};
   spill((x0+x1)/2,front-1.3,b-.1,pi);spill(x1-1.3,(far+front)/2,a-.1,pi/2);spill(x0+1.3,(near+front)/2,d-.1,-pi/2);
@@ -298,7 +298,7 @@ function* build(c){
   const hall=3.75,low_=2.789,lights=[-2.55,0,2.55];
   panel(hall*2,-back,lid,0,low_,back/2,{rx:pi/2});box(.12,H-low_,-back,dark,hall+.06,(H+low_)/2,back/2,no);
   for(const x of lights)for(let z=-1;z>back;z-=2.35){
-    c.part("downlight",x,low_,z,{s:1.35,c:0xfff3de});c.lamp(x,low_-.012,z,.19,.19,{i:5.2,c:0xfff1dc});
+    c.part("downlight",x,low_,z,{s:1.35,c:0xfff3de});c.lamp(x,low_-.012,z,.19,.19,{i:13,c:0xfff1dc});
   }
   for(const [x,z] of [[-1.3,-2.2],[1.3,-6.9],[-1.3,-9.2]])c.part("sprinkler",x,low_,z);
   c.part("smoke",1.3,low_,-3.4);c.part("smoke",-1.3,low_,-8);c.part("cctv-ceil",-2.9,low_,-6);c.part("speaker-ceil",1.3,low_,-9.2);c.part("speaker-ceil",-1.3,low_,-4.4);
@@ -323,10 +323,10 @@ function* build(c){
   }
   const hour=window.PlayKit.hour?.()??12,light=Math.min(1,Math.max(0,Math.min((hour-5)/1.75,(19.6-hour)/2.05)));
   const day=new T.Color(0x1d2b47).lerp(new T.Color(0xffffff),light),street=basic(day);
-  flat(panel(9.6,4.8,street,0,1.55,3.2,{ry:pi}));
-  if(base)new T.TextureLoader().load(new URL("tex/in/view-gate1.webp",base).href,t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;street.map=t;street.needsUpdate=true;},undefined,()=>{});
-  flat(panel(9.6,3.2,basic(new T.Color(0x9a9892).multiply(day)),0,-.01,1.6,{rx:-pi/2}));
-  c.window(0,1.33,-.10,2.3,2.5,{ry:pi,sky:.9});
+  flat(panel(9.6,4.8,street,0,1.62,3.2,{ry:pi}));// 문밖은 광장 건너 행정관. 캠퍼스에서 이 문 앞을 찍은 그림이다
+  if(base)new T.TextureLoader().load(new URL("tex/view/gate1.webp",base).href,t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;street.map=t;street.needsUpdate=true;},undefined,()=>{});
+  flat(panel(9.6,3.2,basic(new T.Color(0xcfc9bd).multiply(day)),0,-.01,1.6,{rx:-pi/2}));
+  c.window(0,1.33,-.10,2.3,2.5,{ry:pi,sky:.26});// 깊은 처마 안이라 하늘빛이 약하다
   c.part("exit-sign",0,2.50,-.14,{yaw:pi});
   card(0,-3.606,1.60,-1.856,2.30,.616,{ry:pi/2});box(.05,.70,2.40,rim,-3.632,1.60,-1.856,no);
   card(1,1.86,2.42,-.125,1.10,.295,{ry:pi});
@@ -384,9 +384,9 @@ function* build(c){
     if(i%3===1)c.part("duct-rect",middle,3.56,z-.238,{size:[span-.6,.12,.34],c:0x1a1b20});
     if(i%3)continue;
     for(let j=0;j<9;j++){
-      const x=4.852+j*2.49,on=(i+j)%4===1;
+      const x=4.852+j*2.49,on=(i+j)%3===1;
       c.part("mh-spot",x,3.45,z,{c:on?0xfff1d8:0x26272b});
-      if(on)c.lamp(x,3.19,z,.07,.07,{i:9,c:0xfff0d8});
+      if(on)c.lamp(x,3.19,z,.07,.07,{i:95,c:0xfff0d8});
     }
   }
   for(let j=0;j<2;j++){

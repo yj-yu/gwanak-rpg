@@ -28,7 +28,6 @@ Rooms.register("gw-library",{
   ],
   *build(c){
     const {TH:T,low}=c;
-    const hour=PlayKit.hour(),night=hour<6||hour>=19,dusk=!night&&(hour<8||hour>=17),rain=PlayKit.rain(),season=PlayKit.season?.()||"autumn";
     let seed=225;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pick=a=>a[rand()*a.length|0];
     const floor=c.surf("terrazzo",{c:0xe6e3dc,s:.42}),paint=c.surf("paint",{c:0xeeebe3}),ceil=c.surf("ceil-tile",{c:0xf6f5f1}),clad=c.surf("wood-panel",{c:0xc0966a}),
       base=c.mat(0x57534d,.6),metal=c.mat(0x8d9498,.4,{metalness:.5}),steel=c.mat(0xc6cacc,.3,{metalness:.8});
@@ -73,28 +72,10 @@ Rooms.register("gw-library",{
     for(const z of west)window_(X0,z,PI/2);
     let shut=false;
     c.anim((t,dt)=>{for(const b of blinds){const to=shut?1:b.open;if(Math.abs(to-b.now)<.004)continue;b.now+=(to-b.now)*(1-Math.exp(-4.5*dt));if(Math.abs(to-b.now)<.004)b.now=to;b.show();}});
-    // 창밖: 인문대 쪽 나무와 건물. 한 장을 두 벽 바깥에 멀찍이 세워 걸을 때 어긋나 보인다
-    const view=c.tex(1024,512,(g,w,h)=>{
-      const a=g.createLinearGradient(0,0,0,h*.55);a.addColorStop(0,night?"#0f1a30":rain?"#9aa7b0":dusk?"#8fa3c4":"#86b9dc");a.addColorStop(1,night?"#2f3d57":rain?"#c6ccd0":dusk?"#f3c99a":"#e6f0f2");g.fillStyle=a;g.fillRect(0,0,w,h);
-      const ridge=(y,k,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(0,h);for(let x=0;x<=w;x+=4)g.lineTo(x,h*y-k*Math.sin(x*.0061+y*9)-k*.45*Math.sin(x*.017+y*31)-k*.12*Math.sin(x*.061));g.lineTo(w,h);g.fill();};
-      ridge(.44,26,night?"#1c2a3a":rain?"#8f9ca1":"#8ba4a6");ridge(.49,17,night?"#182530":rain?"#76857f":"#6a8778");
-      // 네다섯 층짜리 회백색과 모래색 강의동
-      for(const [x,bw,top,col] of [[40,250,.415,"#cfc6b6"],[330,205,.45,"#b9afa0"],[575,270,.40,"#d6d0c4"],[880,190,.435,"#bfb4a4"]]){
-        g.fillStyle=night?"#262f38":rain?"#a9a69f":col;g.fillRect(x,h*top,bw,h*.4);g.fillStyle=night?"#1c242c":"#8d8578";g.fillRect(x,h*top,bw,4);
-        for(let r=0;r<5;r++){g.fillStyle=night?"#1a222b":"#59666c";g.fillRect(x+8,h*top+13+r*21,bw-16,10);
-          for(let i=0;i<bw/17-1;i++){if(night&&rand()<.4){g.fillStyle=pick(["#ffdba0","#f3e6c4"]);g.fillRect(x+10+i*17,h*top+13+r*21,13,10);}else if(rand()<.3){g.fillStyle=night?"#222c36":"#a9b8bc";g.fillRect(x+10+i*17,h*top+13+r*21,13,10);}g.fillStyle=night?"#262f38":col;g.fillRect(x+7+i*17,h*top+13+r*21,3,10);}}
-      }
-      const leaf={spring:["#8fae5e","#6f9350","#a7bd74","#557a46"],summer:["#4f7a41","#3f6838","#688f4e","#345a34"],autumn:["#9a8440","#b0702f","#6f7f3f","#8c5a2c"],winter:["#6d6455","#7c7263","#5b5548","#4f6148"]}[season]||["#4f7a41","#3f6838","#688f4e","#345a34"];
-      for(let k=0;k<3;k++)for(let i=0;i<(k?34:26);i++){
-        const x=(i+.5)*w/(k?34:26)+(rand()-.5)*30,y=h*(.545+k*.12)+rand()*30-(rand()<.3?26:0),r=(24+rand()*20)*(1+k*.28),col=leaf[(i*7+k*3+(rand()*2|0))%4];
-        g.fillStyle=night?"#141c1c":"#00000033";g.beginPath();g.ellipse(x,y+r*.55,r,r*.8,0,0,7);g.fill();
-        for(let j=0;j<44;j++){const t=rand()*6.283,d=Math.sqrt(rand())*r,u=Math.sin(t)*d;g.globalAlpha=night?.5:.8;g.fillStyle=night?pick(["#1a2622","#22302a","#16201e"]):col;g.beginPath();g.ellipse(x+Math.cos(t)*d,y+u*.85,3+rand()*r*.16,2+rand()*r*.12,rand()*3,0,7);g.fill();
-          if(!night&&u<0){g.globalAlpha=.22;g.fillStyle=rain?"#cfd6d2":"#fff3c4";g.beginPath();g.ellipse(x+Math.cos(t)*d-2,y+u*.85-2,2+rand()*r*.09,1.6+rand()*r*.06,0,0,7);g.fill();}}
-        g.globalAlpha=1;
-      }
-    });
-    const sky=new T.MeshBasicMaterial({map:view,toneMapped:false});
-    c.panel(76,38,sky,-35,.2,2,{ry:PI/2,cast:false});
+    // 창밖: 인문대 쪽 잔디 언덕과 나무. 캠퍼스에서 이 창 밖을 찍은 그림에 게임 시각과 날씨의 하늘을 보탠다
+    const light={day:1,dusk:0,rain:0,hour:12},clamp=v=>Math.min(1,Math.max(0,v));
+    const clock=()=>{const h=PlayKit.hour(),r=PlayKit.rain()?1:0;light.hour=h;light.rain=r;light.day=clamp(Math.min((h-5)/1.75,(19.6-h)/2.05));light.dusk=clamp(1-Math.min(Math.abs(h-6),Math.abs(h-18.28))/1.28)*(1-r);};
+    clock();c.anim(clock);window.RoomView?.(c,light,"3a");
     yield;
 
     /* ── 가운데 덩어리: 계단실, 갱, 화장실 ── */

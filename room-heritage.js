@@ -49,7 +49,7 @@ function* build(c){
   // 바탕: 흰 석고 벽과 천장, 이음매 없는 회베이지 바닥과 화강석 길, 참나무
   const plaster=surf("plaster",{c:0xeee8df}),gypsum=surf("paint",{c:0xded7cd}),seamless=surf("epoxy",{c:0xb9ada1}),granite=surf("granite",{c:0xd0ccc4,s:.55}),stone=surf("granite",{c:0xbdb8b0,s:.55}),oak=surf("wood-panel",{c:0xbd9060}),deck=surf("maple",{c:0xc09566,tint:1});
   const groove=surf("felt",{c:0x3b3a39}),storeWall=surf("paint",{c:0xeef0ee}),lattice=surf("ceil-metal",{c:0x34343a});
-  for(const m of [plaster,gypsum,stone,oak,groove,storeWall,lattice])m.userData.surf=1;
+  for(const m of [plaster,gypsum,stone,oak,groove,storeWall,lattice])m.userData.flat=1;
   const lit=basic(0xfffcf5),black=mat(0x242220,.6),steel=mat(0x9d9b99,.4,{metalness:.5}),putty=mat(0xe3dacf),bronze=mat(0x3a302a,.45);
   const glass=new T.MeshStandardMaterial({color:0xe6f2f2,roughness:.04,transparent:true,opacity:.10,depthWrite:false,side:T.DoubleSide});
 
@@ -58,7 +58,7 @@ function* build(c){
   function quad(m,points){let a=surfaces.get(m);if(!a)surfaces.set(m,a={v:[],ix:[]});const i=a.v.length/3;for(const p of points)a.v.push(p[0],p[1],p[2]);a.ix.push(i,i+1,i+2,i,i+2,i+3);}
   const flat=(m,x0,x1,z0,z1,y=0,down=false)=>{const p=[[x0,y,z1],[x1,y,z1],[x1,y,z0],[x0,y,z0]];quad(m,down?p.reverse():p);};
   function box(w,h,d,m,x,y,z,o){
-    if(!m.userData.surf||o&&(o.ry||o.rx||o.rz||o.to))return c.box(w,h,d,m,x,y,z,o);
+    if(!m.userData.flat||o&&(o.ry||o.rx||o.rz||o.to))return c.box(w,h,d,m,x,y,z,o);
     const [a,b,e,f,g,k]=[x-w/2,x+w/2,y-h/2,y+h/2,z-d/2,z+d/2];
     quad(m,[[a,e,k],[b,e,k],[b,f,k],[a,f,k]]);quad(m,[[b,e,g],[a,e,g],[a,f,g],[b,f,g]]);quad(m,[[b,e,k],[b,e,g],[b,f,g],[b,f,k]]);quad(m,[[a,e,g],[a,e,k],[a,f,k],[a,f,g]]);quad(m,[[a,f,k],[b,f,k],[b,f,g],[a,f,g]]);quad(m,[[a,e,g],[b,e,g],[b,e,k],[a,e,k]]);
   }
