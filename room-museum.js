@@ -59,6 +59,24 @@ Rooms.register("gw-museum",{
         for(const g of list)g.dispose();out.computeBoundingSphere();c.add(new T.Mesh(out,m),0,0,0,off);
       }
     }
+    // 색만 다른 작은 물건은 정점 색 한 덩어리로, 같은 그림을 쓰는 그릇은 그림마다 한 덩어리로 합친다. 움직이거나(live) 색이 바뀌는 재질(keep)은 뺀다
+    function fuse(keep){
+      const sets=new Map(),still=o=>{for(let p=o;p;p=p.parent)if(p.userData.live)return false;return true;};
+      scene.updateMatrixWorld(true);
+      scene.traverse(o=>{
+        const m=o.material;if(!o.isMesh||o.isInstancedMesh||Array.isArray(m)||m.transparent||m.vertexColors||m.userData.surf||m.side!==T.FrontSide&&!m.map||keep.includes(m)||o.children.length||!o.visible||!still(o))return;
+        const lit=m.isMeshStandardMaterial;if(!lit&&(!m.isMeshBasicMaterial||m.toneMapped))return;
+        const k=m.map?m.uuid:lit?m.metalness>.2?"metal":"matte":"glow";if(!sets.has(k))sets.set(k,[]);sets.get(k).push(o);
+      });
+      for(const [k,list] of sets){
+        if(list.length<2)continue;const plainSet=k==="metal"||k==="matte"||k==="glow",parts=list.map(o=>{const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();return g.applyMatrix4(o.matrixWorld);});
+        const n=parts.reduce((a,g)=>a+g.attributes.position.count,0),out=new T.BufferGeometry();
+        for(const [name,w] of [["position",3],["normal",3],plainSet?null:["uv",2]].filter(Boolean)){const a=new Float32Array(n*w);let i=0;for(const g of parts){a.set(g.attributes[name].array,i);i+=g.attributes[name].array.length;}out.setAttribute(name,new T.BufferAttribute(a,w));}
+        if(plainSet){const a=new Float32Array(n*3);let i=0;parts.forEach((g,j)=>{const q=list[j].material.color;for(let v=0;v<g.attributes.position.count;v++){a[i++]=q.r;a[i++]=q.g;a[i++]=q.b;}});out.setAttribute("color",new T.BufferAttribute(a,3));}
+        const m=k==="glow"?new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}):plainSet?mat(0xffffff,k==="metal"?.36:.68,{vertexColors:true,metalness:k==="metal"?.4:0}):list[0].material;
+        for(const g of parts)g.dispose();for(const o of list)o.removeFromParent();c.add(new T.Mesh(out,m),0,0,0,off);
+      }
+    }
     const b=(w,h,d,m,x,y,z,ry=0)=>gather(m,new T.BoxGeometry(w,h,d).translate(0,y,0),x,z,ry);
     const sheet=(w,h,m,x,y,z,ry=0)=>gather(m,new T.PlaneGeometry(w,h).rotateY(ry).translate(0,y,0),x,z);// 세운 판
     const disc=(rt,rb,h,m,x,y,z,seg=12)=>cyl(rt,rb,h,m,x,y,z,{seg,cast:false});
@@ -718,7 +736,7 @@ Rooms.register("gw-museum",{
     c.part("case-free",0,0,-14.6,{size:[1.5,1.95,1.5],c:0x33353a,age:.05});c.part("pot-point",0,.84,-14.6,{s:1.5,age:.05});c.lamp(0,1.86,-14.6,1.2,1.2,{c:0xfff1dc,i:1.2,down:1});solid(-.8,.8,-15.4,-13.8);
     for(const [x,z] of [[-2.9,-10.6],[2.9,-10.6],[-2.9,-18.4],[2.9,-18.4]]){c.part("case-free",x,0,z,{size:[.8,1.85,.8],c:0x33353a,age:.05});c.part(z>-15?"bronze-set":"pot-foot",x,.84,z,{s:z>-15?1.5:1.2,age:.05});c.part("card",x,.84,z+.28,{age:.04});solid(x-.42,x+.42,z-.42,z+.42);c.lamp(x,1.76,z,.6,.6,{c:0xfff1dc,i:.8,down:1});}
     word(L("안내대로","To the lobby"),1.5,-7.19,2.98,4.179,pi/2,"dark");
-    printWords();pour();
+    printWords();pour();fuse([led,...bulbs]);
     c.host({key:"museum-70",role:"grad",top:"#345b56",x:-2.23,z:1.42,dir:.48,
       name:L("전시 해설사와 대화","Talk to the gallery guide"),
       lines:[L("가운데 달항아리를 돌려 보면 앞뒤에 다른 꽃가지가 숨어 있어요.","Turn the central jar and look for different blossoms on the two sides."),

@@ -32,8 +32,9 @@ const fs=require("node:fs"),path=require("node:path");
   await p.goto(url.href,{waitUntil:"commit"});
   const wait=async id=>{
     await p.waitForFunction(id=>window.Rooms?.state().room===id&&Rooms.state().resident&&Rooms.state().calls>0,id);
-    const [ck,s]=await p.evaluate(()=>[Rooms.check(),Rooms.state()]);
-    console.log(id,ck,s.calls,s.saved);assert(!ck.spawnBlocked&&!ck.unreachable.length&&s.saved>120);
+    // 가구는 블렌더 부품 묶음으로 그린다: 놓인 부품 수와 묶어 그린 상자 수를 함께 본다
+    const [ck,s,parts]=await p.evaluate(()=>[Rooms.check(),Rooms.state(),Rooms.live()?.look?.parts.length||0]);
+    console.log(id,ck,s.calls,s.saved,parts);assert(!ck.spawnBlocked&&!ck.unreachable.length&&s.saved+parts>120);
   };
   await wait("gw-agorium");
   async function shot(name){

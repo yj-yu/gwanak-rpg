@@ -129,7 +129,7 @@ function* hall(c,f,art){
   const {TH:T,spot,solid,partition}=c,Z=studio(c,f),{at,quad,disc,wall,flat,roof,sign,slope,P,K,G,ox,y0,part,lamp,shine}=Z;
   const white=c.surf("paint",{c:0xf2f1ec}),conc=c.surf("conc",{c:0x94958d}),ply=c.surf("maple",{c:0xc49c6a,tint:1});
   const board=c.surf("oak",{c:0x8c6947,tint:1}),slab=c.surf("conc",{c:0x8f8d85,r:-.2}),plank=c.surf("oak",{c:0x57402f,tint:1,s:1.35});
-  const ceil=f===3?c.surf("paint",{c:0xc9c4ba}):white,ground=[0,board,slab,plank];
+  const ceil=f===3?c.surf("paint",{c:0xd9d4c9}):white,ground=[0,board,slab,plank];
   const ribs=new T.MeshBasicMaterial({map:c.tex(512,512,ribbed,1,1),toneMapped:false,color:0xf6f8fb});
   const view=new T.MeshBasicMaterial({map:c.tex(1024,256,outside),toneMapped:false}),sky=new T.MeshBasicMaterial({color:0xf3f8ff,toneMapped:false});
   const upper=f===1?G(0xdde1e4):white;// 1층에서 올려다보이는 위층 면은 구운 자리 밖이라 고른 밝기로 둔다
@@ -215,10 +215,10 @@ function* hall(c,f,art){
     for(const z of [-.4,3.8])aim(x,ROOF+.61,z+(i%2)*.7,i%2?0:pi,40,0x9a9ea0);
   }
   for(let i=1;i<3;i++)at(hole[1]-hole[0],.06,.06,frame,1.025,deep-.12,hole[2]+i*(hole[3]-hole[2])/3);
-  lamp(1.025,deep-.1,1.875,hole[1]-hole[0]-.1,hole[3]-hole[2]-.1,{i:.10,c:0xeaf2ff});
+  lamp(1.025,deep-.1,1.875,hole[1]-hole[0]-.1,hole[3]-hole[2]-.1,{i:.22,c:0xeaf2ff});
   // 빛나는 벽이 내는 빛
   const mid=f<3?y0+2.6:Y[3]-3;
-  shine(f===1?-.28:1.03,mid,S-.03,f===1?13.1:10.5,5.1,{ry:pi,sky:.07});shine(W0+.02,mid,2.83,10.9,5.1,{ry:pi/2,sky:.07});shine(W1-.02,mid,2.1,7.9,5.1,{ry:-pi/2,sky:.07});
+  shine(f===1?-.28:1.03,mid,S-.03,f===1?13.1:10.5,5.1,{ry:pi,sky:.13});shine(W0+.02,mid,2.83,10.9,5.1,{ry:pi/2,sky:.13});shine(W1-.02,mid,2.1,7.9,5.1,{ry:-pi/2,sky:.13});
 
   /* 중정 북쪽에 겹친 세 층의 복도. 지금 층은 넓게, 다른 층은 보이는 만큼만 */
   for(let j=1;j<4;j++){
@@ -313,7 +313,7 @@ function* hall(c,f,art){
   }
 
   /* 앞쪽 끝: 2층 계단식 강의실과 그 위로 트인 3층. 두 층에서 모두 보이므로 함께 짓는다 */
-  const epoxy=f>1&&c.surf("epoxy",{c:0xdcddd6,r:.12}),wood=f>1&&c.surf("wood-panel",{c:0x86553c});
+  const epoxy=f>1&&c.surf("epoxy",{c:0xdcddd6,r:.12}),wood=f>1&&c.surf("wood-panel",{c:0x774c37});
   const soffit=Y[3]-.86,seam=P(0x7c5c38);
   function prow(){
     flat(epoxy,CORE,16.0,-BACK,BACK,Y[2]);
@@ -468,11 +468,13 @@ function* hall(c,f,art){
     // 천장과 벽 사이 검은 틈
     at(CORE-TAIL,.012,.03,black,(CORE+TAIL)/2,top-.005,-BACK+.02);at(CORE-TAIL,.012,.03,black,(CORE+TAIL)/2,top-.005,BACK-.02);at(.03,.012,BACK*2,black,TAIL+.02,top-.005,0);
     // 홈 레일과 스포트, 매입등
-    const go=f===2?70:80;
+    const go=f===2?90:80;
     for(const z of [-10.6,10.6])slot(-28.4,z,-12.8,z,top,7,z<0?[pi,pi-.25]:[0,.25],go);
     slot(-28.2,-8.6,-28.2,8.6,top,5,[-pi/2],go);slot(-13.2,-7.2,-13.2,7.2,top,5,[pi/2],go);
     slot(-10.8,-10.7,10.9,-10.7,top,8,[pi,pi+.25],go);slot(-10.8,10.35,10.9,10.35,top,7,[0,-.25],go);slot(-6,-5.2,5.9,-5.2,top,4,[pi/2,-pi/2],go);
-    if(f===2)for(const x of [-25.2,-20.6,-16])for(const z of [-6.4,-2.6,1.2,5])can(x,top,z,28);
+    // 3층은 마루가 짙어 천장에 되비치는 빛이 모자라다. 사진의 따뜻한 회색 천장이 되도록 바닥에서 위로 옅은 빛을 보탠다(보이지 않는다)
+    if(f===3)for(let x=-27;x<30;x+=4)for(const z of [-10.2,-5.4,0,5.4,10.2]){const gapped=x>-7.5&&x<12.5&&z>-3&&z<9||x>14&&x<29&&Math.abs(z)<9||x>-12.5&&x<-6&&Math.abs(z)<9;if(!gapped)lamp(x,y+.05,z,2,2,{i:.045,down:0,c:0xfff6ea});}
+    if(f===2)for(const x of [-25.2,-20.6,-16])for(const z of [-6.4,-2.6,1.2,5])can(x,top,z,14);
     for(const [x,z] of [[-9,-9.4],[9.6,-4.4],[10.2,7.4],[-9,9.6]])can(x,top,z,28);
     part("sprinkler",-20.6,top,-8.2,{age:.05});part("smoke",-17.2,top,8.4,{age:.05});part("exit-hang",-10.6,top-.32,-9.7,{size:[1,.32,1],yaw:pi/2,age:.05});
     yield;prow();yield;

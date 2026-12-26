@@ -30,7 +30,7 @@ Rooms.register("gw-kyujanggak",{
   dong:"103",batch:true,first:true,icon:"📜",kits:["in-show","in-show-old","indoor"],
   n:L("규장각 지하 1층 전시실","Kyujanggak B1 Gallery"),
   sub:L("안내대 앞에서 오른쪽으로 돌면 전시가 시작돼요","Turn right at the desk to start the exhibition"),
-  bounds,h:H,bright:.66,spawn:{x:-24.42,z:-10.16,cam:-pi/2+.123,pitch:-.054},
+  bounds,h:H,bright:.55,spawn:{x:-24.42,z:-10.16,cam:-pi/2+.123,pitch:-.054},
   cams:[
     {id:"book",n:L("그림책","Folio"),viewSpot:()=>"folio",get pos(){return bookEye();},get look(){return [lens().offset,1.22,-2.2];}},
     {id:"art",n:L("산수 영상","Landscape film"),viewSpot:()=>"screen",get pos(){return filmEye();},look:[0,2.0,-6.43]},
@@ -50,7 +50,7 @@ Rooms.register("gw-kyujanggak",{
     const sequence=n=>()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
     const random=sequence(103);
     // 재료: 꿀색 대리석, 회녹색 철판, 회백 패널, 적갈색 나무 문틀, 로비 화강석
-    const honey=c.surf("marble",{c:0xbb9966}),band=c.surf("granite",{c:0x8b8781}),lobby=c.surf("granite",{c:0xa7a199}),
+    const honey=c.surf("marble",{c:0xb08a56}),band=c.surf("granite",{c:0x8b8781}),lobby=c.surf("granite",{c:0xa7a199}),
       stone=c.surf("granite",{c:0xa5a29d}),wallM=c.surf("paint",{c:0xcfcabd}),olive=c.surf("paint",{c:0xaba892}),
       cream=c.surf("paint",{c:0xe8ebf0}),portal=c.surf("wood-panel",{c:0x7c5136}),oak=c.surf("deco-oak",{c:0xa8764c,tint:1}),
       base=mat(0x211f1c,.6),nickel=mat(0xb9babb,.3,{metalness:.75}),seam=mat(0x9c988d,.45,{metalness:.4}),shade=mat(0x2b2621,.7),

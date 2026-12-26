@@ -212,7 +212,7 @@ function* seating(c){
     }
     rail(-.01,-w,w,0,y+.74);if(brk<rows)rail(brk*pitch-.03,-w,w,high(brk-1),high(brk)+.72);
     const back=rows*pitch,top=high(rows-1)+1.12;
-    quad(oak,W(-w,0,back+.06),W(w,0,back+.06),W(w,top,back+.06),W(-w,top,back+.06));quad(oak,W(w,high(rows-1),back),W(-w,high(rows-1),back),W(-w,top,back),W(w,top,back));at(width,.05,.14,cap,0,top+.02,back+.03,{},W);
+    quad(oak,W(-w,0,back+.06),W(w,0,back+.06),W(w,top,back+.06),W(-w,top,back+.06));quad(oak,W(w,high(rows-1),back),W(-w,high(rows-1),back),W(-w,top,back),W(w,top,back));at(width,.05,.14,cap,0,top+.02,back+.03,{},W);for(const s of [-1,1])at(.07,top,.09,oak,s*(w-.032),top/2,back+.02,{},W);
   }
   yield* bank(0,-10.33,1.45,pi,7,28,0,.315,16.1,4,.32);
   for(const s of sides){
