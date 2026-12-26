@@ -311,7 +311,10 @@ function makeQuadruped(){
   return root;
 }
 function quadStance(mesh){const q=mesh?.userData.quad;if(!q)return;for(const {hip,knee} of q.legs){hip.rotation.x=0;knee.rotation.x=0;}}
-function quadRider(mesh,on){const q=mesh?.userData.quad;if(q)q.seat.visible=!!on;const d=mesh?.userData.droneRider;if(d)d.visible=!!on;}
+function quadRider(mesh,on){const q=mesh?.userData.quad;if(q)q.seat.visible=!!on;const d=mesh?.userData.droneRider;if(d)d.visible=!!on;const r=mesh?.userData.ride;if(r)r.rider.visible=!!on;}
+// 탐사 로봇의 바퀴와 조향: 옮겨 간 거리와 돈 각도에서 셈한다. 다른 사람의 차도 같은 길로 움직인다
+function rideMotion(m,x,z,yaw){const r=m.userData.ride;if(!r||r.id!=="rover")return;const t=performance.now(),dt=(t-(r.at||t))/1000;r.at=t;const dx=x-(r.x??x),dz=z-(r.z??z),turn=Math.atan2(Math.sin(yaw-(r.yaw??yaw)),Math.cos(yaw-(r.yaw??yaw)));r.x=x;r.z=z;r.yaw=yaw;
+  if(!(dt>0)||dt>3||Math.hypot(dx,dz)>9)return;const go=dx*Math.sin(yaw)+dz*Math.cos(yaw),steer=Math.abs(go)>.004?clamp(Math.atan(1.84*turn/go)/.42,-1,1):0;RideModels.update(m,dt,{speed:go/dt,steer,active:r.rider.visible});}
 function quadGait(mesh,x,z){
   const q=mesh.userData.quad;if(!q)return;
   const distance=q.x===null?0:Math.hypot(x-q.x,z-q.z);q.x=x;q.z=z;
@@ -323,7 +326,7 @@ let droneRiderGeo,droneRiderMat;
 function makeDrone(){const root=DroneModel.create(THREE);if(!droneRiderGeo){const p=[];rider(p,1.08,-.13,"#e4a63b");droneRiderGeo=merge(p);droneRiderMat=new THREE.MeshLambertMaterial({vertexColors:true});}const m=new THREE.Mesh(droneRiderGeo,droneRiderMat);m.name="d03-rider";m.visible=false;root.add(m);root.userData.droneRider=m;return root;}
 let ghostMaterial;
 function makeMesh(id,ghost){
-  const mesh=id==="rover"?makeRover():id==="quadruped"?makeQuadruped():id==="drone"&&droneReady()?makeDrone():FleetModels.create(modelId(id),undefined,!ghost);
+  const mesh=window.RideModels?.has(id)?RideModels.create(id):id==="rover"?makeRover():id==="quadruped"?makeQuadruped():id==="drone"&&droneReady()?makeDrone():FleetModels.create(modelId(id),undefined,!ghost);
   mesh.userData.vid=modelId(id);
   if(ghost){
     quadRider(mesh,true);
@@ -332,6 +335,9 @@ function makeMesh(id,ghost){
   }
   return mesh;
 }
+
+// 새 모양(ride-models.js)은 게임이 뜬 뒤에 받는다. 그 전에 세워 둔 것은 자리 그대로 바꿔 끼운다
+function restyle(){for(const p of ownedParks.values()){const a=p.mesh;if(!a||a.userData.ride||!window.RideModels?.has(p.id)||coasting.has(a)||a===D.mesh)continue;const b=makeMesh(p.id);b.position.copy(a.position);b.rotation.copy(a.rotation);b.visible=a.visible;(a.parent||G.scene).add(b);a.removeFromParent();p.mesh=b;}}
 
 /* ───────── 소환, 탑승, 주차 ───────── */
 function findRoadSpot(x,z,accept=()=>true){if(!hasRoads())return G.buildingAt(x,z)||!accept(x,z)?null:[x,z];
@@ -655,7 +661,7 @@ function poseSpec(id,walk){const k=id+(walk?"w":"");if(PSPEC[k])return PSPEC[k];
 // 언덕 자세: VehPose.pose(앞뒤, 좌우 바퀴 노면 높이로 pitch, roll, 연석 흡수). 오토바이는 그 위에 조향 기울기만 더한다
 function placeMesh(m,x,z,yaw,leanExtra){const id=m.userData.vid,s=CAT[id];const V=VP();
   if(id==="drone"&&droneReady()){DroneClient.place(m,{x,z,yaw,alt:0},surfY);return 0;}
-  if(id==="quadruped")quadGait(m,x,z);
+  if(id==="quadruped")quadGait(m,x,z);else if(id==="rover")rideMotion(m,x,z,yaw);
   if(V){const r=V.pose(m,x,z,yaw,poseSpec(id,onWalk(x,z)));if(leanExtra)m.rotation.z+=leanExtra;return r?-r.pitch:0;}
   const L=s.len*0.42,W=s.kind==="car"?s.wid*0.45:0.25;
   const fx=Math.sin(yaw),fz=Math.cos(yaw),lx=Math.cos(yaw),lz=-Math.sin(yaw);
@@ -1456,7 +1462,7 @@ function init(g){G=g;buildUI();
   setInterval(()=>{if(!G)return;try{upkeepTick();rentTick();parkTick();syncBtns();}catch(e){console.warn("Vehicles tick",e);}},1000);}
 const wait=setInterval(()=>{const g=window.__g;if(g&&g.P&&g.D&&g.scene&&g.renderer&&window.THREE){clearInterval(wait);init(g);}},250);
 
-window.Vehicles={sharedReady:()=>!!G,_drone(x,z){if(D.on&&D.id==="drone"){D.x=x;D.z=z;D.v=0;}},droneReady,coastClearance,coastingCars:()=>coasting.values(),reportWanted,patrolContact,wanted:()=>({level:wanted.level,searching:wanted.searching,units:window.FleetTransit?.status().units||0}),CAT,condition,paintCondition,bumpBody,repair,networkImpact,setCondition,open,openRace,actionLabel,seatLabel,enterSharedWorld,sharedModel,sharedPillion,transition,sharedPlace,rememberCondition,sharedCorrection,sharedSeat,showPull,ejectNPC,pulling:body=>!!window.VehicleEntry?.pulling(body),nearby,toggleNearby,toggle,summon,dismount,driving:()=>D.on&&D.role==="driver",riding:()=>D.on,setCockpit:v=>toggleCockpit(v),cockpit:()=>!!cockpit?.on,roverRewardStatus,claimRoverReward,buy,sell,rent,giveBack,rentLeft,owned,startRace,stopRace,courses,records,netCode,avatar,forgetAvatar,wantsV,resale,
+window.Vehicles={sharedReady:()=>!!G,restyle,_drone(x,z){if(D.on&&D.id==="drone"){D.x=x;D.z=z;D.v=0;}},droneReady,coastClearance,coastingCars:()=>coasting.values(),reportWanted,patrolContact,wanted:()=>({level:wanted.level,searching:wanted.searching,units:window.FleetTransit?.status().units||0}),CAT,condition,paintCondition,bumpBody,repair,networkImpact,setCondition,open,openRace,actionLabel,seatLabel,enterSharedWorld,sharedModel,sharedPillion,transition,sharedPlace,rememberCondition,sharedCorrection,sharedSeat,showPull,ejectNPC,pulling:body=>!!window.VehicleEntry?.pulling(body),nearby,toggleNearby,toggle,summon,dismount,driving:()=>D.on&&D.role==="driver",riding:()=>D.on,setCockpit:v=>toggleCockpit(v),cockpit:()=>!!cockpit?.on,roverRewardStatus,claimRoverReward,buy,sell,rent,giveBack,rentLeft,owned,startRace,stopRace,courses,records,netCode,avatar,forgetAvatar,wantsV,resale,
   state:()=>({on:D.on,hp:D.on?condition(D):null,role:D.role||null,id:D.id,alt:D.alt||0,thrust:D.thrust||0,boost:!!D.boost,roof:!!D.roofOpen,cockpit:!!cockpit?.on,source:D.source,x:D.x,z:D.z,yaw:D.yaw,v:D.v,kmh:Math.round(Math.abs(D.v)*KMH),pitch:D.pitch,onRoad:D.on?onRoad(D.x,D.z):null,park:parkState(),
     race:R.on?{course:R.c.id,phase:R.phase,t:R.t,cp:R.cp,n:R.c.cps.length}:null,own:owned()}),
   setGhost:(cid,g)=>{GOV=cid&&g?{cid,g}:null;},ghostOf:cid=>GHOST[cid]||null,

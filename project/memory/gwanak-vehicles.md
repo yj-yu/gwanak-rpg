@@ -18,3 +18,5 @@ metadata:
 - 표면 함수로 만든 차체라 램프, 번호판, 이음선은 faceZ, pt 로 투영한다. aCoat 재질 번호: 0 플라스틱 1 도장 2 유리 3 앞 램프 4 뒤 램프 5 금속 6 고무 7 유광 검정 8 렌즈 9 번호판. 인스턴스 색은 1번에만 칠한다. 투명막 반사와 먼지는 fleet-models.js 셰이더(FLEET_DUST 는 주차용 재질만).
 - LOD: campus-cars.js 는 160m 묶음을 parkedFar(약 700삼각형)로만 그리고, 카메라 58m(휴대폰 34m) 안의 차만 차종별 공용 묶음 parked-near-*(약 5천삼각형)로 옮긴다. 접지 그림자는 parked-contact. models/fleet-distance.json 과 만드는 도구는 없앴다. 시험 tests/fleet-parkingtest.js.
 - 도로를 달리는 차와 살 수 있는 차는 예전 차종 모델 그대로다.
+- 로봇과 드론 새 모양(2026-12-27): ride-models.js(window.RideModels)가 R-01, Q-02, D-03 의 몸, 탄 사람, 움직임을 만든다. idle-mods 첫 번째로 받고, 그 전에는 vehicles.js 와 drone-model.js 의 옛 모양이 나온다(Vehicles.restyle 이 세워 둔 것을 바꿔 끼움). 재질은 하나이고 점마다 aFin(거칠기, 금속, 빛)을 둔다. pcx, sl63, roadster 바퀴는 fleet-models.js fineWheel. 보기 `node tools/rideview.cjs out.png rover,drone '{"rider":1}'`, 점검 tests/ridemodelstest.cjs, tests/ridegametest.cjs.
+- 드론 내리기(2026-12-27): 공중에서 내리기를 누르면 DroneFlight.landingSpot 이 12m 안 빈자리를 찾아 stepLanding 으로 내려앉고 내린다. 착륙은 걸을 수 있고 평평한 곳이면 된다(전에는 차도만 되어 잔디 위 2.4m 에 떠 있었다).

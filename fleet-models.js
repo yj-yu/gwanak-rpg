@@ -165,6 +165,7 @@ function part(g,name,s,pivot=[0,0,0]){
 }
 // A recessed rim and separate tread shoulder preserve the tyre profile without individual lug meshes.
 function wheel(s,x,y,z,r,thick,side,style){
+  if(style==="roadster"||style==="sl63"||style==="pcx")return fineWheel(s,x,y,z,r,thick,side,style);
   const start=s.c.length;
   const n=style==="roadster"?20:style==="cybertruck"?10:style==="grandeur"?18:16,rx=x+side*(thick/2+.002), ring=(xx,rr,i)=>[xx,y+rr*Math.sin(i*Math.PI*2/n),z+rr*Math.cos(i*Math.PI*2/n)];
   for(let i=0;i<n;i++){
@@ -196,6 +197,33 @@ function wheel(s,x,y,z,r,thick,side,style){
     }
   }
   s.w.push({i:start,end:s.c.length,r,x:style==="pcx"?0:x,z});
+}
+/* 직접 타는 차의 바퀴: 둥근 어깨의 타이어, 깊은 림, 두께 있는 살, 구멍 뚫린 원판 브레이크 */
+function fineWheel(s,x,y,z,r,thick,side,style){
+  const bike=style==="pcx",n=bike?30:36,h=thick/2,P=(o,rr,a)=>[x+side*o,y+rr*Math.sin(a),z+rr*Math.cos(a)],A=i=>i*Math.PI*2/n;
+  const spin=(col,rows)=>{for(let k=1;k<rows.length;k++)for(let i=0;i<n;i++){const [a,b]=rows[k-1],[c,d]=rows[k],p=[P(a,b,A(i)),P(a,b,A(i+1)),P(c,d,A(i+1)),P(c,d,A(i))];side>0?quad(s,col,p[0],p[1],p[2],p[3]):quad(s,col,p[3],p[2],p[1],p[0]);}};
+  const box3=(col,o,rr,a,w,len,d)=>{const c=Math.cos(a),q=Math.sin(a),t=[];for(const i of [-1,1])for(const j of [-1,1])for(const k of [-1,1]){const R=rr+j*len/2,K=k*w/2;t.push([x+side*(o+i*d/2),y+R*q+K*c,z+R*c-K*q]);}for(const [e,f,g,m] of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])quad(s,col,t[e],t[f],t[g],t[m]);};
+  const rim=bike?.66:.76;
+  if(!bike){box3(0x9a1f1c,h*.05,r*.47,side>0?2.6:2.6,r*.34,r*.17,.07);}// 돌지 않는 캘리퍼
+  const start=s.c.length;
+  // 타이어: 안쪽 어깨에서 바깥 어깨까지, 세로 홈 셋
+  spin(0x1d1f22,[[-h*.86,r*rim],[-h,r*(rim+.1)],[-h*.96,r*.93],[-h*.78,r*.985],[-h*.45,r]]);spin(0x202327,[[h*.45,r],[h*.78,r*.985],[h*.96,r*.93],[h,r*(rim+.1)],[h*.88,r*(rim+.015)]]);
+  const g=bike?[[-.45,.1]]:[[-.45,-.27],[-.19,-.03],[.05,.21],[.29,.45]];
+  if(bike)spin(0x232629,[[-h*.45,r],[-h*.2,r*1.006],[h*.2,r*1.006],[h*.45,r]]);
+  else for(const [a,b] of g){spin(0x24272a,[[h*a,r],[h*b,r]]);if(b<.4)spin(0x0d0e10,[[h*b,r],[h*b,r*.975],[h*(b+.08),r*.975],[h*(b+.08),r]]);}
+  for(let i=0;i<n;i++)box3(0x101113,h*.78,r*.975,A(i+.5),r*.018,r*.02,h*.34);
+  // 림
+  const lip=style==="roadster"?0x8b9299:0xc9d0d5;
+  spin(lip,[[h*.9,r*(rim+.02)],[h*1.0,r*rim],[h*.94,r*(rim-.035)]]);spin(0x3a4148,[[h*.94,r*(rim-.035)],[h*.2,r*(rim-.06)],[-h*.7,r*(rim-.05)]]);
+  spin(0x7d858c,[[h*-.06,r*(rim-.14)],[h*.02,r*(rim-.15)],[h*.02,r*.3],[-h*.06,r*.29]]);for(let i=0;i<(bike?10:20);i++)box3(0x1b1e21,h*.03,r*(i%2?.46:.53),i*Math.PI*2/(bike?10:20),r*.028,r*.028,.004);
+  spin(0x22272c,[[-h*.4,r*.28],[h*.35,r*.26],[h*.4,.001]]);
+  // 살
+  const spoke=(a0,a1,w0,w1,o0,o1,col)=>{const m=7;let was=null;for(let k=0;k<=m;k++){const t=k/m,a=a0+(a1-a0)*t,R=r*(.13+(rim-.155)*t),w=(w0+(w1-w0)*t)*r/2/R,o=h*(o0+(o1-o0)*Math.sin(t*Math.PI/2)),q=[P(o-h*.24,R,a-w),P(o,R,a-w*.72),P(o,R,a+w*.72),P(o-h*.24,R,a+w)];if(was)for(let i=0;i<3;i++)side>0?quad(s,i===1?col:0x656d74,was[i],was[i+1],q[i+1],q[i]):quad(s,i===1?col:0x656d74,q[i],q[i+1],was[i+1],was[i]);was=q;}};
+  if(style==="sl63")for(let i=0;i<10;i++){const a=i*Math.PI/5;spoke(a,a-.085,.075,.05,.62,.95,0xc3cad0);spoke(a,a+.085,.075,.05,.62,.95,0xc3cad0);}
+  else if(style==="roadster")for(let i=0;i<5;i++){const a=i*Math.PI*2/5;spoke(a,a+.42,.26,.34,.55,.96,0x9aa1a8);spoke(a+.5,a+.86,.08,.05,.5,.9,0x3a4046);}
+  else for(let i=0;i<5;i++){const a=i*Math.PI*2/5;spoke(a,a-.2,.13,.07,.7,.95,0xaab2b8);spoke(a,a+.24,.13,.07,.7,.95,0xaab2b8);}
+  spin(0xaeb6bc,[[h*.7,r*.15],[h*.82,r*.135],[h*.84,r*.09]]);spin(0x20262b,[[h*.84,r*.09],[h*.87,.001]]);if(!bike)for(let i=0;i<5;i++)box3(0x14181b,h*.8,r*.115,i*Math.PI*2/5+.3,r*.03,r*.03,h*.1);
+  s.w.push({i:start,end:s.c.length,r,x:bike?0:x,z});
 }
 function cushion(s,x,y,z,w=.40){
   box(s,0x35373a,x,y,z,w,.105,.40);box(s,0x424347,x,y+.21,z-.16,w,.37,.10);
@@ -750,8 +778,12 @@ function scooter(g,spec,finish){
   g.userData.wheelContact={front:.655,rear:-.66,track:0};
   const s=shape(),col=finish??0xe6e8e6;
   const pod=(paint,rows)=>{
-    const sections=rows.map(([z,w,y,h])=>[[-w*.64,y,z],[-w,y+h*.44,z],[-w*.8,y+h*.85,z],[0,y+h,z],[w*.8,y+h*.85,z],[w,y+h*.44,z],[w*.64,y,z]]);
-    loft(s,paint,sections);
+    // 줄 사이는 곡선으로, 둘레는 스물두 점으로 이어 매끈하게
+    const cr=(a,b,c,d,t)=>.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t),fine=[],n=rows.length,K=5;
+    for(let i=0;i<n-1;i++)for(let k=0;k<K+(i===n-2?1:0);k++)fine.push(rows[0].map((_,j)=>cr(rows[Math.max(0,i-1)][j],rows[i][j],rows[i+1][j],rows[Math.min(n-1,i+2)][j],k/K)));
+    const side=[[-.64,0],[-1,.44],[-.8,.85],[0,1],[.8,.85],[1,.44],[.64,0]],ring=[];
+    for(let i=0;i<6;i++)for(let k=0;k<(i===5?4:3);k++)ring.push([0,1].map(j=>cr(side[Math.max(0,i-1)][j],side[i][j],side[i+1][j],side[Math.min(6,i+2)][j],k/3)));
+    loft(s,paint,fine.map(([z,w,y,h])=>ring.map(([a,b])=>[a*Math.max(.004,w),y+b*h,z])));
   };
   for(const z of [-.66,.655]){
     for(const side of [-1,1])wheel(s,side*.036,.252,z,.252,.08,side,"pcx");
@@ -869,7 +901,7 @@ function classifyCoat(root,id){
         if(glassPart||y>.74&&(r<.014&&v>.013&&b>v*1.21&&b<.022||r>.016&&r<.115&&v>1.45*r&&b>1.16*v&&b<1.65*v))kind[i]=2;
         else if(z>end&&y<1.12&&v>.54&&(b>.70&&b>r*(car?1.22:1.18)||id==="roadster"&&z>2.24&&b>r*1.08))kind[i]=3;
         else if(z<-end&&y>.48&&y<1.32&&r>.22&&v<.075&&b<.14)kind[i]=4;
-        else if(car&&Math.max(r,v,b)>.09)kind[i]=1;
+        else if(car?Math.max(r,v,b)>.09:Math.min(r,v,b)>.45&&y>.2)kind[i]=1;
       }
     }
     g.setAttribute("aCoat",new T.BufferAttribute(kind,1));

@@ -57,15 +57,18 @@ globalThis.DroneModel=(function(){
     instances.set(root,{seat,rotors});
     return root;
   }
+  // Detailed bodies (ride-models.js) hand over their own rotors.
+  function register(root,parts){instances.set(root,parts);}
   function seatAnchor(root){return instances.get(root)?.seat||null;}
   // Call from the vehicle frame with simulation seconds, never wall-clock time.
   // Idle/parked meshes stay still, and large frame gaps are bounded.
   function update(root,dt,active){
     const inst=instances.get(root);
+    if(inst?.discs)for(const d of inst.discs)d.visible=!!active;
     if(!inst||!active||!Number.isFinite(dt)||dt<=0)return false;
     const delta=Math.min(dt,.25)*24;
     for(const r of inst.rotors)r.node.rotation.y=(r.node.rotation.y+r.dir*delta)%TAU;
     return true;
   }
-  return Object.freeze({create,seatAnchor,update});
+  return Object.freeze({create,register,seatAnchor,update});
 })();

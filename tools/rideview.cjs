@@ -1,0 +1,9 @@
+#!/usr/bin/env node
+/* 탈것 사진: node tools/rideview.cjs <결과.png> <id,id> ['{"옵션"}'] ... 칸마다 id 하나, 줄마다 옵션 하나 */
+const fs=require("fs"),path=require("path"),http=require("http");let pw;try{pw=require("playwright");}catch(e){pw=require("/opt/node22/lib/node_modules/playwright");}
+const ROOT=path.resolve(__dirname,".."),[out,ids,...opts]=process.argv.slice(2),W=+process.env.W||640,H=+process.env.H||440,TY={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".json":"application/json"};
+const sv=http.createServer((q,r)=>{const f=path.join(ROOT,decodeURIComponent(q.url.split("?")[0]));if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.statusCode=404;return r.end();}r.setHeader("content-type",TY[path.extname(f)]||"application/octet-stream");fs.createReadStream(f).pipe(r);});
+sv.listen(0,"127.0.0.1",async()=>{const b=await pw.chromium.launch({executablePath:["/usr/bin/google-chrome","/usr/bin/chromium"].find(f=>fs.existsSync(f)),args:["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]}),p=await b.newPage({viewport:{width:W,height:H}});p.on("pageerror",e=>console.log("오류",e.message));p.on("console",m=>{if(/error/i.test(m.type())&&!/404/.test(m.text()))console.log(m.text().slice(0,600));});
+  await p.goto(`http://127.0.0.1:${sv.address().port}/tests/rideview.html`);const L=ids.split(","),cells=[];
+  for(const o of opts.length?opts:["{}"])for(const id of L){const r=await p.evaluate(([i,o])=>{const r=show(i,o);return r&&{...r,u:R.domElement.toDataURL("image/jpeg",.92)};},[id,JSON.parse(o)]);if(!r)continue;cells.push(r.u);delete r.u;console.log(id,o,JSON.stringify(r));}
+  await p.setViewportSize({width:W*L.length,height:H*(opts.length||1)});await p.evaluate(c=>{document.body.innerHTML=c.u.map(u=>`<img src="${u}" style="float:left;width:${c.W}px;height:${c.H}px">`).join("");},{u:cells,W,H});await p.waitForTimeout(300);await p.screenshot({path:out});await b.close();sv.close();});
