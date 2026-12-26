@@ -1,6 +1,11 @@
 // Run: node tests/glass-fx-shader.cjs   (GPU 없음. glslangValidator 가 있으면 완성된 셰이더 문법까지 본다)
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),os=require("node:os"),cp=require("node:child_process");
 const root=path.join(__dirname,".."),THREE=require(root+"/three.min.js"),read=f=>fs.readFileSync(path.join(root,f),"utf8");
+{// 구름 지도와 해 방향은 render.js 가 안개 조각에 선언한다. 실제 조각을 그대로 떼어 와 끼운다
+  const r=read("render.js"),proj=r.match(/const CLOUD_PROJECTION=`([\s\S]*?)`;/)[1],C=THREE.ShaderChunk;
+  C.fog_pars_fragment=r.match(/C\.fog_pars_fragment=`([\s\S]*?)`;/)[1].replace("${CLOUD_PROJECTION}",proj);
+  for(const k of ["fog_pars_vertex","fog_vertex"])C[k]=JSON.parse(r.match(new RegExp("C\\."+k+"=(\".*?\");"))[1]);
+}
 const hasGlslang=cp.spawnSync("glslangValidator",["-v"]).status===0;
 function load(search,ua){
   const window={THREE,innerWidth:1440,innerHeight:900};
@@ -33,13 +38,14 @@ for(const search of ["","?gfx=low"])for(const kind of ["standard","phong"])for(c
   const w=load(search),G=w.GlassFX,m=kind==="standard"?new THREE.MeshStandardMaterial():new THREE.MeshPhongMaterial();
   m.onBeforeCompile=sh=>{sh.uniforms.orig={value:1};};m.customProgramCacheKey=()=>"orig";
   w.NightLights.patch(m,world?{world:{w:3.6,h:3.8},kind:"lab"}:{cells:[4,4],kind:"dorm"});
-  const key=m.customProgramCacheKey();assert(key.includes("orig")&&key.includes("nl4")&&key.includes("glass1"),key);
+  const key=m.customProgramCacheKey();assert(key.includes("orig")&&key.includes("nl4")&&key.includes("glass2"),key);
   const hook=m.onBeforeCompile;w.NightLights.patch(m,{});G.patch(m);assert.equal(m.onBeforeCompile,hook,"두 번 붙지 않는다");
   const lib=THREE.ShaderLib[kind==="standard"?"standard":"phong"],sh={uniforms:{},vertexShader:lib.vertexShader,fragmentShader:lib.fragmentShader};
   hook.call(m,sh,null);assert.equal(sh.uniforms.orig.value,1);assert.equal(sh.uniforms.glU,G.uniforms.glU);
   const f=sh.fragmentShader;assert(f.indexOf("float nlFoot=")<f.indexOf("*glNs+glE"),"밤 창 다음에 유리 발광");
   assert(!f.includes("#include <emissivemap_fragment>"),"gfx-plus 옛 창 반사가 붙을 자리를 남기지 않는다");
   assert.equal(f.includes("#define GLASS_LOW"),search!=="");
+  assert(!/glCube/.test(f)&&(f.match(/textureLod\(gwCloudMap/g)||[]).length===3,"하늘은 구름 지도로만 비춘다");
   validate(kind+(world?"-w":"")+(search?"-low":""),sh,kind);n++;
 }
 {// 투명 유리, 렘버트는 건드리지 않는다
@@ -53,7 +59,8 @@ for(const search of ["","?gfx=low"])for(const kind of ["standard","phong"])for(c
     for(const _ of w.GlassFX.measure(q));
     const z=q.attributes.glz,p=q.attributes.position;
     for(let i=0;i<p.count;i++){assert.equal(z.getX(i),Math.round((-p.getX(i)+11)*200));assert.equal(z.getY(i),Math.round((5.75-p.getY(i))*200));assert.equal(z.getZ(i),400);assert.equal(z.getW(i),300);}
-  }n++;
+  }
+  const big=new THREE.PlaneGeometry(7.2,3);for(const _ of w.GlassFX.measure(big));assert.equal(big.attributes.glz.getZ(0),-720,"나눈 칸은 음수로 알린다");n++;
 }
 {// 가까이용 창(facade-instances): 벽 방향과 좌우 뒤집힘에 상관없이 판 왼쪽 끝이 한 점이고, 창살이 하나면 판 폭은 창의 반이다
   const w=load("");global.THREE=THREE;global.GlassFX=w.GlassFX;const run=f=>new Function("window",read(f))(w);run("facade-opening.js");run("facade-instances.js");
@@ -70,5 +77,5 @@ for(const search of ["","?gfx=low"])for(const kind of ["standard","phong"])for(c
     assert.equal(panes,1);
   }n++;
 }
-{const w=load("?glass=0");assert(w.GlassFX.off);const m=new THREE.MeshStandardMaterial();w.NightLights.patch(m,{cells:[1,1]});assert(!m.customProgramCacheKey().includes("glass1"));n++;}
+{const w=load("?glass=0");assert(w.GlassFX.off);const m=new THREE.MeshStandardMaterial();w.NightLights.patch(m,{cells:[1,1]});assert(!m.customProgramCacheKey().includes("glass2"));n++;}
 console.log("PASS: glass-fx "+n+" cases"+(hasGlslang?" (glslang 문법 검사 포함)":" (glslang 없음, 문법 검사 생략)"));
