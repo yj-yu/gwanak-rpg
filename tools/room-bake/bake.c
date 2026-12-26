@@ -59,7 +59,7 @@ static int LV_nx,LV_nz;static float LV_s;static float*LV;
 static float BOX[6];
 static float level(float x,float z){if(!LV)return 0;float u=(x-BOX[0])/LV_s,v=(z-BOX[2])/LV_s;int i=(int)(u+.5f),j=(int)(v+.5f);if(i<0)i=0;if(j<0)j=0;if(i>=LV_nx)i=LV_nx-1;if(j>=LV_nz)j=LV_nz-1;return LV[j*LV_nx+i];}
 /* 결과 저장 */
-typedef struct{int w,h;V*dir,*ind,*pos;unsigned char*ok;}Map;static Map M[6];static const V MN[6]={{0,1,0},{0,-1,0},{1,0,0},{-1,0,0},{0,0,1},{0,0,-1}};
+typedef struct{int w,h;V*dir,*sun,*ind,*pos;unsigned char*ok;}Map;static Map M[6];static const V MN[6]={{0,1,0},{0,-1,0},{1,0,0},{-1,0,0},{0,0,1},{0,0,-1}};
 static int G[3];static float GO[3],GD[3];typedef struct{V c;V d;}Pr;/* c 평균 색, d 밝기의 치우침 */static Pr*GDir,*GInd;static V*GP;static unsigned char*GOK;
 static inline V evalp(Pr p,V n){float l0=lum(p.c);if(l0<=1e-7f)return v3(0,0,0);V r=mul(p.d,1/l0);float l=sqrtf(dot(r,r));if(l>.97f)l=.97f;V d=nrm(r);float q=.5f+.5f*dot(d,n);if(q<1e-3f)q=1e-3f;float e=1+2*l,c=(1-l)/(1+l);return mul(p.c,c+(1-c)*(e+1)*powf(q,e));}
 static V grid(V p,V n,int withInd){
@@ -78,7 +78,7 @@ static inline V alb(int id){return v3(A[id*3],A[id*3+1],A[id*3+2]);}
 /* 광선이 창이나 등에 먼저 닿는지: 되비침 광선은 직접 빛을 세지 않으므로 창에 닿으면 끝 */
 static int hitLight(V o,V d,float tm,float*t,int*id){int f=0;for(int i=0;i<NL;i++){Li*l=&LI[i];if(l->kind==2)continue;float c=dot(d,l->n);if(c>-1e-5f)continue;float k=dot(sub(l->p,o),l->n)/c;if(k<=1e-4f||k>=tm)continue;V q=sub(add(o,mul(d,k)),l->p);if(fabsf(dot(q,l->u))<=l->w*.5f&&fabsf(dot(q,l->v))<=l->h*.5f){tm=k;*t=k;*id=i;f=1;}}return f;}
 /* 바로 오는 빛. n 이 있으면 면(B), 없으면 격자 점(Pr). 면은 칸 하나의 넓이(JU, JV)를 고르게 훑는다: 가운데 한 점만 보면 블라인드 틈으로 든 햇빛이 칸마다 튀어 흰 점이 된다 */
-static __thread V JU,JV;
+static __thread V JU,JV,SUNO;/* SUNO: 햇빛 몫. 등과 창 빛은 세게 고르고 햇빛은 가장자리를 지켜야 해서 따로 낸다 */
 static V direct(V p,V n,int ns,R*r,int face,V*dv){
   static __thread float*cd=0;static __thread int cn=0;if(cn<NL+1){cd=realloc(cd,(NL+1)*sizeof(float));cn=NL+1;}
   float s=0;for(int i=0;i<NL;i++){Li*l=&LI[i];V d=sub(l->p,p);float D=dot(d,d),w;float R2=l->kind==2?.02f:(l->w*l->w+l->h*l->h)*.25f;V u=mul(d,1/sqrtf(D+1e-9f));
@@ -94,7 +94,7 @@ static V direct(V p,V n,int ns,R*r,int face,V*dv){
     if(l->kind==2){V z=nrm(v3(rf(r)-.5f,rf(r)-.5f,rf(r)-.5f));q=add(l->p,mul(z,l->r));}else q=add(l->p,add(mul(l->u,(U-.5f)*l->w),mul(l->v,(W-.5f)*l->h)));
     V d=sub(q,p0);float D=dot(d,d),t=sqrtf(D);d=mul(d,1/t);ln=l->n;V L=l->L;if(l->kind==2)g=l->A/fmaxf(D,.01f);else{float c=-dot(d,ln);if(c<=0)continue;g=c*l->A/fmaxf(D,.012f);if(l->kind==0)L=had(L,sky(d));}
     float c=face?dot(d,n):1;if(c<=0)continue;Hit h;if(t>.03f&&trace(p0,d,t-.025f,&h,1))continue;float w=g*c/m;V e=mul(L,w);o=add(o,e);dir=add(dir,mul(d,lum(e)));}}
-sun:if(HASSUN){int m=face?36:6;for(int k=0;k<m;k++){V p0=p;if(face)p0=add(p,add(mul(JU,(k%6+rf(r))/6-.5f),mul(JV,(k/6+rf(r))/6-.5f)));V d=nrm(add(SUN,mul(v3(rf(r)-.5f,rf(r)-.5f,rf(r)-.5f),.012f)));float c=face?dot(d,n):1;if(c<=0)continue;float t;int id;if(!hitLight(p0,d,1e3f,&t,&id)||LI[id].kind!=0)continue;Hit h;if(trace(p0,d,t-.02f,&h,1))continue;V e=mul(SUNL,c/m);o=add(o,e);dir=add(dir,mul(d,lum(e)));}}
+sun:SUNO=v3(0,0,0);if(HASSUN){V was=o;int m=face?36:6;for(int k=0;k<m;k++){V p0=p;if(face)p0=add(p,add(mul(JU,(k%6+rf(r))/6-.5f),mul(JV,(k/6+rf(r))/6-.5f)));V d=nrm(add(SUN,mul(v3(rf(r)-.5f,rf(r)-.5f,rf(r)-.5f),.012f)));float c=face?dot(d,n):1;if(c<=0)continue;float t;int id;if(!hitLight(p0,d,1e3f,&t,&id)||LI[id].kind!=0)continue;Hit h;if(trace(p0,d,t-.02f,&h,1))continue;V e=mul(SUNL,c/m);o=add(o,e);dir=add(dir,mul(d,lum(e)));}SUNO=mul(sub(o,was),1/(float)M_PI);}
   if(face)return mul(o,1/(float)M_PI);*dv=mul(dir,.25f/(float)M_PI);return mul(o,.25f/(float)M_PI);}
 static void basis(V n,V*a,V*b){*a=nrm(fabsf(n.y)<.9f?crs(v3(0,1,0),n):crs(v3(1,0,0),n));*b=crs(n,*a);}
 static V gather(V p,V n,int ns,R*r,float*bad){V t,b;basis(n,&t,&b);V o=v3(0,0,0);int bk=0;float x0=rf(r),y0=rf(r);
@@ -116,7 +116,7 @@ static void rowmap(int k,int j,R*r){Map*m=&M[k];V n=MN[k];
       /* 벽 앞에 덧댄 판 속이면 그 앞면으로 나온다 */
       for(int z=0;z<4;z++){Hit h;if(trace(p,n,k==0?.10f:.13f,&h,0)&&h.back)p=add(p,mul(n,h.t+.004f));else break;}
       float X=(BOX[3]-BOX[0])/m->w,Y=(BOX[4]-BOX[1])/m->h,Z=(BOX[5]-BOX[2]);if(k<2){JU=v3(X,0,0);JV=v3(0,0,Z/m->h);}else{JU=k<4?v3(0,0,Z/m->w):v3(X,0,0);JV=v3(0,Y,0);}
-      m->pos[q]=p;m->ok[q]=1;m->dir[q]=direct(p,n,NS,r,1,0);}
+      m->pos[q]=p;m->ok[q]=1;m->dir[q]=direct(p,n,NS,r,1,0);m->sun[q]=SUNO;}
     else{if(i%HALF||j%HALF)continue;float bad;OUTM[k][q]=gather(m->pos[q],n,NS,r,&bad);if(JOB==1)m->ok[q]=bad<.45f;}}}
 static void*work(void*a){(void)a;for(;;){int k=take();if(k>=ROWS)break;R r={0x9e3779b97f4a7c15ULL*(uint64_t)(k+1)^(uint64_t)(JOB*7919+13)};rn(&r);int j=k;int done=0;
     for(int m=0;m<6;m++){if(!M[m].w)continue;if(j<M[m].h){rowmap(m,j,&r);done=1;break;}j-=M[m].h;}if(done)continue;
@@ -135,7 +135,7 @@ int main(int c,char**v){
   f=fopen(v[2],"r");char k[32];int gather1=40,gather2=40,gather3=160,dns=32;float gi[3];SKYT=v3(.42f,.62f,1.f);SKYH=v3(.95f,.98f,1.f);GRD=v3(.30f,.29f,.25f);
   while(fscanf(f,"%31s",k)==1){
     if(!strcmp(k,"box")){for(int i=0;i<6;i++)if(fscanf(f,"%f",&BOX[i])!=1)return 3;}
-    else if(!strcmp(k,"map")){int i,w,h;if(fscanf(f,"%d%d%d",&i,&w,&h)!=3)return 3;M[i].w=w;M[i].h=h;long n=(long)w*h;M[i].dir=calloc(n,12);M[i].ind=calloc(n,12);M[i].pos=calloc(n,12);M[i].ok=calloc(n,1);OUTM[i]=calloc(n,12);}
+    else if(!strcmp(k,"map")){int i,w,h;if(fscanf(f,"%d%d%d",&i,&w,&h)!=3)return 3;M[i].w=w;M[i].h=h;long n=(long)w*h;M[i].dir=calloc(n,12);M[i].sun=calloc(n,12);M[i].ind=calloc(n,12);M[i].pos=calloc(n,12);M[i].ok=calloc(n,1);OUTM[i]=calloc(n,12);}
     else if(!strcmp(k,"grid")){for(int i=0;i<3;i++)if(fscanf(f,"%d",&G[i])!=1)return 3;for(int i=0;i<3;i++)if(fscanf(f,"%f",&GO[i])!=1)return 3;for(int i=0;i<3;i++)if(fscanf(f,"%f",&GD[i])!=1)return 3;}
     else if(!strcmp(k,"light")){LI=realloc(LI,sizeof(Li)*(NL+1));Li*l=&LI[NL++];memset(l,0,sizeof*l);if(fscanf(f,"%d %f%f%f %f%f%f %f%f%f %f%f%f %f%f %f%f%f",&l->kind,&l->p.x,&l->p.y,&l->p.z,&l->u.x,&l->u.y,&l->u.z,&l->v.x,&l->v.y,&l->v.z,&l->n.x,&l->n.y,&l->n.z,&l->w,&l->h,&l->L.x,&l->L.y,&l->L.z)!=18)return 3;l->r=.06f;l->A=l->kind==2?.05f:l->w*l->h;}
     else if(!strcmp(k,"sun")){HASSUN=1;if(fscanf(f,"%f%f%f%f%f%f",&SUN.x,&SUN.y,&SUN.z,&SUNL.x,&SUNL.y,&SUNL.z)!=6)return 3;SUN=nrm(SUN);}
@@ -156,5 +156,5 @@ int main(int c,char**v){
   /* 방 한가운데 둘레 그림(반사용) */
   enum{EW=128,EH=64};V*env=calloc(EW*EH,12);V c0=v3((BOX[0]+BOX[3])*.5f,BOX[1]+fminf(1.7f,(BOX[4]-BOX[1])*.45f),(BOX[2]+BOX[5])*.5f);for(int t=0;t<8;t++){Hit h;if(trace(c0,v3(0.001f,1,0.002f),1.5f,&h,0)&&h.back)c0.y+=h.t+.05f;else break;}
   R r={12345};for(int j=0;j<EH;j++)for(int i=0;i<EW;i++){V o=v3(0,0,0);for(int s=0;s<16;s++){float u=(i+rf(&r))/EW,w=1-(j+rf(&r))/EH,ph=(u-.5f)*6.2831853f,y=sinf((w-.5f)*(float)M_PI),q=sqrtf(fmaxf(0,1-y*y));V d=v3(cosf(ph)*q,y,sinf(ph)*q);Hit h;float lt=1e9f;int li=-1;int hit=trace(c0,d,1e4f,&h,0);if(hitLight(c0,d,hit?h.t:1e4f,&lt,&li)){V L=LI[li].L;if(LI[li].kind==0)L=had(L,sky(d));o=add(o,L);continue;}if(!hit)continue;V hn=tri_n(h.id);if(dot(hn,d)>0)hn=mul(hn,-1);o=add(o,had(alb(h.id),look(add(c0,mul(d,h.t)),hn)));}env[j*EW+i]=mul(o,1/16.f);}
-  f=fopen(v[3],"wb");for(int i=0;i<6;i++)if(M[i].w){long n=(long)M[i].w*M[i].h;fwrite(M[i].dir,12,n,f);fwrite(M[i].ind,12,n,f);fwrite(M[i].ok,1,n,f);}fwrite(GDir,sizeof(Pr),g,f);fwrite(GInd,sizeof(Pr),g,f);fwrite(GOK,1,g,f);fwrite(env,12,EW*EH,f);fclose(f);
+  f=fopen(v[3],"wb");for(int i=0;i<6;i++)if(M[i].w){long n=(long)M[i].w*M[i].h;for(long j=0;j<n;j++)M[i].dir[j]=sub(M[i].dir[j],M[i].sun[j]);fwrite(M[i].dir,12,n,f);fwrite(M[i].sun,12,n,f);fwrite(M[i].ind,12,n,f);fwrite(M[i].ok,1,n,f);}fwrite(GDir,sizeof(Pr),g,f);fwrite(GInd,sizeof(Pr),g,f);fwrite(GOK,1,g,f);fwrite(env,12,EW*EH,f);fclose(f);
   printf("삼각형 %d, 마디 %d, 빛 %d\n",m,NN,NL);return 0;}

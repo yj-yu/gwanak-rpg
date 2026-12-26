@@ -920,4 +920,165 @@ NOM.update({"pipe-ss": (1.5, 0, 0), "pipe-paint": (1.5, 0, 0), "post-ss": (0, 0,
             "step-granite": (1.2, .32, .15), "step-conc": (1.2, .32, .15), "step-deck": (1.2, .30, .16), "stringer": (1, 0, 0), "kerb-granite": (1, 0, 0), "kerb-chip": (1, 0, 0), "kerb-conc": (1, 0, 0), "kerb-nick": (1, 0, 0), "kerb-drop": (1, 0, 0),
             "gutter-l": (1, 0, 0), "gutter-u": (1, 0, 0), "ditch": (1.5, 0, 0), "edge-paver": (1, 0, 0), "edge-rock": (1.2, 0, 0)})
 
+# ── 2026-12-26 거리 보충: 답사에서 "게임에 없는 난간"으로 남은 것들 ─────────────────────────
+def clip3(p, W, H):
+    """(x, z, y) 다각형을 [0,W] x [-H,0] 로 자른다. 깊이 y 도 같이 잇는다"""
+    for ax, v, sg in ((0, 0, 1), (0, W, -1), (1, -H, 1), (1, 0, -1)):
+        o = []
+        for i in range(len(p)):
+            a, c = p[i-1], p[i]; ia, ic = (a[ax]-v)*sg >= -1e-9, (c[ax]-v)*sg >= -1e-9
+            if ia != ic: t = (v-a[ax])/(c[ax]-a[ax]); o.append(tuple(a[k]+(c[k]-a[k])*t for k in range(len(a))))
+            if ic: o.append(c)
+        p = o
+        if len(p) < 3: return []
+    return p
+
+
+@part("skin-diamond", "S", stretch=SH, ground=False, cast=False)
+def f(b, l):  # 순환도로 905 동쪽 축대(2026-08 로드뷰): 마름모 칸이 그물처럼 이어진 콘크리트 블록. 칸 .50 x .50m, 칸마다 위쪽에 흙 찬 집 모양 구멍, 아래쪽은 앞으로 흘러내린 오목한 면. 가로 2m, 높이 1m
+    W, H, P, D, n = 2.0, 1.0, .5, .092, .030; h = P/2; base = "#b9b09f"
+    hexa = [(h-n, 0), (n, h), (-n, h), (-h+n, 0), (-n, -h), (n, -h)]  # 오른쪽, 위 둘, 왼쪽, 아래 둘(반시계). 그물 마디는 납작하다
+    hole = [(.088, .052), (0, .158), (-.088, .052), (-.074, -.022), (.074, -.022)]
+    if l == 2: b.raw([(0, -D*.55, -H), (0, -D*.55, -H), (0, -D*.55, 0), (0, -D*.55, 0)], [[0, 1, 2, 3]], "concrete", "#a59c8c", anchors=[(0, 0, .5), (1, 1, .5), (1, 1, .5), (0, 0, .5)], ao=[.74]*4)
+    for j in range(0, 5):
+        for i in range(0, 5):
+            if j % 2 and i == 4: continue
+            cx, cz = (i+(.5 if j % 2 else 0))*P, -j*h; rg = random.Random((i % 4)*31+(j % 4)*7); k = rg.uniform(.90, 1.07); w = rg.uniform(-.006, .014); C = shade(base, k, w)
+            def put(pts, c, smooth=60, ao=None):
+                q = clip3([(x+cx, z+cz, y) for x, z, y in pts], W, H)
+                if len(q) > 2: b.raw([(0, y, z) for x, z, y in q], [list(range(len(q)))], "concrete", c, smooth, anchors=[(min(1, max(0, x/W)),)*2+(.5,) for x, z, y in q], ao=None if ao is None else [ao]*len(q))
+            if l == 2:  # 멀리서는 밝은 아랫면과 검은 구멍만. 그늘은 가까운 단계의 평균값을 준다
+                put([(-h+n, 0, -D*.8), (-n, -h, -D*.8), (n, -h, -D*.8), (h-n, 0, -D*.8)], shade(base, k*.98, w), ao=.90); put([(-.088, -.02, -D*.82), (.088, -.02, -D*.82), (0, .150, -D*.82)], "#554b3e", ao=.62); continue
+            r = .012 if l == 0 else .004; o = [(x, z, -D) for x, z in hexa]; q = [(x, z, -D) for x, z in poly_in(hexa, [r]*6)]; m = [(x, z, -.010) for x, z in hole]
+            if l == 0: [put([o[t], o[(t+1) % 6], q[(t+1) % 6], q[t]], shade(base, k*1.05, w), 20) for t in range(6)]
+            else: q = o
+            lo, hi = shade(base, k*1.02, w), shade(base, k*.90, w)
+            for f_, c in (((q[0], q[1], m[1], m[0]), hi), ((q[1], q[2], m[1]), hi), ((q[2], q[3], m[2], m[1]), hi), ((q[3], q[4], m[3], m[2]), lo), ((q[4], q[5], m[4], m[3]), lo), ((q[5], q[0], m[0], m[4]), lo)):
+                if len(f_) == 4: put([f_[0], f_[1], f_[2]], c); put([f_[0], f_[2], f_[3]], c)  # 비틀린 네모는 세모 둘로
+                else: put(list(f_), c)
+            q2 = [(x, z, y) for x, z, y in m]; put(q2, "#564c3e", 20)
+
+
+@part("post-slat", "XS", stretch=SH)
+def f(b, l):  # 순환도로 390 서쪽 개울 난간 기둥: 50mm 네모 관, 납작한 머리, 받침판. 색은 자리 색
+    b.anchor(.5, 0); r, e = .025, .003
+    if l < 2: flange(b, l, .055, "paint", TINT, square=True)
+    pr = [(-r+e, -r), (r-e, -r), (r, -r+e), (r, r-e), (r-e, r), (-r+e, r), (-r, r-e), (-r, -r+e)] if l == 0 else [(-r, -r), (r, -r), (r, r), (-r, r)]
+    zs(b, pr, [(0, .004 if l < 2 else 0), (1, 0)], "paint", TINT, cap0=False)
+
+
+@part("panel-slat", "S", stretch=SH)
+def f(b, l):  # 같은 난간 한 칸(2m, 높이 1.0m): 가는 가로대 여덟(28 x 12mm, 맨 위는 40mm), 뒤에서 잡는 납작 쇠 둘
+    for i in range(8):
+        z = .978-.1245*i; h = .020 if i == 0 else .014
+        if l < 2: slab(b, ((0, 0), (1, 0)), (-.007, .007), ((0, z-h), (0, z+h)), "paint", TINT, sh=True, open="-x+x", bevel=.002 if l == 0 else 0)
+        else: ribbonx(b, z, h)
+    for a in (1/3, 2/3):
+        if l < 2: slab(b, ((a, -.015), (a, .015)), (.007, .012), ((0, .09), (0, .99)), "paint", TINT, sh=True, open="-z+z")
+        else: ribbon(b, a, .014, .09, .99, "paint", TINT, y=.009)
+
+
+@part("post-cap", "XS", stretch=SH)
+def f(b, l):  # 스테인리스 둥근 기둥(지름 60mm): 납작하게 둥근 덮개, 바닥 받침. 12동과 220동 앞 난간. 높이는 꼭대기까지(윗손잡이는 40mm 아래)
+    n = (16, 9, 5)[l]; r = .030; s = (50, 70, 120)[l]; b.anchor(.5, 0)
+    if l < 2: flange(b, l, .062, "stainless", "#b9bdbf")
+    zs(b, circ(r, n), [(0, .004), (0, .07), (1, -.016)] if l < 2 else [(0, 0), (1, -.012)], "stainless", SS, cap0=False, cap1=False, smooth=s)
+    zs(b, circ(r*1.06, n), [(1, -.018), (1, -.008), (1, 0, .55)] if l < 2 else [(1, -.014), (1, 0, .6)], "stainless", "#d3d7d9", cap0=False, smooth=s)
+
+
+@part("panel-ring", "M", stretch=SH, ao=.7)
+def f(b, l):  # 12동 앞 스테인리스 난간 한 칸(2m, 높이 .98m). 칸 여섯에 고리가 왼쪽 아래에서 오른쪽 위로 한 계단씩 오른다(다음 칸은 뒤집어 놓아 물결이 된다). 살은 위에서 모여 짧은 꼭지로 윗관에 닿는다
+    S = "stainless"; n = (12, 7, 4)[l]; sm = (60, 90, 130)[l]
+    for z, r in ((.94, .021), (.165, .016), (.055, .016)): xs(b, circ(r, n if r > .02 else max(4, n-4), .5), [(0, 0, 1, 0, z), (1, 0, 1, 0, z)], S, SS, sh=True, cap0=False, cap1=False, smooth=sm)
+    for a in (.075, .925):
+        if l < 2: zs(b, circ(.015, (8, 5)[l], .5), [(0, .165), (0, .93)], S, SS, at=(a, 0, 0), sh=True, cap0=False, cap1=False, smooth=100)
+        else: ribbon(b, a, .014, .165, .93, S, SS)
+    for i in range(6):
+        a = .11+.13*(i+.5); c = .275+.069*i; R = .092; k = .112; A = lambda *p: [(a, x, a, z, y) for x, z, y in p]
+        if l == 2:
+            for s in (-1, 1):
+                V = [(s*k-.009, 0, .165), (s*k+.009, 0, .165), (s*k+.009, 0, .72), (s*k-.009, 0, .72), (.010*(1 if s > 0 else 0), 0, .885), (.010*(0 if s > 0 else -1), 0, .87)]
+                b.raw(V+V, [[0, 1, 2, 3], [3, 2, 4, 5], [9, 8, 7, 6], [11, 10, 8, 9]], S, SS, anchors=[(a, a, .5)]*12)
+            m = 6; V = [(rr*math.cos(2*math.pi*t/m), 0, c+rr*math.sin(2*math.pi*t/m)) for rr in (R-.011, R+.011) for t in range(m)]; F = [[t, m+t, m+(t+1) % m, (t+1) % m] for t in range(m)]; b.raw(V+V, F+[[2*m+q for q in f_[::-1]] for f_ in F], S, SS, anchors=[(a, a, .5)]*(4*m)); continue
+        for s in (-1, 1):
+            leg = [(s*k, .165, 0), (s*k, .70, 0), (s*k*.93, .752, 0), (s*k*.55, .806, 0), (s*k*.12, .846, 0), (0, .880, 0)] if l == 0 else [(s*k, .165, 0), (s*k, .715, 0), (s*k*.10, .85, 0)]
+            tube(b, A(*leg), .0075, (5, 3)[l], S, SS, caps=False, smooth=100)
+        tube(b, A((0, .845, 0), (0, .93, 0)), .0085, (6, 3)[l], S, SS, caps=False, smooth=100)
+        m = (14, 8)[l]; tube(b, A(*[(R*math.cos(2*math.pi*t/m), c+R*math.sin(2*math.pi*t/m), 0) for t in range(m+1)]), .0075, (5, 3)[l], S, SS, caps=False, smooth=100)
+        tube(b, A((0, .165, 0), (0, c-R, 0)), .006, (4, 3)[l], S, SS, caps=False, smooth=110)
+
+
+@part("panel-hoop", "S", stretch=SH, ao=.7)
+def f(b, l):  # 220동 앞 스테인리스 난간 한 칸(2m, 높이 1.06m): 윗손잡이와 그 밑 가는 관 둘, 아래 관, 위를 둥글게 이은 살 일곱 쌍(말굽꼴). 말굽 머리가 둘째 관에 닿는다
+    S = "stainless"; n = (14, 7, 4)[l]
+    for z, r in ((1.02, .0212), (.90, .0125), (.785, .0105), (.12, .0125)): xs(b, circ(r, n if r > .02 else (8, 5, 3)[l], .5), [(0, 0, 1, 0, z), (1, 0, 1, 0, z)], S, SS, sh=True, cap0=False, cap1=False, smooth=(60, 90, 130)[l])
+    for i in range(7):
+        a = (i+.5)/7; k = .068; q = (6, 3, 0)[l]
+        if l == 2:
+            for s in (-1, 1): V = [(s*k-.009, 0, .12), (s*k+.009, 0, .12), (s*(k-.018)+.009, 0, .875), (s*(k-.018)-.009, 0, .875)]; b.raw(V+V, [[0, 1, 2, 3], [7, 6, 5, 4]], S, SS, anchors=[(a, a, .5)]*8)
+            V = [(-k+.02, 0, .866), (k-.02, 0, .866), (k-.02, 0, .884), (-k+.02, 0, .884)]; b.raw(V+V, [[0, 1, 2, 3], [7, 6, 5, 4]], S, SS, anchors=[(a, a, .5)]*8); continue
+        arc_ = [(a, k*math.cos(math.pi*t/q), a, .817+k*math.sin(math.pi*t/q), 0) for t in range(q+1)]
+        tube(b, [(a, k, a, .12, 0)]+arc_+[(a, -k, a, .12, 0)], .0085, (6, 3)[l], S, SS, caps=False, smooth=100)
+
+
+@part("post-twobar", "S", stretch=SH)
+def f(b, l):  # 200동 뒤 개울가 난간 기둥(2015-10 로드뷰): 지름 114mm, 세로 홈이 파인 알루미늄 관, 테 두른 둥근 머리. 관 두 줄(지름 60mm, 높이 .80, .45m)은 pipe-paint. 높이 .93m, 색은 자리 색
+    r = .054; b.anchor(.5, 0)
+    if l == 0:
+        P = []
+        for i in range(12): a = 2*math.pi*i/12; P += [((r-d)*math.cos(a+o), (r-d)*math.sin(a+o)) for o, d in ((-.20, 0), (.20, 0), (.2618, .0045))]
+        zs(b, P, [(0, 0), (0, .10), (1, -.075)], "paint", TINT, cap0=False, cap1=False, smooth=30)
+    else: zs(b, circ(r, (9, 5)[l-1]), [(0, 0), (1, -.075)], "paint", TINT, cap0=False, cap1=False, smooth=(60, 120)[l-1])
+    n = (16, 9, 5)[l]; zs(b, circ(r*1.10, n), [(1, -.078), (1, -.050), (1, -.046, .94), (1, -.028, .92), (1, -.010, .70), (1, 0, .28)] if l == 0 else [(1, -.078), (1, -.045), (1, -.018, .82), (1, 0, .30)] if l == 1 else [(1, -.078), (1, -.040), (1, 0, .4)], "paint", TINT, cap0=l == 0, smooth=(40, 50, 90)[l])
+    if l == 0:
+        for z in (.80, .45):
+            b.anchor(.5, 0)
+            for s in (-1, 1): b.cyl(.036, .010, (s*(r-.004), 0, z), (0, 90*s, 0), "paint", TINT, n=12, caps="top", bevel=.002)  # 관이 드는 자리의 테
+            b.cyl(.008, .003, (0, -r+.001, z), (90, 0, 0), "galv", "#8d9497", n=6, caps="top")
+
+
+@part("post-balr", "XS", stretch=SH)
+def f(b, l):  # 18동 서쪽 난간의 받침살: 12 x 50mm 납작 쇠와 턱 위 발판. 높이는 손잡이 밑까지. 색은 자리 색
+    b.anchor(.5, 0); slab(b, ((.5, -.006), (.5, .006)), (-.025, .025), ((0, 0), (1, 0)), "paint", TINT, open="-z+z")
+    if l < 2:
+        b.box(.07, .11, .010, mat="paint", color=TINT, bevel=.002 if l == 0 else 0, open="-z")
+        if l == 0: [bolt(b, (.018, y, .010), r=.007, h=.008) for y in (-.040, .040)]
+
+
+@part("panel-balr", "S", stretch=SH)
+def f(b, l):  # 18동 서쪽과 35동 뒤 나무 보행로 난간 한 칸(1.9m, 높이 1.04m): 납작 쇠 살(9 x 38mm, 간격 105mm)은 자리 색, 위는 붉은 갈색 합성목 손잡이(80 x 36mm)
+    slab(b, ((0, -.004), (1, .004)), (-.040, .040), ((0, 1.004), (0, 1.040)), "wood", "#8f4a3c", sh=True, bevel=.006 if l < 2 else 0)
+    for z0, z1 in ((.994, 1.004), (.052, .060)): slab(b, ((0, 0), (1, 0)), (-.020, .020), ((0, z0), (0, z1)), "paint", TINT, sh=True, open="-x+x")
+    k = 18
+    if l < 2:
+        for i in range(k):
+            a = (i+.5)/k; V = [(x, y, z) for z in (.058, .996) for x, y in ((-.0045, -.019), (.0045, -.019), (.0045, .019), (-.0045, .019))]
+            b.raw([V[t] for q in ((0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)) for t in q], [[4*t, 4*t+1, 4*t+2, 4*t+3] for t in range(4)], "paint", TINT, anchors=[(a, a, .5)]*16)
+    else:
+        for i in range(12): a = (i+.5)/12; ribbon(b, a, .0085, .058, .996, "paint", TINT)
+
+
+@part("post-ped", "XS", stretch=SH)
+def f(b, l):  # 낙성대로 보행자 방호울타리 기둥: 지름 76mm, 납작한 덮개. 색은 자리 색
+    n = (14, 8, 5)[l]; r = .038; b.anchor(.5, 0); zs(b, circ(r, n), [(0, -.02), (0, .06), (1, -.012)] if l < 2 else [(0, 0), (1, -.012)], "paint", TINT, cap0=False, cap1=False, smooth=(50, 70, 120)[l])
+    zs(b, circ(r*1.05, n), [(1, -.026), (1, -.004), (1, 0, .9)] if l < 2 else [(1, -.02), (1, 0, .95)], "paint", "@#d9dcdf", cap0=False, smooth=40)
+    if l == 0:
+        for z in (.18, .52):
+            b.anchor(.5, 0)
+            for s in (-1, 1): b.box(.026, .030, .040, (s*.046, 0, z), mat="paint", color=TINT, bevel=.003)
+
+
+@part("panel-ped", "S", stretch=SH)
+def f(b, l):  # 낙성대로 보행자 방호울타리 한 칸(1.8m, 높이 .69m): 모서리 둥근 관 틀(지름 42mm)과 가운데 가로 관. 색은 자리 색
+    n = (10, 6, 4)[l]; q = (5, 2, 1)[l]; c = .080; x0, z0, z1 = .100, .135, .670; r = .021
+    path = [(.5, 0, .5, z0, 0)]
+    for a, sx, z, t0 in ((1, -x0, z0, -90), (1, -x0, z1, 0), (0, x0, z1, 90), (0, x0, z0, 180)):
+        ox = sx+(-c if a else c); oz = z+(c if z == z0 else -c); path += [(a, ox+c*math.cos(math.radians(t0+90*t/q)), a, oz+c*math.sin(math.radians(t0+90*t/q)), 0) for t in range(q+1)]
+    tube(b, path+[path[0]], r, n, "paint", TINT, nom=(2, 0), caps=False, smooth=(60, 80, 130)[l])
+    xs(b, circ(.017, n, .5), [(0, x0, 1, 0, .488), (1, -x0, 1, 0, .488)], "paint", TINT, sh=True, cap0=False, cap1=False, smooth=(60, 80, 130)[l])
+
+
+NOM.update({"skin-diamond": (2, 0, 0), "panel-slat": (2, 0, 0), "post-slat": (0, 0, 1), "post-cap": (0, 0, 1), "panel-ring": (2, 0, 0), "panel-hoop": (2, 0, 0), "post-twobar": (0, 0, .93), "post-balr": (0, 0, .99), "panel-balr": (1.9, 0, 0), "post-ped": (0, 0, .72), "panel-ped": (1.8, 0, 0)})
+
+
 if __name__ == "__main__": build("rail", nominal=NOM)

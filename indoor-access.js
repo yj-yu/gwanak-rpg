@@ -111,11 +111,13 @@ function load(src){
   }));
   return requests.get(src);
 }
+const ARTS=new Set(["music","pottery","design","studio","gym","pool"]);// 공통 도구 room-arts.js 를 함께 받는 방
 async function dedicated(kind){
   const builder=builders.get(kind)||kind;
   if(kind==="roofwalk"&&!window.BuildingGeometry)await load("building-geometry.js");
   const script=load("room-"+builder+".js");
   if(kind==="kwanjeong"||kind==="roofwalk")await Promise.all([script,load("kwanjeong-vista.js")]);
+  else if(ARTS.has(builder))await Promise.all([script,load("room-arts.js")]);
   else await script;
   const def=Rooms.defs[kind==="cafeteria"?"gw-dining":"gw-"+kind];
   if(!def)throw Error("Missing room "+kind);

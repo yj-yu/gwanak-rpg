@@ -337,7 +337,10 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   /* ── 1. 가로등 ── */
   const CH=R.chains?R.chains():[],RUNS=R.runs?R.runs():[],CW=R.crossings?R.crossings():[];
   const nearCW=(x,z,r)=>CW.some(o=>Math.abs(o.x-x)<r+o.length/2&&Math.abs(o.z-z)<r+o.length/2&&Math.hypot(o.x-x,o.z-z)<r+o.length/2);
+  // 답사로 적은 등: 부품은 campus-dressing.js 가 놓고 여기서는 밤 불빛만 맡는다. 그 둘레와 답사가 비운 자리에는 규칙 등을 세우지 않는다
+  const SL=window.Survey?.lamps||[];for(const [x,z,h] of SL){const y=surf(x,z);API.lamps.push({x,y,z,ux:0,uz:1,ry:0,tall:false});add(L_glow,x,y+h,z,0,.4);}
   const lamp=(tall,x,z,ux,uz)=>{// ux,uz: 차도 쪽 단위 벡터(팔 방향)
+    if(window.Survey?.cut("prop",x,z)||SL.some(l=>Math.hypot(l[0]-x,l[1]-z)<16)){cnt("lampSeen");return;}
     const y=surf(x,z),ry=ryOf(ux,uz);API.lamps.push({x,y,z,ux,uz,ry,tall});
     // 주요 도로는 밝은 회색, 학교 안 길은 짙은 회색, 자하연 둘레는 밤색(사진 기록)
     if(kit)kit.put(tall?"lamp-8m":"lamp-6m",x,y,z,{far:620,yaw:ry+wob(x,z,1)*.02,tilt:[wob(x,z,2)*.005,wob(x,z,3)*.005],c:Math.hypot(x-95,z-150)<85?0x5d4838:tall?0x8b9296:0x444b50});
