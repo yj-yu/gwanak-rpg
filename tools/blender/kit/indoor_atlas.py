@@ -6,15 +6,18 @@
 import math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image, ImageDraw, ImageFilter
-from yard_atlas import layout, uvs, Pen, font, SS, ROOT
+from yard_atlas import layout, uvs, Pen, font, sort_label, SS, ROOT
 
 CELLS = {
     "indoor": {"mesh": (64, 64)},
     "indoor-desk": {"plug2": (96, 64), "kbd": (240, 84), "wood": (128, 256)},
     "indoor-store": {**{f"spine{i}": (SPW, 156) for i, SPW in enumerate([24, 20, 28, 18, 26, 22, 30, 20, 24, 18, 26, 22, 28, 20, 24, 30, 22, 26])}, "label": (28, 24), "row0": (240, 72), "row1": (240, 72), "row2": (240, 72), "row3": (240, 72), "wood": (128, 256), **{f"mag{i}": (56, 74) for i in range(6)}, "kiosk": (176, 160)},
+    "indoor-fix": {"clock": (160, 160), "hydrant": (128, 40), "ext": (96, 128), "aed": (128, 48), "outlet": (96, 60), "switch": (60, 96), "thermostat": (72, 96), "perf": (64, 64)},
     "indoor-door": {"wood": (128, 256)},
+    "indoor-small": {"kbd": (240, 84), "ui0": (150, 94), "ui1": (170, 100), "page": (96, 128)},
+    "indoor-floor": {"wood": (128, 256), "ui0": (150, 94), "perf": (64, 64), "frond": (96, 256), "leaf": (72, 128), "bamboo": (128, 96), "umb": (96, 80), "s-gen": (100, 64), "s-can": (100, 64), "s-pla": (100, 64), "s-pap": (100, 64)},
 }
-SIZE = {"indoor": (128, 128), "indoor-desk": (512, 288), "indoor-store": (512, 736), "indoor-door": (512, 288)}
+SIZE = {"indoor-small": (512, 256), "indoor-floor": (512, 512), "indoor-fix": (512, 288), "indoor": (128, 128), "indoor-desk": (512, 288), "indoor-store": (512, 736), "indoor-door": (512, 288)}
 LAY = {f: layout(CELLS[f], *SIZE[f], pad=6) for f in CELLS}
 UV = {f: uvs(LAY[f], *SIZE[f], inset=.5) for f in CELLS}
 DRAW = {}
@@ -165,6 +168,126 @@ def _(w, h):
     return p.im.resize((w, h), Image.LANCZOS)
 
 
+def _ui(w, h, kind):
+    p = Pen(w, h, "#dfe5ea"); r = random.Random(5+kind); p.box(0, 0, 1, .07, "#3a4654")
+    if kind == 0:  # 문서
+        p.box(.18, .12, .82, 1, "#ffffff"); p.lines(.24, .56, .18, 1, .05, "#2f3a45", r, .012, 0); p.lines(.24, .76, .27, 9, .052, "#9aa3ab", r, .0065); p.box(.24, .78, .48, .96, "#8fb3cf"); p.lines(.52, .76, .80, 4, .045, "#9aa3ab", r, .0065); p.box(0, .07, .12, 1, "#cfd7de"); p.lines(.02, .10, .13, 7, .07, "#7f8b96", r, .007)
+    else:  # 창 둘
+        p.box(0, .07, 1, 1, "#5f7f94"); p.box(.05, .14, .60, .86, "#ffffff"); p.box(.05, .14, .60, .20, "#e3e7ea"); p.lines(.09, .55, .26, 10, .052, "#98a1a9", r, .006); p.box(.52, .30, .95, .92, "#22282e"); p.box(.52, .30, .95, .35, "#343c44"); p.lines(.55, .88, .40, 9, .052, "#7fb08f", r, .006, .7); p.box(0, .945, 1, 1, "#2f3a45")
+    return p.im.resize((w, h), Image.LANCZOS)
+
+
+@cell("ui0")
+def _(w, h): return _ui(w, h, 0)
+
+
+@cell("ui1")
+def _(w, h): return _ui(w, h, 1)
+
+
+@cell("page")
+def _(w, h):
+    """책 한 쪽: 글줄(읽을 수 없는 줄)"""
+    p = Pen(w, h, "#f4efe1"); r = random.Random(9); p.lines(.12, .60, .07, 1, .05, "#4a4a48", r, .014, 0); p.lines(.12, .88, .14, 13, .033, "#8a8780", r, .0075); p.box(.12, .60, .88, .80, "#cfc8b4"); p.poly([(.16, .78), (.38, .64), (.55, .74), (.68, .67), (.84, .78)], "#8f9a94"); p.lines(.12, .88, .84, 3, .033, "#8a8780", r, .0075); return p.im.resize((w, h), Image.LANCZOS)
+
+
+@cell("frond")
+def _(w, h):
+    """야자잎: 가운데 줄기에서 비스듬히 난 가는 잎조각. 아래가 밑동. 밝은 색이라 놓는 색으로 물든다"""
+    k = 4; W, H = w*k, h*k; im = Image.new("RGBA", (W, H), (96, 130, 66, 0)); d = ImageDraw.Draw(im); r = random.Random(2); n = 30
+    for i in range(n):
+        t = i/(n-1); y = H*(1-.05-.90*t); L_ = W*.49*(math.sin(math.pi*min(1, .22+.78*t*.92))**.6)*(1-.25*t)
+        for s in (-1, 1):
+            a = math.radians(28+34*t+r.uniform(-4, 4)); ex, ey = W/2+s*L_*math.cos(a*.55), y-L_*math.sin(a)*1.05; m = (W/2+s*L_*.5, y-L_*.55*math.sin(a)*.95); th = H*.0125*(1-.3*t); g = r.uniform(.80, 1.08); c = tuple(int(v*g) for v in (104, 142, 70))
+            d.polygon([(W/2, y+th*.5), (m[0], m[1]+th), (ex, ey), (m[0], m[1]-th), (W/2, y-th*.5)], c+(255,)); d.line([(W/2, y), m, (ex, ey)], tuple(int(v*1.18) for v in c)+(255,), 2)
+    d.line([(W/2, H), (W/2, H*.04)], (150, 160, 88, 255), int(W*.022)); return im.resize((w, h), Image.LANCZOS)
+
+
+@cell("leaf")
+def _(w, h):
+    """고무나무 잎 한 장: 잎맥과 밝은 가운데 줄"""
+    k = 4; W, H = w*k, h*k; im = Image.new("RGBA", (W, H), (58, 92, 52, 0)); d = ImageDraw.Draw(im); q = lambda t: (math.sin(math.pi*t**.82)**.72)*.485
+    P_ = [(W*(.5-q(i/40)), H*(1-i/40)) for i in range(41)]+[(W*(.5+q(i/40)), H*(1-i/40)) for i in range(40, -1, -1)]; d.polygon(P_, (62, 98, 54, 255)); d.polygon([(W*.5, H)]+[(W*(.5+q(i/40)*.98), H*(1-i/40)) for i in range(41)], (72, 110, 60, 255))
+    for i in range(3, 36, 3): t = i/40; [d.line([(W/2, H*(1-t)), (W*(.5+s*q(t+.08)*.93), H*(1-t-.09))], (92, 130, 74, 255), 3) for s in (-1, 1)]
+    d.line([(W/2, H), (W/2, H*.03)], (150, 172, 106, 255), int(W*.028)); return im.resize((w, h), Image.LANCZOS)
+
+
+@cell("bamboo")
+def _(w, h):
+    """대나무 잎 뭉치: 왼쪽 가운데에서 부채꼴로 퍼진 가는 잎"""
+    k = 4; W, H = w*k, h*k; im = Image.new("RGBA", (W, H), (110, 146, 74, 0)); d = ImageDraw.Draw(im); r = random.Random(6); d.line([(0, H*.38), (W*.35, H*.34), (W*.78, H*.44)], (138, 150, 88, 255), 5)
+    for i in range(17):  # 가늘고 긴 잎이 잔가지에서 비스듬히 늘어진다
+        t = .04+.72*i/16; x0, y0 = W*t, H*(.38-.10*t+.22*max(0, t-.35)); a = math.radians((r.uniform(38, 66) if i % 3 else r.uniform(-48, -16))*(1-.35*t)); L_ = W*r.uniform(.24, .34); ex, ey = x0+L_*math.cos(a), y0+L_*math.sin(a); nx, ny = -math.sin(a), math.cos(a); th = H*r.uniform(.018, .026); m = (x0+L_*.36*math.cos(a), y0+L_*.36*math.sin(a)); g = r.uniform(.78, 1.12); c = tuple(min(255, int(v*g)) for v in (112, 150, 74))
+        d.polygon([(x0, y0), (m[0]+nx*th, m[1]+ny*th), (ex, ey), (m[0]-nx*th, m[1]-ny*th)], c+(255,)); d.line([(x0, y0), (ex, ey)], tuple(min(255, int(v*1.2)) for v in c)+(255,), 2)
+    return im.resize((w, h), Image.LANCZOS)
+
+
+@cell("umb")
+def _(w, h):
+    """우산 비닐 안내: 우산 그림과 내려 꽂는 화살표"""
+    p = Pen(w, h, "#2f6fa8"); p.d.pieslice((.10*p.w, .14*p.h, .56*p.w, .14*p.h+.46*p.w), 180, 360, "#ffffff"); p.line([(.33, .40), (.33, .80)], "#ffffff", .022); p.d.arc((.33*p.w, .70*p.h, .43*p.w, .90*p.h), 0, 180, "#ffffff", int(.022*p.w)); p.line([(.76, .20), (.76, .66)], "#ffffff", .05); p.poly([(.64, .60), (.88, .60), (.76, .84)], "#ffffff"); return p.im.resize((w, h), Image.LANCZOS)
+
+
+def _sort(w, h, *a): p = Pen(w, h, "#ffffff"); sort_label(p, *a); return p.im.resize((w, h), Image.LANCZOS)
+DRAW["s-gen"] = lambda w, h: _sort(w, h, "일반쓰레기", "General waste", "#5f6366", "gen")
+DRAW["s-can"] = lambda w, h: _sort(w, h, "캔 / 병", "Cans, bottles", "#c9762f", "can")
+DRAW["s-pla"] = lambda w, h: _sort(w, h, "플라스틱", "Plastic", "#3f78a8", "pla")
+DRAW["s-pap"] = lambda w, h: _sort(w, h, "종이", "Paper", "#4f8a5c", "pap")
+
+
+@cell("clock")
+def _(w, h):
+    p = Pen(w, h, "#f6f5f0")
+    for i in range(60):
+        a = math.radians(i*6); r0, r1 = (.405 if i % 5 else .37), .435; p.line([(.5+r0*math.sin(a), .5-r0*math.cos(a)), (.5+r1*math.sin(a), .5-r1*math.cos(a))], "#1c1d1f", .006 if i % 5 else .014)
+    for i in range(12): a = math.radians((i+1)*30); p.text(.5+.295*math.sin(a), .5-.295*math.cos(a), str(i+1), .100, "#1c1d1f", "Medium")
+    return p.im.resize((w, h), Image.LANCZOS)
+
+
+@cell("hydrant")
+def _(w, h): p = Pen(w, h, "#b3261e"); p.text(.5, .36, "소화전", .165, "#ffffff", "Black"); p.text(.5, .77, "FIRE HYDRANT", .078, "#ffffff", "Bold"); return p.im.resize((w, h), Image.LANCZOS)
+
+
+@cell("ext")
+def _(w, h):
+    p = Pen(w, h, "#f3f0e6"); p.box(0, 0, 1, .20, "#b3261e"); p.text(.5, .095, "소화기", .15, "#ffffff", "Black"); p.text(.5, .27, "ABC DRY POWDER", .085, "#2b2d2f", "Bold")
+    for i in range(3): p.box(.07+.30*i, .34, .33+.30*i, .60, ("#d9b52c", "#cfd6da", "#d9b52c")[i], .02, "#4a4d50", .008); p.disc(.20+.30*i, .42, .035, "#2b2d2f"); p.line([(.20+.30*i, .45), (.20+.30*i, .53)], "#2b2d2f", .03)
+    p.lines(.08, .92, .66, 6, .045, "#5b6167", random.Random(3), .011); return p.im.resize((w, h), Image.LANCZOS)
+
+
+@cell("aed")
+def _(w, h):
+    p = Pen(w, h, "#c23a30"); a = .37; p.disc(.115, .40, .060, "#ffffff"); p.disc(.205, .40, .060, "#ffffff"); p.poly([(.062, .50), (.258, .50), (.16, .84)], "#ffffff"); p.poly([(.17, .28), (.125, .56), (.158, .56), (.145, .74), (.20, .47), (.168, .47)], "#c23a30")
+    p.text(.63, .34, "자동심장충격기", .098, "#ffffff", "Black", fit=.66); p.text(.63, .72, "AED", .15, "#ffffff", "Black"); return p.im.resize((w, h), Image.LANCZOS)
+
+
+@cell("outlet")
+def _(w, h): p = Pen(w, h, "#f1f1ee"); _plug(p, 2); return p.im.resize((w, h), Image.LANCZOS)
+
+
+@cell("switch")
+def _(w, h):
+    p = Pen(w, h, "#f1f1ee"); p.box(.10, .07, .90, .93, "#e2e2de", .03)
+    for i in range(3): p.box(.12, .085+i*.28, .88, .345+i*.28, "#f7f7f4", .025, "#c3c4c1", .010); p.box(.16, .305+i*.28, .84, .320+i*.28, "#dcdcd8"); p.disc(.80, .13+i*.28, .022, "#4fae72")
+    return p.im.resize((w, h), Image.LANCZOS)
+
+
+@cell("thermostat")
+def _(w, h):
+    p = Pen(w, h, "#f3f3f0"); p.box(.10, .09, .90, .50, "#1f2a30", .03); p.text(.50, .28, "24", .34, "#cfe6ee", "Medium"); p.lines(.62, .84, .42, 1, .05, "#8fb6c4", random.Random(1), .015, 0)
+    for i in range(3): p.disc(.24+.26*i, .66, .075, "#dfe0dc"); p.disc(.24+.26*i, .66, .060, "#f7f7f4")
+    p.box(.20, .80, .80, .88, "#dfe0dc", .03); p.disc(.50, .84, .018, "#4fae72"); return p.im.resize((w, h), Image.LANCZOS)
+
+
+@cell("perf")
+def _(w, h):
+    """구멍 뚫린 철망(이어지는 무늬)"""
+    k = 4; im = Image.new("RGB", (w*k, h*k), "#ecece8"); d = ImageDraw.Draw(im); n = 8; p = w*k/n
+    for j in range(n):
+        for i in range(-1, n+1): x, y = (i+(.5 if j % 2 else 0))*p+p/2, j*p+p/2; d.ellipse((x-p*.27, y-p*.27, x+p*.27, y+p*.27), "#5a5d5f")
+    return im.resize((w, h), Image.LANCZOS)
+
+
 @cell("wood")
 def _(w, h):
     """세로 나뭇결(무늬목). 밝은 회색이라 놓을 때 준 색으로 물든다. 위아래가 이어지고 좌우는 뒤집어 잇는다"""
@@ -182,7 +305,7 @@ def draw(fam, out=None):
     W, H = SIZE[fam]; A = Image.new("RGBA", (W, H), (128, 128, 128, 0)); pad = 6
     for k, (x, y, w, h) in LAY[fam].items():
         base = k.rstrip("0123456789"); im = (DRAW[k](w, h) if k in DRAW else DRAW[base](w, h, int(k[len(base):]))).convert("RGBA")
-        if k == "mesh":  # 이어지는 무늬는 둘레도 무늬로
+        if k in ("mesh", "perf"):  # 이어지는 무늬는 둘레도 무늬로
             big = Image.new("RGBA", (w*3, h*3)); [big.paste(im, (i*w, j*h)) for i in range(3) for j in range(3)]; A.paste(big.crop((w-pad, h-pad, 2*w+pad, 2*h+pad)), (x-pad, y-pad)); continue
         px = Image.new("RGBA", (w+2*pad, h+2*pad))
         px.paste(im.crop((0, 0, w, 1)).resize((w, pad)), (pad, 0)); px.paste(im.crop((0, h-1, w, h)).resize((w, pad)), (pad, pad+h)); px.paste(im.crop((0, 0, 1, h)).resize((pad, h)), (0, pad)); px.paste(im.crop((w-1, 0, w, h)).resize((pad, h)), (pad+w, pad))

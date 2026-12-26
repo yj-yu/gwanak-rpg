@@ -76,25 +76,27 @@ def bx(b, y0, z0, y1, z1, x0=0., x1=0., f0=0., f1=1., mat="panel", color=FRAME, 
     return ext(b, P_, "x", x0, x1, (f0, 0, .5), (f1, 0, .5), mat, color, caps)
 
 
-@P("indoor-desk", "desk-flip", "M", nominal=(1.5, .2, 1), stretch="x", tint="상판 #f0efeb(흰색), #d9c4a0(메이플)", use="평면 강의실 2인 책상 1.5m, 3인 1.8m. 줄 간격 1.35. 의자 chair-class")
+@P("indoor-desk", "desk-flip", "M", nominal=(1.5, .73, .60), stretch="xyz", tint="상판 #f0efeb(흰색), #d9c4a0(메이플)", use="size [폭, 0.73, 깊이 0.45~0.70]. 평면 강의실 2인 1.5 x 0.6, 3인 1.8. 줄 간격 1.35. 의자 chair-class")
 def _(b, l):
-    """접이식 연수 책상: 깊이 0.60, 높이 0.73, 24mm 라미네이트 상판, 상아색 앞가림판, 회색 각관 다리와 잠금 바퀴, 접는 경첩"""
-    D, H, T = .60, .730, .024; top = H-T; c = "#8f9497"; k = .003 if l == 0 else 0
-    slab(b, 0, D, T, (0, 0, top), .020, .0016, (3, 2, 0)[l], mat="plastic", color=TINT, edge="#6f7376", edgemat="plastic", under="#c9c7c0", stx=True)
+    """접이식 연수 책상: 높이 0.73, 24mm 라미네이트 상판, 상아색 앞가림판, 회색 각관 다리와 잠금 바퀴, 접는 경첩. 폭과 깊이가 늘어난다"""
+    H, T = .730, .024; top = H-T; c = "#8f9497"; k = .003 if l == 0 else 0; b.anchor(.5, 0, .5)
+    slab(b, 0, 0, T, (0, 0, top), .020, .0016, (3, 2, 0)[l], mat="plastic", color=TINT, edge="#6f7376", edgemat="plastic", under="#c9c7c0", stx=True, sty=True)
     for ax, s in ((0, 1), (1, -1)):
-        x = s*.145; b.anchor(ax, 0, .5); yb = .045
-        bar(b, (x, -.255, .083), (x, .255, .083), .030, .040, "panel", c, bev=k); bar(b, (x, yb, .083), (x, yb, top-.055), .055, .035, "panel", c, up=(1, 0, 0), caps=False, bev=k)
-        for y in (-.245, .245):
-            if l == 0: b.cyl(.010, .014, (x, y, .052), mat="chrome", color="#9a9ea1", n=8, caps="none"); b.box(.016, .030, .006, (x, y+(.030 if y > 0 else -.030), .058), (0, 0, 0), "plastic", "#b3423a", .002)
-            caster(b, (x, y, 0), 10+s*20+y*140, .025, .018, .006)
+        x = s*.145; yb = .045; ext(b, [(.063, x-.015), (.063, x+.015), (.103, x+.015), (.103, x-.015)], "y", .045, -.045, (ax, 0, 0), (ax, 0, 1), "panel", c); b.anchor(ax, 0, .5); bar(b, (x, yb, .083), (x, yb, top-.055), .055, .035, "panel", c, up=(1, 0, 0), caps=False, bev=k)
+        for ay, q in ((0, 1), (1, -1)):
+            b.anchor(ax, 0, ay); y = q*.055
+            if l == 0: b.cyl(.010, .014, (x, y, .052), mat="chrome", color="#9a9ea1", n=8, caps="none"); b.box(.016, .030, .006, (x, y-q*.030, .058), (0, 0, 0), "plastic", "#b3423a", .002)
+            caster(b, (x, y, 0), 10+s*20+ax*90+ay*60, .025, .018, .006)
+        b.anchor(ax, 0, .5)
         if l < 2:  # 경첩 뭉치와 손잡이
             b.box(.052, .150, .030, (x, yb, top-.034), mat="plastic", color=BLACK, bevel=k); b.box(.040, .060, .040, (x, yb, top-.070), mat="plastic", color=BLACK, bevel=k); b.box(.014, .070, .008, (x+s*.030, yb-.045, top-.050), (12, 0, 0), "plastic", "#b3423a", .002 if l == 0 else 0)
         else: b.box(.05, .15, .05, (x, yb, top-.052), mat="plastic", color=BLACK, open="+z")
     bx(b, yb-.012, .600, yb+.012, .640, .145, -.145, color=c, caps=False, bev=k)
-    # 앞가림판: 상아색 판과 매다는 쇠
-    bx(b, .232, .385, .244, .675, .150, -.150, mat="plastic", color="#e6e1d3", bev=.0012)
+    # 앞가림판: 뒤쪽 끝에서 6cm 안. 상아색 판과 매다는 쇠
+    q = .0012 if l == 0 else 0; y0, y1 = -.068, -.056; P_ = [(y0+q, .385), (y1-q, .385), (y1, .385+q), (y1, .675-q), (y1-q, .675), (y0+q, .675), (y0, .675-q), (y0, .385+q)] if q else [(y0, .385), (y1, .385), (y1, .675), (y0, .675)]
+    ext(b, P_, "x", .150, -.150, (0, 0, 1), (1, 0, 1), "plastic", "#e6e1d3")
     if l < 2:
-        for ax, s in ((0, 1), (1, -1)): b.anchor(ax, 0, .5); b.box(.030, .003, .110, (s*.26, .230, top-.110), mat="panel", color=c); b.box(.030, .050, .003, (s*.26, .206, top-.003), mat="panel", color=c)
+        for ax, s in ((0, 1), (1, -1)): b.anchor(ax, 0, 1); b.box(.030, .003, .110, (s*.26, -.070, top-.110), mat="panel", color=c); b.box(.030, .050, .003, (s*.26, -.094, top-.003), mat="panel", color=c)
 
 
 @P("indoor-desk", "desk-row", "S", nominal=(1.65, .2, 1), stretch="x", tint="상판과 앞가림 #d2b084(단풍나무), #c08a52(주황빛 갈색), #2b2d2f(검정)", use="계단식 강의실. 좌석 0.55 마다 row-seat 한 개(의자는 상판 가운데에서 앞으로 0.42). 휘어진 줄은 1.1~1.65 토막을 조금씩 돌려 잇는다")
