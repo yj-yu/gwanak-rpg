@@ -66,6 +66,14 @@ float tReach(vec3 at,float up,float k){return distance(cameraPosition,at+vec3(0.
 `;
 const FADE=`float tNoise(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 `;
+// 덮음을 화소 크기의 알갱이로 바꾸는 문턱(hashed alpha testing, Wyman 과 McGuire 2017). 알갱이가 화면이 아니라 잎 그림에 붙어 있어 걸을 때 자글거리지 않고,
+// 잎이 한 화소보다 작아져도 카드가 큰 잎 한 장으로 뭉치지 않는다. 여러 번 뜨지 않는(MSAA 없는) 화면의 먼 그림판이 쓴다
+const HASH=`float tHash(vec2 uv,float seed){
+  vec2 w=max(abs(dFdx(uv)),abs(dFdy(uv)));float s=-log2(max(max(w.x,w.y),1e-5)),k=floor(s),f=s-k,g=exp2(k);vec2 o=floor(seed*vec2(937.,431.));
+  float x=mix(tNoise(floor(uv*g)+o),tNoise(floor(uv*g*2.)+o),f),a=min(f,1.-f)+1e-3,b=1.-a;
+  return clamp(x<b?(x<a?x*x/(2.*a*b):(x-.5*a)/b):1.-(1.-x)*(1.-x)/(2.*a*b),.05,1.);
+}
+`;
 const VERT=ROW+`uniform highp usampler2D uTo;uniform int uTb;uniform float gwTime;uniform vec4 gwWind;
 attribute vec4 aP;attribute vec4 aA;attribute vec4 aN;attribute vec2 aU;
 varying vec3 vTu;varying vec4 vTc;varying vec4 vTn;varying vec3 vTm;flat varying vec4 vTk;flat varying vec4 vTj;
@@ -84,11 +92,15 @@ void treeLoad(){
 #if defined(T_SHADE)
   float d=0.,t=1.;
 #elif defined(T_BAKE)
+#ifdef T_LOW
+  float d=0.,t=1.;// 저품질은 그림판으로 바뀌기 직전의 성긴 단계를 그대로 굽는다
+#else
   float d=0.,t=0.;
+#endif
 #else
   float d=tReach(a.xyz,pt.x*b.w,c.w),t=clamp((d-uLod.y)/(uLod.z-uLod.y),0.,1.);
 #endif
-  vTk=vec4(0.);vTj=vec4(0.);
+  vTk=vec4(0.);vTj=vec4(0.);vec2 lUv=vec2(.5);
   if(leaf){
     float rank=aA.w/32767.,keep=rank<.3335?1.:clamp((1.12-.80*t-rank)/.10,0.,1.),size=keep*mix(1.,1.62,t)*clamp(pow(b.w,-.45),.85,2.8)*Q.w;
     vec3 at=aA.xyz/1500.;p=at+(p-at)*size;
@@ -106,6 +118,10 @@ void treeLoad(){
 #endif
     }
     vTu=vec3(aU/8192.,layer);vTc=vec4(col,aN.w);vTk=vec4(1.,Q.y,Q.z,order);
+#ifdef T_LOW
+    // 성긴 단계의 카드는 1.6배로 커진다. 그림은 키우지 않고 이어 붙여 잎이 제 크기로 남게 한다(고품질은 그 거리에서 잎이 한 화소보다 작다)
+    lUv=vTu.xy;vTu.xy=(vTu.xy-vec2(.5,0.))*mix(1.,sp>=${ID.pine}&&sp<=${ID.metasequoia}||sp==${ID.willow}||sp==${ID.juniper}||vTj.w>1.5||layer==13.?1.:1.62,t)+vec2(.5,0.);// 바늘잎, 버들, 꽃송이는 카드가 곧 한 덩이라 같이 키운다
+#endif
   }else{
     float rc=float((w>>3)&255)/34.;
     vTu=vec3(aU.x/8192.,aU.y/1024.,Q.x);vTc=vec4(uBk_a(sp),aN.w);vTk=vec4(0.,smoothstep(2.6,5.2,rc),p.y/pt.x,sp==8?1.:0.);vTj=vec4(uBk_b(sp),p.y);
@@ -117,7 +133,7 @@ void treeLoad(){
   P.xz+=gwWind.xy*sway*y*y*.0030;
   P+=vec3(sin(ph*1.9+p.x*1.3+seed*9.),.7*sin(ph*2.3+p.z*1.1+seed*4.),cos(ph*1.7+p.y*1.2))*min(out1*.012+y*.0016,.05)*st;
   if(leaf)P+=vec3(sin(gwTime*4.6+order*40.+a.x),cos(gwTime*4.1+order*60.),sin(gwTime*5.2+order*23.))*.022*st*(aU.y/8192.);
-  tPos=P+a.xyz;tNor=n;vTn=vec4(n,d);vTm=vec3(c.z,0.,0.);
+  tPos=P+a.xyz;tNor=n;vTn=vec4(n,d);vTm=vec3(c.z,lUv);
   // 제 수관이 드리운 그늘은 위의 하늘 열림이 맡는다. 그림자 지도는 해 쪽으로 수관을 벗어난 자리에서 읽어 건물과 다른 나무의 그늘만 받는다
   tShift=vec3(0.);
   if(leaf){vec3 R=vec3(pt.y*k.x*.90,max(1.,(pt.x-pt.w)*.55*k.y),pt.y*k.x*.90)*1.06,o=(P-tTurn(q,vec3(0.,(pt.x+pt.w)*.5*k.y,0.)))/R,l=uSunW/R;float A=dot(l,l),B=dot(o,l),D=B*B-A*(dot(o,o)-1.);tShift=uSunW*(D>0.?clamp((sqrt(D)-B)/A,0.,22.)+.25:.25);}
@@ -170,29 +186,38 @@ void treeSurface(){
     vec4 t=texture(uSpray,vTu);vec3 cn=normalize(cross(dx,dy));// 카드 면, 보는 쪽
     if(dot(cn,V)<0.)cn=-cn;
     float a=t.a;
-#ifndef T_BAKE
+#ifdef T_LOW
+    a*=smoothstep(0.,.08,min(min(vTm.y,1.-vTm.y),1.-vTm.z));// 이어 붙인 그림이 카드 가장자리에서 곧게 잘리지 않게
+#endif
+#if !defined(T_BAKE)||defined(T_LOW)
     a*=smoothstep(.11,.42,dot(cn,V))*smoothstep(.45,1.3,D);// 옆에서 본 카드의 줄과 눈앞을 가리는 잎은 지운다
 #endif
 #if defined(T_BAKE)
+#ifdef T_LOW
+    if(a<.5)discard;
+#else
     // 세 배로 찍은 아홉 화소가 가까운 나무의 MSAA 표본처럼 겹쳐 쌓이게 한다(앞 카드가 뒤 카드를 가리는 정도가 같아야 밝기가 이어진다)
-    #ifdef T_KEEP
-    a*=mix(.40,1.,smoothstep(.22,.29,t.r));// 저품질의 잔가지 그림은 작은 밉에서 덮음을 키워 두었다. 먼 그림판에는 가지를 원래 옅기로 되돌려 굽는다
+        vec2 q=mod(floor(gl_FragCoord.xy),3.);a=a*1.45+(tNoise(floor(gl_FragCoord.xy/3.)+vTk.w*vec2(937.,431.))-.5)*1.05*smoothstep(0.,.22,a);if(a<(q.x+q.y*3.+.5)/9.)discard;
 #endif
-    vec2 q=mod(floor(gl_FragCoord.xy),3.);a=a*1.45+(tNoise(floor(gl_FragCoord.xy/3.)+vTk.w*vec2(937.,431.))-.5)*1.05*smoothstep(0.,.22,a);if(a<(q.x+q.y*3.+.5)/9.)discard;
 #elif defined(T_COVER)
     // 가까이는 잎 가장자리를 또렷이, 화소보다 잘아지면 덮은 만큼만 비치게(카드마다 다른 점묘로 겹쳐 쌓인다)
     vec2 fw=fwidth(vTu.xy);gwMean=smoothstep(.0075,.0270,max(fw.x,fw.y));float hard=clamp((a-.5)/max(fwidth(a),1e-4)+.5,0.,1.);
     a=mix(hard,clamp(a*1.45+(tNoise(gl_FragCoord.xy+vTk.w*vec2(937.,431.))-.5)*1.05*smoothstep(0.,.22,a),0.,1.),gwMean);if(a<.05)discard;gwA=a;
 #else
-    if(a<.5)discard;
+    if(a<.5)discard;// 작은 밉은 tree-grow.js 가 덮은 만큼의 얼룩으로 구워 두었다
+#endif
+#ifndef T_COVER
+    gwMean=smoothstep(.0075,.0270,max(fwidth(vTu.x),fwidth(vTu.y)));
 #endif
     float leafy=smoothstep(.22,.29,t.r),v=max(t.r-.30,.12)*2.59;
     float fl=step(1.5,vTj.w);vec3 bk=mix(vTj.rgb,vTc.rgb*.8,fl);// 꽃 칸(sprays.py 의 -bloom)은 잎을 어둡게, 꽃잎을 밝게 적어 둔 것이라 밝기로 가른다
     vec3 leaf=vTc.rgb*v*(1.+.62*fl),twig=mix(bk*t.r*4.,mix(bk,vTc.rgb,.62)*(.30+t.r*1.9),min(vTj.w,1.));
-    fl*=smoothstep(.62,.72,t.r);leaf=mix(leaf,vTj.rgb*v*.64,fl);// 잎 달린 햇가지는 푸르스름하고 잎보다 조금 어둡다(까맣게 두면 큰 잎의 잎맥처럼 보인다)
-#ifndef T_COVER
-    gwMean=smoothstep(.0075,.0270,max(fwidth(vTu.x),fwidth(vTu.y)));
+#ifdef T_LOW
+    fl*=smoothstep(.62-.13*gwMean,.72-.13*gwMean,t.r);// 작은 밉에서는 꽃잎과 잎의 밝기가 섞인다
+#else
+    fl*=smoothstep(.62,.72,t.r);
 #endif
+    leaf=mix(leaf,vTj.rgb*v*.64,fl);// 잎 달린 햇가지는 푸르스름하고 잎보다 조금 어둡다(까맣게 두면 큰 잎의 잎맥처럼 보인다)
     gwCol=mix(twig,leaf,leafy);gwThru=gwPass(leaf)*vTk.z*leafy;gwGloss=vTk.y*leafy*(1.-fl);
 #ifndef T_LOW
     // 잎 하나하나의 기울기: 그림 자리의 화면 미분으로 카드의 오른쪽과 위쪽을 찾는다
@@ -220,6 +245,8 @@ void treeSurface(){
 const BAKE=`{vec3 n=normalize(vNormal);float l;if(gwLeaf>.5&&vTj.w>.5){float v=dot(gwCol,vec3(.3333))/max(1e-4,dot(vTc.rgb,vec3(.3333)));l=.42+.58*clamp(v*.775*(.42+.58*gwSky),0.,1.);}
 else l=.22*clamp(dot(gwCol,vec3(.3333))/max(1e-4,dot(gwLeaf>.5?vTj.rgb:vTc.rgb,vec3(.3333)))*.55*(.5+.5*gwSky),.08,1.);
 gl_FragColor=vec4(l,n.x*.5+.5,n.y*.5+.5,1.);}`;
+// 그림판이 담는 높이: 꼭대기 잔가지는 적어 둔 키보다 조금 위로 나온다(성긴 단계의 커진 카드는 더)
+const farUp=low=>low?1.10:1.05;
 const FARV=ROW+`uniform vec4 uCell;varying vec4 vFu;varying vec4 vFv;varying vec4 vFw;varying vec3 vFr;varying vec3 vFt;varying vec3 vFc;flat varying vec4 vFs;flat varying vec4 vFl;flat varying vec3 vFb;varying vec2 vFd;vec3 tPos,tNor;
 void farLoad(){
   int id=gl_InstanceID*3;vec4 a=texelFetch(uTi,ivec2(id&${TW-1},id>>10),0),b=texelFetch(uTi,ivec2((id+1)&${TW-1},(id+1)>>10),0),c=texelFetch(uTi,ivec2((id+2)&${TW-1},(id+2)>>10),0);
@@ -230,7 +257,7 @@ void farLoad(){
   vec4 q=vec4(b.xyz,sqrt(max(0.,1.-dot(b.xyz,b.xyz)))),qi=vec4(-q.xyz,q.w);vec3 mid=a.xyz+tTurn(q,vec3(0.,pt.x*b.w*.5,0.)),l=tTurn(qi,normalize(cameraPosition-mid));
   float az=atan(l.x,l.z)/6.2831853*8.,el=clamp(asin(clamp(l.y,-1.,1.)),0.,1.05),k=floor(az),f=az-k,ca=cos(az*.78539816),sa=sin(az*.78539816),ce=cos(el),se=sin(el);
   vec3 right=vec3(ca,0.,-sa),up=vec3(-sa*se,ce,-ca*se),to=vec3(sa*ce,se,ca*ce);
-  float W=pt.y*1.02,H=pt.x*.5,top=H*ce+W*se*uCell.z;if(uCell.z<.5)top=H*max(ce,.5);
+  float W=pt.y*1.02,H=pt.x*.5*FAR_UP,top=H*ce+W*se*uCell.z;if(uCell.z<.5)top=H*max(ce,.5);
   vec2 e=position.xy*2.;vec3 sc=vec3(c.x,b.w,c.x),p=vec3(0.,H,0.)+right*e.x*W+up*e.y*top;
   tPos=tTurn(q,p*sc)+a.xyz;
   float u=e.x*.5+.5,y0=.5+.5*e.y*top/(H*max(ce,.5)),y1=.5+.5*e.y*top/((H+W)*.70711),w=uCell.z*smoothstep(.30,.72,el);
@@ -240,7 +267,7 @@ void farLoad(){
 }`;
 const FARF=`uniform highp sampler2D uFar;uniform vec4 uCell;uniform vec4 uLod;uniform vec4 uWx;
 varying vec4 vFu;varying vec4 vFv;varying vec4 vFw;varying vec3 vFr;varying vec3 vFt;varying vec3 vFc;flat varying vec4 vFs;flat varying vec4 vFl;flat varying vec3 vFb;varying vec2 vFd;
-`+FADE+LIT+`
+`+FADE+HASH+LIT+`
 vec4 farCell(float col,float row,vec2 uv,vec2 gx,vec2 gy){vec2 o=vec2(col,row);vec4 t=textureGrad(uFar,(o+clamp(uv,.006,.994))*uCell.xy,gx,gy);return t*step(0.,uv.y)*step(uv.y,1.);}
 vec3 gwNm=vec3(0.);
 void treeSurface(){
@@ -254,7 +281,7 @@ void treeSurface(){
 #ifdef T_COVER
   a=clamp(t.a*mix(1.55,1.12,smoothstep(.26,.36,t.r))+(tNoise(gl_FragCoord.xy+vFs.y*vec2(937.,431.))-.5)*.30*smoothstep(0.,.2,t.a)*(1.-smoothstep(.75,1.,t.a)),0.,1.);if(a<.05)discard;gwA=a;
 #else
-  if(a<mix(.34+.60*tNoise(gl_FragCoord.xy+vFs.y*vec2(937.,431.)),.46,smoothstep(.26,.36,t.r)))discard;// 잎 진 가지는 덮은 만큼만 점으로 남긴다(한 값으로 자르면 겨울 수관이 까만 덩어리가 된다)
+  float grain=tHash(u0*.5,vFs.y);if(a<mix(.30+.64*grain,.26+.40*grain,smoothstep(.26,.36,t.r)))discard;// 덮은 만큼만 알갱이로 남긴다(한 값으로 자르면 겨울 수관이 까만 덩어리, 여름 수관이 매끈한 덩어리가 된다)
 #endif
   float leafy=smoothstep(.26,.36,t.r);gwLeaf=step(.5,leafy);
   // 구울 때 밝기에 하늘 열림을 곱해 두었다. 잎 밝기는 고르다고 보고 열림을 되찾는다
@@ -264,6 +291,10 @@ void treeSurface(){
     leaf=mix(leaf,vFl.rgb*mix(.62,.95,x),step(h,vFl.w*smoothstep(.16,.60,gwSky))*smoothstep(.62,.36,length(f)));}
   gwCol=mix(vFb*min(t.r,.22)*5.6*(1.-uWx.x*.35),leaf,leafy);gwThru=gwPass(leaf)*vFs.z*leafy;
   vec2 b=t.gb*2.-1.;vec3 to=normalize(cross(vFr,vFt)),n=normalize(vFr*b.x+vFt*b.y+to*sqrt(max(.02,1.-dot(b,b))));
+#ifdef T_LOW
+  // 성긴 카드 하나가 그림판에서 밝거나 어두운 한 조각이 되지 않게 수관의 둥근 면 쪽으로 고르게
+  n=normalize(n+.9*normalize(vFr*(u0.x*2.-1.)+vFt*(u0.y*1.6-.6)+to*.7));gwSky=mix(.62,gwSky,.72);
+#endif
   gwOpen=normalize(mat3(viewMatrix)*n);gwNm=gwOpen;
 }`;
 const barkFn="uniform vec4 uBk["+NS*2+"];\nvec3 uBk_a(int s){return uBk[s*2].rgb;}vec3 uBk_b(int s){return uBk[s*2+1].rgb;}\n";
@@ -275,7 +306,7 @@ function prepareGL(r){
 // 종류: near 가지와 잎, shade 그림자, bake 굽기, far 먼 그림판
 function material(kind,low,cover){
   const m=kind==="shade"?new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide}):new T.MeshLambertMaterial({side:T.DoubleSide});
-  const far=kind==="far";m.name="trees-"+kind;m.userData.gwTree=1;m.userData.gpKind="kit";m.defines=Object.assign(m.defines||{},low?{T_LOW:1}:{},cover?{T_COVER:1}:{},kind==="shade"?{T_SHADE:1}:{},kind==="bake"?{T_BAKE:1,...(covers()?{}:{T_KEEP:1})}:{},!far&&MD&&kind!=="bake"?{TREE_MD:1}:{});
+  const far=kind==="far";m.name="trees-"+kind;m.userData.gwTree=1;m.userData.gpKind="kit";m.defines=Object.assign(m.defines||{},{FAR_UP:farUp(low).toFixed(3)},low?{T_LOW:1}:{},cover?{T_COVER:1}:{},kind==="shade"?{T_SHADE:1}:{},kind==="bake"?{T_BAKE:1}:{},!far&&MD&&kind!=="bake"?{TREE_MD:1}:{});
   if(cover)m.alphaToCoverage=true;const pass=kind==="shade"?shade:kind==="bake"?bakePass:main;
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,U);if(far)Object.assign(s.uniforms,{uFar:FAR.u,uCell:FAR.cell,uFarPx:FAR.px});else s.uniforms.uTo=pass.u;if(kind==="bake")s.uniforms.uTi=BAKE_ROWS;
@@ -294,7 +325,7 @@ function material(kind,low,cover){
     if(kind==="bake")fs=fs.replace("#include <tonemapping_fragment>","").replace("#include <colorspace_fragment>","").replace("#include <fog_fragment>","").replace("#include <premultiplied_alpha_fragment>","").replace("#include <dithering_fragment>","");
     s.vertexShader=vs;s.fragmentShader=fs;
   };
-  const key="trees2|"+kind+(low?"L":"")+(cover?"C":"")+(MD?"M":"")+(m.defines.T_KEEP?"K":"");m.customProgramCacheKey=()=>key;return m;
+  const key="trees2|"+kind+(low?"L":"")+(cover?"C":"")+(MD?"M":"");m.customProgramCacheKey=()=>key;return m;
 }
 
 /* ───────── 자리표: 나무 하나에 48바이트. 자리(x,y,z)와 번호 | 회전과 세로 배율 | 가로 배율, 잎 색, 사라지는 거리, 크기 몫 ───────── */
@@ -412,13 +443,13 @@ function* bakeSteps(r){
   const big=new T.WebGLRenderTarget(W,H,{minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,generateMipmaps:true,depthBuffer:false});big.texture.anisotropy=low?1:4;
   const Z=3,cellRT=new T.WebGLRenderTarget(cw*8*Z,ch*Z,{generateMipmaps:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter});// 세 배로 찍어 줄인다
   const rows=new Float32Array(TW*4);PARTS.forEach((p,i)=>{const a=i*F;rows[a+3]=p.i|p.sp<<6;rows[a+7]=1;rows[a+8]=1;rows[a+9]=0xffffff;rows[a+11]=1;});BAKE_ROWS.value?.dispose();const bt=BAKE_ROWS.value=new T.DataTexture(rows,TW,1,T.RGBAFormat,T.FloatType);bt.needsUpdate=true;
-  const mat=material("bake",false,false),sc=new T.Scene(),me=new T.Mesh(geo,mat),cam=new T.OrthographicCamera(-1,1,1,-1,.1,120);me.frustumCulled=false;sc.add(me,new T.AmbientLight(0xffffff,1),new T.DirectionalLight(0xffffff,1));let who=0;
-  me.onAfterRender=(R,s,c,g,m)=>{const p=PARTS[who],l=p.lods[1],A=bakePass.u.value.image.data;const pr=R.properties.get(m).currentProgram,u=pr.getUniforms().map.uTb,gl=R.getContext();gl.uniform1i(u.addr,who);gl.drawElementsInstanced(gl.TRIANGLES,l[1],gl.UNSIGNED_INT,l[0]*4,1);};
+  const mat=material("bake",low,false),sc=new T.Scene(),me=new T.Mesh(geo,mat),cam=new T.OrthographicCamera(-1,1,1,-1,.1,120);me.frustumCulled=false;sc.add(me,new T.AmbientLight(0xffffff,1),new T.DirectionalLight(0xffffff,1));let who=0;
+  me.onAfterRender=(R,s,c,g,m)=>{const p=PARTS[who],l=p.lods[low?2:1],A=bakePass.u.value.image.data;const pr=R.properties.get(m).currentProgram,u=pr.getUniforms().map.uTb,gl=R.getContext();gl.uniform1i(u.addr,who);gl.drawElementsInstanced(gl.TRIANGLES,l[1],gl.UNSIGNED_INT,l[0]*4,1);};
   {const A=bakePass.u.value.image.data;for(let i=0;i<n;i++)A[i]=i;bakePass.u.value.needsUpdate=true;}
   const cc=new T.Color(),copy=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{t:{value:cellRT.texture}},vertexShader:"varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
     fragmentShader:`uniform sampler2D t;varying vec2 v;void main(){ivec2 o=ivec2(floor(v*vec2(${cw*8}.,${ch}.)))*${Z};vec4 c=vec4(0.);for(int y=0;y<${Z};y++)for(int x=0;x<${Z};x++){vec4 q=texelFetch(t,o+ivec2(x,y),0);c+=vec4(q.rgb*q.a,q.a);}gl_FragColor=c.a>0.?vec4(c.rgb/c.a,c.a/${Z*Z}.):vec4(.62,.5,.5,0.);}`,blending:T.NoBlending})),cs=new T.Scene(),cc2=new T.OrthographicCamera(-1,1,1,-1,0,1);copy.frustumCulled=false;cs.add(copy);
   for(let row=0;row<n*(two?2:1);row++){
-    who=two?row>>1:row;const p=PARTS[who],el=two&&row&1?Math.PI/4:0,Wd=p.wide*1.02,Hh=p.h*.5,top=el?(Hh+Wd)*Math.SQRT1_2:Hh;
+    who=two?row>>1:row;const p=PARTS[who],el=two&&row&1?Math.PI/4:0,Wd=p.wide*1.02,Hh=p.h*.5*farUp(low),top=el?(Hh+Wd)*Math.SQRT1_2:Hh;
     const old=r.getRenderTarget(),alpha=r.getClearAlpha(),auto=r.autoClear,sh=r.shadowMap.autoUpdate,sn=r.shadowMap.needsUpdate;r.getClearColor(cc);r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=false;
     r.setRenderTarget(cellRT);r.setClearColor(0,0);cellRT.scissorTest=false;cellRT.viewport.set(0,0,cw*8*Z,ch*Z);r.setRenderTarget(cellRT);r.clear(true,true,false);r.autoClear=false;
     cam.left=-Wd;cam.right=Wd;cam.top=top;cam.bottom=-top;cam.updateProjectionMatrix();
@@ -469,8 +500,8 @@ async function load(){
     low=lowNow();LV=low?[1,2]:[0,1,2];const heads=await run("open",url("trees/trees.bin.gz",1));
     PARTS=heads.map((p,i)=>({...p,i,sp:ID[p.sp]}));BY=SP.map((k,i)=>{const own=PARTS.filter(p=>p.sp===(ID[SAME[k]]??i)),wild=own.filter(p=>p.f).map(p=>p.i),tame=own.filter(p=>!p.f).map(p=>p.i);return [tame,wild.length?wild:tame];});
     sea=season();seaT=SEASON[sea]||SEASON.summer;speciesTables();bareNow=bareOf(sea);
-    const k=low?"-s":"",[sp,bk,B]=await Promise.all([run("sprays",url("trees/sprays"+k+".webp",1),LAYERS,!(covers())),run("barks",url("trees/barks"+k+".webp",1),8),run("build",LV,PARTS.map(p=>bareNow&&!EVER.has(p.sp===undefined?"":SP[p.sp])))]);
-    U.uSpray.value?.dispose();U.uBark.value?.dispose();U.uSpray.value=arrayTexture(sp,T.ClampToEdgeWrapping,low?1:4);U.uBark.value=arrayTexture(bk,T.RepeatWrapping,low?2:6);
+    const k=low?"-s":"",[sp,bk,B]=await Promise.all([run("sprays",url("trees/sprays"+k+".webp",1),LAYERS,covers()?null:Array.from({length:LAYERS},(_,k)=>k===LEAF.willow[0]||k>=LEAF.pine[0]&&k<=LEAF.metasequoia[1]||k===LEAF.juniper[0]||k===13?0:1)),run("barks",url("trees/barks"+k+".webp",1),8),run("build",LV,PARTS.map(p=>bareNow&&!EVER.has(p.sp===undefined?"":SP[p.sp])))]);
+    U.uSpray.value?.dispose();U.uBark.value?.dispose();U.uSpray.value=arrayTexture(sp,low?T.RepeatWrapping:T.ClampToEdgeWrapping,low?1:4);U.uBark.value=arrayTexture(bk,T.RepeatWrapping,low?2:6);
     geo?.dispose();geo=geometry(B);fit(B);grow(1);dress();
     if(!mesh){mesh=new TreeMesh(geo,mats.near,mats.shade);mesh.receiveShadow=!low;farMesh=new FarMesh(mats.far);scene.add(mesh,farMesh);}else mesh.geometry=geo;
     mesh.visible=farMesh.visible=true;API.active=true;API.ready=true;stamp++;wantBake=true;if(srcs.size||own.size&&ROWS.n)repaint();else{for(const k of [...own.keys()])plant(k);scan();}
@@ -670,6 +701,6 @@ API.shade=(x,z)=>{const R=ROWS;let w=0;for(let i=0;i<R.n;i++)if(R.on[i]&&R.h[i]>
 Object.defineProperty(API,"stamp",{get:()=>stamp});
 API.busy=()=>busy||!!work||queue.length>0||pools.due||zones.due||!!looking||!!FAR.job||wantBake;API.count=()=>{let n=0;for(let i=0;i<ROWS.n;i++)n+=ROWS.on[i];return n;};
 API.stats=()=>({active:API.active,low,season:sea,md:!!MD,trees:API.count(),sources:srcs.size,ring:ring.n,parts:PARTS.length,q:+Qk.toFixed(2),main:[main.draws,main.inst,Math.round(main.tris)],shadow:[shade.draws,shade.inst,Math.round(shade.tris)],far:FAR.ready?ROWS.n:0,bake:FAR.px.value.toArray(),stumps:[...stumps],errors:API.errors||0,error:API.error});
-API.rows=ROWS;API.scan=scan;API.parts=()=>PARTS;API.species=SP;API.refresh=()=>{stamp++;main.stamp=shade.stamp=-1;};API.setSeason=setSeason;API.force=l=>{TIER.high.lod=TIER.mid.lod=l;stamp++;main.stamp=-1;};
+API.rows=ROWS;API.scan=scan;API.parts=()=>PARTS;API.species=SP;API.refresh=()=>{stamp++;main.stamp=shade.stamp=-1;};API.setSeason=setSeason;API.force=l=>{TIER.high.lod=TIER.mid.lod=TIER.low.lod=l;stamp++;main.stamp=-1;};
 if(QS.get("treeview")!=="1")(function go(n){if(window.__g?.renderer&&API.start()||n>1200)return;setTimeout(()=>go(n+1),100);})(0);
 })();
