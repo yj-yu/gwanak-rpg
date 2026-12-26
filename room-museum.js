@@ -12,7 +12,8 @@ Rooms.register("gw-museum",{
   dong:"70",first:true,batch:true,icon:"🏺",kits:["in-show","in-show-old","indoor-desk","indoor-fix","indoor-door","indoor-floor","indoor-small"],sun:{dir:[.45,.75,.48],i:1},
   n:L("서울대학교 박물관 1층","SNU Museum 1F"),
   sub:L("중정 왼쪽은 미술과 민속, 오른쪽은 고고역사실입니다","Art and folk life to the left, archaeology to the right"),
-  bounds,h:H,far:92,bright:.82,
+  bounds,h:G,far:92,bright:.7,// h 는 전시실 천장: 구운 천장 지도가 전시실(3.45)에 맞고, 로비 천장(4.2)도 같은 지도를 읽는다
+ 
   spawn:{x:-20,z:18.166,cam:-.047,pitch:-.021},
   cams:[
     {id:"jar",n:L("백자","Porcelain"),pos:[.72,1.78,1.29],look:[0,1.62,-1.28],viewSpot:()=>"moon"},
@@ -155,7 +156,7 @@ Rooms.register("gw-museum",{
       const nx=Math.round((x1-x0)/grid),nz=Math.round((z1-z0)/grid);
       for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
         const x=x0+(i+.5+(j%2?.18:-.18))*(x1-x0)/nx,z=z0+(j+.5)*(z1-z0)/nz;if(wells.some(q=>Math.hypot(q[0]-x,q[1]-z)<q[2]+.3))continue;
-        c.part("downlight",x,G,z,{s:1.1,age:.04,c:0xfff3de});c.lamp(x,G-.01,z,.16,.16,{c:0xfff4e6,i:40});
+        c.part("downlight",x,G,z,{s:1.1,age:.04,c:0xfff3de});c.lamp(x,G-.01,z,.16,.16,{c:0xfff4e6,i:20});
       }
     }
     const glowing=plain(0xfff0da);
@@ -398,8 +399,8 @@ Rooms.register("gw-museum",{
     for(const s of sides){b(.62,H,.62,walnut,-20+s*2.61,H/2,21.0);b(.70,.24,.70,stone,-20+s*2.61,.12,21.0);solid(-20+s*2.61-.35,-20+s*2.61+.35,20.62,21.74);}
     c.part("exit-sign",-20,2.62,21.55,{yaw:pi,age:.04});word(L("출구","Exit"),.9,-20,2.92,21.56,pi);
     spot({id:"exit",x:-20,z:20.165,r:1.242,n:L("박물관 나가기","Leave the museum"),fn(){Rooms.close();return false;}});
-    for(const z of [9.25,13.44,17.74])for(let j=0;j<8;j++){const x=-24.16+j*4.61;c.part("downlight",x,H,z,{s:1.3,age:.04,c:0xfff3de});c.lamp(x,H-.01,z,.2,.2,{c:0xfff6ea,i:14});}
-    for(const x of [-24.99,-9.09])for(const z of [5.35,-.6,-7.43,-13.6,-19.52]){c.part("downlight",x,H,z,{s:1.3,age:.04,c:0xfff3de});c.lamp(x,H-.01,z,.2,.2,{c:0xfff6ea,i:14});}
+    for(const z of [9.25,13.44,17.74])for(let j=0;j<8;j++){const x=-24.16+j*4.61;c.part("downlight",x,H,z,{s:1.3,age:.04,c:0xfff3de});c.lamp(x,H-.01,z,.2,.2,{c:0xfff6ea,i:36});}
+    for(const x of [-24.99,-9.09])for(const z of [5.35,-.6,-7.43,-13.6,-19.52]){c.part("downlight",x,H,z,{s:1.3,age:.04,c:0xfff3de});c.lamp(x,H-.01,z,.2,.2,{c:0xfff6ea,i:36});}
     // 안내대 뒤 작은 중정: 하늘이 열린 소나무 정원
     const cx=-17.219,cz=-6.253,cw=12.65,cd=14.09;
     const skylight=plain(0xffffff,tex(256,256,(g,w,h)=>{

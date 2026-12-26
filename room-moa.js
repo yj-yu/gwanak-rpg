@@ -505,7 +505,7 @@ function* hall(c,f,art){
 Rooms.register("gw-moalobby",{
   dong:"151",first:true,batch:true,icon:"🎨",n:L("미술관 1층  중앙홀","MoA 1F  Atrium"),kits:["in-show","indoor-fix","indoor-door","indoor-small"],
   sub:L("유리 난간을 따라 계단을 올라 보세요","Follow the glass railing up the stairs"),
-  bounds:{x0:-CORE,x1:CORE,z0:-S,z1:S},h:Y[2],bright:.86,bg:0xdfe6ee,
+  bounds:{x0:-CORE,x1:CORE,z0:-S,z1:S},h:TOP[1],bright:.86,bg:0xdfe6ee,
   spawn:{x:8.17,z:-4.78,cam:1.928,pitch:-.106},
   liftSpawn:{x:8.51,z:-3.98,cam:1.35,pitch:-.09},
   stairsFrom:{"gw-moa":{x:-5.55,z:7.05,cam:0,pitch:.46}},
