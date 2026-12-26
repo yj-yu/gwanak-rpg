@@ -37,12 +37,12 @@ const SEASON={
   summer:{zelkova:[[[.104,.160,.044],[.092,.148,.041],[.116,.170,.050]],[.140,.182,.058],.35,1],cherry:[[[.090,.144,.044],[.098,.150,.048]],[.135,.165,.056],.35,1],maple:[[[.108,.170,.048],[.098,.158,.044]],[.145,.182,.060],.35,1],ginkgo:[[[.118,.178,.052]],[.142,.190,.060],.35,1],
     oak:[[[.100,.150,.048],[.090,.140,.045],[.112,.160,.052]],[.135,.172,.066],.35,1],magnolia:[[[.092,.148,.048]],[.125,.170,.064],.35,1],willow:[[[.130,.182,.066]],[.155,.198,.080],.3,1],plane:[[[.110,.162,.054]],[.140,.180,.070],.35,1],
     pine:[[[.074,.114,.048],[.065,.104,.046]],[.098,.122,.050],.3,1],fir:[[[.050,.088,.048]],[.062,.100,.053],.3,1],metasequoia:[[[.120,.172,.052]],[.142,.182,.064],.3,1],redmaple:[[[.120,.030,.028]],[.150,.052,.036],.3,1]},
-  autumn:{zelkova:[[[.35,.145,.040],[.28,.095,.034],[.40,.215,.052],[.24,.16,.045]],[.230,.180,.045],.35,.92],cherry:[[[.40,.110,.035],[.34,.075,.030],[.43,.190,.050]],[.250,.170,.045],.35,.80],maple:[[[.46,.045,.022],[.40,.030,.020],[.48,.100,.030]],[.340,.150,.040],.25,1],ginkgo:[[[.60,.400,.030],[.56,.340,.024]],[.440,.380,.050],.3,.96],
+  autumn:{zelkova:[[[.285,.135,.050],[.235,.098,.044],[.330,.195,.062],[.205,.148,.052]],[.205,.165,.054],.35,.92],cherry:[[[.325,.112,.046],[.280,.082,.040],[.350,.178,.060]],[.225,.158,.054],.35,.80],maple:[[[.350,.052,.032],[.300,.038,.028],[.375,.098,.040]],[.290,.140,.048],.30,1],ginkgo:[[[.520,.360,.050],[.480,.310,.044]],[.390,.340,.062],.3,.96],
     oak:[[[.26,.145,.050],[.225,.110,.040],[.30,.185,.060]],[.190,.160,.050],.35,.93],magnolia:[[[.32,.225,.062]],[.22,.17,.05],.4,.72],willow:[[[.33,.290,.070]],[.22,.22,.06],.4,.90],plane:[[[.31,.205,.068]],[.20,.17,.05],.4,.86],
-    pine:[[[.052,.082,.032],[.046,.074,.031]],[.120,.095,.034],.2,1],fir:[[[.034,.066,.034]],[.044,.076,.038],.3,1],metasequoia:[[[.35,.125,.044],[.30,.095,.034]],[.28,.16,.05],.3,1],redmaple:[[[.38,.028,.020]],[.42,.06,.03],.3,1]},
+    pine:[[[.052,.082,.032],[.046,.074,.031]],[.120,.095,.034],.2,1],fir:[[[.034,.066,.034]],[.044,.076,.038],.3,1],metasequoia:[[[.35,.125,.044],[.30,.095,.034]],[.28,.16,.05],.3,1],redmaple:[[[.300,.034,.026]],[.340,.060,.034],.3,1]},
   winter:{zelkova:[[[.20,.125,.070]],[.17,.11,.06],.4,.012],cherry:[[[.2,.12,.07]],[.17,.11,.06],.4,0],maple:[[[.21,.105,.060]],[.17,.10,.06],.4,.025],ginkgo:[[[.2,.12,.07]],[.17,.11,.06],.4,0],oak:[[[.215,.128,.070],[.185,.108,.060]],[.17,.10,.06],.4,.22],magnolia:[[[.2,.12,.07]],[.17,.11,.06],.4,0],
     willow:[[[.24,.190,.080]],[.2,.16,.07],.4,.05],plane:[[[.23,.145,.080]],[.19,.12,.07],.4,.035],pine:[[[.046,.072,.034],[.041,.066,.033]],[.075,.078,.034],.25,1],fir:[[[.032,.060,.034]],[.040,.066,.036],.3,1],metasequoia:[[[.2,.09,.04]],[.17,.09,.05],.4,.02],redmaple:[[[.21,.09,.05]],[.17,.10,.06],.4,.025]}};
-const GLOSS={zelkova:.5,cherry:.7,maple:.5,ginkgo:.35,oak:.75,magnolia:1.2,willow:.6,plane:.5,pine:.45,fir:.55,metasequoia:.3,redmaple:.5},THRU={pine:.22,fir:.16};// 바늘잎은 빛이 거의 지나지 않는다
+const GLOSS={zelkova:.5,cherry:.7,maple:.5,ginkgo:.35,oak:.75,magnolia:1.2,willow:.6,plane:.5,pine:.45,fir:.55,metasequoia:.3,redmaple:.5},THRU={pine:.22,fir:.16},FULL={zelkova:1.16,cherry:1.06,ginkgo:1.12,maple:1.05,willow:1.05};// 바늘잎은 빛이 거의 지나지 않는다. FULL: 수관이 성긴 종은 잔가지를 조금 크게
 const season=()=>{const s=document.body?.dataset.season;if(s)return s==="fall"?"autumn":s;try{if(window.ASSETS?.season?.cur)return ASSETS.season.cur;}catch(e){}return "spring";};
 
 /* ───────── 공용 값 ───────── */
@@ -83,7 +83,7 @@ void treeLoad(){
 #endif
   vTk=vec4(0.);vTj=vec4(0.);
   if(leaf){
-    float rank=aA.w/32767.,keep=rank<.3335?1.:clamp((1.12-.80*t-rank)/.10,0.,1.),size=keep*mix(1.,1.62,t)*clamp(pow(b.w,-.45),.85,2.8);
+    float rank=aA.w/32767.,keep=rank<.3335?1.:clamp((1.12-.80*t-rank)/.10,0.,1.),size=keep*mix(1.,1.62,t)*clamp(pow(b.w,-.45),.85,2.8)*Q.w;
     vec3 at=aA.xyz/1500.;p=at+(p-at)*size;
     bool on=order<S.w;float layer=on?((w&2)==2?S.y:S.x):S.z;
     if(!on&&fract(order*7.13+seed)>.72)p=at;// 맨 잔가지는 조금 성글게
@@ -417,7 +417,7 @@ let R3=null,scene=null,camera=null,geo=null,mesh=null,farMesh=null,LV=[1,2],low=
 const bareOf=s=>s==="winter";
 function speciesTables(){
   SP.forEach((k,i)=>{const [cols,two,share,left,art]=seaT[k],b=BARK[k],l=art||LEAF[k];U.uSp.value[i].set(l[0],l[1],TWIG[k],EVER.has(k)?1.01:left>=1?1.01:left);
-    U.uSq.value[i].set(b[0],GLOSS[k]*(art?.3:1),THRU[k]??(art?.42:1),0);U.uSc.value[i].set(two[0],two[1],two[2],share);U.uBk.value[i*2].set(b[1],b[2],b[3],0);U.uBk.value[i*2+1].set(b[4],b[5],b[6],0);});
+    U.uSq.value[i].set(b[0],GLOSS[k]*(art?.3:1),THRU[k]??(art?.42:1),FULL[k]||1);U.uSc.value[i].set(two[0],two[1],two[2],share);U.uBk.value[i*2].set(b[1],b[2],b[3],0);U.uBk.value[i*2+1].set(b[4],b[5],b[6],0);});
 }
 function geometry(B){
   const g=new T.BufferGeometry(),P=new T.BufferAttribute(B.P,4),N=new T.BufferAttribute(B.N,4,true);g.setAttribute("position",P);g.setAttribute("aP",P);g.setAttribute("aA",new T.BufferAttribute(B.A,4));g.setAttribute("aN",N);g.setAttribute("aU",new T.BufferAttribute(B.U,2));g.setIndex(new T.BufferAttribute(B.I,1));
@@ -609,7 +609,7 @@ API.start=o=>{
   // 로딩 화면은 둘레 나무가 다 설 때까지 기다린다
   window.BuildQueue?.slices?.("trees",()=>API.off||API.ready&&srcs.size>0&&!queue.length&&!work&&!pools.due,()=>0);
   load();setInterval(tick,250);requestAnimationFrame(frame);addEventListener("gwanak:gfx",()=>{if(API.active&&lowNow()===low){dress();stamp++;}});
-  R3.domElement.addEventListener("webglcontextrestored",()=>{FAR.ready=false;wantBake=true;});return true;
+  R3.domElement.addEventListener("webglcontextrestored",()=>{if(MD)MD=R3.getContext().getExtension("WEBGL_multi_draw");FAR.ready=false;wantBake=true;API.refresh();});return true;
 };
 // 직접 심기: 같은 이름으로 다시 부르면 갈아 끼운다
 const own=new Map();
