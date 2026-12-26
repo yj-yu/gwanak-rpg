@@ -454,7 +454,7 @@ async function load(){
     U.uSpray.value?.dispose();U.uBark.value?.dispose();U.uSpray.value=arrayTexture(sp,T.ClampToEdgeWrapping,low?1:4);U.uBark.value=arrayTexture(bk,T.RepeatWrapping,low?2:6);
     geo?.dispose();geo=geometry(B);fit(B);grow(1);dress();
     if(!mesh){mesh=new TreeMesh(geo,mats.near,mats.shade);mesh.receiveShadow=!low;farMesh=new FarMesh(mats.far);scene.add(mesh,farMesh);}else mesh.geometry=geo;
-    mesh.visible=farMesh.visible=true;API.active=true;API.ready=true;stamp++;wantBake=true;srcs.size?repaint():scan();
+    mesh.visible=farMesh.visible=true;API.active=true;API.ready=true;stamp++;wantBake=true;if(srcs.size||own.size&&ROWS.n)repaint();else{for(const k of [...own.keys()])plant(k);scan();}
   }catch(e){console.warn("Trees",e);API.error=String(e&&e.stack||e);if(!API.ready)quit();}
   busy=false;
 }
@@ -641,9 +641,10 @@ API.start=o=>{
 };
 // 멈추고 옛 나무를 되돌린다(고친 trees.js 를 다시 읽어 볼 때도 쓴다: Trees.stop() 뒤에 스크립트를 새로 붙인다)
 API.stop=()=>{dead=true;quit();for(const m of [mesh,farMesh])if(m){m.removeFromParent();m.geometry.dispose();m.material.dispose();}};
-// 직접 심기: 같은 이름으로 다시 부르면 갈아 끼운다
+// 직접 심기: 같은 이름으로 다시 부르면 갈아 끼운다. 아직 못 읽었으면 읽은 뒤에 심는다
 const own=new Map();
-API.set=(name,l)=>{const o=own.get(name);if(o)release(o[0],o[1]);own.delete(name);if(!l?.length||!API.active)return;const at=block(l.length);own.set(name,[at,l.length]);l.forEach((t,i)=>put(at+i,{...t,sp:ID[t.sp]??0}));};
+function plant(name){const o=own.get(name);if(o.n)release(o.at,o.n);o.n=0;if(!o.list?.length){own.delete(name);return;}o.n=o.list.length;o.at=block(o.n);o.list.forEach((t,i)=>put(o.at+i,{...t,sp:ID[t.sp]??0}));}
+API.set=(name,list)=>{const o=own.get(name)||{at:0,n:0};o.list=list;own.set(name,o);if(API.active)plant(name);};
 API.near=(x,z,r)=>{const R=ROWS,o=[];for(let i=0;i<R.n;i++)if(R.on[i]){const d=Math.hypot(R.x[i]-x,R.z[i]-z);if(d<r)o.push({x:R.x[i],y:R.y[i]-R.h[i]*.5,z:R.z[i],h:R.h[i],d,sp:SP[(R.a[i*F+3]>>6)&15]});}return o;};
 API.shade=(x,z)=>{const R=ROWS;let w=0;for(let i=0;i<R.n;i++)if(R.on[i]&&R.h[i]>3.5){const dx=R.x[i]-x,dz=R.z[i]-z,d=dx*dx+dz*dz;if(d<81)w+=1-Math.sqrt(d)/9;}return w;};
 Object.defineProperty(API,"stamp",{get:()=>stamp});
