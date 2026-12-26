@@ -53,8 +53,8 @@ class Cell:
         self.l[iy, ix] = l[k]
         self.n[iy, ix] = n[k]
 
-    def tube(self, pts, r0, r1, shade=.62, knots=0):
-        """가지: 점을 잇는 굵은 선"""
+    def tube(self, pts, r0, r1, shade=.62, knots=0, green=0.):
+        """가지: 점을 잇는 굵은 선. green 이면 잎 밝기로 적는다(잎 달린 햇가지)"""
         pts = np.asarray(pts, float)
         d = np.diff(pts, axis=0)
         L = np.linalg.norm(d, axis=1)
@@ -74,7 +74,8 @@ class Cell:
             q[:, 2] += rad * math.sqrt(max(0, 1 - u * u))
             light = np.full(n, (shade * (.72 + .28 * math.sqrt(max(0, 1 - u * u)))) * TWIG_TOP / .72)
             light *= 1 + .12 * np.sin(np.arange(n) * .07 + self.r.random() * 6)
-            self.put(q, np.minimum(light, TWIG_TOP * .98), side * u * .8)
+            light = np.minimum(light, TWIG_TOP * .98)
+            self.put(q, light / TWIG_TOP * green if green else light, side * u * .8)
 
     def needles(self, base, dirs, length, width, shade, tipshade, curve=0.):
         """바늘잎 여럿을 한꺼번에. base, dirs: n x 3"""
@@ -309,13 +310,13 @@ def dress(c, twigs, leaves, size, gap, start=.12, tilt=(26, 22), droop=.35, fold
     r.shuffle(jobs)
     for p, along, face, z in jobs:
         q = p + along * z * petiole
-        c.tube([p, q], .0016, .0012, .5)
-        c.leaf(leaves[int(r.random() * len(leaves))], q, along, face, z, droop * r.uniform(.2, 1.6), fold * r.uniform(.4, 1.4), 1 + r.normal() * .11, r.normal() * .25)
+        c.tube([p, q], .0014, .0011, .62, 0, .80)
+        c.leaf(leaves[int(r.random() * len(leaves))], q, along, face, z, droop * r.uniform(.2, 1.6), fold * r.uniform(.4, 1.4), max(.55, 1 + r.normal() * .16), r.normal() * .25)
 
 
-def wood(c, twigs, thick=1., knots=0):
+def wood(c, twigs, thick=1., knots=0, green=0., back=0.):
     for pts, rad, order in twigs:
-        c.tube(pts, rad * thick, rad * thick * (.40 if order == 0 else .5), .62 - .06 * order, knots)
+        c.tube(pts - np.array([0, 0, back]), rad * thick, rad * thick * (.40 if order == 0 else .5), .62 - .06 * order, knots, green)
 
 
 # ───────── 칸 ─────────
@@ -323,7 +324,8 @@ def broad(seed, sheetf, size, gap, twig={}, **kw):
     def make():
         c = Cell(seed)
         t = grow(c, **twig)
-        wood(c, t)
+        # 잎 달린 가지는 가늘고 잎 뒤에 숨는다. 어둡고 굵으면 카드 한 장이 잎맥 있는 큰 잎 하나로 보인다
+        wood(c, t, .72, 0, .62, .022)
         dress(c, t, sheetf(), size, gap, **kw)
         return c.done()
     return make
@@ -478,7 +480,7 @@ def willow(seed):
                 pts.append(pts[-1] + d * L / 14)
             t.append((np.array(pts), .0034, 1))
         t = fit_twigs(t, .36, .86)
-        wood(c, t)
+        wood(c, t, .8, 0, .62, .012)
         dress(c, t, sheet('LeafSet013', [1, 2, 3, 4]), .115, .020, start=.08, tilt=(38, 16), droop=.25, fold=.12, fork=(16, 34), petiole=.03)
         return c.done()
     return make

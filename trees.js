@@ -87,8 +87,10 @@ void treeLoad(){
     vec3 at=aA.xyz/1500.;p=at+(p-at)*size;
     bool on=order<S.w;float layer=on?((w&2)==2?S.y:S.x):S.z;
     if(!on&&fract(order*7.13+seed)>.72)p=at;// 맨 잔가지는 조금 성글게
-    float two=smoothstep(.35,.65,fract(order*17.31+seed*3.7))*uSc[sp].w;vec3 col=mix(tRgb(c.y),uSc[sp].rgb,two);
-    col*=(.86+.28*fract(order*31.7+seed))*mix(vec3(1.03,1.,.94),vec3(.97,1.,1.04),fract(order*11.3+seed*5.));
+    // 색은 카드마다가 아니라 가지 무리(약 2m)마다 달라진다. 카드마다 다르면 카드 하나가 큰 잎 하나로 읽힌다
+    vec3 w3=at*vec3(1.5,1.9,1.5)+seed*vec3(40.,23.,31.);float gr=.5+.5*sin(w3.x+1.7*sin(w3.y*.8+w3.z))*sin(w3.z+1.3*sin(w3.x*.7+w3.y));
+    float two=smoothstep(.45,.80,gr+.16*(fract(order*17.31+seed*3.7)-.5))*uSc[sp].w;vec3 col=mix(tRgb(c.y),uSc[sp].rgb,two);
+    col*=(.90+.14*gr+.10*fract(order*31.7+seed))*mix(vec3(1.02,1.,.96),vec3(.98,1.,1.03),fract(order*11.3+seed*5.));
     vTu=vec3(aU/8192.,layer);vTc=vec4(col,aN.w);vTk=vec4(1.,Q.y,Q.z,order);vTj=vec4(uBk_a(sp),on?1.:0.);
   }else{
     float rc=float((w>>3)&255)/34.;
@@ -123,8 +125,11 @@ void treeLight(const in IncidentLight light,const in vec3 at,const in vec3 n,con
 `;
 const AMBIENT=`#include <aomap_fragment>
 {float s=gwSky;reflectedLight.indirectDiffuse*=mix(.46,1.05,s*(.7+.3*s));
+#ifndef T_LOW
+if(gwLeaf>.5)reflectedLight.indirectDiffuse*=1.+(1.-gwMean)*.42*dot(normal,mat3(viewMatrix)*vec3(0.,1.,0.));
+#endif
 #if NUM_DIR_LIGHTS > 0
-if(gwLeaf>.5)reflectedLight.indirectDiffuse+=directionalLights[0].color*diffuseColor.rgb*(diffuseColor.rgb*.30+.012)*(1.-.5*s)*smoothstep(-.2,.3,dot(directionalLights[0].direction,mat3(viewMatrix)*vec3(0.,1.,0.)));
+if(gwLeaf>.5)reflectedLight.indirectDiffuse+=directionalLights[0].color*diffuseColor.rgb*(diffuseColor.rgb*.46+.012)*(1.-.5*s)*smoothstep(-.2,.3,dot(directionalLights[0].direction,mat3(viewMatrix)*vec3(0.,1.,0.)));
 #endif
 }`;
 const SNOW=`{float s=uWx.y*smoothstep(.15,.75,gwUp+(gwN1-.5)*.5);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.84,.90),s*gwSnow);}`;
@@ -145,7 +150,7 @@ void treeSurface(){
     if(dot(cn,V)<0.)cn=-cn;
     float a=t.a;
 #ifndef T_BAKE
-    a*=smoothstep(.07,.34,dot(cn,V))*smoothstep(.45,1.3,D);// 옆에서 본 카드의 줄과 눈앞을 가리는 잎은 지운다
+    a*=smoothstep(.11,.42,dot(cn,V))*smoothstep(.45,1.3,D);// 옆에서 본 카드의 줄과 눈앞을 가리는 잎은 지운다
 #endif
 #if defined(T_BAKE)
     // 세 배로 찍은 아홉 화소가 가까운 나무의 MSAA 표본처럼 겹쳐 쌓이게 한다(앞 카드가 뒤 카드를 가리는 정도가 같아야 밝기가 이어진다)
@@ -157,8 +162,8 @@ void treeSurface(){
 #else
     if(a<.5)discard;
 #endif
-    float leafy=smoothstep(.24,.31,t.r),v=max(t.r-.30,0.)*2.59;
-    vec3 leaf=vTc.rgb*v,twig=mix(vTj.rgb*t.r*4.,vTc.rgb*(t.r*3.6),.78*vTj.w);// 햇가지는 푸르스름하다
+    float leafy=smoothstep(.22,.29,t.r),v=max(t.r-.30,.12)*2.59;
+    vec3 leaf=vTc.rgb*v,twig=mix(vTj.rgb*t.r*4.,mix(vTj.rgb,vTc.rgb,.62)*(.30+t.r*1.9),vTj.w);// 잎 달린 햇가지는 푸르스름하고 잎보다 조금 어둡다(까맣게 두면 큰 잎의 잎맥처럼 보인다)
 #ifndef T_COVER
     gwMean=smoothstep(.0075,.0270,max(fwidth(vTu.x),fwidth(vTu.y)));
 #endif
