@@ -263,7 +263,7 @@ function build(c){
     }
     return reminder();
   }});
-  c.spot({id:"eat",x:aisle,z:seatZ,r:.95,pick:[-.2,.836,seatZ,.82,.52,.83],n:L("63번 자리에서 식사하기","Eat at table 63"),fn(){
+  c.spot({id:"eat",x:aisle,z:seatZ-.15,r:.95,pick:[-.2,.836,seatZ,.82,.52,.83],n:L("63번 자리에서 식사하기","Eat at table 63"),fn(){
     if(choice<0||done)return reminder();
     courses[choice].hide(true);empty.hide(false);done=true;
     return choice===0?L("고추장에 비빈 따뜻한 밥 한 그릇을 비웠어요. 퇴식구에 식판을 반납해요.","You finished a warm bowl of bibimbap. Return your tray at the station."):

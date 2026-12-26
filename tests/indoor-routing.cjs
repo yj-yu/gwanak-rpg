@@ -682,7 +682,9 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     if(id==="gw-admin"){
       const sim=make(def,room),use=k=>room.spots.find(s=>s.id===k).fn();
       assert.deepEqual(sim.check().unreachable,[]);
-      for(const [a,b,c,d,n] of [[-35.83,1.224,7.85,1.224,220],[-28.8,-9.089,-28.8,1.117,103],[-14.4,-3.01,-14.4,5.56,50]]){
+      // Along the pillars from the far lounge door, round the front of the
+      // desk, up the middle of the lecture hall, and in by the Commons doors.
+      for(const [a,b,c,d,n] of [[-35.4,.1,-9.5,.1,130],[-9.5,.1,-4,1.224,30],[-4,1.224,7.85,1.224,60],[-28.8,-9.089,-28.8,1.117,103],[-14.4,-3.01,-14.4,5.56,50]]){
         for(let i=0;i<=n;i++){
           assert(!sim.blocked(a+(c-a)*i/n,b+(d-b)*i/n),"clear Commons aisle from "+[a,b]+" at "+i);
         }
@@ -774,7 +776,9 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       assert(locations.filter(([,z])=>z< -3.9).length>=100,"both dining wings furnished");
       assert(!sim.check().spawnBlocked);
       assert.deepEqual(sim.check().unreachable,[]);
-      for(const [x,z] of [[-9,-16],[-9,-3.3],[13,-1.84],[13,5.34],[-22.93,5.75]]){
+      // The deep end and mouth of the back wing, then the serving aisle and
+      // the window end of the first and last aisle in the front wing.
+      for(const [x,z] of [[-22,-18.1],[-9,-16],[-9,-3.3],[13,-1.84],[12,5.2],[-22.5,5]]){
         const walk=make(def,room),target=action("visit",x,z);
         walk.go(target);finish(walk,.05);assert.equal(target.hits,1);
         assert(Math.hypot(x-walk.av.x,z-walk.av.z)<.01,"approach either arm of the L");
@@ -786,9 +790,9 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
       for(const key of ["bibimbap","gimbap"]){
         assert.match(use(key),/tray/);assert.match(use("eat"),/tray/);
-        assert.match(use("tray"),/02/);assert.match(use(key),/63/);
+        assert.match(use("tray"),/counter A.*counter B/);assert.match(use(key),/63/);
         assert.match(use("return"),/63/);assert.match(use("eat"),new RegExp(key,"i"));
-        assert.match(use("eat"),/04/);assert.match(use("return"),/stacked/);
+        assert.match(use("eat"),/station on the right/);assert.match(use("return"),/tray on the belt/);
       }
       assert.match(use("eat"),/tray/);
       console.log("PASS: 380 seats, both dining wings, tray, two meals, tap and tray return");
