@@ -23,16 +23,12 @@ def arch(b, prof, n, mat="panel", color=WH, caps=False, t0=0, t1=180):
     b.raw(V, F, mat, color, 40)
 
 
-def ring_down(prof):  # 안쪽에서 볼 때 바깥으로 도는 순서
-    return prof[::-1]
-
-
 @P(G, "arch-deep", "L", use="볼트의 굵은 아치. 원점은 바닥 가운데(폭 29.2, 높이 10.2). 5.4m 마다", ground=False, far=120)
 def arch_deep(b, l):
     """볼트 지붕의 깊은 아치보(깊이 0.62m)와 수평 당김대, 짧은 기둥 둘"""
     n = N3(b, 40, 26, 16); w = .13
     prof = [(-.02, -w), (-.02, w), (.56, w), (.56, w+.05), (.62, w+.05), (.62, -w-.05), (.56, -w-.05), (.56, -w)] if l < 2 else [(-.02, -w), (-.02, w), (.62, w), (.62, -w)]
-    arch(b, ring_down(prof), n); r = N3(b, 10, 7, 4); X, Z = 6.3, 6.75; k = dict(mat="panel", color=WH)
+    arch(b, (prof), n); r = N3(b, 10, 7, 4); X, Z = 6.3, 6.75; k = dict(mat="panel", color=WH)
     rod(b, (-X, 0, Z), (X, 0, Z), .035, r, "panel", WH, False); top = VH*math.sqrt(1-(X/VW)**2)-.62
     for s in (-1, 1):
         x, z = E(13, .5); rod(b, (s*X, 0, Z), (s*x, 0, z), .035, r, "panel", WH, False); rod(b, (s*X, 0, Z-.04), (s*X, 0, top+.05), .060, r, "panel", WH, l < 2)
@@ -44,8 +40,8 @@ def arch_twin(b, l):
     """볼트 지붕의 얇은 겹 아치: ㄷ자 두 줄(깊이 0.24m), 가운데 어두운 틈"""
     n = N3(b, 40, 26, 16)
     for s in (-1, 1):
-        a, c = sorted((s*.07, s*.15)); arch(b, ring_down([(-.02, a), (-.02, c), (.24, c), (.24, a)]), n)
-    if l < 2: arch(b, ring_down([(.05, -.07), (.05, .07), (.06, .07), (.06, -.07)]), n, "dark", "#3a3d3f")
+        a, c = sorted((s*.07, s*.15)); arch(b, ([(-.02, a), (-.02, c), (.24, c), (.24, a)]), n)
+    if l < 2: arch(b, ([(.05, -.07), (.05, .07), (.06, .07), (.06, -.07)]), n, "dark", "#3a3d3f")
     if l < 2:
         for t in range(6, 175, 12): x, z = E(t, .12); b.box(.03, .16, .20, (x, 0, z), (0, 90-t, 0), mat="panel", color=WH, center=True)
 

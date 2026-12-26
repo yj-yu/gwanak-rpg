@@ -150,7 +150,7 @@ def piano_bench(b, l):
             b.lathe([(.007, 0), (.007, .03), (.026, .032), (.030, .045), (.026, .058), (.010, .062)], N3(b, 12, 7), (sx*.276, 0, .335), (0, 90*sx, 0), "carpaint", EBONY, "top")
 
 
-@P("in-art", "piano-upright", "L", use="등을 벽에 붙인다(원점은 뒷면 바닥 가운데, 앞이 +z)", ground=True)
+@P("in-art-upright", "piano-upright", "L", use="등을 벽에 붙인다(원점은 뒷면 바닥 가운데, 앞이 +z)", ground=True)
 def piano_upright(b, l):
     """업라이트 피아노(폭 1.53m, 깊이 0.62m, 높이 1.21m), 건반 뚜껑을 연 모양"""
     pol = dict(mat="carpaint", color=EBONY); W = 1.53; y = -.345
@@ -199,9 +199,9 @@ def music_stand_wood(b, l):
     b.cyl(.015, .55, (0, 0, .05), n=n, caps="top" if l < 2 else "none", **k); b.cyl(.010, .52, (0, 0, .59), n=n, caps="none", **k); b.cyl(.020, .035, (0, 0, .585), n=n, bevel=.004, **k)
     slab(b, .30, .16, .006, (0, -.02, .93), .012, .001, 2, mat="panel", color="#1a1b1e")
     with b.at((0, -.02, 1.115), (-30, 0, 0)):
-        slab(b, .52, .014, .34, (0, 0, -.05), 0, .002, mat="wood", color="#a5552f"); b.box(.52, .045, .012, (0, -.028, -.05), mat="wood", color="#a5552f", bevel=.002); b.box(.52, .008, .02, (0, -.052, -.05), mat="wood", color="#8f4626", bevel=.002)
+        slab(b, .52, .014, .34, (0, 0, -.05), 0, .002, mat="wood", color="#8b5a38"); b.box(.52, .045, .012, (0, -.028, -.05), mat="wood", color="#8b5a38", bevel=.002); b.box(.52, .008, .02, (0, -.052, -.05), mat="wood", color="#744a2d", bevel=.002)
         if l == 0:
-            for i in range(6): b.quad((-.23+.092*i-.003, -.0072, .02), (-.23+.092*i+.003, -.0072, .02), (-.23+.092*i+.003, -.0072, .25), (-.23+.092*i-.003, -.0072, .25), "dark", "#3c1c10")
+            for i in range(6): b.quad((-.23+.092*i-.003, -.0072, .02), (-.23+.092*i+.003, -.0072, .02), (-.23+.092*i+.003, -.0072, .25), (-.23+.092*i-.003, -.0072, .25), "dark", "#2f1c10")
 
 
 @P("in-art", "door-sound", "M", tint="틀 #eceae4(흰색), #3a3d40(검정)", use="벽 면에 놓는다. 폭 1.06, 높이 2.17. 앞이 +z, 뒤쪽도 같은 모양", ground=False)
@@ -227,6 +227,30 @@ def panel_groove(b, l):
     for x, s in ((0, 1), (1, -1)): b.anchor(x, 0); ext(b, [(0, -.014), (s*.03, -.014), (s*.03, 0), (0, 0)], "z", 0, 0, (x, 0, .5), (x, 1, .5), "wood", TINT, False)
     ext(b, [(-.014, 0), (0, 0), (0, .07), (-.014, .07)], "x", 0, 0, (0, 0, .5), (1, 0, .5), "wood", TINT, False)
     ext(b, [(-.014, -.03), (0, -.03), (0, 0), (-.014, 0)], "x", 0, 0, (0, 1, .5), (1, 1, .5), "wood", TINT, False)
+
+
+@P("in-art", "metronome", "S", use="앞이 +z. 추 막대는 게임이 따로 그린다(축 y 0.045, z 0.036)")
+def metronome(b, l):
+    """나무 메트로놈 몸통(밑 11.5cm, 높이 22cm), 눈금판, 태엽 손잡이"""
+    w = dict(mat="carpaint", color="#6a2f1a"); V = lambda a, z: [(-a, -a, z), (a, -a, z), (a, a, z), (-a, a, z)]; R = V(.0575, .012)+V(.054, .030)+V(.020, .205)+V(.0165, .218); b.raw(R, [[4*k+i, 4*k+(i+1) % 4, 4*k+4+(i+1) % 4, 4*k+4+i] for k in range(3) for i in range(4)]+[[12, 13, 14, 15]], mat="carpaint", color="#6a2f1a")
+    f = lambda x, z, d=.0012: (x, -(.054-(z-.030)*.1943)-d, z); q = lambda x0, z0, x1, z1, m, c, d=.0012: b.quad(f(x0, z0, d), f(x1, z0, d), f(x1, z1, d), f(x0, z1, d), m, c)
+    V2 = [f(-.040, .036), f(.040, .036), f(.013, .190), f(-.013, .190)]; b.quad(*V2, "wood", "#2c1710")
+    if l < 2:
+        q(-.009, .050, .009, .182, "sign", "#e9dfc4", .002)
+        for i in range(12 if l == 0 else 6): z = .060+.0105*i*(1 if l == 0 else 2); q(-.009, z, -.002 if i % 3 else .004, z+.0009, "dark", "#2a221c", .0026)
+        for sx in (-1, 1):
+            for sy in (-1, 1): b.cyl(.008, .012, (sx*.045, sy*.045, 0), mat="chrome", color=BRASS, n=N3(b, 10, 6), caps="none")
+        b.cyl(.004, .016, (.050, 0, .070), (0, 90, 0), "chrome", BRASS, N3(b, 7, 5)); b.box(.004, .026, .012, (.068, 0, .064), mat="chrome", color=BRASS, bevel=.002)
+
+
+@P("in-art", "purifier", "S", use="벽 앞. 앞이 +z")
+def purifier(b, l):
+    """공기청정기(0.38 x 0.24 x 0.62m, 상표 없음)"""
+    w = dict(mat="plastic", color="#eceeec"); body(b, .38, .24, [(.006, 0), (0, .01), (0, .60), (.010, .62)], .035, N3(b, 3, 2, 1), **w)
+    if l < 2:
+        m = N3(b, 16, 7)
+        for i in range(m): b.box(.30, .010, .010, (0, -.122, .08+.30*i/(m-1)), mat="plastic", color="#d3d6d5", open="+y")
+        b.box(.28, .16, .004, (0, .01, .619), mat="dark", color="#3a3e41"); face(b, -.05, .50, .05, .525, -.1215, "dark", "#26292b"); face(b, -.012, .507, .012, .518, -.1225, "lamp", "#7fd6ff")
 
 
 def finish():
