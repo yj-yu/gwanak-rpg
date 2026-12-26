@@ -139,4 +139,16 @@ def f(b, lod):
         if lod < 2 and i % 2 == 0:
             m = Vector(P[1]); e = m+Vector((math.cos(t+.7)*L*.35, math.sin(t+.7)*L*.35, .02)); b.tube([m[:], e[:]], q*.6, n=3, mat="bark", color=col[i % 4], caps=False)
 
-if __name__ == "__main__": build("nature")
+
+def thin(fn):
+    """스캔에서 옮긴 자잘한 값의 끝자리를 버려(자리 0.2~0.4mm, 색 4단, 닳음 16단) 받는 양을 1할 줄인다. 형식은 그대로다"""
+    import gzip, json, struct
+    b = gzip.decompress(open(fn, "rb").read()); n = struct.unpack("<I", b[4:8])[0]; nv = json.loads(b[8:8+n])["nv"]; o = 8+n; a = np.frombuffer(b[o:o+nv*20], np.uint8).reshape(nv, 20).copy()
+    def cut(c0, c1, ty, q, lo, hi): v = a[:, c0:c1].copy().view(ty).astype(int); a[:, c0:c1] = np.clip(np.round(v/q)*q, lo, hi).astype(ty).view(np.uint8).reshape(nv, c1-c0)
+    cut(0, 6, "<i2", 8, -32767, 32767); cut(8, 11, "i1", 2, -127, 127); cut(11, 12, "i1", 8, -127, 127); cut(12, 15, "u1", 4, 0, 255); cut(15, 16, "u1", 16, 0, 255)
+    raw = gzip.compress(b[:o]+a.tobytes()+b[o+nv*20:], 9, mtime=0); open(fn, "wb").write(raw); print(f"{fn}: 끝자리를 버린 뒤 {len(raw)//1024}KB")
+
+
+if __name__ == "__main__":
+    build("nature")
+    if not [a for a in sys.argv[1:] if not a.startswith("-")]: thin(os.path.join(OUT, "nature.kit.gz"))

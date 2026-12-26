@@ -563,9 +563,11 @@ def f(b, lod):
     for i in range((8, 5, 3)[lod]):
         a = i*GOLD; q = V3((math.cos(a), math.sin(a), 0)); l = r.uniform(.03, .30); c = q*r.uniform(.03, .14)+UP*r.uniform(.98, 1.22); card(b, "plume", c, UP*math.cos(l)+q*math.sin(l), q.cross(UP)+q*r.uniform(-.7, .7), w=.36*(1, 1.1, 1.35)[lod], col=paint("#cbbda4", "plume"), shade=r.uniform(.9, 1.15), n=lambda p: UP, two=True, base=.8, flip=i % 2)
 @part("turf-a", size="XS", cast=False, tags="grass", far=44)
-def f(b, lod): r = random.Random(2); clump(b, "turf_a", (4, 3, 2)[lod], .035, .34*(1, 1.1, 1.3)[lod], (.2, .7), r, hmax=.1)
+def f(b, lod): r = random.Random(2); clump(b, "tall", (6, 4, 2)[lod], .030, .185*(1, 1.12, 1.55)[lod], (.18, .72), r, hmax=.15, warm=(-.02, .10))
 @part("turf-b", size="XS", cast=False, tags="grass", far=44)
-def f(b, lod): r = random.Random(3); clump(b, "turf_b", (4, 3, 2)[lod], .035, .30*(1, 1.1, 1.3)[lod], (.1, .5), r, hmax=.1, spin=.6)
+def f(b, lod):
+    r = random.Random(3); clump(b, "tall", (4, 3, 2)[lod], .045, .150*(1, 1.15, 1.5)[lod], (.25, .85), r, hmax=.12, spin=.6, warm=(0, .16))
+    if lod < 2: clump(b, "turf_a", 2-lod, .05, .20, (.7, 1.2), r, hmax=.1, spin=1.5)
 @part("meadow", size="XS", cast=False, tags="grass", far=80)
 def f(b, lod): r = random.Random(5); clump(b, "tall", (6, 4, 2)[lod], .05, .46*(1, 1.1, 1.4)[lod], (.08, .55), r, rows=(2, 1, 1)[lod], bend=.3, hmax=.4)
 @part("weed", size="XS", cast=False, tags="grass", far=60)
@@ -648,7 +650,7 @@ def bed(id, flower, leaf, lw, fw, H, col, seed):
     @part(id, size="XS", cast=False, tags="flower", far=120)
     def f(b, lod):
         """화단 꽃 한 포기(지름 30cm). 꽃 색은 자리 색"""
-        r = random.Random(seed); g = paint(col); k = (1, 1.2, 1.5)[lod]
+        r = random.Random(seed); g = paint(col); k = (1, 1.27, 1.72)[lod]
         for i in range((7, 4, 2)[lod]): a = i*GOLD; q = V3((math.cos(a), math.sin(a), 0)); l = r.uniform(.5, 1.0); card(b, leaf, q*.02, UP*math.cos(l)+q*math.sin(l), UP*math.sin(l)-q*math.cos(l), w=lw*k*r.uniform(.85, 1.1), shade=r.uniform(.62, .95), n=lambda p: V3((p[0], p[1], .3)), ao=lambda p: min(1, .5+p[2]*3), two=lod == 0, col=g)
         for i in range((9, 5, 2)[lod]): a = i*GOLD+.5; d = .105*math.sqrt((i+.35)/9)*(1, 1.25, 1.2)[lod]; q = V3((math.cos(a), math.sin(a), 0)); l = .18+d*4.2; o = UP*math.cos(l)+q*math.sin(l); t = UP.cross(q) if i % 2 else q; card(b, flower, q*d+UP*(H*(1-.35*(d/.12)**2)+r.uniform(-.01, .01)), t-o*t.dot(o), o, w=fw*k*r.uniform(.88, 1.1), shade=r.uniform(.82, 1.1), warm=r.uniform(-.04, .04), n=lambda p: V3((p[0]*2, p[1]*2, .4)), ao=lambda p: 1, pivot=.5, flip=i % 2, base=.97)
 
@@ -656,8 +658,8 @@ def bed(id, flower, leaf, lw, fw, H, col, seed):
 bed("flower-wide", "petal", "sprig_s", .15, .135, .16, "#5c8038", 3)
 bed("flower-mum", "mum", "weed", .20, .125, .20, "#4f7038", 5)
 
-# 단계를 바꿀 때 밝기가 튀지 않게 하는 보정(선형 배율): 부품 → (0, 1, 2 단계). 가까운 단계의 평균색에 맞춘 값이다(tests/kit-naturetest.js 의 재는 법과 같다)
-EVEN = {}
+# 단계를 바꿀 때 밝기가 튀지 않게 하는 보정(선형 배율): 부품 → (0, 1, 2 단계). 가까운 단계의 평균 밝기에 맞춘 값이다(두 단계를 바뀌는 거리에서 찍어 견줌)
+EVEN = {"boxwood": (1, 0.99, 1.1), "boxwood-low": (1, 0.96, 1.19), "euonymus": (1, 0.97, 1.18), "yew": (1, 0.82, 0.74), "azalea": (1, 1.03, 1.23), "shrub-wild": (1, 1.12, 1.31), "azalea-bloom": (1, 0.99, 1.05), "burning-bush": (1, 1.04, 1.13), "shrub-bare": (1, 0.9, 1.06), "hedge-box-a": (1, 1.14, 1.07), "hedge-box-b": (1, 1.08, 0.99), "hedge-leaf-a": (1, 1.06, 1.03), "hedge-leaf-b": (1, 1.04, 0.99), "hedge-bare": (1, 1.07, 1.09), "sasa": (1, 1.03, 0.94), "liriope": (1, 1.2, 1.3), "liriope-bloom": (1, 1.17, 1.2), "silvergrass": (1, 1.04, 1.49), "silvergrass-plume": (1, 1.13, 1.28), "turf-a": (1, 1.08, 1.2), "meadow": (1, 1.38, 1.47), "weed": (1, 1.11, 1.3), "clover": (0.85, 1.4, 1.36), "dandelion": (1, 1.18, 0.45), "fern": (1, 1.04, 0.95), "crack-weed": (1, 0.9, 0.9), "foot-weed": (1, 1.12, 1.14), "ivy": (1, 0.96, 0.92), "ivy-bare": (1, 0.96, 0.87), "kudzu": (1, 1.16, 1.53), "leaf-pile": (1, 0.98, 1.19), "leaf-row": (1, 1.03, 0.89), "flower-wide": (1, 0.98, 1.21), "flower-mum": (1, 1.23, 1.6)}
 def evened(p, fn):
     def f(b, lod):
         fn(b, lod); g = EVEN.get(p.id, (1, 1, 1))[lod]

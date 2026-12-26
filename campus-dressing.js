@@ -365,11 +365,11 @@ function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.no
         for(let k=0;k<n;k++){let x=a[0]+dx*l*(k+.5)/n,q=a[1]+dz*l*(k+.5)/n;const o={b:w/20+.1,r:.3,w:w/20+.1,d:2.2},v=[0,.4,-.4,.8,-.8,1.2,-1.2].find(v=>clear(x-dz*v,q+dx*v,o));if(v===undefined)continue;x-=dz*v;q+=dx*v;const s=l/n/2,y0=gy(x-dx*s,q-dz*s),y1=gy(x+dx*s,q+dz*s);
           plantBush(P.hedge,si,x,(y0+y1)/2-.06,q,-Math.atan2(dz,dx),l/n*1.03,h/10*(.95+rnd()*.1)+.06,w/10,Math.atan2(y1-y0,s*2),rnd());run++;}}cnt("hedgeM",run);share();}
   for(const [si,g10,h10,f] of J.shrubs||[]){const P0=poly(f),bb=box2(P0),gap=Math.max(.8,g10/10)*(LOW?1.2:1),h=h10?h10/10:[.6,.75,.95,.9][si];let row=0;
-    for(let q=bb[1];q<=bb[3];q+=gap*.87,row++){for(let x=bb[0]+(row%2)*gap/2;x<=bb[2];x+=gap){const X=x+(rnd()-.5)*gap*.45,Z=q+(rnd()-.5)*gap*.45;if(!pip(X,Z,P0)||!clear(X,Z,PLANT_OK))continue;const s=gap*(1.12+rnd()*.35);plantBush(P.shrub,si,X,gy(X,Z)-.08,Z,rnd()*6.28,s,h*(.8+rnd()*.4)+.08,s*(.9+rnd()*.2),0,rnd());cnt("shrubs");}yield;}if(KG&&si!==2&&bb[2]-bb[0]+bb[3]-bb[1]>7)KN.edging(KG,P0,(a,b)=>clear(a,b,PLANT_OK));share();}
+    for(let q=bb[1];q<=bb[3];q+=gap*.87,row++){for(let x=bb[0]+(row%2)*gap/2;x<=bb[2];x+=gap){const X=x+(rnd()-.5)*gap*.45,Z=q+(rnd()-.5)*gap*.45;if(!pip(X,Z,P0)||!clear(X,Z,PLANT_OK))continue;const s=gap*(1.12+rnd()*.35);plantBush(P.shrub,si,X,gy(X,Z)-.08,Z,rnd()*6.28,s,h*(.8+rnd()*.4)+.08,s*(.9+rnd()*.2),0,rnd());cnt("shrubs");}yield;}if(KG){const ok=(a,b)=>clear(a,b,PLANT_OK);if(si!==2&&bb[2]-bb[0]+bb[3]-bb[1]>7)KN.edging(KG,P0,ok);cnt("stones",KN.stones(KG,P0,ok));}share();}
   for(const [t,h,f] of J.walls||[]){wall(WT[t],h/10,poly(f));yield;}for(const [t,h,f] of J.fences||[]){fence(FT[t],h/10,poly(f));yield;}for(const p of J.props||[]){prop(PT[p[0]],p[1]/10,p[2]/10,p[3]);yield;}
   if(my!==gen)return;
   for(const [d,[base,items,garden]] of Object.entries(J.roofs||{})){const b=G.BYDONG.get(d);if(!b||roofQ.some(q=>q.b===b))continue;roofQ.push({d,b,base:RB[base],items:items.map(i=>[RI[i[0]],i[1]/10,i[2]/10,i[3]/10,i[4]/10,i[5]/10,i[6]]),garden:garden.map(poly),tries:0,next:0});}
-  if(KN)for(const [ti,f] of J.ground||[])if(ti===3||ti>4&&ti!==8)KN.block(poly(f));
+  if(KN)for(const [ti,f] of J.ground||[])if(ti===3||ti>4&&ti!==8)KN.block(poly(f));else if(ti===2||ti===4)KN.litter(poly(f));
   parkQ.push(...cars(J,rnd));yield;yield* ground(J.ground||[]);
   z.state="ready";z.ms=Math.round(performance.now()-t0);cnt("zones");}
 
@@ -415,7 +415,9 @@ API.rebuild=async function(){const again=!!A;reset();const my=gen;await new Prom
 async function start(){G=window.__g;R=window.Roads;root=new T.Group();root.name="dressing";root.userData.__pfDone=1;root.userData.bedsDone=1;root.matrixAutoUpdate=false;G.scene.add(root);API.root=root;
   if(!G.renderer.capabilities.isWebGL2){API.off=true;API.ready=true;return;}
   window.IdleMods?.ready?IdleMods.ready(()=>{setTimeout(()=>{idleDone=true;},1500);}):idleDone=true;
-  await materials();const N=window.KitNature;if(N&&!N.off&&await Promise.race([N.loaded,new Promise(ok=>setTimeout(ok,20000))])&&N.live)KN=N;
+  await materials();
+  // 잎 부품을 20초까지 기다린다. 느린 망에서 더 늦게 오면 옛 모양으로 먼저 심고, 받은 뒤 바꿔 심는다
+  const N=window.KitNature;if(N&&!N.off)await Promise.race([N.loaded.then(v=>{if(!v||KN)return;KN=N;if(API.ready)API.rebuild();}),new Promise(ok=>setTimeout(ok,20000))]);
   await API.rebuild();}
 (function wait(n){const g=window.__g,r=window.Roads;if(g&&g.scene&&g.campusTrees&&g.renderer&&window.WoodlandTrees&&r&&(r.ready||r.off)){if(r.off||!r.blocked||!r.isRoad){API.off=true;API.ready=true;return;}start().catch(e=>{API.error=String(e&&e.stack||e);API.ready=true;console.warn("[dress]",e);});}else if(n<600)setTimeout(()=>wait(n+1),300);})(0);
 })();
