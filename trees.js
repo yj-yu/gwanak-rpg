@@ -635,7 +635,7 @@ API.start=o=>{
   const G=window.__g;scene=o?.scene||G?.scene;R3=o?.renderer||G?.renderer;camera=o?.camera||G?.camera;if(!scene||!R3||!camera)return false;
   if(!R3.capabilities.isWebGL2){quit();return true;}prepareGL(R3);if(window.GFX?.wind){U.gwTime=GFX.wind.gwTime;U.gwWind=GFX.wind.gwWind;}
   // 로딩 화면은 둘레 나무가 다 설 때까지 기다린다
-  window.BuildQueue?.slices?.("trees",()=>API.off||API.ready&&srcs.size>0&&!queue.length&&!work&&!pools.due&&!zones.due,()=>0);
+  const from=performance.now();if(!window.BuildQueue?.off)window.BuildQueue?.slices?.("trees",()=>API.off||performance.now()-from>4e4||API.ready&&srcs.size>0&&!queue.length&&!work&&!pools.due&&!zones.due,()=>0);
   load();setInterval(tick,250);requestAnimationFrame(frame);addEventListener("gwanak:gfx",()=>{if(API.active&&lowNow()===low){dress();stamp++;}});
   R3.domElement.addEventListener("webglcontextrestored",()=>{if(MD)MD=R3.getContext().getExtension("WEBGL_multi_draw");FAR.ready=false;wantBake=true;API.refresh();});return true;
 };
