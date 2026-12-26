@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+/* trees.js 가 다른 모듈의 나무를 넘겨받는 규칙 점검. 게임 없이(tests/treeview.html 위에 가짜 장면을 만들어) 1분 안: node tests/treesadopt.cjs
+   숲 메시, 구역 단장 색으로 종 알아내기, 수관만 있는 나무와 원기둥 줄기, 겹친 수관, 넘어뜨리기, 치우기, 숨기기, 떼어 내기, 철 바꾸기 */
+const http=require("http"),fs=require("fs"),path=require("path");let pw;try{pw=require("playwright");}catch(e){pw=require(process.env.PLAYWRIGHT||"/opt/node22/lib/node_modules/playwright");}
+const ROOT=path.resolve(__dirname,"..");
+const TY={".html":"text/html; charset=utf-8",".js":"text/javascript",".webp":"image/webp"};
+const sv=http.createServer((q,s)=>{const f=path.join(ROOT,decodeURIComponent(q.url.split("?")[0]));if(!f.startsWith(ROOT)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){s.writeHead(404);return s.end();}s.writeHead(200,{"content-type":TY[path.extname(f)]||"application/octet-stream"});fs.createReadStream(f).pipe(s);});
+sv.listen(0,"127.0.0.1",async()=>{
+  const exe=["/usr/bin/google-chrome","/usr/bin/chromium"].find(f=>fs.existsSync(f)),fail=[];let b,out;
+  try{
+    b=await pw.chromium.launch({executablePath:process.env.CHROME||exe,args:["--no-sandbox","--use-angle=swiftshader","--use-gl=angle","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]});
+    const p=await b.newPage({viewport:{width:320,height:200}});p.on("pageerror",e=>fail.push(String(e).slice(0,400)));p.on("console",m=>{if(m.type()==="error"||/Trees/.test(m.text()))/404|deprecated/.test(m.text())||fail.push(m.text().slice(0,400));});
+    await p.goto(`http://127.0.0.1:${sv.address().port}/tests/treeview.html?treeview=1&gfx=low`);await p.waitForFunction("window.ready",null,{timeout:120000});
+    out=await p.evaluate(async()=>{
+      const T=THREE,bad=[],say=(c,m)=>{if(!c)bad.push(m);},wait=ms=>new Promise(k=>setTimeout(k,ms)),box=new T.BoxGeometry(1,1,1);
+      const season=async s=>{document.body.dataset.season=s;await wait(700);for(let i=0;i<200&&Trees.busy();i++)await wait(50);};
+      const settle=async()=>{Trees.scan();await wait(650);for(let i=0;i<200&&Trees.busy();i++)await wait(50);};
+      const make=(name,wood,n,fill,parent)=>{const g=box.clone();if(wood)g.userData={wood};const m=new T.InstancedMesh(g,new T.MeshLambertMaterial(),n);m.name=name;const o=new T.Object3D(),c=new T.Color();for(let i=0;i<n;i++){o.rotation.set(0,0,0);o.scale.set(1,1,1);c.set(0xffffff);fill(o,i,c);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,c);}(parent||S).add(m);return m;};
+      await season("spring");
+      window.__g={scene:S,renderer:R,camera:C,P:{x:0,z:0},campusTrees:null,hAt:()=>0};window.Forest={densAt:(x,z)=>x<-500?1:0};window.Roads={surfaceH:()=>0};
+      const base=()=>Trees.count(),b0=base();
+      // 1 숲과 공원
+      const wood=k=>({kind:k,height:8.1,width:7.3,crownOnly:false,shrub:false}),broad=make("",wood("broad"),300,(o,i)=>{o.position.set(i<150?-600-(i%15)*6:600+(i%15)*6,0,Math.floor(i/15)*6);o.scale.setScalar(i%50===0?0:1);});
+      const shrub=make("hedge",{kind:"boxwood",height:1,width:1,shrub:true},20,(o,i)=>o.position.set(i,0,900));
+      await settle();say(base()-b0===294,"숲 나무 수 "+(base()-b0));say(broad.layers.mask===0,"원래 메시를 숨기지 않음");say(shrub.layers.mask!==0,"관목까지 가져감");
+      const near=Trees.near(-640,60,400);say(near.length>100&&near.filter(t=>t.sp==="oak").length>near.length*.4,"숲은 참나무가 많아야 "+near.filter(t=>t.sp==="oak").length+"/"+near.length);
+      // 2 구역 단장의 색과 폭에서 종 알아내기
+      const TR={zelkova:[.88,["#9fd36a",.25]],cherry:[.95,[["#ffd1e0","#ffc2d6","#fbe3ec","#f7b6cc"],.82]],maple:[.82,["#b2d873",.35]],ginkgo:[.52,["#c2de70",.4]],oak:[.76,["#aacb66",.3]],magnolia:[.74,[["#faf3ea","#f6e3e6"],.85]],pine:[.66],metasequoia:[.42,["#b9d67a",.35]],fir:[.46]},c2=new T.Color(),K=Object.keys(TR);
+      const paint=(k,r,c)=>{const t=TR[k],h=(r*7919)%1;c.setRGB(.80+.17*h,.83+.17*h,.80+.17*h);const q=t[1];if(!q){if(k==="fir")c.multiply(c2.setRGB(.80,.90,.90));return;}const l=Array.isArray(q[0])?q[0][Math.floor(h*q[0].length)]:q[0];c.lerp(c2.set(l),q[1]*(.8+.2*((h*13)%1)));};
+      const pool=(name,list,W,H)=>make(name,null,list.length*40,(o,i,c)=>{const k=list[Math.floor(i/40)],h=10,w=h*TR[k][0]*(.9+.2*((i*.37)%1));o.position.set(K.indexOf(k)*30,0,2000+(i%40)*8);o.scale.set(w/W,h/H,w/W);paint(k,((i*.7391)%1),c);});
+      const d1=pool("dress-broad",["zelkova","cherry","maple","ginkgo","oak","magnolia"],7.3,8.1),d2=pool("dress-pine",["pine","metasequoia","fir"],6.13,9.2);await settle();
+      const score={};for(const k of K){const l=Trees.near(K.indexOf(k)*30,2160,170).filter(t=>Math.abs(t.x-K.indexOf(k)*30)<1);score[k]=+(l.filter(t=>t.sp===k).length/Math.max(1,l.length)).toFixed(2);}
+      for(const k of K)say(score[k]>.95,k+" 알아보기 "+score[k]);
+      await season("summer");const again=Trees.near(30,2160,170).filter(t=>Math.abs(t.x-30)<1);say(again.every(t=>t.sp==="cherry"),"여름에도 벚나무로 남아야");
+      // 3 수관만 있는 나무: 줄기 하나에 하나, 원기둥은 치운다
+      const gr=new T.Group();S.add(gr);const tg=new T.CylinderGeometry(.4,.5,1,7).translate(0,.5,0),trunk=new T.InstancedMesh(tg,new T.MeshLambertMaterial(),4),o=new T.Object3D();trunk.name="zm-trunk";for(let i=0;i<4;i++){o.position.set(3000+i*12,0,0);o.scale.set(.5,4,.5);o.updateMatrix();trunk.setMatrixAt(i,o.matrix);}gr.add(trunk);
+      const n0=base(),crown=make("zm-crown",{kind:"broad",height:1,width:1,crownOnly:true},8,(o,i)=>{o.position.set(3000+(i>>1)*12+(i&1?1.5:0),6,i&1?1.2:0);o.scale.set(6,5,6);},gr);await settle();
+      say(base()-n0===4,"겹친 수관은 한 그루여야 "+(base()-n0));say(trunk.instanceMatrix.array[5]===0&&trunk.instanceMatrix.array[12]===3000,"원기둥 줄기를 치우지 않음");const one=Trees.near(3000,0,2)[0];say(one&&Math.abs(one.h-8.5)<.2,"수관 나무 키 "+one?.h);
+      gr.visible=false;await settle();say(base()===n0,"숨긴 묶음의 나무가 남음");gr.visible=true;await settle();say(base()-n0===4,"다시 보인 묶음의 나무 "+(base()-n0));
+      // 4 넘어뜨리기와 치우기
+      const row=()=>{const Rw=Trees.rows;for(let i=0;i<Rw.n;i++)if(Rw.on[i]&&Math.abs(Rw.x[i]-606)<.01&&Math.abs(Rw.z[i])<200&&Math.abs(Rw.a[i*12+2]-60)<.01)return i;return -1;},r0=row();say(r0>=0,"찾는 나무 없음");
+      o.position.set(606,0,60);o.scale.setScalar(1);o.rotation.set(0,0,Math.PI/2);o.updateMatrix();broad.setMatrixAt(151,o.matrix);broad.instanceMatrix.needsUpdate=true;await settle();
+      {const a=Trees.rows.a,i=row();say(i>=0&&Math.hypot(a[i*12+4],a[i*12+6])>.5,"넘어진 나무가 서 있음");}
+      const n1=base();broad.setMatrixAt(151,new T.Matrix4().makeScale(0,0,0));broad.instanceMatrix.needsUpdate=true;await settle();say(base()===n1-1,"치운 나무가 남음");
+      broad.count=100;await settle();say(base()<n1-150,"count 를 줄여도 남음");d1.removeFromParent();d2.removeFromParent();const n2=base();await settle();say(base()<=n2-360,"떼어 낸 메시의 나무가 남음 "+(n2-base()));
+      await season("winter");await season("autumn");const s=Trees.stats();say(!s.errors,"오류 "+s.errors+" "+(s.error||""));
+      return {bad,score,trees:s.trees,sources:s.sources,season:s.season};
+    });
+  }catch(e){fail.push(String(e).slice(0,900));}
+  if(out){console.log(JSON.stringify({...out,bad:undefined}));fail.push(...out.bad);}await b?.close();sv.close();console.log(fail.length?"실패:\n"+[...new Set(fail)].join("\n"):"통과");process.exit(fail.length?1:0);
+});
