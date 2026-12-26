@@ -26,13 +26,13 @@ const SHAPES={
   g_truck:[{b:"truck-cab",w:["wheel-steel"],x:[["truck-bed",0,0,0]],lr:TRUCK,share:560},{b:"truck-cab",w:["wheel-steel"],x:[["truck-box",0,0,0]],lr:TRUCK,only:[WHITE],share:330},
     {b:"truck-cab",w:["wheel-steel"],x:[["truck-press",0,0,0]],lr:TRUCK,only:[WHITE,0x3f7a58],share:110}]
 };
-const SCENE={coach:[{b:"bus-mid",w:["wheel-steel"],c:0xe9ebe8}]};// 서 있기만 하는 중형 버스(campus-cars.js 가 자리를 정한다)
+const SCENE={coach:[{b:"bus-mid",w:["wheel-steel"],c:0xe9ebe8}],liner:[{b:"bus-large",w:["wheel-steel"],c:0xe5e7e2}]};// 서 있기만 하는 중형 버스(campus-cars.js 가 자리를 정한다)
 const lowNow=()=>{const t=window.Render?.tier;return t?t==="low"||t==="ultralow":QS.get("gfx")==="low"||!!window.__isMobile;};
 const LOW=lowNow(),fams=[];
 const famOf=id=>fams.find(f=>f.idx.has(id));
 const metaOf=b=>famOf(b)?.D.J.cars?.[b];
 const usable=(id,v)=>{const s=SHAPES[id]?.[v];return !!s&&!!metaOf(s.b)&&(s.x||[]).every(x=>famOf(x[0]))&&!!famOf(s.w[0]);};
-API.has=id=>id==="coach"?!!metaOf("bus-mid"):!!SHAPES[id]&&SHAPES[id].every((_,v)=>usable(id,v));
+API.has=id=>SCENE[id]?!!metaOf(SCENE[id][0].b):!!SHAPES[id]&&SHAPES[id].every((_,v)=>usable(id,v));
 API.ids=Object.keys(SHAPES);
 
 /* ───────── 자리마다 다르게: 모양, 바퀴, 튼 앞바퀴, 때 ───────── */

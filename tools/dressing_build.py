@@ -12,7 +12,7 @@ import json,sys,math,shutil,argparse,gzip,struct,re
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent;OUT=ROOT/'dressing';SRC=OUT/'src'
 SP=['zelkova','cherry','pine','maple','ginkgo','metasequoia','oak','fir','magnolia','plane','buckeye','crape','willow','juniper'];HS=['boxwood','azalea','yew','euonymus']
-GT=['soil','ivy','leaf','gravel','mulch','paver','concrete','deck','worn','asphalt'];CK=['sedan','suv','hatch','van','truck','bus','compact']
+GT=['soil','ivy','leaf','gravel','mulch','paver','concrete','deck','worn','asphalt'];CK=['sedan','suv','hatch','van','truck','bus','compact','bigbus']
 WT=['stone','concrete','block','rubble','form','liner','brick','gabion','boulder','render','diamond','gyeonchi']  # 끝에만 덧붙인다. stone 은 네모 화강석 켜쌓기, gyeonchi 는 견치돌 골쌓기(항공사진으로 읽은 옛 stone 포함)
 FT=['greenmesh','rail','guardrail','link','iron','bal','flat','ssbar','ssbal','glass','timber','rope','cable','open','design','panel','slat','ring','twobar','balr','hoop','loop']  # 끝에만 덧붙인다(구운 자료가 번호로 적혀 있다)
 TOP=['auto','granite','conc','tile','none'];CUT=['fence','rail','wall','hedge','shrub','tree','stone','prop']
@@ -72,14 +72,16 @@ num=lambda *v:all(isinstance(q,(int,float)) and not isinstance(q,bool) and math.
 poly=lambda P,n:isinstance(P,list) and len(P)>=n and all(isinstance(q,list) and len(q)==2 and num(*q) for q in P)
 def joints():
     n={}
+    # 찻길끼리 만나는 점만 묶는다. 계단이나 보행로만 붙은 점은 옮겨도 되고, 그때 생기는 틈은 ground 로 잇는다
     for r in D['r']:
-        for i,q in enumerate(r['p']):k=(round(q[0]*2),round(q[1]*2));n[k]=n.get(k,0)+1
+        if r['t'] in WD:
+            for q in r['p']:k=(round(q[0]*2),round(q[1]*2));n[k]=n.get(k,0)+1
     return n
 JOINT=joints()
 def moved(q):
     """옮긴 중심선이 갈림길과 양 끝을 그대로 지나는지. 어긋나면 이유를 돌려준다"""
     o=D['r'][q['r']]['p'];k=lambda c:(round(c[0]*2),round(c[1]*2));have={k(c) for c in q['p']}
-    miss=[c for i,c in enumerate(o) if (i in (0,len(o)-1) or JOINT[k(c)]>1) and k(c) not in have]
+    miss=[c for i,c in enumerate(o) if (i in (0,len(o)-1) or JOINT.get(k(c),0)>1) and k(c) not in have]
     return f'갈림길 점이 빠짐 r{q["r"]} {miss[:4]}' if miss else None
 def check(J,size):
     """형식 오류 목록, 뺄 항목 목록을 돌려준다. 뺄 항목은 J 에서 지운다"""
@@ -123,9 +125,12 @@ def check(J,size):
     way=lambda q:isinstance(q.get('r'),int) and 0<=q['r']<len(D['r']) and D['r'][q['r']]['t'] in WD
     keep('marks',lambda q:way(q) and ab(q) and any(k in q for k in ('centre','left','right')) and q.get('centre','none') in MKC and all(q.get(k,'none') in MKS for k in ('left','right')),none)
     keep('bays',lambda q:way(q) and ab(q) and q['side'] in ('left','right') and 1.6<=q.get('w',2.1)<=6 and 0<=q.get('len',5.5)<=9 and q.get('c','white') in LC,none)
+    keep('bare',lambda q:way(q) and ab(q) and q['side'] in ('left','right'),none)
+    keep('skip',lambda q:isinstance(q['r'],int) and D['r'][q['r']]['t'] in ('footway','path','pedestrian','steps','cycleway','track') and q['seg'] and all(isinstance(k,int) and 0<=k<len(D['r'][q['r']]['p'])-1 for k in q['seg']),none)
     keep('lines',lambda q:poly(q['p'],2) and q.get('c','white') in LC and .05<=q.get('w',.15)<=1 and 0<=q.get('dash',0)<=10 and 0<=q.get('gap',0)<=12,none)
     keep('ways',lambda q:isinstance(q['r'],int) and D['r'][q['r']]['t'] in ('footway','path','pedestrian','steps','cycleway','track') and .8<=q['w']<=30,none)
     keep('gone',lambda q:isinstance(q['b'],int) and 0<=q['b']<len(D['b']) and not D['b'][q['b']]['d'] and q.get('why'),none)
+    keep('gaps',lambda q:poly(q['p'],2) and 1<=q.get('w',3)<=12,none)
     keep('drains',lambda q:isinstance(q['r'],int) and D['r'][q['r']]['t'] in WD and q['side'] in ('left','right') and .25<=q.get('w',.5)<=.9 and all(len(q[k])==2 for k in 'ab' if k in q),none)
     keep('walks',lambda w:w['t'] in WK and poly(w['p'],2) and .8<=w.get('w',2.5)<=30,none)
     def part(p):return isinstance(p,list) and 4<=len(p)<=5 and p[0] in PARTS and num(*p[1:4]) and (len(p)<5 or isinstance(p[4],dict) and col(p[4].get('c')) and num(p[4].get('s',1)))
@@ -233,9 +238,13 @@ def survey(all):
     seen=[J for J in all if J.get('survey') or J.get('cut') or J.get('walks') or J.get('kit')]
     c+=[[3,24,flat(q['p'])] for J in seen for q in J['fences']]+[[7,26,flat(q['p'])] for J in seen for q in J['walls']]
     w=[[WK.index(q['t']),i10(q.get('w',2.5)),flat(q['p'])] for J in all for q in J.get('walks',[])]
-    hide,skip=twins([q for J in all for q in J.get('roads',[])])
+    hide,skip=twins([q for J in all for q in J.get('roads',[])]);drop={r:set(k) for r,k in skip}
+    for J in all:
+        for q in J.get('skip',[]):drop.setdefault(q['r'],set()).update(q['seg'])
+    for r in [r for r,k in drop.items() if len(k)>=len(D['r'][r]['p'])-1]:hide.append(r);del drop[r]
+    skip=[[r,sorted(k)] for r,k in sorted(drop.items()) if r not in hide]
     return ('/* 로드뷰 답사로 적은 뺄 것과 보도 포장. tools/dressing_build.py 생성물이라 손대지 않는다(자료는 dressing/src). 읽는 쪽은 survey.js */\n'
-      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'lamps':[v for J in all for v in heads(J)],'roads':[lane(q) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[]) if q.get('p')],'hide':hide,'skip':skip,'ways':[[q['r'],q['w']] for J in all for q in J.get('ways',[])],'lots':[flat(q['p']) for J in all for q in J.get('ground',[]) if q['t']=='asphalt'],'drains':[[i10(q.get('w',.5)),28,flat(kerb(q))] for J in all for q in J.get('drains',[])],'gone':[q['b'] for J in all for q in J.get('gone',[])],**{k:v for k,v in (('marks',[mark(q) for J in all for q in J.get('marks',[])]),('bays',[bay(q) for J in all for q in J.get('bays',[])]),('lines',[ink(q) for J in all for q in J.get('lines',[])])) if v},
+      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'lamps':[v for J in all for v in heads(J)],'roads':[lane(q) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[]) if q.get('p')],'hide':hide,'skip':skip,'ways':[[q['r'],q['w']] for J in all for q in J.get('ways',[])],'lots':[flat(q['p']) for J in all for q in J.get('ground',[]) if q['t']=='asphalt'],'drains':[[i10(q.get('w',.5)),28,flat(kerb(q))] for J in all for q in J.get('drains',[])],'gaps':[[1,i10(q.get('w',3)),flat(q['p'])] for J in all for q in J.get('gaps',[])],'gone':[q['b'] for J in all for q in J.get('gone',[])],**{k:v for k,v in (('marks',[mark(q) for J in all for q in J.get('marks',[])]),('bays',[bay(q) for J in all for q in J.get('bays',[])]),('lines',[ink(q) for J in all for q in J.get('lines',[])]),('bare',[[q['r'],2 if q['side']=='right' else 1,*part(q)] for J in all for q in J.get('bare',[])])) if v},
       'tables':[[i10(q['p'][0]),i10(q['p'][1]),i10(q.get('w',0)),int(q.get('red',False))]+tail(i10(q.get('ramp',0))) for J in all for q in J.get('tables',[])],'humps':[[i10(q['p'][0]),i10(q['p'][1])]+tail(int(q.get('striped',True)),i10(q.get('w',0))) for J in all for q in J.get('humps',[])]},separators=(',',':'))+';\n')
 GRATE=[]
 def undrain(J):

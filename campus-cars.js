@@ -126,8 +126,9 @@ function paintOf(model,p){
 }
 // 현장 사진에서 버스가 서 있던 자리(dressing/*.json 의 bus). 승용차 대신 서 있기만 하는 중형 버스를 놓는다. 블렌더 차를 껐으면 그냥 승용차다.
 const COACH=[[-157.5,-49],[-85,32],[-129,35],[-109,35],[-55.7,100.3],[-80,131.7],[-97,138.5],[-50.5,67.5],[-44,76],[-151.5,103.3],[-154.3,115.8],[-92.3,1118.5],[-99,1153],[-111,1322.5],[86,1444],[89.5,1493]];
-const COACH_SIZE={width:2.08,length:7.1};
-const isCoach=p=>!!window.Kit&&!window.Kit.off&&!/[?&]kitcars=0\b/.test(window.location?.search||"")&&COACH.some(([x,z])=>Math.abs(p.x-x)<.12&&Math.abs(p.z-z)<.12);
+// 서 있기만 하는 큰 차: coach 중형 버스, liner 10m 셔틀버스. 답사 자료(cars 의 bus, bigbus)는 자리에 still 로 적혀 온다
+const STILL={coach:{width:2.08,length:7.1},liner:{width:2.5,length:10}};
+const stillOf=p=>window.Kit&&!window.Kit.off&&!/[?&]kitcars=0\b/.test(window.location?.search||"")?p.still||(COACH.some(([x,z])=>Math.abs(p.x-x)<.12&&Math.abs(p.z-z)<.12)?"coach":null):null;
 // 부품 상자(kit.js)로 그리는 묶음. 옛 묶음을 대신하고, 묶음 물체(im)는 거리와 보임을 재는 표로만 남는다.
 const lots=[],kitHas=model=>!!window.FleetKit?.has(model);
 function showCar(lot,i,on){const c=lot.cars[i];for(let k=0;k<c.length;k+=2)c[k].hide(c[k+1],!on);}
@@ -139,9 +140,9 @@ function* dress(lot){
     lot.cars=cars;showCar(lot,i,false);
   }
   yield;
-  if(model==="coach"){// 버스는 다 놓인 뒤에 바닥 그림자를 깐다(받지 못하면 그림자만 남지 않게)
+  if(STILL[model]){// 버스는 다 놓인 뒤에 바닥 그림자를 깐다(받지 못하면 그림자만 남지 않게)
     const im=contactShadow(items),d=new T.Object3D();
-    items.forEach((p,i)=>{d.position.set(p.x,p.y+.012,p.z);d.rotation.set(p.rx||0,p.ry||0,p.rz||0,"YXZ");d.scale.set(COACH_SIZE.width+.78,1,COACH_SIZE.length+.70);d.updateMatrix();im.setMatrixAt(i,d.matrix);});
+    items.forEach((p,i)=>{d.position.set(p.x,p.y+.012,p.z);d.rotation.set(p.rx||0,p.ry||0,p.rz||0,"YXZ");d.scale.set(STILL[model].width+.78,1,STILL[model].length+.70);d.updateMatrix();im.setMatrixAt(i,d.matrix);});
     lot.im.add(im);
   }
   // 자리가 다 놓이면 한 번에 바꾼다
@@ -230,12 +231,12 @@ function* placeSteps(parent,poses,shadow=true,reach=420,root=new T.Group()){
   root.userData.__pfDone=true;parent.add(root);
   for(const [i,p] of poses.entries()){
     if(i%64===0)yield;
-    const model=isCoach(p)?"coach":FleetSpawn.parkedModel(p.x,p.z),cx=Math.floor(p.x/160),cz=Math.floor(p.z/160);
+    const model=stillOf(p)||FleetSpawn.parkedModel(p.x,p.z),cx=Math.floor(p.x/160),cz=Math.floor(p.z/160);
     const key=cx+","+cz+":"+model;
     if(!batches.has(key))batches.set(key,{model,items:[]});
     const item={...p,model},cell=cx+","+cz;
     batches.get(key).items.push(item);
-    if(model==="coach")continue;
+    if(STILL[model])continue;
     if(!floors.has(cell))floors.set(cell,[]);
     item.floor=floors.get(cell);item.slot=item.floor.push(item)-1;
   }
@@ -254,7 +255,7 @@ function* placeSteps(parent,poses,shadow=true,reach=420,root=new T.Group()){
   }
   for(const {model,items} of batches.values()){
     yield;
-    const coach=model==="coach",ready=coach||kitHas(model),far=ready?null:FleetModels.parkedFar?.(model),rest=ready?null:far?FleetModels.parkedSurface:FleetModels.parked(model);
+    const coach=!!STILL[model],ready=coach||kitHas(model),far=ready?null:FleetModels.parkedFar?.(model),rest=ready?null:far?FleetModels.parkedSurface:FleetModels.parked(model);
     const im=ready?new T.Object3D():new T.InstancedMesh(far||rest.geometry,far?rest:rest.material,items.length);
     im.name="parked-"+model;im.userData.__pfDone=true;
     im.castShadow=shadow;im.receiveShadow=true;

@@ -425,7 +425,7 @@ API.load=name=>loading[name]||(loading[name]=(async()=>{
   try{
     const f=new Family(name,await read(name));data.delete(name);API.families[name]=f;
     if(!scene)await new Promise(k=>wait.push(k));if(API.off)return null;f.mount(scene);return f;
-  }catch(e){console.warn("Kit "+name,e);return null;}
+  }catch(e){console.warn("Kit "+name,e);delete loading[name];return null;}// 못 받은 것은 적어 두지 않아 다음에 다시 받는다
 })());
 API.has=(name,id)=>!!API.families[name]?.idx.has(id);
 // 로드뷰 답사(survey.js)에서 실물에 없다고 적은 자리에는 규칙으로 놓는 부품을 세우지 않는다. 비트는 survey-data.js 의 k 순서
