@@ -488,7 +488,7 @@ function* build(c,id,seed,L,p,at,S,bd){
       const n=Math.round(W/1.55);
       for(let k=0;k<n;k++){
         const t=k-(n-1)/2,xa=t*.95,xb=t*1.5,za=f+1.9,zb=rw-.7,len=Math.hypot(xb-xa,zb-za),yaw=Math.atan2(-(zb-za),xb-xa);
-        for(const s of [-1,1]){const m=.5+s*.25,x=xa+(xb-xa)*m,z=za+(zb-za)*m;part("light-line",x,H+.05,z,{size:[len/2-.05,1,1],c:0xffffff,yaw});c.lamp(x,H-.014,z,len/2-.1,.05,{ry:yaw,c:0xfff6e6,i:2.6});}
+        for(const s of [-1,1]){const m=.5+s*.25,x=xa+(xb-xa)*m,z=za+(zb-za)*m;part("light-line",x,H+.05,z,{size:[len/2-.05,1,1],c:0xffffff,yaw});c.lamp(x,H-.014,z,len/2-.1,.05,{ry:yaw,c:0xfffaf1,i:2.6});}
       }
     }
     for(const x of [-W*.24,W*.24])for(const z of [f+3.1,rw-3])if(style!=="green")part("ac-cassette",x,H,z,{});
