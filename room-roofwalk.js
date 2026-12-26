@@ -33,6 +33,8 @@ Rooms.register("gw-roofwalk",{
 });
 function* build(c){
   const {TH:T,scene,low,mat,box,cyl,panel,solid,spot,floor,tex,surf}=c;
+  // 긴 방이라 저품질에서도 맞은편 끝까지 부품이 보이게 한다(기본 90m 는 저품질에서 54m 로 준다)
+  const near_=c.part;c.part=(id,x,y,z,o)=>near_(id,x,y,z,{far:160,...o});
   const no={cast:false},clamp=x=>Math.min(1,Math.max(0,x));
   let seed=62509;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pick=a=>a[rand()*a.length|0];

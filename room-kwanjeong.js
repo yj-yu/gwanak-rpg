@@ -30,6 +30,8 @@ Rooms.register("gw-kwanjeong",{
   ],
   *build(c){
     const {TH:T,scene,low,mat,tex,box,cyl,panel,solid,spot,visitData:stay}=c;
+    // 긴 방이라 저품질에서도 맞은편 끝까지 부품이 보이게 한다(기본 90m 는 저품질에서 54m 로 준다)
+    const near_=c.part;c.part=(id,x,y,z,o)=>near_(id,x,y,z,{far:160,...o});
     const en=window.I18N?.lang==="en";
     let seed=6201;
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pick=a=>a[rand()*a.length|0];

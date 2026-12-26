@@ -58,6 +58,8 @@ for(const lowerEntry of [true,false]){
 }
 function* build(c){
   const {TH:T,scene,low,cyl,mat,panel,solid,partition,spot,tex,surf}=c;
+  // 긴 방이라 저품질에서도 맞은편 끝까지 부품이 보이게 한다(기본 90m 는 저품질에서 54m 로 준다)
+  const near_=c.part;c.part=(id,x,y,z,o)=>near_(id,x,y,z,{far:160,...o});
   const garden=c.visitData.garden||(c.visitData.garden={lights:true,studied:false,recorded:false});
   const en=window.I18N?.lang==="en",hour=PlayKit.hour(),night=hour<6||hour>=19;
   const basic=(color,map=null,extra)=>new T.MeshBasicMaterial({color,map,toneMapped:false,...extra});
@@ -268,7 +270,7 @@ function* build(c){
     for(const x of [p,q])box(.035,.59,z1-z0,white,x,study+.295,0,no);
     const n=4,w=(q-p)/n;
     for(let i=0;i<n;i++){
-      const x=p+w*(i+.5);box(w-.34,.012,z1-z0-.3,warm,x,well+.006,0,no);c.lamp(x,well-.004,0,w-.34,z1-z0-.3,{i:1.1,c:0xfff6e8});
+      const x=p+w*(i+.5);box(w-.34,.012,z1-z0-.3,warm,x,well+.006,0,no);c.lamp(x,well-.004,0,w-.34,z1-z0-.3,{i:.5,c:0xfff6e8});
       if(i)box(.18,.3,z1-z0,white,p+w*i,well-.13,0,no);
     }
     const spots=(z,y)=>{let k=0;for(let x=a+.61;x<b-.3;x+=1.79,k++){c.part("downlight",x,y,z,{s:.72,c:0xfff1da});c.lamp(x,y-.012,z,.12,.12,{i:8,c:0xfff1da});}};
@@ -308,7 +310,7 @@ function* build(c){
   // The masonry and windows of the older building run past the white
   // openings, on a separate rhythm. Their 4F skylight only needs one face.
   const atrium=H+11.44,skyPanel=basic(night?0x3a4658:0xeef3f6);
-  soffit(left,-top,8.95,front,atrium,skyPanel);for(let i=0;i<16;i++)c.lamp(left+W*(i+.5)/16,bakeTop+.4,10.4,W/16-.1,2.7,{i:night?.15:1.5,c:0xe6eef6});// 지붕 빛은 굽는 높이 바로 위에 둔다
+  soffit(left,-top,8.95,front,atrium,skyPanel);for(let i=0;i<16;i++)c.lamp(left+W*(i+.5)/16,bakeTop+.4,10.4,W/16-.1,2.7,{i:night?.05:.3,c:0xe6eef6});// 지붕 빛은 굽는 높이 바로 위에 두고, 실제 높이(11m)만큼 약하게
   longWall(oldWall,-top,left,front,H,atrium);
   longWall(plaster,left,-top,8.86,rest+.04,atrium);
   for(const x of [left,-top])side(plaster,x,x===left?8.95:front,x===left?front:8.95,H,atrium);

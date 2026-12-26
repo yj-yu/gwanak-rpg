@@ -41,6 +41,8 @@ Rooms.register("gw-heritage",{
 });
 function* build(c){
   const {TH:T,scene,tex,low,mat,cyl,panel,spot,solid,partition,surf}=c;
+  // 긴 방이라 저품질에서도 맞은편 끝까지 부품이 보이게 한다(기본 90m 는 저품질에서 54m 로 준다)
+  const near_=c.part;c.part=(id,x,y,z,o)=>near_(id,x,y,z,{far:160,...o});
   const W=right-left,hour=PlayKit.hour(),night=hour<6||hour>=19;
   const no={cast:false},sides=[-1,1];
   let seed=6204;
