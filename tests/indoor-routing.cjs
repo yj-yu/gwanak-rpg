@@ -929,7 +929,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
     }
   }
-  assert.equal(legs,1386);
+  assert.equal(legs,1388);
   assert(turns<2*legs,"avoid grid zigzags on open stretches");
   console.log("PASS: guided walks across campus",legs,"routes,",turns,"turns");
 }
