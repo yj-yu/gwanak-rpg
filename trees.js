@@ -108,8 +108,10 @@ void treeLoad(){
   tShift=vec3(0.);
   if(leaf){vec3 R=vec3(pt.y*k.x*.90,max(1.,(pt.x-pt.w)*.55*k.y),pt.y*k.x*.90)*1.06,o=(P-tTurn(q,vec3(0.,(pt.x+pt.w)*.5*k.y,0.)))/R,l=uSunW/R;float A=dot(l,l),B=dot(o,l),D=B*B-A*(dot(o,o)-1.);tShift=uSunW*(D>0.?clamp((sqrt(D)-B)/A,0.,22.)+.25:.25);}
 }`;
+// gwPass: 뒤에서 온 해가 비칠 때 잎은 노란빛을 띠고 꽃잎은 제 빛 그대로
 const LIT=`
 float gwA=1.,gwSky=1.,gwGloss=0.,gwLeaf=0.,gwMean=1.;vec3 gwCol=vec3(1.);vec3 gwOpen=vec3(0.,1.,0.),gwThru=vec3(0.);
+vec3 gwPass(vec3 c){return c*mix(vec3(1.25,1.22,.55),vec3(1.04,1.,1.),smoothstep(.6,.88,c.b/max(c.g,1e-4)));}
 // 잎: 앞면은 해를 받고, 해가 뒤에 있으면 빛이 비쳐 나온다. 수관이 스스로 가리는 그늘은 열린 쪽(gwOpen)과 열린 정도(gwSky)로
 void treeLight(const in IncidentLight light,const in vec3 at,const in vec3 n,const in vec3 eye,const in vec3 coat,const in LambertMaterial m,inout ReflectedLight r){
   vec3 L=light.direction;float c=dot(n,L);
@@ -129,7 +131,7 @@ const AMBIENT=`#include <aomap_fragment>
 if(gwLeaf>.5)reflectedLight.indirectDiffuse*=1.+(1.-gwMean)*.42*dot(normal,mat3(viewMatrix)*vec3(0.,1.,0.));
 #endif
 #if NUM_DIR_LIGHTS > 0
-if(gwLeaf>.5)reflectedLight.indirectDiffuse+=directionalLights[0].color*diffuseColor.rgb*(diffuseColor.rgb*.46+.012)*(1.-.5*s)*smoothstep(-.2,.3,dot(directionalLights[0].direction,mat3(viewMatrix)*vec3(0.,1.,0.)));
+if(gwLeaf>.5)reflectedLight.indirectDiffuse+=directionalLights[0].color*diffuseColor.rgb*(mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3333))),.45)*.46+.012)*(1.-.5*s)*smoothstep(-.2,.3,dot(directionalLights[0].direction,mat3(viewMatrix)*vec3(0.,1.,0.)));
 #endif
 }`;
 const SNOW=`{float s=uWx.y*smoothstep(.15,.75,gwUp+(gwN1-.5)*.5);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.84,.90),s*gwSnow);}`;
@@ -167,7 +169,7 @@ void treeSurface(){
 #ifndef T_COVER
     gwMean=smoothstep(.0075,.0270,max(fwidth(vTu.x),fwidth(vTu.y)));
 #endif
-    gwCol=mix(twig,leaf,leafy);gwThru=leaf*vec3(1.25,1.22,.55)*vTk.z*leafy;gwGloss=vTk.y*leafy;
+    gwCol=mix(twig,leaf,leafy);gwThru=gwPass(leaf)*vTk.z*leafy;gwGloss=vTk.y*leafy;
 #ifndef T_LOW
     // 잎 하나하나의 기울기: 그림 자리의 화면 미분으로 카드의 오른쪽과 위쪽을 찾는다
     vec2 ux=dFdx(vTu.xy),uy=dFdy(vTu.xy);float det=ux.x*uy.y-uy.x*ux.y;vec3 tx=(dx*uy.y-dy*ux.y),ty=(dy*ux.x-dx*uy.x);tx=normalize(tx*sign(det));ty=normalize(ty*sign(det));
@@ -234,7 +236,7 @@ void treeSurface(){
   // 구울 때 밝기에 하늘 열림을 곱해 두었다. 잎 밝기는 고르다고 보고 열림을 되찾는다
   float x=max(t.r-.42,0.)*4.4;gwSky=mix(.60,clamp((x-.42)/.58,0.,1.),leafy);
   vec3 leaf=vFc*1.02*mix(1.,x*1.2,.30);
-  gwCol=mix(vFb*t.r*5.6*(1.-uWx.x*.35),leaf,leafy);gwThru=leaf*vec3(1.25,1.22,.55)*vFs.z*leafy;
+  gwCol=mix(vFb*t.r*5.6*(1.-uWx.x*.35),leaf,leafy);gwThru=gwPass(leaf)*vFs.z*leafy;
   vec2 b=t.gb*2.-1.;vec3 to=normalize(cross(vFr,vFt)),n=normalize(vFr*b.x+vFt*b.y+to*sqrt(max(.02,1.-dot(b,b))));
   gwOpen=normalize(mat3(viewMatrix)*n);gwNm=gwOpen;
 }`;
