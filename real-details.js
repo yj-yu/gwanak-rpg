@@ -126,11 +126,16 @@ const C={dg:"#3d4348",dg2:"#2b3034",galv:"#a7afb4",steel:"#c9ced3",wood:"#a0703f
 
 /* ───── 300m 덩어리 ───── */
 const CHS=300;const root=new T.Group();root.name="real-details";root.userData.__pfDone=1;const CH=new Map();
-function chunk(x,z){const i=Math.floor(x/CHS),j=Math.floor(z/CHS),k=i+","+j;let c=CH.get(k);if(!c){c={parts:[],faces:[],fence:[],trees:[],cx:(i+.5)*CHS,cz:(j+.5)*CHS};CH.set(k,c);}return c;}
+function chunk(x,z){const i=Math.floor(x/CHS),j=Math.floor(z/CHS),k=i+","+j;let c=CH.get(k);if(!c){c={parts:[],lines:[],rails:[],faces:[],fence:[],trees:[],cx:(i+.5)*CHS,cz:(j+.5)*CHS};CH.set(k,c);}return c;}
 const PC={};const proto=(name,fn)=>PC[name]||(PC[name]=merge(fn()));
-function put(name,fn,x,z,ry=0,o={}){const g=proto(name,fn).clone();const y=o.y!=null?o.y:Y(x,z)+(o.dy||0);const s=o.s||1;M4.compose(VV.set(x,y,z),QQ.setFromAxisAngle(UP,ry),SV.set(s,s,s));g.applyMatrix4(M4);chunk(x,z).parts.push(g);}
+function put(name,fn,x,z,ry=0,o={}){const g=proto(name,fn).clone();const y=o.y!=null?o.y:Y(x,z)+(o.dy||0);const s=o.s||1;M4.compose(VV.set(x,y,z),QQ.setFromAxisAngle(UP,ry),SV.set(s,s,s));g.applyMatrix4(M4);if(YARD.names.test(name))yardPart(name,x,y,z,ry,g);else chunk(x,z).parts.push(g);}
 const xf=(list,x,y,z,ry)=>{M4.compose(VV.set(x,y,z),QQ.setFromAxisAngle(UP,ry),SV.set(1,1,1));for(const g of list)g.applyMatrix4(M4);return list;};
 const raw=(x,z,list)=>{chunk(x,z).parts.push(...list);};
+/* 건물 앞 물건(벤치, 통, 거치대, 게시판, 부스, 화분)은 kit-yard.js 가 블렌더 부품으로 바꿔 끼운다.
+   자리는 at 에 적어 두고 옛 모양은 따로 묶었다가 그때 hide() 로 치운다. 부품을 못 받으면 옛 모양이 그대로 남는다 */
+const YARD=API.yard={names:/^(bench[NB]|bin|recy(Grey|Green)|vendA|bike(C8|C12|10|O)|water|atm|post|flagpole|gazebo|hexa|pergolaM|smoke|bookret|board[01L]|liftgate|booth|picnic|planter|dirsign|mapb)$/,at:[],cells:new Map(),signs:[],hidden:false,hide(){}};
+function yardCell(x,z){const i=Math.floor(x/CHS),j=Math.floor(z/CHS),k=i+","+j;let c=YARD.cells.get(k);if(!c)YARD.cells.set(k,c={parts:[],faces:[],cx:(i+.5)*CHS,cz:(j+.5)*CHS});return c;}
+function yardPart(name,x,y,z,ry,g){YARD.at.push([name,x,y,z,ry]);yardCell(x,z).parts.push(g);}
 const ITEMS=[];const CNT={};const SKIP={};const cnt=k=>CNT[k]=(CNT[k]||0)+1;const skip=(k,why)=>{SKIP[k+":"+why]=(SKIP[k+":"+why]||0)+1;};
 const item=(id,name,x,z,src)=>ITEMS.push({id,name,x:Math.round(x*10)/10,z:Math.round(z*10)/10,src});
 
@@ -150,7 +155,7 @@ function flagCell(){return cell("flag",(g,w,h)=>{// 태극기(국기, 로고 아
     for(let i=0;i<3;i++){const yy=(i-1)*bh*1.5;if(pat[i])g.fillRect(-bw/2,yy-bh/2,bw,bh);else{g.fillRect(-bw/2,yy-bh/2,bw*0.46,bh);g.fillRect(bw*0.04,yy-bh/2,bw*0.46,bh);}}g.restore();};
   tri(Math.PI+ang,[1,1,1]);tri(-ang,[0,1,0]);tri(ang,[0,0,0]);tri(Math.PI-ang,[1,0,1]);});}
 function face(k,w,h){const g=new T.PlaneGeometry(w,h);const x=(k%4)*256,y=Math.floor(k/4)*128;const u0=x/1024,u1=(x+256)/1024,v1=1-y/1024,v0=1-(y+128)/1024;const uv=g.attributes.uv;uv.setXY(0,u0,v1);uv.setXY(1,u1,v1);uv.setXY(2,u0,v0);uv.setXY(3,u1,v0);const n=g.toNonIndexed();g.dispose();return n;}
-function addFace(k,w,h,x,y,z,ry,off=0.02,both=false){if(k<0)return;for(const r of both?[ry,ry+Math.PI]:[ry]){const f=face(k,w,h);M4.compose(VV.set(x+Math.sin(r)*off,y,z+Math.cos(r)*off),QQ.setFromAxisAngle(UP,r),SV.set(1,1,1));f.applyMatrix4(M4);chunk(x,z).faces.push(f);}}
+function addFace(k,w,h,x,y,z,ry,off=0.02,both=false,yard=false){if(k<0)return;for(const r of both?[ry,ry+Math.PI]:[ry]){const f=face(k,w,h);M4.compose(VV.set(x+Math.sin(r)*off,y,z+Math.cos(r)*off),QQ.setFromAxisAngle(UP,r),SV.set(1,1,1));f.applyMatrix4(M4);(yard?yardCell(x,z):chunk(x,z)).faces.push(f);}}
 
 /* ───── 나무(계절 색): 덩어리마다 종류별 InstancedMesh 하나. 줄기까지 한 도형(모양과 재질은 nature-kit.js 의 WoodlandTrees) ───── */
 const TREE={// size: 폭, 높이
@@ -265,8 +270,8 @@ const DEF={
  tel:{n:"공중전화",r:.6,face:"path",make:(x,z,ry)=>put("tel",P.tel,x,z,ry)},
  gazebo:{n:"정자, 쉼터",r:2.6,max:5,o:{noWalk:true},make:(x,z,ry,e,id)=>{const k={n10216116829:"pagoda",n13312389791:"hexa",w1469808354:"pergolaM"}[id]||"gazebo";put(k,P[k],x,z,ry);}},
  statue:{n:"낙성대 기마상(대략적 암시)",r:3,max:8,o:{padOk:true,lm:0},face:"path",make:(x,z,ry)=>put("statue",P.statue,x,z,ry)},
- smoke:{n:"흡연부스",r:1.8,max:6,face:"path",make:(x,z,ry)=>{put("smoke",P.smoke,x,z,ry);const c=Math.cos(ry),s=Math.sin(ry);addFace(textCell("smoke","흡연부스",{bg:C.blue,aspect:1/.26,ts:40}),1.0,.26,x+s*1.22+c*.8,Y(x,z)+2.25,z+c*1.22-s*.8,ry,.012);}},
- bookret:{n:"도서 반납함",r:.6,face:"path",make:(x,z,ry)=>{put("bookret",P.bookret,x,z,ry);addFace(textCell("bookret","도서 반납함",{bg:C.blue,aspect:.7/.18,ts:34}),.7,.18,x+Math.sin(ry)*.302,Y(x,z)+.75,z+Math.cos(ry)*.302,ry,.003);}},
+ smoke:{n:"흡연부스",r:1.8,max:6,face:"path",make:(x,z,ry)=>{put("smoke",P.smoke,x,z,ry);const c=Math.cos(ry),s=Math.sin(ry);addFace(textCell("smoke","흡연부스",{bg:C.blue,aspect:1/.26,ts:40}),1.0,.26,x+s*1.22+c*.8,Y(x,z)+2.25,z+c*1.22-s*.8,ry,.012,false,true);}},
+ bookret:{n:"도서 반납함",r:.6,face:"path",make:(x,z,ry)=>{put("bookret",P.bookret,x,z,ry);addFace(textCell("bookret","도서 반납함",{bg:C.blue,aspect:.7/.18,ts:34}),.7,.18,x+Math.sin(ry)*.302,Y(x,z)+.75,z+Math.cos(ry)*.302,ry,.003,false,true);}},
  board:{n:"게시판",r:.9,face:"path",make:(x,z,ry,e)=>{const k=/L/.test(e)?"boardL":(Math.abs(x*7+z*3)|0)%2?"board1":"board0";put(k,P[k],x,z,ry);}},
  bollard:{n:"볼라드",r:.15,max:2,make:(x,z,ry)=>put("bollard",P.bollard,x,z,ry)},
  liftgate:{n:"차단기",r:.35,max:8,face:"road",make:(x,z,ry)=>put("liftgate",P.liftgate,x,z,ry)},
@@ -310,6 +315,8 @@ function fenceQuad(c,x0,z0,x1,z1,y0,y1,h){const L=Math.hypot(x1-x0,z1-z0);const 
   g.setAttribute("position",new T.Float32BufferAttribute([x0,y0,z0,x1,y1,z1,x1,y1+h,z1,x0,y0,z0,x1,y1+h,z1,x0,y0+h,z0],3));
   const u=L/.45,v=h/.45;g.setAttribute("uv",new T.Float32BufferAttribute([0,0,u,0,u,v,0,0,u,v,0,v],2));g.computeVertexNormals();c.fence.push(g);}
 let fenceM=0,wallM=0;
+// 줄지어 이어지는 것은 부품 상자(kit-rail.js)가 받으면 바꿔 끼운다. 자리만 알려 주고, 옛 모양은 따로 묶어 두었다가 그때 치운다
+const LINES=API.lines={osm:[],logs:[],blocked:(x,z)=>!inB(x,z)||inPad(x,z),gone:false,stairsGone:false};
 const stadiumCourts=PADS.filter(p=>p.cluster==="track"&&p.kind==="basketball");
 for(const [kind,id,pts] of OSMW){
   if(kind==="gatew"){
@@ -319,9 +326,10 @@ for(const [kind,id,pts] of OSMW){
   for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.5)continue;
     // The two court sidelines share this mapped fence with the running track. Sports owns the net there.
     if(id==="w1469808349"&&stadiumCourts.some(p=>edgeDist(...a,p.P)<.05&&edgeDist(...b,p.P)<.05))continue;
+    {const q=LINES.osm[LINES.osm.length-1];if(q&&q[2]===id&&q[1][q[1].length-1]===a)q[1].push(b);else LINES.osm.push([kind,[a,b],id]);}
     const n=Math.max(1,Math.ceil(L/2.5)),ang=Math.atan2(b[0]-a[0],b[1]-a[1]);let prev=null;
     for(let j=0;j<=n;j++){if(j%8===0)yield;const x=a[0]+(b[0]-a[0])*j/n,z=a[1]+(b[1]-a[1])*j/n;const ok=inB(x,z)&&!onRoad(x,z)&&!bAt(x,z,0)&&!inPad(x,z);const y=gH(x,z);
-      if(ok&&prev){const c=chunk(x,z);if(kind==="fence"){fenceQuad(c,prev[0],prev[1],x,z,prev[2]+.05,y+.05,1.75);c.parts.push(box(C.dg,x,y+.9,z,.06,1.8,.06),box(C.dg,(x+prev[0])/2,(y+prev[2])/2+1.8,(z+prev[1])/2,.04,.04,Math.hypot(x-prev[0],z-prev[1]),ang,-Math.atan2(y-prev[2],Math.hypot(x-prev[0],z-prev[1]))));fenceM++;}
+      if(ok&&prev){const c=chunk(x,z);if(kind==="fence"){fenceQuad(c,prev[0],prev[1],x,z,prev[2]+.05,y+.05,1.75);c.lines.push(box(C.dg,x,y+.9,z,.06,1.8,.06),box(C.dg,(x+prev[0])/2,(y+prev[2])/2+1.8,(z+prev[1])/2,.04,.04,Math.hypot(x-prev[0],z-prev[1]),ang,-Math.atan2(y-prev[2],Math.hypot(x-prev[0],z-prev[1]))));fenceM++;}
         else{const mx=(x+prev[0])/2,mz=(z+prev[1])/2,my=(y+prev[2])/2,l=Math.hypot(x-prev[0],z-prev[1])+.05;c.parts.push(box("#b4afa6",mx,my+.55,mz,.28,1.3,l,ang),box("#9a958c",mx,my+1.23,mz,.36,.08,l+.02,ang));wallM++;}}
       prev=ok?[x,z,y]:null;}}
   cnt("osm:"+kind);}
@@ -384,9 +392,9 @@ yield* place("rails",function*(){const inBp=p=>p[0]>X0+2&&p[0]<X1-2&&p[1]>Z0+2&&
         const rail=t=>profile?profile.height(t,o)+.90:nose(t)+.90;
         let last=null;
         for(const t of ts){const x=a[0]+ux*t+px,z=a[1]+uz*t+pz,y0=profile?profile.height(t,o):Math.max(stepTop(t),sGH(x,z)),y1=rail(t);
-          c.parts.push(box(col,x,(y0+y1)/2,z,.05,Math.max(.05,y1-y0),.05));railPosts++;
+          c.rails.push(box(col,x,(y0+y1)/2,z,.05,Math.max(.05,y1-y0),.05));railPosts++;
           if(last){const run=t-last.t,dy=y1-last.y;
-            c.parts.push(box(col,(x+last.x)/2,(y1+last.y)/2,(z+last.z)/2,.055,.055,Math.hypot(run,dy),ry,-Math.atan2(dy,run)));}
+            c.rails.push(box(col,(x+last.x)/2,(y1+last.y)/2,(z+last.z)/2,.055,.055,Math.hypot(run,dy),ry,-Math.atan2(dy,run)));}
           last={t,x,z,y:y1};
         }}
       railRuns++;}}
@@ -420,11 +428,11 @@ yield* place("su",function*(){const su=G.B.find(b=>b.dong==="63");if(!su)return;
   item("su","학생회관 앞 화분, 자전거 거치대",door[0],door[1],"kyujanggak.jpg 화분 형태, 위치는 63동 출입구(campus.json)");});/*i18n-skip*/
 
 // 2-5) 버들골: 잔디 보호 나무 말뚝, 밧줄 울타리(길 쪽 가장자리), 피크닉 테이블, 쓰레기통
-yield* place("budle",function*(){const BP=D.a.find(a=>a.n==="버들골");if(!BP)return;const Pp=BP.p;let np=0,pr=null;const gap=LOW?4.5:3;
+yield* place("budle",function*(){const BP=D.a.find(a=>a.n==="버들골");if(!BP)return;const Pp=BP.p;let np=0,pr=null,log=null;const gap=LOW?4.5:3;
   for(let i=0;i<Pp.length;i++){yield;const a=Pp[i],b=Pp[(i+1)%Pp.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<3){pr=null;continue;}const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;let nx=-uz,nz=ux;if(!pip((a[0]+b[0])/2+nx,(a[1]+b[1])/2+nz,Pp)){nx=-nx;nz=-nz;}
     for(let t=0;t<L;t+=gap){const x=a[0]+ux*t+nx*1.4,z=a[1]+uz*t+nz*1.4;const pp=nearestPath(x,z,7);if(!pp||!free(x,z,.12,{spotOk:true,lm:0})){pr=null;continue;}const y=gH(x,z);
-      const c=chunk(x,z);c.parts.push(box(C.woodD,x,y+.32,z,.1,.64,.1),box("#5a3d26",x,y+.66,z,.12,.04,.12));np++;
-      if(pr&&Math.hypot(pr[0]-x,pr[1]-z)<gap+.5){const mx=(x+pr[0])/2,mz=(z+pr[1])/2,hl=Math.hypot(x-pr[0],z-pr[1]);c.parts.push(box("#d8c9a3",mx,(y+pr[2])/2+.5,mz,.025,.025,hl,Math.atan2(x-pr[0],z-pr[1]),-Math.atan2(y-pr[2],hl)));}
+      const c=chunk(x,z);c.lines.push(box(C.woodD,x,y+.32,z,.1,.64,.1),box("#5a3d26",x,y+.66,z,.12,.04,.12));np++;if(!pr)LINES.logs.push(log=[]);log.push([x,z]);
+      if(pr&&Math.hypot(pr[0]-x,pr[1]-z)<gap+.5){const mx=(x+pr[0])/2,mz=(z+pr[1])/2,hl=Math.hypot(x-pr[0],z-pr[1]);c.lines.push(box("#d8c9a3",mx,(y+pr[2])/2+.5,mz,.025,.025,hl,Math.atan2(x-pr[0],z-pr[1]),-Math.atan2(y-pr[2],hl)));}
       pr=[x,z,y];}}
   CNT["버들골 말뚝"]=np;let nt=0;for(let i=0;i<120&&nt<4;i++){const x=360+rnd()*160,z=310+rnd()*310;if(!pip(x,z,Pp)||edgeDist(x,z,Pp)<8||!free(x,z,1.3,{noWalk:true}))continue;put("picnic",P.picnic,x,z,rnd()*6.28);use(x,z,1.5);nt++;}
   CNT["버들골 피크닉 테이블"]=nt;let nb=0;for(let i=0;i<Pp.length&&nb<3;i+=Math.max(1,Math.floor(Pp.length/4))){const q=Pp[i];const pp=nearestPath(q[0],q[1],12);if(!pp)continue;const p=near(pp[0]+2,pp[1]+2,.4,{max:4});if(!p)continue;put("bin",P.bin,p[0],p[1],facePath(p[0],p[1]));use(p[0],p[1],.5);nb++;}
@@ -462,7 +470,7 @@ yield* place("shrubs",function*(){let n=0;const want=LOW?4:8;for(const dg of ["6
 const DIRS=[["60","행정관"],["62","중앙도서관"],["63","학생회관"],["58","경영대학"],["16","사회과학대학"],["70","박물관"],["1","인문대학"],["301","공과대학"],["71","체육관"],["83","멀티미디어강의동"],["900","관악사"],["919","관악사"],["3","인문대학"],["61","기초교육원"]];
 let nDir=0;for(const [dg,nm] of DIRS){yield;const b=G.B.find(q=>q.dong===dg);if(!b||b.door==null||!G.NODES[b.door])continue;const d=G.NODES[b.door],dx=d[0]-b.c[0],dz=d[1]-b.c[1],l=Math.hypot(dx,dz)||1,nx=dx/l,nz=dz/l;
   let p=null;for(const [f,s] of [[4,4.5],[4,-4.5],[5.5,6],[5.5,-6],[3,7],[3,-7]]){const x=d[0]+nx*f+nz*s,z=d[1]+nz*f-nx*s;if(free(x,z,.8,{lm:3})){p=[x,z];break;}}if(!p)continue;
-  const ry=Math.atan2(nx,nz),y=Y(p[0],p[1]);put("dirsign",P.dirsign,p[0],p[1],ry);addFace(textCell("dong"+dg,nm,{bg:C.blue,band:"#ffffff",num:dg+"동",numFg:C.blue,sub:"서울대학교 관악캠퍼스"}),1.14,.57,p[0],y+1.62,p[1],ry,.012);
+  const ry=Math.atan2(nx,nz),y=Y(p[0],p[1]);put("dirsign",P.dirsign,p[0],p[1],ry);const slot=textCell("dong"+dg,nm,{bg:C.blue,band:"#ffffff",num:dg+"동",numFg:C.blue,sub:"서울대학교 관악캠퍼스"});addFace(slot,1.14,.57,p[0],y+1.62,p[1],ry,.012,false,true);YARD.signs.push([slot,p[0],y,p[1],ry]);
   use(p[0],p[1],.9);nDir++;item("dirsign",dg+"동 "+nm+" 안내판",p[0],p[1],"kyujanggak.jpg 파란 안내판 색");}/*i18n-skip*/
 CNT["파란 건물 안내판"]=nDir;
 
@@ -624,6 +632,10 @@ function appendFaces(c,faces){
   else{c.f=new T.Mesh(merge(parts,true),SMAT);c.f.matrixAutoUpdate=false;root.add(c.f);}
 }
 STEX.needsUpdate=true;const CANS=[];
+for(const c of YARD.cells.values()){yield;for(const [k,l] of [["m",c.parts],["q",c.faces]])if(l.length){if(k==="q")for(const f of l)f.computeVertexNormals();const m=c[k]=new T.Mesh(merge(l,k==="q"),k==="q"?SMAT:MAT);m.name="real-yard";m.receiveShadow=k==="m";m.matrixAutoUpdate=false;root.add(m);}c.parts=c.faces=null;}
+YARD.hide=()=>{if(YARD.hidden)return;YARD.hidden=true;for(const c of YARD.cells.values())for(const k of ["m","q"]){const m=c[k];if(m){m.visible=false;m.removeFromParent();m.geometry.dispose();c[k]=null;}}
+  for(let i=CANS.length-1;i>=0;i--)if(CANS[i].sp==="flower"){const m=CANS[i].mesh;m.visible=false;m.removeFromParent();m.geometry.dispose();CANS.splice(i,1);}// 화분 꽃도 부품으로
+  for(const [k,x,y,z,ry] of YARD.signs){if(k<0)continue;const f=face(k,1.25,.625);M4.compose(VV.set(x+Math.sin(ry)*.0225,y+1.42,z+Math.cos(ry)*.0225),QQ.setFromAxisAngle(UP,ry),SV.set(1,1,1));f.applyMatrix4(M4);appendFaces(chunk(x,z),[f]);}};
 for(const c of CH.values()){yield;if(c.parts.length){const m=new T.Mesh(merge(c.parts),MAT);m.receiveShadow=true;m.castShadow=false;m.matrixAutoUpdate=false;root.add(m);c.m=m;}
   if(c.faces.length)appendFaces(c,c.faces);
   if(c.fence.length){let n=0;for(const g of c.fence)n+=g.attributes.position.count;const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2);let o=0;
@@ -650,7 +662,10 @@ for(const c of CH.values()){yield;if(c.parts.length){const m=new T.Mesh(merge(c.
       mesh.receiveShadow=true;c.cm.add(mesh);CANS.push({sp,mesh,trees});
     }
   }
-  c.parts=c.faces=c.fence=c.trees=null;}
+  for(const [k,l,n] of [["lm",c.lines,"real-lines"],["sm",c.rails,"real-stair-rails"]])if(l.length){const m=c[k]=new T.Mesh(merge(l),MAT);m.name=n;m.receiveShadow=true;m.matrixAutoUpdate=false;root.add(m);}
+  c.parts=c.lines=c.rails=c.faces=c.fence=c.trees=null;}
+const away=k=>{for(const c of CH.values())for(const n of k){const m=c[n];if(m){m.visible=false;m.removeFromParent();m.geometry.dispose();c[n]=null;}}};
+LINES.hide=()=>{LINES.gone=true;away(["lm","fm"]);};LINES.hideStairs=()=>{LINES.stairsGone=true;away(["sm"]);};
 
 /* ───── 계절: 꽃 색과 잎 색을 바꾼다(겨울 맨가지는 nature-kit.js) ───── */
 const monthSeason=()=>{try{const m=new Date(2026,2,2+G.dayIdx()).getMonth()+1;return m>=3&&m<=5?"spring":m<=8?"summer":m<=11?"autumn":"winter";}catch(e){return "summer";}};
@@ -676,9 +691,11 @@ checkSeason();setInterval(()=>{try{checkSeason();}catch(e){}},3000);
 /* ───── 거리별 숨김 ───── */
 const VIS=LOW?190:280,VISF=LOW?110:170,VISC=LOW?230:330;
 function lod(){const c=G.camera.position,Pp=G.P||{x:c.x,z:c.z};const dd=(x,z)=>Math.min(Math.hypot(c.x-x,c.z-z),Math.hypot(Pp.x-x,Pp.z-z))-CHS*.7;
-  for(const ch of CH.values()){const d=dd(ch.cx,ch.cz);if(ch.m)ch.m.visible=d<VIS;if(ch.f)ch.f.visible=d<VISF;if(ch.fm)ch.fm.visible=d<VISF+40;if(ch.cm)ch.cm.visible=d<VISC;}
+  for(const ch of CH.values()){const d=dd(ch.cx,ch.cz);if(ch.m)ch.m.visible=d<VIS;if(ch.lm)ch.lm.visible=d<VIS;if(ch.sm)ch.sm.visible=d<VIS;if(ch.f)ch.f.visible=d<VISF;if(ch.fm)ch.fm.visible=d<VISF+40;if(ch.cm)ch.cm.visible=d<VISC;}
   if(wnIM)wnIM.visible=c.y-gH(c.x,c.z)<220;}
 lod();scene.add(root);setInterval(()=>{try{lod();}catch(e){}},450);
+const yardLod=()=>{const c=G.camera.position;for(const q of YARD.cells.values()){const on=Math.hypot(c.x-q.cx,c.z-q.cz)<VIS+CHS*.7;for(const m of [q.m,q.q])if(m)m.visible=on;}};
+yardLod();const yardTimer=setInterval(()=>{if(YARD.hidden)clearInterval(yardTimer);else yardLod();},450);
 
 API.list=()=>ITEMS.slice();API.spots=MYSPOTS;API.season=s=>applySeason(s||document.body.dataset.season||monthSeason());API.chunks=CH;
 const meshes=[...CH.values()].reduce((a,c)=>a+(c.m?1:0)+(c.f?1:0)+(c.fm?1:0)+(c.cm?.children.length||0),0)+(wnIM?1:0);

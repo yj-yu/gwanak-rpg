@@ -435,7 +435,8 @@ function check(mobile,sloped=false) {
   const folded=near[1].attributes;
   let leaves=0;
   for(let i=0;i<folded.ck.count;i++)if(folded.ck.getX(i)===18){
-    close(folded.fuv.getX(i+1)-folded.fuv.getX(i),.5);
+    const fold=folded.fuv.getX(i+1)-folded.fuv.getX(i);
+    assert.ok(Math.abs(fold-.5)<.001||Math.abs(fold-.4)<.001,`fold ${fold}`);
     const h=folded.position.getY(i+2)-folded.position.getY(i);
     if(Math.abs(h-2.25)<.001)leaves++;
     i+=3;

@@ -8,6 +8,30 @@
 ## 부품 모델
 `tools/blender/kit/*.py` 로 만든 자체 제작이다. 스캔이나 다른 저장소에서 온 것은 묶음 이름과 함께 아래에 적는다.
 
+### rail (난간, 울타리, 옹벽, 계단, 경계석, 측구)
+`tools/blender/kit/rail.py` 로 만들었다. 자연석 쌓기 부품 셋만 Poly Haven 스캔([CC0](https://polyhaven.com/license))을 줄여 쓴다:
+[boulder_01](https://polyhaven.com/a/boulder_01)(boulder-a), [namaqualand_boulder_05](https://polyhaven.com/a/namaqualand_boulder_05)(boulder-b), [namaqualand_boulder_04](https://polyhaven.com/a/namaqualand_boulder_04)(boulder-c)
+
+### yard, yard-green, yard-ride, yard-moto, yard-booth (건물 앞과 마당 물건)
+모델은 `tools/blender/kit/yard.py`, 그림판(`yard-atlas.webp`, `yard-green-atlas.webp`, `yard-booth-atlas.webp`)은 `tools/blender/kit/yard_atlas.py` 로 만든 자체 제작이다. 치수는 국내에서 흔한 규격을 따른 추정이다.
+- 게시판 종이와 안내문은 지어낸 문구다. 실제 단체, 상호, 사람 이름은 없다. 글꼴은 Noto Sans CJK KR(SIL OFL 1.1)을 그림으로 구웠다.
+- 종합 안내도의 지도 그림은 `campus.json`(© OpenStreetMap contributors, ODbL)에서 그렸다.
+- 화분 잎은 `tex/dress-leaf.webp`(ambientCG [LeafSet009](https://ambientcg.com/a/LeafSet009), CC0)에서 잘랐다.
+- `yard-spots.json` 은 놓을 자리 목록이다. `tools/blender/kit/yard_plan.js` 가 게임 안에서 땅 높이를 재며 고른다. 자전거 거치대 자리는 `shared-parking.json` 을 따른다.
+- `cars.kit.gz`, `cars-lo.kit.gz`, `cars-big.kit.gz`, `cars-big-lo.kit.gz`(자동차): 모두 자체 제작(`tools/blender/kit/cars.py`). 차급의 평균 치수로 새로 그렸고 상표, 엠블럼, 번호판 글자가 없다. 밖에서 가져온 모델이나 사진은 없다.
+### nature.kit.gz (바위, 나무토막)
+`tools/blender/kit/nature.py` 가 만든다. 모양과 색은 Poly Haven 스캔(모두 [CC0](https://polyhaven.com/license))을 세 단계로 줄이고 색을 관악산 화강암 쪽으로 맞춘 것이다. 원본은 저장소에 없다.
+[namaqualand_boulder_02](https://polyhaven.com/a/namaqualand_boulder_02), [namaqualand_boulder_03](https://polyhaven.com/a/namaqualand_boulder_03), [namaqualand_boulder_04](https://polyhaven.com/a/namaqualand_boulder_04), [namaqualand_boulder_05](https://polyhaven.com/a/namaqualand_boulder_05), [namaqualand_boulder_06](https://polyhaven.com/a/namaqualand_boulder_06), [namaqualand_boulders_01](https://polyhaven.com/a/namaqualand_boulders_01), [namaqualand_rocks_01](https://polyhaven.com/a/namaqualand_rocks_01), [namaqualand_stones_01](https://polyhaven.com/a/namaqualand_stones_01), [boulder_01](https://polyhaven.com/a/boulder_01), [rock_moss_set_01](https://polyhaven.com/a/rock_moss_set_01), [rock_moss_set_02](https://polyhaven.com/a/rock_moss_set_02), [stone_01](https://polyhaven.com/a/stone_01), [dead_tree_trunk](https://polyhaven.com/a/dead_tree_trunk), [dead_tree_trunk_02](https://polyhaven.com/a/dead_tree_trunk_02), [tree_stump_01](https://polyhaven.com/a/tree_stump_01), [tree_stump_02](https://polyhaven.com/a/tree_stump_02), [dry_branches_medium_01](https://polyhaven.com/a/dry_branches_medium_01)
+
+### green.kit.gz, green-atlas.webp (관목, 생울타리, 풀, 꽃, 낙엽)
+모양은 `tools/blender/kit/green.py` 로 만든 자체 제작이다. 잎 그림판은 아래 사진에서 잎만 오려 회색조로 고르게 맞춘 뒤 잔가지로 다시 엮은 것이고, 나머지 칸(철쭉과 국화 꽃잎, 억새 이삭, 잔가지, 솔잎꼴 잎 등)은 코드로 그렸다.
+Poly Haven(CC0): [periwinkle_plant](https://polyhaven.com/a/periwinkle_plant), [searsia_lucida](https://polyhaven.com/a/searsia_lucida), [shrub_01](https://polyhaven.com/a/shrub_01), [shrub_03](https://polyhaven.com/a/shrub_03), [shrub_04](https://polyhaven.com/a/shrub_04), [shrub_sorrel_01](https://polyhaven.com/a/shrub_sorrel_01), [fern_02](https://polyhaven.com/a/fern_02), [grass_bermuda_01](https://polyhaven.com/a/grass_bermuda_01), [dandelion_01](https://polyhaven.com/a/dandelion_01)
+ambientCG(CC0): [LeafSet011](https://ambientcg.com/a/LeafSet011), [LeafSet022](https://ambientcg.com/a/LeafSet022), [LeafSet025](https://ambientcg.com/a/LeafSet025), [LeafSet029](https://ambientcg.com/a/LeafSet029), [LeafSet030](https://ambientcg.com/a/LeafSet030), [Foliage002](https://ambientcg.com/a/Foliage002), [Foliage006](https://ambientcg.com/a/Foliage006)
+### street, street-util (거리 설비)
+`tools/blender/kit/street.py` 와 `street_atlas.py` 로 모두 직접 만들었다. 스캔이나 남의 모델, 사진은 쓰지 않았다. 표지 그림은 도로교통법 시행규칙 별표 6 의 종류와 색, 꼴을 따라 새로 그렸고(공식 도안 파일과 하나씩 대 보지는 못했다. 횡단보도 322 의 오각형은 기억에 따른 것), 글자는 Noto Sans CJK KR(OFL 1.1)로 그림에 새겼다.
+치수 근거: 시선유도봉, 갈매기표지(450 x 600, 아래끝 1.2m, 지주 50mm), 시선유도표지(반사체 지름 100, 높이 0.9m), 표지병(밑면 100~150, 높이 20 이하)은 국토교통부 [도로안전시설 설치 및 관리 지침 일부 개정](https://files-scs.pstatic.net/2023/07/16/I0GdceiJjZ/도로안전시설+설치+및+관리+지침+일부+개정.PDF). 점자블록(점 36개, 아래 지름 35, 간격 50, 선 폭 35, 간격 75)은 KS F 4561 수치를 인용한 [논문](https://koreascience.kr/article/JAKO201610254116808.pdf). A형 바리케이드 꼴은 저장소의 `photos/main-gate.jpg`(CC0).
+나머지(가로등 기둥 굵기, 함체와 변압기, 소화전, 비상벨, 충전기, 제설함, 게시대, 맨홀 무늬)는 국내에서 흔한 크기로 추정했다. 학교의 특정 제품을 잰 값이 아니다.
+
 ### facade (외벽 부품, `tools/blender/kit/facade.py`)
 모두 코드로 만든 자체 제작이다. 상호와 로고는 없다. 표지 글(`facade-atlas.webp`)은 규정 문구만 Noto Sans CJK(SIL OFL 1.1)로, 번호 숫자는 DejaVu Sans Bold 로 그렸다.
 치수 근거: 1팬 실외기 870 x 650 x 330mm([제조사 제원](https://www.lge.co.kr/product/air-conditioners/sw07ek1wes)), 연결송수구 쌍구형 65mm, 지면에서 0.5~1m([연결송수관설비](https://itwiki.kr/w/%EC%97%B0%EA%B2%B0%EC%86%A1%EC%88%98%EA%B4%80%EC%84%A4%EB%B9%84)), 가스계량기 바닥에서 1.6~2m, 지상 가스배관 황색, 고정 간격 2~3m(도시가스사업법 시행규칙 별표 7). 나머지 치수는 흔한 제품 크기로 추정했다.

@@ -44,6 +44,7 @@ function bodyDynamics(D,spec,acc,brk,drift,dt){
 
 /* ───────── 2. 바퀴 회전 및 앞바퀴 조향 (wheelRig) ───────── */
 function wheelRig(model){
+  const kit=window.FleetKit?.wheelRig?.(model);if(kit)return kit;// 블렌더로 만든 차는 바퀴가 따로 있다
   const body=model?.getObjectByName?.("body");
   const wheels=body?.userData?.wheels;
   if(!body||!wheels?.length||!body.geometry?.attributes?.position)return null;
@@ -57,10 +58,11 @@ function wheelRig(model){
   const cloned=baseGeo.clone();
   body.geometry=cloned;
   const dstPos=cloned.attributes.position,dstNorm=cloned.attributes.normal;
-  let angle=0,lastSteer=NaN,released=false;
+  let angle=0,lastSteer=NaN,released=false,next=null;
   const r0=wheels[0].r||.34;
   function update(travel,steerRad=0){
-    if(released)return;
+    // 달리는 사이에 블렌더 모양으로 갈아입었으면 새 바퀴를 굴린다
+    if(released)return void (next||=window.FleetKit?.wheelRig?.(model))?.update(travel,steerRad);
     if(dstPos.array.length!==basePos.length){release();return;}
     const sAngle=clamp(-steerRad,-.62,.62);
     if(!travel&&Math.abs(lastSteer-sAngle)<1e-4)return;

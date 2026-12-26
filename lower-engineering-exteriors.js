@@ -1,5 +1,5 @@
 /* Road-facing screens and entrances in the lower engineering campus. */
-window.LowerEngineeringExteriors=function({TR,TL,facadeEdges,along,workshopBay,cladding,box,fbox,incline,signQuad,panelTilt,gh,roof,eaveRing,trimPlan,quad,tri,trimUV,tileUV,chemicalInstituteEntry}){
+window.LowerEngineeringExteriors=function({stairWall35,TR,TL,facadeEdges,along,workshopBay,cladding,box,fbox,incline,signQuad,panelTilt,gh,roof,eaveRing,trimPlan,quad,tri,trimUV,tileUV,chemicalInstituteEntry}){
 function lowerCampusFront(S,F,Tm,I){
   const {P,Y0,YT,FH}=I;
   const pane=(e,from,to,y,wall,left,right,bottom,top,metal=TR.W,divisions=[.5])=>
@@ -21,6 +21,13 @@ function lowerCampusFront(S,F,Tm,I){
           depth:.11,frame:.067,verticals:[.48],horizontals:[.73],metal:TR.SILVER,glassTile:TL.GREYR});
         if(i%3!==0)for(let j=0;j<7;j++)box(Tm,along(e,(i+.48)/bayCount,.24),y+.61+j*.40,bay*.83,.074,.18,e.ry,TR.SILVER,.89);
       }
+    }else if(S.id==="35"&&stairWall35(e)){
+      // 창 없는 연보랏빛 회색 계단실이 본채 지붕보다 한 층 남짓 높이 솟는다.
+      const tint=[.66,.64,.69],top=YT+4.7,ground=Math.min(gh(...along(e,0,.5)),gh(...along(e,1,.5)))-.5;
+      const back=along(e,.52,-4.1),side=along(e,-.02,-4.6),Q=[e.a,e.c,back,side];
+      cladding(F,e,0,1,Math.min(Y0,ground),YT,TL.WHITE,.03,tint);
+      for(const q of facadeEdges(Q))cladding(F,q,0,1,YT-.1,top,TL.WHITE,.02,tint);
+      roof(Tm,Q,top,TR.ROOF,.86);eaveRing(Tm,Q,.06,top-.02,top+.16,top+.1,TR.SILVER);
     }else if(S.id==="37"){
       if(e.n[1]>.90){
         for(let j=0;j<S.fl;j++){
@@ -322,21 +329,23 @@ return {lowerCampusFront,campusAnnex,serviceHalls,chemicalFront,engineeringStree
       for(let k=0;isEnd && k<bays;k++){
         const bay=edge.L/bays;
         const fraction=edge===solidEnd||(westScreen&&edge.a[1]>828)?0.98:0.70;
-        const frameMat=westScreen?TR.SILVER:TR.WOOD;
+        // 카카오 로드뷰 1213022426(2026-08): 길 쪽 끝벽은 나무색이 아니라 짙은 회색 세로 날개다.
+        const frameMat=TR.SILVER,dull=westScreen?1:.62;
         const width=bay*fraction, center=(k+0.5)/bays;
-        box(Tm,along(edge,center,0.11),base+0.22,width,height-0.45,0.25,edge.ry,frameMat,westScreen?.65:.8);
+        box(Tm,along(edge,center,0.11),base+0.22,width,height-0.45,0.25,edge.ry,frameMat,.60*dull);
         const blades=Math.ceil(width/0.42);
         for(let i=0;i<blades;i++){
           const t=center+((i+0.5)/blades-0.5)*width/edge.L;
-          box(Tm,along(edge,t,0.28),base+0.24,0.12,height-0.48,0.22,edge.ry,frameMat,0.96);
+          box(Tm,along(edge,t,0.28),base+0.24,0.12,height-0.48,0.22,edge.ry,frameMat,(i%4===1?.74:.92)*dull);
         }
       }
       if(edge.n[1]<-.9&&edge.L>42){
         const count=Math.round(edge.L/4.3);
         for(let k=0;k<count;k++){
           const t=(k+.5)/count;
-          for(let j=0;j<3;j++)box(Tm,along(edge,t,.23),base+j*height/3+.34,.16,height/3-.50,.40,edge.ry,TR.SILVER,.8);
-          for(let j=1;j<4;j++)box(Tm,along(edge,t,.19),base+j*height/4-.19,edge.L/count-.20,.18,.30,edge.ry,TR.SILVER,.77);
+          // 북쪽 긴 면은 콘크리트 기둥과 난간이 층마다 도는 깊은 격자다.
+          box(Tm,along(edge,t,.36),base,.30,height,.62,edge.ry,TR.W,.96);
+          for(let j=1;j<S.fl;j++)box(Tm,along(edge,t,.56),I.Y0+j*I.FH+1.02,edge.L/count-.30,.07,.07,edge.ry,TR.SILVER,.72);
         }
       }
       for(let level=1;level<S.fl;level++){

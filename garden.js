@@ -222,9 +222,9 @@ let POND=null;{let best=null;for(let z=24;z<86;z+=3){yield;for(let x=-300;x<-190
 function waterPoly(ring,y){const c=ring.map(p=>new T.Vector2(p[0],p[1]));const tri=T.ShapeUtils.triangulateShape(c,[]);
   for(const t of tri){const a=ring[t[0]],b=ring[t[1]],c2=ring[t[2]];// 위를 보게
     const cr=(b[0]-a[0])*(c2[1]-a[1])-(b[1]-a[1])*(c2[0]-a[0]);const tri3=cr<0?[a,b,c2]:[a,c2,b];for(const q of tri3){W.p.push(q[0],y,q[1]);W.n.push(0,1,0);W.c.push(1,1,1);W.u.push(q[0],q[1]);W.l.push(0);}}}
-const ROCKG=new T.IcosahedronGeometry(0.5,0);
+const ROCKG=new T.IcosahedronGeometry(0.5,0),STONES=[];// 돌은 kit-nature.js 의 스캔 바위로 바꾼다. 못 받으면 이 다면체로 그린다
 function rock(x,z,s,col,sink){const y=gH(x,z);M4.makeRotationFromEuler(new T.Euler(rr()*0.6,rr()*6.28,rr()*0.6));M4.scale(new T.Vector3(s*(0.9+rr()*0.5),s*(0.55+rr()*0.3),s*(0.8+rr()*0.4)));M4.setPosition(x,y-(sink==null?0.12:sink)*s,z);
-  const k=0.85+rr()*0.25,c=new T.Color(col||"#8d8a82");add(P,ROCKG,M4,[c.r*k,c.g*k,c.b*k]);}
+  const k=0.85+rr()*0.25,c=new T.Color(col||"#8d8a82");STONES.push({m:M4.clone(),c:[c.r*k,c.g*k,c.b*k],x,y:y-(sink==null?0.12:sink)*s,z,s});}
 if(POND){waterPoly(POND.ring,POND.y);const n=POND.ring.length;for(let i=0;i<n;i++){const a=POND.ring[i],b=POND.ring[(i+1)%n];for(let t=0;t<1;t+=0.5){const x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;rock(x,z,0.75+rr()*0.35,"#8f8b80",0.05);}}
   // 물가 붓꽃, 갈대
   for(let i=0;i<n;i+=1){const p=POND.ring[i],dx=p[0]-POND.c[0],dz=p[1]-POND.c[1],l=Math.hypot(dx,dz);const o=1.0+rr()*1.4;const x=p[0]+dx/l*o,z=p[1]+dz/l*o;if(pathDist(x,z)<0.8)continue;
@@ -401,6 +401,8 @@ const imW=yield* inst(WoodlandTrees.geometry("willow",6.1,5.4),WILLOWS,"garden-w
 const nearShrub=K.shrubGeo(DET,LOW?5:8),farShrub=LOW?null:K.shrubGeo(0,8);
 if(farShrub)nearShrub.boundingSphere.union(farShrub.boundingSphere);
 const imS=yield* inst(nearShrub,PLANTS,"garden-plants",t=>t.c,false);
+{const im=new T.InstancedMesh(ROCKG,new T.MeshStandardMaterial({roughness:.82,flatShading:true}),Math.max(1,STONES.length));im.count=STONES.length;const c=new T.Color();for(const [i,q] of STONES.entries()){im.setMatrixAt(i,q.m);im.setColorAt(i,c.setRGB(...q.c));}
+  im.name="garden-rocks";im.userData.rocks=STONES;im.receiveShadow=true;im.computeBoundingSphere();root.add(im);}
 G.scene.add(root);API.root=root;
 // 계절이 바뀌면 나무 색 다시
 let lastSea=K.season();const recolor=()=>{const s=K.season();if(s===lastSea)return;lastSea=s;const r=K.rng(77);

@@ -88,6 +88,8 @@ window.MountainStreams={
           pose.position.set(...p);pose.rotation.set(.14,y,.11);pose.scale.set(1.4*r,.52*r,r);pose.updateMatrix();
           mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,color.setRGB(l,l*.97,l*.90,T.SRGBColorSpace));
         });
+        // kit-nature.js 가 이 이름과 자리 목록을 보고 스캔한 시냇돌로 바꾼다(못 받으면 이 돌을 그대로 그린다)
+        mesh.name="mountain-stream-stones";mesh.userData.stones=area.stones;
         mesh.receiveShadow=true;root.add(mesh);
       }
     }

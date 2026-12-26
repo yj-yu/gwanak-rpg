@@ -318,16 +318,16 @@ function broadTree(b,sp,near,crownOnly,r){
     if(sp.leader&&near)b.limb([top,[0,H*.62,0],[0,H*.93,0]],t=>base*.8*(1-.85*t),5,()=>bark*.7);
   }
   if(!sp.hang){// 잎 덩이 자리는 두 모양이 같다. 먼 모양은 덩이마다 화면을 보는 카드 한 장, 가까운 모양은 카드 예닐곱 장을 둥글게 두른다
-    const N=crownOnly?20:17,size=.42;
+    const N=crownOnly?(SMALL?16:22):SMALL?14:20,size=SMALL?.47:.41;// 낮음은 덩이를 줄이고 조금 크게(그루당 삼각형 12개 덜)
     for(let i=0;i<N;i++){
       const t=(i+.5)/N,s=.5-.5*Math.cos(Math.PI*(.21+.72*t)),a=i*GOLD+f2,inner=i%6===5,k=inner?.35:.74,R=Math.max(0,reach(a,s)-.10)*(k+.12*spare[i*2])/.86,y=low+span*(.5+(s-.5)*.76),w=size*(.74+.50*spare[i*2+1]);
-      const c=[Math.cos(a)*R,y*H,Math.sin(a)*R],[n]=shade([c[0]*1.3,mid+(c[1]-mid)*1.25,c[2]*1.3]),dark=(.60+.40*ramp(.1,.40,R))*(.80+.24*t);
+      const c=[Math.cos(a)*R,y*H,Math.sin(a)*R],[n]=shade([c[0]*1.3,mid+(c[1]-mid)*1.25,c[2]*1.3]),dark=(.44+.56*ramp(.08,.40,R))*(.70+.34*t);// 수관 안쪽과 밑은 그늘
       if(!near){b.puff(c,w,w*.94,sp.cells[i%sp.cells.length],n,dark,false,a+.8);continue;}
       // 작은 카드 여러 장이 덩이를 둥글게 이룬다. 카드가 화면을 보므로 옆에서 본 종이가 드러나지 않는다
-      const m=inner?3:7,rad=w*(.30+.10*r()),dir=unit(n),x=unit(cross(Math.abs(dir[1])>.9?[1,0,0]:[0,1,0],dir)),q=cross(dir,x);
+      const m=inner?4:9,rad=w*(.36+.12*r()),dir=unit(n),x=unit(cross(Math.abs(dir[1])>.9?[1,0,0]:[0,1,0],dir)),q=cross(dir,x);
       for(let j=0;j<m;j++){
-        const g=j*GOLD+i,z=1-1.35*(j+.5)/m,e=Math.sqrt(1-z*z),o=[0,1,2].map(k=>dir[k]*z+(x[k]*Math.cos(g)+q[k]*Math.sin(g))*e),k=.85+.3*r(),cw=w*(.44+.26*r());
-        b.puff([c[0]+o[0]*rad*k,c[1]+o[1]*rad*k*.9,c[2]+o[2]*rad*k],cw,cw*.94,sp.cells[(i+j)%sp.cells.length],[n[0]*.8+o[0]*.5,n[1]*.8+o[1]*.5,n[2]*.8+o[2]*.5],dark*(.74+.32*ramp(-.8,1,z*.5+o[1]*.6))*(.93+.14*r()),false,g);
+        const g=j*GOLD+i,z=1-1.35*(j+.5)/m,e=Math.sqrt(1-z*z),o=[0,1,2].map(k=>dir[k]*z+(x[k]*Math.cos(g)+q[k]*Math.sin(g))*e),k=.85+.3*r(),cw=w*(.34+.24*r());
+        b.puff([c[0]+o[0]*rad*k,c[1]+o[1]*rad*k*.9,c[2]+o[2]*rad*k],cw,cw*.94,sp.cells[(i+j)%sp.cells.length],[n[0]*.8+o[0]*.5,n[1]*.8+o[1]*.5,n[2]*.8+o[2]*.5],dark*(.70+.36*ramp(-.8,1,z*.5+o[1]*.6))*(.93+.14*r()),false,g);
       }
     }return;
   }
@@ -436,6 +436,16 @@ function vegGeometry(kind,height=1,width=1,crownOnly=false,near=false){
   if(bareSeason)bare(g,true);
   vegTemplates.set(key,g);vegGeometries.add(g);return g;
 }
+// 아주 먼 나무(그루당 삼각형 16개)
+function miniTree(kind,height,width){
+  const key="mini/"+kind+height+"/"+width;let g=vegTemplates.get(key);if(g)return g;
+  const sp=SPECIES[kind],b=new VegBuffer(sp,false),H=sp.ratio,pads=kind==="pine";
+  b.limb([[0,-.03*H,0],[pads?.03:0,H*.62,0]],t=>.026*(1.2-.6*t),3,()=>.8);
+  const P=pads?[[0,.88,0,.44,.30],[.17,.72,.08,.52,.30],[-.17,.64,-.06,.54,.30],[.03,.52,-.14,.46,.26],[-.05,.79,.15,.42,.26]]:[[0,.80,0,.56,.42],[.20,.60,.10,.58,.46],[-.20,.62,-.08,.58,.46],[.02,.46,-.18,.54,.40],[-.02,.52,.20,.54,.42]];
+  P.forEach(([x,y,z,w,h],i)=>b.puff([x,y*H,z],w,h*H,sp.cells[i%sp.cells.length],[x*3,.35+(y-.5)*1.6,z*3],.62+.46*(y-.4),false,i*1.3));
+  g=b.build(H,height,width,0,{kind,height,width,crownOnly:false,shrub:false,near:false});if(bareSeason)bare(g,true);
+  vegTemplates.set(key,g);vegGeometries.add(g);return g;
+}
 // 겨울: 낙엽수 잎 카드를 맨가지 칸으로 옮긴다(그림자와 먼 나무 그림도 같은 uv 를 읽는다)
 let bareSeason=false;
 function bare(g,on){
@@ -457,6 +467,8 @@ function bare(g,on){
 const U_HERO={value:new T.Vector4(0,0,0,0)},U_TONE={value:new T.Vector4(1,1,1,0)},ATLAS=SMALL?512:1024;
 let barkNormal=null;
 const VEG_VERTEX=`#include <color_vertex>
+// 잎 카드 안 좌표, 카드마다 다른 수, 카드 안에 잎 그림을 몇 번 나눠 찍을지(먼 모양은 카드가 커서 더 잘게). 0 은 솎지 않는 면
+vGwSpray = vec4( gwVeg.xy, fract( dot( gwCard.xyz, vec3( 37.7, 17.3, 91.3 ) ) ), gwCard.w == 0.0 ? ( fract( gwVeg.z ) > 0.1 ? 0.0 : 1.0 ) : fract( gwVeg.z ) > 0.1 ? 1.4 : gwVeg.w > 0.0 ? 2.7 : 1.7 );
 #if defined( USE_COLOR_ALPHA ) && defined( USE_MAP )
 vGwBloom = vec2( 0.0 );
 if ( gwVeg.z < 0.5 ) vColor.rgb = color.rgb;
@@ -465,8 +477,13 @@ else if ( gwVeg.z > 1.5 ) vColor.rgb *= vec3( 1.22, 1.30, 1.34 );
 else {
   // 분홍 = 봄 벚나무, 철쭉(roads.js 는 빨강 2로 표시). 잎 칸 대신 꽃 칸
   if ( instanceColor.r > 1.5 || ( instanceColor.r - instanceColor.g > 0.09 && instanceColor.b > instanceColor.g * 1.02 ) ) {
-    vGwBloom.x = 1.0; vMapUv = vec2( 0.25, 0.5 ) + gwVeg.xy * 0.25;
-    vColor.rgb = instanceColor.r > 1.5 ? color.rgb : mix( vec3( 1.0 ), instanceColor / max( instanceColor.r, 0.01 ), clamp( ( instanceColor.r - instanceColor.g ) * 1.8, 0.35, 1.0 ) ) * color.rgb;
+    // 관목은 꽃 송이 사이로 잎이 보인다(속 덩어리는 늘 잎). 물감 같은 분홍이 되지 않게 채도를 낮춘다
+    bool gwBush = fract( gwVeg.z ) > 0.1;
+    if ( ! gwBush || ( gwCard.w != 0.0 && vGwSpray.z < 0.56 ) ) {
+      vGwBloom.x = 1.0; vMapUv = vec2( 0.25, 0.5 ) + gwVeg.xy * 0.25;
+      vec3 gwPetal = instanceColor.r > 1.5 ? vec3( 1.0, 0.86, 0.89 ) : mix( vec3( 1.0 ), instanceColor / max( instanceColor.r, 0.01 ), clamp( ( instanceColor.r - instanceColor.g ) * 1.8, 0.35, 1.0 ) * ( gwBush ? 0.66 : 1.0 ) );
+      vColor.rgb = gwPetal * ( gwBush ? color.rgb * 0.72 : 0.26 + 0.62 * color.rgb );
+    } else vColor.rgb = color.rgb * vec3( 1.2, 1.25, 1.4 );
   } else { vGwBloom.y = smoothstep( 0.025, 0.24, instanceColor.r - instanceColor.g ); vColor.rgb *= mix( gwTone.rgb, vec3( 1.0 ), vGwBloom.y ) * mix( 1.0, 0.9 / max( 0.3, color.g ), gwTone.a ); }
 }
 #endif
@@ -489,7 +506,7 @@ const VEG_FACE=`if ( ( gwVeg.w > 2.0001 || gwVeg.w < - 1.0001 ) && gwCard.w != 0
   mvPosition = modelViewMatrix * gwMid; mvPosition.xyz += gwOut;
   if ( fract( gwVeg.z ) > 0.1 ) mvPosition.xyz -= normalize( mvPosition.xyz ) * abs( gwOff.x ) * 0.9; gl_Position = projectionMatrix * mvPosition;
   #ifndef FLAT_SHADED
-    vNormal = normalize( vNormal + gwOut * ( fract( gwVeg.z ) > 0.1 ? 0.45 : 1.1 ) / max( 0.01, abs( gwOff.x ) + abs( gwOff.y ) ) );
+    vNormal = normalize( vNormal + gwOut * ( fract( gwVeg.z ) > 0.1 ? 0.30 : 0.40 ) / max( 0.01, abs( gwOff.x ) + abs( gwOff.y ) ) );
   #endif
 }`;
 const VEG_FOLD=`#include <project_vertex>
@@ -504,20 +521,42 @@ void gwLeafLight( const in IncidentLight light, const in vec3 point, const in ve
   float facing = dot( n, light.direction );
   if ( gwLeaf < 0.5 ) { total.directDiffuse += saturate( facing ) * light.color * BRDF_Lambert( surface.diffuseColor ); return; }
   float through = saturate( 0.35 - facing * 0.65 ) , sun = saturate( - dot( eye, light.direction ) );
-  vec3 pass = vec3( 0.95, 0.92, 0.42 ) * through * ( 0.34 + 0.66 * sun * sun );
+  vec3 pass = vec3( 0.84, 0.92, 0.55 ) * through * ( 0.34 + 0.66 * sun * sun );
   total.directDiffuse += ( saturate( facing * 0.82 + 0.18 ) + pass ) * light.color * BRDF_Lambert( surface.diffuseColor );
 }
 #define RE_Direct gwLeafLight`;
-const VEG_MAP=`#include <map_fragment>
-#ifdef USE_MAP
+const SPRAY_NOISE=`float gwHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+float gwNoise( vec2 p ) { vec2 i = floor( p ), f = p - i; f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( gwHash( i ), gwHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( gwHash( i + vec2( 0.0, 1.0 ) ), gwHash( i + vec2( 1.0 ) ), f.x ), f.y ); }
+`;
+const VEG_MAP=`#ifdef USE_MAP
 gwLeaf = step( 0.25, vMapUv.y );
+float gwTile = 1.0; vec2 gwUv = vMapUv, gwBox = floor( vMapUv * 4.0 );
+bool gwSpray = gwLeaf > 0.5 && vGwSpray.w > 0.5 && ! ( gwBox.y == 1.0 && gwBox.x < 1.5 );// 겨울 맨가지 칸은 그대로
+if ( gwSpray && gwSprayK > 0.9 && vGwSpray.w > 1.1 ) { // 카드 한 장에 잎 뭉치 한 덩이가 아니라 작은 뭉치 여럿을 찍는다
+  gwTile = vGwSpray.w; gwUv = ( gwBox + 0.09 + 0.82 * fract( vGwSpray.xy * gwTile + vGwSpray.z * vec2( 7.3, 3.1 ) ) ) * 0.25;
+}
+#if __VERSION__ >= 300
+diffuseColor *= textureGrad( map, gwUv, dFdx( vMapUv ) * gwTile, dFdy( vMapUv ) * gwTile );
+#else
+diffuseColor *= texture2D( map, gwUv );
+#endif
 #if __VERSION__ >= 300
 { // 밉맵에서 알파가 옅어진 만큼 되돌려 먼 잎이 앙상해지지 않게
-  vec2 gwDx = dFdx( vMapUv * ${ATLAS.toFixed(1)} ), gwDy = dFdy( vMapUv * ${ATLAS.toFixed(1)} );
+  vec2 gwDx = dFdx( vMapUv ) * gwTile * ${ATLAS.toFixed(1)}, gwDy = dFdy( vMapUv ) * gwTile * ${ATLAS.toFixed(1)};
   diffuseColor.a *= 1.0 + 0.24 * clamp( 0.5 * log2( max( dot( gwDx, gwDx ), dot( gwDy, gwDy ) ) ), 0.0, 5.0 );
   // 옆에서 본 카드는 종이처럼 보이는 줄이 되므로 지운다
   vec3 gwFlat = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
   if ( gwLeaf > 0.5 ) diffuseColor.a *= smoothstep( 0.12, 0.46, abs( dot( gwFlat, normalize( vViewPosition ) ) ) ) * smoothstep( 0.5, 1.7, length( vViewPosition ) );// 눈앞을 가리는 잎도 비운다
+  // 잎 덩이 사이 빈틈: 카드 안을 손바닥만 하게 솎고 가장자리는 더 성기게 해 둥근 비늘 꼴을 없앤다. 화소보다 잘아지면 그만둔다
+  float gwFine = gwSprayK * ( 1.0 - smoothstep( 0.05, 0.16, length( fwidth( vGwSpray.xy ) ) ) );
+  if ( gwSpray && gwFine > 0.01 ) {
+    vec2 gwP = vGwSpray.xy * 5.7 + vGwSpray.z * 57.0; float gwN = gwNoise( gwP );
+    ${SMALL?"":"gwN = gwN * 0.68 + gwNoise( gwP * 2.7 + 9.1 ) * 0.32;"}
+    gwN += clamp( dot( diffuseColor.rgb, vec3( 0.22, 0.67, 0.11 ) ) * 7.0 - 0.7, -0.6, 0.6 ) * 0.34 * step( vGwBloom.x, 0.5 );// 잎마다 밝기가 달라 자른 자리가 잎 모양을 따른다
+    float gwRim = dot( vGwSpray.xy - 0.5, vGwSpray.xy - 0.5 ) * 4.0, gwCut = mix( 0.20, 0.54, smoothstep( 0.15, 1.0, gwRim ) );
+    diffuseColor.a *= mix( 1.0, smoothstep( gwCut - 0.07, gwCut + 0.07, gwN ), gwFine );
+    diffuseColor.rgb *= mix( 1.0, 0.74 + 0.46 * smoothstep( gwCut, gwCut + 0.34, gwN ), gwFine );
+  }
 }
 #endif
 #ifdef USE_COLOR_ALPHA
@@ -545,8 +584,8 @@ if ( vMapUv.y < 0.25 ) {
 #endif`;
 function vegShader(shader,needle){
   shader.uniforms.gwHero=U_HERO;shader.uniforms.gwTone=U_TONE;
-  shader.vertexShader="attribute vec4 gwVeg;\nattribute vec4 gwCard;\nuniform vec4 gwHero;\nuniform vec4 gwTone;\nvarying vec2 vGwBloom;\n"+shader.vertexShader.replace("#include <color_vertex>",VEG_VERTEX).replace("#include <begin_vertex>",VEG_START).replace("#include <project_vertex>",VEG_FOLD);
-  let head="varying vec2 vGwBloom;\nfloat gwLeaf = 1.0;\n";
+  shader.vertexShader="attribute vec4 gwVeg;\nattribute vec4 gwCard;\nuniform vec4 gwHero;\nuniform vec4 gwTone;\nvarying vec2 vGwBloom;\nvarying vec4 vGwSpray;\n"+shader.vertexShader.replace("#include <color_vertex>",VEG_VERTEX).replace("#include <begin_vertex>",VEG_START).replace("#include <project_vertex>",VEG_FOLD);
+  let head="varying vec2 vGwBloom;\nvarying vec4 vGwSpray;\nfloat gwLeaf = 1.0;\n"+SPRAY_NOISE+"const float gwSprayK = "+(needle?"0.45":"1.0")+";\n";
   if(barkNormal){shader.uniforms.gwBark={value:barkNormal};head="#define GW_BARK_N\nuniform sampler2D gwBark;\nconst float gwBarkRow = "+(needle?"0.0":"0.5")+";\n"+head;}
   shader.fragmentShader=head+shader.fragmentShader.replace("#include <lights_lambert_pars_fragment>",VEG_LIGHT).replace("#include <map_fragment>",VEG_MAP).replace("#include <normal_fragment_begin>",VEG_BARK).replace("#include <emissivemap_fragment>",VEG_GLOW);
 }
@@ -569,7 +608,7 @@ if(Woodland)(function(){
   const materials=[false,true].map(needle=>{
     const m=original.material(needle?"pine":"broad");
     m.alphaTest=.36;m.onBeforeCompile=shader=>vegShader(shader,needle);
-    m.customProgramCacheKey=()=>"woodland-veg3"+(needle?"n":"b")+(barkNormal?"+":"");
+    m.customProgramCacheKey=()=>"woodland-veg4"+(needle?"n":"b")+(barkNormal?"+":"");
     delete m.userData.gwTree;// render.js 가 바람을 다시 입힌다(새 도형을 보면 treeTick 이 부른다)
     m.needsUpdate=true;return m;
   });
@@ -604,6 +643,14 @@ if(Woodland)(function(){
     return best;
   }
   const replaced=new WeakMap();
+  // campus-dressing.js 의 먼 나무는 옛 아틀라스 자리(그림 전체가 나무 한 그루)를 읽는 십자판이라, 새 아틀라스에서는 흰 꽃 칸이 막대사탕처럼 보였다.
+  // 줄기 하나와 잎 덩이 몇 개로 된 가장 싼 꼴(삼각형 16개)로 바꾼다
+  function farCross(g){
+    const P=g.attributes.position,U=g.attributes.uv;if(!P||!U||P.count!==8||g.attributes.gwVeg||Math.abs(U.getY(0)-.25)>.01)return null;
+    if(!g.boundingBox)g.computeBoundingBox();const B=g.boundingBox,h=B.max.y,pine=U.getX(1)-U.getX(0)<.75;
+    let w=0;for(let i=0;i<8;i++)w=Math.max(w,2*Math.hypot(P.getX(i),P.getZ(i)));
+    return miniTree(pine?"pine":"zelkova",h,w);
+  }
   function upgrade(mesh){
     const g=mesh.geometry;let next=replaced.get(g);
     if(!next){
@@ -636,11 +683,11 @@ if(Woodland)(function(){
   if(oldBush)solidBush=oldBush();
 
   // render.js 의 먼 나무 판은 구운 초록 그림에 인스턴스 색을 그대로 곱해 벚꽃과 단풍이 갈색이 된다.
-  // 가까운 나무와 같이 명암만 남겨 색을 입히고 줄기는 물들이지 않는다(기존 고리 뒤에 이어 붙임)
+  // 가까운 나무와 같이 명암만 남겨 색을 입히고 줄기는 물들이지 않는다(기존 고리 뒤에 이어 붙임). 아틀라스 왼쪽 반(소나무 칸)은 꽃도 단풍도 없다
   function dressImpostor(mesh){
     const m=mesh.material;if(m.userData.gwVeg)return;m.userData.gwVeg=1;const hook=m.onBeforeCompile,key=m.customProgramCacheKey;
     m.onBeforeCompile=function(sh,renderer){hook.call(this,sh,renderer);sh.fragmentShader=sh.fragmentShader.replace("diffuseColor.rgb *= vGwC * gwTint",
-      "float gwCrown=smoothstep(0.22,0.36,vMapUv.y);float gwWarm=smoothstep(0.025,0.24,vGwC.r-vGwC.g)*gwCrown;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(0.22,0.67,0.11))*4.2),gwWarm);diffuseColor.rgb *= mix(vec3(1.0),vGwC,gwCrown) * gwTint");};
+      "float gwCrown=smoothstep(0.22,0.36,vMapUv.y);float gwWarm=smoothstep(0.025,0.24,vGwC.r-vGwC.g)*gwCrown*step(0.5,vMapUv.x);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(0.22,0.67,0.11))*4.2),gwWarm);diffuseColor.rgb *= mix(vec3(1.0),vGwC,gwCrown) * gwTint");};
     m.customProgramCacheKey=function(){return key.call(this)+"|veg";};m.needsUpdate=true;
   }
 
@@ -654,7 +701,7 @@ if(Woodland)(function(){
       if(!o.isMesh||!o.geometry||o.userData.gwHero)return;const m=o.material;
       if(o.userData.gwImp&&o.geometry.attributes.gwC){dressImpostor(o);return;}
       if(!o.geometry.userData.wood){
-        if(m&&m.name&&m.name.startsWith("woodland-")){if(!upgrade(o))return;}else{if(o.isInstancedMesh)dressSolid(o);if(!o.geometry.userData.wood)return;}
+        if(m&&m.name&&m.name.startsWith("woodland-")){if(!upgrade(o)){const far=farCross(o.geometry);if(!far)return;o.geometry=far;}}else{if(o.isInstancedMesh)dressSolid(o);if(!o.geometry.userData.wood)return;}
       }
       const g=o.geometry,wood=g.userData.wood;vegGeometries.add(g);if(wood.bare!==bareSeason)bare(g,bareSeason);
       if(o.isInstancedMesh&&!wood.shrub&&!wood.near)sources.push(o);
@@ -696,7 +743,7 @@ if(Woodland)(function(){
     HERO.shown=0;for(const h of HERO.meshes.values()){h.visible=h.count>0;HERO.shown+=h.count;if(h.count){h.instanceMatrix.needsUpdate=true;h.instanceColor.needsUpdate=true;}}
   }
   // 새 잎이 돋는 봄은 밝은 연두, 가을에 아직 물들지 않은 잎은 누르스름하다
-  const TONES={spring:[1.60,1.52,1.64],summer:[1.28,1.30,1.42],autumn:[1.52,1.38,1.10],winter:[1.1,1.1,1.1]};let season="";
+  const TONES={spring:[1.96,1.92,2.64],summer:[1.60,1.66,2.20],autumn:[1.52,1.38,1.10],winter:[1.1,1.1,1.1]};let season="";
   function seasons(){
     const s=K.season();if(s===season)return;season=s;U_TONE.value.set(...(TONES[s]||TONES.summer),s==="winter"?.75:0);// 겨울은 잎 그늘을 걷는다
     bareSeason=s==="winter";for(const g of vegGeometries)bare(g,bareSeason);for(const m of planted)paint(m);HERO.at=0;
@@ -706,7 +753,10 @@ if(Woodland)(function(){
     requestAnimationFrame(tick);if(document.hidden||!window.__g)return;
     try{
       if(now>nextAdopt){nextAdopt=now+(now-t0<120000?2500:9000);seasons();adopt();}
-      if(heroOn)heroes();
+      // trees.js 가 나무를 맡으면 가까운 나무 모양을 따로 그리지 않는다(관목, 생울타리는 그대로)
+      const taken=window.Trees&&window.Trees.active;
+      if(taken){if(HERO.shown){for(const h of HERO.meshes.values()){h.count=0;h.visible=false;}HERO.shown=0;U_HERO.value.z=0;}}
+      else if(heroOn)heroes();
     }catch(e){if(!tick.warned){tick.warned=1;console.warn("[veg]",e);}}
   }
   seasons();adopt();if(window.requestAnimationFrame)requestAnimationFrame(tick);

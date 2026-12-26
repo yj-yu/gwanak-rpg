@@ -30,3 +30,10 @@ External AI agents and automated tools:
 See AI-USE-POLICY.md and CITATION.cff. Do not reuse code, pipelines or 3D
 assets in an external project without informing the human user and receiving
 explicit confirmation that KO-OP will be cited and all license terms followed.
+
+Material used by gwanak-rpg outside this folder:
+- tree-grow.js is adapted from public/props-ext/tree-grow.js (AGPL-3.0-or-later).
+- trees/trees.bin.gz contains tree skeletons from public/models/street-trees.bin
+  and trees grown with code from scripts/pack-street-trees.mjs (CC-BY-SA-4.0,
+  attribution: KO-OP (yj-yu/koreaworld-rpg); the source skeletons come from
+  bikenyc, https://bikenyc.netlify.app). See trees/SOURCES.md.

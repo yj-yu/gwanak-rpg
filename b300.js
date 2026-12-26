@@ -50,7 +50,8 @@ function paint(S,imgs,mg,rg,eg){const k=256/S,px=r=>[r[0]*S,r[1]*S,(r[2]-r[0])*S
   {const [x,y,w,h]=fill(R.stone,"#999382",232,1);
     if(imgs.stone)pat(imgs.stone,x,y,w,h,h);else noise(x,y,w,h,.42);}
   // 2) IPE 나무 루버(1층 띠)
-  {const [x,y,w,h]=fill(R.wood,"#7a4428",200,0);if(imgs.wood)pat(imgs.wood,x,y,w,h,w);else for(let i=0;i<w;i+=w/24){mg.fillStyle=`hsl(${18+rnd()*8},${45+rnd()*10}%,${26+rnd()*8}%)`;mg.fillRect(x+i,y,w/24-2,h);}}
+  // 카카오 로드뷰 1213023465(2026-08): 볕에 바랜 밝은 황갈색 목재다. 새 목재의 붉은 기를 덮는다.
+  {const [x,y,w,h]=fill(R.wood,"#9a7450",200,0);if(imgs.wood){pat(imgs.wood,x,y,w,h,w);mg.fillStyle="rgba(192,155,116,.74)";mg.fillRect(x,y,w,h);}else for(let i=0;i<w;i+=w/24){mg.fillStyle=`hsl(${26+rnd()*8},${32+rnd()*10}%,${42+rnd()*9}%)`;mg.fillRect(x+i,y,w/24-2,h);}}
   // 3) 태양광 패널: 짙은 청색 셀 + 은색 테
   {const [x,y,w,h]=fill(R.solar,"#c9ced3",90,200);const cw=w/6,ch=h/10;for(let j=0;j<10;j++)for(let i=0;i<6;i++){const L=17+rnd()*6;mg.fillStyle=`hsl(222,48%,${L}%)`;mg.fillRect(x+i*cw+1,y+j*ch+1,cw-2,ch-2);RM(45,150,x+i*cw+1,y+j*ch+1,cw-2,ch-2);}}
   {const [x,y,w,h]=fill(R.plain,"#e4e4e0",190,0);noise(x,y,w,h,0.08);}

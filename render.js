@@ -712,7 +712,7 @@ function envTick(now,deg,k){
     }
     ENV.recover=false;ENV.cam.update(R,ENV.scene);
     envFinish(size);}catch(e){ENV.job=null;if(ST.errors++<3)console.warn("[render] env",e);ENV.t=now+60000;}}
-const RENDER=window.Render={envMap:null,envCube:null,prepareProbeGlazing,get tier(){return API.tier},sky:()=>API.sky&&API.sky()};
+const RENDER=window.Render={envMap:null,envCube:null,prepareProbeGlazing,get tier(){return API.tier},target:()=>P&&P.post&&PP.ok?PP.rt:null,sky:()=>API.sky&&API.sky()};
 
 /* ───────── 2차(2026-11-29): 반사 연결, 젖은 길, 접지 AO, 먼 나무 임포스터 ───────── */
 // 반사: 다른 모듈 재질은 직접 고치지 않고 표식으로 찾아 환경맵만 연결한다(Lambert 는 큐브 텍스처만 받으므로 envCube)
@@ -776,7 +776,7 @@ function bakeAtlas(trees){const S=128,H=256,rt=new T.WebGLRenderTarget(S*trees.l
 const IMPOSTOR_PROJECT=`vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(0.0, transformed.y, 0.0, 1.0);
 mvPosition.x += transformed.x * length(instanceMatrix[0].xyz);
 gl_Position = projectionMatrix * mvPosition;`;
-function impInit(){if(IMP.on)return;IMP.tried++;const t=findTrees();if(t.length<2)return;for(const o of t)if(!o.material.map?.image)return;
+function impInit(){if(IMP.on||window.Trees&&!Trees.off)return;/* 나무는 trees.js 가 그린다. 못 쓰는 기기나 ?trees=0 일 때만 여기 */IMP.tried++;const t=findTrees();if(t.length<2)return;for(const o of t)if(!o.material.map?.image)return;
   if(window.Roads&&!Roads.ready&&!Roads.off&&IMP.tried<40)return;
   const at=bakeAtlas(t);IMP.atlas=at;const fm=new T.MeshLambertMaterial({map:at.tex,alphaTest:0.45,side:T.DoubleSide});
   fm.onBeforeCompile=sh=>{sh.uniforms.gwNear=IMP.uNear;sh.uniforms.gwDU={value:at.du};
@@ -1056,6 +1056,7 @@ const C_RAIN=new T.Color("#8d969e"),C_RAIN_N=new T.Color("#1e2329"),cA=new T.Col
 const ADAPT={v:1,to:1,x:1e9,z:1e9,n:-1,pts:[],sig:""};
 const _am=new T.Matrix4(),_ap=new T.Vector3(),_as=new T.Vector3(),_aq=new T.Quaternion();
 function adaptScan(){
+  if(window.Trees?.active)return;
   const sig=G.scene.children.length+"|"+(window.IdleMods?.done?.length||0)+"|"+(window.BuildQueue?.pending||0);
   if(sig===ADAPT.sig)return;ADAPT.sig=sig;
   const skip=new Set(findTrees());for(const L of IMP.list){skip.add(L.near);skip.add(L.far);}
@@ -1071,13 +1072,14 @@ function adaptScan(){
   ADAPT.pts=pts;ADAPT.n=-1;
 }
 function adaptStep(dt,c,day){
-  let n=0;for(const L of IMP.list)n+=L.near.count;
+  const own=window.Trees?.active;let n=own?Trees.stamp:0;for(const L of IMP.list)n+=L.near.count;
   const moved=Math.hypot(c.x-ADAPT.x,c.z-ADAPT.z),first=moved>25;
   if(moved>3||n!==ADAPT.n){
     let w=0;
     if(c.y-G.hAt(c.x,c.z)<5)for(const L of IMP.list){const a=L.near.instanceMatrix.array;
       for(let i=0,e=L.near.count*16;i<e;i+=16){const d=Math.hypot(a[i+12]-c.x,a[i+14]-c.z);if(d<9)w+=1-d/9;}}
-    if(c.y-G.hAt(c.x,c.z)<5)for(let i=0,a=ADAPT.pts;i<a.length;i+=2){const d=Math.hypot(a[i]-c.x,a[i+1]-c.z);if(d<9)w+=1-d/9;}
+    if(own&&c.y-G.hAt(c.x,c.z)<5)w=Trees.shade(c.x,c.z);
+    else if(c.y-G.hAt(c.x,c.z)<5)for(let i=0,a=ADAPT.pts;i<a.length;i+=2){const d=Math.hypot(a[i]-c.x,a[i+1]-c.z);if(d<9)w+=1-d/9;}
     ADAPT.to=1+sstep(.5,2.2,w);ADAPT.x=c.x;ADAPT.z=c.z;ADAPT.n=n;
   }
   const to=1+(ADAPT.to-1)*day;ADAPT.v=first?to:ADAPT.v+(to-ADAPT.v)*Math.min(1,dt*1.4);
