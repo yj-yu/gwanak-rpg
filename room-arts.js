@@ -57,12 +57,12 @@ window.ArtRooms=c=>{
           for(let i=0;i<m;i++){const v=Math.sqrt(r()),z=z0+(z1-z0)*r(),s=size*(.7+.7*r())*(c.low?1.25:1),y=y0+(y1-y0)*v*(.78+.22*Math.sin(i*1.7)),k=(.30+.62*v)*(.80+.35*r()),[a,b]=K[r()*K.length|0],P0=P.length;
             quad(P,null,x0+(x1-x0)*r(),y,z,s,s,(o.ry||0)+(r()-.5)*1.1,(r()-.5)*.5);const fl=r()<.5,u0=(a+(fl?.98:.02))/4,u1=(a+(fl?.02:.98))/4,w1=1-(b+.02)/4,w0=1-(b+.98)/4;U.push(u0,w0,u1,w0,u1,w1,u0,w0,u1,w1,u0,w1);
             for(let q=P0;q<P.length;q+=3){const t=k*(.78+.34*(P[q+1]-y+s/2)/s);C.push(t*cc.r,t*cc.g,t*cc.b);}}}
-        const map=new T.TextureLoader().load("tex/woodland-broad-atlas-small.webp");map.colorSpace=T.SRGBColorSpace;const m=new T.MeshBasicMaterial({map,vertexColors:true,alphaTest:.42,side:T.DoubleSide});outs.push(m);const q=new T.Mesh(geo({position:[P,3],uv:[U,2],color:[C,3]}),m);q.userData.live=true;c.scene.add(q);
+        const map=new T.TextureLoader().load("tex/woodland-broad-atlas-small.webp")||new T.Texture();map.colorSpace=T.SRGBColorSpace;const m=new T.MeshBasicMaterial({map,vertexColors:true,alphaTest:.42,side:T.DoubleSide});outs.push(m);const q=new T.Mesh(geo({position:[P,3],uv:[U,2],color:[C,3]}),m);q.userData.noBake=true;c.scene.add(q);
       }
       if(skies.length){const P=[],C=[];for(const [x,y,z,w,h,ry,ridge] of skies){const n=P.length;quad(P,null,x,y,z,w,h,ry);for(let q=n;q<P.length;q+=3){const t=(P[q+1]-y)/h+.5;C.push(.86-.52*t,.92-.36*t,.97-.12*t);}
           if(ridge)for(let k=0;k<3;k++){const m=48,d=.4+k*.4,Y=u=>ridge*(1-.27*k)*(.62+.24*Math.sin(u*5.1+k*2)+.13*Math.sin(u*13+k)+.05*Math.sin(u*41+k*5)),at=u=>[x+(u-.5)*w*Math.cos(ry)+d*Math.sin(ry),z-(u-.5)*w*Math.sin(ry)+d*Math.cos(ry)],b=y-h/2,c0=[[.55,.64,.70],[.40,.50,.50],[.25,.34,.27]][k];
             for(let i=0;i<m;i++){const a=at(i/m),e=at((i+1)/m),ya=b+Y(i/m),ye=b+Y((i+1)/m);P.push(a[0],b,a[1],e[0],b,e[1],e[0],ye,e[1],a[0],b,a[1],e[0],ye,e[1],a[0],ya,a[1]);for(let q=0;q<6;q++){const l=q===2||q>3?1:1.25;C.push(c0[0]*l,c0[1]*l,c0[2]*l);}}}}
-        const m=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false});outs.push(m);const q=new T.Mesh(geo({position:[P,3],color:[C,3]}),m);q.userData.live=true;c.scene.add(q);}
+        const m=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false});outs.push(m);const q=new T.Mesh(geo({position:[P,3],color:[C,3]}),m);q.userData.noBake=true;c.scene.add(q);}
       if(outs.length){const tint=new T.Color();A.day(d=>{tint.setHex(A.mood??d.out);outs.forEach(m=>m.color.copy(m.userData.base??=m.color.clone()).multiply(tint));});}
       return A;
     },

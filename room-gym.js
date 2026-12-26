@@ -25,7 +25,7 @@ Rooms.register("gw-gym",{
     {id:"out",n:exit,walk:"exit",yaw:pi,pitch:-.12}
   ],
   *build(c){
-    const {TH:T,scene,low,mat,tex,panel,box:B,cyl,solid,spot,anim,surf,part}=c,A=ArtRooms(c);
+    const {TH:T,scene,low,mat,tex,panel,box:B,cyl,solid,spot,anim,surf,part}=c,A=window.ArtRooms(c);
     const sides=[-1,1],off={cast:false},steel=A.steel,dark=A.dark;
     const flat=(color,map=null)=>new T.MeshBasicMaterial({color,map,toneMapped:false});
     const red=mat(0xc63026),put=(id,x,y,z,o={})=>part(id,x,y,z,{age:.06,...o});

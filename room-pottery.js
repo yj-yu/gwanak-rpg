@@ -17,11 +17,11 @@ Rooms.register("gw-pottery",{
   dong:"52",floor:2,first:true,batch:true,icon:"🏺",n:L("52동 210호 물레실","Ceramics Studio 210"),
   kits:["in-art-craft","indoor","indoor-fix","indoor-door"],
   sub:L("물레로 빚고 유약을 골라 옆방 가마에서 구워 보세요","Shape the clay, choose a glaze and fire it next door"),
-  bounds:{x0:X0,x1:X1,z0:Z0,z1:Z1},h:H,spawn:{x:-1,z:2.75,cam:0,pitch:.10},
+  bounds:{x0:X0,x1:X1,z0:Z0,z1:Z1},h:H,spawn:{x:-1,z:2.1,cam:0,pitch:.12},
   cams:[guide("wheel",wheel,.60),guide("glaze",glaze,.42),guide("kiln",kiln,.20),
         guide("show",show,.26),guide("exit",exit,0,pi)],
   *build(c){
-    const {TH:T,scene,mat:M,box:B,cyl:C,panel:P,solid,spot,add,low,surf,part}=c,A=ArtRooms(c);
+    const {TH:T,scene,mat:M,box:B,cyl:C,panel:P,solid,spot,add,low,surf,part}=c,A=window.ArtRooms(c);
     let seed=210;
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     const flat=(color,map=null)=>new T.MeshBasicMaterial({color,map,toneMapped:false}),off={cast:false};
@@ -154,7 +154,7 @@ Rooms.register("gw-pottery",{
       if(heat)return busy;
       if(shape<0)return start;
       if(color<0)return L("유약을 먼저 골라 주세요.","Choose a glaze first.");
-      heat=2.6;clay.visible=marker.visible=preview.visible=false;
+      heat=2.4;clay.visible=marker.visible=preview.visible=false;
       inside.geometry=forms[shape];inside.material.color.setHex(colors[color]);inside.visible=true;
       return tr(L("굽는 중","Firing"))+"  /  "+outcome({shape,color});
     }});
@@ -172,7 +172,7 @@ Rooms.register("gw-pottery",{
       if(!heat)return;
       heat=Math.max(0,heat-dt);
       // The door swings shut, the coils glow through the peephole, then it opens on a cooling pot.
-      const t1=2.6-heat,shut=Math.min(1,t1/.45)*Math.min(1,heat/.55),e=shut*shut*(3-2*shut),power=Math.min(1,Math.max(0,(t1-.3)/.6))*(heat<.5?heat/.5:1);
+      const t1=2.4-heat,shut=Math.min(1,t1/.45)*Math.min(1,heat/.55),e=shut*shut*(3-2*shut),power=Math.min(1,Math.max(0,(t1-.3)/.6))*(heat<.5?heat/.5:1);
       door.rotation.y=AJAR*(1-e);
       embers.color.setRGB(.14+power*.95,.04+power*.30,.02+power*.05);eye.color.setRGB(.16+power,.08+power*.45,.05+power*.12);
       inside.material.emissiveIntensity=power*.9;

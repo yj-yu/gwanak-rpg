@@ -24,7 +24,7 @@ Rooms.register("gw-music",{
   cams:[guide("piano",play,0,.39),guide("tempo",tempo,-pi/2,.42),guide("view",view,0,-.02),guide("exit",exit,pi,.01)],
   onClose:quiet,
   *build(c){
-    const {mat:M,spot,solid}=c,A=ArtRooms(c);
+    const {mat:M,spot,solid}=c,A=window.ArtRooms(c);
     const kit={...c,A,flat:(color,map=null)=>new c.TH.MeshBasicMaterial({color,map,toneMapped:false}),black:M(0x111113,.22),ivory:M(0xf0ece0,.35)};
     studio(kit);yield;const instrument=grand(kit),met=desk(kit);solid(-X,X,ZS-.07,ZS+1.86);// the corridor is only seen through the door
     let beat=0,blue=false;

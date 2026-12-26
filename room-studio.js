@@ -32,7 +32,7 @@ for(const upper of [false,true]){
     cams:[cam("stage",main,0,-.03),cam("left",left,0,.14),cam("right",right,0,.14),
       cam("lift",lift,pi,-.08),cam("exit",exit,pi,-.08)],
     *build(c){
-      const {TH:T,box:B,panel:P,tex,mat:M,spot,solid,visitData:data,part}=c,A=ArtRooms(c);
+      const {TH:T,box:B,panel:P,tex,mat:M,spot,solid,visitData:data,part}=c,A=window.ArtRooms(c);
       const flat=(color,map=null)=>new T.MeshBasicMaterial({color,map,toneMapped:false});
       const black=M(0x1b1d20,.6),white=c.surf("paint",{c:0xeeede9}),led=flat(0xfff3da),amber=flat(0xff9a4a),dim=M(0x3b3f43,.5);
       data.frames??=[];data.light??=0;data.speed??=1;
@@ -259,7 +259,7 @@ function* galleryRoom(c,rnd){
   for(const [x,z] of [[-6,-1],[1.4,-.9],[6.6,-1],[-2.2,4.4],[7.4,4.6]]){put("ac-cassette",x,H-.42,z);B(.86,.30,.86,grey,x,H-.25,z,off);}yield;
   // Pictures on the side walls and the entrance wall: original geometric landscapes
   const pal=[["#e8dcc4","#c9543a","#27404a","#7fa39c"],["#dfe4e2","#30485e","#d9a441","#8a9a8c"],["#efe6da","#5a4a3c","#a8452f","#c9b391"],["#dbe3e8","#1f3345","#6e93a8","#e0a35a"]];
-  const G2=ArtRooms(c);// pictures get their own sheet
+  const G2=window.ArtRooms(c);// pictures get their own sheet
   const art=(k)=>(g,u,v,w,h)=>{const q=pal[k%4],m=k*1.7;g.fillStyle=q[0];g.fillRect(u,v,w,h);g.fillStyle=q[2];g.beginPath();g.arc(u+w*(.3+.4*((k*.37)%1)),v+h*.30,w*.15,0,2*pi);g.fill();
     for(let j=0;j<5;j++){g.fillStyle=q[(j+k)%3+1];g.globalAlpha=.86;g.beginPath();g.moveTo(u,v+h);g.lineTo(u,v+h*(.52+.09*j+.05*Math.sin(m+j)));for(let i=1;i<=6;i++)g.lineTo(u+w*i/6,v+h*(.50+.09*j+.09*Math.sin(m+j*1.3+i*1.9)));g.lineTo(u+w,v+h);g.fill();}g.globalAlpha=1;};
   const frame=M(0x2b2a28,.5),hang=(k,x,y,z,w,h,ry)=>{const s=Math.round(Math.sin(ry)),q=Math.round(Math.cos(ry));B(s?.035:w+.05,h+.05,s?w+.05:.035,k%3?frame:wall,x+s*.018,y,z+q*.018);G2.sign([],x+s*.037,y,z+q*.037,w,h,{ry,draw:art(k)});A.sign([{t:"74 - "+(k+1)}],x+s*.012+q*(w/2+.18),y-h/2+.10,z+q*.012-s*(w/2+.18),.12,.07,{ry,bg:"#fbfbf8",fg:"#4a4a46",scale:1.4});};

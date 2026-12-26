@@ -95,7 +95,7 @@ for(const upper of [false,true]){
     liftSpawn:upper?{x:3.65,z:4.88,cam:.60,pitch:.03}:{x:-.3,z:6.0,cam:-.02,pitch:-.12},
     cams:[...guides,cam("lift",lift,pi,-.08),cam("exit",exit,pi,-.08)],
     *build(c){
-      const {TH:T,mat:M,solid,spot,visitData:d,part}=c,A=ArtRooms(c);
+      const {TH:T,mat:M,solid,spot,visitData:d,part}=c,A=window.ArtRooms(c);
       d.draft??={scene:2,ink:2};
       d.editions??=[{scene:0,ink:0,no:0},{scene:1,ink:1,no:0}];
       const flat=(color,map=null)=>new T.MeshBasicMaterial({color,map,toneMapped:false});
@@ -144,7 +144,7 @@ function* atrium(c){
   B(X1-X0+.3,4.55,.24,white,(X0+X1)/2,2.275,Z0-.12);B(X1-X0+.3,.5,.3,white,(X0+X1)/2,4.6,Z0-.05,off);
   A.sky(-1.3,9,Z0-4,40,30,0,0);A.woods([-14,12,-2,6.6,Z0-8,Z0-4.6],90,3.2,{seed:49});
   for(let x=S;x<=X1+.01;x+=1.15)B(.06,H-5.2,.10,grid,x,(H+3.8)/2,Z0-.05,off);for(let y=5.2;y<H-.9;y+=.62)B(X1-S,.045,.07,grid,(S+X1)/2,y,Z0-.05,off);C(.14,.14,H-5.2,white,0,(H+3.8)/2,Z0+.18,{seg:18});
-  const frost=c.panel(X1-S,3.2,surf("glass-frost",{c:0xe6eeee,a:.80}),(S+X1)/2,6.4,Z0-.10);frost.userData.live=true;c.window((S+X1)/2,9.6,Z0,X1-S-.2,9.6,{ry:0,sky:1});
+  const frost=c.panel(X1-S,3.2,surf("glass-frost",{c:0xe6eeee,a:.80}),(S+X1)/2,6.4,Z0-.10);frost.userData.noBake=true;c.window((S+X1)/2,9.6,Z0,X1-S-.2,9.6,{ry:0,sky:1});
   B(S-X0,H-4.8,.24,white,(X0+S)/2,(H+4.8)/2,Z0-.12);
   // Skylight: seven bays between white beams
   for(let i=0;i<=7;i++){const z=Z0+.25+i*(len-.5)/7;B(X1-X0,.8,.34,white,(X0+X1)/2,H-.4,z);if(i<7){const w=(len-.5)/7,z2=z+w/2;B(X1-S,.02,w-.34,day,(S+X1)/2,H+.08,z2,off);for(const x of [-2.4,0,2.4])B(.05,.10,w-.34,grid,x,H-.02,z2,off);c.lamp((S+X1)/2,H-.1,z2,X1-S-.3,w-.5,{c:0xeef5ff,i:1.6,down:1});for(const x of [-2.6,1.9]){C(.07,.07,.22,soft,x,H-.91,z,{seg:14,cast:false});c.lamp(x,H-1.05,z,.12,.12,{c:0xfff0d8,i:2,down:1});}}}

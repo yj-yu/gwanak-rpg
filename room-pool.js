@@ -40,7 +40,7 @@ for(const upper of [false,true]){
       cam("record",best,upper?.30:.04),cam("lift",lift,-.10,pi),cam("exit",exit,-.10,pi),
       ...(upper?[]:[cam("splits",splits,-.16)])],
     *build(c){
-      const {TH:T,visitData:data,box:B,panel:P,tex,spot,solid,surf}=c,A=ArtRooms(c),up=upper?4:0,y=0;
+      const {TH:T,visitData:data,box:B,panel:P,tex,spot,solid,surf}=c,A=window.ArtRooms(c),up=upper?4:0,y=0;
       data.goal??=0;data.side??=false;
       const flat=(color,map=null)=>new T.MeshBasicMaterial({color,map,toneMapped:false});
       const kit={...c,A,upper,y,flat,white:surf("paint",{c:0xe9ebe6}),steel:A.steel,dark:A.dark};
