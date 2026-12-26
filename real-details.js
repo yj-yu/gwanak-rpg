@@ -328,7 +328,7 @@ for(const [kind,id,pts] of OSMW){
     if(id==="w1469808349"&&stadiumCourts.some(p=>edgeDist(...a,p.P)<.05&&edgeDist(...b,p.P)<.05))continue;
     {const q=LINES.osm[LINES.osm.length-1];if(q&&q[2]===id&&q[1][q[1].length-1]===a)q[1].push(b);else LINES.osm.push([kind,[a,b],id]);}
     const n=Math.max(1,Math.ceil(L/2.5)),ang=Math.atan2(b[0]-a[0],b[1]-a[1]);let prev=null;
-    for(let j=0;j<=n;j++){if(j%8===0)yield;const x=a[0]+(b[0]-a[0])*j/n,z=a[1]+(b[1]-a[1])*j/n;const ok=inB(x,z)&&!onRoad(x,z)&&!bAt(x,z,0)&&!inPad(x,z);const y=gH(x,z);
+    for(let j=0;j<=n;j++){if(j%8===0)yield;const x=a[0]+(b[0]-a[0])*j/n,z=a[1]+(b[1]-a[1])*j/n;const ok=inB(x,z)&&!onRoad(x,z)&&!bAt(x,z,0)&&!inPad(x,z)&&!window.Survey?.cut(kind==="fence"?1:4,x,z);const y=gH(x,z);
       if(ok&&prev){const c=chunk(x,z);if(kind==="fence"){fenceQuad(c,prev[0],prev[1],x,z,prev[2]+.05,y+.05,1.75);c.lines.push(box(C.dg,x,y+.9,z,.06,1.8,.06),box(C.dg,(x+prev[0])/2,(y+prev[2])/2+1.8,(z+prev[1])/2,.04,.04,Math.hypot(x-prev[0],z-prev[1]),ang,-Math.atan2(y-prev[2],Math.hypot(x-prev[0],z-prev[1]))));fenceM++;}
         else{const mx=(x+prev[0])/2,mz=(z+prev[1])/2,my=(y+prev[2])/2,l=Math.hypot(x-prev[0],z-prev[1])+.05;c.parts.push(box("#b4afa6",mx,my+.55,mz,.28,1.3,l,ang),box("#9a958c",mx,my+1.23,mz,.36,.08,l+.02,ang));wallM++;}}
       prev=ok?[x,z,y]:null;}}
