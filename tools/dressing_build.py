@@ -123,7 +123,7 @@ def check(J,size):
     keep('humps',lambda q:num(*q['p']) and len(q['p'])==2 and isinstance(q.get('striped',True),bool) and 2<=q.get('w',4)<=14,on)
     ab=lambda q:('a' in q)==('b' in q) and all(isinstance(q[k],list) and len(q[k])==2 and num(*q[k]) for k in 'ab' if k in q)
     way=lambda q:isinstance(q.get('r'),int) and 0<=q['r']<len(D['r']) and D['r'][q['r']]['t'] in WD
-    keep('marks',lambda q:way(q) and ab(q) and any(k in q for k in ('centre','left','right')) and q.get('centre','none') in MKC and all(q.get(k,'none') in MKS for k in ('left','right')),none)
+    keep('marks',lambda q:way(q) and ab(q) and any(k in q for k in ('centre','left','right','lanes')) and isinstance(q.get('lanes',1),int) and 1<=q.get('lanes',1)<=8 and q.get('centre','none') in MKC and all(q.get(k,'none') in MKS for k in ('left','right')),none)
     keep('bays',lambda q:way(q) and ab(q) and q['side'] in ('left','right') and 1.6<=q.get('w',2.1)<=6 and 0<=q.get('len',5.5)<=9 and q.get('c','white') in LC,none)
     keep('bare',lambda q:way(q) and ab(q) and q['side'] in ('left','right'),none)
     keep('skip',lambda q:isinstance(q['r'],int) and D['r'][q['r']]['t'] in ('footway','path','pedestrian','steps','cycleway','track') and q['seg'] and all(isinstance(k,int) and 0<=k<len(D['r'][q['r']]['p'])-1 for k in q['seg']),none)
@@ -215,7 +215,7 @@ def kerb(q,centre=False):
         d=math.hypot(*n) or 1;o.append((a[0]+(b[0]-a[0])*f+n[0]/d*s*h,a[1]+(b[1]-a[1])*f+n[1]/d*s*h))
     return o
 def part(q):return [flat(kerb(q,True))] if 'a' in q else []
-def mark(q):return [q['r'],MKC.index(q['centre'])+1 if 'centre' in q else 0,*(MKS.index(q[k])+1 if k in q else 0 for k in ('left','right')),*part(q)]
+def mark(q):return [q['r'],MKC.index(q['centre'])+1 if 'centre' in q else 0,*(MKS.index(q[k])+1 if k in q else 0 for k in ('left','right')),*(part(q) or ([0] if 'lanes' in q else [])),*([q['lanes']] if 'lanes' in q else [])]
 def bay(q):return [q['r'],2 if q['side']=='right' else 1,i10(q.get('w',2.1)),i10(q.get('len',5.5)),LC.index(q.get('c','white')),*part(q)]
 def ink(q):return [LC.index(q.get('c','white')),round(q.get('w',.15)*100),i10(q.get('dash',0)),i10(q.get('gap',0)),flat(q['p'])]
 def lane(q):

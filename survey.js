@@ -22,9 +22,9 @@ API.road=r=>ROAD.get(r);// 길 번호(campus.json 의 r 순서)의 잰 폭
 // 찻길 바닥: 길 전체이거나 가운데 선 토막(9번째 값). 토막은 그 선 위의 점에서만 맞다
 const FIN=new Map();for(const q of D.roads||[])if(q[6]){if(!FIN.has(q[0]))FIN.set(q[0],[]);FIN.get(q[0]).push({v:[q[6],q[7]||0],p:q[8]&&line(q[8]),g:q[8]&&grid([[1,8,q[8]]])});}
 API.finish=(r,x,z)=>FIN.get(r)?.find(f=>!f.g||hit(f.g,x,z,()=>true))?.v;
-// 노면 선: 길 번호와 자리마다 [가운데, 왼쪽 가장자리, 오른쪽 가장자리](0 원래대로), 길가 평행 주차 칸, 따로 긋는 선. roads.js 가 그린다
+// 노면 선: 길 번호와 자리마다 [가운데, 왼쪽 가장자리, 오른쪽 가장자리, 차로 수](0 원래대로), 길가 평행 주차 칸, 따로 긋는 선. roads.js 가 그린다
 const span=f=>f&&grid([[1,8,f]]),within=(g,x,z)=>!g||hit(g,x,z,()=>true)>0,MARK=new Map();
-for(const [r,c,l,q,f] of D.marks||[]){if(!MARK.has(r))MARK.set(r,[]);MARK.get(r).push({v:[c,l,q],g:span(f)});}
+for(const [r,c,l,q,f,n] of D.marks||[]){if(!MARK.has(r))MARK.set(r,[]);MARK.get(r).push({v:[c,l,q,n||0],g:span(f)});}
 API.marked=r=>MARK.has(r);API.mark=(r,x,z)=>MARK.get(r)?.find(m=>within(m.g,x,z))?.v;
 const BARE=(D.bare||[]).map(([r,side,f])=>({r,right:side===2,g:span(f)}));API.bare=(r,right,x,z)=>BARE.some(b=>b.r===r&&b.right===right&&within(b.g,x,z));// 그 쪽 보도가 그 구간만 없는가
 API.bays=(D.bays||[]).map(([r,side,w,len,c,f])=>{const g=span(f);return {r,right:side===2,w:w/10,len:len/10,c,on:(x,z)=>within(g,x,z)};});API.lines=(D.lines||[]).map(([c,w,dash,gap,f])=>({c,w:w/100,dash:dash/10,gap:gap/10,p:line(f)}));
