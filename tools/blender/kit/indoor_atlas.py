@@ -9,11 +9,12 @@ from PIL import Image, ImageDraw, ImageFilter
 from yard_atlas import layout, uvs, Pen, font, SS, ROOT
 
 CELLS = {
-    "indoor": {"mesh": (64, 64), "plug2": (96, 64), "plug4": (128, 64), "kbd": (256, 88), "stitch": (64, 16)},
-    "indoor-store": {**{f"spine{i}": (SPW, 156) for i, SPW in enumerate([24, 20, 28, 18, 26, 22, 30, 20, 24, 18, 26, 22, 28, 20, 24, 30, 22, 26])}, "label": (28, 24), "row0": (240, 72), "row1": (240, 72), "row2": (240, 72), "row3": (240, 72), "wood": (128, 256)},
+    "indoor": {"mesh": (64, 64)},
+    "indoor-desk": {"plug2": (96, 64), "kbd": (240, 84), "wood": (128, 256)},
+    "indoor-store": {**{f"spine{i}": (SPW, 156) for i, SPW in enumerate([24, 20, 28, 18, 26, 22, 30, 20, 24, 18, 26, 22, 28, 20, 24, 30, 22, 26])}, "label": (28, 24), "row0": (240, 72), "row1": (240, 72), "row2": (240, 72), "row3": (240, 72), "wood": (128, 256), **{f"mag{i}": (56, 74) for i in range(6)}, "kiosk": (176, 160)},
     "indoor-door": {"wood": (128, 256)},
 }
-SIZE = {"indoor": (512, 256), "indoor-store": (512, 640), "indoor-door": (512, 288)}
+SIZE = {"indoor": (128, 128), "indoor-desk": (512, 288), "indoor-store": (512, 736), "indoor-door": (512, 288)}
 LAY = {f: layout(CELLS[f], *SIZE[f], pad=6) for f in CELLS}
 UV = {f: uvs(LAY[f], *SIZE[f], inset=.5) for f in CELLS}
 DRAW = {}
@@ -65,13 +66,6 @@ def _(w, h):
         if y > .1:
             x = .862
             for i in range(3): p.box(x+.0016, y, x+.0415, y+hh, "#3b3e41", .003); p.box(x+.0035, y+.008, x+.0396, y+hh-.02, "#474b4e", .002); x += .043
-    return p.im.resize((w, h), Image.LANCZOS)
-
-
-@cell("stitch")
-def _(w, h):
-    p = Pen(w, h, "#808080")
-    for i in range(8): p.box(i/8+.02, .35, i/8+.10, .65, "#c0c0c0", .01)
     return p.im.resize((w, h), Image.LANCZOS)
 
 
@@ -144,6 +138,31 @@ def _(w, h, i):
         if a: q = q.rotate(-a, expand=True, resample=Image.BICUBIC)
         im.alpha_composite(q, (int(x*sx), max(0, h*k-q.height)))
     return im.resize((w, h), Image.LANCZOS)
+
+
+@cell("mag")
+def _(w, h, i):
+    """잡지 표지: 글자 없는 색면과 줄"""
+    p = Pen(w, h, ("#d9d3c4", "#2f5168", "#b9563b", "#e2c56a", "#48604c", "#eceae6")[i]); r = random.Random(60+i); a = ("#a8452f", "#e8dcc0", "#f3e7d3", "#2c3b46", "#dfe6d2", "#3c6f9c")[i]
+    p.box(.08, .06, .92 if i % 2 else .70, .17, a); p.lines(.08, .60, .20, 1, .05, a, r, .012, 0)
+    if i % 3 == 0: p.disc(.55, .58, .27, a); p.disc(.55, .58, .16, "#efe9dc")
+    elif i % 3 == 1: p.poly([(.08, .90), (.40, .40), (.62, .68), (.76, .52), (.94, .90)], a)
+    else: [p.box(.10+.28*(q % 3), .34+.20*(q//3), .34+.28*(q % 3), .50+.20*(q//3), (a, "#f2eee4", "#7b8f9c")[(q*2+i) % 3]) for q in range(6)]
+    p.lines(.10, .72, .80, 3, .055, a, r, .010); return p.im.resize((w, h), Image.LANCZOS)
+
+
+@cell("kiosk")
+def _(w, h):
+    """무인 단말기 첫 화면: 큰 단추 넷과 기호. 글자는 없다"""
+    p = Pen(w, h, "#eef3f6"); p.box(0, 0, 1, .15, "#2c5f8d"); p.lines(.06, .46, .055, 1, .1, "#ffffff", random.Random(1), .012, 0); p.box(.86, .045, .95, .105, "#cfe0ee", .01)
+    for i, (c, k) in enumerate((("#3f86bd", 0), ("#4f9d78", 1), ("#d08a3c", 2), ("#7a8791", 3))):
+        x, y = .06+.46*(i % 2), .21+.36*(i//2); p.box(x, y, x+.42, y+.31, c, .02); cx, cy = x+.21, y+.12; W = "#ffffff"
+        if k == 0: p.box(cx-.07, cy-.06, cx+.07, cy+.06, W, .008); p.line([(cx, cy-.06), (cx, cy+.06)], c, .008); p.poly([(cx+.09, cy-.02), (cx+.14, cy+.01), (cx+.09, cy+.04)], W)
+        elif k == 1: p.box(cx-.07, cy-.06, cx+.07, cy+.06, W, .008); p.line([(cx, cy-.06), (cx, cy+.06)], c, .008); p.poly([(cx-.09, cy-.02), (cx-.14, cy+.01), (cx-.09, cy+.04)], W)
+        elif k == 2: p.disc(cx, cy, .065, W); p.line([(cx, cy-.04), (cx, cy+.005), (cx+.035, cy+.02)], c, .010)
+        else: [p.box(cx-.08, cy-.055+.045*q, cx+.08, cy-.030+.045*q, W, .006) for q in range(3)]
+        p.lines(x+.10, x+.32, y+.24, 1, .05, W, random.Random(i), .010, 0)
+    return p.im.resize((w, h), Image.LANCZOS)
 
 
 @cell("wood")

@@ -34,11 +34,11 @@ GROUPS, NOMINAL, INFO = {}, {}, {}
 
 
 def P(group, id, size="S", nominal=None, tint="", use="", **kw):
-    """묶음을 정해 부품을 등록한다. tint: 놓을 때 준 색(c)을 받는 곳과 권하는 색, use: 놓는 법(목록 문서에 적힌다)"""
+    """묶음을 정해 부품을 등록한다. tint: 놓을 때 준 색(c)을 받는 곳과 권하는 색, use: 놓는 법(목록 문서에 적힌다). nominal 은 기준 크기(폭, 높이, 깊이)"""
     def deco(fn):
         kw.setdefault("smooth", 50); keep = kitlib.PARTS[:]; kitlib.PARTS.clear(); part(id, size, **kw)(fn); p = kitlib.PARTS.pop(); kitlib.PARTS[:] = keep
         GROUPS.setdefault(group, []).append(p); INFO[id] = {"group": group, "doc": " ".join((fn.__doc__ or "").split()), "tint": tint, "use": use, "stretch": p.stretch}
-        if nominal: NOMINAL[id] = nominal
+        if nominal: NOMINAL[id] = (nominal[0], nominal[2], nominal[1])  # (폭, 높이, 깊이) 로 받아 블렌더 축(x, y, z)으로
         return fn
     return deco
 
@@ -60,10 +60,10 @@ class warp:
 
 
 def outline(w, d, r=0, n=3, stx=False, sty=False):
-    """모서리 둥근 네모 둘레(반시계): (x, y, anchor x, anchor y). r 은 수 또는 (앞, 뒤). stx, sty 면 네 귀가 양 끝에 붙어 늘어나고 w, d 는 더하는 길이다"""
-    rf, rb = r if isinstance(r, tuple) else (r, r); out = []
+    """모서리 둥근 네모 둘레(반시계): (x, y, anchor x, anchor y). r 은 수 또는 (앞, 뒤). stx, sty 면 네 귀가 양 끝에 붙어 늘어나고 w, d 는 더하는 길이다. stx=(0,.5) 처럼 붙을 자리를 줄 수 있다"""
+    rf, rb = r if isinstance(r, tuple) else (r, r); out = []; X = stx if isinstance(stx, tuple) else (0., 1.); Y = sty if isinstance(sty, tuple) else (0., 1.)
     for sx, sy, a in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)):
-        q = rb if sy > 0 else rf; A = (sx > 0)*1. if stx else .5; B = (sy > 0)*1. if sty else .5
+        q = rb if sy > 0 else rf; A = X[sx > 0] if stx else .5; B = Y[sy > 0] if sty else .5
         if q < 2e-4 or n < 1: out.append((sx*w/2, sy*d/2, A, B)); continue
         for i in range(n+1): t = rad(a+90*i/n); out.append((sx*(w/2-q)+q*cos(t), sy*(d/2-q)+q*sin(t), A, B))
     return out
