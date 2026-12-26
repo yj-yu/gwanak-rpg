@@ -27,7 +27,7 @@ for(const upper of [false,true]){
     n:upper?gallery:studio,icon:"🎞",dong:"74",floor:upper?2:1,first:true,batch:true,
     kits:["in-art-show","indoor-fix","indoor-door","indoor","indoor-small"],
     sub:upper?title:L("종이새를 여러 번 찍고 2층에서 이어 보세요","Capture several frames, then play them upstairs"),
-    bounds:{x0:-X,x1:X,z0:Z0,z1:Z1},h:H,
+    bounds:{x0:-X,x1:X,z0:Z0,z1:Z1},h:H,bright:upper?.92:.8,
     spawn:{x:0,z:4.42,cam:0,pitch:-.03},liftSpawn:{x:3.68,z:4.4,cam:.43,pitch:-.02},
     cams:[cam("stage",main,0,-.03),cam("left",left,0,.14),cam("right",right,0,.14),
       cam("lift",lift,pi,-.08),cam("exit",exit,pi,-.08)],

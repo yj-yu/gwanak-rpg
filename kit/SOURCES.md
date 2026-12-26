@@ -60,4 +60,3 @@ ambientCG(CC0): [LeafSet011](https://ambientcg.com/a/LeafSet011), [LeafSet022](h
 - in-art-craft: 전동 물레, 합판 선반, 이동 선반은 [서울대뉴스 도예실 기사](https://www.snu.ac.kr/snunow/snu_story?md=v&bbsidx=117965). 전기가마는 흔한 앞열기 가마의 크기로 추정했다
 - in-art-show: 49동 계단참과 다섯 줄 난간은 [소와요의 49동 리모델링 안내](https://www.sowayo.kr/snu-building49-remodeling)의 중정 사진. 촬영과 인쇄 장비는 흔한 규격(추정)
 - in-art, in-art-upright: 그랜드 피아노(길이 2.0m), 업라이트 피아노, 보면대, 방음문은 흔한 규격(추정). 방음문의 모양은 음악대학 누리집의 새 연습실 사진
->>>>>>> swarm-int

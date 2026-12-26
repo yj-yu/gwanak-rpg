@@ -166,6 +166,7 @@ function* hall(c){
   for(const s of sides)for(let i=0;i<13;i++)quad(2,6.4,Z0+BAY*i+.22,Z0+BAY*(i+1)-.22,.05,s);
   const pg=new T.BufferGeometry();pg.setAttribute("position",new T.Float32BufferAttribute(pv,3));pg.computeVertexNormals();
   const pane=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}),pm=new T.Mesh(pg,pane);c.scene.add(pm);
+  for(const s of sides)for(let i=0;i<13;i++)c.window(s*14.42,y+.73,Z0+BAY*(i+.5),2.2,.72,{ry:-s*pi/2,sky:1});
   for(let i=0;i<13;i++)c.lamp(0,y+9.6,Z0+BAY*(i+.5),13.4,2.4,{c:0xf2f7ff,i:1.5,down:1});
   // Ducts: big round white, square galvanised with black nozzles, slim silver ones feeding from the far fans
   for(const s of sides){
