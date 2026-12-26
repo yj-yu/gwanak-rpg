@@ -48,8 +48,8 @@ function* masks(){BH=new Map();PH=new Map();DH=new Map();AH=new Map();TH=new Map
     if(b.door==null||!G.NODES[b.door])continue;const d=G.NODES[b.door];let bx=null,bd=30;
     for(let i=0,j=b.p.length-1;i<b.p.length;j=i++){const a=b.p[j],c=b.p[i],dx=c[0]-a[0],dz=c[1]-a[1],t=Math.max(.05,Math.min(.95,((d[0]-a[0])*dx+(d[1]-a[1])*dz)/(dx*dx+dz*dz||1))),x=a[0]+dx*t,z=a[1]+dz*t,q=Math.hypot(x-d[0],z-d[1]);if(q<bd){bd=q;bx=[x,z];}}
     if(bx)door(...bx);door(d[0],d[1]);}
-  for(const [i,r] of G.D.r.entries()){if(++n%64===0)yield;if(r.tu||!r.p||!/^(footway|path|pedestrian|steps|cycleway|track)$/.test(r.t))continue;const w=(window.CampusWalkways?.width(r,i)||2.2)/2,p=r.displayPath||r.p;
-    for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k];put(PH,Math.min(a[0],b[0])-w-3,Math.min(a[1],b[1])-w-3,Math.max(a[0],b[0])+w+3,Math.max(a[1],b[1])+w+3,[a,b,w]);}
+  for(const [i,r] of G.D.r.entries()){if(++n%64===0)yield;if(r.tu||!r.p||!/^(footway|path|pedestrian|steps|cycleway|track)$/.test(r.t))continue;const w=(window.CampusWalkways?.width(r,i)||2.2)/2,p=r.displayPath||r.p,sv=window.Survey,hid=sv?.hidden?.(i),skip=sv?.skips?.find(q=>q[0]===i)?.[1];
+    for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k];put(PH,Math.min(a[0],b[0])-w-3,Math.min(a[1],b[1])-w-3,Math.max(a[0],b[0])+w+3,Math.max(a[1],b[1])+w+3,[a,b,w,hid||!!skip?.includes(k-1),k===1,k===p.length-1]);}
     for(const e of [p[0],p[p.length-1]])if(bldDist(e[0],e[1],4)<4)door(e[0],e[1]);}
   for(const a of G.D.a)if(/^(water|pitch|swimming_pool|track|stadium|parking)$/.test(a.t)&&a.p.length>2){const q=box2(a.p);put(AH,q[0],q[1],q[2],q[3],a);}
   try{for(const p of Object.values(window.Tour?.POS||{}))if(p&&p.c&&!p.b)door(p.c[0],p.c[1]);}catch(e){}
@@ -234,42 +234,105 @@ function mergeSolid(s){s.dirty=0;const on=s.chunks.filter(c=>!c.gone);let n=0;fo
   if(s.mesh){s.mesh.geometry.dispose();s.mesh.geometry=g;s.vis?.setBase(n>0);return;}
   const m=s.mesh=new T.Mesh(g,mSolid);m.name="dress-solid";m.customDepthMaterial=mSolidDepth;m.castShadow=!LOW;m.receiveShadow=!LOW;m.matrixAutoUpdate=false;m.userData.__pfDone=1;m.raycast=()=>{};root.add(m);s.vis=window.DistVis?.add(m,{x:s.x,z:s.z,far:Q.solid+SC*.7});}
 
-/* 옹벽: 두 옆 땅 높이를 재어 낮은 쪽 땅에서 h 만큼 세운다. 길, 건물, 출입구를 만나면 끊는다 */
+/* ── 답사한 줄(담, 울타리, 생울타리) ──
+   적은 줄은 끝점까지 빠짐없이 세운다(stay 는 차도 위라도 적은 자리 그대로). 끝점이 같은 이웃 줄은 한 사슬로 이어 자리와 윗선을 같이 고른다.
+   차도, 보도, 주차장, 보행로에 걸린 점은 지우지 않고 옆으로 3m 안에서 밀어 턱 뒤에 세운다(가장 적게, 매끄럽게 미는 자리를 고른다).
+   비우는 데는 건물 안, 차도를 가로지르는 토막, 보행로와 엇갈리는 틈, 생울타리의 문 앞뿐이다. 적은 길이의 95% 를 못 세운 줄은 API.short 에 남는다: tests/survey-lines-unit.cjs 가 본다.
+   줄이 길을 가로지르면 자료(dressing/src)에서 길 앞뒤로 나눠 적는다 */
 const resample=(P0,step)=>{const o=[];for(let i=1;i<P0.length;i++){const a=P0[i-1],b=P0[i],n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/step));for(let k=i>1?1:0;k<=n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}return o;};
-function runs(P0,step,ok,min=4){const S=resample(P0,step),n=S.length,N=S.map((p,i)=>{const a=S[Math.max(0,i-1)],b=S[Math.min(n-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [-(b[1]-a[1])/l,(b[0]-a[0])/l];}),go=(i,d)=>[S[i][0]+N[i][0]*d,S[i][1]+N[i][1]*d];
-  let off=S.map((p,i)=>{for(const d of [0,.5,-.5,1,-1,1.5,-1.5,2,-2])if(ok(...go(i,d)))return d;return null;});for(let k=0;k<3;k++)off=off.map((d,i)=>{if(d==null)return null;let s=d*2,m=2;for(const q of [off[i-1],off[i+1]])if(q!=null){s+=q;m++;}return s/m;});
-  const o=[];let r=[];const end=()=>{if((r.length-1)*step>=min)o.push(r);r=[];};off.forEach((d,i)=>{const p=d==null?null:go(i,d);if(p&&ok(...p))r.push(p);else end();});end();return o;}
-// 로드뷰 답사로 적은 줄(o.survey)은 본 자리 그대로 세운다: 차도 위와 건물 안만 피한다
-// 줄의 6할 넘게 차도 위면 중앙분리대이므로 건물 안만 피한다
-const SEEN={b:.12,r:0,w:-.4,d:0},seen=P0=>{const S=resample(P0,2),mid=S.filter(p=>R.blocked(p[0],p[1],0)).length>S.length*.6;return (x,z)=>mid?!G.buildingAt(x,z,0):clear(x,z,SEEN);},css=c=>"#"+(c>>>0).toString(16).padStart(6,"0");
+const PIN=new Map(),SHIFT=[0];for(let d=.25;d<3.1;d+=.25)SHIFT.push(d,-d);API.short=[];
+const inB=(x,z)=>!!G.buildingAt(x,z,0)||bldDist(x,z,.1)<.1,near4=p=>Math.round(p[0]*10)+","+Math.round(p[1]*10);
+// 차도 지도는 1m 칸이라 이웃 네 칸을 섞어 가장자리를 매끄럽게 읽는다(.5 가 차도 끝)
+const onRoad=(x,z)=>{const [X,Z]=G.D.bounds,i=Math.floor(x-X-.5),j=Math.floor(z-Z-.5),a=x-X-.5-i,b=z-Z-.5-j,q=(p,r)=>R.isRoad(X+i+p+.5,Z+j+r+.5)?1:0;return (q(0,0)*(1-a)+q(1,0)*a)*(1-b)+(q(0,1)*(1-a)+q(1,1)*a)*b;};
+const onWalk=(x,z)=>{const l=PH.get(key(x,z));if(l)for(const q of l)if(!q[3]&&seg(x,z,q[0],q[1])<q[2]-.35)return true;return false;};// 안 그리는 보행로(q[3])는 세지 않는다
+// 이 자리에 세울 때의 나쁨. 40 이 넘으면 차도 위. 보도에서는 가장자리(울타리는 턱 뒤도)가 좋고 한가운데가 나쁘다
+function toll(x,z,n,m,low){const r=onRoad(x,z);if(r>.5)return 40+20*r;if(inB(x,z))return 8;const at=(f,s)=>f(x+n[0]*s,z+n[1]*s,0),two=(f,s)=>at(f,s)&&at(f,-s),e=Math.max(at(onRoad,m),at(onRoad,-m));
+  return (e>.5?8*e:0)+(!R.blocked(x,z,0)?0:R.isSidewalk(x,z)?two(R.isSidewalk,.7)||!low&&(at(onRoad,1.2)>.5||at(onRoad,-1.2)>.5)?2.5:0:two(R.blocked,.8)?2.5:0)+(onWalk(x,z)?1.5:0);}
+// 점마다 옆으로 밀 거리: 나쁨과 민 거리, 이웃과의 차이를 더해 가장 작은 길을 고른다. p0, p1 은 먼저 선 이웃 줄이 정한 끝 자리
+function* shifts(S,N,m,p0,p1,low){const n=S.length,K=SHIFT.length,go=(i,d)=>[S[i][0]+N[i][0]*d,S[i][1]+N[i][1]*d],pin=i=>i===0?p0:i===n-1?p1:null,cost=(i,d)=>toll(...go(i,d),N[i],m,low);
+  // 나쁜 점에서 열 칸 안만 따지고 나머지는 제자리에 둔다
+  const near=new Uint8Array(n);let any=false;for(let i=0;i<n;i++){if(i%16===15)yield;const f=pin(i),g=i<n-1?go(i+1,0):S[i];if(f&&Math.hypot(S[i][0]-f.x,S[i][1]-f.z)>.05||cost(i,0)||toll((S[i][0]+g[0])/2,(S[i][1]+g[1])/2,N[i],m,low)){any=true;near.fill(1,Math.max(0,i-10),i+11);}}
+  if(!any)return S.map(()=>0);const C=new Float64Array(n*K).fill(1e12),B=new Uint8Array(n*K);
+  for(let i=0;i<n;i++){if(i%3===2&&near[i])yield;for(let k=0;k<(near[i]?K:1);k++){const q=go(i,SHIFT[k]),f=pin(i),g=i<n-1?go(i+1,SHIFT[k]):q;let c=near[i]?cost(i,SHIFT[k])+toll((q[0]+g[0])/2,(q[1]+g[1])/2,N[i],m,low)+1.2*Math.abs(SHIFT[k])+.4*SHIFT[k]**2+(f?60*Math.hypot(q[0]-f.x,q[1]-f.z):0):0;
+    if(i){let b=1e18;for(let j=0;j<K;j++){const e=Math.abs(SHIFT[k]-SHIFT[j]),v=C[(i-1)*K+j]+2.5*e+4*e*e;if(v<b){b=v;B[i*K+k]=j;}}c+=b;}C[i*K+k]=c;}}
+  let k=0;for(let j=1;j<K;j++)if(C[(n-1)*K+j]<C[(n-1)*K+k])k=j;let d=new Array(n);for(let i=n-1;i>=0;i--){d[i]=SHIFT[k];k=B[i*K+k];}
+  for(let t=0;t<3;t++){yield;d=d.map((v,i)=>{if(!i||i===n-1)return v;const s=(d[i-1]+2*v+d[i+1])/4;return s===v||cost(i,s)<=cost(i,v)+.5?s:v;});}return d;}
+/* list: [{P 점들, h 높이, ...}], 돌려주는 토막 {S:[[x,z]], N 법선, h 점마다 높이, q 마디마다 줄, open:[처음,끝] 이 드러나는가}. kind 는 기록용 이름 */
+function* trace(list,step,zone,kind){const E=new Map(),at=(q,e)=>near4(q.P[e?q.P.length-1:0]);list.forEach((q,i)=>{q.i=i;q.len=q.P.reduce((s,p,k)=>s+(k?Math.hypot(p[0]-q.P[k-1][0],p[1]-q.P[k-1][1]):0),0);q.got=0;q.why={};for(const e of [0,1]){const k=at(q,e);(E.get(k)||E.set(k,[]).get(k)).push([q,e]);}});
+  const mate=(q,e)=>{const l=E.get(at(q,e));return l.length===2?l[0][0]===q&&l[0][1]===e?l[1]:l[0]:null;},used=new Set(),walk=(q,e)=>{const c=[];while(q&&!used.has(q)){used.add(q);c.push([q,e]);const o=mate(q,1-e);q=o&&o[0];e=o&&o[1];}return c;},all=[];
+  for(const q of list)for(const e of [0,1])if(!used.has(q)&&!mate(q,e))all.push(walk(q,e));for(const q of list)if(!used.has(q))all.push(walk(q,0));
+  for(const C of all){yield;const S=[],own=[],U=[],from=[];let u=0;C.forEach(([q,e],c)=>{const P=resample(e?q.P.slice().reverse():q.P,step);from.push(u);P.forEach((p,i)=>{if(!i){if(!c){S.push(p);U.push(0);}return;}const l=S[S.length-1],d=Math.hypot(p[0]-l[0],p[1]-l[1]);if(d<.02)return;u+=d;S.push(p);U.push(u);own.push(c);});});from.push(u);
+    const n=S.length;if(n<2)continue;const last=C[C.length-1],half=Math.max(...C.map(([q])=>q.half)),k0=at(C[0][0],C[0][1]),k1=at(last[0],1-last[1]),ring=k0===k1;
+    const D=S.map((p,i)=>i?[p[0]-S[i-1][0],p[1]-S[i-1][1]]:null).map((d,i)=>{if(!i)return null;const l=Math.hypot(...d);return [-d[1]/l,d[0]/l];}),
+      N=S.map((p,i)=>{const a=D[i]||(ring?D[n-1]:D[1]),b=D[i+1]||(ring?D[1]:D[n-1]),k=1+a[0]*b[0]+a[1]*b[1];return k>.5?[(a[0]+b[0])/k,(a[1]+b[1])/k]:b;});// 모서리에서는 두 벽의 두께가 만나는 자리까지
+    const low=kind==="fence"&&C.every(([q])=>q.fh<1.4),stay=C.some(([q])=>q.stay),p0=ring?null:PIN.get(k0),p1=ring?null:PIN.get(k1);let Q;
+    if(stay)Q=S.map(p=>p.slice());
+    // 작은 고리(화단)는 모양 그대로 통째로 옮기고, 큰 고리는 가장 좋은 점을 붙박아 그 점에서 한 바퀴 돈다
+    else if(ring&&u<40){let best=[1e18,0,0];for(const r of [0,.5,1,1.5,2])for(let a=0;a<(r?8:1);a++){if(a%4===3)yield;const x=Math.cos(a*Math.PI/4)*r,z=Math.sin(a*Math.PI/4)*r,v=S.reduce((s,p,i)=>s+toll(p[0]+x,p[1]+z,N[i],half,low),0)+r*n;if(v<best[0])best=[v,x,z];}Q=S.map(p=>[p[0]+best[1],p[1]+best[2]]);}
+    else{let d;if(ring){let k=0,b=1e9;for(let i=0;i<n-1;i++){const t=toll(S[i][0],S[i][1],N[i],half,low);if(t<b){b=t;k=i;}}const o=S.map((p,i)=>(k+i)%(n-1)),f={x:S[k][0],z:S[k][1]},e=yield* shifts(o.map(i=>S[i]),o.map(i=>N[i]),half,f,f,low);d=[];o.forEach((i,j)=>{if(j<n-1)d[i]=e[j];});d[n-1]=d[0];}
+      else d=yield* shifts(S,N,half,p0,p1,low);Q=S.map((p,i)=>[p[0]+N[i][0]*d[i],p[1]+N[i][1]*d[i]]);if(p0)Q[0]=[p0.x,p0.z];if(p1)Q[n-1]=[p1.x,p1.z];
+      if(Q.filter(p=>onRoad(p[0],p[1])>.5).length>n*.6)Q=S.map(p=>p.slice());}// 밀어도 차도 위면 중앙분리대다: 적은 자리 그대로
+    const mid=stay||!ring&&Q.filter(p=>onRoad(p[0],p[1])>.5).length>n*.6;
+    // 높이: 이웃과 0.9m 안으로 다르면 이음매에서 평균으로 만나고 6m 안에서 제 높이로 돌아온다. 더 다르면 계단
+    const meet=c=>{const a=C[c]?.[0],b=C[c+1]?.[0];return a&&b&&a.h!=null&&Math.abs(a.h-b.h)<=.9?(a.h+b.h)/2:null;},J=C.map((q,c)=>c<C.length-1?meet(c):null),
+      by=(p,h)=>p&&p.kind===kind&&Math.abs(p.h-h)<=.9,shut=(p,h)=>p&&p.kind===kind&&!(p.h<h-.9),
+      H0=C.map(([q],c)=>c?J[c-1]:by(p0,q.h)?p0.h:null),H1=C.map(([q],c)=>c<C.length-1?J[c]:by(p1,q.h)?p1.h:null),
+      hAtU=(c,v)=>{const h=C[c][0].h,a=v-from[c],b=from[c+1]-v,r=Math.min(6,(a+b)/2)||1;return a<r&&H0[c]!=null?H0[c]+(h-H0[c])*a/r:b<r&&H1[c]!=null?H1[c]+(h-H1[c])*b/r:h;};
+    C.forEach(([q,e],c)=>{const i=U.findIndex(v=>v>=from[c]-1e-6),j=c===C.length-1?n-1:U.findIndex(v=>v>=from[c+1]-1e-6);for(const [k,g,h] of [[at(q,e),i,H0[c]],[at(q,1-e),j,H1[c]]])if(!PIN.has(k))PIN.set(k,{x:Q[g][0],z:Q[g][1],h:h??q.h,kind});});
+    // 비울 구간 [처음, 끝, 까닭]
+    const X=[],to=v=>{let i=1;while(i<n-1&&U[i]<v)i++;const t=Math.max(0,Math.min(1,(v-U[i-1])/(U[i]-U[i-1]||1)));return {i,t,p:[Q[i-1][0]+(Q[i][0]-Q[i-1][0])*t,Q[i-1][1]+(Q[i][1]-Q[i-1][1])*t],n:[N[i-1][0]+(N[i][0]-N[i-1][0])*t,N[i-1][1]+(N[i][1]-N[i-1][1])*t]};},
+      st=v=>{const [x,z]=to(v).p;return inB(x,z)?"building":!mid&&onRoad(x,z)>.5?"road":kind==="hedge"&&(DH.get(key(x,z))||[]).some(p=>Math.hypot(p[0]-x,p[1]-z)<1.3)?"door":"";},M=Math.ceil(u/.4);yield;
+    for(let k=1,a=st(0),g=0;k<=M;k++){const v=u*k/M,b=st(v);if(!a===!b){if(a)X.push([g,v,a]);}else{let y=a?v:g,f=a?g:v;for(let t=0;t<5;t++){const m=(y+f)/2;st(m)?f=m:y=m;}const w=a||b;y+=(a?1:-1)*(w==="road"?.3:-.05);X.push(a?[g,y,w]:[y,v,w]);}a=b;g=v;}
+    for(let i=1;i<n;i++){const p=Q[i-1],r=[Q[i][0]-p[0],Q[i][1]-p[1]],l=Math.hypot(...r)||1;for(const [c,d,w,hid,e0,e1] of PH.get(key(p[0]+r[0]/2,p[1]+r[1]/2))||[]){if(hid)continue;const s=[d[0]-c[0],d[1]-c[1]],o=Math.hypot(...s)||1,k=(r[0]*s[1]-r[1]*s[0])/l/o;if(Math.abs(k)<.5)continue;
+      const t=((c[0]-p[0])*s[1]-(c[1]-p[1])*s[0])/(k*o)/l,v=((c[0]-p[0])*r[1]-(c[1]-p[1])*r[0])/(k*l)/o;if(t<0||t>1||v<0||v>1||e0&&v*o<.8||e1&&(1-v)*o<.8)continue;const g=(w+.1)/Math.abs(k),m=U[i-1]+(U[i]-U[i-1])*t;X.push([m-g,m+g,"path"]);}}// 줄에 닿아 끝나는 보행로는 가로지르는 것이 아니다
+    X.sort((a,b)=>a[0]-b[0]);const A=[];let v=0,w0="";for(const [a,b,w] of [...X,[u,u,""]]){if(a-v>.35)A.push([v,a,w0,w]);if(b>v){v=b;w0=w;}}
+    for(const [a,b,w] of X)C.forEach(([q],c)=>{const l=Math.min(b,from[c+1])-Math.max(a,from[c]);if(l>0)q.why[w]=+((q.why[w]||0)+l).toFixed(1);});
+    for(const [a,b,w1,w2] of A){C.forEach(([q],c)=>{q.got+=Math.max(0,Math.min(b,from[c+1])-Math.max(a,from[c]));});
+      // 높이가 계단으로 바뀌는 이음매에서는 토막을 나눈다. 높은 쪽만 끝이 드러난다
+      let g=null;const L=[a,...U.filter(v=>v>a+.02&&v<b-.02),b];
+      for(let i=1;i<L.length;i++){const m=(L[i-1]+L[i])/2,o=to(m),c=own[o.i-1],q=C[c][0],cut=g&&c!==g.c&&J[Math.min(c,g.c)]==null&&q.h!=null;
+        if(!g||cut){const y=g&&C[g.c][0].h;if(cut){g.open[1]=y>q.h+.1;yield g;}const f=to(L[i-1]);g={S:[f.p],N:[f.n],h:[hAtU(c,L[i-1])],q:[],pin:[!cut&&a<.05&&!ring&&PIN.get(k0),null],open:[cut?q.h>y+.1:L[i-1]>.05?w1!=="building":!ring&&!shut(p0,q.h),true],c};}
+        const f=to(L[i]);g.S.push(f.p);g.N.push(f.n);g.h.push(hAtU(c,L[i]));g.q.push(q);g.c=c;}
+      if(g){g.open[1]=b<u-.05?w2!=="building":!ring&&!shut(p1,C[g.c][0].h);if(b>u-.05&&!ring)g.pin[1]=PIN.get(k1);yield g;}}
+  }
+  for(const q of list){cnt(kind+"Want",q.len);cnt(kind+"Got",Math.min(q.len,q.got));if(q.got<q.len*.95)API.short.push({zone,kind,i:q.i,p:q.P[0],want:+q.len.toFixed(1),got:+q.got.toFixed(1),why:q.why});}}
+const css=c=>"#"+(c>>>0).toString(16).padStart(6,"0");
 const BODY={stone:"#a8a49b",gyeonchi:"#9f9c94",rubble:"#959087",block:"#998f84",brick:"#8f5b4a",liner:"#968e81",render:"#dcd9d2",diamond:"#aca393"};
-function wall(t,h,P0,o={}){for(const r of runs(P0,1.5,o.survey?seen(P0):(x,z)=>clear(x,z,{b:.6,r:.3,w:.5,d:3}),o.survey?1.4:4)){
-    if((t==="gabion"||t==="boulder")&&window.KitRail?.stack?.(t,h,r,()=>wall("stone",h,P0,o),o)){cnt("wallM",Math.round(r.length*1.5));continue;}
-    const bag=new Bag(),n=r.length,N=r.map((p,i)=>{const a=r[Math.max(0,i-1)],b=r[Math.min(n-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [-(b[1]-a[1])/l,(b[0]-a[0])/l];});
-    let lo=[],hi=[];for(let i=0;i<n;i++){const [x,z]=r[i],[nx,nz]=N[i],a=gy(x+nx*.7,z+nz*.7),b=gy(x-nx*.7,z-nz*.7);lo.push(Math.min(a,b));hi.push(Math.max(a,b));}
-    let top=lo.map((v,i)=>Math.max(v+h,Math.min(hi[i]+.12,v+h*1.7)));for(let k=0;k<4;k++)top=top.map((v,i)=>(top[Math.max(0,i-1)]+v*2+top[Math.min(n-1,i+1)])/4);top=top.map((v,i)=>Math.max(v,lo[i]+.3));
-    // 겉판(kit-rail.js)이 덮는 몸체는 무늬 없이 겉판의 평균 밝기로 칠한다. 결 그림에 자리 색을 곱하면 끝면과 틈, 겉판을 안 그리는 200m 밖이 까맣게 보인다
-    const kit=!!window.KitRail?.wall&&!window.KitRail.failed,own=BODY[t]||"#aaa59b",old=o.c!=null?css(o.c):t==="stone"||t==="gyeonchi"||t==="rubble"?"#f4f1ea":t==="block"?"#e9e6df":t==="brick"?"#a5674f":"#e4e2dc";
-    const col=!kit?old:o.c!=null&&/^(stone|brick|render)$/.test(t)?css([16,8,0].reduce((v,k)=>v|Math.round((o.c>>k&255)*.93)<<k,0)):own,l=kit?-1:t==="stone"||t==="gyeonchi"||t==="rubble"?L.stone:t==="block"?L.block:L.wall,u=t==="stone"||t==="gyeonchi"?2.2:t==="block"?2:3,w=.17,W2=w+.024;let run=0;
-    for(let i=1;i<n;i++){const a=r[i-1],b=r[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]),ya=lo[i-1]-.5,yb=lo[i]-.5;
-      for(const s of [1,-1]){const A=[a[0]+N[i-1][0]*w*s,a[1]+N[i-1][1]*w*s],B=[b[0]+N[i][0]*w*s,b[1]+N[i][1]*w*s];const q=[[A[0],ya,A[1]],[B[0],yb,B[1]],[B[0],top[i],B[1]],[A[0],top[i-1],A[1]]],uv=[[run/u,ya/u],[(run+d)/u,yb/u],[(run+d)/u,top[i]/u],[run/u,top[i-1]/u]];
-        s>0?bag.quad(q[0],q[1],q[2],q[3],col,l,...uv):bag.quad(q[1],q[0],q[3],q[2],col,l,uv[1],uv[0],uv[3],uv[2]);}
-      // 윗면: 두겁이 없는 담은 겉판 안쪽 틈까지 덮는다
-      if(kit){const V=(k,s)=>[r[k][0]+N[k][0]*W2*s,top[k]-.022,r[k][1]+N[k][1]*W2*s];bag.quad(V(i-1,1),V(i,1),V(i,-1),V(i-1,-1),col,l);}
-      run+=d;}
-    // 두겁, 겉판, 배수공은 부품 상자(kit-rail.js)가 얹는다. 부품을 못 받으면 옛 두겁을 그린다
-    const cope=()=>{const b=new Bag();for(let i=1;i<n;i++)b.bar([r[i-1][0],top[i-1]-.02,r[i-1][1]],[r[i][0],top[i]-.02,r[i][1]],.46,.12,"#c9c6bd");addSolid(r[n>>1][0],r[n>>1][1],b);};if(!window.KitRail?.wall?.(t,h,r,N,lo,top,w,cope,o))cope();
-    for(const [i,j] of [[0,1],[n-1,n-2]]){const e=kit?.035/(Math.hypot(r[i][0]-r[j][0],r[i][1]-r[j][1])||1):0,f=frame(r[i][0]-(r[i][0]-r[j][0])*e,lo[i]-.5,r[i][1]-(r[i][1]-r[j][1])*e,Math.atan2(N[i][1],N[i][0])*180/Math.PI);/* 끝돌(kit-rail.js wallEnds)보다 안쪽에 */bag.box(f,0,0,0,.36,top[i]-lo[i]+.5,.05,col,l,u);}
-    if(KG&&!o.survey)KN.wallLine(KG,r,N,top,w);// 담쟁이는 추정이라 답사한 담에는 얹지 않는다
-    addSolid(r[n>>1][0],r[n>>1][1],bag);cnt("wallM",Math.round(run));}}
-function fence(t,h,P0,o={}){const st=t==="greenmesh"?2:t==="rail"?1.5:2;for(const r of runs(P0,st,o.survey?seen(P0):(x,z)=>clear(x,z,{b:.3,r:t==="guardrail"?.1:.3,w:.5,d:3}),o.survey?1.4:4)){const old=()=>{const bag=new Bag(),y=r.map(p=>gy(p[0],p[1]));h=h||1.1;
+/* 담 한 토막: 두 옆 땅을 재어 낮은 쪽 땅에서 h 만큼 세운다. h 는 점마다, ends 는 끝면이 드러나는가 */
+function wall({t,c,h:h0},r,N,lo,top,ends,o){const n=r.length,bag=new Bag();
+  // 겉판(kit-rail.js)이 덮는 몸체는 무늬 없이 겉판의 평균 밝기로 칠한다. 결 그림에 자리 색을 곱하면 끝면과 틈, 겉판을 안 그리는 200m 밖이 까맣게 보인다
+  const kit=!!window.KitRail?.wall&&!window.KitRail.failed,own=BODY[t]||"#aaa59b",rock=/^(stone|gyeonchi|rubble|boulder|gabion)$/.test(t),old=c!=null?css(c):rock?"#f4f1ea":t==="block"?"#e9e6df":t==="brick"?"#a5674f":"#e4e2dc";
+  const col=!kit?old:c!=null&&/^(stone|brick|render)$/.test(t)?css([16,8,0].reduce((v,k)=>v|Math.round((c>>k&255)*.93)<<k,0)):own,l=kit?-1:rock?L.stone:t==="block"?L.block:L.wall,u=t==="stone"||t==="gyeonchi"?2.2:t==="block"?2:3,w=.17,W2=w+.024;let run=0;
+  for(let i=1;i<n;i++){const a=r[i-1],b=r[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]),ya=lo[i-1]-.5,yb=lo[i]-.5;
+    for(const s of [1,-1]){const A=[a[0]+N[i-1][0]*w*s,a[1]+N[i-1][1]*w*s],B=[b[0]+N[i][0]*w*s,b[1]+N[i][1]*w*s];const q=[[A[0],ya,A[1]],[B[0],yb,B[1]],[B[0],top[i],B[1]],[A[0],top[i-1],A[1]]],uv=[[run/u,ya/u],[(run+d)/u,yb/u],[(run+d)/u,top[i]/u],[run/u,top[i-1]/u]];
+      s>0?bag.quad(q[0],q[1],q[2],q[3],col,l,...uv):bag.quad(q[1],q[0],q[3],q[2],col,l,uv[1],uv[0],uv[3],uv[2]);}
+    // 윗면: 두겁이 없는 담은 겉판 안쪽 틈까지 덮는다
+    if(kit){const V=(k,s)=>[r[k][0]+N[k][0]*W2*s,top[k]-.022,r[k][1]+N[k][1]*W2*s];bag.quad(V(i-1,1),V(i,1),V(i,-1),V(i-1,-1),col,l);}
+    run+=d;}
+  // 두겁, 겉판, 배수공은 부품 상자(kit-rail.js)가 얹는다. 부품을 못 받으면 옛 두겁을 그린다
+  const cope=()=>{const b=new Bag();for(let i=1;i<n;i++)b.bar([r[i-1][0],top[i-1]-.02,r[i-1][1]],[r[i][0],top[i]-.02,r[i][1]],.46,.12,"#c9c6bd");addSolid(r[n>>1][0],r[n>>1][1],b);};if(!window.KitRail?.wall?.(t,h0,r,N,lo,top,w,cope,{...o,ends}))cope();
+  [[0,1],[n-1,n-2]].forEach(([i,j],k)=>{if(!ends[k])return;const e=kit?.035/(Math.hypot(r[i][0]-r[j][0],r[i][1]-r[j][1])||1):0,f=frame(r[i][0]-(r[i][0]-r[j][0])*e,lo[i]-.5,r[i][1]-(r[i][1]-r[j][1])*e,Math.atan2(N[i][1],N[i][0])*180/Math.PI);/* 끝돌(kit-rail.js wallEnds)보다 안쪽에 */bag.box(f,0,0,0,.36,top[i]-lo[i]+.5,.05,col,l,u);});
+  addSolid(r[n>>1][0],r[n>>1][1],bag);cnt("wallM",Math.round(run));}
+const pile=q=>q.t==="gabion"||q.t==="boulder",each=(g,same,fn)=>{for(let i=0,j;i<g.q.length;i=j+1){j=i;while(j+1<g.q.length&&same(g.q[j+1],g.q[i]))j++;fn(g.q[i],i,j);}};
+function* walls(list,zone){for(const g of trace(list,1.5,zone,"wall")){yield;if(!g)continue;const n=g.S.length,lo=[],hi=[];
+    for(let i=0;i<n;i++){const [x,z]=g.S[i],[nx,nz]=g.N[i],a=gy(x+nx*.7,z+nz*.7),b=gy(x-nx*.7,z-nz*.7);lo.push(Math.min(a,b));hi.push(Math.max(a,b));}
+    let top=lo.map((v,i)=>Math.max(v+g.h[i],Math.min(hi[i]+.12,v+g.h[i]*1.7)));for(let k=0;k<4;k++)top=top.map((v,i)=>(top[Math.max(0,i-1)]+v*2+top[Math.min(n-1,i+1)])/4);top=top.map((v,i)=>Math.max(v,lo[i]+Math.min(.3,g.h[i])));
+    // 다른 구역에서 이어지는 담: 먼저 선 쪽의 윗선에 4m 안에서 맞춘다
+    g.pin.forEach((p,k)=>{if(!p||p.kind!=="wall")return;const e=k?n-1:0;if(p.y==null){p.y=top[e];return;}const d=p.y-top[e];if(Math.abs(d)<=.9)top=top.map((v,i)=>v+d*Math.max(0,1-Math.hypot(g.S[i][0]-g.S[e][0],g.S[i][1]-g.S[e][1])/4));});
+    each(g,(a,b)=>a.t===b.t&&a.c===b.c&&a.top===b.top&&a.on===b.on,(q,i,j)=>{const cut=a=>a.slice(i,j+2),r=cut(g.S),l=cut(lo),y=cut(top),o={survey:1,c:q.c,top:q.top,fence:q.fence},ends=[i?pile(g.q[i-1]):g.open[0],j+1<g.q.length?pile(g.q[j+1]):g.open[1]];
+      if(pile(q)&&window.KitRail?.stack?.(q.t,q.h,r,()=>wall(q,r,cut(g.N),l,y,ends,o),o)){cnt("wallM",Math.round(r.length*1.5));return;}wall(q,r,cut(g.N),l,y,ends,o);});}}
+function* fences(list,zone){for(const g of trace(list,1.5,zone,"fence")){yield;if(g)each(g,(a,b)=>a.t===b.t&&a.fh===b.fh&&a.c===b.c&&a.base===b.base,(q,i,j)=>fence(q.t,q.fh,g.S.slice(i,j+2),{survey:1,c:q.c,base:q.base}));}}
+function fence(t,h,r,o={}){const old=()=>{const bag=new Bag(),y=r.map(p=>gy(p[0],p[1]));h=h||1.1;
     const col=o.c!=null?css(o.c):t==="greenmesh"||t==="link"?"#3f7257":t==="guardrail"?"#b9c0c4":"#4a4f52";
     r.forEach((p,i)=>{const a=r[Math.max(0,i-1)],b=r[Math.min(r.length-1,i+1)],f=frame(p[0],y[i]-.3,p[1],Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI),w=t==="guardrail"?.1:.055;bag.box(f,0,0,t==="guardrail"?.08:0,w,(t==="guardrail"?.75:h)+.3,w,col);
       if(!i)return;const q=(k,yy)=>[r[k][0],y[k]+yy,r[k][1]];
       if(t==="greenmesh"||t==="link"){const d=Math.hypot(p[0]-r[i-1][0],p[1]-r[i-1][1]);bag.quad(q(i-1,.06),q(i,.06),q(i,h-.03),q(i-1,h-.03),"#467a5e",L.mesh,[0,0],[d,0],[d,h],[0,h]);bag.bar(q(i-1,h-.05),q(i,h-.05),.045,.045,col);bag.bar(q(i-1,.05),q(i,.05),.03,.03,col);}
       else if(t!=="guardrail")for(const k of [h-.05,h*.62,h*.3])bag.bar(q(i-1,k),q(i,k),.045,.045,col);
       else{bag.bar(q(i-1,.42),q(i,.42),.05,.12,"#cfd5d8");bag.bar(q(i-1,.60),q(i,.60),.05,.12,"#cfd5d8");bag.bar(q(i-1,.53),q(i,.53),.02,.08,"#8f989d");}});
-    addSolid(r[r.length>>1][0],r[r.length>>1][1],bag);};if(!window.KitRail?.fence?.(t,h||1.1,r,old,o))old();cnt("fences");}}
+    addSolid(r[r.length>>1][0],r[r.length>>1][1],bag);};if(!window.KitRail?.fence?.(t,h||1.1,r,old,o))old();cnt("fences");}
+// 생울타리: 1m 마디로 잇는다
+function* hedges(list,zone,rnd){for(const g of trace(list,1,zone,"hedge")){yield;if(!g)continue;for(let i=1;i<g.S.length;i++){const q=g.q[i-1],a=g.S[i-1],b=g.S[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.1)continue;const y0=gy(...a),y1=gy(...b);
+      plantBush(P.hedge,q.si,(a[0]+b[0])/2,(y0+y1)/2-.06,(a[1]+b[1])/2,-Math.atan2(b[1]-a[1],b[0]-a[0]),l*1.03,q.hh*(.95+rnd()*.1)+.06,q.half*2-.2,Math.atan2(y1-y0,l),rnd());cnt("hedgeM");}share();}}
 const PROPS={
   pole:(b,f)=>{b.cyl(f,0,-.3,0,.17,9.3,"#a5a39c",8,{r2:.11});b.box(f,0,8.1,0,1.7,.1,.1,"#77797a");b.box(f,0,7.4,0,1.2,.1,.1,"#77797a");for(const x of [-.75,-.3,.3,.75])b.cyl(f,x,8.2,0,.05,.16,"#d9d6cc",5);b.cyl(f,.32,6.1,0,.2,.8,"#8b9094",8);},
   sign:(b,f)=>{b.cyl(f,0,-.2,0,.035,2.5,"#8b9298",6);b.box(f,0,1.62,-.05,.62,.62,.03,"#2f5f9a",-1,1,{bottom:true});b.box(f,0,1.68,-.068,.5,.08,.005,"#eef0ee");b.box(f,0,1.95,-.068,.36,.16,.005,"#eef0ee");},
@@ -419,14 +482,12 @@ function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.no
     for(let i=0;i<n;i++){if(i%24===0){yield;if(my!==gen)return;}const x=bb[0]+rnd()*(bb[2]-bb[0]),q=bb[1]+rnd()*(bb[3]-bb[1]);if(!pip(x,q,P0)||treeNear(x,q,gap*.82)||!clear(x,q,TREE_OK)||window.Survey?.cut("tree",x,q))continue;
       let m=rnd()*sum,k=0;while(k<sp.length-1&&(m-=mix[k])>0)k++;const e=Math.min(1,edge(x,q,P0)/6);plantTree(sp[k],x,q,(h0+(h1-h0)*rnd())/10*(.82+.18*e),rnd(),rnd);}
     share();}
-  for(const [si,h,w,f] of J.hedges||[]){const P0=poly(f);yield;let run=0;for(let i=1;i<P0.length;i++){const a=P0[i-1],b=P0[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(l)),dx=(b[0]-a[0])/l,dz=(b[1]-a[1])/l;if(l<.3)continue;
-        for(let k=0;k<n;k++){let x=a[0]+dx*l*(k+.5)/n,q=a[1]+dz*l*(k+.5)/n;const o={b:w/20+.1,r:.3,w:w/20+.1,d:2.2},v=[0,.4,-.4,.8,-.8,1.2,-1.2].find(v=>clear(x-dz*v,q+dx*v,o));if(v===undefined)continue;x-=dz*v;q+=dx*v;const s=l/n/2,y0=gy(x-dx*s,q-dz*s),y1=gy(x+dx*s,q+dz*s);
-          plantBush(P.hedge,si,x,(y0+y1)/2-.06,q,-Math.atan2(dz,dx),l/n*1.03,h/10*(.95+rnd()*.1)+.06,w/10,Math.atan2(y1-y0,s*2),rnd());run++;}}cnt("hedgeM",run);share();}
+  yield* hedges((J.hedges||[]).map(([si,h,w,f])=>({P:poly(f),si,hh:h/10,half:w/20+.1})),z.id,rnd);
   for(const [si,g10,h10,f] of J.shrubs||[]){const P0=poly(f),bb=box2(P0),gap=Math.max(.8,g10/10)*(LOW?1.2:1),h=h10?h10/10:[.6,.75,.95,.9][si];let row=0;
     for(let q=bb[1];q<=bb[3];q+=gap*.87,row++){for(let x=bb[0]+(row%2)*gap/2;x<=bb[2];x+=gap){const X=x+(rnd()-.5)*gap*.45,Z=q+(rnd()-.5)*gap*.45;if(!pip(X,Z,P0)||!clear(X,Z,PLANT_OK))continue;const s=gap*(1.12+rnd()*.35);plantBush(P.shrub,si,X,gy(X,Z)-.08,Z,rnd()*6.28,s,h*(.8+rnd()*.4)+.08,s*(.9+rnd()*.2),0,rnd());cnt("shrubs");}yield;}if(KG){const ok=(a,b)=>clear(a,b,PLANT_OK);if(si!==2&&bb[2]-bb[0]+bb[3]-bb[1]>7)KN.edging(KG,P0,ok);cnt("stones",KN.stones(KG,P0,ok));}share();}
-  const sv=!!J.survey,tint=c=>c==null||c<0?undefined:c;
-  for(const [t,h,f,c,top,on] of J.walls||[]){wall(WT[t],h/10,poly(f),{survey:sv,c:tint(c),top:TOP[top||0],fence:on?{t:FT[on[0]],h:on[1]/10,c:tint(on[2])}:null});yield;}
-  for(const [t,h,f,c,base] of J.fences||[]){fence(FT[t],h/10,poly(f),{survey:sv,c:tint(c),base:(base||0)/10});yield;}
+  const tint=c=>c==null||c<0?undefined:c;
+  yield* walls((J.walls||[]).map(([t,h,f,c,top,on,stay])=>({P:poly(f),t:WT[t],h:h/10,half:.21,c:tint(c),top:TOP[top||0],on:""+(on||""),fence:on?{t:FT[on[0]],h:on[1]/10,c:tint(on[2])}:null,stay})),z.id);
+  yield* fences((J.fences||[]).map(([t,h,f,c,base,stay])=>({P:poly(f),t:FT[t],fh:h/10,half:.06,c:tint(c),base:(base||0)/10,stay})),z.id);
   for(const s of J.stairs||[]){stair(s);yield;}
   for(const fam in J.kit||{})yield* parts(fam,J.kit[fam],z);for(const p of J.props||[]){prop(PT[p[0]],p[1]/10,p[2]/10,p[3]);yield;}
   if(my!==gen)return;
@@ -473,7 +534,7 @@ function tick(){try{if(document.hidden)return;const [x,z]=near(),now=performance
   ST.shown=Object.fromEntries(Object.entries(P).map(([k,p])=>[k,p.shown||0]));ST.loaded=API.zones.filter(q=>q.state==="ready").length;ST.roofLeft=roofQ.filter(q=>!q.done).length;
 }catch(e){ST.error=String(e&&e.stack||e);if((ST.errors=(ST.errors||0)+1)<4)console.warn("[dress]",e);}}
 let idleDone=false;
-function reset(){gen++;for(const b of KP.splice(0))b.remove();KG?.remove();KG=KN?.group("dressing")||null;SPOT.clear();PRUNED.clear();for(const p of Object.values(P))p.dispose();for(const s of solid.values()){s.vis?.remove();s.mesh?.removeFromParent();s.mesh?.geometry.dispose();}solid.clear();for(const d of decals.values()){d.v?.remove();d.m?.removeFromParent();d.m?.geometry.dispose();}decals.clear();roofQ.length=roofQ.kr=0;parkQ.length=0;roofs.clear();busy=roofBusy=false;for(const k of Object.keys(ST))delete ST[k];lx=lz=1e9;}
+function reset(){gen++;for(const b of KP.splice(0))b.remove();KG?.remove();KG=KN?.group("dressing")||null;SPOT.clear();PRUNED.clear();for(const p of Object.values(P))p.dispose();for(const s of solid.values()){s.vis?.remove();s.mesh?.removeFromParent();s.mesh?.geometry.dispose();}solid.clear();for(const d of decals.values()){d.v?.remove();d.m?.removeFromParent();d.m?.geometry.dispose();}decals.clear();roofQ.length=roofQ.kr=0;parkQ.length=0;PIN.clear();API.short.length=0;roofs.clear();busy=roofBusy=false;for(const k of Object.keys(ST))delete ST[k];lx=lz=1e9;}
 // 자료를 다시 읽어 처음부터 짓는다(차는 CampusCars 에 이미 등록되어 그대로 둔다)
 API.rebuild=async function(){const again=!!A;reset();const my=gen;await new Promise(ok=>run("DRESS-masks",(function*(){yield* masks();ok();})()));if(my!==gen)return;pools();
   A=await (await fetch("dressing/index.json"+V)).json();if(my!==gen)return;API.zones=A.zones.map(z=>Object.assign({state:"wait"},z));ST.again=again;if(!timer)timer=setInterval(tick,400);tick();API.ready=true;};

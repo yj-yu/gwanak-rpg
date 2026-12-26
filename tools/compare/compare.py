@@ -34,7 +34,8 @@ def sync():
 lock=open(CMP+'/lock','a')
 for p in L:
     n,x,z,yaw=p[:4]
-    for tryn in range(80):
+    while os.path.exists(CMP+'/swap') or os.path.exists(CMP+'/hold'):time.sleep(3)# 서버를 갈아타려는 동안은 줄에 서지 않는다
+    for tryn in range(200):
         fcntl.flock(lock,fcntl.LOCK_EX)
         if os.path.exists(CMP+'/port'):break
         fcntl.flock(lock,fcntl.LOCK_UN);time.sleep(10)

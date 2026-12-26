@@ -40,8 +40,8 @@ API.lot=(x,z)=>LOT.some(({p,x0,x1,z0,z1})=>{if(x<x0||x>x1||z<z0||z>z1)return fal
 API.skips=D.skip||[];// 일부만 보도와 겹치는 보행로: [길 번호, 그리지 않을 토막 번호들]
 API.apply=map=>{for(const [r,w] of D.ways||[])if(map.r[r])map.r[r].width=w;// 잰 보행로와 계단 폭
   for(const i of D.gone||[])if(map.b[i])map.b[i].p=[];// 지도에는 있지만 실물에 없는 건물: 외곽선을 비워 세우지 않는다(번호는 그대로)
-  for(const [r,f] of D.paths||[])if(map.r[r])map.r[r].displayPath=line(f);};
-API.cut=(k,x,z)=>{const b=typeof k==="number"?k:BIT[k]||0;return (API.mask&b)!==0&&hit(CUT,x,z,v=>(v&b)!==0)!==0;};
+  for(const [r,f] of D.paths||[]){const q=map.r[r];if(q)q[/^(footway|path|pedestrian|steps|cycleway|track)$/.test(q.t)?"p":"displayPath"]=line(f);}};// 보행로는 걷는 길까지 옮긴다(양 끝은 원래 점)
+API.cut=(k,x,z,not=0)=>{const b=typeof k==="number"?k:BIT[k]||0;return (API.mask&b)!==0&&hit(CUT,x,z,v=>(v&b)!==0&&!(v&not))!==0;};// not: 이 종류까지 같이 빼는 줄(담 자리)은 세지 않는다
 for(let i=0,L=D.lamps||[];i<L.length;i+=3)API.lamps.push([L[i]/10,L[i+1]/10,L[i+2]/10]);// 답사로 놓은 등의 머리 [x,z,높이]
 API.pave=(x,z)=>WALK.size?hit(WALK,x,z,()=>true):0;API.walks=D.walks.map(([t,w,f])=>({t,w:w/10,p:line(f)}));
 })(typeof window==="undefined"?globalThis:window);
