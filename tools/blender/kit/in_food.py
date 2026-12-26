@@ -143,22 +143,43 @@ def corner_table(b, l, top, edge, legc, lw=.052, ld=.026, inset=.012, T=.027, ma
         for ax, sx in ((0, 1), (1, -1)): x = sx*(inset+lw/2); ext(b, [(-T-.045, x-.010), (-T-.045, x+.010), (-T-.002, x+.010), (-T-.002, x-.010)], "y", inset+ld, -inset-ld, (ax, 1, 0), (ax, 1, 1), legmat, legc, False)
 
 
-@P(G, "table-snuco", "S", nominal=(1.2, .75, .72), stretch="xyz", tint="상판 #edebe5(흰색)", use="size [길이, 0.72, 폭]. 4인 1.2 x 0.75, 둘을 이어 붙여 줄을 만든다")
+@P(G, "table-snuco", "S", nominal=(1.2, .72, .75), stretch="xyz", tint="상판 #edebe5(흰색)", use="size [길이, 0.72, 폭]. 4인 1.2 x 0.75, 둘을 이어 붙여 줄을 만든다")
 def _(b, l):
     """생협 식당 식탁: 흰 상판 27mm 와 갈색 옆띠, 귀퉁이에 선 은회색 납작 다리(52 x 26), 상판 밑 보"""
     corner_table(b, l, TINT, "#8a5f42", "#a9aeb0")
 
 
-@P(GD, "table-oakw", "S", nominal=(1.2, .75, .72), stretch="xyz", tint="상판 #c08a4a(참나무)", use="size [길이, 0.72, 폭]. 두레미담과 4층 푸드코트")
+@P(GD, "table-oakw", "S", nominal=(1.2, .72, .75), stretch="xyz", tint="상판 #c08a4a(참나무)", use="size [길이, 0.72, 폭]. 두레미담과 4층 푸드코트")
 def _(b, l):
     """참나무 무늬 상판과 흰 네모 철제 틀 식탁"""
     corner_table(b, l, TINT, "#a9743c", "#e6e6e2", .040, .040, .006, .028, "wood")
 
 
-@P(G, "table-oakd", "S", nominal=(1.2, .8, .73), stretch="xyz", tint="상판과 다리 #c99a5a(밝은 참나무)", use="size [길이, 0.73, 폭]. 교직원 식당")
+@P(G, "table-oakd", "S", nominal=(1.2, .73, .8), stretch="xyz", tint="상판과 다리 #c99a5a(밝은 참나무)", use="size [길이, 0.73, 폭]. 교직원 식당")
 def _(b, l):
     """통나무 느낌 식탁: 두꺼운 참나무 상판(35mm)과 65mm 각재 다리"""
     corner_table(b, l, TINT, TINT, "@#f0ece4", .065, .065, .020, .035, "wood", "wood", TINT)
+
+
+@P(G, "table-oakt", "S", nominal=(1.2, .72, .75), stretch="xyz", tint="나무 살 #b98a4e", use="학생회관 데크. size [길이, 0.72, 폭]")
+def _(b, l):
+    """바깥 데크 식탁: 검은 네모 철제 틀과 나무 살 상판"""
+    corner_table(b, l, TINT, "#8a6236", "#1c1d1f", .038, .038, .004, .026, "wood")
+
+
+@P(G, "chair-slat", "S", tint="나무 살 #b98a4e", use="학생회관 데크. 0.46 x 0.84 x 0.52")
+def _(b, l):
+    """바깥 데크 의자: 검은 네모관 틀, 가로 살 등판과 앉음판"""
+    k = "#1c1d1f"; w = .024
+    for s in (-1, 1):
+        x = s*.215; bar(b, (x, -.225, 0), (x, -.225, .44), w, w, "panel", k, up=(0, 1, 0)); bar(b, (x, .205, 0), (x, .205, .44), w, w, "panel", k, up=(0, 1, 0)); bar(b, (x, .205, .43), (x, .285, .84), w, w, "panel", k, up=(0, 1, 0)); bar(b, (x, -.225, .428), (x, .215, .428), w, w, "panel", k)
+    for y in (-.225, .205): bar(b, (-.215, y, .428), (.215, y, .428), w, w, "panel", k)
+    bar(b, (-.215, .285, .83), (.215, .285, .83), w, w, "panel", k)
+    n = (6, 6, 1)[l]
+    for i in range(n): b.box(.41, .40/n-(.012 if n > 1 else 0), .014, (0, -.195+.40*(i+.5)/n-.005, .436), mat="wood", color=TINT, bevel=.002 if l == 0 else 0)
+    m = (5, 5, 1)[l]
+    for i in range(m): t = (i+.5)/m; b.box(.41, .014, .32/m-(.012 if m > 1 else 0), (0, .222+.056*t-.016, .49+.32*i/m), (-11, 0, 0), "wood", TINT, bevel=.002 if l == 0 else 0)
+
 
 
 @P(GD, "chair-rib", "M", tint="앉음판 #e8b922(노랑), #e08a35(주황)", use="두레미담 의자. 식탁 옆에 0.58m 간격")
@@ -173,7 +194,7 @@ def _(b, l):
     if l < 2:
         for i in range((7, 5)[l]):
             u = lerp(-.27, .27, i/((7, 5)[l]-1)); q = [Vector(fn(u, s)) for s in (.455, .50, .56, .605)]; f = Vector((0, -1, .22)).normalized()
-            for g, col in ((-.0010, "@#c9c9c9"),): V = [p+f*.0012+Vector((sx*.007, 0, 0)) for p in q for sx in (-1, 1)]; b.raw([v[:] for v in V], [[2*j, 2*j+1, 2*j+3, 2*j+2] for j in range(3)], "plastic", col, 70)
+            for g, col in ((-.0010, "@#c9c9c9"),): V = [p+f*(.0012, .0045)[l]+Vector((sx*.007, 0, 0)) for p in q for sx in (-1, 1)]; b.raw([v[:] for v in V], [[2*j, 2*j+1, 2*j+3, 2*j+2] for j in range(3)], "plastic", col, 70)
     for s in (-1, 1): bent(b, [(s*.225, -.222, .010), (s*.190, -.180, .430), (s*.186, .125, .421), (s*.216, .255, .010)], .0100, "chrome", c, fillet=.040); foot(b, (s*.225, -.222, 0), .013, .020); foot(b, (s*.216, .255, 0), .013, .020)
     if l < 2: [rod(b, (-.188, y, .4235), (.188, y, .4235), .0085, (8, 5)[l], "chrome", c, False) for y in (-.125, .080)]
 
@@ -199,7 +220,7 @@ def _(b, l):
 
 
 # ── 배식대 ─────────────────────────
-@P(GS, "serve-front", "S", nominal=(1.6, 0, 0), stretch="x", tint="상판 석재 #4a4d50(짙은 회색 화강석), #dedcd6(흰 인조대리석)", use="size [길이,1,1]. 깊이 0.80, 높이 0.90. 앞면이 +z. 위에 pan-*, serve-glass 를 얹는다")
+@P(GS, "serve-front", "S", nominal=(1.6, 0, 0), stretch="x", tint="상판 석재 #4a4d50(짙은 회색 화강석), #dedcd6(흰 인조대리석)", use="size [길이,1,1]. 깊이 0.80, 높이 0.90. 앞면이 +z. 음식통 pan-* 은 y 0.90, 뒤로 0.11, 양 끝 0.15 안쪽부터 0.36 간격, serve-glass 는 앞으로 0.10")
 def _(b, l):
     """배식대 앞면: 가로 골이 진 스테인리스 판, 걸레받이, 두께 60mm 석재 상판(앞으로 40mm)"""
     A, B = (0, 0, .5), (1, 0, .5); n = (17, 9, 0)[l]; y = -.36
@@ -209,8 +230,10 @@ def _(b, l):
         b.anchor(ax, 0, .5)
         if l < 2: b.box(.030, .016, .705, (s*.015, y-.006, .115), mat="stainless", color="#d3d7d9", bevel=.002 if l == 0 else 0)
         b.quad(*([(s*.0005, .36, .10), (s*.0005, y, .10), (s*.0005, y, .84), (s*.0005, .36, .84)] if s > 0 else [(s*.0005, y, .10), (s*.0005, .36, .10), (s*.0005, .36, .84), (s*.0005, y, .84)]), mat="stainless", color=SUSD)
-    ext(b, [(y+.05, 0), (.34, 0), (.34, .115), (y+.05, .115)], "x", .004, -.004, A, B, "dark", "#2a2c2e"); t = .060; e = .004 if l < 2 else 0
-    ext(b, [(-.40, .840), (.40, .840), (.40, .840+t), (-.40+e, .840+t), (-.40, .840+t-e)] if e else [(-.40, .84), (.40, .84), (.40, .84+t), (-.40, .84+t)], "x", 0, 0, A, B, "granite", TINT, True, 30)
+    ext(b, [(y+.05, 0), (.34, 0), (.34, .115), (y+.05, .115)], "x", .004, -.004, A, B, "dark", "#2a2c2e"); t = .060; e = .004 if l < 2 else 0; ys = -.165  # 앞 0.235 는 석재 선반, 그 뒤는 음식통이 앉는 스테인리스 자리
+    ext(b, [(-.40, .840), (ys, .840), (ys, .840+t), (-.40+e, .840+t), (-.40, .840+t-e)] if e else [(-.40, .84), (ys, .84), (ys, .84+t), (-.40, .84+t)], "x", 0, 0, A, B, "granite", TINT, True, 30)
+    b.raw([(0, ys, .775), (0, .385, .775), (0, ys, .775), (0, .385, .775)], [[0, 2, 3, 1]], "stainless", "#9aa0a3", anchors=[A, A, B, B]); ext(b, [(.372, .10), (.40, .10), (.40, .90), (.372, .90)], "x", 0, 0, A, B, "stainless", SUS)
+    for ax, s in ((0, 1), (1, -1)): b.anchor(ax, 0, .5); b.box(.13, .56, .135, (s*.065, .11, .765), mat="stainless", color="#cfd3d5", open="-z")
     if l == 0: ext(b, [(-.385, .826), (-.365, .826), (-.365, .840), (-.385, .840)], "x", 0, 0, A, B, "stainless", SUSD)
 
 
@@ -228,8 +251,20 @@ def _(b, l):
     if l < 2: ext(b, [(.060, .418), (.084, .418), (.084, .431), (.060, .431)], "x", .08, -.08, A, B, "alu", ALU, True); b.raw([(.085, .063, .4175), (.085, .081, .4175), (-.085, .063, .4175), (-.085, .081, .4175)], [[0, 1, 3, 2]], "lamp", "#fff3dd", anchors=[A, A, B, B])
 
 
+@P(GS, "shutter", "S", nominal=(3, 0, 0), stretch="x", ground=False, tint="살 #c3c7c9(은색), #8f9497(회색)", use="닫힌 셔터. 높이 0.90, 원점은 아래 가운데, 앞이 +z. size [길이,1,1]")
+def _(b, l):
+    """닫힌 알루미늄 셔터: 둥근 살 스물둘과 아래 막대"""
+    n = (22, 11, 0)[l]
+    if n:
+        h = .85/n; P_ = [(0, .05)]
+        for i in range(n): z = .05+h*i; P_ += [(-.010, z+h*.25), (-.010, z+h*.72), (0, z+h)]
+        skin(b, P_, mat="alu", color=TINT, smooth=50)
+    else: skin(b, [(-.006, .05), (-.006, .90)], mat="alu", color=TINT)
+    ext(b, [(-.018, 0), (.012, 0), (.012, .055), (-.018, .055)], "x", 0, 0, (0, 0, .5), (1, 0, .5), "alu", ALU, True)
+
+
 def pan_part(id, kind, w=.325, d=.530, doc=""):
-    @P(GS, id, "S", tint="", use="배식대 상판 윗면(y 0.90)에. 폭 0.33, 깊이 0.53. 나란히 0.36 간격", ground=False)
+    @P(GS, id, "S", tint="", use="serve-front 의 y 0.90, 뒤로 0.11 자리에. 폭 0.33, 깊이 0.53. 나란히 0.36 간격", ground=False)
     def _(b, l): filled(b, l, w, d, .11, (0, 0, .001), kind, seed=sum(map(ord, id))); (l == 0 and (b.tube([(w*.18, d*.05, .0), (w*.30, -d*.32, .10), (w*.34, -d*.52, .13)], .0045, 6, "chrome", "#c9cdcf"), b.lathe([(.0, -.004), (.030, .004), (.034, .014)], 10, (w*.16, d*.09, -.004), (20, 0, 0), "chrome", "#c9cdcf", "none", smooth=70)))
     _.__doc__ = doc
 for _i, _k, _d in (("pan-rice", "rice", "밥통(흰밥)"), ("pan-soup", "soup", "찌개 통(두부와 파)"), ("pan-kimchi", "kimchi", "김치 통"), ("pan-namul", "namul", "나물 통"), ("pan-meat", "meat", "불고기 통"), ("pan-fry", "fry", "튀김 통"), ("pan-salad", "salad", "샐러드 통"), ("pan-stew", "stew", "국 통(된장국)")):
@@ -258,7 +293,7 @@ def trays(b, l, k, at, w=.44, d=.33, pitch=.0165, color=TRAY, a=0, seed=1):
             with b.at((R.random()*.004-.002, R.random()*.004-.002, z)): body(b, w, d, [(.018, 0), (.002, pitch*.42), (0, pitch*.92)]+([(.004, pitch), (.020, pitch*.35)] if i == k-1 else []), r, 2, color=color if i % 5 else shade(color, .92), caps="top" if i == k-1 else "none", smooth=85)
 
 
-@P(GS, "tray-stack", "M", tint="식판 #a06a66(분홍 갈색), #8a5a3a(갈색), #26231f(검정)", use="원점은 바닥 가운데. 44 x 33cm, 스물네 장(높이 0.40)")
+@P(G, "tray-stack", "M", tint="식판 #a06a66(분홍 갈색), #8a5a3a(갈색), #26231f(검정)", use="원점은 바닥 가운데. 44 x 33cm, 스물네 장(높이 0.40)")
 def _(b, l):
     """겹쳐 쌓은 멜라민 식판 스물네 장"""
     trays(b, l, 24, (0, 0, 0), color=TINT)
@@ -343,6 +378,63 @@ def _(b, l):
     meal(b, l, TRAY)
 
 
+@P(G, "meal-bibim", "M", use="식탁이나 배식대 윗면에. 43 x 33cm", ground=False)
+def _(b, l):
+    """비빔밥 한 상: 큰 그릇에 나물 다섯 색과 달걀 노른자, 국, 김치와 단무지"""
+    tray(b, l, .43, .33, TRAY); z = .005; x, y, r = -.075, .010, .098; bowl(b, r, .078, (x, y, z), l); n = (6, 3, 1)[l]; zz = z+.060
+    heap(b, 0, 0, zz-.004, .010, (4, 3, 2)[l], FOOD["rice"][0], (x, y), .3, r*.90, 1)
+    S = (("#c9502a", "#d9683a"), ("#4a7a30", "#3b6526"), ("#e6b53a", "#eec75a"), ("#6d4027", "#83502f"), ("#efe7d2", "#e4d8ba"), ("#5b8a38", "#79a64c"))
+    R = random.Random(3)
+    for i, pal in enumerate(S):  # 부채꼴로 얹은 고명
+        a0 = 2*pi*i/6; V, K = [(x, y, zz+.018)], [srgb(pal[0])]
+        for j in (1, 2):
+            for k in range(n+1): a = a0+2*pi/6*(k/n)*.94; q = r*.80*j/2; V.append((x+q*cos(a), y+q*sin(a), zz+.018-.006*(j-1)+(R.random()-.5)*.005*(l == 0))); K.append(srgb(R.choice(pal))*(.85+.25*R.random()))
+        F = [[0, 1+k, 2+k] for k in range(n)]+[[1+k, n+2+k, n+3+k, 2+k] for k in range(n)]; b.raw(V, F, "plastic", "#ffffff", 60, colors=[np.clip(c, 0, 1) for c in K])
+        if l == 0: [lump(b, .030, .006, .006, (x+r*.52*cos(a0+.2+.2*k)+.004*R.random(), y+r*.52*sin(a0+.2+.2*k), zz+.018), (0, 0, math.degrees(a0)+R.random()*60), "plastic", R.choice(pal)) for k in range(5)]
+    b.lathe([(.030, 0), (.026, .006), (0, .008)], (14, 8, 5)[l], (x, y, zz+.018), mat="plastic", color="#f6f3ea", caps="none", smooth=70); b.lathe([(.016, 0), (.012, .007), (0, .010)], (12, 7, 5)[l], (x, y, zz+.024), mat="plastic", color="#f2a81e", caps="none", smooth=70)
+    dish(b, l, .062, .054, (.125, -.070, z), "stew", 2, .72); dish(b, l, .042, .026, (.105, .085, z), "kimchi", 3); dish(b, l, .042, .026, (.180, .055, z), "namul", 4); spoons(b, (.196, -.045, z), l, 4)
+
+
+@P(G, "meal-gimbap", "M", use="식탁이나 배식대 윗면에. 43 x 33cm", ground=False)
+def _(b, l):
+    """김밥 한 상: 긴 접시에 썬 김밥 열 조각, 장국, 단무지와 김치"""
+    tray(b, l, .43, .33, TRAY); z = .005; plate(b, .105, .016, (-.060, .030, z), l, sx=1.15); R = random.Random(6); n = (14, 9, 6)[l]
+    for i in range(10):
+        j, k = i % 5, i//5; x, y = -.130+.035*j, .062-.066*k; t = 58
+        with b.at((x, y, z+.030), (0, t, 6*(k*2-1))):
+            b.cyl(.024, .016, (0, 0, -.008), mat="plastic", color="#1e2418", n=n, caps="none"); b.lathe([(.0238, .0081), (0, .0082)], n, mat="plastic", color="#f7f4ea", caps="none")
+            if l < 2: [b.cyl(.0052, .0006, (.0085*cos(2.1*q), .0085*sin(2.1*q), .0080), mat="plastic", color=c, n=(6, 4)[l], caps="top") for q, c in enumerate(("#e8b52e", "#d8602c", "#3f7a2c"))]; (l == 0) and b.cyl(.0045, .0006, (0, 0, .0080), mat="plastic", color="#8a4a2c", n=5, caps="top")
+    dish(b, l, .062, .054, (.125, -.070, z), "stew", 2, .72); dish(b, l, .042, .026, (.110, .085, z), "kimchi", 3); bowl(b, .042, .026, (.180, .045, z), l); (l < 2) and [b.cyl(.013, .003, (.180+.012*cos(2.1*q), .045+.012*sin(2.1*q), z+.014+.003*q), (R.random()*16, 0, 0), "plastic", "#f0c838", (10, 6)[l], caps="top") for q in range(4)]; spoons(b, (.196, -.055, z), l, 4)
+
+
+@P(G, "meal-cutlet", "M", use="식탁 윗면에. 43 x 33cm", ground=False)
+def _(b, l):
+    """돈가스 한 상: 큰 접시에 썬 돈가스와 양배추채, 소스, 밥, 장국, 김치"""
+    tray(b, l, .43, .33, TRAY); z = .005; plate(b, .112, .020, (-.055, .035, z), l, sx=1.12); R = random.Random(8)
+    for i in range((6, 6, 1)[l]):
+        w = .024 if l < 2 else .150; x = -.115+.027*i if l < 2 else -.05
+        with b.at((x, .010, z+.012), (0, 0, 8)): b.box(w, .092, .022, (0, 0, 0), mat="plastic", color=("#c5842f", "#b97828", "#cd8f3a")[i % 3], bevel=.004 if l == 0 else 0); (l == 0) and b.quad((w/2+.0004, -.043, .004), (w/2+.0004, .043, .004), (w/2+.0004, .043, .018), (w/2+.0004, -.043, .018), "plastic", "#f0dfb4")
+    heap(b, 0, 0, z+.010, .034, (5, 3, 2)[l], ("#dfe8c2", "#cfdda8", "#eef2d8"), (-.030, .098), .8, .046, 4); (l < 2) and b.lathe([(.030, 0), (0, .001)], (12, 7)[l], (.028, .020, z+.011), mat="plastic", color="#4a2415", caps="none")
+    dish(b, l, .055, .050, (-.150, -.095, z), "rice", 1, .74); dish(b, l, .062, .054, (.125, -.070, z), "stew", 2, .72); dish(b, l, .042, .026, (.150, .080, z), "kimchi", 3); spoons(b, (.196, -.045, z), l, 4)
+
+
+@P(G, "tea-set", "S", tint="찻물 #8f9a34(녹차), #d98a26(유자차)", use="찻상 윗면에. 34 x 24cm", ground=False)
+def _(b, l):
+    """차 한 상: 검은 나무 쟁반, 회청색 도자 주전자와 잔 둘, 찻물"""
+    tray(b, l, .34, .24, "#2e2620", .016, .020); z = .005; g = "#8fa39a"; n = (18, 10, 6)[l]
+    b.lathe([(.034, 0), (.056, .018), (.060, .040), (.046, .070), (.024, .080), (.022, .084), (.008, .090), (.010, .100)], n, (-.085, .015, z), mat="tile", color=g, caps="both", smooth=70); b.tube(spline([(-.030, .015, z+.035), (-.005, .015, z+.050), (.010, .015, z+.078)], (3, 1, 1)[l]), .0085, (8, 5, 4)[l], "tile", g); bent(b, [(-.138, .015, z+.062), (-.176, .015, z+.060), (-.172, .015, z+.022), (-.140, .015, z+.020)], .0055, "tile", g, fillet=.02, up=(0, 1, 0))
+    for x, y in ((.075, -.045), (.105, .055)): b.lathe([(.020, 0), (.034, .022), (.037, .052), (.034, .052), (.031, .034)], n, (x, y, z), mat="tile", color=g, caps="bottom", smooth=70); b.lathe([(.0325, .042), (0, .0422)], n, (x, y, z), mat="tile", color=TINT, caps="none")
+
+
+
+@P(G, "meal-done", "M", use="다 먹은 상. 식탁 윗면에", ground=False)
+def _(b, l):
+    """다 비운 상차림: 겹친 빈 그릇과 접시, 놓인 수저, 구긴 냅킨"""
+    tray(b, l, .43, .33, TRAY); z = .005; bowl(b, .098, .078, (-.075, .010, z), l); bowl(b, .062, .054, (.125, -.070, z), l); bowl(b, .042, .026, (.105, .085, z), l); bowl(b, .042, .026, (.105, .085, z+.012), l); lump(b, .060, .050, .030, (.180, .050, z+.012), (12, 20, 30), "paper", "#f3f2ee")
+    n = (16, 10, 6)[l]; b.lathe([(.060, .0), (.0, .0005)], n, (-.075, .010, z+.012), mat="plastic", color="#c98a5a", caps="none"); b.lathe([(.040, 0), (0, .0005)], n, (.125, -.070, z+.010), mat="plastic", color="#a8713f", caps="none")
+    with b.at((-.070, .0, z+.050), (0, 28, 24)): spoons(b, (0, 0, 0), l, 0)
+
+
 @P(G, "meal-dark", "M", use="교직원 식당 식탁 윗면에. 45 x 34cm", ground=False)
 def _(b, l):
     """교직원 식당 상차림: 검은 나무결 쟁반, 흰 그릇 여섯"""
@@ -360,6 +452,39 @@ def _(b, l):
         if l < 2: body(b, w, d, [(0, h*.985), (.004, h*.985+.0006)], .014, (2, 1)[l], (x, y, 0), color="#d5d4cf", caps="top")
         if f and f != "salad": pal, rough, bit, bp = FOOD[f]; heap(b, w-.02, d-.02, h*.99, .020 if f != "rice" else .030, (6, 4, 1)[l], pal, (x, y), rough, seed=i+3); (l == 0 and bp and bits(b, 9, (x-w*.35, y-d*.35, x+w*.35, y+d*.35), h+.010, max(.010, bit*.8), bp, i))
     dish(b, l, .066, .062, (.100, -.055, h*.7), "stew", 2, .72, "#f1f0ec", None); spoons(b, (.215, -.02, .001), l, 0)
+
+
+def pot(b, l, at, kind, seed=4, r=.074):
+    """받침에 올린 뚝배기와 국물"""
+    n = (16, 10, 6)[l]; x, y, z = at; b.cyl(.095, .010, at, mat="wood", color="#8a5f3f", n=n); b.lathe([(.055, .0), (.078, .030), (.080, .062), (.074, .066), (.070, .050)], n, (x, y, z+.010), mat="tile", color="#2d2723", caps="bottom", smooth=60)
+    pal, bp = {"tofu": (FOOD["soup"][0], ("#f6f1e4", "#5b8a38", "#f1c44a")), "guk": (("#e9e2d0", "#f1ebdb", "#dcd2bb"), ("#b98a6a", "#6f9a4a", "#c9a184")), "bul": (("#6d4027", "#83502f", "#5a3320"), ("#8a5a3a", "#e6dcc4", "#6f9a4a", "#5a3320"))}[kind]
+    heap(b, 0, 0, z+.058, .004 if kind != "bul" else .016, (6, 4, 2)[l], pal, (x, y), .3, .071, seed); (l == 0 and bits(b, 12, (x-.042, y-.042, x+.042, y+.042), z+(.060 if kind != "bul" else .066), .014, bp, seed+1))
+
+
+@P(GD, "meal-gukbap", "M", use="제3식당. 43 x 33cm", ground=False)
+def _(b, l):
+    """돼지국밥 한 상: 분홍 갈색 식판, 뽀얀 국물 뚝배기, 밥, 깍두기, 부추"""
+    tray(b, l, .43, .33, TRAY); z = .005; pot(b, l, (-.035, .040, z), "guk"); dish(b, l, .055, .050, (.130, -.070, z), "rice", 1, .74); dish(b, l, .042, .026, (.140, .075, z), "kimchi", 3); dish(b, l, .042, .026, (-.150, -.085, z), "namul", 4); spoons(b, (.030, -.115, z), l, 88)
+
+
+@P(GD, "meal-bulgogi", "M", use="제3식당. 43 x 33cm", ground=False)
+def _(b, l):
+    """뚝배기 불고기 한 상: 분홍 갈색 식판, 자작한 불고기 뚝배기, 밥, 김치, 샐러드"""
+    tray(b, l, .43, .33, TRAY); z = .005; pot(b, l, (-.035, .040, z), "bul", 7); dish(b, l, .055, .050, (.130, -.070, z), "rice", 1, .74); dish(b, l, .042, .026, (.140, .075, z), "kimchi", 3); dish(b, l, .046, .030, (-.150, -.080, z), "salad", 4); spoons(b, (.030, -.115, z), l, 88)
+
+
+@P(GD, "meal-udon", "M", use="푸드코트. 44 x 32cm", ground=False)
+def _(b, l):
+    """돈가스와 우동: 갈색 쟁반, 우동 그릇, 썬 돈가스 접시, 단무지"""
+    tray(b, l, .44, .32, "#6b4a35"); z = .005; x, y, r = -.105, .020, .092; bowl(b, r, .075, (x, y, z), l, "#26231f", None); R = random.Random(5); n = (18, 11, 6)[l]
+    b.lathe([(r*.86, 0), (0, .0004)], n, (x, y, z+.055), mat="plastic", color="#a8743c", caps="none")
+    if l < 2:
+        for i in range((9, 5)[l]): a = R.random()*pi; o = (R.random()-.5)*.07; p = [(x+cos(a)*t-sin(a)*o, y+sin(a)*t+cos(a)*o, z+.056+.004*(1-abs(t)/.07)) for t in (-.06, -.02, .02, .06)]; b.tube(p, .0042, (5, 3)[l], "plastic", "#f1ead6")
+        for q, c in ((.6, "#e8e2d4"), (2.4, "#5b8a38"), (4.3, "#d8602c")): b.cyl(.016, .004, (x+.045*cos(q), y+.045*sin(q), z+.058), mat="plastic", color=c, n=(10, 6)[l], caps="top")
+    plate(b, .098, .018, (.105, .040, z), l, "#f1f0ec", None)
+    for i in range((5, 5, 1)[l]): w = .024 if l < 2 else .125; b.box(w, .080, .021, (.050+.027*i if l < 2 else .105, .030, z+.011), (0, 0, 6), "plastic", ("#c5842f", "#b97828", "#cd8f3a")[i % 3], bevel=.004 if l == 0 else 0)
+    heap(b, 0, 0, z+.010, .026, (4, 3, 2)[l], ("#dfe8c2", "#cfdda8", "#eef2d8"), (.105, .098), .8, .034, 4); dish(b, l, .036, .022, (.180, -.095, z), "kimchi", 3, line=None); spoons(b, (.030, -.120, z), l, 88)
+
 
 
 @P(GD, "meal-pot", "M", use="푸드코트. 44 x 32cm", ground=False)
@@ -387,7 +512,7 @@ def _(b, l):
 
 
 # ── 칸막이와 화단 ─────────────────────────
-@P(G, "screen-panel", "XS", nominal=(2.4, 0, 1.1), stretch="xy", tint="#1f5c49(짙은 초록)", use="size [길이, 높이 1.10, 1]. 두께 6cm")
+@P(G, "screen-panel", "XS", nominal=(2.4, 1.1, 0), stretch="xy", tint="#1f5c49(짙은 초록)", use="size [길이, 높이 1.10, 1]. 두께 6cm")
 def _(b, l):
     """식탁 줄 사이 칸막이: 두께 60mm 칠판, 가운데 높이의 가로 줄눈, 밑 알루미늄 받침"""
     c = TINT; e = .003 if l < 2 else 0; A, B = (0, 0, .5), (1, 0, .5)
@@ -598,7 +723,7 @@ def _(b, l):
 
 # ── 어디에나 쓰는 막대와 판 ─────────────────────────
 def bar_part(id, mat, bev, doc, tint, use="size [폭, 높이, 깊이]. 원점은 바닥 가운데. 창틀, 기둥, 선반, 몰딩에 쓴다"):
-    @P(G, id, "XS", nominal=(1, .1, 1), stretch="xyz", tint=tint, use=use)
+    @P(G, id, "XS", nominal=(1, 1, .1), stretch="xyz", tint=tint, use=use)
     def _(b, l):
         e = bev if l < 2 else 0; V, An = [], []; I = {}
         for ax, sx in ((0, 1), (1, -1)):

@@ -176,7 +176,7 @@ def _(b, l):
     b.v[:] = [(x, y, z+.25) for x, y, z in b.v]
 
 
-@P(G, "panel-felt", "XS", nominal=(1.2, 0, .6), stretch="xy", ground="wall", tint="#8b8d8f(회색 직물), #6f7274", use="벽 흡음판. size [폭, 높이, 1]. 두께 20mm, 둘레에 흰 줄눈 12mm. 원점은 벽 면 아래 가운데")
+@P(G, "panel-felt", "XS", nominal=(1.2, .6, 0), stretch="xy", ground="wall", tint="#8b8d8f(회색 직물), #6f7274", use="벽 흡음판. size [폭, 높이, 1]. 두께 20mm, 둘레에 흰 줄눈 12mm. 원점은 벽 면 아래 가운데")
 def _(b, l):
     """직물 흡음판 한 장과 흰 이음 몰딩"""
     A = [(0, 0), (1, 0), (1, 1), (0, 1)]; S = [(1, 1), (-1, 1), (-1, -1), (1, -1)]; V, An = [], []

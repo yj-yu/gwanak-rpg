@@ -127,7 +127,7 @@ def _(b, l):
     b.box(W-.01, D-.30, .05, (0, .14, 1.52), mat="fabric", color="#3a3d42")
 
 
-@P(G, "rail-sus", "S", nominal=(1.5, 0, 1.0), stretch="xy", tint="", use="size [길이, 높이 0.95~1.1, 1]. 객석과 데크의 난간")
+@P(G, "rail-sus", "S", nominal=(1.5, 1.0, 0), stretch="xy", tint="", use="size [길이, 높이 0.95~1.1, 1]. 객석과 데크의 난간")
 def _(b, l):
     """스테인리스 난간: 기둥 둘, 손잡이와 가로봉 넷"""
     n = (10, 6, 4)[l]
@@ -198,12 +198,12 @@ def _(b, l):
         k = (9, 5)[l]
         for i in range(k):
             u = lerp(-.34, .34, i/(k-1)); q = [Vector(fn(u, s)) for s in (.44, .49, .55, .60)]
-            for sg, col in ((1, "@#cfcfcf"), (-1, "@#dcdcdc")): f = Vector((0, -1, .20)).normalized()*sg; V = [(p+f*(.0012 if sg > 0 else .0075)+Vector((sx*.006, 0, 0)))[:] for p in q for sx in (-1, 1)]; F = [[2*j, 2*j+1, 2*j+3, 2*j+2] for j in range(3)]; b.raw(V, F if sg > 0 else [f_[::-1] for f_ in F], "plastic", col, 70)
+            for sg, col in ((1, "@#cfcfcf"), (-1, "@#dcdcdc")): f = Vector((0, -1, .20)).normalized()*sg; V = [(p+f*((.0012, .0045)[l] if sg > 0 else (.0075, .0105)[l])+Vector((sx*.006, 0, 0)))[:] for p in q for sx in (-1, 1)]; F = [[2*j, 2*j+1, 2*j+3, 2*j+2] for j in range(3)]; b.raw(V, F if sg > 0 else [f_[::-1] for f_ in F], "plastic", col, 70)
     for s in (-1, 1): bent(b, [(s*.225, -.225, .010), (s*.180, -.175, .430), (s*.176, .115, .422), (s*.216, .250, .010)], .010, "chrome", c, fillet=.045); foot(b, (s*.225, -.225, 0), .013, .020); foot(b, (s*.216, .250, 0), .013, .020)
     if l < 2: [rod(b, (-.178, y, .4235), (.178, y, .4235), .0085, (8, 5)[l], "chrome", c, False) for y in (-.12, .07)]
 
 
-@P(GR, "board-felt", "S", nominal=(1.2, 0, 1.0), stretch="xy", ground="wall", tint="펠트 #3f6f86(청록), #c9793f(주황), #8a8d8f(회색)", use="벽 게시판. size [폭, 높이, 1]. 원점은 벽 면 아래 가운데")
+@P(GR, "board-felt", "S", nominal=(1.2, 1.0, 0), stretch="xy", ground="wall", tint="펠트 #3f6f86(청록), #c9793f(주황), #8a8d8f(회색)", use="벽 게시판. size [폭, 높이, 1]. 원점은 벽 면 아래 가운데")
 def _(b, l):
     """벽 게시판: 참나무 테 45mm 와 펠트 바탕"""
     o = "#b9834f"; t, d = .045, .026; C = [(0, 0), (1, 0), (1, 1), (0, 1)]; S = [(1, 1), (-1, 1), (-1, -1), (1, -1)]
