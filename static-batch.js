@@ -17,16 +17,21 @@ class Veiled extends T.Layers{get __veiled(){return true;}test(l){return l.__vie
 class OnlyView extends T.Layers{test(l){return !!l.__view;}}
 const base=T.Mesh.prototype,proto=T.Material.prototype,seen=new WeakMap(),meshes=new Set(),groups=new Map();
 let G=null,R=null,gl=null,MD=null,root=null,serial=0,jobs=[],busy=false,frame=0;
+const AR=a=>window.MemDiet?MemDiet.peek(a):a.array;// 놓아 준 배열(mem-diet.js)을 되살리지 않고 종류와 길이만
 const sortedNames=g=>Object.keys(g.attributes).sort();
-const kindOf=(k,a)=>k==="normal"&&a.itemSize===3?"n":`${a.itemSize}${a.array.constructor.name[0]}${a.array.BYTES_PER_ELEMENT}${a.normalized?"n":""}`;
+/* 정점 형식. 법선은 8비트, 색은 반정밀도로 모아 담으므로 모듈마다 형식이 달라도 한 묶음이 된다. uv 는 묶음 전체가 0~1 이면 16비트로 담는다 */
+const kindOf=(k,a)=>{const v=AR(a),K=v.constructor.name,z=a.itemSize,f=K==="Float32Array"&&!a.normalized;
+  if(k==="normal"&&z===3&&(f||K==="Int8Array"&&a.normalized))return "n";if(k==="color"&&z===3&&(f||a.isFloat16BufferAttribute))return "c";if(/^uv\d?$/.test(k)&&z===2&&(f||K==="Uint16Array"&&a.normalized))return "t";
+  return `${z}${K[0]}${v.BYTES_PER_ELEMENT}${a.normalized?"n":""}${a.isFloat16BufferAttribute?"h":""}`;};
+const half=T.DataUtils.toHalfFloat;
 const DECAL=/^campus-unpaved-trails/;// 바닥에 붙는 반투명 그림 가운데 서로 겹치지 않아 차례가 상관없는 것
 const okMat=(m,decal)=>m&&(m.visible===false||!m.transparent||decal)&&!m.wireframe&&!m.isShaderMaterial&&!m.isPointsMaterial&&(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshBasicMaterial)&&!m.morphTargets&&!(m.transmission>0)&&!m.clippingPlanes&&!m.userData.noBatch&&m.stencilWrite!==true&&m.depthTest&&(m.depthWrite||decal)&&m.colorWrite;
 function eligible(o){
   if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.isBatchedMesh||o.userData.kit||o.userData.noBatch||o.layers.mask!==1||o.layers.constructor!==T.Layers)return false;
   if(o.onAfterRender!==base.onAfterRender||o.onBeforeShadow!==base.onBeforeShadow||o.customDepthMaterial||o.morphTargetInfluences?.length)return false;
   const g=o.geometry;if(!g||!g.attributes.position||Object.keys(g.morphAttributes).length||g.isInstancedBufferGeometry)return false;
-  for(const k in g.attributes){const a=g.attributes[k];if(a.isInterleavedBufferAttribute||a.isGLBufferAttribute||!a.array||a.array.length<a.count*a.itemSize||a.itemSize>4||a.isInstancedBufferAttribute)return false;if(a.usage===T.DynamicDrawUsage)return false;}
-  if(g.index&&!g.index.array)return false;
+  for(const k in g.attributes){const a=g.attributes[k];if(a.isInterleavedBufferAttribute||a.isGLBufferAttribute||!AR(a)||AR(a).length<a.count*a.itemSize||a.itemSize>4||a.isInstancedBufferAttribute)return false;if(a.usage===T.DynamicDrawUsage)return false;}
+  if(g.index&&!AR(g.index))return false;
   const M=Array.isArray(o.material)?o.material:[o.material],decal=DECAL.test(o.name||o.parent?.name||"");
   if(Array.isArray(o.material)){if(!g.groups.length)return false;for(const q of g.groups)if(!okMat(M[q.materialIndex],decal))return false;if(g.groups.every(q=>M[q.materialIndex].visible===false))return false;}else if(!okMat(M[0],decal)||M[0].visible===false)return false;
   return g.attributes.position.count>0;
@@ -78,9 +83,9 @@ class Group{
       const g=it.r.o.geometry,ix=g.index?.array,n0=g.attributes.position.count,end=Math.min(it.start+it.count,ix?ix.length:n0);it.count=Math.max(0,end-it.start);
       // 정점 묶음 하나를 여러 메시가 나눠 쓰는 일이 많다(산비탈, 땅 조각). 쓰는 정점만 옮기지 않으면 같은 정점이 수십 번 겹친다
       const whole=it.r.parts.length===1&&n0*3<it.count;
-      if(ix&&!whole){const map=new Int32Array(n0).fill(-1),use=[];const out=new Uint32Array(it.count);for(let i=0;i<it.count;i++){const v=ix[it.start+i];let k=map[v];if(k<0){k=map[v]=use.length;use.push(v);}out[i]=k;}it.use=use;it.ix=out;it.nv=use.length;}
-      else if(ix){it.use=null;it.ix=ix;it.nv=n0;it.ix0=it.start;}
-      else{it.use=null;it.from=it.start;it.nv=it.count;it.ix=null;}
+      if(ix&&!whole){const map=new Int32Array(n0).fill(-1),use=[];const out=new Uint32Array(it.count);for(let i=0;i<it.count;i++){const v=ix[it.start+i];let k=map[v];if(k<0){k=map[v]=use.length;use.push(v);}out[i]=k;}it.use=use;it.ix=out;it.nv=use.length;if(it.r.parts.length===1&&it.start===0&&it.count===ix.length&&use.length===n0){let k=0;while(k<n0&&use[k]===k)k++;it.same=k===n0;}}
+      else if(ix){it.use=null;it.ix=ix;it.nv=n0;it.ix0=it.start;it.same=it.start===0&&it.count===ix.length;}
+      else{it.use=null;it.from=it.start;it.nv=it.count;it.ix=null;it.same=it.r.parts.length===1&&it.start===0&&it.count===n0;}
       it.vb=nv;it.ib=ni;nv+=it.nv;ni+=it.count;
       if(performance.now()>API._until)yield;
     }
@@ -88,12 +93,16 @@ class Group{
     const make=(k,size,type,bytes,norm)=>{const b=gl.createBuffer();gl.bindBuffer(COPY,b);gl.bufferData(COPY,nv*size*bytes,gl.STATIC_DRAW);const a=new T.GLBufferAttribute(b,type,size,bytes,nv);a.normalized=norm;a.array={constructor:Object};geo.setAttribute(k,a);bufs.push(b);return b;};
     const GLT={Float32Array:5126,Int8Array:5120,Uint8Array:5121,Uint8ClampedArray:5121,Int16Array:5122,Uint16Array:5123,Int32Array:5124,Uint32Array:5125},out={};
     for(const k of this.names){const a=f[k],q=kindOf(k,a);
-      if(q==="n")out[k]={b:make(k,4,5120,1,true),stride:4,q};else{const half=a.isFloat16BufferAttribute;out[k]={b:make(k,a.itemSize,half?5131:GLT[a.array.constructor.name],a.array.BYTES_PER_ELEMENT,a.normalized),stride:a.itemSize*a.array.BYTES_PER_ELEMENT,q};}}
+      if(q==="n")out[k]={b:make(k,4,5120,1,true),stride:4,q};
+      else if(q==="c")out[k]={b:make(k,3,5131,2,false),stride:6,q};
+      else if(q==="t"){let u=true;for(const it of this.items){const v=it.r.o.geometry.attributes[k].array;if(v instanceof Uint16Array)continue;for(let i=0;i<v.length;i++)if(!(v[i]>=0&&v[i]<=1)){u=false;break;}if(!u)break;if(performance.now()>API._until)yield;}
+        out[k]=u?{b:make(k,2,5123,2,true),stride:4,q:"tu"}:{b:make(k,2,5126,4,false),stride:8,q:"tf"};}
+      else{const half=a.isFloat16BufferAttribute;out[k]={b:make(k,a.itemSize,half?5131:GLT[a.array.constructor.name],a.array.BYTES_PER_ELEMENT,a.normalized),stride:a.itemSize*a.array.BYTES_PER_ELEMENT,q};}}
     out.sbItem={b:make("sbItem",2,5123,2,false),stride:4,q:"i"};
     // 인덱스 버퍼는 처음 한 번은 인덱스 자리로 묶어야 한다(WebGL 규칙). three 의 정점 배열을 건드리지 않게 임시 배열에서
     const ib=gl.createBuffer(),was=gl.getParameter(gl.VERTEX_ARRAY_BINDING),tmpA=gl.createVertexArray();gl.bindVertexArray(tmpA);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bindVertexArray(was);gl.deleteVertexArray(tmpA);
     gl.bindBuffer(COPY,ib);gl.bufferData(COPY,ni*4,gl.STATIC_DRAW);bufs.push(ib);
-    const ia=new T.GLBufferAttribute(ib,5125,1,4,ni);ia.array={constructor:Object};geo.index=ia;geo.setDrawRange(0,0);geo.boundingSphere=new T.Sphere(new T.Vector3(),1e6);geo.boundingBox=new T.Box3();this.bufs=bufs;yield;
+    const ia=new T.GLBufferAttribute(ib,5125,1,4,ni);ia.array={constructor:Object};geo.index=ia;geo.setDrawRange(0,0);geo.boundingSphere=new T.Sphere(new T.Vector3(),1e6);geo.boundingBox=new T.Box3();this.bufs=bufs;this.out=out;this.ib=ib;yield;
     let sent=0;const push=(b,at,data)=>{gl.bindBuffer(COPY,b);gl.bufferSubData(COPY,at,data);sent+=data.byteLength;};
     for(let n=0;n<this.items.length;n++){
       const it=this.items[n],g=it.r.o.geometry,from=it.from||0,use=it.use,N=it.nv;
@@ -101,7 +110,9 @@ class Group{
         const a=g.attributes[k],z=a.itemSize,src=a.array,o=out[k];
         for(let v0=0;v0<N;v0+=20000){// 큰 메시는 조각내어
           const v1=Math.min(N,v0+20000),m=v1-v0;let d;
-          if(o.q==="n"){d=new Int8Array(m*4);for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;d[v*4]=Math.round(Math.max(-1,Math.min(1,src[s]))*127);d[v*4+1]=Math.round(Math.max(-1,Math.min(1,src[s+1]))*127);d[v*4+2]=Math.round(Math.max(-1,Math.min(1,src[s+2]))*127);}}
+          if(o.q==="n"){d=new Int8Array(m*4);const byte=src instanceof Int8Array;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;for(let c=0;c<3;c++)d[v*4+c]=byte?src[s+c]:Math.round(Math.max(-1,Math.min(1,src[s+c]))*127);}}
+          else if(o.q==="c"&&src instanceof Float32Array){d=new Uint16Array(m*3);for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;for(let c=0;c<3;c++)d[v*3+c]=half(src[s+c]);}}
+          else if(o.q==="tu"&&src instanceof Float32Array||o.q==="tf"&&src instanceof Uint16Array){const up=o.q==="tu",w=up?65535:1/65535;d=new (up?Uint16Array:Float32Array)(m*2);for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*2;for(let c=0;c<2;c++)d[v*2+c]=up?Math.round(src[s+c]*w):src[s+c]*w;}}
           else if(!use)d=src.subarray((from+v0)*z,(from+v1)*z);
           else{d=new src.constructor(m*z);for(let v=0;v<m;v++){const s=use[v0+v]*z;for(let c=0;c<z;c++)d[v*z+c]=src[s+c];}}
           push(o.b,(it.vb+v0)*o.stride,d);
@@ -164,7 +175,9 @@ trash.push(r);}
   else if(o.layers===r.veil){o.layers=r.own;window.SceneRest?.touch?.(G.scene);}
 }
 const trash=[];// 원래 정점 버퍼는 묶음이 자리 잡은 뒤 조금씩 그림칩에서 내린다. 다시 그리게 되면 three 가 올린다
-function sweep(){for(let i=0;i<3&&trash.length;i++){const r=trash.shift();if(!r.on||r.freed)continue;if((uses.get(r.g)||1)>1)continue;r.freed=1;r.g.dispose();}}
+function sweep(){for(let i=0;i<3&&trash.length;i++){const r=trash.shift();if(!r.on||r.freed)continue;if((uses.get(r.g)||1)>1)continue;r.freed=1;adopt(r);r.g.dispose();}}
+// 묶음이 같은 정점을 같은 차례로 갖고 있으면 원래 배열은 놓는다. 다시 읽으면 묶음의 버퍼에서 되살린다(mem-diet.js)
+function adopt(r){const it=r.parts[0],D=window.MemDiet;if(!D||D.off||r.parts.length!==1||!it.same||!it.g.ready)return;const g=r.g,O=it.g.out,m={};for(const k of it.g.names){const a=g.attributes[k],o=O[k],z=a.itemSize;m[k]={buf:o.b,at:it.vb*o.stride,n:it.nv*z,K:AR(a).constructor,q:o.q};}if(g.index)m.index={buf:it.g.ib,at:it.ib*4,n:it.count,K:AR(g.index).constructor,sub:it.vb};D.adopt(g,m);}
 const uses=new WeakMap();
 API.release=o=>{const r=seen.get(o);if(r&&r.parts){veil(r,false);r.dead=true;}};
 let ex=0,ez=0,sx=1e9,sz=1e9,round=0;

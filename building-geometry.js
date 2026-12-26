@@ -567,7 +567,7 @@
     if(atlas)g.setAttribute('tile',new T.BufferAttribute(atlas.slice(0,count*4),4));
     g.setIndex(new T.BufferAttribute(count<=65535&&Index===Uint32Array?
       Uint16Array.from(indices.subarray(0,used)):indices.slice(0,used),1));
-    g.computeBoundingSphere();g.computeBoundingBox();return g;
+    g.computeBoundingSphere();g.computeBoundingBox();window.MemDiet?.scrap(...parts);return g;
   }
   // Add optional frame/trim geometry only when its owning building is in range.
   // The parent holds the far shell and all walk/click geometry throughout the transition.

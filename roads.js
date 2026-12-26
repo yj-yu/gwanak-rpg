@@ -2659,6 +2659,7 @@ API.addWalkwayMeshSteps=(surface,fill,material,fit=true)=>addGroundMesh(fit?"wal
 API.addWalkwayMesh=(...args)=>finish(API.addWalkwayMeshSteps(...args));
 API.addRoadDetailMesh=(name,fill,material)=>finish(addGroundMesh(name,fill,material,true));
 yield* split(ASP,mAsp,"asphalt");yield* split(BRICK,mSwk,"asphalt");yield* split(SWK,mSwk,"sidewalk",true);yield* split(MRK,mMrk,"plain");const mkM=null;
+window.MemDiet?.scrap(ASP,BRICK,SWK,MRK,EDGE);// 칸으로 나눠 담았으니 모으던 배열은 비운다
 add(DEC,mDec,"decal");add(POLE,mPole,"signal",!LOW);const lr=add(LR,mR,"lampR"),lg=add(LG,mG,"lampG");
 // 먼 칸은 렌더 직전 카메라를 기준으로 숨긴다.
 // 젖은 노면: Roads.setWet(0~1) 로 직접, setWet(null) 이면 비(__g.RAIN)를 보고 저절로 젖었다 마른다
