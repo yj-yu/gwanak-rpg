@@ -26,18 +26,19 @@ const SHAPES={
   g_truck:[{b:"truck-cab",w:["wheel-steel"],x:[["truck-bed",0,0,0]],lr:TRUCK,share:560},{b:"truck-cab",w:["wheel-steel"],x:[["truck-box",0,0,0]],lr:TRUCK,only:[WHITE],share:330},
     {b:"truck-cab",w:["wheel-steel"],x:[["truck-press",0,0,0]],lr:TRUCK,only:[WHITE,0x3f7a58],share:110}]
 };
+const SCENE={coach:[{b:"bus-mid",w:["wheel-steel"],c:0xe9ebe8}]};// 서 있기만 하는 중형 버스(campus-cars.js 가 자리를 정한다)
 const lowNow=()=>{const t=window.Render?.tier;return t?t==="low"||t==="ultralow":QS.get("gfx")==="low"||!!window.__isMobile;};
 const LOW=lowNow(),fams=[];
 const famOf=id=>fams.find(f=>f.idx.has(id));
 const metaOf=b=>famOf(b)?.D.J.cars?.[b];
 const usable=(id,v)=>{const s=SHAPES[id]?.[v];return !!s&&!!metaOf(s.b)&&(s.x||[]).every(x=>famOf(x[0]))&&!!famOf(s.w[0]);};
-API.has=id=>!!SHAPES[id]&&SHAPES[id].every((_,v)=>usable(id,v));
+API.has=id=>id==="coach"?!!metaOf("bus-mid"):!!SHAPES[id]&&SHAPES[id].every((_,v)=>usable(id,v));
 API.ids=Object.keys(SHAPES);
 
 /* ───────── 자리마다 다르게: 모양, 바퀴, 튼 앞바퀴, 때 ───────── */
 function bits(x,z,salt){let n=Math.imul(Math.round(x*10)+salt*977,73856093)^Math.imul(Math.round(z*10)-salt*131,19349663);n=Math.imul(n^(n>>>15),0x2c1b3c6d);n=Math.imul(n^(n>>>12),0x297a2d39);return ((n^(n>>>15))>>>0)/4294967296;}
 API.look=(id,x,z)=>{
-  const list=SHAPES[id];if(!list)return null;let v=0,t=bits(x,z,1)*1000;
+  const list=SHAPES[id]||SCENE[id];if(!list)return null;let v=0,t=bits(x,z,1)*1000;
   if(list.length>1)for(v=0;v<list.length-1&&(t-=list[v].share)>=0;v++);
   const s=list[v],u=bits(x,z,2),r=bits(x,z,3),seed=Math.floor(bits(x,z,5)*256),steer=r<.34?(r/.34-.5)*.9:0;
   return {v,w:Math.floor(u*s.w.length),rim:u*7%1<.26?0x44484c:u*13%1<.3?0xd6d9db:0xaeb3b6,steer,age:.06+.62*bits(x,z,4)**2,seed};
@@ -197,7 +198,8 @@ API.wheelRig=root=>{
 
 /* ───────── 가까우면 나눠 그리고 멀면 한 덩이만 ───────── */
 const live=[],SPLIT=LOW?17:30,THIN=LOW?46:78;
-API.track=root=>{if(root.userData.kit&&!live.some(w=>w.deref()===root))live.push(new WeakRef(root));};
+const hold=o=>typeof WeakRef==="function"?new WeakRef(o):{deref:()=>o};
+API.track=root=>{if(root.userData.kit&&!live.some(w=>w.deref()===root))live.push(hold(root));};
 function levels(){
   const cam=window.__g?.camera;if(!cam)return;const e=cam.matrixWorld.elements,zoom=Math.max(1,(cam.projectionMatrix.elements[5]||1.732)/1.732);
   for(let i=live.length-1;i>=0;i--){
@@ -216,12 +218,12 @@ API.levels=levels;
 const UP=new T.Vector3(0,1,0);
 // p: 자리(x,y,z,rx,ry,rz), hue: 칠. 돌려주는 것은 [묶음 이름, 번호] 목록. batches 는 묶음마다 Kit.batch 하나
 API.place=(batches,id,look,p,hue,reach)=>{
-  const s=SHAPES[id][look.v],M=metaOf(s.b),k=s.k||1,out=[],q=new T.Quaternion().setFromEuler(_e.set(p.rx||0,p.ry||0,p.rz||0,"YXZ")),far=LOW?reach/.6:reach;
+  const s=(SHAPES[id]||SCENE[id])[look.v],M=metaOf(s.b),k=s.k||1,out=[],q=new T.Quaternion().setFromEuler(_e.set(p.rx||0,p.ry||0,p.rz||0,"YXZ")),far=LOW?reach/.6:reach;
   const put=(part,x,y,z,turned,sx,sy,sz,c,age,lim)=>{
     const f=famOf(part);if(!f)return;const b=batches[f.name]||(batches[f.name]=Kit.batch(f.name));_v.set(x,y,z).applyQuaternion(q);const r=turned||q,o={q:[r.x,r.y,r.z,r.w],s:[sx,sy,sz],age,seed:look.seed,far:lim};if(c!==undefined)o.c=c;
     out.push(b,b.put(part,p.x+_v.x,p.y+_v.y,p.z+_v.z,o));if(f.idx.has(part+"~")){out.push(b,b.put(part+"~",p.x+_v.x,p.y+_v.y,p.z+_v.z,{...o,s:[-sx,sy,sz]}));}
   };
-  put(s.b,0,0,0,null,k,k,k,hue,look.age,far);for(const [part,x,y,z] of s.x||[])put(part,x*k,y*k,z*k,null,k,k,k,hue,look.age,far);
+  hue??=s.c;put(s.b,0,0,0,null,k,k,k,hue,look.age,far);for(const [part,x,y,z] of s.x||[])put(part,x*k,y*k,z*k,null,k,k,k,hue,look.age,far);
   for(const [part,x,y,z,right,front,w,r] of wheelsOf(s,M,k,look))put(part,x,y,z,q.clone().multiply(_q.setFromAxisAngle(UP,(right?Math.PI:0)+(front?look.steer:0))),w,r,r,M.rearWheel?0xdcdedb:look.rim,look.age,Math.min(far,LOW?300:210));
   for(const [part,x,y,z,sx,sy,sz] of M.cab)put(part,x*k,y*k,z*k,null,sx*k,sy*k,sz*k,undefined,0);
   return out;
@@ -236,7 +238,7 @@ API.load=()=>job||(job=(async()=>{
   for(const n of ["cars","cars-big"]){
     const f=await Kit.load(n+tail);if(!f)continue;fams.push(f);if(!ok)polish();ok=true;API.ready=true;
     const ids=API.ids.filter(id=>API.has(id)&&!done.has(id));for(const id of ids)done.add(id);
-    window.FleetModels?.kitReady?.(ids);window.CampusCars?.kitReady?.(ids);
+    window.FleetModels?.kitReady?.(ids);window.CampusCars?.kitReady?.(API.has("coach")?[...ids,"coach"]:ids);
   }
   if(ok)setInterval(levels,280);return ok;
 })());

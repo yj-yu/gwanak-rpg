@@ -14,7 +14,7 @@ const OUT=process.argv[3]||".",LOW=!!process.env.LOW;
     await page.evaluate(()=>{
       window.__g={scene:S,camera:C,P:{x:0,z:0},speed:1};C.position.set(0,2,14);C.updateMatrixWorld();
       window.early={};for(const id of ["avante","sonata","shuttle","bongo","g_van","cybertruck"]){const m=early[id]=FleetModels.create(id,undefined,true);S.add(m);FleetModels.occupant(m,1,true);FleetModels.door(m,1,.5);}
-      window.poses=[];for(let i=0;i<60;i++)poses.push({x:-90+(i%12)*3+.3*(i%5),y:.2,z:-40-Math.floor(i/12)*9,ry:i%2?0:Math.PI,rx:.02});
+      window.poses=[];for(let i=0;i<60;i++)poses.push({x:-90+(i%12)*3+.3*(i%5),y:.2,z:-40-Math.floor(i/12)*9,ry:i%2?0:Math.PI,rx:.02});poses.push({x:-85,y:.2,z:32,ry:.4});// 마지막은 조사 자료의 버스 자리
       window.lot=CampusCars.place(S,poses,true,420);
     });
     const before=await page.evaluate(()=>({old:lot.children.filter(o=>o.isInstancedMesh&&o.name.startsWith("parked-")&&o.name!=="parked-contact").length}));assert.ok(before.old>=3,"옛 주차 묶음이 없다");
@@ -51,7 +51,7 @@ const OUT=process.argv[3]||".",LOW=!!process.env.LOW;
       check(n1==="distant"&&drawn()===n0&&n0.includes("body"),"거리 단계 "+n0+" / "+n1);check(far<760,"먼 단계 삼각형 "+far);S.remove(car);out.near=n0;out.far=far;
       // 4. 주차장: 부품 상자로 옮겨졌는지, 빌리고 돌려주기, 숨기기
       const f=Object.values(Kit.families).filter(f=>f.name.startsWith("cars")),count=()=>f.reduce((n,q)=>{for(let i=0;i<q.n;i++)n+=q.on[i];return n;},0);
-      const total=count();check(total>poses.length*6,"주차된 차가 안 놓였다 "+total);check(lot.children.every(o=>!o.name.startsWith("parked-")||o.name==="parked-contact"||o.layers.mask===0),"옛 묶음이 남아 있다");
+      const total=count();check(total>poses.length*6,"주차된 차가 안 놓였다 "+total);check(![...CampusCars.parked(-85,32,3)].length&&f.some(q=>q.idx.has("bus-mid")&&q.part.subarray(0,q.n).includes(q.idx.get("bus-mid"))),"서 있는 버스");check(lot.children.every(o=>!o.isInstancedMesh||o.name==="parked-contact"||o.layers.mask===0),"옛 묶음이 남아 있다");
       const c=[...CampusCars.parked()].find(c=>c.model==="g_sedan"||c.model==="g_large"),mesh=CampusCars.claim(c);check(mesh?.userData.kit&&count()<total-5,"빌린 차가 주차장에 남아 있다");S.add(mesh);
       CampusCars.leave(c,c.x,c.z,c.ry);CampusCars.release(c);check(count()===total,"돌려준 차가 안 돌아왔다 "+count()+" / "+total);
       lot.visible=false;await new Promise(k=>setTimeout(k,500));check(count()===0,"숨긴 주차장이 보인다 "+count());lot.visible=true;await new Promise(k=>setTimeout(k,500));check(count()===total,"다시 안 보인다");
