@@ -406,6 +406,7 @@ API.stage=(r,scene,o={})=>{
   s.load=async name=>{if(s.fams.has(name))return s.fams.get(name);try{const D=await read(name);if(s.gone)return null;let f=s.fams.get(name);if(!f){f=new Family(name,D,s);s.fams.set(name,f);}return f;}catch(e){console.warn("Kit "+name,e);return null;}};
   s.batch=name=>{const f=s.fams.get(name);return f?batch(f):none;};
   s.mount=()=>{for(const f of s.fams.values())if(f.n&&!f.mesh)f.mount(scene);};
+  s.family=n=>s.fams.get(n)||null;
   s.find=(id,names)=>{for(const n of names||s.fams.keys())if(s.fams.get(n)?.idx.has(id))return n;return null;};
   s.dispose=()=>{s.gone=true;stages.delete(s);for(const f of s.fams.values()){f.mesh?.removeFromParent();f.mesh2?.removeFromParent();f.geo.dispose();for(const m of [f.mat,f.depth,f.glass])m?.dispose();f.uI.value?.dispose();f.uA.value?.dispose();f.uO.value.dispose();f.uOs.value.dispose();}s.fams.clear();};
   return s;

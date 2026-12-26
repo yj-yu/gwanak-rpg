@@ -126,14 +126,15 @@ async function prepare(b,floor){
   const kind=floors.get(main)?.find(o=>String(floor)===String(o.floor))?.room||main;
   if(!window.Rooms)await load("rooms.js");
   if(!window.Rooms||Rooms.off)throw Error("Missing room engine");
-  if(buildings.has(String(b.dong)))return dedicated(kind);
+  if(!window.RoomLook)await load("rooms-look.js").catch(()=>{});// 부품, 표면 결, 구운 빛. 못 받아도 방은 연다
+  if(buildings.has(String(b.dong)))return Rooms.prepare(await dedicated(kind));
   const module=kind==="lecture"?"lecture":kind==="commons"?"commons":"atrium";
   await load("room-"+module+".js");
   const d=String(b.dong||""),name=(window.I18N?.lang==="en"&&b.en)||b.label||b.name;
   const factory={lecture:window.LectureRoom,commons:window.CommonsRoom,atrium:window.AtriumRoom}[module];
   const def=factory.create(d,name||entryNames()[kind],kind);
   def.id="gw-"+kind+"-"+(d||b.i);
-  return def;
+  return Rooms.prepare(def);
 }
 let token=0;
 // Only the current floor is live. Keep the entrance and progress while its
@@ -160,14 +161,18 @@ async function transfer(from,destination,pair,via){
     if(token!==job||Rooms.state().room!==from)return false;
     if(pair){
       if(Rooms.defs[from].dong!==pair[0]||def.dong!==pair[1]||!def.passageSpawn)return false;
-      return Rooms.visit({...def,spawn:def.passageSpawn,passageFrom:from},null);
+      const next=await Rooms.prepare({...def,_pre:null,spawn:def.passageSpawn,passageFrom:from});
+      if(token!==job||Rooms.state().room!==from)return false;
+      return Rooms.visit(next,null);
     }
     if(Rooms.defs[from].dong!==def.dong)return false;
     // Keep the ordinary entrance for new visits. A lift transfer can land
     // beside the destination door without mutating the shared definition.
     const stairs=via==="stairs"&&def.stairsFrom?.[from];
     const spawn=stairs||def.liftFrom?.[from]||def.liftSpawn;
-    return spawn?Rooms.visit({...def,spawn},null):Rooms.open(to);
+    const next=await Rooms.prepare(spawn?{...def,_pre:null,spawn}:def);
+    if(token!==job||Rooms.state().room!==from)return false;
+    return Rooms.visit(next,null);
   }catch(e){
     if(token===job&&Rooms.state().room===from)Rooms.note(L("이동하지 못했어요. 다시 눌러 주세요.","Could not change floors. Tap to retry."));
     console.warn("[rooms] floor",e);return false;

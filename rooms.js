@@ -3,12 +3,13 @@
    이유: 캠퍼스 장면에 그리기 호출과 충돌 계산을 보태지 않고, 들어갈 때만 만들었다가 나오면 지워서 메모리가 남지 않는다.
    방 하나는 "자료 + build(c) 함수"로 등록한다. 엔진이 화면, 걷기, 충돌, 카메라, 둘러보기(E), 입구(건물 카드, 문 앞 표지판, 실내 공간 목록)를 맡는다.
 
-   등록: Rooms.register(id,{n,sub,icon,dong,floor,bounds:{x0,x1,z0,z1},h,spawn:{x,z,yaw},cams:[{id,n,pos,look}],build(c),onOpen(),onClose()})
+   등록: Rooms.register(id,{n,sub,icon,dong,floor,bounds:{x0,x1,z0,z1},h,spawn:{x,z,yaw},cams:[{id,n,pos,look}],kits:[부품 묶음],build(c),onOpen(),onClose()})
+     build 가 function* 이면 yield 마다 끊어 가며 만들어 화면이 멈추지 않는다. 부품, 표면 결, 창과 등, 구운 빛은 rooms-look.js
      build(c)가 받는 도구: c.TH, c.scene, c.low, c.mat(색,거칠기,추가), c.tex(w,h,그리기,반복), c.box/cyl/panel(…,x,y,z,{ry,to,cast}), c.group,
        c.solid(x0,x1,z0,z1) 못 지나가는 곳, c.spot({id,x,z,r,n,d,fn}) 둘러볼 곳(fn이 글을 돌려주면 그 글을 띄움), c.anim(fn(t,dt)), c.shell({floor,wall,ceil,lights})
    다른 모듈이 만든 실내(138동 snupi-lab.js)는 Rooms.link(id,{n,sub,icon,dong,open})로 목록에만 올린다.
    열려 있는 동안 window.__indoor=true (index.html 본 장면 그리기를 쉰다). 쉬는 틈 로드(idle-mods.js), ?rooms=0 끄기.
-   API: window.Rooms = {ready, off, defs, register, link, open, close, isOpen, state, use(spotId), note, list} */
+   API: window.Rooms = {ready, off, defs, register, link, prepare(def) 미리 만들어 두기, open, close, isOpen, state, use(spotId), note, list} */
 (function(){
 "use strict";
 if(window.Rooms)return;
@@ -64,8 +65,9 @@ function batchStatic(r,TH){
 }
 
 /* ───────── 방 만들기 도구 ───────── */
-function build(def){
-  const TH=window.THREE,scene=new TH.Scene();scene.background=new TH.Color(def.bg||0x14161b);
+function build(def){const steps=assemble(def,null);let s;do s=steps.next();while(!s.done);return s.value;}
+function* assemble(def,pre){
+  const TH=window.THREE,scene=pre?.scene||new TH.Scene();scene.background=new TH.Color(def.bg||0x14161b);
   const r={def,scene,colliders:[],spots:[],anims:[],floors:[]},low=LOW(),mats=new Map();
   const units=new Map();
   function unit(key,make){if(!units.has(key))units.set(key,make());return units.get(key);}
@@ -158,14 +160,16 @@ function build(def){
         const p=new TH.PointLight(l[2]||0xfff1dc,l[3]||0.7,10,1.5);p.position.set(l[0],H-0.3,l[1]);
         if(i===0&&!low){p.castShadow=true;p.shadow.mapSize.set(512,512);p.shadow.bias=-0.004;}scene.add(p);});}
   };
+  window.RoomLook?.tools(c,r,pre,low);
   try{
-    def.build(c);
-    if(def.batch)batchStatic(r,TH);
+    const steps=def.build(c);if(steps?.next)yield* steps;
+    if(def.batch)batchStatic(r,TH);yield;
+    window.RoomLook?.finish(r,def,low);
     r.avatar=buildAvatar(TH,low);scene.add(r.avatar.grp);
   }catch(err){dispose(r);throw err;}
   return r;
 }
-function dispose(r){if(!r)return;r.disposed=true;
+function dispose(r){if(!r)return;r.disposed=true;window.RoomLook?.release(r);
   r.actor?.release();r.person?.actor?.release();
   const seen=new Set();
   r.scene.traverse(o=>{if(o.geometry&&!seen.has(o.geometry)){seen.add(o.geometry);o.geometry.dispose();}
@@ -706,6 +710,7 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
   a.grp.position.set(av.x,feet+(moving?Math.abs(Math.sin(av.bob))*0.035:0),av.z);a.grp.rotation.y=av.bodyYaw;
   const sw=moving?Math.sin(av.bob)*0.45:0;a.legL.rotation.x=sw;a.legR.rotation.x=-sw;a.armL.rotation.x=-sw*0.7;a.armR.rotation.x=sw*0.7;
   hostStep(ro,dt);
+  if(ro.dyn)window.RoomLook.frame(ro,av.x,feet,av.z);
   for(const fn of ro.anims)fn(animT,dt);
   // 가까운 것 안내 단추는 0.2초마다만 고친다
   if(freeCam?.track){
@@ -752,13 +757,29 @@ function bind(){if(kd)return;
 function unbind(){if(kd)removeEventListener("keydown",kd,true);if(ku)removeEventListener("keyup",ku,true);if(rs)removeEventListener("resize",rs);kd=ku=rs=null;removeEventListener("blur",releaseInput);removeEventListener("visibilitychange",cancelOnHide);releaseInput();}
 
 /* ───────── 열기, 닫기 ───────── */
+// 방을 보이기 전에 다 해 둔다: 부품과 구운 빛 받기, 방 만들기(8ms 씩 끊어서), 결 올리기, 셰이더 컴파일. 그동안 지금 화면은 계속 움직인다
+const breathe=()=>new Promise(k=>setTimeout(k,0));
+API.prepare=async def=>{
+  if(!def||def.link||!window.THREE||!window.RoomLook||def._pre&&!def._pre.used)return def;
+  overlay();ensureRenderer();const low=LOW(),pre=await window.RoomLook.prepare(def,renderer,low),steps=assemble(def,pre);
+  for(let t=performance.now();;){const s=steps.next();if(s.done){pre.room=s.value;break;}if(performance.now()-t>8){await breathe();t=performance.now();}}
+  const r=pre.room;
+  try{
+    await r.ready;await window.RoomLook.reflect(r,renderer,def);
+    const seen=new Set();r.scene.traverse(o=>{for(const m of [].concat(o.material||[]))for(const k of ["map","normalMap","roughnessMap","emissiveMap","alphaMap"]){const t=m[k];if(t?.image&&!seen.has(t))seen.add(t);}});
+    for(const t of seen){renderer.initTexture(t);await breathe();}
+    if(renderer.compileAsync)await renderer.compileAsync(r.scene,camera);
+  }catch(e){console.warn("[rooms] 준비",e);}
+  def._pre=pre;return def;};
 function open(id){return visit(DEFS[id],null);}
 function visit(def,building){if(!def)return false;
   if(def.link){try{def.open();}catch(e){console.warn("Rooms link",e);}return true;}
   if(!window.THREE){K.toast(L("3D 엔진이 준비 중이에요","3D engine is loading"));return false;}
   overlay();ensureRenderer();
   // A failed builder must leave the existing view and campus controls intact.
-  const next=build(def);
+  const pre=def._pre;
+  if(!pre?.room||pre.used)if(def.kits?.length&&window.RoomLook){const from=ro;K.toast(L("실내를 준비하고 있어요","Preparing the room"));API.prepare(def).then(()=>{if(ro===from)visit(def,building);}).catch(e=>console.warn("[rooms] 준비",e));return true;}
+  let next;if(pre?.room&&!pre.used){pre.used=true;next=pre.room;}else next=build(def);
   if(ro){T(()=>cur.onClose&&cur.onClose(true));dispose(ro);}
   else{host=building;const g=window.__g;g?.clearWalkKeys?.();if(g?.P){g.P.mt=null;g.P.route=[];if(g.joy)g.joy.on=false;}}
   releaseInput();cur=def;ro=next;viewMode=def.first?"first":"third";animT=0;
