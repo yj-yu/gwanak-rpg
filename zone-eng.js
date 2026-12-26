@@ -513,9 +513,9 @@ function chemicalInstituteEntry(trim,e,roofLevel){
   };
   // The pavement follows the street's crossfall instead of floating on a single plane.
   const slab=(u,d,s,t,accent)=>{const q=at(u,d),h=grade(...q)+.07;
-    return [q[0],h,q[1],0,1,0,...trimUV(TR.PAVE,(accent?.01:.26)+s*.23,.26+t*.23),.97];};
+    return [q[0],h,q[1],0,1,0,...trimUV(accent?TR.ROOF:TR.W,.2+s*.5,.2+t*.5),accent?.80:.86];};// 흰 블록에 회색 네모가 드문드문
   for(let j=0;j<16;j++)for(let i=0;i<16;i++){
-    const u=i*.50-4,d=j*.50+5.1,accent=(i*7+j*13)%23===5;
+    const u=i*.50-4,d=j*.50+5.1,accent=(i*7+j*13)%23%6===5;
     const a=slab(u,d,0,0,accent),b=slab(u+.5,d,1,0,accent),c=slab(u+.5,d+.5,1,1,accent),f=slab(u,d+.5,0,1,accent);
     if((b[2]-a[2])*(f[0]-a[0])-(b[0]-a[0])*(f[2]-a[2])>0)quad(trim,a,b,c,f);
     else quad(trim,f,c,b,a);
@@ -529,8 +529,10 @@ function chemicalInstituteEntry(trim,e,roofLevel){
   for(let y=deck+4.15;y<roofLevel-.20;y+=.92)block(0,front+.03,y,width,.028,.025,TR.ROOF,.80);
   for(const u of [-3.20,0,3.20])block(u,front+.035,deck+3.67,.027,roofLevel-deck-3.67,.025,TR.ROOF,.78);
   block(0,.82,deck-.02,width,3.00,.36,TR.DARK,.65);
-  for(const u of [-2.68,-.9,.9,2.68])block(u,1.04,deck+.21,1.68,2.30,.10,TR.TEAL,.57);
-  for(const u of [-3.64,-1.79,0,1.79,3.64])block(u,1.10,deck+.08,.085,2.77,.10,TR.SILVER,.81);
+  // 현관은 벽 폭 가득한 맑은 유리 일곱 칸에 은색 창살(로드뷰 1213023419, 2026-08)
+  for(let i=0;i<7;i++)block(-3.45+i*1.15,1.04,deck+.12,1.09,2.66,.10,TR.DARK,1.5);
+  for(let i=0;i<=7;i++)block(-4.02+i*1.15,1.10,deck+.02,.07,2.92,.10,TR.SILVER,.88);
+  for(const y of [.10,2.16])block(0,1.11,deck+y,8.1,.07,.10,TR.SILVER,.88);
   for(const u of [-.16,.16])block(u,1.21,deck+.88,.055,.47,.095,TR.SILVER);
   block(0,1.86,deck+2.97,width+.28,.53,2.50,TR.W);
   block(0,3.13,deck+2.94,width+.32,.075,.14,TR.SILVER,.79);
@@ -542,7 +544,8 @@ function chemicalInstituteEntry(trim,e,roofLevel){
     const center=vertex(0,0);
     for(let i=0;i<8;i++)tri(trim,center,rim[i],rim[(i+1)%8]);
   }
-  pane(1.64,front+.084,TR.DARK);pane(1.52,front+.10,TR.TEAL);
+  pane(1.64,front+.084,TR.SILVER);pane(1.54,front+.10,TR.DARK);
+  for(const k of [-.5,.5]){block(k,front+.131,deck+4.02,.05,2.30,.05,TR.SILVER,.5);block(0,front+.133,deck+5.14+k*1.25,2.76,.05,.05,TR.SILVER,.5);}
   block(0,front+.133,deck+4.02,.069,2.30,.055,TR.SILVER,.59);
   block(0,front+.135,deck+5.14,2.76,.055,.055,TR.SILVER,.59);
   for(const u of [-3.71,3.71])block(u,2.85,deck-.54,.23,1.03,4.65,TR.W,.92);
