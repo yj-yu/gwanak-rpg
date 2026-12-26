@@ -88,7 +88,7 @@ def check(J,size):
         J[key]=out
     none=lambda v:None
     need(J.get('zone') and J.get('src'),'zone, src 필요');need(size<60000,'60KB 이하로')
-    keep('trees',lambda t:t[0] in SP and num(*t[1:4]) and 2<=t[3]<=25,lambda t:'건물 안' if bld(t[1],t[2]) else '차도 위' if road(t[1],t[2],.3) else None)
+    keep('trees',lambda t:t[0] in SP and num(*t[1:4]) and 2<=t[3]<=25 and t[4:] in ([],[1]),lambda t:'건물 안' if bld(t[1],t[2]) else '차도 위' if road(t[1],t[2],.3) else None)
     keep('groves',lambda g:g['sp'] and set(g['sp'])<=set(SP) and poly(g['p'],3) and g.get('gap',4)>=3 and num(*g.get('h',[8,12])),none)
     keep('hedges',lambda h:h['sp'] in HS and poly(h['p'],2),lambda h:(lambda l:f'{"건물 안" if bld(*l[0]) else "차도 위"} {l[0]}' if len(l)*2>len(h['p']) else None)([p for p in h['p'] if bld(*p) or road(*p)]))
     keep('shrubs',lambda h:h['sp'] in HS and poly(h['p'],3),none);keep('ground',lambda h:h['t'] in GT and poly(h['p'],3),none)
@@ -167,13 +167,15 @@ def survey(all):
     return ('/* 로드뷰 답사로 적은 뺄 것과 보도 포장. tools/dressing_build.py 생성물이라 손대지 않는다(자료는 dressing/src). 읽는 쪽은 survey.js */\n'
       'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'roads':[[q['r'],i10(q['half']),i10(q['left']) if 'left' in q else -1,i10(q['right']) if 'right' in q else -1]+tail(q.get('lanes',0),i10(q.get('parking',0))) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[]) if q.get('p')],'hide':twins([q for J in all for q in J.get('roads',[])])},separators=(',',':'))+';\n')
 def pack(J):
-    T={}
-    for s,x,z,h in sorted(J['trees'],key=lambda t:(t[0],t[1],t[2])):T.setdefault(s,[]).append((i10(x),i10(z),i10(h)))
-    for s,l in T.items():
-        a=b=0;o=[]
-        for x,z,h in l:o+=[x-a,z-b,h];a,b=x,z
-        T[s]=o
-    o={'v':2,'zone':J['zone'],'trees':T,
+    def rows(l):
+        T={}
+        for t in sorted(l,key=lambda t:(t[0],t[1],t[2])):T.setdefault(t[0],[]).append((i10(t[1]),i10(t[2]),i10(t[3])))
+        for s,l in T.items():
+            a=b=0;o=[]
+            for x,z,h in l:o+=[x-a,z-b,h];a,b=x,z
+            T[s]=o
+        return T
+    o={'v':2,'zone':J['zone'],'trees':rows(t for t in J['trees'] if not t[4:]),'seenTrees':rows(t for t in J['trees'] if t[4:]),
      'groves':[[[SP.index(s) for s in g['sp']],[round(m*100) for m in g.get('mix',[1/len(g['sp'])]*len(g['sp']))],i10(g.get('h',[8,12])[0]),i10(g.get('h',[8,12])[1]),i10(g.get('gap',4.5)),flat(g['p'])] for g in J['groves']],
      'hedges':[[HS.index(h['sp']),i10(h.get('h',.7)),i10(h.get('w',.8)),flat(h['p'])] for h in J['hedges']],
      'shrubs':[[HS.index(h['sp']),i10(h.get('gap',1.2)),i10(h.get('h',0)),flat(h['p'])] for h in J['shrubs']],
