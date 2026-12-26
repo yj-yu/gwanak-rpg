@@ -12,14 +12,14 @@ const T=window.THREE,QS=new URLSearchParams(location.search);
 const API=window.StaticBatch={off:!T||QS.get("batch")==="0",groups:[],stats:()=>({off:true}),scan(){},release(){}};
 if(API.off)return;
 const COPY=0x8F37;// 정점 배열(VAO) 상태를 건드리지 않고 올리는 자리(COPY_WRITE_BUFFER)
-const BYTES=1.2e6,SLICE=3,MINITEMS=2;// 한 번에 올리는 바이트, 한 번에 쓰는 ms, 묶음이 되는 최소 개수
+const BYTES=1.2e6,SLICE=3,MINITEMS=2,MAXV=window.__isMobile?1.5e6:5e6;// 한 번에 올리는 바이트, 한 번에 쓰는 ms, 묶음이 되는 최소 개수
 class Veiled extends T.Layers{test(l){return l.__view?false:super.test(l);}}
 class OnlyView extends T.Layers{test(l){return !!l.__view;}}
 const base=T.Mesh.prototype,proto=T.Material.prototype,seen=new WeakMap(),meshes=new Set(),groups=new Map();
 let G=null,R=null,gl=null,MD=null,root=null,serial=0,jobs=[],busy=false,frame=0;
 const sortedNames=g=>Object.keys(g.attributes).sort();
 const kindOf=(k,a)=>k==="normal"&&a.itemSize===3?"n":`${a.itemSize}${a.array.constructor.name[0]}${a.array.BYTES_PER_ELEMENT}${a.normalized?"n":""}`;
-const DECAL=/^(campus-unpaved-trails|dress-ground|roads-decal)/;// 바닥에 붙는 반투명 그림: 차례가 상관없어 묶어도 된다
+const DECAL=/^campus-unpaved-trails/;// 바닥에 붙는 반투명 그림 가운데 서로 겹치지 않아 차례가 상관없는 것
 const okMat=(m,decal)=>m&&(m.visible===false||!m.transparent||decal)&&!m.wireframe&&!m.isShaderMaterial&&!m.isPointsMaterial&&(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshBasicMaterial)&&!m.morphTargets&&!(m.transmission>0)&&!m.clippingPlanes&&!m.userData.noBatch&&m.stencilWrite!==true&&m.depthTest&&(m.depthWrite||decal)&&m.colorWrite;
 function eligible(o){
   if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.isBatchedMesh||o.userData.kit||o.userData.noBatch||o.layers.mask!==1||o.layers.constructor!==T.Layers)return false;
@@ -76,14 +76,15 @@ class Group{
     let nv=0,ni=0;
     for(const it of this.items){// 이 재질이 쓰는 정점만 골라 번호를 다시 매긴다
       const g=it.r.o.geometry,ix=g.index?.array,n0=g.attributes.position.count,end=Math.min(it.start+it.count,ix?ix.length:n0);it.count=Math.max(0,end-it.start);
-      const whole=it.r.parts.length===1;
+      // 정점 묶음 하나를 여러 메시가 나눠 쓰는 일이 많다(산비탈, 땅 조각). 쓰는 정점만 옮기지 않으면 같은 정점이 수십 번 겹친다
+      const whole=it.r.parts.length===1&&n0*3<it.count;
       if(ix&&!whole){const map=new Int32Array(n0).fill(-1),use=[];const out=new Uint32Array(it.count);for(let i=0;i<it.count;i++){const v=ix[it.start+i];let k=map[v];if(k<0){k=map[v]=use.length;use.push(v);}out[i]=k;}it.use=use;it.ix=out;it.nv=use.length;}
       else if(ix){it.use=null;it.ix=ix;it.nv=n0;it.ix0=it.start;}
       else{it.use=null;it.from=it.start;it.nv=it.count;it.ix=null;}
       it.vb=nv;it.ib=ni;nv+=it.nv;ni+=it.count;
       if(performance.now()>API._until)yield;
     }
-    this.nv=nv;this.ni=ni;const f=this.items[0].r.o.geometry.attributes,geo=this.geo=new T.BufferGeometry(),bufs=[];
+    this.nv=nv;this.ni=ni;if(nv>MAXV)throw new Error("정점이 너무 많음 "+nv);const f=this.items[0].r.o.geometry.attributes,geo=this.geo=new T.BufferGeometry(),bufs=[];
     const make=(k,size,type,bytes,norm)=>{const b=gl.createBuffer();gl.bindBuffer(COPY,b);gl.bufferData(COPY,nv*size*bytes,gl.STATIC_DRAW);const a=new T.GLBufferAttribute(b,type,size,bytes,nv);a.normalized=norm;a.array={constructor:Object};geo.setAttribute(k,a);bufs.push(b);return b;};
     const GLT={Float32Array:5126,Int8Array:5120,Uint8Array:5121,Uint8ClampedArray:5121,Int16Array:5122,Uint16Array:5123,Int32Array:5124,Uint32Array:5125},out={};
     for(const k of this.names){const a=f[k],q=kindOf(k,a);
@@ -180,10 +181,13 @@ function tick(){
 }
 /* ───────── 묶을 것 찾기 ───────── */
 let last=new WeakMap(),counted=new WeakSet(),scanning=false;
+// 사람, 버스, 지나가는 차, 주인공: 잠깐 서 있어도 묶지 않는다
+function movers(){const s=new Set(),put=o=>{if(o?.isObject3D)s.add(o);};try{put(G.P?.obj);for(const n of G.npcs||[])put(n.obj);for(const b of G.buses||[])put(b.mesh);for(const t of window.ASSETS?.traffic||[])put(t.o||t.mesh);for(const v of window.Vehicles?.list||[])put(v.obj||v.mesh);}catch(e){}return s;}
 function* scan(){
+  const skip=movers();
   const found=new Map(),stack=[G.scene];let n=0;
   while(stack.length){
-    const o=stack.pop();if(o.isMesh&&o.geometry&&!counted.has(o)){counted.add(o);uses.set(o.geometry,(uses.get(o.geometry)||0)+1);}if(o===root||o.visible===false&&o!==G.scene&&!o.isMesh)continue;
+    const o=stack.pop();if(o.isMesh&&o.geometry&&!counted.has(o)){counted.add(o);uses.set(o.geometry,(uses.get(o.geometry)||0)+1);}if(o===root||skip.has(o)||o.userData.dynamic||o.visible===false&&o!==G.scene&&!o.isMesh)continue;
     if(o.isMesh&&!seen.has(o)&&eligible(o)){
       const e=o.matrixWorld.elements,p=last.get(o),now=[e[0],e[12],e[13],e[14],e[8],o.geometry.id,o.geometry.index?.version||0,o.geometry.attributes.position.version];
       last.set(o,now);// 두 번 살펴 그대로인 것만
