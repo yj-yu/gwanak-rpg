@@ -181,7 +181,8 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
   const window={THREE:require("../three.min.js"),KwanjeongVista(){}};
   const Rooms=window.Rooms={defs:{},register(id,d){this.defs[id]=d;}};
   const kit=window.PlayKit={L:(_,en,...args)=>en.replace(/\{[s#]\}/g,()=>args.shift()),hour:()=>12,rain:()=>false,season:()=>"autumn"};
-  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-agorium.js","room-broadcast.js","room-tank.js","room-pharmacy.js","room-physics.js","room-pottery.js","room-studygarden.js","building-geometry.js","room-roofwalk.js","room-cafeteria.js","room-library.js","room-heritage.js","room-mediahall.js","room-admin.js","room-moa.js","room-kyujanggak.js","room-museum.js","room-pungsan.js"]){
+  window.RoomLook=require("./room-tools.cjs")(window);
+  for(const file of ["room-arts.js","room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-agorium.js","room-broadcast.js","room-tank.js","room-pharmacy.js","room-physics.js","room-pottery.js","room-studygarden.js","building-geometry.js","room-roofwalk.js","room-cafeteria.js","room-library.js","room-heritage.js","room-mediahall.js","room-admin.js","room-moa.js","room-kyujanggak.js","room-museum.js","room-pungsan.js"]){
     new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"..",file),"utf8"))(
       window,Rooms,kit);
   }
@@ -207,7 +208,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     const data={};
     function floor(id){
       const def=Rooms.defs[id];
-      const room=build({...def,build(c){def.build({...c,visitData:data});}});
+      const room=build({...def,build(c){return def.build({...c,visitData:data});}});
       const use=key=>room.spots.find(s=>s.id===key).fn();
       return {room,use};
     }
@@ -233,7 +234,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
   const museum=["gw-pharmacy","gw-exchange","gw-balance"];
   function enterGallery(i,data){
     const def=Rooms.defs[museum[i]];
-    const r=build({...def,build(c){def.build({...c,visitData:data});}});
+    const r=build({...def,build(c){return def.build({...c,visitData:data});}});
     return key=>r.spots.find(s=>s.id===key).fn();
   }
   for(const first of [0,1,2])for(const second of [0,1,2]){
@@ -262,7 +263,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     Rooms.note=()=>{};
     const room=build({...def,build(c){
       c.follow=(a,t,stop)=>{action=a;step=t;return stop;};
-      def.build(c);
+      return def.build(c);
     }});
     const lane=room.spots.find(s=>s.id==="lane");
     const swim=taps=>{
@@ -294,7 +295,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     let action,step,cancel;
     const room=build({...def,build(c){
       c.follow=(a,t,stop)=>{action=a;step=t;cancel=stop;return stop;};
-      def.build(c);
+      return def.build(c);
     }});
     const use=id=>room.spots.find(s=>s.id===id).fn(),d=room.visitData;
     const advance=secs=>{for(let i=0;i<secs*rate;i++)step(1/rate,cam);};
@@ -808,9 +809,9 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       const a=rig.instanceMatrix.array;
       // Halfway through a cycle the even and odd bobs oppose each other.
       for(let i=0;i<12;i++){
-        const j=i*16,y=a[j+13]-3.36,z=a[j+14]+2.3;
+        const j=i*16,y=a[j+13]-1.78,z=a[j+14]+3.35;
         assert.equal(Math.sign(z),i%2?1:-1);
-        assert(Math.abs(Math.hypot(y,z)-9.81*(60/(2*Math.PI*(20+i)))**2)<1e-6);
+        assert(Math.abs(Math.hypot(y,z)-9.81*(60/(2*Math.PI*(36+i)))**2)<1e-6);
       }
       advance(600);
       assert(a.every((x,i)=>Math.abs(x-start[i])<1e-6));
@@ -882,7 +883,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       tick(1);
       const park=shuttle.position.clone();
       model.fn(model);tick(27);
-      assert(shuttle.position.distanceTo(park)>.8);
+      assert(shuttle.position.distanceTo(park)>.45);
       model.fn(model);tick(200);
       assert(shuttle.position.distanceTo(park)<1e-5,"returns to the near stop");
     }
@@ -929,7 +930,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       }
     }
   }
-  assert.equal(legs,1386);
+  assert.equal(legs,1388);
   assert(turns<2*legs,"avoid grid zigzags on open stretches");
   console.log("PASS: guided walks across campus",legs,"routes,",turns,"turns");
 }

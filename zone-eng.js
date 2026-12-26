@@ -158,7 +158,7 @@ function* packGeometry(list){
   g.setIndex(new T.BufferAttribute(idx,1));
   g.setAttribute("position",new T.BufferAttribute(P,3));g.setAttribute("normal",new T.BufferAttribute(N,3,true));
   g.setAttribute("uv",new T.BufferAttribute(U,2,true));g.setAttribute("color",K);g.setAttribute("blit",new T.BufferAttribute(L,1));
-  g.boundingBox=bounds;g.boundingSphere=bounds.getBoundingSphere(new T.Sphere());return g;
+  g.boundingBox=bounds;g.boundingSphere=bounds.getBoundingSphere(new T.Sphere());window.MemDiet?.scrap(...list.map(e=>e[0]));return g;
 }
 function pip(x,z,pts){let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const xi=pts[i][0],zi=pts[i][1],xj=pts[j][0],zj=pts[j][1];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))ins=!ins;}return ins;}
 function segDist(px,pz,a,c){const dx=c[0]-a[0],dz=c[1]-a[1],L2=dx*dx+dz*dz||1;const t=clamp(((px-a[0])*dx+(pz-a[1])*dz)/L2,0,1);return Math.hypot(a[0]+dx*t-px,a[1]+dz*t-pz);}

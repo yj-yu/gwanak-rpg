@@ -1,7 +1,12 @@
-/* Bldg 49. SNU Fine Arts student guide (2025), sections 5-2, 5-6 and 5-7:
-   B1 media wall, exhibition rooms 215 and 215-1, printing equipment.
-   The 2F placement inferred from the room numbers, partitions, public
-   printing activity, folding display and artwork are game interpretations. */
+/* Bldg 49. The B1 atrium with the media wall and exhibition rooms 215 and 215-1 on 2F.
+   Sources: www.sowayo.kr/snu-building49-remodeling (photo of the present atrium, existing and planned plans, sections),
+   design.snu.ac.kr exhibition photos (2016 graduate show, gallery interior), the design major's 2025 student guide (media wall, 215, 215-1).
+   Atrium, from the photo and plans: white walls with square openings, skylight between white beams 0.8 m deep, a steel framed glazed end,
+   a semicircular stair landing with five line stainless rails, dark stone treads, grey mottled tile, frosted half globe wall lamps,
+   columns and a corridor on the south side, about 4.5 m to 1F and 3.6 m per floor above.
+   Gallery, from the photos: low white ceiling, black tracks and spots, white partitions, a dark wood end wall, narrow windows with navy blinds.
+   Estimated: size of the media wall, exact stair runs, room 215 plan. The building is being remodelled (design chosen in 2024).
+   The printing activity, the folding display and the artwork are original. */
 (function(){
 "use strict";
 if(!window.Rooms||Rooms.off||Rooms.defs["gw-design"])return;
@@ -72,55 +77,40 @@ for(const upper of [false,true]){
   const id=upper?"gw-printroom":"gw-design",lift=upper?lobby:gallery;
   const cam=(id,n,yaw=0,pitch=0)=>({id,walk:id,n,yaw,pitch});
   const guides=upper?[
-    cam("motif",L("도안","Motif"),-.26,-.045),cam("ink",L("잉크","Ink"),.26,-.045),
-    cam("print",press,0,.11),cam("frame",frame,0,-.08)
+    cam("motif",L("도안","Motif"),-.26,.02),cam("ink",L("잉크","Ink"),.26,.02),
+    cam("print",press,0,.42),cam("frame",frame,0,-.02)
   ]:[
     cam("wall",L("미디어월","Media wall"),0,-.09),
-    cam("left",L("왼쪽 시점","Left view"),-.795,-.09),cam("right",L("오른쪽 시점","Right view"),.795,-.09)
+    cam("left",L("왼쪽 시점","Left view"),-.785,-.09),cam("right",L("오른쪽 시점","Right view"),.785,-.09)
   ];
   if(!upper)for(const guide of guides)guide.focus={x:0,y:2.37,z:-6.03};
+  const Z1=upper?6.6:8.4,DZ=Z1-1.62,LX=upper?5.4:.2,EX=upper?0:-2.9;
   Rooms.register(id,{
     n:upper?gallery:lobby,dong:"49",floor:upper?2:-1,icon:"🎨",batch:true,first:true,
+    kits:upper?["in-art-show","indoor-fix","indoor-door","indoor"]:["in-art-show","indoor-fix","indoor-door"],
     sub:upper?L("도안과 잉크를 고르고 215호에서 인쇄하세요","Pick a motif and ink, then print in 215"):
       L("화면을 접고 양옆으로 걸어 두 작품을 찾아보세요","Fold the screen and walk sideways to reveal both prints"),
-    h:upper?4.4:5.6,bounds:{x0:-8,x1:8,z0:-6.6,z1:6.6},
-    spawn:{x:1.5,z:4.69,cam:upper?.28:.14,pitch:upper?.05:-.066},
-    liftSpawn:{x:3.65,z:4.88,cam:upper?.67:.318,pitch:upper?.01:-.066},
-    cams:[...guides,cam("lift",lift,pi,-.17),cam("exit",exit,pi,-.18)],
-    build(c){
-      const {TH:T,mat:M,box:B,panel:P,solid,spot,tex,visitData:d}=c;
+    h:upper?2.9:16,far:120,bright:upper?1:1.12,bounds:upper?{x0:-7,x1:7,z0:-6.6,z1:6.6}:{x0:-7.2,x1:4.6,z0:-6.6,z1:8.4},
+    spawn:upper?{x:1.5,z:4.69,cam:.28,pitch:.04}:{x:-1.3,z:6.3,cam:-.10,pitch:-.12},
+    liftSpawn:upper?{x:3.65,z:4.88,cam:.60,pitch:.03}:{x:-.3,z:6.0,cam:-.02,pitch:-.12},
+    cams:[...guides,cam("lift",lift,pi,-.08),cam("exit",exit,pi,-.08)],
+    *build(c){
+      const {TH:T,mat:M,solid,spot,visitData:d,part}=c,A=window.ArtRooms(c);
       d.draft??={scene:2,ink:2};
       d.editions??=[{scene:0,ink:0,no:0},{scene:1,ink:1,no:0}];
-      const dark=M(0x202834),oak=M(0xc48652),cream=M(0xf4e9d2),metal=M(0x71838b,.32,{metalness:.27});
       const flat=(color,map=null)=>new T.MeshBasicMaterial({color,map,toneMapped:false});
-      const lit=flat(0xffefc2),orange=flat(0xff612d);
-      function sign(name,x,y,z,w,back=false){
-        const map=tex(512,112,(g,W,H)=>{
-          g.fillStyle="#132739";g.fillRect(0,0,W,H);
-          g.fillStyle="#ff683f";g.fillRect(0,0,14,H);
-          g.fillStyle="#fff4dd";g.font="bold 61px sans-serif";g.textAlign="center";
-          g.fillText(tr(name),260,78,460);
-        });
-        P(w,w*112/512,flat(0xffffff,map),x,y,z,{ry:back?pi:0});
-      }
-      const kit={...c,d,dark,oak,cream,metal,flat,lit,orange,sign,upper};
-      hall(kit);
-      if(upper)workshop(kit);else screen(kit);
-      for(const x of [0,6]){
-        B(2.33,3.25,.24,dark,x,1.63,6.44);
-        for(const s of [-1,1]){
-          B(1.03,2.51,.09,x?metal:oak,x+s*.535,1.27,6.28);
-          B(.051,.81,.08,lit,x+s*.137,1.19,6.19,off);
-        }
-        sign(x?lift:exit,x,2.89,6.29,2.16,true);
-        sign(x?(upper?"▼ B1":"▲ 2F"):exit,x,1.89,6.19,1.16,true);
-        solid(x-1.18,x+1.18,6.17,6.6);
-        spot({id:x?"lift":"exit",n:x?lift:exit,x,z:4.98,r:.57,pick:[x,1.6,6.35,2.34,3.28,.34],fn(){
-          if(x)IndoorAccess.goFloor(id,upper?"gw-design":"gw-printroom");else Rooms.close();
-          return false;
-        }});
-      }
-      const nx=upper?-2.37:-3.3,nz=upper?1.67:2.9;
+      const kit={...c,A,d,flat,upper,black:M(0x1a1c1f,.55),white:c.surf("paint",{c:0xe9ebe9}),put:(id,x,y,z,o={})=>part(id,x,y,z,{age:.05,...o}),
+        // a small print from the same instructions, drawn into the sheet of signs
+        print:(a,x,y,z,w,o={})=>A.sign([],x,y,z,w,w*.625,{...o,draw(g,u,v,p,q){g.save();g.translate(u,v);g.scale(p/800,q/500);poster(g,a);g.restore();}})};
+      if(upper){yield* room215(kit);workshop(kit);}else{yield* atrium(kit);screen(kit);}
+      yield;
+      A.lift(LX,Z1,pi,lift,upper?"2F":"B1");solid(LX-.75,LX+.95,Z1-.3,Z1);
+      A.door(EX,Z1-.06,pi,exit);solid(EX-1.05,EX+1.05,Z1-.3,Z1);
+      for(const x of [EX,LX])spot({id:x===LX?"lift":"exit",n:x===LX?lift:exit,x,z:DZ,r:.57,pick:[x,1.15,Z1-.08,1.9,2.3,.3],fn(){
+        if(x===LX)IndoorAccess.goFloor(id,upper?"gw-design":"gw-printroom");else Rooms.close();
+        return false;
+      }});
+      const nx=upper?-2.37:-3.2,nz=upper?1.9:1.5;
       solid(nx-.25,nx+.25,nz-.25,nz+.25);
       c.host({key:id,role:"student",x:nx,z:nz,dir:.92,top:upper?"#ac4c38":"#287c83",
         name:L("전시 안내","Ask the exhibitor"),
@@ -128,88 +118,75 @@ for(const upper of [false,true]){
           L("찍은 포스터는 옆방과 지하 미디어월에 걸려요.","Your print goes up next door and on the basement media wall.")]:
           [L("화면을 접으면 왼쪽에 최신작, 오른쪽에 그전 작품이 보여요.","Fold the display. The latest print appears on the left, the previous one on the right."),
           L("엘리베이터를 타고 215호에서 직접 한 장 찍어 보세요.","Take the lift to 215 to make your own print.")]});
+      yield* A.done();
     }
   });
 }
 
-function hall(c){
-  const {TH:T,scene,upper,low,mat:M,box:B,panel:P,tex,lit,dark,oak,cream,metal,flat}=c;
-  const h=upper?4.4:5.6;
-  const floor=tex(256,256,(g,w,h)=>{
-    g.fillStyle=upper?"#ae967f":"#70757b";g.fillRect(0,0,w,h);
-    for(let j=0;j<4;j++)for(let i=0;i<4;i++){
-      g.fillStyle=upper?"#e3d4bd":"#999ea4";g.fillRect(i*64,j*64,63,63);
-    }
-    for(let i=0;i<3000;i++){
-      g.fillStyle=i%2?"#fff2":"#3212";g.fillRect((i*37)%256,(i*i*57+i*11)%257,2,1);
-    }
-  },5,4);
-  c.shell({wall:upper?cream:dark,floor:M(0xffffff,.75,{map:floor}),ceil:upper?cream:dark,
-    lights:[],amb:upper?1.58:1.17,ground:0xc3b4aa});
-  for(const x of [-6,-3,0,3,6]){
-    B(.095,.09,13.15,dark,x,h-.135,0,off);
-    for(const z of [-4,0,4])B(.14,.066,2.9,lit,x,h-.205,z,off);
-  }
-  for(const s of [-1,1]){
-    for(let i=0;i<14;i++)B(.15,h,.118,oak,s*7.89,h/2,6.37-i*.25,off);
-    B(.19,.088,13.2,dark,s*7.87,.14,0,off);
-    B(.81,.11,2.76,oak,s*6.74,.46,1.66);
-    for(const z of [.55,2.77])B(.67,.405,.13,dark,s*6.74,.2,z);
-    c.solid(s*6.74-.41,s*6.74+.41,.27,3.05);
-  }
-  const sun=new T.DirectionalLight(0xffe7c8,1.52);
-  scene.add(sun);sun.position.set(9,8,2);
-  if(!low){
-    sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.021;
-    Object.assign(sun.shadow.camera,{left:-11,right:11,top:10,bottom:-10,near:.1,far:30});
-  }
-  if(!upper)return;
-  const trees=flat(0xffffff,tex(768,320,(g,w,h)=>{
-    const sky=g.createLinearGradient(0,0,0,h);
-    sky.addColorStop(0,"#6eacc8");sky.addColorStop(.6,"#ffe7bd");
-    g.fillStyle=sky;g.fillRect(0,0,w,h);
-    for(let j=0;j<3;j++){
-      g.fillStyle=["#94a6a9","#618586","#3b6466"][j];
-      for(let x=0;x<w;x++){
-        const y=103+40*j+30*Math.cos(x*.014+j)+11*Math.sin(x*.054)+4*Math.sin(3*x);
-        g.fillRect(x,y,1,h-y);
-      }
-    }
-    for(let j=0;j<12;j++){
-      const x=j*82-50,y=180+24*Math.sin(j*4);
-      g.fillStyle=j%2?"#ddd6c3":"#c39e7e";g.fillRect(x,y,81,150);
-      g.fillStyle="#3b5259";
-      for(let i=0;i<4;i++)g.fillRect(x+6,y+8+19*i,67,10);
-    }
-    for(let i=0;i<750;i++){
-      g.fillStyle=["#436c45","#80914e","#294e3f","#abb659"][i%4];
-      g.beginPath();g.arc((i*271)%768,239+(i*59)%105+28*Math.cos(i*.49),4+i%14,0,2*pi);g.fill();
-    }
-  }));
-  for(const s of [-1,1]){
-    P(8.6,3.39,trees,s*7.94,2.3,-1.53,{ry:-s*pi/2});
-    for(let i=-3;i<=3;i++)B(.14,3.48,.065,metal,s*7.82,2.3,-1.53+i*1.43);
-    for(const y of [.62,3.21,4])B(.17,.084,8.62,metal,s*7.82,y,-1.53);
-    B(.36,.07,8.65,oak,s*7.78,.58,-1.53);
-    c.solid(s*7.6,s*8,-5.88,2.8);
-  }
-  let next=0;
-  function light(t){
-    if(t<next)return;next=t+1;
-    const h=PlayKit.hour(),wet=PlayKit.rain(),night=h<6||h>=19,dusk=h<8||h>=17;
-    trees.color.setHex(night?0x37477a:wet?0x9dafbc:dusk?0xffaa65:0xffffff);
-    sun.color.setHex(night||wet?0xc9e4ff:dusk?0xffb363:0xfff4dc);
-    sun.intensity=night?.38:wet?.78:1.66;
-    sun.position.set(h<12?10:-10,night||dusk?4:8,2);
-  }
-  light(0);c.anim(light);
+/* B1 atrium. Facing the media wall (west, -z): stairs along the north wall on the right, columns and corridor on the left. */
+function* atrium(c){
+  const {A,box:B,cyl:C,surf,put,solid,white,black,mat:M,flat}=c,X0=-7.2,X1=4.6,Z0=-6.6,Z1=8.4,H=16,F=[0,4.5,8.1,11.7],S=-4.6,len=Z1-Z0,mz=(Z0+Z1)/2;
+  const tile=surf("porcelain",{c:0x9f9a8f}),stone=surf("granite",{c:0x4b4d4f}),grid=M(0x8d9395,.45,{metalness:.35}),day=A.out(flat(0xf4f8fa)),room=flat(0xfff2dc),soft=surf("paint",{c:0xf1f1ee});
+  A.quads([[X0,X1,Z0,Z1]],tile,{floor:true});
+  // North wall (x = 4.6) with room windows, east wall with the lift, corridor back wall
+  const zw=[-4.2,-.4,3.4,7.0];for(let k=0;k<4;k++){const y0=F[k],y1=k<3?F[k+1]:H;
+    if(!k){B(.24,y1,len,white,X1+.12,y1/2,mz);continue;}
+    B(.24,.95,len,white,X1+.12,y0+.475,mz);B(.24,y1-y0-2.75,len,white,X1+.12,(y1+y0+2.75)/2,mz);let a=Z0;for(const z of [...zw,null]){const b=z==null?Z1:z-1.05;if(b>a)B(.24,1.8,b-a,white,X1+.12,y0+1.85,(a+b)/2);if(z!=null){B(.02,1.8,2.1,room,X1+.22,y0+1.85,z,off);for(const q of [-1,0,1])B(.06,1.8,.05,grid,X1+.14,y0+1.85,z+q*1.02,off);B(.06,.05,2.1,grid,X1+.14,y0+1.30,z,off);a=z+1.05;}}}
+  B(X1-X0,H,.24,white,(X0+X1)/2,H/2,Z1+.12);B(.2,H,len,soft,X0-.1,H/2,mz);yield;
+  // South side: four columns, slabs, square openings, rails, corridor lights and doors
+  const cols=[-4.6,-.6,3.4,7.4];for(const z of cols){B(.5,H-.9,.5,white,S,(H-.9)/2,z);c.solid(S-.25,S+.25,z-.25,z+.25);}
+  for(let k=1;k<4;k++){const y=F[k];B(-S+X0<0?S-X0+.25:2.8,.36,len,white,(X0+S+.25)/2,y-.18,mz,off);B(.02,.05,len,stone,S+.26,y-.02,mz,off);A.quads([[X0,S+.25,Z0,Z1,y+.004]],tile);
+    B(.5,.62,len,white,S,y+3.6-.36-.31>H-.9?y+3.1:y+2.93,mz,off);
+    let a=Z0;for(const z of [...cols,Z1+.25]){const b=z-.25,l=b-a;if(l>.4){const n=Math.max(1,Math.round(l/1.8));for(let i=0;i<n;i++)put("rail-bar",S+.12,y,a+l*(i+.5)/n,{yaw:pi/2,size:[l/n,1,1]});}a=z+.25;}}
+  for(let k=0;k<4;k++){const y=F[k],top=k<3?F[k+1]-.36:H-1;for(let i=0;i<4;i++){const z=-4.8+3.75*i;put("light-line",-5.9,top,z,{yaw:pi/2,size:[1.2,1,1],c:0xffffff});if(!i)A.strip(-5.9,top-.07,mz,.06,12.5,2.5,{c:0xfffaf0,i:1.8,down:1});if(i%2===0)put("door-wood",X0,y,z+1.2,{yaw:pi/2,c:k%2?0x8b9194:0xd9cfbd});}}
+  yield;
+  // Glazed west end above the media wall: close steel transoms, one heavy column
+  B(X1-X0+.3,4.55,.24,white,(X0+X1)/2,2.275,Z0-.12);B(X1-X0+.3,.5,.3,white,(X0+X1)/2,4.6,Z0-.05,off);
+  A.sky(-1.3,9,Z0-4,40,30,0,0);A.woods([-14,12,-2,6.6,Z0-8,Z0-4.6],90,3.2,{seed:49});
+  for(let x=S;x<=X1+.01;x+=1.15)B(.06,H-5.2,.10,grid,x,(H+3.8)/2,Z0-.05,off);for(let y=5.2;y<H-.9;y+=.62)B(X1-S,.045,.07,grid,(S+X1)/2,y,Z0-.05,off);C(.14,.14,H-5.2,white,0,(H+3.8)/2,Z0+.18,{seg:18});
+  const frost=c.panel(X1-S,3.2,surf("glass-frost",{c:0xe6eeee,a:.80}),(S+X1)/2,6.4,Z0-.10);frost.userData.noBake=true;A.glaze((S+X1)/2,9.6,Z0,X1-S-.2,9.6,4,{ry:0,sky:1});
+  B(S-X0,H-4.8,.24,white,(X0+S)/2,(H+4.8)/2,Z0-.12);
+  // Skylight: seven bays between white beams
+  for(let i=0;i<=7;i++){const z=Z0+.25+i*(len-.5)/7;B(X1-X0,.8,.34,white,(X0+X1)/2,H-.4,z);if(i<7){const w=(len-.5)/7,z2=z+w/2;B(X1-S,.02,w-.34,day,(S+X1)/2,H+.08,z2,off);for(const x of [-2.4,0,2.4])B(.05,.10,w-.34,grid,x,H-.02,z2,off);A.strip((S+X1)/2,H-.1,z2,X1-S-.3,w-.5,2.4,{c:0xfff8ee,i:1.6,down:1});for(const x of [-2.6,1.9]){C(.07,.07,.22,soft,x,H-.91,z,{seg:14,cast:false});}}}for(const x of [-2.6,1.9])A.strip(x,H-1.05,mz,.06,14,3.5,{c:0xfff0d8,i:1,down:1});
+  B(S-X0+.3,.2,len,white,(X0+S)/2,H-.9,mz,off);for(const x of [X0,X1])B(.3,.9,len,white,x+(x<0?-.1:.12),H-.35,mz,off);yield;
+  // Stairs along the north wall: flight, half round landing, flight, repeated on each floor
+  const W=3.9;for(let k=0;k<3;k++){const y=F[k],rise=(F[k+1]-y)/2,e=rise/1.8;put("flight-49",W,y,-.5,{yaw:-pi/2,size:[.85,e,1]});put("landing-49",X1,y+rise,3.87,{yaw:-pi/2});put("flight-49",W,y+rise,5.62,{yaw:-pi/2,size:[.85,e,1]});put("door-wood",W,F[k+1],Z1,{yaw:pi,c:0x8b9194});}
+  for(let k=1;k<4;k++){const y=F[k];B(1.42,.30,-.5-Z0,white,W,y-.15,(Z0-.5)/2,off);A.quads([[3.19,X1,Z0,-.5,y+.004]],tile);for(let i=0;i<3;i++)put("rail-bar",3.24,y,Z0+1.02+2.03*i,{yaw:pi/2,size:[2.03,1,1]});}
+  solid(3.05,X1,-.75,8.4);solid(2.72,3.2,2.3,5.5);
+  for(const z of [-3.6,-1.6]){put("lamp-half",X1,2.25,z,{yaw:-pi/2});c.lamp(X1-.14,2.25,z,.2,.2,{ry:-pi/2,c:0xfff0dc,i:1,down:0});}for(const z of cols){put("lamp-half",S+.25,2.25,z,{yaw:pi/2});c.lamp(S+.39,2.25,z,.2,.2,{ry:pi/2,c:0xfff0dc,i:1,down:0});}for(const x of [-1.4,1.7])put("lamp-half",x,2.55,Z1,{yaw:pi});
+  // Corridor wall: a row of prints, floor plan
+  [[0,1],[2,0],[1,2]].forEach(([scene,ink],i)=>c.print({scene,ink},X0+.012,1.6,-3.0+3.75*i,1.1,{ry:pi/2}));
+  A.sign([{t:"49",s:1.4},{t:lobby,s:.7},{t:L("3층  디자인 스튜디오","3F  Design studios"),s:.5,b:500},{t:L("2층  215호, 215-1호 전시실","2F  Galleries 215, 215-1"),s:.5,b:500},{t:L("1층  현관","1F  Entrance"),s:.5,b:500}],1.75,1.55,Z1-.012,.86,1.1,{ry:pi,bg:"#f6f6f3",fg:"#26282a"});
+  put("extinguisher",-4.35,0,Z1-.2,{yaw:pi});
+}
+
+/* Rooms 215 and 215-1: low white ceiling, black tracks, white partitions, dark wood end wall, narrow windows. */
+function* room215(c){
+  const {A,box:B,surf,put,solid,white,black,mat:M,flat}=c,X=7,Z0=-6.6,Z1=6.6,H=2.9;
+  A.quads([[-X,X,Z0,Z1]],surf("deco-oak",{c:0xb8a48d,tint:true}),{floor:true});
+  const ceil=surf("paint",{c:0xf0f0ec});B(2*X+.4,.1,Z1-Z0+.4,ceil,0,H+.05,0,off);
+  B(2*X+.4,H,.2,surf("wood-panel",{c:0x5a4638}),0,H/2,Z0-.1);B(2*X+.4,H,.2,white,0,H/2,Z1+.1);B(.2,H,Z1-Z0,white,-X-.1,H/2,0);
+  // Narrow windows with navy roller blinds on the right
+  const zs=[-4.9,-3.1,1.9,3.7],w=.62,y0=.55,y1=2.45;let a=Z0;for(const z of [...zs,null]){const b=z==null?Z1:z-w/2;B(.24,H,b-a,white,X+.12,H/2,(a+b)/2);if(z!=null){B(.24,y0,w,white,X+.12,y0/2,z);B(.24,H-y1,w,white,X+.12,(H+y1)/2,z);B(.28,.03,w+.04,white,X+.11,y0+.015,z,off);a=z+w/2;
+    put("win-fix",X+.14,y0,z,{yaw:-pi/2,size:[w,y1-y0,1],c:0x2f3235});const h=[.75,1.25,.6,1.05][zs.indexOf(z)];put("blind-roll",X+.02,y1-h,z,{yaw:-pi/2,size:[w-.04,h,1],c:0x22345c});c.window(X+.08,(y0+y1-h)/2,z,w-.08,y1-h-y0,{ry:-pi/2,sky:1});}}
+  A.sky(42,5,0,90,36,-pi/2,13);A.woods([X+3.6,X+7,-6,1.2,-9,9],90,2.6,{seed:215,ry:-pi/2});yield;
+  // Ceiling: cassettes, diffusers, downlights, black tracks with black spots, a projector
+  for(const [x,z] of [[-3.6,3.4],[3.6,3.4],[3.6,-3.6],[-3.6,-2.6]])put("ac-cassette",x,H,z);for(const [x,z] of [[0,5.2],[-6,1.4],[6,1.4],[-1.4,-5.4],[1.4,-5.4]])put("speaker-ceil",x,H,z,{s:1.7});
+  for(const x of [-5.6,-1.9,1.9,5.6])for(const z of [-5.4,-2.0,2.2,5.6]){put("downlight",x,H,z,{c:0xfff3de});c.lamp(x,H-.012,z,.12,.12,{c:0xfffaf2,i:5,down:1});}
+  const track=(x,z,l,along)=>B(along?.035:l,.028,along?l:.035,black,x,H-.014,z,off),aim=(x,z,yaw)=>{put("track-spot",x,H-.028,z,{yaw,c:0x1c1d1f});c.lamp(x+.10*Math.sin(yaw),H-.2,z+.10*Math.cos(yaw),.07,.07,{c:0xfff8ec,i:9,down:1});};
+  track(0,2.2,4.6);for(const x of [-1.6,-.5,.5,1.6])aim(x,2.2,pi);track(3.76,-4.4,4.4);for(const x of [2.3,3.3,4.3,5.3])aim(x,-4.4,pi);track(-3.76,-3.3,4.4);for(const x of [-5.4,-3.9,-2.4])aim(x,-3.3,pi);track(-5.5,2.6,5.4,true);for(const z of [.8,2.4,4.0])aim(-5.5,z,-pi/2);
+  put("projector",4.6,H-.5,3.4,{yaw:-pi/2,size:[1,.5,1]});
+  // Prints along the left wall, ply chairs, extinguisher
+  [[0,0],[1,1],[2,2],[1,0],[0,2],[2,1]].forEach(([scene,ink],i)=>{const z=.95+.82*i;c.print({scene,ink},-X+.03,1.62,z,.62,{ry:pi/2});B(.02,.41,.645,black,-X+.018,1.62,z,off);});
+  for(const [x,z,r] of [[4.7,.75,pi+.2],[5.45,.85,pi-.15],[-5.9,-1.0,.5]]){put("chair-lib",x,0,z,{yaw:r,c:0xc79c69});solid(x-.24,x+.24,z-.27,z+.27);}
+  put("extinguisher",1.5,0,Z1-.2,{yaw:pi});put("exit-sign",0,2.66,Z1,{yaw:pi});
 }
 
 // Two continuous sheets of triangles, one per print. Each vertical ridge
 // travels from the right edge of its strip to the middle and toward the
 // visitor. At an oblique angle the nearer faces hide the other edition.
 function screen(c){
-  const {TH:T,d,tex,flat,box:B,dark,metal,oak,lit,sign,spot}=c;
+  const {TH:T,d,tex,flat,box:B,spot,put}=c;
   const w=5.6,h=3.5,count=64,pitch=w/count;
   const sheets=[];
   for(let side=0;side<2;side++){
@@ -244,72 +221,61 @@ function screen(c){
     fold+=Math.sign(goal-fold)*Math.min(Math.abs(goal-fold),dt*1.7);
     shape(fold*fold*(3-2*fold));
   });
-  B(6.01,3.92,.26,metal,0,2.37,-6.29,off);
-  B(5.85,3.75,.13,dark,0,2.37,-6.14,off);
-  for(let i=0;i<30;i++)for(const s of [-1,1])B(.071,5.53,.31,oak,s*(3.17+i*.161),2.77,-6.38,off);
-  B(6,.056,.22,lit,0,.283,-6.11,off);
-  c.solid(-8,8,-6.6,-5.88);
+  const {A,black,white,cyl:C}=c;
+  B(5.86,3.76,.10,black,0,2.37,-6.12,off);B(6.02,.05,.16,A.steel,0,4.27,-6.10,off);B(6.02,.05,.16,A.steel,0,.47,-6.10,off);for(const s of [-1,1])B(.05,3.84,.16,A.steel,s*3.0,2.37,-6.10,off);
+  c.solid(-7.2,4.6,-6.6,-5.88);
   const close=L("화면 접기","Fold display"),open=L("화면 펼치기","Flatten display");
   const wall=spot({id:"wall",n:close,x:0,z:1.77,r:1.29,pick:[0,2.38,-6.01,5.8,3.75,.27],fn(){
     d.folded=!d.folded;wall.n=d.folded?open:close;
     return d.folded?L("좌우로 걸어 보세요. 보는 쪽에 따라 그림이 바뀝니다.","Walk left or right to see different prints."):label(d.editions[0]);
   }});
   for(const s of [-1,1]){
-    const x=s*5.42;
-    B(1.04,.012,.63,metal,x,.01,-.81,off);
-    for(let i=-1;i<=1;i++)B(.056,.013,.45,lit,x+.21*i,.019,-.81,{ry:s*.78,cast:false});
-    B(1.38,.88,.61,oak,x,.44,-3.23);
-    B(1.54,.1,.72,dark,x,.925,-3.23);
-    sign(s<0?"A":"B",x,.54,-2.904,1.04);
-    c.solid(x-.78,x+.78,-3.61,-2.85);
+    const x=s*4.1;
+    // A white plinth with the letter of the print it belongs to
+    B(.34,.96,.34,white,s*3.62,.49,-5.35);B(.31,.012,.31,black,s*3.62,.006,-5.35,off);A.sign([s<0?"A":"B"],s*3.62,.74,-5.176,.22,.22,{bg:"#e9ebe9",fg:"#26282a"});
+    c.solid(s*3.62-.2,s*3.62+.2,-5.6,-5.12);A.sign([{t:s<0?"A":"B"}],x,.008,-1.9,.42,.42,{rx:-pi/2,bg:"#26282a",fg:"#f1efe8"});
     spot({id:s<0?"left":"right",n:s<0?L("왼쪽 작품 보기","See left print"):L("오른쪽 작품 보기","See right print"),
-      x,z:-.81,r:1,pick:[x,.49,-3.23,1.54,.98,.72],fn(){
+      x,z:-1.9,r:.9,pick:[s*3.62,.5,-5.35,.5,1.1,.5],fn(){
         d.folded=true;wall.n=open;return label(d.editions[s<0?0:1]);
       }});
   }
 }
 
 function workshop(c){
-  const {TH:T,box:B,cyl:C,panel:P,tex,spot,sign,d,oak,cream,dark,metal,orange,lit,flat}=c;
-  // Two independently accessible doorways plus a passage between the galleries.
+  const {TH:T,A,box:B,cyl:C,panel:P,tex,spot,put,d,white,black,flat,mat:M,surf}=c;
+  // White partition panels, 2.4 m high and 1.5 m wide, keep the two rooms and their doorways.
   function divider(x0,x1,z0,z1){
-    B(x1-x0,4.37,z1-z0,cream,(x0+x1)/2,2.185,(z0+z1)/2,off);
+    const w=x1-x0,q=z1-z0,n=Math.max(1,Math.round(Math.max(w,q)/1.5));
+    for(let i=0;i<n;i++)w>q?B(w/n-.006,2.4,.09,white,x0+w*(i+.5)/n,1.21,(z0+z1)/2):B(.09,2.4,q/n-.006,white,(x0+x1)/2,1.21,z0+q*(i+.5)/n);
+    B(w>q?w:.05,.02,w>q?.05:q,black,(x0+x1)/2,.01,(z0+z1)/2,off);
     c.partition(x0,x1,z0,z1);
   }
   divider(-2.48,2.48,-.11,.11);
   divider(-.11,.11,-6.6,-4.52);
   divider(-.11,.11,-2.28,0);
-  B(.22,1.58,2.24,cream,0,3.61,-3.4,off);
-  for(const z of [-2.29,-4.51])B(.29,2.85,.11,oak,0,1.42,z);
   for(const s of [-1,1]){
     const x=s*3.76;
-    divider(s*6.5-1.46,s*6.5+1.46,-.11,.11);
-    B(2.56,1.58,.22,cream,x,3.61,0,off);
-    for(const dx of [-1.24,1.24])B(.12,2.92,.33,oak,x+dx,1.46,0);
-    B(2.6,.11,.33,oak,x,2.82,0);
-    sign(s<0?"215":"215-1",x,3.23,.14,1.75);
+    divider(s*6-.96,s*6+.96,-.11,.11);
+    // short returns make the L shape of the gallery panels
+    B(.09,2.4,.9,white,s*2.44,1.21,.50);c.partition(s*2.44-.06,s*2.44+.06,0,.95);
+    A.sign([s<0?"215":"215-1"],s*5.55,1.72,.052,.46,.22,{bg:"#e9ebe9",fg:"#26282a"});
   }
   const preview=tex(800,500,g=>poster(g,d.draft));
-  B(2.55,1.67,.12,dark,0,2.04,.18);
-  P(2.39,1.495,flat(0xffffff,preview),0,2.04,.252);
-  B(3.85,.12,.92,oak,0,.93,.71);
-  for(const x of [-1.73,1.73])B(.12,.92,.71,dark,x,.46,.71);
-  c.solid(-1.94,1.94,.11,1.18);
+  B(1.92,1.20,.03,black,0,1.60,.062);
+  P(1.86,1.1625,flat(0xffffff,preview),0,1.60,.079);
+  put("table-print",0,0,.86,{size:[3.2,.74,.75]});
+  c.solid(-1.66,1.66,.11,1.28);
   for(let i=0;i<3;i++){
-    const x=.67+i*.36;
-    C(.135,.135,.275,c.mat(parseInt(colors[i][0].slice(1),16)),x,1.13,.71,off);
-    C(.14,.14,.04,dark,x,1.285,.71,off);
-    const cover=flat(0xffffff,tex(320,200,g=>{
-      g.scale(.4,.4);poster(g,{scene:i,ink:i});
-    }));
-    B(.62,.065,.41,cream,-x,1.054+i*.068,.72,off);
-    P(.61,.38,cover,-x,1.091+i*.068,.72,{rx:-pi/2});
+    const x=.62+i*.34;// ink drums and a drawdown strip
+    C(.075,.075,.30,M(0x26282b,.5),x,.742+.075,.80,{rx:pi/2});C(.077,.077,.05,M(parseInt(colors[i][0].slice(1),16),.45),x,.817,.93,{rx:pi/2});C(.077,.077,.05,M(parseInt(colors[i][1].slice(1),16),.45),x,.817,.68,{rx:pi/2});
+    c.print({scene:i,ink:i},-.45-i*.46,.746,.90,.42,{rx:-pi/2});
   }
+  B(.9,.004,.6,M(0x2f6b57,.8),-.2,.743,.86,off);
   for(const s of [-1,1]){
     const motif=s<0;
     const n=motif?L("다음 도안","Next motif"):L("잉크 바꾸기","Change ink");
-    sign(motif?L("도안","Motif"):L("잉크","Ink"),s*.53,.74,1.19,.88);
-    spot({id:motif?"motif":"ink",x:s*.9,z:3.99,n,r:.82,pick:[s*1.04,.98,.7,1.62,.84,1.05],fn(){
+    A.sign([motif?L("도안","Motif"):L("잉크","Ink")],s*.95,.60,1.242,.44,.14,{bg:"#26282a",fg:"#f6f4ee"});
+    spot({id:motif?"motif":"ink",x:s*.9,z:3.3,n,r:.82,pick:[s*.8,.95,.86,1.5,.7,.9],fn(){
       const key=motif?"scene":"ink";
       d.draft[key]=(d.draft[key]+1)%3;
       paint(preview,d.draft);
@@ -318,29 +284,16 @@ function workshop(c){
   }
   // A single shared print texture feeds the tray and the frame next door.
   const sheet=tex(800,500,g=>poster(g,d.editions[0])),art=flat(0xffffff,sheet);
-  const x=-3.76;
-  B(2.65,.91,1.15,dark,x,.455,-5.18);
-  B(2.48,.63,1.12,metal,x,1.26,-5.18);
-  B(2.16,.19,.09,dark,x,1.14,-4.613);
-  B(2.36,.073,1.25,oak,x,.94,-4.18);
-  B(2.63,.19,1.26,cream,x,1.67,-5.18);
-  for(let i=-1;i<=1;i++)B(.15,.067,.04,i?lit:orange,x+.29*i,1.45,-4.601,off);
-  for(const s of [-1,1])B(.122,.53,1.21,dark,x+1.17*s,1.9,-5.18,off);
-  C(.19,.19,2.24,orange,x,1.967,-5.18,{rz:pi/2,cast:false});
-  const stripe=B(2.21,.027,.034,dark,0,0,0,off);
-  // Keep the stripe in world units, independent of the scaled unit cylinder.
-  const tray=P(1.54,.963,art,x,1.01,-4.1,{rx:-pi/2});
-  tray.userData.live=stripe.userData.live=true;
+  const x=-3.76,z=-5.45;
+  put("riso",x,0,z);c.solid(x-.95,x+.85,z-.5,z+.5);
+  const tray=P(.40,.25,art,x-.6,.705,z,{rx:-pi/2,rz:pi/2});
+  tray.userData.live=true;
   let progress=1;
-  function feed(){
-    tray.position.z=-5.06+progress*.96;
-    stripe.position.set(x,1.967+.19*Math.cos(progress*6*pi),-5.18+.19*Math.sin(progress*6*pi));
-  }
+  function feed(){tray.position.x=x-.24-progress*.36;tray.position.y=.735-.03*progress;}
   feed();
-  c.anim((_,dt)=>{if(progress<1){progress=Math.min(1,progress+dt);feed();}});
-  sign(press,x,2.78,-6.5,2.61);
-  c.solid(x-1.34,x+1.34,-5.84,-3.54);
-  spot({id:"print",x,z:-1.59,n:press,r:.91,pick:[x,1,-4.67,2.68,2.22,2.26],fn(){
+  c.anim((_,dt)=>{if(progress<1){progress=Math.min(1,progress+dt*1.4);feed();}});
+  A.sign([press],x,1.72,-6.59,1.0,.20,{bg:"#f1efe8",fg:"#26282a"});
+  spot({id:"print",x,z:-3.95,n:press,r:.8,pick:[x,.6,z,1.6,1.3,1],fn(){
     const last=d.editions[0];
     if(last.no&&last.scene===d.draft.scene&&last.ink===d.draft.ink)
       return L("이미 걸린 작품이에요. 도안이나 잉크를 바꿔 보세요.","Already on display. Change the motif or ink.");
@@ -348,18 +301,17 @@ function workshop(c){
     paint(sheet,d.editions[0]);progress=0;feed();
     return tr(L("215-1호와 지하 미디어월에 전시했어요.","On display in 215-1 and on the B1 media wall."))+"  #"+(last.no+1);
   }});
-  B(2.88,1.96,.15,oak,-x,1.92,-6.43);
-  B(2.77,1.85,.064,cream,-x,1.92,-6.32);
-  P(2.55,1.594,art,-x,1.92,-6.28);
-  B(2.74,.061,.22,lit,-x,3.14,-6.29,off);
-  c.solid(-x-1.46,-x+1.46,-6.6,-6.22);
-  spot({id:"frame",x:-x,z:-2.18,n:L("작품 정보","Print details"),r:1.05,
-    pick:[-x,1.92,-6.33,2.9,1.98,.23],fn:()=>label(d.editions[0])});
-  for(const s of [-1,1]){
-    const px=6.55*s;
-    B(1.13,1.02,1.1,cream,px,.51,-3.8);
-    for(let j=0;j<13;j++)B(.94,.059,.77,j%3?oak:dark,px,1.06+j*.073,-3.8,{ry:s*j*.17,cast:false});
-    c.solid(px-.65,px+.65,-4.44,-3.16);
-  }
+  // Hand printing corner: screen frame, drying rack, paper
+  put("table-print",-5.9,0,-3.1,{size:[1.7,.74,.9],yaw:pi/2});c.solid(-6.4,-5.4,-4.0,-2.2);put("screen-press",-5.9,.742,-3.0,{yaw:pi/2});put("rack-dry",-1.1,0,-5.7,{yaw:0});c.solid(-1.5,-.7,-6.1,-5.3);
+  for(let i=0;i<5;i++)B(.42,.035,.30,M([0xf3f0e6,0xe9d9b8,0xd7e0de,0xf0e6e2,0xe6e6df][i],.9),-6.45,.232+.036*i,-3.6,{ry:(i%3-1)*.05});
+  // 215-1: the framed print on the dark wood wall, plinths and stacked editions
+  B(1.98,1.255,.035,black,-x,1.58,-6.575);
+  P(1.92,1.20,art,-x,1.58,-6.555);
+  spot({id:"frame",x:-x,z:-3.3,n:L("작품 정보","Print details"),r:1.05,
+    pick:[-x,1.58,-6.5,2.1,1.4,.23],fn:()=>label(d.editions[0])});
+  const pl=surf("paint",{c:0xf3f2ee}),stand=(x,z,w,h,q)=>{B(w,h-.012,q,pl,x,.012+(h-.012)/2,z);B(w-.03,.012,q-.03,black,x,.006,z,off);c.solid(x-w/2,x+w/2,z-q/2,z+q/2);};
+  stand(6.2,-1.7,.6,.9,.6);stand(1.05,-5.8,.6,.9,.6);stand(6.1,-5.9,.9,.8,.6);
+  for(const [px,pz,py,n] of [[6.2,-1.7,.9,9],[1.05,-5.8,.9,6],[6.1,-5.9,.8,12]]){for(let i=0;i<n;i++)B(.40,.006,.27,M([0xf4f0e4,0xf0e4cf,0xe7ebe8][i%3],.9),px,py+.004+.0065*i,pz,{ry:.02*Math.sin(i*2.3)});c.print({scene:n%3,ink:(n+1)%3},px,py+.012+.0065*n,pz,.38,{rx:-pi/2});}
+  c.solid(-x-1.05,-x+1.05,-6.6,-6.3);
 }
 })();

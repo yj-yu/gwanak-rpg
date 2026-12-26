@@ -21,13 +21,21 @@ metadata:
 ## 로드뷰 답사(2026-12-26, 사용자 "구석구석이 다 똑같도록, 담장도 똑같고, 모든게 같도록 개선해")
 모든 찻길과 주요 보행로를 카카오 로드뷰로 보고 담장, 울타리, 난간, 옹벽, 보도 포장, 가로수, 길가 물건을 실제 자리에 적는다. 규칙으로 세운 것 가운데 실물에 없는 것은 뺀다.
 - `dressing/src/zNN.json` 에 더해진 항목(검사는 `tools/dressing_build.py --check`)
-  - `walls` {t,h,p,c?,top?,fence?}: stone rubble concrete form liner block brick gabion boulder render, 두겁 granite conc tile none, 담 위 울타리
+  - `walls` {t,h,p,c?,top?,fence?}: stone rubble concrete form liner block brick gabion boulder render, 그리고 로드뷰로 새로 만든 diamond(마름모 블록 축대, z03 과 z05), 두겁 granite conc tile none, 담 위 울타리
   - `fences` {t,h,p,c?,base?}: greenmesh link iron bal flat ssbar ssbal glass timber rope cable open design guardrail panel, 그리고 로드뷰로 새로 만든 slat(순환도로 390 개울 난간) ring(12동 고리) hoop(220동 말굽 살) twobar(200동 뒤 관 두 줄) balr(18동, 35동 뒤 붉은 갈색 손잡이) loop(낙성대로 파란 울타리). base 는 밑 콘크리트 턱
   - `cut` {k:[fence rail wall hedge shrub tree stone prop],p,w}: 줄 둘레 띠에서 규칙과 옛 모듈이 세운 것을 뺀다
   - `walks` {t,p,w}: 보도와 보행로 포장(mix redbrick grey light granite asphalt concrete deck soil gravel)
   - `roads` {r,half,left,right,lanes?,parking?,p?}: 잰 차도 반폭과 보도 폭(0 이면 없음), p 는 잰 중심선(갈림길 점은 원래 좌표 그대로)
   - `kit` [id,x,z,yaw,{s,c}?]: 길가 부품 하나씩. 관목은 종 이름, 바위는 rock-*, land-*
+    - 길가 시설(kit/street-more, street-stop, 만드는 곳 `tools/blender/kit/street_more.py`): 안전 조형물 `guard-bear`(색 c 를 꼭 준다: 초록 #16755c, 파랑 #1b86b4), 안내 `guide-big` `guide-blue` `sign-slab`, 가로등 `lamp-twin`(팔이 좌우라 yaw 는 길 방향) + 같은 자리에 `flag-twin`(천 색 c), `light-cross`(앞이 차도), `lamp-y` `lamp-disc` `lamp-globe1` `lamp-globe2` `lamp-globe4` `lamp-bell`, 현수막 `banner-post`(6.8m 간격) 사이에 `banner-span`, `banner-gate` `banner-gate2`, 정류장 `stop-brown` `stop-timber` `stop-pole`(판 색 c), `board-long`, `gas-box`, `ev-slim`, `stand-nopark`, `gate-pillar`
+    - `shed-bay`(3.2m) `stand-bay`(3.02m)는 한 칸씩 이어 놓고 오른쪽 끝에 `shed-end` `stand-end` 하나. 칸이 늘어나는 쪽은 yaw-90 방향
+    - 답사로 적은 등(lamp-garden, lamp-flood 빼고)은 `survey-data.js` 의 lamps 로도 구워져 streetscape.js 가 밤 불빛을 켜고, 그 둘레 16m 와 cut prop 자리에는 규칙 가로등을 세우지 않는다
   - `stairs` {t,a,b,w,n?,rail?,side?}: a 아래 가운데, b 위 가운데
+  - `trees` 항목 끝의 1: 로드뷰로 본 가로수. 보도 안 구덩이와 턱 바로 뒤에도 선다(표시가 없으면 항공사진으로 읽은 나무라 길에서 비켜 세운다)
+  - `drains` {r,side,w?,a?,b?}: 턱 앞 격자 덮개 측구를 길 번호와 쪽으로. roads.js 의 턱 메시에 같이 그려 호출이 늘지 않는다(결은 road-wear.js PAINT 의 v<-3.9). 그쪽 가장자리선은 노란 실선이 된다
+  - `gone` {b,why}: 지도에는 있지만 실물에 없는 건물(campus.json 의 b 번호). 외곽선을 비워 세우지 않는다
+  - `ways` {r,w}: 잰 보행로와 계단 폭
+- 굽는 쪽이 알아서 하는 것: 답사한 길의 보도와 나란히 겹치는 OSM 보행로는 통째로(`hide`) 또는 겹친 토막만(`skip`) 안 그린다. `ground` 의 asphalt 마당 앞에는 턱을 두지 않는다(`lots`). 답사한 두 차로 간선은 겹노란 중앙선.
 - 흐름: cut, walks, roads 는 구역을 읽기 전에 알아야 해서 `survey-data.js` 하나로 굽고 `survey.js`(window.Survey.cut, pave, road, apply)가 읽는다. 읽는 쪽: kit.js 의 put(규칙으로 놓는 rail, street, yard 부품), kit-rail.js 의 guard 와 wbeam, trees.js, kit-nature.js, real-details.js(OSM 담), roads.js(폭, 보도, 포장, 중심선), road-wear.js(포장 무늬 셰이더).
 - 답사로 적은 것은 자리를 옮기지 않는다(건물 안과 차도 위만 비운다. 줄의 6할이 차도 위면 중앙분리대로 보고 그대로). 부품에는 `keep:1` 을 준다. 안 주면 자기 둘레의 cut 에 지워진다.
 - 거리뷰 화면은 눈으로만 보았고 저장소에 넣지 않았다. 본 자리와 촬영 연월 기록은 `docs/survey/zNN.md`.

@@ -16,7 +16,7 @@ async function indoorScripts(){
   for(const q of ["","?interior=not-listed","?interior=100&rooms=0","?interior=70&mode=gps","?mode=field&interior=100"])
     assert.deepEqual(preview(q),[]);
   assert.deepEqual(preview("?interior=100","/gwanak-rpg/interior.html"),[]);
-  const requested=new Set(),Rooms={defs:{},register(id,d){this.defs[id]=d;}};
+  const requested=new Set(),Rooms={defs:{},register(id,d){this.defs[id]=d;},prepare:async d=>d};
   const ctx=vm.createContext({
     location:{search:""},innerWidth:1100,innerHeight:700,URLSearchParams,Rooms,addEventListener(){},
     PlayKit:{L:(ko,en,...args)=>en.replace(/\{[s#]\}/g,()=>args.shift()),hour:()=>12,rain:()=>false},

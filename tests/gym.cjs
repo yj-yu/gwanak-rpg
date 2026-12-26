@@ -6,9 +6,9 @@ const THREE=require("../three.min.js");
 const scores=[],messages=[];
 const Rooms={defs:{},register(id,def){this.defs[id]=def;},note(msg){messages.push(msg);}};
 const window={Rooms,THREE};
-new Function("window","Rooms","PlayKit",read("room-gym.js"))(window,Rooms,{
-  L:(_,en)=>en,hour:()=>14,rain:()=>false
-});
+window.RoomLook=require("./room-tools.cjs")(window);
+const PlayKit=window.PlayKit={L:(_,en)=>en,hour:()=>14,rain:()=>false};
+for(const f of ["room-arts.js","room-gym.js"])new Function("window","Rooms","PlayKit",read(f))(window,Rooms,PlayKit);
 const noop=()=>{};
 const ctx=new Proxy({
   createRadialGradient:()=>({addColorStop:noop}),createLinearGradient:()=>({addColorStop:noop}),
@@ -21,7 +21,7 @@ const build=new Function("window","document",`
   return build;
 `)(window,{createElement:()=>({getContext:()=>ctx})});
 const room=build(Rooms.defs["gw-gym"]);
-assert.equal(room.walls.length,2);
+assert.equal(room.walls.length,6);// 두 문 옆벽과 탁구장 유리문 사이 벽
 assert(room.saved>500);
 const use=id=>room.spots.find(s=>s.id===id).fn();
 let time=0;
