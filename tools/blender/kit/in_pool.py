@@ -12,7 +12,7 @@ def E(t, d=0):
     c, s = cos(rad(t)), sin(rad(t)); n = Vector((c/VW, s/VH)).normalized(); return (VW*c-n.x*d, VH*s-n.y*d)
 
 
-def arch(b, prof, n, mat="panel", color=WH, caps=False, t0=0, t1=180):
+def arch(b, prof, n, mat="plastic", color=WH, caps=False, t0=0, t1=180):
     """단면(들인 거리, 앞뒤 거리)을 볼트를 따라 민다"""
     V, F, k = [], [], len(prof)
     for i in range(n+1):
@@ -23,16 +23,12 @@ def arch(b, prof, n, mat="panel", color=WH, caps=False, t0=0, t1=180):
     b.raw(V, F, mat, color, 40)
 
 
-def ring_down(prof):  # 안쪽에서 볼 때 바깥으로 도는 순서
-    return prof[::-1]
-
-
 @P(G, "arch-deep", "L", use="볼트의 굵은 아치. 원점은 바닥 가운데(폭 29.2, 높이 10.2). 5.4m 마다", ground=False, far=120)
 def arch_deep(b, l):
     """볼트 지붕의 깊은 아치보(깊이 0.62m)와 수평 당김대, 짧은 기둥 둘"""
     n = N3(b, 40, 26, 16); w = .13
     prof = [(-.02, -w), (-.02, w), (.56, w), (.56, w+.05), (.62, w+.05), (.62, -w-.05), (.56, -w-.05), (.56, -w)] if l < 2 else [(-.02, -w), (-.02, w), (.62, w), (.62, -w)]
-    arch(b, ring_down(prof), n); r = N3(b, 10, 7, 4); X, Z = 6.3, 6.75; k = dict(mat="panel", color=WH)
+    arch(b, (prof), n); r = N3(b, 10, 7, 4); X, Z = 6.3, 6.75; k = dict(mat="panel", color=WH)
     rod(b, (-X, 0, Z), (X, 0, Z), .035, r, "panel", WH, False); top = VH*math.sqrt(1-(X/VW)**2)-.62
     for s in (-1, 1):
         x, z = E(13, .5); rod(b, (s*X, 0, Z), (s*x, 0, z), .035, r, "panel", WH, False); rod(b, (s*X, 0, Z-.04), (s*X, 0, top+.05), .060, r, "panel", WH, l < 2)
@@ -44,8 +40,8 @@ def arch_twin(b, l):
     """볼트 지붕의 얇은 겹 아치: ㄷ자 두 줄(깊이 0.24m), 가운데 어두운 틈"""
     n = N3(b, 40, 26, 16)
     for s in (-1, 1):
-        a, c = sorted((s*.07, s*.15)); arch(b, ring_down([(-.02, a), (-.02, c), (.24, c), (.24, a)]), n)
-    if l < 2: arch(b, ring_down([(.05, -.07), (.05, .07), (.06, .07), (.06, -.07)]), n, "dark", "#3a3d3f")
+        a, c = sorted((s*.07, s*.15)); arch(b, ([(-.02, a), (-.02, c), (.24, c), (.24, a)]), n)
+    if l < 2: arch(b, ([(.05, -.07), (.05, .07), (.06, .07), (.06, -.07)]), n, "dark", "#3a3d3f")
     if l < 2:
         for t in range(6, 175, 12): x, z = E(t, .12); b.box(.03, .16, .20, (x, 0, z), (0, 90-t, 0), mat="panel", color=WH, center=True)
 
@@ -65,7 +61,7 @@ def vault_side(b, l):
         for t, d in P_:
             x, z = E(t, d); V += [(s*x, -Y, max(z, 0)), (s*x, Y, max(z, 0))]
         for i in range(len(P_)-1): q = [2*i, 2*i+2, 2*i+3, 2*i+1]; F.append(q if s > 0 else q[::-1])
-        b.raw(V, F, "panel", "#e4e7e1", 20 if l < 2 else 60)
+        b.raw(V, F, "plastic", "#e4e7e1", 20 if l < 2 else 60)
 
 
 @P(G, "vault-grid", "M", use="천창 흰 격자 한 칸(길이 2.7m, 중심각 61~119도, 가로 10칸 x 세로 2칸). 유리는 방에서 따로 붙인다", ground=False, far=120)
@@ -75,10 +71,10 @@ def vault_grid(b, l):
     for t in T:
         for q in (0,):
             (x0, z0), (x1, z1) = E(t, .10), E(t, 0); u = Vector((x1-x0, z1-z0)).normalized(); p = Vector((-u.y, u.x))*w; A = [(x0-p.x, z0-p.y), (x0+p.x, z0+p.y), (x1+p.x, z1+p.y), (x1-p.x, z1-p.y)]
-            V = [(x, y, z) for y in (-1.35, 1.35) for x, z in A]; b.raw(V, [[0, 4, 5, 1], [1, 5, 6, 2], [3, 7, 4, 0]], "panel", "#f0f2ee")
+            V = [(x, y, z) for y in (-1.35, 1.35) for x, z in A]; b.raw(V, [[0, 4, 5, 1], [1, 5, 6, 2], [3, 7, 4, 0]], "plastic", "#f0f2ee")
     for y in ((-1.35, -.45, .45, 1.35) if l < 2 else (-1.35, 0, 1.35)):
         for i in range(n):
-            (x0, z0), (x1, z1), (x2, z2), (x3, z3) = E(T[i], .08), E(T[i+1], .08), E(T[i+1], 0), E(T[i], 0); V = [(x, yy, z) for yy in (y-.03, y+.03) for x, z in ((x0, z0), (x1, z1), (x2, z2), (x3, z3))]; b.raw(V, [[0, 4, 5, 1], [0, 1, 2, 3], [5, 4, 7, 6]], "panel", "#f0f2ee")
+            (x0, z0), (x1, z1), (x2, z2), (x3, z3) = E(T[i], .08), E(T[i+1], .08), E(T[i+1], 0), E(T[i], 0); V = [(x, yy, z) for yy in (y-.03, y+.03) for x, z in ((x0, z0), (x1, z1), (x2, z2), (x3, z3))]; b.raw(V, [[0, 4, 5, 1], [0, 1, 2, 3], [5, 4, 7, 6]], "plastic", "#f0f2ee")
 
 
 @P(G, "duct-white", "M", use="큰 둥근 덕트 2.7m 토막(지름 0.90). 원점이 토막 가운데 축. x 방향으로 잇는다(볼트 길이 방향은 yaw 1.571)", ground=False, far=100)
@@ -223,8 +219,8 @@ def fan_deck(b, l):
         if l < 2: groove(b, s*1.20-.58, .12, s*1.20+.58, .96, -.3785, .004, "#9a9d9a"); b.box(.24, .02, .30, (s*1.20+s*.42, -.385, .30), mat="panel", color="#c9ccc7")
 
 
-@P(G, "ac-stand", "M", use="스탠드 에어컨. 등을 벽이나 유리에 붙인다. 앞이 +z", far=60)
-def ac_stand(b, l):
+@P(G, "ac-tower", "M", use="스탠드 에어컨. 등을 벽이나 유리에 붙인다. 앞이 +z", far=60)
+def ac_tower(b, l):
     """키 큰 흰 스탠드 에어컨(폭 0.60, 깊이 0.36, 높이 1.86m)"""
     w = dict(mat="plastic", color="#eff0ed"); body(b, .60, .36, [(.006, 0), (0, .01), (0, 1.84), (.010, 1.86)], .03, N3(b, 3, 2, 1), **w)
     if l < 2:

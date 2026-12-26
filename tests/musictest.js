@@ -52,14 +52,14 @@ const fs=require("node:fs"),path=require("node:path");
     await click("#rmView");
     assert.equal(await p.locator("#music-keys").count(),0);
     await p.waitForFunction(()=>contexts[0].state==="closed");
-    await walk("tempo",2.1,-.3);await click("#rmUse");await shot("tempo");
+    await walk("tempo",1.22,-.3);await click("#rmUse");await shot("tempo");
     assert.match(await p.locator("#rmNote").textContent(),/120 BPM/);
-    await walk("view",1.88,-2.35);await click("#rmUse");await shot("stars");
+    await walk("view",.95,-2.75);await click("#rmUse");await shot("stars");
     await p.evaluate(()=>localStorage.setItem("gwanak.audio.v1",'{"mute":true}'));
     await walk("piano",0,1.68);await click("#rmUse");await click('[data-note="5"]');
     assert.match(await p.locator("#music-keys span").textContent(),/C C♯ G♯ C⁵ F/);
     assert.equal(await p.evaluate(()=>contexts.length),1);
-    await walk("exit",0,2.89);
+    await walk("exit",0,2.79);
     assert.equal(await p.locator("#music-keys").count(),0);
     assert.deepEqual(errors,[]);console.log("PASS music studio");
   }finally{await browser.close();}
