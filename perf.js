@@ -289,8 +289,8 @@ function guardWebGLContext(){
     try{window.GFX&&GFX.releaseTargets&&GFX.releaseTargets();}catch(_){}
     try{window.__g&&__g.toast&&__g.toast("그래픽 메모리를 정리하고 복구 중이에요…");}catch(_){}
     console.warn("[perf] WebGL context lost — paused render, freed targets & saved progress");
-    // 원본을 놓아 둔 기기는 제자리 복구가 안 되므로 하던 자리에서 다시 연다(black-box.js 가 횟수를 세어 더 가볍게 연다)
-    if(window.__lean&&!(window.MemDiet?.off)){const go=()=>document.hidden?document.addEventListener("visibilitychange",go,{once:true}):location.reload();try{sessionStorage.setItem("gwanak.title.cont","1");}catch(_){}setTimeout(go,1500);}
+    // 백업 없이 원본을 놓아 둔 기기(mem-diet.js)는 제자리 복구가 안 되므로 하던 자리에서 다시 연다(black-box.js 가 횟수를 세어 더 가볍게 연다)
+    if(window.__lean&&!(window.MemDiet?.off)&&!window.MemDiet?.restores){const go=()=>document.hidden?document.addEventListener("visibilitychange",go,{once:true}):location.reload();try{sessionStorage.setItem("gwanak.title.cont","1");}catch(_){}setTimeout(go,1500);}
   },false);
   cv.addEventListener("webglcontextrestored",function(){
     window.__gwCtxLost=false;

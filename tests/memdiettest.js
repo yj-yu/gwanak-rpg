@@ -5,7 +5,7 @@ const sv=http.createServer((q,r)=>{const u=decodeURIComponent(q.url.split("?")[0
 sv.listen(0,"127.0.0.1",async()=>{
   const exe=["/usr/bin/google-chrome","/usr/bin/chromium"].find(f=>fs.existsSync(f)),b=await pw.chromium.launch({executablePath:exe,args:["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]}),p=await b.newPage(),er=[];let bad=0;
   p.on("pageerror",e=>er.push(e.message));p.on("console",m=>/error/.test(m.type())&&!/404/.test(m.text())&&er.push(m.text().slice(0,300)));
-  await p.goto(`http://127.0.0.1:${sv.address().port}/`);
+  await p.goto(`http://127.0.0.1:${sv.address().port}/?diet=1`);
   const r=await p.evaluate(async()=>{
     const T=THREE,w=ms=>new Promise(k=>setTimeout(k,ms)),R=new T.WebGLRenderer({canvas:document.getElementById("c"),preserveDrawingBuffer:true}),S=new T.Scene(),C=new T.PerspectiveCamera(50,1.6,.1,100);C.position.z=3;S.add(new T.AmbientLight(0xffffff,3));
     const cv=document.createElement("canvas");cv.width=512;cv.height=256;const x=cv.getContext("2d");x.fillStyle="#1f4e8c";x.fillRect(0,0,512,256);x.fillStyle="#ffcc33";x.font="bold 70px sans-serif";x.fillText("관악 301",60,150);x.font="20px serif";x.textAlign="center";

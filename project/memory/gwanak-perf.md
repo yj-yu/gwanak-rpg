@@ -19,3 +19,9 @@
 - 빌더가 정점을 모으던 일반 배열이 힙의 2/3였다. 새 빌더는 `Float32BufferAttribute`, `FacadeOpening.geometry`, `BuildingGeometry.flatParts` 를 거치면 저절로 비워진다. 직접 옮겨 담으면 `window.MemDiet?.scrap(A)` 를 부른다. 다 지은 뒤에도 읽을 배열은 `MemDiet.keep(배열)`
 - 압축하면 안 되는 그림(자료로 읽는 것)은 `texture.userData.pack=false`. 압축 오차는 `node tests/texpacktest.js` (PSNR 40~54dB)
 - `geometry.attributes.x.array` 를 읽으면 그림칩에서 되살리느라 잠깐 기다린다. 종류와 길이만 볼 때는 `MemDiet.peek(attr)`
+
+## 튕김과 되살리기 (2026-12-27)
+- black-box.js 가 3초마다 상태를 기기에 적고, 다음에 열릴 때 까닭(mem, gpu, load, freeze, bg, code, user)을 가린다. 창은 설정 > 화면 > 「튕김 기록, 디버그 창」, `?debug=1`. 30분 안에 거듭 튕기면 가볍게 연다. 점검 tests/blackboxtest.cjs.
+- mem-diet.js 는 IndexedDB(gwanak-geo)에 다 적힌 원본만 놓는다. 기본은 geo, scrap. 가벼운 캠퍼스(window.__lean)는 canvas 도. 그래픽이 끊기면 webglcontextrestored 를 붙잡아 백업을 모두 채운 뒤 다시 알리므로 새로 읽지 않는다. 저장소를 못 쓰는 가벼운 기기만 perf.js 가 다시 연다(MemDiet.restores). 점검 `GEO=25 node tests/ctxlosstest.cjs "dietlog=1&lean=1"`(합까지 견줌).
+- 그림칩 압축(tex-pack.js, ?diet=tex)은 실제 휴대폰에서 확인하기 전이라 꺼 두었다. 3차(tex-stream)는 로컬 가지 diet3 에만 있고 main 에 없다.
+- 잰 값(소프트웨어 그림칩, 데스크톱 높음): 정점 약 145~157MB, 임시 배열 약 177MB 를 놓는다. 실제 기기에서는 재지 못했다.

@@ -173,7 +173,7 @@ function wantAt(arch,h,wkend,fest){const pl=PLAN[arch]||PLAN.fresh;let w=pl[pl.l
 const DENS=[[0,0.12],[5,0.07],[6.5,0.18],[8,0.6],[9,0.8],[11.5,0.85],[12.3,1],[13.3,0.95],[14,0.8],[17,0.85],[18.5,0.78],[20,0.6],[21.5,0.42],[23,0.22],[24,0.12]];
 function densAt(h){for(let i=1;i<DENS.length;i++)if(h<=DENS[i][0]){const a=DENS[i-1],b=DENS[i],t=(h-a[0])/(b[0]-a[0]||1);return a[1]+(b[1]-a[1])*t;}return 0.12;}
 let rain=false;addEventListener("gwanak:weather",e=>{rain=!!(e.detail&&e.detail.rain);});
-function festNow(){try{return window.Festival&&Festival.active&&Festival.active()?Festival.site:null;}catch(e){return null;}}
+function festNow(){try{const s=window.Festival&&Festival.active&&Festival.active()?Festival.site:null;return s&&isFinite(s.x)&&isFinite(s.z)?[s.x,s.z]:null;}catch(e){return null;}}
 function targetFrac(G){const h=G.hourOf(),wk=(G.wday?G.wday():0)>=5;let d=densAt(h)*(wk?0.65:1)*(rain?0.75:1);const f=festNow();if(f&&h>=9&&h<23)d=Math.min(1/0.8,d*1.3+0.1);return Math.min(1,d*0.8);}
 
 /* ───────── 길 ───────── */

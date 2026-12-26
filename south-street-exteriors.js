@@ -1663,7 +1663,7 @@ function staffApartments(F,Tm,P,minGround,S){
   }
   function approach(x,z){
     const dx=x-origin[0],dz=z-origin[1],u=dx*.93525-dz*.35399,v=dx*.35399+dz*.93525;
-    if(u<0||u>w||v<north||v>rows[rows.length-1])return null;
+    if(!(u>=0&&u<=w&&v>=north&&v<=rows[rows.length-1]))return null;/* 숫자가 아닌 자리도 여기서 걸러 낸다 */
     const i=Math.min(columns-1,Math.floor(u/columnsWidth)),a=u/columnsWidth-i;
     const j=Math.min(rows.length-2,Math.floor(v-north)),b=(v-rows[j])/(rows[j+1]-rows[j]);
     const h=heights[i],k=heights[i+1];
