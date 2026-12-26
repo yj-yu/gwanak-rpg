@@ -824,10 +824,13 @@ def doors(k, lod, d):
     if lod < 2:
         T = inset(D, -o.get("lift", .030))
         for n in "ABCS":
-            for q in ([] if n not in o else [list(o[n])] if not isinstance(o[n][0][0], (tuple, list)) else [list(v) for v in o[n]]): k.line("door"+n, "side", q[:-1]+[(q[-1][0], float(np.interp(q[-1][0], *_edge(T, 1)))+.0015)] if n in "BC" and "top" in o and lod == 0 else q, "gap")
+            for q in ([] if n not in o else [list(o[n])] if not isinstance(o[n][0][0], (tuple, list)) else [list(v) for v in o[n]]):
+                if n in "AC" and (lod or "top" not in o):  # 위쪽 문 틈이 없는 단계: 창 테두리 안쪽까지 이어 문 조각을 닫는다
+                    e = np.array(q[0 if n == "A" else -1][:2], float); a_, d_ = D[:-1], D[1:]-D[:-1]; t_ = np.clip(((e-a_)*d_).sum(1)/np.maximum((d_*d_).sum(1), 1e-12), 0, 1); h_ = a_+d_*t_[:, None]; w_ = h_[np.argmin(np.linalg.norm(h_-e, axis=1))]; w_ = tuple(w_+(D[:-1].mean(0)-w_)*.12); q = [w_]+q if n == "A" else q+[w_]
+                k.line("door"+n, "side", q[:-1]+[(q[-1][0], float(np.interp(q[-1][0], *_edge(T, 1)))+.0015)] if n in "BC" and "top" in o and lod == 0 else q, "gap")
         for i, p in enumerate(o["seed"]): k.region(f"door{i}", "side", p, piece=1+2*i, **PAINT)
         if lod == 0 and "top" in o:
-            x0, x1 = o["top"]; x, z = _edge(T, 1); m = (x > x0) & (x < x1); k.line("doorT", "side", list(zip(x[m], z[m]))+([(x1, o["topz"])] if "topz" in o else []), "gap", raw=True)
+            x0, x1 = o["top"]; x0 -= .007; x, z = _edge(T, 1); m = (x > x0+.004) & (x < x1-.004); k.line("doorT", "side", [(x0, float(np.interp(x0, x, z)))]+list(zip(x[m], z[m]))+[(x1, float(np.interp(x1, x, z)))]+([(x1, o["topz"])] if "topz" in o else []), "gap", raw=True)
             zt = _edge(D, 1)
             for i, q in enumerate(o["topseed"]): k.region(f"doorT{i}", "side", (q, float(np.interp(q, *zt))+.014), piece=1+2*i, **PAINT)
         for i, (a, z) in enumerate(d.get("handles", ())):

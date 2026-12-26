@@ -35,6 +35,7 @@ const OUT=process.argv[3]||".",LOW=!!process.env.LOW;
         check(a.getObjectByName("body").geometry===b.getObjectByName("body").geometry,id+" 모양을 나눠 쓰지 않는다");
         const box=new THREE.Box3();a.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.name==="distant")box.setFromBufferAttribute(o.geometry.attributes.position);});const size=box.getSize(new THREE.Vector3());
         check(Math.abs(size.z-spec.length)<.34,id+" 길이 "+size.z.toFixed(2)+" / "+spec.length);check(box.min.y>-.03&&box.min.y<.04,id+" 바닥 "+box.min.y.toFixed(3));out[id]=[+size.x.toFixed(2),+size.y.toFixed(2),+size.z.toFixed(2)];
+        for(const d of a.children.filter(o=>/^(bus-)?door-/.test(o.name))){const q=d.geometry.boundingBox,l=q.max.z-q.min.z;check(l>.25&&l<1.75,id+" "+d.name+" 문 조각 길이 "+l.toFixed(2));}
         const seen=new Set();for(let i=0;i<spec.seats;i++){const s=FleetModels.seat(a,i),e=FleetModels.entry(a,i);check(s&&e&&[...s.toArray(),...e.toArray()].every(Number.isFinite),id+" 좌석 "+i);check(Math.abs(s.x)<spec.width/2&&Math.abs(s.z)<spec.length/2,id+" 좌석이 밖 "+i);seen.add(s.toArray().join());FleetModels.door(a,i,1);FleetModels.door(a,i,0);}
         check(seen.size===spec.seats,id+" 좌석이 겹침");
         const c=a.userData.wheelContact;check(c.front>0&&c.rear<0&&c.track>1,id+" 바퀴 자리");
@@ -57,9 +58,9 @@ const OUT=process.argv[3]||".",LOW=!!process.env.LOW;
       out.instances=total;for(const m of Object.values(early))S.remove(m);return out;
     });
     // 그림: 주차장과 움직이는 차. 셰이더 오류는 errors 에 잡힌다
-    for(const [n,o] of Object.entries({lot:{eye:[-96,3.2,-30],look:[-78,.8,-46]},live:{eye:[7,2.2,9],look:[0,.8,0],live:1},night:{eye:[7,2.2,9],look:[0,.8,0],live:1,night:1}})){
+    for(const [n,o] of Object.entries({lot:{eye:[-96,3.2,-30],look:[-78,.8,-46]},live:{eye:[7,2.2,9],look:[0,.8,0],live:1},bus:{eye:[-.5,2.4,3.5],look:[7,1.3,-6.5],live:1},night:{eye:[7,2.2,9],look:[0,.8,0],live:1,night:1}})){
       await page.evaluate(async o=>{
-        if(o.live&&!window.show){window.show=[["avante",-3,0],["sonata",0,0],["sorento",3,0],["bongo",-6.5,-1],["shuttle",8,-6],["modely",-3,-7],["g_van",0,-7]].map(([id,x,z])=>{const m=FleetModels.create(id,undefined,true);m.position.set(x,0,z);S.add(m);FleetModels.occupant(m,0,true);if(id==="sorento"){FleetModels.door(m,0,.9);FleetModels.setActiveLights(m,true);}m.updateMatrixWorld(true);return m;});ground.position.y=0;}
+        if(o.live&&!window.show){window.show=[["avante",-3,0],["sonata",0,0],["sorento",3,0],["bongo",-6.5,-1],["shuttle",8,-6],["modely",-3,-7],["g_van",0,-7]].map(([id,x,z])=>{const m=FleetModels.create(id,undefined,true);m.position.set(x,0,z);S.add(m);FleetModels.occupant(m,0,true);if(id==="sorento"){for(const i of [0,1,2,3])FleetModels.door(m,i,.9);FleetModels.setActiveLights(m,true);}if(id==="g_van")for(const i of [2,3])FleetModels.door(m,i,1);if(id==="shuttle"){FleetModels.door(m,1,1);FleetModels.door(m,10,1);}m.updateMatrixWorld(true);return m;});ground.position.y=0;}
         C.fov=46;C.updateProjectionMatrix();C.position.set(...o.eye);C.lookAt(...o.look);C.updateMatrixWorld();FleetKit.levels();const s=16;Object.assign(sun.shadow.camera,{left:-s,right:s,top:s,bottom:-s,near:1,far:200});sun.shadow.camera.updateProjectionMatrix();sun.target.position.set(...o.look);sun.position.set(o.look[0]+32,46,o.look[2]+40);sun.target.updateMatrixWorld();
         const k=o.night?1:0;sun.intensity=k?.05:3.1;hemi.intensity=k?.1:.55;sky.material.uniforms.k.value=k?.03:1;env();Kit.uniforms.uKitS.value.x=k;FleetModels.setLights(k,k);Kit.eye.copy(C.position);R.render(S,C);R.render(S,C);
       },o);
