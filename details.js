@@ -172,12 +172,19 @@ stats.queue=queue.length;
    활엽수 수관 색(봄 벚꽃 분홍, 가을 단풍, 겨울 눈 덮임, 침엽수는 겨울에 눈), 길가 더미(벚꽃잎, 낙엽, 눈), 겨울 눈사람.
    꽃잎, 낙엽, 눈 파티클과 지붕, 땅 색은 tour.js 몫이라 여기서는 건드리지 않는다. */
 const SEA={cur:null,trees:null,stats:{}};A.season=SEA;
-{const mound=merge([part(ICO,"#ffffff",0,0.05,0,0,0,0,1.8,0.32,1.5),part(ICO,"#ffffff",0.6,0.04,0.35,0,0,0,0.9,0.22,0.8),part(ICO,"#ffffff",-0.55,0.03,-0.3,0,0,0,0.8,0.18,0.7)]);
+{// 쌓인 꽃잎, 낙엽, 눈은 땅 기울기에 맞춰 눕힌 얇은 자리다: 가운데는 빽빽하고 가장자리로 갈수록 낱장이 흩어진다(솟은 덩어리는 비탈에서 떠 보였다)
+  const mound=new T.CircleGeometry(1,20).rotateX(-Math.PI/2),drift={};
+  const scatter=s=>{if(drift[s])return drift[s];const c=document.createElement("canvas");c.width=c.height=256;const g=c.getContext("2d");let q=7;const r=()=>(q=(q*16807)%2147483647)/2147483647;
+    const [n,w,h]=s==="winter"?[700,9,6.5]:s==="autumn"?[1100,5.2,2.7]:[1500,3.3,2.1];
+    for(let i=0;i<n;i++){const a=r()*6.283,d=Math.pow(r(),.68)*120*(.82+.18*Math.sin(a*3+1)),v=200+55*r()|0;g.save();g.translate(128+Math.cos(a)*d,128+Math.sin(a)*d);g.rotate(r()*6.283);g.fillStyle=`rgb(${v},${v},${v})`;g.beginPath();g.ellipse(0,0,w*(.7+.5*r()),h*(.7+.5*r()),0,0,6.283);g.fill();g.restore();}
+    const t=drift[s]=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;};
   const ML=[];for(let s=6;s<route.len;s+=9+rnd()*14){const p=route.at(s),sd=rnd()<0.5?-1:1,off=sd*(6.6+rnd()*2.2);const x=p.x-p.dz*off,z=p.z+p.dx*off;if(free(x,z,0.6))ML.push([x,z,rnd()*6.28,0.8+rnd()*0.7]);}
   for(const d of doorsOf([...LECTS.slice(0,40),...LIBS,...DORMS,G.SU].filter(Boolean)))if(rnd()<0.5){const [x,z]=at(d,3+rnd()*3,(rnd()-0.5)*8);if(free(x,z,0.5))ML.push([x,z,rnd()*6.28,0.6+rnd()*0.5]);}
   if(SP.jaha){for(let i=0;i<10;i++){const a=rnd()*6.28,r=10+rnd()*8,x=SP.jaha[0]+Math.cos(a)*r,z=SP.jaha[1]+Math.sin(a)*r;if(free(x,z,0.5))ML.push([x,z,rnd()*6.28,0.7+rnd()*0.6]);}}
-  const mm=new T.MeshLambertMaterial({color:"#ffffff"});const mim=new T.InstancedMesh(mound,mm,Math.max(1,ML.length));mim.count=ML.length;mim.receiveShadow=true;mim.visible=false;
-  ML.forEach((l,i)=>{Q.setFromAxisAngle(Y,l[2]);M.compose(V.set(l[0],G.hAt(l[0],l[1])-0.03,l[1]),Q,new T.Vector3(l[3],l[3]*(0.4+rnd()*0.3),l[3]));mim.setMatrixAt(i,M);mim.setColorAt(i,new T.Color("#ffffff"));});scene.add(mim);
+  const mm=new T.MeshLambertMaterial({color:"#ffffff",map:scatter("spring"),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,alphaTest:.03});const mim=new T.InstancedMesh(mound,mm,Math.max(1,ML.length));mim.count=ML.length;mim.receiveShadow=true;mim.visible=false;
+  const lean=new T.Quaternion(),up=new T.Vector3();
+  ML.forEach((l,i)=>{const [x,z]=l,e=.7,dx=(G.hAt(x+e,z)-G.hAt(x-e,z))/(2*e),dz=(G.hAt(x,z+e)-G.hAt(x,z-e))/(2*e),steep=Math.hypot(dx,dz)>.45;
+    Q.setFromAxisAngle(Y,l[2]).premultiply(lean.setFromUnitVectors(Y,up.set(-dx,1,-dz).normalize()));const k=steep?0:l[3]*(1.15+rnd()*.5);M.compose(V.set(x,G.hAt(x,z)+0.035,z),Q,new T.Vector3(k,1,k*(.6+rnd()*.35)));mim.setMatrixAt(i,M);mim.setColorAt(i,new T.Color("#ffffff"));});scene.add(mim);
   if(window.Roads&&Roads.whenReady)Roads.whenReady(R=>R.clearInstances(mim,0.8));// 길가 더미가 차도, 인도 위에 솟지 않게(flowerbeds.js)SP.mound=ML;
   // 눈사람: 기숙사, 학생회관, 도서관 앞
   const snowGeo=merge([part(ICO,"#f7fbff",0,0.55,0,0,0,0,1.1,1.05,1.1),part(ICO,"#f7fbff",0,1.35,0,0,0,0,0.8,0.78,0.8),part(ICO,"#f7fbff",0,1.95,0,0,0,0,0.56,0.55,0.56),
@@ -186,7 +193,7 @@ const SEA={cur:null,trees:null,stats:{}};A.season=SEA;
     box("#6b4f36",-0.62,1.45,0,0.6,0.05,0.05,0,0,0.5),box("#6b4f36",0.62,1.45,0,0.6,0.05,0.05,0,0,-0.5)]);
   const SN=[];for(const d of doorsOf([...DORMS.slice(0,4),G.SU,G.LIB].filter(Boolean))){const [x,z]=at(d,4.5,-3);if(free(x,z,0.6))SN.push([x,z,Math.atan2(d.nx,d.nz)]);}
   const sim=new T.InstancedMesh(snowGeo,MAT,Math.max(1,SN.length));sim.count=SN.length;sim.castShadow=true;sim.visible=false;SN.forEach((l,i)=>{Q.setFromAxisAngle(Y,l[2]);M.compose(V.set(l[0],G.hAt(l[0],l[1]),l[1]),Q,ONE);sim.setMatrixAt(i,M);});scene.add(sim);SP.snowman=SN;
-  const PAL={spring:["#ffd1e0","#ffc2d6","#fbe3ec","#f7a8c4"],autumn:["#e2742b","#c9471f","#f0b32f","#a8551e","#d98c2b"],winter:["#ffffff","#f3f7fb","#e9f0f6"]};
+  const PAL={spring:["#f8e1e8","#f4d2dc","#fbeef1","#efc6d3"],autumn:["#e2742b","#c9471f","#f0b32f","#a8551e","#d98c2b"],winter:["#ffffff","#f3f7fb","#e9f0f6"]};
   const snap=m=>{if(!m)return null;if(!m.userData.seaOrig||m.userData.seaGeo!==m.geometry.uuid){m.userData.seaOrig=m.instanceColor.array.slice();m.userData.seaGeo=m.geometry.uuid;}return m.userData.seaOrig;};
   const col=new T.Color(),c2=new T.Color();let hseed=1;const hr=()=>{hseed=(hseed*16807)%2147483647;return hseed/2147483647;};
   function tint(m,fn){const o=snap(m);if(!o)return;const a=m.instanceColor.array;hseed=4321;for(let i=0;i<m.count;i++){col.setRGB(o[i*3],o[i*3+1],o[i*3+2]);fn(col,i,hr());a[i*3]=col.r;a[i*3+1]=col.g;a[i*3+2]=col.b;}m.instanceColor.needsUpdate=true;}
@@ -194,7 +201,7 @@ const SEA={cur:null,trees:null,stats:{}};A.season=SEA;
     if(tr){tint(tr.broad,(c,i,r)=>{if(s==="spring"&&r<0.11)c.lerp(c2.set(PAL.spring[i%4]),0.8);else if(s==="spring")c.lerp(c2.set("#9fd36a"),0.25);
         else if(s==="autumn"&&r<0.82)c.lerp(c2.set(PAL.autumn[i%5]),0.78);else if(s==="winter")c.lerp(c2.set(r<0.6?"#eef3f7":"#8a7a68"),r<0.6?0.7:0.55);});
       tint(tr.pine,(c,i,r)=>{if(s==="winter")c.lerp(c2.set("#f2f6fa"),r<0.7?0.55:0.25);else if(s==="autumn")c.lerp(c2.set("#6b6a2a"),0.12);});}
-    const pal=PAL[s];mim.visible=!!pal;if(pal){ML.forEach((l,i)=>mim.setColorAt(i,col.set(pal[i%pal.length])));if(mim.instanceColor)mim.instanceColor.needsUpdate=true;}
+    const pal=PAL[s];mim.visible=!!pal;if(pal){mm.map=scatter(s);ML.forEach((l,i)=>mim.setColorAt(i,col.set(pal[i%pal.length])));if(mim.instanceColor)mim.instanceColor.needsUpdate=true;}
     sim.visible=s==="winter";SEA.cur=s;SEA.stats={season:s,trees:!!tr,mounds:pal?ML.length:0,snowmen:s==="winter"?SN.length:0};}
   const monthSeason=()=>{try{const m=new Date(2026,2,2+G.dayIdx()).getMonth()+1;return m>=3&&m<=5?"spring":m<=8?"summer":m<=11?"autumn":"winter";}catch(e){return "summer";}};
   let geoKey="";SEA.apply=apply;SEA.check=()=>{const s=document.body.dataset.season||monthSeason();const tr=G.campusTrees;const k=tr?tr.broad.geometry.uuid+tr.pine.geometry.uuid:"";if(s!==SEA.cur||k!==geoKey){geoKey=k;apply(s);}};
