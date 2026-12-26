@@ -14,6 +14,7 @@
 ### rail (난간, 울타리, 옹벽, 계단, 경계석, 측구)
 `tools/blender/kit/rail.py` 로 만들었다. 자연석 쌓기 부품 셋만 Poly Haven 스캔([CC0](https://polyhaven.com/license))을 줄여 쓴다:
 [boulder_01](https://polyhaven.com/a/boulder_01)(boulder-a), [namaqualand_boulder_05](https://polyhaven.com/a/namaqualand_boulder_05)(boulder-b), [namaqualand_boulder_04](https://polyhaven.com/a/namaqualand_boulder_04)(boulder-c)
+2026-12-26 에 더한 `skin-diamond`, `panel-slat`, `panel-ring`, `panel-hoop`, `panel-balr`, `panel-ped`, `post-twobar` 는 순환도로, 12동, 220동, 18동, 낙성대로, 200동 뒤의 실물을 로드뷰에서 눈으로 보고 만들었다(사진은 저장하지 않았다). 칸 크기와 키는 화면에서 잰 어림이다
 
 ### yard, yard-green, yard-ride, yard-moto, yard-booth (건물 앞과 마당 물건)
 모델은 `tools/blender/kit/yard.py`, 그림판(`yard-atlas.webp`, `yard-green-atlas.webp`, `yard-booth-atlas.webp`)은 `tools/blender/kit/yard_atlas.py` 로 만든 자체 제작이다. 치수는 국내에서 흔한 규격을 따른 추정이다.
