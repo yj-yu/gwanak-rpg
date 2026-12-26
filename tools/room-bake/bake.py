@@ -3,7 +3,7 @@
   방을 띄워 모양과 빛깔, 창(c.window), 등(c.lamp), 해(def.sun)를 뽑고(dump.cjs) C 로 짠 광선 추적(bake.c)으로 빛을 구해 room-light/<방 id>.bin.gz 와 index.json 에 적는다. 방 하나에 30초~3분(CPU 둘).
   방의 배치, 색, 창, 등을 고치면 다시 구워야 한다. 게임은 rooms-look.js 가 읽는다. 밝기는 방마다 평균을 맞추고, 어두운 방은 def.bright(0.5~1.3)로 낮춘다.
 파일: 'RLT1', JSON 길이, JSON, 격자 둘(RGBA8: 색의 제곱근 / 치우친 쪽), 지도 그림(webp), 둘레 그림(webp)"""
-import sys,os,json,struct,subprocess,gzip,hashlib,math,argparse,tempfile
+import sys,os,json,struct,subprocess,gzip,hashlib,math,argparse,tempfile,fcntl
 from pathlib import Path
 import numpy as np,cv2
 HERE=Path(__file__).resolve().parent;ROOT=HERE.parent.parent;OUT=ROOT/'room-light';OUT.mkdir(exist_ok=True)
@@ -90,4 +90,6 @@ def bake(where,rays,keep):
         tmp.rmdir()
 if __name__=='__main__':
     ap=argparse.ArgumentParser();ap.add_argument('rooms',nargs='+');ap.add_argument('--rays',type=float,default=1.);ap.add_argument('--keep',action='store_true');a=ap.parse_args()
-    for w in a.rooms:bake(w,a.rays,a.keep)
+    for w in a.rooms:
+        with open(Path(tempfile.gettempdir())/'gw-roombake.lock','w') as lock:# 여럿이 한꺼번에 굽지 않게 한 방씩 차례로
+            fcntl.flock(lock,fcntl.LOCK_EX);bake(w,a.rays,a.keep)
