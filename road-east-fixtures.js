@@ -178,13 +178,17 @@
     // Three light-trunked trees in the 918 island and the canopy tree in the
     // photographed 916 sidewalk. The shared tree atlas provides seasonal foliage.
     function plant(){
-      const template=__g.campusTrees?.broad;
+      const template=__g.campusTrees?.broad,instances=[[619.25,127.26,3.3],[622.34,133.83,3.65],[625.76,141.12,3.05],[592.7,-379.45,5.4],
+        [611.9,111.8,3.2,3.55],[613.5,115.25,.76,1.15],[610.3,108.4,.60,1.06],[615.05,118.55,.67,1.16]];
+      if(window.Trees&&!Trees.off){// 키 2m 넘는 것은 trees.js, 낮은 것은 kit-nature.js
+        Trees.set("east-residence-trees",instances.filter(t=>t[2]>2).map(([x,z,h,width],i)=>({sp:i===3?"zelkova":"maple",x,y:surface(x,z)-.04,z,h:h*1.25,w:(width||h*.36)*2.2})));
+        window.KitNature?.loaded.then(ok=>{const E=ok&&KitNature.group("east-residence");if(E)for(const [x,z,h,width] of instances)if(h<=2)E.bush("euonymus",x,surface(x,z)-.05,z,{w:width*1.3,h:h*1.35});});
+        return;
+      }
       if(!template?.userData.woodlandReady){
         addEventListener("gwanak:woodland-ready",plant,{once:true});return;
       }
       if(!window.Forest?.makeParkCrown)return;
-      const instances=[[619.25,127.26,3.3],[622.34,133.83,3.65],[625.76,141.12,3.05],[592.7,-379.45,5.4],
-        [611.9,111.8,3.2,3.55],[613.5,115.25,.76,1.15],[610.3,108.4,.60,1.06],[615.05,118.55,.67,1.16]];
       const crown=new T.InstancedMesh(Forest.makeParkCrown(),template.material,instances.length);
       const trunks=new T.InstancedMesh(new T.CylinderGeometry(.078,.125,1,7),new T.MeshLambertMaterial({color:0x544a3e}),instances.length);
       const o=new T.Object3D();
