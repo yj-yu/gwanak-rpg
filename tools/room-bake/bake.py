@@ -10,8 +10,8 @@ import numpy as np,cv2
 HERE=Path(__file__).resolve().parent;ROOT=HERE.parent.parent;OUT=ROOT/'room-light';OUT.mkdir(exist_ok=True)
 SKY,LAMP,SUN=1.0,1.7,3.2   # 창밖 하늘, 켜진 등(i 1), 해(i 1)의 세기 비율. 등은 바닥 500룩스 남짓, 창가는 그 두세 배가 되게 맞췄다
 def binary():
-    b=Path(tempfile.gettempdir())/'gw-roombake';s=HERE/'bake.c'
-    if not b.exists() or b.stat().st_mtime<s.stat().st_mtime:subprocess.run(['gcc','-O3','-march=native','-ffast-math','-o',str(b),str(s),'-lm','-lpthread'],check=True)
+    s=HERE/'bake.c';b=Path(tempfile.gettempdir())/('gw-roombake-'+hashlib.sha1(s.read_bytes()).hexdigest()[:8])  # 폴더마다 bake.c 가 다를 수 있어 내용으로 이름을 가른다
+    if not b.exists():subprocess.run(['gcc','-O3','-march=native','-ffast-math','-o',str(b),str(s),'-lm','-lpthread'],check=True)
     return str(b)
 def shelf(sizes,W):
     """지도들을 폭 W 안에 선반처럼 채운다"""
