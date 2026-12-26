@@ -15,7 +15,9 @@ const API=window.Trees={off:!T||QS.get("trees")==="0",active:false,version:1};
 const idle={near:()=>[],set(){},stats:()=>({off:true}),start:()=>false};
 if(API.off){Object.assign(API,idle);return;}
 const SRC=document.currentScript?.src||location.href,V=(/[?&]v=([^&#]+)/.exec(SRC)||[])[1],ver=V?"?v="+V:"",url=f=>new URL(f,SRC).href+ver;
-const lowNow=()=>{const t=window.Render?.tier||window.GFX?.tier;return t?t==="low"||t==="ultralow":QS.get("gfx")==="low"||!!window.__isMobile;};
+// 휴대폰은 품질이 낮음과 보통을 오르내려도 가벼운 그림과 모양을 계속 쓴다(바꿀 때마다 다시 받고 키우면 끊긴다)
+const UA=navigator.userAgent||"",PHONE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(UA)||/Macintosh/.test(UA)&&navigator.maxTouchPoints>1;
+const lowNow=()=>{if(PHONE)return true;const t=window.Render?.tier||window.GFX?.tier;return t?t==="low"||t==="ultralow":QS.get("gfx")==="low";};
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,mix=(a,b,t)=>a+(b-a)*t,frac=v=>v-Math.floor(v);
 const TW=1024,F=12;
 
@@ -115,7 +117,12 @@ vec3 gwPass(vec3 c){return c*mix(vec3(1.25,1.22,.55),vec3(1.04,1.,1.),smoothstep
 // 잎: 앞면은 해를 받고, 해가 뒤에 있으면 빛이 비쳐 나온다. 수관이 스스로 가리는 그늘은 열린 쪽(gwOpen)과 열린 정도(gwSky)로
 void treeLight(const in IncidentLight light,const in vec3 at,const in vec3 n,const in vec3 eye,const in vec3 coat,const in LambertMaterial m,inout ReflectedLight r){
   vec3 L=light.direction;float c=dot(n,L);
-  if(gwLeaf<.5){r.directDiffuse+=saturate(c)*mix(.55,1.,gwSky)*light.color*BRDF_Lambert(m.diffuseColor);return;}
+#ifdef T_LOW
+  float under=mix(.20,1.,gwSky*gwSky);
+#else
+  float under=mix(.55,1.,gwSky);
+#endif
+  if(gwLeaf<.5){r.directDiffuse+=saturate(c)*under*light.color*BRDF_Lambert(m.diffuseColor);return;}
   float o=dot(gwOpen,L),vis=exp(-1.15*(1.-o))*mix(.50,1.,smoothstep(.05,.75,gwSky)),e=dot(eye,L);// 수관을 지나온 길이만큼 옅어진다
   // 가까이는 잎 한 장씩, 멀면 온갖 쪽을 보는 잎의 평균: 해를 등지면 비친 빛, 해를 마주 보면 지나온 빛
   float front=mix(max(c,0.)*1.15+.26*saturate(o*.55+.45),.56*(.66+.34*e)+.16*saturate(o),gwMean),back=mix(max(-c,0.)*1.15+.10,.62*(.50-.50*e),gwMean);
@@ -320,8 +327,8 @@ const table=()=>{const t=new T.DataTexture(new Uint32Array(TW*4),TW,4,T.RedInteg
 const mkPass=()=>({u:{value:table()},size:TW*4,draws:0,tris:0,inst:0,stamp:-1,pos:new T.Vector3(1e9,0,0),dir:new T.Vector3(),zoom:0,s:new Int32Array(256),c:new Int32Array(256),n:new Int32Array(256),b:new Int32Array(256),near:null,nn:0,nx:1e9,nz:1e9,nf:0,ns:-1});
 const main=mkPass(),shade=mkPass(),bakePass=mkPass();
 // 품질별: 접힌 카드까지, 모든 잔가지까지, 셋에 하나가 되는 곳, 그림판으로 바뀌는 곳(m, 키 11m 나무 기준), 그림자 거리, 삼각형 상한
-const TIER={high:{lod:[15,20,58,108],shade:165,most:170,cap:9e5},mid:{lod:[0,14,44,82],shade:135,most:120,cap:5.5e5},low:{lod:[0,7,24,46],shade:80,most:56,cap:1.9e5},ultralow:{lod:[0,5,17,32],shade:55,most:30,cap:1e5}};// most: 그림자를 드리우는 나무 수(가까운 것부터)
-const tierNow=()=>{const t=window.Render?.tier||window.GFX?.tier;return TIER[t]?t:lowNow()?"low":"mid";};
+const TIER={high:{lod:[15,20,58,108],shade:165,most:170,cap:9e5},mid:{lod:[0,14,44,82],shade:135,most:120,cap:5.5e5},low:{lod:[0,7,24,46],shade:80,most:56,cap:1.9e5},ultralow:{lod:[0,5,17,32],shade:55,most:30,cap:1e5},phone:{lod:[0,10,33,62],shade:95,most:70,cap:2.8e5}};// most: 그림자를 드리우는 나무 수(가까운 것부터)
+const tierNow=()=>{const t=window.Render?.tier||window.GFX?.tier;return PHONE&&(t==="mid"||t==="high")?"phone":TIER[t]?t:lowNow()?"low":"mid";};
 let Qk=1;// 삼각형이 상한을 넘으면 거리를 조금씩 줄인다
 const _m=new T.Matrix4(),_v=new T.Vector3(),_d=new T.Vector3(),_p=new Float64Array(24),cnt=new Uint32Array(192),pos=new Uint32Array(192);let ids=new Uint32Array(2048),sl=new Uint16Array(2048);
 function around(o,x,z,far){// 둘레 후보. 4m 움직일 때마다 다시
@@ -429,7 +436,7 @@ const covers=()=>!low&&(!!R3.getContext().getContextAttributes()?.antialias);
 function dress(){// 품질이 바뀌면 재질을 다시
   const cover=covers(),old=mats;
   mats={near:material("near",low,cover),shade:material("shade",low),far:material("far",low,cover)};
-  if(mesh){mesh.material=mats.near;mesh.customDepthMaterial=mats.shade;farMesh.material=mats.far;}if(old)for(const m of Object.values(old))m.dispose();
+  if(mesh){mesh.receiveShadow=!low;mesh.material=mats.near;mesh.customDepthMaterial=mats.shade;farMesh.material=mats.far;}if(old)for(const m of Object.values(old))m.dispose();
 }
 async function load(){
   if(busy)return;busy=true;
@@ -440,7 +447,7 @@ async function load(){
     const k=low?"-s":"",[sp,bk,B]=await Promise.all([run("sprays",url("trees/sprays"+k+".webp"),LAYERS,!(covers())),run("barks",url("trees/barks"+k+".webp"),8),run("build",LV,PARTS.map(p=>bareNow&&!EVER.has(p.sp===undefined?"":SP[p.sp])))]);
     U.uSpray.value?.dispose();U.uBark.value?.dispose();U.uSpray.value=arrayTexture(sp,T.ClampToEdgeWrapping,low?1:4);U.uBark.value=arrayTexture(bk,T.RepeatWrapping,low?2:6);
     geo?.dispose();geo=geometry(B);fit(B);grow(1);dress();
-    if(!mesh){mesh=new TreeMesh(geo,mats.near,mats.shade);farMesh=new FarMesh(mats.far);scene.add(mesh,farMesh);}else mesh.geometry=geo;
+    if(!mesh){mesh=new TreeMesh(geo,mats.near,mats.shade);mesh.receiveShadow=!low;farMesh=new FarMesh(mats.far);scene.add(mesh,farMesh);}else mesh.geometry=geo;
     mesh.visible=farMesh.visible=true;API.active=true;API.ready=true;stamp++;wantBake=true;srcs.size?repaint():scan();
   }catch(e){console.warn("Trees",e);API.error=String(e&&e.stack||e);if(!API.ready)quit();}
   busy=false;
@@ -573,7 +580,7 @@ const ring={m:null,c:null,n:0,sets:[["broad",8.1,960,1],["pine",9.2,540,0]].map(
 function forestRing(c){
   const Fo=window.Forest,G=window.__g;if(!Fo?.fillNear||Fo.off||!G?.campusTrees)return;const key=sea+tierNow();if(Fo.dirty?.())for(const s of ring.sets)s.due=true;
   const s=ring.sets.find(s=>s.due||s.key!==key||Math.hypot(c.x-s.x,c.z-s.z)>=12);if(!s)return;if(!ring.m){ring.m=new Float32Array(960*16);ring.c=new Float32Array(960*3);}
-  const m=ring.m,n=Fo.fillNear(G.campusTrees[s.k].geometry,m,ring.c,0,s.cap,c.x,c.z,s.idx),fresh=s.key!==key,edge={low:55,ultralow:55,mid:90,high:130}[tierNow()]-12,mix=s.k==="pine"?MIX.pinewood:MIX.wood;
+  const m=ring.m,n=Fo.fillNear(G.campusTrees[s.k].geometry,m,ring.c,0,s.cap,c.x,c.z,s.idx),fresh=s.key!==key,edge=({low:55,ultralow:55,high:130}[tierNow()]||90)-12,mix=s.k==="pine"?MIX.pinewood:MIX.wood;
   s.x=c.x;s.z=c.z;s.key=key;s.due=false;s.gen++;
   for(let r=0;r<n;r++){
     const j=r*16,x=m[j+12],z=m[j+14],id=keyOf(x,z);let row=s.map.get(id);if(row!==undefined&&!fresh&&Math.abs(ROWS.a[row*F+1]-m[j+13])<.04){ROWS.g[row]=s.gen;continue;}
