@@ -40,7 +40,7 @@ Rooms.register("gw-kwanjeong",{
     const lamp=basic(0xfff6df),paper=mat(0xfff7e7),stud=mat(0xf7d59c,.32);
 
     // 바닥은 짙은 파랑 카펫 타일, 천장은 회백색 결 있는 판
-    c.floor(panel(2*X,2*Z,c.surf("carpet-tile",{c:0x2a4570}),0,0,0,{rx:-pi/2})).name="floor";
+    c.floor(panel(2*X,2*Z,c.surf("carpet-tile",{c:0x2c4567}),0,0,0,{rx:-pi/2})).name="floor";
     panel(2*X,2*Z,c.surf("plaster",{c:0xc9c5bb}),0,H,0,{rx:pi/2});
 
     // 창밖 하늘: 게임 시각을 따르거나 이 방에서만 미리 본다. 게임 시계는 건드리지 않는다

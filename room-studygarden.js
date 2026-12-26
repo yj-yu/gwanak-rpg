@@ -64,9 +64,9 @@ function* build(c){
   let seed=6212;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pick=a=>a[rand()*a.length|0];
   // 바탕 재질. 마루는 붉은 나무와 밝은 돌, 라운지는 회베이지 바닥, 참나무 마루, 화강석 길 세 가지
-  const deck=surf("oak",{c:0xa7663f}),tile=surf("porcelain",{c:0xc8c9c5}),tread=surf("marble",{c:0xe5e2d8}),block=surf("stone",{c:0xcfd0cb}),sideWood=surf("wood-panel",{c:0x8d5c40});
-  const seamless=surf("epoxy",{c:0xaea297}),oakFloor=surf("oak",{c:0xb88f66}),granite=surf("granite",{c:0xc8c3ba}),plaster=surf("plaster",{c:0xefebe2}),gypsum=surf("ceil-tile",{c:0xdcd0c3}),office=surf("ceil-600",{c:0xf1f0eb});
-  const oakPanel=surf("wood-panel",{c:0xc3996b}),oldWall=surf("conc",{c:0xb5a288}),paint=surf("paint",{c:0xf0ede6});
+  const deck=surf("oak",{c:0xa86c48,tint:1}),tile=surf("porcelain",{c:0xc8c9c5}),tread=surf("marble",{c:0xe5e2d8}),block=surf("stone",{c:0xcfd0cb}),sideWood=surf("wood-panel",{c:0x8d5c40});
+  const seamless=surf("epoxy",{c:0xaea297}),oakFloor=surf("oak",{c:0xb48c64,tint:1}),granite=surf("granite",{c:0xcfcac1,s:.55}),plaster=surf("plaster",{c:0xefebe2}),gypsum=surf("paint",{c:0xd9cec2}),office=surf("ceil-600",{c:0xf1f0eb});
+  const oakPanel=surf("wood-panel",{c:0xc3996b}),oldWall=surf("granite",{c:0xb09c82}),paint=surf("paint",{c:0xf0ede6});
   const warm=basic(0xfffcf0),lit=warm,slate=mat(0x201f1e),white=paint,paper=mat(0xfff4db);
   const brass=mat(0xaf8446,.39,{metalness:.21}),fern=mat(0x2d584d),bronze=mat(0x584833),beech=surf("wood-panel",{c:0xdcb387}),edge=sideWood,oak=oakPanel;
   const metal=mat(0xb0b8bb,.36,{metalness:.6}),dark=slate,frame=metal,iron=dark,trim=bronze,joint=bronze;
@@ -293,7 +293,7 @@ function* build(c){
     const z0=rear-4.6,x0=cross-2.6,x1=cross+2.6;
     flat(oakFloor,x0,x1,z0,rear,H);flat(gypsum,x0,x1,z0,rear,study,true);longWall(paint,x0,x1,z0,H,study);side(paint,x0,z0,rear,H,study);side(paint,x1,rear,z0,H,study);longWall(paint,pathL,x0,rear,H,study);longWall(paint,x1,pathR,rear,H,study);
     for(let i=0;i<3;i++)c.part("glass-pane",cross-1.0+i,H,rear,{size:[.98,2.4,1]});for(const x of [pathL,cross-.5,cross+.5,pathR])box(.045,2.4,.07,iron,x,H+1.2,rear,no);box(2*aisle,.05,.07,iron,cross,H+2.375,rear,no);box(2*aisle,.04,.07,iron,cross,H+.02,rear,no);
-    box(1.15,.045,3.2,oakPanel,cross,H+.7125,rear-2.35,no);for(const s of sides)c.part("gw-trestle",cross,H,rear-2.35+s*1.15,{yaw:pi/2});
+    box(1.15,.045,3.2,c.mat(0xb57f4d,.5),cross,H+.7125,rear-2.35,no);for(const s of sides)c.part("gw-trestle",cross,H,rear-2.35+s*1.15,{yaw:pi/2});
     for(const s of sides)for(let i=0;i<4;i++)c.part("gw-chair2",cross+s*.83,H,rear-3.5+i*.78,{yaw:-s*pi/2+(rand()-.5)*.2});
     strips(cross-1.6,cross+1.6,rear-2.35,study,2);
   }
@@ -325,7 +325,7 @@ function* build(c){
     for(let i=0;i<n;i++)for(let u=0;u<3;u++){const x=left+w*(i+.5);if(!u&&Math.abs(x-cross)<2.6)continue;c.part("mb-out",x,H+.42+u*3.62,front,{yaw:pi,s:[w/2.5,1,1]});panel(1.7*w/2.5,1.94,oldGlass,x,H+1.74+u*3.62,front-.02,{ry:pi});}
     for(let i=0;i<=n;i++)box(.07,.12,2.9,frame,left+w*i,atrium-.069,10.4,no);
     // 옛 벽 밑의 검은 자갈
-    for(const [a,b] of [[left,cross-1.75],[cross+1.75,-top]]){box(b-a,.02,.44,surf("terrazzo",{c:0x3a3836}),(a+b)/2,H+.01,front-.68,no);box(b-a,.05,.02,frame,(a+b)/2,H+.02,front-.91,no);}
+    for(const [a,b] of [[left,cross-1.75],[cross+1.75,-top]]){box(b-a,.02,.44,surf("rubber",{c:0x3a3836}),(a+b)/2,H+.01,front-.68,no);box(b-a,.05,.02,frame,(a+b)/2,H+.02,front-.91,no);}
   }
   partition(left,-top,front-.455,front);solid(left,cross-1.75,front-.95,front);solid(cross+1.75,-top,front-.95,front);
   const bay=(a,b,n)=>{
@@ -365,7 +365,7 @@ function* build(c){
   /* ── 관악의 테이블: 팔이 둥글게 뻗는 통참나무 상판 둘, 팔십 석 ── */
   // The two halves of the Gwanak Table stop short of the north-south
   // walkway. One continuous top per half avoids seams across the returns.
-  const topWood=surf("wood-panel",{c:0xb77f4a}),pendant=basic(0xfffcdb);
+  const topWood=surf("maple",{c:0xb57f4d,tint:1,s:1.4}),pendant=basic(0xfffcdb);
   // angle 은 등받이가 있는 쪽(0 이면 +z). 부품은 앉는 사람 쪽이 앞이라 반 바퀴 돌린다
   function seat(x,z,angle,id="gw-chair"){c.part(id,x,H,z,{yaw:angle+pi+(rand()-.5)*.16});solid(x-.237,x+.237,z-.227,z+.227);}
   const slabSize=.598,armSize=.609,armD=1.896,round=.562;

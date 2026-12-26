@@ -30,7 +30,7 @@ Rooms.register("gw-library",{
     const {TH:T,low}=c;
     const hour=PlayKit.hour(),night=hour<6||hour>=19,dusk=!night&&(hour<8||hour>=17),rain=PlayKit.rain(),season=PlayKit.season?.()||"autumn";
     let seed=225;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pick=a=>a[rand()*a.length|0];
-    const floor=c.surf("terrazzo",{c:0xd0cdc5}),paint=c.surf("paint",{c:0xeeebe3}),ceil=c.surf("ceil-tile",{c:0xf6f5f1}),clad=c.surf("wood-panel",{c:0xc0966a}),
+    const floor=c.surf("terrazzo",{c:0xe6e3dc,s:.42}),paint=c.surf("paint",{c:0xeeebe3}),ceil=c.surf("ceil-tile",{c:0xf6f5f1}),clad=c.surf("wood-panel",{c:0xc0966a}),
       base=c.mat(0x57534d,.6),metal=c.mat(0x8d9498,.4,{metalness:.5}),steel=c.mat(0xc6cacc,.3,{metalness:.8});
     c.floor(c.panel(X1-X0,Z1-Z0,floor,0,0,0,{rx:-PI/2})).name="floor";
     c.panel(X1-X0,Z1-Z0,ceil,0,H,0,{rx:PI/2});
