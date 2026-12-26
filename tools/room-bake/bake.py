@@ -47,10 +47,10 @@ def bake(where,rays,keep):
         c=int(np.prod(shape));a=np.frombuffer(b,t,c,p).reshape(shape).copy();p+=a.nbytes;return a
     M={}
     for k,(w,h) in S.items():
-        D,I,ok=take((h,w,3)),take((h,w,3)),take((h,w),np.uint8)
-        # 되비친 빛은 부드러우므로 더 고르고, 직접 빛은 가장자리를 지키며 조금만 고른다
+        D,U,I,ok=take((h,w,3)),take((h,w,3)),take((h,w,3)),take((h,w),np.uint8)
+        # 되비친 빛은 부드러우므로 더 고른다. 창과 등 빛(D)은 벽과 천장에서는 넓게, 바닥에서는 가구 밑 그늘을 지키며 고르고, 햇빛(U)은 가장자리를 지킨다
         soft=lambda a,r,s,g:np.exp(cv2.bilateralFilter(np.log(a+.004).astype(np.float32),r,s,g))-.004
-        I=soft(cv2.GaussianBlur(I,(0,0),1.3),13,.30,3.2);D=soft(soft(D,7,.45,1.8),9,.22,2.6);B=np.clip(D+I,0,None)
+        I=soft(cv2.GaussianBlur(I,(0,0),1.3),13,.30,3.2);D=soft(soft(D,7,.45,1.8),9,.22,2.6) if k==0 else soft(cv2.GaussianBlur(soft(D,9,.7,2.6),(0,0),1.1),15,.35,4.5);U=soft(U,5,.6,1.1);B=np.clip(D+U+I,0,None)
         m=ok.astype(np.float32);
         if (ok==0).any() and ok.any():# 가구 속에 든 칸은 바깥 이웃의 밝기로 메워 가장자리가 검게 번지지 않게
             F=B*m[...,None];W=m.copy()
