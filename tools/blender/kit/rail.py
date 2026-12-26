@@ -596,6 +596,103 @@ def f(b, l):  # 보강토 블록: 450 x 200mm, 앞면을 쪼갠 세 면. 가로 
             rg = random.Random((i % 4)*13+j*101); c = shade("#a99f92", rg.uniform(.88, 1.08), rg.uniform(-.004, .014)); stone(b, p, W, H, 0, .022, .022, .0025, "rock", c, rg, l, .014)
 
 
+def cells(W, H, nx, nz, seed, jit=.36):
+    """둥글둥글한 자연석을 쌓은 무늬: 흩뜨린 점의 보로노이 칸. 가장자리 점은 모든 변형이 같은 난수를 써서 이웃 판과 돌이 이어진다"""
+    P = {}
+    for j in range(nz):
+        for i in range(nx):
+            e = i in (0, nx-1) or j in (0, nz-1); r = random.Random(i*31+j*7+(0 if e else 1000+seed*101)); sx, sz = W/nx, H/nz
+            P[i, j] = ((i+.5+(j % 2-.5)*.5+r.uniform(-jit, jit)*.8)*sx, -(j+.5+r.uniform(-jit, jit)*.7)*sz, e, i*31+j*7+(0 if e else 1000+seed*101))
+    out = []; get = lambda i, j: (P[i % nx, j % nz][0]+(i//nx)*W, P[i % nx, j % nz][1]-(j//nz)*H, P[i % nx, j % nz][3])
+    for j in range(-1, nz+1):
+        for i in range(-1, nx+1):
+            x, z, k = get(i, j); p = [(x-.8, z-.8), (x+.8, z-.8), (x+.8, z+.8), (x-.8, z+.8)]
+            for dj in range(-3, 4):
+                for di in range(-3, 4):
+                    if (di, dj) == (0, 0): continue
+                    u, v, _ = get(i+di, j+dj); nx_, nz_ = u-x, v-z; m = (u*u-x*x+v*v-z*z)/2; o = []
+                    for t in range(len(p)):
+                        a, c = p[t-1], p[t]; fa, fc = a[0]*nx_+a[1]*nz_-m, c[0]*nx_+c[1]*nz_-m
+                        if (fa <= 0) != (fc <= 0): w = fa/(fa-fc); o.append((a[0]+(c[0]-a[0])*w, a[1]+(c[1]-a[1])*w))
+                        if fc <= 0: o.append(c)
+                    p = o
+                    if len(p) < 3: break
+                if len(p) < 3: break
+            if len(p) < 3: continue
+            # 아주 짧은 변은 없애 돌을 둥글게
+            q = [c for t, c in enumerate(p) if math.dist(c, p[t-1]) > .035]; q = clip(q if len(q) > 2 else p, W, H)
+            if len(q) >= 3 and abs(sum(q[t-1][0]*q[t][1]-q[t][0]*q[t-1][1] for t in range(len(q))))/2 > .0025: out.append((q, k))
+    return out
+
+
+def rubble(b, l, seed):  # 자연석 찰쌓기: 25~55cm 막돌을 모르타르로 붙인 담과 석축. 칸 2.0m x 1.6m
+    W, H = 2.0, 1.6; mortar(b, W, H, "#a29d92")
+    for p, k in cells(W, H, 6, 5, seed):
+        rg = random.Random(k*17+3); tone = rg.choice(("#9c988e", "#a39a89", "#8e8c86", "#aaa294", "#94897a", "#9fa09b"))
+        stone(b, p, W, H, 0, rg.uniform(.022, .040), .034, .009, "rock", shade(tone, rg.uniform(.82, 1.14), rg.uniform(-.010, .022)), rg, l, .030)
+
+
+for k_, id_ in enumerate(("rubble-a", "rubble-b", "rubble-c")):
+    part(id_, "S", stretch=SH, ground=False, cast=False)(lambda b, l, k=k_: rubble(b, l, k+1))
+
+
+@part("skin-brick", "S", stretch=SH, ground=False, cast=False)
+def f(b, l):  # 벽돌 담 겉면: 190 x 57mm 벽돌, 줄눈 10mm, 길이쌓기. 가로 1.6m(여덟 장), 높이 1.2m(열여덟 켜). 벽돌 색은 자리 색
+    W, H, w, h, g = 1.6, 1.2, .2, 1.2/18, .005; A = lambda x: (x/W, x/W, .5)
+    if l == 2: mortar(b, W, H, "@#dcd6d0", "brick", -.004); return
+    mortar(b, W, H, "#a8a298")
+    for j in range(18):
+        for i in range(-1, 8):
+            x0 = max(0, (i+(j % 2)*.5)*w); x1 = min(W, (i+1+(j % 2)*.5)*w)
+            if x1-x0 < .02: continue
+            rg = random.Random((i % 8)*13+j*101); c = "@"+shade("#e9e4e0", rg.choice((.78, .92, 1, 1, 1.05, 1.08))*rg.uniform(.95, 1.04), rg.uniform(-.02, .03)); a, e = x0+(g if x0 > 0 else 0), x1-(g if x1 < W else 0); z1, z0 = -j*h-g, -(j+1)*h+g; y = -.006
+            V = [(a, z0, y), (e, z0, y), (e, z1, y), (a, z1, y)]; F = [[0, 1, 2, 3]]
+            if l == 0: V += [(a, z0, 0), (e, z0, 0), (e, z1, 0), (a, z1, 0)]; F += [[4, 5, 1, 0], [3, 2, 6, 7]]+([[5, 6, 2, 1]] if x1 < W else [])+([[7, 4, 0, 3]] if x0 > 0 else [])
+            b.raw([(0, yy, z) for x, z, yy in V], F, "brick", c, 20, anchors=[A(x) for x, z, yy in V])
+
+
+@part("skin-plain", "XS", stretch=SH, ground=False, cast=False)
+def f(b, l):  # 미장하고 칠한 담 겉면(색은 자리 색): 넓은 판, 밑동 30cm 는 때가 타 조금 짙다. 가로 2.4m, 높이 2.4m
+    W, H = 2.4, 2.4; n = (4, 2, 1)[l]; X = [W*i/n for i in range(n+1)]; Z = [0, -1.2, -H] if l == 0 else [0, -H]
+    V = [(0, -.006, z) for z in Z for x in X]; F = [[(r+1)*(n+1)+c, (r+1)*(n+1)+c+1, r*(n+1)+c+1, r*(n+1)+c] for r in range(len(Z)-1) for c in range(n)]
+    b.raw(V, F, "plaster", "@#f4f2ee", 30, anchors=[(x/W, x/W, .5) for z in Z for x in X])
+
+
+@part("cope-tile", "S", stretch="x", ground=False)
+def f(b, l):  # 기와를 얹은 담 머리(폭 .56m, 길이 1.2m): 두 비탈의 암키와 바탕, 수키와 다섯 줄, 용마루와 막새
+    L = 1.2; rise, half = .20, .28; T, D = "#4b4e50", "#3a3d3f"; e = .0
+    prof = [(-half, 0), (-half, .035), (0, rise), (half, .035), (half, 0)]
+    xs(b, prof[::-1], [(0, 0), (1, 0)], "tile", D, cap0=True, cap1=True)
+    n = 5; k = (6, 4, 3)[l]; r = .042
+    for i in range(n):  # 수키와: 비탈을 타고 내려오는 반원 관
+        t = (i+.5)/n
+        for s in (-1, 1):
+            R = []
+            for q in ((0, .0), (1.03, 0)):
+                y = s*half*q[0]; z = rise+(.035-rise)*q[0]+.004; vs = []
+                for j in range(k+1):
+                    a = math.pi*j/k; vs.append(((-1 if s > 0 else 1)*r*math.cos(a), y+s*(rise-.035)/math.hypot(half, rise-.035)*r*math.sin(a)*.6, z+half/math.hypot(half, rise-.035)*r*math.sin(a)))
+                R.append((vs, (t, 0, .5)))
+            rings(b, R, "tile", T, closed=False, smooth=60)
+            if l == 0:  # 막새: 끝을 막은 둥근 낯
+                vs, an = R[1]; b.raw(vs, [list(range(k+1))[::(1 if s > 0 else -1)]], "tile", "#5a5d5f", anchors=[an]*(k+1))
+    m = (8, 6, 4)[l]; xs(b, [(.052*math.cos(math.pi*j/m), rise+.030+.050*math.sin(math.pi*j/m)) for j in range(m+1)]+[(-.052, rise-.02), (.052, rise-.02)], [(0, 0), (1, 0)], "tile", T, smooth=50)
+    slab(b, ((0, 0), (1, 0)), (-.075, .075), ((0, rise-.03), (0, rise+.022)), "tile", D)
+
+
+@part("panel-hoard", "S", stretch=SH, ground=False)
+def f(b, l):  # 공사장 가림막 한 칸(가로 2m, 높이 2.35m): 골 깊이 25mm 의 접은 강판, 위아래 띠, 뒤 가로대 둘. 색은 자리 색
+    H = 2.35; n = 10; pitch = 1/n; P = []
+    for i in range(n): x = i*pitch; P += [(x, 0), (x+pitch*.45, 0), (x+pitch*.55, .025), (x+pitch*.90, .025)] if l < 2 else [(x, .012)]
+    P += [(1, 0)]
+    for f_, sg in ((0, 1), (.0012, -1)):
+        V = [(0, -y+f_, z) for x, y in P for z in (.0, H)]; A = [(x, x, .5) for x, y in P for z in (0, 1)]
+        F = [[2*i, 2*i+2, 2*i+3, 2*i+1] if sg > 0 else [2*i+1, 2*i+3, 2*i+2, 2*i] for i in range(len(P)-1)]; b.raw(V, F, "paint", "@#ffffff" if sg > 0 else "@#d8dadb", 20, anchors=A)
+    if l < 2:
+        for z in (.02, H-.03): slab(b, ((0, 0), (1, 0)), (-.032, .006), ((0, z), (0, z+.04)), "galv", "#b9bfc1", sh=True)
+        for z in (.55, 1.75): slab(b, ((0, 0), (1, 0)), (.006, .046), ((0, z), (0, z+.04)), "galv", "#a7aeb1", sh=True)
+
+
 @part("gabion", "M")
 def f(b, l):  # 돌망태 2 x 1 x 1m: 성긴 막돌, 철망, 굵은 테두리 철선
     X, Y, Z = 2.0, 1.0, 1.0; rg = random.Random(5)
@@ -819,7 +916,7 @@ def f(b, l): boulder(b, l, "namaqualand_boulder_04", 1.0, (480, 160, 50), 1.38, 
 NOM.update({"pipe-ss": (1.5, 0, 0), "pipe-paint": (1.5, 0, 0), "post-ss": (0, 0, .9), "loop-ss": (.3, 0, .22), "post-sleeve": (0, 0, 1.1), "panel-ssbal": (2, 0, 0), "post-twin": (0, 0, .87), "panel-ssbar": (1.6, 0, 0), "cheek": (1.5, 0, 0), "pane-glass": (1.5, 0, 0),
             "post-sq": (0, 0, 1.15), "panel-bal": (1.5, 0, 0), "panel-iron": (2, 0, 0), "post-flat": (0, 0, 1.0), "bar-flat": (1.5, 0, 0), "wbeam": (2, 0, 0), "post-wbeam": (0, 0, .6),
             "strip-mesh": (2, 0, 0), "net-link": (2, 0, 0), "post-round": (0, 0, 1.9), "post-log": (0, 0, .7), "rope": (2, 0, 0), "post-timber": (0, 0, 1.1), "rail-board": (1.5, 0, 0), "panel-design": (2, 0, 0), "post-open": (0, 0, 0), "post-cable": (0, 0, .95),
-            "stone-a": (1.7, 0, 0), "stone-b": (1.7, 0, 0), "stone-c": (1.7, 0, 0), "skin-liner": (2, 0, 0), "skin-form": (1.8, 0, 0), "block-geo": (1.8, 0, 0), "cope-granite": (1, 0, 0), "cope-conc": (2, 0, 0),
+            "stone-a": (1.7, 0, 0), "stone-b": (1.7, 0, 0), "stone-c": (1.7, 0, 0), "skin-liner": (2, 0, 0), "skin-form": (1.8, 0, 0), "block-geo": (1.8, 0, 0), "cope-granite": (1, 0, 0), "cope-conc": (2, 0, 0), "rubble-a": (2, 0, 0), "rubble-b": (2, 0, 0), "rubble-c": (2, 0, 0), "skin-brick": (1.6, 0, 0), "skin-plain": (2.4, 0, 0), "cope-tile": (1.2, 0, 0), "panel-hoard": (2, 0, 0),
             "step-granite": (1.2, .32, .15), "step-conc": (1.2, .32, .15), "step-deck": (1.2, .30, .16), "stringer": (1, 0, 0), "kerb-granite": (1, 0, 0), "kerb-chip": (1, 0, 0), "kerb-conc": (1, 0, 0), "kerb-nick": (1, 0, 0), "kerb-drop": (1, 0, 0),
             "gutter-l": (1, 0, 0), "gutter-u": (1, 0, 0), "ditch": (1.5, 0, 0), "edge-paver": (1, 0, 0), "edge-rock": (1.2, 0, 0)})
 

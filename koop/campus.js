@@ -34,11 +34,18 @@ const STUDENT_FIT = {
   f: [['casual', 'casual', 'casual', ''], ['casual', 'formal', 'casual', 'stripe'], ['formal', 'formal', 'formal', ''], ['casual', 'casual', 'casual', 'track'],
     ['suit', 'casual', 'suit', ''], ['adventurer', 'casual', 'casual', '']],
 };
+// 머리: 시민 규칙은 성별마다 두 가지 머리뿐이라 학생들이 다 같은 사람처럼 보였다. 옷장에 있는 머리 모양을 [얼굴 바탕, 머리]로 고루 쓴다
+const STUDENT_HAIR = {
+  m: [['m-suit-head', 'm-volume'], ['m-casualhoodie-head'], ['m-suit-head', 'm-crop'], ['m-suit-head'], ['m-casualhoodie-head', 'm-casual2-head'], ['m-suit-head', 'm-volume'], ['m-casualhoodie-head', 'm-crop'], ['m-casualhoodie-head', 'm-volume'], ['m-suit-head', 'm-casualhoodie-head'], ['m-suit-head', 'm-crop'], ['m-suit-head', 'm-wolf']],
+  f: [['f-casual-head', 'f-layer'], ['f-casual-head'], ['f-casual-head', 'f-lowpony'], ['f-suit-head'], ['f-casual-head', 'f-soldier-head'], ['f-casual-head', 'f-curl'], ['f-casual-head', 'f-adventurer-head'], ['f-suit-head', 'f-layer'], ['f-casual-head', 'f-soldier-head']],
+};
 const VARSITY = ['#1f3a5f', '#203a2e', '#5a1f2b', '#26262c', '#3a2f55'];
 function dressStudent(av, seed) {
   const b = av.body === 'f' ? 'f' : 'm', set = STUDENT_FIT[b], [top, legs, feet, trim] = set[(seed >>> 7) % set.length];
   av.top = `${b}-${top}-top`; av.legs = `${b}-${legs}-legs`; av.feet = `${b}-${feet}-feet`;
   av.trim = trim; if (trim === 'varsity') av.colors = { ...av.colors, top: VARSITY[(seed >>> 11) % VARSITY.length] };
+  const hairs = STUDENT_HAIR[b], [head, hair] = hairs[(seed >>> 17) % hairs.length]; av.head = head; av.hair = hair || null;
+  if (av.acc?.glasses && (seed >>> 21) % 4 === 0) { av.acc = { ...av.acc }; delete av.acc.glasses; }// 안경은 셋에 하나쯤
   if ((seed >>> 13) % 3 === 0) av.acc = { ...av.acc, back: ['backpack', ['#242830', '#3b4a5e', '#5a3a2e', '#2e4a3a'][(seed >>> 15) % 4]] };
   return av;
 }

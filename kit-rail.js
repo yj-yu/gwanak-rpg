@@ -29,7 +29,7 @@ function lay(id,a,b,o={}){const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],h=Math.hy
   const t=Math.atan2(-dz,dx)/2,f=Math.atan2(dy,h)/2,s=Math.sin(t),c=Math.cos(t),p=Math.sin(f),q=Math.cos(f),{h:sh=1,w:sw=1,...r}=o;
   B.put(id,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,{q:[s*p,s*q,c*p,c*q],size:[L,sh,sw],wall:true,...r});}
 // 밀기: 세로 부재는 곧게 선 채 가로대만 a 에서 b 로 오른다. up 은 부품 밑이 바닥에서 떠 있는 높이
-function panel(id,a,b,up=0,o={}){const dx=b[0]-a[0],dz=b[2]-a[2],h=Math.hypot(dx,dz);if(h<.05)return;B.put(id,(a[0]+b[0])/2,a[1]+up,(a[2]+b[2])/2,{yaw:Math.atan2(-dz,dx),size:[h,b[1]-a[1],1],wall:true,...o});}
+function panel(id,a,b,up=0,o={}){const dx=b[0]-a[0],dz=b[2]-a[2],h=Math.hypot(dx,dz);if(h<.05)return;B.put(id,(a[0]+b[0])/2,a[1]+up,(a[2]+b[2])/2,{yaw:Math.atan2(-dz,dx),size:[h,b[1]-a[1],o.v?-o.v:1],wall:true,...o});}
 // 여러 기둥을 지나는 긴 관: 한 줄로 곧은 마디는 하나로 이어 6m 까지 늘인다(이음은 드물고 자리 수도 준다)
 function pipe(id,P,h,o){let i=0;while(i<P.length-1){let j=i+1;for(let k=j+1;k<P.length&&dist(P[i],P[k])<6.2;k++){const a=P[i],b=P[k],L=dist(a,b)||1;let fit=true;for(let m=i+1;m<k&&fit;m++){const t=dist(a,P[m])/L,q=mix(a,b,t);fit=Math.hypot(q[0]-P[m][0],q[1]-P[m][1],q[2]-P[m][2])<.012;}if(!fit)break;j=k;}lay(id,lift(P[i],h),lift(P[j],h),o);i=j;}}
 const lift=(p,h)=>[p[0],p[1]+h,p[2]],yawTo=(a,b)=>Math.atan2(-(b[2]-a[2]),b[0]-a[0]);
@@ -40,36 +40,45 @@ function stakes(P,step,y){const o=[];for(let i=1;i<P.length;i++){const a=P[i-1],
 
 /* ───────── 2) 난간과 울타리 모양 ───────── */
 const DARK=0x34393c,IRON=0x202326,GREEN=0x3f7257,TIMBER=0x7c4e39,FENCEG=0x4d6a5c,WHITE=0xf1f1ec,GALV=0x9ea6a9;
-const SPAN={ssbar:1.6,ssbal:2,bal:1.6,iron:2,flat:1.5,glass:1.5,timber:1.8,rope:2.2,mesh:2,link:2.4,design:2,open:2,cable:2.4,wbeam:2,hand:1.45};
+const SPAN={ssbar:1.6,ssbal:2,bal:1.6,iron:2,flat:1.5,glass:1.5,timber:1.8,rope:2.2,mesh:2,link:2.4,panel:2,design:2,open:2,cable:2.4,wbeam:2,hand:1.45};
 /* 줄 하나를 세운다. P: 바닥 점 [x,y,z] 들(기둥 자리), o.c 색, o.h 높이, o.face 앞이 볼 쪽 [x,z] */
+/* 부품에 정해진 높이(m). 자료가 다른 높이를 주면 k 배로 세운다 */
+const TALL={ssbar:1.02,ssbal:1.10,bal:1.16,iron:1.15,glass:1.06,timber:1.12,rope:.72,design:1.24,open:1,cable:.95};
 const STYLE={
-  ssbar(P,o){each(P,(p,yaw)=>post("post-ss",p,1.02,yaw,o.p),(a,b)=>panel("panel-ssbar",a,b,0,o.p));},// 900동, 12동: 가로 다섯 줄
-  ssbal(P,o){each(P,(p,yaw)=>post("post-sleeve",p,1.10,yaw,o.p),(a,b)=>panel("panel-ssbal",a,b,0,o.p));},// 29동: 두 줄 손잡이와 세로살
-  bal(P,o){const c=o.c??DARK;each(P,(p,yaw)=>post("post-sq",p,1.16,yaw,{c,...o.p}),(a,b)=>panel("panel-bal",a,b,0,{c,...o.p}));},// 총장잔디 가장자리
-  iron(P,o){const c=o.c??IRON;each(P,(p,yaw)=>post("post-sq",p,1.15,yaw,{c,...o.p}),(a,b)=>panel("panel-iron",a,b,0,{c,...o.p}));},// 75동 앞
-  flat(P,o){const c=o.c??DARK,h=o.h||1.0;each(P,(p,yaw)=>post("post-flat",p,h,yaw,{c,...o.p}),(a,b)=>{lay("bar-flat",lift(a,h),lift(b,h),{c,...o.p});for(const k of [.68,.36])lay("bar-flat",lift(a,h*k),lift(b,h*k),{c,w:.62,h:.8,...o.p});});},
-  glass(P,o){each(P,(p,yaw)=>post("post-ss",p,1.06,yaw,o.p),(a,b)=>{panel("pane-glass",a,b,0,o.p);lay("pipe-ss",lift(a,1.06),lift(b,1.06),o.p);});},
-  timber(P,o){const c=o.c??TIMBER;each(P,(p,yaw)=>post("post-timber",p,1.12,yaw,{c,...o.p}),(a,b)=>{const L=dist(a,b),u=.05/L;for(const h of [.95,.62,.29])lay("rail-board",lift(mix(a,b,u),h),lift(mix(a,b,1-u),h),{c,...o.p});});},// 9동과 12동 사이
-  rope(P,o){each(P,(p,yaw)=>post("post-log",p,.72,yaw,o.p),(a,b)=>panel("rope",a,b,.60,o.p));},
-  mesh(P,o){const c=o.c??GREEN,n=Math.max(1,Math.round((o.h||1.8)/.6));each(P,(p,yaw)=>post("post-sq",p,n*.6+.12,yaw,{c,...o.p}),(a,b)=>{if(o.gate&&a===P[o.gate])return gate(a,b);for(let k=0;k<n;k++)panel("strip-mesh",a,b,.05+k*.6,{c,...o.p});lay("bar-flat",lift(a,.052+n*.6),lift(b,.052+n*.6),{c,h:.42,w:.09,...o.p});});},
-  link(P,o){const c=o.c??FENCEG,n=Math.max(1,Math.round((o.h||2)));each(P,(p,yaw)=>post("post-round",p,n+.06,yaw,{c,...o.p}),(a,b)=>{for(let k=0;k<n;k++)panel("net-link",a,b,.03+k,{c,...o.p});for(const h of n>2?[n+.02,(n>>1)+.03,.05]:[n+.02,.05])lay("pipe-paint",lift(a,h),lift(b,h),{c,h:.84,w:.84,...o.p});});},
-  design(P,o){const c=o.c??0x8a6f55;each(P,(p,yaw)=>post("post-sq",p,1.24,yaw,{c:0x3b4043,...o.p}),(a,b)=>panel("panel-design",a,b,0,{c,...o.p}));},
-  open(P,o){const c=o.c??0x9aa2a6,f=o.flip?-1:1;each(P,(p,yaw)=>post("post-open",p,1,yaw+(f<0?Math.PI:0),{c,...o.p}),(a,b)=>{const s=side(a,b,.10*f);for(const h of [.38,.63,.88])lay("pipe-paint",shift(lift(a,h),s),shift(lift(b,h),s),{c,h:1.52,w:1.52,...o.p});});},
-  cable(P,o){const f=o.flip?-1:1;each(P,(p,yaw)=>post("post-cable",p,.95,yaw+(f<0?Math.PI:0),o.p),(a,b)=>{const s=side(a,b,.078*f);for(let k=0;k<5;k++)lay("pipe-paint",shift(lift(a,.34+.13*k),s),shift(lift(b,.34+.13*k),s),{c:GALV,h:.36,w:.36,...o.p});});},
+  ssbar(P,o){const {k,v}=tall("ssbar",o);each(P,(p,yaw)=>post("post-ss",p,1.02*k,yaw,o.p),(a,b)=>panel("panel-ssbar",a,b,0,{v,...o.p}));},// 900동, 12동: 가로 다섯 줄
+  ssbal(P,o){const {k,v}=tall("ssbal",o);each(P,(p,yaw)=>post("post-sleeve",p,1.10*k,yaw,o.p),(a,b)=>panel("panel-ssbal",a,b,0,{v,...o.p}));},// 29동: 두 줄 손잡이와 세로살
+  bal(P,o){const c=o.c??DARK,{k,v}=tall("bal",o);each(P,(p,yaw)=>post("post-sq",p,1.16*k,yaw,{c,...o.p}),(a,b)=>panel("panel-bal",a,b,0,{c,v,...o.p}));},// 총장잔디 가장자리
+  iron(P,o){const c=o.c??IRON,{k,v}=tall("iron",o);each(P,(p,yaw)=>post("post-sq",p,1.15*k,yaw,{c,...o.p}),(a,b)=>panel("panel-iron",a,b,0,{c,v,...o.p}));},// 75동 앞
+  flat(P,o){const c=o.c??DARK,h=o.h||1.0;each(P,(p,yaw)=>post("post-flat",p,h,yaw,{c,...o.p}),(a,b)=>{lay("bar-flat",lift(a,h),lift(b,h),{c,...o.p});for(const k of h>1.25?[.76,.52,.28]:[.68,.36])lay("bar-flat",lift(a,h*k),lift(b,h*k),{c,w:.62,h:.8,...o.p});});},
+  glass(P,o){const {k,v}=tall("glass",o);each(P,(p,yaw)=>post("post-ss",p,1.06*k,yaw,o.p),(a,b)=>{panel("pane-glass",a,b,0,{v,...o.p});lay("pipe-ss",lift(a,1.06*k),lift(b,1.06*k),o.p);});},
+  timber(P,o){const c=o.c??TIMBER,{k}=tall("timber",o),R=k>1.4?[.95,.72,.49,.26]:[.95,.62,.29];each(P,(p,yaw)=>post("post-timber",p,1.12*k,yaw,{c,...o.p}),(a,b)=>{const L=dist(a,b),u=.05/L;for(const h of R)lay("rail-board",lift(mix(a,b,u),h*k),lift(mix(a,b,1-u),h*k),{c,...o.p});});},// 9동과 12동 사이
+  rope(P,o){const {k}=tall("rope",o);each(P,(p,yaw)=>post("post-log",p,.72*k,yaw,o.p),(a,b)=>panel("rope",a,b,.60*k,o.p));},
+  mesh(P,o){const c=o.c??GREEN,n=Math.max(1,Math.round((o.h||1.8)/.6)),k=(o.h||1.8)/(n*.6),v=Math.abs(k-1)>.04?k:0,s=.6*(v||1);each(P,(p,yaw)=>post("post-sq",p,n*s+.12,yaw,{c,...o.p}),(a,b)=>{if(o.gate&&a===P[o.gate])return gate(a,b);for(let j=0;j<n;j++)panel("strip-mesh",a,b,.05+j*s,{c,v,...o.p});lay("bar-flat",lift(a,.052+n*s),lift(b,.052+n*s),{c,h:.42,w:.09,...o.p});});},
+  link(P,o){const c=o.c??FENCEG,H=o.h||2,n=Math.max(1,Math.round(H)),k=H/n,v=Math.abs(k-1)>.04?k:0;each(P,(p,yaw)=>post("post-round",p,H+.06,yaw,{c,...o.p}),(a,b)=>{for(let j=0;j<n;j++)panel("net-link",a,b,.03+j*k,{c,v,...o.p});for(const h of n>2?[H+.02,(n>>1)*k+.03,.05]:[H+.02,.05])lay("pipe-paint",lift(a,h),lift(b,h),{c,h:.84,w:.84,...o.p});});},
+  design(P,o){const c=o.c??0x8a6f55,{k,v}=tall("design",o);each(P,(p,yaw)=>post("post-sq",p,1.24*k,yaw,{c:0x3b4043,...o.p}),(a,b)=>panel("panel-design",a,b,0,{c,v,...o.p}));},
+  open(P,o){const c=o.c??0x9aa2a6,f=o.flip?-1:1,{k}=tall("open",o);each(P,(p,yaw)=>post("post-open",p,k,yaw+(f<0?Math.PI:0),{c,...o.p}),(a,b)=>{const s=side(a,b,.10*f);for(const h of [.38,.63,.88])lay("pipe-paint",shift(lift(a,h*k),s),shift(lift(b,h*k),s),{c,h:1.52,w:1.52,...o.p});});},
+  cable(P,o){const f=o.flip?-1:1;each(P,(p,yaw)=>post("post-cable",p,.95,yaw+(f<0?Math.PI:0),o.p),(a,b)=>{const s=side(a,b,.078*f);for(let k=0;k<5;k++)lay("pipe-paint",shift(lift(a,.34+.13*k),s),shift(lift(b,.34+.13*k),s),{c:o.c??GALV,h:.36,w:.36,...o.p});});},
+  // 공사 가림막: 골이 진 강판을 땅에서 5cm 띄워 세우고 뒤에 관 기둥
+  panel(P,o){const c=o.c??0xe9ecec,k=(o.h||2.4)/2.4,v=Math.abs(k-1)>.04?k:0;each(P,(p,yaw)=>post("post-round",p,2.36*k,yaw,{c:0x8f979b,...o.p}),(a,b)=>panel("panel-hoard",a,b,.03,{c,v,...o.p}));},
 };
+const tall=(n,o)=>{const k=o.h?o.h/TALL[n]:1;return Math.abs(k-1)<.04?{k:1,v:0}:{k,v:k};};
 function each(P,at,span){for(let i=0;i<P.length;i++){const a=P[Math.max(0,i-1)],b=P[Math.min(P.length-1,i+1)];at(P[i],yawTo(a,b));if(i)span(P[i-1],P[i]);}}
 const FAR={far:300};
-API.guard=(kind,P,o={})=>{if(P.length<2)return;const age=.18+hash(P[0][0],P[0][2])*.45;STYLE[kind](P,{...o,p:{age,...FAR,...(o.p||{})}});claim(P);cnt(kind,Math.round(P.reduce((s,p,i)=>s+(i?dist(P[i-1],p):0),0)));};
+const gone=(x,z,b)=>!!window.Survey?.mask&&Survey.cut(b,x,z);
+// 줄에서 빼야 할 자리를 들어내고 남은 토막들. 6할이 안 되게 짧은 토막(1.2m)은 버린다
+function spare(P,b,f){if(!window.Survey?.mask)return f(P);let r=[];const end=()=>{if(r.length>1&&dist(r[0],r[r.length-1])>1.2)f(r);r=[];};for(const p of P)gone(p[0],p[2],b)?end():r.push(p);end();}
+API.guard=(kind,P,o={})=>o.p?.keep?guard(kind,P,o):spare(P,3,Q=>guard(kind,Q,o));
+const guard=(kind,P,o={})=>{if(P.length<2)return;const age=.18+hash(P[0][0],P[0][2])*.45;STYLE[kind](P,{...o,p:{age,...FAR,...(o.p||{})}});claim(P);cnt(kind,Math.round(P.reduce((s,p,i)=>s+(i?dist(P[i-1],p):0),0)));};
 /* 이미 난간이 선 자리: 같은 자리에 두 번 세우지 않게 1.5m 칸에 적는다 */
 const taken=new Set(),tk=(x,z)=>Math.floor(x/1.5)*20011+Math.floor(z/1.5);
 function claim(P){for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.ceil(dist(a,b)/.7)||1;for(let k=0;k<=n;k++)taken.add(tk(a[0]+(b[0]-a[0])*k/n,a[2]+(b[2]-a[2])*k/n));}}
 const free=(x,z)=>{for(const [i,j] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]])if(taken.has(tk(x+i*.9,z+j*.9)))return false;return true;};
 
 /* 가드레일. P: 빔 뒷골이 지나는 점 [x,찻길 높이,z], road: 찻길 쪽 [x,z] 단위 벡터를 주는 함수나 벡터 */
-function wbeam(P,road,o={}){
+function wbeam(P,road,o={}){if(!o.keep&&window.Survey?.mask&&P.some(p=>gone(p[0],p[2],3))){spare(P,3,Q=>wbeam(Q,road,{...o,keep:1}));return;}
   if(P.length<2)return;const a0=P[0],b0=P[P.length-1],m=P[P.length>>1],r=typeof road==="function"?road(m):road,s=side(P[Math.max(0,(P.length>>1)-1)],P[Math.min(P.length-1,(P.length>>1)+1)],1);
   if(s[0]*r[0]+s[1]*r[1]<0)P=P.slice().reverse();// 부품 앞이 찻길을 보게
-  const H=.60,p={age:.25+hash(a0[0],a0[2])*.4,...FAR},n=P.length,beam=P.map(q=>lift(q,H));
+  const H=.60,p={age:.25+hash(a0[0],a0[2])*.4,keep:1,...FAR},n=P.length,beam=P.map(q=>lift(q,H));
   each(P,(q,yaw)=>{const i=P.indexOf(q),d=side(P[Math.max(0,i-1)],P[Math.min(n-1,i+1)],-.115),x=q[0]+d[0],z=q[2]+d[1],y=o.base?o.base(x,z,q[1]):Math.min(gy(x,z),q[1])-.12;post("post-wbeam",[x,y,z],q[1]+H-y,yaw,{...p,tilt:null});},()=>{});
   for(let i=1;i<n;i+=2){const a=beam[i-1],b=beam[Math.min(n-1,i+1)],mid=beam[i];// 빔 한 장은 기둥 두 칸(4m). 꺾임이 크면 칸마다 나눈다
     if(i+1<n&&Math.hypot((a[0]+b[0])/2-mid[0],(a[2]+b[2])/2-mid[2])<.05&&Math.abs((a[1]+b[1])/2-mid[1])<.04)lay("wbeam",a,b,p);else{lay("wbeam",a,mid,p);if(i+1<n)lay("wbeam",mid,b,p);}}
@@ -80,13 +89,14 @@ function wbeam(P,road,o={}){
 
 /* ───────── 3) 옹벽 겉면 ─────────
    L: [x,윗선 높이,z] 들(벽 바깥 면), out: 바깥 쪽 단위 벡터 [x,z] 를 주는 함수(i), foot(x,z): 바깥 땅 높이 */
-const SKIN={liner:[["skin-liner"],2,2.4],form:[["skin-form"],1.8,2.4],stone:[["stone-a","stone-b","stone-c"],1.7,1.7],block:[["block-geo"],1.8,2]};
+const SKIN={liner:[["skin-liner"],2,2.4],form:[["skin-form"],1.8,2.4],stone:[["stone-a","stone-b","stone-c"],1.7,1.7],block:[["block-geo"],1.8,2],
+  rubble:[["rubble-a","rubble-b","rubble-c"],2,1.6],brick:[["skin-brick"],1.6,1.2],plain:[["skin-plain"],2.4,2.4]};
 function along(L){const s=[0];for(let i=1;i<L.length;i++)s.push(s[i-1]+dist(L[i-1],L[i]));return {len:s[s.length-1],at(d){let i=1;while(i<L.length-1&&s[i]<d)i++;return mix(L[i-1],L[i],Math.max(0,Math.min(1,(d-s[i-1])/((s[i]-s[i-1])||1))));}};}
 const turn=(p,q,r)=>{const d=Math.atan2(r[2]-q[2],r[0]-q[0])-Math.atan2(q[2]-p[2],q[0]-p[0]);return Math.abs(Math.atan2(Math.sin(d),Math.cos(d)));};
 function face(kind,L,sgn,foot,o={}){let a=0;for(let i=1;i<L.length;i++)if(i===L.length-1||turn(L[i-1],L[i],L[i+1])>.44){skins(kind,L.slice(a,i+1),sgn,foot,o);a=i;}}// 25도 넘게 꺾인 모서리에서는 판을 끊는다
 // 판은 곧으므로 굽은 벽이 판 밖으로 불룩한 만큼 이음 자리를 바깥으로 밀고, 윗선이 처진 만큼 내린다
 function skins(kind,L,sgn,foot,o){
-  const [ids,W,H]=SKIN[kind],A=along(L);if(A.len<.35)return;const n=Math.max(1,Math.round(A.len/W)),q={far:200,age:o.age??.5},d=o.off??.012,J=[],N=[],out=new Float32Array(n+1),dip=new Float32Array(n+1);let last=-1;
+  const [ids,W,H]=SKIN[kind],A=along(L);if(A.len<.35)return;const n=Math.max(1,Math.round(A.len/W)),q={far:200,age:o.age??.5,keep:o.keep,...(o.c!=null?{c:o.c}:{})},d=o.off??.012,J=[],N=[],out=new Float32Array(n+1),dip=new Float32Array(n+1);let last=-1;
   for(let k=0;k<=n;k++)J.push(A.at(k*A.len/n));
   for(let k=0;k<n;k++){const a=J[k],b=J[k+1],s=side(a,b,sgn);let m=0,e=0;for(let t=1;t<8;t++){const p=A.at((k+t/8)*A.len/n);m=Math.max(m,(p[0]-a[0])*s[0]+(p[2]-a[2])*s[1]);e=Math.max(e,a[1]+(b[1]-a[1])*t/8-p[1]);}N.push(s);for(const j of [k,k+1]){out[j]=Math.max(out[j],m);dip[j]=Math.max(dip[j],e);}}
   const E=J.map((p,k)=>{const u=N[Math.max(0,k-1)],v=N[Math.min(n-1,k)],x=u[0]+v[0],z=u[1]+v[1],l=Math.hypot(x,z)||1;return [p[0]+x/l*(d+out[k]),p[1]-dip[k],p[2]+z/l*(d+out[k])];});
@@ -94,7 +104,7 @@ function skins(kind,L,sgn,foot,o){
     const low=Math.min(foot(a[0]+s[0]*.3,a[2]+s[1]*.3),foot(b[0]+s[0]*.3,b[2]+s[1]*.3)),top=Math.min(a[1],b[1]);if(top-low<.12)continue;
     let j=Math.floor(hash(a[0]*3,a[2]*3)*ids.length);if(j===last)j=(j+1)%ids.length;last=j;
     for(let h=0;h===0||top-h>low;h+=H)panel(ids[j],a,b,-h,q);cnt("skin");
-    if(o.weep!==false&&top-low>.75)for(let t=.25;t<1;t+=.5){const p=mix(a,b,t),y=Math.max(low+.28,low+(top-low)*(kind==="liner"?.42:.24));B.put("weep",p[0]+s[0]*.03,y,p[2]+s[1]*.03,{yaw:Math.atan2(s[0],s[1]),wall:true,far:70});cnt("weep");}}
+    if(o.weep!==false&&top-low>.75)for(let t=.25;t<1;t+=.5){const p=mix(a,b,t),y=Math.max(low+.28,low+(top-low)*(kind==="liner"?.42:.24));B.put("weep",p[0]+s[0]*.03,y,p[2]+s[1]*.03,{yaw:Math.atan2(s[0],s[1]),wall:true,far:70,keep:o.keep});cnt("weep");}}
 }
 function cope(id,L,w,o={}){for(let i=1;i<L.length;i++){const n=Math.max(1,Math.round(dist(L[i-1],L[i])/(id==="cope-conc"?2.2:1.1)));for(let k=0;k<n;k++)lay(id,mix(L[i-1],L[i],k/n),mix(L[i-1],L[i],(k+1)/n),{w:w/.40,far:260,age:.45,...o});}cnt("cope",Math.round(along(L).len));}
 
@@ -144,21 +154,41 @@ function* library(){const L=window.LibStair;if(!L?.on||!L.cheeks)return;for(cons
 const zoneRail=(x)=>x<60?"bal":"ssbar",told=new Set();
 // 단장이 품질을 바꾸며 구역을 다시 지어도 같은 줄은 한 번만 놓는다
 const once=(k,t,h,r)=>{const q=[k,t,h,r.length,r[0],r[r.length-1]].join();if(told.has(q))return false;told.add(q);return true;};
-API.fence=(t,h,r,old)=>{if(API.failed)return false;if(!F){waiting.push(()=>API.fence(t,h,r,old),old);return true;}if(!once("f",t,h,r))return true;
-  const step=t==="guardrail"?2:t==="rail"?1.6:h>=2.5?2.4:2,P=stakes(r,step,gy);
-  if(t==="guardrail"){const m=P[P.length>>1],s=side(P[0],P[1],1);wbeam(P.map(p=>[p[0],Math.max(p[1],ry(p[0],p[2])-.05),p[2]]),[1.5,2.5,4].some(d=>R.isRoad(m[0]+s[0]*d,m[2]+s[1]*d))?s:[-s[0],-s[1]]);}
-  else if(t==="rail")API.guard(zoneRail(P[0][0]),P);
-  else if(h>=2.5)API.guard("link",P,{h});
-  else{let g=0,m=.14;if(P.length>8)for(let i=2;i<P.length-3;i++){const e=Math.abs(P[i+1][1]-P[i][1])+Math.abs(i-P.length/2)*.002;if(e<m){m=e;g=i;}}API.guard("mesh",P,{h,gate:g});}// 가운데쯤 가장 평평한 칸을 문으로
+/* t 종류(자료의 이름), h 높이, r 줄 [x,z], old 부품을 못 받았을 때 그릴 옛 모양, o {c 색, base 밑 콘크리트 턱 높이, y(x,z) 바닥 높이} */
+const KIND={greenmesh:"mesh",guardrail:"wbeam"};
+API.fence=(t,h,r,old,o={})=>{if(API.failed)return false;if(!F){waiting.push(()=>API.fence(t,h,r,old,o),old);return true;}if(!once("f",t,h,r))return true;
+  const kind=KIND[t]||t,base=o.base||0,floor=o.y||gy;let P=stakes(r,kind==="wbeam"?2:t==="rail"?1.6:kind==="mesh"&&h>=2.5?2.4:SPAN[kind]||2,floor);if(P.length<2)return true;
+  if(base){curb(P,base);P=P.map(p=>lift(p,base));}
+  if(kind==="wbeam"){const m=P[P.length>>1],s=side(P[0],P[1],1);wbeam(P.map(p=>[p[0],Math.max(p[1],ry(p[0],p[2])-.05),p[2]]),[1.5,2.5,4].some(d=>R.isRoad(m[0]+s[0]*d,m[2]+s[1]*d))?s:[-s[0],-s[1]],{keep:1});}
+  else if(t==="rail")API.guard(zoneRail(P[0][0]),P,{p:{keep:1}});
+  else{const q={h,c:o.c,p:{keep:1}};
+    if(kind==="mesh"&&P.length>8&&!base){let g=0,m=.14;for(let i=2;i<P.length-3;i++){const e=Math.abs(P[i+1][1]-P[i][1])+Math.abs(i-P.length/2)*.002;if(e<m){m=e;g=i;}}q.gate=o.nogate?0:g;}// 가운데쯤 가장 평평한 칸을 문으로
+    if(kind==="open"||kind==="cable"){const m=P[P.length>>1],s=side(P[0],P[1],1);q.flip=![1.5,2.5,4].some(d=>R.isRoad(m[0]+s[0]*d,m[2]+s[1]*d));}
+    API.guard(STYLE[kind]?kind:"bal",P,q);}
   return true;};
+// 울타리 밑 콘크리트 턱: 폭 24cm. 비탈에서는 마디마다 계단지지 않게 기울여 놓고 땅속으로 10cm 묻는다
+function curb(P,h){for(let i=1;i<P.length;i++)lay("cope-conc",lift(P[i-1],-.10),lift(P[i],-.10),{h:(h+.10)/.15,w:.6,far:260,age:.5,keep:1});cnt("curbM",Math.round(along(P).len));}
 // 휀스 문: 한 칸(2m)을 두 짝 여닫이로 채운다. 경첩은 양쪽 기둥, 빗장은 가운데
 function gate(a,b){const L=dist(a,b),yaw=yawTo(a,b),k=L/2.02,u=(L/2-.51*k)/L;for(const s of [-1,1]){const m=mix(a,b,.5+s*u);B.put("gate-mesh",m[0],Math.min(a[1],b[1])+.02,m[2],{yaw:s<0?yaw:yaw+Math.PI,s:k,c:GREEN,far:200});}cnt("gate");}
 /* 옹벽: r 가운데 선 [x,z], N 법선, lo 낮은 쪽 땅, top 윗선, w 반 두께. 몸체는 단장이 그리고 여기서는 겉판, 두겁, 배수공, 위 난간을 붙인다 */
-API.wall=(t,h,r,N,lo,top,w,old)=>{if(API.failed)return false;if(!F){waiting.push(()=>API.wall(t,h,r,N,lo,top,w,old),old);return true;}if(!once("w",t,h,r))return true;
-  const kind=["stone","form","block"][t]||"form",L=r.map((p,i)=>[p[0],top[i]-.02,p[1]]);let sum=[0,0];
-  for(const [k,s] of [[0,1],[1,-1]]){const E=L.map((p,i)=>[p[0]+N[i][0]*w*s,p[1],p[2]+N[i][1]*w*s]);sum[k]=E.reduce((a,p,i)=>a+Math.max(0,p[1]-gy(p[0]+N[i][0]*s*.5,p[2]+N[i][1]*s*.5)),0)/E.length;if(sum[k]>.2)face(kind,E,s,gy,{off:.022,weep:sum[k]>=Math.max(...sum)-.01});}
-  cope(kind==="stone"?"cope-granite":"cope-conc",L.map(p=>lift(p,-.03)),.46,kind==="stone"?{h:1.7}:{});
-  if(Math.max(...sum)>1.0)later.push([L,N,w,sum]);return true;};
+const FACE={stone:"stone",concrete:"form",form:"form",liner:"liner",block:"block",rubble:"rubble",brick:"brick",render:"plain"};
+API.wall=(t,h,r,N,lo,top,w,old,o={})=>{if(API.failed)return false;if(!F){waiting.push(()=>API.wall(t,h,r,N,lo,top,w,old,o),old);return true;}if(!once("w",t,h,r))return true;
+  if(typeof t==="number")t=["stone","concrete","block"][t];
+  const kind=FACE[t]||"form",L=r.map((p,i)=>[p[0],top[i]-.02,p[1]]);let sum=[0,0];
+  for(const [k,s] of [[0,1],[1,-1]]){const E=L.map((p,i)=>[p[0]+N[i][0]*w*s,p[1],p[2]+N[i][1]*w*s]);sum[k]=E.reduce((a,p,i)=>a+Math.max(0,p[1]-gy(p[0]+N[i][0]*s*.5,p[2]+N[i][1]*s*.5)),0)/E.length;if(sum[k]>.2)face(kind,E,s,gy,{off:.022,keep:o.survey?1:0,c:o.c,weep:!o.free&&sum[k]>=Math.max(...sum)-.01&&Math.min(...sum)<.35});}
+  const cap=o.top&&o.top!=="auto"?o.top:kind==="stone"||kind==="rubble"?"granite":kind==="block"&&o.survey?"none":"conc";
+  const kp=o.survey?{keep:1}:{};if(cap==="tile")cope("cope-tile",L.map(p=>lift(p,.02)),.40,kp);else if(cap!=="none")cope(cap==="granite"?"cope-granite":"cope-conc",L.map(p=>lift(p,-.03)),.46,cap==="granite"?{h:1.7,...kp}:kp);
+  if(o.fence){const f=o.fence,y=(x,z)=>{let b=1e9,q=0;for(let i=0;i<r.length;i++){const d=Math.hypot(r[i][0]-x,r[i][1]-z);if(d<b){b=d;q=i;}}const near=[q-1,q+1].filter(i=>r[i]).map(i=>[Math.hypot(r[i][0]-x,r[i][1]-z),i]).sort((a,b)=>a[0]-b[0])[0];if(!near)return top[q]+.09;const k=b/(b+near[0]||1);return top[q]*(1-k)+top[near[1]]*k+(cap==="none"?0:.09);};API.fence(f.t,f.h,r,()=>{},{c:f.c,y,nogate:1});}
+  else if(!o.survey&&Math.max(...sum)>1.0)later.push([L,N,w,sum]);return true;};
+/* 돌망태와 조경석 쌓기는 몸체 없이 부품만 쌓는다 */
+API.stack=(t,h,r,old,o={})=>{if(API.failed)return false;if(!F){waiting.push(()=>API.stack(t,h,r,old,o),old);return true;}if(!once("s",t,h,r))return true;
+  const L=r.map(p=>[p[0],0,p[1]]),A=along(L);
+  if(t==="gabion"){const n=Math.max(1,Math.round(A.len/2)),rows=Math.max(1,Math.round(h));for(let k=0;k<n;k++){const a=A.at(k*A.len/n),b=A.at((k+1)*A.len/n),m=mix(a,b,.5),d=side(a,b,1),out=gy(m[0]+d[0]*1.4,m[2]+d[1]*1.4)<gy(m[0]-d[0]*1.4,m[2]-d[1]*1.4)?1:-1,y0=Math.min(gy(a[0],a[2]),gy(b[0],b[2]),gy(m[0],m[2]))-.12;
+      for(let j=0;j<rows;j++){const back=-out*(.5+j*.28);B.put("gabion",m[0]+d[0]*back,y0+j*.99,m[2]+d[1]*back,{yaw:Math.atan2(d[0]*out,d[1]*out),s:[A.len/n/2,1,1],age:.3+hash(m[0]+j,m[2])*.4,far:320,keep:1});}}cnt("gabion",n*rows);return true;}
+  // 큰 조경석: 아래 줄이 크고 위로 갈수록 작다. 줄마다 비탈 쪽으로 물러난다
+  const rows=Math.max(1,Math.round(h/.62));for(let j=0;j<rows;j++)for(let d=.45+(j%2)*.55;d<A.len-.2;){const p=A.at(d),q=A.at(Math.min(A.len,d+.6)),s0=side(p,q,1),up=gy(p[0]+s0[0]*1.5,p[2]+s0[1]*1.5)>=gy(p[0]-s0[0]*1.5,p[2]-s0[1]*1.5)?1:-1,s=[s0[0]*up,s0[1]*up],k=hash(d*3+j*7,p[0]),w=(1.12-.12*j)*(.72+.56*k),o1=.35+j*.62+((k*31)%1-.5)*.18,x=p[0]+s[0]*o1,z=p[2]+s[1]*o1;d+=w*.84;
+      const id=["boulder-a","boulder-b","boulder-b","boulder-c"][Math.floor((k*7)%1*4)],y=Math.min(gy(x,z),gy(x-s[0]*.4*w,z-s[1]*.4*w)+j*.1)+j*.34-.16*w;B.put(id,x,y,z,{yaw:Math.atan2(-s[0],-s[1])+((k*13)%1-.5)*1.2,s:w,tilt:[((k*17)%1-.5)*.24,((k*29)%1-.5)*.24],age:.3+k*.4,far:340,keep:1});cnt("boulder");}
+  return true;};
 const later=[];// 사람이 다니는 옹벽 위 난간: 구역 울타리가 다 선 뒤에 빈 곳만
 function* wallTops(){while(later.length){yield;const [L,N]=later.shift(),at=p=>N[L.reduce((m,q,k)=>dist(q,p)<dist(L[m],p)?k:m,0)],S=stakes(L.map(q=>lift(q,.08)),1.6);let P=[];const end=()=>{if(P.length>2)API.guard(zoneRail(P[0][0]),P);P=[];};
     for(const p of S){const n=at(p),walk=[1,2,3].some(d=>[1,-1].some(s=>{const x=p[0]+n[0]*d*s,z=p[2]+n[1]*d*s;return R.blocked(x,z,0)&&Math.abs(sy(x,z)-p[1])<.7;}));if(walk&&free(p[0],p[2]))P.push(p);else end();}end();

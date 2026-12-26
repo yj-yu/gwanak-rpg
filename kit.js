@@ -57,6 +57,7 @@ void kitLoad(){
   int m=int(aP.w+.5),misc=int(a.w+.5);bool tint=m>=16384;m=m&16383;float ay=float(m>>6)/255.;m=m&63;
   int mode=(misc>>14)&3;vec3 p=aP.xyz*(b.w/32767.),n=aN.xyz;
   if(mode==0){p*=c.xyz;n=normalize(n/c.xyz);}
+  else if(mode==2&&c.z<0.){p.x+=(aT.x-.5)*c.x;p.y=p.y*-c.z+aT.y*c.y;}// 음수는 높이 배율
   else{
     if(mode==1){p.yz*=c.yz;p.x+=(aT.x-.5)*c.x;}
     else{p.x+=(aT.x-.5)*c.x;p.y+=aT.y*c.y;if(mode==3)p.z+=(ay-.5)*c.z;else p.z*=c.z;}
@@ -132,20 +133,22 @@ if(dot(kB,kB)>1e-6){
   normal=normalize(normal-(kt*kB.x+kb*kB.y)*s);
 }
 #endif`;
-let glPatched=false,MD=null;
-function prepareGL(r){
-  if(glPatched)return;glPatched=true;const gl=r.getContext();
-  if(QS.get("kitmd")!=="0")MD=gl.getExtension("WEBGL_multi_draw");
-  if(!MD)return;
+const GLS=new WeakMap();
+function prepareGL(r){// 렌더러마다 한 번. 다중 그리기 확장을 돌려준다
+  if(GLS.has(r))return GLS.get(r);const gl=r.getContext(),MD=QS.get("kitmd")!=="0"?gl.getExtension("WEBGL_multi_draw"):null;GLS.set(r,MD);
+  if(!MD)return null;
   // three.js r160 은 셰이더 첫 줄에 확장 선언을 넣을 자리가 없어, KIT_MD 셰이더만 넘기기 직전에 선언을 맨 앞으로 옮긴다
   const put=gl.shaderSource;gl.shaderSource=function(s,t){return put.call(gl,s,t.indexOf("#define KIT_MD")<0?t:t.replace("#version 300 es\n","#version 300 es\n#extension GL_ANGLE_multi_draw : require\n"));};
+  return MD;
 }
+/* 무대: 부품 묶음을 그리는 렌더러 한 벌. 캠퍼스는 WORLD, 실내 방은 방마다 하나(API.stage). md 다중 그리기, U 공용 값, eye 그림자 단계를 정할 때 보는 이, extend 방 조명을 덧붙이는 고리 */
+const WORLD={world:true,r:null,md:null,U,eye:new T.Vector3(),low:lowNow,extend:null,key:""};
 function hook(m,f,depth,clear){
-  const low=f.low,key=`kit3|${depth?"d":""}${clear?"c":""}${low?"L":""}${MD?"M":""}${f.atlas?"A":""}`;
+  const S=f.stage,MD=S.md,low=f.low,key=`kit4|${depth?"d":""}${clear?"c":""}${low?"L":""}${MD?"M":""}${f.atlas?"A":""}${depth?"":S.key}`;
   m.defines=Object.assign(m.defines||{},MD?{KIT_MD:1}:{},low?{KIT_LOW:1}:{},f.atlas?{KIT_ATLAS:1}:{});
   m.userData.gwTree=1;m.userData.gpKind="kit";
   m.onBeforeCompile=sh=>{
-    Object.assign(sh.uniforms,U,{uKitI:f.uI,uKitO:depth?f.uOs:f.uO,uKitA:f.uA});
+    Object.assign(sh.uniforms,S.U,{uKitI:f.uI,uKitO:depth?f.uOs:f.uO,uKitA:f.uA});
     sh.vertexShader=VERT+"\n"+sh.vertexShader.replace("#include <uv_vertex>","kitLoad();\n#include <uv_vertex>").replace("#include <beginnormal_vertex>","vec3 objectNormal=kitNor;").replace("#include <begin_vertex>","vec3 transformed=kitPos;");
     if(depth){
       sh.fragmentShader=(f.atlas?"uniform sampler2D uKitA;\n":"")+"flat varying vec4 vKb;varying vec4 vKp;varying vec3 vKu;\n"+sh.fragmentShader.replace("#include <map_fragment>",
@@ -174,7 +177,7 @@ function hook(m,f,depth,clear){
 reflectedLight.indirectSpecular*=clamp(pow(saturate(dot(geometryNormal,geometryViewDir))+ao,exp2(-16.*kR-1.))-1.+ao,0.,1.);
 #endif
 }`);
-    sh.fragmentShader=fs;
+    sh.fragmentShader=fs;S.extend?.(sh);
   };
   m.customProgramCacheKey=()=>key;return m;
 }
@@ -216,8 +219,8 @@ class KitMesh extends T.Mesh{
 }
 const table=()=>{const t=new T.DataTexture(new Uint32Array(TW*4),TW,4,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;return t;};
 class Family{
-  constructor(name,D){
-    this.name=name;this.D=D;this.low=lowNow();this.parts=D.J.parts;this.idx=new Map(D.J.parts.map((p,i)=>[p.id,i]));this.cast=D.J.parts.some(p=>p.cast);this.hasClear=D.J.parts.some(p=>p.lods.some(l=>l[4]));
+  constructor(name,D,stage=WORLD){
+    this.name=name;this.D=D;this.stage=stage;this.low=stage.low();this.parts=D.J.parts;this.idx=new Map(D.J.parts.map((p,i)=>[p.id,i]));this.cast=D.J.parts.some(p=>p.cast);this.hasClear=D.J.parts.some(p=>p.lods.some(l=>l[4]));
     for(const p of this.parts){const b=p.box;p.mode={"":0,x:1,xy:2,xyz:3}[p.s||""];if(p.mode>1){const L=p.lods[p.lods.length-1];p.ly=[0,0];for(let v=L[2];v<L[2]+L[3];v++){const y=D.P[v*4+1]/32767*p.e;if(y<p.ly[0])p.ly[0]=y;if(y>p.ly[1])p.ly[1]=y;}}/* 늘어나는 몫(anchor)을 뺀 국소 높이 */p.c=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2];p.r=Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2;}
     const g=this.geo=new T.BufferGeometry(),P=new T.BufferAttribute(D.P,4),N=new T.BufferAttribute(D.N,4,true);
     g.setAttribute("position",P);g.setAttribute("aP",P);g.setAttribute("normal",N);g.setAttribute("aN",N);g.setAttribute("aC",new T.BufferAttribute(D.C,4,true));g.setAttribute("aT",new T.BufferAttribute(D.X,2,true));
@@ -229,7 +232,7 @@ class Family{
   pass(){return {u:{value:table()},starts:[],counts:[],ones:[],bases:[],draws:0,tris:0,inst:0,stamp:-1,pos:new T.Vector3(1e9,0,0),dir:new T.Vector3(),fov:0,frame:-1,size:TW*4};}
   // 품질 단계에 맞는 재질 한 벌: [불투명, 그림자, 비치는 유리]
   materials(){
-    const low=this.low=lowNow(),g={transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true};
+    const low=this.low=this.stage.low(),g={transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true};
     const mat=hook(low?new T.MeshLambertMaterial():new T.MeshStandardMaterial({envMapIntensity:1}),this,false),depth=hook(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),this,true);mat.name="kit-"+this.name;
     const glass=this.hasClear?hook(low?new T.MeshLambertMaterial(g):new T.MeshStandardMaterial(g),this,false,true):null;if(glass)glass.name=mat.name+"-glass";return [mat,depth,glass];
   }
@@ -239,6 +242,7 @@ class Family{
     for(const m of old)m?.dispose();this.stamp++;
   }
   mount(scene){if(this.mesh)return;this.wear(this.materials());this.mesh=new KitMesh(this);if(this.hasClear)this.mesh2=new ClearMesh(this);if(this.D.J.atlas)loadAtlas(this);
+    if(!this.stage.world){scene.add(this.mesh);if(this.mesh2)scene.add(this.mesh2);this.shown=true;this.stamp++;return;}// 방은 열 때 가림막이 있으니 바로 건다
     warm(this,[this.mat,this.depth,this.glass],scene,()=>{scene.add(this.mesh);if(this.mesh2)scene.add(this.mesh2);this.shown=true;this.stamp++;});}
   grow(n){
     if(n<=this.cap)return;let cap=Math.max(256,this.cap);while(cap<n)cap*=2;
@@ -270,7 +274,7 @@ class Family{
     // 공: 가운데와 반지름
     let cx,cy,cz,r;if(p.mode===0){cx=p.c[0]*S[0];cy=p.c[1]*S[1];cz=p.c[2]*S[2];r=p.r*Math.max(S[0],S[1],S[2]);}
     else if(p.mode===1){cx=0;cy=p.c[1]*S[1];cz=p.c[2]*S[2];r=Math.hypot(S[0]/2+.05,(p.box[4]-p.box[1])/2*S[1],(p.box[5]-p.box[2])/2*S[2]);}
-    else{const lo=Math.min(0,S[1])+p.ly[0],hi=Math.max(0,S[1])+p.ly[1];cx=0;cy=(lo+hi)/2;cz=0;r=Math.hypot(S[0]/2+.12,(hi-lo)/2+.12,p.mode===3?S[2]/2+.12:(p.box[5]-p.box[2])*S[2]);}
+    else{const v=p.mode===2&&S[2]<0?-S[2]:1,lo=Math.min(0,S[1])+p.ly[0]*v,hi=Math.max(0,S[1])+p.ly[1]*v;cx=0;cy=(lo+hi)/2;cz=0;r=Math.hypot(S[0]/2+.12,(hi-lo)/2+.12,p.mode===3?S[2]/2+.12:(p.box[5]-p.box[2])*Math.abs(S[2]));}
     const qx=R[a+4],qy=R[a+5],qz=R[a+6],qw=Math.sqrt(Math.max(0,1-qx*qx-qy*qy-qz*qz)),ux=qy*cz-qz*cy+qw*cx,uy=qz*cx-qx*cz+qw*cy,uz=qx*cy-qy*cx+qw*cz;
     const B=this.ball,b=i*4;B[b]=x+cx+2*(qy*uz-qz*uy);B[b+1]=y+cy+2*(qz*ux-qx*uz);B[b+2]=z+cz+2*(qx*uy-qy*ux);B[b+3]=r;
     const s=Math.sqrt(2*r);this.lim[i*3]=Math.max(4,10*s);this.lim[i*3+1]=Math.max(11,26*s);this.lim[i*3+2]=o.far||p.far||Math.min(1400,Math.max(60,360*r*2));
@@ -286,14 +290,14 @@ class Family{
   add(k,x,y,z,o){let i;if(this.free.length)i=this.free.pop();else{i=this.n++;if(this.n>this.cap)this.grow(this.n);}this.write(i,k,x,y,z,o);this.on[i]=1;this.cell(i);this.stamp++;return i;}
   // 카메라에 보이는 자리를 부품과 단계별로 늘어놓는다. 조금 넓게 잡아 카메라가 살짝 움직인 동안은 다시 쓴다
   list(r,cam,o,shadow){
-    this.flush(r);if(!shadow)U.uKitT.value=performance.now()/1000%3600;const e=cam.matrixWorld.elements,px=e[12],py=e[13],pz=e[14];_dir.set(e[8],e[9],e[10]);
+    this.flush(r);if(!shadow)this.stage.U.uKitT.value=performance.now()/1000%3600;const e=cam.matrixWorld.elements,px=e[12],py=e[13],pz=e[14];_dir.set(e[8],e[9],e[10]);
     const pe=cam.projectionMatrix.elements,zoom=pe[5],keep=shadow?1.5:.35;
     if(o.stamp===this.stamp&&o.zoom===zoom&&o.pos.distanceToSquared(_v.set(px,py,pz))<keep*keep&&o.dir.dot(_dir)>.99985)return;
     o.stamp=this.stamp;o.zoom=zoom;o.pos.set(px,py,pz);o.dir.copy(_dir);
     _m.copy(cam.projectionMatrix);const me=_m.elements,k=cam.isPerspectiveCamera?.955:.97;for(const j of [0,4,8,12,1,5,9,13])me[j]*=k;
     _m.multiply(cam.matrixWorldInverse);const M=_m.elements;let np=0;
     for(const [s,a] of [[1,0],[-1,0],[1,1],[-1,1],[1,2],[-1,2]]){const A=M[3]+s*M[a],B=M[7]+s*M[4+a],C=M[11]+s*M[8+a],D=M[15]+s*M[12+a],l=Math.hypot(A,B,C)||1;_p[np++]=A/l;_p[np++]=B/l;_p[np++]=C/l;_p[np++]=D/l;}
-    const eye=shadow?API.eye:_v.set(px,py,pz),ex=eye.x,ey=eye.y,ez=eye.z;
+    const eye=shadow?this.stage.eye:_v.set(px,py,pz),ex=eye.x,ey=eye.y,ez=eye.z;
     const Q=shadow?1:(cam.isPerspectiveCamera?zoom/1.732:1)*(API.quality||(this.low?.72:1.15)),Q2=Q*Q,E2=(this.low?.6:1)**2*(shadow?1:Math.min(2.2,Math.max(1,zoom/1.732))**2),pad=shadow?1.5:.6;
     const slots=this.parts.length*3,cnt=this._cnt&&this._cnt.length===slots?this._cnt.fill(0):(this._cnt=new Uint32Array(slots));
     let ids=this._ids||(this._ids=new Uint32Array(4096)),sl=this._sl||(this._sl=new Uint16Array(4096)),n=0;const B=this.ball,LM=this.lim,PT=this.part,ON=this.on,parts=this.parts;
@@ -326,7 +330,7 @@ class Family{
     let i=0;for(let s=0;s<slots;s++){if(!cnt[s])continue;const L=parts[(s/3)|0].lods[s%3];o.arr.s[i]=o.starts[i];o.arr.c[i]=o.counts[i];o.arr.n[i]=o.ones[i];o.arr.cs[i]=(L[0]+L[1])*this.bytes;o.arr.cc[i]=L[4]||0;o.clear+=(L[4]||0)/3*cnt[s];i++;}
   }
   draw(r,mat,o,clear){
-    const d=o.draws;if(!d||clear&&!o.clear)return;const S=clear?o.arr?.cs:o.arr.s,C=clear?o.arr.cc:o.arr.c;const p=r.properties.get(mat).currentProgram;if(!p)return;const u=p.getUniforms().map.uKitBase;if(!u)return;const gl=r.getContext(),ri=r.info.render;
+    const d=o.draws;if(!d||clear&&!o.clear)return;const S=clear?o.arr?.cs:o.arr.s,C=clear?o.arr.cc:o.arr.c;const p=r.properties.get(mat).currentProgram;if(!p)return;const u=p.getUniforms().map.uKitBase;if(!u)return;const gl=r.getContext(),ri=r.info.render,MD=this.stage.md;
     if(MD){gl.uniform1i(u.addr,0);MD.multiDrawElementsInstancedWEBGL(gl.TRIANGLES,C,0,this.type,S,0,o.arr.n,0,d);ri.calls++;}
     else for(let i=0;i<d;i++){if(!C[i])continue;gl.uniform1i(u.addr,o.bases[i]);gl.drawElementsInstanced(gl.TRIANGLES,C[i],this.type,S[i],o.ones[i]);ri.calls++;}
     ri.triangles+=clear?o.clear:o.tris;
@@ -351,12 +355,12 @@ function warm(f,set,scene,then){
   setTimeout(()=>{const P=precompile(f,set,scene),t0=performance.now();
     (function look(){if(performance.now()-t0<6000&&(P.some(p=>p.isReady&&!p.isReady())||f.atlas&&!f.uA.value))return void setTimeout(look,60);then();})();},at-now);
 }
-API.eye=new T.Vector3();
+API.eye=WORLD.eye;
 let scene=null;const wait=[];
 function start(){
   const G=window.__g,sc=API.scene||G?.scene,r=API.renderer||G?.renderer||window.renderer;if(!sc||!r)return false;
   if(!r.capabilities.isWebGL2){API.off=true;return true;}
-  prepareGL(r);scene=sc;API._r=r;for(const f of Object.values(API.families))if(f.mount)f.mount(sc);wait.splice(0).forEach(k=>k());loadDetail();
+  WORLD.md=prepareGL(r);WORLD.r=r;scene=sc;API._r=r;for(const f of Object.values(API.families))if(f.mount)f.mount(sc);wait.splice(0).forEach(k=>k());loadDetail();
   setInterval(sky,250);sky();addEventListener("gwanak:gfx",()=>{for(const f of Object.values(API.families))if(f.mat&&f.low!==lowNow()){const set=f.materials();warm(f,set,scene,()=>f.wear(set));}});return true;
 }
 API.start=start;
@@ -370,7 +374,7 @@ function sky(){
 /* ───────── 표면 결: 무늬 18장을 세로로 붙인 회색조 그림 하나(tools/blender/kit/detail.py) ───────── */
 let detail=false;
 async function loadDetail(){
-  if(detail||lowNow())return;detail=true;
+  if(detail||lowNow()&&!stages.size)return;detail=true;
   try{
     const b=await (await fetch(BASE+"detail.webp"+ver)).blob(),n=18,S=window.__isMobile?256:384,D=new Uint8Array(S*S*4*n);
     const cv=document.createElement("canvas");cv.width=cv.height=S;const x=cv.getContext("2d",{willReadFrequently:true});
@@ -381,44 +385,60 @@ async function loadDetail(){
     }
     im.close?.();const t=new T.DataArrayTexture(D,S,S,n);t.format=T.RGBAFormat;t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.unpackAlignment=4;t.needsUpdate=true;
     t.onUpdate=()=>{t.image.data=null;t.onUpdate=null;};
-    U.uKitD.value=t;U.uKitS.value.w=1;
+    U.uKitD.value=t;U.uKitS.value.w=1;for(const s of stages)s.U.uKitS.value.w=1;
   }catch(e){console.warn("Kit detail",e);detail=false;}
 }
 async function loadAtlas(f){// 그림 풀기는 다른 스레드에서, 올리기는 한가한 프레임에
   try{const b=await (await fetch(BASE+f.D.J.atlas+ver)).blob(),im=await createImageBitmap(b,{imageOrientation:"flipY",premultiplyAlpha:"none"}),t=new T.Texture(im);
     t.flipY=false;t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;t.generateMipmaps=true;t.needsUpdate=true;
-    await new Promise(k=>window.requestIdleCallback?requestIdleCallback(k,{timeout:1500}):setTimeout(k,50));try{API._r.initTexture(t);}catch(e){}f.uA.value=t;f.stamp++;
+    await new Promise(k=>window.requestIdleCallback?requestIdleCallback(k,{timeout:1500}):setTimeout(k,50));try{f.stage.r.initTexture(t);}catch(e){}f.uA.value=t;f.stamp++;
   }catch(e){new T.TextureLoader().load(BASE+f.D.J.atlas+ver,t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;f.uA.value=t;f.stamp++;});}
 }
 const blank=(()=>{const t=new T.DataArrayTexture(new Uint8Array([128,128,128,255]),1,1,1);t.needsUpdate=true;return t;})();U.uKitD.value=blank;
 
-const loading={};
+const loading={},data=new Map();
+const read=name=>{let p=data.get(name);if(!p){p=(async()=>{const r=await fetch(BASE+name+".kit.gz"+ver);if(!r.ok)throw new Error(r.status);return parse(await unzip(await r.arrayBuffer()));})();data.set(name,p);p.catch(()=>data.delete(name));}return p;};
+/* 실내 방: const s=Kit.stage(렌더러,장면,{low}); await s.load("indoor"); s.batch("indoor").put(...); 나갈 때 s.dispose(). 부품 모양은 캠퍼스와 나눠 쓴다 */
+const stages=new Set();
+API.stage=(r,scene,o={})=>{
+  const w=o.low?0:U.uKitS.value.w,s={r,md:prepareGL(r),U:{uKitM:U.uKitM,uKitD:U.uKitD,uKitS:{value:new T.Vector4(o.lamp??1,0,0,w)},uKitT:{value:0}},eye:new T.Vector3(),low:()=>!!o.low,extend:o.extend||null,key:o.key||"",fams:new Map(),gone:false};
+  stages.add(s);if(!o.low)loadDetail();
+  s.load=async name=>{if(s.fams.has(name))return s.fams.get(name);try{const D=await read(name);if(s.gone)return null;let f=s.fams.get(name);if(!f){f=new Family(name,D,s);s.fams.set(name,f);}return f;}catch(e){console.warn("Kit "+name,e);return null;}};
+  s.batch=name=>{const f=s.fams.get(name);return f?batch(f):none;};
+  s.mount=()=>{for(const f of s.fams.values())if(f.n&&!f.mesh)f.mount(scene);};
+  s.find=(id,names)=>{for(const n of names||s.fams.keys())if(s.fams.get(n)?.idx.has(id))return n;return null;};
+  s.dispose=()=>{s.gone=true;stages.delete(s);for(const f of s.fams.values()){f.mesh?.removeFromParent();f.mesh2?.removeFromParent();f.geo.dispose();for(const m of [f.mat,f.depth,f.glass])m?.dispose();f.uI.value?.dispose();f.uA.value?.dispose();f.uO.value.dispose();f.uOs.value.dispose();}s.fams.clear();};
+  return s;
+};
 API.load=name=>loading[name]||(loading[name]=(async()=>{
   try{
-    const r=await fetch(BASE+name+".kit.gz"+ver);if(!r.ok)throw new Error(r.status);
-    const f=new Family(name,parse(await unzip(await r.arrayBuffer())));API.families[name]=f;
+    const f=new Family(name,await read(name));data.delete(name);API.families[name]=f;
     if(!scene)await new Promise(k=>wait.push(k));if(API.off)return null;f.mount(scene);return f;
   }catch(e){console.warn("Kit "+name,e);return null;}
 })());
 API.has=(name,id)=>!!API.families[name]?.idx.has(id);
-API.batch=name=>{
-  const f=API.families[name];if(!f)return none;const ids=[];
-  return {ok:true,ids,get n(){return ids.length;},put(id,x,y,z,o={}){const k=f.idx.get(id);if(k===undefined){if(!f["_"+id]){f["_"+id]=1;console.warn("Kit: 없는 부품",name,id);}return -1;}ids.push(f.add(k,x,y,z,o));return ids.length-1;},
-    done(){return this;},remove(){for(const i of ids.splice(0))f.drop(i);},show(v){for(const i of ids)f.on[i]=v?1:0;f.stamp++;},hide(i,v=true){f.on[ids[i]]=v?0:1;f.stamp++;},
-    set(i,x,y,z,o,id){const j=ids[i],k=id?f.idx.get(id):f.part[j];const c=f.cells.get(f.home[j]);if(c){const q=c.ids.indexOf(j);if(q>=0)c.ids.splice(q,1);if(!c.ids.length)f.cells.delete(c.key);}f.write(j,k,x,y,z,o);f.cell(j);f.stamp++;}};
+// 로드뷰 답사(survey.js)에서 실물에 없다고 적은 자리에는 규칙으로 놓는 부품을 세우지 않는다. 비트는 survey-data.js 의 k 순서
+const railCut=id=>/^(skin|stone-|rubble|cope|block|gabion|weep)/.test(id)?4:/^boulder/.test(id)?64:/^(kerb|gutter|ditch|step|stringer|cheek|edge)/.test(id)?0:3;
+const CUTS={rail:railCut,street:()=>128,"street-util":()=>128,yard:()=>128,"yard-green":()=>128,"yard-booth":()=>128,"yard-ride":()=>128,"yard-moto":()=>128};
+const batch=f=>{
+  const ids=[],V=window.Survey,name=f.name,bits=f.stage.world&&V?.mask&&CUTS[name]?f.bits||(f.bits=f.parts.map(p=>CUTS[name](p.id)&V.mask)):null;
+  return {ok:true,ids,get n(){return ids.length;},put(id,x,y,z,o={}){const k=f.idx.get(id);if(k===undefined){if(!f["_"+id]){f["_"+id]=1;console.warn("Kit: 없는 부품",name,id);}return -1;}if(bits&&bits[k]&&!o.keep&&V.cut(bits[k],x,z))return -1;ids.push(f.add(k,x,y,z,o));return ids.length-1;},
+    done(){return this;},remove(){for(const i of ids.splice(0))f.drop(i);},show(v){for(const i of ids)f.on[i]=v?1:0;f.stamp++;},hide(i,v=true){if(ids[i]===undefined)return;f.on[ids[i]]=v?0:1;f.stamp++;},
+    set(i,x,y,z,o,id){const j=ids[i];if(j===undefined)return;const k=id?f.idx.get(id):f.part[j];const c=f.cells.get(f.home[j]);if(c){const q=c.ids.indexOf(j);if(q>=0)c.ids.splice(q,1);if(!c.ids.length)f.cells.delete(c.key);}f.write(j,k,x,y,z,o);f.cell(j);f.stamp++;}};
 };
+API.batch=name=>{const f=API.families[name];return f?batch(f):none;};
 // 어느 자리 둘레의 부품을 치운다(건물 새로 짓기, 다른 모듈의 큰 물건). keep(부품 id)이 참이면 남긴다
 API.clear=(x,z,rad,keep)=>{let n=0;for(const f of Object.values(API.families)){if(!f.ball)continue;for(let a=Math.floor((x-rad)/CELL);a<=Math.floor((x+rad)/CELL);a++)for(let b=Math.floor((z-rad)/CELL);b<=Math.floor((z+rad)/CELL);b++){
   const c=f.cells.get(a*8192+b);if(c)for(const i of c.ids){const q=i*F;if(f.on[i]&&Math.hypot(f.rows[q]-x,f.rows[q+2]-z)<rad&&!keep?.(f.parts[f.part[i]].id)){f.on[i]=0;f.stamp++;n++;}}}}return n;};
 // 따로 움직이는 물건(차단기 팔, 문)에 쓸 보통 메시용 모양. 늘어나는 부품은 size 로 편다
 API.geometry=(name,id,lod=0,size)=>{
-  const f=API.families[name];if(!f)return null;const k=f.idx.get(id);if(k===undefined)return null;const p=f.parts[k],L=p.lods[Math.min(lod,p.lods.length-1)],{P,N,C,X,idx}=f.D,n=L[3],o=L[2];
+  const f=name?.D?name:API.families[name];if(!f)return null;const k=f.idx.get(id);if(k===undefined)return null;const p=f.parts[k],L=p.lods[Math.min(lod,p.lods.length-1)],{P,N,C,X,idx}=f.D,n=L[3],o=L[2];
   const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3),S=size||[1,1,1],lin=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;};
   for(let i=0;i<n;i++){const v=o+i,m=P[v*4+3]&16383,ao=.4+.6*(N[v*4+3]/254+.5);for(let a=0;a<3;a++){pos[i*3+a]=P[v*4+a]/32767*p.e;nor[i*3+a]=N[v*4+a]/127;col[i*3+a]=lin(C[v*4+a])*ao;}
-    if(p.mode){pos[i*3]+=(X[v*2]/65535-.5)*S[0];if(p.mode>1)pos[i*3+1]+=X[v*2+1]/65535*S[1];if(p.mode===3)pos[i*3+2]+=((m>>6)/255-.5)*S[2];}}
+    if(p.mode){pos[i*3]+=(X[v*2]/65535-.5)*S[0];if(p.mode>1)pos[i*3+1]=pos[i*3+1]*(p.mode===2&&S[2]<0?-S[2]:1)+X[v*2+1]/65535*S[1];if(p.mode===3)pos[i*3+2]+=((m>>6)/255-.5)*S[2];}}
   const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3));g.setAttribute("color",new T.BufferAttribute(col,3));
   g.setIndex(Array.from(idx.subarray(L[0],L[0]+L[1]+(L[4]||0)),i=>i-o));g.computeBoundingSphere();g.computeBoundingBox();return g;
 };
-API.stats=()=>{const o={md:!!MD,detail:U.uKitS.value.w===1,families:{}};for(const [k,f] of Object.entries(API.families))o.families[k]={parts:f.parts.length,placed:f.n-f.free.length,cells:f.cells.size,main:[f.main.draws,f.main.inst,Math.round(f.main.tris)],shadow:[f.shade.draws,f.shade.inst,Math.round(f.shade.tris)]};return o;};
+API.stats=()=>{const o={md:!!WORLD.md,detail:U.uKitS.value.w===1,families:{}};for(const [k,f] of Object.entries(API.families))o.families[k]={parts:f.parts.length,placed:f.n-f.free.length,cells:f.cells.size,main:[f.main.draws,f.main.inst,Math.round(f.main.tris)],shadow:[f.shade.draws,f.shade.inst,Math.round(f.shade.tris)]};return o;};
 (function go(n){if(start()||n>900)return;setTimeout(()=>go(n+1),200);})(0);
 })();
