@@ -6,7 +6,8 @@
 "use strict";
 const profiles={
   // The parking-side windows at 102 form low paired green strips in silver panels.
-  it:{tile:56,panel:["#939794","#767e79",1.2,.76],windows:[[.07,1.59,3.52,2.57,2,.64]],frame:"#a4b1a8",glass:1},
+  // 카카오 로드뷰 2026-08(1213022611): 판은 은색이 아니라 짙은 회색이고 창틀만 밝다.
+  it:{tile:56,panel:["#5c6164","#4a4f53",1.2,.76],windows:[[.07,1.59,3.52,2.57,2,.64]],frame:"#c2cac4",glass:1},
   // Small punched slots on the long, warm masonry return at 97.
   safety:{tile:57,brick:[[185,157,131],"#b4a497",.09],windows:[[.77,1.05,1.21,2.19,0,0],[1.76,1.05,2.20,2.19,0,0]],frame:"#706b64",glass:2},
   // At 98, the projecting graphite office facade has tall, narrow, light-coloured sashes.

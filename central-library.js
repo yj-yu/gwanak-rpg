@@ -22,6 +22,22 @@ API.entranceLink=roads=>{
   if(path)return {t:"footway",p:[[44.1,373.1],[46.84,382.33]]};
 };
 
+// 관정관 남동쪽 화단과 보행로. 카카오 로드뷰 2026-07(1212805280, 1212805286): 주차 칸 뒤로 바위 두른 관목 화단이
+// 거의 평평하게 11m 이어지고, 50cm 높은 포장 보행로 안쪽에 유리 난간이 서서 그 너머로 하늘이 보인다. 고도 자료(16m 칸)는
+// 여기를 건물 쪽으로 6m 꺼지는 비탈로 뭉갠다. 보행로 높이는 사진에서 잰 추정. 양 끝은 계단 높이로 내려간다.
+const TERRACE={o:[74.4,377.7],u:[.728753,-.684777],n:[.684777,.728753],rise:.5};
+TERRACE.at=(u,v)=>[TERRACE.o[0]+TERRACE.u[0]*u+TERRACE.n[0]*v,TERRACE.o[1]+TERRACE.u[1]*u+TERRACE.n[1]*v];
+API.terrace=TERRACE;
+(window.RoadSmoothPads=window.RoadSmoothPads||[]).push({name:"kwanjeong-terrace",edge:3,level:126,
+  poly:[TERRACE.at(18,13.6),TERRACE.at(116,13.6),TERRACE.at(116,31),TERRACE.at(18,31)],
+  levelFn:(x,z,level)=>{
+    const h=window.__g?.hAt;if(!h)return level;
+    const u=(x-TERRACE.o[0])*TERRACE.u[0]+(z-TERRACE.o[1])*TERRACE.u[1],v=(x-TERRACE.o[0])*TERRACE.n[0]+(z-TERRACE.o[1])*TERRACE.n[1];
+    let lane=0;for(const d of [-8,0,8])lane+=h(...TERRACE.at(Math.max(18,Math.min(116,u+d)),40))/3;
+    const s=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);},w=s((u-14)/26)*s((122-u)/34),base=h(x,z);
+    return base+(lane+TERRACE.rise*s((25.5-v)/4)-base)*w;
+  }});
+
 const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let sd=11;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
@@ -107,7 +123,7 @@ function toGeo(A,base,facade){
        33 본관 광장 쪽 외벽, 34 돌출된 창틀, 35 원경의 창 띠 */
 // 서울대 중앙도서관 설계 자료(https://friends.snu.ac.kr/?page_id=25).
 // 관정관의 1.25m 모듈을 반으로 접는다. 2.25m 패널 위아래의 잔여 높이는 끝 단에서 흡수한다.
-const GW_WIDTH=1.25,GW_HEIGHT=2.25;
+const GW_WIDTH=1.25,GW_HEIGHT=2.25,GW_PANE=.4;
 const WIN_W=2.44,WIN_H=1.95,WIN_DEPTH=.58,WIN_PITCH=2.62;
 // Four rows face Acropolis. Projections estimated from the SNU Commons competition photograph.
 const ACRO_ROWS=4,ACRO_LIP=.52,ACRO_BAND=.14;
@@ -234,14 +250,14 @@ float clR=-1.0,clM=-1.0,clTilt=0.0;vec3 clE=vec3(0.0);
     float y=(F.y-.5*(skin-rows*${GW_HEIGHT}))/${GW_HEIGHT};
     vec2 grid=vec2(F.x,screen?clamp(y,0.,rows-.001)+odd*.5:F.y);
     vec2 id=floor(grid),d=.5-abs(fract(grid)-.5);
-    bool pane=screen?id.y>=odd&&id.y<rows&&mod(id.y+rows+floor(id.x*.5),2.)>.5:k>=21.;
+    bool pane=screen?id.y>=odd&&id.y<rows&&mod(id.y+rows+floor(id.x*.5),2.)>.5&&fract(grid.x)>${GW_PANE}:k>=21.;
     if(pane){
-      c=mix(vec3(.40,.48,.50),vec3(.67,.71,.69),h21(id));
-      clR=.23;clM=.38;
+      c=mix(vec3(.38,.51,.62),vec3(.60,.71,.79),h21(id));
+      clR=.23;clM=.22;if(screen)clTilt=.267;
       if(h21(id+3.)<.48)clE=vec3(.87,.76,.53)*uNight*.48;
     }else{
       bool gold=screen?fract(grid.x)<.5:k<19.;
-      c=(gold?vec3(.65,.52,.32):vec3(.62,.56,.43))*(.94+.06*h21(id));
+      c=(gold?vec3(.55,.43,.285):vec3(.52,.41,.275))*(.90+.13*h21(id));
       clR=.49;clM=.28;
       if(screen)clTilt=gold?-.267:.267;
     }
@@ -258,8 +274,10 @@ float clR=-1.0,clM=-1.0,clTilt=0.0;vec3 clE=vec3(0.0);
     else{vec2 wi=floor(vec2(F.x/1.5,F.y/4.5));if(h21(wi)<min(0.95,0.75*nlOcc(wi.y+20.0)))clE=nlW(wi,wi.y+20.0)*uNight*0.85;}
   }else if(k<3.0){
     // 포털 천장, 상자 밑면: 어두운 금속 천장 + 줄 조명
-    float lx=fract(F.x/3.0);c=vec3(0.26,0.25,0.24)*grain;clR=0.6;clM=0.3;
-    if(lx<0.05){c=vec3(0.85,0.83,0.78);clE=vec3(1.0,0.92,0.75)*(0.15+0.9*uNight);}
+    // 로드뷰 2026-07: 검은 금속판이고 낮에는 조명 줄이 보이지 않는다. 조명은 밤에만 켠다.
+    float lx=fract(F.x/3.0);c=vec3(.052,.052,.055)*(.85+.3*h21(floor(F/vec2(3.,1.2))))*grain;clR=.55;clM=.35;
+    if(fract(F.y/1.2)<.02||lx<.012)c*=.5;
+    if(lx<0.05)clE=vec3(1.0,0.92,0.75)*uNight;
   }else if(k<4.0){
     c=vec3(0.52,0.52,0.50)*grain;if(fract(F.x/6.0)<0.01||fract(F.y/6.0)<0.01)c*=0.8;clR=0.9;clM=0.0;
   }else if(k<5.0){
@@ -375,7 +393,7 @@ float clR=-1.0,clM=-1.0,clTilt=0.0;vec3 clE=vec3(0.0);
     if(h21(floor(F)+8.)<.5)clE=vec3(.96,.85,.68)*uNight*.58*glazing;
   }else{
     float bay=floor(F.x/1.55);
-    c=k<26.0?vec3(.36,.45,.41):vec3(.038,.066,.078);
+    c=k<26.0?vec3(.075,.165,.15):vec3(.038,.066,.078);
     if(k>=26.){
       float head=step(3.16,F.y);
       c*=.76+.24*head+.26*clamp(F.y/4.,.0,1.);
@@ -435,7 +453,7 @@ function* foldedWall(A,a,c,n,yB,yT){
   const rise=pitch*.5*Math.tan(16*Math.PI/180);
   for(let i=0;i<columns;i++){
     if(i%4===0)yield;
-    const left=i*pitch,right=(i+1)*pitch,peak=(left+right)/2,odd=i%2;
+    const left=i*pitch,right=(i+1)*pitch,odd=i%2;
     for(let row=0;row<rows+odd;row++){
       const lo=start+(row-.5*odd)*GW_HEIGHT;
       const low=row?lo:yB,high=row+1===rows+odd?yT:lo+GW_HEIGHT;
@@ -447,12 +465,10 @@ function* foldedWall(A,a,c,n,yB,yT){
         face4(A,[P(x0,low,d0),P(x1,low,d1),P(x1,high,d1),P(x0,high,d0)],N,
           [[u,row],[v,row],[v,row+1],[u,row+1]],kind);
       }
-      if(row>=odd&&row<rows&&(row+rows+Math.floor(i/2))%2===1){
-        leaf(left,right,0,0,21);
-        continue;
-      }
+      // 로드뷰: 유리는 접힌 두 면 가운데 한 면(폭 60%)에만 들어가고 나머지는 모두 샴페인 금속판이다.
+      const pane=row>=odd&&row<rows&&(row+rows+Math.floor(i/2))%2===1,peak=left+pitch*(pane?GW_PANE:.5);
       leaf(left,peak,0,rise,18);
-      leaf(peak,right,rise,0,19);
+      leaf(peak,right,rise,0,pane?21:19);
       for(const [y,ny] of [[low,-1],[high,1]]){
         const cap=[P(left,y,0),P(peak,y,rise),P(right,y,0)];
         if(ny*(axis[0]*n[1]-axis[1]*n[0])<0)cap.reverse();
@@ -689,9 +705,25 @@ function run(G){
     // 하부 기단(띠 안, 포털 북동쪽 + 남서쪽 코어): 땅에서 상자 밑까지 짙은 회색 석재와 유리 출입구(사진 lib-ref3). 무늬 높이는 블록 최저 지면 기준
     const blk=(u0,u1,v0,v1,k,top=yB)=>{const r=[PU(u0,v0),PU(u1,v0),PU(u1,v1),PU(u0,v1)];const sr=Math.sign(area(r))||1;const gm=Math.min(...r.map(q=>hAt(q[0],q[1])));
       for(let i=0;i<4;i++){const a=r[i],c=r[(i+1)%4];const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);wallG(A,a,c,g,()=>top,[sr*dz/L,-sr*dx/L],k,y=>y-gm,5,i*11);}return r;};
-    const baseR=blk(PU1,U1-1.2,Math.max(V1-vMax+1.2,1.2),V1-2.6,25,yB-8.3);
-    cap(A,baseR,null,yB-8.3,true,13);
-    const endCore=U0+112.5+17;
+    // 회랑 아래는 뚫려 있다. 로드뷰에서는 보행로 높이의 바닥 끝에 청록 유리 난간이 서고 그 너머로 하늘이 보인다.
+    // 예전에는 회랑 밑까지 막힌 벽이라 주차장에서 건물이 땅까지 내려온 것처럼 보였다.
+    const v0=Math.max(V1-vMax+1.2,1.2),v1=V1-2.6,coreEnd=48,endCore=U1-15;// 로드뷰 1212805286, 1212805298: 회색 끝 벽은 북동쪽 끝 15m 안쪽부터
+    let deck=-Infinity;for(let u=coreEnd+6;u<=88;u+=4)deck=Math.max(deck,surface(...PU(u,V1+2)));
+    deck=Math.min(deck+.25,yB-7.2);
+    const baseR=blk(coreEnd,endCore,v0,v1,30,deck);
+    cap(A,baseR,null,deck,true,32);
+    // 예전 하부 벽은 끝 코어와 같은 면에 겹쳐 청록 줄무늬가 깜박였다. 끝 코어 앞에서 멈춘다.
+    // 포털 옆 짙은 돌벽 덩어리(계단실). 회랑은 이 벽에서 시작한다. 길이는 사진에서 잰 추정.
+    blk(PU1,coreEnd,v0,V1-2.4,30);
+    const guard=(a,b)=>{
+      const p=PU(...a),q=PU(...b),n=nOf(p,q);
+      for(const sign of [1,-1])wall(A,p,q,deck,deck,deck+2.6,deck+2.6,[sign*n[0],sign*n[1]],25,y=>y-deck);
+      const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=Math.round(L/3.1);
+      COLS.push([(p[0]+q[0])/2,deck+2.58,(p[1]+q[1])/2,L,.07,.12,Math.atan2(-(q[1]-p[1]),q[0]-p[0]),0x9fb0ac]);
+      for(let i=0;i<=m;i++)COLS.push([p[0]+(q[0]-p[0])*i/m,deck,p[1]+(q[1]-p[1])*i/m,.07,2.6,.10,Math.atan2(-(q[1]-p[1]),q[0]-p[0]),0x7f918d]);
+    };
+    guard([coreEnd,v1-.1],[endCore,v1-.1]);guard([coreEnd,v0+.1],[endCore,v0+.1]);
+    API.deck=deck;
     blk(endCore,U1-1.2,V0+2,V1-2.6,5);
     // Follow the actual recess up to the glass in both the model
     // and the collision contour.
@@ -766,14 +798,14 @@ function run(G){
     addWalk(...PU(gateU,gateV-len/2),ry,half*2,len,landing,"gate5");
     // A continuous glazed gallery hangs below the screen. Its underside is
     // visible from the uphill car park, with a clear slot over the lower roof.
-    const gallery=[PU(PU1,V0+3.5),PU(endCore,V0+3.5),PU(endCore,V1-2.3),PU(PU1,V1-2.3)];
+    const gallery=[PU(coreEnd,V0+3.5),PU(endCore,V0+3.5),PU(endCore,V1-2.3),PU(coreEnd,V1-2.3)];
     for(let i=0;i<4;i++){
       const a=gallery[i],b=gallery[(i+1)%4],normal=nOf(a,b);
       wall(A,a,b,yB-4.7,yB-4.7,yB-.65,yB-.65,normal,26,y=>y-(yB-4.7));
       wall(A,a,b,yB-5.05,yB-5.05,yB-4.7,yB-4.7,normal,4,y=>y);
     }
     cap(A,gallery,null,yB-5.05,false,2);
-    for(let u=PU1;u<endCore;u+=1.55){
+    for(let u=coreEnd;u<endCore;u+=1.55){
       const q=PU(u,V1-2.25);
       COLS.push([q[0],yB-4.7,q[1],.065,4.05,.10,Math.atan2(-ax[1],ax[0]),0x818887]);
     }

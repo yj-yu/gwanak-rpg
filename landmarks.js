@@ -20,6 +20,22 @@
 */
 (function(){
 "use strict";
+/* 잔디광장 서쪽 회랑(center-grounds.js 가 그림)의 자리와 높이. 카카오 로드뷰 2026-08(1213022597, 1213022618): 셔틀 도로보다
+   약 4.5m 높은 지붕판이 광장 바닥과 이어지고 그 아래가 뚫린 보행 회랑이다. 고도 자료는 이 단차를 뭉갠 비탈로 담고 있어
+   도로 고르기(RoadSmoothPads)로 회랑 뒤 땅을 지붕 높이까지 올리고 광장 안쪽 18m 에 걸쳐 원래 높이로 내린다.
+   s: 셔틀 도로를 따라 남서에서 북동(m), d: 도로 가운데에서 광장 쪽(m). 계단 두 곳(OSM steps)은 원래 비탈을 둔다. */
+if(!/[?&]center=0/.test(location.search)){
+  const o=[-109.7,159.6],e=[.7043,-.7099],n=[.7099,.7043],at=(s,d)=>[o[0]+e[0]*s+n[0]*d,o[1]+e[1]*s+n[1]*d];
+  const sd=(x,z)=>{const a=x-o[0],b=z-o[1];return [a*e[0]+b*e[1],a*n[0]+b*n[1]];};
+  const memo=new Map(),ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+  const knot=k=>{// 도로 높이를 앞뒤 30m 평균한다. 4m 마디를 기억해 두고 사이는 곧게 잇는다
+    if(!memo.has(k)){const h=window.__g.hAt;let y=0;for(let d=-30;d<=30;d+=10)y+=h(...at(Math.max(0,Math.min(92,k*4+d)),0))/7;memo.set(k,y+4.5);}
+    return memo.get(k);};
+  const deck=s=>{const k=Math.floor(s/4),f=s/4-k;return knot(k)*(1-f)+knot(k+1)*f;};
+  window.CommonsPad={at,sd,deck,e,n,s0:9,s1:102,stairs:[[29,40],[57.5,69]],covers:(x,z)=>{const [s,d]=sd(x,z);return s>5&&s<105&&d>3.9&&d<17.5;}};
+  for(const [a,b] of [[11,26],[43,54.5],[72,97]])(window.RoadSmoothPads=window.RoadSmoothPads||[]).push({name:"commons-"+a,edge:.4,level:50,poly:[at(a,16),at(b,16),at(b,36),at(a,36)],
+    levelFn:(x,z,level)=>{const g=window.__g;if(!g?.hAt)return level;const [s,d]=sd(x,z),base=g.hAt(x,z);return base+Math.max(0,deck(s)-.12-base)*(1-ease((d-17)/19));}});
+}
 const QS=new URLSearchParams(location.search);const OFF=QS.get("lm")==="0";
 
 /* ───────── 랜드마크 정의 (좌표는 campus.json 기준 미터: x 동쪽, z 남쪽) ───────── */
@@ -571,7 +587,10 @@ function guideBlocks(owner){
 let forecourt;
 const CJ=[[-99.0,160.7],[-29.1,93.2],[21.1,144.4],[-48.9,211.9],[-68.4,192.0]];
 {const st=L("chongjang",70);const ax=Math.atan2(93.2-160.7,-29.1+99.0),ca=Math.cos(ax),sa=Math.sin(ax);
-  const grass=overlay(st,CJ,"lawn",{lift:0.07,maxE:3.5,uv:(x,z)=>[(x*ca+z*sa)/10,(-x*sa+z*ca)/10]});
+  const grass=overlay(st,CJ,"lawn",{lift:0.11,maxE:window.CommonsPad?1.8:3.5,uv:(x,z)=>[(x*ca+z*sa)/10,(-x*sa+z*ca)/10]});
+  // 회랑 뒤로 돋운 가장자리는 땅 칸이 볼록해 잔디 면을 뚫고 나온다. 그 구간만 조금 더 띄운다.
+  if(window.CommonsPad){const p=grass.geometry.attributes.position;for(let i=0;i<p.count;i++){const [s,d]=CommonsPad.sd(p.getX(i),p.getZ(i));
+    p.setY(i,p.getY(i)+.2*clamp(Math.min(d-6,46-d)/8,0,1)*clamp((108-s)/6,0,1));}}
   curb(st,CJ,0.17,0.26);
   // 둘레 산책로 띠(화강석) — 잔디 바로 바깥 1.6m
   {const out=[];const cc=centroid(CJ);for(const p of CJ){const dx=p[0]-cc[0],dz=p[1]-cc[1],l=Math.hypot(dx,dz);out.push([p[0]+dx/l*2.3,p[1]+dz/l*2.3]);}
