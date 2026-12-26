@@ -1,8 +1,9 @@
 /* 외벽 부품 놓기 (kit-facade.js) window.KitFacade
    블렌더 부품 묶음 facade(실외기, 홈통, 가스 배관, 환기구, 창대석, 방범창, 뒷문, 캐노피, 벽등, 배전함, 비상계단 등)를 건물 벽에 붙인다.
    자리는 게임이 계산하지 않는다. 실제로 지어진 벽 메시를 훑어 미리 정한 자료(kit/facade-place.gz)를 읽어 그대로 놓기만 한다.
-     만드는 법: tools/blender/kit/facade_dump.cjs(메시 받기), facade_place.py(벽 훑기와 자리 규칙). 건물 모듈의 벽이나 창 자리를 바꾸면 다시 만든다.
-   자료: 첫 줄 {n:모두 몇 개, parts:[부품 id], low:[땅에 서서 밑동에 흙때가 끼는 부품이면 1], colors:[색], age:[낡음 표], b:[[건물 번호,동,x,z,꼭대기 높이cm,건물 키cm], ...]},
+     만드는 법: node tools/blender/kit/facade_dump.cjs <폴더>(게임을 띄워 메시 받기, 10분) → python3 tools/blender/kit/facade_place.py <폴더>(벽 훑기와 자리 규칙, 5분).
+     건물 모듈의 벽이나 창을 바꾸면 다시 만든다. 몇 동뿐이면 두 명령 뒤에 동 번호를 적고 둘째에 --patch, 벽은 그대로고 다른 부품 묶음 자리만 바뀌었으면 첫째에 --boxes.
+   자료: 첫 줄 {n:모두 몇 개, parts:[부품 id], low:[땅에 서서 밑동에 흙때가 끼는 부품이면 1], colors:[색], age:[낡음 표], b:[[건물 번호,동,x,z,꼭대기 높이cm,대장 높이cm], ...]},
      그다음은 한 줄에 건물 하나 [벽마다 [원점x,원점z,방향,기준 높이,{열 자료}]]. 건물 차례가 왔을 때 그 줄만 읽는다. 열 자료는 아래 place() 참고.
    건물 하나가 묶음 하나라서 건물이 무너지면 함께 사라진다. 가까운 건물부터 BuildQueue 조각으로 몇 밀리초씩 놓는다.
    놓인 부품의 단계 바꾸기, 화면 밖 빼기, 그리기는 kit.js 가 묶음째 한다(그리기 호출 1, 그림자 1, 비치는 유리 1).
@@ -42,18 +43,20 @@ async function start(){
   const line=text.split("\n"),J=JSON.parse(line[0]);fam.grow?.(fam.n+J.n);// 자리 표를 한 번에 잡아 되풀이해 늘리지 않는다
   const near=(b,x,z)=>b&&Math.hypot(b.c[0]-x,b.c[1]-z)<1.5,wait=[],miss=[];
   J.b.forEach(([i,d,x,z,t,h],k)=>{let b=G.B[i];if(!near(b,x,z))b=G.B.find(q=>near(q,x,z));if(b)wait.push({b,id:d||i,top:t/100,h:h/100,shift:0,line:line[k+1],batch:null,gone:false,job:null});else miss.push(d||i);});
-  Object.defineProperty(API.stats,"skipped",{enumerable:true,get:()=>miss.concat(wait.map(e=>e.id))});API.list=list;let left=0,calm=0;
+  Object.defineProperty(API.stats,"skipped",{enumerable:true,get:()=>miss.concat(wait.map(e=>e.id))});API.list=list;API.waiting=()=>wait.map(e=>[e.id,+(e.b.top-e.top).toFixed(2),e.b.h,e.h]);let left=0,calm=0,mods=!window.IdleMods;window.IdleMods?.ready(()=>{mods=true;});
+  const built=()=>mods&&["BUILDINGS","ZoneArts","ZoneEng","ZoneSouth","ZoneHumSoc","ZoneNatsci"].every(k=>{const m=window[k];return !m||m.ready||m.off;});// 벽을 짓는 모듈이 모두 끝났나
   const go=e=>{left++;list.push(e);e.job=place(e.b,e,J);
     const step=deadline=>{const t=performance.now();try{for(;;){if(e.job.next().done){e.job=null;break;}if(performance.now()>=deadline)break;}}catch(x){console.warn("KitFacade",e.id,x);e.job=null;}
       const ms=performance.now()-t;API.stats.ms+=ms;API.stats.steps++;if(ms>8)API.stats.slow++;if(ms>API.stats.max)API.stats.max=ms;if(!e.job){e.line=null;left--;return true;}return false;};
     if(window.BuildQueue?.slices)BuildQueue.slices("kit-facade "+e.id,step,()=>{const p=G.P||G.camera.position;return 200+Math.hypot(e.b.c[0]-p.x,e.b.c[1]-p.z);});// 창과 벽 조각이 먼저 서게 뒤로 민다
     else{const run=()=>{if(!step(performance.now()+3))requestAnimationFrame(run);};run();}};
   // 구역 모듈은 저마다 늦게 벽을 다시 짓는다. 꼭대기 높이가 자료와 같아진 건물부터 붙인다.
-  // 다 읽고 나서도 다르면: 키가 같고 통째로 오르내린 건물(불러오는 차례에 따라 땅을 다르게 재는 동이 있다)은 그만큼 옮겨 붙이고, 조금 다르면 그대로, 많이 다르면(모양이 바뀐 건물) 붙이지 않는다
+  // 다 읽고 나서도 다르면: 대장 높이가 같고 통째로 오르내린 건물(불러오는 차례에 따라 땅을 다르게 재는 동이 있다)은 그만큼 옮겨 붙이고, 조금 다르면 그대로, 많이 다르면(모양이 바뀐 건물) 붙이지 않는다
   const look=()=>{for(let i=0;i<wait.length;){const e=wait[i],dy=e.b.top-e.top,a=Math.abs(dy);
-      if(a>.05&&calm>4&&a<3&&Math.abs(e.b.H-e.h)<.06)e.shift=dy;
+      if(a>.05&&calm>4&&a<3&&Math.abs(e.b.h-e.h)<.06)e.shift=dy;
       if(a<=.05||e.shift||calm>4&&a<=1.2)go(wait.splice(i,1)[0]);else i++;}
-    if(!wait.length&&!left||(calm=!left&&(!window.IdleMods||IdleMods.done.length>=IdleMods.list.length)?calm+1:0)>15){if(!API.ready){API.ready=true;dispatchEvent(new CustomEvent("kitfacade:ready"));}if(!wait.length)clearInterval(timer);}};
+    if(left||!built())calm=0;else if(!(window.BuildQueue?.pending>0))calm++;
+    if(!wait.length&&!left||calm>15){if(!API.ready){API.ready=true;dispatchEvent(new CustomEvent("kitfacade:ready"));}if(!wait.length)clearInterval(timer);}};
   const timer=setInterval(look,1000);look();
   setInterval(()=>{for(const e of list){const gone=!!(e.b.collapsed||e.b.ch);if(gone!==e.gone&&e.batch){e.gone=gone;e.batch.show(!gone);}}},400);
 }
