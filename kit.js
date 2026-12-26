@@ -163,6 +163,13 @@ function hook(m,f,depth,clear){
       .replace("#include <lights_physical_fragment>","#include <lights_physical_fragment>\nif(vKb.w==1.||vKb.w>14.5)material.specularColor=vec3(.085,.10,.105);else if(vKb.w==10.)material.specularColor=max(material.specularColor,vec3(.055));");
     fs=fs.replace("#include <aomap_fragment>",`#include <aomap_fragment>
 {float ao=mix(1.,kO,.92);reflectedLight.indirectDiffuse*=ao;reflectedLight.directDiffuse*=mix(1.,ao,.35);
+#if defined(KIT_LOW)&&NUM_HEMI_LIGHTS>0
+{// 저품질은 환경맵이 없다: 하늘빛과 땅빛을 반사 방향으로 섞어 쇠와 칠에 빛이 걸리게 한다
+  vec3 v=normalize(vViewPosition),rv=inverseTransformDirection(reflect(-v,normal),viewMatrix);float fr=pow(1.-saturate(dot(normal,v)),5.),sh=1.-kR;
+  vec3 sky=mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,smoothstep(-.25-.5*kR,.25+.5*kR,rv.y)),f0=mix(vec3(vKb.w==1.||vKb.w>14.5?.09:.04),kC,kM);
+  reflectedLight.directDiffuse*=1.-kM*.75;reflectedLight.indirectDiffuse*=1.-kM*.75;totalEmissiveRadiance+=sky*(f0+(max(vec3(sh),f0)-f0)*fr)*RECIPROCAL_PI*2.6*ao;
+}
+#endif
 #if defined(STANDARD)
 reflectedLight.indirectSpecular*=clamp(pow(saturate(dot(geometryNormal,geometryViewDir))+ao,exp2(-16.*kR-1.))-1.+ao,0.,1.);
 #endif
