@@ -91,21 +91,21 @@ def _(b, l):
     if l < 2: bx(b, -.018, .018, -.60, .60, .63, .705, "panel", NAVY, open="+z")
 
 
-def lampbar(b, l, x, y, z, tilt):
-    """등 막대: 검은 통 밑에 빛나는 띠"""
+def lampbar(b, l, x, y, z, tilt, on=True):
+    """등 막대: 검은 통 밑에 빛나는 띠. on 이 거짓이면 꺼진 젖빛 띠"""
     with b.at((x, y, z), (tilt, 0, 0)):
         if l == 0: body(b, .30, .030, [(.003, 0), (0, .003), (0, .011), (.004, .014)], .006, 1, mat="panel", color="#1f2022")
         else: b.box(.30, .030, .014, mat="panel", color="#1f2022")
-        b.quad((-.142, .010, -.0006), (.142, .010, -.0006), (.142, -.010, -.0006), (-.142, -.010, -.0006), "lamp", "#fff0d2")
+        b.quad((-.142, .010, -.0006), (.142, .010, -.0006), (.142, -.010, -.0006), (-.142, -.010, -.0006), "lamp" if on else "plastic", "#fff0d2" if on else "#d8d5cc")
 
 
-def desklamp(b, l, two):
+def desklamp(b, l, two, on=True):
     if l < 2: body(b, .25, .085, [(.002, 0), (0, .003), (0, .017), (.004, .021)] if l == 0 else [(0, 0), (.002, .021)], .010, 2 if l == 0 else 1, mat="panel", color="#1f2022")
     else: b.box(.25, .085, .021, mat="panel", color="#1f2022")
     for s in ((-1, 1) if two else (-1,)):
         x = s*.055 if two else 0.; a, c = (x, 0, .018), (x+s*.02, s*.215, .415); rod(b, a, c, .0052, (7, 4, 3)[l], "panel", "#26282b" if s < 0 else "#4c4f53", caps=False)
         if l == 0: b.cyl(.010, .014, (x, 0, .020), mat="panel", color="#1f2022", n=8)
-        lampbar(b, l, x+s*.02, s*.232, .410, -s*8)
+        lampbar(b, l, x+s*.02, s*.232, .410, -s*8, on)
 
 
 @P(L, "kj-lamp2", "XS", use="양면 책상 가운데. 원점은 상판 윗면")
@@ -120,10 +120,24 @@ def _(b, l):
     desklamp(b, l, False)
 
 
+@P(L, "kj-lamp2-off", "XS", use="kj-lamp2 와 같은 자리. 끄고 켤 때 서로 숨긴다")
+def _(b, l):
+    """8A 독서등을 끈 모양"""
+    desklamp(b, l, True, False)
+
+
 @P(L, "kj-chair", "M", use="앉는 사람은 앞(+z)을 본다. 책상 앞에서 yaw 를 조금씩 돌린다")
 def _(b, l):
     """8A 의자: 흰 틀과 고리 팔걸이, 회색 그물 등판, 검은 좌판, 흰 오발 바퀴 받침. 폭 0.60, 높이 0.98"""
-    W = "#e3e4e1"; star(b, .295, z=.082, color=W, a0=-90)
+    W = "#e3e4e1"
+    if l < 2:
+        star(b, .295, z=.082, color=W, a0=-90, wheel=l == 0)
+        if l:
+            for i in range(5):
+                with b.at((0, 0, 0), (0, 0, -90+72*i)): b.cyl(.026, .034, (.295, .017, .026), (90, 25+97*i, 0), mat="rubber", color="#2a2b2d", n=7)
+    else:  # 멀리: 세모 살 다섯과 바퀴 자리 상자
+        for i in range(5):
+            with b.at((0, 0, 0), (0, 0, -90+72*i)): b.raw([(.02, -.022, .062), (.02, .022, .062), (.02, 0, .124), (.31, -.015, .068), (.31, .015, .068), (.31, 0, .092)], [[0, 1, 4, 3], [1, 2, 5, 4], [2, 0, 3, 5], [3, 4, 5]], "plastic", W); b.raw([(.27, -.014, 0), (.31, -.014, 0), (.31, .014, 0), (.27, .014, 0), (.27, -.014, .055), (.31, -.014, .055), (.31, .014, .055), (.27, .014, .055)], [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], "rubber", "#2a2b2d")
     if l == 2: b.cyl(.026, .30, (0, .01, .10), mat="plastic", color=W, n=4, caps="none")
     else: b.lathe([(.029, .10), (.027, .27), (.014, .275), (.014, .385)], (10, 6)[l], (0, .01, 0), mat="plastic", color=W, caps="none")
     if l < 2: b.prism([(-.095, -.10), (.095, -.10), (.12, .12), (-.12, .12)], .040, (0, .01, .378), mat="plastic", color="#c9cbc9", bevel=.004 if l == 0 else 0)
@@ -133,15 +147,15 @@ def _(b, l):
     n = (8, 4, 2)[l]; o = []; q = .12
     for cx, cz, a in ((.5-q, 1-q, 0), (-.5+q, 1-q, 90), (-.5+q, q, 180), (.5-q, q, 270)):
         k = (3, 2, 1)[l]; o += [(cx+q*cos(rad(a+90*i/k)), cz+q*sin(rad(a+90*i/k))) for i in range(k+1)]
-    b.sweep(rrect(.020, .036, .007, 1) if l == 0 else [(-.010, -.017), (.010, -.017), (.010, .017), (-.010, .017)], [f(x, t) for x, t in o], loop=True, mat="plastic", color=W, up=(0, -1, .1), smooth=60)
+    b.sweep(rrect(.020, .036, .007, 1) if l == 0 else [(-.010, -.017), (.010, -.017), (.010, .017), (-.010, .017)] if l == 1 else [(-.011, -.017), (.011, 0), (-.011, .017)], [f(x, t) for x, t in o], loop=True, mat="plastic", color=W, up=(0, -1, .1), smooth=60)
     xs = [-.47+.94*i/(5, 3, 2)[l] for i in range((5, 3, 2)[l]+1)]; k = len(xs); ts = [.15+.83*j/n for j in range(n+1)]
     V = [f(x*(1-.05*(j in (0, n))), t) for j, t in enumerate(ts) for x in xs]; F = [[j*k+i, j*k+i+1, (j+1)*k+i+1, (j+1)*k+i] for j in range(n) for i in range(k-1)]; quads(b, V, F, "fabric", "#73777c", 70, True)
     ts = (.02, .17); V = [(p[0], p[1]+e, p[2]) for e in (-.009, .009) for t in ts for p in (f(x, t) for x in xs)]; m = 2*k  # 흰 턱
     F = [[i, i+1, k+i+1, k+i] for i in range(k-1)]+[[m+k+i, m+k+i+1, m+i+1, m+i] for i in range(k-1)]+[[k+i, k+i+1, m+k+i+1, m+k+i] for i in range(k-1)]; b.raw(V, F, "plastic", W, 60)
     for s in (-1, 1):  # 팔걸이: 등판 옆에서 앞으로 나와 둥글게 내려가 좌판 밑으로
         p = [(s*.215, .262, .628), (s*.262, .170, .668), (s*.283, .02, .674), (s*.283, -.115, .668), (s*.270, -.168, .610), (s*.235, -.120, .500), (s*.150, -.02, .405)]
-        p = spline(p, 3) if l == 0 else spline(p, 1) if l == 1 else [p[0], p[2], p[3], p[4], p[6]]
-        b.sweep(rrect(.034, .017, .006, 1) if l == 0 else [(-.017, -.008), (.017, -.008), (.017, .008), (-.017, .008)], p, mat="plastic", color=W, up=(0, 0, 1), smooth=60)
+        p = spline(p, 3) if l == 0 else spline(p, 1) if l == 1 else [p[0], p[2], p[4], p[6]]
+        b.sweep(rrect(.034, .017, .006, 1) if l == 0 else [(-.017, -.008), (.017, -.008), (.017, .008), (-.017, .008)] if l == 1 else [(-.018, -.008), (.018, -.008), (0, .010)], p, mat="plastic", color=W, up=(0, 0, 1), smooth=60)
 
 
 def kjwin(b, l, up):
