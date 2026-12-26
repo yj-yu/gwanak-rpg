@@ -52,7 +52,7 @@ Rooms.register("gw-kyujanggak",{
     // 재료: 꿀색 대리석, 회녹색 철판, 회백 패널, 적갈색 나무 문틀, 로비 화강석
     const honey=c.surf("marble",{c:0xc6a675}),band=c.surf("granite",{c:0x8b8781}),lobby=c.surf("granite",{c:0xa7a199}),
       stone=c.surf("granite",{c:0xa5a29d}),wallM=c.surf("paint",{c:0xcfcabd}),olive=c.surf("paint",{c:0xaba892}),
-      cream=c.surf("paint",{c:0xe8e2d3}),portal=c.surf("wood-panel",{c:0x8a4f30}),oak=c.surf("deco-oak",{c:0xa8764c}),
+      cream=c.surf("paint",{c:0xe8e2d3}),portal=c.surf("wood-panel",{c:0x7c5136}),oak=c.surf("deco-oak",{c:0xa8764c}),
       base=mat(0x211f1c,.6),nickel=mat(0xb9babb,.3,{metalness:.75}),seam=mat(0x9c988d,.45,{metalness:.4}),shade=mat(0x2b2621,.7),
       red=mat(0x8d3324),paper=mat(0xf3e9d2),ivory=mat(0xf0dcb0),tea=mat(0xc89742);
     const beam=(w,h,d,m,x,y,z,ry=0)=>B(w,h,d,m,x,y,z,{cast:false,ry});
