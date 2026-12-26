@@ -1401,13 +1401,34 @@ function policyWindows(F,Tm,side,n,l,r,y,h,bays,wall,opt={}){
 
 // 153 우정원. 카카오 로드뷰 2026-08 을 153동 앞 큰길과 체육문화교육연구동 마당 어귀에서 본 것.
 // 밝은 화강석에 넓은 창, 좁은 창, 넓은 창이 한 조인 청록 유리 네 층, 같은 줄을 따라 파라펫에 뚫린 어두운 칸,
-// 1층은 굵은 돌기둥 사이로 물러난 짙은 유리. 높이와 남쪽 세 면, 동쪽 면은 화면에서 재고 못 본 북쪽과 서쪽은 같은 간격으로 이었다.
+// 1층은 굵은 돌기둥 사이로 물러난 짙은 유리. 북쪽 끝은 71동 마당에서 본 민벽과 꺾인 유리 방이다.
+// 높이와 남쪽 세 면, 동쪽 면, 북쪽 면은 화면에서 재고 비스듬히만 보인 서쪽과 북동쪽은 같은 간격으로 이었다.
 function woojungHall(F,Tm,P,ground,S){
   const level=gh(108,-457.9)+.05,top=level+21.5,wall=TL.STNb,head=3.4,teal=[.62,1.06,1.02];
   const rows=[[3.4,8,5,7.2],[8,11.85,8.85,11],[11.85,15.6,12.65,14.85],[15.6,19.15,16.4,18.85],[19.15,21.5,19.5,20.6]];
   let count=0;
   for(let i=0;i<P.length;i++){
     const a=P[i],c=P[(i+1)%P.length],n=outN(a,c,P),s=streetFacade(F,Tm,a,c,n),w=s.w,front=n[1]>.5,east=n[0]>.9;
+    const low=Math.min(...[0,.25,.5,.75,1].map(t=>gh(...s.at(w*t))))-.6;
+    if(low<level)s.panel(0,w,low,level-low,0,wall,Math.max(1,Math.round(w/3.6)));
+    if(n[1]<-.85){// 북쪽 끝: 민벽에 가는 세로 유리 띠 둘, 가운데는 세 면으로 꺾여 나온 유리 방
+      const storeys=[[0,3.4,.9,3.2],...rows.slice(0,4),[19.15,21.5]],strips=[.12,.81],bay=[[.29,0],[.36,.9],[.61,.9],[.68,0]].map(([t,d])=>s.at(w*t,d));
+      const sides=[0,1,2].map(k=>streetFacade(F,Tm,bay[k],bay[k+1],outN(bay[k],bay[k+1],[...bay].reverse())));
+      for(const [y0,y1,lo,hi] of storeys){
+        const y=level+y0,h=y1-y0,glazed=lo!=null;
+        for(const [l,r] of [[0,.10],[.19,.29],[.68,.79],[.88,1]])s.panel(l*w,r*w,y,h,0,wall);
+        for(const t of strips){
+          if(glazed)policyWindows(F,Tm,s,n,(t-.02)*w,(t+.07)*w,y,h,1,wall,{left:.02*w,right:.07*w,sill:.03,head:h-.03,depth:.16,glass:GLASS_START+1,tint:teal,frameTrim:TR.LG,verticals:[],horizontals:[.33,.67]});
+          else s.panel((t-.02)*w,(t+.07)*w,y,h,0,wall);
+        }
+        if(!glazed){s.panel(.29*w,.68*w,y,h,0,wall);continue;}
+        sides.forEach((side,k)=>{const L=side.w;
+          policyWindows(F,Tm,side,outN(bay[k],bay[k+1],[...bay].reverse()),0,L,y,h,1,wall,{left:.05,right:L-.05,sill:lo-y0,head:hi-y0,depth:.14,glass:GLASS_START+1,tint:teal,frameTrim:TR.LG,verticals:k===1?[.25,.5,.75]:[.5],horizontals:[.22]});});
+        count+=5;
+      }
+      flat(Tm,bay,level+19.15,TR.LG);flat(Tm,bay,level,TR.LG,.8,null,true);
+      continue;
+    }
     const even=Math.max(1,Math.round(w/3.8));
     const cols=w<10?[[.10,.36],[.42,.58],[.64,.90]].map(q=>q.map(t=>t*w))
       :east?[[.35,2.6],[3,4.6],[5,7.2],[8.9,11],[12.7,14.8],[16.4,18.5],[20.2,22.3]]
@@ -1421,8 +1442,6 @@ function woojungHall(F,Tm,P,ground,S){
     // 1층: 돌기둥 사이의 물러난 유리. 길 쪽 세 면은 깊은 현관
     const deep=front?2.4:.9,n0=Math.max(1,Math.round(w/7.6));
     const open=w<10?[[1.25,w-1.25]]:east?[[.5,5.4],[6.9,14.2],[15.6,w-.7]]:Array.from({length:n0},(_,k)=>[k*w/n0+.6,(k+1)*w/n0-.6]);
-    const low=Math.min(...[0,.25,.5,.75,1].map(t=>gh(...s.at(w*t))))-.6;
-    if(low<level)s.panel(0,w,low,level-low,0,wall,Math.max(1,Math.round(w/3.6)));
     [...open,[w]].forEach(([l,r],k)=>{
       const from=k?open[k-1][1]:0;
       s.panel(from,l,level,head,0,wall);s.slab(from+.01,l-.01,-deep,-.02,level,head,TR.LG);
