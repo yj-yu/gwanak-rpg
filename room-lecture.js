@@ -7,10 +7,11 @@
 "use strict";
 const KITS=["indoor","indoor-desk","indoor-fix","indoor-door","indoor-small"];
 const accents=["#315572","#963e32","#276458","#455573"];
-// 계단식 대형 강의실: [앞벽 꾸밈, 가운데 좌석, 옆 좌석, 줄]. 정원은 수강편람의 가장 큰 방에 맞춘다
-const HALLS={"8":["perf",7,3,8],"10-1":["maple",7,3,7],"12":["green",7,3,9],"14":["walnut",7,3,9],"15":["walnut",7,3,9],"16":["green",7,3,9],"18":["green",7,4,9],
-  "26":["maple",9,5,9],"28":["green",9,5,9],"43":["walnut",7,4,9],"43-1":["green",9,5,9],"43-2":["maple",7,3,9],"56":["green",7,3,8],"57":["maple",7,3,7],"58":["maple",9,5,9],
-  "61":["walnut",7,3,9],"83":["walnut",9,5,9],"84":["walnut",9,4,9],"101":["maple",7,3,8],"140":["felt",7,3,6],"201":["maple",7,4,9],"220":["maple",7,3,8],"221":["maple",7,3,8],
+// 계단식 대형 강의실: [앞벽 꾸밈, 가운데 좌석, 옆 좌석, 줄]. 수강편람에서 그 동의 가장 큰 방(온라인 강의로 보이는 400명 넘는 정원은 뺀다)에 가까운 모양을 고른다
+// 구운 빛을 같은 모양끼리 나눠 쓰므로(light) 모양은 열 가지로 묶어 둔다
+const HALLS={"8":["perf",7,3,8],"10-1":["maple",7,3,8],"12":["green",7,4,9],"14":["walnut",7,3,9],"15":["walnut",7,3,9],"16":["green",7,4,9],"18":["green",7,4,9],
+  "26":["maple",9,5,9],"28":["green",9,5,9],"43":["walnut",9,4,9],"43-1":["green",9,5,9],"43-2":["maple",7,3,8],"56":["green",7,4,9],"57":["maple",7,3,8],"58":["maple",9,5,9],
+  "61":["walnut",7,3,9],"83":["walnut",9,4,9],"84":["walnut",9,4,9],"101":["maple",7,3,8],"140":["felt",7,3,6],"201":["maple",7,4,9],"220":["maple",7,3,8],"221":["maple",7,3,8],
   "222":["maple",7,4,9],"223":["maple",7,4,9],"942":["felt",9,5,9]};
 // 1970년대와 80년대 건물의 수강 의자 강의실
 const OLD=/^(?:1|2|3|5|6|7|9|10|11|19|22|23|24|25|27|29|30|31|32|40|45|66|137-1)$/;
@@ -119,9 +120,11 @@ const levelOf=p=>(x,z,smooth)=>{
   return p.rise*Math.max(0,Math.min(p.rows-1,smooth?t-.5:Math.floor(t)));
 };
 
+const hashOf=s=>{let h=7;for(const ch of s)h=(Math.imul(h,31)+ch.charCodeAt(0))>>>0;return h;};
+// 구운 빛 파일 이름. 이름이 같은 방은 책상, 의자, 물건, 창과 등의 자리가 모두 같고 색과 강의 내용만 다르다
+const shapeOf=p=>"lecture-"+(p.type==="hall"?p.style+"-"+(p.mid+2*p.side)*p.rows:p.type);
 function create(dong,label){
-  const {L}=window.PlayKit,id=String(dong||""),p=planOf(id),{W,D,H}=p,f=-D/2;
-  let hash=7;for(const ch of id||label||"SNU")hash=(Math.imul(hash,31)+ch.charCodeAt(0))>>>0;
+  const {L}=window.PlayKit,id=String(dong||""),p=planOf(id),{W,D,H}=p,f=-D/2,hash=hashOf(id||label||"SNU");
   const level=p.type==="hall"?levelOf(p):null,up=(x,z)=>level?.(x,z)||0;
   // 걸어갈 자리와 거기서 볼 곳. note 는 공책이 놓인 자리 [x, 높이, z, 방향], sit 은 앉아 보기 단추가 뜨는 통로
   let P;
@@ -140,7 +143,7 @@ function create(dong,label){
   const rear=p.type==="hall"?[p.mid*p.seat/2+.5,back-.8]:p.type==="old"?[1.32,back-.75]:p.type==="seminar"?[.95,back-.55]:[1.18,back-.8];
   return {n:label||L("{s}동 강의실","Bldg {s} classroom",id),icon:"📐",kits:p.type==="hall"&&p.style!=="green"?[...KITS,"indoor-floor"]:KITS,bg:0xc9dbe6,
     sub:kind+"  "+L("교탁에서 슬라이드를 넘겨 보세요","Change slides at the lectern"),
-    dong:id,first:true,batch:true,bounds:{x0:-W/2,x1:W/2,z0:-D/2,z1:D/2},h:H,far:70,level:level||undefined,
+    dong:id,light:shapeOf(p),first:true,batch:true,bounds:{x0:-W/2,x1:W/2,z0:-D/2,z1:D/2},h:H,far:70,level:level||undefined,
     spawn:{x:rear[0],z:rear[1],yaw:0,cam:Math.atan2(rear[0]-S[0]*.6,rear[1]-S[2]),pitch:p.type==="hall"?.16:.05},
     cams:[{...view,n:L("학생석","Student seat")},
       {id:"lectern",n:L("강단","Lectern"),pos:[P.lect[0]+.35,1.66,P.lect[1]-.55],look:[.6,.9+(level?.7:0),f+D*.72]},
@@ -156,8 +159,9 @@ function create(dong,label){
 function* build(c,id,seed,L,p,at,S,bd){
   const {TH:T,scene,box:B,panel:F,mat:M}=c,{type,W,D,H}=p,f=-D/2,hall=type==="hall";
   const theme=lectureTheme(id,L),accent=accents[seed%4];
-  let state=seed;
-  const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296),pick=a=>a[Math.floor(random()*a.length)];
+  // 난수 두 줄기: random 은 동마다 다른 색과 그림, place 는 모양마다 같은 자리(구운 그림자와 어긋나지 않게)
+  const stream=s=>()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296),random=stream(seed),place=stream(hashOf(shapeOf(p)));
+  const pick=a=>a[Math.floor(random()*a.length)],lay=a=>a[Math.floor(place()*a.length)];
   const tr=t=>window.I18N?.lang==="en"?window.I18N.t(t):t;
   const paint=(g,col,x,y,w,h)=>{g.fillStyle=col;g.fillRect(x,y,w,h);};
   function text(g,s,x,y,font,col){g.fillStyle=col;g.font=font;g.fillText(s,x,y);}
@@ -294,11 +298,11 @@ function* build(c,id,seed,L,p,at,S,bd){
   }));
   // 사람이 다녀간 자리: 책, 노트북, 텀블러, 종이 몇 개
   function litter(x,y,z,yaw){
-    const v=random(),t=yaw+random()*.5-.25;if(v>.32)return;
-    if(v<.07)part("book-stack",x,y,z,{yaw:t,s:.86});else if(v<.13)part("laptop",x,y,z,{yaw,c:pick([0xb9bcbf,0x3a3d41,0xe6e3dc])});else if(v<.19)part("papers",x,y,z,{yaw:t,s:.9});
-    else if(v<.24)part("book-open",x,y,z,{yaw:t,s:.85});else if(v<.29)part("tumbler",x+.12,y,z-.05,{c:pick([0xc9cccd,0x2f4a5f,0xd8d2c4,0x6f8a78]),yaw:t});else part("mug",x-.1,y,z,{c:0xf0eee8,yaw:t});
+    const v=place(),t=yaw+place()*.5-.25;if(v>.32)return;
+    if(v<.07)part("book-stack",x,y,z,{yaw:t,s:.86});else if(v<.13)part("laptop",x,y,z,{yaw,c:lay([0xb9bcbf,0x3a3d41,0xe6e3dc])});else if(v<.19)part("papers",x,y,z,{yaw:t,s:.9});
+    else if(v<.24)part("book-open",x,y,z,{yaw:t,s:.85});else if(v<.29)part("tumbler",x+.12,y,z-.05,{c:lay([0xc9cccd,0x2f4a5f,0xd8d2c4,0x6f8a78]),yaw:t});else part("mug",x-.1,y,z,{c:0xf0eee8,yaw:t});
   }
-  const bag=(x,y,z,yaw)=>part("backpack",x,y,z,{yaw,c:pick([0x2e3440,0x3a3b3d,0x6f7468]),s:.92,tilt:[-.12,0]});
+  const bag=(x,y,z,yaw)=>part("backpack",x,y,z,{yaw,c:lay([0x2e3440,0x3a3b3d,0x6f7468]),s:.92,tilt:[-.12,0]});
   const notebook=(x,y,z,ry)=>{B(.23,.012,.32,books[0],x,y+.007,z,{ry});const q=c.group(x,y+.0145,z,ry);F(.21,.30,sheet,0,0,0,{rx:-HALF,to:q});B(.009,.009,.14,books[1],x+Math.cos(ry)*.16,y+.006,z-Math.sin(ry)*.16,{ry:ry+.3,cast:false});};
 
   if(type==="flat"){
@@ -307,26 +311,26 @@ function* build(c,id,seed,L,p,at,S,bd){
     for(let i=0;i<8;i++)for(let k=0;k<3;k++){
       if(i===7&&k===2)continue;
       const x=(k-1)*2.36,z=f+2.72+i*1.17;
-      part("desk-flip",x,0,z,{size:[1.5,1,1],c:top,yaw:(random()-.5)*.02});
+      part("desk-flip",x,0,z,{size:[1.5,1,1],c:top,yaw:(place()-.5)*.02});
       for(const s of [-1,1]){
-        const out=random()<.2;part("chair-class",x+s*.37+(random()-.5)*.05,0,z+(out?.72:.47)+random()*.05,{c:cloth,yaw:PI+(random()-.5)*(out?.7:.2)});
-        if(!(k===1&&i===2&&s>0))litter(x+s*.37,.73,z+.03,0);if(random()<.09)bag(x+s*.62,0,z+.36,PI);
+        const out=place()<.2;part("chair-class",x+s*.37+(place()-.5)*.05,0,z+(out?.72:.47)+place()*.05,{c:cloth,yaw:PI+(place()-.5)*(out?.7:.2)});
+        if(!(k===1&&i===2&&s>0))litter(x+s*.37,.73,z+.03,0);if(place()<.09)bag(x+s*.62,0,z+.36,PI);
       }
       c.solid(x-.75,x+.75,z-.3,z+.74);
     }
   }else if(type==="old"){
     const plastic=pick([0x3f5f86,0x5b6063,0x4e6f63]);
     for(let i=0;i<7;i++)for(let k=0;k<9;k++){
-      const b=Math.floor(k/3),x=(b-1)*2.65+(k%3-1)*.63+(random()-.5)*.04,z=f+2.95+i*.93+(random()-.5)*.05,yaw=PI+(random()-.5)*.12;
+      const b=Math.floor(k/3),x=(b-1)*2.65+(k%3-1)*.63+(place()-.5)*.04,z=f+2.95+i*.93+(place()-.5)*.05,yaw=PI+(place()-.5)*.12;
       if(i===6&&k===8)continue;
-      const open=random()<.62||i===1&&k===5;
+      const open=place()<.62||i===1&&k===5;
       part(open?"chair-tablet":"chair-tablet-down",x,0,z,{c:plastic,yaw});
       if(open&&!(i===1&&k===5))litter(x+.17,.735,z-.17,0);
     }
     for(let i=0;i<7;i++)for(let b=0;b<3;b++)c.solid((b-1)*2.65-.95,(b-1)*2.65+.95,f+2.95+i*.93-.36,f+2.95+i*.93+.46);
   }else if(type==="seminar"){
     // 흰 접이 책상을 네모나게 이어 스무 자리
-    const top=seed%2?0xf0efeb:0xd9c4a0,desk=(x,z,yaw)=>part("desk-flip",x,0,z,{size:[1.5,1,1],c:top,yaw}),chair=(x,z,yaw)=>part("chair-mesh",x+(random()-.5)*.08,0,z+(random()-.5)*.08,{c:0x1e1f21,yaw:yaw+(random()-.5)*.5});
+    const top=seed%2?0xf0efeb:0xd9c4a0,desk=(x,z,yaw)=>part("desk-flip",x,0,z,{size:[1.5,1,1],c:top,yaw}),chair=(x,z,yaw)=>part("chair-mesh",x+(place()-.5)*.08,0,z+(place()-.5)*.08,{c:0x1e1f21,yaw:yaw+(place()-.5)*.5});
     for(let i=0;i<3;i++){const z=f+2.75+i*1.5;
       for(const s of [-1,1]){desk(s*1.15-.35,z,s*HALF);for(const d of [-.38,.38]){chair(s*1.72-.35,z+d,-s*HALF);if(!(s>0&&i===1&&d>0))litter(s*1.1-.35,.73,z+d,s*HALF);}}
     }
@@ -392,7 +396,7 @@ function* build(c,id,seed,L,p,at,S,bd){
       for(const s of [-1,1])part("win-slide",-W/2-.13,sill,m+s*w/4,{size:[w/2,h,1],c:type==="old"?0xd3d6d7:0xd3d6d7,yaw:HALF});
       B(.14,.03,w,white,-W/2-.06,sill+.012,m);
       c.window(-W/2-.02,sill+h/2,m,w,h,{ry:HALF,sky:1});
-      for(const s of [-1,1]){const d=.24+random()*(s>0?.7:.95);part("blind-roll",-W/2+.045,head-d,m+s*w/4,{size:[w/2-.05,d,1],c:type==="old"?0xc9c6bb:0xeceae3,yaw:HALF});}
+      for(const s of [-1,1]){const d=.24+place()*(s>0?.7:.95);part("blind-roll",-W/2+.045,head-d,m+s*w/4,{size:[w/2-.05,d,1],c:type==="old"?0xc9c6bb:0xeceae3,yaw:HALF});}
       const n=Math.round(w/1.9);for(let j=0;j<n;j++)part("fcu",-W/2+.125,0,a+(j+.5)*w/n,{size:[w/n-.06,1,1],c:0xdedcd3,yaw:HALF});
       c.solid(-W/2,-W/2+.27,a,b);
     }
@@ -477,14 +481,14 @@ function* build(c,id,seed,L,p,at,S,bd){
       for(let z=f+1.6;z<rw;z+=2.7)B(W,.42,.34,ceil,0,H-.21,z);
       part("duct-round",-W*.36,H-.58,0,{size:[D-.4,.9,.9],c:0xe6e0cf,yaw:HALF});for(const [x,r] of [[-W*.31,.045],[W*.35,.055]])c.cyl(r,r,D-.3,M(0xd9d2c0,.7),x,H-.5,0,{rx:HALF});
       const cols=Math.round(W/2.6);
-      for(let k=0;k<cols;k++)for(let i=0;i<5;i++){const x=(k-(cols-1)/2)*2.5,z=f+1.9+i*2.45,y=H-.72;part("light-line",x,y,z,{size:[1.5,1,1],c:0xffffff});for(const s of [-.55,.55])part("light-wire",x+s,y,z,{size:[1,.72,1]});c.lamp(x,y-.066,z,1.44,.05,{c:0xfffaf0});}
+      for(let k=0;k<cols;k++)for(let i=0;i<5;i++){const x=(k-(cols-1)/2)*2.5,z=f+1.9+i*2.45,y=H-.72;part("light-line",x,y,z,{size:[1.5,1,1],c:0xffffff});for(const s of [-.55,.55])part("light-wire",x+s,y,z,{size:[1,.72,1]});c.lamp(x,y-.066,z,1.44,.05,{c:0xfffaf0,i:2.8});}
     }else if(style==="felt"){
       for(let i=0;i<6;i++)for(let k=0;k<Math.round(W/1.9);k++){const x=(k-(Math.round(W/1.9)-1)/2)*1.85,z=f+1.2+i*(D-2)/5;part("downlight",x,H,z,{s:1.15,c:0xfff3de});c.lamp(x,H-.014,z,.12,.12,{c:0xfff1da,i:6});}
     }else{// 가는 선형등이 앞에서 뒤로 부채꼴
       const n=Math.round(W/1.55);
       for(let k=0;k<n;k++){
         const t=k-(n-1)/2,xa=t*.95,xb=t*1.5,za=f+1.9,zb=rw-.7,len=Math.hypot(xb-xa,zb-za),yaw=Math.atan2(-(zb-za),xb-xa);
-        for(const s of [-1,1]){const m=.5+s*.25,x=xa+(xb-xa)*m,z=za+(zb-za)*m;part("light-line",x,H+.05,z,{size:[len/2-.05,1,1],c:0xffffff,yaw});c.lamp(x,H-.014,z,len/2-.1,.05,{ry:yaw,c:0xfff6e6});}
+        for(const s of [-1,1]){const m=.5+s*.25,x=xa+(xb-xa)*m,z=za+(zb-za)*m;part("light-line",x,H+.05,z,{size:[len/2-.05,1,1],c:0xffffff,yaw});c.lamp(x,H-.014,z,len/2-.1,.05,{ry:yaw,c:0xfff6e6,i:2.6});}
       }
     }
     for(const x of [-W*.24,W*.24])for(const z of [f+3.1,rw-3])if(style!=="green")part("ac-cassette",x,H,z,{});

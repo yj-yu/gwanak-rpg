@@ -4,6 +4,7 @@
      brick  벽돌 건물: 안쪽까지 붉은 벽돌, 화강석 바닥, 흰 석고 천장과 매입등, 짙은 갈색 창틀
      glass  2000년대 이후 유리 건물: 큰 자기질 타일, 노출콘크리트와 나무 벽, 검은 창살 유리벽, 줄 조명
    세 로비 모두 현관 유리문, 승강기, 계단실, 안쪽 복도, 층별 안내판, 게시판, 자판기, 정수기, 분리수거함, 소화전함이 있다.
+   구운 빛은 세 가지 모양마다 하나씩(atrium-old, atrium-brick, atrium-glass) 나눠 쓴다. 동마다 다른 것은 색과 글, 작은 작품과 그림뿐이다.
    실내 사진을 구하지 못한 건물이 많아 크기와 배치는 어림이다(재료는 바깥 재료와 지은 때를 따른다). 작은 전시와 그림은 지어낸 것이다. */
 (function(){
 "use strict";
@@ -24,7 +25,7 @@ function create(dong,label,kind){
   // 작은 전시대, 안내대, 그림 앞
   const px=-2.75,pz=f+3.5,dx=W/2-2.0,dz=b-2.9,az=f+4.55;
   return {
-    dong,icon:"🏛️",first:true,batch:true,kits:KITS,bg:0xcfdfe8,far:70,n:label||L("{s}동 로비","Bldg {s} lobby",dong),
+    dong,light:"atrium-"+era,icon:"🏛️",first:true,batch:true,kits:KITS,bg:0xcfdfe8,far:70,n:label||L("{s}동 로비","Bldg {s} lobby",dong),
     sub:L("1층 로비  작은 전시, {s}","1F lobby  Small exhibit, {s}",translate(ex)),
     h:H,bounds:{x0:-W/2,x1:W/2,z0:f,z1:b},spawn:{x:0,z:b-1.75,yaw:0,cam:.06,pitch:.03},
     cams:[{id:"exhibit",n:ex,pos:[px+1.15,1.5,pz+1.5],look:[px,1.18,pz]},
@@ -215,10 +216,10 @@ function* build(c,q){
     if(modern)c.cyl(.3,.3,H,c.surf("conc"),k*colx,H/2,colz,{seg:28});else{box(.55,H,.55,brick?c.surf("brick",{c:0x93503c}):wall,k*colx,H/2,colz);if(old)box(.562,1.08,.562,dado,k*colx,.54,colz);}
     solid(k*colx-.3,k*colx+.3,colz-.3,colz+.3);
   }
-  const lamp=(id,x,z,w,d,o,cc,y=H-.012)=>{part(id,x,o.y??H,z,o);c.lamp(x,y,z,w,d,{c:cc});};
+  const lamp=(id,x,z,w,d,o,cc,i=1)=>{part(id,x,o.y??H,z,o);c.lamp(x,H-.012,z,w,d,{c:cc,i});};
   if(old)for(const x of [-4.3,0,4.3])for(const z of [f+1.5,f+4.0,f+6.5,f+9.0])lamp("light-panel",x,z,.57,.57,{size:[.595,0,.595],c:0xffffff},0xfffaf0);
-  else if(brick)for(let i=0;i<5;i++)for(let j=0;j<4;j++)lamp("downlight",(i-2)*2.5,f+1.35+j*2.7,.13,.13,{s:1.2,c:0xfff3de},0xfff1da);
-  else for(let i=0;i<5;i++){const x=(i-2)*2.55;for(const k of [-1,1])lamp("light-line",x,k*2.45,4.7,.05,{size:[4.8,1,1],c:0xffffff,yaw:HP,y:H+.05},0xfff6e6);}
+  else if(brick)for(let i=0;i<5;i++)for(let j=0;j<4;j++)lamp("downlight",(i-2)*2.5,f+1.35+j*2.7,.13,.13,{s:1.2,c:0xfff3de},0xfff1da,7);
+  else for(let i=0;i<5;i++){const x=(i-2)*2.55;for(const k of [-1,1])lamp("light-line",x,k*2.45,4.7,.05,{size:[4.8,1,1],c:0xffffff,yaw:HP,y:H+.05},0xfff6e6,2.6);}
   for(const [x,z] of old?[[2.2,f+2.7],[-2.2,b-2.6]]:brick?[[0,f+2.7],[0,b-3.2]]:[])part("ac-cassette",x,H,z,{});
   for(const x of [-W*.3,W*.3])for(const z of [f+2.2,b-2.2]){part("sprinkler",x,H,z,{});part("smoke",x*.45,H,z+.9,{});}
   part("cctv-ceil",1.4,H,b-1.3,{});for(const x of [-1.5,1.5])part("speaker-ceil",x,H,.2,{});
