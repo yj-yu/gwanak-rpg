@@ -16,7 +16,7 @@ def under(b, l, z=.392):
     if l == 2: b.box(.16, .22, .035, (0, .01, z), mat="plastic", color=BLACK, open="+z"); return
     b.prism([(-.075, -.105), (.075, -.105), (.085, .10), (.055, .145), (-.055, .145), (-.085, .10)], .036, (0, 0, z), mat="plastic", color=BLACK, bevel=.004 if l == 0 else 0)
     if l == 0:
-        rod(b, (.07, -.03, z+.014), (.235, -.055, z+.012), .0045, 6, "chrome", "#8f9396"); b.box(.052, .024, .009, (.248, -.057, z+.007), (0, 0, -8), "plastic", BLACK, .003); b.cyl(.021, .05, (0, -.105, z+.018), (90, 0, 0), "plastic", BLACK, 10, bevel=.004)
+        rod(b, (-.07, -.03, z+.014), (-.235, -.055, z+.012), .0045, 6, "chrome", "#8f9396"); b.box(.052, .024, .009, (-.248, -.057, z+.007), (0, 0, 8), "plastic", BLACK, .003); b.cyl(.021, .05, (0, -.105, z+.018), (90, 0, 0), "plastic", BLACK, 10, bevel=.004)
 
 
 def seatpad(b, l, w, d, z, color=TINT, h=.052, r=(.075, .055), pan=True, y=0., drop=.030, dish=.010):
@@ -30,7 +30,7 @@ def seatpad(b, l, w, d, z, color=TINT, h=.052, r=(.075, .055), pan=True, y=0., d
 
 def arm_t(b, l, s, z=.40, top=.635, x=.285, y=.0, c=BLACK):
     """T 자 팔걸이: 앉음판 밑에서 나온 받침, 납작한 기둥, 폭 85mm 팔받침"""
-    if l == 2: b.box(.030, .05, top-z, (s*x, y, z), mat="plastic", color=c, open="+z-z"); b.box(.080, .235, .024, (s*(x-.008), y-.01, top), mat="plastic", color=c); b.box(.10, .05, .018, (s*(x-.05), y, z-.004), mat="plastic", color=c); return
+    if l == 2: b.box(.030, .05, top-z, (s*x, y, z), mat="plastic", color=c, open="+z-z"); b.box(.080, .235, .024, (s*(x-.008), y-.01, top), mat="rubber", color="#232426"); b.box(.10, .05, .018, (s*(x-.05), y, z-.004), mat="plastic", color=c); return
     p = fillets([(s*.13, y, z-.006), (s*(x+.004), y, z-.006), (s*x, y, top)], .045, (4, 2)[l]); b.sweep(rrect(.022, .050, .009, 1), p, mat="plastic", color=c, up=(0, 1, 0), smooth=60)
     if l == 0: b.sweep(rrect(.032, .060, .013, 1), [(s*x, y, top-.105), (s*x, y, top-.012)], mat="plastic", color=shade(c, .92), up=(0, 1, 0), smooth=60); b.box(.004, .016, .020, (s*(x+.0165), y, top-.075), mat="plastic", color=GREY)
     body(b, .086, .245, [(.008, 0), (0, .010), (.002, .020), (.012, .025)] if l == 0 else [(.006, 0), (0, .014), (.010, .025)], .038, (3, 2)[l], (s*(x-.006), y-.012, top), mat="rubber", color="#232426")
@@ -45,7 +45,7 @@ def backframe(b, l, w, h, y, z, bow=.045, lean=9, lum=.022, mesh="#202225", fram
         o += [(e[-1][0]+g[0]*L*i/kk, e[-1][1]+g[1]*L*i/kk) for i in range(1, kk)]
     path = [f(x, zz/h) for x, zz in o]
     b.sweep(rrect(.017, .030, .006, 1) if l == 0 else [(-.008, -.013), (.008, -.013), (.008, .013), (-.008, .013)], path, loop=True, mat="plastic", color=frame, up=(0, -1, .1), smooth=60)
-    xs, zs = lines(w-.012, (6, 3, 2)[l]), [(.006+(h-.012)*j/m)/h for j in range(m+1)]; c = r*.26; k = len(xs)
+    xs, zs = lines(w-.012, (6, 3, 2)[l]), [(.006+(h-.012)*j/m)/h for j in range(m+1)]; c = r*(.26, .13, .06)[l]; k = len(xs)
     pt = lambda i, j: f(xs[i]+(c if i == 0 else -c if i == k-1 else 0)*(j in (0, m)), zs[j]+(c if j == 0 else -c if j == m else 0)/h*(i in (0, k-1)))  # 둥근 귀
     if l == 0:
         for i in range(k-1):
@@ -62,9 +62,9 @@ def _(b, l):
     f = backframe(b, l, .455, .50, .235, .475, mesh="#33363a", frame=c)
     if l < 2:  # 등판을 받치는 뼈대: 밑에서 뒤로 돌아 허리까지
         p = fillets([(0, .10, .402), (0, .300, .400), (0, .296, .56), (0, .304, .690)], .07, (3, 2)[l]); b.sweep(rrect(.070, .020, .007, 1) if l == 0 else [(-.035, -.010), (.035, -.010), (.035, .010), (-.035, .010)], p, mat="plastic", color=c, up=(0, -1, .2), smooth=60)
-        g = [f(x, .29) for x in lines(.40, (6, 2)[l])]; b.sweep([(-.006, -.030), (.006, -.030), (.006, .030), (-.006, .030)], [(x, y+.020, z) for x, y, z in g], mat="plastic", color=shade(c, .92), up=(0, 0, 1), smooth=60)
-        for s in (-1, 1): b.sweep([(-.006, -.012), (.006, -.012), (.006, .012), (-.006, .012)], [(0, .305, .668), (s*.13, .312, .728), (s*.214, f(s*.214, .62)[1]+.014, .785)], mat="plastic", color=c, up=(0, 0, 1), smooth=60)
-    else: b.box(.06, .02, .24, (0, .285, .40), mat="plastic", color=c)
+        g = [f(x, .29) for x in lines(.40, (6, 2)[l])]; b.sweep([(-.006, -.030), (.006, -.030), (.006, .030), (-.006, .030)], [(x, y+(.020, .034, 0)[l], z) for x, y, z in g], mat="plastic", color=shade(c, .92), up=(0, 0, 1), smooth=60)
+        for s in (-1, 1): b.sweep([(-.006, -.012), (.006, -.012), (.006, .012), (-.006, .012)], [(0, (.305, .318, 0)[l], .668), (s*.13, (.312, .322, 0)[l], .728), (s*.214, f(s*.214, .62)[1]+.014, .785)], mat="plastic", color=c, up=(0, 0, 1), smooth=60)
+    else: b.box(.06, .02, .24, (0, .318, .40), mat="plastic", color=c)
     for s in (-1, 1): arm_t(b, l, s, c=c)
 
 
@@ -88,12 +88,17 @@ def tablet_plate(b, l, z, t=.016, color="#c4c1b8"):
     b.raw([(x, y, z+t) for x, y in lv[-1][0]], [list(range(n))], "plastic", color, 50); b.raw([(x, y, z) for x, y in P_], [list(range(n))[::-1]], "plastic", "#6d6f70", 50)
 
 
-def shell_back(b, l, w, h, y, z, t=.006, bow=.030, lean=10, color=TINT, r=.05, slot=True):
+def slot(b, fn, x0, s0, x1, s1, t):
+    """보통 단계의 가짜 구멍: 판 앞뒤에 1mm 띄운 어두운 면"""
+    P_ = [Vector(fn(x, s)) for x, s in ((x0, s0), (x1, s0), (x1, s1), (x0, s1))]; n = (P_[1]-P_[0]).cross(P_[3]-P_[0]).normalized(); b.raw([(p+n*.001)[:] for p in P_], [[0, 1, 2, 3]], "dark", "#4a4c4e"); b.raw([(p-n*(t+.001))[:] for p in P_], [[3, 2, 1, 0]], "dark", "#4a4c4e")
+
+
+def shell_back(b, l, w, h, y, z, t=.006, bow=.030, lean=10, color=TINT, r=.05, slot_=True):
     """사출 등판 한 장"""
     ta = math.tan(rad(lean)); fn = lambda x, zz: (x, y+ta*zz-.010*math.exp(-((zz/h-.25)/.3)**2)-bow*(2*x/w)**2+bow, z+zz)
     xs = grid(w, (7, 4, 2)[l], r if l < 2 else 0, l == 0); zs = grid(h, (3, 3, 1)[l], r if l < 2 else 0, l == 0, True); skip = []
-    if l == 0 and slot: zs = [0, r*.38, r, h*.62, h*.62+.026, h-r*.38, h]; skip = [(i, 3) for i in range(3, len(xs)-4)]
-    shell(b, fn, xs, zs, t, "plastic", color, skip=skip, rim=shade(color, .9), back=shade(color, .92), round=(r, r))
+    if l == 0 and slot_: zs = [0, r*.38, r, h*.62, h*.62+.026, h-r*.38, h]; skip = [(i, 3) for i in range(3, len(xs)-4)]
+    shell(b, fn, xs, zs, t, "plastic", color, skip=skip, rim=shade(color, .9), back=shade(color, .92), round=(r, r)); l == 1 and slot_ and slot(b, fn, -w*.21, h*.62, w*.21, h*.62+.026, t)
 
 
 def shell_seat(b, l, w, d, y, z, t=.006, dish=.012, fall=.026, up=.022, color=TINT, r=.06):
@@ -113,24 +118,24 @@ def tablet_chair(b, l, down):
         k = (9, 5)[l]
         for i in range(k): x = -.185+.37*i/(k-1); rod(b, (x, -.165, zb+.004), (x, .165, zb+.004), .0024 if l == 0 else .003, (5, 3)[l], "chrome", w, False)
         rod(b, (-.205, 0, zb), (.205, 0, zb), .003, (5, 3)[l], "chrome", w, False)
-    # 필기판 받침: 오른쪽 앞에서 올라온 관, 경첩
-    bent(b, [(.223, .02, .405), (.292, .02, .425), (.292, -.02, .690)], .0125, "panel", fr, fillet=.05, up=(0, 1, 0)); z = .702
-    if l == 0: b.cyl(.017, .060, (.292, -.052, z-.012), (-90, 0, 0), "plastic", CHAR, 10); b.box(.050, .19, .006, (.262, -.10, z-.004), mat="panel", color=fr, bevel=.001); [dome(b, (.262, y, z-.004), "-z", .006, .003) for y in (-.17, -.10, -.03)]
-    if down:
-        with b.at((.322, -.02, .690), (0, -86, 0)):
-            with b.at((-.335, 0, 0)): tablet_plate(b, l, 0)
-    else: tablet_plate(b, l, z+.002)
+    with b.at((0, 0, 0), (0, 0, 0), (-1, 1, 1)):  # 필기판과 받침: 앉은 사람의 오른손 쪽(-x)
+        bent(b, [(.223, .02, .405), (.292, .02, .425), (.292, -.02, .690)], .0125, "panel", fr, fillet=.05, up=(0, 1, 0)); z = .702
+        if l == 0: b.cyl(.017, .060, (.292, -.052, z-.012), (-90, 0, 0), "plastic", CHAR, 10); b.box(.050, .19, .006, (.262, -.10, z-.004), mat="panel", color=fr, bevel=.001); [dome(b, (.262, y, z-.004), "-z", .006, .003) for y in (-.17, -.10, -.03)]
+        if down:
+            with b.at((.322, -.02, .690), (0, -86, 0)):
+                with b.at((-.335, 0, 0)): tablet_plate(b, l, 0)
+        else: tablet_plate(b, l, z+.002)
 
 
 @P("indoor", "chair-tablet", "M", tint="앉음판과 등판 #3f5f86(파랑), #5b6063(회색), #a8322c(빨강)", use="앞줄과 0.90m 안팎 간격으로 줄지어 놓는다")
 def _(b, l):
-    """강의실 수강 의자: 22mm 강관 다리, 사출 앉음판과 등판, 책 바구니, 오른쪽에 펼친 필기판(높이 0.72)"""
+    """강의실 수강 의자: 22mm 강관 다리, 사출 앉음판과 등판, 책 바구니, 앉은 사람의 오른손 쪽(-x)에 펼친 필기판(높이 0.72)"""
     tablet_chair(b, l, False)
 
 
 @P("indoor", "chair-tablet-down", "M", tint="chair-tablet 과 같다", use="필기판을 접어 옆에 내린 것. 빈 자리에 섞어 쓴다")
 def _(b, l):
-    """강의실 수강 의자, 필기판을 접어 오른쪽 옆에 내린 것"""
+    """강의실 수강 의자, 필기판을 접어 오른손 쪽(-x) 옆에 내린 것"""
     tablet_chair(b, l, True)
 
 
@@ -155,7 +160,7 @@ def _(b, l):
         k = .013*(1-up)*(u*u-.55)*min(1, max(0, s/.10))+.030*up*(u*u-.35); return (x*w, y+n.y*k, z+n.z*k)
     xs = [-.5, -.45, -.37, -.25, -.13, 0, .13, .25, .37, .45, .5] if l == 0 else [-.5, -.37, -.0, .37, .5] if l == 1 else [-.5, 0, .5]
     a = [0, .025, .06, .12, .21, .30, .375, .425, .475, .54, .66, L-.105, L-.066, L-.045, L-.020, L] if l == 0 else [0, .06, .22, .37, .43, .50, .66, L-.055, L] if l == 1 else [0, .30, .46, L]
-    shell(b, fn, xs, a, .005, "plastic", TINT, skip=[(4, 12), (5, 12)] if l == 0 else [], back="@#f0f0f0", rim="@#f4f4f4", round=((.13, .06), (.13, .055)) if l < 2 else (0, 0)); c = "#c3c7c9"
+    shell(b, fn, xs, a, .005, "plastic", TINT, skip=[(4, 12), (5, 12)] if l == 0 else [], back="@#f0f0f0", rim="@#f4f4f4", round=((.13, .06), (.13, .055)) if l < 2 else (0, 0)); c = "#c3c7c9"; l == 1 and slot(b, fn, -.13, L-.066, .13, L-.045, .005)
     for s in (-1, 1): bent(b, [(s*.232, -.228, .010), (s*.196, -.185, .424), (s*.190, .130, .417), (s*.222, .262, .010)], .0095, "chrome", c, fillet=.040); foot(b, (s*.232, -.228, 0), .0125, .020); foot(b, (s*.222, .262, 0), .0125, .020)
     if l < 2:
         for y in (-.130, .085): rod(b, (-.193, y, .4195), (.193, y, .4195), .0085, (8, 5)[l], "chrome", c, False)
@@ -179,26 +184,41 @@ def _(b, l):
     n = (10, 6, 4)[l]; ft = [(s*.225, y, 0) for s in (-1, 1) for y in (-.225, .235)]; hd = [(s*.135, y, .405) for s in (-1, 1) for y in (-.125, .125)]
     for f, h in zip(ft, hd):
         d = (Vector(h)-Vector(f)); L_ = d.length; q = d.to_track_quat("Z", "Y").to_euler(); a = [math.degrees(v) for v in q]
-        b.lathe([(.0105, 0), (.0135, L_*.35), (.0150, L_*.80), (.0140, L_)], n, f, a, "wood", BEECH, "both" if l == 0 else "top"); b.box(.030, .040, .024, (h[0]*.97, h[1]*.97, .398), mat="panel", color=BLACK, bevel=.003 if l == 0 else 0) if l < 2 else None
+        wlathe(b, [(.0105, 0), (.0135, L_*.35), (.0150, L_*.80), (.0140, L_)] if l < 2 else [(.0105, 0), (.0145, L_)], n, f, a, U["wood"], BEECH, "both" if l == 0 else "top", off=.1+.4*(f[0] > 0)); b.box(.030, .040, .024, (h[0]*.97, h[1]*.97, .398), mat="panel", color=BLACK, bevel=.003 if l == 0 else 0) if l < 2 else None
     if l < 2:
         p = [tuple(Vector(f).lerp(Vector(h), .66)) for f, h in zip(ft, hd)]; e = [tuple(Vector(f).lerp(Vector(h), .97)) for f, h in zip(ft, hd)]
         for i, j in ((0, 1), (1, 3), (3, 2), (2, 0)): rod(b, p[i], e[j], .0032, (6, 3)[l], "panel", BLACK, False); rod(b, p[j], e[i], .0032, (6, 3)[l], "panel", BLACK, False)
+
+
+@P("indoor", "chair-mono", "S", tint="한 덩어리 플라스틱 #f1f1ee(흰색), #3f6f5a(녹색), #a8493a(벽돌)", use="합주실, 야외 행사")
+def _(b, l):
+    """한 덩어리 플라스틱 팔걸이 의자: 등받이 세로 틈, 넓은 팔걸이, ㄱ자 단면 다리. 0.56 x 0.54 x 0.80"""
+    c = TINT; e = "@#e4e4e4"; t = .0045
+    seat = lambda x, y: (x*(1+.10*(-y/.42)), y-.02, .425-.014*(1-(2*x/.43)**2)*(1-(2*y/.42)**2)-.020*max(0, -y/.21-.5)**2/.25+.006*(2*x/.43)**2)
+    shell(b, seat, grid(.43, (6, 4, 2)[l], .05 if l < 2 else 0), grid(.42, (6, 4, 2)[l], .04 if l < 2 else 0), t, "plastic", c, rim=e, back=e, round=(.05, .04))
+    ta = math.tan(rad(15)); fn = lambda x, z: (x*(1+.05*z/.40), .185+ta*z-.040*(2*x/.44)**2+.030, .415+z); xs = [-.22, -.165, -.135, -.115, -.085, -.065, -.035, -.015, .015, .035, .065, .085, .115, .135, .165, .22] if l == 0 else grid(.44, (4, 2)[l-1]); zs = [0, .07, .30, .345, .375] if l == 0 else [0, .30, .375] if l == 1 else [0, .375]
+    shell(b, fn, xs, zs, t, "plastic", c, skip=[(i, 1) for i in (2, 4, 6, 8, 10, 12)] if l == 0 else [], rim=e, back=e, round=((0, 0), (.055, .075)) if l < 2 else (0, 0)); l == 1 and [slot(b, fn, x-.012, .075, x+.012, .30, t) for x in (-.125, -.075, -.025, .025, .075, .125)]
+    for s in (-1, 1):
+        # 팔걸이: 앞다리에서 솟아 등판 옆으로
+        p = spline([(s*.245, -.215, .40), (s*.262, -.205, .600), (s*.266, -.130, .638), (s*.262, .05, .640), (s*.236, .245, .640)], (4, 2, 1)[l]); b.sweep([(-.027, -.003), (.027, -.003), (.024, .003), (-.024, .003)], p, mat="plastic", color=c, up=(0, -.5, 1), smooth=60)
+        for y0, y1, x0, x1 in ((-.215, -.255, .232, .262), (.190, .255, .212, .236)):  # ㄱ자 다리
+            q = 1 if y0 < 0 else -1; V = [(s*(x0-.040), y0, .418), (s*x0, y0, .418), (s*x0, y0+q*.045, .418), (s*(x1-.022), y1, 0), (s*x1, y1, 0), (s*x1, y1+q*.026, 0)]; F = [[0, 1, 4, 3], [1, 2, 5, 4]]; f = [g if (s*q > 0) else g[::-1] for g in F]; b.raw(V, f, "plastic", c, 30); b.raw(V, [g[::-1] for g in f], "plastic", e, 30)
 
 
 # ── 도서관 ─────────────────────────
 @P("indoor", "chair-lib", "S", tint="나무 #c79c69(너도밤나무), #a97a49(참나무), #6e4a30(짙은 나무)", use="열람 책상 앞. 자리 폭 0.60~0.90")
 def _(b, l):
     """도서관 나무 의자: 통나무 뼈대, 휜 등받이 두 단, 먹색 인조가죽 방석. 0.46 x 0.52 x 0.82"""
-    c = TINT; q = .004 if l == 0 else 0
+    c = TINT; q = .004 if l == 0 else 0; g = U["wood"]; pf = lambda w, h: [(-w/2, -h/2), (w/2, -h/2), (w/2, h/2), (-w/2, h/2)] if not q else [(-w/2+q, -h/2), (w/2-q, -h/2), (w/2, -h/2+q), (w/2, h/2-q), (w/2-q, h/2), (-w/2+q, h/2), (-w/2, h/2-q), (-w/2, -h/2+q)]
     for s in (-1, 1):
-        P_ = fillets([(s*.200, .245, 0), (s*.200, .185, .43), (s*.196, .268, .82)], .25, (3, 1, 0)[l]); b.sweep([(-.013, -.019), (.013, -.019), (.013, .019), (-.013, .019)] if not q else [(-.013+q, -.019), (.013-q, -.019), (.013, -.019+q), (.013, .019-q), (.013-q, .019), (-.013+q, .019), (-.013, .019-q), (-.013, -.019+q)], P_, mat="wood", color=c, up=(0, 1, 0), smooth=50)
-        bar(b, (s*.200, -.215, 0), (s*.196, -.205, .425), .032, .032, "wood", c, (0, 1, 0), bev=q); bar(b, (s*.199, -.195, .395), (s*.199, .180, .395), .020, .055, "wood", c, caps=False); l < 2 and bar(b, (s*.200, -.200, .170), (s*.200, .215, .170), .016, .026, "wood", c, caps=False)
-    bar(b, (-.185, -.206, .395), (.185, -.206, .395), .018, .055, "wood", c, caps=False); bar(b, (-.185, .188, .395), (.185, .188, .395), .018, .055, "wood", c, caps=False)
-    if l < 2: bar(b, (-.188, .010, .170), (.188, .010, .170), .016, .026, "wood", c, caps=False)
+        wsweep(b, pf(.026, .038), fillets([(s*.200, .245, 0), (s*.200, .185, .43), (s*.196, .268, .82)], .25, (3, 1, 0)[l]), g, c, (0, 1, 0), off=.12+.3*(s > 0))
+        wbar(b, (s*.200, -.215, 0), (s*.196, -.205, .425), .032, .032, g, c, (0, 1, 0), bev=q, off=.35-.2*(s > 0)); wbar(b, (s*.199, -.195, .395), (s*.199, .180, .395), .020, .055, g, c, caps=False, off=.4); l < 2 and wbar(b, (s*.200, -.200, .170), (s*.200, .215, .170), .016, .026, g, c, caps=False, off=.2)
+    wbar(b, (-.185, -.206, .395), (.185, -.206, .395), .018, .055, g, c, caps=False, off=.05); wbar(b, (-.185, .188, .395), (.185, .188, .395), .018, .055, g, c, caps=False, off=.3)
+    if l < 2: wbar(b, (-.188, .010, .170), (.188, .010, .170), .016, .026, g, c, caps=False, off=.5)
     cushion(b, .425, .415, .034, (0, -.008, .421), (.035, .020), (3, 2, 1)[l], color="#33302e", mat="rubber", crown=.010, soft=.014)
     for z, h, y in ((.755, .092, .250), (.605, .046, .214)):  # 등받이 널: 뒤로 살짝 휜다
         k = (6, 3, 1)[l]; X = lines(.374, k); bw = lambda x: .022*(1-(x/.187)**2)
-        b.sweep([(-.008, -h/2), (.008, -h/2), (.008, h/2), (-.008, h/2)] if not q else [(-.008, -h/2+q), (-.008+q, -h/2), (.008-q, -h/2), (.008, -h/2+q), (.008, h/2-q), (.008-q, h/2), (-.008+q, h/2), (-.008, h/2-q)], [(x, y+bw(x), z) for x in X], mat="wood", color=c, up=(0, .2, 1), caps=False, smooth=50)
+        wsweep(b, pf(.016, h), [(x, y+bw(x), z) for x in X], g, c, (0, .2, 1), False, off=.1 if h > .06 else .45)
 
 
 # ── 스툴 ─────────────────────────

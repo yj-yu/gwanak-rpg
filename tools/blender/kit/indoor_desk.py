@@ -76,25 +76,27 @@ def bx(b, y0, z0, y1, z1, x0=0., x1=0., f0=0., f1=1., mat="panel", color=FRAME, 
     return ext(b, P_, "x", x0, x1, (f0, 0, .5), (f1, 0, .5), mat, color, caps)
 
 
-@P("indoor-desk", "desk-flip", "M", nominal=(1.5, .2, 1), stretch="x", tint="상판 #f0efeb(흰색), #d9c4a0(메이플)", use="평면 강의실 2인 책상 1.5m, 3인 1.8m. 줄 간격 1.35. 의자 chair-class")
+@P("indoor-desk", "desk-flip", "M", nominal=(1.5, .73, .60), stretch="xyz", tint="상판 #f0efeb(흰색), #d9c4a0(메이플)", use="size [폭, 0.73, 깊이 0.45~0.70]. 평면 강의실 2인 1.5 x 0.6, 3인 1.8. 줄 간격 1.35. 의자 chair-class")
 def _(b, l):
-    """접이식 연수 책상: 깊이 0.60, 높이 0.73, 24mm 라미네이트 상판, 상아색 앞가림판, 회색 각관 다리와 잠금 바퀴, 접는 경첩"""
-    D, H, T = .60, .730, .024; top = H-T; c = "#8f9497"; k = .003 if l == 0 else 0
-    slab(b, 0, D, T, (0, 0, top), .020, .0016, (3, 2, 0)[l], mat="plastic", color=TINT, edge="#6f7376", edgemat="plastic", under="#c9c7c0", stx=True)
+    """접이식 연수 책상: 높이 0.73, 24mm 라미네이트 상판, 상아색 앞가림판, 회색 각관 다리와 잠금 바퀴, 접는 경첩. 폭과 깊이가 늘어난다"""
+    H, T = .730, .024; top = H-T; c = "#8f9497"; k = .003 if l == 0 else 0; b.anchor(.5, 0, .5)
+    slab(b, 0, 0, T, (0, 0, top), .020, .0016, (3, 2, 0)[l], mat="plastic", color=TINT, edge="#6f7376", edgemat="plastic", under="#c9c7c0", stx=True, sty=True)
     for ax, s in ((0, 1), (1, -1)):
-        x = s*.145; b.anchor(ax, 0, .5); yb = .045
-        bar(b, (x, -.255, .083), (x, .255, .083), .030, .040, "panel", c, bev=k); bar(b, (x, yb, .083), (x, yb, top-.055), .055, .035, "panel", c, up=(1, 0, 0), caps=False, bev=k)
-        for y in (-.245, .245):
-            if l == 0: b.cyl(.010, .014, (x, y, .052), mat="chrome", color="#9a9ea1", n=8, caps="none"); b.box(.016, .030, .006, (x, y+(.030 if y > 0 else -.030), .058), (0, 0, 0), "plastic", "#b3423a", .002)
-            caster(b, (x, y, 0), 10+s*20+y*140, .025, .018, .006)
+        x = s*.145; yb = .045; ext(b, [(.063, x-.015), (.063, x+.015), (.103, x+.015), (.103, x-.015)], "y", .045, -.045, (ax, 0, 0), (ax, 0, 1), "panel", c); b.anchor(ax, 0, .5); bar(b, (x, yb, .083), (x, yb, top-.055), .055, .035, "panel", c, up=(1, 0, 0), caps=False, bev=k)
+        for ay, q in ((0, 1), (1, -1)):
+            b.anchor(ax, 0, ay); y = q*.055
+            if l == 0: b.cyl(.010, .014, (x, y, .052), mat="chrome", color="#9a9ea1", n=8, caps="none"); b.box(.016, .030, .006, (x, y-q*.030, .058), (0, 0, 0), "plastic", "#b3423a", .002)
+            caster(b, (x, y, 0), 10+s*20+ax*90+ay*60, .025, .018, .006)
+        b.anchor(ax, 0, .5)
         if l < 2:  # 경첩 뭉치와 손잡이
             b.box(.052, .150, .030, (x, yb, top-.034), mat="plastic", color=BLACK, bevel=k); b.box(.040, .060, .040, (x, yb, top-.070), mat="plastic", color=BLACK, bevel=k); b.box(.014, .070, .008, (x+s*.030, yb-.045, top-.050), (12, 0, 0), "plastic", "#b3423a", .002 if l == 0 else 0)
         else: b.box(.05, .15, .05, (x, yb, top-.052), mat="plastic", color=BLACK, open="+z")
     bx(b, yb-.012, .600, yb+.012, .640, .145, -.145, color=c, caps=False, bev=k)
-    # 앞가림판: 상아색 판과 매다는 쇠
-    bx(b, .232, .385, .244, .675, .150, -.150, mat="plastic", color="#e6e1d3", bev=.0012)
+    # 앞가림판: 뒤쪽 끝에서 6cm 안. 상아색 판과 매다는 쇠
+    q = .0012 if l == 0 else 0; y0, y1 = -.068, -.056; P_ = [(y0+q, .385), (y1-q, .385), (y1, .385+q), (y1, .675-q), (y1-q, .675), (y0+q, .675), (y0, .675-q), (y0, .385+q)] if q else [(y0, .385), (y1, .385), (y1, .675), (y0, .675)]
+    ext(b, P_, "x", .150, -.150, (0, 0, 1), (1, 0, 1), "blind", "#e6e1d3")
     if l < 2:
-        for ax, s in ((0, 1), (1, -1)): b.anchor(ax, 0, .5); b.box(.030, .003, .110, (s*.26, .230, top-.110), mat="panel", color=c); b.box(.030, .050, .003, (s*.26, .206, top-.003), mat="panel", color=c)
+        for ax, s in ((0, 1), (1, -1)): b.anchor(ax, 0, 1); b.box(.030, .003, .110, (s*.26, -.070, top-.110), mat="panel", color=c); b.box(.030, .050, .003, (s*.26, -.094, top-.003), mat="panel", color=c)
 
 
 @P("indoor-desk", "desk-row", "S", nominal=(1.65, .2, 1), stretch="x", tint="상판과 앞가림 #d2b084(단풍나무), #c08a52(주황빛 갈색), #2b2d2f(검정)", use="계단식 강의실. 좌석 0.55 마다 row-seat 한 개(의자는 상판 가운데에서 앞으로 0.42). 휘어진 줄은 1.1~1.65 토막을 조금씩 돌려 잇는다")
@@ -189,7 +191,7 @@ def _(b, l):
     D, H, T = .70, .720, .025; top = H-T; k = .003 if l == 0 else 0
     slab(b, 0, D, T, (0, 0, top), .010, .002, (2, 1, 0)[l], mat="plastic", color=TINT, edge="@#d2ccc0", under="#bdb9b0", stx=True)
     for ax, s in ((0, 1), (1, -1)): tleg(b, l, ax, s*.050, .64, top, "#c5c8ca", (.028, .070), (.050, .028))
-    bx(b, .270, .300, .288, top, .066, -.066, mat="plastic", color="#d6d3ca", bev=.0015)
+    bx(b, .270, .300, .288, top, .066, -.066, mat="blind", color="#d6d3ca", bev=.0015)
     # 서랍: 오른쪽 상판 밑
     b.anchor(1, 0, .5); x, w, d = -.300, .395, .560; y = -.030; h0, h1 = .070, .640; c = "#dfddd6"
     b.box(w, d, h1-h0, (x, y, h0), mat="panel", color=c, bevel=k*.7)
@@ -242,7 +244,7 @@ def _(b, l):
 # ── 실험실 ─────────────────────────
 def lab(b, l, sides, nf, sink=False, rack=True):
     """실험대: 검은 상판, 걸레받이, 문짝과 서랍. nf 는 한 쪽을 나누는 칸 수. 칸도 길이를 따라 늘어난다"""
-    two = len(sides) == 2; D = .75; H = .85; T = .025; y0 = 0 if two else .375; k = .002 if l == 0 else 0; top = "#2c2f32"; body_ = "#d9dbdb"; c = TINT
+    two = len(sides) == 2; D = .75; H = .80; T = .025; y0 = 0 if two else .375; k = .002 if l == 0 else 0; top = "#2c2f32"; body_ = "#d9dbdb"; c = TINT
     ya, yb = (y0-D, y0+D) if two else (y0-D, y0)
     if not sink: bx(b, ya, H-T, yb, H, 0, 0, mat="tile", color=top, bev=.004)
     else:  # 개수대 자리를 비운다
@@ -251,12 +253,12 @@ def lab(b, l, sides, nf, sink=False, rack=True):
         b.raw(V, [[4+i, 4+(i+1) % 4, (i+1) % 4, i] for i in range(4)]+[[4, 5, 6, 7]], "tile", "#1f2224", 20); l < 2 and b.cyl(.022, .003, (0, yc, H-.235), mat="stainless", color=STEEL, n=(12, 7)[l], caps="top")
         g = spline([(0, yb-.085, H), (0, yb-.085, H+.27), (0, yb-.15, H+.345), (0, yb-.235, H+.325), (0, yb-.245, H+.27)], (4, 2, 1)[l]); b.tube(g, .010, (8, 5, 4)[l], "chrome", CHROME, caps=True); b.lathe([(.024, 0), (.022, .05), (.012, .06)], (12, 7, 5)[l], (0, yb-.085, H), mat="chrome", color=CHROME, caps="none"); l < 2 and rod(b, (.02, yb-.085, H+.035), (.085, yb-.095, H+.055), .006, None, "chrome", CHROME)
     for q in sides:
-        yf = y0+q*(D-.055); yk = y0+q*(D-.11); lo, hi = sorted((yf, y0+q*.0)); bx(b, lo, .10, hi, H-T, .012, -.012, mat="panel", color=body_, caps=True) if not sink else bx(b, lo, .10, hi, .58, .012, -.012, mat="panel", color=body_, caps=True)
-        if sink: [bx(b, lo, .58, hi, H-T, a, e, f0, f1, "panel", body_) for f0, f1, a, e in ((0, .5, .012, -.285), (.5, 1, .285, -.012))]; bx(b, *sorted((yf, yf-q*.01))[:1], .58, sorted((yf, yf-q*.01))[1], H-T, -.29, .29, .5, .5, "panel", body_)
+        yf = y0+q*(D-.055); yk = y0+q*(D-.11); lo, hi = sorted((yf, y0+q*.0)); bx(b, lo, .10, hi, H-T, .012, -.012, mat="panel", color=body_, caps=True) if not sink else bx(b, lo, .10, hi, .53, .012, -.012, mat="panel", color=body_, caps=True)
+        if sink: [bx(b, lo, .53, hi, H-T, a, e, f0, f1, "panel", body_) for f0, f1, a, e in ((0, .5, .012, -.285), (.5, 1, .285, -.012))]; bx(b, *sorted((yf, yf-q*.01))[:1], .53, sorted((yf, yf-q*.01))[1], H-T, -.29, .29, .5, .5, "panel", body_)
         lo, hi = sorted((yk, y0+q*.0)); bx(b, lo, 0, hi, .10, .03, -.03, mat="dark", color="#2b2d2f", caps=False)
         for i in range(nf):
             f0, f1 = i/nf, (i+1)/nf; m0, m1 = (.014 if i == 0 else .0025), (-.014 if i == nf-1 else -.0025); y1, y2 = sorted((yf, yf+q*.018)); drawer = i % 2 == 1
-            rows = ((.108, .335), (.341, .575), (.581, H-T-.008)) if drawer else ((.108, .635), (.641, H-T-.008))
+            rows = ((.108, .320), (.326, .545), (.551, H-T-.008)) if drawer else ((.108, .585), (.591, H-T-.008))
             for r, (z0, z1) in enumerate(rows):
                 bx(b, y1, z0, y2, z1, m0, m1, f0, f1, "panel", c, caps=l < 2, bev=k)
                 if l < 2:
@@ -286,13 +288,13 @@ def _plugface(b, l, x, y, z, q):
 
 @P("indoor-desk", "lab-bench", "L", nominal=(3.0, .2, 1), stretch="x", tint="문짝과 서랍 #e9ebea(흰색), #7f9db5(하늘), #8fae9b(연두)", use="방 가운데 섬. size[0] 2.4~3.6. 의자 stool-lab")
 def _(b, l):
-    """실험대(양면 섬): 깊이 1.50, 상판 높이 0.85 의 검은 내약품 상판, 문짝과 서랍, 가운데 시약대 두 단과 콘센트 띠"""
+    """실험대(양면 섬): 깊이 1.50, 상판 높이 0.80 의 검은 내약품 상판, 문짝과 서랍, 가운데 시약대 두 단과 콘센트 띠"""
     lab(b, l, (-1, 1), 4)
 
 
 @P("indoor-desk", "lab-wall", "M", nominal=(1.8, .2, 1), stretch="x", tint="lab-bench 와 같다", use="벽에 붙인다(뒷면 z=-0.375). size[0] 1.2~2.4")
 def _(b, l):
-    """벽 실험대: 깊이 0.75, 상판 높이 0.85, 문짝과 서랍, 시약 선반과 콘센트"""
+    """벽 실험대: 깊이 0.75, 상판 높이 0.80, 문짝과 서랍, 시약 선반과 콘센트"""
     lab(b, l, (-1,), 2)
 
 

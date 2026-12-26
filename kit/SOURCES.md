@@ -43,3 +43,11 @@ ambientCG(CC0): [LeafSet011](https://ambientcg.com/a/LeafSet011), [LeafSet022](h
 ### in-show, in-show-old, in-show-stage (전시와 공연 실내)
 `tools/blender/kit/in_show.py`, `in_stage.py`, `in_show_atlas.py` 로 모두 직접 만들었다. 남의 모델, 스캔, 사진은 쓰지 않았다.
 옛 책장, 두루마리, 지도, 게시판, 액자 그림, 배너는 코드로 지어낸 것이고 읽히는 글이 없다. 그릇, 석기, 청동기, 옷, 돌사람은 종류와 크기만 흔한 유물에 맞춘 지어낸 모양이다. 치수와 근거는 `project/memory/gwanak-indoor-show.md`.
+
+### indoor, indoor-desk, indoor-store, indoor-fix, indoor-door, indoor-small, indoor-floor (실내 공용 부품 145종)
+모델은 `tools/blender/kit/indoor.py` 와 `indoor_*.py`, 그림판(`indoor*-atlas.webp`)은 `indoor_atlas.py` 로 만든 자체 제작이다. 목록과 놓는 법은 `docs/kit-indoor.md`(만들 때 새로 써진다), 점검은 `node tests/kit-indoortest.js`. 스캔이나 남의 모델, 사진은 쓰지 않았다.
+- 책등은 표지 색과 읽히지 않게 뒤집은 획, 청구기호 라벨 모양만 있는 지어낸 것이다. 잡지 표지는 색면, 화면은 글자 없는 줄, 음식은 도형이다. 상호와 로고, 실제 책과 포스터는 없다. 글자는 규정 표지(소화전, 소화기, 자동심장충격기, 분리수거)와 시계 숫자뿐이고 Noto Sans CJK KR(SIL OFL 1.1)로 구웠다.
+- 비상구 유도등은 달려 나가는 사람 표준 도안의 꼴을 기억에 따라 도형으로 다시 그린 것이다(공식 도안 파일과 대 보지는 못했다).
+- 근거가 있는 치수: 천장 카세트 본체 840 x 288 x 840, 앞판 950 x 35 x 950([제조사 제원](https://www.lge.co.kr/system-air-conditioners/tw1000a2hl)), 옥내소화전함 1200 x 650 x 180([판매처 규격](http://www.nofire.co.kr/m/product.html?branduid=127)), LED 판등 595 x 595 와 1195 x 295([제품 규격](https://luminlighting.en.made-in-china.com/product/hOjEVPzrZRWX/China-295X295-595X595-1195X295-1195X595-40W-48W-LED-Panel-Lights-for-Office-Lighting.html)), 중앙 실험대 깊이 1500, 높이 800([가천대 구매 규격서](https://www.gachon.ac.kr/bbs/buying/357/106526/download.do)), 사무 책상 깊이 700~800, 높이 720 과 캐비닛 깊이 395~425([가구 카탈로그](https://www.fursys.com/download/catalog/office-202103/publication.pdf)), 도서관 의자 앉음 높이와 책상 높이, 1인 자리([대학도서관 가구 연구, 1984](https://koreascience.or.kr/article/JAKO198425720299138.page?lang=ko)).
+- 서울대 방의 모습에서 맞춘 것(담당들이 사진으로 본 기록): 평면 강의실의 흰 상판 접이 책상과 상아색 앞가림판, 검은 메시 의자, 관정관의 흰 틀 메시 의자, 계단식 강의실의 합판 접이 의자, 긴 녹칠판, 매입 LED 막대등.
+- 나머지(의자, 소파, 서가 단 간격, 게이트, 단말기, 문, 창, 작은 물건)는 국내에서 흔한 제품 크기로 추정했다. 학교의 특정 제품을 잰 값이 아니다.
