@@ -402,14 +402,14 @@ function* build(c,id,seed,L,p,at,S,bd){
     }
     for(let i=0;i<=bays;i++){const z=f+.25+i*span,a=Math.max(f,z-cw/2),b=Math.min(D/2,z+cw/2);B(.24,H,b-a,wall,-W/2+.12,H/2,(a+b)/2);c.solid(-W/2,-W/2+.24,a,b);}
     // 창밖 관악 산기슭
-    const far=basic(c.tex(c.low?512:1024,256,(g,w,h)=>{
-      g.scale(w/1024,1);const q=g.createLinearGradient(0,0,0,h);
+    const hill=c.tex(c.low?512:1024,256,()=>{}),far=basic(hill);{const g=hill.image.getContext("2d"),h=256;// 조금씩 그리며 쉰다
+      g.scale((c.low?512:1024)/1024,1);const q=g.createLinearGradient(0,0,0,h);
       q.addColorStop(0,"#9cc4e4");q.addColorStop(.5,"#e6f0ee");q.addColorStop(1,"#dbe1b4");paint(g,q,0,0,1024,h);
       for(let k=0;k<3;k++)for(let i=0;i<1024;i+=2)paint(g,["#a9bcbc","#8fa695","#6f8a6c"][k],i,86+27*k+17*Math.sin(.017*i+k)+12*Math.cos(.037*i+seed%7)+2*random(),2,200);
-      for(let b=0;b<8;b++){const x=b*147-30,y=140+random()*52;paint(g,"#cbc7b2",x,y,108,140);paint(g,"#eeeedd",x-2,y,112,4);
+      yield;for(let b=0;b<8;b++){const x=b*147-30,y=140+random()*52;paint(g,"#cbc7b2",x,y,108,140);paint(g,"#eeeedd",x-2,y,112,4);
         for(let i=0;i<10;i++)for(let j=0;j<6;j++)paint(g,random()<.2?"#a7bbba":"#7c9098",x+5+i*10,y+10+j*17,6.5,10);}
-      for(let i=0;i<2600;i++){const x=random()*1024,y=206+64*random()+14*Math.sin(x*.025);g.beginPath();g.arc(x,y,2+random()*11,0,PI*2);g.fillStyle=["#617e50","#819451","#95a853","#67864a","#789748"][i%5];g.fill();}
-    }));
+      for(let i=0;i<2600;i++){if(i%240===0)yield;const x=random()*1024,y=206+64*random()+14*Math.sin(x*.025);g.beginPath();g.arc(x,y,2+random()*11,0,PI*2);g.fillStyle=["#617e50","#819451","#95a853","#67864a","#789748"][i%5];g.fill();}
+    hill.needsUpdate=true;}
     yield;F(46,11.5,far,-W/2-9,3.4,0,{ry:HALF});
     // 복도 쪽 벽과 문 둘
     const high=type==="old"?[-1.6,.35,2.3].map(z=>[z-.72,z+.72,2.12,H-.28]):[];

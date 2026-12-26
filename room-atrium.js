@@ -145,13 +145,13 @@ function* build(c,q){
   part("umb-bag",1.75,0,b-.42,{yaw:pi});solid(1.5,2.0,b-.6,b);
   // 문밖 포장과 산기슭
   const ground=c.surf("granite",{c:0xa7a39b});panel(60,12,ground,0,-.02,b+TK+6,{rx:-HP});if(modern)panel(12,60,ground,-W/2-TK-6,-.021,0,{rx:-HP});
-  const view=basic(0xffffff,tex(c.low?512:1024,256,(g,w,h)=>{
-    g.scale(w/1024,1);const sky=g.createLinearGradient(0,0,0,h);
+  const hill=tex(c.low?512:1024,256,()=>{}),view=basic(0xffffff,hill);{const g=hill.image.getContext("2d"),h=256;// 조금씩 그리며 쉰다
+    g.scale((c.low?512:1024)/1024,1);const sky=g.createLinearGradient(0,0,0,h);
     sky.addColorStop(0,"#9cc4e4");sky.addColorStop(.5,"#e8f1ef");sky.addColorStop(1,"#dbe1b4");g.fillStyle=sky;g.fillRect(0,0,1024,h);
     for(let k=0;k<3;k++){g.fillStyle=["#a9bcbc","#8fa695","#6f8a6c"][k];for(let i=0;i<1024;i+=2)g.fillRect(i,92+27*k+17*Math.sin(.017*i+k)+12*Math.cos(.037*i+seed%7)+2*rnd(),2,200);}
-    for(let k=0;k<6;k++){const x=k*190-40+rnd()*40,y=132+rnd()*36;g.fillStyle="#c5c1b1";g.fillRect(x,y,128,140);g.fillStyle="#8b9ca4";for(let i=0;i<8;i++)for(let j=0;j<5;j++)g.fillRect(x+7+i*15,y+10+j*17,10,10);}
-    for(let i=0;i<2600;i++){const x=rnd()*1024,y=206+50*rnd()+12*Math.sin(x*.025);g.beginPath();g.arc(x,y,2+rnd()*11,0,pi*2);g.fillStyle=["#617e50","#819451","#95a853","#67864a","#789748"][i%5];g.fill();}
-  }));
+    yield;for(let k=0;k<6;k++){const x=k*190-40+rnd()*40,y=132+rnd()*36;g.fillStyle="#c5c1b1";g.fillRect(x,y,128,140);g.fillStyle="#8b9ca4";for(let i=0;i<8;i++)for(let j=0;j<5;j++)g.fillRect(x+7+i*15,y+10+j*17,10,10);}
+    for(let i=0;i<2600;i++){if(i%240===0)yield;const x=rnd()*1024,y=206+50*rnd()+12*Math.sin(x*.025);g.beginPath();g.arc(x,y,2+rnd()*11,0,pi*2);g.fillStyle=["#617e50","#819451","#95a853","#67864a","#789748"][i%5];g.fill();}
+  hill.needsUpdate=true;}
   panel(52,12,view,0,4.2,b+12,{ry:pi});panel(52,12,view,-W/2-12,4.2,0,{ry:HP});
 
   yield;
