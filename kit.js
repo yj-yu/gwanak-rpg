@@ -336,7 +336,7 @@ class Family{
    그림(아틀라스)이 있으면 그림까지 올라간 뒤에 보인다. 묶음마다 한 프레임에 하나씩만 */
 let warmAt=0;
 function precompile(f,set,scene){
-  const r=API._r,cam=API.camera||window.__g?.camera;if(!r||!cam)return [];
+  const r=API._r,cam=API.camera||window.__g?.camera;if(!r?.compile||!r.getRenderTarget||!cam)return [];
   const old=r.getRenderTarget(),[mat,depth,glass]=set,tmp=new T.Group(),a=new T.Mesh(f.geo,mat);let sun=null;a.receiveShadow=true;tmp.add(a);if(glass){const g=new T.Mesh(f.geo,glass);g.receiveShadow=true;tmp.add(g);}
   scene.traverse(o=>{if(o.isDirectionalLight&&o.castShadow&&o.shadow.map)sun=o;});
   try{
