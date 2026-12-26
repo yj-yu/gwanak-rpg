@@ -303,7 +303,8 @@ function archiveWalk(R,scene,mat){
   },mat);
   const A=Solids();
   for(let i=1;i<out.length;i++){
-    const p=out[i-1](6.2),q=out[i](6.2),a=[p[0],y(...p),p[1]],b=[q[0],y(...q),q[1]],u=[(q[0]-p[0])/2,(q[1]-p[1])/2];
+    const p=out[i-1](6.2),q=out[i](6.2);if(window.Survey&&!Survey.off&&(p[1]+q[1])/2<-41)continue;// 난간은 남쪽 절반에만 있다(로드뷰 답사 2026-12-26)
+    const a=[p[0],y(...p),p[1]],b=[q[0],y(...q),q[1]],u=[(q[0]-p[0])/2,(q[1]-p[1])/2];
     A.box(a[0],a[1]-.1,a[2],.05,1.15,.05,[1,0],"#1b1d1f");
     for(const h of [.98,.14])A.beam([a[0],a[1]+h,a[2]],[b[0],b[1]+h,b[2]],.045,.045,"#1b1d1f");
     for(let k=1;k<(LOW?5:12);k++){const t=k/(LOW?5:12);A.box(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t+.16,a[2]+(b[2]-a[2])*t,.018,.84,.018,[1,0],"#1b1d1f");}

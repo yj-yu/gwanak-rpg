@@ -171,7 +171,7 @@ body.touch #hint kbd,body.touch .keys{display:none}
 <button id="hint" class="panel" type="button" hidden></button>
 <div id="card" class="panel" hidden role="dialog" aria-live="polite"><div class="who" id="cwho"></div><div id="cbody"></div><div class="acts" id="cacts"></div></div>
 
-<script src="three.min.js"></script><script src="scene-rest.js"></script>
+<script src="three.min.js"></script><script src="scene-rest.js"></script><script src="mem-diet.js"></script><!-- 메모리 줄이기: 텍스처 압축(tex-pack.js), 올린 뒤 남은 원본과 임시 배열 비우기, ?diet=0 끄기 (mem-diet.js) -->
 <script src="indoor-access.js"></script>
 <script src="fleet-specs.js"></script><script src="fleet-coast.js"></script><script src="fleet-roadster.js"></script><script src="fleet-details.js"></script><script src="fleet-shuttle.js"></script><script src="fleet-generic.js"></script><script src="fleet-models.js"></script>
 <script src="building-geometry.js"></script>
@@ -626,7 +626,7 @@ function groundWalkway(road,i){
   const tag=surveyWays[i]||{};
   // A mapped crossing also includes the approach between the carriageway and the sidewalk.
   // Its ground-level paving sits under the raised street, paint and kerbs.
-  return !road.tu&&(!tag.bridge||tag.bridge==="no")&&tag.area!=="yes";
+  return !road.tu&&(!tag.bridge||tag.bridge==="no")&&tag.area!=="yes"&&!window.Survey?.hidden?.(i);
 }
 function isDirtTrail(road,i){
   return groundWalkway(road,i)&&/^(footway|path|track|pedestrian)$/.test(road.t)&&trailSurfaces.has(walkwaySurface(road,i));
@@ -640,7 +640,7 @@ window.CampusWalkways={width:walkwayWidth,surface:walkwaySurface,isDirtTrail,pav
 const modelTrails=new URLSearchParams(location.search).get("roads")!=="0",miniTrails=new Map();
 for(let i=0;i<D.r.length;i++){
   const r=D.r[i],tag=surveyWays[i]||{};
-  if(r.tu||!walkwayWidths[r.t]||tag.footway==="crossing")continue;
+  if(r.tu||!walkwayWidths[r.t]||tag.footway==="crossing"||window.Survey?.hidden?.(i))continue;
   const surface=walkwaySurface(r,i),paving=pavedSurface(r,i),plaza=tag.area==="yes"&&r.t==="pedestrian"&&!tag.bridge;
   if(modelTrails&&(isDirtTrail(r,i)||paving||plaza)){
     // Draw modelled paths on the minimap without baking a blurry fringe onto the terrain.
