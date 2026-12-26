@@ -12,7 +12,7 @@ const CARREL=8;// 이 줄 뒤쪽 여섯 자리씩은 칸막이 좌석
 const CORE=[-8.2,6.5,-.95,6.15];// 계단실, 갱, 화장실
 Rooms.register("gw-library",{
   dong:"62",batch:true,first:true,icon:"📚",pitch:.03,far:90,
-  kits:["in-lib","indoor","indoor-desk","indoor-store","indoor-fix","indoor-door"],
+  kits:["in-lib","indoor","indoor-desk","indoor-store","indoor-fix","indoor-door","indoor-floor"],
   n:L("본관 제3A열람실","Main Library Reading Room 3A"),
   sub:L("62동 본관, 225석","Bldg 62, Main Library, 225 seats"),
   enter:L("열람실 들어가기","Enter the reading room"),
@@ -99,17 +99,15 @@ Rooms.register("gw-library",{
 
     /* ── 가운데 덩어리: 계단실, 갱, 화장실 ── */
     const [a0,a1,b0,b1]=CORE;
-    const door=u=>[u-.5,u+.5,0,2.15];// 문짝은 벽 속에 물러나 있어 벽을 비운다
-    wall("x",b0,a0,a1,PI,[door(-5.71),door(-4.69)]);wall("x",b1,a0,a1,0);wall("z",a0,b0,b1,-PI/2);wall("z",a1,b0,b1,PI/2,[door(1.54),door(3.35)]);c.partition(a0,a1,b0,b1);
+    wall("x",b0,a0,a1,PI);wall("x",b1,a0,a1,0);wall("z",a0,b0,b1,-PI/2);wall("z",a1,b0,b1,PI/2);c.partition(a0,a1,b0,b1);
     // 기둥을 감싼 꿀색 나무판. 배치도에서 좌석이 빠진 두 자리에 기둥이 선다
     const column=(x,z,w=.75,d=.75)=>{c.box(w,H-.1,d,clad,x,(H+.1)/2,z);c.box(w+.012,.1,d+.012,base,x,.05,z);};
     for(const [x,z] of [[-9.2,-3.55],[2.89,-3.55]]){column(x,z);c.partition(x-.375,x+.375,z-.375,z+.375);}
     for(const x of [a0+.375,-.85,a1-.375]){column(x,b0,.75,.09);column(x,b1,.75,.09);}
     for(const x of [-15.7,-8.2,-.7,6.8,14.3])column(x,Z1-.07,.75,.16);
     // 계단실 철문 두 짝과 화장실 문
-    for(const x of [-5.71,-4.69])c.part("door-wood",x,0,b0,{yaw:PI,c:0x9aa3a6});
+    c.part("door-steel-2",-5.2,0,b0,{yaw:PI,c:0x8f9497});
     for(const z of [1.54,3.35])c.part("door-wood",a1,0,z,{yaw:PI/2,c:0xb98a55});
-    const beyond=c.mat(0x8f918d,.9);c.panel(2.2,2.3,beyond,-5.2,1.15,b0+.9,{ry:PI});c.panel(2.9,2.3,beyond,a1-.9,1.15,2.45,{ry:PI/2});
     // 게이트 쪽으로 열어 둔 두짝 유리문
     c.part("frame-door",9.2,0,-3.03,{size:[1.6,2.14,1],c:0x8c9094});c.part("frame-door",9.2,0,-3.17,{yaw:PI,size:[1.6,2.14,1],c:0x8c9094});
     for(const s of [-1,1]){const x=9.2+s*.76;c.part("leaf-glass",x,0,-3.58,{yaw:s*PI/2,size:[.76,2.1,1]});c.part("pull-bar",x-s*.012,.85,-3.86,{yaw:-s*PI/2,size:[1,.6,1]});c.solid(x-.03,x+.03,-3.96,-3.1);}
@@ -175,11 +173,8 @@ Rooms.register("gw-library",{
       box(520,0,504,120,"#24405c");say(L("제3A열람실 (가)","Reading Room 3A-1"),548,58,40,"#ffffff","left",450);say("Main Library Reading Room 3A",550,94,21,"#c9d8e6","left",450);
       for(const [x,f,t,e] of [[520,"4F",L("헤리티지 라이브러리","Heritage Library"),"HERITAGE LIBRARY"],[772,"1F",L("지식문화의 전당","SNU Commons"),"SNU COMMONS"]]){box(x,120,252,152,"#2b2f34");box(x+18,206,216,2,"#d8b272");say(f,x+20,190,58,"#ffffff");say(t,x+20,233,20,"#f1e6d2","left",214);say(e,x+20,257,13,"#a8adb2","left",214);}
       for(const [x,col,skirt] of [[520,"#2d5f93",0],[646,"#b2493f",1]]){box(x,272,126,126,"#f7f6f2");g.fillStyle=col;g.beginPath();g.arc(x+63,298,11,0,7);g.fill();g.beginPath();if(skirt){g.moveTo(x+52,313);g.lineTo(x+74,313);g.lineTo(x+88,356);g.lineTo(x+38,356);}else g.rect(x+45,313,36,44);g.fill();box(x+50,357,11,30,col);box(x+66,357,11,30,col);}
-      box(772,272,252,126,"#0d7a46");g.fillStyle="#eafff2";g.beginPath();g.arc(836,302,10,0,7);g.fill();g.save();g.lineCap="round";g.lineWidth=11;g.strokeStyle="#eafff2";for(const p of [[832,318,822,348],[822,348,846,364],[846,364,838,384],[822,348,806,368],[806,368,790,366],[830,322,852,336],[828,322,808,334]]){g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(p[2],p[3]);g.stroke();}g.restore();say(L("비상구","Exit"),874,336,36,"#eafff2","left",140);say("EXIT",876,372,24,"#c5f2d8","left",140);
       // 지어낸 포스터 세 장: 글 대신 색면과 줄
       for(let i=0;i<3;i++){const x=i*173,cols=[["#f2ead8","#d9733f","#2f4a63"],["#dfe8e4","#3f7f6a","#e0b050"],["#ece4ea","#6a4b78","#e08a6a"]][i];box(x+4,308,165,200,cols[0]);g.fillStyle=cols[1];if(i===0){g.beginPath();g.arc(x+86,386,48,0,7);g.fill();}else if(i===1){for(let j=0;j<5;j++)box(x+26+j*26,346+j*9,18,96-j*9,j%2?cols[2]:cols[1]);}else{g.beginPath();g.moveTo(x+24,430);g.lineTo(x+86,336);g.lineTo(x+148,430);g.fill();g.fillStyle=cols[2];g.beginPath();g.arc(x+112,360,16,0,7);g.fill();}for(let j=0;j<4;j++)box(x+24,454+j*11,j%3===2?74:122,4,cols[2]);}
-      // 시계
-      g.save();g.translate(577,455);g.fillStyle="#fbfaf6";g.beginPath();g.arc(0,0,57,0,7);g.fill();g.fillStyle="#22272b";for(let i=0;i<60;i++){g.fillRect(-1,43,2,i%5?4:9);g.rotate(PI/30);}for(const [k,l,q] of [[hour/12,27,5],[hour%1,40,3]]){g.save();g.rotate(k*2*PI);g.fillRect(-q/2,-l,q,l+7);g.restore();}g.restore();
       box(634,398,390,114,"#24405c");say(L("제3A열람실 (나)","Reading Room 3A-2"),658,452,32,"#ffffff","left",300);say("→",984,464,44,"#ffffff","center");say("Reading Room 3A-2",660,484,18,"#c9d8e6","left",300);
     });
     const quads=(list,m,name)=>{const p=[],n=[],u=[],ix=[];for(const [x,y,z,ry,w,h,[a,b,e,f]] of list){const k=p.length/3,cx=Math.cos(ry),sx=Math.sin(ry);for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){p.push(x+cx*i*w/2,y+j*h/2,z-sx*i*w/2);n.push(sx,0,cx);u.push((a+(i+1)/2*e)/1024,1-(b+(1-j)/2*f)/512);}ix.push(k,k+1,k+2,k,k+2,k+3);}
@@ -190,10 +185,15 @@ Rooms.register("gw-library",{
       [a1+E,1.62,.86,PI/2,.2,.2,[520,272,126,126]],[a1+E,1.62,2.67,PI/2,.2,.2,[646,272,126,126]],
       [X1-E,2.42,-.75,-PI/2,1.4,.41,[634,398,390,114]],
       [1.6,1.62,f0,PI,.46,.553,[0,304,173,208]],[2.25,1.62,f0,PI,.46,.553,[173,304,173,208]],[2.9,1.62,f0,PI,.46,.553,[346,304,173,208]]],c.mat(0xffffff,.55,{map:board}),"reading-room-signs");
-    const lit=new T.MeshBasicMaterial({map:board,toneMapped:false});
-    quads([[9.2,2.72,-3.03+E,0,.36,.18,[772,272,252,126]],[-5.2,2.42,f0-.02,PI,.36,.18,[772,272,252,126]],[X1-E,2.42,-8.2,-PI/2,.36,.18,[772,272,252,126]]],lit,"reading-room-exit");
     c.box(1.22,.74,.03,steel,10.95,1.52,-3.03+.008);c.box(2.1,.72,.022,c.surf("felt",{c:0x7f8f86}),2.25,1.62,b0-.006);
-    {const r=new T.CircleGeometry(.19,32),uv=r.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,(577+(uv.getX(i)-.5)*114)/1024,1-(455-(uv.getY(i)-.5)*114)/512);c.cyl(.205,.205,.04,black,-.85,2.45,b0-.06,{rx:PI/2,seg:28});c.add(new T.Mesh(r,c.mat(0xffffff,.55,{map:board})),-.85,2.45,b0-.083,{ry:PI,cast:false});}
+    c.part("clock",-.85,2.45,b0-.045,{yaw:PI,c:0x232527});
+    // 비상구 유도등, 소화전과 소화기, 콘센트와 스위치, 창 밑 냉난방 상자
+    c.part("exit-sign",9.2,2.72,-3.03,{});c.part("exit-sign",-5.2,2.38,b0,{yaw:PI});c.part("exit-sign",X1,2.42,-8.2,{yaw:-PI/2});for(const x of [-13.4,2.6])c.part("exit-hang",x,H-.36,8.95,{yaw:PI/2,size:[1,.36,1]});
+    c.part("hydrant-box",a0,0,4.1,{yaw:-PI/2,c:0xe4e0d4});c.part("extinguisher",a0-.14,0,4.75,{yaw:-PI/2});c.part("extinguisher",8.15,0,-2.86,{});
+    c.part("switch",10.2,1.2,-3.03,{});c.part("thermostat",10.34,1.35,-3.03,{});for(const x of [-6.9,1,4.2])c.part("outlet",x,.3,b0,{yaw:PI});for(const x of [-14.2,-6.6,.9,8.4])c.part("outlet",x,.3,Z1,{yaw:PI});
+    for(const x of north)if(x<7)c.part("fcu",x,0,Z0+.13,{size:[1.7,1,1],c:0xdedcd3});for(const z of west)c.part("fcu",X0+.13,0,z,{yaw:PI/2,size:[1.7,1,1],c:0xdedcd3});
+    c.part("water",-8.42,0,2.2,{yaw:-PI/2,c:0xf1f1ee});c.solid(-8.7,-8.2,2.0,2.4);c.part("sort-4",-8.42,0,.75,{yaw:-PI/2});c.solid(-8.65,-8.2,0,1.5);
+    c.part("cctv-ceil",-2,H,-2.6,{});c.part("cctv-ceil",9.2,H,-6.4,{});for(let i=0;i<9;i++)for(const z of [-7,-2.9,8])c.part(i%3===1?"smoke":"sprinkler",-16+i*3.9+(z>0?1.2:0),H,z+.4,{});
     // 반납 수레 둘과 소식지 선반
     c.part("book-truck",6.84,0,5.25,{yaw:PI/2,c:0x5f7f94});c.solid(6.5,7.15,4.85,5.68);c.part("book-truck",-8.55,0,5.3,{yaw:-PI/2,c:0xc9803f});c.solid(-8.9,-8.2,4.9,5.7);
     c.part("mag-rack",a1+.21,0,.22,{yaw:PI/2,c:0xb98d5f});c.solid(a1,a1+.42,-.26,.7);
