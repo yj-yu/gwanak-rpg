@@ -2,7 +2,7 @@
 """실내 빛 굽기: python3 tools/room-bake/bake.py <동[@층][:갈래]> [...] [--rays 1.0] [--keep]
   갈래는 여러 동이 같이 쓰는 방에만: 302:lecture, 220:lab, 14:general
   방을 띄워 모양과 빛깔, 창(c.window), 등(c.lamp), 해(def.sun)를 뽑고(dump.cjs) C 로 짠 광선 추적(bake.c)으로 빛을 구해 room-light/<방 id>.bin.gz 와 index.json 에 적는다. 방 하나에 30초~3분(CPU 둘).
-  방의 배치, 색, 창, 등을 고치면 다시 구워야 한다. 게임은 rooms-look.js 가 읽는다. 밝기는 방마다 평균을 맞추고, 어두운 방은 def.bright(0.5~1.3)로 낮춘다. 방 한가운데가 벽이나 덩어리 속이면 def.bake={env:[x,y,z]} 로 반사 그림을 찍을 자리를 준다.
+  방의 배치, 색, 창, 등을 고치면 다시 구워야 한다. 게임은 rooms-look.js 가 읽는다. 밝기는 방마다 평균을 맞추고, 어두운 방은 def.bright(0.5~1.3)로 낮춘다. 방 한가운데가 벽이나 덩어리 속이면 def.bake={env:[x,y,z]} 로 반사 그림을 찍을 자리를 준다. 천장이 def.h 보다 높은 방은 def.bake.h 로 굽는 높이를 따로 준다.
 파일: 'RLT1', JSON 길이, JSON, 격자 둘(RGBA8: 색의 제곱근 / 치우친 쪽), 지도 그림(webp), 둘레 그림(webp)"""
 import sys,os,json,struct,subprocess,gzip,hashlib,math,argparse,tempfile,fcntl
 from pathlib import Path
@@ -10,8 +10,8 @@ import numpy as np,cv2
 HERE=Path(__file__).resolve().parent;ROOT=HERE.parent.parent;OUT=ROOT/'room-light';OUT.mkdir(exist_ok=True)
 SKY,LAMP,SUN=1.0,1.7,3.2   # 창밖 하늘, 켜진 등(i 1), 해(i 1)의 세기 비율. 등은 바닥 500룩스 남짓, 창가는 그 두세 배가 되게 맞췄다
 def binary():
-    b=Path(tempfile.gettempdir())/'gw-roombake';s=HERE/'bake.c'
-    if not b.exists() or b.stat().st_mtime<s.stat().st_mtime:subprocess.run(['gcc','-O3','-march=native','-ffast-math','-o',str(b),str(s),'-lm','-lpthread'],check=True)
+    s=HERE/'bake.c';b=Path(tempfile.gettempdir())/('gw-roombake-'+hashlib.md5(s.read_bytes()).hexdigest()[:8])  # 작업 폴더마다 bake.c 가 다를 수 있다
+    if not b.exists():subprocess.run(['gcc','-O3','-march=native','-ffast-math','-o',str(b),str(s),'-lm','-lpthread'],check=True)
     return str(b)
 def shelf(sizes,W):
     """지도들을 폭 W 안에 선반처럼 채운다"""

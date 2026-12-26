@@ -88,21 +88,23 @@ function* build(c){
 
   /* ── 천장: 흰 석고와 살이 든 긴 홈. 수장고 쪽은 폭 1.9m 에 열여섯 줄, 아카이브 쪽은 5m 에 마흔다섯 줄 ── */
   const top=(x0,x1,z0,z1,m=gypsum,y=H)=>flat(m,x0,x1,z0,z1,y,true);
+  // 긴 등은 2.4m 안팎으로 나눠 적는다(한 줄로 적으면 구운 빛에 얼룩이 생긴다)
+  function glow(x,y,z,w,d,o){const n=Math.ceil(Math.max(w,d)/2.4),q=w>d;for(let i=0;i<n;i++){const t=(i+.5)/n-.5;c.lamp(x+(q?t*w:0),y,z+(q?0:t*d),q?w/n:w,q?d:d/n,o);}}
+  const spotlight=(x,z,k=.72)=>{c.part("downlight",x,H,z,{s:k,c:0xfff0d6});c.lamp(x,H-.012,z,.16*k,.16*k,{i:8,c:0xfff0d6});};
   function fins(a,b,z,w,n,color){
     const g0=z-w/2,g1=z+w/2,d=.34,y=H+d,x=(a+b)/2;
     top(a,b,g0,g1,groove,y);for(const s of sides)box(b-a,d,.02,groove,x,H+d/2,z+s*(w/2+.01),no);for(const e of [a,b])box(.02,d,w,groove,e+(e===a?-.01:.01),H+d/2,z,no);
     const m=Math.ceil((b-a)/12);for(let i=0;i<n;i++)for(let k=0;k<m;k++)c.part("slat",a+(b-a)*(k+.5)/m,H+.10,g0+.16+(w-.32)*(i+.5)/n,{size:[(b-a)/m-.004,1,1],c:color});
-    for(const s of sides){box(b-a,.03,.05,lit,x,H+.03,z+s*(w/2-.05),no);c.lamp(x,H+.012,z+s*(w/2-.05),b-a,.06,{i:1.7,c:0xfff4e2});}
+    for(const s of sides){box(b-a,.03,.05,lit,x,H+.03,z+s*(w/2-.05),no);glow(x,H+.012,z+s*(w/2-.05),b-a,.06,{i:1.7,c:0xfff4e2});}
   }
   fins(5.3,50.9,aisle,1.9,16,0xe4e0d8);fins(-29.6,-5.3,-5.57,5.0,45,0xaaa69f);
   top(RX,right,aisle+.95,0);top(RX,right,glassZ,aisle-.95);top(RX,5.3,aisle-.95,aisle+.95);top(50.9,right,aisle-.95,aisle+.95);
   top(left,LX,-3.07,0);top(left,LX,-9.824,-8.07);top(left,-29.6,-8.07,-3.07);top(-5.3,LX,-8.07,-3.07);
   top(LX,RX,-9.824,0);
-  for(const z of [-1.5,-6.35])for(let x=7;x<51;x+=1.875)c.part("downlight",x,H,z,{s:.72,c:0xfff0d6});
-  for(const z of [-.95,-8.9])for(let x=-33.6;x<-5.6;x+=1.875)if(z<-5||x>-29)c.part("downlight",x,H,z,{s:.72,c:0xfff0d6});
-  c.lamp(29,H-.01,-1.5,43,.12,{i:.6,c:0xfff0d6});c.lamp(-19.5,H-.01,-8.9,27,.12,{i:.6,c:0xfff0d6});
-  for(const s of sides){box(8.783,.02,.084,lit,0,H-.011,-4.84+s*4.42,no);box(.089,.02,8.778,lit,s*4.4,H-.011,-4.84,no);c.lamp(0,H-.022,-4.84+s*4.42,8.78,.09,{i:1.5,c:0xfff4e2});c.lamp(s*4.4,H-.022,-4.84,.09,8.78,{i:1.5,c:0xfff4e2});}
-  for(const [x,z] of [[-2.2,-3],[2.2,-3],[-2.2,-6.6],[2.2,-6.6]])c.part("downlight",x,H,z,{s:.9,c:0xfff0d6});
+  for(const z of [-1.5,-6.35])for(let x=7;x<51;x+=1.875)spotlight(x,z);
+  for(const z of [-.95,-8.9])for(let x=-33.6;x<-5.6;x+=1.875)if(z<-5||x>-29)spotlight(x,z);
+  for(const s of sides){box(8.783,.02,.084,lit,0,H-.011,-4.84+s*4.42,no);box(.089,.02,8.778,lit,s*4.4,H-.011,-4.84,no);glow(0,H-.022,-4.84+s*4.42,8.78,.09,{i:1.5,c:0xfff4e2});glow(s*4.4,H-.022,-4.84,.09,8.78,{i:1.5,c:0xfff4e2});}
+  for(const [x,z] of [[-2.2,-3],[2.2,-3],[-2.2,-6.6],[2.2,-6.6]])spotlight(x,z,.9);
 
   /* ── 벽과 기둥 ── */
   wall(left,-31.018,.061);wall(LX+.104,-1.176,.061);wall(1.176,right,.061);
@@ -179,8 +181,7 @@ function* build(c){
     for(let i=2;i<=6;i++)box(.7,H+.4,.71,storeWall,axis+i*grid+.05,(H+.4)/2,-10.2,no);
     // 환한 판등 격자
     top(5,right,back,glassZ,storeWall,H+.36);
-    for(let i=0;i<34;i++)for(let j=0;j<5;j++)c.part("light-panel",start+1.0+i*1.27,H+.36,-7.75-j*1.45,{size:[1.18,0,1.30]});
-    for(let j=0;j<5;j++)c.lamp(center,H+.35,-7.75-j*1.45,span-.6,1.2,{i:.95,c:0xfbfdff});
+    for(let i=0;i<34;i++)for(let j=0;j<5;j++){c.part("light-panel",start+1.0+i*1.27,H+.36,-7.75-j*1.45,{size:[1.18,0,1.30]});c.lamp(start+1.0+i*1.27,H+.35,-7.75-j*1.45,1.16,1.28,{i:.95,c:0xfbfdff});}
   }
   spot({id:"case",x:13.68,z:-5.64,r:.928,pick:[14.072,1.015,-6.844,2.532,1.61,.104],
     n:L("보이는 수장고","Visible storage"),
@@ -224,7 +225,7 @@ function* build(c){
     put(-31.02,WL,0,H);put(WR,-4.924,0,H);
     for(let i=0;i<wins;i++){const x=winA+2.5*i;c.part("mb-win",x,0,0,{yaw:pi});c.window(x,1.76,-.01,2.06,1.92,{ry:pi,sky:.55});put(x-1.25,x-1.03,0,H);put(x+1.03,x+1.25,0,H);put(x-1.03,x+1.03,0,.80);put(x-1.03,x+1.03,2.72,H);
       if(i)box(.34,H,.16,plaster,x-1.25,H/2,-.08,no);}
-    box(25,.06,.14,plaster,(WL+WR)/2,2.80,-.10,no);box(24.9,.012,.05,lit,(WL+WR)/2,2.84,-.10,no);c.lamp((WL+WR)/2,2.765,-.10,24.9,.06,{i:1.1,c:0xffedd0});
+    box(25,.06,.14,plaster,(WL+WR)/2,2.80,-.10,no);box(24.9,.012,.05,lit,(WL+WR)/2,2.84,-.10,no);glow((WL+WR)/2,2.765,-.10,24.9,.06,{i:1.1,c:0xffedd0});
     for(let i=0;i<3;i++)c.part("ht-winseat",-25.77+i*8,0,-.17,{yaw:pi,size:[7.96,1,1]});
   }
   solid(-29.709,-5.841,-.974,0);
@@ -235,7 +236,7 @@ function* build(c){
     flat(stone,-35,3,.7,2.75,-.02);flat(oak,-18.65,3,2.75,8.5,-.02);flat(gypsum,-18.65,3,8.5,17,-.02);top(-18.65,3,3.35,17,gypsum,2.7);
     quad(plaster,[[3,2.7,3.35],[-35,2.7,3.35],[-35,8,3.35],[3,8,3.35]]);quad(plaster,[[-18.65,-.02,3.35],[-35,-.02,3.35],[-35,2.7,3.35],[-18.65,2.7,3.35]]);quad(plaster,[[-18.65,-.02,17],[-18.65,-.02,3.35],[-18.65,2.7,3.35],[-18.65,2.7,17]]);quad(plaster,[[3,-.02,17],[-18.65,-.02,17],[-18.65,2.7,17],[3,2.7,17]]);
     for(let i=0;i<8;i++){const x=-1.825-i*4.13;box(.596,2.714,.783,plaster,x,1.357,3.05,no);box(.624,.324,.811,stone,x,.162,3.05,no);}
-    panel(38,3.0,daylight,-16,7.6,1.8,{rx:pi/2});c.lamp(-16,7.5,1.8,38,2.4,{i:night?.1:1.2,c:0xe6eef6});
+    panel(38,3.0,daylight,-16,7.6,1.8,{rx:pi/2});glow(-16,3.4,1.8,38,2.4,{i:night?.1:1.2,c:0xe6eef6});// 지붕 빛은 굽는 높이 안에 둔다
     for(let i=0;i<5;i++)for(const s of sides)card(-3.4-i*5.725+s*.004,3.9,1.75,s*pi/2,1.12,3.36,[840,0,120,360]);
     c.part("gw-rail",-11.81,0,8.08,{});c.part("gw-bench",-11.31,0,6.22,{yaw:pi,size:[3.45,1,1]});c.part("gw-round",-11.37,0,4.92,{});c.part("gw-stair",-7.1,0,5.01,{yaw:pi});
     box(14.1,.045,1.2,oak,-9.94,.7125,11.85,no);for(let j=0;j<5;j++)c.part("gw-trestle",-16.4+j*3.2,0,11.85,{});
@@ -302,7 +303,7 @@ function* build(c){
     for(let j=0;j<30;j++)g.fillRect(39,96+12*j,979,.7);
     g.fillStyle="#1c3948";g.font="bold 33px sans-serif";
     g.fillText(L("도서관이 만나는 높이","Where the libraries meet"),41,65,712);
-    g.font="bold 29px serif";g.textAlign="right";g.fillText(memory.joined?"1975   +   2015":"1975",1009,64);
+    g.font="bold 29px serif";g.textAlign="right";g.fillText(memory.joined?"1975   +   2015":"1975",1009,483);
     const scale=6.61,y=v=>391-(v-91.5)*scale;
     function block(x,wide,floors,color){
       g.fillStyle=color;g.fillRect(x,y(floors.at(-1)),wide,y(floors[0])-y(floors.at(-1)));

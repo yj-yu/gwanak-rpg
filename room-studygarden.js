@@ -20,7 +20,7 @@ const {L}=PlayKit,pi=Math.PI;
 const start=24.25,H=4.5,run=1.25,width=3.32,top=38,gate=17.7;
 const rear=-8.5,front=11.85,left=-79,cross=-56.65,aisle=1.51;
 const study=H+2.4,rest=H+2.7;
-const bands=[-1.56,-.39,.53];
+const bands=[-1.56,-.39,.53],bakeTop=8.4;
 // Facing uphill, the stone stairs take the left side of the wooden seats.
 // Each of the three flights rises 1.5 m. The two landings are level.
 function level(x,z,smooth){
@@ -49,6 +49,7 @@ for(const lowerEntry of [true,false]){
     sub:lowerEntry?L("5번 출입구에서 관정마루를 지나 2층으로","From Gate 5 up the steps to Heritage Lounge"):
       L("2층 관악의 테이블과 빛의 길","Gwanak Table and Path of Light, 2F"),
     bounds:{x0:left,x1:7.45,z0:rear,z1:gate},h:2.4,far:110,level,
+    light:"gw-studygarden",bake:{h:bakeTop,env:[-46,H+1.5,-5.2]},// 두 층은 한 장면이라 구운 빛도 하나다
     spawn:lowerEntry?{x:0,z:gate-1.91,cam:0,pitch:-.021}:{x:-38.86,z:.045,cam:pi/2,pitch:.032},
     passageSpawn:{x:cross,z:6.75,cam:0,pitch:.023},
     cams:lowerEntry?[base,landing,canopy,lift,journal,lower,roof,mainDoor]:[canopy,journal,base,lift,lower,landing,roof,mainDoor],
@@ -160,7 +161,7 @@ function* build(c){
     }
   }
   // 천장 등: 마루 위와 로비
-  const strips=(x0,x1,z,y,n)=>{for(let i=0;i<n;i++)c.part("light-panel",x0+(x1-x0)*(i+.5)/n,y,z,{size:[1.195,0,.295]});c.lamp((x0+x1)/2,y-.012,z,x1-x0,.3,{i:1.2*n/(x1-x0)});};
+  const strips=(x0,x1,z,y,n)=>{for(let i=0;i<n;i++){const x=x0+(x1-x0)*(i+.5)/n;c.part("light-panel",x,y,z,{size:[1.195,0,.295]});c.lamp(x,y-.012,z,1.18,.28);}};
   for(const z of [-1.65,1.65]){strips(-37,-19.5,z,H+3.28,7);strips(-15.5,7,z,3.82,9);}
   for(const z of [6,9,12,15])strips(-2.2,6.8,z,3.82,3);
   spot({id:"base",x:-22.24,z:1.55,r:.92,
@@ -279,13 +280,13 @@ function* build(c){
       const x=p+w*(i+.5);box(w-.34,.012,z1-z0-.3,warm,x,well+.006,0,no);c.lamp(x,well-.004,0,w-.34,z1-z0-.3,{i:1.1,c:0xfff6e8});
       if(i)box(.18,.3,z1-z0,white,p+w*i,well-.13,0,no);
     }
-    const spots=(z,y)=>{let k=0;for(let x=a+.61;x<b-.3;x+=1.79,k++)c.part("downlight",x,y,z,{s:.72,c:0xfff1da});c.lamp((a+b)/2,y-.012,z,b-a-.6,.12,{i:.55,c:0xfff1da});};
+    const spots=(z,y)=>{let k=0;for(let x=a+.61;x<b-.3;x+=1.79,k++){c.part("downlight",x,y,z,{s:.72,c:0xfff1da});c.lamp(x,y-.012,z,.12,.12,{i:8,c:0xfff1da});}};
     for(const z of [-7.0,-5.4,-2.4,2.64])spots(z,study);for(const z of [4.7,7.55])spots(z,rest);
   }
   // 빛의 길: 길을 따라 뻗은 참나무 살, 위는 검정, 긴 선 등 하나와 검은 원통등 한 줄
   soffit(pathL,pathR,rear,8.95,study+.12,dark);
   for(let i=0;i<20;i++)c.part("slat",cross-1.425+i*.15,study+.10,.225,{yaw:pi/2,size:[17.45,1,1],c:0xc49a68});
-  box(.05,.05,17.2,warm,cross-.525,study+.03,.225,no);c.lamp(cross-.525,study,.225,.06,17.2,{i:1.6,c:0xfff3df});
+  box(.05,.05,17.2,warm,cross-.525,study+.03,.225,no);for(let i=0;i<10;i++)c.lamp(cross-.525,study,.225+1.72*(i-4.5),.06,1.7,{i:1.6,c:0xfff3df});
   for(let i=0;i<12;i++){const z=-7.8+i*1.45;cyl(.042,.042,.15,dark,cross+.525,study+.03,z,{cast:false,seg:14});cyl(.032,.032,.006,lit,cross+.525,study-.047,z,{cast:false,seg:14});}
   for(const x of [pathL,pathR])box(.11,.53,5.64,white,x,study+.046,6.13,no);
   // 길 끝의 유리 회의실: 긴 참나무 탁자와 산 풍경 벽
@@ -316,7 +317,7 @@ function* build(c){
   // The masonry and windows of the older building run past the white
   // openings, on a separate rhythm. Their 4F skylight only needs one face.
   const atrium=H+11.44,skyPanel=basic(night?0x3a4658:0xeef3f6);
-  soffit(left,-top,8.95,front,atrium,skyPanel);c.lamp(left+W/2,atrium-.02,10.4,W,2.8,{i:night?.15:1.5,c:0xe6eef6});
+  soffit(left,-top,8.95,front,atrium,skyPanel);for(let i=0;i<16;i++)c.lamp(left+W*(i+.5)/16,bakeTop+.4,10.4,W/16-.1,2.7,{i:night?.15:1.5,c:0xe6eef6});// 지붕 빛은 굽는 높이 바로 위에 둔다
   longWall(oldWall,-top,left,front,H,atrium);
   longWall(plaster,left,-top,8.86,rest+.04,atrium);
   for(const x of [left,-top])side(plaster,x,x===left?8.95:front,x===left?front:8.95,H,atrium);

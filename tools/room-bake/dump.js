@@ -1,6 +1,6 @@
 /* 빛 굽기 1단계(브라우저 안에서 돈다): 지금 열린 방의 움직이지 않는 삼각형과 빛깔, 창과 등, 바닥 높이를 한 덩어리로 돌려준다. bake.cjs 가 부른다 */
 async()=>{
-  const T=THREE,r=Rooms.live(),def=r.def,K=r.look,b=def.bounds,H=def.h||2.6,V=[],C=[],pad=.8,lo=[b.x0-pad,-1.2,b.z0-pad],hi=[b.x1+pad,H+pad,b.z1+pad];
+  const T=THREE,r=Rooms.live(),def=r.def,K=r.look,b=def.bounds,H=def.bake?.h||def.h||2.6,V=[],C=[],pad=.8,lo=[b.x0-pad,-1.2,b.z0-pad],hi=[b.x1+pad,H+pad,b.z1+pad];
   if(!r)throw Error("방이 열려 있지 않다");
   const lin=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4,put=(P,c)=>{for(let a=0;a<3;a++){let m=1e9,M=-1e9;for(let i=0;i<3;i++){m=Math.min(m,P[i*3+a]);M=Math.max(M,P[i*3+a]);}if(M<lo[a]||m>hi[a])return;}for(const v of P)V.push(v);C.push(c[0],c[1],c[2]);};
   // 그림의 평균 색(선형)
