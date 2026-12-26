@@ -1,10 +1,12 @@
-/* SNU Co-op (snuco.snu.ac.kr/식당안내) lists student dining on 2F and
-   faculty/staff dining on 3F. Layout, lift, meals and compressed pond view
-   are original game scenery. No changes to campus meal purchases or saves. */
+/* 자하연식당(109동) 2층 학생식당과 3층 교직원식당. 층과 운영은 생협 안내(snuco.snu.ac.kr/식당안내: 2층 268석, 3층 148석).
+   3층 창가의 짙은 갈회색 미닫이창과 굵은 가로틀, 밝은 참나무 식탁, 단추 누빈 나무 의자, 상자 칸막이와 2층의 분홍 식판, 흰 상판은
+   https://place.map.kakao.com/16045596 의 사진을 눈으로 보고 맞췄다. 방의 폭과 줄 수, 배식대, 천장은 어림이다.
+   차와 메뉴 고르기, 승강기, 연못 풍경은 이 방의 놀이라서 식비나 저장에 영향이 없다. 부품 묶음은 tools/blender/kit/in_food.py */
 (function(){
 "use strict";
 if(!window.Rooms||Rooms.off||Rooms.defs["gw-jahayeon"])return;
 const {L}=PlayKit,pi=Math.PI,sides=[-1,1],off={cast:false};
+const en=()=>window.I18N?.lang==="en",say=s=>en()&&window.I18N.t?I18N.t(s):s;
 const student=L("자하연 2층 학생식당","Jahayeon 2F Student Dining");
 const staff=L("자하연 3층 교직원식당","Jahayeon 3F Faculty and Staff Dining");
 const pond=L("자하연 물가","Pond view");
@@ -15,158 +17,137 @@ for(const upper of [false,true]){
   const lift=upper?L("2층 학생식당","2F Student Dining"):L("3층 교직원식당","3F Staff Dining");
   Rooms.register(id,{
     dong:"109",floor:upper?3:2,n:upper?staff:student,icon:"🍲",first:true,batch:true,
+    kits:upper?["in-food","indoor-fix","indoor-door","indoor-floor","indoor-small"]:["in-food","in-food-serve","indoor-fix","indoor-door","indoor-floor"],
     sub:L("왼쪽에서 고르고 창가에서 맛보세요","Choose at the left counter and try it by the window"),
-    h:3.8,bounds:{x0:-10,x1:10,z0:-7,z1:7},
+    h:2.8,bounds:{x0:-10,x1:10,z0:-7,z1:7},
     spawn:{x:0,z:4.93,cam:0,pitch:.08},liftSpawn:{x:8,z:4.9,cam:.74,pitch:.09},
     cams:[
-      {id:"order",walk:"order",n:counter,pitch:-.055},
+      {id:"order",walk:"order",n:counter,pitch:.12},
       {id:"seat",walk:"seat",n:seat,pitch:.44},
       {id:"view",walk:"view",n:pond,pitch:upper?.38:.26},
-      {id:"lift",walk:"lift",n:lift,yaw:pi,pitch:-.19},
-      {id:"exit",walk:"exit",n:L("출구","Exit"),yaw:pi,pitch:-.2}
+      {id:"lift",walk:"lift",n:lift,yaw:pi,pitch:-.05},
+      {id:"exit",walk:"exit",n:L("출구","Exit"),yaw:pi,pitch:-.05}
     ],
     build(c){
-      const {TH:T,box:B,cyl:C,mat:M,tex,panel:P,solid,spot,scene,visitData:data}=c;
+      const {TH:T,box:B,mat:M,panel:P,solid,spot,visitData:data}=c,H=2.8;
+      const put=(id,x,y,z,o)=>c.part(id,x,y,z,Object.assign({age:.06},o));
       let seed=109;
       const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
       const flat=(color,map=null)=>new T.MeshBasicMaterial({color,map,toneMapped:false});
-      const light=flat(0xffedbc),ink=M(0x293838),brass=M(0xc39150,.42),porcelain=M(0xfff9df,.29);
-      const accent=M(upper?0x366864:0xb74625),oak=M(0xffffff,.52,{map:tex(256,128,(g,w,h)=>{
-        g.fillStyle=upper?"#925a3e":"#d69e67";g.fillRect(0,0,w,h);
-        for(let i=0;i<540;i++){g.fillStyle=i%2?"#30190023":"#fff3cd16";g.fillRect(rand()*w-30,rand()*h,rand()*130,.6);}
-      })});
-      function sign(label,x,y,z,w,back=false){
-        const map=tex(512,112,(g,a,b)=>{
-          g.fillStyle=upper?"#18453f":"#89381c";g.fillRect(0,0,a,b);
-          g.fillStyle="#e7b96e";g.fillRect(0,0,11,b);
-          g.font="bold 50px sans-serif";g.textAlign="center";g.fillStyle="#fff9de";
-          g.fillText(window.I18N?.lang==="en"?I18N.t(label):label,256,74,466);
-        });
-        P(w,w*112/512,flat(0xffffff,map),x,y,z,{ry:back?pi:0});
-      }
-      const rows=upper?[-2.28,2.03]:[-2.74,.43,3.59];
-      const tables=[];
-      for(const z of rows)for(const x of (upper?[-3.49,3.49,7.6]:[-3.12,3.12,7.2]))tables.push([x,z]);
-      const floor=tex(1024,768,(g,w,h)=>{
-        g.scale(w/20,h/14);g.translate(10,7);
-        g.fillStyle="#776b59";g.fillRect(-10,-7,20,14);
-        for(let i=0;i<25;i++)for(let j=0;j<35;j++){
-          g.fillStyle=upper?'hsl(29,36%,'+(47+rand()*9)+'%)':'hsl(41,20%,'+(73+rand()*5)+'%)';
-          g.fillRect(i*1.6-11+(j%2)*.8,j*.4-7,1.59,.394);
-        }
-        for(const [x,z] of tables){
-          g.save();g.translate(x,z);g.scale(2.1,1.71);
-          const f=g.createRadialGradient(0,0,0,0,0,1);
-          f.addColorStop(0,"#160f09ab");f.addColorStop(1,"#160f0900");
-          g.fillStyle=f;g.fillRect(-1,-1,2,2);g.restore();
-        }
-      });
-      c.shell({openFront:true,floor:M(0xffffff,.55,{map:floor}),wall:upper?0xd9c9ab:0xfff4dc,
-        ceil:0xffefdf,lights:[],amb:1.52,sky:0xfff5e2,ground:0xe4cfb4});
-      const watch=vista(c,upper,flat,rand);
-      // Wide glazing with a low sill. Let the terrace and bank provide parallax.
-      B(20,.49,.16,oak,0,.245,-6.94,off);
-      for(let i=-5;i<5;i++)B(.064,3.8,.12,ink,i*2+1,1.9,-6.94,off);
-      for(const y of [.51,2.85,3.68])B(20,.083,.14,ink,0,y,-6.92,off);
-      for(const s of sides){
-        B(.12,1.24,14,oak,9.92*s,.62,0,off);
-        B(.14,.055,14,brass,9.92*s,1.25,0,off);
-        B(10,1.24,.12,oak,s*5,.62,6.94,off);
-      }
-      for(let i=-4;i<=4;i++)B(.13,.19,14,oak,2.16*i,3.7,0,off);
-      const linen=M(upper?0xffdb99:0xfff1d5,.72,{emissive:upper?0xde852e:0xffdf98,emissiveIntensity:1.08});
-      for(const [x,z] of tables){
-        if(upper){
-          C(1.09,1.04,.1,oak,x,.78,z);C(.22,.4,.75,ink,x,.375,z);
-          C(.56,.56,.018,accent,x,.842,z);
-          C(.11,.14,.27,porcelain,x,.98,z);
-          for(const s of sides)C(.065,.012,.36,accent,x+s*.064,1.2,z,{rz:-s*.52});
-          C(.015,.015,1.1,ink,x,3.25,z,off);
-          C(.23,.44,.39,linen,x,2.65,z,off);
-          for(let i=0;i<6;i++){
-            const a=i*pi/3,dx=Math.sin(a),dz=Math.cos(a);
-            C(.122,.082,.032,porcelain,x+dx*.83,.86,z+dz*.83,off);
-            const q=c.group(x+dx*1.32,0,z+dz*1.32,a);
-            B(.51,.16,.48,accent,0,.43,0,{to:q});
-            B(.51,.6,.08,oak,0,.74,.22,{to:q});
-            for(const s of sides)B(.08,.38,.4,oak,s*.19,.19,0,{to:q});
-          }
-          solid(x-1.48,x+1.48,z-1.59,z+1.59);
-        }else{
-          B(2.75,.09,.91,oak,x,.77,z);
-          B(2.44,.028,.4,linen,x,3.47,z,off);
-          for(const s of sides){
-            B(.08,.72,.8,ink,x+s*1.11,.36,z);
-            B(2.55,.104,.42,accent,x,.45,z+s*.78);
-            for(const a of sides)B(.092,.42,.37,ink,x+a,.21,z+s*.78);
-          }
-          B(.21,.14,.12,porcelain,x,.88,z);B(.13,.043,.02,porcelain,x,.97,z,off);
-          solid(x-1.39,x+1.39,z-1,z+1);
-        }
-      }
+      const FRAME=0x5a5148,OAKT=0xc99a5a,CREAM=0xcdbf9f,STEEL=0xc9cdcf,DARK=0x2b2f33;
       const options=upper?[L("녹차","Green tea"),L("유자차","Citron tea")]:[L("오늘의 정식","Set meal"),L("치즈돈가스","Cheese cutlet")];
-      // Student service hatch or a tea cabinet with shelves of celadon.
-      B(5.28,3.62,.26,oak,-7.09,1.81,-1.68);
-      B(5.08,1.82,.12,ink,-7.09,1.88,-1.5,off);
-      B(5.24,.97,1.11,accent,-7.09,.485,-.43);
-      B(5.34,.105,1.22,upper?oak:porcelain,-7.09,1.02,-.43);
-      solid(-9.78,-4.4,-1.83,.22);
-      sign(upper?L("차 한 잔","Tea service"):L("자하연 한 그릇","Jahayeon Kitchen"),-7.09,3.12,-1.51,3.1);
-      for(let i=0;i<2;i++){
-        const x=-8.31+i*2.44;
-        sign(options[i],-7.09,2.62-i*.407,-1.38,1.54);
-        B(2.3,.036,.42,oak,x,1.56,-1.23,off);
-        for(let j=-2;j<=2;j++){
-          const dx=x+j*.405;
-          C(.147,.105,.24,upper?accent:porcelain,dx,1.7,-1.22,off);
-          C(.153,.15,.035,upper?brass:accent,dx,1.84,-1.22,off);
-          C(.155,.105,.102,porcelain,dx,1.13,-.43,off);
-          C(.129,.12,.009,upper?M(i?0xd3ad3a:0x779643):M(i?0xd3833c:0xbb4a29),dx,1.182,-.43,off);
-        }
+      // 글자판 한 장: 이름판, 고를 것 둘, 승강기, 출구, 층 표시
+      const R={name:[0,0,512,96],a:[0,96,512,96],b:[0,192,512,96],lift:[512,0,512,96],exit:[512,96,256,96],floor:[768,96,256,96],week:[512,192,220,300],note:[732,192,292,150]};
+      const ink=upper?"#4a3020":"#1f5c49",paper=upper?"#f4ead6":"#f3f5f3";
+      const sheet=c.tex(1024,512,g=>{
+        const put=(r,bg,fg,s,px)=>{g.fillStyle=bg;g.fillRect(...r);g.fillStyle=fg;g.font="800 "+px+"px system-ui,sans-serif";g.textAlign="center";g.fillText(say(s),r[0]+r[2]/2,r[1]+r[3]*.68,r[2]-24);};
+        put(R.name,ink,"#fff",upper?L("차 한 잔","Tea service"):L("자하연 한 그릇","Jahayeon Kitchen"),52);
+        put(R.a,paper,ink,options[0],50);put(R.b,paper,ink,options[1],50);
+        put(R.lift,"#25313a","#fff",lift,46);put(R.exit,"#1f7a4c","#fff",L("출구","Exit"),46);put(R.floor,"#25313a","#ffd98a",upper?"3F":"2F",52);
+        g.fillStyle="#fdfdfb";g.fillRect(...R.week);g.fillStyle=ink;g.fillRect(512,192,220,42);g.fillStyle="#fff";g.font="800 24px system-ui,sans-serif";g.fillText(say(L("주간 식단","This week")),622,222,200);
+        for(let i=0;i<5;i++)for(let j=0;j<6;j++)for(let k=0;k<3;k++){g.fillStyle=j?"#5a646c":ink;g.fillRect(524+i*41,246+j*40+k*9,16+rand()*17,4);}
+        g.fillStyle="#fbf8ef";g.fillRect(...R.note);g.fillStyle="#3a3a38";g.font="700 21px system-ui,sans-serif";
+        [L("다 드신 식판은 퇴식구로","Trays go to the return window"),L("물과 수저는 직접 챙겨 주세요","Help yourself to water and cutlery"),L("창문은 가볍게 여닫아 주세요","Please open the windows gently")].forEach((s,i)=>g.fillText(say(s),878,236+i*42,276));
+      });
+      const print=flat(0xffffff,sheet);
+      function card(w,h,r,x,y,z,ry=0){
+        const g=new T.PlaneGeometry(w,h),u=g.attributes.uv;
+        for(let i=0;i<4;i++)u.setXY(i,(r[0]+u.getX(i)*r[2])/1024,1-(r[1]+r[3]-u.getY(i)*r[3])/512);
+        return c.add(new T.Mesh(g,print),x,y,z,{ry,cast:false});
       }
-      for(const isLift of [false,true]){
-        const x=isLift?8:0;
-        B(2.34,3.24,.25,ink,x,1.62,6.83,off);
-        for(const s of sides){
-          B(1.04,2.61,.1,isLift?M(0xadb3b2):oak,x+s*.532,1.31,6.64,off);
-          B(.04,.72,.06,brass,x+s*.17,1.15,6.55,off);
-        }
-        sign(isLift?lift:L("나가는 곳","Exit"),x,2.93,6.62,2.17,true);
-        sign(isLift?(upper?"▼  2F":"▲  3F"):L("출구","Exit"),x,1.89,6.57,isLift?.74:.48,true);
-        solid(x-1.17,x+1.17,6.52,7);
+      // 틀: 바닥, 천장, 세 벽
+      const floor=c.floor(P(20,14,upper?c.surf("deco-oak",{c:0xd9b48a}):c.surf("porcelain",{c:0x8f8f8b}),0,0,0,{rx:-pi/2}));floor.name="floor";
+      P(20,14,upper?c.surf("paint",{c:0xf1ede4}):c.surf("ceil-tile",{c:0xf1f1ed}),0,H,0,{rx:pi/2});
+      const paint=c.surf("paint",{c:upper?0xe6dcc6:0xecebe5});
+      P(20,H,paint,0,H/2,7,{ry:pi});for(const s of sides)P(14,H,paint,s*10,H/2,0,{ry:-s*pi/2});
+      if(upper){// 참나무 허리벽
+        const w=c.surf("wood-panel",{c:0xc49a6a});for(const s of sides){P(14,1,w,s*9.985,.5,0,{ry:-s*pi/2});put("bar-wood",s*9.97,1,0,{yaw:-s*pi/2,size:[14,.05,.05],c:0xb98a55});}
+        for(const [a,b] of [[-10,-1.3],[1.3,6.7],[9.3,10]]){P(b-a,1,w,(a+b)/2,.5,6.985,{ry:pi});put("bar-wood",(a+b)/2,1,6.97,{yaw:pi,size:[b-a,.05,.05],c:0xb98a55});}
+      }else for(const s of sides)put("skirt",s*9.995,0,0,{yaw:-s*pi/2,size:[14,1.2,1],c:0x3a3c3e});
+      const watch=vista(c,upper,flat,rand);
+      // 창: 짙은 갈회색 틀. 허리 높이의 굵은 가로틀 아래는 낮은 미닫이, 위는 큰 붙박이
+      const sill=.80,mid=1.30,top=2.52,glass=M(0xdcebf2,.1,{transparent:true,opacity:.10,depthWrite:false});
+      B(20,sill,.16,c.surf("paint",{c:upper?0xe6dcc6:0xecebe5}),0,sill/2,-7,off);put("bar-wood",0,sill,-6.9,{size:[20,.035,.30],c:upper?0xe2d3b4:0xe9e6dd});
+      B(20,H-top,.16,paint,0,(H+top)/2,-7,off);
+      for(let i=0;i<=10;i++)put("bar-metal",-10+i*2,sill+.03,-6.98,{size:[.10,top-sill-.02,.13],c:FRAME});
+      for(const [y,h,d] of [[sill+.03,.05,.12],[mid,.11,.15],[top-.05,.05,.12]])put("bar-metal",0,y,-6.98,{size:[20,h,d],c:FRAME});
+      for(let i=0;i<10;i++){
+        const x=-9+i*2;for(const s of sides){const u=x+s*.47;for(const e of sides)put("bar-metal",u+e*.455,sill+.08,-6.985+s*.02,{size:[.045,mid-sill-.08,.035],c:FRAME});for(const y of [sill+.08,mid-.045])put("bar-metal",u,y,-6.985+s*.02,{size:[.95,.045,.035],c:FRAME});}
+        const drop=[.42,.18,.30,.12,.5,.16,.2,.12,.34,.46][i];put("blind-roll",x,top-drop,-6.86,{size:[1.86,drop,1],c:upper?0xd8d2c0:0xc9c6bb});
+        c.window(x,(sill+top)/2,-7,1.9,top-sill,{ry:0,sky:1});
       }
+      P(20,top-sill,glass,0,(sill+top)/2,-7,off);
+      // 등
+      const down=(x,z,col)=>{put("downlight",x,H,z,{c:col});c.lamp(x,H-.012,z,.12,.12,{c:col,i:1.5,down:1});};
+      if(upper)for(let i=0;i<10;i++)for(let j=0;j<7;j++)down(-9+i*2,-6+j*2,0xffdfae);
+      else for(let i=0;i<8;i++)for(let j=0;j<5;j++){const x=-8.6+i*2.46,z=-5.6+j*2.6;put("light-panel",x,H,z,{size:[1.195,0,.295],c:0xffffff});c.lamp(x,H-.012,z,1.18,.28,{c:0xfff8ec,i:1,down:1});}
+      for(const [x,z] of [[-5.6,-4],[4.4,-3.2],[-5.6,3],[4.4,3]])put("ac-cassette",x,H,z,{});
+      for(let i=0;i<4;i++)put(i%2?"smoke":"sprinkler",-7.5+i*5,H,.4,{});
+
+      // 식탁
+      const row=(kind,tc,x,z,n,len,wid,gap,chair,cc,reach)=>{// x 방향으로 n 개를 이은 줄
+        for(let i=0;i<n;i++)put(kind,x+(i-(n-1)/2)*len,0,z,{size:[len-.004,upper?.73:.72,wid],c:tc});
+        const k=Math.round(n*len/gap);
+        for(let j=0;j<k;j++)for(const s of sides)put(chair,x+(j-(k-1)/2)*n*len/k+(rand()-.5)*.05,0,z+s*reach+(rand()-.5)*.04,{yaw:(s>0?pi:0)+(rand()-.5)*.1,c:cc,seed:Math.floor(rand()*255)});
+        solid(x-n*len/2-.03,x+n*len/2+.03,z-reach-.27,z+reach+.27);
+      };
+      if(upper){
+        // 창가: 식탁 끝을 창에 붙이고 상자 칸막이로 나눈 네 사람 자리
+        const by=x=>{
+          put("table-oakd",x,0,-6.02,{yaw:pi/2,size:[1.3,.73,.8],c:OAKT});put("table-set",x-.1,.73,-6.45,{yaw:.1});if(rand()<.6)put("kettle",x+.2,.73,-6.35,{yaw:rand()*6});
+          for(const s of sides)for(const z of [-6.28,-5.68])put("chair-tuft",x+s*.60,0,z,{yaw:-s*pi/2+(rand()-.5)*.08,c:CREAM,seed:Math.floor(rand()*255)});
+          solid(x-.9,x+.9,-6.75,-5.35);
+        };
+        const wall=x=>{put("bar-wood",x,0,-6.1,{size:[.22,.90,1.3],c:0xb58450});put("bar-wood",x,.90,-6.1,{size:[.34,.045,1.4],c:0x8a5f3f});solid(x-.18,x+.18,-6.8,-5.4);};
+        for(const x of [-8.8,-6.6,-4.4,3.4,8.7])by(x);for(const x of [-7.7,-5.5,-3.3,4.55,7.6])wall(x);
+        for(const z of [-3.1,-.7,1.7])for(const x of [-2.55,2.55,5.0,8.0]){if(x<0&&z>1)continue;row("table-oakd",OAKT,x,z,1,1.3,.8,.64,"chair-tuft",CREAM,.62);put("table-set",x+.1,.73,z,{yaw:.2});}
+        for(const x of [-8.3,-5.9,-3.5,3.3])row("table-oakd",OAKT,x,4.35,1,1.3,.8,.64,"chair-tuft",CREAM,.62);
+        put("plant-palm",9.2,0,3.6,{s:.8,c:0xefece4});put("plant-fig",1.35,0,6.45,{c:0x4a4d50});
+      }else{
+        for(const z of [-3.62,-1.66,.30,2.26,4.22])for(const [x,n] of [[-2.4,2],[2.4,2],[7,4]]){if(x===7&&z>4)continue;row("table-snuco",0xefede7,x,z,n,1.2,.75,.6,"chair-snuco",0xe5e2d8,.58);}
+        row("table-snuco",0xefede7,-7,4.22,4,1.2,.75,.6,"chair-snuco",0xe5e2d8,.58);row("table-snuco",0xefede7,-6.9,-5.45,4,1.2,.75,.6,"chair-snuco",0xe5e2d8,.58);
+        put("planter-rail",-4.5,0,1.5,{yaw:pi/2});put("planter-rail",-4.5,0,2.7,{yaw:pi/2});put("planter-end",-4.5,0,.9,{yaw:pi});put("planter-end",-4.5,0,3.3,{});solid(-4.72,-4.28,.86,3.34);
+        put("plant-fig",9.4,0,6.3,{s:.9,c:0xefece4});
+      }
+
+      // 고르는 자리(왼쪽). 2층은 배식대, 3층은 찻상 찬장
+      const cx=-7.09,cz=-.43;
+      if(upper){
+        P(5.5,H,c.surf("wood-panel",{c:0xc49a6a}),cx,H/2,-1.66);B(5.5,H,.12,c.surf("wood-panel",{c:0xb98d5f}),cx,H/2,-1.74,off);
+        put("bar-wood",cx,.08,cz,{size:[5.2,.80,.72],c:0xb58450});put("bar-dark",cx,0,cz,{size:[5.1,.08,.62],c:DARK});put("bar-stone",cx,.88,cz,{size:[5.34,.05,.84],c:0xe6e4de});for(let i=-2;i<=2;i++)put("bar-dark",cx+i*.86,.12,cz+.362,{size:[.008,.72,.004],c:0x4a3424});
+        for(const y of [1.30,1.66]){put("bar-wood",cx,y,-1.46,{size:[4.4,.03,.34],c:0x8a5f3f});for(let i=0;i<13;i++)put(i%3===1?"cup":"mug",cx-2.05+i*.34,y+.03,-1.46,{yaw:rand()*6,c:[0x8fa39a,0xefece4,0x6f8f86][i%3]});}
+        for(const x of [-8.31,-5.87]){put("tea-set",x,.93,cz,{c:x<-7?0x8f9a34:0xd98a26});put("kettle",x+.62,.93,cz-.1,{yaw:.6});}
+        for(let i=0;i<6;i++)put("cup",-7.55+.09*i,.93,cz-.16+.04*(i%2),{c:0xefece4});
+        put("napkin",-7.0,.93,cz-.05,{});card(3,.5,R.name,cx,2.42,-1.65);solid(-9.84,-4.33,-1.83,.02);
+      }else{
+        const KZ=-3.72;P(5.5,H,c.surf("tile-white",{c:0xe6e9e7}),cx,H/2,KZ+.07);B(.12,H,2.1,paint,-4.4,H/2,-2.75,off);put("bar-white",-4.33,.1,-2.75,{yaw:pi/2,size:[2.1,H-.1,.02],c:0xeeeeea});B(5.6,H,.12,paint,cx,H/2,KZ);P(5.6,H,paint,cx,H/2,KZ-.07,{ry:pi});
+        put("serve-front",cx,0,cz,{size:[5.3,1,1],c:0x4a4d50});for(const x of [-8.42,-5.76])put("serve-glass",x,.9,cz+.1,{size:[2.6,1,1]});
+        ["rice","meat","kimchi","namul","stew","soup"].forEach((k,i)=>put("pan-"+k,-9.3+.36*i,.9,cz-.11,{}));["fry","fry","salad","kimchi","rice","stew"].forEach((k,i)=>put("pan-"+k,-6.65+.36*i,.9,cz-.11,{}));
+        for(const [y,h] of [[1.75,.06],[2.35,.06]])put("bar-steel",cx,y,-.76,{size:[5.36,h,.07],c:STEEL});for(const x of [-9.74,-4.43])put("bar-steel",x,.9,-.76,{size:[.06,H-.9,.07],c:STEEL});
+        for(let i=0;i<5;i++){put("bar-white",-9.24+i*1.075,1.81,-.76,{size:[1.06,.54,.02],c:0xa9c6bf});put("bar-white",-9.24+i*1.075,2.41,-.755,{size:[1.066,H-2.41,.03],c:0x3f7f6a});}
+        put("range-pots",-8.3,0,-3.2,{});put("shelf-steel",-6.1,0,-3.4,{});put("hood-steel",-8.3,H,-3.1,{size:[1.9,1,1]});for(const x of [-8.3,-5.9]){put("light-panel",x,H,-1.9,{size:[1.195,0,.295],c:0xffffff});c.lamp(x,H-.012,-1.9,1.18,.28,{c:0xffffff,i:1,down:1});}
+        card(1.9,.34,R.name,-8.1,2.60,-.735);card(.5,.68,R.week,-4.2,1.6,-2.4,pi/2);solid(-9.94,-4.28,-3.8,.02);
+        put("tray-cart",-9.45,0,1.25,{yaw:pi/2});solid(-9.85,-9.05,.7,1.8);put("water",-9.72,0,2.5,{yaw:pi/2,c:0xf1f1ee});solid(-9.95,-9.45,2.25,2.75);
+      }
+      for(let i=0;i<2;i++)card(1.24,.232,options[i]===options[0]?R.a:R.b,upper?-7.09:-6.35,upper?2.06-.26*i:2.21-.26*i,upper?-1.648:-.735);
+      const pointer=B(1.24,.026,.02,flat(0xff9a3a),upper?-7.09:-6.35,0,upper?-1.64:-.728,off);pointer.userData.live=true;const base=upper?1.93:2.08;
+
+      // 승강기와 출구
+      put("elev-frame",8,0,6.99,{yaw:pi,size:[.95,2.15,1]});for(const s of sides)put("elev-leaf",8+s*.238,.01,7.04,{yaw:pi,size:[.474,2.14,1]});put("elev-panel",7.2,1.1,6.99,{yaw:pi});card(1.5,.28,R.lift,8,2.55,6.985,pi);card(.3,.112,R.floor,8,2.31,6.96,pi);
+      for(const s of sides){put("leaf-glass",s*.49,.01,6.96,{yaw:pi,size:[.97,2.2,1]});put("pull-bar",s*.10,1.05,6.95,{yaw:pi,size:[1,.6,1]});}
+      put("frame-door",0,0,6.99,{yaw:pi,size:[2.0,2.24,1],c:upper?0x5a4636:0x8c9094});P(2,2.2,flat(0x4a4d50),0,1.1,6.992,{ry:pi});put("exit-sign",0,2.5,6.99,{yaw:pi});
+      put("hydrant-box",3.2,0,6.99,{yaw:pi,c:upper?0xe4e0d4:0xc9cccd});put("extinguisher",2.65,0,6.75,{yaw:pi});put("clock",-4.4,2.25,6.99,{yaw:pi});card(.9,.46,R.note,-2.6,1.55,6.985,pi);
+      solid(-1.17,1.17,6.52,7);solid(6.83,9.17,6.7,7);solid(2.4,3.6,6.6,7);
       spot({id:"exit",x:0,z:5.79,r:.33,n:L("식당 나가기","Leave dining hall"),fn(){Rooms.close();return false;}});
       spot({id:"lift",x:8,z:5.32,r:.72,n:lift,fn(){IndoorAccess.goFloor(id,other);return false;}});
-      // A serving stays on this floor until the visit ends, even after a lift ride.
-      const order=data[id]??={choice:-1,served:false};
-      const pointer=B(1.48,.032,.043,light,-7.09,2.44,-1.34,off);pointer.userData.live=true;
-      B(4.2,.091,.81,oak,0,.8,-6.39);
-      for(const x of [-1.91,1.91])B(.11,.79,.66,ink,x,.395,-6.39);
-      solid(-2.12,2.12,-6.83,-5.96);
-      const tray=c.group(0,.85,-6.32);tray.userData.live=true;
-      B(.68,.024,.42,ink,0,.014,0,{to:tray});
-      const liquids=[M(0x77902c),M(0xe98b21)];
-      const food=[M(0xae4526),M(0xc47824)];
-      let centre,progress=1;
-      if(upper){
-        const cup=M(0xf1ead1,.23,{side:T.DoubleSide});
-        c.add(new T.Mesh(new T.CylinderGeometry(.113,.073,.115,24,1,true),cup),0,.085,.02,{to:tray});
-        C(.074,.074,.009,cup,0,.032,.02,{to:tray});
-        centre=C(.105,.105,.003,liquids[0],0,.129,.02,{to:tray});
-        C(.078,.073,.018,porcelain,.213,.039,-.022,{to:tray});
-        C(.054,.054,.031,brass,.213,.065,-.022,{to:tray});
-        C(.088,.085,.17,accent,-.212,.115,-.048,{to:tray});
-        C(.055,.1,.04,brass,-.212,.21,-.048,{to:tray});
-      }else{
-        C(.158,.11,.038,porcelain,-.032,.053,0,{to:tray});
-        centre=B(.207,.036,.123,food[0],-.036,.094,0,{to:tray});
-        for(let i=-2;i<=2;i++)B(.006,.012,.118,brass,i*.039-.036,.114,0,{to:tray});
-        C(.082,.055,.077,porcelain,-.241,.073,0,{to:tray});
-        c.add(new T.Mesh(new T.SphereGeometry(.071,12,8),porcelain),-.241,.103,0,{to:tray}).scale.y=.58;
-        C(.057,.054,.03,porcelain,.117,.049,-.121,{to:tray});
-        C(.051,.051,.014,liquids[0],.117,.071,-.121,{to:tray});
-        for(const a of sides)B(.009,.009,.257,brass,.22+a*.014,.034,0,{to:tray});
-      }
+
+      // 창가 자리에 차리기. 고른 것은 층을 옮겨도 나갈 때까지 남는다
+      const order=data[id]??={choice:-1,served:false},ty=upper?.73:.72,tz=-6.42;
+      if(upper){put("table-oakd",0,0,tz,{size:[2.1,.73,.8],c:OAKT});for(const x of [-.55,.55])put("chair-tuft",x,0,-5.86,{yaw:pi+(x<0?.12:-.1),c:CREAM});}
+      else for(const x of [-.6,.6]){put("table-snuco",x,0,tz,{size:[1.196,.72,.75],c:0xefede7});put("chair-snuco",x*1.1,0,-5.88,{yaw:pi+x*.2,c:0xe5e2d8});}
+      solid(-1.25,1.25,-6.83,-5.62);
+      const dishes=upper?[put("tea-set",0,ty,-6.36,{c:0x8f9a34}),put("tea-set",0,ty,-6.36,{c:0xd98a26})]:["meal-snuco","meal-cutlet"].map(k=>put(k,0,ty,-6.36,{}));
+      let progress=1;
       const windowSpot=spot({id:"seat",x:0,z:-5.19,r:.65,n:seat,fn(){
         if(order.choice<0)return L("먼저 왼쪽 카운터에서 골라 주세요.","Choose at the counter on the left first.");
         if(order.served)return L("카운터에서 다른 맛도 골라 보세요.","Try the other choice at the counter.");
@@ -175,26 +156,19 @@ for(const upper of [false,true]){
           L("한 상 차렸어요. 오른쪽 창가에서 오리를 찾아보세요.","Lunch is ready. Look for ducks by the right window.");
       }});
       function refresh(){
-        pointer.visible=order.choice>=0;pointer.position.y=2.44-.407*order.choice;
-        tray.visible=order.served;
-        centre.material=(upper?liquids:food)[Math.max(0,order.choice)];
+        pointer.visible=order.choice>=0;pointer.position.y=base-.26*order.choice;
+        dishes.forEach((d,i)=>d.hide(!(order.served&&i===order.choice)));
         windowSpot.n=order.served?options[order.choice]:upper?L("차 따르기","Pour tea"):L("식판 놓기","Set down lunch");
       }
       refresh();
-      spot({id:"order",x:-7.09,z:1.47,r:.76,n:counter,fn(){
+      spot({id:"order",x:-7.09,z:1.47,r:.76,pick:[cx,1.4,cz,5.2,2.4,1],n:counter,fn(){
         order.choice=(order.choice+1)%2;order.served=false;refresh();
         return upper?(order.choice?L("유자차를 골랐어요. 창가 찻상으로 가세요.","Citron tea selected. Walk to the tea table."):L("녹차를 골랐어요. 창가 찻상으로 가세요.","Green tea selected. Walk to the tea table.")):
           (order.choice?L("치즈돈가스를 골랐어요. 창가로 가세요.","Cheese cutlet selected. Walk to the window."):L("정식을 골랐어요. 창가로 가세요.","Set meal selected. Walk to the window."));
       }});
       c.anim((t,dt)=>{
-        if(progress>=1)return;
-        progress=Math.min(1,progress+dt*1.35);
-        if(upper){
-          centre.position.y=.04+.089*progress;
-          // c.cyl scales a unit cylinder. Keep the tea inside the tapered cup.
-          centre.scale.x=centre.scale.z=.077+.028*progress;
-        }
-        else tray.position.z=-6.32+.3*(1-progress)**2;
+        if(progress>=1||order.choice<0)return;
+        progress=Math.min(1,progress+dt*1.35);dishes[order.choice].set(0,ty+.10*(1-progress)**2,-6.36+.3*(1-progress)**2);
       });
       spot({id:"view",x:6,z:-6.15,r:.75,n:L("오리 지켜보기","Watch the ducks"),fn(){
         watch();return L("오리 두 마리가 물살을 가르며 다가와요.","Two ducks paddle into view.");
@@ -210,7 +184,7 @@ for(const upper of [false,true]){
 // An open wall and separate planes for the distant ridges, shore and water.
 // No external scenery downloads, second renderer or reflection pass.
 function vista(c,upper,flat,rand){
-  const {TH:T,scene,box:B,panel:P,cyl:C,tex,low,mat:M}=c;
+  const {TH:T,box:B,panel:P,cyl:C,tex,low}=c;
   const y=upper?-6.9:-3.4;
   const sky=flat(0xffffff,tex(1536,512,(g,w,h)=>{
     const f=g.createLinearGradient(0,0,0,h);
@@ -225,7 +199,7 @@ function vista(c,upper,flat,rand){
       g.lineTo(w,h);g.fill();
     }
   }));
-  P(106,34,sky,0,y+15,-39);
+  P(300,60,sky,0,y+25,-39);
   const water=flat(0xffffff,tex(1024,512,(g,w,h)=>{
     const grad=g.createLinearGradient(0,0,0,h);
     grad.addColorStop(0,"#224f49");grad.addColorStop(.36,"#529088");grad.addColorStop(.8,"#6fabb2");grad.addColorStop(1,"#366e78");
@@ -236,7 +210,8 @@ function vista(c,upper,flat,rand){
     }
   },3,1));
   P(90,28,water,0,y,-20,{rx:-pi/2});
-  const shore=M(0xb29c7d),trunk=M(0x523826),stone=M(0x787970);
+  const M=(col,_,x)=>{const m=flat(col,x?.map||null);if(x?.vertexColors)m.vertexColors=true;return m;};
+  const shore=M(0x9c8a70),trunk=M(0x4a3324),stone=M(0x6d6e66);
   B(92,1.1,5,shore,0,y+.04,-33,off);
   B(92,1,4,shore,0,y+.1,-8,off);
   for(let i=-31;i<=31;i++){
@@ -249,45 +224,27 @@ function vista(c,upper,flat,rand){
     }
   }
   const season=PlayKit.season();
-  const palette=season==="autumn"?[0xa44322,0xb97028,0xbbaa30,0x86382a]:
-    season==="spring"?[0x477e48,0x6d9d47,0xffc6c9,0x2c6641]:[0x3a643d,0x4f7740,0x20483e,0x618349];
-  const flecks=tex(256,128,g=>{
-    g.fillStyle="#dadad2";g.fillRect(0,0,256,128);
-    for(let i=0;i<3200;i++){
-      g.fillStyle=i%2?"#35413157":"#ffffd673";g.fillRect(rand()*256,rand()*128,2+rand()*4,2);
-    }
-  });
-  const leaves=palette.map(a=>M(a,.92,{map:flecks,vertexColors:true}));
-  const crown=new T.IcosahedronGeometry(1,low?1:2),pos=crown.attributes.position;
-  const colors=[];
-  for(let i=0;i<pos.count;i++){
-    const x=pos.getX(i),v=pos.getY(i),z=pos.getZ(i);
-    const k=1+.14*Math.sin(8*x+3*z)*Math.cos(11*v+z),shade=.81+v*.43;
-    pos.setXYZ(i,x*k,v*k,z*k);colors.push(shade,shade,shade);
-  }
-  crown.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  const palette=season==="autumn"?[0xc4744a,0xc98d4a,0xc7b45a,0xa3604a]:
+    season==="spring"?[0x7fa66a,0x9bbb70,0xe6b9b4,0x6f9a68]:[0x7d9c74,0x8dac78,0x6d8f72,0x9cb683];
+  // 나무는 잎 그림 카드 두 장을 엇갈려 세운다. 묶어 그려서 호출 하나
+  const leaf=flat(0xffffff);leaf.alphaTest=.42;leaf.side=T.DoubleSide;const spots=[],crowns=new T.InstancedMesh(new T.PlaneGeometry(),leaf,96);crowns.visible=false;crowns.userData.live=true;
+  leaf.map=new T.TextureLoader().load("tex/gate-zelkova.webp",()=>{crowns.visible=true;})||null;if(leaf.map)leaf.map.colorSpace=T.SRGBColorSpace;
+  const mtx=new T.Matrix4(),tone=new T.Color();
   function tree(x,z,h,i){
-    C(.115,.23,h,trunk,x,y+h/2,z,off);
-    const m=leaves[i%4];
-    for(let j=-1;j<=1;j++){
-      if(j)C(.06,.106,1.94,trunk,x+j*.62,y+h-.56,z,{rz:-j*.74,cast:false});
-      const obj=c.add(new T.Mesh(crown,m),x+j*1.42,y+h+(j?0:1.3)+rand()*.47,z+rand()-.5,{ry:rand()*pi,cast:false});
-      obj.scale.set(1.66+rand()*.75,1.32+rand()*.84,1.8);
-    }
+    const size=h*1.75+rand()*1.2,turn=rand()*pi;C(.09,.17,h,trunk,x,y+h/2,z,off);
+    for(let j=0;j<2;j++){const n=spots.length;if(n>=crowns.count)return;spots.push(1);mtx.makeRotationY(turn*.3+j*pi/2.2);crowns.setMatrixAt(n,mtx.scale(new T.Vector3(size,size,1)).setPosition(x,y+h*.62+size*.28,z+j*.03));crowns.setColorAt(n,tone.setHex(palette[i%4]).lerp(new T.Color(0xffffff),.35).multiplyScalar(1.5));}
   }
   for(let i=-11;i<=11;i++)tree(i*3.33,-34+rand(),3.4+rand()*2.4,i+11);
   for(const s of sides)for(let i=0;i<8;i++)tree(s*(14.95+rand()),-9-i*3,3.8+rand()*1.83,i);
+  c.scene.add(crowns);
   const glow=flat(0xffdfa4);
   for(let i=-6;i<=6;i++){
     C(.055,.067,2.46,trunk,i*5,y+1.72,-31,off);
     B(.33,.51,.33,glow,i*5,y+3,-31,off);
   }
-  const sun=new T.DirectionalLight(0xffefd5,2.1);
-  sun.position.set(-5,9,-12);scene.add(sun);
-  if(!low){
-    sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.014;
-    Object.assign(sun.shadow.camera,{left:-13,right:13,top:11,bottom:-11,near:.1,far:38});
-  }
+  // 창 바로 앞의 나무(사진처럼 층 높이에 잎이 닿는다). 오리를 보는 오른쪽 창은 비워 둔다
+  for(const [x,z,h] of [[-9.4,-12.6,5.4],[-5.2,-13.8,6],[-1.6,-12.2,5]])tree(x,z,h+(upper?2.6:0),Math.abs(Math.round(x)));
+  crowns.count=spots.length;// 자리를 주지 않은 잎은 방 한가운데에 검게 남는다
   const reflected=flat(0xffd382,tex(128,256,g=>{
     for(let i=0;i<340;i++){
       const a=rand(),w=rand()*(10+a*28);
@@ -345,13 +302,10 @@ function vista(c,upper,flat,rand){
     const tint=night?0x213765:wet?0x9eacbd:dusk?0xffaa75:0xffffff;
     rain.visible=wet;
     glints.visible=night||dusk;reflected.opacity=night?.82:.45;
-    for(let i=0;i<leaves.length;i++)leaves[i].color.setHex(palette[i]).multiplyScalar(night?.16:wet?.72:1);
+    leaf.color.setScalar(night?.16:wet?.72:1);
     for(const m of [stone,shore,trunk,body,head,beak])m.color.setHex(m.userData.base??=m.color.getHex()).multiplyScalar(night?.26:wet?.77:1);
     sky.color.setHex(tint);water.color.setHex(tint);
     glow.color.setHex(night||dusk?0xffdc85:0xdde0cf);
-    sun.position.x=(hour-12)*1.27;
-    sun.color.setHex(wet||night?0xa2b7eb:dusk?0xffaa68:0xfff1dd);
-    sun.intensity=night?.22:wet?.89:dusk?1.38:2.08;
     wake.opacity=night?.23:.68;
   });
   return ()=>{until=clock+12;};

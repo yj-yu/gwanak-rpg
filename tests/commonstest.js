@@ -8,6 +8,13 @@ const window={
   PlayKit:{L:(ko,en,arg)=>en.replace("{s}",arg)}
 };
 new Function("window",read("room-commons.js"))(window);
+// The kit parts, surfaces and baked light need a browser. Record what the
+// room asks for instead, and give plain materials back.
+let parts=[],lamps=0,windows=0;
+window.RoomLook={finish(){},release(){},tools(c){
+  c.part=(id,x,y,z)=>{assert([x,y,z].every(Number.isFinite),id);parts.push(id);return {set(){},hide(){}};};
+  c.surf=()=>c.mat(0x888888);c.lamp=()=>{lamps++;};c.window=()=>{windows++;};
+}};
 const source=read("rooms.js"),start=source.indexOf("function batchStatic("),end=source.indexOf("function prepareActor(");
 assert(start>0&&end>start);
 const gradient=()=>({addColorStop(){}});
@@ -19,13 +26,17 @@ const {build,dispose}=new Function("window","document",`
 `)(window,{createElement:()=>({getContext:()=>ctx})});
 function open(id){
   const def=window.CommonsRoom.create(id,id||"919D","commons");
+  parts=[];lamps=windows=0;
   const room=build(def);
   const stop=id=>room.spots.find(s=>s.id===id);
   const use=id=>stop(id).fn();
   for(const cam of def.cams)assert(stop(cam.walk).hitBox);
   const exit=stop("exit");
   assert(Math.hypot(exit.x-def.spawn.x,exit.z-def.spawn.z)>exit.r+.32,"Avoid accidental exit");
-  assert(room.person&&room.saved>500);
+  assert(room.person);
+  assert(parts.length>90&&lamps>=32&&windows===5,"Furnished and lit like the photos");
+  assert.equal(parts.filter(id=>id==="chair-round").length,8);
+  assert.equal(parts.filter(id=>id==="lounge-wood").length,6);
   const steam=room.scene.children.find(o=>o.isGroup&&o.userData.live);
   const maps=new Set();
   room.scene.traverse(o=>{if(o.material?.map)maps.add(o.material.map);});

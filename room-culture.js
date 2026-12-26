@@ -75,7 +75,7 @@ Rooms.register("gw-culture",{
     const accent=flat(moods[0][1]),rim=flat(0xffb960);
     const wash=new T.PointLight(0x798bff,46,17);wash.position.set(0,7.4,-13.2);scene.add(wash);
     const key=new T.PointLight(0xffe2b8,9,12);key.position.set(-.6,4.6,-4.4);scene.add(key);
-    if(!c.baked)scene.add(new T.HemisphereLight(0xffe9d2,0x8a6a52,1.1));
+    if(!c.baked)scene.add(new T.HemisphereLight(0xffe9d2,0x8a6a52,2.8));
     const kit={...c,...mason(c),flat,accent,rim};
     yield* seating(kit);
     walls(kit);yield;

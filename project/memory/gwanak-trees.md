@@ -7,8 +7,8 @@
 ## 파일
 - `trees.js`: 넘겨받기, 고르기, 셰이더, 먼 그림판 굽기, 계절. 머리글에 구조
 - `tree-grow.js`: 일꾼(Worker). 뼈대에서 가지와 잔가지 카드를 키우고 그림을 푼다(KO-OP 코드를 고친 것)
-- `trees/`: 뼈대 25그루 `trees.bin.gz`(304KB), 잔가지 `sprays.webp`(544KB, 저품질 204KB), 껍질 `barks.webp`(411KB, 저품질 111KB), 출처 `SOURCES.md`
-- `tools/trees/`: `skeletons.mjs`(뼈대), `sprays.py`(잔가지 24칸, 순서는 trees.js 의 LEAF, TWIG), `barks.py`(껍질 8겹)
+- `trees/`: 뼈대 32그루 `trees.bin.gz`(313KB. 셰이더 uPt 가 32칸이라 꽉 찼다), 잔가지 `sprays.webp`(580KB, 저품질 241KB), 껍질 `barks.webp`(411KB, 저품질 111KB), 출처 `SOURCES.md`
+- `tools/trees/`: `skeletons.mjs`(뼈대), `sprays.py`(잔가지 30칸, 6x5. 순서는 trees.js 의 LEAF, TWIG. `--only 칸 --cache 폴더` 면 그 칸만 다시 그려 묶는다), `barks.py`(껍질 8겹)
 - 보기: `node tools/treeview.cjs out.jpg '{"trees":[{"sp":"zelkova","x":0,"z":0,"h":11}],"eye":[0,1.7,14],"look":[0,5,0],"fov":60,"season":"spring"}'`. `grove`, `row`, `lod`, `sun` 가능, 저품질은 `LOW=1`. 게임 없이 20초
 - 점검: `node tests/treegrowtest.js`(몇 초), `node tests/treestest.js`(1분, 넘겨받는 규칙)
 
@@ -18,6 +18,15 @@
 - 키와 폭은 원래 행렬에서. 숲(Forest.densAt 0.5 넘음)은 좁고 높은 숲 모양 뼈대로 바꾼다
 - 수관만 있는 나무(crownOnly): 줄기마다 한 그루만 세우고 형제 원기둥 줄기는 치운다
 - 구역 단장과 숲길 고리는 움직일 때마다 차례를 바꿔 다시 채우므로 자리로 알아본다(keyed). 차례로 견주면 나무가 깜박인다
+
+## 종 (15종)
+- 자료(dressing)의 종 이름: zelkova cherry pine maple ginkgo metasequoia oak fir magnolia, 2026-12-26 에 더한 plane(양버즘) buckeye(칠엽수) crape(배롱나무) willow(수양버들) juniper(층층이 다듬은 향나무). `tools/dressing_build.py` 의 SP 와 campus-dressing.js 의 SP 끝에 같은 차례로 덧붙인다
+- 새 종 넣기: 뼈대(skeletons.mjs TREES), 잔가지 칸(sprays.py), trees.js 의 SP LEAF TWIG BARK SEASON GLOSS THRU, nature-kit.js SPECIES 와 PAL(옛 모양), 위 두 SP 와 campus-dressing.js TR. 비트 자리는 종 16, 뼈대 64(uPt 32)까지다
+- 단장 자료로 심은 나무의 종은 `CampusDressing.species(x,z)` 가 알려 준다(색에서 거꾸로 풀지 않는다)
+- 꽃: 벚꽃과 목련은 SEASON 의 잎 색으로, 칠엽수(봄)와 배롱나무(여름)는 SEASON 여섯째 값 `[r,g,b,몫,칸]`. 볕 드는 겉가지의 카드 몫만큼이 꽃 칸(-bloom)으로 바뀐다. 칠엽수는 위로 선 가지 끝에만
+- 향나무와 배롱나무(TRIM)는 숲 안에서도 숲 모양으로 키우지 않는다
+- 벚나무는 `sakura()`: 꽃 덩이 자리를 우산꼴(옆으로 넓고 위가 납작) 안에 층으로 흩고 가까운 굵은 가지에 이어, 덩이 사이로 가지와 하늘이 보인다. 여름과 가을, 먼 그림판도 같은 뼈대다. 수관 폭은 키의 1.2배(TR.cherry)
+- 먼 그림판의 꽃은 셰이더가 볕 드는 겉에 점으로 찍는다. 저품질의 잎 진 나무는 덮은 만큼만 점으로 남긴다(한 값으로 자르면 까만 덩어리가 된다)
 
 ## 단계와 예산
 - 가까이(접힌 카드) → 보통(모든 잔가지) → 멀리(셋에 하나를 1.6배로) → 그림판. 줄기와 잔가지 자리가 같아 윤곽이 바뀌지 않고, 사라질 잔가지는 서서히 줄어든다. 거리는 TIER, 키가 큰 나무일수록 멀리까지 자세히
@@ -32,7 +41,7 @@
 - 못 읽거나 `?trees=0` 이면 옛 나무(render.js IMP, nature-kit.js HERO)로 돌아간다. 관목은 계속 nature-kit.js 가 그린다
 
 ## 추정으로 만든 것
-종마다의 키, 폭, 가지 꼴, 잎 색, 자리마다의 종 비율은 눈대중이다. 느티나무 한 그루는 같은 과인 느릅나무 뼈대다. 실제 캠퍼스 나무 조사 자료를 구하면 MIX 와 `Trees.set` 으로 고친다.
+종마다의 키, 폭, 가지 꼴, 잎 색, 자리마다의 종 비율은 눈대중이다. 칠엽수 꽃대 수와 배롱나무 꽃 색(분홍 하나)도 그렇다. 흰 배롱나무도 분홍으로 핀다. 느티나무 한 그루는 같은 과인 느릅나무 뼈대다. 실제 캠퍼스 나무 조사 자료를 구하면 MIX 와 `Trees.set` 으로 고친다.
 
 ## 확인한 것과 아직인 것 (2026-12-26)
 - 게임에서 본 것: 높음, 봄, 낮만(60, 24, 900, 109, 302, 71번과 숲길, 높은 곳). 여름, 가을, 겨울과 저품질은 보기 화면(treeview)에서만 봤다. 실제 휴대폰의 프레임은 재지 않았다

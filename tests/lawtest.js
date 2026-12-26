@@ -46,7 +46,7 @@ const fs=require("node:fs"),path=require("node:path");
     await visit(4,"lift",5.7,6.06);await wait("gw-lawstacks");await shot("landing");
     assert(await use("read"));assert.match(await note(),/C-07/);
     assert(await use("A"));assert.match(await note(),/C-07/);
-    await visit(3,"C",3,-3.62);assert.match(await note(),/C-07/);await shot("stacks");
+    await visit(3,"C",2.88,-4.2);assert.match(await note(),/C-07/);await shot("stacks");
     await visit(4,"read",0,2.45);assert.match(await note(),/1\/3/);await shot("read");
     assert(await use("read"));assert.match(await note(),/1\/3/);
     assert(await use("lift"));await wait("gw-law");

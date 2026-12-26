@@ -10,6 +10,7 @@
 - `kit/<묶음>.kit.gz`: 결과. `kit/<묶음>-atlas.webp`: 그림이 필요한 묶음만. `kit/detail.webp`: 공용 표면 결(`detail.py`)
 - `kit.js`: 게임 쪽 엔진(window.Kit). 사용법은 파일 머리글
 - `kit-<묶음>.js`: 놓는 규칙(필요할 때), `tests/kit-<묶음>test.js`
+- 놓는 규칙 없이 답사 자료(`dressing/src`)로만 놓는 묶음: `street-more`, `street-stop`(`street_more.py` 하나가 둘을 만든다). 점검 `node tests/run.js tests/street-moretest.js 출력폴더`(로드뷰와 같은 자리, 같은 방위로 찍어 준다)
 - 보기: `KIT_OUT=<폴더> node tools/kitview.cjs out.jpg '{"family":"street","parts":["bollard"],"lod":0}'` (5초). 게임 없이 실제 셰이더로 찍는다. `night`, `wet`, `snow`, `wall`, `zoom`, `dir`, `eye`+`look`, `rows` 가능, 저품질은 `LOW=1`
 
 ## 부품 규칙

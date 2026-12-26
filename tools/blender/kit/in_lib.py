@@ -1,4 +1,4 @@
-"""도서관 실내 부품(담당 I1). 묶음 둘: in-lib(관정관 8A 열람실, 본관 창, 게이트, 법학도서관), in-lib-lounge(본관 4층 헤리티지 라이브러리, 관정관 2층 헤리티지 라운지).
+"""도서관 실내 부품(담당 I1). 묶음 셋: in-lib(관정관 8A 열람실, 본관 창, 게이트, 법학도서관, 본관 1층 전시 공간), in-lib-roof(본관 옥상정원), in-lib-lounge(본관 4층 헤리티지 라이브러리, 관정관 2층 헤리티지 라운지).
 
     /opt/blender/venv/bin/python tools/blender/kit/in_lib.py [묶음 ...] [부품id ...] [--preview]
 
@@ -11,7 +11,7 @@ import kitlib
 from indoor_lib import *
 import in_lib_atlas
 
-L, G = "in-lib", "in-lib-lounge"
+L, G, R_ = "in-lib", "in-lib-lounge", "in-lib-roof"
 SILVER, SILVERD, NAVY = "#a4a9ad", "#8a9095", "#2b2e36"       # 관정관 창틀과 트러스, 책상 다리
 KJOAK, KJEDGE, KJWOOD = "#d9b884", "#c89d64", "#a37a45"      # 8A 상판, 상판 옆띠, 창가 타공판
 OAKR, OAKL, OAKM = "#b87c48", "#c79a68", "#b98a58"           # 관악의 테이블 붉은 참나무, 의자, 칸막이
@@ -255,7 +255,7 @@ def _(b, l):
         bx(b, m+.045, m+.065, d0-.008, d0+.02, 1.55, 1.78, "plastic", "#1d1a18", .003)
     glass(b, -w+t, z0+t, w-t, z1-t, y+.035)
     a, c = [(-w, y+.07, z0), (w, y+.07, z0), (w, y+.07, z1), (-w, y+.07, z1)], [(-o, Y, h0), (o, Y, h0), (o, Y, h1), (-o, Y, h1)]
-    for i in range(4): j = (i+1) % 4; b.quad(a[i], a[j], c[j], c[i], "concrete", CONCB if i else "#b9ab97")
+    for i in range(4): j = (i+1) % 4; b.quad(a[i], a[j], c[j], c[i], "asphalt", "#a58f73" if i else "#b5a288")
     for x0, x1, q0, q1 in ((-1.25, -o, h0-.05, h1+.05), (o, 1.25, h0-.05, h1+.05), (-o, o, h0-.05, h0), (-o, o, h1, h1+.05)): b.quad((x1, Y, q0), (x0, Y, q0), (x0, Y, q1), (x1, Y, q1), "alu", "#5b5148")
 
 
@@ -264,24 +264,34 @@ def _(b, l):
     """본관 옛 외벽의 창 상자를 밖에서 본 모양: 굵은 모래빛 골재 콘크리트, 비스듬한 옆면, 가장자리 짙은 쇠띠, 안쪽 짙은 갈색 창. 2.5 x 2.6, 튀어나온 깊이 0.62"""
     H, o, D = 2.60, 1.25, .62; w0, w1, z0, z1 = -.86, .86, .34, 2.30; y = -.06; t = .045; n = (3, 2, 1)[l]
     a, c = [(-o+t, -D, t), (o-t, -D, t), (o-t, -D, H-t), (-o+t, -D, H-t)], [(w0, y, z0), (w1, y, z0), (w1, y, z1), (w0, y, z1)]
-    for i in range(4): j = (i+1) % 4; b.quad(a[i], a[j], c[j], c[i], "concrete", ("#b5a288", "#a58f73", "#97836a", "#ad987c")[i])
+    for i in range(4): j = (i+1) % 4; b.quad(a[i], a[j], c[j], c[i], "asphalt", ("#b5a288", "#a58f73", "#97836a", "#ad987c")[i])
     for x0, x1, q0, q1 in ((-o, -o+t, 0, H), (o-t, o, 0, H), (-o+t, o-t, 0, t), (-o+t, o-t, H-t, H)): b.quad((x0, -D, q0), (x1, -D, q0), (x1, -D, q1), (x0, -D, q1), "alu", "#5a5047")
-    b.quad((o, -D, 0), (o, 0, 0), (o, 0, H), (o, -D, H), "concrete", "#9c876c"); b.quad((-o, 0, 0), (-o, -D, 0), (-o, -D, H), (-o, 0, H), "concrete", "#9c876c"); b.quad((-o, -D, H), (o, -D, H), (o, 0, H), (-o, 0, H), "concrete", "#a8967c"); b.quad((-o, 0, 0), (o, 0, 0), (o, -D, 0), (-o, -D, 0), "concrete", "#8d7a62")
+    b.quad((o, -D, 0), (o, 0, 0), (o, 0, H), (o, -D, H), "asphalt", "#9c876c"); b.quad((-o, 0, 0), (-o, -D, 0), (-o, -D, H), (-o, 0, H), "asphalt", "#9c876c"); b.quad((-o, -D, H), (o, -D, H), (o, 0, H), (-o, 0, H), "asphalt", "#a8967c"); b.quad((-o, 0, 0), (o, 0, 0), (o, -D, 0), (-o, -D, 0), "asphalt", "#8d7a62")
     bx(b, w0-.02, w1+.02, -.20, y+.02, z0-.07, z0, "granite", "#b9b3a7", .004)
     for x0, x1, q0, q1 in ((w0, w0+.06, z0, z1), (w1-.06, w1, z0, z1), (w0+.06, w1-.06, z0, z0+.06), (w0+.06, w1-.06, z1-.06, z1), (-.33, -.27, z0+.06, z1-.06)): bx(b, x0, x1, y-.02, y+.05, q0, q1, "alu", BRONZE, 0, "+y")
     glass(b, w0+.06, z0+.06, w1-.06, z1-.06, y+.02)
 
 
-@P(L, "gate-lane", "M", tint="등 띠 #58e07a(열림), #e0553f(막힘)", use="통로 사이 기둥 하나. 1.02m 간격으로 나란히. 지나가는 방향이 z")
-def _(b, l):
-    """도서관 출입 게이트 기둥: 스테인리스 몸통 1.30 x 0.20 x 0.98, 검은 유리 윗판과 카드 자리, 양옆 유리 날개(추정)"""
+def gatepost(b, l, wings):
     n = (4, 2, 1)[l]; body(b, .20, 1.30, [(.006, 0, "#5e6366"), (.006, .05, "#c0c5c8"), (0, .05), (0, .93), (.012, .95)] if l < 2 else [(0, 0), (0, .95)], .085, n, mat="stainless", color="#c0c5c8")
     body(b, .19, 1.27, [(0, .95), (0, .968), (.005, .974)] if l == 0 else [(0, .95), (.003, .974)], .08, n, mat="glass", color="#101214")
     for s in (-1, 1):
         if l < 2: bx(b, s*.101-.001, s*.101+.001, -.50, .50, .56, .59, "lamp", TINT); bx(b, s*.10-.002, s*.10+.002, -.055, .055, .18, .90, "panel", "#2a2d30")
-        x0, x1 = s*.10, s*.48; V = [(x0, -.005, .24), (x1, -.005, .30), (x1, -.005, .86), (x0, -.005, .90)]; quads(b, V, [[0, 1, 2, 3] if s > 0 else [3, 2, 1, 0]], "clear", "#d5e4e4")
+        x0, x1 = s*.10, s*wings; V = [(x0, -.005, .24), (x1, -.005, .30), (x1, -.005, .86), (x0, -.005, .90)]; quads(b, V, [[0, 1, 2, 3] if s > 0 else [3, 2, 1, 0]], "clear", "#d5e4e4")
     b.quad((-.055, -.50, .9750), (.055, -.50, .9750), (.055, -.36, .9750), (-.055, -.36, .9750), "lamp", TINT)
     if l == 0: b.cyl(.030, .002, (0, .43, .974), mat="paper", color="#e8e8e4", n=12)
+
+
+@P(L, "gate-lane", "M", tint="등 띠 #58e07a(열림), #e0553f(막힘)", use="통로 사이 기둥 하나. 1.02m 간격으로 나란히. 지나가는 방향이 z")
+def _(b, l):
+    """도서관 출입 게이트 기둥: 스테인리스 몸통 1.30 x 0.20 x 0.98, 검은 유리 윗판과 카드 자리, 양옆 유리 날개(추정)"""
+    gatepost(b, l, .48)
+
+
+@P(L, "gate-lane-open", "M", tint="gate-lane 과 같다", use="gate-lane 과 같은 자리. 날개가 몸통 속으로 들어가 지나갈 수 있는 상태")
+def _(b, l):
+    """출입 게이트 기둥, 유리 날개를 접은 것"""
+    gatepost(b, l, .135)
 
 
 @P(L, "vblind", "S", ground=False, cast=False, tint="천 #ece6d8(상아색)", use="창 위에서 내려온다. 원점은 위 레일 가운데. s:[폭/2.0, 높이/2.0, 1]")
@@ -818,14 +828,112 @@ def _(b, l):
         quads(b, V, [[2*j, 2*j+1, 2*j+3, 2*j+2] for j in range(m)], "leaf", TINT, 60, True)
 
 
+# ═════════ 본관 1층 지식문화의 전당 ═════════
+@P(L, "mh-pouf", "S", tint="천 #5e5052(자갈색), #736864(회베이지), #3c3f52(남회색)", use="화면 앞 둥근 의자. s 0.94~1 로 지름을 조금씩 바꾼다")
+def _(b, l):
+    """둥근 천 의자: 지름 0.83, 높이 0.44, 안으로 들인 검은 받침, 옆 이음선 여섯과 윗면 둘레 박음선(치수는 사진에서 읽은 추정)"""
+    n = (36, 20, 11)[l]; b.cyl(.352, .056, (0, 0, 0), mat="plastic", color="#17181b", n=n, caps="none")
+    pr = [(.352, .050), (.398, .052), (.413, .066), (.416, .10), (.417, .24), (.415, .375), (.406, .404), (.386, .420), (.30, .430), (0, .438)] if l < 2 else [(.352, .050), (.415, .066), (.416, .385), (.386, .420), (0, .438)]
+    b.lathe(pr, n, mat="fabric", color=TINT, caps="none")
+    if l == 0:
+        b.tube([(.410*cos(rad(a)), .410*sin(rad(a)), .400) for a in range(0, 360, 10)], .0055, 5, "fabric", shade(TINT, .86), loop=True)
+        for k in range(6): a = rad(k*60+12); b.tube([(q*cos(a), q*sin(a), z) for q, z in ((.4155, .07), (.4185, .15), (.419, .24), (.4175, .36), (.411, .396))], .0032, 4, "fabric", shade(TINT, .8), caps=False)
+
+
+@P(L, "mh-cube", "S", tint="천 #353649(남색), #5e5052(자갈색), #736864(회베이지)", use="화면 앞 네모 의자")
+def _(b, l):
+    """네모 천 의자 0.50 x 0.50 x 0.45, 들인 받침(추정)"""
+    bx(b, -.215, .215, -.215, .215, 0, .052, "plastic", "#17181b", 0, "-z+z"); cushion(b, .494, .494, .392, (0, 0, .050), .042, (3, 2, 1)[l], color=TINT, crown=.012, soft=.020)
+
+
+@P(L, "mh-console", "S", use="작품을 고르는 화면대. 화면은 앞(+z)과 위를 본다. 화면 그림은 방에서 0.538 x 0.312 판을 가운데 높이 1.054, 눕힘 -0.73 으로 얹는다")
+def _(b, l):
+    """화면 받침대: 스테인리스 밑판, 앞뒤가 납작한 짙은 기둥, 얇은 검은 화면 틀 0.61 x 0.40. 화면 가운데 높이 1.05(추정)"""
+    bx(b, -.212, .212, -.196, .196, 0, .010, "stainless", "#b9bdc0", .002, "-z"); bx(b, -.054, .054, -.036, .036, .010, 1.03, "panel", "#2c2e35", .004 if l == 0 else 0, "-z")
+    if l == 0:
+        for s in (-1, 1): bx(b, s*.0545-.0012, s*.0545+.0012, -.004, .004, .02, 1.0, "panel", "#141519", 0)
+        for x in (-.17, .17):
+            for y in (-.155, .155): b.cyl(.008, .003, (x, y, .010), mat="stainless", color="#8f9497", n=8)
+    with b.at((0, 0, 1.054), (math.degrees(-.73), 0, 0)):  # 세운 판을 뒤로 눕힌다: 판의 앞면이 -y
+        bx(b, -.305, .305, -.031, .010, -.201, .201, "panel", "#17181c", .006 if l == 0 else 0)
+        bx(b, -.12, .12, .010, .040, -.09, .09, "panel", "#22242a", 0)
+
+
+@P(L, "mh-spot", "XS", ground=False, cast=False, tint="빛나는 면 #fff1d8(켜짐), #26272b(꺼짐)", use="천장 면이나 살에 매단다. 아래를 본다")
+def _(b, l):
+    """원통 스포트라이트: 지름 0.10, 길이 0.20 검은 통, 안으로 들어간 반사갓과 불. 매단 목 0.07"""
+    n = (18, 11, 6)[l]; b.cyl(.036, .012, (0, 0, -.012), mat="panel", color="#1d1e22", n=n, caps="none"); b.cyl(.011, .070, (0, 0, -.080), mat="panel", color="#1d1e22", n=6, caps="none")
+    b.lathe([(.047, -.282), (.050, -.280), (.050, -.082), (.046, -.078), (0, -.077)], n, mat="panel", color="#1b1c20", caps="none")
+    b.lathe([(.047, -.282), (.038, -.245), (.030, -.238)], n, mat="panel", color="#2f3036", caps="none"); b.cyl(.032, .002, (0, 0, -.240), (180, 0, 0), mat="lamp", color=TINT, n=n, caps="top")
+
+
+# ═════════ 본관 옥상정원 ═════════
+@P(R_, "rf-bench", "M", use="잔디 둘레 긴 의자의 반쪽 3m. 두 개를 이어 6m. 앞뒤가 같다")
+def _(b, l):
+    """붉은 갈색 나무 살 다섯 장과 먹색 철판 다리의 등받이 없는 긴 의자, 3.0 x 0.62 x 0.45(추정)"""
+    for i in range(5): y = -.25+i*.125; bx(b, -1.495, 1.495, y-.053, y+.053, .413, .447, "wood", ("#94735a", "#8b6a50", "#9c7a5f", "#8f6e55", "#977459")[i], .004)
+    for x in (-1.12, 0, 1.12):
+        bx(b, x-.030, x+.030, -.285, .285, .401, .413, "panel", "#33353a", 0)
+        for s in (-1, 1): bx(b, x-.030, x+.030, s*.262-.006, s*.262+.006, .010, .401, "panel", "#33353a", 0, "-z+z")
+        bx(b, x-.036, x+.036, -.285, .285, 0, .010, "panel", "#2b2d31", 0, "-z")
+        if l == 0:
+            for i in range(5): b.cyl(.0055, .0015, (x, -.25+i*.125, .447), mat="stainless", color="#a9adaf", n=7)
+
+
+@P(R_, "rf-rail", "M", nominal=(1.96, 1, 1), stretch="x", use="옥상 둘레 난간 한 칸(1.96m). size [길이,1,1]. 왼쪽 끝에 기둥이 있다. 원점은 낮은 벽 윗면")
+def _(b, l):
+    """난간: 먹색 각관 기둥, 가로 봉 넷, 나무 손잡이. 낮은 벽 위로 1.0m(높이는 추정)"""
+    x0, x1 = -.98, .98; bx(b, x0-.030, x0+.030, -.030, .030, 0, .945, "panel", "#4b4a4b", .003 if l == 0 else 0, "-z")
+    if l < 2: bx(b, x0-.055, x0+.055, -.055, .055, 0, .008, "panel", "#4b4a4b", 0, "-z")
+    for z in (.13, .39, .65, .87): b.tube([(x0, 0, z), (x1, 0, z)], .011, (8, 6, 3)[l], "panel", "#4b4a4b", caps=False)
+    bx(b, x0-.008, x1+.008, -.058, .058, .945, .990, "wood", "#8b6a50", .006 if l == 0 else 0, "-x+x")
+
+
+def rooftree(b, l, seed, lean):
+    r = random.Random(seed); T, tips = [], []
+    def grow(p, d, ln, q, dep):
+        e = p+d*ln; T.append((p.copy(), e.copy(), q, dep))
+        if dep == 3: tips.append(e); return
+        if dep == 2: tips.append((p+e)/2)
+        for i in range(3 if dep < 2 else 2):
+            a = Vector((r.uniform(-1, 1), r.uniform(-1, 1), r.uniform(.05, .8))).normalized(); grow(e, (d*.72+a*.72).normalized(), ln*r.uniform(.60, .78), q*.62, dep+1)
+    for i in range(3): a = i*2.09+r.random()*.5; grow(Vector((.055*cos(a), .055*sin(a), -.02)), Vector((.26*cos(a)+lean, .26*sin(a), 1)).normalized(), .84, .030, 0)
+    for p, e, q, dep in T:
+        if l == 2 and dep > 1 or l == 1 and dep > 2: continue
+        b.tube([p[:], e[:]], q, (7, 5, 3)[l] if dep < 1 else (5, 4, 3)[l] if dep < 2 else 3, "bark", "#8a7862" if dep < 2 else "#7a6752", caps=False, scale=[1, .7])
+    c = sum(tips, Vector())/len(tips); far = max((t-c).length for t in tips)+.2
+    U = [in_lib_atlas.ROOF_UV[f"spray{i}"] for i in range(3)]
+    for t in tips:
+        for j in range((3, 2, 1)[l]):
+            out = t-c; e = min(1, out.length/far); m = (1, 1.22, 1.75)[l]; ln = r.uniform(.34, .46)*m; w = ln*.68
+            up = (out.normalized()*.7+Vector((r.uniform(-.8, .8), r.uniform(-.8, .8), r.uniform(-.55, .75)))).normalized(); g = Vector((r.uniform(-1, 1), r.uniform(-1, 1), r.uniform(-.2, 1))); g = (g-up*g.dot(up)).normalized(); s = up.cross(g)
+            p = t-up*ln*.30+Vector((r.uniform(-.06, .06), r.uniform(-.06, .06), r.uniform(-.05, .05))); V, N, C = [], [], []; u = U[r.randrange(3)]; k = r.uniform(.88, 1.12)
+            for q, z in ((-1, 0), (1, 0), (1, 1), (-1, 1)):
+                x = p+s*q*w/2+up*ln*z-g*(.10*ln*z*z); V.append(x[:]); o = x-c; n = (o.normalized()*.8+Vector((0, 0, .5))).normalized(); N.append(n[:]); C.append((min(1, (.46+.44*min(1, o.length/far)+.14*max(0, n.z))*k),)*3)
+            q = [(u[0], u[1]), (u[2], u[1]), (u[2], u[3]), (u[0], u[3])]
+            b.raw(V, [[0, 1, 2, 3]], "leaf", TINT, uv=[q], normals=N, colors=C); b.raw(V, [[3, 2, 1, 0]], "leaf", TINT, uv=[q[::-1]], normals=N, colors=C)
+
+
+@P(R_, "rf-tree-a", "L", tint="잎 #7d9a4e, #8fa552, #6f8f4a, #a2a856", use="높은 화단의 작은 나무. s 0.9~1.2 와 yaw 를 바꾼다")
+def _(b, l):
+    """밑동에서 세 줄기로 갈라지는 키 작은 나무: 높이 2.5, 잔가지마다 잎가지 그림. 나무 종류는 추정"""
+    rooftree(b, l, 11, .05)
+
+
+@P(R_, "rf-tree-b", "L", tint="rf-tree-a 와 같다", use="rf-tree-a 와 섞어서")
+def _(b, l):
+    """rf-tree-a 와 가지가 다른 것"""
+    rooftree(b, l, 29, -.07)
+
+
 # ═════════ 묶기 ═════════
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("-")]; fams = [a for a in args if a in GROUPS]; ids = [a for a in args if a not in GROUPS]; show = "--preview" in sys.argv; sys.argv = sys.argv[:1]; bad = 0
     if ids and "KIT_OUT" not in os.environ: kitlib.OUT = "/tmp/inlib/kit"  # 몇 개만 만들 때는 저장소의 묶음을 덮지 않는다
-    for fam in fams or [L, G]:
+    for fam in fams or [L, G, R_]:
         kitlib.PARTS[:] = [p for p in GROUPS[fam] if not ids or p.id in ids]
         if not kitlib.PARTS: continue
-        at = in_lib_atlas.draw(kitlib.OUT) if fam == G else None
+        at = in_lib_atlas.draw(kitlib.OUT) if fam == G else in_lib_atlas.draw_roof(kitlib.OUT) if fam == R_ else None
         try: build(fam, nominal=NOMINAL, preview=show, extra={"atlas": os.path.basename(at)} if at else None)
         except SystemExit: bad = 1
     sys.exit(bad)

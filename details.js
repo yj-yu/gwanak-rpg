@@ -183,9 +183,11 @@ const SEA={cur:null,trees:null,stats:{}};A.season=SEA;
   if(SP.jaha){for(let i=0;i<10;i++){const a=rnd()*6.28,r=10+rnd()*8,x=SP.jaha[0]+Math.cos(a)*r,z=SP.jaha[1]+Math.sin(a)*r;if(free(x,z,0.5))ML.push([x,z,rnd()*6.28,0.7+rnd()*0.6]);}}
   const mm=new T.MeshLambertMaterial({color:"#ffffff",map:scatter("spring"),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,alphaTest:.03});const mim=new T.InstancedMesh(mound,mm,Math.max(1,ML.length));mim.count=ML.length;mim.receiveShadow=true;mim.visible=false;
   const lean=new T.Quaternion(),up=new T.Vector3();
-  ML.forEach((l,i)=>{const [x,z]=l,e=.7,dx=(G.hAt(x+e,z)-G.hAt(x-e,z))/(2*e),dz=(G.hAt(x,z+e)-G.hAt(x,z-e))/(2*e),steep=Math.hypot(dx,dz)>.45;
-    Q.setFromAxisAngle(Y,l[2]).premultiply(lean.setFromUnitVectors(Y,up.set(-dx,1,-dz).normalize()));const k=steep?0:l[3]*(1.15+rnd()*.5);M.compose(V.set(x,G.hAt(x,z)+0.035,z),Q,new T.Vector3(k,1,k*(.6+rnd()*.35)));mim.setMatrixAt(i,M);mim.setColorAt(i,new T.Color("#ffffff"));});scene.add(mim);
-  if(window.Roads&&Roads.whenReady)Roads.whenReady(R=>R.clearInstances(mim,0.8));// 길가 더미가 차도, 인도 위에 솟지 않게(flowerbeds.js)SP.mound=ML;
+  const size=ML.map(l=>[l[3]*(1.15+rnd()*.5),.6+rnd()*.35]);
+  const lay=H=>ML.forEach((l,i)=>{const [x,z]=l,e=.7,dx=(H(x+e,z)-H(x-e,z))/(2*e),dz=(H(x,z+e)-H(x,z-e))/(2*e),steep=Math.hypot(dx,dz)>.35;
+    Q.setFromAxisAngle(Y,l[2]).premultiply(lean.setFromUnitVectors(Y,up.set(-dx,1,-dz).normalize()));const k=steep?0:size[i][0];M.compose(V.set(x,H(x,z)+0.035,z),Q,new T.Vector3(k,1,k*size[i][1]));mim.setMatrixAt(i,M);});
+  lay(G.hAt);ML.forEach((l,i)=>mim.setColorAt(i,new T.Color("#ffffff")));scene.add(mim);
+  if(window.Roads&&Roads.whenReady)Roads.whenReady(R=>{if(R.groundHeight){lay(R.groundHeight);mim.instanceMatrix.needsUpdate=true;}R.clearInstances(mim,0.8);});// 길가 더미가 차도, 인도 위에 솟지 않게(flowerbeds.js)SP.mound=ML;
   // 눈사람: 기숙사, 학생회관, 도서관 앞
   const snowGeo=merge([part(ICO,"#f7fbff",0,0.55,0,0,0,0,1.1,1.05,1.1),part(ICO,"#f7fbff",0,1.35,0,0,0,0,0.8,0.78,0.8),part(ICO,"#f7fbff",0,1.95,0,0,0,0,0.56,0.55,0.56),
     part(CONE,"#ff8a1f",0,1.95,0.36,Math.PI/2,0,0,0.09,0.32,0.09),box("#222",-0.1,2.05,0.25,0.06,0.06,0.04),box("#222",0.1,2.05,0.25,0.06,0.06,0.04),...[0,1,2].map(i=>box("#222",0,1.2+i*0.17,0.39,0.06,0.06,0.04)),

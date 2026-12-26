@@ -38,7 +38,7 @@ const base=new URL(process.argv[2]),dir=process.argv[3];
       await page.waitForFunction(id=>Rooms.state().room===id&&Rooms.state().calls>0,id);
       const s=await page.evaluate(()=>Rooms.state());
       console.log(id,s.calls,s.saved);
-      assert.ok(s.calls<160&&s.saved>600);
+      assert.ok(s.calls<100);
       assert.deepEqual(await page.evaluate(()=>Rooms.check().unreachable),[]);
       return s.avatar;
     };

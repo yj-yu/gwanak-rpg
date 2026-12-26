@@ -216,7 +216,7 @@ function* build(c,q){
     if(modern)c.cyl(.3,.3,H,c.surf("conc"),k*colx,H/2,colz,{seg:28});else{box(.55,H,.55,brick?c.surf("brick",{c:0x93503c}):wall,k*colx,H/2,colz);if(old)box(.562,1.08,.562,dado,k*colx,.54,colz);}
     solid(k*colx-.3,k*colx+.3,colz-.3,colz+.3);
   }
-  const lamp=(id,x,z,w,d,o,cc,i=1)=>{part(id,x,o.y??H,z,o);c.lamp(x,H-.012,z,w,d,{c:cc,i});};
+  const lamp=(id,x,z,w,d,o,cc,i=1)=>{part(id,x,o.y??H,z,o);c.lamp(x,H-.012,z,w,d,{ry:o.yaw||0,c:cc,i});};
   if(old)for(const x of [-4.3,0,4.3])for(const z of [f+1.5,f+4.0,f+6.5,f+9.0])lamp("light-panel",x,z,.57,.57,{size:[.595,0,.595],c:0xffffff},0xfffaf0);
   else if(brick)for(let i=0;i<5;i++)for(let j=0;j<4;j++)lamp("downlight",(i-2)*2.5,f+1.35+j*2.7,.13,.13,{s:1.2,c:0xfff3de},0xfff1da,7);
   else for(let i=0;i<5;i++){const x=(i-2)*2.55;for(const k of [-1,1])lamp("light-line",x,k*2.45,4.7,.05,{size:[4.8,1,1],c:0xffffff,yaw:HP,y:H+.05},0xfff6e6,2.6);}
