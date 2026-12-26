@@ -28,6 +28,11 @@ metadata:
   - `roads` {r,half,left,right,lanes?,parking?,p?}: 잰 차도 반폭과 보도 폭(0 이면 없음), p 는 잰 중심선(갈림길 점은 원래 좌표 그대로)
   - `kit` [id,x,z,yaw,{s,c}?]: 길가 부품 하나씩. 관목은 종 이름, 바위는 rock-*, land-*
   - `stairs` {t,a,b,w,n?,rail?,side?}: a 아래 가운데, b 위 가운데
+  - `trees` 항목 끝의 1: 로드뷰로 본 가로수. 보도 안 구덩이와 턱 바로 뒤에도 선다(표시가 없으면 항공사진으로 읽은 나무라 길에서 비켜 세운다)
+  - `drains` {r,side,w?,a?,b?}: 턱 앞 격자 덮개 측구를 길 번호와 쪽으로. roads.js 의 턱 메시에 같이 그려 호출이 늘지 않는다(결은 road-wear.js PAINT 의 v<-3.9). 그쪽 가장자리선은 노란 실선이 된다
+  - `gone` {b,why}: 지도에는 있지만 실물에 없는 건물(campus.json 의 b 번호). 외곽선을 비워 세우지 않는다
+  - `ways` {r,w}: 잰 보행로와 계단 폭
+- 굽는 쪽이 알아서 하는 것: 답사한 길의 보도와 나란히 겹치는 OSM 보행로는 통째로(`hide`) 또는 겹친 토막만(`skip`) 안 그린다. `ground` 의 asphalt 마당 앞에는 턱을 두지 않는다(`lots`). 답사한 두 차로 간선은 겹노란 중앙선.
 - 흐름: cut, walks, roads 는 구역을 읽기 전에 알아야 해서 `survey-data.js` 하나로 굽고 `survey.js`(window.Survey.cut, pave, road, apply)가 읽는다. 읽는 쪽: kit.js 의 put(규칙으로 놓는 rail, street, yard 부품), kit-rail.js 의 guard 와 wbeam, trees.js, kit-nature.js, real-details.js(OSM 담), roads.js(폭, 보도, 포장, 중심선), road-wear.js(포장 무늬 셰이더).
 - 답사로 적은 것은 자리를 옮기지 않는다(건물 안과 차도 위만 비운다. 줄의 6할이 차도 위면 중앙분리대로 보고 그대로). 부품에는 `keep:1` 을 준다. 안 주면 자기 둘레의 cut 에 지워진다.
 - 거리뷰 화면은 눈으로만 보았고 저장소에 넣지 않았다. 본 자리와 촬영 연월 기록은 `docs/survey/zNN.md`.
