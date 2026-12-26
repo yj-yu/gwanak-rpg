@@ -422,6 +422,7 @@ const root=new T.Group();root.name="zone-assets";root.userData.__pfDone=1;// pla
 scene.add(root);
 const signMat=new T.MeshLambertMaterial({map:null,side:T.FrontSide});
 const glassMat=new T.MeshLambertMaterial({color:0xeef6f2,transparent:true,opacity:0.38,depthWrite:false,side:T.DoubleSide,emissive:0x182018});
+let KITFL=null;// 부품 상자가 대신 그리는 꽃 종류
 const SEA0=seasonNow();
 function cherrySeason(zone,s){
   const leaves=zone.cherryLeaves;if(!leaves)return;
@@ -436,6 +437,7 @@ function floraMesh(z,s){const L=[];
     // Surveyed paved landing of the 43-2 exterior stair from the upper lane.
     if(f[0]==="azalea"&&Math.hypot(f[1]-29.0,f[3]-536.2)<3.2)continue;
     if(f[0]==="cherry"&&s!=="spring"&&s!=="winter")continue;
+    if(KITFL&&KITFL.has(f[0]))continue;// 부품(kit-nature.js flora)이 대신 심었다
     bake(L,floraGeo(f[0],s,f[5]),f[1],f[2],f[3],f[4]);
   }
   return L.length?merge(L):new T.BufferGeometry();
@@ -557,6 +559,10 @@ API.season=()=>SEA;API.rebuild=s=>rebuild(s);API._dbg={ZONES,ok,RAS,RX0,RZ0,RW,R
 API.stats={zones:ZONES.length,counts,meshes:dc(),drawCallsPerZone:Object.fromEntries(ZONES.map(z=>[z.id,z.group.children.length])),glow:allGlow.length,low:LOW,season:SEA,
   verts:ZONES.reduce((s,z)=>s+["mSt","mSm","mFl","mGl","mSg","mYd","mYs"].reduce((a,k)=>a+(z[k]?z[k].geometry.attributes.position.count:0),0),0),atlasUsedPx:ay+arow,scannedObjects:API.stats.scannedObjects,ms:Math.round(performance.now()-tb)};
 API.ready=true;console.log("[ZONE-ASSETS]",JSON.stringify(API.stats));
+(function kitFlora(n){const N=window.KitNature;if(!N){if(n<400)setTimeout(()=>kitFlora(n+1),500);return;}
+  N.loaded.then(ok=>{if(!ok||!N.flora)return;const kinds=new Set(["azalea","fors","bed","roundBed","wist"]),list=[];
+    for(const z of ZONES)for(const f of z.fl)if(kinds.has(f[0])&&!(f[0]==="azalea"&&Math.hypot(f[1]-29.0,f[3]-536.2)<3.2))list.push(f);
+    N.flora(list,()=>{KITFL=kinds;rebuild(SEA);});});})(0);
 try{dispatchEvent(new CustomEvent("zoneassets:ready",{detail:API.stats}));}catch(e){}
 }
 })();

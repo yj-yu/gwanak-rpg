@@ -272,6 +272,8 @@ function* garden(o){const E=new Group("garden");o.updateWorldMatrix(true,false);
 function paintPlant(E,i){const p=E.items[i],s=season;let id=p.fam,c;const o={yaw:p.t*6.283+p.u*3,s:p.s,far:p.far?p.far*FK:undefined};
   if(p.fam==="fern")c=tint(pick(FERN[s],p.t),.88+.24*p.u);else if(p.fam==="liriope"){id=s===1&&p.u<.7?"liriope-bloom":"liriope";c=tint(["#58773a","#48692f","#4c6a32","#58683a"][s],.9+.2*p.u);}
   else if(p.fam==="azalea-bloom"){if(s)[id,c]=look("azalea",s,p.t,p.u);else c=tint(p.hex,.95,0,.62);}
+  else if(p.fam==="wist"){id="azalea-bloom";c=tint(p.hex,.86+.24*p.u,0,.62);o.q=[Math.cos(p.t*3.14),0,Math.sin(p.t*3.14),0];o.s=s?.001:p.s;}// 거꾸로 매달린 꽃송이(봄에만)
+  else if(p.fam==="roof"){id=s===3?"shrub-bare":"kudzu";c=s===3?tint("#74665a",.9):tint(["#7f9f4c","#4f7a36","#a58f3c"][s],.9+.2*p.u);}
   else if(p.fam==="meadow"||p.fam==="clover"||p.fam==="dandelion"||p.fam==="violet"){const wild=p.fam==="dandelion"||p.fam==="violet";if(s===3&&p.fam!=="meadow")id=p.t<.5?"turf-a":"turf-b";else if(wild&&s)id="weed";
     if(p.fam==="violet"&&!s){id="flower-wide";o.s=p.s*.55;c=tint("#8467c0",.9+.2*p.u,0,.62);}else c=tint(p.fam==="clover"&&s<3?["#6d8c40","#55803a","#75803e"][s]:pick(GREENS[s],p.t),.9+.2*p.u);}
   else if(s===3){id="boxwood-low";o.s=p.s*.44;c=tint(SP.boxwood.c[3][0],.9+.2*p.u);}else c=tint(p.hex,.9+.2*p.u,0,.62);
@@ -286,6 +288,19 @@ API.beds=(plant,P,s)=>{if(!API.live)return false;const old=bedsG,E=bedsG=new Gro
       else if(i%step===0){const f=P.fl[(band+id)%P.fl.length],hex=u<.72?f[0]:f[1+Math.floor((u-.72)/.28*(f.length-1))]||f[0];E.g.put((band+id)%2?"flower-mum":"flower-wide",x,y,z,{yaw:t*6.28,s:(.88+.3*t)*sc,c:tint(hex,.92+.16*t,0,.62),far:130*FK});}
       if(i%60===59)yield;}
     old?.remove();})(),0,"beds");return true;};
+
+/* 구역 소품의 꽃(zone-assets.js): [종류,x,y,z,yaw,번호] 목록을 받아 철쭉, 개나리, 네모와 둥근 화단, 등나무 지붕을 잎과 꽃이 있는 부품으로 심고 done() 을 부른다(그때 옛 덩어리를 뺀다) */
+const BEDHEX=["#cf4a38","#e7bf3d","#8d5fb0","#f0ece4","#e685a4","#e98350"],WIST=["#8f74c8","#a48bd6","#7f63bb"];
+API.flora=(list,done)=>{if(!API.live)return false;const E=new Group("zone-flora"),push=p=>{E.items.push(p);paintPlant(E,E.items.length-1);};
+  add((function*(){let n=0;for(const [k,x,y,z,yaw,v] of list){const c=Math.cos(yaw),q=Math.sin(yaw),to=(a,b)=>[x+a*c+b*q,z-a*q+b*c],r=dice(Math.round(x*8),Math.round(z*8),77);
+      if(k==="azalea")for(let i=0,m=3+v%2;i<m;i++){const [X,Z]=to((r()-.5)*1.3,(r()-.5)),w=.85+.45*r();E.bush("azalea",X,gy(X,Z)-.05,Z,{w,h:w*.72,t:r()});}
+      else if(k==="fors")for(let i=0;i<2;i++){const [X,Z]=to((i-.5)*.8,(r()-.5)*.5);E.bush("forsythia",X,gy(X,Z)-.05,Z,{w:1.35,h:1.1+.3*r(),t:r()});}
+      else if(k==="bed"||k==="roundBed"){const m=LOW?10:18,rd=k==="roundBed";for(let i=0;i<m;i++){const a=i*2.4,d=.88*Math.sqrt((i+.5)/m),[X,Z]=rd?to(Math.cos(a)*d,Math.sin(a)*d):to(-1.25+2.5*(i+.5)/m,((i%3)-1)*.27+(r()-.5)*.1);
+          push({f:1,fam:i%4===3?"liriope":i%2?"flower-mum":"flower-wide",x:X,y:y+.30,z:Z,s:(i%4===3?.5:.95)+.25*r(),t:r(),u:r(),hex:BEDHEX[(i*5+v)%BEDHEX.length]});}}
+      else if(k==="wist"){for(let i=0;i<3;i++){const [X,Z]=to((i-1)*1.35,(r()-.5)*.3);push({f:1,fam:"roof",x:X,y:y+2.72,z:Z,s:[.72,.30,.86],t:r(),u:r(),far:220});}
+        for(let i=0,m=LOW?16:40;i<m;i++){const [X,Z]=to(-1.95+3.9*r(),-1.25+2.5*r()),h=.50+.38*r();push({f:1,fam:"wist",x:X,y:y+2.66,z:Z,s:[.15,h,.15],t:r(),u:r(),hex:WIST[i%3],far:120});}}
+      if(++n%6===0)yield;}
+    done?.();})(),0,"flora");return true;};
 
 /* 옹벽(campus-dressing.js wall): 낮은 쪽 발치의 잡초와 담쟁이. r 점, N 법선, lo hi 두 옆 땅, top 윗선, w 반 두께 */
 API.wallLine=(E,r,N,top,w,side,more=0)=>{if(!API.live||!E)return;const n=r.length;for(let i=1;i<n;i++){const a=r[i-1],b=r[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,nx=N[i][0],nz=N[i][1],s=side||(gy(mx+nx*.7,mz+nz*.7)<=gy(mx-nx*.7,mz-nz*.7)?1:-1),fx=mx+nx*s*w,fz=mz+nz*s*w,y=gy(mx+nx*s*(w+.3),mz+nz*s*(w+.3)),t=at(mx,mz,1),u=at(mz,mx,2),yaw=Math.atan2(nx*s,nz*s),H=(top[i]+top[i-1])/2-y;

@@ -947,7 +947,14 @@ function dressKit(w){
 }
 // 본을 굽고 갈아입히는 일은 조금씩 나눠 한다. 지금 못 갈아입는 차는 3초 뒤에 다시 본다
 function dressAll(turn){
-  const late=[],job=(function*(){for(const w of turn){if(!w.ref.deref())continue;yield* FleetKit.cook(w.id,w.look);yield;if(!dressKit(w))late.push(w);yield;}})();
+  const late=[],job=(function*(){
+    for(const w of turn){
+      if(!w.ref.deref())continue;
+      yield* FleetKit.cook(w.id,w.look);yield;template(w.id,w.finish,w.look);yield;
+      const o=w.ref.deref();if(w.still){if(o)settle(o);}else if(!dressKit(w))late.push(w);
+      yield;
+    }
+  })();
   const advance=deadline=>{
     do{if(job.next().done){if(late.length)setTimeout(dressAll,3000,late);return true;}}while(performance.now()<deadline);
     return false;
@@ -959,8 +966,11 @@ function kitReady(ids){
   if(!waitingKit)return;
   for(const id of ids)for(const key of [...cache.keys()])if(key.startsWith(id+":")){cache.delete(key);}
   const own=new Set(ids),turn=waitingKit.filter(w=>own.has(w.id));waitingKit=waitingKit.filter(w=>!own.has(w.id)&&w.ref.deref());
+  for(const ref of still.splice(0)){
+    const o=ref.deref();if(!o)continue;
+    if(own.has(o.userData.fleetId))turn.push({ref,id:o.userData.fleetId,finish:o.userData.finish,still:true});else still.push(ref);
+  }
   dressAll(turn);
-  for(const m of still.splice(0)){const o=m.deref();if(!o)continue;if(!own.has(o.userData.fleetId)){still.push(m);continue;}settle(o);}
 }
 const still=[];
 // 세워만 두는 차(놀이 소품): 한 덩이 모양

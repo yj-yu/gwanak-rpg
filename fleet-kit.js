@@ -51,7 +51,11 @@ const lin=Float32Array.from({length:256},(_,i)=>{const v=i/255;return v<=.04045?
 const ROLE=[0,3,4,5,0,0,8];
 const EYE=new T.Matrix4(),_m=new T.Matrix4(),_q=new T.Quaternion(),_e=new T.Euler(),_v=new T.Vector3(),_s=new T.Vector3();
 // list: [{id,lod,m(행렬),mirror}], pick(문 번호)->넣을지, glass: 0 비치지 않는 것만, 1 비치는 것만, 2 한 덩이(유리도 막힌 것으로), 3 막힌 것 다음에 비치는 것(그룹 둘)
-function bake(list,pick,glass,pivot){
+// 삼각형 700개마다 쉰다: 큰 차체도 한 프레임을 잡아먹지 않는다. bake 는 쉬지 않고 끝까지 굽는다
+const BITE=2100;
+const drain=it=>{for(;;){const r=it.next();if(r.done)return r.value;}};
+const bake=(...a)=>drain(bakeSteps(...a));
+function* bakeSteps(list,pick,glass,pivot){
   let nv=0;const src=[];
   for(const o of list){
     const f=famOf(o.id);if(!f)continue;const p=f.parts[f.idx.get(o.id)],L=p.lods[Math.min(o.lod,p.lods.length-1)];
@@ -59,20 +63,22 @@ function bake(list,pick,glass,pivot){
   }
   const P=new Float32Array(nv*3),N=new Int8Array(nv*4),C=new Uint16Array(nv*3),S=new Uint8Array(nv*4),K=new Uint8Array(nv),parts=[[],[]],TB=Kit.uniforms.uKitM.value;let n=0;
   for(const {o,D,e,L,flip} of src){
+    const bus=o.id.startsWith("bus-");// 버스 뒷등은 한 칸이 미등과 제동등을 겸한다
     const map=new Int32Array(L[3]).fill(-1),E=(o.m||EYE).elements,sx=flip?-1:1;
     const vert=i=>{
       const j=i-L[2];let k=map[j];if(k>=0)return k;k=map[j]=n++;
       const x=D.P[i*4]*e*sx,y=D.P[i*4+1]*e,z=D.P[i*4+2]*e,a=D.N[i*4]*sx,b=D.N[i*4+1],c=D.N[i*4+2],w=D.P[i*4+3],m=w&63,A=TB[m*2],B=TB[m*2+1],role=Math.floor(D.X[i*2+1]/65535*16),kind=B.w;
       P[k*3]=E[0]*x+E[4]*y+E[8]*z+E[12]-(pivot?pivot[0]:0);P[k*3+1]=E[1]*x+E[5]*y+E[9]*z+E[13]-(pivot?pivot[1]:0);P[k*3+2]=E[2]*x+E[6]*y+E[10]*z+E[14]-(pivot?pivot[2]:0);
       const u=E[0]*a+E[4]*b+E[8]*c,v=E[1]*a+E[5]*b+E[9]*c,t=E[2]*a+E[6]*b+E[10]*c,l=127/(Math.hypot(u,v,t)||1);N[k*4]=Math.round(u*l);N[k*4+1]=Math.round(v*l);N[k*4+2]=Math.round(t*l);
-      let R=A.x,g=kind===10?1:kind===1||kind>14&&glass===2?2:kind>14?kind:kind===2?8:0;if(role&&g<2)g=ROLE[role]||g;if(role===6)g=8;
+      let R=A.x,g=kind===10?1:kind===1||kind>14&&glass===2?2:kind>14?kind:kind===2?8:0;if(role&&g<2)g=bus&&role===3?4:ROLE[role]||g;if(role===6)g=8;
       for(let h=0;h<3;h++){let q=lin[D.C[i*4+h]];if(g===2)q=[.012,.016,.018][h]+q*.10;C[k*3+h]=Math.min(65535,Math.round(q*65535));}
       if(g===2)R=.045;S[k*4]=Math.round(R*255);S[k*4+1]=Math.round(A.y*255);S[k*4+2]=D.N[i*4+3]+127;S[k*4+3]=g;K[k]=w&16384?1:0;return k;
     };
     const door=i=>{const u=Math.floor(D.X[i*2]/65535*16);return u&&flip?u+1:u;};
     for(const c of [0,1]){// 막힌 면, 비치는 면
       if(glass<2&&c!==glass)continue;const a=L[0]+(c?L[1]:0),b=a+(c?L[4]||0:L[1]),out=parts[glass===2?0:c];
-      for(let i=a;i<b;i+=3)if(!pick||pick(door(D.idx[i])))out.push(vert(D.idx[i]),vert(D.idx[i+1]),vert(D.idx[i+2]));
+      const bite=(i,end)=>{for(;i<end;i+=3)if(!pick||pick(door(D.idx[i])))out.push(vert(D.idx[i]),vert(D.idx[i+1]),vert(D.idx[i+2]));};
+      for(let i=a;i<b;i+=BITE){bite(i,Math.min(b,i+BITE));yield;}
     }
   }
   if(!n)return null;
@@ -134,31 +140,37 @@ API.active=(root,on)=>{if(!MAT||!root)return;const a=on?MAT.body:MAT.mine,b=on?M
 const pairs=new Map(),pair=m=>{if(!pairs.has(m))pairs.set(m,[m,MAT.glass]);return pairs.get(m);};
 
 /* ───────── 움직이는 차 한 대의 본 ───────── */
-const shapes=new Map();
+const shapes=new Map(),pots=new Map();// 다 구운 본, 굽는 중인 본
 const at=(k,x,y,z,yaw=0,sx=1,sy=1,sz=1)=>new T.Matrix4().compose(_v.set(x*k,y*k,z*k),_q.setFromEuler(_e.set(0,yaw,0)),_s.set(sx*k,sy*k,sz*k)).clone();
 function wheelsOf(s,M,k,look){// [부품, x, y, z, 오른쪽인지, 앞바퀴인지, 너비 배율, 배율]
   const out=[],w=s.w[(look?.w||0)%s.w.length];
   for(const e of [0,1])for(const side of [1,-1]){const back=M.rearWheel&&!e,R=back?M.rearR:M.R,q=R/.33*k;out.push([back?M.rearWheel:w,side*M.tr[e]*k,R*k,M.ax[e]*k,side<0?1:0,e,q*(back?1:M.ws),q]);}
   return out;
 }
-function shapeOf(id,v){const key=id+":"+v;if(!shapes.has(key))for(const _ of cook(id,v));return shapes.get(key);}
-// 한 차종의 본을 나눠 굽는다(부분 하나마다 쉰다). 다 구우면 shapes 에 남는다
+function shapeOf(id,v){if(!shapes.has(id+":"+v))drain(cook(id,v));return shapes.get(id+":"+v);}
+// 한 차종의 본을 나눠 굽는다. 여러 곳에서 같은 본을 찾아도 한 냄비를 이어서 젓는다. 다 구우면 shapes 에 남는다
 function* cook(id,v){
-  const key=id+":"+v;if(shapes.has(key))return;
+  for(const key=id+":"+v;!shapes.has(key);){
+    let pot=pots.get(key);if(!pot)pots.set(key,pot=recipe(id,v));
+    if(pot.next().done)pots.delete(key);else yield;
+  }
+}
+function* recipe(id,v){
   const s=SHAPES[id][v],M=metaOf(s.b),k=s.k||1,bus=id==="shuttle",body=lod=>[{id:s.b,lod,m:at(k,0,0,0),mirror:true},...(s.x||[]).map(([p,x,y,z])=>({id:p,lod,m:at(k,x,y,z)}))],o={s,M,k};
-  o.body=bake(body(0),u=>!u,0);yield;o.panes=bake(body(0),u=>!u,1);o.doors=[];yield;
+  o.body=yield* bakeSteps(body(0),u=>!u,0);yield;o.panes=yield* bakeSteps(body(0),u=>!u,1);o.doors=[];yield;
   const leaves=[];// [이름, 조각 번호, 축, 자료]
   if(bus){const {gates,sill}=FleetShuttle;gates.forEach(([a,b],g)=>[-1,1].forEach((side,j)=>leaves.push(["bus-door-"+g+"-"+side,1+2*g+j,[-1.25,sill,side<0?a:b],{}])));}
   else M.doors.forEach((d,row)=>[1,-1].forEach((side,j)=>leaves.push(["door-"+(row*2+j),row*2+j+1,[side*d[0]*k,d[1]*k,d[2]*k],{side,mode:M.slide&&row===1?"slide":"swing"}])));
-  for(const [name,piece,pivot,data] of leaves){const geo=bake(body(0),u=>u===piece,3,pivot);if(geo)o.doors.push({name,geo,pivot,data});yield;}
-  o.cabin=bake(M.cab.map(([p,x,y,z,sx,sy,sz])=>({id:p,lod:0,m:at(k,x,y,z,0,sx,sy,sz)})),null,2);
-  const solid=lod=>bake([...body(lod),...wheelsOf(s,M,k).map(([p,x,y,z,r,,a,b])=>({id:p,lod,m:new T.Matrix4().compose(_v.set(x,y,z),_q.setFromEuler(_e.set(0,r?Math.PI:0,0)),_s.set(a,b,b)).clone()}))],null,2);
-  o.solid=lod=>o["solid"+lod]||(o["solid"+lod]=solid(lod));yield;o.solid(1);yield;o.solid(2);yield;
+  for(const [name,piece,pivot,data] of leaves){const geo=yield* bakeSteps(body(0),u=>u===piece,3,pivot);if(geo)o.doors.push({name,geo,pivot,data});yield;}
+  o.cabin=yield* bakeSteps(M.cab.map(([p,x,y,z,sx,sy,sz])=>({id:p,lod:0,m:at(k,x,y,z,0,sx,sy,sz)})),null,2);
+  const solid=lod=>bakeSteps([...body(lod),...wheelsOf(s,M,k).map(([p,x,y,z,r,,a,b])=>({id:p,lod,m:new T.Matrix4().compose(_v.set(x,y,z),_q.setFromEuler(_e.set(0,r?Math.PI:0,0)),_s.set(a,b,b)).clone()}))],null,2);
+  yield;const lumps=[null,yield* solid(1),yield* solid(2)];o.solid=lod=>lumps[lod];yield;
+  for(const w of [...s.w,M.rearWheel])if(w&&!wheelGeo.has(w+":0")){const g=yield* bakeSteps([{id:w,lod:0}],null,2);wheelGeo.set(w+":0",g);yield;}
   const n=FleetSpecs[id].seats;o.seats=M.seats.map(p=>p.map(q=>q*k));
   if(n===6&&o.seats.length<6){const [x,y,z]=o.seats[2];o.seats=[...o.seats.slice(0,4),[x*.92,y+.03,z-.68],[-x*.92,y+.03,z-.68]];}
   while(o.seats.length<n)o.seats.push([0,o.seats[2][1],o.seats[2][2]]);
   o.seats.length=n;const L=(a,f)=>a?a.map((q,i)=>q*k):f;o.lens=[L(M.lf),L(s.lr||M.lr)];o.contact={front:M.ax[1]*k,rear:M.ax[0]*k,track:(M.tr[0]+M.tr[1])*k};
-  shapes.set(key,o);
+  shapes.set(id+":"+v,o);
 }
 API.cook=(id,look)=>cook(id,look?.v||0);
 const wheelGeo=new Map();
@@ -240,8 +252,13 @@ API.load=()=>job||(job=(async()=>{
     const ids=API.ids.filter(id=>API.has(id)&&!done.has(id));for(const id of ids)done.add(id);
     window.FleetModels?.kitReady?.(ids);window.CampusCars?.kitReady?.(API.has("coach")?[...ids,"coach"]:ids);
   }
-  if(ok)setInterval(levels,280);return ok;
+  if(ok){setInterval(levels,280);warm();}return ok;
 })());
+// 나머지 차종의 본도 쉬는 틈에 미리 굽는다. 세워 둔 차에 처음 탈 때 한꺼번에 굽느라 멈칫하지 않게
+function warm(){
+  const job=(function*(){for(const id of API.ids)if(API.has(id))for(let v=0;v<SHAPES[id].length;v++){yield* cook(id,v);yield;}})();
+  window.BuildQueue?.slices?.("kit-fleet-shapes",deadline=>{do{if(job.next().done)return true;}while(performance.now()<deadline);return false;});
+}
 const done=new Set();
 API.when=async id=>{await API.load();return API.has(id);};
 API.stats=()=>({ready:API.ready,low:LOW,families:fams.map(f=>f.name),live:live.length,shapes:[...shapes.keys()]});

@@ -65,7 +65,7 @@ if(window.EngineeringFalls)window.EngineeringFalls.buildBackdrop = function (onR
   // and zelkova materials so leaf cut-outs and stems match the adjacent woods.
   function plantBanks(){
     const pose=new T.Object3D(),tint=new T.Color(.84,.89,.79);
-    const trees=window.__g.campusTrees;if(!trees?.broad?.userData.woodlandReady||!window.Forest?.makeParkCrown)return;
+    const real=window.Trees&&!Trees.off,trees=window.__g.campusTrees;if(!real&&(!trees?.broad?.userData.woodlandReady||!window.Forest?.makeParkCrown))return;
     const groups={pine:[],broad:[],scrub:[]};
     const plant=(kind,x,z,size)=>{if(!onRd(x,z,1.35)&&!bAt(x,z,1))
       groups[kind].push([x,bankHeight(x,z)-(kind==="scrub"?0:.25),z,size]);};
@@ -78,6 +78,11 @@ if(window.EngineeringFalls)window.EngineeringFalls.buildBackdrop = function (onR
       const t=i/51,side=i%3?-1:1,z=side<0?905.2+t*6.6:922.3+t*7.7;
       plant("scrub",192+t*8+Math.sin(i*12.8)*2.8,z+Math.cos(i*9.3)*1.2,.85+.65*Math.sin(i*5.4));
     }
+    if(real){// 둑의 나무는 trees.js 가, 덤불은 kit-nature.js 가 심는다
+      Trees.set("lm-fall-bank",["pine","broad"].flatMap(kind=>groups[kind].map(([x,y,z,size],i)=>({sp:kind==="pine"?"pine":["oak","zelkova","maple"][i%3],form:1,x,y,z,h:size*(kind==="pine"?11:10.5)}))));
+      window.KitNature?.loaded.then(ok=>{const E=ok&&KitNature.group("lm-fall-bank");if(E)for(const [x,y,z,size] of groups.scrub)E.bush("wild",x,y-.06,z,{w:Math.max(.7,size*1.5),h:Math.max(.55,size*1.15)});});
+      return;
+    }
     for(const kind of Object.keys(groups)){
       const list=groups[kind],small=kind==="scrub",source=small?trees.broad:trees[kind];
       if(!list.length)continue;
@@ -88,7 +93,7 @@ if(window.EngineeringFalls)window.EngineeringFalls.buildBackdrop = function (onR
       mesh.name="lm-fall-bank-"+kind;mesh.castShadow=mesh.receiveShadow=true;rockWall.add(mesh);
     }
   }
-  if(window.__g.campusTrees?.broad?.userData.woodlandReady)plantBanks();
+  if(window.Trees&&!Trees.off||window.__g.campusTrees?.broad?.userData.woodlandReady)plantBanks();
   else addEventListener("gwanak:woodland-ready",plantBanks,{once:true});
   return rockWall;
 };
