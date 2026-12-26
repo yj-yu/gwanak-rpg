@@ -1033,13 +1033,13 @@ function run(G){const t0=performance.now();
     const rows=[["pine",100.3,1439,8.4],["pine",100.3,1445.5,9.2],["pine",100.9,1459,9.6],["pine",101,1464.4,8.4],["pine",101.1,1470,9.3],["pine",101.2,1475.6,7.8],["pine",101.4,1481.4,9],["pine",101.5,1486.8,8.2],
       ["zelkova",101.7,1492.8,7.6],["zelkova",102.7,1499.4,7.2],["zelkova",103.3,1509.4,8.8],
       ["pine",103.6,1218.4,9.2],["pine",102.2,1222.4,8.2],["pine",100.6,1226.6,9.6],["pine",99,1230.4,8.6],["pine",97.2,1234.4,9.1]];
-    for(const mesh of kit.plantTrees(rows.map(([sp,x,z,h])=>({sp,x,y:ground(x,z)-.12,z,h})),{name:"eng-roadside"}))G.scene.add(mesh);
+    for(const mesh of kit.plantTrees(rows.map(([sp,x,z,h])=>({sp,x,y:ground(x,z)-.12,z,h})),{name:"eng-roadside"})){G.scene.add(mesh);window.DistVis?.add(mesh,{x:100,z:1360,far:MOBILE?600:860});}
     // 소나무 밑을 빈틈없이 덮은 둥근 관목. 길에서 건물로 올라가는 계단 앞(z 1453)은 비운다
     const mounds=[];
     for(let i=0,z=1437;z<1497;z+=1.35,i++){if(z>1451.2&&z<1456.6)continue;
       const j=k=>(hashI(i,k,302)%100)/100,x=(z<1455?100.05:100.35+(z-1455)*.034)+(i%2?.75:0)+.3*j(1);
       mounds.push({sp:"boxwood",x,y:ground(x,z)-.06,z,h:.85+.5*j(2),w:1.5+.5*j(3),d:1.5+.4*j(4)});}
-    for(const mesh of kit.plantShrubs?.(mounds,{name:"eng-slope"})||[])G.scene.add(mesh);
+    for(const mesh of kit.plantShrubs?.(mounds,{name:"eng-slope"})||[]){G.scene.add(mesh);window.DistVis?.add(mesh,{x:100.5,z:1467,far:MOBILE?170:260});}
   }
   const podium=LIST.find(o=>o.b.dong==="301");if(podium)podium.site=site301(G,SOL);
   const tris=g=>{let n=0;for(const gr of g.groups)n+=gr.count/3;return n;};

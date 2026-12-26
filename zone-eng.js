@@ -2528,7 +2528,7 @@ function* build(finishes){
   API.stats.hayu=pavilion(CL[0].Tm);yield;
   // 36동과 39동 사이 큰길의 남쪽 느티나무 줄(카카오 로드뷰 1213022423). 길과 건물 사이가 3m 라 단장 엔진이 심지 못한다.
   if(window.NatureKit?.plantTrees)for(const mesh of NatureKit.plantTrees([[17,8.6],[28,9.4],[39,8.8],[50,9.6],[60.5,8.4]].map(([x,h])=>{
-    const z=752.9-.1127*(x-4);return {sp:"zelkova",x,y:gh(x,z)-.12,z,h,w:5.6};}),{name:"zone-eng-street"}))G.scene.add(mesh);
+    const z=752.9-.1127*(x-4);return {sp:"zelkova",x,y:gh(x,z)-.12,z,h,w:5.6};}),{name:"zone-eng-street"})){G.scene.add(mesh);window.DistVis?.add(mesh,{x:39,z:749,far:MOBILE?480:740});}
   const meshes=[],levels=[],range=MOBILE?75:125;
   for(const [i,C] of CL.entries()){
     if(!C.members.length)continue;
