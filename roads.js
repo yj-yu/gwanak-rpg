@@ -140,6 +140,13 @@ function attrOf(r,i){
   // 공대 테니스장 위 다리는 인도 없이 양쪽 주차칸 바로 바깥에 쇠 난간이 선다(카카오 로드뷰 2026-08).
   // 관정관과 20동 사이 377번 길의 북서쪽은 보도 없이 주차 칸과 화단이 바로 붙는다(카카오 로드뷰 2026-07, 1212805280~1212805298).
   const left=g.id!==engineeringBridge&&i!==377&&hasSide("left"),right=g.id!==engineeringBridge&&hasSide("right");
+  // 로드뷰로 잰 길(dressing/src 의 roads): 반폭, 왼쪽과 오른쪽 보도 폭(0 이면 보도 없음), 차로 수. 왼쪽과 오른쪽은 campus.json 의 점 순서 기준
+  const seen=window.Survey?.road?.(i);
+  if(seen){
+    const l=seen.left??(left?2.8:0),e=seen.right??(right?2.8:0);
+    return {t,lanes:seen.lanes||lanes,ow,one,major,park,camp,h:seen.half||w/2,left:l>0,right:e>0,sw:l>0||e>0,ws:Math.max(l,e)||2.8,wl:l,wr:e,
+      i,id:g.id,finish,parkingWidth:seen.parking??0,speed:Number(g.maxspeed)||0,frontage:engineeringFrontage.has(g.id)};
+  }
   return {t,lanes,ow,one,major,park,camp,h:w/2,left,right,sw:left||right,ws:/primary|secondary/.test(t)&&!camp?3.2:2.8,
     i,id:g.id,finish,parkingWidth,speed:Number(g.maxspeed)||0,frontage:engineeringFrontage.has(g.id)};
 }
@@ -161,7 +168,7 @@ const used=new Uint8Array(segs.length),chains=[];
 const reverseAttr=new Map();
 function revSeg(seg){
   const a=seg[0][2];
-  if(!reverseAttr.has(a))reverseAttr.set(a,{...a,ow:-a.ow,left:a.right,right:a.left});
+  if(!reverseAttr.has(a))reverseAttr.set(a,{...a,ow:-a.ow,left:a.right,right:a.left,wl:a.wr,wr:a.wl});
   return seg.slice().reverse().map(([x,z])=>[x,z,reverseAttr.get(a)]);
 }
 for(let si=0;si<segs.length;si++){if(used[si])continue;used[si]=1;let pts=segs[si].slice();
@@ -798,6 +805,7 @@ if(practice?.resample){practice.resample(gH);practiceHeight=practice.heightAt;}
 function mappedWidth(q,side){
     const a=q.a;
     if(!(side>0?a.right:a.left))return a.h+.25;
+    if(a.wl!=null)return a.h+(side>0?a.wr:a.wl);// 답사로 잰 보도는 그 폭 그대로
     const n=Math.hypot(q.nx,q.nz)||1;
     for(let d=a.h+a.ws-.5;d<=a.h+7;d+=.7)
       if(ras(q.x+side*d*q.nx/n,q.z+side*d*q.nz/n)&16)return Math.min(a.h+6,Math.max(a.h+a.ws,d+1));

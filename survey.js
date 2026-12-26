@@ -6,7 +6,7 @@
 (function(root){
 "use strict";
 const D=root.SurveyData,off=!D||/[?&]survey=0/.test(root.location?.search||""),C=16;
-const API=root.Survey={off,mask:0,kinds:D?.k||[],paves:D?.t||[],walks:[],cut:()=>false,pave:()=>0};
+const API=root.Survey={off,mask:0,kinds:D?.k||[],paves:D?.t||[],walks:[],cut:()=>false,pave:()=>0,road:()=>undefined};
 if(off)return;
 const line=f=>{const o=[];let x=0,z=0;for(let i=0;i<f.length;i+=2){x+=f[i];z+=f[i+1];o.push([x/10,z/10]);}return o;};
 const key=(i,j)=>i*8192+j,BIT=Object.fromEntries(D.k.map((k,i)=>[k,1<<i]));
@@ -14,6 +14,8 @@ function grid(list){const H=new Map();for(const [v,w,f] of list){const P=line(f)
   for(let i=Math.floor((Math.min(ax,bx)-r)/C);i<=Math.floor((Math.max(ax,bx)+r)/C);i++)for(let j=Math.floor((Math.min(az,bz)-r)/C);j<=Math.floor((Math.max(az,bz)+r)/C);j++){const q=key(i,j);let l=H.get(q);if(!l)H.set(q,l=[]);l.push(s);}}}return H;}
 function hit(H,x,z,ok){const l=H.get(key(Math.floor(x/C),Math.floor(z/C)));if(!l)return 0;let best=0,bd=1;for(const s of l){if(!ok(s[0]))continue;const dx=x-s[1],dz=z-s[2],t=Math.max(0,Math.min(1,(dx*s[3]+dz*s[4])/s[6])),d=((dx-s[3]*t)**2+(dz-s[4]*t)**2)/s[5];if(d<bd){bd=d;best=s[0];}}return best;}
 const CUT=grid(D.cut),WALK=grid(D.walks.map(([t,w,f])=>[t+1,w,f]));for(const c of D.cut)API.mask|=c[0];
+const ROAD=new Map((D.roads||[]).map(([r,half,left,right,lanes,parking])=>[r,{half:half/10,left:left<0?undefined:left/10,right:right<0?undefined:right/10,lanes:lanes||0,parking:(parking||0)/10}]));
+API.road=r=>ROAD.get(r);// 길 번호(campus.json 의 r 순서)의 잰 폭
 API.cut=(k,x,z)=>{const b=typeof k==="number"?k:BIT[k]||0;return (API.mask&b)!==0&&hit(CUT,x,z,v=>(v&b)!==0)!==0;};
 API.pave=(x,z)=>WALK.size?hit(WALK,x,z,()=>true):0;API.walks=D.walks.map(([t,w,f])=>({t,w:w/10,p:line(f)}));
 })(typeof window==="undefined"?globalThis:window);
