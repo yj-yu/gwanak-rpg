@@ -5,13 +5,19 @@
   python3 tools/dressing_build.py --check             검사만(파일을 쓰지 않음). 파일 이름을 더 적으면 그 파일만
 검사(예전 check_dress.py): 형식과 이름, 나무와 생울타리가 건물 안이나 차도 위인지, 차와 소품이 건물 안인지, 옥상 설비가 건물 밖인지, 60KB 이하.
 형식이 깨진 항목은 실패(exit 1). 자리가 잘못된 항목은 알리고 출력에서 뺀다(--strict 면 실패). 게임도 놓기 전에 다시 거른다.
+로드뷰 답사(2026-12-26)로 늘어난 것: fences 와 walls 의 종류, cut(실물에 없어 뺄 것), walks(보도와 보행로 포장), roads(잰 길 폭과 보도 쪽), kit(부품 하나씩). 형식은 project/memory/gwanak-dressing.md
+  cut 과 walks 는 구역을 읽기 전에 알아야 하므로 모두 모아 survey-data.js(window.SurveyData)로 굽는다.
 압축(v2): 좌표는 0.1m 정수, 다각형과 줄은 [x0,z0,dx,dz,...] 차이값, 나무는 종별 [dx,dz,높이dm,...]. src, note 는 dressing/src 에만 남긴다."""
-import json,sys,math,shutil,argparse
+import json,sys,math,shutil,argparse,gzip,struct,re
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent;OUT=ROOT/'dressing';SRC=OUT/'src'
 SP=['zelkova','cherry','pine','maple','ginkgo','metasequoia','oak','fir','magnolia'];HS=['boxwood','azalea','yew','euonymus']
 GT=['soil','ivy','leaf','gravel','mulch','paver','concrete','deck','worn','asphalt'];CK=['sedan','suv','hatch','van','truck','bus','compact']
-WT=['stone','concrete','block'];FT=['greenmesh','rail','guardrail'];RB=['green','grey','white','gravel','metal','brown'];RI=['hvac','tank','stair','solar','duct','fan','skylight']
+WT=['stone','concrete','block','rubble','form','liner','brick','gabion','boulder','render']
+FT=['greenmesh','rail','guardrail','link','iron','bal','flat','ssbar','ssbal','glass','timber','rope','cable','open','design','panel']
+TOP=['auto','granite','conc','tile','none'];CUT=['fence','rail','wall','hedge','shrub','tree','stone','prop']
+WK=['mix','redbrick','grey','light','granite','asphalt','concrete','deck','soil','gravel']
+RB=['green','grey','white','gravel','metal','brown'];RI=['hvac','tank','stair','solar','duct','fan','skylight']
 PT=['pole','sign','bin','manhole','bollard','vent','box','cone','bench','bikerack']
 WD={'service':2.6,'secondary':6,'primary':8,'trunk':8,'tertiary':4.5,'residential':3,'secondary_link':3,'living_street':3,'unclassified':3}
 D=json.loads((ROOT/'campus.json').read_text(encoding='utf-8'))
@@ -27,10 +33,29 @@ def bld(x,z):
         if a<=x<=b and c<=z<=e and inp(x,z,P):return d or '?'
 def sd(x,z,p,q):
     dx,dz=q[0]-p[0],q[1]-p[1];l=dx*dx+dz*dz;t=0 if l==0 else max(0,min(1,((x-p[0])*dx+(z-p[1])*dz)/l));return math.hypot(x-p[0]-t*dx,z-p[1]-t*dz)
-SEG=[(p[i],p[i+1],WD[r['t']]) for r in D['r'] if r['t'] in WD and not r.get('tu') for p in [r['p']] for i in range(len(p)-1)]
+def seen_roads():
+    o={}
+    for f in SRC.glob('z*.json'):
+        try:
+            for q in json.loads(f.read_text(encoding='utf-8')).get('roads',[]):o[q['r']]=q
+        except Exception:pass
+    return o
+WIDTH=seen_roads()
+SEG=[(p[i],p[i+1],WIDTH[k]['half'] if k in WIDTH else WD[r['t']]) for k,r in enumerate(D['r']) if r['t'] in WD and not r.get('tu') for p in [r['p']] for i in range(len(p)-1)]
 def road(x,z,pad=0):
     return any(sd(x,z,a,b)<w+pad for a,b,w in SEG if min(a[0],b[0])-9<=x<=max(a[0],b[0])+9 and min(a[1],b[1])-9<=z<=max(a[1],b[1])+9)
 DS={b['d'] for b in D['b']}
+def parts():
+    o={}
+    for f in ('street','street-util','yard','yard-green','yard-booth','yard-ride','yard-moto','rail','facade','nature'):
+        q=ROOT/'kit'/(f+'.kit.gz')
+        if not q.exists():continue
+        b=gzip.decompress(q.read_bytes());n=struct.unpack('<I',b[4:8])[0]
+        for x in json.loads(b[8:8+n])['parts']:o.setdefault(x['id'],f)
+    for sp in HS:o[sp]='green'  # 관목 한 그루(종 이름)
+    return o
+PARTS=parts()
+col=lambda c:c is None or isinstance(c,str) and re.fullmatch('#[0-9a-fA-F]{6}',c) is not None
 num=lambda *v:all(isinstance(q,(int,float)) and not isinstance(q,bool) and math.isfinite(q) for q in v)
 poly=lambda P,n:isinstance(P,list) and len(P)>=n and all(isinstance(q,list) and len(q)==2 and num(*q) for q in P)
 def check(J,size):
@@ -53,11 +78,25 @@ def check(J,size):
     need(J.get('zone') and J.get('src'),'zone, src 필요');need(size<60000,'60KB 이하로')
     keep('trees',lambda t:t[0] in SP and num(*t[1:4]) and 2<=t[3]<=25,lambda t:'건물 안' if bld(t[1],t[2]) else '차도 위' if road(t[1],t[2],.3) else None)
     keep('groves',lambda g:g['sp'] and set(g['sp'])<=set(SP) and poly(g['p'],3) and g.get('gap',4)>=3 and num(*g.get('h',[8,12])),none)
-    keep('hedges',lambda h:h['sp'] in HS and poly(h['p'],2),lambda h:next((f'{"건물 안" if bld(*p) else "차도 위"} {p}' for p in h['p'] if bld(*p) or road(*p)),None))
+    keep('hedges',lambda h:h['sp'] in HS and poly(h['p'],2),lambda h:(lambda l:f'{"건물 안" if bld(*l[0]) else "차도 위"} {l[0]}' if len(l)*2>len(h['p']) else None)([p for p in h['p'] if bld(*p) or road(*p)]))
     keep('shrubs',lambda h:h['sp'] in HS and poly(h['p'],3),none);keep('ground',lambda h:h['t'] in GT and poly(h['p'],3),none)
     keep('cars',lambda c:c[3] in CK and num(*c[:3]),lambda c:'건물 안' if bld(c[0],c[1]) else None)
     keep('carRows',lambda c:num(*c['a'],*c['b'],c['yaw']) and len(c['a'])==2 and len(c['b'])==2 and c['n']>0,none)
-    keep('walls',lambda w:w['t'] in WT and .2<=w['h']<=5 and poly(w['p'],2),none);keep('fences',lambda w:w['t'] in FT and poly(w['p'],2),none)
+    fence=lambda w:w['t'] in FT and .15<=w.get('h',1.1)<=6 and col(w.get('c')) and 0<=w.get('base',0)<=2
+    # 끝 한두 점만 건물에 걸린 줄은 게임이 그 자리만 비우므로 둔다. 절반 넘게 들어가면 뺀다
+    def most(P,bad):
+        l=[q for q in P if bad(q)];return l[0] if len(l)*2>len(P) else None
+    line=lambda w:(lambda q:f'건물 안 {bld(*q)} {q}' if q else None)(most(w['p'],lambda q:bld(*q)))
+    keep('walls',lambda w:w['t'] in WT and .15<=w['h']<=12 and poly(w['p'],2) and col(w.get('c')) and w.get('top','auto') in TOP and (not w.get('fence') or fence(w['fence'])),none)
+    keep('fences',lambda w:poly(w['p'],2) and fence(w),line)
+    keep('cut',lambda c:c['k'] and set(c['k'])<=set(CUT) and poly(c['p'],2) and .5<=c.get('w',3)<=20,none)
+    keep('roads',lambda q:isinstance(q['r'],int) and 0<=q['r']<len(D['r']) and D['r'][q['r']]['t'] in WD and 1.5<=q['half']<=12 and all(0<=q.get(k,0)<=8 for k in ('left','right')) and 0<=q.get('lanes',0)<=8 and 0<=q.get('parking',0)<=3,none)
+    keep('walks',lambda w:w['t'] in WK and poly(w['p'],2) and .8<=w.get('w',2.5)<=30,none)
+    def part(p):return isinstance(p,list) and 4<=len(p)<=5 and p[0] in PARTS and num(*p[1:4]) and (len(p)<5 or isinstance(p[4],dict) and col(p[4].get('c')) and num(p[4].get('s',1)))
+    for p in J.get('kit',[]):
+        if isinstance(p,list) and p and p[0] not in PARTS:err.append(f'kit 부품 이름 없음 {p[0]}')
+    J['kit']=[p for p in J.get('kit',[]) if not(isinstance(p,list) and p and p[0] not in PARTS)]
+    keep('kit',part,lambda p:'건물 안' if bld(p[1],p[2]) else '차도 위' if road(p[1],p[2],-.4) and not re.match('chevron|delineator|cone|drum|barrier|barricade|work-|road-stud|refl|gate-|pay-|bollard|speedbump|manhole|valve|gully|trench|tactile|sign-|mirror|sandbag|wheelstop',p[0]) else None)
     keep('props',lambda p:p[0] in PT and len(p)==4 and num(*p[1:]),lambda p:'건물 안' if bld(p[1],p[2]) else None)
     R={}
     for d,r in J.get('roofs',{}).items():
@@ -75,6 +114,26 @@ def flat(P):
     out=[];a=b=0
     for x,z in P:x,z=i10(x),i10(z);out+=[x-a,z-b];a,b=x,z
     return out
+rgb=lambda c:int(c[1:],16) if c else -1
+def tail(*v):
+    v=list(v)
+    while v and v[-1] in (0,-1):v.pop()
+    return v
+def kit(L):
+    o={}
+    for p in L:
+        e=p[4] if len(p)>4 else {}
+        o.setdefault(PARTS[p[0]],{}).setdefault(p[0],[]).append([i10(p[1]),i10(p[2]),round(p[3])]+tail(round(e.get('s',1)*100) if e.get('s',1)!=1 else 0,rgb(e.get('c'))))
+    return o
+def survey(all):
+    # 뺄 것: [종류 비트, 폭 dm, 줄], 포장: [종류, 폭 dm, 줄]
+    c=[[sum(1<<CUT.index(k) for k in set(q['k'])),i10(q.get('w',3)),flat(q['p'])] for J in all for q in J.get('cut',[])]
+    # 답사한 구역에 적은 울타리와 담 자리에는 규칙으로 세운 것이 겹치지 않게 한다
+    seen=[J for J in all if J.get('survey') or J.get('cut') or J.get('walks') or J.get('kit')]
+    c+=[[3,24,flat(q['p'])] for J in seen for q in J['fences']]+[[7,26,flat(q['p'])] for J in seen for q in J['walls']]
+    w=[[WK.index(q['t']),i10(q.get('w',2.5)),flat(q['p'])] for J in all for q in J.get('walks',[])]
+    return ('/* 로드뷰 답사로 적은 뺄 것과 보도 포장. tools/dressing_build.py 생성물이라 손대지 않는다(자료는 dressing/src). 읽는 쪽은 survey.js */\n'
+      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'roads':[[q['r'],i10(q['half']),i10(q['left']) if 'left' in q else -1,i10(q['right']) if 'right' in q else -1]+tail(q.get('lanes',0),i10(q.get('parking',0))) for J in all for q in J.get('roads',[])]},separators=(',',':'))+';\n')
 def pack(J):
     T={}
     for s,x,z,h in sorted(J['trees'],key=lambda t:(t[0],t[1],t[2])):T.setdefault(s,[]).append((i10(x),i10(z),i10(h)))
@@ -89,13 +148,15 @@ def pack(J):
      'ground':[[GT.index(g['t']),flat(g['p'])] for g in J['ground']],
      'cars':[[i10(c[0]),i10(c[1]),round(c[2]),CK.index(c[3])] for c in J['cars']],
      'carRows':[[i10(c['a'][0]),i10(c['a'][1]),i10(c['b'][0]),i10(c['b'][1]),round(c['yaw']),int(c['n']),round(c.get('fill',.7)*100)] for c in J['carRows']],
-     'walls':[[WT.index(w['t']),i10(w['h']),flat(w['p'])] for w in J['walls']],'fences':[[FT.index(w['t']),i10(w.get('h',1.2)),flat(w['p'])] for w in J['fences']],
+     'walls':[[WT.index(w['t']),i10(w['h']),flat(w['p'])]+tail(rgb(w.get('c')),TOP.index(w.get('top','auto')),[FT.index(w['fence']['t']),i10(w['fence'].get('h',1.1)),rgb(w['fence'].get('c'))] if w.get('fence') else 0) for w in J['walls']],
+     'fences':[[FT.index(w['t']),i10(w.get('h',1.2)),flat(w['p'])]+tail(rgb(w.get('c')),i10(w.get('base',0))) for w in J['fences']],
+     'kit':kit(J['kit']),'survey':1 if J.get('survey') or J['cut'] or J['walks'] or J['kit'] else 0,
      'roofs':{d:[RB.index(r['base']) if r['base'] else -1,[[RI.index(i[0])]+[i10(v) for v in i[1:6]]+[round(i[6])] for i in r['items']],[flat(g) for g in r['garden']]] for d,r in J['roofs'].items()},
      'props':[[PT.index(p[0]),i10(p[1]),i10(p[2]),round(p[3])] for p in J['props']]}
     return {k:v for k,v in o.items() if v or k in('v','zone')}
 def bounds(J):
     P=[(t[1],t[2]) for t in J['trees']]+[(c[0],c[1]) for c in J['cars']]+[tuple(c[k]) for c in J['carRows'] for k in'ab']+[(p[1],p[2]) for p in J['props']]
-    P+=[tuple(q) for k in('groves','hedges','shrubs','ground','walls','fences') for g in J[k] for q in g['p']]+[(i[1],i[2]) for r in J['roofs'].values() for i in r['items']]
+    P+=[tuple(q) for k in('groves','hedges','shrubs','ground','walls','fences') for g in J[k] for q in g['p']]+[(p[1],p[2]) for p in J.get('kit',[])]+[(i[1],i[2]) for r in J['roofs'].values() for i in r['items']]
     P+=[tuple(q) for d in J['roofs'] for b in D['b'] if b['d']==d for q in b['p']]
     return [math.floor(min(p[0] for p in P)),math.floor(min(p[1] for p in P)),math.ceil(max(p[0] for p in P)),math.ceil(max(p[1] for p in P))] if P else None
 def main():
@@ -103,7 +164,7 @@ def main():
     SRC.mkdir(parents=True,exist_ok=True)
     files=[Path(f) for f in a.files] or sorted(Path(a.src).glob('z*.json') if a.src else SRC.glob('z*.json'))
     if not files:sys.exit('자료 없음: '+str(a.src or SRC))
-    bad=0;zones=[];seen=set();roofs={};made={}
+    bad=0;zones=[];seen=set();roofs={};made={};good=[]
     for f in files:
         raw=f.read_text(encoding='utf-8')
         try:J=json.loads(raw)
@@ -122,7 +183,7 @@ def main():
         n={k:len(v) for k,v in J.items() if isinstance(v,(list,dict)) and v}
         print(('실패 ' if err else '통과 ')+f.name,n);[print('  오류',m) for m in err[:20]];[print('  뺌',m) for m in drop[:12]]
         if err or (a.strict and drop):bad+=1;continue
-        bb=bounds(J)
+        good.append(J);bb=bounds(J)
         if bb:
             zones.append({'id':J['zone'],'f':J['zone']+'.json','bb':bb,'n':n});made[J['zone']]=(json.dumps(pack(J),ensure_ascii=False,separators=(',',':')),raw)
     if bad:print(f'{bad}개 파일 실패')
@@ -134,5 +195,6 @@ def main():
         (OUT/(k+'.json')).write_text(txt,encoding='utf-8');tot+=len(txt.encode())
         if a.src:(SRC/(k+'.json')).write_text(raw,encoding='utf-8')
     (OUT/'index.json').write_text(json.dumps({'v':2,'zones':zones},ensure_ascii=False,separators=(',',':')),encoding='utf-8')
+    js=survey(good);(ROOT/'survey-data.js').write_text(js,encoding='utf-8');print(f'survey-data.js {len(js.encode())/1024:.1f}KB')
     print(f'dressing/ {len(made)}개 구역, {tot/1024:.0f}KB');sys.exit(bool(bad))
 if __name__=='__main__':main()

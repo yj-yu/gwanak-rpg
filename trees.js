@@ -466,6 +466,7 @@ async function setSeason(s){
 }
 
 /* ───────── 다른 모듈이 심은 나무를 넘겨받기 ───────── */
+const CUT=!!((window.Survey?.mask||0)&32);// 로드뷰 답사에서 실물에 없다고 적은 자리의 나무는 넘겨받지 않는다
 const srcs=new Map(),known=new Map(),POOL={"dress-broad":[8.1,7.3,"broad"],"dress-broad-far":[8.1,7.3,"broad"],"dress-pine":[9.2,6.13,"pine"],"dress-pine-far":[9.2,6.13,"pine"]};
 const ZONE={"zm-trunk":"trunk","zm-crown":"broad","zm-pineCrown":"pine","zm-skirt":"willow"};// 구역 소품(zone-match.js): 줄기와 수관이 따로이고 구역이 바뀔 때마다 통째로 다시 채운다
 const NAMES={zel:"zelkova",zelkova:"zelkova",acer:"maple",maple:"maple",cherry:"cherry",ginkgo:"ginkgo",gink:"ginkgo",pine:"pine",willow:"willow",plane:"plane",oak:"oak",magnolia:"magnolia",fir:"fir",metasequoia:"metasequoia",meta:"metasequoia",redmaple:"redmaple"};
@@ -531,7 +532,7 @@ function* update(q){
   o.updateWorldMatrix(true,false);const W=o.matrixWorld,e=_w.elements,d=q.d,G=window.__g,plain=W.equals(I4),count=d.crown&&!o.count&&bareOf(sea)?cap:o.count;let k=0;// 겨울에 수관만 치우던 모듈: 맨가지로 세운다
   if(d.crown){for(const c of q.claims||[])if(claims.get(c[0])===c)claims.delete(c[0]);q.claims=[];q.trunks??=(o.parent?.children||[]).filter(t=>t.isInstancedMesh&&t!==o&&t.geometry.type==="CylinderGeometry"&&!/lamp|pole|post|jet|delin/.test(t.name));}
   for(let i=0;i<cap;i++){
-    const j=i*16,row=q.at+i;if(!vis||i>=count||(a[j]===0&&a[j+5]===0)){if(q.up[i]){hide(row);q.up[i]=0;}continue;}
+    const j=i*16,row=q.at+i;if(!vis||i>=count||(a[j]===0&&a[j+5]===0)||CUT&&Survey.cut("tree",a[j+12],a[j+14])){if(q.up[i]){hide(row);q.up[i]=0;}continue;}
     if(q.up[i]&&q.sea===sea&&!d.crown){let same=true;for(let m=0;m<16;m++)if(q.old[j+m]!==a[j+m]){same=false;break;}if(same)continue;}
     for(let m=0;m<16;m++){q.old[j+m]=a[j+m];e[m]=a[j+m];}if(!plain)_w.premultiply(W);
     const sx=Math.hypot(e[0],e[1],e[2]),sy=Math.hypot(e[4],e[5],e[6]),sz=Math.hypot(e[8],e[9],e[10]),x=e[12],z=e[14];let y=e[13],h=sy*d.h,w=(sx+sz)*.5*d.w;
@@ -561,7 +562,7 @@ function* zoneSteps(){// 줄기 하나가 나무 하나. 종은 같은 자리 �
   yield;const q=by.trunk;if(q?.vis){
     const o=q.o,a=o.instanceMatrix.array,C=o.instanceColor?.array;let k=0;
     for(let i=0;i<q.n;i++){
-      const j=i*16,th=a[j+5];if(!th)continue;const x=a[j+12],y=a[j+13],z=a[j+14],id=keyOf(x,z);let row=s.map.get(id);if(row!==undefined&&Math.abs(ROWS.a[row*F+1]-y)<.02){ROWS.g[row]=s.gen;continue;}
+      const j=i*16,th=a[j+5];if(!th)continue;const x=a[j+12],y=a[j+13],z=a[j+14],id=keyOf(x,z);if(CUT&&Survey.cut("tree",x,z))continue;let row=s.map.get(id);if(row!==undefined&&Math.abs(ROWS.a[row*F+1]-y)<.02){ROWS.g[row]=s.gen;continue;}
       if(row===undefined)row=take(s,id);else ROWS.g[row]=s.gen;const c=crown.get(id),g=C?C[i*3]:0,b=C?C[i*3+2]:0;let sp=known.get(id);
       const slim=Math.abs(Math.hypot(a[j],a[j+2])-.22)<.004,h=slim&&c?c[1]-y:th/(slim?.64:c?.[0]==="pine"?.5:c?.[0]==="willow"?.42:.48);
       if(!sp){sp=!c?"zelkova":c[0]!=="broad"?c[0]:g>.25&&b>.2?"plane":g<.08?"cherry":c[2]/h<.46?"ginkgo":c[2]/h<.62?"maple":"zelkova";if(c)known.set(id,sp);}
@@ -644,7 +645,7 @@ API.stop=()=>{dead=true;quit();for(const m of [mesh,farMesh])if(m){m.removeFromP
 // 직접 심기: 같은 이름으로 다시 부르면 갈아 끼운다. 아직 못 읽었으면 읽은 뒤에 심는다
 const own=new Map();
 function plant(name){const o=own.get(name);if(o.n)release(o.at,o.n);o.n=0;if(!o.list?.length){own.delete(name);return;}o.n=o.list.length;o.at=block(o.n);o.list.forEach((t,i)=>put(o.at+i,{...t,sp:ID[t.sp]??0}));}
-API.set=(name,list)=>{const o=own.get(name)||{at:0,n:0};o.list=list;own.set(name,o);if(API.active)plant(name);};
+API.set=(name,list)=>{const o=own.get(name)||{at:0,n:0};o.list=CUT&&list?list.filter(t=>!Survey.cut("tree",t.x,t.z)):list;own.set(name,o);if(API.active)plant(name);};
 API.near=(x,z,r)=>{const R=ROWS,o=[];for(let i=0;i<R.n;i++)if(R.on[i]){const d=Math.hypot(R.x[i]-x,R.z[i]-z);if(d<r)o.push({x:R.x[i],y:R.y[i]-R.h[i]*.5,z:R.z[i],h:R.h[i],d,sp:SP[(R.a[i*F+3]>>6)&15]});}return o;};
 API.shade=(x,z)=>{const R=ROWS;let w=0;for(let i=0;i<R.n;i++)if(R.on[i]&&R.h[i]>3.5){const dx=R.x[i]-x,dz=R.z[i]-z,d=dx*dx+dz*dz;if(d<81)w+=1-Math.sqrt(d)/9;}return w;};
 Object.defineProperty(API,"stamp",{get:()=>stamp});
