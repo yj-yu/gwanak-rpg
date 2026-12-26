@@ -35,15 +35,15 @@ const fs=require("node:fs"),path=require("node:path");
   }
   await shot("arrival");
   assert.match(await p.evaluate(()=>{Rooms.use("kiln");return document.getElementById("rmNote").textContent;}),pc?/먼저/:/first/);
-  await go(1,"wheel",-1,.52);await action(pc?/달항아리/:/Moon jar/);
+  await go(1,"wheel",-1,.12);await action(pc?/달항아리/:/Moon jar/);
   await action(pc?/긴목병/:/Long-neck/);await p.waitForTimeout(850);await shot("wheel");
-  await go(2,"glaze",-4,.57);await action(pc?/청자빛/:/Celadon/);await action(pc?/쪽빛/:/Indigo/);await shot("glaze");
-  await go(3,"kiln",7,.65);await action(pc?/굽는 중/:/Firing/);
+  await go(2,"glaze",-4,.28);await action(pc?/청자빛/:/Celadon/);await action(pc?/쪽빛/:/Indigo/);await shot("glaze");
+  await go(3,"kiln",6.45,-1);await action(pc?/굽는 중/:/Firing/);
   await p.waitForTimeout(740);await shot("kiln");
   await p.waitForFunction(()=>/전시대에|Placed/.test(document.getElementById("rmNote").textContent));
-  await go(4,"show",2,1.12);await action(pc?/쪽빛.*긴목병/:/Indigo.*Long-neck/);await shot("display");
+  await go(4,"show",2,.62);await action(pc?/쪽빛.*긴목병/:/Indigo.*Long-neck/);await shot("display");
   assert.equal(await p.evaluate(()=>performance.getEntriesByType("resource").filter(e=>e.name.includes("room-pottery.js")).length),1);
-  await go(5,"exit",-1,4.18);await use();await p.waitForSelector("#outside",{state:"attached"});
+  await go(5,"exit",-1,2.95);await use();await p.waitForSelector("#outside",{state:"attached"});
   assert.deepEqual(errors,[]);console.log("PASS pottery walk, glazing, kiln, display and exit");
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

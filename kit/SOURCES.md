@@ -51,3 +51,12 @@ ambientCG(CC0): [LeafSet011](https://ambientcg.com/a/LeafSet011), [LeafSet022](h
 - 근거가 있는 치수: 천장 카세트 본체 840 x 288 x 840, 앞판 950 x 35 x 950([제조사 제원](https://www.lge.co.kr/system-air-conditioners/tw1000a2hl)), 옥내소화전함 1200 x 650 x 180([판매처 규격](http://www.nofire.co.kr/m/product.html?branduid=127)), LED 판등 595 x 595 와 1195 x 295([제품 규격](https://luminlighting.en.made-in-china.com/product/hOjEVPzrZRWX/China-295X295-595X595-1195X295-1195X595-40W-48W-LED-Panel-Lights-for-Office-Lighting.html)), 중앙 실험대 깊이 1500, 높이 800([가천대 구매 규격서](https://www.gachon.ac.kr/bbs/buying/357/106526/download.do)), 사무 책상 깊이 700~800, 높이 720 과 캐비닛 깊이 395~425([가구 카탈로그](https://www.fursys.com/download/catalog/office-202103/publication.pdf)), 도서관 의자 앉음 높이와 책상 높이, 1인 자리([대학도서관 가구 연구, 1984](https://koreascience.or.kr/article/JAKO198425720299138.page?lang=ko)).
 - 서울대 방의 모습에서 맞춘 것(담당들이 사진으로 본 기록): 평면 강의실의 흰 상판 접이 책상과 상아색 앞가림판, 검은 메시 의자, 관정관의 흰 틀 메시 의자, 계단식 강의실의 합판 접이 의자, 긴 녹칠판, 매입 LED 막대등.
 - 나머지(의자, 소파, 서가 단 간격, 게이트, 단말기, 문, 창, 작은 물건)는 국내에서 흔한 제품 크기로 추정했다. 학교의 특정 제품을 잰 값이 아니다.
+
+### in-art, in-art-upright, in-art-craft, in-art-show, in-art-gym, in-art-pool (예술과 체육 실내, `tools/blender/kit/in_art.py`, `in_craft.py`, `in_gym.py`, `in_pool.py`)
+모두 코드로 만든 자체 제작이다. 스캔, 남의 모델, 사진은 쓰지 않았고 상표와 실제 작품도 없다. 그림판도 없다(색과 재질만).
+사진은 눈으로만 보고 저장하지 않았다. 근거:
+- in-art-pool: 볼트의 두 가지 아치와 당김대, 큰 덕트, 레인 줄과 깃발의 색, 유리 난간은 [포스코스포츠센터 시설 안내](https://spolex.snu.ac.kr/intro/intro01.php), [대학신문 2024.7](https://www.snunews.com/news/articleView.html?idxno=33285), 2024 개수 공사 준공 사진. 볼트 단면(반폭 14.6m, 높이 10.2m 타원)과 아치 사이 2.7m 는 사진 비례로 셈한 추정이다
+- in-art-gym: 이동식 농구대, 탁구대, 핸드볼 골대, 트러스, 관람석 의자의 모양과 색은 [스포츠진흥원 71동 시설 예약](https://athletics.snu.ac.kr/facility/list?sc=y&facility_category_idx=7)과 [서울대뉴스 2023 학위수여식](https://www.snu.ac.kr/snunow/snu_story?md=v&bbsidx=140388). 치수는 경기 규격(백보드 1.80 x 1.05m, 링 3.05m, 탁구대 2.74 x 1.525 x 0.76m, 네트 15.25cm, 핸드볼 골문 3 x 2m)이고 받침과 트러스 두께는 추정이다
+- in-art-craft: 전동 물레, 합판 선반, 이동 선반은 [서울대뉴스 도예실 기사](https://www.snu.ac.kr/snunow/snu_story?md=v&bbsidx=117965). 전기가마는 흔한 앞열기 가마의 크기로 추정했다
+- in-art-show: 49동 계단참과 다섯 줄 난간은 [소와요의 49동 리모델링 안내](https://www.sowayo.kr/snu-building49-remodeling)의 중정 사진. 촬영과 인쇄 장비는 흔한 규격(추정)
+- in-art, in-art-upright: 그랜드 피아노(길이 2.0m), 업라이트 피아노, 보면대, 방음문은 흔한 규격(추정). 방음문의 모양은 음악대학 누리집의 새 연습실 사진

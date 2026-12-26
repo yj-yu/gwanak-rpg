@@ -181,7 +181,8 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
   const window={THREE:require("../three.min.js"),KwanjeongVista(){}};
   const Rooms=window.Rooms={defs:{},register(id,d){this.defs[id]=d;}};
   const kit=window.PlayKit={L:(_,en,...args)=>en.replace(/\{[s#]\}/g,()=>args.shift()),hour:()=>12,rain:()=>false,season:()=>"autumn"};
-  for(const file of ["room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-agorium.js","room-broadcast.js","room-tank.js","room-pharmacy.js","room-physics.js","room-pottery.js","room-studygarden.js","building-geometry.js","room-roofwalk.js","room-cafeteria.js","room-library.js","room-heritage.js","room-mediahall.js","room-admin.js","room-moa.js","room-kyujanggak.js","room-museum.js","room-pungsan.js"]){
+  window.RoomLook=require("./room-tools.cjs")(window);
+  for(const file of ["room-arts.js","room-lecture.js","room-atrium.js","room-bloom.js","room-culture.js","room-commons.js","room-haedong.js","room-music.js","room-law.js","room-slab.js","room-observatory.js","room-lookout.js","room-studio.js","room-pool.js","room-design.js","room-agorium.js","room-broadcast.js","room-tank.js","room-pharmacy.js","room-physics.js","room-pottery.js","room-studygarden.js","building-geometry.js","room-roofwalk.js","room-cafeteria.js","room-library.js","room-heritage.js","room-mediahall.js","room-admin.js","room-moa.js","room-kyujanggak.js","room-museum.js","room-pungsan.js"]){
     new Function("window","Rooms","PlayKit",fs.readFileSync(path.join(__dirname,"..",file),"utf8"))(
       window,Rooms,kit);
   }
@@ -207,7 +208,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     const data={};
     function floor(id){
       const def=Rooms.defs[id];
-      const room=build({...def,build(c){def.build({...c,visitData:data});}});
+      const room=build({...def,build(c){return def.build({...c,visitData:data});}});
       const use=key=>room.spots.find(s=>s.id===key).fn();
       return {room,use};
     }
@@ -233,7 +234,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
   const museum=["gw-pharmacy","gw-exchange","gw-balance"];
   function enterGallery(i,data){
     const def=Rooms.defs[museum[i]];
-    const r=build({...def,build(c){def.build({...c,visitData:data});}});
+    const r=build({...def,build(c){return def.build({...c,visitData:data});}});
     return key=>r.spots.find(s=>s.id===key).fn();
   }
   for(const first of [0,1,2])for(const second of [0,1,2]){
@@ -262,7 +263,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     Rooms.note=()=>{};
     const room=build({...def,build(c){
       c.follow=(a,t,stop)=>{action=a;step=t;return stop;};
-      def.build(c);
+      return def.build(c);
     }});
     const lane=room.spots.find(s=>s.id==="lane");
     const swim=taps=>{
@@ -294,7 +295,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     let action,step,cancel;
     const room=build({...def,build(c){
       c.follow=(a,t,stop)=>{action=a;step=t;cancel=stop;return stop;};
-      def.build(c);
+      return def.build(c);
     }});
     const use=id=>room.spots.find(s=>s.id===id).fn(),d=room.visitData;
     const advance=secs=>{for(let i=0;i<secs*rate;i++)step(1/rate,cam);};
