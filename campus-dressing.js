@@ -258,7 +258,8 @@ const PROPS={
   bikerack:(b,f)=>{b.box(f,0,0,0,3,.05,.1,"#8f979c");for(let i=0;i<6;i++){const x=-1.3+i*.52;b.box(f,x,.05,-.25,.035,.72,.035,"#aab2b7");b.box(f,x,.05,.2,.035,.72,.035,"#aab2b7");b.box(f,x,.74,-.025,.035,.035,.485,"#aab2b7");}},
   manhole:(b,f)=>{b.cyl(f,0,0,0,.34,.012,"#4b4c4a",12);b.cyl(f,0,.012,0,.25,.004,"#5b5c59",12);}};
 function prop(t,x,z,yaw){const flat=t==="manhole";if(!flat){const s=nudge(x,z,2,(a,b)=>clear(a,b,PROP_OK));if(!s){cnt("propSkip");return;}[x,z]=s;}else if(G.buildingAt(x,z,0))return;
-  const b=new Bag();PROPS[t](b,frame(x,sy(x,z)+(flat?.008:0),z,yaw));addSolid(x,z,b);cnt("props");}
+  // 벤치, 상자, 안내판, 쓰레기통, 거치대는 블렌더 부품으로(kit-yard.js). 부품을 못 받으면 옛 모양을 그린다
+  const old=()=>{const b=new Bag();PROPS[t](b,frame(x,sy(x,z)+(flat?.008:0),z,yaw));addSolid(x,z,b);};if(!window.KitYard?.prop(t,x,z,yaw,old))old();cnt("props");}
 function nudge(x,z,max,ok){if(ok(x,z))return [x,z];for(let r=.5;r<=max;r+=.5)for(let k=0;k<8;k++){const a=k*Math.PI/4+r,X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r;if(ok(X,Z))return [X,Z];}return null;}
 
 /* ───────── 5) 바닥 데칼 ───────── */

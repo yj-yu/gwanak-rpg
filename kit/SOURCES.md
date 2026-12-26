@@ -7,3 +7,10 @@
 
 ## 부품 모델
 `tools/blender/kit/*.py` 로 만든 자체 제작이다. 스캔이나 다른 저장소에서 온 것은 묶음 이름과 함께 아래에 적는다.
+
+### yard, yard-green, yard-ride, yard-moto, yard-booth (건물 앞과 마당 물건)
+모델은 `tools/blender/kit/yard.py`, 그림판(`yard-atlas.webp`, `yard-green-atlas.webp`, `yard-booth-atlas.webp`)은 `tools/blender/kit/yard_atlas.py` 로 만든 자체 제작이다. 치수는 국내에서 흔한 규격을 따른 추정이다.
+- 게시판 종이와 안내문은 지어낸 문구다. 실제 단체, 상호, 사람 이름은 없다. 글꼴은 Noto Sans CJK KR(SIL OFL 1.1)을 그림으로 구웠다.
+- 종합 안내도의 지도 그림은 `campus.json`(© OpenStreetMap contributors, ODbL)에서 그렸다.
+- 화분 잎은 `tex/dress-leaf.webp`(ambientCG [LeafSet009](https://ambientcg.com/a/LeafSet009), CC0)에서 잘랐다.
+- `yard-spots.json` 은 놓을 자리 목록이다. `tools/blender/kit/yard_plan.js` 가 게임 안에서 땅 높이를 재며 고른다. 자전거 거치대 자리는 `shared-parking.json` 을 따른다.
