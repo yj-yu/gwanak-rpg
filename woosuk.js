@@ -142,7 +142,10 @@ function build(){
   const YT0=landingY-FH,YR=YT0+FL*FH-.32,YP=YR+PAR,YB=YP+EXT;
   const FMIN=-Math.max(0,Math.ceil((YT0-(gmin-0.6))/FH-0.02));
 
-  const hallDepth=7.15,hallHeight=10.85,soffit=YB-hallHeight,glassDepth=2.45;
+  // 남서쪽 벽(1213023869, 2026-08): 막힌 돌벽 상자가 안쪽 11.5m 까지 같은 높이로 이어지고, 그 밑은 모서리 4.2m 가 트인 통로,
+  // 이어서 검은 유리 한 칸, 밝은 기둥, 짙은 유리 네 칸이다. 통로 바닥은 도로보다 2m 쯤 높고 검은 세로살 난간이 선다.
+  const hallDepth=11.5,hallHeight=10.85,soffit=YB-hallHeight,glassDepth=2.45;
+  const openCorner=4.2,porch=Math.max(soffit-5.4,gh(...hallAt(hallWidth-2,-1.5))+.5);
   const officeStart=.155,officeEnd=.574,linkS=smin+officeEnd*(smax-smin);
   const linkRoof=YT0+3.8*FH,terrace=YT0+4*FH,plantRoof=terrace+2.8;
   const linkDepth=12,plantDepth=26;
@@ -184,6 +187,18 @@ function build(){
       if(r-l<.01)continue;
       const center=j===2,side=j===0||j===4,lo=y+(center?.12:h*.24),hi=y+h-(center?.11:h*.27),
         d=f===0?-1.67:side?0:center?-.16:-.88;
+      if(j===0&&y<soffit-.05){
+        const e=Math.max(l,openCorner),top=Math.min(y+h,soffit),low=Math.max(y,porch);
+        if(r-e<.01)continue;
+        if(y<porch)panel(e,r,y,Math.min(top,porch),-.05,false,.56);
+        if(top-low<.05)continue;
+        panel(e,r,low,top,-.32,true,.5);
+        const post=(s0,s1,k,t,o)=>{const m0=Math.max(e,s0),m1=Math.min(r,s1);if(m1-m0>.02)box(CC,at((m0+m1)/2,o),low,m1-m0,top-low,t,angle,k);};
+        post(5.5,6.3,.86,.5,-.12);post(10.7,11.6,.86,.5,-.12);post(openCorner,openCorner+.12,.3,.4,-.12);
+        for(const u of [7.35,8.4,9.45])post(u-.03,u+.03,.4,.16,-.25);
+        for(const v of [soffit-3.1,soffit-.12])if(v>low&&v<top)box(CC,at((e+r)/2,-.25),v,r-e,.07,.14,angle,.4);
+        continue;
+      }
       if(side&&f>0){panel(l,r,y,y+h,d,false,.56);continue;}
       panel(l,r,y,y+h,d-.14,false,f===0?.31:center?.38:.59);panel(l,r,lo,hi,d,true,center?.78:.66);
       for(let u=Math.ceil(l/(center?.68:1.25))*(center?.68:1.25);u<r;u+=center?.68:1.25)
@@ -309,14 +324,20 @@ function build(){
     hallBox(s,-1.6,ground,.41,soffit-ground,.52,.46);
   }
   hallBox(hallWidth/2,podiumBack+.03,soffit-.93,hallWidth,.13,.14,.30);
+  // 상자 밑 통로 바닥과 검은 난간
+  hallBox(hallWidth/2,-openCorner/2,porch-.35,hallWidth,.35,openCorner,.74);
+  hallBox(hallWidth/2,.02,porch-1.5,hallWidth,1.2,.16,.62);hallBox(hallWidth+.02,-openCorner/2,porch-1.5,.16,1.2,openCorner,.62);
+  for(const h of [.12,1.04])hallBox(hallWidth*.62,-.05,porch+h,hallWidth*.76,.05,.05,.12),hallBox(hallWidth-.05,-openCorner/2,porch+h,.05,.05,openCorner,.12);
+  for(let u=hallWidth*.24;u<hallWidth;u+=.16)hallBox(u,-.05,porch+.12,.022,.94,.022,.12);
+  for(let u=.1;u<openCorner;u+=.16)hallBox(hallWidth-.05,-u,porch+.12,.022,.94,.022,.12);
   // A pale sill sits below the double-height dark glazing behind the planted bank.
   hallBox(hallWidth/2,podiumBack+.01,YT0-.15,hallWidth,1.36,.26,.82);
 
   const cutS=q=>sOf(q),cutLink=q=>sOf(q)-linkS;
-  const cutFront=q=>dOf(q)+hallDepth,cutBack=q=>dOf(q)+plantDepth,cutBridge=q=>dOf(q)+linkDepth;
+  const cutFront=q=>dOf(q)+hallDepth,cutBack=q=>dOf(q)+plantDepth,cutBridge=q=>dOf(q)+linkDepth,cutCorner=q=>dOf(q)+openCorner;
   for(let i=0;i<n;i++){
     const a=p[i],c=p[(i+1)%n],[nx,nz,L]=nOut(a,c),cuts=[0,1];
-    for(const plane of [cutS,cutLink,cutFront,cutBack,cutBridge]){
+    for(const plane of [cutS,cutLink,cutFront,cutBack,cutBridge,cutCorner]){
       const f=plane(a),g=plane(c);
       if(f*g<0){const t=f/(f-g);if(t>.0001&&t<.9999)cuts.push(t);}
     }
@@ -326,6 +347,7 @@ function build(){
       const station=sOf(mid),depth=dOf(mid),underHall=station>=-.01&&depth>=-hallDepth+.01;
       const front=underHall&&nx*NX[0]+nz*NX[1]>.95;
       if(front||t1-t0<.0001)continue;
+      const corner=underHall&&depth>-openCorner&&nx*capNormal[0]+nz*capNormal[1]>.98;
       // The upper masonry returns are already closed by the two jambs.
       const top=underHall?soffit:roofAt(station,depth)-.28;
       const ga=gh(...a0),gc=gh(...a1);
@@ -333,6 +355,7 @@ function build(){
         const y=YT0+f*FH,end=Math.min(y+FH,top);
         if(ga-.6>=end&&gc-.6>=end)continue;
         if(f>=0){elevation(a0,a1,nx,nz,y,f,end-y);continue;}
+        if(corner)continue;
         const ya=clamp(ga-.6,y,end),yc=clamp(gc-.6,y,end);
         const A=station>=0&&f<0?CC:CW,tiles=Math.max(1,Math.round(L/BAY));
         piece(A,a0,a1,nx,nz,ya,yc,end,end,t0*tiles,t1*tiles,vGr(y),.93,ga,gc);

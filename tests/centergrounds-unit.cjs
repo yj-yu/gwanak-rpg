@@ -3,7 +3,7 @@ const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('ass
 const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const D=JSON.parse(read('campus.json')),[X0,Z0,X1,Z1]=D.bounds,n=D.hm.n,v=D.hm.v;
 const hAt=(x,z)=>{const u=(x-X0)/(X1-X0)*(n-1),w=(z-Z0)/(Z1-Z0)*(n-1),i=Math.floor(u),j=Math.floor(w),a=u-i,b=w-j,g=(i,j)=>v[j*n+i];
-  return g(i,j)*(1-a)*(1-b)+g(i+1,j)*a*(1-b)+g(i,j+1)*(1-a)*b+g(i+1,j+1)*a*b-40;};
+  return g(i,j)*(1-a)*(1-b)+g(i+1,j)*a*(1-b)+g(i,j+1)*(1-a)*b+g(i+1,j+1)*a*b-46;};// 게임의 고른 도로 높이(CommonsPad 의 ROAD)와 비슷해지는 바닥값
 for(const gfx of ['high','low']){
 console.log('== '+gfx);
 const grad={fillRect(){},fillStyle:''};
@@ -29,5 +29,7 @@ assert.ok(ctx.CenterGrounds.ready);assert.equal(ctx.CenterGrounds.error,undefine
 let tris=0;scene.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,p=g.attributes.position;for(const x of p.array)assert.ok(Number.isFinite(x),o.name);
   const t=(g.index?g.index.count:p.count)/3*(o.isInstancedMesh?o.count:1);tris+=t;const s=g.boundingSphere;console.log(o.name,Math.round(t),s&&s.center.toArray().map(q=>+q.toFixed(1)));});
 const deck=ctx.CommonsPad;console.log('회랑 지붕',[9,30,50,70,86].map(s=>[deck.deck(s).toFixed(1),hAt(...deck.at(s,4)).toFixed(1)]),'어린 나무',JSON.stringify(ctx.CenterGrounds.young()));
+for(const [a,b] of deck.stairs){const m=(a+b)/2,first=deck.step(...deck.at(m,deck.foot+.05)),last=deck.step(...deck.at(m,deck.top-.05));
+  assert.ok(first>deck.road(m)&&Math.abs(last-(deck.deck(m)-.1))<.01&&last-first>3,'계단 높이');assert.equal(deck.step(...deck.at(a-1,deck.foot+2)),undefined);}
 assert.ok(tris<40000,'tris '+tris);console.log('PASS',built,Math.round(tris),ctx.CenterGrounds.stats);
 }
