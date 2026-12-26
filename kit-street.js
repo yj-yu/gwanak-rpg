@@ -77,7 +77,7 @@ function* build(G,R){
     const me=R.root?.children.find(o=>o.name==="roads-decal"),g=me?.geometry;if(!g?.index)return;
     const p=g.attributes.position.array,uv=g.attributes.uv.array,ix=g.index.array,cell=new Map(),found=[];let cut=0;
     for(let t=0;t<ix.length;t+=3){
-      if(t%1536===0)yield;
+      if(t%768===0)yield;
       const a=ix[t],b=ix[t+1],c=ix[t+2],u=(uv[a*2]+uv[b*2]+uv[c*2])/3,v=(uv[a*2+1]+uv[b*2+1]+uv[c*2+1])/3;
       if(v>.5||u>.5||a===b)continue;// 아틀라스 아래 줄의 왼쪽 두 칸이 맨홀, 빗물받이
       const gully=u>.25,x0=p[a*3],z0=p[a*3+2],u1=uv[b*2]-uv[a*2],v1=uv[b*2+1]-uv[a*2+1],u2=uv[c*2]-uv[a*2],v2=uv[c*2+1]-uv[a*2+1],det=u1*v2-u2*v1;
@@ -90,8 +90,8 @@ function* build(G,R){
       const e={gully,x,z,area,yaw:yawOf(xv,zv),w:Math.hypot(xu,zu)*.25};found.push(e);(cell.get(k)||cell.set(k,[]).get(k)).push(e);
     }
     g.index.needsUpdate=true;cnt("decalTris",cut);
-    for(const e of found){
-      if(G.buildingAt(e.x,e.z,0))continue;
+    let n=0;for(const e of found){
+      if(n++%24===0)yield;if(G.buildingAt(e.x,e.z,0))continue;
       if(e.gully)flush("gully",e.x,e.z,e.yaw,.20*e.w/.42,.40*e.w/.42,"gutter",{s:e.w/.42});
       else{holes.push([e.x,e.z]);flush("manhole-round",e.x,e.z,e.yaw,.36,.36,"road");}
     }
@@ -110,6 +110,8 @@ function* build(G,R){
   /* ── 3. 다른 모듈의 옛 모양 ── */
   const hyd=[],cabs=[],cams=[],grits=[],mirrors=[],bells=[];
   const toRoad=(x,z,d=0)=>{const a=roadNear(x,z);return a?yawOf(-a.nx,-a.nz):d;};
+  // details.js 가 [x, z] 로 적어 둔 자리에 세운 작은 묶음(기둥 메시 + 글자 메시)
+  const SP=window.ASSETS?.spots||{},group=(x,z)=>G.scene.children.find(o=>o.isGroup&&o.children.length===2&&Math.abs(o.position.x-x)<.01&&Math.abs(o.position.z-z)<.01);
   function* oldProps(){
     // details.js: 셔틀 길의 소화전, 정류장 볼라드, 차도 맨홀(InstancedMesh, 크기로 알아본다)
     const v=new T.Vector3(),m=new T.Matrix4();
@@ -128,6 +130,9 @@ function* build(G,R){
     if(im)im.im.visible=false;for(const o of poles)o.visible=false;
     for(const s of G.STOPS||[]){yield;const [x,z]=s.c,a=roadNear(x,z);
       if(shut(x,z)&&!R.isSidewalk(x,z))continue;stand("sign-shuttle",x,z,a?yawOf(-a.tx*a.side,-a.tz*a.side):0,.4);}// 오는 차를 마주 본다
+    // 가로등 사이 현수막(details.js): 천과 글은 그대로 두고 가는 원통 기둥만 아연도금 기둥으로
+    for(const [x,z] of SP.banner||[]){yield;const g=group(x,z);if(!g?.visible)continue;g.children[0].visible=false;const yaw=g.rotation.y;
+      for(const k of [-2.4,2.4]){const px=x+Math.cos(yaw)*k,pz=z-Math.sin(yaw)*k,y=surf(px,pz);put("sign-post",px,y,pz,{yaw,size:[.1,Math.max(2,g.position.y+3.2-y),1]});}}
   }
   // real-details.js 는 300m 칸마다 한 메시로 합쳐 그린다. 자리 목록을 보고 그 둘레 삼각형만 접은 뒤 새 부품을 세운다
   function* realItems(){
@@ -256,11 +261,13 @@ function* build(G,R){
     // 방향 표지: 자리와 화살표는 보행 길찾기로 한 번 계산해 적어 둔 것(DIRS)
     for(const [x0,z0,rows] of DIRS){yield;const a=roadNear(x0,z0,24);if(!a)continue;let spot=null;
       // 정류장 둘레 인도의 바깥 끝에, 길을 보고 선다
-      for(const k of [2,-2,5,-5,8,-8,11,-11,14,-14,18,-18]){const cx=a.x+a.tx*k,cz=a.z+a.tz*k;let d=a.half+.3;while(d<a.half+8&&(R.isRoad(cx+a.nx*d,cz+a.nz*d)||R.isSidewalk(cx+a.nx*d,cz+a.nz*d)))d+=.25;
+      for(const k of [2,-2,0,5,-5,8,-8,11,-11,14,-14,18,-18]){const cx=a.x+a.tx*k,cz=a.z+a.tz*k;let d=a.half+.3;while(d<a.half+8&&(R.isRoad(cx+a.nx*d,cz+a.nz*d)||R.isSidewalk(cx+a.nx*d,cz+a.nz*d)))d+=.25;
         const px=cx+a.nx*(d+.5),pz=cz+a.nz*(d+.5);if(free(px,pz,.7,{path:true,slope:true})){spot=[px,pz];break;}}
       if(!spot)continue;const yaw=yawOf(-a.nx,-a.nz),fx=-a.nx,fz=-a.nz,y=stand("sign-dir",spot[0],spot[1],yaw,.8,{yaw}),hx=Math.cos(yaw),hz=-Math.sin(yaw);
       rows.forEach(([to,dir],i)=>{const h=y+2.08-i*.20,o={yaw,wall:1},P=(d,k)=>[spot[0]+hx*d+fx*k,h,spot[1]+hz*d+fz*k];put("to-"+to,...P(-.12,.0128),o);
         const r=[0,-2,2,-1,1][dir]*Math.PI/4;put("arrow",...P(.53,.0128),{wall:1,q:mul([0,Math.sin(yaw/2),0,Math.cos(yaw/2)],[0,0,Math.sin(r),Math.cos(r)])});});}
+    // 옛 손가락 표지(details.js)는 새 표지가 가까이 섰을 때만 감추고, '방향 안내판 보기'(fun.js) 자리도 새 표지로 옮긴다
+    const was=SP.dirsign||[],now=API.list["sign-dir"]||[];if(now.length){const keep=[];for(const p of was){yield;const g=group(p[0],p[1]);if(g&&near(now,p[0],p[1],45))g.visible=false;else keep.push(p);}SP.dirsign=[...now,...keep];}
   }
   const mul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
 
@@ -299,8 +306,8 @@ function* build(G,R){
       if(big&&H(d.x,d.z,2)<.55||t==="925")for(const s of [-1,0,1]){const [x,z]=P(1.55,s);flush("trench-1m",x,z,yawOf(d.nx,d.nz),.45,.13,"walk",{paved:1});}// 925동 배수로와 점자블록은 로드뷰(1212805450)
       if(t==="925"){const [x,z]=P(2.4,0);flush("tactile-dot4",x,z,yawOf(d.nx,d.nz),.5,.13,"walk",{paved:1});}
       // 벽부 보안등: 겉모습이 이 건물 메시 그대로인 곳에서, 광선으로 벽을 확인하고 단다
-      if(!b.custom&&b.mesh?.isMesh&&b.mesh.visible&&(b.mesh.geometry.index?.count||b.mesh.geometry.attributes.position.count)<60000)for(const s of [1.9,-1.9]){const [x,z]=P(1.4,s),y=surf(x,z)+2.95;if(y>b.top-.6)break;
-        from.set(x,y,z);dir.set(-d.nx,0,-d.nz);ray.set(from,dir);ray.far=2.2;hits.length=0;b.mesh.raycast(ray,hits);hits.sort((p,q)=>p.distance-q.distance);const h=hits[0];if(!h||h.distance<1.1||h.distance>1.7||!h.face)continue;
+      if(!b.custom&&b.mesh?.isMesh&&b.mesh.visible&&(b.mesh.geometry.index?.count||b.mesh.geometry.attributes.position.count)<24000)for(const s of [1.9,-1.9]){const [x,z]=P(1.4,s),y=surf(x,z)+2.95;if(y>b.top-.6)break;
+        yield;from.set(x,y,z);dir.set(-d.nx,0,-d.nz);ray.set(from,dir);ray.far=2.2;hits.length=0;b.mesh.raycast(ray,hits);hits.sort((p,q)=>p.distance-q.distance);const h=hits[0];if(!h||h.distance<1.1||h.distance>1.7||!h.face)continue;
         put("lamp-wall",h.point.x,y,h.point.z,{yaw:yawOf(d.nx,d.nz),wall:1,c:0x5c6368});break;}}
   }
 
@@ -366,8 +373,8 @@ function* build(G,R){
 
   /* ── 노면에 맞추기 ── */
   function* settle(list){
-    const C=2,grid=new Map(),meshes=[];
-    for(const it of list){it.p=[];const c=Math.cos(it.yaw),s=Math.sin(it.yaw);for(const [a,b] of [[0,0],[1,1],[-1,-1],[1,-1],[-1,1]]){const lx=a*it.rx,lz=b*it.rz,q={x:it.x+lx*c+lz*s,z:it.z-lx*s+lz*c,y:-1e9,g:-1e9,kind:it.kind};it.p.push(q);const k=Math.floor(q.x/C)*65536+Math.floor(q.z/C);(grid.get(k)||grid.set(k,[]).get(k)).push(q);}}
+    const C=2,grid=new Map(),meshes=[];let n=0;
+    for(const it of list){if(n++%40===0)yield;it.p=[];const c=Math.cos(it.yaw),s=Math.sin(it.yaw);for(const [a,b] of [[0,0],[1,1],[-1,-1],[1,-1],[-1,1]]){const lx=a*it.rx,lz=b*it.rz,q={x:it.x+lx*c+lz*s,z:it.z-lx*s+lz*c,y:-1e9,g:-1e9,kind:it.kind};it.p.push(q);const k=Math.floor(q.x/C)*65536+Math.floor(q.z/C);(grid.get(k)||grid.set(k,[]).get(k)).push(q);}}
     R.root.traverse(o=>{if(o.isMesh&&o.geometry?.index&&/^roads-(asphalt|sidewalk|plain|walkway-)/.test(o.name))meshes.push(o);});
     for(const me of meshes){const g=me.geometry,p=g.attributes.position.array,ix=g.index.array,uv=g.attributes.uv?.array,plain=me.name==="roads-plain",walk=/sidewalk|walkway/.test(me.name);
       for(let t=0;t<ix.length;t+=3){if(t%4608===0)yield;const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3,ax=p[a],az=p[a+2],bx=p[b],bz=p[b+2],cx=p[c],cz=p[c+2];
@@ -392,8 +399,8 @@ function* build(G,R){
 
   API.flush=0;
   const steps=[["decals",decals],["oldProps",oldProps],["realItems",realItems],["covers",covers],["utilities",utilities],["bends",bends],["parking",parking],["sites",sites],["signs",signs],["entrances",entrances],["paths",paths],["banners",banners]];
-  for(const [name,fn] of steps){yield;try{yield* fn();}catch(e){ST["error:"+name]=String(e);console.warn("[KIT-STREET] "+name,e);}}
-  try{yield* settle(FLUSH.splice(0));}catch(e){ST["error:settle"]=String(e);console.warn("[KIT-STREET] settle",e);}
+  for(const [name,fn] of steps){yield;ST.at=name;try{yield* fn();}catch(e){ST["error:"+name]=String(e);console.warn("[KIT-STREET] "+name,e);}}
+  ST.at="settle";try{yield* settle(FLUSH.splice(0));}catch(e){ST["error:settle"]=String(e);console.warn("[KIT-STREET] settle",e);}
   API.ready=true;
   // 점자블록은 보행 포장이 깔린 뒤에
   API.late=function*(){try{yield* tactile();yield* settle(FLUSH.splice(0));}catch(e){ST["error:tactile"]=String(e);console.warn("[KIT-STREET] tactile",e);}API.done=true;};
