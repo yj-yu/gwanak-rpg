@@ -1,7 +1,7 @@
 /* gfx-modern.js — 전 캠퍼스 RPG 공용 경량 최신 그래픽 향상 모듈 (window.GfxModern)
    gwanak-rpg(window.__g)와 전국 국립대/KAIST/UOS(window.KRPG) 어느 레포에나 <script src="gfx-modern.js"></script>
    한 줄로 그대로 붙여 쓸 수 있다. 드로우콜 +0, 셰이더 끊김 없음.
-   1) 네이티브 AgX 필름 톤매핑 (Three.js r150+, 노을/조명/벚꽃 하이라이트 색 번짐 개선, 비용 0ms)
+   1) 네이티브 AgX 필름 톤매핑 (render.js 가 없는 레포에서만. 관악 RPG 는 render.js 의 gwTone 하나만 쓴다)
    2) 비등방성 필터링(Anisotropy) 자동 최적화 — 도로/바닥/외벽 비스듬한 시야 흐림 제거 (프레임당 소량 분산 처리)
    3) 표준 PBR 재질(MeshStandardMaterial) 스페큘러 안티에일리어싱(fwidth 기반 미세 거칠기 보정, 기존 커스텀 셰이더 비침범)
    4) 공용 레포용 그림자 텍셀 스냅 안정화 (render.js가 없는 레포에서 이동 시 그림자 떨림 제거)
@@ -238,7 +238,10 @@
     ST.engine = engine;
 
     // 1) 네이티브 AgX 필름 톤매핑 (Three.js r150+)
-    if (T.AgXToneMapping !== undefined) {
+    //    관악 RPG 는 render.js 가 톤 곡선(gwTone)과 노출을 혼자 맡는다. 여기서 바꾸면 두 곡선이 겹친다.
+    if (window.GFX && !window.GFX.off) {
+      ST.agx = false;
+    } else if (T.AgXToneMapping !== undefined) {
       R.toneMapping = T.AgXToneMapping;
       ST.agx = true;
     } else if (T.ACESFilmicToneMapping !== undefined && R.toneMapping === T.NoToneMapping) {

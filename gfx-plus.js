@@ -254,7 +254,7 @@ function buildHM(){if(U.gpHM.value||ST.hm)return;if(!R.capabilities.isWebGL2)ret
   setTimeout(step,900);}
 
 /* ───────── 계절 빛, 밤 하한 (render.js 가 매 프레임 다시 쓴 값 위에 곱한다) ───────── */
-const cA=new T.Color(),SEA={spring:{sun:"#fff0ea",sk:"#fbeef2",gnd:"#86805e",k:0.1},summer:{sun:"#fffbe8",sk:"#e8f3ff",gnd:"#6f8a4e",k:0.12},autumn:{sun:"#ffdcae",sk:"#f6ead8",gnd:"#8c6c42",k:0.16},winter:{sun:"#e8efff",sk:"#e6eeff",gnd:"#9aa0a8",k:0.14}};
+const cA=new T.Color(),SEA={spring:{sun:"#fff0ea",sk:"#eef0f8",gnd:"#86805e",k:0.1},summer:{sun:"#fffbe8",sk:"#e8f3ff",gnd:"#6f8a4e",k:0.12},autumn:{sun:"#ffdcae",sk:"#f6ead8",gnd:"#8c6c42",k:0.16},winter:{sun:"#e8efff",sk:"#e6eeff",gnd:"#9aa0a8",k:0.14}};
 const SEC={};for(const s in SEA)SEC[s]={sun:new T.Color(SEA[s].sun),sk:new T.Color(SEA[s].sk),gnd:new T.Color(SEA[s].gnd),k:SEA[s].k};
 const C_GOLD=new T.Color("#ffb066"),C_BLUE=new T.Color("#6f86d6"),C_NIGHT=new T.Color("#6d7fae"),C_NGND=new T.Color("#2e3038"),C_SNOWB=new T.Color("#dfe6f2");
 function grade(sky){if(!SUN||!HEMI)return;const s=SEC[season()]||SEC.spring;const day=sky.day,deg=sky.deg,k=sky.k;
@@ -267,7 +267,7 @@ function grade(sky){if(!SUN||!HEMI)return;const s=SEC[season()]||SEC.spring;cons
   // 눈 되튐: 쌓인 눈이 그늘을 밝힌다
   if(SNOW.v>0.05){HEMI.groundColor.lerp(C_SNOWB,0.55*SNOW.v*(0.3+0.7*day));HEMI.intensity*=1+0.1*SNOW.v;}
   // 밤 하한: 달이 없어도 길, 건물 윤곽이 보이게(도시 불빛이 구름, 공기에 번진 빛)
-  const nt=sky.night;if(nt>0){const minI=0.95+0.15*SNOW.v;if(HEMI.intensity<minI)HEMI.intensity=lerp(HEMI.intensity,minI,nt);HEMI.color.lerp(C_NIGHT,0.25*nt);HEMI.groundColor.lerp(C_NGND,0.3*nt);}}
+  const nt=sky.night;if(nt>0){const minI=1.75+0.25*SNOW.v;if(HEMI.intensity<minI)HEMI.intensity=lerp(HEMI.intensity,minI,nt);HEMI.color.lerp(C_NIGHT,0.25*nt);HEMI.groundColor.lerp(C_NGND,0.3*nt);}}
 
 /* ───────── 눈 쌓임 ───────── */
 const SNOW={v:0,manual:null,day:-1,base:0};
@@ -306,7 +306,7 @@ function glareStep(dt,sky,cam,fx){glareInit();const sd=window.__g&&G.skyDome&&G.
   if(a<0.01){GL.halo.visible=false;GL.ghosts.visible=false;ST.glare=0;return;}
   const D=2400;GL.halo.position.copy(cam.position).addScaledVector(V1.copy(sd).normalize(),D);
   const low=1-sstep(4,25,deg);const sz=D*(0.22+0.16*low);GL.halo.scale.set(sz,sz,1);
-  GL.halo.material.color.setRGB(1,0.93-0.18*low,0.82-0.35*low);GL.halo.material.opacity=a*(0.55+0.25*low);GL.halo.visible=true;ST.glare=+GL.halo.material.opacity.toFixed(2);
+  GL.halo.material.color.setRGB(1,0.93-0.18*low,0.82-0.35*low);GL.halo.material.opacity=a*(0.32+0.28*low);GL.halo.visible=true;ST.glare=+GL.halo.material.opacity.toFixed(2);
   // 고스트(높음): 해가 화면 안에 있고 가려지지 않았을 때만
   if(!fx.ghost){GL.ghosts.visible=false;return;}
   V2.copy(GL.halo.position).project(cam);const on=V2.z<1&&Math.abs(V2.x)<1.1&&Math.abs(V2.y)<1.1&&V1.dot(cam.getWorldDirection(V3))>0;
@@ -314,7 +314,7 @@ function glareStep(dt,sky,cam,fx){glareInit();const sd=window.__g&&G.skyDome&&G.
     if(!GL.objs||now-GL.objT>20000){GL.objT=now;GL.objs=[];G.scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.visible&&o.geometry&&o.material&&!o.material.transparent&&o!==G.skyDome&&o!==GL.ghosts){if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();if(o.geometry.boundingSphere.radius>3)GL.objs.push(o);}});}
     GL.ray.set(cam.position,V1);GL.ray.far=2000;let hit=false;try{hit=GL.ray.intersectObjects(GL.objs,false).length>0;}catch(e){}GL.tv=hit?0:1;}
   if(!on)GL.tv=0;GL.vis+=(GL.tv-GL.vis)*Math.min(1,dt*6);
-  const ga=a*GL.vis*(0.35+0.4*low);GL.ghosts.visible=ga>0.01;ST.ghost=+ga.toFixed(2);
+  const ga=a*GL.vis*(0.12+0.3*low);GL.ghosts.visible=ga>0.01;ST.ghost=+ga.toFixed(2);
   if(GL.ghosts.visible){const u=GL.ghosts.material.uniforms;u.uSun.value.set(V2.x,V2.y);u.uAsp.value=(R.domElement.clientWidth||innerWidth)/(R.domElement.clientHeight||innerHeight);u.uA.value=ga;}}
 
 /* ───────── 새 떼 ───────── */
