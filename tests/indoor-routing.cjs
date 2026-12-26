@@ -233,7 +233,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
   const museum=["gw-pharmacy","gw-exchange","gw-balance"];
   function enterGallery(i,data){
     const def=Rooms.defs[museum[i]];
-    const r=build({...def,build(c){def.build({...c,visitData:data});}});
+    const r=build({...def,build(c){return def.build({...c,visitData:data});}});
     return key=>r.spots.find(s=>s.id===key).fn();
   }
   for(const first of [0,1,2])for(const second of [0,1,2]){
