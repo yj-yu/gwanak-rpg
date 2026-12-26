@@ -352,7 +352,7 @@ def _(b, l):
         ridge = [at(r, i, z+lift(r, 0)+.035) for r, z in prof]; b.sweep(rect(-.07, -.05, .07, .06) if l == 2 else [(-.075, -.05), (.075, -.05), (.060, .045), (0, .085), (-.060, .045)], ridge, True, True, "rubber", "#50555a", smooth=30)
         e0, e1 = [Vector(at(2.70, i, 2.585+lift(2.70, 0))), Vector(at(2.70, i+1, 2.585+lift(2.70, 0)))]; mid = (e0+e1)/2; mid.z = 2.585
         b.sweep(rect(-.02, -.055, .02, .045), [e0[:], mid[:], e1[:]] if l < 2 else [e0[:], e1[:]], True, False, "wood", "#5d3b2a")
-        b.raw([at(2.66, i, 2.60+lift(2.66, 0)), at(2.66, i+1, 2.60+lift(2.66, 0)), at(.5, i+1, 2.78), at(.5, i, 2.78)], [[3, 2, 1, 0]], "wood", "#8b6a4c")  # 처마 밑 널
+        b.raw([at(2.66, i, 2.60+lift(2.66, 0)), at(2.66, i+1, 2.60+lift(2.66, 0)), at(.05, i+1, 2.80), at(.05, i, 2.80)], [[3, 2, 1, 0]], "wood", "#8b6a4c")  # 처마 밑 널
         if l < 2:
             for k in range((6, 3)[l]): h = (k+.5)/(6, 3)[l]; u, v = Vector(at(2.60, i, 2.555)).lerp(Vector(at(2.60, i+1, 2.555)), h), Vector(at(1.2, i, 2.69)).lerp(Vector(at(1.2, i+1, 2.69)), h); u.z += lift(2.6, h); bar(b, u[:], v[:], .055, .065, "wood", "#7a5236", caps=l == 0)
     b.lathe([(.19, 4.00), (.17, 4.10), (.10, 4.13), (.145, 4.22), (.13, 4.33), (.05, 4.40), (.075, 4.46), (.035, 4.55), (0, 4.60)] if l < 2 else [(.17, 4.00), (.13, 4.28), (0, 4.60)], (12, 8, 5)[l], mat="rubber", color="#4a4e53", caps="none", smooth=50)
@@ -504,12 +504,12 @@ def _(b, l):
 def _(b, l):
     """재떨이 겸용 스테인리스 휴지통: 지름 0.30, 높이 0.76, 옆 투입구"""
     n = (30, 18, 9)[l]; R, H = .150, .76
-    b.lathe([(R-.006, 0), (R-.006, .022), (R, .026), (R, H-.045)] if l < 2 else [(R, 0), (R, H-.045)], n, mat="stainless", color=STEEL, caps="none", smooth=30)
+    b.lathe([(R-.006, 0), (R-.006, .022), (R, .026), (R, H-.045)] if l < 2 else [(R, 0), (R, H-.045)], n, mat="stainless", color=STEEL, caps="none", smooth=30, start=-10 if l == 2 else 0)
     if l == 0: b.lathe([(R+.0004, .055), (R+.0024, .058), (R+.0024, .066), (R+.0004, .069)], n, mat="stainless", color=STEELD, caps="none")
     b.lathe([(R, H-.045), (R+.007, H-.036), (R+.007, H-.008), (R+.001, H), (R-.010, H-.003), (R-.014, H-.030), (0, H-.034)] if l < 2 else [(R+.006, H-.045), (R+.006, H), (0, H-.01)], n, mat="stainless", color="#d0d3d5", caps="none", smooth=40)
     b.lathe([(R-.016, H-.0265), (0, H-.0225)], n, mat="soil", color="#a59c8a", caps="none")
     # 투입구: 앞쪽 곡면에 붙인 검은 구멍과 테
-    w, z0, z1 = 40, .505, .625; m = (6, 3, 1)[l]; P_ = lambda a, z, r: (r*math.sin(math.radians(a)), -r*math.cos(math.radians(a)), z)
+    w, z0, z1 = (42, 50, 20)[l], .505, .625; m = (7, 5, 1)[l]; P_ = lambda a, z, r: (r*math.sin(math.radians(a)), -r*math.cos(math.radians(a)), z)
     for i in range(m):
         a0, a1 = -w+2*w*i/m, -w+2*w*(i+1)/m; b.quad(P_(a0, z0, R+.0012), P_(a1, z0, R+.0012), P_(a1, z1, R+.0012), P_(a0, z1, R+.0012), "dark", "#0c0d0e")
         if l < 2: [b.raw([P_(a0, z, R+.001), P_(a1, z, R+.001), P_(a1, z, R+.007), P_(a0, z, R+.007), P_(a0, z+.008, R+.007), P_(a1, z+.008, R+.007), P_(a1, z+.008, R+.001), P_(a0, z+.008, R+.001)], [[3, 2, 5, 4], [0, 1, 2, 3], [4, 5, 6, 7]], "stainless", STEELD) for z in (z0-.008, z1)]
@@ -527,7 +527,7 @@ def _(b, l):
     for i in range(k):
         a = 360*i/k; h = (.020, .028)[l]
         with b.at((0, 0, 0), (0, 0, a)): b.raw([(-h, -R+.004, .07), (-h, -R, .07), (h, -R, .07), (h, -R+.004, .07), (-h, -R+.004, .80), (-h, -R, .80), (h, -R, .80), (h, -R+.004, .80)], [[1, 2, 6, 5], [0, 1, 5, 4], [2, 3, 7, 6]], "stainless", STEEL)
-    if l == 2: b.lathe([(R, .07), (R, .80)], n, mat="stainless", color="#a9aeb0", caps="none")
+    if l == 2: b.lathe([(R, .07), (R, .80)], n, mat="galv", color="#8f9598", caps="none")
     for z, h in ((.055, .040), (.780, .046)): b.lathe([(R+.002, z), (R+.007, z+.004), (R+.007, z+h-.004), (R+.002, z+h)] if l == 0 else [(R+.005, z), (R+.005, z+h)], n, mat="stainless", color=STEEL, caps="none", smooth=40)
     b.lathe([(R+.004, .822), (R-.004, .840), (R-.030, .842), (R-.036, .80), (R-.05, .62)] if l < 2 else [(R, .826), (R-.036, .84), (R-.05, .64)], n, mat="plastic", color="#d9dcda", caps="none", smooth=60)  # 접어 넘긴 비닐
     b.lathe([(R-.05, .64), (0, .62)], n, mat="dark", color="#1b1c1d", caps="none")
@@ -843,7 +843,7 @@ def wheel(b, y, R, l, tire=.019, rim=STEEL, spokes=18, hub=.018, tread=RUB):
     """앞뒤 바퀴. 타이어, 림, 살, 허브"""
     n = (24, 14, 9)[l]; at, rot = (0, y, R), (0, 90, 0)
     if l == 2:  # 멀리서는 고리 하나와 허브
-        b.lathe([(R-.050, -.012), (R, -.010), (R, .010), (R-.050, .012)], n, at, rot, "rubber", tread, "none", smooth=80)
+        b.lathe([(R-.042, -.012), (R, -.010), (R, .010), (R-.042, .012)], n, at, rot, "rubber", tread, "none", smooth=80); b.lathe([(R-.056, -.009), (R-.042, -.0125)], n, at, rot, "alu", rim, "none"); b.lathe([(R-.042, .0125), (R-.056, .009)], n, at, rot, "alu", rim, "none")
         return
     t = tire; b.lathe([(R-2*t+.004, -t*.72), (R-t*.8, -t), (R, 0), (R-t*.8, t), (R-2*t+.004, t*.72)] if l == 0 else [(R-2*t, -t*.8), (R-.002, -t*.5), (R-.002, t*.5), (R-2*t, t*.8)], n, at, rot, "rubber", tread, "none", smooth=80)
     r1, r2 = R-2*t+.005, R-2*t-.016
@@ -1037,7 +1037,7 @@ def mwheel(b, y, R, l, w=.052, spokes=5, disc=1):
     """오토바이 바퀴: 굵은 타이어, 주물 휠, 브레이크 원판"""
     k = (26, 15, 9)[l]; at, rot = (0, y, R), (0, 90, 0); t = w*1.05
     b.lathe([(R-t, -w*.62), (R-t*.45, -w*.98), (R-.010, -w*.70), (R, -w*.25), (R, w*.25), (R-.010, w*.70), (R-t*.45, w*.98), (R-t, w*.62)] if l == 0 else [(R-t, -w*.7), (R-t*.4, -w), (R, 0), (R-t*.4, w), (R-t, w*.7)] if l == 1 else [(R-t, -w*.9), (R, -w*.4), (R, w*.4), (R-t, w*.9)], k, at, rot, "rubber", RUB, "none", smooth=60)
-    if l == 2: b.cyl(R-t+.004, w*1.1, (-w*.55, y, R), rot, "alu", "#4a4f52", k); return
+    if l == 2: b.cyl(R-t+.004, w*1.86, (-w*.93, y, R), rot, "paint", "#595f62", k); return
     for s in (-1, 1): b.lathe([(R-t+.002, s*w*.62), (R-t-.016, s*w*.40)][::s], k, at, rot, "alu", "#6d7477", "none", smooth=40)
     b.lathe([(R-t-.016, w*.40), (R-t-.016, -w*.40)], k, at, rot, "alu", "#565c5f", "none", smooth=60); b.cyl(.040, w*1.5, (-w*.75, y, R), rot, "alu", "#6d7477", (14, 8)[l])
     for i in range(spokes): a = 2*math.pi*i/spokes; ca, sa = math.cos(a), math.sin(a); bar(b, (0, y+ca*.034, R+sa*.034), (0, y+ca*(R-t-.012), R+sa*(R-t-.012)), .026, .024, "alu", "#6d7477", up=(1, 0, 0), caps=False)
@@ -1097,7 +1097,8 @@ def _(b, l):
     if l < 2: [b.tube([(s*.080, .180, .180), (s*.130, .235, .012)], .011, 6, "paint", "#2a2d2f") for s in (-1, 1)]
     b.box(.300, .400, .016, (0, .690, .855), mat="paint", color="#2a2d2f"); r = lambda w, d, z: [(x, .690+y, z) for x, y in (rect(-w/2, -d/2, w/2, d/2, .030) if l < 2 else rect(-w/2, -d/2, w/2, d/2))]
     loft(b, [r(.420, .400, .872), r(.440, .420, .890), r(.450, .430, 1.225)] if l < 2 else [r(.43, .41, .872), r(.45, .43, 1.225)], "plastic", "#30353a", smooth=25); loft(b, [r(.462, .442, 1.225), r(.464, .444, 1.250), r(.430, .410, 1.292)] if l < 2 else [r(.462, .442, 1.225), r(.44, .42, 1.29)], "plastic", "#25292d", smooth=25)
-    if l < 2: b.box(.455, .435, .030, (0, .690, 1.050), mat="retro", color="#d8dad6", open="+z-z"); [b.box(.030, .012, .060, (s*.12, .905, 1.215), mat="stainless", color=STEELD) for s in (-1, 1)]
+    b.box(.455, .435, .030, (0, .690, 1.050), mat="retro", color="#d8dad6", open="+z-z")
+    if l < 2: [b.box(.030, .012, .060, (s*.12, .905, 1.215), mat="stainless", color=STEELD) for s in (-1, 1)]
 
 
 @P("yard-moto", "moto-bike", "L")
@@ -1179,7 +1180,7 @@ def vend(b, l, k, W, x0, x1, z0, z1, body, side):
     ext(b, [(-W/2, -D+dp+.002), (W/2, -D+dp+.002), (W/2, D), (-W/2, D)], "z", .06, H-.03, mat="paint", color=body, caps="lo")
     fx = W/2; y = -D; f = lambda a, z, c2, z2, m="paint", col=body, yy=0.: b.quad((a, y+yy, z), (c2, y+yy, z), (c2, y+yy, z2), (a, y+yy, z2), m, col)
     for a, z, c2, z2 in ((-fx+c, .06, fx-c, z0), (-fx+c, z1, fx-c, H-.03-c), (-fx+c, z0, x0, z1), (x1, z0, fx-c, z1)): f(a, z, c2, z2)
-    for s in (-1, 1): b.quad(*[(s*fx-(s*c if q else 0), y+(0 if q else c), z) for q, z in ((0, .06), (1, .06), (1, H-.03), (0, H-.03))][::s], "paint", body); b.quad(*[(s*fx, yy, z) for yy, z in ((y+c, .06), (y+dp+.003, .06), (y+dp+.003, H-.03), (y+c, H-.03))][::s], "paint", body)
+    for s in (-1, 1): b.quad(*[(s*fx-(s*c if q else 0), y+(0 if q else c), z) for q, z in ((1, .06), (0, .06), (0, H-.03), (1, H-.03))][::s], "paint", body); b.quad(*[(s*fx, yy, z) for yy, z in ((y+c, .06), (y+dp+.003, .06), (y+dp+.003, H-.03), (y+c, H-.03))][::s], "paint", body)
     b.box(W+.012, 2*D+.012, .030, (0, 0, H-.03), mat="paint", color="#d4d7d8" if k == 0 else "#2a2f33", bevel=.004 if l == 0 else 0)
     # 진열창
     yb = y+dp; b.quad((x0, y, z0), (x0, yb, z0), (x0, yb, z1), (x0, y, z1), "paint", side); b.quad((x1, yb, z0), (x1, y, z0), (x1, y, z1), (x1, yb, z1), "paint", side); b.quad((x0, y, z0), (x1, y, z0), (x1, yb, z0), (x0, yb, z0), "paint", side); b.quad((x0, yb, z1), (x1, yb, z1), (x1, y, z1), (x0, y, z1), "paint", side)
@@ -1193,7 +1194,7 @@ def vend(b, l, k, W, x0, x1, z0, z1, body, side):
                 b.lathe([(rr, 0), (rr, h*.42), (rr, h*.70), (rr, h)] if not bottle else [(rr, 0), (rr, h*.72), (rr*.42, h*.90), (rr*.42, h*1.06)], 7, (x, yy, zc), mat="plastic" if bottle else "alu", color=col, caps="top", smooth=60)
                 b.lathe([(rr+.0008, h*.30), (rr+.0008, h*.58)], 7, (x, yy, zc), mat="paper", color="#f4f3ee" if col != "#e8e6de" else "#b03028", caps="none", smooth=60)
                 b.box(.034, .003, .016, (x, y+.0055, zs-.095*rh), mat="plastic", color="#cc3a2e" if (r*5+q*3+k) % 7 == 0 else "#3f7fd0", open="+y-z")
-    else: b.quad((x0, yb-.03, z0), (x1, yb-.03, z0), (x1, yb-.03, z1), (x0, yb-.03, z1), "photo", "#ffffff", B[key])
+    else: b.quad((x0, yb-.03, z0), (x1, yb-.03, z0), (x1, yb-.03, z1), (x0, yb-.03, z1), "photo", "#d2d7da" if k == 0 else "#d9dcde", B[key])
     b.box(x1-x0-.02, .020, .014, ((x0+x1)/2, y+.030, z1-.014), mat="lamp", color="#f6f8f6", open="+z")
     b.quad((x0, y+.003, z0), (x1, y+.003, z0), (x1, y+.003, z1), (x0, y+.003, z1), "clear", "#e6eeee")
     # 돈 넣는 곳, 꺼내는 곳
@@ -1346,7 +1347,8 @@ def _(b, l):
     b.box(.78, .012, 1.96, (.30, W+.002, .14), mat="panel", color="#c9ccca", open="-y"); b.quad((.62, W+.0095, 1.10), (-.02, W+.0095, 1.10), (-.02, W+.0095, 2.02), (.62, W+.0095, 2.02), "glass", "#26323a")
     b.box(1.60, .50, .04, (0, -.62, .84), mat="wood", color="#b08d63"); b.box(1.76, 1.76, .02, (0, 0, .12), mat="rubber", color="#7b7f80")
     if l < 2: b.box(.44, .05, .30, (-.35, -.62, .96), mat="plastic", color="#1d2022"); b.box(.10, .10, .09, (-.35, -.60, .88), mat="plastic", color="#1d2022"); b.box(.44, .44, .06, (.10, -.10, .56), mat="fabric", color="#3a4248", bevel=.015 if l == 0 else 0); b.box(.42, .06, .46, (.10, .12, .70), mat="fabric", color="#3a4248", bevel=.015 if l == 0 else 0); b.cyl(.03, .40, (.10, -.10, .16), mat="galv", color="#6e7579", n=(10, 6)[l], caps="none"); b.cyl(.012, .05, (.62, W+.010, 1.06), (-90, 0, 0), "chrome", "#c9ccce", (10, 6)[l])
-    if l == 0: b.box(.72, .30, .26, (-.30, .35, 2.48), mat="panel", color="#dfe1df", bevel=.01); b.tube([(W+.03, W-.12, 2.30), (W+.03, W-.12, .14)], .028, 8, "plastic", "#c9ccca")
+    b.box(.72, .30, .26, (-.30, .35, 2.48), mat="panel", color="#dfe1df", bevel=.01 if l == 0 else 0)  # 실외기
+    if l == 0: b.tube([(W+.03, W-.12, 2.30), (W+.03, W-.12, .14)], .028, 8, "plastic", "#c9ccca")
 
 
 @P("yard-booth", "atm-booth", "M")
