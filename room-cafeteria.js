@@ -52,7 +52,7 @@ function build(c){
       box(r,"#10312c");box([r[0],r[1],96,r[3]],"#1d7f7a");T(k,r[0]+48,r[1]+112,"800 88px","#fff",90,"center");
       T(L("배식대","Counter"),r[0]+48,r[1]+154,"600 24px","#d6ece6",84,"center");T(n,r[0]+124,r[1]+92,"800 62px","#fff",366);
       T(L("장국, 김치, 나물","Broth, kimchi, greens"),r[0]+126,r[1]+136,"500 26px","#cfe2dc",362);
-      box([r[0]+126,r[1]+160,250,64],col);g.fillStyle="#fff";g.font="800 42px system-ui,sans-serif";g.fillText(won+(en()?" won":"원"),r[0]+142,r[1]+207,222);// i18n-skip
+      box([r[0]+126,r[1]+160,250,64],col);g.fillStyle="#fff";g.font="800 42px system-ui,sans-serif";g.fillText(won+(en()?" won":"원"),r[0]+142,r[1]+207,222);/*i18n-skip*/
       T(L("알레르기 표시는 식단표를 봐 주세요","See the weekly menu for allergens"),r[0]+126,r[1]+262,"500 20px","#93b3aa",362);
     });
     [[R.signA,L("배식대 A","Counter A")],[R.signB,L("배식대 B","Counter B")],[R.signC,L("배식대 C","Counter C")],[R.signT,L("식판, 수저","Trays, cutlery")]].forEach(([r,n])=>{
@@ -273,7 +273,7 @@ function build(c){
 }
 // 창밖: 지붕 있는 나무 데크와 살 식탁, 잔디 쪽으로 내려가는 계단, 60동과 24동, 느티나무
 function outside(c,{day,rand,unlit,W,X,put}){
-  const {TH,scene,box:B,panel:P,mat:M}=c;
+  const {TH,scene,panel:P}=c;
   const sky=c.tex(768,256,(g,w,h)=>{
     const grad=g.createLinearGradient(0,0,0,h);
     grad.addColorStop(0,day>.25?"#72b0e6":"#142243");
@@ -287,33 +287,41 @@ function outside(c,{day,rand,unlit,W,X,put}){
   const horizon=unlit(sky);
   P(158,54,horizon,0,8,71,{ry:pi});
   for(const s of [-1,1])P(75,54,horizon,77*s,8,34,{ry:-s*pi/2});
-  const out=(col,r=.78)=>unlit(null,new TH.Color(col).multiplyScalar(r*(.10+.90*day)));
-  const lawn=out(0x759453),slab=out(0x9e9c90,.9),roof=out(0x4b4a48,.8),post=out(0xd9d7d0,.85);
-  P(156,67,lawn,0,-1.68,39.5,{rx:-pi/2});P(82,28,slab,0,-.76,21,{rx:-pi/2});
-  P(W,3.6,out(0x7a4a35),X,-.02,8.5,{rx:-pi/2});for(let i=0;i<30;i++)B(W,.004,.012,out(0x4d2d20),X,-.018,6.8+i*.12);
-  for(let i=0;i<5;i++)B(W,.154,.34,slab,X,-.09-.15*i,10.46+.34*i);
-  P(W,3.6,roof,X,H-.06,8.5,{rx:pi/2});B(W,.34,.16,post,X,H+.05,10.3);
-  for(const x of [-19.2,-12.4,-5.6,1.2,8])B(.42,H,.42,post,x,H/2,10.1);
+  // 상자들을 한 덩어리로 이어 한 번에 그린다. 빛은 받지 않고, 면이 보는 쪽에 따라 밝기만 다르다
+  const pos=[],col=[],idx=[],q=new TH.Color(),v=new TH.Vector3(),n=new TH.Vector3(),m4=new TH.Matrix4(),unit=new TH.BoxGeometry(),up=unit.attributes.position,un=unit.attributes.normal,k=.10+.90*day;
+  const O=(w,h,d,color,x,y,z,r=.78,to)=>{
+    const o=pos.length/3;q.set(color);if(to)m4.makeRotationY(to[3]).setPosition(to[0],to[1],to[2]);
+    for(let i=0;i<24;i++){
+      v.set(up.getX(i)*w+x,up.getY(i)*h+y,up.getZ(i)*d+z);n.set(un.getX(i),un.getY(i),un.getZ(i));if(to){v.applyMatrix4(m4);n.transformDirection(m4);}
+      const l=r*k*(n.y>.5?1.05:n.y<-.5?.62:1-.12*Math.abs(n.x));pos.push(v.x,v.y,v.z);col.push(q.r*l,q.g*l,q.b*l);
+    }
+    for(let i=0;i<36;i++)idx.push(o+unit.index.getX(i));
+  };
+  const slab=0x9e9c90,post=0xd9d7d0;
+  O(156,.1,67,0x759453,0,-1.73,39.5);O(82,.1,28,slab,0,-.81,21,.9);
+  O(W,.1,3.6,0x7a4a35,X,-.07,8.5);for(let i=0;i<30;i++)O(W,.004,.012,0x4d2d20,X,-.018,6.8+i*.12);
+  for(let i=0;i<5;i++)O(W,.154,.34,slab,X,-.09-.15*i,10.46+.34*i,.9);
+  O(W,.1,3.6,0x4b4a48,X,H-.01,8.5,1.2);O(W,.34,.16,post,X,H+.05,10.3,.85);
+  for(const x of [-19.2,-12.4,-5.6,1.2,8])O(.42,H,.42,post,x,H/2,10.1,.85);
   for(let i=0;i<10;i++){const x=-20.8+i*3.6;put("table-oakt",x,0,8.1,{size:[1.2,.72,.75],c:0xb98a4e});for(const a of [-1,1])for(const s of [-1,1])put("chair-slat",x+a*.3,0,8.1+s*.55,{yaw:s>0?pi:0,c:0xb98a4e});}
-  const concrete=out(0xd7d6ce,.92),glass=out(0x536c7f,.9);
   for(const [x,z,ry,w,h] of [[-22.2,39.5,-.395,21.8,20.3],[-28.79,82.8,1.176,85,20.3],[35.1,14.8,pi/2,34,18.6]]){
-    const to=c.group(x,-1.72,z,ry);
-    B(w,h,.4,concrete,0,h/2,0,{to});
-    for(let f=0;f<5;f++)B(w-.3,2,.46,glass,0,h*(f+.49)/5,0,{to});
-    const n=Math.round(w/2.5);
-    for(let i=0;i<=n;i++)B(.25,h,.64,concrete,w*(i/n-.5),h/2,0,{to});
+    const to=[x,-1.72,z,ry];O(w,h,.4,0xd7d6ce,0,h/2,0,.92,to);
+    for(let f=0;f<5;f++)O(w-.3,2,.46,0x536c7f,0,h*(f+.49)/5,0,.9,to);
+    const c0=Math.round(w/2.5);for(let i=0;i<=c0;i++)O(.25,h,.64,0xd7d6ce,w*(i/c0-.5),h/2,0,.92,to);
   }
   const leaves=unlit(null,new TH.Color().setScalar(.12+.82*day));leaves.alphaTest=.44;leaves.side=TH.DoubleSide;
-  const trunks=out(0x64513d),grove=new TH.InstancedMesh(new TH.PlaneGeometry(),leaves,17);
+  const grove=new TH.InstancedMesh(new TH.PlaneGeometry(),leaves,17);
   grove.visible=false;
   leaves.map=new TH.TextureLoader().load("tex/gate-zelkova.webp",()=>{grove.visible=true;})||null;
   if(leaves.map)leaves.map.colorSpace=TH.SRGBColorSpace;
   for(let j=0;j<grove.count;j++){
     const x=-36+j*4.4+rand()*2,z=16+rand()*6+Math.abs(x)*.24,size=5+rand()*4;
-    B(.23,4,.23,trunks,x,1,z);
+    O(.23,4,.23,0x64513d,x,1,z);
     const m=new TH.Matrix4().makeRotationY(pi+(rand()-.5)*.4);
     grove.setMatrixAt(j,m.scale(new TH.Vector3(size*.92,size,1)).setPosition(x,2.85,z));
   }
+  const geo=new TH.BufferGeometry(),A=a=>new TH.BufferAttribute(new Float32Array(a),3);geo.setAttribute("position",A(pos));geo.setAttribute("color",A(col));geo.setIndex(idx);unit.dispose();
+  c.add(new TH.Mesh(geo,new TH.MeshBasicMaterial({vertexColors:true,toneMapped:false})),0,0,0,{cast:false});
   scene.add(grove);
 }
 })();

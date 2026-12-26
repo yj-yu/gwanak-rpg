@@ -38,9 +38,10 @@ const base=new URL(process.argv[2]),dir=process.argv[3];
       };
       const at=async id=>{
         await page.waitForFunction(id=>Rooms.state().room===id&&Rooms.state().calls>0,id);
-        const s=await page.evaluate(()=>Rooms.state());
-        console.log(id,s.calls,s.saved);
-        assert.ok(s.calls<105&&s.saved>800);
+        const s=await page.evaluate(()=>({...Rooms.state(),parts:Rooms.live().look?.parts.length||0}));
+        console.log(id,s.calls,s.parts);
+        // Tables, chairs and serving lines are kit parts, one draw per family.
+        assert.ok(s.calls<80&&s.parts>800);
         assert.deepEqual(await page.evaluate(()=>Rooms.check().unreachable),[]);
         return s.avatar;
       };
