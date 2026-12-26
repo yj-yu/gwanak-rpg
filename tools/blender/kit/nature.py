@@ -72,8 +72,9 @@ def _rot(r):
     return Euler([math.radians(a) for a in r]).to_matrix()
 
 
-def rock(id, slug, tris, size="S", ph=True, **k):
-    @part(id, size=size, tags="rock")
+def rock(id, slug, tris, size="S", cast=None, **k):
+    """그림자는 1m 안팎부터만(작은 돌까지 그림자 지도에 그리면 삼각형이 두 배가 된다). 작은 것은 밑동 그늘로 충분하다"""
+    @part(id, size=size, cast=size != "XS" if cast is None else cast, tags="rock")
     def f(b, lod): put(b, slug, tris[lod], **k)
 
 
@@ -89,9 +90,9 @@ rock("rock-moss-b", "rock_moss_set_02", (800, 310, 88), pick="rock10", kind="mos
 rock("rock-moss-c", "rock_moss_set_02", (800, 310, 88), pick="rock11", kind="moss", sink=.25, scale=.8)
 
 # ── 조경석, 디딤돌, 시냇돌 ─────────────────────────
-rock("land-a", "namaqualand_boulder_05", (460, 190, 54), scale=(.62, .95, .92), rot=(4, 0, 8), sink=.10)
-rock("land-b", "namaqualand_boulder_06", (460, 190, 54), scale=(.95, .72, .72), rot=(0, 6, 0), sink=.09, kind="ochre")
-rock("land-c", "namaqualand_boulders_01", (420, 180, 52), pick="_b", scale=(1.9, 1.35, 1.7), sink=.07)
+rock("land-a", "namaqualand_boulder_05", (460, 190, 54), cast=False, scale=(.62, .95, .92), rot=(4, 0, 8), sink=.10)
+rock("land-b", "namaqualand_boulder_06", (460, 190, 54), cast=False, scale=(.95, .72, .72), rot=(0, 6, 0), sink=.09, kind="ochre")
+rock("land-c", "namaqualand_boulders_01", (420, 180, 52), cast=False, pick="_b", scale=(1.9, 1.35, 1.7), sink=.07)
 rock("step-a", "stone_01", (300, 130, 40), size="XS", scale=(3.7, 4.9, 2.6), sink=.115, flat=.05, kind="pale")
 rock("step-b", "namaqualand_rocks_01", (300, 130, 40), size="XS", pick="_b", scale=(2.5, 2.7, 2.2), sink=.115, flat=.05, kind="pale")
 rock("stream-a", "namaqualand_boulders_01", (300, 130, 40), pick="_a", size="XS", sink=.05, kind="stream")
@@ -112,12 +113,12 @@ def heap(b, lod, n, R, H, tris, s0, s1, kinds=("granite", "stream", "ochre"), se
         put(b, slug, tris[lod], pick=k, kind=kinds[(j*3+seed) % len(kinds)], at=(math.cos(a)*rr, math.sin(a)*rr, H*(1-d)**.8), rot=(q.uniform(-25, 25), q.uniform(-25, 25), q.uniform(0, 360)), scale=g, sink=deep*big, keep=.05, gain=.86+.28*q.random())
 
 
-@part("gravel-heap", size="S", tags="rock")
+@part("gravel-heap", size="S", cast=False, tags="rock")
 def f(b, lod):
     heap(b, lod, 44, .37, .15, (22, 11, 8), .095, .21, kinds=("granite", "stream", "granite", "ochre", "stream"), seed=5, deep=.5)
 @part("pebbles", size="XS", cast=False, tags="rock", far=42)
 def f(b, lod): heap(b, lod, 16, .55, 0, (34, 16, 8), .045, .13, kinds=("granite", "stream", "stream", "ochre"), seed=9)
-@part("cobbles", size="S", tags="rock", far=70)
+@part("cobbles", size="S", cast=False, tags="rock", far=70)
 def f(b, lod): heap(b, lod, 9, .75, 0, (84, 36, 16), .11, .30, kinds=("stream", "granite", "stream"), seed=4)
 
 # ── 쓰러진 나무, 그루터기, 가지, 뿌리 ─────────────────────────

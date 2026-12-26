@@ -528,6 +528,8 @@ def hedge(id, cell, W, H, N, lying, stand, tilt=(.05, .35), show=.42, coreS=(.50
             g = (v*math.cos(c*6.283)+s*math.sin(c*6.283)); g = (g+UP*.35 if abs(n.z) < .7 else g); g = (g-n*g.dot(n)).normalized()
             if (i*7+3) % 10 < split*10: a = r.uniform(*tilt); card(b, lying[0], p+n*r.uniform(-.008, .020), g*math.cos(a)+n*math.sin(a), n*math.cos(a)-g*math.sin(a), w=lying[1]*z*big, shade=k, warm=wm, n=lambda p, n=n: n, ao=ao, pivot=.5, flip=i % 2, base=.9)
             else: a = r.uniform(.1, .7); up = (n*math.cos(a)+g*math.sin(a)).normalized(); w = stand[1]*z*big**.5; h = w*CELLS[stand[0]][1]/CELLS[stand[0]][0]; q = min(p.z*.9, h*(1-show)); card(b, stand[0], p-up*q, up, n.cross(g)*(1 if i % 2 else -1)+n*.6, w=w, shade=k*1.05, warm=wm, n=lambda p, n=n: n, ao=lambda p: min(1, ao(p)*1.1), base=.6)
+        for sg in (() if bare else (-1, 1)):  # 울타리가 끝나는 옆면. 이어진 마디에서는 이웃 속에 묻힌다
+            for i in range((6, 2, 0)[lod]): a = r.uniform(-.6, .6); card(b, lying[0], (sg*(.5+r.uniform(.002, .02)), ((i*.618+.2) % 1-.5)*W*.74, H*(.15+.68*((i*.38+.1) % 1))), V3((0, math.sin(a), math.cos(a))), V3((sg, 0, .12)), w=lying[1]*(1.2, 1.75, 1)[lod]*r.uniform(.9, 1.15), shade=r.uniform(.74, .98), warm=r.uniform(-.05, .08), n=lambda p, sg=sg: V3((sg, 0, .3)), ao=lambda p: ao(p)*.95, pivot=.5, flip=i % 2, base=.9)
 
 
 S_ = (("tuft_s", .20), ("sprig_s", .12)); M_ = (("tuft_m", .32), ("sprig_m", .24))
@@ -545,7 +547,7 @@ def clump(b, cell, n, R, w, lean, r, two=True, shade=(.75, 1.1), warm=(-.04, .10
         a = spin+(i*(6.283/n)+r.uniform(-.25, .25) if not disk else i*GOLD); q = V3((math.cos(a), math.sin(a), 0)); l = r.uniform(*lean); up = UP*math.cos(l)+q*math.sin(l); card(b, cell, q*R*(r.uniform(.6, 1.1) if not disk else 1.15*math.sqrt((i+.2)/n))+UP*z0, up, UP*math.sin(l)-q*math.cos(l) if two else q, w=w*r.uniform(.86, 1.14), shade=r.uniform(*shade), warm=r.uniform(*warm), n=lambda p: V3((p[0]*1.2, p[1]*1.2, nup*.4)), ao=lambda p: min(1, .50+.5*max(0, p[2])/hmax*1.6), two=two, flip=r.random() < .5, rows=rows, bend=bend, col=col, base=base, r=crop, nsoft=.88)
 
 
-@part("sasa", size="S", tags="grass")
+@part("sasa", size="S", cast=False, tags="grass")
 def f(b, lod):
     """조릿대 무더기: 두 층"""
     r = random.Random(4); n = ((13, 12), (7, 6), (3, 3))[lod]; k = (1, 1.15, 1.5)[lod]
@@ -631,7 +633,7 @@ def f(b, lod):
     """잎 진 담쟁이 줄기"""
     r = random.Random(5)
     for q in range((9, 6, 3)[lod]): x = ((q*.618+.2) % 1-.5)*1.0; z = ((q*.37) % 1)*.55; a = r.uniform(-.75, .75); card(b, "twig", (x, -.012, z), (math.sin(a), 0, math.cos(a)), (0, -1, 0), w=.40*(1, 1.15, 1.4)[lod], h=.78*(1, 1.05, 1.1)[lod], shade=r.uniform(.8, 1.05), n=lambda p: V3((0, -1, .3)), ao=lambda p: .9, flip=q % 2, mat="photo", base=.9)
-@part("kudzu", size="S", tags="vine")
+@part("kudzu", size="S", cast=False, tags="vine")
 def f(b, lod):
     """칡: 비탈을 덮는 넓은 잎 더미, 폭 1.9m"""
     r = random.Random(7); B = Blob(1.9, 1.6, .46, e=2.0, lump=.16, mid=.12, seed=17); B.core(b, lod, "mass_m", (.84, .86, .96)[lod], (.22, .32, .62)[lod]); 

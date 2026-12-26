@@ -2,11 +2,11 @@
 // 부품 받기, 옛 관목과 바위 갈아 끼우기, 숲 바닥과 잔디 심기, 차도와 건물과 길을 비켜 가는지, 땅에 붙었는지, 계절 바꾸기, 보이는 개수와 삼각형을 본다
 const {chromium}=require('playwright'),path=require('path');
 (async()=>{const url=process.argv[2],out=process.argv[3]||'.',low=process.env.GFX==='low';let bad=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)bad++;};
-  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:640,height:480}});const errs=[];
+  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:low?{width:412,height:840}:{width:1280,height:800}});/* 좁은 화면은 휴대폰으로 친다 */const errs=[];
   p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(/\[KitNature\]|^Kit|\[dress\]|WebGLProgram/i.test(m.text())&&m.type()!=='log')errs.push(m.text().slice(0,300));});
   await p.goto(url+'?server=off&tut=0&mode=single&role=student&gfx='+(low?'low':'high'));await p.waitForFunction(()=>window.__g&&window.Roads&&Roads.ready,null,{timeout:240000});
   await p.evaluate(()=>{const r=__g.renderer;window.__rr=r.render;let n=0;r.render=function(...a){if(n++%60===0||a[0]!==__g.scene)return window.__rr.apply(r,a);};});
-  await p.waitForFunction(()=>window.KitNature&&(KitNature.live||KitNature.off)&&window.CampusDressing&&CampusDressing.ready,null,{timeout:360000});ok(await p.evaluate(()=>KitNature.live&&!KitNature.error),'준비');
+  await p.waitForFunction(()=>window.KitNature&&(KitNature.live||KitNature.off)&&window.CampusDressing&&CampusDressing.ready,null,{timeout:360000});ok(await p.evaluate(()=>KitNature.live&&!KitNature.error),'준비');ok(await p.evaluate(()=>KitNature.stats().low)===low,'품질 단계 '+(low?'낮음':'높음'));
   // 자리로 옮기고 밀린 일을 다 시킨다
   const go=(x,z,yaw)=>p.evaluate(async([x,z,yaw])=>{const g=__g;Object.assign(g.P,{x,z,route:[],mt:null});const y=Roads.surfaceH(x,z)+1.6,at=[x+20*Math.sin(yaw),Roads.surfaceH(x+20*Math.sin(yaw),z-20*Math.cos(yaw))+1,z-20*Math.cos(yaw)];window.__eye={eye:[x,y,z],lookAt:at,fov:60,aspect:4/3};
     if(window.FieldLink&&!window.__fl){window.__fl=1;Object.defineProperty(FieldLink,'view',{get:()=>window.__eye});}

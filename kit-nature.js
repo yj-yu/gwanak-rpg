@@ -14,8 +14,10 @@
 const T=window.THREE,QS=new URLSearchParams(location.search);
 let settle;const API=window.KitNature={live:false,off:!T||QS.get("kitnature")==="0"||!window.Kit||Kit.off,loaded:new Promise(ok=>settle=ok),stats:()=>({off:true})};
 if(API.off){settle(false);return;}
-const LOW=window.__isMobile||/^(ultra)?low$/.test(QS.get("gfx")||""),FK=LOW?1/.6:1;// 낮은 품질에서는 kit.js 가 보이는 거리를 0.6 배로 줄인다. 여기 적은 거리는 실제로 보일 거리
-const Q=LOW?{big:86,small:40,bigStep:6.0,smallStep:1.35,ms:1.6,shrub:150}:{big:165,small:60,bigStep:4.7,smallStep:1.05,ms:2.6,shrub:270};
+// 휴대폰이나 품질 낮음(LOW)은 성기게. 품질이 낮음이면 kit.js 가 보이는 거리를 0.6 배로 줄이므로 FK 로 되돌려, 여기 적은 거리가 실제로 보일 거리가 되게 한다
+const SPAN={low:{big:86,small:40,bigStep:6.0,smallStep:1.35,ms:1.6,shrub:150},high:{big:165,small:60,bigStep:4.7,smallStep:1.05,ms:2.6,shrub:270}};
+let LOW=false,FK=1,Q=SPAN.high;
+function tune(){const t=window.Render?.tier,k=t?t==="low"||t==="ultralow":QS.get("gfx")==="low"||!!window.__isMobile,l=k||!!window.__isMobile,f=k?1/.6:1;if(l===LOW&&f===FK&&layers[0].R)return false;LOW=l;FK=f;Q=SPAN[l?"low":"high"];for(const L of layers){L.R=Q[L.name];L.step=Q[L.name+"Step"];}for(const n of ["green","nature"]){const m=Kit.families[n]?.mesh;if(m)m.castShadow=!k;}/* 낮음에서는 옛 관목처럼 그림자를 드리우지 않는다 */return true;}
 let G,R,season=-1;const ST={adopted:0,mirrored:0,chunks:0,seasons:0,ms:0,maxMs:0,stepMs:0,errors:0};
 const SEA={spring:0,summer:1,autumn:2,fall:2,winter:3};
 function seasonNow(){const s=document.body.dataset.season;if(s in SEA)return SEA[s];try{const m=new Date(2026,2,2+G.dayIdx()).getMonth()+1;return m>=3&&m<=5?0:m<=8&&m>5?1:m<=11&&m>8?2:3;}catch(e){return 0;}}
@@ -151,7 +153,7 @@ const steep=(x,z)=>Math.hypot(gy(x+1,z)-gy(x-1,z),gy(x,z+1)-gy(x,z-1))/2;
 const GREENS=[["#839d4a","#768f42"],["#5c7f38","#527433"],["#8e8a48","#a08a4c"],["#9c8d62","#8d8058"]];// 풀 색(계절)
 const LEAFY=[["#7d5f41","#86694a","#6e5337"],["#66502f","#5f4c33"],["#a06a34","#8c5a34","#b0843c","#93452f"],["#7d6248","#86694c"]];// 낙엽 색
 const FERN=[["#6c8a3e","#748f45"],["#4f7636","#577d3a"],["#94803f","#80713a"],["#75603f"]];
-const layers=[{name:"big",cell:32,step:Q.bigStep,R:Q.big,fn:big,C:new Map(),x:1e9,z:1e9},{name:"small",cell:16,step:Q.smallStep,R:Q.small,fn:small,C:new Map(),x:1e9,z:1e9}];
+const layers=[{name:"big",cell:32,step:0,R:0,fn:big,C:new Map(),x:1e9,z:1e9},{name:"small",cell:16,step:0,R:0,fn:small,C:new Map(),x:1e9,z:1e9}];
 const leafC=(a,t,u,k=1)=>tint(pick(a[season],t),k*(.86+.28*u),(t-.5)*.14);
 // 큰 것: 바위 무리, 덤불, 쓰러진 나무, 조릿대, 칡, 억새
 function big(c,x,z,r,nearRoad){
@@ -209,13 +211,13 @@ function* curbs(c,x0,z0,x1,z1){const seen=new Set();
     for(let s=.8,n=0;s<L-.6;s+=1.9,n++){const r=dice(ri*64+k,n,43);if(r()>.17)continue;const px=a[0]+ux*s,pz=a[1]+uz*s;if(px<x0-8||px>x1+8||pz<z0-8||pz>z1+8)continue;const q=R.roadAt(px,pz);if(!q)continue;const sd=r()<.5?-1:1,o=q.half+.14,x=px-uz*sd*(o-q.side*sd*q.dist),z=pz+ux*sd*(o-q.side*sd*q.dist);if(x<x0||x>=x1||z<z0||z>=z1||R.isRoad(x,z)||R.isCrosswalk(x,z)||G.buildingAt(x,z,.2))continue;
       c.put("green","crack-weed",x,R.surfaceH(x,z)-.006,z,{yaw:Math.atan2(-uz,ux),s:[.8+.7*r(),.7+.6*r(),1],c:leafC(GREENS,r(),r()),far:Q.small*FK*(.45+.3*r())});}
     yield;}}
-function* build(L,i,j,C){// 칸 하나: 자리를 다 정한 뒤 한 번에 올린다
+function* build(L,i,j,C){// 칸 하나: 자리를 다 정한 뒤 올린다
   const c=new Buffer(),s=L.step,x0=i*L.cell,z0=j*L.cell,x1=x0+L.cell,z1=z0+L.cell,cx=x0+L.cell/2,cz=z0+L.cell/2;const road=window.Forest?.roadAt;let nearRoad=true,n=0;
   if(!inMap(cx,cz)){nearRoad=false;for(let a=-2;a<=2&&!nearRoad;a++)for(let b=-2;b<=2;b++)if(PH.get(hk(Math.floor(cx/HC)+a,Math.floor(cz/HC)+b))){nearRoad=true;break;}}
   for(let a=Math.ceil(x0/s);a*s<x1;a++)for(let b=Math.ceil(z0/s);b*s<z1;b++){const r=dice(a,b,L.cell),x=(a+(r()-.5)*.92)*s,z=(b+(r()-.5)*.92)*s;L.fn(c,x,z,r,road&&inMap(x,z)?road(x,z)<25:nearRoad);if(++n%10===0)yield;}
   if(L.name==="small"&&inMap(cx,cz)){yield* feet(c,x0,z0,x1,z1);yield* curbs(c,x0,z0,x1,z1);}
-  if(L.C.get(hk(i,j))!==C)return;C.g=new Group(L.name);C.season=season;c.pour(C.g);ST.chunks++;}
-class Buffer{constructor(){this.l=[];}put(...a){this.l.push(["put",a]);}bush(...a){this.l.push(["bush",a]);}rock(...a){this.l.push(["rock",a]);}pour(g){for(const [k,a] of this.l)g[k](...a);}}
+  if(L.C.get(hk(i,j))!==C)return;C.g=new Group(L.name);ST.chunks++;for(const [k,a] of c.l){C.g[k](...a);if(++n%30===0)yield;}}
+class Buffer{constructor(){this.l=[];}put(...a){this.l.push(["put",a]);}bush(...a){this.l.push(["bush",a]);}rock(...a){this.l.push(["rock",a]);}}
 function stream(L,x,z){const m=L.cell;if(Math.hypot(x-L.x,z-L.z)<m*.3&&L.s===season&&!L.old)return;const again=L.s!==season;L.old=0;L.x=x;L.z=z;L.s=season;const out=L.R+m*1.1,want=[];
   for(const [k,C] of L.C){const d=Math.hypot(C.x-x,C.z-z);if(d>out){L.C.delete(k);if(C.g)add(drop(C.g),1,"drop");}else if(again||C.old){C.old=0;want.push([d,C]);}}
   for(let i=Math.floor((x-L.R)/m);i<=Math.floor((x+L.R)/m);i++)for(let j=Math.floor((z-L.R)/m);j<=Math.floor((z+L.R)/m);j++){const cx=(i+.5)*m,cz=(j+.5)*m,d=Math.hypot(cx-x,cz-z);if(d>L.R+m*.5||L.C.has(hk(i,j)))continue;const C={i,j,x:cx,z:cz,g:null};L.C.set(hk(i,j),C);want.push([d,C]);}
@@ -319,18 +321,21 @@ function* sweep(){const st=G.scene.children.slice(),veg={};let n=0;
     if(/^veg-/.test(o.name)&&KENNEY[o.name.slice(4)]){(veg[o.name.slice(4)]??=[]).push(o);continue;}
     if(w?.shrub&&w.kind!=="pinepad"&&!/^(beds-|dress-)/.test(o.name)&&o.count&&!o.userData.streetLod)yield* adoptShrubs(o);}
   for(const k in veg)yield* adoptKenney(k,veg[k]);}
+function repaintAll(){for(const E of [...groups]){if(E.fixed||E.name==="big"||E.name==="small"||E.name==="mirror")continue;add((function*(){for(let i=0;i<E.items.length;i++){if(!groups.has(E))return;repaint(E,i);if(i%80===79)yield;}})(),0,"season");}}
+// 놀다가 그래픽 품질이 바뀌면 촘촘한 정도와 보이는 거리를 다시 맞춘다
+addEventListener("gwanak:gfx",()=>{if(!API.live||!tune())return;for(const L of layers){L.old=1;for(const C of L.C.values())C.old=1;}repaintAll();});
 let sweeping=false,nextSweep=0,sweeps=0,frame=0;
 function tick(){if(document.hidden)return;try{
     const s=seasonNow(),v=window.FieldLink?.view?.eye,p=G.camera.position,x=v?v[0]:p.x,z=v?v[2]:p.z,now=performance.now();
-    if(s!==season){const first=season<0;season=s;ST.seasons++;if(!first)for(const E of [...groups]){if(E.fixed||E.name==="big"||E.name==="small"||E.name==="mirror")continue;add((function*(){for(let i=0;i<E.items.length;i++){if(!groups.has(E))return;repaint(E,i);if(i%80===79)yield;}})(),0,"season");}}
+    if(s!==season){const first=season<0;season=s;ST.seasons++;if(!first)repaintAll();}
     for(const L of layers)stream(L,x,z);
     if(++frame%2===0)for(const [o,M] of mirrors){if(!o.parent){M.end();mirrors.delete(o);continue;}const vis=shown(o);if(M.vis!==vis)M.show(vis);if(vis&&M.stale())add(M.sync(),0,"mirror");}
     if(frame%5===0)for(const [o,E] of taken){if(!o.parent&&!o.isScene){E.remove();taken.delete(o);continue;}if(o.layers.mask)o.layers.mask=0;/* 셰이더를 미리 만들던 render.js 가 되켠 것 */E.show(shown(o));}
     if(!sweeping&&now>nextSweep){sweeping=true;add((function*(){try{yield* sweep();}finally{sweeping=false;nextSweep=performance.now()+(++sweeps<10?4000:20000);}})(),0,"sweep");}
   }catch(e){fail(e);}}
-API.stats=()=>{const k=Kit.stats?.()||{};return Object.assign({live:API.live,season,groups:groups.size,items:[...groups].reduce((a,g)=>a+g.g.n+g.n.n,0),jobs:left(),layers:layers.map(L=>[L.name,L.C.size]),mirrors:[...mirrors].map(([o,M])=>[o.name,o.count,M.map.size,M.vis]),trunks:TRUNK.size,green:k.families?.green,nature:k.families?.nature},ST);};
+API.stats=()=>{const k=Kit.stats?.()||{};return Object.assign({live:API.live,low:LOW,season,groups:groups.size,items:[...groups].reduce((a,g)=>a+g.g.n+g.n.n,0),jobs:left(),layers:layers.map(L=>[L.name,L.C.size]),mirrors:[...mirrors].map(([o,M])=>[o.name,o.count,M.map.size,M.vis]),trunks:TRUNK.size,green:k.families?.green,nature:k.families?.nature},ST);};
 API.zone=zone;API.refresh=()=>{for(const L of layers)L.x=1e9;};
 async function start(){const [a,b]=await Promise.all([Kit.load("green"),Kit.load("nature")]);if(!a||!b){API.off=true;settle(false);return;}
-  season=seasonNow();API.live=true;settle(true);add((function*(){yield* ground();setInterval(tick,300);tick();})(),0,"ground");}
+  tune();season=seasonNow();API.live=true;settle(true);add((function*(){yield* ground();setInterval(tick,300);tick();})(),0,"ground");}
 (function wait(n){const g=window.__g,r=window.Roads;if(g&&g.scene&&g.B&&g.renderer&&r&&(r.ready||r.off)){G=g;R=r;if(r.off||!r.blocked||!r.groundHeight){API.off=true;settle(false);return;}start().catch(e=>{fail(e);API.off=true;settle(false);});}else if(n<900)setTimeout(()=>wait(n+1),300);else{API.off=true;settle(false);}})(0);
 })();
