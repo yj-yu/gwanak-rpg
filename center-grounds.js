@@ -204,19 +204,27 @@ function arcade(R,scene,material,glass,mat){
     for(let d=ARC.front+.3;d<end;d+=LOW?.5:.22){const p=P(s+.1,d,deck(s)+.12);A.box(p[0],p[1],p[2],.02,1.08,.02,e,STEEL);}
     const q=(d,h)=>P(s+3.4,d,h),lo=Math.min(y(...ARC.at(s,ARC.glass)),y(...ARC.at(s,end)))-.5;
     B.face([q(ARC.glass,lo),q(end,lo),q(end,deck(s)-1.1),q(ARC.glass,deck(s)-1.1)],[-e[0],0,-e[1]],lin("#20272b"));
-    A.face([P(s,ARC.back,deck(s)),P(s+4,ARC.back,deck(s+4)),P(s+4,end,deck(s+4)),P(s,end,deck(s))],UP,lin("#b9b7b0"));
+    // 지붕판을 돋운 땅(s 16)까지 잇고, 광장 쪽 옆면은 흰 벽으로 막는다
+    const far=s+7.8;
+    A.face([P(s,ARC.back,deck(s)),P(far,ARC.back,deck(far)),P(far,end,deck(far)),P(s,end,deck(s))],UP,lin("#b9b7b0"));
+    B.face([P(s,ARC.back,deck(s)-1.1),P(far,ARC.back,deck(far)-1.1),P(far,end,deck(far)-1.1),P(s,end,deck(s)-1.1)],[0,-1,0],lin("#2b2d2f"));
+    const w=ARC.at((s+far)/2,end),lw=Math.min(y(...ARC.at(s,end)),y(...ARC.at(far,end)),y(...w))-.5;
+    A.box(w[0],lw,w[1],far-s+.16,Math.min(deck(s),deck(far))-lw,.3,e,WHITE);
+    A.beam(P(s,end,deck(s)+1.18),P(far,end,deck(far)+1.18),.05,.06,STEEL);
+    for(let a=s+.3;a<far;a+=LOW?.5:.22){const p=P(a,end,deck(a)-.02);A.box(p[0],p[1],p[2],.02,1.22,.02,e,STEEL);}
   }
   cheek(ARC.s1-.15,ARC.glass-1,ARC.back+4);
   for(const [a,b] of ARC.stairs){cheek(a,ARC.front+2.6,ARC.back+4);cheek(b,ARC.front+2.6,ARC.back+4);}
   // 회랑 보도: 밝은 블록에 짙은 띠, 도로에서 1.5m 안쪽에 노란 유도선
   R.addRoadDetailMesh("commons-walk",b=>{
-    const walk=R.surfaceH||y,v=(s,d,k,up)=>{const [x,z]=ARC.at(s,d);return b.v(x,Math.max(y(x,z)+.14,walk(x,z)+.03)+up,z,0,1,0,d*UV,s*UV,...k);};
+    const walk=R.surfaceH||y,lawn=window.Landmarks?.plazaFloor,v=(s,d,k,up)=>{const [x,z]=ARC.at(s,d);return b.v(x,Math.max(y(x,z)+.14,walk(x,z)+.03,(lawn?.(x,z)??-1e9)+.03)+up,z,0,1,0,d*UV,s*UV,...k);};
     const sheet=(s0,s1,d0,d1,k,up=0)=>b.quad(v(s0,d0,k,up),v(s1,d0,k,up),v(s1,d1,k,up),v(s0,d1,k,up),UP);
     for(let s=ARC.s0-1.2,i=0;s<ARC.s1;s+=1.45,i++){
       const t=Math.min(ARC.s1,s+1.45),k=i%4===0?DARK:WALK,in0=inStair((s+t)/2);
       for(const [a,c] of in0?[[3.95,5.35],[5.35,6.9]]:[[3.95,5.35],[5.35,7.2],[7.2,9.2],[9.2,ARC.glass]])sheet(s,t,a,c,k);
       sheet(s,t,5.2,5.5,YEL,.012);
     }
+    for(let s=6.9,i=0;s<ARC.s0+3.3;s+=1.38,i++)for(let d=ARC.glass;d<ARC.back+3.9;d+=2.46)sheet(s,Math.min(ARC.s0+3.4,s+1.38),d,Math.min(ARC.back+4,d+2.46),i%4===1?DARK:WALK);
   },mat);
   A.mesh("commons-arcade",material,scene,!LOW);B.mesh("commons-arcade-glass",glass,scene,false);
   API.stats.arcadeTris=A.count()+B.count();

@@ -33,7 +33,8 @@ if(!/[?&]center=0/.test(location.search)){
     return memo.get(k);};
   const deck=s=>{const k=Math.floor(s/4),f=s/4-k;return knot(k)*(1-f)+knot(k+1)*f;};
   window.CommonsPad={at,sd,deck,e,n,s0:9,s1:102,stairs:[[29,40],[57.5,69]],covers:(x,z)=>{const [s,d]=sd(x,z);return s>5&&s<105&&d>3.9&&d<17.5;}};
-  for(const [a,b] of [[11,26],[43,54.5],[72,97]])(window.RoadSmoothPads=window.RoadSmoothPads||[]).push({name:"commons-"+a,edge:.4,level:50,poly:[at(a,16),at(b,16),at(b,36),at(a,36)],
+  // 첫 구간은 남서쪽 열린 끝의 안쪽 유리(s 12.4)보다 뒤에서 시작한다. 앞에서 시작하면 돋운 비탈과 그 위 화강석 띠가 지붕 아래로 드러난다.
+  for(const [a,b] of [[18,26],[43,54.5],[72,97]])(window.RoadSmoothPads=window.RoadSmoothPads||[]).push({name:"commons-"+a,edge:.4,level:50,poly:[at(a,16),at(b,16),at(b,36),at(a,36)],
     levelFn:(x,z,level)=>{const g=window.__g;if(!g?.hAt)return level;const [s,d]=sd(x,z),base=g.hAt(x,z);return base+Math.max(0,deck(s)-.12-base)*(1-ease((d-17)/19));}});
 }
 const QS=new URLSearchParams(location.search);const OFF=QS.get("lm")==="0";

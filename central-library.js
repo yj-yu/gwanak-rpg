@@ -14,14 +14,6 @@ const T=window.THREE;if(!T)return;
 const QS=new URLSearchParams(location.search);
 const API=window.CentralLib={ready:false,off:QS.get("clib")==="0",stats:{}};
 if(API.off)return;
-// Estimate the final few metres of the pedestrian approach from the
-// existing plaza junction to gate 5. Append it only to the walking graph,
-// before any characters are placed. Original OSM node indices stay stable.
-API.entranceLink=roads=>{
-  const path=roads.find(r=>r.t==="pedestrian"&&r.p.some(([x,z])=>x===44.1&&z===373.1));
-  if(path)return {t:"footway",p:[[44.1,373.1],[46.84,382.33]]};
-};
-
 // 관정관 남동쪽 화단과 보행로. 카카오 로드뷰 2026-07(1212805280, 1212805286): 주차 칸 뒤로 바위 두른 관목 화단이
 // 거의 평평하게 11m 이어지고, 50cm 높은 포장 보행로 안쪽에 유리 난간이 서서 그 너머로 하늘이 보인다. 고도 자료(16m 칸)는
 // 여기를 건물 쪽으로 6m 꺼지는 비탈로 뭉갠다. 보행로 높이는 사진에서 잰 추정. 양 끝은 계단 높이로 내려간다.
@@ -37,6 +29,13 @@ API.terrace=TERRACE;
     const s=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);},w=s((u-14)/26)*s((122-u)/34),base=h(x,z);
     return base+(lane+TERRACE.rise*s((25.5-v)/4)-base)*w;
   }});
+// Estimate the final few metres of the pedestrian approach from the
+// existing plaza junction to gate 5. Append it only to the walking graph,
+// before any characters are placed. Original OSM node indices stay stable.
+API.entranceLink=roads=>{
+  const path=roads.find(r=>r.t==="pedestrian"&&r.p.some(([x,z])=>x===44.1&&z===373.1));
+  if(path)return {t:"footway",p:[[44.1,373.1],[46.84,382.33]]};
+};
 
 const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));

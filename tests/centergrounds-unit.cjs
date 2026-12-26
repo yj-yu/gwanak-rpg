@@ -1,11 +1,13 @@
-// center-grounds.js 를 브라우저 없이 짓는다: 오류, NaN 정점, 뒤집힌 면이 없는지 본다
+// center-grounds.js 를 브라우저 없이 높음과 낮음 두 단계로 짓는다: 오류와 NaN 정점이 없는지, 삼각형 수가 예산 안인지 본다
 const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('assert');
 const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const D=JSON.parse(read('campus.json')),[X0,Z0,X1,Z1]=D.bounds,n=D.hm.n,v=D.hm.v;
 const hAt=(x,z)=>{const u=(x-X0)/(X1-X0)*(n-1),w=(z-Z0)/(Z1-Z0)*(n-1),i=Math.floor(u),j=Math.floor(w),a=u-i,b=w-j,g=(i,j)=>v[j*n+i];
   return g(i,j)*(1-a)*(1-b)+g(i+1,j)*a*(1-b)+g(i,j+1)*(1-a)*b+g(i+1,j+1)*a*b-40;};
+for(const gfx of ['high','low']){
+console.log('== '+gfx);
 const grad={fillRect(){},fillStyle:''};
-const ctx={console,URLSearchParams,setTimeout,performance,location:{search:'?gfx=high'},document:{createElement:()=>({getContext:()=>grad,width:0,height:0})}};
+const ctx={console,URLSearchParams,setTimeout,performance,location:{search:'?gfx='+gfx},document:{createElement:()=>({getContext:()=>grad,width:0,height:0})}};
 ctx.window=ctx;ctx.self=ctx;vm.createContext(ctx);vm.runInContext(read('three.min.js'),ctx);
 const T=ctx.THREE,scene=new T.Scene(),built=[];
 function Batch(){this.p=[];this.i=[];}
@@ -28,3 +30,4 @@ let tris=0;scene.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,p=g.attribu
   const t=(g.index?g.index.count:p.count)/3*(o.isInstancedMesh?o.count:1);tris+=t;const s=g.boundingSphere;console.log(o.name,Math.round(t),s&&s.center.toArray().map(q=>+q.toFixed(1)));});
 const deck=ctx.CommonsPad;console.log('회랑 지붕',[9,30,50,70,86].map(s=>[deck.deck(s).toFixed(1),hAt(...deck.at(s,4)).toFixed(1)]),'어린 나무',JSON.stringify(ctx.CenterGrounds.young()));
 assert.ok(tris<40000,'tris '+tris);console.log('PASS',built,Math.round(tris),ctx.CenterGrounds.stats);
+}
