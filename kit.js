@@ -175,7 +175,11 @@ function hook(m,f,depth,clear){
 {// 저품질은 환경맵이 없다: 하늘빛과 땅빛을 반사 방향으로 섞어 쇠와 칠에 빛이 걸리게 한다
   vec3 v=normalize(vViewPosition),rv=inverseTransformDirection(reflect(-v,normal),viewMatrix);float fr=pow(1.-saturate(dot(normal,v)),5.),sh=1.-kR;
   vec3 sky=mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,smoothstep(-.25-.5*kR,.25+.5*kR,rv.y)),f0=mix(vec3(vKb.w==1.||vKb.w>14.5?.09:.04),kC,kM);
-  reflectedLight.directDiffuse*=1.-kM*.75;reflectedLight.indirectDiffuse*=1.-kM*.75;totalEmissiveRadiance+=sky*(f0+(max(vec3(sh),f0)-f0)*fr)*RECIPROCAL_PI*2.6*ao;
+  reflectedLight.directDiffuse*=1.-kM*.75;reflectedLight.indirectDiffuse*=1.-kM*.75;#ifdef KIT_IN
+  totalEmissiveRadiance+=sky*(f0+(max(vec3(sh),f0)-f0)*fr)*RECIPROCAL_PI*.7*ao;// 방 안의 반구등은 아바타용이라 밝다
+#else
+  totalEmissiveRadiance+=sky*(f0+(max(vec3(sh),f0)-f0)*fr)*RECIPROCAL_PI*2.6*ao;
+#endif
 }
 #endif
 #if defined(STANDARD)
