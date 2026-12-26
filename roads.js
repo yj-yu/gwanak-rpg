@@ -1218,7 +1218,7 @@ for(const c of CH){
   const bed=q=>q.a.i===351||q.a.i===352?BRICK:ASP;
   function rowAt(q,mesh){
     const red=q.a.finish?.red||(q.a.i===534&&q.z<73),brick=mesh===BRICK;
-    const tint=brick?[1.15,.58,.46]:red?[2.35,.46,.39]:[1,1,1];
+    const tint=brick?[1.15,.58,.46]:red?[1.30,.58,.46]:[1,1,1];
     if(mesh.w)mesh.lane=[0,q.a.one?-q.a.h:q.a.h,q.s];
     const row=[-1,1].map(side=>{
       const off=(q.a.h+.25)*1.03*side;
@@ -1485,7 +1485,7 @@ for(const [way,x] of [[907,614.65],[911,609.16]]){
 // red junction from the continuing red lane on the economics-building side.
 const wooseokJunction=surveyPoint({p:[353.6,-421.4],roads:[905]});
 const wooseokCrossing=surveyPoint({p:[363.1,-408.2],roads:[905]});
-const redCourse=[2.12,.58,.51];
+const redCourse=[1.26,.60,.49];// 햇볕에 바랜 붉은 갈색(로드뷰 2026-08)
 // July 2026 views 1212892064/2066 and 1212892053/2055 show two
 // groups of thin red anti-skid bands. At the eastern bend only the south
 // lane is treated; at the western bend the two sets are offset from each other.
