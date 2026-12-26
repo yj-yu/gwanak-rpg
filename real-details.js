@@ -655,7 +655,7 @@ for(const c of CH.values()){yield;if(c.parts.length){const m=new T.Mesh(merge(c.
   }
   for(const [k,l,n] of [["lm",c.lines,"real-lines"],["sm",c.rails,"real-stair-rails"]])if(l.length){const m=c[k]=new T.Mesh(merge(l),MAT);m.name=n;m.receiveShadow=true;m.matrixAutoUpdate=false;root.add(m);}
   c.parts=c.lines=c.rails=c.faces=c.fence=c.trees=null;}
-const away=k=>{for(const c of CH.values())for(const n of k){const m=c[n];if(m){m.removeFromParent();m.geometry.dispose();c[n]=null;}}};
+const away=k=>{for(const c of CH.values())for(const n of k){const m=c[n];if(m){m.visible=false;m.removeFromParent();m.geometry.dispose();c[n]=null;}}};
 LINES.hide=()=>{LINES.gone=true;away(["lm","fm"]);};LINES.hideStairs=()=>{LINES.stairsGone=true;away(["sm"]);};
 
 /* ───── 계절: 꽃 색과 잎 색을 바꾼다(겨울 맨가지는 nature-kit.js) ───── */

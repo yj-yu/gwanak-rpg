@@ -86,7 +86,7 @@ const turn=(p,q,r)=>{const d=Math.atan2(r[2]-q[2],r[0]-q[0])-Math.atan2(q[2]-p[2
 function face(kind,L,sgn,foot,o={}){let a=0;for(let i=1;i<L.length;i++)if(i===L.length-1||turn(L[i-1],L[i],L[i+1])>.44){skins(kind,L.slice(a,i+1),sgn,foot,o);a=i;}}// 25도 넘게 꺾인 모서리에서는 판을 끊는다
 // 판은 곧으므로 굽은 벽이 판 밖으로 불룩한 만큼 이음 자리를 바깥으로 밀고, 윗선이 처진 만큼 내린다
 function skins(kind,L,sgn,foot,o){
-  const [ids,W,H]=SKIN[kind],A=along(L);if(A.len<.35)return;const n=Math.max(1,Math.round(A.len/W)),q={far:LOW()?110:190,age:o.age??.55},d=o.off??.012,J=[],N=[],out=new Float32Array(n+1),dip=new Float32Array(n+1);let last=-1;
+  const [ids,W,H]=SKIN[kind],A=along(L);if(A.len<.35)return;const n=Math.max(1,Math.round(A.len/W)),q={far:200,age:o.age??.5},d=o.off??.012,J=[],N=[],out=new Float32Array(n+1),dip=new Float32Array(n+1);let last=-1;
   for(let k=0;k<=n;k++)J.push(A.at(k*A.len/n));
   for(let k=0;k<n;k++){const a=J[k],b=J[k+1],s=side(a,b,sgn);let m=0,e=0;for(let t=1;t<8;t++){const p=A.at((k+t/8)*A.len/n);m=Math.max(m,(p[0]-a[0])*s[0]+(p[2]-a[2])*s[1]);e=Math.max(e,a[1]+(b[1]-a[1])*t/8-p[1]);}N.push(s);for(const j of [k,k+1]){out[j]=Math.max(out[j],m);dip[j]=Math.max(dip[j],e);}}
   const E=J.map((p,k)=>{const u=N[Math.max(0,k-1)],v=N[Math.min(n-1,k)],x=u[0]+v[0],z=u[1]+v[1],l=Math.hypot(x,z)||1;return [p[0]+x/l*(d+out[k]),p[1]-dip[k],p[2]+z/l*(d+out[k])];});
@@ -116,7 +116,7 @@ function* streetRails(){const L=window.Streetscape?.layers?.rail;if(!L)return;le
 function* siteWalls(){const W=window.RetainingWalls;if(!W?.SITES||!W.meshes)return;
   for(const S of W.SITES){const n=S.wall.length,top=p=>S.lv(p[0])+.12;let L=[],In=[];const flush=()=>{if(L.length<2){L=[];In=[];return;}
       const m=L.length>>1,a=L[m-1],b=L[m],i=In[m],sgn=Math.sign((i[0]-(a[0]+b[0])/2)*-(b[2]-a[2])+(i[1]-(a[2]+b[2])/2)*(b[0]-a[0]))>0?-1:1;
-      face("liner",L.map(p=>lift(p,-.10)),sgn,gy,{age:.40});const c=L.map((p,k)=>{const q=In[k],d=Math.hypot(q[0]-p[0],q[1]-p[2])||1;return [p[0]+(q[0]-p[0])/d*.17,p[1]-.13,p[2]+(q[1]-p[2])/d*.17];});cope("cope-conc",c,.51);
+      face("liner",L.map(p=>lift(p,-.10)),sgn,gy,{age:.32});const c=L.map((p,k)=>{const q=In[k],d=Math.hypot(q[0]-p[0],q[1]-p[2])||1;return [p[0]+(q[0]-p[0])/d*.17,p[1]-.13,p[2]+(q[1]-p[2])/d*.17];});cope("cope-conc",c,.51);
       const P=stakes(c.map(p=>lift(p,.15)),2);wbeam(P,[In[m][0]-L[m][0],In[m][1]-L[m][2]],{base:(x,z,y)=>y-.04});L=[];In=[];};
     for(let i=0;i<n;i++){const p=S.wall[i];L.push([p[0],top(p),p[1]]);In.push(S.innerLine[i]);if(S.open?.has(i)){flush();}yield;}flush();}
   drop(W.railMesh);}
@@ -284,7 +284,7 @@ function* spot29(){const b=G.BYDONG?.get("29"),W=window.ZoneNatsci?.walk29;if(!b
   const right=[best.n[1],-best.n[0]],o=[(best.a[0]+best.c[0])/2,(best.a[1]+best.c[1])/2],at=(u,d)=>[o[0]+(u-.5)*best.l*right[0]+d*best.n[0],o[1]+(u-.5)*best.l*right[1]+d*best.n[1]],L=[],N=Math.round((.988-.07)*best.l/1.6);
   for(let i=0;i<=N;i++){yield;const u=.075+(.92-.075)*i/N,p=at(u,1.70),y=W(...p);if(y!=null){const q=at(u,1.72);L.push([q[0],y+.06,q[1]]);}}
   if(L.length<4)return;const sm=L.map((p,i)=>[p[0],(L[Math.max(0,i-1)][1]+2*p[1]+L[Math.min(L.length-1,i+1)][1])/4,p[2]]),s0=side(sm[0],sm[1],1),sgn=s0[0]*best.n[0]+s0[1]*best.n[1]>0?1:-1;
-  face("liner",sm.map(p=>[p[0]+best.n[0]*.09,p[1]-.06,p[2]+best.n[1]*.09]),sgn,gy,{age:.42,off:.02});cope("cope-conc",sm.map(p=>[p[0]-best.n[0]*.03,p[1]-.07,p[2]-best.n[1]*.03]),.34);API.guard("ssbal",stakes(sm.map(p=>[p[0]-best.n[0]*.03,p[1]+.07,p[2]-best.n[1]*.03]),2));
+  face("liner",sm.map(p=>[p[0]+best.n[0]*.09,p[1]-.06,p[2]+best.n[1]*.09]),sgn,gy,{age:.32,off:.02});cope("cope-conc",sm.map(p=>[p[0]-best.n[0]*.03,p[1]-.07,p[2]-best.n[1]*.03]),.34);API.guard("ssbal",stakes(sm.map(p=>[p[0]-best.n[0]*.03,p[1]+.07,p[2]-best.n[1]*.03]),2));
   // 건물 메시에 붙어 있는 옛 난간(가는 막대와 기둥)만 접는다
   const m=b.mesh,g=m?.geometry,A=g?.attributes.position;if(!A||m.isInstancedMesh)return;m.updateWorldMatrix(true,false);const v=new T.Vector3(),ix=g.index,hit=new Uint8Array(A.count);let k=0;
   const Al=along(sm);for(let i=0;i<A.count;i++){if(i%4000===3999)yield;v.fromBufferAttribute(A,i).applyMatrix4(m.matrixWorld);const d=(v.x-o[0])*best.n[0]+(v.z-o[1])*best.n[1];if(Math.abs(d-1.72)>.045)continue;const u=.5+((v.x-o[0])*right[0]+(v.z-o[1])*right[1])/best.l;if(u<.06||u>.93)continue;const y=Al.at((u-.075)/(.92-.075)*Al.len)[1];if(v.y>y-.17&&v.y<y+1.1){hit[i]=1;k++;}}
