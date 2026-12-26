@@ -85,7 +85,10 @@
     const stops=[
       {x:502.97,z:132.14,dx:-.4099,dz:-.9122,width:2.72,tint:[.24,.58,.70]},
       {x:599.57,z:-340.60,dx:.0696,dz:.9976,width:2.75,tint:[.84,.83,.79]},
-      {x:604.3,z:-547,dx:.0697,dz:-.9976,width:2.75,tint:[.84,.83,.79],plain:true}// 가족생활동 북행: 흰 칸만
+      {x:604.3,z:-547,dx:.0697,dz:-.9976,width:2.75,tint:[.84,.83,.79],plain:true},// 가족생활동 북행: 흰 칸만
+      // 대학원생활관 양쪽 정류장의 파란 칸(1212805079, 1212805091)
+      {x:565.5,z:-46.7,dx:.6278,dz:-.7784,width:2.72,tint:[.24,.58,.70]},
+      {x:512.3,z:2.0,dx:-.6156,dz:.7880,width:2.72,tint:[.24,.58,.70]}
     ];
     const at=(s,along,across)=>[s.x+along*s.dx-across*s.dz,s.z+along*s.dz+across*s.dx];
     const paint=new T.MeshLambertMaterial({color:0xffffff,vertexColors:true,
