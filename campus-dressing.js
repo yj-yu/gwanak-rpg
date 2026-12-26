@@ -196,7 +196,8 @@ function pools(){const W=window.WoodlandTrees,near=Q.treeNear,o=(r0,r1,x)=>Objec
   P.hedgeLeaf.cells=P.hedge.cells;P.shrubLeaf.cells=P.shrub.cells;}
 function plantTree(si,x,z,h,r,rnd){const n=SP[si],t=TR[n],pine=t[1],w=h*t[0]*(.9+rnd()*.2);addTree(x,z);
   _q.setFromAxisAngle(_p.set(0,1,0),rnd()*6.283);_s.set(w/(pine?6.13:7.3),h/(pine?9.2:8.1),w/(pine?6.13:7.3));_m.compose(_p.set(x,gy(x,z)-.12,z),_q,_s);(pine?P.pine:P.broad).add(_m.elements,x,z,null,si,r);cnt("trees");}
-function plantBush(pool,si,x,y,z,ry,sx,h,sz,pitch,r){_q.setFromEuler(_e.set(0,ry,pitch||0,"YXZ"));_m.compose(_p.set(x,y,z),_q,_s.set(sx,h,sz));pool.add(_m.elements,x,z,null,si,r);}
+let KN=null,KG=null;// 잎 부품(kit-nature.js). 받았으면 관목과 생울타리는 이쪽으로 심고, 못 받으면 아래 카드로 그린다
+function plantBush(pool,si,x,y,z,ry,sx,h,sz,pitch,r){if(KG){const sp=HS[si],o={yaw:ry,t:r,pitch};return pool===P.hedge?KG.hedge(sp,x,y,z,ry,sx,h,sz,o):KG.bush(sp,x,y,z,{w:sx,h,d:sz,yaw:ry,t:r,level:o.level});}_q.setFromEuler(_e.set(0,ry,pitch||0,"YXZ"));_m.compose(_p.set(x,y,z),_q,_s.set(sx,h,sz));pool.add(_m.elements,x,z,null,si,r);}
 
 /* ───────── 4) 병합 메시: 정점색 + 층, 240m 칸 ───────── */
 const SC=240,solid=new Map();
@@ -239,6 +240,7 @@ function wall(t,h,P0){for(const r of runs(P0,1.5,(x,z)=>clear(x,z,{b:.6,r:.3,w:.
     // 두겁, 겉판, 배수공은 부품 상자(kit-rail.js)가 얹는다. 부품을 못 받으면 옛 두겁을 그린다
     const cope=()=>{const b=new Bag();for(let i=1;i<n;i++)b.bar([r[i-1][0],top[i-1]-.02,r[i-1][1]],[r[i][0],top[i]-.02,r[i][1]],.46,.12,"#c9c6bd");addSolid(r[n>>1][0],r[n>>1][1],b);};if(!window.KitRail?.wall?.(t,h,r,N,lo,top,w,cope))cope();
     for(const i of [0,n-1]){const f=frame(r[i][0],lo[i]-.5,r[i][1],Math.atan2(N[i][1],N[i][0])*180/Math.PI);bag.box(f,0,0,0,.36,top[i]-lo[i]+.5,.05,col,l,u);}
+    if(KG)KN.wallLine(KG,r,N,top,w);
     addSolid(r[n>>1][0],r[n>>1][1],bag);cnt("wallM",Math.round(run));}}
 function fence(t,h,P0){const st=t==="greenmesh"?2:t==="rail"?1.5:2;for(const r of runs(P0,st,(x,z)=>clear(x,z,{b:.3,r:t==="guardrail"?.1:.3,w:.5,d:3}))){const old=()=>{const bag=new Bag(),y=r.map(p=>gy(p[0],p[1]));h=h||1.1;
     const col=t==="greenmesh"?"#3f7257":t==="rail"?"#4a4f52":"#b9c0c4";
@@ -366,10 +368,11 @@ function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.no
         for(let k=0;k<n;k++){let x=a[0]+dx*l*(k+.5)/n,q=a[1]+dz*l*(k+.5)/n;const o={b:w/20+.1,r:.3,w:w/20+.1,d:2.2},v=[0,.4,-.4,.8,-.8,1.2,-1.2].find(v=>clear(x-dz*v,q+dx*v,o));if(v===undefined)continue;x-=dz*v;q+=dx*v;const s=l/n/2,y0=gy(x-dx*s,q-dz*s),y1=gy(x+dx*s,q+dz*s);
           plantBush(P.hedge,si,x,(y0+y1)/2-.06,q,-Math.atan2(dz,dx),l/n*1.03,h/10*(.95+rnd()*.1)+.06,w/10,Math.atan2(y1-y0,s*2),rnd());run++;}}cnt("hedgeM",run);share();}
   for(const [si,g10,h10,f] of J.shrubs||[]){const P0=poly(f),bb=box2(P0),gap=Math.max(.8,g10/10)*(LOW?1.2:1),h=h10?h10/10:[.6,.75,.95,.9][si];let row=0;
-    for(let q=bb[1];q<=bb[3];q+=gap*.87,row++){for(let x=bb[0]+(row%2)*gap/2;x<=bb[2];x+=gap){const X=x+(rnd()-.5)*gap*.45,Z=q+(rnd()-.5)*gap*.45;if(!pip(X,Z,P0)||!clear(X,Z,PLANT_OK))continue;const s=gap*(1.12+rnd()*.35);plantBush(P.shrub,si,X,gy(X,Z)-.08,Z,rnd()*6.28,s,h*(.8+rnd()*.4)+.08,s*(.9+rnd()*.2),0,rnd());cnt("shrubs");}yield;}share();}
+    for(let q=bb[1];q<=bb[3];q+=gap*.87,row++){for(let x=bb[0]+(row%2)*gap/2;x<=bb[2];x+=gap){const X=x+(rnd()-.5)*gap*.45,Z=q+(rnd()-.5)*gap*.45;if(!pip(X,Z,P0)||!clear(X,Z,PLANT_OK))continue;const s=gap*(1.12+rnd()*.35);plantBush(P.shrub,si,X,gy(X,Z)-.08,Z,rnd()*6.28,s,h*(.8+rnd()*.4)+.08,s*(.9+rnd()*.2),0,rnd());cnt("shrubs");}yield;}if(KG){const ok=(a,b)=>clear(a,b,PLANT_OK);if(si!==2&&bb[2]-bb[0]+bb[3]-bb[1]>7)KN.edging(KG,P0,ok);cnt("stones",KN.stones(KG,P0,ok));}share();}
   for(const [t,h,f] of J.walls||[]){wall(WT[t],h/10,poly(f));yield;}for(const [t,h,f] of J.fences||[]){fence(FT[t],h/10,poly(f));yield;}for(const p of J.props||[]){prop(PT[p[0]],p[1]/10,p[2]/10,p[3]);yield;}
   if(my!==gen)return;
   for(const [d,[base,items,garden]] of Object.entries(J.roofs||{})){const b=G.BYDONG.get(d);if(!b||roofQ.some(q=>q.b===b))continue;roofQ.push({d,b,base:RB[base],items:items.map(i=>[RI[i[0]],i[1]/10,i[2]/10,i[3]/10,i[4]/10,i[5]/10,i[6]]),garden:garden.map(poly),tries:0,next:0});}
+  if(KN)for(const [ti,f] of J.ground||[])if(ti===3||ti>4&&ti!==8)KN.block(poly(f));else if(ti===2||ti===4)KN.litter(poly(f));
   parkQ.push(...cars(J,rnd));yield;yield* ground(J.ground||[]);
   z.state="ready";z.ms=Math.round(performance.now()-t0);cnt("zones");}
 
@@ -409,13 +412,16 @@ function tick(){try{if(document.hidden)return;const [x,z]=near(),now=performance
   ST.shown=Object.fromEntries(Object.entries(P).map(([k,p])=>[k,p.shown||0]));ST.loaded=API.zones.filter(q=>q.state==="ready").length;ST.roofLeft=roofQ.filter(q=>!q.done).length;
 }catch(e){ST.error=String(e&&e.stack||e);if((ST.errors=(ST.errors||0)+1)<4)console.warn("[dress]",e);}}
 let idleDone=false;
-function reset(){gen++;for(const p of Object.values(P))p.dispose();for(const s of solid.values()){s.vis?.remove();s.mesh?.removeFromParent();s.mesh?.geometry.dispose();}solid.clear();for(const d of decals.values()){d.v?.remove();d.m?.removeFromParent();d.m?.geometry.dispose();}decals.clear();roofQ.length=0;parkQ.length=0;roofs.clear();busy=roofBusy=false;for(const k of Object.keys(ST))delete ST[k];lx=lz=1e9;}
+function reset(){gen++;KG?.remove();KG=KN?.group("dressing")||null;for(const p of Object.values(P))p.dispose();for(const s of solid.values()){s.vis?.remove();s.mesh?.removeFromParent();s.mesh?.geometry.dispose();}solid.clear();for(const d of decals.values()){d.v?.remove();d.m?.removeFromParent();d.m?.geometry.dispose();}decals.clear();roofQ.length=0;parkQ.length=0;roofs.clear();busy=roofBusy=false;for(const k of Object.keys(ST))delete ST[k];lx=lz=1e9;}
 // 자료를 다시 읽어 처음부터 짓는다(차는 CampusCars 에 이미 등록되어 그대로 둔다)
 API.rebuild=async function(){const again=!!A;reset();const my=gen;await new Promise(ok=>run("DRESS-masks",(function*(){yield* masks();ok();})()));if(my!==gen)return;pools();
   A=await (await fetch("dressing/index.json"+V)).json();if(my!==gen)return;API.zones=A.zones.map(z=>Object.assign({state:"wait"},z));ST.again=again;if(!timer)timer=setInterval(tick,400);tick();API.ready=true;};
 async function start(){G=window.__g;R=window.Roads;root=new T.Group();root.name="dressing";root.userData.__pfDone=1;root.userData.bedsDone=1;root.matrixAutoUpdate=false;G.scene.add(root);API.root=root;
   if(!G.renderer.capabilities.isWebGL2){API.off=true;API.ready=true;return;}
   window.IdleMods?.ready?IdleMods.ready(()=>{setTimeout(()=>{idleDone=true;},1500);}):idleDone=true;
-  await materials();await API.rebuild();}
+  await materials();
+  // 잎 부품을 20초까지 기다린다. 느린 망에서 더 늦게 오면 옛 모양으로 먼저 심고, 받은 뒤 바꿔 심는다
+  const N=window.KitNature;if(N&&!N.off)await Promise.race([N.loaded.then(v=>{if(!v||KN)return;KN=N;if(API.ready)API.rebuild();}),new Promise(ok=>setTimeout(ok,20000))]);
+  await API.rebuild();}
 (function wait(n){const g=window.__g,r=window.Roads;if(g&&g.scene&&g.campusTrees&&g.renderer&&window.WoodlandTrees&&r&&(r.ready||r.off)){if(r.off||!r.blocked||!r.isRoad){API.off=true;API.ready=true;return;}start().catch(e=>{API.error=String(e&&e.stack||e);API.ready=true;console.warn("[dress]",e);});}else if(n<600)setTimeout(()=>wait(n+1),300);})(0);
 })();

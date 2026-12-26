@@ -66,6 +66,7 @@ class Builder:
     def __init__(self, lod=0, seed=1):
         self.lod, self.rng = lod, random.Random(seed)
         self.v, self.f, self.fm, self.fc, self.fs, self.uvs, self.anc = [], [], [], [], [], {}, []
+        self.given = {}  # 면번호 → (법선들, AO 들, 색들). 굽지 않고 준 값을 그대로 쓴다
         self.stack = [Matrix.Identity(4)]
         self._anchor = (0.5, 0.0, 0.5)
 
@@ -87,14 +88,20 @@ class Builder:
         self._anchor = (x, z, y); return self
 
     # ── 바탕 ─────────────────────────
-    def raw(self, verts, faces, mat="paint", color="#888888", smooth=None, uv=None, anchors=None):
-        """verts Nx3, faces 목록(3~n각형). uv 는 {면번호: [(u,v)...]} 또는 면마다 목록. anchors Nx3 (x,z,y)"""
+    def raw(self, verts, faces, mat="paint", color="#888888", smooth=None, uv=None, anchors=None, normals=None, ao=None, colors=None):
+        """verts Nx3, faces 목록(3~n각형). uv 는 {면번호: [(u,v)...]} 또는 면마다 목록. anchors Nx3 (x,z,y).
+        normals(Nx3), ao(N, 0~1), colors(Nx3, sRGB 0~1): 정점마다 직접 주는 값. 잎 카드의 둥근 법선, 스캔의 색에 쓴다. 없으면 bake 가 구한다"""
         m = self.stack[-1]; o = len(self.v); mid = MAT[mat] if isinstance(mat, str) else mat
         flip = m.determinant() < 0
         for i, p in enumerate(verts):
             self.v.append(tuple(m @ Vector(p))); self.anc.append(tuple(anchors[i]) if anchors is not None else self._anchor)
         c = srgb(color); mid += 1000*(isinstance(color, str) and color.startswith("@"))  # 1000 은 자리 색으로 물들이는 표시
+        if normals is not None:
+            q = m.to_3x3().inverted_safe().transposed(); normals = [tuple((q @ Vector(x)).normalized()) for x in normals]
         for k, f in enumerate(faces):
+            if normals is not None or ao is not None or colors is not None:
+                g = f[::-1] if flip else f
+                self.given[len(self.f)] = tuple(None if a is None else [a[i] for i in g] for a in (normals, ao, colors))
             f = [o + i for i in f]
             if uv is not None:
                 q = uv[k]
@@ -217,6 +224,9 @@ class Builder:
             for i, f in enumerate(other.f):
                 f = [o+k for k in f]; self.f.append(f[::-1] if flip else f)
                 if i in other.uvs: self.uvs[base+i] = other.uvs[i][::-1] if flip else other.uvs[i]
+                if i in other.given:
+                    a = other.given[i]; q = m.to_3x3().inverted_safe().transposed(); a = (a[0] and [tuple((q @ Vector(x)).normalized()) for x in a[0]], a[1], a[2])
+                    self.given[base+i] = tuple(x and x[::-1] for x in a) if flip else a
             self.fm += other.fm; self.fc += other.fc; self.fs += other.fs
         return self
 
@@ -269,7 +279,7 @@ def bake(b, p, nominal=(1, 1, 1)):
     if p.stretch:  # AO 와 미리보기는 기준 크기로 편 모양에서
         W = V.copy(); W[:, 0] += (Anc[:, 0]-.5)*nominal[0]; W[:, 2] += Anc[:, 1]*nominal[2]; W[:, 1] += (Anc[:, 2]-.5)*(nominal[1] if "y" in p.stretch and len(p.stretch) == 3 else 0)
     else: W = V
-    tri, tf, tuv = [], [], []
+    tri, tf, tuv, tc = [], [], [], []  # tc: 삼각형 꼭짓점이 면의 몇째 꼭짓점인지
     for i, f in enumerate(b.f):
         uv = b.uvs.get(i)
         if len(f) == 3: ts = [(0, 1, 2)]
@@ -282,10 +292,10 @@ def bake(b, p, nominal=(1, 1, 1)):
             nf = sum(((Vector(W[f[k]])).cross(Vector(W[f[(k+1) % len(f)]])) for k in range(len(f))), Vector())
             ts = [t if (Vector(W[f[t[1]]])-Vector(W[f[t[0]]])).cross(Vector(W[f[t[2]]])-Vector(W[f[t[0]]])).dot(nf) >= 0 else t[::-1] for t in ts]
         for t in ts:
-            tri.append([f[k] for k in t]); tf.append(i); tuv.append([uv[k] if uv else (0, 0) for k in t])
-    tri = np.array(tri, int); tf = np.array(tf); tuv = np.array(tuv, float)
+            tri.append([f[k] for k in t]); tf.append(i); tuv.append([uv[k] if uv else (0, 0) for k in t]); tc.append(tuple(t))
+    tri = np.array(tri, int); tf = np.array(tf); tuv = np.array(tuv, float); tc = np.array(tc, int)
     e1 = W[tri[:, 1]]-W[tri[:, 0]]; e2 = W[tri[:, 2]]-W[tri[:, 0]]; N = np.cross(e1, e2); A = np.linalg.norm(N, axis=1)
-    ok = A > 1e-10; tri, tf, tuv, N, A = tri[ok], tf[ok], tuv[ok], N[ok], A[ok]; N = N/A[:, None]
+    ok = A > 1e-10; tri, tf, tuv, tc, N, A = tri[ok], tf[ok], tuv[ok], tc[ok], N[ok], A[ok]; N = N/A[:, None]
     flipped = inside_out(W, tri)
     if flipped: print(f"  주의: {p.id} 단계 {b.lod} 에 면이 뒤집힌 닫힌 덩어리 {flipped}개")
     # 같은 자리 정점을 묶어 매끈한 법선
@@ -300,6 +310,9 @@ def bake(b, p, nominal=(1, 1, 1)):
             m = D[a] >= lim[tf[t]]-1e-9; s = (N[ts][m]*A[ts][m, None]).sum(0); s = s/(np.linalg.norm(s) or 1)
             for k in range(3):
                 if weld[tri[t, k]] == w: CN[t, k] = s
+    given = [b.given.get(int(i), (None, None, None)) for i in tf]
+    for t, g in enumerate(given):
+        if g[0] is not None: CN[t] = [g[0][k] for k in tc[t]]
     # 볼록한 모서리(칠이 먼저 벗겨지는 곳)
     edge = {}
     for t in range(len(tri)):
@@ -324,6 +337,7 @@ def bake(b, p, nominal=(1, 1, 1)):
         z = math.sqrt(1-(i+.5)/K); r = math.sqrt(max(0, 1-z*z)); f = i*2.399963; dirs.append((r*math.cos(f), r*math.sin(f), z))
     cache = {}; AO = np.ones((len(tri), 3)); glassy = {MAT["glass"], MAT["lamp"]}
     for t in range(len(tri)):
+        if given[t][1] is not None: AO[t] = [given[t][1][k] for k in tc[t]]; continue
         for k in range(3):
             n = CN[t, k]; w = weld[tri[t, k]]; q = (w, int(n[0]*24), int(n[1]*24), int(n[2]*24)); a = cache.get(q)
             if a is None:
@@ -337,8 +351,10 @@ def bake(b, p, nominal=(1, 1, 1)):
     # 정점 합치기
     if p.stretch: UV = Anc[tri][:, :, [0, 1]]; YA = Anc[tri][:, :, 2]
     else: UV = tuv; YA = np.full((len(tri), 3), .5)
-    pos = V[tri] if p.stretch else W[tri]
-    rows = np.concatenate([pos.reshape(-1, 3), CN.reshape(-1, 3), np.repeat(fc[tf], 3, 0), (worn[weld[tri]]*narrow[:, None]).reshape(-1, 1), AO.reshape(-1, 1), UV.reshape(-1, 2), np.repeat(fm[tf], 3)[:, None], YA.reshape(-1, 1)], 1)
+    pos = V[tri] if p.stretch else W[tri]; col = np.repeat(fc[tf][:, None], 3, 1)
+    for t, g in enumerate(given):
+        if g[2] is not None: col[t] = [g[2][k] for k in tc[t]]
+    rows = np.concatenate([pos.reshape(-1, 3), CN.reshape(-1, 3), col.reshape(-1, 3), (worn[weld[tri]]*narrow[:, None]).reshape(-1, 1), AO.reshape(-1, 1), UV.reshape(-1, 2), np.repeat(fm[tf], 3)[:, None], YA.reshape(-1, 1)], 1)
     if clr.any(): o = np.argsort(clr, kind="stable"); rows = rows.reshape(-1, 3, rows.shape[1])[o].reshape(-1, rows.shape[1])  # 비치는 면은 뒤로
     kk = np.round(rows*np.array([2e4]*3+[90]*3+[255]*3+[31, 63]+[65535]*2+[1, 255])).astype(np.int64)
     _, idx, inv = np.unique(kk, axis=0, return_index=True, return_inverse=True); inv = inv.ravel()
