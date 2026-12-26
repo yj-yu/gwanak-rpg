@@ -484,7 +484,7 @@ const LP=(v,s)=>{try{window.LoadingLines&&LoadingLines.progress&&LoadingLines.pr
     [PHOTOS,CRS]=await extras;
     LP(55,"시간표 짜는 중");PM.mark("courses.json");
     LP(72,"건물 세우는 중");await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
-    PM.span("start()",start);
+    window.Survey?.apply?.(D);PM.span("start()",start);
   }catch(e){$("loadmsg").textContent="지도 데이터를 불러오지 못했어요: "+e.message;}
 })();
 
