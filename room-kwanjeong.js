@@ -1,98 +1,50 @@
-/* Kwanjeong Library 8A, 62-1. Metres, +X towards the entrance and -Z towards the mountain.
-   The library's floor guide locates the two cores and the desks by the entrance.
-   https://lib.snu.ac.kr/about/floor-guide/central-lib-facility/kwanjeongbuilding/8f/
-   The 728 places, clear aisle and furniture are based on the opening panorama.
-   https://friends.snu.ac.kr/?mod=document&page_id=118&uid=786
-   The exterior is 165 by 30 m. Room limits, seat distribution and furniture
-   sizes are estimates, not a survey. The satchel is original game scenery. */
+/* 관정관(62-1동) 8층 8A열람실 '이성의 방'. 단위 m, +X 가 입구 쪽, -Z 가 관악산 쪽.
+   728석, 가운데 통로, 가구와 천장, 창과 책장은 개관 사진에서, 방과 창 칸(1.25m)은 준공 단면과 외벽 모듈에서 읽었다.
+     https://friends.snu.ac.kr/?mod=document&page_id=118&uid=786   https://friends.snu.ac.kr/?mod=document&page_id=118&uid=796
+     https://lib.snu.ac.kr/about/floor-guide/central-lib-facility/kwanjeongbuilding/8f/
+   줄 간격 2.5m, 책상 폭 1.4m, 책장이 꺾이는 자리는 사진 원근으로 셈한 어림이고 잰 값이 아니다(project/memory/gwanak-in-lib.md). 가방과 쪽지는 게임이 지어낸 것 */
 (function(){
 "use strict";
 if(!window.Rooms||Rooms.off||Rooms.defs["gw-kwanjeong"])return;
 const K=window.PlayKit,{L}=K;
 const X=46.25,Z=14.375,H=4.5,pi=Math.PI,sides=[-1,1];
-const rows=Array.from({length:14},(_,i)=>40.9-i*3.5).concat([-31,-34.5,-38,-41.5]);
-const banks=[3.55,9.36],pitch=.91,deskW=5*pitch;
+const rows=Array.from({length:16},(_,i)=>41.25-i*2.5).concat([-31.25,-33.75]);
+const banks=[3.42,9.23],pitch=.91,deskW=5*pitch,top=.745;
 const sill=Z-.985,bench=Z-2.26;
 Rooms.register("gw-kwanjeong",{
   dong:"62-1",floor:8,first:true,batch:true,icon:"📖",
+  kits:["in-lib","indoor-store"],
   n:L("관정관 8A 열람실","Kwanjeong Library 8A"),
   sub:L("이성의 방, 오른쪽 창가의 낡은 가방을 찾아보세요","Reason Hall, look for the satchel by the right windows"),
   h:H,far:2700,bounds:{x0:-X,x1:X,z0:-Z,z1:Z},
-  spawn:{x:43.37,z:0,cam:pi/2,pitch:.01},
+  spawn:{x:43.9,z:0,cam:pi/2,pitch:.01},
+  sun:{dir:[.18,.56,-1],i:2.4},
   cams:[
-    {id:"window",n:L("창가","Window"),viewSpot:()=>"weather",pos:[.31,1.62,-Z+.35],look:[1.03,2.11,-Z-5.28]},
-    {id:"seat",n:L("열람석","Desk"),viewSpot:()=>"lamp",pos:[38.88,1.325,-.95],look:[40.58,.855,-3.2]},
+    {id:"window",n:L("창가","Window"),viewSpot:()=>"weather",pos:[-.52,1.56,-Z+.95],look:[-.12,1.42,-Z-5.28]},
+    {id:"seat",n:L("열람석","Desk"),viewSpot:()=>"lamp",pos:[43.05,1.36,-1.0],look:[40.6,.80,-3.0]},
     {id:"bag",n:L("낡은 가방","Satchel"),viewSpot:s=>s.read&&!s.replied?"reply":"note",
       pos:[5.83,1.382,-sill+.752],look:[6.242,.97,-sill+.057]},
     {id:"sky",n:L("풍경 전환","Change sky"),use:"weather"},
     {id:"lift",n:L("2층 헤리티지 라운지","2F Heritage Lounge"),use:"lift"},
     {id:"roof",n:L("5층 옥상정원","Rooftop garden 5F"),use:"roof"}
   ],
-  build(c){
+  *build(c){
     const {TH:T,scene,low,mat,tex,box,cyl,panel,solid,spot,visitData:stay}=c;
-
     const en=window.I18N?.lang==="en";
     let seed=6201;
-    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pick=a=>a[rand()*a.length|0];
     const basic=(color,map=null,o={})=>new T.MeshBasicMaterial({color,map,toneMapped:false,...o});
     const no={cast:false};
-    const ink=mat(0x212c33,.54),brass=mat(0xcaa064,.39,{metalness:.31}),metal=mat(0xa6a7a0,.36,{metalness:.48});
-    const white=mat(0xf1eee4,.64),slate=mat(0x32434d,.81);
+    const ink=mat(0x212c33,.54),brass=mat(0xcaa064,.39,{metalness:.31}),metal=mat(0xb4b8ba,.32,{metalness:.7}),slate=mat(0x32434d,.81);
+    const white=c.surf("paint",{c:0xe9e6de}),oak=c.surf("wood-panel",{c:0xcfa871}),slat=c.surf("wood-slat",{c:0xc09660});
     const lamp=basic(0xfff6df),paper=mat(0xfff7e7),stud=mat(0xf7d59c,.32);
-    const veneer=tex(512,128,(g,w,h)=>{
-      g.fillStyle="#e5c08e";g.fillRect(0,0,w,h);
-      for(let i=0;i<1350;i++){
-        const x=rand()*w-80,y=rand()*h;
-        g.strokeStyle=rand()<.5?"#68330e23":"#ffe4bd32";g.lineWidth=.18+rand()*.75;
-        g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+25,y+2,x+89,y-1,x+90+rand()*95,y-.6);g.stroke();
-      }
-    });
-    const oak=mat(0xfff6eb,.58,{map:veneer}),edge=mat(0x85533a,.67,{map:veneer});
 
-    // One repeated textile and one contact tile per desk block. No shadow pass per chair.
-    const floor=tex(512,512,(g,w,h)=>{
-      g.fillStyle="#315583";g.fillRect(0,0,w,h);
-      const p=g.getImageData(0,0,w,h),a=p.data;
-      for(let row=0;row<8;row++)for(let col=0;col<8;col++){
-        const tint=rand()*6-3;
-        for(let j=0;j<64;j++){
-          const thread=rand()*8-4;
-          for(let i=0;i<64;i++){
-            const x=col*64+i,y=row*64+j,k=4*(x+w*y);
-            const v=tint+thread+(rand()-.5)*32-(i===0||j===0?7:0);
-            for(let n=0;n<3;n++)a[k+n]+=v;
-          }
-        }
-      }
-      g.putImageData(p,0,0);
-    },X/2,Z/2);
-    const ceiling=tex(320,320,(g,w,h)=>{
-      g.fillStyle="#c9c7bf";g.fillRect(0,0,w,h);
-      g.fillStyle="#f3f1eb";g.fillRect(5,1,w-10,h-2);
-      for(let i=12;i<w-7;i+=6)for(let j=4;j<h;j+=6){
-        g.fillStyle="#69605147";g.fillRect(i,j,1.6,1.6);
-      }
-    },2*X/2.5,23);
-    // The two long sides and the distant end are glazed. Build their frames below.
-    c.shell({openFront:true,floor:mat(0xffffff,.91,{map:floor}),
-      wall:basic(0,null,{visible:false}),ceil:mat(0xffffff,.85,{map:ceiling}),
-      lights:[],sky:0xfff6e9,ground:0xc1c6d2,amb:1.46});
-    const hemi=scene.children.find(o=>o.isHemisphereLight);
-    const sun=new T.DirectionalLight(0xffedce,1.86),bounce=new T.DirectionalLight(0xfff3e9,.77);
-    sun.position.set(3.1,6.2,-12);bounce.position.set(-3,5,8);scene.add(sun,bounce);
-    const imprint=tex(512,256,(g,w,h)=>{
-      for(let j=0;j<9;j++){
-        const grad=g.createLinearGradient(0,0,0,h);
-        grad.addColorStop(0,"#fff4d4ae");grad.addColorStop(.48,"#fff2ca55");grad.addColorStop(1,"#ffe39d00");
-        g.save();g.transform(1,0,-.19,1,j*64,0);g.fillStyle=grad;
-        g.fillRect(5,3,57,123);g.fillRect(5,139,52,116);g.restore();
-      }
-    },X/5,1);
-    const pools=basic(0xffedda,imprint,{transparent:true,depthWrite:false,blending:T.AdditiveBlending});
-    for(const s of sides)panel(2*X,7,pools,0,.003,s*(Z-3.5),{rx:-pi/2,rz:s>0?pi:0});
+    // 바닥은 짙은 파랑 카펫 타일, 천장은 회백색 결 있는 판
+    c.floor(panel(2*X,2*Z,c.surf("carpet-tile",{c:0x2a4570}),0,0,0,{rx:-pi/2})).name="floor";
+    panel(2*X,2*Z,c.surf("plaster",{c:0xc9c5bb}),0,H,0,{rx:pi/2});
 
+    // 창밖 하늘: 게임 시각을 따르거나 이 방에서만 미리 본다. 게임 시계는 건드리지 않는다
     const light={day:1,dusk:0,rain:0,hour:12};
-    const daylight=new T.Color(0xffecd3),evening=new T.Color(0xff9a51),cool=new T.Color(0x89aeca);
     let preset=stay.sky||0,glowOn=stay.lamps??true;
     const moods=[null,{h:18.28,r:0},{h:22,r:0},{h:14,r:1},{h:12,r:0}];
     const names=[L("캠퍼스 시간과 날씨로 돌아왔어요.","Following campus time and weather."),
@@ -105,65 +57,34 @@ Rooms.register("gw-kwanjeong",{
       const dusk=Math.max(0,1-Math.min(Math.abs(h-6),Math.abs(h-18.28))/1.28)*(1-r);
       const a=dt?1-Math.exp(-3.4*dt):1;
       light.hour=h;light.day+=(day-light.day)*a;light.dusk+=(dusk-light.dusk)*a;light.rain+=(r-light.rain)*a;
-      const d=light.day,u=light.dusk,w=light.rain;
-      sun.color.copy(daylight).lerp(evening,u).lerp(cool,Math.max(w,1-d-u));
-      sun.intensity=.42+(d*1.39+u*.85)*(1-w*.8);
-      hemi.intensity=1.21+.52*d-.12*w;
-      bounce.intensity=1.04+.24*(1-d);
-      pools.opacity=(.29*d+.18*u)*(1-w);
-      pools.color.copy(daylight).lerp(evening,u);
     }
     updateLight(0,0);c.anim(updateLight);
     window.KwanjeongVista(c,light);
+    yield;
 
-    const frame=mat(0x626972,.47,{metalness:.26});
-    const champagne=mat(0xddc096,.54,{metalness:.23});
-    const girder=mat(0xdddeda,.72),glass=basic(0xcae4f1,null,{transparent:true,opacity:.085,depthWrite:false});
-    const trim=mat(0x8a9097,.67);
-    const warm=basic(0xfffdf7);
-    // The 1.25 m fins and the 16 degree folds match the exterior. A staggered
-    // intermediate rail leaves half-height and full-height strips of glass.
-    function windows(count,x,z,angle){
-      const g=c.group(x,0,z,angle),w=count*1.25,flat={to:g,cast:false};
-      panel(w,H,glass,0,H/2,0,flat);
-      box(w,.19,.23,frame,0,.095,.053,flat);
-      box(w,.13,.26,trim,0,H-.065,.035,flat);
-      for(let i=0;i<=count;i++){
-        const a=i*1.25-w/2;
-        box(.061,H,.23,frame,a,H/2,.028,flat);
-        box(.026,H,.021,champagne,a+.014,H/2,.15,flat);
-        if(i===count)continue;
-        const x=a+.625;
-        box(1.19,.061,.2,frame,x,i%2===0?1.31:3.14,.02,flat);
-        box(.043,H,.151,trim,x,H/2,.011,flat);
-        for(const s of sides){
-          const offset=s*.3125*(i%2===0?1:-1);
-          box(.333,2.23,.078,champagne,x+offset,2.25+s*1.125,-.163,
-            {to:g,ry:s*16*pi/180,cast:false});
-        }
-      }
+    /* ── 창: 1.25m 칸마다 유리와 나무 타공판이 위아래로 엇갈린다. 양 긴 벽과 막다른 벽 ── */
+    for(let i=0;i<74;i++){
+      const x=(i-36.5)*1.25,odd=i%2;
+      c.part(odd?"kj-win-a":"kj-win-b",x,0,-Z,{yaw:0});c.part(odd?"kj-win-b":"kj-win-a",-x,0,Z,{yaw:pi});
     }
-    windows(74,0,-Z,0);
-    windows(74,0,Z,pi);
-    windows(23,-X,0,pi/2);
+    for(let i=0;i<23;i++)c.part(i%2?"kj-win-a":"kj-win-b",-X,0,(11-i)*1.25,{yaw:pi/2});
+    c.window(0,2.35,-Z+.02,2*X,4.1,{ry:0,sky:1});c.window(0,2.35,Z-.02,2*X,4.1,{ry:pi,sky:1});c.window(-X+.02,2.35,0,2*Z,4.1,{ry:pi/2,sky:1});
+    // 위가 모이고 아래가 벌어진 트러스 기둥, 12.5m 간격
     for(const s of sides){
-      for(let i=0;i<8;i++){
-        const x=-36.25+i*11.25,z=s*(Z-.368);
-        for(const dx of sides){
-          const d=dx*1.43;
-          box(.348,Math.hypot(H,d),.393,girder,x+d/2,H/2,z,{rz:Math.atan2(d,H),cast:false});
-          box(.459,.23,.53,frame,x+d,.115,z,no);
-        }
-        box(1.09,.19,.604,white,x,H-.102,z,no);
-      }
-      solid(-X,X,s*(Z-.586),s*Z);
+      for(let i=0;i<7;i++)c.part("kj-truss",38.75-i*12.5,0,s*(Z-.37),{yaw:s>0?pi:0});
+      solid(-X,X,s*(Z-.60),s*Z);
     }
-    // Continuous recessed rails and inlaid light panels across the central aisle.
+    solid(-X,-X+.4,-Z,Z);
+    // 천장 홈: 2.5m 마다 방을 가로지르고, 네모 등이 2.9m 마다. 창가 토막은 둥근 매입등
     for(let i=0;i<36;i++){
-      const x=(i-17.5)*2.5;
-      box(.28,.041,2*Z,trim,x,H-.023,0,no);
-      for(let j=0;j<10;j++)box(.269,.025,1.13,warm,x,H-.055,(j-4.5)*2.74,no);
+      const x=43.75-i*2.5;
+      for(const s of sides){
+        for(let j=0;j<4;j++)c.part("kj-slot",x,H,s*(1.45+2.9*j),{yaw:pi/2});
+        c.part("kj-slot-d",x,H,s*12.92,{yaw:pi/2});
+      }
+      c.lamp(x,H-.02,0,.28,21.6,{i:.42});
     }
+    yield;
 
     // Rain in two layers. Fine drops cling to the pane while streaks slide
     // past the sun fins. Build their shared tiles only on the first wet frame.
@@ -199,242 +120,159 @@ Rooms.register("gw-kwanjeong",{
       streaks.material.map.offset.set(t*.13%1,t*1.45%1);
     });
 
-    // Shelving wraps the two cores, with sight lines through the middle
-    // and paths along both sets of windows. Keep the floor path unobstructed.
-    const shelf=tex(1024,768,(g,w,h)=>{
-      const colours=["#c6b592","#526378","#9d5542","#f2dfba","#d8c098","#6e7655","#48706a","#ddd8c8","#313a42"];
-      g.fillStyle="#43312a";g.fillRect(0,0,w,h);
-      for(let r=0;r<10;r++)for(let i=0;i<7;i++){
-        const W=w/7,D=h/10,y=r*D,x=i*W;
-        const wash=g.createLinearGradient(0,y,0,y+D);
-        wash.addColorStop(0,"#302420");wash.addColorStop(1,"#77543b");
-        g.fillStyle=wash;g.fillRect(x,y,W,D);
-        let u=x+4;
-        if(rand()>.19&&r>0)while(u<x+W-21){
-          const b=4+rand()*6,hb=38+rand()*25;
-          g.fillStyle=colours[Math.floor(rand()*colours.length)];g.fillRect(u,y+D-4-hb,b,hb);
-          g.fillStyle="#fffbe699";g.fillRect(u,y+D-13,b,5);g.fillRect(u+1,y+D-1-hb,1.5,23);
-          if(rand()>.58)g.fillRect(u+1,y+D-hb+3,b-2,2);
-          u+=b+1;
-          if(rand()<.05)break;
+    /* ── 나무 격자 책장: 바깥 덩어리(z 7.0~10.5)가 앞으로 나오고 안쪽(2.9~7.0)이 10m 물러난 꺾인 벽. 열 단 가운데 아래 서너 단에만 책 ── */
+    const fascia=c.surf("wood-panel",{c:0xb58d58});
+    // 한 면: (x,z)에서 (dx,dz) 쪽으로 len 만큼 1m 칸을 잇는다. yaw 는 앞이 보는 쪽
+    function shelves(x,z,dx,dz,len,yaw){
+      const n=Math.round(len),w=len/n,nx=Math.sin(yaw),nz=Math.cos(yaw);
+      for(let i=0;i<n;i++){
+        const a=x+dx*w*(i+.5)-nx*.18,b=z+dz*w*(i+.5)-nz*.18;
+        c.part("kj-grid",a,0,b,{yaw,s:[w,1,1]});
+        const full=rand()<.55?4:3;
+        for(let r=0;r<full;r++){
+          if(rand()<.08)continue;
+          const k=(r===full-1?.55+rand()*.4:.93)*w,o=(w*.95-k)/2*(rand()<.5?-1:1);
+          c.part(pick(["books-a","books-b","books-c"]),a+nx*.045+Math.cos(yaw)*o,.103+.42*r,b+nz*.045-Math.sin(yaw)*o,{yaw,size:[k/.86,1,1]});
         }
-        g.fillStyle="#c69961";g.fillRect(x,y,W,5);g.fillRect(x,y,6,D);
       }
-    });
-    const stacks=mat(0xfff3de,.75,{map:shelf});
-    const coreX=-17.75,coreW=19.9,coreD=7.5;
+    }
     for(const s of sides){
-      const z=7.5*s;
-      c.partition(coreX-coreW/2,coreX+coreW/2,z-coreD/2,z+coreD/2);
-      box(coreW-.13,H,coreD-.13,edge,coreX,H/2,z,no);
-      for(const end of sides){
-        const x=coreX+end*(coreW/2-.04);
-        panel(coreD,H-.29,stacks,x,2.196,z,{ry:end*pi/2});
-        for(let m=0;m<=7;m++)box(.11,H-.17,.052,oak,x,2.17,z-coreD/2+m*coreD/7,no);
-        for(let i=0;i<=10;i++)box(.15,.033,coreD,oak,x,.091+(H-.29)*i/10,z,no);
-        box(.23,.041,coreD,lamp,x,H-.16,z,no);
-      }
-      for(let j=0;j<3;j++){
-        for(const a of sides)panel(coreW/3,H-.38,stacks,coreX+(j-1)*coreW/3,2.2,z+a*(coreD/2-.04),{ry:a<0?pi:0});
-      }
-      box(coreW,.135,coreD,edge,coreX,.068,z,no);
-      box(coreW,.159,coreD,edge,coreX,H-.08,z,no);
+      const f=s>0?0:pi;// 창 쪽 면
+      shelves(0,s*7,0,s,3.5,pi/2);shelves(-.37,s*7,-1,0,9.63,pi-f);
+      shelves(-10,s*2.9,0,s,4.1,pi/2);shelves(-10.37,s*2.9,-1,0,16.96,pi-f);
+      shelves(-.37,s*10.5,-1,0,26.96,f);shelves(-27.7,s*2.9,0,s,7.6,-pi/2);
+      box(27.7,.2,3.5,fascia,-13.85,H-.1,s*8.75,no);box(17.7,.2,4.1,fascia,-18.85,H-.1,s*4.95,no);
+      const slab=(x0,x1,z0,z1)=>c.partition(x0,x1,s*z0,s*z1);
+      slab(-27.7,0,7,10.5);slab(-27.7,-10,2.9,7);
     }
+    yield;
 
-    // Shallow enamel wayfinding with a brass edge. These labels are drawn once.
-    function label(text,caption,width,height,x,y,z,ry=0){
-      const face=tex(768,192,(g,w,h)=>{
-        g.fillStyle="#152d38";g.fillRect(0,0,w,h);g.fillStyle="#ffd282";g.fillRect(0,h-6,w,6);
-        g.font="bold 99px sans-serif";g.fillText(text,33,128,207);
-        g.fillStyle="#c39e69";g.fillRect(254,38,3,112);
-        g.fillStyle="#fffbed";g.font="bold 53px sans-serif";g.fillText(caption,292,98,446);
-        g.font="500 21px sans-serif";g.letterSpacing="2.2px";g.fillText("KWANJEONG   /   READING ROOM",295,137,435);
-      });
-      const pivot=c.group(x,y,z,ry);
-      box(width+.036,height+.03,.09,ink,0,0,0,{to:pivot,cast:false});
-      panel(width,height,basic(0xffffff,face),0,0,.05,{to:pivot});
+    /* ── 글자판 한 장과 입구 벽 ── */
+    const plate=[["8A",L("이성의 방","Reading Room")],["8F",L("나가는 곳","Exit")],["2F",L("헤리티지 라운지","Heritage Lounge")],["5F",L("옥상정원","Roof garden")]];
+    const face=tex(1024,768,(g,w,h)=>{
+      g.fillStyle="#152d38";g.fillRect(0,0,w,h);
+      plate.forEach(([a,b],i)=>{const y=i*192;g.fillStyle="#ffd282";g.fillRect(0,y+186,768,6);g.textAlign="left";g.font="bold 99px sans-serif";g.fillText(a,33,y+128,207);g.fillStyle="#c39e69";g.fillRect(254,y+38,3,112);
+        g.fillStyle="#fffbed";g.font="bold 53px sans-serif";g.fillText(b,292,y+98,446);g.font="500 21px sans-serif";g.fillText("KWANJEONG   /   READING ROOM",295,y+137,435);});
+      g.fillStyle="#0d7a46";g.fillRect(768,0,256,128);g.fillStyle="#eafff2";g.beginPath();g.arc(836,32,10,0,7);g.fill();g.lineCap="round";g.lineWidth=11;g.strokeStyle="#eafff2";
+      for(const [a,b,d,e] of [[832,48,822,78],[822,78,846,94],[846,94,838,114],[822,78,806,98],[806,98,790,96],[830,52,852,66],[828,52,808,64]]){g.beginPath();g.moveTo(a,b);g.lineTo(d,e);g.stroke();}
+      g.font="bold 34px sans-serif";g.fillText(L("비상구","Exit"),874,66,140);g.font="22px sans-serif";g.fillText("EXIT",876,100,140);
+    });
+    const spots=[];
+    // 판 하나에 그림을 잘라 붙인다: [x,y,z,ry,폭,높이,[그림 자리]]
+    const sign=(...a)=>spots.push(a);
+    function label(i,width,height,x,y,z,ry=0){
+      const nx=Math.sin(ry),nz=Math.cos(ry);
+      box(width+.036,height+.03,.09,ink,x,y,z,{ry,cast:false});sign(x+nx*.05,y,z+nz*.05,ry,width,height,[0,i*192,768,192]);
     }
-
-    // Separate the window aisle from the arrival hall. Keep the existing
-    // exit and lift interactions at the near end of the walk.
     const back=X-.19;
     box(.3,H,2*Z,white,X-.15,H/2,0,no);
     for(const s of sides){
       box(.164,H,12.88,oak,back-.164,H/2,s*7.8,no);
-      for(let i=0;i<38;i++)box(.036,3.65,.021,edge,back-.254,1.86,s*(1.58+i*.335),no);
+      panel(12.7,3.65,slat,back-.252,1.86,s*7.8,{ry:-pi/2});
       box(.086,.084,12.8,ink,back-.26,.045,s*7.8,no);
       box(.096,.05,12.8,lamp,back-.26,3.79,s*7.8,no);
       box(.105,2.71,1.23,slate,back-.154,1.355,s*.622,no);
       box(.052,2.21,1.069,mat(0x749098,.22),back-.232,1.47,s*.622,no);
       box(.063,.74,.046,brass,back-.293,1.104,s*.194,no);
     }
-    label("8A",L("이성의 방","Reading Room"),2.72,.67,back-.28,3.41,0,-pi/2);
-    label("8F",L("나가는 곳","Exit"),1.43,.351,back-.282,2.914,1.91,-pi/2);
+    c.lamp(back-.31,3.77,0,.1,26,{i:.35});
+    label(0,2.72,.67,back-.28,3.41,0,-pi/2);label(1,1.43,.351,back-.282,2.914,1.91,-pi/2);
     const loungeZ=5.79,roofZ=9.16;
     for(const liftZ of [loungeZ,roofZ]){
       box(.19,2.62,2.16,ink,back-.341,1.31,liftZ,no);
-      for(const side of sides){
-        box(.064,2.418,.971,metal,back-.472,1.21,liftZ+side*.493,no);
-        box(.021,2.394,.04,champagne,back-.515,1.2,liftZ+side*.961,no);
-      }
+      for(const side of sides)box(.064,2.418,.971,metal,back-.472,1.21,liftZ+side*.493,no);
       box(.09,.33,.141,ink,back-.318,1.16,liftZ+1.23,no);
       cyl(.039,.039,.013,lamp,back-.368,1.09,liftZ+1.23,{rz:pi/2,cast:false});
-      label(liftZ===loungeZ?"2F":"5F",liftZ===loungeZ?L("헤리티지 라운지","Heritage Lounge"):L("옥상정원","Roof garden"),1.73,.423,back-.321,2.94,liftZ,-pi/2);
+      label(liftZ===loungeZ?2:3,1.73,.423,back-.321,2.94,liftZ,-pi/2);
+    }
+    // 가운데 통로 위에 매단 비상구 표지
+    for(const x of [28.75,1.25,-23.75]){
+      box(.05,.2,.42,ink,x,H-.42,0,no);box(.012,.34,.012,metal,x,H-.17,0,no);
+      for(const s of sides)sign(x+s*.027,H-.42,0,s*pi/2,.40,.19,[768,0,256,128]);
+    }
+    {
+      const p=[],n=[],u=[],ix=[];
+      for(const [x,y,z,ry,w,h,[a,b,e,f]] of spots){
+        const k=p.length/3,cx=Math.cos(ry),sx=Math.sin(ry);
+        for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){p.push(x+cx*i*w/2,y+j*h/2,z-sx*i*w/2);n.push(sx,0,cx);u.push((a+(i+1)/2*e)/1024,1-(b+(1-j)/2*f)/768);}
+        ix.push(k,k+1,k+2,k,k+2,k+3);
+      }
+      const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setAttribute("normal",new T.Float32BufferAttribute(n,3));g.setAttribute("uv",new T.Float32BufferAttribute(u,2));g.setIndex(ix);
+      c.add(new T.Mesh(g,basic(0xffffff,face)),0,0,0,no).name="kwanjeong-signs";
     }
     solid(X-.71,X,-Z,Z);
     spot({id:"exit",x:back-.97,z:0,r:.82,n:L("열람실 나가기","Leave the reading room"),fn(){Rooms.close();return false;}});
     spot({id:"lift",x:back-1.06,z:loungeZ,r:.904,n:L("엘리베이터로 2층 헤리티지 라운지 가기","Take the lift to the 2F Heritage Lounge"),
       fn(){IndoorAccess.goFloor("gw-kwanjeong","gw-studygarden");return false;}});
-
     spot({id:"roof",x:back-1.06,z:roofZ,r:.904,n:L("엘리베이터로 5층 옥상정원 가기","Take the lift to the 5F garden"),
       pick:[back-.528,1.36,roofZ,.097,2.71,2.1],
       fn(){IndoorAccess.goFloor("gw-kwanjeong","gw-roofwalk");return false;}});
+    yield;
 
-    // One moulded swivel chair mesh reused at every table. The off-white
-    // shell narrows at the base and wraps a recessed slate-coloured back.
-    function chairMesh(){
-      const v=[],rgb=[],idx=[],colour=new T.Color();
-      function q(t,a,b,d,e){
-        colour.set(t);const k=v.length/3;
-        v.push(...a,...b,...d,...e);
-        for(let i=0;i<4;i++)rgb.push(colour.r,colour.g,colour.b);
-        idx.push(k,k+1,k+2,k,k+2,k+3);
-      }
-      const cream=0xe6e5dc,lightGrey=0xbdc1bd,grey=0x6a767d,dark=0x363f4c;
-      const rect=(y,w,z,d)=>[[-w,y,z-d],[w,y,z-d],[w,y,z+d],[-w,y,z+d]];
-      function rim(a,b,col){
-        for(let j=0;j<4;j++)q(col,a[j],a[(j+1)%4],b[(j+1)%4],b[j]);
-      }
-      // Seat, cushion and central column.
-      const pan=rect(.425,.208,-.011,.185),edge=rect(.459,.239,-.012,.221),pad=rect(.493,.228,-.012,.21);
-      rim(pan,edge,lightGrey);rim(edge,pad,grey);q(dark,...pad);q(lightGrey,...pan);
-      rim(rect(.102,.029,0,.029),rect(.426,.03,0,.03),grey);
-      for(let j=0;j<5;j++){
-        const a=2*pi*j/5,cs=Math.cos(a),sn=Math.sin(a);
-        const p=(r,y,w)=>[r*cs-w*sn,y,r*sn+w*cs];
-        q(cream,p(0,.14,-.029),p(.291,.083,-.019),p(.291,.083,.019),p(0,.14,.029));
-        for(const s of sides)q(lightGrey,p(0,.14,s*.029),p(.291,.083,s*.019),p(.291,.065,s*.019),p(0,.096,s*.029));
-        q(dark,p(.29,.077,0),p(.29,.002,0),p(.23,.002,0),p(.23,.077,0));
-        q(dark,p(.265,.065,-.027),p(.265,.002,-.027),p(.265,.002,.027),p(.265,.065,.027));
-      }
-      for(const s of sides){
-        const a=[s*.172,.492,.198],b=[s*.243,.975,.268];
-        const u=[s*.139,.572,.202],w=[s*.209,.94,.261];
-        q(cream,a,b,w,u);
-        q(cream,[0,.507,.246],a,u,[0,.574,.247]);
-        q(cream,[0,.985,.307],[0,.948,.302],w,b);
-        q(0x525e64,[0,.574,.247],u,w,[0,.948,.302]);
-        q(lightGrey,a,[s*.172,.492,.175],[s*.243,.975,.247],b);
-        q(lightGrey,b,[s*.243,.975,.247],[0,.985,.284],[0,.985,.307]);
-        q(cream,a,[0,.507,.246],[0,.432,.166],[s*.184,.432,.161]);
-        q(grey,[s*.228,.448,-.028],[s*.228,.671,-.028],[s*.228,.671,.036],[s*.228,.448,.036]);
-        q(lightGrey,[s*.205,.671,-.132],[s*.268,.671,-.132],[s*.268,.671,.155],[s*.205,.671,.155]);
-      }
-      const geometry=new T.BufferGeometry();
-      geometry.setAttribute("position",new T.Float32BufferAttribute(v,3));
-      geometry.setAttribute("color",new T.Float32BufferAttribute(rgb,3));
-      geometry.setIndex(idx);geometry.computeVertexNormals();
-      return geometry;
+    /* ── 728석: 다섯 자리(0.91m)씩 마주 앉는 긴 책상 네 개가 한 줄 ── */
+    const points=[],lights=[],marks=c.group(0,0,0);marks.name="kwanjeong-8a-seats";marks.userData={live:true,points};
+    const chair=(x,z,yaw,loose=.1)=>{points.push([x,z]);c.part("kj-chair",x,0,z,{yaw:yaw+(rand()-.5)*loose});};
+    const item=(id,x,y,z,yaw,o)=>c.part(id,x,y,z,Object.assign({yaw:yaw+(rand()-.5)*.25},o));
+    // 쓰는 자리에 놓인 것. 앉은 사람은 (nx,nz) 쪽을 본다
+    function things(x,z,nx,nz,yaw){
+      const at=(f,s)=>[x+nx*f-nz*s,top,z+nz*f+nx*s],r=rand();
+      if(r<.55)item("it-laptop",...at(.22,0),yaw,{c:pick([0xb9bcbe,0x3a3d41,0xe2e0da])});else item("it-note",...at(.20,0),yaw,{c:pick([0x22324a,0xa8322c,0x2c2e31])});
+      if(rand()<.5)item("it-books",...at(.30,-.30),yaw,{c:pick([0x7a3b36,0x2f4a63,0xc9b88f,0x49604e])});
+      if(rand()<.5)item("it-cup",...at(.36,.29),yaw,{c:pick([0x2f4a63,0xd9d5ca,0x6d7f6f,0xb5563f])});
     }
-    const seats=new T.InstancedMesh(chairMesh(),new T.MeshStandardMaterial({
-      vertexColors:true,roughness:.79,side:T.DoubleSide
-    }),rows.length*2*banks.length*10+8);
-    seats.name="kwanjeong-8a-seats";
-    const at=new T.Matrix4();
-    let count=0;
-    function chair(x,z,ry){
-      at.makeRotationY(ry+(rand()-.5)*.126);
-      seats.setMatrixAt(count++,at.setPosition(x,0,z));
+    for(const x of rows)for(const s of sides)for(const bank of banks){
+      const z=bank*s;
+      c.part("kj-table",x,0,z,{yaw:pi/2,size:[deskW-.012,1,1]});c.part("kj-leg",x,0,z,{yaw:pi/2});
+      for(let k=-2;k<=2;k++){
+        const w=z+k*pitch;lights.push([x,w]);
+        for(const d of sides){
+          const used=rand()<.3;chair(x+d*(used?.86+rand()*.07:.79+rand()*.04),w,-d*pi/2,used?.7:.12);
+          if(used)things(x+d*.70,w,-d,0,d*pi/2);
+        }
+      }
     }
+    for(const s of sides)for(const bank of banks){solid(2.6,42.4,s*(bank-deskW/2),s*(bank+deskW/2));solid(-34.9,-30.1,s*(bank-deskW/2),s*(bank+deskW/2));}
+    // 창가 외줄 책상 네 개, 두 자리씩
+    for(const s of sides)for(const near of [false,true]){
+      const x=near?43.913:5.085,z=s*sill,w=near?2.62:3.59;
+      box(w,.04,.668,oak,x,top-.02,z,no);box(w-.1,.075,.5,ink,x,top-.08,z,no);
+      for(const d of sides){
+        box(.08,top-.04,.08,ink,x+d*(w/2-.09),(top-.04)/2,z-s*.24,no);box(.08,top-.04,.08,ink,x+d*(w/2-.09),(top-.04)/2,z+s*.24,no);
+        const px=x+d*(near?.624:1.04);chair(px,z-s*.60,s<0?pi:0);
+        if(near||s>0)c.part("kj-lamp1",px,top,z+s*.18,{yaw:s<0?0:pi});
+      }
+      solid(x-w/2,x+w/2,s*(sill-.853),s*Z);
+    }
+    // 막다른 벽 앞의 낮은 검은 책상
+    box(2.6,.04,.8,ink,-41.5,.70,0,{ry:pi/2,cast:false});for(const a of sides)box(.74,.68,.04,ink,-41.5,.34,a*1.22,no);solid(-41.95,-41.05,-1.32,1.32);
 
-    const deskLamp=mat(0xfffbde,.44,{emissive:0xffda93,emissiveIntensity:1.5});
-    const glowMap=tex(128,128,(g,w,h)=>{
+    /* ── 독서등: 켠 모양과 끈 모양을 같은 자리에 두고 바꿔 보인다 ── */
+    const glowMap=tex(128,128,g=>{
       const p=g.createRadialGradient(64,64,5,64,64,64);
       p.addColorStop(0,"#ffedbcce");p.addColorStop(.61,"#ffd99849");p.addColorStop(1,"#ffc57600");
-      g.fillStyle=p;g.fillRect(0,0,w,h);
+      g.fillStyle=p;g.fillRect(0,0,128,128);
     });
-    const glow=basic(0xfff7e4,glowMap,{opacity:.68,blending:T.AdditiveBlending,transparent:true,depthWrite:false});
-    if(!glowOn){deskLamp.emissiveIntensity=0;glow.opacity=0;}
+    const glow=basic(0xfff7e4,glowMap,{opacity:0,blending:T.AdditiveBlending,transparent:true,depthWrite:false});
+    const lit=lights.map(([x,z])=>[c.part("kj-lamp2",x,top,z,{yaw:pi/2}),c.part("kj-lamp2-off",x,top,z,{yaw:pi/2})]);
+    for(const [x,z] of lights)panel(1.3,.84,glow,x,top+.004,z,{rx:-pi/2});
+    const setLamps=()=>{for(const [a,b] of lit){a.hide(!glowOn);b.hide(glowOn);}glow.opacity=glowOn?.32:0;};setLamps();
+    yield;
 
+    // 책 한 권과 맞닿은 그늘
     const shadow=basic(0x160b00,glowMap,{transparent:true,opacity:.8,depthWrite:false});
-    const contact=(x,z,w,d)=>panel(w,d,shadow,x,.784,z,{rx:-pi/2});
-    const shadeMap=tex(256,448,(g,w,h)=>{
-      const fade=(x,z,dx,dz,a)=>{
-        g.save();g.translate(x,z);g.scale(dx,dz);
-        const p=g.createRadialGradient(0,0,.1,0,0,1);
-        p.addColorStop(0,"rgba(0,0,0,"+a+")");p.addColorStop(1,"rgba(0,0,0,0)");
-        g.fillStyle=p;g.fillRect(-1,-1,2,2);g.restore();
-      };
-      fade(w/2,h/2,119,317,.88);
-      for(const s of sides){
-        for(let j=0;j<5;j++)fade(w/2+s*78,h/2+(j-2)*73,48,44,.77);
-        for(const d of sides)fade(w/2+s*47,h/2+d*169,24,28,1);
-      }
-    });
-    const ao=basic(0x060d18,shadeMap,{transparent:true,depthWrite:false,opacity:.86});
+    const contact=(x,z,w,d)=>panel(w,d,shadow,x,top+.002,z,{rx:-pi/2});
     const red=mat(0x994733);
     function book(x,z,ry,i){
-      const p=c.group(x,.783,z,ry),m=[red,slate,brass][i%3];
+      const p=c.group(x,top,z,ry),m=[red,slate,brass][i%3];
       box(.175,.035,.252,m,0,.018,0,{to:p});box(.171,.027,.24,paper,.004,.018,0,{to:p});
       box(.111,.001,.028,paper,0,.036,-.06,{to:p,cast:false});
       box(.185,.012,.013,ink,.032,.045,.022,{to:p,ry:-.26});
     }
-    // Opposing workstations have 910 mm per place. Shallow metal stands,
-    // pale beech tops and dark legs preserve the view along the room.
-    for(const [i,x] of rows.entries())for(const s of sides)for(const [j,bank] of banks.entries()){
-      const z=bank*s,w=deskW;
-      box(1.5,.06,w,oak,x,.752,z,no);
-      box(1.48,.025,w-.016,edge,x,.712,z,no);
-      box(1.39,.009,.008,edge,x,.785,z,no);
-      solid(x-1.224,x+1.224,z-w/2,z+w/2);
-      panel(3.2,5.6,ao,x,.009,z,{rx:-pi/2});
-      for(const dx of sides){
-        for(const dz of sides)box(.063,.702,.064,ink,x+.59*dx,.351,z+dz*(w/2-.154),no);
-        box(.072,.121,w-.198,ink,x+dx*.49,.645,z,no);
-      }
-      for(let k=-2;k<=2;k++){
-        const atZ=z+k*pitch;
-        for(const dx of sides)chair(x+dx*(.981+.065*rand()),atZ,dx*pi/2);
-        // Slender, inverted Y-shaped reading lights between each pair of seats.
-        box(.26,.022,.082,ink,x,.794,atZ,no);
-        for(const a of sides)box(.011,.378,.016,frame,x+a*.048,.981,atZ,{rz:a*.258,cast:false});
-        box(.408,.021,.046,metal,x+.058,1.167,atZ,no);
-        box(.362,.009,.042,deskLamp,x+.074,1.151,atZ,no);
-        panel(1.42,.824,glow,x,.795,atZ,{rx:-pi/2});
-        if(k===0&&((i+j*3+s)%5===1||i===0&&j===0&&s<0)){
-          book(x+.421,atZ-.154,pi/2+.18,i);contact(x+.42,atZ-.15,.507,.373);
-        }
-      }
-    }
-    // Four pairs by the glass. Adjustable desks flank the entrance as in
-    // the floor guide. Leave a clear route behind the two note interactions.
-    const glassEdge=basic(0x95d8da);
-    for(const s of sides)for(const adjusted of [false,true]){
-      const x=adjusted?43.913:5.085,z=s*sill,width=adjusted?2.62:3.59;
-      box(width,.061,.668,oak,x,.751,z,no);
-      box(width-.034,.039,.653,edge,x,.702,z,no);
-      solid(x-width/2,x+width/2,s*(sill-.853),s*Z);
-      for(const d of sides){
-        const px=x+d*(width/2-.17);
-        box(.105,.361,.162,white,px,.208,z,no);
-        box(.081,.379,.118,metal,px,.513,z,no);
-        box(.108,.05,.631,white,px,.025,z,no);
-        chair(x+d*(adjusted?.624:1.04),z-s*.535,s<0?0:pi);
-        if(adjusted){
-          box(.207,.038,.113,ink,px-d*.207,.68,z-s*.29,no);
-          box(.091,.018,.021,glassEdge,px-d*.207,.679,z-s*.349,no);
-        }
-      }
-      panel(width,1.32,ao,x,.009,z-s*.202,{rx:-pi/2});
-    }
-    seats.count=count;seats.computeBoundingSphere();scene.add(seats);
-
-    // Reversible desk lights and a room-only sky preview. Never advance the game clock.
-    spot({id:"lamp",x:41.9,z:-1.05,r:.8,n:L("열람등 켜고 끄기","Toggle reading lights"),fn(){
-      glowOn=!glowOn;stay.lamps=glowOn;deskLamp.emissiveIntensity=glowOn?1.5:0;glow.opacity=glowOn?.68:0;
+    spot({id:"lamp",x:42.75,z:-1.05,r:.8,n:L("열람등 켜고 끄기","Toggle reading lights"),fn(){
+      glowOn=!glowOn;stay.lamps=glowOn;setLamps();
       return glowOn?L("열람등을 켰어요.","Reading lights on."):L("열람등을 껐어요.","Reading lights off.");
     }});
-    spot({id:"window",x:0,z:-Z+.94,r:.91,n:L("창밖 내다보기","Look out the window"),fn(){
+    spot({id:"window",x:0,z:-Z+1.05,r:.91,n:L("창밖 내다보기","Look out the window"),fn(){
       Rooms.setCam("window");return L("풍경 전환을 누르면 이 자리에서 노을과 야경을 볼 수 있어요.","Choose Change sky for sunset or night views.");
     }});
     spot({id:"weather",x:1.71,z:-Z+1.26,r:.73,n:L("풍경 전환","Change sky"),fn(){
@@ -454,7 +292,7 @@ Rooms.register("gw-kwanjeong",{
     });
     const leather=mat(0xffffff,.68,{map:patina}),seam=mat(0x512d1e,.61);
     contact(6.317,-sill-.038,.76,.435);contact(5.926,-sill+.048,.321,.236);
-    const bag=c.group(6.317,.784,-sill-.038,-.237);
+    const bag=c.group(6.317,top+.001,-sill-.038,-.237);
     const strap=(w,h,d,m,x,y,z)=>box(w,h,d,m,x,y,z,{to:bag});
     strap(.401,.275,.141,leather,0,.146,0);
     strap(.417,.151,.164,seam,0,.205,.005);
@@ -471,7 +309,7 @@ Rooms.register("gw-kwanjeong",{
       cyl(.006,.006,.006,brass,s*.134,.198,.103,{to:bag,rx:pi/2});
       for(let i=0;i<3;i++)cyl(.003,.003,.005,ink,s*.134,.137+i*.013,.102,{to:bag,rx:pi/2});
     }
-    const memo=c.group(6.141,.964,-sill+.133,-.23);memo.rotation.x=-.18;
+    const memo=c.group(6.141,0.926,-sill+.133,-.23);memo.rotation.x=-.18;
     const cardTex=tex(512,384,(g,w,h)=>paint(g,w,h,0));
     function paint(g,w,h,i){
       g.fillStyle=["#ffdc82","#fff3d4","#b7ead7"][i];g.fillRect(0,0,w,h);
@@ -487,7 +325,7 @@ Rooms.register("gw-kwanjeong",{
     }
     panel(.229,.172,basic(0xffffff,cardTex),0,0,0,{to:memo});
     const pin=cyl(.009,.009,.008,red,0,.074,.006,{rx:pi/2,to:memo});pin.castShadow=false;
-    const cards=c.group(5.926,.787,-sill+.048,.16);
+    const cards=c.group(5.926,top+.004,-sill+.048,.16);
     for(let i=0;i<6;i++)box(.142,.007,.113,i%2?paper:stud,0,.005+i*.007,0,{ry:rand()*.38,to:cards});
     const redraw=i=>{const e=cardTex.image;paint(e.getContext("2d"),e.width,e.height,i);cardTex.needsUpdate=true;};
     let read=!!stay.read,replied=!!stay.replied;
