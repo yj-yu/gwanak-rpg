@@ -360,7 +360,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
     Rooms.note=()=>{};
     const room=build({...def,build(c){
       c.follow=(a,t,cancel)=>{action=a;step=t;stop=cancel;return cancel;};
-      def.build(c);
+      return def.build(c);
     }});
     const use=id=>room.spots.find(s=>s.id===id).fn(),data=room.visitData;
     const frames=n=>{for(let j=0;j<n;j++)step(1/fps,cam);};
