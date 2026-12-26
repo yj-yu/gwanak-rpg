@@ -1102,7 +1102,7 @@ SPEC["65"]=(A,b,P)=>{const M=frame(P);
     box(A,q,g-.10,.67,2.64,.15,face.angle,TL.DARK);CampusInscriptions.place(A,"65-stone",face.point(u,d+.08),face.n,g+.02,.65,2.50);}
   return {top:top+.35,fl:2,r};};
 /* 66동 학군단: 짙은 붉은 벽돌 3층 상자, 가운데 흰 판 캐노피 두 장(2층 발코니 난간)과 흰 기둥 두 개, 유리문 */
-SPEC["66"]=(A,b,P)=>{const M=frame(P);const ls=lowSide(M);const FH=3.7,nf=3;const tn=[0.86,0.82,0.8];
+SPEC["66"]=(A,b,P)=>{const M=frame(P);const ls=lowSide(M);const FH=3.7,nf=3;const tn=[0.68,0.61,0.61];
   const r=slab(A,P,{nf,FH,seed:66,M,tint:tn,tile:c=>{if(c.side===ls&&c.e.L>12&&Math.abs(c.s)<3.2)return c.f===0?TL.GLASS:TL.RBW;if(c.e.L>12&&c.k%3===1&&c.f>=0)return TL.RB;return TL.RBX;}});
   const YT=r.Y+nf*FH;capParapet(A,P,YT,0.8,TL.RBX,tn,TL.WHITE);
   const o=ls*(M.wid/2+1.4);box(A,M.at(0,o),r.Y+FH-0.2,7.2,0.35,2.8,M.ry,TL.WHITE);box(A,M.at(0,o),r.Y+2*FH+0.2,7.6,0.45,2.8,M.ry,TL.WHITE);
@@ -1553,19 +1553,49 @@ function* build(){
     const firstFloor=API.stats["66"]?.Y;
     const floor=Math.max(maxGrade+3.3,Number.isFinite(firstFloor)?firstFloor+3.7:0);
     A.approach=window.FacadeOpening?M.ay:null;A.back=M.ay.map(t=>-t);A.openings=0;
-    walls(A,P,{Y0:floor,FH:fh,fmin:0,f1:1,tile:c=>c.e.L>8?TL.GLC:TL.CONC,bay:2.75,seed:66},M);
+    walls(A,P,{Y0:floor,FH:fh,fmin:0,f1:1,tile:c=>c.e.L>8?TL.GLC:TL.WHITE,bay:2.75,seed:66},M);
     for(const sg of [-1,1]){
       const F=streetFace(P,M.ay.map(x=>x*sg));
-      facadeBand(A,F,0,1,floor,1.02,.21,.10,TL.CONC);
-      facadeBand(A,F,0,1,floor+fh-.59,.62,.24,.11,TL.CONC);
+      facadeBand(A,F,0,1,floor,1.02,.21,.10,TL.WHITE);
+      facadeBand(A,F,0,1,floor+fh-.59,.62,.24,.11,TL.WHITE);
       for(let k=0;k<=6;k++)box(A,F.point(k/6,.19),floor+.99,.09,fh-1.51,.09,F.angle,TL.DARK);
       facadeBand(A,F,0,1,floor+1.72,.10,.13,.16,TL.DARK);
     }
-    box(A,M.c,floor-.23,M.len+.12,.23,M.wid+.12,M.ry,TL.CONC);
-    capParapet(A,P,floor+fh,.20,TL.CONC,W1,TL.CPX);
+    box(A,M.c,floor-.23,M.len+.12,.23,M.wid+.12,M.ry,TL.WHITE);
+    capParapet(A,P,floor+fh,.20,TL.WHITE,W1,TL.CPX);
     useMesh(link,toGeo(A),MAT);meshes.push(link.mesh);tris+=A.indices.length/3;
     link.ground=minGrade;link.top=floor+fh+.34;link.h=fh+.57;link.H=link.top-minGrade;
     API.stats.rotcPassage={underside:floor-.23,windows:A.openings};
+  }
+  // 66동 동쪽 날개(지도에는 번호 없이 '학생군사교육단', 로드뷰 1212892161, 1212892168, 2026-07): 짙은 자갈색 벽돌 두 층.
+  // 남쪽 현관은 흰 콘크리트 차양과 모난 기둥 둘, 그 위 무늬 쇠난간, 유리문, 낮은 돌단 두 켜. 서쪽 1층 창에는 창살이 있다
+  const wing=API.owns("66")&&G.B.find(b=>!b.dong&&G.D.b[b.i].n==="학생군사교육단");
+  if(wing){
+    yield;
+    const P=clean(wing.p),A=Acc(),FH=4.4,nf=2,brick=[.60,.53,.54],F=streetFace(P,[-.19,.98]),W=streetFace(P,[-.98,-.18]);
+    A.approach=window.FacadeOpening?W.n:null;A.back=W.n.map(v=>-v);A.openings=0;NID=1661;
+    const front=e=>F.front(e),Y=gh(...F.point(.45,2.2))+.32,L=F.length,at=(x,d)=>F.point(x/L,d);
+    const r=slab(A,P,{nf,FH,Y,seed:662,tint:brick,tile:c=>front(c.e)||c.e.L<6||c.f<0?TL.RBX:c.f===0?(c.k%2?TL.RBX:TL.RB):(c.k%3===1?TL.RB:TL.RBX)});
+    const top=r.YT;capParapet(A,P,top,1.0,TL.RBX,brick,TL.CPX);rail(A,P,-.45,top+1.1,.75,2.6,TL.CPX);
+    // 1층 창살
+    for(const e of [0,1,2,3].map(k=>P[k]&&k)){const a=P[e],c=P[(e+1)%P.length],n=outN(a,c,P),len=Math.hypot(c[0]-a[0],c[1]-a[1]);
+      if(len<6||n[0]*W.n[0]+n[1]*W.n[1]<.9)continue;const nb=Math.max(1,Math.round(len/BAYM)),ang=Math.atan2(c[1]-a[1],c[0]-a[0]);
+      for(let k=0;k<nb;k+=2)for(let j=-3;j<=3;j++){const u=(k+.5)/nb+j*.24/len,q=[a[0]+(c[0]-a[0])*u+n[0]*.05,a[1]+(c[1]-a[1])*u+n[1]*.05];if(gh(...q)<Y+3)box(A,q,Y+1.22,.028,1.95,.028,ang,TL.WHITE);}}
+    const slabAt=(x0,x1,d0,d1,y0,y1,t,tint)=>box(A,at((x0+x1)/2,(d0+d1)/2),y0,x1-x0,y1-y0,d1-d0,F.angle,t,tint),low=Math.min(gh(...at(3.6,3.2)),gh(...at(10.2,3.2)),gh(...at(7,0)))-.4;
+    slabAt(3.4,10.2,0,3.1,low,Y-.02,TL.ROOF,[1.25,1.24,1.22]);slabAt(3.0,10.6,0,3.5,low,Y-.18,TL.ROOF,[1.18,1.17,1.15]);
+    slabAt(3.6,10.2,0,3.0,Y+3.15,Y+3.95,TL.WHITE,[.92,.93,.93]);
+    for(const x of [4.15,9.1])slabAt(x-.16,x+.16,2.45,2.77,Y-.05,Y+3.16,TL.WHITE);
+    // 유리문과 위 흰 판
+    slabAt(5.45,8.65,.0,.07,Y+2.7,Y+3.15,TL.WHITE);slabAt(5.45,8.65,.02,.06,Y,Y+2.7,TL.GLC,[.62,.66,.66]);
+    for(const x of [5.45,6.5,7.05,7.6,8.65])slabAt(x-.035,x+.035,.05,.12,Y,Y+2.7,TL.CPX,[.8,.83,.84]);for(const y of [.03,.95,1.85,2.64])slabAt(5.45,8.65,.05,.11,Y+y,Y+y+.06,TL.CPX,[.8,.83,.84]);
+    // 차양 위 난간: 둥근 무늬를 네모 칸으로 줄인 흰 쇠난간
+    const g0=Y+3.95,line=(p,q)=>{const len=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.round(len/.42);for(const y of [.08,.38,.68,.98])bar(A,p,q,g0+y,.035,.035,TL.WHITE,[.8,.81,.8]);
+      for(let k=0;k<=n;k++)box(A,[p[0]+(q[0]-p[0])*k/n,p[1]+(q[1]-p[1])*k/n],g0+(k%2?.08:.0),.035,k%2?.62:1.0,.035,Math.atan2(q[1]-p[1],q[0]-p[0]),TL.WHITE,[.8,.81,.8]);};
+    line(at(3.65,2.9),at(10.15,2.9));line(at(3.65,.1),at(3.65,2.9));line(at(10.15,.1),at(10.15,2.9));
+    sign(A,"66",at(L-1.5,.05),F.n,top-.55,.85);
+    useMesh(wing,toGeo(A),MAT);meshes.push(wing.mesh);tris+=A.indices.length/3;
+    wing.fl=nf;wing.ground=r.gmin;wing.top=top+1.1;wing.h=nf*FH+1.1;wing.H=wing.top-r.gmin;if(wing.labelS)wing.labelS.position.y=wing.top+4;
+    API.stats.rotcWing={Y:+Y.toFixed(1),top:+wing.top.toFixed(1),windows:A.openings};
   }
   API.stats.tris=tris+extraDetail;API.stats.tex=S;API.stats.night=patched?"NightLights":"emissive";API.stats.draws=meshes.length;
   const tick=()=>{try{MAT.emissiveIntensity=nightK()*1.1;
