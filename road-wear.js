@@ -109,7 +109,7 @@ const ASPHALT=`
   diffuseColor.rgb*=k;
 }`;
 
-// 로드뷰 답사로 적은 포장(survey.js 의 번호): 2 붉은 벽돌 3 회색 블록 4 밝은 블록 5 화강석 판 7 콘크리트 8 나무 판 9 흙 10 자갈 11 블록 찻길 12 검은 띠 줄무늬 13 잔돌. 0 과 1 은 원래 벽돌
+// 로드뷰 답사로 적은 포장(survey.js 의 번호): 2 붉은 벽돌 3 회색 블록 4 밝은 블록 5 화강석 판 7 콘크리트 8 나무 판 9 흙 10 자갈 11 블록 찻길 12 검은 띠 줄무늬 13 잔돌 14 밝은 블록에 흩어진 짙은 네모. 0 과 1 은 원래 벽돌
 // 무늬는 길 방향을 따르고(보도는 gwLane, 보행로는 uv), 멀어서 줄눈이 한 점보다 작아지면 평균 색으로 간다
 const KINDS=`
 float gwRelief=1.;
@@ -128,6 +128,12 @@ vec3 gwKind(float k,vec3 base,vec2 wp,vec2 q,float px,float n1,float n2){
   if(k<7.5){float j=abs(fract(q.x/3.)-.5)*3.;float m=1.-(1.-smoothstep(.004,.004+px,1.5-j))*(1.-smoothstep(.05,.4,px));return vec3(.36,.35,.325)*(.86+.24*n1)*(.92+.16*rwN(wp*9.))*mix(.5,1.,m);}
   if(k<8.5){float r=q.x/.146,i=floor(r),e=(.5-abs(fract(r)-.5))*.146;float m=mix(smoothstep(.003-px*.5,.003+px*.5,e),.94,smoothstep(.03,.09,px));
     float g=rwN(vec2(q.y*2.2+i*7.3,q.x*58.));return mix(vec3(.23,.135,.075),vec3(.30,.21,.135),rwH(vec2(i,3.)))*(.72+.5*g)*mix(.18,1.,m);}
+  if(k>13.5){// 0.2m 네모를 가로질러 엇갈려 깔고, 세 장에 한 줄씩 그 줄에서는 네 장마다 짙은 네모. 줄마다 어긋나 흩어져 보인다. 화소가 덮은 넓이만큼 물들여 멀리서도 자글거리지 않는다
+    vec2 fw=vec2(length(vec2(dFdx(q.x),dFdy(q.x))),length(vec2(dFdx(q.y),dFdy(q.y))))+1e-4;float m=gwSlab(q.yx,vec2(.20),.0026,px,id);
+    float l=floor(q.y/.6),ph=mod(2.*l+floor(l*.5),4.),y=q.y-l*.6,a=.2-.1*mod(ph,2.),wide=smoothstep(.25,.6,fw.y),far=smoothstep(.05,.16,px);
+    vec2 e=q.x-ph*.2+vec2(-.5,.5)*fw.x,I=floor(e/.8)*.2+min(mod(e,.8),.2);
+    float dark=mix((I.y-I.x)/fw.x,.25,wide)*mix(clamp((min(y+fw.y*.5,a+.2)-max(y-fw.y*.5,a))/fw.y,0.,1.),.333,wide);
+    return mix(vec3(.350,.350,.343)*mix(.88+.22*rwH(id),1.,far),vec3(.078,.079,.082)*mix(.70+.95*rwH(id+9.),1.17,far),dark)*(.94+.12*mix(rwN(wp*38.),.5,smoothstep(.01,.05,px)))*mix(.44,1.,m);}
   if(k>10.5){
     float far=smoothstep(.12,.40,px);
     if(k<11.5){float m=gwSlab(q.yx,vec2(.40,.20),.0030,px,id);float r=rwH(id+3.);// 어쩌다 섞인 짙은 장과 밝은 장

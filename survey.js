@@ -4,7 +4,7 @@
    Survey.cut(종류,x,z) 빼야 하는 자리인가. 종류: fence rail wall hedge shrub tree stone prop (답사 자료가 직접 놓은 것은 부르는 쪽에서 묻지 않는다)
    Survey.drain(x,z) 턱 앞 격자 덮개 측구의 폭 m(없으면 0)
    Survey.finish(길 번호,x,z) 찻길 바닥 [종류 1 red 2 block 3 band 4 sett, 쪽 0 온 폭 1 왼쪽 2 오른쪽] (없으면 undefined), Survey.tables 고원식 횡단보도, Survey.humps 과속방지턱
-   Survey.pave(x,z) 보도 포장 종류 번호(0 이면 원래대로, 1 mix 2 redbrick 3 grey 4 light 5 granite 6 asphalt 7 concrete 8 deck 9 soil 10 gravel 11 block 12 band 13 sett), Survey.walks 포장 줄, Survey.lamps 답사로 놓은 등(streetscape.js 가 밤 불빛을 켠다). ?survey=0 끄기. 점검 tests/survey-unit.cjs */
+   Survey.pave(x,z) 보도 포장 종류 번호(0 이면 원래대로, 1 mix 2 redbrick 3 grey 4 light 5 granite 6 asphalt 7 concrete 8 deck 9 soil 10 gravel 11 block 12 band 13 sett 14 dot), Survey.walks 포장 줄, Survey.lamps 답사로 놓은 등(streetscape.js 가 밤 불빛을 켠다). ?survey=0 끄기. 점검 tests/survey-unit.cjs */
 (function(root){
 "use strict";
 const D=root.SurveyData,off=!D||/[?&]survey=0/.test(root.location?.search||""),C=16;

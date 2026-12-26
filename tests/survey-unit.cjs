@@ -10,4 +10,7 @@ ok("바닥만 적은 길은 폭이 없다",F.road(7).half===4.2&&F.road(7).lanes
 ok("토막 바닥과 쪽, 끊는 점",F.finish(7,20,.3)?.join()==="1,1"&&F.finish(7,31,0)===undefined&&F.finish(7,20,2)===undefined&&JSON.stringify(F.ends(7))==="[[10,0],[30,0]]"&&!F.ends(8).length);
 ok("고원식과 턱",F.tables[0].red&&F.tables[0].w===4.4&&F.tables[0].ramp===2&&F.humps[0].striped&&F.humps[0].w===6.7&&!F.humps[1].striped);
 ok("포장 번호",S.pave(10,.5)===2&&S.pave(50,-1)===3&&S.pave(50,3)===0);ok("답사로 놓은 등",JSON.stringify(S.lamps)==="[[-206.6,-272.4,5.7],[1,-2,4.2]]");ok("자료가 없으면 꺼짐",run(undefined).off&&!run(undefined).cut("fence",0,0)&&run(undefined).lamps.length===0);
+// 구운 자료의 이름 순서가 곧 번호다. 끝에만 덧붙여야 road-wear.js 의 무늬 번호와 맞는다
+const NAMES="mix redbrick grey light granite asphalt concrete deck soil gravel block band sett dot".split(" "),baked=JSON.parse(/"t":(\[[^\]]*\])/.exec(fs.readFileSync(path.join(__dirname,"..","survey-data.js"),"utf8"))[1]),wear=fs.readFileSync(path.join(__dirname,"..","road-wear.js"),"utf8");
+ok("포장 이름 순서",NAMES.every((n,i)=>baked[i]===n));ok("이름마다 무늬 번호가 적혀 있다",baked.length===NAMES.length&&wear.includes("14 밝은 블록")&&wear.includes("if(k>13.5)"));
 process.exit(bad);
