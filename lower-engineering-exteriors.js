@@ -249,27 +249,28 @@ function engineeringStreetFaces(b,S,F,Tm,I){
   if(S.id==="314"){
     const e=edges.find(edge=>edge.L>55&&edge.n[0]>.85);
     if(!e)return;
-    const floor=Y0+2*FH,w=e.L;
-    const bays=[.20,.56,.80],widths=[4.3,7.6,4.3];
-    let prior=0;
-    for(let j=0;j<bays.length;j++){
-      const left=bays[j]-widths[j]/(2*w),right=bays[j]+widths[j]/(2*w);
-      const street=gh(...along(e,bays[j],1.3))+.05,head=street+3.85;
-      if(left>prior)cladding(F,e,prior,left,Y0,floor,TL.GREY,0);
-      if(street>Y0)cladding(F,e,left,right,Y0,Math.min(floor,street),TL.GREY,0);
-      if(head<floor)cladding(F,e,left,right,head,floor,TL.GREY,0);
-      prior=right;
+    // 길 쪽 긴 면(카카오 로드뷰 2026-08: 1213023483, 1213023477). 옅은 회색 금속판 사이로 층 높이의 4분의 3을 차지하는 긴 유리 띠 네 줄,
+    // 아래 줄일수록 남쪽 끝에서 더 들어간 자리에서 시작한다. 1층은 짙은 유리벽과 가운데 현관, 남쪽 끝은 열린 작업장. 높이는 길 바닥에서 잰 것.
+    const w=e.L,south=e.a[1]>e.c[1],T=u=>south?u/w:1-u/w,span=(l,r)=>south?[l,r]:[w-r,w-l],street=u=>gh(...along(e,T(u),1.3))+.05,R=street(w/2),top=I.YT,unit=3.6,start=[13.5,10,6.5,3];
+    const bay=(l,r,y,h,o)=>{const [a,b]=span(l,r);workshopBay(F,Tm,e,a,b,y,y+h,TL.GREY,o);},clad=(l,r,lo,hi)=>{if(r-l>.05&&hi-lo>.05){const [a,b]=span(l,r);cladding(F,e,a/w,b/w,lo,hi,TL.GREY,0);}};
+    const bar=(l,r,y,h,d0,d1,trim,k)=>box(Tm,along(e,T((l+r)/2),(d0+d1)/2),y,r-l,h,d1-d0,e.ry,trim,k),base=R+2.45;
+    for(let k=0;k<4;k++){
+      const y=base+unit*k,l=start[k],n=Math.round((w-l-1.2)/4.8),c=(w-l-1.2)/n;
+      clad(0,l,y,y+unit);clad(w-1.2,w,y,y+unit);
+      for(let j=0;j<n;j++)bay(l+c*j,l+c*(j+1),y,unit,{left:0,right:c,bottom:.62,top:3.38,depth:.16,frame:.06,frameDepth:.07,verticals:[.25,.5,.75],horizontals:[.28],metal:TR.SILVER,glassTile:TL.GTEAL});
+      bar(l,w-1.2,y+3.36,.10,0,.52,TR.SILVER,.95);bar(l,w-1.2,y+.52,.07,0,.24,TR.SILVER,.9);
     }
-    if(prior<1)cladding(F,e,prior,1,Y0,floor,TL.GREY,0);
-    for(const [j,t] of bays.entries()){
-      // Pavement follows the existing roadside height. Keep the clearance
-      // under the deep, white recess consistent along the sloping access lane.
-      const y=gh(...along(e,t,1.3))+.05,w=j===1?7.6:4.3,h=3.85;
-      const inset={...e,a:along(e,t-w/2/e.L,-1.05),c:along(e,t+w/2/e.L,-1.05),L:w};
-      workshopBay(F,Tm,inset,0,w,y,y+h,TL.GREY,{left:.14,right:w-.14,bottom:.08,top:h-.12,depth:.12,frame:.075,metal:TR.SILVER,glassTile:TL.GTEAL,verticals:[.33,.66],horizontals:[.73]});
-      box(Tm,along(e,t,.19),y+h,w+.29,.28,2.38,e.ry,TR.W,.92);
-      for(const side of [-1,1])box(Tm,along(e,t+side*(w/2+.06)/e.L,-.31),y,.18,h,1.60,e.ry,TR.SILVER,.83);
-    }
+    clad(0,w,base+unit*4,top);
+    // 1층
+    const low=Math.min(Y0,R-3.4),deep=(l,r,lo)=>{const [a,b]=span(l,r);cladding(F,{...e,a:along(e,a/w,-.9),c:along(e,b/w,-.9),L:b-a},0,1,lo,base,TL.STORE,0);};
+    clad(0,11.5,low,base);clad(43,w,low,base);
+    {const [l,r]=[4.2,10.8],y=street(7.5);bar(l,r,y,2.35,.02,.10,TR.DARK,.8);}
+    deep(11.5,35,Math.min(street(12),street(34))-.4);deep(35,43,street(39)-.3);
+    for(let u=11.5;u<=35.1;u+=4.7)bar(u-.16,u+.16,low,base-low,-.9,.04,TR.SILVER,.86);
+    for(const h of [.75,1.65])bar(11.5,35,R+h-.6,.07,-.92,-.80,TR.SILVER,.9);
+    bar(34.8,42.6,R+1.55,.55,-.1,2.3,TR.W,.95);bar(42.6,43.1,low,base-low,-.9,.12,TR.SILVER,.9);
+    for(const u of [35.2,42.2]){const q=along(e,T(u),2.0),g=gh(...q);box(Tm,q,g-.2,.24,R+1.6-g,.24,e.ry,TR.SILVER,.9);}
+    for(const u of [48,52.5,57]){bar(u-1.1,u+1.1,R+.4,1.5,.02,.07,TR.DARK,.75);bar(u-1.2,u+1.2,R+1.9,.09,0,.12,TR.SILVER,.9);}
   }
 }
 

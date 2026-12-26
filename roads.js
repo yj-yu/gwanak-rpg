@@ -1622,7 +1622,7 @@ if(wooseokJunction){
 function kerbsideParking(a,x){return a.i===791&&x>-42&&x<306;}
 // 답사로 적은 노면 선(survey.js 의 marks). 가운데 1 없음 2 노란 한 줄 3 겹노란 4 노란 점선 5 흰 점선 6 흰 줄, 가장자리 1 없음 2 노랑 3 흰색 4 겹노랑. 0 은 원래대로
 const INK=[YE,WH,[.17,.50,.88],[.76,.22,.17],[.92,.45,.55],[.20,.62,.38]];// yellow white blue red pink green
-function surveyPaint(c,begin,end,a,[mid,left,right]){
+function surveyPaint(c,begin,end,a,[mid,left,right,lanes]){
   const plain=Boolean(a.major||a.finish),q=at(c,(begin+end)/2);
   for(const side of [-1,1]){
     const k=(side>0)===!a.rev?right:left,g=grate(q.x+q.nx*side*a.h,q.z+q.nz*side*a.h),off=g?a.h-g-.2:a.h-.3-a.parkingWidth;
@@ -1633,8 +1633,9 @@ function surveyPaint(c,begin,end,a,[mid,left,right]){
   const k=mid||(plain&&!a.one?a.finish?.centre===0?1:a.finish?.centre===1?2:3:1);
   if(k===3){line(c,begin,end,.125,.15,YE);line(c,begin,end,-.125,.15,YE);}
   else if(k>1)line(c,begin,end,0,.15,k===2||k===4?YE:WH,k===4||k===5?3:0,k===5?5:3);
-  const n=Math.floor(a.lanes/2);
-  if(plain&&!a.one)for(let j=1;j<n;j++)for(const side of [-1,1])line(c,begin,end,side*(.2+(a.h-.5)*j/n),.13,WH,3,5);
+  const all=lanes||a.lanes,n=Math.floor(all/2),edge=a.h-.3-a.parkingWidth;
+  if(a.one){if(lanes||plain&&!mid)for(let j=1;j<all;j++)line(c,begin,end,-edge+2*edge*j/all,.13,WH,3,5);}
+  else if(plain||lanes)for(let j=1;j<n;j++)for(const side of [-1,1])line(c,begin,end,side*(.2+(edge-.2)*j/n),.13,WH,3,5);
 }
 function photoPaint(c,begin,end,a,parking=false,underpass=false){
   const f=underpass?{centre:0,throughEdges:"white"}:a.finish,edge=a.h-.3-a.parkingWidth;
