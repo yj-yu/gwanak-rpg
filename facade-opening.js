@@ -33,7 +33,10 @@
       jamb("reveal", right, bottom, top, back, 0, -1);
       ledge("reveal", top, left, right, back, 0, -1);
       ledge("reveal", bottom, left, right, back, 0, 1);
-      front("glass", distant?left:x0, distant?right:x1, distant?bottom:y0, distant?top:y1, glass);
+      const a=distant?left:x0,b=distant?right:x1,lo=distant?bottom:y0,hi=distant?top:y1;
+      // 세로 창살에서 유리를 나눠야 판유리마다 반사와 블라인드가 다르다(glass-fx.js). 창 하나에 삼각형 둘씩.
+      const cuts=window.GlassFX&&!GlassFX.off?verticals.filter(v=>typeof v==="number").map(v=>left+w*v).filter(x=>x>a+.05&&x<b-.05).sort((p,q)=>p-q):[];
+      [a,...cuts].forEach((x,i)=>front("glass",x,cuts[i]??b,lo,hi,glass));
       if(part==="inset")return;
     }
     if (rim > 0) {
@@ -153,6 +156,7 @@
     const farCount=far.index?.count??farVertices, detailCount=detail.index?.count??detail.attributes.position.count;
     const attributes={},buffers=new Map();
     for(const [name,base] of Object.entries(far.attributes)){
+      if(name==="glz")continue;// glass-fx.js 가 잰 유리 자리. 합친 뒤 다시 잰다.
       const extra=detail.getAttribute(name),shared=buffers.get(base);
       if(shared?.source===extra){attributes[name]=shared.attr;near.setAttribute(name,shared.attr);continue;}
       const values=new base.array.constructor(base.array.length+extra.array.length);
@@ -199,6 +203,7 @@
     near.boundingSphere=far.boundingSphere.clone().union(detail.boundingSphere);
     far.dispose();
     for(const [name,attr] of Object.entries(attributes))far.setAttribute(name,attr);
+    if(window.GlassFX&&!GlassFX.off){yield* GlassFX.measure(near);yield* GlassFX.measure(far);}
     far.setDrawRange(0,farCount);
     detail.dispose();
     return near;
