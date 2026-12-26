@@ -212,8 +212,8 @@ function* build(G,R){
         if(Math.abs(b.g)>22&&mid.major)for(let s=b.s0;s<=b.s1+4;s+=8){const q=at(c,Math.min(c.len,s));if(near(mirrors,q.x,q.z,4)||nearCW(q.x,q.z,5))continue;const e=outer(q,[.5,1.1,2.0],.24);
           if(e){const f=b.k>0?-1:1;stand("chevron",e[0],e[1],yawOf(q.tx*f,q.tz*f)-out*f*.18,.25);posts.push(e);}}// 화살표는 앞에서 볼 때 오른쪽을 가리킨다
         if(!mid.one&&mid.major)for(let s=b.s0-6;s<=b.s1+6;s+=4){if(s<4||s>c.len-4)continue;const q=at(c,s);if(!nearCW(q.x,q.z,3)&&R.isRoad(q.x,q.z))flush("road-stud",q.x,q.z,yawOf(q.tx,q.tz),.05,.05,"road",{top:1});}}
-      // 시선유도표지: 인도 없는 학교 길 바깥쪽 32m 마다, 가드레일이 없는 곳
-      if(c.len>120&&!mid.sw)for(let s=22;s<c.len-14;s+=32){yield;const p=at(c,s);if(near(rails,p.x,p.z,p.h+5)||near(posts,p.x,p.z,9)||nearCW(p.x,p.z,6))continue;
+      // 시선유도표지: 인도 없는 학교 길 바깥쪽 32m 마다, 가드레일이 없고 둘레에 건물이 없는 산기슭 길만
+      if(c.len>120&&!mid.sw)for(let s=22;s<c.len-14;s+=32){yield;const p=at(c,s);if(near(rails,p.x,p.z,p.h+5)||near(posts,p.x,p.z,9)||nearCW(p.x,p.z,6)||[0,1,2,3,4,5,6,7].some(k=>G.buildingAt(p.x+Math.cos(k*.785)*15,p.z+Math.sin(k*.785)*15,0)))continue;
         for(const k of [-1,1]){const x=p.x+p.rx*k*(p.h+.62),z=p.z+p.rz*k*(p.h+.62);if(R.isSidewalk(x,z)||!free(x,z,.22,{path:true,slope:true}))continue;posts.push([x,z]);stand("delineator-post",x,z,yawOf(-p.tx,-p.tz),.2,{tilt:[jit(x,z,3)*.02,jit(x,z,4)*.02]});break;}}
     }
   }
@@ -277,7 +277,8 @@ function* build(G,R){
     const p=r.displayPath||r.p,P=[];let left=0;for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)continue;const tx=(b[0]-a[0])/l,tz=(b[1]-a[1])/l;let t=left;for(;t<l;t+=2)P.push([a[0]+tx*t,a[1]+tz*t,tx,tz]);left=t-l;}
     if(P.length>3)out.push({P,w:window.CampusWalkways?.width(r,i)||2.4,t:r.t});}return walks=out;}
   function* paths(){
-    const L=(S?.lamps||[]).map(l=>[l.x,l.z]),bolls=[],park=D.a.find(a=>a.n==="버들골")?.p;/*i18n-skip*/
+    const L=(S?.lamps||[]).map(l=>[l.x,l.z]),za=G.scene.getObjectByName("za-glow");if(za)for(let i=0;i<za.count;i++)L.push([za.instanceMatrix.array[i*16+12],za.instanceMatrix.array[i*16+14]]);// 구역 단장(zone-assets.js)의 등과 겹치지 않게
+    const bolls=[],park=D.a.find(a=>a.n==="버들골")?.p;/*i18n-skip*/
     const gate=[];
     for(const w of yield* loadWalks()){let last=1e9,k=H(...w.P[0],2)<.5?1:-1,was=null;const phase=6+H(...w.P[0],3)*8;
       for(let i=0;i<w.P.length;i++){yield;const [x,z,tx,tz]=w.P[i];if(!inCampus(x,z))continue;const off=w.w/2+.42;
