@@ -636,7 +636,7 @@ SPEC["143"]=(A,b,P)=>{
   // 서쪽 볼록한 모서리의 네 변
   const curved=e=>{const a=P[e.i],c=P[(e.i+1)%P.length];
     return (a[0]+c[0])*.5<161&&Math.min(a[1],c[1])<439&&Math.max(a[1],c[1])>420;};
-  const r=slab(A,P,{nf:2,FH:FL,Y,seed:143,skip:e=>court.front(e),tile:c=>curved(c.e)?(c.f===1&&c.k%3===1?TL.GLASS:TL.UGL):c.k%4===2?TL.GLASS:TL.UGL});
+  const r=slab(A,P,{nf:2,FH:FL,Y,seed:143,skip:e=>court.front(e)||e.i<2,tile:c=>c.k%4===2?TL.GLASS:TL.UGL});
   // 길 쪽 1층: u 는 북동 끝 0 에서 남서 모서리 1
   const L=court.length,low=Math.min(...[0,.25,.5,.75,1].map(u=>gh(...court.point(u,.5))))-.6,floor=grade+.42;
   const ugl=(u0,u1,off,head)=>{const w=(u1-u0)*L,n=Math.max(1,Math.round(w/3.6));
@@ -658,6 +658,26 @@ SPEC["143"]=(A,b,P)=>{
   for(let i=0;i<3;i++)box(A,court.point(.93,dn-.02+i*.32),low,.07*L,floor-low-.14*(i+1),.34,court.angle,TL.STONE,[1.1,1.09,1.07]);
   for(const h of [.38,.66,.94])bar(A,court.point(.592,dn-.35),court.point(.885,dn-.35),floor+h,.05,.05,TL.CPX);
   for(let k=0;k<=8;k++)box(A,court.point(.592+.293*k/8,dn-.35),floor,.05,.96,.05,court.angle,TL.CPX);
+  // 서쪽 모퉁이(로드뷰 1212805213, 2026-07): 1층은 벽 안으로 물러난 맑은 유리벽이고 모난 콘크리트 기둥이 위층을 받친다.
+  // 북서쪽은 길에서 넓은 화강석 계단으로 오르고, 서쪽은 화단 뒤로 유리벽이 이어진다
+  {const p0=P[0],p1=P[1],p2=P[2],inner=offsetPoly(P,-2.4),mid=[(p0[0]+p1[0])/2,(p0[1]+p1[1])/2],n1=outN(p0,p1,P),n2=outN(p1,p2,P);
+    const out=(p,n,d)=>[p[0]+n[0]*d,p[1]+n[1]*d],lerp=(a,c,t)=>[a[0]+(c[0]-a[0])*t,a[1]+(c[1]-a[1])*t],deckY=gh(...out(mid,n1,4.4))+1.6,head=base-.34;
+    const i0=out(p0,n1,-2.4),i1=inner[1],i2=out(p2,n2,-2.4),L1=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),L2=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]),a1=Math.atan2(p1[1]-p0[1],p1[0]-p0[0]),a2=Math.atan2(p2[1]-p1[1],p2[0]-p1[0]);
+    for(const [a,c,n,id] of [[i0,i1,n1,1460],[i1,i2,n2,1470]]){const L=Math.hypot(c[0]-a[0],c[1]-a[1]),m=Math.max(2,Math.round(L/2.7));
+      for(let k=0;k<m;k++)cell(A,lerp(a,c,k/m),lerp(a,c,(k+1)/m),n,deckY,head,deckY,head-deckY,TL.GLASS,id+k,0,W1,.72);}
+    roof(A,[p0,p1,p2,i2,i1,i0],deckY,TL.ROOF,[1.25,1.24,1.22]);
+    // 물러난 자리의 천장과 끝막이
+    for(const [a,c,ang,n,L] of [[p0,p1,a1,n1,L1],[p1,p2,a2,n2,L2]])box(A,out(lerp(a,c,.5),n,-1.2),head,L+1.2,.16,2.5,ang,TL.CPX,[.62,.64,.66]);
+    box(A,out(p2,n2,-1.2),low,.3,head-low,2.5,a2,TL.ROOF,[1.2,1.2,1.18]);
+    for(const [a,c,ang,n,ts] of [[p0,p1,a1,n1,[.10,.5,.86]],[p1,p2,a2,n2,[.10,.36,.62,.88]]])for(const t of ts){const q=out(lerp(a,c,t),n,-.34),g=Math.min(deckY,gh(...q))-.5;box(A,q,g,.5,head-g,.5,ang,TL.ROOF,[1.12,1.13,1.12]);}
+    // 서쪽 밑벽과 계단 북쪽 옆은 콘크리트
+    box(A,out(lerp(p0,p1,.004),n1,1.0),low-.6,.2,deckY-low+.55,2.2,a1,TL.ROOF,[1.2,1.2,1.18]);
+    box(A,out(lerp(p1,p2,.5),n2,.02),low-.6,L2+.1,deckY-low+.6,.24,a2,TL.ROOF,[1.2,1.2,1.18]);
+    const rise=.155,tread=.34,m=Math.max(1,Math.round((deckY-gh(...out(mid,n1,4.2)))/rise)),W=L1+.05;
+    for(let k=0;k<m;k++){const top=deckY-.015-k*rise,d=.02+(k+.5)*tread,g=Math.min(...[0,1].map(t=>gh(...out(lerp(p0,p1,t),n1,d))))-.4;
+      if(top>g)box(A,out(mid,n1,d),g,W,top-g,tread+.01,a1,TL.ROOF,(k%2?[1.30,1.29,1.27]:[1.22,1.21,1.19]));}
+    window.ZoneNatsci.steps143=(x,z)=>{const u=((x-p0[0])*(p1[0]-p0[0])+(z-p0[1])*(p1[1]-p0[1]))/L1,d=(x-p0[0])*n1[0]+(z-p0[1])*n1[1];
+      if(u<.3||u>L1-.3||d<-2.3||d>m*tread)return;return deckY-(d<0?0:rise*Math.min(m,Math.floor(d/tread)+1));};}
   // 위 네 층
   const big=new Set(["2:5","3:8","5:8","4:3"]);
   walls(A,P,{Y0:base-2*FU,FH:FU,f0:()=>2,f1:levels,seed:144,bay:3.3,
