@@ -25,6 +25,7 @@ if(process.argv[2]&&/^http/.test(process.argv[2]))(async()=>{
         const h=ray.intersectObjects(near,false);out.tried++;if(h.some(x=>Math.abs(x.distance-1.2)<.14))out.hit++;else out.miss.push([f.parts[f.part[i]].id,+o.x.toFixed(1),+o.y.toFixed(1),+o.z.toFixed(1),h[0]&&+(h[0].distance-1.2).toFixed(2)]);}
       return out;});
     ok("모두 놓였다",r.stats.placed>3000&&!r.stats.skipped.length,r.stats);ok("8ms 넘게 걸린 조각이 드물다(소프트웨어 렌더링과 바쁜 시험 기계를 감안해 3%까지)",r.stats.slow<=Math.max(2,r.stats.steps*.03),r.stats);
-    ok("부품 뒤에 실제 벽이 있다(표본 9할 이상)",r.hit>=r.tried*.9,{hit:r.hit,tried:r.tried,miss:r.miss.slice(0,8)});ok("오류 없음",!errs.length,errs.slice(0,5));
+    ok("부품 뒤에 실제 벽이 있다(표본 9할 이상)",r.hit>=r.tried*.9,{hit:r.hit,tried:r.tried,miss:r.miss.slice(0,8)});const lamp=await p.evaluate(async()=>{const G=__g,out=[];G.setSpeed?.(0);for(const [m,on] of [[23*60,1],[13*60,0]]){G.t=28*1440+m;let v=-1;for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,1000));v=Kit.uniforms.uKitS.value.x;if(on?v>.8:v<.1)break;}out.push(+v.toFixed(2));}return out;});
+    ok("밤에는 현관 등이 켜지고 낮에는 꺼진다",lamp[0]>.8&&lamp[1]<.1,lamp);ok("오류 없음",!errs.length,errs.slice(0,5));
   }catch(e){ok("끝까지 돌았다",false,String(e).slice(0,300));}await b.close();process.exit(bad?1:0);
 })();else process.exitCode=bad?1:0;

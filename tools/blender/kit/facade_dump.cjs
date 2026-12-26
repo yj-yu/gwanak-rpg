@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /* 외벽 부품 자리잡기 1단계: 게임을 한 번 띄워 캠퍼스 건물 둘레의 실제 메시를 동마다 파일 하나로 받아 적는다.
-   node tools/blender/kit/facade_dump.cjs <받을 폴더> [동 번호 ...]      (5~10분, 화면은 그리지 않는다)
+   node tools/blender/kit/facade_dump.cjs <받을 폴더> [동 번호 ...] [--part=1/3]      (10분 안팎, 화면은 그리지 않는다)
+   메모리가 모자라 도중에 꺼지면 --part 로 나눠 폴더를 따로 받고, 폴더마다 facade_place.py <폴더> --patch 를 돌린다.
+   벽은 그대로고 다른 부품 묶음(kit-*.js)이 놓은 것만 바뀌었으면 --boxes 로 상자 자리만 새로 받는다(kit.json, 3분 안팎).
    건물 모듈마다 벽을 짓는 방법이 달라서(묶음 메시, 가까이 갈 때 생기는 창틀) 외곽선만으로는 벽 면을 알 수 없다. 그래서 동마다
    가까이 가서 창 부품까지 세운 뒤 둘레 6m 안 삼각형을 세계 좌표로 모은다. 다른 부품 묶음(kit-*.js 가 놓은 난간, 의자, 분리수거함 등)은
    네모 상자로 함께 적어 그 앞뒤에는 붙이지 않게 한다. 다음 단계는 facade_scan.py, facade_place.py.
    결과: b<i>.bin(정점, 삼각형), index.json(동, 재질, 물체 이름), t<n>.webp(재질 그림), h<i>.f32(바닥 높이 1m 격자) */
 const fs=require("fs"),path=require("path"),http=require("http");let pw;try{pw=require("playwright");}catch(e){pw=require(process.env.PLAYWRIGHT||"/opt/node22/lib/node_modules/playwright");}
-const ROOT=path.resolve(__dirname,"../../.."),[OUT0,...ONLY]=process.argv.slice(2);if(!OUT0){console.error("받을 폴더를 적어 주세요");process.exit(2);}
+const ROOT=path.resolve(__dirname,"../../.."),[OUT0,...REST]=process.argv.slice(2),ONLY=REST.filter(a=>!a.startsWith("--")),PART=(/--part=(\d+)\/(\d+)/.exec(REST.join(" "))||[0,1,1]).slice(1).map(Number);if(!OUT0){console.error("받을 폴더를 적어 주세요");process.exit(2);}
 const OUT=path.resolve(OUT0);fs.mkdirSync(OUT,{recursive:true});
 const TY={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".json":"application/json",".css":"text/css; charset=utf-8",".png":"image/png",".jpg":"image/jpeg",".webp":"image/webp",".svg":"image/svg+xml",".wasm":"application/wasm"};
 const sv=http.createServer(async(q,r)=>{const u=new URL(q.url,"http://x");
@@ -30,8 +32,9 @@ sv.listen(0,"127.0.0.1",async()=>{let b;const err=[];
       await p.waitForTimeout(1500);}
     L("모듈 준비");
     await p.evaluate(setup,ONLY);
-    const stops=await p.evaluate(()=>window.FD.stops.length);L("둘러볼 곳 "+stops);
-    for(let i=0;i<stops;i++){const r=await p.evaluate(i=>window.FD.visit(i),i);if(i%5===0||r.n===0)L(`${i+1}/${stops} ${JSON.stringify(r)}`);}
+    if(REST.includes("--boxes")){await p.waitForTimeout(15000);L("상자 "+await p.evaluate(()=>window.FD.boxes()));await b.close();sv.close();process.exit(0);}
+    const all=await p.evaluate(()=>window.FD.stops.length),first=Math.floor(all*(PART[0]-1)/PART[1]),stops=Math.floor(all*PART[0]/PART[1]);L("둘러볼 곳 "+first+"~"+stops+" / "+all);
+    for(let i=first;i<stops;i++){const r=await p.evaluate(i=>window.FD.visit(i),i);if(i%5===0||r.n===0)L(`${i+1}/${stops} ${JSON.stringify(r)}`);}
     L("재질 그림");const r=await p.evaluate(()=>window.FD.finish());L(JSON.stringify(r));
   }catch(e){err.push("FATAL "+(e.stack||e));}
   if(err.length)console.log("문제:",[...new Set(err)].slice(0,8).join("\n"));await b?.close();sv.close();process.exit(err.some(e=>/^FATAL/.test(e))?1:0);
@@ -60,6 +63,7 @@ function setup(only){
         q.set(R[a+4],R[a+5],R[a+6],Math.sqrt(Math.max(0,1-R[a+4]**2-R[a+5]**2-R[a+6]**2)));const w=(x,y,z)=>v.set(x,y,z).applyQuaternion(q).toArray();
         const o=w(...lo);out.push(...[o[0]+R[a],o[1]+R[a+1],o[2]+R[a+2],...w(hi[0]-lo[0],0,0),...w(0,hi[1]-lo[1],0),...w(0,0,hi[2]-lo[2])].map(e=>Math.round(e*100)));}}
     return out;};
+  FD.boxes=async()=>{const o={};let n=0;for(const b of want){const k=kitBoxes(b.bb[0]-2.5,b.bb[1]-2.5,b.bb[2]+2.5,b.bb[3]+2.5);if(k.length){o[b.i]=k;n+=k.length/12;}}await post("kit.json",JSON.stringify(o));return n;};
   FD.visit=async i=>{
     const set=FD.stops[i],cx=set.reduce((a,b)=>a+b.c[0],0)/set.length,cz=set.reduce((a,b)=>a+b.c[1],0)/set.length;let y=0;try{y=Roads.surfaceH(cx,cz);}catch(e){}
     Object.assign(G.P,{x:cx,z:cz,route:[],mt:null});window.streetReviewCamera={eye:[cx,y+30,cz],lookAt:[cx+1,y,cz+30],fov:60,aspect:1.6};G.camera.position.set(cx,y+30,cz);

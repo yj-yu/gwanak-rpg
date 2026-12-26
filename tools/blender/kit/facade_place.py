@@ -635,11 +635,11 @@ def write(dump, sites, save, patch=False):
                 if o["r"]: a, h = o["r"]/2000, w.yaw/2; e["q"] = [math.sin(h)*math.sin(a), math.sin(h)*math.cos(a), math.cos(h)*math.sin(a), math.cos(h)*math.cos(a)]
                 flat_.append(e)
             ws.append([round(w.o[0], 2), round(w.o[1], 2), round(w.yaw*1e4), w.y0*100, {k: v for k, v in q.items() if v}])
-        if ws: out.append(dict(i=b["i"], d=s.dong or None, c=[round(b["c"][0], 1), round(b["c"][1], 1)], t=round(b["top"]*100), w=ws))
+        if ws: out.append(dict(i=b["i"], d=s.dong or None, c=[round(b["c"][0], 1), round(b["c"][1], 1)], t=round(b["top"]*100), h=round(b["H"]*100), w=ws))
     json.dump(flat_, open(os.environ.get("FACADE_FLAT", "/tmp/fac/place.json"), "w"))
     if save:
         # 첫 줄은 표, 다음은 한 줄에 건물 하나(게임이 건물마다 나눠 읽어 한 번에 오래 멈추지 않게)
-        pack = lambda x: json.dumps(x, separators=(",", ":")); new = {o["i"]: ([o["i"], o["d"], *o["c"], o["t"]], pack(o["w"])) for o in out}; mine = {s.b["i"] for s in sites}
+        pack = lambda x: json.dumps(x, separators=(",", ":")); new = {o["i"]: ([o["i"], o["d"], *o["c"], o["t"], o["h"]], pack(o["w"])) for o in out}; mine = {s.b["i"] for s in sites}
         rows = [new.pop(h[0]) if h[0] in new else (h, l) for h, l in was if h[0] in new or h[0] not in mine]+list(new.values())
         J = dict(v=2, n=sum(len(w[4]["p"]) for _, l in rows for w in json.loads(l)), parts=parts, low=[int(p in LOW) for p in parts], colors=colors, age=AGE, b=[h for h, _ in rows]); raw = "\n".join([pack(J)]+[l for _, l in rows]).encode()
         with open(f, "wb") as h: h.write(gzip.compress(raw, 9, mtime=0))

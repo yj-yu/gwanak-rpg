@@ -2,7 +2,7 @@
    블렌더 부품 묶음 facade(실외기, 홈통, 가스 배관, 환기구, 창대석, 방범창, 뒷문, 캐노피, 벽등, 배전함, 비상계단 등)를 건물 벽에 붙인다.
    자리는 게임이 계산하지 않는다. 실제로 지어진 벽 메시를 훑어 미리 정한 자료(kit/facade-place.gz)를 읽어 그대로 놓기만 한다.
      만드는 법: tools/blender/kit/facade_dump.cjs(메시 받기), facade_place.py(벽 훑기와 자리 규칙). 건물 모듈의 벽이나 창 자리를 바꾸면 다시 만든다.
-   자료: 첫 줄 {n:모두 몇 개, parts:[부품 id], low:[땅에 서서 밑동에 흙때가 끼는 부품이면 1], colors:[색], age:[낡음 표], b:[[건물 번호,동,x,z,지붕 높이cm], ...]},
+   자료: 첫 줄 {n:모두 몇 개, parts:[부품 id], low:[땅에 서서 밑동에 흙때가 끼는 부품이면 1], colors:[색], age:[낡음 표], b:[[건물 번호,동,x,z,꼭대기 높이cm,건물 키cm], ...]},
      그다음은 한 줄에 건물 하나 [벽마다 [원점x,원점z,방향,기준 높이,{열 자료}]]. 건물 차례가 왔을 때 그 줄만 읽는다. 열 자료는 아래 place() 참고.
    건물 하나가 묶음 하나라서 건물이 무너지면 함께 사라진다. 가까운 건물부터 BuildQueue 조각으로 몇 밀리초씩 놓는다.
    놓인 부품의 단계 바꾸기, 화면 밖 빼기, 그리기는 kit.js 가 묶음째 한다(그리기 호출 1, 그림자 1, 비치는 유리 1).
@@ -21,8 +21,9 @@ async function read(){
 }
 /* 벽 하나: [ox,oz,yaw(만분의 1 라디안),y(cm),{p,u,v,d,...}]. u 는 밖에서 볼 때 오른쪽, v 는 위(cm), d 는 벽 선에서 바깥(mm).
    있는 것만 적는 열: s 크기 [번호,w,h,깊이,...](cm), c 색 [번호,색 번호,...], y 몸 돌리기 [번호,밀리라디안,...], r 눕히기 [번호,각도 표 번호,...], f 보이는 거리 [번호,m,...], k 배율 [번호,백분율,...] */
+const ground=(x,z)=>{try{return Roads.surfaceH(x,z);}catch(_){return -1e9;}};
 function* place(b,e,J){
-  const batch=e.batch=Kit.batch(FAM);let n=0;
+  const batch=e.batch=Kit.batch(FAM),sh=e.shift;let n=0;
   for(const [ox,oz,yw,y0,q] of JSON.parse(e.line)){
     const yaw=yw/1e4,nx=Math.sin(yaw),nz=Math.cos(yaw),tx=nz,tz=-nx,ex=[];
     for(const [k,w] of [["s",3],["c",1],["y",1],["r",1],["f",1],["k",1]]){const a=q[k];if(a)for(let i=0;i<a.length;i+=w+1)(ex[a[i]]||(ex[a[i]]={}))[k]=w>1?[a[i+1],a[i+2],a[i+3]]:a[i+1];}
@@ -30,7 +31,8 @@ function* place(b,e,J){
       const u=q.u[i]/100,d=q.d[i]/1000,o={yaw,wall:J.low[q.p[i]]?0:1,age:J.age[(i*7+n)%J.age.length]},x=ex[i];
       if(x){if(x.s)o.size=[x.s[0]/100,x.s[1]/100,x.s[2]/100];if(x.c!=null)o.c=J.colors[x.c];if(x.y)o.yaw+=x.y/1000;if(x.f)o.far=x.f;if(x.k)o.s=x.k/100;
         if(x.r){const a=x.r/2000,c=Math.cos(yaw/2),s=Math.sin(yaw/2);o.q=[s*Math.sin(a),s*Math.cos(a),c*Math.sin(a),c*Math.cos(a)];}}// 벽 면 안에서 돌리기(가로 배관, 비탈 난간)
-      batch.put(J.parts[q.p[i]],ox+tx*u+nx*d,(y0+q.v[i])/100,oz+tz*u+nz*d,o);n++;if(n%12===0)yield;
+      const X=ox+tx*u+nx*d,Z=oz+tz*u+nz*d;let y=(y0+q.v[i])/100;if(sh&&y-ground(X,Z)>.35)y+=sh;// 건물째 오르내린 만큼. 땅에 선 것은 그대로
+      batch.put(J.parts[q.p[i]],X,y,Z,o);n++;if(n%12===0)yield;
     }
   }
   batch.done();API.stats.placed+=n;API.stats.buildings++;
@@ -39,15 +41,18 @@ async function start(){
   const G=window.__g,[fam,text]=await Promise.all([Kit.load(FAM),read()]);if(!fam||!text){API.off=true;API.ready=true;return;}
   const line=text.split("\n"),J=JSON.parse(line[0]);fam.grow?.(fam.n+J.n);// 자리 표를 한 번에 잡아 되풀이해 늘리지 않는다
   const near=(b,x,z)=>b&&Math.hypot(b.c[0]-x,b.c[1]-z)<1.5,wait=[],miss=[];
-  J.b.forEach(([i,d,x,z,t],k)=>{let b=G.B[i];if(!near(b,x,z))b=G.B.find(q=>near(q,x,z));if(b)wait.push({b,id:d||i,top:t/100,line:line[k+1],batch:null,gone:false,job:null});else miss.push(d||i);});
+  J.b.forEach(([i,d,x,z,t,h],k)=>{let b=G.B[i];if(!near(b,x,z))b=G.B.find(q=>near(q,x,z));if(b)wait.push({b,id:d||i,top:t/100,h:h/100,shift:0,line:line[k+1],batch:null,gone:false,job:null});else miss.push(d||i);});
   Object.defineProperty(API.stats,"skipped",{enumerable:true,get:()=>miss.concat(wait.map(e=>e.id))});API.list=list;let left=0,calm=0;
   const go=e=>{left++;list.push(e);e.job=place(e.b,e,J);
     const step=deadline=>{const t=performance.now();try{for(;;){if(e.job.next().done){e.job=null;break;}if(performance.now()>=deadline)break;}}catch(x){console.warn("KitFacade",e.id,x);e.job=null;}
       const ms=performance.now()-t;API.stats.ms+=ms;API.stats.steps++;if(ms>8)API.stats.slow++;if(ms>API.stats.max)API.stats.max=ms;if(!e.job){e.line=null;left--;return true;}return false;};
     if(window.BuildQueue?.slices)BuildQueue.slices("kit-facade "+e.id,step,()=>{const p=G.P||G.camera.position;return 200+Math.hypot(e.b.c[0]-p.x,e.b.c[1]-p.z);});// 창과 벽 조각이 먼저 서게 뒤로 민다
     else{const run=()=>{if(!step(performance.now()+3))requestAnimationFrame(run);};run();}};
-  // 구역 모듈은 저마다 늦게 벽을 다시 짓는다. 지붕 높이가 자료와 같아진 건물부터 붙이고, 끝내 다르면(모양이 바뀐 건물) 붙이지 않는다
-  const look=()=>{for(let i=0;i<wait.length;)if(Math.abs(wait[i].b.top-wait[i].top)<=1.2)go(wait.splice(i,1)[0]);else i++;
+  // 구역 모듈은 저마다 늦게 벽을 다시 짓는다. 꼭대기 높이가 자료와 같아진 건물부터 붙인다.
+  // 다 읽고 나서도 다르면: 키가 같고 통째로 오르내린 건물(불러오는 차례에 따라 땅을 다르게 재는 동이 있다)은 그만큼 옮겨 붙이고, 조금 다르면 그대로, 많이 다르면(모양이 바뀐 건물) 붙이지 않는다
+  const look=()=>{for(let i=0;i<wait.length;){const e=wait[i],dy=e.b.top-e.top,a=Math.abs(dy);
+      if(a>.05&&calm>4&&a<3&&Math.abs(e.b.H-e.h)<.06)e.shift=dy;
+      if(a<=.05||e.shift||calm>4&&a<=1.2)go(wait.splice(i,1)[0]);else i++;}
     if(!wait.length&&!left||(calm=!left&&(!window.IdleMods||IdleMods.done.length>=IdleMods.list.length)?calm+1:0)>15){if(!API.ready){API.ready=true;dispatchEvent(new CustomEvent("kitfacade:ready"));}if(!wait.length)clearInterval(timer);}};
   const timer=setInterval(look,1000);look();
   setInterval(()=>{for(const e of list){const gone=!!(e.b.collapsed||e.b.ch);if(gone!==e.gone&&e.batch){e.gone=gone;e.batch.show(!gone);}}},400);

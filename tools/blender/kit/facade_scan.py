@@ -70,7 +70,10 @@ def edges(p, tol=2.5):
 
 class Dump:
     def __init__(self, folder):
-        self.dir = folder; J = self.J = json.load(open(os.path.join(folder, "index.json"))); self.mats, self.objs, self.b = J["mats"], J["objs"], J["b"]; self.tex = {}
+        self.dir = folder; J = self.J = json.load(open(os.path.join(folder, "index.json"))); self.mats, self.objs, self.b = J["mats"], J["objs"], J["b"]; self.tex = {}; f = os.path.join(folder, "kit.json")
+        if os.path.exists(f):  # 다른 부품 묶음의 상자만 새로 받은 것(facade_dump.cjs --boxes)
+            K = json.load(open(f))
+            for b in self.b: b["kit"] = K.get(str(b["i"]), [])
 
     def texture(self, i):
         if i not in self.tex:
