@@ -14,7 +14,7 @@ const walk=(id,n,yaw=0,pitch=0)=>({id,walk:id,n,yaw,pitch});
 const sides=[-1,1];
 Rooms.register("gw-broadcast",{
  dong:"64",first:true,batch:true,h:H,far:60,icon:"🎥",
- kits:["in-food-stage","indoor","indoor-fix","indoor-small"],bake:{target:.60},
+ kits:["in-food-stage","indoor","indoor-fix","indoor-small"],bake:{target:.80},
  n:L("64동 방송영상스튜디오","Broadcast Studio 64"),
  sub:L("카메라를 확인하고 뒤쪽 조정실에서 방송을 연습하세요.","Check the cameras and rehearse in the control room behind you."),
  bounds:{x0:-8,x1:8,z0:-9,z1:9},spawn:{x:0,z:1.18,cam:0,pitch:-.035},
@@ -24,8 +24,10 @@ Rooms.register("gw-broadcast",{
   const {TH:T,mat:M,panel:P,tex,spot,solid}=c,night=PlayKit.hour()<6||PlayKit.hour()>=19;
   const flat=(color,map=null)=>new T.MeshBasicMaterial({color,map,toneMapped:false});
   const put=(id,x,y,z,o)=>c.part(id,x,y,z,{age:.05,...o}),B=(w,h,d,m,x,y,z,o)=>c.box(w,h,d,m,x,y,z,{cast:false,...o});
-  const felt=c.surf("felt",{c:0x8b8d8f}),wall=c.surf("paint",{c:0x9a9c9e}),black=M(0x17181b,.6),lamp=(x,y,z,w,d,i,col=0xfff6ea)=>c.lamp(x,y,z,w,d,{c:col,i,down:1});
-  const bits=pile(c),glow=pile(c),kit={...c,flat,night,bits,glow,put,B,black,lamp};
+  const felt=c.surf("felt",{c:0x8b8d8f}),wall=c.surf("paint",{c:0x9a9c9e}),black=M(0x17181b,.6),lamp=(x,y,z,w,d,i,col=0xfff6ea,down=1)=>c.lamp(x,y,z,w,d,{c:col,i,down});
+  // 두 줄 형광등: 갓이 없어 위로도 빛이 퍼진다
+  const tube=(x,z,yaw=0)=>{const [w,d]=yaw?[.22,1.2]:[1.2,.22];put("light-tube",x,H,z,{yaw,c:0xeef0ee});lamp(x,H-.31,z,w,d,2.2,0xfffaf1);lamp(x,H-.27,z,w,d,1.5,0xfffaf1,0);};
+  const bits=pile(c),glow=pile(c),kit={...c,flat,night,bits,glow,put,B,black,lamp,tube};
   // 바닥은 검은 무광 타일, 천장은 흡음판과 흰 이음
   const f=c.floor(P(16,18,c.surf("porcelain",{c:0x26272a,s:.75,r:.22}),0,0,0,{rx:-pi/2}));f.name="floor";P(16,18,felt,0,H,0,{rx:pi/2});
   for(let i=-6;i<=6;i++)bits.box(.012,.006,18,0xf0f0ee,i*1.2,H-.002,0);for(let i=-14;i<=14;i++)bits.box(16,.006,.012,0xf0f0ee,0,H-.002,i*.6);
@@ -45,6 +47,7 @@ Rooms.register("gw-broadcast",{
    put("light-fresnel",a*2.65+b*1.9,y,-2.6,{yaw:pi,tilt:[-.42,0]});lamp(a*2.65+b*1.9,y-.5,-2.72,.2,.2,3.4,0xffefdb);
   }
   for(const x of [-5.6,0,5.6]){put("light-soft",x,y,-.9,{yaw:x?-Math.sign(x)*pi/2:pi,tilt:x?[0,Math.sign(x)*.5]:[-.7,0]});lamp(x*.97,y-.5,-1,.5,.3,2.2);}
+  for(const s of sides)for(const z of [-6.9,-3.4,.9])tube(s*(z===.9?3.6:6.7),z,z===.9?0:pi/2);
   // ── A 자리: 뉴스 데스크와 배경 화면
   const title=tex(768,448,(g,w,h)=>{
    const grad=g.createLinearGradient(0,0,w,h);
@@ -172,7 +175,7 @@ function miniature(c){
 
 // 부조정실: 유리창 너머 촬영 구역을 보는 진행석 셋, 장비 랙, 흰 철제 쌍문
 function booth(c,view){
- const {TH:T,panel:P,spot,tex,flat,bits,glow,put,B,black,lamp,visitData:d}=c,z0=2.2;
+ const {TH:T,panel:P,spot,tex,flat,bits,glow,put,B,black,tube,visitData:d}=c,z0=2.2;
  const felt=c.surf("felt",{c:0x8b8d8f}),frame=0x33363a,door=2.38;
  for(const s of sides){
   B(2.38,H,.2,felt,s*6.81,H/2,z0);c.partition(...(s<0?[-8,-5.62]:[5.62,8]),2.08,2.32);
@@ -185,7 +188,7 @@ function booth(c,view){
    for(const u of [-.62,0,.62])bits.box(.03,2.05,.03,0x0f1012,x+u,1.03,7.27);
   }
   c.solid(s*5.15,s*7.73,7.18,8.16);
-  put("light-tube",s*2.6,H,4.6,{c:0xeef0ee});lamp(s*2.6,H-.31,4.6,1.2,.22,2.2,0xfffaf1);put("light-tube",s*2.6,H,7.3,{c:0xeef0ee});lamp(s*2.6,H-.31,7.3,1.2,.22,2.2,0xfffaf1);put("diffuser",s*5.4,H,5.6,{});
+  for(const z of [4.6,7.3])tube(s*2.6,z);put("diffuser",s*5.4,H,5.6,{});
  }
  c.partition(-3,3,2.08,2.32);
  B(6,.90,.2,felt,0,.45,z0);B(6,H-2.62,.2,felt,0,(H+2.62)/2,z0);
