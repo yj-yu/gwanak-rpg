@@ -14,13 +14,15 @@ const world=()=>{// 찻길 x 0~6, 보도 6~9, 그 바깥 x 9.6 부터 3m 꺼진�
   window.RetainingWalls={ready:true};window.GateFence={ready:true,panels:[[[60,h(60,10),10],[60,h(60,12),12]],[[60,h(60,12),12],[60,h(60,14),14]]]};
   window.RealDetails={ready:true,lines:{osm:[['fence',fence],['wall',wall]],logs:[[[70,10],[70,14],[70,18]]],hide(){window.hidOld=1;},hideStairs(){window.hidStairs=1;}}};
   window.CampusFootbridges={rails:[{half:1.5,surface:'concrete',rows:[0,2,4,6,8].map(d=>({x:80,z:d,nx:1,nz:0,top:14,d}))}]};
-  const rise=.16;window.Landmarks={ready:true,exteriorStairRuns:p=>[[p[0],p[1]]],profileForSteps:()=>({n:20,d:.4,rows:Array.from({length:20},(_,k)=>[10.6+(k+1)*rise,10.6+(k+1)*rise])})};
+  const rise=.16;window.Landmarks={ready:true,exteriorStairRuns:p=>[[p[0],p[1]]],profileForSteps:()=>({n:20,d:.4,rows:Array.from({length:20},(_,k)=>[10.6+(k+1)*rise,10.6+(k+1)*rise])}),
+    stairFloor:(x,z)=>Math.abs(x-30)<=1&&z>=20&&z<=28?11.2+(Math.min(19,Math.floor((z-20)/.4))+1)*rise:undefined};// 지은 계단은 지금 땅으로 셈한 것보다 .6m 높다
   window.LibStair={on:false};window.said=[];
 };
 const measure=()=>{const f=Kit.families.rail,o={n:0,by:{},bad:[],long:[],lean:[],off:[]},gy=Roads.groundHeight;for(let i=0;i<f.n;i++){if(!f.on[i])continue;const a=i*12,R=f.rows,p=f.parts[f.part[i]],id=p.id;o.n++;o.by[id]=(o.by[id]||0)+1;for(let k=0;k<11;k++)if(!Number.isFinite(R[a+k])){o.bad.push(id);break;}
     if(/^panel|^pane|^strip|^net/.test(id)&&R[a+8]>3.3)o.long.push(id+' '+R[a+8].toFixed(1));if(/^post/.test(id)&&Math.hypot(R[a+4],R[a+6])>.03)o.lean.push(id);
+    if(id==='post-ss'&&Math.abs(R[a]-30)<1.2){const fl=Landmarks.stairFloor(R[a],R[a+2]);if(fl!=null&&Math.abs(R[a+1]-fl)>.02)o.off.push('계단 '+(R[a+1]-fl).toFixed(2));o.onStair=(o.onStair||0)+1;}
     const y=R[a+1]-gy(R[a],R[a+2]);if(/^post|^panel/.test(id)&&R[a]<72&&Math.abs(R[a]-30)>3&&(y>.9||y<-.6))o.off.push(id+' '+y.toFixed(2)+' @'+R[a].toFixed(1)+','+R[a+2].toFixed(1));}
-  return {...o,stats:KitRail.stats,done:[...(KitRail.done||[])],hidOld:!!window.hidOld,hidStairs:!!window.hidStairs,old:window.Streetscape.layers.rail.mesh.visible,calls:f.main.draws};};
+  return {...o,fills:KitRail.fills.map(([k,Q])=>[k,...Q[0],...Q[Q.length-1]]),stats:KitRail.stats,done:[...(KitRail.done||[])],hidOld:!!window.hidOld,hidStairs:!!window.hidStairs,old:window.Streetscape.layers.rail.mesh.visible,calls:f.main.draws};};
 (async()=>{const fail=[],ok=(c,m)=>{console.log(c?'  통과':'  실패',m);if(!c)fail.push(m);};const res={};
   const src=fs.readFileSync(ROOT+'/kit-rail.js','utf8');const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
   const open=async(q='')=>{const p=await b.newPage({viewport:{width:900,height:560}}),errs=[];p.on('pageerror',e=>errs.push(String(e).slice(0,300)));p.on('console',m=>{if(/\[RAIL\]/.test(m.text())&&m.type()==='warning')errs.push(m.text().slice(0,300));});await p.goto(URL.replace('index.html','tests/kitview.html'+q));await p.waitForFunction('window.ready');p.errs=errs;return p;};
@@ -30,9 +32,9 @@ const measure=()=>{const f=Kit.families.rail,o={n:0,by:{},bad:[],long:[],lean:[]
     const none=used.filter(k=>!parts.includes(k));ok(parts.length>=50,`부품 ${parts.length}개`);ok(!none.length,'코드에서 부르는 부품이 묶음에 다 있다 '+none);
     let m=res.world=await p.evaluate(measure);const c=(...k)=>k.reduce((s,q)=>s+(m.by[q]||0),0);
     ok(!m.stats.error&&!p.errs.length,'오류 없음 '+(m.stats.error||'')+p.errs.join(' '));ok(!m.bad.length,'숫자가 아닌 자리 없음 '+m.bad.slice(0,4));
-    ok(!m.long.length,'난간 한 칸이 3.3m 를 넘지 않는다 '+m.long.slice(0,4));ok(!m.lean.length,'기둥은 비탈에서도 곧다 '+m.lean.slice(0,4));ok(!m.off.length,'기둥과 칸이 땅에 붙어 있다 '+m.off.slice(0,4));
+    ok(!m.long.length,'난간 한 칸이 3.3m 를 넘지 않는다 '+m.long.slice(0,4));ok(!m.lean.length,'기둥은 비탈에서도 곧다 '+m.lean.slice(0,4));ok(!m.off.length&&m.onStair>8,'기둥과 칸이 땅과 디딤판에 붙어 있다 '+m.off.slice(0,4));
     ok(c('post-wbeam')>=9&&c('wbeam')>=5&&c('end-wbeam')===2&&!m.old,`가드레일 교체(기둥 ${c('post-wbeam')}, 빔 ${c('wbeam')}, 옛 메시 숨김)`);ok(c('net-link')>=20&&c('skin-form')>=10&&m.hidOld,'지도 울타리와 담 겉판');
-    ok((m.stats.fillRail||0)>80,`보도 옆 낭떠러지 난간 ${m.stats.fillRail||0}m`);ok((m.stats.gutterM||0)>30,`비탈 아래 측구 ${m.stats.gutterM||0}m`);ok((m.stats.handrail||0)+(m.stats.twin||0)>10&&m.hidStairs,`계단 손잡이 ${m.stats.handrail||0}m`);
+    ok((m.stats.fillRail||0)>80&&m.stats.fillRail<130&&m.fills.every(q=>q[1]>8&&q[1]<10),`난간은 낭떠러지 옆에만 ${m.stats.fillRail||0}m`);ok((m.stats.gutterM||0)>30,`비탈 아래 측구 ${m.stats.gutterM||0}m`);ok((m.stats.handrail||0)+(m.stats.twin||0)>10&&m.hidStairs,`계단 손잡이 ${m.stats.handrail||0}m`);
     // 가까운 칸: 카메라가 오면 놓이고 멀어지면 거둔다
     const at=async(x,z)=>{await p.evaluate(([x,z])=>{Kit.camera.position.set(x,12,z);},[x,z]);await p.waitForTimeout(1800);return p.evaluate(measure);};
     const near=await at(4,60),k=q=>(q.by['kerb-granite']||0)+(q.by['kerb-conc']||0)+(q.by['kerb-chip']||0)+(q.by['kerb-nick']||0)+(q.by['kerb-drop']||0);ok(k(near)>60&&(near.by['kerb-drop']||0)>0,`가까운 경계석 ${k(near)}개, 낮춘 것 ${near.by['kerb-drop']||0}개`);
