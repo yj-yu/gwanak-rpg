@@ -208,7 +208,7 @@ function* scan(){
   API.groups=[...groups.values()];sx=1e9;
 }
 function pump(){
-  if(!jobs.length||busy)return;busy=true;API._until=performance.now()+SLICE;
+  if(!jobs.length||busy)return;busy=true;API._until=performance.now()+(API.slice||SLICE);
   try{for(;;){const j=jobs[0],s=j.next();if(s.done){jobs.shift();scanning=false;if(!jobs.length)break;}if(s.value==="wait"||performance.now()>API._until||s.value===undefined)break;}}catch(e){console.warn("[static-batch]",e);jobs.shift();scanning=false;}
   gl.bindBuffer(COPY,null);busy=false;
 }
