@@ -44,7 +44,7 @@ const hs=s=>{let h=7;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))|0;retur
 const K={BRK_WIN:0,BRK:1,UNION_UPPER:2,BRK_SQ:3,BRK_SLIT:4,CREAM_WIN:5,DBRK:6,DBRK_SLIT:7,
   DBRK_SQ:8,LOUVER:9,STONE_W:10,STONE:11,GLASS:12,TEAL:13,SHOP:14,CONC:15,
   CONC_WIN:16,EDU:17,EDU_BRK:18,EDU_STAIR:19,GREY_WIN:20,OR_BAND:21,OR:22,GP_BAND:23,
-  BEIGE:24,BEIGE_BAND:25,DGLASS:26,OCHRE:27,COMMONS_SCREEN:28,WOOD:29,PARK:30,YELLOW:31,
+  BEIGE:24,GYM_TILE:25,DGLASS:26,OCHRE:27,COMMONS_SCREEN:28,WOOD:29,PARK:30,YELLOW:31,
   WP_WIN:32,WP:33,FIN:34,METAL:35,SGRID:36,GSIS:37,PASC:38,GGLASS:39,
   T_WHITE:40,T_GREY:41,T_DARK:42,ROOF:43,GARDEN:44,PAVE:45,STEEL:46,SKY:47,STUDIO:62,HIGH_WINDOW:63,TERRA:72,TERRA_SLIT:73,TERRA_GLASS:74,CAFE_BRICK:75,CAFE_UPPER:76,CAFE_GLASS:77,CAFE_RISER:78,STUDIO_PAIR:79};
 const GLASS_START=64,ATLAS_ROWS=10;
@@ -198,7 +198,8 @@ function atlas(S){
   tile(K.GP_BAND,()=>{panels("#e3dfd5",1.2,0.6,"#cbc6ba",0.4);win(0.08,1.0,BW-0.16,1.6,{mull:3,frame:"#e8e9e8",ft:0.06,sill:false,depth:0.06,glass:["#b6cbd8","#6886a0","#344a5c"]});grime(0.5);});
   /* ── 박물관, 체육관 ── */
   tile(K.BEIGE,()=>{panels("#e8dfd0",0.6,0.3,"#d3c8b6",2);noise(TS*TS/30,0.04);grime(0.7);});
-  tile(K.BEIGE_BAND,()=>{panels("#e2d8c7",0.6,0.3,"#cdc1ae",2);R(0,1.9,BW,0.35,"#a89a84");R(0,1.9,BW,0.08,"#8a7e6c");grime(0.9);});
+  // 71동: 0.4 x 0.2m 연한 베이지 타일을 막힘 없이 줄 맞춰 붙인 벽(카카오 로드뷰 2026-07, 71동 네 면)
+  tile(K.GYM_TILE,()=>{R(0,0,BW,FH,"#b5a691");for(let r=0;r<19;r++)for(let c=0;c<9;c++){const k=.95+rnd()*.08;R(c*.4+.008,r*.2+.007,.384,.186,`rgb(${220*k|0},${205*k|0},${184*k|0})`);}noise(TS*TS/40,.03);grime(.5);});
   tile(K.DGLASS,()=>{win(0,0,BW,FH,{mull:2,frame:"#2c2e30",ft:0.08,sill:false,depth:0,tr:[2.7],glass:["#55646b","#2f3a40","#1b2226"]});});
   /* ── 제4식당, 주차, 암벽 ── */
   const PH=[[168,119,79,0.5],[150,104,68,0.3],[184,134,92,0.2]],MH="#c8b69c";
@@ -738,7 +739,7 @@ function gymParkingFace(A,c,pa,pc,ba,bc,y,hi,shade){
     const street=back?gh(99.998,-663.444):gh(161.745,-620.552),low=Math.min(street,gh(...at(0,0)),gh(...at(1,0)))-.28,high=c.Y0+c.nf*FH;
     const sill=street+(back?.24:.45),head=Math.min(high-.30,street+(back?3.7:2.58));
     const l=back?.015:.10,r=1-l;
-    panel(0,1,low,sill,0,K.BEIGE);panel(0,l,sill,head,0,K.BEIGE);panel(r,1,sill,head,0,K.BEIGE);
+    panel(0,1,low,sill,0,K.GYM_TILE);panel(0,l,sill,head,0,K.GYM_TILE);panel(r,1,sill,head,0,K.GYM_TILE);
     panel(l,r,sill,head,-.20,back?K.DGLASS:GLASS_START+2);
     for(const x of [l,r])box(A,at(x,-.06),sill,.075,head-sill,.28,e.ry,K.T_GREY,.89);
     const cols=parking?8:2,rows=parking?6:2;
@@ -746,9 +747,9 @@ function gymParkingFace(A,c,pa,pc,ba,bc,y,hi,shade){
     for(let j=1;j<rows;j++)box(A,at(.5,.012),sill+(head-sill)*j/rows,bay*(r-l),.051,.097,e.ry,K.T_WHITE,.86);
     if(parking&&k%2===0&&high>street+5.8){
       const strip=street+5.03;
-      panel(0,1,head,strip,0,K.BEIGE);panel(0,.25,strip,strip+.40,0,K.BEIGE);panel(.75,1,strip,strip+.40,0,K.BEIGE);
-      panel(.25,.75,strip,strip+.4,-.14,K.DGLASS);panel(0,1,strip+.40,high,0,K.BEIGE);
-    }else panel(0,1,head,high,0,K.BEIGE);
+      panel(0,1,head,strip,0,K.GYM_TILE);panel(0,.25,strip,strip+.40,0,K.GYM_TILE);panel(.75,1,strip,strip+.40,0,K.GYM_TILE);
+      panel(.25,.75,strip,strip+.4,-.14,K.DGLASS);panel(0,1,strip+.40,high,0,K.GYM_TILE);
+    }else panel(0,1,head,high,0,K.GYM_TILE);
     return true;
   }
   return false;
@@ -765,8 +766,8 @@ const GYM_LAWN=[[42.5,-627.6],[49.7,-639.1],[59.6,-642.8],[75.8,-602.7],[61.5,-5
 const GYM_BAY=2.775,GYM_RISE=[4.94,17.9,10.5];
 // 벽 한 칸에 창 하나. l, r 은 칸 안 좌우 비율, d 는 물러난 깊이
 function gymWindow(A,e,at,panel,bay,l,r,y,hi,sill,head,d,tile,split){
-  panel(0,1,y,sill,0,K.BEIGE);panel(0,1,head,hi,0,K.BEIGE);
-  if(l>0)panel(0,l,sill,head,0,K.BEIGE);if(r<1)panel(r,1,sill,head,0,K.BEIGE);
+  panel(0,1,y,sill,0,K.GYM_TILE);panel(0,1,head,hi,0,K.GYM_TILE);
+  if(l>0)panel(0,l,sill,head,0,K.GYM_TILE);if(r<1)panel(r,1,sill,head,0,K.GYM_TILE);
   panel(l,r,sill,head,-d,tile);
   for(const u of split)box(A,at(u,-d+.06),sill,.07,head-sill,.12,e.ry,K.STEEL,.86);
   box(A,at((l+r)/2,-d/2+.04),sill-.05,bay*(r-l),.07,d+.10,e.ry,K.T_WHITE,.96);
@@ -779,10 +780,10 @@ function gymTools(A,c,pa,pc,shade){
 function gymFootBay(A,c,pa,pc,ba,bc,y,hi,shade){
   const {e,f,k}=c;if(f!==0||e.n[0]>-.8)return false;
   const {at,panel}=gymTools(A,c,pa,pc,shade),low=Math.min(ba,bc),head=y+3.66;
-  if(e.L<12){panel(0,1,low,head,0,K.DGLASS);panel(0,1,head,hi,0,K.BEIGE);return true;}
-  if(e.a[1]<-602||Math.max(ba,bc)>y+1.3){panel(0,1,low,hi,0,K.BEIGE);return true;}
+  if(e.L<12){panel(0,1,low,head,0,K.DGLASS);panel(0,1,head,hi,0,K.GYM_TILE);return true;}
+  if(e.a[1]<-602||Math.max(ba,bc)>y+1.3){panel(0,1,low,hi,0,K.GYM_TILE);return true;}
   if(k<8){
-    panel(0,1,head,hi,0,K.BEIGE);panel(0,1,low,head,-1.5,K.DGLASS);
+    panel(0,1,head,hi,0,K.GYM_TILE);panel(0,1,low,head,-1.5,K.DGLASS);
     box(A,at(.5,-.75),head-.02,GYM_BAY+.02,.06,1.5,e.ry,K.T_WHITE,.72);
     for(const u of [.02,.5])box(A,at(u,-1.44),low,.07,head-low,.10,e.ry,K.T_GREY,.9);
     box(A,at(.5,-1.44),y+2.15,GYM_BAY,.08,.10,e.ry,K.T_GREY,.9);
@@ -790,9 +791,9 @@ function gymFootBay(A,c,pa,pc,ba,bc,y,hi,shade){
   }
   const wood=k===9||k===10,top=y+2.55;
   if(wood){panel(0,1,low,top,-.10,K.WOOD);box(A,at(.5,.02),top,GYM_BAY+.02,.12,.26,e.ry,K.T_GREY,.92);}
-  panel(0,1,wood?top:low,y+2.92,0,K.BEIGE);panel(0,1,y+3.46,hi,0,K.BEIGE);
-  if(k===10||k===12){panel(0,.14,y+2.92,y+3.46,0,K.BEIGE);panel(.86,1,y+2.92,y+3.46,0,K.BEIGE);panel(.14,.86,y+2.92,y+3.46,-.14,K.DGLASS);}
-  else panel(0,1,y+2.92,y+3.46,0,K.BEIGE);
+  panel(0,1,wood?top:low,y+2.92,0,K.GYM_TILE);panel(0,1,y+3.46,hi,0,K.GYM_TILE);
+  if(k===10||k===12){panel(0,.14,y+2.92,y+3.46,0,K.GYM_TILE);panel(.86,1,y+2.92,y+3.46,0,K.GYM_TILE);panel(.14,.86,y+2.92,y+3.46,-.14,K.DGLASS);}
+  else panel(0,1,y+2.92,y+3.46,0,K.GYM_TILE);
   return true;
 }
 // 2층: 남쪽 끝 다섯 칸은 막힌 벽에 작은 창, 다음 일곱 칸은 이어진 유리 띠, 한 칸 쉬고 북쪽 열한 칸은 벽 기둥으로 끊은 창
@@ -825,16 +826,16 @@ function gymPick(b,base){
   m.geometry=g;m.position.set(0,0,0);m.rotation.set(0,0,0);m.scale.set(1,1,1);m.updateMatrixWorld(true);b.bldGeo=null;
 }
 function gymComplex(A,b,P){
-  const spot=[78.2,-590.2],base=gh(...spot)+.12,[F1,,]=GYM_RISE,bare={h:.03,d:.01,t:K.BEIGE},none=()=>{};
+  const spot=[78.2,-590.2],base=gh(...spot)+.12,[F1,,]=GYM_RISE,bare={h:.03,d:.01,t:K.GYM_TILE},none=()=>{};
   gymPick(b,base);
-  const twin=()=>Object.assign({},b),same={streetGrade:()=>spot,bay:GYM_BAY,lower:()=>K.BEIGE,tile:()=>K.BEIGE,par:{h:.62,d:.10,t:K.BEIGE}};
+  const twin=()=>Object.assign({},b),same={streetGrade:()=>spot,bay:GYM_BAY,lower:()=>K.GYM_TILE,tile:()=>K.GYM_TILE,par:{h:.62,d:.10,t:K.GYM_TILE}};
   buildOne(A,twin(),{...same,nf:1,fh:F1,outline:()=>GYM_FOOT,par:bare,roof:none,detailBay:gymFootBay});
   buildOne(A,twin(),{...same,nf:1,fh:F1,outline:()=>GYM_END,par:bare,roof:none});
   const wing=buildOne(A,twin(),{...same,nf:1,fh:F1,y0off:F1,outline:()=>GYM_WING,detailBay:gymUpperBay});
   flat(A,GYM_WING,base+F1,K.T_WHITE,.62,true);
   // 곧은 길 쪽 선(남쪽 끝에서 북으로). s 는 OSM 꺾임점(92.1, -564.7)에서 남쪽으로 잰 거리
   const front=edgeAt(GYM_WING,1),on=(s,d)=>along(front,(31.0-s)/front.L,d);
-  for(let j=0;j<8;j++){const p=on(-23.5+5.2*j,-.37),g0=gh(...p);box(A,p,g0-.3,.66,base+F1-g0+.32,.74,front.ry,K.BEIGE,1);}
+  for(let j=0;j<8;j++){const p=on(-23.5+5.2*j,-.37),g0=gh(...p);box(A,p,g0-.3,.66,base+F1-g0+.32,.74,front.ry,K.GYM_TILE,1);}
   for(const s of [19.6,24.8]){const p=on(s,.03),g0=gh(...on(s,.6));box(A,p,g0,1.7,2.35,.10,front.ry,K.DGLASS,.9);box(A,p,g0+2.35,1.9,.14,.34,front.ry,K.T_GREY,.95);}
   sign(A,on(-13,.02),front.n,wing.YT-1.02,2.7,.9,22);
   const hall=buildOne(A,b,{...same,nf:3,fh:(GYM_RISE[1]-.62)/3,bay:4.2,outline:()=>gymOutline(GYM_HALL),detailBay:gymParkingFace,roof:K.METAL,extra:gymGallery});
@@ -859,7 +860,7 @@ function gymGallery(A,c){
   strip(-2.69,underside,span+.09,.30,3.38,K.T_GREY);
   strip(-2.69,head,span+.14,.31,3.51,K.T_WHITE);
   for(const d of [-1.02,-4.34]){
-    strip(d,base,span,.63,.14,K.BEIGE);
+    strip(d,base,span,.63,.14,K.WOOD);// 띠창 아래 갈색 판
     const n=d> -3?e.n:[-e.n[0],-e.n[1]];
     wallQ(A,along(e,l,d),along(e,r,d),n,base+.63,base+.63,head,K.DGLASS,0,1,0,.89);
     strip(d,base+1.32,span,.072,.17,K.STEEL);
@@ -2746,7 +2747,7 @@ function* build(){
     const W=WallWear.K,cls=[],put=(kind,ids)=>{for(const id of ids)cls[id]=kind;};
     put(W.BRICK,[K.BRK_WIN,K.BRK,K.BRK_SQ,K.BRK_SLIT,K.DBRK,K.DBRK_SLIT,K.DBRK_SQ,K.STUDIO_PAIR,K.EDU_BRK,K.OR_BAND,K.OR,K.OCHRE,K.STUDIO,K.HIGH_WINDOW,K.CAFE_BRICK,K.CAFE_UPPER]);
     put(W.BRICKTONE,[K.EDU]);put(W.CONC,[K.CONC,K.CONC_WIN,K.CAFE_RISER]);
-    put(W.STONE,[K.STONE_W,K.STONE,K.TEAL,K.GREY_WIN,K.BEIGE,K.BEIGE_BAND,K.SGRID,K.GSIS,K.TERRA,K.TERRA_SLIT]);
+    put(W.STONE,[K.STONE_W,K.STONE,K.TEAL,K.GREY_WIN,K.BEIGE,K.GYM_TILE,K.SGRID,K.GSIS,K.TERRA,K.TERRA_SLIT]);
     put(W.METAL,[K.METAL,K.STEEL,K.UNION_UPPER,K.T_DARK]);put(W.PAINT,[K.GP_BAND,K.CREAM_WIN,K.WP_WIN,K.WP]);put(WallWear.part(W.PAINT),[K.T_WHITE,K.T_GREY]);
     WallWear.patch(MAT,{name:"arts",cells:[8,ATLAS_ROWS],size:[3.6,3.8],inset:[.012,.012],cls});
   }
