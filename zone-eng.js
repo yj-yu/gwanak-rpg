@@ -1424,7 +1424,16 @@ function hallAndOffices(b,S,F,Tm,P,gmin,gmax,FH){
   const bottom=Math.min(...shed.map(p=>gh(...p)))-.3;
   const shedTop=tank?base+1.53*FH:top-.83;
   walls(F,shed,{Y0:bottom,FH:shedTop-bottom,BAY:tank?4.8:5.8,f0:()=>0,f1:1,
-    tile:e=>tank?(e.L>18?TL.SLOT:TL.GREY):TL.SHED,kind:0,seed:.316});
+    tile:e=>tank?(e.L>18?-1:TL.GREY):TL.SHED,kind:0,seed:.316});
+  // 42동 수조동 긴 벽(로드뷰 1198671274, 2025-07): 5m 간격 콘크리트 기둥과 보 사이를 때 탄 짙은 붉은 벽돌이 메우고 창이 없다. 위는 벽돌 난간벽
+  if(tank)for(const e of facadeEdges(shed)){
+    if(e.L<=18)continue;
+    const n=Math.round(e.L/5),bay=e.L/n;
+    for(let i=0;i<n;i++)workshopBay(F,Tm,e,i*bay,(i+1)*bay,bottom,shedTop-.7,TL.BRICK,null,.40);
+    for(let i=0;i<=n;i++)box(Tm,along(e,i/n,.10),bottom,.46,shedTop-bottom-.65,.36,e.ry,TR.W,.84);
+    box(Tm,along(e,.5,.08),shedTop-.72,e.L+.2,.74,.34,e.ry,TR.W,.88);
+    workshopBay(F,Tm,e,0,e.L,shedTop,shedTop+.75,TL.BRICK,null,.80);
+  }
   if(!tank){
     const freeShed=facadeEdges(shed).filter(e=>!(Math.abs(split(e.a))<.05&&Math.abs(split(e.c))<.05));
     const side=freeShed.filter(e=>e.n[1]>.4).sort((a,b)=>b.L-a.L)[0];
@@ -1435,7 +1444,7 @@ function hallAndOffices(b,S,F,Tm,P,gmin,gmax,FH){
         for(const t of [-.25,0,.25])box(Tm,along(side,(i+.5)/strip+win*t/side.L,.17),Math.min(shedTop-1.6,grade+1.1),.06,.78,.065,side.ry,TR.SILVER);}
     }
   }
-  roof(Tm,shed,shedTop,TR.ROOF,.85);eaveRing(Tm,shed,.22,shedTop-.17,shedTop+.18,shedTop+.18,TR.SILVER);
+  roof(Tm,shed,shedTop,TR.ROOF,.85);eaveRing(Tm,shed,.22,shedTop+(tank?.75:-.17),shedTop+(tank?.87:.18),shedTop+(tank?.05:.18),tank?TR.W:TR.SILVER);
   b.fl=S.fl;b.ground=gmin;b.top=top+S.par;b.h=register[S.id][1];b.H=b.top-gmin;b.floorSource="서울시 건축물대장 표제부";
   if(b.labelS)b.labelS.position.y=b.top+5;
   return {fl:S.fl,office:offices.length,hall:shed.length,Y0:+base.toFixed(2),openings:F.site?.count||0};
