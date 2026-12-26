@@ -16,7 +16,7 @@ function create(dong,label,kind){
   };
   const walk=(id,yaw,pitch)=>({id,walk:id,n:names[id],yaw,pitch});
   return {dong,first:true,batch:true,icon:"🍵",n:label||L("{s}동","Building {s}",dong),
-    kits:["in-food-dorm","indoor-store","indoor-fix","indoor-door","indoor-small","indoor-floor"],light:"commons-"+(side>0?"a":"b"),far:40,
+    kits:["in-food-dorm","indoor-store","indoor-fix","indoor-door","indoor-small","indoor-floor"],light:"commons-"+(side>0?"a":"b"),far:40,bake:{target:.80},
     sub:L("벽돌 기둥과 넓은 창이 있는 생활관 라운지에서 차를 우려 보세요","Brew tea in a residence lounge with brick piers and wide windows"),
     bounds:{x0:-6,x1:6,z0:-5,z1:5},h:H,
     spawn:{x:-.94*side,z:3.82,cam:-.185*side,pitch:.035},
@@ -93,11 +93,11 @@ function* lounge(c,seed,side,names,L){
   const C=(r,q,h,m,x,y,z,o)=>c.cyl(r,q,h,m,x,y,z,{...off,...o});
   const basic=(color,map=null,extra)=>new T.MeshBasicMaterial({color,map,toneMapped:false,...extra});
   const put=(id,x,y,z,o)=>c.part(id,x,y,z,{age:.06,...o});
-  const brick=c.surf("brick",{c:0x6e5d52,s:.78}),white=c.surf("paint",{c:0xefece4}),yellow=c.surf("paint",{c:0xe6c15f}),wood=c.surf("oak",{c:0x6a3a2c,tint:1,r:.10}),deck=c.surf("oak",{c:0x5a3126,tint:1}),
+  const brick=c.surf("brick",{c:0x6e5d52,s:.78}),white=c.surf("paint",{c:0xefece4}),yellow=c.surf("paint",{c:0xe6c15f}),wood=c.surf("oak",{c:0x8a5340,tint:1,r:.08}),deck=c.surf("oak",{c:0x6b3d2e,tint:1}),
     ceiling=c.surf("ceil-tile",{c:0xf1efe9}),stone=c.surf("granite",{c:0x9a9a98}),tile=c.surf("tile-white",{s:.7}),unit=c.surf("paint",{c:0xe7e5df}),dark=M(0x22252a,.55),pale=M(0xeceae4,.5);
   const [chairA,chairB,seatC]=[[0x8fc31f,0xf0c419,0x5f6a3c],[0x8fc31f,0x8fc31f,0x6b4a35],[0xf0c419,0x8fc31f,0x3d4a5c]][Math.floor(seed/2)%3];
   // 켜 둔 등: 둥근 매입등 스무 개
-  const lamp=(x,z)=>{put("downlight",x,H,z,{c:0xffffff});c.lamp(x,H-.012,z,.13,.13,{c:0xfff3e0,i:2.4,down:1});};
+  const lamp=(x,z)=>{put("downlight",x,H,z,{c:0xffffff});c.lamp(x,H-.012,z,.26,.26,{c:0xfff5e8,i:3.4,down:1});};
 
   // 바닥, 천장
   const f=c.floor(P(12,10,wood,0,0,0,{rx:-pi/2}));f.name="floor";P(12,10,ceiling,0,H,0,{rx:pi/2});
@@ -111,7 +111,7 @@ function* lounge(c,seed,side,names,L){
   for(const [a,d] of [[-6,-5.5],[-3.2,-2.6],[-.3,.3],[2.6,3.2],[5.5,6]])B(d-a,top-sill,.3,brick,(a+d)/2,(top+sill)/2,-5.15);
   B(12,.03,.36,dark,0,sill+.015,-5.0);
   cx.forEach((x,i)=>{
-    put("win-slide",x,sill+.03,-5.2,{size:[ww,top-sill-.03,1],c:0x2b2e31});c.window(x,(sill+top)/2,-5.0,ww-.1,top-sill-.1,{ry:0,sky:1.2});
+    put("win-slide",x,sill+.03,-5.2,{size:[ww,top-sill-.03,1],c:0x2b2e31});c.window(x,(sill+top)/2,-5.0,ww-.1,top-sill-.1,{ry:0,sky:.5});
     if(i===0||i===3)put("blind-slat",x,top-.58,-4.96,{size:[ww-.04,.58,1],c:0xc3c7ca});
   });
   solid(-6,6,-5,-4.72);
@@ -205,7 +205,7 @@ function* lounge(c,seed,side,names,L){
   {
     const s=b,ry=at(s),x=s*6;
     P(2.44,2.2,glow,s*5.985,1.42,-3.55,{ry});for(const [w,h,y,z] of [[2.5,.06,.33,-3.55],[2.5,.06,2.51,-3.55],[.06,2.2,1.42,-4.78],[.06,2.2,1.42,-2.32]])B(.07,h,w,dark,s*5.97,y,z);
-    put("blind-slat",s*5.93,.36,-3.55,{yaw:ry,size:[2.42,2.16,1],c:0xc6cacc});c.window(s*5.9,1.44,-3.55,2.4,2.1,{ry,sky:.35});
+    put("blind-slat",s*5.93,.36,-3.55,{yaw:ry,size:[2.42,2.16,1],c:0xc6cacc});c.window(s*5.9,1.44,-3.55,2.4,2.1,{ry,sky:.2});
     B(.14,H,.42,brick,s*5.93,H/2,-2.07);
     for(const z of [-1.22,1.22]){
       put("shelf-wood",s*5.85,0,z,{yaw:ry,size:[.9,1.9,1],c:0xb98d5f});
@@ -256,7 +256,7 @@ function* lounge(c,seed,side,names,L){
   const spill=basic(0xffffff,tex(256,64,(g,w,h)=>{g.fillStyle="#000";g.fillRect(0,0,w,h);for(const x of cx){const u=(x+6)/12*w,a=g.createLinearGradient(0,0,0,h);a.addColorStop(0,"#000");a.addColorStop(.2,"#bbb");a.addColorStop(1,"#000");g.fillStyle=a;for(let k=0;k<5;k++){g.globalAlpha=.24;g.fillRect(u-23+k*2,0,46-k*4,h);}}g.globalAlpha=1;}),{transparent:true,blending:T.AdditiveBlending,depthWrite:false});
   P(12,3.6,spill,0,.006,-2.9,{rx:-pi/2});
   function lighting(){
-    scene.background.setHex([0xe9efe6,0xf2b98a,0x2b3a63][phase]);spill.color.setHex([0x3a3426,0x7a3a14,0x14223f][phase]);glow.color.setHex([0xe6ecee,0xf0c49c,0x3c4a6a][phase]);
+    scene.background.setHex([0xe9efe6,0xf2b98a,0x2b3a63][phase]);spill.color.setHex([0x241f16,0x4a230c,0x0d172c][phase]);glow.color.setHex([0xe6ecee,0xf0c49c,0x3c4a6a][phase]);
   }
   lighting();
   const sky=[L("맑은 아침","Clear morning"),L("노을 진 관악산","Sunset over Gwanak"),L("달이 뜬 밤","Moonlit night")];

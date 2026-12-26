@@ -116,9 +116,9 @@ function dressRoom(c){
   pics.pic(1.90,0.712,"banner",-3.188,1.86,0,PI/2);
   for(let i=0;i<6;i++){const x=-2.4+i*0.5,y=1.55+(i%2)*0.05;pics.pic(0.27,0.316,"photo"+i,x,y,2.284,PI,i%2?0.06:-0.05);bits.box(0.014,0.036,0.012,0xc9a26a,x,y+0.158,2.276);}bits.box(3.0,0.004,0.004,0x5a5148,-1.15,1.735,2.282);
   put(c,"door-steel-in",3.196,0,-0.6,{yaw:-PI/2,c:0x7f8f98});put(c,"door-wood",2.2,0,2.296,{yaw:PI,c:0xa87f55});pics.pic(0.25,0.10,"b101",3.192,1.62,0.14,-PI/2);pics.pic(0.25,0.10,"b102",1.50,1.62,2.292,PI);
-  put(c,"coat-rack",2.92,0,0.55,{c:0x26282a});c.solid(2.76,3.08,0.39,0.71);put(c,"bin-office",1.42,0,2.10,{c:0x4a4d50});c.solid(1.28,1.56,1.96,2.3);put(c,"clock",0.72,2.0,2.296,{yaw:PI,c:0x232527});put(c,"switch",1.62,1.22,2.296,{yaw:PI});put(c,"outlet",-1.62,0.32,-2.297,{});
+  put(c,"coat-rack",2.92,0,0.55,{c:0x26282a});c.solid(2.76,3.08,0.39,0.71);put(c,"clock",0.72,2.0,2.296,{yaw:PI,c:0x232527});put(c,"switch",1.62,1.22,2.296,{yaw:PI});put(c,"outlet",-1.62,0.32,-2.297,{});
   const coil=new c.TH.InstancedMesh(new c.TH.TorusGeometry(0.115,0.010,6,26),c.mat(0x1b1c1e,0.6),4),mt=new c.TH.Matrix4();for(let i=0;i<4;i++)coil.setMatrixAt(i,mt.makeRotationY(PI/2+i*0.05).setPosition(3.17-i*0.018,1.62-i*0.008,1.02+(i%2)*0.02));c.add(coil,0,0,0,{cast:false});bits.box(0.06,0.02,0.02,0xc9cccd,3.17,1.735,1.03);
-  bits.mesh(new c.TH.MeshStandardMaterial({vertexColors:true,roughness:0.62}));pics.mesh(new c.TH.MeshStandardMaterial({map:sheet(c),roughness:0.7}));
+  bits.mesh(new c.TH.MeshStandardMaterial({vertexColors:true,roughness:0.62}));pics.mesh(new c.TH.MeshStandardMaterial({map:sheet(c),roughness:0.7,alphaTest:0.5}));
 }
 function buildRoom(c){
   if(window.RoomLook&&c.part)dressRoom(c);else plain(c,0xe9e2d3,[[0.85,0.42,2.1,0x6f4b36,-2.72,0.21,0],[0.22,0.55,2.1,0x6f4b36,-3.06,0.68,0],[0.62,0.36,1.1,0x7a5632,-1.55,0.18,0],[1.8,1.1,0.03,0xf4f5f3,-0.5,1.45,-2.28],[1.83,1.8,0.5,0x8fa3b3,2.0,0.9,-2.04],[0.5,0.86,0.5,0xe9e9e5,2.94,0.43,1.35],[0.04,2.1,0.9,0x7f8f98,3.18,1.05,-0.6],[0.9,2.1,0.04,0xa87f55,2.2,1.05,2.28]]);
@@ -142,7 +142,7 @@ function dressJam(c){
   const bits=pile(c),pics=pile(c),Q=c.TH;
   for(const x of [-1.8,1.8]){put(c,"light-tube",x,H,-0.35,{yaw:PI/2,c:0xeef0ee});c.lamp(x,H-0.31,-0.35,0.22,1.2,{c:0xfff3df,i:1.8,down:1});}put(c,"ac-cassette",0,H,1.35,{});put(c,"smoke",0.95,H,0.2,{});
   // 흑백 네모 흡음판 세 줄(문 자리만 비운다)
-  const tile=(x,z,yaw,i)=>{for(let r=0;r<3;r++)put(c,"foam-tile",x,0.56+r*0.5,z,{yaw,c:(i+r)%2?0x2b2d31:0xb4b6b8,far:30});};
+  const tile=(x,z,yaw,i)=>{for(let r=0;r<3;r++)put(c,"foam-tile",x,0.56+r*0.5,z,{yaw,c:(i+r)%2?0x2b2d31:0xa6a8aa,far:30});};
   for(let i=0;i<14;i++){tile(-3.25+i*0.5,b.z0,0,i);tile(-3.25+i*0.5,b.z1,PI,i);}for(let i=0;i<10;i++){const z=-2.3+i*0.5;if(z<1.4)tile(b.x0,z,PI/2,i);tile(b.x1,z,-PI/2,i);}
   band(c,0.52,0.56,c.mat(0x2a2b2e,0.7),0.004);
   // 카펫 깐 단 위의 드럼
@@ -164,7 +164,7 @@ function dressJam(c){
   // 문과 연습 중 표시등
   put(c,"door-steel-in",-3.496,0,2.0,{yaw:PI/2,c:0x59636b});pics.pic(0.25,0.10,"b102",-3.44,1.62,1.32,PI/2);put(c,"extinguisher",-3.34,0,1.30,{yaw:PI/2});c.solid(-3.5,-3.2,1.16,1.44);
   const sign=c.mat(0xf3e9e4,0.5,{emissive:0xd6362c,emissiveIntensity:0.25}),box=c.box(0.05,0.15,0.46,sign,-3.47,2.30,2.0,{cast:false});box.userData.live=true;
-  bits.mesh(new Q.MeshStandardMaterial({vertexColors:true,roughness:0.55}));pics.mesh(new Q.MeshStandardMaterial({map:sheet(c),roughness:0.7}));
+  bits.mesh(new Q.MeshStandardMaterial({vertexColors:true,roughness:0.55}));pics.mesh(new Q.MeshStandardMaterial({map:sheet(c),roughness:0.7,alphaTest:0.5}));
   let still=true;c.anim(t=>{const on=busy(),p=API.playing,beat=on?Math.abs(Math.sin(t*PI*2)):0,dr=on&&(p==="drums"||p==="all");
     if(!on&&still)return;still=!on;cym.forEach((m,i)=>{m.rotation.z=(i===1?-0.10:i===2?0.12:0)+(dr?Math.sin(t*9+i*2)*0.12:0);});
     g1.set(-3.22,0,-0.95,{s:on&&(p==="guitar"||p==="all")?1+beat*0.03:1});g2.set(3.20,0,-0.95,{s:1.08*(on&&(p==="bass"||p==="all")?1+beat*0.04:1)});sign.emissiveIntensity=on?1.6:0.25;});
