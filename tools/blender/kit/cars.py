@@ -260,7 +260,7 @@ def dp(P, tol, ml, nor=None, tn=1.):
 class Sheet:
     """펼친 평면에 선을 긋고, 선으로 나뉜 조각마다 재질을 준다"""
     # 단계별: 선의 어긋남, 선의 최대 길이, 가로 격자 어긋남과 길이, 세로 격자 어긋남과 길이, 격자점이 선에서 떨어질 거리, 법선 어긋남
-    TOL = [(.0020, .30, .0070, .70, .0055, .30, .024, .13), (.0095, .90, .024, 1.4, .016, .60, .075, .30), (.024, 1.7, .060, 2.4, .040, .9, .17, .7)]
+    TOL = [(.0020, .30, .0070, .70, .0055, .30, .024, .13), (.0095, .90, .024, 1.4, .016, .60, .075, .30), (.034, 2.0, .075, 2.6, .050, 1.0, .20, .85)]
     FINE = [(.13, .006, .06), (.26, .018, .15), (.6, .05, .4)]  # 다시 쪼개는 기준: 법선 어긋남, 자리 어긋남, 더 쪼개지 않는 길이
     def __init__(k, skin, lod): k.s, k.lod = skin, lod; k.lines, k.seeds, k.spec, k.q = [], [], {}, {"F": [], "R": []}
     def line(k, name, view, pts, kind="gap", raw=False, n=8, closed=False, tol=None):
@@ -613,7 +613,7 @@ def mirror(b, P, lod, size=(.205, .128, .105), low="#17181a", arm=(-.115, .03, -
             if f: b.raw(V, [q[::-1] for q in f], *(("plastic", low) if blk or black else ("carpaint", "@#ffffff")), smooth=70)
         if lod == 0: b.raw([(x*.90, y-.010, z*.88) for x, y, z in V[:n]], [list(range(n))[::-1]], "chrome", "#aeb8bf", smooth=5); b.raw(V[:n]+[(x*.90, y-.010, z*.88) for x, y, z in V[:n]], [(i, n+i, n+(i+1) % n, (i+1) % n) for i in range(n)], "plastic", "#101113")
         elif lod == 1: b.raw(V[:n], [list(range(n))[::-1]], "chrome", "#7d868c", smooth=5)
-        if arm:
+        if arm and lod < 2:
             x, y, z = arm; q = (-w*.30, -.045, -h*.42)
             if lod == 0: b.sweep([(.037, .006), (.022, .013), (-.030, .012), (-.037, -.004), (-.020, -.013), (.030, -.012)], [(x-.02, y, z-.004), (x, y, z), q, (q[0]+.03, q[1], q[2]+.03)], mat="plastic", color=low, up=(0, 0, 1), smooth=50, caps=False)
             else: b.sweep([(.035, .012), (-.035, .012), (-.035, -.012), (.035, -.012)], [(x-.01, y, z), (q[0]+.01, q[1], q[2]+.02)], mat="plastic", color=low, caps=False)
@@ -775,7 +775,7 @@ def arches(k, lod, d):
     gap, sq = d.get("arch", (.046, 2.0)); r = d["R"]+gap
     for i, a in enumerate(d["axles"]):
         if i in d.get("noarch", ()): continue
-        k.line(f"arch{i}", "side", circle(a, d["R"], r, -40, 220, 64, sq), "edge", raw=True, tol=(.0032, .0085, .026)[lod]); k.region(f"arch{i}", "side", (a, d["R"]+r*.6), **(dict(skip=1) if lod < 2 else dict(depth=d.get("well", .12), wall="#0a0b0c", mat="plastic", color="#0a0b0c")))
+        k.line(f"arch{i}", "side", circle(a, d["R"], r, -40, 220, 64, sq), "edge", raw=True, tol=(.0032, .0085, .036)[lod]); k.region(f"arch{i}", "side", (a, d["R"]+r*.6), **(dict(skip=1) if lod < 2 else dict(depth=d.get("well", .12), wall="#0a0b0c", mat="plastic", color="#0a0b0c")))
     b = yield
     for i in range(2):
         if i not in d.get("noarch", ()): wheelwell(b, k, f"arch{i}", lod, lipmat=("plastic", "#141517") if "clad" in d else ("carpaint", "@#ffffff"))
@@ -1141,7 +1141,7 @@ make("car-city", CITY)
 def cladding(k, lod, d):
     """바퀴 둘레와 옆 아랫단의 검은 플라스틱"""
     c = d["clad"]; r = d["R"]+d.get("arch", (.046, 2))[0]; w, z = c["w"], c["z"]; a, e = d["axles"]
-    for i, x in enumerate((a, e)): k.line(f"cl{i}", "side", circle(x, d["R"], r+w, -40, 220, 64, c.get("sq", 2.3)), "edge", raw=True, tol=(.0035, .009, .03)[lod]); k.region(f"cl{i}", "side", (x, d["R"]+r+w*.5), *[q for a_ in (0, -8, -16, -24, -32, 180, 188, 196, 204, 212) for q in circle(x, d["R"], r+w*.5, a_, a_, 1, c.get("sq", 2.3))[:1] if k.s.map("side", q)[1] > .008], mat="plastic", color="#1c1d1f", depth=-.005 if lod == 0 else 0, wall="#161718")
+    for i, x in enumerate((a, e)): k.line(f"cl{i}", "side", circle(x, d["R"], r+w, -40, 220, 64, c.get("sq", 2.3)), "edge", raw=True, tol=(.0035, .009, .042)[lod]); k.region(f"cl{i}", "side", (x, d["R"]+r+w*.5), *[q for a_ in (0, -8, -16, -24, -32, 180, 188, 196, 204, 212) for q in circle(x, d["R"], r+w*.5, a_, a_, 1, c.get("sq", 2.3))[:1] if k.s.map("side", q)[1] > .008], mat="plastic", color="#1c1d1f", depth=-.005 if lod == 0 else 0, wall="#161718")
     k.line("clS", "side", [(a+r+w*.4, z+.012), (0, z), (e-r-w*.4, z+.004)], "edge"); lo = d["doors"]["S"][1][1]
     for n, q, pc in (("clS", ((a+e)/2, lo-.045), 0), ("clS0", (d["doors"]["seed"][0][0], (lo+z)/2), 1), ("clS1", (d["doors"]["seed"][1][0], (lo+z)/2), 3))[:3 if lod < 2 and z > lo+.02 else 1]: k.region(n, "side", q, mat="plastic", color="#1c1d1f", depth=-.005 if lod == 0 else 0, wall="#161718", piece=pc)
     b = yield

@@ -118,7 +118,43 @@ diffuseColor.a=.80*pow(1.-smoothstep(-.30,.60,away),1.6);`);
   return im;
 }
 // 세워 둔 차의 도장 색은 자리로 정해진다. 문을 열어 몰고 나가도 같은 색이다.
-const paintOf=(model,p)=>window.FleetGeneric?.has(model)?FleetGeneric.colour(model,FleetSpawn.parkedPaint(p.x,p.z)):undefined;
+// 블렌더로 만든 차(fleet-kit.js)는 모양, 바퀴, 튼 앞바퀴도 자리에서 정해진다.
+const lookOf=(model,p)=>window.FleetKit?.look?.(model,p.x,p.z)||undefined;
+function paintOf(model,p){
+  const paint=window.FleetGeneric?.has(model)?FleetGeneric.colour(model,FleetSpawn.parkedPaint(p.x,p.z)):undefined;
+  return window.FleetKit?.paint?FleetKit.paint(model,lookOf(model,p),paint):paint;
+}
+// 부품 상자(kit.js)로 그리는 묶음. 옛 묶음을 대신하고, 묶음 물체(im)는 거리와 보임을 재는 표로만 남는다.
+const lots=[],kitHas=model=>!!window.FleetKit?.has(model);
+function showCar(lot,i,on){const c=lot.cars[i];for(let k=0;k<c.length;k+=2)c[k].hide(c[k+1],!on);}
+function* dress(lot){
+  const {model,items,reach}=lot,batches={},cars=[];
+  for(const [i,p] of items.entries()){
+    if(i%3===2)yield;
+    cars.push(FleetKit.place(batches,model,lookOf(model,p),p,paintOf(model,p),reach));
+    lot.cars=cars;showCar(lot,i,false);
+  }
+  yield;
+  // 자리가 다 놓이면 한 번에 바꾼다
+  if(lot.im.isInstancedMesh){lot.im.layers.mask=0;lot.im.dispose();}
+  lot.kit=true;lot.on=shown(lot.im);
+  items.forEach((p,i)=>{if(p.row){p.row.kit=true;detailed.delete(p.row);}if(lot.on&&!p.row?.taken)showCar(lot,i,true);});
+  stale=true;
+}
+function run(name,steps){
+  const advance=deadline=>{do{if(steps.next().done)return true;}while(performance.now()<deadline);return false;};
+  if(window.BuildQueue?.slices)BuildQueue.slices(name,advance);else advance(Infinity);
+}
+function kitReady(ids){
+  const own=new Set(ids),eye=window.__g?.camera?.position,todo=lots.filter(l=>!l.kit&&own.has(l.model));
+  if(!todo.length)return;
+  if(eye)todo.sort((a,b)=>Math.hypot(a.x-eye.x,a.z-eye.z)-Math.hypot(b.x-eye.x,b.z-eye.z));
+  run("kit-cars",(function*(){
+    for(const lot of todo)yield* dress(lot);
+    // 옛 자세한 묶음은 더 쓰지 않는다
+    for(const id of ids){const pool=pools.get(id);if(pool&&!lots.some(l=>l.model===id&&!l.kit)){pool.removeFromParent();pool.dispose();pools.delete(id);}}
+  })());
+}
 // 묶음(160m)은 늘 성긴 차체로 그리고, 카메라 둘레의 차만 차종마다 하나뿐인 자세한 묶음으로 옮겨 그린다.
 // 차가 몇 대 늘어도 자세한 차체는 화면 앞 몇십 대로 묶이고 그리기 호출은 차종 수만큼만 는다.
 const LITE=/[?&]gfx=low\b/.test(window.location?.search||"")||Math.min(window.innerWidth||1e4,window.innerHeight||1e4)<760;
@@ -143,7 +179,7 @@ function refine(camera,scene){
   if(!stale&&Math.hypot(x-eyeX,z-eyeZ)<4)return;
   stale=false;eyeX=x;eyeZ=z;nearby.length=0;
   for(let i=cell(x-NEAR);i<=cell(x+NEAR);i++)for(let j=cell(z-NEAR);j<=cell(z+NEAR);j++)for(const car of cells.get(i+","+j)||[]){
-    const row=car.row;if(!row||row.taken||!shown(row.im))continue;
+    const row=car.row;if(!row||row.taken||row.kit||!shown(row.im))continue;
     row.gap=Math.hypot(row.x-x,row.z-z);if(row.gap<NEAR)nearby.push(row);
   }
   nearby.sort((a,b)=>a.gap-b.gap);
@@ -157,7 +193,7 @@ function refine(camera,scene){
     pool.castShadow=pool.castShadow||row.im.castShadow;
     used.set(row.model,n+1);next.add(row);
   }
-  for(const row of detailed)if(!next.has(row)&&!row.taken){row.im.setMatrixAt(row.i,row.matrix);row.im.instanceMatrix.needsUpdate=true;}
+  for(const row of detailed)if(!next.has(row)&&!row.taken&&!row.kit){row.im.setMatrixAt(row.i,row.matrix);row.im.instanceMatrix.needsUpdate=true;}
   for(const row of next)if(!detailed.has(row)){row.im.setMatrixAt(row.i,hollow);row.im.instanceMatrix.needsUpdate=true;}
   detailed=next;
   for(const [model,pool] of pools){
@@ -172,6 +208,11 @@ setInterval(()=>{
   for(const b of patches){
     const distance=Math.hypot(camera.position.x-b.x,camera.position.z-b.z)-b.radius,visible=distance<b.far;
     if(b.mesh.visible!==visible){b.mesh.visible=visible;stale=true;}
+  }
+  for(const lot of lots){
+    if(!lot.kit)continue;
+    const on=shown(lot.im);if(on===lot.on)continue;
+    lot.on=on;lot.items.forEach((p,i)=>{if(!p.row?.taken)showCar(lot,i,on);});
   }
   if(g.scene)refine(camera,g.scene);
 },350);
@@ -203,30 +244,38 @@ function* placeSteps(parent,poses,shadow=true,reach=420,root=new T.Group()){
   }
   for(const {model,items} of batches.values()){
     yield;
-    const far=FleetModels.parkedFar?.(model),rest=far?FleetModels.parkedSurface:FleetModels.parked(model);
-    const im=new T.InstancedMesh(far||rest.geometry,far?rest:rest.material,items.length);
+    const ready=kitHas(model),far=ready?null:FleetModels.parkedFar?.(model),rest=ready?null:far?FleetModels.parkedSurface:FleetModels.parked(model);
+    const im=ready?new T.Object3D():new T.InstancedMesh(far||rest.geometry,far?rest:rest.material,items.length);
     im.name="parked-"+model;im.userData.__pfDone=true;
     im.castShadow=shadow;im.receiveShadow=true;
+    const ground=new T.Box3();
     items.forEach((p,i)=>{
       dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx||0,p.ry||0,p.rz||0,"YXZ");
-      dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);
+      dummy.updateMatrix();ground.expandByPoint(dummy.position);
+      if(ready){p.row={im,i,model,x:p.x,z:p.z,taken:false,kit:true};return;}
+      im.setMatrixAt(i,dummy.matrix);
       const finish=paintOf(model,p);if(finish!==undefined)im.setColorAt(i,paint.set(finish));
       if(far)p.row={im,i,model,x:p.x,z:p.z,matrix:dummy.matrix.clone(),paint:finish===undefined?null:paint.clone(),taken:false};
     });
-    im.computeBoundingSphere();root.add(im);
-    const {center,radius}=im.boundingSphere;
+    if(!ready)im.computeBoundingSphere();
+    root.add(im);
+    const {center,radius}=ready?ground.expandByScalar(3).getBoundingSphere(new T.Sphere()):im.boundingSphere;
     patches.push({mesh:im,x:center.x,z:center.z,far:reach,radius});stale=true;
+    const lot={model,items,reach,im,x:center.x,z:center.z,kit:false,on:false,cars:null};
+    lots.push(lot);if(ready)yield* dress(lot);
     register(items,()=>shown(im),i=>{
       const row=items[i].row,matrix=new T.Matrix4();
-      if(row){matrix.copy(row.matrix);row.taken=true;}else im.getMatrixAt(i,matrix);
+      if(row){if(row.matrix)matrix.copy(row.matrix);row.taken=true;}else im.getMatrixAt(i,matrix);
       const {floor,slot}=items[i],under=floor.mesh,shade=new T.Matrix4();under.getMatrixAt(slot,shade);
-      const mesh=FleetModels.create(model,paintOf(model,items[i]),true);
-      im.setMatrixAt(i,zero);im.instanceMatrix.needsUpdate=true;
+      const mesh=FleetModels.create(model,paintOf(model,items[i]),true,lookOf(model,items[i]));
+      const old=m=>{if(!im.isInstancedMesh||lot.kit)return;im.setMatrixAt(i,m);im.instanceMatrix.needsUpdate=true;};
+      if(lot.kit)showCar(lot,i,false);else old(zero);
       under.setMatrixAt(slot,zero);under.instanceMatrix.needsUpdate=true;
       if(row&&detailed.has(row)){stale=true;refine(window.__g.camera,window.__g.scene);}
       return {mesh,restore(){
-        mesh.removeFromParent();im.setMatrixAt(i,matrix);im.instanceMatrix.needsUpdate=true;
-        if(row){row.taken=false;detailed.delete(row);stale=true;}
+        mesh.removeFromParent();if(row)row.taken=false;
+        if(lot.kit)showCar(lot,i,lot.on);else old(matrix);
+        if(row){detailed.delete(row);stale=true;}
         under.setMatrixAt(slot,shade);under.instanceMatrix.needsUpdate=true;
       }};
     });
@@ -236,14 +285,8 @@ function* placeSteps(parent,poses,shadow=true,reach=420,root=new T.Group()){
 function place(parent,poses,shadow,far){
   const root=new T.Group(),steps=placeSteps(parent,poses,shadow,far,root);
   // Attach the lot immediately. Wait until the next slice for its first model.
-  if(!steps.next().done){
-    const advance=deadline=>{
-      do{if(steps.next().done)return true;}while(performance.now()<deadline);
-      return false;
-    };
-    if(window.BuildQueue?.slices)BuildQueue.slices("PARKED-CARS",advance);else advance(Infinity);
-  }
+  if(!steps.next().done)run("PARKED-CARS",steps);
   return root;
 }
-window.CampusCars={placeSteps,register,registerDynamic:provider=>providers.add(provider),place,syncTraffic,trafficModels,parked,candidates,id:c=>c?.id,resolve,claim,leave,release,reset};
+window.CampusCars={kitReady,placeSteps,register,registerDynamic:provider=>providers.add(provider),place,syncTraffic,trafficModels,parked,candidates,id:c=>c?.id,resolve,claim,leave,release,reset};
 })();

@@ -876,10 +876,15 @@ function classifyCoat(root,id){
   }
 }
 const generic=id=>!!window.FleetGeneric?.has(id);
-function template(id,finish){
+const kit=id=>!!window.FleetKit?.has(id);// 블렌더로 만든 모양(fleet-kit.js)을 받았는지
+function template(id,finish,look){
   const spec=specs[id];if(!spec)throw new RangeError("Unknown campus vehicle "+id);
-  const key=id+":"+(id===policeID?"default":finish??"default");let root=cache.get(key);if(root)return root;
-  root=new T.Group();root.name=id;root.userData.fleetId=id;
+  const key=id+":"+(id===policeID?"default":finish??"default")+(look&&kit(id)?":"+look.v+":"+look.w+":"+look.rim:"");let root=cache.get(key);if(root)return root;
+  root=kit(id)?FleetKit.build(id,finish,look):oldTemplate(id,finish);
+  cache.set(key,root);return root;
+}
+function oldTemplate(id,finish){
+  const spec=specs[id],root=new T.Group();root.name=id;root.userData.fleetId=id;
   let slots;
   if(id==="shuttle")slots=shuttle(root,spec,finish);
   else if(id==="pcx")slots=scooter(root,spec,finish);
@@ -890,7 +895,7 @@ function template(id,finish){
   root.userData.seats=slots;
   if(id!=="shuttle"&&id!=="cybertruck")paintNormals(root,!generic(id));
   if(!generic(id))classifyCoat(root,id);
-  cache.set(key,root);return root;
+  return root;
 }
 let prepareDoorBatch;
 const waitingDoors=[];
@@ -903,9 +908,14 @@ function batchDoorDamage(root,damaged){
   if(!r?.restModel||r.damaged===damaged)return;
   r.damaged=damaged;r.refreshDoors?.(r);
 }
-function create(id,finish,batchDoors=false){
+function create(id,finish,batchDoors=false,look){
   if(finish==null&&generic(id))finish=0xe9eae8;
-  const source=template(id,finish),model=source.clone(true);
+  const source=template(id,finish,look),model=source.clone(true);
+  if(kit(id))FleetKit.track(model);
+  else if(waitingKit&&typeof WeakRef==="function"){
+    if(waitingKit.length>300)waitingKit=waitingKit.filter(w=>w.ref.deref());
+    waitingKit.push({ref:new WeakRef(model),id,finish,look,batchDoors});
+  }
   if(id===policeID&&!window.FleetPoliceModel)loadPolice(model);
   // Police door decals move on their named parent and the patrol can upgrade in flight.
   if(batchDoors&&id!==policeID&&id!=="pcx"){
@@ -915,10 +925,45 @@ function create(id,finish,batchDoors=false){
   }
   return model;
 }
+// 블렌더 모양을 받으면 이미 나와 있는 차도 제자리에서 갈아입힌다. 연 문, 탄 사람, 이름은 그대로 둔다.
+let waitingKit=globalThis.document&&!/[?&](kit|kitcars)=0\b/.test(globalThis.location?.search||"")?[]:null;
+const oldPart=/^(body|windscreen|cabin|closed-doors|shuttle-interior|(bus-)?door-.*)$/;
+function dressKit(w){
+  const root=w.ref.deref();if(!root||root.userData.kit)return true;
+  const body=root.getObjectByName("body");
+  // 찌그러진 차와 1인칭으로 몰고 있는 차는 끝난 뒤에
+  if(root.userData.conditionHP<=70||body&&!body.visible)return false;
+  const driven=body?.material===playerSurface,r=rig(root),source=template(w.id,w.finish,w.look),fresh=source.clone(true);
+  body?.userData._wheelRelease?.();
+  for(const o of [...root.children])if(oldPart.test(o.name)){o.removeFromParent();r.parts.delete(o.name);}
+  for(const o of [...fresh.children]){root.add(o);r.parts.set(o.name,o);}
+  Object.assign(root.userData,{seats:fresh.userData.seats,wheelContact:fresh.userData.wheelContact,kit:fresh.userData.kit});
+  for(const [name,o] of r.parts)if(name.startsWith("occupant-"))o.position.fromArray(root.userData.seats[Number(name.slice(9))]||[0,.8,0]);
+  r.batch=r.panels=r.refreshDoors=null;
+  if(w.batchDoors){r.restModel=source;prepareDoorBatch?.(r);}
+  for(const [key,f] of Object.entries(r.fractions||{}))if(f)swing(r,Number(key),f);
+  if(driven)setActiveLights(root,true);
+  FleetKit.track(root);return true;
+}
+function kitReady(ids){
+  if(!waitingKit)return;
+  for(const id of ids)for(const key of [...cache.keys()])if(key.startsWith(id+":")){cache.delete(key);}
+  const own=new Set(ids),turn=waitingKit.filter(w=>own.has(w.id));waitingKit=waitingKit.filter(w=>!own.has(w.id)&&w.ref.deref());
+  // 한 프레임에 한 대씩. 지금 못 갈아입는 차는 3초 뒤에 다시 본다
+  const step=()=>{
+    const w=turn.shift();if(w&&!dressKit(w))setTimeout(()=>{turn.push(w);if(turn.length===1)step();},3000);
+    if(turn.length)(document.hidden?setTimeout:requestAnimationFrame)(step);
+  };
+  if(turn.length)step();
+  for(const m of still.splice(0)){const o=m.deref();if(!o)continue;if(!own.has(o.userData.fleetId)){still.push(m);continue;}settle(o);}
+}
+const still=[];
+// 세워만 두는 차(놀이 소품): 한 덩이 모양
+function settle(o){const lump=template(o.userData.fleetId,o.userData.finish).getObjectByName("distant");o.geometry=lump.geometry;o.material=lump.material;}
 function parkedGeometry(id,finish){
   if(id===policeID&&!window.FleetPoliceModel)loadPolice();
   const key=id+":"+(id===policeID?"default":finish??"default");if(parkedCache.has(key))return parkedCache.get(key);
-  const geo=flattenRest(template(id,finish));
+  const geo=flattenRest(kit(id)?oldTemplate(id,finish):template(id,finish));
   parkedCache.set(key,geo);return geo;
 }
 function flattenRest(model){
@@ -962,7 +1007,9 @@ function parkedFar(id){
   const geo=flattenRest(root);farCache.set(id,geo);return geo;
 }
 function parked(id,finish){
-  const m=new T.Mesh(parkedGeometry(id,finish),parkedSurface);m.name=id;m.userData.fleetId=id;m.castShadow=true;m.receiveShadow=true;return m;
+  const m=new T.Mesh(kit(id)?undefined:parkedGeometry(id,finish),parkedSurface);m.name=id;m.userData.fleetId=id;m.userData.finish=finish;m.castShadow=true;m.receiveShadow=true;
+  if(kit(id))settle(m);else if(waitingKit&&typeof WeakRef==="function")still.push(new WeakRef(m));
+  return m;
 }
 function setLights(night,brake){
   if(night!=null)fleetNight.value=clamp(night);
@@ -972,6 +1019,7 @@ function setActiveLights(root,active){
   if(!root)return;
   const from=active?surface:playerSurface,to=active?playerSurface:surface;
   root.traverse(o=>{if(o.isMesh&&o.material===from)o.material=to;});
+  window.FleetKit?.active?.(root,active);
   if(!active)fleetBrake.value=0;
 }
 function rig(root){
@@ -1006,12 +1054,16 @@ const wingAxes={
 function door(root,index,fraction){
   const r=rig(root);if(!r)return;const f=clamp(fraction);
   const bus=r.id==="shuttle",key=bus?Number(index>=10):doorIndex(r.id,index);
-  const p=bus?null:r.parts.get("door-"+key);
+  if(!bus&&!r.parts.get("door-"+key))return;
+  (r.fractions||={})[key]=f;swing(r,key,f);
+}
+function swing(r,key,f){
+  const bus=r.id==="shuttle",p=bus?null:r.parts.get("door-"+key);
   if(!bus&&!p)return;
   if(r.restModel){
     const open=r.openDoors||0,bit=1<<key;
     r.openDoors=f?open|bit:open&~bit;
-    if(r.openDoors!==open)r.refreshDoors?.(r);
+    r.refreshDoors?.(r);
   }
   if(bus){
     for(const side of [-1,1])r.parts.get("bus-door-"+key+"-"+side).rotation.y=-side*f*1.33;
@@ -1035,7 +1087,7 @@ function entry(root,index=0){
   if(r.id==="pcx")return new T.Vector3(w+.21,0,index?-.30:.11);
   const p=r.parts.get("door-"+doorIndex(r.id,index));if(!p)return null;
   if(p.userData.mode==="butterfly")return new T.Vector3(p.userData.side*(w+.33),0,seat(root,index).z);
-  const hinge=p.userData.rest||template(r.id).getObjectByName(p.name).position.toArray();
+  const hinge=p.userData.rest||(r.restModel||template(r.id)).getObjectByName(p.name).position.toArray();
   return new T.Vector3(p.userData.side*(w+.24),0,hinge[2]-(r.id==="bongo"?.52:.61));
 }
 function roof(root,fraction){
@@ -1076,5 +1128,5 @@ function occupant(root,index,visible){
   }
   if(m)m.visible=!!visible;
 }
-window.FleetModels={specs,create,parked,parkedGeometry,parkedFar,parkedSurface,enableDoorBatches,batchDoorDamage,carFx,door,doorKey,roof,thrust,occupant,seat,entry,setLights,setActiveLights};
+window.FleetModels={uniforms:{night:fleetNight,brake:fleetBrake,zero:zeroBrake},kitReady,specs,create,parked,parkedGeometry,parkedFar,parkedSurface,enableDoorBatches,batchDoorDamage,carFx,door,doorKey,roof,thrust,occupant,seat,entry,setLights,setActiveLights};
 })();

@@ -7,3 +7,4 @@
 
 ## 부품 모델
 `tools/blender/kit/*.py` 로 만든 자체 제작이다. 스캔이나 다른 저장소에서 온 것은 묶음 이름과 함께 아래에 적는다.
+- `cars.kit.gz`, `cars-lo.kit.gz`, `cars-big.kit.gz`, `cars-big-lo.kit.gz`(자동차): 모두 자체 제작(`tools/blender/kit/cars.py`). 차급의 평균 치수로 새로 그렸고 상표, 엠블럼, 번호판 글자가 없다. 밖에서 가져온 모델이나 사진은 없다.
