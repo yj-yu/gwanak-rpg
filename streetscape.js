@@ -387,10 +387,10 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
       // At an oblique zebra the two kerb landings lie at different stations along the road.
       const [bankX,bankZ]=o.banks[side>0?1:0];
       const ex=bankX+nx*side*.55,ez=bankZ+nz*side*.55;
-      for(const k of [1,-1]){const bx=ex+tx*k*(o.width/2+0.35),bz=ez+tz*k*(o.width/2+0.35);if(R.isSidewalk(bx,bz)&&!R.isRoad(bx,bz)&&!busy(bx,bz,0.3,1|4)&&!G.buildingAt(bx,bz,0.2)){bollard(bx,surf(bx,bz),bz);mark(bx,bz,0.35,1);cnt("bollard");}}
+      for(const k of [1,-1]){const bx=ex+tx*k*(o.width/2+0.35),bz=ez+tz*k*(o.width/2+0.35);if(R.isSidewalk(bx,bz)&&!R.isRoad(bx,bz)&&!shut(bx,bz)&&!busy(bx,bz,0.3,1|4)&&!G.buildingAt(bx,bz,0.2)){bollard(bx,surf(bx,bz),bz);mark(bx,bz,0.35,1);cnt("bollard");}}
       // 표지: 이 쪽 차로(진행 방향 오른쪽 = +n 쪽은 +t 방향으로 달림)로 다가오는 차가 보도록, 횡단보도 앞쪽 연석
       const dirT=side;const sx=ex+nx*side*0.2-tx*dirT*(o.width/2+1.6),sz=ez+nz*side*0.2-tz*dirT*(o.width/2+1.6);
-      if(!R.isRoad(sx,sz)&&!R.isCrosswalk(sx,sz)&&!G.buildingAt(sx,sz,0.3)&&!busy(sx,sz,0.6,1|4))sign("cross",sx,sz,-tx*dirT,-tz*dirT,2.45);}}
+      if(!R.isRoad(sx,sz)&&!R.isCrosswalk(sx,sz)&&!shut(sx,sz)&&!G.buildingAt(sx,sz,0.3)&&!busy(sx,sz,0.6,1|4))sign("cross",sx,sz,-tx*dirT,-tz*dirT,2.45);}}
 
   for(const [x,z] of R.libraryArrivalBollards||[]){
     bollard(x,R.vehH(x,z),z);
