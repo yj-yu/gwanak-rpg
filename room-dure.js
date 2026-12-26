@@ -203,7 +203,10 @@ for(const practice of [false,true]){
       }
       // 드럼과 건반. 무대와 통로가 이어지게 바닥에 바로 둔다
       const dz=-4.4+oz,kz=-4.6+oz;
-      c.part("drums",-2.56,0,dz,{c:0x1f6f63,age:.05,yaw:.12});c.part("drum-seat",-2.62,0,dz-.86,{age:.05});solid(-3.75,-1.45,dz-1.15,dz+.75);
+      c.part("drums",-2.56,0,dz,{c:0x1f6f63,age:.05});
+      const plates=[[-.80,.86,-.16,.89,0,0],[-.80,.835,-.16,.89,pi,0],[-.52,1.18,.34,1.02,.22,.17],[.62,1.10,.24,1.27,.26,-.20]].map(([x,y,z,s,rx,rz])=>{
+        const m=c.partMesh("cymbal");m.scale.setScalar(s);m.rotation.set(rx,0,rz);c.add(m,-2.56+x,y,dz+z,off);m.rotation.set(rx,0,rz);m.userData.live=true;m.userData.rx=rx;return m;});
+     c.part("drum-seat",-2.62,0,dz-.86,{age:.05});solid(-3.75,-1.45,dz-1.15,dz+.75);
       if(practice){c.part("piano-upright",2.65,0,kz-.35,{age:.05});c.part("piano-bench",2.65,0,kz+.72,{c:0x17181b,age:.05});solid(1.85,3.45,kz-.45,kz+1.0);}
       else{c.part("stage-keys",2.65,0,kz,{age:.05,yaw:-.12});c.part("drum-seat",2.72,0,kz-.72,{age:.05});c.part("amp",4.15,0,kz-.5,{yaw:-.25,age:.06});c.part("amp",-4.6,0,dz-.3,{yaw:.3,age:.06});solid(1.9,4.55,kz-1.05,kz+.32);solid(-5.0,-4.2,dz-.6,dz);}
       c.part("mic-stand",0,0,-3.35+oz,{c:0x17181a,age:.05});solid(-.16,.16,-3.51+oz,-3.19+oz);
@@ -211,6 +214,7 @@ for(const practice of [false,true]){
       function refresh(i){
         for(let j=0;j<8;j++)bulbs[j].color.setHex(j===i?0xffffed:rhythms[data.beat].includes(j)?tones[theme]:0x594343);
         if(haze){haze.color.setHex(tones[theme]);haze.opacity=i<0?.4:rhythms[data.beat].includes(i)?.95:.66;}
+        plates.forEach((m,j)=>{m.rotation.x=m.userData.rx+(i>=0&&(j<2?i%2===0:rhythms[data.beat].includes(i))?(j===1?-.05:.07):0);});
         if(wash){wash.color.setHex(tones[theme]);wash.intensity=i<0?14:rhythms[data.beat].includes(i)?26:12;}
       }
       refresh(-1);

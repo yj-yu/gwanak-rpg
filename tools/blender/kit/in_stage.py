@@ -231,17 +231,24 @@ def drum(b, r, h, at, rot, c, l, head="#ecebe6", lugs=6, head2=True):
             for i in range(lugs): a = 2*pi*(i+.5)/lugs; b.box(.014, .010, h*.50, ((r+.006)*cos(a), (r+.006)*sin(a), h*.25), (0, 0, math.degrees(a)+90), "chrome", CHR, open="+y"); b.cyl(.0025, h-.01, ((r+.009)*cos(a), (r+.009)*sin(a), .005), mat="chrome", color=CHR, n=4, caps="none")
 
 
-def cymbal(b, r, at, tilt, l, stand=True):
-    n = N3(b, 26, 13, 7); x, y, z = at
-    with b.at((x, y, z), tilt): b.lathe([(r, -.012), (r*.55, .0), (r*.20, .008), (r*.12, .022), (0, .026)], n, mat="chrome", color=BRASS, caps="none", smooth=40); b.lathe([(0, .024), (r*.12, .020), (r*.20, .006), (r*.55, -.002), (r, -.0135)], n, mat="chrome", color=BRASSD, caps="none", smooth=40)
-    if stand:
-        rod(b, (x, y, .22), (x, y, z+.05), .0085 if l < 2 else .012, N3(b, 8, 5, 3), "chrome", CHR, False)
-        for k in range(3): a = rad(90+120*k); rod(b, (x, y, .34), (x+.27*cos(a), y+.27*sin(a), .012), .007, N3(b, 6, 4, 3), "chrome", CHR, l == 0)
+def cystand(b, at, l):
+    """심벌 받침: 봉과 세 발"""
+    x, y, z = at; rod(b, (x, y, .22), (x, y, z+.05), .0085 if l < 2 else .012, N3(b, 8, 5, 3), "chrome", CHR, False)
+    for k in range(3): a = rad(90+120*k); rod(b, (x, y, .34), (x+.27*cos(a), y+.27*sin(a), .012), .007, N3(b, 6, 4, 3), "chrome", CHR, l == 0)
 
 
-@P(S, "drums", "XL", tint="통 #1f6f63(청록), #7a1f26(붉은), #1b1c20(검정)", use="드럼 세트. 앞(+z)이 객석 쪽, 의자는 drum-seat 을 z -0.62 에. 폭 1.9, 깊이 1.5m", smooth=45)
+@P(S, "cymbal", "S", use="심벌 한 장. 원점은 가운데 구멍, 지름 0.40. s 로 크기. 흔들려면 c.partMesh", ground=False, smooth=40)
 def _(b, l):
-    """드럼 세트: 큰북 0.56m, 작은북, 탐 둘, 바닥 탐, 하이햇, 심벌 둘"""
+    """심벌: 지름 0.40m 놋쇠 판, 가운데 솟은 종, 물레 자국"""
+    n = N3(b, 30, 15, 8); r = .20
+    top = [(r, -.012), (r*.86, -.0075), (r*.85, -.0066), (r*.70, -.0035), (r*.69, -.0026), (r*.45, .002), (r*.20, .008), (r*.12, .022), (.004, .026)] if l == 0 else [(r, -.012), (r*.5, .0), (r*.2, .008), (r*.12, .022), (0, .026)]
+    b.lathe(top, n, mat="chrome", color=BRASS, caps="none", smooth=30); b.lathe([(0, .024), (r*.12, .020), (r*.20, .006), (r*.55, -.002), (r, -.0135)], n, mat="chrome", color=BRASSD, caps="none", smooth=40)
+    if l == 0: b.cyl(.012, .012, (0, 0, .026), mat="fabric", color="#2a2a2a", n=8, caps="top")
+
+
+@P(S, "drums", "XL", tint="통 #1f6f63(청록), #7a1f26(붉은), #1b1c20(검정)", use="드럼 세트. 앞(+z)이 객석 쪽, 의자는 drum-seat 을 z -0.62 에. 심벌은 cymbal 을 (-.80,.86,-.16) s .89, (-.80,.835,-.16) 뒤집어, (-.52,1.18,.34) s 1.02, (.62,1.10,.24) s 1.27 에", smooth=45)
+def _(b, l):
+    """드럼 세트: 큰북 0.56m, 작은북, 탐 둘, 바닥 탐, 심벌 받침 셋(심벌 판은 cymbal 로 따로)"""
     drum(b, .28, .42, (0, .06, .285), (90, 0, 0), TINT, l, lugs=8)
     if l < 2: [b.tube([(s*.20, -.28, .12), (s*.33, -.36, .008)], .008, N3(b, 6, 4), "chrome", CHR) for s in (-1, 1)]; b.lathe([(.287, 0), (.300, .006), (.300, .030), (.287, .036)], N3(b, 26, 14), (0, .06, .285), (90, 0, 0), "carpaint", TINT, "none")
     for x, r, h in ((-.17, .127, .20), (.17, .152, .22)): drum(b, r, h, (x, -.16+.02*(x > 0), .62), (-22, 6 if x < 0 else -6, 0), TINT, l)
@@ -251,9 +258,8 @@ def _(b, l):
     for k in range(3):
         a = rad(90+120*k); rod(b, (-.44, .30, .22), (-.44+.22*cos(a), .30+.22*sin(a), .010), .007, N3(b, 6, 4, 3), "chrome", CHR); rod(b, (-.44, .30, .30), (-.44+.18*cos(a), .30+.18*sin(a), .55), .006, N3(b, 6, 4, 3), "chrome", CHR) if l < 2 else None; rod(b, (.52+.215*cos(a), .34+.215*sin(a), .36), (.52+.225*cos(a), .34+.225*sin(a), .008), .006, N3(b, 6, 4, 3), "chrome", CHR)
     rod(b, (-.44, .30, .20), (-.44, .30, .53), .011, N3(b, 8, 5, 3), "chrome", CHR)
-    cymbal(b, .178, (-.80, .16, .86), (0, 0, 0), l)
-    if l < 2: cymbal(b, .178, (-.80, .16, .835), (180, 0, 0), l, False); b.box(.085, .25, .010, (-.80, .30, .030), (6, 0, 0), "panel", "#3c3f42", bevel=.002)
-    cymbal(b, .205, (-.52, -.34, 1.18), (-14, 10, 0), l); cymbal(b, .254, (.62, -.24, 1.10), (-16, -12, 0), l)
+    for x, y, z in ((-.80, .16, .86), (-.52, -.34, 1.18), (.62, -.24, 1.10)): cystand(b, (x, y, z), l)
+    if l < 2: b.box(.085, .25, .010, (-.80, .30, .030), (6, 0, 0), "panel", "#3c3f42", bevel=.002)
     if l < 2: b.box(.085, .26, .010, (0, .48, .040), (8, 0, 0), "panel", "#3c3f42", bevel=.002); rod(b, (0, .36, .03), (0, .30, .26), .005, 5, "chrome", CHR); b.cyl(.022, .04, (0, .115, .27), (90, 0, 0), "fabric", "#e7e3d8", 8)
 
 

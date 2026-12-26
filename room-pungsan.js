@@ -15,7 +15,7 @@ const spawn={x:door,z:-2.31,cam:-1.451,pitch:-.047};
 Rooms.register("gw-pungsan",{
   n:L("풍산마당 1층 공연 준비","Pungsan Madang 1F Soundcheck"),
   sub:L("소리를 한 겹씩 더해 보세요","Build up a four-bar groove"),
-  dong:"100",icon:"🥁",floor:1,first:true,batch:true,
+  dong:"100",icon:"🥁",floor:1,first:true,batch:true,kits:["in-show","in-show-stage","indoor-fix","indoor-door"],sun:{dir:[-.34,-.62,-.71],i:1.1},
   h:5.2,far:154,bounds:{x0:-6.55,x1:12.45,z0:-9.6,z1:-.07},bg:0xc9e6f4,
   spawn,camDist:1.72,
   cams:[guide("rack",mix,1.947,.289,{x:-3,y:1.05,z:-1.5,within:3}),
@@ -29,7 +29,8 @@ Rooms.register("gw-pungsan",{
     const kit={...c,flat,night:hour<6||hour>=18,rain:PlayKit.rain(),
       jet:M(0x242735,.65),black:M(0x171c22,.6),gold:M(0xd8a358,.3,{metalness:.35}),
       silver:M(0xb1b6b8,.34,{metalness:.28}),milk:M(0xfff8e9),red:M(0xa23e27,.31),
-      plaster:M(0xefece6,1,{side:T.DoubleSide}),beam:flat(0xfffcdf)};
+      plaster:c.surf("plaster",{c:0xf0eeea}),beam:flat(0xfffcdf)};
+    kit.plaster.side=T.DoubleSide;
     hall(kit);forecourt(kit);
     const control=stage(kit);
     spot({id:"rack",n:mix,x:-.50,z:-2.09,r:.58,pick:[-1.8,.7,-1.68,1.3,1.58,1.1],
@@ -72,34 +73,10 @@ function triangles(c,mat,name){
 
 function hall(c){
   const {TH:T,scene,add,mat:M,box,cyl,tex,panel,plaster,jet,beam,flat,partition}=c;
-  scene.add(new T.HemisphereLight(0xfff9ef,0xa4978a,1.82));
-  const sun=add(new T.DirectionalLight(0xfff2dc,1.66),-3.5,6.9,8.8);
-  if(!c.low){
-    sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
-    sun.shadow.bias=-.00034;sun.shadow.normalBias=.017;
-    Object.assign(sun.shadow.camera,{left:-8,right:9,top:6,bottom:-6,near:.1,far:26});
-  }
-  add(new T.PointLight(0xfff9e6,9,8,1.62),6.4,3.6,-3.64);
-  if(c.night)sun.intensity=.26;
-  else if(c.rain)sun.intensity=.69;
-  let seed=1305;
-  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  const board=tex(512,512,(g,w,h)=>{
-    g.fillStyle="#d7cebe";g.fillRect(0,0,w,h);
-    for(let i=0;i<24;i++){
-      const y=i*h/24,tone=183+Math.floor(34*random());
-      g.fillStyle="rgb("+(tone+11)+","+tone+","+(tone-12)+")";g.fillRect(0,y,w,h/24-.46);
-      for(let n=0;n<75;n++){
-        const x=random()*w,l=12+random()*160,d=y+random()*h/24;
-        g.fillStyle=random()>.48?"#fff6e430":"#5346321d";
-        g.fillRect(x,d,l,.27+random()*.83);
-        if(x+l>w)g.fillRect(x-w,d,l,1);
-      }
-      g.fillStyle="#42301b47";g.fillRect(w*random(),y,.8,h/24);
-      g.fillStyle="#fff9ec70";g.fillRect(0,y,w,.66);
-    }
-  },7.22,3.15);
-  c.floor(panel(21.4,10.6,M(0xffffff,.56,{map:board}),3.22,0,-5.29,{rx:-pi/2}));
+  // 바닥은 옅은 회색 물결무늬 에폭시(설계사 사진)
+  c.floor(panel(21.4,10.6,c.surf("marble",{c:0xb4b4b1,s:2.6}),3.22,0,-5.29,{rx:-pi/2}));
+  // 빛: 유리벽의 하늘빛, 둥근 천창, 벽 상향등
+  c.window(0,2.1,-.02,13.6,4.0,{ry:pi,sky:1});
   const halo=tex(64,64,g=>{
     const a=g.createRadialGradient(32,32,1,32,32,31.5);
     a.addColorStop(0,"rgba(255,255,255,1)");a.addColorStop(.53,"rgba(255,255,255,.58)");
@@ -126,13 +103,14 @@ function hall(c){
   shell.finish();
   const wash=tex(768,192,(g,w,h)=>{
     const base=g.createLinearGradient(0,h,0,0);
-    for(const [q,t] of [[0,"#989085"],[.055,"#cbc4bb"],[.38,"#eae6df"],[.75,"#e9e5dd"],[1,"#b1a797"]])base.addColorStop(q,t);
+    for(const [q,t] of [[0,"#7f786e"],[.055,"#a8a299"],[.38,"#bdb8b0"],[.75,"#cbc7c0"],[1,"#a59d90"]])base.addColorStop(q,t);
     g.fillStyle=base;g.fillRect(0,0,w,h);
-    for(let i=-4;i<=8;i+=2){
-      const x=w*(i+half)/21.08;
-      const pool=g.createRadialGradient(x,h-13,1,x,h-13,43);
-      pool.addColorStop(0,"#fffce5");pool.addColorStop(.46,"#fff2c454");pool.addColorStop(1,"#fff7ed00");
-      g.fillStyle=pool;g.fillRect(x-44,h-59,88,59);
+    // 바닥 매입등이 휜 벽에 만드는 길쭉한 빛 부채
+    for(let i=-4.8;i<=9.6;i+=1.6){
+      const x=w*(i+half)/21.08;g.save();g.translate(x,h-6);g.scale(1,3.6);
+      const pool=g.createRadialGradient(0,0,1,0,0,40);
+      pool.addColorStop(0,"#fffdf0");pool.addColorStop(.30,"#fff8dfb0");pool.addColorStop(.66,"#fff4d640");pool.addColorStop(1,"#fff7ed00");
+      g.fillStyle=pool;g.fillRect(-40,-44,80,44);g.restore();
     }
   });
   const wall=triangles(c,M(0xfffcf7,.91,{map:wash,side:T.DoubleSide}),"pungsan-curve");
@@ -148,11 +126,8 @@ function hall(c){
   for(let i=-5;i<=8;i++){
     const d=rear(i)-.092;
     c.shadow(i,-d,2.88,.83);
-    if(i%2===0){
-      cyl(.085,.085,.027,jet,i,.012,-d+.11);
-      cyl(.064,.064,.008,beam,i,.028,-d+.11);
-    }
   }
+  for(let i=-4.8;i<=9.6;i+=1.6){const z=-rear(i)+.20;c.part("uplight",i,.001,z,{age:.05});c.lamp(i,.03,z,.14,.14,{c:0xfff1d8,i:1.2,up:1});}
   // Daylight through the circular rooflights. Use separate curved insets
   // so each rim follows the normal of the vault without a second camera.
   const shadeWell=M(0xbfb49e,.82,{side:T.DoubleSide});
@@ -165,18 +140,16 @@ function hall(c){
     rim.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),tilt);
     const light=cyl(r,r,.075,lens,x,h-.088,-d,{seg:32,cast:false});
     light.quaternion.copy(rim.quaternion);
+    c.lamp(x,h-.16,-d,1.7*r,1.7*r,{c:0xf6fbff,i:c.night?.6:4,down:1});
     panel(5*r,5*r,bloom,x,h-.176,-d,{rx:pi/2});
     panel(6*r,4.6*r,pool,x+.26,.013,-d+.42,{rx:-pi/2});
     cyl(1.01*r,r,.004,spot,
       x+.26,.012,-d+.42,{seg:36,cast:false}).scale.z*=.86;
   }
-  for(const [x,z] of [[-2.03,-.27],[-.18,-.27],[3.8,-.25],[5.46,-1.65],[8.17,-2.19]]){
-    c.shadow(x,z,.81,.57);
-    cyl(.125,.125,.032,jet,x,.016,z);
-    cyl(.062,.062,1.75,jet,x,.875,z);
-    cyl(.061,.061,.43,beam,x,1.95,z);
-    cyl(.066,.066,.035,jet,x,2.18,z);
-    c.solid(x-.08,x+.08,z-.08,z+.08);
+  // 검은 기둥등 여섯: 키가 1.0~2.2m 로 제각각이고 위 0.35m 가 빛난다
+  for(const [x,z,h] of [[-2.03,-.36,1.35],[-.18,-.34,2.15],[3.8,-.34,1.05],[4.55,-.62,1.75],[5.62,-1.62,2.2],[8.17,-2.19,1.45]]){
+    c.shadow(x,z,.81,.57);c.part("lamp-post",x,0,z,{size:[1,h,1],age:.05});c.solid(x-.11,x+.11,z-.11,z+.11);
+    c.lamp(x,h-.2,z,.12,.12,{c:0xfff4e2,i:.9});
   }
   stairs(c);
   entrance(c);
@@ -186,7 +159,7 @@ function hall(c){
 function stairs(c){
   const {box,panel,cyl,mat:M,tex,flat,plaster,jet,silver}=c;
   const run=.284,rise=.167,steps=17,mid=10.55,lip=-4.34;
-  const stone=M(0x918b81),sides=M(0xe5e1d7);
+  const stone=c.surf("granite",{c:0x9b978f}),sides=c.surf("terrazzo",{c:0xd2cec5});
   for(let i=0;i<steps;i++){
     const z=lip-run*(i+.5),h=rise*(i+1);
     box(1.98,h,run,stone,mid,h/2,z);
@@ -240,13 +213,12 @@ function entrance(c){
   panes.finish();
   box(12.84,.057,.068,jet,0,2.408,.021);
   box(14.57,.057,.073,jet,0,.031,.021);
-  const steel=c.mat(0x706f66,.46);
+  const steel=c.mat(0x7c7d7a,.42,{metalness:.35});
   for(const s of [-1,1]){
     const x=door+s*bay;
     box(.148,2.64,.57,steel,x,1.32,-.204);
     box(.056,2.44,.055,jet,door+s*.031,1.23,-.142);
-    box(.032,.94,.035,silver,door+s*.13,1.23,-.23);
-    for(const y of [.8,1.66])box(.023,.022,.1,silver,door+s*.13,y,-.185);
+    c.part("pull-long",door+s*.13,.62,-.165,{yaw:pi,size:[1,1.45,1],age:.05});
     box(1,.071,.07,silver,door+s*.526,.075,-.148);
     c.solid(x-.081,x+.081,-.51,0);
   }
@@ -255,6 +227,9 @@ function entrance(c){
   box(.34,.114,.012,flat(0x1b986d),door,2.6,-.565);
   for(const x of [door-.075,door+.075])box(.055,.068,.017,beam,x,2.6,-.575);
   c.shadow(door,-.06,3,.59);
+  // 문 앞 점자 블록 줄과 발판
+  const strip=c.mat(0xd8b23a,.7);for(let i=0;i<7;i++)box(.29,.006,.29,strip,door+(i-3)*.30,.004,-.86,{cast:false});
+  for(let i=0;i<7;i++)for(let j=0;j<16;j++)c.cyl(.013,.016,.005,strip,door+(i-3)*.30-.11+.073*(j%4),.009,-.86-.11+.073*(j>>2),{seg:6,cast:false});
 }
 
 
@@ -365,64 +340,19 @@ function stage(c){
     [-1.89,-1.72,1.06,1.12],[-5.74,-1.56,1.26,.94],[-1.36,-.65,1.27,.98],[-3.52,-2.02,.74,.56]]){
     c.shadow(x,z,w,d,.024);
   }
-  const skin=M(0xedeade,.69),bronze=M(0xd29940,.3,{metalness:.25});
-  function drum(x,y,z,r,depth,bass=false){
-    const o={seg:20,rx:bass?pi/2:0};
-    cyl(r,r,depth,red,x,y,z,o);
-    for(const s of [-1,1]){
-      const off=s*depth/2;
-      const disc=(r,w,k,f)=>cyl(r,r,w,k,x,y+(bass?0:off+s*f),z+(bass?off+s*f:0),o);
-      disc(r+.014,.038,silver,0);
-      disc(r-.009,.014,skin,.017);
-    }
-    for(let i=0;i<8;i++){
-      const a=2*pi*i/8,v=(r+.013)*Math.sin(a);
-      cyl(.009,.009,depth,silver,x+(r+.013)*Math.cos(a),y+(bass?v:0),z+(bass?0:v),{...o,seg:6});
-    }
-    if(!bass)stand(x,z,y-.09);
-  }
-  drum(-4.4,.374,-1.52,.338,.45,true);
-  cyl(.059,.059,.028,jet,-4.50,.239,-1.782,{rx:pi/2});
-  for(const s of [-1,1]){
-    strut([-4.4+s*.239,.311,-1.62],[-4.4+s*.45,.04,-1.73],.019);
-    drum(-4.4+s*.186,.861,-1.49,.161+.019*s,.22);
-  }
-  drum(-4.95,.55,-1.03,.228,.39);
-  drum(-3.94,.659,-1.02,.203,.15);
-  stand(-4.4,-.48,.418,jet);
-  cyl(.175,.168,.083,black,-4.4,.458,-.48);
+  const bronze=M(0xd29940,.3,{metalness:.25});
+  // 드럼 세트와 흔들리는 심벌 셋
+  const kx=-4.4,kz=-1.30;c.part("drums",kx,0,kz,{c:0x8d2b25,yaw:pi,age:.06});c.part("drum-seat",kx,0,kz+.62,{age:.06});
   const hats=[];
-  for(const [x,z,h,r] of [[-5.14,-1.88,1.24,.305],[-4.81,-.71,1.15,.23],[-3.80,-1.792,1.144,.26],[-3.63,-1.057,.915,.176]]){
-    stand(x,z,h+.032);
-    const cym=c.group(x,h,z);
-    cym.userData.live=true;
-    cyl(.058,r,.037,bronze,0,0,0,{to:cym,seg:21});
-    cyl(.021,.067,.034,gold,0,.034,0,{to:cym,seg:13});
-    if(r<.18)cyl(.175,.068,.022,bronze,x,h-.045,z);
-    hats.push(cym);
+  for(const [x,h,z,r,rx,rz] of [[.80,.86,.16,.89,0,0],[.52,1.18,-.34,1.02,-.22,-.17],[-.62,1.10,-.24,1.27,-.26,.20]]){
+    const swing=c.group(kx+x,h,kz+z);swing.userData.live=true;
+    const plate=c.partMesh("cymbal");plate.scale.setScalar(r);c.add(plate,0,0,0,{to:swing,cast:false});plate.rotation.set(rx,0,rz);hats.push(swing);
   }
-
-  const grille=M(0x34333a,.89);
-  const cabinet=(x,z,s)=>{
-    c.shadow(x,z,1.23,.96);
-    box(.66,.79,.41,black,x,.404+s,z);
-    box(.588,.69,.022,grille,x,.402+s,z-.21);
-    for(const y of [.293,.612]){
-      const r=y<.5?.197:.082;
-      cyl(r,r+.015,.049,jet,x,y+s,z-.222,{rx:pi/2});
-      cyl(r*.9,r*.81,.031,black,x,y+s,z-.24,{rx:pi/2});
-      cyl(r*.44,r*.44,.021,grille,x,y+s,z-.257,{rx:pi/2});
-    }
-    box(.099,.021,.014,silver,x,.734+s,z-.229);
-  };
-  for(const x of [-5.74,-1.36]){
-    const z=x<-5?-1.56:-.65;
-    cabinet(x,z,.03);cabinet(x,z,.835);
-  }
-  box(.87,.52,.34,jet,-2.89,.289,-.64);
-  box(.78,.381,.028,grille,-2.89,.271,-.821);
-  box(.8,.071,.04,bronze,-2.89,.512,-.825);
-  for(let i=0;i<8;i++)cyl(.013,.015,.022,black,-3.208+.067*i,.51,-.857,{rx:pi/2});
+  c.part("cymbal",kx+.80,.835,kz+.16,{q:[1,0,0,0],s:.89,age:.05});
+  // 앰프와 스피커, 마이크
+  for(const [x,z,a] of [[-5.86,-1.56,pi-.25],[-1.36,-.62,pi+.2]]){c.shadow(x,z,1.23,.96);c.part("amp",x,.02,z,{yaw:a,s:1.12,age:.07});c.part("amp",x,.62,z,{yaw:a,s:1.12,age:.07});}
+  c.part("amp",-2.89,.02,-.60,{yaw:pi,s:.95,age:.07});c.part("mic-stand",-3.52,.02,-2.10,{yaw:pi,c:0x17181a,age:.05});
+  for(const x of [-4.6,-2.6])c.part("wedge",x,.02,-2.18,{yaw:x<-4?.1:-.1,age:.06,s:.8});
   // Carved electric guitar on a stand.
   const guitar=c.group(-2.98,.379,-1.22,-.29);
   guitar.rotation.z=.16;guitar.rotation.x=.098;
@@ -453,7 +383,7 @@ function stage(c){
   cyl(.043,.034,.157,black,-3.274,1.581,-1.86,{rx:1.43});
   cyl(.047,.047,.079,silver,-3.274,1.59,-1.958,{rx:1.43});
 
-  const desk=c.group(-1.886,.958,-1.717,-1.234);
+  const grille=M(0x34333a,.89),desk=c.group(-1.886,.958,-1.717,-1.234);
   desk.rotation.x=-.415;
   stand(-1.886,-1.717,.90,black);
   const face=(x,y,z,w,h,d,m)=>box(w,h,d,m,x,y,z,{to:desk});
