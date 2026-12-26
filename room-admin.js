@@ -328,8 +328,9 @@ Rooms.register("gw-admin",{
     put("table-disc",-24.9,0,2.62,{c:0xeeeeea});put("arm-box",-25.75,0,2.62,{yaw:pi/2-.2,c:0xc9b195});put("arm-box",-24.1,0,2.75,{yaw:-pi/2+.15,c:0x3f78a8});solid(-26.2,-23.65,2.2,3.15);
     // 기둥 옆: 화분 나무와 낮은 화단, 파란 통의자와 흰 원탁, 크롬 다리 긴 의자
     put("arm-box",-23.55,0,-2.1,{yaw:pi/2-.25,c:0x3f78a8});put("table-disc",-22.7,0,-2.2,{c:0xeeeeea});put("bench-cush",-21.95,0,-2.15,{yaw:pi/2,size:[.5,1,1],c:0xe3dccb});solid(-24.0,-21.65,-2.6,-1.7);
-    for(const x of [-26.85,-27.98])put("bed-low",x,0,-1.45,{});solid(-28.6,-26.22,-1.75,-1.15);
-    ring(-34.6,-2.35,.2,[0xe3dccb,0,0xd8b9a6]);ring(-29.4,-2.72,.9,[0xd8b9a6,0xe3dccb,0]);
+    // 라운지에서 렉처홀 화면으로 바로 가는 가운데 길(x 축)은 비워 둔다
+    for(const x of [-26.26,-27.39])put("bed-low",x,0,-1.45,{});solid(-28.0,-25.65,-1.75,-1.15);
+    ring(-34.6,-2.35,.2,[0xe3dccb,0,0xd8b9a6]);ring(-30.42,-2.72,.9,[0xd8b9a6,0xe3dccb,0]);
     for(const [x,z,col] of [[-19.55,-2.6,0xe3dccb],[-18.95,-2.75,0x3f78a8]])put("pouf",x,0,z,{c:col});solid(-19.8,-18.7,-3.0,-2.35);
     put("bench-cush",axisX+3.6,0,-3.75,{size:[1.8,1,1],c:0xe3dccb});solid(axisX+2.65,axisX+4.55,-4.02,-3.48);
     for(const [x,z,s,col] of [[-23.0,3.0,1,0xb9b2a6],[-33.2,3.05,.95,0xb9b2a6],[-26.35,-2.35,.92,0xb9b2a6],[-36.3,-.15,.9,0x55585c],[-17.05,3.3,.86,0xb9b2a6],[9.6,3.1,1.05,0xb9b2a6],[-9.7,3.1,1.0,0xb9b2a6]]){put("tree-olive",x,0,z,{yaw:x*1.7,s,seed:(x*-7|0)&255,c:col});solid(x-.36,x+.36,z-.36,z+.36);}

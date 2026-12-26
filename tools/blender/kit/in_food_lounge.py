@@ -312,7 +312,7 @@ def _(b, l):
 def _(b, l):
     """검은 유리 타원 탁자: 8mm 유리, 가는 쇠막대 테와 다리 넷, 다리를 잇는 아래 테"""
     n = (36, 20, 10)[l]; E = lambda rx, ry, z: [(rx*cos(2*pi*i/n), ry*sin(2*pi*i/n), z) for i in range(n)]
-    V = E(.548, .308, .432)+E(.55, .31, .434)+E(.55, .31, .438)+E(.548, .308, .440); b.raw(V, [[j*n+i, j*n+(i+1) % n, (j+1)*n+(i+1) % n, (j+1)*n+i] for j in range(3) for i in range(n)]+[list(range(3*n, 4*n)), list(range(n))[::-1]], "plastic", "#141517", 40)
+    V = E(.548, .308, .432)+E(.55, .31, .434)+E(.55, .31, .438)+E(.548, .308, .440); b.raw(V, [[j*n+i, j*n+(i+1) % n, (j+1)*n+(i+1) % n, (j+1)*n+i] for j in range(3) for i in range(n)]+[list(range(3*n, 4*n)), list(range(n))[::-1]], "rubber", "#111214", 40)
     r = .0065; k = (6, 4, 3)[l]; b.tube([v for v in E(.50, .265, .424)], r, k, "panel", BLACK, loop=True); (l < 2) and b.tube([v for v in E(.44, .22, .12)], r*.8, k, "panel", BLACK, loop=True)
     for a in (35, 145, 215, 325): rod(b, (.50*cos(rad(a)), .265*sin(rad(a)), .424), (.47*cos(rad(a)), .245*sin(rad(a)), 0), r, k, "panel", BLACK)
 
