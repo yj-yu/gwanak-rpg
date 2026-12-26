@@ -32,8 +32,8 @@ if(!/[?&]center=0/.test(location.search)){
     if(!memo.has(k)){const h=window.__g.hAt;let y=0;for(let d=-30;d<=30;d+=10)y+=h(...at(Math.max(0,Math.min(92,k*4+d)),0))/7;memo.set(k,y+4.5);}
     return memo.get(k);};
   const deck=s=>{const k=Math.floor(s/4),f=s/4-k;return knot(k)*(1-f)+knot(k+1)*f;};
-  window.CommonsPad={at,sd,deck,e,n,s0:9,s1:86,stairs:[[29,40],[57.5,69]],covers:(x,z)=>{const [s,d]=sd(x,z);return s>5&&s<89&&d>3.9&&d<17.5;}};
-  for(const [a,b] of [[11,26],[43,54.5],[72,84]])(window.RoadSmoothPads=window.RoadSmoothPads||[]).push({name:"commons-"+a,edge:.4,level:50,poly:[at(a,16),at(b,16),at(b,36),at(a,36)],
+  window.CommonsPad={at,sd,deck,e,n,s0:9,s1:102,stairs:[[29,40],[57.5,69]],covers:(x,z)=>{const [s,d]=sd(x,z);return s>5&&s<105&&d>3.9&&d<17.5;}};
+  for(const [a,b] of [[11,26],[43,54.5],[72,97]])(window.RoadSmoothPads=window.RoadSmoothPads||[]).push({name:"commons-"+a,edge:.4,level:50,poly:[at(a,16),at(b,16),at(b,36),at(a,36)],
     levelFn:(x,z,level)=>{const g=window.__g;if(!g?.hAt)return level;const [s,d]=sd(x,z),base=g.hAt(x,z);return base+Math.max(0,deck(s)-.12-base)*(1-ease((d-17)/19));}});
 }
 const QS=new URLSearchParams(location.search);const OFF=QS.get("lm")==="0";
@@ -587,7 +587,10 @@ function guideBlocks(owner){
 let forecourt;
 const CJ=[[-99.0,160.7],[-29.1,93.2],[21.1,144.4],[-48.9,211.9],[-68.4,192.0]];
 {const st=L("chongjang",70);const ax=Math.atan2(93.2-160.7,-29.1+99.0),ca=Math.cos(ax),sa=Math.sin(ax);
-  const grass=overlay(st,CJ,"lawn",{lift:0.07,maxE:3.5,uv:(x,z)=>[(x*ca+z*sa)/10,(-x*sa+z*ca)/10]});
+  const grass=overlay(st,CJ,"lawn",{lift:0.11,maxE:window.CommonsPad?1.8:3.5,uv:(x,z)=>[(x*ca+z*sa)/10,(-x*sa+z*ca)/10]});
+  // 회랑 뒤로 돋운 가장자리는 땅 칸이 볼록해 잔디 면을 뚫고 나온다. 그 구간만 조금 더 띄운다.
+  if(window.CommonsPad){const p=grass.geometry.attributes.position;for(let i=0;i<p.count;i++){const [s,d]=CommonsPad.sd(p.getX(i),p.getZ(i));
+    p.setY(i,p.getY(i)+.2*clamp(Math.min(d-6,46-d)/8,0,1)*clamp((108-s)/6,0,1));}}
   curb(st,CJ,0.17,0.26);
   // 둘레 산책로 띠(화강석) — 잔디 바로 바깥 1.6m
   {const out=[];const cc=centroid(CJ);for(const p of CJ){const dx=p[0]-cc[0],dz=p[1]-cc[1],l=Math.hypot(dx,dz);out.push([p[0]+dx/l*2.3,p[1]+dz/l*2.3]);}

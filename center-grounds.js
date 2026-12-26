@@ -288,10 +288,10 @@ function archiveWalk(R,scene,mat){
   const y=R.groundHeight,walk=R.surfaceH||y,line=[[-33.6,-70.8],[-18.2,-46.4],[-16.7,-44.8],[-9.6,-28.2]],pts=[];
   for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.max(1,Math.round(L/2));for(let k=i>1?1:0;k<=m;k++)pts.push([a[0]+(b[0]-a[0])*k/m,a[1]+(b[1]-a[1])*k/m]);}
   const out=pts.map((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],L=Math.hypot(b[0]-a[0],b[1]-a[1]);return d=>[p[0]-(b[1]-a[1])/L*d,p[1]+(b[0]-a[0])/L*d];});
-  const TAN=lin("#a08a73"),TAN2=lin("#8f7a66");
+  const TAN=lin("#97897a"),TAN2=lin("#857769");
   R.addRoadDetailMesh("archive-walk",b=>{
     const v=(i,d,k)=>{const [x,z]=out[i](d);return b.v(x,Math.max(y(x,z)+.12,walk(x,z)+.02),z,0,1,0,d*UV,i*2*UV,...k);};
-    for(let i=1;i<out.length;i++)for(const [a,c,k] of [[3.12,4.6,TAN],[4.6,6.0,TAN],[6.0,6.3,TAN2]])b.quad(v(i-1,a,k),v(i,a,k),v(i,c,k),v(i-1,c,k),UP);
+    for(let i=1;i<out.length;i++)for(const [a,c,k] of [[2.96,4.6,TAN],[4.6,6.0,TAN],[6.0,6.3,TAN2]])b.quad(v(i-1,a,k),v(i,a,k),v(i,c,k),v(i-1,c,k),UP);
   },mat);
   const A=Solids();
   for(let i=1;i<out.length;i++){
