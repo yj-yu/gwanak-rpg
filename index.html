@@ -387,6 +387,7 @@ void gwLeafLight(IncidentLight light, vec3 point, vec3 n, vec3 eye, vec3 coat,
   window.WoodlandTrees = {material,geometry,instances,tint,bushGeometry};
 })();
 </script>
+<script src="ground-detail.js"></script><!-- 지면 디테일: CC0 잔디, 흙, 낙엽 스캔을 땅 셰이더에(textures.js 가 설치), 본문보다 먼저(바닥 캔버스 알파), ?grounddetail=0 끄기 (ground-detail.js) -->
 <script src="forest.js"></script><!-- 숲: 산과 숲은 지형 셰이더 숲 지붕(나무 오브젝트 대신), 3D 나무는 길가 띠만, 지도 밖 산 능선 띠. 본문보다 먼저(나무 솎기), ?forest=0 끄기 (forest.js) -->
 <script src="fill.js"></script><!-- 빈터 채우기: 25m 넘게 빈 잔디 공터를 숲 나무 목록에 덧붙여 채움(그리기 호출 0), 102동 정보화본부 옆 주차장(주차선, 차, 관목), forest.js 다음, 본문보다 먼저, ?fill=0 끄기 (fill.js) -->
 <script src="rpg.js"></script>
@@ -523,9 +524,10 @@ const inBounds=p=>(p[0]>X0&&p[0]<X1&&p[1]>Z0&&p[1]<Z1)||(window.Yeongeon?.active
 const MOBILE=!!window.__isMobile||Math.min(innerWidth,innerHeight)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const LOWMEM=(()=>{try{const g=JSON.parse(localStorage.getItem("gwanak.gfx.v1")||"{}");if(g.mode==="ultralow"||g.mode==="low")return true;}catch(_){}return !!(navigator.deviceMemory&&navigator.deviceMemory<=4);})();
 const TEXM=MOBILE?1024:(LOWMEM?2048:4096),ASP=(Z1-Z0)/(X1-X0),TEX=Math.round(ASP>1?TEXM/ASP:TEXM),tex=document.createElement("canvas");tex.width=TEX;tex.height=Math.round(TEX*ASP);
+/* 자연 지면은 알파 GA, 그 위에 칠한 길과 포장은 255. ground-detail.js 셰이더가 이 차이로 풀밭과 포장을 가른다 */const GA=window.GroundDetail?.ALPHA??255;
 const tc=tex.getContext("2d"),sx=TEX/(X1-X0),sz=tex.height/(Z1-Z0);
 const TX=x=>(x-X0)*sx,TZ=z=>(z-Z0)*sz;
-{const soilColors={10:[100,125,81],20:[125,149,101],30:[154,177,121],40:[154,157,111],50:[170,165,151],60:[155,150,135],80:[103,151,166],90:[128,150,113]};
+{const soilColors={10:[100,125,81],20:[125,149,101],30:[146,157,104],40:[154,157,111],50:[147,143,108],60:[155,150,135],80:[103,151,166],90:[128,150,113]};
   const R=288,RZ=Math.round(R*tex.height/TEX),sm=document.createElement("canvas");sm.width=R;sm.height=RZ;const c=sm.getContext("2d",{willReadFrequently:true});
   if(D.canopyImage)c.drawImage(D.canopyImage,0,0,R,RZ);
   const img=c.getImageData(0,0,R,RZ),d=img.data;
@@ -536,7 +538,7 @@ const TX=x=>(x-X0)*sx,TZ=z=>(z-Z0)*sz;
     if(kind===10&&D.canopyImage){
       // Preserve the local stand's colour. Some edge pixels also contain a bright roof.
       r=.18*r+.82*Math.min(118,d[k]);g=.18*g+.82*Math.min(135,d[k+1]);b=.18*b+.82*Math.min(114,d[k+2]);
-    }else{r+=sh*24;g+=sh*23;b+=sh*17;}d[k]=r;d[k+1]=g;d[k+2]=b;d[k+3]=255;}
+    }else{r+=sh*24;g+=sh*23;b+=sh*17;}d[k]=r;d[k+1]=g;d[k+2]=b;d[k+3]=GA;}
   c.putImageData(img,0,0);tc.imageSmoothingEnabled=true;tc.drawImage(sm,0,0,TEX,tex.height);sm.width=sm.height=0;}
 /* 잔디밭(grass, park, garden)은 바탕 땅(158,176,130)보다 밝은 연두(#a3c47f)라 정문 예술 공원, 버들골, 수목원이 넓게 형광빛이었다(매시간 17회차). 바탕보다 조금 더 푸르되 밝기는 비슷하게 */
 const ACOL={wood:"#5d7d4c",forest:"#5d7d4c",scrub:"#7c9660",shrubbery:"#7f9e62",grass:"#8fae72",park:"#8cab70",garden:"#91b075",pitch:"#7fae6a",stadium:"#c9b48a",water:"#6aa6c8",swimming_pool:"#77c0dc",square:"#938d80",parking:"#bdb9b0",residential:null,school:null,industrial:"#b9b2a6",university:null};
@@ -556,7 +558,7 @@ for(const a of D.a){const col=ACOL[a.t];if(!col||!a.p.some(inBounds)||stadiumPol
     a.p.forEach(([x,z],i)=>i?fallsMapWater.lineTo(x,z):fallsMapWater.moveTo(x,z));fallsMapWater.closePath();
     continue;
   }
-  tc.fillStyle=a.t==="water"&&a.n==="도림천"?"#657e76":col;poly(a.p);tc.fill();
+  tc.fillStyle=a.t==="water"&&a.n==="도림천"?"#657e76":col;poly(a.p);if(a.t==="grass"&&GA<255){tc.globalCompositeOperation="destination-out";tc.fill();tc.globalCompositeOperation="source-over";tc.globalAlpha=GA/255;tc.fill();tc.globalAlpha=1;}else tc.fill();
   if(a.t==="pitch"||a.t==="stadium"){tc.strokeStyle="#f2eee0aa";tc.lineWidth=1.2;tc.stroke();}}
 // Bake the surveyed outlines into the minimap and the ground seen beyond sports LOD.
 if(stadiumPads.length){
@@ -600,7 +602,7 @@ if(practice){
     const grit=(grain-.5)*10+(noise(x*.44,z*.41)-.5)*10;
     // The terrain shader reads the red–green difference as local weed cover.
     pixels.data[k]=160-47*grass+grit;pixels.data[k+1]=155-22*grass+grit;
-    pixels.data[k+2]=147-47*grass+grit;pixels.data[k+3]=250;
+    pixels.data[k+2]=147-47*grass+grit;pixels.data[k+3]=window.GroundDetail?.PRACTICE_ALPHA??250;
   }
   ctx.putImageData(pixels,0,0);tc.save();poly(practice.P);tc.clip();
   tc.globalCompositeOperation="copy";
@@ -667,11 +669,11 @@ tc.fill();
 
 // 건물 발치의 접지 그림자(앰비언트 오클루전 흉내): 건물 윤곽을 흐리게 어둡게 깐다
 /* 흐림(blur)은 큰 캔버스에서 비싸므로(4096px에 건물 수백 개) 1/2~1/4 크기 캔버스에 같은 반경으로 흐린 뒤 늘려 덮는다. 부드러운 그림자라 결과는 거의 같다. ?groundao=full 이면 예전 방식 */
-if(new URLSearchParams(location.search).get("groundao")==="full"){tc.save();tc.filter=`blur(${Math.max(2,4*sx)}px)`;tc.fillStyle="rgba(20,24,18,0.42)";for(const b of D.b){if(!b.p.some(inBounds))continue;tc.beginPath();b.p.forEach((p,i)=>i?tc.lineTo(TX(p[0]),TZ(p[1])):tc.moveTo(TX(p[0]),TZ(p[1])));tc.closePath();tc.fill();}tc.restore();}
+if(new URLSearchParams(location.search).get("groundao")==="full"){tc.save();tc.globalCompositeOperation="source-atop";tc.filter=`blur(${Math.max(2,4*sx)}px)`;tc.fillStyle="rgba(20,24,18,0.42)";for(const b of D.b){if(!b.p.some(inBounds))continue;tc.beginPath();b.p.forEach((p,i)=>i?tc.lineTo(TX(p[0]),TZ(p[1])):tc.moveTo(TX(p[0]),TZ(p[1])));tc.closePath();tc.fill();}tc.restore();}
 else{const bl=Math.max(2,4*sx),k=bl>=6?4:2,ao=document.createElement("canvas");ao.width=Math.ceil(TEX/k);ao.height=Math.ceil(tex.height/k);const ac=ao.getContext("2d"),kx=sx/k,kz=sz/k;
   ac.filter=`blur(${bl/k}px)`;ac.fillStyle="rgba(20,24,18,0.42)";ac.beginPath();
   for(const b of D.b){if(!b.p.some(inBounds))continue;b.p.forEach((p,i)=>i?ac.lineTo((p[0]-X0)*kx,(p[1]-Z0)*kz):ac.moveTo((p[0]-X0)*kx,(p[1]-Z0)*kz));ac.closePath();}ac.fill();
-  tc.save();tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality="high";tc.drawImage(ao,0,0,TEX,tex.height);tc.restore();ao.width=ao.height=0;}
+  tc.save();tc.globalCompositeOperation="source-atop";tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality="high";tc.drawImage(ao,0,0,TEX,tex.height);tc.restore();ao.width=ao.height=0;}
 /* ───────── three.js 장면 ───────── */
 const canvas=$("c"),renderer=new THREE.WebGLRenderer({canvas,antialias:!MOBILE,powerPreference:"high-performance"});
 renderer.setPixelRatio(Math.min(MOBILE?1:2,devicePixelRatio||1));renderer.shadowMap.enabled=true;renderer.shadowMap.type=MOBILE?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
@@ -1765,6 +1767,7 @@ function paintMiniBase(ctx,W,H,x,z){
   const k=miniScale;
   ctx.fillStyle="#22313d";ctx.fillRect(0,0,W,H);
   const w=W*sx/k,h=H*sz/k;
+  ctx.fillStyle="#9a9f7e";ctx.fillRect((X0-x)*k+W/2,(Z0-z)*k+H/2,(X1-X0)*k,(Z1-Z0)*k); // 자연 지면의 반투명 밑색
   ctx.drawImage(tex,TX(x)-w/2,TZ(z)-h/2,w,h,0,0,W,H);
   ctx.save();ctx.setTransform(k,0,0,k,W/2-x*k,H/2-z*k);
   if(fallsMapWater){ctx.fillStyle=ACOL.water;ctx.fill(fallsMapWater);}

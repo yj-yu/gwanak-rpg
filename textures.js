@@ -56,6 +56,15 @@ async function roofs(G){
 async function ground(G){
   let gm=null;G.scene.traverse(o=>{if(gm||!o.isMesh||!o.geometry||!o.geometry.parameters)return;const p=o.geometry.parameters;if(o.geometry.type==="PlaneGeometry"&&p.width>800&&p.height>800&&o.material&&o.material.map)gm=o;});
   if(!gm)return;
+  const GD=window.GroundDetail;
+  if(GD&&!GD.off){
+    const tiles=async U=>{ // 도로(roads.js)와 같은 스캔. 칠한 주차장과 마당에 쓴다
+      if(U.dAsph.value)return true;
+      const pair=await Promise.all([load("tex/asphalt.jpg"),load("tex/paver.jpg")]);if(pair.some(x=>!x))return false;
+      const [a,p]=pair.map(im=>{const t=new T.Texture(im);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.max(1,Math.min(8,G.renderer.capabilities.getMaxAnisotropy()));t.needsUpdate=true;return t;});
+      U.dAsph.value=a;U.dPave.value=p;return true;};
+    try{if(await GD.install(G,gm,tiles)){API.groundUniforms=GD.uniforms;GD.uniforms.dDry.value=API.dry||0;API.stats.ground=true;return;}}catch(e){console.warn("[textures] ground-detail",e);}
+  }
   const ims=await Promise.all(["asphalt","paver","grass","forest"].map(n=>load("tex/"+n+".jpg")));if(ims.some(x=>!x))return;
   const anisotropy=Math.max(1,Math.min(8,G.renderer.capabilities.getMaxAnisotropy()));
   const tx=ims.map(im=>{const t=new T.Texture(im);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=anisotropy;t.needsUpdate=true;return t;});
@@ -140,7 +149,7 @@ async function ground(G){
   c*=1.0+clamp((dFdx(mL)+dFdy(mL))*1.35,-0.11,0.11)*(green+walk*0.9)*dAmt;}
  // The practice pitch carries an almost opaque mask in the campus canvas.
  // Blend worn soil and weeds continuously across intermediate pavement colours.
- if(sampledDiffuseColor.a<.997){
+ if(sampledDiffuseColor.a<.80||(sampledDiffuseColor.a>.965&&sampledDiffuseColor.a<.997)){ // 두 번째 조건은 ?grounddetail=0
    float cover=clamp((s.g-s.r+.0196)*10.2,0.0,1.0);
    float sprigs=smoothstep(.07,.93,cover+(gdN(vWXZ*3.1)-.5)*.55);
    vec3 earth=vec3(.29,.271,.247)*(.83+.54*grit);
