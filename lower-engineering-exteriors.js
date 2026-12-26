@@ -1,5 +1,5 @@
 /* Road-facing screens and entrances in the lower engineering campus. */
-window.LowerEngineeringExteriors=function({TR,TL,facadeEdges,along,workshopBay,cladding,box,fbox,incline,signQuad,panelTilt,gh,roof,eaveRing,trimPlan,quad,tri,trimUV,tileUV,chemicalInstituteEntry}){
+window.LowerEngineeringExteriors=function({stairWall35,TR,TL,facadeEdges,along,workshopBay,cladding,box,fbox,incline,signQuad,panelTilt,gh,roof,eaveRing,trimPlan,quad,tri,trimUV,tileUV,chemicalInstituteEntry}){
 function lowerCampusFront(S,F,Tm,I){
   const {P,Y0,YT,FH}=I;
   const pane=(e,from,to,y,wall,left,right,bottom,top,metal=TR.W,divisions=[.5])=>
@@ -21,6 +21,13 @@ function lowerCampusFront(S,F,Tm,I){
           depth:.11,frame:.067,verticals:[.48],horizontals:[.73],metal:TR.SILVER,glassTile:TL.GREYR});
         if(i%3!==0)for(let j=0;j<7;j++)box(Tm,along(e,(i+.48)/bayCount,.24),y+.61+j*.40,bay*.83,.074,.18,e.ry,TR.SILVER,.89);
       }
+    }else if(S.id==="35"&&stairWall35(e)){
+      // 창 없는 연보랏빛 회색 계단실이 본채 지붕보다 한 층 남짓 높이 솟는다.
+      const tint=[.66,.64,.69],top=YT+4.7,ground=Math.min(gh(...along(e,0,.5)),gh(...along(e,1,.5)))-.5;
+      const back=along(e,.52,-4.1),side=along(e,-.02,-4.6),Q=[e.a,e.c,back,side];
+      cladding(F,e,0,1,Math.min(Y0,ground),YT,TL.WHITE,.03,tint);
+      for(const q of facadeEdges(Q))cladding(F,q,0,1,YT-.1,top,TL.WHITE,.02,tint);
+      roof(Tm,Q,top,TR.ROOF,.86);eaveRing(Tm,Q,.06,top-.02,top+.16,top+.1,TR.SILVER);
     }else if(S.id==="37"){
       if(e.n[1]>.90){
         for(let j=0;j<S.fl;j++){

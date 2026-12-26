@@ -617,6 +617,8 @@ function multimediaOutline(P){
   }
   return result;
 }
+// 35동 동쪽 면에서 비스듬히 튀어나온 계단실 벽(카카오 로드뷰 1213022443)
+const stairWall35=e=>e.n[0]>.6&&e.n[1]<-.4&&e.L>8;
 const multimediaRoadFace=e=>e.n[0]>.45||e.n[1]<-.7;
 function multimediaOpenFloor(P,Y0,FH){
   let sum=0,n=0;for(const e of facadeEdges(P))if(multimediaRoadFace(e)){sum+=gh(...along(e,.5,.8))*e.L;n+=e.L;}
@@ -632,14 +634,14 @@ function retailCorner(P){
   return [...P.slice(0,i),...bend,...P.slice(i+1)];
 }
 // 창 위나 양옆의 판재를 실물 판 크기로 분할해 아틀라스와 야간 창의 경계를 맞춘다.
-function cladding(F,edge,start,end,bottom,top,tile,offset=0.13){
+function cladding(F,edge,start,end,bottom,top,tile,offset=0.13,shade=0.94){
   const nx=edge.n[0],nz=edge.n[1],columns=Math.max(1,Math.round(edge.L*(end-start)/3.6));
   const rows=Math.max(1,Math.round((top-bottom)/3.8));
   for(let i=0;i<columns;i++)for(let j=0;j<rows;j++){
     const vertex=(u,v)=>{
       const p=along(edge,start+(end-start)*(i+u)/columns,offset);
       const uv=tileUV(tile,u,v);
-      return [p[0],bottom+(top-bottom)*(j+v)/rows,p[1],nx,0,nz,uv[0],uv[1],0.94];
+      return [p[0],bottom+(top-bottom)*(j+v)/rows,p[1],nx,0,nz,uv[0],uv[1],shade];
     };
     quad(F,vertex(0,0),vertex(1,0),vertex(1,1),vertex(0,1));
   }
@@ -1312,6 +1314,25 @@ function trimPlan(P, distance){
   }
   return clean(out);
 }
+// 133동 도로 쪽 현관: 비탈을 따라 오르는 넓은 돌계단과 낮은 돌 난간, 기둥 둘이 받친 흰 지붕, 유리문.
+// 디딤판은 땅에 붙여 걷는 높이와 어긋나지 않게 한다(카카오 로드뷰 1213023175).
+function entrance133(F,Tm,e,flip){
+  const mid=flip?.45:.55,half=3.5/e.L,rows=4,run=1.05,stone=[.74,.72,.69],grade=(t,d)=>gh(...along(e,t,d));
+  for(let i=0;i<rows;i++){
+    const far=.25+(rows-i)*run,near=far-run,y=Math.max(...[-1,0,1].map(k=>Math.max(grade(mid+k*half,far),grade(mid+k*half,near))))+.05;
+    box(Tm,along(e,mid,(far+near)/2),y-.75,2*half*e.L,.75,run+.02,e.ry,TR.W,stone);
+  }
+  const floor=Math.max(grade(mid-half,.5),grade(mid+half,.5))+.05,head=floor+3.05;
+  for(const k of [-1,1]){
+    const t=mid+k*(half+.22/e.L);
+    for(let i=0;i<3;i++){const d=.92+i*1.44,y=grade(t,d);box(Tm,along(e,t,d),y-.4,.42,1.12,1.46,e.ry,TR.W,[.80,.78,.75]);}
+    const p=along(e,mid+k*(half-.35/e.L),3.15),y=gh(...p)-.3;
+    roundPier(Tm,p,y,head+.02,.22);
+  }
+  box(Tm,along(e,mid,1.9),head,2*half*e.L+1.5,.42,3.8,e.ry,TR.W,1.04);
+  box(Tm,along(e,mid,3.82),head+.05,2*half*e.L+1.54,.32,.05,e.ry,TR.SILVER,.95);
+  cladding(F,e,mid-half*.86,mid+half*.86,floor-.05,head,TL.STORE,.05,.98);
+}
 function terraced133(b,S,F,Tm,P,gmin,gmax,FH){
   const e=longest(P),d=[(e.c[0]-e.a[0])/e.L,(e.c[1]-e.a[1])/e.L];
   if(d[1]<0){d[0]*=-1;d[1]*=-1;}
@@ -1339,7 +1360,7 @@ function terraced133(b,S,F,Tm,P,gmin,gmax,FH){
   }
   const street=facadeEdges(P).filter(edge=>edge.n[0]<-.78).sort((a,b)=>b.L-a.L)[0];
   if(street){
-    const start=.12,end=.78,span=(end-start)*street.L,mid=(start+end)*.5;
+    const north=street.a[1]<street.c[1]?0:1,start=north?.60:.02,end=north?.98:.40,span=(end-start)*street.L,mid=(start+end)*.5;
     // 주차면 높이에서 사람 키 위. 비탈 위쪽 끝은 벽과 땅 사이로 묻힌다
     const ground=Math.min(...[start,mid,end].map(t=>gh(...along(street,t,2.4)))),cap=ground+3.25;
     const roofPoint=(t,d)=>{
@@ -1352,6 +1373,7 @@ function terraced133(b,S,F,Tm,P,gmin,gmax,FH){
       const p=along(street,t,1.95),y=gh(...p)-.10;if(cap-y<1.2)continue;
       box(Tm,p,y,.095,Math.max(.35,cap-.82-y),.095,street.ry,TR.DARK);
     }
+    entrance133(F,Tm,street,north);
   }
   b.fl=6;b.h=b.H=26.55;b.ground=gmin;b.top=base+b.h;b.floorSource="서울시 건축물대장 표제부";
   if(b.labelS)b.labelS.position.y=b.top+5;
@@ -1805,7 +1827,7 @@ function* buildOne(b,S,F,Tm){
     if(XTRA.lowerCampusFront&&S.id==="37"&&e.n[1]>.90)return -1;
     if(XTRA.lowerCampusFront&&S.id==="41"&&e.n[0]<-.92)return -1;
     if(XTRA.lowerCampusFront&&S.id==="42-1"&&e.n[1]<-.90)return -1;
-    if(XTRA.lowerCampusFront&&S.id==="35"&&e.n[1]<-.85)return -1;
+    if(XTRA.lowerCampusFront&&S.id==="35"&&(e.n[1]<-.85||stairWall35(e)))return -1;
     if(f<0)return S.daylightBasement?TL.GDARK:(S.pil?TL.STORE:TL.BASE);
     if(S.id==="42-1"){
       // The high test chamber has grey blind panels and a narrow horizontal
@@ -2278,7 +2300,7 @@ const XTRA={
     for(let k=0;k<bays;k++){
       const slit=k<6?{left:w*.14,right:w*.83,bottom:ledge-I.Y0-1.56,top:ledge-I.Y0-.77,
         depth:.14,frame:.045,frameDepth:.06,verticals:[.5],metal:TR.DARK,glassTile:TL.GDARK}:null;
-      workshopBay(F,Tm,back,k*w,(k+1)*w,I.Y0,ledge,TL.BRICK,slit,[.36,.33,.34]);
+      workshopBay(F,Tm,back,k*w,(k+1)*w,I.Y0,ledge,TL.DBRICK,slit,[.62,.45,.39]);// 거의 검게 보이는 짙은 갈색 벽돌
     }
     // 남쪽 날개 아래에는 주차로의 높은 쪽 끝에서도 보이는 열린 기둥과 천장이 있다.
     const annex=strip(east,south,1,0),recess=strip(east,south,1,-3.15);
@@ -2451,7 +2473,7 @@ function cameraDistance(b){
 }
 function* build(finishes){
   gh=(window.Roads&&Roads.groundHeight)?Roads.groundHeight:G.hAt;
-  if(window.LowerEngineeringExteriors)Object.assign(XTRA,LowerEngineeringExteriors({TR,TL,facadeEdges,along,workshopBay,cladding,box,fbox,incline,signQuad,panelTilt,gh,roof,eaveRing,trimPlan,quad,tri,trimUV,tileUV,chemicalInstituteEntry}));
+  if(window.LowerEngineeringExteriors)Object.assign(XTRA,LowerEngineeringExteriors({stairWall35,TR,TL,facadeEdges,along,workshopBay,cladding,box,fbox,incline,signQuad,panelTilt,gh,roof,eaveRing,trimPlan,quad,tri,trimUV,tileUV,chemicalInstituteEntry}));
   const SW=MOBILE?512:2048,fa=yield* facadeAtlas(SW);
   const trimT=trimAtlas(MOBILE?256:1024,finishes);
   yield;
@@ -2503,6 +2525,9 @@ function* build(finishes){
   // Preserve the plaza and terrain-dependent walk surfaces irrespective of detail range.
   API.stats.plaza=plaza(CL[0].Tm);yield;
   API.stats.hayu=pavilion(CL[0].Tm,G.B.find(b=>b.dong==="39"));yield;
+  // 36동과 39동 사이 큰길의 남쪽 느티나무 줄(카카오 로드뷰 1213022423). 길과 건물 사이가 3m 라 단장 엔진이 심지 못한다.
+  if(window.NatureKit?.plantTrees)for(const mesh of NatureKit.plantTrees([[17,8.6],[28,9.4],[39,8.8],[50,9.6],[60.5,8.4]].map(([x,h])=>{
+    const z=752.9-.1127*(x-4);return {sp:"zelkova",x,y:gh(x,z)-.12,z,h,w:5.6};}),{name:"zone-eng-street"}))G.scene.add(mesh);
   const meshes=[],levels=[],range=MOBILE?75:125;
   for(const [i,C] of CL.entries()){
     if(!C.members.length)continue;
