@@ -83,9 +83,9 @@ class Group{
       const g=it.r.o.geometry,ix=g.index?.array,n0=g.attributes.position.count,end=Math.min(it.start+it.count,ix?ix.length:n0);it.count=Math.max(0,end-it.start);
       // 정점 묶음 하나를 여러 메시가 나눠 쓰는 일이 많다(산비탈, 땅 조각). 쓰는 정점만 옮기지 않으면 같은 정점이 수십 번 겹친다
       const whole=it.r.parts.length===1&&n0*3<it.count;
-      if(ix&&!whole){const map=new Int32Array(n0).fill(-1),use=[];const out=new Uint32Array(it.count);for(let i=0;i<it.count;i++){const v=ix[it.start+i];let k=map[v];if(k<0){k=map[v]=use.length;use.push(v);}out[i]=k;}it.use=use;it.ix=out;it.nv=use.length;if(it.r.parts.length===1&&it.start===0&&it.count===ix.length&&use.length===n0){let k=0;while(k<n0&&use[k]===k)k++;it.same=k===n0;}}
-      else if(ix){it.use=null;it.ix=ix;it.nv=n0;it.ix0=it.start;it.same=it.start===0&&it.count===ix.length;}
-      else{it.use=null;it.from=it.start;it.nv=it.count;it.ix=null;it.same=it.r.parts.length===1&&it.start===0&&it.count===n0;}
+      if(ix&&!whole){const map=new Int32Array(n0).fill(-1),use=[];const out=new Uint32Array(it.count);for(let i=0;i<it.count;i++){const v=ix[it.start+i];let k=map[v];if(k<0){k=map[v]=use.length;use.push(v);}out[i]=k;}it.use=use;it.ix=out;it.nv=use.length;it.map=runOf(use,n0);}
+      else if(ix){it.use=null;it.ix=ix;it.nv=n0;it.ix0=it.start;it.map=0;}
+      else{it.use=null;it.from=it.start;it.nv=it.count;it.ix=null;it.map=it.start;}
       it.vb=nv;it.ib=ni;nv+=it.nv;ni+=it.count;
       if(performance.now()>API._until)yield;
     }
@@ -176,8 +176,21 @@ trash.push(r);}
 }
 const trash=[];// 원래 정점 버퍼는 묶음이 자리 잡은 뒤 조금씩 그림칩에서 내린다. 다시 그리게 되면 three 가 올린다
 function sweep(){for(let i=0;i<3&&trash.length;i++){const r=trash.shift();if(!r.on||r.freed)continue;if((uses.get(r.g)||1)>1)continue;r.freed=1;adopt(r);r.g.dispose();}}
-// 묶음이 같은 정점을 같은 차례로 갖고 있으면 원래 배열은 놓는다. 다시 읽으면 묶음의 버퍼에서 되살린다(mem-diet.js)
-function adopt(r){const it=r.parts[0],D=window.MemDiet;if(!D||D.off||r.parts.length!==1||!it.same||!it.g.ready)return;const g=r.g,O=it.g.out,m={};for(const k of it.g.names){const a=g.attributes[k],o=O[k],z=a.itemSize;m[k]={buf:o.b,at:it.vb*o.stride,n:it.nv*z,K:AR(a).constructor,q:o.q};}if(g.index)m.index={buf:it.g.ib,at:it.ib*4,n:it.count,K:AR(g.index).constructor,sub:it.vb};D.adopt(g,m);}
+// 묶음이 정점을 모두 갖고 있으니 원래 배열은 놓는다. 다시 읽으면 묶음의 버퍼에서 되살린다(mem-diet.js)
+function adopt(r){
+  const D=window.MemDiet,g=r.g,P=r.parts,n0=g.attributes.position.count,x=g.index,xn=x?x.count:n0;if(!D||D.off||!P.every(it=>it.g.ready&&it.map!==undefined)||P.reduce((a,it)=>a+it.count,0)<xn)return;
+  const m={};for(const k of P[0].g.names){const a=g.attributes[k],z=a.itemSize,K=AR(a).constructor;
+    m[k]=()=>{const o=new K(n0*z);for(const it of P){const d=fetch(it,k,z,K),q=it.map;if(typeof q==="number"){o.set(d,q*z);continue;}for(let v=0;v<q.length;v++)for(let c=0;c<z;c++)o[q[v]*z+c]=d[v*z+c];}return o;};}
+  if(x){const K=AR(x).constructor,n=AR(x).length;m.index=()=>{const o=new K(n);for(const it of P){const d=D.readBuf(it.g.ib,it.ib*4,it.count,Uint32Array),q=it.map,num=typeof q==="number";for(let i=0;i<d.length;i++){const v=d[i]-it.vb;o[it.start+i]=num?q+v:q[v];}}return o;};}
+  D.adopt(g,m);}
+// 묶음에 담은 형식에서 원래 형식으로
+function fetch(it,k,z,K){const o=it.g.out[k],D=window.MemDiet,n=it.nv,at=it.vb*o.stride,F=K===Float32Array;
+  if(o.q==="n"){const s=D.readBuf(o.b,at,n*4,Int8Array),d=new K(n*3);for(let i=0;i<n;i++)for(let c=0;c<3;c++)d[i*3+c]=F?s[i*4+c]/127:s[i*4+c];return d;}
+  if(o.q==="c"&&F){const s=D.readBuf(o.b,at,n*3,Uint16Array),d=new K(n*3);for(let i=0;i<d.length;i++)d[i]=T.DataUtils.fromHalfFloat(s[i]);return d;}
+  if(o.q==="tu"&&F||o.q==="tf"&&!F){const s=D.readBuf(o.b,at,n*2,F?Uint16Array:Float32Array),d=new K(n*2);for(let i=0;i<d.length;i++)d[i]=F?s[i]/65535:Math.round(s[i]*65535);return d;}
+  return D.readBuf(o.b,at,n*z,K);}
+// 옮긴 차례: 이어진 토막이면 시작 번호만, 아니면 번호표
+function runOf(use,n){let k=1;const b=use[0]||0;while(k<use.length&&use[k]===b+k)k++;return k>=use.length?b:n>65535?Uint32Array.from(use):Uint16Array.from(use);}
 const uses=new WeakMap();
 API.release=o=>{const r=seen.get(o);if(r&&r.parts){veil(r,false);r.dead=true;}};
 let ex=0,ez=0,sx=1e9,sz=1e9,round=0;

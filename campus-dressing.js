@@ -88,7 +88,8 @@ async function materials(){
   const [gi,li]=await Promise.all([loadImage("tex/dress-ground.webp"),loadImage("tex/dress-leaf.webp")]);
   const n=LOW?128:256,c=document.createElement("canvas");c.width=n;c.height=n*16;const g=c.getContext("2d",{willReadFrequently:true});
   for(let i=0;i<16;i++)g.drawImage(gi,i%4*256,(i>>2)*256,256,256,0,i*n,n,n);
-  const t=new T.DataArrayTexture(new Uint8Array(g.getImageData(0,0,n,n*16).data.buffer),n,n,16);c.width=c.height=0;
+  const px=new Uint8Array(n*n*64);for(let i=0;i<16;i++){px.set(g.getImageData(0,i*n,n,n).data,i*n*n*4);if(i%4===3)await new Promise(k=>setTimeout(k,0));}// 한 번에 읽으면 휴대폰에서 0.1초 멈춘다
+  const t=new T.DataArrayTexture(px,n,n,16);c.width=c.height=0;
   t.format=T.RGBAFormat;t.type=T.UnsignedByteType;t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=LOW?2:6;t.needsUpdate=true;U.gwDA.value=t;
   const leaf=new T.Texture(li);leaf.colorSpace=T.SRGBColorSpace;leaf.anisotropy=LOW?1:4;leaf.needsUpdate=true;
   const W=window.GFX&&GFX.wind;U.gwTime=W?W.gwTime:{value:0};U.gwWind=W?W.gwWind:{value:new T.Vector4(.8,.6,.3,0)};

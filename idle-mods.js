@@ -9,7 +9,11 @@
 var me=document.currentScript;
 var list=((me&&me.getAttribute("data-idle"))||"").split(/\s+/).filter(Boolean);
 var V=(function(){try{var m=me&&/[?&]v=([^&#]+)/.exec(me.src);return m?"?v="+m[1]:"";}catch(e){return "";}})();
-var done=[],waiters=[],started=false,finished=false;
+var done=[],waiters=[],started=false,finished=false,seen=0;
+/* 로딩 화면이 떠 있을 때 미리 읽을 앞쪽 모듈(건물을 통째로 짓는 것). 걷는 중에 지으면 한 채에 0.1초씩 멈춘다. index.html settle 이 boot(마지막 파일) 을 부르고 booted() 를 기다린다 */
+var bootTo=0;
+function boot(last){bootTo=list.indexOf(last)+1;start();}
+function booted(){return seen>=bootTo;}
 function idle(fn,t){if(window.requestIdleCallback)requestIdleCallback(fn,{timeout:t||3000});else setTimeout(fn,200);}
 function finish(){finished=true;var w=waiters;waiters=[];w.forEach(function(f){try{f();}catch(e){console.warn("IdleMods ready",e);}});}
 // Pace script evaluation even when every response is already in the service worker cache.
@@ -24,6 +28,7 @@ function next(){
   }
   function schedule(){
     if(idx>=list.length){finish();return;}
+    if(idx<bootTo){setTimeout(step,0);return;}
     if(MOB||document.hidden){setTimeout(step,140);return;}
     // Leave a paint opportunity and prefer browser idle slack between cached scripts.
     var fired=false;
@@ -34,12 +39,12 @@ function next(){
   function step(){
     if(idx>=list.length){finish();return;}
     // 휴대폰은 건물 짓기 대기열이 줄어들 때까지 첫 모듈을 미루되, 대기열이 오래 안 줄어도(느린 기기, 소프트웨어 렌더링) 30초 뒤엔 읽기 시작한다(정기 개선 5회차)
-    if(MOB&&idx===0&&window.BuildQueue?.pending>6&&(bqWait++)<50){setTimeout(step,600);return;}
+    if(MOB&&!bootTo&&idx===0&&window.BuildQueue?.pending>6&&(bqWait++)<50){setTimeout(step,600);return;}
     var i=idx++,f=list[i],s=document.createElement("script");s.src=f+V;s.async=false;
     if(!MOB)preload(i+3);
     function loaded(ok){
       if(hints[i]){hints[i].remove();hints[i]=null;}
-      if(ok)done.push(f);else console.warn("IdleMods load fail",f);
+      seen++;if(ok)done.push(f);else console.warn("IdleMods load fail",f);
       schedule();
     }
     s.onload=function(){loaded(true);};s.onerror=function(){loaded(false);};
@@ -48,8 +53,8 @@ function next(){
   if(!MOB){preload(1);preload(2);}
   step();
 }
-function start(){if(started)return;started=true;idle(next,4000);}
+function start(){if(started)return;started=true;if(bootTo)next();else idle(next,4000);}
 /* 게임이 뜨면 데스크톱은 1.5초, 휴대폰은 3.2초 뒤부터. 혹시 안 떠도 40초 뒤에는 읽는다 */
 (function wait(n){if(window.__g){setTimeout(start,MOB?3200:1500);return;}if(n>80){start();return;}setTimeout(function(){wait(n+1);},500);})(0);
-window.IdleMods={list:list.slice(),done:done,ready:function(fn){if(finished)fn();else waiters.push(fn);},start:start};
+window.IdleMods={list:list.slice(),done:done,boot:boot,booted:booted,ready:function(fn){if(finished)fn();else waiters.push(fn);},start:start};
 })();

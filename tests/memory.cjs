@@ -84,7 +84,7 @@ sv.listen(0,"127.0.0.1",async()=>{
     // 묶음이 다 만들어질 때까지
     for(let i=0;i<60;i++){const s=await p.evaluate(()=>window.StaticBatch?.stats());if(!s||s.off||s.groups&&!s.busy&&i>8)break;await p.waitForTimeout(2000);}
     const settle=async n=>{await p.evaluate(()=>{window.__nodraw=true;__g.renderer.render=window.__rr;});for(let i=0;i<n;i++){await p.waitForTimeout(2000);if(i%10===9&&process.env.V)console.log(i,JSON.stringify(await p.evaluate(()=>{const s=window.MemDiet?.stats();if(s)delete s.woke;return s;})));if(i>22&&await p.evaluate(()=>(!window.MemDiet||MemDiet.off||MemDiet.idle())))break;}
-      await p.evaluate(()=>{window.__nodraw=false;const r=__g.renderer;let n=0;r.render=function(...a){if(n++%60===0||a[0]!==__g.scene)return window.__rr.apply(r,a);};});};
+      await p.evaluate(d=>{window.__nodraw=!d;const r=__g.renderer;let n=0;r.render=function(...a){if(n++%60===0||a[0]!==__g.scene)return window.__rr.apply(r,a);};},!!process.env.SHOT);};
     const diet=async()=>{const d=await p.evaluate(()=>window.MemDiet?.stats());if(d&&!d.off){const w=Object.entries(d.woke||{}).sort((a,b)=>b[1]-a[1]);delete d.woke;R.log=await p.evaluate(()=>{const m={};for(const [w,n] of MemDiet.log){m[w]=(m[w]||0)+n;}return m;});console.log("  줄임",JSON.stringify(d));for(const [k,v] of w.slice(0,30))console.log("     ",v,k);}};
     await settle(+(process.env.SETTLE||60));
     await p.evaluate(()=>{try{__g.closeCard()}catch(e){}__g.setSpeed(0);__g.t=28*1440+780;});await take("다 불러온 뒤");await diet();

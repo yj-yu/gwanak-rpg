@@ -1764,12 +1764,19 @@ const miniPad=48,miniScale=1/2.2; // Matches quest-nav and multiplayer overlays.
 const miniTile=document.createElement("canvas"),miniCtx=miniTile.getContext("2d");
 let miniBase=null,miniCampusPath=null,miniBldPath=null,miniBuildings=-1;
 miniTile.addEventListener("contextrestored",()=>{miniBase=null;});
+// 바닥 그림 원본은 크다(컴퓨터 4096px, 46MB). 미니맵은 그 배율의 두 배로 줄인 사본에서 그려 원본을 메모리에서 비울 수 있게 한다(mem-diet.js)
+const miniCopy={c:null,v:-1,k:1};
+function miniGround(){
+  if(miniCopy.c&&miniCopy.v===groundTex.version)return miniCopy;
+  const k=Math.min(1,miniScale*2/Math.min(sx,sz)),c=miniCopy.c||(miniCopy.c=document.createElement("canvas"));c.__keep2d=true;c.width=Math.round(tex.width*k);c.height=Math.round(tex.height*k);
+  const g=c.getContext("2d");g.imageSmoothingQuality="high";g.drawImage(tex,0,0,c.width,c.height);miniCopy.v=groundTex.version;miniCopy.k=k;return miniCopy;
+}
 function paintMiniBase(ctx,W,H,x,z){
   const k=miniScale;
   ctx.fillStyle="#22313d";ctx.fillRect(0,0,W,H);
   const w=W*sx/k,h=H*sz/k;
   ctx.fillStyle="#9a9f7e";ctx.fillRect((X0-x)*k+W/2,(Z0-z)*k+H/2,(X1-X0)*k,(Z1-Z0)*k); // 자연 지면의 반투명 밑색
-  ctx.drawImage(tex,TX(x)-w/2,TZ(z)-h/2,w,h,0,0,W,H);
+  {const q=miniGround();ctx.drawImage(q.c,(TX(x)-w/2)*q.k,(TZ(z)-h/2)*q.k,w*q.k,h*q.k,0,0,W,H);}
   ctx.save();ctx.setTransform(k,0,0,k,W/2-x*k,H/2-z*k);
   if(fallsMapWater){ctx.fillStyle=ACOL.water;ctx.fill(fallsMapWater);}
   ctx.lineJoin=ctx.lineCap="round";
@@ -1971,6 +1978,7 @@ function poseNpc(n,dt){
   const yaw=Math.atan2(x,z),rot=n.obj.rotation,d=yaw-rot.y;
   rot.y=snap?yaw:rot.y+Math.atan2(Math.sin(d),Math.cos(d))*(-Math.expm1(-12*dt));
 }
+let bootHidden=true,bootSkip=0;
 function frame(now){
   const rdt=Math.min(0.1,(now-last)/1000);last=now;if(document.hidden){requestAnimationFrame(frame);return;}const dt=rdt*speed/TSCALE;
   if(dt>0)simStep(dt,false,rdt/TSCALE);
@@ -2034,7 +2042,7 @@ function frame(now){
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
     camera.position.fromArray(photo.eye);camera.lookAt(...photo.lookAt);
   }
-  window.CampusAvatar?.frameCamera?.(camera);lastRainDt=rdt;lighting();if(!window.__indoor)renderer.render(scene,camera);
+  window.CampusAvatar?.frameCamera?.(camera);lastRainDt=rdt;lighting();if(!window.__indoor&&!(bootHidden&&(bootHidden=!!$("loading")&&!$("loading").hidden&&!window.__bootDraw)&&++bootSkip%20))renderer.render(scene,camera);// 로딩 화면에 가려진 동안은 스무 번에 한 번만 그려 준비를 앞당긴다
   // Refresh maps and outdoor HUD on return, not behind a full-screen room.
   if(window.__indoor){hudT=0.15;miniT=0;requestAnimationFrame(frame);return;}
   hudT-=rdt;if(hudT<=0){hudT=0.15;window.MountainTrailArt?.follow(photo?photo.lookAt[0]:P.x,photo?photo.lookAt[2]:P.z);flushHud();flushSide();}
@@ -2056,7 +2064,7 @@ post("관악당봇",`개강 첫날. 오늘 수업: ${P.classes.map(c=>c.name+"("
  // 로딩 화면이 떠 있는 동안 BuildQueue가 넉넉한 예산으로 짓는다(perf.js booting). 오래 걸리면 상한 시간 뒤나 '바로 들어가기'로 들어간다.
  (async function settle(){
   const t0=performance.now(),cap=MOBILE?60000:30000,el=()=>performance.now()-t0,wait=ms=>new Promise(r=>setTimeout(r,ms));
-  let skip=false,btn=null,first=0;
+  let skip=false,btn=null,first=0,calm=0,early=false;// calm: 할 일이 잇달아 0인 횟수. 길이 놓인 뒤에야 줄을 서는 건물이 있어 한 번 0이라고 바로 들어가면 걷는 중에 지어져 툭툭 멈춘다
   const offerSkip=()=>{if(btn||!$("loading"))return;btn=document.createElement("button");btn.type="button";btn.id="loadSkip";
     btn.textContent=I18N.L("바로 들어가기","Enter now");btn.style.cssText="position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:11;padding:10px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:#fff;font:inherit;font-size:14px";
     btn.onclick=()=>{skip=true;};document.body.appendChild(btn);};
@@ -2065,7 +2073,8 @@ post("관악당봇",`개강 첫날. 오늘 수업: ${P.classes.map(c=>c.name+"("
     if(el()>12000)offerSkip();
     const bq=window.BuildQueue?(BuildQueue.nearPending?BuildQueue.nearPending(300):BuildQueue.pending):0;if(!first)first=Math.max(1,bq);
     const ready=(!window.BUILDINGS||BUILDINGS.ready||BUILDINGS.off)&&(!window.TEXTURES||TEXTURES.ready)&&(!window.Roads||Roads.ready||Roads.off);
-    if(ready&&bq===0&&el()>600)break;
+    if(ready&&!early&&window.IdleMods?.boot){early=true;IdleMods.boot("snu-bear.js");}// 통째로 짓는 건물은 여기서 미리 읽고 짓는다(idle-mods.js)
+    calm=ready&&bq===0&&(!early||IdleMods.booted())?calm+1:0;if(calm>5)break;
     LP(72+Math.round(20*(1-Math.min(1,bq/first))),bq?I18N.L("건물 세우는 중 ({s}곳 남음)","Raising buildings ({s} left)").replace("{s}",bq):I18N.L("땅 다지는 중","Leveling the ground"));
     await wait(250);
    }
@@ -2077,7 +2086,7 @@ post("관악당봇",`개강 첫날. 오늘 수업: ${P.classes.map(c=>c.name+"("
      const lim=performance.now()+(MOBILE?15000:8000);
      while(progs.size&&performance.now()<lim){for(const pr of progs){let ok=true;try{ok=pr.isReady();}catch(e){}if(ok)progs.delete(pr);}if(progs.size)await wait(50);}
     }catch(e){console.warn("[boot] compile",e);}}
-   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   window.__bootDraw=true;for(let i=0;i<4;i++)await new Promise(r=>requestAnimationFrame(r));// 처음 보일 화면의 그림과 정점을 미리 다 올린다
   }catch(e){console.warn("[boot] settle",e);}
   if(btn)btn.remove();enter();
  })();}
