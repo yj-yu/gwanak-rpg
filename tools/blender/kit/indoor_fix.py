@@ -55,32 +55,32 @@ def _(b, l):
     # 앞판: 둥근 귀, 아래로 갈수록 좁아지는 둘레
     o = lambda m, z: [(x, y, z) for x, y, *_ in outline(2*W-2*m, 2*W-2*m, max(.012, .045-m) if l < 2 else 0, n)]
     R = [o(0, 0), o(0, -.012), o(.012, -.028), o(.032, -t)] if l < 2 else [o(0, 0), o(.02, -t)]; k = len(R[0]); V = [p for r in R for p in r]
-    b.raw(V, [[j*k+(i+1) % k, j*k+i, (j+1)*k+i, (j+1)*k+(i+1) % k] for j in range(len(R)-1) for i in range(k)], "plastic", c, 60)
+    b.raw(V, [[j*k+(i+1) % k, j*k+i, (j+1)*k+i, (j+1)*k+(i+1) % k] for j in range(len(R)-1) for i in range(k)], "blind", c, 60)
     G, S0, S1 = .262, .300, .392; m = .032 if l < 2 else .02  # 흡입구 반폭, 바람길 안팎
     e = R[-1]; g = [(x, y, -t) for x, y in ((G, G), (-G, G), (-G, -G), (G, -G))]
     # 앞판의 평평한 면: 바람길 네 곳을 비우고 조각으로
     L = .285
     for a in range(4):
         with b.at((0, 0, 0), (0, 0, 90*a)):
-            H = W-m; Q = lambda x0, y0, x1, y1, z=-t, mm="plastic", cc=c: b.quad((x0, y1, z), (x1, y1, z), (x1, y0, z), (x0, y0, z), mm, cc)
+            H = W-m; Q = lambda x0, y0, x1, y1, z=-t, mm="blind", cc=c: b.quad((x0, y1, z), (x1, y1, z), (x1, y0, z), (x0, y0, z), mm, cc)
             Q(-G, -S0, G, -G); Q(-L, -H, L, -S1)
             pts = [(x, y) for x, y, _ in (o(m, 0) if l < 2 else o(.02, 0))]; far = [p for p in pts if p[0] > L-1e-6 and p[1] < -L+1e-6]; far.sort(key=lambda p: math.atan2(p[1], p[0]))
             poly = [(L, -L), (L, -H)]+[p for p in far if p[0] > L+1e-4 or p[1] > -H+1e-4]+[(H, -L)]; poly = [p for i, p in enumerate(poly) if i == 0 or (abs(p[0]-poly[i-1][0])+abs(p[1]-poly[i-1][1])) > 1e-5]
-            b.raw([(x, y, -t) for x, y in poly], [list(range(len(poly)))[::-1]], "plastic", c); Q(-L, -S0, -G, -G); Q(G, -S0, L, -G)
+            b.raw([(x, y, -t) for x, y in poly], [list(range(len(poly)))[::-1]], "blind", c); Q(-L, -S0, -G, -G); Q(G, -S0, L, -G)
             # 바람길: 어두운 속과 휜 날개
             if l < 2:
                 zi = -.003; b.raw([(-L, -S1, -t), (L, -S1, -t), (L, -S0, -t), (-L, -S0, -t), (-L+.01, -S1+.012, zi), (L-.01, -S1+.012, zi), (L-.01, -S0-.004, zi), (-L+.01, -S0-.004, zi)], [[4, 5, 1, 0], [5, 6, 2, 1], [6, 7, 3, 2], [7, 4, 0, 3], [7, 6, 5, 4]], "plastic", "#3a3c3d")
                 w = [(-S0-.004, -t+.014), (-S0-.020, -t+.001), (-S0-.050, -t-.004), (-S1+.006, -t-.001)] if l == 0 else [(-S0-.005, -t+.010), (-S0-.035, -t-.004), (-S1+.006, -t-.001)]; q = len(w)
-                b.raw([(s*(L-.005), y, z) for s in (-1, 1) for y, z in w], [[i, q+i, q+i+1, i+1] for i in range(q-1)], "plastic", "#f1f1ee", 60)
+                b.raw([(s*(L-.005), y, z) for s in (-1, 1) for y, z in w], [[i, q+i, q+i+1, i+1] for i in range(q-1)], "blind", "#f1f1ee", 60)
                 if l == 0: b.raw([(s*(L-.005), w[-1][0], w[-1][1]+z) for s in (-1, 1) for z in (0, .004)], [[0, 1, 3, 2]], "plastic", "#dcdcd8", 60)
             else: Q(-L, -S1, L, -S0, -t, "plastic", "#c9cac8")
     # 흡입 살
     b.raw(g+[(x*.97, y*.97, -t+.010) for x, y, _ in g], [[(i+1) % 4, i, 4+i, 4+(i+1) % 4] for i in range(4)], "plastic", shade(c, .9)); h = G*.97; b.quad((-h, h, -t+.012), (h, h, -t+.012), (h, -h, -t+.012), (-h, -h, -t+.012), "plastic", "#6f7272" if l < 2 else "#b4b6b4")
     if l < 2:
         k = (15, 9)[l]
-        for i in range(k): y = -h+(i+.5)*2*h/k; b.raw([(-h, y-h/k*.62, -t+.010), (h, y-h/k*.62, -t+.010), (h, y+h/k*.30, -t+.001), (-h, y+h/k*.30, -t+.001)], [[3, 2, 1, 0]], "plastic", "#e4e4e0")
+        for i in range(k): y = -h+(i+.5)*2*h/k; b.raw([(-h, y-h/k*.62, -t+.010), (h, y-h/k*.62, -t+.010), (h, y+h/k*.30, -t+.001), (-h, y+h/k*.30, -t+.001)], [[3, 2, 1, 0], [0, 1, 2, 3]], "blind", "#e4e4e0")
         if l == 0:
-            for x in (-.088, .088): b.box(.006, 2*h, .009, (x, 0, -t), mat="plastic", color="#e4e4e0", open="+z")
+            for x in (-.088, .088): b.box(.006, 2*h, .009, (x, 0, -t), mat="blind", color="#e4e4e0", open="+z")
             b.box(.052, .016, .003, (.36, -.36, -t-.003), (0, 0, 45), "plastic", "#26282a"); b.box(.006, .005, .0035, (.352, -.352, -t-.0035), (0, 0, 45), "lamp", "#6fd08c")
 
 
@@ -112,8 +112,8 @@ def _(b, l):
 @P("indoor-fix", "pendant-dome", "S", nominal=(1, 1.0, 1), stretch="xy", tint="갓 #2a2c2e(검정), #e9e7e1(흰색), #5f7568(녹색), #b56a3c(구리)", use="원점은 갓 아래 끝, size [1, 천장까지 거리, 1]. 식탁 위는 y 1.55 안팎", ground=False)
 def _(b, l):
     """펜던트 등(반구 갓): 지름 0.38 쇠갓, 안쪽은 흰색, 검은 전선, 천장 덮개"""
-    n = (28, 14, 8)[l]; b.anchor(.5, 0, .5); pr = [(.190, 0), (.188, .040), (.170, .092), (.130, .135), (.080, .158), (.034, .168), (.024, .200), (.012, .212)] if l == 0 else [(.190, 0), (.172, .090), (.085, .156), (.030, .170), (.012, .212)] if l == 1 else [(.19, 0), (.13, .13), (.02, .19)]
-    b.lathe(pr, n, mat="panel", color=TINT, caps="none", smooth=60); i_ = [(r-.0025, z-.001) for r, z in pr[:(6, 4, 2)[l]]]; _in(b, i_, n, "plastic", "#efece4"); l < 2 and b.lathe([(.190, 0), (.1875, 0)], n, mat="panel", color=TINT, caps="none")
+    n = (28, 14, 8)[l]; b.anchor(.5, 0, .5); pr = [(.190, 0), (.188, .040), (.170, .092), (.130, .135), (.080, .158), (.034, .168), (.024, .200), (.012, .212)] if l == 0 else [(.190, 0), (.182, .062), (.140, .127), (.080, .157), (.032, .170), (.012, .212)] if l == 1 else [(.19, 0), (.13, .13), (.02, .19)]
+    b.lathe(pr, n, mat="panel", color=TINT, caps="none", smooth=60); i_ = [(r-.0025, z-.001) for r, z in pr[:(6, 5, 2)[l]]]; _in(b, i_, n, "plastic", "#efece4"); l < 2 and b.lathe([(.190, 0), (.1875, 0)], n, mat="panel", color=TINT, caps="none")
     b.lathe([(.034, .055), (.044, .080), (.036, .115), (.018, .135)] if l < 2 else [(.045, .05), (.03, .12)], (12, 7, 5)[l], mat="lamp", color="#fff1d8", caps="bottom", smooth=80); _cord(b, l, .205)
 
 
@@ -226,9 +226,9 @@ def _(b, l):
     """전동 스크린: 흰 천에 검은 테 40mm, 위 흰 통(높이 90mm), 아래 막대"""
     A = lambda x, z: (x, z, .5); y = -.055
     for ax, s in ((0, 1), (1, -1)):  # 검은 테는 네 조각, 천은 가운데
-        x0, x1 = sorted((s*.02, s*.06)); b.raw([(x0, y, .012), (x1, y, .012), (x1, y, -.07), (x0, y, -.07)], [[0, 1, 2, 3]], "fabric", "#17181a", anchors=[A(ax, 0), A(ax, 0), A(ax, 1), A(ax, 1)])
-    for z0, z1, az, c in ((.012, .052, 0, "#17181a"), (-.21, -.07, 1, "#17181a")): b.raw([(.06, y, z0), (-.06, y, z0), (-.06, y, z1), (.06, y, z1)], [[0, 1, 2, 3]], "fabric", c, anchors=[A(0, az), A(1, az), A(1, az), A(0, az)])
-    b.raw([(.06, y, .052), (-.06, y, .052), (-.06, y, -.21), (.06, y, -.21)], [[0, 1, 2, 3]], "fabric", "#f3f3f0", anchors=[A(0, 0), A(1, 0), A(1, 1), A(0, 1)]); b.raw([(.02, y+.001, .012), (-.02, y+.001, .012), (-.02, y+.001, -.07), (.02, y+.001, -.07)], [[3, 2, 1, 0]], "fabric", "#2a2b2d", anchors=[A(0, 0), A(1, 0), A(1, 1), A(0, 1)])
+        x0, x1 = sorted((s*.02, s*.06)); b.raw([(x0, y, .012), (x1, y, .012), (x1, y, -.07), (x0, y, -.07)], [[0, 1, 2, 3]], "paper", "#17181a", anchors=[A(ax, 0), A(ax, 0), A(ax, 1), A(ax, 1)])
+    for z0, z1, az, c in ((.012, .052, 0, "#17181a"), (-.21, -.07, 1, "#17181a")): b.raw([(.06, y, z0), (-.06, y, z0), (-.06, y, z1), (.06, y, z1)], [[0, 1, 2, 3]], "paper", c, anchors=[A(0, az), A(1, az), A(1, az), A(0, az)])
+    b.raw([(.06, y, .052), (-.06, y, .052), (-.06, y, -.21), (.06, y, -.21)], [[0, 1, 2, 3]], "paper", "#f3f3f0", anchors=[A(0, 0), A(1, 0), A(1, 1), A(0, 1)]); b.raw([(.02, y+.001, .012), (-.02, y+.001, .012), (-.02, y+.001, -.07), (.02, y+.001, -.07)], [[3, 2, 1, 0]], "paper", "#2a2b2d", anchors=[A(0, 0), A(1, 0), A(1, 1), A(0, 1)])
     k = .006 if l == 0 else 0; bx(b, y-.010, -.006, y+.010, .016, .015, -.015, mat="panel", color="#2a2c2e", bev=k*.5)
     P_ = [(-.100+k, -.090), (-.010, -.090), (-.010, 0), (-.100+k*2, 0), (-.100, -k*2), (-.100, -.090+k)] if k else [(-.100, -.090), (-.010, -.090), (-.010, 0), (-.100, 0)]; ext(b, P_, "x", -.02, .02, (0, 1, .5), (1, 1, .5), "panel", "#ecedeb")
     if l < 2: [(b.anchor(ax, 1, .5), b.box(.012, .096, .096, (s*-.026, -.055, -.093), mat="plastic", color="#d9dbda", bevel=k*.5)) for ax, s in ((0, 1), (1, -1))]
@@ -348,7 +348,7 @@ def _(b, l):
         for ax, s in ((0, 1), (1, -1)): ext(b, [(y*1.03, z*1.03) for y, z in P_], "x", 0, s*.035, (ax, 0, .5), (ax, 0, .5), "panel", TINT, smooth=60)
 
 
-@P("indoor-fix", "tray", "S", nominal=(3, .10, .30), stretch="x", use="천장이 드러난 방, 천장에서 0.3 아래. 원점은 바닥판 가운데", ground=False)
+@P("indoor-fix", "cable-tray", "S", nominal=(3, .10, .30), stretch="x", use="천장이 드러난 방, 천장에서 0.3 아래. 원점은 바닥판 가운데", ground=False)
 def _(b, l):
     """천장 전선 트레이: 폭 0.30, 사다리꼴 살과 전선 다발, 가는 관 둘"""
     g = "#b9bdbf"

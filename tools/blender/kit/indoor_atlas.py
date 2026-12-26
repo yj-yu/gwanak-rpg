@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from yard_atlas import layout, uvs, Pen, font, sort_label, SS, ROOT
 
 CELLS = {
-    "indoor": {"mesh": (64, 64)},
+    "indoor": {"wood": (128, 256), "mesh": (64, 64)},
     "indoor-desk": {"plug2": (96, 64), "kbd": (240, 84), "wood": (128, 256)},
     "indoor-store": {**{f"spine{i}": (SPW, 156) for i, SPW in enumerate([24, 20, 28, 18, 26, 22, 30, 20, 24, 18, 26, 22, 28, 20, 24, 30, 22, 26])}, "label": (28, 24), "row0": (240, 72), "row1": (240, 72), "row2": (240, 72), "row3": (240, 72), "wood": (128, 256), **{f"mag{i}": (56, 74) for i in range(6)}, "kiosk": (176, 160)},
     "indoor-fix": {"clock": (160, 160), "hydrant": (128, 40), "ext": (96, 128), "aed": (128, 48), "outlet": (96, 60), "switch": (60, 96), "thermostat": (72, 96), "perf": (64, 64)},
@@ -17,7 +17,7 @@ CELLS = {
     "indoor-small": {"kbd": (240, 84), "ui0": (150, 94), "ui1": (170, 100), "page": (96, 128)},
     "indoor-floor": {"wood": (128, 256), "ui0": (150, 94), "perf": (64, 64), "frond": (96, 256), "leaf": (72, 128), "bamboo": (128, 96), "umb": (96, 80), "s-gen": (100, 64), "s-can": (100, 64), "s-pla": (100, 64), "s-pap": (100, 64)},
 }
-SIZE = {"indoor-small": (512, 256), "indoor-floor": (512, 512), "indoor-fix": (512, 288), "indoor": (128, 128), "indoor-desk": (512, 288), "indoor-store": (512, 736), "indoor-door": (512, 288)}
+SIZE = {"indoor-small": (512, 256), "indoor-floor": (512, 512), "indoor-fix": (512, 288), "indoor": (256, 288), "indoor-desk": (512, 288), "indoor-store": (512, 736), "indoor-door": (512, 288)}
 LAY = {f: layout(CELLS[f], *SIZE[f], pad=6) for f in CELLS}
 UV = {f: uvs(LAY[f], *SIZE[f], inset=.5) for f in CELLS}
 DRAW = {}
