@@ -815,6 +815,7 @@ API.check=()=>{if(!ro)return null;
     return !pending.length;
   });
   return {spawnBlocked:!grid,unreachable:pending.map(s=>s.id),colliders:ro.colliders.length};};
+API.live=()=>ro;// 점검과 빛 굽기(tools/room-bake)용: 지금 방의 속
 API.state=()=>({open:openFlag,room:cur&&cur.id,view:viewMode,avatar:{x:av.x,z:av.z},spots:ro?ro.spots.map(s=>s.id):[],meshes:ro?ro.scene.children.length:0,saved:ro?.saved||0,calls:freeCam?.canvas?0:renderer?.info?.render.calls||0,actor:!!ro?.actor,resident:!!ro?.person?.actor});
 
 /* ───────── 입구: 문 앞 표지판, 건물 카드, 실내 공간 목록 ───────── */

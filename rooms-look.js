@@ -71,7 +71,7 @@ vec3 gwBake(vec3 p,vec3 n){
   if(a.y>.9){s=f.xz;if(n.y>0.){m=gwLm[0];w=1.;g=true;}else{m=gwLm[1];w=1.-smoothstep(.08,.16,gwLe.y+gwLc.y-p.y);}}
   else if(a.x>.9){s=vec2(f.z,1.-f.y);if(n.x>0.){m=gwLm[2];w=1.-smoothstep(.08,.16,p.x-gwLe.x);}else{m=gwLm[3];w=1.-smoothstep(.08,.16,gwLe.x+gwLc.x-p.x);}}
   else if(a.z>.9){s=vec2(f.x,1.-f.y);if(n.z>0.){m=gwLm[4];w=1.-smoothstep(.08,.16,p.z-gwLe.z);}else{m=gwLm[5];w=1.-smoothstep(.08,.16,gwLe.z+gwLc.z-p.z);}}
-  vec4 t=texture(gwLA,m.xy+m.zw*s);if(g)w*=1.-smoothstep(.03,.07,abs(p.y-gwLe.y-t.a*gwLs.w));if(m.z<=0.)w=0.;
+  vec4 t=texture(gwLA,m.xy+m.zw*s);if(g)w*=1.-smoothstep(.03,.07,abs(p.y-gwLe.y-(1.-t.a)*gwLs.w));if(m.z<=0.)w=0.;
   return mix(E,t.rgb*t.rgb*gwLs.y,w)*gwLs.z;}
 vec3 gwBox(vec3 d){vec3 i=1./(d+vec3(1e-5)),m=max((gwLe-gwWp)*i,(gwLe+gwLc-gwWp)*i);return normalize(gwWp+d*min(min(m.x,m.y),m.z)-(gwLe+gwLc*vec3(.5,.45,.5)));}
 `;
@@ -148,7 +148,7 @@ API.tools=(c,r,pre,low)=>{
   c.partMesh=(id,o={})=>{const n=pre?.stage?.find(id,def.kits),f=n&&pre.stage.family(n);if(!f)return new T.Mesh(new T.BoxGeometry(.01,.01,.01),c.mat(0x888888));const g=Kit.geometry(f,id,o.lod??0,o.size);return new T.Mesh(g,new T.MeshStandardMaterial({color:o.c??0xffffff,vertexColors:true,roughness:o.r??.55,metalness:o.m??0}));};
   c.surf=(name,o={})=>{const k=name+JSON.stringify(o);let m=K.mats.get(k);if(!m)K.mats.set(k,m=surfMaterial(name,o,low,K.surfs));return m;};
   c.window=(x,y,z,w,h,o={})=>{K.windows.push({x,y,z,w,h,ry:o.ry||0,sky:o.sky??1});};
-  c.lamp=(x,y,z,w,d,o={})=>{K.lamps.push({x,y,z,w,d,ry:o.ry||0,c:o.c??0xfff4e2,i:o.i??1,down:o.down??1});};
+  c.lamp=(x,y,z,w,d,o={})=>{K.lamps.push({x,y,z,w,d,ry:o.ry||0,c:o.c??0xfffaf1,i:o.i??1,down:o.down??1});};
   c.baked=!!pre?.light;};
 
 /* 방을 다 만든 뒤: 부품을 장면에 걸고, 구운 빛이 있으면 모든 재질에 입히고 실시간 등을 치운다. 없으면 어림 등을 단다 */
