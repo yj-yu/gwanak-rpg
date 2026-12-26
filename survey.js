@@ -20,7 +20,8 @@ API.road=r=>ROAD.get(r);// 길 번호(campus.json 의 r 순서)의 잰 폭
 // 중심선이 실제 포장과 어긋난 길: 그리는 선만 옮긴다(갈림길 점은 그대로라 길찾기는 원래 선을 쓴다). index.html 이 지도를 읽은 바로 뒤 한 번 부른다
 const HIDE=new Set(D.hide||[]);API.hidden=r=>HIDE.has(r);// 답사로 폭을 잰 길의 보도와 같은 것을 따로 그린 보행로(지도에 둘로 적힌 것): 그리지 않는다
 const DRAIN=grid(D.drains||[]);API.drain=(x,z)=>DRAIN.size?hit(DRAIN,x,z,()=>true)/10:0;// 턱 앞 격자 덮개 측구의 폭(m), 없으면 0
-API.apply=map=>{for(const [r,f] of D.paths||[])if(map.r[r])map.r[r].displayPath=line(f);};
+API.apply=map=>{for(const i of D.gone||[])if(map.b[i])map.b[i].p=[];// 지도에는 있지만 실물에 없는 건물: 외곽선을 비워 세우지 않는다(번호는 그대로)
+  for(const [r,f] of D.paths||[])if(map.r[r])map.r[r].displayPath=line(f);};
 API.cut=(k,x,z)=>{const b=typeof k==="number"?k:BIT[k]||0;return (API.mask&b)!==0&&hit(CUT,x,z,v=>(v&b)!==0)!==0;};
 API.pave=(x,z)=>WALK.size?hit(WALK,x,z,()=>true):0;API.walks=D.walks.map(([t,w,f])=>({t,w:w/10,p:line(f)}));
 })(typeof window==="undefined"?globalThis:window);
