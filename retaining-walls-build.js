@@ -33,7 +33,8 @@ function stoneTexture(){const N=512,c=document.createElement("canvas");c.width=c
 
 function build(G){const t0=performance.now();const T=THREE,sH=(x,z)=>Roads.surfaceH(x,z);
   const SP=[],SU=[],SN=[],SI=[];// 석축
-  const CP=[],CC=[],CN=[],CI=[];// 정점색 묶음
+  let CP=[],CC=[],CN=[],CI=[];// 정점색 묶음
+  const MISC=[CP,CC,CN,CI],RAIL=[[],[],[],[]],into=q=>{[CP,CC,CN,CI]=q;};// 가드레일은 부품 상자(kit-rail.js)가 바꿔 끼울 수 있게 따로 묶는다
   const col=h=>{const c=new T.Color(h);return [c.r,c.g,c.b];};
   const quad=(P,U,Nn,I,a,b,c,d,n,uv)=>{const k=P.length/3;P.push(...a,...b,...c,...d);for(let i=0;i<4;i++)Nn.push(...n);if(U)U.push(...uv);I.push(k,k+1,k+2,k,k+2,k+3);};
   const cquad=(a,b,c,d,n,color)=>{quad(CP,null,CN,CI,a,b,c,d,n);for(let i=0;i<4;i++)CC.push(...color);};
@@ -65,10 +66,11 @@ function build(G){const t0=performance.now();const T=THREE,sH=(x,z)=>Roads.surfa
       maxH=Math.max(maxH,ha,hb);run+=seg;wallM+=seg;
       // 가드레일: 2m마다 기둥, 도로 쪽으로 W빔 두 줄 무늬. 주차면 기울기를 따라간다.
       const ang=Math.atan2(t[1],t[0]),rc=[a[0]-nx*RAIL_IN,a[1]-nz*RAIL_IN],rd=[b[0]-nx*RAIL_IN,b[1]-nz*RAIL_IN];
-      const posts=Math.max(1,Math.round(seg/2));for(let k=(i===0?0:1);k<=posts;k++){const f=k/posts,px=rc[0]+(rd[0]-rc[0])*f,pz=rc[1]+(rd[1]-rc[1])*f;cbox(px,lv(px)-.05,pz,.12,.86,.1,ang,STEEL2);}
+      into(RAIL);const posts=Math.max(1,Math.round(seg/2));for(let k=(i===0?0:1);k<=posts;k++){const f=k/posts,px=rc[0]+(rd[0]-rc[0])*f,pz=rc[1]+(rd[1]-rc[1])*f;cbox(px,lv(px)-.05,pz,.12,.86,.1,ang,STEEL2);}
       const steps=Math.max(1,Math.ceil(seg/2));for(let k=0;k<steps;k++){const f0=k/steps,f1=(k+1)/steps,mx=rc[0]+(rd[0]-rc[0])*(f0+f1)/2,mz=rc[1]+(rd[1]-rc[1])*(f0+f1)/2,y=lv(mx);
         const beam=(dy,h,off,c)=>cbox(mx+nx*off,y+dy,mz+nz*off,seg/steps+.04,h,.04,ang,c);
         beam(.47,.31,.08,STEEL);beam(.55,.05,.105,STEEL2);beam(.68,.05,.105,STEEL2);}
+      into(MISC);
       // 주차칸 선: 석축에 수직, 2.5m 간격, 5m 길이
       if(i>=S.stallRun[0]&&i<S.stallRun[1])for(let s=1.2;s<seg-.4;s+=2.5){const f=s/seg,p0=[ia[0]+(ib[0]-ia[0])*f,ia[1]+(ib[1]-ia[1])*f],cx=p0[0]-nx*2.7;
         cbox(cx,lv(cx)+.035,p0[1]-nz*2.7,5,.01,.12,ang+Math.PI/2,LINE);}
@@ -83,10 +85,11 @@ function build(G){const t0=performance.now();const T=THREE,sH=(x,z)=>Roads.surfa
   const stone=new T.Mesh(geo(SP,SN,SI,SU),new T.MeshLambertMaterial({map:stoneTexture(),side:T.DoubleSide}));
   const misc=new T.Mesh(geo(CP,CN,CI,null,CC),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
   stone.name="rwall-stone";misc.name="rwall-misc";stone.receiveShadow=misc.receiveShadow=true;stone.castShadow=misc.castShadow=false;
-  G.scene.add(stone);G.scene.add(misc);API.meshes=[stone,misc];
+  into(RAIL);const rail=API.railMesh=new T.Mesh(geo(CP,CN,CI,null,CC),misc.material);rail.name="rwall-rail";rail.receiveShadow=true;into(MISC);
+  G.scene.add(stone);G.scene.add(misc);G.scene.add(rail);API.meshes=[stone,misc,rail];
   // 멀리서는 숨긴다
   const mob=matchMedia&&matchMedia("(pointer:coarse)").matches,FAR=mob?560:900;const C0=stone.geometry.boundingSphere.center;
-  setInterval(()=>{const c=G.camera.position,v=Math.hypot(c.x-C0.x,c.z-C0.z)<FAR;stone.visible=misc.visible=v;},700);
+  setInterval(()=>{const c=G.camera.position,v=Math.hypot(c.x-C0.x,c.z-C0.z)<FAR;stone.visible=misc.visible=rail.visible=v;},700);
   // 충돌: 석축 띠
   const band=(x,z)=>{for(const S of SITES){const W=S.wall;for(let i=0;i<W.length-1;i++){if(S.open&&S.open.has(i))continue;const a=W[i],b=W[i+1],t=sub(b,a),l2=t[0]*t[0]+t[1]*t[1],u=Math.max(0,Math.min(1,((x-a[0])*t[0]+(z-a[1])*t[1])/l2));
         const px=a[0]+t[0]*u,pz=a[1]+t[1]*u,dx=x-px,dz=z-pz,d=Math.hypot(dx,dz),side=Math.sign((t[0]*dz-t[1]*dx)*S.sgn);// +면 안쪽

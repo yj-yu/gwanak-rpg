@@ -334,6 +334,7 @@ async function boot(){
   for(const n of FAMILIES){const f=await Kit.load(n);if(!f)return off("no parts: "+n);await sleep(30);}
   for(const n of FAMILIES){B[n]=Kit.batch(n);OWN[n]=n;for(const id of Kit.families[n].idx.keys())OWN[id]=n;}
   const J=await plan;FIX=J?.fix||{};SEA=season();await run("index",index());
+  await until(()=>FAMILIES.every(n=>Kit.families[n].mesh?.parent),15000);// 셰이더 준비가 끝나 화면에 나온 뒤에 옛 모양을 치운다
   // 진짜 거치대 자리(shared-parking.json)를 먼저. 빌리는 탈것이 여기 있다
   await until(()=>window.BikeRack?.ready,15000);
   if(window.BikeRack?.kit&&BikeRack.ready)await run("racks",BikeRack.kit(API));

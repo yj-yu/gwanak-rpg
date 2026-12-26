@@ -66,6 +66,22 @@ if(ON){
 const SMALLWIN=Math.min(innerWidth||9999,innerHeight||9999)<760&&(()=>{try{if((navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4)return true;return !matchMedia("(hover:hover) and (pointer:fine)").matches;}catch(e){return true;}})();
 const MOBILE=SMALLWIN||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"")||(/Macintosh/.test(navigator.userAgent||"")&&navigator.maxTouchPoints>1)||(()=>{try{return matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<820;}catch(e){return false;}})();
 window.__isMobile=MOBILE;
+if(QS.get("perf")==="1"){const s=document.createElement("script");s.src="perf-hud.js";document.head.appendChild(s);}// 실제 기기에서 재는 판
+/* ───────── 타이머 나눠 돌리기 ─────────
+   모듈 수십 개가 저마다 setInterval(0.1~몇 초)을 돌린다. 여러 개가 한 프레임에 겹치면 화면이 툭 멈춘다.
+   한 프레임에 타이머 일이 예산을 넘으면 나머지는 다음 프레임에 이어서 한다. 순서는 그대로이고 늦어지는 것은 몇 프레임이다.
+   0.1초보다 잦은 타이머, 숨은 탭, 프레임이 멈춘 때에는 손대지 않는다. ?spread=0 끄기 */
+if(QS.get("spread")!=="0"){
+  const si=window.setInterval,ci=window.clearInterval,ct=window.clearTimeout,LIMIT=MOBILE?3:5,W=[],rec=new Map();let spent=0,frameAt=-1e9;
+  const fire=r=>{const t=now();try{r.fn.apply(window,r.args);}finally{spent+=now()-t;}};
+  const turn=()=>{requestAnimationFrame(turn);frameAt=now();spent=0;while(W.length&&spent<LIMIT){const r=W.shift();r.wait=false;if(!r.off)fire(r);}};requestAnimationFrame(turn);
+  window.setInterval=function(fn,ms,...args){
+    if(typeof fn!=="function"||!(ms>=100))return si.apply(window,arguments);
+    const r={fn,args,wait:false,off:false},id=si(()=>{if(r.wait)return;if(document.hidden||now()-frameAt>250||spent<LIMIT&&!W.length){fire(r);return;}r.wait=true;W.push(r);},ms);
+    rec.set(id,r);return id;};
+  const stop=(f,id)=>{const r=rec.get(id);if(r){r.off=true;rec.delete(id);}return f.call(window,id);};
+  window.clearInterval=function(id){return stop(ci,id);};window.clearTimeout=function(id){return stop(ct,id);};
+}
 const BUDGET=MOBILE?2.5:4,OFF=QS.get("bq")==="0";const Q=[];let started=false,firstFrame=false,pending=false;const st={done:0,ms:0,max:["",0],log:[]};
 function posOf(t){const o=t.at;if(!o)return null;if(typeof o==="function"){try{return o();}catch(e){return null;}}
   if(Array.isArray(o))return o;if(o.dong!=null){const g=window.__g;const b=g&&g.BYDONG&&g.BYDONG.get(String(o.dong));if(b&&b.c)return b.c;}if(o.x!=null)return [o.x,o.z];return null;}

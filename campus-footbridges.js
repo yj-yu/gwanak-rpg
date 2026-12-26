@@ -19,11 +19,11 @@
       const storey=(b.top-b.ground)/Math.max(1,b.fl||Math.round(b.H/3.5));
       return b.ground+Math.max(1,Math.round((base+3.0-b.ground)/storey))*storey;
     }
-    const footings=[];
-    function furniture(a,b,w,h,color){
+    const footings=[],railing=[],lines=[];// 난간은 부품 상자(kit-rail.js)가 바꿔 끼울 수 있게 따로 묶는다
+    function furniture(a,b,w,h,color,list=railing){
       const d=new T.Vector3(...b).sub(new T.Vector3(...a)),len=d.length();if(len<.02)return;
       const mid=new T.Vector3(...a).lerp(new T.Vector3(...b),.5);
-      footings.push([new T.Matrix4().compose(mid,new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),d.normalize()),
+      list.push([new T.Matrix4().compose(mid,new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),d.normalize()),
         new T.Vector3(w,h,len)),color]);
     }
     for(const {road,tags,index} of routed){
@@ -58,7 +58,7 @@
       if(tags.footway==="sidewalk"&&onStreet>=rows.length*.70){
         streetSidewalks.push({points:p,width});continue;
       }
-      plans.push({rows,half,surface,outdoor,dining});
+      plans.push({rows,half,surface,outdoor,dining});lines.push({rows,half,surface});
       const side=(r,o,h)=>[r.x+r.nx*o,r.top+h,r.z+r.nz*o];
       for(const sign of [-1,1]){
         let prev=rows[0];
@@ -73,7 +73,7 @@
         for(const r of rows.filter((r,k)=>k%9===4)){
           const a=side(r,sign*(half-.20),-.20),y=ground(a[0],a[2]);
           if(a[1]-y>.85&&!roads.isRoad(a[0],a[2])&&!roads.isSidewalk(a[0],a[2]))
-            furniture([a[0],y-.08,a[2]],a,.25,.25,0x96948c);
+            furniture([a[0],y-.08,a[2]],a,.25,.25,0x96948c,footings);
         }
       }
     }
@@ -100,10 +100,13 @@
         }
       },materials[surface],false);
     }
-    if(footings.length){
-      const mesh=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshLambertMaterial(),footings.length);
-      footings.forEach(([m,col],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(col));});
-      mesh.name="campus-footbridge-rails";mesh.receiveShadow=true;mesh.computeBoundingSphere();g.scene.add(mesh);
+    const API=window.CampusFootbridges;API.rails=lines;
+    for(const [name,list] of [["campus-footbridge-supports",footings],["campus-footbridge-rails",railing]]){
+      if(!list.length)continue;
+      const mesh=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshLambertMaterial(),list.length);
+      list.forEach(([m,col],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(col));});
+      mesh.name=name;mesh.receiveShadow=true;mesh.computeBoundingSphere();g.scene.add(mesh);
+      if(list===railing)API.railMesh=mesh;
     }
     // Connect ground approaches, including the 75-1 porch. Separate building galleries
     // never replace the ground. At a road crossing preserve the lower walking lane

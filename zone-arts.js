@@ -13,7 +13,7 @@
    - 생활과학 222: 주황 벽돌과 흰 틀 띠창 7개 층, 한쪽은 회색 패널 띠창, 파란 '222'. 220: 2개 층 필로티 위 유리 커튼월, 회색 패널 끝벽, '220'.
      221: 주황 벽돌 띠창, 가운데 유리 계단실, 옥상 흰 틀 차양.
    - 박물관 70: 베이지 석재 판, 창 없는 벽, 1층 짙은 유리 입구와 캐노피, 꼭대기 짙은 띠, 무문자 세로 전시 배너.
-   - 체육관 71: 큰 베이지 판 벽과 아래 띠, 입구 철골 트러스 캐노피. 인공암벽: 노란 홀드 벽과 회색 지붕(체육관 옆 빈 땅).
+   - 체육관 71: 물러난 큰 본관과 길 쪽 두 층 날개(1층 기둥 사이 유리, 2층 띠창), 서쪽 잔디 비탈. 인공암벽: 노란 홀드 벽과 회색 지붕(체육관 옆 빈 땅).
    - 학생회관 63(student-hall.js 를 대신함): 흰 패널과 흰 틀 띠창, 튀어나온 창 상자, 나무 판 입구 탑, 1층 상가.
    추정: 층수와 재료 배치는 사진 한 장씩만 보고 정했고, 사진에 안 보이는 면은 보이는 면의 규칙을 이어 붙였다. 외곽선은 campus.json(OSM) 그대로.
    방식: 텍스처는 캔버스 아틀라스 한 장(8 x 8 칸, 칸 = 한 칸 한 층, 표지 글자 포함, 내려받는 파일 0). 재질 하나(MeshStandard, 유리 칸만 반사).
@@ -96,7 +96,7 @@ function atlas(S){
     const light=[K.GLASS,K.TEAL,K.SHOP,K.GGLASS,K.FIN,K.DGLASS,K.PASC].includes(activeTile);
     const brick=[K.BRK_WIN,K.BRK_SQ,K.BRK_SLIT,K.DBRK_SLIT,K.DBRK_SQ,K.STUDIO,K.HIGH_WINDOW].includes(activeTile);
     const frame=o.frame||"#e9e7e1",nMull=o.mull||1;
-    const tone=[K.TEAL,K.GGLASS,K.GSIS].includes(activeTile)?1:[K.DGLASS,K.SHOP,K.DBRK_SLIT,K.DBRK_SQ].includes(activeTile)?2:[K.HIGH_WINDOW,K.UNION_UPPER].includes(activeTile)?3:0;
+    const tone=[K.TEAL,K.GGLASS,K.GSIS,K.GP_BAND,K.OR_BAND].includes(activeTile)?1:[K.DGLASS,K.SHOP,K.DBRK_SLIT,K.DBRK_SQ].includes(activeTile)?2:[K.HIGH_WINDOW,K.UNION_UPPER].includes(activeTile)?3:0;
     windows.define(activeTile,{glassTile:GLASS_START+tone,left:x,right:x+w,bottom:y,top:y+h,depth:o.recess||(light?.14:Math.max(.20,dp+.11)),
       frame:ft,frameDepth:o.frameDepth||(light?.075:.085),verticals:Array.from({length:nMull-1},(_,j)=>(j+1)/nMull),
       horizontals:(o.tr||[]).map(v=>v/h),sillProjection:o.sill===false?0:.12,sillThickness:.07,
@@ -113,8 +113,8 @@ function atlas(S){
     for(const t of (o.tr||[]))g.fillRect(px(x),py(y+t)-ft*MY/2,w*MX,ft*MY);
     if(o.lit!==false)E(x+ft,y+ft,w-2*ft,h-2*ft,o.ecol||"#ffe0ac");};
   /* ── 미대 벽돌(적갈색) ── */
-  const PA=[[117,98,82,0.5],[102,86,74,0.3],[128,109,94,0.15],[91,76,65,0.05]],MA="#a79c8c";
-  const PD=[[92,66,54,0.5],[80,56,46,0.3],[106,78,64,0.15],[66,48,40,0.05]],MD="#7d6d62";
+  const PA=[[117,98,82,0.5],[102,86,74,0.3],[128,109,94,0.15],[91,76,65,0.05]],MA="#bdb3a5";
+  const PD=[[114,92,79,0.5],[99,78,67,0.3],[128,106,92,0.15],[84,66,57,0.05]],MD="#b3a89b";// 2026-08 로드뷰: 53, 55동은 회갈색 벽돌에 밝은 줄눈
   // 서울미래유산 외관 3의 작업실 창. 51동은 양쪽 세로창을 높은 띠창으로 이었다.
   tile(K.STUDIO,()=>{
     brick(PA,MA);
@@ -194,10 +194,10 @@ function atlas(S){
   const PO=[[201,138,94,0.5],[190,124,82,0.3],[214,152,108,0.2]],MO="#d8c7b4";
   tile(K.OR_BAND,()=>{brick(PO,MO);R(0,0.85,BW,1.9,"#f1efe9");win(0.12,0.95,BW-0.24,1.7,{mull:2,frame:"#f2f1ec",ft:0.08,sill:false,depth:0.08,glass:["#b6cbd8","#6886a0","#344a5c"]});grime(0.6);});
   tile(K.OR,()=>{brick(PO,MO);R(0,FH-0.18,BW,0.18,"#e9e4da");grime(0.6);});
-  tile(K.GP_BAND,()=>{panels("#cdd0d2",1.2,0.6,"#b3b6b8",0.4);win(0.08,1.0,BW-0.16,1.6,{mull:3,frame:"#e8e9e8",ft:0.06,sill:false,depth:0.06,glass:["#b6cbd8","#6886a0","#344a5c"]});grime(0.5);});
+  tile(K.GP_BAND,()=>{panels("#e3dfd5",1.2,0.6,"#cbc6ba",0.4);win(0.08,1.0,BW-0.16,1.6,{mull:3,frame:"#e8e9e8",ft:0.06,sill:false,depth:0.06,glass:["#b6cbd8","#6886a0","#344a5c"]});grime(0.5);});
   /* ── 박물관, 체육관 ── */
-  tile(K.BEIGE,()=>{panels("#dccfb9",0.9,0.6,"#c2b49d",2);noise(TS*TS/30,0.04);grime(0.7);});
-  tile(K.BEIGE_BAND,()=>{panels("#d4c6ae",0.9,0.6,"#bcae96",2);R(0,1.9,BW,0.35,"#a89a84");R(0,1.9,BW,0.08,"#8a7e6c");grime(0.9);});
+  tile(K.BEIGE,()=>{panels("#e8dfd0",0.6,0.3,"#d3c8b6",2);noise(TS*TS/30,0.04);grime(0.7);});
+  tile(K.BEIGE_BAND,()=>{panels("#e2d8c7",0.6,0.3,"#cdc1ae",2);R(0,1.9,BW,0.35,"#a89a84");R(0,1.9,BW,0.08,"#8a7e6c");grime(0.9);});
   tile(K.DGLASS,()=>{win(0,0,BW,FH,{mull:2,frame:"#2c2e30",ft:0.08,sill:false,depth:0,tr:[2.7],glass:["#55646b","#2f3a40","#1b2226"]});});
   /* ── 제4식당, 주차, 암벽 ── */
   const PH=[[168,119,79,0.5],[150,104,68,0.3],[184,134,92,0.2]],MH="#c8b69c";
@@ -623,7 +623,8 @@ function gymNorth(P){
   return e;
 }
 function gymOutline(P){
-  const e=gymNorth(P),left=.24,right=.83,setback=7.45;
+  // 북쪽 유리 통로 밑으로 들어간 1층. 비율은 본관 북쪽 변(원래 외곽선의 20.2m 지점부터) 기준으로 고쳐 같은 자리에 둔다.
+  const e=gymNorth(P),left=.018,right=.780,setback=7.45;
   const i=P.indexOf(e.a);
   return [...P.slice(0,i+1),along(e,left),along(e,left,-setback),
     along(e,right,-setback),along(e,right),...P.slice(i+1)];
@@ -631,8 +632,7 @@ function gymOutline(P){
 function gymParkingFace(A,c,pa,pc,ba,bc,y,hi,shade){
   const {e,f,k,FH}=c,n=e.n;
   const parking=n[0]>.86&&e.L>65,back=n[1]<-.80&&e.L>42;
-  const courts=n[0]<-.8&&e.n[1]>.25&&e.L>34;
-  if(!(parking||back||courts))return false;
+  if(!(parking||back))return false;
   const bay=Math.hypot(pc[0]-pa[0],pc[1]-pa[1]);
   const at=(t,d)=>[pa[0]+(pc[0]-pa[0])*t+n[0]*d,pa[1]+(pc[1]-pa[1])*t+n[1]*d];
   const panel=(l,r,lo,top,d,t)=>{
@@ -656,15 +656,106 @@ function gymParkingFace(A,c,pa,pc,ba,bc,y,hi,shade){
     }else panel(0,1,head,high,0,K.BEIGE);
     return true;
   }
-  if(f<0||f>1)return false;
-  if(f!==1)return false;
-  const sill=y+.62,head=y+FH-.37,l=.095,r=1-l;
-  panel(0,1,Math.min(ba,bc),sill,0,K.BEIGE);panel(0,1,head,hi,0,K.BEIGE);
-  panel(0,l,sill,head,0,K.BEIGE);panel(r,1,sill,head,0,K.BEIGE);
-  panel(l,r,sill,head,-.19,K.DGLASS);
-  for(const u of [l,r])box(A,at(u,-.065),sill,.085,head-sill,.24,e.ry,K.T_GREY,.84);
-  box(A,at(.50,-.065),sill-.045,bay*(r-l),.075,.25,e.ry,K.T_GREY,.90);
+  return false;
+}
+// 71동 덩어리 나누기. 2026-08 로드뷰(체육관 진입로 앞 1213022829, 방위 76도와 160도)와 2026-01 항공사진을 같이 읽었다.
+// 큰 지붕의 본관은 뒤로 물러나 있고, 길 쪽에는 두 층 날개가 곧게 72m 이어진다. 날개 남쪽 절반은 1층이 기둥만 남고 비어 있어
+// OSM 외곽선(1층 벽)이 거기서 꺾여 들어간다. 맨 끝 15m 는 1층까지 막힌 덩어리다. 외곽선 서쪽 끝은 건물이 아니라 다듬은 나무가 선 잔디 비탈이다.
+// 높이는 현관 바닥에서 날개 10.5m, 본관 17.9m(로드뷰 한 지점에서 잰 값이라 1m 안쪽 오차).
+const GYM_HALL=[[101.7,-565.4],[68.5,-646.5],[132.8,-671.8],[165.2,-590.4]];
+const GYM_FOOT=[[106.2,-554.3],[103.7,-560.4],[98.5,-558.3],[95.4,-566],[92.1,-564.7],[76.6,-603],[60.4,-643.3],[68.5,-646.5],[101.7,-565.4],[165.2,-590.4],[169.7,-579.3]];
+const GYM_WING=[[112.2,-539.5],[103.7,-536.2],[76.6,-603],[60.4,-643.3],[68.5,-646.5],[101.7,-565.4],[165.2,-590.4],[169.7,-579.3],[106.2,-554.3]];
+const GYM_END=[[103.7,-536.2],[97.8,-550.7],[106.3,-554.1],[112.2,-539.5]];
+const GYM_LAWN=[[42.5,-627.6],[49.7,-639.1],[59.6,-642.8],[75.8,-602.7],[61.5,-597],[67.1,-583.3],[61.4,-581]];
+const GYM_BAY=2.775,GYM_RISE=[4.94,17.9,10.5];
+// 벽 한 칸에 창 하나. l, r 은 칸 안 좌우 비율, d 는 물러난 깊이
+function gymWindow(A,e,at,panel,bay,l,r,y,hi,sill,head,d,tile,split){
+  panel(0,1,y,sill,0,K.BEIGE);panel(0,1,head,hi,0,K.BEIGE);
+  if(l>0)panel(0,l,sill,head,0,K.BEIGE);if(r<1)panel(r,1,sill,head,0,K.BEIGE);
+  panel(l,r,sill,head,-d,tile);
+  for(const u of split)box(A,at(u,-d+.06),sill,.07,head-sill,.12,e.ry,K.STEEL,.86);
+  box(A,at((l+r)/2,-d/2+.04),sill-.05,bay*(r-l),.07,d+.10,e.ry,K.T_WHITE,.96);
+}
+function gymTools(A,c,pa,pc,shade){
+  const n=c.e.n,at=(t,d)=>[pa[0]+(pc[0]-pa[0])*t+n[0]*d,pa[1]+(pc[1]-pa[1])*t+n[1]*d];
+  return {at,bay:Math.hypot(pc[0]-pa[0],pc[1]-pa[1]),panel:(l,r,lo,top,d,t)=>{if(top>lo)wallQ(A,at(l,d),at(r,d),n,lo,lo,top,t,0,1,0,shade);}};
+}
+// 1층: 기둥 사이로 1.5m 물러난 유리 현관, 그 북쪽은 막힌 벽에 나무 문 둘과 얇은 고창
+function gymFootBay(A,c,pa,pc,ba,bc,y,hi,shade){
+  const {e,f,k}=c;if(f!==0||e.n[0]>-.8)return false;
+  const {at,panel}=gymTools(A,c,pa,pc,shade),low=Math.min(ba,bc),head=y+3.66;
+  if(e.L<12){panel(0,1,low,head,0,K.DGLASS);panel(0,1,head,hi,0,K.BEIGE);return true;}
+  if(e.a[1]<-602||Math.max(ba,bc)>y+1.3){panel(0,1,low,hi,0,K.BEIGE);return true;}
+  if(k<8){
+    panel(0,1,head,hi,0,K.BEIGE);panel(0,1,low,head,-1.5,K.DGLASS);
+    box(A,at(.5,-.75),head-.02,GYM_BAY+.02,.06,1.5,e.ry,K.T_WHITE,.72);
+    for(const u of [.02,.5])box(A,at(u,-1.44),low,.07,head-low,.10,e.ry,K.T_GREY,.9);
+    box(A,at(.5,-1.44),y+2.15,GYM_BAY,.08,.10,e.ry,K.T_GREY,.9);
+    return true;
+  }
+  const wood=k===9||k===10,top=y+2.55;
+  if(wood){panel(0,1,low,top,-.10,K.WOOD);box(A,at(.5,.02),top,GYM_BAY+.02,.12,.26,e.ry,K.T_GREY,.92);}
+  panel(0,1,wood?top:low,y+2.92,0,K.BEIGE);panel(0,1,y+3.46,hi,0,K.BEIGE);
+  if(k===10||k===12){panel(0,.14,y+2.92,y+3.46,0,K.BEIGE);panel(.86,1,y+2.92,y+3.46,0,K.BEIGE);panel(.14,.86,y+2.92,y+3.46,-.14,K.DGLASS);}
+  else panel(0,1,y+2.92,y+3.46,0,K.BEIGE);
   return true;
+}
+// 2층: 남쪽 끝 다섯 칸은 막힌 벽에 작은 창, 다음 일곱 칸은 이어진 유리 띠, 한 칸 쉬고 북쪽 열한 칸은 벽 기둥으로 끊은 창
+function gymUpperBay(A,c,pa,pc,ba,bc,y,hi,shade){
+  const {e,f,k}=c;if(f<0)return true;
+  const {at,bay,panel}=gymTools(A,c,pa,pc,shade),F=c.FH,win=(l,r,a,b,d,t,s)=>{gymWindow(A,e,at,panel,bay,l,r,y,hi,y+F*a,y+F*b,d,t,s);return true;};
+  if(e.n[0]<-.8&&e.L>60){
+    if(k<5)return k%2?win(.34,.66,.32,.60,.20,K.DGLASS,[]):false;
+    if(k<12)return win(0,1,.17,.68,.18,K.GLASS,[.01,.5]);
+    return k>12&&k<24?win(.10,.90,.255,.66,.32,K.DGLASS,[.105,.5,.895]):false;
+  }
+  // 북쪽으로 이어진 같은 벽: 처음 세 칸은 막히고 그다음 네 칸은 가로로 긴 어두운 발코니 틈
+  if(e.n[0]<-.8&&e.L>30)return k>0&&k<5?win(0,1,.40,.72,.85,K.DGLASS,[]):k>6&&k%3===1?win(.30,.70,.30,.60,.20,K.DGLASS,[]):false;
+  if(e.n[1]>.85&&e.L>50)return k%3===1?win(.10,.90,.255,.66,.32,K.DGLASS,[.105,.5,.895]):false;
+  return e.L>12&&e.L<30&&k%4===2?win(.30,.70,.30,.60,.20,K.DGLASS,[]):false;
+}
+// 클릭과 옥상 단장(campus-dressing.js 는 보이지 않는 이 메시의 윗면도 지붕으로 읽는다)이 쓰는 속 상자를 실제 덩어리로 바꾼다.
+function gymPick(b,base){
+  const pos=[];
+  for(const [poly,h,foot] of [[GYM_HALL,GYM_RISE[1]-.6,-3],[GYM_WING,GYM_RISE[2]-.6,GYM_RISE[0]],[GYM_FOOT,GYM_RISE[0],-3],[GYM_END,GYM_RISE[0],-3]]){
+    const P=area(poly)>0?poly:poly.slice().reverse(),top=base+h,low=base+foot,n=P.length;
+    for(let i=0;i<n;i++){const a=P[i],c=P[(i+1)%n];pos.push(a[0],low,a[1],a[0],top,a[1],c[0],top,c[1],a[0],low,a[1],c[0],top,c[1],c[0],low,c[1]);}
+    for(const f of T.ShapeUtils.triangulateShape(P.map(v=>new T.Vector2(v[0],v[1])),[])){
+      const [u,v,w]=f.map(i=>P[i]),up=(v[1]-u[1])*(w[0]-u[0])-(v[0]-u[0])*(w[1]-u[1])>0;
+      for(const q of up?[u,v,w]:[u,w,v])pos.push(q[0],top,q[1]);
+    }
+  }
+  const g=new T.BufferGeometry(),m=b.mesh;g.setAttribute("position",new T.Float32BufferAttribute(pos,3));
+  g.setAttribute("uv",new T.Float32BufferAttribute(new Float32Array(pos.length/3*2),2));g.computeVertexNormals();
+  m.geometry=g;m.position.set(0,0,0);m.rotation.set(0,0,0);m.scale.set(1,1,1);m.updateMatrixWorld(true);b.bldGeo=null;
+}
+function gymComplex(A,b,P){
+  const spot=[78.2,-590.2],base=gh(...spot)+.12,[F1,,]=GYM_RISE,bare={h:.03,d:.01,t:K.BEIGE},none=()=>{};
+  gymPick(b,base);
+  const twin=()=>Object.assign({},b),same={streetGrade:()=>spot,bay:GYM_BAY,lower:()=>K.BEIGE,tile:()=>K.BEIGE,par:{h:.62,d:.10,t:K.BEIGE}};
+  buildOne(A,twin(),{...same,nf:1,fh:F1,outline:()=>GYM_FOOT,par:bare,roof:none,detailBay:gymFootBay});
+  buildOne(A,twin(),{...same,nf:1,fh:F1,outline:()=>GYM_END,par:bare,roof:none});
+  const wing=buildOne(A,twin(),{...same,nf:1,fh:F1,y0off:F1,outline:()=>GYM_WING,detailBay:gymUpperBay});
+  flat(A,GYM_WING,base+F1,K.T_WHITE,.62,true);
+  // 곧은 길 쪽 선(남쪽 끝에서 북으로). s 는 OSM 꺾임점(92.1, -564.7)에서 남쪽으로 잰 거리
+  const front=edgeAt(GYM_WING,1),on=(s,d)=>along(front,(31.0-s)/front.L,d);
+  for(let j=0;j<8;j++){const p=on(-23.5+5.2*j,-.37),g0=gh(...p);box(A,p,g0-.3,.66,base+F1-g0+.32,.74,front.ry,K.BEIGE,1);}
+  for(const s of [19.6,24.8]){const p=on(s,.03),g0=gh(...on(s,.6));box(A,p,g0,1.7,2.35,.10,front.ry,K.DGLASS,.9);box(A,p,g0+2.35,1.9,.14,.34,front.ry,K.T_GREY,.95);}
+  sign(A,on(-13,.02),front.n,wing.YT-1.02,2.7,.9,22);
+  const hall=buildOne(A,b,{...same,nf:3,fh:(GYM_RISE[1]-.62)/3,bay:4.2,outline:()=>gymOutline(GYM_HALL),detailBay:gymParkingFace,roof:K.METAL,extra:gymGallery});
+  // OSM 외곽선 밖에 있는 남쪽 끝 덩어리도 막는다
+  if(!G.buildingAt._zartsGym){
+    const inner=G.buildingAt,at=function(x,z,pad){const hit=inner.apply(this,arguments);if(hit||x<97||x>113||z<-555||z>-535)return hit;return !b.collapsed&&b.mesh.visible&&pip(x,z,GYM_END)?b:null;};
+    at._zartsGym=1;if(inner._zartsW)at._zartsW=1;G.buildingAt=at;
+  }
+  // 비탈의 다듬은 주목과 소나무, 관목(로드뷰 왼쪽 앞)
+  const K2=window.NatureKit,put=list=>list.map(([sp,x,z,h,w])=>({sp,x,z,y:gh(x,z)-.06,h,w}));
+  if(K2&&K2.plantTrees){
+    const trees=K2.plantTrees(put([["fir",55.2,-584.4,4.4,4.6],["fir",63.6,-588.8,5.6,5.0],["fir",50.2,-604.5,6.2,4.2],["pine",56.2,-594.6,5.0,4.2],["pine",47.6,-618.4,5.4,4.4],["fir",54.4,-619.6,5.0,3.4],["pine",53.6,-632.6,6.0,4.6]]),{name:"gym-lawn-trees",shadow:true});
+    const shrubs=K2.plantShrubs(put([[58.9,-586.6],[60.2,-592.6],[54.0,-597.5],[66.4,-590.6],[51.4,-611.4],[56.8,-603.0],[70.6,-596.4],[52.9,-623.8]].map((q,i)=>[i%3?"yew":"azalea",q[0],q[1],.9+.1*(i%4),1.5+.2*(i%3)])),{name:"gym-lawn-shrubs"});
+    for(const m of [].concat(trees,shrubs))if(m){G.scene.add(m);b.mesh.attach(m);}
+  }
+  return hall;
 }
 function gymGallery(A,c){
   const e=gymNorth(clean(c.b.p)),l=.24,r=.83,span=e.L*(r-l),mid=(l+r)/2;
@@ -688,6 +779,7 @@ function gymGallery(A,c){
     const hedge=WoodlandTrees.instances("broad",bushes);hedge.name="gym-parking-hedge";G.scene.add(hedge);c.b.mesh.attach(hedge);
   }
   c.b.walkThrough=(x,z,pad=0)=>{
+    if(pip(x,z,GYM_LAWN)&&segDist(x,z,GYM_LAWN[2],GYM_LAWN[3])>pad)return true;
     const dx=x-e.a[0],dz=z-e.a[1],u=(dx*Math.cos(e.ry)+dz*Math.sin(e.ry))/e.L,d=dx*e.n[0]+dz*e.n[1];
     return u>l+pad/e.L&&u<r-pad/e.L&&d> -7.43+pad;
   };
@@ -1025,6 +1117,22 @@ function artLanding50(A,c){
   box(A,at(u,1.62),base+.47,1.55,1.37,.12,e.ry,K.DGLASS,.78);
 }
 
+// 2026-08 로드뷰(음대 앞 갈림길 1213022772): 지도에는 좁은 계단 하나로 그려진 자리가 실제로는 폭 6m쯤의 밝은 콘크리트 계단이고 양옆에 낮은 난간벽이 선다.
+// 계단 발치가 지도 선보다 북쪽에 있어, 원래 길 계단(가운데 2m)은 그대로 두고 그 북쪽으로 두 폭을 잇는다.
+function hillStairs49(A){
+  const a=[244,-159.3],b=[261,-157.45],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),ry=Math.atan2(dz,dx);
+  const at=(s,d)=>[a[0]+(dx*s-dz*d)/L,a[1]+(dz*s+dx*d)/L],mid=s=>gh(...at(s,0));
+  // 비탈이 시작하고 끝나는 자리를 가운데 높이에서 찾아 그 사이를 곧은 경사로 잇는다
+  const y0=mid(0),y1=mid(L);if(y1-y0<1.5)return;
+  let s0=0,s1=L;while(s0<L&&mid(s0)<y0+.35)s0+=.25;while(s1>s0&&mid(s1)>y1-.25)s1-=.25;
+  s0=Math.max(0,s0-1.2);s1=Math.min(L,s1+.6);
+  const n=Math.max(8,Math.round((y1-y0)/.16)),run=(s1-s0)/n,rise=(y1-y0)/n;
+  for(let i=0;i<n;i++){
+    const y=y0+rise*(i+1),s=s0+run*(i+.5);
+    box(A,at(s,-3.15),y-1.8,run+.02,1.83,4.15,ry,K.T_GREY,.80,K.T_WHITE);
+    for(const d of [-5.36,1.32])box(A,at(s,d),y-2.2,run+.02,2.85,.26,ry,K.CONC,1.08);
+  }
+}
 function musicCourtSkin49(A,c){
   const focus=[275.02,-160.99];
   for(let i=0;i<c.P.length;i++){
@@ -1222,14 +1330,30 @@ function teachingEntrance9(A,c){
     box(A,along(e,t,.36),base+2.67,w+.42,.21,.80,e.ry,K.T_WHITE);
   }
 }
+// 2026-08 로드뷰(1213022756): 북쪽 길 면의 창은 층 줄이 아니라 처마에서 3m쯤 내려온 한 줄이다. 키 큰 짙은 틀 창 두 개를 높은 띠창이 잇고,
+// 그 아래 길 높이에는 넓은 작업창이 드문드문 있다. 반입구가 있는 칸은 그 위쪽만 채운다.
+function studioNorth521(A,c,pa,pc,ba,bc,y0,y1,shade,above){
+  if(c.f<0)return false;
+  const Y=c.Y0,top=Y+c.nf*c.FH,open=!above&&c.k%3===1;
+  const rows=above?[[Y+c.FH,Y+7.6,K.BRK]]:[[Y,Y+2.9,K.BRK],[Y+2.9,Y+6.8,open?K.STUDIO:K.BRK],[Y+6.8,Y+7.6,K.BRK]];
+  rows.push([Y+7.6,Y+11.5,c.k%4===1?K.BRK:K.HIGH_WINDOW],[Y+11.5,top,K.BRK]);
+  for(const [lo,hi,tile] of rows){
+    if(lo<y0-.01||lo>=y1-.01)continue;
+    const l=tile===K.BRK?Math.max(lo,ba):lo,r=tile===K.BRK?Math.max(lo,bc):lo;
+    if(l<hi||r<hi)wallQ(A,pa,pc,c.e.n,Math.min(l,hi),Math.min(r,hi),hi,tile,0,1,0,shade);
+  }
+  return true;
+}
 // Three sides of 52-1's long northern workshop entrance are photographed.
 // The sloping ground meets the door independently of the building's roof datum.
 // The September 2025 north panorama looks diagonally into this storage bay.
 function studioLoadingBay(A,c,pa,pc,ba,bc,y0,y1,shade){
   const e=c.e,mid=(c.k+.5)/c.nb;
-  if(e.L<33||e.n[0]>-.35||e.n[1]>-.70||mid<.64||mid>.93)return false;
+  if(e.L<33||e.n[0]>-.35||e.n[1]>-.70)return false;
+  if(mid<.64||mid>.93)return studioNorth521(A,c,pa,pc,ba,bc,y0,y1,shade,false);
   const ground=gh(...along(e,.78,1.3)),head=ground+3.07,lo=ground-.45;
-  if(y0>=head||y1<lo)return false;
+  if(y0>=head)return studioNorth521(A,c,pa,pc,ba,bc,y0,y1,shade,true);
+  if(y1<lo)return false;
   if(y1>head)wallQ(A,pa,pc,e.n,head,head,y1,K.BRK,.02,.98,.02,.97,shade);
   const front=t=>along(e,t,0),back=t=>along(e,t,-3.1),a=c.k/c.nb,b=(c.k+1)/c.nb;
   const y=Math.max(y0,lo),top=Math.min(y1,head);
@@ -1239,8 +1363,23 @@ function studioLoadingBay(A,c,pa,pc,ba,bc,y0,y1,shade){
   if(y1>=head)box(A,along(e,mid,-1.55),head-.085,e.L/c.nb+.02,.11,3.16,e.ry,K.BRK,.71);
   return true;
 }
+// 2026-08 로드뷰(1213022766): 동쪽 내리막길 모퉁이에 반쯤 올린 은색 셔터와 콘크리트 문설주, 같은 면 북쪽에는 검은 틀의 낮고 긴 작업창과 그 위 두 짝 창.
+function studioShutter521(A,c){
+  const g=closestStudioEdge(c.P,221.05,-199.4),y=gh(...along(g,.72,.7))+.04,w=3.6,h=2.7,at=(t,d)=>along(g,t,d);
+  box(A,at(.737,.03),y-.4,w,h+.4,.10,g.ry,K.T_DARK,.34);
+  for(let j=0;j<8;j++)box(A,at(.737,.115+(j%2)*.02),y+h-.16*(j+1),w,.15,.07,g.ry,K.STEEL,.86);
+  box(A,at(.737,.16),y+h,w+.44,.32,.30,g.ry,K.STEEL,.80);
+  for(const t of [-1,1])box(A,at(.737+t*(w/2+.15)/g.L,.10),y-.4,.30,h+.4,.24,g.ry,K.CONC,.96);
+  const b=gh(...at(.27,.8)),pane=(m,u,lo,hh)=>{
+    box(A,at(m,.035),b+lo,u,hh,.10,g.ry,K.DGLASS,.95);
+    for(const t of [-.5,0,.5])box(A,at(m+t*u/g.L,.10),b+lo-.05,.075,hh+.1,.11,g.ry,K.T_DARK,.8);
+    for(const v of [-.05,hh-.02])box(A,at(m,.10),b+lo+v,u+.1,.075,.13,g.ry,K.T_DARK,.8);
+  };
+  pane(.27,2.35,1.75,1.2);pane(.29,2.35,5.4,1.35);
+}
 function shelteredStudio521(A,c){
   studioPipes521(A,c);
+  studioShutter521(A,c);
   const e=c.P.map((_,i)=>edgeAt(c.P,i)).filter(e=>e.L>30&&e.n[1]<-.64)[0];if(!e)return;
   const t=.57,w=Math.min(15,e.L*.39),at=(u,d)=>along(e,t+u/e.L,d);
   const y=gh(...at(0,1.3))+.10,cap=y+3.15;
@@ -2260,7 +2399,7 @@ function cafeteriaTerrace(A,c){
 /* ═════════ 동별 설정 ═════════ */
 const SPEC={
  "49":{nf:3,fh:5,tile:c=>c.f===c.nf-1&&c.e.L>10?K.GLASS:c.e.L<5?K.STONE:(c.f===0&&c.e.front&&c.k%3!==1)?K.SHOP:K.STONE_W,lower:()=>K.STONE,par:{h:1.0,d:0.2,t:K.T_WHITE},cl:"art",sign:[0,"front",0.15],
-   extra:(A,c)=>{penthouse(A,c,9,3.4,6);musicCourtyard(A,c);}},
+   extra:(A,c)=>{penthouse(A,c,9,3.4,6);musicCourtyard(A,c);hillStairs49(A);}},
  "50":{nf:3,fh:4.2,bay:4.2,tile:c=>{
      const end=Math.abs(c.e.n[0]*c.axis.u[0]+c.e.n[1]*c.axis.u[1])>.79;
      if(end||c.e.L<6)return K.BRK;
@@ -2276,6 +2415,8 @@ const SPEC={
      return c.f<2&&court?K.CREAM_WIN:c.f>=2?K.BRK_SLIT:K.BRK_SQ;
    },lower:()=>K.BRK,par:{h:0.44,d:0.05,t:K.T_GREY},cl:"art",sign:[3,"front",0.06,"top"],extra:artCourt52},
  "52-1":{detailBay:studioLoadingBay,nf:3,fh:4.7,tile:c=>{
+     // 동쪽 셔터가 있는 짧은 두 면의 창은 studioShutter521 이, 북쪽 길 면은 studioNorth521 이 따로 놓는다
+     if(c.e.L>7&&c.e.L<9&&c.e.n[0]>.7)return K.BRK;
      if(c.e.L>16&&c.e.n[0]>.8&&c.e.n[1]<-.42&&c.f<2&&(c.k+.5)/c.nb>.50)return -1;
      if(c.e.L<5)return K.BRK;
      if(c.f===2&&c.e.L>11&&c.k===Math.floor(c.nb*.60))return K.STUDIO_PAIR;
@@ -2354,20 +2495,7 @@ const SPEC={
      for(const t of [-0.5,-0.17,0.17,0.5]){const q=along(e,0.5+t*L/e.L,4.3);const g0=gh(q[0],q[1]);box(A,q,g0-0.3,0.45,c.Y0+4.6-g0+0.3,0.45,e.ry,K.T_WHITE,1);}
      sign(A,along(e,0.5,4.62),e.n,c.Y0+4.64,6.0,0.42,21);
      vSign(A,along(e,0.9),e.n,c.Y0+3.5,1.8,9.5,24);}},
- "71":{nf:5,fh:3.25,outline:gymOutline,detailBay:gymParkingFace,tile:c=>{if(c.f===0&&c.e.front&&c.k>=Math.floor(c.nb/2)-2&&c.k<=Math.floor(c.nb/2)+1)return K.DGLASS;if(c.f===0)return K.BEIGE_BAND;return K.BEIGE;},lower:()=>K.BEIGE_BAND,par:{h:1.2,d:0.3,t:K.BEIGE},cl:"gym",bay:4.2,
-   extra:(A,c)=>{const e=edgeAt(c.P,c.front);// 철골 트러스 캐노피(사진 106): 윗판, 아래 현재, V자 사재, 기둥
-     const L=Math.min(e.L*0.5,40),y=c.Y0+5.2,D=6;box(A,along(e,0.5,D/2),y,L,0.35,D,e.ry,K.T_GREY,1);
-     const ux=Math.cos(e.ry),uz=Math.sin(e.ry);for(let s=-L/2;s<=L/2+0.01;s+=L/12){const top=along(e,0.5+s/e.L,0.3),bot=along(e,0.5+s/e.L,D-0.3);beam(A,top,bot,y-0.8,0.12,0.12,K.STEEL,1);}
-     for(const o of [0.4,D-0.4]){beam(A,along(e,0.5-L/2/e.L,o),along(e,0.5+L/2/e.L,o),y-0.8,0.14,0.14,K.STEEL,1);}
-     for(let s=-L/2;s<L/2;s+=L/12){const a=along(e,0.5+s/e.L,D-0.4),b2=along(e,0.5+(s+L/24)/e.L,D-0.4);const yy=y-0.8;// V 사재 흉내: 짧은 기운 보 두 개
-       box(A,[(a[0]+b2[0])/2,(a[1]+b2[1])/2],yy,0.1,0.8,0.1,e.ry,K.STEEL,1);}
-     for(const t of [-0.5,0.5]){const q=along(e,0.5+t*L/e.L,D-0.6);const g0=gh(q[0],q[1]);box(A,q,g0-0.3,0.4,y-g0+0.3,0.4,e.ry,K.STEEL,1);}
-     sign(A,along(e,0.5,D-0.6),e.n,y+0.36,3.6,1.2,22);
-     // 지붕 낮은 경사(사진의 큰 박공 느낌): 가운데 둔덕
-     gymGallery(A,c);
-     // Six long parallel ribs, seen from the campus aerial on the main hall roof.
-     const le=edgeAt(clean(c.b.p),11);
-     for(let j=0;j<6;j++)box(A,along(le,.47,-14.0-j*4.20),c.YT+.20,le.L*.57,.67,.82,le.ry,K.T_WHITE,.85);}},
+ "71":{cl:"gym",build:gymComplex},
  "63":{build:studentHall,nf:6,fh:3.9,cl:"su",sign:[19,"front",0.4,"top",8],
    tile:({e,k,nb,f})=>{
      if(f===0&&bookstoreFace(e)&&k>=nb-4&&k<nb-1)return -1;
@@ -2524,7 +2652,7 @@ function* build(){
     put(W.BRICK,[K.BRK_WIN,K.BRK,K.BRK_SQ,K.BRK_SLIT,K.DBRK,K.DBRK_SLIT,K.DBRK_SQ,K.STUDIO_PAIR,K.EDU_BRK,K.OR_BAND,K.OR,K.OCHRE,K.STUDIO,K.HIGH_WINDOW,K.CAFE_BRICK,K.CAFE_UPPER]);
     put(W.BRICKTONE,[K.EDU]);put(W.CONC,[K.CONC,K.CONC_WIN,K.CAFE_RISER]);
     put(W.STONE,[K.STONE_W,K.STONE,K.TEAL,K.GREY_WIN,K.BEIGE,K.BEIGE_BAND,K.SGRID,K.GSIS,K.TERRA,K.TERRA_SLIT]);
-    put(W.METAL,[K.GP_BAND,K.METAL,K.STEEL,K.UNION_UPPER,K.T_DARK]);put(W.PAINT,[K.CREAM_WIN,K.WP_WIN,K.WP]);put(WallWear.part(W.PAINT),[K.T_WHITE,K.T_GREY]);
+    put(W.METAL,[K.METAL,K.STEEL,K.UNION_UPPER,K.T_DARK]);put(W.PAINT,[K.GP_BAND,K.CREAM_WIN,K.WP_WIN,K.WP]);put(WallWear.part(W.PAINT),[K.T_WHITE,K.T_GREY]);
     WallWear.patch(MAT,{name:"arts",cells:[8,ATLAS_ROWS],size:[3.6,3.8],inset:[.012,.012],cls});
   }
   const HIDE=new T.MeshBasicMaterial({visible:false});

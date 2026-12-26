@@ -712,7 +712,7 @@ function envTick(now,deg,k){
     }
     ENV.recover=false;ENV.cam.update(R,ENV.scene);
     envFinish(size);}catch(e){ENV.job=null;if(ST.errors++<3)console.warn("[render] env",e);ENV.t=now+60000;}}
-const RENDER=window.Render={envMap:null,envCube:null,prepareProbeGlazing,get tier(){return API.tier},sky:()=>API.sky&&API.sky()};
+const RENDER=window.Render={envMap:null,envCube:null,prepareProbeGlazing,get tier(){return API.tier},target:()=>P&&P.post&&PP.ok?PP.rt:null,sky:()=>API.sky&&API.sky()};
 
 /* ───────── 2차(2026-11-29): 반사 연결, 젖은 길, 접지 AO, 먼 나무 임포스터 ───────── */
 // 반사: 다른 모듈 재질은 직접 고치지 않고 표식으로 찾아 환경맵만 연결한다(Lambert 는 큐브 텍스처만 받으므로 envCube)

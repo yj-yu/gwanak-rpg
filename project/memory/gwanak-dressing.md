@@ -16,3 +16,5 @@ metadata:
 - 우리 메시는 userData.__pfDone, bedsDone, gwImp, gwTree 표시로 placement-fix, flowerbeds, gfx-plus 가 옮기거나 재질을 덮지 않게 했다.
 - 차 모델은 자리 해시(FleetSpawn.parkedModel)로 정해져 모든 접속자에게 같다. 원하는 차급은 자리를 40cm 안에서 옮겨 맞춘다. 버스와 트럭은 주차 모델에 없어 SUV로 대신한다.
 - 점검: `node tests/dressing-unit.cjs`(브라우저 없이 약 30초), `node tests/run.js tests/dressingtest.js 출력폴더`(GFX=low).
+- 낙엽, 바크, 흙 조각의 계절 색(2026-12-26): `ground-detail.js` 의 dressHook 이 재질 `dress-ground` 에 이어 붙어 봄, 여름에는 군데군데 걷어 밑의 풀이 보이게 하고 가을, 겨울에는 거의 그대로 둔다. 계절별 양은 같은 파일 UNDER. 단장 셰이더의 `vG` 이름을 바꾸면 같이 고친다(`node tests/veg-shader.cjs` 가 본다).
+- 먼 나무 십자판(farTree)은 옛 잎 아틀라스 자리를 읽어 흰 꽃 칸까지 그리므로(흰 막대사탕) `nature-kit.js` farCross 가 싼 나무 꼴로 바꾼다.

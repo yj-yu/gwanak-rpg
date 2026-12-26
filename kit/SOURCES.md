@@ -8,6 +8,10 @@
 ## 부품 모델
 `tools/blender/kit/*.py` 로 만든 자체 제작이다. 스캔이나 다른 저장소에서 온 것은 묶음 이름과 함께 아래에 적는다.
 
+### rail (난간, 울타리, 옹벽, 계단, 경계석, 측구)
+`tools/blender/kit/rail.py` 로 만들었다. 자연석 쌓기 부품 셋만 Poly Haven 스캔([CC0](https://polyhaven.com/license))을 줄여 쓴다:
+[boulder_01](https://polyhaven.com/a/boulder_01)(boulder-a), [namaqualand_boulder_05](https://polyhaven.com/a/namaqualand_boulder_05)(boulder-b), [namaqualand_boulder_04](https://polyhaven.com/a/namaqualand_boulder_04)(boulder-c)
+
 ### yard, yard-green, yard-ride, yard-moto, yard-booth (건물 앞과 마당 물건)
 모델은 `tools/blender/kit/yard.py`, 그림판(`yard-atlas.webp`, `yard-green-atlas.webp`, `yard-booth-atlas.webp`)은 `tools/blender/kit/yard_atlas.py` 로 만든 자체 제작이다. 치수는 국내에서 흔한 규격을 따른 추정이다.
 - 게시판 종이와 안내문은 지어낸 문구다. 실제 단체, 상호, 사람 이름은 없다. 글꼴은 Noto Sans CJK KR(SIL OFL 1.1)을 그림으로 구웠다.

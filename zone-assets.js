@@ -307,7 +307,7 @@ const BIKEC=["#2e86de","#222","#e74c3c","#27ae60","#f1f1f1","#e67e22","#8e44ad",
 const bikeGeo=i=>proto("bike"+i,()=>G_.bike(BIKEC[i%BIKEC.length]));
 
 /* ───────── 계절 식물(원형은 계절마다 따로, 같은 자리에 다시 굽는다) ───────── */
-const PAL={spring:{bed:["#e74c3c","#f4d03f","#9b59b6","#ffffff","#ff8fb1","#ff7f50"],leaf:"#6aa84f",azalea:["#e0458f","#f07ab0","#d63a7a","#f5a3c7","#ffffff"],fors:["#f4d03f","#f7dc6f","#f1c40f"],cherry:["#f7c6d9","#f3b3cc","#fbe3ec","#f0a8c4"],wist:["#9b7fd1","#b39ddb","#8e6cc8"]},
+const PAL={spring:{bed:["#e74c3c","#f4d03f","#9b59b6","#ffffff","#ff8fb1","#ff7f50"],leaf:"#6aa84f",azalea:["#b8688b","#c98ca6","#a65c7b","#d8b3c2","#e6dcdf"],fors:["#f4d03f","#f7dc6f","#f1c40f"],cherry:["#f7c6d9","#f3b3cc","#fbe3ec","#f0a8c4"],wist:["#9b7fd1","#b39ddb","#8e6cc8"]},
   summer:{bed:["#5d6dd8","#8e7cc3","#f06292","#ffffff","#64b5f6","#ff5252"],leaf:"#3d7a35",azalea:["#3f7a3a","#4a8a3f","#356b31"],fors:["#4f8f3a","#5a9a45"],cherry:["#4f8a3f","#5b9447","#467d38"],wist:["#4f8a3f"]},
   autumn:{bed:["#f1c40f","#e67e22","#8e2b3a","#d35400","#f5e6a8","#ffffff"],leaf:"#6d7a3a",azalea:["#a0412d","#8a5a2b","#b5562f"],fors:["#a3a13a","#8a6d3a","#9b7d2f"],cherry:["#d0643a","#c9862f","#b8452c","#e0a03a"],wist:["#c9b04a","#b39a3a"]},
   winter:{bed:["#c9a3c9","#efe9ef","#8e5d8e","#d8c8e0"],leaf:"#4e5a3e",azalea:["#4f5a3a","#46503a"],fors:[],cherry:[],wist:[]}};
@@ -319,7 +319,7 @@ const FLORA={
    else for(let i=0;i<22;i++)p.push(ico(fpick(P.bed),-1.3+frnd()*2.6,0.5+frnd()*0.14,-0.42+frnd()*0.84,0.2+frnd()*0.08));return merge(p);},
  roundBed:(s,v)=>{FR=211+v*13;const P=PAL[s],p=[ico(P.leaf,0,0.45,0,1.6,0.3,1.6)];const n=s==="winter"?7:18;for(let i=0;i<n;i++){const a=frnd()*6.28,r=frnd()*0.95;p.push(ico(fpick(P.bed),Math.cos(a)*r,0.56+frnd()*0.12,Math.sin(a)*r,s==="winter"?0.32:0.22));}
    if(s!=="winter")p.push(ico(fpick(P.bed),0,0.85,0,0.34));else p.push(ico(SNOW,0,0.6,0,1.9,0.1,1.9));return merge(p);},
- azalea:(s,v)=>{FR=307+v*11;const P=PAL[s],p=[];const n=3+v%2;for(let i=0;i<n;i++){const x=(frnd()-0.5)*1.0,z=(frnd()-0.5)*0.8,sc=0.75+frnd()*0.45;p.push(ico(s==="spring"&&frnd()<0.2?"#4f8a3f":fpick(P.azalea),x,0.42*sc+0.05,z,sc*1.1,sc*0.8,sc));
+ azalea:(s,v)=>{FR=307+v*11;const P=PAL[s],p=[];const n=3+v%2;for(let i=0;i<n;i++){const x=(frnd()-0.5)*1.0,z=(frnd()-0.5)*0.8,sc=0.75+frnd()*0.45;p.push(ico(s==="spring"&&frnd()<0.45?"#4f8a3f":fpick(P.azalea),x,0.42*sc+0.05,z,sc*1.1,sc*0.8,sc));
      if(s==="spring")for(let k=0;k<3;k++)p.push(ico(fpick(P.azalea),x+(frnd()-0.5)*sc*0.8,0.5*sc+0.25,z+(frnd()-0.5)*sc*0.7,0.22));}
    if(s==="winter")p.push(ico(SNOW,0,0.9,0,1.2,0.18,1.0));return merge(p);},
  fors:(s,v)=>{FR=401+v*7;const P=PAL[s],p=[];for(let i=0;i<7;i++){const a=i/7*6.28+frnd()*0.5,lean=0.5+frnd()*0.45,l=1.3+frnd()*0.5;const ex=Math.sin(a)*Math.sin(lean)*l*0.5,ez=Math.cos(a)*Math.sin(lean)*l*0.5,ey=Math.cos(lean)*l*0.5;
