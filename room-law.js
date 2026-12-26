@@ -51,7 +51,9 @@ for(const upper of [false,true]){
         stories.forEach((a,i)=>{plate(i*200,200,192,192,a.key,120,"#24405c","#ffffff");plate(i*341,392,336,72,a.title,32,"#f6f3ea","#2b2f33");plate(i*341,464,336,80,L("청구기호","Call number"),24,"#f6f3ea","#4a5058",a.code);});
         // 현판: 오른쪽부터 읽는 한자 일곱 자 菊山法學圖書館
         g.fillStyle="#6b2a22";g.fillRect(0,560,900,110);g.strokeStyle="#4d1b15";g.lineWidth=6;g.strokeRect(3,563,894,104);g.fillStyle="#e9cf9c";g.font="700 72px 'Noto Serif KR','Nanum Myeongjo',serif";[..."館書圖學法山菊"].forEach((s,i)=>g.fillText(s,75+i*125,641));
-        g.save();g.translate(0,690);g.fillStyle="#54331f";g.fillRect(0,0,96,330);g.fillStyle="#efe2c6";g.font="700 50px "+F;[...L("법학도서관","법학도서관")].forEach((s,i)=>g.fillText(s,48,62+i*60));g.restore();
+        g.save();g.translate(0,690);g.fillStyle="#54331f";g.fillRect(0,0,96,330);g.fillStyle="#efe2c6";g.font="700 50px "+F;const name=tr(L("법학도서관","Law Library"));
+        if(/[가-힣]/.test(name))[...name].forEach((s,i)=>g.fillText(s,48,62+i*60));else{g.translate(35,165);g.rotate(pi/2);g.font="700 44px "+F;g.fillText(name,0,0,300);}
+        g.restore();
       });
       const card=(x,y,z,ry,w,h,cutout)=>cards.push([x,y,z,ry,w,h,cutout]);
       const kit={...c,upper,d,rnd,pick,flat,oak,stone,dark,steel,card,sheet};
