@@ -16,7 +16,7 @@ Rooms.register("gw-pungsan",{
   n:L("풍산마당 1층 공연 준비","Pungsan Madang 1F Soundcheck"),
   sub:L("소리를 한 겹씩 더해 보세요","Build up a four-bar groove"),
   dong:"100",icon:"🥁",floor:1,first:true,batch:true,kits:["in-show","in-show-stage","indoor-fix","indoor-door"],sun:{dir:[.34,.62,.71],i:1},
-  h:5.2,far:154,bounds:{x0:-6.55,x1:12.45,z0:-9.6,z1:-.07},bg:0xc9e6f4,
+  h:5.2,far:154,bright:.74,bounds:{x0:-6.55,x1:12.45,z0:-9.6,z1:-.07},bg:0xc9e6f4,
   spawn,camDist:1.72,
   cams:[guide("rack",mix,1.947,.289,{x:-3,y:1.05,z:-1.5,within:3}),
     guide("drum",drums,pi,.324),guide("program",program,.42,.106),
@@ -77,6 +77,8 @@ function hall(c){
   c.floor(panel(21.4,10.6,c.surf("marble",{c:0xb4b4b1,s:2.6}),3.22,0,-5.29,{rx:-pi/2}));
   // 빛: 유리벽의 하늘빛, 둥근 천창, 벽 상향등
   c.window(0,2.1,-.02,13.6,4.0,{ry:pi,sky:1});
+  // 굽은 벽 뒤 빈 자리. 어두우면 구운 빛 격자에서 벽 앞까지 그늘이 배어 나오므로 앞쪽만큼 밝혀 둔다
+  for(let x=-6;x<=12;x+=1.5)for(let z=-9;z<-rear(x)-.55;z+=1.5)c.lamp(x,4.7,z,.8,.8,{c:0xf6fbff,i:1.5});
   const halo=tex(64,64,g=>{
     const a=g.createRadialGradient(32,32,1,32,32,31.5);
     a.addColorStop(0,"rgba(255,255,255,1)");a.addColorStop(.53,"rgba(255,255,255,.58)");

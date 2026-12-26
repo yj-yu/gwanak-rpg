@@ -69,7 +69,7 @@ for(const practice of [false,true]){
     n:practice?L("두레문예관 연습실","Dure rehearsal room"):L("두레문예관 공연장","Dure black box"),
     sub:practice?L("드럼과 건반을 조합하고 공연장으로 가져가세요","Mix drums and keys, then take your loop to the stage"):
       L("객석 통로 계단을 따라 무대까지 내려가 보세요","Take the aisle steps down to the stage"),
-    h:H,far:practice?undefined:70,bright:practice?1:.62,live:!practice,bounds:{x0:-X,x1:X,z0:-Z,z1:Z},level:practice?null:climb,
+    h:H,far:practice?undefined:70,bright:practice?.92:1.3,live:!practice,bounds:{x0:-X,x1:X,z0:-Z,z1:Z},level:practice?null:climb,
     spawn:practice?{x:0,z:5.4,cam:0,pitch:.0}:{x:-2.4,z:10.55,cam:-.14,pitch:-.27},
     liftSpawn:practice?{x:4.6,z:-5.0,cam:2.53,pitch:.0}:{x:6.6,z:-9.4,cam:2.3,pitch:.02},
     cams:[
@@ -84,7 +84,7 @@ for(const practice of [false,true]){
       data.beat??=0;data.tune??=0;
       const flat=(color,map=null)=>new T.MeshBasicMaterial({color,map,toneMapped:false}),off={cast:false};
       const at=(w,h,d,m,x,y,z,o=off)=>box(w,h,d,m,x,y,z,o);
-      const black=c.surf("paint",{c:0x1d1d1f}),steel=mat(0x2a2c2f,.5,{metalness:.3});
+      const black=c.surf("paint",{c:0x2a2a2d}),steel=mat(0x2a2c2f,.5,{metalness:.3});
       // 글자는 한 장에 모은다
       const words=[["lift",practice?hall:studio],["exit",L("나가는 곳","Exit")]];
       const labels=flat(0xffffff,tex(512,192,(g,w)=>{
@@ -101,8 +101,8 @@ for(const practice of [false,true]){
       if(practice)rehearsal();else theater();
 
       function theater(){
-        const floor=P(17.5,23.5,c.surf("rubber",{c:0x2b2c2f}),0,0,0,{rx:-pi/2});floor.name="floor";c.floor(floor);
-        P(17.5,H,black,0,H/2,-Z);P(17.5,H,black,0,H/2,Z,{ry:pi});for(const s of sides)P(23.5,H,black,s*X,H/2,0,{ry:-s*pi/2});P(17.5,23.5,c.surf("paint",{c:0x141416}),0,H,0,{rx:pi/2});
+        const floor=P(17.5,23.5,c.surf("rubber",{c:0x3b3c40}),0,0,0,{rx:-pi/2});floor.name="floor";c.floor(floor);
+        P(17.5,H,black,0,H/2,-Z);P(17.5,H,black,0,H/2,Z,{ry:pi});for(const s of sides)P(23.5,H,black,s*X,H/2,0,{ry:-s*pi/2});P(17.5,23.5,c.surf("paint",{c:0x1c1c1f}),0,H,0,{rx:pi/2});
         // 계단식 객석: 검은 단, 밝은 합판 긴 의자 세 덩어리, 통로 둘
         const deck=c.surf("rubber",{c:0x333437}),nose=mat(0x8d8f92,.5,{metalness:.4}),blocks=[[-6.6,-2.9],[-1.9,1.9],[2.9,6.6]];
         for(let k=0;k<ROWS;k++){
@@ -142,11 +142,11 @@ for(const practice of [false,true]){
         for(const x of [-5.6,0,5.6])for(let i=0;i<5;i++)c.part("grid-pipe",x,6.41,-8.4+i*4.1,{yaw:pi/2,size:[4.1,1,1],age:.05});
         // 묶음 둘과 낱개: 앞쪽 걸이봉에서 무대를 비춘다
         const beam=(x,z,a,i)=>c.lamp(x+Math.sin(a)*.25,5.86,z+Math.cos(a)*.25,.15,.15,{c:0xffe6c2,i});
-        for(const s of sides)for(let i=0;i<5;i++){const a=pi-s*(.10+i*.07);c.part("spot-stage",s*(2.2+i*.62),6.35,1.4,{yaw:a,age:.06});beam(s*(2.2+i*.62),1.4,a,16);}
+        for(const s of sides)for(let i=0;i<5;i++){const a=pi-s*(.10+i*.07);c.part("spot-stage",s*(2.2+i*.62),6.35,1.4,{yaw:a,age:.06});beam(s*(2.2+i*.62),1.4,a,20);}
         for(const [x,z,y] of [[-5.2,-1.6,pi+.5],[-.4,-1.6,pi],[5.0,-1.6,pi-.5],[-6.2,4.6,pi+.2],[6.2,4.6,pi-.2],[0,4.6,pi]]){c.part("spot-stage",x,6.35,z,{yaw:y,age:.06});beam(x,z,y,10);}
         for(let i=0;i<8;i++){
           const x=(i-3.5)*1.35;c.part("spot-par",x,6.35,-7.0,{c:0xffdca8,age:.05});
-          cyl(.098,.098,.012,bulbs[i],x,6.35-.24-.045,-7.0+.055,{rx:.90,cast:false});c.lamp(x,6.02,-6.92,.18,.18,{c:0xffd6a2,i:16});
+          cyl(.098,.098,.012,bulbs[i],x,6.35-.24-.045,-7.0+.055,{rx:.90,cast:false});c.lamp(x,6.02,-6.92,.2,.2,{c:0xffdcae,i:44});
         }
         for(const x of [-5.4,0,5.4])for(const z of [4.6,8.6]){c.part("downlight",x,H-.004,z,{s:1.4,age:.05});c.lamp(x,H-.03,z,.2,.2,{c:0xffeed8,i:5});}
         const cone=new T.CylinderGeometry(.10,1.05,5.6,low?12:24,1,true);
@@ -164,8 +164,8 @@ for(const practice of [false,true]){
         spot({id:"lift",x:6.6,z:-10.75,r:.9,n:studio,fn(){IndoorAccess.goFloor(id,other);return false;}});
       }
       function rehearsal(){
-        const wall=c.surf("paint",{c:0xe7e4dc}),floor=P(12,14.4,c.surf("maple",{c:0xc49a68,tint:1}),0,0,0,{rx:-pi/2});floor.name="floor";c.floor(floor);
-        for(const s of sides)P(14.4,H,wall,s*X,H/2,0,{ry:-s*pi/2});P(12,H,wall,0,H/2,Z,{ry:pi});P(12,14.4,c.surf("ceil-600",{c:0xe9e8e3}),0,H,0,{rx:pi/2});
+        const wall=c.surf("paint",{c:0xe7e4dc}),floor=P(12,14.4,c.surf("maple",{c:0xc6a57c,tint:1}),0,0,0,{rx:-pi/2});floor.name="floor";c.floor(floor);
+        for(const s of sides)P(14.4,H,wall,s*X,H/2,0,{ry:-s*pi/2});P(12,H,wall,0,H/2,Z,{ry:pi});P(12,14.4,c.surf("ceil-600",{c:0xe6e9ed}),0,H,0,{rx:pi/2});
         // 앞쪽 벽: 미닫이창 셋과 바깥 산
         const y0=1.0,y1=2.55;P(12,y0,wall,0,y0/2,-Z);P(12,H-y1,wall,0,(H+y1)/2,-Z);for(const [a,b] of [[-6,-4.62],[-1.74,-1.38],[1.38,1.74],[4.62,6]])P(b-a,y1-y0,wall,(a+b)/2,(y0+y1)/2,-Z);
         const sky=flat(0xffffff,tex(768,192,(g,w,h)=>{
@@ -182,7 +182,7 @@ for(const practice of [false,true]){
         for(let i=0;i<7;i++)c.part("panel-acoustic",X,.62,-5.4+i*1.35,{yaw:-pi/2,size:[1.25,1.85,1],c:i%2?0x8b8f8a:0x55606a,age:.06});
         for(let i=0;i<4;i++)c.part("panel-acoustic",-3.9+i*1.3,.62,Z,{yaw:pi,size:[1.2,1.85,1],c:0xb7a98f,age:.06});
         for(const s of sides)at(.012,.10,14.4,mat(0x6f6a60,.7),s*(X-.007),.05,0);
-        for(const x of [-3.6,0,3.6])for(const z of [-4.8,-1.6,1.6,4.8]){c.part("light-panel",x,H,z,{size:[1.195,0,.295],c:0xfffdf6,age:.03});c.lamp(x,H-.02,z,1.19,.29,{c:0xfffaf1,i:1.1});}
+        for(const x of [-3.6,0,3.6])for(const z of [-4.8,-1.6,1.6,4.8]){c.part("light-panel",x,H,z,{size:[1.195,0,.295],c:0xfffdf6,age:.03});c.lamp(x,H-.02,z,1.19,.29,{c:0xeaf1ff,i:1.1});}
         for(const [x,z] of [[-1.8,0],[1.8,0]])c.part("ac-cassette",x,H,z,{age:.05});
         // 보면대, 접이의자, 풍물 악기 거치대, 세워 둔 의자 더미
         for(const s of sides)for(const [z,a] of [[-.2,.3],[1.5,.5]]){c.part("music-stand",s*2.3,0,z,{yaw:-s*a,c:0x1b1c1f,age:.06});c.part("chair-fold",s*2.45,0,z+.66,{yaw:pi-s*a*.8,c:0x232527,age:.08});solid(s*1.95,s*2.75,z-.25,z+.95);}

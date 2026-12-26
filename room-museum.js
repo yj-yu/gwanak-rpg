@@ -12,7 +12,7 @@ Rooms.register("gw-museum",{
   dong:"70",first:true,batch:true,icon:"🏺",kits:["in-show","in-show-old","indoor-desk","indoor-fix","indoor-door","indoor-floor","indoor-small"],sun:{dir:[.45,.75,.48],i:1},
   n:L("서울대학교 박물관 1층","SNU Museum 1F"),
   sub:L("중정 왼쪽은 미술과 민속, 오른쪽은 고고역사실입니다","Art and folk life to the left, archaeology to the right"),
-  bounds,h:H,far:92,
+  bounds,h:H,far:92,bright:.82,
   spawn:{x:-20,z:18.166,cam:-.047,pitch:-.021},
   cams:[
     {id:"jar",n:L("백자","Porcelain"),pos:[.72,1.78,1.29],look:[0,1.62,-1.28],viewSpot:()=>"moon"},
@@ -46,7 +46,7 @@ Rooms.register("gw-museum",{
       }
       g.putImageData(im,0,0);
     }
-    const oak=c.surf("deco-oak",{c:0xa8764c}),walnut=c.surf("wood-panel",{c:0x8a6248});
+    const oak=c.surf("deco-oak",{c:0xa8764c,tint:1}),walnut=c.surf("wood-panel",{c:0x8a6248});
     let r=701845;
     const sample=()=>((r=Math.imul(1664525,r)+1013904223>>>0)/4294967296);
     // 재질이 같은 붙박이 면은 한 덩어리로 모아 한 번에 그린다
@@ -137,7 +137,7 @@ Rooms.register("gw-museum",{
       const nx=Math.round((x1-x0)/grid),nz=Math.round((z1-z0)/grid);
       for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
         const x=x0+(i+.5+(j%2?.18:-.18))*(x1-x0)/nx,z=z0+(j+.5)*(z1-z0)/nz;if(wells.some(q=>Math.hypot(q[0]-x,q[1]-z)<q[2]+.3))continue;
-        c.part("downlight",x,G,z,{s:1.1,age:.04,c:0xfff3de});c.lamp(x,G-.01,z,.16,.16,{c:0xffeed6,i:1.5,down:1});
+        c.part("downlight",x,G,z,{s:1.1,age:.04,c:0xfff3de});c.lamp(x,G-.01,z,.16,.16,{c:0xfff4e6,i:40});
       }
     }
     const glowing=plain(0xfff0da);
@@ -296,10 +296,12 @@ Rooms.register("gw-museum",{
     // 긴 의자와 전시 조명 단추
     c.part("bench-show",-4.1,0,4.19,{size:[2.8,1,1],c:0x1f2022,age:.06});solid(-5.55,-2.65,3.92,4.46);
     c.part("plinth",-2.037,0,4.191,{size:[.32,.95,.32],c:0x33353a,age:.05});cyl(.075,.080,.030,led,-2.037,.965,4.191,off);solid(-2.265,-1.807,4.021,4.354);
-    const wash=new T.PointLight(0xffdb96,5.2,6.5,1.8);wash.position.set(.8,3.1,.6);scene.add(wash);
-    let warm=true;
+    // 단추를 누르면 가운데 받침 둘레의 빛 웅덩이와 그릇의 빛깔이 따뜻하게, 서늘하게 바뀐다(구운 빛 위에 얇게 더한다)
+    const pool=plain(0xffdb96,tex(128,128,g=>halo(g,64,64,64,64,"#ffffff")),{transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.20});
+    panel(6.4,6.4,pool,0,.007,-1.28,{rx:-pi/2});panel(2.2,2.2,pool,0,.7815,-1.28,{rx:-pi/2});
+    let warm=true;const glow=()=>{pool.color.setHex(warm?0xffcf86:0x9cc6ff);for(const m of [cobalt,jade,clay])m.color.setHex(warm?0xfff1dc:0xdcecff);};glow();
     spot({id:"light",pick:[-2.037,.9,4.19,.45,.5,.4],x:-1.451,z:4.203,r:.73,n:L("전시 조명 전환","Switch exhibition lights"),fn(){
-      warm=!warm;led.color.setHex(warm?0xffe7ad:0xc6e9ff);wash.color.setHex(warm?0xffdb96:0xa2cdff);
+      warm=!warm;led.color.setHex(warm?0xffe7ad:0xc6e9ff);glow();
       return warm?L("따뜻한 빛에서 흙의 붉은색이 또렷해져요.","In warm light, the reds in the clay stand out."):
         L("서늘한 빛 아래서 청자의 푸른빛을 찾아보세요.","Notice the blues of the celadon in cooler light.");
     }});
@@ -373,13 +375,13 @@ Rooms.register("gw-museum",{
       else c.part("win-fix",x,.10,21.62,{yaw:pi,size:[1.48,2.36,1],c:0x2f3235,age:.05});
       c.part("win-fix",x,2.50,21.62,{yaw:pi,size:[1.48,1.18,1],c:0x2f3235,age:.05});
     }
-    b(11.9,.10,.14,caseMetal,-20,.05,21.60);b(11.9,H-3.68,.3,stoneWall,-20,(H+3.68)/2,21.58);c.window(-20,1.85,21.55,11.6,3.6,{ry:pi,sky:1});
+    b(11.9,.10,.14,caseMetal,-20,.05,21.60);b(11.9,H-3.68,.3,stoneWall,-20,(H+3.68)/2,21.58);c.window(-20,1.85,21.55,11.6,3.6,{ry:pi,sky:.45});
     b(3.0,.012,1.5,c.surf("carpet",{c:0x3a3c3f}),-20,.008,20.6);
     for(const s of sides){b(.62,H,.62,walnut,-20+s*2.61,H/2,21.0);b(.70,.24,.70,stone,-20+s*2.61,.12,21.0);solid(-20+s*2.61-.35,-20+s*2.61+.35,20.62,21.74);}
     c.part("exit-sign",-20,2.62,21.55,{yaw:pi,age:.04});word(L("출구","Exit"),.9,-20,2.92,21.56,pi);
     spot({id:"exit",x:-20,z:20.165,r:1.242,n:L("박물관 나가기","Leave the museum"),fn(){Rooms.close();return false;}});
-    for(const z of [9.25,13.44,17.74])for(let j=0;j<8;j++){const x=-24.16+j*4.61;c.part("downlight",x,H,z,{s:1.3,age:.04,c:0xfff3de});c.lamp(x,H-.01,z,.2,.2,{c:0xfff0da,i:2,down:1});}
-    for(const x of [-24.99,-9.09])for(const z of [5.35,-.6,-7.43,-13.6,-19.52]){c.part("downlight",x,H,z,{s:1.3,age:.04,c:0xfff3de});c.lamp(x,H-.01,z,.2,.2,{c:0xfff0da,i:2,down:1});}
+    for(const z of [9.25,13.44,17.74])for(let j=0;j<8;j++){const x=-24.16+j*4.61;c.part("downlight",x,H,z,{s:1.3,age:.04,c:0xfff3de});c.lamp(x,H-.01,z,.2,.2,{c:0xfff6ea,i:14});}
+    for(const x of [-24.99,-9.09])for(const z of [5.35,-.6,-7.43,-13.6,-19.52]){c.part("downlight",x,H,z,{s:1.3,age:.04,c:0xfff3de});c.lamp(x,H-.01,z,.2,.2,{c:0xfff6ea,i:14});}
     // 안내대 뒤 작은 중정: 하늘이 열린 소나무 정원
     const cx=-17.219,cz=-6.253,cw=12.65,cd=14.09;
     const skylight=plain(0xffffff,tex(256,256,(g,w,h)=>{
@@ -387,7 +389,7 @@ Rooms.register("gw-museum",{
       sky.addColorStop(0,"#80aacc");sky.addColorStop(1,"#f3ede2");g.fillStyle=sky;g.fillRect(0,0,w,h);
       for(let i=0;i<23;i++)halo(g,sample()*w,sample()*h,44,19,"#fffffb",.49);
     }));
-    panel(cw,cd,skylight,cx,H-.02,cz,{rx:pi/2});c.lamp(cx,H-.06,cz,cw-.6,cd-.6,{c:0xe9f3ff,i:2.4,down:1});
+    panel(cw,cd,skylight,cx,H-.02,cz,{rx:pi/2});c.lamp(cx,H-.06,cz,cw-.6,cd-.6,{c:0xe9f3ff,i:.2});
     // Pine boughs above a planted court. The exterior continues each
     // trunk above the ceiling line. Keep the ground shadows in one tile.
     const trees=[[-20.71,-4.2],[-14.26,-7.56],[-18.26,-10.655]];
@@ -663,7 +665,7 @@ Rooms.register("gw-museum",{
     // ── 휴게실: 창가 소파
     sheet(25.9,H,stoneWall,-.58,H/2,21.735,pi);seams(-13.4,11.8,21.735,-1);
     b(.30,.62,13.69,stoneWall,12.15,.31,14.474);for(let j=0;j<6;j++){panel(2.18,3.0,doorPane,12.28,2.12,8.63+j*2.204,{ry:-pi/2});c.part("win-fix",12.05,.62,8.63+j*2.204,{yaw:-pi/2,size:[2.2,2.95,1],c:0x2f3235,age:.05});}
-    b(.30,H-3.57,13.69,stoneWall,12.15,(H+3.57)/2,14.474);c.window(11.98,2.1,14.14,13.0,2.9,{ry:-pi/2,sky:1});solid(11.719,12.35,7.531,21.339);
+    b(.30,H-3.57,13.69,stoneWall,12.15,(H+3.57)/2,14.474);c.window(11.98,2.1,14.14,13.0,2.9,{ry:-pi/2,sky:.45});solid(11.719,12.35,7.531,21.339);
     for(const x of [-6.6,.4,7.4])for(const z of [11.2,17.9]){
       for(const s of sides){c.part("sofa-2",x,0,z+s*1.12,{yaw:s>0?pi:0,size:[1.7,1,1],c:0x5d6368,age:.08});solid(x-.9,x+.9,z+s*1.12-.42,z+s*1.12+.42);}
       c.part("table-low",x,0,z,{size:[1.1,.42,.55],c:0x7a5a40,age:.06});solid(x-.56,x+.56,z-.28,z+.28);

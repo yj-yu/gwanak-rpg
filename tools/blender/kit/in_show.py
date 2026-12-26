@@ -557,10 +557,9 @@ def _(b, l):
     n = N3(b, 12, 7, 4); ext(b, [(y+.066+.020*cos(2*pi*i/n), .920+.020*sin(2*pi*i/n)) for i in range(n)], "x", 0, 0, (0, 0, .5), (1, 0, .5), "stainless", STEEL, caps=False, smooth=60)
 
 
-@P(G, "rail-glass-slope", "S", ground=False, use="계단 옆 유리 난간 한 칸: 가로 1.0m 에 0.66m 오른다(오른쪽 +x 로 갈수록 위). size [가로, 오름/0.66, 1]. 원점은 가운데 디딤 코 선, 앞(+z)이 빈 곳", smooth=40)
-def _(b, l):
-    """계단 유리 난간 한 칸: 비스듬한 유리, 둥근 고정쇠, 손잡이"""
-    k = .66; y = -.066; w = .4975
+def _slope(b, l, k):
+    """비스듬한 유리 난간 한 칸(가로 1.0m 에 k m 오른다)"""
+    y = -.066; w = .4975
     b.raw([(-w, y, -w*k-.36), (w, y, w*k-.36), (w, y, w*k+1.02), (-w, y, -w*k+1.02)], [[0, 1, 2, 3]], "clear", GLS)
     if l < 2:
         bar(b, (-w, y, -w*k+1.022), (w, y, w*k+1.022), .012, .005, "glass", "#8fb3aa"); [b.box(.004, .012, 1.38, (s*w, y, s*w*k-.36), mat="glass", color="#8fb3aa", open="+z-z") for s in (-1, 1)]
@@ -569,6 +568,30 @@ def _(b, l):
         for z in (-.07, -.27): _disc(b, x, x*k+z, .5, y)
         if l < 2: b.lathe([(.018, 0), (.018, .006), (0, .006)], N3(b, 12, 6), (x, y+.012, x*k+.80), (-90, 0, 0), "stainless", STEEL, "none"); b.tube([(x, y+.012, x*k+.80), (x, y+.060, x*k+.802), (x, y+.066, x*k+.84)], .006, N3(b, 6, 4), "stainless", STEEL, caps=False)
     rod(b, (-.5, y+.066, -.5*k+.86), (.5, y+.066, .5*k+.86), .020, N3(b, 12, 7, 4), "stainless", STEEL, False)
+
+
+@P(G, "rail-glass-slope", "S", ground=False, use="계단 옆 유리 난간 한 칸: 가로 1.0m 에 0.66m 오른다(오른쪽 +x 로 갈수록 위). size [가로, 오름/0.66, 1]. 원점은 가운데 디딤 코 선, 앞(+z)이 빈 곳", smooth=40)
+def _(b, l):
+    """계단 유리 난간 한 칸: 비스듬한 유리, 둥근 고정쇠, 손잡이"""
+    _slope(b, l, .66)
+
+
+@P(G, "rail-glass-fall", "S", ground=False, use="rail-glass-slope 의 반대쪽: 오른쪽(+x)으로 갈수록 내려간다. 계단의 다른 쪽 옆에 쓴다", smooth=40)
+def _(b, l):
+    """계단 유리 난간 한 칸(내려가는 쪽)"""
+    _slope(b, l, -.66)
+
+
+@P(G, "rail-ramp", "S", ground=False, use="완만한 나무 계단 옆 유리 난간: 가로 1.0m 에 0.40m 오른다. 쓰는 법은 rail-glass-slope 와 같다(size [가로, 오름/0.40, 1])", smooth=40)
+def _(b, l):
+    """완만한 유리 난간 한 칸"""
+    _slope(b, l, .40)
+
+
+@P(G, "rail-ramp-fall", "S", ground=False, use="rail-ramp 의 반대쪽: 오른쪽(+x)으로 갈수록 내려간다", smooth=40)
+def _(b, l):
+    """완만한 유리 난간 한 칸(내려가는 쪽)"""
+    _slope(b, l, -.40)
 
 
 @P(G, "glass-wall", "XS", nominal=(1.25, 4., .1), stretch="xy", ground=False, use="바닥에서 천장까지 유리벽 한 칸(size [폭, 높이]). 틀 없이 세로 틈만. 아래 흰 턱 9cm", smooth=30)

@@ -21,7 +21,7 @@ for(const lower of [false,true]){
   kits:["indoor","indoor-desk","indoor-fix","indoor-door","indoor-floor","in-show-stage",...(lower?[]:["indoor-store","indoor-small","in-art"])],
   sub:lower?L("사랑채에서 만든 곡을 다섯 개의 종으로 연주해 보세요.","Play your Sarangchae tune on five bells."):
    L("색깔 핀으로 여덟 박자를 채우고 지하 다인홀로 내려가세요.","Set eight beats with coloured pins, then take the lift down to Dain Hall."),
-  bounds:{x0:-8,x1:8,z0:-depth,z1:depth},bright:lower?.86:1,spawn:{x:0,z:lower?8.9:3.55,cam:0,pitch:lower?-.03:-.047},
+  bounds:{x0:-8,x1:8,z0:-depth,z1:depth},bright:lower?.86:.84,spawn:{x:0,z:lower?8.9:3.55,cam:0,pitch:lower?-.03:-.047},
   liftSpawn:{x:-4,z:depth-2.05,cam:-.43,pitch:-.04},
   cams:[...lower?[walk("show",show,0,.02),walk("lights",lights,0,.14),walk("seat",seat,0,-.04)]:
     [walk("edit",edit,0,-.05),walk("play",play,.31,-.02),walk("guide",guide,.2,.04)],
