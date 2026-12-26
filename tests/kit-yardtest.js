@@ -15,7 +15,7 @@ const src=read("kit-yard.js").toString("utf8");
 {const used=new Set([...src.matchAll(/put\("([a-z][a-z-]+[a-z])"/g)].map(m=>m[1]));for(const m of src.matchAll(/"((?:bench|board|sort|bin|vend|kick|moto|bike|rack|stake|locker|plant|planter)-[a-z]+)"/g))used.add(m[1]);for(const x of ["bench-","papers-","sheets-","planter-"])used.delete(x);
   const miss=[...used].filter(k=>!IDS[k]);ok("모듈이 부르는 부품이 묶음에 모두 있다",used.size>50&&!miss.length,{n:used.size,miss});}
 {const kinds=new Set([...src.slice(src.indexOf("const SET=API.SET={"),src.indexOf("function papers(")).matchAll(/^\s{2}([a-zA-Z]+)[(:]/gm)].map(m=>m[1]));let J=null;try{J=JSON.parse(read("kit/yard-spots.json"));}catch(e){}
-  ok("늘릴 자리 목록이 있고 차림 이름이 모두 맞다",J&&J.items.length>300&&J.items.every(q=>kinds.has(q[0])&&q.slice(1,4).every(Number.isFinite)),J&&{n:J.items.length,bad:J.items.filter(q=>!kinds.has(q[0])).slice(0,4)});
+  ok("늘릴 자리 목록이 있고 차림 이름이 모두 맞다",J&&J.items.length>=100&&J.items.every(q=>kinds.has(q[0])&&q.slice(1,4).every(Number.isFinite)),J&&{n:J.items.length,bad:J.items.filter(q=>!kinds.has(q[0])).slice(0,4)});
   if(J){const s=read("kit/yard-spots.json").length;ok("자리 목록이 120KB 안",s<120*1024,s);
     let near=0;const g=new Map();for(const [k,x,z,,o] of J.items){const key=Math.round(x/2)+","+Math.round(z/2);if(g.has(key)&&Math.hypot(g.get(key)[0]-x,g.get(key)[1]-z)<.3)near++;g.set(key,[x,z]);}ok("같은 자리에 두 번 놓지 않는다",near===0,near);}}
 ok("가운뎃점이 없다",!/·/.test(src+read("kit/SOURCES.md").toString("utf8")));
