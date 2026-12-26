@@ -26,7 +26,7 @@ metadata:
     - 담 끝에는 겉판과 같은 돌(end-*)이 선다. 단장이 그리는 몸체는 겉판의 평균 색(campus-dressing.js 의 BODY)이라 새 담 종류를 넣으면 FACE, ENDS, BODY 세 곳에 같이 적는다
   - `fences` {t,h,p,c?,base?}: greenmesh link iron bal flat ssbar ssbal glass timber rope cable open design guardrail panel, 그리고 로드뷰로 새로 만든 slat(순환도로 390 개울 난간) ring(12동 고리) hoop(220동 말굽 살) twobar(200동 뒤 관 두 줄) balr(18동, 35동 뒤 붉은 갈색 손잡이) loop(낙성대로 파란 울타리). base 는 밑 콘크리트 턱
   - `cut` {k:[fence rail wall hedge shrub tree stone prop],p,w}: 줄 둘레 띠에서 규칙과 옛 모듈이 세운 것을 뺀다
-  - `walks` {t,p,w}: 보도와 보행로 포장(mix redbrick grey light granite asphalt concrete deck soil gravel block band sett. band 는 38동 앞처럼 1m 간격 검은 띠, sett 는 잔돌)
+  - `walks` {t,p,w}: 보도와 보행로 포장(mix redbrick grey light granite asphalt concrete deck soil gravel block band sett dot. band 는 38동 앞처럼 1m 간격 검은 띠, sett 는 잔돌, dot 은 밝은 회색 0.2m 네모 사이에 짙은 네모가 흩어진 보도(137-1동 앞, 버들골 옆길))
   - `roads` {r,half,left,right,lanes?,parking?,p?}: 잰 차도 반폭과 보도 폭(0 이면 없음), p 는 잰 중심선(갈림길 점은 원래 좌표 그대로)
   - `kit` [id,x,z,yaw,{s,c}?]: 길가 부품 하나씩. 관목은 종 이름, 바위는 rock-*, land-*
     - 길가 시설(kit/street-more, street-stop, 만드는 곳 `tools/blender/kit/street_more.py`): 안전 조형물 `guard-bear`(색 c 를 꼭 준다: 초록 #16755c, 파랑 #1b86b4), 안내 `guide-big` `guide-blue` `sign-slab`, 가로등 `lamp-twin`(팔이 좌우라 yaw 는 길 방향) + 같은 자리에 `flag-twin`(천 색 c), `light-cross`(앞이 차도), `lamp-y` `lamp-disc` `lamp-globe1` `lamp-globe2` `lamp-globe4` `lamp-bell`, 현수막 `banner-post`(6.8m 간격) 사이에 `banner-span`, `banner-gate` `banner-gate2`, 정류장 `stop-brown` `stop-timber` `stop-pole`(판 색 c), `board-long`, `gas-box`, `ev-slim`, `stand-nopark`, `gate-pillar`

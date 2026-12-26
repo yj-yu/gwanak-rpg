@@ -17,7 +17,7 @@ WT=['stone','concrete','block','rubble','form','liner','brick','gabion','boulder
 FT=['greenmesh','rail','guardrail','link','iron','bal','flat','ssbar','ssbal','glass','timber','rope','cable','open','design','panel','slat','ring','twobar','balr','hoop','loop']  # 끝에만 덧붙인다(구운 자료가 번호로 적혀 있다)
 TOP=['auto','granite','conc','tile','none'];CUT=['fence','rail','wall','hedge','shrub','tree','stone','prop']
 ST=['granite','conc','deck','stone'];RL=['none','ssbar','ssbal','hand','bal','timber']
-WK=['mix','redbrick','grey','light','granite','asphalt','concrete','deck','soil','gravel','block','band','sett']
+WK=['mix','redbrick','grey','light','granite','asphalt','concrete','deck','soil','gravel','block','band','sett','dot']
 FIN=['red','block','band','sett']  # 찻길 바닥(roads 의 finish): 붉은 미끄럼 방지, 블록, 검은 띠 줄무늬, 잔돌
 RB=['green','grey','white','gravel','metal','brown'];RI=['hvac','tank','stair','solar','duct','fan','skylight']
 PT=['pole','sign','bin','manhole','bollard','vent','box','cone','bench','bikerack']
