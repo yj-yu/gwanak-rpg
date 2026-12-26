@@ -41,7 +41,8 @@ sv.listen(0,"127.0.0.1",async()=>{
   const exe=["/usr/bin/google-chrome","/usr/bin/chromium"].find(f=>fs.existsSync(f)),b=await pw.chromium.launch({executablePath:exe,args:["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]});
   try{
     const c=await b.newContext({viewport:COND.vp,deviceScaleFactor:COND.dpr,userAgent:COND.ua,isMobile:!!COND.mobile,hasTouch:!!COND.mobile}),p=await c.newPage(),err=[];p.on("pageerror",e=>err.push(e.message.slice(0,200)));
-    await p.addInitScript(probe,{mem:COND.mem,cpu:COND.cpu,nodraw:process.env.DRAW!=="1"});await p.route(/fonts\.(googleapis|gstatic)\.com/,r=>r.fulfill({status:200,contentType:"text/css",body:""}));if(p.routeWebSocket)await p.routeWebSocket(/workers\.dev/,w=>{try{w.close();}catch(e){}});
+    await p.addInitScript(probe,{mem:COND.mem,cpu:COND.cpu,nodraw:process.env.DRAW!=="1"});if(process.env.THREE)await p.route(/\/three\.min\.js/,r=>r.fulfill({status:200,contentType:"text/javascript",body:fs.readFileSync(process.env.THREE)}));// 함수 이름을 보려고 줄이지 않은 three.js 로
+    await p.route(/fonts\.(googleapis|gstatic)\.com/,r=>r.fulfill({status:200,contentType:"text/css",body:""}));if(p.routeWebSocket)await p.routeWebSocket(/workers\.dev/,w=>{try{w.close();}catch(e){}});
     await p.goto(`http://127.0.0.1:${sv.address().port}/index.html?server=off&tut=0&mode=single&role=student&sw=0&${COND.q}`,{waitUntil:"commit"});await p.waitForFunction(()=>window.__g&&__g.renderer,null,{timeout:300000});
     const rate=+(process.env.THROTTLE||COND.thr),cdp=await c.newCDPSession(p),slow=async()=>{if(rate>1)await cdp.send("Emulation.setCPUThrottlingRate",{rate});};
     if(route==="start"){// 로딩 화면이 걷히고 첫 1분. 뒤에서 짓는 일이 가장 많은 때
