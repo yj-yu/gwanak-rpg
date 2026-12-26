@@ -170,7 +170,7 @@ function* hall(c){
   // the daylight itself sits on the panes, four strips across the vault
   for(let j=0;j<4;j++){const t=61+14.5*j,[x,h]=vault(t+7.25),w=vault(t)[0]-vault(t+14.5)[0];for(let i=0;i<13;i++)c.lamp(x,y+h+.03,Z0+BAY*(i+.5),w,2.5,{c:0xf2f7ff,i:1.5,down:1});}
   // and a weak sheet of sky above the vault, so that probes just outside the skylight are not black
-  for(const s of sides)A.strip(s*4,y+10.6,Z0+17.5,8,35,8.75,{c:0xf2f7ff,i:.16,down:1});
+  for(const s of sides)A.strip(s*4,y+10.6,Z0+17.5,8,35,8.75,{c:0xf2f7ff,i:.28,down:1});
   // Ducts: big round white, square galvanised with black nozzles, slim silver ones feeding from the far fans
   for(const s of sides){
     const [ax,ah]=vault(56,1.16),[bx,bh]=vault(42,.98),yaw=-s*pi/2;
@@ -220,7 +220,7 @@ function* hall(c){
     B(29.4,3.62,.2,tile,0,1.81,20.72);for(const s of sides)B(.5,3.62,2.85,tile,s*14.25,1.81,19.28);
     [[-5.2,L("여자 탈의실","Women's lockers")],[-8.8,L("남자 탈의실","Men's lockers")]].forEach(([x,n],i)=>{B(1.5,2.3,.06,surf("tile-white",{c:0x9aa1a3}),x,1.15,20.63,off);B(1.62,.09,.14,steel,x,2.32,20.6);for(const s of sides)B(.07,2.3,.14,steel,x+s*.78,1.15,20.6);A.sign([n],x,2.62,20.6,1.1,.26,{ry:pi,bg:i?"#2f5f9e":"#a23a4f",fg:"#ffffff"});});
     for(let i=0;i<5;i++)for(const z of [15.6,18.6]){part("light-line",-10+5*i,3.6,z,{size:[2.4,1,1],c:0xffffff,age:.05});}
-    for(const z of [15.6,18.6])A.strip(0,3.53,z,22.4,.06,2.5,{c:0xfff8ec,i:6,down:1});
+    for(const z of [15.6,18.6])A.strip(0,3.53,z,22.4,.06,2.5,{c:0xfff8ec,i:11,down:1});
   }
   yield;
   B(29.2,.42,7.0,white,0,y+3.79,17.36,off);// overlook slab
@@ -238,7 +238,7 @@ function* hall(c){
   // PT room: rubber floor, rows of tube lights, treadmills facing the pool
   const pw=surf("paint",{c:0xe7e6e0}),rub=surf("rubber",{c:0x2a2b2d});
   A.quads([[-14,6.1,17.5,26,y+4.002]],rub);B(20.3,.1,8.6,surf("ceil-tile",{c:0xeceae4}),-3.95,y+7.0,21.8,off);B(20.3,3,.15,pw,-3.95,y+5.5,26,off);B(.15,3,8.5,pw,-14.05,y+5.5,21.75,off);B(.15,3,8.5,pw,6.1,y+5.5,21.75,off);
-  for(let i=0;i<5;i++)for(let k=0;k<3;k++){part("light-line",-12+4*i,y+6.95,18.9+2.5*k,{size:[2.4,1,1],c:0xffffff,age:.05});if(!i)A.strip(-4,y+6.88,18.9+2.5*k,18.4,.06,3,{c:0xffffff,i:6,down:1});}
+  for(let i=0;i<5;i++)for(let k=0;k<3;k++){part("light-line",-12+4*i,y+6.95,18.9+2.5*k,{size:[2.4,1,1],c:0xffffff,age:.05});if(!i)A.strip(-4,y+6.88,18.9+2.5*k,18.4,.06,3,{c:0xffffff,i:10,down:1});}
   for(let i=0;i<8;i++)put("treadmill",-12.6+1.75*i,4,19.2,{yaw:pi});for(let i=0;i<7;i++)put("bike-gym",-12+1.9*i,4,22.2,{yaw:pi});
   // lobby beside the PT room
   A.quads([[6.1,14.6,17.5,20.7,y+4.004]],stone,{floor:upper});B(8.6,3,.16,pw,10.3,y+5.5,20.74,off);B(.16,3,3.2,pw,14.1,y+5.5,19.1,off);B(8.6,.1,3.4,surf("ceil-tile",{c:0xeceae4}),10.3,y+6.98,19.1,off);
@@ -291,13 +291,15 @@ void main(){vec3 V=w-cameraPosition;float L=length(V);V/=L;vec2 g=wave(w.xz)/(1.
 // Articulated freestyle figure in a full-length suit. Above-water recovery
 // alternates with the pull below the surface. Reuse the geometry for the cap,
 // limbs and a small wake; nothing new is allocated for each stroke.
+// The joints are plain nodes. Two instanced meshes, body and spray, copy them,
+// so the whole figure costs two draw calls.
 function swimmer(c){
   const {TH:T,y,mat:M,flat}=c;
   const group=c.group(0,y+.07,11.54);group.userData.live=true;group.visible=false;
-  const suit=M(0x152f4d),stripe=M(0x2c95ae),cap=M(0xff6422),foam=flat(0xc9ffff);
+  const suit=0x152f4d,stripe=0x2c95ae,cap=0xff6422,foam=null,parts=[[],[]];
   const sphere=new T.SphereGeometry(1,12,8);
   const oval=(to,m,x,h,z,a,b,d)=>{
-    const mesh=c.add(new T.Mesh(sphere,m),x,h,z,{to,cast:false});mesh.scale.set(a,b,d);return mesh;
+    const node=new T.Object3D();node.position.set(x,h,z);node.scale.set(a,b,d);to.add(node);parts[m===foam?1:0].push([node,m]);return node;
   };
   const body=c.group(0,0,0,0,group);
   oval(body,suit,0,0,-.13,.213,.143,.451);
@@ -320,10 +322,17 @@ function swimmer(c){
   }
   const marker=c.box(1.82,.027,.114,flat(0xffbd38),0,y+.065,12.42,off);
   marker.userData.live=true;marker.visible=false;
+  const tone=new T.Color(),drawn=[M(0xffffff,.6,{flatShading:false}),flat(0xc9ffff)].map((m,k)=>{
+    const mesh=new T.InstancedMesh(sphere,m,parts[k].length);
+    mesh.frustumCulled=mesh.visible=false;mesh.userData.live=true;c.scene.add(mesh);
+    if(!k)parts[0].forEach(([,color],i)=>mesh.setColorAt(i,tone.setHex(color)));
+    return mesh;
+  });
+  const show=v=>{group.visible=marker.visible=v;for(const mesh of drawn)mesh.visible=v;};
   return {
-    hide(){group.visible=marker.visible=false;},
+    hide(){show(false);},
     pose(t,d,goal){
-      group.visible=marker.visible=true;
+      show(true);
       group.position.z=11.32-d*.914;
       marker.position.z=12.42-24.84*Math.min(1,t/goal);
       const a=d*2.98;
@@ -342,6 +351,11 @@ function swimmer(c){
         const f=(j*.173+t*1.67)%1;
         spray[j].position.set((j%2?1:-1)*(.13+.34*f),.018+.092*Math.sin(f*pi),.8+1.07*f);
       }
+      group.updateWorldMatrix(true,true);
+      drawn.forEach((mesh,k)=>{
+        parts[k].forEach(([node],i)=>mesh.setMatrixAt(i,node.matrixWorld));
+        mesh.instanceMatrix.needsUpdate=true;
+      });
     }
   };
 }

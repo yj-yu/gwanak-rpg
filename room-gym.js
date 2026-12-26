@@ -82,9 +82,9 @@ Rooms.register("gw-gym",{
         const tier=function*(n,y0,up,d0,c0){for(let j=0;j<n;j++){const y=y0+up*j,d=d0+.8*j+.4;B(52,up+.02,.82,step,0,y-up/2,Z(d),{cast:false});
           for(const x of cut){B(1.1,.012,.80,aisle,x,y+.006,Z(d),off);if(j)B(1.1,up/2,.38,aisle,x,y-up*.75,Z(d-.6),off);}
           for(const x of at)for(let k=-1;k<=1;k++){const u=x+k*1.86;if(Math.abs(u)<25.2)put("seat-arena",u,y,Z(d+.10),{yaw,c:c0});}yield* A.rest();}};
-        yield* tier(8,3.72,.36,.35,0xd7ab9c);
+        yield* tier(8,3.72,.36,.35,0xc89e8f);
         B(52,2.35,.2,paint,0,7.45,Z(6.85));B(52,.05,.05,steel,0,8.86,Z(6.85),off);for(let i=0;i<27;i++)B(.035,.24,.035,steel,-26+2*i,8.74,Z(6.85),off);
-        yield* tier(6,7.9,.42,7.0,0xaea65d);
+        yield* tier(6,7.9,.42,7.0,0xa0985a);
         // 위층 뒤의 띠창과 낮은 평천장
         B(52,1.2,.2,paint,0,10.35,Z(12.0),off);B(52,.9,.2,paint,0,12.35,Z(12.0),off);B(52,1.1,.04,pane,0,11.45,Z(12.05),off);for(let i=0;i<=43;i++)B(.05,1.1,.10,paint,-25.9+1.204*i,11.45,Z(11.95),off);B(52,.05,.10,paint,0,11.45,Z(11.95),off);A.glaze(0,11.45,Z(11.9),50,1.05,6.25,{ry:yaw,sky:1});
         B(52,.12,5.6,soffit,0,12.1,Z(9.2),off);for(let i=0;i<8;i++){B(1.3,.05,1.3,lampm,-22.75+6.5*i,12.03,Z(9.2),off);B(1.42,.06,1.42,dark,-22.75+6.5*i,12.065,Z(9.2),off);}A.strip(0,11.99,Z(9.2),46.8,1.25,5.85,{c:0xffdf9c,i:.25,down:1});
