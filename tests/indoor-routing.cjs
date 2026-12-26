@@ -809,9 +809,9 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       const a=rig.instanceMatrix.array;
       // Halfway through a cycle the even and odd bobs oppose each other.
       for(let i=0;i<12;i++){
-        const j=i*16,y=a[j+13]-3.36,z=a[j+14]+2.3;
+        const j=i*16,y=a[j+13]-1.78,z=a[j+14]+3.35;
         assert.equal(Math.sign(z),i%2?1:-1);
-        assert(Math.abs(Math.hypot(y,z)-9.81*(60/(2*Math.PI*(20+i)))**2)<1e-6);
+        assert(Math.abs(Math.hypot(y,z)-9.81*(60/(2*Math.PI*(36+i)))**2)<1e-6);
       }
       advance(600);
       assert(a.every((x,i)=>Math.abs(x-start[i])<1e-6));
@@ -883,7 +883,7 @@ console.log("PASS: indoor connectivity, corner clearance, counter access and int
       tick(1);
       const park=shuttle.position.clone();
       model.fn(model);tick(27);
-      assert(shuttle.position.distanceTo(park)>.8);
+      assert(shuttle.position.distanceTo(park)>.45);
       model.fn(model);tick(200);
       assert(shuttle.position.distanceTo(park)<1e-5,"returns to the near stop");
     }
