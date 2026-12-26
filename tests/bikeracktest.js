@@ -62,7 +62,8 @@ const results=[];const ok=(n,c,i="")=>{results.push(c);console.log(c?"PASS":"FAI
       return {far,near,names,at:best.n};
     });
     ok("거치대 옆에 가면 거치대와 자전거가 놓인다",pr.near.rack>0&&pr.near.bike>=pr.near.rack*2,pr);
-    ok("소품은 종류마다 인스턴스 하나로만 그린다",pr.names.every(Boolean)&&pr.near.rack<=16&&pr.near.bike<=40&&pr.near.ebike<=20&&pr.near.share<=20,pr);
+    // 부품 상자로 그릴 때(kit-yard.js)는 묶음 하나가 모두 그리므로 통 이름과 개수 제한이 없다
+    ok("소품은 종류마다 인스턴스 하나로만 그린다",pr.near.kit||pr.names.every(Boolean)&&pr.near.rack<=16&&pr.near.bike<=40&&pr.near.ebike<=20&&pr.near.share<=20,pr);
 
     // 공유 전기자전거: 주차구역에 세워져 있고, 탈 수 있고, 요금이 킥보드와 다르다
     // B 는 가장 가까운 탈것을 빌린다. 원하는 종류 옆에 서는 도우미
@@ -106,7 +107,7 @@ const results=[];const ok=(n,c,i="")=>{results.push(c);console.log(c?"PASS":"FAI
       window.Move.ride(false);
       return {parked,spec:V&&{share:V.share,mult:V.mult,up:V.up},got,kind:st.kind,
         unlock:st.cost.unlock,battery:Math.round(st.minsLeft),spent:pay0-__g.P.pay,
-        mesh:!!__g.scene.getObjectByName("bikeRack:ebike")};
+        mesh:!!BikeRack.props().kit||!!__g.scene.getObjectByName("bikeRack:ebike")};
     });
     ok("주차구역에 공유 전기자전거가 세워져 있다",eb.parked>0&&eb.mesh,eb);
     ok("전기자전거는 공유 탈것이고 언덕에 강하다",eb.spec&&eb.spec.share===true&&eb.spec.mult>3&&eb.spec.up<Move_up_share,eb);
