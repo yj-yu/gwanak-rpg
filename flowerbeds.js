@@ -268,7 +268,9 @@ function* build(G,R){const T=THREE,scene=G.scene,gH=(R&&R.groundHeight)||G.hAt;
     // 흙: 겨울엔 눈
     const sc2=new T.Color(win?"#eef2f5":"#6b4f36");for(let i=0;i<soilM.count;i++)soilM.setColorAt(i,sc2);
     for(const m of [leafM,flM,soilM]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
-    flM.visible=!win;sd=r0;API.stats.season=s;}
+    flM.visible=!win;sd=r0;API.stats.season=s;kitBeds(s);}
+  // 꽃과 잎은 스캔 잎으로 만든 포기로 바꿔 심는다(kit-nature.js). 부품을 못 받으면 위의 카드가 그대로 남는다
+  function kitBeds(s){const N=window.KitNature;if(!N||N.off)return;N.loaded.then(ok=>{if(ok&&API.stats.season===s&&N.beds(plant,PAL[s]||PAL.spring,s))for(const m of [leafM,flM])m.layers.mask=0;});}
   API.apply=apply;API.season=()=>seasonNow(G);let cur=null;
   const check=()=>{const s=seasonNow(G);if(s!==cur){cur=s;apply(s);}};check();
   for(const m of [curbM,soilM,leafM,flM])m.computeBoundingSphere();
