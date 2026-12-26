@@ -4,7 +4,7 @@
       streetscape.js 의 rail 층(가드레일), retaining-walls-build.js(142동 옹벽), gate-fence.js(정문 옆 울타리), real-details.js(계단 손잡이, OSM 담과 울타리, 버들골 말뚝),
       campus-footbridges.js(보행교 난간), campus-dressing.js(구역 자료의 옹벽과 울타리), lib-stairs.js(중도 계단 옆벽 두겁)
    2) 실제로 있어야 하는데 없던 것을 규칙으로 채우기: 낭떠러지 옆 난간, 긴 계단 양쪽 손잡이와 돌 옆벽, 비탈 아래 측구와 격자 덮개, 옹벽 두겁과 배수공, 자연석 쌓기
-      2026-08 로드뷰에서 눈으로 확인한 자리는 SPOT 에 적은 모양이 먼저다(29동, 142동, 69동, 75동, 300동, 312동, 900동, 18동, 9동과 12동 사이)
+      2026-08 로드뷰에서 눈으로 확인한 자리는 SPOT 에 적은 모양이 먼저다(29동, 142동, 69동, 75동, 300동, 312동, 18동, 9동과 12동 사이)
    3) 가까이에서만 보이는 것(경계석 줄눈과 이 빠진 돌, 디딤판, 보도 바깥 경계블록)은 32m 칸으로 나눠 카메라 둘레 것만 놓고 멀어지면 거둔다
    모두 묶음 하나(그리기 호출 하나, 그림자 하나, 유리 하나)로 그려진다. 자리 정하기는 BuildQueue 조각으로 나눠 한다.
    API: ready, stats, guard(모양,점들,옵션), wall(...), fence(...). 끄기 ?rail=0. 점검 tests/kit-railtest.js */
@@ -39,7 +39,7 @@ const shift=(p,q)=>[p[0]+q[0],p[1],p[2]+q[1]];
 function stakes(P,step,y){const o=[];for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],L=dist(a,b);if(L<.2)continue;const n=Math.max(1,Math.round(L/step));for(let k=o.length?1:0;k<=n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[a.length-1]+(b[b.length-1]-a[a.length-1])*k/n;o.push([x,y?y(x,z):a[1]+(b[1]-a[1])*k/n,z]);}}return o;}
 
 /* ───────── 2) 난간과 울타리 모양 ───────── */
-const DARK=0x34393c,IRON=0x202326,GREEN=0x3f7257,TIMBER=0x6b4234,FENCEG=0x4d6a5c,WHITE=0xf1f1ec,GALV=0x9ea6a9;
+const DARK=0x34393c,IRON=0x202326,GREEN=0x3f7257,TIMBER=0x7c4e39,FENCEG=0x4d6a5c,WHITE=0xf1f1ec,GALV=0x9ea6a9;
 const SPAN={ssbar:1.6,ssbal:2,bal:1.6,iron:2,flat:1.5,glass:1.5,timber:1.8,rope:2.2,mesh:2,link:2.4,design:2,open:2,cable:2.4,wbeam:2,hand:1.45};
 /* 줄 하나를 세운다. P: 바닥 점 [x,y,z] 들(기둥 자리), o.c 색, o.h 높이, o.face 앞이 볼 쪽 [x,z] */
 const STYLE={
@@ -137,13 +137,14 @@ function* bridges(){const C=window.CampusFootbridges;for(const p of C?.rails||[]
     for(const s of [-1,1]){const P=[];let last=-9;rows.forEach((r,i)=>{if(r.d-last<1.75&&i!==rows.length-1)return;if(i===rows.length-1&&r.d-last<.8&&P.length>1)P.pop();P.push([r.x+r.nx*s*(half-.06),r.top-.01,r.z+r.nz*s*(half-.06)]);last=r.d;});
       if(total>1.5&&P.length>1)API.guard(p.surface==="concrete"?"bal":"timber",P,p.surface==="concrete"?{c:0x565f5f}:{});}}
   drop(C?.railMesh);}
-// 4-6 중도 계단(lib-stairs.js): 옆벽 갓돌을 이음이 있는 화강석 두겁으로
-function* library(){const L=window.LibStair;if(!L?.on||!L.cheeks)return;for(const [a,b,ya,yb,s] of L.cheeks){yield;const p=L.at(a,s),q=L.at(b,s);cope("cope-granite",[[p[0],ya-.012,p[1]],[q[0],yb-.012,q[1]]],.70,{h:1.25,far:400});}
-  if(L.treads){const {W,TD,R:r,rows}=L.treads,a=L.at(0,0);treads({a,ux:L.big.ux,uz:L.big.uz,W,tag:"",stone:true,steps:rows.map(([t,y])=>({t0:t,t1:t+TD,y:[y,y],r}))});}}
+// 4-6 중도 계단(lib-stairs.js): 옆벽 갓돌만 이음이 있는 화강석 두겁으로. 디딤판은 사용자가 고른 돌 무늬가 이미 있어 덮지 않는다
+function* library(){const L=window.LibStair;if(!L?.on||!L.cheeks)return;for(const [a,b,ya,yb,s] of L.cheeks){yield;const p=L.at(a,s),q=L.at(b,s);cope("cope-granite",[[p[0],ya-.012,p[1]],[q[0],yb-.012,q[1]]],.70,{h:1.25,far:400});}}
 
 /* ───────── 5) 구역 자료의 옹벽과 울타리(campus-dressing.js 가 부른다) ───────── */
-const zoneRail=(x)=>x<60?"bal":"ssbar";
-API.fence=(t,h,r,old)=>{if(API.failed)return false;if(!F){waiting.push(()=>API.fence(t,h,r,old),old);return true;}
+const zoneRail=(x)=>x<60?"bal":"ssbar",told=new Set();
+// 단장이 품질을 바꾸며 구역을 다시 지어도 같은 줄은 한 번만 놓는다
+const once=(k,t,h,r)=>{const q=[k,t,h,r.length,r[0],r[r.length-1]].join();if(told.has(q))return false;told.add(q);return true;};
+API.fence=(t,h,r,old)=>{if(API.failed)return false;if(!F){waiting.push(()=>API.fence(t,h,r,old),old);return true;}if(!once("f",t,h,r))return true;
   const step=t==="guardrail"?2:t==="rail"?1.6:h>=2.5?2.4:2,P=stakes(r,step,gy);
   if(t==="guardrail"){const m=P[P.length>>1],s=side(P[0],P[1],1);wbeam(P.map(p=>[p[0],Math.max(p[1],ry(p[0],p[2])-.05),p[2]]),[1.5,2.5,4].some(d=>R.isRoad(m[0]+s[0]*d,m[2]+s[1]*d))?s:[-s[0],-s[1]]);}
   else if(t==="rail")API.guard(zoneRail(P[0][0]),P);
@@ -153,7 +154,7 @@ API.fence=(t,h,r,old)=>{if(API.failed)return false;if(!F){waiting.push(()=>API.f
 // 휀스 문: 한 칸(2m)을 두 짝 여닫이로 채운다. 경첩은 양쪽 기둥, 빗장은 가운데
 function gate(a,b){const L=dist(a,b),yaw=yawTo(a,b),k=L/2.02,u=(L/2-.51*k)/L;for(const s of [-1,1]){const m=mix(a,b,.5+s*u);B.put("gate-mesh",m[0],Math.min(a[1],b[1])+.02,m[2],{yaw:s<0?yaw:yaw+Math.PI,s:k,c:GREEN,far:200});}cnt("gate");}
 /* 옹벽: r 가운데 선 [x,z], N 법선, lo 낮은 쪽 땅, top 윗선, w 반 두께. 몸체는 단장이 그리고 여기서는 겉판, 두겁, 배수공, 위 난간을 붙인다 */
-API.wall=(t,h,r,N,lo,top,w,old)=>{if(API.failed)return false;if(!F){waiting.push(()=>API.wall(t,h,r,N,lo,top,w,old),old);return true;}
+API.wall=(t,h,r,N,lo,top,w,old)=>{if(API.failed)return false;if(!F){waiting.push(()=>API.wall(t,h,r,N,lo,top,w,old),old);return true;}if(!once("w",t,h,r))return true;
   const kind=["stone","form","block"][t]||"form",L=r.map((p,i)=>[p[0],top[i]-.02,p[1]]);let sum=[0,0];
   for(const [k,s] of [[0,1],[1,-1]]){const E=L.map((p,i)=>[p[0]+N[i][0]*w*s,p[1],p[2]+N[i][1]*w*s]);sum[k]=E.reduce((a,p,i)=>a+Math.max(0,p[1]-gy(p[0]+N[i][0]*s*.5,p[2]+N[i][1]*s*.5)),0)/E.length;if(sum[k]>.2)face(kind,E,s,gy,{off:.022,weep:sum[k]>=Math.max(...sum)-.01});}
   cope(kind==="stone"?"cope-granite":"cope-conc",L.map(p=>lift(p,-.03)),.46,kind==="stone"?{h:1.7}:{});
@@ -175,18 +176,10 @@ function flightOf(r,wi,a,b,count,total){
   let ya=an?.low??gr(...a),yb=an?.high??gr(...b);if(ya>yb){[a,b]=[b,a];[ya,yb]=[yb,ya];}const lawn=LM.lawnStairWidth?.(a,b),acro=!!LM.acroStair?.(a,b),special=an||lec||lawn!=null||wi===521;
   const W=an?.width??lec?.width??lawn??(acro?18:wi===521?10:window.CampusWalkways.width(r,wi));if(!W)return null;const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L,tag=window.CampusRoadSurvey?.ways[wi]||{};
   const f={a,b,ux,uz,L,W,wi,acro,ya,yb,steps:[],tag:tag.surface||"",special:!!special};
-  const real=!special&&!acro&&floorRows(LM,f);if(real)f.steps=real;
-  else if(special){const S=an?.plan||plan(L,yb-ya),l=an?0:LIFT;for(let k=0;k<S.n;k++)f.steps.push({t0:k*S.d,t1:(k+1)*S.d,y:[ya+l+(k+1)*S.rise,ya+l+(k+1)*S.rise],r:S.rise});}
+  if(special){const S=an?.plan||plan(L,yb-ya),l=an?0:LIFT;for(let k=0;k<S.n;k++)f.steps.push({t0:k*S.d,t1:(k+1)*S.d,y:[ya+l+(k+1)*S.rise,ya+l+(k+1)*S.rise],r:S.rise});}
   else{const p=LM.profileForSteps(a,b,W,count?Math.max(1,Math.round(count*L/total)):0,gr),at=(t,o)=>LM.stairFloor?.(a[0]+ux*t-uz*o,a[1]+uz*t+ux*o);
     for(let k=0;k<p.n;k++){const t0=p.breaks?p.breaks[k]:k*p.d,t1=p.breaks?p.breaks[k+1]:(k+1)*p.d,m=p.rows[k].length-1,y=p.rows[k].map((v,j)=>acro?at((t0+t1)/2,(j/m-.5)*(W-.02))??v:v),q=f.steps[k-1];f.steps.push({t0,t1,y,r:q?y[y.length>>1]-q.y[y.length>>1]:.15});}}
   return f;}
-/* landmarks.js 가 실제로 지은 디딤판을 걷는 높이(stairFloor)에서 읽는다. 지금 땅 높이로 다시 셈하면 지은 것과 1m 넘게 어긋나는 계단이 많다(게임에서 기둥 470개가 묻혀 있었다) */
-function floorRows(LM,f){
-  const {a,ux,uz,L,W}=f,F=(t,o)=>LM.stairFloor?.(a[0]+ux*t-uz*o,a[1]+uz*t+ux*o);let y=F(.02,0);if(y==null||F(L*.5,0)==null||F(L-.02,0)==null)return null;
-  if(F(L-.02,0)<y){[f.a,f.b]=[f.b,f.a];f.ux=-ux;f.uz=-uz;return floorRows(LM,f);}
-  const cut=[0];for(let t=.09,p=.02;t<L;p=t,t+=.07){const v=F(t,0);if(v==null)return null;if(Math.abs(v-y)>.004){let lo=p,hi=t;for(let k=0;k<6;k++){const m=(lo+hi)/2,q=F(m,0);if(q!=null&&Math.abs(q-y)<.004)lo=m;else hi=m;}if(hi-cut[cut.length-1]>.12)cut.push(hi);y=v;}}
-  cut.push(L);const o=[];for(let k=1;k<cut.length;k++){const t0=cut[k-1],t1=cut[k],m=(t0+t1)/2,c=F(m,0),row=[F(m,-W*.48)??c,c,F(m,W*.48)??c];o.push({t0,t1,y:row,r:o.length?c-o[o.length-1].y[1]:.15});}
-  return o.length>1?o:null;}
 const pt=(f,t,o)=>[f.a[0]+f.ux*t-f.uz*o,f.a[1]+f.uz*t+f.ux*o];
 const yAt=(f,s,o)=>{const m=s.y.length-1,p=Math.max(0,Math.min(1,.5+o/f.W))*m,i=Math.min(m-1,Math.floor(p));return s.y[i]+(s.y[i+1]-s.y[i])*(p-i);};
 /* 디딤판: 가까이에서만. 앞(+Z)이 내려가는 쪽을 보고 부품의 +X 는 옆(o 가 커지는 쪽) */
@@ -225,6 +218,7 @@ const mid3=f=>[(f.a[0]+f.b[0])/2,0,(f.a[1]+f.b[1])/2];
 function clean(f,P){const foul=p=>R.isRoad(p[0],p[2])||(f.near||[]).some(g=>{const x=p[0]-g.a[0],z=p[2]-g.a[1],t=x*g.ux+z*g.uz;return t>.2&&t<g.L-.2&&Math.abs(z*g.ux-x*g.uz)<g.W/2-.3;});
   let a=0,b=-1,s=-1;for(let i=0;i<=P.length;i++){if(i<P.length&&!foul(P[i])){if(s<0)s=i;}else if(s>=0){if(i-1-s>b-a)[a,b]=[s,i-1];s=-1;}}if(b-a<1)return [];const O=P.slice(a,b+1);O.rail=P.rail.slice(a,b+1);O.end=[a?null:f.end?.[0],b<P.length-1?null:f.end?.[1]];return O;}
 const bothSides=f=>f.steps.length>=7||f.L>4.5;
+/* 디딤판 높이는 landmarks.js 가 계단을 지을 때와 같은 식(profileForSteps, 지금 땅)으로 셈한다. 걷는 높이(Roads.surfaceH)는 쓰지 않는다: central-library.js 가 지도 계단을 곧은 비탈로 셈해 눈에 보이는 디딤판보다 1m 넘게 높은 곳이 있다 */
 function* stairs(){const D=G.D,fl=[],bAt=(x,z)=>!!G.buildingAt(x,z,0),LM=window.Landmarks;if(!LM?.exteriorStairRuns)return;const [X0,Z0,X1,Z1]=D.bounds,inB=p=>p[0]>X0+2&&p[0]<X1-2&&p[1]>Z0+2&&p[1]<Z1-2;
   for(const [wi,r] of D.r.entries()){if(r.t!=="steps"||r.tu)continue;const count=Number(window.CampusRoadSurvey?.ways[wi]?.step_count)||0,total=r.p.reduce((m,p,j)=>m+(j?dist(r.p[j-1],p):0),0);
     const set=[];for(const [a,b] of LM.exteriorStairRuns(r.p,bAt)){yield;const f=inB(a)&&inB(b)&&flightOf(r,wi,a,b,count,total),q=set[set.length-1];if(!f||!f.steps.length)continue;set.push(f);if(q&&!f.acro&&bothSides(f)&&bothSides(q)&&Math.min(f.L,q.L)>=2.4&&Math.abs(f.W-q.W)<.3)meet(q,f);}
@@ -281,14 +275,10 @@ function* toes(){
         if(!K.some(q=>d>q[0]-1&&d<q[1]+1)&&R.isRoad(x,z)&&!R.isCrosswalk(x,z)&&!c.cw?.some(o=>Math.abs(o.s-d)<o.w/2+1)&&rise(x+ux*GUT,z+uz*GUT,ux,uz,y))row.push([x,y+.004,z]);else{gutter(row);row=[];}}gutter(row);}}}
 /* 7-3 자연석 쌓기(18동 아래 찻길 옆, 300동 옆 보도 안쪽, 303동 앞): 바탕선에서 비탈 위로 두세 줄. [선, 비탈 방향 부호, 줄 수] */
 const ROCKS=[[[[113.2,549],[116.6,558],[119.4,570],[121.2,582],[123.2,596],[123.9,601]],-1,3],[[[131.3,1200],[128.6,1211]],-1,2],[[[126.4,1223],[121.4,1234],[116.8,1245]],-1,3]];
-function* rocks(){for(const [L,sg,rows] of ROCKS){const A=along(L.map(p=>[p[0],0,p[1]]));for(let j=0;j<rows;j++)for(let d=.6+(j%2)*.7;d<A.len-.4;){yield;const p=A.at(d),q=A.at(Math.min(A.len,d+.5)),s=side(p,q,sg),k=hash(d*3+j,p[0]),w=.62+k*.62-j*.06,o=.22+w*.55+j*1.0+((k*31)%1-.5)*.35,x=p[0]+s[0]*o,z=p[2]+s[1]*o;d+=w*(1.02+((k*17)%1)*.55);
+function* rocks(){for(const [L,sg,rows] of ROCKS){const A=along(L.map(p=>[p[0],0,p[1]]));for(let j=0;j<rows;j++)for(let d=.6+(j%2)*.7;d<A.len-.4;){yield;const p=A.at(d),q=A.at(Math.min(A.len,d+.5)),s=side(p,q,sg),k=hash(d*3+j,p[0]),w=.62+k*.62-j*.06,o=.22+w*.55+j*1.0+((k*31)%1-.5)*.35;let x=p[0]+s[0]*o,z=p[2]+s[1]*o;for(let q=0;q<8&&(R.isRoad(x-s[0]*(w*.5+.3),z-s[1]*(w*.5+.3))||R.isRoad(x,z));q++){x+=s[0]*.2;z+=s[1]*.2;}d+=w*(1.02+((k*17)%1)*.55);
         if(hard(x,z)||onWalk(x,z,.2,-1)||(k*53)%1<.10*j)continue;const id=["boulder-a","boulder-b","boulder-b","boulder-c"][Math.floor((k*7)%1*4)],g=gy(x,z),t=gy(x+s[0]*.5,z+s[1]*.5)-gy(x-s[0]*.5,z-s[1]*.5),y=Math.max(g-.34*w,Math.min(g,gy(x-s[0]*.42*w,z-s[1]*.42*w),gy(x-s[1]*.42*w,z+s[0]*.42*w),gy(x+s[1]*.42*w,z-s[0]*.42*w)))-({"boulder-a":.15,"boulder-b":.09,"boulder-c":.20})[id]*w;// 비탈 아래쪽 땅에서 셋에 하나쯤 묻힌다
         B.put(id,x,y,z,{yaw:Math.atan2(s[0],s[1])+Math.PI+((k*13)%1-.5)*1.1,s:w,tilt:[Math.max(-.4,Math.min(.4,-t*.5*s[1])),Math.max(-.4,Math.min(.4,t*.5*s[0]))],age:.3+k*.4,far:320});cnt("boulder");}}}
-/* 7-4 900동 앞 찻길 남쪽 낮은 턱과 가로줄 난간, 턱 밑 측구(2026-07 로드뷰) */
-function* spot900(){const L=[];for(let k=0;k<=20;k++){const x=590.5+k*1.6,z0=43.5-(x-590.5)*.505;let z=z0-3;while(z<z0+6&&R.isRoad(x,z))z+=.2;if(z>z0+5.9||z<z0-2.9){if(L.length>2)break;L.length=0;continue;}const y=ry(x,z-.3);if(hard(x,z+.5)||onWalk(x,z+.5,.3,-1)){if(L.length>2)break;L.length=0;continue;}L.push([x+.12,y,z+.30]);yield;}
-  if(L.length<4)return;const top=L.map(p=>lift(p,.36));for(const s of [1,-1])face("form",top.map((p,i)=>shift(p,side(L[Math.max(0,i-1)],L[Math.min(L.length-1,i+1)],.13*s))),s,(x,z)=>Math.min(gy(x,z),ry(x,z)),{off:0,weep:false});
-  cope("cope-conc",top.map(p=>lift(p,-.10)),.32);API.guard("ssbar",stakes(top.map(p=>lift(p,.05)),1.6));gutter(stakes(L.map((p,i)=>shift(p,side(L[Math.max(0,i-1)],L[Math.min(L.length-1,i+1)],R.isRoad(p[0],p[2]-.6)?-.46:.46))),1).map(p=>[p[0],ry(p[0],p[2])+.004,p[2]]));}
-/* 7-5 29동 길가 옹벽(science-street-exteriors.js 가 몸체와 보행로를 짓는다): 무늬 거푸집 겉판, 두겁, 두 줄 손잡이 난간(2026-08 로드뷰) */
+/* 7-4 29동 길가 옹벽(science-street-exteriors.js 가 몸체와 보행로를 짓는다): 무늬 거푸집 겉판, 두겁, 두 줄 손잡이 난간(2026-08 로드뷰) */
 function* spot29(){const b=G.BYDONG?.get("29"),W=window.ZoneNatsci?.walk29;if(!b||!W)return;let best=null,bs=-1;const P=b.p,ar=P.reduce((s,p,i)=>{const q=P[(i+1)%P.length];return s+p[0]*q[1]-q[0]*p[1];},0);
   for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length],l=dist(a,c),k=ar>0?1:-1,n=[(c[1]-a[1])/l*k,-(c[0]-a[0])/l*k],s=l*Math.max(0,n[0]*-.98+n[1]*.19)**2;if(s>bs){bs=s;best={a,c,l,n};}}
   const right=[best.n[1],-best.n[0]],o=[(best.a[0]+best.c[0])/2,(best.a[1]+best.c[1])/2],at=(u,d)=>[o[0]+(u-.5)*best.l*right[0]+d*best.n[0],o[1]+(u-.5)*best.l*right[1]+d*best.n[1]],L=[],N=Math.round((.988-.07)*best.l/1.6);
@@ -308,12 +298,12 @@ let lx=1e9,lz=1e9,busy=false,seen=0;
 function around(){const v=window.FieldLink?.view?.eye,p=G.camera.position,x=v?v[0]:p.x,z=v?v[2]:p.z;return [x,z];}
 function look(){if(document.hidden||!F)return;const [x,z]=around();if(!busy&&(Math.hypot(x-lx,z-lz)>5||seen!==cells.size)){lx=x;lz=z;seen=cells.size;const reach=(LOW()?.6:1)*NEAR+NC*.71,todo=[];
     for(const c of cells.values()){const d=Math.hypot(c.x-x,c.z-z);if(d<reach){if(!c.on||c.done<c.jobs.length)todo.push([d,c]);}else if(c.on&&d>reach+20){c.b.remove();c.on=false;c.done=0;}}
-    if(todo.length){busy=true;todo.sort((a,b)=>a[0]-b[0]);run("RAIL near",(function*(){for(const [,c] of todo){if(!c.on){c.b=Kit.batch("rail");c.on=true;c.done=0;}while(c.done<c.jobs.length){try{c.jobs[c.done++](c.b);}catch(e){ST.nearError=String(e&&e.stack||e);}yield;}}busy=false;})());}}}
+    if(todo.length){busy=true;todo.sort((a,b)=>a[0]-b[0]);run("RAIL near",(function*(){for(const [,c] of todo){if(!c.on){c.b=Kit.batch("rail");c.on=true;c.done=0;}while(c.done<c.jobs.length){const t=performance.now();try{c.jobs[c.done++](c.b);}catch(e){ST.nearError=String(e&&e.stack||e);}ST.nearJobs=(ST.nearJobs||0)+1;ST.nearMs=(ST.nearMs||0)+performance.now()-t;yield;}}busy=false;})(),()=>12);/* 눈앞의 것이라 먼 구역 일보다 먼저 */}}}
 /* 경계석: roads.js 가 그린 턱 바로 바깥에 1m 돌을 하나씩 겹쳐 진짜 줄눈, 모따기, 이 빠진 자리를 만든다. 턱이 낮아지는 곳은 돌을 그만큼 묻는다 */
-function* kerbs(){let km=0;for(const [kind,D] of R.kerbs?.()||[]){const n=D.length/6;if(n<2)continue;const L=[],O=[];for(let i=0;i<n;i++){const [x,z,ux,uz,top,w]=D.subarray(i*6,i*6+6);L.push([x-ux*.006,top,z-uz*.006]);if(w>.6)O.push([x+ux*(w-.01),0,z+uz*(w-.01)]);}
+function* kerbs(){let km=0;const K=R.kerbs?.()||[];for(const [kind,D] of K){const n=D.length/6;if(n<2)continue;const L=[],O=[];for(let i=0;i<n;i++){const [x,z,ux,uz,top,w]=D.subarray(i*6,i*6+6);L.push([x-ux*.006,top,z-uz*.006]);if(w>.6)O.push([x+ux*(w-.01),0,z+uz*(w-.01)]);}
     yield;const m=n>>1||1,s=side(L[m-1],L[m],1);if(s[0]*D[m*6+2]+s[1]*D[m*6+3]>0){L.reverse();O.reverse();}// 부품 앞이 찻길을 보게
     km+=stones(L,kind?"kerb-conc":"kerb-granite",kind?0xb7b2a7:0xcac6be,kind?.30:.22);if(O.length===n)outer(O,!!R.roadAt?.(D[0]-D[2],D[1]-D[3])?.major);}
-  ST.kerbM=Math.round(km);}
+  K.length=0;ST.kerbM=Math.round(km);}// 다 옮겨 적었으니 턱 선 자료는 놓아준다
 function stones(L,id,col,gut){const A=along(L),n=Math.max(1,Math.round(A.len));if(A.len<.5)return 0;const base=[col>>16&255,col>>8&255,col&255];
   for(let k=0;k<n;k+=8){const e=Math.min(n,k+8),m=A.at((k+e)/2*A.len/n);near(m[0],m[2],b=>{for(let i=k;i<e;i++){const a=A.at(i*A.len/n),c=A.at((i+1)*A.len/n),h=hash(a[0]*9,a[2]*9),t=.93+h*.12,ya=ry(a[0],a[2])+a[1]-.146,yc=ry(c[0],c[2])+c[1]-.146;
       if(!wet.has(gk(a[0],a[2]))&&!wet.has(gk(c[0],c[2])))lay1(b,"gutter-l",[a[0],ya-a[1]+.156,a[2]],[c[0],yc-c[1]+.156,c[2]],{w:gut/.30,age:.3+h*.4,far:NEAR*.8,wall:false});
@@ -328,10 +318,10 @@ function outer(O,major){const A=along(O);if(A.len<3)return;const k=hash(O[0][0],
   cnt(["edgeBlock","edgePaver","edgeRock"][kind],Math.round(A.len));}
 
 /* ───────── 9) 순서 ───────── */
-function run(name,steps){const adv=dl=>{do{if(steps.next().done)return true;}while(performance.now()<dl);return false;};if(window.BuildQueue?.slices)BuildQueue.slices(name,adv);else adv(Infinity);}
+function run(name,steps,dist){const adv=dl=>{do{if(steps.next().done)return true;}while(performance.now()<dl);return false;};if(window.BuildQueue?.slices)BuildQueue.slices(name,adv,dist);else adv(Infinity);}
 const ok=m=>!m||m.off||m.ready||m.error;
 const JOBS=[["street",()=>ok(window.Streetscape)&&!!window.Streetscape,streetRails],["site",()=>ok(window.RetainingWalls),siteWalls],["gate",()=>ok(window.GateFence),gateFence],["osm",()=>window.RealDetails?.ready,osmLines],
-  ["bridge",()=>window.CampusFootbridges?.rails,bridges],["stairs",()=>window.Landmarks?.ready&&window.RealDetails?.ready,stairs],["library",()=>window.LibStair&&(!LibStair.on||LibStair.ready),library],["spot29",()=>window.ZoneNatsci?.walk29&&G.BYDONG.get("29")?.mesh,spot29],["spot900",()=>true,spot900],
+  ["bridge",()=>window.CampusFootbridges?.rails,bridges],["stairs",()=>window.Landmarks?.ready&&window.RealDetails?.ready,stairs],["library",()=>window.LibStair&&(!LibStair.on||LibStair.ready),library],["spot29",()=>window.ZoneNatsci?.walk29&&G.BYDONG.get("29")?.mesh,spot29],
   ["rocks",()=>true,rocks],["drops",()=>done.has("street")&&done.has("stairs"),drops],["toes",()=>true,toes],["kerbs",()=>true,kerbs]];
 const done=new Set();API.done=done;
 function start(){let left=JOBS.slice(),t0=performance.now(),busyJob=false;

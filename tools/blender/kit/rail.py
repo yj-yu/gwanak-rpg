@@ -649,12 +649,12 @@ def tread(b, l, mat, top, face, nose, grip, thick=.05, over=.020, joint=.0016):
 
 @part("step-granite", "XS", stretch="xyz", ground=False, cast=False)
 def f(b, l):  # 69동 화강석 계단: 앞으로 20mm 내민 밝은 디딤판(두께 50mm), 조금 어두운 챌면, 앞코의 잔다듬 줄 셋
-    tread(b, l, "granite", "#cbc8c1", "#a8a59f", .02, [(.022+.018*i, .031+.018*i, .0007, "#9d9a94", "granite") for i in range(3)])
+    tread(b, l, "granite", "#d0cabf", "#a69f94", .02, [(.022+.018*i, .031+.018*i, .0007, "#9d9a94", "granite") for i in range(3)])
 
 
 @part("step-conc", "XS", stretch="xyz", ground=False, cast=False)
-def f(b, l):  # 콘크리트 계단판과 쇠 논슬립(폭 38mm, 홈 두 줄)
-    tread(b, l, "concrete", "#b7b2a7", "#a09b91", .0, [(-.004, .034, .0025, "#a99f86", "galv"), (.006, .010, .0031, "#4b473f", "rubber"), (.019, .023, .0031, "#4b473f", "rubber")], thick=.03, over=.004)
+def f(b, l):  # 콘크리트 계단판과 쇠 논슬립(폭 38mm, 홈 두 줄). 색은 멀리서 보이는 landmarks.js 계단과 튀지 않게 맞췄다
+    tread(b, l, "concrete", "#c5beb0", "#a39c8f", .0, [(-.004, .034, .0025, "#a99f86", "galv"), (.006, .010, .0031, "#4b473f", "rubber"), (.019, .023, .0031, "#4b473f", "rubber")], thick=.03, over=.004)
 
 
 @part("step-deck", "S", stretch="xyz", ground=False, cast=False)

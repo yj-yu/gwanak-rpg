@@ -122,7 +122,7 @@ function run(G){
       // 끝단 tEnd: 원형 광장 높이(orig+0.08)에 딱 맞으므로 0.25m 묻힘 턱만 추가
       for(let j=0;j<ns;j++){const sa=-HW+W*j/ns,sb=-HW+W*(j+1)/ns;const ya=topApronY(g.t1,sa),yb=topApronY(g.t1,sb);
         quad(ST,[P3(g.t1,sa,ya-0.25),P3(g.t1,sb,yb-0.25),P3(g.t1,sb,yb),P3(g.t1,sa,ya)],FW,[[sa/SU,0],[sb/SU,0],[sb/SU,0.15],[sa/SU,0.15]],g3(0.84));}}}
-  API.stats.steps=nSteps;API.treads={W,TD,R,rows:seg.filter(g=>g.k==="f").flatMap(g=>Array.from({length:g.n},(_,k)=>[g.t0+k*TD,g.y0+(k+1)*R]))};
+  API.stats.steps=nSteps;
   // 난간벽: 윗선 = low(t) + WH (단락에서 기울고 층계참에서 평평), 밑은 원래 땅 아래로
   const wallKnots=[tB-0.35];for(const g of seg){wallKnots.push(g.t0,g.t1);}wallKnots.push(tEnd);
   const KN=[...new Set(wallKnots.map(v=>+v.toFixed(3)))].filter(t=>t>=tB-0.36&&t<=tTop+1.5).sort((a,b)=>a-b);if(KN[KN.length-1]<tTop+1.5)KN.push(+(tTop+1.5).toFixed(3));
