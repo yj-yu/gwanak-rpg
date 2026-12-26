@@ -14,9 +14,10 @@ CELLS = {
     "indoor-store": {**{f"spine{i}": (SPW, 156) for i, SPW in enumerate([24, 20, 28, 18, 26, 22, 30, 20, 24, 18, 26, 22, 28, 20, 24, 30, 22, 26])}, "label": (28, 24), "row0": (240, 72), "row1": (240, 72), "row2": (240, 72), "row3": (240, 72), "wood": (128, 256), **{f"mag{i}": (56, 74) for i in range(6)}, "kiosk": (176, 160)},
     "indoor-fix": {"clock": (160, 160), "hydrant": (128, 40), "ext": (96, 128), "aed": (128, 48), "outlet": (96, 60), "switch": (60, 96), "thermostat": (72, 96), "perf": (64, 64)},
     "indoor-door": {"wood": (128, 256)},
-    "indoor-small": {"wood": (128, 256), "kbd": (240, 84), "ui0": (150, 94), "ui1": (170, 100), "page": (96, 128), "perf": (64, 64), "frond": (96, 256), "leaf": (72, 128), "umb": (96, 80), "s-gen": (100, 64), "s-can": (100, 64), "s-pla": (100, 64), "s-pap": (100, 64)},
+    "indoor-small": {"kbd": (240, 84), "ui0": (150, 94), "ui1": (170, 100), "page": (96, 128)},
+    "indoor-floor": {"wood": (128, 256), "ui0": (150, 94), "perf": (64, 64), "frond": (96, 256), "leaf": (72, 128), "bamboo": (128, 96), "umb": (96, 80), "s-gen": (100, 64), "s-can": (100, 64), "s-pla": (100, 64), "s-pap": (100, 64)},
 }
-SIZE = {"indoor-small": (512, 640), "indoor-fix": (512, 288), "indoor": (128, 128), "indoor-desk": (512, 288), "indoor-store": (512, 736), "indoor-door": (512, 288)}
+SIZE = {"indoor-small": (512, 256), "indoor-floor": (512, 512), "indoor-fix": (512, 288), "indoor": (128, 128), "indoor-desk": (512, 288), "indoor-store": (512, 736), "indoor-door": (512, 288)}
 LAY = {f: layout(CELLS[f], *SIZE[f], pad=6) for f in CELLS}
 UV = {f: uvs(LAY[f], *SIZE[f], inset=.5) for f in CELLS}
 DRAW = {}
@@ -209,6 +210,16 @@ def _(w, h):
     P_ = [(W*(.5-q(i/40)), H*(1-i/40)) for i in range(41)]+[(W*(.5+q(i/40)), H*(1-i/40)) for i in range(40, -1, -1)]; d.polygon(P_, (62, 98, 54, 255)); d.polygon([(W*.5, H)]+[(W*(.5+q(i/40)*.98), H*(1-i/40)) for i in range(41)], (72, 110, 60, 255))
     for i in range(3, 36, 3): t = i/40; [d.line([(W/2, H*(1-t)), (W*(.5+s*q(t+.08)*.93), H*(1-t-.09))], (92, 130, 74, 255), 3) for s in (-1, 1)]
     d.line([(W/2, H), (W/2, H*.03)], (150, 172, 106, 255), int(W*.028)); return im.resize((w, h), Image.LANCZOS)
+
+
+@cell("bamboo")
+def _(w, h):
+    """대나무 잎 뭉치: 왼쪽 가운데에서 부채꼴로 퍼진 가는 잎"""
+    k = 4; W, H = w*k, h*k; im = Image.new("RGBA", (W, H), (110, 146, 74, 0)); d = ImageDraw.Draw(im); r = random.Random(6); d.line([(0, H*.38), (W*.35, H*.34), (W*.78, H*.44)], (138, 150, 88, 255), 5)
+    for i in range(17):  # 가늘고 긴 잎이 잔가지에서 비스듬히 늘어진다
+        t = .04+.72*i/16; x0, y0 = W*t, H*(.38-.10*t+.22*max(0, t-.35)); a = math.radians((r.uniform(38, 66) if i % 3 else r.uniform(-48, -16))*(1-.35*t)); L_ = W*r.uniform(.24, .34); ex, ey = x0+L_*math.cos(a), y0+L_*math.sin(a); nx, ny = -math.sin(a), math.cos(a); th = H*r.uniform(.018, .026); m = (x0+L_*.36*math.cos(a), y0+L_*.36*math.sin(a)); g = r.uniform(.78, 1.12); c = tuple(min(255, int(v*g)) for v in (112, 150, 74))
+        d.polygon([(x0, y0), (m[0]+nx*th, m[1]+ny*th), (ex, ey), (m[0]-nx*th, m[1]-ny*th)], c+(255,)); d.line([(x0, y0), (ex, ey)], tuple(min(255, int(v*1.2)) for v in c)+(255,), 2)
+    return im.resize((w, h), Image.LANCZOS)
 
 
 @cell("umb")
