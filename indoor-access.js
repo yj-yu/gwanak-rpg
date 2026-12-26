@@ -226,10 +226,11 @@ window.IndoorAccess={route,prepare,offer,picks,visit,goFloor,crossLibrary};
 const query=new URLSearchParams(location.search),preview=query.get("interior");
 if(window.RoomPreview){
   const {leave}=window.RoomPreview;
-  if(!buildings.has(preview)&&!residence(preview)){leave();return;}
+  const kind=query.get("k");// 여러 동이 같이 쓰는 방(강의실, 로비)을 캠퍼스 없이 띄울 때: &k=lecture lab art food general
+  if(!buildings.has(preview)&&!residence(preview)&&!kind){leave();return;}
   addEventListener("DOMContentLoaded",async()=>{
     try{
-      const def=await prepare({dong:preview},query.get("floor"));
+      const def=await prepare({dong:preview,k:kind||undefined,name:""},query.get("floor"));
       if(!Rooms.visit(def,null))throw Error("Room unavailable");
       document.getElementById("preview-loading").hidden=true;
     }catch(error){

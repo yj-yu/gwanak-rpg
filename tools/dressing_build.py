@@ -16,6 +16,7 @@ GT=['soil','ivy','leaf','gravel','mulch','paver','concrete','deck','worn','aspha
 WT=['stone','concrete','block','rubble','form','liner','brick','gabion','boulder','render']
 FT=['greenmesh','rail','guardrail','link','iron','bal','flat','ssbar','ssbal','glass','timber','rope','cable','open','design','panel']
 TOP=['auto','granite','conc','tile','none'];CUT=['fence','rail','wall','hedge','shrub','tree','stone','prop']
+ST=['granite','conc','deck','stone'];RL=['none','ssbar','ssbal','hand','bal','timber']
 WK=['mix','redbrick','grey','light','granite','asphalt','concrete','deck','soil','gravel']
 RB=['green','grey','white','gravel','metal','brown'];RI=['hvac','tank','stair','solar','duct','fan','skylight']
 PT=['pole','sign','bin','manhole','bollard','vent','box','cone','bench','bikerack']
@@ -101,6 +102,7 @@ def check(J,size):
     keep('walls',lambda w:w['t'] in WT and .15<=w['h']<=12 and poly(w['p'],2) and col(w.get('c')) and w.get('top','auto') in TOP and (not w.get('fence') or fence(w['fence'])),none)
     keep('fences',lambda w:poly(w['p'],2) and fence(w),line)
     keep('cut',lambda c:c['k'] and set(c['k'])<=set(CUT) and poly(c['p'],2) and .5<=c.get('w',3)<=20,none)
+    keep('stairs',lambda s:s['t'] in ST and poly([s['a'],s['b']],2) and .6<=s['w']<=30 and 0<=s.get('n',0)<=80 and s.get('rail','none') in RL and .8<=math.dist(s['a'],s['b'])<=40,lambda s:'건물 안' if bld(*s['a']) and bld(*s['b']) else None)
     keep('roads',lambda q:isinstance(q['r'],int) and 0<=q['r']<len(D['r']) and D['r'][q['r']]['t'] in WD and 1.5<=q['half']<=12 and all(0<=q.get(k,0)<=8 for k in ('left','right')) and 0<=q.get('lanes',0)<=8 and 0<=q.get('parking',0)<=3 and (not q.get('p') or poly(q['p'],2)),lambda q:moved(q) if q.get('p') else None)
     keep('walks',lambda w:w['t'] in WK and poly(w['p'],2) and .8<=w.get('w',2.5)<=30,none)
     def part(p):return isinstance(p,list) and 4<=len(p)<=5 and p[0] in PARTS and num(*p[1:4]) and (len(p)<5 or isinstance(p[4],dict) and col(p[4].get('c')) and num(p[4].get('s',1)))
@@ -161,6 +163,7 @@ def pack(J):
      'carRows':[[i10(c['a'][0]),i10(c['a'][1]),i10(c['b'][0]),i10(c['b'][1]),round(c['yaw']),int(c['n']),round(c.get('fill',.7)*100)] for c in J['carRows']],
      'walls':[[WT.index(w['t']),i10(w['h']),flat(w['p'])]+tail(rgb(w.get('c')),TOP.index(w.get('top','auto')),[FT.index(w['fence']['t']),i10(w['fence'].get('h',1.1)),rgb(w['fence'].get('c'))] if w.get('fence') else 0) for w in J['walls']],
      'fences':[[FT.index(w['t']),i10(w.get('h',1.2)),flat(w['p'])]+tail(rgb(w.get('c')),i10(w.get('base',0))) for w in J['fences']],
+     'stairs':[[ST.index(s['t']),i10(s['a'][0]),i10(s['a'][1]),i10(s['b'][0]),i10(s['b'][1]),i10(s['w']),s.get('n',0),RL.index(s.get('rail','none')),1 if s.get('side',True) else 0] for s in J['stairs']],
      'kit':kit(J['kit']),'survey':1 if J.get('survey') or J['cut'] or J['walks'] or J['kit'] else 0,
      'roofs':{d:[RB.index(r['base']) if r['base'] else -1,[[RI.index(i[0])]+[i10(v) for v in i[1:6]]+[round(i[6])] for i in r['items']],[flat(g) for g in r['garden']]] for d,r in J['roofs'].items()},
      'props':[[PT.index(p[0]),i10(p[1]),i10(p[2]),round(p[3])] for p in J['props']]}
