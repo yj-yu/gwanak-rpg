@@ -152,7 +152,7 @@ const steep=(x,z)=>Math.hypot(gy(x+1,z)-gy(x-1,z),gy(x,z+1)-gy(x,z-1))/2;
 /* ───────── 숲 바닥과 잔디: 카메라 둘레 칸 ───────── */
 const GREENS=[["#839d4a","#768f42"],["#5c7f38","#527433"],["#8e8a48","#a08a4c"],["#9c8d62","#8d8058"]];// 풀 색(계절)
 const LEAFY=[["#7d5f41","#86694a","#6e5337"],["#66502f","#5f4c33"],["#a06a34","#8c5a34","#b0843c","#93452f"],["#7d6248","#86694c"]];// 낙엽 색
-const FERN=[["#6c8a3e","#748f45"],["#4f7636","#577d3a"],["#94803f","#80713a"],["#75603f"]];
+const FERN=[["#5f7d38","#68853f"],["#4a7033","#527838"],["#94803f","#80713a"],["#75603f"]];
 const layers=[{name:"big",cell:32,step:0,R:0,fn:big,C:new Map(),x:1e9,z:1e9},{name:"small",cell:16,step:0,R:0,fn:small,C:new Map(),x:1e9,z:1e9}];
 const leafC=(a,t,u,k=1)=>tint(pick(a[season],t),k*(.86+.28*u),(t-.5)*.14);
 // 큰 것: 바위 무리, 덤불, 쓰러진 나무, 조릿대, 칡, 억새
@@ -176,8 +176,8 @@ function small(c,x,z,r,nearRoad){
   const zt=zone(x,z,.28);if(!zt)return;const q=r(),yaw=r()*6.283;let far=Q.small*FK*(.5+.5*r()),id=null,fam="green",o={yaw};
   const lawnC=()=>{const t=r(),u=r();return tint(pick(GREENS[season],t),.82+.3*u,(t-.5)*.12);};
   if(zt===1||zt===4){
-    const bed=zt===4,rim=!bed&&nearRoad&&!zone(x,z,1.5),p=bed?.46:rim?.92:nearRoad?.70:.22;if(q>p)return;const m=q/p,fernly=!rim&&!bed&&vn(x/7,z/7,11)>.55&&vn(x/23+9,z/23,5)>.36,lit=rim||bed?.44:season===2?.56:season===1?.26:season?.50:.42;
-    if(fernly&&m<.55&&(season<3||m<.16)){id="fern";o.s=.62+.6*r();o.c=leafC(FERN,r(),r());o.tilt=slope(x,z,.35);}
+    const bed=zt===4,rim=!bed&&nearRoad&&!zone(x,z,1.5),p=bed?.46:rim?.92:nearRoad?.70:.22;if(q>p)return;const m=q/p,fernly=!rim&&!bed&&vn(x/7,z/7,11)>.57&&vn(x/23+9,z/23,5)>.38&&!G.buildingAt(x,z,9),lit=rim||bed?.44:season===2?.56:season===1?.26:season?.50:.42;
+    if(fernly&&m<.46&&(season<3||m<.14)){id="fern";o.s=.55+.7*r();o.c=leafC(FERN,r(),r());o.tilt=slope(x,z,.35);}
     else if(m<lit){id="leaf-pile";const k=rim?.45:.6;o.s=[k+.7*r(),.7+.7*r(),k+.7*r()];o.c=leafC(LEAFY,r(),r());o.tilt=slope(x,z,1);}
     else if(m<lit+.12){id="twigs";fam="nature";o.s=.6+.6*r();o.tilt=slope(x,z,1);far*=.62;}
     else if(m<lit+.22){const s=.12+.26*r()**2,[k,g]=rockFor(s,"forest",r());c.put("nature",k,x,gy(x,z)-s*.10,z,{yaw,s:g,far,age:.5});return;}
@@ -214,7 +214,7 @@ function* curbs(c,x0,z0,x1,z1){const seen=new Set();
 function* build(L,i,j,C){// 칸 하나: 자리를 다 정한 뒤 올린다
   const c=new Buffer(),s=L.step,x0=i*L.cell,z0=j*L.cell,x1=x0+L.cell,z1=z0+L.cell,cx=x0+L.cell/2,cz=z0+L.cell/2;const road=window.Forest?.roadAt;let nearRoad=true,n=0;
   if(!inMap(cx,cz)){nearRoad=false;for(let a=-2;a<=2&&!nearRoad;a++)for(let b=-2;b<=2;b++)if(PH.get(hk(Math.floor(cx/HC)+a,Math.floor(cz/HC)+b))){nearRoad=true;break;}}
-  for(let a=Math.ceil(x0/s);a*s<x1;a++)for(let b=Math.ceil(z0/s);b*s<z1;b++){const r=dice(a,b,L.cell),x=(a+(r()-.5)*.92)*s,z=(b+(r()-.5)*.92)*s;L.fn(c,x,z,r,road&&inMap(x,z)?road(x,z)<25:nearRoad);if(++n%10===0)yield;}
+  for(let a=Math.ceil(x0/s);a*s<x1;a++)for(let b=Math.ceil(z0/s);b*s<z1;b++){const r=dice(a,b,L.cell),x=(a+(r()-.5)*.92)*s,z=(b+(r()-.5)*.92)*s;L.fn(c,x,z,r,road&&inMap(x,z)?road(x,z)<25:nearRoad);if(++n%(L.name==="big"?3:8)===0)yield;}
   if(L.name==="small"&&inMap(cx,cz)){yield* feet(c,x0,z0,x1,z1);yield* curbs(c,x0,z0,x1,z1);}
   if(L.C.get(hk(i,j))!==C)return;C.g=new Group(L.name);ST.chunks++;for(const [k,a] of c.l){C.g[k](...a);if(++n%30===0)yield;}}
 class Buffer{constructor(){this.l=[];}put(...a){this.l.push(["put",a]);}bush(...a){this.l.push(["bush",a]);}rock(...a){this.l.push(["rock",a]);}}
@@ -288,14 +288,19 @@ API.beds=(plant,P,s)=>{if(!API.live)return false;const old=bedsG,E=bedsG=new Gro
     old?.remove();})(),0,"beds");return true;};
 
 /* 옹벽(campus-dressing.js wall): 낮은 쪽 발치의 잡초와 담쟁이. r 점, N 법선, lo hi 두 옆 땅, top 윗선, w 반 두께 */
-API.wallLine=(E,r,N,top,w)=>{if(!API.live||!E)return;const n=r.length;for(let i=1;i<n;i++){const a=r[i-1],b=r[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,nx=N[i][0],nz=N[i][1],s=gy(mx+nx*.7,mz+nz*.7)<=gy(mx-nx*.7,mz-nz*.7)?1:-1,fx=mx+nx*s*w,fz=mz+nz*s*w,y=gy(mx+nx*s*(w+.3),mz+nz*s*(w+.3)),t=at(mx,mz,1),u=at(mz,mx,2),yaw=Math.atan2(nx*s,nz*s),H=(top[i]+top[i-1])/2-y;
-    if(t<.42)E.items.push({wl:1,fam:"foot-weed",x:fx,y:y-.02,z:fz,yaw,s:[.9+.5*u,.7+.6*t,.9],t,u})&&paintWall(E,E.items.length-1);
-    const cv=vn(mx/8,mz/8,31)*.72+vn(mx/2.7,mz/2.7,32)*.28;if(H<.7||cv<.50)continue;// 덮인 정도: 넓은 얼룩과 잔 얼룩
+API.wallLine=(E,r,N,top,w,side,more=0)=>{if(!API.live||!E)return;const n=r.length;for(let i=1;i<n;i++){const a=r[i-1],b=r[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,nx=N[i][0],nz=N[i][1],s=side||(gy(mx+nx*.7,mz+nz*.7)<=gy(mx-nx*.7,mz-nz*.7)?1:-1),fx=mx+nx*s*w,fz=mz+nz*s*w,y=gy(mx+nx*s*(w+.3),mz+nz*s*(w+.3)),t=at(mx,mz,1),u=at(mz,mx,2),yaw=Math.atan2(nx*s,nz*s),H=(top[i]+top[i-1])/2-y;
+    if(t<.42&&!side)E.items.push({wl:1,fam:"foot-weed",x:fx,y:y-.02,z:fz,yaw,s:[.9+.5*u,.7+.6*t,.9],t,u})&&paintWall(E,E.items.length-1);
+    const cv=vn(mx/8,mz/8,31)*.72+vn(mx/2.7,mz/2.7,32)*.28+more;if(H<.7||cv<.50)continue;// 덮인 정도: 넓은 얼룩과 잔 얼룩
     const climb=Math.min(H+.12,H*((cv-.50)*5.2+.22)+.35*u),dy=LOW?.85:.64,cols=Math.max(1,Math.round(L/(LOW?1.1:.82)));
     for(let j=0;j<cols;j++){const f=(j+.5)/cols;for(let q=0;q*dy<climb;q++){const r=dice(Math.round((mx+j)*9),Math.round(mz*9),q+33),v=q*dy/climb;if(v>.45&&r()<(v-.35)*.75)continue;const k=1.02+.42*r(),x=a[0]+(b[0]-a[0])*f+(r()-.5)*.5*(b[0]-a[0])/cols,z=a[1]+(b[1]-a[1])*f+(r()-.5)*.5*(b[1]-a[1])/cols,o=w+.006+.011*((q*2+j)%3);
       E.items.push({wl:1,fam:"ivy",x:x+nx*s*o,y:Math.min(y+q*dy-.10+(r()-.5)*.24,y+Math.max(0,H-.92*k)),z:z+nz*s*o,yaw,roll:(r()-.5)*.62,s:[k,k*(.86+.2*r()),1],t:r(),u:r()});paintWall(E,E.items.length-1);}}}};
 function paintWall(E,i){const p=E.items[i],s=season;let id=p.fam,c;if(id==="ivy"){if(s===3)id="ivy-bare";c=tint(pick([["#6f9140","#7d9c48"],["#47702f","#517935"],["#a8322c","#b9502f","#8f3a34"],["#6b5c50"]][s],p.t),.9+.2*p.u);}else c=tint(pick(GREENS[s],p.t),.95);
   const o={yaw:p.yaw,q:p.roll?qm([0,Math.sin(p.yaw/2),0,Math.cos(p.yaw/2)],[0,0,Math.sin(p.roll/2),Math.cos(p.roll/2)]):undefined,s:p.s,c,wall:id!=="foot-weed",far:(id==="foot-weed"?52:170)*FK};if(p.k==null)p.k=E.g.put(id,p.x,p.y,p.z,o);else E.g.set(p.k,p.x,p.y,p.z,o,id);}
+// 담쟁이가 덮였다고 거리뷰에 적힌 건물: 41동 북쪽 면, 29동과 53동(어느 면인지 적혀 있지 않아 몇 면의 모서리 둘레만. 추정)
+function* vines(){const E=new Group("vines");for(const [d,north] of [["41",1],["29",0],["53",0]]){const b=G.BYDONG?.get(d);if(!b||b.collapsed)continue;const P=b.p;let k=0;
+  for(let i=0,j=P.length-1;i<P.length;j=i++){const A=P[j],B=P[i],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<6)continue;let nx=(B[1]-A[1])/L,nz=-(B[0]-A[0])/L;if(pip((A[0]+B[0])/2+nx*.3,(A[1]+B[1])/2+nz*.3,P)){nx=-nx;nz=-nz;}if(north?nz>-.9:k++%3!==1)continue;
+    const len=north?L:Math.min(L,9),n=Math.max(2,Math.round(len/1.5)),r=[],N=[],top=[];for(let q=0;q<=n;q++){const f=q/n*len/L,x=A[0]+(B[0]-A[0])*f,z=A[1]+(B[1]-A[1])*f;if(doorNear(b,x,z)){if(r.length>1)API.wallLine(E,r.splice(0),N.splice(0),top.splice(0),.01,1,north?.24:.14);r.length=N.length=top.length=0;continue;}r.push([x,z]);N.push([nx,nz]);top.push(gy(x+nx*.5,z+nz*.5)+(north?5.4:4.4*(1-.55*q/n)));}
+    if(r.length>1)API.wallLine(E,r,N,top,.01,1,north?.24:.14);yield;}}}
 /* 화단 가장자리 맥문동 줄: 다각형 안쪽 0.28m */
 API.edging=(E,P,ok)=>{if(!API.live||!E)return;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[j],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1.5)continue;const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;let nx=-uz,nz=ux;if(!pip((a[0]+b[0])/2+nx*.3,(a[1]+b[1])/2+nz*.3,P)){nx=-nx;nz=-nz;}
     for(let s=.2;s<L-.1;s+=LOW?.62:.40){const x=a[0]+ux*s+nx*.28,z=a[1]+uz*s+nz*.28;if(!ok(x,z))continue;const t=at(x,z,1),u=at(z,x,2);E.items.push({f:1,fam:"liriope",x:x+(t-.5)*.08,y:gy(x,z)-.015,z:z+(u-.5)*.08,s:.78+.36*u,t,u,far:95});paintPlant(E,E.items.length-1);}}};
@@ -336,6 +341,6 @@ function tick(){if(document.hidden)return;try{
 API.stats=()=>{const k=Kit.stats?.()||{};return Object.assign({live:API.live,low:LOW,season,groups:groups.size,items:[...groups].reduce((a,g)=>a+g.g.n+g.n.n,0),jobs:left(),layers:layers.map(L=>[L.name,L.C.size]),mirrors:[...mirrors].map(([o,M])=>[o.name,o.count,M.map.size,M.vis]),trunks:TRUNK.size,green:k.families?.green,nature:k.families?.nature},ST);};
 API.zone=zone;API.refresh=()=>{for(const L of layers)L.x=1e9;};
 async function start(){const [a,b]=await Promise.all([Kit.load("green"),Kit.load("nature")]);if(!a||!b){API.off=true;settle(false);return;}
-  tune();season=seasonNow();API.live=true;settle(true);add((function*(){yield* ground();setInterval(tick,300);tick();})(),0,"ground");}
+  tune();season=seasonNow();API.live=true;settle(true);add((function*(){yield* ground();setInterval(tick,300);tick();yield* vines();})(),0,"ground");}
 (function wait(n){const g=window.__g,r=window.Roads;if(g&&g.scene&&g.B&&g.renderer&&r&&(r.ready||r.off)){G=g;R=r;if(r.off||!r.blocked||!r.groundHeight){API.off=true;settle(false);return;}start().catch(e=>{fail(e);API.off=true;settle(false);});}else if(n<900)setTimeout(()=>wait(n+1),300);else{API.off=true;settle(false);}})(0);
 })();
