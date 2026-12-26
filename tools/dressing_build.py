@@ -11,7 +11,7 @@
 import json,sys,math,shutil,argparse,gzip,struct,re
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent;OUT=ROOT/'dressing';SRC=OUT/'src'
-SP=['zelkova','cherry','pine','maple','ginkgo','metasequoia','oak','fir','magnolia'];HS=['boxwood','azalea','yew','euonymus']
+SP=['zelkova','cherry','pine','maple','ginkgo','metasequoia','oak','fir','magnolia','plane','buckeye','crape','willow','juniper'];HS=['boxwood','azalea','yew','euonymus']
 GT=['soil','ivy','leaf','gravel','mulch','paver','concrete','deck','worn','asphalt'];CK=['sedan','suv','hatch','van','truck','bus','compact']
 WT=['stone','concrete','block','rubble','form','liner','brick','gabion','boulder','render']
 FT=['greenmesh','rail','guardrail','link','iron','bal','flat','ssbar','ssbal','glass','timber','rope','cable','open','design','panel']
