@@ -60,7 +60,7 @@ const SPEC={
   "152":S_({fl:2,registeredHeight:12,fh:(12-.35)/2,floorSource:"국제협력본부 152동 방문 안내",wall:TL.GCL,blank:TL.STNb}),
   "152-1":S_({fl:6,registeredHeight:31.3,fh:(31.3-.99)/6,floorSource:"건축공간연구원 준공 자료, 지하 1층",wall:TL.GCL,blank:TL.STNb}),
   // 어린이집(124, 125)
-  "941":S_({fl:3,fh:3.73,floorSource:"서울시 건축물대장 표제부",wall:TL.BRN,blank:TL.BRNb,cyl:{center:[641.6,-481.0],corner:11,r:4.2,tile:TL.BRNb,up:0.45},kit:false,tiers:[[0,2,0],[2,3,3.3]],cap:TR.BE,src:"124"}),
+  "941":S_({fl:3,fh:3.73,floorSource:"서울시 건축물대장 표제부",wall:TL.TAN,blank:TL.TAN,cyl:{center:[641.6,-481.0],corner:11,r:4.2,tile:TL.TAN,up:0.45},kit:false,tiers:[[0,2,0],[2,3,3.3]],cap:TR.BE,src:"124"}),
   "941-1":S_({fl:4,floorSource:"서울시 건축물대장 표제부",fh:3.4,wall:TL.MTL,blank:TL.MTLb,base:TL.STO,alt:{when:"short",tile:TL.WHITE_END,blank:TL.WHITE_END},kit:false,src:"125"}),
   // 69, 101, 104, 105(136~141)
   "101":S_({fl:6,registeredHeight:29.9,fh:(29.9-.42)/6,floorSource:"아시아연구소 개관 자료, 지하 2층",wall:TL.GCL,blank:TL.STNb}),
@@ -185,7 +185,7 @@ const LETTERING={
   "102":["102","#294368","#e3e2db"],
   "104-1":["104-1","#485967","#ccc1bd"],
   "105":["105","#8b949a",null],"132":["132","#f3f1ec",null],
-  "125":["호암교수회관","#f0e8d6","#8b604e"],
+  "125":["호암교수회관","#e4e2da",null],
   "125-1":["삼성컨벤션센터","#fff3d8",null,"SAMSUNG CONVENTION CENTER"],
   "137-2":["137-2","#f3eee1",null],
   "137":["137","#f8f2e9","#837263"],
@@ -399,12 +399,14 @@ function* facadeAtlas(S){
   at(TL.WTE);panel("#ecebe7","#cfcfcb",1.8,1.9);win(0.9,1.0,2.7,2.6,{frame:"#f2f2f0",glass:["#9fd2cc","#4d9d96","#2c6b66"],mull:1});
   // 21 아파트(연어색 + 흰 기둥, 발코니 유리 난간) 22 흰 벽 + 연녹 띠
   yield;
-  at(TL.APS);panel("#dfad95","#c99682",BAYM,1);
-    win(0.03,0.93,3.57,3.56,{frame:"#d4d8d5",mull:2,glass:["#9aafb2","#60747b","#47545a"]});
-    for(let x=0.04;x<BAYM;x+=0.16)fill("#6e7474",x,0.35,x+0.026,1.07);
-    fill("#dcded8",0,1.06,BAYM,1.13);
+  // 교수아파트 발코니: 흰 창틀 미닫이와 짙은 세로살 난간(1212804956)
+  at(TL.APS);panel("#e4e2db","#cdcac2",BAYM,FLM);
+    win(.05,.10,3.55,3.34,{frame:"#e6e9e6",mull:2,tr:.78,glass:["#b9d3cf","#7fa3a1","#4f6f70"]});
+    for(let x=0.10;x<BAYM-.06;x+=0.145)fill("#5f6765",x,0.12,x+0.028,1.16);
+    fill("#59615f",.05,1.14,3.55,1.21);
   yield;
-  at(TL.APW);fill("#f1f1ee",0,0,BAYM,FLM);noise(400,0.03);fill("#b8c7b2",0,0,BAYM,0.32);win(0.45,1.0,1.65,2.5,{frame:"#e6e6e2",mull:1});win(2.0,1.0,3.2,2.5,{frame:"#e6e6e2",mull:1});rmOver(220,0,true);
+  // 호암동관의 분홍 도는 베이지 타일(1212805709)
+  at(TL.APW);panel("#d9c2b2","#b8a192",1.2,1.62);
   // 23 1층 상가 유리 24 노란 패널 + 둥근 창
   at(TL.STO);fill("#3b3f43",0,0,BAYM,FLM);curtainSub(0.1,3.25,["#b9ccd4","#6b848e","#3f5058"],"#2f3336",1.2,[2.4]);fill("#d9d6cf",0,3.25,BAYM,FLM);rm(200,0,0,3.25,BAYM,FLM);
   yield;
@@ -421,7 +423,8 @@ function* facadeAtlas(S){
   at(TL.PYR);curtain(["#d8e8f0","#9ebfd0","#6f93a6"],1.2,[1.2,2.4,3.6],"#f1f3f4",{rough:22,metal:120});
   // 27 황갈색 벽돌(관악사) 28 스테인리스 29 크림 석재 30 수위실 벽 31 청기와
   yield;
-  at(TL.TAN);brick([196,160,122],"#cdbfa8",0.14);win(1.15,1.05,2.45,2.35,{frame:"#f2f0ea",mull:1,tr:0.72,sill:"#eeeae2"});
+  // 941동의 주황 도는 밝은 갈색 벽돌(1212805575)
+  at(TL.TAN);brick([187,128,96],"#c3a68f",0.13);
   yield;
   at(TL.STL);fill("#c3c9ce",0,0,BAYM,FLM);for(let x=0;x<BAYM;x+=0.6){const r=R(x,0,x+0.6,FLM);const gd=g.createLinearGradient(r[0],0,r[0]+r[2],0);gd.addColorStop(0,"#dfe4e8");gd.addColorStop(0.5,"#aab2b8");gd.addColorStop(1,"#d3d8dc");g.fillStyle=gd;g.fillRect(r[0],r[1],r[2],r[3]);}rm(70,220,0,0,BAYM,FLM);
   yield;
@@ -2002,6 +2005,32 @@ function familyShelter(F,Tm,e,key){
     }
   }
 }
+// 933동 동쪽(로드뷰 1212805648, 2026-07): 풀밭 위로 1m 들린 콘크리트 덱 복도. 흰 가로판 난간, 청록 기둥, 벽에서 내려오는 골판 지붕, 남쪽 끝은 둥근 지붕 계단
+function familyDeck(F,Tm,e){
+  const s=streetFacade(F,Tm,e.a,e.c,e.n),{w,at,slab}=s,l=4.4,r=w-.05,d=2.75;
+  const floor=Math.max(gh(...at(l+1,d)),gh(...at((l+r)/2,d)),gh(...at(r-1,d)))+.55,n=Math.round((r-l)/3.2);
+  slab(l,r,-.05,d,floor-.24,.24,TR.LG);
+  const roof=(u,v)=>{const p=at(u,.04+(d+.30)*v);return [p[0],floor+3.05-.62*v,p[1],0,1,0,...tileUV(TL.GTE,(u-l)/(r-l)*4%1,v),.86,0,0];};
+  for(let j=0;j<n;j++){
+    const a=l+(r-l)*j/n,c=l+(r-l)*(j+1)/n;
+    quad(F,roof(a,0),roof(c-.001,0),roof(c-.001,1),roof(a,1));
+    for(const h of [.20,.50,.80])slab(a,c,d-.10,d-.06,floor+h,.17,TR.W);
+  }
+  slab(l,r,d-.13,d-.03,floor+1.08,.06,TR.TE);slab(l,r,d-.13,d+.02,floor+2.38,.13,TR.TE);
+  for(let j=0;j<=n;j++){
+    const u=l+(r-l)*j/n,foot=gh(...at(u,d-.4));
+    slab(u-.055,u+.055,d-.14,d-.03,floor,2.44,TR.TE);
+    if(j%2===0)slab(u-.18,u+.18,d-.75,d-.40,foot-.2,Math.max(.1,floor-.24-foot+.2),TR.LG);
+  }
+  // 남쪽 끝 계단과 그 위 둥근 지붕
+  const low=gh(...at(l-3.4,1.6)),steps=Math.max(3,Math.round((floor-low)/.16));
+  for(let j=0;j<steps;j++)slab(l-3.0*(j+1)/steps,l-3.0*j/steps+.02,.55,d-.1,low-.2,(floor-low)*(1-(j+1)/(steps+1))+.2,TR.LG);
+  for(let j=0;j<6;j++){
+    const V=(u,k)=>{const t=k/6*Math.PI,p=at(u,1.62-1.32*Math.cos(t));return [p[0],floor+1.75+.62*Math.sin(t),p[1],0,1,0,...tileUV(TL.GTE,.5,k/6),.86,0,0];};
+    quad(F,V(l-3.3,j),V(l+.3,j),V(l+.3,j+1),V(l-3.3,j+1));
+  }
+  for(const u of [l-3.2,l+.2])for(const q of [.32,d+.17]){const foot=gh(...at(u,q));slab(u-.05,u+.05,q-.05,q+.05,foot-.1,floor+1.78-foot+.1,TR.TE);}
+}
 // In the six brick undergraduate halls, each strip of room windows is behind
 // a wall-width masonry pier. The white spandrels stop at the window reveals.
 function undergraduateWindows(F,Tm,e,k,count,f,base,fh){
@@ -2070,8 +2099,9 @@ function* buildOne(b,key,MF,MFd,MT){
   if(S.family&&P0.length===4){
     const edge=longestEdge(P0),u=[(edge.c[0]-edge.a[0])/edge.L,(edge.c[1]-edge.a[1])/edge.L];
     const v=[-u[1],u[0]],{rect,w,d}=facilityFrame(P0,u,v);
-    const step=Math.min(d*.14,2.2),mid=w*.5;
-    const first=rect(0,step,mid,d),second=rect(mid,0,w,d-step);
+    // 항공사진(2026-01-01)의 기와지붕: 931, 932는 서쪽 토막이 북쪽으로, 933, 934는 북쪽 토막이 동쪽으로 4~5m 어긋난다
+    const step=Math.min(d*.26,5),mid=w*.5;
+    const first=rect(0,0,mid,d-step),second=rect(mid,step,w,d);
     P0=[first[0],first[1],second[0],second[1],second[2],second[3],first[2],first[3]];
     familyHalves=[first,second];
   }
@@ -2217,11 +2247,15 @@ function* buildOne(b,key,MF,MFd,MT){
       for(const h of [sill,head-.05])boxT(Tm,at((leftEdge+rightEdge)/2,-.11),h,width,.05,.23,ry,TR.DG);
       return -1;
     }
-    if(key==="941"&&e.L>=8&&f===1)return k%3===1?TL.BRN:TL.BRNb;
+    if(key==="941"&&e.L>=8&&f>=1){
+      if(k%3!==1)return TL.TAN;
+      const side=streetFacade(F,Tm,e.a,e.c,e.n);policyWindows(F,Tm,side,e.n,e.L*k/nb,e.L*(k+1)/nb,Y0+f*fh,fh,1,TL.TAN,{width:.66,sill:1.0,head:2.6,glass:GLASS_START+2,verticals:[.33,.67],horizontals:[]});
+      return -1;
+    }
     if(key==="941"&&e.n[0]>.65&&e.L>6&&f===0){
       const y=Y0+fh*.61,side=streetFacade(F,Tm,e.a,e.c,e.n),l=e.L*k/nb,r=e.L*(k+1)/nb;
-      side.panel(l,r,Y0,fh*.61,0,TL.BRNb);side.panel(l,r,y,fh*.24,-.085,GLASS_START+2);
-      side.panel(l,r,y+fh*.24,fh*.15,0,TL.BRNb);side.slab(l,l+.065,-.09,.02,y,fh*.24,TR.BR);
+      side.panel(l,r,Y0,fh*.61,0,TL.TAN);side.panel(l,r,y,fh*.24,-.085,GLASS_START+2);
+      side.panel(l,r,y+fh*.24,fh*.15,0,TL.TAN);side.slab(l,l+.065,-.09,.02,y,fh*.24,TR.BR);
       return -1;
     }
     if((key==="904"||key==="905")&&f===0&&e.L>=9)return TL.WTE;
@@ -2531,9 +2565,10 @@ function* buildOne(b,key,MF,MFd,MT){
     else graduateEntrance(F,Tm,b,key,photoEdge,nf,fh,Y0);
   }
   if(key==="933"||key==="934"){
-    const end=surveyEdge(b.p,key==="933"?1:0);
-    familyShelter(F,Tm,end,key);
-    if(key==="933")familyShelter(F,Tm,surveyEdge(b.p,2),key);
+    if(key==="933"){
+      familyShelter(F,Tm,surveyEdge(b.p,1),key);
+      const [,,a,c]=P0;familyDeck(F,Tm,{a,c,n:outN(a,c,P0)});// 물러난 남쪽 토막의 동쪽 면
+    }
   }
   if(key==="942"){
     const e=surveyEdge(b.p,6),face=streetFacade(F,Tm,e.a,e.c,e.n);
@@ -3187,9 +3222,9 @@ function* build(){
     const K=WallWear.K,cls=[],finish=[];
     const put=(list,kind,ids)=>{for(const id of ids)list[id]=kind;};
     put(cls,[K.BRICK,.24,.075],[TL.BEI,TL.BEIb,TL.RED,TL.REDb,TL.DRK,TL.DRKb,TL.BRN,TL.BRNb,TL.WELFARE,TL.TAN,TL.FAMILY,TL.OCULUS,TL.FAMILY_END,TL.BTL,TL.BTL_BLANK,TL.BTL_DARK,TL.BTL_PAIR,TL.ASIA,TL.ASIA_SIGN,TL.DAELIM]);
-    put(cls,K.STONE,[TL.STN,TL.STNb,TL.BGP,TL.BGPb,TL.CRM,TL.GLOBAL,TL.GLOBAL_BLANK,TL.CJ_STONE,TL.CJ_SIGN,TL.DORM_TILE]);
+    put(cls,K.STONE,[TL.STN,TL.STNb,TL.BGP,TL.BGPb,TL.CRM,TL.GLOBAL,TL.GLOBAL_BLANK,TL.CJ_STONE,TL.CJ_SIGN,TL.DORM_TILE,TL.APW]);
     put(cls,K.METAL,[TL.MTL,TL.MTLb,TL.DGR,TL.DGRb,TL.YEL,TL.STL,TL.LOTTE_SIGN]);
-    put(cls,K.PAINT,[TL.WTE,TL.APS,TL.APW,TL.WHITE_END,TL.DORM_WHITE,TL.DORM_STAIR,TL.BK_LEFT,TL.BK_RIGHT,TL.FAMILY_AC]);
+    put(cls,K.PAINT,[TL.WTE,TL.APS,TL.WHITE_END,TL.DORM_WHITE,TL.DORM_STAIR,TL.BK_LEFT,TL.BK_RIGHT,TL.FAMILY_AC]);
     for(const [tile,brick,metal] of window.CampusFacades60?.tiles||[])cls[tile]=brick?[K.BRICK,.24,.075]:metal?K.METAL:K.STONE;
     for(const m of [MF,MFd])WallWear.patch(m,{name:"south",cells:[8,FACADE_ROWS],size:[BAYM,FLM],inset:[.008,.008],cls});
     put(finish,WallWear.part(K.PAINT),[TR.W,TR.LG,TR.DG,TR.BE,TR.YE,TR.PK,TR.BR,TR.TE,TR.CR]);put(finish,K.BRICKTONE,[TR.RB]);put(finish,K.METAL,[TR.BK]);

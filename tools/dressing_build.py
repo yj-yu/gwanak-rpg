@@ -123,12 +123,12 @@ def check(J,size):
     keep('humps',lambda q:num(*q['p']) and len(q['p'])==2 and isinstance(q.get('striped',True),bool) and 2<=q.get('w',4)<=14,on)
     ab=lambda q:('a' in q)==('b' in q) and all(isinstance(q[k],list) and len(q[k])==2 and num(*q[k]) for k in 'ab' if k in q)
     way=lambda q:isinstance(q.get('r'),int) and 0<=q['r']<len(D['r']) and D['r'][q['r']]['t'] in WD
-    keep('marks',lambda q:way(q) and ab(q) and any(k in q for k in ('centre','left','right')) and q.get('centre','none') in MKC and all(q.get(k,'none') in MKS for k in ('left','right')),none)
+    keep('marks',lambda q:way(q) and ab(q) and any(k in q for k in ('centre','left','right','lanes')) and isinstance(q.get('lanes',1),int) and 1<=q.get('lanes',1)<=8 and q.get('centre','none') in MKC and all(q.get(k,'none') in MKS for k in ('left','right')),none)
     keep('bays',lambda q:way(q) and ab(q) and q['side'] in ('left','right') and 1.6<=q.get('w',2.1)<=6 and 0<=q.get('len',5.5)<=9 and q.get('c','white') in LC,none)
     keep('bare',lambda q:way(q) and ab(q) and q['side'] in ('left','right'),none)
     keep('skip',lambda q:isinstance(q['r'],int) and D['r'][q['r']]['t'] in ('footway','path','pedestrian','steps','cycleway','track') and q['seg'] and all(isinstance(k,int) and 0<=k<len(D['r'][q['r']]['p'])-1 for k in q['seg']),none)
     keep('lines',lambda q:poly(q['p'],2) and q.get('c','white') in LC and .05<=q.get('w',.15)<=1 and 0<=q.get('dash',0)<=10 and 0<=q.get('gap',0)<=12,none)
-    keep('ways',lambda q:isinstance(q['r'],int) and D['r'][q['r']]['t'] in ('footway','path','pedestrian','steps','cycleway','track') and .8<=q['w']<=30,none)
+    keep('ways',lambda q:isinstance(q['r'],int) and D['r'][q['r']]['t'] in ('footway','path','pedestrian','steps','cycleway','track') and ('w' in q or 'p' in q) and .8<=q.get('w',2)<=30 and ('p' not in q or poly(q['p'],2) and need(not moved(q),moved(q))),none)
     keep('gone',lambda q:isinstance(q['b'],int) and 0<=q['b']<len(D['b']) and not D['b'][q['b']]['d'] and q.get('why'),none)
     keep('gaps',lambda q:poly(q['p'],2) and 1<=q.get('w',3)<=12,none)
     keep('drains',lambda q:isinstance(q['r'],int) and D['r'][q['r']]['t'] in WD and q['side'] in ('left','right') and .25<=q.get('w',.5)<=.9 and all(len(q[k])==2 for k in 'ab' if k in q),none)
@@ -215,7 +215,7 @@ def kerb(q,centre=False):
         d=math.hypot(*n) or 1;o.append((a[0]+(b[0]-a[0])*f+n[0]/d*s*h,a[1]+(b[1]-a[1])*f+n[1]/d*s*h))
     return o
 def part(q):return [flat(kerb(q,True))] if 'a' in q else []
-def mark(q):return [q['r'],MKC.index(q['centre'])+1 if 'centre' in q else 0,*(MKS.index(q[k])+1 if k in q else 0 for k in ('left','right')),*part(q)]
+def mark(q):return [q['r'],MKC.index(q['centre'])+1 if 'centre' in q else 0,*(MKS.index(q[k])+1 if k in q else 0 for k in ('left','right')),*(part(q) or ([0] if 'lanes' in q else [])),*([q['lanes']] if 'lanes' in q else [])]
 def bay(q):return [q['r'],2 if q['side']=='right' else 1,i10(q.get('w',2.1)),i10(q.get('len',5.5)),LC.index(q.get('c','white')),*part(q)]
 def ink(q):return [LC.index(q.get('c','white')),round(q.get('w',.15)*100),i10(q.get('dash',0)),i10(q.get('gap',0)),flat(q['p'])]
 def lane(q):
@@ -244,7 +244,7 @@ def survey(all):
     for r in [r for r,k in drop.items() if len(k)>=len(D['r'][r]['p'])-1]:hide.append(r);del drop[r]
     skip=[[r,sorted(k)] for r,k in sorted(drop.items()) if r not in hide]
     return ('/* 로드뷰 답사로 적은 뺄 것과 보도 포장. tools/dressing_build.py 생성물이라 손대지 않는다(자료는 dressing/src). 읽는 쪽은 survey.js */\n'
-      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'lamps':[v for J in all for v in heads(J)],'roads':[lane(q) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[]) if q.get('p')],'hide':hide,'skip':skip,'ways':[[q['r'],q['w']] for J in all for q in J.get('ways',[])],'lots':[flat(q['p']) for J in all for q in J.get('ground',[]) if q['t']=='asphalt'],'drains':[[i10(q.get('w',.5)),28,flat(kerb(q))] for J in all for q in J.get('drains',[])],'gaps':[[1,i10(q.get('w',3)),flat(q['p'])] for J in all for q in J.get('gaps',[])],'gone':[q['b'] for J in all for q in J.get('gone',[])],**{k:v for k,v in (('marks',[mark(q) for J in all for q in J.get('marks',[])]),('bays',[bay(q) for J in all for q in J.get('bays',[])]),('lines',[ink(q) for J in all for q in J.get('lines',[])]),('bare',[[q['r'],2 if q['side']=='right' else 1,*part(q)] for J in all for q in J.get('bare',[])])) if v},
+      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'lamps':[v for J in all for v in heads(J)],'roads':[lane(q) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[])+J.get('ways',[]) if q.get('p')],'hide':hide,'skip':skip,'ways':[[q['r'],q['w']] for J in all for q in J.get('ways',[]) if 'w' in q],'lots':[flat(q['p']) for J in all for q in J.get('ground',[]) if q['t']=='asphalt'],'drains':[[i10(q.get('w',.5)),28,flat(kerb(q))] for J in all for q in J.get('drains',[])],'gaps':[[1,i10(q.get('w',3)),flat(q['p'])] for J in all for q in J.get('gaps',[])],'gone':[q['b'] for J in all for q in J.get('gone',[])],**{k:v for k,v in (('marks',[mark(q) for J in all for q in J.get('marks',[])]),('bays',[bay(q) for J in all for q in J.get('bays',[])]),('lines',[ink(q) for J in all for q in J.get('lines',[])]),('bare',[[q['r'],2 if q['side']=='right' else 1,*part(q)] for J in all for q in J.get('bare',[])])) if v},
       'tables':[[i10(q['p'][0]),i10(q['p'][1]),i10(q.get('w',0)),int(q.get('red',False))]+tail(i10(q.get('ramp',0))) for J in all for q in J.get('tables',[])],'humps':[[i10(q['p'][0]),i10(q['p'][1])]+tail(int(q.get('striped',True)),i10(q.get('w',0))) for J in all for q in J.get('humps',[])]},separators=(',',':'))+';\n')
 GRATE=[]
 def undrain(J):
@@ -267,8 +267,8 @@ def pack(J):
      'ground':[[GT.index(g['t']),flat(g['p'])] for g in J['ground']],
      'cars':[[i10(c[0]),i10(c[1]),round(c[2]),CK.index(c[3])] for c in J['cars']],
      'carRows':[[i10(c['a'][0]),i10(c['a'][1]),i10(c['b'][0]),i10(c['b'][1]),round(c['yaw']),int(c['n']),round(c.get('fill',.7)*100)] for c in J['carRows']],
-     'walls':[[WT.index(w['t']),i10(w['h']),flat(w['p'])]+tail(rgb(w.get('c')),TOP.index(w.get('top','auto')),[FT.index(w['fence']['t']),i10(w['fence'].get('h',1.1)),rgb(w['fence'].get('c'))] if w.get('fence') else 0) for w in J['walls']],
-     'fences':[[FT.index(w['t']),i10(w.get('h',1.2)),flat(w['p'])]+tail(rgb(w.get('c')),i10(w.get('base',0))) for w in J['fences']],
+     'walls':[[WT.index(w['t']),i10(w['h']),flat(w['p'])]+tail(rgb(w.get('c')),TOP.index(w.get('top','auto')),[FT.index(w['fence']['t']),i10(w['fence'].get('h',1.1)),rgb(w['fence'].get('c'))] if w.get('fence') else 0,int(w.get('stay',0))) for w in J['walls']],
+     'fences':[[FT.index(w['t']),i10(w.get('h',1.2)),flat(w['p'])]+tail(rgb(w.get('c')),i10(w.get('base',0)),int(w.get('stay',0))) for w in J['fences']],
      'stairs':[[ST.index(s['t']),i10(s['a'][0]),i10(s['a'][1]),i10(s['b'][0]),i10(s['b'][1]),i10(s['w']),s.get('n',0),RL.index(s.get('rail','none')),1 if s.get('side',True) else 0] for s in J['stairs']],
      'kit':kit(J['kit']),'survey':1 if J.get('survey') or J['cut'] or J['walks'] or J['kit'] else 0,
      'roofs':{d:[RB.index(r['base']) if r['base'] else -1,[[RI.index(i[0])]+[i10(v) for v in i[1:6]]+[round(i[6])] for i in r['items']],[flat(g) for g in r['garden']]] for d,r in J['roofs'].items()},
