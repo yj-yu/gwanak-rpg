@@ -26,7 +26,7 @@ Rooms.register("gw-broadcast",{
   const put=(id,x,y,z,o)=>c.part(id,x,y,z,{age:.05,...o}),B=(w,h,d,m,x,y,z,o)=>c.box(w,h,d,m,x,y,z,{cast:false,...o});
   const felt=c.surf("felt",{c:0x8b8d8f}),wall=c.surf("paint",{c:0x9a9c9e}),black=M(0x17181b,.6),lamp=(x,y,z,w,d,i,col=0xfff6ea,down=1)=>c.lamp(x,y,z,w,d,{c:col,i,down});
   // 두 줄 형광등: 갓이 없어 위로도 빛이 퍼진다
-  const tube=(x,z,yaw=0)=>{const [w,d]=yaw?[.22,1.2]:[1.2,.22];put("light-tube",x,H,z,{yaw,c:0xeef0ee});lamp(x,H-.31,z,w,d,2.2,0xfffaf1);lamp(x,H-.62,z,w+.5,d+.6,1.6,0xfffaf1,0);};
+  const tube=(x,z,yaw=0)=>{const [w,d]=yaw?[.22,1.2]:[1.2,.22];put("light-tube",x,H,z,{yaw,c:0xeef0ee});lamp(x,H-.31,z,w,d,2.2,0xfffaf1);lamp(x,H-.62,z,w+.5,d+.6,.7,0xfffaf1,0);};
   const bits=pile(c),glow=pile(c),kit={...c,flat,night,bits,glow,put,B,black,lamp,tube};
   // 바닥은 검은 무광 타일, 천장은 흡음판과 흰 이음
   // 굽기에서만 되비침 색을 따로 준다: 검은 바닥과 녹색 천의 빛이 그대로 천장에 묻으면 사진의 회색 천장이 어둡고 푸르스름해진다
