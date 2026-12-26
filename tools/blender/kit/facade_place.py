@@ -635,7 +635,7 @@ def write(dump, sites, save, patch=False):
                 if o["r"]: a, h = o["r"]/2000, w.yaw/2; e["q"] = [math.sin(h)*math.sin(a), math.sin(h)*math.cos(a), math.cos(h)*math.sin(a), math.cos(h)*math.cos(a)]
                 flat_.append(e)
             ws.append([round(w.o[0], 2), round(w.o[1], 2), round(w.yaw*1e4), w.y0*100, {k: v for k, v in q.items() if v}])
-        if ws: out.append(dict(i=b["i"], d=s.dong or None, c=[round(b["c"][0], 1), round(b["c"][1], 1)], t=round(b["top"]*100), h=round(b["H"]*100), w=ws))
+        if ws: out.append(dict(i=b["i"], d=s.dong or None, c=[round(b["c"][0], 1), round(b["c"][1], 1)], t=round(b["top"]*100), h=round(b["h"]*100), w=ws))
     json.dump(flat_, open(os.environ.get("FACADE_FLAT", "/tmp/fac/place.json"), "w"))
     if save:
         # 첫 줄은 표, 다음은 한 줄에 건물 하나(게임이 건물마다 나눠 읽어 한 번에 오래 멈추지 않게)
