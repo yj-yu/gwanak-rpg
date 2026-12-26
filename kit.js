@@ -220,16 +220,19 @@ class Family{
     this.main=this.pass();this.shade=this.pass();this.uO=this.main.u;this.uOs=this.shade.u;this.grow(256);
   }
   pass(){return {u:{value:table()},starts:[],counts:[],ones:[],bases:[],draws:0,tris:0,inst:0,stamp:-1,pos:new T.Vector3(1e9,0,0),dir:new T.Vector3(),fov:0,frame:-1,size:TW*4};}
+  // 품질 단계에 맞는 재질 한 벌: [불투명, 그림자, 비치는 유리]
   materials(){
-    const low=this.low=lowNow(),old=this.mat,oldD=this.depth;
-    this.mat=hook(low?new T.MeshLambertMaterial():new T.MeshStandardMaterial({envMapIntensity:1}),this,false);this.mat.name="kit-"+this.name;
-    this.depth=hook(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),this,true);
-    if(this.hasClear){this.glass?.dispose();const o={transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true};
-      this.glass=hook(low?new T.MeshLambertMaterial(o):new T.MeshStandardMaterial(o),this,false,true);this.glass.name="kit-"+this.name+"-glass";if(this.mesh2)this.mesh2.material=this.glass;}
-    if(this.mesh){this.mesh.material=this.mat;this.mesh.customDepthMaterial=this.depth;}
-    if(old){old.dispose();oldD.dispose();}
+    const low=this.low=lowNow(),g={transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true};
+    const mat=hook(low?new T.MeshLambertMaterial():new T.MeshStandardMaterial({envMapIntensity:1}),this,false),depth=hook(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),this,true);mat.name="kit-"+this.name;
+    const glass=this.hasClear?hook(low?new T.MeshLambertMaterial(g):new T.MeshStandardMaterial(g),this,false,true):null;if(glass)glass.name=mat.name+"-glass";return [mat,depth,glass];
   }
-  mount(scene){if(this.mesh)return;this.materials();this.mesh=new KitMesh(this);scene.add(this.mesh);if(this.hasClear)scene.add(this.mesh2=new ClearMesh(this));if(this.D.J.atlas)loadAtlas(this);}
+  wear([mat,depth,glass]){
+    const old=[this.mat,this.depth,this.glass];this.mat=mat;this.depth=depth;this.glass=glass;
+    if(this.mesh){this.mesh.material=mat;this.mesh.customDepthMaterial=depth;if(this.mesh2)this.mesh2.material=glass;}
+    for(const m of old)m?.dispose();this.stamp++;
+  }
+  mount(scene){if(this.mesh)return;this.wear(this.materials());this.mesh=new KitMesh(this);if(this.hasClear)this.mesh2=new ClearMesh(this);if(this.D.J.atlas)loadAtlas(this);
+    warm(this,[this.mat,this.depth,this.glass],scene,()=>{scene.add(this.mesh);if(this.mesh2)scene.add(this.mesh2);this.shown=true;this.stamp++;});}
   grow(n){
     if(n<=this.cap)return;let cap=Math.max(256,this.cap);while(cap<n)cap*=2;
     const H=Math.ceil(cap*3/TW),a=new Float32Array(TW*H*4);if(this.rows)a.set(this.rows);this.rows=a;this.cap=Math.floor(TW*H/3);
@@ -322,13 +325,32 @@ class Family{
     ri.triangles+=clear?o.clear:o.tris;
   }
 }
+/* 셰이더는 화면에 나오기 전에 미리 컴파일한다. 병렬 컴파일을 하는 기기에서는 기다리는 동안 화면이 멈추지 않는다.
+   그림(아틀라스)이 있으면 그림까지 올라간 뒤에 보인다. 묶음마다 한 프레임에 하나씩만 */
+let warmAt=0;
+function precompile(f,set,scene){
+  const r=API._r,cam=API.camera||window.__g?.camera;if(!r||!cam)return [];
+  const old=r.getRenderTarget(),[mat,depth,glass]=set,tmp=new T.Group(),a=new T.Mesh(f.geo,mat);let sun=null;a.receiveShadow=true;tmp.add(a);if(glass){const g=new T.Mesh(f.geo,glass);g.receiveShadow=true;tmp.add(g);}
+  scene.traverse(o=>{if(o.isDirectionalLight&&o.castShadow&&o.shadow.map)sun=o;});
+  try{
+    r.setRenderTarget(window.Render?.target?.()||null);r.compile(tmp,cam,scene);
+    if(sun&&f.cast){tmp.clear();a.material=depth;depth.side=T.BackSide;tmp.add(a);r.setRenderTarget(sun.shadow.map);r.compile(tmp,cam,scene);}
+  }catch(e){console.warn("Kit 미리 컴파일",e);}finally{r.setRenderTarget(old);}
+  return set.map(m=>m&&r.properties.get(m).currentProgram).filter(Boolean);
+}
+// 한 묶음씩 간격을 두고 준비하고, 다 되면 then
+function warm(f,set,scene,then){
+  const now=performance.now(),at=Math.max(now,warmAt);warmAt=at+120;
+  setTimeout(()=>{const P=precompile(f,set,scene),t0=performance.now();
+    (function look(){if(performance.now()-t0<6000&&(P.some(p=>p.isReady&&!p.isReady())||f.atlas&&!f.uA.value))return void setTimeout(look,60);then();})();},at-now);
+}
 API.eye=new T.Vector3();
 let scene=null;const wait=[];
 function start(){
   const G=window.__g,sc=API.scene||G?.scene,r=API.renderer||G?.renderer||window.renderer;if(!sc||!r)return false;
   if(!r.capabilities.isWebGL2){API.off=true;return true;}
   prepareGL(r);scene=sc;API._r=r;for(const f of Object.values(API.families))if(f.mount)f.mount(sc);wait.splice(0).forEach(k=>k());loadDetail();
-  setInterval(sky,250);sky();addEventListener("gwanak:gfx",()=>{for(const f of Object.values(API.families))if(f.mat&&f.low!==lowNow()){f.materials();f.stamp++;}});return true;
+  setInterval(sky,250);sky();addEventListener("gwanak:gfx",()=>{for(const f of Object.values(API.families))if(f.mat&&f.low!==lowNow()){const set=f.materials();warm(f,set,scene,()=>f.wear(set));}});return true;
 }
 API.start=start;
 // 밤, 젖음, 눈, 보는 이
@@ -355,7 +377,12 @@ async function loadDetail(){
     U.uKitD.value=t;U.uKitS.value.w=1;
   }catch(e){console.warn("Kit detail",e);detail=false;}
 }
-function loadAtlas(f){new T.TextureLoader().load(BASE+f.D.J.atlas+ver,t=>{t.colorSpace=T.SRGBColorSpace;t.flipY=true;t.anisotropy=8;t.generateMipmaps=true;f.uA.value=t;});}
+async function loadAtlas(f){// 그림 풀기는 다른 스레드에서, 올리기는 한가한 프레임에
+  try{const b=await (await fetch(BASE+f.D.J.atlas+ver)).blob(),im=await createImageBitmap(b,{imageOrientation:"flipY",premultiplyAlpha:"none"}),t=new T.Texture(im);
+    t.flipY=false;t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;t.generateMipmaps=true;t.needsUpdate=true;
+    await new Promise(k=>window.requestIdleCallback?requestIdleCallback(k,{timeout:1500}):setTimeout(k,50));try{API._r.initTexture(t);}catch(e){}f.uA.value=t;f.stamp++;
+  }catch(e){new T.TextureLoader().load(BASE+f.D.J.atlas+ver,t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;f.uA.value=t;f.stamp++;});}
+}
 const blank=(()=>{const t=new T.DataArrayTexture(new Uint8Array([128,128,128,255]),1,1,1);t.needsUpdate=true;return t;})();U.uKitD.value=blank;
 
 const loading={};
