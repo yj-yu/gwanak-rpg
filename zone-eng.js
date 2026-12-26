@@ -1314,24 +1314,26 @@ function trimPlan(P, distance){
   }
   return clean(out);
 }
-// 133동 도로 쪽 현관: 비탈을 따라 오르는 넓은 돌계단과 낮은 돌 난간, 기둥 둘이 받친 흰 지붕, 유리문.
-// 디딤판은 땅에 붙여 걷는 높이와 어긋나지 않게 한다(카카오 로드뷰 1213023175).
+// 133동 도로 쪽 현관: 넓은 돌계단과 낮은 돌 난간, 기둥 둘이 받친 흰 지붕, 유리문(카카오 로드뷰 1213023175).
+// 앞길이 남쪽으로 오르막이라 계단 아랫단은 남쪽 끝에서 땅속으로 묻히고 북쪽 끝에서 모두 드러난다.
 function entrance133(F,Tm,e,flip){
-  const mid=flip?.45:.55,half=3.5/e.L,rows=4,run=1.05,stone=[.74,.72,.69],grade=(t,d)=>gh(...along(e,t,d));
-  for(let i=0;i<rows;i++){
-    const far=.25+(rows-i)*run,near=far-run,y=Math.max(...[-1,0,1].map(k=>Math.max(grade(mid+k*half,far),grade(mid+k*half,near))))+.05;
-    box(Tm,along(e,mid,(far+near)/2),y-.75,2*half*e.L,.75,run+.02,e.ry,TR.W,stone);
-  }
-  const floor=Math.max(grade(mid-half,.5),grade(mid+half,.5))+.05,head=floor+3.05;
+  const mid=flip?.45:.55,half=2.9/e.L,stone=[.74,.72,.69],curb=[.80,.78,.75],W=2*half*e.L;
+  const grade=(t,d)=>gh(...along(e,t,d)),floor=Math.max(...[-1,0,1].flatMap(k=>[.2,2].map(d=>grade(mid+k*half,d))))+.05;
+  const low=Math.min(...[-1,1].map(k=>grade(mid+k*half,4.4)))-.35,rise=.165,tread=.36;
+  box(Tm,along(e,mid,1.05),low,W,floor-low,2.1,e.ry,TR.W,stone);
+  let front=2.1;
+  for(let i=1;i<=6;i++){const top=floor-i*rise;if(top<low+.1)break;
+    box(Tm,along(e,mid,front+tread/2),low,W,top-low,tread+.01,e.ry,TR.W,stone.map(v=>v*(i%2?.95:1)));front+=tread;}
   for(const k of [-1,1]){
-    const t=mid+k*(half+.22/e.L);
-    for(let i=0;i<3;i++){const d=.92+i*1.44,y=grade(t,d);box(Tm,along(e,t,d),y-.4,.42,1.12,1.46,e.ry,TR.W,[.80,.78,.75]);}
-    const p=along(e,mid+k*(half-.35/e.L),3.15),y=gh(...p)-.3;
-    roundPier(Tm,p,y,head+.02,.22);
+    const t=mid+k*(half+.2/e.L);
+    for(const [d0,d1,top] of [[.05,2.1,floor+.52],[2.1,2.1+(front-2.1)/2,floor+.12],[2.1+(front-2.1)/2,front+.15,floor-.36]]){
+      const base=Math.min(low,grade(t,d1)-.3);box(Tm,along(e,t,(d0+d1)/2),base,.40,Math.max(top,grade(t,d1)+.18)-base,d1-d0+.01,e.ry,TR.W,curb);}
+    roundPier(Tm,along(e,mid+k*(half-.45/e.L),1.75),floor-.02,floor+3.04,.21);
   }
-  box(Tm,along(e,mid,1.9),head,2*half*e.L+1.5,.42,3.8,e.ry,TR.W,1.04);
-  box(Tm,along(e,mid,3.82),head+.05,2*half*e.L+1.54,.32,.05,e.ry,TR.SILVER,.95);
-  cladding(F,e,mid-half*.86,mid+half*.86,floor-.05,head,TL.STORE,.05,.98);
+  const head=floor+3.02;
+  box(Tm,along(e,mid,1.55),head,W+1.3,.40,3.1,e.ry,TR.W,1.04);
+  box(Tm,along(e,mid,3.12),head+.05,W+1.34,.30,.05,e.ry,TR.SILVER,.95);
+  cladding(F,e,mid-half*.84,mid+half*.84,floor-.03,head,TL.STORE,.05,.98);
 }
 function terraced133(b,S,F,Tm,P,gmin,gmax,FH){
   const e=longest(P),d=[(e.c[0]-e.a[0])/e.L,(e.c[1]-e.a[1])/e.L];
@@ -2407,13 +2409,12 @@ function plaza(Tm){const Q=[[-12,652],[29,645],[34,701],[-6,708]];const cell=2;l
     const m=[(a[0]+c[0])/2-nn[0]*1.3,(a[1]+c[1])/2-nn[1]*1.3];const y=gh(m[0],m[1]);box(Tm,m,y+3.1,L,0.12,3.4,ry,TR.SILVER,1);box(Tm,m,y+3.22,L,0.1,2.4,ry,TR.SILVER,0.92);}
   return {cells:n,grates:trees};}
 
-/* ───────── 하유재(건축학과 학생들이 지은 정자): 39동 서쪽 숲 ───────── */
-function pavilion(Tm,b39){let best=null;const c=b39?b39.c:[43,797];
-  for(let r=26;r<70&&!best;r+=4)for(let a=0;a<24;a++){const ang=Math.PI*0.75+a/24*6.283;const x=c[0]+Math.cos(ang)*r,z=c[1]+Math.sin(ang)*r;
-    let ok=!isRoad(x,z);for(let dx=-5;dx<=5&&ok;dx+=2.5)for(let dz=-5;dz<=5&&ok;dz+=2.5){if(G.buildingAt&&G.buildingAt(x+dx,z+dz,0.5))ok=false;if(isRoad(x+dx,z+dz))ok=false;}
-    if(!ok)continue;const s=Math.abs(gh(x+3,z)-gh(x-3,z))+Math.abs(gh(x,z+3)-gh(x,z-3));if(s>2.2)continue;best=[x,z];break;}
-  if(!best)return null;const [x,z]=best;const y=gh(x,z)+0.1,ry=0.35,W=3.6,D=3.0,H=2.5;
-  box(Tm,[x,z],y-0.6,W+0.8,0.9,D+0.8,ry,TR.W,0.75);// 장대석 기단
+/* ───────── 하유재(건축학과 학생들이 지은 정자): 공대폭포 남쪽 빈터 ───────── */
+function pavilion(Tm){
+  // 항공사진(2026-01-01)에서 공대폭포 남쪽 빈터에 보이는 4m 남짓한 네모 지붕 자리(추정). 예전 자리였던 36동과 39동 사이 비탈에는
+  // 로드뷰 1213022423(2026-08)에 정자가 없고 관목과 나무뿐이다.
+  const x=155.7,z=936,ry=0.08,W=3.0,D=2.8,H=2.5,y=Math.max(...[[-1.8,-1.7],[1.8,-1.7],[1.8,1.7],[-1.8,1.7]].map(q=>gh(x+q[0],z+q[1])))+.05;
+  box(Tm,[x,z],y-1.2,W+0.8,1.5,D+0.8,ry,TR.W,0.75);// 장대석 기단
   box(Tm,[x,z],y+0.3,W+0.2,0.12,D+0.2,ry,TR.WOOD,0.9);// 마루
   const cs=Math.cos(ry),sn=Math.sin(ry);const at=(lx,lz)=>[x+lx*cs-lz*sn,z+lx*sn+lz*cs];
   for(const [lx,lz] of [[-W/2,-D/2],[W/2,-D/2],[W/2,D/2],[-W/2,D/2],[0,-D/2],[0,D/2]])box(Tm,at(lx,lz),y+0.3,0.24,H,0.24,ry,TR.RED,0.95);
@@ -2421,7 +2422,7 @@ function pavilion(Tm,b39){let best=null;const c=b39?b39.c:[43,797];
   // 난간
   for(const lz of [-D/2,D/2])box(Tm,at(0.9,lz),y+0.75,W/2-0.1,0.08,0.08,ry,TR.RED,0.85);
   // 우진각 기와지붕: 처마 끝이 살짝 들린 네 면
-  const yE=y+0.3+H+0.1,yR=yE+1.6,ow=W/2+1.1,od=D/2+1.1,rw=W/2-0.6;const lift=0.35;
+  const yE=y+0.3+H+0.1,yR=yE+1.4,ow=W/2+.85,od=D/2+.85,rw=W/2-0.6;const lift=0.35;
   const Pp=(lx,ly,lz)=>{const q=at(lx,lz);return [q[0],ly,q[1]];};
   const face=(a,b2,c2,d2,nrm)=>{const V=(p,fu,fv)=>{const t=trimUV(TR.GIWA,fu,fv);return [p[0],p[1],p[2],nrm[0],nrm[1],nrm[2],t[0],t[1],0.95];};quad(Tm,V(a,0,0),V(b2,1,0),V(c2,1,1),V(d2,0,1));};
   const eA=Pp(-ow,yE+lift,-od),eB=Pp(ow,yE+lift,-od),eC=Pp(ow,yE+lift,od),eD=Pp(-ow,yE+lift,od),eM1=Pp(0,yE,-od),eM2=Pp(0,yE,od),rA=Pp(-rw,yR,0),rB=Pp(rw,yR,0);
@@ -2524,7 +2525,7 @@ function* build(finishes){
   }
   // Preserve the plaza and terrain-dependent walk surfaces irrespective of detail range.
   API.stats.plaza=plaza(CL[0].Tm);yield;
-  API.stats.hayu=pavilion(CL[0].Tm,G.B.find(b=>b.dong==="39"));yield;
+  API.stats.hayu=pavilion(CL[0].Tm);yield;
   // 36동과 39동 사이 큰길의 남쪽 느티나무 줄(카카오 로드뷰 1213022423). 길과 건물 사이가 3m 라 단장 엔진이 심지 못한다.
   if(window.NatureKit?.plantTrees)for(const mesh of NatureKit.plantTrees([[17,8.6],[28,9.4],[39,8.8],[50,9.6],[60.5,8.4]].map(([x,h])=>{
     const z=752.9-.1127*(x-4);return {sp:"zelkova",x,y:gh(x,z)-.12,z,h,w:5.6};}),{name:"zone-eng-street"}))G.scene.add(mesh);
