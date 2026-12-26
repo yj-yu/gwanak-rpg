@@ -14,7 +14,7 @@ const T=window.THREE,QS=new URLSearchParams(location.search);
 const API=window.Trees={off:!T||QS.get("trees")==="0",active:false,version:1};
 const idle={near:()=>[],set(){},stats:()=>({off:true}),start:()=>false};
 if(API.off){Object.assign(API,idle);return;}
-const SRC=document.currentScript?.src||location.href,V=(/[?&]v=([^&#]+)/.exec(SRC)||[])[1],ver=V?"?v="+V:"",url=f=>new URL(f,SRC).href+ver;
+const SRC=document.currentScript?.src||location.href,V=(/[?&]v=([^&#]+)/.exec(SRC)||[])[1],ver=V?"?v="+V:"",ART="1",url=(f,own)=>new URL(f,SRC).href+(own?"?a="+ART:ver);// ART: trees/ 그림이나 뼈대를 바꾸면 올린다. 배포마다 바뀌는 v 를 붙이지 않아 다시 받지 않는다
 // 휴대폰은 품질이 낮음과 보통을 오르내려도 가벼운 그림과 모양을 계속 쓴다(바꿀 때마다 다시 받고 키우면 끊긴다)
 const UA=navigator.userAgent||"",PHONE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(UA)||/Macintosh/.test(UA)&&navigator.maxTouchPoints>1;
 const lowNow=()=>{if(PHONE)return true;const t=window.Render?.tier||window.GFX?.tier;return t?t==="low"||t==="ultralow":QS.get("gfx")==="low";};
@@ -447,10 +447,10 @@ function dress(){// 품질이 바뀌면 재질을 다시
 async function load(){
   if(busy)return;busy=true;
   try{
-    low=lowNow();LV=low?[1,2]:[0,1,2];const heads=await run("open",url("trees/trees.bin.gz"));
+    low=lowNow();LV=low?[1,2]:[0,1,2];const heads=await run("open",url("trees/trees.bin.gz",1));
     PARTS=heads.map((p,i)=>({...p,i,sp:ID[p.sp]}));BY=SP.map((k,i)=>{const own=PARTS.filter(p=>p.sp===(ID[SAME[k]]??i)),wild=own.filter(p=>p.f).map(p=>p.i),tame=own.filter(p=>!p.f).map(p=>p.i);return [tame,wild.length?wild:tame];});
     sea=season();seaT=SEASON[sea]||SEASON.summer;speciesTables();bareNow=bareOf(sea);
-    const k=low?"-s":"",[sp,bk,B]=await Promise.all([run("sprays",url("trees/sprays"+k+".webp"),LAYERS,!(covers())),run("barks",url("trees/barks"+k+".webp"),8),run("build",LV,PARTS.map(p=>bareNow&&!EVER.has(p.sp===undefined?"":SP[p.sp])))]);
+    const k=low?"-s":"",[sp,bk,B]=await Promise.all([run("sprays",url("trees/sprays"+k+".webp",1),LAYERS,!(covers())),run("barks",url("trees/barks"+k+".webp",1),8),run("build",LV,PARTS.map(p=>bareNow&&!EVER.has(p.sp===undefined?"":SP[p.sp])))]);
     U.uSpray.value?.dispose();U.uBark.value?.dispose();U.uSpray.value=arrayTexture(sp,T.ClampToEdgeWrapping,low?1:4);U.uBark.value=arrayTexture(bk,T.RepeatWrapping,low?2:6);
     geo?.dispose();geo=geometry(B);fit(B);grow(1);dress();
     if(!mesh){mesh=new TreeMesh(geo,mats.near,mats.shade);mesh.receiveShadow=!low;farMesh=new FarMesh(mats.far);scene.add(mesh,farMesh);}else mesh.geometry=geo;
