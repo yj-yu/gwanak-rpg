@@ -181,11 +181,12 @@ function floodlight(F,P,Gl,u,v,H,tu=0,tv=0){const gy=F.gy(u,v);const ang=Math.at
   P.push(cyl(COL.post,u,gy+0.4,v,0.4,0.8,G_CYL6),cyl(COL.steel,u,gy+H/2,v,0.18,H,G_CYL6),box(COL.steel,u,gy+H-0.4,v,0.3,0.3,0.3));
   const hx=u+Math.cos(ang)*0.6,hz=v-Math.sin(ang)*0.6;P.push(box(COL.dark,hx,gy+H,hz,0.25,1.6,3.0,ang,0,0.35));
   for(let i=0;i<3;i++)for(let j=0;j<2;j++){const zz=(i-1)*0.95,yy=(j-0.5)*0.7;const lx=hx+Math.cos(ang)*0.14-Math.sin(ang)*zz,lz=hz-Math.sin(ang)*0.14-Math.cos(ang)*zz;Gl.push(box("#ffffff",lx,gy+H+yy,lz,0.06,0.55,0.8,ang,0,0.35));}}
-/* 철망 펜스: 로컬 사각형 둘레 (x0,z0)-(x1,z1), 높이 h, 문 자리 gap(긴 변 가운데) */
+/* 철망 펜스: 로컬 사각형 둘레 (x0,z0)-(x1,z1), 높이 h, 문 자리 gap(긴 변 가운데). 로드뷰 답사가 뺀 자리(dressing/src 의 cut fence)에는 세우지 않는다 */
+const noFence=(x,z)=>!!window.Survey?.cut("fence",x,z,4);
 function fence(F,P,N,x0,z0,x1,z1,h,gap=2.2,col=COL.post,pts=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]){
   for(let e=0;e<pts.length;e++){const a=pts[e],b=pts[(e+1)%pts.length];const len=Math.hypot(b[0]-a[0],b[1]-a[1]);const ux=(b[0]-a[0])/len,uz=(b[1]-a[1])/len;
     const gs=(e===0&&gap>0)?[len/2-gap/2,len/2+gap/2]:null;
-    const runs=gs?[[0,gs[0]],[gs[1],len]]:[[0,len]];
+    const runs=(gs?[[0,gs[0]],[gs[1],len]]:[[0,len]]).flatMap(([s,e])=>{const n=Math.max(1,Math.round((e-s)/3)),o=[];for(let i=0;i<n;i++){const t=s+(e-s)*i/n,u=s+(e-s)*(i+1)/n,m=(t+u)/2;if(noFence(...F.w(a[0]+ux*m,a[1]+uz*m)))continue;if(o.length&&o[o.length-1][1]===t)o[o.length-1][1]=u;else o.push([t,u]);}return o;});
     for(const [start,end] of runs){
       const posts=Math.max(1,Math.round((end-start)/3));
       for(let i=0;i<=posts;i++){const t=start+(end-start)*i/posts,x=a[0]+ux*t,z=a[1]+uz*t,gy=F.gy(x,z);
@@ -526,7 +527,7 @@ function practiceField(st,pad){
     let last=a;
     for(let i=1;i<=count;i++){
       const t=i/count,next=[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])];
-      post(last,2.55);panel(last,next,2.46);last=next;
+      if(!noFence((last[0]+next[0])/2,(last[1]+next[1])/2)){post(last,2.55);panel(last,next,2.46);}last=next;
     }
   }
   // Gates to the eastern lane and north parking bays.
@@ -541,13 +542,13 @@ function practiceField(st,pad){
     fenceRun(last,b);
   });
   for(const gate of gates){
-    const [a,b]=gate,dx=b[0]-a[0],dz=b[1]-a[1];
+    const [a,b]=gate,dx=b[0]-a[0],dz=b[1]-a[1];if(noFence((a[0]+b[0])/2,(a[1]+b[1])/2))continue;
     for(const hinge of gate){
       const tip=[hinge[0]-dz*.46,hinge[1]+dx*.46];
       post(hinge,2.84,.085);panel(hinge,tip,2.3);post(tip,2.3);
     }
   }
-  st.wire=new T.Mesh(merge(wire,true),wireMaterial());st.det.add(st.wire);
+  if(wire.length){st.wire=new T.Mesh(merge(wire,true),wireMaterial());st.det.add(st.wire);}
   const cone=new T.ConeGeometry(.15,.48,8);
   for(const [x,z] of [[279,620.6],[284,621.1],[289,621.8],[295.5,623.8],[299.1,625.7],[303.1,627.8],[310.5,643],[312.2,651.4],[277,648],[286,656],[280,667]]){
     const y=(window.Roads?.surfaceH||ground)(x,z),color="#c9663e";
