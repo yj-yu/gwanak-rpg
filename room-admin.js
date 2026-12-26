@@ -2,7 +2,7 @@
    평면 https://health.snu.ac.kr/일반공지/?mod=document&uid=5891 (첨부 1). 주출입구가 x=0 이고 커먼즈 출입구는 왼쪽으로 두 칸이다. 도면에 치수가 없어 한 칸을 7.2m 로 어림했다.
    라운지 https://en.snu.ac.kr/snunow/snu_media/news?md=v&bbsidx=177740 렉처홀 https://www.snunews.com/news/articleView.html?idxno=35688
    개관식 https://www.snu.ac.kr/snunow/snu_story?md=v&bbsidx=177683 의 사진을 눈으로 보고 점박이 회색 바닥, 회색 네모 기둥, 짙은 회색 창틀, 노출 콘크리트 보와 그 옆의 따뜻한 줄 조명,
-   가운데의 낮은 흰 천장과 금속 그릴 띠, 수납식 객석, 아크로폴리스 쪽 유리 앞의 큰 화면, 가구의 종류와 색을 맞췄다. 가구 자리와 개수, 안내 로비의 재료는 어림이다.
+   가운데의 낮은 흰 천장과 금속 그릴 띠, 접고 펴는 객석, 아크로폴리스 쪽 유리 앞의 큰 화면, 가구의 종류와 무늬를 맞췄다. 보 사이 2.4m, 기둥 0.9m, 낮은 천장 2.8m 는 사진의 원근으로 셈한 어림이고, 안내 로비의 재료와 가구 개수도 어림이다.
    번호표, 도장, 산책 안내, 슬라이드는 이번 방문에만 남는 놀이다. 부품 묶음은 tools/blender/kit/in_food_lounge.py */
 (function(){
 "use strict";
@@ -12,8 +12,8 @@ const pi=Math.PI,TAU=pi*2,sides=[-1,1],bay=7.2;
 const left=-39.87,right=10.77,back=-11.614,front=4.08,lobby=6.68;
 const entrance=-2*bay,axis=-4*bay,split=-1.5*bay;
 Rooms.register("gw-admin",{
-  dong:"60",floor:1,first:true,batch:true,icon:"🏛️",far:90,
-  kits:["in-food-lounge","in-food","indoor","indoor-desk","indoor-fix","indoor-door","indoor-floor"],
+  dong:"60",floor:1,first:true,batch:true,icon:"🏛️",far:190,sun:{dir:[.46,.60,-.65],i:1.4},
+  kits:["in-food-lounge","in-food-hall","in-food","indoor-desk","indoor-fix","indoor-door"],
   n:L("행정관 1층","Administration 1F"),
   sub:L("오른쪽에서 번호표를 뽑거나 왼쪽 라운지로 걸어가세요.","Take a ticket on the right or walk left to the lounge."),
   bounds:{x0:left,x1:right,z0:back,z1:lobby},h:5.85,
@@ -41,9 +41,12 @@ Rooms.register("gw-admin",{
     const draw=(g,s,x,y,size,col,max,font="system-ui,sans-serif",weight=600)=>{
       g.fillStyle=col;g.font=weight+" "+size+"px "+font;g.textAlign="center";g.fillText(s,x,y,max);
     };
-    const terrazzo=c.surf("terrazzo",{c:0xdedbd5}),conc=c.surf("conc",{c:0xd2cdc5}),white=c.surf("paint",{c:0xf1f0ec}),pier=c.surf("granite",{c:0xc9c5bf}),stone=c.surf("stone",{c:0xd9d4ca}),mesh=c.surf("ceil-metal",{c:0xc4bbb0}),navy=c.surf("felt",{c:0x232a36}),oak=c.surf("wood-slat",{c:0xc49a6a}),dark=c.surf("paint",{c:0x2a2d31});
+    const ground=c.surf("granite",{c:0x9a9b99,n:.6}),conc=c.surf("conc",{c:0xaaa59d}),white=c.surf("paint",{c:0xeeede9}),pier=c.surf("plaster",{c:0x928f8a}),stone=c.surf("stone",{c:0xd3cfc7}),mesh=c.surf("ceil-metal",{c:0x9a9792,s:.5}),navy=c.surf("felt",{c:0x2a313d}),slat=c.surf("wood-slat",{c:0xb59a78}),dark=c.surf("paint",{c:0x2a2d31});
+    const glow=basic(0xffe9cf);
+    // 보 옆면을 타고 내리는 줄 조명의 빛: 위가 밝고 아래로 스러지는 얇은 덧판
+    const wash=basic(0xffc98a,tex(4,64,(g,w,h)=>{const a=g.createLinearGradient(0,0,0,h);[[0,.95],[.12,.62],[.35,.34],[.7,.13],[1,.03]].forEach(([t,v])=>a.addColorStop(t,`rgb(${v*255|0},${v*255|0},${v*255|0})`));g.fillStyle=a;g.fillRect(0,0,w,h);}),{transparent:true,opacity:.62,blending:T.AdditiveBlending,depthWrite:false});
     const pane=basic(0xc6e3ef,null,{transparent:true,opacity:.07,side:T.DoubleSide,depthWrite:false});
-    const rear=-3.585,roof=5.85,W=right-left,D=lobby-back,HI=3.95,LO=2.95,edge=-2.5*bay,limit=-37.198,inner=-1.6,hall=-4.35;
+    const rear=-3.585,roof=5.85,W=right-left,D=lobby-back,HI=3.8,LO=2.8,edge=-2.5*bay,limit=-37.198,inner=-.70,hall=-4.10,step=bay/3;
 
     // 움직이지 않는 글자는 모두 한 장에: [왼쪽, 위, 폭, 높이]
     const R={},cards=[],plate=(id,x,y,w,h,bg,fg,ko,sub,px=46)=>{R[id]=[x,y,w,h];cards.push([id,bg,fg,ko,sub,px]);};
@@ -76,12 +79,11 @@ Rooms.register("gw-admin",{
     const sign=(id,x,y,z,ry,w)=>{const r=R[id],hh=w*r[3]/r[2];put("bar-metal",x-.012*Math.sin(ry),y-hh/2-.012,z-.012*Math.cos(ry),{yaw:ry,size:[w+.03,hh+.024,.02],c:FRAME});card(w,hh,id,x+.004*Math.sin(ry),y,z+.004*Math.cos(ry),{ry});};
 
     // 바닥
-    const f=c.floor(panel(W,D,terrazzo,left+W/2,0,back+D/2,{rx:-pi/2}));f.name="floor";
+    const f=c.floor(panel(W,D,ground,left+W/2,0,back+D/2,{rx:-pi/2}));f.name="floor";
     // 벽: 두께가 있는 판. partition 은 카메라도 막는다
     const wall=(a,b,z,m=white,t=roof,y=0)=>{box(b-a,t-y,.18,m,(a+b)/2,(t+y)/2,z,no);partition(a,b,z-.09,z+.09);};
     const divider=(x,a,b,m=white,t=roof)=>{box(.18,t,b-a,m,x,t/2,(a+b)/2,no);partition(x-.092,x+.092,a,b);};
-    const lampAt=(x,y,z,s=1)=>{put("downlight",x,y,z,{s,c:0xfff3df});c.lamp(x,y-.012,z,.12*s,.12*s,{c:0xffeed6,i:1.5,down:1});};
-    const line=(x,y,z,len,turn,col=0xffe2b8,i=1)=>c.lamp(x,y,z,turn?.05:len,turn?len:.05,{c:col,i,down:1});
+    const lampAt=(x,y,z,s=1)=>{put("downlight",x,y,z,{s,c:0xfff3df});c.lamp(x,y-.012,z,.13*s,.13*s,{c:0xffeed6,i:2.2,down:1});};
 
     // ── 안내 로비: 두 층 높이
     solid(split,right,back,rear-.02);wall(split,right,rear,stone);divider(right-.082,rear,front);
@@ -93,31 +95,33 @@ Rooms.register("gw-admin",{
     }
     put("exit-sign",7.77,2.5,-3.49,{});
 
-    // ── 기둥
-    function pillar(x,z,t){
-      box(.70,t,.70,pier,x,t/2,z,no);put("bar-metal",x,0,z,{size:[.715,.06,.715],c:DARK});partition(x-.39,x+.39,z-.396,z+.396);
-    }
+    // ── 기둥: 매끈한 회색 네모 기둥 두 줄
+    function pillar(x,z,t){box(.90,t,.90,pier,x,t/2,z,no);partition(x-.46,x+.46,z-.46,z+.46);}
     for(const x of [-4.5*bay,-3.5*bay,edge,split]){pillar(x,-1.217,x===split?roof:LO+.02);pillar(x,rear,LO+.02);}
 
-    // ── 창: 바닥까지 오는 짙은 회색 알루미늄 미닫이
-    for(const [xa,xb] of [[left,-16.167],[-12.643,-3.382],[3.499,right]]){
-      const span=xb-xa,mid=(xa+xb)/2,n=Math.round(span/1.62);
-      box(span,roof-3.1,.24,conc,mid,(roof+3.1)/2,front+.03,no);
-      for(let i=0;i<=n;i++)put("bar-metal",xa+span*i/n,0,front,{size:[.06,3.1,.15],c:FRAME});
-      for(const [y,t,d] of [[0,.05,.16],[3.02,.09,.16]])put("bar-metal",mid,y,front,{size:[span,t,d],c:FRAME});
-      for(let i=0;i<n;i++){
-        const u=xa+span*(i+.5)/n,v=span/n-.05,off=i%2?.03:-.03;
-        for(const s of sides)put("bar-metal",u+s*(v/2-.02),.05,front+off,{size:[.05,2.97,.045],c:FRAME});
-        for(const y of [.05,2.95])put("bar-metal",u,y,front+off,{size:[v,.07,.045],c:FRAME});
-        if(i%2)put("pull-bar",u-v/2+.05,1.0,front-.02,{yaw:pi,size:[1,.32,1]});
-      }
-      panel(span,3,pane,mid,1.55,front+.05,{ry:pi});
-      partition(xa,xb,front-.073,front+.105);
-      const k=Math.max(1,Math.round(span/5));for(let i=0;i<k;i++)c.window(xa+span*(i+.5)/k,1.56,front,span/k-.2,2.9,{ry:pi,sky:1});
+    // ── 창: 바닥까지 오는 큰 유리. 짙은 회색 틀, 굵은 기둥과 가는 문틀이 번갈아 선다
+    function glazing(at,z,ry,tops,thick,y1){// at: 세로 기둥 자리, tops: 가로대 높이, y1: 유리 위 끝
+      const a=at[0],b=at[at.length-1],n=ry?-1:1;
+      at.forEach((x,i)=>put("bar-metal",x,0,z,{size:[thick,y1,.17],c:FRAME}));
+      for(const [y,t] of tops)put("bar-metal",(a+b)/2,y,z,{size:[b-a,t,.15],c:FRAME});
+      panel(b-a,y1-.1,pane,(a+b)/2,y1/2,z-n*.03,{ry});
+      for(let i=0;i+1<at.length;i++)c.window((at[i]+at[i+1])/2,y1/2+.02,z,at[i+1]-at[i]-thick,y1-.22,{ry,sky:1});
+      partition(a,b,z-.09,z+.09);
     }
+    const slider=(a,b,z,n)=>{// 미닫이 유리문 한 짝의 틀과 손잡이
+      const w=b-a-.13,x=(a+b)/2;for(const s of sides)put("bar-metal",x+s*(w/2-.03),.05,z,{size:[.07,LO-.17,.05],c:FRAME});for(const y of [.05,LO-.20])put("bar-metal",x,y,z,{size:[w,.08,.05],c:FRAME});
+      put("bar-metal",a+.17,.95,z+n*.05,{size:[.022,.30,.03],c:0x1c1d1f});};
+    const grid=(a,b,w)=>{const n=Math.max(1,Math.round((b-a)/w));return Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);};
+    for(const [xa,xb] of [[limit,-16.167],[-12.643,split]]){
+      const at=[xa];for(let x=split-Math.floor((split-xa)/step)*step;x<xb-.7;x+=step)if(x>xa+.7)at.push(x);at.push(xb);
+      glazing(at,front,pi,[[0,.05],[LO-.13,.13]],.15,LO);at.forEach((x,i)=>{if(i%2&&i+1<at.length)slider(x,at[i+1],front-.05,-1);});
+      box(xb-xa,roof-LO,.24,conc,(xa+xb)/2,(roof+LO)/2,front+.03,no);
+    }
+    // 안내 로비 쪽은 두 층 높이의 유리벽
+    for(const [xa,xb] of [[split,-3.382],[3.499,right]])glazing(grid(xa,xb,1.22),front,pi,[[0,.06],[1.40,.06],[2.80,.10],[4.25,.06],[5.68,.12]],.08,5.8);
     function vestibule(x,w,z,id,title){
       const d=z-front,mid=front+d/2,n=w>4?2:1;
-      box(w,roof-2.95,.24,id==="exit"?stone:conc,x,(roof+2.95)/2,front+.03,no);
+      box(w,roof-2.9,.24,id==="exit"?dark:conc,x,(roof+2.9)/2,front+.03,no);
       panel(w,d,white,x,2.72,mid,{rx:pi/2});box(w+.1,.16,d+.2,dark,x,2.81,mid,no);lampAt(x-w*.22,2.72,mid);lampAt(x+w*.22,2.72,mid);
       for(const a of sides){
         const X=x+w*a/2;for(const Z of [front,z])put("bar-metal",X,0,Z,{size:[.08,2.74,.10],c:FRAME});
@@ -134,11 +138,11 @@ Rooms.register("gw-admin",{
     }
     vestibule(0,6.88,6.55,"exit");vestibule(entrance,3.54,6.101,"lounge");
 
-    outside(c,{night,dusk,wet,rand,basic,pi,bay});
+    outside(c,{night,dusk,wet,rand,basic,pi,bay,limit});
 
     // ── 안내 벽: 나무 살 벽과 이름, 시계
-    box(7.6,5.83,.16,oak,0,2.915,-3.30,no);put("bar-metal",0,0,-3.2,{size:[7.6,.08,.03],c:DARK});
-    box(4.9,1.06,.05,basic(0xf1f0ec),0,2.62,-3.18,no);card(4.8,1.0,"title",0,2.62,-3.148);line(0,3.24,-3.12,4.8,false,0xffe2b8,1.4);put("light-line",0,3.24,-3.13,{size:[4.8,1,1],c:0xffe2b8});
+    box(7.6,5.83,.16,slat,0,2.915,-3.30,no);put("bar-metal",0,0,-3.2,{size:[7.6,.08,.03],c:DARK});
+    box(4.9,1.06,.05,basic(0xf1f0ec),0,2.62,-3.178,no);card(4.8,1.0,"title",0,2.62,-3.148);box(4.9,.02,.03,glow,0,3.165,-3.17,no);c.lamp(0,3.15,-3.15,4.8,.05,{c:0xffe2b8,i:2,down:0});
     const cy=4.472;put("bar-metal",0,cy-.56,-3.21,{size:[1.12,1.12,.04],c:WHITE});card(1.06,1.06,"dial",0,cy,-3.182);
     const hands=[.24,.40].map((len,i)=>{const pivot=group(0,cy,-3.168+i*.012);pivot.userData.live=true;box(i?.022:.034,len,.008,basic(0x25282c),0,len*.41,0,{to:pivot,cast:false});return pivot;});
     let last=-1;
@@ -156,7 +160,7 @@ Rooms.register("gw-admin",{
       shape.absarc(0,0,inside,b,a,true);shape.closePath();
       c.add(new T.Mesh(new T.ExtrudeGeometry(shape,{depth:height,curveSegments:42,bevelEnabled:false}),m),0,y+height,dz,{rx:pi/2,cast:false});
     }
-    arc(1.86,1.43,.10,.0,dark);arc(1.92,1.435,.80,.10,c.surf("oak",{c:0xf2e6d6}));arc(1.95,1.38,.012,.905,basic(0xffe6bf));arc(2.02,1.30,.055,.92,c.surf("terrazzo",{c:0xf4f2ee}));
+    arc(1.86,1.43,.10,.0,dark);arc(1.92,1.435,.80,.10,c.surf("oak",{c:0xf2e6d6}));arc(1.95,1.38,.012,.905,glow);arc(2.02,1.30,.055,.92,c.surf("terrazzo",{c:0xe9e7e2,s:.55}));
     for(let i=0;i<69;i++){const a=pi*(-.18+i*1.36/68);put("bar-wood",1.93*Math.cos(a),.12,dz+1.93*Math.sin(a),{yaw:pi/2-a,size:[.045,.76,.028],c:0xc49a6a});}
     for(let i=0;i<9;i++){const a=pi*(-.12+i*1.24/8);c.lamp(1.98*Math.cos(a),.905,dz+1.98*Math.sin(a),.5,.03,{ry:pi/2-a,c:0xffe2b8,i:.8,down:1});}
     for(let i=-4;i<=4;i++){
@@ -165,10 +169,10 @@ Rooms.register("gw-admin",{
     }
     card(1.0,.25,"visit",0,.55,-.236);
     // 가운데 큰 고리등
-    for(const [r,y] of [[1.9,4.3],[1.45,4.05]]){
-      const ring=new T.Mesh(new T.TorusGeometry(r,.028,8,72),basic(0xfff1d8));c.add(ring,0,y,dz,{rx:pi/2,cast:false});
-      for(let i=0;i<10;i++){const a=i*TAU/10;c.lamp(r*Math.cos(a),y-.03,dz+r*Math.sin(a),.05,r*.6,{ry:-a,c:0xffecd0,i:1,down:1});}
-      for(let i=0;i<4;i++){const a=pi/4+i*pi/2;put("light-wire",r*Math.cos(a),y,dz+r*Math.sin(a),{size:[1,roof-y,1]});}
+    for(const [r,y] of [[1.42,4.25],[1.05,3.98]]){
+      const ring=new T.Mesh(new T.TorusGeometry(r,.026,8,64),glow);c.add(ring,0,y,-1.5,{rx:pi/2,cast:false});
+      for(let i=0;i<8;i++){const a=i*TAU/8;c.lamp(r*Math.cos(a),y-.03,-1.5+r*Math.sin(a),.05,r*.75,{ry:-a,c:0xffecd0,i:1.6,down:1});}
+      for(let i=0;i<4;i++){const a=pi/4+i*pi/2;put("bar-metal",r*Math.cos(a),y,-1.5+r*Math.sin(a),{size:[.005,roof-y,.005],c:DARK});}
     }
 
     // 번호 화면과 발권기: 이번 방문에만 남는다
@@ -235,25 +239,25 @@ Rooms.register("gw-admin",{
       return places[selected][2];
     }});
 
-    // ── 커먼즈의 천장: 창가와 렉처홀은 높고 콘크리트 보가 드러난다. 가운데 통로는 낮은 흰 천장
-    const span=split-left,mx=(left+split)/2;
+    // ── 커먼즈의 천장: 창가와 렉처홀은 높고 콘크리트 보가 2.4m 마다 지나며, 보 윗모서리에 따뜻한 줄 조명, 보 사이는 회색 금속 망. 가운데 통로는 낮은 흰 천장
+    const span=split-left,mx=(left+split)/2,deep=.98;
     panel(span,inner-hall,white,mx,LO,(inner+hall)/2,{rx:pi/2});
-    for(const [z0,z1] of [[inner,front],[back,hall]]){
-      const len=z1-z0,mz=(z0+z1)/2;
-      panel(span,len,conc,mx,HI,mz,{rx:pi/2});
-      for(let i=0;i<=8;i++){
-        const x=split-.18-i*3.6;if(x<left)break;box(.34,.55,len,conc,x,HI-.275,mz,no);
-        if(x-3.6<left-.4)continue;
-        panel(2.9,len-.2,mesh,x-1.8,HI-.30,mz,{rx:pi/2});
-        for(const s of [0,1]){const u=x-.17-.12-s*(3.6-.58);put("light-line",u,HI-.20,mz,{yaw:pi/2,size:[len-.3,1,1],c:0xffdfb0});c.lamp(u,HI-.27,mz,.05,len-.3,{c:0xffdcaa,i:.9,down:1});}
+    for(const [z0,z1,s] of [[inner,front,1],[back,hall,-1]]){
+      const len=z1-z0-deep,mz=(z0+z1-s*deep)/2,wall0=s>0?z1-deep/2:z0+deep/2;
+      panel(span,z1-z0,white,mx,HI+.02,(z0+z1)/2,{rx:pi/2});
+      for(let k=0;;k++){
+        const x=split-k*step;if(x<left+.2)break;
+        if(k){box(.36,.46,len,conc,x,HI-.21,mz,no);box(.024,.03,len-.04,glow,x+.195,HI-.075,mz,no);panel(len-.04,.42,wash,x+.183,HI-.24,mz,{ry:pi/2});c.lamp(x+.30,HI-.48,mz,.10,len-.2,{c:0xffe9cc,i:1.0,down:1});}
+        const xa=Math.max(left,x-step+.27),xb=x-(k?.18:.1);if(xb-xa>.3)panel(xb-xa,len,mesh,(xa+xb)/2,HI-.06,mz,{rx:pi/2});
       }
+      // 창 위로 내려온 흰 턱과 그 밑의 가는 홈, 낮은 천장과 만나는 공조 띠
+      box(span,HI-LO,deep,white,mx,(HI+LO)/2,wall0,no);for(const u of [-.12,.06])box(span-.4,.006,.022,dark,mx,LO-.002,wall0+s*u,no);
+      const z=s>0?inner:hall;box(span,HI-LO,.10,white,mx,(HI+LO)/2,z-s*.05,no);
+      for(let k=0;k*step<span-.3;k++){const xb=split-k*step,xa=Math.max(left,xb-step);put("grille-band",(xa+xb)/2,LO+.14,z+.001*s,{yaw:s>0?0:pi,size:[xb-xa-.01,1,1],c:0xc4c5c4});}
     }
-    for(const [z,s] of [[inner,1],[hall,-1]]){
-      box(span,HI-LO,.10,white,mx,(HI+LO)/2,z-s*.05,no);
-      for(let i=0;i<8;i++)put("grille-strip",split-1.95-i*3.6,LO+.30,z,{yaw:s>0?0:pi,size:[3.4,1,1],c:SILVER});
-    }
-    box(.18,roof-HI+.02,front-rear,white,split,(roof+HI)/2,(front+rear)/2,no);box(.18,HI-LO,.7,white,split,(HI+LO)/2,-1.6,no);
-    for(let i=0;i<14;i++)for(const z of [-2.1,-3.75])if(split-1.1-i*2.05>limit)lampAt(split-1.1-i*2.05,LO,z,.9);
+    box(.18,roof-HI+.02,front-rear,white,split,(roof+HI)/2,(front+rear)/2,no);
+    box(.18,HI-LO,front-inner,white,split,(HI+LO)/2,(front+inner)/2,no);box(.18,HI-LO+.02,inner-rear+.1,white,split,(HI+LO)/2,(inner+rear)/2,no);
+    for(let k=0;;k++){const x=split-1.2-k*step;if(x<limit+.4)break;for(const z of [-2.0,-3.05])lampAt(x,LO,z);}
 
     // ── 공유 회의실(유리 칸막이 안)
     const meeting=-14.4;
@@ -261,7 +265,7 @@ Rooms.register("gw-admin",{
     panel(bay-.2,5,white,meeting,LO-.02,-6.6,{rx:pi/2});for(const z of [-5.4,-7.7])for(const x of [-1.5,1.5]){put("light-line",meeting+x,LO-.016,z,{size:[2.2,1,1],c:0xffffff});c.lamp(meeting+x,LO-.09,z,2.18,.05,{c:0xfff6e8,i:1.4,down:1});}
     for(let j=0;j<=5;j++)put("bar-metal",meeting-3.2+j*1.28,0,-3.94,{size:[.05,LO,.08],c:FRAME});for(const y of [0,2.2,LO-.05])put("bar-metal",meeting,y,-3.94,{size:[6.45,.05,.08],c:FRAME});for(let j=0;j<5;j++)put("glass-pane",meeting-2.56+j*1.28,.05,-3.94,{size:[1.22,LO-.1,1]});
     box(6.4,.30,.008,basic(0xffffff,null,{transparent:true,opacity:.45,depthWrite:false}),meeting,1.25,-3.925,no);
-    put("tv",meeting,1.05,-9.02,{size:[1.9,1.08,1]});panel(5.8,LO,navy,meeting,LO/2,-9.028);
+    put("tv",meeting,1.05,-9.02,{size:[1.9,1.08,1]});panel(7,LO,navy,meeting,LO/2,-9.028);
     for(const x of [-1.05,1.05])put("bar-white",meeting+x,.70,-6.547,{size:[2.09,.03,1.3],c:0xf0f0ed});for(const x of [-1.6,0,1.6])put("bar-metal",meeting+x,0,-6.547,{size:[.06,.70,.9],c:FRAME});
     for(const a of sides){for(let i=-2;i<=2;i++)put("chair-oval",meeting+i*.80,0,-6.547+a*1.0,{yaw:a===1?pi:0,c:0xe3dccb});put("chair-oval",meeting+a*2.5,0,-6.547,{yaw:-a*pi/2,c:0xe3dccb});}
     sign("meet",meeting,2.60,-3.88,0,1.2);
@@ -270,72 +274,77 @@ Rooms.register("gw-admin",{
         return L("소규모 회의와 토론을 위한 12인실이에요.","A room for discussions and meetings of up to 12 people.");
       }});
 
-    // ── 커먼즈의 끝과 옆벽
-    divider(left+.081,back,front,white,HI);divider(limit,-4.111,-1.051,dark,HI);wall(left,limit,-4.106,white,HI);solid(left,limit,-4.11,front);divider(limit,-1.051,front,dark,HI);
-    for(const s of sides)put("leaf-glass",limit+.10,.01,-2.6+s*.49,{yaw:pi/2,size:[.96,2.25,1]});for(const s of sides)put("pull-bar",limit+.12,1,-2.6+s*.10,{yaw:pi/2,size:[1,.7,1]});put("frame-door",limit+.095,0,-2.6,{yaw:pi/2,size:[1.98,2.28,1],c:FRAME});put("exit-sign",limit+.1,2.5,-2.6,{yaw:pi/2});
+    // ── 커먼즈의 끝: 라운지는 유리문으로 바깥이 보이고 안쪽은 검은 벽
+    divider(left+.081,back,front,white,HI);wall(left,limit,-4.106,white,HI);solid(left,limit,-4.11,front);divider(limit,-4.111,inner,dark,HI);
+    partition(limit-.092,limit+.092,inner,front);
+    for(const [z,w] of [[inner,.10],[.55,.10],[2.55,.10],[front-.05,.12]])put("bar-metal",limit,0,z,{yaw:pi/2,size:[w,HI,.16],c:FRAME});
+    for(const [y,t] of [[0,.04],[2.42,.16],[HI-.12,.12]])put("bar-metal",limit,y,(inner+front)/2,{yaw:pi/2,size:[front-inner,t,.15],c:FRAME});
+    for(const s of sides)put("leaf-glass",limit+.02,.02,1.55+s*.49,{yaw:pi/2,size:[.96,2.38,1]});for(const s of sides)put("pull-bar",limit+.05,1,1.55+s*.09,{yaw:pi/2,size:[1,.7,1]});
+    panel(front-inner,HI-.1,pane,limit+.03,HI/2,(front+inner)/2,{ry:pi/2});c.window(limit,HI/2,(front+inner)/2,front-inner-.3,HI-.3,{ry:pi/2,sky:1});put("exit-sign",limit+.09,2.62,1.55,{yaw:pi/2});
     // 접어 둔 칸막이 문: 라운지와 렉처홀이 하나로 열린다
     const axisX=axis;
     for(const a of sides){
-      const x=axisX+a*9.53;for(let i=-2;i<=2;i++)put("bar-white",x+i*.11,.02,-4.45,{size:[.085,LO-.06,1.05],c:0xdcdbd6});
+      const x=axisX+a*9.53;for(let i=-2;i<=2;i++)put("bar-white",x+i*.11,.02,-4.62,{size:[.085,LO-.06,.90],c:0xdcdbd6});
       partition(x-.359,x+.359,-5.038,-3.901);
     }
-    put("bar-metal",axisX,LO-.03,-4.45,{size:[18.4,.03,.12],c:SILVER});
+    
 
-    // ── 렉처홀: 아크로폴리스 쪽 유리, 그 앞의 큰 화면
-    for(const a of sides){
-      const x=axisX+a*8.3,w=4.9;
-      for(let j=0;j<=3;j++)put("bar-metal",x-w/2+w*j/3,0,back+.12,{size:[.06,3.1,.15],c:FRAME});for(const y of [0,2.4,3.05])put("bar-metal",x,y,back+.12,{size:[w,.06,.14],c:FRAME});
-      panel(w,3.05,pane,x,1.55,back+.1);box(w+.2,HI-3.1,.2,conc,x,(HI+3.1)/2,back+.1,no);c.window(x,1.55,back+.1,w-.2,2.9,{ry:0,sky:1});
+    // ── 렉처홀: 아크로폴리스 쪽은 온통 유리, 남색으로 싼 기둥, 그 앞에 세운 큰 화면
+    const posts=[left+.35,-4.5*bay,-3.5*bay,edge-.1],zs=back+.92;
+    for(let i=0;i<3;i++){
+      const a=posts[i]+(i?.47:0),b=posts[i+1]-(i<2?.47:0),at=grid(a,b,2.1);glazing(at,back+.12,0,[[0,.05],[LO-.13,.13]],.12,LO);
+      for(let j=1;j<at.length-1;j++)put("bar-metal",at[j],0,back+.30,{size:[.24,LO,.26],c:0x8f8b82});at.forEach((x,j)=>{if(j%2===0&&j+1<at.length)slider(x,at[j+1],back+.20,1);});
     }
-    wall(axisX-5.9,axisX+5.9,back+.071,white,HI);panel(11.8,HI,navy,axisX,HI/2,back+.166);
-    box(6.4,.20,1.8,c.surf("oak",{c:0xefe2cf}),axisX,.10,back+1.138,no);put("bar-metal",axisX,.17,back+2.04,{size:[6.42,.035,.03],c:SILVER});solid(axisX-3.313,axisX+3.313,back,back+2.091);
-    // 왼쪽 벽에는 접어 넣은 객석, 오른쪽에는 펼친 객석
+    for(const x of posts.slice(1,3)){box(.94,LO,.80,navy,x,LO/2,back+.42,no);partition(x-.47,x+.47,back,back+.82);}
+    put("tv",-3.5*bay,1.05,back+.83,{size:[.72,1.26,1]});
+    box(W-(right-edge),HI-LO,.2,conc,(left+edge)/2,(HI+LO)/2,back+.1,no);solid(left,edge,back,back+.45);
+    // 왼쪽 끝에는 접어 넣은 객석, 오른쪽에는 펼친 객석
     const lx=axisX-10.43,rx=axisX+10.75;
-    box(.10,HI,7.0,navy,lx-.42,HI/2,-7.93,no);box(.10,HI-1.75,7.0,white,lx-.36,(HI+1.75)/2,-7.93,no);
-    for(let i=0;i<4;i++)put("seat-bank-shut",lx+.16,0,-10.0+i*1.51,{yaw:pi/2,c:0x232a36});
-    for(let i=0;i<4;i++)put("rail-sus",lx+.0,1.58,-10.0+i*1.51,{yaw:pi/2,size:[1.5,.78,1]});for(const j of [-1,0,1])put("nozzle-jet",lx-.30,3.05,-7.73+1.9*j,{yaw:pi/2});
+    box(.10,2.92,7.3,navy,lx-.42,1.46,-7.8,no);box(.12,HI-2.92,7.3,white,lx-.40,(HI+2.92)/2,-7.8,no);
+    for(const [id,z] of [["seat-bank-shut",-5.42],["seat-bank-shut",-6.93],["seat-bank-gap",-8.14],["seat-bank-shut",-9.35],["seat-bank-shut",-10.86+.0]])put(id,lx+.14,0,z,{yaw:pi/2,c:id==="seat-bank-gap"?0x343a47:0x3c4350});
+    put("rail-sus",lx-.02,1.54,-10.75,{size:[1.0,.92,1]});put("rail-sus",lx-.44,1.54,-10.3,{yaw:pi/2,size:[.95,.92,1]});for(const j of [-1,0,1])put("nozzle-jet",lx-.335,3.36,-7.8+1.55*j,{yaw:pi/2});
     partition(lx-.841,lx+.841,-11.348,-4.557);
-    box(.10,HI,7.0,navy,rx+.05,HI/2,-7.93,no);box(.08,.8,7.0,white,rx+.0,3.45,-7.93,no);for(const j of [-1,0,1])put("nozzle-jet",rx-.05,3.45,-7.73+1.9*j,{yaw:-pi/2});
+    box(.10,2.92,7.3,navy,rx-.09,1.46,-7.8,no);box(.12,HI-2.92,7.3,white,rx-.11,(HI+2.92)/2,-7.8,no);for(const j of [-1,0,1])put("nozzle-jet",rx-.175,3.36,-7.8+1.55*j,{yaw:-pi/2});
     for(let i=0;i<4;i++)put("seat-bank",axisX+6.42,0,-10.2+i*1.51,{yaw:-pi/2,c:0x3a3d42});
-    for(const z of [-10.98,-4.9])for(let i=0;i<4;i++)put("rail-sus",axisX+7.4+i*.85,.30*(i+2)-.0,z,{size:[.85,.95,1],tilt:[0,0]});
+    for(const z of [-10.98,-4.9])for(let i=0;i<4;i++)put("rail-sus",axisX+7.4+i*.85,.30*(i+2),z,{size:[.85,.95,1]});
     solid(axisX+6.40,axisX+11.2,-11.348,-4.86);partition(axisX+10.6,axisX+11.4,-11.348,-4.557);
-    // 가운데 의자 줄(개관식 배치)
-    const seatCols=[-5.1,-4.55,-4.0,-3.45,-2.9,-2.35,2.35,2.9,3.45,4.0,4.55,5.1];
-    for(const z of [-8.75,-7.85,-6.95])for(const u of seatCols){put("chair-oval",axisX+u+(rand()-.5)*.04,0,z+(rand()-.5)*.04,{yaw:pi+(rand()-.5)*.06,c:(u*10+z*7|0)%5===0?0x6b6e72:rand()<.5?0xd8b9a6:0xe3dccb,seed:Math.floor(rand()*255)});}
-    for(const s of sides)solid(axisX+s*3.725-1.68,axisX+s*3.725+1.68,-9.05,-6.6);
-    put("podium-dark",axisX-2.3,.20,back+1.0,{c:0x2f3338});
+    // 화면을 보는 의자 줄(개관식 배치): 앞줄은 네모 통의자, 뒷줄은 타원 등판 의자
+    for(const s of sides){
+      for(let i=0;i<3;i++)put("arm-box",axisX+s*(1.75+i*.98),0,-8.45,{yaw:pi+(rand()-.5)*.06,c:i===1?0x3f78a8:0xc9b195});
+      for(const [z,o] of [[-7.45,0],[-6.65,.28]])for(let i=0;i<5;i++){const hound=(i*3+(z*10|0)+(s>0?1:0))%4===0;put(hound?"chair-oval-hound":"chair-oval",axisX+s*(1.45+o+i*.60)+(rand()-.5)*.04,0,z+(rand()-.5)*.04,{yaw:pi+(rand()-.5)*.08,c:hound?0xffffff:i%2?0xd8b9a6:0xe3dccb,seed:Math.floor(rand()*255)});}
+      solid(axisX+s*2.8-1.75,axisX+s*2.8+1.75,-8.85,-6.32);
+    }
+    put("podium-dark",axisX-3.35,0,zs+.35,{yaw:.2,c:0x2f3338});solid(axisX-3.75,axisX+2.72,back,zs+.32);
 
     // ── 라운지 가구: 작은 모임 단위. 자리는 한 가지 배치일 뿐이다
-    const round=(x,z,a,cols,kind="chair-oval")=>{
-      put("table-disc",x,0,z,{c:0xeeeeea});
-      cols.forEach((col,i)=>{const r=a+i*TAU/cols.length;put(kind,x+.80*Math.sin(r),0,z+.80*Math.cos(r),{yaw:r+pi+(rand()-.5)*.2,c:col});});
-      solid(x-.95,x+.95,z-.95,z+.95);
-    };
-    const pair=(x,z,ry,a,b)=>{// 낮은 탁자를 끼고 앉는 안락의자 둘
-      const C=Math.cos(ry),S=Math.sin(ry),at=(u,v)=>[x+u*C+v*S,z-u*S+v*C];
-      for(const [s,col] of [[-1,a],[1,b]]){const [X,Z]=at(s*.98,0);put("lounge-oak",X,0,Z,{yaw:ry-s*pi/2+s*.18,c:col});}
-      const [X,Z]=at(0,.05);put("side-sled",X,0,Z,{yaw:ry,c:0xeeeeea});const e=Math.abs(C)*1.42+Math.abs(S)*.5,f=Math.abs(S)*1.42+Math.abs(C)*.5;solid(x-e,x+e,z-f,z+f);
-    };
     const sofa=(x,z,ry,w,col)=>{put("sofa-2",x,0,z,{yaw:ry,size:[w,1,1],c:col});solid(x-w/2-.05,x+w/2+.05,z-.45,z+.45);};
-    pair(-35.0,2.35,.08,0xd6cab4,0x7f93a6);round(-31.8,2.45,.4,[0xd8b9a6,0x4f6f95,0xd8b9a6]);
-    sofa(-28.18,3.33,pi,1.7,0x8a6a4a);put("table-low",-28.18,0,2.18,{size:[1.2,.40,.5],c:0xeeeeea});solid(-28.831,-27.527,1.819,2.418);
-    pair(-24.2,2.6,-.12,0x7f93a6,0xd6cab4);for(const [dx,a,col] of [[-.62,.7,0xe3dccb],[.62,-.7,0x4f6f95]])put("tub-chair",-20.75+dx,0,2.75,{yaw:a+pi,c:col});put("side-sled",-20.75,0,2.35,{c:0xeeeeea});solid(-21.85,-19.65,2.05,3.4);
-    round(-34.4,-.05+.0,.2,[0xe3dccb,0x6b6e72]);
-    put("bench-cush",axisX+3.6,0,-3.05,{size:[1.8,1,1],c:0xa9763f});put("bench-cush",axisX-3.6,0,-3.05,{size:[1.8,1,1],c:0xd6cab4});for(const s of sides)solid(axisX+s*3.6-.95,axisX+s*3.6+.95,-3.32,-2.78);
-    for(const [x,z] of [[-36.45,-.35],[-26.2,3.35],[-22.55,3.3],[-17.05,3.35],[9.75,3.2]]){put("tree-olive",x,0,z,{yaw:x*1.7,seed:(x*-7|0)%200});solid(x-.34,x+.34,z-.34,z+.34);}
-    for(let i=0;i<2;i++)put("bed-low",-30.0+i*1.2+.0,0,-1.25,{});solid(-30.65,-28.15,-1.5,-1.0);
+    const oval=(x,z,yaw,col)=>put(col?"chair-oval":"chair-oval-hound",x,0,z,{yaw,c:col||0xffffff,seed:Math.floor(rand()*255)});
+    const ring=(x,z,a,cols)=>{put("table-disc",x,0,z,{c:0xeeeeea});cols.forEach((col,i)=>{const r=a+i*TAU/cols.length;oval(x+.80*Math.sin(r),z+.80*Math.cos(r),r+pi+(rand()-.5)*.24,col);});solid(x-.98,x+.98,z-.98,z+.98);};
+    // 사진에 나온 자리: 창을 보는 격자 소파, 마주 앉는 부클레 안락의자 둘, 그 사이의 낮은 원탁
+    const nook=(x,z,flip=1)=>{put("sofa-check",x,0,z-.72,{yaw:.02});put("lounge-oak",x+flip*.92,0,z+1.02,{yaw:pi-flip*.42,c:0xd6cab4});put("lounge-oak",x-flip*.86,0,z+1.18,{yaw:pi+flip*.30,c:0x7f93a6});put("table-drum",x+flip*.03,0,z+.62,{c:0xf0efeb});solid(x-.92,x+.92,z-1.2,z-.24);solid(x-1.32,x+1.36,z+.26,z+1.5);};
+    nook(-21.6,1.85);nook(-35.0,1.85,-1);
+    ring(-31.55,2.3,.4,[0xd8b9a6,0,0xe3dccb,0xd8b9a6]);
+    put("sofa-check",-28.18,0,3.02,{yaw:pi});solid(-29.08,-27.28,2.55,3.5);put("side-sled",-26.95,0,3.05,{c:0xeeeeea});solid(-27.2,-26.7,2.84,3.28);
+    put("table-disc",-24.9,0,2.62,{c:0xeeeeea});put("arm-box",-25.75,0,2.62,{yaw:pi/2-.2,c:0xc9b195});put("arm-box",-24.1,0,2.75,{yaw:-pi/2+.15,c:0x3f78a8});solid(-26.2,-23.65,2.2,3.15);
+    // 기둥 옆: 화분 나무와 낮은 화단, 파란 통의자와 흰 원탁, 크롬 다리 긴 의자
+    put("arm-box",-23.55,0,-2.1,{yaw:pi/2-.25,c:0x3f78a8});put("table-disc",-22.7,0,-2.2,{c:0xeeeeea});put("bench-cush",-21.95,0,-2.15,{yaw:pi/2,size:[.5,1,1],c:0xe3dccb});solid(-24.0,-21.65,-2.6,-1.7);
+    for(const x of [-26.85,-27.98])put("bed-low",x,0,-1.45,{});solid(-28.6,-26.22,-1.75,-1.15);
+    ring(-34.6,-2.35,.2,[0xe3dccb,0,0xd8b9a6]);ring(-29.4,-2.72,.9,[0xd8b9a6,0xe3dccb,0]);
+    for(const [x,z,col] of [[-19.55,-2.6,0xe3dccb],[-18.95,-2.75,0x3f78a8]])put("pouf",x,0,z,{c:col});solid(-19.8,-18.7,-3.0,-2.35);
+    put("bench-cush",axisX+3.6,0,-3.75,{size:[1.8,1,1],c:0xe3dccb});solid(axisX+2.65,axisX+4.55,-4.02,-3.48);
+    for(const [x,z,s,col] of [[-23.0,3.0,1,0xb9b2a6],[-33.2,3.05,.95,0xb9b2a6],[-26.35,-2.35,.92,0xb9b2a6],[-36.3,-.15,.9,0x55585c],[-17.05,3.3,.86,0xb9b2a6],[9.6,3.1,1.05,0xb9b2a6],[-9.7,3.1,1.0,0xb9b2a6]]){put("tree-olive",x,0,z,{yaw:x*1.7,s,seed:(x*-7|0)&255,c:col});solid(x-.36,x+.36,z-.36,z+.36);}
     // 로비 쪽 소파
-    sofa(7.52,3.23,pi,1.6,0x6b6e72);sofa(-7.2,3.23,pi,1.6,0xa58b6f);put("table-low",-7.2,0,2.25,{size:[1.0,.40,.5],c:0xeeeeea});solid(-7.75,-6.65,1.95,2.55);put("tree-olive",-9.5,0,3.3,{yaw:2.2});solid(-9.85,-9.15,2.95,3.65);
+    sofa(7.3,3.23,pi,1.6,0x6b6e72);sofa(-7.2,3.23,pi,1.6,0xa58b6f);put("table-low",-7.2,0,2.25,{size:[1.0,.40,.5],c:0xeeeeea});solid(-7.75,-6.65,1.95,2.55);
     put("hydrant-box",limit+3.2,0,-4.016,{c:0xc9cccd});
-    spot({id:"sofa",x:-26.051,z:1.106,r:1.109,pick:[-28.179,.486,3.338,2.49,.848,1.058],
+    spot({id:"sofa",x:-26.051,z:1.106,r:1.109,pick:[-28.179,.44,3.05,1.9,.84,1.0],
       n:L("창가에서 쉬기","By the window"),fn(){
         return night?L("창밖 건물에 아직 불이 켜진 방이 몇 개 남았어요.","A handful of windows are still lit."):
           L("잔디밭 너머로 관악산 능선이 펼쳐져요.","The ridge of Gwanaksan rises beyond the lawn.");
       }});
     // 안내 표지
     sign("way",-7.147,2.35,-3.488,0,2.1);card(1.1,.22,"hours",entrance-2.35,1.62,front-.10,{ry:pi});card(1.1,.22,"quiet",-9.4,1.45,-3.488);
-    for(const [id,x,z,ry] of [["hallway",-24.509,-3.72,0],["lounge2",-24.509,-3.76,pi],["lobby",split-.36,.953,-pi/2],["lounge2",split-.32,.953,pi/2]])sign(id,x,2.62,z,ry,1.05);
-    for(const s of sides)put("light-wire",-24.509+s*.4,2.82,-3.74,{size:[1,LO-2.82,1]});for(const s of sides)put("light-wire",split-.34,2.82,.953+s*.4,{size:[1,HI-2.82,1]});
+    for(const [id,x,z,ry] of [["hallway",-21.6,-3.92,0],["lounge2",-21.6,-3.96,pi],["lobby",split-.13,.953,-pi/2],["lounge2",split+.13,.953,pi/2]])sign(id,x,x>edge?3.08:2.54,z,ry,1.05);
+    for(const s of sides)put("bar-metal",-21.6+s*.4,2.70,-3.94,{size:[.008,LO-2.70,.008],c:DARK});
 
     // 화면은 넘길 때만 다시 그린다
     const slides=[
@@ -372,10 +381,9 @@ Rooms.register("gw-admin",{
       for(let i=0;i<3;i++){g.fillStyle=page===i?"#f5c579":"#61747a";g.fillRect(71+i*28,296,18,4);}
     }
     const screen=tex(768,352,project);
-    put("bar-metal",axisX,.42,back+.33,{size:[5.64,2.58,.10],c:0x101214});panel(5.501,2.521,basic(0xfffbec,screen),axisX,1.71,back+.386);
-    for(const a of sides)put("bar-metal",axisX+a*3.25,1.9,back+.36,{size:[.26,.66,.26],c:0x17181a});
-    c.lamp(axisX,1.7,back+.40,5.4,2.4,{c:0x9fb4c8,i:.25,down:0});
-    spot({id:"screen",x:axis,z:-5.863,r:1.274,pick:[axis,1.716,back+.459,5.597,2.55,.15],
+    put("bar-metal",axisX,.20,zs,{size:[5.36,2.50,.10],c:0x101214});panel(5.236,2.40,basic(0xfffbec,screen),axisX,1.45,zs+.056);
+    for(const a of [-2.3,-.8,.8,2.3])put("bar-metal",axisX+a,0,zs-.12,{size:[.06,2.4,.30],c:0x17181a});
+    spot({id:"screen",x:axis,z:-5.863,r:1.274,pick:[axis,1.45,back+.99,5.36,2.5,.17],
       n:L("다음 슬라이드","Next slide"),fn(){
         page=(page+1)%slides.length;
         project(screen.image.getContext("2d"),768,352);screen.needsUpdate=true;
@@ -383,30 +391,56 @@ Rooms.register("gw-admin",{
       }});
   }
 });
-// 창밖: 앞은 총장잔디, 뒤는 아크로폴리스 계단과 중앙도서관. 빛을 받지 않는 재질이라 시간에 맞춰 색만 바꾼다
-function outside(c,{night,dusk,wet,rand,basic,pi,bay}){
-  const {TH:T,box,panel,tex}=c,no={cast:false},k=night?.22:wet?.74:dusk?.82:1;
-  const out=(col,r=1)=>basic(new T.Color(col).multiplyScalar(k*r).getHex());
-  const sky=basic(night?0x6a7690:dusk?0xffd2a6:wet?0xc2ccd2:0xffffff,tex(1024,320,(g,w,h)=>{
+// 창밖 상자들을 한 덩어리로 이어 한 번에 그린다. 빛은 받지 않고, 면이 보는 쪽에 따라 밝기만 다르다. 결은 세계 좌표로 붙는 잔 얼룩 한 장
+function scenery(T,tex,rand,k){
+  const P=[],C=[],U=[],I=[],q=new T.Color(),B=new T.BoxGeometry(),bp=B.attributes.position,bn=B.attributes.normal,bi=B.index;
+  const box=(w,h,d,col,x,y,z,lit=k)=>{// 가운데가 (x,y,z)
+    q.set(col);const o=P.length/3;
+    for(let i=0;i<24;i++){
+      const X=x+bp.getX(i)*w,Y=y+bp.getY(i)*h,Z=z+bp.getZ(i)*d,nx=bn.getX(i),ny=bn.getY(i),nz=bn.getZ(i),l=lit*(ny>.5?1.04:ny<-.5?.46:nz>.5?.80:nz<-.5?.92:nx>.5?.72:.86);
+      P.push(X,Y,Z);C.push(q.r*l,q.g*l,q.b*l);U.push(...(Math.abs(ny)>.5?[X/3,Z/3]:Math.abs(nx)>.5?[Z/3,Y/3]:[X/3,Y/3]));
+    }
+    for(let i=0;i<36;i++)I.push(o+bi.getX(i));
+  };
+  const mesh=()=>{
+    const g=new T.BufferGeometry(),A=(a,n)=>new T.BufferAttribute(new Float32Array(a),n);g.setAttribute("position",A(P,3));g.setAttribute("color",A(C,3));g.setAttribute("uv",A(U,2));g.setIndex(I);B.dispose();
+    const grain=tex(256,256,(x,w,h)=>{x.fillStyle="#f4f4f4";x.fillRect(0,0,w,h);for(let i=0;i<2600;i++){const v=205+rand()*50|0;x.fillStyle=`rgba(${v},${v},${v},.55)`;const r=1+rand()*3;x.fillRect(rand()*w,rand()*h,r,r);}},1);
+    return new T.Mesh(g,new T.MeshBasicMaterial({map:grain,vertexColors:true,toneMapped:false}));
+  };
+  return {box,mesh};
+}
+// 창밖: 앞은 돌기둥 처마와 총장잔디, 뒤는 새로 다듬은 아크로폴리스의 잔디 단과 흰 계단, 그 너머 중앙도서관. 옆은 두레문예관 쪽 옹벽과 나무
+function outside(c,{night,dusk,wet,rand,basic,pi,bay,limit}){
+  const {TH:T,panel,tex}=c,k=night?.20:wet?.72:dusk?.80:1,S=scenery(T,tex,rand,k),B=S.box;
+  const sky=basic(night?0x5a6680:dusk?0xffd2a6:wet?0xc2ccd2:0xffffff,tex(1024,320,(g,w,h)=>{
     const a=g.createLinearGradient(0,0,0,h*.7);a.addColorStop(0,"#6fb0dd");a.addColorStop(1,"#eef4f2");g.fillStyle=a;g.fillRect(0,0,w,h);
     for(let j=0;j<4;j++){g.fillStyle=["#a3bcc8","#83a29f","#648a72","#4c7355"][j];g.beginPath();g.moveTo(0,h);for(let x=0;x<=w;x+=2)g.lineTo(x,150+30*j-34*Math.sin(x*.0061+j*1.2)-14*Math.cos(x*.017-j)-6*Math.sin(x*.061+j)-rand()*(3+j*2));g.lineTo(w,h);g.fill();}
   }));
-  panel(260,64,sky,-14,20,92,{ry:pi});panel(260,64,sky,-14,24,-92);for(const s of [-1,1])panel(190,64,sky,-14+s*110,20,0,{ry:-s*pi/2});
-  // 앞: 화강석 바닥, 네모 돌기둥, 잔디와 길
-  const granite=out(0xb9b5ac),post=out(0x6f7072),grass=out(0x7f9c56),path=out(0xcfc8b8),brick=out(0xb7a18b);
-  panel(64,7,granite,-13.3,-.03,7.6,{rx:-pi/2});for(let i=0;i<40;i++)box(.012,.004,7,out(0x908c84),-45+i*1.6,-.027,7.6,no);
-  for(let i=0;i<5;i++)box(64,.15,.4,granite,-13.3,-.12-.15*i,11.2+.4*i,no);
-  panel(180,80,grass,-14,-.9,53,{rx:-pi/2});panel(180,3.4,path,-14,-.88,15.6,{rx:-pi/2});for(const x of [-30,2])panel(3,60,path,x,-.87,46,{rx:-pi/2});
-  for(let i=-5;i<=3;i++)box(.78,7.6,.80,post,(i-.5)*bay,3.8,6.75,no);box(64,.5,3.4,out(0x565a5e),-13.3,6.1,6.6,no);
-  for(const [x,z,w,h] of [[-52,64,30,15],[24,70,40,17],[-8,84,34,13]]){box(w,h,10,brick,x,h/2-1,z,no);for(let f=0;f<4;f++)box(w-1,1.7,.2,out(0x4f616c),x,1.4+f*h/4.4,z-5.1,no);}
-  // 뒤: 아크로폴리스의 돌계단과 도서관
-  panel(60,5,granite,-24,-.03,-14.3,{rx:-pi/2});for(let i=0;i<14;i++)box(46,.34,.95,i%2?granite:out(0xa6a299),-26,.05+i*.17,-17.2-i*.92,no);
-  box(74,16,12,out(0xcfcabf),-30,9.5,-46,no);for(let f=0;f<4;f++)box(72,2.0,.3,out(0x55656f),-30,4.8+f*3.5,-39.8,no);for(let i=0;i<15;i++)box(.8,15,.7,out(0xdad5ca),-66+i*5.1,9.2,-39.5,no);
-  const leaf=basic(new T.Color(0xf2f2e6).multiplyScalar(k).getHex(),null,{alphaTest:.44,side:T.DoubleSide}),spots=[];
-  for(let i=0;i<15;i++)spots.push([-58+i*6.4+rand()*2,17.6+rand()*3+(i%3)*4,5.2+rand()*3.4]);for(let i=0;i<9;i++)spots.push([-52+i*6.6+rand()*2,-31-rand()*4,6+rand()*3]);
-  const wood=new T.InstancedMesh(new T.PlaneGeometry(),leaf,spots.length*2),m=new T.Matrix4();wood.visible=false;wood.userData.live=true;
+  panel(300,70,sky,-14,22,92,{ry:pi});panel(300,70,sky,-14,26,-92);for(const s of [-1,1])panel(190,70,sky,-14+s*112,24,0,{ry:-s*pi/2});
+  // 앞: 회색 화강석 바닥과 이음, 청회색 돌을 쌓은 기둥, 짙은 처마, 어두운 돌계단 네 단, 광장과 잔디
+  B(66,.2,7.6,0xa3a4a1,-14,-.13,7.7);for(let i=0;i<56;i++)B(.012,.004,7.6,0x7e7f7d,-46.8+i*1.2,-.027,7.7);for(let j=0;j<7;j++)B(66,.004,.012,0x7e7f7d,-14,-.027,4.8+j*1.05);
+  for(let i=0;i<4;i++)B(66,.16,.5,0x4d5052,-14,-.20-.15*i,11.6+.36*i);
+  B(190,.2,14,0x9b9c98,-14,-.80,19);for(const x of [-34,-19,-5,9])B(1.1,.02,14,0xe4e2da,x,-.69,19);
+  B(190,.3,70,0x86a35c,-14,-.80,61);B(190,.02,3.2,0xd4cfc2,-14,-.64,30);for(const x of [-31,3])B(2.6,.02,58,0xd4cfc2,x,-.635,56);
+  for(let i=0;i<9;i++){const x=(i-5.5)*bay;for(let j=0;j<18;j++)for(const s of [-1,1]){const w=j%2?.52:.34,a=s<0?w:.86-w;B(a-.006,.334,.86,[0x6d7874,0x5f6a67,0x7b867f,0x68726f,0x737c74][(i*5+j*3+(s>0?2:0)+(j*j>>1))%5],x+(s<0?-.43+a/2:.43-a/2),.17+j*.34,6.9);}}
+  B(66,.7,5.6,0x55534f,-14,6.42,6.9);
+  for(const [x,z,w,h] of [[-54,70,30,14],[22,76,42,17],[-10,88,36,13]]){B(w,h,10,0xbba793,x,h/2-1,z);for(let f=0;f<4;f++)B(w-1,1.7,.3,0x54656f,x,1.6+f*h/4.4,z-5.1);}
+  // 뒤: 좁은 포장, 낮은 돌턱과 난간, 잔디 단 여섯과 흰 계단
+  B(66,.2,5.2,0xa3a4a1,-14,-.13,-14.3);for(let i=0;i<56;i++)B(.012,.004,5.2,0x7e7f7d,-46.8+i*1.2,-.027,-14.3);
+  B(60,.62,.34,0xc6c3ba,-26,.28,-17.0);for(let i=0;i<31;i++)B(.03,.75,.03,0x55585a,-55.5+i*2,.96,-17.0);B(60,.04,.05,0x55585a,-26,1.34,-17.0);
+  for(let i=0;i<6;i++){B(80,.5+i*.42,3.0,0x8aa75c,-26,(.5+i*.42)/2,-18.7-i*3);B(80,.14,.32,0xd9d6cc,-26,.50+i*.42,-17.32-i*3);for(let j=0;j<2;j++)B(7,.22,1.5,0xdedbd1,-21,.43+i*.42+j*.21,-17.9-i*3-j*1.5);}
+  B(120,.3,18,0x9c9d99,-26,2.75,-44);
+  // 중앙도서관: 어두운 돌 아래층 위로 세로 날개를 촘촘히 세운 콘크리트 세 층
+  B(78,4.6,14,0x4c5356,-34,5.0,-60);B(82,14,16,0xb8b3a8,-34,14.4,-60);for(let f=0;f<3;f++){B(80,3.3,.4,0x4a5257,-34,9.9+f*4.3,-51.8);for(let i=0;i<41;i++)B(.42,3.5,1.1,0xc6c1b6,-74+i*2,9.9+f*4.3,-51.6);}
+  B(40,12,14,0xcfd2d2,28,8.5,-66);for(let f=0;f<3;f++)B(38,1.7,.3,0x4f6270,28,5.6+f*3.6,-58.8);
+  // 왼쪽 끝 유리문 밖
+  B(12,.2,14,0xa3a4a1,limit-6.2,-.13,2);B(.4,3.0,14,0xc9c7c0,limit-7.4,1.4,2);B(14,.3,30,0x7f9c56,limit-14.5,2.75,2);
+  c.add(S.mesh(),0,0,0,{cast:false});
+  const leaf=basic(new T.Color(0xf6f4e6).multiplyScalar(k).getHex(),null,{alphaTest:.44,side:T.DoubleSide}),bark=basic(new T.Color(0x5a4a38).multiplyScalar(k).getHex()),spots=[];
+  for(let i=0;i<16;i++)spots.push([-60+i*6.2+rand()*2,-.7,27+rand()*4+(i%3)*7,6.2+rand()*3.2]);for(let i=0;i<10;i++)spots.push([-54+i*6.1+rand()*2,.9+(i%4)*.55,-21-(i%4)*4.2-rand()*2,5.4+rand()*2.6]);for(let i=0;i<4;i++)spots.push([limit-10-(i%2)*3,2.8,-3+i*3.4,5.0+rand()*2]);
+  const wood=new T.InstancedMesh(new T.PlaneGeometry(),leaf,spots.length*2),trunk=new T.InstancedMesh(new T.CylinderGeometry(.09,.15,1,6),bark,spots.length),m=new T.Matrix4();wood.visible=false;wood.userData.live=trunk.userData.live=true;
   leaf.map=new T.TextureLoader().load("tex/gate-zelkova.webp",()=>{wood.visible=true;})||null;if(leaf.map)leaf.map.colorSpace=T.SRGBColorSpace;
-  spots.forEach(([x,z,s],i)=>{box(.2,3,.2,out(0x5a4a38),x,z<0?2.6:.4,z,no);for(let j=0;j<2;j++){m.makeRotationY(rand()*.6+j*pi/2.1);wood.setMatrixAt(i*2+j,m.scale(new T.Vector3(s,s,1)).setPosition(x,(z<0?2.6:-.4)+s*.52,z+j*.02));}});
-  c.scene.add(wood);
+  spots.forEach(([x,y,z,s],i)=>{trunk.setMatrixAt(i,m.makeScale(1,s*.42,1).setPosition(x,y+s*.21,z));for(let j=0;j<2;j++){m.makeRotationY(rand()*.6+j*pi/2.1);wood.setMatrixAt(i*2+j,m.scale(new T.Vector3(s,s,1)).setPosition(x,y+s*.62,z+j*.02));}});
+  c.scene.add(wood,trunk);
 }
 })();

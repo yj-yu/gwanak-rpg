@@ -1,4 +1,4 @@
-"""식당과 학생 공간 부품 묶음: in-food(식탁, 의자, 상차림, 칸막이), in-food-serve(배식대, 퇴식구, 주방), in-food-dure(자율 배식), in-food-lounge(행정관 커먼즈), in-food-dorm(생활관 라운지), in-food-band(합주실), in-food-stage(방송 스튜디오).
+"""식당과 학생 공간 부품 묶음: in-food(식탁, 의자, 상차림, 칸막이), in-food-serve(배식대, 퇴식구, 주방), in-food-dure(자율 배식), in-food-lounge(행정관 커먼즈의 가구와 나무), in-food-hall(그 옆 렉처홀), in-food-dorm(생활관 라운지), in-food-band(합주실), in-food-stage(방송 스튜디오).
 
     /opt/blender/venv/bin/python tools/blender/kit/in_food.py [묶음 ...] [부품id ...] [--preview]
 
@@ -787,7 +787,8 @@ if __name__ == "__main__":
     for fam in fams or mine:
         kitlib.PARTS[:] = [p for p in GROUPS[fam] if not ids or p.id in ids]
         if not kitlib.PARTS: continue
-        try: build(fam, nominal=NOMINAL, preview=show)
+        at = __import__("in_food_atlas").draw(kitlib.OUT) if fam == "in-food-lounge" else None  # 무늬 천과 잎
+        try: build(fam, nominal=NOMINAL, preview=show, extra={"atlas": os.path.basename(at)} if at else None)
         except SystemExit: bad = 1
     if not ids: listing(ls)
     sys.exit(bad)
