@@ -33,8 +33,8 @@ const BARK={zelkova:[0,.215,.185,.145,.300,.165,.085],cherry:[1,.150,.122,.098,.
   willow:[3,.155,.138,.112,.180,.130,.088],plane:[7,.262,.252,.226,.276,.254,.174],pine:[4,.135,.112,.084,.215,.088,.040],fir:[3,.118,.100,.082,.140,.098,.066],metasequoia:[5,.130,.096,.068,.190,.078,.040],redmaple:[6,.150,.136,.112,.165,.128,.088]};
 // 철마다 [잎 색들], 한 나무 안에서 섞이는 둘째 색, 섞는 몫, 잎이 남은 몫, [다른 그림]
 const SEASON={
-  spring:{zelkova:[[[.185,.262,.078],[.165,.245,.074]],[.220,.275,.095],.4,1],cherry:[[[.500,.385,.420],[.530,.430,.455],[.470,.340,.385]],[.545,.480,.495],.4,1,[4,5]],maple:[[[.200,.262,.080],[.175,.250,.076]],[.250,.215,.088],.3,1],ginkgo:[[[.190,.285,.082]],[.225,.295,.100],.35,1],
-    oak:[[[.195,.255,.088],[.175,.245,.082]],[.235,.262,.105],.4,1],magnolia:[[[.56,.54,.48],[.56,.54,.48],[.56,.54,.50],[.38,.185,.280]],[.58,.52,.49],.3,1,[13,13]],willow:[[[.210,.290,.085]],[.240,.300,.100],.3,1],plane:[[[.190,.270,.085]],[.220,.270,.100],.3,1],
+  spring:{zelkova:[[[.162,.258,.078],[.146,.242,.074]],[.200,.272,.095],.4,1],cherry:[[[.500,.385,.420],[.530,.430,.455],[.470,.340,.385]],[.545,.480,.495],.4,1,[4,5]],maple:[[[.176,.258,.080],[.156,.246,.076]],[.225,.222,.088],.3,1],ginkgo:[[[.176,.278,.082]],[.210,.288,.100],.35,1],
+    oak:[[[.170,.250,.088],[.152,.240,.082]],[.210,.260,.105],.4,1],magnolia:[[[.56,.54,.48],[.56,.54,.48],[.56,.54,.50],[.38,.185,.280]],[.58,.52,.49],.3,1,[13,13]],willow:[[[.210,.290,.085]],[.240,.300,.100],.3,1],plane:[[[.168,.262,.085]],[.200,.266,.100],.3,1],
     pine:[[[.082,.122,.050],[.072,.112,.048]],[.110,.130,.052],.3,1],fir:[[[.058,.098,.050]],[.110,.155,.066],.3,1],metasequoia:[[[.170,.250,.075]],[.190,.255,.090],.3,1],redmaple:[[[.200,.042,.034]],[.26,.075,.045],.3,1]},
   summer:{zelkova:[[[.104,.160,.044],[.092,.148,.041],[.116,.170,.050]],[.140,.182,.058],.35,1],cherry:[[[.090,.144,.044],[.098,.150,.048]],[.135,.165,.056],.35,1],maple:[[[.108,.170,.048],[.098,.158,.044]],[.145,.182,.060],.35,1],ginkgo:[[[.118,.178,.052]],[.142,.190,.060],.35,1],
     oak:[[[.100,.150,.048],[.090,.140,.045],[.112,.160,.052]],[.135,.172,.066],.35,1],magnolia:[[[.092,.148,.048]],[.125,.170,.064],.35,1],willow:[[[.130,.182,.066]],[.155,.198,.080],.3,1],plane:[[[.110,.162,.054]],[.140,.180,.070],.35,1],
@@ -330,7 +330,7 @@ const main=mkPass(),shade=mkPass(),bakePass=mkPass();
 const TIER={high:{lod:[15,20,58,108],shade:165,most:170,cap:9e5},mid:{lod:[0,14,44,82],shade:135,most:120,cap:5.5e5},low:{lod:[0,7,24,46],shade:80,most:56,cap:1.9e5},ultralow:{lod:[0,5,17,32],shade:55,most:30,cap:1e5},phone:{lod:[0,10,33,62],shade:95,most:70,cap:2.8e5}};// most: 그림자를 드리우는 나무 수(가까운 것부터)
 const tierNow=()=>{const t=window.Render?.tier||window.GFX?.tier;return PHONE&&(t==="mid"||t==="high")?"phone":TIER[t]?t:lowNow()?"low":"mid";};
 let Qk=1;// 삼각형이 상한을 넘으면 거리를 조금씩 줄인다
-const _m=new T.Matrix4(),_v=new T.Vector3(),_d=new T.Vector3(),_p=new Float64Array(24),cnt=new Uint32Array(192),pos=new Uint32Array(192);let ids=new Uint32Array(2048),sl=new Uint16Array(2048);
+const _m=new T.Matrix4(),_v=new T.Vector3(),_d=new T.Vector3(),_p=new Float64Array(24),cnt=new Uint32Array(192),pos=new Uint32Array(192);let ids=new Uint32Array(2048),sl=new Uint16Array(2048),ds=new Float32Array(2048);
 function around(o,x,z,far){// 둘레 후보. 4m 움직일 때마다 다시
   if(o.ns===stamp&&Math.hypot(x-o.nx,z-o.nz)<4&&o.nf===far)return;o.ns=stamp;o.nx=x;o.nz=z;o.nf=far;const R=ROWS,l=[],m=far+5;
   for(let i=0;i<R.n;i++){if(!R.on[i])continue;const dx=R.x[i]-x,dz=R.z[i]-z,w=m*R.k[i]+5;if(dx*dx+dz*dz<w*w)l.push([dx*dx+dz*dz,i]);}
@@ -341,23 +341,29 @@ function list(r,cam,o,shadow,eyeCam){
   if(o.stamp===stamp&&o.zoom===zoom&&o.q===Qk&&o.pos.distanceToSquared(_v.set(px,py,pz))<keep*keep&&o.dir.dot(_d)>.99985&&(!shadow||Math.hypot(ex-o.nx,ez-o.nz)<4))return;
   o.stamp=stamp;o.zoom=zoom;o.q=Qk;o.pos.set(px,py,pz);o.dir.copy(_d);
   // 망원으로 당기면 그만큼 자세히
-  const mag=shadow?1:clamp((cam.isPerspectiveCamera?zoom:1.732)/1.732,.7,3)*Qk*(API.quality||1),L=U.uLod.value;if(!shadow)L.set(t.lod[0]*mag,t.lod[1]*mag,t.lod[2]*mag,t.lod[3]*mag);
-  around(o,ex,ez,shadow?t.shade:L.w);
+  const zoomed=shadow?1:clamp((cam.isPerspectiveCamera?zoom:1.732)/1.732,.7,3)*(API.quality||1),L=U.uLod.value,far0=t.lod[3]*zoomed*Qk;
+  around(o,ex,ez,shadow?t.shade:far0);
   _m.copy(cam.projectionMatrix);const me=_m.elements,sh=cam.isPerspectiveCamera?.955:.97;for(const j of [0,4,8,12,1,5,9,13])me[j]*=sh;_m.multiply(cam.matrixWorldInverse);const M=_m.elements;let np=0;
   for(const [s,a] of [[1,0],[-1,0],[1,1],[-1,1],[1,2],[-1,2]]){const A=M[3]+s*M[a],B=M[7]+s*M[4+a],C=M[11]+s*M[8+a],D=M[15]+s*M[12+a],l=Math.hypot(A,B,C)||1;_p[np++]=A/l;_p[np++]=B/l;_p[np++]=C/l;_p[np++]=D/l;}
-  cnt.fill(0);const R=ROWS,N=o.near;if(N.length>ids.length){ids=new Uint32Array(N.length*2);sl=new Uint16Array(N.length*2);}let n=0;const close=!shadow&&LV.includes(0);
+  const R=ROWS,N=o.near;if(N.length>ids.length){ids=new Uint32Array(N.length*2);sl=new Uint16Array(N.length*2);ds=new Float32Array(N.length*2);}let n=0;
   for(let h=0;h<N.length;h++){
     if(shadow&&n>=t.most)break;const i=N[h];if(!R.on[i])continue;const x=R.x[i],y=R.y[i],z=R.z[i],rad=R.r[i]+(shadow?1.5:.6);let out=false;for(let j=0;j<24;j+=4)if(_p[j]*x+_p[j+1]*y+_p[j+2]*z+_p[j+3]<-rad){out=true;break;}if(out)continue;
-    const d=Math.hypot(x-ex,y-ey,z-ez)/R.k[i];let l=2;if(!shadow){if(d>L.w+1)continue;l=close&&d<L.x?0:d<L.z?1:2;}
-    const s=R.part[i]*3+l;ids[n]=i;sl[n++]=s;cnt[s]++;
+    ids[n]=i;ds[n++]=Math.hypot(x-ex,y-ey,z-ez)/R.k[i];
   }
+  // 거리마다 단계를 정하고 삼각형을 센다. 상한을 넘으면 거리를 줄여 다시 정한다(빽빽한 숲에서 한 번에 상한 안으로)
+  const close=!shadow&&LV.includes(0);let est=0;
+  for(let turn=0;turn<4;turn++){
+    const k=zoomed*Qk,l0=t.lod[0]*k,l2=t.lod[2]*k,l3=t.lod[3]*k+1;cnt.fill(0);est=0;
+    for(let h=0;h<n;h++){const d=ds[h],l=shadow?2:d>l3?3:close&&d<l0?0:d<l2?1:2,s=l===3?65535:R.part[ids[h]]*3+l;sl[h]=s;if(l<3){cnt[s]++;est+=PARTS[(s/3)|0].lods[l][1]/3;}}
+    if(shadow||est<=t.cap*1.04||Qk<=.45)break;Qk=Math.max(.45,Qk*Math.max(.6,Math.sqrt(t.cap/est)*.97));
+  }
+  if(!shadow){L.set(t.lod[0]*zoomed*Qk,t.lod[1]*zoomed*Qk,t.lod[2]*zoomed*Qk,t.lod[3]*zoomed*Qk);o.q=Qk;if(est<t.cap*.80&&Qk<1)Qk=Math.min(1,Qk*1.02);}
   let tot=TW+n;if(tot>o.size){let s=o.size;while(s<tot)s*=2;o.size=s;o.u.value.dispose();o.u.value=new T.DataTexture(new Uint32Array(s),TW,s/TW,T.RedIntegerFormat,T.UnsignedIntType);}
   const A=o.u.value.image.data;let at=TW,d=0,tris=0;
   // 가까운 단계부터 그려 가려진 잎을 덜 칠한다
   for(let l=0;l<3;l++)for(let q=0;q<PARTS.length;q++){const s=q*3+l;if(!cnt[s])continue;const g=PARTS[q].lods[l];pos[s]=at;A[d]=at;o.s[d]=g[0]*4;o.c[d]=g[1];o.n[d]=cnt[s];o.b[d]=at;d++;at+=cnt[s];tris+=g[1]/3*cnt[s];}
-  for(let i=0;i<n;i++)A[pos[sl[i]]++]=ids[i];
-  o.draws=d;o.tris=tris;o.inst=n;o.u.value.needsUpdate=true;
-  if(!shadow){if(tris>t.cap)Qk=Math.max(.45,Qk*.96);else if(tris<t.cap*.80&&Qk<1)Qk=Math.min(1,Qk*1.02);}
+  for(let i=0;i<n;i++)if(sl[i]<65535)A[pos[sl[i]]++]=ids[i];
+  o.draws=d;o.tris=tris;o.inst=at-TW;o.u.value.needsUpdate=true;
 }
 function draw(r,mat,o){
   if(!o.draws)return;const p=r.properties.get(mat).currentProgram;if(!p)return;const u=p.getUniforms().map.uTb;if(!u)return;const gl=r.getContext(),ri=r.info.render;
@@ -461,10 +467,12 @@ async function setSeason(s){
 
 /* ───────── 다른 모듈이 심은 나무를 넘겨받기 ───────── */
 const srcs=new Map(),known=new Map(),POOL={"dress-broad":[8.1,7.3,"broad"],"dress-broad-far":[8.1,7.3,"broad"],"dress-pine":[9.2,6.13,"pine"],"dress-pine-far":[9.2,6.13,"pine"]};
+const ZONE={"zm-trunk":"trunk","zm-crown":"broad","zm-pineCrown":"pine","zm-skirt":"willow"};// 구역 소품(zone-match.js): 줄기와 수관이 따로이고 구역이 바뀔 때마다 통째로 다시 채운다
 const NAMES={zel:"zelkova",zelkova:"zelkova",acer:"maple",maple:"maple",cherry:"cherry",ginkgo:"ginkgo",gink:"ginkgo",pine:"pine",willow:"willow",plane:"plane",oak:"oak",magnolia:"magnolia",fir:"fir",metasequoia:"metasequoia",meta:"metasequoia",redmaple:"redmaple"};
 function describe(o){
   if(o.userData.kit||o.userData.gwHero||o===mesh||o===farMesh)return null;const d=POOL[o.name];if(d)return {h:d[0],w:d[1],kind:d[2],pool:true};
   if(o.name==="roads-tree")return o.instanceColor?{h:5.8,w:4.2,kind:"broad",street:true}:{drop:true};
+  if(ZONE[o.name])return {zone:ZONE[o.name],h:1,w:1};
   if(o.userData.gwImp)return null;const w=o.geometry?.userData.wood;if(!w||w.shrub||w.near||/pad$/.test(w.kind))return null;
   let tall=0;if(w.crownOnly){const a=o.instanceMatrix.array;for(let i=0;i<o.count;i++)tall=Math.max(tall,a[i*16+5]*w.height);if(tall<2.3)return null;}
   return {h:w.height,w:w.width,kind:o.userData.sp||o.userData.woodKind||w.kind,crown:w.crownOnly};
@@ -499,7 +507,7 @@ function dyed(s,c,pine){
   return k;
 }
 function dressKind(pine,ratio,c,s,x,z){
-  const own=window.CampusDressing?.species?.(x,z);if(own)return own;const key=Math.round(x*10)*65536+Math.round(z*10),k0=known.get(key);if(k0)return k0;
+  const own=window.CampusDressing?.species?.(x,z);if(own)return own;const key=keyOf(x,z),k0=known.get(key);if(k0)return k0;
   let k=dyed(s,c,pine);if(k){known.set(key,k);return k;}
   if(pine)return c[2]>c[0]*1.05?"fir":ratio>.56?"pine":ratio<.44?"metasequoia":"fir"; // 전나무만 푸른 물을 들인다
   return ratio<.60?"ginkgo":ratio>.965?"cherry":ratio>.84?(frac(x*.37+z*.21)<.3?"cherry":"zelkova"):ratio>.745?"maple":"oak";
@@ -507,7 +515,7 @@ function dressKind(pine,ratio,c,s,x,z){
 const _q=new T.Quaternion(),_s=new T.Vector3(),_w=new T.Matrix4();
 function kindOf(q,x,z,ratio,i,h){
   const d=q.d,n=q.o.name||"",a=q.o.instanceColor?.array,c=a?[a[i*3],a[i*3+1],a[i*3+2]]:[1,1,1];
-  if(d.street){const key=Math.round(x*10)*65536+Math.round(z*10);if(c[0]>1.5)known.set(key,"cherry");const k=known.get(key);if(k)return k;}
+  if(d.street){const key=keyOf(x,z);if(c[0]>1.5)known.set(key,"cherry");const k=known.get(key);if(k)return k;}
   else if(sea==="spring"&&c[0]>c[1]*1.12&&c[2]>c[1]*1.02)return "cherry";
   if(d.kind!=="broad"&&d.kind!=="pine"&&NAMES[d.kind])return NAMES[d.kind];
   if(d.kind==="broad"&&ratio<.62&&!d.street)return "ginkgo";
@@ -542,13 +550,26 @@ const I4=new T.Matrix4();
 // 수관만 InstancedMesh 이고 줄기는 따로 원기둥인 나무: 줄기 하나에 나무 하나만 세우고(수관 덩어리를 여럿 겹친 나무가 있다) 원기둥은 치운다
 const stumps=new Set(),claims=new Map();
 function claim(q,row,x,z){
-  let found=!/^zm-/.test(q.o.name);
-  for(const o of q.trunks){const a=o.instanceMatrix.array;for(let i=0;i<o.count;i++){const j=i*16;if(Math.hypot(a[j+12]-x,a[j+14]-z)>.4||a[j+5]&&(a[j+5]<1.2||Math.hypot(a[j],a[j+2])>1))continue;found=true;if(a[j+5]){a.fill(0,j,j+12);o.instanceMatrix.needsUpdate=true;stumps.add(o.name);}}}
-  if(!found)return false;
+  for(const o of q.trunks){const a=o.instanceMatrix.array;for(let i=0;i<o.count;i++){const j=i*16;if(Math.hypot(a[j+12]-x,a[j+14]-z)>.4||a[j+5]&&(a[j+5]<1.2||Math.hypot(a[j],a[j+2])>1))continue;if(a[j+5]){a.fill(0,j,j+12);o.instanceMatrix.needsUpdate=true;stumps.add(o.name);}}}
   for(let i=-1;i<2;i++)for(let k=-1;k<2;k++){const c=claims.get((Math.round(x)+i)*65536+Math.round(z)+k);if(c&&Math.hypot(c[1]-x,c[2]-z)<.7){if(q.d.kind!=="willow"||c[4]===q)return false;hide(c[3]);claims.delete(c[0]);}}
   const c=[Math.round(x)*65536+Math.round(z),x,z,row,q];claims.set(c[0],c);q.claims.push(c);return true;
 }
-const pools={...keyed(),due:false};
+const pools={...keyed(),due:false},zones={...keyed(),due:false};
+function* zoneSteps(){// 줄기 하나가 나무 하나. 종은 같은 자리 수관의 폭과 줄기 색으로(겨울에는 수관이 없어 한 번 본 것을 기억한다)
+  const s=zones,by={};s.due=false;s.gen++;for(const q of srcs.values())if(q.d.zone){const o=q.o;q.mv=o.instanceMatrix.version;q.n=o.count;q.vis=shown(o);by[q.d.zone]=q;}
+  const crown=new Map();for(const k of ["broad","pine","willow"]){const q=by[k];if(!q?.vis)continue;const a=q.o.instanceMatrix.array;for(let i=0;i<q.n;i++){const j=i*16;if(a[j+5]){const id=keyOf(a[j+12],a[j+14]);if(k==="willow"||!crown.has(id))crown.set(id,[k,a[j+13]+a[j+5]*.5,Math.hypot(a[j],a[j+2])]);}}}
+  yield;const q=by.trunk;if(q?.vis){
+    const o=q.o,a=o.instanceMatrix.array,C=o.instanceColor?.array;let k=0;
+    for(let i=0;i<q.n;i++){
+      const j=i*16,th=a[j+5];if(!th)continue;const x=a[j+12],y=a[j+13],z=a[j+14],id=keyOf(x,z);let row=s.map.get(id);if(row!==undefined&&Math.abs(ROWS.a[row*F+1]-y)<.02){ROWS.g[row]=s.gen;continue;}
+      if(row===undefined)row=take(s,id);else ROWS.g[row]=s.gen;const c=crown.get(id),g=C?C[i*3]:0,b=C?C[i*3+2]:0;let sp=known.get(id);
+      const slim=Math.abs(Math.hypot(a[j],a[j+2])-.22)<.004,h=slim&&c?c[1]-y:th/(slim?.64:c?.[0]==="pine"?.5:c?.[0]==="willow"?.42:.48);
+      if(!sp){sp=!c?"zelkova":c[0]!=="broad"?c[0]:g>.25&&b>.2?"plane":g<.08?"cherry":c[2]/h<.46?"ginkgo":c[2]/h<.62?"maple":"zelkova";if(c)known.set(id,sp);}
+      put(row,{x,y,z,h,sp:ID[sp],form:0});if(++k%200===0){yield;if(o.instanceMatrix.version!==q.mv){s.due=true;return;}}
+    }
+  }
+  sweep(s);
+}
 function* poolSteps(){
   const s=pools;s.due=false;s.gen++;let k=0;
   for(const q of [...srcs.values()]){
@@ -568,13 +589,13 @@ function* poolSteps(){
 let work=null;const queue=[];
 function check(){
   for(const q of srcs.values()){
-    const o=q.o,pool=q.d.pool;if(!o.parent){if(pool)pools.due=true;else if(q.at>=0)release(q.at,q.cap);o.layers.mask=q.mask;srcs.delete(o);continue;}
+    const o=q.o,pool=q.d.pool?pools:q.d.zone?zones:null;if(!o.parent){if(pool)pool.due=true;else if(q.at>=0)release(q.at,q.cap);o.layers.mask=q.mask;srcs.delete(o);continue;}
     if(o.layers.mask){q.mask=o.layers.mask;o.layers.mask=0;}const vis=shown(o);
-    if(pool){if(vis!==q.vis||q.mv!==o.instanceMatrix.version||q.n!==o.count)pools.due=true;continue;}
+    if(pool){if(vis!==q.vis||q.mv!==o.instanceMatrix.version||q.n!==o.count)pool.due=true;continue;}
     if(!q.wait&&(vis!==q.vis||q.mv!==o.instanceMatrix.version||q.n!==o.count||q.d.street&&q.cv!==o.instanceColor?.version||q.cap!==o.instanceMatrix.count&&!q.d.drop)){q.vis=vis;q.wait=true;queue.push(q);}
   }
 }
-function step(ms){const end=performance.now()+ms;while(performance.now()<end){if(!work){const q=queue.shift();if(q){q.wait=false;work=update(q);}else if(pools.due)work=poolSteps();else if(looking)work=looking,looking=null;else return;}if(work.next().done)work=null;}}
+function step(ms){const end=performance.now()+ms;while(performance.now()<end){if(!work){const q=queue.shift();if(q){q.wait=false;work=update(q);}else if(zones.due)work=zoneSteps();else if(pools.due)work=poolSteps();else if(looking)work=looking,looking=null;else return;}if(work.next().done)work=null;}}
 /* 숲길 둘레 나무(forest.js 가 카메라 둘레 고리에 채우는 것). 한 번에 한 종류씩, 고리에 새로 들어온 나무만 적고 벗어난 나무만 지운다 */
 const ring={m:null,c:null,n:0,sets:[["broad",8.1,960,1],["pine",9.2,540,0]].map(([k,H,cap,idx])=>({...keyed(),k,H,cap,idx,x:1e9,z:1e9,key:"",due:false}))};
 function forestRing(c){
@@ -592,7 +613,7 @@ function forestRing(c){
 
 /* ───────── 돌리기 ───────── */
 const wall=()=>{const l=document.getElementById("loading");return !!l&&!l.hidden;};
-let lastScan=0,sig="",sun=null,dead=false;
+let lastScan=0,sig="",sun=null,dead=false,last=0;
 function tick(){
   if(dead||!API.active||document.hidden)return;const now=performance.now(),G=window.__g,c=window.FieldLink?.view?.eye?{x:FieldLink.view.eye[0],z:FieldLink.view.eye[2]}:camera.position;
   try{
@@ -606,7 +627,7 @@ function tick(){
 function frame(){
   if(dead)return;requestAnimationFrame(frame);if(!API.active)return;
   if(sun)U.uSunW.value.copy(sun.position).sub(sun.target.position).normalize();
-  if(queue.length||work||pools.due||looking)step(wall()?16:2.2);
+  const now=performance.now(),dt=now-last;last=now;if(queue.length||work||pools.due||zones.due||looking)step(wall()?16:clamp(dt*.05,2.2,40));// 프레임이 느린 기기에서도 따라잡게
   if(wantBake&&!busy&&!FAR.job){wantBake=false;FAR.job=bakeSteps(R3);}
   if(FAR.job&&!R3.getContext().isContextLost()){const n=wall()||navigator.webdriver?10:1;try{for(let i=0;i<n&&FAR.job;i++)if(FAR.job.next().done){FAR.job=null;stamp++;}}catch(e){FAR.job=null;API.errors=(API.errors||0)+1;console.warn("Trees bake",e);}}
 }
@@ -614,7 +635,7 @@ API.start=o=>{
   const G=window.__g;scene=o?.scene||G?.scene;R3=o?.renderer||G?.renderer;camera=o?.camera||G?.camera;if(!scene||!R3||!camera)return false;
   if(!R3.capabilities.isWebGL2){quit();return true;}prepareGL(R3);if(window.GFX?.wind){U.gwTime=GFX.wind.gwTime;U.gwWind=GFX.wind.gwWind;}
   // 로딩 화면은 둘레 나무가 다 설 때까지 기다린다
-  window.BuildQueue?.slices?.("trees",()=>API.off||API.ready&&srcs.size>0&&!queue.length&&!work&&!pools.due,()=>0);
+  window.BuildQueue?.slices?.("trees",()=>API.off||API.ready&&srcs.size>0&&!queue.length&&!work&&!pools.due&&!zones.due,()=>0);
   load();setInterval(tick,250);requestAnimationFrame(frame);addEventListener("gwanak:gfx",()=>{if(API.active&&lowNow()===low){dress();stamp++;}});
   R3.domElement.addEventListener("webglcontextrestored",()=>{if(MD)MD=R3.getContext().getExtension("WEBGL_multi_draw");FAR.ready=false;wantBake=true;API.refresh();});return true;
 };
@@ -626,7 +647,7 @@ API.set=(name,l)=>{const o=own.get(name);if(o)release(o[0],o[1]);own.delete(name
 API.near=(x,z,r)=>{const R=ROWS,o=[];for(let i=0;i<R.n;i++)if(R.on[i]){const d=Math.hypot(R.x[i]-x,R.z[i]-z);if(d<r)o.push({x:R.x[i],y:R.y[i]-R.h[i]*.5,z:R.z[i],h:R.h[i],d,sp:SP[(R.a[i*F+3]>>6)&15]});}return o;};
 API.shade=(x,z)=>{const R=ROWS;let w=0;for(let i=0;i<R.n;i++)if(R.on[i]&&R.h[i]>3.5){const dx=R.x[i]-x,dz=R.z[i]-z,d=dx*dx+dz*dz;if(d<81)w+=1-Math.sqrt(d)/9;}return w;};
 Object.defineProperty(API,"stamp",{get:()=>stamp});
-API.busy=()=>busy||!!work||queue.length>0||pools.due||!!looking||!!FAR.job||wantBake;API.count=()=>{let n=0;for(let i=0;i<ROWS.n;i++)n+=ROWS.on[i];return n;};
+API.busy=()=>busy||!!work||queue.length>0||pools.due||zones.due||!!looking||!!FAR.job||wantBake;API.count=()=>{let n=0;for(let i=0;i<ROWS.n;i++)n+=ROWS.on[i];return n;};
 API.stats=()=>({active:API.active,low,season:sea,md:!!MD,trees:API.count(),sources:srcs.size,ring:ring.n,parts:PARTS.length,q:+Qk.toFixed(2),main:[main.draws,main.inst,Math.round(main.tris)],shadow:[shade.draws,shade.inst,Math.round(shade.tris)],far:FAR.ready?ROWS.n:0,bake:FAR.px.value.toArray(),stumps:[...stumps],errors:API.errors||0,error:API.error});
 API.rows=ROWS;API.scan=scan;API.parts=()=>PARTS;API.species=SP;API.refresh=()=>{stamp++;main.stamp=shade.stamp=-1;};API.setSeason=setSeason;API.force=l=>{TIER.high.lod=TIER.mid.lod=l;stamp++;main.stamp=-1;};
 if(QS.get("treeview")!=="1")(function go(n){if(window.__g?.renderer&&API.start()||n>1200)return;setTimeout(()=>go(n+1),100);})(0);
