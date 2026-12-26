@@ -12,7 +12,7 @@ sv.listen(0,"127.0.0.1",async()=>{
     b=await pw.chromium.launch({executablePath:process.env.CHROME||exe,args:["--no-sandbox","--use-angle=swiftshader","--use-gl=angle","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]});
     const [w,h]=(process.env.SIZE||"1280x800").split("x").map(Number),p=await b.newPage({viewport:{width:w,height:h}});
     p.on("console",m=>{if(m.type()==="error"||m.type()==="warning")/deprecated|ReadPixels|404/.test(m.text())||fail.push(m.text().replace(/\s+/g," ").slice(0,900));});p.on("pageerror",e=>fail.push(String(e).slice(0,600)));
-    await p.goto(`http://127.0.0.1:${sv.address().port}/tests/treeview.html?treeview=1${process.env.LOW?"&gfx=low":""}`);await p.waitForFunction("window.ready",null,{timeout:120000});
+    await p.goto(`http://127.0.0.1:${sv.address().port}/tests/treeview.html?treeview=1${process.env.LOW?"&gfx=low":""}${process.env.Q?"&"+process.env.Q:""}`);await p.waitForFunction("window.ready",null,{timeout:120000});
     for(let i=0;i<jobs.length;i++){const o=JSON.parse(jobs[i]),r=await p.evaluate(o=>window.view(o),o),f=jobs.length>1?out.replace(/(\.\w+)$/,`-${i+1}$1`):out;await p.screenshot({path:f,type:"jpeg",quality:90,timeout:120000});
       if(process.env.MEAN)r.mean=await p.evaluate(a=>window.mean(...a),process.env.MEAN.split(",").map(Number));console.log(f,JSON.stringify(r));}
   }catch(e){fail.push(String(e).slice(0,900));}

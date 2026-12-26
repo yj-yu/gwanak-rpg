@@ -441,7 +441,7 @@ async function load(){
     U.uSpray.value?.dispose();U.uBark.value?.dispose();U.uSpray.value=arrayTexture(sp,T.ClampToEdgeWrapping,low?1:4);U.uBark.value=arrayTexture(bk,T.RepeatWrapping,low?2:6);
     geo?.dispose();geo=geometry(B);fit(B);grow(1);dress();
     if(!mesh){mesh=new TreeMesh(geo,mats.near,mats.shade);farMesh=new FarMesh(mats.far);scene.add(mesh,farMesh);}else mesh.geometry=geo;
-    mesh.visible=farMesh.visible=true;API.active=true;API.ready=true;stamp++;wantBake=true;for(const q of srcs.values())q.mv=-1;repaint();scan();
+    mesh.visible=farMesh.visible=true;API.active=true;API.ready=true;stamp++;wantBake=true;srcs.size?repaint():scan();
   }catch(e){console.warn("Trees",e);API.error=String(e&&e.stack||e);if(!API.ready)quit();}
   busy=false;
 }
@@ -585,9 +585,9 @@ function forestRing(c){
 
 /* ───────── 돌리기 ───────── */
 const wall=()=>{const l=document.getElementById("loading");return !!l&&!l.hidden;};
-let lastScan=0,sig="",sun=null;
+let lastScan=0,sig="",sun=null,dead=false;
 function tick(){
-  if(!API.active||document.hidden)return;const now=performance.now(),G=window.__g,c=window.FieldLink?.view?.eye?{x:FieldLink.view.eye[0],z:FieldLink.view.eye[2]}:camera.position;
+  if(dead||!API.active||document.hidden)return;const now=performance.now(),G=window.__g,c=window.FieldLink?.view?.eye?{x:FieldLink.view.eye[0],z:FieldLink.view.eye[2]}:camera.position;
   try{
     const s=season();if(s!==sea&&!busy)setSeason(s);if(lowNow()!==low&&!busy)load();
     const g=(G?.scene.children.length||0)+"|"+(window.IdleMods?.done?.length||0)+"|"+(window.BuildQueue?.pending||0);if(G&&(g!==sig&&now-lastScan>1200||now-lastScan>9000)){sig=g;lastScan=now;looking=scanSteps();}
@@ -597,7 +597,7 @@ function tick(){
   }catch(e){if((API.errors=(API.errors||0)+1)<4)console.warn("Trees",e);}
 }
 function frame(){
-  requestAnimationFrame(frame);if(!API.active)return;
+  if(dead)return;requestAnimationFrame(frame);if(!API.active)return;
   if(sun)U.uSunW.value.copy(sun.position).sub(sun.target.position).normalize();
   if(queue.length||work||pools.due||looking)step(wall()?16:2.2);
   if(wantBake&&!busy&&!FAR.job){wantBake=false;FAR.job=bakeSteps(R3);}
@@ -611,6 +611,8 @@ API.start=o=>{
   load();setInterval(tick,250);requestAnimationFrame(frame);addEventListener("gwanak:gfx",()=>{if(API.active&&lowNow()===low){dress();stamp++;}});
   R3.domElement.addEventListener("webglcontextrestored",()=>{if(MD)MD=R3.getContext().getExtension("WEBGL_multi_draw");FAR.ready=false;wantBake=true;API.refresh();});return true;
 };
+// 멈추고 옛 나무를 되돌린다(고친 trees.js 를 다시 읽어 볼 때도 쓴다: Trees.stop() 뒤에 스크립트를 새로 붙인다)
+API.stop=()=>{dead=true;quit();for(const m of [mesh,farMesh])if(m){m.removeFromParent();m.geometry.dispose();m.material.dispose();}};
 // 직접 심기: 같은 이름으로 다시 부르면 갈아 끼운다
 const own=new Map();
 API.set=(name,l)=>{const o=own.get(name);if(o)release(o[0],o[1]);own.delete(name);if(!l?.length||!API.active)return;const at=block(l.length);own.set(name,[at,l.length]);l.forEach((t,i)=>put(at+i,{...t,sp:ID[t.sp]??0}));};
