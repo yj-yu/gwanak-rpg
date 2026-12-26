@@ -14,6 +14,7 @@
 ### rail (난간, 울타리, 옹벽, 계단, 경계석, 측구)
 `tools/blender/kit/rail.py` 로 만들었다. 자연석 쌓기 부품 셋만 Poly Haven 스캔([CC0](https://polyhaven.com/license))을 줄여 쓴다:
 [boulder_01](https://polyhaven.com/a/boulder_01)(boulder-a), [namaqualand_boulder_05](https://polyhaven.com/a/namaqualand_boulder_05)(boulder-b), [namaqualand_boulder_04](https://polyhaven.com/a/namaqualand_boulder_04)(boulder-c)
+2026-12-26 에 더한 `skin-diamond`, `panel-slat`, `panel-ring`, `panel-hoop`, `panel-balr`, `panel-ped`, `post-twobar` 는 순환도로, 12동, 220동, 18동, 낙성대로, 200동 뒤의 실물을 로드뷰에서 눈으로 보고 만들었다(사진은 저장하지 않았다). 칸 크기와 키는 화면에서 잰 어림이다
 
 ### yard, yard-green, yard-ride, yard-moto, yard-booth (건물 앞과 마당 물건)
 모델은 `tools/blender/kit/yard.py`, 그림판(`yard-atlas.webp`, `yard-green-atlas.webp`, `yard-booth-atlas.webp`)은 `tools/blender/kit/yard_atlas.py` 로 만든 자체 제작이다. 치수는 국내에서 흔한 규격을 따른 추정이다.
@@ -55,3 +56,12 @@ ambientCG(CC0): [LeafSet011](https://ambientcg.com/a/LeafSet011), [LeafSet022](h
 모두 코드로 만든 자체 제작이다. 본체는 `in_food.py`, `in_food_lounge.py`, `in_food_stage.py`, 그림판 둘(`in-food-atlas.webp` 화단 잎, `in-food-lounge-atlas.webp` 잔가지와 잎, 하운드투스와 격자 천)은 `in_food_atlas.py` 가 셈으로만 그린다. 스캔, 남의 모델, 사진, 상호와 로고는 쓰지 않았다.
 - 모양과 색은 사진을 눈으로만 보고 잡았다(저장하지 않았다): [학생회관 식당](https://place.map.kakao.com/973563067), [자하연식당](https://place.map.kakao.com/16045596), [전망대 식당](https://place.map.kakao.com/27494749), 행정관 커먼즈 [라운지](https://en.snu.ac.kr/snunow/snu_media/news?md=v&bbsidx=177740)와 [렉처홀](https://www.snunews.com/news/articleView.html?idxno=35688), 생활관 라운지는 서울대뉴스 "제4회 On the Lounge" 사진, [방송 스튜디오 개관식](https://www.snu.ac.kr/about/president/news?md=v&bbsidx=121499).
 - 치수는 잰 값이 아니다. 문, 기둥, 앉은 사람과 견준 어림이고, 배식대와 퇴식구, 앰프와 드럼, 스튜디오 카메라와 조명은 흔한 제품 크기로 추정했다. 36동 동아리방은 사진을 찾지 못해 다른 대학 밴드방의 모습으로 추정했다.
+
+### in-art, in-art-upright, in-art-craft, in-art-show, in-art-gym, in-art-pool (예술과 체육 실내, `tools/blender/kit/in_art.py`, `in_craft.py`, `in_gym.py`, `in_pool.py`)
+모두 코드로 만든 자체 제작이다. 스캔, 남의 모델, 사진은 쓰지 않았고 상표와 실제 작품도 없다. 그림판도 없다(색과 재질만).
+사진은 눈으로만 보고 저장하지 않았다. 근거:
+- in-art-pool: 볼트의 두 가지 아치와 당김대, 큰 덕트, 레인 줄과 깃발의 색, 유리 난간은 [포스코스포츠센터 시설 안내](https://spolex.snu.ac.kr/intro/intro01.php), [대학신문 2024.7](https://www.snunews.com/news/articleView.html?idxno=33285), 2024 개수 공사 준공 사진. 볼트 단면(반폭 14.6m, 높이 10.2m 타원)과 아치 사이 2.7m 는 사진 비례로 셈한 추정이다
+- in-art-gym: 이동식 농구대, 탁구대, 핸드볼 골대, 트러스, 관람석 의자의 모양과 색은 [스포츠진흥원 71동 시설 예약](https://athletics.snu.ac.kr/facility/list?sc=y&facility_category_idx=7)과 [서울대뉴스 2023 학위수여식](https://www.snu.ac.kr/snunow/snu_story?md=v&bbsidx=140388). 치수는 경기 규격(백보드 1.80 x 1.05m, 링 3.05m, 탁구대 2.74 x 1.525 x 0.76m, 네트 15.25cm, 핸드볼 골문 3 x 2m)이고 받침과 트러스 두께는 추정이다
+- in-art-craft: 전동 물레, 합판 선반, 이동 선반은 [서울대뉴스 도예실 기사](https://www.snu.ac.kr/snunow/snu_story?md=v&bbsidx=117965). 전기가마는 흔한 앞열기 가마의 크기로 추정했다
+- in-art-show: 49동 계단참과 다섯 줄 난간은 [소와요의 49동 리모델링 안내](https://www.sowayo.kr/snu-building49-remodeling)의 중정 사진. 촬영과 인쇄 장비는 흔한 규격(추정)
+- in-art, in-art-upright: 그랜드 피아노(길이 2.0m), 업라이트 피아노, 보면대, 방음문은 흔한 규격(추정). 방음문의 모양은 음악대학 누리집의 새 연습실 사진

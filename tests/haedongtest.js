@@ -14,7 +14,7 @@ const fs=require("node:fs"),path=require("node:path");
       await p.waitForFunction(id=>window.Rooms?.state().room===id&&Rooms.state().resident&&Rooms.state().calls>0,id);
       const {state,route}=await p.evaluate(()=>({state:Rooms.state(),route:Rooms.check()}));
       assert.ok(!route.spawnBlocked&&!route.unreachable.length);
-      assert.ok(state.calls<145&&state.saved>250);
+      assert.ok(state.calls<60,"few draw calls, "+state.calls);// 되풀이하는 것은 부품 묶음 하나로 그린다
       const dir=process.argv[3];
       if(dir&&dir!=="."){
         fs.mkdirSync(dir,{recursive:true});await p.screenshot({path:path.join(dir,id+".png")});

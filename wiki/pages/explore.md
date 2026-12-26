@@ -16,7 +16,7 @@
 
 | 장소 | 참고한 안내 | 해 볼 일 |
 | --- | --- | --- |
-| [13동 과학교육관 / Physics](https://yj-yu.github.io/gwanak-rpg/?interior=13) | [2017년 서울대 자료](https://eng.snu.ac.kr/communication/notice/notice?bbsidx=441&fileidx=178&md=down)의 106호와 107호 물리 실험실을 바탕으로 장비와 통로를 상상했습니다. Equipment and doorway are fictional. | 진자 파동을 옆에서 보고 옆방에서 빛의 무늬를 금색 눈금에 맞춰 보세요. Watch the pendulums from the side, then match the bright fringes to the gold marks next door. |
+| [13동 과학교육관 / Physics](https://yj-yu.github.io/gwanak-rpg/?interior=13) | [2017년 서울대 자료](https://eng.snu.ac.kr/communication/notice/notice?bbsidx=441&fileidx=178&md=down)의 106호와 107호 물리 실험실을 바탕으로 한 방입니다. 크기와 장비 배치는 상상했습니다. Room size and equipment layout are fictional. | 왼쪽 시연대에서 진자 파동을 옆에서 보고, 오른쪽 시연대에서 빛의 무늬를 금색 눈금에 맞춰 보세요. Watch the pendulums from the side, then match the bright fringes to the gold marks on the right bench. |
 | [920동 사랑채 / Sarangchae](https://yj-yu.github.io/gwanak-rpg/?interior=920), [다인홀 / Dain Hall](https://yj-yu.github.io/gwanak-rpg/?interior=920&floor=-1) | 관악학생생활관 [작은 음악회](https://snudorm.snu.ac.kr/커뮤니티/문화생활/작은-음악회/)와 [다인홀 안내](https://snudorm.snu.ac.kr/생활안내/시설물-예약/다인홀/)를 참고했습니다. 배치와 악기는 창작입니다. The layout and instruments are fictional. | 1층에서 여덟 박자를 만드세요. 핀을 다시 누르면 한 박자 쉽니다. 승강기로 지하 1층에 내려가 조명을 고르고 객석에서 들어 보세요. Compose eight beats upstairs. Tap a pin again for a rest. Take the lift to B1, set the lights and listen from a seat. |
 | [64동 방송영상스튜디오 / Broadcast Studio](https://yj-yu.github.io/gwanak-rpg/?interior=64) | [서울대 개관 소식](https://www.snu.ac.kr/about/president/news?bbsidx=121499&md=v)을 참고했습니다. 세트와 조정실은 창작입니다. The set and control room are fictional. | 관악 모형의 날씨를 고른 뒤 조정실에서 네 번의 지시에 맞춰 진행자와 모형을 비추세요. Choose the weather, then follow four cues to cut between the presenter and the miniature. |
 | [42동 선형시험수조 / Towing Tank](https://yj-yu.github.io/gwanak-rpg/?interior=42) | [조선해양공학과 시설 안내](https://naoe.snu.ac.kr/research/facility)의 수조 크기(110 × 8 m)와 전차 최고 속도(5 m/s)를 참고했습니다. 통로, 관제실과 제동 규칙은 창작입니다. Tank dimensions and speed limit follow the department listing. Layout and braking are fictional. | 모형선을 25 m 선에 멈추고 관제실에서 다시 보세요. Brake at the right moment to stop at 25 m, then replay the tow in the booth. |
@@ -25,7 +25,7 @@
 | [54동 음악대학](https://yj-yu.github.io/gwanak-rpg/?interior=54) | [연습실 공지](https://music.snu.ac.kr/notice/14123?page=1)에 나온 3층 연습실 | 피아노로 짧은 멜로디를 치고 마지막 여덟 음을 다른 속도로 들어 보세요. |
 | [72동 법학도서관](https://yj-yu.github.io/gwanak-rpg/?interior=72) | [층별 안내](https://law.snu.ac.kr/page/location.php)의 2층 신간 연속간행물실과 3층 단행본서고 | 2층에서 단서를 고르고 3층 서가에서 짝을 찾아 도장을 모으세요. |
 | [73동 문화관](https://yj-yu.github.io/gwanak-rpg/?interior=73) | [뉴하우스 공연장 계획](https://culture.snu.ac.kr/spaces/)을 미리 그려 본 공간 | 무대 음악과 조명을 바꾼 뒤 발코니에서 천장 모빌을 올려다보세요. |
-| [200동 꽃비 정원](https://yj-yu.github.io/gwanak-rpg/?interior=200) | [농생대 2층 로비 졸업 포토존](https://cals.snu.ac.kr/board/notice?bbsidx=11431&bm=v&page=15)에서 상상한 유리 정원 | 하늘과 꽃바람을 고르고 포토존에서 3인칭으로 기념사진을 찍으세요. 사진은 이번 방문 동안만 벽에 걸립니다. |
+| [200동 2층 로비](https://yj-yu.github.io/gwanak-rpg/?interior=200) | [농생대 2층 로비 졸업 포토존](https://cals.snu.ac.kr/board/notice?bbsidx=11431&bm=v&page=15)을 옮겨 본 로비. 배치는 상상했습니다 | 배경막의 하늘과 꽃바람을 고르고 꽃 문 앞에서 3인칭으로 기념사진을 찍으세요. 사진은 이번 방문 동안만 벽에 걸립니다. |
 | [303동 해동첨단공학관](https://yj-yu.github.io/gwanak-rpg/?interior=303&floor=3) | [2층 메인홀](https://haec.snu.ac.kr/node/2)과 [3층 304호 대회의실](https://haec.snu.ac.kr/node/3)의 사진과 면적 | 3층에서 파형과 색을 조합해 전송한 뒤 2층 대형 화면에서 확인하세요. |
 | [919동 생활관](https://yj-yu.github.io/gwanak-rpg/?interior=919) | 생활관 23개 동에 배치한 창작 찻집 | 차를 우리고 창밖 하늘이 바뀌는 동안 방명록을 남겨 보세요. |
 

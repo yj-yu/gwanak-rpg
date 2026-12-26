@@ -3,11 +3,11 @@
    규칙이나 옛 모듈이 세운 울타리, 난간, 담, 생울타리, 관목, 나무, 바위, 길가 물건 가운데 실물에 없는 자리를 알려 준다.
    Survey.cut(종류,x,z) 빼야 하는 자리인가. 종류: fence rail wall hedge shrub tree stone prop (답사 자료가 직접 놓은 것은 부르는 쪽에서 묻지 않는다)
    Survey.drain(x,z) 턱 앞 격자 덮개 측구의 폭 m(없으면 0)
-   Survey.pave(x,z) 보도 포장 종류 번호(0 이면 원래대로, 1 mix 2 redbrick 3 grey 4 light 5 granite 6 asphalt 7 concrete 8 deck 9 soil 10 gravel), Survey.walks 포장 줄. ?survey=0 끄기. 점검 tests/survey-unit.cjs */
+   Survey.pave(x,z) 보도 포장 종류 번호(0 이면 원래대로, 1 mix 2 redbrick 3 grey 4 light 5 granite 6 asphalt 7 concrete 8 deck 9 soil 10 gravel), Survey.walks 포장 줄, Survey.lamps 답사로 놓은 등(streetscape.js 가 밤 불빛을 켠다). ?survey=0 끄기. 점검 tests/survey-unit.cjs */
 (function(root){
 "use strict";
 const D=root.SurveyData,off=!D||/[?&]survey=0/.test(root.location?.search||""),C=16;
-const API=root.Survey={off,mask:0,kinds:D?.k||[],paves:D?.t||[],walks:[],cut:()=>false,pave:()=>0,drain:()=>0,lot:()=>false,skips:[],road:()=>undefined,apply(){},hidden:()=>false};
+const API=root.Survey={off,mask:0,kinds:D?.k||[],paves:D?.t||[],walks:[],lamps:[],cut:()=>false,pave:()=>0,drain:()=>0,lot:()=>false,skips:[],road:()=>undefined,apply(){},hidden:()=>false};
 if(off)return;
 const line=f=>{const o=[];let x=0,z=0;for(let i=0;i<f.length;i+=2){x+=f[i];z+=f[i+1];o.push([x/10,z/10]);}return o;};
 const key=(i,j)=>i*8192+j,BIT=Object.fromEntries(D.k.map((k,i)=>[k,1<<i]));
@@ -28,5 +28,6 @@ API.apply=map=>{for(const [r,w] of D.ways||[])if(map.r[r])map.r[r].width=w;// �
   for(const i of D.gone||[])if(map.b[i])map.b[i].p=[];// 지도에는 있지만 실물에 없는 건물: 외곽선을 비워 세우지 않는다(번호는 그대로)
   for(const [r,f] of D.paths||[])if(map.r[r])map.r[r].displayPath=line(f);};
 API.cut=(k,x,z)=>{const b=typeof k==="number"?k:BIT[k]||0;return (API.mask&b)!==0&&hit(CUT,x,z,v=>(v&b)!==0)!==0;};
+for(let i=0,L=D.lamps||[];i<L.length;i+=3)API.lamps.push([L[i]/10,L[i+1]/10,L[i+2]/10]);// 답사로 놓은 등의 머리 [x,z,높이]
 API.pave=(x,z)=>WALK.size?hit(WALK,x,z,()=>true):0;API.walks=D.walks.map(([t,w,f])=>({t,w:w/10,p:line(f)}));
 })(typeof window==="undefined"?globalThis:window);
