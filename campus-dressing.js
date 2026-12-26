@@ -73,6 +73,10 @@ function clear(x,z,o){
   l=AH.get(k);if(l)for(const a of l)if(pip(x,z,a.p))return false;return true;}
 const TREE_OK={b:2,r:1.5,w:1,d:3},PLANT_OK={b:.7,r:.5,w:.4,d:3},PROP_OK={b:.35,r:.35,w:.25,d:3};
 API.clear=(x,z)=>!!BH&&clear(x,z,TREE_OK);
+/* 로드뷰로 본 나무: 보도 안 가로수 구덩이와 턱 바로 뒤에도 서 있으니 차도, 건물, 출입구, 보행로 한가운데만 비운다 */
+const treeSeen=(x,z)=>{const W=window.Roads;for(let k=0;k<5;k++){const r=k?.4:0,a=k*Math.PI/2;if(W?.isRoad?.(x+Math.cos(a)*r,z+Math.sin(a)*r))return false;}
+  if(bldDist(x,z,.8)<.8||G.buildingAt(x,z,0))return false;const k=key(x,z);let l=PH.get(k);if(l)for(const [a,b,w] of l)if(seg(x,z,a,b)<Math.min(.7,w*.6))return false;
+  l=DH.get(k);if(l)for(const p of l)if(Math.hypot(p[0]-x,p[1]-z)<2)return false;return true;};
 
 /* ───────── 2) 재질: 텍스처 배열(바닥, 벽, 옥상 공용), 잎 아틀라스 ───────── */
 const U={gwDA:{value:null},uSnow:{value:0},uFar:{value:Q.ground},gwTime:null,gwWind:null};
@@ -90,7 +94,7 @@ async function materials(){
   const W=window.GFX&&GFX.wind;U.gwTime=W?W.gwTime:{value:0};U.gwWind=W?W.gwWind:{value:new T.Vector4(.8,.6,.3,0)};
   const own=(m,name,fn)=>{m.name=name;m.userData.gwTree=1;/* render, gfx-plus 가 나무 바람이나 웅덩이 고리를 덧붙이지 않게 */m.onBeforeCompile=fn;m.customProgramCacheKey=()=>name+"3";return m;};
   // 바닥 데칼: color = (가장자리 0~1, 층, 부드러움), uv = m
-  mGround=own(new T.MeshLambertMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4}),"dress-ground",s=>{Object.assign(s.uniforms,{gwDA:U.gwDA,uSnow:U.uSnow,uFar:U.uFar});
+  mGround=own(new T.MeshLambertMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6}),"dress-ground",s=>{Object.assign(s.uniforms,{gwDA:U.gwDA,uSnow:U.uSnow,uFar:U.uFar});
     s.vertexShader="attribute vec3 aG;attribute vec2 aUv;varying vec3 vG;varying vec2 vQ;varying float vD;\n"+s.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\nvG=aG;vQ=aUv;vD=length(mvPosition.xyz);");
     s.fragmentShader=DA+"uniform float uFar;varying vec3 vG;varying vec2 vQ;varying float vD;\n"+s.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
 { float l=floor(vG.y+.5);vec3 t=texture(gwDA,vec3(vQ,l)).rgb;vec3 t2=texture(gwDA,vec3(vQ.yx*.137+.31,l)).rgb;float m=dot(t2,vec3(.33)),k=dot(t,vec3(.33));
@@ -269,9 +273,23 @@ const PROPS={
 function prop(t,x,z,yaw){const flat=t==="manhole";if(!flat){const s=nudge(x,z,2,(a,b)=>clear(a,b,PROP_OK));if(!s){cnt("propSkip");return;}[x,z]=s;}else if(G.buildingAt(x,z,0))return;
   // 벤치, 상자, 안내판, 쓰레기통, 거치대는 블렌더 부품으로(kit-yard.js). 부품을 못 받으면 옛 모양을 그린다
   const old=()=>{const b=new Bag();PROPS[t](b,frame(x,sy(x,z)+(flat?.008:0),z,yaw));addSolid(x,z,b);};if(!window.KitYard?.prop(t,x,z,yaw,old))old();cnt("props");}
+/* 답사로 적은 계단: [재료,아래 x,z,위 x,z,폭,단 수,난간,옆막이]. 몸체는 여기서 상자로, 디딤판과 난간은 부품 상자(kit-rail.js)가 */
+const STAIR=["granite","conc","deck","stone"],SRL=["none","ssbar","ssbal","hand","bal","timber"],STC=["#cbc8c1","#b7b3aa","#7a5442","#b0aa9e"];
+function stair([ti,ax,az,bx,bz,W,n,rl,side]){const a=[ax/10,az/10],b=[bx/10,bz/10],w=W/10,L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.6||G.buildingAt((a[0]+b[0])/2,(a[1]+b[1])/2,0))return;
+  const ya=gy(...a);let yb=gy(...b);n=n||Math.max(1,Math.round(Math.abs(yb-ya)/.15));let rise=(yb-ya)/n;if(rise<.09||rise>.21){rise=Math.max(.12,Math.min(.18,rise));yb=ya+rise*n;}
+  const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L,d=L/n,bag=new Bag(),yaw=Math.atan2(uz,ux)*180/Math.PI,steps=[];
+  for(let k=0;k<n;k++){const t=(k+.5)*d,f=frame(a[0]+ux*t,ya-.35,a[1]+uz*t,yaw),h=.35+(k+1)*rise;bag.box(f,0,0,0,d,h,w,STC[ti],ti===2?-1:L_STEP,1.2);steps.push({t0:k*d,t1:(k+1)*d,y:[ya+(k+1)*rise,ya+(k+1)*rise],r:rise});}
+  if(side)for(const s of [1,-1]){const o=(w/2+.09)*s,p=(t,y)=>[a[0]+ux*t-uz*o,y,a[1]+uz*t+ux*o];bag.bar(p(-.05,ya-.25),p(L,yb-.25),.18,.40,ti===2?"#6b4a3a":"#bfbbb2");}
+  addSolid((a[0]+b[0])/2,(a[1]+b[1])/2,bag);window.KitRail?.steps?.({a,b,ux,uz,L,W:w,ya,yb,steps,tag:ti===2?"wood":ti===1?"concrete":"",stone:ti!==1&&ti!==2},SRL[rl]);cnt("stairs");}
+const L_STEP=-1;
 /* 답사로 적은 길가 물건 하나씩: {부품:[[x,z,yaw,크기 %,색]...]}. 묶음은 이미 받은 것을 같이 쓴다 */
 function* parts(fam,list){if(!window.Kit||Kit.off)return;if(fam==="green"){if(KG)for(const sp in list)for(const [X,Z,yaw,s] of list[sp]){KG.bush(sp,X/10,sy(X/10,Z/10),Z/10,{k:s?s/100:1,yaw:yaw*Math.PI/180});cnt("survey");}return;}const my=gen;let ok=false,f=null;Kit.load(fam).then(v=>{ok=true;f=v;});for(let i=0;i<4000&&!ok;i++){yield;if(my!==gen)return;}if(!f)return;const B=Kit.batch(fam);let n=0;
-  for(const id in list)for(const [X,Z,yaw,s,c] of list[id]){const x=X/10,z=Z/10,h=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1,o={yaw:Math.PI-yaw*Math.PI/180+(h-.5)*.03,age:.2+h*.45,keep:1};if(s)o.s=s/100;if(c!=null&&c>=0)o.c=c;B.put(id,x,sy(x,z),z,o);cnt("survey");if(++n%24===0)yield;}KP.push(B);}
+  for(const id in list){const p=f.parts[f.idx.get(id)];if(!p)continue;const b=p.box,W=b[3]-b[0],H=b[4]-Math.max(0,b[1]),D=b[5]-b[2],plate=PLATE.test(id);
+    for(const [X,Z,yaw,s,c] of list[id]){const x=X/10,z=Z/10,h=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1,k=s?s/100:1,o={yaw:Math.PI-yaw*Math.PI/180+(h-.5)*.03,age:.2+h*.45,keep:1};
+      // 늘어나는 부품은 크기를 m 로 받으므로 원래 크기에 배율을 곱한다. 표지판 판은 기둥 위 높이에 단다
+      if(p.mode)o.size=id==="sign-post"?[.1,2.6*k,1]:p.mode===1?[W*k,1,1]:p.mode===2?[W*k,H*k,1]:[W*k,H*k,D*k];else if(s)o.s=k;if(c!=null&&c>=0)o.c=c;
+      if(plate)o.wall=true;B.put(id,x,sy(x,z)+(plate?2.25:id==="gate-arm"?1:0),z,o);cnt("survey");if(++n%24===0)yield;}}KP.push(B);}
+const PLATE=/^sign-(back|cross|child|bump|speed30|nopark|noentry|stop|oneway|parking|nosmoke)$/;
 const KP=[];
 function nudge(x,z,max,ok){if(ok(x,z))return [x,z];for(let r=.5;r<=max;r+=.5)for(let k=0;k<8;k++){const a=k*Math.PI/4+r,X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r;if(ok(X,Z))return [X,Z];}return null;}
 
@@ -280,7 +298,7 @@ const GC=200,SOFT=new Set([0,1,2,3,4,8]),TILE=[2.4,1.7,1.7,1.3,1.8,1.7,3.2,2.2,3
 function* ground(list){const cells=new Map();
   const cell=(x,z)=>{const k=Math.floor(x/GC)+","+Math.floor(z/GC);let c=cells.get(k);if(!c)cells.set(k,c={x:(Math.floor(x/GC)+.5)*GC,z:(Math.floor(z/GC)+.5)*GC,q:[]});return c;};
   for(const [ti,f] of list){const P0=poly(f),bb=box2(P0);if(area(P0)<1)continue;let per=0,best=0,ang=0;for(let i=0,j=P0.length-1;i<P0.length;j=i++){const l=Math.hypot(P0[i][0]-P0[j][0],P0[i][1]-P0[j][1]);per+=l;if(l>best){best=l;ang=Math.atan2(P0[i][1]-P0[j][1],P0[i][0]-P0[j][0]);}}
-    const wide=2*area(P0)/per,soft=SOFT.has(ti),step=soft?Math.max(.6,Math.min(2.4,wide/3))*Q.step:2.4*Q.step,feather=Math.min(1.1,wide/3),ca=Math.cos(ang)/TILE[ti],sa=Math.sin(ang)/TILE[ti];
+    const wide=2*area(P0)/per,soft=SOFT.has(ti),step=soft?Math.max(.6,Math.min(2.4,wide/3))*Q.step:1.6*Q.step,feather=Math.min(1.1,wide/3),ca=Math.cos(ang)/TILE[ti],sa=Math.sin(ang)/TILE[ti];
     const uv=(x,z)=>[x*ca+z*sa,-x*sa+z*ca],i0=Math.floor(bb[0]/step),i1=Math.ceil(bb[2]/step),j0=Math.floor(bb[1]/step),j1=Math.ceil(bb[3]/step);
     if(soft){const W=i1-i0+1,H=j1-j0+1,al=new Float32Array(W*H);
       for(let j=0;j<H;j++){for(let i=0;i<W;i++){const x=(i0+i)*step,z=(j0+j)*step;if(!pip(x,z,P0)||R.isRoad(x,z)||R.isSidewalk(x,z))continue;al[j*W+i]=Math.max(.03,Math.min(1,edge(x,z,P0)/feather));}yield;}
@@ -380,7 +398,7 @@ function* buildRoof(job){if(job.fine){job.done=true;const b=job.b,g=yield* roofG
 /* ───────── 7) 구역 짓기 ───────── */
 const share=()=>{P.broadFar.dirty=P.broad.dirty=P.pineFar.dirty=P.pine.dirty=P.hedge.dirty=P.hedgeLeaf.dirty=P.shrub.dirty=P.shrubLeaf.dirty=true;};
 function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.now();
-  for(const [s,f] of Object.entries(J.trees||{})){let x=0,q=0;const si=SP.indexOf(s);for(let i=0;i<f.length;i+=3){x+=f[i];q+=f[i+1];if(treeNear(x/10,q/10,2.6)){cnt("treeHave");continue;}const p=nudge(x/10,q/10,2.5,(a,b)=>clear(a,b,TREE_OK));if(!p){cnt("treeSkip");continue;}plantTree(si,p[0],p[1],f[i+2]/10,0,rnd);if(i%45===0)yield;}}
+  for(const [L,near,ok] of [[J.seenTrees,1.6,treeSeen],[J.trees,2.6,(a,b)=>clear(a,b,TREE_OK)]])for(const [s,f] of Object.entries(L||{})){let x=0,q=0;const si=SP.indexOf(s);for(let i=0;i<f.length;i+=3){x+=f[i];q+=f[i+1];if(treeNear(x/10,q/10,near)){cnt("treeHave");continue;}const p=nudge(x/10,q/10,2.5,ok);if(!p){cnt("treeSkip");continue;}plantTree(si,p[0],p[1],f[i+2]/10,0,rnd);if(i%45===0)yield;}}
   share();yield;
   for(const [sp,mix,h0,h1,g10,f] of J.groves||[]){const P0=poly(f),bb=box2(P0),A0=area(P0),gap=Math.max(3,g10/10)*(Q.keep<1?1/Math.sqrt(Q.keep):1),n=Math.min(40000,Math.ceil(A0/(gap*gap)*4.5));const sum=mix.reduce((a,b)=>a+b,0)||1;
     for(let i=0;i<n;i++){if(i%24===0){yield;if(my!==gen)return;}const x=bb[0]+rnd()*(bb[2]-bb[0]),q=bb[1]+rnd()*(bb[3]-bb[1]);if(!pip(x,q,P0)||treeNear(x,q,gap*.82)||!clear(x,q,TREE_OK)||window.Survey?.cut("tree",x,q))continue;
@@ -394,6 +412,7 @@ function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.no
   const sv=!!J.survey,tint=c=>c==null||c<0?undefined:c;
   for(const [t,h,f,c,top,on] of J.walls||[]){wall(WT[t],h/10,poly(f),{survey:sv,c:tint(c),top:TOP[top||0],fence:on?{t:FT[on[0]],h:on[1]/10,c:tint(on[2])}:null});yield;}
   for(const [t,h,f,c,base] of J.fences||[]){fence(FT[t],h/10,poly(f),{survey:sv,c:tint(c),base:(base||0)/10});yield;}
+  for(const s of J.stairs||[]){stair(s);yield;}
   for(const fam in J.kit||{})yield* parts(fam,J.kit[fam]);for(const p of J.props||[]){prop(PT[p[0]],p[1]/10,p[2]/10,p[3]);yield;}
   if(my!==gen)return;
   for(const [d,[base,items,garden]] of Object.entries(J.roofs||{})){const b=G.BYDONG.get(d);if(!b||roofQ.some(q=>q.b===b))continue;roofQ.push({d,b,base:RB[base],items:items.map(i=>[RI[i[0]],i[1]/10,i[2]/10,i[3]/10,i[4]/10,i[5]/10,i[6]]),garden:garden.map(poly),tries:0,next:0});}

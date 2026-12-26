@@ -16,6 +16,7 @@ GT=['soil','ivy','leaf','gravel','mulch','paver','concrete','deck','worn','aspha
 WT=['stone','concrete','block','rubble','form','liner','brick','gabion','boulder','render']
 FT=['greenmesh','rail','guardrail','link','iron','bal','flat','ssbar','ssbal','glass','timber','rope','cable','open','design','panel']
 TOP=['auto','granite','conc','tile','none'];CUT=['fence','rail','wall','hedge','shrub','tree','stone','prop']
+ST=['granite','conc','deck','stone'];RL=['none','ssbar','ssbal','hand','bal','timber']
 WK=['mix','redbrick','grey','light','granite','asphalt','concrete','deck','soil','gravel']
 RB=['green','grey','white','gravel','metal','brown'];RI=['hvac','tank','stair','solar','duct','fan','skylight']
 PT=['pole','sign','bin','manhole','bollard','vent','box','cone','bench','bikerack']
@@ -87,7 +88,7 @@ def check(J,size):
         J[key]=out
     none=lambda v:None
     need(J.get('zone') and J.get('src'),'zone, src 필요');need(size<60000,'60KB 이하로')
-    keep('trees',lambda t:t[0] in SP and num(*t[1:4]) and 2<=t[3]<=25,lambda t:'건물 안' if bld(t[1],t[2]) else '차도 위' if road(t[1],t[2],.3) else None)
+    keep('trees',lambda t:t[0] in SP and num(*t[1:4]) and 2<=t[3]<=25 and t[4:] in ([],[1]),lambda t:'건물 안' if bld(t[1],t[2]) else '차도 위' if road(t[1],t[2],.3) else None)
     keep('groves',lambda g:g['sp'] and set(g['sp'])<=set(SP) and poly(g['p'],3) and g.get('gap',4)>=3 and num(*g.get('h',[8,12])),none)
     keep('hedges',lambda h:h['sp'] in HS and poly(h['p'],2),lambda h:(lambda l:f'{"건물 안" if bld(*l[0]) else "차도 위"} {l[0]}' if len(l)*2>len(h['p']) else None)([p for p in h['p'] if bld(*p) or road(*p)]))
     keep('shrubs',lambda h:h['sp'] in HS and poly(h['p'],3),none);keep('ground',lambda h:h['t'] in GT and poly(h['p'],3),none)
@@ -101,6 +102,7 @@ def check(J,size):
     keep('walls',lambda w:w['t'] in WT and .15<=w['h']<=12 and poly(w['p'],2) and col(w.get('c')) and w.get('top','auto') in TOP and (not w.get('fence') or fence(w['fence'])),none)
     keep('fences',lambda w:poly(w['p'],2) and fence(w),line)
     keep('cut',lambda c:c['k'] and set(c['k'])<=set(CUT) and poly(c['p'],2) and .5<=c.get('w',3)<=20,none)
+    keep('stairs',lambda s:s['t'] in ST and poly([s['a'],s['b']],2) and .6<=s['w']<=30 and 0<=s.get('n',0)<=80 and s.get('rail','none') in RL and .8<=math.dist(s['a'],s['b'])<=40,lambda s:'건물 안' if bld(*s['a']) and bld(*s['b']) else None)
     keep('roads',lambda q:isinstance(q['r'],int) and 0<=q['r']<len(D['r']) and D['r'][q['r']]['t'] in WD and 1.5<=q['half']<=12 and all(0<=q.get(k,0)<=8 for k in ('left','right')) and 0<=q.get('lanes',0)<=8 and 0<=q.get('parking',0)<=3 and (not q.get('p') or poly(q['p'],2)),lambda q:moved(q) if q.get('p') else None)
     keep('walks',lambda w:w['t'] in WK and poly(w['p'],2) and .8<=w.get('w',2.5)<=30,none)
     def part(p):return isinstance(p,list) and 4<=len(p)<=5 and p[0] in PARTS and num(*p[1:4]) and (len(p)<5 or isinstance(p[4],dict) and col(p[4].get('c')) and num(p[4].get('s',1)))
@@ -136,6 +138,25 @@ def kit(L):
         e=p[4] if len(p)>4 else {}
         o.setdefault(PARTS[p[0]],{}).setdefault(p[0],[]).append([i10(p[1]),i10(p[2]),round(p[3])]+tail(round(e.get('s',1)*100) if e.get('s',1)!=1 else 0,rgb(e.get('c'))))
     return o
+def twins(roads):
+    """답사한 길의 보도와 겹쳐 따로 적힌 보행로 번호: 길이의 8할 넘게 그 보도 띠 안을 나란히 지나는 것"""
+    o=set()
+    for q in roads:
+        P=q.get('p') or D['r'][q['r']]['p'];seg=[(a,b) for a,b in zip(P,P[1:]) if math.dist(a,b)>.01];lo=min(p[0] for p in P)-20;hi=max(p[0] for p in P)+20;lz=min(p[1] for p in P)-20;hz=max(p[1] for p in P)+20
+        for i,w in enumerate(D['r']):
+            if w['t'] not in ('footway','path','pedestrian') or w.get('tu') or i in o or not all(lo<c[0]<hi and lz<c[1]<hz for c in w['p']):continue
+            s=[(a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n) for a,b in zip(w['p'],w['p'][1:]) for n in [max(1,int(math.dist(a,b)/3))] for k in range(n)]
+            if len(s)<6:continue
+            hit=0
+            for x,z in s:
+                m=(1e9,0)
+                for a,b in seg:
+                    dx,dz=b[0]-a[0],b[1]-a[1];L=math.hypot(dx,dz);t=max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/L/L));d=math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)
+                    if d<m[0]:m=(d,((x-a[0])*-dz+(z-a[1])*dx)/L)  # 양수면 오른쪽
+                width=q.get('right' if m[1]>0 else 'left',2.8)
+                if width and q['half']-1<m[0]<q['half']+width+1.4:hit+=1
+            if hit/len(s)>.8:o.add(i)
+    return sorted(o)
 def survey(all):
     # 뺄 것: [종류 비트, 폭 dm, 줄], 포장: [종류, 폭 dm, 줄]
     c=[[sum(1<<CUT.index(k) for k in set(q['k'])),i10(q.get('w',3)),flat(q['p'])] for J in all for q in J.get('cut',[])]
@@ -144,15 +165,17 @@ def survey(all):
     c+=[[3,24,flat(q['p'])] for J in seen for q in J['fences']]+[[7,26,flat(q['p'])] for J in seen for q in J['walls']]
     w=[[WK.index(q['t']),i10(q.get('w',2.5)),flat(q['p'])] for J in all for q in J.get('walks',[])]
     return ('/* 로드뷰 답사로 적은 뺄 것과 보도 포장. tools/dressing_build.py 생성물이라 손대지 않는다(자료는 dressing/src). 읽는 쪽은 survey.js */\n'
-      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'roads':[[q['r'],i10(q['half']),i10(q['left']) if 'left' in q else -1,i10(q['right']) if 'right' in q else -1]+tail(q.get('lanes',0),i10(q.get('parking',0))) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[]) if q.get('p')]},separators=(',',':'))+';\n')
+      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'roads':[[q['r'],i10(q['half']),i10(q['left']) if 'left' in q else -1,i10(q['right']) if 'right' in q else -1]+tail(q.get('lanes',0),i10(q.get('parking',0))) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[]) if q.get('p')],'hide':twins([q for J in all for q in J.get('roads',[])])},separators=(',',':'))+';\n')
 def pack(J):
-    T={}
-    for s,x,z,h in sorted(J['trees'],key=lambda t:(t[0],t[1],t[2])):T.setdefault(s,[]).append((i10(x),i10(z),i10(h)))
-    for s,l in T.items():
-        a=b=0;o=[]
-        for x,z,h in l:o+=[x-a,z-b,h];a,b=x,z
-        T[s]=o
-    o={'v':2,'zone':J['zone'],'trees':T,
+    def rows(l):
+        T={}
+        for t in sorted(l,key=lambda t:(t[0],t[1],t[2])):T.setdefault(t[0],[]).append((i10(t[1]),i10(t[2]),i10(t[3])))
+        for s,l in T.items():
+            a=b=0;o=[]
+            for x,z,h in l:o+=[x-a,z-b,h];a,b=x,z
+            T[s]=o
+        return T
+    o={'v':2,'zone':J['zone'],'trees':rows(t for t in J['trees'] if not t[4:]),'seenTrees':rows(t for t in J['trees'] if t[4:]),
      'groves':[[[SP.index(s) for s in g['sp']],[round(m*100) for m in g.get('mix',[1/len(g['sp'])]*len(g['sp']))],i10(g.get('h',[8,12])[0]),i10(g.get('h',[8,12])[1]),i10(g.get('gap',4.5)),flat(g['p'])] for g in J['groves']],
      'hedges':[[HS.index(h['sp']),i10(h.get('h',.7)),i10(h.get('w',.8)),flat(h['p'])] for h in J['hedges']],
      'shrubs':[[HS.index(h['sp']),i10(h.get('gap',1.2)),i10(h.get('h',0)),flat(h['p'])] for h in J['shrubs']],
@@ -161,6 +184,7 @@ def pack(J):
      'carRows':[[i10(c['a'][0]),i10(c['a'][1]),i10(c['b'][0]),i10(c['b'][1]),round(c['yaw']),int(c['n']),round(c.get('fill',.7)*100)] for c in J['carRows']],
      'walls':[[WT.index(w['t']),i10(w['h']),flat(w['p'])]+tail(rgb(w.get('c')),TOP.index(w.get('top','auto')),[FT.index(w['fence']['t']),i10(w['fence'].get('h',1.1)),rgb(w['fence'].get('c'))] if w.get('fence') else 0) for w in J['walls']],
      'fences':[[FT.index(w['t']),i10(w.get('h',1.2)),flat(w['p'])]+tail(rgb(w.get('c')),i10(w.get('base',0))) for w in J['fences']],
+     'stairs':[[ST.index(s['t']),i10(s['a'][0]),i10(s['a'][1]),i10(s['b'][0]),i10(s['b'][1]),i10(s['w']),s.get('n',0),RL.index(s.get('rail','none')),1 if s.get('side',True) else 0] for s in J['stairs']],
      'kit':kit(J['kit']),'survey':1 if J.get('survey') or J['cut'] or J['walks'] or J['kit'] else 0,
      'roofs':{d:[RB.index(r['base']) if r['base'] else -1,[[RI.index(i[0])]+[i10(v) for v in i[1:6]]+[round(i[6])] for i in r['items']],[flat(g) for g in r['garden']]] for d,r in J['roofs'].items()},
      'props':[[PT.index(p[0]),i10(p[1]),i10(p[2]),round(p[3])] for p in J['props']]}

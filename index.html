@@ -626,7 +626,7 @@ function groundWalkway(road,i){
   const tag=surveyWays[i]||{};
   // A mapped crossing also includes the approach between the carriageway and the sidewalk.
   // Its ground-level paving sits under the raised street, paint and kerbs.
-  return !road.tu&&(!tag.bridge||tag.bridge==="no")&&tag.area!=="yes";
+  return !road.tu&&(!tag.bridge||tag.bridge==="no")&&tag.area!=="yes"&&!window.Survey?.hidden?.(i);
 }
 function isDirtTrail(road,i){
   return groundWalkway(road,i)&&/^(footway|path|track|pedestrian)$/.test(road.t)&&trailSurfaces.has(walkwaySurface(road,i));
@@ -640,7 +640,7 @@ window.CampusWalkways={width:walkwayWidth,surface:walkwaySurface,isDirtTrail,pav
 const modelTrails=new URLSearchParams(location.search).get("roads")!=="0",miniTrails=new Map();
 for(let i=0;i<D.r.length;i++){
   const r=D.r[i],tag=surveyWays[i]||{};
-  if(r.tu||!walkwayWidths[r.t]||tag.footway==="crossing")continue;
+  if(r.tu||!walkwayWidths[r.t]||tag.footway==="crossing"||window.Survey?.hidden?.(i))continue;
   const surface=walkwaySurface(r,i),paving=pavedSurface(r,i),plaza=tag.area==="yes"&&r.t==="pedestrian"&&!tag.bridge;
   if(modelTrails&&(isDirtTrail(r,i)||paving||plaza)){
     // Draw modelled paths on the minimap without baking a blurry fringe onto the terrain.
