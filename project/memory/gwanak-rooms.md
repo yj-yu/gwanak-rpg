@@ -24,3 +24,12 @@ Related: [[gwanak-clubs]] [[gwanak-snupi]]
 - `Rooms.prepare(def)`: 부품과 빛을 받고, 방을 8ms 씩 끊어 짓고(build 가 function* 이면 yield 마다), 셰이더를 미리 컴파일한 뒤 연다. 그동안 캠퍼스 화면은 계속 움직인다.
 - 부품 무대: 방은 렌더러가 따로라 `Kit.stage(renderer,scene,...)` 로 묶음을 새로 올린다. 실내에서는 KIT_IN 으로 빗물 자국과 흙때를 끈다.
 - 사진 자료는 눈으로만 보고 사실(크기, 재료, 색, 배치)만 옮겼다. 작품, 유물, 책 표지, 상호는 지어낸 것이다.
+### 강의실과 연구 묶음(room-lecture, atrium, slab, haedong, physics, pharmacy, tank, observatory, bloom)
+- `room-lecture.js`: 동 번호로 네 종류를 고른다. 평면(302동 사진의 연두 비닐 바닥, 흰 접이 책상, 검은 그물 의자), 옛 강의실(1970~80년대 동, 수강 의자와 녹칠판), 세미나실(작은 연구동), 계단식(HALLS 표, 수강편람에서 그 동의 가장 큰 방에 가까운 좌석 수). 재료는 2023~2026년 서울대 강의실 시공 사진에서 읽었고, 어느 동이 어느 재료인지는 8동(두산인문관 101호)과 140동 말고는 어림이다.
+- `room-atrium.js`: 바깥 재료와 지은 때로 세 종류(old, brick, glass). 실내 사진은 구하지 못해 크기와 배치는 어림.
+- 두 파일은 구운 빛을 모양마다 하나씩 나눠 쓴다(`def.light`). 자리 난수(`place`)는 모양 이름에서, 색 난수(`random`)는 동 번호에서 나온다. 책상이나 물건 자리에 `random` 을 쓰면 다른 동에서 그림자가 어긋난다. 배치를 고치면 그 모양의 대표 동으로 다시 굽는다.
+  - 강의실: flat 302, old 3, seminar 141, perf-104 8, maple-104 101, maple-135 201, maple-171 26, walnut-117 14, walnut-153 43, green-135 16, green-171 28, felt-78 140, felt-171 942 (예: `bake.py 302:lecture`)
+  - 로비: atrium-old `50:general`, atrium-brick `138:general`, atrium-glass `4:general`
+- 등 세기 어림: 판등 1, 폭 5cm 줄등 2.6 안팎, 지름 13cm 매입등 6~9. 줄등은 `c.lamp` 의 `ry` 를 기구의 yaw 와 같게 준다(빠뜨리면 90도 돌아가 벽을 뚫는다).
+- 사진으로 맞춘 방: 303동 메인홀(canadawood.org 2024-06, daum 뉴스 20240425), 301동 S-Lab(cse.snu.ac.kr 시설 안내), 42동 예인수조(naoe.snu.ac.kr 시설 안내), 21동 1층 약학박물관(medipana 2023, 상설전시 안내). 사진이 없어 어림한 방: 303동 304호(크기와 좌석 수만 확인), 301동 417호(20석만 확인), 21동 3층과 4층, 46동 돔 안, 13동 실험실, 200동 로비.
+- 13동 진자는 실제 시연 기구 크기(폭 1.6m)이고 60초에 36~47번 흔들리는 길이다. 시험(indoor-routing)이 이 식을 그대로 잰다.
