@@ -381,6 +381,40 @@ function details(F,Tm,b,key,P,y,top){
       cylinder(F,Tm,q,.21,ground,y+SPEC[key].fh+.08,TL.WHITE_END,TR.W);
     }
     s.slab(0,w,-.02,1.19,y+SPEC[key].fh-.18,.21,TR.LG);
+    // 2026-07 로드뷰: 서쪽 길 면은 북쪽 40%가 창 거의 없는 짙은 회갈색 벽돌이고, 나머지 위 네 층은 청록 창과 회색 판 기둥, 그 밑은 벽돌에 긴 청록 띠창 하나.
+    // 벽돌에는 두꺼운 흰 돌 테를 두른 가로 틈창 세 개와 흰 문틀의 쌍여닫이문, 세로 홈통이 붙는다.
+    const q=facade(F,Tm,P,[-.92,.39]),north=q.at(0)[1]<q.at(q.w)[1],W=q.w,fh=SPEC[key].fh;
+    const X=(a,b)=>north?[W*a,W*b]:[W*(1-b),W*(1-a)];
+    const face=(a,b,y0,h,d,tile,bays)=>{const [l,r]=X(a,b);q.panel(l,r,y0,h,d,tile,bays);};
+    const bar=(a,b,d0,d1,y0,h,trim)=>{const [l,r]=X(a,b);q.slab(l,r,d0,d1,y0,h,trim);};
+    const foot=t=>gh(...q.at(north?W*t:W*(1-t),.8));
+    const low=Math.min(foot(.02),foot(.2),foot(.4),foot(.7),foot(.98))-.6,D=.44;
+    // 회갈색 벽돌 칸이 따로 없어 137동 창 칸(CampusFacades60 의 language)에서 창 아래 벽돌 허리만 잘라 어둡게 쓴다
+    const brick=(a,b,y0,y1)=>{
+      const [l,r]=X(a,b),cols=Math.max(1,Math.round((r-l)/3.4)),rows=Math.max(1,Math.round((y1-y0)/.78)),[p,c]=[q.at(l,D),q.at(r,D)],ux=(c[0]-p[0])/(r-l),uz=(c[1]-p[1])/(r-l),n=[-.923,.385];
+      for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+        const V=(u,v)=>{const s=(r-l)*(i+u)/cols,t=tileUV(66,.02+.96*u,.012+.19*v);return [p[0]+ux*s,y0+(y1-y0)*(j+v)/rows,p[1]+uz*s,n[0],0,n[1],t[0],t[1],.66,0,0];};
+        quad(F,V(0,0),V(1,0),V(1,1),V(0,1));
+      }
+    };
+    brick(0,.4,low,top);
+    bar(.396,.404,0,D+.01,low,top-low,TR.BR);
+    bar(.328,.333,D,D+.09,low,top-low,TR.DG);
+    for(const [a,b,f] of [[.06,.17,3.45],[.205,.315,2.55],[.02,.10,1.75]]){
+      const y0=y+fh*f;
+      bar(a,b,D-.1,D+.34,y0,.16,TR.LG);bar(a,b,D-.1,D+.34,y0+1.0,.16,TR.LG);
+      for(const u of [a+.004,b-.004])bar(u-.004,u+.004,D-.1,D+.34,y0,1.16,TR.LG);
+      face(a+.006,b-.006,y0+.16,.84,D+.04,TL.GBL,1);
+    }
+    const door=foot(.27)+.05;
+    face(.235,.305,door,2.3,D+.05,TL.GCL,1);
+    for(const u of [.235,.27,.305])bar(u-.003,u+.003,D,D+.13,door,2.3,TR.W);
+    bar(.228,.312,D-.05,D+.42,door+2.3,.55,TR.W);
+    // 띠창 아래 벽돌 허리와 위 네 층의 회색 판 기둥, 창턱 띠
+    brick(.4,.80,low,y+fh*.28);
+    brick(.4,.80,y+fh*.80,y+fh*.98);
+    for(let j=0;j<=6;j++){const u=.404+.594*j/6;bar(u-.011,u+.011,.05,D+.16,y+fh*.98,top-y-fh*.98,TR.LG);}
+    for(let f=1;f<SPEC[key].fl;f++)bar(.40,1,.05,D+.02,y+fh*f-.08,.92,TR.LG);
   }else if(key==="201"){
     const e=edgeFacing(P,[0,-1]),s=streetFacade(F,Tm,e.a,e.c,e.n),w=s.w;
     // The service facade has two rectangular grilles low in the stone wall.
