@@ -817,20 +817,6 @@ def cconc(b, lod):
     b.lathe([(0, -.055), (.085, -.048), (.115, -.022), (.120, 0)] if lod < 2 else [(0, -.05), (.11, 0)], n, mat="lamp", color="#fff0d2", caps="none"); b.anchor()
 
 
-@W("sign-exit", size="XS", cast=False)
-def sexit(b, lod):
-    """비상구 유도등 360 x 180. 원점은 아래 가운데"""
-    g, w = "#0c8f4c", "#eef6f0"; b.box(.38, .05, .20, (0, -.025, 0), mat="plastic", color="#e6e8e5", bevel=.006 if lod == 0 else 0, open="+y"); y = -.0505
-    b.quad((-.18, y, .01), (.18, y, .01), (.18, y, .19), (-.18, y, .19), "lamp", g)
-    if lod == 2: b.quad((-.03, y-.001, .04), (.05, y-.001, .04), (.05, y-.001, .165), (-.03, y-.001, .165), "lamp", w); return
-    P = lambda pts, col, d: b.raw([(x/100-.18, y-d, z/100+.01) for x, z in pts], [list(range(len(pts)))], "lamp", col)
-    P([(20, 1.5), (33, 1.5), (33, 16.5), (20, 16.5)], w, .001)
-    P([(22, 13), (24.2, 13), (24.2, 15.2), (22, 15.2)], g, .002)  # 머리
-    P([(19.4, 7), (22.6, 6.6), (24.4, 12), (21.6, 12.4)], g, .002)  # 몸
-    for q in ([(19.4, 7.4), (15.4, 3.6), (16.8, 2.2), (21, 6.6)], [(21, 6.8), (24.6, 6), (24, 1.8), (26, 1.8), (26.6, 7.2), (22.4, 8.4)], [(23.6, 11.8), (27.6, 9.8), (28, 11), (24.2, 12.8)], [(21.6, 12.4), (17.6, 10.8), (18.2, 9.6), (22, 11)]): P(q, g, .002)
-    P([(4, 7.6), (11, 7.6), (11, 10), (4, 10)], w, .001); P([(4, 5.6), (4, 12), (1, 8.8)], w, .001)
-
-
 @W("card-reader", size="XS", cast=False)
 def card(b, lod):
     """출입 카드 단말과 초인종. 원점은 아래 가운데(중심 높이 1.2)"""
@@ -1153,6 +1139,16 @@ def sfire(b, lod):
     rail([(x0, YO+.02, H), (X-.02, YO+.02, H), (X-.02, YI, H)])
 
 
+@part("stair-legs", size="S", stretch="xy", smooth=61)
+def slegs(b, lod):
+    """비상계단 첫 층 밑 기둥 넷(비탈에 세울 때). 윗면이 계단 바닥, 길이만큼 아래로. 원점은 아래 가운데"""
+    c = "@#8d9396"
+    for x in (-2.19, 2.19):
+        for y in (-2.38, -.10):
+            for q, n in (((-.055, .010), (.055, .010)) if lod == 0 else ((0, .11),)): b.raw([(x-.06, y+q-n/2, 0), (x+.06, y+q-n/2, 0), (x+.06, y+q+n/2, 0), (x-.06, y+q+n/2, 0), (x-.06, y+q-n/2, 0), (x+.06, y+q-n/2, 0), (x+.06, y+q+n/2, 0), (x-.06, y+q+n/2, 0)], [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], "paint", c, smooth=30, anchors=[(.5, 0, .5)]*4+[(.5, 1, .5)]*4)
+            if lod == 0: b.raw([(x-.004, y-.05, 0), (x-.004, y+.05, 0), (x-.004, y+.05, 0), (x-.004, y-.05, 0), (x+.004, y-.05, 0), (x+.004, y+.05, 0), (x+.004, y+.05, 0), (x+.004, y-.05, 0)], [[1, 0, 3, 2], [4, 5, 6, 7]], "paint", c, smooth=30, anchors=[(.5, 0, .5), (.5, 0, .5), (.5, 1, .5), (.5, 1, .5)]*2)
+
+
 def ladder_(b, lod, cage):
     c = "@#b4babc"; x, y, h = .225, -.22, 2.40; r = .021; n = pick(b, 6, 4, 3)
     for s in (-1, 1):
@@ -1212,11 +1208,11 @@ def atlas(fn):
 NOM = {"dp-round": (.2, .2, 3.6), "dp-rect": (.2, .2, 3.6), "ac-bracket": (.54, .2, 1), "ac-line": (.2, .2, 3), "ac-trunk": (.2, .2, 3), "ac-drain": (.2, .2, 2), "gutter": (3, .2, 1), "pipe": (.2, .2, 3),
        "louver": (.9, .2, .7), "duct-rise": (.45, .40, 1.5), "sill": (1.8, .2, 1), "drip": (1.8, .2, 1), "guard": (1.5, .2, 1.4), "screen": (.8, .2, 1.4), "shade": (2.4, .2, 1), "win-shutter": (.6, .2, 1.5), "blind": (1, .2, 2),
        "door-auto": (3, .2, 2.6), "door-glass": (1.8, .2, 2.3), "shutter": (3, .2, 2.7), "canopy-glass": (3.2, 1.5, .9), "canopy-steel": (3.6, 1.6, 1.0), "canopy-conc": (3, 1.4, 1), "mat": (1.5, .2, 1), "ramp-rail": (1.8, .2, 1),
-       "sign-base": (2.4, .2, .5), "conduit": (.2, .2, 3), "coping": (3, .2, 1), "joint-cover": (.2, .2, 6)}
+       "sign-base": (2.4, .2, .5), "conduit": (.2, .2, 3), "coping": (3, .2, 1), "joint-cover": (.2, .2, 6), "stair-legs": (.2, .2, 1)}
 # 가늘고 긴 부품은 크기(둘레 공)로 거리를 정하면 한 화소보다 가늘어진 뒤에도 그린다. 폭이 반 화소쯤 되는 거리에서 끊는다(m)
 FAR = {"dp-round": 300, "dp-rect": 300, "dp-head": 260, "dp-foot": 200, "gutter": 320, "pipe": 180, "pipe-elbow": 120, "gas-meter": 240, "ac-line": 160, "ac-trunk": 200, "ac-drain": 60, "ac-tail": 140, "ac-bracket": 160, "ac-rack": 260,
        "vent-cap": 130, "vent-fan": 200, "louver": 420, "sill": 170, "drip": 80, "guard": 180, "screen": 80, "shade": 420, "win-shutter": 300, "blind": 200, "fire-inlet": 160, "sign-base": 300, "num-plate": 200, "lamp-wall": 220, "lamp-porch": 260, "flood": 260,
-       "cctv-dome": 150, "cctv-bullet": 150, "fire-light": 130, "box-tel": 240, "conduit": 180, "outlet": 70, "hole-cap": 60, "card-reader": 70, "mat": 120, "ramp-rail": 260, "coping": 600, "joint-cover": 300, "ladder": 320, "ladder-cage": 360, "sign-exit": 160}
+       "cctv-dome": 150, "cctv-bullet": 150, "fire-light": 130, "box-tel": 240, "conduit": 180, "outlet": 70, "hole-cap": 60, "card-reader": 70, "mat": 120, "ramp-rail": 260, "coping": 600, "joint-cover": 300, "ladder": 320, "ladder-cage": 360, "stair-legs": 420}
 for _p in PARTS: _p.far = FAR.get(_p.id, 110 if _p.id[0] == "d" and len(_p.id) == 2 or _p.id == "dash" else 80 if _p.id.startswith("notice") else _p.far)
 
 

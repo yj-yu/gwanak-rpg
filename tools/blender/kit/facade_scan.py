@@ -31,6 +31,24 @@ def _raster(U, V, D, T, W, H, dmin, dmax, Z, I, B):
                 Z[j, i] = d; I[j, i] = t; B[j, i, 0] = w1; B[j, i, 1] = w2
 
 
+@njit(cache=True)
+def _gap(U, V, D, T, W, H, base, Z):
+    """벽 바로 앞을 막는 것(마주 보는 벽, 담, 물건)까지의 거리. 벽에 가까운 것이 이긴다"""
+    for t in range(T.shape[0]):
+        a, b, c = T[t]; x0, y0, x1, y1, x2, y2 = U[a], V[a], U[b], V[b], U[c], V[c]
+        area = (x1-x0)*(y2-y0)-(x2-x0)*(y1-y0)
+        if abs(area) < 1e-9: continue
+        lx, hx = max(0, int(math.floor(min(x0, x1, x2)-.5))), min(W-1, int(math.ceil(max(x0, x1, x2)-.5)))
+        ly, hy = max(0, int(math.floor(min(y0, y1, y2)-.5))), min(H-1, int(math.ceil(max(y0, y1, y2)-.5)))
+        for j in range(ly, hy+1):
+            py = j+.5
+            for i in range(lx, hx+1):
+                px = i+.5; w1 = ((px-x0)*(y2-y0)-(x2-x0)*(py-y0))/area; w2 = ((x1-x0)*(py-y0)-(px-x0)*(y1-y0))/area
+                if w1 < -1e-6 or w2 < -1e-6 or w1+w2 > 1.000001: continue
+                d = D[a]+(D[b]-D[a])*w1+(D[c]-D[a])*w2-base[j, i]
+                if d > .04 and d < Z[j, i]: Z[j, i] = d
+
+
 def area(p): return sum(p[i-1][0]*p[i][1]-p[i][0]*p[i-1][1] for i in range(len(p)))/2
 
 
@@ -89,8 +107,10 @@ def sample(dump, mid, uv, tint):
     if t is not None: col = col*(srgb_lin(t) if tex[m["map"]].get("srgb") else t)
     ro = np.full(n, .9 if m.get("rough") is None else m["rough"]); r = tap(m["rm"], m["rmM"]) if m["rm"] >= 0 else None
     if r is not None: ro = ro*r[:, 1]
-    gm = 1-smooth(.36, .46, ro); mx = col.max(1)+1e-4; lum = col @ np.array([.213, .715, .072])
+    phong = m["type"] == "MeshPhongMaterial" and m["em"]  # 거칠기가 없는 옛 모듈(58, 72, 223동 등)은 창을 광택 재질로 따로 그린다
+    gm = 1-smooth(.36, .46, ro) if not phong else np.ones(n); mx = col.max(1)+1e-4; lum = col @ np.array([.213, .715, .072])
     gl = gm*np.maximum(smooth(.16, .30, (np.maximum(col[:, 2], col[:, 1])-col[:, 0])/mx), smooth(.30, .46, lum)*.9+(lum < .05)*.8)
+    if m["type"] == "MeshLambertMaterial" and m["em"] and t is not None: gl = np.where((lum < .11) & (np.maximum(col[:, 2], col[:, 1])-col[:, 0] > .10*mx) | (col[:, 2]-col[:, 0] > .28*mx), 1., gl)  # 거칠기 없는 외벽 그림: 어둡고 푸른 화소
     clear = m.get("tr") or (m.get("op") or 1) < .95
     return col, ro, (gl > .4) | bool(clear), gm > .5
 
@@ -123,18 +143,22 @@ class Wall:
         self.y0 = y0 = math.floor(b["ground"]-3); W = self.W = int(math.ceil(L/RES)); H = self.H = int(math.ceil((b["top"]+3.5-y0)/RES)); T, N = mesh["T"], mesh["n"]
         nd = (N[T] @ np.array([n[0], 0, n[1]])).mean(1); two = np.array([m["side"] == 2 for m in dump.mats])[mesh["m"]]; tu, td = U[T], D[T]; tv = P[:, 1][T]
         near = (tu.max(1) > 0) & (tu.min(1) < L) & (td.max(1) > DMIN) & (td.min(1) < DMAX+1) & (tv.max(1) > y0) & (tv.min(1) < b["top"]+3.5)
-        self.sel = near; k = kind[mesh["o"]]; face = (nd > .25) | (two & (np.abs(nd) > .25)); UU, VV = U/RES, (P[:, 1]-y0)/RES
+        k = kind[mesh["o"]]; face = (nd > .25) | (two & (np.abs(nd) > .25)); UU, VV = U/RES, (P[:, 1]-y0)/RES
         def pass_(mask, dmin, dmax):
             idx = np.nonzero(mask)[0]; Zb = np.full((H, W), -1e9); I = np.full((H, W), -1, np.int64); B = np.zeros((H, W, 2)); _raster(UU, VV, D, T[idx], W, H, dmin, dmax, Zb, I, B); I = np.where(I >= 0, idx[np.maximum(I, 0)] if len(idx) else -1, -1); return Zb, I, B
         # 구조물(0)만으로 벽 면
-        self.D, I, B = pass_(near & face & (k == 0), DMIN, DMAX); self.I = I; ok = I >= 0; ti = I[ok]; w1, w2 = B[ok][:, 0:1], B[ok][:, 1:2]; mix = lambda A: A[T[ti, 0]]*(1-w1-w2)+A[T[ti, 1]]*w1+A[T[ti, 2]]*w2
+        self.D, I, B = pass_(near & face & (k == 0), DMIN, DMAX); ok = I >= 0; ti = I[ok]; w1, w2 = B[ok][:, 0:1], B[ok][:, 1:2]; mix = lambda A: A[T[ti, 0]]*(1-w1-w2)+A[T[ti, 1]]*w1+A[T[ti, 2]]*w2
         self.C = np.zeros((H, W), np.uint8); self.rgb = np.zeros((H, W, 3), np.float32); cls = np.ones(len(ti), np.uint8); rgb = np.zeros((len(ti), 3)); uv = mix(mesh["uv"].astype(float)); tint = mix(mesh["c"].astype(float))/255; mt = mesh["m"][ti]
         for q in np.unique(mt):
             s = mt == q; col, ro, gl, metal = sample(dump, q, uv[s], tint[s]); rgb[s] = col; cls[s] = np.where(gl, 2, np.where(metal, 3, 1))
-        flat = nd[ti] > .985; cls = np.where((cls == 1) & ~flat, 4, cls); self.C[ok] = cls; self.rgb[ok] = rgb  # 1 벽 2 유리 3 매끈한 틀 4 비스듬한 면
+        flat = nd[ti] > .985; cls = np.where((cls == 1) & ~flat, 4, cls); self.C[ok] = cls; self.rgb[ok] = rgb; self.rgb = self.rgb[2::4, 2::4].copy()  # 1 벽 2 유리 3 매끈한 틀 4 비스듬한 면
         # 앞에 놓인 다른 물건(난간, 간판, 게시판): 벽 앞 1.5m
-        self.F, _, _ = pass_(near & (k == 1), DMIN, DMAX+.9)
-        self.occ = np.zeros((H, W), bool); self.occ |= (self.F > self.D+.03) & (self.F < self.D+1.6)
+        F, _, _ = pass_(near & (k == 1), DMIN, DMAX+.9); self.D = self.D.astype(np.float32); self.occ = (F > self.D+.03) & (F < self.D+1.6)
+        self.gap = np.full((H, W), 9., np.float32); far = (tu.max(1) > 0) & (tu.min(1) < L) & (td.max(1) > DMIN) & (td.min(1) < 6) & (tv.max(1) > y0) & (np.abs(nd) > .2) & (k < 2); _gap(UU, VV, D, T[np.nonzero(far)[0]], W, H, self.D, self.gap)
+        for q in np.array(b.get("kit") or [], float).reshape(-1, 4, 3)/100:  # 다른 부품 묶음이 놓은 것의 상자
+            c = np.array([q[0]+i*q[1]+j*q[2]+k_*q[3] for i in (0, 1) for j in (0, 1) for k_ in (0, 1)]); x, z = c[:, 0]-self.o[0], c[:, 2]-self.o[1]; u = x*t[0]+z*t[1]; d = x*n[0]+z*n[1]; r = self.rect(u.min(), u.max(), c[:, 1].min()-y0, c[:, 1].max()-y0)
+            if u.max() > 0 and u.min() < L and self.D[r].size: at = float(np.median(self.D[r])); self.occ[r] |= at-.1 < d.max() and d.min() < at+1.1
+        self.front = self.occ.copy()  # 처음부터 있던 물건(내가 놓은 것과 구별)
         self._floor(mesh, U, D, k, near)
         self._windows()
 
@@ -169,13 +193,18 @@ class Wall:
     def rect(self, u0, u1, v0, v1):
         return slice(max(0, int(round(v0/RES))), min(self.H, int(round(v1/RES)))), slice(max(0, int(round(u0/RES))), min(self.W, int(round(u1/RES))))
 
-    def blank(self, u0, u1, v0, v1, tol=.02, share=.985, occ=True):
+    def blank(self, u0, u1, v0, v1, tol=.02, share=.985, occ=True, need=.22):
         """빈 벽이면 벽 깊이, 아니면 None. 유리, 튀어나온 것, 이미 놓은 것과 겹치지 않아야 한다"""
         if u0 < -.001 or u1 > self.L+.001 or v0 < 0 or v1 > self.H*RES: return None
         s = self.rect(u0, u1, v0, v1); c = np.where(self.glass[s], 2, self.C[s])
         if c.size == 0 or (c == 1).mean() < share or (occ and self.occ[s].any()): return None
+        if (self.gap[s] < need).mean() > .02: return None  # 바로 앞이 다른 벽이나 물건으로 막힘
         z = self.D[s][c == 1]; m = float(np.median(z))
         return m if (np.abs(z-m) < tol).mean() >= share else None
+
+    def tone(self, s):
+        """구간의 평균 색(선형). 색은 4화소마다 있다"""
+        q = self.rgb[s[0].start//4:max(s[0].start//4+1, s[0].stop//4), s[1].start//4:max(s[1].start//4+1, s[1].stop//4)]; return q.reshape(-1, 3).mean(0) if q.size else np.zeros(3)
 
     def mark(self, u0, u1, v0, v1): self.occ[self.rect(u0, u1, v0, v1)] = True
 
