@@ -147,7 +147,7 @@ API.near=function*(d,b,g,levelOf){
   // 구운 높이와 지금 지붕이 다르면 (건물 모듈이 바뀐 경우) 그 항목만 올리거나 내린다
   let fixed=0;const f=Kit.families.roof,moved=[],lift=(at,dy)=>{raise(R,at,dy);fixed++;};
   for(const at of R.at){const [i,,,Y]=at,q=J.items[i];if(Array.isArray(J.y[i])||J.on?.includes(i))continue;let lv=null,dd=9;for(const [ox,oz] of [[0,0],[.8,0],[-.8,0],[0,.8],[0,-.8]]){const k=cell(q[1]+ox,q[2]+oz),l=k>=0?levelOf(g,k):null;if(l&&Math.abs(l.y+.03-Y)<dd){dd=Math.abs(l.y+.03-Y);lv=l.y+.03;}}
-    if(lv!=null&&dd>.12&&dd<2.5){if(q[0]==="house"||q[0]==="rise")moved.push([q,lv-Y]);lift(at,lv-Y);}}
+    if(lv!=null&&dd>.12&&dd<9){if(q[0]==="house"||q[0]==="rise")moved.push([q,lv-Y]);lift(at,lv-Y);}}
   if(moved.length)for(const at of R.at)if(J.on?.includes(at[0])){const p=J.items[at[0]],m=moved.find(([q])=>{const a=(q[6]||0)*RAD,x=p[1]-q[1],z=p[2]-q[2];return Math.abs(x*Math.cos(a)+z*Math.sin(a))<q[3]/2&&Math.abs(z*Math.cos(a)-x*Math.sin(a))<q[4]/2;});if(m)lift(at,m[1]);}
   if(fixed){ST.fixed=(ST.fixed||0)+fixed;show(R);veils(R);API.stale=true;}yield;
   // 바닥 표정
