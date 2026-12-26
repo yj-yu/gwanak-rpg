@@ -423,7 +423,7 @@ function run(job,...a){
 function arrayTexture(art,wrap,aniso){
   const {size:S,n,levels:L}=art,t=new T.DataArrayTexture(L[0],S,S,n);t.format=T.RGBAFormat;t.wrapS=t.wrapT=wrap;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.anisotropy=aniso;t.needsUpdate=true;
   // 덮는 넓이를 지킨 작은 밉으로 바꿔 끼운다
-  if(L.length>1)t.onUpdate=()=>{const gl=R3.getContext();for(let k=1;k<L.length;k++){const s=S>>k;gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,k,0,0,0,s,s,n,gl.RGBA,gl.UNSIGNED_BYTE,L[k]);}};
+  if(L.length>1)t.onUpdate=()=>{const gl=R3.getContext();for(let k=1;k<L.length;k++){const s=S>>k;gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,k,0,0,0,s,s,n,gl.RGBA,gl.UNSIGNED_BYTE,L[k]);}if(window.MemDiet&&!MemDiet.off){L.length=0;t.onUpdate=null;}};/* 한 번 올리면 다시 쓰지 않는다 */
   return t;
 }
 let R3=null,scene=null,camera=null,geo=null,mesh=null,farMesh=null,LV=[1,2],low=true,busy=false,bareNow=false,mats=null,wantBake=false;

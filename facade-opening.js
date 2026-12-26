@@ -145,6 +145,7 @@
     if(uv1)g.setAttribute("uv1",new T.BufferAttribute(uv1,2));
     g.setAttribute("color",new T.Float16BufferAttribute(color,3));
     g.computeBoundingSphere();g.computeBoundingBox();
+    window.MemDiet?.scrap(...groups.map(([a])=>a));// 옮겨 담은 뒤 모으던 배열은 나중에 비운다(mem-diet.js)
     return g;
   }
 
