@@ -18,7 +18,7 @@ for(const lower of [false,true]){
  const dest=lower?lounge:hall,depth=lower?11:7;
  Rooms.register(lower?"gw-dain":"gw-agorium",{
   dong:"920",floor:lower?-1:1,n:lower?hall:lounge,icon:"🎶",first:true,batch:true,h:TOP[+lower],
-  kits:["indoor","indoor-desk","indoor-fix","indoor-door","indoor-floor","in-show-stage",...(lower?[]:["indoor-store","indoor-small","in-art"])],
+  kits:["indoor","indoor-desk","indoor-fix","indoor-door","indoor-floor","in-show-stage",...(lower?[]:["indoor-store","indoor-small","in-art","in-art-upright"])],
   sub:lower?L("사랑채에서 만든 곡을 다섯 개의 종으로 연주해 보세요.","Play your Sarangchae tune on five bells."):
    L("색깔 핀으로 여덟 박자를 채우고 지하 다인홀로 내려가세요.","Set eight beats with coloured pins, then take the lift down to Dain Hall."),
   bounds:{x0:-8,x1:8,z0:-depth,z1:depth},bright:lower?.86:.84,spawn:{x:0,z:lower?8.9:3.55,cam:0,pitch:lower?-.03:-.047},

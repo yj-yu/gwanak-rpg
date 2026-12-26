@@ -65,7 +65,7 @@ for(const practice of [false,true]){
   const id=practice?"gw-rehearsal":"gw-dure",other=practice?"gw-dure":"gw-rehearsal";
   const X=practice?6:8.75,Z=practice?7.2:11.75,H=practice?3.05:7;
   Rooms.register(id,{
-    dong:"67",batch:true,first:true,icon:"🎹",kits:practice?["in-show-stage","indoor","indoor-fix","indoor-door","in-art"]:["in-show-stage","indoor","indoor-fix","indoor-door"],
+    dong:"67",batch:true,first:true,icon:"🎹",kits:practice?["in-show-stage","indoor","indoor-fix","indoor-door","in-art","in-art-upright"]:["in-show-stage","indoor","indoor-fix","indoor-door"],
     n:practice?L("두레문예관 연습실","Dure rehearsal room"):L("두레문예관 공연장","Dure black box"),
     sub:practice?L("드럼과 건반을 조합하고 공연장으로 가져가세요","Mix drums and keys, then take your loop to the stage"):
       L("객석 통로 계단을 따라 무대까지 내려가 보세요","Take the aisle steps down to the stage"),
@@ -154,6 +154,8 @@ for(const practice of [false,true]){
         Object.assign(haze,{transparent:true,depthWrite:false,blending:T.AdditiveBlending});
         for(const x of [-4.05,-1.35,1.35,4.05])c.add(new T.Mesh(cone,haze),x,3.15,-6.2,{rx:.30,cast:false});
         wash=new T.PointLight(0xffac58,14,11,2);wash.position.set(0,4.4,-4.6);scene.add(wash);
+        // 아직 굽지 않았을 때의 어림 등. 실시간 등이 있는 방에는 엔진이 어림 등을 달지 않는다
+        if(!c.baked){scene.add(new T.HemisphereLight(0xfff2e2,0x7a6e62,5));const d=new T.DirectionalLight(0xffe9cc,2.2);d.position.set(1,6,5);scene.add(d);}
         // 무대 바닥 표시 테이프와 스피커
         const tape=mat(0xd9d4c4,.8);for(const [x,z,r] of [[-1.7,-4.4,0],[1.7,-4.4,0],[0,-7.6,0]]){at(.34,.004,.03,tape,x,.003,z);at(.03,.004,.34,tape,x,.003,z);}
         for(const s of sides){c.part("speaker-hang",s*(X-.02),4.9,-1.2,{yaw:-s*(pi/2+.35),age:.05,s:1.3});c.part("wedge",s*1.35,0,-2.75,{yaw:pi,age:.06});}
