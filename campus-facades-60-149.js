@@ -48,5 +48,5 @@ function wallTile(id,tile,tiles){
   const entry=buildings[id];
   return entry&&tile===tiles[entry[1]]?profiles[entry[0]].tile:tile;
 }
-window.CampusFacades60={paint,wallTile};
+window.CampusFacades60={paint,wallTile,tiles:Object.values(profiles).map(p=>[p.tile,!!p.brick])};
 })();

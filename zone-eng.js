@@ -2430,6 +2430,17 @@ function* build(finishes){
   MF.customProgramCacheKey=()=>"zeng1";
   const NL=window.NightLights&&!NightLights.off;if(NL){try{NightLights.patch(MF,{kind:"lab",cells:[8,4],base:1});}catch(e){}}
   const MT=new T.MeshLambertMaterial({color:"#ffffff",map:trimT,alphaTest:.22,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+  if(window.WallWear){
+    const K=WallWear.K,cls=[],finish=[];
+    const put=(list,kind,ids)=>{for(const id of ids)list[id]=kind;};
+    put(cls,K.BRICK,[TL.OR,TL.BR,TL.BRICKW,TL.BRICK]);put(cls,K.BRICKTONE,[TL.ROLL,TL.WFRED]);put(cls,K.GREYBRICK,[TL.DBRICK,TL.DGREY]);
+    put(cls,K.CONC,[TL.GY,TL.BEIGE,TL.BEIGEP,TL.BASE,TL.CB312]);put(cls,K.STONE,[TL.TILEV]);
+    put(cls,K.METAL,[TL.GREYR,TL.WHITER,TL.GREY,TL.GREENR,TL.CHAMP,TL.YELLOW,TL.SHED]);
+    put(cls,K.PAINT,[TL.WHITE,TL.SLOT,TL.LOUV,TL.BAND,TL.WWIN]);
+    WallWear.patch(MF,{name:"eng",cells:[8,4],size:[3.6,3.8],inset:[.004,.004],cls});
+    put(finish,WallWear.part(K.PAINT),[TR.W,TR.TEAL]);put(finish,WallWear.part(K.STONE),[TR.RUBBLE]);put(finish,K.METAL,[TR.DARK,TR.SILVER]);
+    WallWear.patch(MT,{name:"eng-trim",cells:[4,4],size:[1,1],inset:[.01,.01],cls:finish});
+  }
   window.Render?.prepareProbeGlazing?.(MF);
   addEventListener("gwanak:env",e=>{const em=e&&e.detail&&e.detail.envMap;if(em){MF.envMap=em;MF.needsUpdate=true;}});
   const HIDE=new T.MeshBasicMaterial({visible:false});

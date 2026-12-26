@@ -171,7 +171,8 @@ function signUV(name,fu,fv){const i=Math.max(0,SIGNS.indexOf(name)),t=SIGNT[i>>2
 function cv(w,h){const c=document.createElement("canvas");c.translate=false;c.width=w;c.height=h||w;return [c,c.getContext("2d")];}
 function texOf(c,srgb,rep){const t=new T.CanvasTexture(c);if(srgb)t.colorSpace=T.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t;}
 function* atlas(S){
-  const [c,g]=cv(S,S),RS=S/4,[cr,gr]=cv(RS,RS);gr.fillStyle="rgb(0,236,0)";gr.fillRect(0,0,RS,RS);
+  const dense=window.WallWear?.sharp()||1;
+  const [c,g]=cv(S*dense,S*dense),RS=S/4,[cr,gr]=cv(RS,RS);g.scale(dense,dense);gr.fillStyle="rgb(0,236,0)";gr.fillRect(0,0,RS,RS);
   const TW=S/NC,mx=TW/BAYM;
   let X0=0,Y0=0;// 현재 칸의 왼쪽 위(px)
   const PX=x=>X0+x*mx,PY=y=>Y0+TW-y*mx;// 미터 → 칸 안 px(y 는 아래에서 위로)
@@ -1425,6 +1426,13 @@ function* build(){
   if(env())MAT.envMap=env();
   addEventListener("gwanak:env",e=>{const em=e&&e.detail&&e.detail.envMap;if(em){MAT.envMap=em;MAT.needsUpdate=true;}});
   let patched=false;if(window.NightLights&&!NightLights.off){try{NightLights.patch(MAT,{kind:"lab",cells:[NT,1],base:1,seed:18});patched=!!MAT.userData.nlU;}catch(e){}}
+  if(window.WallWear){
+    const K=WallWear.K,cls=[],put=(kind,ids)=>{for(const id of ids)cls[id]=kind;};
+    put(K.BRICK,[TL.RB,TL.RBW,TL.RBX,TL.RB2,TL.RB2X,TL.OB,TL.OBX,TL.BRG]);put([K.BRICK,.21,.068],[TL.BR,TL.BRX]);put([K.GREYBRICK,.21,.068],[TL.GRX]);
+    put(K.PAINT,[TL.GR,TL.WBAND,TL.STUC,TL.STUCX]);put(WallWear.part(K.PAINT),[TL.WHITE,TL.BEIGE,TL.RED]);put(K.CONC,[TL.CONC,TL.CONCW]);
+    put(K.STONE,[TL.SLIT,TL.TILE,TL.TILEX,TL.STONE,TL.STONEW,TL.TERRA,TL.TERRAX]);put(K.METAL,[TL.CU,TL.CUX,TL.DM,TL.DARK,TL.CPW,TL.CPX,TL.DOME]);
+    WallWear.patch(MAT,{name:"natsci",cells:[NC,NC],size:[BAYM,FHM],inset:[.008,.008],cls});
+  }
   const meshes=[],levels=[];let tris=0,extraDetail=0;
   for(const d of API.list.slice()){
     yield;

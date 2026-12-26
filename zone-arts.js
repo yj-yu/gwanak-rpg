@@ -68,7 +68,8 @@ function signUV(i,fu,fv){const {t,top,left,width}=signCell(i);return tileUV(t,le
 
 function atlas(S){
   const height=S*ATLAS_ROWS/8;
-  const [c,g]=cv(S,height),[ce,ge]=cv(S/2,height/2),[cr,gr]=cv(S/4,height/4);
+  const dense=window.WallWear?.sharp()||1;
+  const [c,g]=cv(S*dense,height*dense),[ce,ge]=cv(S/2,height/2),[cr,gr]=cv(S/4,height/4);g.scale(dense,dense);
   ge.fillStyle="#000";ge.fillRect(0,0,S/2,height/2);gr.fillStyle="rgb(0,235,0)";gr.fillRect(0,0,S/4,height/4);
   const TS=S/8,BW=3.6,FH=3.8,MX=TS/BW,MY=TS/FH;let x0=0,y0=0;
   const px=(xm)=>x0+xm*MX,py=(ym)=>y0+TS-ym*MY;
@@ -2518,6 +2519,14 @@ function* build(){
   if(env())MAT.envMap=env();
   addEventListener("gwanak:env",e=>{const m=e&&e.detail&&e.detail.envMap;if(m){MAT.envMap=m;MAT.needsUpdate=true;}});
   try{window.NightLights&&NightLights.patch(MAT,{kind:"general",cells:[8,ATLAS_ROWS],base:1,seed:74});}catch(e){}
+  if(window.WallWear){
+    const W=WallWear.K,cls=[],put=(kind,ids)=>{for(const id of ids)cls[id]=kind;};
+    put(W.BRICK,[K.BRK_WIN,K.BRK,K.BRK_SQ,K.BRK_SLIT,K.DBRK,K.DBRK_SLIT,K.DBRK_SQ,K.STUDIO_PAIR,K.EDU_BRK,K.OR_BAND,K.OR,K.OCHRE,K.STUDIO,K.HIGH_WINDOW,K.CAFE_BRICK,K.CAFE_UPPER]);
+    put(W.BRICKTONE,[K.EDU]);put(W.CONC,[K.CONC,K.CONC_WIN,K.CAFE_RISER]);
+    put(W.STONE,[K.STONE_W,K.STONE,K.TEAL,K.GREY_WIN,K.BEIGE,K.BEIGE_BAND,K.SGRID,K.GSIS,K.TERRA,K.TERRA_SLIT]);
+    put(W.METAL,[K.GP_BAND,K.METAL,K.STEEL,K.UNION_UPPER,K.T_DARK]);put(W.PAINT,[K.CREAM_WIN,K.WP_WIN,K.WP]);put(WallWear.part(W.PAINT),[K.T_WHITE,K.T_GREY]);
+    WallWear.patch(MAT,{name:"arts",cells:[8,ATLAS_ROWS],size:[3.6,3.8],inset:[.012,.012],cls});
+  }
   const HIDE=new T.MeshBasicMaterial({visible:false});
   const CL={};const per=[];const st={};
   const targets=G.B.filter(b=>API.owns(b));

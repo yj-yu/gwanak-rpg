@@ -399,6 +399,10 @@ async function run(G){
     if(b.dong==="103"&&QS.get("kyu")!=="0"){b.custom=true;continue;}// 규장각은 kyujanggak.js 가 따로 짓는다(충돌, 길찾기, 클릭은 b.p, b.mesh 그대로)
     fallbackBuildings.push(b);
   }
+  // 전용 모듈이 짓기 전까지 보이는 돌출 상자에는 정점색이 없어, 정점색을 켠 공용 외벽 재질에서 새까맣게 나왔다
+  for(const b of B){const g=b.custom&&b.mesh&&b.mesh.geometry;if(!g||!g.attributes||!g.attributes.position||g.attributes.color)continue;
+    const n=g.attributes.position.count;g.setAttribute("color",new T.BufferAttribute(new Float32Array(n*3).fill(1),3));
+    if(!g.attributes.blit)g.setAttribute("blit",new T.BufferAttribute(new Float32Array(n).fill(1),1));}
   GRIME_T=grimeTex();API._env=envTex();
   const hasGeneric=fallbackBuildings.length>0;
   const TRIM=hasGeneric?{light:new T.MeshLambertMaterial({color:"#ffffff",map:concreteTex("#d6d0c4","rgba(0,0,0,.12)"),vertexColors:true}),

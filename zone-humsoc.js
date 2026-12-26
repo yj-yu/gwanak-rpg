@@ -807,6 +807,7 @@ function tileFn(ty,cfg,P,nf){const L0=longest(P);
       case "ribbon":return f<=0?TL.GLASS:TL.RIB;
       case "sk":return md[0]<95?(f<=0?TL.GLASS:TL.PANEL|fl):TL.RED;// 서쪽 신관 회색 패널, 동쪽 구관 벽돌(나무위키: 구관 = 붉은 벽돌, 동측)
       case "dark":return TL.DARK;
+      case "hall":return TL.STONE;
       case "mgmt":return f<=0?TL.GLASS:TL.PANEL|fl;
       case "beige":return e.L<16?TL.GREEN:(f<=0&&k%3===1?TL.GLASS:TL.BEIGE);
       case "grayfin":return f===nf-1?TL.GLASS:(f<=0?TL.GLASS:TL.FIN);
@@ -1003,8 +1004,11 @@ function gRange(P){let mx=-1e9,mn=1e9;for(let i=0;i<P.length;i++){const a=P[i],c
 function businessWings(raw){
   const atStreet=x=>[x,raw[1][1]+(x-raw[1][0])*(raw[2][1]-raw[1][1])/(raw[2][0]-raw[1][0])];
   const west=[raw[0],raw[1],atStreet(146.7),[148.4,-340.8],raw[15],...raw.slice(16)];
-  const east=[atStreet(158.15),...raw.slice(2,16),[148.4,-340.8],[147.9,-334.7],[159.55,-333.6]];
-  return {west,east};
+  const east=[atStreet(158.15),...raw.slice(2,5),[148.4,-340.8],[147.9,-334.7],[159.55,-333.6]];
+  // 북쪽 둥근 강의실은 본관과 따로 낮고 밝은 돌이다(거리뷰 2025-09-09 관찰). 항공사진에서 본관 그림자 안에
+  // 둥근 지붕이 통째로 들어간다. 두 층 높이는 추정.
+  const hall=[...raw.slice(4,16),[148.4,-340.8]];
+  return {west,east,hall};
 }
 function businessCourt(A,b){
   const a=[146.7,-313.2],v=[.9963,.0863],inner=[.0863,-.9963];
@@ -1758,6 +1762,16 @@ function* build(at){
   if(env())MF.envMap=env();
   addEventListener("gwanak:env",e=>{const em=e&&e.detail&&e.detail.envMap;if(em){MF.envMap=em;MF.needsUpdate=true;}});
   if(window.NightLights){try{NightLights.patch(MF,{kind:"general",world:{w:BAY,h:3.8,y0:0},base:1,seed:1600});}catch(e){}}
+  if(window.WallWear){
+    const K=WallWear.K,cls=[];
+    for(const id of [TL.HUM,TL.RED])cls[id]=K.BRICK;
+    cls[TL.TAN]=[K.BRICK,.22,.068];for(const id of [TL.BROWN,TL.CLAY,TL.RUST])cls[id]=[K.BRICK,.226,.075];
+    for(const id of [TL.PUNCH,TL.PANEL,TL.BEIGE,TL.STONE,TL.CLAD,TL.SAND])cls[id]=K.STONE;
+    for(const id of [TL.HUMG,TL.RIB,TL.FIN,TL.GLASS,TL.JAHA])cls[id]=K.PAINT;
+    for(const id of [TL.TRIM,TL.MEMBERS])cls[id]=WallWear.part(K.PAINT);
+    for(const id of [TL.METAL,TL.STRIPE,TL.ORANGE])cls[id]=K.METAL;
+    WallWear.patch(MF,{name:"humsoc",cells:[4,NR],size:[BAY,3.8],inset:[.004,.004],cls});
+  }
   const built={};const meshes=[],lods=[];let tris=0,farTris=0,extraDetail=0;
   for(const dong in CFG){
     yield;
@@ -1767,9 +1781,9 @@ function* build(at){
     if(dong==="7")b.p=P0;
     const A=Acc();A.windowJobs=[];const [gmin,gmax]=gRange(P0);const Y0=(c.ty==="jaha"?gh(...P0[0]):c.ty==="dongwon"||c.ty==="stone"?gmin:gmax)+0.1;let parts=[[P0,c]];
     if(c.annex){
-      const {west,east}=businessWings(b.p);
-      parts=[[east,c],[west,{...c,...c.annex,annex:null}]];
-      b.walkThrough=(x,z)=>!pip(x,z,west)&&!pip(x,z,east);
+      const {west,east,hall}=businessWings(b.p);
+      parts=[[east,c],[west,{...c,...c.annex,annex:null}],[hall,{...c,nf:2,ty:"hall",annex:null}]];
+      b.walkThrough=(x,z)=>!pip(x,z,west)&&!pip(x,z,east)&&!pip(x,z,hall);
     }
     let top=-1e9,fmin=0,nw=0;const info=[];
     for(const [P,cc] of parts){const r=cc.ty==="dongwon"?dongwonHall(A,P,cc,Y0):mass(A,P,cc,Y0,gmin);top=Math.max(top,r.top);fmin=Math.min(fmin,r.FMIN);nw+=r.nw;info.push({P,c:cc,YT:r.YT});}
