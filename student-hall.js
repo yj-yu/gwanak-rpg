@@ -180,10 +180,10 @@ function build(){
   const roofSpots=[];{const [x0,z0,x1,z1]=b.bb||[Math.min(...p.map(v=>v[0])),Math.min(...p.map(v=>v[1])),Math.max(...p.map(v=>v[0])),Math.max(...p.map(v=>v[1]))];sd=777;
     const tryPut=r=>{for(let k=0;k<40;k++){const x=x0+rnd()*(x1-x0),z=z0+rnd()*(z1-z0);if(!pip(x,z,qr))continue;let ok=true;for(const v of qr)if(Math.hypot(v[0]-x,v[1]-z)<r+1.5)ok=false;
         if(!pip(x+r,z,qr)||!pip(x-r,z,qr)||!pip(x,z+r,qr)||!pip(x,z-r,qr))ok=false;if(roofSpots.some(s2=>Math.hypot(s2[0]-x,s2[1]-z)<s2[2]+r+0.8))ok=false;if(ok){roofSpots.push([x,z,r]);return [x,z];}}return null;};
-    let s1=tryPut(3.4);if(s1)box(CC,s1,RY,5.2,3.3,4.2,ry0,0.93);
+    if(!window.RoofKit?.own("63")){let s1=tryPut(3.4);if(s1)box(CC,s1,RY,5.2,3.3,4.2,ry0,0.93);
     s1=tryPut(3.4);if(s1)box(CC,s1,RY,4.6,3.3,3.8,ry0,0.93);
     s1=tryPut(2.2);if(s1){box(CC,s1,RY,3.4,0.5,2.6,ry0,0.8);box(CC,s1,RY+0.5,3.0,2.0,2.2,ry0,1.05);}
-    for(let k=0;k<6;k++){const v=tryPut(1.8);if(!v)break;for(let j=-1;j<=1;j++)box(CC,[v[0]+Math.cos(ry0)*j*1.2,v[1]+Math.sin(ry0)*j*1.2],RY,1.0,0.95,0.75,ry0,0.86);}}
+    for(let k=0;k<6;k++){const v=tryPut(1.8);if(!v)break;for(let j=-1;j<=1;j++)box(CC,[v[0]+Math.cos(ry0)*j*1.2,v[1]+Math.sin(ry0)*j*1.2],RY,1.0,0.95,0.75,ry0,0.86);}}}
 
   /* 재질, 메시 */
   const S=MOBILE?256:512;

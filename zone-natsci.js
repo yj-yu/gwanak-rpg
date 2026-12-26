@@ -634,8 +634,9 @@ function slab(A,P,o){const [gmin,gmax]=groundRange(P);const FH=o.FH||FHM;const Y
   const YT=Y+o.nf*FH;return {Y,YT,gmin,gmax,fmin,nW,FH};}
 function capParapet(A,P,YT,h,wallT,tint,copeT,holes){ring(A,P,0.04,YT,YT+h,YT+0.15,wallT,tint,0.28);ring(A,P,0.12,YT+h,YT+h+0.14,YT+h,copeT==null?TL.WHITE:copeT,W1,0.3);roof(A,offsetPoly(P,-0.2),YT+0.15,TL.ROOF,undefined,holes);}
 function capEave(A,P,YT,d,th){ring(A,P,d,YT,YT+th,YT+0.25,TL.WHITE,W1,0.3);roof(A,offsetPoly(P,-0.2),YT+0.25,TL.ROOF);}
-function penthouse(A,M,s,t,y,w,h,d,tt){box(A,M.at(s,t),y,w,h,d,M.ry,tt==null?TL.WHITE:tt);box(A,M.at(s,t),y+h,w+0.3,0.2,d+0.3,M.ry,TL.WHITE);}
-function acUnits(A,M,s0,s1,t,y,n){for(let k=0;k<n;k++){const s=s0+(s1-s0)*(k+0.5)/n;box(A,M.at(s,t),y,1.0,0.9,0.8,M.ry,TL.DARK,[1.5,1.5,1.5]);}}
+let ROOFD="";// 지금 짓는 동: kit-roof.js 가 맡은 동은 옥탑과 실외기를 그리지 않는다
+function penthouse(A,M,s,t,y,w,h,d,tt){if(window.RoofKit?.own(ROOFD))return;box(A,M.at(s,t),y,w,h,d,M.ry,tt==null?TL.WHITE:tt);box(A,M.at(s,t),y+h,w+0.3,0.2,d+0.3,M.ry,TL.WHITE);}
+function acUnits(A,M,s0,s1,t,y,n){if(window.RoofKit?.own(ROOFD))return;for(let k=0;k<n;k++){const s=s0+(s1-s0)*(k+0.5)/n;box(A,M.at(s,t),y,1.0,0.9,0.8,M.ry,TL.DARK,[1.5,1.5,1.5]);}}
 function downspouts(A,M,P,side,list,Y0,YT){for(const s of list){const q=M.at(s,side*(M.wid/2+0.12));const g0=gh(q[0],q[1]);box(A,q,g0-0.2,0.14,YT-g0+0.2,0.14,M.ry,TL.DARK,[1.3,1.3,1.3]);}}
 function canopy(A,M,s,side,y,w,d,cols){const q=M.at(s,side*(M.wid/2+d/2));box(A,q,y,w,0.35,d,M.ry,TL.WHITE);
   if(cols){for(const ds of [-w/2+0.3,w/2-0.3]){const p=M.at(s+ds,side*(M.wid/2+d-0.3));const g0=gh(p[0],p[1]);box(A,p,g0-0.2,0.28,y-g0+0.2,0.28,M.ry,TL.WHITE);}}}
@@ -687,7 +688,7 @@ SPEC["18"]=(A,b,P)=>{const M=frame(P);const ls=lowSide(M);
   // In the Photo SNU obliques a long central rooftop is flanked by two lower,
   // darker sloping banks at either end.
   penthouse(A,M,-nS*M.len*.085,0,YT+.16,M.len*.32,2.2,M.wid*.49,TL.RBX);
-  for(const sg of [-1,1]){
+  if(!window.RoofKit?.own("18"))for(const sg of [-1,1]){// 태양광은 kit-roof.js 가 놓는다
     const width=M.len*.18,depth=M.wid*.62,center=M.len*.37*sg;
     for(let k=0;k<6;k++){const q=M.at(center,(k/5-.5)*depth);
       box(A,q,YT+.27+k*.065,width,.16,depth/6-.06,M.ry,TL.SOLAR);}
@@ -972,7 +973,7 @@ SPEC["20"]=(A,b,P)=>{
     for(let j=0;j<Math.ceil(len/6.6);j++)box(A,at((j+.5)/Math.ceil(len/6.6),.25),r.Y,.30,top-r.Y-.35,.41,angle,TL.CPX);
   }
   const M=frame(P);
-  for(const center of [-0.25,0.20]){
+  if(!window.RoofKit?.own("20"))for(const center of [-0.25,0.20]){// 채광창은 kit-roof.js 가 놓는다
     const width=0.2*M.len,depth=0.52*M.wid;
     box(A,M.at(center*M.len,0),top+0.15,width,0.58,depth,M.ry,TL.DG);
     for(let i=0;i<=9;i++){
@@ -1445,7 +1446,7 @@ function* build(){
       const toward=surveyed||footprint.ay.map(v=>v*side);
       A.approach=d!=="46"&&window.FacadeOpening?streetFace(P,toward).n:null;
       A.accessDoor=surveyedScienceDoor(d,P);
-      A.openings=0;A.windowJobs=[];A.flat=Acc();NID=hash(+d.replace("-","")||7,3,5)*1000|0;const res=SPEC[d](A,b,P);
+      A.openings=0;A.windowJobs=[];A.flat=Acc();NID=hash(+d.replace("-","")||7,3,5)*1000|0;ROOFD=d;const res=SPEC[d](A,b,P);
       if(A.accessDoor)scienceDoorLeaves(A,A.accessDoor);
       const permanent=A.indices.length,offset=A.p.length/3,jobs=A.windowJobs;
       for(const key of ["p","n","u","w","c"])for(const value of A.flat[key])A[key].push(value);

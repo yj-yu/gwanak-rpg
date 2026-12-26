@@ -318,10 +318,10 @@ function* build(){
   const loc=(B,fu,fv)=>{const c=Math.cos(B.ang),s=Math.sin(B.ang);if(!B.lb){let a=1e9,bq=1e9,cc=-1e9,d=-1e9;for(const q of B.P){const u=q[0]*c+q[1]*s,v=-q[0]*s+q[1]*c;a=Math.min(a,u);cc=Math.max(cc,u);bq=Math.min(bq,v);d=Math.max(d,v);}B.lb=[a,bq,cc,d];}
     const [u0,v0,u1,v1]=B.lb;const u=lerp(u0,u1,fu),v=lerp(v0,v1,fv);return [u*c-v*s,u*s+v*c];};
   const acRow=(B,fu0,fu1,fv)=>{const n=Math.max(2,Math.round((fu1-fu0)*Math.hypot(B.lb?B.lb[2]-B.lb[0]:20,0)/1.4));for(let i=0;i<n;i++){const p=loc(B,lerp(fu0,fu1,(i+0.5)/n),fv);box(W,p[0],B.roof,p[1],1.1,1.0,1.0,-B.ang,i%2?KAC:KACD,PLAIN);box(W,p[0],B.roof+1.0,p[1],0.7,0.7,0.05,-B.ang,col("#55595c"),PLAIN);}};
-  {const B=BL.NW;let p=loc(B,0.6,0.35);box(W,p[0],B.roof,p[1],4.2,5.0,3.0,-B.ang,KCAP,PLAIN);acRow(B,0.62,0.95,0.62);acRow(B,0.62,0.95,0.78);}
-  {const B=BL.NE;let p=loc(B,0.18,0.6);box(W,p[0],B.roof,p[1],4.0,4.6,3.0,-B.ang,KCAP,PLAIN);acRow(B,0.08,0.34,0.25);acRow(B,0.08,0.34,0.4);}
-  {const B=BL.SE;let p=loc(B,0.9,0.18);box(W,p[0],B.roof,p[1],3.6,4.4,3.0,-B.ang,KCAP,PLAIN);acRow(B,0.08,0.75,0.12);acRow(B,0.08,0.75,0.24);}
-  {const B=BL.SW;let p=loc(B,0.08,0.5);box(W,p[0],B.roof,p[1],3.4,4.0,2.6,-B.ang,KCAP,PLAIN);}
+  if(!window.RoofKit?.own("303")){const B=BL.NW;let p=loc(B,0.6,0.35);box(W,p[0],B.roof,p[1],4.2,5.0,3.0,-B.ang,KCAP,PLAIN);acRow(B,0.62,0.95,0.62);acRow(B,0.62,0.95,0.78);}
+  if(!window.RoofKit?.own("303")){const B=BL.NE;let p=loc(B,0.18,0.6);box(W,p[0],B.roof,p[1],4.0,4.6,3.0,-B.ang,KCAP,PLAIN);acRow(B,0.08,0.34,0.25);acRow(B,0.08,0.34,0.4);}
+  if(!window.RoofKit?.own("303")){const B=BL.SE;let p=loc(B,0.9,0.18);box(W,p[0],B.roof,p[1],3.6,4.4,3.0,-B.ang,KCAP,PLAIN);acRow(B,0.08,0.75,0.12);acRow(B,0.08,0.75,0.24);}
+  if(!window.RoofKit?.own("303")){const B=BL.SW;let p=loc(B,0.08,0.5);box(W,p[0],B.roof,p[1],3.4,4.0,2.6,-B.ang,KCAP,PLAIN);}
   // 1층 일부: 북쪽 아래층 주차장 진입구(어두운 필로티 구멍)
   {const a=[33,1269.7],c=[40,1269.7],y=Math.min(gh(33,1269.7),gh(40,1269.7));quad(W,[a[0],y-0.2,a[1]-0.06],[c[0],y-0.2,c[1]-0.06],[c[0],y+3.0,c[1]-0.06],[a[0],y+3.0,a[1]-0.06],DARKS,DARKS,DARKS,DARKS,col("#ffffff"),[0,0,-1]);}
   const permanent=W.p.length/3;

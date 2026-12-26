@@ -283,8 +283,9 @@ function blockPoly(M,s,w,side,out,inD){const t0=side*(M.wid/2-inD),t1=side*(M.wi
 
 function capParapet(A,P,YT,h,wallT,tint,copeT,green=false){ring(A,P,0.04,YT,YT+h,YT+0.15,wallT,tint,0.28);ring(A,P,0.12,YT+h,YT+h+0.14,YT+h,copeT==null?TL.WHITE:copeT,W1,0.3);roof(A,offsetPoly(P,green?-.22:-.20),YT+(green?.17:.15),green?TL.ROOFG:TL.ROOF);}
 function capEave(A,P,YT,d,th){ring(A,P,d,YT,YT+th,YT+0.25,TL.WHITE,W1,0.3);roof(A,offsetPoly(P,-0.2),YT+0.25,TL.ROOF);}
-function penthouse(A,M,s,t,y,w,h,d,tt){box(A,M.at(s,t),y,w,h,d,M.ry,tt==null?TL.WHITE:tt);box(A,M.at(s,t),y+h,w+0.3,0.2,d+0.3,M.ry,TL.WHITE);}
-function acUnits(A,M,s0,s1,t,y,n){for(let k=0;k<n;k++){const s=s0+(s1-s0)*(k+0.5)/n;box(A,M.at(s,t),y,1.0,0.9,0.8,M.ry,TL.DARK,[1.5,1.5,1.5]);}}
+let ROOFD="";// 지금 짓는 동: kit-roof.js 가 맡은 동은 옥탑과 실외기를 그리지 않는다
+function penthouse(A,M,s,t,y,w,h,d,tt){if(window.RoofKit?.own(ROOFD))return;box(A,M.at(s,t),y,w,h,d,M.ry,tt==null?TL.WHITE:tt);box(A,M.at(s,t),y+h,w+0.3,0.2,d+0.3,M.ry,TL.WHITE);}
+function acUnits(A,M,s0,s1,t,y,n){if(window.RoofKit?.own(ROOFD))return;for(let k=0;k<n;k++){const s=s0+(s1-s0)*(k+0.5)/n;box(A,M.at(s,t),y,1.0,0.9,0.8,M.ry,TL.DARK,[1.5,1.5,1.5]);}}
 function downspouts(A,M,P,side,list,Y0,YT){for(const s of list){const q=M.at(s,side*(M.wid/2+0.12));const g0=gh(q[0],q[1]);box(A,q,g0-0.2,0.14,YT-g0+0.2,0.14,M.ry,TL.DARK,[1.3,1.3,1.3]);}}
 function canopy(A,M,s,side,y,w,d,cols){const q=M.at(s,side*(M.wid/2+d/2));box(A,q,y,w,0.35,d,M.ry,TL.WHITE);
   if(cols){for(const ds of [-w/2+0.3,w/2-0.3]){const p=M.at(s+ds,side*(M.wid/2+d-0.3));const g0=gh(p[0],p[1]);box(A,p,g0-0.2,0.28,y-g0+0.2,0.28,M.ry,TL.WHITE);}}}
@@ -383,8 +384,8 @@ function specGlobal(A,D,b,P){const d=b.dong;const M=frame(P);const ls=lowSide(M)
   // 꼭대기 흰 틀(앞면): 가로 판 + 양 끝 세로 판
   const fw=Math.min(E.L-1,16);box(D,E.at(E.L/2,0.45),YT-0.2,fw,0.5,0.9,E.ry,TL.WHITE);for(const sg of [-1,1])box(D,E.at(E.L/2+sg*fw/2,0.45),YT-FH-0.2,0.5,FH+0.5,0.9,E.ry,TL.WHITE);
   // 옥상 기계실 + 짙은 가림 격자
-  penthouse(A,M,M.len*0.12,0,YT+0.15,7,3.2,6,TL.TAU);for(let k=-3;k<=3;k++)box(D,M.at(-M.len*0.18+k*0.9,M.wid*0.2),YT+0.15,0.12,2.6,0.12,M.ry,TL.DARK,[1.3,1.3,1.3]);
-  bar(D,M.at(-M.len*0.18-2.8,M.wid*0.2),M.at(-M.len*0.18+2.8,M.wid*0.2),YT+2.6,0.14,0.14,TL.DARK,[1.3,1.3,1.3]);
+  penthouse(A,M,M.len*0.12,0,YT+0.15,7,3.2,6,TL.TAU);if(!window.RoofKit?.own(d))for(let k=-3;k<=3;k++)box(D,M.at(-M.len*0.18+k*0.9,M.wid*0.2),YT+0.15,0.12,2.6,0.12,M.ry,TL.DARK,[1.3,1.3,1.3]);
+  if(!window.RoofKit?.own(d))bar(D,M.at(-M.len*0.18-2.8,M.wid*0.2),M.at(-M.len*0.18+2.8,M.wid*0.2),YT+2.6,0.14,0.14,TL.DARK,[1.3,1.3,1.3]);
   entrance(D,E,E.L*0.3,r.Y,5,2.6,d,0.62);sign(A,d,E.at(E.L-2.2,0.03),E.n,YT-2.1,1.3);
   return {top:YT+3.35,fl:nf,r,nl:"dorm"};}
 ["915","916","917"].forEach(d=>SPEC[d]=specGlobal);
@@ -523,7 +524,7 @@ function* build(){
         const P=clean(b.p);if(P.length<3)continue;
         const A=Acc(),D={ops:[]};
         NID=(hashS(b.i)*1000)|0;sd=1+((b.i*7919)%2147483646);
-        const result=fn(A,D,b,P),a0=vertices;
+        ROOFD=b.dong||"";const result=fn(A,D,b,P),a0=vertices;
         vertices+=A.p.length/3;
         records.push({b,A,ops:D.ops,a0,a1:vertices,d0:0,d1:0});
         bodyTris+=A.indices.length/3;b.fl=result.fl;b.ground=result.r.gmin;b.top=result.top;

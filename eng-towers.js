@@ -442,11 +442,11 @@ function build301(F,addDetail,SF,clear,hAt,info,entry){const t=info.tower,A=info
   {const s=REG.sign301,xl=120.4,xr=111.4,y0=yA-3.35,y1=yA-1.1,K=[1,1,1];
     quad4(SF,[[xl,y0,BZ(xl)-0.07],[xr,y0,BZ(xr)-0.07],[xr,y1,BZ(xr)-0.07],[xl,y1,BZ(xl)-0.07]],nF,[[s[0],s[3]],[s[2],s[3]],[s[2],s[1]],[s[0],s[1]]],[K,K,K,K]);}
   // 옥상 설비·안테나는 반원통 양옆의 밝은 옥상에 있다.
-  for(const [x,z,h] of [[112.5,1283,7],[115.5,1285,5.5]])addDetail(boxR,x,yA,z,0.3,h,0.3,0,MAST);
+  if(!window.RoofKit?.own("301")){for(const [x,z,h] of [[112.5,1283,7],[115.5,1285,5.5]])addDetail(boxR,x,yA,z,0.3,h,0.3,0,MAST);
   const equipment=col("#bfc4c2");
   boxR(SF,136,yA,1292,6,2.2,5,0,equipment);boxR(SF,116,yA,1314,5.4,2.4,6,0,equipment);
   for(let k=0;k<5;k++)addDetail(boxR,117,yA,1321+k*3,1.4,1.0,1.0,0,GR);
-  boxR(SF,136,yA,1340,5,2.6,6,0,equipment);}
+  boxR(SF,136,yA,1340,5,2.6,6,0,equipment);}}
 
 /* ───────── 301 앞 광장, 계단, 경사로, 공학관 보행 계단(따로 메시 1개, 단색 재질) ─────────
    광장: 포디움 정면 앞(z 1268.5 ~ 정면), 바닥은 측량 지반의 횡단경사 plazaY(x). 북쪽 가장자리는 짧은 계단 5단(동쪽) + 서쪽으로 내려가는 경사로(서쪽 길 쪽).
@@ -780,13 +780,13 @@ function buildDong(d,hAt){const F=Acc(),SF=Acc(),clear=Acc(),jobs=[];
   if(d==="301")build301(F,addDetail,SF,clear,hAt,info,entry);
   if(d==="302"){const b=info.body,bt=b.wallTop,by=bt+0.1,bc=cen(b.p),ry=ryOf(b);
     // 본체 옥상: 동쪽 긴 초록 지붕, 흰 냉각탑 3, 설비실, 실외기 무리(항공 사진)
-    boxR(SF,bc[0]+14,by,bc[1]+1.7,5,1.6,44.5,ry,G1,REG.rib);
+    boxR(SF,bc[0]+14,by,bc[1]+1.7,5,1.6,44.5,ry,G1,REG.rib);if(!window.RoofKit?.own("302")){
     for(let k=0;k<3;k++)cyl(SF,bc[0]+6.5,by,bc[1]+10+k*6,2.2,2.6,10,WH);
     boxR(SF,bc[0]+4,by,bc[1]-17,9,3.4,7,ry,col("#d5d6d2"));
-    for(let r=0;r<4;r++)for(let k=0;k<7;k++)addDetail(boxR,bc[0]-14+r*3.2,by,bc[1]-22+k*6.2,1.5,1.0,1.1,ry,r%2?GR:WH);
+    for(let r=0;r<4;r++)for(let k=0;k<7;k++)addDetail(boxR,bc[0]-14+r*3.2,by,bc[1]-22+k*6.2,1.5,1.0,1.1,ry,r%2?GR:WH);}
     // 큐브 옥상: 짙은 설비실, 안테나 3
     const h=info.head,hy=h.wallTop+0.1,hc=cen(h.p);boxR(SF,hc[0]+3,hy,hc[1]-1,18,4.0,13,ryOf(h),col("#4a555c"));boxR(SF,hc[0]+3,hy+4.0,hc[1]-1,17,0.3,12,ryOf(h),col("#8d969b"));
-    for(const [ox,oz,hh] of [[-14,-9,8],[-14,9,6],[16,10,10]])addDetail(boxR,hc[0]+ox,hy,hc[1]+oz,0.28,hh,0.28,0,MAST);
+    if(!window.RoofKit?.own("302"))for(const [ox,oz,hh] of [[-14,-9,8],[-14,9,6],[16,10,10]])addDetail(boxR,hc[0]+ox,hy,hc[1]+oz,0.28,hh,0.28,0,MAST);
     // The X is flush with the street-facing opening. Its back and side glazing
     // are part of the indented perimeter, not a pane painted behind the brace.
     const a=b.p[0],c=b.p[3],{north:left,south:right,ribbonTop,pitch}=opening;

@@ -1527,7 +1527,7 @@ function mass(A,P,c,Y0,gmin){const nf=c.nf,fh=c.fh;const FMIN=-Math.min(4,Math.m
   }
   roof(A,P,YT+0.15,TR.ROOF,0.9);
   // 옥상: 계단실, 실외기
-  const ip=inner(P),L0=longest(P);if(c.ty!=="stone"&&polyDist(ip[0],ip[1],P)>3.5){boxT(A,ip,YT+0.15,Math.min(7,polyDist(ip[0],ip[1],P)*1.4),3.1,4.5,L0.ry,TRM(TR.WHITE),TRM(TR.ROOF),0.97);
+  const ip=inner(P),L0=longest(P);if(c.ty!=="stone"&&!window.RoofKit?.own(c.id)&&polyDist(ip[0],ip[1],P)>3.5){boxT(A,ip,YT+0.15,Math.min(7,polyDist(ip[0],ip[1],P)*1.4),3.1,4.5,L0.ry,TRM(TR.WHITE),TRM(TR.ROOF),0.97);
     for(let k=0;k<4;k++){const p=[ip[0]+Math.cos(L0.ry)*(5+k*1.6),ip[1]+Math.sin(L0.ry)*(5+k*1.6)];if(pip(p[0],p[1],P)&&polyDist(p[0],p[1],P)>1.5)boxT(A,p,YT+0.15,1.2,1.0,0.8,L0.ry,TRM(TR.METAL),TRM(TR.METAL),0.85);}}
   return {top,FMIN,YT,nw};}
 
@@ -1813,7 +1813,7 @@ function* build(at){
     boxT(B.A,at(doorU,-.10),accessBase,1.02,1.97,.10,edge.ry,TRM(TR.METAL),TRM(TR.METAL),.85);
     boxT(B.A,at(doorU,.31),accessBase+2.06,1.58,.12,.95,edge.ry,TRM(TR.ROOF),TRM(TR.METAL),.92);
     B.accessRoom={front,u:endU,base:accessBase};
-    for(let u=5;u<edge.L-4;u+=5.4){
+    if(!window.RoofKit?.own("16"))for(let u=5;u<edge.L-4;u+=5.4){// kit-roof.js 가 태양광을 놓는다
       if(Math.abs(u-endU)<5.7)continue;
       for(let col=0;col<4;col++){
         const v=-4-col*2.8,point=at(u,v);

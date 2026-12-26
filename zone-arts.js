@@ -398,7 +398,7 @@ function along(e,t,o){return [e.a[0]+(e.c[0]-e.a[0])*t+e.n[0]*(o||0),e.a[1]+(e.c
 // 가장 긴 변(앞 변 우선 아님)
 function longest(P){let bi=0,bl=0;for(let i=0;i<P.length;i++){const L=Math.hypot(P[(i+1)%P.length][0]-P[i][0],P[(i+1)%P.length][1]-P[i][1]);if(L>bl){bl=L;bi=i;}}return bi;}
 // 옥상 상자(계단실, 설비): 안쪽 점 근처
-function penthouse(A,cx,w,h,d,t){const c=inside(cx.P);const e=edgeAt(cx.P,longest(cx.P));box(A,c,cx.YT+0.15,w,h,d,e.ry,t||K.T_WHITE,1,K.ROOF);
+function penthouse(A,cx,w,h,d,t){if(window.RoofKit?.own(cx.b.dong))return;/* kit-roof.js 가 놓는다 */const c=inside(cx.P);const e=edgeAt(cx.P,longest(cx.P));box(A,c,cx.YT+0.15,w,h,d,e.ry,t||K.T_WHITE,1,K.ROOF);
   for(let i=0;i<4;i++){const q=[c[0]+Math.cos(e.ry)*(w/2+1.6+i*1.3),c[1]+Math.sin(e.ry)*(w/2+1.6+i*1.3)];if(pip(q[0],q[1],cx.P))box(A,q,cx.YT+0.15,1.0,0.9,0.8,e.ry,K.T_GREY,0.9);}}
 // 옥상 정원: 데크 길, 정자, 난간(사진 077)
 function roofGarden(A,cx){const P=offsetPoly(cx.P,-0.4);const e=edgeAt(cx.P,longest(cx.P));const c=inside(cx.P);const y=cx.YT+0.17;
@@ -432,6 +432,7 @@ function artResearchHall(A,b,P){
     const first=A.c.length,tint=new T.Color("#65ad96");
     flat(A,outline,h,K.T_WHITE,1);
     for(let i=first;i<A.c.length;i+=3){A.c[i]=tint.r;A.c[i+1]=tint.g;A.c[i+2]=tint.b;}
+    if(window.RoofKit?.own("74"))return;
     const innerEast=edgeAt(body,2),innerWest=edgeAt(body,3);
     box(A,[174.0,2.4],h,5.6,2.65,4.1,innerEast.ry,K.STEEL,.85,K.T_GREY);
     for(const [edge,l,r] of [[innerEast,.12,.53],[innerWest,.17,.60]]){
@@ -1837,7 +1838,7 @@ function publicHealthExtension(A,c){
 // 220동 태양광 전지판. 설치 사실은 서울대 “쾌적한 캠퍼스로의 진화”에서 확인.
 // https://www.snu.ac.kr/snunow/snu_story?bbsidx=79690&md=v 배열 수와 간격은 지붕 크기로 근사한다.
 function solarRoof(A,c){
-  penthouse(A,c,10,3.6,8,K.T_GREY);
+  penthouse(A,c,10,3.6,8,K.T_GREY);if(window.RoofKit?.own("220"))return;
   const P=c.P,m=inside(P);
   const xs=P.map(p=>p[0]),zs=P.map(p=>p[1]);
   for(let x=Math.min(...xs)+3;x<Math.max(...xs)-2;x+=4.8){

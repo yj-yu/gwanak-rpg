@@ -278,10 +278,10 @@ function build(){
   {const tw=[[25.4,26.4],[25.4,21.4],[28.9,21.4],[28.9,26.4]];prism(tw,()=>[{y0:YB,y1:YCP+1.1,wk:0}],YCP+1.1,null,{seed:0.8,roofCol:CAP});
     const ut=25.37;quad(GZ,P(ut,YB+0.6,23.3),P(ut,YB+0.6,24.5),P(ut,YCP+0.4,24.5),P(ut,YCP+0.4,23.3),gUV(0,YB+0.6),gUV(1.2,YB+0.6),gUV(1.2,YCP+0.4),gUV(0,YCP+0.4),WH,neg(NU));}
   /* 5. 옥상 설비(저층부 북쪽 지붕, 3층 지붕) */
-  for(let i=0;i<4;i++){const u=12.5+i*2.2;boxL(S,u,u+1.4,30.2,32.0,YA+0.05,YA+1.0,KIT,3);}
+  if(!window.RoofKit?.own("67")){for(let i=0;i<4;i++){const u=12.5+i*2.2;boxL(S,u,u+1.4,30.2,32.0,YA+0.05,YA+1.0,KIT,3);}
   boxL(S,14,19.5,33.0,34.4,YA+0.05,YA+0.5,[0.6,0.61,0.6],3);
   boxL(S,8,10.5,9,13,YB+0.05,YB+1.3,KIT,3);boxL(S,8,10.5,15,17.5,YB+0.05,YB+0.9,KIT,3);
-  boxL(S,15,20,8,10,YC+0.05,YC+0.7,KIT,3);
+  boxL(S,15,20,8,10,YC+0.05,YC+0.7,KIT,3);}
 
   /* 6. 앞 광장(아래 광장 + 넓은 화강석 계단 + 위 테라스), 화단 담, 회양목, 가로등 기둥, 나무 줄기 */
   const UMIN=-15,VMIN=-6,VMAX=44,SV0=8.6,SV1=12.5,RUN=(SV1-SV0)/NST,UMAXS=1.5,UMAXN=B0[0]+6.8;

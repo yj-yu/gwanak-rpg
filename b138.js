@@ -493,7 +493,7 @@ function build(){
   // 정면 날개: 원점 P4, u = 정면 방향, v = 안쪽
   pergola(P[4],[dF[0],dF[1]],[-nF[0],-nF[1]],3.5,20.2,4.4,11.8,ryF,1.35);
   pergola(P[1],[dE[0],dE[1]],[-nE[0],-nE[1]],3.0,13.0,3.3,9.4,ryE,1.25);
-  for(let k=0;k<4;k++){const q=add2(add2(P[5],[(P[6][0]-P[5][0])/19,(P[6][1]-P[5][1])/19],4+k*2.6),[-N[5][0],-N[5][1]],2.2);box(Tm,q,YR,1.6,1.2,1.2,ryF,TR.ROOF,0.75);}
+  if(!window.RoofKit?.own("138"))for(let k=0;k<4;k++){const q=add2(add2(P[5],[(P[6][0]-P[5][0])/19,(P[6][1]-P[5][1])/19],4+k*2.6),[-N[5][0],-N[5][1]],2.2);box(Tm,q,YR,1.6,1.2,1.2,ryF,TR.ROOF,0.75);}
   /* 8. 앞 정원: 소나무(줄기 + 납작한 잎 층), 키 낮은 회양목, 안내판 2개 */
   const okG=(x,z,r)=>!isRoad(x,z)&&!pip(x,z,P)&&polyDist(x,z,P)>r&&!(G.buildingAt&&G.buildingAt(x,z,0));
   sd=13800;

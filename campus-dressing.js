@@ -104,7 +104,7 @@ async function materials(){
   mSolid=own(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),"dress-solid",s=>{Object.assign(s.uniforms,{gwDA:U.gwDA,uSnow:U.uSnow});
     s.vertexShader="attribute vec3 aD;varying vec3 vS;varying float vUp;\n"+s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvS=aD;vUp=normal.y;");
     s.fragmentShader=DA+"varying vec3 vS;varying float vUp;\n"+s.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
-{ float l=floor(vS.z+.5);vec3 t=texture(gwDA,vec3(vS.xy,max(l,0.))).rgb;float w=fwidth(vS.x)+fwidth(vS.y);
+{ float l=floor(vS.z+.5);vec3 t=texture(gwDA,vec3(vS.xy,max(l,0.))).rgb;if(l>14.5)t*=1.5;/* 옥상 바닥 무늬는 평균 밝기를 1 가까이로: 흰 방수가 회색으로 가라앉지 않게 */float w=fwidth(vS.x)+fwidth(vS.y);
   if(l>-.5)diffuseColor.rgb*=t;else if(l<-1.5){${MESHF}float far=smoothstep(.02,.07,w);float dz=fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));if(mix(step(.42,ml),step(dz,.34),far)<.5)discard;}
   float SN=vUp;${SNOW} }`);});
   mSolidDepth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide});
@@ -288,7 +288,7 @@ function clip(P0,x0,z0,x1,z1){let p=P0;for(const [ax,v,s] of [[0,x0,1],[0,x1,-1]
 
 /* ───────── 6) 옥상: 위에서 본 높이 칸 ───────── */
 const RS=.5,roofQ=[],roofs=new Map();API.roofAt=d=>{const r=roofs.get(String(d));return r?{levels:r.levels,placed:r.placed,skipped:r.skipped}:null;};
-const ROOFCOL={green:["#86a290",L.roof],grey:["#b3b5b4",L.roof],white:["#e6e6e2",L.roof],gravel:["#e8e5dd",3],metal:["#b9c1c6",L.roof],brown:["#a88670",L.roof]};
+const ROOFCOL={deep:["#5d9a80",L.roof],dark:["#6d7474",L.roof],ivory:["#d9d2c1",L.roof],green:["#86a290",L.roof],grey:["#b3b5b4",L.roof],white:["#e6e6e2",L.roof],gravel:["#e8e5dd",3],metal:["#b9c1c6",L.roof],brown:["#a88670",L.roof]};
 function* roofGrid(b){let best=0,ang=0;for(let i=0,j=b.p.length-1;i<b.p.length;j=i++){const dx=b.p[i][0]-b.p[j][0],dz=b.p[i][1]-b.p[j][1],l=Math.hypot(dx,dz);if(l>best){best=l;ang=Math.atan2(dz,dx);}}
   const c=Math.cos(ang),s=Math.sin(ang),[cx,cz]=b.c,uv=(x,z)=>[(x-cx)*c+(z-cz)*s,-(x-cx)*s+(z-cz)*c],P0=b.p.map(p=>uv(p[0],p[1])),bb=box2(P0),u0=bb[0]-RS,v0=bb[1]-RS,nu=Math.ceil((bb[2]-u0)/RS)+2,nv=Math.ceil((bb[3]-v0)/RS)+2;
   if(nu*nv>400000)return null;const mask=new Uint8Array(nu*nv),H=new Float32Array(nu*nv).fill(-1e9);let nm=0;
@@ -300,7 +300,7 @@ function* roofGrid(b){let best=0,ang=0;for(let i=0,j=b.p.length-1;i<b.p.length;j
     for(let j=f;j<=g;j++)for(let i=a;i<=d;i++){const px=i-q[0],pz=j-q[1],m=(px*vz-pz*vx)/D,n=(ux*pz-uz*px)/D;if(m<-1e-6||n<-1e-6||m+n>1.000001)continue;const y=q[2]+(q[5]-q[2])*m+(q[8]-q[2])*n,k=j*nu+i;if(y>H[k])H[k]=y;}}
   let n=0;const st=G.scene.children.slice();
   while(st.length){const o=st.pop();if(++n%150===0)yield;if(!o.visible||o===root||o.isSprite||o.isPoints||o.isLine||o.isLight||o===G.P.obj||o===G.skyDome||/^(roads|forest|regional|street|parked|campus-unpaved|trails)/.test(o.name)||o.userData.gwGrass||o.userData.gwImp||o.userData.gwAO)continue;for(const k of o.children)st.push(k);
-    if(!o.isMesh||!o.geometry?.attributes.position||/^woodland-/.test(o.material?.name||""))continue;const g=o.geometry,A=g.attributes.position,ix=g.index,cntT=Math.min(ix?ix.count:A.count,g.drawRange.count);
+    const M=o.material;if(!o.isMesh||!o.geometry?.attributes.position||/^woodland-/.test(M?.name||"")||(Array.isArray(M)?M.every(m=>m?.visible===false):M?.visible===false))continue;/* 전용 모듈이 숨겨 둔 옛 상자(material.visible=false)는 지붕이 아니다 */const g=o.geometry,A=g.attributes.position,ix=g.index,cntT=Math.min(ix?ix.count:A.count,g.drawRange.count);
     if(!g.boundingSphere)g.computeBoundingSphere();if(!g.boundingSphere||!(g.boundingSphere.radius>0))continue;
     if(o.isInstancedMesh){if(cntT>1200)continue;for(let i=0;i<o.count;i++){o.getMatrixAt(i,im);im.premultiply(o.matrixWorld);const e=im.elements;if(Math.hypot(e[12]-cx,e[14]-cz)>rad+4||(!e[0]&&!e[5]))continue;for(let t=0;t<cntT;t+=3)tri(A,ix,t,e);if(i%200===199)yield;}continue;}
     bs.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);if(Math.hypot(bs.center.x-cx,bs.center.z-cz)>bs.radius+rad||bs.center.y+bs.radius<low)continue;
@@ -329,12 +329,13 @@ const ROOF={
     const n=Math.max(2,Math.round((lx?w:d)/1.2));for(let i=0;i<=n;i++){const o=i/n-.5;lx?b.box(f,o*2*a,t-.02,0,.05,.06,.12,"#eef0ee"):b.box(f,0,t-.02,o*2*q,.12,.06,.05,"#eef0ee");}}};
 // 같은 높이 칸을 큰 네모로 묶기. in(k) 가 참인 칸만
 function rects(g,inn,fn){const done=new Uint8Array(g.nu*g.nv);for(let j=0;j<g.nv;j++)for(let i=0;i<g.nu;i++){const k=j*g.nu+i;if(done[k])continue;const l=inn(k,i,j);if(!l)continue;let w=1;while(i+w<g.nu&&!done[k+w]&&inn(k+w,i+w,j)===l)w++;let h=1;out:while(j+h<g.nv){for(let q=0;q<w;q++){const kk=k+h*g.nu+q;if(done[kk]||inn(kk,i+q,j+h)!==l)break out;}h++;}for(let a=0;a<h;a++)for(let q=0;q<w;q++)done[k+a*g.nu+q]=1;fn(l,i,j,w,h);}}
-function* buildRoof(job){const {d,base,items,garden}=job,b=job.b,g=yield* roofGrid(b);if(!g||!g.levels.length){job.next=performance.now()+9000;if(++job.tries>=4){job.done=true;cnt("roofMiss");(ST.roofMissed=ST.roofMissed||[]).push(d);}return;}
+// 옥상 설비는 kit-roof.js 가 블렌더 부품으로 놓는다(KR). 여기서는 바닥색과 옥상 정원만 깔고 높이 칸을 넘겨준다. kit 가 없으면 아래 ROOF 의 옛 모양
+function* buildRoof(job){const {d,items}=job,KR=window.KitRoof?.owns(d)?KitRoof:null,base=KR?KR.base(d):job.base,garden=KR?KR.garden(d)||[]:job.garden,b=job.b,g=yield* roofGrid(b);if(!g||!g.levels.length){job.next=performance.now()+9000;if(++job.tries>=4){job.done=true;cnt("roofMiss");(ST.roofMissed=ST.roofMissed||[]).push(d);}return;}
   job.done=true;const bag=new Bag(),rec={levels:g.levels.map(l=>[+l.y.toFixed(2),l.m2]),placed:0,skipped:0};roofs.set(d,rec);
   const at=(i,j)=>{const u=g.u0+i*RS,v=g.v0+j*RS;return [g.cx+u*g.c-v*g.s,g.cz+u*g.s+v*g.c];};
   const slab=(i,j,w,h,y,col,l,u)=>{const a=at(i,j+h),b2=at(i+w,j+h),c=at(i+w,j),e=at(i,j),t=1/u;bag.quad([a[0],y,a[1]],[b2[0],y,b2[1]],[c[0],y,c[1]],[e[0],y,e[1]],col,l,[i*RS*t,(j+h)*RS*t],[(i+w)*RS*t,(j+h)*RS*t],[(i+w)*RS*t,j*RS*t],[i*RS*t,j*RS*t]);};
   const inner=(k,i,j)=>i>0&&j>0&&i<g.nu-1&&j<g.nv-1&&g.mask[k-1]&&g.mask[k+1]&&g.mask[k-g.nu]&&g.mask[k+g.nu];
-  yield;const [bc,bl]=ROOFCOL[base]||[];
+  yield;const [bc,bl]=ROOFCOL[base]||(/^#/.test(base||"")?[base,L.roof]:[]);
   if(bc){const u=bl===3?1.6:5.5,P1=b.p.map(p=>g.uv(p[0],p[1])),lv=new Array(g.nu*g.nv).fill(null);for(let k=0;k<lv.length;k++)lv[k]=levelOf(g,k)||null;yield;
     // 바로 옆이 난간이나 옥탑처럼 더 높은 칸이면 그 밑까지 깔아 톱니가 보이지 않게 한다
     const wide=lv.slice();for(let j=1;j<g.nv-1;j++)for(let i=1;i<g.nu-1;i++){const k=j*g.nu+i;if(lv[k])continue;for(const q of [-1,1,-g.nu,g.nu,-g.nu-1,-g.nu+1,g.nu-1,g.nu+1]){const l=lv[k+q];if(l&&(g.H[k]>l.y||!g.mask[k])){wide[k]=l;break;}}}yield;
@@ -343,11 +344,12 @@ function* buildRoof(job){const {d,base,items,garden}=job,b=job.b,g=yield* roofGr
     rects(g,(k,i,j)=>wide[k]&&!full(k,i,j)?wide[k]:null,(l,i,j,w,h)=>{const c=clip(P1,g.u0+i*RS,g.v0+j*RS,g.u0+(i+w)*RS,g.v0+(j+h)*RS);if(c.length<3||area(c)<.005)return;
       const W=c.map(([a,q])=>[g.cx+a*g.c-q*g.s,l.y+.03,g.cz+a*g.s+q*g.c]),T2=c.map(([a,q])=>[(a-g.u0)/u,(q-g.v0)/u]);
       for(let [x,y,z] of T.ShapeUtils.triangulateShape(c.map(q=>new T.Vector2(q[0],q[1])),[])){if((c[y][0]-c[x][0])*(c[z][1]-c[x][1])-(c[z][0]-c[x][0])*(c[y][1]-c[x][1])>0)[y,z]=[z,y];bag.quad(W[x],W[y],W[z],W[z],bc,bl,T2[x],T2[y],T2[z],T2[z]);bag.p.length-=9;bag.n.length-=9;bag.c.length-=9;bag.d.length-=9;}});}
-  yield;
+  yield;if(KR)KR.mark(d,g);
   for(const P0 of garden){rects(g,(k,i,j)=>{if(!inner(k,i,j)||g.occ[k])return null;const p=at(i+.5,j+.5);return pip(p[0],p[1],P0)?levelOf(g,k):null;},(l,i,j,w,h)=>{if(w*h<4)return;const m=at(i+w/2,j+h/2);bag.box({x:m[0],y:l.y,z:m[1],c:g.c,s:g.s},0,0,0,w*RS,.22,h*RS,"#cfcdc6",-1,1,{top:"#d6e6bf",topL:8});
       const r=rng(i*977+j),n=Math.floor(w*h*RS*RS/3.2);for(let q=0;q<n;q++){const p=at(i+1+r()*(w-2),j+1+r()*(h-2));plantBush(P.shrub,r()<.5?0:r()<.6?1:2,p[0],l.y+.18,p[1],r()*6,.7+r()*.4,.4+r()*.35,.7+r()*.4,0,r());}
       for(let a=j;a<j+h;a++)for(let q=i;q<i+w;q++)g.occ[a*g.nu+q]=1;});yield;}
-  for(const [t,x,z,w,dd,h,yaw] of items){const s=roofSpot(g,x,z,w,dd,yaw,Math.max(w,dd)>8?2.5:4.5);if(!s){rec.skipped++;cnt("roofSkip");continue;}ROOF[t](bag,frame(s.x,s.y+.02,s.z,yaw),w,dd,Math.max(.4,h));rec.placed++;cnt("roofItems");yield;}
+  if(KR){yield* KR.near(d,b,g,levelOf);rec.placed=KR.roofs.get(d)?.at.length||0;cnt("roofItems",rec.placed);yield;}
+  else for(const [t,x,z,w,dd,h,yaw] of items){const s=roofSpot(g,x,z,w,dd,yaw,Math.max(w,dd)>8?2.5:4.5);if(!s){rec.skipped++;cnt("roofSkip");continue;}ROOF[t](bag,frame(s.x,s.y+.02,s.z,yaw),w,dd,Math.max(.4,h));rec.placed++;cnt("roofItems");yield;}
   addSolid(b.c[0],b.c[1],bag,b);cnt("roofs");}
 
 /* ───────── 7) 구역 짓기 ───────── */
@@ -393,7 +395,7 @@ function tick(){try{if(document.hidden)return;const [x,z]=near(),now=performance
   if(!busy){let b=null,bd=Q.load;for(const q of API.zones)if(q.state==="wait"){const d=away(q,x,z);if(d<bd){bd=d;b=q;}}
     if(b){busy=true;b.state="load";fetch("dressing/"+b.f+V).then(r=>{if(!r.ok)throw r.status;return r.json();}).then(J=>{if(my!==gen)return;const s=buildZone(b,J,my);run("DRESS-"+b.id,(function*(){try{yield* s;}catch(e){b.state="error";b.err=String(e&&e.stack||e);ST.error=b.err;console.warn("[dress]",b.id,e);}busy=false;})(),()=>away(b,...near()));}).catch(e=>{b.state="error";b.err=String(e);busy=false;});}
   }
-  if(!roofBusy&&(!window.IdleMods||!IdleMods.ready||idleDone)){let j=null,bd=Q.roof;for(const q of roofQ){if(q.done||q.next>now||q.b.collapsed)continue;const d=Math.hypot(q.b.c[0]-x,q.b.c[1]-z)-Math.hypot(q.b.bb[2]-q.b.bb[0],q.b.bb[3]-q.b.bb[1])/2;if(d<bd){bd=d;j=q;}}
+  if(!roofBusy&&(!window.IdleMods||!IdleMods.ready||idleDone)&&(!window.KitRoof||KitRoof.ready)){let j=null,bd=Q.roof;for(const q of roofQ){if(q.done||q.next>now||q.b.collapsed)continue;const d=Math.hypot(q.b.c[0]-x,q.b.c[1]-z)-Math.hypot(q.b.bb[2]-q.b.bb[0],q.b.bb[3]-q.b.bb[1])/2;if(d<bd){bd=d;j=q;}}
     if(j){roofBusy=true;const s=buildRoof(j);run("DRESS-roof-"+j.d,(function*(){try{yield* s;}catch(e){j.done=true;ST.error=String(e&&e.stack||e);console.warn("[dress] roof",j.d,e);}share();roofBusy=false;})(),()=>Math.max(0,Math.hypot(j.b.c[0]-near()[0],j.b.c[1]-near()[1])));}}
   for(let i=parkQ.length-1;i>=0;i--)if(Math.hypot(parkQ[i].x-x,parkQ[i].z-z)<Q.cars-20)park(parkQ.splice(i,1)[0]);
   for(const s of solid.values()){for(const c of s.chunks)if(c.b){const g=!!(c.b.collapsed||c.b.ch);if(g!==c.gone){c.gone=g;s.dirty=1;}}if(s.dirty&&now-s.dirty>(API.ready?900:0)||s.dirty===1)mergeSolid(s);}

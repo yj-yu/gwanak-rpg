@@ -34,6 +34,9 @@
 "use strict";
 const T=window.THREE;if(!T)return;
 const QS=new URLSearchParams(location.search);
+/* 옥상 설비 넘기기: 블렌더 옥상 부품(kit-roof.js)이 맡은 동이면 건물 모듈은 자기 옥상 상자(실외기, 물탱크, 옥탑, 덕트, 태양광)를 그리지 않는다.
+   모듈에서 if(!window.RoofKit?.own("63")){옛 상자}. 동 목록은 kit/roof-layout.json 의 동과 같다(tests/kit-rooftest.js 가 확인). ?kit=0, ?kitroof=0 이면 모두 옛 모양 */
+window.RoofKit={on:!!(window.Kit&&!Kit.off&&window.WebGL2RenderingContext&&QS.get("kitroof")!=="0"),dongs:new Set("1 2 3 4 5 6 7 8 9 10 10-1 11 12 13 14 15 16 16-1 17 18 19 20 21 22 23 24 25 25-1 27 28 29 30 31 32-1 33 34 35 36 37 38 39 40 41 42 42-1 43 43-1 43-2 44 44-1 45 47 48-1 49 50 51 52 52-1 53 54 55 56 56-1 57 57-1 58 59 60 61 62 62-1 63 64 65 66 67 69 70 71 72 74 75 75-1 76 80 80-1 81 82 83 84 85 86 97 98 101 102 103 104 104-1 105 109 113 125 125-1 126 127 129 130 131 132 133 135 137 137-1 138 139 139-1 140 141 142 143 150 151 152 152-1 153 200 201 203 220 221 222 223 300 301 302 303 310 311 312 313 314 316 500 900 901 902 903 904 905 906 915 916 917 918 919 920 921 922 925 940 941 941-1 942 943 946".split(" ")),own(d){return this.on&&this.dongs.has(String(d));}};
 const API=window.BUILDINGS={ready:false,off:QS.get("bld")==="0",stats:{},fillK:QS.has("fill")?+QS.get("fill"):1.4};
 if(API.off)return;
 const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
@@ -623,7 +626,7 @@ async function run(G){
       if(lm&&lm.louver){let bi=0,bl=0;for(let i=0;i<p.length;i++){const L=Math.hypot(p[(i+1)%p.length][0]-p[i][0],p[(i+1)%p.length][1]-p[i][1]);if(L>bl){bl=L;bi=i;}}
         const a=p[bi],c=p[(bi+1)%p.length];const dx=c[0]-a[0],dz=c[1]-a[1];const nx=dz/bl*s,nz=-dx/bl*s;const ry=Math.atan2(-dz,dx);
         for(let x=2;x<bl-2;x+=1.5){const t=x/bl;addItem("louver",a[0]+dx*t+nx*0.3,base+wallTop-floorH*0.95,a[1]+dz*t+nz*0.3,0.32,floorH*0.9,0.5,ry,b);}}
-      if(b.inCampus&&A>120&&H>5&&!hip&&!(lm&&lm.noRoofKit)){const ry0=Math.atan2(p[0][1]-p[1][1],p[1][0]-p[0][0]);const placed=[];
+      if(b.inCampus&&A>120&&H>5&&!hip&&!(lm&&lm.noRoofKit)&&!RoofKit.own(b.dong)){const ry0=Math.atan2(p[0][1]-p[1][1],p[1][0]-p[0][0]);const placed=[];
         const [x0,z0,x1,z1]=b.bb;const RY=base+roofY;
         const tryPut=(r,margin)=>{for(let k=0;k<30;k++){const x=x0+rnd()*(x1-x0),z=z0+rnd()*(z1-z0);if(!pip(x,z,p)||edgeDist(x,z,p)<margin+r)continue;if(placed.some(q=>Math.hypot(q[0]-x,q[1]-z)<q[2]+r+0.6))continue;placed.push([x,z,r]);return [x,z];}return null;};
         if(fl>=3){const q=tryPut(3,1.2);if(q)addItem("stair",q[0],RY-0.1,q[1],4.4,3.1,3.6,ry0,b);}

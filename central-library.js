@@ -789,7 +789,7 @@ function run(G){
       rb(9,U1-9,v,v+1.08,.23,0x929797);
       for(let u=12;u<U1-9;u+=6.5)rb(u,u+.10,v-.04,v+1.12,.27,0xb9baba);
     }
-    for(let i=0;i<14;i++){
+    if(!window.RoofKit?.own("62-1"))for(let i=0;i<14;i++){
       const u=1+(i%7)*1.4,v=V0+21+Math.floor(i/7)*2.2;
       rb(u,u+1.05,v,v+.8,.95,0xd4d6d4);
     }
@@ -1017,7 +1017,7 @@ function run(G){
       }
     }
     {let fa=p[0],fd=1e9;for(const q of p){const [u,v]=UV(q[0],q[1]);const d=uOf(q[0],q[1])+(-v)*0.2;if(d<fd){fd=d;fa=q;}}// 포털에서 먼, 앞 날개 꼭짓점 쪽
-      const cx=fa[0]+(B62.c[0]-fa[0])*0.12,cz=fa[1]+(B62.c[1]-fa[1])*0.12;if(pip(cx,cz,p)){ROOFI.push([cx,RY,cz,0.22,9,0.22,0,0x9ea4a8]);ROOFI.push([cx+2.2,RY,cz+1.5,0.16,6,0.16,0,0x9ea4a8]);ROOFI.push([cx+1.1,RY,cz+0.7,1.6,1.4,1.2,ry0,0xc0c0bb]);}}
+      const cx=fa[0]+(B62.c[0]-fa[0])*0.12,cz=fa[1]+(B62.c[1]-fa[1])*0.12;if(!window.RoofKit?.own("62")&&pip(cx,cz,p)){ROOFI.push([cx,RY,cz,0.22,9,0.22,0,0x9ea4a8]);ROOFI.push([cx+2.2,RY,cz+1.5,0.16,6,0.16,0,0x9ea4a8]);ROOFI.push([cx+1.1,RY,cz+0.7,1.6,1.4,1.2,ry0,0xc0c0bb]);}}
     // 본관 아래 통로 바닥과 석재 벽, 천장과 입구 인방
     {const {NS,tops,gmins,jOf,ceilAt}=passage;
       const ry=Math.atan2(TN.t[0],TN.t[1]);let run=null,nT=0;
