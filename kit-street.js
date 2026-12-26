@@ -29,7 +29,10 @@ function* build(G,R){
   const S=window.Streetscape&&!Streetscape.off&&Streetscape.ok?Streetscape:null,D=G.D,B={},FAM={};
   for(const f of ["street","street-util"]){B[f]=Kit.batch(f);for(const p of Kit.families[f].parts)FAM[p.id]=B[f];}
   API.batches=B;
-  const put=(id,x,y,z,o)=>{const b=FAM[id];if(!b)return -1;cnt("n:"+id);return b.put(id,x,y,z,o);};
+  // 숨기는 거리(m): 엔진 기본값은 덩치로 정해 바닥 뚜껑과 가는 기둥에는 너무 멀다. 화면에서 두세 점보다 작아지는 곳에서 끊는다
+  const FARS=[[/^(manhole|gully|trench)/,130],[/^(valve-cover|arrow|num-)/,80],[/^to-/,110],[/^road-stud/,60],[/^(tactile|wheelstop|delineator|hydrant|ext-box)/,210],[/^(bollard|cone|sandbag|lamp-wall)/,170],[/^(speedbump|lamp-bollard|grit-box|sign-|chevron|mirror|drum|work-sign|barr)/,300],[/^(cabinet|comm-box|cctv|sos|transformer|lamp-garden|flag|banner|fence|ev-)/,430],[/^lamp-/,620]];
+  const FAR={};for(const id in FAM)FAR[id]=(FARS.find(e=>e[0].test(id))||[])[1];
+  const put=(id,x,y,z,o)=>{const b=FAM[id];if(!b)return -1;cnt("n:"+id);return b.put(id,x,y,z,{far:FAR[id],...o});};
   const surf=(x,z)=>R.surfaceH(x,z),road=(x,z)=>R.vehH(x,z);
   // 비탈에서는 낮은 쪽에 맞춘다(기초가 뜨지 않게)
   const low=(x,z,r)=>Math.min(surf(x,z),surf(x+r,z),surf(x-r,z),surf(x,z+r),surf(x,z-r));
@@ -38,7 +41,13 @@ function* build(G,R){
   // 다른 모듈이 일부러 비워 둔 곳: 정문 광장, 운동장, 광장 포장(landmarks 가 등과 화분을 직접 놓는다)
   const shut=(x,z)=>!!window.GatePlaza?.onPaving?.(x,z,.4)||PADS.some(p=>x>p.b[0]&&x<p.b[2]&&z>p.b[1]&&z<p.b[3]&&pip(x,z,p.P));
   const plaza=(x,z)=>window.Landmarks?.plazaFloor?.(x,z)!=null;
-  const free=(x,z,r,o)=>!shut(x,z)&&(S?S.ok(x,z,r,o):!R.isRoad(x,z)&&!R.isCrosswalk(x,z)&&!G.buildingAt(x,z,r));
+  // 다른 부품 상자 묶음(난간, 의자, 자전거, 바위 따위)이 먼저 놓은 자리. 긴 것은 1m 마다 찍어 둔다
+  const OTH=new Map();
+  for(const [n,f] of Object.entries(Kit.families)){if(B[n]||!f.rows)continue;for(let i=0;i<f.n;i++){if(i%200===0)yield;if(!f.on[i])continue;const p=f.parts[f.part[i]],a=i*12,W=f.rows,tall=(p.mode>1?W[a+9]:(p.box[4]-p.box[1])*W[a+9]);if(tall<.35)continue;
+    const L=p.mode?W[a+8]:(p.box[3]-p.box[0])*W[a+8],D2=(p.mode===3?W[a+10]:(p.box[5]-p.box[2])*W[a+10])/2,qx=W[a+4],qy=W[a+5],qz=W[a+6],qw=Math.sqrt(Math.max(0,1-qx*qx-qy*qy-qz*qz)),ax=1-2*(qy*qy+qz*qz),az=2*(qx*qz-qw*qy),m=Math.max(1,Math.min(40,Math.round(L/1.2))),e=Math.min(1.2,Math.max(D2,L/m/2));
+    for(let j=0;j<m;j++){const d=((j+.5)/m-.5)*L,x=f.ball[i*4]+ax*d,z=f.ball[i*4+2]+az*d,k=Math.floor(x/4)*65536+Math.floor(z/4);(OTH.get(k)||OTH.set(k,[]).get(k)).push([x,z,e]);}}}
+  const clash=(x,z,r)=>{if(!OTH.size)return false;const a=Math.floor(x/4),b=Math.floor(z/4);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of OTH.get((a+i)*65536+b+j)||[])if(Math.hypot(q[0]-x,q[1]-z)<q[2]+r)return true;return false;};
+  const free=(x,z,r,o)=>!shut(x,z)&&!clash(x,z,r)&&(S?S.ok(x,z,r,o):!R.isRoad(x,z)&&!R.isCrosswalk(x,z)&&!G.buildingAt(x,z,r));
   const use=(x,z,r)=>S?.use(x,z,r);
   const stand=(id,x,z,yaw,r,o={})=>{const y=low(x,z,Math.min(r,.5));put(id,x,y,z,{yaw:yaw+jit(x,z,1)*.02,...o});use(x,z,r);(API.list[id]||(API.list[id]=[])).push([x,z]);return y;};
   const CH=R.chains?R.chains():[],RUNS=R.runs?R.runs():[],CW=R.crossings?R.crossings():[],JN=R.junctions?R.junctions():[],CALM=R.trafficCalming?R.trafficCalming():[];
@@ -50,6 +59,13 @@ function* build(G,R){
   // 차도 사슬 위의 점. rx,rz 는 진행 방향 오른쪽
   const at=(c,s)=>{const A=c.S;let k=0,h=A.length-1;while(h-k>1){const m=(k+h)>>1;if(A[m].s<s)k=m;else h=m;}const a=A[k],b=A[Math.min(A.length-1,k+1)],f=Math.max(0,Math.min(1,(s-a.s)/((b.s-a.s)||1))),L=(p,q)=>p+(q-p)*f;
     let tx=L(a.tx,b.tx),tz=L(a.tz,b.tz);const l=Math.hypot(tx,tz)||1;tx/=l;tz/=l;return {x:L(a.x,b.x),z:L(a.z,b.z),tx,tz,rx:-tz,rz:tx,a:a.a,h:L(a.a.h,b.a.h)};};
+  // 가장 가까운 차도. Roads.roadAt 은 차도 위에서만 답하므로 길가 자리에는 이것을 쓴다. nx,nz 는 길에서 이 점 쪽, side 는 사슬 진행 방향의 오른쪽이면 +1
+  const RG=new Map(),RC=12;for(const c of CH){yield;c.S.forEach((q,k)=>{const g=Math.floor(q.x/RC)*65536+Math.floor(q.z/RC);(RG.get(g)||RG.set(g,[]).get(g)).push([c,k]);});}
+  const roadNear=(x,z,max=20)=>{let c=null,k=0,bd=max*max;const gx=Math.floor(x/RC),gz=Math.floor(z/RC),n=Math.ceil(max/RC);
+    for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++)for(const e of RG.get((gx+i)*65536+gz+j)||[]){const q=e[0].S[e[1]],d=(q.x-x)**2+(q.z-z)**2;if(d<bd){bd=d;c=e[0];k=e[1];}}
+    let m=null;if(c)for(let i=Math.max(0,k-1);i<=k&&i<c.S.length-1;i++){const A=c.S[i],b=c.S[i+1],dx=b.x-A.x,dz=b.z-A.z,l=Math.hypot(dx,dz)||1e-6,t=Math.max(0,Math.min(1,((x-A.x)*dx+(z-A.z)*dz)/(l*l))),px=A.x+dx*t,pz=A.z+dz*t,d=Math.hypot(px-x,pz-z);
+      if(!m||d<m.dist)m={c,s:A.s+(b.s-A.s)*t,x:px,z:pz,dist:d,tx:dx/l,tz:dz/l,a:A.a,half:A.a.h,major:A.a.major};}
+    if(m){m.side=(z-m.z)*m.tx-(x-m.x)*m.tz<0?-1:1;m.nx=-m.tz*m.side;m.nz=m.tx*m.side;}return m;};
   const FLUSH=[];// 바닥에 묻히는 것: 마지막에 한꺼번에 노면에 맞춘다
   const flush=(id,x,z,yaw,rx,rz,kind,o={})=>{FLUSH.push({id,x,z,yaw,rx,rz,kind,...o});};
   const sign=(id,x,z,fx,fz,hp,top)=>{const y=surf(x,z),o={yaw:yawOf(fx,fz)+jit(x,z,2)*.05,wall:1};put("sign-post",x,y,z,{size:[.1,hp+top,1]});put(id,x,y+hp,z,o);put("sign-back",x,y+hp,z,o);use(x,z,.35);(API.list[id]||(API.list[id]=[])).push([x,z]);};
@@ -93,7 +109,7 @@ function* build(G,R){
 
   /* ── 3. 다른 모듈의 옛 모양 ── */
   const hyd=[],cabs=[],cams=[],grits=[],mirrors=[],bells=[];
-  const toRoad=(x,z,d=0)=>{const a=R.roadAt(x,z);return a?yawOf(-a.side*a.nx,-a.side*a.nz):d;};
+  const toRoad=(x,z,d=0)=>{const a=roadNear(x,z);return a?yawOf(-a.nx,-a.nz):d;};
   function* oldProps(){
     // details.js: 셔틀 길의 소화전, 정류장 볼라드, 차도 맨홀(InstancedMesh, 크기로 알아본다)
     const v=new T.Vector3(),m=new T.Matrix4();
@@ -110,8 +126,8 @@ function* build(G,R){
     // 셔틀 정류장 기둥(지름 24cm 원통)을 표지판으로. 묶음 그림이면 그 묶음만 감춘다
     const poles=(G.STOPS||[]).map(s=>s.pole).filter(Boolean),im=(window.RealDetails?.stopInst||[]).find(e=>poles.includes(e.src[0]));
     if(im)im.im.visible=false;for(const o of poles)o.visible=false;
-    for(const s of G.STOPS||[]){yield;const [x,z]=s.c,a=R.roadAt(x,z),l=a?Math.hypot(a.tx,a.tz)||1:1;
-      if(shut(x,z)&&!R.isSidewalk(x,z))continue;stand("sign-shuttle",x,z,a?yawOf(a.tx/l,a.tz/l):0,.4);}
+    for(const s of G.STOPS||[]){yield;const [x,z]=s.c,a=roadNear(x,z);
+      if(shut(x,z)&&!R.isSidewalk(x,z))continue;stand("sign-shuttle",x,z,a?yawOf(-a.tx*a.side,-a.tz*a.side):0,.4);}// 오는 차를 마주 본다
   }
   // real-details.js 는 300m 칸마다 한 메시로 합쳐 그린다. 자리 목록을 보고 그 둘레 삼각형만 접은 뒤 새 부품을 세운다
   function* realItems(){
@@ -156,7 +172,7 @@ function* build(G,R){
     // 비상벨: 인도와 보행로를 따라 230m 간격
     const bell=(x,z,fx,fz)=>{if(near(bells,x,z,230)||near(cams,x,z,28)||plaza(x,z)||!free(x,z,.34,{path:true}))return false;bells.push([x,z]);stand("sos-pole",x,z,yawOf(fx,fz),.35);return true;};
     for(const r of RUNS){const P=r.pts;if(!P||P.length<2)continue;for(let s=P[0].s+14;s<P[P.length-1].s-6;s+=26){yield;const q=onRun(P,s);if(!inCampus(q.x,q.z)||nearCW(q.x,q.z,6))continue;const [x,z]=side(q,q.h+q.ws+.35);bell(x,z,-q.ux,-q.uz);}}
-    for(const w of WALKS()){for(let i=0;i<w.P.length;i+=3){yield;const q=w.P[i];if(inCampus(q[0],q[1]))bell(q[0]-q[3]*(w.w/2+.4),q[1]+q[2]*(w.w/2+.4),q[3],-q[2]);}}
+    for(const w of yield* loadWalks()){for(let i=0;i<w.P.length;i+=3){yield;const q=w.P[i];if(inCampus(q[0],q[1]))bell(q[0]-q[3]*(w.w/2+.4),q[1]+q[2]*(w.w/2+.4),q[3],-q[2]);}}
     // 소화전: 인도 연석 쪽, 이미 있는 것에서 120m 넘게
     for(const r of RUNS){const P=r.pts;if(!P||P.length<2)continue;for(let s=P[0].s+11;s<P[P.length-1].s-6;s+=17){yield;const q=onRun(P,s);if(!inCampus(q.x,q.z)||near(hyd,q.x,q.z,120)||nearCW(q.x,q.z,6))continue;
       const [x,z]=side(q,q.h+.55);if(!free(x,z,.3,{path:true}))continue;hyd.push([x,z]);stand("hydrant",x,z,yawOf(-q.ux,-q.uz),.25);flushNear(x,z,q);}}
@@ -165,7 +181,7 @@ function* build(G,R){
     const area=b=>{let s=0;for(let i=0,j=b.p.length-1;i<b.p.length;j=i++)s+=b.p[j][0]*b.p[i][1]-b.p[i][0]*b.p[j][1];return Math.abs(s/2);};
     for(const b of G.B.filter(b=>b.inCampus&&b.p&&!b.collapsed&&area(b)>1100).sort((a,b)=>area(b)-area(a))){yield;if(tr.length>=18)break;if(near(tr,b.c[0],b.c[1],130))continue;let best=null;
       for(let i=0;i<b.p.length;i++){const a=b.p[i],c=b.p[(i+1)%b.p.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<7)continue;let nx=-(c[1]-a[1])/L,nz=(c[0]-a[0])/L;const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2;if(pip(mx+nx*.7,mz+nz*.7,b.p)){nx=-nx;nz=-nz;}
-        for(const t of [.5,.25,.75]){const x=a[0]+(c[0]-a[0])*t+nx*2.1,z=a[1]+(c[1]-a[1])*t+nz*2.1,ra=R.roadAt(x+nx*4,z+nz*4);if(!ra||ra.dist-ra.half<-3||doors.some(d=>Math.hypot(d.x-x,d.z-z)<9)||plaza(x,z)||!free(x,z,1.3,{}))continue;
+        for(const t of [.5,.25,.75]){const x=a[0]+(c[0]-a[0])*t+nx*2.1,z=a[1]+(c[1]-a[1])*t+nz*2.1,ra=roadNear(x+nx*4,z+nz*4,26);if(!ra||ra.dist-ra.half<-3||doors.some(d=>Math.hypot(d.x-x,d.z-z)<9)||plaza(x,z)||!free(x,z,1.3,{}))continue;
           const f=ra.dist+(ra.major?25:0);if(!best||f<best.f)best={f,x,z,nx,nz};}}
       if(!best)continue;tr.push([best.x,best.z]);stand("transformer",best.x,best.z,yawOf(best.nx,best.nz),1.1,{c:H(best.x,best.z,2)<.75?0x3f5c49:0x9aa39a});
       const x=best.x+best.nz*1.75,z=best.z-best.nx*1.75;if(free(x,z,.5,{}))stand("comm-box",x,z,yawOf(best.nx,best.nz),.5,{c:0xb7bcb6});}
@@ -235,26 +251,28 @@ function* build(G,R){
       if(!a.major&&c.len>70)for(let s=34;s<c.len-20;s+=48){yield;const p=at(c,s);if(near(np,p.x,p.z,190)||nearCW(p.x,p.z,10)||H(p.x,p.z,3)>.6)continue;const f=H(p.x,p.z,4)<.5?1:-1;if(put1("sign-nopark",c,s,f,-f,2.2,.33))np.push([p.x,p.z]);}}
     for(const J of JN)if(J.nMajor>=1)for(const m of J.arms||[]){yield;const c=m.c;if(m.major||!c||c.len<30)continue;const a=c.S[Math.floor(c.S.length/2)].a,f=m.e===0?-1:1,s=m.e===0?6.5:c.len-6.5,p=at(c,s);if(!a.camp||nearCW(p.x,p.z,7)||a.one&&(a.ow>=0?1:-1)!==f||H(p.x,p.z,5)>.55)continue;put1("sign-stop",c,s,f,-f,2.15,.34);}
     // 어린이집 앞길: 어린이보호
-    for(const b of G.B)if(b.inCampus&&/어린이집/.test(b.name||b.label||"")){yield;const r=R.roadAt(b.c[0],b.c[1])||[[14,0],[-14,0],[0,14],[0,-14]].map(([x,z])=>R.roadAt(b.c[0]+x,b.c[1]+z)).find(Boolean);if(!r)continue;
-      const l=Math.hypot(r.tx,r.tz)||1,tx=r.tx/l,tz=r.tz/l,ox=b.c[0]-r.side*r.dist*r.nx,oz=b.c[1]-r.side*r.dist*r.nz;for(const f of [1,-1])for(const back of [22,28,16]){const x=ox-tx*f*back-tz*f*(r.half+.8),z=oz-tz*f*back+tx*f*(r.half+.8);if(free(x,z,.32,{path:true,slope:true})){sign("sign-child",x,z,-tx*f,-tz*f,2.4,.36);break;}}}
+    for(const b of G.B)if(b.inCampus&&/어린이집/.test(b.name||b.label||"")){yield;const r=roadNear(b.c[0],b.c[1],45);if(!r)continue;
+      const {tx,tz,x:ox,z:oz}=r;for(const f of [1,-1])for(const back of [22,28,16]){const x=ox-tx*f*back-tz*f*(r.half+.8),z=oz-tz*f*back+tx*f*(r.half+.8);if(free(x,z,.32,{path:true,slope:true})){sign("sign-child",x,z,-tx*f,-tz*f,2.4,.36);break;}}}
     // 방향 표지: 자리와 화살표는 보행 길찾기로 한 번 계산해 적어 둔 것(DIRS)
-    for(const [x,z,yaw,rows] of DIRS){yield;let spot=null;const fx=Math.sin(yaw),fz=Math.cos(yaw);
-      for(const [a,b] of [[0,0],[0,2],[0,-2],[.8,0],[-.8,0],[0,4],[0,-4],[1.6,0],[-1.6,0],[1.6,3],[-1.6,3]]){const px=x+fz*a+fx*b,pz=z-fx*a+fz*b;if(free(px,pz,.7,{path:true,slope:true})){spot=[px,pz];break;}}
-      if(!spot)continue;const y=stand("sign-dir",spot[0],spot[1],yaw,.8,{yaw}),hx=Math.cos(yaw),hz=-Math.sin(yaw);
+    for(const [x0,z0,rows] of DIRS){yield;const a=roadNear(x0,z0,24);if(!a)continue;let spot=null;
+      // 정류장 둘레 인도의 바깥 끝에, 길을 보고 선다
+      for(const k of [2,-2,5,-5,8,-8,11,-11,14,-14,18,-18]){const cx=a.x+a.tx*k,cz=a.z+a.tz*k;let d=a.half+.3;while(d<a.half+8&&(R.isRoad(cx+a.nx*d,cz+a.nz*d)||R.isSidewalk(cx+a.nx*d,cz+a.nz*d)))d+=.25;
+        const px=cx+a.nx*(d+.5),pz=cz+a.nz*(d+.5);if(free(px,pz,.7,{path:true,slope:true})){spot=[px,pz];break;}}
+      if(!spot)continue;const yaw=yawOf(-a.nx,-a.nz),fx=-a.nx,fz=-a.nz,y=stand("sign-dir",spot[0],spot[1],yaw,.8,{yaw}),hx=Math.cos(yaw),hz=-Math.sin(yaw);
       rows.forEach(([to,dir],i)=>{const h=y+2.08-i*.20,o={yaw,wall:1},P=(d,k)=>[spot[0]+hx*d+fx*k,h,spot[1]+hz*d+fz*k];put("to-"+to,...P(-.12,.0128),o);
-        const r=[0,-1,1][dir]*Math.PI/4;put("arrow",...P(.53,.0128),{wall:1,q:mul([0,Math.sin(yaw/2),0,Math.cos(yaw/2)],[0,0,Math.sin(r),Math.cos(r)])});});}
+        const r=[0,-2,2,-1,1][dir]*Math.PI/4;put("arrow",...P(.53,.0128),{wall:1,q:mul([0,Math.sin(yaw/2),0,Math.cos(yaw/2)],[0,0,Math.sin(r),Math.cos(r)])});});}
   }
   const mul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
 
   /* ── 8. 보행로: 정원등, 볼라드등, 광장 볼라드 ── */
   // 보행로를 2m 마다 찍은 점 [x, z, 진행 방향]. 인도, 계단, 흙길은 뺀다
-  let walks=null;const WALKS=()=>walks||(walks=D.r.map((r,i)=>[r,i]).filter(([r,i])=>/^(footway|pedestrian)$/.test(r.t)&&!r.tu&&r.p?.length>1&&window.CampusRoadSurvey?.ways[i]?.footway!=="sidewalk"&&!window.CampusWalkways?.isDirtTrail?.(r,i)).map(([r,i])=>{
+  let walks=null;function* loadWalks(){if(walks)return walks;const out=[];for(let i=0;i<D.r.length;i++){yield;const r=D.r[i];if(!/^(footway|pedestrian)$/.test(r.t)||r.tu||!(r.p?.length>1)||window.CampusRoadSurvey?.ways[i]?.footway==="sidewalk"||window.CampusWalkways?.isDirtTrail?.(r,i))continue;
     const p=r.displayPath||r.p,P=[];let left=0;for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)continue;const tx=(b[0]-a[0])/l,tz=(b[1]-a[1])/l;let t=left;for(;t<l;t+=2)P.push([a[0]+tx*t,a[1]+tz*t,tx,tz]);left=t-l;}
-    return {P,w:window.CampusWalkways?.width(r,i)||2.4,t:r.t};}).filter(w=>w.P.length>3));
+    if(P.length>3)out.push({P,w:window.CampusWalkways?.width(r,i)||2.4,t:r.t});}return walks=out;}
   function* paths(){
     const L=(S?.lamps||[]).map(l=>[l.x,l.z]),bolls=[],park=D.a.find(a=>a.n==="버들골")?.p;/*i18n-skip*/
     const gate=[];
-    for(const w of WALKS()){let last=1e9,k=H(...w.P[0],2)<.5?1:-1,was=null;const phase=6+H(...w.P[0],3)*8;
+    for(const w of yield* loadWalks()){let last=1e9,k=H(...w.P[0],2)<.5?1:-1,was=null;const phase=6+H(...w.P[0],3)*8;
       for(let i=0;i<w.P.length;i++){yield;const [x,z,tx,tz]=w.P[i];if(!inCampus(x,z))continue;const off=w.w/2+.42;
         // 버들골 길가는 낮은 볼라드등(학교 사진 기록), 그 밖은 정원등 26m
         const green=park&&(pip(x,z,park)||park.some(q=>Math.hypot(q[0]-x,q[1]-z)<14)),gap=green?9:26;
@@ -300,10 +318,12 @@ function* build(G,R){
   /* ── 11. 로드뷰와 사진에 적힌 자리, 공사 자재 ── */
   function* sites(){
     // 902동 앞(1212805396): 과속방지턱과 주황 경계봉
-    {const [x,z]=[585.3,43.8],a=R.roadAt(x,z);if(a){const l=Math.hypot(a.tx,a.tz)||1,tx=a.tx/l,tz=a.tz/l,cx=x-a.side*a.dist*a.nx,cz=z-a.side*a.dist*a.nz;bumpAcross(cx,cz,tx,tz,a.half);
+    {const a=roadNear(585.3,43.8);if(a){const {tx,tz,x:cx,z:cz}=a;bumpAcross(cx,cz,tx,tz,a.half);
       for(const k of [-1,1])for(let i=0;i<4;i++){const px=cx+a.nx*k*(a.half-.28)+tx*(i*1.5+2),pz=cz+a.nz*k*(a.half-.28)+tz*(i*1.5+2);if(R.isRoad(px,pz)&&!R.isCrosswalk(px,pz))put("delineator",px,road(px,pz),pz,{yaw:H(px,pz,1)*6,c:0xe2561f});}}}
+    // 62-1동 북동 끝(1212805298)과 129동 현관 앞(1213022578)의 노란 과속방지턱. 기록은 찍은 자리와 방위뿐이라 그 앞 몇 m 로 잡았다
+    for(const [x,z] of [[204,314.5],[-128,493]]){const a=roadNear(x,z,14);if(a&&R.isRoad(a.x,a.z)&&!R.isCrosswalk(a.x,a.z)&&!CALM.some(q=>Math.hypot(q.x-a.x,q.z-a.z)<14))bumpAcross(a.x,a.z,a.tx,a.tz,a.half);}yield;
     // 300동 앞 차로(1213023465): 줄지은 고깔. 44-1동 앞(1213022424)과 62-1동 남서쪽(1213022560): 줄무늬 볼라드
-    const along=(x,z,px,pz,ds,n,gap,off,fn)=>{const a=R.roadAt(x,z);if(!a)return;const l=Math.hypot(a.tx,a.tz)||1,tx=a.tx/l,tz=a.tz/l,k=Math.sign((px-x)*a.nx+(pz-z)*a.nz)||1,cx=x-a.side*a.dist*a.nx,cz=z-a.side*a.dist*a.nz;
+    const along=(x,z,px,pz,ds,n,gap,off,fn)=>{const a=roadNear(x,z);if(!a)return;const {tx,tz,x:cx,z:cz}=a,k=Math.sign((px-cx)*a.nx+(pz-cz)*a.nz)||1;
       for(let i=0;i<n;i++){const s=ds+(i-(n-1)/2)*gap;fn(cx+tx*s+a.nx*k*(a.half+off),cz+tz*s+a.nz*k*(a.half+off));}};
     along(114.7,1226.7,150,1215,6,5,3.2,-.55,(x,z)=>{if(R.isRoad(x,z)&&!R.isCrosswalk(x,z))lean("cone",x,z,H(x,z,1)*6,.3);});yield;
     along(64.5,740.2,84,757,5,5,1.6,.45,(x,z)=>{if(free(x,z,.25,{path:true}))stand("bollard-steel",x,z,0,.2);});yield;
@@ -379,8 +399,23 @@ function* build(G,R){
   API.late=function*(){try{yield* tactile();yield* settle(FLUSH.splice(0));}catch(e){ST["error:tactile"]=String(e);console.warn("[KIT-STREET] tactile",e);}API.done=true;};
 }
 
-/* 방향 표지: [x, z, 앞이 보는 방위(rad), [[가는 곳, 0 곧장 1 오른쪽 2 왼쪽], ...]] */
-const DIRS=[];
+/* 방향 표지: [정류장 x, z, [[가는 곳, 0 곧장 1 오른쪽 2 왼쪽 3 오른쪽 앞 4 왼쪽 앞], ...]]
+   화살표는 길을 등지고 선 사람 기준이고, 본편 보행 길찾기와 같은 그래프(OSM 길, 비탈 비용)로 처음 28m 의 방향을 계산해 적었다 */
+const DIRS=[
+  [-199.6,-370.2,[["art",4],["gate",2],["admin",1],["library",1]]],// 정문 안
+  [-166.6,-135.6,[["gate",2],["art",2],["admin",1],["library",1]]],// 법대, 사회대 입구
+  [-64,47.4,[["admin",1],["su",1],["library",1],["hum",2]]],// 행정관
+  [-176.7,204.5,[["admin",2],["su",2],["library",2],["sci",1]]],// 자연대, 행정관 입구
+  [-142.1,543.8,[["sci",2],["su",2],["library",2],["eng",1]]],// 농생대
+  [-100.1,733.4,[["eng",3],["sci",2],["su",2],["library",2]]],// 공대 입구
+  [132.7,1189.5,[["eng",1],["sci",2],["su",2],["library",2]]],// 301동 아래
+  [379.9,668.7,[["eng",1],["su",1],["dorm",2],["hum",2]]],// 교수회관 입구
+  [374.6,-225.2,[["gym",2],["gate",2],["library",1],["dorm",1]]],// 국제대학원
+  [326.7,-434.3,[["gym",1],["gate",1],["library",2],["dorm",2]]],// 수의대 입구
+  [104.5,-450.5,[["gym",2],["art",2],["gate",2],["dorm",1]]],// 경영대
+  [628.4,-198.4,[["backgate",2],["dorm",1],["library",1],["su",1]]],// 학부 생활관
+  [597.2,-351.2,[["backgate",1],["dorm",2],["library",2],["gate",2]]],// 후문
+];
 API.dirs=DIRS;
 
 const run=(name,steps,after)=>{let ms=0;const step=dl=>{const t=performance.now();let done=false;do{if(steps.next().done){done=true;break;}}while(performance.now()<dl);const d=performance.now()-t;ms+=d;ST.maxSlice=Math.max(ST.maxSlice||0,Math.round(d*10)/10);if(done){ST["ms:"+name]=Math.round(ms);after?.();}return done;};

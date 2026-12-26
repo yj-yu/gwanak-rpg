@@ -327,12 +327,12 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   const wob=(x,z,k)=>(hash(x+k*1.7,z-k*2.3)-.5)*2;
   const PLATE={cross:["sign-cross",.36],bump:["sign-bump",.44],limit:["sign-speed30",.33],nosmoke:["sign-nosmoke",.25]};// 판, 판 가운데에서 기둥 끝까지
   const sign=(k,x,z,fx,fz,hp)=>{const y=surf(x,z),yaw=ryOf(fx,fz);
-    if(kit&&k==="bus")kit.put("sign-bus",x,y,z,{yaw});
-    else if(kit){const [id,top]=PLATE[k],o={yaw:yaw+wob(x,z,1)*.04,wall:1};
-      kit.put("sign-post",x,y,z,{size:[.1,hp+top,1]});kit.put(id,x,y+hp,z,o);kit.put("sign-back",x,y+hp,z,o);}
+    if(kit&&k==="bus")kit.put("sign-bus",x,y,z,{yaw,far:320});
+    else if(kit){const [id,top]=PLATE[k],o={yaw:yaw+wob(x,z,1)*.04,wall:1,far:300};
+      kit.put("sign-post",x,y,z,{size:[.1,hp+top,1],far:300});kit.put(id,x,y+hp,z,o);kit.put("sign-back",x,y+hp,z,o);}
     else{add(L_pole,x,y,z,0,1,null,hp+0.32);add(L_sign[k],x+fx*0.05,y+hp,z+fz*0.05,yaw);}
     mark(x,z,0.5,1);cnt("sign_"+k);};
-  const bollard=(x,y,z)=>{if(kit)kit.put("bollard-steel",x,y,z,{yaw:hash(x,z)*6.28,tilt:[wob(x,z,2)*.008,wob(x,z,3)*.008]});else add(L_boll,x,y,z,0);};
+  const bollard=(x,y,z)=>{if(kit)kit.put("bollard-steel",x,y,z,{far:170,yaw:hash(x,z)*6.28,tilt:[wob(x,z,2)*.008,wob(x,z,3)*.008]});else add(L_boll,x,y,z,0);};
 
   /* ── 1. 가로등 ── */
   const CH=R.chains?R.chains():[],RUNS=R.runs?R.runs():[],CW=R.crossings?R.crossings():[];
@@ -340,7 +340,7 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   const lamp=(tall,x,z,ux,uz)=>{// ux,uz: 차도 쪽 단위 벡터(팔 방향)
     const y=surf(x,z),ry=ryOf(ux,uz);API.lamps.push({x,y,z,ux,uz,ry,tall});
     // 주요 도로는 밝은 회색, 학교 안 길은 짙은 회색, 자하연 둘레는 밤색(사진 기록)
-    if(kit)kit.put(tall?"lamp-8m":"lamp-6m",x,y,z,{yaw:ry+wob(x,z,1)*.02,tilt:[wob(x,z,2)*.005,wob(x,z,3)*.005],c:Math.hypot(x-95,z-150)<85?0x5d4838:tall?0x8b9296:0x444b50});
+    if(kit)kit.put(tall?"lamp-8m":"lamp-6m",x,y,z,{far:620,yaw:ry+wob(x,z,1)*.02,tilt:[wob(x,z,2)*.005,wob(x,z,3)*.005],c:Math.hypot(x-95,z-150)<85?0x5d4838:tall?0x8b9296:0x444b50});
     else add(tall?L_lampT:L_lampS,x,y,z,ry);
     const al=tall?1.72:1.05,hy=tall?7.71:5.78;add(L_glow,x+ux*al,y+hy,z+uz*al,ry);mark(x,z,0.6,1);cnt(tall?"lampTall":"lampShort");};
   // 정문 광장, 운동장, 랜드마크 광장은 그 모듈이 옛 InstancedMesh 의 행렬을 지워 비운다. 부품 상자 인스턴스에는 그 치우기가 닿지 않아 처음부터 놓지 않는다
@@ -399,7 +399,7 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   // The east parking strip and the west edge of the zebra are both protected
   // by red flexible posts in the August 2026 drive-through (panoramas 3441/3443).
   const posts=layer("delineator",prepared.shapes.delineator,MAT,{far:FAR_S});
-  const post=(x,z)=>{const y=R.vehH(x,z);if(kit)kit.put("delineator",x,y,z,{yaw:hash(x,z)*6.28,c:0xd8431f,tilt:[wob(x,z,2)*.03,wob(x,z,3)*.03]});else add(posts,x,y,z,0);};
+  const post=(x,z)=>{const y=R.vehH(x,z);if(kit)kit.put("delineator",x,y,z,{far:210,yaw:hash(x,z)*6.28,c:0xd8431f,tilt:[wob(x,z,2)*.03,wob(x,z,3)*.03]});else add(posts,x,y,z,0);};
   for(const [x,z] of [[129.1,-438.3],[133.1,-438.5],[137.1,-438.7],[141.1,-439.3],[145.1,-440.0]]){
     post(x,z);mark(x,z,.14,1);
   }
