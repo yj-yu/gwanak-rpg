@@ -30,6 +30,21 @@ class Tree:
 
 
 kitlib.BVHTree = Tree
+_bake, WORN = kitlib.bake, [MAT[k] for k in ("paint", "galv", "iron", "copper", "rust", "concrete", "granite", "brick", "asphalt", "rock", "soil", "bark", "plaster", "moss", "carpaint")]
+
+
+def bake(b, p, nominal=(1, 1, 1)):
+    """닳음 값을 쓰지 않는 재질(사출물, 분체 도장, 크롬, 천, 나무)은 0 으로 맞춰 같은 정점을 합친다. 모양은 그대로고 파일이 가벼워진다"""
+    d = _bake(b, p, nominal); v = d["v"]; v[~np.isin(v[:, 13] % 1000, WORN), 9] = 0
+    k = np.round(v*np.array([2e4]*3+[90]*3+[255]*3+[31, 63]+[65535]*2+[1, 255])).astype(np.int64); _, idx, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); inv = inv.ravel()[d["i"].ravel()]
+    order = np.full(len(idx), -1); n = 0; out = np.empty(len(inv), int)
+    for i, q in enumerate(inv):
+        if order[q] < 0: order[q] = n; n += 1
+        out[i] = order[q]
+    w = np.empty((n, v.shape[1])); use = order >= 0; w[order[use]] = v[idx[use]]; d["v"], d["i"] = w, out.reshape(-1, 3); return d
+
+
+kitlib.bake = bake
 GROUPS, NOMINAL, INFO = {}, {}, {}
 
 
