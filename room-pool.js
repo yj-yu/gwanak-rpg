@@ -138,7 +138,7 @@ for(const upper of [false,true]){
           [L("주황색 모자가 내 선수예요. 반초 간격으로 누르면 빨라져요.","Look for the orange cap. Tap every half second to speed up."),
            L("왼쪽에서 목표를 고르고 오른쪽에서 최고 기록을 보세요.","Choose your target on the left and check your best on the right.")]});
       solid(-3.14,-2.7,15.65,16.09);
-      A.done();
+      yield* A.done();
     }
   });
 }
@@ -167,12 +167,13 @@ function* hall(c){
   const pg=new T.BufferGeometry();pg.setAttribute("position",new T.Float32BufferAttribute(pv,3));pg.computeVertexNormals();
   const pane=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}),pm=new T.Mesh(pg,pane);c.scene.add(pm);
   for(const s of sides)for(let i=0;i<13;i++)c.window(s*14.42,y+.73,Z0+BAY*(i+.5),2.2,.72,{ry:-s*pi/2,sky:1});
-  for(let i=0;i<13;i++)c.lamp(0,y+9.6,Z0+BAY*(i+.5),13.4,2.4,{c:0xf2f7ff,i:1.5,down:1});
+  // the daylight itself sits on the panes, four strips across the vault
+  for(let j=0;j<4;j++){const t=61+14.5*j,[x,h]=vault(t+7.25),w=vault(t)[0]-vault(t+14.5)[0];for(let i=0;i<13;i++)c.lamp(x,y+h+.03,Z0+BAY*(i+.5),w,2.5,{c:0xf2f7ff,i:1.5,down:1});}
   // Ducts: big round white, square galvanised with black nozzles, slim silver ones feeding from the far fans
   for(const s of sides){
     const [ax,ah]=vault(56,1.16),[bx,bh]=vault(42,.98),yaw=-s*pi/2;
     for(let i=0;i<12;i++){const z=Z0+1.6+BAY*(i+.5);put("duct-white",s*ax,ah,z,{yaw});put("duct-galv",s*bx,bh,z,{yaw,tilt:[0,0]});if(i<11)put("duct-slim",s*1.2,7.12,z+.45,{yaw:s*pi/2});}
-    for(let i=1;i<10;i++){const [x,h]=vault(33,.72);put("flood-light",s*x,h,Z0+BAY*(i+.5),{yaw});if(i%2)c.lamp(s*(x-.2),y+h-.35,Z0+BAY*(i+.5),.36,.28,{ry:yaw,c:0xfff6e4,i:1});}
+    for(let i=1;i<10;i++){const [x,h]=vault(33,.72);put("flood-light",s*x,h,Z0+BAY*(i+.5),{yaw});}// off in daylight
   }
   yield;
   // Far end: glazing with nine heavy mullions, fan deck, ladder
@@ -214,7 +215,8 @@ function* hall(c){
   if(!upper){
     B(29.4,3.62,.2,tile,0,1.81,20.72);for(const s of sides)B(.5,3.62,2.85,tile,s*14.25,1.81,19.28);
     [[-5.2,L("여자 탈의실","Women's lockers")],[-8.8,L("남자 탈의실","Men's lockers")]].forEach(([x,n],i)=>{B(1.5,2.3,.06,surf("tile-white",{c:0x9aa1a3}),x,1.15,20.63,off);B(1.62,.09,.14,steel,x,2.32,20.6);for(const s of sides)B(.07,2.3,.14,steel,x+s*.78,1.15,20.6);A.sign([n],x,2.62,20.6,1.1,.26,{ry:pi,bg:i?"#2f5f9e":"#a23a4f",fg:"#ffffff"});});
-    for(let i=0;i<5;i++)for(const z of [15.6,18.6]){part("light-line",-10+5*i,3.6,z,{size:[2.4,1,1],c:0xffffff,age:.05});c.lamp(-10+5*i,3.53,z,2.4,.06,{c:0xfff8ec,i:1,down:1});}
+    for(let i=0;i<5;i++)for(const z of [15.6,18.6]){part("light-line",-10+5*i,3.6,z,{size:[2.4,1,1],c:0xffffff,age:.05});}
+    for(const z of [15.6,18.6])c.lamp(0,3.53,z,22.4,.06,{c:0xfff8ec,i:6,down:1});
   }
   B(29.2,.42,7.0,white,0,y+3.79,17.36,off);// overlook slab
   A.quads([[-14.6,14.6,13.86,17.5,y+4.004]],stone,{floor:upper});
@@ -230,11 +232,11 @@ function* hall(c){
   // PT room: rubber floor, rows of tube lights, treadmills facing the pool
   const pw=surf("paint",{c:0xe7e6e0}),rub=surf("rubber",{c:0x2a2b2d});
   A.quads([[-14,6.1,17.5,26,y+4.002]],rub);B(20.3,.1,8.6,surf("ceil-tile",{c:0xeceae4}),-3.95,y+7.0,21.8,off);B(20.3,3,.15,pw,-3.95,y+5.5,26,off);B(.15,3,8.5,pw,-14.05,y+5.5,21.75,off);B(.15,3,8.5,pw,6.1,y+5.5,21.75,off);
-  for(let i=0;i<5;i++)for(let k=0;k<3;k++){part("light-line",-12+4*i,y+6.95,18.9+2.5*k,{size:[2.4,1,1],c:0xffffff,age:.05});c.lamp(-12+4*i,y+6.88,18.9+2.5*k,2.4,.06,{c:0xffffff,i:1,down:1});}
+  for(let i=0;i<5;i++)for(let k=0;k<3;k++){part("light-line",-12+4*i,y+6.95,18.9+2.5*k,{size:[2.4,1,1],c:0xffffff,age:.05});if(!i)c.lamp(-4,y+6.88,18.9+2.5*k,18.4,.06,{c:0xffffff,i:6,down:1});}
   for(let i=0;i<8;i++)put("treadmill",-12.6+1.75*i,4,19.2,{yaw:pi});for(let i=0;i<7;i++)put("bike-gym",-12+1.9*i,4,22.2,{yaw:pi});
   // lobby beside the PT room
   A.quads([[6.1,14.6,17.5,20.7,y+4.004]],stone,{floor:upper});B(8.6,3,.16,pw,10.3,y+5.5,20.74,off);B(.16,3,3.2,pw,14.1,y+5.5,19.1,off);B(8.6,.1,3.4,surf("ceil-tile",{c:0xeceae4}),10.3,y+6.98,19.1,off);
-  for(const x of [8,11.6]){part("light-line",x,y+6.92,18.6,{size:[1.2,1,1],c:0xffffff,age:.05});c.lamp(x,y+6.85,18.6,1.2,.06,{c:0xfff8ec,i:1,down:1});}
+  for(const x of [8,11.6]){part("light-line",x,y+6.92,18.6,{size:[1.2,1,1],c:0xffffff,age:.05});c.lamp(x,y+6.85,18.6,1.2,.06,{c:0xfff8ec,i:14,down:1});}
   if(upper){
     solid(6.0,6.2,17.4,20.65);B(.44,.5,.34,dark,-13.3,4.25,14.75);B(.40,.46,.02,c.mat(0x111213,.9),-13.3,4.25,14.93,off);
   }

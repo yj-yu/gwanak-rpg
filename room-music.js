@@ -47,23 +47,23 @@ Rooms.register("gw-music",{
       name:L("피아노 선생님에게 묻기","Ask the pianist"),
       lines:[L("피아노에 앉아 건반을 눌러 봐. 방금 친 여덟 음이 남아.","Tap the piano keys. The last eight notes stay on the score."),
         L("벽 쪽 메트로놈으로 다시 듣는 속도를 바꿀 수 있어.","Change the playback tempo at the metronome by the wall.")]});
-    A.done();
+    yield* A.done();
   }
 });
 
 // Grooved oak box, light lines, tracks, two tall windows, glass door and the corridor behind it.
 function studio(c){
   const {A,box:B,cyl:C,solid,surf,part,mat:M,flat}=c;
-  const oak=surf("wood-perf",{c:0xb99f7e}),frame=M(0x1b1d1f,.5),white=surf("paint",{c:0xeceae4}),blue=surf("paint",{c:0x9cc4dd}),track=M(0x141517,.5),can=M(0xf1f1ee,.45),hot=flat(0xfff3dc);
+  const oak=A.lying("wood-perf",{c:0xb99f7e}),board=surf("wood-perf",{c:0xb99f7e}),frame=M(0x1b1d1f,.5),white=surf("paint",{c:0xeceae4}),blue=surf("paint",{c:0x9cc4dd}),track=M(0x141517,.5),can=M(0xf1f1ee,.45),hot=flat(0xfff3dc);
   const put=(id,x,y,z,o={})=>part(id,x,y,z,{age:.05,...o});
   A.quads([[-X,X,ZN,ZS]],surf("oak",{c:0xb7ab98,tint:true}),{floor:true});
   for(const s of [-1,1]){B(.12,H+.3,ZS-ZN+.2,oak,s*(X+.06),(H+.3)/2,(ZN+ZS)/2);B(.018,.07,ZS-ZN,M(0x8d7657,.6),s*(X-.009),.035,(ZN+ZS)/2,off);for(let i=1;i<4;i++)B(.008,H,.006,frame,s*(X-.002),H/2,ZN+i*1.85,off);}
   // Ceiling: grooved panels, the middle bay raised by 10 cm
-  for(const s of [-1,1]){B(.95,.1,ZS-ZN,oak,s*(X-.475),H+.05,(ZN+ZS)/2,off);B(.03,.10,ZS-ZN,white,s*(X-.95+.015),H+.05,(ZN+ZS)/2,off);}
-  B(2.4,.1,ZS-ZN,oak,0,H+.15,(ZN+ZS)/2,off);
-  for(const s of [-1,1])for(let i=0;i<3;i++){const z=ZN+1.35+i*2.35;put("light-line",s*1.42,H+.062,z,{yaw:pi/2,size:[2.2,1,1],c:0xffffff});c.lamp(s*1.42,H-.006,z,.055,2.2,{c:0xfff4e0,i:1,down:1});}
+  for(const s of [-1,1]){B(.92,.1,ZS-ZN,board,s*(X-.46),H+.05,(ZN+ZS)/2,off);B(.03,.095,ZS-ZN,white,s*(X-.935),H+.0525,(ZN+ZS)/2,off);}
+  B(2.4,.1,ZS-ZN,board,0,H+.15,(ZN+ZS)/2,off);
+  for(const s of [-1,1])for(let i=0;i<3;i++){const z=ZN+1.35+i*2.35;put("light-line",s*1.42,H+.062,z,{yaw:pi/2,size:[2.2,1,1],c:0xffffff});c.lamp(s*1.42,H-.006,z,.055,2.2,{c:0xfff4e0,i:4,down:1});}
   for(const x of [-.86,0,.86]){B(.034,.03,6.6,track,x,H+.085,-.2,off);
-    for(let i=0;i<5;i++){const z=-3+i*1.42+(x?.2:0);if(!x&&i===2)continue;B(.03,.05,.10,track,x,H+.05,z,off);C(.036,.036,.15,can,x,H-.05,z,{rx:x*.5,rz:-x*.35,seg:16});C(.028,.028,.006,hot,x-x*.03,H-.126,z+x*.04,{rx:x*.5,rz:-x*.35,seg:14,cast:false});c.lamp(x,H-.13,z,.06,.06,{c:0xffeccb,i:3,down:1});}}
+    for(let i=0;i<5;i++){const z=-3+i*1.42+(x?.2:0);if(!x&&i===2)continue;B(.03,.05,.10,track,x,H+.05,z,off);C(.036,.036,.15,can,x,H-.05,z,{rx:x*.5,rz:-x*.35,seg:16});C(.028,.028,.006,hot,x-x*.03,H-.126,z+x*.04,{rx:x*.5,rz:-x*.35,seg:14,cast:false});c.lamp(x,H-.13,z,.06,.06,{c:0xffeccb,i:9,down:1});}}
   put("ac-cassette",0,H+.1,-.16);
   // Two narrow windows with black frames, a transom at two thirds
   const w=.62,y0=.42,y1=2.32,xs=[-.95,.95];let a=-X;
@@ -79,7 +79,7 @@ function studio(c){
   const d=.53;for(const s of [-1,1])B(X-d,H+.3,.2,oak,s*(X+d)/2,(H+.3)/2,ZS+.1);B(2*d,H+.3-2.17,.2,oak,0,(H+.3+2.17)/2,ZS+.1);
   put("door-sound",0,0,ZS+.075,{yaw:pi,c:0xeceae4});
   A.quads([[-3.4,3.4,ZS+.02,ZS+1.9]],surf("terrazzo",{c:0xb9b6ad}));B(6.8,2.7,.1,blue,0,1.35,ZS+1.9);B(6.8,.1,1.9,white,0,2.62,ZS+1.0,off);for(const s of [-1,1])B(.1,2.7,1.9,blue,s*3.4,1.35,ZS+.95,off);
-  put("light-line",0,2.57,ZS+1.0,{size:[2.4,1,1],c:0xffffff});c.lamp(0,2.5,ZS+1.0,2.4,.06,{c:0xffffff,i:1,down:1});A.sign(["3F"],1.05,1.7,ZS+1.84,.34,.34,{ry:pi,bg:"#f3f1ea",fg:"#2b3f55"});
+  put("light-line",0,2.57,ZS+1.0,{size:[2.4,1,1],c:0xffffff});c.lamp(0,2.5,ZS+1.0,2.4,.06,{c:0xffffff,i:4,down:1});A.sign(["3F"],1.05,1.7,ZS+1.84,.34,.34,{ry:pi,bg:"#f3f1ea",fg:"#2b3f55"});
   // Folding chairs, music stands, air purifier by the walls
   for(const [x,z,r] of [[-1.62,1.35,1.3],[-1.64,2.02,1.62],[1.62,1.75,-1.45]]){put("chair-fold",x,0,z,{yaw:r,c:0x232527});solid(x-.26,x+.26,z-.26,z+.26);}
   put("music-stand-wood",-1.02,0,1.62,{yaw:.9});put("music-stand",-1.62,0,-2.55,{yaw:.7,c:0x1b1c1f});put("music-stand",-1.28,0,-3.05,{yaw:.3,c:0x1b1c1f});solid(-1.9,-1.0,-3.4,-2.3);

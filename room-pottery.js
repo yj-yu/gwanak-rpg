@@ -38,7 +38,7 @@ Rooms.register("gw-pottery",{
       const wx0=-4.9,wx1=3.5,y0=1.0,y1=2.72;B(W+.4,y0,.2,cream,cx,y0/2,Z0-.1);B(W+.4,H-y1,.2,cream,cx,(H+y1)/2,Z0-.1);B(wx0-X0+.2,y1-y0,.2,cream,(X0-.2+wx0)/2,(y0+y1)/2,Z0-.1);B(X1+.2-wx1,y1-y0,.2,cream,(X1+.2+wx1)/2,(y0+y1)/2,Z0-.1);
       B(wx1-wx0,.04,.30,white,(wx0+wx1)/2,y0+.02,Z0-.03);const n=7,w=(wx1-wx0)/n,blind=A.out(flat(0xf3f1e8));
       for(let i=0;i<=n;i++)B(.055,y1-y0,.08,white,wx0+w*i,(y0+y1)/2,Z0-.13,off);for(const y of [y0+.06,y1-.03])B(wx1-wx0,.05,.08,white,(wx0+wx1)/2,y,Z0-.13,off);
-      for(let i=0;i<n;i++){const x=wx0+w*(i+.5),h=i===2?.42:i===5?1.1:y1-y0-.06;B(w-.03,h,.012,blind,x,y1-.02-h/2,Z0-.055,off);B(w-.02,.05,.05,white,x,y1-.02,Z0-.05,off);B(w-.05,.022,.022,white,x,y1-.02-h,Z0-.055,off);for(let k=1;k<h/.24;k++)B(w-.04,.004,.004,white,x,y1-.02-k*.24,Z0-.047,off);c.window(x,y1-h/2-.02,Z0-.04,w-.05,h,{ry:0});}
+      for(let i=0;i<n;i++){const x=wx0+w*(i+.5),h=i===2?.42:i===5?1.1:y1-y0-.06;B(w-.03,h,.012,blind,x,y1-.02-h/2,Z0-.055,off);B(w-.02,.05,.05,white,x,y1-.02,Z0-.05,off);B(w-.05,.022,.022,white,x,y1-.02-h,Z0-.055,off);for(let k=1;k<h/.24;k++)B(w-.04,.004,.004,white,x,y1-.02-k*.24,Z0-.047,off);c.window(x,y1-h/2-.02,Z0-.04,w-.05,h,{ry:0,sky:.5});if(h<y1-y0-.1)c.window(x,(y0+y1-h)/2,Z0-.06,w-.1,y1-y0-h-.1,{ry:0,sky:1});}
       // 서쪽 끝벽: 검은 틀 창 둘
       const zs=[-2.35,1.55],ww=1.9;let a=Z0;for(const z of [...zs,null]){const b=z==null?Z1:z-ww/2;B(.2,H,b-a,cream,X0-.1,H/2,(a+b)/2);if(z!=null){B(.2,.95,ww,cream,X0-.1,.475,z);B(.2,H-2.6,ww,cream,X0-.1,(H+2.6)/2,z);B(.28,.035,ww+.06,white,X0-.07,.965,z,off);a=z+ww/2;
         for(const k of [-1,0,1])B(.07,1.65,.05,ink,X0-.12,1.775,z+k*(ww/2-.025),off);for(const y of [.99,2.0,2.575])B(.07,.05,ww,ink,X0-.12,y,z,off);c.window(X0-.05,1.78,z,ww-.1,1.5,{ry:pi/2,sky:1});}}
@@ -48,8 +48,8 @@ Rooms.register("gw-pottery",{
       for(const z of [1.15,2.65])B(.26,2.25,.06,M(0x7d8387,.45),WX,1.125,z);B(.26,.06,1.56,M(0x7d8387,.45),WX,2.25,1.9);B(.045,2.12,.72,M(0x8d9a9c,.5),WX+.50,1.07,1.13,{ry:pi/2});solid(WX+.1,WX+.9,1.05,1.2);
       A.sign([kiln],WX-.11,2.52,1.9,.9,.24,{ry:-pi/2,bg:"#a23a24",fg:"#ffffff"});A.sign([L("210호 물레실","210 Ceramics Studio")],WX+.11,2.52,1.9,1.2,.24,{ry:pi/2,bg:"#26405a",fg:"#ffffff"});
       // 두 등짜리 흰 갓 형광등, 카세트 에어컨
-      for(const x of [-4.1,-2.35,.55,2.4])for(const z of [-2.7,-.2,2.2]){put("light-tube",x,H,z);c.lamp(x,H-.31,z,1.2,.2,{c:0xfffaf0,i:1,down:1});}
-      for(const z of [-2.6,.2,2.6]){put("light-tube",6.2,H,z);c.lamp(6.2,H-.31,z,1.2,.2,{c:0xfffaf0,i:1,down:1});}
+      for(const x of [-4.1,-2.35,.55,2.4])for(const z of [-2.7,-.2,2.2]){put("light-tube",x,H,z);c.lamp(x,H-.31,z,1.2,.2,{c:0xfffaf0,i:2.2,down:1});}
+      for(const z of [-2.6,.2,2.6]){put("light-tube",6.2,H,z);c.lamp(6.2,H-.31,z,1.2,.2,{c:0xfffaf0,i:2.2,down:1});}
       put("ac-cassette",-2.9,H,1.05,{age:.04});put("ac-cassette",1.5,H,1.05,{age:.04});
       // 문
       put("door-wood",-1,0,Z1,{yaw:pi,c:0xd9cfbd});put("exit-sign",-1,2.40,Z1,{yaw:pi});
@@ -192,7 +192,7 @@ Rooms.register("gw-pottery",{
         L("물레를 다시 돌리면 항아리와 병, 사발을 번갈아 빚을 수 있어요.","Turn the wheel again to switch between a jar, vase and bowl."),
         L("실제로는 건조와 초벌에 시간이 오래 걸려요. 여기선 잠깐이면 돼요.","Drying and bisque firing take time in real life. Here it only takes a moment.")
       ]});
-    A.done();
+    yield;yield* A.done();
   }
 });
 })();

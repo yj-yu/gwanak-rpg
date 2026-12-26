@@ -1,5 +1,5 @@
-"""예술과 체육 실내 부품. 묶음 넷: in-art(연습실), in-art-craft(물레실, 전시, 촬영, 인쇄, 49동 계단), in-art-gym(체육관과 탁구장), in-art-pool(수영장과 전망대).
-근거와 치수: 음대 연습실, 미대 물레실, 우석갤러리, 49동 중정, 71동 체육관, 71-2동 수영장의 공개 사진(project/memory/gwanak-indoor-art.md).
+"""예술과 체육 실내 부품. 방마다 제 묶음만 받게 나눴다: in-art(연습실), in-art-upright(업라이트 피아노), in-art-craft(물레실), in-art-show(촬영, 인쇄, 전시, 49동 계단), in-art-gym(체육관과 탁구장), in-art-pool(수영장과 전망대).
+근거와 치수: 음대 연습실, 미대 물레실, 우석갤러리, 49동 중정, 71동 체육관, 71-2동 수영장의 공개 사진. 출처와 추정은 kit/SOURCES.md 와 room-*.js 머리말
 제품은 흔한 규격이고 특정 제품을 잰 값이 아니다(추정). 상표와 실제 작품은 넣지 않는다.
 
     /opt/blender/venv/bin/python tools/blender/kit/in_art.py [묶음 ...] [부품id ...] [--preview]

@@ -136,7 +136,7 @@ for(const upper of [false,true]){
           [L("종이새를 눌러 다가간 뒤 원하는 순간마다 한 장씩 찍어요.","Tap the bird to approach, then capture each pose you like."),
            L("왼쪽에서 빛을 바꾸면 다음 장부터 새 빛이 담겨요.","The light on the left changes only future frames.")]});
       solid(-3.87,-3.43,1.2,1.64);
-      A.done();
+      yield* A.done();
     }
   });
 }
@@ -225,8 +225,8 @@ function* studioRoom(c){
   // Pipe grid, exposed services, LED lines
   const y=3.72,xs=[-6,-3.6,-1.2,1.2,3.6,6],zs=[-5.0,-3.6,-2.2,-.8,.6];
   for(const z of zs)C(.024,.024,12.6,pipe,0,y,z,{rz:pi/2,seg:10,cast:false});for(const x of xs){C(.024,.024,6.4,pipe,x,y+.05,-2.2,{rx:pi/2,seg:10,cast:false});for(const z of [-5,-.8])C(.006,.006,H-y,pipe,x,(H+y)/2,z,{seg:6,cast:false});}
-  for(const [x,z] of [[-3.6,-2.2],[-1.2,-2.2],[1.2,-2.2],[3.6,-2.2],[-2.4,-.8],[0,-.8],[2.4,-.8],[-4.8,-3.6],[4.8,-3.6]]){put("light-fresnel",x,y-.02,z,{yaw:Math.atan2(-x*.8,SZ-z-.6)});c.lamp(x*.96,y-.42,z-.12,.2,.2,{c:0xffe9c8,i:2,down:1});}
-  for(const x of [-3.4,3.4])for(let i=0;i<4;i++){const z=1.5+i*1.24;put("light-line",x,H-.55,z,{yaw:pi/2,size:[1.2,1,1],c:0xffffff});c.lamp(x,H-.62,z,.06,1.2,{c:0xffffff,i:1,down:1});for(const k of [-.45,.45])put("light-wire",x,H-.55,z+k,{size:[1,.55,1]});}
+  for(const [x,z] of [[-3.6,-2.2],[-1.2,-2.2],[1.2,-2.2],[3.6,-2.2],[-2.4,-.8],[0,-.8],[2.4,-.8],[-4.8,-3.6],[4.8,-3.6]]){put("light-fresnel",x,y-.02,z,{yaw:Math.atan2(-x*.8,SZ-z-.6)});c.lamp(x*.96,y-.42,z-.12,.2,.2,{c:0xffe9c8,i:5,down:1});}
+  for(const x of [-3.4,3.4])for(let i=0;i<4;i++){const z=1.5+i*1.24;put("light-line",x,H-.55,z,{yaw:pi/2,size:[1.2,1,1],c:0xffffff});c.lamp(x,H-.62,z,.06,1.2,{c:0xffffff,i:4,down:1});for(const k of [-.45,.45])put("light-wire",x,H-.55,z+k,{size:[1,.55,1]});}
   put("cable-tray",-1.5,H-.35,3.0,{size:[10,1,1]});put("duct-round",1.0,H-.32,1.6,{size:[11,1.5,1.5],c:0xc3c8ca});put("ac-cassette",0,H-.6,3.9);B(.86,.26,.86,white,0,H-.44,3.9,off);yield;
   // Softboxes, camera, tape marks, cases, chairs
   for(const s of sides){put("light-softbox",s*2.95,0,-1.7,{yaw:s*2.55});solid(s*2.95-.36,s*2.95+.36,-2.05,-1.35);}
@@ -251,10 +251,10 @@ function* galleryRoom(c,rnd){
   const z=3.05;for(const [a,b] of [[-X,-7.35],[-6.15,-3.7]]){B(b-a,3,.20,wall,(a+b)/2,1.5,z);c.partition(a,b,z-.1,z+.1);}B(1.2,.68,.20,wall,-6.75,2.66,z);for(const s of sides)B(.05,2.32,.24,black,-6.75+s*.6,1.16,z);B(1.25,.05,.24,black,-6.75,2.32,z);put("exit-sign",-6.75,2.52,z-.1,{yaw:pi});yield;
   // Seven channel rows with staggered battens
   for(let r=0;r<7;r++){const z=-6+2*r;B(19.4,.06,.07,grey,0,3.56,z,off);for(let i=0;i<9;i++)C(.006,.006,H-3.59,grey,-9.4+2.35*i,(H+3.59)/2,z,{seg:6,cast:false});
-    for(let i=0;i<5;i++){const x=-8+4*i+(r%2?1.15:-.65);if(Math.abs(x)>9.2)continue;put("light-line",x,3.53,z,{size:[1.2,1,1],c:0xffffff});c.lamp(x,3.46,z,1.2,.06,{c:0xfffaf2,i:1,down:1});}
+    for(let i=0;i<5;i++){const x=-8+4*i+(r%2?1.15:-.65);if(Math.abs(x)>9.2)continue;put("light-line",x,3.53,z,{size:[1.2,1,1],c:0xffffff});}c.lamp(0,3.46,z,18,.06,{c:0xfffaf2,i:1.3,down:1});
     if(r%3===1)for(let i=0;i<4;i++)put("track-spot",-6.4+4.3*i,3.53,z+.0,{yaw:r===1?pi:0,c:0xb7b8b4});}
-  for(const s of sides){B(.035,.03,12.6,track,s*8.3,3.42,0,off);for(let i=0;i<6;i++){C(.005,.005,H-3.43,grey,s*8.3,(H+3.43)/2,-5.6+2.24*i,{seg:6,cast:false});put("track-spot",s*8.3,3.405,-5.2+2.1*i,{yaw:s*pi/2,c:0xb7b8b4});c.lamp(s*8.4,3.24,-5.2+2.1*i,.08,.08,{c:0xffefd6,i:3,down:1});}}
-  B(5.6,.03,.035,track,0,3.42,-2.6,off);for(let i=0;i<4;i++){put("track-spot",-2.1+1.4*i,3.405,-2.6,{yaw:pi,c:0xb7b8b4});c.lamp(-2.1+1.4*i,3.24,-2.7,.08,.08,{c:0xffefd6,i:3,down:1});}
+  for(const s of sides){B(.035,.03,12.6,track,s*8.3,3.42,0,off);for(let i=0;i<6;i++){C(.005,.005,H-3.43,grey,s*8.3,(H+3.43)/2,-5.6+2.24*i,{seg:6,cast:false});put("track-spot",s*8.3,3.405,-5.2+2.1*i,{yaw:s*pi/2,c:0xb7b8b4});c.lamp(s*8.4,3.24,-5.2+2.1*i,.08,.08,{c:0xffefd6,i:9,down:1});}}
+  B(5.6,.03,.035,track,0,3.42,-2.6,off);for(let i=0;i<4;i++){put("track-spot",-2.1+1.4*i,3.405,-2.6,{yaw:pi,c:0xb7b8b4});c.lamp(-2.1+1.4*i,3.24,-2.7,.08,.08,{c:0xffefd6,i:9,down:1});}
   put("cable-tray",0,H-.28,-4.7,{size:[19.2,1,1]});put("cable-tray",3.6,H-.36,.6,{yaw:pi/2,size:[13.4,1,1]});for(const [z,d,k] of [[-3.7,.9,0xb9bab5],[-3.45,.55,0xb9bab5],[1.2,.7,0xb9bab5],[4.9,1.7,0xc3c8ca]])put("duct-round",0,H-.42,z,{size:[19.4,d,d],c:k});
   for(const [x,z] of [[-6,-1],[1.4,-.9],[6.6,-1],[-2.2,4.4],[7.4,4.6]]){put("ac-cassette",x,H-.42,z);B(.86,.30,.86,grey,x,H-.25,z,off);}yield;
   // Pictures on the side walls and the entrance wall: original geometric landscapes
@@ -263,7 +263,7 @@ function* galleryRoom(c,rnd){
   const art=(k)=>(g,u,v,w,h)=>{const q=pal[k%4],m=k*1.7;g.fillStyle=q[0];g.fillRect(u,v,w,h);g.fillStyle=q[2];g.beginPath();g.arc(u+w*(.3+.4*((k*.37)%1)),v+h*.30,w*.15,0,2*pi);g.fill();
     for(let j=0;j<5;j++){g.fillStyle=q[(j+k)%3+1];g.globalAlpha=.86;g.beginPath();g.moveTo(u,v+h);g.lineTo(u,v+h*(.52+.09*j+.05*Math.sin(m+j)));for(let i=1;i<=6;i++)g.lineTo(u+w*i/6,v+h*(.50+.09*j+.09*Math.sin(m+j*1.3+i*1.9)));g.lineTo(u+w,v+h);g.fill();}g.globalAlpha=1;};
   const frame=M(0x2b2a28,.5),hang=(k,x,y,z,w,h,ry)=>{const s=Math.round(Math.sin(ry)),q=Math.round(Math.cos(ry));B(s?.035:w+.05,h+.05,s?w+.05:.035,k%3?frame:wall,x+s*.018,y,z+q*.018);G2.sign([],x+s*.037,y,z+q*.037,w,h,{ry,draw:art(k)});A.sign([{t:"74 - "+(k+1)}],x+s*.012+q*(w/2+.18),y-h/2+.10,z+q*.012-s*(w/2+.18),.12,.07,{ry,bg:"#fbfbf8",fg:"#4a4a46",scale:1.4});};
-  [[-X,1.55,-4.7,1.5,1.05,pi/2],[-X,1.55,-2.2,.85,1.15,pi/2],[-X,1.55,.4,1.9,1.2,pi/2],[X,1.55,-4.6,.9,1.2,-pi/2],[X,1.55,-2.4,1.7,1.1,-pi/2],[X,1.55,.6,1.0,1.0,-pi/2],[-5.0,1.55,z-.10,1.5,1.0,pi],[-8.7,1.55,z-.10,1.0,1.3,pi]].forEach((a,k)=>hang(k,...a));G2.done();
+  [[-X,1.55,-4.7,1.5,1.05,pi/2],[-X,1.55,-2.2,.85,1.15,pi/2],[-X,1.55,.4,1.9,1.2,pi/2],[X,1.55,-4.6,.9,1.2,-pi/2],[X,1.55,-2.4,1.7,1.1,-pi/2],[X,1.55,.6,1.0,1.0,-pi/2],[-5.0,1.55,z-.10,1.5,1.0,pi],[-8.7,1.55,z-.10,1.0,1.3,pi]].forEach((a,k)=>hang(k,...a));yield;yield* G2.done();
   A.sign([{t:gallery,s:.8,b:600,c:"#5b5b56"},{t:title,s:1.3},{t:L("종이새 한 마리를 여덟 번 접어 산을 넘긴다","One paper bird crosses the ridge in eight frames"),s:.62,b:500,c:"#5b5b56"}],3.05,1.62,Z1-.012,2.6,.72,{ry:pi,bg:"#ecebe7",fg:"#1f1f1c",scale:1.2});
   // Plinths with folded paper studies, a low plinth, a bench
   const pl=surf("paint",{c:0xf3f2ee}),paper=M(0xfaf6ea,.8);const stand=(x,z,w,h,d)=>{B(w,h-.012,d,pl,x,.012+(h-.012)/2,z);B(w-.03,.012,d-.03,black,x,.006,z,off);solid(x-w/2,x+w/2,z-d/2,z+d/2);};

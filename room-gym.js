@@ -17,7 +17,7 @@ Rooms.register("gw-gym",{
   dong:"71",batch:true,first:true,icon:"🏀",kits:["in-art-gym","indoor-fix"],
   n:L("71동 종합체육관","Bldg 71 Gymnasium"),
   sub:L("종목을 누르면 걸어가요. 도착하면 한 번 더 누르세요.","Pick a sport to walk there. Press again to play."),
-  bounds:{x0:-X1,x1:X1,z0:ZN-12.3,z1:END+.4},h:13,far:130,
+  bounds:{x0:-X1,x1:X1,z0:ZN-12.3,z1:END+.4},h:13,far:130,bright:.85,
   spawn:{x:0,z:12.6,cam:0,pitch:-.045},
   cams:[
     {id:"hoops",n:hoops,walk:"shot",pitch:-.25},
@@ -30,11 +30,11 @@ Rooms.register("gw-gym",{
     const flat=(color,map=null)=>new T.MeshBasicMaterial({color,map,toneMapped:false});
     const red=mat(0xc63026),put=(id,x,y,z,o={})=>part(id,x,y,z,{age:.06,...o});
     solid(-X1,X1,ZN-12.3,ZN);solid(-X1,X1,END,END+.4);
-    arena();yield;yield* stands();roof();yield;tennis();yield;
+    yield* arena();yield;yield* stands();yield* roof();yield* tennis();yield;
     const white=flat(0xfffdf8);
 
     /* ── 경기장 바닥, 줄, 골대 ── */
-    function arena(){
+    function* arena(){
       A.quads([[-X1,X1,ZN,ZS]],surf("maple",{c:0xd9b27c,tint:true}),{floor:true});
       const P=[],C=[],col=new T.Color();
       const tri=(q,k)=>{col.set(k);for(const i of [0,1,2,0,2,3]){P.push(q[i][0],.004,q[i][1]);C.push(col.r,col.g,col.b);}};
@@ -58,6 +58,7 @@ Rooms.register("gw-gym",{
           put("hoop-mobile",x,0,r,{yaw:s>0?0:pi,c:0x1d3f8f});solid(x-.78,x+.78,r-s*2.0,r-s*4.45);
         }
       }
+      yield;
       const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(P,3));g.setAttribute("color",new T.Float32BufferAttribute(C,3));g.computeVertexNormals();
       const m=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.32,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.receiveShadow=!low;m.userData.noBake=true;scene.add(m);
       put("goal-handball",-23.6,0,MID,{yaw:pi/2});solid(-25,-23.4,MID-1.7,MID+1.7);
@@ -68,7 +69,7 @@ Rooms.register("gw-gym",{
 
     /* ── 관람석: 벽 널판과 문, 두 층 의자, 통로 ── */
     function* stands(){
-      const wood=surf("wood-panel",{c:0x7a3b22}),paint=surf("paint",{c:0xe9e7e1}),step=surf("conc",{c:0x9b968e}),aisle=surf("carpet",{c:0x5d2f2b}),soffit=surf("ceil-metal",{c:0x8d8274}),pane=A.out(flat(0xf2f5f3)),lampm=flat(0xffe3a4);
+      const wood=surf("wood-panel",{c:0x7d3d26}),paint=surf("paint",{c:0xe9e7e1}),step=surf("conc",{c:0x9b968e}),aisle=surf("carpet",{c:0x5d2f2b}),soffit=surf("ceil-metal",{c:0x8d8274}),pane=A.out(flat(0xf2f5f3)),lampm=flat(0xffe3a4);
       const at=[-23.4,-16.7,-10,-3.35,3.35,10,16.7,23.4],cut=[-20.05,-13.35,-6.7,0,6.7,13.35,20.05];// 구역 가운데와 통로
       for(const s of sides){
         const z0=s<0?ZN:ZS,Z=d=>z0+s*d,yaw=s<0?0:pi;
@@ -78,30 +79,30 @@ Rooms.register("gw-gym",{
         B(52,.16,.5,paint,0,3.56,Z(.12),off);B(52,.92,.14,paint,0,4.0,Z(.10));B(52,.05,.05,steel,0,4.62,Z(.10),off);for(let i=0;i<27;i++)B(.035,.16,.035,steel,-26+2*i,4.53,Z(.10),off);
         "EFGHI".split("").forEach((t,i)=>A.sign([t],-20+10*i,4.02,Z(.02),.52,.52,{ry:yaw,bg:"#1f4c9a",fg:"#ffd84a"}));
         // 아래층 여덟 줄, 위층 여섯 줄. 단 하나는 깊이 0.80
-        const tier=(n,y0,up,d0,c0)=>{for(let j=0;j<n;j++){const y=y0+up*j,d=d0+.8*j+.4;B(52,up+.02,.82,step,0,y-up/2,Z(d),{cast:false});
+        const tier=function*(n,y0,up,d0,c0){for(let j=0;j<n;j++){const y=y0+up*j,d=d0+.8*j+.4;B(52,up+.02,.82,step,0,y-up/2,Z(d),{cast:false});
           for(const x of cut){B(1.1,.012,.80,aisle,x,y+.006,Z(d),off);if(j)B(1.1,up/2,.38,aisle,x,y-up*.75,Z(d-.6),off);}
-          for(const x of at)for(let k=-1;k<=1;k++){const u=x+k*1.86;if(Math.abs(u)<25.2)put("seat-arena",u,y,Z(d+.10),{yaw,c:c0});}}};
-        tier(8,3.72,.36,.35,0xb48f82);
+          for(const x of at)for(let k=-1;k<=1;k++){const u=x+k*1.86;if(Math.abs(u)<25.2)put("seat-arena",u,y,Z(d+.10),{yaw,c:c0});}if(j%3===2)yield;}};
+        yield* tier(8,3.72,.36,.35,0xb48f82);
         B(52,2.35,.2,paint,0,7.45,Z(6.85));B(52,.05,.05,steel,0,8.86,Z(6.85),off);for(let i=0;i<27;i++)B(.035,.24,.035,steel,-26+2*i,8.74,Z(6.85),off);
-        tier(6,7.9,.42,7.0,0x8a8248);
+        yield* tier(6,7.9,.42,7.0,0x8a8248);
         // 위층 뒤의 띠창과 낮은 평천장
         B(52,1.2,.2,paint,0,10.35,Z(12.0),off);B(52,.9,.2,paint,0,12.35,Z(12.0),off);B(52,1.1,.04,pane,0,11.45,Z(12.05),off);for(let i=0;i<=43;i++)B(.05,1.1,.10,paint,-25.9+1.204*i,11.45,Z(11.95),off);B(52,.05,.10,paint,0,11.45,Z(11.95),off);c.window(0,11.45,Z(11.9),50,1.05,{ry:yaw,sky:1});
-        B(52,.12,5.6,soffit,0,12.1,Z(9.2),off);for(let i=0;i<8;i++){B(1.3,.05,1.3,lampm,-22.75+6.5*i,12.03,Z(9.2),off);B(1.42,.06,1.42,dark,-22.75+6.5*i,12.065,Z(9.2),off);c.lamp(-22.75+6.5*i,11.99,Z(9.2),1.25,1.25,{c:0xffdf9c,i:1,down:1});}
+        B(52,.12,5.6,soffit,0,12.1,Z(9.2),off);for(let i=0;i<8;i++){B(1.3,.05,1.3,lampm,-22.75+6.5*i,12.03,Z(9.2),off);B(1.42,.06,1.42,dark,-22.75+6.5*i,12.065,Z(9.2),off);}c.lamp(0,11.99,Z(9.2),46.8,1.25,{c:0xffdf9c,i:.25,down:1});
         B(52,4,.2,paint,0,14,Z(6.4),off);yield;
         for(const q of sides)B(.2,9.8,12.2,paint,q*26.12,8.3,Z(6.1),off);
       }
     }
 
     /* ── 지붕과 두 끝벽 ── */
-    function roof(){
+    function* roof(){
       const tan=surf("wood-slat",{c:0xc3a374,s:2}),paint=surf("paint",{c:0xeceae4}),pane=A.out(flat(0xf7f9f7)),disc=flat(0xfff3d6),brown=mat(0x5b3a26,.6),hole=mat(0x2b2723,.95),Y=13.05;
       for(let i=0;i<8;i++){const x=-22.75+6.5*i;
         for(let j=0;j<16;j++)put("truss-gym",x,Y-.22,ZN-6.0+3*j+1.5,{yaw:pi/2});
         B(2.0,.05,48,pane,x,Y+.02,MID,off);c.lamp(x,Y-.02,MID,2.0,46,{c:0xf2f7ff,i:1,down:1});for(let j=0;j<20;j++)B(2.0,.10,.07,paint,x,Y-.02,ZN-5.6+2.4*j,off);
         for(const s of sides)B(.14,.22,48,paint,x+s*1.05,Y-.04,MID,off);
-        if(i<7){B(4.3,.08,48,tan,x+3.25,Y+.05,MID,off);for(let j=0;j<9;j++)for(const s of sides){const z=ZN+1.5+4*j;cyl(.19,.19,.03,disc,x+3.25+s*1.05,Y-.01,z,{seg:12,cast:false});c.lamp(x+3.25+s*1.05,Y-.04,z,.34,.34,{c:0xfff1d6,i:3,down:1});}}
+        if(i<7){B(4.3,.08,48,tan,x+3.25,Y+.05,MID,off);for(let j=0;j<9;j++)for(const s of sides){const z=ZN+1.5+4*j;cyl(.19,.19,.03,disc,x+3.25+s*1.05,Y-.01,z,{seg:12,cast:false});}for(const s of sides)c.lamp(x+3.25+s*1.05,Y-.04,ZN+17.5,.12,35,{c:0xfff1d6,i:.9,down:1});}
       }
-      B(52.6,.2,60,paint,0,Y+.3,MID,off);
+      B(52.6,.2,60,paint,0,Y+.3,MID,off);yield;
       for(const s of sides){// 끝벽: 위 격자 창 줄, 가운데 점수판, 본부석 개구부
         const x=s*26.12,ry=-s*pi/2,q=(z,y,w,h,m,d=.06,o=off)=>B(d,h,w,m,x-s*(.12+d/2-.03),y,z,o);
         if(s<0){
@@ -123,10 +124,10 @@ Rooms.register("gw-gym",{
     }
 
     /* ── 관람석 밑: 복도와 탁구장(30 x 9.1 x 3.3m) ── */
-    function tennis(){
+    function* tennis(){
       const ivory=surf("paint",{c:0xe9e2d0}),x0=-6,x1=24.4,z0=ZS+.24,cx=(x0+x1)/2,w=x1-x0;
       A.quads([[x0,x1,ZS,WALL]],surf("terrazzo",{c:0xb9b4a8}),{floor:true});A.quads([[x0,x1,WALL,END]],surf("deco-oak",{c:0xdccaa6,tint:true}),{floor:true});
-      B(w,.1,WALL-ZS,surf("ceil-tile",{c:0xe4e1d8}),cx,2.75,(ZS+WALL)/2,off);B(w,.1,END-WALL+.2,surf("ceil-metal",{c:0x4b4e52}),cx,3.35,(WALL+END)/2,off);
+      B(w,.1,WALL-ZS,surf("ceil-tile",{c:0xe4e1d8}),cx,2.75,(ZS+WALL)/2,off);B(w,.1,END-WALL+.2,surf("ceil-metal",{c:0x6a6d70}),cx,3.35,(WALL+END)/2,off);
       B(w,3.4,.2,ivory,cx,1.7,END+.1);for(const x of [x0-.1,x1+.1])B(.2,3.4,END-ZS,ivory,x,1.7,(ZS+END)/2);
       // 파란 필름 유리문 세 벌. 가운데 벌은 열려 있다
       const doors=[TX-10,TX,TX+10],film=new T.MeshStandardMaterial({color:0x2d66bd,roughness:.18,transparent:true,opacity:.80,depthWrite:false,side:T.DoubleSide});let a=x0;
@@ -138,11 +139,12 @@ Rooms.register("gw-gym",{
           for(const [u,v,p,q] of [[.05,2.22,.025,1.13],[.05,2.22,.905,1.13],[.83,.10,.465,.07],[.83,.08,.465,2.2]])B(u,v,.045,steel,-s*p,q,0,o);panel(.83,2.03,film,-s*.465,1.14,0,o);B(.80,.05,.05,dark,-s*.465,1.02,.05,o);B(.80,.05,.05,dark,-s*.465,1.02,-.05,o);}
         B(2,.07,.14,steel,x,2.29,WALL,off);B(1.7,.21,.24,mat(0xe6e7e4,.5),x,2.56,WALL+.2);A.sign([exit],x,2.86,WALL+.095,.46,.20,{ry:0,bg:"#148a4a",fg:"#ffffff",glow:1});if(!open)solid(x-1,x+1,WALL-.1,WALL+.1);
       }
+      yield;
       c.partition(-X1,TX-1,ZS-.02,z0);c.partition(TX+1,X1,ZS-.02,z0);solid(-X1,x0,ZS,END);solid(x1,X1,ZS,END);
       A.sign([L("탁구장","Table tennis room")],TX,2.42,ZS-.02,1.7,.30,{ry:pi,bg:"#1f3f8c",fg:"#ffffff"});
       B(2.12,.09,.32,surf("paint",{c:0xe9e8e3}),TX,2.24,ZS+.1,off);for(const s of sides)B(.07,2.24,.32,surf("paint",{c:0xe9e8e3}),TX+s*1.02,1.12,ZS+.1);
-      for(let i=0;i<11;i++)for(const z of [28.3,31.7]){const x=x0+2+2.64*i;part("light-line",x,3.3,z,{size:[2.4,1,1],c:0xffffff,age:.05});c.lamp(x,3.22,z,2.4,.06,{c:0xfffaf0,i:1,down:1});}
-      for(let i=0;i<4;i++){part("light-line",x0+3+7.6*i,2.7,(ZS+WALL)/2,{size:[1.2,1,1],c:0xffffff,age:.05});c.lamp(x0+3+7.6*i,2.62,(ZS+WALL)/2,1.2,.06,{c:0xfffaf0,i:1,down:1});}
+      for(let i=0;i<11;i++)for(const z of [28.3,31.7]){const x=x0+2+2.64*i;part("light-line",x,3.3,z,{size:[2.4,1,1],c:0xffffff,age:.05});if(!i)c.lamp((x0+x1)/2,3.22,z,29,.06,{c:0xfffaf0,i:13,down:1});}
+      for(let i=0;i<4;i++){part("light-line",x0+3+7.6*i,2.7,(ZS+WALL)/2,{size:[1.2,1,1],c:0xffffff,age:.05});if(!i)c.lamp((x0+x1)/2,2.62,(ZS+WALL)/2,24,.06,{c:0xfffaf0,i:4,down:1});}
       for(let i=-4;i<=4;i++){const x=TX+i*3.55;if(x<x0+1.2||x>x1-1.2)continue;put("table-tennis",x,0,TZ,{c:0x1f3f8c});solid(x-.95,x+.95,TZ-1.42,TZ+1.42);if(i%2)put("fence-tt",x+1.78,0,TZ+2.7,{yaw:pi/2,c:0x1f3f8c});}
       for(const s of [-1,1])for(let i=0;i<4;i++){const x=s<0?x0+.55+.62*i:x1-.55-.62*i;B(.44,.05,.42,mat(0xd98c9a,.6),x,.45,END-.5);B(.44,.42,.04,mat(0xd98c9a,.6),x,.72,END-.28);for(const k of sides)B(.03,.44,.38,steel,x+k*.19,.22,END-.48);}
       solid(x0,x0+2.8,END-.75,END);solid(x1-2.8,x1,END-.75,END);
@@ -253,7 +255,7 @@ Rooms.register("gw-gym",{
       lines:[L("자유투 선에서 흰 표시가 초록 안에 들어오면 슛을 눌러요.","On the line, shoot when the white mark reaches green."),
         L("뒤쪽 관람석 밑 문으로 나가면 탁구장이에요. 열린 문 앞 탁자에서 연속 기록을 세울 수 있어요.","The table tennis room is through the door under the south stand. Try a streak at the table by the open doors.")]});
     solid(-3.31,-2.93,10.21,10.6);
-    A.done();
+    yield;yield* A.done();
   }
 });
 })();

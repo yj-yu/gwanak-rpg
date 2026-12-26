@@ -12,7 +12,7 @@ def E(t, d=0):
     c, s = cos(rad(t)), sin(rad(t)); n = Vector((c/VW, s/VH)).normalized(); return (VW*c-n.x*d, VH*s-n.y*d)
 
 
-def arch(b, prof, n, mat="panel", color=WH, caps=False, t0=0, t1=180):
+def arch(b, prof, n, mat="plastic", color=WH, caps=False, t0=0, t1=180):
     """단면(들인 거리, 앞뒤 거리)을 볼트를 따라 민다"""
     V, F, k = [], [], len(prof)
     for i in range(n+1):
@@ -61,7 +61,7 @@ def vault_side(b, l):
         for t, d in P_:
             x, z = E(t, d); V += [(s*x, -Y, max(z, 0)), (s*x, Y, max(z, 0))]
         for i in range(len(P_)-1): q = [2*i, 2*i+2, 2*i+3, 2*i+1]; F.append(q if s > 0 else q[::-1])
-        b.raw(V, F, "panel", "#e4e7e1", 20 if l < 2 else 60)
+        b.raw(V, F, "plastic", "#e4e7e1", 20 if l < 2 else 60)
 
 
 @P(G, "vault-grid", "M", use="천창 흰 격자 한 칸(길이 2.7m, 중심각 61~119도, 가로 10칸 x 세로 2칸). 유리는 방에서 따로 붙인다", ground=False, far=120)
@@ -71,10 +71,10 @@ def vault_grid(b, l):
     for t in T:
         for q in (0,):
             (x0, z0), (x1, z1) = E(t, .10), E(t, 0); u = Vector((x1-x0, z1-z0)).normalized(); p = Vector((-u.y, u.x))*w; A = [(x0-p.x, z0-p.y), (x0+p.x, z0+p.y), (x1+p.x, z1+p.y), (x1-p.x, z1-p.y)]
-            V = [(x, y, z) for y in (-1.35, 1.35) for x, z in A]; b.raw(V, [[0, 4, 5, 1], [1, 5, 6, 2], [3, 7, 4, 0]], "panel", "#f0f2ee")
+            V = [(x, y, z) for y in (-1.35, 1.35) for x, z in A]; b.raw(V, [[0, 4, 5, 1], [1, 5, 6, 2], [3, 7, 4, 0]], "plastic", "#f0f2ee")
     for y in ((-1.35, -.45, .45, 1.35) if l < 2 else (-1.35, 0, 1.35)):
         for i in range(n):
-            (x0, z0), (x1, z1), (x2, z2), (x3, z3) = E(T[i], .08), E(T[i+1], .08), E(T[i+1], 0), E(T[i], 0); V = [(x, yy, z) for yy in (y-.03, y+.03) for x, z in ((x0, z0), (x1, z1), (x2, z2), (x3, z3))]; b.raw(V, [[0, 4, 5, 1], [0, 1, 2, 3], [5, 4, 7, 6]], "panel", "#f0f2ee")
+            (x0, z0), (x1, z1), (x2, z2), (x3, z3) = E(T[i], .08), E(T[i+1], .08), E(T[i+1], 0), E(T[i], 0); V = [(x, yy, z) for yy in (y-.03, y+.03) for x, z in ((x0, z0), (x1, z1), (x2, z2), (x3, z3))]; b.raw(V, [[0, 4, 5, 1], [0, 1, 2, 3], [5, 4, 7, 6]], "plastic", "#f0f2ee")
 
 
 @P(G, "duct-white", "M", use="큰 둥근 덕트 2.7m 토막(지름 0.90). 원점이 토막 가운데 축. x 방향으로 잇는다(볼트 길이 방향은 yaw 1.571)", ground=False, far=100)

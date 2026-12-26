@@ -118,7 +118,7 @@ for(const upper of [false,true]){
           L("찍은 포스터는 옆방과 지하 미디어월에 걸려요.","Your print goes up next door and on the basement media wall.")]:
           [L("화면을 접으면 왼쪽에 최신작, 오른쪽에 그전 작품이 보여요.","Fold the display. The latest print appears on the left, the previous one on the right."),
           L("엘리베이터를 타고 215호에서 직접 한 장 찍어 보세요.","Take the lift to 215 to make your own print.")]});
-      A.done();
+      yield* A.done();
     }
   });
 }
@@ -138,7 +138,7 @@ function* atrium(c){
   for(let k=1;k<4;k++){const y=F[k];B(-S+X0<0?S-X0+.25:2.8,.36,len,white,(X0+S+.25)/2,y-.18,mz,off);B(.02,.05,len,stone,S+.26,y-.02,mz,off);A.quads([[X0,S+.25,Z0,Z1,y+.004]],tile);
     B(.5,.62,len,white,S,y+3.6-.36-.31>H-.9?y+3.1:y+2.93,mz,off);
     let a=Z0;for(const z of [...cols,Z1+.25]){const b=z-.25,l=b-a;if(l>.4){const n=Math.max(1,Math.round(l/1.8));for(let i=0;i<n;i++)put("rail-bar",S+.12,y,a+l*(i+.5)/n,{yaw:pi/2,size:[l/n,1,1]});}a=z+.25;}}
-  for(let k=0;k<4;k++){const y=F[k],top=k<3?F[k+1]-.36:H-1;for(let i=0;i<4;i++){const z=-4.8+3.75*i;put("light-line",-5.9,top,z,{yaw:pi/2,size:[1.2,1,1],c:0xffffff});c.lamp(-5.9,top-.07,z,.06,1.2,{c:0xfffaf0,i:1,down:1});if(i%2===0)put("door-wood",X0,y,z+1.2,{yaw:pi/2,c:k%2?0x8b9194:0xd9cfbd});}}
+  for(let k=0;k<4;k++){const y=F[k],top=k<3?F[k+1]-.36:H-1;for(let i=0;i<4;i++){const z=-4.8+3.75*i;put("light-line",-5.9,top,z,{yaw:pi/2,size:[1.2,1,1],c:0xffffff});if(!i)c.lamp(-5.9,top-.07,mz,.06,12.5,{c:0xfffaf0,i:1.8,down:1});if(i%2===0)put("door-wood",X0,y,z+1.2,{yaw:pi/2,c:k%2?0x8b9194:0xd9cfbd});}}
   yield;
   // Glazed west end above the media wall: close steel transoms, one heavy column
   B(X1-X0+.3,4.55,.24,white,(X0+X1)/2,2.275,Z0-.12);B(X1-X0+.3,.5,.3,white,(X0+X1)/2,4.6,Z0-.05,off);
@@ -147,7 +147,7 @@ function* atrium(c){
   const frost=c.panel(X1-S,3.2,surf("glass-frost",{c:0xe6eeee,a:.80}),(S+X1)/2,6.4,Z0-.10);frost.userData.noBake=true;c.window((S+X1)/2,9.6,Z0,X1-S-.2,9.6,{ry:0,sky:1});
   B(S-X0,H-4.8,.24,white,(X0+S)/2,(H+4.8)/2,Z0-.12);
   // Skylight: seven bays between white beams
-  for(let i=0;i<=7;i++){const z=Z0+.25+i*(len-.5)/7;B(X1-X0,.8,.34,white,(X0+X1)/2,H-.4,z);if(i<7){const w=(len-.5)/7,z2=z+w/2;B(X1-S,.02,w-.34,day,(S+X1)/2,H+.08,z2,off);for(const x of [-2.4,0,2.4])B(.05,.10,w-.34,grid,x,H-.02,z2,off);c.lamp((S+X1)/2,H-.1,z2,X1-S-.3,w-.5,{c:0xeef5ff,i:1.6,down:1});for(const x of [-2.6,1.9]){C(.07,.07,.22,soft,x,H-.91,z,{seg:14,cast:false});c.lamp(x,H-1.05,z,.12,.12,{c:0xfff0d8,i:2,down:1});}}}
+  for(let i=0;i<=7;i++){const z=Z0+.25+i*(len-.5)/7;B(X1-X0,.8,.34,white,(X0+X1)/2,H-.4,z);if(i<7){const w=(len-.5)/7,z2=z+w/2;B(X1-S,.02,w-.34,day,(S+X1)/2,H+.08,z2,off);for(const x of [-2.4,0,2.4])B(.05,.10,w-.34,grid,x,H-.02,z2,off);c.lamp((S+X1)/2,H-.1,z2,X1-S-.3,w-.5,{c:0xeef5ff,i:1.6,down:1});for(const x of [-2.6,1.9]){C(.07,.07,.22,soft,x,H-.91,z,{seg:14,cast:false});}}}for(const x of [-2.6,1.9])c.lamp(x,H-1.05,mz,.06,14,{c:0xfff0d8,i:1,down:1});
   B(S-X0+.3,.2,len,white,(X0+S)/2,H-.9,mz,off);for(const x of [X0,X1])B(.3,.9,len,white,x+(x<0?-.1:.12),H-.35,mz,off);yield;
   // Stairs along the north wall: flight, half round landing, flight, repeated on each floor
   const W=3.9;for(let k=0;k<3;k++){const y=F[k],rise=(F[k+1]-y)/2,e=rise/1.8;put("flight-49",W,y,-.5,{yaw:-pi/2,size:[.85,e,1]});put("landing-49",X1,y+rise,3.87,{yaw:-pi/2});put("flight-49",W,y+rise,5.62,{yaw:-pi/2,size:[.85,e,1]});put("door-wood",W,F[k+1],Z1,{yaw:pi,c:0x8b9194});}
@@ -172,8 +172,8 @@ function* room215(c){
   A.sky(42,5,0,90,36,-pi/2,13);A.woods([X+3.6,X+7,-6,1.2,-9,9],90,2.6,{seed:215,ry:-pi/2});yield;
   // Ceiling: cassettes, diffusers, downlights, black tracks with black spots, a projector
   for(const [x,z] of [[-3.6,3.4],[3.6,3.4],[3.6,-3.6],[-3.6,-2.6]])put("ac-cassette",x,H,z);for(const [x,z] of [[0,5.2],[-6,1.4],[6,1.4],[-1.4,-5.4],[1.4,-5.4]])put("speaker-ceil",x,H,z,{s:1.7});
-  for(const x of [-5.6,-1.9,1.9,5.6])for(const z of [-5.4,-2.0,2.2,5.6]){put("downlight",x,H,z,{c:0xfff3de});c.lamp(x,H-.012,z,.12,.12,{c:0xfff3de,i:1.4,down:1});}
-  const track=(x,z,l,along)=>B(along?.035:l,.028,along?l:.035,black,x,H-.014,z,off),aim=(x,z,yaw)=>{put("track-spot",x,H-.028,z,{yaw,c:0x1c1d1f});c.lamp(x+.10*Math.sin(yaw),H-.2,z+.10*Math.cos(yaw),.07,.07,{c:0xffeed4,i:3,down:1});};
+  for(const x of [-5.6,-1.9,1.9,5.6])for(const z of [-5.4,-2.0,2.2,5.6]){put("downlight",x,H,z,{c:0xfff3de});c.lamp(x,H-.012,z,.12,.12,{c:0xfff3de,i:5,down:1});}
+  const track=(x,z,l,along)=>B(along?.035:l,.028,along?l:.035,black,x,H-.014,z,off),aim=(x,z,yaw)=>{put("track-spot",x,H-.028,z,{yaw,c:0x1c1d1f});c.lamp(x+.10*Math.sin(yaw),H-.2,z+.10*Math.cos(yaw),.07,.07,{c:0xffeed4,i:9,down:1});};
   track(0,2.2,4.6);for(const x of [-1.6,-.5,.5,1.6])aim(x,2.2,pi);track(3.76,-4.4,4.4);for(const x of [2.3,3.3,4.3,5.3])aim(x,-4.4,pi);track(-3.76,-3.3,4.4);for(const x of [-5.4,-3.9,-2.4])aim(x,-3.3,pi);track(-5.5,2.6,5.4,true);for(const z of [.8,2.4,4.0])aim(-5.5,z,-pi/2);
   put("projector",4.6,H-.5,3.4,{yaw:-pi/2,size:[1,.5,1]});
   // Prints along the left wall, ply chairs, extinguisher
