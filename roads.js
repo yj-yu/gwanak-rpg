@@ -1305,7 +1305,10 @@ function smoothEdge(pts,keys=[["inX","inZ"],["outX","outZ"]]){
 }
 // 연석 모서리는 2cm 깎고(품질 낮음은 생략), 차도 쪽에 콘크리트 측구를 붙인다
 const GUTTER=.22,BEVEL=LOW||!EDGES?0:.02;
+const KERBS=[];// 턱 선 [종류 0 보도 1 보도 없는 길, (x, z, 바깥 방향 x, z, 턱 높이, 보도 폭)...]. 부품 상자(kit-rail.js)가 가까이에서 돌 하나하나를 얹는다
+API.kerbs=()=>KERBS;
 function sidewalkStrip(pts,corner=false){// 측구, 연석 앞면, 연석 윗면, 보도 윗면, 바깥 면
+  KERBS.push([0,Float32Array.from(pts.flatMap(q=>[q.inX,q.inZ,q.ux,q.uz,q.top,Math.hypot(q.outX-q.inX,q.outZ-q.inZ)]))]);
   let prev=null,last=pts[0],along=0;
   for(const q of pts){const yi=gH(q.inX,q.inZ)+LIFT,yo=gH(q.outX,q.outZ)+LIFT;const cx=q.inX+q.ux*0.18,cz=q.inZ+q.uz*0.18,yc=gH(cx,cz)+LIFT;
     along+=Math.hypot(q.inX-last.inX,q.inZ-last.inZ);last=q;
@@ -1944,7 +1947,7 @@ if(EDGES){
       flush();
     }
   }
-  for(const [i,pts] of strips.entries()){if(i%12===0)yield;edgeStrip(pts);}
+  for(const [i,pts] of strips.entries()){if(i%12===0)yield;edgeStrip(pts);KERBS.push([1,Float32Array.from(pts.flatMap(q=>[q.x,q.z,q.ux,q.uz,q.top,0]))]);}
   // 미끄럼 방지 포장(누런 판). 2026-01-01 항공사진에서 확인한 순환도로 횡단보도와 방지턱 앞 자리. [x, z, 폭, 길이], 폭 0 은 차도 전체
   for(const [x,z,width,length] of [[-181.5,398.3,0,5.5],[609.7,-149.4,7.5,6],[600,-125.4,0,5],[-219.8,-353.5,8,4.5],
     [-212.6,-331.8,0,4.2],[-198.7,302.7,4,4.4],[367.7,-397.9,0,4.4],[371.3,-388.3,0,4.5]]){
