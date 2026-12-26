@@ -10,7 +10,7 @@
 - `trees/`: 뼈대 25그루 `trees.bin.gz`(304KB), 잔가지 `sprays.webp`(544KB, 저품질 204KB), 껍질 `barks.webp`(411KB, 저품질 111KB), 출처 `SOURCES.md`
 - `tools/trees/`: `skeletons.mjs`(뼈대), `sprays.py`(잔가지 24칸, 순서는 trees.js 의 LEAF, TWIG), `barks.py`(껍질 8겹)
 - 보기: `node tools/treeview.cjs out.jpg '{"trees":[{"sp":"zelkova","x":0,"z":0,"h":11}],"eye":[0,1.7,14],"look":[0,5,0],"fov":60,"season":"spring"}'`. `grove`, `row`, `lod`, `sun` 가능, 저품질은 `LOW=1`. 게임 없이 20초
-- 점검: `node tests/treegrow.cjs`(몇 초), `node tests/treesadopt.cjs`(1분, 넘겨받는 규칙)
+- 점검: `node tests/treegrowtest.js`(몇 초), `node tests/treestest.js`(1분, 넘겨받는 규칙)
 
 ## 나무가 화면에 나오는 길
 - `scan` 이 장면을 조금씩 훑어 `geometry.userData.wood`(nature-kit, WoodlandTrees 로 만든 것), 이름 `roads-tree`, `dress-broad` 계열을 찾는다. 새 모듈은 `K.plantTrees` 나 `WoodlandTrees.geometry(종, 키, 폭)` 로 심기만 하면 저절로 넘어온다

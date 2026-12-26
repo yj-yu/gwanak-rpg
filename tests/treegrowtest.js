@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 나무 키우기(tree-grow.js, trees/trees.bin.gz) 점검. 브라우저 없이 2초: node tests/treegrow.cjs
+/* 나무 키우기(tree-grow.js, trees/trees.bin.gz) 점검. 브라우저 없이 2초: node tests/treegrowtest.js
    그루마다 세 단계의 삼각형 수, 키와 폭, 빈 값과 넘친 번호, 멀리 단계의 잔가지가 보통 단계의 부분인지 본다. */
 const fs=require("fs"),path=require("path");global.self=global;global.window=undefined;
 global.fetch=async f=>{const b=fs.readFileSync(f);return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};};

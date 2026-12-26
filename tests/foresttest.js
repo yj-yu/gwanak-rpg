@@ -1,5 +1,5 @@
 // 숲(forest.js) 점검: node tests/run.js tests/foresttest.js 출력폴더
-// 나무는 옛 그리기(?trees=0)로 본다. 새 나무 엔진이 숲을 넘겨받는 규칙은 tests/treesadopt.cjs
+// 나무는 옛 그리기(?trees=0)로 본다. 새 나무 엔진이 숲을 넘겨받는 규칙은 tests/treestest.js
 // 마스크, 나무 솎기(숲 안쪽 나무는 빼고 길가만), 길가 고리, 지붕 셰이더, 능선 띠가 붙었는지, 고리 나무가 차도, 인도, 건물 위에 없는지 본다.
 const {chromium}=require('playwright');const URL=process.argv[2],OUT=process.argv[3]||'.';
 (async()=>{const args=process.env.CHROME_ANGLE?['--use-angle='+process.env.CHROME_ANGLE]:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'];

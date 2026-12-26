@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* trees.js 가 다른 모듈의 나무를 넘겨받는 규칙 점검. 게임 없이(tests/treeview.html 위에 가짜 장면을 만들어) 1분 안: node tests/treesadopt.cjs
+/* trees.js 가 다른 모듈의 나무를 넘겨받는 규칙 점검. 게임 없이(tests/treeview.html 위에 가짜 장면을 만들어) 1분 안: node tests/treestest.js
    숲 메시, 구역 단장 색으로 종 알아내기, 수관만 있는 나무와 원기둥 줄기, 겹친 수관, 넘어뜨리기, 치우기, 숨기기, 떼어 내기, 철 바꾸기 */
 const http=require("http"),fs=require("fs"),path=require("path");let pw;try{pw=require("playwright");}catch(e){pw=require(process.env.PLAYWRIGHT||"/opt/node22/lib/node_modules/playwright");}
 const ROOT=path.resolve(__dirname,"..");

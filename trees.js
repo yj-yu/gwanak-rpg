@@ -7,7 +7,7 @@
      그 밖은 같은 나무를 여덟 쪽(보통, 높음은 비스듬히 위에서도)에서 구운 그림판. 경계는 점묘로 섞는다
    - 빛: 잔가지마다 하늘이 열린 정도와 쪽(bent normal)을 미리 재어 수관 안 그늘을 낸다. 잎은 앞에서 받고 뒤에서 온 해는 비쳐 보인다. 건물과 다른 나무의 그림자만 그림자 지도에서 읽는다
    - 계절: 종마다 철별 잎 그림과 색(SEASON). 봄 벚꽃과 목련, 가을 단풍, 겨울 맨가지. 겨울에는 가지를 더 가늘게까지 키운 모양으로 바꾼다
-   Trees.near(x,z,r) 둘레 나무 [{x,y,z,h,r}], Trees.set(이름, [{sp,x,y,z,h,w,yaw}]) 직접 심기, Trees.stats(). ?trees=0 이면 옛 모양. 점검 tests/treegrow.cjs, tests/treesadopt.cjs, 보기 tests/treeview.html, 메모 project/memory/gwanak-trees.md */
+   Trees.near(x,z,r) 둘레 나무 [{x,y,z,h,r}], Trees.set(이름, [{sp,x,y,z,h,w,yaw}]) 직접 심기, Trees.stats(). ?trees=0 이면 옛 모양. 점검 tests/treegrowtest.js, tests/treestest.js, 보기 tests/treeview.html, 메모 project/memory/gwanak-trees.md */
 (function(){
 "use strict";
 const T=window.THREE,QS=new URLSearchParams(location.search);
