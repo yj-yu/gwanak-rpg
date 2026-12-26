@@ -11,7 +11,7 @@ ok("가운뎃점 없음",!eng.includes("·")&&!room.includes("·"));
 const idle=(/data-idle="([^"]*)"/.exec(html)||[])[1]||"";
 const il=idle.split(/\s+/);
 ok("data-idle 맨 앞에 rooms.js, 바로 뒤에 room-danfung.js(게임이 뜨자마자 입구가 생기게)",il[0]==="rooms.js"&&il[1]==="room-danfung.js",il.slice(0,3));
-ok("index.html: 실내에 있는 동안 본 장면 그리기를 쉼",html.includes("if(!window.__indoor)renderer.render(scene,camera)"));
+ok("index.html: 실내에 있는 동안 본 장면 그리기를 쉼",/if\(!window\.__indoor\b[^;\n]*\)renderer\.render\(scene,camera\)/.test(html));
 
 const noop=()=>{};let disposed=0,rendered=0,now=1000;
 const ctx2d=new Proxy({},{get:(t,k)=>k==="createLinearGradient"?()=>({addColorStop:noop}):noop,set:()=>true});

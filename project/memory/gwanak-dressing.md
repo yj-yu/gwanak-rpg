@@ -26,7 +26,7 @@ metadata:
     - 담 끝에는 겉판과 같은 돌(end-*)이 선다. 단장이 그리는 몸체는 겉판의 평균 색(campus-dressing.js 의 BODY)이라 새 담 종류를 넣으면 FACE, ENDS, BODY 세 곳에 같이 적는다
   - `fences` {t,h,p,c?,base?}: greenmesh link iron bal flat ssbar ssbal glass timber rope cable open design guardrail panel, 그리고 로드뷰로 새로 만든 slat(순환도로 390 개울 난간) ring(12동 고리) hoop(220동 말굽 살) twobar(200동 뒤 관 두 줄) balr(18동, 35동 뒤 붉은 갈색 손잡이) loop(낙성대로 파란 울타리). base 는 밑 콘크리트 턱
   - `cut` {k:[fence rail wall hedge shrub tree stone prop],p,w}: 줄 둘레 띠에서 규칙과 옛 모듈이 세운 것을 뺀다
-  - `walks` {t,p,w}: 보도와 보행로 포장(mix redbrick grey light granite asphalt concrete deck soil gravel block band sett. band 는 38동 앞처럼 1m 간격 검은 띠, sett 는 잔돌)
+  - `walks` {t,p,w}: 보도와 보행로 포장(mix redbrick grey light granite asphalt concrete deck soil gravel block band sett dot. band 는 38동 앞처럼 1m 간격 검은 띠, sett 는 잔돌, dot 은 밝은 회색 0.2m 네모 사이에 짙은 네모가 흩어진 보도(137-1동 앞, 버들골 옆길))
   - `roads` {r,half,left,right,lanes?,parking?,p?}: 잰 차도 반폭과 보도 폭(0 이면 없음), p 는 잰 중심선(갈림길 점은 원래 좌표 그대로)
   - `kit` [id,x,z,yaw,{s,c}?]: 길가 부품 하나씩. 관목은 종 이름, 바위는 rock-*, land-*
     - 길가 시설(kit/street-more, street-stop, 만드는 곳 `tools/blender/kit/street_more.py`): 안전 조형물 `guard-bear`(색 c 를 꼭 준다: 초록 #16755c, 파랑 #1b86b4), 안내 `guide-big` `guide-blue` `sign-slab`, 가로등 `lamp-twin`(팔이 좌우라 yaw 는 길 방향) + 같은 자리에 `flag-twin`(천 색 c), `light-cross`(앞이 차도), `lamp-y` `lamp-disc` `lamp-globe1` `lamp-globe2` `lamp-globe4` `lamp-bell`, 현수막 `banner-post`(6.8m 간격) 사이에 `banner-span`, `banner-gate` `banner-gate2`, 정류장 `stop-brown` `stop-timber` `stop-pole`(판 색 c), `board-long`, `gas-box`, `ev-slim`, `stand-nopark`, `gate-pillar`
@@ -35,6 +35,9 @@ metadata:
   - `stairs` {t,a,b,w,n?,rail?,side?}: a 아래 가운데, b 위 가운데
   - `trees` 항목 끝의 1: 로드뷰로 본 가로수. 보도 안 구덩이와 턱 바로 뒤에도 선다(표시가 없으면 항공사진으로 읽은 나무라 길에서 비켜 세운다)
   - `roads` 의 `finish`: 찻길 바닥 red(붉은 미끄럼 방지) block(블록) band(검은 띠) sett(잔돌). `a`,`b` 가 있으면 그 사이만, `side` left/right 면 그쪽 차로만(red 만). 폭은 그대로 두고 바닥만 적으려면 `half` 를 뺀다. survey-data.js 의 roads 일곱째 값부터(바닥, 쪽, 토막 가운데 선)
+  - 노면 선(2026-12-26 밤): `marks` {r, centre, left, right, lanes(그 구간 차로 수), a, b} 는 길 r 의 가운데 선(none yellow double ydash wdash white)과 가장자리 선(none yellow white yellow2)을 정한다. 적지 않은 것은 원래대로, `a`,`b` 가 있으면 그 사이만. `bays` {r, side, w 2.1, len 5.5, c, a, b} 는 턱에 붙은 평행 주차 칸(긴 선과 칸막이, len 0 이면 긴 선만). `lines` {p, c, w .15, dash, gap} 는 따로 긋는 줄(주차장 칸, 빗금 섬, 유도선). 색 이름 yellow white blue red pink green. left, right 는 길의 점 순서 기준. roads.js 의 surveyPaint 가 그린다
+  - 같은 날 늘어난 것: `bare` {r, side, a, b} 그 쪽 보도가 그 구간만 없음, `skip` {r, seg:[토막 번호]} 지도에만 있는 보행로 토막을 그리지 않음, `gaps` {p, w} 답사한 한쪽길 사이 분리대가 끊긴 자리(아스팔트로 메움. 분리대는 맞은편 턱까지 폭을 재서 풀 덮인 흙으로 채운다), `cars` 의 차종 bus(7m, 서 있기만 함)와 bigbus(10m). 큰길이라도 턱에 붙은 자리나 `bays` 안이면 차를 세우고, 지나가는 차는 그만큼 안쪽으로 달린다(`Roads.bayAt`, `laneOffset`)
+  - 부품 묶음(kit)은 다 받은 뒤에 놓는다. 예전에는 몇 ms 만 기다려 처음 다가간 구역의 길가 부품이 3분의 1 넘게 빠졌다. 세는 법: `CampusDressing.stats.survey` 가 그 구역들의 kit 개수와 같아야 한다
   - `tables` {p,w,red?,ramp?}: 고원식 횡단보도. 6m 안에 지도 횡단이 있으면 그것을 돋우고 없으면 새로 긋는다. w 는 흰 줄 폭, 오르막은 노란 흰 줄(red 면 붉은 바탕에 흰 세모), ramp 는 오르막 길이(없으면 0.85m)
   - `humps` {p,striped?,w?}: 과속방지턱(길이 3.6m). w 가 있으면 p 를 가운데로 그 폭만(주차 칸을 비운다), 없으면 찻길 가득
   - `drains` {r,side,w?,a?,b?}: 턱 앞 격자 덮개 측구를 길 번호와 쪽으로. roads.js 의 턱 메시에 같이 그려 호출이 늘지 않는다(결은 road-wear.js PAINT 의 v<-3.9). 그쪽 가장자리선은 노란 실선이 된다

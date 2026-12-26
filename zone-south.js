@@ -66,13 +66,14 @@ const SPEC={
   "101":S_({fl:6,registeredHeight:29.9,fh:(29.9-.42)/6,floorSource:"아시아연구소 개관 자료, 지하 2층",wall:TL.GCL,blank:TL.STNb}),
   "104":S_({fl:2,fh:5.05,registeredHeight:11,kit:false,floorSource:"서울시 건축물대장 표제부",wall:TL.RED,blank:TL.REDb,canopy:1,ends:1,src:"138"}),
   "104-1":S_({fl:5,fh:4.86,floorSource:"서울시 건축물대장 표제부",wall:TL.CRM,blank:TL.CRM,alt:{when:"short",tile:TL.GCL,blank:TL.GCL},base:TL.STO,src:"139"}),
-  "105":S_({fl:3,floorSource:"서울시 건축물대장 표제부",wall:TL.STN,blank:TL.STNb,cyl:{center:[246.3,835.6],corner:2,r:2.65,tile:TL.GCL,up:.13},src:"140, 141"}),
+  // 층 높이는 2026년 8월 로드뷰의 벽면을 재어 정했다(105 본관 5.2m, 132 4m)
+  "105":S_({fl:3,fh:5.2,floorSource:"서울시 건축물대장 표제부",wall:TL.STN,blank:TL.MTLb,cap:TR.LG,cyl:{center:[246.3,835.6],corner:2,r:2.65,tile:TL.MTLb,up:.10},src:"140, 141"}),
   "107-1":S_({fl:1,sunroom:true,kit:false,floorSource:"서울대 학교 사진과 항공 지붕",wall:TL.STN,blank:TL.STNb}),
   "107-3":S_({fl:1,kit:false,floorSource:"서울대 학교 사진과 항공 지붕",wall:TL.STN,blank:TL.STNb}),
   // 130~139(142~149)
   "130":S_({fl:3,wall:TL.BGP,blank:TL.BGPb,src:"142"}),
   "131":S_({fl:5,wall:TL.MTL,blank:TL.MTLb,base:TL.STO,src:"143"}),
-  "132":S_({fl:4,fh:5.18,floorSource:"서울시 건축물대장 표제부",wall:TL.BGP,blank:TL.BGPb,pilaster:TR.RB,src:"144"}),
+  "132":S_({fl:4,fh:4,floorSource:"서울시 건축물대장 표제부",wall:TL.BGP,blank:TL.BGPb,src:"144"}),
   "133":S_({fl:5,wall:TL.MTL,blank:TL.MTLb,bands:TR.W,tiers:[[0,2,0],[2,4,1.6],[4,5,3.2]],src:"145"}),
   "135":S_({fl:5,wall:TL.RED,blank:TL.REDb,canopy:1,ends:1,src:"146"}),
   // 연구공원(156~161, 197)
@@ -183,7 +184,7 @@ const LETTERING={
   "98":["98","#303b39",null],
   "102":["102","#294368","#e3e2db"],
   "104-1":["104-1","#485967","#ccc1bd"],
-  "105":["105","#334e72","#ededeb"],
+  "105":["105","#8b949a",null],"132":["132","#f3f1ec",null],
   "125":["호암교수회관","#f0e8d6","#8b604e"],
   "125-1":["삼성컨벤션센터","#fff3d8",null,"SAMSUNG CONVENTION CENTER"],
   "137-2":["137-2","#f3eee1",null],
@@ -214,7 +215,7 @@ const WALL_MARKS={
   };
 const CUSTOM_LABEL_SIZES={
   "vet-sign":[5.4,1.42],"vet-number":[1.2,.75],
-  "125-1":[5.85,1.02],"150":[3.3,.75],"201":[2.05,.94],"900":[1.28,.34],"920":[3.65,.78],"925":[1.1,.42]
+  "125-1":[5.85,1.02],"150":[3.3,.75],"201":[2.05,.94],"900":[1.28,.34],"920":[3.65,.78],"925":[1.1,.42],"132":[1.7,.78]
 };
 function labelSize(id){return CUSTOM_LABEL_SIZES[id] || WALL_MARKS[id].slice(-2);}
 const LABEL_IDS=[...Object.keys(LETTERING),"CJ","LOTTE"];
@@ -376,7 +377,7 @@ function* facadeAtlas(S){
   at(TL.MTLb);panel("#e3e5e6","#c3c6c8",1.8,0.95);rm(120,90,0,0,BAYM,FLM);
   yield;
   at(TL.BGP);panel("#d8c9a8","#bcae90",1.8,1.27);curtainBand(1.1,2.5,["#9cc4b2","#4f8a78","#2f5c50"],"#e8e3d6",0.9);
-  at(TL.BGPb);panel("#d8c9a8","#bcae90",1.8,1.27);
+  at(TL.BGPb);panel("#d9cec7","#b4a8a0",1.2,.475);
   // 14~16 커튼월
   yield;
   at(TL.GBL);curtain(["#a9c6e6","#4f7fb2","#264a7c"],1.2,[0.9],"#8aa0b6",{spandrel:"#2e4566",sh:0.85,metal:140});
@@ -2230,7 +2231,7 @@ function* buildOne(b,key,MF,MFd,MT){
       if(f===0)return TL.STNb;
       return k%3===1?TL.RED:TL.REDb;
     }
-    if(markingFace&&e.i===markingFace.i&&f===nf-1&&Math.abs((k+.5)/nb-mark[2])*e.L<(mark[4]+e.L/nb)*.5){
+    if(markingFace&&key!=="105"&&e.i===markingFace.i&&f===nf-1&&Math.abs((k+.5)/nb-mark[2])*e.L<(mark[4]+e.L/nb)*.5){
       if(key==="104-1")return TL.STNb;
       if(key==="137-1")return TL.DGRb;
       return key==="946"?TL.WHITE_END:S.blank;
@@ -3030,23 +3031,16 @@ function* buildOne(b,key,MF,MFd,MT){
       Roads.surfaceH=(x,z)=>walkY(x,z)??surface(x,z);
     }
   }
-  // 새 거리뷰에서 132동 진입 차양과 135동 남쪽 박공 앞의 유리 승강탑을 확인했다.
-  if(key==="132"||key==="135"){
-    const e=edgeFacing(P0,key==="132"?[.66,.75]:[0,1]);
+  // 새 거리뷰에서 135동 남쪽 박공 앞의 유리 승강탑을 확인했다.
+  if(key==="135"){
+    const e=edgeFacing(P0,[0,1]);
     const angle=Math.atan2(e.c[1]-e.a[1],e.c[0]-e.a[0]);
     const point=(t,d)=>[e.a[0]+(e.c[0]-e.a[0])*t+d*e.n[0],e.a[1]+(e.c[1]-e.a[1])*t+d*e.n[1]];
-    if(key==="132"){
-      const w=Math.min(10.4,e.L*.58),depth=3.75,ground=gh(...point(.53,depth-.4)),lip=Y0+3.48;
-      boxT(Tm,point(.53,depth/2),lip,w,.32,depth,angle,TR.BE,1);
-      boxT(Tm,point(.53,depth/2),lip+.34,w+.12,.42,depth+.16,angle,TR.RB,1);
-      for(const t of [.53-w*.39/e.L,.53+w*.39/e.L])boxT(Tm,point(t,depth-.40),ground-.16,.37,Math.max(.12,lip-ground+.16),.42,angle,TR.RB,1);
-    }else{
-      const c=point(.48,1.0),lo=gh(...point(.48,2.8))-.12,hi=yTop+1.62;
-      const shaftW=Math.min(3.45,e.L*.24),depth=3.30;
-      boxF(F,Tm,c,lo,shaftW,hi-lo,depth,angle,TL.GCL,TR.LG,fh);
-      for(const t of [-1,1])for(const d of [1-depth/2,1+depth/2])boxT(Tm,point(.48+t*shaftW*.5/e.L,d),lo,.16,hi-lo,.16,angle,TR.LG,1);
-      top=Math.max(top,hi+.35);
-    }
+    const c=point(.48,1.0),lo=gh(...point(.48,2.8))-.12,hi=yTop+1.62;
+    const shaftW=Math.min(3.45,e.L*.24),depth=3.30;
+    boxF(F,Tm,c,lo,shaftW,hi-lo,depth,angle,TL.GCL,TR.LG,fh);
+    for(const t of [-1,1])for(const d of [1-depth/2,1+depth/2])boxT(Tm,point(.48+t*shaftW*.5/e.L,d),lo,.16,hi-lo,.16,angle,TR.LG,1);
+    top=Math.max(top,hi+.35);
   }
   if(key==="137-1"){
     for(let i=0;i<P0.length;i++){
@@ -3136,7 +3130,7 @@ function* build(){
     put(cls,K.STONE,[TL.STN,TL.STNb,TL.BGP,TL.BGPb,TL.CRM,TL.GLOBAL,TL.GLOBAL_BLANK,TL.CJ_STONE,TL.CJ_SIGN,TL.DORM_TILE]);
     put(cls,K.METAL,[TL.MTL,TL.MTLb,TL.DGR,TL.DGRb,TL.YEL,TL.STL,TL.LOTTE_SIGN]);
     put(cls,K.PAINT,[TL.WTE,TL.APS,TL.APW,TL.WHITE_END,TL.DORM_WHITE,TL.DORM_STAIR,TL.BK_LEFT,TL.BK_RIGHT,TL.FAMILY_AC]);
-    for(const [tile,brick] of window.CampusFacades60?.tiles||[])cls[tile]=brick?[K.BRICK,.24,.075]:K.STONE;
+    for(const [tile,brick,metal] of window.CampusFacades60?.tiles||[])cls[tile]=brick?[K.BRICK,.24,.075]:metal?K.METAL:K.STONE;
     for(const m of [MF,MFd])WallWear.patch(m,{name:"south",cells:[8,FACADE_ROWS],size:[BAYM,FLM],inset:[.008,.008],cls});
     put(finish,WallWear.part(K.PAINT),[TR.W,TR.LG,TR.DG,TR.BE,TR.YE,TR.PK,TR.BR,TR.TE,TR.CR]);put(finish,K.BRICKTONE,[TR.RB]);put(finish,K.METAL,[TR.BK]);
     WallWear.patch(MT,{name:"south-trim",cells:[4,4],size:[1,1],inset:[.03,.03],cls:finish});

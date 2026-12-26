@@ -14,4 +14,5 @@
 - 첫 화면에 필요 없는 놀이 모듈은 `idle-mods.js`의 data-idle 목록(지금 ensemble, busker, roe-jump, sitcom)으로 게임이 뜬 뒤 읽는다. 넣는 조건: PlayKit.ready나 boot() 되풀이로 __g를 기다림, 다른 모듈이 T(()=>X.f())처럼 없을 때를 견딤, RPG.init 고리에 안 기댐, 저장은 RPGSave.register나 자기 localStorage. sw.js가 data-idle 목록도 ?v= 붙여 미리 받는다(오프라인).
 - 새 큰 데이터 파일을 부팅 때 fetch하면 loadsize.js의 BOOT_DATA에 적고, 미룬 것은 IDLE/LAZY에 적는다(없는 파일이면 loadsize가 404로 실패).
 - GitHub Pages는 js, json, css를 gzip으로 보낸다. 큰 base64를 JS에 넣지 않는다(gzip이 잘 안 줄어듦). 테스트 스크린샷, 개발 문서는 pages.yml에서 지운다(tests, tools, docs, project, BUGS.md, CLAUDE.md, SAVE_FORMAT.md 등).
-- 남은 큰 것: three.min.js 654K, campus.json 581K, courses.json 746K(부팅 때 씀), 차 모델 kenney/cars/*.json 7개 약 0.9MB(텍스처 포함 glTF), 텍스처 jpg 약 0.7MB.
+- 남은 큰 것: three.min.js 654K, campus.json 581K, courses-v2.json 369K(부팅 때 씀), 차 모델 kenney/cars/*.json 7개 약 0.9MB(텍스처 포함 glTF), 텍스처 jpg 약 0.7MB.
+- 강좌 목록은 열별로 눌러 담은 `courses-v2.json`(gzip 84KB, 옛 모양은 125KB)을 읽는다. 만들기 `tools/pack_courses.py`, 푸는 쪽 index.html `courseRows`, 시험 `tests/courses-pack.cjs`. 옛 `courses.json` 은 저장된 옛 index.html 이 찾을 수 있어 남겨 두었다(2027-01 이후 지워도 된다).

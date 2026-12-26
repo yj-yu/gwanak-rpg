@@ -9,7 +9,7 @@
    - 옹벽, 울타리, 소품, 옥상: 240m 칸마다 병합 메시 하나. 옥상 높이는 건물 둘레 메시 삼각형을 위에서 본 0.5m 높이 칸에 한 번 찍어 구하고,
      평평한 옥상 면이 확인된 자리에만 놓는다(없으면 4m 안에서 옮겨 보고, 그래도 없으면 놓지 않는다). 건물이 부서지면 같이 사라진다.
    - 주차 차: CampusCars 에 등록(문 열기, 타기 그대로). 이미 선 차와 겹치면 건너뛴다. 칸(160m)마다 두세 모델만 써서 호출을 줄인다.
-   충돌은 없다. window.CampusDressing {off, ready, stats, zones, rebuild(), clear(x,z), roofAt(dong), species(x,z) 심은 나무의 종}. 점검 tests/dressingtest.js, 메모 project/memory/gwanak-dressing.md */
+   충돌은 없다. window.CampusDressing {off, ready, stats, zones, rebuild(), clear(x,z), roofAt(dong), species(x,z) 심은 나무의 종, seen(x,z) 로드뷰로 본 가로수인가}. 점검 tests/dressingtest.js, 메모 project/memory/gwanak-dressing.md */
 (function(){
 "use strict";
 const T=window.THREE,QS=new URLSearchParams(location.search);
@@ -20,7 +20,7 @@ const V=(()=>{const m=/[?&]v=([^&#]+)/.exec((document.currentScript&&document.cu
 const Q=LOW?{load:300,treeNear:55,treeFar:380,treeThin:200,keep:.55,plant:110,cards:30,ground:150,solid:450,cars:170,carFill:.6,step:1.5,roof:380,fine:95}
            :{load:560,treeNear:115,treeFar:640,treeThin:330,keep:1,plant:210,cards:62,ground:300,solid:760,cars:240,carFill:1,step:1,roof:620,fine:170};
 const SP=["zelkova","cherry","pine","maple","ginkgo","metasequoia","oak","fir","magnolia","plane","buckeye","crape","willow","juniper"],HS=["boxwood","azalea","yew","euonymus"];
-const GT=["soil","ivy","leaf","gravel","mulch","paver","concrete","deck","worn","asphalt"],CK=["sedan","suv","hatch","van","truck","bus","compact"];
+const GT=["soil","ivy","leaf","gravel","mulch","paver","concrete","deck","worn","asphalt"],CK=["sedan","suv","hatch","van","truck","bus","compact","bigbus"];
 const WT=["stone","concrete","block","rubble","form","liner","brick","gabion","boulder","render","diamond","gyeonchi"],FT=["greenmesh","rail","guardrail","link","iron","bal","flat","ssbar","ssbal","glass","timber","rope","cable","open","design","panel","slat","ring","twobar","balr","hoop","loop"],TOP=["auto","granite","conc","tile","none"],RB=["green","grey","white","gravel","metal","brown"],RI=["hvac","tank","stair","solar","duct","fan","skylight"];
 const PT=["pole","sign","bin","manhole","bollard","vent","box","cone","bench","bikerack"];
 const L={stone:10,block:11,wall:12,louver:13,solar:14,roof:15,plain:-1,mesh:-2};
@@ -203,6 +203,7 @@ function pools(){const W=window.WoodlandTrees,near=Q.treeNear,o=(r0,r1,x)=>Objec
   P.hedgeLeaf.cells=P.hedge.cells;P.shrubLeaf.cells=P.shrub.cells;}
 // 심은 나무의 종: trees.js 가 자리로 묻는다(인스턴스 자료가 32비트라 같은 반올림으로 적는다)
 const SPOT=new Map(),spotKey=(x,z)=>Math.round(Math.fround(x)*16)*4194304+Math.round(Math.fround(z)*16);API.species=(x,z)=>SPOT.get(spotKey(x,z));
+const PRUNED=new Set();API.seen=(x,z)=>PRUNED.has(spotKey(x,z));// 로드뷰로 본 가로수(밑가지를 쳐 둔 나무)인가
 function plantTree(si,x,z,h,r,rnd){const n=SP[si],t=TR[n],pine=t[1],w=h*t[0]*(.9+rnd()*.2);addTree(x,z);SPOT.set(spotKey(x,z),n);
   _q.setFromAxisAngle(_p.set(0,1,0),rnd()*6.283);_s.set(w/(pine?6.13:7.3),h/(pine?9.2:8.1),w/(pine?6.13:7.3));_m.compose(_p.set(x,gy(x,z)-.12,z),_q,_s);(pine?P.pine:P.broad).add(_m.elements,x,z,null,si,r);cnt("trees");}
 let KN=null,KG=null;// 잎 부품(kit-nature.js). 받았으면 관목과 생울타리는 이쪽으로 심고, 못 받으면 아래 카드로 그린다
@@ -356,12 +357,15 @@ function stair([ti,ax,az,bx,bz,W,n,rl,side]){const a=[ax/10,az/10],b=[bx/10,bz/1
   addSolid((a[0]+b[0])/2,(a[1]+b[1])/2,bag);window.KitRail?.steps?.({a,b,ux,uz,L,W:w,ya,yb,steps,tag:ti===2?"wood":ti===1?"concrete":"",stone:ti!==1&&ti!==2},SRL[rl]);cnt("stairs");}
 const L_STEP=-1;
 /* 답사로 적은 길가 물건 하나씩: {부품:[[x,z,yaw,크기 %,색]...]}. 묶음은 이미 받은 것을 같이 쓴다 */
-function* parts(fam,list){if(!window.Kit||Kit.off)return;if(fam==="green"){if(KG)for(const sp in list)for(const [X,Z,yaw,s] of list[sp]){KG.bush(sp,X/10,sy(X/10,Z/10),Z/10,{k:s?s/100:1,yaw:yaw*Math.PI/180});cnt("survey");}return;}const my=gen;let ok=false,f=null;Kit.load(fam).then(v=>{ok=true;f=v;});for(let i=0;i<4000&&!ok;i++){yield;if(my!==gen)return;}if(!f)return;const B=Kit.batch(fam);let n=0;
+function* parts(fam,list,z){if(!window.Kit||Kit.off)return;if(fam==="green"){if(KG)for(const sp in list)for(const [X,Z,yaw,s] of list[sp]){KG.bush(sp,X/10,sy(X/10,Z/10),Z/10,{k:s?s/100:1,yaw:yaw*Math.PI/180});cnt("survey");}return;}const my=gen;
+  // 묶음을 다 받은 뒤에 놓는다. 예전에는 몇 ms 만 기다려서 처음 다가간 구역의 부품이 통째로 빠졌다(2026-12-26 에 찾음). 못 받으면 조금 뒤 다시 받는다
+  const go=t=>Kit.load(fam).then(f=>{if(my!==gen)return;if(f)run("DRESS-kit-"+fam,place(fam,f,list,my),()=>away(z,...near()));else if(t<4){cnt("kitRetry");setTimeout(()=>go(t+1),4000*(t+1));}});go(0);}
+function* place(fam,f,list,my){const B=Kit.batch(fam);let n=0;KP.push(B);
   for(const id in list){const p=f.parts[f.idx.get(id)];if(!p)continue;const b=p.box,W=b[3]-b[0],H=b[4]-Math.max(0,b[1]),D=b[5]-b[2],plate=PLATE.test(id);
     for(const [X,Z,yaw,s,c] of list[id]){const x=X/10,z=Z/10,h=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1,k=s?s/100:1,o={yaw:Math.PI-yaw*Math.PI/180+(ROW.test(id)?0:(h-.5)*.03),age:.2+h*.45,keep:1};
       // 늘어나는 부품은 크기를 m 로 받으므로 원래 크기에 배율을 곱한다. 표지판 판은 기둥 위 높이에 단다
       if(p.mode)o.size=id==="sign-post"?[.1,2.6*k,1]:p.mode===1?[W*k,1,1]:p.mode===2?[W*k,H*k,1]:[W*k,H*k,D*k];else if(s)o.s=k;if(c!=null&&c>=0)o.c=c;
-      if(plate)o.wall=true;B.put(id,x,sy(x,z)+(plate?2.25:id==="gate-arm"?1:0),z,o);cnt("survey");if(++n%24===0)yield;}}KP.push(B);}
+      if(plate)o.wall=true;B.put(id,x,sy(x,z)+(plate?2.25:id==="gate-arm"?1:0),z,o);cnt("survey");if(++n%24===0){yield;if(my!==gen)return;}}}}
 const ROW=/-(bay|end)$|^banner-(post|span)$/;// 한 칸씩 이어 놓는 부품은 방향을 흔들지 않는다(이음매가 어긋난다)
 const PLATE=/^sign-(back|cross|child|bump|speed30|nopark|noentry|stop|oneway|parking|nosmoke)$/;
 const KP=[];
@@ -472,7 +476,7 @@ function* buildRoof(job){if(job.fine){job.done=true;const b=job.b,g=yield* roofG
 /* ───────── 7) 구역 짓기 ───────── */
 const share=()=>{P.broadFar.dirty=P.broad.dirty=P.pineFar.dirty=P.pine.dirty=P.hedge.dirty=P.hedgeLeaf.dirty=P.shrub.dirty=P.shrubLeaf.dirty=true;};
 function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.now();
-  for(const [L,near,ok] of [[J.seenTrees,1.6,treeSeen],[J.trees,2.6,(a,b)=>clear(a,b,TREE_OK)]])for(const [s,f] of Object.entries(L||{})){let x=0,q=0;const si=SP.indexOf(s);for(let i=0;i<f.length;i+=3){x+=f[i];q+=f[i+1];if(treeNear(x/10,q/10,near)){cnt("treeHave");continue;}const p=nudge(x/10,q/10,2.5,ok);if(!p){cnt("treeSkip");continue;}plantTree(si,p[0],p[1],f[i+2]/10,0,rnd);if(i%45===0)yield;}}
+  for(const [L,near,ok] of [[J.seenTrees,1.6,treeSeen],[J.trees,2.6,(a,b)=>clear(a,b,TREE_OK)]])for(const [s,f] of Object.entries(L||{})){let x=0,q=0;const si=SP.indexOf(s);for(let i=0;i<f.length;i+=3){x+=f[i];q+=f[i+1];if(treeNear(x/10,q/10,near)){cnt("treeHave");continue;}const p=nudge(x/10,q/10,2.5,ok);if(!p){cnt("treeSkip");continue;}if(L===J.seenTrees)PRUNED.add(spotKey(p[0],p[1]));plantTree(si,p[0],p[1],f[i+2]/10,0,rnd);if(i%45===0)yield;}}
   share();yield;
   for(const [sp,mix,h0,h1,g10,f] of J.groves||[]){const P0=poly(f),bb=box2(P0),A0=area(P0),gap=Math.max(3,g10/10)*(Q.keep<1?1/Math.sqrt(Q.keep):1),n=Math.min(40000,Math.ceil(A0/(gap*gap)*4.5));const sum=mix.reduce((a,b)=>a+b,0)||1;
     for(let i=0;i<n;i++){if(i%24===0){yield;if(my!==gen)return;}const x=bb[0]+rnd()*(bb[2]-bb[0]),q=bb[1]+rnd()*(bb[3]-bb[1]);if(!pip(x,q,P0)||treeNear(x,q,gap*.82)||!clear(x,q,TREE_OK)||window.Survey?.cut("tree",x,q))continue;
@@ -485,7 +489,7 @@ function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.no
   yield* walls((J.walls||[]).map(([t,h,f,c,top,on,stay])=>({P:poly(f),t:WT[t],h:h/10,half:.21,c:tint(c),top:TOP[top||0],on:""+(on||""),fence:on?{t:FT[on[0]],h:on[1]/10,c:tint(on[2])}:null,stay})),z.id);
   yield* fences((J.fences||[]).map(([t,h,f,c,base,stay])=>({P:poly(f),t:FT[t],fh:h/10,half:.06,c:tint(c),base:(base||0)/10,stay})),z.id);
   for(const s of J.stairs||[]){stair(s);yield;}
-  for(const fam in J.kit||{})yield* parts(fam,J.kit[fam]);for(const p of J.props||[]){prop(PT[p[0]],p[1]/10,p[2]/10,p[3]);yield;}
+  for(const fam in J.kit||{})yield* parts(fam,J.kit[fam],z);for(const p of J.props||[]){prop(PT[p[0]],p[1]/10,p[2]/10,p[3]);yield;}
   if(my!==gen)return;
   for(const [d,[base,items,garden]] of Object.entries(J.roofs||{})){const b=G.BYDONG.get(d);if(!b||roofQ.some(q=>q.b===b))continue;roofQ.push({d,b,base:RB[base],items:items.map(i=>[RI[i[0]],i[1]/10,i[2]/10,i[3]/10,i[4]/10,i[5]/10,i[6]]),garden:garden.map(poly),tries:0,next:0});}
   if(KN)for(const [ti,f] of J.ground||[])if(ti===3||ti>4&&ti!==8)KN.block(poly(f));else if(ti===2||ti===4)KN.litter(poly(f));
@@ -493,18 +497,19 @@ function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.no
   z.state="ready";z.ms=Math.round(performance.now()-t0);cnt("zones");}
 
 /* ───────── 8) 주차 차 ───────── */
-const parkQ=[],KIND={sedan:["avante","grandeur"],suv:["tucson","sorento"],hatch:["ray"],van:["ray"],truck:["sorento"],compact:["ray"],bus:["sorento"]};
+const parkQ=[],KIND={sedan:["g_sedan","g_large"],suv:["g_suv"],hatch:["g_hatch"],van:["g_van"],truck:["g_truck"],compact:["g_kei"]},STILL={bus:"coach",bigbus:"liner"};// 이름은 fleet-specs.js 의 세워 둔 차급. 버스는 서 있기만 하는 차(campus-cars.js)
 function cars(J,rnd){const o=[],add=(x,z,yaw,k)=>{const c=Math.floor(x/160)+","+Math.floor(z/160);let g=o.find(q=>q.c===c);if(!g)o.push(g={c,x:0,z:0,l:[]});g.l.push([x,z,yaw,k]);g.x+=x;g.z+=z;};
   for(const [x,z,y,k] of J.cars||[])add(x/10,z/10,y,CK[k]);
   for(const [ax,az,bx,bz,y,n,f] of J.carRows||[])for(let i=0;i<n;i++){if(rnd()*100>f*Q.carFill)continue;const t=n>1?i/(n-1):.5;add((ax+(bx-ax)*t)/10+(rnd()-.5)*.15,(az+(bz-az)*t)/10+(rnd()-.5)*.25,y+(rnd()<.18?180:0)+(rnd()-.5)*3,["sedan","suv","sedan","suv","compact"][Math.floor(rnd()*5)]);}
   for(const g of o){g.x/=g.l.length;g.z/=g.l.length;}return o;}
 function park(g){if(!window.CampusCars||!window.FleetSpawn)return;const out=[],alt=strSeed(g.c)%2;let n=alt;
-  for(let [x,z,yaw,k] of g.l){if(R.isRoad(x,z,true)||R.isCrosswalk(x,z)||R.isSidewalk(x,z)||G.buildingAt(x,z,0)||bldDist(x,z,1.1)<1.1)continue;const ra=R.roadAt(x,z);if(ra&&ra.dist<ra.half-1.6){cnt("carSkip");continue;}
+  for(let [x,z,yaw,k] of g.l){const ra=R.roadAt(x,z),bay=!!R.bayAt?.(x,z),kerb=ra&&ra.dist>=ra.half-1.6;// 큰길이라도 턱에 붙은 주차 칸이면 세운다
+    if(!bay&&(R.isRoad(x,z,true)&&!kerb||R.isSidewalk(x,z))||R.isCrosswalk(x,z)||G.buildingAt(x,z,0)||bldDist(x,z,1.1)<1.1)continue;if(ra&&!kerb&&!bay){cnt("carSkip");continue;}
     const pw=PH.get(key(x,z));if(pw&&pw.some(([a,b,w])=>seg(x,z,a,b)<w+.6)){cnt("carSkip");continue;}
     if(out.some(c=>Math.hypot(c.x-x,c.z-z)<2.1)||!CampusCars.parked(x,z,2.3).next().done||treeNear(x,z,1.2)){cnt("carSkip");continue;}
     // 모델은 자리 해시로 정해진다(모두에게 같게). 20cm 안에서 자리를 옮겨 원하는 차급이 나오게 하고, 한 칸에 모델 넷만 쓴다
-    const l=KIND[k]||KIND.sedan,want=k==="sedan"?[l[++n%2]]:[l[alt]||l[0]];let bx=x,bz=z,ok=false;for(let i=0;i<81&&!ok;i++){const a=x+((i%9)-4)*.1,b=z+(Math.floor(i/9)-4)*.1;if(want.includes(FleetSpawn.parkedModel(a,b))){bx=a;bz=b;ok=true;}}
-    const ry=Math.PI-yaw*Math.PI/180,dx=Math.sin(ry),dz=Math.cos(ry),h=R.vehH||sy;out.push({x:bx,z:bz,y:h(bx,bz)+.02,ry,rx:-Math.atan2(h(bx+dx*1.3,bz+dz*1.3)-h(bx-dx*1.3,bz-dz*1.3),2.6),rz:Math.atan2(h(bx+dz*.8,bz-dx*.8)-h(bx-dz*.8,bz+dx*.8),1.6)});}
+    const still=STILL[k],l=KIND[k]||KIND.sedan,want=still?[]:k==="sedan"?[l[++n%2]]:[l[alt]||l[0]];let bx=x,bz=z,ok=false;for(let i=0;i<81&&!ok&&!still;i++){const a=x+((i%9)-4)*.1,b=z+(Math.floor(i/9)-4)*.1;if(want.includes(FleetSpawn.parkedModel(a,b))){bx=a;bz=b;ok=true;}}
+    const ry=Math.PI-yaw*Math.PI/180,dx=Math.sin(ry),dz=Math.cos(ry),h=R.vehH||sy;out.push({x:bx,z:bz,still,y:h(bx,bz)+.02,ry,rx:-Math.atan2(h(bx+dx*1.3,bz+dz*1.3)-h(bx-dx*1.3,bz-dz*1.3),2.6),rz:Math.atan2(h(bx+dz*.8,bz-dx*.8)-h(bx-dz*.8,bz+dx*.8),1.6)});}
   if(out.length){CampusCars.place(root,out,!LOW,Q.cars);cnt("cars",out.length);}}
 
 /* ───────── 9) 진행: 가까운 구역 읽기, 둘레 채우기, 옥상, 계절, 부서진 건물 ───────── */
@@ -529,7 +534,7 @@ function tick(){try{if(document.hidden)return;const [x,z]=near(),now=performance
   ST.shown=Object.fromEntries(Object.entries(P).map(([k,p])=>[k,p.shown||0]));ST.loaded=API.zones.filter(q=>q.state==="ready").length;ST.roofLeft=roofQ.filter(q=>!q.done).length;
 }catch(e){ST.error=String(e&&e.stack||e);if((ST.errors=(ST.errors||0)+1)<4)console.warn("[dress]",e);}}
 let idleDone=false;
-function reset(){gen++;for(const b of KP.splice(0))b.remove();KG?.remove();KG=KN?.group("dressing")||null;SPOT.clear();for(const p of Object.values(P))p.dispose();for(const s of solid.values()){s.vis?.remove();s.mesh?.removeFromParent();s.mesh?.geometry.dispose();}solid.clear();for(const d of decals.values()){d.v?.remove();d.m?.removeFromParent();d.m?.geometry.dispose();}decals.clear();roofQ.length=roofQ.kr=0;parkQ.length=0;PIN.clear();API.short.length=0;roofs.clear();busy=roofBusy=false;for(const k of Object.keys(ST))delete ST[k];lx=lz=1e9;}
+function reset(){gen++;for(const b of KP.splice(0))b.remove();KG?.remove();KG=KN?.group("dressing")||null;SPOT.clear();PRUNED.clear();for(const p of Object.values(P))p.dispose();for(const s of solid.values()){s.vis?.remove();s.mesh?.removeFromParent();s.mesh?.geometry.dispose();}solid.clear();for(const d of decals.values()){d.v?.remove();d.m?.removeFromParent();d.m?.geometry.dispose();}decals.clear();roofQ.length=roofQ.kr=0;parkQ.length=0;PIN.clear();API.short.length=0;roofs.clear();busy=roofBusy=false;for(const k of Object.keys(ST))delete ST[k];lx=lz=1e9;}
 // 자료를 다시 읽어 처음부터 짓는다(차는 CampusCars 에 이미 등록되어 그대로 둔다)
 API.rebuild=async function(){const again=!!A;reset();const my=gen;await new Promise(ok=>run("DRESS-masks",(function*(){yield* masks();ok();})()));if(my!==gen)return;pools();
   A=await (await fetch("dressing/index.json"+V)).json();if(my!==gen)return;API.zones=A.zones.map(z=>Object.assign({state:"wait"},z));ST.again=again;if(!timer)timer=setInterval(tick,400);tick();API.ready=true;};

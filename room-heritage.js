@@ -183,7 +183,7 @@ function* build(c){
     for(let i=2;i<=6;i++)box(.7,H+.4,.71,storeWall,axis+i*grid+.05,(H+.4)/2,-10.2,no);
     // 환한 판등 격자
     top(5,right,back,glassZ,storeWall,H+.36);
-    for(let i=0;i<34;i++)for(let j=0;j<5;j++){c.part("light-panel",start+1.0+i*1.27,H+.36,-7.75-j*1.45,{size:[1.18,0,1.30]});c.lamp(start+1.0+i*1.27,H+.35,-7.75-j*1.45,1.16,1.28,{i:.95,c:0xfbfdff});}
+    for(let i=0;i<34;i++)for(let j=0;j<5;j++){c.part("light-panel",start+1.0+i*1.27,H+.36,-7.75-j*1.45,{size:[1.18,0,1.30]});c.lamp(start+1.0+i*1.27,H+.35,-7.75-j*1.45,1.16,1.28,{i:.58,c:0xfbfdff});}
   }
   spot({id:"case",x:13.68,z:-5.64,r:.928,pick:[14.072,1.015,-6.844,2.532,1.61,.104],
     n:L("보이는 수장고","Visible storage"),

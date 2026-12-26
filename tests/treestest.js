@@ -57,6 +57,11 @@ sv.listen(0,"127.0.0.1",async()=>{
       const n1=base();broad.setMatrixAt(151,new T.Matrix4().makeScale(0,0,0));broad.instanceMatrix.needsUpdate=true;await settle();say(base()===n1-1,"치운 나무가 남음");
       broad.count=100;await settle();say(base()<n1-150,"count 를 줄여도 남음");d1.removeFromParent();d2.removeFromParent();const n2=base();await settle();say(base()<=n2-360,"떼어 낸 메시의 나무가 남음 "+(n2-base()));
       {const n3=base();gr.removeFromParent();await settle();say(base()===n3-4,"떼어 낸 묶음 안의 나무가 남음 "+(n3-base()));S.add(gr);await settle();say(base()===n3,"다시 붙인 묶음 "+(base()-n3));}
+      // 5 밑가지 올리기: 찻길 3m 안의 나무와 로드뷰로 본 가로수만. 바늘잎나무는 그대로, 어린나무는 키의 0.36배까지
+      {const at=x=>Trees.near(x,0,.5)[0],T2=(x,sp,h)=>({sp,x,y:0,z:0,h});window.CampusDressing={seen:x=>x===9050};Trees.set("lift",[T2(9006,"ginkgo",8),T2(9012,"ginkgo",8),T2(9050,"zelkova",8.4),T2(8994.5,"pine",4),T2(9005.5,"maple",4),{...T2(9100,"ginkgo",8),up:2.5}]);
+        say(at(9006).up===0,"길을 놓기 전인데 밑가지를 올림");say(Math.abs(at(9050).up-2.8)<.01,"로드뷰로 본 가로수 "+at(9050).up);say(at(9100).up===2.5,"적은 높이 "+at(9100).up);
+        window.Roads={surfaceH:()=>0,ready:true,isRoad:x=>Math.abs(x-9000)<4};await wait(700);say(Math.abs(at(9006).up-2.9)<.11,"길이 놓인 뒤 길가 은행나무 "+at(9006).up);say(at(9012).up===0,"길에서 먼 나무까지 올림");say(at(8994.5).up===0,"소나무까지 올림");say(Math.abs(at(9005.5).up-1.4)<.06,"어린 단풍 "+at(9005.5).up);
+        say(at(9006).sp==="ginkgo"&&at(9005.5).sp==="maple","종 번호가 바뀜");Trees.set("lift",null);}
       await season("winter");await season("autumn");const s=Trees.stats();say(!s.errors,"오류 "+s.errors+" "+(s.error||""));
       return {bad,score,trees:s.trees,sources:s.sources,season:s.season};
     });

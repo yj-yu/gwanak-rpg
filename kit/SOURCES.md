@@ -52,7 +52,9 @@ ambientCG(CC0): [LeafSet011](https://ambientcg.com/a/LeafSet011), [LeafSet022](h
 옛 책장, 두루마리, 지도, 게시판, 액자 그림, 배너는 코드로 지어낸 것이고 읽히는 글이 없다. 그릇, 석기, 청동기, 옷, 돌사람은 종류와 크기만 흔한 유물에 맞춘 지어낸 모양이다. 치수와 근거는 `project/memory/gwanak-indoor-show.md`.
 
 ### in-lib, in-lib-lounge (도서관 실내, `tools/blender/kit/in_lib.py`)
+### in-lib, in-lib-lounge, in-lib-roof (도서관 실내와 옥상정원, `tools/blender/kit/in_lib.py`)
 모두 코드로 만든 자체 제작이다. 스캔이나 남의 모델, 사진은 쓰지 않았다. 나무결과 책 그림판(`in-lib-lounge-atlas.webp`)은 `in_lib_atlas.py` 가 그린 것이고 책등에 읽을 수 있는 글이 없다. 상표, 책 제목, 미술 작품은 옮기지 않았다.
+- 지식문화의 전당의 의자, 화면대, 원통 등(mh-*)과 게이트, 옥상정원의 긴 의자, 난간, 나무(rf-*): 잰 치수가 아니라 흔한 규격과 앞서 본 사진 기록으로 정한 추정. 잎가지 그림판(`in-lib-roof-atlas.webp`)도 `in_lib_atlas.py` 가 셈으로 그렸다
 치수와 모양의 근거(사진은 눈으로만 보고 저장하지 않았다): 관정관 8A 와 헤리티지 라운지는 설계사와 대학 누리집의 준공 사진, 책상 자리는 [좌석 배치도](http://libseat.snu.ac.kr/roomview5.asp?room_no=9), 옛 중앙도서관 책상 900 x 600 은 [구보건축 설명](https://gubo.kr/project/대신파이낸셜그룹-서울대학교-헤리티지-라운지/), 본관 창과 4층은 [서울대 소식](https://www.snu.ac.kr/snunow/snu_story?md=v&bbsidx=167156).
 잰 값이 아니다. 사진의 원근과 좌석 간격으로 셈한 어림이고, 게이트 기둥(`gate-lane`), 세로 블라인드, 소지품(`it-*`)은 흔한 크기로 추정했다.
 ### indoor, indoor-desk, indoor-store, indoor-fix, indoor-door, indoor-small, indoor-floor (실내 공용 부품 145종)

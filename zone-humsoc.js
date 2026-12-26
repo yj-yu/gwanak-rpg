@@ -51,7 +51,7 @@ const CFG={
  "4":{ty:"mosaic",nf:4,fh:3.93,g:1,floorSource:register},
  "8":{ty:"tan",nf:6,fh:3.99,floorSource:register},
  "14":{ty:"wood",nf:6,fh:4.80,g:1,floorSource:register},
- "16":{ty:"punch",nf:6,fh:4.33,floorSource:register},"16-1":{ty:"ribbon",nf:3,usableFloors:5,fh:4.13,g:1,floorSource:"층수는 2026년 서울대 학위복 대여 안내 기준. 5층 외관은 확인되지 않아 높이는 개관 당시 사진으로 추정"},
+ "16":{ty:"punch",nf:6,fh:3.8,floorSource:register},"16-1":{ty:"ribbon",nf:3,usableFloors:5,fh:4.13,g:1,floorSource:"층수는 2026년 서울대 학위복 대여 안내 기준. 5층 외관은 확인되지 않아 높이는 개관 당시 사진으로 추정"},
  "59":{ty:"dark",nf:7,fh:4.25,floorSource:register,annex:{nf:6,ty:"mgmt"}},
 // 57, 57-1, 83 은 zone-south.js 몫(겹치지 않게 뺌)
  "72":{ty:"lawlib",nf:6,fh:4.0,g:1,floorSource:"법학도서관 사서의 서암법학관 운영 기록, 지상 6층·지하 1층"},"@자하연식당":{ty:"jaha",nf:3,fh:3.9,floorSource:register},
@@ -318,25 +318,45 @@ function fenestration(A,pa,e,w,h,y0,config,tl,f,k,nb,light) {
     wall=42;frame=41;glass=3;depth=.065;frameSize=.052;rails=[.5];transoms=[];sill=0;
     hole(.007,.993,.014,.986,{reveal:41,blind:false});return;
   }
-  if(ty==="punch"&&e.n[0]>.92&&e.n[1]>.12&&e.L>48&&f>=0){
-    // Social Sciences B wing above the Museum road (Kakao road view, August 2026).
-    // White stone with small sliding lights. Three-light windows alternate with narrow ones.
-    wall=TL.CLAD;glass=0;frame=41;depth=.26;transoms=[];sill=.07;
-    const wide=k%5===0||k%5===3;rails=wide?[.33,.67]:[.5];
-    hole(wide?.10:.31,wide?.88:.69,.36,.67,{blind:false});return;
+  if(ty==="punch"&&e.n[1]<-.91){
+    // 16동 북쪽 끝벽(카카오 로드뷰 2026-08, 박물관 앞길): 밝은 회색 평판 두 장 사이에 짙은 계단창 띠가 땅에서 처마까지 선다.
+    // 띠는 북동 모서리에서 한 칸 들어가 있고, 뒤로 물러난 B동의 짧은 끝벽에는 창이 없다.
+    if(e.L<15||k!==(e.c[0]>e.a[0]?nb-2:1)){panel(0,w,0,h,0,TL.CLAD);return;}
+    const l=.11*w,r=.89*w,back=-.58;
+    panel(0,l,0,h,0,TL.CLAD);panel(r,w,0,h,0,TL.CLAD);
+    for(const [x,n] of [[l,1],[r,-1]])face([[x,0,0],[x,0,back],[x,h,back],[x,h,0]],[n,0,0],42,.70);
+    panel(l,r,0,h,back,42,.72,true);
+    for(const x of [l+.05,l+(r-l)*.36,r-.05])blade(x,.09,0,h,back,back+.13,40);
+    panel(l,r,.47*h,.47*h+.09,back+.10,40);
+    panel(l,r,0,.17,back+.36,41,.78);face([[l,.17,back],[r,.17,back],[r,.17,back+.36],[l,.17,back+.36]],[0,1,0],41,.8);
+    if(topFloor)face([[l,h,0],[r,h,0],[r,h,back],[l,h,back]],[0,-1,0],42,.7);
+    return;
   }
-  if(ty==="punch"&&e.n[0]>.9&&e.L>15&&e.L<48&&f>=0){
-    // The recessed north block has one broad dark light in each bay.
-    wall=TL.CLAD;glass=0;frame=41;depth=.27;rails=[.33,.67];transoms=[];sill=.07;
-    hole(.09,.91,.35,.70,{blind:false});return;
-  }
-  if(ty==="punch"&&e.n[1]<-.91&&e.L>15&&e.L<24){
-    // North end of the B wing, photographed from the playing field road.
-    // The pink masonry end only opens into a blue vertical stair-light strip.
-    if(k===Math.floor(nb/2)||k===Math.floor(nb/2)-1){
-      panel(0,w,0,h,0,43,.67,true);blade(0,.085,0,h,-.06,.075,41);
-      panel(0,w,.48*h,.48*h+.047,.03,41);
-    }else panel(0,w,0,h,0,TL.BROWN,1.13);
+  if(ty==="punch"&&e.n[0]>.9&&e.n[1]>.12){
+    // 16동 동쪽 벽(같은 로드뷰, 박물관 모퉁이): 밝은 회색 평벽에 짙은 틀의 넓은 세 짝 창이 고르게 늘어선다.
+    // 북쪽 동 모서리(6m 짜리 짧은 변)는 민벽 4m 다음에 푸른 유리 띠가 현관 위로 꼭대기까지 선다.
+    // B동(가장 긴 변)은 북쪽 모서리 두 칸에만 좁은 창이 하나씩 있다.
+    const q=e.a[1]<e.c[1]?k:nb-1-k,tower=e.L<15,flip=e.a[1]>e.c[1];
+    const span=(a,b)=>flip?[1-b,1-a]:[a,b];
+    wall=TL.CLAD;glass=2;frame=40;depth=.20;frameSize=.075;transoms=[];sill=.05;rails=[.22,.78];
+    if(tower&&q===0){panel(0,w,0,h,0,TL.CLAD);return;}
+    if(tower&&q===1){
+      const [a,b]=span(.26,.97);rails=[.33,.67];sill=0;depth=.12;
+      if(f>1){glass=3;transoms=[.5];hole(a,b,0,topFloor?.86:1,{reveal:40,blind:false});}
+      else{
+        transoms=[.74];hole(a,b,.02,.80,{reveal:40,blind:false});
+        const L=(a-.05)*w,R=(b+.05)*w,y=.84*h;panel(L,R,y,y+.22,.95,42);
+        for(const [t,n] of [[y+.22,1],[y,-1]])face([[L,t,0],[R,t,0],[R,t,.95],[L,t,.95]],[0,n,0],42,n>0?1:.7);
+        for(const [x,n] of [[L,-1],[R,1]])face([[x,y,0],[x,y,.95],[x,y+.22,.95],[x,y+.22,0]],[n,0,0],42,.85);
+      }
+      return;
+    }
+    if(e.L>48&&q<2){
+      rails=[];const [a,b]=q?span(.64,.97):span(.37,.70);
+      hole(a,b,.34,.74,{blind:false});if(!q)blade((flip?.92:.08)*w,.13,0,h,0,.14,42);return;
+    }
+    hole(.08,.92,.36,.72,{blind:false});
+    if(e.L<48&&q===0)blade((flip?.985:.015)*w,.13,0,h,0,.14,42);// 유리 띠 옆 홈통
     return;
   }
   if(ty==="grayfin"&&f<config.nf-1&&e.n[0]>.45&&e.n[1]>.45&&e.L>28){
@@ -1543,8 +1563,10 @@ function mass(A,P,c,Y0,gmin){const nf=c.nf,fh=c.fh;const FMIN=-Math.min(4,Math.m
     ring(A,P,.23,YT,YT+.56,TR.WHITE,YT+.12);top=YT+.56;
 
   }
+  // 16동은 층 띠도 튀어나온 처마도 없는 평벽이다. 벽면 그대로 올라가 얇은 두겁으로 끝난다.
+  else if(c.ty==="punch"){ring(A,P,.03,YT,YT+.45,TR.WHITE,YT+.1);top=YT+.45;}
   else{ring(A,P,0.3,YT,YT+0.9,TR.WHITE,YT+0.2);top=YT+0.9;
-    if(c.ty==="ribbon"||c.ty==="punch")for(let f=1;f<nf;f++)ring(A,P,0.1,Y0+f*fh-0.05,Y0+f*fh+0.2,TR.WHITE,0);}
+    if(c.ty==="ribbon")for(let f=1;f<nf;f++)ring(A,P,0.1,Y0+f*fh-0.05,Y0+f*fh+0.2,TR.WHITE,0);}
   // In the 1/2 courtyard photo the glazed staircase turns the corner and projects above the eaves.
   if(c.id==="4"){
     // Stand-off stainless frames around the sheltered garden seats in the SNU courtyard photograph.
@@ -1939,7 +1961,7 @@ function* build(at){
     const c={...CFG[dong],id:dong};const P0=dong==="7"?sevenClassrooms(clean(b.p)):clean(b.p);if(P0.length<3)continue;
     // The shared bounding box and grid still cover each inset ground-floor polygon.
     if(dong==="7")b.p=P0;
-    const A=Acc();A.windowJobs=[];const [gmin,gmax]=gRange(P0);const Y0=(c.ty==="jaha"?gh(...P0[0]):c.ty==="dongwon"||c.ty==="stone"?gmin:gmax)+0.1;let parts=[[P0,c]];
+    const A=Acc();A.windowJobs=[];const [gmin,gmax]=gRange(P0);const Y0=(c.ty==="jaha"?gh(...P0[0]):c.ty==="dongwon"||c.ty==="stone"||c.ty==="punch"?gmin:gmax)+0.1;let parts=[[P0,c]];
     if(c.annex){
       const {west,east,hall}=businessWings(b.p);
       parts=[[east,c],[west,{...c,...c.annex,annex:null}],[hall,{...c,nf:2,ty:"hall",annex:null}]];
@@ -2018,7 +2040,7 @@ function* build(at){
   const b58=G.BYDONG&&G.BYDONG.get("58");if(built["59"]&&b58){const W=built["59"].parts[1]?built["59"].parts[1].P:built["59"].P;const nr=nearest(W,clean(b58.p));
     if(nr.d>1&&nr.d<30){bridge(built["59"].A,nr.a,nr.b,built["59"].Y0+built["59"].c.fh,2*3.8);nBr++;API.stats.skybridge=+nr.d.toFixed(1);}}
   if(built["16-1"])tint(built["16-1"].A,(...q)=>WHITE_TRIM(...q)||LIGHT_MEMBER(...q),[.80,.78,.735]);
-  if(built["16"])tint(built["16"].A,(c,r,u,v)=>c===3&&r===5||WHITE_TRIM(c,r,u,v)||LIGHT_MEMBER(c,r,u,v),[1.05,1.08,1.15]);
+  if(built["16"])tint(built["16"].A,(c,r,u,v)=>c===3&&r===5||WHITE_TRIM(c,r,u,v)||LIGHT_MEMBER(c,r,u,v),[1.22,1.26,1.38]);// 새로 칠한 밝은 회색 벽
   for(const d in built){
     yield;
     const B=built[d],geo=toGeo(B.A),jobs=B.A.windowJobs;

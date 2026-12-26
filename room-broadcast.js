@@ -26,10 +26,12 @@ Rooms.register("gw-broadcast",{
   const put=(id,x,y,z,o)=>c.part(id,x,y,z,{age:.05,...o}),B=(w,h,d,m,x,y,z,o)=>c.box(w,h,d,m,x,y,z,{cast:false,...o});
   const felt=c.surf("felt",{c:0x8b8d8f}),wall=c.surf("paint",{c:0x9a9c9e}),black=M(0x17181b,.6),lamp=(x,y,z,w,d,i,col=0xfff6ea,down=1)=>c.lamp(x,y,z,w,d,{c:col,i,down});
   // 두 줄 형광등: 갓이 없어 위로도 빛이 퍼진다
-  const tube=(x,z,yaw=0)=>{const [w,d]=yaw?[.22,1.2]:[1.2,.22];put("light-tube",x,H,z,{yaw,c:0xeef0ee});lamp(x,H-.31,z,w,d,2.2,0xfffaf1);lamp(x,H-.27,z,w,d,1.5,0xfffaf1,0);};
+  const tube=(x,z,yaw=0)=>{const [w,d]=yaw?[.22,1.2]:[1.2,.22];put("light-tube",x,H,z,{yaw,c:0xeef0ee});lamp(x,H-.31,z,w,d,2.2,0xfffaf1);lamp(x,H-.62,z,w+.5,d+.6,.7,0xfffaf1,0);};
   const bits=pile(c),glow=pile(c),kit={...c,flat,night,bits,glow,put,B,black,lamp,tube};
   // 바닥은 검은 무광 타일, 천장은 흡음판과 흰 이음
-  const f=c.floor(P(16,18,c.surf("porcelain",{c:0x26272a,s:.75,r:.22}),0,0,0,{rx:-pi/2}));f.name="floor";P(16,18,felt,0,H,0,{rx:pi/2});
+  // 굽기에서만 되비침 색을 따로 준다: 검은 바닥과 녹색 천의 빛이 그대로 천장에 묻으면 사진의 회색 천장이 어둡고 푸르스름해진다
+  const bounce=(m,col)=>{if(m.userData.surf)m.userData.surf.c=col;return m;};
+  const f=c.floor(P(16,18,bounce(c.surf("porcelain",{c:0x26272a,s:.75,r:.22}),0x5c5c5e),0,0,0,{rx:-pi/2}));f.name="floor";P(16,18,felt,0,H,0,{rx:pi/2});
   for(let i=-6;i<=6;i++)bits.box(.012,.006,18,0xf0f0ee,i*1.2,H-.002,0);for(let i=-14;i<=14;i++)bits.box(16,.006,.012,0xf0f0ee,0,H-.002,i*.6);
   // 벽: 1.2 x 0.66 흡음판을 아래부터 다섯 단. 검은 걸레받이와 흰 모서리 몰딩
   const tiles=(n,at,skip)=>{for(let i=0;i<n;i++)for(let r=0;r<5;r++)if(!skip?.(i,r)){const [x,z,yaw,w]=at(i);put("panel-felt",x,.1+r*.66,z,{yaw,size:[w,.66,1],c:0x8b8d8f});}};
@@ -81,7 +83,7 @@ Rooms.register("gw-broadcast",{
     fn(){view(s>0?1:0);return false;}});
   });
   // ── 옆벽: 녹색 배경천, 단자함과 케이블, 스피커, 진행자가 보는 모니터
-  const green=c.surf("fabric",{c:0x2c9c48});P(4.4,2.7,green,-7.90,1.40,-2.6,{ry:pi/2});P(1.5,4.4,green,-7.14,.007,-2.6,{rx:-pi/2});put("pipe-x",-7.88,2.77,-2.6,{yaw:pi/2,size:[4.6,1.5,1.5],c:0xb9bcbd});bits.box(.03,.02,4.4,0xe8e8e4,-6.38,.012,-2.6);
+  const green=bounce(c.surf("fabric",{c:0x2c9c48}),0x74887a);P(4.4,2.7,green,-7.90,1.40,-2.6,{ry:pi/2});P(1.5,4.4,green,-7.14,.007,-2.6,{rx:-pi/2});put("pipe-x",-7.88,2.77,-2.6,{yaw:pi/2,size:[4.6,1.5,1.5],c:0xb9bcbd});bits.box(.03,.02,4.4,0xe8e8e4,-6.38,.012,-2.6);
   put("wall-box",7.985,.32,-.4,{yaw:-pi/2});put("wall-box",-7.985,.32,.9,{yaw:pi/2});put("wall-box",7.985,.32,6.0,{yaw:-pi/2});for(const s of sides)put("speaker-wall",7.98*s,2.55,-3.4,{yaw:-s*pi/2,c:0x232527});put("cctv-ceil",-6.6,H,1.1,{});put("clock",7.98,2.35,.4,{yaw:-pi/2,c:0x232527});
   {const x=0,z=-3.2;bits.box(.5,.03,.4,0x1c1d1f,x,.05,z);bits.box(.05,.40,.05,0x2a2c2f,x,.24,z);bits.box(1.02,.62,.05,0x17181a,x,.62,z-.02,pi,.32);const m=P(.96,.56,flat(0xb9c4cc,title),x,.622,z-.054,{ry:pi});m.rotation.order="YXZ";m.rotation.x=-.32;solid(x-.5,x+.5,z-.25,z+.25);}
   for(const q of [[[-2.4,.01,-.5],[-1.9,.01,.6],[-3.2,.01,1.5],[-5.6,.01,1.4],[-7.85,.02,.95]],[[2.4,.01,-.5],[3.0,.01,.7],[4.8,.01,.4],[7.85,.02,-.3]]])c.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(q.map(p=>new T.Vector3(...p))),32,.007,5),black),0,0,0,{cast:false});

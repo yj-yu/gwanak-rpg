@@ -305,8 +305,11 @@ function across(o,offset,along=0){
 }
 function surveyPoint(rec){
   const [x,z]=rec.p;
-  return nearestSample(x,z,rec.roads.length?6:3,
-    rec.roads.length?(c,k)=>rec.roads.includes(c.S[k].a.i):undefined);
+  if(!rec.roads.length)return nearestSample(x,z,3);
+  // 갈림길 한가운데의 횡단은 길마다 같은 거리에 걸린다. 건너는 방향과 수직인 길, 그 가운데 넓은 길을 고른다
+  const near=rec.roads.map(r=>nearestSample(x,z,6,(c,k)=>c.S[k].a.i===r)).filter(Boolean);if(near.length<2||!rec.dir)return near.sort((p,q)=>p.d-q.d)[0]||null;
+  const best=Math.min(...near.map(n=>n.d)),over=n=>{const q=at(n.c,n.s);return Math.abs(q.tx*rec.dir[1]-q.tz*rec.dir[0])/(Math.hypot(q.tx,q.tz)||1)>.6;};
+  return near.filter(n=>n.d<best+.8).sort((p,q)=>over(q)-over(p)||q.a.h-p.a.h||p.d-q.d)[0];
 }
 // At the 301 entrance the mapped service road has no crossing node. Street view shows a raised
 // zebra just south of the fork; the location is estimated from the road photograph and aerial.
@@ -335,7 +338,8 @@ for(const rec of [...observedCrossings,engCrossing,...(window.EngineeringRoads?[
 const seenTables=[];
 for(const t of window.Survey?.tables||[]){
   const n=nearestSample(t.p[0],t.p[1],6);if(!n)continue;
-  let o=n.c.cw.filter(q=>Math.abs(q.s-n.s)<6).sort((p,q)=>Math.abs(p.s-n.s)-Math.abs(q.s-n.s))[0];
+  let o=n.c.cw.filter(q=>Math.abs(q.s-n.s)<6).sort((p,q)=>Math.abs(p.s-n.s)-Math.abs(q.s-n.s))[0]
+    ||CW.map(q=>[Math.hypot(q.x-t.p[0],q.z-t.p[1]),q]).filter(q=>q[0]<6).sort((p,q)=>p[0]-q[0])[0]?.[1];// 갈림길에서는 다른 길의 횡단일 수 있다
   if(!o){
     const q=at(n.c,n.s),len=Math.hypot(q.tx,q.tz)||1;
     o={x:q.x,z:q.z,c:n.c,s:n.s,a:n.a,h:n.a.h,w:3.6,tx:q.tx/len,tz:q.tz/len,skew:0,src:"photo",id:null};
@@ -994,7 +998,7 @@ for(const c of CH){
   for(const side of [1,-1]){const ci=side>0?0:1;const s0=c.trimS[ci],s1=c.len-c.trimE[ci];if(s1-s0<3)continue;
     let cur=null;const flush=()=>{if(cur&&cur.pts.length>=2&&cur.pts[cur.pts.length-1].s-cur.pts[0].s>=3)RUNS.push(cur);cur=null;};
     const n=Math.max(2,Math.ceil((s1-s0)/2.5));
-    for(let j=0;j<=n;j++){const s=s0+(s1-s0)*j/n;const p=at(c,s),a=p.a;if(!(side>0?a.right:a.left)){flush();continue;}
+    for(let j=0;j<=n;j++){const s=s0+(s1-s0)*j/n;const p=at(c,s),a=p.a;if(!(side>0?a.right:a.left)||window.Survey?.bare?.(a.i,(side>0)===!a.rev,p.x,p.z)){flush();continue;}
       const nl=Math.hypot(p.nx,p.nz)||1,ux=p.nx/nl*side,uz=p.nz/nl*side,mit=nl;// 단위 법선(쪽 반영)과 마이터 배율
       let ws=mappedWidth(p,side)-a.h;
       // Follow the actual clear corridor beside long facades. A fixed-width
@@ -1616,6 +1620,23 @@ if(wooseokJunction){
 
 // Between the business-school junctions the outer strips provide kerbside parking.
 function kerbsideParking(a,x){return a.i===791&&x>-42&&x<306;}
+// 답사로 적은 노면 선(survey.js 의 marks). 가운데 1 없음 2 노란 한 줄 3 겹노란 4 노란 점선 5 흰 점선 6 흰 줄, 가장자리 1 없음 2 노랑 3 흰색 4 겹노랑. 0 은 원래대로
+const INK=[YE,WH,[.17,.50,.88],[.76,.22,.17],[.92,.45,.55],[.20,.62,.38]];// yellow white blue red pink green
+function surveyPaint(c,begin,end,a,[mid,left,right,lanes]){
+  const plain=Boolean(a.major||a.finish),q=at(c,(begin+end)/2);
+  for(const side of [-1,1]){
+    const k=(side>0)===!a.rev?right:left,g=grate(q.x+q.nx*side*a.h,q.z+q.nz*side*a.h),off=g?a.h-g-.2:a.h-.3-a.parkingWidth;
+    if(k===1||!k&&!plain)continue;
+    const col=k?k===3?WH:YE:a.finish?.throughEdges==="yellow"||g?YE:WH;
+    line(c,begin,end,side*off,.13,col);if(k===4)line(c,begin,end,side*(off-.26),.13,col);
+  }
+  const k=mid||(plain&&!a.one?a.finish?.centre===0?1:a.finish?.centre===1?2:3:1);
+  if(k===3){line(c,begin,end,.125,.15,YE);line(c,begin,end,-.125,.15,YE);}
+  else if(k>1)line(c,begin,end,0,.15,k===2||k===4?YE:WH,k===4||k===5?3:0,k===5?5:3);
+  const all=lanes||a.lanes,n=Math.floor(all/2),edge=a.h-.3-a.parkingWidth;
+  if(a.one){if(lanes||plain&&!mid)for(let j=1;j<all;j++)line(c,begin,end,-edge+2*edge*j/all,.13,WH,3,5);}
+  else if(plain||lanes)for(let j=1;j<n;j++)for(const side of [-1,1])line(c,begin,end,side*(.2+(edge-.2)*j/n),.13,WH,3,5);
+}
 function photoPaint(c,begin,end,a,parking=false,underpass=false){
   const f=underpass?{centre:0,throughEdges:"white"}:a.finish,edge=a.h-.3-a.parkingWidth;
   const yellowEdges=f?.throughEdges==="yellow"||a.i===221||parking;
@@ -1643,7 +1664,11 @@ for(const c of CH){
   const S=c.S;// 같은 속성 구간별로
   let k0=0;for(let k=1;k<=S.length;k++){if(k<S.length&&S[k].a===S[k0].a)continue;const a=S[k0].a;const s0=Math.max(S[k0].s,c.markS),s1=Math.min(S[k-1<S.length?Math.min(k,S.length-1):S.length-1].s,c.len-c.markE);k0=k;
     if(s1-s0<2)continue;
-    if([221,302,791,935,1018].includes(a.i)){
+    if(window.Survey?.marked?.(a.i)){// 자리마다 적은 선이 바뀌는 곳에서 끊는다
+      let start=s0,was;const flush=u=>{if(was)surveyPaint(c,start,u,a,was);else if(was===null&&(a.major||a.finish))photoPaint(c,start,u,a);};
+      for(let u=s0;u<s1;u=Math.min(s1,u+1)){const p=at(c,(u+Math.min(s1,u+1))/2),m=Survey.mark(a.i,p.x,p.z)||null;if(m!==was){flush(u);start=u;was=m;}}
+      flush(s1);
+    }else if([221,302,791,935,1018].includes(a.i)){
       let start=s0,state;
       for(let u=s0;u<s1;u=Math.min(s1,u+1)){
         const p=at(c,(u+Math.min(s1,u+1))/2);
@@ -1656,6 +1681,21 @@ for(const c of CH){
       if(state)photoPaint(c,start,s1,a,state===2,state===3);
     }else if(a.major||a.finish)photoPaint(c,s0,s1,a);
   }}
+// 답사로 적은 길가 평행 주차 칸: 차도 쪽 긴 선과 칸막이 선
+for(const b of window.Survey?.bays||[])for(const c of CH){
+  let from=-1,a=null;const S=c.S;
+  const draw=(s0,s1)=>{const side=b.right===!a.rev?1:-1,far=side*(a.h-.12),near=side*(a.h-b.w),lo=Math.min(far,near),hi=Math.max(far,near),col=INK[b.c];line(c,s0,s1,near,.12,col);
+    if(b.len)for(const [p,q] of allowed(c,s0,s1,near))for(let s=p+.06,n=Math.max(1,Math.floor((q-p)/b.len)),d=(q-p-.12)/n,j=0;j<=n;j++)strip(c,s+d*j-.06,s+d*j+.06,lo,hi,col);};
+  for(let k=1;k<=S.length;k++){const p=S[k-1],q=S[k],on=q&&p.a.i===b.r&&b.on((p.x+q.x)/2,(p.z+q.z)/2);if(on&&from<0){from=p.s;a=p.a;}else if(!on&&from>=0){if(p.s-from>1.5)draw(from,p.s);from=-1;}}
+  yield;
+}
+// 답사로 적은 낱줄: 주차장 칸, 빗금 섬, 유도선
+for(const l of window.Survey?.lines||[]){
+  const P=l.p,D0=[0];for(let i=1;i<P.length;i++)D0.push(D0[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
+  const total=D0[P.length-1],col=INK[l.c],on=(t,w)=>{let i=1;while(i<P.length-1&&D0[i]<t)i++;const f=(t-D0[i-1])/(D0[i]-D0[i-1]||1),A=P[i-1],Q=P[i],ux=(Q[0]-A[0])/(D0[i]-D0[i-1]||1),uz=(Q[1]-A[1])/(D0[i]-D0[i-1]||1),x=A[0]+(Q[0]-A[0])*f-uz*w,z=A[1]+(Q[1]-A[1])*f+ux*w;return MRK.v(x,gH(x,z)+MLIFT,z,0,1,0,0,0,...col);};
+  for(let t=0,step=l.dash||total;t<total-.02;t+=step+(l.dash?l.gap||l.dash:1)){const end=Math.min(total,t+step),cut=[t,...D0.filter(d=>d>t+.01&&d<end-.01),end];
+    for(let i=1;i<cut.length;i++){const n=Math.max(1,Math.ceil((cut[i]-cut[i-1])/1.2));for(let j=0;j<n;j++){const p=cut[i-1]+(cut[i]-cut[i-1])*j/n+(j?0:.001),q=cut[i-1]+(cut[i]-cut[i-1])*(j+1)/n-(j===n-1?.001:0);MRK.quad(on(p,-l.w/2),on(p,l.w/2),on(q,l.w/2),on(q,-l.w/2),UP);}}}
+}
 // 정지선, 횡단보도 줄무늬, 예고 ◇, 글자
 for(const c of CH){
   yield;
@@ -1928,10 +1968,37 @@ if(EDGES){
     }
     return inside;
   });
-  const free=(x,z,ux,uz,seen)=>{// seen: 로드뷰로 턱을 본 길은 교지 경계 밖이라도 두른다(순환도로 산 쪽)
-    if(!seen&&!inCampus(x,z)||ras(x+ux*1.15,z+uz*1.15)&5||ras(x+ux*.6,z+uz*.6)&4||B(x+ux*.35,z+uz*.35)||inYard(x+ux*.4,z+uz*.4)||window.Survey?.lot?.(x+ux*.7,z+uz*.7))return false;
+  // 분리대: 맞은편 한쪽길이 가까우면 1m 격자로는 턱 바깥이 맞은편 차로로 읽혀 턱이 토막 난다. 답사한 한쪽길은 맞은편 턱까지의 폭을 재서 정한다
+  const median=(p,x,z,ux,uz,c)=>{
+    if(!p.a.seen||!p.a.one)return 0;
+    const o=nearestSample(x+ux*3,z+uz*3,9,(q,k)=>q!==c&&q.S[k].a.seen&&q.S[k].a.one);
+    if(!o||p.nx*o.c.S[o.k].nx+p.nz*o.c.S[o.k].nz>-.9)return 0;
+    const q=at(o.c,o.s),d=Math.hypot(x-q.x,z-q.z)-o.a.h;
+    return d>0&&d<6?d:0;
+  };
+  // 분리대가 끊긴 자리: 횡단보도 둘레와 답사 자료의 gaps
+  const through=(c,s,x,z)=>window.Survey?.open?.(x,z)||c.cw.some(o=>Math.abs(o.s-s)<o.w/2+.5&&CW.some(p=>p!==o&&Math.hypot(p.x-o.x,p.z-o.z)<o.h+p.h+6));// 한쪽 차로만 건너는 횡단보도 옆은 분리대가 이어진다
+  const free=(x,z,ux,uz,seen,gap=0)=>{// seen: 로드뷰로 턱을 본 길은 교지 경계 밖이라도 두른다(순환도로 산 쪽)
+    if(!seen&&!inCampus(x,z)||(gap>.7?0:ras(x+ux*1.15,z+uz*1.15)&5)||ras(x+ux*.6,z+uz*.6)&4||B(x+ux*.35,z+uz*.35)||inYard(x+ux*.4,z+uz*.4)||window.Survey?.lot?.(x+ux*.7,z+uz*.7))return false;
     return Math.abs(gH(x+ux*.4,z+uz*.4)-gH(x-ux*.4,z-uz*.4))<.3;
   };
+  // 끊긴 자리와 교차로 안은 두 차로 사이를 아스팔트로 메운다
+  for(const c of CH){
+    if(!c.S.some(q=>q.a.seen&&q.a.one))continue;
+    for(const side of [1,-1]){
+      const s0=c.trimS[side>0?0:1],s1=c.len-c.trimE[side>0?0:1],n=Math.max(2,Math.ceil(c.len/1.25));
+      let prev=null;
+      for(let j=0;j<=n;j++){
+        const s=c.len*j/n,p=at(c,s),l=Math.hypot(p.nx,p.nz)||1,ux=p.nx/l*side,uz=p.nz/l*side,x=p.x+ux*p.a.h,z=p.z+uz*p.a.h,gap=median(p,x,z,ux,uz,c);
+        const cut=d=>{const q=at(c,s+d);return through(c,s+d,q.x+ux*(p.a.h+gap/2),q.z+uz*(p.a.h+gap/2));};// 끝이 낮아지는 턱 밑까지 한 걸음 더
+        if(!gap||s>s0+1.5&&s<s1-1.5&&!cut(0)&&!cut(-2.6)&&!cut(2.6)){prev=null;continue;}
+        const row=[-.1,gap/2+.05].map(d=>{const a=x+ux*d,b=z+uz*d,t=anoise(a,b);return ASP.v(a,gH(a,b)+LIFT-.001,b,0,1,0,a*AU,b*AU,t,t,t);});
+        if(prev)ASP.quad(prev[0],prev[1],row[1],row[0],UP);
+        prev=row;
+      }
+    }
+    yield;
+  }
   const strips=[];
   function edgeStrip(pts){
     // 곧고 높이가 일정한 구간은 표본을 합친다. 땅이 꺾이는 곳은 fitPavement 가 다시 나눈다
@@ -1955,7 +2022,9 @@ if(EDGES){
         row(0,LIFT-.10,...back,-1.27,.80,.80,.78),row(0,LIFT+top-cut,...back,-1.01,.92,.92,.90),
         row(BEVEL,LIFT+top,0,1,0,-1,1,1,.98),row(.15,LIFT+top,0,1,0,-.85,1,1,.98),
         // v=0: 병합할 때 세계 좌표로 바뀌어 흙띠에 노면 알갱이가 비친다
-        row(.15,LIFT+top-.03,0,1,0,0,.150,.135,.085),row(.36,-.07,0,1,0,0,.170,.175,.085)];
+        // 분리대 안은 턱 높이까지 흙이 차 있고 풀이 덮였다. 맞은편 턱의 띠와 가운데에서 만난다
+        ...(q.gap?[row(.15,LIFT+top-.02,0,1,0,0,.150,.160,.070),row(q.gap/2+.03,LIFT+top+.015,0,1,0,0,.165,.205,.070)]
+          :[row(.15,LIFT+top-.03,0,1,0,0,.150,.135,.085),row(.36,-.07,0,1,0,0,.170,.175,.085)])];
       const w=grate(q.x,q.z);if(w)r.m=[row(-w,LIFT+.014,0,1,0,-4.3,1,1,1),row(0,LIFT+.012,0,1,0,-4,1,1,1)];
       if(prev){
         if(prev.m&&r.m)EDGE.quad(prev.m[0],prev.m[1],r.m[1],r.m[0],UP);else EDGE.quad(prev[0],prev[1],r[1],r[0],UP);
@@ -2014,16 +2083,17 @@ if(EDGES){
         const s=s0+(s1-s0)*j/n,p=at(c,s),S=c.S,A=S[p.k],Z=S[Math.min(S.length-1,p.k+1)];
         const f=Z.s>A.s?(s-A.s)/(Z.s-A.s):0,h=A.a.h+(Z.a.h-A.a.h)*f,mit=Math.hypot(p.nx,p.nz)||1;
         const ux=p.nx/mit*side,uz=p.nz/mit*side,x=p.x+p.nx*side*h,z=p.z+p.nz*side*h;
-        if(p.a.id===engineeringBridge||!free(x,z,ux,uz,p.a.seen)){flush();continue;}
-        run.push({s,x,z,ux,uz,top:RISE});
+        const gap=median(p,x,z,ux,uz,c);
+        if(p.a.id===engineeringBridge||gap&&through(c,s,x+ux*gap/2,z+uz*gap/2)||!free(x,z,ux,uz,p.a.seen,gap)){flush();continue;}
+        run.push({s,x,z,ux,uz,top:RISE,gap:gap>.7?gap:0});
       }
       flush();
     }
   }
   for(const [i,pts] of strips.entries()){if(i%12===0)yield;edgeStrip(pts);KERBS.push([1,Float32Array.from(pts.flatMap(q=>[q.x,q.z,q.ux,q.uz,q.top,0]))]);}
   // 미끄럼 방지 포장(누런 판). 2026-01-01 항공사진에서 확인한 순환도로 횡단보도와 방지턱 앞 자리. [x, z, 폭, 길이], 폭 0 은 차도 전체
-  for(const [x,z,width,length] of [[-181.5,398.3,0,5.5],[609.7,-149.4,7.5,6],[600,-125.4,0,5],[-219.8,-353.5,8,4.5],
-    [-212.6,-331.8,0,4.2],[-198.7,302.7,4,4.4],[367.7,-397.9,0,4.4],[371.3,-388.3,0,4.5]]){
+  for(const [x,z,width,length] of [[609.7,-149.4,7.5,6],[600,-125.4,0,5],[-219.8,-353.5,8,4.5],
+    [-212.6,-331.8,0,4.2],[367.7,-397.9,0,4.4],[371.3,-388.3,0,4.5]]){
     const near=nearestSample(x,z,14,(c,k)=>c.S[k].a.major);
     if(!near)continue;
     const h=near.a.h-.32;
@@ -3071,15 +3141,20 @@ API.trafficCalming=()=>Array.from(bumps,([c,features])=>features.map(b=>({id:b.i
 API.crossings=()=>CW.map(o=>({x:o.x,z:o.z,dir:[o.tx,o.tz],width:o.w,length:o.h*2*Math.hypot(1,o.skew),src:o.src,site:o.site,signal:!!o.sig,id:o.id,markings:o.markings,tactile:o.tactile,banks:[across(o,-o.h),across(o,o.h)]}));
 API.roadAt=(x,z)=>{const n=nearestSample(x,z,20);if(!n||n.d>n.a.h+0.5)return null;const p=at(n.c,n.s),nl=Math.hypot(p.nx,p.nz)||1;return {half:n.a.h,lanes:n.a.lanes,oneway:n.a.one?n.a.ow:0,major:n.a.major,type:n.a.t,side:n.side,dist:n.d,nx:p.nx/nl,nz:p.nz/nl,tx:p.tx,tz:p.tz};};
 // 진행 방향(a→b) 기준 오른쪽 차로 가운데까지의 거리(m). lane=0 바깥(연석 쪽) 차로, 1 그 안쪽…
-function laneCentre(a,lane=0){
-  const edge=a.h-.3-a.parkingWidth;
+// bay 는 오른쪽, other 는 왼쪽 턱에 붙은 주차 칸(답사 자료 bays)의 폭
+function laneCentre(a,lane=0,bay=0,other=0){
+  const edge=a.h-.3-Math.max(a.parkingWidth,bay);
   if(a.frontage)return edge*.25;
   const count=a.one?a.lanes:Math.max(1,Math.floor(a.lanes/2));
-  const width=(a.one?2*edge:edge-.2)/count;
+  const width=(a.one?edge+a.h-.3-Math.max(a.parkingWidth,other):edge-.2)/count;
   return edge-width*(Math.min(lane,count-1)+.5);
 }
+const bayWidth=(a,x,z,right)=>{let w=0;for(const b of window.Survey?.bays||[])if(b.r===a.i&&b.right===right&&b.w<4&&b.on(x,z))w=Math.max(w,b.w);return w;};
+// 그 자리가 답사로 적은 길가 주차 칸 안인가(campus-dressing.js 가 차를 세울 때 묻는다)
+API.bayAt=(x,z)=>{if(!window.Survey?.bays?.length)return false;const n=nearestSample(x,z,14);if(!n)return false;const p=at(n.c,n.s),l=Math.hypot(p.nx,p.nz)||1,o=((x-p.x)*p.nx+(z-p.z)*p.nz)/l,w=bayWidth(n.a,p.x,p.z,(o>0)===!n.a.rev);return w>0&&Math.abs(o)>n.a.h-w-.5&&Math.abs(o)<n.a.h+.3;};
 API.laneOffset=(edge,lane)=>{let ax,az,bx,bz;if(Array.isArray(edge)){const A=G.NODES[edge[0]],Bn=G.NODES[edge[1]];if(!A||!Bn)return 0;ax=A[0];az=A[1];bx=Bn[0];bz=Bn[1];}else({ax,az,bx,bz}=edge);
-  const n=nearestSample((ax+bx)/2,(az+bz)/2,15);return n?laneCentre(n.a,lane):0;};
+  const n=nearestSample((ax+bx)/2,(az+bz)/2,15);if(!n)return 0;
+  const p=at(n.c,n.s),same=((bx-ax)*p.tx+(bz-az)*p.tz>0)===!n.a.rev;return laneCentre(n.a,lane,bayWidth(n.a,p.x,p.z,same),n.a.one?bayWidth(n.a,p.x,p.z,!same):0);};
 
 // Use the surveyed vertices that the renderer actually joins. Walking shortcuts,
 // crossing links and grade-separated roads never become drivable connections.

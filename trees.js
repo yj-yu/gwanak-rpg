@@ -6,8 +6,9 @@
    - 단계: 가까이(접힌 카드, 가는 가지) → 보통(모든 잔가지) → 멀리(셋에 하나, 1.6배). 보통에서 멀리로 갈 때 사라질 잔가지는 줄고 남을 것은 커져 튀지 않는다.
      그 밖은 같은 나무를 여덟 쪽(보통, 높음은 비스듬히 위에서도)에서 구운 그림판. 경계는 점묘로 섞는다
    - 빛: 잔가지마다 하늘이 열린 정도와 쪽(bent normal)을 미리 재어 수관 안 그늘을 낸다. 잎은 앞에서 받고 뒤에서 온 해는 비쳐 보인다. 건물과 다른 나무의 그림자만 그림자 지도에서 읽는다
+   - 가로수: 로드뷰로 본 나무와 찻길에서 3m 안의 나무는 밑가지를 쳐 올려 2~3m 아래를 비운다(put 의 CLEAR, 셰이더 tLift). 메시는 그대로다
    - 계절: 종마다 철별 잎 그림과 색(SEASON). 봄 벚꽃과 목련과 칠엽수 꽃대, 여름 배롱나무 꽃, 가을 단풍, 겨울 맨가지. 겨울에는 가지를 더 가늘게까지 키운 모양으로 바꾼다
-   Trees.near(x,z,r) 둘레 나무 [{x,y,z,h,r}], Trees.set(이름, [{sp,x,y,z,h,w,yaw}]) 직접 심기, Trees.stats(). ?trees=0 이면 옛 모양. 점검 tests/treegrowtest.js, tests/treestest.js, 보기 tests/treeview.html, 메모 project/memory/gwanak-trees.md */
+   Trees.near(x,z,r) 둘레 나무 [{x,y,z,h,d,sp,up(밑가지를 올린 높이 m)}], Trees.set(이름, [{sp,x,y,z,h,w,yaw}]) 직접 심기, Trees.stats(). ?trees=0 이면 옛 모양. 점검 tests/treegrowtest.js, tests/treestest.js, 보기 tests/treeview.html, 메모 project/memory/gwanak-trees.md */
 (function(){
 "use strict";
 const T=window.THREE,QS=new URLSearchParams(location.search);
@@ -63,6 +64,10 @@ vec3 tTurn(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
 vec3 tRgb(float f){int k=int(f+.5);vec3 c=vec3(float((k>>16)&255),float((k>>8)&255),float(k&255))/255.;return c*c;}
 vec3 tPetal(int s,float seed){return mix(uBl[s].rgb,vec3(.62,.585,.59),step(.86,fract(seed*13.7)))*(.86+.28*fract(seed*5.3));}// 꽃잎 색: 나무마다 조금씩 다르고 일곱에 하나는 흰 꽃
 float tReach(vec3 at,float up,float k){return distance(cameraPosition,at+vec3(0.,up*.5,0.))/k;}
+// 길가 나무의 밑가지 치기(put 의 CLEAR): 맨 아래 잎의 높이 b 를 c 로 올린다. 그 아래 줄기는 늘고, 위로 LIFT_UP 배까지의 수관은 그만큼 눌리며 줄기 쪽으로 당겨진다. 그 위는 그대로
+#define LIFT_UP 3.2
+#define LIFT_IN .62
+float tClear(int bits,float sy){return float((bits>>18)&63)*.1/sy;}
 `;
 const FADE=`float tNoise(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 `;
@@ -78,6 +83,7 @@ const VERT=ROW+`uniform highp usampler2D uTo;uniform int uTb;uniform float gwTim
 attribute vec4 aP;attribute vec4 aA;attribute vec4 aN;attribute vec2 aU;
 varying vec3 vTu;varying vec4 vTc;varying vec4 vTn;varying vec3 vTm;flat varying vec4 vTk;flat varying vec4 vTj;
 vec3 tPos,tNor,tShift;
+vec3 tLift(vec3 p,float b,float c){float t=b+LIFT_UP*(c-b),k=clamp((p.y-b)/(t-b),0.,1.),r=length(p.xz),s=r>.4?(.4+(r-.4)*mix(LIFT_IN,1.,smoothstep(0.,1.,k)))/r:1.;return vec3(p.x*s,p.y>=t||p.y<0.?p.y:p.y<b?p.y*c/b:mix(c,t,k),p.z*s);}
 void treeLoad(){
 #ifdef TREE_MD
   int first=int(texelFetch(uTo,ivec2((uTb+gl_DrawID)&${TW-1},(uTb+gl_DrawID)>>10),0).r)+gl_InstanceID;
@@ -86,9 +92,9 @@ void treeLoad(){
 #endif
   int id=int(texelFetch(uTo,ivec2(first&${TW-1},first>>10),0).r)*3;
   vec4 a=texelFetch(uTi,ivec2(id&${TW-1},id>>10),0),b=texelFetch(uTi,ivec2((id+1)&${TW-1},(id+1)>>10),0),c=texelFetch(uTi,ivec2((id+2)&${TW-1},(id+2)>>10),0);
-  int bits=int(a.w+.5),part=bits&63,sp=(bits>>6)&15;float seed=float((bits>>10)&255)/256.;vec4 pt=uPt[part],S=uSp[sp],Q=uSq[sp];
+  int bits=int(round(a.w)),part=bits&63,sp=(bits>>6)&15;float seed=float((bits>>10)&255)/256.;vec4 pt=uPt[part],S=uSp[sp],Q=uSq[sp];
   vec3 k=vec3(c.x,b.w,c.x);vec4 q=vec4(b.xyz,sqrt(max(0.,1.-dot(b.xyz,b.xyz))));
-  int w=int(aP.w+.5);bool leaf=(w&1)==1;float order=float((w>>3)&255)/255.;vec3 p=aP.xyz/1500.;
+  int w=int(aP.w+.5);bool leaf=(w&1)==1;float order=float((w>>3)&255)/255.;vec3 p=aP.xyz/1500.;float clear=tClear(bits,b.w);bool cut=clear>pt.z;
 #if defined(T_SHADE)
   float d=0.,t=1.;
 #elif defined(T_BAKE)
@@ -103,9 +109,10 @@ void treeLoad(){
   vTk=vec4(0.);vTj=vec4(0.);vec2 lUv=vec2(.5);
   if(leaf){
     float rank=aA.w/32767.,keep=rank<.3335?1.:clamp((1.12-.80*t-rank)/.10,0.,1.),size=keep*mix(1.,1.62,t)*clamp(pow(b.w,-.45),.85,2.8)*Q.w;
-    vec3 at=aA.xyz/1500.;p=at+(p-at)*size;
+    vec3 at=aA.xyz/1500.;if(cut&&fract(order*3.77+seed*7.)>mix(.42,1.,(at.y-pt.z)/(LIFT_UP*(clear-pt.z))))size=0.;// 눌려서 빽빽해진 만큼 솎는다
+    vec3 to=cut?tLift(at,pt.z,clear):at;p=to+(p-at)*size;
     bool on=order<S.w;float layer=on?((w&2)==2?S.y:S.x):S.z;
-    if(!on&&fract(order*7.13+seed)>.72)p=at;// 맨 잔가지는 조금 성글게
+    if(!on&&fract(order*7.13+seed)>.72)p=to;// 맨 잔가지는 조금 성글게
     // 색은 카드마다가 아니라 가지 무리(약 2m)마다 달라진다. 카드마다 다르면 카드 하나가 큰 잎 하나로 읽힌다
     vec3 w3=at*vec3(1.5,1.9,1.5)+seed*vec3(40.,23.,31.);float gr=.5+.5*sin(w3.x+1.7*sin(w3.y*.8+w3.z))*sin(w3.z+1.3*sin(w3.x*.7+w3.y));
     float two=smoothstep(.45,.80,gr+.16*(fract(order*17.31+seed*3.7)-.5))*uSc[sp].w;vec3 col=mix(tRgb(c.y),uSc[sp].rgb,two);
@@ -120,11 +127,11 @@ void treeLoad(){
     vTu=vec3(aU/8192.,layer);vTc=vec4(col,aN.w);vTk=vec4(1.,Q.y,Q.z,order);
 #ifdef T_LOW
     // 성긴 단계의 카드는 1.6배로 커진다. 그림은 키우지 않고 이어 붙여 잎이 제 크기로 남게 한다(고품질은 그 거리에서 잎이 한 화소보다 작다)
-    lUv=vTu.xy;vTu.xy=(vTu.xy-vec2(.5,0.))*mix(1.,sp>=${ID.pine}&&sp<=${ID.metasequoia}||sp==${ID.willow}||sp==${ID.juniper}||vTj.w>1.5||layer==13.?1.:1.62,t)+vec2(.5,0.);// 바늘잎, 버들, 꽃송이는 카드가 곧 한 덩이라 같이 키운다
+    lUv=vTu.xy;vTu.xy=(vTu.xy-vec2(.5,0.))*mix(1.,sp>=${ID.pine}&&sp<=${ID.metasequoia}||sp==${ID.willow}||sp==${ID.juniper}||vTj.w>1.5||layer==4.||layer==5.||layer==13.?1.:1.62,t)+vec2(.5,0.);// 바늘잎, 버들, 꽃송이는 카드가 곧 한 덩이라 같이 키운다
 #endif
   }else{
     float rc=float((w>>3)&255)/34.;
-    vTu=vec3(aU.x/8192.,aU.y/1024.,Q.x);vTc=vec4(uBk_a(sp),aN.w);vTk=vec4(0.,smoothstep(2.6,5.2,rc),p.y/pt.x,sp==8?1.:0.);vTj=vec4(uBk_b(sp),p.y);
+    vTu=vec3(aU.x/8192.,aU.y/1024.,Q.x);vTc=vec4(uBk_a(sp),aN.w);vTk=vec4(0.,smoothstep(2.6,5.2,rc),p.y/pt.x,sp==8?1.:0.);vTj=vec4(uBk_b(sp),p.y);if(cut)p=tLift(p,pt.z,clear);
   }
   vec3 P=tTurn(q,p*k),n=tTurn(q,normalize(aN.xyz));
   // 바람: 온 나무가 천천히 기울고, 가지가 흔들리고, 잎 끝이 떤다
@@ -136,7 +143,7 @@ void treeLoad(){
   tPos=P+a.xyz;tNor=n;vTn=vec4(n,d);vTm=vec3(c.z,lUv);
   // 제 수관이 드리운 그늘은 위의 하늘 열림이 맡는다. 그림자 지도는 해 쪽으로 수관을 벗어난 자리에서 읽어 건물과 다른 나무의 그늘만 받는다
   tShift=vec3(0.);
-  if(leaf){vec3 R=vec3(pt.y*k.x*.90,max(1.,(pt.x-pt.w)*.55*k.y),pt.y*k.x*.90)*1.06,o=(P-tTurn(q,vec3(0.,(pt.x+pt.w)*.5*k.y,0.)))/R,l=uSunW/R;float A=dot(l,l),B=dot(o,l),D=B*B-A*(dot(o,o)-1.);tShift=uSunW*(D>0.?clamp((sqrt(D)-B)/A,0.,22.)+.25:.25);}
+  if(leaf){float lo=cut?max(pt.w,clear):pt.w;vec3 R=vec3(pt.y*k.x*.90,max(1.,(pt.x-lo)*.55*k.y),pt.y*k.x*.90)*1.06,o=(P-tTurn(q,vec3(0.,(pt.x+lo)*.5*k.y,0.)))/R,l=uSunW/R;float A=dot(l,l),B=dot(o,l),D=B*B-A*(dot(o,o)-1.);tShift=uSunW*(D>0.?clamp((sqrt(D)-B)/A,0.,22.)+.25:.25);}
 }`;
 // gwPass: 뒤에서 온 해가 비칠 때 잎은 노란빛을 띠고 꽃잎은 제 빛 그대로
 const LIT=`
@@ -190,7 +197,11 @@ void treeSurface(){
     a*=smoothstep(0.,.08,min(min(vTm.y,1.-vTm.y),1.-vTm.z));// 이어 붙인 그림이 카드 가장자리에서 곧게 잘리지 않게
 #endif
 #if !defined(T_BAKE)||defined(T_LOW)
-    a*=smoothstep(.11,.42,dot(cn,V))*smoothstep(.45,1.3,D);// 옆에서 본 카드의 줄과 눈앞을 가리는 잎은 지운다
+    float side=dot(cn,V),show=smoothstep(.11,.42,side);// 옆에서 본 카드의 줄과 눈앞을 가리는 잎은 지운다
+#ifdef T_COVER
+    float when=mix(.24,.42,fract(vTk.w*13.7));show=mix(smoothstep(when-.03,when+.03,side),show,smoothstep(7.,15.,D));// 가까이는 카드마다 남기거나 지운다. 옅게 비치면 잎이 점무늬로 보인다
+#endif
+    a*=show*smoothstep(.45,1.3,D);
 #endif
 #if defined(T_BAKE)
 #ifdef T_LOW
@@ -252,7 +263,7 @@ void farLoad(){
   int id=gl_InstanceID*3;vec4 a=texelFetch(uTi,ivec2(id&${TW-1},id>>10),0),b=texelFetch(uTi,ivec2((id+1)&${TW-1},(id+1)>>10),0),c=texelFetch(uTi,ivec2((id+2)&${TW-1},(id+2)>>10),0);
   tPos=vec3(0.);tNor=vec3(0.,1.,0.);vFu=vFv=vFw=vec4(0.);vFr=vFt=vFc=vec3(0.);vFs=vFl=vec4(0.);vFb=vec3(0.);vFd=vec2(0.);
   if(b.w<=0.){gl_Position=vec4(2.);return;}
-  int bits=int(a.w+.5),part=bits&63,sp=(bits>>6)&15;float seed=float((bits>>10)&255)/256.;vec4 pt=uPt[part];float d=tReach(a.xyz,pt.x*b.w,c.w);
+  int bits=int(round(a.w)),part=bits&63,sp=(bits>>6)&15;float seed=float((bits>>10)&255)/256.;vec4 pt=uPt[part];float d=tReach(a.xyz,pt.x*b.w,c.w);
   if(d<uLod.w*.86){gl_Position=vec4(2.);return;}
   vec4 q=vec4(b.xyz,sqrt(max(0.,1.-dot(b.xyz,b.xyz)))),qi=vec4(-q.xyz,q.w);vec3 mid=a.xyz+tTurn(q,vec3(0.,pt.x*b.w*.5,0.)),l=tTurn(qi,normalize(cameraPosition-mid));
   float az=atan(l.x,l.z)/6.2831853*8.,el=clamp(asin(clamp(l.y,-1.,1.)),0.,1.05),k=floor(az),f=az-k,ca=cos(az*.78539816),sa=sin(az*.78539816),ce=cos(el),se=sin(el);
@@ -261,20 +272,24 @@ void farLoad(){
   vec2 e=position.xy*2.;vec3 sc=vec3(c.x,b.w,c.x),p=vec3(0.,H,0.)+right*e.x*W+up*e.y*top;
   tPos=tTurn(q,p*sc)+a.xyz;
   float u=e.x*.5+.5,y0=.5+.5*e.y*top/(H*max(ce,.5)),y1=.5+.5*e.y*top/((H+W)*.70711),w=uCell.z*smoothstep(.30,.72,el);
-  vFu=vec4(u,y0,y1,w);vFv=vec4(mod(k,8.),mod(k+1.,8.),float(part),smoothstep(.25,.75,f));vFw=vec4(sa,ca,0.,d);
+  vFu=vec4(u,y0,y1,w);vFv=vec4(mod(k,8.),mod(k+1.,8.),float(part),smoothstep(.25,.75,f));float clear=tClear(bits,b.w);vFw=clear>pt.z?vec4(pt.z*.5/H,clear*.5/H,.4/W,d):vec4(0.,0.,0.,d);
   vFr=tTurn(q,right);vFt=tTurn(q,up);vFc=tRgb(c.y)*mix(vec3(1.),uSc[sp].rgb/max(vec3(.01),tRgb(c.y)),.32*uSc[sp].w);
   vFs=vec4(sp>=8&&sp<=9?.0:1.,seed,uSq[sp].z,uSp[sp].w);vFb=uBk_a(sp);vFd=vec2(c.z,0.);vFl=vec4(tPetal(sp,seed),fract(uBl[sp].w)*(sp==${ID.buckeye}?.12:.85));
 }`;
-const FARF=`uniform highp sampler2D uFar;uniform vec4 uCell;uniform vec4 uLod;uniform vec4 uWx;
+const FARF=`#define LIFT_UP 3.2
+#define LIFT_IN .62
+uniform highp sampler2D uFar;uniform vec4 uCell;uniform vec4 uLod;uniform vec4 uWx;
 varying vec4 vFu;varying vec4 vFv;varying vec4 vFw;varying vec3 vFr;varying vec3 vFt;varying vec3 vFc;flat varying vec4 vFs;flat varying vec4 vFl;flat varying vec3 vFb;varying vec2 vFd;
 `+FADE+HASH+LIT+`
-vec4 farCell(float col,float row,vec2 uv,vec2 gx,vec2 gy){vec2 o=vec2(col,row);vec4 t=textureGrad(uFar,(o+clamp(uv,.006,.994))*uCell.xy,gx,gy);return t*step(0.,uv.y)*step(uv.y,1.);}
+vec4 farCell(float col,float row,vec2 uv,vec2 gx,vec2 gy){vec2 o=vec2(col,row);vec4 t=textureGrad(uFar,(o+clamp(uv,.006,.994))*uCell.xy,gx,gy);return t*step(0.,uv.y)*step(uv.y,1.)*step(abs(uv.x-.5),.5);}
+// 밑가지를 올린 나무(tLift 를 거꾸로): 그림판에서 읽을 자리를 옮긴다
+vec2 farLift(vec2 u,vec3 l){float b=l.x,c=l.y,t=b+LIFT_UP*(c-b),k=clamp((u.y-c)/(t-c),0.,1.),s=abs(u.x*2.-1.);s=s>l.z?l.z+(s-l.z)/mix(LIFT_IN,1.,smoothstep(0.,1.,k)):s;return vec2(.5+.5*sign(u.x-.5)*s,u.y>=t||u.y<0.?u.y:u.y<c?u.y*b/c:mix(b,t,k));}
 vec3 gwNm=vec3(0.);
 void treeSurface(){
   float far=smoothstep(uLod.w*.86,uLod.w,vFw.w);if(tNoise(gl_FragCoord.xy)>=far)discard;
   if(vFd.x>0.&&tNoise(gl_FragCoord.yx+17.)<smoothstep(vFd.x*.84,vFd.x,length(vViewPosition)))discard;
   vec2 u0=vFu.xy,u1=vFu.xz,g0=dFdx(u0)*uCell.xy,g1=dFdy(u0)*uCell.xy;float part=vFv.z*(uCell.z>.5?2.:1.),w=vFu.w;
-  vec4 t=w<.99?mix(farCell(vFv.x,part,u0,g0,g1),farCell(vFv.y,part,u0,g0,g1),vFv.w):vec4(0.);
+  vec2 ul=vFw.y>0.?farLift(u0,vFw.xyz):u0;vec4 t=w<.99?mix(farCell(vFv.x,part,ul,g0,g1),farCell(vFv.y,part,ul,g0,g1),vFv.w):vec4(0.);
   if(w>.01)t=mix(t,mix(farCell(vFv.x,part+1.,u1,g0,g1),farCell(vFv.y,part+1.,u1,g0,g1),vFv.w),w);
   // 작은 밉에서 옅어진 덮음을 되돌린다
   float px=max(length(g0/uCell.xy*uFarPx),length(g1/uCell.xy*uFarPx)),a=t.a*(1.+.30*clamp(log2(max(px,1.)),0.,4.));
@@ -361,11 +376,17 @@ const _c=[0,0,0];
 function paint(sp,s){// 종과 씨앗으로 잎 색
   const list=seaT[SP[sp]][0],p=list[Math.floor(frac(s*7.31)*list.length)],l=.84+.32*frac(s*13.7),w=(frac(s*29.3)-.5)*.16;_c[0]=p[0]*l*(1+w);_c[1]=p[1]*l;_c[2]=p[2]*l*(1-w);return pack(_c);
 }
-// t: {x,y,z,h,w,sp,form,yaw 또는 q,edge}
+// 밑가지 치기: 로드뷰로 본 가로수와 찻길에서 3m 안의 나무는 차와 사람이 지나가게 아래쪽 가지를 쳐 둔다. 종마다 땅에서 맨 아래 잎까지 m(키의 0.36배를 넘지 않는다).
+// 자리표의 번호 칸 위쪽 6비트에 0.1m 단위로 적고 셰이더(tLift)가 같은 메시를 끌어올린다. 바늘잎나무와 다듬는 나무는 그대로
+const CLEAR={zelkova:2.8,ginkgo:3.2,plane:3.3,oak:2.7,metasequoia:2.7,buckeye:2.5,willow:2.3,cherry:2.2,maple:2.1,redmaple:2.1,magnolia:2};
+function curb(x,z){const W=window.Roads;if(!W?.isRoad)return false;for(let k=0;k<16;k++){const a=k*.3927,r=k&1?2.9:1.4;if(W.isRoad(x+Math.cos(a)*r,z+Math.sin(a)*r))return true;}return false;}
+function clearOf(x,z,h,sp,P,up){const c=CLEAR[SP[sp]];if(!c||up===0||up===undefined&&!window.CampusDressing?.seen?.(x,z)&&!curb(x,z))return 0;const v=Math.min(up||c,h*.36);return v*P.h/h>P.low+.05?Math.min(63,Math.round(v*10)):0;}
+function lift(){const R=ROWS;for(let i=0;i<R.n;i++)if(R.on[i]){const a=i*F,b=R.a[a+3];if(b<262144){const c=clearOf(R.x[i],R.z[i],R.h[i],b>>6&15,PARTS[R.part[i]]);if(c){R.a[a+3]=b+c*262144;mark(i);}}}stamp++;}
+// t: {x,y,z,h,w,sp,form,yaw 또는 q,edge, up 맨 아래 잎의 높이 m(0 은 그대로, 없으면 자리를 보고 정한다)}
 function put(i,t){
   const R=ROWS,s=hash(t.x,t.z)/4294967296,sp=t.sp,list=BY[sp][t.form?1:0],P=PARTS[list[Math.floor(frac(s*3.77)*list.length)]],a=i*F,A=R.a;
   const sy=Math.max(.05,t.h/P.h),want=t.w?t.w*.5/P.w:sy,sx=clamp(want,sy*.84,sy*1.18)*(.95+.10*frac(s*5.3)),yaw=(t.yaw??0)+s*6.2832,q=t.q;
-  A[a]=t.x;A[a+1]=t.y;A[a+2]=t.z;A[a+3]=P.i|sp<<6|Math.floor(frac(s*11.1)*255)<<10;
+  A[a]=t.x;A[a+1]=t.y;A[a+2]=t.z;A[a+3]=P.i|sp<<6|Math.floor(frac(s*11.1)*255)<<10|clearOf(t.x,t.z,t.h,sp,P,t.up)<<18;
   if(q){A[a+4]=q[0];A[a+5]=q[1];A[a+6]=q[2];}else{const l=(frac(s*17.9)-.5)*.055,m=(frac(s*23.3)-.5)*.055,sn=Math.sin(yaw/2);A[a+4]=l*Math.cos(yaw/2)*.5;A[a+5]=sn;A[a+6]=m*Math.cos(yaw/2)*.5;if(Math.cos(yaw/2)<0){A[a+4]*=-1;A[a+5]*=-1;A[a+6]*=-1;}}
   A[a+7]=sy;A[a+8]=sx;A[a+9]=paint(sp,s);A[a+10]=t.edge||0;const k=A[a+11]=clamp((t.h/11)**.7,.42,1.35);
   R.x[i]=t.x;R.y[i]=t.y+t.h*.5;R.z[i]=t.z;R.r[i]=Math.hypot(t.h*.5,P.wide*sx)*1.02;R.k[i]=k;R.h[i]=t.h;R.part[i]=P.i;R.on[i]=1;mark(i);touch(t.x,t.z);
@@ -486,7 +507,7 @@ function geometry(B){
   const g=new T.BufferGeometry(),P=new T.BufferAttribute(B.P,4),N=new T.BufferAttribute(B.N,4,true);g.setAttribute("position",P);g.setAttribute("aP",P);g.setAttribute("aA",new T.BufferAttribute(B.A,4));g.setAttribute("aN",N);g.setAttribute("aU",new T.BufferAttribute(B.U,2));g.setIndex(new T.BufferAttribute(B.I,1));
   g.setDrawRange(0,0);g.boundingSphere=new T.Sphere(new T.Vector3(),1e6);g.boundingBox=new T.Box3(new T.Vector3(-1e6,-1e6,-1e6),new T.Vector3(1e6,1e6,1e6));return g;
 }
-function fit(B){B.parts.forEach((p,i)=>{const P=PARTS[i];P.lods=LV.length>2?p:[p[0],p[0],p[1]];[P.wide,P.top]=B.ext[i];U.uPt.value[i].set(P.h,P.wide,P.cy,P.lo);});}
+function fit(B){B.parts.forEach((p,i)=>{const P=PARTS[i];P.lods=LV.length>2?p:[p[0],p[0],p[1]];[P.wide,P.top,P.low]=B.ext[i];U.uPt.value[i].set(P.h,P.wide,P.low,P.lo);});}
 // 여러 번 뜨는(MSAA) 화면이면 덮은 만큼 비치는 잎을 쓴다
 const covers=()=>!low&&(!!R3.getContext().getContextAttributes()?.antialias);
 function dress(){// 품질이 바뀌면 재질을 다시
@@ -500,7 +521,7 @@ async function load(){
     low=lowNow();LV=low?[1,2]:[0,1,2];const heads=await run("open",url("trees/trees.bin.gz",1));
     PARTS=heads.map((p,i)=>({...p,i,sp:ID[p.sp]}));BY=SP.map((k,i)=>{const own=PARTS.filter(p=>p.sp===(ID[SAME[k]]??i)),wild=own.filter(p=>p.f).map(p=>p.i),tame=own.filter(p=>!p.f).map(p=>p.i);return [tame,wild.length?wild:tame];});
     sea=season();seaT=SEASON[sea]||SEASON.summer;speciesTables();bareNow=bareOf(sea);
-    const k=low?"-s":"",[sp,bk,B]=await Promise.all([run("sprays",url("trees/sprays"+k+".webp",1),LAYERS,covers()?null:Array.from({length:LAYERS},(_,k)=>k===LEAF.willow[0]||k>=LEAF.pine[0]&&k<=LEAF.metasequoia[1]||k===LEAF.juniper[0]||k===13?0:1)),run("barks",url("trees/barks"+k+".webp",1),8),run("build",LV,PARTS.map(p=>bareNow&&!EVER.has(p.sp===undefined?"":SP[p.sp])))]);
+    const k=low?"-s":"",[sp,bk,B]=await Promise.all([run("sprays",url("trees/sprays"+k+".webp",1),LAYERS,covers()?null:Array.from({length:LAYERS},(_,k)=>k===LEAF.willow[0]||k>=LEAF.pine[0]&&k<=LEAF.metasequoia[1]||k===LEAF.juniper[0]||k===13?0:k===4||k===5?1.4:1)),run("barks",url("trees/barks"+k+".webp",1),8),run("build",LV,PARTS.map(p=>bareNow&&!EVER.has(p.sp===undefined?"":SP[p.sp])))]);
     U.uSpray.value?.dispose();U.uBark.value?.dispose();U.uSpray.value=arrayTexture(sp,low?T.RepeatWrapping:T.ClampToEdgeWrapping,low?1:4);U.uBark.value=arrayTexture(bk,T.RepeatWrapping,low?2:6);
     geo?.dispose();geo=geometry(B);fit(B);grow(1);dress();
     if(!mesh){mesh=new TreeMesh(geo,mats.near,mats.shade);mesh.receiveShadow=!low;farMesh=new FarMesh(mats.far);scene.add(mesh,farMesh);}else mesh.geometry=geo;
@@ -664,12 +685,13 @@ function forestRing(c){
 
 /* ───────── 돌리기 ───────── */
 const wall=()=>{const l=document.getElementById("loading");return !!l&&!l.hidden;};
-let lastScan=0,sig="",sun=null,dead=false,last=0;
+let lastScan=0,sig="",sun=null,dead=false,last=0,curbs=false;
 function tick(){
   if(dead||!API.active||document.hidden)return;const now=performance.now(),G=window.__g,c=window.FieldLink?.view?.eye?{x:FieldLink.view.eye[0],z:FieldLink.view.eye[2]}:camera.position;
   try{
     const s=season();if(s!==sea&&!busy)setSeason(s);if(lowNow()!==low&&!busy)load();
     const g=(G?.scene.children.length||0)+"|"+(window.IdleMods?.done?.length||0)+"|"+(window.BuildQueue?.pending||0);if(G&&(g!==sig&&now-lastScan>1200||now-lastScan>9000)){sig=g;lastScan=now;looking=scanSteps();}
+    if(!curbs&&window.Roads?.ready){curbs=true;lift();}// 길이 나중에 놓였으면 그 전에 세운 길가 나무도
     check();if(G)forestRing(c);
     U.uWx.value.x=clamp(window.Roads?.wet?.()||0);U.uWx.value.y=clamp(window.GfxPlus?.snow?+GfxPlus.snow()||0:0);
     if(!sun?.parent)sun=scene.children.find(o=>o.isDirectionalLight&&o.castShadow)||scene.children.find(o=>o.isDirectionalLight)||null;
@@ -696,7 +718,7 @@ API.stop=()=>{dead=true;quit();for(const m of [mesh,farMesh])if(m){m.removeFromP
 const own=new Map();
 function plant(name){const o=own.get(name);if(o.n)release(o.at,o.n);o.n=0;if(!o.list?.length){own.delete(name);return;}o.n=o.list.length;o.at=block(o.n);o.list.forEach((t,i)=>put(o.at+i,{...t,sp:ID[t.sp]??0}));}
 API.set=(name,list)=>{const o=own.get(name)||{at:0,n:0};o.list=CUT&&list?list.filter(t=>!Survey.cut("tree",t.x,t.z)):list;own.set(name,o);if(API.active)plant(name);};
-API.near=(x,z,r)=>{const R=ROWS,o=[];for(let i=0;i<R.n;i++)if(R.on[i]){const d=Math.hypot(R.x[i]-x,R.z[i]-z);if(d<r)o.push({x:R.x[i],y:R.y[i]-R.h[i]*.5,z:R.z[i],h:R.h[i],d,sp:SP[(R.a[i*F+3]>>6)&15]});}return o;};
+API.near=(x,z,r)=>{const R=ROWS,o=[];for(let i=0;i<R.n;i++)if(R.on[i]){const d=Math.hypot(R.x[i]-x,R.z[i]-z);if(d<r)o.push({x:R.x[i],y:R.y[i]-R.h[i]*.5,z:R.z[i],h:R.h[i],d,sp:SP[(R.a[i*F+3]>>6)&15],up:(R.a[i*F+3]>>18&63)/10});}return o;};
 API.shade=(x,z)=>{const R=ROWS;let w=0;for(let i=0;i<R.n;i++)if(R.on[i]&&R.h[i]>3.5){const dx=R.x[i]-x,dz=R.z[i]-z,d=dx*dx+dz*dz;if(d<81)w+=1-Math.sqrt(d)/9;}return w;};
 Object.defineProperty(API,"stamp",{get:()=>stamp});
 API.busy=()=>busy||!!work||queue.length>0||pools.due||zones.due||!!looking||!!FAR.job||wantBake;API.count=()=>{let n=0;for(let i=0;i<ROWS.n;i++)n+=ROWS.on[i];return n;};

@@ -1126,7 +1126,8 @@ function* dataAnnexTerrace(b,S,F,Tm,P){
     return [q[0],base+(pave-.446-base)*blend,q[1]];
   };
   const tileCorners=[[0,0],[1,0],[1,1],[0,1]];
-  yield* gradedPavers(Math.ceil(east.L/1.10),9,apronPoint,
+  // 마당이 블록 포장(답사 자료 373번 길)이면 디딤돌 앞 2m 만 잇고 나머지는 길이 그린다
+  yield* gradedPavers(Math.ceil(east.L/1.10),window.Survey?.finish?.(373,34,533)?3:9,apronPoint,
     tileCorners.map(([f,v])=>trimUV(TR.ROOF,.28+f*.36,.26+v*.33)),(i,j)=>.80+.026*hash(i,j,49));
   const warningTile=(point,y)=>{
     const vertex=(u,d,fu,fv)=>{const p=point(u,d);
@@ -1821,7 +1822,7 @@ function* buildOne(b,S,F,Tm){
   const PI=S.pil?offsetPoly(podium,-S.pil):null;
   if(S.id==="44-1")b.walkThrough=(x,z,pad=0)=>!pip(x,z,podium)&&polyDist(x,z,podium)>pad;
   const pick=(e,md,f,k,nb)=>{
-    if(S.id==="314"&&XTRA.engineeringStreetFaces&&e.L>55&&e.n[0]>.85&&f<2)return -1;
+    if(S.id==="314"&&XTRA.engineeringStreetFaces&&e.L>55&&e.n[0]>.85)return -1;
     if(S.id==="312"&&e.n[1]<-.90&&e.L>14)return -1;
     if(S.id==="34"&&e.L>16&&(e.n[0]>.9||Math.abs(e.n[1])>.9||(e.n[0]<-.9&&f>=S.fl-2)))return -1;
     if(S.id==="43-1"&&multimediaRoadFace(e)&&f===multimediaOpenFloor(P,Y0,FH))return -1;
@@ -1873,7 +1874,7 @@ function* buildOne(b,S,F,Tm){
     }
   }
   // 가로 차양(314)
-  if(S.shade){for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<12)continue;const no=outN(a,c,P),ry=Math.atan2(c[1]-a[1],c[0]-a[0]);
+  if(S.shade){for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<12||S.id==="314"&&L>55&&XTRA.engineeringStreetFaces&&outN(a,c,P)[0]>.85)continue;const no=outN(a,c,P),ry=Math.atan2(c[1]-a[1],c[0]-a[0]);
     for(let f=1;f<S.fl;f++){const p=[(a[0]+c[0])/2+no[0]*0.5,(a[1]+c[1])/2+no[1]*0.5];box(Tm,p,Y0+f*FH+2.75,L-1.2,0.08,1.0,ry,TR.SILVER,1);}}}
   // 꼭대기: 처마, 파라펫, 옥상
   const par=S.par||0.9,eav=S.eave||0.2;

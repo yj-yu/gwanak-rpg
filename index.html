@@ -129,7 +129,7 @@ body.touch #hint kbd,body.touch .keys{display:none}
 <!-- 큰 JSON은 스크립트 100여 개를 다 읽기 전에 미리 받아 둔다(본체 fetch가 이 응답을 그대로 쓴다) -->
 <link rel="preload" href="terrain/gwanak-mountain-v3.bin.gz" as="fetch" crossorigin="anonymous">
 <link rel="preload" href="campus.json" as="fetch" crossorigin="anonymous">
-<link rel="preload" href="courses.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="courses-v2.json" as="fetch" crossorigin="anonymous">
 <link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="menus.css"><!-- UI 보강: ui.css / ui.js, 사운드: audio.js -->
 
 <canvas id="c" aria-label="관악캠퍼스 3D 지도"></canvas>
@@ -454,7 +454,7 @@ const LP=(v,s)=>{try{window.LoadingLines&&LoadingLines.progress&&LoadingLines.pr
     const PM=window.Prof||{mark(){},span(n,f){return f();}};PM.mark("boot");const jf=u=>fetch(u).then(r=>r.json());
     const canopyPhoto=new Image();canopyPhoto.src="terrain/campus-sentinel.jpg";
     // Parse the preloaded timetable and fetch photo metadata while terrain decodes.
-    const extras=Promise.all([jf("photos/photos.json").catch(()=>[]),jf("courses.json").catch(()=>null)]);
+    const extras=Promise.all([jf("photos/photos.json").catch(()=>[]),jf("courses-v2.json").catch(()=>null)]);
     const [campus,landCover,canopyImage,,hiking]=await Promise.all([
       jf("campus.json"),
       loadLandCover().catch(error=>{console.warn("WorldCover",error);return null;}),
@@ -783,10 +783,15 @@ const NAMED=B.filter(b=>b.name&&b.inCampus&&!b.wingOf);
 const BYDONG=new Map();for(const b of B){if(b.dong){if(!BYDONG.has(b.dong))BYDONG.set(b.dong,b);for(const a of b.al)if(!BYDONG.has(a))BYDONG.set(a,b);}}
 const entranceBuilding=b=>b?.wingOf?(BYDONG.get(b.wingOf)||b):b;
 const COURSES=[];const LECT_AT=new Map();
-if(CRS){for(const r of CRS.c){const c={name:r[0],code:r[1],college:r[2],dept:r[3],cat:r[4],year:r[5],level:r[6],credit:r[7],cap:r[8],en:r[9],lang:r[10],slots:[]};
+// courses-v2.json 은 열별로 눌러 담겨 있다(tools/pack_courses.py). 한 줄씩 옛 모양으로 풀어 준다
+function* courseRows(P){if(P.c){yield* P.c;return;}const cd=P.cd.split("\n");let t=0,fresh=0,name,code;
+  for(let i=0;i<P.ni.length;i++){const k=P.ni[i];if(!k)name=P.n[fresh++];else if(k>1)name=P.n[k-2];code=cd[i]||code;const r=[name,`${code}(${String(P.sc[i]).padStart(3,"0")})`],s=[];
+    for(const j in P.k)r[j]=P.k[j][0][P.k[j][1][i]];for(const j in P.v)r[j]=P.v[j][i];
+    for(let q=P.tn[i];q--;t++){const h=P.r[P.tr[t]],m=h.indexOf("/");s.push([P.td[t],P.ts[t],P.ts[t]+P.tl[t],h.slice(0,m),h.slice(m+1)]);}r[11]=s;yield r;}}
+if(CRS){for(const r of courseRows(CRS)){const c={name:r[0],code:r[1],college:r[2],dept:r[3],cat:r[4],year:r[5],level:r[6],credit:r[7],cap:r[8],en:r[9],lang:r[10],slots:[]};
   for(const [d,s0,e0,bd,room] of r[11]){const b=BYDONG.get(bd);if(!b||c.slots.some(x=>x.d===d&&x.s<e0&&s0<x.e))continue;const sl={d,s:s0,e:e0,b,room,bd,c};c.slots.push(sl);if(!LECT_AT.has(b))LECT_AT.set(b,[]);LECT_AT.get(b).push(sl);}
   if(c.slots.length)COURSES.push(c);}
- for(const l of LECT_AT.values())l.sort((a,b)=>a.d-b.d||a.s-b.s);}
+ for(const l of LECT_AT.values())l.sort((a,b)=>a.d-b.d||a.s-b.s);CRS={sem:CRS.sem};}
 const roomName=sl=>`${sl.bd}동 ${sl.room}호`;
 const clash=(tt,c)=>c.slots.some(a=>tt.some(o=>o.slots.some(b=>a.d===b.d&&a.s<b.e+10&&b.s<a.e+10)));
 function buildTT(filter,credits,maxN){const pool=COURSES.filter(filter);const tt=[];let cr=0,guard=0;const names=new Set();

@@ -22,7 +22,7 @@ w.Roads={ready:true,isRoad:(x,z,major)=>!major&&road(x,z),isSidewalk:()=>false,i
   fitTrailGeometrySteps:function*(fill){const b={p:[],n:[],u:[],c:[],i:[],v(x,y,z,a,c,d,u,v,r,g,bl){this.p.push(x,y,z);this.n.push(a,c,d);this.u.push(u,v);this.c.push(r,g,bl);return this.p.length/3-1;},tri(a,c,d){this.i.push(a,c,d);}};yield* fill(b);const g=new T.BufferGeometry();for(const [k,a,n] of [['position',b.p,3],['normal',b.n,3],['uv',b.u,2],['color',b.c,3]])g.setAttribute(k,new T.Float32BufferAttribute(a,n));g.setIndex(b.i);return g;}};
 {const d=new T.Mesh(new T.SphereGeometry(2600,16,12),new T.MeshLambertMaterial());d.name='하늘 돔';scene.add(d);d.updateMatrixWorld();}
 const plane=(W,H)=>new T.PlaneGeometry(W,H,4,4);const mt=new Map();w.WoodlandTrees={geometry:k=>{const g=plane(5,8);g.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(25*4),4));return g;},material:k=>{if(!mt.has(k)){const m=new T.MeshLambertMaterial();m.name='woodland-'+k;mt.set(k,m);}return mt.get(k);}};
-const cars=[];w.CampusCars={parked:function*(){},place(r,p){cars.push(...p);}};
+const cars=[];w.CampusCars={parked:function*(){},place(r,p){cars.push(...p);}};vm.runInContext(rd('fleet-specs.js'),w,{filename:'fleet-specs.js'});w.FleetModels={};
 const cam={position:new T.Vector3(0,20,0)};w.__g={B,D,scene,NODES:[],hAt:h,buildingAt:at,BYDONG:new Map(B.filter(b=>b.dong).map(b=>[b.dong,b])),camera:cam,P:{obj:null},dayIdx:()=>28,campusTrees:{broad:{},pine:{}},renderer:{capabilities:{isWebGL2:true}}};
 const err=[];w.console={log(){},warn:(...a)=>err.push(a.map(q=>q&&q.stack||q).join(' ')),error:(...a)=>err.push(a.join(' '))};
 vm.runInContext(rd('campus-dressing.js'),w,{filename:'campus-dressing.js'});
@@ -42,6 +42,6 @@ const C=w.CampusDressing,sleep=t=>new Promise(r=>setTimeout(r,t));
   ok(s.roofs>40&&s.roofItems>200,`옥상 ${s.roofs}동, 설비 ${s.roofItems}, 못 놓음 ${s.roofSkip||0}, 못 잰 동 ${s.roofMissed||''}`);
   let lv=0;for(const b of B){const r=b.dong&&C.roofAt(b.dong);if(r&&Math.abs(r.levels[0][0]-b.top)>.02)lv++;}ok(!lv,'옥상 높이가 지붕과 같음 '+lv);
   let up=0,down=0;C.root.traverse(o=>{if(o.name!=='dress-solid')return;const n=o.geometry.attributes.normal.array,d=o.geometry.attributes.aD.array;for(let i=0;i<d.length;i+=9)if(d[i+2]===15||d[i+2]===3){if(n[i+1]>100)up++;else if(n[i+1]<-100)down++;}});ok(up>500&&down<up*.001,`옥상 바닥이 위를 봄 ${up}, 뒤집힘 ${down}`);
-  ok(cars.length>10&&cars.every(c=>!at(c.x,c.z)),'차 '+cars.length);ok(tris>1000,'병합 메시 삼각형 '+Math.round(tris));
+  ok(cars.length>10&&cars.every(c=>!at(c.x,c.z)),'차 '+cars.length);{const m=cars.filter(c=>!c.still).map(c=>w.FleetSpawn.parkedModel(c.x,c.z));ok(cars.some(c=>c.still==='coach')&&m.includes('g_truck')&&m.includes('g_van'),'차급: 버스 '+cars.filter(c=>c.still).length+', '+[...new Set(m)].join(' '));}ok(tris>1000,'병합 메시 삼각형 '+Math.round(tris));
   await C.rebuild();for(let k=0;k<20;k++){for(const f of timers)f();await sleep(30);}ok(C.zones.some(z=>z.state==='ready')&&!C.stats.error,'다시 짓기');
   process.exit(bad?1:0);})();

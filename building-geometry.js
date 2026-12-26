@@ -9,9 +9,9 @@
   // dedicated models. These are grades on the GAME footprint (low, halfway up,
   // high), not surveyed elevations. Never write back to campus.json.
   const previewBase = new Map();
-  for (const id of '25-1 26 38 42 42-1 44-1 48 49 52-1 56 57 65 69 76 81 83 84 85 101 113 131 133 139-1 143 312 314 316 500'.split(' ')) previewBase.set(id, 0);
+  for (const id of '16 25-1 26 38 42 42-1 44-1 48 49 52-1 56 57 65 69 76 81 83 84 85 101 113 131 133 139-1 143 312 314 316 500'.split(' ')) previewBase.set(id, 0);
   for (const id of '43-2 98 104 125-1 152-1 221 302 313 918 933 935 941-1'.split(' ')) previewBase.set(id, .5);
-  for (const id of '8 12 14 16 17 20 28 32-1 47 59 80 82 86 97 104-1 127 129 132 137-1 139 141 152 153 200 203 301 310 903 904 931 932 934 940 943 946'.split(' ')) previewBase.set(id, 1);
+  for (const id of '8 12 14 17 20 28 32-1 47 59 80 82 86 97 104-1 127 129 132 137-1 139 141 152 153 200 203 301 310 903 904 931 932 934 940 943 946'.split(' ')) previewBase.set(id, 1);
 
   // Share the library's two elevation datums with central-library.js, including
   // on cold loads when the boot loop can run before that script is available.
