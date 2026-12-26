@@ -1321,23 +1321,28 @@ function trimPlan(P, distance){
 // 133동 도로 쪽 현관: 넓은 돌계단과 낮은 돌 난간, 기둥 둘이 받친 흰 지붕, 유리문(카카오 로드뷰 1213023175).
 // 앞길이 남쪽으로 오르막이라 계단 아랫단은 남쪽 끝에서 땅속으로 묻히고 북쪽 끝에서 모두 드러난다.
 function entrance133(F,Tm,e,flip){
-  const mid=flip?.45:.55,half=2.9/e.L,stone=[.74,.72,.69],curb=[.80,.78,.75],W=2*half*e.L;
-  const grade=(t,d)=>gh(...along(e,t,d)),floor=Math.max(...[-1,0,1].flatMap(k=>[.2,2].map(d=>grade(mid+k*half,d))))+.05;
+  // 현관은 길 쪽 벽의 남쪽 끝 가까이, 차양 폭 12m(로드뷰 1213023181, 1213023177, 2026-08)
+  const mid=flip?.29:.71,half=5.2/e.L,stone=[.74,.72,.69],curb=[.80,.78,.75],W=2*half*e.L;
+  const grade=(t,d)=>gh(...along(e,t,d)),floor=Math.max(...[-1,0,1].flatMap(k=>[.2,2].map(d=>grade(mid+k*half,d))))+.12;
   const low=Math.min(...[-1,1].map(k=>grade(mid+k*half,4.4)))-.35,rise=.165,tread=.36;
   box(Tm,along(e,mid,1.05),low,W,floor-low,2.1,e.ry,TR.W,stone);
   let front=2.1;
-  for(let i=1;i<=6;i++){const top=floor-i*rise;if(top<low+.1)break;
+  for(let i=1;i<=9;i++){const top=floor-i*rise;if(top<low+.1)break;
     box(Tm,along(e,mid,front+tread/2),low,W,top-low,tread+.01,e.ry,TR.W,stone.map(v=>v*(i%2?.95:1)));front+=tread;}
   for(const k of [-1,1]){
     const t=mid+k*(half+.2/e.L);
     for(const [d0,d1,top] of [[.05,2.1,floor+.52],[2.1,2.1+(front-2.1)/2,floor+.12],[2.1+(front-2.1)/2,front+.15,floor-.36]]){
       const base=Math.min(low,grade(t,d1)-.3);box(Tm,along(e,t,(d0+d1)/2),base,.40,Math.max(top,grade(t,d1)+.18)-base,d1-d0+.01,e.ry,TR.W,curb);}
-    roundPier(Tm,along(e,mid+k*(half-.45/e.L),1.75),floor-.02,floor+3.04,.21);
+    for(const u of [.90,.28])roundPier(Tm,along(e,mid+k*half*u,1.95),floor-.02,floor+3.04,.23);
   }
   const head=floor+3.02;
   box(Tm,along(e,mid,1.55),head,W+1.3,.40,3.1,e.ry,TR.W,1.04);
   box(Tm,along(e,mid,3.12),head+.05,W+1.34,.30,.05,e.ry,TR.SILVER,.95);
-  cladding(F,e,mid-half*.84,mid+half*.84,floor-.03,head,TL.STORE,.05,.98);
+  cladding(F,e,mid-half*.95,mid+half*.95,floor-.03,head,TL.STORE,.05,.62);
+  box(Tm,along(e,mid,1.5),head-.03,W+1.1,.04,2.9,e.ry,TR.DARK,1.3);
+  // 돌계단 위에 놓인 짙은 네모 화분
+  for(const [u,d,y] of [[-.78,2.55,1],[-.30,2.55,1],[.20,2.55,1],[.70,2.55,1],[-.55,3.65,4],[.02,3.65,4],[.52,3.65,4]]){const top=floor-y*rise;if(top<low+.3)continue;
+    box(Tm,along(e,mid+u*half,d),top-.1,.62,.62,.62,e.ry,TR.DARK,1.7);box(Tm,along(e,mid+u*half,d),top+.5,.54,.26,.54,e.ry,TR.GRASS,.8);}
 }
 function terraced133(b,S,F,Tm,P,gmin,gmax,FH){
   const e=longest(P),d=[(e.c[0]-e.a[0])/e.L,(e.c[1]-e.a[1])/e.L];
