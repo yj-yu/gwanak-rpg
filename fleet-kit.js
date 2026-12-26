@@ -140,21 +140,26 @@ function wheelsOf(s,M,k,look){// [부품, x, y, z, 오른쪽인지, 앞바퀴인
   for(const e of [0,1])for(const side of [1,-1]){const back=M.rearWheel&&!e,R=back?M.rearR:M.R,q=R/.33*k;out.push([back?M.rearWheel:w,side*M.tr[e]*k,R*k,M.ax[e]*k,side<0?1:0,e,q*(back?1:M.ws),q]);}
   return out;
 }
-function shapeOf(id,v){
-  const key=id+":"+v;if(shapes.has(key))return shapes.get(key);
+function shapeOf(id,v){const key=id+":"+v;if(!shapes.has(key))for(const _ of cook(id,v));return shapes.get(key);}
+// 한 차종의 본을 나눠 굽는다(부분 하나마다 쉰다). 다 구우면 shapes 에 남는다
+function* cook(id,v){
+  const key=id+":"+v;if(shapes.has(key))return;
   const s=SHAPES[id][v],M=metaOf(s.b),k=s.k||1,bus=id==="shuttle",body=lod=>[{id:s.b,lod,m:at(k,0,0,0),mirror:true},...(s.x||[]).map(([p,x,y,z])=>({id:p,lod,m:at(k,x,y,z)}))],o={s,M,k};
-  o.body=bake(body(0),u=>!u,0);o.panes=bake(body(0),u=>!u,1);o.doors=[];
-  if(bus){const {gates,sill}=FleetShuttle;gates.forEach(([a,b],g)=>[-1,1].forEach((side,j)=>{const pivot=[-1.25,sill,side<0?a:b],geo=bake(body(0),u=>u===1+2*g+j,3,pivot);if(geo)o.doors.push({name:"bus-door-"+g+"-"+side,geo,pivot,data:{}});}));}
-  else M.doors.forEach((d,row)=>[1,-1].forEach((side,j)=>{const i=row*2+j,pivot=[side*d[0]*k,d[1]*k,d[2]*k],geo=bake(body(0),u=>u===i+1,3,pivot);if(geo)o.doors.push({name:"door-"+i,geo,pivot,data:{side,mode:M.slide&&row===1?"slide":"swing"}});}));
+  o.body=bake(body(0),u=>!u,0);yield;o.panes=bake(body(0),u=>!u,1);o.doors=[];yield;
+  const leaves=[];// [이름, 조각 번호, 축, 자료]
+  if(bus){const {gates,sill}=FleetShuttle;gates.forEach(([a,b],g)=>[-1,1].forEach((side,j)=>leaves.push(["bus-door-"+g+"-"+side,1+2*g+j,[-1.25,sill,side<0?a:b],{}])));}
+  else M.doors.forEach((d,row)=>[1,-1].forEach((side,j)=>leaves.push(["door-"+(row*2+j),row*2+j+1,[side*d[0]*k,d[1]*k,d[2]*k],{side,mode:M.slide&&row===1?"slide":"swing"}])));
+  for(const [name,piece,pivot,data] of leaves){const geo=bake(body(0),u=>u===piece,3,pivot);if(geo)o.doors.push({name,geo,pivot,data});yield;}
   o.cabin=bake(M.cab.map(([p,x,y,z,sx,sy,sz])=>({id:p,lod:0,m:at(k,x,y,z,0,sx,sy,sz)})),null,2);
   const solid=lod=>bake([...body(lod),...wheelsOf(s,M,k).map(([p,x,y,z,r,,a,b])=>({id:p,lod,m:new T.Matrix4().compose(_v.set(x,y,z),_q.setFromEuler(_e.set(0,r?Math.PI:0,0)),_s.set(a,b,b)).clone()}))],null,2);
-  o.solid=lod=>o["solid"+lod]||(o["solid"+lod]=solid(lod));
+  o.solid=lod=>o["solid"+lod]||(o["solid"+lod]=solid(lod));yield;o.solid(1);yield;o.solid(2);yield;
   const n=FleetSpecs[id].seats;o.seats=M.seats.map(p=>p.map(q=>q*k));
   if(n===6&&o.seats.length<6){const [x,y,z]=o.seats[2];o.seats=[...o.seats.slice(0,4),[x*.92,y+.03,z-.68],[-x*.92,y+.03,z-.68]];}
   while(o.seats.length<n)o.seats.push([0,o.seats[2][1],o.seats[2][2]]);
   o.seats.length=n;const L=(a,f)=>a?a.map((q,i)=>q*k):f;o.lens=[L(M.lf),L(s.lr||M.lr)];o.contact={front:M.ax[1]*k,rear:M.ax[0]*k,track:(M.tr[0]+M.tr[1])*k};
-  shapes.set(key,o);return o;
+  shapes.set(key,o);
 }
+API.cook=(id,look)=>cook(id,look?.v||0);
 const wheelGeo=new Map();
 function wheelShape(id,lod){const key=id+":"+lod;if(!wheelGeo.has(key))wheelGeo.set(key,bake([{id,lod}],null,2));return wheelGeo.get(key);}
 // FleetModels.template 이 부른다. 돌려주는 것은 옛 모양과 같은 이름의 부분들(body, door-N, windscreen, cabin)에 wheels 와 distant 를 더한 것
