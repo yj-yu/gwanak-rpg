@@ -14,7 +14,7 @@ GOLD = 2.39996
 CELLS = {"mass_s": (256, 256, .333, 1), "mass_m": (256, 256, .5, 1), "ivy": (256, 256, .7, 0),
          "tuft_m": (192, 192, .34, 0), "sprig_m": (192, 192, .28, 0), "bloom": (192, 192, .25, 0), "twig": (192, 192, .44, 0), "sasa": (192, 192, .42, 0),
          "tall": (192, 192, .50, 0), "kudzu": (192, 192, .60, 0), "litter": (192, 192, .50, 0), "needle": (160, 160, .24, 0), "spray_m": (192, 192, .30, 0),
-         "silver": (128, 256, .70, 0), "fern": (128, 256, .28, 0), "liriope": (128, 192, .32, 0), "plume": (128, 192, .34, 0),
+         "silver": (128, 256, .70, 0), "fern": (128, 256, .20, 0), "liriope": (128, 192, .32, 0), "plume": (128, 192, .34, 0),
          "weed": (160, 160, .32, 0), "clover": (160, 160, .24, 0),
          "tuft_s": (128, 128, .18, 0), "sprig_s": (128, 128, .13, 0), "rosette": (128, 128, .26, 0), "petal": (128, 128, .17, 0), "mum": (128, 128, .15, 0),
          "turf_a": (256, 80, .42, 0), "turf_b": (256, 80, .42, 0), "dhead": (56, 56, .05, 0), "dpuff": (56, 56, .05, 0)}
@@ -140,7 +140,7 @@ def paint_atlas(out):
     peri = leaves("periwinkle_plant", (3, 4, 6, 9, 16, 17, 18), pca=True, flat=1); oval = leaves("searsia_lucida", (1, 2, 3, 5, 6, 7, 8), pca=True, flat=1); thick = leaves("LeafSet022", (1, 2, 4, 5), flat=1); lance = leaves("shrub_04", (0, 2, 7, 8, 9), flat=1)
     flower = leaves("periwinkle_plant", (11, 15), flat=1); clv = leaves("shrub_sorrel_01", (0, 1, 4), flat=1); lob = leaves("LeafSet029", range(7), turn=90, flat=1); heart = leaves("shrub_03", (2, 4, 6, 10), flat=1); fan = leaves("LeafSet025", range(9), flat=1); ser = leaves("shrub_01", (2, 6, 12, 13), pca=True, flat=1)
     strap = leaves("Foliage006", (1, 2, 5, 6, 7), flat=1); head = leaves("Foliage002", (0, 1, 2, 3), flat=1); frond = leaves("fern_02", (0, 2, 3, 5, 6), mn=600, pca=True, flat=1); berm = leaves("grass_bermuda_01", (0, 1, 4, 5, 6, 7, 11, 12, 13, 14), flat=1)
-    dleaf = leaves("dandelion_01", (4, 5, 13), pca=True, flat=1); dhead = leaves("dandelion_01", (2, 3), flat=.3); dry = leaves("LeafSet030", range(16), mn=300, flat=.12)+leaves("LeafSet011", range(6), flat=.12)
+    dleaf = leaves("dandelion_01", (4, 5, 13), pca=True, flat=1); dhead = leaves("dandelion_01", (2, 3), flat=.3); dry = leaves("LeafSet030", range(16), mn=300, flat=.72)+leaves("LeafSet011", range(6), flat=.72)
     if os.environ.get("KIT_DEBUG"):
         S = 110; rows = []
         for q in (peri, oval, thick, lance, flower, clv, lob, heart, fan, ser, strap, head, frond, berm, dleaf, dhead, dry[:16]):
@@ -262,8 +262,8 @@ def paint_atlas(out):
     J["kudzu"] = c.done()
     # ── 낙엽 ──
     c = Canvas("litter")
-    for i in range(190):
-        d = math.sqrt(R.random()); a = U(0, 6.28); d *= .88+.12*math.sin(a*4+1); x, y = math.cos(a)*d*.205, .25+math.sin(a)*d*.205; k = i/189
+    for i in range(170):  # 가운데는 겹겹이, 가장자리는 한 장씩 흩어지게
+        k = i/169; a = U(0, 6.28); d = U(.62, 1.18) if i % 4 == 0 else math.sqrt(R.random())*(.74+.16*math.sin(a*3+1)); x, y = math.cos(a)*d*.182, .25+math.sin(a)*d*.182
         c.put(R.choice(dry), x, y, U(.055, .090), U(0, 6.28), (.30+.80*k)*U(.8, 1.15), U(.5, 1), pivot=.5, shadow=.45, soft=.007, fold=.16)
     J["litter"] = c.done()
     # ── 주목: 두 줄로 늘어선 바늘잎 ──
@@ -292,11 +292,11 @@ def paint_atlas(out):
     for i in range(64): k = i/63; a = U(-1, 1); c.blade(arch(a*.022, a*.60, U(.24, .42)*(1.02-.18*abs(a)), U(.9, 2.6), 9), U(.0075, .0100), .003, .30+.80*k*U(.85, 1.1), .10, (1+U(-.06, .06), 1, 1+U(-.1, .08)), shadow=.28)
     J["liriope"] = c.done(grow=.1)
     # ── 고사리(관중): 두 번 갈라진 잎 ──
-    c = Canvas("fern"); c.blade([(0, 0), (.003, .3), (0, .545)], .0055, .0018, .75, tint=(1.25, 1, .7), tip=0, shadow=0)
-    for i in range(29):
-        t = i/28; y = .075+.46*t; z = .118*math.sin(math.pi*(.13+.85*t))**.8+.006; sh = .70+.32*t
-        for e in (-1, 1): c.put(frond[(i*2+(e > 0)) % 5], .003*math.sin(t*3), y+.004*e, z*U(.95, 1.05), e*(1.36-.62*t)+U(-.05, .05), sh*U(.88, 1.1), 1, (1+U(-.05, .05), 1, 1), shadow=.35, soft=.0035, width=1.12)
-    J["fern"] = c.done(grow=.15)
+    c = Canvas("fern"); c.blade([(0, 0), (.002, .21), (0, .388)], .0048, .0016, .75, tint=(1.25, 1, .7), tip=0, shadow=0)
+    for i in range(25):  # 깃조각 사이가 멀리서도 메워지지 않게 틈을 둔다
+        t = i/24; y = .052+.328*t; z = .084*math.sin(math.pi*(.13+.85*t))**.8+.005; sh = .70+.32*t
+        for e in (-1, 1): c.put(frond[(i*2+(e > 0)) % 5], .002*math.sin(t*3), y+.003*e, z*U(.95, 1.05), e*(1.36-.62*t)+U(-.05, .05), sh*U(.88, 1.1), 1, (1+U(-.05, .05), 1, 1), shadow=.35, soft=.0028, width=.92)
+    J["fern"] = c.done(grow=.06)
     # ── 넓은잎 잡초, 토끼풀, 민들레 ──
     c = Canvas("weed")
     for i, (a, L) in enumerate(((-.95, .19), (.98, .18), (-.55, .24), (.6, .23), (-.2, .265), (.24, .25), (0, .20))): leafy(c, a*.01, 0, a, L*.88, a*.3, .60+.07*i, .040, .036, ser if i % 3 else fan, 1.05, 3)
@@ -456,7 +456,12 @@ MID = dict(lying=("tuft_m", .34), stand=("sprig_m", .27)); WILD = dict(lying=("s
 bush("euonymus", Blob(1.1, 1.1, 1.05, e=2.6, lump=.03, seed=4), "mass_m", (92, 38, 13), big=(1, 1.45, 1.9), **MID)  # 사철나무, 쥐똥나무: 둥글게 다듬은 것
 bush("yew", Blob(1.05, 1.05, 1.35, e=2.2, lump=.05, mid=.34, seed=6, cone=.34), "mass_s", (250, 100, 24), big=(1, 1.5, 2.3), size_="M", lying=("needle", .205), stand=("needle", .19), split=.62, tilt=(.15, .75), out=(-.015, .02), upward=.35, coreK=(.94, .97, 1.), coreS=(.46, .60, .74), shade=(.74, 1.06))
 bush("azalea", Blob(1.15, 1.05, .72, e=2.05, lump=.12, mid=.30, seed=12), "mass_m", (150, 58, 15), big=(1, 1.45, 2.1), split=.62, out=(-.05, .02), show=.55, tilt=(.05, .7), coreK=(.88, .95, 1.), coreS=(.34, .50, .80), shade=(.66, 1.12), **WILD)
-bush("shrub-wild", Blob(1.45, 1.35, 1.15, e=1.95, lump=.20, mid=.36, seed=21), "mass_m", (230, 80, 20), big=(1, 1.5, 2.3), size_="M", split=.58, out=(-.09, .03), show=.62, tilt=(.1, .8), coreK=(.82, .93, 1.), coreS=(.30, .48, .78), shade=(.60, 1.14), **WILD)
+
+@part("shrub-wild", size="M", tags="shrub")
+def f(b, lod):
+    """절로 자란 덤불(국수나무, 생강나무 따위): 밑이 비고 가지가 제멋대로 뻗는다"""
+    r = random.Random(5); stems(b, 7, .78, .46, r, .012, lod, "#74624f"); B = Blob(1.45, 1.35, 1.15, e=1.75, lump=.30, mid=.50, seed=21); B.core(b, lod, "mass_m", (.52, .74, .93)[lod], (.20, .38, .72)[lod])
+    dress(b, B, r, (215, 78, 20)[lod], (1, 1.5, 2.3)[lod], split=.54, zmin=.12, out=(-.15, .06), show=.70, tilt=(.1, .9), shade=(.58, 1.16), upward=.42, **WILD)
 
 
 @part("azalea-bloom", size="S", tags="shrub flower")
@@ -466,9 +471,9 @@ def f(b, lod):
     if lod < 2: B.core(b, lod, "mass_m", (.82, .92)[lod], (.42, .55)[lod], col=g)
     else: B.core(b, lod, "mass_m", .98, .95)  # 멀리서는 속까지 꽃빛
     dress(b, B, r, (56, 22, 5)[lod], (1, 1.45, 2.1)[lod], split=.4 if lod < 2 else 1, out=(-.06, .0), show=.45, shade=(.66, 1.05), col=g, **WILD)
-    for i, p in enumerate(spread(B, (104, 40, 14)[lod], .16, 3)):
-        n = B.n(p); t = n.cross(V3((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1)))).normalized(); w = .215*(1, 1.5, 2.4)[lod]*r.uniform(.88, 1.12); k = r.uniform(.78, 1.0)
-        if lod == 0: a = r.uniform(-.4, .4); card(b, "bloom", p+n*r.uniform(-.01, .05), t*math.cos(a)+n*math.sin(a), n*math.cos(a)-t*math.sin(a), w=w, shade=k, warm=r.uniform(-.03, .03), n=B.n, ao=lambda q: min(1, B.ao(q, .55)*1.1), pivot=.5, flip=i % 2, base=.95)
+    for i, p in enumerate(spread(B, (138, 40, 14)[lod], .16, 3)):
+        n = B.n(p); t = n.cross(V3((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1)))).normalized(); w = (.178, .322, .516)[lod]*r.uniform(.88, 1.12); k = r.uniform(.78, 1.0)
+        if lod == 0: a = r.uniform(-.26, .26); card(b, "bloom", p+n*r.uniform(-.012, .032), t*math.cos(a)+n*math.sin(a), n*math.cos(a)-t*math.sin(a), w=w, shade=k, warm=r.uniform(-.03, .03), n=B.n, ao=lambda q: min(1, B.ao(q, .55)*1.1), pivot=.5, flip=i % 2, base=.95)
         else: cap(b, B, "bloom", p, n, t, w, (.03, .02, .03+.03*r.random()), k, 0, lambda q: min(1, B.ao(q, .55)*1.1), i % 2)
 
 
@@ -599,9 +604,9 @@ def f(b, lod):
 @part("fern", size="S", cast=False, tags="grass", far=110)
 def f(b, lod):
     """관중: 깔때기꼴로 벌어진 잎"""
-    r = random.Random(5); n = (11, 8, 5)[lod]
+    r = random.Random(5); n = (12, 9, 5)[lod]
     for i in range(n):
-        a = i*6.283/n+r.uniform(-.15, .15); q = V3((math.cos(a), math.sin(a), 0)); l = r.uniform(.28, .55); w = .27*r.uniform(.88, 1.12)*(1, 1.06, 1.16)[lod]; card(b, "fern", q*.03, UP*math.cos(l)+q*math.sin(l), UP*math.sin(l)-q*math.cos(l), w=w, shade=r.uniform(.78, 1.08), warm=r.uniform(-.04, .10), rows=(4, 2, 1)[lod], bend=.72 if lod < 2 else .3, n=lambda p: V3((p[0]*.8, p[1]*.8, .6)), ao=lambda p: min(1, .55+math.hypot(p[0], p[1])*1.2), two=True, flip=i % 2, nsoft=.8)
+        a = i*6.283/n+r.uniform(-.15, .15); q = V3((math.cos(a), math.sin(a), 0)); l = r.uniform(.22, .62); w = .255*r.uniform(.80, 1.14)*(1, 1.06, 1.17)[lod]; card(b, "fern", q*.03, UP*math.cos(l)+q*math.sin(l), UP*math.sin(l)-q*math.cos(l), w=w, shade=r.uniform(.78, 1.08), warm=r.uniform(-.04, .10), rows=(4, 2, 1)[lod], bend=.72 if lod < 2 else .3, n=lambda p: V3((p[0]*.8, p[1]*.8, .6)), ao=lambda p: min(1, .55+math.hypot(p[0], p[1])*1.2), two=True, flip=i % 2, nsoft=.8)
 @part("crack-weed", size="XS", cast=False, tags="grass", far=30)
 def f(b, lod):
     """이음새 잡초: 길이 40cm 틈을 따라 난 낮은 풀(X 방향)"""
@@ -638,28 +643,31 @@ def f(b, lod):
 @part("leaf-pile", size="XS", cast=False, tags="litter", far=48)
 def f(b, lod):
     """바람에 모인 낙엽: 지름 1m, 가운데가 도톰하다"""
-    r = random.Random(3); flat_patch(b, "litter", (9, 5, 2)[lod], .30, .46*(1, 1.2, 1.7)[lod], (.012, .075), r, shade=(.62, 1.05), tilt=.13, mat="photo")
+    r = random.Random(3); n = (9, 5, 2)[lod]
+    for i in range(n):
+        t = (i+.5)/n*2-1; c = V3((t*.34+r.uniform(-.05, .05), .16*math.sin(t*2.2)+r.uniform(-.13, .13), .014+.05*(1-t*t)*r.random())); g = r.uniform(0, 6.28); q = V3((r.uniform(-1, 1), r.uniform(-1, 1), 0))
+        card(b, "litter", c, (math.cos(g), math.sin(g), r.uniform(-.1, .1)), UP+V3((c.x, c.y*1.6, 0))*.35+q*.12, w=.50*(1, 1.2, 1.5)[lod]*r.uniform(.8, 1.12), shade=r.uniform(.70, 1.08), warm=r.uniform(-.02, .12), n=lambda p, c=c, q=q: UP+V3((p[0]*1.5, p[1]*2, 0))+q*.35, ao=lambda p: .88, pivot=.5, flip=i % 2, base=.97)
 @part("leaf-row", size="XS", cast=False, tags="litter", far=48)
 def f(b, lod):
     """턱 밑에 줄지어 모인 낙엽: X 로 1.2m"""
     r = random.Random(4); n = (7, 4, 2)[lod]
-    for i in range(n): a = r.uniform(0, 6.28); card(b, "litter", ((i+.5)/n*1.1-.55, r.uniform(-.05, .05), .012+.03*r.random()), (math.cos(a), math.sin(a)*.6, .06), (r.uniform(-.1, .1), r.uniform(-.15, .15), 1), w=.32*(1, 1.3, 1.9)[lod]*r.uniform(.8, 1.15), shade=r.uniform(.62, 1.05), n=lambda p: UP, ao=lambda p: .85, pivot=.5, flip=i % 2, mat="photo", base=.97)
+    for i in range(n): a = r.uniform(0, 6.28); card(b, "litter", ((i+.5)/n*1.1-.55, r.uniform(-.05, .05), .012+.03*r.random()), (math.cos(a), math.sin(a)*.6, .06), (r.uniform(-.1, .1), r.uniform(-.15, .15), 1), w=.32*(1, 1.3, 1.9)[lod]*r.uniform(.8, 1.15), shade=r.uniform(.62, 1.05), n=lambda p, q=V3((r.uniform(-.4, .4), r.uniform(-.5, .1), 0)): UP+q, ao=lambda p: .85, pivot=.5, flip=i % 2, base=.97)
 
 
 def bed(id, flower, leaf, lw, fw, H, col, seed):
     @part(id, size="XS", cast=False, tags="flower", far=120)
     def f(b, lod):
         """화단 꽃 한 포기(지름 30cm). 꽃 색은 자리 색"""
-        r = random.Random(seed); g = paint(col); k = (1, 1.27, 1.72)[lod]
-        for i in range((7, 4, 2)[lod]): a = i*GOLD; q = V3((math.cos(a), math.sin(a), 0)); l = r.uniform(.5, 1.0); card(b, leaf, q*.02, UP*math.cos(l)+q*math.sin(l), UP*math.sin(l)-q*math.cos(l), w=lw*k*r.uniform(.85, 1.1), shade=r.uniform(.62, .95), n=lambda p: V3((p[0], p[1], .3)), ao=lambda p: min(1, .5+p[2]*3), two=lod == 0, col=g)
+        r = random.Random(seed); g = paint(col); k = (1, 1.25, 1.52)[lod]
+        for i in range((9, 5, 3)[lod]): a = i*GOLD; q = V3((math.cos(a), math.sin(a), 0)); l = r.uniform(.45, 1.05); card(b, leaf, q*.02, UP*math.cos(l)+q*math.sin(l), UP*math.sin(l)-q*math.cos(l), w=lw*k*r.uniform(.85, 1.1), shade=r.uniform(.70, 1.05), n=lambda p: V3((p[0], p[1], .5)), ao=lambda p: min(1, .5+p[2]*3), two=lod == 0, col=g)
         for i in range((9, 5, 2)[lod]): a = i*GOLD+.5; d = .105*math.sqrt((i+.35)/9)*(1, 1.25, 1.2)[lod]; q = V3((math.cos(a), math.sin(a), 0)); l = .18+d*4.2; o = UP*math.cos(l)+q*math.sin(l); t = UP.cross(q) if i % 2 else q; card(b, flower, q*d+UP*(H*(1-.35*(d/.12)**2)+r.uniform(-.01, .01)), t-o*t.dot(o), o, w=fw*k*r.uniform(.88, 1.1), shade=r.uniform(.82, 1.1), warm=r.uniform(-.04, .04), n=lambda p: V3((p[0]*2, p[1]*2, .4)), ao=lambda p: 1, pivot=.5, flip=i % 2, base=.97)
 
 
-bed("flower-wide", "petal", "sprig_s", .15, .135, .16, "#5c8038", 3)
-bed("flower-mum", "mum", "weed", .20, .125, .20, "#4f7038", 5)
+bed("flower-wide", "petal", "sprig_s", .19, .130, .155, "#5c8038", 3)
+bed("flower-mum", "mum", "weed", .25, .120, .19, "#4f7038", 5)
 
 # 단계를 바꿀 때 밝기가 튀지 않게 하는 보정(선형 배율): 부품 → (0, 1, 2 단계). 가까운 단계의 평균 밝기에 맞춘 값이다(두 단계를 바뀌는 거리에서 찍어 견줌)
-EVEN = {"boxwood": (1, 0.99, 1.1), "boxwood-low": (1, 0.96, 1.19), "euonymus": (1, 0.97, 1.18), "yew": (1, 0.82, 0.74), "azalea": (1, 1.03, 1.23), "shrub-wild": (1, 1.12, 1.31), "azalea-bloom": (1, 0.99, 1.05), "burning-bush": (1, 1.04, 1.13), "shrub-bare": (1, 0.9, 1.06), "hedge-box-a": (1, 1.14, 1.07), "hedge-box-b": (1, 1.08, 0.99), "hedge-leaf-a": (1, 1.06, 1.03), "hedge-leaf-b": (1, 1.04, 0.99), "hedge-bare": (1, 1.07, 1.09), "sasa": (1, 1.03, 0.94), "liriope": (1, 1.2, 1.3), "liriope-bloom": (1, 1.17, 1.2), "silvergrass": (1, 1.04, 1.49), "silvergrass-plume": (1, 1.13, 1.28), "turf-a": (1, 1.08, 1.2), "meadow": (1, 1.38, 1.47), "weed": (1, 1.11, 1.3), "clover": (0.85, 1.4, 1.36), "dandelion": (1, 1.18, 0.45), "fern": (1, 1.04, 0.95), "crack-weed": (1, 0.9, 0.9), "foot-weed": (1, 1.12, 1.14), "ivy": (1, 0.96, 0.92), "ivy-bare": (1, 0.96, 0.87), "kudzu": (1, 1.16, 1.53), "leaf-pile": (1, 0.98, 1.19), "leaf-row": (1, 1.03, 0.89), "flower-wide": (1, 0.98, 1.21), "flower-mum": (1, 1.23, 1.6)}
+EVEN = {"boxwood": (1, 0.99, 1.1), "boxwood-low": (1, 0.96, 1.19), "euonymus": (1, 0.97, 1.18), "yew": (1, 0.82, 0.74), "azalea": (1, 1.03, 1.23), "shrub-wild": (1, 0.98, 1.07), "azalea-bloom": (1, 0.99, 1.05), "burning-bush": (1, 1.04, 1.13), "shrub-bare": (1, 0.9, 1.06), "hedge-box-a": (1, 1.14, 1.07), "hedge-box-b": (1, 1.08, 0.99), "hedge-leaf-a": (1, 1.06, 1.03), "hedge-leaf-b": (1, 1.04, 0.99), "hedge-bare": (1, 1.07, 1.09), "sasa": (1, 1.03, 0.94), "liriope": (1, 1.2, 1.3), "liriope-bloom": (1, 1.17, 1.2), "silvergrass": (1, 1.04, 1.49), "silvergrass-plume": (1, 1.13, 1.28), "turf-a": (1, 1.08, 1.2), "meadow": (1, 1.38, 1.47), "weed": (1, 1.11, 1.3), "clover": (0.85, 1.4, 1.36), "dandelion": (1, 1.18, 0.45), "fern": (1, 1.04, 0.95), "crack-weed": (1, 0.9, 0.9), "foot-weed": (1, 1.12, 1.14), "ivy": (1, 0.96, 0.92), "ivy-bare": (1, 0.96, 0.87), "kudzu": (1, 1.16, 1.53), "leaf-pile": (1, 1, 0.87), "leaf-row": (1, 0.91, 1), "flower-wide": (1, 1.2, 1.2), "flower-mum": (1, 1.23, 1.6)}
 def evened(p, fn):
     def f(b, lod):
         fn(b, lod); g = EVEN.get(p.id, (1, 1, 1))[lod]
