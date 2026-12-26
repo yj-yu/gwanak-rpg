@@ -258,7 +258,7 @@ function* atrium(c){
   for(let i=0;i<n;i++)part("clad",-6.35,3.05,za-(i+.5)*len/n,{size:[len/n-.006,1.56,1],c:0x2a2422,yaw:HP,tilt:[0,-tilt]});
   B(.5,.05,len,dark,-6.17,4.57,zm,no);
   for(let i=0;i<6;i++)part("jet",-6.13,3.86,8.7-i*1.5,{yaw:HP,tilt:[0,-tilt]});
-  const warm=flat(0xffdca8);B(.025,.018,len-.4,warm,-6.44,3.018,zm,no);c.lamp(-6.44,3.03,zm,.03,len-.4,{c:0xffc98a,i:9});
+  const warm=flat(0xffdca8);B(.025,.018,len-.4,warm,-6.44,3.018,zm,no);c.lamp(-6.55,3.015,zm,.14,len-.4,{c:0xffc98a,i:2});
   for(let i=0;i<13;i++)part("rail-bar",-6.02,4.58,za-(i+.5)*len/13,{size:[len/13,.62,1],yaw:HP});
   // 벽 B 의 작은 덩어리
   for(let i=0;i<8;i++)part("clad",X1-.55,3.6,6.8-(i+.5)*.9,{size:[.894,1.3,1],c:0x2a2422,yaw:-HP});B(.52,1.3,7.2,dark,X1-.27,4.25,3.2,no);
@@ -273,7 +273,7 @@ function* atrium(c){
   B(1.55,.06,.06,ply,-7.65,1.07,6.92,no);for(const [z,w] of [[6.9,1.5],[-1.4,.7]])B(w,1.1,.05,ply,X0+w/2,.55,z,no);
   const bed=new T.Shape([[X0,6.88],[-6.92,6.88],[-7.42,1.6],[-7.72,-1.38],[X0,-1.38]].map(p=>new T.Vector2(...p)));c.add(new T.Mesh(new T.ShapeGeometry(bed),c.mat(0x3a2f27,.95,{side:T.DoubleSide})),0,.94,0,{rx:HP,cast:false});
   const green=["plant-fig","plant-palm","plant-snake","plant-fig","plant-snake"];for(let i=0;i<15;i++){const t=(i+.5)/15,z=6.6-t*7.7,edgeX=z>1.6?-6.9-.5*(6.9-z)/5.3:-7.4-.3*(1.6-z)/3,id=green[i%5];part(id,X0+.35+(edgeX-X0-.65)*((i*7%5)/4),.62,z,{c:0x3a2f27,s:id==="plant-palm"?.62:.72+(i%3)*.12,yaw:i*2.4,far:60});}
-  for(const [xa,z0,xb,z1] of [[-6.86,6.9,-7.36,1.6],[-7.36,1.6,-7.66,-1.4]]){const l=Math.hypot(xb-xa,z1-z0),s=B(.02,.02,l,warm,(xa+xb)/2,.03,(z0+z1)/2,{ry:Math.atan2(xa-xb,z0-z1),cast:false});s.name="planter-glow";c.lamp((xa+xb)/2+.03,.06,(z0+z1)/2,.04,l,{c:0xffc98a,i:7,ry:Math.atan2(xa-xb,z0-z1),down:0});}
+  for(const [xa,z0,xb,z1] of [[-6.86,6.9,-7.36,1.6],[-7.36,1.6,-7.66,-1.4]]){const l=Math.hypot(xb-xa,z1-z0),s=B(.02,.02,l,warm,(xa+xb)/2,.03,(z0+z1)/2,{ry:Math.atan2(xa-xb,z0-z1),cast:false});s.name="planter-glow";c.lamp((xa+xb)/2+.08,.03,(z0+z1)/2,.12,l,{c:0xffc98a,i:2.2,ry:Math.atan2(xa-xb,z0-z1),down:0});}
   for(let i=0;i<5;i++)B(.018,.3,.018,dark,-6.96-.09*i,1.24,6.7-i*1.25,no);
   yield;
 
