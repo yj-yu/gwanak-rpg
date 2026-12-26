@@ -25,7 +25,7 @@ function create(dong,label,kind){
   // 작은 전시대, 안내대, 그림 앞
   const px=-2.75,pz=f+3.5,dx=W/2-2.0,dz=b-2.9,az=f+4.55;
   return {
-    dong,light:"atrium-"+era,icon:"🏛️",first:true,batch:true,kits:KITS,bg:0xcfdfe8,far:70,n:label||L("{s}동 로비","Bldg {s} lobby",dong),
+    dong,light:"atrium-"+era,bright:era==="glass"?.88:.95,icon:"🏛️",first:true,batch:true,kits:KITS,bg:0xcfdfe8,far:70,n:label||L("{s}동 로비","Bldg {s} lobby",dong),
     sub:L("1층 로비  작은 전시, {s}","1F lobby  Small exhibit, {s}",translate(ex)),
     h:H,bounds:{x0:-W/2,x1:W/2,z0:f,z1:b},spawn:{x:0,z:b-1.75,yaw:0,cam:.06,pitch:.03},
     cams:[{id:"exhibit",n:ex,pos:[px+1.15,1.5,pz+1.5],look:[px,1.18,pz]},
