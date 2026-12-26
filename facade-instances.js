@@ -10,7 +10,7 @@
     ["#72858a","#48585f","#293c42"],["#d5ddd9","#a2b0b1","#6b8084"],
   ];
   // glass-fx.js 가 반사, 방, 블라인드를 셰이더로 그릴 때는 색조만 칠한다. 밝기는 코팅 반사율로, 색은 틴트로 읽힌다.
-  const plainGlass=["#6f8792","#6f9a92","#3d5059","#94aab4"];
+  const plainGlass=["#6c9093","#6f9a92","#3d5059","#94aab4"];
   function paintGlass(ctx,x,y,w,h,variant){
     if(window.GlassFX&&!GlassFX.off){ctx.fillStyle=plainGlass[variant%4];ctx.fillRect(x,y,w,h);return;}
     const colors=glassColors[variant%4],shine=ctx.createLinearGradient(x,y,x+w*.18,y+h);
