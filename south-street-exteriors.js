@@ -1642,7 +1642,7 @@ function staffApartments(F,Tm,P,minGround,S){
   // A raised threshold meets a short paved approach to the parking lane. Sample
   // the lane end first, then use the very same triangles for drawing and walking.
   const road=window.Roads,oldSurface=road?.surfaceH,oldLift=road?.lift;
-  if(!oldSurface||!oldLift)return {top:highest+2.6,count};
+  if(!oldSurface||!oldLift)return {top:highest+.88,count};
   const origin=at(0,0),north=-12,rows=Array.from({length:12},(_,i)=>north+i).concat(3.15);
   const heights=[];
   for(let i=0;i<=columns;i++){
@@ -1693,7 +1693,7 @@ function staffApartments(F,Tm,P,minGround,S){
   }
   road.surfaceH=(x,z)=>approach(x,z)??oldSurface(x,z);
   road.lift=(x,z)=>{const h=approach(x,z);return h==null?oldLift(x,z):h-G.hAt(x,z);};
-  return {top:highest+2.6,count};
+  return {top:highest+.88,count};
 }
 SPEC["936"].exterior=staffApartments;
 function environmentalSafetyHall(F,Tm,P,ground,S){
