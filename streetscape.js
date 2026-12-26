@@ -16,13 +16,18 @@
    성능: 종류마다 InstancedMesh 하나(그리기 호출 약 20). 자전거, 거치대, 배달 스쿠터는 42m, 가로등은 75m 밖에서 싼 모양으로 바꾼다. 모양과 재질은 street-props.js. 0.5초마다 카메라가 15m 넘게 움직였으면 종류별 거리(가로등 600m, 차 420m,
    작은 소품 260m, 낮음은 줄임) 안의 인스턴스만 앞으로 모아 count 를 줄인다(DistVis 와 같은 거리 숨김을 인스턴스 단위로).
    그림자는 품질 '낮음'이 아닐 때 가로등과 차만. 텍스처는 표지 아틀라스 캔버스 한 장(512x256).
-   ?street=0 끄기(assets.js 의 셔틀 노선 가로등이 대신 나온다). API window.Streetscape { off, ready, stats, layers, ok(x,z,r) } */
+   2026-12-26: 가로등, 볼라드, 표지와 기둥, 시선유도봉은 자리 규칙은 그대로 두고 블렌더 부품(kit/street, kit.js)으로 그린다.
+   묶음을 못 받으면(?kit=0, WebGL1) 아래 옛 모양이 나온다. 맨홀, 분전함 같은 나머지 설비는 kit-street.js 가 이 모듈 뒤에 놓는다.
+   ?street=0 끄기(assets.js 의 셔틀 노선 가로등이 대신 나온다).
+   API window.Streetscape { off, ready, stats, layers, ok(x,z,r,옵션), use(x,z,r), lamps, doors, stalls, rails, kit } */
 (function(){
 "use strict";
 const T=window.THREE;if(!T)return;
 const QS=new URLSearchParams(location.search);
 const API=window.Streetscape={off:QS.get("street")==="0",ready:false,stats:{},layers:{}};
 if(API.off)return;
+/* 부품 상자의 거리 묶음. undefined 받는 중, null 못 씀 */
+let KIT;(window.Kit&&!Kit.off?Kit.load("street"):Promise.resolve(null)).then(f=>{KIT=f||null;},()=>{KIT=null;});
 const MOBILE=!!window.__isMobile||/Android|iPhone|iPad/i.test(navigator.userAgent);
 let LOW=QS.get("gfx")==="low"||MOBILE;
 
@@ -300,7 +305,8 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   // 일반 소품 자리: 차도, 횡단보도, 건물, 물, 보행로 가운데, 출입구 앞, 다른 소품이 아니고 비탈이 심하지 않은 곳
   const flatOK=(x,z,r)=>{const h=gnd(x,z);return Math.abs(gnd(x+r,z)-h)<0.45&&Math.abs(gnd(x-r,z)-h)<0.45&&Math.abs(gnd(x,z+r)-h)<0.45&&Math.abs(gnd(x,z-r)-h)<0.45;};
   const ok=(x,z,r,o={})=>inside(x,z)&&!window.KYUJANGGAK?.inForecourt?.(x,z)&&notRoad(x,z,r)&&!G.buildingAt(x,z,r*0.5+0.15)&&!busy(x,z,r,1|(o.door?0:2)|(o.free?0:4))&&(o.path||!onPath(x,z))&&!inWater(x,z)&&(o.slope||flatOK(x,z,Math.max(0.5,r)));
-  API.ok=(x,z,r)=>ok(x,z,r||0.6);
+  API.ok=(x,z,r,o)=>ok(x,z,r||0.6,o);API.use=(x,z,r)=>mark(x,z,r,1);
+  Object.assign(API,{doors,lamps:[],stalls:[],rails:[],kit:null});
   const ST=API.stats;const cnt=k=>{ST[k]=(ST[k]||0)+1;};
 
   /* 재질, 층 */
@@ -316,14 +322,31 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   const L_bins=layer("bins",prepared.shapes.bins,MAT,{far:FAR_S}),L_bin=layer("bin",prepared.shapes.bin,MAT,{far:FAR_S}),L_vend=layer("vend",prepared.shapes.vend,MAT,{far:FAR_S,colors:true});
   const L_board=layer("board",prepared.shapes.board,MAT,{far:FAR_S}),L_moto=layer("moto",prepared.shapes.moto,MAT,{far:FAR_S-40,colors:true,...lod("moto")}),L_af=layer("aframe",prepared.shapes.aframe,MAT,{far:FAR_S-60});
   const ryOf=(dx,dz)=>Math.atan2(dx,dz);// 앞(+Z)을 (dx,dz)로
-  const sign=(k,x,z,fx,fz,hp)=>{const y=surf(x,z);add(L_pole,x,y,z,0,1,null,hp+0.32);add(L_sign[k],x+fx*0.05,y+hp,z+fz*0.05,ryOf(fx,fz));mark(x,z,0.5,1);cnt("sign_"+k);};
+  /* 부품 상자: 자리마다 방향과 기울기를 아주 조금씩 다르게(자리에서 뽑은 해시라 늘 같다) */
+  const kit=KIT&&Kit.has("street","lamp-8m")?Kit.batch("street"):null;API.kit=kit;
+  const wob=(x,z,k)=>(hash(x+k*1.7,z-k*2.3)-.5)*2;
+  const PLATE={cross:["sign-cross",.36],bump:["sign-bump",.44],limit:["sign-speed30",.33],nosmoke:["sign-nosmoke",.25]};// 판, 판 가운데에서 기둥 끝까지
+  const sign=(k,x,z,fx,fz,hp)=>{const y=surf(x,z),yaw=ryOf(fx,fz);
+    if(kit&&k==="bus")kit.put("sign-bus",x,y,z,{yaw,far:320});
+    else if(kit){const [id,top]=PLATE[k],o={yaw:yaw+wob(x,z,1)*.04,wall:1,far:300};
+      kit.put("sign-post",x,y,z,{size:[.1,hp+top,1],far:300});kit.put(id,x,y+hp,z,o);kit.put("sign-back",x,y+hp,z,o);}
+    else{add(L_pole,x,y,z,0,1,null,hp+0.32);add(L_sign[k],x+fx*0.05,y+hp,z+fz*0.05,yaw);}
+    mark(x,z,0.5,1);cnt("sign_"+k);};
+  const bollard=(x,y,z)=>{if(kit)kit.put("bollard-steel",x,y,z,{far:170,yaw:hash(x,z)*6.28,tilt:[wob(x,z,2)*.008,wob(x,z,3)*.008]});else add(L_boll,x,y,z,0);};
 
   /* ── 1. 가로등 ── */
   const CH=R.chains?R.chains():[],RUNS=R.runs?R.runs():[],CW=R.crossings?R.crossings():[];
   const nearCW=(x,z,r)=>CW.some(o=>Math.abs(o.x-x)<r+o.length/2&&Math.abs(o.z-z)<r+o.length/2&&Math.hypot(o.x-x,o.z-z)<r+o.length/2);
   const lamp=(tall,x,z,ux,uz)=>{// ux,uz: 차도 쪽 단위 벡터(팔 방향)
-    const y=surf(x,z),ry=ryOf(ux,uz);add(tall?L_lampT:L_lampS,x,y,z,ry);const al=tall?1.72:1.05,hy=tall?7.71:5.78;add(L_glow,x+ux*al,y+hy,z+uz*al,ry);mark(x,z,0.6,1);cnt(tall?"lampTall":"lampShort");};
-  const lampOK=(x,z)=>inside(x,z)&&!R.animalStair?.contains(x,z,.60)&&!G.buildingAt(x,z,0.6)&&!R.isRoad(x,z)&&!R.isCrosswalk(x,z)&&!(OCC[oi(x,z)]&16)&&!busy(x,z,1.2,1|2|4)&&!inWater(x,z)&&!nearCW(x,z,2.5);
+    const y=surf(x,z),ry=ryOf(ux,uz);API.lamps.push({x,y,z,ux,uz,ry,tall});
+    // 주요 도로는 밝은 회색, 학교 안 길은 짙은 회색, 자하연 둘레는 밤색(사진 기록)
+    if(kit)kit.put(tall?"lamp-8m":"lamp-6m",x,y,z,{far:620,yaw:ry+wob(x,z,1)*.02,tilt:[wob(x,z,2)*.005,wob(x,z,3)*.005],c:Math.hypot(x-95,z-150)<85?0x5d4838:tall?0x8b9296:0x444b50});
+    else add(tall?L_lampT:L_lampS,x,y,z,ry);
+    const al=tall?1.72:1.05,hy=tall?7.71:5.78;add(L_glow,x+ux*al,y+hy,z+uz*al,ry);mark(x,z,0.6,1);cnt(tall?"lampTall":"lampShort");};
+  // 정문 광장, 운동장, 랜드마크 광장은 그 모듈이 옛 InstancedMesh 의 행렬을 지워 비운다. 부품 상자 인스턴스에는 그 치우기가 닿지 않아 처음부터 놓지 않는다
+  const PADS=(window.SportsPads?.pads||[]).filter(p=>p.P).map(p=>{const X=p.P.map(q=>q[0]),Z=p.P.map(q=>q[1]);return {P:p.P,b:[Math.min(...X),Math.min(...Z),Math.max(...X),Math.max(...Z)]};});
+  const shut=(x,z)=>!!window.GatePlaza?.onPaving?.(x,z,.2)||PADS.some(p=>x>p.b[0]&&x<p.b[2]&&z>p.b[1]&&z<p.b[3]&&pip(x,z,p.P))||window.Landmarks?.plazaFloor?.(x,z)!=null;
+  const lampOK=(x,z)=>inside(x,z)&&!shut(x,z)&&!R.animalStair?.contains(x,z,.60)&&!G.buildingAt(x,z,0.6)&&!R.isRoad(x,z)&&!R.isCrosswalk(x,z)&&!(OCC[oi(x,z)]&16)&&!busy(x,z,1.2,1|2|4)&&!inWater(x,z)&&!nearCW(x,z,2.5);
   const covered=new Map();// 사슬 id → 인도가 있는 s 구간들
   for(const Rn of RUNS){const P=Rn.pts;if(!P||P.length<2)continue;const cid=Rn.c.id;(covered.get(cid)||covered.set(cid,[]).get(cid)).push([P[0].s,P[P.length-1].s]);
     const major=P.filter(q=>q.major).length>P.length/2,SP=major?30:26,ph=Rn.side>0?0:SP/2;
@@ -364,20 +387,21 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
       // At an oblique zebra the two kerb landings lie at different stations along the road.
       const [bankX,bankZ]=o.banks[side>0?1:0];
       const ex=bankX+nx*side*.55,ez=bankZ+nz*side*.55;
-      for(const k of [1,-1]){const bx=ex+tx*k*(o.width/2+0.35),bz=ez+tz*k*(o.width/2+0.35);if(R.isSidewalk(bx,bz)&&!R.isRoad(bx,bz)&&!busy(bx,bz,0.3,1|4)&&!G.buildingAt(bx,bz,0.2)){add(L_boll,bx,surf(bx,bz),bz,0);mark(bx,bz,0.35,1);cnt("bollard");}}
+      for(const k of [1,-1]){const bx=ex+tx*k*(o.width/2+0.35),bz=ez+tz*k*(o.width/2+0.35);if(R.isSidewalk(bx,bz)&&!R.isRoad(bx,bz)&&!busy(bx,bz,0.3,1|4)&&!G.buildingAt(bx,bz,0.2)){bollard(bx,surf(bx,bz),bz);mark(bx,bz,0.35,1);cnt("bollard");}}
       // 표지: 이 쪽 차로(진행 방향 오른쪽 = +n 쪽은 +t 방향으로 달림)로 다가오는 차가 보도록, 횡단보도 앞쪽 연석
       const dirT=side;const sx=ex+nx*side*0.2-tx*dirT*(o.width/2+1.6),sz=ez+nz*side*0.2-tz*dirT*(o.width/2+1.6);
       if(!R.isRoad(sx,sz)&&!R.isCrosswalk(sx,sz)&&!G.buildingAt(sx,sz,0.3)&&!busy(sx,sz,0.6,1|4))sign("cross",sx,sz,-tx*dirT,-tz*dirT,2.45);}}
 
   for(const [x,z] of R.libraryArrivalBollards||[]){
-    add(L_boll,x,R.vehH(x,z),z,0);
+    bollard(x,R.vehH(x,z),z);
     mark(x,z,.20,1);cnt("bollard");
   }
   // The east parking strip and the west edge of the zebra are both protected
   // by red flexible posts in the August 2026 drive-through (panoramas 3441/3443).
   const posts=layer("delineator",prepared.shapes.delineator,MAT,{far:FAR_S});
+  const post=(x,z)=>{const y=R.vehH(x,z);if(kit)kit.put("delineator",x,y,z,{far:210,yaw:hash(x,z)*6.28,c:0xd8431f,tilt:[wob(x,z,2)*.03,wob(x,z,3)*.03]});else add(posts,x,y,z,0);};
   for(const [x,z] of [[129.1,-438.3],[133.1,-438.5],[137.1,-438.7],[141.1,-439.3],[145.1,-440.0]]){
-    add(posts,x,R.vehH(x,z),z,0);mark(x,z,.14,1);
+    post(x,z);mark(x,z,.14,1);
   }
   const engineeringCrossing=CW.find(o=>o.site==="301");
   if(engineeringCrossing){
@@ -388,7 +412,7 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
         const along=(i-3.5)*1.35+(east ? .3 : 0);
         const t=east ? .5+Math.max(0,along-2.6)*.5/bankDistance : .85;
         const px=x+t*(bx-x)+dir[0]*along,pz=z+t*(bz-z)+dir[1]*along;
-        add(posts,px,R.vehH(px,pz),pz,0);
+        post(px,pz);
         mark(px,pz,.15,1);
       }
     }
@@ -408,7 +432,9 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   const roadSign=(k,c0x,c0z,tx,tz,h,dirT,back)=>{// 진행 방향 dirT(+1/-1) 차로의 오른쪽 길가, 대상에서 back m 앞
     const nx=-tz,nz=tx;for(const extra of [0.7,1.4,2.2]){const x=c0x-tx*dirT*back+nx*dirT*(h+extra),z=c0z-tz*dirT*back+nz*dirT*(h+extra);
       if(inside(x,z)&&!R.isRoad(x,z)&&!R.isCrosswalk(x,z)&&!G.buildingAt(x,z,0.3)&&!busy(x,z,0.6,1|2|4)&&!inWater(x,z)){sign(k,x,z,-tx*dirT,-tz*dirT,2.3);return true;}}return false;};
-  for(const b of (R.bumps?R.bumps():[])){yield;for(const d of [1,-1])roadSign("bump",b.x,b.z,b.tx,b.tz,b.h,d,25);}
+  // 기록된 방지턱과 고원식 횡단보도(Roads.trafficCalming). 일방통행은 차가 오는 쪽만
+  for(const b of (R.trafficCalming?R.trafficCalming():[])){yield;const a=R.roadAt(b.x,b.z);if(!a||!inside(b.x,b.z))continue;const l=Math.hypot(a.tx,a.tz)||1;
+    for(const d of [1,-1])if(!a.oneway||Math.sign(a.oneway)===d)for(const back of [25,20,30])if(roadSign("bump",b.x,b.z,a.tx/l,a.tz/l,a.half,d,back))break;}
   for(const c of CH){const a0=c.S[Math.floor(c.S.length/2)].a;if(!a0.major||!a0.camp||c.len<120)continue;
     for(let s=60,i=0;s<c.len-40;s+=350,i++){yield;const p=atC(c,s);if(nearCW(p.x,p.z,10))continue;roadSign("limit",p.x,p.z,p.tx,p.tz,p.a.h,i%2?-1:1,0);}}
 
@@ -418,7 +444,7 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
       const ex=p.x+p.nx*side*(h+0.35),ez=p.z+p.nz*side*(h+0.35),road=R.vehH(p.x+p.nx*side*(h-0.3),p.z+p.nz*side*(h-0.3));
       const drop=road-gnd(p.x+p.nx*side*(h+3),p.z+p.nz*side*(h+3));
       if(drop<1.1||R.animalStair?.contains(ex,ez,2.1)||nearCW(ex,ez,3)||G.buildingAt(ex,ez,0.5)||R.isRoad(p.x+p.nx*side*(h+0.9),p.z+p.nz*side*(h+0.9))){run=0;continue;}
-      add(L_rail,ex,road,ez,Math.atan2(-p.tz,p.tx));mark(ex,ez,1.0,1);cnt("rail");run++;}}}
+      add(L_rail,ex,road,ez,Math.atan2(-p.tz,p.tx));API.rails.push([ex,ez]);mark(ex,ez,1.0,1);cnt("rail");run++;}}}
 
   /* ── 5. 정류장: 쉼터 옆 쓰레기통, 정류장 표지 ── */
   for(const sh of A.shelters||[]){yield;const ry=sh.rotation.y,fx=Math.sin(ry),fz=Math.cos(ry),tx=Math.cos(ry),tz=-Math.sin(ry),x0=sh.position.x,z0=sh.position.z;mark(x0,z0,2.2,1);
@@ -469,7 +495,7 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
         const cx=Aq[0]+tx*(s+1.25)+nx*2.75,cz=Aq[1]+tz*(s+1.25)+nz*2.75;const ex=Aq[0]+tx*(s+1.25)+nx*5.3,ez=Aq[1]+tz*(s+1.25)+nz*5.3;
         if(!pip(cx,cz,P)||!pip(ex,ez,P)||inSkip(cx,cz)||G.buildingAt(cx,cz,1.2))continue;
         const ra=R.roadAt&&R.roadAt(cx,cz);if(ra&&(ra.major||ra.half>2.9))continue;// 주차통로(폭 5m)가 아닌 차도 위 칸
-        if(busy(cx,cz,1.3,1|2))continue;lots.push({x:cx,z:cz,ry:ryOf(nx,nz)+(hash(cx,cz)<0.5?0:Math.PI)});}}}
+        if(busy(cx,cz,1.3,1|2))continue;lots.push({x:cx,z:cz,ry:ryOf(nx,nz)+(hash(cx,cz)<0.5?0:Math.PI)});API.stalls.push({x:cx,z:cz,nx,nz,lot:ar});}}}
   const occK=LOW?0.4:0.65;const cars=lots.filter(q=>hash(q.x+0.5,q.z-0.5)<occK);for(const q of cars)mark(q.x,q.z,1.3,1);ST.stalls=lots.length;ST.cars=cars.length;
 
   for(const L of LAYERS)if(!L.mesh){yield;mountLayer(root,L,G.camera);}
@@ -488,7 +514,7 @@ let waited=0;
   if(!G||!G.scene||!G.D||!G.NODES||!A||!A.ready||!R||(!R.ready&&!R.off)){if(waited<1200)return setTimeout(wait,250);return;}
   if(R.off||R.error||!R.chains){API.error="roads";return;}
   const others=(!window.Landmarks||Landmarks.ready||Landmarks.off)&&(!window.ZoneAssets||ZoneAssets.ready||ZoneAssets.off);
-  if(!others&&waited<100)return setTimeout(wait,250);
+  if((!others||KIT===undefined)&&waited<100)return setTimeout(wait,250);
   const go=()=>{
     const prepared=preparation||prepare(G.D),steps=build(G,prepared);
     let placementMs=0;
