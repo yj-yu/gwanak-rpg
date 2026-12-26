@@ -38,17 +38,18 @@ function* place(b,e,J){
 async function start(){
   const G=window.__g,[fam,text]=await Promise.all([Kit.load(FAM),read()]);if(!fam||!text){API.off=true;API.ready=true;return;}
   const line=text.split("\n"),J=JSON.parse(line[0]);fam.grow?.(fam.n+J.n);// 자리 표를 한 번에 잡아 되풀이해 늘리지 않는다
-  const near=(b,x,z)=>b&&Math.hypot(b.c[0]-x,b.c[1]-z)<1.5;
-  J.b.forEach(([i,d,x,z,t],k)=>{let b=G.B[i];if(!near(b,x,z))b=G.B.find(q=>near(q,x,z));
-    if(!b||Math.abs(b.top-t/100)>1.2){API.stats.skipped.push(d||i);return;}// 모양이 바뀐 건물에는 붙이지 않는다
-    list.push({b,id:d||i,line:line[k+1],batch:null,gone:false,job:null});});
-  API.list=list;let left=list.length;const done=()=>{if(--left<=0){API.ready=true;dispatchEvent(new CustomEvent("kitfacade:ready"));}};if(!left){API.ready=true;return;}
-  for(const e of list){e.job=place(e.b,e,J);
+  const near=(b,x,z)=>b&&Math.hypot(b.c[0]-x,b.c[1]-z)<1.5,wait=[],miss=[];
+  J.b.forEach(([i,d,x,z,t],k)=>{let b=G.B[i];if(!near(b,x,z))b=G.B.find(q=>near(q,x,z));if(b)wait.push({b,id:d||i,top:t/100,line:line[k+1],batch:null,gone:false,job:null});else miss.push(d||i);});
+  Object.defineProperty(API.stats,"skipped",{enumerable:true,get:()=>miss.concat(wait.map(e=>e.id))});API.list=list;let left=0,calm=0;
+  const go=e=>{left++;list.push(e);e.job=place(e.b,e,J);
     const step=deadline=>{const t=performance.now();try{for(;;){if(e.job.next().done){e.job=null;break;}if(performance.now()>=deadline)break;}}catch(x){console.warn("KitFacade",e.id,x);e.job=null;}
-      const ms=performance.now()-t;API.stats.ms+=ms;API.stats.steps++;if(ms>8)API.stats.slow++;if(ms>API.stats.max)API.stats.max=ms;if(!e.job){e.line=null;done();return true;}return false;};
+      const ms=performance.now()-t;API.stats.ms+=ms;API.stats.steps++;if(ms>8)API.stats.slow++;if(ms>API.stats.max)API.stats.max=ms;if(!e.job){e.line=null;left--;return true;}return false;};
     if(window.BuildQueue?.slices)BuildQueue.slices("kit-facade "+e.id,step,()=>{const p=G.P||G.camera.position;return 200+Math.hypot(e.b.c[0]-p.x,e.b.c[1]-p.z);});// 창과 벽 조각이 먼저 서게 뒤로 민다
-    else{const run=()=>{if(!step(performance.now()+3))requestAnimationFrame(run);};run();}
-  }
+    else{const run=()=>{if(!step(performance.now()+3))requestAnimationFrame(run);};run();}};
+  // 구역 모듈은 저마다 늦게 벽을 다시 짓는다. 지붕 높이가 자료와 같아진 건물부터 붙이고, 끝내 다르면(모양이 바뀐 건물) 붙이지 않는다
+  const look=()=>{for(let i=0;i<wait.length;)if(Math.abs(wait[i].b.top-wait[i].top)<=1.2)go(wait.splice(i,1)[0]);else i++;
+    if(!wait.length&&!left||(calm=!left&&(!window.IdleMods||IdleMods.done.length>=IdleMods.list.length)?calm+1:0)>15){if(!API.ready){API.ready=true;dispatchEvent(new CustomEvent("kitfacade:ready"));}if(!wait.length)clearInterval(timer);}};
+  const timer=setInterval(look,1000);look();
   setInterval(()=>{for(const e of list){const gone=!!(e.b.collapsed||e.b.ch);if(gone!==e.gone&&e.batch){e.gone=gone;e.batch.show(!gone);}}},400);
 }
 (function wait(n){const G=window.__g;if(G&&G.B&&G.scene&&(window.BUILDINGS?.ready||window.BUILDINGS?.off||n>60)){start().catch(x=>{console.warn("KitFacade",x);API.error=String(x);API.ready=true;});return;}if(n<400)setTimeout(()=>wait(n+1),500);})(0);

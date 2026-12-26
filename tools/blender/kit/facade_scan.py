@@ -200,7 +200,14 @@ class Wall:
         if c.size == 0 or (c == 1).mean() < share or (occ and self.occ[s].any()): return None
         if (self.gap[s] < need).mean() > .02: return None  # 바로 앞이 다른 벽이나 물건으로 막힘
         z = self.D[s][c == 1]; m = float(np.median(z))
-        return m if (np.abs(z-m) < tol).mean() >= share else None
+        if (np.abs(z-m) < tol).mean() < share: return None
+        return None if need < .5 and not self.even(s) else m
+
+    def even(self, s):
+        """납작하게 붙는 것(표지, 함, 루버)의 자리는 한 가지 면이어야 한다: 창 위 짙은 그늘 띠나 두 재질의 경계에 걸치지 않게"""
+        q = self.rgb[s[0].start//4:max(s[0].start//4+1, (s[0].stop+3)//4), s[1].start//4:max(s[1].start//4+1, (s[1].stop+3)//4)].reshape(-1, 3) @ np.array([.213, .715, .072], np.float32)
+        if q.size < 4: return True
+        m = float(np.median(q)); return ((q < m*.30) | (q > m*3.5+.05)).mean() < .10
 
     def tone(self, s):
         """구간의 평균 색(선형). 색은 4화소마다 있다"""

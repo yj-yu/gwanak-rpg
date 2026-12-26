@@ -111,16 +111,31 @@ class Site:
             w.ent = [(q["u0"]-1.8, q["u1"]+1.8) for q in w.win if q["v1"]-q["v0"] > 1.9 and q["u1"]-q["u0"] > 1.1 and q["v0"] < self.ground(w, q["u0"], q["u1"], 0, .5)[1]+.4]  # 바닥까지 내려온 유리문 둘레: 설비를 두지 않는다
             if w.doorDist < 12: w.ent.append((w.doorU-2.4, w.doorU+2.4))
             for q in w.pw:
-                q["f"] = self.ground(w, q["u0"], q["u1"], 0, .5)[1]; s = w.rect(q["u0"]-.12, q["u1"]+.12, q["v0"]-.35, q["v0"]-.12); c = w.C[s] == 1; q["wall"] = float(np.median(w.D[s][c])) if c.mean() > .7 else None
+                q["f"] = self.ground(w, q["u0"], q["u1"], 0, .5)[1]; q["wall"] = None; u0, u1, v0, v1 = q["u0"], q["u1"], q["v0"], q["v1"]; q["glass"] = (u0, u1, v0, v1)
+                for box in ((u0-.12, u1+.12, v0-.65, v0-.30), (u0-.12, u1+.12, v0-.35, v0-.12), (u0-.55, u0-.25, v0, v1), (u1+.25, u1+.55, v0, v1)):
+                    s = w.rect(*box); c = w.C[s] == 1
+                    if c.size and c.mean() > .7: q["wall"] = float(np.median(w.D[s][c])); break
+                if q["wall"] is None or q["d"] > q["wall"]-.05: continue
+                # 들어간 창: 창틀까지 넓혀 진짜 뚫린 자리를 찾는다(창대석과 방범창이 틀 위에 걸치지 않게)
+                def deep(*box): s = w.rect(*box); return w.D[s].size > 0 and float(np.median(w.D[s])) < q["wall"]-.035
+                for _ in range(7):
+                    if deep(u0+.1, u1-.1, v0-.05, v0): v0 -= .05
+                    if deep(u0+.1, u1-.1, v1, v1+.05): v1 += .05
+                    if deep(u0-.05, u0, v0+.1, v1-.1): u0 -= .05
+                    if deep(u1, u1+.05, v0+.1, v1-.1): u1 += .05
+                q.update(u0=u0, u1=u1, v0=v0, v1=v1)
 
     def busy(self, w, u0, u1): return any(a < u1 and u0 < b for a, b in w.ent)
 
     # ── 입구 ─────────────────────────
-    def digits(self, w, u, v, d, k=1.):
-        """동 번호 판과 숫자"""
-        t = self.dong; n = len(t); st = .115; self.put(w, "num-plate", u, v, d)
-        for i, ch in enumerate(t): self.put(w, "dash" if ch == "-" else "d"+ch, u+(i-(n-1)/2)*st, v+.065, d+.0186)
+    def digits(self, w, u, v, d):
+        """동 번호 판과 숫자. 네다섯 글자는 판 안에 들게 줄인다"""
+        t = self.dong; n = len(t); k = {4: .88, 5: .76}.get(n, 1); st = .115*k; self.put(w, "num-plate", u, v, d)
+        for i, ch in enumerate(t): self.put(w, "dash" if ch == "-" else "d"+ch, u+(i-(n-1)/2)*st, v+.065+.085*(1-k), d+.0186, k=0 if k == 1 else k)
 
+    def busy(self, w, u0, u1): return any(a < u1 and u0 < b for a, b in w.ent)
+
+    # ── 입구 ─────────────────────────
     def entrance(self):
         R = self.R; ws = sorted((w for w in self.walls if w.main), key=lambda w: w.doorDist)
         self.door = None
@@ -443,6 +458,24 @@ class Site:
                     for j in range(n): self.put(w, "ac-vrf", u+(j-(n-1)/2)*1.36, f, d+.68, c=R.choice((None, 0xf2efe6)))
                     w.mark(u-.7*n, u+.7*n, f-.2, f+1.85); break
 
+    def pane(self, w, q):
+        """창 유리 가운데 여닫는 칸 하나(맨 아랫줄에서 고른다)"""
+        g0, g1, h0, h1 = q["glass"]; s = w.rect(g0, g1, h0, h1); G = w.C[s] == 2
+        if G.size == 0: return None
+        def spans(m, lo, hi):
+            out = []; i = 0
+            while i < len(m):
+                j = i
+                while j < len(m) and m[j]: j += 1
+                if lo <= (j-i)*RES <= hi: out.append((i, j))
+                i = j+1
+            return out
+        rows = spans(G.mean(1) > .55, .55, 2.0)
+        if not rows: return None
+        r = rows[0]; cols = spans(G[r[0]:r[1]].mean(0) > .6, .4, 1.5)
+        if not cols: return None
+        c = self.R.choice(cols); return g0+c[0]*RES, g0+c[1]*RES, h0+r[0]*RES, h0+r[1]*RES
+
     # ── 창 둘레 ─────────────────────────
     def runs(self, w):
         """같은 높이로 붙어 있는 창은 한 줄로 묶는다(창대석 하나). 사이에 기둥이 튀어나오면 나눈다"""
@@ -456,31 +489,32 @@ class Site:
         return out
 
     def windows(self):
-        R = self.R; stone = self.glassy < .62; sc = R.choice((0x8d9294, 0x74797c)) if float(self.color @ np.array([.213, .715, .072])) < .035 and not self.brick else 0xffffff if not self.brick else R.choice((0xffffff, 0xf2ece0, 0xe4e6e6)); guard = self.rec.get("guard") or (self.old >= .4 and R.random() < (.85 if self.dorm else .5)); drip = self.old >= 1 and R.random() < .30; shade = .4 <= self.old and R.random() < .10
+        R = self.R; stone = self.glassy < .62; sc = R.choice((0x8d9294, 0x74797c)) if float(self.color @ np.array([.213, .715, .072])) < .035 and not self.brick else 0xffffff if not self.brick else R.choice((0xffffff, 0xf2ece0, 0xe4e6e6)); guard = self.rec.get("guard") or (self.old >= .4 and R.random() < (.85 if self.dorm else .5)); drip = self.old >= 1 and R.random() < .30; shade = .4 <= self.old and not self.dorm and (self.b["fl"] or 1) <= 5 and R.random() < .12
         shut = R.choice((1, 2, 3)) if self.old >= .4 and not self.dorm and R.random() < (.4 if self.dong in WORK else .12) else 0; shc = R.choice((0xffffff, 0xcfd3cf, 0xb8c2b8, 0xc9bda8))
         for w in self.walls:
             for q in self.runs(w):  # 창대석과 물끊기. 이미 창턱이 있으면 놔둔다
                 u0, u1, v0, v1, d = q["u0"], q["u1"], q["v0"], q["v1"], q["wall"]; wd = u1-u0; uc = (u0+u1)/2; low = v0-q["f"]
-                s = w.rect(u0+.1, u1-.1, v0-.12, v0-.01); q["has"] = has = (float(np.percentile(w.D[s], 90))-d if w.D[s].size else 1) > .018 or w.occ[s].any()
+                s = w.rect(u0+.1, u1-.1, v0-.16, v0); q["has"] = has = (float(np.percentile(w.D[s], 90))-d if w.D[s].size else 1) > .018 or w.occ[s].any()
                 if stone and self.old >= .4 and not has and .25 < low < 24 and v1-v0 < 3: self.put(w, "sill", uc, v0+.004, d, (wd+.12, 1, 1), sc, far=130)
                 s = w.rect(u0, u1, v1+.01, v1+.12); a = w.D[s]
                 if drip and low < 7.5 and a.size and float(a.max())-d < .015 and v1+.1 < w.H*RES: self.put(w, "drip", uc, v1+.02, d, (wd+.06, 1, 1), far=70)
             for q in w.pw:
                 if q["wall"] is None: continue
                 u0, u1, v0, v1, d = q["u0"], q["u1"], q["v0"], q["v1"], q["wall"]; wd = u1-u0; uc = (u0+u1)/2; low = v0-q["f"]
-                s = w.rect(u0+.1, u1-.1, v0-.12, v0-.01); has = (float(np.percentile(w.D[s], 90))-d if w.D[s].size else 1) > .018
+                s = w.rect(u0+.1, u1-.1, v0-.16, v0); has = (float(np.percentile(w.D[s], 90))-d if w.D[s].size else 1) > .018
                 if shut and w.role == "back" and .5 < low < 2.4 and .7 < wd < 2.7 and .5 < v1-v0 < 2.2 and not has and q["fill"] > .9 and w.gap[w.rect(u0, u1, v0, v1)].min() > .6 and R.random() < .5:  # 창고와 기계실 창은 덧문을 닫아 둔다
-                    n = max(2, round(wd/.62)); g = wd/n; shut -= 1
-                    for i in range(n): self.put(w, "win-shutter", u0+g*(i+.5), v0+.005, d, (g-.008, v1-v0-.01, 1), shc)
+                    n = max(2, round(wd/.62)); g = (wd+.08)/n; shut -= 1
+                    for i in range(n): self.put(w, "win-shutter", u0-.04+g*(i+.5), v0+.005, d, (g-.008, v1-v0-.01, 1), shc)
                     w.mark(u0, u1, v0, v1); continue
                 if guard and .35 < low < 2.3 and w.role != "front" and wd < 6 and v1-v0 < 2.4 and not has:
                     n = max(1, round(wd/1.6)); g = wd/n
                     if w.blank(u0-.07, u0-.02, v0+.1, v1-.1, tol=.04, share=.85) is not None and w.blank(u1+.02, u1+.07, v0+.1, v1-.1, tol=.04, share=.85) is not None:
                         for i in range(n): self.put(w, "guard", u0+g*(i+.5), v0, d, (g-(.05 if n > 1 else 0), v1-v0, 1))
-                # 방충망: 깊이가 있는 미닫이창 한 짝
+                # 방충망: 깊이가 있는 미닫이창의 유리 한 칸에 꼭 맞게
                 rec = d-q["d"]
-                if .07 < rec < .5 and wd < 4.2 and .8 < v1-v0 < 2.3 and low < 13 and R.random() < (.20 if self.dorm else .13*self.old):
-                    n = max(2, round(wd/.9)); g = wd/n; i = R.randrange(n); h = (v1-v0) if v1-v0 < 1.5 else (v1-v0)*.62; self.put(w, "screen", u0+g*(i+.5), v0+.05, q["d"]+.012, (g-.05, h-.08, 1), far=60)
+                if .07 < rec < .5 and wd < 4.4 and .8 < v1-v0 < 3 and low < 13 and R.random() < (.20 if self.dorm else .13*self.old):
+                    p = self.pane(w, q)
+                    if p: self.put(w, "screen", (p[0]+p[1])/2, p[2]+.005, q["d"]+.012, (p[1]-p[0]-.01, p[3]-p[2]-.01, 1), far=60)
                 if shade and w.n[1] > .5 and low > 2.5 and 1.4 < wd < 7 and w.blank(u0, u1, v1+.05, v1+.3) is not None: self.put(w, "shade", uc, v1+.18, d, (wd+.3, 1, 1)); w.mark(u0, u1, v1, v1+.35)
 
     # ── 환기구와 작은 것 ─────────────────────────
@@ -545,6 +579,7 @@ class Site:
                 if C.size == 0 or (C == 1).mean() < .95: ok.append(None); continue
                 m = float(np.median(D)); below = w.rect(u0, u1, t-1.0, t-.5); wall = float(np.median(w.D[below])); a, b = w.tone(s), w.tone(below)
                 ok.append((round(t, 2), m) if abs(m-wall) < .02 and float(D.max())-m < .02 and np.abs(a-b).max() < .10+.25*b.max() else None)
+            if sum(o is not None for o in ok) < n*.8: continue  # 토막 난 두겁은 어색하다
             i = 0
             while i < n:
                 if ok[i] is None: i += 1; continue
