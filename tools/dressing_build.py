@@ -41,7 +41,7 @@ def seen_roads():
         except Exception:pass
     return o
 WIDTH=seen_roads()
-SEG=[(p[i],p[i+1],WIDTH[k]['half'] if k in WIDTH else WD[r['t']]) for k,r in enumerate(D['r']) if r['t'] in WD and not r.get('tu') for p in [r['p']] for i in range(len(p)-1)]
+SEG=[(p[i],p[i+1],WIDTH[k]['half'] if k in WIDTH else WD[r['t']]) for k,r in enumerate(D['r']) if r['t'] in WD and not r.get('tu') for p in [WIDTH.get(k,{}).get('p') or r['p']] for i in range(len(p)-1)]
 def road(x,z,pad=0):
     return any(sd(x,z,a,b)<w+pad for a,b,w in SEG if min(a[0],b[0])-9<=x<=max(a[0],b[0])+9 and min(a[1],b[1])-9<=z<=max(a[1],b[1])+9)
 DS={b['d'] for b in D['b']}
@@ -58,6 +58,17 @@ PARTS=parts()
 col=lambda c:c is None or isinstance(c,str) and re.fullmatch('#[0-9a-fA-F]{6}',c) is not None
 num=lambda *v:all(isinstance(q,(int,float)) and not isinstance(q,bool) and math.isfinite(q) for q in v)
 poly=lambda P,n:isinstance(P,list) and len(P)>=n and all(isinstance(q,list) and len(q)==2 and num(*q) for q in P)
+def joints():
+    n={}
+    for r in D['r']:
+        for i,q in enumerate(r['p']):k=(round(q[0]*2),round(q[1]*2));n[k]=n.get(k,0)+1
+    return n
+JOINT=joints()
+def moved(q):
+    """옮긴 중심선이 갈림길과 양 끝을 그대로 지나는지. 어긋나면 이유를 돌려준다"""
+    o=D['r'][q['r']]['p'];k=lambda c:(round(c[0]*2),round(c[1]*2));have={k(c) for c in q['p']}
+    miss=[c for i,c in enumerate(o) if (i in (0,len(o)-1) or JOINT[k(c)]>1) and k(c) not in have]
+    return f'갈림길 점이 빠짐 r{q["r"]} {miss[:4]}' if miss else None
 def check(J,size):
     """형식 오류 목록, 뺄 항목 목록을 돌려준다. 뺄 항목은 J 에서 지운다"""
     err=[];drop=[]
@@ -90,7 +101,7 @@ def check(J,size):
     keep('walls',lambda w:w['t'] in WT and .15<=w['h']<=12 and poly(w['p'],2) and col(w.get('c')) and w.get('top','auto') in TOP and (not w.get('fence') or fence(w['fence'])),none)
     keep('fences',lambda w:poly(w['p'],2) and fence(w),line)
     keep('cut',lambda c:c['k'] and set(c['k'])<=set(CUT) and poly(c['p'],2) and .5<=c.get('w',3)<=20,none)
-    keep('roads',lambda q:isinstance(q['r'],int) and 0<=q['r']<len(D['r']) and D['r'][q['r']]['t'] in WD and 1.5<=q['half']<=12 and all(0<=q.get(k,0)<=8 for k in ('left','right')) and 0<=q.get('lanes',0)<=8 and 0<=q.get('parking',0)<=3,none)
+    keep('roads',lambda q:isinstance(q['r'],int) and 0<=q['r']<len(D['r']) and D['r'][q['r']]['t'] in WD and 1.5<=q['half']<=12 and all(0<=q.get(k,0)<=8 for k in ('left','right')) and 0<=q.get('lanes',0)<=8 and 0<=q.get('parking',0)<=3 and (not q.get('p') or poly(q['p'],2)),lambda q:moved(q) if q.get('p') else None)
     keep('walks',lambda w:w['t'] in WK and poly(w['p'],2) and .8<=w.get('w',2.5)<=30,none)
     def part(p):return isinstance(p,list) and 4<=len(p)<=5 and p[0] in PARTS and num(*p[1:4]) and (len(p)<5 or isinstance(p[4],dict) and col(p[4].get('c')) and num(p[4].get('s',1)))
     for p in J.get('kit',[]):
@@ -133,7 +144,7 @@ def survey(all):
     c+=[[3,24,flat(q['p'])] for J in seen for q in J['fences']]+[[7,26,flat(q['p'])] for J in seen for q in J['walls']]
     w=[[WK.index(q['t']),i10(q.get('w',2.5)),flat(q['p'])] for J in all for q in J.get('walks',[])]
     return ('/* 로드뷰 답사로 적은 뺄 것과 보도 포장. tools/dressing_build.py 생성물이라 손대지 않는다(자료는 dressing/src). 읽는 쪽은 survey.js */\n'
-      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'roads':[[q['r'],i10(q['half']),i10(q['left']) if 'left' in q else -1,i10(q['right']) if 'right' in q else -1]+tail(q.get('lanes',0),i10(q.get('parking',0))) for J in all for q in J.get('roads',[])]},separators=(',',':'))+';\n')
+      'window.SurveyData='+json.dumps({'k':CUT,'t':WK,'cut':c,'walks':w,'roads':[[q['r'],i10(q['half']),i10(q['left']) if 'left' in q else -1,i10(q['right']) if 'right' in q else -1]+tail(q.get('lanes',0),i10(q.get('parking',0))) for J in all for q in J.get('roads',[])],'paths':[[q['r'],flat(q['p'])] for J in all for q in J.get('roads',[]) if q.get('p')]},separators=(',',':'))+';\n')
 def pack(J):
     T={}
     for s,x,z,h in sorted(J['trees'],key=lambda t:(t[0],t[1],t[2])):T.setdefault(s,[]).append((i10(x),i10(z),i10(h)))
