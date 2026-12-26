@@ -25,10 +25,18 @@ function doorGeometry(parts){
   }
   if(first.index){
     const indices=[];
-    let offset=0;
-    for(const p of parts){
-      for(const i of p.geometry.index.array)indices.push(i+offset);
-      offset+=p.geometry.attributes.position.count;
+    // Panels with glass keep two draw groups: every opaque skin first, then every pane.
+    const layers=first.groups.length?[0,1]:[null];
+    for(const layer of layers){
+      const start=indices.length;
+      let offset=0;
+      for(const p of parts){
+        const index=p.geometry.index.array;
+        for(const g of layer===null?[{start:0,count:index.length}]:p.geometry.groups.filter(g=>g.materialIndex===layer))
+          for(let i=g.start;i<g.start+g.count;i++)indices.push(index[i]+offset);
+        offset+=p.geometry.attributes.position.count;
+      }
+      if(layer!==null&&indices.length>start)geo.addGroup(start,indices.length-start,layer);
     }
     geo.setIndex(indices);
   }
@@ -45,6 +53,7 @@ function showDoorBatch(r){
   for(const p of r.panels)p.visible=!closed;
 }
 function installDoorBatch(r){
+  if(r.batch)return;
   const parts=r.restModel.children.filter(p=>/^(bus-)?door-/.test(p.name)),first=parts[0];
   if(parts.length<2||parts.some(p=>p.children.length||p.material!==first.material||
     p.castShadow!==first.castShadow||p.receiveShadow!==first.receiveShadow))return;
@@ -56,7 +65,7 @@ function installDoorBatch(r){
   showDoorBatch(r);
 }
 function prepare(r){
-  if(r.id==="shuttle"&&!FleetShuttle.textured)
+  if(r.id==="shuttle"&&!r.restModel.userData.kit&&!FleetShuttle.textured)
     FleetShuttle.ready?.then(loaded=>{if(loaded)installDoorBatch(r);});
   else installDoorBatch(r);
 }

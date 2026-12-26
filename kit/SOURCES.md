@@ -18,3 +18,4 @@
 - 종합 안내도의 지도 그림은 `campus.json`(© OpenStreetMap contributors, ODbL)에서 그렸다.
 - 화분 잎은 `tex/dress-leaf.webp`(ambientCG [LeafSet009](https://ambientcg.com/a/LeafSet009), CC0)에서 잘랐다.
 - `yard-spots.json` 은 놓을 자리 목록이다. `tools/blender/kit/yard_plan.js` 가 게임 안에서 땅 높이를 재며 고른다. 자전거 거치대 자리는 `shared-parking.json` 을 따른다.
+- `cars.kit.gz`, `cars-lo.kit.gz`, `cars-big.kit.gz`, `cars-big-lo.kit.gz`(자동차): 모두 자체 제작(`tools/blender/kit/cars.py`). 차급의 평균 치수로 새로 그렸고 상표, 엠블럼, 번호판 글자가 없다. 밖에서 가져온 모델이나 사진은 없다.

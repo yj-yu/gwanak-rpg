@@ -52,8 +52,10 @@ function fixtures(front,rear){
   return {matrices,y:(front[1]+front[4])/2,z:(front[2]+front[5])/2};
 }
 const fixed=new Map(Object.entries(lenses).map(([id,pair])=>[id,fixtures(...pair)]));
+const mounts=new WeakMap();// 블렌더로 만든 차: 모양마다 등 자리가 함께 온다(fleet-kit.js)
 function lampLayout(vehicle){
-  const {o,id}=vehicle;
+  const {o,id}=vehicle,lens=o.userData.kit&&window.FleetKit?.lens?.(o);
+  if(lens?.[0]&&lens[1]){if(!mounts.has(lens))mounts.set(lens,fixtures(...lens));return mounts.get(lens);}
   if(fixed.has(id))return fixed.get(id);
   if(LAYOUT.has(o))return LAYOUT.get(o);
   // Accessories on a legacy vehicle must be measured in its own local frame.
