@@ -191,7 +191,7 @@ def _(b, l):
 def _(b, l):
     """잡지 진열대: 0.92 x 0.40 x 1.50, 비스듬한 네 단에 표지가 보이는 잡지 열두 권(지어낸 색면 표지)"""
     W, D, H, T = .92, .40, 1.50, .020; c = TINT; e = "@#d6cbbb"; k = .0015 if l == 0 else 0
-    for s in (-1, 1): x = s*(W/2-T/2); P_ = [(-D/2, 0), (D/2, 0), (D/2, H), (D/2-.09, H), (-D/2, .42)]; n = 5; b.raw([(x-T/2, y, z) for y, z in P_]+[(x+T/2, y, z) for y, z in P_], [[i, (i+1) % n, n+(i+1) % n, n+i] for i in range(n)]+[list(range(n))[::-1], [n+i for i in range(n)]], "wood", c, 20)
+    for s in (-1, 1): x = s*(W/2-T/2); P_ = [(-D/2, 0), (D/2, 0), (D/2, H), (D/2-.09, H), (-D/2, .42)]; n = 5; b.raw([(x-T/2, y, z) for y, z in P_]+[(x+T/2, y, z) for y, z in P_], [[i, (i+1) % n, n+(i+1) % n, n+i] for i in range(n)], "plastic", e, 20); g = U["wood"]; [b.raw([(x+q*T/2, y, z) for y, z in P_], [list(range(n))[::q]], "photo", c, uv=[[(g[0]+(g[2]-g[0])*(y/D+.5), g[1]+(g[3]-g[1])*z/H) for y, z in P_][::q]]) for q in (-1, 1)]
     b.box(W-2*T, .010, H-.06, (0, D/2-.008, .05), mat="wood", color=e); b.box(W-2*T, D-.03, .018, (0, .005, .06), mat="wood", color=c, bevel=k); b.box(W-2*T, .016, .06, (0, -D/2+.03, 0), mat="wood", color=e)
     for r in range(4):
         z = .40+r*.265; y = -D/2+.02+(z-.40)*.29/(H-.42)+.012
