@@ -229,6 +229,8 @@ const ZONE={
   cafe:[3.6,(x,z,a,i,y)=>{const at=loc(x,z,a),Y=y+.1;[[-1.9,-.5],[.1,.7],[2,-.5]].forEach(([u,v],k)=>{const [p,q]=at(u,v);SET.table(p,q,a+k,{y:Y,n:k%2?2:3,shade:k%2?0:1,c:0xd9ceb6});});for(const [u,v,b,L] of [[-2.85,-1.45,PI/2,1],[2.85,-1.45,PI/2,1],[0,-1.8,0,2.4]]){const [p,q]=at(u,v);planter(p,Y,q,a+b,"mobile","ball",{L});}const [p,q]=at(2.6,1.75);put("sign-aboard",p,Y,q,{yaw:a-.2});}]
 };
 function* swapZone(){const Q=window.ZoneAssets?.yard;if(!Q?.at.length)return;for(const [k,x,y,z,a,i] of Q.at){yield;const d=ZONE[k],s=seat(x,z,d[0],{raw:k==="cafe"||k==="pergola"});if(s)d[1](s[0],s[1],a,i,y);}flip(()=>Q.hide());done("zone",Q.at.length);}
+// details.js 가 벤치 위에 올려 둔 커피컵(줍기 놀이): 벤치를 옮기면 컵과 줍는 자리도 따라가고, 새 앉음판 높이(0.44m)에 맞춘다
+function cups(x,z,s){const C=A.spots?.cup;if(!C?.im)return;C.list.forEach((q,i)=>{if(hypot(q[0]-x,q[1]-z)>.4||window.FUN?.picked?.has(i))return;const m=new T.Matrix4();if(s){q[0]=s[0];q[1]=s[1];m.makeRotationY(q[2]||0).setPosition(s[0],H(s[0],s[1])+.44,s[1]);}else{q[0]=q[1]=1e6;m.makeScale(0,0,0);}C.im.setMatrixAt(i,m);C.im.instanceMatrix.needsUpdate=true;C.im.boundingSphere=null;});}
 // assets.js: 이름 있는 건물 앞 벤치, 자판기, 거치대, 분리수거함. 메시에 이름이 없어 놓인 차례(가까운 모양과 먼 모양 한 쌍씩)로 알아본다
 function* swapAssets(){
   const S=A.spots||{},LM=A._lib?.MAT,SM=window.StreetProps?.material,pairs=G.scene.children.filter(o=>o.isInstancedMesh&&!o.name&&o.userData.__pfDone&&(o.material===SM||o.material===LM));
@@ -237,7 +239,7 @@ function* swapAssets(){
     const benches=row((G.NAMED||[]).slice(0,80),4,3,.8);yield;const racks=row([...(G.LECTS||[]).slice(0,40),...(G.DORMS||[])],5,-4,.6);yield;
     for(const q of S.vend){const s=seat(q[0],q[1],.65);if(s){q[0]=s[0];q[1]=s[1];SET.vend(s[0],s[1],q[2]);}else q[0]=q[1]=1e6;yield;}
     for(const q of S.bin){const s=seat(q[0],q[1],.85);if(s){q[0]=s[0];q[1]=s[1];SET.sort(s[0],s[1],q[2],{n:hash(q[0],q[1])<.3?4:3});}else q[0]=q[1]=1e6;yield;}
-    for(const [x,z,a] of benches){const s=seat(x,z,.95);if(s)SET.bench(s[0],s[1],a);yield;}
+    for(const [x,z,a] of benches){const s=seat(x,z,.95);if(s)SET.bench(s[0],s[1],a);cups(x,z,s);yield;}
     for(const [x,z,a] of racks){const s=seat(x,z,1.7);if(s)rack(s[0],s[1],a+PI,{n:4,fill:.45+hash(x,z)*.35});yield;}
     flip(()=>pairs.forEach(veil));done("assets",S.vend.length+S.bin.length+benches.length+racks.length);
   }else ST.swap.assets="skip "+pairs.length;
