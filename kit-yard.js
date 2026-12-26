@@ -350,6 +350,6 @@ async function boot(){
   // 자전거 자료가 늦게 온 경우
   if(window.BikeRack?.kit&&!BikeRack.props?.().kit)until(()=>BikeRack.ready,60000).then(v=>v&&run("racks",BikeRack.kit(API)));
 }
-Object.assign(API,{put,free,mark,hit,bad,H,WALL,PATH,STEP,loc});
+Object.assign(API,{put,free,mark,hit,bad,kitBusy,H,WALL,PATH,STEP,loc});
 boot().catch(e=>{API.error=String(e&&e.stack||e);console.warn("[YARD]",e);if(API.state!=="ready")off(API.error);});
 })();

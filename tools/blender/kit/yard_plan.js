@@ -14,12 +14,13 @@ const H=(x,z)=>G.standingHeight(x,z);
 
 /* ───── 높이 그림 ───── */
 const N=64,rt=new T.WebGLRenderTarget(N,N,{depthBuffer:true}),px=new Uint8Array(N*N*4),cam=new T.OrthographicCamera(-1,1,1,-1,.01,12),dm=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide});
-let hid=null;
-function prepare(){// 움직이는 것, 하늘, 풀, 나무 갓, 이 부품들은 빼고 잰다
-  hid=[];const off=o=>{if(o&&o.visible){o.visible=false;hid.push(o);}};
+let hid=null,far=[];
+function prepare(cx,cz){// 움직이는 것, 하늘, 풀, 나무 갓, 이 부품들은 빼고 잰다
+  hid=[];far=[];const off=o=>{if(o&&o.visible){o.visible=false;hid.push(o);}};
   for(const n of G.npcs||[])off(n.obj);for(const b of G.buses||[])off(b.mesh);for(const t of ASSETS.traffic||[])off(t.o);for(const t of ASSETS.hikers||[])off(t.o);off(G.P.obj);off(G.skyDome);
-  for(const o of G.scene.children)if(o.isPoints||o.isSprite||o.isLight||o.userData.kit&&/^kit-yard/.test(o.name)||/label|weather|rain|snow|water/i.test(o.name))off(o);
+  for(const o of G.scene.children)if(o.isPoints||o.isSprite||o.isLight||o.userData.kit&&/^kit-yard/.test(o.name)||/label|weather|^rain|snow|water/i.test(o.name))off(o);
   G.scene.traverse(o=>{if(o.isMesh&&(o.userData.gwGrass||o.isInstancedMesh&&o.instanceMatrix.usage===T.DynamicDrawUsage&&!/^zm-/.test(o.name)||/crown|leaves|canopy|foliage|willow|petal|glow/i.test(o.name)||o.material?.isShaderMaterial||o.material?.isMeshBasicMaterial&&o.material.transparent||o.isSprite))off(o);});
+  if(cx!=null){const c=new T.Vector3();G.scene.updateMatrixWorld();G.scene.traverseVisible(o=>{if(!o.isMesh||!o.geometry)return;const s=o.isInstancedMesh?(o.boundingSphere||(o.computeBoundingSphere(),o.boundingSphere)):(o.geometry.boundingSphere||(o.geometry.computeBoundingSphere(),o.geometry.boundingSphere));if(!s||!(s.radius<1e5))return;c.copy(s.center).applyMatrix4(o.matrixWorld);if(hypot(c.x-cx,c.z-cz)>s.radius*o.matrixWorld.getMaxScaleOnAxis()+150)far.push(o);});for(const o of far)off(o);}
 }
 function restore(){for(const o of hid||[])o.visible=true;hid=null;}
 // (x,z) 둘레 half m 를 땅에서 up m 위에서 내려다본다. 칸마다 땅보다 얼마나 높은지
@@ -30,12 +31,12 @@ function look(x,z,half,up=2.1){
   r.setRenderTarget(t);r.setClearColor(cc,ca);s.overrideMaterial=old;s.background=bg;s.fog=fog;r.shadowMap.autoUpdate=sm;
   // 땅: 가운데와 네 끝에서 잰 비탈로 이은 면
   const e=half*.8,gx=(H(x+e,z)-H(x-e,z))/(2*e),gz=(H(x,z+e)-H(x,z-e))/(2*e),o=new Float32Array(N*N);
-  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=(j*N+i)*4,d=(px[k]/255*(255/256)+px[k+1]/255*(255/256)/256+px[k+2]/255*(255/256)/65536+px[k+3]/255/16777216);
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=(j*N+i)*4,d=(px[k+3]+px[k+2]/256+px[k+1]/65536)/256;/* three r160 은 큰 자리를 알파에 담는다 */
     const X=(i+.5)/N*2*half-half,Z=-((j+.5)/N*2*half-half);o[j*N+i]=(d>.9999?-9:top-(.01+d*(cam.far-.01)))-(h0+gx*X+gz*Z);}
   return {o,half,X:i=>(i+.5)/N*2*half-half,Z:j=>-((j+.5)/N*2*half-half),slope:hypot(gx,gz)};
 }
 /* 네모(반폭 a, 반깊이 b, 방향 yaw) 안이 비었는지. 땅 위 6cm 넘는 것, 10cm 넘게 꺼진 곳이 거의 없어야 한다 */
-function clear(x,z,a,b,yaw=0,tol=.02){const L=look(x,z,max(.6,hypot(a,b)+.15)),c=cos(yaw),s=sin(yaw);let n=0,up=0,down=0;
+function clear(x,z,a,b,yaw=0,tol=.02){const L=look(x,z,max(.6,hypot(a,b)+.15)),c=cos(yaw),s=sin(yaw);let n=0,up=0,down=0,none=0;for(const v of L.o)if(v<-8)none++;if(none>N*N*.5){P.blind++;return null;}// 땅이 안 보이면 모르는 것
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const X=L.X(i),Z=L.Z(j),u=X*c-Z*s,v=X*s+Z*c;if(abs(u)>a||abs(v)>b)continue;n++;const h=L.o[j*N+i];if(h>.07)up++;else if(h<-.11)down++;}
   P.probes++;return n>0&&up/n<=tol&&down/n<=tol*2;}
 
@@ -49,13 +50,23 @@ function* along(b,off,step,o={}){const D=doorOf(b),h=hash(b.c[0],b.c[1],17),E=b.
   const k0=floor(h*E.length);for(let q=0;q<E.length;q++){const [a,c]=E[(k0+q)%E.length],L=hypot(c[0]-a[0],c[1]-a[1]),tx=(c[0]-a[0])/L,tz=(c[1]-a[1])/L;let nx=-tz,nz=tx;if(pip((a[0]+c[0])/2+nx*.6,(a[1]+c[1])/2+nz*.6,b.p)){nx=-nx;nz=-nz;}
     for(let s=o.end||2;s<=L-(o.end||2);s+=step){const x=a[0]+tx*s+nx*off,z=a[1]+tz*s+nz*off,dd=D?hypot(x-D.x-D.nx*1.5,z-D.z-D.nz*1.5):99;if(dd<(o.gap||4)||o.far&&dd>o.far||o.near&&dd<o.near)continue;yield [x,z,atan2(nx,nz),dd];}}}
 const deg=a=>round(((a%(2*PI))+2*PI)%(2*PI)*180/PI*10)/10,r2=v=>round(v*100)/100;
-const P=window.YardPlan={probes:0,items:[],log:{},fix:{}};
+const P=window.YardPlan={probes:0,blind:0,items:[],log:{},fix:{}};
 const FOOT={bench:[.95,.32],ring:[1.15,1.15],board:[1.35,.3],bigBoard:[1.3,.5],sign:[.75,.15],map:[1.4,.4],aframe:[.35,.35],bin:[.25,.25],sort:[.8,.3],wheel:[.95,.35],ash:[.2,.2],vend:[.55,.45],lockers:[1.8,.4],book:[.45,.35],post:[.3,.25],canopy:[1.6,1.1],box:[.62,.32],outlet:[.14,.14],valve:[.2,.2],tap:[.25,.25],fountain:[.35,.3],plinth:[.6,.5],flagpole:[.55,.55],table:[1.25,1.25],picnic:[.95,.85],pergola:[2.35,1.6],pavilion:[2.4,2.4],planter:[.42,.36],stake:[.7,.7],hoops:[1.6,.95],bikes:[.9,.95],leaning:[1.6,.32],kicks:[.6,.6],motos:[.95,1],gate:[.25,.25],banner:[.7,.15],smoke:[1.75,1.3],atm:[.8,.75]};
+/* 빈 땅인지: 차도, 건물, 계단, 물(KitYard.bad), 주차장, 보행로 가운데, 문 앞 통로, 좁은 인도 한가운데 */
+const LOTS=(G.D.a||[]).filter(a=>/^parking/.test(a.t)&&a.p?.length>2).map(a=>a.p);let DOORS=null;
+function open(x,z,r,c){
+  if(Y.bad(x,z,r)||LOTS.some(P=>pip(x,z,P))||Y.kitBusy?.(x,z,r))return false;
+  if(!c.path){const p=Y.PATH.near(x,z,5);if(p&&p.d<r*.75+(p.o==="path"?.35:.6))return false;}
+  DOORS=DOORS||(G.B||[]).filter(b=>b.p&&b.inCampus).map(doorOf).filter(Boolean);
+  for(const D of DOORS){const dx=x-D.x,dz=z-D.z;if(abs(dx)>7||abs(dz)>7)continue;const f=dx*D.nx+dz*D.nz,s=dx*D.tx+dz*D.tz;if(f>-1&&f<5.5&&abs(s)<1.35+r*(c.door?.35:.8))return false;}
+  if(R.isSidewalk(x,z)&&!c.kerb){const w=Y.WALL.near(x,z,1.6);if(!w&&[[2.2,0],[-2.2,0],[0,2.2],[0,-2.2]].filter(q=>R.isRoad(x+q[0],z+q[1])).length)return false;}
+  return true;
+}
 /* 넣기. foot 은 [반폭, 반깊이], o 는 차림 옵션(숫자와 짧은 글자만), t 는 더 넓게 볼 여유 */
-function add(k,x,z,yaw,o,c={}){
-  const F=c.foot||FOOT[k],r=c.r||min(1.7,max(.2,(F[0]+F[1])/2+.1));if(Y.hit(x,z,r)||P.items.some(q=>hypot(q[1]-x,q[2]-z)<r+(q.r||.5)))return false;
-  if(!c.force){if(Y.bad(x,z,min(r,1)))return false;if(!Y.free(x,z,min(r,1),{door:!!c.door,path:!!c.path,slope:true}))return false;if(!clear(x,z,F[0]+(c.t??.08),F[1]+(c.t??.08),yaw,c.tol))return false;}
-  const it=[k,r2(x),r2(z),deg(yaw)];if(o&&Object.keys(o).length||r!==Y.SIZE[k])it.push({...(o||{})});it.r=r;P.items.push(it);P.log[k]=(P.log[k]||0)+1;return true;
+function add(k,x,z,yaw,o,c){
+  c=c||{};const F=c.foot||FOOT[k],r=c.r||min(1.7,max(.2,(F[0]+F[1])/2+.1));if(Y.hit(x,z,r)||P.items.some(q=>hypot(q[1]-x,q[2]-z)<r+(q.r||.5)))return false;
+  if(!c.force){if(!open(x,z,min(r,1),c))return false;if(!clear(x,z,F[0]+(c.t??.08),F[1]+(c.t??.08),yaw,c.tol))return false;}
+  const it=[k,r2(x),r2(z),deg(yaw)];if(o&&Object.keys(o).length)it.push({...o});it.r=r;P.items.push(it);P.log[k]=(P.log[k]||0)+1;return true;
 }
 const beside=(D,f,s)=>[D.x+D.nx*f+D.tx*s,D.z+D.nz*f+D.tz*s];
 const tryAt=(k,D,list,yaw,o,c)=>{for(const [f,s] of list){const [x,z]=beside(D,f,s);if(add(k,x,z,yaw,typeof o==="function"?o(s):o,c))return [x,z,s];}return null;};
@@ -104,7 +115,7 @@ async function buildings(list){
       if(h(9)<(busy?.7:.3))tryAt("kicks",D,[[3.4,3.4],[3.4,-3.4],[5,8],[5,-8],[7,2.6],[7,-2.6]],face+(h(10)-.5)*.4,{n:h(11)<.5?2:3});
     }
     // 벽을 따라: 분리수거함, 자전거, 오토바이, 흡연 자리, 통신함, 음식물 수거함, 택배함
-    const wall=(k,off,step,o,c,w={})=>{for(const [x,z,a] of along(b,off,step,w))if(add(k,x,z,k==="hoops"?a+PI:a,typeof o==="function"?o(x,z):o,c))return [x,z,a];return null;};
+    const wall=(k,off,step,o,c,w={})=>{const p0=P.probes;for(const [x,z,a] of along(b,off,step,w))if(P.probes-p0>12)return null;else if(add(k,x,z,k==="hoops"?a+PI:a,typeof o==="function"?o(x,z):o,c))return [x,z,a];return null;};
     if(study||dorm||lib||su||food)if(h(12)<.75)wall("sort",.55,2.5,{n:busy||dorm?4:3},{foot:[busy||dorm?1.05:.8,.32]},{near:9,far:60});
     if(study||dorm||lib||su){const m=dorm?2:busy?2:h(13)<.55?1:0;for(let i=0;i<m;i++)wall("hoops",2.1,3.4,{n:h(14+i)<.5?4:5,fill:r2(.4+h(16+i)*.4)},{foot:[h(14+i)<.5?1.6:2,.95]},{near:7+i*9,far:70});if(h(18)<.45)wall("leaning",.42,2.6,{n:1+floor(h(19)*3)},{foot:[1.6,.3]},{near:6,far:60});}
     if(dorm||food||study&&h(20)<.35)wall("motos",1.9,3,{n:dorm?3:1+floor(h(21)*2.6)},{foot:[dorm?1.5:1.1,1]},{near:8,far:60});
@@ -129,21 +140,24 @@ async function paths(camp){
 const near=(k,x,z,r)=>{for(const f of Object.values(Kit.families))for(const id of k==="bench"?["bench-back","bench-flat","bench-stone","bench-conc"]:[k]){const p=f.idx.get(id);if(p==null)continue;for(let i=0;i<f.n;i++)if(f.on[i]&&f.part[i]===p&&hypot(f.ball[i*4]-x,f.ball[i*4+2]-z)<r)return true;}return false;};
 
 /* ───── 이미 바꿔 끼운 물건 재기 ───── */
-async function audit(here){let n=0;for(const [k,x,z,yaw,o1] of Y.log?.placed||[]){const F=FOOT[k];if(!F||o1?.y!=null||!here(x,z))continue;if(++n%20===0)await pause();P.seen++;if(clear(x,z,F[0]*.9,F[1]*.9,yaw,.06))continue;
-    let to=0;for(const d of [.8,1.6,2.6,3.8,5.2]){for(let i=0;i<8&&!to;i++){const t=i*PI/4+d,X=x+cos(t)*d,Z=z+sin(t)*d;if(Y.bad(X,Z,.6)||Y.hit(X,Z,(F[0]+F[1])/2)||P.items.some(q=>hypot(q[1]-X,q[2]-Z)<q.r+.8))continue;if(clear(X,Z,F[0],F[1],yaw,.04))to=[r2(X),r2(Z)];}if(to)break;}
+async function audit(here){let n=0;for(const [k,x,z,yaw,o1] of Y.log?.placed||[]){const F=FOOT[k];if(!F||o1?.y!=null||!here(x,z))continue;if(++n%20===0)await pause();P.seen++;if(clear(x,z,F[0]*.9,F[1]*.9,yaw,.06)!==false)continue;
+    let to=0;for(const d of [.8,1.6,2.8,4.2]){for(let i=0;i<8&&!to;i++){const t=i*PI/4+d,X=x+cos(t)*d,Z=z+sin(t)*d;if(Y.bad(X,Z,.6)||Y.hit(X,Z,(F[0]+F[1])/2)||P.items.some(q=>hypot(q[1]-X,q[2]-Z)<q.r+.8))continue;if(clear(X,Z,F[0],F[1],yaw,.04))to=[r2(X),r2(Z)];}if(to)break;}
     const id=Y.log.seat.get(x.toFixed(1)+","+z.toFixed(1));if(id)P.fix[id]=to;P.stuck.push([k,r2(x),r2(z),to,id||null]);}}
 
 /* ───── 캠퍼스 한 바퀴 ───── */
 const CELL=160,cell=(x,z)=>floor(x/CELL)+","+floor(z/CELL),wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function go(x,z){G.P.route=[];G.P.x=x;G.P.z=z;const t=performance.now();let calm=0;while(performance.now()-t<(P.patience||45000)){await wait(500);G.P.x=x;G.P.z=z;calm=performance.now()-t>3000&&!(BuildQueue.pending>0)?calm+1:0;if(calm>=3)break;}}
 P.run=async()=>{
-  Object.assign(P,{items:[],log:{},fix:{},stuck:[],probes:0,seen:0});const S=new Map(),put=(x,z,b)=>{const k=cell(x,z);let c=S.get(k);if(!c)S.set(k,c={k,x:0,z:0,n:0,b:[]});c.x+=x;c.z+=z;c.n++;if(b)c.b.push(b);};
+  Object.assign(P,{items:[],log:{},fix:{},stuck:[],odd:[],probes:0,seen:0,blind:0});const S=new Map(),put=(x,z,b)=>{const k=cell(x,z);let c=S.get(k);if(!c)S.set(k,c={k,x:0,z:0,n:0,b:[]});c.x+=x;c.z+=z;c.n++;if(b)c.b.push(b);};
   for(const b of G.B||[])if(b.inCampus&&b.p&&b.dong&&!b.collapsed)put(b.c[0],b.c[1],b);for(const [,x,z] of Y.log?.placed||[])if(S.has(cell(x,z)))put(x,z);
   const L=[...S.values()].sort((a,b)=>floor(a.z/a.n/CELL)-floor(b.z/b.n/CELL)||a.x/a.n-b.x/b.n),t=performance.now();
   for(const [i,c] of L.entries()){if(P.stop)break;P.state=`${i+1}/${L.length} 칸 ${c.k} 물건 ${P.items.length} 고침 ${P.stuck.length} 잰 것 ${P.probes} ${round((performance.now()-t)/1000)}초`;await go(c.x/c.n,c.z/c.n);const here=(x,z)=>cell(x,z)===c.k;
-    prepare();try{await audit(here);await buildings(c.b);await paths(here);}catch(e){P.error=String(e&&e.stack||e);}finally{restore();}}
+    prepare(c.x/c.n,c.z/c.n);
+    // 땅이 함께 숨었으면 멀리 것도 그대로 두고 잰다
+    {let none=0;for(const q of [[0,0],[12,0],[0,12],[-12,0],[0,-12]]){const L=look(c.x/c.n+q[0],c.z/c.n+q[1],1);if(L.o.filter(v=>v<-8).length>N*N*.5)none++;}if(none>1){P.odd.push([c.k,none,far.map(o=>o.name||o.type+(o.geometry.attributes.position?.count||0)).filter((n,i,a)=>a.indexOf(n)===i).slice(0,40)]);restore();prepare();}}
+    try{await audit(here);await buildings(c.b);await paths(here);}catch(e){P.error=String(e&&e.stack||e);}finally{restore();}}
   P.state="끝 "+P.state;return P.items.length;};
 P.out=()=>({v:1,items:P.items.map(q=>q.slice()),fix:P.fix});
-P.clear=clear;P.look=look;P.prepare=prepare;P.restore=restore;P.add=add;
+P.test=buildings;P.clear=clear;P.look=look;P.prepare=prepare;P.restore=restore;P.add=add;
 return "ready";
 })()
