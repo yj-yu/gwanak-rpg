@@ -27,7 +27,7 @@ for(const upper of [false,true]){
     n:upper?gallery:studio,icon:"🎞",dong:"74",floor:upper?2:1,first:true,batch:true,
     kits:["in-art-show","indoor-fix","indoor-door","indoor","indoor-small"],
     sub:upper?title:L("종이새를 여러 번 찍고 2층에서 이어 보세요","Capture several frames, then play them upstairs"),
-    bounds:{x0:-X,x1:X,z0:Z0,z1:Z1},h:H,bright:upper?.92:.8,
+    bounds:{x0:-X,x1:X,z0:Z0,z1:Z1},h:H,bright:upper?1.08:.8,
     spawn:{x:0,z:4.42,cam:0,pitch:-.03},liftSpawn:{x:3.68,z:4.4,cam:.43,pitch:-.02},
     cams:[cam("stage",main,0,-.03),cam("left",left,0,.14),cam("right",right,0,.14),
       cam("lift",lift,pi,-.08),cam("exit",exit,pi,-.08)],
@@ -212,7 +212,7 @@ function birdStage(c,{upper,black,white,frame,flat,rnd}){
 // Studio 101: green cove, black drapes, pipe grid with fresnels, softboxes and a camera (estimated layout).
 function* studioRoom(c){
   const {TH:T,A,box:B,cyl:C,surf,solid,put,H,X,Z0,Z1,black,white,mat:M}=c,cz=(Z0+Z1)/2,D=Z1-Z0;
-  A.quads([[-X,X,Z0,Z1]],surf("conc",{c:0x6f6b64}),{floor:true});
+  A.quads([[-X,X,Z0,Z1]],surf("conc",{c:0x615d57}),{floor:true});
   const wall=surf("paint",{c:0xe7e6e1}),top=surf("paint",{c:0x55514a}),pipe=M(0x9ba0a3,.4,{metalness:.5}),tape=M(0xe8b23a,.7);
   B(2*X+.4,H,.2,wall,0,H/2,Z0-.1);B(2*X+.4,H,.2,wall,0,H/2,Z1+.1);for(const s of sides)B(.2,H,D,wall,s*(X+.1),H/2,cz);B(2*X+.4,.12,D+.4,top,0,H+.06,cz,off);
   // Chroma cove: floor, 0.9 m radius, wall up to 3.6 m
@@ -229,7 +229,7 @@ function* studioRoom(c){
   for(const x of [-3.4,3.4])for(let i=0;i<4;i++){const z=1.5+i*1.24;put("light-line",x,H-.55,z,{yaw:pi/2,size:[1.2,1,1],c:0xffffff});c.lamp(x,H-.62,z,.06,1.2,{c:0xffffff,i:4,down:1});for(const k of [-.45,.45])put("light-wire",x,H-.55,z+k,{size:[1,.55,1]});}
   put("cable-tray",-1.5,H-.35,3.0,{size:[10,1,1]});put("duct-round",1.0,H-.32,1.6,{size:[11,1.5,1.5],c:0xc3c8ca});put("ac-cassette",0,H-.6,3.9);B(.86,.26,.86,white,0,H-.44,3.9,off);yield;
   // Softboxes, camera, tape marks, cases, chairs
-  for(const s of sides){put("light-softbox",s*2.95,0,-1.7,{yaw:s*2.55});solid(s*2.95-.36,s*2.95+.36,-2.05,-1.35);}
+  for(const s of sides){put("light-softbox",s*2.95,0,-1.7,{yaw:s*2.55});c.window(s*(2.95+.45*Math.sin(2.55)),1.81,-1.7+.45*Math.cos(2.55),.86,.86,{ry:s*2.55,sky:2});solid(s*2.95-.36,s*2.95+.36,-2.05,-1.35);}
   put("camera-tripod",-1.35,0,-1.25,{yaw:pi+.42});solid(-1.75,-.95,-1.62,-.88);
   for(const [w,d,x,z] of [[5.2,.05,0,-2.95],[.05,2.3,-2.6,-4.1],[.05,2.3,2.6,-4.1],[.5,.05,0,.62],[.05,.3,0,.75]])B(w,.002,d,tape,x,.0075,z,off);
   for(const [x,y,z,r,k] of [[-5.9,0,2.2,pi/2,0x26282b],[-5.9,.62,2.2,pi/2+.04,0x26282b],[-5.9,0,3.2,pi/2,0x5b6b78],[6.0,0,1.6,-pi/2,0x26282b],[6.0,0,2.6,-pi/2,0x26282b]])put("case-road",x,y,z,{yaw:r,c:k});solid(-6.3,-5.5,1.75,3.65);solid(5.6,6.4,1.15,3.05);
@@ -242,7 +242,7 @@ function* studioRoom(c){
 function* galleryRoom(c,rnd){
   const {A,box:B,cyl:C,surf,solid,put,H,X,Z0,Z1,black,mat:M}=c;
   const wall=surf("paint",{c:0xecebe7}),top=surf("paint",{c:0x5b554d}),grey=M(0xb7b8b4,.5),joint=M(0x4b473e,.9),track=M(0x9da0a0,.45);
-  A.quads([[-X,X,Z0,Z1]],surf("conc",{c:0x7a7465,r:-.34,n:.4}),{floor:true});for(const x of [-6.6,-3.3,0,3.3,6.6])B(.007,.002,14,joint,x,.001,0,off);for(const z of [-3.5,0,3.5])B(20,.002,.007,joint,0,.001,z,off);
+  A.quads([[-X,X,Z0,Z1]],surf("conc",{c:0x5c574b,r:-.22,n:.4}),{floor:true});for(const x of [-6.6,-3.3,0,3.3,6.6])B(.007,.002,14,joint,x,.001,0,off);for(const z of [-3.5,0,3.5])B(20,.002,.007,joint,0,.001,z,off);
   B(2*X+.4,3.9,.2,wall,0,1.95,Z0-.1);B(2*X+.4,3.9,.2,wall,0,1.95,Z1+.1);for(const s of sides)B(.2,3.9,14,wall,s*(X+.1),1.95,0);
   B(2*X+.4,.12,14.4,top,0,H+.06,0,off);B(2*X+.4,.4,.2,top,0,H-.2,Z0-.1,off);B(2*X+.4,.4,.2,top,0,H-.2,Z1+.1,off);for(const s of sides){B(.2,.4,14,top,s*(X+.1),H-.2,0,off);for(const z of [-2.3,2.4])B(.4,.42,.4,top,s*(X-.2),H-.2,z,off);}
   B(20,.40,.32,top,0,H-.2,-2.3,off);B(20,.40,.32,top,0,H-.2,2.4,off);// beams
@@ -251,8 +251,8 @@ function* galleryRoom(c,rnd){
   const z=3.05;for(const [a,b] of [[-X,-7.35],[-6.15,-3.7]]){B(b-a,3,.20,wall,(a+b)/2,1.5,z);c.partition(a,b,z-.1,z+.1);}B(1.2,.68,.20,wall,-6.75,2.66,z);for(const s of sides)B(.05,2.32,.24,black,-6.75+s*.6,1.16,z);B(1.25,.05,.24,black,-6.75,2.32,z);put("exit-sign",-6.75,2.52,z-.1,{yaw:pi});yield;
   // Seven channel rows with staggered battens
   for(let r=0;r<7;r++){const z=-6+2*r;B(19.4,.06,.07,grey,0,3.56,z,off);for(let i=0;i<9;i++)C(.006,.006,H-3.59,grey,-9.4+2.35*i,(H+3.59)/2,z,{seg:6,cast:false});
-    for(let i=0;i<5;i++){const x=-8+4*i+(r%2?1.15:-.65);if(Math.abs(x)>9.2)continue;put("light-line",x,3.53,z,{size:[1.2,1,1],c:0xffffff});}c.lamp(0,3.46,z,18,.06,{c:0xfffaf2,i:1.3,down:1});
-    if(r%3===1)for(let i=0;i<4;i++)put("track-spot",-6.4+4.3*i,3.53,z+.0,{yaw:r===1?pi:0,c:0xb7b8b4});}
+    for(let i=0;i<5;i++){const x=-8+4*i+(r%2?1.15:-.65);if(Math.abs(x)>9.2)continue;put("light-line",x,3.53,z,{size:[1.2,1,1],c:0xffffff});}A.strip(0,3.46,z,18,.06,3,{c:0xfffaf2,i:1.3,down:1});
+    if(r%3===1)for(let i=0;i<4;i++){put("track-spot",-6.4+4.3*i,3.53,z,{yaw:r===1?pi:0,c:0xb7b8b4});c.lamp(-6.4+4.3*i,3.37,z+(r===1?-.1:.1),.08,.08,{c:0xffefd6,i:9,down:1});}}
   for(const s of sides){B(.035,.03,12.6,track,s*8.3,3.42,0,off);for(let i=0;i<6;i++){C(.005,.005,H-3.43,grey,s*8.3,(H+3.43)/2,-5.6+2.24*i,{seg:6,cast:false});put("track-spot",s*8.3,3.405,-5.2+2.1*i,{yaw:s*pi/2,c:0xb7b8b4});c.lamp(s*8.4,3.24,-5.2+2.1*i,.08,.08,{c:0xffefd6,i:9,down:1});}}
   B(5.6,.03,.035,track,0,3.42,-2.6,off);for(let i=0;i<4;i++){put("track-spot",-2.1+1.4*i,3.405,-2.6,{yaw:pi,c:0xb7b8b4});c.lamp(-2.1+1.4*i,3.24,-2.7,.08,.08,{c:0xffefd6,i:9,down:1});}
   put("cable-tray",0,H-.28,-4.7,{size:[19.2,1,1]});put("cable-tray",3.6,H-.36,.6,{yaw:pi/2,size:[13.4,1,1]});for(const [z,d,k] of [[-3.7,.9,0xb9bab5],[-3.45,.55,0xb9bab5],[1.2,.7,0xb9bab5],[4.9,1.7,0xc3c8ca]])put("duct-round",0,H-.42,z,{size:[19.4,d,d],c:k});

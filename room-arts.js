@@ -6,6 +6,8 @@
      A.sky(x,y,z,w,h,ry,ridge)                                  창밖 하늘 판. ridge 는 산 능선 높이(m, 판 아래 끝에서)
      A.quads([[x0,x1,z0,z1,y]...],재질)                          바닥 조각들을 한 메시로
      A.lying(이름,{c,s})                                       결을 눕힌 c.surf 재질
+     A.strip(x,y,z,w,d,칸,{c,i,down}) A.glaze(x,y,z,w,h,칸,{ry,sky})  긴 등과 큰 창을 칸(m)마다 나눠 적는다. 한 덩이로 적으면 구운 그림에 알갱이가 낀다
+     yield* A.rest()                                           짓기가 4ms 를 넘겼으면 한 프레임 쉰다. 반복문 안에 넣는다
      A.day(fn)                                                  시간과 비에 맞춰 1초에 한 번 fn({night,dusk,wet,out})
      A.mood=0x......                                            창밖 빛을 시간 대신 정한 색으로(A.mood=null 이면 시간대로)
      A.lift(x,z,ry,이름,층,y) A.door(x,z,ry,이름,{w,y})           승강기(indoor-door 묶음)와 유리 쌍문 */
@@ -23,12 +25,16 @@ window.ArtRooms=c=>{
     for(const [u,v] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,-.5],[.5,.5],[-.5,.5]]){const a=u*w,b=v*h*cx,d=v*h*sx;P.push(x+a*cy+d*sy,y+b,z-a*sy+d*cy);N?.push(sy*cx,-sx,cy*cx);}
   }
   const geo=(o)=>{const g=new T.BufferGeometry();for(const [k,[a,n]] of Object.entries(o))if(a.length)g.setAttribute(k,new T.Float32BufferAttribute(a,n));return g;};
+  let beat=performance.now();
   const A={tr,steel,dark,
+    *rest(){if(performance.now()-beat>4){yield;beat=performance.now();}},
     sign(rows,x,y,z,w,h,o={}){signs.push({rows:[rows].flat(),x,y,z,w,h,o});},
     woods(box,n,size,o={}){leaves.push({box,n,size,o});},
     sky(x,y,z,w,h,ry=0,ridge=0){skies.push([x,y,z,w,h,ry,ridge]);},
     quads(list,m,o={}){const P=[],N=[];for(const [x0,x1,z0,z1,y=0] of list){P.push(x0,y,z1,x1,y,z1,x1,y,z0,x0,y,z1,x1,y,z0,x0,y,z0);for(let i=0;i<6;i++)N.push(0,1,0);}
       const g=new T.Mesh(geo({position:[P,3],normal:[N,3]}),m);g.receiveShadow=!c.low;c.scene.add(g);if(o.floor)c.floor(g);return g;},
+    strip(x,y,z,w,d,step,o){const a=w>=d,l=a?w:d,n=Math.max(1,Math.round(l/step)),k=l/n;for(let i=0;i<n;i++){const q=(i+.5)*k-l/2;c.lamp(a?x+q:x,y,a?z:z+q,a?k:w,a?d:k,o);}},
+    glaze(x,y,z,w,h,step,o){const n=Math.max(1,Math.round(w/step)),m=Math.max(1,Math.round(h/step)),k=Math.cos(o.ry||0),s=Math.sin(o.ry||0);for(let i=0;i<n;i++)for(let j=0;j<m;j++){const q=(i+.5)*w/n-w/2;c.window(x+q*k,y+(j+.5)*h/m-h/2,z-q*s,w/n,h/m,o);}},
     lying(name,o={}){// 표면 결을 90도 눕힌다(가로 홈 흡음판). c.surf 재질에 한 줄만 바꿔 끼운다
       const m=c.surf(name,{...o,lying:1});if(m.userData.lying)return m;m.userData.lying=1;const was=m.onBeforeCompile,key=m.customProgramCacheKey;
       m.onBeforeCompile=function(sh,r){was?.call(this,sh,r);sh.fragmentShader=sh.fragmentShader.replace("gwUv*=gwS.xy;","gwUv=vec2(-gwUv.y,gwUv.x)*gwS.xy;{vec3 q=gwTx;gwTx=gwTy;gwTy=-q;}");};
@@ -50,9 +56,11 @@ window.ArtRooms=c=>{
       if(signs.length){// 글자판을 가로 1024 한 장에 줄지어 담는다
         const S=1024;let X=0,Y=0,row=0,rate=300;const fit=r=>{X=Y=row=0;for(const s of signs){s.a=Math.ceil(s.w*r*(s.o.scale||1));s.b=Math.ceil(s.h*r*(s.o.scale||1));if(s.a>S)return 1e9;if(X+s.a+4>S){X=0;Y+=row+4;row=0;}s.u=X;s.v=Y;X+=s.a+4;row=Math.max(row,s.b);}return Y+row;};
         signs.sort((a,b)=>b.h*(b.o.scale||1)-a.h*(a.o.scale||1));while(fit(rate)>S)rate*=.93;const H=fit(rate)>S/2?S:S/2;
-        const map=c.tex(S,H,g=>{for(const s of signs){const {o,u,v,a,b}=s;g.save();g.beginPath();g.rect(u,v,a,b);g.clip();g.fillStyle=o.bg||"#f4f4f0";g.fillRect(u,v,a,b);
+        let g=null;const map=c.tex(S,H,q=>{g=q;});beat=performance.now();
+        for(const s of signs){const {o,u,v,a,b}=s;g.save();g.beginPath();g.rect(u,v,a,b);g.clip();g.fillStyle=o.bg||"#f4f4f0";g.fillRect(u,v,a,b);
           if(o.draw)o.draw(g,u,v,a,b);const R=s.rows.map(r=>typeof r==="object"?r:{t:r}),sum=R.reduce((k,r)=>k+(r.s||1),0);let y=v+b*.10;
-          for(const r of R){const e=b*.80*(r.s||1)/sum,left=o.align==="left";g.fillStyle=r.c||o.fg||"#23282c";g.font=`${r.b||700} ${Math.floor(e*.74)}px sans-serif`;g.textBaseline="middle";g.textAlign=left?"left":"center";if(r.t)g.fillText(tr(String(r.t)),u+a*(left?.07:.5),y+e*.52,a*.88);y+=e;}g.restore();}});
+          for(const r of R){const e=b*.80*(r.s||1)/sum,left=o.align==="left";g.fillStyle=r.c||o.fg||"#23282c";g.font=`${r.b||700} ${Math.floor(e*.74)}px sans-serif`;g.textBaseline="middle";g.textAlign=left?"left":"center";if(r.t)g.fillText(tr(String(r.t)),u+a*(left?.07:.5),y+e*.52,a*.88);y+=e;}g.restore();yield* A.rest();}
+        map.needsUpdate=true;
         map.anisotropy=c.low?2:8;yield;for(const glow of [0,1]){const P=[],N=[],U=[];for(const s of signs)if(!!s.o.glow===!!glow){quad(P,N,s.x,s.y,s.z,s.w,s.h,s.o.ry,s.o.rx);const x0=(s.u+.5)/S,x1=(s.u+s.a-.5)/S,y0=1-(s.v+s.b-.5)/H,y1=1-(s.v+.5)/H;U.push(x0,y0,x1,y0,x1,y1,x0,y0,x1,y1,x0,y1);}
           if(!P.length)continue;const m=glow?new T.MeshBasicMaterial({map,toneMapped:false}):new T.MeshStandardMaterial({map,roughness:.62});const q=new T.Mesh(geo({position:[P,3],normal:[N,3],uv:[U,2]}),m);q.receiveShadow=!glow&&!c.low;c.scene.add(q);}
       }

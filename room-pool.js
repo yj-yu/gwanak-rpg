@@ -33,7 +33,7 @@ for(const upper of [false,true]){
     kits:["in-art-pool","indoor-fix","indoor-door"],...(upper?{light:"gw-pool",level:()=>4}:{}),
     sub:upper?L("난간에서 마지막 25m 기록을 다시 보세요","Replay your last swim at the railing"):
       L("5번 레인에서 시작하고 박자에 맞춰 누르세요","Start at lane 5 and tap in rhythm"),
-    bounds:{x0:-14,x1:14,z0:front,z1:20.65},h:upper?6.2:10.2,far:120,
+    bounds:{x0:-14,x1:14,z0:front,z1:20.65},h:upper?6.2:10.2,far:120,bright:upper?1.2:1.35,
     spawn:upper?{x:0,z:16.85,cam:0,pitch:.26}:{x:0,z:17.92,cam:0,pitch:.03},
     liftSpawn:upper?{x:7.2,z:18.2,cam:.5,pitch:.12}:{x:6.1,z:18.47,cam:.72,pitch:.05},
     cams:[cam("lane",main,upper?.35:.16),cam("settings",upper?camera:pace,upper?.30:.04),
@@ -121,7 +121,7 @@ for(const upper of [false,true]){
           map.needsUpdate=true;
         });
       }
-      update();
+      yield;update();yield;
       if(upper)solid(-14,14,13.86,14.12);
       else{
         solid(-10.38,10.38,-12.93,12.86);
@@ -146,7 +146,7 @@ for(const upper of [false,true]){
 /* The hall: deck, vault, skylight, far glazing, overlook slab and the PT room behind it. */
 function* hall(c){
   const {TH:T,upper,y,box:B,surf,part,white,steel,dark,A,solid,flat}=c,near=17.95,low=c.low;
-  const deck=surf("porcelain",{c:0x8f8b85}),tile=surf("tile-white",{c:0xe4e6e2}),stone=surf("porcelain",{c:0xa9a297});
+  const deck=surf("porcelain",{c:0x8f8b85,s:.5}),tile=surf("tile-white",{c:0xe4e6e2}),stone=surf("porcelain",{c:0x776d60});
   // Deck around the basin; the edge is flush with the water (overflow gutter).
   const X=10.125,Z=12.5,D=[[-14.6,-X,-17,20.7,y],[X,14.6,-17,20.7,y],[-X,X,-17,-Z,y],[-X,X,Z,20.7,y]];
   A.quads(D,deck,{floor:!upper});
@@ -169,6 +169,8 @@ function* hall(c){
   for(const s of sides)for(let i=0;i<13;i++)c.window(s*14.42,y+.73,Z0+BAY*(i+.5),2.2,.72,{ry:-s*pi/2,sky:1});
   // the daylight itself sits on the panes, four strips across the vault
   for(let j=0;j<4;j++){const t=61+14.5*j,[x,h]=vault(t+7.25),w=vault(t)[0]-vault(t+14.5)[0];for(let i=0;i<13;i++)c.lamp(x,y+h+.03,Z0+BAY*(i+.5),w,2.5,{c:0xf2f7ff,i:1.5,down:1});}
+  // and a weak sheet of sky above the vault, so that probes just outside the skylight are not black
+  for(const s of sides)A.strip(s*4,y+10.6,Z0+17.5,8,35,8.75,{c:0xf2f7ff,i:.16,down:1});
   // Ducts: big round white, square galvanised with black nozzles, slim silver ones feeding from the far fans
   for(const s of sides){
     const [ax,ah]=vault(56,1.16),[bx,bh]=vault(42,.98),yaw=-s*pi/2;
@@ -180,7 +182,7 @@ function* hall(c){
   const top=x=>VH*Math.sqrt(Math.max(0,1-(x/VW)**2)),wide=h=>VW*Math.sqrt(Math.max(0,1-(h/VH)**2));
   for(let k=-9;k<=9;k++){const x=k*1.45,h=top(x);if(h<.6)continue;k%2?B(.055,h,.09,white,x,y+h/2,-17,off):B(.17,h,.24,white,x,y+h/2,-17,off);}
   for(const h of [.09,2.5,5,7.5])B(2*wide(h),h<1?.18:.09,.16,white,0,y+h,-17,off);
-  c.window(0,y+4.6,-17,24,9,{ry:0,sky:1});
+  A.glaze(0,y+4.6,-17,24,9,4.5,{ry:0,sky:1});
   put("fan-deck",0,6.56,-16.05);for(const s of sides){B(.03,6.5,.04,steel,3.25+s*.2,y+3.25,-16.3);B(.05,.05,.9,white,s*2.4,y+6.42,-16.55,off);}for(let k=1;k<21;k++)B(.4,.022,.03,steel,3.25,y+k*.31,-16.3,off);
   // Outside: trees close to the glass, a white building behind them on the right
   A.sky(0,y+9,-46,150,46);const wall=A.out(flat(0xb9bdb9)),glz=A.out(flat(0x5d6f79)),roof=A.out(flat(0xc3c8c6)),soil=A.out(flat(0x55603f));
@@ -207,17 +209,20 @@ function* hall(c){
   const free=L("자유수영","Free swim"),lv=[L("상급","Advanced"),L("중급","Intermediate"),L("초급","Beginner")];
   [-9,-4.5,4.5].forEach((x,i)=>{put("sign-taper",x,0,13.62);A.sign([{t:free,s:1.1},{t:lv[i],s:1.3,c:"#1f5fae"},{t:"▼",s:.8,c:"#1f5fae"}],x,y+.78,13.745,.26,.54,{rx:-.052,bg:"#f1f1ed",scale:1.3});if(!upper)solid(x-.24,x+.24,13.46,13.78);});
   for(let i=0;i<9;i++)for(const s of sides)A.sign([String(i+1)],(i-4)*2.25,y+.012,s*(Z+.175),.26,.26,{rx:-pi/2,ry:0,bg:"#d8d1bf",fg:"#1b2a4a"});
+  yield;
   const rules=(x,z,ry,h)=>{B(.66,.05,.24,steel,x,y+h-1.0,z);A.sign([{t:L("안전 수칙","Pool safety"),s:.9,c:"#ffffff"},{t:" ",s:3.6},{t:L("뛰지 않기","No running"),s:.6},{t:L("뛰어들지 않기","No diving"),s:.6},{t:L("준비 운동 먼저","Warm up first"),s:.6}],x,y+h,z+.03*Math.cos(ry),.60,1.9,{ry,bg:"#f4f7f8",draw(g,u,v,w,k){
     g.fillStyle="#1f6fb8";g.fillRect(u,v,w,k*.20);g.lineWidth=w*.045;g.strokeStyle="#c92a22";for(let i=0;i<2;i++){const a=u+w*(.28+.44*i),b=v+k*.40,r=w*.19;g.fillStyle="#26384a";g.beginPath();g.arc(a,b-r*.45,r*.17,0,tau);g.fill();g.lineWidth=w*.04;g.strokeStyle="#26384a";g.beginPath();g.moveTo(a,b-r*.25);g.lineTo(a+(i?r*.35:0),b+r*.2);g.lineTo(a-r*.3,b+r*.62);g.moveTo(a+(i?r*.35:0),b+r*.2);g.lineTo(a+r*.42,b+r*.55);g.moveTo(a-r*.4,b);g.lineTo(a+r*.45,b-r*(i?.35:.1));g.stroke();g.strokeStyle="#c92a22";g.lineWidth=w*.035;g.beginPath();g.arc(a,b,r,0,tau);g.moveTo(a-r*.7,b-r*.7);g.lineTo(a+r*.7,b+r*.7);g.stroke();}
     g.strokeStyle="#cfd8dc";g.lineWidth=2;g.strokeRect(u+1,v+1,w-2,k-2);}});};
   rules(-7.7,-15.95,0,1.02);rules(7.7,-15.95,0,1.02);
+  yield;
   // Near end: white tiled wall with changing-room doors below, overlook slab and the PT room above
   if(!upper){
     B(29.4,3.62,.2,tile,0,1.81,20.72);for(const s of sides)B(.5,3.62,2.85,tile,s*14.25,1.81,19.28);
     [[-5.2,L("여자 탈의실","Women's lockers")],[-8.8,L("남자 탈의실","Men's lockers")]].forEach(([x,n],i)=>{B(1.5,2.3,.06,surf("tile-white",{c:0x9aa1a3}),x,1.15,20.63,off);B(1.62,.09,.14,steel,x,2.32,20.6);for(const s of sides)B(.07,2.3,.14,steel,x+s*.78,1.15,20.6);A.sign([n],x,2.62,20.6,1.1,.26,{ry:pi,bg:i?"#2f5f9e":"#a23a4f",fg:"#ffffff"});});
     for(let i=0;i<5;i++)for(const z of [15.6,18.6]){part("light-line",-10+5*i,3.6,z,{size:[2.4,1,1],c:0xffffff,age:.05});}
-    for(const z of [15.6,18.6])c.lamp(0,3.53,z,22.4,.06,{c:0xfff8ec,i:6,down:1});
+    for(const z of [15.6,18.6])A.strip(0,3.53,z,22.4,.06,2.5,{c:0xfff8ec,i:6,down:1});
   }
+  yield;
   B(29.2,.42,7.0,white,0,y+3.79,17.36,off);// overlook slab
   A.quads([[-14.6,14.6,13.86,17.5,y+4.004]],stone,{floor:upper});
   B(29.2,.10,.16,surf("porcelain",{c:0x8d877c}),0,y+4.05,13.95,off);
@@ -229,10 +234,11 @@ function* hall(c){
   const V=[],F=[];for(let i=0;i<=30;i++){const [x,h]=vault(180*i/30);V.push(x,y+Math.max(h,6.94),near-.08,x,y+6.92,near-.08);if(i)F.push(2*i-2,2*i-1,2*i,2*i,2*i-1,2*i+1);}
   const eg=new T.BufferGeometry();eg.setAttribute("position",new T.Float32BufferAttribute(V,3));eg.setIndex(F);eg.computeVertexNormals();const em=surf("paint",{c:0xe4e7e1});em.side=T.DoubleSide;const end=new T.Mesh(eg,em);c.scene.add(end);
   B(29.2,.12,.9,white,0,y+6.96,17.72,off);
+  yield;
   // PT room: rubber floor, rows of tube lights, treadmills facing the pool
   const pw=surf("paint",{c:0xe7e6e0}),rub=surf("rubber",{c:0x2a2b2d});
   A.quads([[-14,6.1,17.5,26,y+4.002]],rub);B(20.3,.1,8.6,surf("ceil-tile",{c:0xeceae4}),-3.95,y+7.0,21.8,off);B(20.3,3,.15,pw,-3.95,y+5.5,26,off);B(.15,3,8.5,pw,-14.05,y+5.5,21.75,off);B(.15,3,8.5,pw,6.1,y+5.5,21.75,off);
-  for(let i=0;i<5;i++)for(let k=0;k<3;k++){part("light-line",-12+4*i,y+6.95,18.9+2.5*k,{size:[2.4,1,1],c:0xffffff,age:.05});if(!i)c.lamp(-4,y+6.88,18.9+2.5*k,18.4,.06,{c:0xffffff,i:6,down:1});}
+  for(let i=0;i<5;i++)for(let k=0;k<3;k++){part("light-line",-12+4*i,y+6.95,18.9+2.5*k,{size:[2.4,1,1],c:0xffffff,age:.05});if(!i)A.strip(-4,y+6.88,18.9+2.5*k,18.4,.06,3,{c:0xffffff,i:6,down:1});}
   for(let i=0;i<8;i++)put("treadmill",-12.6+1.75*i,4,19.2,{yaw:pi});for(let i=0;i<7;i++)put("bike-gym",-12+1.9*i,4,22.2,{yaw:pi});
   // lobby beside the PT room
   A.quads([[6.1,14.6,17.5,20.7,y+4.004]],stone,{floor:upper});B(8.6,3,.16,pw,10.3,y+5.5,20.74,off);B(.16,3,3.2,pw,14.1,y+5.5,19.1,off);B(8.6,.1,3.4,surf("ceil-tile",{c:0xeceae4}),10.3,y+6.98,19.1,off);

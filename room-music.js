@@ -19,7 +19,7 @@ Rooms.register("gw-music",{
   n:L("음악대학 3층 연습실","Music 3F Practice Room"),dong:"54",floor:3,batch:true,first:true,icon:"🎹",
   kits:["in-art","indoor","indoor-fix"],
   sub:L("피아노에서 여덟 음을 연주하고 다시 들어보세요","Play eight notes on the piano and listen back"),
-  bounds:{x0:-X,x1:X,z0:ZN,z1:ZS+1.86},h:H,
+  bounds:{x0:-X,x1:X,z0:ZN,z1:ZS+1.86},h:H,far:110,bright:.88,
   spawn:{x:1.18,z:2.95,cam:.30,pitch:.065},liftSpawn:{x:1.18,z:2.95,cam:.30,pitch:.065},
   cams:[guide("piano",play,0,.39),guide("tempo",tempo,-pi/2,.42),guide("view",view,0,-.02),guide("exit",exit,pi,.01)],
   onClose:quiet,

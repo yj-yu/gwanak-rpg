@@ -95,7 +95,7 @@ def table_tennis(b, l):
     """탁구대: 상판 2.74 x 1.525m 높이 0.76m, 흰 테두리 줄 2cm, 네트 높이 15.25cm, 접이 다리와 바퀴"""
     W, L_, H_ = 1.525, 2.74, .76; k = dict(mat="panel", color="#2b2d30")
     for s in (-1, 1):
-        cy = s*(L_/4+.0015); slab(b, W, L_/2-.003, .025, (0, cy, H_-.025), 0, .001, mat="plastic", color=TINT, edge="#26282b"); z = H_+.0008; y0, y1 = (.0015, L_/2) if s > 0 else (-L_/2, -.0015); wq = lambda a, c, d, e: b.quad((a, c, z), (d, c, z), (d, e, z), (a, e, z), "sign", "#f4f4f0")
+        cy = s*(L_/4+.0015); slab(b, W, L_/2-.003, .025, (0, cy, H_-.025), 0, .001, mat="rubber", color=TINT, edge="#26282b"); z = H_+.0008; y0, y1 = (.0015, L_/2) if s > 0 else (-L_/2, -.0015); wq = lambda a, c, d, e: b.quad((a, c, z), (d, c, z), (d, e, z), (a, e, z), "sign", "#f4f4f0")
         wq(-W/2, y0, -W/2+.02, y1); wq(W/2-.02, y0, W/2, y1); wq(-W/2+.02, (L_/2-.02) if s > 0 else -L_/2, W/2-.02, L_/2 if s > 0 else -L_/2+.02); wq(-.0015 if l == 0 else -.003, y0, .0015 if l == 0 else .003, y1)
         for x in (-1, 1): b.box(.03, L_/2-.12, .045, (x*(W/2-.05), cy, H_-.07), open="+z", **k)
         for y in (.10, L_/2-.08): b.box(W-.13, .03, .045, (0, s*y, H_-.07), open="+z-x+x", **k)

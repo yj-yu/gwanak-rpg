@@ -8,6 +8,7 @@
 from indoor_lib import *
 
 EBONY, EBONY2, BRASS, IVKEY = "#0d0d10", "#17171b", "#c79a45", "#f0ece0"
+LACQ = "glass"  # 검은 옻칠: 검은 유리 재질을 써서 반사가 또렷하다
 PLY, PLYE, BISQ = "#d9bd92", "#b88f5e", "#eeebe4"
 N3 = lambda b, *n: n[b.lod]
 
@@ -61,7 +62,7 @@ def pcaster(b, at, r=.045, w=.018):
 @P("in-art", "piano-grand", "XL", use="앞(건반 쪽)이 +z. 원점은 건반 앞턱 바로 밑 바닥. 흰 건반 23~30(가운데 도에서 높은 도)은 비어 있다: 게임이 따로 놓는다", far=60)
 def piano_grand(b, l):
     """그랜드 피아노(길이 2.0m, 폭 1.49m, 뚜껑을 받침대로 연 모양)"""
-    k = N3(b, 12, 7, 4); W = .745; pol = dict(mat="carpaint", color=EBONY)
+    k = N3(b, 12, 7, 4); W = .745; pol = dict(mat=LACQ, color=EBONY)
     rim = [(-W, .0), (W, .0), (W, .62)]+bez((W, .62), (W, 1.36), (.09, 1.14), (.035, 1.72), k)[1:]+bez((.035, 1.72), (.0, 2.10), (-W, 2.08), (-W, 1.60), k)+[(-W, 1.60)]
     back = [p for p in rim if p[1] > .01]; back = [(-W, .20)]+[] if False else rim
     # 옆판: 건반 뒤부터 둥글게 한 바퀴
@@ -69,7 +70,7 @@ def piano_grand(b, l):
     b.sweep([(-t, -.1925), (0, -.1925), (0, .1925), (-t, .1925)] if l else [(-t, -.1925), (-.004, -.1925), (0, -.1885), (0, .1885), (-.004, .1925), (-t+.004, .1925), (-t, .1885)], [(x, y, .7925) for x, y in side], True, True, up=(0, 0, 1), smooth=40, **pol)
     inn = inset(rim, .040); inn = [p for p in inn if p[1] > .20]; inn = [(W-.04, .20)]+inn[1:]+[(-W+.04, .20)] if inn[0][1] > .3 else inn
     # 밑판과 받침살
-    b.prism([(x, max(y, .06)) for x, y in inset(rim, .012)], .03, (0, 0, .60), mat="carpaint", color=EBONY2, bevel=0)
+    b.prism([(x, max(y, .06)) for x, y in inset(rim, .012)], .03, (0, 0, .60), mat=LACQ, color=EBONY2, bevel=0)
     if l < 2:
         for a, c in (((-.60, .55), (.10, 1.50)), ((.55, .45), (-.45, 1.45)), ((0., .30), (-.32, 1.70))): bar(b, (*a, .565), (*c, .565), .07, .07, "wood", "#5a4636")
     # 울림판, 쇠틀, 줄
@@ -93,13 +94,13 @@ def piano_grand(b, l):
                 for i in range(30): x = -.62+1.24*i/29; b.box(.007, .007, .022, (x, .262+.028*r_+.006*(i % 2), .925), mat="stainless", color="#8f9498", open="-z")
         for i in range(N3(b, 34, 12)):
             u = i/(N3(b, 34, 12)-1); x = -.60+1.12*u; b.box(.020 if l == 0 else .05, .014, .035, (x, .56-.06*u, .945), mat="fabric", color="#17171a", open="-z")
-        b.box(1.30, .020, .030, (0, .515, .965), mat="carpaint", color=EBONY, bevel=.003)
+        b.box(1.30, .020, .030, (0, .515, .965), mat=LACQ, color=EBONY, bevel=.003)
     else: b.prism(fr, .01, (0, 0, .905), mat="chrome", color=gold)
     # 건반 자리: 바닥, 옆 볼, 앞턱, 뚜껑
     b.box(1.49, .20, .05, (0, .105, .63), bevel=.005, open="", **pol)
     for s in (-1, 1): b.prism([(-.02, .60), (.205, .60), (.205, .985), (.17, .985), (.03, .80), (-.02, .78)], .10, (s*.695-.05, 0, 0), (90, 0, 90), bevel=.006, **pol)
     b.box(1.29, .022, .055, (0, .016, .678), bevel=.004, **pol); b.box(1.29, .15, .012, (0, .105, .690), mat="wood", color="#4b3a2c", open="-z")
-    b.box(1.29, .012, .26, (0, .236, .735), mat="carpaint", color=EBONY2, open="-z+y")
+    b.box(1.29, .012, .26, (0, .236, .735), mat=LACQ, color=EBONY2, open="-z+y")
     keyboard(b, .030, .7455, (23, 30)); b.box(1.24, .010, .012, (0, .186, .744), mat="fabric", color="#7d1f27", open="-z")
     with b.at((0, .197, .745), (-14, 0, 0)): b.box(1.29, .018, .165, bevel=.006, **pol); b.box(1.10, .003, .004, (0, -.0095, .118), mat="chrome", color=BRASS, open="+y") if l == 0 else None
     b.box(1.29, .035, .075, (0, .222, .905), bevel=.004, **pol)
@@ -107,22 +108,23 @@ def piano_grand(b, l):
     with b.at((0, .335, .985)):
         b.box(1.28, .23, .014, (0, .02, 0), bevel=.003, **pol)
         with b.at((0, .04, .02), (-22, 0, 0)): b.prism([(-.36, 0), (.36, 0), (.36, .17), (.30, .245), (-.30, .245), (-.36, .17)], .014, (0, .007, 0), (90, 0, 0), bevel=.003, **pol); b.box(.72, .034, .012, (0, -.020, -.004), bevel=.003, **pol)
-        if l < 2: bar(b, (0, .15, .012), (0, .115, .19), .02, .012, "carpaint", EBONY)
+        if l < 2: bar(b, (0, .15, .012), (0, .115, .19), .02, .012, LACQ, EBONY)
     # 뚜껑: 저음 쪽(왼쪽) 긴 모서리를 축으로 40도 연다. 앞 날개는 접어 올렸다
     lid = [(x, y) for x, y in inset(rim, -.012)]; ycut = .46
     main = [(W+.012, ycut)]+[p for p in lid if p[1] > ycut+.02]+[(-W-.012, ycut)]
     with b.at((-W-.012, 0, .992), (0, -40, 0)):
         with b.at((W+.012, 0, 0)):
             b.prism(main, .020, bevel=.004, **pol)
+            b.prism([(x, y) for x, y in inset(main, .006)], .0015, (0, 0, -.002), mat="rubber", color="#0b0b0d", bevel=0)  # 안쪽 면: 속의 줄과 쇠틀이 비쳐 어둡게 보인다
             f = [(-W-.008, ycut+.004), (W+.008, ycut+.004), (W+.008, ycut+.42), (-W-.008, ycut+.42)]; g = [q for q in f]; b.prism([(x, min(y, .66+(.18 if x < 0 else .16))) for x, y in g], .018, (0, 0, .021), bevel=.004, **pol)
             if l == 0:
                 for y in (.62, 1.05, 1.45): b.box(.05, .10, .004, (-W+.012, y, -.004), mat="chrome", color=BRASS)
-    a = rad(40); ux = .60+W+.012; top = (-W-.012+ux*cos(a), .74, .992+ux*sin(a)-.004); rod(b, (.700, .70, .975), top, .011, N3(b, 8, 5, 4), "carpaint", EBONY)
+    a = rad(40); ux = .60+W+.012; top = (-W-.012+ux*cos(a), .74, .992+ux*sin(a)-.004); rod(b, (.700, .70, .975), top, .011, N3(b, 8, 5, 4), LACQ, EBONY)
     if l < 2: b.box(.05, .03, .02, (.700, .70, .975), mat="chrome", color=BRASS, bevel=.003)
     # 다리 셋과 페달
     for x, y in ((-.615, .235), (.615, .235), (-.36, 1.70)):
         b.box(.150, .150, .045, (x, y, .558), bevel=.006, **pol)
-        body(b, .135, .135, [(.026, .128), (.012, .20), (0, .56)] if l else [(.030, .128), (.022, .134), (.022, .165), (.026, .17), (.012, .30), (0, .56)], .008 if l == 0 else 0, 1, (x, y, 0), mat="carpaint", color=EBONY, caps="bottom" if l < 2 else "none"); pcaster(b, (x, y, 0), .042)
+        body(b, .135, .135, [(.026, .128), (.012, .20), (0, .56)] if l else [(.030, .128), (.022, .134), (.022, .165), (.026, .17), (.012, .30), (0, .56)], .008 if l == 0 else 0, 1, (x, y, 0), mat=LACQ, color=EBONY, caps="bottom" if l < 2 else "none"); pcaster(b, (x, y, 0), .042)
     for s in (-1, 1): b.box(.034, .030, .43, (s*.075, .32, .175), bevel=.004, **pol)
     b.box(.30, .13, .062, (0, .30, .120), bevel=.008, **pol); b.box(.24, .10, .03, (0, .32, .572), bevel=.004, **pol)
     if l < 2:
