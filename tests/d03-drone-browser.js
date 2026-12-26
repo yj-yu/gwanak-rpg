@@ -1,6 +1,6 @@
 const assert=require("node:assert/strict");
 const {chromium}=require("playwright");
-(async()=>{const browser=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});try{
+(async()=>{const browser=await chromium.launch({executablePath:["/usr/bin/google-chrome","/usr/bin/chromium"].find(f=>require("node:fs").existsSync(f)),args:["--no-sandbox","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});try{
  const p=await browser.newPage({viewport:{width:960,height:720}});
  p.on("pageerror",e=>console.error("D-03 page error:",e.message));
  await p.goto(process.argv[2]+"?rpg=1&server=off&mode=single&role=student&gfx=low&tut=0",{waitUntil:"commit",timeout:120000});
@@ -59,12 +59,17 @@ const {chromium}=require("playwright");
  await p.keyboard.down("Space");
  try{await p.waitForFunction(()=>Vehicles.state().alt>=3,null,{timeout:90000});}
  finally{await p.keyboard.up("Space");}
- assert.equal(await p.evaluate(()=>{Vehicles.dismount();return Vehicles.riding();}),true,"airborne exit refused");
- await p.keyboard.down("Control");
- try{await p.waitForFunction(()=>Vehicles.state().alt<=.15,null,{timeout:90000});}
- finally{await p.keyboard.up("Control");}
- await p.keyboard.press("v");
- await p.waitForFunction(()=>!Vehicles.riding(),null,{timeout:30000});
+ assert.equal(await p.evaluate(()=>{Vehicles.dismount();return Vehicles.riding();}),true,"still aboard while landing");
+ // one press in the air lands by itself, then gets out
+ await p.waitForFunction(()=>!Vehicles.riding(),null,{timeout:120000});
+ // over grass beside the road: used to hover at 2.4 m forever
+ const grass=await p.evaluate(()=>{const P=__g.P;for(let r=6;r<120;r+=3)for(let i=0;i<24;i++){const a=i/24*Math.PI*2,x=P.x+Math.cos(a)*r,z=P.z+Math.sin(a)*r;if(Roads.isRoad(x,z)||!__g.walkable(x,z)||__g.buildingAt(x,z,4))continue;const h=[0,1,2,3].map(k=>VehPose.h(x+[2.4,-2.4,0,0][k],z+[0,0,2.4,-2.4][k]));if(Math.max(...h)-Math.min(...h)<.9&&!Roads.isRoad(x+3,z)&&!Roads.isRoad(x-3,z)&&!Roads.isRoad(x,z+3)&&!Roads.isRoad(x,z-3))return [x,z];}return null;});
+ assert.ok(grass,"grass spot");
+ assert.equal(await p.evaluate(()=>{const P=__g.P;return Vehicles.summon("drone")||Vehicles.state().on;}),true);
+ await p.keyboard.down("Space");try{await p.waitForFunction(()=>Vehicles.state().alt>=4,null,{timeout:90000});}finally{await p.keyboard.up("Space");}
+ await p.evaluate(([x,z])=>Vehicles._drone(x,z),grass);await p.evaluate(()=>Vehicles.dismount());
+ await p.waitForFunction(()=>!Vehicles.riding(),null,{timeout:120000});
+ assert.ok(await p.evaluate(([x,z])=>Math.hypot(__g.P.x-x,__g.P.z-z)<18,grass),"exits near the grass spot");
  assert.equal(await p.evaluate(()=>RPGSave.save("2",true)),true);
  assert.equal(await p.evaluate(()=>RPGSave.load("2")),true);
  assert.equal(await p.evaluate(()=>{const s=RPGSave.collect().ext.vehicles;return !!(s.own.drone&&s.own.quadruped&&s.own.rover&&s.roverReward);}),true);

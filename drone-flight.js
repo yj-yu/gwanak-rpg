@@ -2,7 +2,7 @@
 globalThis.DroneFlight=(function droneFlight(){
   "use strict";
   // Fictional in-game vehicle, not a real aircraft controller.
-  const spec=Object.freeze({model:"drone",code:9,seats:1,radius:2.4,maxAlt:32,maxSpeed:18,climb:5,descent:4,accel:6,turn:1.4,clearance:2.4,landingSlope:.5});
+  const spec=Object.freeze({model:"drone",code:9,seats:1,radius:2.4,maxAlt:32,maxSpeed:18,climb:5,descent:4,accel:6,turn:1.4,clearance:2.4,landingSlope:1.3});
   const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
   const finite=Number.isFinite;
   const angle=x=>Math.atan2(Math.sin(x),Math.cos(x));
@@ -117,6 +117,46 @@ globalThis.DroneFlight=(function droneFlight(){
     }
     return {x,z,yaw,alt,v,blocked};
   }
+  // Nearest pad reachable by sliding sideways at the current height, own spot first.
+  function landingSpot(p,env,reach=12){
+    if(!valid(p))return null;
+    const here=footprint(p.x,p.z,env);
+    if(here?.land)return {x:p.x,z:p.z};
+    for(let r=1.5;r<=reach;r+=1.5){
+      const n=Math.max(8,Math.ceil(r*3));
+      for(let i=0;i<n;i++){
+        const a=p.yaw+i/n*Math.PI*2,x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;
+        if(!footprint(x,z,env)?.land)continue;
+        const need=glideHeight(p,{x,z},env);
+        if(need!==null&&need<=spec.maxAlt)return {x,z};
+      }
+    }
+    return null;
+  }
+  // Absolute height that clears everything between the drone and the pad.
+  function glideHeight(p,to,env){
+    const d=Math.hypot(to.x-p.x,to.z-p.z),n=Math.max(1,Math.ceil(d/1.2));let top=0;
+    for(let i=0;i<=n;i++){
+      const f=footprint(p.x+(to.x-p.x)*i/n,p.z+(to.z-p.z)*i/n,env);
+      if(!f)return null;
+      top=Math.max(top,f.floor-f.ground);
+    }
+    return top;
+  }
+  // Automatic landing: brake, clear obstacles, slide over the pad, then descend.
+  function stepLanding(p,to,seconds,env){
+    if(!valid(p)||!to||!finite(seconds)||seconds<0)return null;
+    const f=footprint(p.x,p.z,env);if(!f)return null;
+    const h=Math.min(.25,seconds),dx=to.x-p.x,dz=to.z-p.z,d=Math.hypot(dx,dz);
+    if(d<.02||f.land&&d<.3){
+      if(!f.land)return null;// someone walked onto the pad
+      return {x:p.x,z:p.z,yaw:p.yaw,alt:Math.max(0,p.alt-spec.descent*h),v:0,blocked:false};
+    }
+    const need=glideHeight(p,to,env);if(need===null||need>spec.maxAlt)return null;
+    if(p.alt<need-1e-6)return {x:p.x,z:p.z,yaw:p.yaw,alt:Math.min(need,p.alt+spec.climb*h),v:0,blocked:false};
+    const k=Math.min(1,Math.max(1.2,Math.min(5,d*1.6))*h/d);
+    return {x:p.x+dx*k,z:p.z+dz*k,yaw:p.yaw,alt:p.alt,v:0,blocked:false};
+  }
   function canExit(p,env){
     if(!valid(p)||p.alt>.15||p.v>.15)return false;
     return !!footprint(p.x,p.z,env)?.land;
@@ -132,5 +172,5 @@ globalThis.DroneFlight=(function droneFlight(){
       Math.abs(angle(next.yaw-previous.yaw))<=.25+spec.turn*dt&&
       Math.abs(next.v-previous.v)<=.75+spec.accel*dt+(previous.v>next.v?spec.maxSpeed:0);
   }
-  return Object.freeze({spec,step,stepPilot,pilotInput,canExit,acceptsPose,campusEnvironment});
+  return Object.freeze({spec,step,stepPilot,pilotInput,canExit,landingSpot,stepLanding,acceptsPose,campusEnvironment});
 })();
