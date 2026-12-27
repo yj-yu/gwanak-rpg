@@ -469,22 +469,32 @@ function* bakeSteps(r){
   const low=lowNow(),two=!low,cw=low?72:112,n=PARTS.length,ch=Math.min(low?96:144,Math.floor(r.capabilities.maxTextureSize/(n*(two?2:1)))),W=cw*8,H=ch*n*(two?2:1);// 종이 늘어도 그림판 한 장이 기기의 텍스처 한계를 넘지 않게
   const big=new T.WebGLRenderTarget(W,H,{minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,generateMipmaps:true,depthBuffer:false});big.texture.anisotropy=low?1:4;
   const Z=3,cellRT=new T.WebGLRenderTarget(cw*8*Z,ch*Z,{generateMipmaps:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter});// 세 배로 찍어 줄인다
-  const rows=new Float32Array(TW*4);PARTS.forEach((p,i)=>{const a=i*F;rows[a+3]=p.i|p.sp<<6;rows[a+7]=1;rows[a+8]=1;rows[a+9]=0xffffff;rows[a+11]=1;});BAKE_ROWS.value?.dispose();const bt=BAKE_ROWS.value=new T.DataTexture(rows,TW,1,T.RGBAFormat,T.FloatType);bt.needsUpdate=true;
+  const rows=new Float32Array(TW*4);PARTS.forEach((p,i)=>{const a=i*F;rows[a+3]=p.i|p.sp<<6;rows[a+7]=1;rows[a+8]=1;rows[a+9]=0xffffff;rows[a+11]=1;});const bt=BAKE_ROWS.value=new T.DataTexture(rows,TW,1,T.RGBAFormat,T.FloatType);bt.needsUpdate=true;
   const mat=material("bake",low,false),sc=new T.Scene(),me=new T.Mesh(geo,mat),cam=new T.OrthographicCamera(-1,1,1,-1,.1,120);me.frustumCulled=false;sc.add(me,new T.AmbientLight(0xffffff,1),new T.DirectionalLight(0xffffff,1));let who=0;
   me.onAfterRender=(R,s,c,g,m)=>{const p=PARTS[who],l=p.lods[low?2:1],A=bakePass.u.value.image.data;const pr=R.properties.get(m).currentProgram,u=pr.getUniforms().map.uTb,gl=R.getContext();gl.uniform1i(u.addr,who);gl.drawElementsInstanced(gl.TRIANGLES,l[1],gl.UNSIGNED_INT,l[0]*4,1);};
   {const A=bakePass.u.value.image.data;for(let i=0;i<n;i++)A[i]=i;bakePass.u.value.needsUpdate=true;}
   const cc=new T.Color(),copy=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{t:{value:cellRT.texture}},vertexShader:"varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
     fragmentShader:`uniform sampler2D t;varying vec2 v;void main(){ivec2 o=ivec2(floor(v*vec2(${cw*8}.,${ch}.)))*${Z};vec4 c=vec4(0.);for(int y=0;y<${Z};y++)for(int x=0;x<${Z};x++){vec4 q=texelFetch(t,o+ivec2(x,y),0);c+=vec4(q.rgb*q.a,q.a);}gl_FragColor=c.a>0.?vec4(c.rgb/c.a,c.a/${Z*Z}.):vec4(.62,.5,.5,0.);}`,blending:T.NoBlending})),cs=new T.Scene(),cc2=new T.OrthographicCamera(-1,1,1,-1,0,1);copy.frustumCulled=false;cs.add(copy);
-  for(let row=0;row<n*(two?2:1);row++){
-    who=two?row>>1:row;const p=PARTS[who],el=two&&row&1?Math.PI/4:0,Wd=p.wide*1.02,Hh=p.h*.5*farUp(low),top=el?(Hh+Wd)*Math.SQRT1_2:Hh;
-    const old=r.getRenderTarget(),alpha=r.getClearAlpha(),auto=r.autoClear,sh=r.shadowMap.autoUpdate,sn=r.shadowMap.needsUpdate;r.getClearColor(cc);r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=false;
-    r.setRenderTarget(cellRT);r.setClearColor(0,0);cellRT.scissorTest=false;cellRT.viewport.set(0,0,cw*8*Z,ch*Z);r.setRenderTarget(cellRT);r.clear(true,true,false);r.autoClear=false;
-    cam.left=-Wd;cam.right=Wd;cam.top=top;cam.bottom=-top;cam.updateProjectionMatrix();
-    for(let k=0;k<8;k++){const a=k*Math.PI/4;cam.position.set(Math.sin(a)*Math.cos(el)*50,Hh+Math.sin(el)*50,Math.cos(a)*Math.cos(el)*50);cam.lookAt(0,Hh,0);cam.updateMatrixWorld();cellRT.viewport.set(k*cw*Z,0,cw*Z,ch*Z);r.setRenderTarget(cellRT);render(r,sc,cam);}
-    big.viewport.set(0,row*ch,W,ch);big.texture.generateMipmaps=row===n*(two?2:1)-1;r.setRenderTarget(big);render(r,cs,cc2);
-    r.setRenderTarget(old);r.setClearColor(cc,alpha);r.autoClear=auto;r.shadowMap.autoUpdate=sh;r.shadowMap.needsUpdate=sn;yield;
+  try{
+    for(let row=0;row<n*(two?2:1);row++){
+      who=two?row>>1:row;const p=PARTS[who],el=two&&row&1?Math.PI/4:0,Wd=p.wide*1.02,Hh=p.h*.5*farUp(low),top=el?(Hh+Wd)*Math.SQRT1_2:Hh;
+      const old=r.getRenderTarget(),alpha=r.getClearAlpha(),auto=r.autoClear,sh=r.shadowMap.autoUpdate,sn=r.shadowMap.needsUpdate;r.getClearColor(cc);r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=false;
+      try{
+        r.setRenderTarget(cellRT);r.setClearColor(0,0);cellRT.scissorTest=false;cellRT.viewport.set(0,0,cw*8*Z,ch*Z);r.setRenderTarget(cellRT);r.clear(true,true,false);r.autoClear=false;
+        cam.left=-Wd;cam.right=Wd;cam.top=top;cam.bottom=-top;cam.updateProjectionMatrix();
+        for(let k=0;k<8;k++){const a=k*Math.PI/4;cam.position.set(Math.sin(a)*Math.cos(el)*50,Hh+Math.sin(el)*50,Math.cos(a)*Math.cos(el)*50);cam.lookAt(0,Hh,0);cam.updateMatrixWorld();cellRT.viewport.set(k*cw*Z,0,cw*Z,ch*Z);r.setRenderTarget(cellRT);render(r,sc,cam);}
+        big.viewport.set(0,row*ch,W,ch);big.texture.generateMipmaps=row===n*(two?2:1)-1;r.setRenderTarget(big);render(r,cs,cc2);
+      }finally{
+        r.setRenderTarget(old);r.setClearColor(cc,alpha);r.autoClear=auto;r.shadowMap.autoUpdate=sh;r.shadowMap.needsUpdate=sn;
+      }
+      yield;
+    }
+    FAR.rt?.dispose();FAR.rt=big;FAR.u.value=big.texture;FAR.cell.value.set(1/8,1/(n*(two?2:1)),two?1:0,0);FAR.px.value.set(W,H);FAR.ready=true;
+  }finally{
+    if(FAR.rt!==big)big.dispose();
+    cellRT.dispose();mat.dispose();copy.geometry.dispose();copy.material.dispose();
+    bt.dispose();BAKE_ROWS.value=null;
   }
-  FAR.u.value?.dispose?.();FAR.rt?.dispose();FAR.rt=big;FAR.u.value=big.texture;FAR.cell.value.set(1/8,1/(n*(two?2:1)),two?1:0,0);FAR.px.value.set(W,H);FAR.ready=true;cellRT.dispose();mat.dispose();copy.material.dispose();
 }
 const render=(r,s,c)=>r.render(s,c);
 
@@ -703,8 +713,16 @@ function tick(){
     if(!sun?.parent)sun=scene.children.find(o=>o.isDirectionalLight&&o.castShadow)||scene.children.find(o=>o.isDirectionalLight)||null;
   }catch(e){if((API.errors=(API.errors||0)+1)<4)console.warn("Trees",e);}
 }
+// Detach Three's old disposal listeners while the device is still lost.
+function releaseTreeGPU(){
+  FAR.job?.return();FAR.job=null;wantBake=FAR.ready=false;
+  FAR.rt?.dispose();FAR.rt=FAR.u.value=null;
+  for(const u of [main.u,shade.u,bakePass.u,U.uTi,U.uSpray,U.uBark])u.value?.dispose();
+  geo?.dispose();farMesh?.geometry.dispose();
+  if(mats)for(const mat of Object.values(mats))mat.dispose();
+}
 function frame(){
-  if(dead)return;requestAnimationFrame(frame);if(!API.active)return;
+  if(dead)return;requestAnimationFrame(frame);if(!API.active||window.__gwCtxLost)return;
   if(sun)U.uSunW.value.copy(sun.position).sub(sun.target.position).normalize();
   const now=performance.now(),dt=now-last;last=now;if(queue.length||work||pools.due||zones.due||looking)step(wall()?16:clamp(dt*.05,2.2,40));// 프레임이 느린 기기에서도 따라잡게
   if(wantBake&&!busy&&!FAR.job){wantBake=false;FAR.job=bakeSteps(R3);}
@@ -716,10 +734,21 @@ API.start=o=>{
   // 로딩 화면은 둘레 나무가 다 설 때까지 기다린다
   const from=performance.now();if(!window.BuildQueue?.off)window.BuildQueue?.slices?.("trees",()=>API.off||performance.now()-from>4e4||API.ready&&srcs.size>0&&!queue.length&&!work&&!pools.due&&!zones.due,()=>0);
   load();setInterval(tick,250);requestAnimationFrame(frame);addEventListener("gwanak:gfx",()=>{if(API.active&&lowNow()===low){dress();stamp++;}});
-  R3.domElement.addEventListener("webglcontextrestored",()=>{if(MD)MD=R3.getContext().getExtension("WEBGL_multi_draw");FAR.ready=false;wantBake=true;API.refresh();});return true;
+  R3.domElement.addEventListener("webglcontextlost",releaseTreeGPU);
+  R3.domElement.addEventListener("webglcontextrestored",restoreTrees);return true;
 };
 // 멈추고 옛 나무를 되돌린다(고친 trees.js 를 다시 읽어 볼 때도 쓴다: Trees.stop() 뒤에 스크립트를 새로 붙인다)
-API.stop=()=>{dead=true;quit();for(const m of [mesh,farMesh])if(m){m.removeFromParent();m.geometry.dispose();m.material.dispose();}};
+function restoreTrees(){
+  if(MD)MD=R3.getContext().getExtension("WEBGL_multi_draw");
+  wantBake=true;API.refresh();
+}
+API.stop=()=>{
+  dead=true;quit();
+  R3?.domElement.removeEventListener("webglcontextlost",releaseTreeGPU);
+  R3?.domElement.removeEventListener("webglcontextrestored",restoreTrees);
+  releaseTreeGPU();
+  mesh?.removeFromParent();farMesh?.removeFromParent();
+};
 // 직접 심기: 같은 이름으로 다시 부르면 갈아 끼운다. 아직 못 읽었으면 읽은 뒤에 심는다
 const own=new Map();
 function plant(name){const o=own.get(name);if(o.n)release(o.at,o.n);o.n=0;if(!o.list?.length){own.delete(name);return;}o.n=o.list.length;o.at=block(o.n);o.list.forEach((t,i)=>put(o.at+i,{...t,sp:ID[t.sp]??0}));}
