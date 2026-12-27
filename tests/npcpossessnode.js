@@ -232,5 +232,42 @@ ok("원래 몸 복귀 시 스케일(1), meTag, 고양이 원본, 위치 모두 �
 NP.openHub("radar");NP.openHub("dex");NP.openHub("opt");
 ok("영혼 레이더 / 빙의 도감 / 설정 허브 열기 오류 없음",true);
 
+
+// Walk through scattered and tightly grouped targets. Use the old full-distance
+// search as an oracle for target order, maximum tags, ties and open boundaries.
+{
+  const sites=JSON.parse(rd("shared-parking.json")).spots;
+  const group=Array.from({length:72},(_,i)=>mkNpc(30+i,"fresh","T"+i,sites[i].x,sites[i].z));
+  const pets=["C1","C2","C3"].map((name,i)=>mkCat(name,"#fff",sites[i].x+1,sites[i].z));
+  const targets=group.concat(pets);
+  const saved={npcs:G.npcs,CATS:G.CATS,lively:NP.S().lively};
+  G.npcs=group;G.CATS=pets;NP.S().lively=false;
+  let work=0,time=11500,frames=0;
+  ctx.Math=Object.create(Math);
+  ctx.Math.hypot=(...args)=>{work++;return Math.hypot(...args);};
+  function sample(x,z){
+    G.P.x=x;G.P.z=z;
+    for(let f=0;f<4;f++){rafCb(time+=100);frames++;}
+    const order=targets.filter(t=>!t._possessed&&(t.isCat||t.vis))
+      .map(t=>[t,Math.hypot(x-t.x,z-t.z)]).sort((a,b)=>a[1]-b[1]);
+    const target=order.find(([,d])=>d<9.5);
+    if((NP.state().near?.name||null)!==(target?target[0].name:null))throw Error("nearest target "+x+","+z);
+    const tags=new Set(order.filter(([t,d])=>d<(t.isCat?48:62)).slice(0,16).map(a=>a[0]));
+    for(const t of targets){
+      const count=t.obj.children.filter(o=>o.geometry instanceof THREE.PlaneGeometry).length;
+      if(count!==Number(tags.has(t)))throw Error("tag "+t.name+" @ "+x+","+z);
+    }
+  }
+  for(const s of sites)for(const dx of [-62,-9.5,0,5,9.5,48])sample(s.x+dx,s.z);
+  const sparse=work;
+  console.log("near and tags",frames,"frames",sparse,"hypot");
+  ok("보행과 이름표 탐색에서 먼 대상의 정확한 거리 연산 생략",sparse<frames*targets.length*.1,sparse);
+  targets.forEach((t,i)=>{t.x=i<2?5:i+3;t.z=0;});
+  pets[0].x=-5;pets[1].x=-48;group[40].x=62;
+  sample(0,0);group[0].vis=false;sample(0,0);group[1]._possessed=true;sample(0,0);
+  for(const x of [-110,-96,-57.5,-14.5,-14.49999,0,65,124,123.99999])sample(x,0);
+  ctx.Math=Math;NP.S().lively=saved.lively;G.npcs=saved.npcs;G.CATS=saved.CATS;G.P.x=G.P.z=0;
+}
+
 console.log(fail?`\n${fail} FAIL`:"\nALL OK");
 process.exit(fail?1:0);

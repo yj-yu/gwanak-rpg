@@ -804,6 +804,11 @@ function clearAllTags(){
 }
 
 /* ───────── 매 프레임 업데이트: 유저형 NPC LOD, 활기찬 행동, 영혼 FX ───────── */
+// 모든 호출부가 d<limit를 사용한다. 경계와 동점은 기존 거리와 순서를 유지한다.
+function rangeBelow(dx,dz,limit){
+  if(dx>=limit||dx<=-limit||dz>=limit||dz<=-limit)return limit;
+  return Math.hypot(dx,dz);
+}
 function updateNPCVisuals(rdt){
   if(!G||!G.P||!window.THREE)return;
   const P=G.P;
@@ -817,12 +822,12 @@ function updateNPCVisuals(rdt){
   if(!P.inside&&!P.riding&&!snupiOpen){
     for(const n of (G.npcs||[])){
       if(!n.vis||n._possessed)continue;
-      const d=Math.hypot(n.x-P.x,n.z-P.z);
+      const d=rangeBelow(n.x-P.x,n.z-P.z,bd);
       if(d<bd){bd=d;best=n;}
     }
     for(const c of (G.CATS||[])){
       if(c._possessed)continue;
-      const d=Math.hypot(c.x-P.x,c.z-P.z);
+      const d=rangeBelow(c.x-P.x,c.z-P.z,bd);
       if(d<bd){bd=d;best=c;}
     }
   }
@@ -864,12 +869,12 @@ function updateNPCVisuals(rdt){
     if(!hideLabels){
       for(const n of (G.npcs||[])){
         if(!n.vis||n._possessed||!n.obj)continue;
-        const d=Math.hypot(n.x-P.x,n.z-P.z);
+        const d=rangeBelow(n.x-P.x,n.z-P.z,62);
         if(d<62)cands.push({t:n,d});
       }
       for(const c of (G.CATS||[])){
         if(c._possessed||!c.obj)continue;
-        const d=Math.hypot(c.x-P.x,c.z-P.z);
+        const d=rangeBelow(c.x-P.x,c.z-P.z,48);
         if(d<48)cands.push({t:c,d});
       }
       cands.sort((a,b)=>a.d-b.d);
@@ -934,7 +939,7 @@ function updateNPCVisuals(rdt){
     }
     // 플레이어 바로 옆에서 멈춰 있는 NPC는 플레이어 쪽을 자연스럽게 바라봄
     if(!t.isCat&&t.vis&&(!t.path||!t.path.length)&&t.obj){
-      const dx=P.x-t.x,dz=P.z-t.z,d=Math.hypot(dx,dz);
+      const dx=P.x-t.x,dz=P.z-t.z,d=rangeBelow(dx,dz,7.5);
       if(d<7.5&&d>0.6){
         const ty=Math.atan2(dx,dz);
         let diff=ty-t.obj.rotation.y;
