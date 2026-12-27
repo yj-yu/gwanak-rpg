@@ -63,6 +63,26 @@ async function main(){
   assert.equal(next.ids[0],freed.at(-1));
   assert.equal(f.n,n);assert.equal(f.on[next.ids[0]],1);
   next.remove();assert.equal(f.cells.size,0);
+  // set() should accept the same omitted options as put(). A name missing
+  // from this kit must leave the currently displayed object in its cell.
+  const kept=batch();kept.put(id,1,1,2);
+  const j=kept.ids[0],version=f.stamp;
+  const held=f.cells.get(f.home[j]);
+  const prior=f.rows.slice(j*12,j*12+12);
+  assert.equal(kept.set(0,80,3,0,{},"not-a-rail"),-1);
+  assert.equal(f.stamp,version);
+  assert.deepEqual(f.rows.slice(j*12,j*12+12),prior);
+  assert.equal(f.cells.get(f.home[j]),held);
+  assert.deepEqual(held.ids,[j]);
+  assert.throws(()=>kept.set(0,80,3,0,{m:{decompose(){throw Error("transform");}}}),/transform/);
+  assert.equal(f.cells.get(f.home[j]),held);
+  assert.deepEqual(held.ids,[j]);
+  kept.set(0,80,3,0);
+  assert.equal(f.rows[j*12],80);
+  assert(!held.ids.length);
+  kept.set(0,1,1,2,{},"kerb-conc");
+  assert.equal(f.part[j],f.idx.get("kerb-conc"));
+  kept.remove();assert.equal(f.cells.size,0);
   console.log("PASS rail grow, hidden move, stable order, bounded release and reuse");
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

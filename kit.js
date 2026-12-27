@@ -506,7 +506,23 @@ const batch=f=>{
   const ids=[],V=window.Survey,name=f.name,bits=f.stage.world&&V?.mask&&CUTS[name]?f.bits||(f.bits=f.parts.map(p=>CUTS[name](p.id)&V.mask)):null;
   return {ok:true,ids,get n(){return ids.length;},put(id,x,y,z,o={}){const k=f.idx.get(id);if(k===undefined){if(!f["_"+id]){f["_"+id]=1;console.warn("Kit: 없는 부품",name,id);}return -1;}if(bits&&bits[k]&&!o.keep&&V.cut(bits[k],x,z))return -1;ids.push(f.add(k,x,y,z,o));return ids.length-1;},
     done(){return this;},remove(){for(let i=0;i<ids.length;i++)f.drop(ids[i]);ids.length=0;},show(v){for(const i of ids)f.on[i]=v?1:0;f.stamp++;},hide(i,v=true){if(ids[i]===undefined)return;f.on[ids[i]]=v?0:1;f.stamp++;},
-    set(i,x,y,z,o,id){const j=ids[i];if(j===undefined)return;const k=id?f.idx.get(id):f.part[j];const c=f.cells.get(f.home[j]);if(c){const q=c.ids.indexOf(j);if(q>=0){c.ids.splice(q,1);if(f.slot)for(let u=q;u<c.ids.length;u++)f.slot[c.ids[u]]=u;}if(!c.ids.length)f.cells.delete(c.key);}f.write(j,k,x,y,z,o);f.cell(j);f.stamp++;}};
+    set(i,x,y,z,o={},id){
+      const j=ids[i];if(j===undefined)return;
+      const k=id?f.idx.get(id):f.part[j];
+      if(k===undefined)return -1;
+      const c=f.cells.get(f.home[j]);
+      // Keep the existing cell until the new transform has been written.
+      f.write(j,k,x,y,z,o);
+      if(c){
+        const q=c.ids.indexOf(j);
+        if(q>=0){
+          c.ids.splice(q,1);
+          if(f.slot)for(let u=q;u<c.ids.length;u++)f.slot[c.ids[u]]=u;
+        }
+        if(!c.ids.length)f.cells.delete(c.key);
+      }
+      f.cell(j);f.stamp++;
+    }};
 };
 API.batch=name=>{const f=API.families[name];return f?batch(f):none;};
 // 어느 자리 둘레의 부품을 치운다(건물 새로 짓기, 다른 모듈의 큰 물건). keep(부품 id)이 참이면 남긴다
