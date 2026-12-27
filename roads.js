@@ -1057,27 +1057,34 @@ function* gradeCrossSections(){
   // At a corner four cells meet, including diagonally opposite cells.
   // Use one elevation on both sides of every refined edge, returning exactly
   // to the old terrain wherever one of its neighbouring cells was retained.
+  // At most four tiles touch one vertex. Borrow the same four slots until
+  // the next lookup. The crossfall solver copies only the entries it retains.
+  const refs={levels:new Array(4),indices:new Uint16Array(4),n:0,boundary:false};
   function sharedVertex(gx,gz){
-    const stores=[];let boundary=false;
+    refs.n=0;refs.boundary=false;
     for(let j=Math.floor((gz-.001)/sub);j<=Math.floor(gz/sub);j++)
       for(let i=Math.floor((gx-.001)/sub);i<=Math.floor(gx/sub);i++){
         const tile=i>=0&&i<nx&&j>=0&&j<nz?tiles[i+j*nx]:null;
-        if(!tile?.changed){boundary=true;continue;}
-        stores.push([tile.levels,(gz-j*sub)*steps+gx-i*sub]);
+        if(!tile?.changed){refs.boundary=true;continue;}
+        refs.levels[refs.n]=tile.levels;
+        refs.indices[refs.n++]=(gz-j*sub)*steps+gx-i*sub;
       }
-    return {stores,boundary};
+    return refs;
   }
   for(let cell=0;cell<tiles.length;cell++){
     if(cell%16===0)yield;
     const tile=tiles[cell];if(!tile?.changed)continue;
     const i=cell%nx,j=Math.floor(cell/nx);
-    for(let v=0;v<=sub;v++)for(let u=0;u<=sub;u++){
-      if(u&&u<sub&&v&&v<sub)continue;
-      const gx=i*sub+u,gz=j*sub+v,{stores,boundary}=sharedVertex(gx,gz);
-      if(stores[0][0]!==tile.levels)continue;
-      const h=boundary?baseGrade(X0+gx*cw/sub,Z0+gz*ch/sub):
-        stores.reduce((sum,[levels,k])=>sum+levels[k],0)/stores.length;
-      for(const [levels,k] of stores)levels[k]=h;
+    for(let v=0;v<=sub;v++)for(let u=0;u<=sub;u+=v>0&&v<sub?sub:1){
+      const gx=i*sub+u,gz=j*sub+v,s=sharedVertex(gx,gz);
+      if(s.levels[0]!==tile.levels)continue;
+      let h=0;
+      if(s.boundary)h=baseGrade(X0+gx*cw/sub,Z0+gz*ch/sub);
+      else{
+        for(let k=0;k<s.n;k++)h+=s.levels[k][s.indices[k]];
+        h/=s.n;
+      }
+      for(let k=0;k<s.n;k++)s.levels[k][s.indices[k]]=h;
     }
   }
   return {tiles,sub,nx,cw,ch,sharedVertex,
@@ -1155,7 +1162,7 @@ function* settleCrossfalls(){
           if(row>0&&row<terrace.rows&&col>0&&col<terrace.cols)stores.push([terrace.levels,row*(terrace.cols+1)+col]);
         }else{
           const shared=sections.sharedVertex(gx,gz);
-          if(!shared.boundary)stores.push(...shared.stores);
+          if(!shared.boundary)for(let k=0;k<shared.n;k++)stores.push([shared.levels[k],shared.indices[k]]);
         }
         const locked=!stores.length||px<=X0+.01||px>=X1-.01||pz<=Z0+.01||pz>=Z1-.01||
           aprons.some(({distance})=>distance(px,pz)<.25);
