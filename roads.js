@@ -2624,7 +2624,10 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0,
       edge(bx,bz,cx-bx,cz-bz,bh,chh-bh,bu,bv,cu-bu,cv-bv,epsilon)&&
       edge(cx,cz,ax-cx,az-cz,chh,ah-chh,cu,cv,au-cu,av-cv,epsilon);
   }
-  function refine(poly,check){
+  // Both children remain live during recursion. Reuse their slots only
+  // when the preceding branch at the same depth has finished.
+  const pool=[];
+  function refine(poly,check,depth=0){
     if(check){
       let flat=true;
       for(let j=1;j+1<poly.length;j++)if(!fits(poly[0],poly[j],poly[j+1],Math.min(.009,tolerance))){flat=false;break;}
@@ -2638,19 +2641,22 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0,
       if(lines>best){best=lines;coord=axis;cut=Math.floor((first+last)/2);}
     }
     if(!best){emit(poly);return;}
-    const left=[],right=[];
+    const left=pool[depth]??=[];
+    const right=pool[depth+1]??=[];
+    let l=0,r=0;
     let previous=poly[poly.length-1],d=coord(previous)-cut;
     for(const i of poly){
       const e=coord(i)-cut;
       if((d>1e-7&&e< -1e-7)||(d< -1e-7&&e>1e-7)){
-        const q=divide(previous,i,d/(d-e));left.push(q);right.push(q);
+        const q=divide(previous,i,d/(d-e));left[l++]=q;right[r++]=q;
       }
-      if(e<=1e-7)left.push(i);
-      if(e>=-1e-7)right.push(i);
+      if(e<=1e-7)left[l++]=i;
+      if(e>=-1e-7)right[r++]=i;
       previous=i;d=e;
     }
-    if(left.length>=3)refine(left,true);
-    if(right.length>=3)refine(right,true);
+    left.length=l;right.length=r;
+    if(l>=3)refine(left,true,depth+2);
+    if(r>=3)refine(right,true,depth+2);
   }
   function emit(poly){
     for(let j=1;j+1<poly.length;j++){

@@ -5,11 +5,11 @@ const assert=require("node:assert/strict"),fs=require("node:fs");
 const code=fs.readFileSync(require.resolve("../roads.js"),"utf8");
 const a=code.indexOf("function* fitPavement("),b=code.indexOf("// Road widths and corner radii",a);
 assert(a>0&&b>a);
-const load=Function(`
+const load=Function("record",`
 const GP={widthSegments:6,heightSegments:6},X0=-3,Z0=-3,X1=3,Z1=3,gm={children:[],getObjectByName(){}};
 const practice=null,researchGarage=null,garage917=null,courts=null,stadium=null,falls=null,pond=null,formerPool=null;
 const sections=null,terrace=null,PCELL=new Uint8Array(36).fill(1),PN=3,vertexArrays=m=>[[m.p,3]];
-`+code.slice(a,b)+"return fitPavement;");
+`+code.slice(a,b).replace("let previous=poly[","if(record)record(left,right);let previous=poly[")+"return fitPavement;");
 const fit=load(),triangle=[[-.625,.125],[.5,.375],[.125,.9375]];
 function repeat(n,base,slope){
   let reads=0;
@@ -54,3 +54,32 @@ function piecewise(resume){
 piecewise();
 piecewise(6);
 console.log("PASS fit a paving tail without subdividing a vertical wall");
+
+// Folding the same slope repeatedly should need storage for the active
+// recursion path only. The two children must never alias a live parent.
+function folds(repeats){
+  const work=new Set(),mesh={i:[],p:[]};
+  let splits=0;
+  const run=load((l,r)=>{assert.notEqual(l,r);work.add(l);work.add(r);splits++;});
+  for(let f=0;f<repeats;f++){
+    const n=mesh.p.length/3;mesh.i.push(n,n+1,n+2);mesh.p.push(...points);
+  }
+  for(const _ of run(mesh,mesh.i.length,mound)){}
+  assert(splits>repeats);
+  const size=mesh.i.length/repeats;
+  assert(size>6&&size%3===0);
+  const positions=mesh.i.map(v=>mesh.p.slice(v*3,v*3+3));
+  const first=positions.slice(0,size);
+  let area=0;
+  for(let j=0;j<size;j+=3){
+    const [[x,,z],[x1,,z1],[x2,,z2]]=first.slice(j,j+3);
+    area+=(x1-x)*(z2-z)-(x2-x)*(z1-z);
+  }
+  assert(Math.abs(area-.98*.98)<1e-8,"lost triangle area");
+  for(let j=size;j<positions.length;j+=size)assert.deepEqual(positions.slice(j,j+size),first);
+  return work.size;
+}
+const single=folds(1);
+assert(single>0);
+assert.equal(folds(100),single,"split buffers grew with face count");
+console.log("PASS bounded split buffers",single);
