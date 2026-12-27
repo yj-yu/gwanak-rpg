@@ -408,12 +408,29 @@ function check(mobile,sloped=false) {
   assert.deepEqual(surfaces.sort(),['108x6','108x6','24x15','24x15','24x15','24x6','24x9']);
   checkGate(g,ctx.CentralLib,wing);
   close(wing.top-wing.ground,42.75);
-  for(const step of jobs)assert.equal(step(Infinity),true);
+  // A complete recessed facade can contain tens of thousands of vertices.
+  // Bound the last conversion step as well as the individual window jobs.
+  const read=THREE.Vector3.prototype.fromBufferAttribute;
+  let reads=0,peak=0;
+  THREE.Vector3.prototype.fromBufferAttribute=function(a,i){reads++;return read.call(this,a,i);};
+  try{
+    for(const step of jobs){
+      let done=false,turns=0;
+      while(!done){
+        reads=0;done=step(-Infinity);peak=Math.max(peak,reads);
+        assert(++turns<20000,"unfinished library facade");
+      }
+    }
+  }finally{THREE.Vector3.prototype.fromBufferAttribute=read;}
+  assert(peak>0&&peak<=8192,"library position reads per slice "+peak);
   tick();
   roofMesh(main.mesh,true);roofMesh(wing.mesh,false);
   const near=[main.mesh.geometry,wing.mesh.geometry];
   for(const [i,geo] of near.entries()){
     assert.notEqual(geo,far[i]);
+    assert.equal(geo.attributes.fuv,geo.attributes.uv,"shared library UV");
+    assert.equal(geo.attributes.normal.array.BYTES_PER_ELEMENT,1);
+    assert.equal(geo.attributes.ck.array.BYTES_PER_ELEMENT,1);
     assert.ok(geo.index.array.every(j=>j<geo.attributes.position.count));
     for(const attr of new Set(Object.values(geo.attributes)))assert.ok(attr.array.every(Number.isFinite));
   }

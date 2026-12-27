@@ -382,5 +382,5 @@
     return update;
   }
 
-  window.FacadeOpening = {write, surround, atlasBuilder, windowBatch, geometry, streamFacade,geometrySteps};
+  window.FacadeOpening = {write, surround, atlasBuilder, windowBatch, pageColumns, staticBounds, geometry, streamFacade,geometrySteps};
 })();

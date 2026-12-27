@@ -592,9 +592,31 @@ function run(G){
     const distance=()=>{const [x0,z0,x1,z1]=b.bb,{x,z}=G.camera.position;
       return Math.hypot(Math.max(x0-x,0,x-x1),Math.max(z0-z,0,z-z1));};
     facadeLods.push(FacadeOpening.streamFacade(b,far,permanent,MOBILE?180:260,distance,function*(){
-      const street=Acc();
+      // Only the recessed facade is streamed. Keep the original shell while
+      // transferring the compact columns, including the shared uv/fuv layer.
+      const column=FacadeOpening.pageColumns?.();
+      const street=column?{p:column(Float32Array),n:column(Int8Array,x=>Math.round(127*x)),
+        f:column(Float32Array),k:column(Uint8Array),indices:column(Uint32Array)}:Acc();
       for(const args of edges)yield* detail(street,...args);
-      return toGeo(street,base);
+      if(!column)return toGeo(street,base);
+      const g=new T.BufferGeometry(),count=street.k.length,draw=street.indices.length;
+      const pos=new Float32Array(street.p.length);
+      street.p.move(pos,0);
+      for(let i=0;i<count;i++){pos[i*3+1]-=base;if(i%8192===8191)yield;}
+      g.setAttribute("position",new T.BufferAttribute(pos,3));
+      for(const [name,list,Type,width] of [["normal",street.n,Int8Array,3],["ck",street.k,Uint8Array,1],["fuv",street.f,Float32Array,2]]){
+        const values=new Type(list.length);
+        list.move(values,0);
+        g.setAttribute(name,new T.BufferAttribute(values,width,name==="normal"));
+        yield;
+      }
+      g.setAttribute("uv",g.getAttribute("fuv"));
+      const indices=count>65535?new Uint32Array(draw):new Uint16Array(draw);
+      street.indices.move(indices,0);
+      g.setIndex(new T.BufferAttribute(indices,1));
+      yield* FacadeOpening.staticBounds(g);
+      API.stats.tris=(API.stats.tris||0)+draw/3;
+      return g;
     }));
   }
   const COLS=[],ROOFI=[],roofTrees=[];// [x,y0,z,sx,sy,sz,ry,(color)]
