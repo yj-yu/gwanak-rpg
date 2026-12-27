@@ -22,7 +22,20 @@ function txtTex(lines,w,h,bg,fg,size){const c=document.createElement("canvas");c
   lines.forEach((t,i)=>{g.font=`bold ${size}px 'IBM Plex Sans KR','Do Hyeon',sans-serif`;g.fillText(t,w/2,h*(i+1)/(lines.length+1));});const tx=new T.CanvasTexture(c);tx.anisotropy=2;return tx;}
 const LIBS=(G.LIBS||[]),FOODS=(G.FOODS||[]),DORMS=(G.DORMS||[]),LECTS=(G.LECTS||[]);
 
-const {place,settle}=A.propSites(G,SP);
+// A tab opened before versioned loading may still request this file
+// after a deployment. Keep safe existing spots until that tab reloads.
+function legacySites(){
+  const R=window.Roads;
+  const place=(x,z,r)=>!R?.isRoad?.(x,z)&&!R?.isCrosswalk?.(x,z)&&
+    !R?.isSidewalk?.(x,z)&&!R?.isParkingApron?.(x,z)&&free(x,z,r)?[x,z]:null;
+  function settle(rows,r){
+    let n=0;
+    for(const q of rows)if(place(q[0],q[1],r))rows[n++]=q;
+    rows.length=n;
+  }
+  return {place,settle};
+}
+const {place,settle}=A.propSites?.(G,SP)||legacySites();
 
 /* 1) 공유 킥보드: 길가에 아무렇게나 (일부는 넘어져 있음) */
 {const geo=merge([box("#1f1f1f",0,0.1,0,0.16,0.05,0.95),cyl("#111",0,0.1,0.42,0.1,0.06,0,0,Math.PI/2),cyl("#111",0,0.1,-0.42,0.1,0.06,0,0,Math.PI/2),box("#1f1f1f",0,0.62,0.44,0.05,1.05,0.05,-0.1),box("#2bd46a",0,1.12,0.48,0.5,0.04,0.04),box("#2bd46a",0,0.14,0,0.17,0.02,0.6)]);

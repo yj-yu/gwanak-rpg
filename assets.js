@@ -8,6 +8,8 @@
 */
 (function(){
 "use strict";
+// Retain the Pages build, not the script element, across the async load.
+const detailVersion=/(?:\?|&)v=([0-9a-f]{8})(?:[&#]|$)/i.exec(document.currentScript?.src||"")?.[1];
 const T=THREE;
 const MAT=new T.MeshLambertMaterial({vertexColors:true});
 // People, vehicles and static props all draw with this same material.
@@ -863,7 +865,7 @@ function attach(G){
   API._lib={part,merge,box,cyl,BOX,CYL,CYL6,ICO,CONE,SPH,MAT,polyline,buildPerson,glbInstanced,rnd:()=>rnd(),pick,setSeed:v=>{seed=v;}};API._route=route;
   API.ready=true;
   // 깨알 디테일은 details.js 에서 (없어도 게임은 돈다)
-  try{const ds=document.createElement("script");ds.src="details.js";ds.onerror=()=>{};document.body.appendChild(ds);}catch(e){}
+  try{const ds=document.createElement("script");ds.src=detailVersion?"details.js?v="+detailVersion:"details.js";ds.onerror=()=>{};document.body.appendChild(ds);}catch(e){}
   // 루프: 애니메이션, 플레이어 역할 변경 감지, 밤 조명
   let last=performance.now(),chk=0;
   (function tick(now){if(document.hidden){last=now;requestAnimationFrame(tick);return;}

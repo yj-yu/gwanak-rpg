@@ -94,6 +94,28 @@ ok(prod.shellList(real).includes("b200.js?v=abcd1234"), "200동과 203동의 오
 ok(prod.shellList(real).includes("taxi-ui.js?v=abcd1234"), "첫 오프라인 택시 호출에 같은 빌드의 목적지 창 사용");
 ok(prod.shellList(real).filter(u => /\.js\?v=/.test(u)).length > 100, "실제 index.html 스크립트 목록");
 
+// Details and the door-placement helper ship as a pair. Read currentScript
+// while assets.js runs. In attach() the same DOM field is normally null.
+{
+  const source=rd("assets.js");
+  const a=source.indexOf('try{const ds=document.createElement("script")');
+  const end=source.indexOf("  // 루프:",a);
+  const top=source.indexOf('"use strict";')+13;
+  const init=source.slice(top,source.indexOf("const T=THREE;",top));
+  ok(a>0&&end>a,"실제 소품 로더");
+  const request=src=>{
+    const seen=[];
+    const document={currentScript:{src},createElement:()=>({}),body:{appendChild:s=>seen.push(s.src)}};
+    new Function("document",init+"\ndocument.currentScript=null;\n"+source.slice(a,end))(document);
+    return seen;
+  };
+  const tags=request("https://site.test/game/assets.js?v=abcd1234");
+  ok(tags.length===1&&tags[0]==="details.js?v=abcd1234","가구와 같은 배포의 상세 소품을 요청");
+  ok(prod.route(tags[0])==="cache"&&dev.route(tags[0])==="net","배포한 소품만 빌드별로 재사용");
+  ok(request("assets.js").join("")==="details.js","로컬은 원래 경로 사용");
+  ok(!prod.shellList(real).some(x=>/^details\.js\b/.test(x)),"타이틀 화면에서 소품을 미리 받지 않음");
+}
+
 /* 3. 배포 연동, head */
 ok(/^const BUILD = "dev";$/m.test(rd("sw.js")), "sw.js BUILD 줄(pages.yml이 바꿈)");
 const yml = rd(".github/workflows/pages.yml");

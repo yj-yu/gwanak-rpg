@@ -36,7 +36,7 @@ function scene(options={}){
   const A={ready:true,_lib:lib,spots:{},propDoor:(_,b)=>b,_route:{len:100,at:x=>({x,z:0,dx:1,dz:0})}};
   options.custom?.(A,G,R);
   const w={ASSETS:A,__g:G,Roads:R};
-  setupYard(w,f=>queue.push(f),options.furniture);
+  if(!options.legacy)setupYard(w,f=>queue.push(f),options.furniture);
   start(w,T,{createElement:()=>({getContext:()=>quiet})},f=>queue.push(f),{warn:(k,e)=>{throw e;}});
   if(late&&!fallback){
     assert.equal(group.children.length,0,"no props before paving is ready");
@@ -321,5 +321,15 @@ assert(!lots.API.isRoad,"keep traffic and navigation independent");
   assert.deepEqual([stops.size,released,buffers,materials],[0,8,8,0],"stop and dispose only the replaced objects, exactly once");
   assert.equal(A.initialFurniture,null);
   assert.equal(G.scene.children.length,1);assert.equal(G.scene.children[0],other);
+}
+// An older open tab can still fetch the current unversioned details file.
+{
+  const {A}=scene({legacy:true,custom(A,G,R){
+    G.NAMED=[{x:24,z:2,nx:0,nz:1,c:[24,2],name:"old"}];
+    R.isRoad=x=>x<16;
+  }});
+  assert.equal(A.spots.dirsign.length,6);
+  assert(A.spots.kick.every(([x])=>x>=16),"do not add items to the road on mixed builds");
+  assert.equal(A.spots.cup.im.count,0);
 }
 console.log("PASS furniture lifetime, swaps, pickups, signs, banners, kerb clearance, boarding space and delayed pavement");
