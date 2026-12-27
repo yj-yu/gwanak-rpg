@@ -22,23 +22,35 @@ function box(f,id){
     assert.equal(rows.length,count,zone+" "+id);
     assert.deepEqual(rows.map(a=>a.slice(0,3)),src.map(([,x,z,yaw])=>[Math.round(x*10),Math.round(z*10),yaw]));
     const b=box(family,id);
+    // Lamp arms extend over the lane by design. Check the concrete foot.
+    const foot={"light-cross":.21,"lamp-bell":.25,"lamp-globe2":.25,"lamp-disc":.17}[id];
     for(const [X,Z,deg,percent] of rows){
       const x=X/10,z=Z/10,a=Math.PI-deg*Math.PI/180,s=Math.sin(a),c=Math.cos(a);
       const key=zone+" "+id+" "+x+","+z;
       if(R.isRoad(x,z)||R.isCrosswalk(x,z)||w.__g.buildingAt(x,z,.2))errors.push(key+" blocked");
       // The granite seat stretches along X only. Its recessed plinth
       // reaches the ground, so the top of a ramp matters even off the road.
-      const seat=id==="bench-stone",width=seat&&percent?percent/100:1,points=[];
+      const seat=id==="bench-stone"||id==="bench-back"||id==="plinth",scale=(percent||100)/100;
+      const width=(foot||b[3])*scale,depth=(foot||b[5])*(id==="bench-stone"?1:scale),points=[];
       // Both edges and centre, along the full width of the part.
-      for(let i=0;i<=Math.ceil((b[3]-b[0])*8);i++){
-        const u=width*Math.min(b[3],b[0]+i/8);
-        for(const v of [b[2],0,b[5]])points.push([x+u*c+v*s,z-u*s+v*c]);
+      const left=(foot?-foot:b[0])*scale,back=(foot?-foot:b[2])*(id==="bench-stone"?1:scale);
+      for(let i=0;i<=Math.ceil((width-left)*8);i++){
+        const u=Math.min(width,left+i/8);
+        for(const v of [back,0,depth])points.push([x+u*c+v*s,z-u*s+v*c]);
       }
-      if(seat&&points.some(([a,b])=>R.isCrosswalk(a,b)))errors.push(key+" across landing");
+      if((seat||foot)&&points.some(([a,b])=>R.isCrosswalk(a,b)))errors.push(key+" across landing");
       list.push({key,x,z,points,seat,floor:R.groundHeight(x,z)});
     }
     return rows;
   }
+  check("z04","street-more","light-cross",4);
+  check("z05","street-more","lamp-bell",1);
+  check("z08","street-more","lamp-globe2",1);
+  check("z12","street-more","lamp-disc",5);
+  check("z13","street-more","lamp-bell",4);
+  check("z05","yard-green","plinth",2);
+  check("z07","yard-green","plinth",2);
+  check("z10","yard","bench-back",3);
   check("z07","yard","bench-stone",2);
   check("z10","yard","bench-stone",6);
   check("z13","street","sign-dong",2);
