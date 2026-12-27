@@ -90,4 +90,44 @@ check({});check({late:true});check({late:true,fallback:true});
   }
   assert(posts>=8&&hydrants>0&&covers>0,"keep physical fixtures and flush road covers");
 }
+// Parked and fallen kickboards are also used for two different interactions.
+// The later cleanup cannot move one away from its prompt.
+{
+  const {G,A,R}=scene({custom(A,G,R){
+    const door=(x,z)=>({x,z,nx:0,nz:1,c:[x,z],name:"fixture"});
+    G.LECTS=[door(48,0)];G.FOODS=[door(24,0)];G.DORMS=[door(80,0)];
+    R.isRoad=(x,z)=>Math.abs(z)<5;
+    R.isParkingApron=(x,z)=>x<31&&z>=5&&z<8.75;
+    R.roadAt=(x,z)=>Math.abs(z)<=5.5?{half:5,dist:Math.abs(z),nx:0,nz:1,side:z<0?-1:1,tx:1,tz:0}:null;
+  }});
+  const spots=A.spots;
+  const anchors=[];
+  for(const o of G.scene.children){
+    if(o.isInstancedMesh){
+      o.geometry.computeBoundingBox();
+      const h=o.geometry.boundingBox.getSize(new T.Vector3()).y;
+      if(h<=.12)continue; // manhole covers
+      for(let i=0;i<o.count;i++){
+        const m=new T.Matrix4();o.getMatrixAt(i,m);
+        const {x,z}=new T.Vector3().setFromMatrixPosition(m);
+        assert(!R.isRoad(x,z)&&!R.isParkingApron(x,z),"no furniture in traffic or the drop-off");
+        anchors.push([x,z]);
+      }
+    }else if(o.isGroup)anchors.push([o.position.x,o.position.z]);
+  }
+  for(const list of [spots.kick,spots.kickDown.list,spots.parasol,spots.board,spots.parcel]){
+    assert(list?.length,"keep reachable activities");
+    for(const [x,z] of list){
+      assert(!R.isRoad(x,z)&&!R.isParkingApron(x,z),"reachable from safe ground");
+      assert(anchors.some(([a,b])=>Math.hypot(a-x,b-z)<.001),"object matches the interaction spot");
+    }
+  }
+}
+const R=read("roads.js"),p=R.indexOf("const pavedLots=[];"),end=R.indexOf("function drawParking(",p);
+assert(p>=0&&end>p);
+const lots=new Function("API",R.slice(p,end)+"return {pavedLots,API}")({});
+const poly=[{x:1,y:2},{x:4,y:2},{x:1,y:5}];
+lots.pavedLots.push({x0:1,z0:2,x1:4,z1:5,pts:poly});
+assert(lots.API.isParkingApron(2,3)&&!lots.API.isParkingApron(3.8,4.8)&&!lots.API.isParkingApron(6,7));
+assert(!lots.API.isRoad,"keep traffic and navigation independent");
 console.log("PASS signs, banners, kerb clearance, boarding space and delayed pavement");

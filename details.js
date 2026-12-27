@@ -22,10 +22,69 @@ function txtTex(lines,w,h,bg,fg,size){const c=document.createElement("canvas");c
   lines.forEach((t,i)=>{g.font=`bold ${size}px 'IBM Plex Sans KR','Do Hyeon',sans-serif`;g.fillText(t,w/2,h*(i+1)/(lines.length+1));});const tx=new T.CanvasTexture(c);tx.anisotropy=2;return tx;}
 const LIBS=(G.LIBS||[]),FOODS=(G.FOODS||[]),DORMS=(G.DORMS||[]),LECTS=(G.LECTS||[]);
 
+// Select a site when the low-detail model is created, before the later
+// furnishing pass. The same row drives the visible instance and its prompt.
+function propSites(G){
+  const R=window.Roads,used=[];
+  function blocked(x,z){
+    return R?.isRoad?.(x,z)||R?.isCrosswalk?.(x,z)||R?.isParkingApron?.(x,z);
+  }
+  function place(x,z,r){
+    const accept=(u,v)=>{
+      if(blocked(u,v)||R?.isSidewalk?.(u,v)||window.SportsPads?.overpassUnder?.(u,v)>0)return;
+      const e=r+.15;
+      if(blocked(u+e,v)||blocked(u-e,v)||blocked(u,v-e)||blocked(u,v+e))return;
+      const near=R?.roadAt?.(u,v);
+      if(near&&near.dist<near.half+e)return;
+      if(G.buildingAt(u,v,Math.min(r,.8)))return;
+      for(let i=0;i<used.length;i+=3){
+        const dx=u-used[i],dz=v-used[i+1],d=used[i+2]+r;
+        if(dx*dx+dz*dz<d*d)return;
+      }
+      if(r>1.4){
+        const h=G.standingHeight(u,v);
+        if(Math.abs(G.standingHeight(u-1,v)-h)>.42||Math.abs(G.standingHeight(u+1,v)-h)>.42||
+           Math.abs(G.standingHeight(u,v-1)-h)>.42||Math.abs(G.standingHeight(u,v+1)-h)>.42)return;
+      }
+      used.push(u,v,r);
+      return [u,v];
+    };
+    let site=accept(x,z);
+    if(site)return site;
+    const q=R?.roadAt?.(x,z);
+    if(q){
+      const d=q.side*(q.half+r+.75-q.dist),a=x+q.nx*d,b=z+q.nz*d;
+      for(const t of [0,1.8,-1.8,3.6,-3.6]){
+        site=accept(a+q.tx*t,b+q.tz*t);
+        if(site)return site;
+      }
+    }
+    for(const d of [1.4,2.8,4.5,5.5,6.4]){
+      for(let k=0;k<8;k++){
+        const a=k*Math.PI/4;
+        site=accept(x+Math.cos(a)*d,z+Math.sin(a)*d);
+        if(site)return site;
+      }
+    }
+  }
+  function settle(rows,r){
+    let n=0;
+    for(const row of rows){
+      const q=place(row[0],row[1],r);if(!q)continue;
+      row[0]=q[0];row[1]=q[1];rows[n++]=row;
+    }
+    rows.length=n;
+  }
+  return {place,settle};
+}
+
+const {place,settle}=propSites(G);
+
 /* 1) 공유 킥보드: 길가에 아무렇게나 (일부는 넘어져 있음) */
 {const geo=merge([box("#1f1f1f",0,0.1,0,0.16,0.05,0.95),cyl("#111",0,0.1,0.42,0.1,0.06,0,0,Math.PI/2),cyl("#111",0,0.1,-0.42,0.1,0.06,0,0,Math.PI/2),box("#1f1f1f",0,0.62,0.44,0.05,1.05,0.05,-0.1),box("#2bd46a",0,1.12,0.48,0.5,0.04,0.04),box("#2bd46a",0,0.14,0,0.17,0.02,0.6)]);
   const up=[],down=[];for(let s=10;s<route.len;s+=22+rnd()*30){const p=route.at(s),sd=rnd()<0.5?-1:1,off=sd*(7.2+rnd()*1.5);const x=p.x-p.dz*off,z=p.z+p.dx*off;if(!free(x,z))continue;(rnd()<0.25?down:up).push([x,z,rnd()*6.28]);}SP.kick=up;
   for(const d of doorsOf(LECTS.slice(0,50)))if(rnd()<0.35){const [x,z]=at(d,5.5,-6+rnd()*2);if(free(x,z))up.push([x,z,rnd()*6.28]);}
+  settle(up,.53);settle(down,1.23);
   stats.kick=inst(geo,up);const im=new T.InstancedMesh(geo,MAT,Math.max(1,down.length));
   // The player can stand these scooters upright. Keep their instance transforms out of static landscaping sweeps.
   im.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -38,7 +97,7 @@ const LIBS=(G.LIBS||[]),FOODS=(G.FOODS||[]),DORMS=(G.DORMS||[]),LECTS=(G.LECTS||
   // Crossings include sloped kerbs. Check the approach on both sides before
   // placing an upright post on the level part of the pavement.
   function clear(x,z,r,tx,tz){
-    if(R?.isRoad?.(x,z)||R?.isCrosswalk?.(x,z)||window.SportsPads?.overpassUnder?.(x,z)>0)return false;
+    if(R?.isRoad?.(x,z)||R?.isCrosswalk?.(x,z)||R?.isParkingApron?.(x,z)||window.SportsPads?.overpassUnder?.(x,z)>0)return false;
     if(R?.isCrosswalk&&(R.isCrosswalk(x-1.4,z)||R.isCrosswalk(x+1.4,z)||R.isCrosswalk(x,z-1.4)||R.isCrosswalk(x,z+1.4)))return false;
     if(tx!=null&&R?.isSidewalk?.(x,z)&&(!R.isSidewalk(x-tx,z-tz)||!R.isSidewalk(x+tx,z+tz)))return false;
     const q=R?.roadAt?.(x,z);
@@ -74,6 +133,7 @@ const LIBS=(G.LIBS||[]),FOODS=(G.FOODS||[]),DORMS=(G.DORMS||[]),LECTS=(G.LECTS||
 {const pc=["#e74c3c","#2e86de","#27ae60","#f39c12"];const geos=pc.map(c=>{const p=[cyl("#ddd",0,0.72,0,0.5,0.04),cyl("#888",0,0.36,0,0.04,0.72),cyl("#ccc",0,1.4,0,0.025,1.4),part(CONE,c,0,2.25,0,0,0,0,2.4,0.55,2.4),cyl(c,0,2.0,0,1.2,0.04)];
     for(let i=0;i<4;i++){const a=i*Math.PI/2+0.4,x=Math.cos(a)*0.85,z=Math.sin(a)*0.85;p.push(box("#f5f5f5",x,0.45,z,0.4,0.05,0.4),box("#f5f5f5",x+Math.cos(a)*0.18,0.7,z+Math.sin(a)*0.18,0.06,0.45,0.4,0,-a,0),box("#aaa",x,0.22,z,0.04,0.45,0.04));}return merge(p);});
   const pls=pc.map(()=>[]);let n=0;for(const d of doorsOf([...FOODS,G.SU,...LIBS].filter(Boolean)))for(let i=0;i<3;i++){const [x,z]=d.porch?at(d,6,-1.2+i*3.5):at(d,7+((i%2)*3),-4+i*3.4);if(free(x,z,1.5)){pls[(n++)%pc.length].push([x,z,rnd()*6]);}}
+  for(const rows of pls)settle(rows,1.43);
   stats.parasol=pls.reduce((a,pl,i)=>a+inst(geos[i],pl),0);SP.parasol=pls.flat();}
 
 /* 4) 게시판 포스터 (동아리 모집, 학생회, 스터디, 분실물) */
@@ -82,7 +142,21 @@ const LIBS=(G.LIBS||[]),FOODS=(G.FOODS||[]),DORMS=(G.DORMS||[]),LECTS=(G.LECTS||
   for(let i=0;i<8;i++){const [bg,t1,t2]=POST[i],x=18+(i%4)*123,y=18+Math.floor(i/4)*116,r=(i%3-1)*0.04;g.save();g.translate(x+55,y+52);g.rotate(r);g.fillStyle=bg;g.fillRect(-54,-50,108,100);g.fillStyle="#fff";g.textAlign="center";g.font="bold 17px sans-serif";g.fillText(t1,0,-12);g.font="13px sans-serif";g.fillText(t2,0,14);g.fillStyle="#e74c3c";g.beginPath();g.arc(0,-44,4,0,7);g.fill();g.restore();}
   const tex=new T.CanvasTexture(c);const face=new T.Mesh(new T.PlaneGeometry(2.4,1.2),new T.MeshLambertMaterial({map:tex}));
   const frame=merge([box("#5d4330",0,1.3,-0.04,2.6,1.4,0.06),box("#5d4330",-1.2,0.6,-0.04,0.08,1.2,0.08),box("#5d4330",1.2,0.6,-0.04,0.08,1.2,0.08),box("#3e3e3e",0,2.08,0,2.8,0.08,0.3)]);
-  let n=0;for(const d of doorsOf([...LECTS.slice(0,30),G.SU].filter(Boolean))){if(n>=14)break;const [x,z]=at(d,4,6);if(!free(x,z,0.6))continue;(SP.board=SP.board||[]).push([x,z]);const g2=new T.Group();const fr=new T.Mesh(frame,MAT);fr.castShadow=true;const fc=face.clone();fc.position.set(0,1.3,0.0);g2.add(fr,fc);g2.position.set(x,G.hAt(x,z),z);g2.rotation.y=Math.atan2(d.nx,d.nz);scene.add(g2);n++;}
+  let n=0;
+  for(const d of doorsOf([...LECTS.slice(0,30),G.SU].filter(Boolean))){
+    if(n>=14)break;
+    const [sx,sz]=at(d,4,6);if(!free(sx,sz,.6))continue;
+    const site=place(sx,sz,1.41);if(!site)continue;
+    const [x,z]=site,yaw=Math.atan2(d.nx,d.nz),dx=Math.cos(yaw),dz=-Math.sin(yaw);
+    // Local x follows the beam. The front of the poster stays aligned with the door.
+    const foot=u=>G.standingHeight(x+dx*u-.04*d.nx,z+dz*u-.04*d.nz);
+    const lo=foot(-1.2),hi=foot(1.2);
+    (SP.board=SP.board||[]).push(site);
+    const g2=new T.Group(),fr=new T.Mesh(frame,MAT),fc=face.clone();
+    fr.castShadow=true;fc.position.y=1.3;g2.add(fr,fc);
+    g2.position.set(x,(lo+hi)*.5,z);g2.rotation.set(0,yaw,Math.atan2(hi-lo,2.4),"YXZ");
+    g2.userData.__pfDone=1;scene.add(g2);n++;
+  }
   stats.board=n;}
 
 /* 5) 방향 안내판: 주요 갈림길에 파란 표지 */
@@ -130,6 +204,7 @@ const LIBS=(G.LIBS||[]),FOODS=(G.FOODS||[]),DORMS=(G.DORMS||[]),LECTS=(G.LECTS||
   const P1=[],P2=[],P3=[];for(const d of doorsOf([...LECTS.slice(0,40),...LIBS,G.ADMIN].filter(Boolean))){for(const s of [-2.2,2.2]){const [x,z]=at(d,1.6,s);if(free(x,z,0.3))P1.push([x,z,0]);}}
   for(const d of doorsOf(DORMS)){const [x,z]=at(d,2,1.8);if(free(x,z,0.3))P2.push([x,z,rnd()*6]);}
   for(const d of doorsOf(G.NAMED.slice(0,80)))if(rnd()<0.3){const [x,z]=at(d,4,3);P3.push([x,z,rnd()*6,0.5]);}
+  settle(P1,.47);settle(P2,.66);
   stats.pot=inst(pot,P1);stats.parcel=inst(boxes,P2);SP.parcel=P2;{const cim=new T.InstancedMesh(cup,MAT,Math.max(1,P3.length));P3.forEach((l,i)=>{Q.setFromAxisAngle(Y,l[2]);M.compose(V.set(l[0],G.hAt(l[0],l[1])+0.5,l[1]),Q,ONE);cim.setMatrixAt(i,M);});cim.count=P3.length;scene.add(cim);SP.cup={list:P3,im:cim};stats.cup=P3.length;}}
 
 /* 8) 정문 안내도. 교표와 연못을 비우고 동쪽에 둔다. E 상호작용도 같은 좌표를 쓴다. */
