@@ -15,7 +15,7 @@ function noise(x,z,s){const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,a=u*u*(3
   return (hash(i,j,s)*(1-a)+hash(i+1,j,s)*a)*(1-b)+(hash(i,j+1,s)*(1-a)+hash(i+1,j+1,s)*a)*b;}
 
 /* 숲 덩어리 텍스처: 128×64 네 칸(활엽 셋, 소나무 하나). R 밝기, A 윤곽 */
-function clumpTexture(){
+function* clumpTexture(){
   const W=512,H=64,data=new Uint8Array(W*H*4);
   for(let k=0;k<4;k++){
     const pine=k===3,crowns=[];
@@ -25,31 +25,44 @@ function clumpTexture(){
       if(pine)for(let j=0;j<3;j++)crowns.push([x+(hash(i,j,k+5)-.5)*.05,top-.08-j*.17,.060+j*.022+hash(i,j,9)*.030,.135]);
       else crowns.push([x,top-.20,.085+hash(i,k,3)*.045,.22],[x+(hash(i,k,6)-.5)*.09,top-.36,.10,.20]);
     }
-    for(let y=0;y<H;y++)for(let x=0;x<128;x++){
-      const u=x/127,v=y/63,n=noise(x/5.2,y/5.2,k+20)*.6+noise(x/2.1,y/2.1,k+30)*.4;
-      let a=-1,lum=.42;
-      for(const [cx,cy,rx,ry] of crowns){
-        const dx=(u-cx)/rx,dy=(v-cy)/ry,d=1-dx*dx-dy*dy+(n-.5)*1.15;
-        if(d>a){a=d;lum=.62+dy*.27-dx*.10+(n-.5)*.62;}
-      }
-      const base=.30*(1-Math.pow(Math.abs(u-.5)*2,5))+(n-.5)*.14-v;
-      if(base*4>a){a=base*4;lum=.40+v*.7+(n-.5)*.5;}
-      const p=(y*W+k*128+x)*4,l=Math.max(20,Math.min(255,lum*255));
-      data[p]=data[p+1]=data[p+2]=l;data[p+3]=Math.max(0,Math.min(255,128+a*420));
+    // 한 줄에 있는 모든 나무가 같은 세로 좌표를 쓰고 열도 64번 되풀이된다.
+    const width=crowns.length,dx=new Float64Array(128*width),cap=new Float64Array(dx.length),dy=new Float64Array(width);
+    for(let x=0,i=0;x<128;x++)for(let k=0;k<width;k++,i++){
+      const c=crowns[k],d=(x/127-c[0])/c[2];
+      dx[i]=d;cap[i]=1-d*d;
     }
+    function row(y){
+      for(let j=0;j<width;j++)dy[j]=(y/63-crowns[j][1])/crowns[j][3];
+      for(let x=0;x<128;x++){
+        const u=x/127,v=y/63,n=noise(x/5.2,y/5.2,k+20)*.6+noise(x/2.1,y/2.1,k+30)*.4;
+        let a=-1,lum=.42;
+        for(let j=0,i=x*width;j<width;j++,i++){
+          const d=cap[i]-dy[j]*dy[j]+(n-.5)*1.15;
+          if(d>a){a=d;lum=.62+dy[j]*.27-dx[i]*.10+(n-.5)*.62;}
+        }
+        const base=.30*(1-Math.pow(Math.abs(u-.5)*2,5))+(n-.5)*.14-v;
+        if(base*4>a){a=base*4;lum=.40+v*.7+(n-.5)*.5;}
+        const p=(y*W+k*128+x)*4,l=Math.max(20,Math.min(255,lum*255));
+        data[p]=data[p+1]=data[p+2]=l;data[p+3]=Math.max(0,Math.min(255,128+a*420));
+      }
+    }
+    for(let y=0;y<H;y++){row(y);yield;}
   }
   const tex=new T.DataTexture(data,W,H);
   tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;
   return tex;
 }
 /* 창 무늬 한 장: 두 칸 × 두 층. R 유리, G 창틀과 난간의 밝기 */
-function windowTexture(){
+function* windowTexture(){
   const N=64,data=new Uint8Array(N*N*4);
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
-    const bay=x>>5,u=(x&31)/32,v=(y&31)/32,wide=bay?.36:.24;
-    const glass=Math.abs(u-.5)<wide&&v>.32&&v<.80&&Math.abs(u-.5)>.018;
-    const sill=v>.93||v<.03,p=(y*N+x)*4;
-    data[p]=glass?255:0;data[p+1]=sill?170:128;data[p+2]=0;data[p+3]=255;
+  for(let y=0;y<N;y++){
+    for(let x=0;x<N;x++){
+      const bay=x>>5,u=(x&31)/32,v=(y&31)/32,wide=bay?.36:.24;
+      const glass=Math.abs(u-.5)<wide&&v>.32&&v<.80&&Math.abs(u-.5)>.018;
+      const sill=v>.93||v<.03,p=(y*N+x)*4;
+      data[p]=glass?255:0;data[p+1]=sill?170:128;data[p+2]=0;data[p+3]=255;
+    }
+    if(y%8===7)yield;
   }
   const tex=new T.DataTexture(data,N,N);
   tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;
@@ -60,8 +73,8 @@ const night={value:0};
 function atmosphere(sh){window.Forest?.mountainAtmosphere?.(sh);}
 
 // 멀수록 화소보다 작아지는 요철은 조금 키워 윤곽을 지킨다(gwSize.y).
-function clumpMaterial(){
-  const mat=new T.MeshLambertMaterial({color:0xffffff}),tex={value:clumpTexture()},eco=MountainTerrain.ecology;
+function clumpMaterial(map){
+  const mat=new T.MeshLambertMaterial({color:0xffffff}),tex={value:map},eco=MountainTerrain.ecology;
   mat.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,eco.uniforms,{gwClump:tex});
     atmosphere(sh);
@@ -94,8 +107,8 @@ function clumpMaterial(){
   return mat;
 }
 // 벽(gwW): 흰 타일, 베이지 석재, 회색 콘크리트, 붉은 벽돌, 30m 넘으면 밝은 도장. 옥상(gwT): 녹색 방수 도장이 많고 회색이 섞인다.
-function cityMaterial(){
-  const mat=new T.MeshLambertMaterial({color:0xffffff}),tex={value:windowTexture()};
+function cityMaterial(map){
+  const mat=new T.MeshLambertMaterial({color:0xffffff}),tex={value:map};
   mat.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,{gwWin:tex,gwNight:night});
     atmosphere(sh);
@@ -131,6 +144,29 @@ function cityMaterial(){
 API._materials=()=>({clump:clumpMaterial(),town:cityMaterial()});
 
 /* 자리 찾기: 20m 격자 표고 한 번을 능선 판정과 건물 바닥이 같이 쓴다. 조금씩 나눠 계산한다. */
+// 최고 설정에서도 쓰지 않을 뒤쪽은 합치지 않는다. 점수가 같으면 지도 순서를 지킨다.
+function* ranked(list,limit,compare){
+  const size=list.length,block=512;
+  let src=new Array(size),dst=list;
+  for(let i=0;i<size;i+=block){
+    const part=list.slice(i,i+block).sort(compare);
+    for(let j=0;j<part.length;j++)src[i+j]=part[j];
+    yield;
+  }
+  for(let width=block;width<size;width*=2){
+    for(let i=0;i<size;i+=2*width){
+      const mid=Math.min(size,i+width),end=Math.min(size,mid+width),take=Math.min(end,i+limit);
+      let a=i,b=mid;
+      for(let j=i;j<take;j++){
+        dst[j]=b===end||a<mid&&compare(src[a],src[b])<=0?src[a++]:src[b++];
+        if((j&1023)===1023)yield;
+      }
+    }
+    [src,dst]=[dst,src];
+  }
+  src.length=Math.min(size,limit);
+  return src;
+}
 function* place(G){
   const MT=MountainTerrain,F=window.Forest,[X0,Z0,X1,Z1]=MT.bounds,C=20,W=Math.floor((X1-X0)/C),H=Math.floor((Z1-Z0)/C);
   const y=new Float32Array(W*H),[bx0,bz0,bx1,bz1]=G.D.bounds,ring=G.D.campus[0];
@@ -143,9 +179,11 @@ function* place(G){
   const at=(i,j)=>y[Math.max(0,Math.min(H-1,j))*W+Math.max(0,Math.min(W-1,i))];
   const cover=(x,z,d,c)=>MT.landCover(x,z)===c&&MT.landCover(x+d,z)===c&&MT.landCover(x-d,z)===c&&MT.landCover(x,z+d)===c&&MT.landCover(x,z-d)===c;
   const ground=(x,z)=>inMap(x,z)?G.hAt(x,z):MT.heightAt(x,z);
-  const trees=[],town=[],dry=window.Roads?.blocked;
+  let trees=[],town=[];
+  const dry=window.Roads?.blocked;
   for(let j=1;j<H-1;j++){
     for(let i=1;i<W-1;i++){
+      if((i&127)===0)yield;
       const x=X0+(i+.12+.76*hash(i,j,1))*C,z=Z0+(j+.12+.76*hash(i,j,2))*C,k=MT.landCover(x,z);
       if(k!==10&&k!==50)continue;
       const away=Math.hypot(Math.max(cx0-x,0,x-cx1),Math.max(cz0-z,0,z-cz1)),inside=inMap(x,z);
@@ -178,13 +216,19 @@ function* place(G){
         town.push([away+hash(i,j,10)*700-(estate?500:0),x,low-.6,z,yaw,w,fl*3+1.6,d,hash(i,j,11)]);
       }
     }
-    if(j%2)yield;
+    yield;
   }
-  trees.sort((a,b)=>b[0]-a[0]);yield;
-  town.sort((a,b)=>a[0]-b[0]);yield;
-  trees.length=Math.min(trees.length,LIMIT.high[0]);town.length=Math.min(town.length,LIMIT.high[1]);
-  for(let i=0;i<trees.length;i++){trees[i].y=ground(trees[i][1],trees[i][2]);if(i%256===0)yield;}
-  return {trees:trees.filter(t=>Number.isFinite(t.y)),town};
+  trees=yield* ranked(trees,LIMIT.high[0],(a,b)=>b[0]-a[0]);
+  town=yield* ranked(town,LIMIT.high[1],(a,b)=>a[0]-b[0]);
+  let kept=0;
+  for(let i=0;i<trees.length;i++){
+    const t=trees[i];
+    t.y=ground(t[1],t[2]);
+    if(Number.isFinite(t.y))trees[kept++]=t;
+    if((i&127)===127)yield;
+  }
+  trees.length=kept;
+  return {trees,town};
 }
 function instanced(base,attributes,material,name){
   const geo=new T.InstancedBufferGeometry();
@@ -197,45 +241,68 @@ function instanced(base,attributes,material,name){
   mesh.raycast=()=>{};mesh.userData.__pfDone=1;
   return mesh;
 }
-function build(G,{trees,town}){
+// 자리 잡기가 끝나도 그림과 배열을 만드는 마지막 작업까지 같은 시간 예산으로 나눈다.
+function* build(G,{trees,town}){
   const quad=new T.PlaneGeometry(1,1);quad.translate(0,.5,0);
   const p=new Float32Array(trees.length*4),n=new Float32Array(trees.length*4);
-  trees.forEach((t,i)=>{p.set([t[1],t.y,t[2],.78+.5*((t[5]*17)%1)],i*4);n.set([t[3],1,t[4],t[5]],i*4);});
+  for(let i=0;i<trees.length;i++){
+    const t=trees[i],j=i*4;
+    p[j]=t[1];p[j+1]=t.y;p[j+2]=t[2];p[j+3]=.78+.5*((t[5]*17)%1);
+    n[j]=t[3];n[j+1]=1;n[j+2]=t[4];n[j+3]=t[5];
+    if((i&255)===255)yield;
+  }
+  yield;
   const box=new T.BoxGeometry(1,1,1);box.translate(0,.5,0);
   // 밑면은 보이지 않는다
   box.setIndex([...box.index.array].filter((_,i)=>i<18||i>=24));
   const q=new Float32Array(town.length*4),s=new Float32Array(town.length*4);
-  town.forEach((t,i)=>{q.set([t[1],t[2],t[3],t[4]],i*4);s.set([t[5],t[6],t[7],t[8]],i*4);});
-  const forest=API.forest=instanced(quad,{iP:p,iN:n},clumpMaterial(),"mountain-tree-line");
-  const city=API.town=instanced(box,{iP:q,iS:s},cityMaterial(),"far-town");
+  for(let i=0;i<town.length;i++){
+    const t=town[i],j=i*4;
+    q[j]=t[1];q[j+1]=t[2];q[j+2]=t[3];q[j+3]=t[4];
+    s[j]=t[5];s[j+1]=t[6];s[j+2]=t[7];s[j+3]=t[8];
+    if((i&255)===255)yield;
+  }
+  yield;
+  const leaves=yield* clumpTexture(),windows=yield* windowTexture();
+  const forest=API.forest=instanced(quad,{iP:p,iN:n},clumpMaterial(leaves),"mountain-tree-line");
+  const city=API.town=instanced(box,{iP:q,iS:s},cityMaterial(windows),"far-town");
   city.onBeforeRender=()=>{night.value=Math.max(0,Math.min(1,1-(window.GFX?._sky?.day??1)*1.6));};
+  // 설정을 다시 볼 때도 배치용 원본 배열은 붙들지 않는다.
+  mount(G,forest,city,trees.length,town.length);
+}
+function mount(G,forest,city,treeSites,townSites){
   let last="";
   function limit(){
     const tier=window.GFX?.tier||"mid";if(tier===last)return;last=tier;
-    const [a,b]=tierLimit();forest.geometry.instanceCount=Math.min(a,trees.length);city.geometry.instanceCount=Math.min(b,town.length);
+    const [a,b]=tierLimit();forest.geometry.instanceCount=Math.min(a,treeSites);city.geometry.instanceCount=Math.min(b,townSites);
     forest.material.needsUpdate=city.material.needsUpdate=true;
     Object.assign(API.stats,{tier,trees:forest.geometry.instanceCount,town:city.geometry.instanceCount});
   }
   limit();setInterval(limit,1500);
   G.scene.add(forest,city);
-  Object.assign(API.stats,{treeSites:trees.length,townSites:town.length});API.ready=true;
+  Object.assign(API.stats,{treeSites,townSites});API.ready=true;
 }
 if(API.off||!window.MountainTerrain)return;
 (function wait(n){
   const G=window.__g;
   if(!G?.scene||!MountainTerrain.mesh||!window.Forest?.masks?.ok||(window.Roads&&!Roads.ready&&!Roads.off&&!Roads.error)){if(n<600)setTimeout(()=>wait(n+1),200);return;}
-  const job=place(G);let ms=0;
+  function* prepare(){
+    const sites=yield* place(G);
+    yield;
+    yield* build(G,sites);
+  }
+  const job=prepare();let ms=0;
   const idle=window.requestIdleCallback||(f=>setTimeout(f,16));
-  (function step(){
-    const start=performance.now();
+  (function step(deadline){
+    const start=performance.now(),budget=Math.min(4,Math.max(1,deadline?.timeRemaining?.()??4));
     try{
       for(;;){
         const r=job.next();
-        if(r.done){ms+=performance.now()-start;API.stats.ms=Math.round(ms);build(G,r.value);return;}
-        if(performance.now()-start>4)break;
+        if(r.done){ms+=performance.now()-start;API.stats.ms=Math.round(ms);return;}
+        if(performance.now()-start>=budget)break;
       }
     }catch(error){console.warn("[horizon]",error);API.error=String(error);return;}
-    ms+=performance.now()-start;idle(step);
+    ms+=performance.now()-start;idle(step,{timeout:300});
   })();
 })(0);
 })();
