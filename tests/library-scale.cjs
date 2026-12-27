@@ -330,7 +330,7 @@ function check(mobile,sloped=false) {
   const g={B,camera,scene,D:campus,buildingAt:()=>null,hAt:height,campusHeight:height,hourOf:()=>12,P:{x:0,z:0}};
   const jobs=[],timers=[];
   const paint=new Proxy({},{get:()=>()=>paint});
-  const ctx=vm.createContext({THREE,__g:g,location:{search:''},innerWidth:mobile?390:1280,innerHeight:800,
+  const ctx=vm.createContext({THREE,__g:g,__isMobile:mobile,location:{search:''},innerWidth:mobile?390:1280,innerHeight:800,
     navigator:{userAgent:'node'},performance,URLSearchParams,console,addEventListener(){},
     document:{createElement:()=>({getContext:()=>paint})},
     setTimeout(){},setInterval(fn){timers.push(fn);},BuildQueue:{add(name,fn){Object.assign(g,graph(g,ctx));fn();},slices(name,step){jobs.push(step);}}});
@@ -348,7 +348,7 @@ function check(mobile,sloped=false) {
   let calls=0;
   const batch=()=>new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial(),3);
   const pine=batch(),broad=batch();
-  vm.runInNewContext(loop,{pts,half:3,pine,broad,artCourt,o3:new THREE.Object3D(),col:new THREE.Color(),hAt:height,
+  vm.runInNewContext(loop,{window:ctx,pts,half:3,pine,broad,artCourt,o3:new THREE.Object3D(),col:new THREE.Color(),hAt:height,
     rnd:()=>{calls++;return .65;},BuildingGeometry:ctx.BuildingGeometry});
   assert.equal(calls,6*pts.length);
   for(const m of [pine,broad]){
@@ -446,8 +446,8 @@ function check(mobile,sloped=false) {
   const cutoff=mobile?180:260;
   for(const [i,b] of [main,wing].entries()){
     camera.position.set(b.bb[0]-cutoff-1,80,b.c[1]);tick();
-    assert.equal(b.mesh.geometry,far[i]);
-    camera.position.x+=2;tick();assert.equal(b.mesh.geometry,near[i]);
+    assert.ok(b.mesh.geometry===far[i],"far facade past cutoff");
+    camera.position.x+=2;tick();assert.ok(b.mesh.geometry===near[i],"reuse near facade inside cutoff");
   }
   console.log('PASS',mobile?'mobile':'desktop',{windows,leaves,posts,sloped});
 }
