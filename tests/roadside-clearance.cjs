@@ -62,6 +62,45 @@ function box(f,id){
     if(Math.abs(Math.hypot(a[0]-b[0],a[1]-b[1])-68)>.15||x*2!==a[0]+b[0]||z*2!==a[1]+b[1])
       errors.push("banner "+i+" not centred between 6.8 m supports");
   }
+  // Feed the shipped tables to the game's placement loop. Only intercept
+  // the final batch insert, so the chosen ground and sign offsets are real.
+  const script=fs.readFileSync(require.resolve("../campus-dressing.js"),"utf8");
+  const fixtures=[],bins=new Map(),cell=(x,z)=>x*4096+z,scale=8;
+  const batch={put(id,x,y,z,o){
+    const plate=/^sign-(back|nopark|noentry)$/.test(id);
+    assert.equal(!!o.wall,plate,id+" plate");
+    const base=y-(plate?2.25:id==="gate-arm"?1:0);
+    const v={id,x,z,base,floor:R.groundHeight(x,z)};
+    // Raised crossings stand on a separate deck above the asphalt.
+    const drive=R.vehH(x,z);
+    if(drive>v.floor+.08)v.floor=drive;
+    const key=cell(Math.floor(x/scale),Math.floor(z/scale));
+    if(!bins.has(key))bins.set(key,[]);
+    bins.get(key).push(v);
+    fixtures.push(v);
+  }};
+  const place=new Function("R","Kit","sy",
+    "const KP=[],gen=0,cnt=()=>{};"+
+    script.slice(script.indexOf("function* place("),script.indexOf("\n",script.indexOf("const PLATE=")))+
+    "\nreturn place;")(R,{batch:()=>batch},R.surfaceH);
+  for(const zone of read("index").zones){
+    const data=read(zone.id),src=read("src/"+zone.id);
+    for(const [family,group] of Object.entries(data.kit||{})){
+      for(const [id,list] of Object.entries(group)){
+        const checked=/^(delineator|guard-bear|trench-1m|plinth|gate-box|gate-arm|sign-post|sign-back|sign-nopark|sign-noentry|lamp-bell|guide-big|lamp-twin|mirror|chevron)$/.test(id);
+        const rows=checked?list:list.filter(v=>v[5]);
+        if(!rows.length)continue;
+        for(const [X,Z,,,,foot] of rows){
+          const raw=src.kit.find(r=>r[0]===id&&Math.round(10*r[1])===X&&Math.round(10*r[2])===Z);
+          assert.ok(raw,zone.id+" "+id+" source");
+          assert.equal(foot,raw[4]?.foot,zone.id+" "+id+" contact");
+        }
+        const f={idx:new Map([[id,0]]),parts:[{box:box(family,id)}]};
+        for(const _ of place(family,f,{[id]:rows},0)){}
+      }
+    }
+  }
+  assert.ok(fixtures.length>830,"missing road posts");
   let triangles=0;
   R._dbg.root.traverse(m=>{
     const walk=m.name==="roads-sidewalk";
@@ -74,6 +113,16 @@ function box(f,id){
       if(Math.abs(det)<1e-9)continue;
       if(!walk)triangles++;
       const lx=x+Math.min(0,u,U)-4,hx=x+Math.max(0,u,U)+4,lz=z+Math.min(0,v,V)-4,hz=z+Math.max(0,v,V)+4;
+      for(let i=Math.floor((lx+4)/scale);i<=Math.floor((hx-4)/scale);i++){
+        for(let j=Math.floor((lz+4)/scale);j<=Math.floor((hz-4)/scale);j++){
+          const near=bins.get(cell(i,j));
+          if(!near)continue;
+          for(const o of near){
+            const s=((o.x-x)*V-(o.z-z)*U)/det,t=((o.z-z)*u-(o.x-x)*v)/det;
+            if(s>=0&&t>=0&&s+t<=1)o.floor=Math.max(o.floor,(1-s-t)*p.getY(a)+s*p.getY(b)+t*p.getY(c));
+          }
+        }
+      }
       for(const o of list){
         if((o.hit&&!walk)||o.x<lx||o.x>hx||o.z<lz||o.z>hz)continue;
         if(walk){
@@ -93,7 +142,12 @@ function box(f,id){
     const gap=R.surfaceH(o.x,o.z)-o.floor;
     if(!Number.isFinite(gap)||Math.abs(gap)>.04)errors.push(o.key+" base offset "+gap.toFixed(3));
   }
+  for(const o of fixtures){
+    const diff=o.base-o.floor;
+    if(!Number.isFinite(diff)||Math.abs(diff)>.08)
+      errors.push(o.id+" "+o.x+","+o.z+" support "+diff.toFixed(3));
+  }
   assert.ok(triangles>0,"asphalt missing");
   assert.ok(!errors.length,errors.join("\n"));
-  console.log("PASS",list.length,"placements,",triangles,"asphalt triangles");
+  console.log("PASS",list.length,"placements,",fixtures.length,"fixture bases,",triangles,"asphalt triangles");
 })().catch(e=>{console.error(e);process.exitCode=1;});

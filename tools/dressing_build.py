@@ -133,7 +133,8 @@ def check(J,size):
     keep('gaps',lambda q:poly(q['p'],2) and 1<=q.get('w',3)<=12,none)
     keep('drains',lambda q:isinstance(q['r'],int) and D['r'][q['r']]['t'] in WD and q['side'] in ('left','right') and .25<=q.get('w',.5)<=.9 and all(len(q[k])==2 for k in 'ab' if k in q),none)
     keep('walks',lambda w:w['t'] in WK and poly(w['p'],2) and .8<=w.get('w',2.5)<=30,none)
-    def part(p):return isinstance(p,list) and 4<=len(p)<=5 and p[0] in PARTS and num(*p[1:4]) and (len(p)<5 or isinstance(p[4],dict) and col(p[4].get('c')) and num(p[4].get('s',1)))
+    def part(p):return isinstance(p,list) and 4<=len(p)<=5 and p[0] in PARTS and num(*p[1:4]) and (len(p)<5 or isinstance(p[4],dict) and col(p[4].get('c')) and num(p[4].get('s',1)) and
+        ('foot' not in p[4] or PARTS[p[0]]!='green' and p[4]['foot'] in ('road','curb','ground')))
     for p in J.get('kit',[]):
         if isinstance(p,list) and p and p[0] not in PARTS:err.append(f'kit 부품 이름 없음 {p[0]}')
     J['kit']=[p for p in J.get('kit',[]) if not(isinstance(p,list) and p and p[0] not in PARTS)]
@@ -164,7 +165,7 @@ def kit(L):
     o={}
     for p in L:
         e=p[4] if len(p)>4 else {}
-        o.setdefault(PARTS[p[0]],{}).setdefault(p[0],[]).append([i10(p[1]),i10(p[2]),round(p[3])]+tail(round(e.get('s',1)*100) if e.get('s',1)!=1 else 0,rgb(e.get('c'))))
+        o.setdefault(PARTS[p[0]],{}).setdefault(p[0],[]).append([i10(p[1]),i10(p[2]),round(p[3])]+tail(round(e.get('s',1)*100) if e.get('s',1)!=1 else 0,rgb(e.get('c')),e.get('foot',0)))
     return o
 def twins(roads):
     """답사한 길의 보도와 겹쳐 따로 적힌 보행로. 그 보도 띠 안을 나란히 지나는 길이가 8할을 넘으면 통째로, 아니면 겹친 토막 번호만"""

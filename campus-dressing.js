@@ -356,16 +356,17 @@ function stair([ti,ax,az,bx,bz,W,n,rl,side]){const a=[ax/10,az/10],b=[bx/10,bz/1
   if(side)for(const s of [1,-1]){const o=(w/2+.09)*s,p=(t,y)=>[a[0]+ux*t-uz*o,y,a[1]+uz*t+ux*o];bag.bar(p(-.05,ya-.25),p(L,yb-.25),.18,.40,ti===2?"#6b4a3a":"#bfbbb2");}
   addSolid((a[0]+b[0])/2,(a[1]+b[1])/2,bag);window.KitRail?.steps?.({a,b,ux,uz,L,W:w,ya,yb,steps,tag:ti===2?"wood":ti===1?"concrete":"",stone:ti!==1&&ti!==2},SRL[rl]);cnt("stairs");}
 const L_STEP=-1;
-/* 답사로 적은 길가 물건 하나씩: {부품:[[x,z,yaw,크기 %,색]...]}. 묶음은 이미 받은 것을 같이 쓴다 */
+/* 답사로 적은 길가 물건 하나씩: {부품:[[x,z,yaw,크기 %,색,받침면]...]}. 묶음은 이미 받은 것을 같이 쓴다 */
 function* parts(fam,list,z){if(!window.Kit||Kit.off)return;if(fam==="green"){if(KG)for(const sp in list)for(const [X,Z,yaw,s] of list[sp]){KG.bush(sp,X/10,sy(X/10,Z/10),Z/10,{k:s?s/100:1,yaw:yaw*Math.PI/180});cnt("survey");}return;}const my=gen;
   // 묶음을 다 받은 뒤에 놓는다. 예전에는 몇 ms 만 기다려서 처음 다가간 구역의 부품이 통째로 빠졌다(2026-12-26 에 찾음). 못 받으면 조금 뒤 다시 받는다
   const go=t=>Kit.load(fam).then(f=>{if(my!==gen)return;if(f)run("DRESS-kit-"+fam,place(fam,f,list,my),()=>away(z,...near()));else if(t<4){cnt("kitRetry");setTimeout(()=>go(t+1),4000*(t+1));}});go(0);}
 function* place(fam,f,list,my){const B=Kit.batch(fam);let n=0;KP.push(B);
   for(const id in list){const p=f.parts[f.idx.get(id)];if(!p)continue;const b=p.box,W=b[3]-b[0],H=b[4]-Math.max(0,b[1]),D=b[5]-b[2],plate=PLATE.test(id);
-    for(const [X,Z,yaw,s,c] of list[id]){const x=X/10,z=Z/10,h=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1,k=s?s/100:1,o={yaw:Math.PI-yaw*Math.PI/180+(ROW.test(id)?0:(h-.5)*.03),age:.2+h*.45,keep:1};
+    for(const [X,Z,yaw,s,c,foot] of list[id]){const x=X/10,z=Z/10,h=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1,k=s?s/100:1,o={yaw:Math.PI-yaw*Math.PI/180+(ROW.test(id)?0:(h-.5)*.03),age:.2+h*.45,keep:1};
       // 늘어나는 부품은 크기를 m 로 받으므로 원래 크기에 배율을 곱한다. 표지판 판은 기둥 위 높이에 단다
       if(p.mode)o.size=id==="sign-post"?[.1,2.6*k,1]:p.mode===1?[W*k,1,1]:p.mode===2?[W*k,H*k,1]:[W*k,H*k,D*k];else if(s)o.s=k;if(c!=null&&c>=0)o.c=c;
-      if(plate)o.wall=true;B.put(id,x,sy(x,z)+(plate?2.25:id==="gate-arm"?1:0),z,o);cnt("survey");if(++n%24===0){yield;if(my!==gen)return;}}}}
+      const base=foot&&R?.fixtureH?R.fixtureH(x,z,foot):sy(x,z);
+      if(plate)o.wall=true;B.put(id,x,base+(plate?2.25:id==="gate-arm"?1:0),z,o);cnt("survey");if(++n%24===0){yield;if(my!==gen)return;}}}}
 const ROW=/-(bay|end)$|^banner-(post|span)$/;// 한 칸씩 이어 놓는 부품은 방향을 흔들지 않는다(이음매가 어긋난다)
 const PLATE=/^sign-(back|cross|child|bump|speed30|nopark|noentry|stop|oneway|parking|nosmoke)$/;
 const KP=[];

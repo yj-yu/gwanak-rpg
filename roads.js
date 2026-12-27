@@ -3613,6 +3613,10 @@ API.vehH=(x,z)=>{
 // 사람, 킥보드가 밟는 높이: 도로, 인도면 그 윗면(인도는 연석 높이), 아니면 땅 메시
 function roadSurface(x,z){const water=falls?.walkHeight?.(x,z)??pond?.walkHeight?.(x,z);if(water!=null)return water;if(window.EastRoadDetails?.medianAt(x,z))return visibleGround(x,z)+.135;const landing=corner129Offset(x,z);if(landing!=null)return gH(x,z)+LIFT+landing;const r=ras(x,z);if(!(r&(1|4)))return visibleGround(x,z);return gH(x,z)+LIFT+calmingHeight(x,z)+((r&4)&&!(r&8)?CURB:0);}
 API.surfaceH=(x,z)=>x<X0||x>X1||z<Z0||z>Z1?G.hAt(x,z):window.EastRoadDetails?.rampHeight?.(x,z)??entranceFloor(x,z)??roadSurface(x,z);
+// The metre-wide road mask can straddle a kerb. Only surveyed fixtures
+// with an explicit support use this lookup. A raised crossing stays raised.
+API.fixtureH=(x,z,foot)=>foot==="road"?API.vehH(x,z):foot==="ground"?visibleGround(x,z):
+  foot==="curb"?visibleGround(x,z)+LIFT+CURB:API.surfaceH(x,z);
 // Compatibility for consumers of the former blanket road-lift field.
 API.raise=()=>0;
 API.treeSpots=()=>TREES_.map(t=>[t.x,t.z]);
