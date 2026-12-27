@@ -938,7 +938,7 @@ function mappedWidth(q,side){
 function* gradeCrossSections(){
   if(!PCELL)return null;
   const nx=GP.widthSegments,nz=GP.heightSegments,cw=(X1-X0)/nx,ch=(Z1-Z0)/nz,sub=LOW?9:8;
-  const tiles=new Array(nx*nz),bins=new Array(nx*nz),steps=sub+1;
+  const tiles=new Array(nx*nz),steps=sub+1;
   const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
   const eachCell=(ax,az,bx,bz,fn)=>{
     const i0=Math.max(0,Math.floor((ax-X0)/cw)),i1=Math.min(nx-1,Math.floor((bx-X0)/cw));
@@ -947,6 +947,9 @@ function* gradeCrossSections(){
     return false;
   };
   const changedCell=cell=>!!tiles[cell]?.changed;
+  // Keep construction bins out of the closures returned to the live ground sampler.
+  function* fillTiles(){
+  const bins=new Array(nx*nz);
   for(const [chainId,chain] of CH.entries()){
     yield;
     let prev;
@@ -971,8 +974,9 @@ function* gradeCrossSections(){
           const seg={a:prev,b:current,dx,dz,ll,chainId,reach2:radius*radius+1e-7};
           eachCell(Math.min(q.x,prev.x)-radius,Math.min(q.z,prev.z)-radius,
             Math.max(q.x,prev.x)+radius,Math.max(q.z,prev.z)+radius,(cell,i,j)=>{
+              if(!PCELL[cell])return;
               (bins[cell]??=[]).push(seg);
-              if(!(prev.weight||current.weight)||!PCELL[cell]||practice?.ownsCell?.(i,j))return;
+              if(!(prev.weight||current.weight)||practice?.ownsCell?.(i,j))return;
               if(terrace&&i>=terrace.i0&&i<terrace.i1&&j>=terrace.j0&&j<terrace.j1)return;
               tiles[cell]=true;
             });
@@ -1005,10 +1009,11 @@ function* gradeCrossSections(){
   const used=new Int32Array(CH.length),distances=new Float32Array(CH.length),candidateWeights=new Float32Array(CH.length);
   const differences=new Float32Array(CH.length),active=new Uint32Array(CH.length);let serial=0;
   const has=(i,j)=>i>=0&&j>=0&&i<nx&&j<nz&&!!tiles[j*nx+i];
+  let spare;
   function gradeTile(i,j,cell){
     const west=has(i-1,j),east=has(i+1,j),north=has(i,j-1),south=has(i,j+1);
     const margins=marginCells.get(cell);
-    const levels=new Float32Array(steps*steps),segments=bins[cell]||[],nearby=fineCells.get(cell);let changed=false;
+    const levels=spare||new Float32Array(steps*steps),segments=bins[cell]||[],nearby=fineCells.get(cell);let changed=false;
     for(let v=0;v<=sub;v++)for(let u=0;u<=sub;u++){
       const x=X0+(i+u/sub)*cw,z=Z0+(j+v/sub)*ch,raw=baseGrade(x,z);
       const rim=Math.min(west?2:u,east?2:sub-u,north?2:v,south?2:sub-v);
@@ -1049,13 +1054,16 @@ function* gradeCrossSections(){
       }
       levels[v*steps+u]=y;if(Math.abs(y-raw)>.012)changed=true;
     }
-    tiles[cell]={levels,changed};
+    // Keep the original true marker for neighbours. All samples are overwritten on reuse.
+    if(changed){tiles[cell]={levels,changed};spare=null;}else spare=levels;
   }
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
     const cell=i+j*nx;
     if(cell%4===0)yield;
     if(tiles[cell])gradeTile(i,j,cell);
   }
+  }
+  yield* fillTiles();
   // At a corner four cells meet, including diagonally opposite cells.
   // Use one elevation on both sides of every refined edge, returning exactly
   // to the old terrain wherever one of its neighbouring cells was retained.
