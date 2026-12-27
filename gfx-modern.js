@@ -129,14 +129,16 @@
       }
       const ms = obj.material;
       if (!ms) continue;
-      const list = Array.isArray(ms) ? ms : [ms];
-      for (let i = 0; i < list.length && ops < budget; i++) {
-        const m = list[i];
+      const multi = Array.isArray(ms), count = multi ? ms.length : 1;
+      for (let i = 0; i < count && ops < budget; i++) {
+        const m = multi ? ms[i] : ms;
         if (!m) continue;
         if (m.map && upgradeTexture(m.map, targetAniso)) ops++;
         if (m.normalMap && upgradeTexture(m.normalMap, targetAniso)) ops++;
         if (m.roughnessMap && upgradeTexture(m.roughnessMap, targetAniso)) ops++;
-        if (m.isMeshStandardMaterial && !(m.userData && m.userData.__gmSpecAA)) {
+        // Check maps even on a shared, already patched material. Such a
+        // shader has no pending recompile and must not keep the scanner busy.
+        if (m.isMeshStandardMaterial && !seenMat.has(m) && !m.userData?.gfxSpecAA && !m.userData?.nlHook) {
           const p = props && props.get(m);
           const compiled = !!(p && (p.currentProgram || (p.programs && p.programs.size)));
           if (compiled && (recompile >= 1 || window.DrawGate?.still?.() === false)) { more = true; continue; }
