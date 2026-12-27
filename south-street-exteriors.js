@@ -1142,6 +1142,42 @@ function vetHall(F,Tm,P,base,S){
   return {top,count};
 }
 SPEC["85"].exterior=vetHall;
+function hospitalPaving(Tm,line,laneLength,ground){
+  const bands=[0,1,3,5,7,9,11,13,15,17,18,19,21,23,24],fine=Array.from({length:25},(_,i)=>i);
+  // Sample a shared driveway corner once, retaining just two cross-sections.
+  // The UVs still span each tile. quad copies its inputs into the existing trim mesh.
+  let prev=new Float64Array(fine.length*3),next=new Float64Array(prev.length);
+  const corner=()=>[0,0,0,0,1,0,0,0,1],p=corner(),q=corner(),r=corner(),s=corner();
+  const uv=[];
+  for(const tile of [TR.LG,TR.W,TR.BE,TR.RF])
+    uv[tile]=[trimUV(tile,0,0),trimUV(tile,1,0),trimUV(tile,1,1),trimUV(tile,0,1)];
+  function copyCorner(v,row,i,t){
+    v[0]=row[i];v[1]=row[i+1];v[2]=row[i+2];v[6]=t[0];v[7]=t[1];
+  }
+  for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i],tight=i<=2||i>laneLength;
+    const cols=tight?fine:bands;
+    const pitch=tight ? .31 : 1.75;
+    const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/pitch);
+    for(let j=0;j<=n;j++){
+      const t=j/n,x0=a[0]+(b[0]-a[0])*t,z0=a[1]+(b[1]-a[1])*t;
+      const dx=a[2]+(b[2]-a[2])*t,dz=a[3]+(b[3]-a[3])*t;
+      for(let k=0;k<cols.length;k++){
+        const u=cols[k]/12-1,x=x0+dx*u,z=z0+dz*u;
+        next[3*k]=x;next[3*k+1]=ground(x,z)+.08;next[3*k+2]=z;
+      }
+      if(j)for(let k=1;k<cols.length;k++){
+        const l=cols[k-1],foot=i>1&&i<laneLength&&l>=18;
+        const tile=foot&&l===18?TR.W:foot&&l<23?TR.BE:l===0||l===23||i===line.length-1?TR.LG:TR.RF;
+        const tex=uv[tile],right=k*3,left=right-3;
+        copyCorner(p,prev,left,tex[0]);copyCorner(q,prev,right,tex[1]);
+        copyCorner(r,next,right,tex[2]);copyCorner(s,next,left,tex[3]);
+        quad(Tm,p,q,r,s);
+      }
+      const swap=prev;prev=next;next=swap;
+    }
+  }
+}
 // Central outer ring of OSM relation 9741477. The 80 sign is on the old brick
 // end, overlooking the driveway to the two-storey glass lobby joining the new wing.
 function centralVetHospital(F,Tm,cleaned,unused,S){
@@ -1264,24 +1300,7 @@ function centralVetHospital(F,Tm,cleaned,unused,S){
     const a=drive[i-1],b=drive[Math.min(drive.length-1,i+1)],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
     return [x,z,-(b[1]-a[1])/length*half,(b[0]-a[0])/length*half];
   });
-  const bands=[0,1,3,5,7,9,11,13,15,17,18,19,21,23,24],fine=Array.from({length:25},(_,i)=>i);
-  for(let i=1;i<line.length;i++){
-    const a=line[i-1],b=line[i],tight=i<=2||i>lane.length;
-    const cols=tight?fine:bands;
-    // Only the joins to the existing pavement need a finer grid.
-    const pitch=tight ? .31 : 1.75;
-    const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/pitch);
-    const earth=(t,u,k,tile)=>{
-      const x=a[0]+(b[0]-a[0])*t+(a[2]+(b[2]-a[2])*t)*u,z=a[1]+(b[1]-a[1])*t+(a[3]+(b[3]-a[3])*t)*u;
-      return [x,ground(x,z)+.08,z,0,1,0,...trimUV(tile,k===1||k===2?1:0,k>1?1:0),1];
-    };
-    for(let j=0;j<n;j++)for(let k=1;k<cols.length;k++){
-      const l=cols[k-1],left=l/12-1,right=cols[k]/12-1;
-      const foot=i>1&&i<lane.length&&l>=18;
-      const tile=foot&&l===18?TR.W:foot&&l<23?TR.BE:l===0||l===23||i===line.length-1?TR.LG:TR.RF;
-      quad(Tm,earth(j/n,left,0,tile),earth(j/n,right,1,tile),earth((j+1)/n,right,2,tile),earth((j+1)/n,left,3,tile));
-    }
-  }
+  hospitalPaving(Tm,line,lane.length,ground);
   {
     // Entrance sign mentioned by the hospital's visitor directions. Both
     // faces share the clinic lettering already on the building.
