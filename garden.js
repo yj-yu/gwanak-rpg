@@ -66,13 +66,13 @@ setTimeout(boot,900);
 
 // Paths, railings and signs share one merged mesh. Fixed-size pages avoid
 // growing and copying five large JS arrays while the player is moving.
-function propAttribute(width){
+function propAttribute(width,ArrayType=Float32Array){
   const chunks=[],capacity=4096*width;
   return {chunks,length:0,page:null,offset:0,reserve(vertices){
     const size=vertices*width;
     if(!this.page||this.offset+size>this.page.length){
       if(this.page&&this.offset<this.page.length)chunks[chunks.length-1]=this.page.subarray(0,this.offset);
-      this.page=new Float32Array(Math.max(capacity,size));chunks.push(this.page);this.offset=0;
+      this.page=new ArrayType(Math.max(capacity,size));chunks.push(this.page);this.offset=0;
     }
     const start=this.offset;this.offset+=size;this.length+=size;
     return start;
@@ -82,16 +82,35 @@ function propAttribute(width){
   }};
 }
 
+// A custom sign or a pavilion roof may still emit loose triangles.
+// Fill in their sequential indices before each indexed part, in draw order.
+function propBuffer(){
+  let next=0;
+  return {p:propAttribute(3),n:propAttribute(3),c:propAttribute(3),u:propAttribute(2),l:propAttribute(1),
+    i:propAttribute(1,Uint32Array),
+    faces(indices,count){
+      const start=this.p.length/3;
+      let i=this.i.reserve(start-next+indices.length);
+      const dest=this.i.page;
+      while(next<start)dest[i++]=next++;
+      for(let k=0;k<indices.length;k++)dest[i++]=start+indices[k];
+      next=start+count;
+    }};
+}
+
 function* propsGeometry(T,buffer,geometry){
-  for(const [key,name,width] of [["p","position",3],["n","normal",3],["c","color",3],["u","uv",2],["l","leaf",1]]){
-    const source=buffer[key],data=new Float32Array(source.length);
+  buffer.faces([],0);
+  const IndexType=buffer.p.length/3<65536?Uint16Array:Uint32Array;
+  for(const [key,name,width] of [["p","position",3],["n","normal",3],["c","color",3],["u","uv",2],["l","leaf",1],["i","index",1]]){
+    const source=buffer[key],data=key==="i"?new IndexType(source.length):new Float32Array(source.length);
     let offset=0;
     for(let i=0;i<source.chunks.length;i++){
       const chunk=source.chunks[i],count=Math.min(chunk.length,data.length-offset);
       data.set(chunk.subarray(0,count),offset);offset+=count;source.chunks[i]=null;
       yield;
     }
-    geometry.setAttribute(name,new T.BufferAttribute(data,width));
+    const attribute=new T.BufferAttribute(data,width);
+    if(key==="i")geometry.setIndex(attribute);else geometry.setAttribute(name,attribute);
     buffer[key]=null;
   }
   const positions=geometry.attributes.position,box=new T.Box3(),point=new T.Vector3(),sphere=new T.Sphere();
@@ -112,7 +131,7 @@ const bld=(x,z,p)=>!!(G.buildingAt&&G.buildingAt(x,z,p||0));
 const paved=(x,z)=>!!R&&(R.isRoad(x,z)||R.isSidewalk(x,z)||R.isCrosswalk(x,z));
 const inGP=(x,z)=>pip(x,z,GP);
 const atlas=K.atlas(1024,1024);
-const P={p:propAttribute(3),n:propAttribute(3),c:propAttribute(3),u:propAttribute(2),l:propAttribute(1)};
+const P=propBuffer();
 const W=K.Buf();// 수면
 const add=K.add,box=K.box,rod=K.rod,quad=K.quad;
 const M4=new T.Matrix4();

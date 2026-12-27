@@ -36,6 +36,25 @@ let calls=0;scene.traverse(o=>{if(o.isMesh)calls++;});console.log('meshes',calls
 
 // Each trailhead's sign is visible from the path while distant prop meshes are culled.
 const assert=require('node:assert/strict');
+// Paving, sign panels and pavilion pieces share one mesh. Do not expand
+// shared vertices into a separate set of five attributes per triangle corner.
+assert.ok(win.Garden.ready&&!win.Garden.error,win.Garden.error);
+{
+  const geo=win.Garden.root.getObjectByName('garden-props').geometry;
+  const {index,attributes}=geo,n=attributes.position.count;
+  assert.ok(index&&index.count>n,'garden props lost their shared vertices');
+  assert.equal(index.count%3,0);
+  for(const v of index.array)assert.ok(v<n,'out-of-range garden index');
+  let bytes=index.array.byteLength,flat=0;
+  for(const name of ['position','normal','color','uv','leaf']){
+    const a=attributes[name];
+    assert.equal(a.count,n,name);
+    assert.ok(a.array.every(Number.isFinite),name);
+    bytes+=a.array.byteLength;
+    flat+=a.itemSize*4*index.count;
+  }
+  assert.ok(bytes<flat*.85,'repeated garden corners '+bytes+' of '+flat);
+}
 assert.ok(win.Trails.ready&&!win.Trails.error,win.Trails.error);
 assert.ok(trailSlices>1&&sawSoil,'Trail beds should be available before decoration finishes');
 const soil=win.Trails.root.getObjectByName('trails-soil').geometry;

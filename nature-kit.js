@@ -47,10 +47,15 @@ function packedVec3(attribute){
     !attribute.isInterleavedBufferAttribute&&!attribute.normalized;
 }
 // Write the three.js position and normal transforms directly into each destination page.
-// Indexed sources expand in their original triangle order.
+// Paged garden props keep shared corners. Flat buffers still receive triangle order.
 function appendSolid(b,geo,m,leaf){
   const positions=geo.attributes.position.array,normals=geo.attributes.normal.array;
-  const index=geo.index&&geo.index.array,count=index?index.length:geo.attributes.position.count;
+  let index=geo.index&&geo.index.array;
+  const vertices=geo.attributes.position.count;
+  if(index&&b.faces&&index.length>vertices){
+    b.faces(index,vertices);index=null;
+  }
+  const count=index?index.length:vertices;
   if(!count)return;
   let po=b.p.reserve(count),no=b.n.reserve(count),co=b.c.reserve(count),uo=b.u.reserve(count);
   const lo=b.l.reserve(count),p=b.p.page,n=b.n.page,c=b.c.page,u=b.u.page;
@@ -85,19 +90,30 @@ K.add=function(b,geo,m,col,uv,leaf){const fn=typeof col==="function"?col:null,lf
     if(uv&&UV){b.u.push(uv[0]+(uv[2]-uv[0])*UV.getX(i),uv[1]+(uv[3]-uv[1])*UV.getY(i));}else b.u.push(K.WHITE_UV[0],K.WHITE_UV[1]);b.l.push(lf);}
   if(g!==geo)g.dispose();return b;};
 // 상자(축 정렬, 회전 ry) 빠르게
-const BOX=new T.BoxGeometry(1,1,1).toNonIndexed();
+const boxSource=new T.BoxGeometry(1,1,1),BOX=boxSource.toNonIndexed();
 const boxRotation=new T.Euler();
-K.box=function(b,cx,cy,cz,sx,sy,sz,ry,col,rx,rz){M4.makeRotationFromEuler(boxRotation.set(rx||0,ry||0,rz||0,"YXZ"));M4.scale(V.set(sx,sy,sz));M4.setPosition(cx,cy,cz);return K.add(b,BOX,M4,col);};
+K.box=function(b,cx,cy,cz,sx,sy,sz,ry,col,rx,rz){M4.makeRotationFromEuler(boxRotation.set(rx||0,ry||0,rz||0,"YXZ"));M4.scale(V.set(sx,sy,sz));M4.setPosition(cx,cy,cz);return K.add(b,b.faces?boxSource:BOX,M4,col);};
 // 두 점 사이 막대(원기둥 n 각 또는 상자)
-const CYL6=new T.CylinderGeometry(1,1,1,6,1,false).toNonIndexed();
+const rodSource=new T.CylinderGeometry(1,1,1,6,1,false),CYL6=rodSource.toNonIndexed();
 const rodRotation=new T.Quaternion(),rodUp=new T.Vector3(0,1,0),rodCenter=new T.Vector3(),rodScale=new T.Vector3();
 K.rod=function(b,a,c,r,col,box){const dx=c[0]-a[0],dy=c[1]-a[1],dz=c[2]-a[2],L=Math.hypot(dx,dy,dz)||1e-4;V.set(dx/L,dy/L,dz/L);rodRotation.setFromUnitVectors(rodUp,V);
-  M4.compose(rodCenter.set((a[0]+c[0])/2,(a[1]+c[1])/2,(a[2]+c[2])/2),rodRotation,rodScale.set(r,L,r));return K.add(b,box?BOX:CYL6,M4,col);};
+  M4.compose(rodCenter.set((a[0]+c[0])/2,(a[1]+c[1])/2,(a[2]+c[2])/2),rodRotation,rodScale.set(r,L,r));return K.add(b,b.faces?(box?boxSource:rodSource):(box?BOX:CYL6),M4,col);};
 // 사각 면(네 점, 반시계) — 리본, 데크 판
-K.quad=function(b,A,Bp,C,D,col,uv,leaf){const p=[A,Bp,C,A,C,D];const ux=uv?[[uv[0],uv[1]],[uv[2],uv[1]],[uv[2],uv[3]],[uv[0],uv[1]],[uv[2],uv[3]],[uv[0],uv[3]]]:null;
+const QUAD=[0,1,2,0,2,3];
+K.quad=function(b,A,Bp,C,D,col,uv,leaf){
+  const p=[A,Bp,C,D],indexed=!!b.faces;
+  if(indexed)b.faces(QUAD,4);
   const e1=[Bp[0]-A[0],Bp[1]-A[1],Bp[2]-A[2]],e2=[D[0]-A[0],D[1]-A[1],D[2]-A[2]];let nx=e2[1]*e1[2]-e2[2]*e1[1],ny=e2[2]*e1[0]-e2[0]*e1[2],nz=e2[0]*e1[1]-e2[1]*e1[0];const nl=Math.hypot(nx,ny,nz)||1;nx/=nl;ny/=nl;nz/=nl;if(ny<0&&!uv){nx=-nx;ny=-ny;nz=-nz;}
   const cs=Array.isArray(col)&&Array.isArray(col[0])?col:null;if(!cs)CC.set(col);
-  for(let k=0;k<6;k++){const q=p[k];b.p.push(q[0],q[1],q[2]);b.n.push(nx,ny,nz);if(cs){const c=cs[[0,1,2,0,2,3][k]];b.c.push(c[0],c[1],c[2]);}else b.c.push(CC.r,CC.g,CC.b);if(ux)b.u.push(ux[k][0],ux[k][1]);else b.u.push(K.WHITE_UV[0],K.WHITE_UV[1]);b.l.push(leaf||0);}return b;};
+  for(let k=0;k<(indexed?4:6);k++){
+    const j=indexed?k:QUAD[k],q=p[j];
+    b.p.push(q[0],q[1],q[2]);b.n.push(nx,ny,nz);
+    if(cs){const c=cs[j];b.c.push(c[0],c[1],c[2]);}else b.c.push(CC.r,CC.g,CC.b);
+    if(uv)b.u.push(uv[j===1||j===2?2:0],uv[j<2?1:3]);else b.u.push(K.WHITE_UV[0],K.WHITE_UV[1]);
+    b.l.push(leaf||0);
+  }
+  return b;
+};
 K.geo=function(b){const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(b.p,3));g.setAttribute("normal",new T.Float32BufferAttribute(b.n,3));g.setAttribute("color",new T.Float32BufferAttribute(b.c,3));
   g.setAttribute("uv",new T.Float32BufferAttribute(b.u,2));g.setAttribute("leaf",new T.Float32BufferAttribute(b.l,1));g.computeBoundingSphere();return g;};
 
