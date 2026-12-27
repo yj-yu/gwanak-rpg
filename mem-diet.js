@@ -50,9 +50,10 @@ if(on("tex")||on("canvas")||on("geo")){
   // 비워 둔 캔버스를 올리려 하면 먼저 되살린다
   for(const k of ["texImage2D","texSubImage2D"]){const o=C2[k];C2[k]=function(...a){const s=a[a.length-1];if(held.size&&s&&typeof s==="object"&&held.has(s))thaw(s,"upload");return o.apply(this,a);};}
   // 놓아 준 원본이 기대고 있는 동안은 지우지 않는다. 그 물체가 사라지면 그때 지운다
-  for(const [k,m] of [["deleteBuffer",backB],["deleteTexture",backT]]){const o=C2[k];C2[k]=function(x){if(m===backB&&x)resident.delete(x);const b=x&&m.get(x);if(b&&b.n>0){if(!b.dead){b.dead=()=>o.call(this,x);if(b.o)stuck.push(b);}return;}return o.call(this,x);};}}
+  for(const [k,m] of [["deleteBuffer",backB],["deleteTexture",backT]]){const o=C2[k];C2[k]=function(x){if(m===backB&&x)resident.delete(x);const b=x&&m.get(x);if(b&&b.owner!==resident)return;if(b&&b.n>0){if(!b.dead){b.dead=()=>o.call(this,x);if(b.o)stuck.push(b);}return;}return o.call(this,x);};}}
 const stuck=[];// 지우려 했지만 놓아 준 배열이 기대고 있어 못 지운 버퍼
-const hold=(m,x)=>{let b=m.get(x);if(!b)m.set(x,b={n:0,dead:null});b.n++;let done=false;return ()=>{if(done)return;done=true;if(--b.n===0&&b.dead){const f=b.dead;b.dead=null;f();}};};
+// A pending delete belongs to the context that accepted the original upload.
+const hold=(m,x)=>{let b=m.get(x);if(!b)m.set(x,b={n:0,dead:null,owner:resident});b.n++;let done=false;return ()=>{if(done)return;done=true;if(--b.n===0&&b.dead){const f=b.dead;b.dead=null;if(b.owner===resident)f();}};};
 
 /* 가벼운 기기: 그림 긴 변을 512(더 튕긴 기기는 256)로 묶는다. three 는 이 값을 처음 한 번만 읽으므로 나중에 capabilities 를 고쳐서는 듣지 않는다 */
 if(LEAN&&QS.get("mobtex")!=="full"){const gp=C2.getParameter,cap=(window.BlackBox?.safe||0)>1?256:512;C2.getParameter=function(k){const v=gp.call(this,k);return k===0x0D33&&isMain(this)?Math.min(v,cap):v;};}

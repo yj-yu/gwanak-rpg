@@ -8,11 +8,12 @@ function part(start,end){
   assert(i>=0&&j>i);return src.slice(i,j);
 }
 class GL{
-  constructor(){this.active=new Set();this.checks=0;this.canvas={id:"c"};}
+  constructor(){this.active=new Set();this.checks=this.deletes=0;this.canvas={id:"c"};}
   bufferData(){this.active.add(this.bound);}
   getParameter(){return this.bound;}
   isBuffer(b){this.checks++;return this.active.has(b);}
-  deleteBuffer(b){this.active.delete(b);}
+  deleteBuffer(b){this.deletes++;this.active.delete(b);}
+  deleteTexture(){this.deletes++;}
 }
 const listeners={},gl=new GL();
 const run=new Function("gl","C2","addEventListener",`
@@ -25,7 +26,7 @@ const run=new Function("gl","C2","addEventListener",`
   ${part("const bufOf=", "const hold=")}
   ${part("const hold=","\n/*").split("\n")[0]}
   ${part("function lookA(","API.adopt=")}
-  return {scan:(a,rough=true)=>lookA(a,5000,rough),later:()=>t+=10000,
+  return {pin:b=>hold(backB,b),pinTexture:t=>hold(backT,t),scan:(a,rough=true)=>lookA(a,5000,rough),later:()=>t+=10000,
           release:()=>{const job=next;next=null;return job?.();},foldQ:inQ,queue:foldQ,stuck,desktop:()=>{LEAN=false;}};`)(gl,GL.prototype,(e,fn)=>listeners[e]=fn);
 function upload(a){
   gl.bound={};gl.bufferData(0x8892,a.array,35044);return gl.bound;
@@ -69,6 +70,28 @@ for(let i=0;i<120;i++){
 }
 assert.equal(run.stuck.length,0,"the desktop profile never drains the mobile compression queue");
 console.log("PASS: no synchronous checks while building, validate before release, keep deferred deletes and survive replacement");
+
+// A release queued before loss must not delete its handle from the next
+// context. This also covers late disposal by a canvas or finalizer.
+for(const after of [false,true]){
+  const buffer={},tex={};
+  const releases=[run.pin(buffer),run.pinTexture(tex)];
+  const forget=()=>{gl.deleteBuffer(buffer);gl.deleteTexture(tex);};
+  if(!after)forget();
+  listeners.webglcontextlost({target:gl.canvas});
+  if(after)forget();
+  const count=gl.deletes;
+  releases.forEach(f=>f());
+  assert.equal(gl.deletes,count,"deferred delete used an earlier context");
+  forget();
+  assert.equal(gl.deletes,count,"later dispose used an earlier context");
+}
+{
+  const tex={},release=run.pinTexture(tex),n=gl.deletes;
+  gl.deleteTexture(tex);listeners.webglcontextlost({target:{id:"preview"}});release();release();
+  assert.equal(gl.deletes,n+1,"an unrelated context cannot cancel a live delete");
+}
+console.log("PASS: retired buffers and textures are released only by their own context");
 
 // Once the backup job completes, the retained read callback must capture only
 // the GL handle, count and element type, never the source typed array.
