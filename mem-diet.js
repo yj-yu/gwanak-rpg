@@ -478,7 +478,7 @@ async function refill(cv){
   if(gl.isContextLost())return false;
   all.clear();pics.clear();V.lost=false;
   for(const r of recs){r.done=false;r.tex=null;r.at=now();}
-  list=[];li=0;filling=false;filled=true;cv.dispatchEvent(new Event("webglcontextrestored"));
+  list=[];filling=false;filled=true;cv.dispatchEvent(new Event("webglcontextrestored"));
   return true;
 }
 async function resume(cv){
@@ -771,7 +771,7 @@ function unload(o,g){
 /* ───────── 돌리기 ───────── */
 // 가벼운 기기는 뒤늦게 읽는 모듈을 기다리지 않는다. 둘레가 서고 화면에 들어오면 바로 놓기 시작한다
 const built=()=>(window.__settling||(document.getElementById("loading")?.hidden??true))&&!(window.BuildQueue?.nearPending(300)>0);
-let list=[],li=0,round=0,roundAt=0,calm=0,beat=0;
+let list=[],round=0,roundAt=0,calm=0,beat=0;
 function turn(){
   requestAnimationFrame(turn);if(filling||gl.isContextLost()||document.hidden)return;beat++;early--;const t0=now();fast=boot();offN=0;
   // 텍스처: 프레임마다 몇 장만 본다
@@ -782,8 +782,36 @@ function turn(){
   // 정점: 다 지은 뒤에
   /* 불러오는 동안과 묶는 동안(rough)에는 아직 안 그린 배열을 접기만 한다. 이때가 메모리가 가장 높은 때다. 그림칩에 올라간 것은 묶기가 곧 다시 읽으므로 그대로 둔다 */
   const rough=calm<=8&&!(fast&&window.__settling)||!!window.StaticBatch?.pending;
-  if(on("geo")&&(LEAN||fast||!rough)){if(!list.length){if(now()-roundAt>(fast?900:LEAN?2500:6000)||!round){round++;arrS=arrB;arrB=0;roundAt=now();li=0;list=[];G.scene.traverse(o=>{if(o.geometry)list.push(o);});}}
-    for(let i=0;i<(fast?4000:1500)&&li<list.length&&now()-t0<(fast?16:rough?3:1.5);i++){const o=list[li++],g=o.geometry;if(!g||!g.attributes)continue;if(!rough&&((g.attributes.position?.count||0)<4000||still()))API.squeeze(g);if(LEAN&&!fast)unload(o,g);const age=fast?1200:LEAN?2500:5000;for(const k in g.attributes)lookA(g.attributes[k],age,rough);lookA(g.index,age,rough);if(o.isInstancedMesh){lookA(o.instanceMatrix,age,rough);lookA(o.instanceColor,age,rough);}}if(li>=list.length){list=[];li=0;}}
+  if(on("geo")&&(LEAN||fast||!rough))scanScene(t0,rough);
+}
+// Include the walk itself in the frame budget. Keep one cursor per level
+// instead of retaining a second list of every mesh in the whole campus.
+function scanScene(t0,rough){
+  if(!list.length){
+    if(round&&now()-roundAt<=(fast?900:LEAN?2500:6000))return;
+    round++;arrS=arrB;arrB=0;roundAt=now();
+    list.push(G.scene,-1,0);
+  }
+  const age=fast?1200:LEAN?2500:5000,limit=fast?4000:1500,ms=fast?16:rough?3:1.5;
+  function visit(o){
+    const g=o.geometry;if(!g?.attributes)return;
+    if(!rough&&((g.attributes.position?.count||0)<4000||still()))API.squeeze(g);
+    if(LEAN&&!fast)unload(o,g);
+    for(const k in g.attributes)lookA(g.attributes[k],age,rough);
+    lookA(g.index,age,rough);
+    if(o.isInstancedMesh){lookA(o.instanceMatrix,age,rough);lookA(o.instanceColor,age,rough);}
+  }
+  for(let n=0;n<limit&&list.length&&now()-t0<ms;n++){
+    const k=list.length-3,parent=list[k],i=list[k+1]++;
+    const o=i<0?parent:parent.children[i];
+    // Children can be replaced between frames. New ones join the next scan.
+    if(!o||i+1>=list[k+2])list.length=k;
+    if(!o)continue;
+    // In particular StaticBatch hides its GPU-only subtree via traverse().
+    if(o.traverse!==T.Object3D.prototype.traverse){o.traverse(visit);continue;}
+    if(o.children.length)list.push(o,0,o.children.length);
+    visit(o);
+  }
 }
 API.stats=()=>({pack:window.TexPack?{kind:TexPack.kind,...TexPack.stats,from:MB(TexPack.stats.from),to:MB(TexPack.stats.to)}:null,canvas:MB(ST.canvas),held:held.size,image:MB(ST.image),data:MB(ST.data),geo:MB(ST.geo),vault:{ready:!!V.db&&!V.readOnly,n:V.n,mb:MB(V.bytes),wait:V.q.length,back:V.back,bad:V.bad,err:V.err},scrap:MB(ST.scrap),thaw:ST.thaw,wake:ST.wake,wakeMB:MB(ST.wakeB||0),adopt:ST.adopt,cold:ST.cold,squeeze:MB(ST.squeeze||0),fold:[MB(ST.fold||0),MB(ST.foldTo||0),ST.unfold||0,ST.foldErr],early:ST.early,off:ST.off,eased:MB(ST.eased||0),stuck:stuck.length,proof:[ST.same||0,ST.differ||0],waiting:heap.length,woke:ST.woke,err:ST.err&&String(ST.err)});
 API._={fold:()=>({q:foldQ.length,run:folding,b:foldB,jobs:jobN,round}),freed:()=>ST.canvas,seenA,slim,bufOf,alloc,held,recs};// 재기용
