@@ -1246,15 +1246,18 @@ function* settleCrossfalls(){
   for(const run of RUNS)for(const q of run.pts){
     if(sampled++%128===0)yield;
     const w0=q.h*q.mit+.20,w1=(q.h+q.ws)*q.mit-.08,n=Math.max(2,Math.ceil((w1-w0)/.8));
-    const samples=[];
+    // Height is only needed up to the first steep pair. Recreate the
+    // profile coordinates on demand when the whole run needs constraints.
+    let last,steep=false;
     for(let j=0;j<=n;j++){
-      const w=w0+(w1-w0)*j/n,x=q.x+q.ux*w,z=q.z+q.uz*w;
-      samples.push({x,z,h:gH(x,z)});
+      const w=w0+(w1-w0)*j/n,h=gH(q.x+q.ux*w,q.z+q.uz*w);
+      if(j&&Math.abs(h-last)>.09*(w1-w0)/n){steep=true;break;}
+      last=h;
     }
-    if(!samples.some((p,j)=>j&&Math.abs(p.h-samples[j-1].h)>.09*(w1-w0)/n))continue;
+    if(!steep)continue;
     let previous;
-    for(const {x,z} of samples){
-      const now=point(x,z);
+    for(let j=0;j<=n;j++){
+      const w=w0+(w1-w0)*j/n,now=point(q.x+q.ux*w,q.z+q.uz*w);
       if(previous)bound(previous,now,.065*(w1-w0)/n,sidewalks);
       previous=now;
     }
