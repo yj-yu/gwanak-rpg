@@ -8,7 +8,7 @@ function part(start,end){
   assert(i>=0&&j>i,start);return src.slice(i,j);
 }
 const make=new Function(`
-  const API={off:false},root={},jobs=[],uses=new WeakMap(),owners=new WeakMap(),G={scene:{}};
+  const MD=false,API={off:false,groups:[]},root={},jobs=[],uses=new WeakMap(),owners=new WeakMap(),G={scene:{}};
   const window={DrawGate:{still:()=>still}},document={hidden:false};
   const Veiled=class{},meshes=new Set();
   const iterator=meshes[Symbol.iterator].bind(meshes);
@@ -19,6 +19,7 @@ const make=new Function(`
   ${part("const matches=r=>","function veil(")}
   ${part("function veil(","// 묶음이 정점을")}
   ${part("/* 여럿이 나눠 쓰는","API.scan=")}
+  ${part("let pass=0;","function start(){")}
   function add(g){
     const o={geometry:g,layers:{mask:1}},r={o,g,on:false,iv:0,pv:0,dark:[]};
     if(!uses.has(g))for(const a of [...Object.values(g.attributes),g.index])
@@ -49,4 +50,20 @@ assert(!replaced.adopted,"a replacement must not transfer an obsolete geometry")
 const visits=m.visits();
 for(let k=0;k<30;k++)m.tick();
 assert.equal(m.visits(),visits,"stationary and unchanged batches should not be rescanned");
+
+const memory=fs.readFileSync(require.resolve("../mem-diet.js"),"utf8");
+const line=memory.split("\n").find(s=>s.includes("const rough=calm"));
+assert(line);
+const pressure=new Function("window","calm","fast",line+"return rough;");
+const before=m.visits();
+for(let i=0;i<240;i++){
+  if(i===60||i===110)m.jobs.push(i);
+  if(i===170||i===220)m.jobs.pop();
+  assert.equal(pressure({StaticBatch:m.API},12,false),m.jobs.length!==0);
+}
+assert.equal(pressure({},12,false),false);
+assert.equal(pressure({StaticBatch:m.API},4,false),true);
+assert.equal(pressure({StaticBatch:m.API,__settling:true},4,true),false);
+assert.equal(m.visits(),before,"reading queue length must not rescan all meshes");
+assert.equal(m.API.stats().meshes,7,"manual stats still available");
 console.log("PASS: shared geometry waits for every owner, and unchanged batches do not repeat retirement");

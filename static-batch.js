@@ -366,6 +366,7 @@ setInterval(()=>{if(sharedDue&&root&&!API.off&&!jobs.length&&!trash.length&&(win
 API.scan=()=>{if(root&&!API.off&&!scanning){scanning=true;jobs.push(scan());}};
 /* 로딩 화면 뒤에서 한꺼번에 묶는다(index.html settle). 본 장면을 아직 그리지 않으므로 자리 살피기도 직접 돌린다. 끝났으면 true */
 let pass=0;API.finish=()=>{if(!root||API.off)return true;if(jobs.length)return false;if(pass<3){pass++;G.scene.updateMatrixWorld();API.scan();return false;}G.camera.updateMatrixWorld();frame=1;for(let i=0;i<8;i++)tick();const t=performance.now();while(trash.length&&performance.now()-t<25)sweep();return !trash.length;};
+Object.defineProperty(API,"pending",{get:()=>jobs.length});
 API.stats=()=>{let veiled=0;for(const r of meshes)if(r.on)veiled++;return {md:!!MD,groups:API.groups.filter(g=>g.ready).length,meshes:meshes.size,veiled,items:API.groups.reduce((a,g)=>a+g.items.length,0),vertices:API.groups.reduce((a,g)=>a+(g.nv||0),0),main:API.groups.reduce((a,g)=>a+g.main.n,0),shadow:API.groups.reduce((a,g)=>a+g.shade.n,0),busy:jobs.length};};
 function start(){
   G=window.__g;R=G?.renderer;if(!R||!G.scene||!G.camera)return false;if(!R.capabilities.isWebGL2){API.off=true;return true;}
