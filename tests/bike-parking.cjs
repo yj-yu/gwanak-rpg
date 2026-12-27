@@ -6,7 +6,7 @@ const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/st
 const src=fs.readFileSync(require.resolve("../bike-rack.js"),"utf8");
 const points=require("../shared-parking.json").spots;
 const ids=["p02","p21","p27","r31","r43","r66","r72","r38","r39","r40","r48","r54","r56","r63",
-  "p05","p07","p24","r33","r42","r45","r50","r53","r64","r67","r69","r70","r74","r77"];
+  "p05","p07","p24","r33","r42","r45","r50","r53","r64","r67","r69","r70","r74","r77","p22","r68","p00","p17","p18","r49","r80"];
 // Run the actual rack, slot and wall filters. Skip unrelated furniture and GPU uploads.
 function makeYard(ctx){
   const source=fs.readFileSync(require.resolve("../kit-yard.js"),"utf8");
@@ -61,8 +61,8 @@ async function check(w,kit,id,late=false){
   const at=(x,z)=>new T.Vector3(x,0,z).applyMatrix4(pad);
   assert(Math.hypot(centre.x-sp.x,centre.z-sp.z)<(rack||id==="p07"?api.ZONE:api.REACH),id+" return zone");
   assert(!R.isRoad(centre.x,centre.z),id+" paint on road");
-  for(let i=-6;i<=6;i++)for(let k=-4;k<=4;k++){
-    const {x,y,z}=at(i/12,k/8);
+  for(let i=-8;i<=8;i++)for(let k=-6;k<=6;k++){
+    const {x,y,z}=at(i/16,k/12);
     assert(!R.isRoad(x,z)&&!R.isCrosswalk(x,z),id+" paint edge on road or crossing");
     assert(!G.buildingAt(x,z,0),id+" paint inside a building");
     assert(Math.abs(y-R.surfaceH(x,z))<.055,id+" paint on slope");
