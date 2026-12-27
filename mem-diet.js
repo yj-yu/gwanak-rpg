@@ -122,12 +122,12 @@ function look(r){
   const t=r.t.deref();if(!t){recs.delete(r);return;}if(r.done||r.wait||t.isVideoTexture||t.isRenderTargetTexture||t.isCompressedTexture||t.isCubeTexture)return;
   if(now()-r.at<QUIET)return;const p=R.properties.get(t),tex=p&&p.__webglTexture;
   // 아직 화면에 나온 적 없는 그림: 한가할 때 미리 올린다. 원본을 비울 수 있고, 처음 보일 때 멈칫하지 않는다
-  if(!tex){if(calm<8||early>0||!t.version)return;const d=t.source.data;if(!live(d)||Array.isArray(d)||d.complete===false||!(d.width*d.height>=16384)||t.isDepthTexture)return;if(!packOK&&(!LEAN||Math.max(d.width,d.height)<=512))return;/* 압축도 못 하고 줄지도 않는 그림은 미리 올려도 덜 쓰지 않는다 */early=8;R.initTexture(t);ST.early=(ST.early||0)+1;return;}
+  if(!tex){if(calm<8||early>0||!t.version)return;const d=t.source.data;if(!live(d)||Array.isArray(d)||d.complete===false||!(d.width*d.height>=16384)||t.isDepthTexture)return;if(!packOK&&(!LEAN||Math.max(d.width,d.height)<=512))return;/* 압축도 못 하고 줄지도 않는 그림은 미리 올려도 덜 쓰지 않는다 */early=3;R.initTexture(t);ST.early=(ST.early||0)+1;return;}
   if(p.__version!==t.version)return;
   const a=alloc.get(tex);r.tex=tex;if(!a){r.done=true;return;}
   const color=a.f===0x8C43||t.userData.pack===true||t.source.data instanceof HTMLCanvasElement||t.source.data instanceof HTMLImageElement||a.t===0x8C1A&&a.f===0x8058&&t.userData.pack!==false;
   if(on("tex")&&packOK&&!a.fixed&&!r.busy&&color&&linear(t)&&t.userData.pack!==false&&!TexPack.packed.has(tex)){
-    if(packing>=2)return;packing++;r.wait=true;const v=t.version;
+    if(packing>=4)return;packing++;r.wait=true;const v=t.version;
     TexPack.pack({tex,target:a.t,w:a.w,h:a.h,layers:a.d,levels:a.n,srgb:a.f===0x8C43,alive:()=>{const q=r.t.deref();return q&&q.version===v&&R.properties.get(q).__webglTexture===tex;}}).then(n=>{packing--;r.wait=false;if(n){r.done=true;if(on("canvas"))letGo(r,t,tex,a);}else r.at=now();});return;}
   r.done=true;if(on("canvas")&&window.TexPack&&!r.busy)letGo(r,t,tex,a);
 }
@@ -207,25 +207,25 @@ if(on("scrap")){
   const F=T.Float32BufferAttribute;T.Float32BufferAttribute=class Float32BufferAttribute extends F{constructor(a,...r){super(a,...r);add(a);}};
   for(const k of ['Uint16BufferAttribute','Uint32BufferAttribute']){const U=T[k];T[k]=class extends U{constructor(a,...r){super(a,...r);add(a);}};}
   const si=T.BufferGeometry.prototype.setIndex;T.BufferGeometry.prototype.setIndex=function(i){add(i);return si.call(this,i);};}
-function sweepHeap(){const t=now();let n=0;for(let i=heap.length-1;i>=0;i--){const h=heap[i],a=h.r.deref();if(!a||kept.has(a)||a.length!==h.n){heap.splice(i,1);continue;}if(t-h.at<(LEAN?20000:15000))continue;ST.scrap+=a.length*8;if(spy){API.log.push([h.w,h.n]);}a.length=0;if(spy){again.add(a);Object.setPrototypeOf(a,spy);}heap.splice(i,1);if(++n>400)break;}}
+function sweepHeap(){const t=now();let n=0;for(let i=heap.length-1;i>=0;i--){const h=heap[i],a=h.r.deref();if(!a||kept.has(a)||a.length!==h.n){heap.splice(i,1);continue;}if(t-h.at<(LEAN?10000:15000))continue;ST.scrap+=a.length*8;if(spy){API.log.push([h.w,h.n]);}a.length=0;if(spy){again.add(a);Object.setPrototypeOf(a,spy);}heap.splice(i,1);if(++n>400)break;}}
 
 /* ───────── 돌리기 ───────── */
 // 가벼운 기기는 뒤늦게 읽는 모듈을 기다리지 않는다. 둘레가 서고 화면에 들어오면 바로 놓기 시작한다
-const built=()=>!!document.getElementById("loading")?.hidden&&!(window.BuildQueue?.nearPending(300)>0);
+const built=()=>(document.getElementById("loading")?.hidden??true)&&!(window.BuildQueue?.nearPending(300)>0);
 let list=[],li=0,round=0,calm=0,beat=0;
 function turn(){
   requestAnimationFrame(turn);if(gl.isContextLost()||document.hidden)return;beat++;early--;const t0=now();
   // 텍스처: 프레임마다 몇 장만 본다
-  if(on("tex")||on("canvas")){if(!cursor)cursor=recs.values();for(let i=0;i<6;i++){const q=cursor.next();if(q.done){cursor=null;break;}try{look(q.value);}catch(e){q.value.done=true;if(!ST.err)console.warn("[mem-diet]",ST.err=e);}}
-    if(calm>8&&beat%20===0&&on("canvas"))cold();
+  if(on("tex")||on("canvas")){if(!cursor)cursor=recs.values();for(let i=0;i<16;i++){const q=cursor.next();if(q.done){cursor=null;break;}try{look(q.value);}catch(e){q.value.done=true;if(!ST.err)console.warn("[mem-diet]",ST.err=e);}}
+    if(calm>8&&beat%6===0&&on("canvas"))cold();
     if(packing&&packOK&&TexPack.step(API.blocks||(window.__isMobile?16384:65536),J=>!J.alive()))R.resetState();}
   if(on("geo")&&beat%6===0)flushV();
   // 정점: 다 지은 뒤에
   if(on("geo")&&calm>8&&!(window.StaticBatch?.stats().busy)){if(!list.length){if(beat%200===0||!round){round++;li=0;list=[];G.scene.traverse(o=>{if(o.geometry)list.push(o);});}}
-    for(let i=0;i<24&&li<list.length&&now()-t0<1.5;i++){const o=list[li++],g=o.geometry;if(!g||!g.attributes)continue;API.squeeze(g);const age=5000;for(const k in g.attributes)lookA(g.attributes[k],age);lookA(g.index,age);if(o.isInstancedMesh){lookA(o.instanceMatrix,age);lookA(o.instanceColor,age);}}if(li>=list.length){list=[];li=0;}}
+    for(let i=0;i<200&&li<list.length&&now()-t0<1.5;i++){const o=list[li++],g=o.geometry;if(!g||!g.attributes)continue;API.squeeze(g);const age=5000;for(const k in g.attributes)lookA(g.attributes[k],age);lookA(g.index,age);if(o.isInstancedMesh){lookA(o.instanceMatrix,age);lookA(o.instanceColor,age);}}if(li>=list.length){list=[];li=0;}}
 }
 API.stats=()=>({pack:window.TexPack?{kind:TexPack.kind,...TexPack.stats,from:MB(TexPack.stats.from),to:MB(TexPack.stats.to)}:null,canvas:MB(ST.canvas),held:held.size,image:MB(ST.image),data:MB(ST.data),geo:MB(ST.geo),vault:{ready:!!V.db,n:V.n,mb:MB(V.bytes),wait:V.q.length,back:V.back,bad:V.bad,err:V.err},scrap:MB(ST.scrap),thaw:ST.thaw,wake:ST.wake,wakeMB:MB(ST.wakeB||0),adopt:ST.adopt,cold:ST.cold,squeeze:MB(ST.squeeze||0),early:ST.early,waiting:heap.length,woke:ST.woke,err:ST.err&&String(ST.err)});
-API._={seenA,slim,bufOf,alloc,held,recs};// 재기용
+API._={freed:()=>ST.canvas,seenA,slim,bufOf,alloc,held,recs};// 재기용
 API.idle=()=>{if(calm<20||packing||heap.length)return false;for(const r of recs){const t=r.t.deref();if(t&&!r.done&&!r.busy&&(R.properties.get(t).__webglTexture))return false;}return round>2;};
 function start(){
   G=window.__g;R=G?.renderer;if(!R||!G.scene)return false;gl=R.getContext();if(!(gl instanceof WebGL2RenderingContext)){API.off=true;return true;}

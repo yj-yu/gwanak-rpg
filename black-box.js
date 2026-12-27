@@ -54,7 +54,7 @@ const save=()=>{if(LS)set(LS,"cur."+tab,me);};
 function note(kind,text){const s=Math.round((Date.now()-T0)/1000),l=me.ev[me.ev.length-1];text=String(text||"").slice(0,160);if(l&&l[1]===kind&&l[2]===text){l[3]=(l[3]||1)+1;l[0]=s;}else{me.ev.push([s,kind,text]);if(me.ev.length>14)me.ev.shift();}me.beat=Date.now();save();}
 let canB=0,canAt=-1e9,frame=0,frameAt=performance.now(),n=0,lastTick=performance.now();
 function live(){
-  const g=window.__g,R=g?.renderer,h=performance.memory;if(performance.now()-canAt>5000){canAt=performance.now();canB=canvas();}
+  const g=window.__g,R=g?.renderer,h=performance.memory;if(performance.now()-canAt>5000){canAt=performance.now();canB=Math.max(0,canvas()-(window.MemDiet?._?.freed?.()||0));}/* 비운 캔버스도 크기는 원래대로 대답하므로 그 몫을 뺀다 */
   const m={heap:h?Math.round(h.usedJSHeapSize/MB):null,cap:h?Math.round(h.jsHeapSizeLimit/MB):null,tex:Math.round(mem.tex/MB),buf:Math.round(mem.buf/MB),rb:Math.round(mem.rb/MB),can:Math.round(canB/MB),nt:R?R.info.memory.textures:0,ng:R?R.info.memory.geometries:0};
   m.sum=m.tex+m.buf+m.rb+m.can+(m.heap||0);return m;}
 function stage(){const g=window.__g;if(!g||!g.renderer)return "boot";const l=document.getElementById("loading");if(l&&!l.hidden)return "load";if(window.GameMenu?.titleOn)return "title";return "play";}

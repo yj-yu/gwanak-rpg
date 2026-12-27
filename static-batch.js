@@ -19,8 +19,10 @@ const base=T.Mesh.prototype,proto=T.Material.prototype,seen=new WeakMap(),meshes
 let G=null,R=null,gl=null,MD=null,root=null,serial=0,jobs=[],busy=false,frame=0;
 const AR=a=>window.MemDiet?MemDiet.peek(a):a.array;// 놓아 준 배열(mem-diet.js)을 되살리지 않고 종류와 길이만
 const sortedNames=g=>Object.keys(g.attributes).sort();
+/* 자리는 물체마다 제 상자를 65535칸으로 나눈 16비트로 담고(지름 260m 까지, 오차 2mm 이하) 남는 한 칸에 물체 번호를 넣는다: 16바이트 → 8바이트. 색은 제곱근으로 펴서 10비트씩: 6 → 4바이트 */
+const FINE=130,small=g=>{if(!g.boundingSphere)g.computeBoundingSphere();return g.boundingSphere.radius<FINE;};
 /* 정점 형식. 법선은 8비트, 색은 반정밀도로 모아 담으므로 모듈마다 형식이 달라도 한 묶음이 된다. uv 는 묶음 전체가 0~1 이면 16비트로 담는다 */
-const kindOf=(k,a)=>{const v=AR(a),K=v.constructor.name,z=a.itemSize,f=K==="Float32Array"&&!a.normalized;
+const kindOf=(k,a,g)=>{const v=AR(a),K=v.constructor.name,z=a.itemSize,f=K==="Float32Array"&&!a.normalized;if(k==="position"&&z===3&&f&&small(g))return "p";
   if(k==="normal"&&z===3&&(f||K==="Int8Array"&&a.normalized))return "n";if(k==="color"&&z===3&&(f||a.isFloat16BufferAttribute))return "c";if(/^uv\d?$/.test(k)&&z===2&&(f||K==="Uint16Array"&&a.normalized))return "t";
   return `${z}${K[0]}${v.BYTES_PER_ELEMENT}${a.normalized?"n":""}${a.isFloat16BufferAttribute?"h":""}`;};
 const half=T.DataUtils.toHalfFloat;
@@ -42,28 +44,52 @@ const upright=e=>{const a=e[0]*e[0]+e[1]*e[1]+e[2]*e[2],b=e[4]*e[4]+e[5]*e[5]+e[
 const shown=o=>{for(let p=o;p;p=p.parent)if(p.visible===false)return false;return true;};
 
 /* ───────── 묶음 ───────── */
-const HEAD=`attribute float sbItem;uniform highp sampler2D sbTex;
+const HEAD=`uniform highp sampler2D sbTex;
+#ifdef SB_P
+attribute vec4 sbPos;vec3 sbPosition;
+#define SB_I sbPos.w
+#else
+attribute float sbItem;
+#define SB_I sbItem
+#endif
+#ifdef SB_C
+attribute vec4 sbCol;vec3 sbColor;
+#endif
 mat4 sbModel;mat4 sbView;mat3 sbNormal;
-void sbLoad(){int i=int(sbItem+.5)*6;
+void sbLoad(){int i=int(SB_I+.5)*8;
   vec4 a=texelFetch(sbTex,ivec2(i&255,i>>8),0),b=texelFetch(sbTex,ivec2((i+1)&255,(i+1)>>8),0),c=texelFetch(sbTex,ivec2((i+2)&255,(i+2)>>8),0);
   vec3 p=texelFetch(sbTex,ivec2((i+3)&255,(i+3)>>8),0).xyz,q=texelFetch(sbTex,ivec2((i+4)&255,(i+4)>>8),0).xyz,r=texelFetch(sbTex,ivec2((i+5)&255,(i+5)>>8),0).xyz;
-  sbModel=mat4(a.x,b.x,c.x,0.,a.y,b.y,c.y,0.,a.z,b.z,c.z,0.,a.w,b.w,c.w,1.);sbView=viewMatrix*sbModel;sbNormal=mat3(viewMatrix)*mat3(p,q,r);}
+  sbModel=mat4(a.x,b.x,c.x,0.,a.y,b.y,c.y,0.,a.z,b.z,c.z,0.,a.w,b.w,c.w,1.);sbView=viewMatrix*sbModel;sbNormal=mat3(viewMatrix)*mat3(p,q,r);
+  vec4 s=texelFetch(sbTex,ivec2((i+6)&255,(i+6)>>8),0);
+#ifdef SB_P
+  sbPosition=sbPos.xyz*s.xyz+texelFetch(sbTex,ivec2((i+7)&255,(i+7)>>8),0).xyz;
+#endif
+#ifdef SB_C
+  sbColor=sbCol.rgb*sbCol.rgb*s.w;
+#endif
+  }
 #define modelMatrix sbModel
 #define modelViewMatrix sbView
 #define normalMatrix sbNormal
+#ifdef SB_P
+#define position sbPosition
+#endif
+#ifdef SB_C
+#define color sbColor
+#endif
 `;
-const intoVertex=v=>HEAD+v.replace(/void\s+main\s*\(\s*(?:void)?\s*\)\s*\{/,"$&\n sbLoad();");
-function variant(mat,tex){
+const intoVertex=(v,f)=>(f&1?"#define SB_P\n":"")+(f&2?"#define SB_C\n":"")+HEAD+v.replace(/void\s+main\s*\(\s*(?:void)?\s*\)\s*\{/,"$&\n sbLoad();");
+function variant(mat,tex,form){
   const v=Object.create(mat),id=1e8+serial++;
-  const hook=function(sh,r){mat.onBeforeCompile.call(mat,sh,r);sh.uniforms.sbTex=tex;sh.vertexShader=intoVertex(sh.vertexShader);};
-  Object.defineProperties(v,{id:{value:id},uuid:{value:"sb-"+id},onBeforeCompile:{get:()=>hook,set(f){mat.onBeforeCompile=f;}},customProgramCacheKey:{get:()=>()=>mat.customProgramCacheKey()+"|sb1",set(f){mat.customProgramCacheKey=f;}},
+  const hook=function(sh,r){mat.onBeforeCompile.call(mat,sh,r);sh.uniforms.sbTex=tex;sh.vertexShader=intoVertex(sh.vertexShader,form);};
+  Object.defineProperties(v,{id:{value:id},uuid:{value:"sb-"+id},onBeforeCompile:{get:()=>hook,set(f){mat.onBeforeCompile=f;}},customProgramCacheKey:{get:()=>()=>mat.customProgramCacheKey()+"|sb2"+form,set(f){mat.customProgramCacheKey=f;}},
     needsUpdate:{set(b){if(b)mat.needsUpdate=true;}},_listeners:{value:undefined,writable:true}});
   return v;
 }
-function depthFor(tex){
+function depthFor(tex,form){
   const d=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});let map=null;
   Object.defineProperty(d,"map",{get:()=>d.alphaTest>0?map:null,set(m){map=m;}});// 잘라 내지 않는 재질은 그림자에서 그림을 읽지 않는다
-  d.onBeforeCompile=sh=>{sh.uniforms.sbTex=tex;sh.vertexShader=intoVertex(sh.vertexShader);};d.customProgramCacheKey=()=>"sbdepth1";return d;
+  d.onBeforeCompile=sh=>{sh.uniforms.sbTex=tex;sh.vertexShader=intoVertex(sh.vertexShader,form);};d.customProgramCacheKey=()=>"sbdepth2"+form;return d;
 }
 const _s=new T.Sphere(),_v=new T.Vector3(),_m=new T.Matrix4(),_n=new T.Matrix3(),_P=new Float64Array(24);
 class BatchMesh extends T.Mesh{
@@ -92,26 +118,31 @@ class Group{
     this.nv=nv;this.ni=ni;if(nv>MAXV)throw new Error("정점이 너무 많음 "+nv);const f=this.items[0].r.o.geometry.attributes,geo=this.geo=new T.BufferGeometry(),bufs=[];
     const make=(k,size,type,bytes,norm)=>{const b=gl.createBuffer();gl.bindBuffer(COPY,b);gl.bufferData(COPY,nv*size*bytes,gl.STATIC_DRAW);const a=new T.GLBufferAttribute(b,type,size,bytes,nv);a.normalized=norm;a.array={constructor:Object};geo.setAttribute(k,a);bufs.push(b);return b;};
     const GLT={Float32Array:5126,Int8Array:5120,Uint8Array:5121,Uint8ClampedArray:5121,Int16Array:5122,Uint16Array:5123,Int32Array:5124,Uint32Array:5125},out={};
-    for(const k of this.names){const a=f[k],q=kindOf(k,a);
+    for(const k of this.names){const a=f[k],q=kindOf(k,a,this.items[0].r.o.geometry);
       if(q==="n")out[k]={b:make(k,4,5120,1,true),stride:4,q};
-      else if(q==="c")out[k]={b:make(k,3,5131,2,false),stride:6,q};
+      else if(q==="c")out[k]={b:make("sbCol",4,0x8368,1,true),stride:4,q};
+      else if(q==="p"){out[k]={b:make("sbPos",4,5123,2,false),stride:8,q};geo.setAttribute("position",geo.attributes.sbPos);}
       else if(q==="t"){let u=true;for(const it of this.items){const v=it.r.o.geometry.attributes[k].array;if(v instanceof Uint16Array)continue;for(let i=0;i<v.length;i++)if(!(v[i]>=0&&v[i]<=1)){u=false;break;}if(!u)break;if(performance.now()>API._until)yield;}
         out[k]=u?{b:make(k,2,5123,2,true),stride:4,q:"tu"}:{b:make(k,2,5126,4,false),stride:8,q:"tf"};}
       else{const half=a.isFloat16BufferAttribute;out[k]={b:make(k,a.itemSize,half?5131:GLT[a.array.constructor.name],a.array.BYTES_PER_ELEMENT,a.normalized),stride:a.itemSize*a.array.BYTES_PER_ELEMENT,q};}}
-    out.sbItem={b:make("sbItem",2,5123,2,false),stride:4,q:"i"};
+    if(out.position.q!=="p")out.sbItem={b:make("sbItem",2,5123,2,false),stride:4,q:"i"};const wide=this.wide=nv>65535,ISZ=this.isz=wide?4:2,IT=this.itype=wide?5125:5123;
     // 인덱스 버퍼는 처음 한 번은 인덱스 자리로 묶어야 한다(WebGL 규칙). three 의 정점 배열을 건드리지 않게 임시 배열에서
     const ib=gl.createBuffer(),was=gl.getParameter(gl.VERTEX_ARRAY_BINDING),tmpA=gl.createVertexArray();gl.bindVertexArray(tmpA);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bindVertexArray(was);gl.deleteVertexArray(tmpA);
-    gl.bindBuffer(COPY,ib);gl.bufferData(COPY,ni*4,gl.STATIC_DRAW);bufs.push(ib);
-    const ia=new T.GLBufferAttribute(ib,5125,1,4,ni);ia.array={constructor:Object};geo.index=ia;geo.setDrawRange(0,0);geo.boundingSphere=new T.Sphere(new T.Vector3(),1e6);geo.boundingBox=new T.Box3();this.bufs=bufs;this.out=out;this.ib=ib;yield;
+    gl.bindBuffer(COPY,ib);gl.bufferData(COPY,ni*ISZ,gl.STATIC_DRAW);bufs.push(ib);
+    const ia=new T.GLBufferAttribute(ib,IT,1,ISZ,ni);ia.array={constructor:Object};geo.index=ia;geo.setDrawRange(0,0);geo.boundingSphere=new T.Sphere(new T.Vector3(),1e6);geo.boundingBox=new T.Box3();this.bufs=bufs;this.out=out;this.ib=ib;yield;
     let sent=0;const push=(b,at,data)=>{gl.bindBuffer(COPY,b);gl.bufferSubData(COPY,at,data);sent+=data.byteLength;};
     for(let n=0;n<this.items.length;n++){
       const it=this.items[n],g=it.r.o.geometry,from=it.from||0,use=it.use,N=it.nv;
       for(const k of this.names){
-        const a=g.attributes[k],z=a.itemSize,src=a.array,o=out[k];
+        const a=g.attributes[k],z=a.itemSize,src=a.array,o=out[k];let sq=null;
+        if(o.q==="p"){const lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];for(let v=0;v<N;v++){const s=(use?use[v]:from+v)*3;for(let c=0;c<3;c++){const x=src[s+c];if(x<lo[c])lo[c]=x;if(x>hi[c])hi[c]=x;}}
+          it.q=lo.map((x,c)=>x<=hi[c]?[Math.max((hi[c]-x)/65535,1e-9),x]:[1e-9,0]);}
+        else if(o.q==="c"){let m=1;const f=src instanceof Float32Array,un=T.DataUtils.fromHalfFloat;sq=f?null:new Map();for(let v=0;v<N;v++){const s=(use?use[v]:from+v)*3;for(let c=0;c<3;c++){let x=src[s+c];if(!f){let y=sq.get(x);if(y===undefined)sq.set(x,y=un(x));x=y;}if(x>m&&x<1e4)m=x;}}it.cs=m;}
         for(let v0=0;v0<N;v0+=20000){// 큰 메시는 조각내어
           const v1=Math.min(N,v0+20000),m=v1-v0;let d;
           if(o.q==="n"){d=new Int8Array(m*4);const byte=src instanceof Int8Array;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;for(let c=0;c<3;c++)d[v*4+c]=byte?src[s+c]:Math.round(Math.max(-1,Math.min(1,src[s+c]))*127);}}
-          else if(o.q==="c"&&src instanceof Float32Array){d=new Uint16Array(m*3);for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;for(let c=0;c<3;c++)d[v*3+c]=half(src[s+c]);}}
+          else if(o.q==="c"){d=new Uint32Array(m);const k=1/it.cs;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;let w=0;for(let c=0;c<3;c++){const x=sq?sq.get(src[s+c]):src[s+c];w|=Math.round(Math.sqrt(Math.max(0,Math.min(1,x*k)))*1023)<<(c*10);}d[v]=w;}}
+          else if(o.q==="p"){d=new Uint16Array(m*4);const [[ax,bx],[ay,by],[az,bz]]=it.q;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;d[v*4]=Math.round((src[s]-bx)/ax);d[v*4+1]=Math.round((src[s+1]-by)/ay);d[v*4+2]=Math.round((src[s+2]-bz)/az);d[v*4+3]=n;}}
           else if(o.q==="tu"&&src instanceof Float32Array||o.q==="tf"&&src instanceof Uint16Array){const up=o.q==="tu",w=up?65535:1/65535;d=new (up?Uint16Array:Float32Array)(m*2);for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*2;for(let c=0;c<2;c++)d[v*2+c]=up?Math.round(src[s+c]*w):src[s+c]*w;}}
           else if(!use)d=src.subarray((from+v0)*z,(from+v1)*z);
           else{d=new src.constructor(m*z);for(let v=0;v<m;v++){const s=use[v0+v]*z;for(let c=0;c<z;c++)d[v*z+c]=src[s+c];}}
@@ -119,13 +150,13 @@ class Group{
           if(performance.now()>API._until||sent>BYTES){sent=0;yield;}
         }
       }
-      {const d=new Uint16Array(N*2);for(let v=0;v<N;v++)d[v*2]=n;push(out.sbItem.b,it.vb*4,d);}
-      for(let i0=0;i0<it.count;i0+=60000){const m=Math.min(60000,it.count-i0),d=new Uint32Array(m),s=it.ix,q=it.ix0||0;for(let i=0;i<m;i++)d[i]=it.vb+(s?s[q+i0+i]:i0+i);push(ib,(it.ib+i0)*4,d);if(performance.now()>API._until||sent>BYTES){sent=0;yield;}}
+      if(out.sbItem){const d=new Uint16Array(N*2);for(let v=0;v<N;v++)d[v*2]=n;push(out.sbItem.b,it.vb*4,d);}
+      for(let i0=0;i0<it.count;i0+=60000){const m=Math.min(60000,it.count-i0),d=new (wide?Uint32Array:Uint16Array)(m),s=it.ix,q=it.ix0||0;for(let i=0;i<m;i++)d[i]=it.vb+(s?s[q+i0+i]:i0+i);push(ib,(it.ib+i0)*ISZ,d);if(performance.now()>API._until||sent>BYTES){sent=0;yield;}}
       it.use=it.ix=null;
     }
-    const W=256,H=Math.ceil(this.items.length*6/W),D=this.data=new Float32Array(W*H*4);this.tex=new T.DataTexture(D,W,H,T.RGBAFormat,T.FloatType);
+    const W=256,H=Math.ceil(this.items.length*8/W),D=this.data=new Float32Array(W*H*4);this.tex=new T.DataTexture(D,W,H,T.RGBAFormat,T.FloatType);
     this.items.forEach((it,n)=>this.place(it,n));this.tex.needsUpdate=true;
-    const u={value:this.tex};this.mat=variant(this.src,u);this.depth=depthFor(u);this.mesh=new BatchMesh(this);
+    const u={value:this.tex};const form=(out.position.q==="p"?1:0)|(out.color?.q==="c"?2:0);this.mat=variant(this.src,u,form);this.depth=depthFor(u,form&1);this.mesh=new BatchMesh(this);
     yield;
     // 셰이더를 먼저 컴파일하고(병렬 컴파일이면 기다리는 동안 멈추지 않는다) 끝나면 바꿔 끼운다
     const before=R.getRenderTarget(),target=window.Render?.target?.()||null,tmp=new T.Group();tmp.add(this.mesh);this.mesh.layers=new T.Layers();
@@ -137,9 +168,10 @@ class Group{
     this.mesh.layers=new OnlyView();
   }
   place(it,n){
-    const e=it.r.o.matrixWorld.elements,D=this.data,a=n*24;D[a]=e[0];D[a+1]=e[4];D[a+2]=e[8];D[a+3]=e[12];D[a+4]=e[1];D[a+5]=e[5];D[a+6]=e[9];D[a+7]=e[13];D[a+8]=e[2];D[a+9]=e[6];D[a+10]=e[10];D[a+11]=e[14];
+    const e=it.r.o.matrixWorld.elements,D=this.data,a=n*32;D[a]=e[0];D[a+1]=e[4];D[a+2]=e[8];D[a+3]=e[12];D[a+4]=e[1];D[a+5]=e[5];D[a+6]=e[9];D[a+7]=e[13];D[a+8]=e[2];D[a+9]=e[6];D[a+10]=e[10];D[a+11]=e[14];
     if(upright(e)){for(let c=0;c<3;c++)for(let r=0;r<3;r++)D[a+12+c*4+r]=e[c*4+r];}
     else{_n.getNormalMatrix(it.r.o.matrixWorld);const q=_n.elements;for(let c=0;c<3;c++)for(let r=0;r<3;r++)D[a+12+c*4+r]=q[c*3+r];}
+    for(let c=0;c<3;c++){D[a+24+c]=it.q?it.q[c][0]:1;D[a+28+c]=it.q?it.q[c][1]:0;}D[a+27]=it.cs||1;
   }
   /* 보이는 물체만 골라 그리기 목록을 만든다 */
   pick(cam,L,shadow){
@@ -149,10 +181,10 @@ class Group{
     for(let i=0;i<I.length;i++){const it=I[i],r=it.r;if(!r.on||!r.vis||shadow&&!r.o.castShadow)continue;const s=r.ball;let out=false;
       for(let j=0;j<24;j+=4)if(_P[j]*s.x+_P[j+1]*s.y+_P[j+2]*s.z+_P[j+3]<-s.r){out=true;break;}if(out)continue;
       const c=it.live();if(!c)continue;if(n>=L.s.length){const a=new Int32Array(n*2),b=new Int32Array(n*2);a.set(L.s);b.set(L.c);L.s=a;L.c=b;}
-      L.s[n]=it.ib*4;L.c[n++]=c;tri+=c/3;}
+      L.s[n]=it.ib*this.isz;L.c[n++]=c;tri+=c/3;}
     L.n=n;L.tri=tri;
   }
-  draw(L){if(!L.n)return;const i=R.info.render;if(MD){MD.multiDrawElementsWEBGL(gl.TRIANGLES,L.c,0,gl.UNSIGNED_INT,L.s,0,L.n);i.calls++;}else{for(let k=0;k<L.n;k++)gl.drawElements(gl.TRIANGLES,L.c[k],gl.UNSIGNED_INT,L.s[k]);i.calls+=L.n;}i.triangles+=L.tri;}
+  draw(L){if(!L.n)return;const i=R.info.render;if(MD){MD.multiDrawElementsWEBGL(gl.TRIANGLES,L.c,0,this.itype,L.s,0,L.n);i.calls++;}else{for(let k=0;k<L.n;k++)gl.drawElements(gl.TRIANGLES,L.c[k],this.itype,L.s[k]);i.calls+=L.n;}i.triangles+=L.tri;}
   sort(x,z){if(this.items.length<3)return;for(const it of this.items)it.d=Math.hypot(it.r.ball.x-x,it.r.ball.z-z)-it.r.ball.r;this.order=this.items.slice().sort((a,b)=>a.d-b.d);}
   drop(){root.remove(this.mesh);this.geo?.dispose();for(const b of this.bufs||[])gl.deleteBuffer(b);this.tex?.dispose();this.depth?.dispose();groups.delete(this.key);API.groups=[...groups.values()];}
 }
@@ -175,7 +207,7 @@ trash.push(r);}
   else if(o.layers===r.veil){o.layers=r.own;window.SceneRest?.touch?.(G.scene);}
 }
 const trash=[];// 원래 정점 버퍼는 묶음이 자리 잡은 뒤 조금씩 그림칩에서 내린다. 다시 그리게 되면 three 가 올린다
-function sweep(){for(let i=0;i<3&&trash.length;i++){const r=trash.shift();if(!r.on||r.freed)continue;if((uses.get(r.g)||1)>1)continue;r.freed=1;adopt(r);r.g.dispose();}}
+function sweep(){const t0=performance.now();for(let i=0;i<40&&trash.length&&performance.now()-t0<1.5;i++){const r=trash.shift();if(!r.on||r.freed)continue;if((uses.get(r.g)||1)>1)continue;r.freed=1;adopt(r);r.g.dispose();}}
 // 묶음이 정점을 모두 갖고 있으니 원래 배열은 놓는다. 다시 읽으면 묶음의 버퍼에서 되살린다(mem-diet.js)
 function adopt(r){
   const D=window.MemDiet,g=r.g,P=r.parts,n0=g.attributes.position.count,x=g.index,xn=x?x.count:n0;if(!D||D.off||!P.every(it=>it.g.ready&&it.map!==undefined)||P.reduce((a,it)=>a+it.count,0)<xn)return;
@@ -183,12 +215,13 @@ function adopt(r){
   let full=true;{const seen=new Uint8Array(n0);let c=0;for(const it of P){const q=it.map;for(let v=0;v<it.nv;v++){const i=typeof q==="number"?q+v:q[v];if(!seen[i]){seen[i]=1;c++;}}}full=c===n0;}if(!full)return;
   const m={};for(const k of P[0].g.names){const a=g.attributes[k],z=a.itemSize,K=AR(a).constructor;
     m[k]=()=>{const o=new K(n0*z);for(const it of P){const d=fetch(it,k,z,K),q=it.map;if(typeof q==="number"){o.set(d,q*z);continue;}for(let v=0;v<q.length;v++)for(let c=0;c<z;c++)o[q[v]*z+c]=d[v*z+c];}return o;};}
-  if(x&&(uses.get(g)||1)<2){const K=AR(x).constructor,n=AR(x).length;m.index=()=>{const o=new K(n);for(const it of P){const d=D.readBuf(it.g.ib,it.ib*4,it.count,Uint32Array),q=it.map,num=typeof q==="number";for(let i=0;i<d.length;i++){const v=d[i]-it.vb;o[it.start+i]=num?q+v:q[v];}}return o;};}
+  if(x&&(uses.get(g)||1)<2){const K=AR(x).constructor,n=AR(x).length;m.index=()=>{const o=new K(n);for(const it of P){const d=D.readBuf(it.g.ib,it.ib*it.g.isz,it.count,it.g.wide?Uint32Array:Uint16Array),q=it.map,num=typeof q==="number";for(let i=0;i<d.length;i++){const v=d[i]-it.vb;o[it.start+i]=num?q+v:q[v];}}return o;};}
   D.adopt(g,m);}
 // 묶음에 담은 형식에서 원래 형식으로
 function fetch(it,k,z,K){const o=it.g.out[k],D=window.MemDiet,n=it.nv,at=it.vb*o.stride,F=K===Float32Array;
   if(o.q==="n"){const s=D.readBuf(o.b,at,n*4,Int8Array),d=new K(n*3);for(let i=0;i<n;i++)for(let c=0;c<3;c++)d[i*3+c]=F?s[i*4+c]/127:s[i*4+c];return d;}
-  if(o.q==="c"&&F){const s=D.readBuf(o.b,at,n*3,Uint16Array),d=new K(n*3);for(let i=0;i<d.length;i++)d[i]=T.DataUtils.fromHalfFloat(s[i]);return d;}
+  if(o.q==="c"){const s=D.readBuf(o.b,at,n,Uint32Array),d=new K(n*3),H=F?x=>x:T.DataUtils.toHalfFloat;for(let i=0;i<n;i++)for(let c=0;c<3;c++){const x=(s[i]>>>(c*10)&1023)/1023;d[i*3+c]=H(x*x*it.cs);}return d;}
+  if(o.q==="p"){const s=D.readBuf(o.b,at,n*4,Uint16Array),d=new K(n*3);for(let i=0;i<n;i++)for(let c=0;c<3;c++)d[i*3+c]=s[i*4+c]*it.q[c][0]+it.q[c][1];return d;}
   if(o.q==="tu"&&F||o.q==="tf"&&!F){const s=D.readBuf(o.b,at,n*2,F?Uint16Array:Float32Array),d=new K(n*2);for(let i=0;i<d.length;i++)d[i]=F?s[i]/65535:Math.round(s[i]*65535);return d;}
   return D.readBuf(o.b,at,n*z,K);}
 // 옮긴 차례: 이어진 토막이면 시작 번호만, 아니면 번호표
@@ -220,7 +253,7 @@ function* scan(){
       const e=o.matrixWorld.elements,p=last.get(o),now=[e[0],e[12],e[13],e[14],e[8],o.geometry.id,o.geometry.index?.version||0,o.geometry.attributes.position.version];
       last.set(o,now);// 두 번 살펴 그대로인 것만
       if(p&&p.every((v,i)=>v===now[i])&&o.matrixWorld.determinant()>0){
-        const M=Array.isArray(o.material)?o.material:null,g=o.geometry,names=sortedNames(g),sig=names.map(k=>k+":"+kindOf(k,g.attributes[k])).join(",");
+        const M=Array.isArray(o.material)?o.material:null,g=o.geometry,names=sortedNames(g),sig=names.map(k=>k+":"+kindOf(k,g.attributes[k],g)).join(",");
         const L=M?g.groups.map((q,i)=>[M[q.materialIndex],q.start,q.count,i]):[[o.material,g.drawRange.start||0,g.drawRange.count===Infinity?(g.index?g.index.count:g.attributes.position.count):g.drawRange.count,-1]];
         for(const [mat,s,c,gi] of L){if(mat.visible===false)continue;const key=mat.uuid+"|"+(o.receiveShadow?1:0)+"|"+o.renderOrder+"|"+hookId(o.onBeforeRender)+"|"+sig;let f=found.get(key);if(!f)found.set(key,f={mat,names,receive:o.receiveShadow,order:o.renderOrder,hook:o.onBeforeRender===base.onBeforeRender?null:o.onBeforeRender,list:[]});f.list.push([o,s,c,gi]);}
       }
@@ -232,15 +265,19 @@ function* scan(){
     if(bad.size)for(const [k,f] of found){const m=f.list.length;f.list=f.list.filter(l=>!bad.has(l[0]));if(f.list.length!==m){again=true;if(!f.list.length)found.delete(k);}}yield;}
   let saved=0;for(const f of found.values())saved+=f.list.length-1;if(saved<(API.groups.length?12:4))return;
   const made=[];
-  for(const [k,f] of found){let q=0;while(groups.has(k+"#"+q))q++;const g=new Group(k+"#"+q,f.mat,f.names,f.receive,f.order);g.hook=f.hook;
-    for(const [o,s,c,gi] of f.list){let r=seen.get(o);if(!r){r=record(o);seen.set(o,r);}const it=new Item(r,s,c,gi);r.parts.push(it);it.g=g;g.items.push(it);}
+  const lots=[];// 가까운 것끼리 6만 5천 점 아래로 나눈다: 인덱스가 반으로 줄고, 한 덩이가 통째로 화면 밖이면 그리지 않는다
+  for(const [k,f] of found){const est=l=>Math.min(l[2],l[0].geometry.attributes.position.count);let n=0;for(const l of f.list)n+=est(l);if(n<=65535){lots.push([k,f,f.list]);continue;}
+    const at=l=>{const e=l[0].matrixWorld.elements,b=l[0].geometry.boundingSphere?.center||_v.set(0,0,0);return Math.floor((e[0]*b.x+e[8]*b.z+e[12])/220)*1e4+Math.floor((e[2]*b.x+e[10]*b.z+e[14])/220);},P=f.list.map(l=>[at(l),l]).sort((a,b)=>a[0]-b[0]);
+    let L=[],m=0;for(const [,l] of P){const e=est(l);if(L.length&&m+e>65535){lots.push([k,f,L]);L=[];m=0;}L.push(l);m+=e;}if(L.length)lots.push([k,f,L]);}
+  for(const [k,f,part] of lots){let q=0;while(groups.has(k+"#"+q))q++;const g=new Group(k+"#"+q,f.mat,f.names,f.receive,f.order);g.hook=f.hook;
+    for(const [o,s,c,gi] of part){let r=seen.get(o);if(!r){r=record(o);seen.set(o,r);}const it=new Item(r,s,c,gi);r.parts.push(it);it.g=g;g.items.push(it);}
     groups.set(g.key,g);made.push(g);}
   for(const g of made){try{yield* g.build();root.add(g.mesh);g.ready=true;}catch(e){console.warn("[static-batch]",e);g.failed=true;}yield;}
   for(const g of made)for(const it of g.items){const r=it.r;if(r.can!==undefined)continue;r.can=r.parts.every(p=>p.g.ready)&&still(r)&&r.o.geometry===r.g&&r.o.material===r.mat&&(r.g.index?.version||0)===r.iv;if(r.can)meshes.add(r);else r.dead=true;}
   API.groups=[...groups.values()];sx=1e9;
 }
 function pump(){
-  if(!jobs.length||busy)return;busy=true;API._until=performance.now()+(API.slice||SLICE);
+  if(!jobs.length||busy)return;busy=true;{const t=performance.now(),gap=t-(API._at||t);API._at=t;API._until=t+(API.slice||Math.max(SLICE,Math.min(14,gap*.1)));}/* 느린 기기일수록 묶기 전 두 벌을 오래 들고 있게 되므로 프레임 길이의 1할까지 쓴다 */
   try{for(;;){const j=jobs[0],s=j.next();if(s.done){jobs.shift();scanning=false;if(!jobs.length)break;}if(s.value==="wait"||performance.now()>API._until||s.value===undefined)break;}}catch(e){console.warn("[static-batch]",e);jobs.shift();scanning=false;}
   gl.bindBuffer(COPY,null);busy=false;
 }
@@ -251,7 +288,7 @@ function start(){
   gl=R.getContext();MD=QS.get("batchmd")==="0"?null:gl.getExtension("WEBGL_multi_draw");G.camera.layers.__view=true;if(window.SceneRest&&!SceneRest.off){SceneRest.main=G.camera;SceneRest.before=(r,s)=>{if(s===G.scene)try{tick();}catch(e){if(!API.err){API.err=e;console.warn("[static-batch]",e);}}};}
   root=new T.Group();root.name="static-batches";root.matrixAutoUpdate=false;root.traverse=root.traverseVisible=()=>{};G.scene.add(root);
   const before=G.scene.onBeforeRender;G.scene.onBeforeRender=function(r,s,c,t){before.call(this,r,s,c,t);if(c===G.camera&&!window.SceneRest?.before)try{tick();}catch(e){if(!API.err){API.err=e;console.warn("[static-batch]",e);}}};
-  const quiet=()=>!!document.getElementById("loading")?.hidden&&!(window.BuildQueue?.nearPending(300)>0);let calm=0;
+  const quiet=()=>(document.getElementById("loading")?.hidden??true)&&!(window.BuildQueue?.nearPending(300)>0);let calm=0;
   setInterval(()=>{if(document.hidden)return;calm=quiet()?calm+1:0;if(calm>=2&&calm%4===2)API.scan();},1500);
   (function loop(){pump();requestAnimationFrame(loop);})();
   R.domElement.addEventListener("webglcontextlost",()=>{for(const r of meshes){veil(r,false);r.dead=true;}for(const g of API.groups)root.remove(g.mesh);groups.clear();API.groups=[];API.off=true;});
