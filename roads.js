@@ -2520,7 +2520,11 @@ for(const t of TREES_){
 // x, z and diagonal edges as the terrain, preserving surface offsets and UVs.
 function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0,resume=mesh.i.length){
   if(!GP)return;
-  const P=mesh.p,indices=mesh.i.slice(0,start),ground=[],shared=new Map(),streams=vertexArrays(mesh);
+  // Parking and paint append a small tail to an already fitted mesh.
+  // Isolate just that input and keep emitting into the original prefix.
+  const input=start?mesh.i.splice(start):mesh.i,indices=start?mesh.i:[];
+  count-=start;resume-=start;
+  const P=mesh.p,ground=[],shared=new Map(),streams=vertexArrays(mesh);
   // The height field stays fixed during each batch. Quantization chooses
   // a cache slot only. Even opposite sides of a tiny seam must never alias.
   const xs=new Float64Array(512).fill(NaN),zs=new Float64Array(512),ys=new Float64Array(512);
@@ -2678,18 +2682,18 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0,
       indices.push(sideVertex(a,x,z),sideVertex(b,x,z),sideVertex(c,x,z));
     }
   }
-  for(let k=start;k<mesh.i.length;k+=3){
+  for(let k=0;k<input.length;k+=3){
     // The same curb stream also contains walls and upright fixtures.
     // Copy that gap in place before resuming on the ground-level tree beds.
     if(k===count){
       for(;k<resume;k+=3){
         if((k-count)%24576===0)yield;
-        indices.push(mesh.i[k],mesh.i[k+1],mesh.i[k+2]);
+        indices.push(input[k],input[k+1],input[k+2]);
       }
-      if(k===mesh.i.length)break;
+      if(k===input.length)break;
     }
-    if((k-start)%24===0)yield;
-    const a=mesh.i[k],b=mesh.i[k+1],c=mesh.i[k+2];
+    if(k%24===0)yield;
+    const a=input[k],b=input[k+1],c=input[k+2];
     const xmin=Math.min(P[a*3],P[b*3],P[c*3]),xmax=Math.max(P[a*3],P[b*3],P[c*3]);
     const zmin=Math.min(P[a*3+2],P[b*3+2],P[c*3+2]),zmax=Math.max(P[a*3+2],P[b*3+2],P[c*3+2]);
     if(xmax<X0||xmin>X1||zmax<Z0||zmin>Z1){indices.push(a,b,c);continue;}

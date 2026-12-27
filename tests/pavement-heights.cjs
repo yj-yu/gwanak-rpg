@@ -83,3 +83,26 @@ const single=folds(1);
 assert(single>0);
 assert.equal(folds(100),single,"split buffers grew with face count");
 console.log("PASS bounded split buffers",single);
+
+// An entrance apron is appended after the main road has already been
+// fitted and clipped. Keep a large original prefix, even across yields.
+function append(withWall){
+  const prefix=Array.from({length:90000},(_,k)=>k%3);
+  const p=[...points,...points,...points,...points],i=prefix.concat(3,4,5,6,7,8,9,10,11),mesh={p,i};
+  const start=prefix.length;
+  const expected={p:p.slice(),i:i.slice(start)};
+  for(const _ of fit(expected,withWall?3:9,mound,.024,0,withWall?6:9)){}
+  let steps=0;
+  for(const _ of fit(mesh,start+(withWall?3:9),mound,.024,start,start+(withWall?6:9)))steps++;
+  assert(steps>0);
+  assert.deepEqual(mesh.p,expected.p);
+  assert.deepEqual(mesh.i.slice(0,start),prefix);
+  assert.deepEqual(mesh.i.slice(start),expected.i);
+  assert(mesh.i===i,"copied an entire road to append an apron");
+  const all=i.slice();
+  for(const _ of fit(mesh,i.length,mound,.024,i.length)){}
+  assert(mesh.i===i);
+  assert.deepEqual(mesh.i,all);
+}
+append(false);append(true);
+console.log("PASS untouched apron prefix and optional wall");
