@@ -252,7 +252,7 @@ function fitPaint(m,s,sc){
   e[1]=rise(e[0],e[2]);e[9]=rise(e[8],e[10]);
   e[4]=-e[0]*e[1]/(w*w)-e[8]*e[9]/(d*d);
   e[6]=-e[2]*e[1]/(w*w)-e[10]*e[9]/(d*d);
-  s._y=e[13];
+  s._y=e[13];s._gx=-e[4];s._gz=-e[6];
 }
 function build(){
   const THREE=window.THREE;if(!THREE||!G||!G.scene||!SPOTS.length)return;
@@ -370,6 +370,8 @@ function vehMesh(kind,max){
   if(!mk)return null;
   const geo=flatten(mk(kind));
   if(!geo.attributes.position.count)return null;
+  // The riding mesh includes the tyre below the nominal wheel radius.
+  geo.computeBoundingBox();geo.translate(0,-geo.boundingBox.min.y,0);
   const im=new TH.InstancedMesh(geo,new TH.MeshLambertMaterial({vertexColors:true}),max);
   im.name="bikeRack:"+kind;im.count=0;im.castShadow=true;im.frustumCulled=false;
   im.instanceMatrix.setUsage(TH.DynamicDrawUsage);im.userData.__pfDone=1;
@@ -460,8 +462,22 @@ function refresh(force){
   const TH=window.THREE,P=G.P;
   if(!force&&lastAt&&Math.hypot(P.x-lastAt[0],P.z-lastAt[1])<MOVED)return;
   lastAt=[P.x,P.z];
-  const m=new TH.Matrix4(),q=new TH.Quaternion(),e=new TH.Euler(),v=new TH.Vector3(),sc=new TH.Vector3(1,1,1);
-  const put=(im,i,x,y,z,ry)=>{e.set(0,ry,0);q.setFromEuler(e);v.set(x,y,z);im.setMatrixAt(i,m.compose(v,q,sc));};
+  const m=new TH.Matrix4(),a=m.elements;
+  const put=(im,i,x,y,z,ry,sp)=>{
+    const gx=sp._gx||0,gz=sp._gz||0;
+    m.makeRotationY(ry).setPosition(x,y,z);
+    const rise=gx*a[8]+gz*a[10];
+    if(im===rackIM){
+      // Follow both rails across the bay while keeping the uprights vertical.
+      a[1]=gx*a[0]+gz*a[2];a[9]=rise;
+    }else if(rise){
+      // Pitch the rigid vehicle along its axle line without leaning sideways.
+      const c=1/Math.sqrt(1+rise*rise),s=rise*c;
+      a[4]=-s*a[8];a[5]=c;a[6]=-s*a[10];
+      a[8]*=c;a[9]=s;a[10]*=c;
+    }
+    im.setMatrixAt(i,m);
+  };
   const dist=s=>Math.hypot(s.x-P.x,s.z-P.z);
   const near=SPOTS.filter(s=>dist(s)<SHOW).sort((a,b)=>dist(a)-dist(b));
   let ri=0,bi=0,ei=0,si=0;PLACED.length=0;
@@ -482,21 +498,21 @@ function refresh(force){
         const x=cx+lx*c,z=cz-lx*sn,ry2=ry+(R()-0.5)*0.2;
         if(k===gone)continue;
         const h=sp._bay?G.standingHeight(x,z):gy;
-        if(kind==="ebike"){if(!ebIM||ei>=EB_MAX)continue;put(ebIM,ei++,x,h,z,ry2);}
-        else{if(!shIM||si>=SH_MAX)continue;put(shIM,si++,x,h,z,ry2);}
+        if(kind==="ebike"){if(!ebIM||ei>=EB_MAX)continue;put(ebIM,ei++,x,h,z,ry2,sp);}
+        else{if(!shIM||si>=SH_MAX)continue;put(shIM,si++,x,h,z,ry2,sp);}
         PLACED.push({kind,x,z,id:sp.id,name:nm,slot:k});
       }
       continue;
     }
     if(ri>=RACK_MAX)continue;              // 거치대, 대여소: 공유 자전거
     const angle=R()*Math.PI,ry=sp._bay?sp._bay[4]*Math.PI/180:angle,c=Math.cos(ry),sn=Math.sin(ry);
-    put(rackIM,ri++,cx,gy,cz,ry);
+    put(rackIM,ri++,cx,gy,cz,ry,sp);
     const n=st.cycle||0;
     for(let k=0;k<n&&bi<BIKE_MAX;k++){
       const lx=(k-(n-1)/2)*(sp._bay?.[7]||.8),x=cx+lx*c,z=cz-lx*sn;
       const yaw=ry+(R()-0.5)*0.14;
       if(k===gone)continue;
-      put(bikeIM,bi++,x,sp._bay?G.standingHeight(x,z):gy,z,yaw);
+      put(bikeIM,bi++,x,sp._bay?G.standingHeight(x,z):gy,z,yaw,sp);
       PLACED.push({kind:"cycle",x,z,id:sp.id,name:nm,slot:k});
     }
   }
