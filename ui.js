@@ -225,13 +225,15 @@ function setup(g){
       c.fillStyle="#f0b33a";c.strokeStyle="#1b2733";c.lineWidth=1.5;c.beginPath();const px=X(x),py=Z(z);c.moveTo(px,py-12);c.lineTo(px+6,py);c.lineTo(px-6,py);c.closePath();c.fill();c.stroke();}
     // 자전거 거치대와 공유 탈것 주차구역 (bike-rack.js 가 읽은 shared-parking.json)
     if(mf("bike")&&window.BikeRack&&BikeRack.ready){const big=s>0.8,en=!!(window.I18N&&I18N.lang==="en");
-      for(const sp of BikeRack.spots()){const x=X(sp.x),y=Z(sp.z);if(x<-20||x>w+20||y<-20||y>h+20)continue;
+      // Mark the visible bay. The original coordinates still define returns.
+      for(const sp of BikeRack.spots()){const x=X(sp._c?.[0]??sp.x),y=Z(sp._c?.[1]??sp.z);if(x<-20||x>w+20||y<-20||y>h+20)continue;
         const col=BKCOL[sp.k]||BKCOL.rack;
         c.fillStyle="#fff";c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.arc(x,y,big?8:4.5,0,7);c.fill();c.stroke();
         if(big){c.font="10px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillStyle="#1b2733";c.fillText(BKICO[sp.k]||"🚲",x,y+0.5);}
         // 이름이 길고 서로 겹치므로 아주 가까이 보았을 때만, 뻔한 꼬리말은 떼고
+        if(s<=2.2)continue;
         const nm=((en&&sp.en)||sp.n||"").replace(/\s*(자전거 거치대|주차구역|거치대)$/,"").replace(/\s*(Bicycle Rack|Bike Rack)$/i,"").trim();
-        if(s>2.2&&nm){c.font="500 10px 'IBM Plex Sans KR',sans-serif";c.textAlign="left";c.lineWidth=3;c.strokeStyle="#fff";c.strokeText(nm,x+10,y+10);c.fillStyle=col;c.fillText(nm,x+10,y+10);c.textAlign="center";}}}
+        if(nm){c.font="500 10px 'IBM Plex Sans KR',sans-serif";c.textAlign="left";c.lineWidth=3;c.strokeStyle="#fff";c.strokeText(nm,x+10,y+10);c.fillStyle=col;c.fillText(nm,x+10,y+10);c.textAlign="center";}}}
     // 걷는 길
     const P=g.P;if(P.mt){c.strokeStyle="#e9776b";c.setLineDash([4,4]);c.lineWidth=2.5;c.beginPath();c.moveTo(X(P.x),Z(P.z));c.lineTo(X(P.mt[0]),Z(P.mt[1]));for(const q of P.route||[])c.lineTo(X(q[0]),Z(q[1]));c.stroke();c.setLineDash([]);}
     // 나
