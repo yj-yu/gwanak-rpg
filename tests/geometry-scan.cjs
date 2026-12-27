@@ -1,4 +1,4 @@
-// node tests/geometry-scan.cjs
+// node --expose-gc tests/geometry-scan.cjs
 // Actual WebGL hooks and scanner, including the check after asynchronous storage.
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs");
@@ -19,12 +19,13 @@ const run=new Function("gl","C2","addEventListener",`
   const window={},T={StaticDrawUsage:35044},on=k=>k==="geo",LEAN=true,fast=false,SMALL=4096;
   const foldQ=[],inQ=new WeakSet(),seenA=new WeakMap(),slim=new WeakMap(),pend=new WeakMap();
   let t=0,next;
+  const readBuf=(buf,at,n,K)=>new K(n);
   const now=()=>t,keepA=(o,v,how)=>{next=how;};
   ${part("const bufOf=", "const hold=")}
   ${part("const hold=","\n/*").split("\n")[0]}
   ${part("function lookA(","API.adopt=")}
   return {scan:(a,rough=true)=>lookA(a,5000,rough),later:()=>t+=10000,
-          release:()=>next?.(),foldQ:inQ,queue:foldQ};`)(gl,GL.prototype,(e,fn)=>listeners[e]=fn);
+          release:()=>{const job=next;next=null;return job?.();},foldQ:inQ,queue:foldQ};`)(gl,GL.prototype,(e,fn)=>listeners[e]=fn);
 function upload(a){
   gl.bound={};gl.bufferData(0x8892,a.array,35044);return gl.bound;
 }
@@ -55,3 +56,19 @@ run.scan(gone);assert(!run.foldQ.has(gone));
 listeners.webglcontextlost({target:gl.canvas});
 run.scan(gone);assert(run.foldQ.has(gone),"drop stale handles only for the outdoor context");
 console.log("PASS: no synchronous checks while building, validate before release, keep deferred deletes and survive replacement");
+
+// Once the backup job completes, the retained read callback must capture only
+// the GL handle, count and element type, never the source typed array.
+if(global.gc)(async()=>{
+  function handoff(){
+    const a=item();upload(a);run.scan(a);run.later();run.scan(a,false);
+    const source=new WeakRef(a.array),reader=run.release();a.array=undefined;
+    return {source,reader};
+  }
+  const {source,reader}=handoff();
+  for(let i=0;i<5;i++){await new Promise(done=>setImmediate(done));global.gc();}
+  assert(!source.deref(),"retained the CPU copy through a readback closure");
+  assert.equal(reader.read().length,3072);
+  reader.drop();
+  console.log("PASS: an active readback handle allows the source array to be collected");
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -249,7 +249,11 @@ function lookA(a,age,rough){
   }
   if(rough&&now()-q.at<(LEAN?15000:1e9))return;
   const n=v.length,K=v.constructor;
-  keepA(o,v,()=>uploaded(v)===buf&&gl.isBuffer(buf)&&{read:()=>readBuf(buf,0,n,K),drop:hold(backB,buf)});
+  keepA(o,v,()=>uploaded(v)===buf&&gl.isBuffer(buf)&&bufferHandle(buf,n,K));
+}
+// 위 콜백과 별개로 만들어야 read가 같은 범위의 원본 배열(v)을 계속 쥐지 않는다.
+function bufferHandle(buf,n,K){
+  return {read:()=>readBuf(buf,0,n,K),drop:hold(backB,buf)};
 }
 /* 묶음이 이 모양을 갖고 있을 때: 되살리는 함수를 묶음 쪽 것으로 바꾼다. read: {이름: () => 배열} */
 API.adopt=(g,read)=>{if(!on("geo"))return false;const buffers=resident;for(const k in read){const a=k==="index"?g.index:g.attributes[k];if(!a||a.isInterleavedBufferAttribute)continue;
