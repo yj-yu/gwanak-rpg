@@ -139,6 +139,35 @@ check({});check({late:true});check({late:true,fallback:true});
   }
   assert(posts>=5&&hydrants>=1,"keep the rest of the row");
 }
+// The small parcel protrudes .625 m to one side of the stack.
+{
+  const {G,A}=scene({custom(A,G,R){
+    const d=(x,z)=>({x,z,nx:0,nz:1,c:[x,z],name:"fixture"});
+    G.DORMS=[d(10,18),d(25,30),d(40,42)];
+    G.standingHeight=(x,z)=>30+x*.125-z*.08;
+  }});
+  const im=G.scene.children.find(o=>o.isInstancedMesh&&o.geometry.attributes.position.count===180);
+  assert(im&&im.count===3);
+  for(let i=0;i<im.count;i++){
+    const point=A.spots.parcel[i],p=im.geometry.attributes.position,m=new T.Matrix4(),v=new T.Vector3();
+    im.getMatrixAt(i,m);
+    assert(Math.hypot(m.elements[12]-point[0],m.elements[14]-point[1])<.001);
+    for(let j=0;j<p.count;j++){
+      if(p.getY(j)>.005)continue;
+      v.fromBufferAttribute(p,j).applyMatrix4(m);
+      assert(Math.abs(v.y-G.standingHeight(v.x,v.z))<.025,"all parcel corners touch the same slope");
+    }
+  }
+  const [x,z]=A.spots.parcel[1],notes=[];
+  Object.assign(G,{P:{x,z},GATE:[-10,400],npcs:[],dayIdx:()=>5,toast:s=>notes.push(s)});
+  const api={hint:()=>"outside",interact:()=>false},world={ASSETS:A,__g:G,RPGX:api};
+  new Function("window","THREE","console","Math",read("fun.js"))(
+    world,T,quiet,Object.assign(Object.create(Math),{random:()=>.9}));
+  assert.match(api.hint(),/택배/);
+  assert(api.interact());assert(world.FUN.parcel.has("5:1"));
+  assert(api.interact());assert.match(notes.at(-1),/오늘/);
+  assert(im.userData.__pfDone,"the placement sweep must not move the stack away from its prompt");
+}
 // Before a model swap, both wheels and the fallen handle must follow
 // the slope. Drive the real pickup action on the same instance afterwards.
 for(const [gx,gz] of [[0,0],[.11,-.07],[-.09,.12]]){

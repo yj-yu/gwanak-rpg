@@ -301,7 +301,52 @@ yield;
     if(seat)P3.push([seat[0],seat[1],yaw,window.StreetProps ? .462 : .48]);
   });
   yield* settle(P1,.47);yield* settle(P2,.66);
-  stats.pot=inst(pot,P1);stats.parcel=inst(boxes,P2);SP.parcel=P2;
+  stats.pot=inst(pot,P1);
+  // The stack extends further left than right. Fit both load-bearing boxes
+  // on a single plane, keeping the search point at the centre of the stack.
+  const stacks=new T.InstancedMesh(boxes,MAT,Math.max(1,P2.length));
+  const R=window.Roads,H=G.standingHeight,rot=new T.Euler();
+  // A stack leaning away at its base can still touch the wall higher up.
+  const p=boxes.attributes.position,corners=[];
+  for(let i=0;i<p.count;i++){
+    V.fromBufferAttribute(p,i);
+    if(!corners.some(v=>v.equals(V)))corners.push(V.clone());
+  }
+  let kept=0;
+  for(const q of P2){
+    yield;
+    const a=q[2],s=Math.sin(a),c=Math.cos(a);
+    const fit=(x,z)=>{
+      if(R?.isRoad&&(R.isRoad(x+1.25,z)||R.isRoad(x-1.25,z)||R.isRoad(x,z+1.25)||R.isRoad(x,z-1.25)))return false;
+      const h=H(x,z);
+      const dx=(H(x+.3*c,z-.3*s)-H(x-.625*c,z+.625*s))/.925;
+      const dz=(H(x+.24*s,z+.24*c)-H(x-.225*s,z-.225*c))/.465;
+      if(dx*dx+dz*dz>.18*.18)return false;
+      function clear(u,v){
+        const p=x+u*c+v*s,t=z-u*s+v*c;
+        return !R?.isRoad?.(p,t)&&!R?.isSidewalk?.(p,t)&&!R?.isCrosswalk?.(p,t)&&!R?.isParkingApron?.(p,t)&&
+          !G.buildingAt(p,t,0)&&Math.abs(H(p,t)-h-u*dx-v*dz)<.026;
+      }
+      if(!clear(-.63,-.06)||!clear(-.63,.26))return false;
+      for(const u of [-.3,.31])if(!clear(u,-.23)||!clear(u,.25))return false;
+      rot.set(-Math.atan(dz),a,Math.atan(dx/Math.sqrt(1+dz*dz)),"YXZ");
+      M.makeRotationFromEuler(rot).setPosition(x,h,z);
+      for(const v of corners){
+        V.copy(v).applyMatrix4(M);
+        if(G.buildingAt(V.x,V.z,0))return false;
+      }
+      return true;
+    };
+    const p=fit(q[0],q[1])?q:A.propSites&&place(q[0],q[1],.66,fit);
+    if(!p)continue;
+    q[0]=p[0];q[1]=p[1];P2[kept]=q;
+    stacks.setMatrixAt(kept++,M);
+  }
+  P2.length=stacks.count=stats.parcel=kept;SP.parcel=P2;
+  if(kept){
+    stacks.name="detail-parcel";stacks.userData.__pfDone=1;
+    stacks.castShadow=stacks.receiveShadow=true;scene.add(stacks);
+  }
   const cim=new T.InstancedMesh(cup,MAT,Math.max(1,P3.length));
   cim.name="detail-cups";cim.userData.__pfDone=1;
   cim.instanceMatrix.setUsage(T.DynamicDrawUsage);
