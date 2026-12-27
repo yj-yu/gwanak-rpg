@@ -9,19 +9,32 @@
 if(window.LabelDeclutter||/[?&]declutter=0/.test(location.search))return;
 const API=window.LabelDeclutter={on:true,list:[],hidden:0};
 let G=null,list=[],lastScan=0,lastLay=0,lastSceneN=-1,fading=false;
-let v=null;
+let v=null,scale=null;
+const boxes=[],kept=[];
+const byDistance=(a,b)=>a.p-b.p;
 function scan(){list=[];G.scene.traverse(o=>{if(o.isSprite&&o.userData&&o.userData.informationLabel&&o.material&&o.material.transparent)list.push(o);});API.list=list;fading=true;}
 function shown(o){if(!o.material.visible)return false;for(let p=o;p;p=p.parent)if(!p.visible)return false;return o.layers.test(G.camera.layers);}
-function layout(){const cam=G.camera,H=innerHeight,W=innerWidth,f=H/(2*Math.tan((cam.fov||50)*Math.PI/360));const boxes=[];
+function layout(){const cam=G.camera,H=innerHeight,W=innerWidth,f=H/(2*Math.tan((cam.fov||50)*Math.PI/360));let n=0;
   for(const o of list){const d=o.userData;if(!o.parent||!shown(o)){if(d.rfWant!==1){d.rfWant=1;fading=true;}continue;}
     o.getWorldPosition(v);const dist=v.distanceTo(cam.position);v.project(cam);
     if(v.z>1||v.z<-1||v.x<-1.2||v.x>1.2||v.y<-1.2||v.y>1.2){if(d.rfWant!==1){d.rfWant=1;fading=true;}continue;}
-    o.getWorldScale(d.rfS||(d.rfS=v.clone()));const h=d.rfS.y/dist*f,w=d.rfS.x/dist*f;
+    // getWorldPosition already updated this sprite and its parents.
+    const m=o.matrixWorld;
+    scale.setFromMatrixScale(m);
+    if(m.determinant()<0)scale.x=-scale.x;
+    const h=scale.y/dist*f,w=scale.x/dist*f;
     if(h<6){if(d.rfWant!==1){d.rfWant=1;fading=true;}continue;}
     const x=(v.x+1)/2*W,y=(1-v.y)/2*H,bubble=!!(o.parent&&o.parent!==G.scene&&o.position.y>2);
-    boxes.push({o,x0:x-w/2,x1:x+w/2,y0:y-h/2,y1:y+h/2,p:dist-(bubble?60:0)});}
-  boxes.sort((a,b)=>a.p-b.p);const kept=[];let hid=0;
-  for(const b of boxes){const hit=kept.some(k=>b.x0<k.x1-4&&b.x1>k.x0+4&&b.y0<k.y1-2&&b.y1>k.y0+2);const w=hit?0:1;if(b.o.userData.rfWant!==w){b.o.userData.rfWant=w;fading=true;}if(hit)hid++;else kept.push(b);}
+    const b=boxes[n]||(boxes[n]={});n++;
+    b.o=o;b.x0=x-w/2;b.x1=x+w/2;b.y0=y-h/2;b.y1=y+h/2;b.p=dist-(bubble?60:0);}
+  boxes.length=n;boxes.sort(byDistance);let hid=0;
+  for(const b of boxes){
+    let w=1;
+    for(const k of kept)if(b.x0<k.x1-4&&b.x1>k.x0+4&&b.y0<k.y1-2&&b.y1>k.y0+2){w=0;break;}
+    const d=b.o.userData;b.o=null;
+    if(d.rfWant!==w){d.rfWant=w;fading=true;}
+    if(w)kept.push(b);else hid++;}
+  kept.length=0;
   API.hidden=hid;}
 function fade(dt){if(!fading&&API.on)return;const k=Math.min(1,dt*10);let any=false;for(const o of list){const d=o.userData,want=API.on?(d.rfWant??1):1,m=o.material;
   if(d.rfA==null)d.rfA=1;if(Math.abs(d.rfA-want)<.01){if(d.rfA!==want){d.rfA=want;m.opacity=want;}continue;}d.rfA+=(want-d.rfA)*k;m.opacity=d.rfA;any=true;}fading=any;}
@@ -29,5 +42,5 @@ let prev=performance.now();
 function loop(){const t=performance.now(),dt=Math.min(.1,(t-prev)/1000);prev=t;
   if(!document.hidden&&G&&G.scene&&G.camera){try{const sn=G.scene.children.length;if((sn!==lastSceneN&&t-lastScan>1000)||t-lastScan>6000){lastScan=t;lastSceneN=sn;scan();}if(t-lastLay>150){lastLay=t;layout();}fade(dt);}catch(e){if(!API._e){API._e=1;console.warn("[LabelDeclutter]",e);}}}
   requestAnimationFrame(loop);}
-(function boot(){G=window.__g;if(!G||!G.scene||!G.camera||!window.THREE)return setTimeout(boot,700);v=new THREE.Vector3();requestAnimationFrame(loop);})();
+(function boot(){G=window.__g;if(!G||!G.scene||!G.camera||!window.THREE)return setTimeout(boot,700);v=new THREE.Vector3();scale=new THREE.Vector3();requestAnimationFrame(loop);})();
 })();
