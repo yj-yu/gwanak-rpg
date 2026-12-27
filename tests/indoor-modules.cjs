@@ -11,7 +11,7 @@ async function indoorScripts(){
     vm.runInNewContext(first,{URLSearchParams,location,window:{stop(){effects.push("stop");}}});
     return effects;
   }
-  for(const q of ["?interior=100&lang=en","?server=off&interior=70&floor=0","?interior=62-1&floor=8"])
+  for(const q of ["?interior=80&lang=en","?interior=100&lang=en","?server=off&interior=70&floor=0","?interior=62-1&floor=8"])
     assert.deepEqual(preview(q),["stop","interior.html"+q+"#visit"]);
   for(const q of ["","?interior=not-listed","?interior=100&rooms=0","?interior=70&mode=gps","?mode=field&interior=100"])
     assert.deepEqual(preview(q),[]);
@@ -32,6 +32,9 @@ async function indoorScripts(){
   vm.runInContext(read("indoor-access.js"),ctx,{filename:"indoor-access.js"});
   const api=ctx.IndoorAccess;
   assert.equal(requested.size,0,"no room built on initial entry");
+  assert.equal(api.route({dong:"80",name:"동물병원"}),"vmth");
+  assert.equal(api.route({dong:"80",wingOf:"80"}),null);
+  assert.notEqual(api.route({dong:"80-1",name:"동물병원 신관"}),"vmth");
   let doors=0,otherFloors=0;
   for(const [i,raw] of JSON.parse(read("campus.json")).b.entries()){
     if(raw.p.length<3)continue;
