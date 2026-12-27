@@ -344,10 +344,10 @@ function* spot29(){const b=G.BYDONG?.get("29"),W=window.ZoneNatsci?.walk29;if(!b
 
 /* ───────── 8) 가까이에서만: 32m 칸마다 할 일을 모아 두고 카메라 둘레만 놓는다 ───────── */
 const NC=32,cells=new Map();let NEAR=46;
-function near(x,z,fn){const i=Math.floor(x/NC),j=Math.floor(z/NC),k=i*4096+j;let c=cells.get(k);if(!c)cells.set(k,c={x:(i+.5)*NC,z:(j+.5)*NC,jobs:[],b:null,done:0,on:false});c.jobs.push(fn);}
-let lx=1e9,lz=1e9,busy=false,seen=0;
+function near(x,z,fn){const i=Math.floor(x/NC),j=Math.floor(z/NC),k=i*4096+j;let c=cells.get(k);if(!c)cells.set(k,c={x:(i+.5)*NC,z:(j+.5)*NC,jobs:[],b:null,done:0,on:false});c.jobs.push(fn);changed=true;}
+let lx=1e9,lz=1e9,busy=false,changed=false;
 function around(){const v=window.FieldLink?.view?.eye,p=G.camera.position,x=v?v[0]:p.x,z=v?v[2]:p.z;return [x,z];}
-function look(){if(document.hidden||!F)return;const [x,z]=around();if(!busy&&(Math.hypot(x-lx,z-lz)>5||seen!==cells.size)){lx=x;lz=z;seen=cells.size;const reach=(LOW()?.6:1)*NEAR+NC*.71,todo=[];
+function look(){if(document.hidden||!F)return;const [x,z]=around();if(!busy&&(Math.hypot(x-lx,z-lz)>5||changed)){lx=x;lz=z;changed=false;const reach=(LOW()?.6:1)*NEAR+NC*.71,todo=[];
     for(const c of cells.values()){const d=Math.hypot(c.x-x,c.z-z);if(d<reach){if(!c.on||c.done<c.jobs.length)todo.push([d,c]);}else if(c.on&&d>reach+20){c.b.remove();c.on=false;c.done=0;}}
     if(todo.length){busy=true;todo.sort((a,b)=>a[0]-b[0]);run("RAIL near",(function*(){for(const [,c] of todo){if(!c.on){c.b=Kit.batch("rail");c.on=true;c.done=0;}while(c.done<c.jobs.length){const t=performance.now();try{c.jobs[c.done++](c.b);}catch(e){ST.nearError=String(e&&e.stack||e);}ST.nearJobs=(ST.nearJobs||0)+1;ST.nearMs=(ST.nearMs||0)+performance.now()-t;yield;}}busy=false;})(),()=>12);/* 눈앞의 것이라 먼 구역 일보다 먼저 */}}}
 /* 경계석: roads.js 가 그린 턱 바로 바깥에 1m 돌을 하나씩 겹쳐 진짜 줄눈, 모따기, 이 빠진 자리를 만든다. 턱이 낮아지는 곳은 돌을 그만큼 묻는다 */
