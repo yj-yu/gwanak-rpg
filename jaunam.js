@@ -183,9 +183,28 @@ function quad(b,A,B,C,D,col,uv,WU){const e1=[B[0]-A[0],B[1]-A[1],B[2]-A[2]],e2=[
 function tri(b,A,B,C,col,WU,uvs){const e1=[B[0]-A[0],B[1]-A[1],B[2]-A[2]],e2=[C[0]-A[0],C[1]-A[1],C[2]-A[2]];let nx=e1[1]*e2[2]-e1[2]*e2[1],ny=e1[2]*e2[0]-e1[0]*e2[2],nz=e1[0]*e2[1]-e1[1]*e2[0];const nl=Math.hypot(nx,ny,nz)||1;
   const c=colOf(col);[A,B,C].forEach((q,i)=>{b.p.push(q[0],q[1],q[2]);b.n.push(nx/nl,ny/nl,nz/nl);b.c.push(c[0],c[1],c[2]);if(uvs)b.u.push(uvs[i][0],uvs[i][1]);else b.u.push(WU[0],WU[1]);b.l.push(0);});}
 // 바위: 모서리를 흔든 이십면체(같은 꼭짓점은 같이 움직임), 각진 면
-function rockGeo(r,detail,seed,sx,sy,sz){const g=new T.IcosahedronGeometry(1,detail).toNonIndexed();const P=g.attributes.position,map=new Map(),R=rnd(seed);
-  for(let i=0;i<P.count;i++){const key=P.getX(i).toFixed(3)+","+P.getY(i).toFixed(3)+","+P.getZ(i).toFixed(3);let d=map.get(key);if(!d){d=0.78+R()*0.4;map.set(key,d);}P.setXYZ(i,P.getX(i)*d*r*sx,P.getY(i)*d*r*sy,P.getZ(i)*d*r*sz);}
-  g.computeVertexNormals();return g;}
+// K.add copies the triangles immediately. Reuse one scratch geometry per
+// detail level and always deform the pristine positions, never a previous rock.
+function rockTemplate(detail){
+  const g=new T.IcosahedronGeometry(1,detail),p=g.attributes.position;
+  const corner=new Uint16Array(p.count),unique=new Map();
+  for(let i=0;i<p.count;i++){
+    const key=p.getX(i).toFixed(3)+","+p.getY(i).toFixed(3)+","+p.getZ(i).toFixed(3);
+    if(!unique.has(key))unique.set(key,unique.size);
+    corner[i]=unique.get(key);
+  }
+  return {g,base:p.array.slice(),corner,scale:new Float64Array(unique.size)};
+}
+function rockGeo(cache,r,detail,seed,sx,sy,sz){
+  const {g,base,corner,scale}=cache[detail]??=rockTemplate(detail);
+  const p=g.attributes.position,R=rnd(seed);
+  for(let i=0;i<scale.length;i++)scale[i]=.78+R()*.4;
+  for(let i=0;i<corner.length;i++){
+    const d=scale[corner[i]],j=i*3;
+    p.setXYZ(i,base[j]*d*r*sx,base[j+1]*d*r*sy,base[j+2]*d*r*sz);
+  }
+  g.computeVertexNormals();return g;
+}
 const hash=(x,z)=>{let h=(Math.round(x*7)*73856093)^(Math.round(z*7)*19349663);h=(h^(h>>>13))*1274126177;return ((h^(h>>>16))>>>0)/4294967295;};
 
 /* ───────── 5) 짓기 ───────── */
@@ -297,12 +316,13 @@ function build(G,K){const tb=performance.now();const P=plan(G.D);API.P=P;API.O=P
       const tr=(p,q,r)=>{const A_=[p[0],p[1],zz],B_=[q[0],q[1],zz],C_=[r[0],r[1],zz];if(s<0)tri(b,A_,B_,C_,"#ffffff",WU,[uvOf(...p),uvOf(...q),uvOf(...r)]);else tri(b,A_,C_,B_,"#ffffff",WU,[uvOf(...p),uvOf(...r),uvOf(...q)]);};
       tr(pts[0],pts[1],pts[2]);tr(pts[0],pts[2],pts[4]);tr(pts[4],pts[2],pts[3]);}}
 
+  const rocks=[];
   /* 마애불 절벽 */
-  {const C=P.cliff;const g=rockGeo(1,3,77,3.8,8.6,6.8);const M4=new T.Matrix4().makeTranslation(C.fx+4.0,Lv+5.0,C.cz);g.applyMatrix4(M4);
+  {const C=P.cliff;const g=rockGeo(rocks,1,3,77,3.8,8.6,6.8);const M4=new T.Matrix4().makeTranslation(C.fx+4.0,Lv+5.0,C.cz);g.applyMatrix4(M4);
     const Pp=g.attributes.position;// 앞면을 평평하게 다듬는다(마애불 면)
     for(let i=0;i<Pp.count;i++){const x=Pp.getX(i),y=Pp.getY(i),z=Pp.getZ(i);if(x<C.fx+0.25&&y>Lv-0.5){const t=hash(y,z);Pp.setX(i,C.fx+t*0.18);}if(y<Lv-0.6)Pp.setY(i,Math.min(y,gH(x,z)-0.6));}
     g.computeVertexNormals();
-    K.add(b,g,new T.Matrix4(),(lx,ly,lz)=>{const t=0.82+0.18*hash(lz*0.3,ly*0.5),s=hash(lz*0.9,1)>0.82?0.8:1,mo=ly>Lv+9?0.92:1;const st_=hash(Math.round(lz*1.3),7)>0.7?0.72:1;return [0.34*t*s*mo*st_,0.33*t*s*st_,0.31*t*s*st_*(ly>Lv+9?0.9:1)];});g.dispose();
+    K.add(b,g,new T.Matrix4(),(lx,ly,lz)=>{const t=0.82+0.18*hash(lz*0.3,ly*0.5),s=hash(lz*0.9,1)>0.82?0.8:1,mo=ly>Lv+9?0.92:1;const st_=hash(Math.round(lz*1.3),7)>0.7?0.72:1;return [0.34*t*s*mo*st_,0.33*t*s*st_,0.31*t*s*st_*(ly>Lv+9?0.9:1)];});
     // 마애불 돋을새김 면(앞면 바로 앞)
     const w=3.5,hgt=7.0,y0=Lv+1.35,x=C.fx-0.06;Q([x,y0,C.cz-w/2],[x,y0,C.cz+w/2],[x,y0+hgt,C.cz+w/2],[x,y0+hgt,C.cz-w/2],"#ffffff",U.buddha);
     // 돌 갓(보개): 머리 위로 내민 납작한 지붕돌
@@ -319,7 +339,7 @@ function build(G,K){const tb=performance.now();const P=plan(G.D);API.P=P;API.O=P
     box(sx-0.55,Lv+0.8,sz,0.26,0.16,0.26,"#8a6a35");box(sx-0.55,Lv+0.9,sz,0.3,0.04,0.3,"#9c7a40");for(const dz of [-0.06,0.06])box(sx-0.55,Lv+1.02,sz+dz,0.012,0.22,0.012,"#5a3a2a");
     const B_=P.box,bx=(B_.x0+B_.x1)/2,bz=(B_.z0+B_.z1)/2;box(bx,Lv+0.32,bz,0.5,0.64,0.62,"#6b3b22");box(bx,Lv+0.66,bz,0.56,0.06,0.68,"#4a2a1a");box(bx-0.26,Lv+0.45,bz,0.02,0.05,0.3,"#1a120c");box(bx-0.255,Lv+0.32,bz,0.01,0.14,0.18,"#c9a24a");
     // 절벽 아래 작은 돌들
-    for(let i=0;i<6;i++){const zz=C.cz-5+i*2+hash(i,3)*0.8,xx=C.fx-0.4-hash(i,9)*0.6;const rg=rockGeo(0.35+hash(i,5)*0.3,0,100+i,1,0.6,1);rg.translate(xx,gH(xx,zz)+0.05,zz);K.add(b,rg,new T.Matrix4(),colOf("#8f8a80"));rg.dispose();}}
+    for(let i=0;i<6;i++){const zz=C.cz-5+i*2+hash(i,3)*0.8,xx=C.fx-0.4-hash(i,9)*0.6;const rg=rockGeo(rocks,0.35+hash(i,5)*0.3,0,100+i,1,0.6,1);rg.translate(xx,gH(xx,zz)+0.05,zz);K.add(b,rg,new T.Matrix4(),colOf("#8f8a80"));}}
 
   /* 석등(마당): 받침, 기둥, 화사석(불창), 지붕돌, 보주 */
   {const [x,z]=P.lantern,y=Lv;box(x,y+0.12,z,0.8,0.24,0.8,"#a8a194");box(x,y+0.36,z,0.5,0.24,0.5,"#b3ac9f");box(x,y+0.9,z,0.22,0.84,0.22,"#b3ac9f");box(x,y+1.38,z,0.6,0.14,0.6,"#aaa396");
@@ -333,16 +353,18 @@ function build(G,K){const tb=performance.now();const P=plan(G.D);API.P=P;API.O=P
     for(let i=0;i<N;i++){const s0=i*run,s1=(i+1)*run,xm=ax+ux*(s0+s1)/2,zm=az+uz*(s0+s1)/2;const top=Math.min(prev-0.04,Math.max(gH(xm,zm),gH(ax+ux*s1,az+uz*s1))+0.14,Math.max(yB+0.12,prev-0.42));prev=top;const g0=Math.min(gH(ax+ux*s0,az+uz*s0),gH(ax+ux*s1,az+uz*s1),top)-0.45;
       const sh=(i%3===0)?"#a39c8f":(i%3===1?"#ada699":"#9b9488");box(xm,(top+g0)/2,zm,run+0.04,top-g0,ST.w,sh,ry);stepList.push({s0,s1,top});
       // 옆 볼 돌(사이사이)
-      if(i%2===0)for(const sd of [-1,1]){const ox=-uz*sd*(ST.w/2+0.25),oz=ux*sd*(ST.w/2+0.25);const rg=rockGeo(0.3+hash(i,sd)*0.15,0,300+i*2+(sd>0?1:0),1.1,0.7,1);rg.translate(xm+ox,Math.max(top-0.1,gH(xm+ox,zm+oz)),zm+oz);K.add(b,rg,new T.Matrix4(),colOf("#8a857b"));rg.dispose();}}
+      if(i%2===0)for(const sd of [-1,1]){const ox=-uz*sd*(ST.w/2+0.25),oz=ux*sd*(ST.w/2+0.25);const rg=rockGeo(rocks,0.3+hash(i,sd)*0.15,0,300+i*2+(sd>0?1:0),1.1,0.7,1);rg.translate(xm+ox,Math.max(top-0.1,gH(xm+ox,zm+oz)),zm+oz);K.add(b,rg,new T.Matrix4(),colOf("#8a857b"));}}
     API.stats.steps=N;API.stepList=stepList;
     // 표지석(능선길 옆)
     const [mx,mz]=P.marker,mg=gH(mx,mz);box(mx,mg+0.08,mz,0.9,0.3,0.6,"#8f897e");const mt=mg+0.23,mh=1.3;
     Q([mx-0.2,mt,mz-0.3],[mx-0.2,mt,mz+0.3],[mx-0.2,mt+mh,mz+0.3],[mx-0.2,mt+mh,mz-0.3],"#ffffff",U.marker);box(mx+0.02,mt+mh/2,mz,0.4,mh,0.6,"#9c968a");K.box(b,mx+0.02,mt+mh+0.05,mz,0.42,0.12,0.62,0,colOf("#8f897e"));}
 
   /* 바위(사진처럼 마당 둘레에 큰 화강암) */
-  for(const [x,z,r] of P.rocks){const rg=rockGeo(r,1,Math.round(x*13+z*7),1.25,0.8,1.05);const gy=Math.min(gH(x-r,z),gH(x+r,z),gH(x,z-r),gH(x,z+r));rg.translate(x,gy+r*0.25,z);
-    K.add(b,rg,new T.Matrix4(),(lx,ly,lz)=>{const t=0.8+0.2*hash(lx*2,lz*2),m=ly>gy+r*0.7&&hash(lx,lz)>0.6;return m?[0.3*t,0.36*t,0.24*t]:[0.48*t,0.46*t,0.42*t];});rg.dispose();}
+  for(const [x,z,r] of P.rocks){const rg=rockGeo(rocks,r,1,Math.round(x*13+z*7),1.25,0.8,1.05);const gy=Math.min(gH(x-r,z),gH(x+r,z),gH(x,z-r),gH(x,z+r));rg.translate(x,gy+r*0.25,z);
+    K.add(b,rg,new T.Matrix4(),(lx,ly,lz)=>{const t=0.8+0.2*hash(lx*2,lz*2),m=ly>gy+r*0.7&&hash(lx,lz)>0.6;return m?[0.3*t,0.36*t,0.24*t]:[0.48*t,0.46*t,0.42*t];});}
 
+  for(const part of rocks)part?.g.dispose();
+  rocks.length=0;
   const pineSpots=LOW?P.pines.filter((_,i)=>i%3!==2):P.pines;
   const grove=WoodlandTrees.instances("pine",pineSpots.map(([x,z],i)=>{
     const R=rnd(400+i);

@@ -893,7 +893,7 @@ function poolOn(st){if(!poolTex){const c=document.createElement("canvas");c.widt
   pool.position.set(st.c[0],st.ground(...st.c)+0.25,st.c[1]);const s=st.ext*2.1;pool.scale.set(s,s,1);pool.visible=true;}
 
 /* ───────── 공 차는 사람, 공 (가장 가까운 한 곳, 낮~저녁) ───────── */
-let BALLGEO=null,BALLMAT=null,ballLoading=false;const SOCGEO=(()=>{const g=new T.IcosahedronGeometry(0.11,1).toNonIndexed();const n=g.attributes.position.count,c=new Float32Array(n*3);for(let f=0;f<n/3;f++){const dark=(f%5===0);for(let k=0;k<3;k++){const i=(f*3+k)*3;c[i]=c[i+1]=c[i+2]=dark?0.12:0.95;}}g.setAttribute("color",new T.BufferAttribute(c,3));g.computeVertexNormals();return g;})();
+let BALLGEO=null,BALLMAT=null,ballLoading=false;const SOCGEO=(()=>{const g=new T.IcosahedronGeometry(0.11,1);const n=g.attributes.position.count,c=new Float32Array(n*3);for(let f=0;f<n/3;f++){const dark=(f%5===0);for(let k=0;k<3;k++){const i=(f*3+k)*3;c[i]=c[i+1]=c[i+2]=dark?0.12:0.95;}}g.setAttribute("color",new T.BufferAttribute(c,3));g.computeVertexNormals();return g;})();
 function loadBall(){if(BALLGEO||ballLoading||!T.GLTFLoader)return;ballLoading=true;new T.GLTFLoader().load("models/cc0/basketball.json",gl=>{gl.scene.traverse(o=>{if(o.isMesh&&!BALLGEO){BALLGEO=o.geometry;BALLMAT=new T.MeshLambertMaterial({map:o.material.map});if(BALLMAT.map)BALLMAT.map.colorSpace=T.SRGBColorSpace||BALLMAT.map.colorSpace;}});
     for(const b of BALLS)if(b.bb){b.mesh.geometry=BALLGEO;b.mesh.material=BALLMAT;b.mesh.scale.setScalar(0.12/0.137);}},undefined,()=>{});}
 function ensureLoader(){if(T.GLTFLoader){loadBall();return;}if(ensureLoader.s)return;ensureLoader.s=1;const s=document.createElement("script");s.src="gltf-loader.js";s.onload=()=>loadBall();document.head.appendChild(s);}
