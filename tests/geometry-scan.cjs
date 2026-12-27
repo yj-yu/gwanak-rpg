@@ -16,7 +16,8 @@ class GL{
 }
 const listeners={},gl=new GL();
 const run=new Function("gl","C2","addEventListener",`
-  const window={},T={StaticDrawUsage:35044},on=k=>k==="geo",LEAN=true,fast=false,SMALL=4096;
+  const window={},T={StaticDrawUsage:35044},on=k=>k==="geo",fast=false,SMALL=4096;
+  let LEAN=true;
   const foldQ=[],inQ=new WeakSet(),seenA=new WeakMap(),slim=new WeakMap(),pend=new WeakMap();
   const zOf=new WeakMap();let round=1,arrB=0,t=0,next;
   const readBuf=(buf,at,n,K)=>new K(n);
@@ -25,7 +26,7 @@ const run=new Function("gl","C2","addEventListener",`
   ${part("const hold=","\n/*").split("\n")[0]}
   ${part("function lookA(","API.adopt=")}
   return {scan:(a,rough=true)=>lookA(a,5000,rough),later:()=>t+=10000,
-          release:()=>{const job=next;next=null;return job?.();},foldQ:inQ,queue:foldQ};`)(gl,GL.prototype,(e,fn)=>listeners[e]=fn);
+          release:()=>{const job=next;next=null;return job?.();},foldQ:inQ,queue:foldQ,stuck,desktop:()=>{LEAN=false;}};`)(gl,GL.prototype,(e,fn)=>listeners[e]=fn);
 function upload(a){
   gl.bound={};gl.bufferData(0x8892,a.array,35044);return gl.bound;
 }
@@ -45,6 +46,9 @@ assert.equal(gl.checks,0,"wait for storage before the driver check");
 const handle=run.release();
 assert.equal(gl.checks,1);assert.equal(typeof handle.read,"function");
 gl.deleteBuffer(b);assert(gl.active.has(b),"keep until last data owner releases");
+assert.equal(run.stuck.length,1,"mobile can move a retained buffer to a compressed copy");
+gl.deleteBuffer(b);
+assert.equal(run.stuck.length,1,"a second dispose must not queue the same buffer twice");
 handle.drop();assert(!gl.active.has(b));
 upload(live);
 run.scan(live,false);upload(live);
@@ -55,6 +59,15 @@ listeners.webglcontextlost({target:{id:"interior"}});
 run.scan(gone);assert(!run.foldQ.has(gone));
 listeners.webglcontextlost({target:gl.canvas});
 run.scan(gone);assert(run.foldQ.has(gone),"drop stale handles only for the outdoor context");
+assert.equal(run.stuck.length,0,"a restored context must not read retired handles");
+run.desktop();
+for(let i=0;i<120;i++){
+  const a=item(),buffer=upload(a);
+  run.scan(a);run.later();run.scan(a,false);
+  const h=run.release();gl.deleteBuffer(buffer);
+  assert(gl.active.has(buffer));h.drop();assert(!gl.active.has(buffer));
+}
+assert.equal(run.stuck.length,0,"the desktop profile never drains the mobile compression queue");
 console.log("PASS: no synchronous checks while building, validate before release, keep deferred deletes and survive replacement");
 
 // Once the backup job completes, the retained read callback must capture only

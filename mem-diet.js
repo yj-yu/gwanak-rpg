@@ -31,7 +31,7 @@ const sz=(v,l)=>Math.max(1,v>>l),isMain=g=>g.canvas&&g.canvas.id==="c";
 let resident=new WeakSet();
 const uploaded=v=>{const b=bufOf.get(v);return b&&resident.has(b)?b:null;};
 if(on("tex")||on("canvas")||on("geo")){
-  addEventListener("webglcontextlost",e=>{if(e.target?.id==="c")resident=new WeakSet();},true);
+  addEventListener("webglcontextlost",e=>{if(e.target?.id==="c"){resident=new WeakSet();stuck.length=0;}},true);
   const bd=C2.bufferData;
   C2.bufferData=function(t,d,...r){
     bd.call(this,t,d,...r);
@@ -50,7 +50,7 @@ if(on("tex")||on("canvas")||on("geo")){
   // 비워 둔 캔버스를 올리려 하면 먼저 되살린다
   for(const k of ["texImage2D","texSubImage2D"]){const o=C2[k];C2[k]=function(...a){const s=a[a.length-1];if(held.size&&s&&typeof s==="object"&&held.has(s))thaw(s,"upload");return o.apply(this,a);};}
   // 놓아 준 원본이 기대고 있는 동안은 지우지 않는다. 그 물체가 사라지면 그때 지운다
-  for(const [k,m] of [["deleteBuffer",backB],["deleteTexture",backT]]){const o=C2[k];C2[k]=function(x){if(m===backB&&x)resident.delete(x);const b=x&&m.get(x);if(b&&b.n>0){b.dead=()=>o.call(this,x);if(b.o)stuck.push(b);return;}return o.call(this,x);};}}
+  for(const [k,m] of [["deleteBuffer",backB],["deleteTexture",backT]]){const o=C2[k];C2[k]=function(x){if(m===backB&&x)resident.delete(x);const b=x&&m.get(x);if(b&&b.n>0){if(!b.dead){b.dead=()=>o.call(this,x);if(b.o)stuck.push(b);}return;}return o.call(this,x);};}}
 const stuck=[];// 지우려 했지만 놓아 준 배열이 기대고 있어 못 지운 버퍼
 const hold=(m,x)=>{let b=m.get(x);if(!b)m.set(x,b={n:0,dead:null});b.n++;let done=false;return ()=>{if(done)return;done=true;if(--b.n===0&&b.dead){const f=b.dead;b.dead=null;f();}};};
 
@@ -268,7 +268,8 @@ function lookA(a,age,rough){
 function bufferHandle(o,buf,n,K){
   return {read:()=>readBuf(buf,0,n,K),drop:hang(o,buf)};
 }
-const hang=(o,buf)=>{const d=hold(backB,buf);backB.get(buf).o=new WeakRef(o);return d;};
+// Only lean clients drain stuck. On desktop the last holder releases directly.
+const hang=(o,buf)=>{const d=hold(backB,buf);if(LEAN)backB.get(buf).o=new WeakRef(o);return d;};
 /* 묶음이 이 모양을 갖고 있을 때: 되살리는 함수를 묶음 쪽 것으로 바꾼다. read: {이름: () => 배열} */
 API.adopt=(g,read)=>{if(!on("geo"))return false;const buffers=resident;for(const k in read){const a=k==="index"?g.index:g.attributes[k];if(!a||a.isInterleavedBufferAttribute)continue;
     // 압축 중이거나 압축본만 남은 모양은 그림칩에 넘기지 않는다.
