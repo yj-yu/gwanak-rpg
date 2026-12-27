@@ -306,8 +306,64 @@ const queue=[];{const KIND=["fresh","fresh","senior","grad","fresh","senior","fr
     else if(si===0){const [cx,cz]=st.c;let bp=null,bd=1e9;for(const p of G.busPts.slice(0,20)){const d=Math.hypot(p[0]-cx,p[1]-cz);if(d<bd){bd=d;bp=p;}}const ax=bp?cx-bp[0]:1,az=bp?cz-bp[1]:0,al=Math.hypot(ax,az)||1;fx=-ax/al;fz=-az/al;ux=-fz;uz=fx;x0=cx-fx*2.5+ux*2;z0=cz-fz*2.5+uz*2;}
     else continue;
     let k=0;for(let i=0;i<n*2&&k<n;i++){const t=i*0.85;let x=x0+ux*t,z=z0+uz*t;if(!ok(x,z)){x=x0-ux*(t+5.2);z=z0-uz*(t+5.2);if(!ok(x,z))continue;}
-      L.setSeed(7000+si*97+k*31);const m=(L.buildWaiting||L.buildPerson)(KIND[(k+si)%KIND.length]);const y=G.hAt(x,z)+(window.Roads&&Roads.lift?Roads.lift(x,z):0);
-      m.position.set(x+(rnd()-0.5)*0.15,y,z+(rnd()-0.5)*0.15);m.rotation.y=Math.atan2(fx,fz)+(rnd()-0.5)*0.6;m.visible=m.matrixWorldAutoUpdate=false;scene.add(m);m.userData.q={x,z,i:k,n};queue.push(m);k++;yield;}}}
+      L.setSeed(7000+si*97+k*31);
+      const m=(L.buildWaiting||L.buildPerson)(KIND[(k+si)%KIND.length]);
+      const px=x+(rnd()-.5)*.15,pz=z+(rnd()-.5)*.15;
+      m.position.set(px,G.standingHeight(px,pz),pz);
+      m.rotation.y=Math.atan2(fx,fz)+(rnd()-.5)*.6;
+      m.visible=m.matrixWorldAutoUpdate=false;
+      m.userData.q={x,z,i:k,n};
+      queue.push(m);k++;yield;
+    }
+  }
+  yield* fitLine(window.Roads);
+  for(const [i,m] of queue.entries()){
+    if((i&7)===0)yield;
+    // These places have already passed the stop clearance test. A later
+    // raster-based sweep would undo the lower kerb at the crossing.
+    if(PF?.okAt)m.userData.__pfDone=1;
+    scene.add(m);
+  }
+  function* fitLine(R){
+    if(!R?.kerbs||!R.fixtureH||!R.groundHeight)return;
+    // Index only the waiting people. Scan the existing kerb strips once,
+    // before publishing the line. No road triangles or index survive this pass.
+    const cells=new Map(),cell=(x,z)=>Math.floor(x/16)+65536*Math.floor(z/16);
+    for(const m of queue){
+      const p=m.position,{x,y,z}=p;
+      if(!R.isSidewalk?.(x,z)||R.isRoad?.(x,z)||R.isCrosswalk?.(x,z))continue;
+      if(Math.abs(y-R.fixtureH(x,z,"curb"))>.01)continue;
+      const hit={p,d2:25};
+      for(const dx of [-8,8])for(const dz of [-8,8]){
+        const id=cell(x+dx,z+dz);
+        if(!cells.has(id))cells.set(id,[]);
+        cells.get(id).push(hit);
+      }
+    }
+    if(!cells.size)return;
+    let work=0;
+    for(const [kind,a] of R.kerbs()){
+      if(kind)continue;
+      for(let i=6;i<a.length;i+=6){
+        if((++work&255)===0)yield;
+        const x=a[i-6],z=a[i-5],dx=a[i]-x,dz=a[i+1]-z;
+        const list=cells.get(cell(x+dx*.5,z+dz*.5));if(!list)continue;
+        const l2=dx*dx+dz*dz;if(!l2)continue;
+        for(const hit of list){
+          const p=hit.p,px=p.x-x,pz=p.z-z,r=(px*dx+pz*dz)/l2;
+          if(r<-.18||r>1.18)continue;
+          const t=Math.max(0,Math.min(1,r)),u=px-dx*t,v=pz-dz*t,d2=u*u+v*v;
+          if(d2>=hit.d2)continue;
+          const mix=k=>a[i-6+k]+(a[i+k]-a[i-6+k])*t;
+          const across=u*mix(2)+v*mix(3),width=mix(5);
+          if(across<=.05||across>width+.55)continue;
+          hit.d2=d2;
+          p.y=R.groundHeight(p.x,p.z)+(across>width?0:.05+mix(4));
+        }
+      }
+    }
+  }
+}
 stats.queue=queue.length;
 
 yield;

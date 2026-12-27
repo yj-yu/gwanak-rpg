@@ -13,7 +13,7 @@ const pose=src.slice(0,cut)+"API.ready=true;const route={};"+lib+
   "window.advance=animate;window.rigs=RIGS;})();";
 const queue=d.slice(0,a)+d.slice(b,c)+
   "const birds=[],ducks=[],bim=new T.InstancedMesh(new T.BoxGeometry(),MAT,1),jc=null,birdSpan={};"+d.slice(end);
-function start(tier,accessory=false,legacy=false){
+function start(tier,accessory=false,legacy=false,walk=null){
   const GFX={tier},w={GFX},doc={hidden:false,body:{appendChild(){}},createElement:()=>({})};
   new Function("THREE","window","document","location","GFX",pose)(T,w,doc,{search:""},GFX);
   const A=w.ASSETS,L=A._lib;
@@ -23,8 +23,21 @@ function start(tier,accessory=false,legacy=false){
   const G=w.__g={scene:new T.Scene(),camera:new T.PerspectiveCamera(),speed:1,P:{x:0,z:0},
     hourOf:()=>hour,wday:()=>day,hAt:()=>2,standingHeight:()=>2,
     STOPS:[{id:"gate",shel:[{x:0,z:0,ry:0}]}]};
-  new Function("THREE","window","document","performance","requestAnimationFrame","console",queue)(
-    T,w,doc,{now:()=>0},f=>frame=f,{warn:(k,e)=>{throw e;},log(){}});
+  if(walk){
+    const floor=(x,z)=>2+x*.04+z*.02;
+    const height=walk==="entrance"?.63:.2;
+    const w0=walk==="edge"?2.25:2.8,top=walk==="normal"?.15:.03;
+    const strip=[];
+    for(let x=-14;x<=2;x+=2)strip.push(x,-2,0,1,top,w0);
+    w.Roads={
+      ready:true,lift:(x,z)=>floor(x,z)+height-2,groundHeight:floor,
+      isSidewalk:()=>true,isRoad:()=>false,isCrosswalk:()=>walk==="crossing",
+      fixtureH:(x,z)=>floor(x,z)+.2,kerbs:()=>[[1,[]],[0,new Float32Array(strip)]]
+    };
+    G.standingHeight=(x,z)=>floor(x,z)+height;
+  }
+  new Function("THREE","window","document","performance","requestAnimationFrame","console","Roads",queue)(
+    T,w,doc,{now:()=>0},f=>frame=f,{warn:(k,e)=>{throw e;},log(){}},w.Roads);
   const people=G.scene.children.filter(m=>m.userData.q);
   assert.equal(A.details.queue,10);assert.equal(people.length,10);
   function show(distance,h=8,d=1){
@@ -92,4 +105,17 @@ for(const tier of ["low","high"]){
   show(12);assert(extra.visible&&body.castShadow);
 }
 assert.equal(start("low",false,true).show(20).length,10,"earlier asset library still works");
+// The 1 m mask says full-height pavement at a lowered crossing and
+// just beyond its outer edge. Compare the actual kerb profile at the feet.
+for(const mode of ["cut","edge","normal","crossing","entrance"]){
+  const {show,people}=start("low",false,false,mode);
+  const lift=mode==="edge"?0:mode==="cut"?.08:mode==="entrance"?.63:.2;
+  assert.equal(show(10).length,10);
+  for(const p of people){
+    const {x,z}=p.position;
+    assert(Math.abs(lowPoint(p)-(2+x*.04+z*.02+lift))<.0001,"actual shoe contact at "+mode);
+  }
+  show(180);show(10);
+  for(const p of people)assert(Math.abs(lowPoint(p)-p.position.y)<.0001);
+}
 console.log("PASS complete waiting figures, exact pose, colours, accessories, seed, visibility times and animation scope");
