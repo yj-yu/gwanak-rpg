@@ -58,7 +58,7 @@ const LOOKS={
 };
 LOOKS.student=LOOKS.fresh;LOOKS.professor=LOOKS.prof;LOOKS.employee=LOOKS.admin;LOOKS.visitor=LOOKS.tour;
 
-function buildPerson(kind,opt={}){
+function buildPerson(kind,opt={},waiting=false){
   const L=LOOKS[kind]||LOOKS.fresh;const ex=new Set(opt.extra||L.extra); // opt.extra, shoe, h, hatc, packc, accc: 꾸미기(custom.js)가 넘기는 값
   const skin=opt.skin||pick(SKIN),hair=opt.hair||(ex.has("gray")?pick(GRAY):pick(HAIR)),top=opt.top||pick(L.top),bot=opt.bot||pick(L.bot),shoe=opt.shoe||pick(L.shoe);
   const sh=opt.h||(0.95+rnd()*0.1); // 키 편차
@@ -183,7 +183,7 @@ function buildPerson(kind,opt={}){
     if(ex.has("jogger"))ps.push(box("#f2f2f2",sx*0.088,-0.4,0,0.006,0.8,0.05));
     if(boots)ps.push(box(shoe,0,-0.68,0.01,0.19,0.3,0.22));
     if(slip)ps.push(box(shoe,0,-0.845,0.05,0.18,0.03,0.28),box(shoe,0,-0.8,0.1,0.18,0.04,0.1),box(skin,0,-0.8,0.0,0.13,0.06,0.16));
-    else{let own=false;for(const f of HOOKS.leg){try{own=f(ex,ps,sx,H)||own;}catch(e){}}if(!own)ps.push(box(shoe,0,-0.82,0.04,0.18,0.08,0.28));}return merge(ps);};
+    else{let own=false;for(const f of HOOKS.leg){try{own=f(ex,ps,sx,H)||own;}catch(e){}}if(!own)ps.push(box(shoe,0,-0.82,0.04,0.18,0.08,0.28));}return ps;};
   // 팔 (어깨 기준 y=1.4)
   let hs=null;for(const f of HOOKS.sleeve){try{hs=f(ex,H)||hs;}catch(e){}}
   const sleeve=opt.sleeve||hs||(ex.has("varsity")||ex.has("labcoat")?"#f4f4f0":ex.has("raincoat")?(opt.accc||"#f2c94c"):ex.has("trench")?"#c8ad7f":ex.has("cardigan")?(opt.accc||"#e9776b"):top);
@@ -210,14 +210,29 @@ function buildPerson(kind,opt={}){
     if(right&&ex.has("megaphone"))ps.push(part(CONE,"#f2f2f2",0,-0.6,0.18,Math.PI/2,0,0,0.16,0.26,0.16));
     for(const f of HOOKS.arm){try{f(ex,ps,right,H);}catch(e){}}
     if(ex.has("poles"))ps.push(cyl("#9aa3ad",0,-0.95,0.12,0.012,0.95,0.12,0,0),cyl("#222",0,-0.55,0.06,0.025,0.12));
-    return merge(ps);};
+    return ps;};
+  // A waiting crowd never walks. Bake the resting pose into one body,
+  // so the walking LOD cannot hide their limbs before the queue disappears.
+  if(waiting){
+    const matrix=new T.Matrix4();
+    function pose(parts,x,y,zAngle=0){
+      matrix.makeRotationZ(zAngle).setPosition(x,y,0);
+      for(const p of parts)body.push(p.applyMatrix4(matrix));
+    }
+    pose(leg(-1),-.1,.86);pose(leg(1),.1,.86);
+    pose(arm(false),-.29,1.4,-.08);pose(arm(true),.29,1.4,.08);
+  }
   const g=new T.Group();
   const torso=new T.Mesh(merge(body),MAT);torso.castShadow=true;g.add(torso);
   let acc=null;if(accP.length){acc=new T.Mesh(merge(accP),MAT);acc.castShadow=false;torso.add(acc);}
-  const mk=(geo,x,y)=>{const limb=new T.Mesh(geo,MAT);limb.position.set(x,y,0);limb.castShadow=true;g.add(limb);return limb;};
+  {const wd=opt.w||1;g.scale.set(1.12*sh*wd,1.12*sh,1.12*sh*wd);}
+  if(waiting){
+    rnd(); // Keep the phase draw so placement and later decorations do not move.
+    g.visible=false;g.userData.waiting={torso,acc};return g;
+  }
+  const mk=(parts,x,y)=>{const limb=new T.Mesh(merge(parts),MAT);limb.position.set(x,y,0);limb.castShadow=true;g.add(limb);return limb;};
   const lL=mk(leg(-1),-0.1,0.86),lR=mk(leg(1),0.1,0.86),aL=mk(arm(false),-0.29,1.4),aR=mk(arm(true),0.29,1.4);
   aL.rotation.z=-0.08;aR.rotation.z=0.08;
-  {const wd=opt.w||1;g.scale.set(1.12*sh*wd,1.12*sh,1.12*sh*wd);}
   g.userData.rig={lL,lR,aL,aR,torso,acc,ph:rnd()*6.28,lx:null,lz:null,amp:0,kind};
   g.visible=false; // 옛 큐빅 사람 캐릭터 비표시 (3D CampusAvatar로 완전 대체)
   RIGS.add(g);return g;}
@@ -897,7 +912,7 @@ function attach(G){
   if(NAT||CITY)placeOutdoor();
   // 출처 표기 (CC0라 의무는 아니지만 밝혀 둔다)
   try{const cr=document.getElementById("credits");if(cr&&Object.keys(GLB).length&&!/Kenney/.test(cr.textContent)){const srcs=[...new Set(Object.values(GLB).map(g=>g.v&&g.v.source).filter(Boolean))];if(srcs.length)cr.insertAdjacentHTML("beforeend"," 3D 모델: "+srcs.map(x=>x.replace(/[<>&]/g,"")).join(", ")+".");}}catch(e){}
-  API._lib={part,merge,box,cyl,BOX,CYL,CYL6,ICO,CONE,SPH,MAT,polyline,buildPerson,glbInstanced,rnd:()=>rnd(),pick,setSeed:v=>{seed=v;}};API._route=route;
+  API._lib={part,merge,box,cyl,BOX,CYL,CYL6,ICO,CONE,SPH,MAT,polyline,buildPerson,buildWaiting:kind=>buildPerson(kind,{},true),glbInstanced,rnd:()=>rnd(),pick,setSeed:v=>{seed=v;}};API._route=route;
   API.ready=true;
   // 깨알 디테일은 details.js 에서 (없어도 게임은 돈다)
   try{const ds=document.createElement("script");ds.src=detailVersion?"details.js?v="+detailVersion:"details.js";ds.onerror=()=>{};document.body.appendChild(ds);}catch(e){}

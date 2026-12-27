@@ -306,7 +306,7 @@ const queue=[];{const KIND=["fresh","fresh","senior","grad","fresh","senior","fr
     else if(si===0){const [cx,cz]=st.c;let bp=null,bd=1e9;for(const p of G.busPts.slice(0,20)){const d=Math.hypot(p[0]-cx,p[1]-cz);if(d<bd){bd=d;bp=p;}}const ax=bp?cx-bp[0]:1,az=bp?cz-bp[1]:0,al=Math.hypot(ax,az)||1;fx=-ax/al;fz=-az/al;ux=-fz;uz=fx;x0=cx-fx*2.5+ux*2;z0=cz-fz*2.5+uz*2;}
     else continue;
     let k=0;for(let i=0;i<n*2&&k<n;i++){const t=i*0.85;let x=x0+ux*t,z=z0+uz*t;if(!ok(x,z)){x=x0-ux*(t+5.2);z=z0-uz*(t+5.2);if(!ok(x,z))continue;}
-      L.setSeed(7000+si*97+k*31);const m=L.buildPerson(KIND[(k+si)%KIND.length]);const y=G.hAt(x,z)+(window.Roads&&Roads.lift?Roads.lift(x,z):0);
+      L.setSeed(7000+si*97+k*31);const m=(L.buildWaiting||L.buildPerson)(KIND[(k+si)%KIND.length]);const y=G.hAt(x,z)+(window.Roads&&Roads.lift?Roads.lift(x,z):0);
       m.position.set(x+(rnd()-0.5)*0.15,y,z+(rnd()-0.5)*0.15);m.rotation.y=Math.atan2(fx,fz)+(rnd()-0.5)*0.6;m.visible=m.matrixWorldAutoUpdate=false;scene.add(m);m.userData.q={x,z,i:k,n};queue.push(m);k++;yield;}}}
 stats.queue=queue.length;
 
@@ -419,7 +419,23 @@ function tick(now){if(document.hidden){last=now;requestAnimationFrame(tick);retu
   if(ducks.length&&jc){const nearDuck=!cam||Math.hypot(cam.x-jc[0],cam.z-jc[1])<180;dim.visible=nearDuck;
     if(nearDuck){ducks.forEach((d,i)=>{d.a+=d.w*dt;const x=jc[0]+Math.cos(d.a)*d.r,z=jc[1]+Math.sin(d.a)*d.r;Q.setFromAxisAngle(Y,-d.a);M.compose(V.set(x,d.y+Math.sin(now/600+i)*0.03,z),Q,ONE);dim.setMatrixAt(i,M);});dim.instanceMatrix.needsUpdate=true;}}
   // 셔틀 줄: 0.25초마다 가시성 갱신
-  if(now-qCullT>250){qCullT=now;const h=G.hourOf(),wk=(G.wday?G.wday():0)<5;const busy=wk&&((h>=8&&h<10)||(h>=17&&h<19));queue.forEach(m=>{const q=m.userData.q;const nq=busy?q.n:(h>=7&&h<22?Math.min(2,q.n-1):0);m.visible=m.matrixWorldAutoUpdate=q.i<nq&&(!cam||Math.hypot(cam.x-q.x,cam.z-q.z)<150);});}
+  if(now-qCullT>250){
+    qCullT=now;
+    const h=G.hourOf(),wk=(G.wday?G.wday():0)<5;
+    const busy=wk&&((h>=8&&h<10)||(h>=17&&h<19));
+    const low=window.GFX?.tier==="low",shadow=low?45:90,extra=low?35:70;
+    for(const m of queue){
+      const {q,waiting}=m.userData;
+      const nq=busy?q.n:(h>=7&&h<22?Math.min(2,q.n-1):0);
+      const dx=cam?cam.x-q.x:0,dz=cam?cam.z-q.z:0;
+      m.visible=m.matrixWorldAutoUpdate=q.i<nq&&dx*dx+dz*dz<150*150;
+      if(waiting&&m.visible){
+        const d2=cam?m.position.distanceToSquared(cam):0;
+        waiting.torso.castShadow=d2<shadow*shadow;
+        if(waiting.acc)waiting.acc.visible=d2<extra*extra;
+      }
+    }
+  }
 }catch(e){}requestAnimationFrame(tick);}
 requestAnimationFrame(tick);
 SP.birds=birds;SP.jaha=jc;A.details=stats;try{const fs=document.createElement('script');fs.src='fun.js';fs.onerror=()=>{};document.body.appendChild(fs);}catch(e){}console.log("[DETAILS] ready",JSON.stringify(stats));
