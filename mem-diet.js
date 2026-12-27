@@ -332,8 +332,18 @@ async function reconnect(){
 async function openV(){
   if(!window.indexedDB)return;const e=await navigator.storage?.estimate?.().catch(()=>null);if(e&&e.quota-e.usage<6e8){V.err="quota";return;}
   const q=indexedDB.open("gwanak-geo",1);q.onupgradeneeded=()=>q.result.createObjectStore("g");const db=watchBackup(await req(q));
-  let last=null;try{last=sessionStorage.getItem("gwanak.geosid");sessionStorage.setItem("gwanak.geosid",SID);}catch(x){}
-  const s=db.transaction("g","readwrite").objectStore("g"),c=s.openKeyCursor();c.onsuccess=()=>{const k=c.result;if(!k)return;const id=String(k.key).split("/")[0];if(id===last||Date.now()-parseInt(id)>864e5)s.delete(k.key);k.continue();};V.db=db;}
+  // sessionStorage can be cloned into a new tab. Only retire a document
+  // which really left, never a running tab or a back-forward cache entry.
+  const marker="gwanak.geo.retired";let last;
+  try{last=sessionStorage.getItem(marker);sessionStorage.removeItem(marker);}catch{}
+  addEventListener("pagehide",e=>{if(!e.persisted)try{sessionStorage.setItem(marker,SID);}catch{}});
+  V.db=db;
+  // All keys in this temporary store begin with a 13 digit timestamp.
+  // Delete ranges in the database, not a main thread event for every page.
+  const s=db.transaction("g","readwrite").objectStore("g");
+  s.delete(IDBKeyRange.bound("0",String(Date.now()-864e5),false,true));
+  if(/^\d{13}-\d{1,6}$/.test(last))s.delete(IDBKeyRange.bound(last+"/",last+"0",false,true));
+}
 function keepA(o,v,how){// how(): 놓기 직전에 부르는 {read,drop}
   if(!V.db||V.readOnly){
     // Even a private tab must be able to rebuild uploaded geometry.
