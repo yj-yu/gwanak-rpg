@@ -19,6 +19,37 @@
     return (inside?1:-1)*Math.sqrt(min);
   }
 
+  // Fill the final typed arrays directly, without a full size plane in
+  // ordinary JS arrays. Preserve PlaneGeometry metadata used by road grading.
+  function grid(bounds,left,top,sx,sz,cols,rows){
+    const [x0,z0,x1,z1]=bounds,w=cols*sx,h=rows*sz,stride=cols+1,count=stride*(rows+1);
+    const geo=new THREE.PlaneGeometry(w,h);
+    geo.parameters.widthSegments=cols;geo.parameters.heightSegments=rows;
+    const p=new Float32Array(count*3),uv=new Float32Array(count*2);
+    const Index=count>=65536?Uint32Array:Uint16Array;
+    const indices=new Index(cols*rows*6);
+    const dx=w/cols,dz=h/rows,tx=left+w/2,tz=top+h/2;
+    for(let j=0,k=0;j<=rows;j++){
+      // Round once in the local plane, then again after translation,
+      // exactly as in the original Three geometry.
+      const z=Math.fround(Math.fround(j*dz-h/2)+tz);
+      for(let i=0;i<=cols;i++,k++){
+        const x=Math.fround(Math.fround(i*dx-w/2)+tx);
+        p[k*3]=x;p[k*3+2]=z;
+        uv[k*2]=(x-x0)/(x1-x0);uv[k*2+1]=1-(z-z0)/(z1-z0);
+        if(i===cols||j===rows)continue;
+        const a=(j*cols+i)*6;
+        indices[a]=k;indices[a+1]=k+stride;indices[a+2]=k+1;
+        indices[a+3]=k+stride;indices[a+4]=k+stride+1;indices[a+5]=k+1;
+      }
+    }
+    geo.setIndex(new THREE.BufferAttribute(indices,1));
+    geo.setAttribute("position",new THREE.BufferAttribute(p,3));
+    geo.setAttribute("uv",new THREE.BufferAttribute(uv,2));
+    geo.setAttribute("normal",new THREE.BufferAttribute(new Float32Array(p.length),3));
+    return geo;
+  }
+
   function refine(data,ground,rawHeight,outline,margin,profile,name,subdivisions){
     const patch={};
     const [x0,z0,x1,z1]=data.bounds,n=data.hm.n,cw=(x1-x0)/(n-1),ch=(z1-z0)/(n-1);
@@ -27,12 +58,10 @@
     const j0=Math.floor((Math.min(...zs)-margin-z0)/ch),j1=Math.ceil((Math.max(...zs)+margin-z0)/ch);
     const low=window.__isMobile||new URLSearchParams(location.search).get("gfx")==="low";
     const sub=subdivisions??(low?18:24),left=x0+i0*cw,top=z0+j0*ch,cols=(i1-i0)*sub,rows=(j1-j0)*sub,sx=cw/sub,sz=ch/sub;
-    const geo=new THREE.PlaneGeometry(cols*sx,rows*sz,cols,rows);
-    geo.rotateX(-Math.PI/2);geo.translate(left+cols*sx/2,0,top+rows*sz/2);
-    const pos=geo.attributes.position,uv=geo.attributes.uv,index=ground.geometry.index;
+    const geo=grid(data.bounds,left,top,sx,sz,cols,rows);
+    const pos=geo.attributes.position,index=ground.geometry.index;
     for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++)index.array.fill(0,(j*(n-1)+i)*6,(j*(n-1)+i+1)*6);
     index.needsUpdate=true;
-    for(let k=0;k<pos.count;k++)uv.setXY(k,(pos.getX(k)-x0)/(x1-x0),1-(pos.getZ(k)-z0)/(z1-z0));
     patch.ownsCell=(i,j)=>i>=i0&&i<i1&&j>=j0&&j<j1;
     patch.resample=raw=>{
       for(let k=0;k<pos.count;k++){
@@ -60,7 +89,7 @@
     return patch;
   }
 
-  window.PondTerrain={shoreDistance,refine};
+  window.PondTerrain={shoreDistance,refine,grid};
   if(new URLSearchParams(location.search).get("lm")==="0")return;
   const former=window.FormerPoolSite={mount(data,ground,rawHeight){
     const ring=data.a.find(a=>a.t==="square"&&a.n==="옛 관악풀장 쉼터")?.p;

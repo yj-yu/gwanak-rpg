@@ -299,14 +299,20 @@ function gradeTerrain(D,pad,sub,margin,blend,levelAt,sparse=false){
   pad.ownsCell=(i,j)=>i>=i0&&i<i1&&j>=j0&&j<j1&&nearCell[(j-j0)*nx+i-i0]!==0;
   pad.mount=(ground,rawHeight,base)=>{
     const cols=nx*sub,rows=nz*sub,left=x0+i0*cw,top=z0+j0*ch;
-    const sx=cw/sub,sz=ch/sub,geo=new THREE.PlaneGeometry(cols*sx,rows*sz,cols,rows);
-    geo.rotateX(-Math.PI/2);geo.translate(left+cols*sx/2,0,top+rows*sz/2);
-    const pos=geo.attributes.position,uv=geo.attributes.uv,idx=ground.geometry.index;
+    const sx=cw/sub,sz=ch/sub,grid=window.PondTerrain?.grid;
+    let geo;
+    if(grid)geo=grid(D.bounds,left,top,sx,sz,cols,rows);
+    else{
+      geo=new THREE.PlaneGeometry(cols*sx,rows*sz,cols,rows);
+      geo.rotateX(-Math.PI/2);geo.translate(left+cols*sx/2,0,top+rows*sz/2);
+      const {position:p,uv}=geo.attributes;
+      for(let k=0;k<p.count;k++)uv.setXY(k,(p.getX(k)-x0)/(x1-x0),1-(p.getZ(k)-z0)/(z1-z0));
+    }
+    const pos=geo.attributes.position,idx=ground.geometry.index;
     for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++){
       if(pad.ownsCell(i,j))idx.array.fill(0,(j*(n-1)+i)*6,(j*(n-1)+i+1)*6);
     }
     idx.needsUpdate=true;
-    for(let k=0;k<pos.count;k++)uv.setXY(k,(pos.getX(k)-x0)/(x1-x0),1-(pos.getZ(k)-z0)/(z1-z0));
     const buffer=Math.hypot(sx,sz);
     // Static weights are reused after roads finish grading the adjacent approaches.
     const weights=new Float32Array(pos.count),drops=pad.dropFraction?new Float32Array(pos.count):null;
