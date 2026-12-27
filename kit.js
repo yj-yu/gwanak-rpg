@@ -274,6 +274,8 @@ class Family{
     const H=Math.ceil(cap*3/TW),a=new Float32Array(TW*H*4);if(this.rows)a.set(this.rows);this.rows=a;this.cap=Math.floor(TW*H/3);
     const g=(A,Ty,k)=>{const b=new Ty(this.cap*k);if(A)b.set(A);return b;};
     this.ball=g(this.ball,Float32Array,4);this.part=g(this.part,Uint16Array,1);this.lim=g(this.lim,Float32Array,3);this.on=g(this.on,Uint8Array,1);this.home=g(this.home,Int32Array,1);
+    // The camera frequently evicts entire rail batches. Other families pay no storage cost.
+    if(this.name==="rail")this.slot=g(this.slot,Uint16Array,1);
     this.uI.value?.dispose();const t=this.uI.value=new T.DataTexture(a,TW,H,T.RGBAFormat,T.FloatType);t.needsUpdate=true;this.dirty=new ChangedRows(H);
   }
   // 바뀐 줄만 올린다
@@ -314,10 +316,21 @@ class Family{
   cell(i){
     const b=i*4,B=this.ball,key=Math.floor(B[b]/CELL)*8192+Math.floor(B[b+2]/CELL);let c=this.cells.get(key);
     if(!c)this.cells.set(key,c={key,ids:[],lo:[1e9,1e9,1e9],hi:[-1e9,-1e9,-1e9],end:0});
+    if(this.slot)this.slot[i]=c.ids.length;
     c.ids.push(i);this.home[i]=key;const r=B[b+3];for(let a=0;a<3;a++){if(B[b+a]-r<c.lo[a])c.lo[a]=B[b+a]-r;if(B[b+a]+r>c.hi[a])c.hi[a]=B[b+a]+r;}
     if(this.lim[i*3+2]>c.end)c.end=this.lim[i*3+2];
   }
-  drop(i){const c=this.cells.get(this.home[i]);if(c){const k=c.ids.indexOf(i);if(k>=0){c.ids[k]=c.ids[c.ids.length-1];c.ids.pop();}if(!c.ids.length)this.cells.delete(c.key);}this.on[i]=0;this.free.push(i);this.stamp++;}
+  drop(i){
+    const c=this.cells.get(this.home[i]);
+    if(c){
+      const a=c.ids,s=this.slot;
+      // Verify the slot before use, including cells larger than a Uint16 index.
+      const k=s&&a[s[i]]===i?s[i]:a.indexOf(i);
+      if(k>=0){const last=a[a.length-1];a[k]=last;if(s)s[last]=k;a.pop();}
+      if(!a.length)this.cells.delete(c.key);
+    }
+    this.on[i]=0;this.free.push(i);this.stamp++;
+  }
   add(k,x,y,z,o){let i;if(this.free.length)i=this.free.pop();else{i=this.n++;if(this.n>this.cap)this.grow(this.n);}this.write(i,k,x,y,z,o);this.on[i]=1;this.cell(i);this.stamp++;return i;}
   // 카메라에 보이는 자리를 부품과 단계별로 늘어놓는다. 조금 넓게 잡아 카메라가 살짝 움직인 동안은 다시 쓴다
   list(r,cam,o,shadow){
@@ -492,8 +505,8 @@ const CUTS={rail:railCut,street:()=>128,"street-util":()=>128,yard:()=>128,"yard
 const batch=f=>{
   const ids=[],V=window.Survey,name=f.name,bits=f.stage.world&&V?.mask&&CUTS[name]?f.bits||(f.bits=f.parts.map(p=>CUTS[name](p.id)&V.mask)):null;
   return {ok:true,ids,get n(){return ids.length;},put(id,x,y,z,o={}){const k=f.idx.get(id);if(k===undefined){if(!f["_"+id]){f["_"+id]=1;console.warn("Kit: 없는 부품",name,id);}return -1;}if(bits&&bits[k]&&!o.keep&&V.cut(bits[k],x,z))return -1;ids.push(f.add(k,x,y,z,o));return ids.length-1;},
-    done(){return this;},remove(){for(const i of ids.splice(0))f.drop(i);},show(v){for(const i of ids)f.on[i]=v?1:0;f.stamp++;},hide(i,v=true){if(ids[i]===undefined)return;f.on[ids[i]]=v?0:1;f.stamp++;},
-    set(i,x,y,z,o,id){const j=ids[i];if(j===undefined)return;const k=id?f.idx.get(id):f.part[j];const c=f.cells.get(f.home[j]);if(c){const q=c.ids.indexOf(j);if(q>=0)c.ids.splice(q,1);if(!c.ids.length)f.cells.delete(c.key);}f.write(j,k,x,y,z,o);f.cell(j);f.stamp++;}};
+    done(){return this;},remove(){for(let i=0;i<ids.length;i++)f.drop(ids[i]);ids.length=0;},show(v){for(const i of ids)f.on[i]=v?1:0;f.stamp++;},hide(i,v=true){if(ids[i]===undefined)return;f.on[ids[i]]=v?0:1;f.stamp++;},
+    set(i,x,y,z,o,id){const j=ids[i];if(j===undefined)return;const k=id?f.idx.get(id):f.part[j];const c=f.cells.get(f.home[j]);if(c){const q=c.ids.indexOf(j);if(q>=0){c.ids.splice(q,1);if(f.slot)for(let u=q;u<c.ids.length;u++)f.slot[c.ids[u]]=u;}if(!c.ids.length)f.cells.delete(c.key);}f.write(j,k,x,y,z,o);f.cell(j);f.stamp++;}};
 };
 API.batch=name=>{const f=API.families[name];return f?batch(f):none;};
 // 어느 자리 둘레의 부품을 치운다(건물 새로 짓기, 다른 모듈의 큰 물건). keep(부품 id)이 참이면 남긴다

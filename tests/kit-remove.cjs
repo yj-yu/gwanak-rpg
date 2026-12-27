@@ -1,0 +1,68 @@
+// node tests/kit-remove.cjs
+// Use the actual model table and batch implementation without a graphics driver.
+"use strict";
+const fs=require("node:fs"),z=require("node:zlib"),assert=require("node:assert/strict");
+const T=require("../three.min.js");
+const code=fs.readFileSync(require.resolve("../kit.js"),"utf8");
+const bytes=z.gunzipSync(fs.readFileSync(require.resolve("../kit/rail.kit.gz")));
+async function family(){
+  const gl={isContextLost:()=>false,getExtension:()=>null};
+  const renderer={capabilities:{isWebGL2:true},domElement:new EventTarget(),getContext:()=>gl};
+  const w={THREE:T,__g:{renderer,camera:new T.PerspectiveCamera(),scene:new T.Scene()}};
+  const noop=()=>{};
+  new Function("window","location","document","performance","setTimeout","setInterval","addEventListener","fetch",code)(
+    w,{href:"https://local.invalid/",search:"?gfx=low"},{},performance,noop,noop,noop,
+    async()=>({ok:true,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)}));
+  const f=await w.Kit.load("rail");assert(f);
+  return {f,batch:()=>w.Kit.batch("rail")};
+}
+async function main(){
+  const {f,batch}=await family();
+  const groups=Array.from({length:7},batch);
+  const id="kerb-granite";
+  let n=0;
+  for(let k=0;k<127;k++)for(const b of groups){
+    assert.equal(b.put(id,1+k%35,1,2),k);
+    n++;
+  }
+  const cell=f.cells.get(0);
+  assert.equal(cell.ids.length,n);
+  // Hide, move to a different cell, and move back before unloading.
+  groups[1].hide(10);groups[1].set(10,-40,0,3,{},id);
+  assert.equal(f.on[groups[1].ids[10]],0);
+  groups[1].set(10,1,1,2,{},id);
+  groups[1].show(true);
+  const expected=Array.from({length:n},(_,k)=>k);
+  expected.push(...expected.splice(groups[1].ids[10],1));
+  assert.deepEqual(cell.ids,expected);
+  let scans=0,copies=0;
+  cell.ids.indexOf=function(j){
+    const i=Array.prototype.indexOf.call(this,j);scans+=i+1;return i;
+  };
+  const freed=[];
+  for(const k of [3,5,1,4,6,0,2]){
+    const b=groups[k];
+    for(const i of b.ids){
+      const j=expected.indexOf(i);assert(j>=0);
+      expected[j]=expected.at(-1);expected.pop();
+      freed.push(i);
+    }
+    b.ids.splice=function(...a){
+      const copy=Array.prototype.splice.apply(this,a);copies+=copy.length;return copy;
+    };
+    b.remove();b.remove();
+    assert.equal(b.n,0);
+    assert.deepEqual(f.free,freed);
+    assert.deepEqual([...cell.ids],expected);
+    assert.equal(f.cells.size,expected.length?1:0);
+  }
+  assert.equal(scans,0,"repeated linear searches during rail release");
+  assert.equal(copies,0,"temporary copies of released IDs");
+  const next=batch();
+  assert.equal(next.put(id,-40,1,0),0);
+  assert.equal(next.ids[0],freed.at(-1));
+  assert.equal(f.n,n);assert.equal(f.on[next.ids[0]],1);
+  next.remove();assert.equal(f.cells.size,0);
+  console.log("PASS rail grow, hidden move, stable order, bounded release and reuse");
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});
