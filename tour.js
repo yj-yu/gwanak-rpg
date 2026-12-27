@@ -275,7 +275,28 @@ function renderView(opt){const R=RND();if(!R)return null;opt=opt||{};const W=opt
   try{opt.day?withDay(go):go();}catch(e){console.warn("tour render",e);}finally{unhide();if(sky&&skyP)sky.position.copy(skyP);if(dirty)try{R.render(G.scene,G.camera);}catch(_){}}
   return out;}
 const pendingStamps=new WeakMap();
-function captureNext(cb){const W=240,H=150,R=RND();if(!R)return cb(null);if(!S.labels){cb(renderView({w:W,h:H}));return;}
+// Encode the small arrival image once for everyone who stamped this frame.
+// toDataURL can block input waiting for WebGL to finish the previous draw.
+function saveArrival(cv,recipients){
+  if(!cv)return;
+  function deliver(image){
+    if(image)for(const receive of recipients)receive(image);
+  }
+  function encode(){
+    if(!cv.toBlob||!window.FileReader){deliver(jpg(cv,.7));return;}
+    try{
+      cv.toBlob(blob=>{
+        if(!blob)return;
+        const reader=new window.FileReader();
+        reader.onload=()=>deliver(reader.result);
+        reader.readAsDataURL(blob);
+      },"image/jpeg",.7);
+    }catch(_){/* An unavailable image must not invalidate the visit. */}
+  }
+  if(window.requestIdleCallback)window.requestIdleCallback(encode,{timeout:2000});
+  else setTimeout(encode,60);
+}
+function captureNext(cb){const W=240,H=150,R=RND();if(!R)return cb(null);if(!S.labels){saveArrival(renderView({w:W,h:H}),[cb]);return;}
   // 한 프레임 전에 여러 도장이 찍혀도 촬영과 렌더 함수 복원은 한 번만 한다.
   const next=pendingStamps.get(R);
   if(next){next.push(cb);return;}
@@ -294,7 +315,7 @@ function captureNext(cb){const W=240,H=150,R=RND();if(!R)return cb(null);if(!S.l
       release();
       let image=null;
       try{image=blitCanvas(R.domElement,W,H);}catch(_){}
-      for(const receive of recipients)receive(image);
+      saveArrival(image,recipients);
     }
     return res;};
   R.render=wrap;
@@ -309,13 +330,9 @@ function stampNow(id,silent){const L=lmById(id);if(!L||S.stamps[id])return false
   const stamp=S.stamps[id]={day:G.dayIdx(),t:Math.floor(G.t%1440),date:today(),img:null,season:seasonNow()};save();
   if(!p.inside&&!p.riding)setTimeout(()=>{
     if(S.stamps[id]!==stamp||P().inside||P().riding||window.__indoor||document.hidden)return;
-    captureNext(cv=>{
-      if(!cv)return;
-      const fin=()=>{
-        if(S.stamps[id]!==stamp)return;
-        stamp.img=jpg(cv,0.7);save();if(ppOpen)render();
-      };
-      if(window.requestIdleCallback)requestIdleCallback(fin,{timeout:2000});else setTimeout(fin,60);
+    captureNext(image=>{
+      if(!image||S.stamps[id]!==stamp)return;
+      stamp.img=image;save();if(ppOpen)render();
     });
   },900);
   dprog("stamp",1);if(isTodayLM(id))dprog("todaylm",1);

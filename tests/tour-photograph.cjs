@@ -5,14 +5,14 @@ const fs = require('node:fs');
 const source = fs.readFileSync('tour.js','utf8');
 const i=source.indexOf('const pendingStamps=')>=0?source.indexOf('const pendingStamps='):source.indexOf('function captureNext('), j=source.indexOf('const LIS=',i);
 assert.ok(i>=0 && j>i);
-const start = new Function('G','P','S','document','setTimeout','requestAnimationFrame',`
- const RND=()=>G.renderer, window={}, ppOpen=false;
+const start = new Function('G','P','S','document','setTimeout','requestAnimationFrame','capture',`
+ const RND=()=>G.renderer, window=capture?.window||{}, ppOpen=false;
  const LM=[], skip=()=>{}, save=skip, checkRoutes=skip, updateQuest=skip, showStamp=skip, dprog=skip;
  const isTodayLM=()=>false, tp=skip, emit=skip, snd=skip, lmById=()=>({rare:2,name:'자하연'});
  const seasonNow=()=>'spring', today=()=>1;
- const blitCanvas=(src,w,h)=>({toDataURL:()=>src.image+'-'+w+'x'+h});
+ const blitCanvas=capture?.blit||((src,w,h)=>({toDataURL:()=>src.image+'-'+w+'x'+h}));
  `+source.slice(i,j)+'\n return stampNow;');
-function setup(pair=false){
+function setup(pair=false,capture){
   let now=0, frames=[];
   const timers=[], listeners=new Set(), timer=(f,ms)=>timers.push({at:now+ms,f});
   const advance=ms=>{
@@ -28,7 +28,7 @@ function setup(pair=false){
   const orig=function(scene,camera){this.domElement.image=scene.tag+'-'+camera.tag;return 17;};
   const renderer={domElement:{},render:orig,getRenderTarget(){return this.offscreen||null}};
   const G={scene:{tag:'campus'},camera:{tag:'player'},renderer,dayIdx:()=>0,t:560,badge:()=>{}};
-  const stamp=start(G,()=>player,S,document,timer,f=>frames.push(f));
+  const stamp=start(G,()=>player,S,document,timer,f=>frames.push(f),capture);
   assert.equal(stamp('jaha'),true);
   assert.equal(stamp('jaha'),false);
   if(pair)assert.equal(stamp('ojak'),true);
@@ -80,3 +80,33 @@ console.log('PASS unrelated renders, backgrounding, abandoned capture, replaced 
   restored();
   console.log('PASS two nearby stamps release the renderer');
 }
+
+for(const replace of [false,true]){
+  let n=0,commit,accept;
+  const capture={
+    window:{FileReader:class {
+      readAsDataURL(b){commit=()=>{this.result='data:image/jpeg;base64,'+b.id;this.onload();};}
+    }},
+    blit(src,w,h){
+      const id=src.image+'-'+w+'x'+h;
+      return {
+        toDataURL(){assert.fail('synchronous photo on the main thread');},
+        toBlob(done,type,q){
+          assert.equal(type,'image/jpeg');assert.equal(q,.7);
+          n++;accept=()=>done({id});
+        }
+      };
+    }
+  };
+  const {draw,restored,S,advance}=setup(true,capture);
+  draw();restored();advance(120);
+  assert.equal(n,1,'one encode for stamps on the same frame');
+  assert.equal(S.stamps.jaha.img,null);
+  accept();
+  if(replace)S.stamps.jaha={img:'another visit'};
+  commit();
+  const image='data:image/jpeg;base64,campus-player-240x150';
+  assert.equal(S.stamps.jaha.img,replace?'another visit':image);
+  assert.equal(S.stamps.ojak.img,image);
+}
+console.log('PASS shared async stamp image and a replaced visit during the file read');
