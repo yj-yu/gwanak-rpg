@@ -49,9 +49,16 @@ function inspect(){
   const close=frame(20),batched=walls.filter(o=>o.layers.__veiled).length;
   const far=frame(125),again=frame(20),released=frame(240);
   const left=panes.stats.residentDetails;
+  // A new sign arrives below a whole block that the renderer stopped visiting.
+  for(let i=0;i<16&&!(scene.__left?.includes(parents[0])&&SceneRest.frame===scene.__at+1);i++)renderer.render(scene,camera);
+  const asleep=scene.__left?.includes(parents[0]);
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(1,1),walls[1].material);
+  sign.userData.noBatch=true;sign.position.z=1;parents[0].add(sign);
+  renderer.render(scene,camera);const attached=renderer.info.render.triangles;
+  parents[0].remove(sign);sign.geometry.dispose();
   scene.remove(parents[0]);const half=frame(125);
   scene.add(parents[0]);const back=frame(125),rebuilt=frame(20);
-  return {nearFirst,close,batched,far,again,released,left,half,back,rebuilt,
+  return {nearFirst,close,batched,far,again,released,left,asleep,attached,half,back,rebuilt,
     gl:renderer.getContext().getError(),error:api.fail||api.err?.message};
 }
 (async()=>{
@@ -67,6 +74,8 @@ function inspect(){
     assert.deepEqual(errors,[]);assert.equal(q.gl,0);assert(!q.error,q.error);
     assert.equal(q.batched,8);
     assert.equal(q.left,0);
+    assert.equal(q.asleep,true);
+    assert.equal(q.attached,34,"a new street sign appears on the first frame");
     for(const n of [q.close,q.again,q.rebuilt])assert.equal(n,q.nearFirst,"one set of near frames");
     for(const n of [q.far,q.released,q.back])assert.equal(n,32,"eight plinths and eight complete flat bays");
     assert.equal(q.half,16,"removed blocks leave no detached draws");

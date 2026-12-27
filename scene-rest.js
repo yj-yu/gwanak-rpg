@@ -30,14 +30,21 @@ P.updateMatrixWorld=function(force){
   }
   const c=this.children;for(let i=0,l=c.length;i<l;i++){const o=c[i];if(o.matrixWorldAutoUpdate===true||force===true)o.updateMatrixWorld(force);}
 };
-P.add=function(o){for(let i=0;i<arguments.length;i++){const a=arguments[i];if(a&&a.isObject3D)a.matrixWorldNeedsUpdate=true;}return add.apply(this,arguments);};
+// A detail can arrive under an entirely batched branch without changing
+// scene.children. Wake that branch before the next render.
+P.add=function(o){
+  if(API.left&&this.parent&&arguments.length===1){
+    let root=this;while(root.parent&&!root.parent.isScene)root=root.parent;
+    if(root.__sleepAt!==undefined&&root.__sleepAt===root.parent?.__at)root.parent.__n=-1;
+  }
+  for(let i=0;i<arguments.length;i++){const a=arguments[i];if(a&&a.isObject3D)a.matrixWorldNeedsUpdate=true;}return add.apply(this,arguments);};
 /* 짧은 목록 */
 const B=T.WebGLRenderer;
 function idle(o){// 아래까지 모두 묶음이 대신 그리는 고정 메시인가(static-batch.js 의 가림 표시)
   if(o.isLight||o.isCamera||o.isSkinnedMesh)return false;if((o.isMesh||o.isLine||o.isPoints||o.isSprite)&&o.layers.__veiled!==true)return false;
   const c=o.children;if(c.length>6||!c.length&&!o.isMesh)return false;for(let i=0;i<c.length;i++)if(c[i].visible===false||!idle(c[i]))return false;return true;}
 // 셋으로 나눈다: 그릴 것(short), 숨은 것(hid: 다시 켜지면 그 프레임에 바로 다시 나눈다), 묶음이 대신 그리는 것(left)
-function shorten(s){const f=s.children,a=[],b=[],h=[];for(let i=0;i<f.length;i++){const o=f[i];if(o.isLight||o.isCamera)a.push(o);else if(o.visible===false)h.push(o);else if(idle(o))b.push(o);else a.push(o);}s.__short=a;s.__left=b;s.__hid=h;s.__at=API.frame;s.__n=f.length;s.__last=f[f.length-1];API.left=b.length;API.kept=a.length;API.hidden=h.length;}
+function shorten(s){const f=s.children,a=[],b=[],h=[];for(let i=0;i<f.length;i++){const o=f[i];if(o.isLight||o.isCamera)a.push(o);else if(o.visible===false)h.push(o);else if(idle(o)){o.__sleepAt=API.frame;b.push(o);}else a.push(o);}s.__short=a;s.__left=b;s.__hid=h;s.__at=API.frame;s.__n=f.length;s.__last=f[f.length-1];API.left=b.length;API.kept=a.length;API.hidden=h.length;}
 class Renderer extends B{constructor(p){super(p);const inner=this.render;this.render=function(s,c){
   if(API.main!==c||c.layers.__view!==true||!s.isScene||s.__full)return inner.call(this,s,c);
   const f=s.children;
