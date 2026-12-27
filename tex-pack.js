@@ -91,7 +91,7 @@ P.start=g=>{
 // 셰이더가 뒤에서 다 만들어졌는지
 P.ready=()=>{if(!prog)return false;if(U)return true;const e=gl.getExtension("KHR_parallel_shader_compile");if(e&&!gl.getProgramParameter(prog,e.COMPLETION_STATUS_KHR))return false;
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){P.stats.err="link "+gl.getProgramInfoLog(prog);P.kind=null;prog=null;return false;}
-  U=uni(prog);vao=gl.createVertexArray();fb=gl.createFramebuffer();rt=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,rt);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32UI,RW,RH);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  U=uni(prog);vao=gl.createVertexArray();fb=gl.createFramebuffer();canvasRT();
   unpackPlain();lut=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,lut);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32UI,256,1);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,1,gl.RGBA_INTEGER,gl.UNSIGNED_INT,table());gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
   samp=[gl.LINEAR,gl.LINEAR_MIPMAP_NEAREST].map(f=>{const s=gl.createSampler();gl.samplerParameteri(s,gl.TEXTURE_MIN_FILTER,f);gl.samplerParameteri(s,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.samplerParameteri(s,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.samplerParameteri(s,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return s;});
   return true;};
@@ -106,9 +106,17 @@ P.pack=j=>new Promise(done=>{
 function begin(J){J.pbo=gl.createBuffer();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,J.pbo);gl.bufferData(gl.PIXEL_PACK_BUFFER,J.bytes,gl.STREAM_COPY);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
 /* 칸 수만큼 진행한다. 했으면 true(그리기 상태가 바뀌었으니 부른 쪽이 되돌린다) */
 P.step=(budget,cancelled)=>{
-  let J=P.jobs[0];if(!J||!U)return false;const t0=performance.now();
-  if(cancelled?.(J)||!gl.isTexture(J.tex)){P.jobs.shift();if(J.pbo)gl.deleteBuffer(J.pbo);if(J.fence)gl.deleteSync(J.fence);J.done(0);return true;}
-  if(J.fence){const s=gl.getSyncParameter(J.fence,gl.SYNC_STATUS);if(s!==gl.SIGNALED)return false;gl.deleteSync(J.fence);J.fence=null;swap(J);P.jobs.shift();P.stats.ms+=performance.now()-t0;J.done(J.bytes);return true;}
+  if(!P.jobs.length||!U)return false;let did=false;
+  for(let i=0;i<P.jobs.length;i++){const J=P.jobs[i];
+    if(cancelled?.(J)||!gl.isTexture(J.tex)){P.jobs.splice(i--,1);if(J.pbo)gl.deleteBuffer(J.pbo);if(J.fence)gl.deleteSync(J.fence);J.done(0);did=true;continue;}
+    if(!J.fence){if(budget<=0)break;const was=J.l*1e6+J.k*1e4+J.y;budget=draw(J,budget);did=true;if(!J.fence&&budget>0&&was===J.l*1e6+J.k*1e4+J.y)break;continue;}
+    const t0=performance.now();if(gl.getSyncParameter(J.fence,gl.SYNC_STATUS)!==gl.SIGNALED)continue;gl.deleteSync(J.fence);J.fence=null;swap(J);P.jobs.splice(i--,1);P.stats.ms+=performance.now()-t0;J.done(J.bytes);did=true;}
+  return did;};
+/* 압축 결과를 받는 판(4MB). 한동안 할 일이 없으면 돌려주고, 다시 필요하면 만든다 */
+function canvasRT(){rt=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,rt);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32UI,RW,RH);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);}
+let used=0;setInterval(()=>{if(rt&&gl&&!P.jobs.length&&performance.now()-used>6000&&!gl.isContextLost()){gl.deleteTexture(rt);rt=null;}},3000);
+function draw(J,budget){const t0=performance.now();used=t0;if(!rt)canvasRT();
+
   if(!J.pbo)begin(J);
   gl.useProgram(prog);plain();gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,lut);gl.bindSampler(2,null);const u=J.arr?1:0;gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(J.target,J.tex);gl.bindSampler(u,samp[J.levels>1?1:0]);
   gl.uniform1i(U.uT,0);gl.uniform1i(U.uA,1);gl.uniform1i(U.uL,2);gl.uniform1i(U.uSrgb,J.srgb?1:0);gl.uniform1i(U.uArr,J.arr?1:0);gl.uniform1i(U.uFit,J.fit?1:0);
@@ -121,7 +129,7 @@ P.step=(budget,cancelled)=>{
   }
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.bindSampler(u,null);
   if(J.l>=J.levels){J.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();}
-  P.stats.ms+=performance.now()-t0;return true;};
+  P.stats.ms+=performance.now()-t0;return budget;}
 function swap(J){
   const f=P.fmt[J.srgb?1:0];gl.activeTexture(gl.TEXTURE0);gl.bindTexture(J.target,J.tex);unpackPlain();gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER,J.pbo);
   for(const L of J.lv)if(J.arr)gl.compressedTexImage3D(J.target,L.l,f,L.w,L.h,J.layers,0,L.size*J.layers,L.off);else gl.compressedTexImage2D(J.target,L.l,f,L.w,L.h,0,L.size,L.off);

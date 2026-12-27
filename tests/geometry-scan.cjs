@@ -16,7 +16,7 @@ class GL{
 }
 const listeners={},gl=new GL();
 const run=new Function("gl","C2","addEventListener",`
-  const window={},T={StaticDrawUsage:35044},on=k=>k==="geo",LEAN=true,SMALL=4096;
+  const window={},T={StaticDrawUsage:35044},on=k=>k==="geo",LEAN=true,fast=false,SMALL=4096;
   const foldQ=new Set(),seenA=new WeakMap(),slim=new WeakMap(),pend=new WeakMap();
   let t=0,next;
   const now=()=>t,keepA=(o,v,how)=>{next=how;};

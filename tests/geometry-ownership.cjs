@@ -11,7 +11,7 @@ function part(start,end){
 const d=new Function("pako",`
   "use strict";
   const API={},window={pako,CompressionStream},ST={geo:0},on=()=>true,now=()=>0;
-  const slim=new WeakMap(),seenA=new WeakMap(),uploaded=()=>null,reg=null;
+  const bufOf=new WeakMap(),slim=new WeakMap(),seenA=new WeakMap(),uploaded=()=>null,reg=null;
   let resident=new WeakSet();
   ${part("function slimA(","const req=")}
   V.db={};
