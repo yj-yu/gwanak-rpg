@@ -11,10 +11,14 @@ const watched=[];
 function watch(entries){
   for(const [name,array] of Object.entries(entries)){
     if(!array||!array.length)continue;
+    // Geometric detail must not turn into a flat, growable JS number array.
+    if(name==="pos"||name==="idx"||name==="uvs"){
+      if(Array.isArray(array))assert(array.length<=8192,"large temporary "+name+": "+array.length);
+    }
     watched.push([name,new WeakRef(array)]);
   }
 }
-const tracked=part.replace("SMS.stats.meshVerts=","watch({VM,pos,idx,bnd,uvs});SMS.stats.meshVerts=");
+const tracked=part.replace("SMS.stats.meshVerts=","watch({VM,pos,idx,bnd,uvs:uvs===pg.attributes.uv.array?null:uvs});SMS.stats.meshVerts=");
 const build=Function("T","G","gm","GP","SMS","API","PN","PNX","PH","PCELL","watch",
   "return (function*(){\n"+
   "const X0=0,Z0=0,X1=GP.widthSegments,Z1=GP.heightSegments,clock=()=>0;\n"+

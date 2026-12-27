@@ -3214,13 +3214,32 @@ let hidden=0;
 
 /* ── 2b 덮개: 바뀐 땅 칸을 원래 땅 메시에서 빼고(삼각형을 점으로) 같은 재질의 잘게 나눈 덮개로 바꾼다. 클릭 광선은 덮개도 땅으로 본다 ── */
 if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=PN,cwx=SMS.cwx,cwz=SMS.cwz;
-  const VM=new Int32Array(PH.length).fill(-1),pos=[],uvs=[],idx=[],bnd=[];const GNm=gm.geometry.attributes.normal.array;
+  const VM=new Int32Array(PH.length).fill(-1),pos=[],idx=[],bnd=[];const GNm=gm.geometry.attributes.normal.array;
+  // Graded cells emit a variable number of faces. Store complete triples in
+  // bounded pages, keeping doubles for the edge normals and tile bounds.
+  const pageSize=8192,pageLength=3*pageSize;
+  let vertices=0,indices=0;
+  function appendPoint(x,y,z){
+    const k=vertices++,offset=k%pageSize*3;
+    if(!offset)pos.push(new Float64Array(pageLength));
+    const p=pos[pos.length-1];
+    p[offset]=x;p[offset+1]=underY(x,y,z);p[offset+2]=z;
+    return k;
+  }
+  function appendQuad(a,b,c,d){
+    const offset=indices%pageLength;
+    if(!offset)idx.push(new Uint32Array(pageLength));
+    const page=idx[idx.length-1];
+    page[offset]=a;page[offset+1]=b;page[offset+2]=d;
+    page[offset+3]=b;page[offset+4]=c;page[offset+5]=d;
+    indices+=6;
+  }
   // 공대 테니스장 위 다리 밑: 상판 노면은 gH를 쓰고 아래 지면은 보행자와 같은 코트 높이로 내린다.
   const underY=API.tennisBridge?.lowerGround||((x,y,z)=>y);
   const cellOn=(cx,cz)=>cx>=0&&cz>=0&&cx<GNX&&cz<GNZ&&PCELL[cz*GNX+cx];
   const nAt=(x,z,o)=>{let u=(x-X0)/(X1-X0)*GNX,v=(z-Z0)/(Z1-Z0)*GNZ;u=Math.max(0,Math.min(GNX-1e-4,u));v=Math.max(0,Math.min(GNZ-1e-4,v));const ix=Math.floor(u),iz=Math.floor(v),fu=u-ix,fv=v-iz,c1=GNX+1;const Y=i=>GNm[i*3+o];
     const a=Y(ix+c1*iz),b=Y(ix+c1*(iz+1)),c=Y(ix+1+c1*(iz+1)),d=Y(ix+1+c1*iz);return fu+fv<=1?a+(d-a)*fu+(b-a)*fv:c+(b-c)*(1-fu)+(d-c)*(1-fv);};
-  const vtx=(i,j)=>{const g=j*PNX+i;let k=VM[g];if(k>=0)return k;k=pos.length/3;VM[g]=k;const x=X0+i*cwx,z=Z0+j*cwz;pos.push(x,underY(x,PH[g],z),z);uvs.push((x-X0)/(X1-X0),1-(z-Z0)/(Z1-Z0));
+  const vtx=(i,j)=>{const g=j*PNX+i;let k=VM[g];if(k>=0)return k;k=VM[g]=appendPoint(X0+i*cwx,PH[g],Z0+j*cwz);
     // 칸 변 위 꼭짓점이고 옆 칸이 원래 땅이면 가장자리(법선을 원래 땅에 맞춤)
     const ca=i%N===0?i/N-1:Math.floor(i/N),cb=Math.floor(i/N),za=j%N===0?j/N-1:Math.floor(j/N),zb=Math.floor(j/N);let edge=false;for(let cz=za;cz<=zb;cz++)for(let cx=ca;cx<=cb;cx++)if(!cellOn(cx,cz))edge=true;if(edge)bnd.push(k);return k;};
   // Many small grade samples are coplanar. Emit a single pair of triangles
@@ -3232,7 +3251,7 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
       const k=v*(sub+1)+u;
       if(vertexIds[k]>=0)return vertexIds[k];
       const x=X0+(cx+u/sub)*SMS.cwx*PN,z=Z0+(cz+v/sub)*SMS.cwz*PN;
-      vertexIds[k]=pos.length/3;pos.push(x,underY(x,h(u,v),z),z);uvs.push((x-X0)/(X1-X0),1-(z-Z0)/(Z1-Z0));return vertexIds[k];
+      return vertexIds[k]=appendPoint(x,h(u,v),z);
     }
     function block(u,v,size){
       const a=h(u,v),b=h(u,v+size),c=h(u+size,v+size),d=h(u+size,v);
@@ -3243,7 +3262,7 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
       }
       if(flat){
         const ia=vertex(u,v),ib=vertex(u,v+size),ic=vertex(u+size,v+size),id=vertex(u+size,v);
-        idx.push(ia,ib,id,ib,ic,id);
+        appendQuad(ia,ib,ic,id);
       }else{
         // The 24-sample terrace uses three base cells on smaller screens.
         // Keep their 8-sample boundaries if the whole terrace cell is not planar.
@@ -3261,32 +3280,46 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     let tile=tiles.get(key);
     if(!tile){tile={ranges:[],left:cx,right:cx,back:cz,front:cz};tiles.set(key,tile);}
     tile.left=Math.min(tile.left,cx);tile.right=Math.max(tile.right,cx);tile.front=cz;
-    const graded=sections?.tiles[cz*GNX+cx],start=idx.length;
+    const graded=sections?.tiles[cz*GNX+cx],start=indices;
     if(graded?.changed)emitGradedCell(cx,cz,sections.sub,graded.levels,0,sections.sub+1);
     else if(terrace&&cx>=terrace.i0&&cx<terrace.i1&&cz>=terrace.j0&&cz<terrace.j1){
       const t=terrace,origin=((cz-t.j0)*(t.cols+1)+cx-t.i0)*t.sub;
       emitGradedCell(cx,cz,t.sub,t.levels,origin,t.cols+1);
-    }else for(let j=0;j<N;j++)for(let i=0;i<N;i++){const I=cx*N+i,J=cz*N+j;const a=vtx(I,J),b=vtx(I,J+1),c=vtx(I+1,J+1),d=vtx(I+1,J);idx.push(a,b,d,b,c,d);}
+    }else for(let j=0;j<N;j++)for(let i=0;i<N;i++){const I=cx*N+i,J=cz*N+j;const a=vtx(I,J),b=vtx(I,J+1),c=vtx(I+1,J+1),d=vtx(I+1,J);appendQuad(a,b,c,d);}
     // Graded and terraced cells emit variable triangle counts. Adjacent cells in a
     // tile can share a contiguous range in the original row-major triangle stream.
     const ranges=tile.ranges;
-    if(ranges.length&&ranges[ranges.length-1]===start)ranges[ranges.length-1]=idx.length;
-    else ranges.push(start,idx.length);
+    if(ranges.length&&ranges[ranges.length-1]===start)ranges[ranges.length-1]=indices;
+    else ranges.push(start,indices);
   }
 
-  const pg=new T.BufferGeometry();pg.setAttribute("position",new T.Float32BufferAttribute(pos,3));pg.setAttribute("uv",new T.Float32BufferAttribute(uvs,2));
-  pg.setIndex(pos.length/3>65535?new T.Uint32BufferAttribute(idx,1):new T.Uint16BufferAttribute(idx,1));
+  const pg=new T.BufferGeometry(),positions=new Float32Array(vertices*3),uvs=new Float32Array(vertices*2);
+  for(let base=0;base<vertices;base+=pageSize){
+    yield;
+    const page=pos[base/pageSize],size=Math.min(pageSize,vertices-base);
+    positions.set(page.subarray(0,size*3),base*3);
+    for(let i=0;i<size;i++){
+      uvs[(base+i)*2]=(page[i*3]-X0)/(X1-X0);
+      uvs[(base+i)*2+1]=1-(page[i*3+2]-Z0)/(Z1-Z0);
+    }
+  }
+  pg.setAttribute("position",new T.BufferAttribute(positions,3));
+  pg.setAttribute("uv",new T.BufferAttribute(uvs,2));
+  pg.setIndex(new T.BufferAttribute(vertices>65535?new Uint32Array(indices):new Uint16Array(indices),1));
   // Accumulate the same area-weighted smooth normals as Three, in bounded batches.
-  const positions=pg.attributes.position.array,normals=new Float32Array(positions.length);
-  for(let i=0;i<idx.length;i+=3){
-    if(i%24576===0)yield;
-    const a=idx[i]*3,b=idx[i+1]*3,c=idx[i+2]*3;
-    const dx=positions[c]-positions[b],dy=positions[c+1]-positions[b+1],dz=positions[c+2]-positions[b+2];
-    const ux=positions[a]-positions[b],uy=positions[a+1]-positions[b+1],uz=positions[a+2]-positions[b+2];
-    const x=dy*uz-dz*uy,y=dz*ux-dx*uz,z=dx*uy-dy*ux;
-    normals[a]+=x;normals[a+1]+=y;normals[a+2]+=z;
-    normals[b]+=x;normals[b+1]+=y;normals[b+2]+=z;
-    normals[c]+=x;normals[c+1]+=y;normals[c+2]+=z;
+  const normals=new Float32Array(positions.length);
+  for(let base=0;base<indices;base+=pageLength){
+    yield;
+    const page=idx[base/pageLength],size=Math.min(pageLength,indices-base);
+    for(let k=0;k<size;k+=3){
+      const a=page[k]*3,b=page[k+1]*3,c=page[k+2]*3;
+      const dx=positions[c]-positions[b],dy=positions[c+1]-positions[b+1],dz=positions[c+2]-positions[b+2];
+      const ux=positions[a]-positions[b],uy=positions[a+1]-positions[b+1],uz=positions[a+2]-positions[b+2];
+      const x=dy*uz-dz*uy,y=dz*ux-dx*uz,z=dx*uy-dy*ux;
+      normals[a]+=x;normals[a+1]+=y;normals[a+2]+=z;
+      normals[b]+=x;normals[b+1]+=y;normals[b+2]+=z;
+      normals[c]+=x;normals[c+1]+=y;normals[c+2]+=z;
+    }
   }
   for(let i=0;i<normals.length;i+=3){
     if(i%49152===0)yield;
@@ -3294,7 +3327,7 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     normals[i]=x*unit;normals[i+1]=y*unit;normals[i+2]=z*unit;
   }
   pg.setAttribute("normal",new T.BufferAttribute(normals,3));
-  {const na=pg.attributes.normal.array;for(const k of bnd){const x=pos[k*3],z=pos[k*3+2];let nx=nAt(x,z,0),ny=nAt(x,z,1),nz=nAt(x,z,2);const l=Math.hypot(nx,ny,nz)||1;na[k*3]=nx/l;na[k*3+1]=ny/l;na[k*3+2]=nz/l;}}
+  {const na=pg.attributes.normal.array;for(const k of bnd){const page=pos[Math.floor(k/pageSize)],offset=k%pageSize*3,x=page[offset],z=page[offset+2];let nx=nAt(x,z,0),ny=nAt(x,z,1),nz=nAt(x,z,2);const l=Math.hypot(nx,ny,nz)||1;na[k*3]=nx/l;na[k*3+1]=ny/l;na[k*3+2]=nz/l;}}
   // 위치, UV와 전체 표면에서 계산한 법선을 공유한다. 각 타일은 자기 삼각형 범위만 그린다.
   const index=pg.index.array,sourceRuns=[],pieces=[];
   let write=0;
@@ -3306,7 +3339,9 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
       sourceRuns.push({start:write/3,original:from/3});
       for(let i=from;i<end;i++){
         if((i-from)%12288===0)yield;
-        const v=idx[i],y=pos[v*3+1];index[write++]=v;minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
+        const v=idx[(i/pageLength)|0][i%pageLength],y=pos[(v/pageSize)|0][v%pageSize*3+1];
+        index[write++]=v;minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+      }
     }
     const geo=pieces.length?new T.BufferGeometry():pg;
     if(geo!==pg){
@@ -3326,7 +3361,7 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     pieces.push(mesh);
   }
   if(pieces.length)mountTerrain(pieces,sourceRuns,gi);
-  SMS.stats.meshVerts=pos.length/3;SMS.stats.meshMs=Math.round(clock()-t2);}
+  SMS.stats.meshVerts=vertices;SMS.stats.meshMs=Math.round(clock()-t2);}
 
 // Keep picking and publication outside the builder's scope. Only the mesh
 // pieces, the original face order and the ground index live with the scene.
