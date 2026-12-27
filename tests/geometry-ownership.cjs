@@ -12,7 +12,7 @@ const d=new Function("pako",`
   "use strict";
   const API={},window={pako,CompressionStream},ST={geo:0,wake:0},on=()=>true,now=()=>time;
   let time=0,round=1,arrB=0,filling=false;
-  const LEAN=true,TIGHT=true,T={StaticDrawUsage:35044},gl={isContextLost:()=>false},note=()=>{};
+  const LEAN=true,TIGHT=true,T={StaticDrawUsage:35044},gl={isContextLost:()=>false,isBuffer:()=>false},note=()=>{};
   const bufOf=new WeakMap(),slim=new WeakMap(),seenA=new WeakMap(),uploaded=v=>bufOf.get(v),reg=null;
   let resident=new WeakSet(),completed;
   const fast=false,QS=new URLSearchParams();
@@ -34,7 +34,7 @@ const d=new Function("pako",`
   ${part("let folding=","API.adopt=")}
   ${part("API.adopt=","\n/*")}
   const scan=o=>{bufOf.set(o.array,{});lookA(o,2000,false);time+=5000;round++;lookA(o,2000,false);};
-  return {scan,ST,uploaded(o){bufOf.set(o.array,{});},offline(){V.open=false;V.db=null;window.__lean=true;},foldQ,next:()=>new Promise(done=>{completed=done;foldNext();}),fill:v=>{filling=v;},flush:()=>{flushV();tx.oncomplete();},fold:(o,v)=>new Promise(done=>{completed=done;fold(o,v);}),slim,pend,adopt:API.adopt,lose:()=>{resident=new WeakSet();}};
+  return {scan,ST,uploaded(o){bufOf.set(o.array,{});},offline(){V.open=false;V.db=null;window.__lean=true;},foldQ,next:()=>new Promise(done=>{completed=done;foldNext();}),fill:v=>{filling=v;},flush:()=>{flushV();tx.oncomplete();},fold:(o,v)=>new Promise(done=>{completed=done;fold(o,v);}),slim,pend,adopt:API.adopt,unadopt:a=>API.unadopt({attributes:{position:a}}),tracked:()=>all.size,lose:()=>{resident=new WeakSet();}};
 `)(require("../vendor/pako-inflate.min.js"));
 const attr=()=>({array:Float32Array.from({length:49152},(_,i)=>(i&15)/16),version:0});
 const offer=(a,read)=>d.adopt({attributes:{position:a}},{position:read});
@@ -88,6 +88,19 @@ const invalid=()=>{throw Error("read from retired buffer");};
   const c=attr(),live=()=>before;
   offer(c,invalid);offer(c,live);
   assert.equal(d.pend.get(c).how().read,live,"pending storage writes can still switch to a live batch");
+  d.unadopt(c);
+  assert.equal(d.pend.get(c).how(),null,"cancel a handoff to a retired batch");
+  d.flush();assert(!d.slim.has(c));
+  const copy=attr(),base=d.tracked();let reads=0;
+  offer(copy,()=>{reads++;return before.slice();});d.flush();
+  assert.equal(d.tracked(),base+1);
+  d.slim.get(copy).ref={deref:()=>undefined};
+  d.unadopt(copy);d.unadopt(copy);
+  assert.equal(reads,1);assert.deepEqual(copy.array,before);
+  assert.equal(d.tracked(),base,"retirement unregisters recovery callbacks");
+  assert.equal(d.foldQ.filter(w=>w.deref()===copy).length,1);
+  await d.next();
+  assert(d.slim.get(copy)?.packed,"keep a recoverable copy after the batch leaves");
   d.offline();
   const privateRoad=attr();d.uploaded(privateRoad);offer(privateRoad,invalid);
   assert(!d.slim.has(privateRoad),"do not discard the only copy when storage is unavailable");

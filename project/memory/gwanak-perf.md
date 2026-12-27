@@ -22,21 +22,22 @@
 
 ## 메모리(2026-12-26, 사용자: "메모리를 1/10이 되도록, 퀄리티는 유지", "100메가 이하로도 줄일 수 있어")
 - 재기: `node tests/memory.cjs out.json phone|desktop 8` (다 불러온 뒤와 여덟 곳을 돈 뒤. 그림칩, 힙, 배열, 캔버스를 만든 곳별로). `V=1` 진행, `SHOT=폴더` 찍기, `SNAP=파일` 힙 스냅숏, `VP=960x540` 창 크기. 주소에 `dietlog=1` 이면 비운 배열을 다시 읽는 곳을 적는다
-- `mem-diet.js`(첫 화면에서 three 바로 뒤)와 `tex-pack.js`(나중에 받음)가 한다. 파일 머리 설명 참고
+- `mem-diet.js`는 Three 다음에 시작한다. `?diet=0`으로 끄고 `?diet=tex,canvas,geo,scrap`에서 항목을 골라 켠다. 기본은 넷 모두이며, `tex-pack.js`는 압축 시험을 통과한 기기에서만 적용한다. `MemDiet.stats()`와 `tests/memdiettest.js`로 확인한다.
+- `static-batch.js`는 재질별로 정점을 모으고 변환 행렬을 그림에 담는다. 일부가 바뀌면 원본으로 돌아간다. 원본의 배열을 맡은 묶음은 `unadopt`로 인계를 취소하거나 자료를 되살린 뒤 지운다. `?batch=0`과 비교한다. `StaticBatch.stats()`는 진단 전용이고, 작업이 남았는지 확인할 때는 `pending`을 쓴다.
 - 빌더가 정점을 모으던 일반 배열이 힙의 2/3였다. 새 빌더는 `Float32BufferAttribute`, `FacadeOpening.geometry`, `BuildingGeometry.flatParts` 를 거치면 저절로 비워진다. 직접 옮겨 담으면 `window.MemDiet?.scrap(A)` 를 부른다. 다 지은 뒤에도 읽을 배열은 `MemDiet.keep(배열)`
 - 압축하면 안 되는 그림(자료로 읽는 것)은 `texture.userData.pack=false`. 압축 오차는 `node tests/texpacktest.js` (PSNR 40~54dB)
 - `geometry.attributes.x.array` 를 읽으면 그림칩에서 되살리느라 잠깐 기다린다. 종류와 길이만 볼 때는 `MemDiet.peek(attr)`
 
 ## 튕김과 되살리기 (2026-12-27)
 - black-box.js 가 3초마다 상태를 기기에 적고, 다음에 열릴 때 까닭(mem, gpu, load, freeze, bg, code, user)을 가린다. 창은 설정 > 화면 > 「튕김 기록, 디버그 창」, `?debug=1`. 30분 안에 거듭 튕기면 가볍게 연다. 점검 tests/blackboxtest.cjs.
-- mem-diet.js 는 IndexedDB(gwanak-geo)에 다 적힌 원본만 놓는다. 기본은 geo, scrap. 가벼운 캠퍼스(window.__lean)는 canvas 도. 그래픽이 끊기면 webglcontextrestored 를 붙잡아 백업을 모두 채운 뒤 다시 알리므로 새로 읽지 않는다. 저장소를 못 쓰는 가벼운 기기만 perf.js 가 다시 연다(MemDiet.restores). 점검 `GEO=25 node tests/ctxlosstest.cjs "dietlog=1&lean=1"`(합까지 견줌).
-- 그림칩 압축(tex-pack.js, ?diet=tex)은 실제 휴대폰에서 확인하기 전이라 꺼 두었다. 3차(tex-stream)는 로컬 가지 diet3 에만 있고 main 에 없다.
+- 원본은 IndexedDB(`gwanak-geo`)에 쓰기가 끝난 뒤에만 놓는다. 저장소를 못 쓰면 그림은 유지하고 저사양 기기의 정점은 무손실로 압축한다. 그래픽 문맥이 돌아오면 백업을 채운 다음 Three에 알린다. 실제 자료가 없으면 재시도나 다시 열기를 직접 선택한다. 자동으로 페이지를 열지 않는다. `GEO=25 node tests/ctxlosstest.cjs "dietlog=1&lean=1"`로 합도 비교한다.
+- 기기 저장소를 다시 열 때 기존의 자료를 지우지 않는다. 닫힌 문서가 `pagehide`에 남긴 키와 하루 넘은 임시 그래픽만 새 접속 때 범위로 지운다. 저장 슬롯과 주소가 다르다.
 - 잰 값(소프트웨어 그림칩, 데스크톱 높음): 정점 약 145~157MB, 임시 배열 약 177MB 를 놓는다. 실제 기기에서는 재지 못했다.
 
 ### 2026-12-27 아침: 모든 기기에서 줄이기 (사용자: "담장 등 두면서", "아이폰 뿐 아니라 모든데서", "실내도 별도 로딩", "koreaworld 보고 배워")
 - koreaworld-rpg 에서 가져온 생각: 휴대폰용 판을 따로 깎지 않는다, 정점은 압축해 그림칩에만 두고 원본 배열은 쥐지 않는다, 휴대폰은 그래픽 400MB 와 힙 220MB 가 꺼지는 선이다. 구역별 내려놓기(evict)는 아직 못 했다. 다음 할 일.
 - `window.__lean`: 휴대폰과 태블릿 모두, 메모리 4GB 이하, 거듭 튕긴 기기. 그림 긴 변 512, 품질 low, 뒤늦은 모듈을 1.6초에 하나씩. 담장, 난간, 길가 부품은 켠다. `window.__bare`(두 번 넘게 튕긴 기기, `?lean=2`)에서만 부품을 뺀다.
-- mem-diet: tex, canvas, geo, scrap 네 가지가 모든 기기 기본. 뒤늦은 모듈을 기다리지 않고 들어가자마자 시작한다. iOS 와 4GB 이하(TIGHT)는 저장소 백업을 하지 않는다(적는 동안 한 벌이 더 생긴다).
+- iOS나 메모리가 4GB 이하인 가벼운 기기(TIGHT)는 한 번에 최대 512KiB씩 백업한다. 분할 복사, 쓰기 중단, 새 탭과 복구를 `node --expose-gc tests/mobile-backup.cjs`, `node tests/backup-tabs.cjs`, `node tests/run.js tests/mobile-context.js`로 검사한다.
 - static-batch: 자리 16비트(물체 상자 기준, 오차 약 1mm), 색 10비트, 물체 번호를 자리의 네 번째 칸에. 6만 5천 점 아래로 가까운 것끼리 나눠 인덱스 16비트.
 - three r160 은 `capabilities.maxTextureSize` 를 만들 때 한 번만 읽는다. 나중에 고치면 듣지 않아 `getParameter` 에서 막는다.
 - rooms.js: 나온 지 6초 뒤 실내 WebGL 문맥을 돌려준다(`retire`). 다시 들어가면 새로 만든다.
@@ -56,6 +57,11 @@
 - mem-diet.js `unload`(20초 안 보였고 200m 밖이면 내림, 가벼운 기기만), `ease`(붙잡힌 버퍼를 접은 것으로 바꾸고 지움), static-batch.js `sweepShared`. 지금은 약 175MB 에서 평평해진다. `?dietlog=1` 이면 접은 것을 펴 원본과 견준다(stats().proof 의 둘째가 0 이어야 함)
 - 튕김 기록기에 모양 배열(arr)과 셰이더 수(np)도 적는다
 - 소프트웨어 그림칩은 압축 그림(BC7) 읽기가 6배 느리다. 화면을 다 그리는 시험은 `diet=geo,scrap,canvas` 로 돌린다. 실제 기기에는 없는 비용이다
+
+### 누수 찾기 (2026-12-27 저녁)
+- `node tests/leaktest.cjs tour|rooms|menu|ride|stay [바퀴]`: 같은 일을 되풀이하고 바퀴마다 수거한 뒤 무엇이 늘어나는지 적는다. `SNAP=폴더` 힙 두 장, `GLERR=1` WebGL 오류를 낸 호출, `IDLE=ms` 뒤늦은 모듈을 기다리는 시간. 모듈이 다 읽히기 전에는 늘어나는 것이 정상이다
+- 렌더러를 버릴 때는 `dispose()` 만으로 모자란다. three 는 그린 모양, 재질, 그림마다 'dispose' 를 듣고 있어 오래 사는 자료가 버린 렌더러를 붙든다(rooms.js `overhear`)
+- 묶음(static-batch.js)은 `clean()` 이 4초마다 멈춰 섰을 때 치운다. `StaticBatch.left()` 의 sbOut 이 0, sbLive 가 100 에 가까워야 정상
 
 ## 달릴 때 멈칫하던 것 (2026-12-27, 사용자: "bikenyc 처럼 끊김없이")
 - `draw-gate.js`: 처음 보이는 물체의 그림, 정점, 셰이더를 프레임마다 나눠 올리고 준비되면 보인다. 카메라 25m 안과 주인공은 바로, 기다림은 0.7초까지. render.js 의 `gated()` 가 주 화면에서만 켠다. `DrawGate.still()` 은 멈춰 섰을 때만 참이라 급하지 않은 무거운 일(메모리 정리, 땅 그림 다시 올리기)이 이것을 보고 미룬다. `?gate=0`, 점검 tests/drawgatetest.cjs

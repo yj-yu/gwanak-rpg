@@ -386,11 +386,20 @@ function listen(){
   cv.addEventListener("wheel",e=>{e.preventDefault();resume();camDist=Math.max(1.4,Math.min(6,camDist+e.deltaY*0.004));},{passive:false});
 }
 /* 나온 뒤 잠시 있다가 실내용 그래픽 문맥을 통째로 돌려준다. 문맥은 비어 있어도 화면 크기 버퍼와 셰이더를 쥐고 있고, 휴대폰은 문맥 둘을 오래 들고 있으면 먼저 닫힌다. 다시 들어가면 새로 만든다 */
-let retireT=0;
-function retire(){clearTimeout(retireT);retireT=setTimeout(()=>{if(openFlag||!renderer||Object.values(DEFS).some(d=>d._pre&&!d._pre.used))return;
-  const r=renderer,old=cv;renderer=null;camera=null;cv=old.cloneNode(false);cv.width=cv.height=1;old.replaceWith(cv);listen();try{r.dispose();r.forceContextLoss();}catch(e){}},6000);}
+let retireT=0,late=false;
+/* 렌더러는 처음 그리는 모양, 재질, 그림마다 'dispose' 를 듣는다. 가구와 그림은 여러 방이 함께 쓰며 오래 남으므로, 듣던 것을 떼지 않으면 치운 렌더러와 그 문맥이 통째로 매달려 드나들 때마다 하나씩 쌓인다 */
+let ears=[],hearing=0;
+function overhear(r){const P=window.THREE.EventDispatcher.prototype;
+  if(!P.__rooms){P.__rooms=true;const add=P.addEventListener;P.addEventListener=function(t,f){if(hearing&&t==="dispose")ears.push([new WeakRef(this),f]);return add.call(this,t,f);};}
+  for(const k of ["render","compile","initTexture"]){const f=r[k];r[k]=function(...a){hearing++;try{return f.apply(this,a);}finally{hearing--;}};}}
+function retire(wait=6000){clearTimeout(retireT);retireT=setTimeout(()=>{if(openFlag||!renderer)return;
+  // 미리 만들어 두고 들어가지 않은 방은 조금 더 기다렸다가 함께 놓는다
+  const idle=Object.values(DEFS).filter(d=>d._pre&&!d._pre.used);if(idle.length&&!late){late=true;retire(40000);return;}late=false;
+  for(const d of idle){const p=d._pre;d._pre=null;try{dispose(p.room);}catch(e){}}
+  const r=renderer,old=cv;renderer=null;camera=null;cv=old.cloneNode(false);cv.width=cv.height=1;old.replaceWith(cv);listen();try{r.dispose();r.forceContextLoss();}catch(e){}
+  for(const [w,f] of ears)w.deref()?.removeEventListener("dispose",f);ears=[];},wait);}
 function ensureRenderer(){clearTimeout(retireT);if(renderer)return;const TH=window.THREE,low=LOW();
-  renderer=new TH.WebGLRenderer({canvas:cv,antialias:!low,powerPreference:low?"default":"high-performance"});
+  renderer=new TH.WebGLRenderer({canvas:cv,antialias:!low,powerPreference:low?"default":"high-performance"});overhear(renderer);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,low?1.25:2));
   renderer.shadowMap.enabled=!low;renderer.shadowMap.type=TH.PCFSoftShadowMap;
   if(TH.ACESFilmicToneMapping){renderer.toneMapping=TH.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;}
@@ -818,7 +827,7 @@ function visit(def,building){if(!def)return false;
   T(()=>def.onOpen&&def.onOpen());return true;}
 function close(menu=false,door){if(!openFlag)return;openFlag=false;window.__indoor=false;
   if(rafId){cancelAnimationFrame(rafId);rafId=0;}unbind();if(ov)ov.hidden=true;
-  const d=cur;dropView();dispose(ro);ro=null;cur=null;if(renderer)renderer.renderLists&&renderer.renderLists.dispose();if(!window.RoomPreview)retire();
+  const d=cur;dropView();dispose(ro);ro=null;cur=null;if(d?._pre?.used)d._pre=null;/* 만들 때 쓴 것(렌더러까지)을 붙들지 않는다 */if(renderer)renderer.renderLists&&renderer.renderLists.dispose();if(!window.RoomPreview)retire();
   clearTimeout(noteTimer);const b=host;host=null;const g=window.__g;
   if(b&&g?.P.inside===b){if(menu===true)g.renderBuildingCard(b);else g.exitBuilding(door);}
   K.snd("click");T(()=>d&&d.onClose&&d.onClose(false));

@@ -1,15 +1,6 @@
-/* 메모리 줄이기 (mem-diet.js) window.MemDiet
-   같은 것을 두세 벌씩 들고 있던 것을 한 벌로 줄인다. 그리는 결과는 그대로다. 메모와 잰 값은 project/memory/gwanak-perf.md 「메모리」.
-   1) 텍스처: 다 올라가고 한동안 바뀌지 않은 색 그림은 그림칩 안에서 압축한다(tex-pack.js, 1/4).
-   2) 캔버스와 그림 원본: 올라간 뒤에는 비운다. 누가 다시 그리거나 읽으려 하면 그 순간 그림칩에서 읽어 되살린다(부른 쪽은 모른다).
-   3) 정점 배열: 그림칩에 올라가 있는 고정 배열은 자바스크립트 쪽을 놓는다. attribute.array 를 읽으면 그림칩에서 읽어 되살린다.
-      묶음(static-batch.js)이 대신 그리는 메시는 원래 버퍼도 지우고 묶음의 버퍼에서 되살린다(adopt).
-   4) 임시 배열: 건물을 짓는 모듈이 정점을 모으던 일반 배열({p:[],n:[],...})은 BufferGeometry 로 옮긴 뒤 비운다.
-      다 지은 뒤에도 읽어야 하는 배열은 MemDiet.keep(배열) 로 뺀다. 고리를 거치지 않는 배열은 MemDiet.scrap(배열, ...) 으로 알려 준다.
-   기본은 네 가지를 모든 기기에서 켠다(2026-12-27 사용자: "아이폰 뿐 아니라 모든데서 가벼워지도록"). 운영체제는 그래픽 메모리를 언제든 거둬 갈 수 있다(context lost). 그때 제자리에서 되살리려면 원본이 어딘가에 있어야 하므로
-   기기 저장소(IndexedDB)에 다 적힌 것만 놓는다. 1)은 기기가 압축을 바로 읽는지 처음에 스스로 시험해 보고, 다르면 쓰지 않는다.
-   저장소를 못 쓰면 그림 원본은 유지하고 가벼운 기기의 정점은 작업자가 무손실 압축한다. 마지막 사본은 놓지 않는다.
-   페이지를 스스로 다시 읽지 않는다. ?diet=0 끄기, ?diet=1 모두 켜기(시험용), ?diet=tex,canvas,geo,scrap 가운데 골라 켜기. stats() 로 줄인 양을 본다. 점검 tests/memdiettest.js, 재기 tests/memory.cjs */
+/* MemDiet. 그림과 정점의 마지막 복구 사본은 유지한다. 저장소를 못 쓰면
+   그림은 그대로 두고 저사양 기기의 정점은 무손실 압축한다. keep 배열은 비우지 않는다.
+   설정과 복구 절차는 project/memory/gwanak-perf.md, 검사 tests/memdiettest.js */
 (function(){
 "use strict";
 const T=window.THREE,QS=new URLSearchParams(location.search),opt=QS.get("diet"),on=k=>opt===null||opt==="1"||opt.split(",").includes(k);
@@ -60,6 +51,7 @@ const hold=(m,x)=>{let b=m.get(x);if(!b)m.set(x,b={n:0,dead:null,owner:resident}
 if(LEAN&&QS.get("mobtex")!=="full"){const gp=C2.getParameter,cap=(window.BlackBox?.safe||0)>1?256:512;C2.getParameter=function(k){const v=gp.call(this,k);return k===0x0D33&&isMain(this)?Math.min(v,cap):v;};}
 
 /* ───────── 그리기 상태를 그대로 두고 읽기 ───────── */
+const deadP=new WeakSet();{const o=C2.deleteProgram;C2.deleteProgram=function(p){if(p)deadP.add(p);return o.call(this,p);};}
 function guarded(fn,upload=false){
   // Upload touches only texture unit 0 and pixel unpack state. In particular
   // a material can have deleted its program while the program is still bound.
@@ -76,7 +68,7 @@ function guarded(fn,upload=false){
   const g=gl,q=k=>g.getParameter(k),caps=[0x0BE2,0x0B71,0x0B44,0x0C11,0x0B90,0x8037,0x809E].map(k=>[k,g.isEnabled(k)]),s={prog:q(0x8B8D),vao:q(0x85B5),df:q(0x8CA6),rf:q(0x8CAA),vp:q(0x0BA2),cm:q(0x0C23),at:q(0x84E0),pp:q(0x88ED),pu:q(0x88EF)},px=[0x9240,0x9241,0x0CF5,0x0CF2,0x0CF3,0x0CF4,0x806E,0x806D,0x0D05,0x0D02,0x0D03,0x0D04].map(k=>[k,q(k)]),u=[];
   for(let i=0;i<3;i++){g.activeTexture(0x84C0+i);u.push([q(0x8069),q(0x8C1D),q(0x8919)]);g.bindSampler(i,null);}
   try{return fn();}finally{for(let i=0;i<3;i++){g.activeTexture(0x84C0+i);g.bindTexture(0x0DE1,u[i][0]);g.bindTexture(0x8C1A,u[i][1]);g.bindSampler(i,u[i][2]);}
-    g.activeTexture(s.at);g.bindBuffer(0x88EB,s.pp);g.bindBuffer(0x88EC,s.pu);for(const [k,v] of px)g.pixelStorei(k,v);for(const [k,v] of caps)v?g.enable(k):g.disable(k);g.colorMask(...s.cm);if(q(0x8B8D)!==s.prog)g.useProgram(s.prog&&g.isProgram(s.prog)?s.prog:null);g.bindVertexArray(s.vao);g.bindFramebuffer(0x8CA9,s.df);g.bindFramebuffer(0x8CA8,s.rf);g.viewport(...s.vp);}
+    g.activeTexture(s.at);g.bindBuffer(0x88EB,s.pp);g.bindBuffer(0x88EC,s.pu);for(const [k,v] of px)g.pixelStorei(k,v);for(const [k,v] of caps)v?g.enable(k):g.disable(k);g.colorMask(...s.cm);if(q(0x8B8D)!==s.prog)g.useProgram(s.prog&&!deadP.has(s.prog)&&g.isProgram(s.prog)?s.prog:null);g.bindVertexArray(s.vao);g.bindFramebuffer(0x8CA9,s.df);g.bindFramebuffer(0x8CA8,s.rf);g.viewport(...s.vp);}
 }
 const readTex=b=>{const a=b.a,w=a.w,h=a.h;return guarded(()=>window.TexPack.read(b.tex,w,h,a.f===0x8C43,a.t,b.layer||0,0));};
 function flipRows(d,w,h){const n=w*4,t=new Uint8Array(n);for(let y=0;y<h>>1;y++){const a=y*n,b=(h-1-y)*n;t.set(d.subarray(a,a+n));d.copyWithin(a,b,b+n);d.set(t,b);}return d;}
@@ -154,10 +146,11 @@ function thaw(c,why){
   for(const k in h.st)try{x[k]=h.st[k];}catch(e){}x.setTransform(h.m);h.drop();const r=h.b.rec;r.hot=(r.hot||0)+1;r.at=now();r.done=false;}
 
 /* ───────── 텍스처 살피기 ───────── */
-const recs=new Set(),recOf=new WeakMap();
+const recs=new Set(),recOf=new WeakMap(),packBy=new WeakMap();// packBy: 그림(Source) → 압축을 맡은 기록. 같은 그림을 여러 텍스처가 나눠 쓰면 그림칩의 자리도 하나다
 {const d=Object.getOwnPropertyDescriptor(T.Texture.prototype,"needsUpdate");Object.defineProperty(T.Texture.prototype,"needsUpdate",{configurable:true,enumerable:d.enumerable,get(){return undefined;},set(v){if(v===true)touch(this);d.set.call(this,v);}});}
 function touch(t){let r=recOf.get(t);if(!r){r={t:new WeakRef(t),n:0,at:0,tex:null};recOf.set(t,r);recs.add(r);}r.n++;r.at=now();r.done=false;{const c=t.source?.data;if(c instanceof HTMLCanvasElement)srcOf.set(c,r.t);}if(r.n>12&&r.at-r.t0<9e5)r.busy=true;if(r.n===1)r.t0=r.at;
   // 압축한 뒤에 새 그림이 온다: 자리를 원래 형식으로 되돌려 둔다
+  {const q=t.source&&packBy.get(t.source);if(q&&q!==r&&q.tex&&window.TexPack?.packed.has(q.tex)&&gl&&!filling&&!gl.isContextLost()){const c=t.source.data;if(c&&held.has(c))thaw(c,"redraw");guarded(()=>TexPack.unpack(q.tex),true);q.done=false;q.at=r.at;q.n++;q.busy=q.n>3;}}
   if(r.tex&&window.TexPack?.packed.has(r.tex)&&gl&&!filling&&!gl.isContextLost()){const c=t.source?.data;if(c&&held.has(c))thaw(c,"redraw");guarded(()=>TexPack.unpack(r.tex),true);r.busy=r.n>3;}}
 const live=o=>o&&typeof o==="object";
 // The finalizer must not close over the object whose accessor it releases.
@@ -273,8 +266,8 @@ function look(r){
   const a=alloc.get(tex);r.tex=tex;if(!a){r.done=true;return;}
   const color=a.f===0x8C43||t.userData.pack===true||t.source.data instanceof HTMLCanvasElement||t.source.data instanceof HTMLImageElement||a.t===0x8C1A&&a.f===0x8058&&t.userData.pack!==false;
   if(on("tex")&&packOK&&!a.fixed&&!r.busy&&color&&linear(t)&&t.userData.pack!==false&&!TexPack.packed.has(tex)){
-    if(packing>=(fast?12:4))return;packing++;r.wait=true;const v=t.version;
-    TexPack.pack({tex,target:a.t,w:a.w,h:a.h,layers:a.d,levels:a.n,srgb:a.f===0x8C43,alive:()=>{const q=r.t.deref();return q&&q.version===v&&R.properties.get(q).__webglTexture===tex;}}).then(n=>{packing--;r.wait=false;if(n){r.done=true;if(on("canvas"))letGo(r,t,tex,a);}else r.at=now();});return;}
+    if(packing>=(fast?12:4))return;packing++;r.wait=true;const v=t.version,S=t.source,sv=S.version;packBy.set(S,r);
+    TexPack.pack({tex,target:a.t,w:a.w,h:a.h,layers:a.d,levels:a.n,srgb:a.f===0x8C43,alive:()=>{const q=r.t.deref();return q&&q.version===v&&S.version===sv&&R.properties.get(q).__webglTexture===tex;}}).then(n=>{packing--;r.wait=false;if(n){r.done=true;if(on("canvas"))letGo(r,t,tex,a);}else r.at=now();});return;}
   r.done=true;if(on("canvas")&&window.TexPack&&!r.busy)letGo(r,t,tex,a);
 }
 
@@ -682,13 +675,27 @@ function bufferHandle(o,buf,n,K){
 // Only lean clients drain stuck. On desktop the last holder releases directly.
 const hang=(o,buf)=>{const d=hold(backB,buf);if(LEAN)backB.get(buf).o=new WeakRef(o);return d;};
 /* 묶음이 이 모양을 갖고 있을 때: 되살리는 함수를 묶음 쪽 것으로 바꾼다. read: {이름: () => 배열} */
-API.adopt=(g,read)=>{if(!on("geo"))return false;const buffers=resident;for(const k in read){const a=k==="index"?g.index:g.attributes[k];if(!a||a.isInterleavedBufferAttribute)continue;
+API.adopt=(g,read)=>{if(!on("geo"))return false;const buffers=resident;for(const k in read){read[k].batch=true;const a=k==="index"?g.index:g.attributes[k];if(!a||a.isInterleavedBufferAttribute)continue;
     // 압축 중이거나 압축본만 남은 모양은 그림칩에 넘기지 않는다.
     const s=slim.get(a);if(pend.get(a)===1||s?.packed)continue;
     if(s){if(s.drop){s.drop();s.drop=null;untrack(s);trackA(a,s);}s.read=read[k];}
-    else if(a.array.byteLength>=SMALL)keepA(a,a.array,()=>buffers===resident&&{read:read[k],drop:null});
+    else if(a.array.byteLength>=SMALL){
+      keepA(a,a.array,()=>buffers===resident&&{read:read[k],drop:null});
+      const j=pend.get(a);if(j&&j!==1)j.batch=true;
+    }
   }ST.adopt=(ST.adopt||0)+1;return true;};
 
+// Before retiring a batch, cancel pending handoffs and wake its attributes
+// through the same path that unregisters the restoration entry.
+API.unadopt=g=>{
+  for(const a of [...Object.values(g.attributes),g.index]){
+    if(!a||a.isGLBufferAttribute)continue;
+    const j=pend.get(a);if(j&&j!==1&&j.batch)j.how=()=>null;
+    if(!slim.get(a)?.read.batch)continue;
+    wakeA(a);
+    if(LEAN&&!slim.has(a)&&!inQ.has(a)){inQ.add(a);foldQ.push(new WeakRef(a));}
+  }
+};
 /* ───────── 임시 배열 비우기 ───────── */
 const spy=QS.has("dietlog")?new Proxy(Array.prototype,{get(t,k,r){if(typeof k==="string"&&k!=="constructor"){const w="read-after-scrap "+(/^\d+$/.test(k)?"[n]":k)+" "+caller();ST.woke[w]=(ST.woke[w]||0)+1;}return Reflect.get(t,k,r);}}):null;
 const heap=[],kept=new WeakSet();API.keep=(...a)=>{for(const x of a)kept.add(x);return a[0];};

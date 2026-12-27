@@ -1,11 +1,6 @@
-/* 움직이지 않는 메시 묶어 그리기 (static-batch.js) window.StaticBatch
-   건물, 산비탈, 길, 옹벽처럼 재질은 같은데 메시가 따로인 것 수백 개를 재질마다 그리기 호출 하나로 줄인다.
-   - 원래 메시는 씬에 그대로 둔다. 광선 검사, 켜고 끄기(DistVis, visible), 다른 카메라(사진, 초상화)는 원래 메시를 쓴다. 주 카메라와 그 그림자에서만 숨고 묶음이 대신 그린다.
-   - 정점은 물체마다 제자리 좌표로 두고 자리 행렬은 텍스처에서 읽는다. 그래서 position 이나 modelMatrix 를 쓰는 다른 모듈의 셰이더 고리가 그대로 맞는다.
-   - 재질은 원래 재질을 원형(prototype)으로 삼은 변형이라 색, 밝기, 텍스처를 바꾸면 바로 따라간다.
-   - 물체가 움직이거나, 모양이나 재질이 바뀌거나, 가까운 창 때문에 인덱스를 다시 쓰면 그 물체만 원래 메시로 돌아가 스스로 그린다.
-   - 만들기는 프레임마다 몇 밀리초씩, 그림칩에 올리는 양도 나눠서 한다. 셰이더는 미리 컴파일한 뒤에 바꿔 끼운다.
-   ?batch=0 끄기. API: stats(), scan(), release(mesh). 점검 tests/static-batchtest.js, 메모 project/memory/gwanak-perf.md */
+/* StaticBatch. 고정 메시를 재질별로 모아 주 카메라와 그림자에만 쓴다.
+   다른 시점과 광선 검사는 원본을 쓰고, 움직이거나 교체된 물체는 즉시 돌려준다.
+   project/memory/gwanak-perf.md, tests/static-batchtest.cjs */
 (function(){
 "use strict";
 const T=window.THREE,QS=new URLSearchParams(location.search);
@@ -42,7 +37,9 @@ function eligible(o){
 // 그리기 직전 고리가 같은 함수인 것끼리는 묶어도 된다(묶음에서 한 번만 부른다)
 const hooks=new Map(),hookId=f=>{if(f===base.onBeforeRender)return 0;let i=hooks.get(f);if(!i)hooks.set(f,i=hooks.size+1);return i;};
 const upright=e=>{const a=e[0]*e[0]+e[1]*e[1]+e[2]*e[2],b=e[4]*e[4]+e[5]*e[5]+e[6]*e[6],c=e[8]*e[8]+e[9]*e[9]+e[10]*e[10],m=Math.max(a,b,c)||1;return Math.abs(a-b)<m*1e-3&&Math.abs(b-c)<m*1e-3;};
-const shown=o=>{for(let p=o;p;p=p.parent){if(p.visible===false)return false;if(p===G.scene)return true;}return false;};
+// 씬에서 빠진 물체(외관이 바뀌어 치운 건물 등)는 보이지 않는다. 맨 위가 씬인지까지 본다
+const inScene=o=>{while(o.parent)o=o.parent;return o===G.scene;};
+const shown=o=>{let q=o;for(let p=o;p;p=p.parent){if(p.visible===false)return false;q=p;}return q===G.scene;};
 // Near windows only hide the end of this range. Copy the whole range once.
 const capacity=q=>q.__flatCount??q.count;
 
@@ -117,6 +114,8 @@ class Group{
   constructor(key,mat,names,receive,order){this.order0=order||0;this.key=key;this.src=mat;this.names=names;this.receive=receive;this.items=[];this.ready=false;this.main={s:new Int32Array(64),c:new Int32Array(64),n:0,tri:0};this.shade={s:new Int32Array(64),c:new Int32Array(64),n:0,tri:0};}
   /* 여러 프레임에 걸쳐 복사한다. 도중에 임시 모양이 교체돼도 처음 고른 모양만 읽는다. */
   *build(){
+    // 묶는 사이에 모양이 바뀌거나 치워진 물체가 섞이면 그만둔다(모아서 다시 묶는다)
+    const fresh=()=>{for(const it of this.items){const o=it.r.o,g=o.geometry;if(g!==it.r.g||!inScene(o)||this.names.some(k=>!g.attributes[k]))throw Object.assign(new Error("바뀜"),{changed:true});}};fresh();
     let nv=0,ni=0;
     for(const it of this.items){// 이 재질이 쓰는 정점만 골라 번호를 다시 매긴다
       const g=it.r.g,ix=g.index?.array,n0=g.attributes.position.count,end=Math.min(it.start+it.count,ix?ix.length:n0);it.count=Math.max(0,end-it.start);
@@ -128,7 +127,7 @@ class Group{
       it.vb=nv;it.ib=ni;nv+=it.nv;ni+=it.count;
       if(performance.now()>API._until)yield;
     }
-    this.nv=nv;this.ni=ni;if(nv>MAXV)throw new Error("정점이 너무 많음 "+nv);const f=this.items[0].r.g.attributes,geo=this.geo=new T.BufferGeometry(),bufs=[];
+    fresh();this.nv=nv;this.ni=ni;if(nv>MAXV)throw new Error("정점이 너무 많음 "+nv);const f=this.items[0].r.g.attributes,geo=this.geo=new T.BufferGeometry(),bufs=this.bufs=[];
     const make=(k,size,type,bytes,norm)=>{const b=gl.createBuffer();gl.bindBuffer(COPY,b);gl.bufferData(COPY,nv*size*bytes,gl.STATIC_DRAW);const a=new T.GLBufferAttribute(b,type,size,bytes,nv);a.normalized=norm;a.array={constructor:Object};geo.setAttribute(k,a);bufs.push(b);return b;};
     const GLT={Float32Array:5126,Int8Array:5120,Uint8Array:5121,Uint8ClampedArray:5121,Int16Array:5122,Uint16Array:5123,Int32Array:5124,Uint32Array:5125},out={};
     for(const k of this.names){const a=f[k],q=kindOf(k,a,this.items[0].r.g);
@@ -145,7 +144,7 @@ class Group{
     const ia=new T.GLBufferAttribute(ib,IT,1,ISZ,ni);ia.array={constructor:Object};geo.index=ia;geo.setDrawRange(0,0);geo.boundingSphere=new T.Sphere(new T.Vector3(),1e6);geo.boundingBox=new T.Box3();this.bufs=bufs;this.out=out;this.ib=ib;yield;
     let sent=0;const push=(b,at,data)=>{gl.bindBuffer(COPY,b);gl.bufferSubData(COPY,at,data);sent+=data.byteLength;};
     for(let n=0;n<this.items.length;n++){
-      const it=this.items[n],g=it.r.g,from=it.from||0,use=it.use,N=it.nv;
+      if((n&15)===0)fresh();const it=this.items[n],g=it.r.g,from=it.from||0,use=it.use,N=it.nv;
       for(const k of this.names){
         const a=g.attributes[k],z=a.itemSize,src=a.array,o=out[k];let sq=null;
         if(o.q==="p"){const lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];for(let v=0;v<N;v++){const s=(use?use[v]:from+v)*3;for(let c=0;c<3;c++){const x=src[s+c];if(x<lo[c])lo[c]=x;if(x>hi[c])hi[c]=x;}}
@@ -356,7 +355,7 @@ function* scan(){
   for(const [k,f,part] of lots){let q=0;while(groups.has(k+"#"+q))q++;const g=new Group(k+"#"+q,f.mat,f.names,f.receive,f.order);g.hook=f.hook;
     for(const [o,s,c,gi] of part){let r=seen.get(o);if(!r){r=record(o);seen.set(o,r);}const it=new Item(r,s,c,gi);r.parts.push(it);it.g=g;g.items.push(it);}
     groups.set(g.key,g);made.push(g);}
-  for(const g of made){try{yield* g.build();root.add(g.mesh);g.ready=true;}catch(e){console.warn("[static-batch]",e);API.fail=String(e.stack);g.failed=true;}yield;}
+  for(const g of made){try{yield* g.build();root.add(g.mesh);g.ready=true;}catch(e){if(!e.changed){console.warn("[static-batch]",e);API.fail=String(e.stack);}g.failed=true;API.failed=(API.failed||0)+1;g.drop();/* 다른 묶음에 걸치지 않은 것은 다음 살피기 때 다시 묶는다 */for(const it of g.items){const r=it.r;if(r.parts.length===1&&(e.changed||!r.o.__sbTry)){if(!e.changed)r.o.__sbTry=1;seen.delete(r.o);}}}yield;}
   for(const g of made)for(const it of g.items){const r=it.r;if(r.can!==undefined)continue;r.can=!r.dead&&r.parts.every(p=>p.g.ready)&&still(r)&&matches(r);if(r.can){meshes.add(r);remember(r.o);r.vis=shown(r.o);}else r.dead=true;}
   API.groups=[...groups.values()];sx=1e9;
 }
@@ -370,6 +369,12 @@ function pump(){
   }
   gl.bindBuffer(COPY,null);busy=false;
 }
+/* 묶음 치우기: 물체가 씬에서 빠진 지 30초가 지나면 놓고, 남은 것이 없는 묶음은 지운다. 남은 것이 4할이 안 되면 풀어서 다시 묶는다 */
+function clean(){
+  const t=performance.now();for(const r of meshes){if(inScene(r.o)){r.out=0;if(r.dead&&r.parts.every(p=>!groups.has(p.g.key)||p.g.gone))meshes.delete(r);continue;}if(!r.out)r.out=t;else if(t-r.out>30000){veil(r,false);r.dead=true;meshes.delete(r);if(seen.get(r.o)===r)seen.delete(r.o);}}
+  let n=0;for(const g of API.groups.slice()){if(!g.ready||!g.nv)continue;let live=0;for(const it of g.items)if(!it.r.dead)live+=it.nv;
+    if(live>g.nv*.4||live&&g.nv<3000)continue;if(live){for(const it of g.items){const r=it.r;if(r.dead)continue;veil(r,false);r.dead=true;meshes.delete(r);seen.delete(r.o);}}
+    for(const it of g.items)window.MemDiet?.unadopt?.(it.r.g);g.gone=true;g.drop();API.cleaned=(API.cleaned||0)+1;if(++n>=3)break;}}
 /* 여럿이 나눠 쓰는 모양과 속성: 쓰는 쪽이 모두 묶음으로 넘어갔으면 원래 버퍼를 내린다. 하나라도 스스로 그리면 두어야 한다(위 sweep) */
 // Only a new admission can make another shared buffer eligible. Stay
 // pending while its upload or the single-owner queue is still running.
@@ -397,11 +402,12 @@ function sweepShared(){
     gone.add(g);g.dispose();n++;
   }
   API.shed=(API.shed||0)+n;}
-setInterval(()=>{if(sharedDue&&root&&!API.off&&!jobs.length&&!trash.length&&(window.DrawGate?.still?.()??true))sweepShared();},4000);
+setInterval(()=>{if(root&&!API.off&&!jobs.length&&!trash.length&&(window.DrawGate?.still?.()??true)){if(API.groups.length)clean();if(sharedDue)sweepShared();}},4000);
 API.scan=()=>{if(root&&!API.off&&!scanning){scanning=true;jobs.push(scan());}};
 /* 로딩 화면 뒤에서 한꺼번에 묶는다(index.html settle). 본 장면을 아직 그리지 않으므로 자리 살피기도 직접 돌린다. 끝났으면 true */
 let pass=0;API.finish=()=>{if(!root||API.off)return true;if(jobs.length)return false;if(pass<3){pass++;G.scene.updateMatrixWorld();API.scan();return false;}G.camera.updateMatrixWorld();frame=1;for(let i=0;i<8;i++)tick();const t=performance.now();while(trash.length&&performance.now()-t<25)sweep();return !trash.length;};
 Object.defineProperty(API,"pending",{get:()=>jobs.length});
+API.left=()=>{let out=0,dead=0;for(const r of meshes){if(!inScene(r.o))out++;if(r.dead)dead++;}let nv=0,live=0;for(const g of API.groups){nv+=g.nv||0;for(const it of g.items)if(!it.r.dead&&inScene(it.r.o))live+=it.nv||0;}return {sbOut:out,sbDead:dead,sbLive:Math.round(live/(nv||1)*100)};};// 점검용: 씬에서 빠졌는데 쥐고 있는 것, 묶음 가운데 아직 쓰는 비율(%)
 API.stats=()=>{let veiled=0;for(const r of meshes)if(r.on)veiled++;return {md:!!MD,groups:API.groups.filter(g=>g.ready).length,meshes:meshes.size,veiled,items:API.groups.reduce((a,g)=>a+g.items.length,0),vertices:API.groups.reduce((a,g)=>a+(g.nv||0),0),main:API.groups.reduce((a,g)=>a+g.main.n,0),shadow:API.groups.reduce((a,g)=>a+g.shade.n,0),busy:jobs.length};};
 function start(){
   G=window.__g;R=G?.renderer;if(!R||!G.scene||!G.camera)return false;if(!R.capabilities.isWebGL2){API.off=true;return true;}

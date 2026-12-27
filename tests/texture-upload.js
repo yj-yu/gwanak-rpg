@@ -4,7 +4,7 @@
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=require("playwright");
 const src=fs.readFileSync("mem-diet.js","utf8");
-const i=src.indexOf("function guarded("),j=src.indexOf("const readTex=",i);
+const i=src.indexOf("const deadP="),j=src.indexOf("const readTex=",i);
 assert(i>0&&j>i);
 (async()=>{
   const browser=await chromium.launch({args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
@@ -13,7 +13,7 @@ assert(i>0&&j>i);
     const run=await page.evaluate(source=>{
       const gl=document.createElement("canvas").getContext("webgl2");
       if(!gl)throw Error("WebGL2 unavailable");
-      const guarded=new Function("gl",source+"\nreturn guarded;")(gl);
+      const guarded=new Function("gl","C2",source+"\nreturn guarded;")(gl,WebGL2RenderingContext.prototype);
       function program(){
         const p=gl.createProgram();
         for(const [k,body] of [[gl.VERTEX_SHADER,"void main(){gl_Position=vec4(1.0);}"],

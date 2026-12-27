@@ -106,6 +106,8 @@ P.ready=()=>{if(!prog)return false;if(U)return true;const e=gl.getExtension("KHR
   unpackPlain();lut=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,lut);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32UI,256,1);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,1,gl.RGBA_INTEGER,gl.UNSIGNED_INT,table());gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
   samp=[gl.LINEAR,gl.LINEAR_MIPMAP_NEAREST].map(f=>{const s=gl.createSampler();gl.samplerParameteri(s,gl.TEXTURE_MIN_FILTER,f);gl.samplerParameteri(s,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.samplerParameteri(s,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.samplerParameteri(s,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return s;});
   return true;};
+// 안 쓰는 쪽 자리에 종류가 다른 그림(정수, 그림자)이 남아 있으면 그리기가 통째로 취소되고 깨진 그림이 압축본으로 들어간다. 비워 둔다
+function spare(u){gl.activeTexture(gl.TEXTURE0+(1-u));gl.bindTexture(u?gl.TEXTURE_2D:gl.TEXTURE_2D_ARRAY,null);gl.bindSampler(1-u,null);}
 function unpackPlain(){gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER,null);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_ROW_LENGTH,0);gl.pixelStorei(gl.UNPACK_SKIP_ROWS,0);gl.pixelStorei(gl.UNPACK_SKIP_PIXELS,0);gl.pixelStorei(gl.UNPACK_IMAGE_HEIGHT,0);gl.pixelStorei(gl.UNPACK_SKIP_IMAGES,0);}
 function plain(){for(const k of [gl.BLEND,gl.DEPTH_TEST,gl.CULL_FACE,gl.SCISSOR_TEST,gl.STENCIL_TEST,gl.POLYGON_OFFSET_FILL,gl.SAMPLE_ALPHA_TO_COVERAGE])gl.disable(k);gl.colorMask(true,true,true,true);gl.bindVertexArray(vao);}
 const up4=v=>Math.max(4,Math.ceil(v/4)*4),sz=(v,l)=>Math.max(1,v>>l);
@@ -129,7 +131,7 @@ let used=0;setInterval(()=>{if(rt&&gl&&!P.jobs.length&&performance.now()-used>60
 function draw(J,budget){const t0=performance.now();used=t0;if(!rt)canvasRT();
 
   if(!J.pbo)begin(J);
-  gl.useProgram(prog);plain();gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,lut);gl.bindSampler(2,null);const u=J.arr?1:0;gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(J.target,J.tex);gl.bindSampler(u,samp[J.levels>1?1:0]);
+  gl.useProgram(prog);plain();gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,lut);gl.bindSampler(2,null);const u=J.arr?1:0;spare(u);gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(J.target,J.tex);gl.bindSampler(u,samp[J.levels>1?1:0]);
   gl.uniform1i(U.uT,0);gl.uniform1i(U.uA,1);gl.uniform1i(U.uL,2);gl.uniform1i(U.uSrgb,J.srgb?1:0);gl.uniform1i(U.uArr,J.arr?1:0);gl.uniform1i(U.uFit,J.fit?1:0);
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,rt,0);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,J.pbo);gl.pixelStorei(gl.PACK_ROW_LENGTH,0);gl.pixelStorei(gl.PACK_ALIGNMENT,4);gl.pixelStorei(gl.PACK_SKIP_ROWS,0);gl.pixelStorei(gl.PACK_SKIP_PIXELS,0);
   while(budget>0&&J.l<J.levels){
@@ -153,7 +155,7 @@ P.unpack=tex=>{const p=P.packed.get(tex);if(!p||!gl)return false;P.packed.delete
 /* 그림칩에 있는 그림을 읽어 온다(그 자리에서 기다린다). 줄 순서는 텍스처 그대로 */
 P.read=(tex,w,h,srgb,target,layer=0,lod=0)=>{
   if(!view){view=make(VS,VIEW);VU=uni(view);}if(!vao)vao=gl.createVertexArray();const f=gl.createFramebuffer(),t=gl.createTexture(),arr=target===gl.TEXTURE_2D_ARRAY,out=new Uint8Array(w*h*4);
-  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h);gl.useProgram(view);plain();gl.activeTexture(gl.TEXTURE0+(arr?1:0));gl.bindTexture(target||gl.TEXTURE_2D,tex);
+  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h);gl.useProgram(view);plain();spare(arr?1:0);gl.activeTexture(gl.TEXTURE0+(arr?1:0));gl.bindTexture(target||gl.TEXTURE_2D,tex);
   gl.uniform1i(VU.uT,0);gl.uniform1i(VU.uA,1);gl.uniform1i(VU.uLayer,layer);gl.uniform1i(VU.uLod,lod);gl.uniform1i(VU.uArr,arr?1:0);gl.uniform1i(VU.uSrgb,srgb?1:0);
   gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);gl.viewport(0,0,w,h);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.pixelStorei(gl.PACK_ALIGNMENT,4);gl.pixelStorei(gl.PACK_ROW_LENGTH,0);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,out);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(f);gl.deleteTexture(t);return out;};

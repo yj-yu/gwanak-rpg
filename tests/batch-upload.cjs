@@ -22,7 +22,7 @@ function upload(src,sets){
     }
   };
   const Group=new Function("gl","T","window",`
-    const API={_until:0};
+    const API={_until:0},inScene=()=>true;
     ${take("const COPY=", "const BYTES=")}
     ${take("const BYTES=","// 한 번에")}
     ${take("const AR=","const DECAL=")}
@@ -35,7 +35,7 @@ function upload(src,sets){
     const group=new Group("",null,Object.keys(shapes[0].attributes).sort());
     for(const g of shapes){
       for(const a of [...Object.values(g.attributes),g.index])if(a)original.add(a.array.buffer);
-      const it={r:{g,parts:[]},start:0,count:g.index?.count||g.attributes.position.count};
+      const it={r:{o:{geometry:g},g,parts:[]},start:0,count:g.index?.count||g.attributes.position.count};
       it.r.parts.push(it);group.items.push(it);
     }
     for(const unused of group.build())yields++;

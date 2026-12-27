@@ -1552,7 +1552,7 @@ function close(){
   if(ov)ov.hidden=true;
   K.snd("click");
   // 나오면 방의 모양과 그림을 놓는다. 다시 들어가면 새로 짓는다
-  setTimeout(()=>{if(openFlag||!renderer)return;for(const id in built){const seen=new Set();built[id].scene.traverse(o=>{o.geometry?.dispose();for(const m of [].concat(o.material||[])){if(seen.has(m))continue;seen.add(m);for(const k in m)if(m[k]?.isTexture)m[k].dispose();m.dispose();}});}built={};renderer.renderLists.dispose();},4000);
+  setTimeout(()=>{if(openFlag||!renderer)return;for(const id in built){const seen=new Set();built[id].scene.traverse(o=>{o.geometry?.dispose();for(const m of [].concat(o.material||[])){if(seen.has(m))continue;seen.add(m);for(const k in m)if(m[k]?.isTexture)m[k].dispose();m.dispose();}});}built={};renderer.renderLists.dispose();renderer.setSize(1,1,false);/* 화면 크기 버퍼도 놓는다. 열 때 resize 가 되돌린다 */},4000);
 }
 API.close=close;
 
