@@ -6,7 +6,7 @@
    retaining-walls.js(부팅 때): roads.js 평평한 바닥(RoadSmoothPads)에 석축 안쪽으로 3.4m 들인 다각형을 넣는다.
      평지는 다각형 밖 2m까지 이어지고 그 바깥 경사는 석축 몸체 속에 묻힌다. 석축 바깥 면은 지형 칸 사이 흙 쐐기를 덮도록 0.45m 내민다.
    이 파일(첫 화면 뒤 쉬는 틈, idle-mods.js): 첫 화면 내려받기 크기를 늘리지 않으려고 나눴다.
-   - 그리기 호출 2: 석축(할석 쌓기 캔버스 텍스처 한 장), 정점색 묶음(아스팔트 주차면, 주차선, 가드레일 기둥과 W빔).
+   - 석축, 차도 재질을 같이 쓰는 주차면과 주차선, 부품 상자로 교체할 가드레일을 나눠 그린다.
    - 충돌: __g.buildingAt 감싸기. 석축 선에서 도로 쪽 0.1m부터 안쪽 0.9m 띠를 걷기(pad 0)에서 막는다. 주차장 입구는 석축 높이가 0에 가까워지는 동쪽 끝.
    - 데스크톱 900m, 휴대폰 560m 밖이면 숨긴다. */
 (function(){
@@ -45,7 +45,12 @@ function build(G){const t0=performance.now();const T=THREE,sH=(x,z)=>Roads.surfa
     const nrm=(u,w2)=>[u*ca-w2*sa,0,u*sa+w2*ca];
     cquad(v[0],v[4],v[5],v[1],nrm(0,-1),color);cquad(v[2],v[6],v[7],v[3],nrm(0,1),color);
     cquad(v[1],v[5],v[6],v[2],nrm(1,0),color);cquad(v[3],v[7],v[4],v[0],nrm(-1,0),color);};
-  const STEEL=col("#c4cbd0"),STEEL2=col("#9ea7ad"),ASPH=col("#55585a"),LINE=col("#e6e4dc"),CAP=col("#d6d3cc");
+  // Carry the street surface across the driveway joint. The aggregate is
+  // dark in linear space, so compensate the paint and coping in vertex colour.
+  const asphalt=Roads.surfaceMaterials?.asphalt;
+  const tint=(hex,k)=>col(hex).map(v=>asphalt?v*k:v);
+  const STEEL=col("#c4cbd0"),STEEL2=col("#9ea7ad"),ASPH=asphalt?[1,1,1]:col("#55585a");
+  const LINE=tint("#e6e4dc",7.5),CAP=tint("#d6d3cc",5);
   // 위 주차면의 끝부터 길까지 내려오는 한 차 폭의 진입판. 그린 두 삼각형으로
   // 발밑도 보간해 지형 격자의 턱이나 대각선 반대쪽의 높이가 끼어들지 않게 한다.
   function driveway(S,a,b,inner){
@@ -100,7 +105,7 @@ function build(G){const t0=performance.now();const T=THREE,sH=(x,z)=>Roads.surfa
       // 바깥 면: 아래는 땅 속 0.45m, 위는 갓돌 밑
       quad(SP,SU,SN,SI,[a[0],ga,a[1]],[b[0],gb,b[1]],[b[0],tb,b[1]],[a[0],ta,a[1]],[nx,0,nz],[u0,(ga-ta)/1.6,u1,(gb-tb)/1.6,u1,0,u0,0]);
       // 갓돌 윗면과 안쪽 면(평지 위로 0.12m)
-      cquad([a[0],ta,a[1]],[b[0],tb,b[1]],[ib[0],top(ib),ib[1]],[ia[0],top(ia),ia[1]],[0,1,0],CAP);// 갓돌: 다듬은 밝은 돌 한 색
+      cquad([a[0],ta,a[1]],[ia[0],top(ia),ia[1]],[ib[0],top(ib),ib[1]],[b[0],tb,b[1]],[0,1,0],CAP);// 갓돌: 다듬은 밝은 돌 한 색
       quad(SP,SU,SN,SI,[ib[0],lv(ib[0])-.3,ib[1]],[ia[0],lv(ia[0])-.3,ia[1]],[ia[0],top(ia),ia[1]],[ib[0],top(ib),ib[1]],[-nx,0,-nz],[u1,0,u0,0,u0,.26,u1,.26]);
       maxH=Math.max(maxH,ha,hb);run+=seg;wallM+=seg;
       // 가드레일: 2m마다 기둥, 도로 쪽으로 W빔 두 줄 무늬. 주차면 기울기를 따라간다.
@@ -139,9 +144,22 @@ function build(G){const t0=performance.now();const T=THREE,sH=(x,z)=>Roads.surfa
   }
   const geo=(P,Nn,I,U,C)=>{const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(P,3));g.setAttribute("normal",new T.Float32BufferAttribute(Nn,3));if(U)g.setAttribute("uv",new T.Float32BufferAttribute(U,2));if(C)g.setAttribute("color",new T.Float32BufferAttribute(C,3));g.setIndex(I);g.computeBoundingSphere();return g;};
   const stone=new T.Mesh(geo(SP,SN,SI,SU),new T.MeshLambertMaterial({map:stoneTexture(),side:T.DoubleSide}));
-  const misc=new T.Mesh(geo(CP,CN,CI,null,CC),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
+  const metal=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  const lot=geo(CP,CN,CI,null,CC);
+  if(asphalt){
+    // Same two-metre tile and orientation as roads.js. A zero lane
+    // width gives an open surface, without simulated tyre tracks.
+    const uv=new Float32Array(CP.length/3*2);
+    for(let i=0,j=0;i<CP.length;i+=3){
+      const scale=CC[i]===ASPH[0] ? .5 : 2;
+      uv[j++]=CP[i]*scale;uv[j++]=CP[i+2]*scale;
+    }
+    lot.setAttribute("uv",new T.BufferAttribute(uv,2));
+    lot.setAttribute("gwLane",new T.BufferAttribute(new Float32Array(CP.length),3));
+  }
+  const misc=new T.Mesh(lot,asphalt||metal);
   stone.name="rwall-stone";misc.name="rwall-misc";stone.receiveShadow=misc.receiveShadow=true;stone.castShadow=misc.castShadow=false;
-  into(RAIL);const rail=API.railMesh=new T.Mesh(geo(CP,CN,CI,null,CC),misc.material);rail.name="rwall-rail";rail.receiveShadow=true;into(MISC);
+  into(RAIL);const rail=API.railMesh=new T.Mesh(geo(CP,CN,CI,null,CC),metal);rail.name="rwall-rail";rail.receiveShadow=true;into(MISC);
   G.scene.add(stone);G.scene.add(misc);G.scene.add(rail);API.meshes=[stone,misc,rail];
   // 멀리서는 숨긴다
   const mob=matchMedia&&matchMedia("(pointer:coarse)").matches,FAR=mob?560:900;const C0=stone.geometry.boundingSphere.center;
