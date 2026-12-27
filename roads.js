@@ -3331,12 +3331,13 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
   // Graded cells emit a variable number of faces. Store complete triples in
   // bounded pages, keeping doubles for the edge normals and tile bounds.
   const pageSize=8192,pageLength=3*pageSize;
-  let vertices=0,indices=0;
+  let vertices=0,indices=0,buildingTile;
+  const includeY=y=>{buildingTile.minY=Math.min(buildingTile.minY,y);buildingTile.maxY=Math.max(buildingTile.maxY,y);};
   function appendPoint(x,y,z){
     const k=vertices++,offset=k%pageSize*3;
     if(!offset)pos.push(new Float64Array(pageLength));
     const p=pos[pos.length-1];
-    p[offset]=x;p[offset+1]=underY(x,y,z);p[offset+2]=z;
+    p[offset]=x;p[offset+1]=underY(x,y,z);p[offset+2]=z;includeY(p[offset+1]);
     return k;
   }
   function appendQuad(a,b,c,d){
@@ -3352,9 +3353,15 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
   const cellOn=(cx,cz)=>cx>=0&&cz>=0&&cx<GNX&&cz<GNZ&&PCELL[cz*GNX+cx];
   const nAt=(x,z,o)=>{let u=(x-X0)/(X1-X0)*GNX,v=(z-Z0)/(Z1-Z0)*GNZ;u=Math.max(0,Math.min(GNX-1e-4,u));v=Math.max(0,Math.min(GNZ-1e-4,v));const ix=Math.floor(u),iz=Math.floor(v),fu=u-ix,fv=v-iz,c1=GNX+1;const Y=i=>GNm[i*3+o];
     const a=Y(ix+c1*iz),b=Y(ix+c1*(iz+1)),c=Y(ix+1+c1*(iz+1)),d=Y(ix+1+c1*iz);return fu+fv<=1?a+(d-a)*fu+(b-a)*fv:c+(b-c)*(1-fu)+(d-c)*(1-fv);};
-  const vtx=(i,j)=>{const g=j*PNX+i;let k=VM[g];if(k>=0)return k;k=VM[g]=appendPoint(X0+i*cwx,PH[g],Z0+j*cwz);
+  const vtx=(i,j)=>{const g=j*PNX+i;let k=VM[g];
+    if(k>=0){
+      // A shared vertex can be an extremum for either tile at the seam.
+      if(!(i%(tileSpan*N))||!(j%(tileSpan*N)))includeY(pos[(k/pageSize)|0][k%pageSize*3+1]);
+      return k;
+    }
+    k=VM[g]=appendPoint(X0+i*cwx,PH[g],Z0+j*cwz);
     // 칸 변 위 꼭짓점이고 옆 칸이 원래 땅이면 가장자리(법선을 원래 땅에 맞춤)
-    const ca=i%N===0?i/N-1:Math.floor(i/N),cb=Math.floor(i/N),za=j%N===0?j/N-1:Math.floor(j/N),zb=Math.floor(j/N);let edge=false;for(let cz=za;cz<=zb;cz++)for(let cx=ca;cx<=cb;cx++)if(!cellOn(cx,cz))edge=true;if(edge)bnd.push(k);return k;};
+    const ca=i%N===0?i/N-1:Math.floor(i/N),cb=Math.floor(i/N),za=j%N===0?j/N-1:Math.floor(j/N),zb=Math.floor(j/N);let edge=false;for(let cz=za;cz<=zb;cz++)for(let cx=ca;cx<=cb;cx++)if(!cellOn(cx,cz))edge=true;if(edge)bnd.push(g);return k;};
   // Many small grade samples are coplanar. Emit a single pair of triangles
   // for each such block, retaining all vertices at non-planar banks and joins.
   function emitGradedCell(cx,cz,sub,levels,origin,stride){
@@ -3391,7 +3398,8 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     if(researchGarage?.ownsCell?.(cx,cz)||garage917?.ownsCell?.(cx,cz)||practice?.ownsCell?.(cx,cz)||falls?.ownsCell?.(cx,cz)||pond?.ownsCell?.(cx,cz)||formerPool?.ownsCell?.(cx,cz)||stadium?.ownsCell(cx,cz)||courts?.ownsCell(cx,cz))continue;
     const key=Math.floor(cz/tileSpan)*columns+Math.floor(cx/tileSpan);
     let tile=tiles.get(key);
-    if(!tile){tile={ranges:[],left:cx,right:cx,back:cz,front:cz};tiles.set(key,tile);}
+    if(!tile){tile={ranges:[],left:cx,right:cx,back:cz,front:cz,minY:Infinity,maxY:-Infinity};tiles.set(key,tile);}
+    buildingTile=tile;
     tile.left=Math.min(tile.left,cx);tile.right=Math.max(tile.right,cx);tile.front=cz;
     const graded=sections?.tiles[cz*GNX+cx],start=indices;
     if(graded?.changed)emitGradedCell(cx,cz,sections.sub,graded.levels,0,sections.sub+1);
@@ -3415,6 +3423,7 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
       uvs[(base+i)*2]=(page[i*3]-X0)/(X1-X0);
       uvs[(base+i)*2+1]=1-(page[i*3+2]-Z0)/(Z1-Z0);
     }
+    pos[base/pageSize]=null;
   }
   pg.setAttribute("position",new T.BufferAttribute(positions,3));
   pg.setAttribute("uv",new T.BufferAttribute(uvs,2));
@@ -3442,7 +3451,7 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
   pg.setAttribute("normal",new T.BufferAttribute(normals,3));
   for(let i=0;i<bnd.length;i++){
     if(i%512===0)yield;
-    const k=bnd[i],page=pos[Math.floor(k/pageSize)],offset=k%pageSize*3,x=page[offset],z=page[offset+2];
+    const g=bnd[i],k=VM[g],x=X0+(g%PNX)*cwx,z=Z0+Math.floor(g/PNX)*cwz;
     const nx=nAt(x,z,0),ny=nAt(x,z,1),nz=nAt(x,z,2),len=Math.hypot(nx,ny,nz)||1;
     normals[k*3]=nx/len;normals[k*3+1]=ny/len;normals[k*3+2]=nz/len;
   }
@@ -3451,14 +3460,15 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
   let write=0;
   for(const tile of tiles.values()){
     yield;
-    const first=write;let minY=Infinity,maxY=-Infinity;
+    const first=write,{minY,maxY}=tile;
     for(let r=0;r<tile.ranges.length;r+=2){
       const from=tile.ranges[r],end=tile.ranges[r+1];
       sourceRuns.push({start:write/3,original:from/3});
-      for(let i=from;i<end;i++){
-        if((i-from)%12288===0)yield;
-        const v=idx[(i/pageLength)|0][i%pageLength],y=pos[(v/pageSize)|0][v%pageSize*3+1];
-        index[write++]=v;minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+      for(let i=from;i<end;){
+        yield;
+        const offset=i%pageLength,n=Math.min(12288,pageLength-offset,end-i);
+        index.set(idx[(i/pageLength)|0].subarray(offset,offset+n),write);
+        write+=n;i+=n;
       }
     }
     const geo=pieces.length?new T.BufferGeometry():pg;

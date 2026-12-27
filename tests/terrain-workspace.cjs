@@ -8,8 +8,13 @@ const begin=source.indexOf("if(PCELL&&gm){const t2="),end=source.indexOf("let gS
 assert(begin>0&&end>begin);
 const part=source.slice(begin,end);
 const watched=[];
-let normalReads=0,peakNormals=0;
+let normalReads=0,peakNormals=0,checked=0;
 function watch(entries){
+  if("beforeIndex" in entries){
+    checked++;
+    assert.equal(entries.beforeIndex.filter(Boolean).length,0,"double-precision pages still held when allocating the final index");
+    return;
+  }
   for(const [name,array] of Object.entries(entries)){
     if(!array||!array.length)continue;
     // Geometric detail must not turn into a flat, growable JS number array.
@@ -19,19 +24,23 @@ function watch(entries){
     watched.push([name,new WeakRef(array)]);
   }
 }
-const tracked=part.replace("const nAt=(x,z,o)=>{","const nAt=(x,z,o)=>{readNormal();").replace("SMS.stats.meshVerts=","watch({VM,pos,idx,bnd,uvs:uvs===pg.attributes.uv.array?null:uvs});SMS.stats.meshVerts=");
+const tracked=part.replace("pg.setIndex(","watch({beforeIndex:pos});pg.setIndex(").replace("const nAt=(x,z,o)=>{","const nAt=(x,z,o)=>{readNormal();").replace("SMS.stats.meshVerts=","watch({VM,pos,idx,bnd,uvs:uvs===pg.attributes.uv.array?null:uvs});SMS.stats.meshVerts=");
 const build=Function("T","G","gm","GP","SMS","API","PN","PNX","PH","PCELL","watch","readNormal",
   "return (function*(){\n"+
   "const X0=0,Z0=0,X1=GP.widthSegments,Z1=GP.heightSegments,clock=()=>0;\n"+
   "const researchGarage=null,garage917=null,practice=null,falls=null,pond=null,formerPool=null,stadium=null,courts=null,sections=null,terrace=null;\n"+
   "let installTerrain;"+tracked+"\ninstallTerrain();})();");
-function map(nx,nz,n){
+function map(nx,nz,n,raised=false){
   const scene=new T.Scene(),geo=new T.PlaneGeometry(nx,nz,nx,nz),normal=geo.attributes.normal;
   geo.rotateX(-Math.PI/2);geo.translate(nx/2,0,nz/2);
   for(let i=0;i<normal.count;i++)normal.setXYZ(i,0,1,0);
   const gm=new T.Mesh(geo,new T.MeshBasicMaterial()),api={},stats={},cols=nx*n+1;
   scene.add(gm);
   const cells=new Uint8Array(nx*nz).fill(1),ph=new Float32Array(cols*(nz*n+1));
+  if(raised){
+    // Both sides of a tile boundary share the high and low points.
+    ph[cols+32*n]=3;ph[cols*3+32*n]=-1;
+  }
   const steps=build(T,{scene},gm,geo.parameters,{cwx:1/n,cwz:1/n,stats},api,n,cols,ph,cells,watch,()=>{normalReads++;});
   let ticks=0;
   function finishStep(){peakNormals=Math.max(peakNormals,normalReads);normalReads=0;}
@@ -48,15 +57,21 @@ function map(nx,nz,n){
     assert.equal(g.attributes.position,attr.position);
     assert.equal(g.index,top.geometry.index);
     assert.equal(g.drawRange.start,end);
+    let lo=Infinity,hi=-Infinity;
+    for(let i=end;i<end+g.drawRange.count;i++){
+      const y=attr.position.getY(g.index.getX(i));
+      lo=Math.min(lo,y);hi=Math.max(hi,y);
+    }
+    assert.equal(g.boundingBox.min.y,lo-.01);assert.equal(g.boundingBox.max.y,hi+.01);
     end+=g.drawRange.count;
   });
   assert.equal(end,top.geometry.index.count);
   for(let i=0;i<ph.length;i+=31){
     const p=attr.position;
-    assert.equal(p.getY(i),0);
+    if(!raised)assert.equal(p.getY(i),0);
     assert(Math.abs(attr.uv.getX(i)-p.getX(i)/nx)<1e-6);
     assert(Math.abs(attr.uv.getY(i)-(1-p.getZ(i)/nz))<1e-6);
-    assert.equal(attr.normal.getY(i),1);
+    if(!raised)assert.equal(attr.normal.getY(i),1);
   }
   return {gm,top,nx,nz,n};
 }
@@ -74,7 +89,8 @@ function cast({gm,top,nx,nz,n}){
 }
 (async()=>{
   assert(global.gc,"run with node --expose-gc");
-  const scenes=[map(3,4,2),map(87,87,3)];
+  const scenes=[map(3,4,2),map(87,87,3),map(65,34,3,true)];
+  assert.equal(checked,scenes.length);
   // A just-compiled function may keep a context alive for another turn.
   for(let i=0;i<20;i++){
     await new Promise(setImmediate);
