@@ -246,9 +246,34 @@ const _m=new T.Matrix4(),_q=new T.Quaternion(),_e=new T.Euler(),_v=new T.Vector3
 const turn=(g,i)=>{_e.set(0,g.a,g.open*1.44,"YXZ");ARM.setMatrixAt(i,_m.compose(_v.set(g.x,g.y,g.z),_q.setFromEuler(_e),_s.set(g.L/3,1,1)));};
 let swinging=0;
 function swing(now){const dt=min(.05,(now-(swing.t||now))/1000);swing.t=now;let any=false;GATES.forEach((g,i)=>{const d=g.want-g.open;if(!d)return;g.open=abs(d)<=dt*.8?g.want:g.open+Math.sign(d)*dt*.8;turn(g,i);any=true;});if(any){ARM.instanceMatrix.needsUpdate=true;swinging=requestAnimationFrame(swing);}else{swinging=0;swing.t=0;}}
-function lift(c,now){if(!ARM)return;let any=false;const P=G.P,M=[];for(const b of G.buses||[])if(b.mesh)M.push(b.mesh.position);for(const t of A?.traffic||[])if(t.o?.visible)M.push(t.o.position);
-  for(const g of GATES){if(hypot(c.x-g.x,c.z-g.z)>170)continue;const near=(p,r)=>hypot(p.x-g.mx,p.z-g.mz)<r;if(P&&!P.inside&&near(P,6.5)||M.some(p=>near(p,13)))g.hold=now+3500;const w=now<g.hold?1:0;if(w!==g.want){g.want=w;any=true;}}
-  if(any&&!swinging)swinging=requestAnimationFrame(swing);}
+// Only collect moving vehicles if at least one visible approach needs them.
+const gateTraffic=[];
+function nearGate(p,g,r){
+  const x=p.x-g.mx,z=p.z-g.mz;
+  return abs(x)<r&&abs(z)<r&&hypot(x,z)<r;
+}
+function lift(c,now){
+  if(!ARM)return;
+  let any=false,scanned=false;
+  const P=G.P;
+  for(const g of GATES){
+    const dx=c.x-g.x,dz=c.z-g.z;
+    if(abs(dx)>170||abs(dz)>170||hypot(dx,dz)>170)continue;
+    if(P&&!P.inside&&nearGate(P,g,6.5))g.hold=now+3500;
+    else{
+      if(!scanned){
+        if(G.buses)for(const b of G.buses)if(b.mesh)gateTraffic.push(b.mesh.position);
+        if(A?.traffic)for(const t of A.traffic)if(t.o?.visible)gateTraffic.push(t.o.position);
+        scanned=true;
+      }
+      for(const p of gateTraffic)if(nearGate(p,g,13)){g.hold=now+3500;break;}
+    }
+    const w=now<g.hold?1:0;
+    if(w!==g.want){g.want=w;any=true;}
+  }
+  if(scanned)gateTraffic.length=0;
+  if(any&&!swinging)swinging=requestAnimationFrame(swing);
+}
 
 /* ───────── 1) 바꿔 끼우기 ───────── */
 // 다시 켜지지 않게 숨긴다. 옛 모듈이 거리마다 visible 과 count 를 고치므로 그리는 층을 비운다
