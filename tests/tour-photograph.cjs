@@ -110,3 +110,50 @@ for(const replace of [false,true]){
   assert.equal(S.stamps.ojak.img,image);
 }
 console.log('PASS shared async stamp image and a replaced visit during the file read');
+// The local path retains its input on startup errors, a failed transfer, a
+// decoding failure or a lost reply. Late replies must not replace a visit.
+for(const fail of ["","constructor","transfer","error","decode","timeout"]){
+  let w,local=0,ended=0,closed=0,released=0,handed=0;
+  const bitmap={id:"",close(){closed++;}};
+  const capture={
+    window:{
+      clearTimeout(){},
+      URL:{createObjectURL:()=>"local",revokeObjectURL(url){assert.equal(url,"local");released++;}},
+      OffscreenCanvas:class{
+        constructor(x,y){assert.deepEqual([x,y],[240,150]);}
+        getContext(){return {drawImage(c){bitmap.id=c.id;}};}
+        transferToImageBitmap(){return bitmap;}
+        convertToBlob(){}
+      },
+      Worker:class{
+        constructor(){if(fail==="constructor")throw Error("blocked");w=this;}
+        postMessage(v,group){
+          assert.equal(v,bitmap);assert.equal(group[0],v);
+          if(fail==="transfer")throw Error("transfer");
+          handed++;
+        }
+        terminate(){ended++;}
+      },
+      FileReader:class{readAsDataURL(b){this.result=b.id;this.onload();}}
+    },
+    blit(src,width,height){
+      return {id:src.image,width,height,toBlob(reply){local++;reply({id:this.id+"-fallback"});}};
+    }
+  };
+  const {draw,restored,S,advance}=setup(true,capture);
+  draw();restored();advance(150);
+  assert.equal(handed,["constructor","transfer"].includes(fail)?0:1);
+  S.stamps.jaha={img:"newer"};
+  if(!fail)w.onmessage({data:bitmap.id+"-worker"});
+  if(fail==="error")w.onerror({});
+  if(fail==="decode")w.onmessage({data:null});
+  advance(6500);
+  w?.onmessage?.({data:"late"});
+  assert.equal(ended,fail==="constructor"?0:1);
+  assert.equal(released,1);
+  assert.equal(closed,fail==="transfer"?1:0);
+  assert.equal(local,fail?1:0);
+  assert.equal(S.stamps.ojak.img,"campus-player-"+(fail?"fallback":"worker"));
+  assert.equal(S.stamps.jaha.img,"newer");
+}
+console.log('PASS stamp worker and five fallback paths');

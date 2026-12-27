@@ -275,6 +275,46 @@ function renderView(opt){const R=RND();if(!R)return null;opt=opt||{};const W=opt
   try{opt.day?withDay(go):go();}catch(e){console.warn("tour render",e);}finally{unhide();if(sky&&skyP)sky.position.copy(skyP);if(dirty)try{R.render(G.scene,G.camera);}catch(_){}}
   return out;}
 const pendingStamps=new WeakMap();
+// Even toBlob can wait for the WebGL frame to finish on the player thread.
+// Transfer only a stamp-sized copy. Retain the thumbnail until the worker
+// replies so unsupported browsers can still use the original encoder.
+function stampEncoder(){
+  self.onmessage=async({data:image})=>{
+    try{
+      const c=new OffscreenCanvas(image.width,image.height);
+      c.getContext("bitmaprenderer").transferFromImageBitmap(image);
+      const b=await c.convertToBlob({type:"image/jpeg",quality:.7});
+      self.postMessage(b.size?new FileReaderSync().readAsDataURL(b):null);
+    }catch(_){self.postMessage(null);}
+  };
+}
+let encoding=false,localOnly=false;
+function encodeAway(cv,receive,local){
+  if(encoding||localOnly||!window.Worker||!window.OffscreenCanvas?.prototype.convertToBlob||
+      !window.OffscreenCanvas.prototype.transferToImageBitmap)return local();
+  let worker,url,timer,finished=false;
+  function finish(image){
+    if(finished)return;
+    finished=true;encoding=false;
+    if(timer)window.clearTimeout(timer);
+    worker?.terminate();
+    if(url)window.URL.revokeObjectURL(url);
+    if(image)receive(image);
+    else{localOnly=true;local();}
+  }
+  try{
+    encoding=true;
+    url=window.URL.createObjectURL(new Blob(["("+stampEncoder+")()"],{type:"text/javascript"}));
+    worker=new window.Worker(url);
+    worker.onmessage=e=>finish(e.data);
+    worker.onerror=worker.onmessageerror=e=>{e.preventDefault?.();finish(null);};
+    timer=setTimeout(()=>finish(null),6000);
+    const copy=new window.OffscreenCanvas(cv.width,cv.height);
+    copy.getContext("2d").drawImage(cv,0,0);
+    const bitmap=copy.transferToImageBitmap();
+    try{worker.postMessage(bitmap,[bitmap]);}catch(e){bitmap.close();throw e;}
+  }catch(_){finish(null);}
+}
 // Encode the small arrival image once for everyone who stamped this frame.
 // toDataURL can block input waiting for WebGL to finish the previous draw.
 function saveArrival(cv,recipients){
@@ -293,8 +333,9 @@ function saveArrival(cv,recipients){
       },"image/jpeg",.7);
     }catch(_){/* An unavailable image must not invalidate the visit. */}
   }
-  if(window.requestIdleCallback)window.requestIdleCallback(encode,{timeout:2000});
-  else setTimeout(encode,60);
+  const send=()=>encodeAway(cv,deliver,encode);
+  if(window.requestIdleCallback)window.requestIdleCallback(send,{timeout:2000});
+  else setTimeout(send,60);
 }
 function captureNext(cb){const W=240,H=150,R=RND();if(!R)return cb(null);if(!S.labels){saveArrival(renderView({w:W,h:H}),[cb]);return;}
   // 한 프레임 전에 여러 도장이 찍혀도 촬영과 렌더 함수 복원은 한 번만 한다.
