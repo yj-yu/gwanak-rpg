@@ -39,6 +39,7 @@ for(const low of [true,false]){
   w.look();w.flush();assert.equal(w.live.size,2);
   w.env.document.hidden=false;
   w.look();w.flush();assert.equal(w.live.size,0);
+  for(const c of w.cells.values())assert.equal(c.b,null,"offscreen tile retained the removed batch");
   delete w.env.window.FieldLink;
   w.look();w.flush();
   assert.deepEqual(w.actions.slice(4),[["first",3],["second",3],["third",3],["west",4]]);
