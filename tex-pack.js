@@ -83,8 +83,19 @@ function table(){// 삼진수 표와 192단계 값(ASTC 규격 C.2.12, C.2.13)
   return T;}
 function make(vs,fs){const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);gl.attachShader(p,h);gl.deleteShader(h);}gl.linkProgram(p);return p;}
 function uni(p){const o={};for(const k of ["uT","uA","uL","uLod","uLayer","uSrgb","uArr","uSize","uOff","uFit"])o[k]=gl.getUniformLocation(p,k);return o;}
+// The WebGL context object survives a loss. Its programs, fences and pixel
+// buffers do not. Resolve pending callers without deleting objects in the next context.
+function forgetDevice(e){
+  if(e.target!==gl?.canvas)return;
+  prog=U=vao=fb=rt=lut=view=VU=samp=null;
+  P.packed=new WeakMap();P.kind=null;
+  Object.assign(P.stats,{n:0,from:0,to:0,err:null,test:undefined});
+  for(const job of P.jobs.splice(0))job.done(0);
+}
 P.start=g=>{
   gl=g;P.kind=null;if(!(window.WebGL2RenderingContext&&g instanceof WebGL2RenderingContext))return false;
+  g.canvas.addEventListener("webglcontextlost",forgetDevice);
+  if(g.isContextLost())return false;
   const q=new URLSearchParams(location.search).get("texpack"),astc=q!=="bc7"&&g.getExtension("WEBGL_compressed_texture_astc"),bc=q!=="astc"&&g.getExtension("EXT_texture_compression_bptc");
   if(q==="0"||!astc&&!bc)return false;P.kind=bc?"bc7":"astc";P.fmt=bc?[0x8E8C,0x8E8D]:[0x93B0,0x93D0];
   prog=make(VS,bc?BC7:ASTC);view=null;U=null;return true;};
@@ -106,7 +117,7 @@ P.pack=j=>new Promise(done=>{
 function begin(J){J.pbo=gl.createBuffer();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,J.pbo);gl.bufferData(gl.PIXEL_PACK_BUFFER,J.bytes,gl.STREAM_COPY);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
 /* 칸 수만큼 진행한다. 했으면 true(그리기 상태가 바뀌었으니 부른 쪽이 되돌린다) */
 P.step=(budget,cancelled)=>{
-  if(!P.jobs.length||!U)return false;let did=false;
+  if(!P.jobs.length||!U||gl.isContextLost())return false;let did=false;
   for(let i=0;i<P.jobs.length;i++){const J=P.jobs[i];
     if(cancelled?.(J)||!gl.isTexture(J.tex)){P.jobs.splice(i--,1);if(J.pbo)gl.deleteBuffer(J.pbo);if(J.fence)gl.deleteSync(J.fence);J.done(0);did=true;continue;}
     if(!J.fence){if(budget<=0)break;const was=J.l*1e6+J.k*1e4+J.y;budget=draw(J,budget);did=true;if(!J.fence&&budget>0&&was===J.l*1e6+J.k*1e4+J.y)break;continue;}
@@ -148,8 +159,10 @@ P.read=(tex,w,h,srgb,target,layer=0,lod=0)=>{
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(f);gl.deleteTexture(t);return out;};
 /* 이 기기에서 제대로 되는지: 작은 그림을 압축했다가 읽어 본다. 결과 {ok,rms} */
 P.selftest=async(tick)=>{
+  const device=P.packed;
   const n=32,d=new Uint8Array(n*n*4);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=(y*n+x)*4,e=(x>>3)+(y>>3)&1;d[i]=e?40+x*5:200;d[i+1]=30+y*6;d[i+2]=e?90:20+x*3;d[i+3]=y<16?255:x*8;}
   const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);unpackPlain();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,n,n,0,gl.RGBA,gl.UNSIGNED_BYTE,d);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
-  while(gl.getError()&&!gl.isContextLost());const p=P.pack({tex:t,w:n,h:n});let ok=0;p.then(v=>{ok=v||-1;});for(let i=0;i<600&&!ok;i++)await tick();
+  while(gl.getError()&&!gl.isContextLost());const p=P.pack({tex:t,w:n,h:n});let ok=0;p.then(v=>{ok=v||-1;});for(let i=0;i<600&&!ok&&P.packed===device;i++)await tick();
+  if(P.packed!==device||gl.isContextLost())return {ok:false,lost:true};
   const err=gl.getError(),r=ok>0?P.read(t,n,n,false):null;let s=0;if(r)for(let i=0;i<r.length;i++)s+=(r[i]-d[i])**2;gl.deleteTexture(t);P.packed.delete(t);P.stats.n=P.stats.from=P.stats.to=0;const rms=r?Math.sqrt(s/r.length):999;P.stats.test=Math.round(rms*100)/100;return {ok:!err&&rms<9,rms,err};};
 })();

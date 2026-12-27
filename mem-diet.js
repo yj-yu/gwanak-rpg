@@ -353,7 +353,7 @@ function unload(o,g){
 const built=()=>(window.__settling||(document.getElementById("loading")?.hidden??true))&&!(window.BuildQueue?.nearPending(300)>0);
 let list=[],li=0,round=0,roundAt=0,calm=0,beat=0;
 function turn(){
-  requestAnimationFrame(turn);if(gl.isContextLost()||document.hidden)return;beat++;early--;const t0=now();fast=boot();offN=0;
+  requestAnimationFrame(turn);if(filling||gl.isContextLost()||document.hidden)return;beat++;early--;const t0=now();fast=boot();offN=0;
   // 텍스처: 프레임마다 몇 장만 본다
   if(on("tex")||on("canvas")){if(!cursor)cursor=recs.values();for(let i=0;i<(fast?300:16)&&(!fast||now()-t0<14);i++){const q=cursor.next();if(q.done){cursor=null;break;}try{look(q.value);}catch(e){q.value.done=true;if(!ST.err)console.warn("[mem-diet]",ST.err=e);}}
     if((calm>8||LEAN||fast)&&(fast||beat%6===0)&&on("canvas")&&(TIGHT||calm<=8||still()))cold();
@@ -368,14 +368,38 @@ function turn(){
 API.stats=()=>({pack:window.TexPack?{kind:TexPack.kind,...TexPack.stats,from:MB(TexPack.stats.from),to:MB(TexPack.stats.to)}:null,canvas:MB(ST.canvas),held:held.size,image:MB(ST.image),data:MB(ST.data),geo:MB(ST.geo),vault:{ready:!!V.db,n:V.n,mb:MB(V.bytes),wait:V.q.length,back:V.back,bad:V.bad,err:V.err},scrap:MB(ST.scrap),thaw:ST.thaw,wake:ST.wake,wakeMB:MB(ST.wakeB||0),adopt:ST.adopt,cold:ST.cold,squeeze:MB(ST.squeeze||0),fold:[MB(ST.fold||0),MB(ST.foldTo||0),ST.unfold||0,ST.foldErr],early:ST.early,off:ST.off,eased:MB(ST.eased||0),stuck:stuck.length,proof:[ST.same||0,ST.differ||0],waiting:heap.length,woke:ST.woke,err:ST.err&&String(ST.err)});
 API._={fold:()=>({q:foldQ.length,run:folding,b:foldB,jobs:jobN,round}),freed:()=>ST.canvas,seenA,slim,bufOf,alloc,held,recs};// 재기용
 API.idle=()=>{if(calm<20||packing||heap.length)return false;for(const r of recs){const t=r.t.deref();if(t&&!r.done&&!r.busy&&(R.properties.get(t).__webglTexture))return false;}return round>2;};
+async function startPacking(){
+  const device=resident,tick=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  const interrupted=()=>device!==resident||gl.isContextLost();
+  if(interrupted())return;
+  packOK=null;
+  try{
+    if(!TexPack.start(gl)){packOK=false;return;}
+    while(!TexPack.ready()){
+      if(!TexPack.kind){packOK=false;return;}
+      await tick();
+      if(interrupted())return;
+    }
+    const r=await TexPack.selftest(async()=>{TexPack.step(4096);R.resetState();await tick();});
+    if(interrupted())return;
+    R.resetState();packOK=r.ok;
+    if(!r.ok)console.warn("[mem-diet] 이 기기에서는 텍스처를 압축하지 않음",r);
+  }catch(e){
+    if(interrupted())return;
+    packOK=false;console.warn("[mem-diet]",e);
+  }
+}
 function start(){
   G=window.__g;R=G?.renderer;if(!R||!G.scene)return false;gl=R.getContext();if(!(gl instanceof WebGL2RenderingContext)){API.off=true;return true;}
   if(!TIGHT&&(on("geo")||on("canvas")))openV().catch(e=>{V.err=String(e);}).finally(()=>{V.open=false;});else V.open=false;
-  const later=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:4000}):setTimeout(f,500);
-  if(on("tex")||on("canvas"))(f=>f())(()=>{const s=document.createElement("script");s.src="tex-pack.js"+(API.v||"");s.onload=async()=>{try{
-      if(!TexPack.start(gl)){packOK=false;return;}const tick=()=>new Promise(k=>requestAnimationFrame(k));while(!TexPack.ready()){if(!TexPack.kind){packOK=false;return;}await tick();}
-      const r=await TexPack.selftest(async()=>{TexPack.step(4096);R.resetState();await tick();});R.resetState();packOK=r.ok;if(!r.ok)console.warn("[mem-diet] 이 기기에서는 텍스처를 압축하지 않음",r);}catch(e){packOK=false;console.warn("[mem-diet]",e);}};
-    s.onerror=()=>{packOK=false;};document.head.appendChild(s);});
+  if(on("tex")||on("canvas")){
+    const s=document.createElement("script");s.src="tex-pack.js"+(API.v||"");
+    s.onload=()=>{
+      R.domElement.addEventListener("webglcontextrestored",startPacking);
+      startPacking();
+    };
+    s.onerror=()=>{packOK=false;};document.head.appendChild(s);
+  }
   setInterval(()=>{calm=built()?calm+3:Math.min(calm,12);if(on("scrap")&&(calm>10||LEAN||boot()))sweepHeap();},1500);
   requestAnimationFrame(turn);return true;}
 Object.defineProperty(API,"restores",{get:()=>!V.loose});// 끊겨도 제자리에서 되살릴 수 있는지(perf.js 가 본다)
