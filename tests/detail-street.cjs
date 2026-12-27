@@ -23,6 +23,7 @@ function setupYard(w,after,make){
     snip("function benchGeo(","/* ───────── 고양이")+
     snip("function vendGeo(","function polyline(")+
     snip("// Select a site","// 76동의")+
+    "API._lib={...API._lib,rnd,pick,setSeed:x=>seed=x,peekSeed:()=>seed};"+
     "if(make){API.furnitureReady=false;placeFurniture(G);}"
   )(w,T,after,make,w.setInterval,w.clearInterval);
 }
@@ -35,7 +36,7 @@ function scene(options={}){
     tennisBridge:{walkHeight:(x,z)=>x===22&&z===7.5?2:undefined}};
   const A={ready:true,_lib:lib,spots:{},propDoor:(_,b)=>b,_route:{len:100,at:x=>({x,z:0,dx:1,dz:0})}};
   options.custom?.(A,G,R);
-  const w={ASSETS:A,__g:G,Roads:R};
+  const w={ASSETS:A,__g:G,Roads:R,...options.hooks};
   if(!options.legacy)setupYard(w,f=>queue.push(f),options.furniture);
   start(w,T,{createElement:()=>({getContext:()=>quiet})},f=>queue.push(f),{warn:(k,e)=>{throw e;}});
   if(late&&!fallback){
@@ -47,6 +48,7 @@ function scene(options={}){
     }else R.ready=true;
     assert.equal(queue.length,1);queue.shift()();
   }
+  options.drain?.(A,queue);
   assert.equal(queue.length,0);
   return {A,G,R};
 }
@@ -332,4 +334,44 @@ assert(!lots.API.isRoad,"keep traffic and navigation independent");
   assert(A.spots.kick.every(([x])=>x>=16),"do not add items to the road on mixed builds");
   assert.equal(A.spots.cup.im.count,0);
 }
-console.log("PASS furniture lifetime, swaps, pickups, signs, banners, kerb clearance, boarding space and delayed pavement");
+// Use the actual runner and the model builders with a deterministic clock.
+// A second builder uses the shared random stream between any two turns.
+{
+  const custom=(A,G,R)=>{
+    G.NAMED=Array.from({length:65},(_,i)=>({x:i*19,z:10,nx:0,nz:1,c:[i*19,10],name:"fixture"}));
+    G.LECTS=G.NAMED.slice(0,18);G.FOODS=G.NAMED.slice(2,12);
+    R.isRoad=(x,z)=>Math.abs(z-14)<2.5;
+  };
+  const reference=scene({furniture:true,custom});
+  const signature=({A,G})=>[A.spots.bench,A.spots.rack,A.spots.vend,A.spots.bin,
+    A.spots.kick,A.spots.kickDown.list,A.spots.cup.list,A.spots.parasol,A.spots.board,
+    ...G.scene.children.filter(o=>o.isInstancedMesh).map(o=>[o.count,Array.from(o.instanceMatrix.array)])];
+  for(const fallback of [false,true]){
+    const tasks=[];
+    let turns=0,early=0,t=0;
+    const hooks={
+      BuildQueue:{off:false},__isMobile:true,
+      performance:{now(){t+=.8;return t;}},
+      setTimeout:cb=>tasks.push(cb)
+    };
+    if(!fallback)hooks.requestIdleCallback=(cb,opt)=>{
+      assert(opt.timeout>0&&opt.timeout<=100);tasks.push(()=>cb({timeRemaining:()=>1}));
+    };
+    const sliced=scene({furniture:true,custom,hooks,drain(A,queue){
+      assert.equal(A.furnitureReady,false,"furniture cannot monopolize the initial task");
+      assert.equal(A.spots.kick,undefined);
+      while(tasks.length||queue.length){
+        assert(turns++<1300,"finite number of slices");
+        A._lib.setSeed(9000+turns);
+        (tasks.shift()||queue.shift())();
+        assert.equal(A._lib.peekSeed(),9000+turns,"restore the shared stream after every slice");
+        if(A.spots.kick)assert(A.spots.cup&&A.spots.parasol,"ready means all interactive meshes exist");
+        if(!A.furnitureReady)early++;
+      }
+    }});
+    assert(early>5&&turns>early+8,"both passes made incremental progress");
+    assert.deepEqual(signature(sliced),signature(reference),"same models, positions and interaction order");
+    assert.equal(tasks.length,0,"no repeating work");
+  }
+}
+console.log("PASS sliced builds, furniture lifetime, swaps, pickups, signs, banners, kerb clearance, boarding space and delayed pavement");

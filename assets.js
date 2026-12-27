@@ -546,9 +546,10 @@ function propSites(G,spots){
       }
     }
   }
-  function settle(rows,r){
+  function* settle(rows,r){
     let n=0;
     for(const row of rows){
+      yield;
       const q=place(row[0],row[1],r);if(!q)continue;
       row[0]=q[0];row[1]=q[1];rows[n++]=row;
     }
@@ -558,16 +559,45 @@ function propSites(G,spots){
 }
 
 API.propSites=propSites;
+// Spend a short idle turn on one-off scenery, even when idle time is
+// scarce. Preserve the private random sequence across unrelated builders.
+function buildYard(work,failed){
+  const split=window.BuildQueue&&!window.BuildQueue.off;
+  let stream=seed;
+  function schedule(){
+    if(window.requestIdleCallback)window.requestIdleCallback(step,{timeout:45});
+    else window.setTimeout(step,4);
+  }
+  function step(deadline){
+    const budget=window.__isMobile?2:3;
+    const end=split?window.performance.now()+Math.min(budget,deadline?.timeRemaining()??budget):Infinity;
+    const previous=seed;seed=stream;
+    try{
+      do{if(work.next().done)return;}while(!split||window.performance.now()<end);
+    }catch(error){failed(error);return;}
+    finally{stream=seed;seed=previous;}
+    schedule();
+  }
+  if(split)schedule();else step();
+}
+API.buildYard=buildYard;
 // Initial furniture is interactive while the detailed yard kit loads.
 // Keep the same spot object for anyone already watching it.
 function placeFurniture(G){
   const R=window.Roads;
   if(R&&!R.ready&&!R.off&&!R.error)return setTimeout(()=>placeFurniture(G),400);
+  buildYard(furnish(G),error=>{
+    API.furnitureReady=true;API.furnitureError=String(error);console.warn("[ASSETS] furniture",error);
+  });
+}
+function* furnish(G){
+  const R=window.Roads;
   const {place}=propSites(G),SP=API.spots,pairs=[],updates=[];
   const M=new T.Matrix4();
-  function site(list,key,forward,side,geo,near){
-    const [r,w,d]=FOOTPRINT[key],rows=SP[key]=[];
+  function* site(list,key,forward,side,geo,near){
+    const [r,w,d]=FOOTPRINT[key],rows=[];
     for(let i=0;i<list.length;i++){
+      yield;
       const p=API.propDoor(G,list[i]);if(!p)continue;
       const x=p.x+p.nx*forward+p.nz*side,z=p.z+p.nz*forward-p.nx*side;
       if(G.buildingAt(x,z,key==="bench" ? .8 : .6))continue;
@@ -587,6 +617,7 @@ function placeFurniture(G){
       }
       if(q)rows.push([q[0],q[1],yaw,i]);
     }
+    yield;
     const matrix=([x,z,a])=>M.makeRotationY(a).setPosition(x,G.standingHeight(x,z),z);
     if(near)updates.push(nearFar(G.scene,G,near(),geo,rows.map(l=>matrix(l).clone()),pairs));
     else{
@@ -594,14 +625,16 @@ function placeFurniture(G){
       rows.forEach((l,i)=>im.setMatrixAt(i,matrix(l)));
       im.count=rows.length;im.castShadow=true;G.scene.add(im);
     }
+    SP[key]=rows;
+    yield;
     return rows.length;
   }
   const named=G.NAMED.slice(0,80),dorm=G.DORMS||[];
-  const benches=site(named,"bench",4,3,benchGeo(),PROPS?.bench);
-  const vend=site([...(G.FOODS||[]),...(G.LIBS||[]),...dorm,G.SU].filter(Boolean),"vend",2.2,-3.2,vendGeo(),PROPS?.vend);
+  const benches=yield* site(named,"bench",4,3,benchGeo(),PROPS?.bench);
+  const vend=yield* site([...(G.FOODS||[]),...(G.LIBS||[]),...dorm,G.SU].filter(Boolean),"vend",2.2,-3.2,vendGeo(),PROPS?.vend);
   const before=seed,rack=rackGeo();seed=before;
-  const racks=site([...(G.LECTS||[]).slice(0,40),...dorm],"rack",5,-4,rack,PROPS?.rackBikes);
-  const bins=site(named,"bin",4,4.6,binGeo(),PROPS?.shapes.bins);
+  const racks=yield* site([...(G.LECTS||[]).slice(0,40),...dorm],"rack",5,-4,rack,PROPS?.rackBikes);
+  const bins=yield* site(named,"bin",4,4.6,binGeo(),PROPS?.shapes.bins);
   API.stats={...API.stats,benches,vend,racks,bins};
   if(updates.length)trackFurniture(pairs,updates);
   API.furnitureReady=true;

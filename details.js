@@ -7,10 +7,12 @@
 function go(){
   const A=window.ASSETS,G=window.__g,R=window.Roads;
   if(!A?.ready||!A._lib||A.furnitureReady===false||!G||R&&!R.ready&&!R.off&&!R.error)return setTimeout(go,300);
-  try{run(A,G);}catch(e){console.warn("DETAILS",e);}
+  const work=run(A,G),report=e=>{A.detailError=String(e);console.warn("DETAILS",e);};
+  if(A.buildYard)return A.buildYard(work,report);
+  try{while(!work.next().done){}}catch(e){report(e);}
 }
 go();
-function run(A,G){
+function* run(A,G){
 const T=THREE,L=A._lib,{part,merge,box,cyl,ICO,CONE,MAT}=L;L.setSeed(8080);const rnd=L.rnd,pick=L.pick;const scene=G.scene,route=A._route;
 const M=new T.Matrix4(),Q=new T.Quaternion(),Y=new T.Vector3(0,1,0),V=new T.Vector3(),ONE=new T.Vector3(1,1,1);
 const free=(x,z,p=0.8)=>!G.buildingAt(x,z,p);
@@ -28,7 +30,7 @@ function legacySites(){
   const R=window.Roads;
   const place=(x,z,r)=>!R?.isRoad?.(x,z)&&!R?.isCrosswalk?.(x,z)&&
     !R?.isSidewalk?.(x,z)&&!R?.isParkingApron?.(x,z)&&free(x,z,r)?[x,z]:null;
-  function settle(rows,r){
+  function* settle(rows,r){
     let n=0;
     for(const q of rows)if(place(q[0],q[1],r))rows[n++]=q;
     rows.length=n;
@@ -37,16 +39,18 @@ function legacySites(){
 }
 const {place,settle}=A.propSites?.(G,SP)||legacySites();
 
+let kickRows;
 /* 1) 공유 킥보드: 길가에 아무렇게나 (일부는 넘어져 있음) */
 {const geo=merge([box("#1f1f1f",0,0.1,0,0.16,0.05,0.95),cyl("#111",0,0.1,0.42,0.1,0.06,0,0,Math.PI/2),cyl("#111",0,0.1,-0.42,0.1,0.06,0,0,Math.PI/2),box("#1f1f1f",0,0.62,0.44,0.05,1.05,0.05,-0.1),box("#2bd46a",0,1.12,0.48,0.5,0.04,0.04),box("#2bd46a",0,0.14,0,0.17,0.02,0.6)]);
-  const up=[],down=[];for(let s=10;s<route.len;s+=22+rnd()*30){const p=route.at(s),sd=rnd()<0.5?-1:1,off=sd*(7.2+rnd()*1.5);const x=p.x-p.dz*off,z=p.z+p.dx*off;if(!free(x,z))continue;(rnd()<0.25?down:up).push([x,z,rnd()*6.28]);}SP.kick=up;
+  const up=[],down=[];for(let s=10;s<route.len;s+=22+rnd()*30){const p=route.at(s),sd=rnd()<0.5?-1:1,off=sd*(7.2+rnd()*1.5);const x=p.x-p.dz*off,z=p.z+p.dx*off;if(!free(x,z))continue;(rnd()<0.25?down:up).push([x,z,rnd()*6.28]);}kickRows=up;
   for(const d of doorsOf(LECTS.slice(0,50)))if(rnd()<0.35){const [x,z]=at(d,5.5,-6+rnd()*2);if(free(x,z))up.push([x,z,rnd()*6.28]);}
-  settle(up,.53);settle(down,1.23);
+  yield* settle(up,.53);yield* settle(down,1.23);
   stats.kick=inst(geo,up);const im=new T.InstancedMesh(geo,MAT,Math.max(1,down.length));
   // The player can stand these scooters upright. Keep their instance transforms out of static landscaping sweeps.
   im.instanceMatrix.setUsage(T.DynamicDrawUsage);
   down.forEach((l,i)=>{Q.setFromEuler(new T.Euler(0,l[2],Math.PI/2));M.compose(V.set(l[0],G.standingHeight(l[0],l[1])+0.12,l[1]),Q,ONE);im.setMatrixAt(i,M);});im.count=down.length;scene.add(im);stats.kickDown=down.length;SP.kickDown={list:down,im};}
 
+yield;
 /* 2) 소화전, 볼라드, 맨홀: 차도 따라 */
 {const hyd=merge([cyl("#c0392b",0,0.4,0,0.13,0.8),cyl("#c0392b",0,0.82,0,0.15,0.06),part(ICO,"#c0392b",0,0.88,0,0,0,0,0.24,0.16,0.24),cyl("#d8d8d8",0.16,0.55,0,0.05,0.1,0,0,Math.PI/2),cyl("#d8d8d8",-0.16,0.55,0,0.05,0.1,0,0,Math.PI/2)]);
   const bol=merge([cyl("#e9edf0",0,0.4,0,0.09,0.8),cyl("#f1c40f",0,0.62,0,0.095,0.08)]);const man=merge([cyl("#3b3f44",0,0.03,0,0.42,0.04),box("#2c3034",0,0.055,0,0.6,0.01,0.05),box("#2c3034",0,0.055,0,0.05,0.01,0.6)]);
@@ -62,6 +66,7 @@ const {place,settle}=A.propSites?.(G,SP)||legacySites();
   }
   const H=[],B=[],MH=[];let k=0;for(let s=0;s<route.len;s+=15){const p=route.at(s);k++;
     if(k%5===0){
+      yield;
       const near=R?.roadAt?.(p.x,p.z),off=near?near.half+.94:6.2;
       for(const delta of [0,3,-3,6,-6]){
         const pt=delta?route.at(s+delta):p;
@@ -72,6 +77,7 @@ const {place,settle}=A.propSites?.(G,SP)||legacySites();
     if(k%4===2){MH.push([p.x+p.dz*1.2,p.z-p.dx*1.2,0,0.01]);}}
   // Keep the boarding edge clear. Place the short rows past the shelter, parallel to the kerb.
   for(const st of G.STOPS){
+    yield;
     const a=st.shel?.[0];
     if(!Number.isFinite(a?.tx)){
       const [cx,cz]=st.c;
@@ -86,6 +92,7 @@ const {place,settle}=A.propSites?.(G,SP)||legacySites();
   }
   stats.hydrant=inst(hyd,H);stats.bollard=inst(bol,B);stats.manhole=inst(man,MH,false);}
 
+yield;
 /* 3) 파라솔 테이블: 식당, 학생회관, 도서관 앞 */
 {
   const colors=["#e74c3c","#2e86de","#27ae60","#f39c12"].map(c=>new T.Color(c));
@@ -95,7 +102,7 @@ const {place,settle}=A.propSites?.(G,SP)||legacySites();
     const [x,z]=d.porch?at(d,6,-1.2+i*3.5):at(d,7+((i%2)*3),-4+i*3.4);
     if(free(x,z,1.5))rows[(n++)%colors.length].push([x,z,rnd()*6]);
   }
-  for(const group of rows)settle(group,1.43);
+  for(const group of rows)yield* settle(group,1.43);
   SP.parasol=rows.flat();
   stats.parasol=SP.parasol.length;
   // Each chair has its own foot on the slope. Share the three shapes across
@@ -129,6 +136,7 @@ const {place,settle}=A.propSites?.(G,SP)||legacySites();
   }
 }
 
+yield;
 /* 4) 게시판 포스터 (동아리 모집, 학생회, 스터디, 분실물) */
 {const POST=[["#ff6b6b","밴드 동아리","신입 부원 모집"],["#4ecdc4","스터디 구함","토익 900 목표"],["#ffd93d","학생회 선거","3월 둘째 주"],["#6c5ce7","분실물","에어팟 찾아요"],["#ff9f43","창업 경진대회","상금 500만"],["#1dd1a1","등산 동아리","관악산 정기산행"],["#ee5253","방 양도","녹두 원룸"],["#54a0ff","특강","AI와 미래"]];
   const c=document.createElement("canvas");c.translate=false;c.width=512;c.height=256;const g=c.getContext("2d");g.fillStyle="#7b5a3c";g.fillRect(0,0,512,256);g.fillStyle="#c9a77c";g.fillRect(10,10,492,236);
@@ -137,6 +145,7 @@ const {place,settle}=A.propSites?.(G,SP)||legacySites();
   const frame=merge([box("#5d4330",0,1.3,-0.04,2.6,1.4,0.06),box("#5d4330",-1.2,0.6,-0.04,0.08,1.2,0.08),box("#5d4330",1.2,0.6,-0.04,0.08,1.2,0.08),box("#3e3e3e",0,2.08,0,2.8,0.08,0.3)]);
   let n=0;
   for(const d of doorsOf([...LECTS.slice(0,30),G.SU].filter(Boolean))){
+    yield;
     if(n>=14)break;
     const [sx,sz]=at(d,4,6);if(!free(sx,sz,.6))continue;
     const site=place(sx,sz,1.41);if(!site)continue;
@@ -154,7 +163,7 @@ const {place,settle}=A.propSites?.(G,SP)||legacySites();
 
 /* 5) 방향 안내판: 주요 갈림길에 파란 표지 */
 {const KEY=[G.LIB,G.SU,G.ADMIN,...FOODS.slice(0,2)].filter(Boolean);let n=0;
-  for(const frac of [0.08,0.22,0.38,0.52,0.66,0.8]){const p=route.at(route.len*frac),off=7.5,x=p.x-p.dz*off,z=p.z+p.dx*off;if(!free(x,z))continue;
+  for(const frac of [0.08,0.22,0.38,0.52,0.66,0.8]){yield;const p=route.at(route.len*frac),off=7.5,x=p.x-p.dz*off,z=p.z+p.dx*off;if(!free(x,z))continue;
     const g2=new T.Group();const near=KEY.map(b=>({b,d:Math.hypot(b.c[0]-x,b.c[1]-z)})).sort((a,b)=>a.d-b.d).slice(0,3);
     // 그리기 호출을 줄이려고(표지 하나에 19 → 2) 판 몸통은 기둥과 한 메시, 글자 면은 판 세 장을 한 캔버스(가로 띠 3줄)에 모아 한 메시로
     const rows=near.length||1,cv=document.createElement("canvas");cv.translate=false;cv.width=256;cv.height=48*rows;const cg=cv.getContext("2d");const bodies=[],fp=[],fn=[],fu=[],fi=[];
@@ -177,7 +186,7 @@ const {place,settle}=A.propSites?.(G,SP)||legacySites();
 
 /* 6) 현수막: 가로등 사이 (축제, 입학 환영, 선거) */
 {const BAN=["새내기 여러분 환영합니다","봄 축제 5월 셋째 주","총학생회 선거 투표하세요","도서관 시험기간 24시간 개방","셔틀 줄은 정문 오른쪽으로"];let n=0;
-  for(const frac of [0.04,0.18,0.3,0.47,0.62]){const p=route.at(route.len*frac),off=8.5,x=p.x-p.dz*off,z=p.z+p.dx*off;if(!free(x,z,2))continue;const t=BAN[n%BAN.length];const tx=txtTex([t],512,64,["#ffffff","#fff3c4","#e8f6ff"][n%3],"#c0392b",34);
+  for(const frac of [0.04,0.18,0.3,0.47,0.62]){yield;const p=route.at(route.len*frac),off=8.5,x=p.x-p.dz*off,z=p.z+p.dx*off;if(!free(x,z,2))continue;const t=BAN[n%BAN.length];const tx=txtTex([t],512,64,["#ffffff","#fff3c4","#e8f6ff"][n%3],"#c0392b",34);
     // The fabric is level. The two posts, 4.8 m apart, may have different lengths.
     const yaw=Math.atan2(p.dx,p.dz)+Math.PI/2,y=G.standingHeight(x,z);
     const poles=merge([-2.4,2.4].map(u=>{
@@ -190,6 +199,7 @@ const {place,settle}=A.propSites?.(G,SP)||legacySites();
     scene.add(g2);(SP.banner=SP.banner||[]).push([x,z,t]);n++;}
   stats.banner=n;}
 
+yield;
 /* 7) 화분, 택배 상자, 커피컵 */
 {const pot=merge([cyl("#8d6e63",0,0.3,0,0.45,0.6,0,0,0,L.CYL6),part(ICO,"#4f8a3a",0,0.85,0,0,0,0,0.9,0.7,0.9),part(ICO,"#e84393",0.2,1.05,0.15,0,0,0,0.18,0.15,0.18),part(ICO,"#fdcb6e",-0.2,1.0,-0.1,0,0,0,0.16,0.13,0.16)]);
   const boxes=merge([box("#c9a36b",0,0.2,0,0.6,0.4,0.45),box("#b88e55",0.1,0.55,0.05,0.45,0.3,0.4),box("#d8b77f",-0.45,0.15,0.1,0.35,0.3,0.3),box("#fff",0,0.21,0.226,0.2,0.12,0.005),box("#3a7bd5",0,0.401,0,0.6,0.003,0.08)]);
@@ -202,7 +212,7 @@ const {place,settle}=A.propSites?.(G,SP)||legacySites();
     const yaw=rnd()*6,seat=SP.bench?.find(q=>q[3]===i);
     if(seat)P3.push([seat[0],seat[1],yaw,window.StreetProps ? .462 : .48]);
   });
-  settle(P1,.47);settle(P2,.66);
+  yield* settle(P1,.47);yield* settle(P2,.66);
   stats.pot=inst(pot,P1);stats.parcel=inst(boxes,P2);SP.parcel=P2;
   const cim=new T.InstancedMesh(cup,MAT,Math.max(1,P3.length));
   cim.name="detail-cups";cim.userData.__pfDone=1;
@@ -211,6 +221,9 @@ const {place,settle}=A.propSites?.(G,SP)||legacySites();
   cim.count=P3.length;scene.add(cim);SP.cup={list:P3,im:cim};stats.cup=P3.length;
 }
 
+// KitYard uses this row as the signal to swap all of the above together.
+SP.kick=kickRows;
+yield;
 /* 8) 정문 안내도. 교표와 연못을 비우고 동쪽에 둔다. E 상호작용도 같은 좌표를 쓴다. */
 {
   const [gx,gz]=A.gate?[A.gate.position.x,A.gate.position.z]:G.GATE;
@@ -268,6 +281,7 @@ const {place,settle}=A.propSites?.(G,SP)||legacySites();
 }
 
 /* ── 움직이는 것들 ── */
+yield;
 /* 9) 비둘기 무리: 식당, 학생회관 앞에서 콕콕, 가까이 가면 날아오름 */
 const birdGeo=merge([part(ICO,"#8e9aa6",0,0.14,0,0,0,0,0.3,0.18,0.18),part(ICO,"#6b7785",0.13,0.25,0,0,0,0,0.13,0.13,0.13),box("#5f6b78",-0.17,0.17,0,0.1,0.04,0.12),part(CONE,"#d68910",0.21,0.24,0,0,0,-Math.PI/2,0.03,0.06,0.03),box("#8fd19e",0.1,0.2,0,0.06,0.06,0.15),box("#c0392b",0.02,0.03,0.03,0.02,0.06,0.02),box("#c0392b",0.02,0.03,-0.03,0.02,0.06,0.02)]);
 const birds=[];for(const d of doorsOf([...FOODS,G.SU,G.LIB].filter(Boolean)).slice(0,8)){const [cx,cz]=at(d,6,-2);if(!free(cx,cz,1))continue;for(let i=0;i<6;i++){const a=rnd()*6.28,r=0.5+rnd()*2;birds.push({hx:cx,hz:cz,x:cx+Math.cos(a)*r,z:cz+Math.sin(a)*r,y:0,yaw:rnd()*6.28,ph:rnd()*6,fly:0,vx:0,vz:0});}}
@@ -277,21 +291,23 @@ const duckGeo=merge([part(ICO,"#f5f5f0",0,0.12,0,0,0,0,0.42,0.22,0.26),part(ICO,
 const ducks=[];let jc=null;SP.birds=null;if(G.JAHA&&G.JAHA.p){const pts=G.JAHA.p;let sx=0,sz=0;for(const p of pts){sx+=p[0];sz+=p[1];}jc=[sx/pts.length,sz/pts.length];let rmin=1e9;for(const p of pts)rmin=Math.min(rmin,Math.hypot(p[0]-jc[0],p[1]-jc[1]));const R=Math.max(2,rmin*0.55);
   for(let i=0;i<5;i++)ducks.push({a:i*1.25,r:R*(0.5+rnd()*0.5),w:0.08+rnd()*0.05,y:G.hAt(jc[0],jc[1])+0.05});}
 const dim=new T.InstancedMesh(duckGeo,MAT,Math.max(1,ducks.length));dim.count=ducks.length;dim.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(dim);stats.duck=ducks.length;
+yield;
 /* 11) 정문 셔틀 줄: 평일 아침 8~10시, 저녁 5~7시 */
 /* 정류장마다 셔틀 대기줄(2026-11-29 배치 정합): placement-fix.js 가 맞춘 쉼터(s.shel) 옆 인도에서 연석과 나란히, 도로 쪽을 보고 선다.
    정문 10명, 큰 정류장(302동, 301동, 법과대, 기숙사삼거리) 6명, 나머지 3명. 쉼터 정보가 없으면 정문 하나만 예전 방식. 150m 밖은 숨김. */
 const queue=[];{const KIND=["fresh","fresh","senior","grad","fresh","senior","fresh","grad","fresh","tour"];const PF=window.PlacementFix;const ok=(x,z)=>!PF||!PF.okAt||PF.okAt(x,z,0.3);
   const BIG={gate:10,d302:6,d301:6,law:6,dorm3:6};
-  G.STOPS.forEach((st,si)=>{const sh=st.shel&&st.shel[0];const n=BIG[st.id]||3;
+  for(const [si,st] of G.STOPS.entries()){const sh=st.shel&&st.shel[0];const n=BIG[st.id]||3;
     let x0,z0,ux,uz,fx,fz;// 줄 시작점, 줄 방향(연석과 나란히), 바라보는 방향(도로 쪽)
     if(sh){fx=Math.sin(sh.ry);fz=Math.cos(sh.ry);ux=-fz;uz=fx;x0=sh.x+fx*0.45+ux*2.6;z0=sh.z+fz*0.45+uz*2.6;}
     else if(si===0){const [cx,cz]=st.c;let bp=null,bd=1e9;for(const p of G.busPts.slice(0,20)){const d=Math.hypot(p[0]-cx,p[1]-cz);if(d<bd){bd=d;bp=p;}}const ax=bp?cx-bp[0]:1,az=bp?cz-bp[1]:0,al=Math.hypot(ax,az)||1;fx=-ax/al;fz=-az/al;ux=-fz;uz=fx;x0=cx-fx*2.5+ux*2;z0=cz-fz*2.5+uz*2;}
-    else return;
+    else continue;
     let k=0;for(let i=0;i<n*2&&k<n;i++){const t=i*0.85;let x=x0+ux*t,z=z0+uz*t;if(!ok(x,z)){x=x0-ux*(t+5.2);z=z0-uz*(t+5.2);if(!ok(x,z))continue;}
       L.setSeed(7000+si*97+k*31);const m=L.buildPerson(KIND[(k+si)%KIND.length]);const y=G.hAt(x,z)+(window.Roads&&Roads.lift?Roads.lift(x,z):0);
-      m.position.set(x+(rnd()-0.5)*0.15,y,z+(rnd()-0.5)*0.15);m.rotation.y=Math.atan2(fx,fz)+(rnd()-0.5)*0.6;m.visible=m.matrixWorldAutoUpdate=false;scene.add(m);m.userData.q={x,z,i:k,n};queue.push(m);k++;}});}
+      m.position.set(x+(rnd()-0.5)*0.15,y,z+(rnd()-0.5)*0.15);m.rotation.y=Math.atan2(fx,fz)+(rnd()-0.5)*0.6;m.visible=m.matrixWorldAutoUpdate=false;scene.add(m);m.userData.q={x,z,i:k,n};queue.push(m);k++;yield;}}}
 stats.queue=queue.length;
 
+yield;
 /* 12) 계절 디테일 (2026-11-29): tour.js 가 정한 계절(document.body.dataset.season, 없으면 게임 날짜)에 맞춰
    활엽수 수관 색(봄 벚꽃 분홍, 가을 단풍, 겨울 눈 덮임, 침엽수는 겨울에 눈), 길가 더미(벚꽃잎, 낙엽, 눈), 겨울 눈사람.
    꽃잎, 낙엽, 눈 파티클과 지붕, 땅 색은 tour.js 몫이라 여기서는 건드리지 않는다. */
