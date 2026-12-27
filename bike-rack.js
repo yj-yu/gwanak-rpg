@@ -433,7 +433,16 @@ function kitCount(){
 function props(old){
   // 부품 상자가 켜져 있으면 kit-yard.js 를 기다린다. 부품을 못 받았다고 하면 옛 모양으로
   if(!old&&window.Kit&&!Kit.off){
-    let n=0;const iv=setInterval(()=>{const K=window.KitYard;if(Y)clearInterval(iv);else if(K?.state==="off"||(!K&&++n>90)){clearInterval(iv);props(true);}},1000);
+    let n=0;
+    const iv=setInterval(()=>{
+      if(Y){clearInterval(iv);return;}
+      // A loaded KitYard may still be queued behind distant buildings.
+      const P=G.P;
+      if(window.KitYard?.state==="off"||++n>90||
+         (window.__rpg?.started&&P&&!P.inside&&nearest(P.x,P.z)?.dist<ZONE*2)){
+        clearInterval(iv);props(true);
+      }
+    },1000);
     return;
   }
   const AL=window.AssetLib,TH=window.THREE;
