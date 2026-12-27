@@ -285,12 +285,15 @@ yield;
 /* 9) 비둘기 무리: 식당, 학생회관 앞에서 콕콕, 가까이 가면 날아오름 */
 const birdGeo=merge([part(ICO,"#8e9aa6",0,0.14,0,0,0,0,0.3,0.18,0.18),part(ICO,"#6b7785",0.13,0.25,0,0,0,0,0.13,0.13,0.13),box("#5f6b78",-0.17,0.17,0,0.1,0.04,0.12),part(CONE,"#d68910",0.21,0.24,0,0,0,-Math.PI/2,0.03,0.06,0.03),box("#8fd19e",0.1,0.2,0,0.06,0.06,0.15),box("#c0392b",0.02,0.03,0.03,0.02,0.06,0.02),box("#c0392b",0.02,0.03,-0.03,0.02,0.06,0.02)]);
 const birds=[];for(const d of doorsOf([...FOODS,G.SU,G.LIB].filter(Boolean)).slice(0,8)){const [cx,cz]=at(d,6,-2);if(!free(cx,cz,1))continue;for(let i=0;i<6;i++){const a=rnd()*6.28,r=0.5+rnd()*2;birds.push({hx:cx,hz:cz,x:cx+Math.cos(a)*r,z:cz+Math.sin(a)*r,y:0,yaw:rnd()*6.28,ph:rnd()*6,fly:0,vx:0,vz:0});}}
-const bim=new T.InstancedMesh(birdGeo,MAT,Math.max(1,birds.length));bim.count=birds.length;bim.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(bim);stats.pigeon=birds.length;
+const bim=new T.InstancedMesh(birdGeo,MAT,Math.max(1,birds.length));// The active range can switch courtyards. An initial bounding sphere would stay at the first flock.
+const birdSpan={start:0,count:0};
+bim.visible=false;bim.count=0;bim.frustumCulled=false;
+bim.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(bim);stats.pigeon=birds.length;
 /* 10) 자하연 오리 */
 const duckGeo=merge([part(ICO,"#f5f5f0",0,0.12,0,0,0,0,0.42,0.22,0.26),part(ICO,"#2e7d32",0.18,0.3,0,0,0,0,0.16,0.16,0.15),box("#f39c12",0.29,0.29,0,0.1,0.03,0.06),box("#ffffff",0.2,0.2,0,0.06,0.12,0.08),part(CONE,"#f5f5f0",-0.24,0.18,0,0,0,Math.PI/2.6,0.12,0.14,0.12)]);
 const ducks=[];let jc=null;SP.birds=null;if(G.JAHA&&G.JAHA.p){const pts=G.JAHA.p;let sx=0,sz=0;for(const p of pts){sx+=p[0];sz+=p[1];}jc=[sx/pts.length,sz/pts.length];let rmin=1e9;for(const p of pts)rmin=Math.min(rmin,Math.hypot(p[0]-jc[0],p[1]-jc[1]));const R=Math.max(2,rmin*0.55);
   for(let i=0;i<5;i++)ducks.push({a:i*1.25,r:R*(0.5+rnd()*0.5),w:0.08+rnd()*0.05,y:G.hAt(jc[0],jc[1])+0.05});}
-const dim=new T.InstancedMesh(duckGeo,MAT,Math.max(1,ducks.length));dim.count=ducks.length;dim.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(dim);stats.duck=ducks.length;
+const dim=new T.InstancedMesh(duckGeo,MAT,Math.max(1,ducks.length));dim.visible=false;dim.count=ducks.length;dim.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(dim);stats.duck=ducks.length;
 yield;
 /* 11) 정문 셔틀 줄: 평일 아침 8~10시, 저녁 5~7시 */
 /* 정류장마다 셔틀 대기줄(2026-11-29 배치 정합): placement-fix.js 가 맞춘 쉼터(s.shel) 옆 인도에서 연석과 나란히, 도로 쪽을 보고 선다.
@@ -370,18 +373,48 @@ const SEA={cur:null,trees:null,stats:{}};A.season=SEA;
   let geoKey="";SEA.apply=apply;SEA.check=()=>{const s=document.body.dataset.season||monthSeason();const tr=G.campusTrees;const k=tr?tr.broad.geometry.uuid+tr.pine.geometry.uuid:"";if(s!==SEA.cur||k!==geoKey){geoKey=k;apply(s);}};
   setInterval(()=>{try{SEA.check();}catch(e){}},2000);setTimeout(()=>{try{SEA.check();}catch(e){}},500);stats.mound=ML.length;stats.snowman=SN.length;}
 
-let last=performance.now(),qCullT=0;const ZERO=new T.Matrix4().makeScale(0,0,0),_be=new T.Euler(),_bs=new T.Vector3(1,1,1);
+let last=performance.now(),qCullT=0;const _be=new T.Euler(),_bs=new T.Vector3(1,1,1);
 function tick(now){if(document.hidden){last=now;requestAnimationFrame(tick);return;}
   const rdt=Math.min(0.1,(now-last)/1000);last=now;try{const sp=G.speed,dt=rdt*(sp>0?Math.min(sp,4):0),P=G.P,cam=G.camera&&G.camera.position;
   // 비둘기: 카메라 160m 안일 때만 갱신 및 표시
-  let anyBird=false;
-  birds.forEach((b,i)=>{if(cam&&b.fly<=0){const dx=cam.x-b.x,dz=cam.z-b.z;if(dx*dx+dz*dz>25600){bim.setMatrixAt(i,ZERO);return;}}
-    anyBird=true;const dp=Math.hypot(P.x-b.x,P.z-b.z);
-    if(b.fly<=0&&dp<4.5&&!P.inside){b.fly=3+rnd()*1.5;const a=Math.atan2(b.x-P.x,b.z-P.z)+(rnd()-0.5);b.vx=Math.sin(a)*6;b.vz=Math.cos(a)*6;b.yaw=Math.atan2(b.vz,b.vx)*-1;if(A.onPigeon)try{A.onPigeon(b);}catch(_){}}
-    if(b.fly>0){b.fly-=rdt;b.x+=b.vx*rdt;b.z+=b.vz*rdt;b.y=Math.min(9,b.y+rdt*5);if(b.fly<=0){const a=rnd()*6.28,r=0.5+rnd()*2;b.x=b.hx+Math.cos(a)*r;b.z=b.hz+Math.sin(a)*r;b.y=0;}}
-    else{b.ph+=dt*(2+rnd());if(rnd()<0.01*(sp>0?1:0))b.yaw+=(rnd()-0.5)*2;}
-    const peck=b.fly>0?0:Math.max(0,Math.sin(b.ph*3))*0.5;Q.setFromEuler(_be.set(0,b.yaw,-peck));const flap=b.fly>0?1+Math.sin(now/40)*0.15:1;M.compose(V.set(b.x,G.hAt(b.x,b.z)+b.y,b.z),Q,_bs.set(1,flap,1));bim.setMatrixAt(i,M);});
-  if(birds.length){bim.visible=anyBird;if(anyBird)bim.instanceMatrix.needsUpdate=true;}
+  let drawn=0;
+  for(const b of birds){
+    if(cam&&b.fly<=0){
+      const dx=cam.x-b.x,dz=cam.z-b.z;
+      if(dx*dx+dz*dz>25600)continue;
+    }
+    const dx=P.x-b.x,dz=P.z-b.z;
+    if(b.fly<=0&&dx*dx+dz*dz<4.5*4.5&&!P.inside){
+      b.fly=3+rnd()*1.5;
+      const a=Math.atan2(b.z-P.z,b.x-P.x)+(rnd()-0.5);
+      b.vx=Math.sin(a)*6;b.vz=Math.cos(a)*6;b.yaw=Math.atan2(b.vz,b.vx)*-1;
+      if(A.onPigeon)try{A.onPigeon(b);}catch(_){}
+    }
+    if(b.fly>0){
+      b.fly-=rdt;b.x+=b.vx*rdt;b.z+=b.vz*rdt;b.y=Math.min(9,b.y+rdt*5);
+      if(b.fly<=0){
+        const a=rnd()*6.28,r=0.5+rnd()*2;
+        b.x=b.hx+Math.cos(a)*r;b.z=b.hz+Math.sin(a)*r;b.y=0;
+      }
+      b.ground=G.standingHeight(b.x,b.z);
+    }else{
+      b.ground??=G.standingHeight(b.x,b.z);
+      b.ph+=dt*(2+rnd());if(rnd()<0.01*(sp>0?1:0))b.yaw+=(rnd()-0.5)*2;
+    }
+    const peck=b.fly>0?0:Math.max(0,Math.sin(b.ph*3))*0.5;
+    Q.setFromEuler(_be.set(0,b.yaw,-peck));
+    const flap=b.fly>0?1+Math.sin(now/40)*0.15:1;
+    M.compose(V.set(b.x,b.ground+b.y,b.z),Q,_bs.set(1,flap,1));
+    bim.setMatrixAt(drawn++,M);
+  }
+  bim.visible=drawn>0;bim.count=drawn;
+  if(drawn){
+    // Three clears the ranges after uploading. Several ticks can share one render.
+    const attr=bim.instanceMatrix;
+    birdSpan.count=drawn*attr.itemSize;
+    if(attr.updateRanges?.length===0)attr.updateRanges.push(birdSpan);
+    attr.needsUpdate=true;
+  }
   // 오리: 자하연 180m 안일 때만 갱신 및 표시
   if(ducks.length&&jc){const nearDuck=!cam||Math.hypot(cam.x-jc[0],cam.z-jc[1])<180;dim.visible=nearDuck;
     if(nearDuck){ducks.forEach((d,i)=>{d.a+=d.w*dt;const x=jc[0]+Math.cos(d.a)*d.r,z=jc[1]+Math.sin(d.a)*d.r;Q.setFromAxisAngle(Y,-d.a);M.compose(V.set(x,d.y+Math.sin(now/600+i)*0.03,z),Q,ONE);dim.setMatrixAt(i,M);});dim.instanceMatrix.needsUpdate=true;}}
