@@ -879,12 +879,36 @@ function updatePhotoLabel(obj){
 }
 addEventListener("gwanak:galleryview",()=>scene.traverse(updatePhotoLabel));
 // 이름표
-function makeLabel(text,sub){const c=document.createElement("canvas"),g=c.getContext("2d");g.font="600 30px 'IBM Plex Sans KR',sans-serif";const w=Math.ceil(Math.max(g.measureText(text).width,sub?g.measureText(sub).width*0.7:0))+28;
+function labelTexture(text,sub){const c=document.createElement("canvas"),g=c.getContext("2d");g.font="600 30px 'IBM Plex Sans KR',sans-serif";const w=Math.ceil(Math.max(g.measureText(text).width,sub?g.measureText(sub).width*0.7:0))+28;
   c.width=w;c.height=sub?78:48;g.fillStyle="rgba(27,39,51,.82)";const r=10;g.beginPath();g.roundRect?g.roundRect(0,0,c.width,c.height,r):g.rect(0,0,c.width,c.height);g.fill();
   g.font="600 30px 'IBM Plex Sans KR',sans-serif";g.fillStyle="#f3ecd9";g.textBaseline="middle";g.fillText(text,14,24);
   if(sub){g.font="22px 'IBM Plex Sans KR',sans-serif";g.fillStyle="#f0b33a";g.fillText(sub,14,58);}
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:true,depthWrite:false,transparent:true}));s.scale.set(c.width/c.height*4.2,4.2,1);s.renderOrder=10;s.userData.informationLabel=true;window.Polish?.attach(s,false);if(window.FieldLink?.view)updatePhotoLabel(s);return s;}
-for(const b of NAMED){const s=makeLabel(b.label);s.position.set(b.c[0],b.top+5,b.c[1]);s.visible=false;s.matrixAutoUpdate=false;s.updateMatrix();s._ly=s.position.y;scene.add(s);b.labelS=s;}
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+function labelSize(s,t){const c=t.image;s.scale.set(c.width/c.height*4.2,4.2,1);}
+function labelSprite(t){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:true,depthWrite:false,transparent:true}));if(t)labelSize(s,t);s.renderOrder=10;s.userData.informationLabel=true;window.Polish?.attach(s,false);if(window.FieldLink?.view)updatePhotoLabel(s);return s;}
+function makeLabel(text,sub){return labelSprite(labelTexture(text,sub));}
+// Keep the sprite for roof updates, photos and UI options. Only its own
+// building name texture can be dropped, never a landmark replacement.
+const nearLabels=MOBILE&&window.__lean;
+for(const b of NAMED){const s=nearLabels?labelSprite(null):makeLabel(b.label);s.position.set(b.c[0],b.top+5,b.c[1]);s.visible=false;s.matrixAutoUpdate=false;s.updateMatrix();s._ly=s.position.y;scene.add(s);b.labelS=s;}
+function showBuildingLabels(P,camDist,photo){
+  const maxLD=MOBILE?Math.min(180,Math.max(110,camDist*2.2)):Math.max(120,camDist*4),maxLD2=maxLD*maxLD;
+  for(const b of NAMED){
+    const s=b.labelS,dx=b.c[0]-P.x,dz=b.c[1]-P.z,d2=dx*dx+dz*dz;
+    s.visible=!photo&&!b.collapsed&&d2<maxLD2;
+    if(nearLabels){
+      if(s.visible&&!s.material.map){
+        const t=s._nameMap=s.material.map=labelTexture(b.label);
+        s.material.needsUpdate=true;labelSize(s,t);s.userData.pl0=null;s.updateMatrix();
+      }else if(s._nameMap&&s._nameMap!==s.material.map)s._nameMap=null;
+      else if(s._nameMap&&d2>240*240){
+        // The gap from the maximum 180 m view avoids churn at the boundary.
+        s.material.map=null;s._nameMap.dispose();s._nameMap=null;
+      }
+    }
+    if(s.visible&&s.position.y!==s._ly){s._ly=s.position.y;s.updateMatrix();}
+  }
+}
 
 /* ───────── 보행 그래프 (OSM 길) ───────── */
 const NODES=[],NIDX=new Map(),ADJ=[];
@@ -2053,7 +2077,7 @@ function frame(now){
   window.CampusAvatar?.step?.(rdt);
   window.FleetTransit?.frame(rdt,!photo&&!fpv);
   for(const c of CATS){if(c._hx!==c.x||c._hz!==c.z||c._hy==null){c._hx=c.x;c._hz=c.z;c._hy=standingHeight(c.x,c.z);c.obj.position.set(c.x,c._hy,c.z);c.obj.rotation.y=Math.atan2(c.tx-c.x,c.tz-c.z)-Math.PI/2;}}
-  if(hudT-rdt<=0||photo){const maxLD=MOBILE?Math.min(180,Math.max(110,camDist*2.2)):Math.max(120,camDist*4),maxLD2=maxLD*maxLD;for(const b of NAMED){const s=b.labelS,dx=b.c[0]-P.x,dz=b.c[1]-P.z;s.visible=!photo&&!b.collapsed&&dx*dx+dz*dz<maxLD2;if(s.visible&&s.position.y!==s._ly){s._ly=s.position.y;s.updateMatrix();}}}
+  if(hudT-rdt<=0||photo)showBuildingLabels(P,camDist,photo);
   let q=P.quests.find(q=>!q.done);if(!q){const c=P.classes.find(c=>c.st==="todo");if(c)q={type:"class",target:c.b};}if(q){let x,y,z;if(q.type==="cat"){const c=CATS.find(c=>c.name===q.target);x=c.x;z=c.z;y=hAt(x,z)+3.5;}else{x=q.target.c[0];z=q.target.c[1];y=q.target.top+11;}
     qMark.position.set(x,y+Math.sin(now/300)*0.8,z);qMark.rotation.y=now/600;qMark.visible=true;}else qMark.visible=false;
   window.CampusContact?.frame(motionSeconds);
