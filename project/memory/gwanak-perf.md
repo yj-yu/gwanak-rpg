@@ -4,6 +4,10 @@
 
 ## 2026-12-27 건물과 거리
 
+- 메모리를 공개하지 않는 휴대폰도 경량 모드에서는 512KiB씩 복사한다. `tests/mobile-memory-tier.cjs`에서 일반 기기와 경량 모드 해제를 함께 확인한다.
+- `tests/scene-budget.cjs`는 장면을 훑는 시간까지 작업량에 포함하는지 검사한다. 여러 건물이 정점을 공유하는 경우 `node --expose-gc tests/geometry-retirement.cjs`로 먼저 사라진 물체가 회수되는지 본다. 저장 공간을 못 쓸 때 그림 관리 목록은 `tests/canvas-storage.cjs`로 검사한다.
+- 바닥 색과 높이는 같은 그림의 위아래에 있다. 낮은 설정은 위쪽만 읽는다. `tests/ground-strips.cjs`는 색과 법선, 경계, 입력 누락을 확인한다. 광장은 첫 계절 그림만 만든다. `tests/landmark-paving.cjs`에서 네 계절을 확인한다.
+
 - 모바일 이름표는 보이는 거리에서 만들고 240m 밖에서 그림만 놓는다. 표지판과 다른 모듈이 갈아 끼운 재질은 그대로 둔다. `tests/building-labels.cjs`는 건물 210곳에서 거리, 크기, 사진 모드와 복귀를 확인한다.
 - 묶음은 전송 도중 바뀐 물체만 뺀다. 변환 그림을 쓴 뒤에는 남은 물체의 행 번호를 바꾸면 안 된다. `tests/batch-replacement.js`와 `tests/batch-material.cjs`로 확인한다.
 - `node --expose-gc tests/retired-memory.cjs`에서 압축된 정점과 그림의 수거를 확인한다. 정점 복구는 저장소에서 읽는 항목만 센다. `tests/geometry-codec.cjs`는 저장소 없이 압축된 정점의 원본 바이트와 64KiB 임시 공간 재사용을 검사한다.
