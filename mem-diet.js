@@ -43,11 +43,12 @@ const hold=(m,x)=>{let b=m.get(x);if(!b)m.set(x,b={n:0,dead:null});b.n++;let don
 if(LEAN&&QS.get("mobtex")!=="full"){const gp=C2.getParameter,cap=(window.BlackBox?.safe||0)>1?256:512;C2.getParameter=function(k){const v=gp.call(this,k);return k===0x0D33&&isMain(this)?Math.min(v,cap):v;};}
 
 /* ───────── 그리기 상태를 그대로 두고 읽기 ───────── */
+const deadP=new WeakSet();{const o=C2.deleteProgram;C2.deleteProgram=function(p){if(p)deadP.add(p);return o.call(this,p);};}
 function guarded(fn){// 그리는 도중에도 부를 수 있어서 건드린 것을 모두 되돌린다
   const g=gl,q=k=>g.getParameter(k),caps=[0x0BE2,0x0B71,0x0B44,0x0C11,0x0B90,0x8037,0x809E].map(k=>[k,g.isEnabled(k)]),s={prog:q(0x8B8D),vao:q(0x85B5),df:q(0x8CA6),rf:q(0x8CAA),vp:q(0x0BA2),cm:q(0x0C23),at:q(0x84E0),pp:q(0x88ED),pu:q(0x88EF)},px=[0x9240,0x9241,0x0CF5,0x0CF2,0x0CF3,0x0CF4,0x806E,0x806D,0x0D05,0x0D02,0x0D03,0x0D04].map(k=>[k,q(k)]),u=[];
   for(let i=0;i<3;i++){g.activeTexture(0x84C0+i);u.push([q(0x8069),q(0x8C1D),q(0x8919)]);g.bindSampler(i,null);}
   try{return fn();}finally{for(let i=0;i<3;i++){g.activeTexture(0x84C0+i);g.bindTexture(0x0DE1,u[i][0]);g.bindTexture(0x8C1A,u[i][1]);g.bindSampler(i,u[i][2]);}
-    g.activeTexture(s.at);g.bindBuffer(0x88EB,s.pp);g.bindBuffer(0x88EC,s.pu);for(const [k,v] of px)g.pixelStorei(k,v);for(const [k,v] of caps)v?g.enable(k):g.disable(k);g.colorMask(...s.cm);g.useProgram(s.prog&&g.isProgram(s.prog)?s.prog:null);g.bindVertexArray(s.vao);g.bindFramebuffer(0x8CA9,s.df);g.bindFramebuffer(0x8CA8,s.rf);g.viewport(...s.vp);}
+    g.activeTexture(s.at);g.bindBuffer(0x88EB,s.pp);g.bindBuffer(0x88EC,s.pu);for(const [k,v] of px)g.pixelStorei(k,v);for(const [k,v] of caps)v?g.enable(k):g.disable(k);g.colorMask(...s.cm);g.useProgram(s.prog&&!deadP.has(s.prog)?s.prog:null);g.bindVertexArray(s.vao);g.bindFramebuffer(0x8CA9,s.df);g.bindFramebuffer(0x8CA8,s.rf);g.viewport(...s.vp);}
 }
 const readTex=b=>{const a=b.a,w=a.w,h=a.h;return guarded(()=>window.TexPack.read(b.tex,w,h,a.f===0x8C43,a.t,b.layer||0,0));};
 function flipRows(d,w,h){const n=w*4,t=new Uint8Array(n);for(let y=0;y<h>>1;y++){const a=y*n,b=(h-1-y)*n;t.set(d.subarray(a,a+n));d.copyWithin(a,b,b+n);d.set(t,b);}return d;}
@@ -91,10 +92,11 @@ function thaw(c,why){
   for(const k in h.st)try{x[k]=h.st[k];}catch(e){}x.setTransform(h.m);h.drop();const r=h.b.rec;r.hot=(r.hot||0)+1;r.at=now();r.done=false;}
 
 /* ───────── 텍스처 살피기 ───────── */
-const recs=new Set(),recOf=new WeakMap();
+const recs=new Set(),recOf=new WeakMap(),packBy=new WeakMap();// packBy: 그림(Source) → 압축을 맡은 기록. 같은 그림을 여러 텍스처가 나눠 쓰면 그림칩의 자리도 하나다
 {const d=Object.getOwnPropertyDescriptor(T.Texture.prototype,"needsUpdate");Object.defineProperty(T.Texture.prototype,"needsUpdate",{configurable:true,enumerable:d.enumerable,get(){return undefined;},set(v){if(v===true)touch(this);d.set.call(this,v);}});}
 function touch(t){let r=recOf.get(t);if(!r){r={t:new WeakRef(t),n:0,at:0,tex:null};recOf.set(t,r);recs.add(r);}r.n++;r.at=now();r.done=false;{const c=t.source?.data;if(c instanceof HTMLCanvasElement)srcOf.set(c,r.t);}if(r.n>12&&r.at-r.t0<9e5)r.busy=true;if(r.n===1)r.t0=r.at;
   // 압축한 뒤에 새 그림이 온다: 자리를 원래 형식으로 되돌려 둔다
+  {const q=t.source&&packBy.get(t.source);if(q&&q!==r&&q.tex&&window.TexPack?.packed.has(q.tex)&&gl&&!gl.isContextLost()){const c=t.source.data;if(c&&held.has(c))thaw(c,"redraw");guarded(()=>TexPack.unpack(q.tex));q.done=false;q.at=r.at;q.n++;q.busy=q.n>3;}}
   if(r.tex&&window.TexPack?.packed.has(r.tex)&&gl&&!gl.isContextLost()){const c=t.source?.data;if(c&&held.has(c))thaw(c,"redraw");guarded(()=>TexPack.unpack(r.tex));r.busy=r.n>3;}}
 const live=o=>o&&typeof o==="object";
 function lazy(o,key,ref,make,back,save){// o[key] 를 놓고, 읽으면 되살린다. 다른 곳이 아직 들고 있으면 바로 그것을 준다
@@ -135,8 +137,8 @@ function look(r){
   const a=alloc.get(tex);r.tex=tex;if(!a){r.done=true;return;}
   const color=a.f===0x8C43||t.userData.pack===true||t.source.data instanceof HTMLCanvasElement||t.source.data instanceof HTMLImageElement||a.t===0x8C1A&&a.f===0x8058&&t.userData.pack!==false;
   if(on("tex")&&packOK&&!a.fixed&&!r.busy&&color&&linear(t)&&t.userData.pack!==false&&!TexPack.packed.has(tex)){
-    if(packing>=(fast?12:4))return;packing++;r.wait=true;const v=t.version;
-    TexPack.pack({tex,target:a.t,w:a.w,h:a.h,layers:a.d,levels:a.n,srgb:a.f===0x8C43,alive:()=>{const q=r.t.deref();return q&&q.version===v&&R.properties.get(q).__webglTexture===tex;}}).then(n=>{packing--;r.wait=false;if(n){r.done=true;if(on("canvas"))letGo(r,t,tex,a);}else r.at=now();});return;}
+    if(packing>=(fast?12:4))return;packing++;r.wait=true;const v=t.version,S=t.source,sv=S.version;packBy.set(S,r);
+    TexPack.pack({tex,target:a.t,w:a.w,h:a.h,layers:a.d,levels:a.n,srgb:a.f===0x8C43,alive:()=>{const q=r.t.deref();return q&&q.version===v&&S.version===sv&&R.properties.get(q).__webglTexture===tex;}}).then(n=>{packing--;r.wait=false;if(n){r.done=true;if(on("canvas"))letGo(r,t,tex,a);}else r.at=now();});return;}
   r.done=true;if(on("canvas")&&window.TexPack&&!r.busy)letGo(r,t,tex,a);
 }
 
@@ -238,8 +240,10 @@ function lookA(a,age,rough){
   if(now()-q.at<age||q.n>3||(q.hot||0)>3)return;const buf=bufOf.get(v);if(!buf||!gl.isBuffer(buf)){if(now()-q.at>(fast?1200:LEAN?2500:8000)&&(q.hot||0)<3&&!inQ.has(o)&&v.byteLength>=4096){inQ.add(o);foldQ.push(new WeakRef(o));}return;}if(rough&&now()-q.at<(LEAN?15000:1e9))return;{const z=LEAN&&zOf.get(o);if(z&&z.ver===o.version&&z.n===v.length){slimA(o,z.read,null);return;}}const n=v.length,K=v.constructor;keepA(o,v,()=>gl.isBuffer(buf)&&{read:()=>readBuf(buf,0,n,K),drop:hang(o,buf)});}
 const hang=(o,buf)=>{const d=hold(backB,buf);backB.get(buf).o=new WeakRef(o);return d;};
 /* 묶음이 이 모양을 갖고 있을 때: 되살리는 함수를 묶음 쪽 것으로 바꾼다. read: {이름: () => 배열} */
-API.adopt=(g,read)=>{if(!on("geo"))return false;for(const k in read){const a=k==="index"?g.index:g.attributes[k];if(!a||a.isInterleavedBufferAttribute)continue;
-    const s=slim.get(a);if(s){s.drop?.();s.drop=null;s.read=read[k];}else if(a.array.byteLength>=SMALL)keepA(a,a.array,()=>({read:read[k],drop:null}));}ST.adopt=(ST.adopt||0)+1;return true;};
+// 묶음이 사라지기 전에 부른다: 묶음에서 되살리기로 한 배열을 지금 되살려 접어 둔다
+API.unadopt=g=>{for(const a of [...Object.values(g.attributes),g.index]){if(!a||a.isGLBufferAttribute)continue;const j=pend.get(a);if(j&&j!==1&&j.batch)j.how=()=>null;const s=slim.get(a);if(!s||!s.read.batch)continue;const v=s.ref.deref()||s.read();slim.delete(a);ST.geo-=s.bytes;Object.defineProperty(a,"array",{configurable:true,enumerable:true,writable:true,value:v});if(!inQ.has(a)&&LEAN){inQ.add(a);foldQ.push(new WeakRef(a));}}};
+API.adopt=(g,read)=>{if(!on("geo"))return false;for(const k in read){read[k].batch=true;const a=k==="index"?g.index:g.attributes[k];if(!a||a.isInterleavedBufferAttribute)continue;
+    const s=slim.get(a);if(s){s.drop?.();s.drop=null;s.read=read[k];}else if(a.array.byteLength>=SMALL){keepA(a,a.array,()=>({read:read[k],drop:null}));const j=pend.get(a);if(j&&j!==1)j.batch=true;}}ST.adopt=(ST.adopt||0)+1;return true;};
 
 /* ───────── 임시 배열 비우기 ───────── */
 const spy=QS.has("dietlog")?new Proxy(Array.prototype,{get(t,k,r){if(typeof k==="string"&&k!=="constructor"){const w="read-after-scrap "+(/^\d+$/.test(k)?"[n]":k)+" "+caller();ST.woke[w]=(ST.woke[w]||0)+1;}return Reflect.get(t,k,r);}}):null;

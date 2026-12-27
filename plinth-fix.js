@@ -186,6 +186,8 @@ function* build(G){
     window.Render?.prepareDetail?.(mesh);
     G.scene.add(mesh);API.mesh=mesh;
   }
+  // 다 지으면 벽 찾기에 쓴 자료(5MB)를 비운다. 아래 onBeforeRender 가 이 함수의 변수를 함께 붙든다
+  grid.clear();outlines.clear();
   API.stats={buildings:members.length,segments,worstM:+worst.toFixed(2),meshes,verts:triangles*3,list};
   API.ready=true;
 }
