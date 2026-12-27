@@ -112,7 +112,13 @@ const into=(H,a,b,c,d,v)=>{
   }
 };
 const near=(H,x,z)=>H.get(hk(Math.floor(x/HC),Math.floor(z/HC)));
-const segd=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1e-9)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);};
+// 한 칸에 긴 길과 여러 벽이 걸릴 수 있다. 현재 필요한 거리 밖이면 투영하지 않는다.
+const segd=(x,z,a,b,limit)=>{
+  if(x+limit<a[0]&&x+limit<b[0]||x-limit>a[0]&&x-limit>b[0]||
+     z+limit<a[1]&&z+limit<b[1]||z-limit>a[1]&&z-limit>b[1])return limit;
+  const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1e-9)));
+  return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);
+};
 const pip=(x,z,P)=>{let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;};
 const box=P=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of P){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1]);}return [a,b,c,d];};
 const area=(P,t)=>{
@@ -189,15 +195,15 @@ function areaAt(x,z){
 // 0 심지 않는 곳, 1 숲, 2 잔디, 3 그 밖의 맨땅, 4 나무 밑 낙엽 바닥. pad 는 길과 보행로에서 뗄 거리
 function zone(x,z,pad){
   let l;if(inMap(x,z)){if(R.blocked(x,z,pad>.6?1:0))return 0;}else{const c=window.MountainTerrain?.landCover?.(x,z);if(c!==10&&c!==20)return 0;}
-  if(l=near(PH,x,z))for(const [a,b,w] of l)if(segd(x,z,a,b)<w+pad)return 0;
-  if(l=near(SH,x,z))for(const [a,b,w] of l)if(segd(x,z,a,b)<w+pad*.5)return 0;
+  if(l=near(PH,x,z))for(const [a,b,w] of l)if(segd(x,z,a,b,w+pad)<w+pad)return 0;
+  if(l=near(SH,x,z))for(const [a,b,w] of l)if(segd(x,z,a,b,w+pad*.5)<w+pad*.5)return 0;
   if(WET.size&&WET.has(wk(x,z)))return 0;
   const g=areaAt(x,z);if(g<0)return 0;
   if(!inMap(x,z))return 1;const F=window.Forest?.densAt;if(!F)return g||3;if(F(x,z)>.45)return 1;if(g)return g;
   // 숲속 길과 개울 둘레는 forest.js 가 나무를 비워 둔 곳이라 숲 값이 낮다. 둘레가 숲이면 숲 바닥으로 본다
   return F(x+7,z)>.45||F(x-7,z)>.45||F(x,z+7)>.45||F(x,z-7)>.45?1:3;}
 // 가장 가까운 건물 벽까지(최대 max)
-function wall(x,z,max){let m=max;const l=near(BH,x,z);if(l)for(const [b] of l){if(b.collapsed||x<b.bb[0]-max||x>b.bb[2]+max||z<b.bb[1]-max||z>b.bb[3]+max)continue;if(pip(x,z,b.p))return 0;for(let i=0,j=b.p.length-1;i<b.p.length;j=i++)m=Math.min(m,segd(x,z,b.p[j],b.p[i]));}return m;}
+function wall(x,z,max){let m=max;const l=near(BH,x,z);if(l)for(const [b] of l){if(b.collapsed||x<b.bb[0]-max||x>b.bb[2]+max||z<b.bb[1]-max||z>b.bb[3]+max)continue;if(pip(x,z,b.p))return 0;for(let i=0,j=b.p.length-1;i<b.p.length;j=i++)m=Math.min(m,segd(x,z,b.p[j],b.p[i],m));}return m;}
 const slope=(x,z,k)=>{const a=(gy(x+.6,z)-gy(x-.6,z))/1.2,b=(gy(x,z+.6)-gy(x,z-.6))/1.2;return [-Math.atan(b)*k,Math.atan(a)*k];};
 const steep=(x,z)=>Math.hypot(gy(x+1,z)-gy(x-1,z),gy(x,z+1)-gy(x,z-1))/2;
 
