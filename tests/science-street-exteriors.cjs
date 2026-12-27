@@ -11,7 +11,7 @@ const {chromium} = require("playwright");
     const url = new URL(process.argv[2]);
     url.searchParams.set("server", "off");
     await page.goto(url.href, {waitUntil:"domcontentloaded"});
-    await page.waitForFunction(() => window.ZoneNatsci?.ready && window.ZoneSouth?.ready && window.Roads?.ready, null, {timeout:120000});
+    await page.waitForFunction(() => window.ZoneNatsci?.ready && window.ZoneSouth?.ready && window.Roads?.ready && window.RetainingWalls?.ready, null, {timeout:120000});
     const result = await page.evaluate(() => {
       const g=__g, ids="19 21 22 23 24 25 27 28 29 66 69 139-1 141 142".split(" ");
       const models=Object.fromEntries(ids.map(id=>[id,ZoneNatsci.stats[id]?.tris || 0]));
@@ -61,13 +61,27 @@ const {chromium} = require("playwright");
         headroom:hit(hall,[231.65,582.96],sy+.4,1)-sy,
         glazing:face.intersectObject(hall.mesh,false)[0]?.distance,
         sign:plaque&&[Math.hypot(plaque.c[0]-stop[0],plaque.c[1]-stop[1]),plaque.y-sy,plaque.n[0]]};
-      return {portal,models,entrance,plant:g.B.some(b=>b.mesh&&ZoneSouth.keyOf(b)==="68"),tunnel,wingSolid,steps,paths,
+      const drive={step:0,error:0,blocked:0},pavement={mesh:g.scene.getObjectByName("rwall-misc")};
+      // Five parallel lines sampled every 2.5 cm from the lane into the car park.
+      for(let col=-2;col<=2;col++){
+        let last;
+        for(let i=0;i<=106;i++){
+          const d=1.5+i*.025,side=col*.4,p=[226.6+d*.875-side*.484,577.29+d*.484+side*.875];
+          const y=g.standingHeight(...p);
+          if(last!=null)drive.step=Math.max(drive.step,Math.abs(last-y));
+          if(g.buildingAt(...p))drive.blocked++;
+          if(d>=2.25&&d<=3.85)drive.error=Math.max(drive.error,Math.abs((hit(pavement,p,y+.4,-1)??-10)-y));
+          last=y;
+        }
+      }
+      return {drive,portal,models,entrance,plant:g.B.some(b=>b.mesh&&ZoneSouth.keyOf(b)==="68"),tunnel,wingSolid,steps,paths,
         classrooms:[lab.fl,g.BYDONG.get("25").fl],error:ZoneNatsci.error};
     });
     console.log(JSON.stringify(result));
     assert.ok(!result.error && Object.values(result.models).every(n=>n>0) && result.plant);
     assert.deepEqual(result.classrooms,[4,4]);
     assert.deepEqual(result.entrance,[],"142 driveway must not have a second stone wall");
+    assert.ok(result.drive.step<.03&&result.drive.error<.012&&!result.drive.blocked,"continuity and mesh agreement at the 142 ramp");
     const {overLane,headroom,glazing,sign}=result.portal;
     assert.equal(overLane,null,"no floating canopy in the road");
     assert.ok(headroom>2.72&&headroom<2.98&&glazing>1.72&&glazing<1.91,"door pocket and shelter at the walk destination");

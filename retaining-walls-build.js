@@ -46,6 +46,25 @@ function build(G){const t0=performance.now();const T=THREE,sH=(x,z)=>Roads.surfa
     cquad(v[0],v[4],v[5],v[1],nrm(0,-1),color);cquad(v[2],v[6],v[7],v[3],nrm(0,1),color);
     cquad(v[1],v[5],v[6],v[2],nrm(1,0),color);cquad(v[3],v[7],v[4],v[0],nrm(-1,0),color);};
   const STEEL=col("#c4cbd0"),STEEL2=col("#9ea7ad"),ASPH=col("#55585a"),LINE=col("#e6e4dc"),CAP=col("#d6d3cc");
+  // 위 주차면의 끝부터 길까지 내려오는 한 차 폭의 진입판. 그린 두 삼각형으로
+  // 발밑도 보간해 지형 격자의 턱이나 대각선 반대쪽의 높이가 끼어들지 않게 한다.
+  function driveway(S,a,b,inner){
+    const dx=b[0]-a[0],dz=b[1]-a[1],vx=(inner[0]-a[0])*1.7,vz=(inner[1]-a[1])*1.7;
+    const x0=inner[0]-vx,z0=inner[1]-vz,det=dx*vz-dz*vx,n=10,low=[],high=[];
+    for(let i=0;i<=n;i++){
+      const x=x0+dx*i/n,z=z0+dz*i/n;
+      low.push([x,sH(x,z)+.009,z]);
+      high.push([x+vx,S.lv(x+vx)+.03,z+vz]);
+      if(i)cquad(low[i-1],high[i-1],high[i],low[i],[0,1,0],ASPH);
+    }
+    S.apron=(x,z)=>{
+      const t=((x-x0)*vz-(z-z0)*vx)/det,v=(dx*(z-z0)-dz*(x-x0))/det;
+      if(t<0||t>1||v<0||v>1)return null;
+      const i=Math.min(n-1,Math.floor(n*t)),u=n*t-i;
+      return v>=u?(1-v)*low[i][1]+(v-u)*high[i][1]+u*high[i+1][1]
+        :(1-u)*low[i][1]+(u-v)*low[i+1][1]+v*high[i+1][1];
+    };
+  }
   for(const S of SITES){const W=S.wall,I=S.innerLine,lv=S.lv,top=p=>lv(p[0])+.12;let run=0,wallM=0,maxH=0;S.open=new Set();
     // 길이 주차면 높이에 닿는 마디(동쪽 진입로)는 석축과 가드레일 없이 연다.
     const rise=(p,n)=>top(p)-sH(p[0]+n[0]*.4,p[1]+n[1]*.4);
@@ -55,7 +74,11 @@ function build(G){const t0=performance.now();const T=THREE,sH=(x,z)=>Roads.surfa
     for(let i=0;i<W.length-1;i++){const a=W[i],b=W[i+1],ia=I[i],ib=I[i+1],seg=len(sub(b,a));
       const t=sub(b,a),nx=-t[1]/seg*-S.sgn,nz=t[0]/seg*-S.sgn;// 바깥(도로 쪽) 법선
       const ta=top(a),tb=top(b),ha=rise(a,[nx,nz]),hb=rise(b,[nx,nz]);
-      if(ha<.35&&hb<.35){S.open.add(i);continue;}
+      if(ha<.35&&hb<.35){
+        S.open.add(i);
+        if(S.id==="142-parking"&&i===W.length-2)driveway(S,a,b,ia);
+        continue;
+      }
       const ga=Math.min(sH(a[0],a[1]),sH(ia[0],ia[1]))-.45,gb=Math.min(sH(b[0],b[1]),sH(ib[0],ib[1]))-.45;
       const u0=run/1.6,u1=(run+seg)/1.6;
       // 바깥 면: 아래는 땅 속 0.45m, 위는 갓돌 밑
@@ -98,7 +121,12 @@ function build(G){const t0=performance.now();const T=THREE,sH=(x,z)=>Roads.surfa
   // 걷는 높이: 지형 칸이 굵어 석축 안쪽 1~2m는 평지가 최대 0.6m 꺼진다. 아스팔트 면 안에서는 그 면 높이로 걷는다.
   const pip=(x,z,P)=>{let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;};
   for(const S of SITES)S.deck=S.innerLine.concat(S.close);
-  if(Roads.surfaceH&&!Roads.surfaceH._rwall){const orig=Roads.surfaceH;const fs=function(x,z){if(x>205&&x<238&&z>572&&z<604)for(const S of SITES)if(pip(x,z,S.deck))return S.lv(x)+.03;return orig.apply(this,arguments);};
+  if(Roads.surfaceH&&!Roads.surfaceH._rwall){const orig=Roads.surfaceH;const fs=function(x,z){if(x>205&&x<238&&z>572&&z<604)for(const S of SITES){
+        if(pip(x,z,S.deck))return S.lv(x)+.03;
+        const y=S.apron?.(x,z);if(y!=null)return y;
+      }
+      return orig.apply(this,arguments);
+    };
     for(const k in orig)if(!(k in fs))fs[k]=orig[k];fs._rwall=1;Roads.surfaceH=fs;}
   API.stats.ms=Math.round(performance.now()-t0);API.stats.wallM=+API.stats.wallM.toFixed(1);API.ready=true;}
 
