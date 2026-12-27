@@ -212,7 +212,19 @@ trash.push(r);}
   else if(o.layers===r.veil){o.layers=r.own;window.SceneRest?.touch?.(G.scene);}
 }
 const trash=[];// 원래 정점 버퍼는 묶음이 자리 잡은 뒤 조금씩 그림칩에서 내린다. 다시 그리게 되면 three 가 올린다
-function sweep(){const t0=performance.now();for(let i=0;i<40&&trash.length&&performance.now()-t0<1.5;i++){const r=trash.shift();if(!r.on||r.freed)continue;if((uses.get(r.g)||1)>1)continue;r.freed=1;/* 정점 속성을 다른 모양과 나눠 쓰면(산비탈 조각) 지우지 않는다. 지우면 남은 쪽이 매번 수 MB 를 다시 올린다 */let shared=(owners.get(r.g.index)||0)>1;for(const k in r.g.attributes)if((owners.get(r.g.attributes[k])||0)>1)shared=true;if(shared)continue;adopt(r);r.g.dispose();}}
+function sweep(){
+  const t0=performance.now();
+  for(let i=0;i<40&&trash.length&&performance.now()-t0<1.5;i++){
+    const r=trash.shift();
+    if(!r.on||r.freed||r.dead||!matches(r))continue;
+    if((uses.get(r.g)||1)>1){sharedDue=true;continue;}
+    // Keep every shared attribute until all its owners are in the batch.
+    let shared=(owners.get(r.g.index)||0)>1;
+    for(const k in r.g.attributes)if((owners.get(r.g.attributes[k])||0)>1)shared=true;
+    if(shared){sharedDue=true;continue;}
+    r.freed=1;adopt(r);gone.add(r.g);r.g.dispose();
+  }
+}
 // 묶음이 정점을 모두 갖고 있으니 원래 배열은 놓는다. 다시 읽으면 묶음의 버퍼에서 되살린다(mem-diet.js)
 function adopt(r){
   const D=window.MemDiet,g=r.g,P=r.parts,n0=g.attributes.position.count,x=g.index,xn=x?x.count:n0;if(!D||D.off||!P.every(it=>it.g.ready&&it.map!==undefined)||P.reduce((a,it)=>a+it.count,0)<xn)return;
@@ -299,12 +311,33 @@ function pump(){
   gl.bindBuffer(COPY,null);busy=false;
 }
 /* 여럿이 나눠 쓰는 모양과 속성: 쓰는 쪽이 모두 묶음으로 넘어갔으면 원래 버퍼를 내린다. 하나라도 스스로 그리면 두어야 한다(위 sweep) */
-let gone=new WeakSet();function sweepShared(){
-  const on=new Map(),at=new Map();for(const r of meshes)if(r.on&&!r.dead&&r.o.geometry===r.g)on.set(r.g,(on.get(r.g)||0)+1);
-  const full=[];for(const [g,n] of on)if(n>=(uses.get(g)||1)){full.push(g);const S=new Set(Object.values(g.attributes));if(g.index)S.add(g.index);for(const a of S)at.set(a,(at.get(a)||0)+1);}
-  let n=0;for(const g of full){if(gone.has(g))continue;let ok=true;for(const a of [...Object.values(g.attributes),g.index])if(a&&(at.get(a)||0)<(owners.get(a)||1)){ok=false;break;}if(!ok)continue;gone.add(g);g.dispose();n++;}
+// Only a new admission can make another shared buffer eligible. Stay
+// pending while its upload or the single-owner queue is still running.
+let gone=new WeakSet(),sharedDue=false;
+function sweepShared(){
+  sharedDue=false;
+  const on=new Map(),at=new Map(),full=[],shared=new Set();
+  for(const r of meshes)if(r.on&&!r.dead&&matches(r))on.set(r.g,(on.get(r.g)||0)+1);
+  for(const [g,count] of on){
+    if(count<(uses.get(g)||1))continue;
+    if(!gone.has(g))full.push(g);
+    shared.clear();
+    if((owners.get(g.index)||0)>1)shared.add(g.index);
+    for(const k in g.attributes){
+      const a=g.attributes[k];
+      if((owners.get(a)||0)>1)shared.add(a);
+    }
+    for(const a of shared)at.set(a,(at.get(a)||0)+1);
+  }
+  const held=a=>(owners.get(a)||1)>1&&(at.get(a)||0)<owners.get(a);
+  let n=0;
+  shapes:for(const g of full){
+    if(held(g.index))continue;
+    for(const k in g.attributes)if(held(g.attributes[k]))continue shapes;
+    gone.add(g);g.dispose();n++;
+  }
   API.shed=(API.shed||0)+n;}
-setInterval(()=>{if(root&&!API.off&&!jobs.length&&!trash.length&&(window.DrawGate?.still?.()??true))sweepShared();},4000);
+setInterval(()=>{if(sharedDue&&root&&!API.off&&!jobs.length&&!trash.length&&(window.DrawGate?.still?.()??true))sweepShared();},4000);
 API.scan=()=>{if(root&&!API.off&&!scanning){scanning=true;jobs.push(scan());}};
 /* 로딩 화면 뒤에서 한꺼번에 묶는다(index.html settle). 본 장면을 아직 그리지 않으므로 자리 살피기도 직접 돌린다. 끝났으면 true */
 let pass=0;API.finish=()=>{if(!root||API.off)return true;if(jobs.length)return false;if(pass<3){pass++;G.scene.updateMatrixWorld();API.scan();return false;}G.camera.updateMatrixWorld();frame=1;for(let i=0;i<8;i++)tick();const t=performance.now();while(trash.length&&performance.now()-t<25)sweep();return !trash.length;};
@@ -320,7 +353,7 @@ function start(){
   (function loop(){pump();requestAnimationFrame(loop);})();
   R.domElement.addEventListener("webglcontextlost",()=>{
     // 만들다 만 묶음도 옛 버퍼를 쓴다. 원본은 곧바로 풀고 새 화면에서 다시 모은다.
-    API.off=true;gone=new WeakSet();pass=0;jobs.length=0;scanning=false;calm=0;trash.length=0;
+    API.off=true;gone=new WeakSet();sharedDue=false;pass=0;jobs.length=0;scanning=false;calm=0;trash.length=0;
     for(const r of meshes)veil(r,false);
     root.clear();groups.clear();meshes.clear();hooks.clear();API.groups=[];
     // 원본을 새 화면에서 묶은 뒤 dispose하면 Three의 옛 버퍼 해제기도 뒤늦게 돈다.
