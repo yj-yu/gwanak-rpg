@@ -1,17 +1,21 @@
 // 자전거 거치대와 공유 탈것 주차구역(bike-rack.js) 브라우저 스모크 테스트
-// 사용: NO_ASSETS=1 node tests/run.js tests/bikeracktest.js [출력폴더]
+// 사용: flock /tmp/pw.lock node tests/run.js tests/bikeracktest.js [출력폴더]
 const {chromium}=require("playwright");
-const URL=process.argv[2]+"?rpg=1&server=off&role=student";
+const URL=process.argv[2]+"?server=off&title=1";
 const results=[];const ok=(n,c,i="")=>{results.push(c);console.log(c?"PASS":"FAIL",n,c?"":(typeof i==="string"?i:JSON.stringify(i)));};
 (async()=>{
   const b=await chromium.launch({args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
   try{
     const p=await b.newPage({viewport:{width:1100,height:700}});const errs=[];
     p.on("pageerror",e=>errs.push("pageerror: "+e.message));
+    let loads=0;p.on("framenavigated",f=>{if(f===p.mainFrame())loads++;});
+    const timeout=Number(process.env.BOOT_TIMEOUT)||300000;
     await p.goto(URL,{waitUntil:"commit"});
-    await p.waitForFunction(()=>window.__g&&window.BikeRack&&BikeRack.ready&&window.__rpg&&__rpg.started,null,{timeout:300000});
+    await p.locator("#gm-title [data-a=new]").click({timeout});
+    await p.locator("#roleGrid [data-role=student]").click({timeout});
+    await p.waitForFunction(()=>window.__g&&window.BikeRack&&BikeRack.ready&&window.__rpg&&__rpg.started&&__rpg.role==="student",null,{timeout});
     await p.waitForTimeout(600);
-    await p.evaluate(()=>{try{window.GameMenu&&GameMenu.hideTitle();}catch(_){}__g.closeCard();});
+    await p.evaluate(()=>__g.closeCard());
 
     const d=await p.evaluate(()=>{
       const S=BikeRack.spots();
@@ -58,12 +62,14 @@ const results=[];const ok=(n,c,i="")=>{results.push(c);console.log(c?"PASS":"FAI
       window.Move.tp(best.x+4,best.z+4);
       for(let i=0;i<40;i++){await sleep(250);if(BikeRack.props().rack>0)break;}
       const near=BikeRack.props();
-      const names=["bike_rack","cycle","ebike","share"].map(k=>!!__g.scene.getObjectByName("bikeRack:"+k));
+      const batches=__g.scene.children.filter(o=>o.isInstancedMesh&&o.name.startsWith("bikeRack:"));
+      const names=[["props","bike_rack"],["cycle"],["ebike"],["share"]].map(keys=>
+        batches.filter(o=>keys.some(k=>o.name==="bikeRack:"+k)).length);
       return {far,near,names,at:best.n};
     });
     ok("거치대 옆에 가면 거치대와 자전거가 놓인다",pr.near.rack>0&&pr.near.bike>=pr.near.rack*2,pr);
     // 부품 상자로 그릴 때(kit-yard.js)는 묶음 하나가 모두 그리므로 통 이름과 개수 제한이 없다
-    ok("소품은 종류마다 인스턴스 하나로만 그린다",pr.near.kit||pr.names.every(Boolean)&&pr.near.rack<=16&&pr.near.bike<=40&&pr.near.ebike<=20&&pr.near.share<=20,pr);
+    ok("소품은 종류마다 인스턴스 하나로만 그린다",pr.near.kit?pr.names.every(n=>n===0):pr.names.every(n=>n===1)&&pr.near.rack<=16&&pr.near.bike<=40&&pr.near.ebike<=20&&pr.near.share<=20,pr);
 
     // 공유 전기자전거: 주차구역에 세워져 있고, 탈 수 있고, 요금이 킥보드와 다르다
     // B 는 가장 가까운 탈것을 빌린다. 원하는 종류 옆에 서는 도우미
@@ -118,27 +124,34 @@ const results=[];const ok=(n,c,i="")=>{results.push(c);console.log(c?"PASS":"FAI
       const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       const rig=()=>{try{return __g.P.obj.userData.model.userData.rig;}catch(_){return null;}};
       if(!rig())return {skip:"아바타 모델 없음(NO_ASSETS)"};
+      // 느린 기기에서 두 타이머가 같은 프레임을 보면 직전 자세도 안정된 것처럼 보인다.
+      const rendered=async()=>{
+        const frame=()=>__g.renderer.info.render.frame;
+        let last=frame(),changes=0;
+        const until=performance.now()+90000;
+        while(changes<2){
+          if(performance.now()>until)throw Error("ride pose did not render");
+          await new Promise(requestAnimationFrame);
+          const n=frame();if(n!==last){last=n;changes++;}
+        }
+      };
       const read=async k=>{await window.__standBy(k);
         const got=window.Move.ride(true);
-        // 느린 기기에서는 탄 뒤 한 프레임도 안 그렸을 수 있다. 자세가 잡힐 때까지 기다린다
-        // 자세가 부드럽게 잡히므로 값이 멈출 때까지 기다린다
-        let prev=null;
-        for(let i=0;i<40;i++){await sleep(200);const r0=rig();if(!r0)continue;
-          const v=r0.lL.rotation.x;
-          if(prev!==null&&Math.abs(v-prev)<0.002&&Math.abs(v)>0.05)break;prev=v;}
+        await rendered();
         const r=rig(),st=window.Move.scooterState();
         const v={got,kind:window.Move.S.vehicle,riding:st.riding,pay:__g.P.pay,
           lL:+r.lL.rotation.x.toFixed(3),lR:+r.lR.rotation.x.toFixed(3),aL:+r.aL.rotation.x.toFixed(3)};
         try{window.Move.scooter(false,true);}catch(_){}await sleep(500);return v;};
       const kick=await read("share"),bike=await read("ebike");
+      await rendered();
       // 내린 뒤 걷기 애니메이션이 잦아들 때까지 가만히 둔다
       for(let i=0;i<20;i++){await sleep(250);const r1=rig();if(Math.abs(r1.lL.rotation.x)<0.05)break;}
       const r0=rig();
       return {kick,bike,off:{lL:r0.lL.rotation.x,lR:r0.lR.rotation.x}};
     });
     ok("탈 때는 걷기 동작 대신 발판, 페달 자세를 쓴다",
-      !!pose.skip||(pose.kick.kind==="share"&&Math.abs(pose.kick.lL+0.26)<0.01&&Math.abs(pose.kick.lR-0.16)<0.01
-        &&pose.bike.kind!=="share"&&Math.abs((pose.bike.lL+pose.bike.lR)/2+0.5)<0.01
+      !!pose.skip||(pose.kick.got&&pose.kick.riding&&pose.bike.got&&pose.bike.riding&&pose.kick.kind==="share"&&Math.abs(pose.kick.lL+0.26)<0.01&&Math.abs(pose.kick.lR-0.16)<0.01
+        &&pose.bike.kind==="ebike"&&Math.abs((pose.bike.lL+pose.bike.lR)/2+0.5)<0.01
         &&Math.abs(pose.off.lL)<0.05),pose);
 
     // 주차구역 규칙: 구역에서만 빌리고 구역에서만 반납한다
@@ -287,7 +300,8 @@ const results=[];const ok=(n,c,i="")=>{results.push(c);console.log(c?"PASS":"FAI
     ok("지도 범례에 자전거 칩이 있다",map.chip&&/자전거|Bikes/.test(map.lab||""),map);
     ok("지도에 주차 지점 표시가 그려지고 칩으로 끌 수 있다",map.on>300&&map.off<map.on/3&&map.on2>300,map);
 
+    ok("새로고침 없이 1배속 유지",loads===1&&await p.evaluate(()=>__g.speed===1));
     ok("오류 없음",errs.length===0,errs.join(" | "));
   }catch(e){ok("예외",false,String(e&&e.stack||e).slice(0,500));}
-  finally{await b.close();console.log(results.filter(Boolean).length+"/"+results.length+" 통과");}
+  finally{await b.close();if(!results.length||!results.every(Boolean))process.exitCode=1;console.log(results.filter(Boolean).length+"/"+results.length+" 통과");}
 })();
