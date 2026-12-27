@@ -87,7 +87,7 @@ addEventListener("landmarks:ready",dropBedQ);
 const t0=performance.now();
 function boot(){const G=window.__g,T=window.THREE,el=performance.now()-t0;
   if(!G||!G.scene||!G.camera||!T)return setTimeout(boot,120);
-  if(!(window.Roads&&(Roads.ready||Roads.off))&&el<40000)return setTimeout(boot,120);
+  if(window.Roads ? !Roads.ready&&!Roads.off&&!Roads.error : el<40000)return setTimeout(boot,120);
   if(!(window.Landmarks&&(Landmarks.ready||Landmarks.off))&&el<45000)return setTimeout(boot,120);
   const run=()=>{
     try{build(G,T);finishBuild(true);}
@@ -98,7 +98,7 @@ function boot(){const G=window.__g,T=window.THREE,el=performance.now()-t0;
 setTimeout(boot,80);
 
 function build(G,T){
-const tb=performance.now(),scene=G.scene,R=(window.Roads&&Roads.ready&&!Roads.off)?Roads:null;
+const tb=performance.now(),scene=G.scene,R=(window.Roads&&Roads.ready&&!Roads.off&&!Roads.error)?Roads:null;
 const gH=(R&&R.groundHeight)?R.groundHeight:G.hAt;
 const roadY=(x,z)=>R&&R.surfaceH?R.surfaceH(x,z):gH(x,z)+0.05;
 const deckY=(x,z)=>gH(x,z)+LIFT;

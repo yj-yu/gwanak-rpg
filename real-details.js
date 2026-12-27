@@ -36,8 +36,8 @@ const waitOk=(o,ms)=>!o||o.ready||o.off||performance.now()-t0>ms;
 function boot(){const G=window.__g,A=window.ASSETS;
   if(!G||!G.scene||!G.D||!G.camera||!G.B||!G.hAt||!G.NODES)return setTimeout(boot,400);
   if(!(A&&A.ready)&&performance.now()-t0<15000)return setTimeout(boot,400);
-  if(window.Roads&&!Roads.ready&&!Roads.off&&performance.now()-t0<25000)return setTimeout(boot,400);// 도로가 먼저 서야 차도 피하기, 인도 높이가 맞는다
-  if(!waitOk(window.Roads,25000)||!waitOk(window.Landmarks,25000)||!waitOk(window.Landmarks2,28000)||!waitOk(window.BUILDINGS,28000))return setTimeout(boot,400);
+  if(window.Roads&&!Roads.ready&&!Roads.off&&!Roads.error)return setTimeout(boot,400);// 도로가 먼저 서야 차도 피하기, 인도 높이가 맞는다
+  if(!waitOk(window.Landmarks,25000)||!waitOk(window.Landmarks2,28000)||!waitOk(window.BUILDINGS,28000))return setTimeout(boot,400);
   // zone-assets.js(구역 소품)가 먼저 자리를 잡게 기다린다: 그 모듈은 큰 병합 메시를 못 보므로 이 모듈이 그 자리(ZoneAssets.spots)를 피한다
   if(!window.ZoneAssets&&performance.now()-t0<6000)return setTimeout(boot,400);
   if(!waitOk(window.ZoneAssets,40000))return setTimeout(boot,400);
@@ -64,7 +64,7 @@ function gH(x,z){if(R?.groundHeight)return R.groundHeight(x,z);
   const stadiumY=window.SportsPads?.stadium?.heightAt?.(x,z);if(stadiumY!=null)return stadiumY;
   const u=clamp((x-X0)/(X1-X0),0,1)*(GN-1),v=clamp((z-Z0)/(Z1-Z0),0,1)*(GN-1);const c=Math.min(GN-2,Math.floor(u)),r=Math.min(GN-2,Math.floor(v)),fu=u-c,fv=v-r;
   const a=HV[r*GN+c],d=HV[r*GN+c+1],b=HV[(r+1)*GN+c],cc=HV[(r+1)*GN+c+1];return (fu+fv<=1?a+(d-a)*fu+(b-a)*fv:cc+(b-cc)*(1-fu)+(d-cc)*(1-fv))-BASE;}
-const R=(window.Roads&&Roads.ready&&!Roads.off&&Roads.isRoad)?Roads:null;
+const R=(window.Roads&&Roads.ready&&!Roads.off&&!Roads.error&&Roads.isRoad)?Roads:null;
 const Y=(x,z)=>R?.lift?G.standingHeight(x,z):gH(x,z);
 const RT=(window.Render&&Render.tier)||"";
 const LOW=RT==="low"||/gfx=low/.test(location.search)||(navigator.hardwareConcurrency||8)<=4||!!(window.matchMedia&&matchMedia("(pointer:coarse)").matches);

@@ -7,7 +7,7 @@ const path=require("node:path");
 const Three=require("../three.min.js"),D=require("../campus.json");
 const code=fs.readFileSync(path.join(__dirname,"..","landmarks.js"),"utf8");
 
-function exercise(withLight,configure){
+function exercise(withLight,configure,runBoot){
   const scene=new Three.Scene(),camera=new Three.PerspectiveCamera();
   const sun=new Three.DirectionalLight(0xfcdb93,1.2);
   if(withLight)scene.add(sun);
@@ -39,7 +39,8 @@ function exercise(withLight,configure){
   box.window=box;configure?.(box);
   vm.runInNewContext(code,box,{filename:"landmarks.js"});
   const boot=jobs.find(f=>f.name==="boot");
-  assert.ok(boot);boot();
+  assert.ok(boot);
+  if(runBoot)runBoot(boot,box,jobs);else boot();
   assert.deepEqual(notices,[]);
   assert.equal(box.Landmarks.ready,true);
   const water=scene.getObjectByName("lm-jaha-water");

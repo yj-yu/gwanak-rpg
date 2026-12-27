@@ -43,14 +43,14 @@ API.cross=(ax,az,bx,bz)=>!!cross(ax,az,bx,bz);
 const t0=performance.now();
 function boot(){const G=window.__g,T=window.THREE,el=performance.now()-t0;
   if(!G||!G.scene||!G.camera||!G.D||!T)return setTimeout(boot,400);
-  if(!(window.Roads&&(Roads.ready||Roads.off))&&el<40000)return setTimeout(boot,400);
+  if(window.Roads ? !Roads.ready&&!Roads.off&&!Roads.error : el<40000)return setTimeout(boot,400);
   if(!(window.ASSETS&&ASSETS.ready)&&el<45000)return setTimeout(boot,400);
   const run=()=>{try{build(G,T);}catch(e){console.warn("[GATE-FENCE]",e);API.error=String(e&&e.stack||e);API.ready=true;}};
   if(window.BuildQueue)BuildQueue.add("GATE-FENCE",run,{x:-245,z:-360});else run();}
 setTimeout(boot,700);
 
 function build(G,T){const tb=performance.now();
-const R=(window.Roads&&Roads.ready&&!Roads.off)?Roads:null;
+const R=(window.Roads&&Roads.ready&&!Roads.off&&!Roads.error)?Roads:null;
 const gH=(R&&R.groundHeight)?R.groundHeight:G.hAt;
 const paved=(x,z)=>!!R&&(R.isRoad(x,z)||R.isSidewalk(x,z)||R.isCrosswalk(x,z));
 const asphalt=(x,z)=>!!R&&R.isRoad(x,z)&&!R.isSidewalk(x,z);

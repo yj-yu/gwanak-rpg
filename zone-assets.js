@@ -31,7 +31,7 @@ const API=window.ZoneAssets={ready:false,off:false,stats:{},zones:[],hero:{},spo
 const t0=performance.now();
 function boot(){const G=window.__g,A=window.ASSETS,R=window.Roads,LM=window.Landmarks,el=performance.now()-t0;
   if(!G||!G.scene||!G.NODES||!G.hAt||!G.D||!A||!A.ready||!A._lib)return setTimeout(boot,400);
-  if(!(R&&(R.ready||R.off))&&el<30000)return setTimeout(boot,400);
+  if(R ? !R.ready&&!R.off&&!R.error : el<30000)return setTimeout(boot,400);
   if(!(LM&&(LM.ready||LM.off))&&el<30000&&!/[?&]lm=0/.test(QS))return setTimeout(boot,400);
   build(G,A).catch(e=>{console.warn("[ZONE-ASSETS]",e);API.error=String(e&&e.stack||e);API.ready=true;});}
 setTimeout(boot,600);
@@ -40,7 +40,7 @@ const yieldF=()=>new Promise(r=>setTimeout(r,0));
 async function build(G,A){
 const T=THREE,Lb=A._lib,{part,merge,box,cyl,BOX,CYL,CYL6,CONE,MAT}=Lb;
 const scene=G.scene,D=G.D,tb=performance.now();
-const R=(window.Roads&&Roads.ready&&!Roads.off&&Roads.isRoad)?window.Roads:null;
+const R=(window.Roads&&Roads.ready&&!Roads.off&&!Roads.error&&Roads.isRoad)?window.Roads:null;
 const MOBILE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
 const LOW=(window.GFX&&GFX.tier==="low")||MOBILE||(navigator.hardwareConcurrency||8)<=4||/[?&]gfx=low/.test(QS);
 const DENS=LOW?0.55:1,VIS=LOW?260:430,VIS_SM=LOW?110:175,VIS_FL=LOW?210:360,DYN=LOW?130:210;

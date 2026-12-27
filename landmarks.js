@@ -239,7 +239,7 @@ const t0=performance.now();
 function boot(){const G=window.__g,A=window.ASSETS;
   if(!G||!G.scene||!G.D||!G.camera)return setTimeout(boot,300);
   if(!(A&&A.ready)&&performance.now()-t0<15000)return setTimeout(boot,300); // 에셋 스레드 소품이 먼저 자리 잡게 기다린다
-  if(window.Roads&&!Roads.ready&&!Roads.off&&performance.now()-t0<25000)return setTimeout(boot,300); // 차도 폭(roads.js)을 알아야 소품을 차도 밖에 둔다
+  if(window.Roads&&!Roads.ready&&!Roads.off&&!Roads.error)return setTimeout(boot,300); // 차도 폭(roads.js)을 알아야 소품을 차도 밖에 둔다
   try{build(G,A);}catch(e){console.warn("LANDMARKS",e);}}
 setTimeout(boot,200);
 
