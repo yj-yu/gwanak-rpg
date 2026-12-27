@@ -8,6 +8,7 @@ const begin=source.indexOf("if(PCELL&&gm){const t2="),end=source.indexOf("let gS
 assert(begin>0&&end>begin);
 const part=source.slice(begin,end);
 const watched=[];
+let normalReads=0,peakNormals=0;
 function watch(entries){
   for(const [name,array] of Object.entries(entries)){
     if(!array||!array.length)continue;
@@ -18,8 +19,8 @@ function watch(entries){
     watched.push([name,new WeakRef(array)]);
   }
 }
-const tracked=part.replace("SMS.stats.meshVerts=","watch({VM,pos,idx,bnd,uvs:uvs===pg.attributes.uv.array?null:uvs});SMS.stats.meshVerts=");
-const build=Function("T","G","gm","GP","SMS","API","PN","PNX","PH","PCELL","watch",
+const tracked=part.replace("const nAt=(x,z,o)=>{","const nAt=(x,z,o)=>{readNormal();").replace("SMS.stats.meshVerts=","watch({VM,pos,idx,bnd,uvs:uvs===pg.attributes.uv.array?null:uvs});SMS.stats.meshVerts=");
+const build=Function("T","G","gm","GP","SMS","API","PN","PNX","PH","PCELL","watch","readNormal",
   "return (function*(){\n"+
   "const X0=0,Z0=0,X1=GP.widthSegments,Z1=GP.heightSegments,clock=()=>0;\n"+
   "const researchGarage=null,garage917=null,practice=null,falls=null,pond=null,formerPool=null,stadium=null,courts=null,sections=null,terrace=null;\n"+
@@ -31,9 +32,11 @@ function map(nx,nz,n){
   const gm=new T.Mesh(geo,new T.MeshBasicMaterial()),api={},stats={},cols=nx*n+1;
   scene.add(gm);
   const cells=new Uint8Array(nx*nz).fill(1),ph=new Float32Array(cols*(nz*n+1));
-  const steps=build(T,{scene},gm,geo.parameters,{cwx:1/n,cwz:1/n,stats},api,n,cols,ph,cells,watch);
+  const steps=build(T,{scene},gm,geo.parameters,{cwx:1/n,cwz:1/n,stats},api,n,cols,ph,cells,watch,()=>{normalReads++;});
   let ticks=0;
-  for(const _ of steps)ticks++;
+  function finishStep(){peakNormals=Math.max(peakNormals,normalReads);normalReads=0;}
+  for(const _ of steps){ticks++;finishStep();}
+  finishStep();
   assert.equal(stats.meshVerts,ph.length);
   assert.equal(api.terrain.geometry.index.count,nx*nz*n*n*6);
   assert.equal(api.terrain.geometry.index.array.BYTES_PER_ELEMENT,ph.length>65535?4:2);
@@ -80,6 +83,7 @@ function cast({gm,top,nx,nz,n}){
   }
   for(const s of scenes)cast(s);
   assert(watched.length>0);
+  assert(peakNormals>0&&peakNormals<=1536,"uninterrupted edge normal samples: "+peakNormals);
   const live=watched.map(([name,ref])=>[name,ref.deref()?.length||0]).filter(([,n])=>n);
   assert.deepEqual(live,[],"installed terrain kept the construction workspace");
   console.log("PASS terrain workspace, 16/32-bit indices, normals, UV and face picking");

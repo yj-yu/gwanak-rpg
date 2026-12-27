@@ -3327,7 +3327,12 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     normals[i]=x*unit;normals[i+1]=y*unit;normals[i+2]=z*unit;
   }
   pg.setAttribute("normal",new T.BufferAttribute(normals,3));
-  {const na=pg.attributes.normal.array;for(const k of bnd){const page=pos[Math.floor(k/pageSize)],offset=k%pageSize*3,x=page[offset],z=page[offset+2];let nx=nAt(x,z,0),ny=nAt(x,z,1),nz=nAt(x,z,2);const l=Math.hypot(nx,ny,nz)||1;na[k*3]=nx/l;na[k*3+1]=ny/l;na[k*3+2]=nz/l;}}
+  for(let i=0;i<bnd.length;i++){
+    if(i%512===0)yield;
+    const k=bnd[i],page=pos[Math.floor(k/pageSize)],offset=k%pageSize*3,x=page[offset],z=page[offset+2];
+    const nx=nAt(x,z,0),ny=nAt(x,z,1),nz=nAt(x,z,2),len=Math.hypot(nx,ny,nz)||1;
+    normals[k*3]=nx/len;normals[k*3+1]=ny/len;normals[k*3+2]=nz/len;
+  }
   // 위치, UV와 전체 표면에서 계산한 법선을 공유한다. 각 타일은 자기 삼각형 범위만 그린다.
   const index=pg.index.array,sourceRuns=[],pieces=[];
   let write=0;
