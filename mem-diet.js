@@ -514,19 +514,52 @@ function decode(z,n,B,out){
   inflate.push(z,true);
   if(inflate.err||lane!==B||offset!==0)throw Error(inflate.msg||"Invalid geometry backup");
 }
-/* 못 지운 버퍼: 한 번 읽어 접어 두고 지운다. 읽는 동안 그림칩을 기다리므로 멈춰 섰을 때는 바로, 달릴 때는 드문드문 */
-let easeAt=0;function ease(){
-  if(!stuck.length||beat-easeAt<(still()?2:20)||!hand())return;easeAt=beat;let left=still()?6e5:1.5e5;
-  while(stuck.length&&left>0){const b=stuck.shift(),o=b.o.deref(),s=o&&slim.get(o);if(!b.dead||!s||!s.drop||pend.has(o))continue;
-    const n=s.n,K=s.K,B=K.BYTES_PER_ELEMENT;left-=s.bytes;let v=null;try{v=s.read();}catch(e){continue;}if(!v||v.length!==n)continue;const id=++jobN;folding++;foldB+=s.bytes;sent+=s.bytes;
-    jobs.set(id,r=>{folding--;foldB-=s.bytes;if(!r.err&&slim.get(o)===s&&s.drop){const z=new Uint8Array(r.z),d=s.drop;if(LOG)proof(v,z,n,K,B);s.read=opener(z,n,K,B);s.drop=null;s.packed=z.length;ST.fold=(ST.fold||0)+s.bytes;ST.foldTo=(ST.foldTo||0)+z.length;ST.eased=(ST.eased||0)+s.bytes;d();}tidy();foldNext();});
-    const c=v.buffer.slice(v.byteOffset,v.byteOffset+v.byteLength);worker.postMessage({id,b:c,B},[c]);}
+/* 못 지운 버퍼: 이미 보관한 정점으로 접는다. 그림칩에 동기식 되읽기를 시키지 않는다. */
+let easeAt=0;
+function ease(){
+  if(!stuck.length||beat-easeAt<(still()?2:20))return;
+  easeAt=beat;
+  let left=still()?6e5:1.5e5;
+  for(let i=0;i<64&&stuck.length&&left>0;i++){
+    const b=stuck[0],o=b.o.deref(),s=o&&slim.get(o);
+    if(!b.dead||!s?.drop||pend.has(o)){stuck.shift();continue;}
+    if(!window.CompressionStream)return;
+    if(!PAKO()){askPako();return;}
+    if(foldB&&foldB+s.bytes>(TIGHT?1048576:2.5e6)||sent>=1.2e7||!hand())break;
+    stuck.shift();left-=s.bytes;
+    easeOne(o,s);
+  }
   tidy();
+}
+async function easeOne(o,s){
+  const device=resident;
+  const active=()=>device===resident&&slim.get(o)===s&&s.drop;
+  const finish=()=>{folding--;foldB-=s.bytes;tidy();if(foldQ.length)foldNext();};
+  folding++;foldB+=s.bytes;
+  let v=s.ref.deref();
+  const owned=!v;
+  try{
+    if(!v&&V.db&&s.key)v=await readBackup(s.key.key,V.db.transaction("g").objectStore("g"));
+  }catch(err){ST.foldErr=String(err);}
+  // The renderer or a batch may have taken ownership during the read.
+  if(!active()||!v||v.length!==s.n||v.constructor!==s.K||!worker){finish();return;}
+  const n=s.n,K=s.K,B=K.BYTES_PER_ELEMENT;
+  sent+=s.bytes;
+  sendFold(++jobN,v,r=>{
+    if(!r.err&&active()){
+      const z=r.z,d=s.drop;
+      if(LOG)proof(v,z,n,K,B);
+      s.read=opener(z,n,K,B);s.drop=null;s.packed=z.length;
+      ST.fold=(ST.fold||0)+s.bytes;ST.foldTo=(ST.foldTo||0)+z.length;
+      ST.eased=(ST.eased||0)+s.bytes;d();
+    }else if(r.err)ST.foldErr=r.err;
+    finish();
+  },owned);
 }
 const tidy=()=>{if(!folding&&worker)closeWorker(null);};
 // Keep the live attribute readable. Transfer only the next piece after
 // the previous worker message returns, and commit the result atomically.
-function sendFold(id,v,done){
+function sendFold(id,v,done,owned=false){
   const size=v.byteLength,B=v.BYTES_PER_ELEMENT,step=TIGHT?524288:size;
   const z=size>step?{parts:[],length:0}:null;
   function send(offset){
@@ -539,7 +572,9 @@ function sendFold(id,v,done){
       if(offset+bytes===size)done({z});else send(offset+bytes);
     });
     try{
-      const at=v.byteOffset+offset,c=v.buffer.slice(at,at+bytes);
+      const at=v.byteOffset+offset;
+      // An IndexedDB read already created a private ArrayBuffer.
+      const c=owned&&!LOG&&!at&&v.buffer.byteLength===bytes?v.buffer:v.buffer.slice(at,at+bytes);
       if(c.byteLength!==bytes)throw Error("Detached geometry");
       worker.postMessage({id,b:c,B},[c]);
     }catch(err){

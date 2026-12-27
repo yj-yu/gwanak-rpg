@@ -6,11 +6,21 @@ const src=fs.readFileSync(require.resolve("../mem-diet.js"),"utf8");
 function part(a,b){const i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i,a);return src.slice(i,j);}
 function run(tight=true,fast=false){
   return new Function("pako","TIGHT","fast",`
-    const win=pako,window={pako,CompressionStream},QS=new URLSearchParams(),ST={};
+    const window={pako,CompressionStream},QS=new URLSearchParams(),ST={};
     const LEAN=true,pend=new WeakMap(),slim=new WeakMap(),seenA=new WeakMap(),uploaded=()=>null;
     const slimA=(o,read,drop,packed)=>slim.set(o,{read,packed});
     const measurements={peak:0,single:0,sends:0,bytes:0},sends=[];
-    let interrupt=null,inFlight=0;
+    let interrupt=null,inFlight=0,beat=1,resident=new WeakSet();
+    const stuck=[],still=()=>false,V={db:{transaction:()=>({objectStore:()=>({})})}};
+    let disk,resolve,dropped=0,gpu=0,loads=0;
+    const readBackup=()=>new Promise(done=>{resolve=done;});
+    const document={head:{appendChild(){loads++;}},createElement:()=>({})};
+    function retire(v,live){
+      const o={version:1};
+      const s={n:v.length,K:v.constructor,bytes:v.byteLength,ref:{deref:()=>live?v:null},
+        key:{key:"test"},read(){gpu++;return v.slice();},drop(){dropped++;}};
+      slim.set(o,s);stuck.push({o:new WeakRef(o),dead:true});return o;
+    }
     class Worker{
       constructor(){
         this.accept=new Function("postMessage","let onmessage;("+squash+")();return onmessage;")(reply=>{
@@ -30,7 +40,11 @@ function run(tight=true,fast=false){
       }
     }
     ${part("let folding=","function lookA(")}
-    return {ST,pend,measurements,slim,
+    return {ST,pend,measurements,slim,retire,
+      ease(ready=true){beat+=21;window.pako=ready?pako:null;ease();},
+      deliver(v){disk=v.slice();resolve(disk);},
+      reset(){resident=new WeakSet();},
+      reads(){return {gpu,dropped,loads,waiting:stuck.length,disk:disk?.byteLength};},
       next(os,fn){interrupt=fn;foldQ.push(...os.map(o=>new WeakRef(o)));foldNext();},
       left:()=>folding+jobs.size+foldQ.length
     };
@@ -79,5 +93,27 @@ async function drain(d){
     d.next([o]);await drain(d);
     assert.deepEqual(d.slim.get(o).read(),o.array);
   }
-  console.log("PASS mobile transfer bounds, live subarrays, interrupted writes and retry");
+  for(const event of ["disk","live","device","batch","load"]){
+    const d=run(),v=input(24097).array,orig=v.slice(),o=d.retire(v,event==="live");
+    d.ease(event!=="load");
+    if(event==="load"){
+      assert.equal(d.reads().loads,1);assert.equal(d.reads().waiting,1);
+      d.ease();
+    }
+    if(event==="device")d.reset();
+    if(event==="batch")d.slim.get(o).drop=null;
+    if(event!=="live")d.deliver(v);
+    await drain(d);
+    const stats=d.reads();
+    assert.equal(stats.gpu,0,"no blocking read on the render thread");
+    assert.deepEqual(v,orig);
+    if(event==="device"||event==="batch"){
+      assert(!d.slim.get(o).packed);assert.equal(stats.dropped,0);
+    }else{
+      assert.equal(stats.dropped,1);
+      if(event!=="live")assert.equal(stats.disk,0,"a private disk result can transfer without a slice");
+      assert.deepEqual(d.slim.get(o).read(),orig);
+    }
+  }
+  console.log("PASS transfer bounds, subarrays, interruptions, decoder availability and deferred release without GPU reads");
 })().catch(e=>{console.error(e);process.exitCode=1;});
