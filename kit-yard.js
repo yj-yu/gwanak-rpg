@@ -42,9 +42,36 @@ const CELL=4,OC=new Map(),key=(i,j)=>i*8192+j;
 const mark=(x,z,r)=>{const k=key(floor(x/CELL),floor(z/CELL));let l=OC.get(k);if(!l)OC.set(k,l=[]);l.push([x,z,r]);window.Streetscape?.use?.(x,z,r);};
 const hit=(x,z,r)=>{const n=Math.ceil((r+3)/CELL),i=floor(x/CELL),j=floor(z/CELL);for(let a=-n;a<=n;a++)for(let b=-n;b<=n;b++){const l=OC.get(key(i+a,j+b));if(l)for(const q of l)if(hypot(q[0]-x,q[1]-z)<q[2]+r)return q;}return null;};
 /* 선분 찾기: 건물 벽, 길, 계단 */
-class Lines{constructor(c){this.c=c;this.m=new Map();}
-  add(a,b,w,o){const n=max(1,Math.ceil(hypot(b[0]-a[0],b[1]-a[1])/this.c)),L={a,b,w,o},seen=new Set();for(let i=0;i<=n;i++){const k=key(floor((a[0]+(b[0]-a[0])*i/n)/this.c),floor((a[1]+(b[1]-a[1])*i/n)/this.c));if(!seen.has(k)){seen.add(k);let l=this.m.get(k);if(!l)this.m.set(k,l=[]);l.push(L);}}}
-  near(x,z,r){let best=null,bd=r;const n=Math.ceil(r/this.c),i=floor(x/this.c),j=floor(z/this.c);for(let p=-n;p<=n;p++)for(let q=-n;q<=n;q++)for(const L of this.m.get(key(i+p,j+q))||[]){const dx=L.b[0]-L.a[0],dz=L.b[1]-L.a[1],l=dx*dx+dz*dz||1,t=max(0,min(1,((x-L.a[0])*dx+(z-L.a[1])*dz)/l)),px=L.a[0]+dx*t,pz=L.a[1]+dz*t,d=hypot(px-x,pz-z);if(d<bd){bd=d;const k=Math.sqrt(l);best={d,x:px,z:pz,tx:dx/k,tz:dz/k,w:L.w,o:L.o};}}return best;}}
+class Lines{
+  constructor(c){this.c=c;this.m=new Map();}
+  add(a,b,w,o){
+    const n=max(1,Math.ceil(hypot(b[0]-a[0],b[1]-a[1])/this.c)),L={a,b,w,o};
+    // A straight line can only visit the same grid cell consecutively.
+    let last;
+    for(let i=0;i<=n;i++){
+      const k=key(floor((a[0]+(b[0]-a[0])*i/n)/this.c),floor((a[1]+(b[1]-a[1])*i/n)/this.c));
+      if(k===last)continue;
+      last=k;
+      let l=this.m.get(k);if(!l)this.m.set(k,l=[]);
+      l.push(L);
+    }
+  }
+  near(x,z,r){
+    let best=null,bd=r;
+    const n=Math.ceil(r/this.c),i=floor(x/this.c),j=floor(z/this.c);
+    for(let p=-n;p<=n;p++)for(let q=-n;q<=n;q++){
+      const row=this.m.get(key(i+p,j+q));if(!row)continue;
+      for(const L of row){
+        const dx=L.b[0]-L.a[0],dz=L.b[1]-L.a[1],l=dx*dx+dz*dz||1;
+        const t=max(0,min(1,((x-L.a[0])*dx+(z-L.a[1])*dz)/l)),px=L.a[0]+dx*t,pz=L.a[1]+dz*t;
+        if(abs(px-x)>=bd||abs(pz-z)>=bd)continue;
+        const d=hypot(px-x,pz-z);
+        if(d<bd){bd=d;const k=Math.sqrt(l);best={d,x:px,z:pz,tx:dx/k,tz:dz/k,w:L.w,o:L.o};}
+      }
+    }
+    return best;
+  }
+}
 const WALL=new Lines(8),PATH=new Lines(8),STEP=new Lines(8),WATER=[];
 const WAYS={footway:1.4,path:1.2,pedestrian:3,steps:1.9,cycleway:1.5,living_street:3,service:2.6,residential:3,tertiary:4,secondary:5,unclassified:3,track:1.8};
 const inside=(x,z,P)=>{let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;};
