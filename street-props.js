@@ -337,24 +337,31 @@ function dye(g,hex){
   for(let i=0;i<c.count;i++)if(s.getW(i)>.5)c.setXYZ(i,col.r,col.g,col.b);
   return g;
 }
-function join(parts){
-  const g=new T.BufferGeometry();
-  for(const [name,size,Type,norm] of [["position",3,Float32Array],["normal",3,Float32Array],["color",3,Float32Array],["aSurf",4,Uint8Array,true]]){
-    const total=parts.reduce((n,p)=>n+p.attributes[name].array.length,0),a=new Type(total);let o=0;
-    for(const p of parts){a.set(p.attributes[name].array,o);o+=p.attributes[name].array.length;}
-    g.setAttribute(name,new T.BufferAttribute(a,size,!!norm));
-  }
-  for(const p of parts)p.dispose();
-  g.computeBoundingSphere();g.computeBoundingBox();return g;
-}
-// 거치대 하나에 세워 둔 자전거 셋
+// 거치대와 자전거 한 대만 만들고 색과 방향은 최종 배열 안에서 바꾼다.
 function rackBikes(){
-  const parts=[shapes.rack()];
-  for(const [i,flip,hex] of [[0,0,"#23272a"],[2,1,"#35608f"],[5,0,"#b9bcbb"]]){
-    const b=dye(shapes.bike(),hex);if(flip)b.rotateY(Math.PI);
-    b.translate(-1.35+i*.54+.06,0,flip?-.08:.08);parts.push(b);
+  const slots=[[0,false,"#23272a"],[2,true,"#35608f"],[5,false,"#b9bcbb"]];
+  const rack=shapes.rack(),bike=shapes.bike(),out=new T.BufferGeometry();
+  for(const [key,a] of Object.entries(bike.attributes)){
+    const start=rack.attributes[key].array;
+    const all=new a.array.constructor(start.length+slots.length*a.array.length);
+    all.set(start);
+    out.setAttribute(key,new T.BufferAttribute(all,a.itemSize,a.normalized));
   }
-  return join(parts);
+  // A view has no bounds to recalculate after each transform. Only the
+  // completed batch needs bounds, once all three bikes are in position.
+  const view=new T.BufferGeometry();
+  for(const [j,[i,flip,hex]] of slots.entries()){
+    for(const [key,a] of Object.entries(bike.attributes)){
+      const start=rack.attributes[key].array.length+j*a.array.length;
+      const slice=out.attributes[key].array.subarray(start,start+a.array.length);
+      slice.set(a.array);
+      view.setAttribute(key,new T.BufferAttribute(slice,a.itemSize,a.normalized));
+    }
+    dye(view,hex);if(flip)view.rotateY(Math.PI);
+    view.translate(-1.35+i*.54+.06,0,flip?-.08:.08);
+  }
+  view.dispose();bike.dispose();rack.dispose();
+  out.computeBoundingSphere();out.computeBoundingBox();return out;
 }
 window.StreetProps={material,glazing,shapes,bench,shelter,shelterGlass,rackBikes,vend:()=>dye(shapes.vend(),"#a83228"),low:LOW};
 })();
