@@ -1329,6 +1329,7 @@ function subtractFootprint(P,poly,clip,cutVertex){
 // Clip only the overlapping portions of approaches and kerb returns. A disc
 // raised a few millimetres above every road used to cover the same area a
 // second or third time with a visibly different colour and depth.
+const pavedHalf=h=>(h+.25)*1.03;
 const junctionBeds=new Map();
 for(const j of JUN.values()){
   const extent=Math.max(...j.arms.map(arm=>Math.max(arm.h*2,...(arm.e?arm.c.trimE:arm.c.trimS))));
@@ -1390,7 +1391,7 @@ for(const c of CH){
   };
   const meshOf=kind=>kind>10?SWK:kind===2?BRICK:ASP;
   function rowAt(q,kind){
-    const mesh=meshOf(kind),half=(q.a.h+.25)*1.03;
+    const mesh=meshOf(kind),half=pavedHalf(q.a.h);
     const tint=kind===2?[1.15,.58,.46]:kind===1?RED:[1,1,1];
     if(mesh.w)mesh.lane=kind>10?[0,2*half+64*kind,q.s]:[0,q.a.one?-q.a.h:q.a.h,q.s];
     const row=[-1,1].map(side=>{
@@ -1415,7 +1416,7 @@ for(const c of CH){
     prev=next;prevKind=kind;
   }
   // 막다른 끝은 반원으로 마감
-  for(const e of [0,1]){const k=e?c.kb:c.ka;if(deg.get(k)>=3)continue;const q=e?S[S.length-1]:S[0],h=(q.a.h+0.25)*1.03;const ctr=ASP.v(q.x,gH(q.x,q.z)+LIFT,q.z,0,1,0,q.x*AU,q.z*AU,1,1,1);let pv=null;
+  for(const e of [0,1]){const k=e?c.kb:c.ka;if(deg.get(k)>=3)continue;const q=e?S[S.length-1]:S[0],h=pavedHalf(q.a.h);const ctr=ASP.v(q.x,gH(q.x,q.z)+LIFT,q.z,0,1,0,q.x*AU,q.z*AU,1,1,1);let pv=null;
     for(let j=0;j<=8;j++){const an=Math.PI*j/8,dir=e?1:-1;const ox=(q.nx*Math.cos(an)+q.tx*dir*Math.sin(an))*h,oz=(q.nz*Math.cos(an)+q.tz*dir*Math.sin(an))*h;const x=q.x+ox,z=q.z+oz;const vv=ASP.v(x,gH(x,z)+LIFT,z,0,1,0,x*AU,z*AU,1,1,1);if(pv!==null)ASP.tri(ctr,pv,vv,UP);pv=vv;}}
 }
 function arcPts(cn,n){const out=[];const a0=Math.atan2(cn.TA[1]-cn.C[1],cn.TA[0]-cn.C[0]);let a1=Math.atan2(cn.TB[1]-cn.C[1],cn.TB[0]-cn.C[0]);let da=a1-a0;while(da>Math.PI)da-=Math.PI*2;while(da<-Math.PI)da+=Math.PI*2;
@@ -1444,7 +1445,7 @@ for(const j of JUN.values())for(let i=0;i<j.arms.length;i++){
   const ctr=ASP.v(j.x,gH(j.x,j.z)+LIFT,j.z,0,1,0,j.x*AU,j.z*AU,1,1,1);
   let prev;
   for(let k=0;k<=n;k++){
-    const f=k/n,h=(a.h+(b.h-a.h)*f+.25)*1.03,theta=a.ang+Math.PI/2+f*angle;
+    const f=k/n,h=pavedHalf(a.h+(b.h-a.h)*f),theta=a.ang+Math.PI/2+f*angle;
     const x=j.x+h*Math.cos(theta),z=j.z+h*Math.sin(theta);
     const v=ASP.v(x,gH(x,z)+LIFT,z,0,1,0,x*AU,z*AU,1,1,1);
     if(k)pavementFace(ASP,[ctr,prev,v],joints,j);
@@ -3370,15 +3371,20 @@ API.isCrosswalk=(x,z)=>!!(ras(x,z)&8);
 API.trafficCalming=()=>Array.from(bumps,([c,features])=>features.map(b=>({id:b.id,type:b.type,x:at(c,b.s).x,z:at(c,b.s).z}))).flat();
 API.crossings=()=>CW.map(o=>({x:o.x,z:o.z,dir:[o.tx,o.tz],width:o.w,length:o.h*2*Math.hypot(1,o.skew),src:o.src,site:o.site,signal:!!o.sig,id:o.id,markings:o.markings,tactile:o.tactile,banks:[across(o,-o.h),across(o,o.h)]}));
 API.roadAt=(x,z)=>{const n=nearestSample(x,z,20);if(!n||n.d>n.a.h+0.5)return null;const p=at(n.c,n.s),nl=Math.hypot(p.nx,p.nz)||1;return {half:n.a.h,lanes:n.a.lanes,oneway:n.a.one?n.a.ow:0,major:n.a.major,type:n.a.t,side:n.side,dist:n.d,nx:p.nx/nl,nz:p.nz/nl,tx:p.tx,tz:p.tz};};
-// 작은 풀과 돌은 중심점이 포장 경계에 걸친다. 인접한 칸에 포장이 있을 때만
-// 실제 도로 폭과 밑동의 여유를 확인한다. 주행과 보행 판정에는 쓰지 않는다.
+// 수풀용 검사. 건물에서 한 칸 더 잘린 모서리까지 보되 격자 변환은 한 번만 한다.
+// 가까운 포장이 있으면 실제 포장 폭과 잎이 뻗는 여유를 반영한다. 주행 판정은 그대로 둔다.
 API.nearAsphalt=(x,z)=>{
-  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
-    if(!(ras(x+i,z+j)&1))continue;
-    const n=nearestSample(x,z,20);
-    return !!n&&n.d<=n.a.h+.6;
+  const u=Math.floor(x-X0),v=Math.floor(z-Z0);
+  if(u<0||u>=RW_||v<0||v>=RH_)return false;
+  let paved=0;
+  for(let j=Math.max(0,v-1);j<=Math.min(RH_-1,v+1);j++){
+    const end=Math.min(RW_-1,u+1);
+    for(let i=Math.max(0,u-1);i<=end;i++)paved+=RAS[j*RW_+i]&1;
   }
-  return false;
+  if(!paved&&!((ras(x-2,z)|ras(x+2,z)|ras(x,z-2)|ras(x,z+2))&1))return false;
+  const n=nearestSample(x,z,20);
+  // 둘레 여덟 칸 중 절반 이상이 포장인 모서리에서만 더 넓은 여유를 둔다.
+  return !!n&&n.d<=Math.max(n.a.h+.6,pavedHalf(n.a.h)+(paved>=4?.55:.25));
 };
 // 진행 방향(a→b) 기준 오른쪽 차로 가운데까지의 거리(m). lane=0 바깥(연석 쪽) 차로, 1 그 안쪽…
 // bay 는 오른쪽, other 는 왼쪽 턱에 붙은 주차 칸(답사 자료 bays)의 폭

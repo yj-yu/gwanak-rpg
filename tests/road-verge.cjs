@@ -26,18 +26,29 @@ assert.deepEqual(scatter(2,.7,unused),[]);
 const roads=source("roads"),start=roads.indexOf("API.nearAsphalt=");
 assert(start>0);
 let reads=0;
-const near=Function("ras","nearestSample",`
-const API={};
+const mask=new Uint8Array(32*32).fill(4);
+mask[21*32+12]=1;
+const near=Function("RAS","nearestSample",`
+const API={},RW_=32,RH_=32,X0=0,Z0=0;
+const ras=(x,z)=>x>=0&&x<32&&z>=0&&z<32?RAS[Math.floor(z)*32+Math.floor(x)]:0;
+${roads.match(/const pavedHalf=[^;]+;/)[0]}
 ${roads.slice(start,roads.indexOf("\n};",start)+3)}
-return API.nearAsphalt`)((x,z)=>Math.floor(x)===12&&Math.floor(z)===21?1:4,(x,z)=>{
+return API.nearAsphalt`)(mask,(x,z)=>{
   reads++;
   if(x<12)return null;
   return {d:x-10,a:{h:3}};
 });
-assert.equal(near(10.8,21.2),false,"sidewalk only");
+assert.equal(near(9.8,21.2),false,"sidewalk only");
+assert.equal(near(-.1,21.2),false);
+mask[20*32+31]=1;
+assert.equal(near(.2,21.2),false,"no wrap across lines");
 assert.equal(reads,0);
 assert.equal(near(13.51,22.2),true,"diagonal neighbour");
 assert.equal(near(13.9,22.5),false,"open verge");
 assert.equal(near(11.8,21.3),false,"missing road");
 assert.equal(reads,3);
+assert.equal(near(13.86,21.2),false,"thin verge with room for leaves");
+for(const i of [20*32+12,20*32+13,21*32+14])mask[i]=1;
+assert.equal(near(13.86,21.2),true,"drawn asphalt shoulder and leaf cluster");
+assert.equal(near(12.8,23.1),true,"one clipped cell on the road edge");
 console.log("PASS road edges, nearby grass, stones and raster early out");
