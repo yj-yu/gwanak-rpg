@@ -759,12 +759,28 @@ function sweepHeap(){const t=now();let n=0;for(let i=heap.length-1;i>=0;i--){con
 
 /* ───────── 지나온 곳 내리기(가벼운 기기) ─────────
    20초 넘게 화면과 그림자에 나오지 않았고 200m 밖에 있는 모양은 그림칩에서 내린다. 접어 둔 것이 있는 모양만이라 되읽지 않는다. 다시 보이면 three 가 펴서 올리고, 들이는 양은 draw-gate.js 가 나눈다 */
-const owner=new WeakMap(),shared=new WeakSet(),V3=T&&new T.Vector3();let offN=0;
+const owner=new WeakMap(),tags=new WeakMap(),V3=T&&new T.Vector3();let offN=0;
+// An attribute can outlive the first facade or vehicle which used it.
+// Store the sharing decision in a token without a link back to the mesh.
+function canRelease(a,tag,ok){
+  if(!a)return ok;
+  if(a.isGLBufferAttribute||a.isInterleavedBufferAttribute)return false;
+  const first=owner.get(a);
+  if(!first)owner.set(a,tag);
+  else if(first!==tag)first.shared=tag.shared=true;
+  if(!ok||tag.shared)return false;
+  const s=slim.get(a);
+  return s?!!s.packed:!(a.array?.byteLength>65536);
+}
 function unload(o,g){
-  let up=0,ok=true;for(const k of [...Object.keys(g.attributes),"index"]){const a=k==="index"?g.index:g.attributes[k];if(!a)continue;if(a.isGLBufferAttribute||a.isInterleavedBufferAttribute){ok=false;continue;}
-    const w=owner.get(a);if(!w)owner.set(a,g);else if(w!==g){shared.add(w);shared.add(g);}
-    const s=slim.get(a);if(s?!s.packed:a.array&&a.array.byteLength>65536)ok=false;}
-  if(!ok||round<4||offN>=6||shared.has(g)||g.__seen===undefined||g.__off===g.__seen||now()-g.__seen<20000||!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!o.frustumCulled||!g.boundingSphere||!window.DrawGate?.forget)return;
+  let tag=tags.get(g);
+  if(!tag)tags.set(g,tag={shared:false});
+  let ok=round>=4&&offN<6&&!tag.shared&&g.__seen!==undefined&&g.__off!==g.__seen&&
+    now()-g.__seen>=20000&&o.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh&&
+    o.frustumCulled&&g.boundingSphere&&window.DrawGate?.forget;
+  // Check every owner even when this particular geometry must stay loaded.
+  for(const k in g.attributes)ok=canRelease(g.attributes[k],tag,ok);
+  if(!canRelease(g.index,tag,ok))return;
   V3.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);const c=G.camera.position;if(Math.hypot(V3.x-c.x,V3.z-c.z)-g.boundingSphere.radius*2<200)return;
   g.__off=g.__seen;offN++;ST.off=(ST.off||0)+1;DrawGate.forget(g);o.__gk=null;g.dispose();}
 
