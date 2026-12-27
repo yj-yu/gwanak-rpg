@@ -295,10 +295,38 @@ function guardWebGLContext(){
     try{window.GFX&&GFX.releaseTargets&&GFX.releaseTargets();}catch(_){}
     try{window.__g&&__g.toast&&__g.toast("그래픽 메모리를 정리하고 복구 중이에요…");}catch(_){}
     console.warn("[perf] WebGL context lost — paused render, freed targets & saved progress");
-    // Recover in place unless the backup itself was lost after releasing the original.
-    if(window.__lean&&window.MemDiet?.restores===false){const go=()=>document.hidden?document.addEventListener("visibilitychange",go,{once:true}):location.reload();try{sessionStorage.setItem("gwanak.title.cont","1");}catch(_){}setTimeout(go,1500);}
   },false);
+  // If a browser discarded the local cache itself, offer a retry without
+  // leaving the current session. Only the player may choose to reload.
+  let notice;
+  cv.addEventListener("gwrestoreblocked",e=>{
+    if(!window.__gwCtxLost||typeof e.detail!=="function")return;
+    const L=window.I18N?.L||((ko,en)=>document.documentElement.lang==="en"?en:ko);
+    notice?.remove();
+    const d=notice=document.createElement("dialog"),msg=document.createElement("p");
+    d.id="gw-restore";d.setAttribute("aria-labelledby","gw-why");
+    d.style.cssText="position:fixed;inset:0;margin:auto;max-width:min(86vw,25rem);max-height:88dvh;overflow:auto;background:#142536;color:white;padding:20px;border:1px solid #668097;border-radius:16px;line-height:1.5;z-index:2147483647";
+    msg.id="gw-why";msg.style.margin="0 0 12px";
+    msg.textContent=L("화면을 복구하지 못했어요. 이 페이지에서 다시 시도할 수 있어요.","The scene couldn't be restored. You can retry on this page.");
+    d.append(msg);
+    function action(text,fn,primary){
+      const btn=document.createElement("button");btn.type="button";btn.textContent=text;
+      btn.style.cssText="display:block;width:100%;min-height:44px;margin-top:8px;border:0;border-radius:9px;font:inherit;color:white;background:"+(primary?"#216da1":"#354b5f");
+      btn.onclick=fn;d.append(btn);return btn;
+    }
+    const retry=action(L("다시 복구하기","Try again"),()=>{
+      retry.disabled=true;retry.textContent=L("복구 중…","Restoring…");e.detail();
+    },true);
+    action(L("페이지 새로고침","Reload page"),()=>{
+      try{sessionStorage.setItem("gwanak.title.cont","1");}catch(_){}
+      location.reload();
+    });
+    d.addEventListener("cancel",e=>e.preventDefault());
+    document.body.append(d);
+    if(d.showModal)d.showModal();else d.open=true;
+  });
   cv.addEventListener("webglcontextrestored",function(){
+    notice?.remove();notice=null;
     window.__gwCtxLost=false;
     try{window.__g&&__g.toast&&__g.toast("화면을 복구했어요 (안정화 모드)");}catch(_){}
     console.info("[perf] WebGL context restored");

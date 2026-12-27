@@ -17,6 +17,7 @@ function fixture(){
     ${part("function unpackA(","const req=")}
     ${part("function keepA(","/* 그래픽이 되살아날 때")}
     ${part("let filling=", 'if(on("geo")||on("canvas"))addEventListener')}
+    ${part("function watchBackup(", "async function openV(")}
     V.open=false;
     V.db={transaction(k,mode){
       const t={bytes:0,objectStore:()=>({
@@ -25,6 +26,9 @@ function fixture(){
       })};
       if(mode)tx=t;return t;
     }};
+    const saved=watchBackup(V.db);
+    let blocked=false,reopened=0;
+    const indexedDB={open(){reopened++;if(blocked)throw Error("unavailable");return saved;}};
     function pin(o){
       keepA(o,o.array,()=>({read(){throw Error("retired graphics buffer");},drop(){released++;}}));
     }
@@ -35,6 +39,7 @@ function fixture(){
     }
     function drain(){let limit=1000;while(V.q.length&&--limit)flush();if(!limit)throw Error("queue stalled");}
     return {pin,flush,drain,slim,pend,ST,V,batches,gets,released:()=>released,
+      close:()=>V.db.onclose(),block:b=>blocked=b,reopened:()=>reopened,store,resume,
       restore(){filling=true;return refill({dispatchEvent(){}});}};
   `)();
 }
@@ -65,6 +70,33 @@ const road=(K,n)=>({array:K.from({length:n},(_,i)=>i%197),version:2});
   h.slim.get(a).ref={deref:()=>undefined};await h.restore();
   assert.deepEqual(a.array,before,"a failed write must leave earlier backups readable");
   assert.equal(old.array[15],250);assert.equal(changed.array[3],900);
+  for(const cause of ["closed","unavailable","missing","live"]){
+    const z=fixture(),roadA=road(Uint16Array,4096),roadB=road(Float32Array,171100);
+    const orig=roadB.array.slice();
+    z.pin(roadA);z.pin(roadB);z.drain();
+    const entries=[...z.store.entries()];
+    if(cause!=="live")z.slim.get(roadB).ref={deref:()=>undefined};
+    if(cause==="missing")z.store.delete(entries.at(-1)[0]);
+    else z.close();
+    z.block(cause==="unavailable"||cause==="live");
+    const cv=new EventTarget(),events=[];
+    let retry;
+    cv.addEventListener("webglcontextrestored",()=>events.push("ready"));
+    cv.addEventListener("gwrestoreblocked",e=>{events.push("retry");retry=e.detail;});
+    await z.resume(cv);
+    if(cause==="unavailable"||cause==="missing"){
+      assert.deepEqual(events,["retry"]);assert(z.slim.has(roadB));
+      assert(!z.slim.has(roadA),"a live original needs no database");
+      z.block(false);
+      if(cause==="missing")z.store.set(...entries.at(-1));
+      await retry();assert.deepEqual(events,["retry","ready"]);
+    }else assert.deepEqual(events,["ready"]);
+    assert.equal(z.reopened(),cause==="missing"?0:cause==="unavailable"?2:1);
+    assert.equal(z.V.bad,0);assert.equal(z.V.back,2);assert.equal(z.released(),2);
+    assert.deepEqual(roadB.array,orig);
+    assert.equal(z.store.size,entries.length,"same session backups survive reconnect");
+  }
+  console.log("PASS closed connection, unavailable storage, missing page, direct retry and live references");
   if(global.gc){
     const q=fixture();
     function build(){const o=road(Uint16Array,800000);q.pin(o);return new WeakRef(o);}

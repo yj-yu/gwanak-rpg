@@ -299,9 +299,26 @@ function slimA(o,read,drop,packed=0){const v=o.array,s={ref:new WeakRef(v),n:v.l
 const SMALL=4096,SID=Date.now()+"-"+Math.floor(Math.random()*1e6),V={db:null,q:[],busy:false,readOnly:false,open:true,lost:false,n:0,bytes:0,err:null,back:0,bad:0},pend=new WeakMap(),kept0=new WeakMap(),all=new Set();
 const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
 const crc=v=>{const b=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);let h=0;for(let i=0;i<b.length;i+=7)h=(h*31+b[i])|0;return h;};
+function watchBackup(db){
+  db.onclose=()=>{
+    if(db!==V.db)return;
+    V.db=null;V.lost=V.bytes>0;stopWrites("closed");
+  };
+  return db;
+}
+// Some mobile browsers invalidate a connection in the background without
+// deleting the data. Reopen only for reads, without sweeping this session.
+async function reconnect(){
+  try{
+    const q=indexedDB.open("gwanak-geo",1);
+    q.onupgradeneeded=()=>q.transaction.abort();
+    V.db=watchBackup(await req(q));
+    V.lost=false;V.err=null;
+  }catch(e){V.err=String(e);}
+}
 async function openV(){
   if(!window.indexedDB)return;const e=await navigator.storage?.estimate?.().catch(()=>null);if(e&&e.quota-e.usage<6e8){V.err="quota";return;}
-  const q=indexedDB.open("gwanak-geo",1);q.onupgradeneeded=()=>q.result.createObjectStore("g");const db=await req(q);db.onclose=()=>{V.db=null;V.lost=V.bytes>0;stopWrites("closed");};
+  const q=indexedDB.open("gwanak-geo",1);q.onupgradeneeded=()=>q.result.createObjectStore("g");const db=watchBackup(await req(q));
   let last=null;try{last=sessionStorage.getItem("gwanak.geosid");sessionStorage.setItem("gwanak.geosid",SID);}catch(x){}
   const s=db.transaction("g","readwrite").objectStore("g"),c=s.openKeyCursor();c.onsuccess=()=>{const k=c.result;if(!k)return;const id=String(k.key).split("/")[0];if(id===last||Date.now()-parseInt(id)>864e5)s.delete(k.key);k.continue();};V.db=db;}
 function keepA(o,v,how){// how(): 놓기 직전에 부르는 {read,drop}
@@ -378,17 +395,19 @@ function flushV(){
 API.verify=()=>{const bad=[],seen=new Set();let n=0;G.scene.traverse(m=>{const g=m.geometry;if(!g?.attributes)return;for(const k of [...Object.keys(g.attributes),"index"]){const a=k==="index"?g.index:g.attributes[k],o=a?.isInterleavedBufferAttribute?a.data:a,s=o&&slim.get(o);if(!s||!s.key?.sum||seen.has(o))continue;seen.add(o);n++;let c=0;try{c=crc(s.read());}catch(e){c=String(e);}if(c!==s.key.sum){let p=m,t=[];while(p&&p!==G.scene){t.push(p.name||p.type);p=p.parent;}bad.push([t.join("<"),k,s.n,s.K.name,s.drop?"own":"batch"]);}}});return {n,bad};};
 let filling=false,filled=false;
 async function refill(cv){
-  const L=[];for(const w of all){const o=w.deref(),s=o&&slim.get(o);if(s&&!s.packed)L.push([o,s]);}all.clear();
-  if(L.length&&V.db)try{for(let i=0,end=0;i<L.length;i=end){
+  V.bad=0;
+  if(!V.db&&V.lost)await reconnect();
+  const L=[];for(const w of all){const o=w.deref(),s=o&&slim.get(o);if(s&&!s.packed)L.push([o,s]);}
+  if(L.length)try{for(let i=0,end=0;i<L.length;i=end){
       let bytes=0;
       while(end<L.length&&end<i+200&&(!bytes||bytes+L[end][1].bytes<=VAULT_LIMIT))bytes+=L[end++][1].bytes;
-      const st=V.db.transaction("g").objectStore("g");
-      const R0=await Promise.all(L.slice(i,end).map(([,s])=>s.ref.deref()||(s.key&&readBackup(s.key.key,st))));
-      R0.forEach((v,k)=>{const [o,s]=L[i+k];if(slim.get(o)!==s)return;if(!v||v.length!==s.n||v.constructor!==s.K){V.bad++;return;}if(s.key?.sum&&crc(v)!==s.key.sum)V.bad++;if(s.key)kept0.set(v,s.key);slim.delete(o);s.drop?.();ST.geo-=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,writable:true,value:v});const q=seenA.get(o);if(q){q.at=now();q.hot=0;}V.back++;});}
+      const st=V.db?.transaction("g").objectStore("g");
+      const R0=await Promise.all(L.slice(i,end).map(([,s])=>s.ref.deref()||(st&&s.key&&readBackup(s.key.key,st))));
+      R0.forEach((v,k)=>{const [o,s]=L[i+k];if(slim.get(o)!==s)return;if(!v||v.length!==s.n||v.constructor!==s.K){V.bad++;return;}if(s.key?.sum&&crc(v)!==s.key.sum){V.bad++;return;}if(s.key)kept0.set(v,s.key);slim.delete(o);s.drop?.();ST.geo-=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,writable:true,value:v});const q=seenA.get(o);if(q){q.at=now();q.hot=0;}V.back++;});}
   }catch(e){V.err=String(e);V.bad++;}
   // 캔버스와 그림
-  if(V.db)try{const load=k=>readBackup(k,V.db.transaction("g").objectStore("g"));
-    for(const w of pics){const c=w.deref(),h=c&&held.get(c);if(!h||!h.key)continue;const v=await load(h.key);if(!v||v.length!==h.w*h.h*4){V.bad++;continue;}if(held.get(c)!==h)continue;h.back=v;thaw(c,"restore");h.b.rec.hot=0;V.back++;}pics.clear();
+  try{const load=k=>V.db&&readBackup(k,V.db.transaction("g").objectStore("g"));
+    for(const w of pics){const c=w.deref(),h=c&&held.get(c);if(!h||!h.key)continue;const v=await load(h.key);if(!v||v.length!==h.w*h.h*4){V.bad++;continue;}if(held.get(c)!==h)continue;h.back=v;thaw(c,"restore");h.b.rec.hot=0;V.back++;}
     for(const q of lazies){
       const o=q.o.deref();
       if(!isCurrentSource(o,q))continue;
@@ -402,10 +421,32 @@ async function refill(cv){
       o[q.key]=v;V.back++;
     }
   }catch(e){V.err=String(e);V.bad++;}
+  // Never tell Three to start uploading references to the previous device.
+  // Keep failed entries for retry. Sources already restored are ordinary arrays.
+  if(V.bad){
+    window.BlackBox?.note("error","geometry backup "+V.bad+" "+(V.err||""));
+    return false;
+  }
+  if(gl.isContextLost())return false;
+  all.clear();pics.clear();V.lost=false;
   for(const r of recs){r.done=false;r.tex=null;r.at=now();}
-  if(V.bad)window.BlackBox?.note("error","geometry backup "+V.bad+" "+(V.err||""));
-  list=[];li=0;filling=false;filled=true;cv.dispatchEvent(new Event("webglcontextrestored"));}
-if(on("geo")||on("canvas"))addEventListener("webglcontextrestored",e=>{if(e.target!==gl?.canvas)return;if(filled){filled=false;return;}e.stopImmediatePropagation();if(!filling){filling=true;refill(e.target);}},true);
+  list=[];li=0;filling=false;filled=true;cv.dispatchEvent(new Event("webglcontextrestored"));
+  return true;
+}
+async function resume(cv){
+  if(V.loading||gl.isContextLost())return;
+  V.loading=filling=true;
+  let ok=false;
+  try{ok=await refill(cv);}
+  catch(e){V.err=String(e);V.bad++;console.warn("[mem-diet]",e);}
+  V.loading=false;
+  if(!ok&&!gl.isContextLost())cv.dispatchEvent(new CustomEvent("gwrestoreblocked",{detail:()=>resume(cv)}));
+}
+if(on("geo")||on("canvas"))addEventListener("webglcontextrestored",e=>{
+  if(e.target!==gl?.canvas)return;
+  if(filled){filled=false;return;}
+  e.stopImmediatePropagation();resume(e.target);
+},true);
 // 배열을 되살리지 않고 종류와 길이만 본다(static-batch.js)
 API.readBuf=(b,at,n,K)=>readBuf(b,at,n,K);
 API.peek=a=>{const s=slim.get(a);return s?{length:s.n,constructor:s.K,BYTES_PER_ELEMENT:s.K.BYTES_PER_ELEMENT,byteLength:s.bytes}:a.array;};
@@ -700,7 +741,7 @@ function start(){
   }
   setInterval(()=>{calm=built()?calm+3:Math.min(calm,12);if(on("scrap")&&(calm>10||LEAN||boot()))sweepHeap();},1500);
   requestAnimationFrame(turn);return true;}
-Object.defineProperty(API,"restores",{get:()=>!V.lost});// 끊겨도 제자리에서 되살릴 수 있는지(perf.js 가 본다)
+Object.defineProperty(API,"restores",{get:()=>!V.lost&&!V.bad});
 API.v=(/[?&]v=[^&#]+/.exec(document.currentScript?.src||"")||[""])[0].replace(/^&/,"?");
 (function go(n){if(start()||n>1200)return;setTimeout(()=>go(n+1),250);})(0);
 })();

@@ -8,7 +8,8 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
   const code=fs.readFileSync("perf.js","utf8"),i=code.indexOf("function emergencySave()"),j=code.indexOf("if(!guardWebGLContext()",i);
   assert(i>=0&&j>i);
   try{
-    for(const disk of [true,false]){
+    for(const mode of ["disk","offline","reconnect","retry"]){
+      const disk=mode!=="offline";
       const page=await browser.newPage({viewport:{width:360,height:740},hasTouch:true,isMobile:true});
       const errors=[];let pages=0;
       page.on("pageerror",e=>errors.push(e.message));
@@ -22,6 +23,14 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
         if(!enabled)Object.defineProperty(window,"indexedDB",{get:()=>undefined});
         window.__isMobile=window.__lean=true;window.__saved=0;
         window.RPGSave={save:()=>++window.__saved};
+        const open=IDBFactory.prototype.open,read=IDBObjectStore.prototype.get;
+        window.__opens=0;
+        IDBFactory.prototype.open=function(...args){
+          const q=open.apply(this,args);
+          if(args[0]==="gwanak-geo")q.addEventListener("success",()=>{window.__db=q.result;window.__opens++;});
+          return q;
+        };
+        IDBObjectStore.prototype.get=function(k){return read.call(this,window.__blocked?"test-key-missing":k);};
         const write=IDBObjectStore.prototype.put;
         window.__size=0;
         IDBObjectStore.prototype.put=function(v,...args){
@@ -39,7 +48,7 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
       });
       await page.addScriptTag({path:path.resolve("mem-diet.js")});
       await page.waitForFunction(()=>window.TexPack&&window.MemDiet&&!MemDiet.off,null,{timeout:20000});
-      const check=await page.evaluate(async enabled=>{
+      const check=await page.evaluate(async({enabled,mode})=>{
         const {renderer:r,camera,scene}=__g,gl=r.getContext(),c=r.domElement;
         const canvas=document.createElement("canvas");canvas.width=canvas.height=512;
         const ctx=canvas.getContext("2d");ctx.fillStyle="#d23319";ctx.fillRect(0,0,512,256);
@@ -73,6 +82,20 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
         const info={safe,held,sketch:MemDiet._.held.has(spare),packed:start.pack?.kind,slim:!!slim,saved:0,before,maxBytes:window.__size,vault:start.vault};
         if(!safe||enabled&&(!held||!slim))return info;
         if(slim)slim.ref={deref:()=>undefined};
+        if(mode==="reconnect"){
+          // Keep the data, invalidate just the connection as a mobile OS can.
+          window.__db.close();window.__db.dispatchEvent(new Event("close"));
+        }
+        if(mode==="retry")window.__blocked=true;
+        let retried=false;
+        c.addEventListener("gwrestoreblocked",()=>{
+          const dialog=document.querySelector("#gw-restore[open]");
+          if(!dialog||mode!=="retry"||retried)return;
+          const b=dialog.querySelector("button"),rect=b.getBoundingClientRect();
+          if(rect.width<44||rect.height<44||rect.left<0||rect.right>innerWidth||rect.bottom>innerHeight)return;
+          retried=true;window.__blocked=false;
+          setTimeout(()=>b.click(),1700);
+        });
         const ext=gl.getExtension("WEBGL_lose_context");
         await new Promise((done,reject)=>{
           const timer=setTimeout(()=>reject(Error("no context restore")),18000);
@@ -83,16 +106,18 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
         await new Promise(done=>setTimeout(done,1660));
         const after=paint(),pix=ctx.getImageData(2,425,1,1).data;
         const point=brush.getImageData(387,340,1,1);
-        return {...info,after,spare:Array.from(point.data),shift:brush.getTransform().f,tex:pix[2],vertex:[a.array[2],a.array[134763],a.array[360079]],saved:window.__saved,
+        return {...info,after,retried,opens:window.__opens,modal:!!document.getElementById("gw-restore"),spare:Array.from(point.data),shift:brush.getTransform().f,tex:pix[2],vertex:[a.array[2],a.array[134763],a.array[360079]],saved:window.__saved,
           gl:gl.getError(),lost:window.__gwCtxLost,end:MemDiet.stats().vault};
-      },disk);
-      console.log(JSON.stringify({disk,check,pages,errors:errors.slice(0,3)}));
+      },{enabled:disk,mode});
+      console.log(JSON.stringify({mode,check,pages,errors:errors.slice(0,3)}));
       assert(check.safe,"never discard the only recoverable copy");
       if(disk){
         assert(check.held&&check.slim);
         assert(check.maxBytes>0&&check.maxBytes<=524288);
         assert(check.end.back>=(check.sketch?3:2));
       }
+      if(mode==="reconnect")assert.equal(check.opens,2);
+      assert.equal(check.retried,mode==="retry");assert(!check.modal);
       assert.deepEqual(check.spare,[120,72,93,255]);assert.equal(check.shift,7);
       assert.notEqual(check.before[2],check.before[6]);assert.deepEqual(check.after,check.before);
       assert.deepEqual(check.vertex,[1.5,21,.25]);assert.equal(check.tex,150);
