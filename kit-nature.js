@@ -103,7 +103,24 @@ const near=(H,x,z)=>H.get(hk(Math.floor(x/HC),Math.floor(z/HC)));
 const segd=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1e-9)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);};
 const pip=(x,z,P)=>{let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;};
 const box=P=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of P){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1]);}return [a,b,c,d];};
-const area=(P,t)=>{if(!P||P.length<3)return;const q=box(P);into(AH,q[0],q[1],q[2],q[3],[P,t]);return q;};
+const area=(P,t)=>{
+  if(!P||P.length<3)return;
+  const q=box(P),v=[P,t];
+  if((q[2]-q[0])*(q[3]-q[1])<HC*HC*512)into(AH,q[0],q[1],q[2],q[3],v);
+  else{
+    // 긴 물길의 빈 모서리는 색인하지 않는다. 각 줄을 지나는 모든 변의 양 끝을 포함해 안쪽 후보는 남긴다.
+    const z=Math.floor(q[1]/HC),n=Math.floor(q[3]/HC)-z+1;
+    const lo=new Float64Array(n).fill(Infinity),hi=new Float64Array(n).fill(-Infinity);
+    for(let i=0,j=P.length-1;i<P.length;j=i++){
+      const a=P[j],b=P[i],u=Math.floor(a[1]/HC)-z,w=Math.floor(b[1]/HC)-z;
+      for(let k=Math.min(u,w);k<=Math.max(u,w);k++){
+        lo[k]=Math.min(lo[k],a[0],b[0]);hi[k]=Math.max(hi[k],a[0],b[0]);
+      }
+    }
+    for(let k=0;k<n;k++)into(AH,lo[k],(z+k)*HC,hi[k],(z+k)*HC,v);
+  }
+  return q;
+};
 const stale=(a,b,c,d,only)=>{for(const L of layers){if(only&&L.name!==only)continue;const m=L.cell;for(const C of L.C.values())if(C.g&&C.x+m/2>a&&C.x-m/2<c&&C.z+m/2>b&&C.z-m/2<d){C.old=1;L.old=1;}}};// 그 자리에 이미 심은 칸은 다시 짓는다
 API.block=P=>{const q=area(P,0);if(q)stale(...q);};API.litter=P=>{const q=area(P,4);if(q)stale(...q);};// 포장(심지 않음), 나무 밑 낙엽 바닥
 const FOOT=/^(footway|path|pedestrian|steps|cycleway|track)$/,LAWN=/^(grass|garden|village_green|park|meadow|flowerbed)$/,BAD=/^(water|pitch|swimming_pool|track|stadium|parking|parking_space|construction|square|playground|sand|bare_rock|rock)$/;

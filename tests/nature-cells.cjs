@@ -1,0 +1,50 @@
+// node tests/nature-cells.cjs
+// Compare the plant exclusion grid with the same polygon test without a grid.
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs");
+const src=fs.readFileSync(require.resolve("../kit-nature.js"),"utf8");
+const open=Function(`const layers=[],API={},window={},G={D:{bounds:[-1e5,-1e5,1e5,1e5]}},R={blocked:()=>false};
+${src.slice(src.indexOf("const HC="),src.indexOf("const FOOT="))}
+${src.slice(src.indexOf("let FORD="),src.indexOf("function ford("))}
+${src.slice(src.indexOf("const inMap="),src.indexOf("function wall("))}
+return {AH,HC,box,pip,zone,area,API};`);
+const {AH,HC,box,pip,zone,area,API}=open();
+const water=require("../campus.json").a.filter(a=>a.t==="water").map(a=>a.p)
+  .sort((a,b)=>b.length-a.length)[0];
+const rectangles=p=>{const [a,b,c,d]=box(p);return (Math.floor(c/HC)-Math.floor(a/HC)+1)*(Math.floor(d/HC)-Math.floor(b/HC)+1);};
+const cells=rectangles(water);
+assert.deepEqual(area(water,0),box(water));
+const used=AH.size;
+assert(used*2<cells,`water covers ${used} candidate cells in ${cells} bounding cells`);
+const areas=[[water,0]];
+let count=0;
+function probe(x,z){
+  let expected=0;
+  for(const [p,t] of areas)if(pip(x,z,p)){
+    if(!t){expected=-1;break;}
+    expected=Math.max(t,expected);
+  }
+  assert.equal(zone(x,z,0),expected===-1?0:expected||3,`plant exclusion at ${x} / ${z}`);
+  count++;
+}
+function walk(p){
+  const [a,b,c,d]=box(p);
+  for(let i=Math.floor(a/HC)-1;i<=Math.ceil(c/HC);i++){
+    for(let j=Math.floor(b/HC)-1;j<=Math.ceil(d/HC);j++){
+      probe(i*HC,j*HC);probe(i*HC+HC/2,j*HC+HC/2);
+    }
+  }
+  for(const [x,z] of p)for(const eps of [-1e-6,0,1e-6]){
+    probe(x+eps,z);probe(x,z+eps);
+  }
+}
+walk(water);
+// Concave, repeated and axis-aligned edges, closing edge, negative/boundary coordinates.
+const lawn=[[-800,256],[-800,-384],[-64,-384],[-64,-384],[-64,-160],[-432,-160],[-400,32],[-64,32],[-64,256]];
+const leaf=[[-704,-80],[416,-64],[-704,176]],block=[[-720,-96],[-680,-96],[-680,-48],[-720,-48]];
+area(lawn,2);API.litter(leaf);API.block(block);
+areas.push([lawn,2],[leaf,4],[block,0]);
+walk(lawn);walk(leaf);walk(block);
+assert.equal(zone(-700,-60,0),0);
+assert.equal(area([],0),undefined);
+console.log("PASS nature cells",used,"/",cells,"water candidates",count,"probes");
