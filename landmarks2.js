@@ -60,7 +60,9 @@ const MAT=(A&&A._lib&&A._lib.MAT)||new T.MeshLambertMaterial({vertexColors:true}
 const FONT="'IBM Plex Sans KR','Noto Sans KR','Noto Sans CJK KR','Malgun Gothic',sans-serif";
 const srgb=t=>{t.colorSpace=T.SRGBColorSpace||t.colorSpace;t.anisotropy=4;return t;};
 
-/* 글씨 판 아틀라스 1024² (칸 512×48, 2열×21행 = 42칸) */
+/* Keep 48 cells on the same sheet. Integer edges at both texture sizes
+   prevent the neighbouring stop from leaking into a route number. */
+const COLS=3,ROWS=16,SW=340,SH=64;
 // Draw directly at the upload size. The letters and UVs still use the
 // original 1024-unit grid, including fractions at the number-stone edges.
 function boardAtlas(){
@@ -71,11 +73,13 @@ function boardAtlas(){
   return [c,g];
 }
 const [SC,sg]=boardAtlas();let sK=0;const SLOT={};
-function sign(key,title,o={}){if(SLOT[key]!=null)return SLOT[key];if(sK>=42){console.warn("LANDMARKS2 sign atlas full",key);return 0;}const k=sK++;const x=(k%2)*512,y=Math.floor(k/2)*48;sg.save();sg.translate(x,y);
+function sign(key,title,o={}){if(SLOT[key]!=null)return SLOT[key];if(sK>=COLS*ROWS){console.warn("LANDMARKS2 sign atlas full",key);return 0;}const k=sK++;const x=(k%COLS)*SW,y=Math.floor(k/COLS)*SH;
+  sg.save();sg.translate(x,y);sg.scale(SW/512,SH/48);
   sg.fillStyle=o.bg||"#1d3557";sg.fillRect(0,0,512,48);if(o.bar){sg.fillStyle=o.bar;sg.fillRect(0,0,512,5);}sg.fillStyle=o.fg||"#f6f1e3";sg.textBaseline="middle";sg.textAlign=o.align||"center";
   const line=(text,x,y,max)=>SignLettering.line(sg,text,x,y,max,o.aspect/(512/48));
   sg.font=`700 ${Math.round((o.ts||34)*(o.sub?0.72:0.8))}px ${FONT}`;line(title,o.align==="left"?18:256,o.sub?16:26,490);if(o.sub){sg.font=`500 ${Math.round((o.ss||20)*0.8)}px ${FONT}`;line(o.sub,o.align==="left"?18:256,37,490);}sg.restore();SLOT[key]=k;return k;}
-function face(k,w,h){const g=new T.PlaneGeometry(w,h);const x=(k%2)*512,y=Math.floor(k/2)*48;const u0=x/1024,u1=(x+512)/1024,v1=1-y/1024,v0=1-(y+48)/1024;const uv=g.attributes.uv;uv.setXY(0,u0,v1);uv.setXY(1,u1,v1);uv.setXY(2,u0,v0);uv.setXY(3,u1,v0);const n=g.toNonIndexed();g.dispose();return n;}
+function face(k,w,h){const g=new T.PlaneGeometry(w,h);const x=(k%COLS)*SW,y=Math.floor(k/COLS)*SH;
+  const u0=x/1024,u1=(x+SW)/1024,v1=1-y/1024,v0=1-(y+SH)/1024;const uv=g.attributes.uv;uv.setXY(0,u0,v1);uv.setXY(1,u1,v1);uv.setXY(2,u0,v0);uv.setXY(3,u1,v0);const n=g.toNonIndexed();g.dispose();return n;}
 
 /* 400m 덩어리 */
 const root=new T.Group();root.name="landmarks2";scene.add(root);const CH=new Map();
@@ -164,7 +168,7 @@ for(const [nm,bx,bz,routes] of BUS){if((G.STOPS||[]).some(s=>Math.hypot(s.c[0]-b
   let spot=null;for(const r of [0,1.5,3,4.5])for(let a=0;a<6.28&&!spot;a+=0.785){const x=bx+Math.cos(a)*r,z=bz+Math.sin(a)*r;if(clear(x,z,0.8,{lm:3,pad:0.3}))spot=[x,z];if(r===0)break;}
   if(!spot)continue;const [x,z]=spot,y=gH(x,z),c=chunk(x,z);use(x,z,1);
   let ry=0;if(R&&R.roadAt){const ra=R.roadAt(x,z);if(ra&&ra.nx!=null)ry=Math.atan2(ra.tx||0,ra.tz||1);}
-  const kN=sign("bus:"+nm,nm,{bg:"#1f7a4d",fg:"#ffffff",aspect:.86/.33,ts:nm.length>12?24:30,sub:routes,ss:22});
+  const kN=sign("bus:"+nm+":"+routes,nm,{bg:"#1f7a4d",fg:"#ffffff",aspect:.86/.33,ts:nm.length>12?24:30,sub:routes,ss:22});
   c.parts.push(cyl("#cfd5da",x,y+1.4,z,0.05,2.8,G_CYL6),box("#1f7a4d",x,y+2.55,z,0.9,0.36,0.05,ry),box("#2c3136",x,y+0.04,z,0.36,0.08,0.36));
   addFace(c,kN,0.86,0.11*3,x,y+2.55,z,ry,0.03);addFace(c,kN,0.86,0.33,x,y+2.55,z,ry+Math.PI,0.03);busN++;ITEMS.push({id:"bus",name:"버스 정류장 "+nm,x,z,src:"OSM highway=bus_stop route_ref"});}
 
