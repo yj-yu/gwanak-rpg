@@ -14,17 +14,24 @@ const files = new Map([current, previous].map(url => [url, fs.readFileSync(path.
 
 function session(reply) {
   const requests = [];
-  const window = {THREE, Forest:{}, DecompressionStream};
+  // Geometry mounts before the optional image requests resolve. Keep those
+  // requests pending, as they are in a cold browser, with no network or DOM.
+  const images = [];
+  class TextureLoader {
+    load(url) { images.push(url); return new THREE.Texture(); }
+  }
+  const window = {THREE:{...THREE,TextureLoader}, Forest:{}, DecompressionStream};
   vm.runInNewContext(script, {
-    window, Blob, Response, DecompressionStream, matchMedia:() => ({matches:false}),
+    window, Blob, Response, DecompressionStream, URLSearchParams, location:{search:""}, matchMedia:() => ({matches:false}),
     Image:class { async decode() { throw Error("No land-cover texture in the geometry test"); } },
     console:{warn() {}}, fetch:async url => { requests.push(url); return reply(url); }
   });
-  return {terrain:window.MountainTerrain, requests};
+  return {terrain:window.MountainTerrain, requests, images};
 }
 
 function fingerprint(terrain) {
-  const geometryWorld = {D:{bounds:[-1500,-1500,1500,1500]}, BASE:40, scene:new THREE.Scene()};
+  const geometryWorld = {D:{bounds:[-1500,-1500,1500,1500]}, BASE:40, scene:new THREE.Scene(),
+    renderer:{capabilities:{getMaxAnisotropy:()=>8}}};
   const mesh = terrain.mount(geometryWorld);
   const fine=mesh.getObjectsByProperty("name","gwanak-walkable-slope");
   const coarse=mesh.getObjectsByProperty("name","gwanak-distant-slope");
@@ -124,6 +131,8 @@ function fingerprint(terrain) {
   await offlineUpgrade.terrain.load();
   assert.deepEqual(offlineUpgrade.requests, [current, previous]);
   assert.equal(fingerprint(fresh.terrain), fingerprint(offlineUpgrade.terrain));
+  assert.ok(fresh.images.includes("terrain/gwanak-ecology.webp"));
+  assert.deepEqual(offlineUpgrade.images, fresh.images);
 
   // A corrupt, already HTTP-inflated v3 must recover even after reading its header.
   const truncated = gunzipSync(files.get(current)).subarray(0, -1);
