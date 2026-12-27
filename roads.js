@@ -3606,8 +3606,13 @@ async function prepare(g){
   const began=resumed,clock=()=>spent+performance.now()-resumed;
   const trace=window.Prof&&(Prof.on||qs.get("traceBuilds")==="1");
   const work=start(g,clock),budget=window.BuildQueue?.off?Infinity:(LOW?6:8);
+  const gl=g.renderer?.getContext?.();
   try{
     for(;;){
+      // A shore or ramp height may still be backed only by the old device.
+      // MemDiet forwards this event to the canvas after the copies are ready.
+      while(gl?.canvas&&(window.__gwCtxLost||gl.isContextLost()))
+        await new Promise(done=>gl.canvas.addEventListener("webglcontextrestored",done,{once:true}));
       resumed=performance.now();
       let part;
       do{part=work.next();}while(!part.done&&performance.now()-resumed<budget);
