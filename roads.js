@@ -819,35 +819,67 @@ if(PCELL){
     const sx=b.x-a.x,sz=b.z-a.z;
     list.push({a,sx,sz,length2:sx*sx+sz*sz||1,y0:gH(a.x,a.z),y1:gH(b.x,b.z),width:a.a.h+(a.a.sw?a.a.ws+.9:.4)});
   }
-  function closest(segments,x,z){
+  // The distance to a road axis changes by at most the distance travelled.
+  // A segment further than the nearest by a tile diagonal at the centre
+  // cannot be nearest anywhere in that tile. Keep ties in survey order.
+  const tile=8,feather=4,diagonal=Math.hypot(dx,dz)*(tile-1)+1e-7;
+  const distances=new Float64Array(Math.max(upper.length,lower.length));
+  const nearUpper=[],nearLower=[],a={},b={};
+  function closest(segments,x,z,out){
     let best=null,bestT=0,bestD2=Infinity;
-    for(const seg of segments){
+    for(let k=0;k<segments.length;k++){
+      const seg=segments[k];
       const rx=x-seg.a.x,rz=z-seg.a.z,t=Math.max(0,Math.min(1,(rx*seg.sx+rz*seg.sz)/seg.length2));
       const dx=rx-t*seg.sx,dz=rz-t*seg.sz,d2=dx*dx+dz*dz;
+      if(!out)distances[k]=d2;
       if(d2<bestD2){bestD2=d2;best=seg;bestT=t;}
     }
-    if(!best)return null;
-    const d=Math.sqrt(bestD2),{a,sx,sz,y0,y1,width}=best;
-    return {x:a.x+bestT*sx,z:a.z+bestT*sz,width,gap:d-width,height:y0+(y1-y0)*bestT-.012*Math.min(width,d)};
+    const d=Math.sqrt(bestD2);
+    if(!out)return d;
+    const {a,sx,sz,y0,y1,width}=best;
+    out.x=a.x+bestT*sx;out.z=a.z+bestT*sz;
+    out.width=width;out.gap=d-width;
+    out.height=y0+(y1-y0)*bestT-.012*Math.min(width,d);
+  }
+  function shortlist(segments,x,z,list){
+    const limit=closest(segments,x,z)+diagonal;
+    // The bank stops affecting the surface four metres past the pavement.
+    // If one road can reach the tile, keep both lists for the blend.
+    let n=0,touches=false;
+    for(let k=0;k<segments.length;k++)if(distances[k]<Infinity&&distances[k]<=limit*limit){
+      const seg=segments[k],reach=seg.width+feather+diagonal*.5;
+      list[n++]=seg;
+      if(distances[k]<=reach*reach)touches=true;
+    }
+    list.length=n;
+    return touches;
   }
   const ease=n=>{const t=Math.max(0,Math.min(1,n));return t*t*(3-2*t);};
-  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){if(i%128===0)yield;
-    const x=left+i*dx,z=top+j*dz,raw=gH(x,z),a=closest(upper,x,z),b=closest(lower,x,z);
-    let y=raw;
-    if(a&&b){
+  for(let row=0;row<=rows;row+=tile)for(let col=0;col<=cols;col+=tile){
+    yield;
+    const endI=Math.min(col+tile-1,cols),endJ=Math.min(row+tile-1,rows);
+    const cx=left+(col+endI)*.5*dx,cz=top+(row+endJ)*.5*dz;
+    const hi=shortlist(upper,cx,cz,nearUpper),lo=shortlist(lower,cx,cz,nearLower);
+    const active=(hi||lo)&&nearUpper.length&&nearLower.length;
+    for(let j=row;j<=endJ;j++)for(let i=col;i<=endI;i++){
+      const x=left+i*dx,z=top+j*dz;
+      let y=gH(x,z);
       // Feather back to the surveyed road where the two approaches meet.
-      const fade=ease((z-1127)/8)*ease((1251-z)/12)*
+      const fade=active&&ease((z-1127)/8)*ease((1251-z)/12)*
         ease(Math.min(i,cols-i,j,rows-j)/4);
       if(fade>0){
-        const gap=Math.min(a.gap,b.gap),weight=fade*ease(1-Math.max(0,gap)/4);
-        const mix=ease(.5+(b.gap-a.gap)/Math.max(1,2*(Math.max(0,a.gap)+Math.max(0,b.gap))));
-        const separation=Math.hypot(a.x-b.x,a.z-b.z);
-        const split=ease((separation-a.width-b.width+3)/4);
-        const surface=(a.height+b.height)*.5+(a.height-b.height)*(mix-.5)*split;
-        y+=(surface-y)*weight;
+        closest(nearUpper,x,z,a);closest(nearLower,x,z,b);
+        const gap=Math.min(a.gap,b.gap),weight=fade*ease(1-Math.max(0,gap)/feather);
+        if(weight>0){
+          const mix=ease(.5+(b.gap-a.gap)/Math.max(1,2*(Math.max(0,a.gap)+Math.max(0,b.gap))));
+          const separation=Math.hypot(a.x-b.x,a.z-b.z);
+          const split=ease((separation-a.width-b.width+3)/4);
+          const surface=(a.height+b.height)*.5+(a.height-b.height)*(mix-.5)*split;
+          y+=(surface-y)*weight;
+        }
       }
+      levels[j*(cols+1)+i]=y;
     }
-    levels[j*(cols+1)+i]=y;
   }
   terrace={sub,i0,i1,j0,j1,cols,rows,dx,dz,left,top,levels,
     heightAt(x,z){

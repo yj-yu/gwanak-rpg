@@ -6,6 +6,10 @@ const campus=require("./_campus.cjs");
 const source=fs.readFileSync(require.resolve("../roads.js"),"utf8");
 // Count work between scheduling opportunities, not elapsed time on this machine.
 const probe="const roadSteps=window.roadSteps={height:0,max:0,all:0};\n"+source
+  .replace("const upper=[],lower=[];", "const upper=[],lower=[];let checks301=0;")
+  .replace("const rx=x-seg.a.x","checks301++;const rx=x-seg.a.x")
+  .replace("terrace={sub,i0",`window.bank301={checks:checks301,full:(upper.length+lower.length)*levels.length,levels};
+    terrace={sub,i0`)
   .replace("function gH(x,z){","function gH(x,z){roadSteps.height++;")
   .replace("function gH0(x,z){","function gH0(x,z){roadSteps.height++;")
   .replace("part=work.next();",`part=work.next();
@@ -37,6 +41,10 @@ const probe="const roadSteps=window.roadSteps={height:0,max:0,all:0};\n"+source
   assert(w.probe.checks>0&&w.probe.checks<w.probe.fullScan/4,"whole-campus apron scan");
   assert(w.roadSteps.all>100000&&w.roadSteps.max>0&&w.roadSteps.max<=24000,
     "height samples between yields: "+w.roadSteps.max);
+  const bank=w.bank301;
+  assert(bank.checks>0&&bank.checks<bank.full/5,"301: full search over both road axes");
+  assert(bank.levels.length>10000&&bank.levels.every(Number.isFinite),"301: missing terrain");
+  console.log("301 segment checks",bank.checks,"of",bank.full);
   const kinds=new Set();
   r.root.traverse(m=>{
     if(!/^roads-(asphalt|sidewalk|plain)$/.test(m.name))return;
