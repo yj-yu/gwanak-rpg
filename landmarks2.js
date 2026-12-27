@@ -19,7 +19,9 @@ const API=window.Landmarks2={ready:false,list:()=>[],stats:{}};
 const t0=performance.now();
 function boot(){const G=window.__g,A=window.ASSETS;if(!G||!G.scene||!G.D||!G.camera||!G.B)return setTimeout(boot,300);
   if(!(A&&A.ready)&&performance.now()-t0<15000)return setTimeout(boot,300);
-  if(window.Roads&&!Roads.ready&&!Roads.off&&performance.now()-t0<25000)return setTimeout(boot,300);// 도로가 먼저 서야 차도 피하기, 인도 높이가 맞는다
+  // A fixed timeout can permanently bake signs into the old slope on a
+  // slow phone. The road builder publishes ready on both success and error.
+  if(window.Roads&&!Roads.ready&&!Roads.off&&!Roads.error)return setTimeout(boot,300);
   if(!window.Landmarks||(!Landmarks.ready&&!Landmarks.off&&performance.now()-t0<20000))return setTimeout(boot,300);// 랜드마크가 먼저 자리 잡게
   const run=()=>{try{build(G,A);}catch(e){console.warn("LANDMARKS2",e);API.ready=true;}};
   if(window.BuildQueue)BuildQueue.add("LANDMARKS2",run,{x:-100,z:-200});else run();}
@@ -29,10 +31,14 @@ function build(G,A){
 const T=THREE,scene=G.scene,D=G.D,tb=performance.now();
 const [X0,Z0,X1,Z1]=D.bounds,GN=D.hm.n,HV=D.hm.v,BASE=G.BASE||40;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function gH(x,z){const u=clamp((x-X0)/(X1-X0),0,1)*(GN-1),v=clamp((z-Z0)/(Z1-Z0),0,1)*(GN-1);const c=Math.min(GN-2,Math.floor(u)),r=Math.min(GN-2,Math.floor(v)),fu=u-c,fv=v-r;
+const R=window.Roads;
+const surface=R?.ready&&!R.off&&!R.error&&(R.surfaceH||R.groundHeight);
+function gH(x,z){
+  if(surface)return surface(x,z);
+  const u=clamp((x-X0)/(X1-X0),0,1)*(GN-1),v=clamp((z-Z0)/(Z1-Z0),0,1)*(GN-1);const c=Math.min(GN-2,Math.floor(u)),r=Math.min(GN-2,Math.floor(v)),fu=u-c,fv=v-r;
   const a=HV[r*GN+c],d=HV[r*GN+c+1],b=HV[(r+1)*GN+c],cc=HV[(r+1)*GN+c+1];return (fu+fv<=1?a+(d-a)*fu+(b-a)*fv:cc+(b-cc)*(1-fu)+(d-cc)*(1-fv))-BASE;}
 const bAt=(x,z,p=0.6)=>G.buildingAt?!!G.buildingAt(x,z,p):false;
-const R=window.Roads;const onRoad=(x,z)=>!!(R&&R.isRoad&&R.isRoad(x,z));
+const onRoad=(x,z)=>!!(R&&R.isRoad&&R.isRoad(x,z));
 const inB=(x,z)=>x>X0+5&&x<X1-5&&z>Z0+5&&z<Z1-5;
 const LMS=(window.Landmarks&&Landmarks.list)?Landmarks.list():[];
 const SPOTS=[];try{const S=A&&A.spots||{};for(const k in S){const v=S[k];const l=Array.isArray(v)?v:(v&&v.list)||[];for(const q of l)if(Array.isArray(q)&&typeof q[0]==="number")SPOTS.push(q);}}catch(e){}
@@ -107,7 +113,7 @@ const NTEX=srgb(new T.CanvasTexture(NC));const NMAT=new T.MeshLambertMaterial({m
 NMAT.onBeforeCompile=sh=>{sh.uniforms.uSlot={value:new T.Vector2(NSW/1024,NSH/1024)};sh.vertexShader="attribute vec2 aSlot;\nuniform vec2 uSlot;\n"+sh.vertexShader.replace("#include <uv_vertex>","#include <uv_vertex>\n#ifdef USE_MAP\n vMapUv = vMapUv*uSlot + aSlot;\n#endif");};
 NMAT.customProgramCacheKey=()=>"lm2-num";
 const numIM=new T.InstancedMesh(NGEO,NMAT,Math.max(1,stones.length));numIM.count=stones.length;
-{const aS=new Float32Array(Math.max(1,stones.length)*2);stones.forEach((s,i)=>{M4.compose(VV.set(s.x,(R&&R.surfaceH?R.surfaceH(s.x,s.z):gH(s.x,s.z))-0.04,s.z),QQ.setFromAxisAngle(UP,s.ry),SV.set(1,1,1));stoneIM.setMatrixAt(i,M4);numIM.setMatrixAt(i,M4);
+{const aS=new Float32Array(Math.max(1,stones.length)*2);stones.forEach((s,i)=>{M4.compose(VV.set(s.x,gH(s.x,s.z)-0.04,s.z),QQ.setFromAxisAngle(UP,s.ry),SV.set(1,1,1));stoneIM.setMatrixAt(i,M4);numIM.setMatrixAt(i,M4);
     aS[i*2]=(s.k%10)*NSW/1024;aS[i*2+1]=1-(Math.floor(s.k/10)+1)*NSH/1024;});
   NGEO.setAttribute("aSlot",new T.InstancedBufferAttribute(aS,2));}
 stoneIM.userData.lm2=numIM.userData.lm2=1;root.add(stoneIM,numIM);try{stoneIM.computeBoundingSphere();numIM.computeBoundingSphere();}catch(e){}
