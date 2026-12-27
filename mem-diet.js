@@ -12,7 +12,7 @@
    페이지를 스스로 다시 읽지 않는다. ?diet=0 끄기, ?diet=1 모두 켜기(시험용), ?diet=tex,canvas,geo,scrap 가운데 골라 켜기. stats() 로 줄인 양을 본다. 점검 tests/memdiettest.js, 재기 tests/memory.cjs */
 (function(){
 "use strict";
-const T=window.THREE,QS=new URLSearchParams(location.search),opt=QS.get("diet"),on=k=>opt===null||opt==="1"||opt.split(",").includes(k);
+const T=window.THREE,QS=new URLSearchParams(location.search),opt=QS.get("diet")??window.__dietTest??null,on=k=>opt===null||opt==="1"||opt.split(",").includes(k);
 const API=window.MemDiet={off:!T||opt==="0"||!window.WebGL2RenderingContext||!window.WeakRef,log:[],keep(){},scrap(){},peek:a=>a.array,adopt(){return false;},stats:()=>({off:true})};
 if(API.off)return;
 const LEAN=!!window.__lean,TIGHT=LEAN&&(/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)||navigator.deviceMemory<=4||(window.BlackBox?.safe||0)>0);// TIGHT: 백업하느라 한 번 더 복사할 여유도 없는 기기

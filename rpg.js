@@ -469,6 +469,7 @@ RPG.frame=(rdt,dt)=>{if(!G)return;const P=G.P;
   // 사건과 대기열
   if(!QUIET&&R.started&&G.speed>0&&!P.riding&&!G.SM.on)maybeEvent();
   // 함께하기는 시계가 멈추지 않아, 로딩이 닫히고 시작 화면이 뜨기 전 틈에 새내기로 시작되어 버렸다(그 판이 이어하기 칸을 덮음). 시작 화면 결정을 기다린다.
+  if($("loading")&&!$("loading").hidden)R.bootT=G.t;// 로딩이 길면 그사이 시계가 흘러 신분을 고르기 전에 시작돼 버린다. 걷힌 때부터 센다
   if(!R.started&&cardHidden()&&!P.inside&&(!$("loading")||$("loading").hidden)&&!$("gm-title")&&G.t>R.bootT+1&&!(window.GameMenu&&GameMenu.settled===false)){
     // 저장된 진행이 있으면 새내기로 저절로 시작하지 않고 시작 화면을 다시 띄운다(자동 저장이 이어하기 칸을 덮지 않게)
     const GM=window.GameMenu;let has=false;try{has=!!(GM&&GM.hasSave&&GM.hasSave());}catch(_){}
