@@ -62,6 +62,14 @@ const {chromium} = require("playwright");
         glazing:face.intersectObject(hall.mesh,false)[0]?.distance,
         sign:plaque&&[Math.hypot(plaque.c[0]-stop[0],plaque.c[1]-stop[1]),plaque.y-sy,plaque.n[0]]};
       const drive={step:0,error:0,blocked:0,lip:0},pavement={mesh:g.scene.getObjectByName("rwall-misc")};
+      drive.ground=Infinity;
+      // Both ends of the asphalt plane abut the cut hillside. Check the upper
+      // corner and the two walls rather than just the middle of the driveway.
+      for(const p of [[231.1,577.8],[232.6,577.93],[231,579.15],[232.45,580.9],[231.05,592.75],[229.8,598.7]]){
+        const y=g.standingHeight(...p);
+        drive.ground=Math.min(drive.ground,y-Roads.groundHeight(...p));
+        drive.error=Math.max(drive.error,Math.abs((hit(pavement,p,y+.5,-1)??-10)-y));
+      }
       // The road shoulder is a separate render layer. Its height isn't in standingHeight.
       const edge={mesh:Roads.root.getObjectByName("roads-chunk-0,1").getObjectByName("roads-plain")};
       // Five parallel lines sampled every 2.5 cm from the lane into the car park.
@@ -114,6 +122,7 @@ const {chromium} = require("playwright");
     assert.ok(result.view.returnHits.every(d=>d>1.25&&d<1.8),"143 west ground floor has no gap or projecting wall");
     assert.ok(result.view.returnHits.slice(-2).some(d=>d>1.64),"143 west doors have a recessed glass panel");
     assert.ok(result.view.old>20&&!result.view.hidden&&result.view.min>1.5&&result.view.outside===19,"keep the west approach visible and the courtyard distance unchanged");
+    assert.ok(result.drive.ground>.004,"asphalt above terrain at the uphill turn and facade");
     assert.ok(result.drive.lip<.03,"no raised kerbstones across the 142 driveway");
     assert.ok(result.drive.step<.03&&result.drive.error<.012&&!result.drive.blocked,"continuity and mesh agreement at the 142 ramp");
     const {overLane,headroom,glazing,sign}=result.portal;

@@ -12,10 +12,22 @@ context.window=context;
 const load=name=>vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,"..",name),"utf8"),context,{filename:name});
 load("retaining-walls.js");
 const r=context.RetainingWalls,lot=r.SITES[0];
-context.Roads={ready:true,surfaceH:(x,z)=>lot.lv(x)-(x>226.7&&z<581 ? .11 : 1.42)};
+const ground=(x,z)=>lot.lv(x)+(x>226.7&&z<581 ? .195-.083*(z-577.8) : -1.42);
+context.Roads={ready:true,surfaceH:ground};
 load("retaining-walls-build.js");
 assert.equal(r.error,undefined);
 const mesh=g.scene.getObjectByName("rwall-misc"),{position:p,color,normal}=mesh.geometry.attributes;
+// The upper corner rises above the stored parking plane. The threshold
+// stays flush and the walking surface agrees with both triangles.
+const down=new T.Vector3(0,-1,0),ray=new T.Raycaster();
+for(const [x,z] of [[231.1,577.8],[232.6,577.93],[231,579.15],[232.45,580.9],[231.05,582.89]]){
+  const y=context.Roads.surfaceH(x,z);
+  assert(y>ground(x,z)+.005,"hillside pokes through "+[x,z]);
+  ray.set(new T.Vector3(x,y+1,z),down);
+  const top=ray.intersectObject(mesh,false)[0];
+  assert(top&&Math.abs(top.point.y-y)<.0001,"drawn and standing height differ");
+}
+assert(Math.abs(context.Roads.surfaceH(231.05,582.89)-lot.lv(231.05)-.03)<1e-6);
 const white=new T.Color(0xe6e4dc),marks=[],near=(v,t)=>Math.abs(v-t)<.0001;
 const point=i=>new T.Vector3().fromBufferAttribute(p,i);
 const span=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);

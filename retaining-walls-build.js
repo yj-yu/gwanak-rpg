@@ -51,10 +51,24 @@ function build(G){const t0=performance.now();const T=THREE,sH=(x,z)=>Roads.surfa
   function driveway(S,a,b,inner){
     const dx=b[0]-a[0],dz=b[1]-a[1],vx=(inner[0]-a[0])*1.7,vz=(inner[1]-a[1])*1.7;
     const x0=inner[0]-vx,z0=inner[1]-vz,det=dx*vz-dz*vx,n=10,low=[],high=[];
+    // At the uphill corner, the end of the street is higher than the parking
+    // plane. Make one transition from the last post to the wall, ending before
+    // the door. The 0.34 diagonal meets the wall at z=582.02. Keep the
+    // approach below the sill. Two triangles and foot height share this plane.
+    const [p,q]=S.close;
+    const run=(x,z)=>inner[1]-z+.34*(x-inner[0]),depth=run(...p);
+    const grade=([x,z])=>(sH(x,z)+.018-(S.lv(x)+.03))/run(x,z);
+    const rise=Math.min(.06,Math.max(0,grade(p),grade(S.innerLine.at(-1))));
+    if(rise>0){
+      S.entryNormal=new T.Vector3(-S.slope-.34*rise,1,rise).normalize().toArray();
+      S.entryLift=(x,z)=>Math.max(0,run(x,z)*rise);
+      const t=depth/(depth-run(...q));
+      S.landing=[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+    }
     for(let i=0;i<=n;i++){
       const x=x0+dx*i/n,z=z0+dz*i/n;
       low.push([x,sH(x,z)+.009,z]);
-      high.push([x+vx,S.lv(x+vx)+.03,z+vz]);
+      high.push([x+vx,S.deckY(x+vx,z+vz),z+vz]);
       if(i)cquad(low[i-1],high[i-1],high[i],low[i],[0,1,0],ASPH);
     }
     S.apron=(x,z)=>{
@@ -65,7 +79,9 @@ function build(G){const t0=performance.now();const T=THREE,sH=(x,z)=>Roads.surfa
         :(1-u)*low[i][1]+(u-v)*low[i+1][1]+v*high[i+1][1];
     };
   }
-  for(const S of SITES){const W=S.wall,I=S.innerLine,lv=S.lv,top=p=>lv(p[0])+.12;let run=0,wallM=0,maxH=0;S.open=new Set();
+  for(const S of SITES){
+    S.deckY=(x,z)=>S.lv(x)+.03+(S.entryLift?.(x,z)||0);
+    const W=S.wall,I=S.innerLine,lv=S.lv,top=p=>lv(p[0])+.12;let run=0,wallM=0,maxH=0;S.open=new Set();
     // 길이 주차면 높이에 닿는 마디(동쪽 진입로)는 석축과 가드레일 없이 연다.
     const rise=(p,n)=>top(p)-sH(p[0]+n[0]*.4,p[1]+n[1]*.4);
     {// 남쪽 끝 마구리(도로에서 보이는 끝면)
@@ -111,7 +127,12 @@ function build(G){const t0=performance.now();const T=THREE,sH=(x,z)=>Roads.surfa
       }
     }
     // 아스팔트 주차면: 석축 안쪽 선과 건물 쪽 꼭짓점으로 닫은 다각형
-    const poly=I.concat(S.close);const tri=T.ShapeUtils.triangulateShape(poly.map(p=>new T.Vector2(p[0],p[1])),[]);
+    if(S.landing){
+      const xyz=([x,z])=>[x,S.deckY(x,z),z];
+      cquad(xyz(I.at(-2)),xyz(S.landing),xyz(S.close[0]),xyz(I.at(-1)),S.entryNormal,ASPH);
+    }
+    const poly=S.landing?I.slice(0,-1).concat([S.landing],S.close.slice(1)):I.concat(S.close);
+    const tri=T.ShapeUtils.triangulateShape(poly.map(p=>new T.Vector2(p[0],p[1])),[]);
     const k0=CP.length/3;for(const p of poly){CP.push(p[0],lv(p[0])+.03,p[1]);CN.push(0,1,0);CC.push(...ASPH);}
     for(const f of tri){const a=poly[f[0]],b=poly[f[1]],c=poly[f[2]],cr=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(cr<0)CI.push(k0+f[0],k0+f[1],k0+f[2]);else CI.push(k0+f[0],k0+f[2],k0+f[1]);}
     S.stats={wallM:+wallM.toFixed(1),maxH:+maxH.toFixed(2),level:S.level};API.stats.wallM+=wallM;API.stats.maxH=Math.max(API.stats.maxH,+maxH.toFixed(2));API.stats.sites++;API.sites.push({id:S.id,...S.stats});
@@ -134,7 +155,7 @@ function build(G){const t0=performance.now();const T=THREE,sH=(x,z)=>Roads.surfa
   const pip=(x,z,P)=>{let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;};
   for(const S of SITES)S.deck=S.innerLine.concat(S.close);
   if(Roads.surfaceH&&!Roads.surfaceH._rwall){const orig=Roads.surfaceH;const fs=function(x,z){if(x>205&&x<238&&z>572&&z<604)for(const S of SITES){
-        if(pip(x,z,S.deck))return S.lv(x)+.03;
+        if(pip(x,z,S.deck))return S.deckY(x,z);
         const y=S.apron?.(x,z);if(y!=null)return y;
       }
       return orig.apply(this,arguments);

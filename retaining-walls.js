@@ -8,7 +8,10 @@ if(new URLSearchParams(location.search).get("rwall")==="0"){API.off=true;API.rea
 // 동쪽 진입로 도로가 갈림길보다 1.7m 높아 주차면을 진입로 쪽으로 완만히 올린다. 한 평면이라 삼각형 보간과 어긋나지 않는다.
 const SITES=[{id:"142-parking",dong:"142",level:109.47,x0:216,slope:.03,
   wall:[[211.45,598.6],[211.45,597],[210.45,592.4],[210.6,590],[212.45,588.15],[216,586.45],[220,585.45],[224,584.4],[226.3,583.35],[228.3,580.35],[230.4,577.2]],
-  close:[[233.5,577.8],[230.1,599],[216.7,596.8],[216.45,598.6]],
+  close:[[233.57,577.8],[230.1,599],[216.7,596.8],[216.45,598.6]],
+  // Extend only the terrain pad into the foundation. Stopping it at the facade
+  // pulls hillside vertices up through the asphalt on the 3x3 elevation grid.
+  foundation:[[234.2,577.8],[234.2,582],[232.6,588],[232.6,602.4],[224,602.4],[216.7,596.8],[216.45,598.6]],
   stallRun:[4,7]}];// 주차칸을 그리는 석축 마디 범위(갈림길 동쪽 진입로 쪽)
 
 const PAD_IN=3.4,FACE_T=0.5,RAIL_IN=0.28;
@@ -25,7 +28,7 @@ function innerSign(S){const W=S.wall,poly=W.concat(S.close),m=Math.floor(W.lengt
 // 지형 칸이 굵어 석축 발치 바깥에 흙 쐐기가 남는다. 바깥 면을 도로 가장자리 쪽으로 0.45m 내밀어 덮는다(안쪽 선과 평지는 그대로).
 for(const S of SITES){S.lv=(x)=>S.level+(x-S.x0)*S.slope;S.sgn=innerSign(S);const at=S.wall;S.innerLine=offsetLine(at,FACE_T,S.sgn);S.padLine=offsetLine(at,PAD_IN,S.sgn);S.wall=offsetLine(at,.45,-S.sgn);}
 for(const S of SITES){
-  (window.RoadSmoothPads=window.RoadSmoothPads||[]).push({name:"rwall-"+S.id,poly:S.padLine.concat(S.close.map(p=>p)),edge:.4,level:S.level,levelFn:x=>S.lv(x)});}
+  (window.RoadSmoothPads=window.RoadSmoothPads||[]).push({name:"rwall-"+S.id,poly:S.padLine.concat(S.foundation||S.close),edge:.4,level:S.level,levelFn:x=>S.lv(x)});}
 API.SITES=SITES;API.C={PAD_IN,FACE_T,RAIL_IN};API.sub=sub;API.len=len;
 // Clip the walk segment to the same open rectangles as the stone wall.
 API.band=(x,z,toX=x,toZ=z)=>{
