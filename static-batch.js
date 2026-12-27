@@ -141,8 +141,8 @@ class Group{
         if(o.q==="p"){const lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];for(let v=0;v<N;v++){const s=(use?use[v]:from+v)*3;for(let c=0;c<3;c++){const x=src[s+c];if(x<lo[c])lo[c]=x;if(x>hi[c])hi[c]=x;}}
           it.q=lo.map((x,c)=>x<=hi[c]?[Math.max((hi[c]-x)/65535,1e-9),x]:[1e-9,0]);}
         else if(o.q==="c"){let m=1;const f=src instanceof Float32Array,un=T.DataUtils.fromHalfFloat;sq=f?null:new Map();for(let v=0;v<N;v++){const s=(use?use[v]:from+v)*3;for(let c=0;c<3;c++){let x=src[s+c];if(!f){let y=sq.get(x);if(y===undefined)sq.set(x,y=un(x));x=y;}if(x>m&&x<1e4)m=x;}}it.cs=m;}
-        for(let v0=0;v0<N;v0+=20000){// 큰 메시는 조각내어
-          const v1=Math.min(N,v0+20000),m=v1-v0;let d;
+        for(let v0=0;v0<N;v0+=5000){// 큰 메시는 조각내어
+          const v1=Math.min(N,v0+5000),m=v1-v0;let d;
           if(o.q==="n"){d=new Int8Array(m*4);const byte=src instanceof Int8Array;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;for(let c=0;c<3;c++)d[v*4+c]=byte?src[s+c]:Math.round(Math.max(-1,Math.min(1,src[s+c]))*127);}}
           else if(o.q==="c"){d=new Uint32Array(m);const k=1/it.cs;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;let w=0;for(let c=0;c<3;c++){const x=sq?sq.get(src[s+c]):src[s+c];w|=Math.round(Math.sqrt(Math.max(0,Math.min(1,x*k)))*1023)<<(c*10);}d[v]=w;}}
           else if(o.q==="p"){d=new Uint16Array(m*4);const [[ax,bx],[ay,by],[az,bz]]=it.q;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;d[v*4]=Math.round((src[s]-bx)/ax);d[v*4+1]=Math.round((src[s+1]-by)/ay);d[v*4+2]=Math.round((src[s+2]-bz)/az);d[v*4+3]=n;}}
@@ -165,7 +165,7 @@ class Group{
     const before=R.getRenderTarget(),target=window.Render?.target?.()||null,tmp=new T.Group();tmp.add(this.mesh);this.mesh.layers=new T.Layers();
     try{R.setRenderTarget(target);R.compile(tmp,G.camera,G.scene);
       let sun=null;G.scene.traverse(o=>{if(o.isDirectionalLight&&o.castShadow&&o.shadow.map)sun=o;});
-      if(sun&&this.mesh.castShadow){const d=this.depth,m=this.src;d.side=m.shadowSide??[1,0,2][m.side];d.alphaTest=m.alphaTest;d.map=m.map;R.setRenderTarget(sun.shadow.map);this.mesh.material=d;R.compile(tmp,G.camera,G.scene);this.mesh.material=this.mat;}
+      if(sun&&this.mesh.castShadow){const d=this.depth,m=this.src;d.side=m.shadowSide??[1,0,2][m.side];d.alphaTest=m.alphaTest;d.map=m.map;R.setRenderTarget(sun.shadow.map);this.mesh.material=d;const fog=G.scene.fog;G.scene.fog=null;try{R.compile(tmp,G.camera,G.scene);}finally{G.scene.fog=fog;}this.mesh.material=this.mat;}
     }catch(e){}finally{this.mesh.material=this.mat;R.setRenderTarget(before);}
     const prog=()=>R.properties.get(this.mat).currentProgram;for(let i=0;i<400&&prog()&&prog().isReady&&!prog().isReady();i++)yield "wait";
     this.mesh.layers=new OnlyView();this.mesh.layers.hide=false;

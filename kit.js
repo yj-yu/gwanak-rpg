@@ -361,7 +361,7 @@ function precompile(f,set,scene){
   scene.traverse(o=>{if(o.isDirectionalLight&&o.castShadow&&o.shadow.map)sun=o;});
   try{
     r.setRenderTarget(window.Render?.target?.()||null);r.compile(tmp,cam,scene);
-    if(sun&&f.cast){tmp.clear();a.material=depth;depth.side=T.BackSide;tmp.add(a);r.setRenderTarget(sun.shadow.map);r.compile(tmp,cam,scene);}
+    if(sun&&f.cast){tmp.clear();a.material=depth;depth.side=T.BackSide;tmp.add(a);r.setRenderTarget(sun.shadow.map);const fog=scene.fog;scene.fog=null;try{r.compile(tmp,cam,scene);}finally{scene.fog=fog;}}
   }catch(e){console.warn("Kit 미리 컴파일",e);}finally{r.setRenderTarget(old);}
   return set.map(m=>m&&r.properties.get(m).currentProgram).filter(Boolean);
 }

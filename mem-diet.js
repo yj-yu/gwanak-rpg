@@ -104,7 +104,7 @@ function letGo(r,t,tex,a){
   const d=t.source?.data;if(!live(d)||Array.isArray(d)||r.busy||(r.hot||0)>2||r.n>4||t.premultiplyAlpha)return;
   if(!V.db){if(V.open||!window.__lean)return;V.loose++;return drop1(r,t,tex,a,null);}
   if(!still()&&(d.width||0)*(d.height||0)>262144){r.done=false;return;}// 큰 그림을 되읽는 일은 멈춰 섰을 때
-  if(beat-pixAt<10){r.done=false;return;}pixAt=beat;// 읽어 오는 일은 몇 프레임에 하나씩만
+  if(beat-pixAt<((d.width||0)*(d.height||0)>65536&&!still()?60:10)){r.done=false;return;}pixAt=beat;// 읽어 오는 일은 몇 프레임에 하나씩만
   let px=null;try{if(d instanceof HTMLCanvasElement){if(d.isConnected||held.has(d)||d.width*d.height<4096||!ctxOf.has(d))return;px=ctxOf.get(d).getImageData(0,0,d.width,d.height).data;}
     else if(d.data?.buffer)px=d.data.slice?.();else{const w=d.naturalWidth||d.width,h=d.naturalHeight||d.height;if(!(w*h>=4096)||d instanceof HTMLVideoElement)return;const c=document.createElement("canvas");c.width=a.w;c.height=a.h;const x=c.getContext("2d");x.drawImage(d,0,0,a.w,a.h);px=x.getImageData(0,0,a.w,a.h).data;c.width=0;}}catch(e){return;}
   if(!px)return;const key=SID+"/t"+(++V.n),ver=t.version;r.wait=true;req(V.db.transaction("g","readwrite").objectStore("g").put(px,key)).then(()=>{V.bytes+=px.byteLength;r.wait=false;if(gl.isContextLost()||t.version!==ver||t.source.data!==d||R.properties.get(t).__webglTexture!==tex)return;drop1(r,t,tex,a,key);},e=>{r.wait=false;V.err=String(e);V.db=null;});}
