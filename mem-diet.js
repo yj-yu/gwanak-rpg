@@ -6,7 +6,7 @@
 const T=window.THREE,QS=new URLSearchParams(location.search),opt=QS.get("diet")??window.__dietTest??null,on=k=>opt===null||opt==="1"||opt.split(",").includes(k);
 const API=window.MemDiet={off:!T||opt==="0"||!window.WebGL2RenderingContext||!window.WeakRef,log:[],keep(){},scrap(){},peek:a=>a.array,adopt(){return false;},stats:()=>({off:true})};
 if(API.off)return;
-const LEAN=!!window.__lean,TIGHT=LEAN&&(/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)||navigator.deviceMemory<=4||(window.BlackBox?.safe||0)>0);// TIGHT: 한 번에 복사할 수 있는 양이 작은 기기
+const LEAN=!!window.__lean,TIGHT=LEAN&&(/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)||navigator.deviceMemory<=4||window.__isMobile&&!navigator.deviceMemory||(window.BlackBox?.safe||0)>0);// TIGHT: 한 번에 복사할 수 있는 양이 작은 기기
 const now=()=>performance.now(),C2=WebGL2RenderingContext.prototype,MB=v=>Math.round(v/1048576*10)/10;
 const ST={canvas:0,image:0,data:0,geo:0,scrap:0,thaw:0,wake:0,woke:{}};let gl=null,R=null,G=null;
 const caller=()=>{const l=(new Error().stack||"").split("\n").map(s=>(/\/([\w.-]+\.(?:js|html))[^:]*:(\d+)/.exec(s)||[]).slice(1,3).join(":")).filter(s=>s&&!/^(mem-diet|three\.min|scene-rest|perf\.js)/.test(s));return l[0]||"?";};
