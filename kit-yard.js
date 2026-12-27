@@ -139,7 +139,7 @@ const SET=API.SET={
   pavilion(x,z,a){put("pavilion",x,low(x,z,a,1.8,1.8)-.03,z,{yaw:a});},
   planter(x,z,a,o={}){planter(x,o.y??low(x,z,a,.3,.2),z,a,o.k,o.p,o);},
   // 나무 발치
-  grate(x,z,a,o={}){put("grate-tree",x,H(x,z)+(o.up??.012),z,{yaw:a,tilt:lean(x,z,.5,.09),far:110});if(o.guard)put("guard-tree",x,H(x,z),z,{yaw:a});},
+  grate(x,z,a,o={}){put("grate-tree",x,(o.bed??H(x,z))+(o.up??.012),z,{yaw:a,tilt:o.tilt??lean(x,z,.5,.09),size:o.size,far:110});if(o.guard)put("guard-tree",x,H(x,z),z,{yaw:a});},
   stake(x,z,a,o={}){put(o.quad?"stake-quad":"stake-tri",x,H(x,z),z,{yaw:a});},
   hoops(x,z,a,o){rack(x,z,a,o);},
   bikes(x,z,a,o={}){const n=o.n||3,at=loc(x,z,a);for(let i=0;i<n;i++){const [p,q]=at((i-(n-1)/2)*.62,(hash(x,z+i)-.5)*.2);bike(p,q,a+(i%2?PI:0),i);}},
@@ -364,7 +364,28 @@ function* approach(){
   if(C?.young)for(const [x,z] of C.young()){SET.stake(x,z,hash(x,z)*6.28);mark(x,z,.8);done("drive",1);yield;}
   flip(()=>veil(old));
 }
-function* grates(){let n=0;for(const [x,z] of R.treeSpots?.("grate")||[]){if(++n%4===0)yield;if(!R.isSidewalk(x,z))continue;const p=PATH.near(x,z,9);SET.grate(x,z,p?atan2(-p.tz,p.tx):0);mark(x,z,.62);}}
+function* grates(){
+  let n=0;
+  for(const [x,z,ux,uz,y,w] of R.treeSpots?.("grate")||[]){
+    if(++n%4===0)yield;
+    if(!R.isSidewalk(x,z))continue;
+    mark(x,z,.62);
+    if(!w||!R.groundHeight){
+      const p=PATH.near(x,z,9);SET.grate(x,z,p?atan2(-p.tz,p.tx):0);
+      continue;
+    }
+    // Sample the actual bed, not the metre-wide road mask across the curb.
+    // Keep the fitted base alone where a rigid plate cannot follow a fold.
+    const h=R.groundHeight,u=ux*w,v=uz*w;
+    const a=h(x-u+v,z-v-u),b=h(x+u+v,z+v-u),c=h(x+u-v,z+v+u),d=h(x-u-v,z-v+u);
+    const dy=(a+b+c+d)/4-h(x,z);
+    if(max(abs(dy),abs(a+c-b-d)/4)>.02)continue;
+    const p=(b+c-a-d)/(4*w),q=(c+d-a-b)/(4*w);
+    const tx=-Math.atan(uz*p+ux*q),tz=Math.atan((ux*p-uz*q)*Math.cos(tx));
+    const span=w/.612; // half-width of the authored mesh in metres
+    SET.grate(x,z,atan2(-uz,ux),{bed:y+dy,tilt:[tx,tz],size:[span,1,span]});
+  }
+}
 
 /* ───────── 2) 늘리기: 미리 골라 둔 자리 ───────── */
 const SIZE={bench:.9,ring:1.2,board:1.3,bigBoard:1.4,sign:.75,map:1.5,aframe:.4,bin:.3,sort:.85,wheel:.9,ash:.25,vend:.6,lockers:1.6,book:.5,post:.35,canopy:1.4,box:.6,outlet:.2,valve:.2,tap:.3,fountain:.4,plinth:.6,flagpole:.5,table:1.4,picnic:1.1,pergola:2.4,pavilion:2.6,planter:.45,grate:.6,stake:.5,hoops:1.5,bikes:.8,leaning:.8,kicks:.6,motos:.8,gate:.4,banner:.4,smoke:1.8,atm:.9,guard:1.3};

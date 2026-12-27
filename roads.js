@@ -3858,7 +3858,10 @@ API.fixtureH=(x,z,foot)=>foot==="road"?API.vehH(x,z):foot==="ground"?visibleGrou
 API.raise=()=>0;
 API.treeSpots=use=>{
   const spots=[];
-  for(const t of TREES_)if(use!=="grate"||!t.narrow)spots.push([t.x,t.z]);
+  for(const t of TREES_){
+    if(use!=="grate")spots.push([t.x,t.z]);
+    else if(!t.narrow)spots.push([t.x,t.z,t.ux,t.uz,t.y,treePitHalf]);
+  }
   return spots;
 };
 // 길거리 소품(streetscape.js)용 읽기 전용 자료: 사슬(표본 x,z,s,tx,tz,nx,nz,a), 인도 줄(RUNS), 교차로, 과속방지턱 자리
