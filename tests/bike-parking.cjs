@@ -28,7 +28,8 @@ function makeYard(ctx){
     G=window.__g;R=window.Roads;
     FIX=window.fixes;
     for(const [id] of Object.values(RENT))OWN[id]="rackVehicles";
-    OWN["rack-roof"]="rackVehicles";B.rackVehicles=window.batch;
+    for(const k of ["rack-roof","rack-hoop","rack-rail"])OWN[k]="rackVehicles";
+    B.rackVehicles=window.batch;
     for(const _ of index()){}
   })();`,ctx);
   return ctx.KitYard;
@@ -47,8 +48,9 @@ async function check(w,kit,id,late=false){
     setTimeout,clearTimeout,setInterval:noop,clearInterval:noop,AssetLib:{get:()=>shape},
     fetch:async()=>({ok:true,json:async()=>({spots:structuredClone(points)})}),
     Move:{S:{},on(event,cb){if(event==="ride")ride=cb;},VEH:{cycle:shared,share:shared,ebike:shared},buildVehicle:()=>new T.Mesh(shape.geometry,shape.material)}};
+  const handoff=kit&&(id==="r41"||id==="p02");
   if(kit){
-    ctx.Kit={off:false};
+    ctx.Kit={off:handoff};
     ctx.fixes=require("../kit/yard-spots.json").fix;
   }
   ctx.window=ctx;
@@ -81,8 +83,30 @@ async function check(w,kit,id,late=false){
     assert(Math.abs(y-R.surfaceH(x,z))<.055,id+" paint on slope");
   }
   if(kit){
+    ctx.Kit.off=false;
     const yard=makeYard(ctx);
-    for(const _ of api.kit(yard)){}
+    if(handoff){
+      const original=api.offer(centre.x,centre.z),visible=api.props().placed;
+      assert.equal(original?.id,id);
+      let slices=0;
+      for(const _ of api.kit(yard)){
+        assert.equal(api.props().placed,visible-(slices>0?1:0),id+" lost the current rentals during assembly");
+        assert(ctx.drawn.every(o=>o.hidden),id+" two sets of models visible");
+        if(slices++===0){
+          const {x,z,kind}=original;
+          assert.equal(api.offer(x,z)?.id,id);
+          Object.assign(G.P,{x,z,yaw:null,pay:23000});
+          assert(ctx.Move.ride());assert.equal(ctx.Move.S.vehicle,kind);
+        }
+      }
+      assert.equal(slices,ids.length);
+      assert.equal(ctx.drawn.filter(o=>o.hidden).length,1);
+      assert.equal(sp._v.filter(v=>v.away&&v.kind===original.kind).length,1);
+      const paid=G.P.pay;
+      assert.equal(ctx.Move.ride(),false);
+      assert.equal(G.P.pay-paid,1000);
+      assert(ctx.drawn.every(o=>!o.hidden));
+    }else for(const _ of api.kit(yard)){}
     if(["r38","r39","r40","r46","r52","r54","r73"].includes(id)){
       const roof=ctx.drawn.find(o=>o.id==="rack-roof"&&Math.hypot(o.x-centre.x,o.z-centre.z)<.2);
       assert(roof,id+" keep canopy over the rack");

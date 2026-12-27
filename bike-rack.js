@@ -403,16 +403,20 @@ function retireFallback(){
 }
 const COVER={r38:0x4d8a68,r39:0x4d8a68,r40:0x4d8a68,r46:0x9fb0b8,r54:0x9fb0b8,r73:0x9fb0b8,r52:0x8c979d};// 지붕 있는 거치대(로드뷰와 OSM 기록): 933동 녹색 덮개, 902동 차양
 API.kit=function*(yard){
-  Y=yard;retireFallback();
+  const swap=rackIM&&yard.stageRacks?.(),batch=swap||yard;
+  if(!swap){Y=yard;retireFallback();}
   for(const sp of SPOTS){
     const st=stock(sp),R=seeded(hash(sp.id)+29),[cx,cz]=sp._c||(sp._c=clearAt(sp.x,sp.z)),yaw=sp._yaw=sp._bay?sp._bay[4]*Math.PI/180:yard.face(cx,cz);
     sp._v=[];
     if(sp.k==="pm"){
       const list=[];for(const k of ["share","ebike"])for(let j=0;j<(st[k]||0);j++)list.push(k);
-      list.forEach((kind,k)=>{const lx=(k-(list.length-1)/2)*GAP,x=cx+lx*Math.cos(yaw),z=cz-lx*Math.sin(yaw);sp._v.push({kind,...yard.park(kind,x,z,yaw+(R()-.5)*.16)});});
-    }else for(const v of yard.rack(cx,cz,yaw,{n:sp.k==="rental"?6:5,share:st.cycle||0,pitch:sp._bay?.[7],fill:sp.k==="rental"?.12:.35+R()*.35,roof:COVER[sp.id]}))sp._v.push({kind:"cycle",...v});
+      list.forEach((kind,k)=>{const lx=(k-(list.length-1)/2)*GAP,x=cx+lx*Math.cos(yaw),z=cz-lx*Math.sin(yaw);sp._v.push({kind,...batch.park(kind,x,z,yaw+(R()-.5)*.16)});});
+    }else for(const v of batch.rack(cx,cz,yaw,{n:sp.k==="rental"?6:5,share:st.cycle||0,pitch:sp._bay?.[7],fill:sp.k==="rental"?.12:.35+R()*.35,roof:COVER[sp.id]}))sp._v.push({kind:"cycle",...v});
     yield;
   }
+  // Keep the old offer alive through the last yield. A player may have
+  // borrowed a vehicle in the meantime, so apply the current slot last.
+  if(swap){Y=yard;retireFallback();swap.reveal();}
   kitRefresh();clearInterval(timer);timer=setInterval(()=>{try{hint();}catch(e){console.warn("[BIKERACK]",e);}},600);
 };
 // 같은 종류가 여러 대여도 고른 자리 한 곳만 비운다. 반납할 때 나머지는 그대로 둔다.

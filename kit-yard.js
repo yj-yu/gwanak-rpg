@@ -112,9 +112,11 @@ const toPath=(x,z,d)=>{const p=PATH.near(x,z,14);return p&&p.d>.3?atan2(p.x-x,p.
 
 // 작은 물건은 화면에서 서너 점이 되는 거리까지만 그린다(m). 낮음 단계에서는 부품 상자가 0.6배로 줄인다
 const REACH=[[/^(bike|table|stake|guard)/,300],[/^(kick|chair|ash|sign-aboard)/,240],[/^(rack-hoop|drink|tap|outlet)/,240],[/^rack-rail/,120],[/^(bench|sort|moto|planter|post|pay|gate-box|bin)/,430]],far={};
-const put=(id,x,y,z,o)=>{const f=OWN[id];if(!f)return -1;ST.parts++;ST.add[id]=(ST.add[id]||0)+1;const d=far[id]??=(REACH.find(r=>r[0].test(id))?.[1]||0);if(d&&!o.far)o.far=d;const i=B[f].put(id,x,y,z,o);if(HOLD){B[f].hide(i,true);HOLD.push([B[f],i]);}return i;};
+const put=(id,x,y,z,o)=>{const f=OWN[id];if(!f)return -1;ST.parts++;ST.add[id]=(ST.add[id]||0)+1;const d=far[id]??=(REACH.find(r=>r[0].test(id))?.[1]||0);if(d&&!o.far)o.far=d;const i=B[f].put(id,x,y,z,o);if(HOLD){B[f].hide(i,true);HOLD.push(B[f],i);}return i;};
 // 바꿔 끼울 때는 숨긴 채 놓아 두었다가 옛 모양을 치우는 순간 함께 보인다. 휴대폰은 몇 초에 걸쳐 놓으므로 둘이 겹쳐 깜빡이지 않게
-let HOLD=null;const flip=old=>{const l=HOLD||[];HOLD=[];for(const [b,i] of l)b.hide(i,false);old?.();};
+let HOLD=null;
+const reveal=l=>{for(let i=0;i<l.length;i+=2)l[i].hide(l[i+1],false);};
+const flip=old=>{const l=HOLD||[];HOLD=[];reveal(l);old?.();};
 
 /* ───────── 색 ───────── */
 const FRAME=[0x33526e,0x3b4044,0x2f5140,0x5b4534],TOP=[0xe9e6de,0xb98a5c,0x8d9499],SHADE=[0xd9ceb6,0x2f5b49,0x2c4260,0x7c3034],SHELL=[0x7ed957,0xf0c435,0x39c2b4,0xe8ebea];
@@ -202,6 +204,15 @@ function kick(x,z,a,c){const h=hash(x,z,31);return put(h<.6?"kick-a":"kick-b",x,
 function moto(x,z,a,k){const h=hash(x,z,41);return put(k||(h<.72?"moto-scooter":"moto-bike"),x,H(x,z),z,{yaw:a,c:pick(MOTO,h*17%1),tilt:roll(lean(x,z,.6,.14),a,.07)});}
 // 빌리는 탈것 한 대
 API.park=(kind,x,z,a,ax,phi)=>{const [id,c]=RENT[kind],f=B[OWN[id]],i=put(id,x,H(x,z),z,{yaw:a,c,tilt:roll(lean(x,z,.5,.14),ax??a,phi??.05)});mark(x,z,.4);return {x,z,show:v=>{if(i>=0)f.hide(i,!v);}};};
+// Capture only this swap's puts. Other callers can place props between yields.
+API.stageRacks=()=>{
+  const parts=[];
+  const stage=fn=>(...args)=>{
+    const prior=HOLD;HOLD=parts;
+    try{return fn(...args);}finally{HOLD=prior;}
+  };
+  return {park:stage(API.park),rack:stage(API.rack),reveal:()=>reveal(parts)};
+};
 /* 거치대 줄: 고리는 0.8m 간격, 고리 하나에 양쪽으로 한 대씩 기대 세운다. a 는 앞바퀴 쪽(벽). 공유 자전거 share 대는 한 칸에 하나씩 떨어뜨려 고르기 쉽게 */
 function rack(x,z,a,o={}){
   LOG?.placed.push(["hoops",x,z,a,o]);
