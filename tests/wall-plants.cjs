@@ -16,10 +16,10 @@ ${part("const inMap=","function wall(")}
 ${part("function* feet(","function* curbs(")}
 return {feet,into,BH};`);
 const base=(x,z)=>12+.75*x-.63*z;
-function place(deny=()=>false,season=2){
+function place(deny=()=>false,season=2,roadAt){
   let reads=0;
   const G={D:{bounds:[-100,-100,100,100]},NODES:[]};
-  const R={groundHeight:(x,z)=>{reads++;return base(x,z);},blocked:deny};
+  const R={groundHeight:(x,z)=>{reads++;return base(x,z);},blocked:deny,roadAt};
   const {feet,BH,into}=init(G,R,season);
   const b={p:[[-28,-28],[28,-28],[28,28],[-28,28]]};
   into(BH,-30,-30,30,30,[b,3]);
@@ -46,4 +46,16 @@ const pivot=(x,z)=>Math.abs(Math.max(Math.abs(x),Math.abs(z))-28.1)<.01;
 assert.equal(place(pivot).length,0);
 assert.equal(place((x,z)=>Math.max(Math.abs(x),Math.abs(z))>28.5).length,0);
 assert.deepEqual(place(),original);
+// The centre of a mask cell may miss the asphalt under the plant.
+// Only a near-road candidate should need a more precise road query.
+let scans=0;
+const narrow=(x,z,pad)=>pad>0&&x>28;
+const road=x=>{scans++;assert(x>28);return x>28?{half:4,dist:3.95}:null;};
+const kept=place(narrow,2,road);
+assert(scans>0,"edge did not inspect the actual road");
+assert(kept.length>0&&kept.length<original.length);
+assert(kept.every(p=>p.x<=28),"weed on asphalt");
+assert.deepEqual(place(narrow,2,()=>null),original,"safe wall near an open verge");
+const open=place(()=>false,2,()=>assert.fail("queried a remote road"));
+assert.deepEqual(open,original);
 console.log("PASS seeded wall plants",original.length,"placements");
