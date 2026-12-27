@@ -578,7 +578,10 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
   function gradeApron(cx,cz,ux,uz,halfW,halfD,shoulder,target,fine=false){
     const distance=(x,z)=>Math.max(Math.abs((x-cx)*ux+(z-cz)*uz)-halfW,
       Math.abs(-(x-cx)*uz+(z-cz)*ux)-halfD);
-    aprons.push(distance);
+    // distance is measured in the local axes, which can be slightly non-unit.
+    // Enclose the rotated rectangle plus its full 3 m transition at the corners.
+    const r=Math.hypot(halfW+3,halfD+3)/Math.hypot(ux,uz);
+    aprons.push({cx,cz,distance,r});
     if(fine)fineAprons.push({cx,cz,r:Math.hypot(halfW,halfD)+shoulder,distance,shoulder,target});
     const radius=Math.hypot(halfW,halfD)+shoulder;
     for(let j=Math.floor((cz-radius-Z0)/cwz);j<=Math.ceil((cz+radius-Z0)/cwz);j++){
@@ -920,6 +923,16 @@ function* gradeCrossSections(){
       fineCells.get(cell).push(apron);tiles[cell]=true;
     });
   }
+  // Only nearby forecourts can affect a road grade. Do not mark extra cells
+  // for subdivision: fineCells above is the separate surveyed terrain layer.
+  const marginCells=new Map();
+  for(const {cx,cz,r,distance} of aprons){
+    eachCell(cx-r,cz-r,cx+r,cz+r,cell=>{
+      if(!tiles[cell])return;
+      if(!marginCells.has(cell))marginCells.set(cell,[]);
+      marginCells.get(cell).push(distance);
+    });
+  }
   const used=new Int32Array(CH.length),distances=new Float32Array(CH.length),candidateWeights=new Float32Array(CH.length);
   const differences=new Float32Array(CH.length),active=[];let serial=0;
   const has=(i,j)=>i>=0&&j>=0&&i<nx&&j<nz&&!!tiles[j*nx+i];
@@ -927,13 +940,14 @@ function* gradeCrossSections(){
     const cell=i+j*nx;
     if(cell%64===0)yield;
     if(!tiles[cell])continue;
+    const margins=marginCells.get(cell);
     const levels=new Float32Array(steps*steps),segments=bins[cell]||[],nearby=fineCells.get(cell);let changed=false;
     for(let v=0;v<=sub;v++)for(let u=0;u<=sub;u++){
       const x=X0+(i+u/sub)*cw,z=Z0+(j+v/sub)*ch,raw=baseGrade(x,z);
       const rim=Math.min(has(i-1,j)?2:u,has(i+1,j)?2:sub-u,has(i,j-1)?2:v,has(i,j+1)?2:sub-v);
       let y=raw;
       let margin=3;
-      for(const distance of aprons)margin=Math.min(margin,distance(x,z));
+      if(margins)for(const distance of margins)margin=Math.min(margin,distance(x,z));
       if(rim>0&&margin>0){
         // Use one orthogonal projection per chain. Near two competing
         // pavements blend their targets, instead of switching at a bisector.
@@ -1069,7 +1083,7 @@ function* settleCrossfalls(){
           if(!shared.boundary)stores.push(...shared.stores);
         }
         const locked=!stores.length||px<=X0+.01||px>=X1-.01||pz<=Z0+.01||pz>=Z1-.01||
-          aprons.some(distance=>distance(px,pz)<.25);
+          aprons.some(({distance})=>distance(px,pz)<.25);
         const h=gH(px,pz);vertex={h,original:h,locked,stores};vertices.set(key,vertex);
       }
       if(vertex.locked)fixed+=vertex.h*w;else terms.push([vertex,w]);

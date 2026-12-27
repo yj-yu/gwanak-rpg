@@ -4,13 +4,18 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const campus=require("./_campus.cjs");
 const source=fs.readFileSync(require.resolve("../roads.js"),"utf8");
-const probe=source.replace("const vertexArrays=b=>",`
+const probe=source
+  .replace("function* start(G,clock){", "function* start(G,clock){let fullScan=0,checks=0;")
+  .replace("const vertexArrays=b=>",`
   const reads=new Map();
   const vertexArrays=b=>{reads.set(b,(reads.get(b)||0)+1);return columns(b);};
-  const columns=b=>`).replace("API.stats={chains:",`
+  const columns=b=>`)
+  .replace("let margin=3;","let margin=3;fullScan+=aprons.length;")
+  .replace("margin=Math.min(margin,distance(x,z));","{checks++;margin=Math.min(margin,distance(x,z));}")
+  .replace("API.stats={chains:",`
   const builders=[ASP,BRICK,SWK,MRK,CRB,EDGE,DEC,POLE,LR,LG];
   const retained=builders.flatMap(b=>[b.p,b.u,b.c,b.n,b.w,b.i]).reduce((s,a)=>s+(a?.length||0),0);
-  window.probe={reads:[...reads.values()],retained};
+  window.probe={reads:[...reads.values()],retained,fullScan,checks};
   API.stats={chains:`);
 (async()=>{
   const w=await campus({low:true,roadsSource:probe}),r=w.Roads;
@@ -22,6 +27,7 @@ const probe=source.replace("const vertexArrays=b=>",`
   console.log("vertex lists",reads.reduce((n,v)=>n+v,0),"batches",reads.length);
   assert(Math.max(...reads)<=3,"per-vertex attribute lists");
   assert.equal(retained,0,"private road arrays left after packing");
+  assert(w.probe.checks>0&&w.probe.checks<w.probe.fullScan/4,"whole-campus apron scan");
   const kinds=new Set();
   r.root.traverse(m=>{
     if(!/^roads-(asphalt|sidewalk|plain)$/.test(m.name))return;
