@@ -52,6 +52,13 @@ function inspect() {
     inclines.push((foot(point(-1))-foot(point(-7.9)))/6.9);
   }
   const route=BuildingGeometry.hospitalAccess,centre=byKey("vet-center");
+  const vestibule=frame(centre,10),end=route.foyer.at(-1),inward=[vestibule.n[0],0,vestibule.n[1]];
+  const doorSight=[-.55,0,.55].map(d=>{
+    const p=[end[0]+inward[2]*d,end[1]-inward[0]*d];
+    return hit(centre,p,foot(p)+1.6,inward)?.distance||0;
+  });
+  const under=vestibule.at(vestibule.w*.5,-.79),shade=hit(centre,under,foot(under)+1,[0,1,0]);
+  const doorClear=shade?shade.point.y-foot(under):0;
   const apron=[];
   for(let i=1;i<route.drive.length;i++){
     const a=route.drive[i-1],b=route.drive[i];
@@ -105,7 +112,7 @@ function inspect() {
   const absent=homes.filter(key=>!built.has(key));
   const northPath=[722.528,-128.94],insideNorth=[726.9,-128.94];
   const path922=!g.buildingAt(...northPath)&&g.buildingAt(...insideNorth)===byKey("922");
-  return {absent,path922,canopy,plaza,stairs,drive,apron,ramp,trunks,thresholdGap,panel,headroom,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
+  return {absent,doorSight,doorClear,path922,canopy,plaza,stairs,drive,apron,ramp,trunks,thresholdGap,panel,headroom,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
     lobbyHit,lobbyEntry:!g.buildingAt(...outside)&&g.buildingAt(...inside)===dorm,
     lg:!!lg&&laneReadable&&last&&!g.buildingAt(...last)&&network.length>2,inclines};
 }
@@ -131,6 +138,7 @@ function inspect() {
       assert.ok(m.lobbyEntry&&m.lobbyHit>.8&&m.lobbyHit<1.1,"905's connector has glazing and collision on the same line");
       assert.ok(m.lg,"942's access driveway is connected to the road graph and ends inside the open piloti");
       assert.ok(m.inclines.every(s=>Math.abs(s)<.13),"936's forecourt slopes gently to its parking road");
+      assert.ok(m.doorSight.every(d=>d>1.15&&d<1.53)&&m.doorClear>2.22&&m.doorClear<2.82,"80 lobby glass and canopy line up with the map entrance");
       assert.ok(m.apron.every(p=>p.open&&p.lift>0&&p.lift<.18),"the hospital walk stays on the paved approach");
       assert.ok(m.ramp.every(p=>p.rise>.18&&p.rise<.45&&p.cross<.4),"no hollow or steep camber on the hospital drive");
       assert.equal(m.trunks,0,"a tree occupies the veterinary approach");

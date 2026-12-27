@@ -116,6 +116,7 @@ I18N.add({
   "서울대학교 동물병원": "Seoul National University Veterinary Medical Teaching Hospital",
   "서울시 야생동물센터": "Seoul Wildlife Center",
   "동물병원": "Veterinary Hospital",
+  "응급의료센터": "Emergency Center",
   "삼성컨벤션센터": "Samsung Convention Center",
   "입학본부": "Office of Admissions",
   "관악사 방범센터": "Gwanak Residence Halls Security Center",

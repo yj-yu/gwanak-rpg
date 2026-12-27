@@ -204,7 +204,8 @@ const LETTERING={
   "921":["921","#f1f2e7","#284e43"],
   "922":["922","#41494a","#e5e7dd"],
   "925":["925","#f1f2e7","#3f7a68"],
-  "946":["946","#484d51","#ddded9"]
+  "946":["946","#484d51","#ddded9"],
+  "vet-emergency":["응급의료센터","#ad302c",null]
 };
 const WALL_MARKS={
     "57-1":[-.84,.54,.23,2.25,4.4,.85],"80":[.69,.72,.66,2.2,5.0,.92],
@@ -240,7 +241,16 @@ function labelAtlas(){
       ctx.fillStyle=ink;ctx.font=weight+" "+(size*h)+'px "Apple SD Gothic Neo","Malgun Gothic",Arial,sans-serif';
       SignLettering.line(ctx,text,u*w,v*h,max*w);
     };
-    if(id==="57"){
+    if(id==="vet-emergency"){
+      const [word,ink]=LETTERING[id];
+      line("80","#2b4676",800,.81,.10,.52,.16);
+      line(word,ink,750,.74,.51,.52,.58);
+      ctx.fillStyle=ink;ctx.beginPath();ctx.arc(w*.923,h*.5,h*.45,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle="white";ctx.lineWidth=.095*h;ctx.beginPath();
+      const x=w*.923;
+      ctx.moveTo(x+.27*h,.5*h);ctx.lineTo(x-.24*h,.5*h);
+      ctx.moveTo(x,.27*h);ctx.lineTo(x-.24*h,.5*h);ctx.lineTo(x,.73*h);ctx.stroke();
+    }else if(id==="57"){
       const [word,ink]=LETTERING[id],cell=w/word.length;
       ctx.fillStyle=ink;ctx.font='650 '+Math.min(cell*.92,h*.91)+'px "Apple SD Gothic Neo","Malgun Gothic",sans-serif';
       for(let j=0;j<word.length;j++){

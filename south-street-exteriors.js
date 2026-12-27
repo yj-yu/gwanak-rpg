@@ -1206,19 +1206,47 @@ function centralVetHospital(F,Tm,cleaned,unused,S){
     boxT(Tm,point(0,landing,1.39),y+stairRise-.15,.89,.16,2.12,ang(0),TR.W);
     boxT(Tm,point(0,landing,2.43),y+stairRise,.89,.68,.095,ang(0),TR.W);
   }
-  // Photographed entrance roof sits below the classroom parapet. Its glazed
-  // wall spans both floors, with a revolving door underneath the white fascia.
+  // VMTH emergency center, photos 05 and 06. The glass vestibule has a pair of
+  // sliding doors. The white fascia sits below the two-storey glass curtain.
   const floor=gh(...point(10,.5,.6))+.08,lobbyH=2*fh+.16,ceiling=floor+lobbyH,front=10;
-  count+=walls(F,lobby,floor,-2,2,lobbyH/2,(e,k,nb,row)=>row<0?TL.STNb:TL.GCL);
+  count+=walls(F,lobby,floor,-2,2,lobbyH/2,(e,k,nb,row)=>row<0?TL.STNb:e.i===front-7?-1:TL.GCL);
   flat(Tm,lobby,ceiling,TR.W);ring(Tm,lobby,.21,ceiling-.11,ceiling+.19,TR.LG);
-  const wide=Math.hypot(P[10][0]-P[11][0],P[10][1]-P[11][1]),rot=ang(front);
-  boxT(Tm,point(front,.5,.49),ceiling-.11,wide+.56,.46,1.36,rot,TR.W);
-  for(let i=0;i<=6;i++)boxT(Tm,point(front,i/6,.07),floor,.061,lobbyH,.10,rot,TR.DG);
-  for(let j=1;j<4;j++)boxT(Tm,point(front,.5,.077),floor+j*lobbyH/4,wide,.065,.11,rot,TR.DG);
-  const door=point(front,.5,.52);
-  for(let k=0;k<9;k++){const ar=Math.PI*(k/8-.5),u=Math.sin(ar)*1.35,v=Math.cos(ar)*.77;
-    boxT(Tm,point(front,.5+u/wide,.42+v),floor,.054,2.32,.054,rot,TR.LG);}
-  boxT(Tm,door,floor+2.30,2.80,.19,1.71,rot,TR.LG);
+  const normal=outN(P[front],P[front+1],P),face=streetFacade(F,Tm,P[front],P[front+1],normal),wide=face.w;
+  const mid=wide*.5,head=2.46,left=mid-1.65,right=mid+1.65;
+  // A single grid, with no second set of painted bars through the opening.
+  face.slab(-.28,wide+.28,-.19,1.17,ceiling-.11,.46,TR.W);
+  for(const [l,r,lo] of [[0,left,0],[right,wide,0],[left,right,head]])
+    face.panel(l,r,floor+lo,lobbyH-lo,0,GLASS_START);
+  for(let i=0;i<=6;i++){
+    const x=i*wide/6,y=i<2||i>4?0:head;
+    face.slab(x-.027,x+.027,-.028,.055,floor+y,lobbyH-y,TR.DG);
+  }
+  for(const y of [head,4.42,6.4])face.slab(0,wide,-.01,.07,floor+y,.055,TR.DG);
+  // Silver jambs and clear sidelights. Set the moving panes one track back.
+  face.panel(left,mid-.94,floor,head,.57,GLASS_START+1);
+  face.panel(mid-.94,mid+.94,floor,head,.50,GLASS_START+1,2);
+  face.panel(mid+.94,right,floor,head,.57,GLASS_START+1);
+  for(const edge of [left,right])
+    facilityFace(F,face.at(edge,0),face.at(edge,.57),edge===left?[-normal[1],normal[0]]:[normal[1],-normal[0]],floor,floor+head,GLASS_START+1);
+  for(const u of [-1.65,-.94,0,.94,1.65]){
+    const t=u ? .034 : .017;
+    face.slab(mid+u-t,mid+u+t,.48,u ? .64 : .54,floor,head,TR.W);
+  }
+  // The etched bands are flat, without extra boxes or another material.
+  const stripe=(l,r,d,y,h)=>{
+    const p=(u,v)=>{const [x,z]=face.at(u,d);
+      return [x,floor+y+v,z,normal[0],0,normal[1],...trimUV(TR.W,.5,.5),.84];};
+    quad(Tm,p(l,0),p(r,0),p(r,h),p(l,h));
+  };
+  for(const y of [.04,.9,1.01,2.33]){
+    const h=y===.9 ? .071 : .026;
+    stripe(left,mid-.94,.593,y,h);
+    stripe(mid-.94,mid+.94,.523,y,h);
+    stripe(mid+.94,right,.593,y,h);
+  }
+  face.slab(left-.11,right+.11,-.08,1.10,floor+head,.45,TR.W);
+  face.slab(left-.14,right+.14,-.08,1.12,floor+head+.45,.05,TR.LG);
+  letterFace(F,"vet-emergency",face.at(mid,1.10),normal,floor+head+.04,3.35,.37);
   // Long, stepped roof plants identifiable in the overhead imagery. Span, height and clearances are approximate.
   for(const [x,z,w,h,d] of [[191.0,-688.4,4.55,1.25,8.7],[192.5,-681.0,4.55,.86,5.9],[195.1,-666.7,5.2,1.14,7.6]]){
     const ry=-.19;boxT(Tm,[x,z],roof+.02,w,h,d,ry,TR.LG);boxT(Tm,[x,z],roof+h,w+.17,.13,d+.17,ry,TR.W);
