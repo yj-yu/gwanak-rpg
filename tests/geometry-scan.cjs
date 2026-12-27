@@ -1,0 +1,56 @@
+// node tests/geometry-scan.cjs
+// Actual WebGL hooks and scanner, including the check after asynchronous storage.
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs");
+const src=fs.readFileSync(require.resolve("../mem-diet.js"),"utf8");
+function part(start,end){
+  const i=src.indexOf(start),j=src.indexOf(end,i);
+  assert(i>=0&&j>i);return src.slice(i,j);
+}
+class GL{
+  constructor(){this.active=new Set();this.checks=0;this.canvas={id:"c"};}
+  bufferData(){this.active.add(this.bound);}
+  getParameter(){return this.bound;}
+  isBuffer(b){this.checks++;return this.active.has(b);}
+  deleteBuffer(b){this.active.delete(b);}
+}
+const listeners={},gl=new GL();
+const run=new Function("gl","C2","addEventListener",`
+  const window={},T={StaticDrawUsage:35044},on=k=>k==="geo",LEAN=true,SMALL=4096;
+  const foldQ=new Set(),seenA=new WeakMap(),slim=new WeakMap(),pend=new WeakMap();
+  let t=0,next;
+  const now=()=>t,keepA=(o,v,how)=>{next=how;};
+  ${part("const bufOf=", "const hold=")}
+  ${part("const hold=","\n/*").split("\n")[0]}
+  ${part("function lookA(","API.adopt=")}
+  return {scan:(a,rough=true)=>lookA(a,5000,rough),later:()=>t+=10000,
+          release:()=>next?.(),foldQ};`)(gl,GL.prototype,(e,fn)=>listeners[e]=fn);
+function upload(a){
+  gl.bound={};gl.bufferData(0x8892,a.array,35044);return gl.bound;
+}
+function item(){return {array:new Float32Array(3072),version:0,usage:35044};}
+const live=item(),removed=item(),far=item(),gone=item();
+const b=upload(live),deleted=upload(removed);
+upload(gone);
+for(const q of [live,removed,far,gone])run.scan(q);
+gl.deleteBuffer(deleted);run.later();
+for(let i=0;i<100;i++)run.scan(live);
+assert.equal(gl.checks,0,"rough scans must not synchronize the graphics thread");
+for(const q of [removed,far]){run.scan(q);assert(run.foldQ.has(q));}
+assert(!run.foldQ.has(live));
+run.scan(live,false);
+assert.equal(gl.checks,0,"wait for storage before the driver check");
+const handle=run.release();
+assert.equal(gl.checks,1);assert.equal(typeof handle.read,"function");
+gl.deleteBuffer(b);assert(gl.active.has(b),"keep until last data owner releases");
+handle.drop();assert(!gl.active.has(b));
+upload(live);
+run.scan(live,false);upload(live);
+assert(!run.release(),"an earlier upload cannot release the replacement");
+run.scan(live,false);gl.active.delete(gl.bound);
+assert(!run.release(),"an invalid driver handle leaves the original in memory");
+listeners.webglcontextlost({target:{id:"interior"}});
+run.scan(gone);assert(!run.foldQ.has(gone));
+listeners.webglcontextlost({target:gl.canvas});
+run.scan(gone);assert(run.foldQ.has(gone),"drop stale handles only for the outdoor context");
+console.log("PASS: no synchronous checks while building, validate before release, keep deferred deletes and survive replacement");

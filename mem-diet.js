@@ -25,7 +25,22 @@ const note=k=>{const w=k+" "+caller();ST.woke[w]=(ST.woke[w]||0)+1;};
 const bufOf=new WeakMap(),alloc=new WeakMap(),backB=new WeakMap(),backT=new WeakMap();// backB, backT: 이 버퍼나 텍스처에 기대는 놓아 준 원본의 수
 const reg=window.FinalizationRegistry?new FinalizationRegistry(f=>f()):null;
 const sz=(v,l)=>Math.max(1,v>>l),isMain=g=>g.canvas&&g.canvas.id==="c";
-if(on("tex")||on("canvas")||on("geo")){const bd=C2.bufferData;C2.bufferData=function(t,d,...r){bd.call(this,t,d,...r);if(d&&d.buffer&&d.byteLength>1023&&(t===0x8892||t===0x8893)&&isMain(this))bufOf.set(d,this.getParameter(t===0x8892?0x8894:0x8895));};
+// A lookup in the GL driver can wait for all drawing ahead of us.
+// Track uploads and retirements for the background scan. Check the real
+// buffer immediately before releasing a CPU array, also after a DB write.
+let resident=new WeakSet();
+const uploaded=v=>{const b=bufOf.get(v);return b&&resident.has(b)?b:null;};
+if(on("tex")||on("canvas")||on("geo")){
+  addEventListener("webglcontextlost",e=>{if(e.target?.id==="c")resident=new WeakSet();},true);
+  const bd=C2.bufferData;
+  C2.bufferData=function(t,d,...r){
+    bd.call(this,t,d,...r);
+    if(d&&d.buffer&&d.byteLength>1023&&(t===0x8892||t===0x8893)&&isMain(this)){
+      const b=this.getParameter(t===0x8892?0x8894:0x8895);
+      if(b){bufOf.set(d,b);resident.add(b);}
+      else bufOf.delete(d);
+    }
+  };
   const s2=C2.texStorage2D,s3=C2.texStorage3D,okF=f=>f===0x8058||f===0x8C43;
   // 압축할 만한 그림은 나중에 형식을 바꿀 수 있게 texImage 로 자리를 잡는다
   C2.texStorage2D=function(t,n,f,w,h){const big=t===0x0DE1&&w*h>=16384;if(!big||!okF(f)||!isMain(this)||this.getParameter(0x88EF)){s2.call(this,t,n,f,w,h);if(big)alloc.set(this.getParameter(0x8069),{t,n,f,w,h,d:1,fixed:true});return;}
@@ -35,7 +50,7 @@ if(on("tex")||on("canvas")||on("geo")){const bd=C2.bufferData;C2.bufferData=func
   // 비워 둔 캔버스를 올리려 하면 먼저 되살린다
   for(const k of ["texImage2D","texSubImage2D"]){const o=C2[k];C2[k]=function(...a){const s=a[a.length-1];if(held.size&&s&&typeof s==="object"&&held.has(s))thaw(s,"upload");return o.apply(this,a);};}
   // 놓아 준 원본이 기대고 있는 동안은 지우지 않는다. 그 물체가 사라지면 그때 지운다
-  for(const [k,m] of [["deleteBuffer",backB],["deleteTexture",backT]]){const o=C2[k];C2[k]=function(x){const b=x&&m.get(x);if(b&&b.n>0){b.dead=()=>o.call(this,x);return;}return o.call(this,x);};}}
+  for(const [k,m] of [["deleteBuffer",backB],["deleteTexture",backT]]){const o=C2[k];C2[k]=function(x){if(m===backB&&x)resident.delete(x);const b=x&&m.get(x);if(b&&b.n>0){b.dead=()=>o.call(this,x);return;}return o.call(this,x);};}}
 const hold=(m,x)=>{let b=m.get(x);if(!b)m.set(x,b={n:0,dead:null});b.n++;let done=false;return ()=>{if(done)return;done=true;if(--b.n===0&&b.dead){const f=b.dead;b.dead=null;f();}};};
 
 /* 가벼운 기기: 그림 긴 변을 512(더 튕긴 기기는 256)로 묶는다. three 는 이 값을 처음 한 번만 읽으므로 나중에 capabilities 를 고쳐서는 듣지 않는다 */
@@ -201,14 +216,23 @@ async function fold(o,v){
   folding++;const ver=o.version,n=v.length,K=v.constructor,B=v.BYTES_PER_ELEMENT;pend.set(o,1);
   try{const src=new Uint8Array(v.buffer,v.byteOffset,v.byteLength),d=new Uint8Array(src.length);for(let b=0;b<B;b++){const at=b*n;let prev=0;for(let i0=0;i0<n;){const i1=Math.min(n,i0+60000);for(let i=i0,j=b+i0*B;i<i1;i++,j+=B){const x=src[j];d[at+i]=x-prev;prev=x;}i0=i1;if(now()-foldN>5){await new Promise(k=>requestAnimationFrame(k));if(now()-foldN>9)foldN=now();}}}
     const z=new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());pend.delete(o);
-    if(slim.has(o)||o.array!==v||o.version!==ver)return;const buf=bufOf.get(v);if(buf&&gl.isBuffer(buf))return;if(z.length>v.byteLength*.75){const q=seenA.get(o);if(q)q.hot=9;return;}
+    if(slim.has(o)||o.array!==v||o.version!==ver)return;if(uploaded(v))return;if(z.length>v.byteLength*.75){const q=seenA.get(o);if(q)q.hot=9;return;}
     ST.fold=(ST.fold||0)+v.byteLength;ST.foldTo=(ST.foldTo||0)+z.length;
     slimA(o,()=>{const e=pako.inflate(z),u=new K(n),t=new Uint8Array(u.buffer);for(let b=0;b<B;b++){const at=b*n;let prev=0;for(let i=0,j=b;i<n;i++,j+=B){prev=prev+e[at+i]&255;t[j]=prev;}}ST.unfold=(ST.unfold||0)+1;ST.fold-=u.byteLength;ST.foldTo-=z.length;return u;},null);
   }catch(e){pend.delete(o);ST.foldErr=String(e);}finally{folding--;if(foldQ.size)foldNext();}}
 function lookA(a,age,rough){
   if(!a||a.isGLBufferAttribute)return;const o=a.isInterleavedBufferAttribute?a.data:a;if(slim.has(o)||o.usage!==T.StaticDrawUsage&&o.usage!==undefined)return;const v=o.array;if(!v||!v.buffer||v.byteLength<SMALL||pend.has(o))return;
   let q=seenA.get(o);if(!q){seenA.set(o,{v:o.version,at:now(),n:0});return;}if(q.v!==o.version){q.v=o.version;q.at=now();q.n++;return;}
-  if(now()-q.at<age||q.n>3||(q.hot||0)>3)return;const buf=bufOf.get(v);if(!buf||!gl.isBuffer(buf)){if(now()-q.at>(LEAN?5000:8000)&&(q.hot||0)<3&&!foldQ.has(o)&&v.byteLength>=8192)foldQ.add(o);return;}if(rough)return;const n=v.length,K=v.constructor;keepA(o,v,()=>gl.isBuffer(buf)&&{read:()=>readBuf(buf,0,n,K),drop:hold(backB,buf)});}
+  if(now()-q.at<age||q.n>3||(q.hot||0)>3)return;
+  const buf=uploaded(v);
+  if(!buf){
+    if(now()-q.at>(LEAN?5000:8000)&&(q.hot||0)<3&&!foldQ.has(o)&&v.byteLength>=8192)foldQ.add(o);
+    return;
+  }
+  if(rough)return;
+  const n=v.length,K=v.constructor;
+  keepA(o,v,()=>uploaded(v)===buf&&gl.isBuffer(buf)&&{read:()=>readBuf(buf,0,n,K),drop:hold(backB,buf)});
+}
 /* 묶음이 이 모양을 갖고 있을 때: 되살리는 함수를 묶음 쪽 것으로 바꾼다. read: {이름: () => 배열} */
 API.adopt=(g,read)=>{if(!on("geo"))return false;for(const k in read){const a=k==="index"?g.index:g.attributes[k];if(!a||a.isInterleavedBufferAttribute)continue;
     const s=slim.get(a);if(s){s.drop?.();s.drop=null;s.read=read[k];}else if(a.array.byteLength>=SMALL)keepA(a,a.array,()=>({read:read[k],drop:null}));}ST.adopt=(ST.adopt||0)+1;return true;};
