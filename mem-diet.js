@@ -379,7 +379,25 @@ function squash(){// 바이트를 자리별로 모아 앞 값과의 차로 바�
   let L=Promise.resolve();onmessage=e=>{L=L.then(()=>one(e.data));};
   async function one({id,b,B}){try{const s=new Uint8Array(b),n=s.length/B,d=new Uint8Array(s.length);for(let k=0;k<B;k++){const at=k*n;let p=0;for(let i=0,j=k;i<n;i++,j+=B){const x=s[j];d[at+i]=x-p;p=x;}}
     const z=await new Response(new Blob([d]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer();postMessage({id,z},[z]);}catch(x){postMessage({id,err:String(x)});}}}
-function hand(){if(worker!==null)return worker;try{const u=URL.createObjectURL(new Blob(["("+squash+")()"],{type:"text/javascript"}));worker=new Worker(u);worker.onmessage=e=>{const f=jobs.get(e.data.id);jobs.delete(e.data.id);f?.(e.data);};worker.onerror=e=>{ST.foldErr="worker "+(e.message||"");worker=false;for(const f of jobs.values())f({err:"worker"});jobs.clear();};}catch(x){worker=false;ST.foldErr=String(x);}return worker;}
+let workerURL;
+function closeWorker(next){
+  if(worker)worker.terminate();
+  if(workerURL)URL.revokeObjectURL(workerURL);
+  worker=next;workerURL=null;sent=0;
+}
+function hand(){
+  if(worker!==null)return worker;
+  try{
+    workerURL=URL.createObjectURL(new Blob(["("+squash+")()"],{type:"text/javascript"}));
+    worker=new Worker(workerURL);
+    worker.onmessage=e=>{const f=jobs.get(e.data.id);jobs.delete(e.data.id);f?.(e.data);};
+    worker.onerror=e=>{
+      ST.foldErr="worker "+(e.message||"");closeWorker(false);
+      for(const f of jobs.values())f({err:"worker"});jobs.clear();
+    };
+  }catch(x){closeWorker(false);ST.foldErr=String(x);}
+  return worker;
+}
 // 풀기 함수는 따로 만든다. fold 안에서 만들면 같은 자리의 원본 배열(v)까지 물고 있어 하나도 놓이지 않는다
 const LOG=QS.has("dietlog");
 function proof(v,z,n,K,B){
@@ -390,12 +408,14 @@ function proof(v,z,n,K,B){
 function opener(z,n,K,B){return ()=>{const e=pako.inflate(z),u=new K(n),t=new Uint8Array(u.buffer);for(let b=0;b<B;b++){const at=b*n;let prev=0;for(let i=0,j=b;i<n;i++,j+=B){prev=prev+e[at+i]&255;t[j]=prev;}}ST.unfold=(ST.unfold||0)+1;return u;};}
 /* 못 지운 버퍼: 한 번 읽어 접어 두고 지운다. 읽는 동안 그림칩을 기다리므로 멈춰 섰을 때는 바로, 달릴 때는 드문드문 */
 let easeAt=0;function ease(){
-  if(!stuck.length||!hand()||beat-easeAt<(still()?2:20))return;easeAt=beat;let left=still()?6e5:1.5e5;
+  if(!stuck.length||beat-easeAt<(still()?2:20)||!hand())return;easeAt=beat;let left=still()?6e5:1.5e5;
   while(stuck.length&&left>0){const b=stuck.shift(),o=b.o.deref(),s=o&&slim.get(o);if(!b.dead||!s||!s.drop||pend.has(o))continue;
     const n=s.n,K=s.K,B=K.BYTES_PER_ELEMENT;left-=s.bytes;let v=null;try{v=s.read();}catch(e){continue;}if(!v||v.length!==n)continue;const id=++jobN;folding++;foldB+=s.bytes;sent+=s.bytes;
     jobs.set(id,r=>{folding--;foldB-=s.bytes;if(!r.err&&slim.get(o)===s&&s.drop){const z=new Uint8Array(r.z),d=s.drop;if(LOG)proof(v,z,n,K,B);s.read=opener(z,n,K,B);s.drop=null;s.packed=z.length;ST.fold=(ST.fold||0)+s.bytes;ST.foldTo=(ST.foldTo||0)+z.length;ST.eased=(ST.eased||0)+s.bytes;d();}tidy();foldNext();});
-    const c=v.buffer.slice(v.byteOffset,v.byteOffset+v.byteLength);worker.postMessage({id,b:c,B},[c]);}}
-const tidy=()=>{if(!folding&&worker){worker.terminate();worker=null;sent=0;}};
+    const c=v.buffer.slice(v.byteOffset,v.byteOffset+v.byteLength);worker.postMessage({id,b:c,B},[c]);}
+  tidy();
+}
+const tidy=()=>{if(!folding&&worker)closeWorker(null);};
 function fold(o,v){
   if(v.byteLength<4096||!window.CompressionStream||pend.has(o)||!hand())return;
   const ver=o.version,n=v.length,K=v.constructor,B=v.BYTES_PER_ELEMENT,size=v.byteLength,id=++jobN;folding++;foldB+=size;sent+=size;pend.set(o,1);

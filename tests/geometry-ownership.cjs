@@ -20,7 +20,6 @@ const d=new Function("pako",`
   // is in process, so this test does not need a browser to run.
   class Worker {
     constructor(url){
-      URL.revokeObjectURL(url);
       this.handle=new Function("postMessage","let onmessage;("+squash+")();return onmessage;")(
         data=>{this.onmessage({data});completed();});
     }
