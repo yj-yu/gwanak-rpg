@@ -827,11 +827,15 @@ function flashStep(){const now=performance.now(),p=P();
   cands.sort((a,b)=>(S.stamps[a.l.id]?1:0)-(S.stamps[b.l.id]?1:0)||Math.random()-.5);const c=cands[0];
   const secs=Math.round(c.d/5.5+25);FL.cur={id:c.l.id,name:c.l.name,end:now+secs*1000,secs};snd("bell");G.toast(`⚡ 깜짝 미션! ${secs}초 안에 ${c.l.name}까지`);flashHud(secs);}
 function flashHud(left){let el=$("tour-flash");
-  if(!FL.cur||flashBusy()){if(el)el.hidden=true;return;}
+  if(!FL.cur||flashBusy()){
+    if(el&&!el.hidden){el.hidden=true;window.HudGuard?.tick?.();}
+    return;
+  }
+  const show=!el||el.hidden;
   if(!el){el=document.createElement("div");el.id="tour-flash";el.className="panel";document.body.appendChild(el);}
   const msg=`⚡ ${FL.cur.name}, ${Math.max(0,Math.ceil(left))}초`;
   if(el.textContent!==msg)el.textContent=msg;
-  el.hidden=false;}
+  if(show){el.hidden=false;window.HudGuard?.tick?.();}}
 
 /* ───────── 계절, 시간 한정 명소 이벤트 (2026-11-29) ─────────
    명소에 조건(계절, 시간, 요일, 실제 날짜)이 맞을 때 가면 작은 알림이 뜨고 여행 포인트를 준다. per: "season"(계절마다 한 번) | "day"(하루 한 번) | "year".
