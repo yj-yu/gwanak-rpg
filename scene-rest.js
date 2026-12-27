@@ -42,7 +42,8 @@ class Renderer extends B{constructor(p){super(p);const inner=this.render;this.re
   if(API.main!==c||c.layers.__view!==true||!s.isScene||s.__full)return inner.call(this,s,c);
   const f=s.children;
   // 묶음이 대신 그리는 것이 움직였으면 이번 프레임부터 스스로 그리게 한다(첫 줄 물체는 매 프레임, 그 아래는 여덟 프레임에 한 번 본다)
-  for(let i=0,b=s.__left||[],k=API.frame&7;i<b.length;i++){const o=b[i],r=o.__rest,p=o.position,q=o.quaternion;if((i&7)===k||r&&o.matrixAutoUpdate&&(r[0]!==p.x||r[1]!==p.y||r[2]!==p.z||r[6]!==q._w||r[4]!==q._y||r[7]!==o.scale.x))o.updateMatrixWorld();}
+  for(let i=0,b=s.__left||[],k=API.frame&7;i<b.length;i++){const o=b[i],r=o.__rest,p=o.position,q=o.quaternion;if((i&7)===k||o.matrixWorldNeedsUpdate||r&&o.matrixAutoUpdate&&(r[0]!==p.x||r[1]!==p.y||r[2]!==p.z||
+      r[3]!==q._x||r[4]!==q._y||r[5]!==q._z||r[6]!==q._w||r[7]!==o.scale.x||r[8]!==o.scale.y||r[9]!==o.scale.z))o.updateMatrixWorld();}
   API.before?.(this,s,c);
   let old=s.__n!==f.length||s.__last!==f[f.length-1]||((API.frame-s.__at)&1048575)>=12;
   if(!old)for(let i=0,h=s.__hid;i<h.length;i++)if(h[i].visible!==false){old=true;break;}if(old)shorten(s);

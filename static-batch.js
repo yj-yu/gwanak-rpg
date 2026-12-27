@@ -176,9 +176,9 @@ class Group{
     for(const k in this.src){const t=this.src[k],d=t&&t.isTexture&&t.version&&!t.isRenderTargetTexture&&t.source?.data;if(!d||d.complete===false||R.properties.get(t).__version===t.version)continue;yield;try{R.initTexture(t);}catch(e){}yield;}
   }
   place(it,n){
-    const e=it.r.o.matrixWorld.elements,D=this.data,a=n*32;D[a]=e[0];D[a+1]=e[4];D[a+2]=e[8];D[a+3]=e[12];D[a+4]=e[1];D[a+5]=e[5];D[a+6]=e[9];D[a+7]=e[13];D[a+8]=e[2];D[a+9]=e[6];D[a+10]=e[10];D[a+11]=e[14];
+    const e=it.r.m.elements,D=this.data,a=n*32;D[a]=e[0];D[a+1]=e[4];D[a+2]=e[8];D[a+3]=e[12];D[a+4]=e[1];D[a+5]=e[5];D[a+6]=e[9];D[a+7]=e[13];D[a+8]=e[2];D[a+9]=e[6];D[a+10]=e[10];D[a+11]=e[14];
     if(upright(e)){for(let c=0;c<3;c++)for(let r=0;r<3;r++)D[a+12+c*4+r]=e[c*4+r];}
-    else{_n.getNormalMatrix(it.r.o.matrixWorld);const q=_n.elements;for(let c=0;c<3;c++)for(let r=0;r<3;r++)D[a+12+c*4+r]=q[c*3+r];}
+    else{_n.getNormalMatrix(it.r.m);const q=_n.elements;for(let c=0;c<3;c++)for(let r=0;r<3;r++)D[a+12+c*4+r]=q[c*3+r];}
     for(let c=0;c<3;c++){D[a+24+c]=it.q?it.q[c][0]:1;D[a+28+c]=it.q?it.q[c][1]:0;}D[a+27]=it.cs||1;
   }
   /* 보이는 물체만 골라 그리기 목록을 만든다 */
@@ -202,15 +202,20 @@ class Item{
 }
 /* ───────── 물체 살피기 ───────── */
 function record(o){
-  const g=o.geometry,e=o.matrixWorld.elements;if(!g.boundingSphere)g.computeBoundingSphere();_s.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
-  return {o,g,mat:o.material,iv:g.index?.version||0,pv:g.attributes.position.version,m:[e[0],e[5],e[10],e[12],e[13],e[14],e[8],e[2]],dark:(Array.isArray(o.material)?o.material:[]).filter(m=>m&&m.visible===false),order:o.renderOrder,ball:{x:_s.center.x,y:_s.center.y,z:_s.center.z,r:_s.radius+.05},on:false,vis:true,parts:[],own:o.layers};
+  const g=o.geometry,m=last.get(o).m;last.delete(o);
+  if(!g.boundingSphere)g.computeBoundingSphere();_s.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+  return {o,g,mat:o.material,iv:g.index?.version||0,pv:g.attributes.position.version,m,dark:(Array.isArray(o.material)?o.material:[]).filter(m=>m&&m.visible===false),order:o.renderOrder,ball:{x:_s.center.x,y:_s.center.y,z:_s.center.z,r:_s.radius+.05},on:false,vis:true,parts:[],own:o.layers};
 }
-const still=(r,e=r.o.matrixWorld.elements,m=r.m)=>e[12]===m[3]&&e[13]===m[4]&&e[14]===m[5]&&Math.abs(e[0]-m[0])<1e-6&&Math.abs(e[5]-m[1])<1e-6&&Math.abs(e[10]-m[2])<1e-6&&Math.abs(e[8]-m[6])<1e-6&&Math.abs(e[2]-m[7])<1e-6;
+// A tilted pane at +a and -a has the same diagonal entries. Compare
+// the full affine transform and upload the same snapshot even if building yields.
+const still=(r,e=r.o.matrixWorld.elements,m=r.m.elements)=>
+  e[12]===m[12]&&e[13]===m[13]&&e[14]===m[14]&&e[0]===m[0]&&e[5]===m[5]&&e[10]===m[10]&&
+  e[1]===m[1]&&e[2]===m[2]&&e[4]===m[4]&&e[6]===m[6]&&e[8]===m[8]&&e[9]===m[9];
 const matches=r=>r.o.geometry===r.g&&r.o.material===r.mat&&(r.g.index?.version||0)===r.iv&&r.g.attributes.position?.version===r.pv&&r.o.renderOrder===r.order&&!r.dark.some(m=>m.visible!==false);
 function veil(r,on){
   if(r.on===on)return;r.on=on;const o=r.o;
   if(on){const l=new Veiled();l.mask=o.layers.mask;r.own=o.layers;r.veil=o.layers=l;
-trash.push(r);}
+    trash.push(r);window.SceneRest?.touch?.(G.scene);}
   else if(o.layers===r.veil){o.layers=r.own;window.SceneRest?.touch?.(G.scene);}
 }
 const trash=[];// 원래 정점 버퍼는 묶음이 자리 잡은 뒤 조금씩 그림칩에서 내린다. 다시 그리게 되면 three 가 올린다
@@ -270,10 +275,12 @@ function* scan(){
   while(stack.length){
     const o=stack.pop();if(o.isMesh&&o.geometry&&!counted.has(o)){counted.add(o);if(!uses.has(o.geometry)){const g=o.geometry,q=a=>a&&owners.set(a,(owners.get(a)||0)+1);for(const k in g.attributes)q(g.attributes[k]);q(g.index);}uses.set(o.geometry,(uses.get(o.geometry)||0)+1);}if(o===root||skip.has(o)||o.userData.dynamic||o.visible===false&&o!==G.scene&&!o.isMesh)continue;
     if(o.isMesh&&!seen.has(o)&&eligible(o)){
-      const e=o.matrixWorld.elements,p=last.get(o),now=[e[0],e[12],e[13],e[14],e[8],o.geometry.id,o.geometry.index?.version||0,o.geometry.attributes.position.version];
-      last.set(o,now);// 두 번 살펴 그대로인 것만
-      if(p&&p.every((v,i)=>v===now[i])&&o.matrixWorld.determinant()>0){
-        const M=Array.isArray(o.material)?o.material:null,g=o.geometry,names=sortedNames(g),sig=names.map(k=>k+":"+kindOf(k,g.attributes[k],g)).join(",");
+      const g=o.geometry,p=last.get(o),iv=g.index?.version||0,pv=g.attributes.position.version;
+      if(!p)last.set(o,{o,m:o.matrixWorld.clone(),id:g.id,iv,pv});
+      else if(p.id!==g.id||p.iv!==iv||p.pv!==pv||!still(p)){
+        p.m.copy(o.matrixWorld);p.id=g.id;p.iv=iv;p.pv=pv;
+      }else if(o.matrixWorld.determinant()>0){
+        const M=Array.isArray(o.material)?o.material:null,names=sortedNames(g),sig=names.map(k=>k+":"+kindOf(k,g.attributes[k],g)).join(",");
         const L=M?g.groups.map((q,i)=>[M[q.materialIndex],q.start,capacity(q),i]):[[o.material,g.drawRange.start||0,
           g.drawRange.count===Infinity?(g.index?g.index.count:g.attributes.position.count):capacity(g.drawRange),-1]];
         for(const [mat,s,c,gi] of L){if(mat.visible===false)continue;const key=mat.uuid+"|"+(o.receiveShadow?1:0)+"|"+o.renderOrder+"|"+hookId(o.onBeforeRender)+"|"+sig;let f=found.get(key);if(!f)found.set(key,f={mat,names,receive:o.receiveShadow,order:o.renderOrder,hook:o.onBeforeRender===base.onBeforeRender?null:o.onBeforeRender,list:[]});f.list.push([o,s,c,gi,o.material]);}
@@ -290,7 +297,7 @@ function* scan(){
       // 직전 프레임까지 모은 후보가 그대로인지 확인한 뒤 아래 record까지 쉬지 않는다.
       for(const l of f.list){
         const o=l[0],p=last.get(o),g=o.geometry;
-        if(g?.id!==p[5]||(g.index?.version||0)!==p[6]||g.attributes.position?.version!==p[7]||o.material!==l[4])bad.add(o);
+        if(g?.id!==p.id||(g.index?.version||0)!==p.iv||g.attributes.position?.version!==p.pv||o.material!==l[4]||!still(p))bad.add(o);
       }
     }
     if(bad.size)for(const [k,f] of found){const m=f.list.length;f.list=f.list.filter(l=>!bad.has(l[0]));if(f.list.length!==m){again=true;if(!f.list.length)found.delete(k);}}
