@@ -218,7 +218,7 @@ async function fold(o,v){
     const z=new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());pend.delete(o);
     if(slim.has(o)||o.array!==v||o.version!==ver)return;if(uploaded(v))return;if(z.length>v.byteLength*.75){const q=seenA.get(o);if(q)q.hot=9;return;}
     ST.fold=(ST.fold||0)+v.byteLength;ST.foldTo=(ST.foldTo||0)+z.length;
-    slimA(o,()=>{const e=pako.inflate(z),u=new K(n),t=new Uint8Array(u.buffer);for(let b=0;b<B;b++){const at=b*n;let prev=0;for(let i=0,j=b;i<n;i++,j+=B){prev=prev+e[at+i]&255;t[j]=prev;}}ST.unfold=(ST.unfold||0)+1;ST.fold-=u.byteLength;ST.foldTo-=z.length;return u;},null);
+    slimA(o,()=>{const e=pako.inflate(z),u=new K(n),t=new Uint8Array(u.buffer);for(let b=0;b<B;b++){const at=b*n;let prev=0;for(let i=0,j=b;i<n;i++,j+=B){prev=prev+e[at+i]&255;t[j]=prev;}}ST.unfold=(ST.unfold||0)+1;ST.fold-=u.byteLength;ST.foldTo-=z.length;return u;},null);slim.get(o).packed=true;
   }catch(e){pend.delete(o);ST.foldErr=String(e);}finally{folding--;if(foldQ.size)foldNext();}}
 function lookA(a,age,rough){
   if(!a||a.isGLBufferAttribute)return;const o=a.isInterleavedBufferAttribute?a.data:a;if(slim.has(o)||o.usage!==T.StaticDrawUsage&&o.usage!==undefined)return;const v=o.array;if(!v||!v.buffer||v.byteLength<SMALL||pend.has(o))return;
@@ -234,8 +234,12 @@ function lookA(a,age,rough){
   keepA(o,v,()=>uploaded(v)===buf&&gl.isBuffer(buf)&&{read:()=>readBuf(buf,0,n,K),drop:hold(backB,buf)});
 }
 /* 묶음이 이 모양을 갖고 있을 때: 되살리는 함수를 묶음 쪽 것으로 바꾼다. read: {이름: () => 배열} */
-API.adopt=(g,read)=>{if(!on("geo"))return false;for(const k in read){const a=k==="index"?g.index:g.attributes[k];if(!a||a.isInterleavedBufferAttribute)continue;
-    const s=slim.get(a);if(s){s.drop?.();s.drop=null;s.read=read[k];}else if(a.array.byteLength>=SMALL)keepA(a,a.array,()=>({read:read[k],drop:null}));}ST.adopt=(ST.adopt||0)+1;return true;};
+API.adopt=(g,read)=>{if(!on("geo"))return false;const buffers=resident;for(const k in read){const a=k==="index"?g.index:g.attributes[k];if(!a||a.isInterleavedBufferAttribute)continue;
+    // 압축 중이거나 압축본만 남은 모양은 그림칩에 넘기지 않는다.
+    const s=slim.get(a);if(pend.get(a)===1||s?.packed)continue;
+    if(s){s.drop?.();s.drop=null;s.read=read[k];}
+    else if(a.array.byteLength>=SMALL)keepA(a,a.array,()=>buffers===resident&&{read:read[k],drop:null});
+  }ST.adopt=(ST.adopt||0)+1;return true;};
 
 /* ───────── 임시 배열 비우기 ───────── */
 const spy=QS.has("dietlog")?new Proxy(Array.prototype,{get(t,k,r){if(typeof k==="string"&&k!=="constructor"){const w="read-after-scrap "+(/^\d+$/.test(k)?"[n]":k)+" "+caller();ST.woke[w]=(ST.woke[w]||0)+1;}return Reflect.get(t,k,r);}}):null;
