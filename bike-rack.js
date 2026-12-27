@@ -329,22 +329,37 @@ function clearAt(x,z){
 /* 메시 여럿짜리 그룹을 정점색 기하 하나로 합친다. 인스턴스로 찍으려면 재질이 하나여야 한다 */
 function flatten(grp){
   const TH=window.THREE;grp.updateMatrixWorld(true);
-  const pos=[],nor=[],col=[],v=new TH.Vector3(),c=new TH.Color(),nm=new TH.Matrix3();
+  let vertices=0,indices=0;
+  const parts=[];
   grp.traverse(o=>{
-    if(!o.isMesh||!o.geometry)return;
-    const g2=o.geometry.index?o.geometry.toNonIndexed():o.geometry;
-    const p=g2.attributes.position,n=g2.attributes.normal;if(!p)return;
-    nm.getNormalMatrix(o.matrixWorld);
-    c.set((o.material&&o.material.color)||0xffffff);
-    for(let i=0;i<p.count;i++){
-      v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);pos.push(v.x,v.y,v.z);
-      if(n){v.fromBufferAttribute(n,i).applyNormalMatrix(nm).normalize();nor.push(v.x,v.y,v.z);}else nor.push(0,1,0);
-      col.push(c.r,c.g,c.b);}
+    const g=o.geometry,p=g?.attributes?.position;
+    if(!o.isMesh||!p)return;
+    parts.push(o);vertices+=p.count;indices+=g.index?g.index.count:p.count;
   });
+  // Keep indexed wheels and tubes. Transform each source vertex once.
+  const pos=new Float32Array(vertices*3),nor=new Float32Array(vertices*3),col=new Float32Array(vertices*3);
+  const order=vertices>65535?new Uint32Array(indices):new Uint16Array(indices);
+  const v=new TH.Vector3(),c=new TH.Color(),nm=new TH.Matrix3();
+  let base=0,offset=0;
+  for(const o of parts){
+    const {index,attributes:{position:p,normal:n}}=o.geometry;
+    nm.getNormalMatrix(o.matrixWorld);c.set(o.material?.color||0xffffff);
+    for(let i=0;i<p.count;i++){
+      const at=(base+i)*3;
+      v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld).toArray(pos,at);
+      if(n)v.fromBufferAttribute(n,i).applyNormalMatrix(nm).normalize().toArray(nor,at);
+      else nor[at+1]=1;
+      c.toArray(col,at);
+    }
+    const count=index?index.count:p.count;
+    for(let i=0;i<count;i++)order[offset++]=base+(index?index.getX(i):i);
+    base+=p.count;
+  }
   const geo=new TH.BufferGeometry();
-  geo.setAttribute("position",new TH.Float32BufferAttribute(pos,3));
-  geo.setAttribute("normal",new TH.Float32BufferAttribute(nor,3));
-  geo.setAttribute("color",new TH.Float32BufferAttribute(col,3));
+  geo.setIndex(new TH.BufferAttribute(order,1));
+  geo.setAttribute("position",new TH.BufferAttribute(pos,3));
+  geo.setAttribute("normal",new TH.BufferAttribute(nor,3));
+  geo.setAttribute("color",new TH.BufferAttribute(col,3));
   geo.computeBoundingSphere();return geo;
 }
 
