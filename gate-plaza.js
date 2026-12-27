@@ -124,11 +124,16 @@ const RIVET=(()=>{const [c,g]=cv(256,256);const gr=g.createLinearGradient(0,0,25
   for(const [ax,ay,dx,dy] of [[14,10,16,0],[10,14,0,16],[138,14,0,16]])for(let k=0;k<15;k++){const x=ax+dx*k,y=ay+dy*k;if(x>250||y>250)continue;
     g.fillStyle="rgba(60,64,70,0.55)";g.beginPath();g.arc(x+1,y+1,2.6,0,6.3);g.fill();g.fillStyle="#e3e6e9";g.beginPath();g.arc(x,y,2.4,0,6.3);g.fill();}
   const t=srgb(new T.CanvasTexture(c));t.wrapS=t.wrapT=T.RepeatWrapping;return t;})();
-// 아틀라스 2048²(선명하게): 교표(0,0,2048,1440), 벽 글씨(0,1440,2048,96), 잎(0,1536,512,256), 단색 칸(512+64k,1536,64,64), 노면 글자(1024,1536,1024,256)(1024,1792,1024,256)
+// 벽과 노면 글자, 바닥 잎, 접지 무늬가 공유하는 그림의 기준 좌표. 교표는 별도.
 const AS=2048;
 const wallTile=p=>[1056+482*(p%2),32+454*(p>>1),456,416];
 const contactPads=[[1056,1120,128,128],[1312,1120,128,128]];
-const ATL=(()=>{const [c,g]=cv(AS,AS);g.clearRect(0,0,AS,AS);
+const ATL=(()=>{
+  // perf.js caps this atlas at 512 on mobile. Paint at the final size so
+  // the original 16 MiB canvas and a reduced copy never coexist.
+  const scale=T.__mobGuarded ? .25 : 1;
+  const [c,g]=cv(AS*scale,AS*scale);
+  g.save();g.scale(scale,scale);
   /* 교표는 사용자가 준 공식 교표 원본(tex/snu-emblem.png, 알파 마스크)을 따로 씀 */
   // North end. Cast concrete and the raised white lettering share the
   // unused upper right of the existing atlas with the road markings.
@@ -138,13 +143,13 @@ const ATL=(()=>{const [c,g]=cv(AS,AS);g.clearRect(0,0,AS,AS);
   for(let p=0;p<4;p++){
     const [x0,y0,w,h]=wallTile(p);
     g.save();g.translate(x0,y0);
-    const tone=[195,192,198,202][p],tile=g.createImageData(w+8,h+8),a=tile.data;
+    const tone=[195,192,198,202][p],tile=g.createImageData((w+8)*scale,(h+8)*scale),a=tile.data;
     for(let i=0;i<a.length;i+=4){
       const noise=pour(),k=tone+(noise-.5)*28-(noise<.012?25:0);
       a[i]=k+6;a[i+1]=k;a[i+2]=k-11;a[i+3]=255;
     }
     // putImageData ignores the current transform, unlike the joint details.
-    g.putImageData(tile,x0-4,y0-4);
+    g.putImageData(tile,Math.round((x0-4)*scale),Math.round((y0-4)*scale));
     for(let i=0;i<108;i++){
       const x=pour()*w,y=pour()*h,r=.5+pour()*1.7;
       g.fillStyle="rgba(43,37,30,.25)";g.beginPath();g.ellipse(x,y,r*.68,r,0,0,Math.PI*2);g.fill();
@@ -174,8 +179,8 @@ const ATL=(()=>{const [c,g]=cv(AS,AS);g.clearRect(0,0,AS,AS);
   g.restore();
   // Soft contacts go in the existing decal atlas. A square pad and a circular
   // footprint share the same draw as the laurels, even without realtime shadows.
-  for(const [j,[x,y,size]] of contactPads.entries()){
-    const im=g.createImageData(size,size),a=im.data;
+  for(const [j,[x,y,extent]] of contactPads.entries()){
+    const size=extent*scale,im=g.createImageData(size,size),a=im.data;
     const offset=j?0:.49;
     for(let v=0;v<size;v++)for(let u=0;u<size;u++){
       const dx=Math.max(0,Math.abs((u+.5)/size-.5)/.48-offset);
@@ -185,7 +190,7 @@ const ATL=(()=>{const [c,g]=cv(AS,AS);g.clearRect(0,0,AS,AS);
       const i=(u+v*size)*4;
       a[i]=29;a[i+1]=31;a[i+2]=38;a[i+3]=Math.round(153*(1-k)*(1-k));
     }
-    g.putImageData(im,x,y);
+    g.putImageData(im,x*scale,y*scale);
   }
   /* 단색 칸 */
   ["#8f9296","#f3f3ee","#f0b400","#329cc4","#c88795","#3e4246","#5d6064"].forEach((col,k)=>{g.fillStyle=col;g.fillRect(512+k*64,1536,64,64);});
@@ -193,13 +198,12 @@ const ATL=(()=>{const [c,g]=cv(AS,AS);g.clearRect(0,0,AS,AS);
   g.save();g.fillStyle="#f2f2ec";g.textAlign="center";g.textBaseline="middle";g.font="800 200px 'Noto Sans KR','Malgun Gothic',sans-serif";
   g.fillText("신림역",1536,1664,940);g.fillText("관악구청",1536,1920,980);
   g.fillText("신림동",512,176,940);g.fillText("서울대",512,432,940);g.fillText("입구역",512,688,940);g.restore();
+  g.restore(); // A late leaf image uses pixel coordinates.
   const t=srgb(new T.CanvasTexture(c));try{t.anisotropy=Math.max(8,G.renderer.capabilities.getMaxAnisotropy());}catch(e){t.anisotropy=8;}return t;})();
 // 잎 모양: Higgsfield 로 만든 월계수 잎 마스크(tex/gate-leaf.png, 위쪽이 잎끝)를 받아 아틀라스 잎 칸(잎끝이 오른쪽)에 돌려 그리고 인레이 회색으로 칠함. 받기 전엔 위 캔버스 잎
-{const img=new Image();img.onload=()=>{try{const c=ATL.image,g=c.getContext("2d");const [tc,tg]=cv(512,256);tg.save();tg.translate(256,128);tg.rotate(Math.PI/2);
+{const img=new Image();img.onload=()=>{try{const c=ATL.image,g=c.getContext("2d");const scale=c.width/AS,[tc,tg]=cv(512*scale,256*scale);tg.save();tg.scale(scale,scale);tg.translate(256,128);tg.rotate(Math.PI/2);
     tg.drawImage(img,-128*0.98,-256*0.98,256*0.98,512*0.98);tg.restore();// 세로 256 → 가로 512(2배)
-    tg.globalCompositeOperation="source-in";tg.fillStyle="#82858a";tg.fillRect(0,0,512,256);
-    // The mobile texture guard scales the atlas down before this image arrives.
-    const scale=c.width/AS;
+    tg.globalCompositeOperation="source-in";tg.fillStyle="#82858a";tg.fillRect(0,0,tc.width,tc.height);
     g.clearRect(0,1536*scale,512*scale,256*scale);g.drawImage(tc,0,1536*scale,512*scale,256*scale);ATL.needsUpdate=true;API.stats.leafTex="tex/gate-leaf.png";}catch(e){}};img.src="tex/gate-leaf.png";}
 const SW=k=>[(512+k*64+32)/AS,1-(1536+32)/AS];// 단색 칸 가운데 uv
 const RECT={mark:[0,0,2048,1440],wall:[0,1440,2048,96],leaf:[0,1536,512,256],t1:[1216,1536,640,256],t2:[1116,1792,840,256],sillim:[192,49,640,256],snu:[192,305,640,256],station:[192,561,640,256]};

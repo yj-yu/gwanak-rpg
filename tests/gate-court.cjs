@@ -23,6 +23,7 @@ function courtyard(compact,height,late=false){
   ctx.window=ctx.self=ctx;vm.createContext(ctx);
   vm.runInContext(read("three.min.js"),ctx);
   const T=ctx.THREE,tree=[...read("index.html").matchAll(/<script>([\s\S]*?)<\/script>/g)].find(([,src])=>src.includes("window.WoodlandTrees ="));
+  T.__mobGuarded=compact;
   vm.runInContext(tree[1],ctx);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera();
   camera.position.set(0,20,-460);
@@ -46,8 +47,15 @@ function courtyard(compact,height,late=false){
   assert.ok(gate.ready);assert.equal(gate.error,undefined);
   // putImageData uses canvas pixels even after translate(). The concrete
   // must fill four separate tiles, never the two road names at upper left.
-  const tiles=writes.filter(([,,,h])=>h===424);
-  assert.deepEqual(tiles,[[1052,28,464,424],[1534,28,464,424],[1052,482,464,424],[1534,482,464,424]],"wall pixels in road markings");
+  const k=compact ? .25 : 1;
+  assert.equal(gate._atlas.width,2048*k,"oversized temporary gate canvas");
+  assert.equal(gate._atlas.height,2048*k);
+  const tiles=writes.filter(([,,,h])=>h===424*k);
+  const expected=[[1052,28],[1534,28],[1052,482],[1534,482]].map(([x,y])=>
+    [Math.round(x*k),Math.round(y*k),464*k,424*k]);
+  assert.deepEqual(tiles,expected,"wall pixels in road markings");
+  assert.deepEqual(writes.filter(([,,w,h])=>w===128*k&&h===128*k),
+    [[1056*k,1120*k,128*k,128*k],[1312*k,1120*k,128*k,128*k]],"contact patches");
   gate.root.updateMatrixWorld(true);
   const meshes=gate.root.children.filter(o=>o.isMesh),props=gate.props,ray=new T.Raycaster();
   function hits(x,z,batch=meshes){
