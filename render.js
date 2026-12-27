@@ -1435,6 +1435,8 @@ function install(g){G=g;R=g.renderer;
         const shell=m.geometry;
         shell.addEventListener("dispose",function release(){
           shell.removeEventListener("dispose",release);
+          // GPU 정리만으로도 dispose가 올 수 있다. 아직 임시 건물이면 다음 고정 때 다시 지켜본다.
+          m._fy=undefined;
           m.matrixAutoUpdate=true;
           staticFrozen=0;
         });

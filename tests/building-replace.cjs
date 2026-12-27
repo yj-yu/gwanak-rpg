@@ -59,3 +59,22 @@ test('static buildings stay frozen except during destruction',()=>{
   assert.equal(mesh.matrixAutoUpdate,false);
   assert.equal(mesh.matrixWorld.elements[13],46);
 });
+test('a shell may release its GPU buffers before the building is ready',()=>{
+  const {mesh,G,tick}=setup(78);
+  const shell=mesh.geometry;
+  // A batch or a lost context frees GPU handles without replacing the mesh.
+  for(let i=0;i<2;i++){
+    shell.dispose();
+    tick();
+    assert.equal(mesh.matrixWorld.elements[13],78);
+    assert.equal(mesh.matrixAutoUpdate,false);
+  }
+  const body=new THREE.BoxGeometry(8,12,8).translate(0,84,0);
+  const swap=vm.runInNewContext('('+section('zone-natsci.js','function useMesh(','return m;}')+')');
+  swap(G.B[0],body,mesh.material);
+  G.scene.updateMatrixWorld();
+  assert.equal(new THREE.Box3().setFromObject(mesh).min.y,78);
+  tick();
+  assert.equal(mesh.matrixAutoUpdate,false);
+  assert.equal(mesh.matrixWorld.elements[13],0);
+});
