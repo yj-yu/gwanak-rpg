@@ -248,7 +248,17 @@ function* swapAssets(){
   const loose=G.scene.children.filter(o=>o.isInstancedMesh&&!o.name&&!o.userData.__pfDone&&o.material===LM);let n=0;
   const kicks=loose.find(o=>o.count===S.kick?.length&&like(o,.5,1.18)),down=S.kickDown?.im;yield;
   if(kicks&&down){for(const q of S.kick){const s=seat(q[0],q[1],.45);if(s){q[0]=s[0];q[1]=s[1];kick(s[0],s[1],q[2]);}else q[0]=q[1]=1e6;n++;yield;}fallen(down);flip(()=>{veil(kicks);veil(down);});n+=down.count;}
-  const shades=loose.filter(o=>like(o,2.4,2.525));if(S.parasol&&shades.reduce((a,o)=>a+o.count,0)===S.parasol.length){for(const q of S.parasol){const s=seat(q[0],q[1],1.45);if(s){q[0]=s[0];q[1]=s[1];SET.table(s[0],s[1],q[2]);}else q[0]=q[1]=1e6;n++;yield;}flip(()=>shades.forEach(veil));}
+  const shades=A.parasolParts||loose.filter(o=>like(o,2.4,2.525));
+  const tables=A.parasolParts?shades[0]?.count:shades.reduce((a,o)=>a+o.count,0);
+  if(S.parasol&&tables===S.parasol.length){
+    for(const q of S.parasol){
+      const s=seat(q[0],q[1],1.45);
+      if(s){q[0]=s[0];q[1]=s[1];SET.table(s[0],s[1],q[2]);}
+      else q[0]=q[1]=1e6;
+      n++;yield;
+    }
+    flip(()=>shades.forEach(veil));
+  }
   const pots=loose.find(o=>like(o,.9,1.2));if(pots){const e=pots.instanceMatrix.array;for(let i=0;i<pots.count;i++){const x=e[i*16+12],z=e[i*16+14],s=seat(x,z,.42,{raw:true}),w=WALL.near(x,z,6);if(s&&!bad(s[0],s[1],.2))planter(s[0],H(s[0],s[1]),s[1],w?atan2(s[0]-w.x,s[1]-w.z):0,pick(["round","wood","round","conc"],w?hash(w.o.c[0],w.o.c[1],14):.5),(w?hash(w.o.c[0],w.o.c[1],15):.5)<.6?"ball":"bloom",{L:.9});n++;yield;}flip(()=>veil(pots));}
   for(const q of S.board||[]){const g=G.scene.children.find(o=>o.isGroup&&o.children.length===2&&abs(o.position.x-q[0])<.01&&abs(o.position.z-q[1])<.01);if(!g)continue;const s=seat(q[0],q[1],1.25);if(s){q[0]=s[0];q[1]=s[1];SET.board(s[0],s[1],g.rotation.y,{L:2.6});}else q[0]=q[1]=1e6;flip(()=>{g.visible=false;});n++;yield;}
   done("details",n);

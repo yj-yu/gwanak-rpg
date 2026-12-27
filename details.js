@@ -42,6 +42,7 @@ function propSites(G){
         if(dx*dx+dz*dz<d*d)return;
       }
       if(r>1.4){
+        if(R?.isSidewalk&&(R.isSidewalk(u-.9,v)||R.isSidewalk(u+.9,v)||R.isSidewalk(u,v-.9)||R.isSidewalk(u,v+.9)))return;
         const h=G.standingHeight(u,v);
         if(Math.abs(G.standingHeight(u-1,v)-h)>.42||Math.abs(G.standingHeight(u+1,v)-h)>.42||
            Math.abs(G.standingHeight(u,v-1)-h)>.42||Math.abs(G.standingHeight(u,v+1)-h)>.42)return;
@@ -130,11 +131,47 @@ const {place,settle}=propSites(G);
   stats.hydrant=inst(hyd,H);stats.bollard=inst(bol,B);stats.manhole=inst(man,MH,false);}
 
 /* 3) 파라솔 테이블: 식당, 학생회관, 도서관 앞 */
-{const pc=["#e74c3c","#2e86de","#27ae60","#f39c12"];const geos=pc.map(c=>{const p=[cyl("#ddd",0,0.72,0,0.5,0.04),cyl("#888",0,0.36,0,0.04,0.72),cyl("#ccc",0,1.4,0,0.025,1.4),part(CONE,c,0,2.25,0,0,0,0,2.4,0.55,2.4),cyl(c,0,2.0,0,1.2,0.04)];
-    for(let i=0;i<4;i++){const a=i*Math.PI/2+0.4,x=Math.cos(a)*0.85,z=Math.sin(a)*0.85;p.push(box("#f5f5f5",x,0.45,z,0.4,0.05,0.4),box("#f5f5f5",x+Math.cos(a)*0.18,0.7,z+Math.sin(a)*0.18,0.06,0.45,0.4,0,-a,0),box("#aaa",x,0.22,z,0.04,0.45,0.04));}return merge(p);});
-  const pls=pc.map(()=>[]);let n=0;for(const d of doorsOf([...FOODS,G.SU,...LIBS].filter(Boolean)))for(let i=0;i<3;i++){const [x,z]=d.porch?at(d,6,-1.2+i*3.5):at(d,7+((i%2)*3),-4+i*3.4);if(free(x,z,1.5)){pls[(n++)%pc.length].push([x,z,rnd()*6]);}}
-  for(const rows of pls)settle(rows,1.43);
-  stats.parasol=pls.reduce((a,pl,i)=>a+inst(geos[i],pl),0);SP.parasol=pls.flat();}
+{
+  const colors=["#e74c3c","#2e86de","#27ae60","#f39c12"].map(c=>new T.Color(c));
+  const rows=colors.map(()=>[]);
+  let n=0;
+  for(const d of doorsOf([...FOODS,G.SU,...LIBS].filter(Boolean)))for(let i=0;i<3;i++){
+    const [x,z]=d.porch?at(d,6,-1.2+i*3.5):at(d,7+((i%2)*3),-4+i*3.4);
+    if(free(x,z,1.5))rows[(n++)%colors.length].push([x,z,rnd()*6]);
+  }
+  for(const group of rows)settle(group,1.43);
+  SP.parasol=rows.flat();
+  stats.parasol=SP.parasol.length;
+  // Each chair has its own foot on the slope. Share the three shapes across
+  // colours and keep all parts together for the replacement in kit-yard.
+  const parts=A.parasolParts=[];
+  if(stats.parasol){
+    function batch(name,geometry,count){
+      const im=new T.InstancedMesh(geometry,MAT,count);
+      im.name=name;im.castShadow=im.receiveShadow=true;
+      im.userData.__pfDone=1;scene.add(im);parts.push(im);return im;
+    }
+    const count=stats.parasol;
+    const table=batch("detail-table",merge([cyl("#ddd",0,.72,0,.5,.04),cyl("#888",0,.36,0,.04,.72),cyl("#ccc",0,1.4,0,.025,1.4)]),count);
+    const shade=batch("detail-parasol",merge([part(CONE,"#fff",0,2.25,0,0,0,0,2.4,.55,2.4),cyl("#fff",0,2,0,1.2,.04)]),count);
+    const chair=batch("detail-chair",merge([box("#f5f5f5",0,.45,0,.4,.05,.4),
+      box("#f5f5f5",Math.cos(.4)*.18,.7,Math.sin(.4)*.18,.06,.45,.4,0,-.4,0),
+      box("#aaa",0,.225,0,.04,.45,.04)]),4*count);
+    let j=0;
+    rows.forEach((group,k)=>{
+      for(const [x,z,yaw] of group){
+        Q.setFromAxisAngle(Y,yaw);M.compose(V.set(x,G.standingHeight(x,z),z),Q,ONE);
+        table.setMatrixAt(j,M);shade.setMatrixAt(j,M);shade.setColorAt(j,colors[k]);
+        for(let i=0;i<4;i++){
+          const a=yaw-i*Math.PI/2,px=x+Math.cos(.4-a)*.85,pz=z+Math.sin(.4-a)*.85;
+          Q.setFromAxisAngle(Y,a);M.compose(V.set(px,G.standingHeight(px,pz),pz),Q,ONE);
+          chair.setMatrixAt(j*4+i,M);
+        }
+        j++;
+      }
+    });
+  }
+}
 
 /* 4) 게시판 포스터 (동아리 모집, 학생회, 스터디, 분실물) */
 {const POST=[["#ff6b6b","밴드 동아리","신입 부원 모집"],["#4ecdc4","스터디 구함","토익 900 목표"],["#ffd93d","학생회 선거","3월 둘째 주"],["#6c5ce7","분실물","에어팟 찾아요"],["#ff9f43","창업 경진대회","상금 500만"],["#1dd1a1","등산 동아리","관악산 정기산행"],["#ee5253","방 양도","녹두 원룸"],["#54a0ff","특강","AI와 미래"]];

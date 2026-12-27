@@ -130,4 +130,38 @@ const poly=[{x:1,y:2},{x:4,y:2},{x:1,y:5}];
 lots.pavedLots.push({x0:1,z0:2,x1:4,z1:5,pts:poly});
 assert(lots.API.isParkingApron(2,3)&&!lots.API.isParkingApron(3.8,4.8)&&!lots.API.isParkingApron(6,7));
 assert(!lots.API.isRoad,"keep traffic and navigation independent");
+// A table and four chairs share a heading. Each chair rests on its own patch of ground.
+{
+  const {A,G}=scene({custom(A,G){
+    G.FOODS=[12,37].map(x=>({x,z:28,nx:0,nz:1,c:[x,28],name:"cafe"}));
+  }});
+  const S=A.spots,parts=A.parasolParts;
+  const count=S.parasol.length;
+  assert.equal(count,6);
+  assert.equal(parts?.length,3,"three shared batches for all four canopy colours");
+  const [table,shade,chair]=parts;
+  assert.equal(shade.instanceColor.count,count);assert.equal(chair.count,count*4);
+  const at=(o,i)=>{
+    const m=new T.Matrix4();o.getMatrixAt(i,m);
+    return new T.Vector3().setFromMatrixPosition(m);
+  };
+  for(let i=0;i<count;i++){
+    const mid=at(table,i);
+    assert(mid.distanceTo(at(shade,i))<1e-5);
+    assert(Math.hypot(mid.x-S.parasol[i][0],mid.z-S.parasol[i][1])<1e-4);
+    for(let j=0;j<4;j++){
+      const p=at(chair,i*4+j);
+      assert(Math.abs(Math.hypot(p.x-mid.x,p.z-mid.z)-.85)<1e-4);
+      assert(Math.abs(p.y-G.standingHeight(p.x,p.z))<1e-4,"chair touches its own part of the slope");
+    }
+  }
+  const yard=read("kit-yard.js"),a=yard.indexOf("  const shades="),b=yard.indexOf("  const pots=",a);
+  assert(a>0&&b>a);
+  const swap=new Function("A","S","seat","SET","flip","veil",
+    "return (function*(){let n=0;"+yard.slice(a,b)+"return n;})()");
+  let delivered=0,commit;
+  const work=swap(A,S,(x,z)=>[x,z],{table(){delivered++;}},fn=>commit=fn,o=>o.visible=false);
+  for(const step of work)assert(parts.every(o=>o.visible));
+  assert.equal(delivered,count);commit();assert(parts.every(o=>!o.visible));
+}
 console.log("PASS signs, banners, kerb clearance, boarding space and delayed pavement");
