@@ -77,7 +77,25 @@ const imageData=b=>{const d=readTex(b);if(b.flip)flipRows(d,b.a.w,b.a.h);return 
 /* ───────── 캔버스 비우기와 되살리기 ───────── */
 const cans=[],ctxOf=new WeakMap(),held={m:new WeakMap(),size:0,has(c){return held.m.has(c);},get(c){return held.m.get(c);},set(c,h){held.m.set(c,h);held.size++;reg?.register(c,()=>{held.size=Math.max(0,held.size-1);},c);},delete(c){if(held.m.delete(c)){held.size--;reg?.unregister(c);}}};// held: 비운 캔버스
 const CP=HTMLCanvasElement.prototype,XP=CanvasRenderingContext2D.prototype,KEEP=["fillStyle","strokeStyle","font","textAlign","textBaseline","lineWidth","lineCap","lineJoin","miterLimit","globalAlpha","globalCompositeOperation","imageSmoothingEnabled","shadowColor","shadowBlur","shadowOffsetX","shadowOffsetY","filter","lineDashOffset","direction"];
-{const gc=CP.getContext;CP.getContext=function(k,...a){const x=gc.call(this,k,...a);if(x&&k==="2d"&&!ctxOf.has(this)){ctxOf.set(this,x);cans.push({r:new WeakRef(this),at:now(),n:0});}return x;};}
+// Storage can be unavailable for the lifetime of a tab. Do a bounded
+// cleanup on allocation even if cold() never gets a chance to run.
+let sweepCanvas=0;
+function forgetSketch(i){
+  const tail=cans.pop();
+  if(i<cans.length)cans[i]=tail;
+}
+function rememberSketch(c){
+  if(cans.length>=128){
+    for(let k=0;k<4;k++){
+      if(sweepCanvas>=cans.length)sweepCanvas=0;
+      const e=cans[sweepCanvas];
+      if(e.n>1||!e.r.deref())forgetSketch(sweepCanvas);
+      else sweepCanvas++;
+    }
+  }
+  cans.push({r:new WeakRef(c),at:now(),n:0});
+}
+{const gc=CP.getContext;CP.getContext=function(k,...a){const x=gc.call(this,k,...a);if(x&&k==="2d"&&!ctxOf.has(this)){ctxOf.set(this,x);rememberSketch(this);}return x;};}
 // 비운 동안에는 원형(prototype)을 덫으로 바꿔 둔다. 무엇이든 부르면 되살린 뒤 원래 함수로 넘긴다
 const trap=(proto,find,skip)=>{const o=Object.create(proto);for(const k of Object.getOwnPropertyNames(proto)){if(skip.includes(k))continue;const d=Object.getOwnPropertyDescriptor(proto,k);if(!d.configurable&&!d.writable)continue;
   if(d.get||d.set)Object.defineProperty(o,k,{configurable:true,get(){thaw(find(this),k);return d.get.call(this);},set(v){thaw(find(this),k);d.set?.call(this,v);}});
@@ -98,7 +116,7 @@ function cold(){
   if(!V.db||V.readOnly||coldBusy>=(fast&&!TIGHT?6:1)||TIGHT&&V.picture||!packOK||packing&&!fast||packing>14||!cans.length)return;
   for(let k=0;k<80&&cans.length;k++){
     const i=ci++%cans.length,e=cans[i],c=e.r.deref();
-    if(!c||e.n>1){cans.splice(i,1);continue;}
+    if(!c||e.n>1){forgetSketch(i);ci=i;continue;}
     if(held.has(c)||watching.has(c)||c.isConnected||c.__keep2d||now()-e.at<(fast||LEAN?6000:20000))continue;
     const area=c.width*c.height;
     if(area<65536||Math.max(c.width,c.height)>4096||TIGHT&&(area>1048576||!still()&&area>262144))continue;
