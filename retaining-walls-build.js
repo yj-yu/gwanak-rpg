@@ -94,9 +94,21 @@ function build(G){const t0=performance.now();const T=THREE,sH=(x,z)=>Roads.surfa
         const beam=(dy,h,off,c)=>cbox(mx+nx*off,y+dy,mz+nz*off,seg/steps+.04,h,.04,ang,c);
         beam(.47,.31,.08,STEEL);beam(.55,.05,.105,STEEL2);beam(.68,.05,.105,STEEL2);}
       into(MISC);
-      // 주차칸 선: 석축에 수직, 2.5m 간격, 5m 길이
-      if(i>=S.stallRun[0]&&i<S.stallRun[1])for(let s=1.2;s<seg-.4;s+=2.5){const f=s/seg,p0=[ia[0]+(ib[0]-ia[0])*f,ia[1]+(ib[1]-ia[1])*f],cx=p0[0]-nx*2.7;
-        cbox(cx,lv(cx)+.035,p0[1]-nz*2.7,5,.01,.12,ang+Math.PI/2,LINE);}
+    }
+    // Lay out one row across the wall joints. Restarting the spacing at each joint
+    // left a 1.7 m bay. Keep the paint parallel to the sloped parking surface.
+    if(S.stallRun){
+      const [a,b]=S.stallRun.map(i=>I[i]),v=sub(b,a),length=len(v);
+      const ux=v[0]/length,uz=v[1]/length,n=Math.floor((length-.24)/2.5);
+      const mark=(u,d)=>{
+        const x=a[0]+ux*u-uz*d*S.sgn;
+        return [x,lv(x)+.041,a[1]+uz*u+ux*d*S.sgn];
+      };
+      const ny=1/Math.hypot(1,S.slope),normal=[-S.slope*ny,ny,0];
+      for(let i=0;i<=n;i++){
+        const u=length/2+(i-n/2)*2.5,l=u-.06*S.sgn,r=u+.06*S.sgn;
+        cquad(mark(r,.2),mark(l,.2),mark(l,5.2),mark(r,5.2),normal,LINE);
+      }
     }
     // 아스팔트 주차면: 석축 안쪽 선과 건물 쪽 꼭짓점으로 닫은 다각형
     const poly=I.concat(S.close);const tri=T.ShapeUtils.triangulateShape(poly.map(p=>new T.Vector2(p[0],p[1])),[]);
