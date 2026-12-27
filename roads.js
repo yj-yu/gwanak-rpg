@@ -1492,7 +1492,9 @@ API.takeKerbs=name=>{
     kerbReaders.add(name);
     const rail=kerbReaders.has("rail")||window.KitRail?.off||window.KitRail?.failed||
       window.__bare||window.Kit?.off||qs.get("rail")==="0";
-    if(rail&&kerbReaders.has("queue"))KERBS=[];
+    const nature=kerbReaders.has("nature")||window.KitNature?.off||
+      window.__bare||window.Kit?.off||qs.get("kitnature")==="0";
+    if(rail&&nature&&kerbReaders.has("queue"))KERBS=[];
   }
   return list;
 };

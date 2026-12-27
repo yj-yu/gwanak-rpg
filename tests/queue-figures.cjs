@@ -53,6 +53,7 @@ function start(tier,accessory=false,legacy=false,walk=null){
     };
     G.standingHeight=(x,z)=>floor(x,z)+height;
     if(walk.startsWith("order")){
+      w.KitNature={off:true};
       rails=roadRows(w,strip);
       if(walk==="order-rail")rails();
       if(walk==="order-yield")rails(true);

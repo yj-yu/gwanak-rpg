@@ -137,8 +137,24 @@ const stale=(a,b,c,d,only)=>{for(const L of layers){if(only&&L.name!==only)conti
 API.block=P=>{const q=area(P,0);if(q)stale(...q);};API.litter=P=>{const q=area(P,4);if(q)stale(...q);};// 포장(심지 않음), 나무 밑 낙엽 바닥
 const FOOT=/^(footway|path|pedestrian|steps|cycleway|track)$/,LAWN=/^(grass|garden|village_green|park|meadow|flowerbed)$/,BAD=/^(water|pitch|swimming_pool|track|stadium|parking|parking_space|construction|square|playground|sand|bare_rock|rock)$/;
 function* ground(){let n=0;const D=G.D;
-  for(const [i,r] of D.r.entries()){if(r.tu||!r.p)continue;const p=r.displayPath||r.p,foot=FOOT.test(r.t),w=foot?(window.CampusWalkways?.width(r,i)||2.2)/2:0;
-    for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k];if(foot)into(PH,Math.min(a[0],b[0])-w-2,Math.min(a[1],b[1])-w-2,Math.max(a[0],b[0])+w+2,Math.max(a[1],b[1])+w+2,[a,b,w]);else into(RH,Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1]),[a,b,i,k]);if(++n%120===0)yield;}}
+  for(const [i,r] of D.r.entries()){if(r.tu||!r.p||!FOOT.test(r.t))continue;const p=r.displayPath||r.p,w=(window.CampusWalkways?.width(r,i)||2.2)/2;
+    for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k];into(PH,Math.min(a[0],b[0])-w-2,Math.min(a[1],b[1])-w-2,Math.max(a[0],b[0])+w+2,Math.max(a[1],b[1])+w+2,[a,b,w]);if(++n%120===0)yield;}}
+  // 표본 사이 실제 턱 위에서만 자리를 고른다. 먼 칸은 높이와 식생 부품을 아직 만들지 않는다.
+  const strips=R.takeKerbs?.("nature")||R.kerbs?.()||[];
+  for(const [kind,a] of strips)for(let i=6;i<a.length;i+=6){
+    if(++n%192===0)yield;
+    const u=a[i-6],v=a[i-5],h=h32(Math.round(u*10),Math.round(v*10),43);
+    const rate=(h&65535)/65536;
+    if(rate>.08*2.8)continue;
+    const dx=a[i]-u,dz=a[i+1]-v,len=Math.hypot(dx,dz);
+    if(len<.45||rate>.08*len)continue;
+    const t=.32+(h>>>16)*(.36/65536),top=a[i-2]+(a[i+4]-a[i-2])*t;
+    if(top<.12)continue;
+    const off=kind?.10:.135;
+    const x=u+dx*t+off*(a[i-4]+(a[i+2]-a[i-4])*t),z=v+dz*t+off*(a[i-3]+(a[i+3]-a[i-3])*t);
+    if(!inMap(x,z)||R.isRoad(x,z)||R.isCrosswalk(x,z))continue;
+    into(RH,x,z,x,z,[x,z,.05+top,Math.atan2(-dz,dx),h]);
+  }
   for(const r of D.hiking?.ways||[]){const p=(r.p||[]).map(q=>Array.isArray(q)?q:D.hiking.nodes[q]);for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k],w=(parseFloat(r.width)||{steps:1.6,path:1.4,track:2.7,service:4.6,footway:2.1,pedestrian:3.2,residential:5}[r.type]||1.4)/2;if(!a||!b)continue;into(PH,Math.min(a[0],b[0])-w-2,Math.min(a[1],b[1])-w-2,Math.max(a[0],b[0])+w+2,Math.max(a[1],b[1])+w+2,[a,b,w]);if(++n%120===0)yield;}}
   // 산속 물길(지도 밖)에는 심지 않고, 길과 만나는 곳에 디딤돌을 놓는다
   if(!FORD)FORD=new Group("fords");
@@ -236,11 +252,15 @@ function* feet(c,x0,z0,x1,z1){const seen=new Set();
       yield;}}}
 const doorNear=(b,x,z)=>{const d=b.door!=null&&G.NODES[b.door];return d&&Math.hypot(d[0]-x,d[1]-z)<4.5;};
 // 경계석 이음새: 차도 가장자리 선을 따라. 턱과 보도(또는 흙)가 만나는 자리
-function* curbs(c,x0,z0,x1,z1){const seen=new Set();
-  for(let i=Math.floor(x0/HC);i<=Math.floor((x1-.01)/HC);i++)for(let j=Math.floor(z0/HC);j<=Math.floor((z1-.01)/HC);j++)for(const S of RH.get(hk(i,j))||[]){if(seen.has(S))continue;seen.add(S);const [a,b,ri,k]=S,L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<2)continue;const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;
-    for(let s=.8,n=0;s<L-.6;s+=1.9,n++){const r=dice(ri*64+k,n,43);if(r()>.17)continue;const px=a[0]+ux*s,pz=a[1]+uz*s;if(px<x0-8||px>x1+8||pz<z0-8||pz>z1+8)continue;const q=R.roadAt(px,pz);if(!q)continue;const sd=r()<.5?-1:1,o=q.half+.14,x=px-uz*sd*(o-q.side*sd*q.dist),z=pz+ux*sd*(o-q.side*sd*q.dist);if(x<x0||x>=x1||z<z0||z>=z1||R.isRoad(x,z)||R.isCrosswalk(x,z)||G.buildingAt(x,z,.2))continue;
-      c.put("green","crack-weed",x,R.surfaceH(x,z)-.006,z,{yaw:Math.atan2(-uz,ux),s:[.8+.7*r(),.7+.6*r(),1],c:leafC(GREENS,r(),r()),far:Q.small*FK*(.45+.3*r())});}
-    yield;}}
+function* curbs(c,x0,z0,x1,z1){
+  let n=0;
+  for(const [x,z,rise,yaw,h] of near(RH,x0,z0)||[]){
+    if(++n%8===0)yield;
+    if(G.buildingAt(x,z,.2))continue;
+    const r=dice(h,0,43);
+    c.put("green","crack-weed",x,gy(x,z)+rise-.006,z,{yaw,s:[.8+.7*r(),.7+.6*r(),1],c:leafC(GREENS,r(),r()),far:Q.small*FK*(.45+.3*r())});
+  }
+}
 function* build(L,i,j,C){// 칸 하나: 자리를 다 정한 뒤 올린다
   const c=new Buffer(),s=L.step,x0=i*L.cell,z0=j*L.cell,x1=x0+L.cell,z1=z0+L.cell,cx=x0+L.cell/2,cz=z0+L.cell/2;const road=window.Forest?.roadAt;let nearRoad=true,n=0;
   if(!inMap(cx,cz)){nearRoad=false;for(let a=-2;a<=2&&!nearRoad;a++)for(let b=-2;b<=2;b++)if(PH.get(hk(Math.floor(cx/HC)+a,Math.floor(cz/HC)+b))){nearRoad=true;break;}}
@@ -385,7 +405,7 @@ function tick(){if(document.hidden)return;try{
   }catch(e){fail(e);}}
 API.stats=()=>{const k=Kit.stats?.()||{};return Object.assign({live:API.live,low:LOW,season,groups:groups.size,items:[...groups].reduce((a,g)=>a+g.g.n+g.n.n,0),jobs:left(),layers:layers.map(L=>[L.name,L.C.size]),mirrors:[...mirrors].map(([o,M])=>[o.name,o.count,M.map.size,M.vis]),trunks:TRUNK.size,green:k.families?.green,nature:k.families?.nature},ST);};
 API.zone=zone;API.refresh=()=>{for(const L of layers)L.x=1e9;};
-async function start(){const [a,b]=await Promise.all([Kit.load("green"),Kit.load("nature")]);if(!a||!b){API.off=true;settle(false);return;}
+async function start(){const [a,b]=await Promise.all([Kit.load("green"),Kit.load("nature")]);if(!a||!b){API.off=true;R.takeKerbs?.("nature");settle(false);return;}
   tune();season=seasonNow();API.live=true;settle(true);add((function*(){yield* ground();setInterval(tick,300);tick();yield* vines();})(),0,"ground");}
-(function wait(n){const g=window.__g,r=window.Roads;if(g&&g.scene&&g.B&&g.renderer&&r&&(r.ready||r.off)){G=g;R=r;if(r.off||!r.blocked||!r.groundHeight){API.off=true;settle(false);return;}start().catch(e=>{fail(e);API.off=true;settle(false);});}else if(n<900)setTimeout(()=>wait(n+1),300);else{API.off=true;settle(false);}})(0);
+(function wait(n){const g=window.__g,r=window.Roads;if(g&&g.scene&&g.B&&g.renderer&&r&&(r.ready||r.off)){G=g;R=r;if(r.off||!r.blocked||!r.groundHeight){API.off=true;settle(false);return;}start().catch(e=>{fail(e);API.off=true;R.takeKerbs?.("nature");settle(false);});}else if(n<900)setTimeout(()=>wait(n+1),300);else{API.off=true;settle(false);}})(0);
 })();
