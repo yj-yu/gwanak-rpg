@@ -27,7 +27,7 @@ function check(tier,mobile,webgl2) {
     location:{search:'?gfx='+tier}, URLSearchParams, console, performance:{now:()=>now},
     addEventListener(){}, matchMedia:()=>({matches:mobile}), setTimeout(){}, setInterval(fn,ms){if(ms===1000)tick=fn;}, fetch:()=>new Promise(()=>{}),
     __g:{scene, D:{bounds:[-64,-64,64,64],a:[],b:[],r:[]},hAt:()=>0,
-      renderer:{capabilities:{isWebGL2:webgl2,getMaxAnisotropy:()=>4}}}
+      renderer:{domElement:new EventTarget(),capabilities:{isWebGL2:webgl2,getMaxAnisotropy:()=>4}}}
   };
   ctx.window=ctx;
   vm.runInNewContext(woodland,ctx);
@@ -64,6 +64,30 @@ function check(tier,mobile,webgl2) {
   assert.equal(stats.tier,low?'low':tier);
   const sh={...T.ShaderLib.lambert,uniforms:{}};
   ground.material.onBeforeCompile(sh);
+  // The browser can return a live GL context while texture data is still
+  // being restored. Trail and ridge updates must wait for the game canvas.
+  const canopy=sh.uniforms.gwFM.value,img=canopy.image,bytes=img.data;
+  const before=canopy.version;
+  bytes.fill(192);
+  let reads=0;
+  Object.defineProperty(img,"data",{configurable:true,get(){reads++;return bytes;}});
+  ctx.__gwCtxLost=true;
+  ctx.Forest.carve([[-12,-12,7]]);
+  ctx.Forest.carve([[12,12,7]]);
+  assert.equal(reads,0,"the old GPU texture is unavailable");
+  assert.equal(canopy.version,before);
+  const fresh=new Uint8Array(bytes.length).fill(224);
+  Object.defineProperty(img,"data",{configurable:true,value:fresh});
+  ctx.__gwCtxLost=false;
+  const cv=ctx.__g.renderer.domElement;
+  cv.dispatchEvent(new Event("webglcontextrestored"));
+  assert.equal(canopy.version,before+1);
+  const green=(i,j)=>fresh[(j*16+i)*4+1];
+  assert.equal(green(6,6),0);assert.equal(green(9,9),0);assert.equal(green(0,0),224);
+  cv.dispatchEvent(new Event("webglcontextrestored"));
+  assert.equal(canopy.version,before+1);
+  ctx.Forest.carve([[4,-28,6]]);
+  assert.equal(canopy.version,before+2);assert.equal(green(8,4),0);
   const mask=sh.uniforms.gwFCm.value;
   assert.equal(mask.format,webgl2?T.RedFormat:T.LuminanceFormat);
   assert.equal(mask.image.data.length,16*16);

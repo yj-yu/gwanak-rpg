@@ -332,7 +332,8 @@ const FS_FOG=`
 /* 숲 지붕 파내기: 다른 모듈(trails.js 계곡 물줄기, 등산로)이 [x,z,r] 원 목록을 주면 그 둘레의 들어 올림(G)을 0 쪽으로 낮춘다.
    멀리서 볼 때 물과 길이 가짜 지붕 밑에 묻히지 않게. CAN.tex 가 아직 없으면 모아 두었다가 만들 때 적용. */
 const CARVE=[];API.carve=function(list){if(list&&list.length)CARVE.push(list);if(CAN.tex)applyCarve();};
-function applyCarve(){const tx=CAN.tex;if(!tx||!CARVE.length||!M.ok)return;const a=tx.image.data,W2=tx.image.width,H2=tx.image.height,C2=M.CS*2;
+// The recovery event reaches the canvas after the saved mask has been restored.
+function applyCarve(){const tx=CAN.tex;if(!tx||!CARVE.length||!M.ok||window.__gwCtxLost)return;const a=tx.image.data,W2=tx.image.width,H2=tx.image.height,C2=M.CS*2;
   for(const list of CARVE.splice(0))for(const q of list){const x=q[0],z=q[1],r=q[2]||4,R2=r+C2;
     const i0=Math.max(0,Math.floor((x-R2-M.X0)/C2)),i1=Math.min(W2-1,Math.ceil((x+R2-M.X0)/C2)),j0=Math.max(0,Math.floor((z-R2-M.Z0)/C2)),j1=Math.min(H2-1,Math.ceil((z+R2-M.Z0)/C2));
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const d=Math.hypot(M.X0+(i+.5)*C2-x,M.Z0+(j+.5)*C2-z),k=sstep(r,R2+C2*0.5,d),o=(j*W2+i)*4+1;if(k<1)a[o]=Math.min(a[o],Math.round(a[o]*k));}}
@@ -617,6 +618,7 @@ function install(G){if(!M.ok)buildMask(G.D,G.hAt,G.BASE||40);buildRidge(G);ridge
     texTick();
     const s=season();if(s!==ST.season){ST.season=s;canopySeason();ridgeSeason();}else if(CAN.U)canopySeason();
     clearOccupiedTrees(G);}catch(e){if(ST.errors++<5)console.warn("[forest]",e);}};
+  G.renderer.domElement?.addEventListener?.("webglcontextrestored",applyCarve);
   setInterval(tick,1000);tick();
   // 능선 나무 요철과 먼 동네는 첫 화면 뒤에 받는다(그리기 호출 2)
   if(!/^(0|off)$/.test(QS.get("horizon")||""))setTimeout(()=>{const js=document.createElement("script");js.src="mountain-horizon.js"+VERSION;js.onerror=()=>console.warn("[forest] mountain-horizon.js");document.head.appendChild(js);},navigator.webdriver?300:3500);
