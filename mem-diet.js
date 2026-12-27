@@ -324,13 +324,26 @@ const still=()=>window.DrawGate?.still?.()??true;
 let cursor=null,packing=0,packOK=null,early=0;
 /* 로딩 화면이 떠 있는 동안은 멈칫해도 보이지 않으니 정리를 크게 돌린다. index.html 의 settle 이 다 지은 뒤 __settling 을 켜고 API.left() 가 줄 때까지 기다렸다가 들여보낸다 */
 const boot=()=>{const l=document.getElementById("loading");return !!l&&!l.hidden;};let fast=false;
-API.left=()=>{let n=foldQ.length+folding+packing;for(const r of recs){const t=r.t.deref();if(!t||r.done||r.wait||r.busy)continue;const d=t.source?.data;if(R.properties.get(t).__webglTexture||packOK&&t.version&&live(d)&&!Array.isArray(d)&&d.width*d.height>=16384)n++;}return n;};
+// Without a writable backup the original must stay in memory. On a small
+// device let DrawGate upload unseen textures as they enter the view.
+const prefetch=()=>!TIGHT||V.db&&!V.readOnly;
+API.left=()=>{
+  let n=foldQ.length+folding+packing;
+  const cold=packOK&&prefetch();
+  for(const r of recs){
+    const t=r.t.deref();if(!t||r.done||r.wait||r.busy)continue;
+    if(R.properties.get(t).__webglTexture){n++;continue;}
+    if(!cold||!t.version)continue;
+    const d=t.source?.data;if(live(d)&&!Array.isArray(d)&&d.width*d.height>=16384)n++;
+  }
+  return n;
+};
 const QUIET=2500,linear=t=>t.magFilter===T.LinearFilter;
 function look(r){
   const t=r.t.deref();if(!t){recs.delete(r);return;}if(r.done||r.wait||t.isVideoTexture||t.isRenderTargetTexture||t.isCompressedTexture||t.isCubeTexture)return;
   if(now()-r.at<(fast?1200:QUIET))return;const p=R.properties.get(t),tex=p&&p.__webglTexture;
   // 아직 화면에 나온 적 없는 그림: 한가할 때 미리 올린다. 원본을 비울 수 있고, 처음 보일 때 멈칫하지 않는다
-  if(!tex){if(calm<8&&!LEAN&&!fast||early>0&&!fast||!t.version)return;if(fast&&packing>=10)return;const d=t.source.data;if(!live(d)||Array.isArray(d)||d.complete===false||!(d.width*d.height>=16384)||t.isDepthTexture)return;if(!packOK&&(!LEAN||Math.max(d.width,d.height)<=512))return;/* 압축도 못 하고 줄지도 않는 그림은 미리 올려도 덜 쓰지 않는다 */if(d.width*d.height>1048576&&calm>8&&!still())return;early=3;R.initTexture(t);ST.early=(ST.early||0)+1;return;}
+  if(!tex){if(!prefetch()||calm<8&&!LEAN&&!fast||early>0&&!fast||!t.version)return;if(fast&&packing>=10)return;const d=t.source.data;if(!live(d)||Array.isArray(d)||d.complete===false||!(d.width*d.height>=16384)||t.isDepthTexture)return;if(!packOK&&(!LEAN||Math.max(d.width,d.height)<=512))return;/* 압축도 못 하고 줄지도 않는 그림은 미리 올려도 덜 쓰지 않는다 */if(d.width*d.height>1048576&&calm>8&&!still())return;early=3;R.initTexture(t);ST.early=(ST.early||0)+1;return;}
   if(p.__version!==t.version)return;
   if(on("tex")&&packOK===null&&now()<9e4)return;// 압축할 수 있는지 아직 시험 중이면 기다린다. 먼저 끝난 것으로 치면 그 그림은 끝내 압축되지 않는다
   const a=alloc.get(tex);r.tex=tex;if(!a){r.done=true;return;}
