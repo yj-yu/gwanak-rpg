@@ -100,7 +100,23 @@ function wbeam(P,road,o={}){if(!o.keep&&window.Survey?.mask&&P.some(p=>gone(p[0]
    L: [x,윗선 높이,z] 들(벽 바깥 면), out: 바깥 쪽 단위 벡터 [x,z] 를 주는 함수(i), foot(x,z): 바깥 땅 높이 */
 const SKIN={liner:[["skin-liner"],2,2.4],form:[["skin-form"],1.8,2.4],stone:[["stone-a","stone-b","stone-c"],1.7,1.7],block:[["block-geo"],1.8,2],
   rubble:[["rubble-a","rubble-b","rubble-c"],2,1.6],brick:[["skin-brick"],1.6,1.2],plain:[["skin-plain"],2.4,2.4],diamond:[["skin-diamond"],2,1],ashlar:[["ashlar-a","ashlar-b"],2,1.16]};
-function along(L){const s=[0];for(let i=1;i<L.length;i++)s.push(s[i-1]+dist(L[i-1],L[i]));return {len:s[s.length-1],at(d){let i=1;while(i<L.length-1&&s[i]<d)i++;return mix(L[i-1],L[i],Math.max(0,Math.min(1,(d-s[i-1])/((s[i]-s[i-1])||1))));}};}
+function along(L){
+  const s=[0];
+  for(let i=1;i<L.length;i++)s.push(s[i-1]+dist(L[i-1],L[i]));
+  return {len:s[s.length-1],at(d){
+    const i=endOfSpan(s,d);
+    return mix(L[i-1],L[i],Math.max(0,Math.min(1,(d-s[i-1])/((s[i]-s[i-1])||1))));
+  }};
+}
+// First segment ending at d or later, even when two endpoints coincide.
+function endOfSpan(s,d){
+  let lo=1,hi=s.length-1;
+  while(lo<hi){
+    const mid=(lo+hi)>>1;
+    if(s[mid]<d)lo=mid+1;else hi=mid;
+  }
+  return lo;
+}
 const turn=(p,q,r)=>{const d=Math.atan2(r[2]-q[2],r[0]-q[0])-Math.atan2(q[2]-p[2],q[0]-p[0]);return Math.abs(Math.atan2(Math.sin(d),Math.cos(d)));};
 function face(kind,L,sgn,foot,o={}){let a=0;for(let i=1;i<L.length;i++)if(i===L.length-1||turn(L[i-1],L[i],L[i+1])>.44){skins(kind,L.slice(a,i+1),sgn,foot,o);a=i;}}// 25도 넘게 꺾인 모서리에서는 판을 끊는다
 // 판은 곧으므로 굽은 벽이 판 밖으로 불룩한 만큼 이음 자리를 바깥으로 밀고, 윗선이 처진 만큼 내린다
