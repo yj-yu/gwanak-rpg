@@ -40,10 +40,9 @@ function inspect(){
   for(let j=0;j<2;j++){
     api.scan();for(let i=0;api.stats().busy&&i<1500;i++)advance();
   }
-  function frame(z){
+  function frame(z,steps=9){
     camera.position.z=z;camera.updateMatrixWorld();panes.update(g,false);
-    // Distant objects refresh every eight views.
-    for(let i=0;i<9;i++)renderer.render(scene,camera);
+    for(let i=0;i<steps;i++)renderer.render(scene,camera);
     return renderer.info.render.triangles;
   }
   const close=frame(20),batched=walls.filter(o=>o.layers.__veiled).length;
@@ -56,8 +55,8 @@ function inspect(){
   sign.userData.noBatch=true;sign.position.z=1;parents[0].add(sign);
   renderer.render(scene,camera);const attached=renderer.info.render.triangles;
   parents[0].remove(sign);sign.geometry.dispose();
-  scene.remove(parents[0]);const half=frame(125);
-  scene.add(parents[0]);const back=frame(125),rebuilt=frame(20);
+  scene.remove(parents[0]);const half=frame(125,1);
+  scene.add(parents[0]);const back=frame(125,1),rebuilt=frame(20);
   return {nearFirst,close,batched,far,again,released,left,asleep,attached,half,back,rebuilt,
     gl:renderer.getContext().getError(),error:api.fail||api.err?.message};
 }

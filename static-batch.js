@@ -269,6 +269,21 @@ function tick(){
 let seen=new WeakMap(),last=new WeakMap(),counted=new WeakSet(),scanning=false;
 // 사람, 버스, 지나가는 차, 주인공: 잠깐 서 있어도 묶지 않는다
 function movers(){const s=new Set(),put=o=>{if(o?.isObject3D)s.add(o);};try{put(G.P?.obj);for(const n of G.npcs||[])put(n.obj);for(const b of G.buses||[])put(b.mesh);for(const t of window.ASSETS?.traffic||[])put(t.o||t.mesh);for(const v of window.Vehicles?.list||[])put(v.obj||v.mesh);}catch(e){}return s;}
+// Only objects that have contributed to a batch need immediate updates
+// when a building or an entire parent is detached, moved or reattached.
+let members=new WeakSet();
+function remember(o){for(;o&&o!==G.scene&&!members.has(o);o=o.parent)members.add(o);}
+function relink(o,up){
+  const r=seen.get(o);if(r?.parts)r.vis=up;
+  for(const q of o.children)if(members.has(q))relink(q,up&&q.visible!==false);
+}
+const send=T.Object3D.prototype.dispatchEvent;
+T.Object3D.prototype.dispatchEvent=function(e){
+  if((e.type==="removed"||e.type==="added")&&members.has(this)){
+    remember(this.parent);relink(this,shown(this));
+  }
+  return send.call(this,e);
+};
 function* scan(){
   const skip=movers();
   const found=new Map(),stack=[G.scene];let n=0;
@@ -312,7 +327,7 @@ function* scan(){
     for(const [o,s,c,gi] of part){let r=seen.get(o);if(!r){r=record(o);seen.set(o,r);}const it=new Item(r,s,c,gi);r.parts.push(it);it.g=g;g.items.push(it);}
     groups.set(g.key,g);made.push(g);}
   for(const g of made){try{yield* g.build();root.add(g.mesh);g.ready=true;}catch(e){console.warn("[static-batch]",e);API.fail=String(e.stack);g.failed=true;}yield;}
-  for(const g of made)for(const it of g.items){const r=it.r;if(r.can!==undefined)continue;r.can=!r.dead&&r.parts.every(p=>p.g.ready)&&still(r)&&matches(r);if(r.can)meshes.add(r);else r.dead=true;}
+  for(const g of made)for(const it of g.items){const r=it.r;if(r.can!==undefined)continue;r.can=!r.dead&&r.parts.every(p=>p.g.ready)&&still(r)&&matches(r);if(r.can){meshes.add(r);remember(r.o);r.vis=shown(r.o);}else r.dead=true;}
   API.groups=[...groups.values()];sx=1e9;
 }
 function pump(){
@@ -374,7 +389,7 @@ function start(){
       if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.userData.noBatch||!g?.isBufferGeometry||released.has(g))return;
       released.add(g);g.dispose();
     });
-    seen=new WeakMap();last=new WeakMap();MD=null;
+    seen=new WeakMap();last=new WeakMap();members=new WeakSet();MD=null;
   });
   R.domElement.addEventListener("webglcontextrestored",()=>{
     connect();API._at=0;API.off=false;
