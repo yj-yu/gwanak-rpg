@@ -1,0 +1,71 @@
+// node tests/roadside-clearance.cjs
+// Check the shipped placements against the surveyed roads, including
+// asphalt outside the one-metre mask. Do not reject lane markers or gates.
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),zlib=require("node:zlib");
+const read=f=>require("../dressing/"+f+".json");
+const kits=new Map();
+function box(f,id){
+  if(!kits.has(f)){
+    const bytes=zlib.gunzipSync(fs.readFileSync(require.resolve("../kit/"+f+".kit.gz")));
+    kits.set(f,JSON.parse(bytes.toString("utf8",8,8+bytes.readUInt32LE(4))).parts);
+  }
+  return kits.get(f).find(v=>v.id===id).box;
+}
+(async()=>{
+  const w=await require("./_campus.cjs")({low:true}),R=w.Roads;
+  assert.ok(R.ready,"road build did not finish");
+  const list=[],errors=[];
+  function check(zone,family,id,count){
+    const rows=read(zone).kit[family][id],src=read("src/"+zone).kit.filter(r=>r[0]===id);
+    assert.equal(rows.length,count,zone+" "+id);
+    assert.deepEqual(rows.map(a=>a.slice(0,3)),src.map(([,x,z,yaw])=>[Math.round(x*10),Math.round(z*10),yaw]));
+    const b=box(family,id);
+    for(const [X,Z,deg] of rows){
+      const x=X/10,z=Z/10,a=Math.PI-deg*Math.PI/180,s=Math.sin(a),c=Math.cos(a);
+      const key=zone+" "+id+" "+x+","+z;
+      if(R.isRoad(x,z)||R.isCrosswalk(x,z)||w.__g.buildingAt(x,z,.2))errors.push(key+" blocked");
+      const points=[];
+      // Both edges and centre, along the full width of the part.
+      for(let i=0;i<=Math.ceil((b[3]-b[0])*8);i++){
+        const u=Math.min(b[3],b[0]+i/8);
+        for(const v of [b[2],0,b[5]])points.push([x+u*c+v*s,z-u*s+v*c]);
+      }
+      list.push({key,x,z,points});
+    }
+    return rows;
+  }
+  check("z13","street","sign-dong",2);
+  check("z13","rail","edge-rock",6);
+  check("z14","street-more","lamp-globe4",3);
+  const posts=check("z14","street-more","banner-post",3),spans=check("z14","street-more","banner-span",2);
+  for(const [i,[x,z]] of spans.entries()){
+    const [a,b]=posts.slice(i,i+2);
+    if(Math.abs(Math.hypot(a[0]-b[0],a[1]-b[1])-68)>.15||x*2!==a[0]+b[0]||z*2!==a[1]+b[1])
+      errors.push("banner "+i+" not centred between 6.8 m supports");
+  }
+  let triangles=0;
+  R._dbg.root.traverse(m=>{
+    if(!m.isMesh||m.name!=="roads-asphalt")return;
+    const g=m.geometry,p=g.attributes.position,idx=g.index?.array;
+    for(let k=0;k<(idx?.length??p.count);k+=3){
+      const a=idx?idx[k]:k,b=idx?idx[k+1]:k+1,c=idx?idx[k+2]:k+2;
+      const x=p.getX(a),z=p.getZ(a),u=p.getX(b)-x,v=p.getZ(b)-z,U=p.getX(c)-x,V=p.getZ(c)-z;
+      const det=u*V-v*U;
+      if(Math.abs(det)<1e-9)continue;
+      triangles++;
+      const lx=x+Math.min(0,u,U)-4,hx=x+Math.max(0,u,U)+4,lz=z+Math.min(0,v,V)-4,hz=z+Math.max(0,v,V)+4;
+      for(const o of list){
+        if(o.hit||o.x<lx||o.x>hx||o.z<lz||o.z>hz)continue;
+        for(const [X,Z] of o.points){
+          const s=((X-x)*V-(Z-z)*U)/det,t=((Z-z)*u-(X-x)*v)/det;
+          if(s>=0&&t>=0&&s+t<=1){o.hit=true;errors.push(o.key+" on asphalt");break;}
+        }
+      }
+    }
+  });
+  assert.ok(triangles>0,"asphalt missing");
+  assert.ok(!errors.length,errors.join("\n"));
+  console.log("PASS",list.length,"placements,",triangles,"asphalt triangles");
+})().catch(e=>{console.error(e);process.exitCode=1;});
