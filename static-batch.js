@@ -331,7 +331,7 @@ function* scan(){
   API.groups=[...groups.values()];sx=1e9;
 }
 function pump(){
-  if(!jobs.length||busy)return;busy=true;{const t=performance.now(),gap=t-(API._at||t);API._at=t;const l=document.getElementById("loading");API._boot=!!l&&!l.hidden;API._until=t+(API.slice||(API._boot?26:Math.max(SLICE,Math.min(14,gap*.1))));}/* 느린 기기일수록 묶기 전 두 벌을 오래 들고 있게 되므로 프레임 길이의 1할까지 쓴다 */
+  if(!jobs.length||busy||gl.isContextLost())return;busy=true;{const t=performance.now(),gap=t-(API._at||t);API._at=t;const l=document.getElementById("loading");API._boot=!!l&&!l.hidden;API._until=t+(API.slice||(API._boot?26:Math.max(SLICE,Math.min(14,gap*.1))));}/* 느린 기기일수록 묶기 전 두 벌을 오래 들고 있게 되므로 프레임 길이의 1할까지 쓴다 */
   try{for(;;){const j=jobs[0],s=j.next();if(s.done){jobs.shift();scanning=false;if(!jobs.length)break;}if(s.value==="wait"||performance.now()>API._until||s.value===undefined&&!API._boot)break;}}catch(e){console.warn("[static-batch]",e);jobs.shift();scanning=false;}
   gl.bindBuffer(COPY,null);busy=false;
 }

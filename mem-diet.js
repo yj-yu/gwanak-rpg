@@ -41,12 +41,13 @@ if(on("tex")||on("canvas")||on("geo")){
       else bufOf.delete(d);
     }
   };
+  const track=(ctx,key,info)=>{const tex=ctx.getParameter(key);if(tex)alloc.set(tex,info);};
   const s2=C2.texStorage2D,s3=C2.texStorage3D,okF=f=>f===0x8058||f===0x8C43;
   // 압축할 만한 그림은 나중에 형식을 바꿀 수 있게 texImage 로 자리를 잡는다
-  C2.texStorage2D=function(t,n,f,w,h){const big=t===0x0DE1&&w*h>=16384;if(!big||!okF(f)||!isMain(this)||this.getParameter(0x88EF)){s2.call(this,t,n,f,w,h);if(big)alloc.set(this.getParameter(0x8069),{t,n,f,w,h,d:1,fixed:true});return;}
-    for(let l=0;l<n;l++)this.texImage2D(t,l,f,sz(w,l),sz(h,l),0,0x1908,0x1401,null);alloc.set(this.getParameter(0x8069),{t,n,f,w,h,d:1});};
-  C2.texStorage3D=function(t,n,f,w,h,d){if(t!==0x8C1A||!okF(f)||w*h<16384||!isMain(this)){s3.call(this,t,n,f,w,h,d);if(t===0x8C1A&&w*h>=16384)alloc.set(this.getParameter(0x8C1D),{t,n,f,w,h,d,fixed:true});return;}
-    for(let l=0;l<n;l++)this.texImage3D(t,l,f,sz(w,l),sz(h,l),d,0,0x1908,0x1401,null);alloc.set(this.getParameter(0x8C1D),{t,n,f,w,h,d});};
+  C2.texStorage2D=function(t,n,f,w,h){const big=t===0x0DE1&&w*h>=16384;if(!big||!okF(f)||!isMain(this)||this.getParameter(0x88EF)){s2.call(this,t,n,f,w,h);if(big)track(this,0x8069,{t,n,f,w,h,d:1,fixed:true});return;}
+    for(let l=0;l<n;l++)this.texImage2D(t,l,f,sz(w,l),sz(h,l),0,0x1908,0x1401,null);track(this,0x8069,{t,n,f,w,h,d:1});};
+  C2.texStorage3D=function(t,n,f,w,h,d){if(t!==0x8C1A||!okF(f)||w*h<16384||!isMain(this)){s3.call(this,t,n,f,w,h,d);if(t===0x8C1A&&w*h>=16384)track(this,0x8C1D,{t,n,f,w,h,d,fixed:true});return;}
+    for(let l=0;l<n;l++)this.texImage3D(t,l,f,sz(w,l),sz(h,l),d,0,0x1908,0x1401,null);track(this,0x8C1D,{t,n,f,w,h,d});};
   // 비워 둔 캔버스를 올리려 하면 먼저 되살린다
   for(const k of ["texImage2D","texSubImage2D"]){const o=C2[k];C2[k]=function(...a){const s=a[a.length-1];if(held.size&&s&&typeof s==="object"&&held.has(s))thaw(s,"upload");return o.apply(this,a);};}
   // 놓아 준 원본이 기대고 있는 동안은 지우지 않는다. 그 물체가 사라지면 그때 지운다

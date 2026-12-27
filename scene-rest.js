@@ -46,6 +46,8 @@ function idle(o){// 아래까지 모두 묶음이 대신 그리는 고정 메시
 // 셋으로 나눈다: 그릴 것(short), 숨은 것(hid: 다시 켜지면 그 프레임에 바로 다시 나눈다), 묶음이 대신 그리는 것(left)
 function shorten(s){const f=s.children,a=[],b=[],h=[];for(let i=0;i<f.length;i++){const o=f[i];if(o.isLight||o.isCamera)a.push(o);else if(o.visible===false)h.push(o);else if(idle(o)){o.__sleepAt=API.frame;b.push(o);}else a.push(o);}s.__short=a;s.__left=b;s.__hid=h;s.__at=API.frame;s.__n=f.length;s.__last=f[f.length-1];API.left=b.length;API.kept=a.length;API.hidden=h.length;}
 class Renderer extends B{constructor(p){super(p);const inner=this.render;this.render=function(s,c){
+  // A scheduled pass can run after the device stops but before the loss event.
+  if(this.getContext().isContextLost()||window.__gwCtxLost&&this.domElement.id==="c")return;
   if(API.main!==c||c.layers.__view!==true||!s.isScene||s.__full)return inner.call(this,s,c);
   const f=s.children;
   // 묶음이 대신 그리는 것이 움직였으면 이번 프레임부터 스스로 그리게 한다(첫 줄 물체는 매 프레임, 그 아래는 여덟 프레임에 한 번 본다)
