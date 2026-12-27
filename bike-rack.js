@@ -151,7 +151,7 @@ function at(x,z){
 /* ───────── 바닥 표시 ───────── */
 // Fitted footprints for rows whose surveyed centre or end crosses traffic.
 // Anchor each correction to this revision of shared-parking.json. Keep x,z
-// unchanged for the map, returns and rental checks.
+// unchanged for returns and rental checks.
 // [original x, z, display x, z, yaw in degrees, width, depth, optional hoop spacing]
 const BAYS={
   p22:[6.2,540.2,7.88,536.84,88.1,2.56,1.86],
@@ -313,10 +313,23 @@ function vehMesh(kind,max){
 /* ───────── 부품 상자로 그리기 ─────────
    yard 는 kit-yard.js 가 넘겨주는 도구: face(x,z) 가까운 벽을 보는 방향, park(종류,x,z,yaw) 탈것 하나, rack(x,z,yaw,{...}) 거치대 줄.
    park 와 rack 은 {x,z,show(bool)} 을 돌려준다. 거치대에는 공유 자전거 옆에 개인 자전거도 섞어 세운다 */
-let Y=null;
+let Y=null,ownRack=false;
+// Fallback vehicle batches own their flattened geometry and material.
+// AssetLib models and the street material are shared with other objects.
+function retireFallback(){
+  if(!rackIM)return;
+  clearInterval(timer);timer=0;
+  for(const im of [rackIM,bikeIM,ebIM,shIM])if(im){
+    im.removeFromParent();im.dispose();
+    if(im!==rackIM||ownRack)im.geometry.dispose();
+    if(im!==rackIM)im.material.dispose();
+  }
+  rackIM=bikeIM=ebIM=shIM=null;
+  PLACED.length=0;
+}
 const COVER={r38:0x4d8a68,r39:0x4d8a68,r40:0x4d8a68,r46:0x9fb0b8,r54:0x9fb0b8,r73:0x9fb0b8,r52:0x8c979d};// 지붕 있는 거치대(로드뷰와 OSM 기록): 933동 녹색 덮개, 902동 차양
 API.kit=function*(yard){
-  Y=yard;
+  Y=yard;retireFallback();
   for(const sp of SPOTS){
     const st=stock(sp),R=seeded(hash(sp.id)+29),[cx,cz]=sp._c||(sp._c=clearAt(sp.x,sp.z)),yaw=sp._yaw=sp._bay?sp._bay[4]*Math.PI/180:yard.face(cx,cz);
     sp._v=[];
@@ -360,6 +373,8 @@ function props(old){
   // 거치대 모양은 street-props.js 의 스테인리스 U자관을 쓰고, 꺼져 있으면 예전 모델을 받는다
   const SP=window.StreetProps;
   Promise.all([SP?{id:"props",geometry:SP.shapes.rack(),material:SP.material}:AL.get("bike_rack")]).then(([ra])=>{
+    if(Y){if(SP)ra.geometry.dispose();return;}
+    ownRack=!!SP;
     const im=new TH.InstancedMesh(ra.geometry,ra.material,RACK_MAX);im.name="bikeRack:"+ra.id;im.count=0;
     im.instanceMatrix.setUsage(TH.DynamicDrawUsage);im.userData.__pfDone=1;im.frustumCulled=false;G.scene.add(im);
     rackIM=im;
