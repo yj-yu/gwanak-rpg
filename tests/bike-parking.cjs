@@ -5,13 +5,13 @@
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
 const src=fs.readFileSync(require.resolve("../bike-rack.js"),"utf8");
 const points=require("../shared-parking.json").spots;
-const ids=["p02","p21","p27","r31","r43","r66","r72"];
+const ids=["p02","p21","p27","r31","r43","r66","r72","r38","r39","r40","r48","r54","r56","r63"];
 // Run the actual rack, slot and wall filters. Skip unrelated furniture and GPU uploads.
 function makeYard(ctx){
   const source=fs.readFileSync(require.resolve("../kit-yard.js"),"utf8");
   const placed=ctx.drawn=[];
   ctx.batch={
-    put(id,x,y,z,o){return placed.push({id,x,y,z,yaw:o.yaw,hidden:false})-1;},
+    put(id,x,y,z,o){return placed.push({id,x,y,z,yaw:o.yaw,size:o.size,hidden:false})-1;},
     hide(index,hidden){placed[index].hidden=hidden;}
   };
   const end=source.indexOf("boot().catch");
@@ -21,7 +21,7 @@ function makeYard(ctx){
     G=window.__g;R=window.Roads;
     FIX=window.fixes;
     for(const [id] of Object.values(RENT))OWN[id]="rackVehicles";
-    B.rackVehicles=window.batch;
+    OWN["rack-roof"]="rackVehicles";B.rackVehicles=window.batch;
     for(const _ of index()){}
   })();`,ctx);
   return ctx.KitYard;
@@ -66,6 +66,15 @@ async function check(w,kit,id,late=false){
   if(kit){
     const yard=makeYard(ctx);
     for(const _ of api.kit(yard)){}
+    if(["r38","r39","r40","r54"].includes(id)){
+      const roof=ctx.drawn.find(o=>o.id==="rack-roof"&&Math.hypot(o.x-centre.x,o.z-centre.z)<.2);
+      assert(roof,id+" keep canopy over the rack");
+      const c=Math.cos(roof.yaw),s=Math.sin(roof.yaw);
+      for(let i=-10;i<=10;i++)for(const v of [-.91,.1,1.053]){
+        const u=i*(roof.size[0]*.5+.06)/10,x=roof.x+c*u+s*v,z=roof.z-s*u+c*v;
+        assert(!G.buildingAt(x,z,0)&&!R.isRoad(x,z)&&!R.isCrosswalk(x,z),id+" canopy hits road or building");
+      }
+    }
   }
   function parked(){
     if(kit)return sp._v.filter(v=>!v.away).map(v=>{
