@@ -14,7 +14,8 @@ if(API.off)return;
 const COPY=0x8F37;// 정점 배열(VAO) 상태를 건드리지 않고 올리는 자리(COPY_WRITE_BUFFER)
 const BYTES=1.2e6,SLICE=3,MINITEMS=2,MAXV=window.__isMobile?1.5e6:5e6;// 한 번에 올리는 바이트, 한 번에 쓰는 ms, 묶음이 되는 최소 개수
 class Veiled extends T.Layers{get __veiled(){return true;}test(l){return l.__view?false:super.test(l);}}
-class OnlyView extends T.Layers{test(l){return !!l.__view;}}
+// hide: 이번 프레임 화면에 하나도 안 걸리는 묶음. three 는 화면 목록을 만들 때 먼저 묻고 그림자에서 다시 물으므로 첫 물음에만 빠져 그림자는 남는다
+class OnlyView extends T.Layers{test(l){if(!l.__view)return false;if(this.hide){this.hide=false;return false;}return true;}}
 const base=T.Mesh.prototype,proto=T.Material.prototype,seen=new WeakMap(),meshes=new Set(),groups=new Map();
 let G=null,R=null,gl=null,MD=null,root=null,serial=0,jobs=[],busy=false,frame=0;
 const AR=a=>window.MemDiet?MemDiet.peek(a):a.array;// 놓아 준 배열(mem-diet.js)을 되살리지 않고 종류와 길이만
@@ -92,6 +93,8 @@ function depthFor(tex,form){
   d.onBeforeCompile=sh=>{sh.uniforms.sbTex=tex;sh.vertexShader=intoVertex(sh.vertexShader,form);};d.customProgramCacheKey=()=>"sbdepth2"+form;return d;
 }
 const _s=new T.Sphere(),_v=new T.Vector3(),_m=new T.Matrix4(),_n=new T.Matrix3(),_P=new Float64Array(24);
+function planes(cam){_m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);const M=_m.elements;let np=0;
+  for(const [s,a] of [[1,0],[-1,0],[1,1],[-1,1],[1,2],[-1,2]]){const A=M[3]+s*M[a],B=M[7]+s*M[4+a],C=M[11]+s*M[8+a],D=M[15]+s*M[12+a],l=Math.hypot(A,B,C)||1;_P[np++]=A/l;_P[np++]=B/l;_P[np++]=C/l;_P[np++]=D/l;}}
 class BatchMesh extends T.Mesh{
   constructor(g){super(g.geo,g.mat);this.g=g;this.name="static-batch";this.frustumCulled=false;this.matrixAutoUpdate=false;this.castShadow=g.items.some(i=>i.r.o.castShadow);this.receiveShadow=g.receive;this.renderOrder=g.order0-(g.src.transparent?.25:0);this.customDepthMaterial=g.depth;this.layers=new OnlyView();this.userData.__pfDone=1;}
   raycast(){}
@@ -165,7 +168,7 @@ class Group{
       if(sun&&this.mesh.castShadow){const d=this.depth,m=this.src;d.side=m.shadowSide??[1,0,2][m.side];d.alphaTest=m.alphaTest;d.map=m.map;R.setRenderTarget(sun.shadow.map);this.mesh.material=d;R.compile(tmp,G.camera,G.scene);this.mesh.material=this.mat;}
     }catch(e){}finally{this.mesh.material=this.mat;R.setRenderTarget(before);}
     const prog=()=>R.properties.get(this.mat).currentProgram;for(let i=0;i<400&&prog()&&prog().isReady&&!prog().isReady();i++)yield "wait";
-    this.mesh.layers=new OnlyView();
+    this.mesh.layers=new OnlyView();this.mesh.layers.hide=false;
     // 처음 그리는 프레임에 그림을 몰아 올리지 않게 한 장씩 미리 올린다
     for(const k in this.src){const t=this.src[k],d=t&&t.isTexture&&t.version&&!t.isRenderTargetTexture&&t.source?.data;if(!d||d.complete===false||R.properties.get(t).__version===t.version)continue;yield;try{R.initTexture(t);}catch(e){}yield;}
   }
@@ -177,8 +180,7 @@ class Group{
   }
   /* 보이는 물체만 골라 그리기 목록을 만든다 */
   pick(cam,L,shadow){
-    _m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);const M=_m.elements;let np=0;
-    for(const [s,a] of [[1,0],[-1,0],[1,1],[-1,1],[1,2],[-1,2]]){const A=M[3]+s*M[a],B=M[7]+s*M[4+a],C=M[11]+s*M[8+a],D=M[15]+s*M[12+a],l=Math.hypot(A,B,C)||1;_P[np++]=A/l;_P[np++]=B/l;_P[np++]=C/l;_P[np++]=D/l;}
+    planes(cam);
     let n=0,tri=0;const I=this.order||this.items;
     for(let i=0;i<I.length;i++){const it=I[i],r=it.r;if(!r.on||!r.vis||shadow&&!r.o.castShadow)continue;const s=r.ball;let out=false;
       for(let j=0;j<24;j+=4)if(_P[j]*s.x+_P[j+1]*s.y+_P[j+2]*s.z+_P[j+3]<-s.r){out=true;break;}if(out)continue;
@@ -240,6 +242,7 @@ function tick(){
     if(r.on){if(!r.vis)continue;if(!still(r)){veil(r,false);r.moved=(r.moved||0)+1;if(r.moved>1)r.dead=true;}else if(!same(r))veil(r,false);}
     else if(r.can&&still(r)&&o.geometry===r.g&&o.material===r.mat&&(r.g.index?.version||0)===r.iv&&o.layers===r.own)veil(r,true);}
   if((frame&3)===0)sweep();
+  {const c=G.camera;c.updateMatrixWorld();planes(c);for(const g of API.groups){const l=g.mesh?.layers;if(!g.ready||l?.hide===undefined)continue;let any=false;for(const it of g.items){const q=it.r;if(!q.on||!q.vis)continue;const s=q.ball;let out=false;for(let j=0;j<24;j+=4)if(_P[j]*s.x+_P[j+1]*s.y+_P[j+2]*s.z+_P[j+3]<-s.r){out=true;break;}if(!out){any=true;break;}}l.hide=!any;}}
   if(Math.hypot(ex-sx,ez-sz)>6){sx=ex;sz=ez;for(const g of API.groups)if(g.ready)g.sort(ex,ez);}
 }
 /* ───────── 묶을 것 찾기 ───────── */
@@ -268,7 +271,7 @@ function* scan(){
   let saved=0;for(const f of found.values())saved+=f.list.length-1;if(saved<(API.groups.length?12:4))return;
   const made=[];
   const lots=[];// 가까운 것끼리 6만 5천 점 아래로 나눈다: 인덱스가 반으로 줄고, 한 덩이가 통째로 화면 밖이면 그리지 않는다
-  for(const [k,f] of found){const est=l=>Math.min(l[2],l[0].geometry.attributes.position.count);let n=0;for(const l of f.list)n+=est(l);if(n<=65535){lots.push([k,f,f.list]);continue;}
+  for(const [k,f] of found){const est=l=>Math.min(l[2],l[0].geometry.attributes.position.count);let n=0;for(const l of f.list)n+=est(l);if(n<=(window.__lean?65535:4e5)){lots.push([k,f,f.list]);continue;}
     const at=l=>{const e=l[0].matrixWorld.elements,b=l[0].geometry.boundingSphere?.center||_v.set(0,0,0);return Math.floor((e[0]*b.x+e[8]*b.z+e[12])/220)*1e4+Math.floor((e[2]*b.x+e[10]*b.z+e[14])/220);},P=f.list.map(l=>[at(l),l]).sort((a,b)=>a[0]-b[0]);
     let L=[],m=0;for(const [,l] of P){const e=est(l);if(L.length&&m+e>65535){lots.push([k,f,L]);L=[];m=0;}L.push(l);m+=e;}if(L.length)lots.push([k,f,L]);}
   for(const [k,f,part] of lots){let q=0;while(groups.has(k+"#"+q))q++;const g=new Group(k+"#"+q,f.mat,f.names,f.receive,f.order);g.hook=f.hook;
