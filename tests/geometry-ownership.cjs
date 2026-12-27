@@ -10,8 +10,10 @@ function part(start,end){
 }
 const d=new Function("pako",`
   "use strict";
-  const API={},window={pako,CompressionStream},ST={geo:0},on=()=>true,now=()=>0;
-  const bufOf=new WeakMap(),slim=new WeakMap(),seenA=new WeakMap(),uploaded=()=>null,reg=null;
+  const API={},window={pako,CompressionStream},ST={geo:0,wake:0},on=()=>true,now=()=>time;
+  let time=0,round=1,arrB=0;
+  const LEAN=true,T={StaticDrawUsage:35044},gl={isContextLost:()=>false},note=()=>{};
+  const bufOf=new WeakMap(),slim=new WeakMap(),seenA=new WeakMap(),uploaded=v=>bufOf.get(v),reg=null;
   let resident=new WeakSet(),completed;
   const fast=false,QS=new URLSearchParams();
   // Use the game's worker code and byte transform. Only the message transport
@@ -25,12 +27,15 @@ const d=new Function("pako",`
     postMessage(data){this.handle({data});}
     terminate(){}
   }
-  ${part("function slimA(","const req=")}
-  V.db={};
-  ${part("function keepA(","function letA(")}
-  ${part("let folding=","function lookA(")}
+  ${part("function wakeA(","for(const P of [BA,IB]")}
+  ${part("function unpackA(","const req=")}
+  const tx={objectStore:()=>({put(){}})};
+  V.db={transaction:()=>tx};
+  ${part("function keepA(","/* 그래픽이 되살아날 때")}
+  ${part("let folding=","API.adopt=")}
   ${part("API.adopt=","\n/*")}
-  return {fold:(o,v)=>new Promise(done=>{completed=done;fold(o,v);}),slim,pend,adopt:API.adopt,lose:()=>{resident=new WeakSet();}};
+  const scan=o=>{bufOf.set(o.array,{});lookA(o,2000,false);time+=5000;round++;lookA(o,2000,false);};
+  return {scan,ST,flush:()=>{flushV();tx.oncomplete();},fold:(o,v)=>new Promise(done=>{completed=done;fold(o,v);}),slim,pend,adopt:API.adopt,lose:()=>{resident=new WeakSet();}};
 `)(require("../vendor/pako-inflate.min.js"));
 const attr=()=>({array:Float32Array.from({length:49152},(_,i)=>(i&15)/16),version:0});
 const offer=(a,read)=>d.adopt({attributes:{position:a}},{position:read});
@@ -44,6 +49,28 @@ const invalid=()=>{throw Error("read from retired buffer");};
   const backup=d.slim.get(a);assert(backup);
   offer(a,invalid);
   assert.deepEqual(backup.read(),before,"the compressed copy must survive adoption");
+  const disk=attr();offer(disk,invalid);d.flush();
+  const key=d.slim.get(disk).key;
+  assert.deepEqual(disk.array,before);
+  offer(disk,invalid);
+  assert.equal(d.slim.get(disk).key,key,"unchanged vertices reuse their stored copy");
+  disk.array=before.slice();disk.array[20]=57;offer(disk,invalid);
+  assert(d.pend.has(disk),"the replacement needs its own backup");
+  d.flush();assert.notEqual(d.slim.get(disk).key,key);
+  // An equal-size replacement may have the same version. Force the
+  // cold read path without relying on the timing of the garbage collector.
+  const road=attr(),exact=road.array.slice();
+  await d.fold(road,road.array);
+  for(let i=0;i<3;i++){
+    const s=d.slim.get(road);assert(s?.packed);
+    s.ref={deref:()=>undefined};
+    assert.deepEqual(road.array,exact);
+    d.scan(road);
+  }
+  const changed=exact.slice();changed[20]=57;
+  road.array=changed;d.scan(road);
+  assert(!d.slim.has(road),"a replacement must never reuse a different array's compressed copy");
+  assert(d.ST.foldTo>=0&&d.ST.fold>=0,"revisiting the same building must not double-count decompression");
   const b=attr();offer(b,invalid);
   const pending=d.pend.get(b);assert(pending);
   d.lose();assert(!pending.how(),"an upload from a lost context cannot discard the original");

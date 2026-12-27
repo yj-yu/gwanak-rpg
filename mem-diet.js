@@ -158,10 +158,20 @@ function look(r){
 /* ───────── 정점 배열 놓기 ───────── */
 const slim=new WeakMap(),seenA=new WeakMap();// slim: 놓아 준 속성 {n,K,bytes,read,drop}
 const BA=T.BufferAttribute.prototype,IB=T.InterleavedBuffer.prototype,COPY=0x8F36;
-function wakeA(o){const s=slim.get(o);if(!s)return;slim.delete(o);let v=s.ref.deref();if(!v&&gl.isContextLost()){slim.set(o,s);return new s.K(s.n);}/* 끊긴 동안에는 빈 배열로 넘기고, 되살아날 때 백업에서 채운다 */if(!v){ST.wake++;ST.wakeB=(ST.wakeB||0)+s.bytes;note("vertex");v=s.read();}ST.geo-=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,writable:true,value:v});s.drop?.();const q=seenA.get(o);if(q){q.at=now();q.hot=(q.hot||0)+1;}return v;}
+function wakeA(o){const s=slim.get(o);if(!s)return;slim.delete(o);let v=s.ref.deref();if(!v&&gl.isContextLost()){slim.set(o,s);return new s.K(s.n);}/* 끊긴 동안에는 빈 배열로 넘기고, 되살아날 때 백업에서 채운다 */if(!v){ST.wake++;ST.wakeB=(ST.wakeB||0)+s.bytes;note("vertex");v=s.read();}unpackA(o,s,v);ST.geo-=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,writable:true,value:v});s.drop?.();const q=seenA.get(o);if(q){q.at=now();q.hot=(q.hot||0)+1;}return v;}
 for(const P of [BA,IB]){const d=Object.getOwnPropertyDescriptor(P,"needsUpdate");Object.defineProperty(P,"needsUpdate",{configurable:true,enumerable:d.enumerable,get(){return undefined;},set(v){if(v===true&&slim.has(this))wakeA(this);d.set.call(this,v);}});}
 const readBuf=(buf,at,n,K)=>{const o=new K(n);gl.bindBuffer(COPY,buf);gl.getBufferSubData(COPY,at,o);gl.bindBuffer(COPY,null);return o;};
-function slimA(o,read,drop){const v=o.array,s={ref:new WeakRef(v),n:v.length,K:v.constructor,bytes:v.byteLength,read,drop};slim.set(o,s);ST.geo+=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,get(){return wakeA(this);},set(x){slim.delete(this);ST.geo-=s.bytes;s.drop?.();Object.defineProperty(this,"array",{configurable:true,enumerable:true,writable:true,value:x});}});
+// Reuse a cold copy only for the exact typed array that was read. A new
+// array on the same attribute can have the very same length and version.
+function unpackA(o,s,v){
+  if(s.key&&v)kept0.set(v,s.key);
+  if(!s.packed)return;
+  ST.fold-=s.bytes;ST.foldTo-=s.packed;
+  if(LEAN&&v)zOf.set(v,{read:s.read,ver:o.version,bytes:s.packed});
+}
+function slimA(o,read,drop,packed=0){const v=o.array,s={ref:new WeakRef(v),n:v.length,K:v.constructor,bytes:v.byteLength,read,drop,packed};slim.set(o,s);
+  if(packed){ST.fold=(ST.fold||0)+s.bytes;ST.foldTo=(ST.foldTo||0)+packed;}
+  ST.geo+=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,get(){return wakeA(this);},set(x){slim.delete(this);unpackA(this,s);ST.geo-=s.bytes;s.drop?.();Object.defineProperty(this,"array",{configurable:true,enumerable:true,writable:true,value:x});}});
   if(drop&&reg)reg.register(o,drop);}
 /* ───────── 백업: 기기 저장소에 다 적힌 배열만 놓는다 ───────── */
 const SMALL=4096,SID=Date.now()+"-"+Math.floor(Math.random()*1e6),V={db:null,q:[],b:0,busy:false,open:true,loose:0,n:0,bytes:0,err:null,back:0,bad:0},pend=new Map(),kept0=new WeakMap(),all=new Set();
@@ -173,7 +183,7 @@ async function openV(){
   let last=null;try{last=sessionStorage.getItem("gwanak.geosid");sessionStorage.setItem("gwanak.geosid",SID);}catch(x){}
   const s=db.transaction("g","readwrite").objectStore("g"),c=s.openKeyCursor();c.onsuccess=()=>{const k=c.result;if(!k)return;const id=String(k.key).split("/")[0];if(id===last||Date.now()-parseInt(id)>864e5)s.delete(k.key);k.continue();};V.db=db;}
 function keepA(o,v,how){// how(): 놓기 직전에 부르는 {read,drop}
-  if(!V.db){if(!V.open&&window.__lean){const h=how();if(h){V.loose++;slimA(o,h.read,h.drop);}}return;}const had=kept0.get(o);if(had&&had.ver===o.version&&had.n===v.length){const h=how();if(h)letA(o,h,had);return;}
+  if(!V.db){if(!V.open&&window.__lean){const h=how();if(h){V.loose++;slimA(o,h.read,h.drop);}}return;}const had=kept0.get(v);if(had&&had.ver===o.version&&had.n===v.length){const h=how();if(h)letA(o,h,had);return;}
   const j=pend.get(o);if(j){if(j!==1)j.how=how;return;}/* 1: 지금 접는 중(fold). 다 접히면 거기서 놓는다 */pend.set(o,{how,v,ver:o.version});V.q.push(o);V.b+=v.byteLength;}
 function letA(o,h,k){slimA(o,h.read,h.drop);slim.get(o).key=k;all.add(new WeakRef(o));}
 function flushV(){// 몇 개씩 묶어 한 번에 적는다. 부르는 순간 복사되므로 한 번에 1MB 안팎만
@@ -181,16 +191,16 @@ function flushV(){// 몇 개씩 묶어 한 번에 적는다. 부르는 순간 �
   try{tx=V.db.transaction("g","readwrite");const s=tx.objectStore("g");
     while(V.q.length&&b<(window.__isMobile?6e5:2e6)&&L.length<60){const o=V.q.shift(),j=pend.get(o);V.b-=j.v.byteLength;if(o.array!==j.v||o.version!==j.ver){pend.delete(o);continue;}const key=SID+"/"+(++V.n);b+=j.v.byteLength;s.put(j.v.byteLength===j.v.buffer.byteLength?j.v:j.v.slice(),key);L.push([o,j,key]);}
   }catch(e){V.err=String(e);V.db=null;for(const [o] of L)pend.delete(o);V.busy=false;return;}
-  const end=ok=>{V.busy=false;for(const [o,j,key] of L){pend.delete(o);if(!ok||gl.isContextLost()||slim.has(o)||o.array!==j.v||o.version!==j.ver)continue;const h=j.how();if(!h)continue;const k={key,ver:j.ver,n:j.v.length,sum:QS.has("dietlog")?crc(j.v):0};kept0.set(o,k);V.bytes+=j.v.byteLength;letA(o,h,k);}};
+  const end=ok=>{V.busy=false;for(const [o,j,key] of L){pend.delete(o);if(!ok||gl.isContextLost()||slim.has(o)||o.array!==j.v||o.version!==j.ver)continue;const h=j.how();if(!h)continue;const k={key,ver:j.ver,n:j.v.length,sum:QS.has("dietlog")?crc(j.v):0};kept0.set(j.v,k);V.bytes+=j.v.byteLength;letA(o,h,k);}};
   tx.oncomplete=()=>end(true);tx.onabort=tx.onerror=()=>{V.err=String(tx.error);V.db=null;/* 저장소가 찼거나 막힘: 더는 놓지 않는다 */end(false);};}
 /* 그래픽이 되살아날 때: three 와 다른 모듈이 다시 올리기 전에 놓아 준 배열을 모두 채워 놓고 알린다 */
 /* 점검용: 놓아 준 배열을 그림칩에서 읽은 것이 백업과 같은지 물체마다 견준다(?dietlog=1 일 때만 합이 있다) */
 API.verify=()=>{const bad=[],seen=new Set();let n=0;G.scene.traverse(m=>{const g=m.geometry;if(!g?.attributes)return;for(const k of [...Object.keys(g.attributes),"index"]){const a=k==="index"?g.index:g.attributes[k],o=a?.isInterleavedBufferAttribute?a.data:a,s=o&&slim.get(o);if(!s||!s.key?.sum||seen.has(o))continue;seen.add(o);n++;let c=0;try{c=crc(s.read());}catch(e){c=String(e);}if(c!==s.key.sum){let p=m,t=[];while(p&&p!==G.scene){t.push(p.name||p.type);p=p.parent;}bad.push([t.join("<"),k,s.n,s.K.name,s.drop?"own":"batch"]);}}});return {n,bad};};
 let filling=false,filled=false;
 async function refill(cv){
-  const L=[];for(const w of all){const o=w.deref(),s=o&&slim.get(o);if(s)L.push([o,s]);}all.clear();
+  const L=[];for(const w of all){const o=w.deref(),s=o&&slim.get(o);if(s&&!s.packed)L.push([o,s]);}all.clear();
   if(L.length&&V.db)try{for(let i=0;i<L.length;i+=200){const st=V.db.transaction("g").objectStore("g"),P=L.slice(i,i+200).map(([o,s])=>{const v=s.ref.deref();return v||!s.key?v:req(st.get(s.key.key));});const R0=await Promise.all(P);
-      R0.forEach((v,k)=>{const [o,s]=L[i+k];if(!v||v.length!==s.n){V.bad++;return;}if(slim.get(o)!==s)return;if(s.key?.sum&&crc(v)!==s.key.sum)V.bad++;slim.delete(o);ST.geo-=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,writable:true,value:v});const q=seenA.get(o);if(q){q.at=now();q.hot=0;}V.back++;});}
+      R0.forEach((v,k)=>{const [o,s]=L[i+k];if(!v||v.length!==s.n){V.bad++;return;}if(slim.get(o)!==s)return;if(s.key?.sum&&crc(v)!==s.key.sum)V.bad++;if(s.key)kept0.set(v,s.key);slim.delete(o);ST.geo-=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,writable:true,value:v});const q=seenA.get(o);if(q){q.at=now();q.hot=0;}V.back++;});}
   }catch(e){V.err=String(e);V.bad++;}
   // 캔버스와 그림
   if(V.db)try{const load=k=>req(V.db.transaction("g").objectStore("g").get(k));
@@ -226,14 +236,19 @@ function squash(){// 바이트를 자리별로 모아 앞 값과의 차로 바�
     const z=await new Response(new Blob([d]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer();postMessage({id,z},[z]);}catch(x){postMessage({id,err:String(x)});}}}
 function hand(){if(worker!==null)return worker;try{const u=URL.createObjectURL(new Blob(["("+squash+")()"],{type:"text/javascript"}));worker=new Worker(u);worker.onmessage=e=>{const f=jobs.get(e.data.id);jobs.delete(e.data.id);f?.(e.data);};worker.onerror=e=>{ST.foldErr="worker "+(e.message||"");worker=false;for(const f of jobs.values())f({err:"worker"});jobs.clear();};}catch(x){worker=false;ST.foldErr=String(x);}return worker;}
 // 풀기 함수는 따로 만든다. fold 안에서 만들면 같은 자리의 원본 배열(v)까지 물고 있어 하나도 놓이지 않는다
-const LOG=QS.has("dietlog");function proof(v,z,n,K,B){const a=opener(z,n,K,B)();ST.unfold--;ST.fold+=a.byteLength;ST.foldTo+=z.length;ST[a.every((x,i)=>Object.is(x,v[i])||x!==x&&v[i]!==v[i])?"same":"differ"]=(ST[a.every((x,i)=>Object.is(x,v[i])||x!==x&&v[i]!==v[i])?"same":"differ"]||0)+1;}// ?dietlog=1: 접은 것을 펴 원본과 견준다
-function opener(z,n,K,B){return ()=>{const e=pako.inflate(z),u=new K(n),t=new Uint8Array(u.buffer);for(let b=0;b<B;b++){const at=b*n;let prev=0;for(let i=0,j=b;i<n;i++,j+=B){prev=prev+e[at+i]&255;t[j]=prev;}}ST.unfold=(ST.unfold||0)+1;ST.fold-=u.byteLength;ST.foldTo-=z.length;return u;};}
+const LOG=QS.has("dietlog");
+function proof(v,z,n,K,B){
+  const a=opener(z,n,K,B)();ST.unfold--;
+  const k=a.every((x,i)=>Object.is(x,v[i]))?"same":"differ";
+  ST[k]=(ST[k]||0)+1;
+}
+function opener(z,n,K,B){return ()=>{const e=pako.inflate(z),u=new K(n),t=new Uint8Array(u.buffer);for(let b=0;b<B;b++){const at=b*n;let prev=0;for(let i=0,j=b;i<n;i++,j+=B){prev=prev+e[at+i]&255;t[j]=prev;}}ST.unfold=(ST.unfold||0)+1;return u;};}
 /* 못 지운 버퍼: 한 번 읽어 접어 두고 지운다. 읽는 동안 그림칩을 기다리므로 멈춰 섰을 때는 바로, 달릴 때는 드문드문 */
 let easeAt=0;function ease(){
   if(!stuck.length||!hand()||beat-easeAt<(still()?2:20))return;easeAt=beat;let left=still()?6e5:1.5e5;
   while(stuck.length&&left>0){const b=stuck.shift(),o=b.o.deref(),s=o&&slim.get(o);if(!b.dead||!s||!s.drop||pend.has(o))continue;
     const n=s.n,K=s.K,B=K.BYTES_PER_ELEMENT;left-=s.bytes;let v=null;try{v=s.read();}catch(e){continue;}if(!v||v.length!==n)continue;const id=++jobN;folding++;foldB+=s.bytes;sent+=s.bytes;
-    jobs.set(id,r=>{folding--;foldB-=s.bytes;if(!r.err&&slim.get(o)===s&&s.drop){const z=new Uint8Array(r.z),d=s.drop;if(LOG)proof(v,z,n,K,B);s.read=opener(z,n,K,B);s.drop=null;s.packed=true;ST.fold=(ST.fold||0)+s.bytes;ST.foldTo=(ST.foldTo||0)+z.length;zOf.set(o,{read:s.read,ver:o.version,n});ST.eased=(ST.eased||0)+s.bytes;d();}tidy();foldNext();});
+    jobs.set(id,r=>{folding--;foldB-=s.bytes;if(!r.err&&slim.get(o)===s&&s.drop){const z=new Uint8Array(r.z),d=s.drop;if(LOG)proof(v,z,n,K,B);s.read=opener(z,n,K,B);s.drop=null;s.packed=z.length;ST.fold=(ST.fold||0)+s.bytes;ST.foldTo=(ST.foldTo||0)+z.length;ST.eased=(ST.eased||0)+s.bytes;d();}tidy();foldNext();});
     const c=v.buffer.slice(v.byteOffset,v.byteOffset+v.byteLength);worker.postMessage({id,b:c,B},[c]);}}
 const tidy=()=>{if(!folding&&worker){worker.terminate();worker=null;sent=0;}};
 function fold(o,v){
@@ -241,14 +256,13 @@ function fold(o,v){
   const ver=o.version,n=v.length,K=v.constructor,B=v.BYTES_PER_ELEMENT,size=v.byteLength,id=++jobN;folding++;foldB+=size;sent+=size;pend.set(o,1);
   jobs.set(id,r=>{folding--;foldB-=size;pend.delete(o);if(!r.err&&!slim.has(o)&&o.array===v&&o.version===ver){const buf=uploaded(v),z=new Uint8Array(r.z);
       if(buf&&gl.isBuffer(buf));else if(z.length>size*.75){const q=seenA.get(o);if(q)q.hot=9;}
-      else{ST.fold=(ST.fold||0)+size;ST.foldTo=(ST.foldTo||0)+z.length;
-        if(LOG)proof(v,z,n,K,B);const read=opener(z,n,K,B);zOf.set(o,{read,ver,n});slimA(o,read,null);slim.get(o).packed=true;}}
+      else{if(LOG)proof(v,z,n,K,B);slimA(o,opener(z,n,K,B),null,z.length);}}
     else if(r.err)ST.foldErr=r.err;foldNext();
     // 작업자가 쓰고 버린 배열은 그쪽에서 언제 치워질지 모른다. 12MB 를 넘기거나 할 일이 없으면 작업자를 통째로 끈다(다음 일에 새로 켠다)
     tidy();});
   const c=v.buffer.slice(v.byteOffset,v.byteOffset+size);worker.postMessage({id,b:c,B},[c]);}
 function lookA(a,age,rough){
-  if(!a||a.isGLBufferAttribute)return;const o=a.isInterleavedBufferAttribute?a.data:a;if(o.__mr!==round&&!slim.has(o)&&o.array){o.__mr=round;arrB+=o.array.byteLength||0;}if(slim.has(o)||o.usage!==T.StaticDrawUsage&&o.usage!==undefined)return;const v=o.array;if(!v||!v.buffer||v.byteLength<SMALL||pend.has(o))return;
+  if(!a||a.isGLBufferAttribute)return;const o=a.isInterleavedBufferAttribute?a.data:a;if(o.__mr!==round&&!slim.has(o)&&o.array){o.__mr=round;arrB+=o.array.byteLength||0;if(LEAN)arrB+=zOf.get(o.array)?.bytes||0;}if(slim.has(o)||o.usage!==T.StaticDrawUsage&&o.usage!==undefined)return;const v=o.array;if(!v||!v.buffer||v.byteLength<SMALL||pend.has(o))return;
   let q=seenA.get(o);if(!q){seenA.set(o,{v:o.version,at:now(),n:0});return;}if(q.v!==o.version){q.v=o.version;q.at=now();q.n++;return;}
   if(now()-q.at<age||q.n>3||(q.hot||0)>3)return;
   const buf=uploaded(v);
@@ -259,8 +273,8 @@ function lookA(a,age,rough){
     return;
   }
   if(rough&&now()-q.at<(LEAN?15000:1e9))return;
-  const z=LEAN&&zOf.get(o);
-  if(z&&z.ver===o.version&&z.n===v.length){slimA(o,z.read,null);slim.get(o).packed=true;return;}
+  const z=LEAN&&zOf.get(v);
+  if(z&&z.ver===o.version){slimA(o,z.read,null,z.bytes);return;}
   const n=v.length,K=v.constructor;
   keepA(o,v,()=>uploaded(v)===buf&&gl.isBuffer(buf)&&bufferHandle(o,buf,n,K));
 }
@@ -295,7 +309,7 @@ const owner=new WeakMap(),shared=new WeakSet(),V3=T&&new T.Vector3();let offN=0;
 function unload(o,g){
   let up=0,ok=true;for(const k of [...Object.keys(g.attributes),"index"]){const a=k==="index"?g.index:g.attributes[k];if(!a)continue;if(a.isGLBufferAttribute||a.isInterleavedBufferAttribute){ok=false;continue;}
     const w=owner.get(a);if(!w)owner.set(a,g);else if(w!==g){shared.add(w);shared.add(g);}
-    const s=slim.get(a);if(s?s.drop||!zOf.has(a):a.array&&a.array.byteLength>65536)ok=false;}
+    const s=slim.get(a);if(s?!s.packed:a.array&&a.array.byteLength>65536)ok=false;}
   if(!ok||round<4||offN>=6||shared.has(g)||g.__seen===undefined||g.__off===g.__seen||now()-g.__seen<20000||!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!o.frustumCulled||!g.boundingSphere||!window.DrawGate?.forget)return;
   V3.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);const c=G.camera.position;if(Math.hypot(V3.x-c.x,V3.z-c.z)-g.boundingSphere.radius*2<200)return;
   g.__off=g.__seen;offN++;ST.off=(ST.off||0)+1;DrawGate.forget(g);o.__gk=null;g.dispose();}
