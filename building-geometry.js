@@ -437,6 +437,10 @@
     // The provisional span includes the downhill plinth. h is the registered
     // height above the reference level, H includes the exposed plinth.
     const profile = {fl:entry.floors, h:entry.height, H:entry.height+(high-low)*base};
+    if(source.d==="153" && hAt && source.p?.length>=3 && (!south || south==="1" || south.split(",").includes("153"))){
+      const datum=perimeterGrade(source.p,hAt);
+      if(Number.isFinite(datum))profile.H=entry.height+datum-low;
+    }
     if (hAt && (source.d === '301' || source.d === '302')) {
       const parts = window.EngTowers?.previewMassing?.(source.d, hAt, low+profile.H);
       if (parts?.length && parts.every(m=>m.top>low)) {

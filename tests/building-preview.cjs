@@ -141,6 +141,11 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
     const r=register[b.dong];
     assert.ok(r && r.height && r.floors);
     assert.equal(b.fl,r.floors);
+    if(raw.d==='153'){
+      assert.equal(b.fl,5);
+      close(b.h,23.58);
+      close(b.top,geometry.perimeterGrade(raw.p,terrain)+23.58);
+    }
     if(raw.d==='151'){
       // The register gives 16 m. For the cantilever, follow the 17.5 m
       // exterior described by Lamberts and used by the detailed MoA mesh.

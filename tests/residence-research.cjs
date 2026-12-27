@@ -119,12 +119,20 @@ function inspect() {
   const path=[272.45+.434*10,-596.07+.901*10],wall=[path[0]+.901*1.56,path[1]-.434*1.56];
   const passage=!g.buildingAt(...frontBio.at(frontBio.w*.47,-1.5))&&g.buildingAt(...rear)===bio&&g.buildingAt(...post)===bio;
   const pathWalk=!g.buildingAt(...path)&&g.buildingAt(...wall)===bio;
-  const homes=["80","80-1","81","901","903","904","906","915","916","918","921","922","923","924","925","926","932","934","935","940","941","942","943","946"];
+  const woo=byKey("153"),front153=frame(woo,3);
+  const grade153=BuildingGeometry.perimeterGrade(woo.p,Roads.groundHeight);
+  // The east edge runs south. At eye level a pier meets the mapped outline,
+  // then the glass falls back, without moving the roof as details load.
+  const bay153=front153.w/4;
+  const wu=[.05,.54,1.05,1.54,2.05,2.54,3.05,3.54].map(f=>
+    hit(woo,front153.at(f*bay153,-2),grade153+2.65,[front153.n[0],0,front153.n[1]])?.distance);
+  const hall153={fl:woo.fl,rise:woo.top-grade153,depth:wu,openings:ZoneSouth.windows.buildings["153"]};
+  const homes=["80","80-1","81","153","901","903","904","906","915","916","918","921","922","923","924","925","926","932","934","935","940","941","942","943","946"];
   const built=new Set(ZoneSouth.built.map(b=>b.key));
   const absent=homes.filter(key=>!built.has(key));
   const northPath=[722.528,-128.94],insideNorth=[726.9,-128.94];
   const path922=!g.buildingAt(...northPath)&&g.buildingAt(...insideNorth)===byKey("922");
-  return {absent,doorSight,doorClear,rails,path922,canopy,plaza,stairs,drive,apron,driveCover,ramp,trunks,thresholdGap,panel,headroom,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
+  return {absent,hall153,doorSight,doorClear,rails,path922,canopy,plaza,stairs,drive,apron,driveCover,ramp,trunks,thresholdGap,panel,headroom,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
     lobbyHit,lobbyEntry:!g.buildingAt(...outside)&&g.buildingAt(...inside)===dorm,
     lg:!!lg&&laneReadable&&last&&!g.buildingAt(...last)&&network.length>2,inclines};
 }
@@ -142,6 +150,10 @@ function inspect() {
       const m=await page.evaluate(inspect);
       console.log(quality,JSON.stringify(m));
       assert.deepEqual(m.absent,[],"the residence and research buildings must install their custom meshes");
+      const hall=m.hall153;
+      assert.ok(hall.fl===5&&Math.abs(hall.rise-23.58)<.01,"153 rises five floors above its perimeter grade");
+      assert.ok(hall.depth.every((d,i)=>Math.abs(d-(i%2?2.65:2))<.02),"153 recessed lobby alternates with four street piers");
+      assert.equal(hall.openings,96,"153 reuses the near-only frames on all four upper floors");
       assert.ok(m.path922,"the 922 north-wing street camera is on the walk outside a solid wall");
       assert.ok(m.canopy.every(Number.isFinite)&&Math.max(...m.canopy)-Math.min(...m.canopy)>1.0,"945's canopy curves in elevation");
       assert.ok(m.plaza.every(v=>v.error<.025&&v.clearance>-.04),"945's paved approach coincides with the walkable surface above terrain");

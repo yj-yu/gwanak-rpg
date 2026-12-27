@@ -533,6 +533,42 @@ function details(F,Tm,b,key,P,y,top){
     }
   }
 }
+// 153동 우정원. 경영대 쪽에서 보이는 밝은 기둥과 두세 칸씩 묶인 녹색 창.
+// 층수와 높이는 건축물대장, 창 폭과 깊이는 학교 사진 대조 기록으로 추정했다.
+function woojeongHall(F,Tm,P,ground,S){
+  const base=window.BuildingGeometry.perimeterGrade(P,gh),top=base+S.registeredHeight;
+  const first=base+5.16,fh=(top-.68-first)/(S.fl-1),wall=TL.WHITE_END;
+  let count=0;
+  for(let i=0;i<P.length;i++){
+    const a=P[i],b=P[(i+1)%P.length],n=outN(a,b,P),side=streetFacade(F,Tm,a,b,n);
+    const w=side.w,bays=Math.max(1,Math.round(w/5.6)),narrow=w/bays<4.8;
+    // 경영대 쪽 보도에서 서쪽으로 약 2.7 m 내려간다. 기둥 사이마다 기단 높이만 낮춘다.
+    const span=w/bays,jamb=span*.106;
+    const tile=narrow?window.CampusFacades60?.wallTile("132",TL.BGP,TL)
+      :window.CampusFacades60?.wallTile("82",TL.MTL,TL);
+    for(let k=0;k<bays;k++){
+      const l=k*span,r=l+span,grade=gh(...side.at(l+span/2));
+      const plinth=base+clamp(Math.round((grade-base)*2)*.5,-1.5,1),lo=Math.min(ground-.60,plinth-.30);
+      side.panel(l,r,lo,plinth-lo,0,TL.STNb);
+      policyWindows(F,Tm,side,n,l,r,plinth,first-plinth,1,wall,{
+        glass:GLASS_START+1,width:.71,sill:.25,head:first-plinth-.39,depth:.65,
+        verticals:narrow?[.5]:[1/3,2/3],horizontals:[.76],trim:TR.LG
+      });
+      // 위층 창틀은 기존 두 칸과 세 칸 창을 함께 쓰고 가까이 올 때만 입체로 올린다.
+      if(k===0)side.panel(0,jamb,first,(S.fl-1)*fh,0,wall);
+      side.panel(r-jamb,Math.min(w,r+jamb),first,(S.fl-1)*fh,0,wall);
+      for(let floor=1;floor<S.fl;floor++){
+        side.panel(l+jamb,r-jamb,first+(floor-1)*fh,fh,0,tile??TL.WTE);
+      }
+    }
+    count+=bays*S.fl;
+  }
+  ring(Tm,P,.19,first-.34,first+.08,TR.W);
+  flat(Tm,P,top-.68,S.roofT);
+  ring(Tm,P,.09,top-.68,top,TR.W,top-.68);
+  return {top,count};
+}
+
 function cjCenter(F,Tm,P,y,S){
   // 152동은 서울대 국제협력본부의 안내에 나온 2층 유리 건물. 동쪽 끝은 열린 차양 아래의 진입 공간이다.
   const {at,rect,w,d,ry,u}=facilityFrame(P,[.99986,-.0168],[.0168,.99986]);
@@ -872,6 +908,7 @@ SPEC["132"].exterior=mediaInstitute;
 SPEC["101"].exterior=scienceCenter;
 SPEC["152"].exterior=cjCenter;
 SPEC["152-1"].exterior=lotteCenter;
+SPEC["153"].exterior=woojeongHall;
 function admissionsHall(F,Tm,P,unused,S){
   const edge=edgeFacing(P,[0,1]),u=[(edge.c[0]-edge.a[0])/edge.L,(edge.c[1]-edge.a[1])/edge.L];
   const at=(t,d)=>[edge.a[0]+u[0]*t*edge.L+edge.n[0]*d,edge.a[1]+u[1]*t*edge.L+edge.n[1]*d];

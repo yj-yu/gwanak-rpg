@@ -50,7 +50,7 @@ const SPEC={
   "98":S_({registeredHeight:11.66,fl:2,fh:5.38,floorSource:"서울시 건축물대장 표제부",wall:TL.BEI,blank:TL.DGRb,alt:{when:"short",tile:TL.BEIb,blank:TL.BEIb},src:"111"}),
   "102":S_({fl:4,fh:3.64,floorSource:"서울시 건축물대장 표제부",wall:TL.STN,blank:TL.STNb,canopy:1,ends:1,src:"112"}),
   "150":S_({fl:5,fh:3.81,floorSource:"서울시 건축물대장 표제부",wall:TL.RED,blank:TL.REDb,kit:false,src:"113"}),
-  "153":S_({fl:5,fh:4.54,floorSource:"서울시 건축물대장 표제부",wall:TL.WTE,blank:TL.STNb,base:"pil",pilT:TR.BE,kit:false,src:"114"}),
+  "153":S_({fl:5,fh:4.54,registeredHeight:window.CampusRegister?.["153"]?.height??23.58,floorSource:"서울시 건축물대장 표제부",wall:TL.WTE,blank:TL.STNb,base:"pil",pilT:TR.BE,kit:false,src:"114"}),
   // 기초교육원, 학군단, 멀티미디어강의동, 언어교육원 단지, CJ 국제센터(116~123)
   "61":S_({fl:4,wall:TL.GTE,blank:TL.MTLb,alt:{when:"odd",tile:TL.MTL,blank:TL.MTLb},base:TL.STO,eave:{d:2.6,h:0.5,r:TR.LG},canopy:1,src:"116"}),
   "66b":S_({fl:2,wall:TL.RED,blank:TL.REDb,ends:1,src:"117"}),
