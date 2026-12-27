@@ -435,8 +435,8 @@ function kitRefresh(){
 }
 function kitCount(){
   const P=G&&G.P,o={rack:0,bike:0,ebike:0,share:0,placed:PLACED.length,kit:true};if(!P)return o;
-  for(const s of SPOTS)if(s._v&&s.k!=="pm"&&Math.hypot(s.x-P.x,s.z-P.z)<SHOW)o.rack++;
-  for(const p of PLACED)if(Math.hypot(p.x-P.x,p.z-P.z)<SHOW)o[p.kind==="cycle"?"bike":p.kind]++;
+  for(const s of SPOTS)if(s._v&&s.k!=="pm"&&rackDistance(s,P,SHOW)<SHOW)o.rack++;
+  for(const p of PLACED)if(rackDistance(p,P,SHOW)<SHOW)o[p.kind==="cycle"?"bike":p.kind]++;
   return o;
 }
 
@@ -449,7 +449,7 @@ function props(old){
       // A loaded KitYard may still be queued behind distant buildings.
       const P=G.P;
       if(window.KitYard?.state==="off"||++n>90||
-         (window.__rpg?.started&&P&&!P.inside&&nearest(P.x,P.z)?.dist<ZONE*2)){
+         (window.__rpg?.started&&P&&!P.inside&&rackNearby(P,ZONE*2))){
         clearInterval(iv);props(true);
       }
     },1000);
@@ -475,6 +475,25 @@ function props(old){
   }).catch(e=>console.warn("[BIKERACK] 모델",e));
 }
 
+function rackDistance(s,P,r){
+  const dx=s.x-P.x;if(dx>=r||dx<=-r)return r;
+  const dz=s.z-P.z;if(dz>=r||dz<=-r)return r;
+  return Math.hypot(dx,dz);
+}
+function rackNearby(P,r){
+  for(const s of SPOTS)if(rackDistance(s,P,r)<r)return true;
+  return false;
+}
+// 재사용하는 목록에는 번호만 둔다. 거리 동점이면 원래 순서대로 그린다.
+const rackOrder=[],rackRanges=[];
+function orderRacks(P){
+  rackOrder.length=0;
+  for(let i=0;i<SPOTS.length;i++){
+    const d=rackDistance(SPOTS[i],P,SHOW);
+    if(d<SHOW){rackRanges[i]=d;rackOrder.push(i);}
+  }
+  return rackOrder.sort((a,b)=>rackRanges[a]-rackRanges[b]);
+}
 function refresh(force){
   if(Y)return kitRefresh();
   if(!rackIM||!G||!G.P)return;
@@ -497,10 +516,9 @@ function refresh(force){
     }
     im.setMatrixAt(i,m);
   };
-  const dist=s=>Math.hypot(s.x-P.x,s.z-P.z);
-  const near=SPOTS.filter(s=>dist(s)<SHOW).sort((a,b)=>dist(a)-dist(b));
   let ri=0,bi=0,ei=0,si=0;PLACED.length=0;
-  for(const sp of near){
+  for(const i of orderRacks(P)){
+    const sp=SPOTS[i];
     if(ri>=RACK_MAX&&ei>=EB_MAX&&si>=SH_MAX)break;
     const st=stock(sp),R=seeded(hash(sp.id)+29);
     const [cx,cz]=sp._c||(sp._c=clearAt(sp.x,sp.z));
@@ -545,8 +563,8 @@ let tick=0;
 function frame(){
   if(!G||!G.P)return;
   if((tick++&31)!==0)return;
-  const P=G.P,n=nearest(P.x,P.z);
-  if(mesh)mesh.visible=!!(n&&n.dist<FAR)&&!P.inside;
+  const P=G.P;
+  if(mesh)mesh.visible=!P.inside&&rackNearby(P,FAR);
 }
 
 /* ───────── 대여, 반납 규칙 ─────────

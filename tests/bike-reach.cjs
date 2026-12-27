@@ -79,3 +79,31 @@ console.log("PASS facing, ties, reach and outside",distances,"/",all);
   console.log("nearest and closest",calls,work,distances);
   assert(distances<work*.45);
 }
+
+// Starting near a station, distant markers and local fallback draws use strict
+// radii. Loading a model must not reorder ties or change the public spot data.
+{
+  const spots=require("../shared-parking.json").spots.map(s=>Object.freeze({...s}));
+  const i=source.indexOf("function rackDistance("),j=source.indexOf("function refresh(",i);
+  assert(i>=0&&j>i);
+  const {visible,any}=new Function("SPOTS","Math","SHOW",source.slice(i,j)+
+    "return {visible:P=>orderRacks(P).map(i=>SPOTS[i]),any:rackNearby};")(spots,math,165);
+  let exact=0,samples=0;
+  distances=0;
+  function sample(x,z){
+    samples++;
+    const P={x,z},d=s=>{exact++;return Math.hypot(s.x-x,s.z-z);};
+    const rank=spots.filter(s=>d(s)<165).sort((a,b)=>d(a)-d(b));
+    assert.deepEqual(visible(P),rank);
+    for(const radius of [24,260])assert.equal(any(P,radius),spots.some(s=>d(s)<radius));
+  }
+  for(const s of spots){
+    for(const r of [-260,-165,-24,0,24,165,260])sample(s.x+r,s.z);
+    sample(s.x,s.z+165);sample(s.x,s.z-165);
+  }
+  spots.splice(0,spots.length,{x:-3,z:4},{x:3,z:4},{x:0,z:-5});
+  sample(0,0);sample(1e-14,0);sample(1e6,2e6);
+  spots.length=0;sample(0,0);
+  console.log("fallback and paint",samples,exact,distances);
+  assert(distances<exact/5);
+}
