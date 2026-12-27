@@ -47,7 +47,10 @@ const ACTS=[
    xp(2);milestone("vend",10,"자판기 VIP","자판기 단골");}};},
  // 넘어진 킥보드 세우기
  ()=>{const k=SP.kickDown;if(!k)return null;const n=near(k.list,2.4,F.righted);if(!n)return null;const idx=n.i;return {hint:"넘어진 공유 킥보드 세우기",run:()=>{
-   F.righted.add(idx);const M=new THREE.Matrix4(),Q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),n.s[2]);M.compose(new THREE.Vector3(n.s[0],G.standingHeight(n.s[0],n.s[1]),n.s[1]),Q,new THREE.Vector3(1,1,1));k.im.setMatrixAt(idx,M);k.im.instanceMatrix.needsUpdate=true;
+   F.righted.add(idx);const M=new THREE.Matrix4();
+   if(k.upright)k.upright(M,n.s);
+   else M.makeRotationY(n.s[2]).setPosition(n.s[0],G.standingHeight(n.s[0],n.s[1]),n.s[1]);
+   k.im.setMatrixAt(idx,M);k.im.instanceMatrix.needsUpdate=true;k.im.boundingSphere=null;
    P().rep+=1;xp(3);cnt("kickfix");G.toast("킥보드를 세웠다. 인맥 +1");milestone("kickfix",5,"킥보드 정리 요정","킥보드 정리");}};},
  // 공유 킥보드 타기: 다음 수업 건물 앞까지
  ()=>{const n=near(SP.kick,2.4);if(!n)return null;return {hint:"공유 킥보드 타기 (1,500원)",run:()=>{

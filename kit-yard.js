@@ -102,8 +102,8 @@ const free=(x,z,r,o={})=>!hit(x,z,r)&&!bad(x,z,r)&&!kitBusy(x,z,r)&&(!window.Str
 let FIX={};const LOG=QS.has("yardlog")?API.log={placed:[],seat:new Map()}:null,spot=(x,z)=>x.toFixed(1)+","+z.toFixed(1);
 function seat(x,z,r,o={}){const id=spot(x,z),f=FIX[id];if(f===0){ST.dropped++;return null;}if(f){[x,z]=f;ST.moved++;}const s=settle(x,z,r,o);if(s&&LOG)LOG.seat.set(spot(...s),id);return s;}
 function settle(x,z,r,o){
-  if(!hit(x,z,r)&&(o.raw||!bad(x,z,r))){mark(x,z,r);return [x,z];}
-  for(const d of [.7,1.4,2.2,3.2,4.4])for(let k=0;k<8;k++){const t=k*PI/4+d,a=x+cos(t)*d,b=z+sin(t)*d;if(!hit(a,b,r)&&!bad(a,b,r)){mark(a,b,r);ST.moved++;return [a,b];}}
+  if(!hit(x,z,r)&&(o.raw||!bad(x,z,r))&&(!o.fit||o.fit(x,z))){mark(x,z,r);return [x,z];}
+  for(const d of o.fit?[.7,1.4,2.2,3.2,4.4,5.4,6.3]:[.7,1.4,2.2,3.2,4.4])for(let k=0;k<8;k++){const t=k*PI/4+d,a=x+cos(t)*d,b=z+sin(t)*d;if(!hit(a,b,r)&&!bad(a,b,r)&&(!o.fit||o.fit(a,b))){mark(a,b,r);ST.moved++;return [a,b];}}
   ST.dropped++;return null;
 }
 // 가까운 벽을 보는 방향(거치대에 앞바퀴를 넣는 쪽). 벽이 없으면 길을 등진다
@@ -200,7 +200,13 @@ function planter(x,y,z,a,k,p,o={}){LOG?.placed.push(["planter",x,z,a,o]);const h
 const roll=(t,a,phi)=>[t[0]+phi*sin(a),t[1]+phi*cos(a)];
 function bike(x,z,a,i=0,wall,c){const h=hash(x,z,21+i),id=h<.72?"bike-city":"bike-mini",t=lean(x,z,.5,.14);
   return put(id,x,H(x,z),z,{yaw:a+(hash(x,z,22)-.5)*.07,c:c??pick(BIKES,hash(x,z,23)),tilt:wall?roll(t,wall[0]+PI/2,wall[1]):roll(t,a,.05+h*.03),age:.2+h*.7});}
-function kick(x,z,a,c){const h=hash(x,z,31);return put(h<.6?"kick-a":"kick-b",x,H(x,z),z,{yaw:a,c:c??pick(SHELL,h*13%1),tilt:roll(lean(x,z,.45,.14),a,.055)});}
+function kick(x,z,a,c,pose){
+  const h=hash(x,z,31);
+  if(pose){
+    const m=pose(new T.Matrix4(),[x,z,a],false,.055);
+    return put(h<.6?"kick-a":"kick-b",x,m.elements[13],z,{c:c??pick(SHELL,h*13%1),m});
+  }
+  return put(h<.6?"kick-a":"kick-b",x,H(x,z),z,{yaw:a,c:c??pick(SHELL,h*13%1),tilt:roll(lean(x,z,.45,.14),a,.055)});}
 function moto(x,z,a,k){const h=hash(x,z,41);return put(k||(h<.72?"moto-scooter":"moto-bike"),x,H(x,z),z,{yaw:a,c:pick(MOTO,h*17%1),tilt:roll(lean(x,z,.6,.14),a,.07)});}
 // 빌리는 탈것 한 대
 API.park=(kind,x,z,a,ax,phi)=>{const [id,c]=RENT[kind],f=B[OWN[id]],i=put(id,x,H(x,z),z,{yaw:a,c,tilt:roll(lean(x,z,.5,.14),ax??a,phi??.05)});mark(x,z,.4);return {x,z,show:v=>{if(i>=0)f.hide(i,!v);}};};
@@ -332,12 +338,15 @@ function* swapAssets(){
   // details.js: 크기로 알아본다
   const like=(o,w,h,d)=>{const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();const b=g.boundingBox;return abs(b.max.x-b.min.x-w)<.06&&abs(b.max.y-b.min.y-h)<.09&&(d==null||abs(b.max.z-b.min.z-d)<.08);};
   const loose=G.scene.children.filter(o=>o.isInstancedMesh&&!o.name&&!o.userData.__pfDone&&o.material===LM);let n=0;
-  const kicks=loose.find(o=>o.count===S.kick?.length&&like(o,.5,1.18)),down=S.kickDown?.im;yield;
+  const kicks=child("detail-kick")||loose.find(o=>o.count===S.kick?.length&&like(o,.5,1.18)),down=S.kickDown?.im;yield;
   if(kicks&&down){
     const next=[];
     for(const q of S.kick){
-      const s=seat(q[0],q[1],.45);next.push([q,s]);
-      if(s)kick(s[0],s[1],q[2]);n++;yield;
+      const pose=S.kickDown.upright;
+      const ok=(x,z)=>x===q[0]&&z===q[1]||pose.fit(q,x,z);
+      const s=seat(q[0],q[1],.45,pose?.fit?{fit:ok}:{});
+      next.push([q,s]);
+      if(s)kick(s[0],s[1],q[2],null,S.kickDown.upright);n++;yield;
     }
     fallen(down);flip(()=>{moveSpots(next);veil(kicks);veil(down);});n+=down.count;
   }
@@ -358,9 +367,30 @@ function* swapAssets(){
 }
 // 넘어진 킥보드. fun.js 가 행렬을 고쳐 일으키면 따라 세운다
 let FALL=null;
-function fallen(im){const e=im.instanceMatrix.array,b=B[OWN["kick-a"]];FALL=FALL||{im,ids:[],v:-1};if(FALL.v===im.instanceMatrix.version)return;FALL.v=im.instanceMatrix.version;
-  for(let i=0;i<im.count;i++){const k=i*16,x=e[k+12],z=e[k+14],up=e[k+5]>.5,a=up?yawOf(e.subarray(k,k+16)):atan2(e[k+8],e[k+10]),o=up?{yaw:a,c:pick(SHELL,hash(x,z)),tilt:roll(lean(x,z),a,.055)}:{yaw:a,c:pick(SHELL,hash(x,z)),tilt:[1.45*sin(a),1.45*cos(a)]},y=H(x,z)+(up?0:.09);
-    if(FALL.ids[i]==null)FALL.ids[i]=put("kick-a",x,y,z,o);else b.set(FALL.ids[i],x,y,z,o);}}
+function fallen(im){
+  const e=im.instanceMatrix.array,b=B[OWN["kick-a"]];
+  FALL=FALL||{im,ids:[],v:-1};
+  if(FALL.v===im.instanceMatrix.version)return;
+  FALL.v=im.instanceMatrix.version;
+  const copy=A?.spots?.kickDown?.upright;
+  const m=copy&&new T.Matrix4(),rot=copy&&new T.Quaternion();
+  for(let i=0;i<im.count;i++){
+    const k=i*16;
+    const x=e[k+12],z=e[k+14],o={c:pick(SHELL,hash(x,z))};
+    let y=e[k+13];
+    if(copy){
+      // Keep the fitted slope and the position of this individual pickup.
+      o.q=rot.setFromRotationMatrix(m.fromArray(e,k)).toArray();
+    }else{
+      // A page opened before the update has only the old upright flag.
+      const up=e[k+5]>.5,a=up?yawOf(e.subarray(k,k+16)):atan2(e[k+8],e[k+10]);
+      y=H(x,z)+(up?0:.09);
+      o.yaw=a;o.tilt=up?roll(lean(x,z),a,.055):[1.45*sin(a),1.45*cos(a)];
+    }
+    if(FALL.ids[i]==null)FALL.ids[i]=put("kick-a",x,y,z,o);
+    else b.set(FALL.ids[i],x,y,z,o);
+  }
+}
 function* swapStreet(){
   const L=window.Streetscape?.layers;if(!window.Streetscape?.ready||!L)return;const rows=k=>(L[k]?.items||[]).map(q=>[q.x,q.e?.[13]??H(q.x,q.z),q.z,q.e?yawOf(q.e):0]);let n=0;
   for(const [x,,z,a] of rows("rack")){const s=seat(x,z,1.6,{raw:true});if(s)rack(s[0],s[1],a,{n:4,fill:.4+hash(x,z)*.4});n++;yield;}

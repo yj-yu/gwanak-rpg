@@ -113,6 +113,53 @@ check({});check({late:true});check({late:true,fallback:true});
   }
   assert(posts>=8&&hydrants>0&&covers>0,"keep physical fixtures and flush road covers");
 }
+// Before a model swap, both wheels and the fallen handle must follow
+// the slope. Drive the real pickup action on the same instance afterwards.
+for(const [gx,gz] of [[0,0],[.11,-.07],[-.09,.12]]){
+  const {G,A}=scene({custom(A,G){
+    A._route.len=1700;
+    G.standingHeight=(x,z)=>30+gx*x+gz*z;
+  }});
+  const {im,list}=A.spots.kickDown;
+  const up=G.scene.children.find(o=>o.isInstancedMesh&&o!==im&&o.geometry===im.geometry);
+  assert(up?.count>10&&im.count>4);
+  function check(o,i,fallen,point){
+    const p=o.geometry.attributes.position,m=new T.Matrix4(),v=new T.Vector3();
+    o.getMatrixAt(i,m);
+    const contact=[Infinity,Infinity];
+    assert(Math.hypot(m.elements[12]-point[0],m.elements[14]-point[1])<.001);
+    for(let j=0;j<p.count;j++){
+      v.fromBufferAttribute(p,j);
+      const side=fallen?+(v.y>.9):+(v.z>0);
+      v.applyMatrix4(m);
+      contact[side]=Math.min(contact[side],v.y-G.standingHeight(v.x,v.z));
+    }
+    assert(contact.every(h=>Math.abs(h)<.035),"ground contact "+JSON.stringify({gx,gz,fallen,i,contact}));
+  }
+  for(let i=0;i<im.count;i++)check(im,i,true,list[i]);
+  for(let i=0;i<up.count;i++)check(up,i,false,A.spots.kick[i]);
+  const [x,z]=list[0];
+  Object.assign(G,{P:{x,z,rep:0},GATE:[-10,400],npcs:[],toast(){}});
+  const api={hint:()=>"outside",interact:()=>false},world={ASSETS:A,__g:G,RPGX:api};
+  new Function("window","THREE","console",read("fun.js"))(world,T,quiet);
+  assert.match(api.hint(),/넘어진/);assert(api.interact());
+  assert.equal(G.P.rep,1);
+  assert(world.FUN.righted.has(0));
+  check(im,0,false,list[0]);
+  check(im,1,true,list[1]);
+}
+// The edge may touch one wheel only after a fallen scooter is put upright.
+{
+  const make=corner=>scene({custom(A,G,R){
+    A._route.len=1700;
+    R.isSidewalk=(x,z)=>!!corner&&x>corner[0]+.04&&x<corner[0]+1.04&&z>corner[1]+.02&&z<corner[1]+1.02;
+    G.standingHeight=(x,z)=>7+(R.isSidewalk(x,z)?.19:0);
+  }}).A.spots.kickDown.list;
+  const flat=make(),sloped=make(flat[0]);
+  assert.equal(sloped.length,flat.length);
+  assert(Math.hypot(sloped[0][0]-flat[0][0],sloped[0][1]-flat[0][1])>.5);
+  assert.deepEqual(sloped.slice(1),flat.slice(1),"independent scooter pickups");
+}
 // Parked and fallen kickboards are also used for two different interactions.
 // The later cleanup cannot move one away from its prompt.
 {

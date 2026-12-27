@@ -12,6 +12,50 @@ function go(){
   try{while(!work.next().done){}}catch(e){report(e);}
 }
 go();
+// Keep the two wheels on one slope. A fallen handle lies about 1.16 m
+// to the left of the deck, with a slightly different reach in the two models.
+function kickGround(G){
+  const e=new THREE.Euler(),R=window.Roads;
+  function pose(m,[x,z,a],down,stand=0){
+    const s=Math.sin(a),c=Math.cos(a),H=G.standingHeight;
+    const lo=H(x-.46*s,z-.46*c),hi=H(x+.46*s,z+.46*c);
+    const y=(lo+hi)*.5,k=(hi-lo)/.92;
+    let side=0;
+    if(down)side=(y+.32*k-H(x-1.16*c+.32*s,z+1.16*s+.32*c))/1.16;
+    if(!m){
+      if(Math.abs(k)>.16||Math.abs(H(x,z)-y)>.015||Math.abs(side)>.16)return false;
+      function safe(u,v,margin){
+        const p=x+u*c+v*s,q=z-u*s+v*c;
+        return !R?.isRoad?.(p,q)&&!R?.isSidewalk?.(p,q)&&!R?.isParkingApron?.(p,q)&&!R?.isCrosswalk?.(p,q)&&
+          !G.buildingAt(p,q,margin)&&Math.abs(H(p,q)-y-k*v-side*u)<.029;
+      }
+      for(let end=-1;end<=1;end+=2){
+        if(!safe(0,end*.62,.12)||!safe(0,end*.38,.14))return false;
+        if(!safe(.08,end*.49,0)||!safe(-.08,end*.49,0)||!safe(.08,end*.38,0)||!safe(-.08,end*.38,0))return false;
+        const u=.34*end;
+        for(const v of [0,.18,.39,.6]){
+          if(G.buildingAt(x+u*c+v*s,z-u*s+v*c,0))return false;
+        }
+      }
+      return !down||safe(-.14,0,.25)&&safe(-1.18,.18,.13)&&safe(-1.16,.48,.11);
+    }
+    e.set(-Math.atan(k),a,down?1.406+Math.atan(side):stand,"YXZ");
+    return m.makeRotationFromEuler(e).setPosition(x,y+(down?.07:0),z);
+  }
+  const probe=[0,0,0];
+  pose.fit=(q,x,z,fallen=false)=>{
+    // The kerb mask is sampled in 1 m cells. Leave room for a diagonal edge.
+    if(R?.isSidewalk&&(R.isSidewalk(x+1,z)||R.isSidewalk(x-1,z)||R.isSidewalk(x,z+1)||R.isSidewalk(x,z-1)||
+        R.isSidewalk(x+.22,z+.22)||R.isSidewalk(x+.22,z-.22)||R.isSidewalk(x-.22,z+.22)||R.isSidewalk(x-.22,z-.22)))return false;
+    probe[0]=x;probe[1]=z;
+    for(let j=0;j<4;j++){
+      probe[2]=q[2]+j*Math.PI/2;
+      if(pose(null,probe,fallen)){q[2]=probe[2];return true;}
+    }
+    return false;
+  };
+  return pose;
+}
 function* run(A,G){
 const T=THREE,L=A._lib,{part,merge,box,cyl,ICO,CONE,MAT}=L;L.setSeed(8080);const rnd=L.rnd,pick=L.pick;const scene=G.scene,route=A._route;
 const M=new T.Matrix4(),Q=new T.Quaternion(),Y=new T.Vector3(0,1,0),V=new T.Vector3(),ONE=new T.Vector3(1,1,1);
@@ -45,10 +89,38 @@ let kickRows;
   const up=[],down=[];for(let s=10;s<route.len;s+=22+rnd()*30){const p=route.at(s),sd=rnd()<0.5?-1:1,off=sd*(7.2+rnd()*1.5);const x=p.x-p.dz*off,z=p.z+p.dx*off;if(!free(x,z))continue;(rnd()<0.25?down:up).push([x,z,rnd()*6.28]);}kickRows=up;
   for(const d of doorsOf(LECTS.slice(0,50)))if(rnd()<0.35){const [x,z]=at(d,5.5,-6+rnd()*2);if(free(x,z))up.push([x,z,rnd()*6.28]);}
   yield* settle(up,.53);yield* settle(down,1.23);
-  stats.kick=inst(geo,up);const im=new T.InstancedMesh(geo,MAT,Math.max(1,down.length));
-  // The player can stand these scooters upright. Keep their instance transforms out of static landscaping sweeps.
-  im.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  down.forEach((l,i)=>{Q.setFromEuler(new T.Euler(0,l[2],Math.PI/2));M.compose(V.set(l[0],G.standingHeight(l[0],l[1])+0.12,l[1]),Q,ONE);im.setMatrixAt(i,M);});im.count=down.length;scene.add(im);stats.kickDown=down.length;SP.kickDown={list:down,im};}
+  const pose=kickGround(G);
+  for(const rows of [up,down]){
+    const fallen=rows===down,im=new T.InstancedMesh(geo,MAT,Math.max(1,rows.length));
+    let n=0;
+    for(const q of rows){
+      yield;
+      const fit=(x,z)=>pose.fit(q,x,z,fallen);
+      let site=fit(q[0],q[1])?q:place(q[0],q[1],fallen?1.23:.64,fit);
+      if(!site){
+        yield;
+        const x=q[0],z=q[1],r=fallen?.95:.54;
+        for(let j=0;!site&&j<4;j++){
+          const d=(j+.5)*Math.PI/2;
+          site=place(x+Math.cos(d)*2.2,z+Math.sin(d)*2.2,r,fit);
+          yield;
+        }
+      }
+      if(!site)continue;
+      q[0]=site[0];q[1]=site[1];
+      im.setMatrixAt(n,pose(M,q,fallen));rows[n++]=q;
+    }
+    rows.length=im.count=n;
+    if(fallen){
+      im.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      stats.kickDown=n;SP.kickDown={list:rows,im,upright:pose};
+    }else{
+      im.name="detail-kick";im.userData.__pfDone=1;
+      im.castShadow=im.receiveShadow=true;stats.kick=n;
+    }
+    scene.add(im);
+  }
+}
 
 yield;
 /* 2) 소화전, 볼라드, 맨홀: 차도 따라 */
