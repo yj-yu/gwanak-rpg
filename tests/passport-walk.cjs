@@ -467,6 +467,37 @@ assert.equal(P.mt,null);
     checkLot(p,lane);checkLot(p,landing);
   }
   mapped(lot,lane);
+  // A quest can be tracked while leaving the deck. The streamed wall is
+  // a strip with no building bounding box. Use the actual collision wrapper.
+  {
+    const nav=read("quest-nav.js"),g={...G};
+    const install=part(read("retaining-walls-build.js"),"const band=API.band;","// 걷는 높이");
+    const hooks=new Function("G","window",`
+      const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),byId=new Map(),auto={},setRun=()=>{};
+      ${part(nav,"function aroundRect(","function computePath(")}
+      ${part(nav,"function walk(x,z,b)","function setRun(on)")}
+      return {route,walk};
+    `)(g,window);
+    const park=[223,589],south=[215.6,601.8],lower=[206,582],notch=[228.4,579.4];
+    const pairs=[[park,lane],[lane,landing],[lower,south],[lane,south],[[218.8,587.4],notch]];
+    for(const built of [false,true]){
+      if(built)new Function("window","G","API",install)(window,g,stone);
+      for(const [a,b] of pairs)for(const [from,to] of [[a,b],[b,a]]){
+        for(const dt of [1/60,1/30,1/20]){
+          Object.assign(P,{x:from[0],z:from[1],obj:{position:{x:from[0],y:10,z:from[1]}},st:100,yaw:0,mt:null,route:[]});
+          const preview=hooks.route(...to);
+          assert.deepEqual(preview.at(-1),to);
+          for(let i=1;i<preview.length;i++)assert(!stone.band(...preview[i-1],...preview[i]));
+          hooks.walk(...to,null);
+          assert.deepEqual([from,P.mt,...P.route],preview);
+          let ticks=0;
+          while(P.mt&&ticks++<3000)G.playerStep(dt);
+          assert.equal(P.mt,null);assert.ok(dist([P.x,P.z],to)<1e-5,"quest clipped the end of the rail");
+        }
+      }
+    }
+    assert.equal(JSON.stringify([G.NODES,G.ADJ]),snapshot);
+  }
   // Walk into the solid span, then step away. A player who was already
   // inside the strip before the mesh arrived must be able to leave it.
   function approach(z,key){

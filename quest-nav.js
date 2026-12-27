@@ -190,10 +190,19 @@ function repair(pts,tb){if(!G.buildingAt||pts.length<2)return pts;const Sm=[];
     r[0]-=2.5;r[1]-=2.5;r[2]+=2.5;r[3]+=2.5;const E=Sm[j-1],X=Sm[k];
     for(const q of aroundRect(E,X,r))out.push(q);out.push([X[0],X[1]]);j=k;}
   return out;}
+function lotWalk(x,z){
+  const w=window.RetainingWalls,p=G.P;
+  return w?.onDeck&&(w.onDeck(p.x,p.z)||w.onDeck(x,z)||Math.abs(p.x-x)<30&&Math.abs(p.z-z)<30&&w.crosses?.([p.x,p.z],[x,z]));
+}
 function route(gx,gz,tb){const P=G.P;let pts=[[P.x,P.z]];
+  if(G.walkPath&&lotWalk(gx,gz))return [pts[0],...G.walkPath(gx,gz)];
   if(Math.hypot(gx-P.x,gz-P.z)>30){let nodes=null;try{nodes=G.astar(G.nearestNode(P.x,P.z),G.nearestNode(gx,gz));}catch(_){}
     if(nodes)for(const i of nodes){const n=G.NODES[i];const l=pts[pts.length-1];if(Math.hypot(n[0]-l[0],n[1]-l[1])>0.5)pts.push([n[0],n[1]]);}}
-  pts.push([gx,gz]);pts=trimBack(pts);pts=repair(pts,tb);
+  pts.push([gx,gz]);pts=trimBack(pts);
+  const wall=window.RetainingWalls;
+  if(G.walkPath&&wall?.crosses&&pts.some((p,i)=>i&&wall.crosses(pts[i-1],p)))
+    return [pts[0],...G.walkPath(gx,gz)];
+  pts=repair(pts,tb);
   return pts;}
 /* 가장 가까운 길목이 내 뒤(또는 목표 너머)에 있으면 거기까지 갔다가 되돌아오는 꺾임이 생긴다(건의: "자동 이동하면 가끔 돌아가요").
    내가(목표가) 다음 길 구간 위 12m 안에 이미 있으면 그 길목을 건너뛴다 */
@@ -262,8 +271,13 @@ function busWait(pl){try{const SH=window.Shuttle;if(pl.ext&&SH&&SH.nextBus){cons
 /* ───────── 자동 이동 ───────── */
 const userInput=()=>{const k=G.keys||{};return !!(k.w||k.a||k.s||k.d||k.arrowup||k.arrowdown||k.arrowleft||k.arrowright||(G.joy&&G.joy.on));};
 function walk(x,z,b){const P=G.P;let pts;const it=byId.get(auto.id);
-  if(it&&Math.abs(x-it.gx)<0.01&&Math.abs(z-it.gz)<0.01){computePath(it);progress();pts=path.pts.slice(1);}else pts=route(x,z,b).slice(1);
-  P.mtB=b||null;P.route=pts.map(q=>[q[0],q[1]]);P.mt=P.route.shift()||null;
+  // Follow the ramp to its last point. Turning early by the usual 1.2 m
+  // can clip the rail when coming up from the street.
+  if(G.walkTo&&lotWalk(x,z))G.walkTo(x,z,b,true);
+  else{
+    if(it&&Math.abs(x-it.gx)<0.01&&Math.abs(z-it.gz)<0.01){computePath(it);progress();pts=path.pts.slice(1);}else pts=route(x,z,b).slice(1);
+    P.mtB=b||null;P.route=pts.map(q=>[q[0],q[1]]);P.mt=P.route.shift()||null;
+  }
   auto.route=P.route;auto.lastWalk=performance.now();auto.chk=performance.now();auto.chkLeft=1e9;setRun(true);}
 function setRun(on){if(!G.keys)return;if(on&&S.run){G.keys.shift=true;auto&&(auto.shift=true);}else if(auto&&auto.shift){G.keys.shift=false;auto.shift=false;}}
 function autoTo(id,opt){opt=opt||{};if(!G)return false;refresh(true);if(id)track(id,true);let it=current();if(!it){track(null,true);it=current();}

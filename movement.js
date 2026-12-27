@@ -420,6 +420,7 @@ function planWalk(from,to,env,venue=true){
   const {NODES,ADJ,buildingAt:at,astar,hAt}=env;
   const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
   const clear=(a,b,wide=false)=>{
+    if(globalThis.RetainingWalls?.crosses?.(a,b))return false;
     const dx=b[0]-a[0],dz=b[1]-a[1],n=Math.ceil(Math.hypot(dx,dz)/.6);
     // The end of the open arcade at 81 clips less than 8 cm of the
     // approach to 85. Keep the coarser checks on ordinary road edges.

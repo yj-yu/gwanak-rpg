@@ -66,10 +66,28 @@ API.atDriveway=(x,z)=>x>226&&x<232&&z>575&&z<581&&onDrive([x,z]);
 // Do not trap an arrival or an older save inside the wall during streaming.
 API.blocks=(x,z,u,v)=>u>209&&u<232&&v>575&&v<601&&API.ready&&!API.error&&!API.skipped&&
   !!API.band(x,z,u,v)&&!API.band(x,z);
+// Keep route previews on the same paved entrance used by map walks.
+API.crosses=(p,q)=>!API.skipped&&!API.error&&
+  !(p[0]<209&&q[0]<209||p[0]>232&&q[0]>232||p[1]<575&&q[1]<575||p[1]>601&&q[1]>601)&&
+  !!API.band(p[0],p[1],q[0],q[1]);
 API.driveway=(from,to,connect,clear)=>{
   if(API.skipped||API.error)return null;
   const a=API.onDeck(...from),b=API.onDeck(...to);
-  if(!a&&!b)return null;
+  if(!a&&!b){
+    // The bend below the western wall has no graph node between the two
+    // streets. A walker beside the lab may reach neither street directly.
+    const near=p=>p[0]>211&&p[0]<216.7&&p[1]>598&&p[1]<606;
+    if(near(from)===near(to)||!API.crosses(from,to))return null;
+    const corner=[209,600];
+    if(near(from)){
+      if(!across(from,corner))return null;
+      const tail=connect(corner,to);
+      return tail?[corner,...tail]:null;
+    }
+    if(!across(corner,to))return null;
+    const head=connect(from,corner);
+    return head?[...head,to]:null;
+  }
   // A straight line from the west bays can cross the retaining wall
   // or the return of the L-shaped lab. Check the paved floor in between.
   function across(p,q){
@@ -81,6 +99,7 @@ API.driveway=(from,to,connect,clear)=>{
     const west=[215,593],corner=[229.8,589.3];
     for(const k of [corner,west,apron])if(across(p,k)&&across(k,q))return [p,k,q];
     if(across(p,west)&&across(west,corner)&&across(corner,q))return [p,west,corner,q];
+    if(across(p,corner)&&across(corner,apron)&&across(apron,q))return [p,corner,apron,q];
   }
   let line;
   if(a&&b)line=aisle(from,to);
