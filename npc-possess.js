@@ -185,7 +185,7 @@ let nearTarget=null;
 let sharedRingGeo=null,ringMats={},shadowTex=null,shadowGeo=null;
 let tagPool=new Map();  // target -> { sprite, key, ring, shadow, emote, emoteT }
 let possessTag=null;
-let hudWrap=null,barEl=null,nearEl=null,flashEl=null;
+let hudWrap=null,barEl=null,nearEl=null,flashEl=null,nearPrompt=null;
 let lodT=0,lifeT=0,emoteT=0,rafId=0,lastNow=0;
 let origSetPlayerLook=null,origPlayerOpt=null,origSleep=null;
 
@@ -833,16 +833,24 @@ function updateNPCVisuals(rdt){
     const cardOpenNow=$("card")&&!$("card").hidden;
     const nearShell=active&&active.shell&&Math.hypot(P.x-active.shell.x,P.z-active.shell.z)<5.5;
     if(!cardOpenNow&&!artOpen&&!P.inside&&!P.riding&&!photo&&!snupiOpen&&(nearShell||nearTarget)){
-      nearEl.classList.add("on");
-      if(nearShell){
-        nearEl.textContent=`↩️ [G] ${tr(L("원래 내 몸으로 복귀","Return to Original Body"))}`;
-      }else{
-        const p=profileOf(nearTarget);
-        nearEl.textContent=active
-          ?`⚡ [G] ${p.name} (${p.roleLabel}) ${tr(L("연쇄 빙의","Chain Possess"))}`
-          :`👻 [G] ${p.name} (Lv.${p.lv} ${p.roleLabel}) ${tr(L("빙의하기","Possess"))}`;
+      const t=nearShell?null:nearTarget,mode=nearShell?"return":active?"chain":"enter";
+      const lang=window.I18N?.lang,nick=t&&window.NpcArt?.artOf?T(()=>NpcArt.artOf(t).nick,""):"";
+      const last=nearPrompt;
+      if(!last||last.t!==t||last.mode!==mode||last.lang!==lang||last.nick!==nick||
+         last.name!==t?.name||last.arch!==t?.arch||last.id!==t?.id||last.cat!==t?.isCat){
+        if(!last)nearEl.classList.add("on");
+        if(nearShell){
+          nearEl.textContent=`↩️ [G] ${tr(L("원래 내 몸으로 복귀","Return to Original Body"))}`;
+        }else{
+          const p=profileOf(t);
+          nearEl.textContent=active
+            ?`⚡ [G] ${p.name} (${p.roleLabel}) ${tr(L("연쇄 빙의","Chain Possess"))}`
+            :`👻 [G] ${p.name} (Lv.${p.lv} ${p.roleLabel}) ${tr(L("빙의하기","Possess"))}`;
+        }
+        nearPrompt={t,mode,lang,nick,name:t?.name,arch:t?.arch,id:t?.id,cat:t?.isCat};
       }
-    }else{
+    }else if(nearPrompt){
+      nearPrompt=null;
       nearEl.classList.remove("on");
     }
   }

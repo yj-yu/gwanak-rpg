@@ -139,6 +139,38 @@ ok("로밍 NPC 유저형 이름표/링 부착 및 가장 가까운 대상(김하
   npcs[0].obj.children.length>=3&&NP.state().near&&NP.state().near.name==="김하늘",
   {kids:npcs[0].obj.children.length,near:NP.state().near});
 
+// A stable target should not replace its label or toggle visibility every frame.
+{
+  const near=elById["np-near"],card=doc.getElementById("card");
+  let text="",writes=0,changes=0,on=false;
+  Object.defineProperty(near,"textContent",{get:()=>text,set:v=>{writes++;text=v;}});
+  near.classList.add=()=>{changes++;on=true;};
+  near.classList.remove=()=>{changes++;on=false;};
+  card.hidden=true;
+  let time=1350;
+  const frame=()=>rafCb(time+=16);
+  for(let i=0;i<120;i++)frame();
+  ok("같은 대상 120프레임 동안 안내 한 번",on&&writes===1&&changes===1&&text.includes("김하늘"),{writes,changes,text});
+  npcs[0].name="하늘";frame();
+  ok("가까운 인물의 이름 변경",text.includes("하늘")&&!text.includes("김하늘"),text);
+  npcs[0].name="김하늘";frame();
+  ctx.NpcArt={artOf:()=>({nick:"등산 동아리"})};frame();
+  ok("꾸미기 별명 갱신",text.includes("등산 동아리"),text);
+  delete ctx.NpcArt;
+  ctx.I18N={lang:"en",t:s=>s==="빙의하기"?"Possess":s};frame();
+  ok("시야를 유지한 채 언어 변경",text.includes("Possess")&&!text.includes("등산 동아리"),text);
+  delete ctx.I18N;
+  G.P.x=4;G.P.z=-2;frame();
+  ok("사람에서 고양이로 대상 교체",text.includes("치즈")&&NP.state().near.name==="치즈",text);
+  card.hidden=false;frame();
+  const count=changes;
+  for(let i=0;i<25;i++)frame();
+  ok("대화 중 안내 숨김 유지",!on&&count===changes,{count,changes});
+  G.P.x=G.P.z=0;card.hidden=true;frame();
+  ok("대화 종료 후 현재 대상 복구",on&&text.includes("김하늘"),text);
+  card.hidden=false;frame();
+}
+
 // 2) 대화 카드 storyTalk 훅 -> 빙의 버튼 등록
 X.storyTalk(npcs[0]);
 ok("NPC 대화 카드에 빙의하기 버튼 자동 등록",acts.some(a=>/빙의하기/.test(a.l)),acts.map(a=>a.l));
