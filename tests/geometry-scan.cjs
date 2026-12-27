@@ -17,7 +17,7 @@ class GL{
 }
 const listeners={},gl=new GL();
 const run=new Function("gl","C2","addEventListener",`
-  const window={},T={StaticDrawUsage:35044},on=k=>k==="geo",fast=false,SMALL=4096;
+  const worker=null,window={CompressionStream,pako:{Inflate:true}},T={StaticDrawUsage:35044},on=k=>k==="geo",fast=false,SMALL=4096;
   let LEAN=true;
   const foldQ=[],inQ=new WeakSet(),seenA=new WeakMap(),slim=new WeakMap(),pend=new WeakMap();
   const zOf=new WeakMap();let round=1,arrB=0,t=0,next;
@@ -25,6 +25,7 @@ const run=new Function("gl","C2","addEventListener",`
   const now=()=>t,keepA=(o,v,how)=>{next=how;};
   ${part("const bufOf=", "const hold=")}
   ${part("const hold=","\n/*").split("\n")[0]}
+  ${part("const PAKO=","function foldNext(")}
   ${part("function lookA(","API.adopt=")}
   return {pin:b=>hold(backB,b),pinTexture:t=>hold(backT,t),scan:(a,rough=true)=>lookA(a,5000,rough),later:()=>t+=10000,
           release:()=>{const job=next;next=null;return job?.();},foldQ:inQ,queue:foldQ,stuck,desktop:()=>{LEAN=false;}};`)(gl,GL.prototype,(e,fn)=>listeners[e]=fn);

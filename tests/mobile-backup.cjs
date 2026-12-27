@@ -18,6 +18,7 @@ function fixture(){
     let list=[],li=0,tx,released=0;
     ${part("function wakeA(","for(const P of [BA,IB]")}
     ${part("function unpackA(","const req=")}
+    ${part("const PAKO=","function foldNext(")}
     ${part("function keepA(","/* 그래픽이 되살아날 때")}
     ${part("let filling=", 'if(on("geo")||on("canvas"))addEventListener')}
     ${part("function watchBackup(", "async function openV(")}

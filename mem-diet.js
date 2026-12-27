@@ -372,9 +372,7 @@ async function openV(){
 function keepA(o,v,how){// how(): 놓기 직전에 부르는 {read,drop}
   if(!V.db||V.readOnly){
     // Even a private tab must be able to rebuild uploaded geometry.
-    if(!V.open&&LEAN&&window.CompressionStream&&!inQ.has(o)&&!pend.has(o)){
-      inQ.add(o);foldQ.push(new WeakRef(o));
-    }
+    if(!V.open&&LEAN&&!pend.has(o))offerFold(o);
     return;
   }
   const had=kept0.get(v);if(had&&had.ver===o.version&&had.n===v.length){const h=how();if(h)letA(o,h,had);return;}
@@ -512,7 +510,16 @@ API.squeeze=g=>{if(!on("geo")||squeezed.has(g)||g.isInstancedBufferGeometry)retu
 let arrB=0,arrS=0;API.arrays=()=>arrS+(ST.foldTo||0);// 모양 배열이 자바스크립트 쪽에 쥔 양(지난 바퀴). 튕김 기록기가 적는다
 let folding=0,foldB=0,sent=0,worker=null,jobN=0;const foldQ=[],inQ=new WeakSet(),jobs=new Map(),zOf=new WeakMap();// zOf: 접어 둔 것. 다시 펴서 올린 뒤에도 남겨 두어 그림칩에서 되읽지 않고 놓거나 내릴 수 있게
 const PAKO=()=>window.pako?.Inflate;
+// Leave the array on its owner until both directions are supported.
+// A failed script request must not leave phantom jobs on the loading page.
+// A subsequent scan can use a decoder supplied later by another module.
+function offerFold(o){
+  if(!window.CompressionStream||worker===false||inQ.has(o))return;
+  if(!PAKO()){askPako();return;}
+  inQ.add(o);foldQ.push(new WeakRef(o));
+}
 function foldNext(){
+  if(worker===false){foldQ.length=0;return;}
   if(!PAKO()){askPako();return;}
   const limit=TIGHT?(fast?2097152:1048576):(fast?8e6:2.5e6);
   while(folding<(fast?90:48)&&foldB<limit&&sent<(fast?2.4e7:1.2e7)&&foldQ.length){
@@ -707,9 +714,7 @@ function lookA(a,age,rough){
   if(now()-q.at<age||q.n>3||(q.hot||0)>3)return;
   const buf=uploaded(v);
   if(!buf){
-    if(now()-q.at>(fast?1200:LEAN?2500:8000)&&(q.hot||0)<3&&!inQ.has(o)&&v.byteLength>=4096){
-      inQ.add(o);foldQ.push(new WeakRef(o));
-    }
+    if(now()-q.at>(fast?1200:LEAN?2500:8000)&&(q.hot||0)<3&&v.byteLength>=4096)offerFold(o);
     return;
   }
   if(rough&&now()-q.at<(LEAN?15000:1e9))return;
@@ -743,7 +748,7 @@ API.unadopt=g=>{
     const j=pend.get(a);if(j&&j!==1&&j.batch)j.how=()=>null;
     if(!slim.get(a)?.read.batch)continue;
     wakeA(a);
-    if(LEAN&&!slim.has(a)&&!inQ.has(a)){inQ.add(a);foldQ.push(new WeakRef(a));}
+    if(LEAN&&!slim.has(a))offerFold(a);
   }
 };
 /* ───────── 임시 배열 비우기 ───────── */
