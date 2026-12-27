@@ -9,7 +9,7 @@
    5) 낙성대 방면 후문: OSM 낙성대로가 캠퍼스 경계(relation 11917142)를 지나는 곳에 이름 돌, 경비 초소, 올려진 차단봉. 버스 정류장 이름 '서울대후문.연구공원'(OSM).
    - 배치: 건물(G.buildingAt), 차도(Roads.isRoad), 기존 랜드마크(Landmarks.list 반경), details.js 소품(ASSETS.spots)과 겹치지 않는 자리만.
    - 성능: 표지석, 번호는 InstancedMesh 2개(번호는 아틀라스 칸을 인스턴스 속성으로 고르는 셰이더 한 줄). 나머지는 400m 덩어리별 정적 메시 1 + 글씨 1, 250m 밖 숨김.
-     글씨 아틀라스 1024² 두 장(판 글씨 42칸), 안내도 512×320 한 장(가까이 갈 때 그림). ?lm2=0 이면 끔.
+     글씨 아틀라스 두 장(모바일 기본 512², 원본 1024², 판 글씨 42칸), 안내도 512×320 한 장(가까이 갈 때 그림). ?lm2=0 이면 끔.
    API: window.Landmarks2 = { list(), stats, ready } */
 (function(){
 "use strict";
@@ -61,13 +61,21 @@ const FONT="'IBM Plex Sans KR','Noto Sans KR','Noto Sans CJK KR','Malgun Gothic'
 const srgb=t=>{t.colorSpace=T.SRGBColorSpace||t.colorSpace;t.anisotropy=4;return t;};
 
 /* 글씨 판 아틀라스 1024² (칸 512×48, 2열×21행 = 42칸) */
-const SC=document.createElement("canvas");SC.translate=false;SC.width=SC.height=1024;const sg=SC.getContext("2d");let sK=0;const SLOT={};
+// Draw directly at the upload size. The letters and UVs still use the
+// original 1024-unit grid, including fractions at the number-stone edges.
+function boardAtlas(){
+  const c=document.createElement("canvas");c.translate=false;
+  c.width=c.height=T.__mobGuarded?512:1024;
+  const g=c.getContext("2d");
+  if(c.width!==1024)g.scale(c.width/1024,c.height/1024);
+  return [c,g];
+}
+const [SC,sg]=boardAtlas();let sK=0;const SLOT={};
 function sign(key,title,o={}){if(SLOT[key]!=null)return SLOT[key];if(sK>=42){console.warn("LANDMARKS2 sign atlas full",key);return 0;}const k=sK++;const x=(k%2)*512,y=Math.floor(k/2)*48;sg.save();sg.translate(x,y);
   sg.fillStyle=o.bg||"#1d3557";sg.fillRect(0,0,512,48);if(o.bar){sg.fillStyle=o.bar;sg.fillRect(0,0,512,5);}sg.fillStyle=o.fg||"#f6f1e3";sg.textBaseline="middle";sg.textAlign=o.align||"center";
   const line=(text,x,y,max)=>SignLettering.line(sg,text,x,y,max,o.aspect/(512/48));
   sg.font=`700 ${Math.round((o.ts||34)*(o.sub?0.72:0.8))}px ${FONT}`;line(title,o.align==="left"?18:256,o.sub?16:26,490);if(o.sub){sg.font=`500 ${Math.round((o.ss||20)*0.8)}px ${FONT}`;line(o.sub,o.align==="left"?18:256,37,490);}sg.restore();SLOT[key]=k;return k;}
 function face(k,w,h){const g=new T.PlaneGeometry(w,h);const x=(k%2)*512,y=Math.floor(k/2)*48;const u0=x/1024,u1=(x+512)/1024,v1=1-y/1024,v0=1-(y+48)/1024;const uv=g.attributes.uv;uv.setXY(0,u0,v1);uv.setXY(1,u1,v1);uv.setXY(2,u0,v0);uv.setXY(3,u1,v0);const n=g.toNonIndexed();g.dispose();return n;}
-const STEX=srgb(new T.CanvasTexture(SC));const SMAT=new T.MeshLambertMaterial({map:STEX});
 
 /* 400m 덩어리 */
 const root=new T.Group();root.name="landmarks2";scene.add(root);const CH=new Map();
@@ -76,7 +84,7 @@ function addFace(c,k,w,h,x,y,z,ry,off=0.02){const f=face(k,w,h);M4.compose(VV.se
 const ITEMS=[];
 
 /* ═════════ 1) 동 번호 표지석 ═════════ */
-const NC=document.createElement("canvas");NC.translate=false;NC.width=NC.height=1024;const ng=NC.getContext("2d");const NSW=1024/10,NSH=1024/21;let nK=0;const NSLOT=new Map();
+const [NC,ng]=boardAtlas();const NSW=1024/10,NSH=1024/21;let nK=0;const NSLOT=new Map();
 ng.fillStyle="#2f2d2b";ng.fillRect(0,0,1024,1024);
 function numSlot(t){if(NSLOT.has(t))return NSLOT.get(t);if(nK>=210)return -1;const k=nK++;const x=(k%10)*NSW,y=Math.floor(k/10)*NSH;ng.fillStyle="#2f2d2b";ng.fillRect(x,y,NSW,NSH);
   ng.fillStyle="#efe9da";ng.textAlign="center";ng.textBaseline="middle";ng.font=`700 ${t.length>4?30:36}px ${FONT}`;SignLettering.line(ng,t,x+NSW/2,y+NSH/2+2,NSW-8,(.62/.30)/(NSW/NSH));NSLOT.set(t,k);return k;}
@@ -184,7 +192,8 @@ let backGate=null;
   if(items.length){backGate={x:hit.x,z:hit.z};ITEMS.push({id:"backgate",name:"서울대학교 후문 (낙성대 방면)",x:Math.round(hit.x),z:Math.round(hit.z),src:"OSM 낙성대로 × 캠퍼스 경계 relation/11917142, 정류장 이름 '서울대후문.연구공원'"});}}/*i18n-skip*/
 
 /* ───────── 덩어리 메시 ───────── */
-STEX.needsUpdate=true;
+// The mobile texture guard may snapshot a canvas at construction.
+const STEX=srgb(new T.CanvasTexture(SC));const SMAT=new T.MeshLambertMaterial({map:STEX});
 for(const c of CH.values()){if(c.parts.length){const m=new T.Mesh(merge(c.parts),MAT);m.castShadow=true;m.receiveShadow=true;root.add(m);c.m=m;}
   if(c.faces.length){const g=merge(c.faces.map(f=>{f.computeVertexNormals();return f;}),true);const m=new T.Mesh(g,SMAT);root.add(m);c.f=m;}c.parts=c.faces=null;}
 
