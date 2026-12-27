@@ -23,7 +23,19 @@ function zip(v){
     f({data:{id:1,b:v.buffer,B:v.BYTES_PER_ELEMENT}});
   });
 }
-const checked={Inflate:pako.Inflate,inflate(z){
+// Count backing stores seen across chunks, excluding the final returned
+// arrays. The first decoded output must survive reusing the scratch space.
+const stores=new WeakSet();
+let scratch=0;
+class Meter extends pako.Inflate{
+  set onData(fn){
+    Object.defineProperty(this,"onData",{value:v=>{
+      if(!stores.has(v.buffer)){stores.add(v.buffer);scratch+=v.buffer.byteLength;}
+      fn(v);
+    }});
+  }
+}
+const checked={Inflate:Meter,inflate(z){
   const out=pako.inflate(z);inflated=Math.max(inflated,out.length);return out;
 }};
 const open=new Function("pako","ST",decode+"return opener;")(checked,ST);
@@ -40,12 +52,16 @@ const open=new Function("pako","ST",decode+"return opener;")(checked,ST);
         for(let i=0;i<n;i++){prev=(prev+raw[j*n+i])&255;if(prev!==b[i*K.BYTES_PER_ELEMENT+j])throw Error("lane "+j);}
       }
       const read=open(z,n,K,K.BYTES_PER_ELEMENT);
+      const first=new Uint8Array(read().buffer);
       assert.deepEqual(new Uint8Array(read().buffer),b);
-      assert.deepEqual(new Uint8Array(read().buffer),b);
+      assert.deepEqual(first,b);
       assert.throws(()=>open(z,n+1,K,K.BYTES_PER_ELEMENT)());
+      assert.throws(()=>open(z,n-1,K,K.BYTES_PER_ELEMENT)());
+      assert.throws(()=>open(z,0,K,K.BYTES_PER_ELEMENT)());
     }
   }
-  console.log({peak,blobs,inflated,unfold:ST.unfold});
+  console.log({peak,blobs,inflated,unfold:ST.unfold,scratch});
+  assert.equal(scratch,65536);
   assert(peak<=65536);assert.equal(blobs,0);assert.equal(inflated,0);
   assert.equal(ST.unfold,48);
   console.log("PASS exact vertex bytes across worker and decoder boundaries");

@@ -569,20 +569,36 @@ function opener(z,n,K,B){return ()=>{
   }else decode(z,n,B,out);
   ST.unfold=(ST.unfold||0)+1;return u;
 };}
+// The local pako 1.x build accepts a caller-owned zlib output window.
+// Decoding is synchronous. Return the block only after this stream stops.
+let decodeBlock=null;
 function decode(z,n,B,out){
-  const inflate=new pako.Inflate({chunkSize:Math.min(out.length,65536)});
+  if(!Number.isSafeInteger(n)||n<=0||n*B!==out.byteLength)throw Error("Invalid geometry length");
+  const inflate=new pako.Inflate({chunkSize:65536});
+  const stream=inflate.strm;
+  let block=null;
+  if(stream&&stream.avail_out===0&&stream.next_out===0){
+    block=decodeBlock||new Uint8Array(65536);decodeBlock=null;
+    stream.output=block;stream.avail_out=block.length;
+  }
   let lane=0,offset=0,prev=0;
   // Decoded chunks can end in the middle of a byte lane. Rebuild in the
   // final attribute without flattening two more copies of the whole mesh.
   inflate.onData=bytes=>{
+    if(bytes.length>out.length-lane*n-offset)throw Error("Excess geometry data");
     for(let i=0;i<bytes.length;){
       const end=Math.min(bytes.length,i+n-offset);
       let j=offset*B+lane;offset+=end-i;
       for(;i<end;i++,j+=B)out[j]=prev=(prev+bytes[i])&255;
       if(offset===n){lane++;offset=prev=0;}
     }
+    // Window history is already stored by inflate. Reuse the output only
+    // when more input remains so end-of-stream handling stays with pako.
+    if(block&&stream.avail_in>0&&stream.avail_out===0){
+      stream.output=block;stream.next_out=0;stream.avail_out=block.length;
+    }
   };
-  inflate.push(z,true);
+  try{inflate.push(z,true);}finally{if(block)decodeBlock=block;}
   if(inflate.err||lane!==B||offset!==0)throw Error(inflate.msg||"Invalid geometry backup");
 }
 /* 못 지운 버퍼: 이미 보관한 정점으로 접는다. 그림칩에 동기식 되읽기를 시키지 않는다. */
