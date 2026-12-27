@@ -224,7 +224,11 @@ class Group{
   }
   draw(L){if(!L.n)return;const i=R.info.render;if(MD){MD.multiDrawElementsWEBGL(gl.TRIANGLES,L.c,0,this.itype,L.s,0,L.n);i.calls++;}else{for(let k=0;k<L.n;k++)gl.drawElements(gl.TRIANGLES,L.c[k],this.itype,L.s[k]);i.calls+=L.n;}i.triangles+=L.tri;}
   sort(x,z){if(this.items.length<3)return;for(const it of this.items)it.d=Math.hypot(it.r.ball.x-x,it.r.ball.z-z)-it.r.ball.r;this.order=this.items.slice().sort((a,b)=>a.d-b.d);}
-  drop(){root.remove(this.mesh);this.geo?.dispose();for(const b of this.bufs||[])gl.deleteBuffer(b);this.tex?.dispose();this.depth?.dispose();groups.delete(this.key);API.groups=[...groups.values()];}
+  drop(){root.remove(this.mesh);this.geo?.dispose();for(const b of this.bufs||[])gl.deleteBuffer(b);this.tex?.dispose();this.depth?.dispose();
+    // A variant has its own renderer listeners, but can inherit a custom
+    // disposer that also destroys the source material's shared textures.
+    if(this.mat)T.Material.prototype.dispose.call(this.mat);
+    groups.delete(this.key);API.groups=[...groups.values()];}
 }
 class Item{
   constructor(r,start,count,gi){this.r=r;this.start=start;this.count=count;this.gi=gi;}
