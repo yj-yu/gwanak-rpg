@@ -9,12 +9,19 @@ const ids=["p02","p21","p27","r31","r43","r66","r72"];
 // Run the actual rack, slot and wall filters. Skip unrelated furniture and GPU uploads.
 function makeYard(ctx){
   const source=fs.readFileSync(require.resolve("../kit-yard.js"),"utf8");
+  const placed=ctx.drawn=[];
+  ctx.batch={
+    put(id,x,y,z,o){return placed.push({id,x,y,z,yaw:o.yaw,hidden:false})-1;},
+    hide(index,hidden){placed[index].hidden=hidden;}
+  };
   const end=source.indexOf("boot().catch");
   assert(end>0);
   ctx.URLSearchParams=URLSearchParams;ctx.location={search:""};ctx.__g.D??={};
   vm.runInNewContext(source.slice(0,end)+`
     G=window.__g;R=window.Roads;
     FIX=window.fixes;
+    for(const [id] of Object.values(RENT))OWN[id]="rackVehicles";
+    B.rackVehicles=window.batch;
     for(const _ of index()){}
   })();`,ctx);
   return ctx.KitYard;
@@ -61,7 +68,11 @@ async function check(w,kit,id,late=false){
     for(const _ of api.kit(yard)){}
   }
   function parked(){
-    if(kit)return sp._v.filter(v=>!v.away);
+    if(kit)return sp._v.filter(v=>!v.away).map(v=>{
+      const item=ctx.drawn.find(o=>o.x===v.x&&o.z===v.z);
+      assert(item&&!item.hidden,id+" vehicle should be visible");
+      return {kind:v.kind,x:v.x,z:v.z,yaw:item.yaw};
+    });
     const rows=[];
     for(const kind of rack?["cycle"]:["share","ebike"]){
       const m=scene.getObjectByName("bikeRack:"+kind),v=new T.Matrix4();
@@ -70,7 +81,7 @@ async function check(w,kit,id,late=false){
         const {x,y,z}=new T.Vector3().setFromMatrixPosition(v);
         if(Math.hypot(x-centre.x,z-centre.z)>2)continue;
         assert(Math.abs(y-R.surfaceH(x,z))<.002,id+" vehicle on slope");
-        rows.push({x,z,kind});
+        rows.push({x,z,kind,yaw:Math.atan2(v.elements[8],v.elements[0])});
       }
     }
     return rows;
@@ -90,12 +101,15 @@ async function check(w,kit,id,late=false){
     Object.assign(G.P,{x,z,yaw:null,pay:0});
     ctx.Move.S.vehicle=kind;
     const before=parked().length;
+    const rest=rows.filter(v=>v.x!==x||v.z!==z);
     api.took(x,z,kind);ride(true);
     assert.equal(parked().length,before-1,id+" take one");
+    assert.deepEqual(parked(),rest,id+" only the selected vehicle may leave");
+    if(kit)assert(ctx.drawn.find(o=>o.x===x&&o.z===z).hidden,id+" hide that instance");
     assert.equal(api.gate("end",x,z,kind),null);
     ride(false);
     assert.equal(G.P.pay,1000,id+" deposit");
-    assert.equal(parked().length,before,id+" restore one");
+    assert.deepEqual(parked(),rows,id+" restore the same slots");
   }
   assert.equal(api.offer(centre.x,centre.z)?.id,id);
   if(!rack)assert.equal(api.offer(sp.x,sp.z)?.id,id);

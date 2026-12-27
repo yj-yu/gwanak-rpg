@@ -119,7 +119,7 @@ function closest(x,z){
 /* 지금 내 앞(REACH 안)에 서 있는 공유 탈것. 버튼이 보여 주고 B 가 이걸 탄다.
    여러 대가 나란히 서 있으면 거리만으로는 어느 걸 고르는지 알 수 없다.
    바라보는 쪽에 있는 것을 FACE 만큼 당겨 준다. 보고 있는 걸 탄다. */
-function offer(x,z,yaw){
+function pickPlaced(x,z,yaw){
   let best=null,bs=1e9;
   for(const p of PLACED){
     const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);
@@ -128,6 +128,10 @@ function offer(x,z,yaw){
     if(yaw!=null&&d>0.3)sc-=((dx*Math.sin(yaw)+dz*Math.cos(yaw))/d)*FACE;
     if(sc<bs){bs=sc;best=p;}
   }
+  return best;
+}
+function offer(x,z,yaw){
+  const best=pickPlaced(x,z,yaw);
   return best?{kind:best.kind,name:best.name,id:best.id,x:best.x,z:best.z,
                dist:Math.hypot(best.x-x,best.z-z)}:null;
 }
@@ -293,14 +297,17 @@ API.kit=function*(yard){
   }
   kitRefresh();clearInterval(timer);timer=setInterval(()=>{try{hint();}catch(e){console.warn("[BIKERACK]",e);}},600);
 };
+// 같은 종류가 여러 대여도 고른 자리 한 곳만 비운다. 반납할 때 나머지는 그대로 둔다.
+function missing(id){return rented&&rented.id===id?rented.slot:-1;}
 function kitRefresh(){
   PLACED.length=0;
   for(const sp of SPOTS){
-    let gone=rented&&rented.id===sp.id?rented.kind:null;   // 내가 타고 나온 한 대는 자리에 없다
-    for(const v of sp._v||[]){
-      const away=v.kind===gone;if(away)gone=null;
+    if(!sp._v)continue;
+    const gone=missing(sp.id),name=spotName(sp);
+    for(let slot=0;slot<sp._v.length;slot++){
+      const v=sp._v[slot],away=slot===gone;
       if(v.away!==away&&(away||v.away)){v.show(!away);v.away=away;}
-      if(!away)PLACED.push({kind:v.kind,x:v.x,z:v.z,id:sp.id,name:spotName(sp)});
+      if(!away){v.id=sp.id;v.slot=slot;v.name=name;PLACED.push(v);}
     }
   }
 }
@@ -352,30 +359,33 @@ function refresh(force){
     const [cx,cz]=sp._c||(sp._c=clearAt(sp.x,sp.z));
     const y=T(()=>G.standingHeight(cx,cz),null);   // 포장면 위에 세운다. hAt 은 지형이라 길 밑으로 묻힌다
     const gy=(y==null||!isFinite(y))?T(()=>G.hAt(cx,cz),0):y;
-    const gone=(rented&&rented.id===sp.id)?rented.kind:null;   // 내가 타고 나온 한 대는 자리에 없다
+    const gone=missing(sp.id);
     const nm=spotName(sp);
     if(sp.k==="pm"){                       // 킥보드 주차구역: 킥보드와 전기자전거가 섞여 선다
       const angle=R()*Math.PI*2,ry=sp._bay?sp._bay[4]*Math.PI/180:angle,c=Math.cos(ry),sn=Math.sin(ry);
       const list=[];
-      for(const k of ["share","ebike"]){let n=st[k]||0;if(gone===k)n--;for(let j=0;j<n;j++)list.push(k);}
+      for(const k of ["share","ebike"])for(let j=0;j<(st[k]||0);j++)list.push(k);
       for(let k=0;k<list.length;k++){
         const kind=list[k],lx=(k-(list.length-1)/2)*GAP;
         const x=cx+lx*c,z=cz-lx*sn,ry2=ry+(R()-0.5)*0.2;
+        if(k===gone)continue;
         const h=sp._bay?G.standingHeight(x,z):gy;
         if(kind==="ebike"){if(!ebIM||ei>=EB_MAX)continue;put(ebIM,ei++,x,h,z,ry2);}
         else{if(!shIM||si>=SH_MAX)continue;put(shIM,si++,x,h,z,ry2);}
-        PLACED.push({kind,x,z,id:sp.id,name:nm});
+        PLACED.push({kind,x,z,id:sp.id,name:nm,slot:k});
       }
       continue;
     }
     if(ri>=RACK_MAX)continue;              // 거치대, 대여소: 공유 자전거
     const angle=R()*Math.PI,ry=sp._bay?sp._bay[4]*Math.PI/180:angle,c=Math.cos(ry),sn=Math.sin(ry);
     put(rackIM,ri++,cx,gy,cz,ry);
-    let n=st.cycle||0;if(gone==="cycle")n--;
+    const n=st.cycle||0;
     for(let k=0;k<n&&bi<BIKE_MAX;k++){
       const lx=(k-(n-1)/2)*(sp._bay?.[7]||.8),x=cx+lx*c,z=cz-lx*sn;
-      put(bikeIM,bi++,x,sp._bay?G.standingHeight(x,z):gy,z,ry+(R()-0.5)*0.14);
-      PLACED.push({kind:"cycle",x,z,id:sp.id,name:nm});
+      const yaw=ry+(R()-0.5)*0.14;
+      if(k===gone)continue;
+      put(bikeIM,bi++,x,sp._bay?G.standingHeight(x,z):gy,z,yaw);
+      PLACED.push({kind:"cycle",x,z,id:sp.id,name:nm,slot:k});
     }
   }
   rackIM.count=ri;bikeIM.count=bi;if(ebIM)ebIM.count=ei;if(shIM)shIM.count=si;
@@ -444,8 +454,8 @@ function hint(){
 function took(x,z,kind){
   const V=T(()=>window.Move.VEH[kind],null);
   if(!V||!V.share){rented=null;return;}
-  const o=front()||offer(x,z);
-  rented=(o&&o.kind===kind)?{id:o.id,kind}:null;
+  const p=G?.P,o=(p&&pickPlaced(p.x,p.z,p.yaw))||pickPlaced(x,z);
+  rented=(o&&o.kind===kind)?{id:o.id,kind,slot:o.slot}:null;
   lastAt=null;
   lastPay=0;   // 새로 빌렸으니 중복 방지 창을 푼다(짧게 두 번 타도 각각 견인료를 문다)
   try{refresh(true);}catch(_){}   // 빌린 한 대를 자리에서 바로 뺀다
