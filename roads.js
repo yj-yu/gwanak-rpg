@@ -1564,17 +1564,29 @@ function sidewalkStrip(pts,corner=false){// 측구, 연석 앞면, 연석 윗면
 function* clearWalkWidth(R){
   const P=R.pts;
   if(!EDGES)return P.map(q=>q.ws);
-  const heightAt=(q,b,f,d)=>{
-    const point=p=>[p.x+p.ux*(p.h+d)*p.mit,p.z+p.uz*(p.h+d)*p.mit],[ax,az]=point(q),[bx,bz]=point(b);
+  // Row 0 is the current cross-section, followed by three samples per
+  // available neighbour. Reuse the base heights for this run only.
+  const base=[],factors=[0,.17,.33,.5,.17,.33,.5];
+  const heightAt=(q,i,k,d)=>{
+    const ax=q.x+q.ux*(q.h+d)*q.mit,az=q.z+q.uz*(q.h+d)*q.mit;
+    if(!k)return gH(ax,az);
+    const b=k<=3&&i?P[i-1]:P[i+1],f=factors[k];
+    const bx=b.x+b.ux*(b.h+d)*b.mit,bz=b.z+b.uz*(b.h+d)*b.mit;
     return gH(ax+(bx-ax)*f,az+(bz-az)*f);
   };
-  // 표본 사이에 솟은 비탈도 본다. 평평한 대부분의 구간은 바깥 끝 높이만 재고 넘어간다
   function width(q,i){
-    const rows=[[q,0],...[P[i-1],P[i+1]].flatMap(b=>b?[[b,.17],[b,.33],[b,.5]]:[])];
-    const base=rows.map(([b,f])=>heightAt(q,b,f,.2));
-    if(rows.every(([b,f],k)=>Math.abs(heightAt(q,b,f,q.ws)-base[k])<.2&&Math.abs(heightAt(q,b,f,q.ws*.5)-base[k])<.15))return q.ws;
+    const n=1+(i?3:0)+(i+1<P.length?3:0);
+    for(let k=0;k<n;k++)base[k]=heightAt(q,i,k,.2);
+    let flat=true;
+    for(let k=0;k<n;k++){
+      if(!(Math.abs(heightAt(q,i,k,q.ws)-base[k])<.2&&Math.abs(heightAt(q,i,k,q.ws*.5)-base[k])<.15)){flat=false;break;}
+    }
+    if(flat)return q.ws;
     let ws=.35;
-    for(let d=.5;d<=q.ws+.001;d+=.15){if(rows.some(([b,f],k)=>heightAt(q,b,f,d)-base[k]>.08+.13*d))break;ws=d;}
+    widen:for(let d=.5;d<=q.ws+.001;d+=.15){
+      for(let k=0;k<n;k++)if(heightAt(q,i,k,d)-base[k]>.08+.13*d)break widen;
+      ws=d;
+    }
     return ws>q.ws-.16?q.ws:ws;
   }
   const w=[];
