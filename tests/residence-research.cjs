@@ -68,6 +68,13 @@ function inspect() {
       apron.push({lift:(deck?.point.y??-1e4)-y,open:!g.buildingAt(...p)});
     }
   }
+  // Just uphill of the sidewalk, the old asphalt cut below the terrain
+  // between rows. Cover the off-centre patches, not just the route nodes.
+  let driveCover=Infinity;
+  for(const p of [[75.96,-735.82],[75.94,-736.1],[76.1,-733.4],[76.42,-732.37]]){
+    const y=ground(p),paving=hit(centre,p,y+.3,[0,-1,0]);
+    driveCover=Math.min(driveCover,(paving?.point.y??-1e4)-y);
+  }
   const ramp=[];
   const level=(x,offset=0)=>{
     const i=x<route.drive[2][0]?1:2,a=route.drive[i],b=route.drive[i+1];
@@ -112,7 +119,7 @@ function inspect() {
   const absent=homes.filter(key=>!built.has(key));
   const northPath=[722.528,-128.94],insideNorth=[726.9,-128.94];
   const path922=!g.buildingAt(...northPath)&&g.buildingAt(...insideNorth)===byKey("922");
-  return {absent,doorSight,doorClear,path922,canopy,plaza,stairs,drive,apron,ramp,trunks,thresholdGap,panel,headroom,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
+  return {absent,doorSight,doorClear,path922,canopy,plaza,stairs,drive,apron,driveCover,ramp,trunks,thresholdGap,panel,headroom,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
     lobbyHit,lobbyEntry:!g.buildingAt(...outside)&&g.buildingAt(...inside)===dorm,
     lg:!!lg&&laneReadable&&last&&!g.buildingAt(...last)&&network.length>2,inclines};
 }
@@ -140,6 +147,7 @@ function inspect() {
       assert.ok(m.inclines.every(s=>Math.abs(s)<.13),"936's forecourt slopes gently to its parking road");
       assert.ok(m.doorSight.every(d=>d>1.15&&d<1.53)&&m.doorClear>2.22&&m.doorClear<2.82,"80 lobby glass and canopy line up with the map entrance");
       assert.ok(m.apron.every(p=>p.open&&p.lift>0&&p.lift<.18),"the hospital walk stays on the paved approach");
+      assert.ok(m.driveCover>.015&&m.driveCover<.13,"the curved driveway covers the grass at the foot of the hill");
       assert.ok(m.ramp.every(p=>p.rise>.18&&p.rise<.45&&p.cross<.4),"no hollow or steep camber on the hospital drive");
       assert.equal(m.trunks,0,"a tree occupies the veterinary approach");
       assert.ok(m.thresholdGap<.01&&m.panel>1.3&&m.panel<1.8,"80-1 map stop faces the glazed entrance");

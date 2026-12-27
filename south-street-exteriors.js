@@ -1143,10 +1143,12 @@ function vetHall(F,Tm,P,base,S){
 }
 SPEC["85"].exterior=vetHall;
 function hospitalPaving(Tm,line,laneLength,ground){
-  const bands=[0,1,3,5,7,9,11,13,15,17,18,19,21,23,24],fine=Array.from({length:25},(_,i)=>i);
+  // Use the same cross-section on both sides of every join. Keep the narrow
+  // outer strips on the curved apron and span the middle in double widths.
+  const cols=[0,1,2,3,4,6,8,10,12,14,16,17,18,19,20,21,22,23,24];
   // Sample a shared driveway corner once, retaining just two cross-sections.
   // The UVs still span each tile. quad copies its inputs into the existing trim mesh.
-  let prev=new Float64Array(fine.length*3),next=new Float64Array(prev.length);
+  let prev=new Float64Array(cols.length*3),next=new Float64Array(prev.length);
   const corner=()=>[0,0,0,0,1,0,0,0,1],p=corner(),q=corner(),r=corner(),s=corner();
   const uv=[];
   for(const tile of [TR.LG,TR.W,TR.BE,TR.RF])
@@ -1155,12 +1157,16 @@ function hospitalPaving(Tm,line,laneLength,ground){
     v[0]=row[i];v[1]=row[i+1];v[2]=row[i+2];v[6]=t[0];v[7]=t[1];
   }
   for(let i=1;i<line.length;i++){
-    const a=line[i-1],b=line[i],tight=i<=2||i>laneLength;
-    const cols=tight?fine:bands;
-    const pitch=tight ? .31 : 1.75;
-    const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/pitch);
-    for(let j=0;j<=n;j++){
-      const t=j/n,x0=a[0]+(b[0]-a[0])*t,z0=a[1]+(b[1]-a[1])*t;
+    const a=line[i-1],b=line[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    // roads.js starts the uphill grade 5 m past the second bend. Fit the
+    // rounded transition without subdividing all 35 m of the straight.
+    const bend=i===3?Math.min(length,8):0,lead=Math.ceil(bend/.46);
+    const pitch=i<=2 ? .31 : i>laneLength ? .46 : 1.75;
+    const n=lead+Math.ceil((length-bend)/pitch);
+    for(let j=i===1?0:1;j<=n;j++){
+      const t=j===n?1:!lead?j/n:j<=lead?(j/lead)*bend/length:
+        (bend+(length-bend)*(j-lead)/(n-lead))/length;
+      const x0=a[0]+(b[0]-a[0])*t,z0=a[1]+(b[1]-a[1])*t;
       const dx=a[2]+(b[2]-a[2])*t,dz=a[3]+(b[3]-a[3])*t;
       for(let k=0;k<cols.length;k++){
         const u=cols[k]/12-1,x=x0+dx*u,z=z0+dz*u;
