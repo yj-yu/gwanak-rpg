@@ -59,11 +59,23 @@ const hold=(m,x)=>{let b=m.get(x);if(!b)m.set(x,b={n:0,dead:null,owner:resident}
 if(LEAN&&QS.get("mobtex")!=="full"){const gp=C2.getParameter,cap=(window.BlackBox?.safe||0)>1?256:512;C2.getParameter=function(k){const v=gp.call(this,k);return k===0x0D33&&isMain(this)?Math.min(v,cap):v;};}
 
 /* ───────── 그리기 상태를 그대로 두고 읽기 ───────── */
-function guarded(fn){// 그리는 도중에도 부를 수 있어서 건드린 것을 모두 되돌린다
+function guarded(fn,upload=false){
+  // Upload touches only texture unit 0 and pixel unpack state. In particular
+  // a material can have deleted its program while the program is still bound.
+  if(upload){
+    const g=gl,q=k=>g.getParameter(k),at=q(g.ACTIVE_TEXTURE),buf=q(g.PIXEL_UNPACK_BUFFER_BINDING);
+    const px=[0x9240,0x9241,0x0CF5,0x0CF2,0x0CF3,0x0CF4,0x806E,0x806D].map(k=>[k,q(k)]);
+    g.activeTexture(g.TEXTURE0);
+    const tex=q(g.TEXTURE_BINDING_2D),arr=q(g.TEXTURE_BINDING_2D_ARRAY);
+    try{return fn();}finally{
+      g.bindTexture(g.TEXTURE_2D,tex);g.bindTexture(g.TEXTURE_2D_ARRAY,arr);g.activeTexture(at);
+      g.bindBuffer(g.PIXEL_UNPACK_BUFFER,buf);for(const [k,v] of px)g.pixelStorei(k,v);
+    }
+  }
   const g=gl,q=k=>g.getParameter(k),caps=[0x0BE2,0x0B71,0x0B44,0x0C11,0x0B90,0x8037,0x809E].map(k=>[k,g.isEnabled(k)]),s={prog:q(0x8B8D),vao:q(0x85B5),df:q(0x8CA6),rf:q(0x8CAA),vp:q(0x0BA2),cm:q(0x0C23),at:q(0x84E0),pp:q(0x88ED),pu:q(0x88EF)},px=[0x9240,0x9241,0x0CF5,0x0CF2,0x0CF3,0x0CF4,0x806E,0x806D,0x0D05,0x0D02,0x0D03,0x0D04].map(k=>[k,q(k)]),u=[];
   for(let i=0;i<3;i++){g.activeTexture(0x84C0+i);u.push([q(0x8069),q(0x8C1D),q(0x8919)]);g.bindSampler(i,null);}
   try{return fn();}finally{for(let i=0;i<3;i++){g.activeTexture(0x84C0+i);g.bindTexture(0x0DE1,u[i][0]);g.bindTexture(0x8C1A,u[i][1]);g.bindSampler(i,u[i][2]);}
-    g.activeTexture(s.at);g.bindBuffer(0x88EB,s.pp);g.bindBuffer(0x88EC,s.pu);for(const [k,v] of px)g.pixelStorei(k,v);for(const [k,v] of caps)v?g.enable(k):g.disable(k);g.colorMask(...s.cm);g.useProgram(s.prog&&g.isProgram(s.prog)?s.prog:null);g.bindVertexArray(s.vao);g.bindFramebuffer(0x8CA9,s.df);g.bindFramebuffer(0x8CA8,s.rf);g.viewport(...s.vp);}
+    g.activeTexture(s.at);g.bindBuffer(0x88EB,s.pp);g.bindBuffer(0x88EC,s.pu);for(const [k,v] of px)g.pixelStorei(k,v);for(const [k,v] of caps)v?g.enable(k):g.disable(k);g.colorMask(...s.cm);if(q(0x8B8D)!==s.prog)g.useProgram(s.prog&&g.isProgram(s.prog)?s.prog:null);g.bindVertexArray(s.vao);g.bindFramebuffer(0x8CA9,s.df);g.bindFramebuffer(0x8CA8,s.rf);g.viewport(...s.vp);}
 }
 const readTex=b=>{const a=b.a,w=a.w,h=a.h;return guarded(()=>window.TexPack.read(b.tex,w,h,a.f===0x8C43,a.t,b.layer||0,0));};
 function flipRows(d,w,h){const n=w*4,t=new Uint8Array(n);for(let y=0;y<h>>1;y++){const a=y*n,b=(h-1-y)*n;t.set(d.subarray(a,a+n));d.copyWithin(a,b,b+n);d.set(t,b);}return d;}
@@ -114,7 +126,7 @@ async function cool(c,e){
   if(!key||!current())return;
   const tex=gl.createTexture();if(!tex)return;
   try{
-    guarded(()=>{gl.activeTexture(0x84C0);gl.bindTexture(0x0DE1,tex);gl.bindBuffer(0x88EC,null);gl.pixelStorei(0x9240,false);gl.pixelStorei(0x9241,false);gl.pixelStorei(0x0CF5,4);gl.texImage2D(0x0DE1,0,0x8058,0x1908,0x1401,c);gl.texParameteri(0x0DE1,0x2801,0x2601);gl.texParameteri(0x0DE1,0x2800,0x2601);gl.texParameteri(0x0DE1,0x2802,0x812F);gl.texParameteri(0x0DE1,0x2803,0x812F);});
+    guarded(()=>{gl.activeTexture(0x84C0);gl.bindTexture(0x0DE1,tex);gl.bindBuffer(0x88EC,null);gl.pixelStorei(0x9240,false);gl.pixelStorei(0x9241,false);gl.pixelStorei(0x0CF5,4);gl.texImage2D(0x0DE1,0,0x8058,0x1908,0x1401,c);gl.texParameteri(0x0DE1,0x2801,0x2601);gl.texParameteri(0x0DE1,0x2800,0x2601);gl.texParameteri(0x0DE1,0x2802,0x812F);gl.texParameteri(0x0DE1,0x2803,0x812F);},true);
     if(!freeze(c,{tex,a,flip:false,rec:e,key}))return;
   }finally{
     // hold(backT) defers this deletion until thaw or garbage collection.
@@ -145,7 +157,7 @@ const recs=new Set(),recOf=new WeakMap();
 {const d=Object.getOwnPropertyDescriptor(T.Texture.prototype,"needsUpdate");Object.defineProperty(T.Texture.prototype,"needsUpdate",{configurable:true,enumerable:d.enumerable,get(){return undefined;},set(v){if(v===true)touch(this);d.set.call(this,v);}});}
 function touch(t){let r=recOf.get(t);if(!r){r={t:new WeakRef(t),n:0,at:0,tex:null};recOf.set(t,r);recs.add(r);}r.n++;r.at=now();r.done=false;{const c=t.source?.data;if(c instanceof HTMLCanvasElement)srcOf.set(c,r.t);}if(r.n>12&&r.at-r.t0<9e5)r.busy=true;if(r.n===1)r.t0=r.at;
   // 압축한 뒤에 새 그림이 온다: 자리를 원래 형식으로 되돌려 둔다
-  if(r.tex&&window.TexPack?.packed.has(r.tex)&&gl&&!filling&&!gl.isContextLost()){const c=t.source?.data;if(c&&held.has(c))thaw(c,"redraw");guarded(()=>TexPack.unpack(r.tex));r.busy=r.n>3;}}
+  if(r.tex&&window.TexPack?.packed.has(r.tex)&&gl&&!filling&&!gl.isContextLost()){const c=t.source?.data;if(c&&held.has(c))thaw(c,"redraw");guarded(()=>TexPack.unpack(r.tex),true);r.busy=r.n>3;}}
 const live=o=>o&&typeof o==="object";
 // The finalizer must not close over the object whose accessor it releases.
 function textureRelease(job,back){
