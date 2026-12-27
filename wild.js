@@ -653,7 +653,17 @@ function buildFoe(w,shiny){const g=new T.Group(),inner=new T.Group();g.add(inner
   const sh=new T.Mesh(new T.CircleGeometry(1.7,20),new T.MeshBasicMaterial({color:"#000",transparent:true,opacity:.22,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.06;g.add(sh);g.userData.shadow=sh;
   if(shiny)inner.traverse(o=>{if(o.isMesh&&o.material.emissive){o.material.emissive.set("#b8860b");o.material.emissiveIntensity=.55;}});
   return g;}
-function disposeObj(o){o.traverse(m=>{if(!m.isMesh&&!m.isSprite)return;const mt=m.material;if(mt){if(mt.map&&!mt.map.userData.keep)mt.map.dispose();mt.dispose();}if(m.geometry&&!Object.values(geo()).includes(m.geometry))m.geometry.dispose();});if(o.parent)o.parent.remove(o);}
+function disposeObj(o){
+  o.traverse(m=>{
+    if(!m.isMesh&&!m.isSprite)return;
+    // Every THREE.Sprite uses the same quad, including other live labels.
+    if(m.isSprite)window.Labels?.unregister?.("damage",m);
+    const mt=m.material;
+    if(mt){if(mt.map&&!mt.map.userData.keep)mt.map.dispose();mt.dispose();}
+    if(!m.isSprite&&m.geometry&&!Object.values(geo()).includes(m.geometry))m.geometry.dispose();
+  });
+  if(o.parent)o.parent.remove(o);
+}
 
 // 코드 모델은 부품마다 메시라 그리기 호출이 많다. 움직이지 않는 단색 부품은 정점색 메시 하나로 굽는다(눈동자, 날개, 떠 있는 몸 같은 움직이는 부분과 글자판은 그대로)
 function bake(g,shiny){const u=g.userData,inner=u.inner;const keep=new Set();const add=o=>{if(!o)return;if(Array.isArray(o))o.forEach(add);else if(o.isObject3D)keep.add(o);};
@@ -763,7 +773,7 @@ function animFoe(m,dt){const g=m.g,u=g.userData,inner=u.inner;m.t+=dt;
   if(u.fw)for(const h of u.fw)h.rotation.y=h.userData.s*(.25+Math.sin(m.t*16)*.45);if(u.halo)u.halo.material.opacity=.6+Math.sin(m.t*3)*.2;if(u.rings)u.rings.forEach((r,i)=>r.rotation.z+=dt*(1.5+i));
   if(u.wings)u.wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*(.35+Math.sin(m.t*60)*.5));if(u.bits)for(const b of u.bits){b.rotation.x+=dt*3;b.position.y+=Math.sin(m.t*3+b.userData.p)*dt*.25;}
   const fl=m.punch*.8;for(const mt of m.mats){if(mt.userData.e0==null)mt.userData.e0=mt.emissiveIntensity;mt.emissiveIntensity=fl>0.01?Math.max(mt.userData.e0,fl):mt.userData.e0;if(fl>0.01&&!m.shiny)mt.emissive.setRGB(fl,fl,fl*.9);else if(!m.shiny)mt.emissive.setRGB(0,0,0);}}
-function disposeMon(m){if(BT&&BT.m===m)close();const i=mons.indexOf(m);if(i>=0)mons.splice(i,1);try{disposeObj(m.g);}catch(e){}try{m.lt.dispose();m.label.material.dispose();}catch(e){}if(tgt===m)tgt=null;}
+function disposeMon(m){if(BT&&BT.m===m)close();const i=mons.indexOf(m);if(i>=0)mons.splice(i,1);try{disposeObj(m.g);}catch(e){try{m.lt.dispose();m.label.material.dispose();}catch(_){}}if(tgt===m)tgt=null;}
 
 /* ── 턴제 겨루기 ──
    걷던 자리 그대로(3D 월드). 상대가 내 앞 7m쯤으로 걸어오고, 카메라가 둘을 잡는다(전체, 내 아바타, 상대, 승리 컷).
