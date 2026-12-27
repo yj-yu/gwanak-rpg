@@ -98,7 +98,19 @@ function fail(e){API.error=String(e&&e.stack||e);if(ST.errors++<4)console.warn("
 /* ───────── 땅: 길, 보행로, 건물, 면 ───────── */
 const HC=16,PH=new Map(),BH=new Map(),AH=new Map(),RH=new Map(),hk=(i,j)=>i*65536+j;
 const gy=(x,z)=>(R.groundHeight||G.hAt)(x,z);
-const into=(H,a,b,c,d,v)=>{for(let i=Math.floor(a/HC);i<=Math.floor(c/HC);i++)for(let j=Math.floor(b/HC);j<=Math.floor(d/HC);j++){const k=hk(i,j);let l=H.get(k);if(!l)H.set(k,l=[]);l.push(v);}};
+const into=(H,a,b,c,d,v)=>{
+  // 한 선분만 담은 목록은 이웃 칸과 공유한다. 겹침이 적을 때만 필요한 길이로 복사한다.
+  let one;
+  for(let i=Math.floor(a/HC);i<=Math.floor(c/HC);i++)for(let j=Math.floor(b/HC);j<=Math.floor(d/HC);j++){
+    const k=hk(i,j),l=H.get(k);
+    if(!l)H.set(k,one||=[v]);
+    else if(l.length<6){
+      const q=new Array(l.length+1);
+      for(let n=0;n<l.length;n++)q[n]=l[n];
+      q[l.length]=v;H.set(k,q);
+    }else l.push(v);
+  }
+};
 const near=(H,x,z)=>H.get(hk(Math.floor(x/HC),Math.floor(z/HC)));
 const segd=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1e-9)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);};
 const pip=(x,z,P)=>{let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;};

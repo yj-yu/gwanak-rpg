@@ -7,8 +7,29 @@ const open=Function(`const layers=[],API={},window={},G={D:{bounds:[-1e5,-1e5,1e
 ${src.slice(src.indexOf("const HC="),src.indexOf("const FOOT="))}
 ${src.slice(src.indexOf("let FORD="),src.indexOf("function ford("))}
 ${src.slice(src.indexOf("const inMap="),src.indexOf("function wall("))}
-return {AH,HC,box,pip,zone,area,API};`);
+return {into,near,AH,HC,box,pip,zone,area,API};`);
 const {AH,HC,box,pip,zone,area,API}=open();
+// A path often covers several neighbouring cells. Share only singleton lists.
+// Adding a second path or appending to a busy cell must leave neighbours alone.
+const {into,near}=open();
+const path=new Map(),common=[[-3,-3],[10,3],.9];
+into(path,-HC,-HC,HC-1,HC-1,common);
+assert.equal(path.size,4);
+assert.equal(new Set(path.values()).size,1,"one segment allocated separate lists in adjacent cells");
+const extra=[];
+for(let i=0;i<28;i++){
+  const v=[[0,i],[1,i],1.2];
+  into(path,0,0,2,2,v);
+  extra.push(v);
+  assert.deepEqual(near(path,1,1),[common,...extra]);
+  assert.deepEqual(near(path,-1,-1),[common]);
+}
+assert.equal(near(path,-HC-1,0),undefined);
+into(path,-1,-1,2,2,extra[5]);
+into(path,-HC,-HC,-1,-1,extra[8]);
+assert.deepEqual(near(path,-1,0),[common,extra[5]]);
+assert.deepEqual(near(path,-1,-1),[common,extra[5],extra[8]]);
+assert.deepEqual(near(path,1,1),[common,...extra,extra[5]]);
 const water=require("../campus.json").a.filter(a=>a.t==="water").map(a=>a.p)
   .sort((a,b)=>b.length-a.length)[0];
 const rectangles=p=>{const [a,b,c,d]=box(p);return (Math.floor(c/HC)-Math.floor(a/HC)+1)*(Math.floor(d/HC)-Math.floor(b/HC)+1);};
