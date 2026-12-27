@@ -615,7 +615,7 @@ SPEC["143"]=(A,b,P)=>{
   // 서쪽 볼록한 모서리의 네 변
   const curved=e=>{const a=P[e.i],c=P[(e.i+1)%P.length];
     return (a[0]+c[0])*.5<161&&Math.min(a[1],c[1])<439&&Math.max(a[1],c[1])>420;};
-  const r=slab(A,P,{nf:2,FH:FL,Y,seed:143,skip:e=>court.front(e),tile:c=>curved(c.e)?(c.f===1&&c.k%3===1?TL.GLASS:TL.UGL):c.k%4===2?TL.GLASS:TL.UGL});
+  const r=slab(A,P,{nf:2,FH:FL,Y,seed:143,skip:e=>e.i===court.i,tile:c=>curved(c.e)?(c.f===1&&c.k%3===1?TL.GLASS:TL.UGL):c.k%4===2?TL.GLASS:TL.UGL});
   // 길 쪽 1층: u 는 북동 끝 0 에서 남서 모서리 1
   const L=court.length,low=Math.min(...[0,.25,.5,.75,1].map(u=>gh(...court.point(u,.5))))-.6,floor=grade+.42;
   const ugl=(u0,u1,off,head)=>{const w=(u1-u0)*L,n=Math.max(1,Math.round(w/3.6));

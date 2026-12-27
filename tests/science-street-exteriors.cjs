@@ -77,6 +77,16 @@ const {chromium} = require("playwright");
       const bridge=g.BYDONG.get("143"),back=new THREE.Vector3(-.838*Math.cos(.43),Math.sin(.43),-.545*Math.cos(.43)).normalize();
       const view={old:0,hidden:0,min:19,outside:null};
       bridge.mesh.updateWorldMatrix(true,false);
+      // The lower west return has almost the same normal as the long street frontage.
+      // Walk the 14.5 m edge at eye height, including the recessed arrival doors.
+      view.returnHits=[];
+      const towards=new THREE.Vector3(10.4,0,10.1).normalize();
+      for(let j=0;j<12;j++){
+        const t=(j+.5)/12,x=165-10.1*t-1.48*towards.x,z=410.2+10.4*t-1.48*towards.z;
+        const eye=new THREE.Vector3(x,g.standingHeight(x,z)+1.65,z);
+        const hit=new THREE.Raycaster(eye,towards,0,4.2).intersectObject(bridge.mesh,false)[0];
+        view.returnHits.push(hit?.distance||0);
+      }
       for(let i=0;i<=80;i++){
         const x=139.1383+(153.54-139.1383)*i/80,z=410.0782+(419.46-410.0782)*i/80;
         const eye=new THREE.Vector3(x,g.standingHeight(x,z)+1.65,z);
@@ -95,6 +105,8 @@ const {chromium} = require("playwright");
     assert.ok(!result.error && Object.values(result.models).every(n=>n>0) && result.plant);
     assert.deepEqual(result.classrooms,[4,4]);
     assert.deepEqual(result.entrance,[],"142 driveway must not have a second stone wall");
+    assert.ok(result.view.returnHits.every(d=>d>1.25&&d<1.8),"143 west ground floor has no gap or projecting wall");
+    assert.ok(result.view.returnHits.slice(-2).some(d=>d>1.64),"143 west doors have a recessed glass panel");
     assert.ok(result.view.old>20&&!result.view.hidden&&result.view.min>1.5&&result.view.outside===19,"keep the west approach visible and the courtyard distance unchanged");
     assert.ok(result.drive.step<.03&&result.drive.error<.012&&!result.drive.blocked,"continuity and mesh agreement at the 142 ramp");
     const {overLane,headroom,glazing,sign}=result.portal;

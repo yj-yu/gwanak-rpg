@@ -488,6 +488,8 @@ function sculptScienceCell(A,pa,pc,n,yb,yTop,y0,FH,t,nid,f,tint,shade,layout) {
 // Entry coordinates are taken from the Seoul wheelchair-access survey.
 // Widths, sidelights and lettering are those visible in the individual records.
 const scienceEntries={
+  // 143동은 연결통로 아래 서쪽 도보 도착점을 유리 벽에 투영한 추정치.
+  "143":{p:[155.91,419.56],width:2.72,height:2.64,posts:[.18,.5,.82],frame:TL.DARK,estimated:true},
   // 142동은 주차면과 도보 도착점에서 직교 투영한 추정치. 실측 입구 목록에서 제외한다.
   "142":{p:[232.69,583.15],width:2.70,height:2.69,posts:[.18,.50,.82],frame:TL.DARK,estimated:true},
   // 69동은 기존 실내 진입점이 있는 북쪽 들여쌓은 벽과 서울대 사진 2614의 유리문.
