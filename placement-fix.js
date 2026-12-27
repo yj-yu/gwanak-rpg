@@ -127,9 +127,12 @@ function* collectSteps(G,skip,seen){const T=THREE,items=[],bb=box(),m4=new T.Mat
   function* visit(o){yield;if(skip.has(o)||o.isLight||o.isCamera||o.isSprite||o.isPoints||o.isLine||o.userData.__pfDone)return;
     o.updateWorldMatrix(true,false);
     if(o.isInstancedMesh){if(seen.has(o)&&seen.get(o)===o.count)return;if(o.count>=300&&o.castShadow)return;// 숲 나무(roads.js 몫)
-      if(o.instanceMatrix.usage===T.DynamicDrawUsage){o.userData.__pf={dyn:1};return;}if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();const gb=o.geometry.boundingBox,list=[],count=o.count,snap=o.instanceMatrix.array.slice();
+      if(o.instanceMatrix.usage===T.DynamicDrawUsage){o.userData.__pf={dyn:1};return;}if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();const gb=o.geometry.boundingBox,list=[],count=o.count;
+      // A batch may reserve thousands of slots for only a handful of objects.
+      // Copy and publish its active prefix, never the unused slots at the end.
+      const source=o.instanceMatrix.array,capacity=source.length,snap=source.slice(0,count*16);
       for(let i=0;i<count;i++){if((i&15)===0)yield;m4.fromArray(snap,i*16);const e=m4.elements;if(Math.abs(e[0])+Math.abs(e[5])+Math.abs(e[10])<1e-6){list.push(null);continue;}bb.copy(gb).applyMatrix4(m4).applyMatrix4(o.matrixWorld);const cx=(bb.min.x+bb.max.x)/2,cz=(bb.min.z+bb.max.z)/2;list.push({x:cx,z:cz,w:bb.max.x-bb.min.x,d:bb.max.z-bb.min.z,h:bb.max.y-bb.min.y,up:bb.min.y-surf(cx,cz),y0:bb.min.y});}
-      items.push({im:o,list,snap});return;}
+      items.push({im:o,list,snap,capacity});return;}
     if(o!==G.scene&&!o.isScene&&!o.children.some(c=>c.isInstancedMesh)){bb.makeEmpty();yield* bounds(o);if(!isFinite(bb.min.x))return;const w=bb.max.x-bb.min.x,d=bb.max.z-bb.min.z,h=bb.max.y-bb.min.y;
       if(w<=12&&d<=12){if(h>25)return;const cx=(bb.min.x+bb.max.x)/2,cz=(bb.min.z+bb.max.z)/2;items.push({o,x:cx,z:cz,w,d,h,up:bb.min.y-surf(cx,cz),y0:bb.min.y,p0:o.getWorldPosition(new T.Vector3())});return;}
       if(o.isMesh&&!o.children.length)return;}// 합쳐진 큰 메시(랜드마크 등)는 못 옮긴다
@@ -174,8 +177,8 @@ function* applySweep(items,seen){
     yield;
     if(it.im){
       const a=it.im.instanceMatrix.array,s=it.snap;
-      let stationary=a.length===s.length&&it.im.count===it.list.length;
-      for(let i=12;stationary&&i<a.length;i+=16){
+      let stationary=a.length===it.capacity&&it.im.count===it.list.length;
+      for(let i=12;stationary&&i<s.length;i+=16){
         if((i&511)===12)yield;
         if(Math.abs(a[i]-s[i])>.01||Math.abs(a[i+2]-s[i+2])>.01)stationary=false;
       }
@@ -235,7 +238,7 @@ function* applySweep(items,seen){
     yield;
     if(group.some(it=>{
       const live=it.im.instanceMatrix.array,snap=it.snap;
-      if(it.im.count!==it.list.length||live.length!==snap.length)return true;
+      if(it.im.count!==it.list.length||live.length!==it.capacity)return true;
       for(let i=0;i<snap.length;i++)if(live[i]!==snap[i])return true;
       return false;
     })){

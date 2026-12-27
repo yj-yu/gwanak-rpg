@@ -12,7 +12,11 @@ async function check(notifyRenderer) {
     const root = new THREE.Group();
     scene.add(root);
     return [3, 0.6].map(height => {
-      const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3,height,0.3), new THREE.MeshBasicMaterial(), 20);
+      const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3,height,0.3), new THREE.MeshBasicMaterial(), notifyRenderer ? 8192 : 20);
+      if(notifyRenderer){
+        mesh.count=20;
+        mesh.setMatrixAt(6401,new THREE.Matrix4().makeTranslation(-999,0,0));
+      }
       for (let i=0;i<mesh.count;i++) mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(0,height/2,z+2*i));
       root.add(mesh);
       return mesh;
@@ -58,6 +62,7 @@ async function check(notifyRenderer) {
   }
   assert(unaffected.every(mesh=>placement._seen.has(mesh) && get(mesh,2).elements[12]!==0));
   assert.equal(placement.stats.moved,40);
+  if(notifyRenderer)assert(unaffected.every(mesh=>get(mesh,6401).elements[12]===-999));
   await placement.sweep();
   assert([pole,lamp].every(mesh=>placement._seen.has(mesh) && get(mesh,2).elements[12]!==0));
   assert.deepEqual(get(pole,3).elements,hidden.elements);

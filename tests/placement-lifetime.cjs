@@ -17,11 +17,18 @@ async function visit(){
   const matrix=new T.Matrix4();
   mesh.count=6;
   for(let i=0;i<mesh.count;i++)mesh.setMatrixAt(i,matrix.makeTranslation(0,.5,i*2));
+  const end=new T.Matrix4().makeTranslation(-123,67,-890);
+  mesh.setMatrixAt(3569,end);
   scene.add(mesh);
+  let [probe]=editor._dbg.collect(w.__g,new Set(),new WeakMap());
+  assert.equal(probe.snap.length,16*mesh.count,"should only snapshot the six active placements");
+  probe=null;
   await editor.sweep();
   assert(editor._seen.has(mesh));
   assert.equal(editor._seen.get(mesh),mesh.count);
   assert.equal(editor._dbg.collect(w.__g,new Set(),editor._seen).length,0);
+  mesh.getMatrixAt(3569,matrix);
+  assert.deepEqual(matrix.elements,end.elements);
   scene.remove(mesh);
   refs.push(new WeakRef(mesh),new WeakRef(mesh.instanceMatrix.array));
 }
