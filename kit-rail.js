@@ -407,11 +407,38 @@ function look(){
   })(),()=>12);
 }
 /* 경계석: roads.js 가 그린 턱 바로 바깥에 1m 돌을 하나씩 겹쳐 진짜 줄눈, 모따기, 이 빠진 자리를 만든다. 턱이 낮아지는 곳은 돌을 그만큼 묻는다 */
-function* kerbs(){let km=0;const K=R.takeKerbs?.("rail")||R.kerbs?.()||[];for(const [kind,D] of K){const n=D.length/6;if(n<2)continue;const L=[],O=[];for(let i=0;i<n;i++){const [x,z,ux,uz,top,w]=D.subarray(i*6,i*6+6);L.push([x-ux*.006,top,z-uz*.006]);if(w>.6)O.push([x+ux*(w-.01),0,z+uz*(w-.01)]);}
-    yield;const m=n>>1||1,s=side(L[m-1],L[m],1);if(s[0]*D[m*6+2]+s[1]*D[m*6+3]>0){L.reverse();O.reverse();}// 부품 앞이 찻길을 보게
-    km+=stones(L,kind?"kerb-conc":"kerb-granite",kind?0xb7b2a7:0xcac6be,kind?.30:.22);if(O.length===n)outer(O,!!R.roadAt?.(D[0]-D[2],D[1]-D[3])?.major);}
-  ST.kerbM=Math.round(km);}
-function stones(L,id,col,gut){const A=along(L),n=Math.max(1,Math.round(A.len));if(A.len<.5)return 0;const base=[col>>16&255,col>>8&255,col&255];
+function* kerbs(){
+  let km=0;
+  const K=R.takeKerbs?.("rail")||R.kerbs?.()||[];
+  for(const [kind,D] of K){
+    const n=D.length/6;if(n<2)continue;
+    yield;
+    const m=(n>>1)*6,at=i=>[D[i]-D[i+2]*.006,0,D[i+1]-D[i+3]*.006];
+    const s=side(at(m-6),at(m),1);
+    const reverse=s[0]*D[m+2]+s[1]*D[m+3]>0;
+    km+=stones(kerbPath(D,n,reverse,false),kind?"kerb-conc":"kerb-granite",kind?0xb7b2a7:0xcac6be,kind?.30:.22);
+    let j=5;
+    while(j<D.length&&D[j]>.6)j+=6;
+    if(j>=D.length)outer(kerbPath(D,n,reverse,true),!!R.roadAt?.(D[0]-D[2],D[1]-D[3])?.major);
+  }
+  ST.kerbM=Math.round(km);
+}
+// D is transient. Keep only the coordinates and distances needed to
+// recreate this edge when the camera returns, at the original precision.
+function kerbPath(D,n,reverse,out){
+  const p=new Float64Array(n*3),s=new Float64Array(n);
+  for(let i=0;i<n;i++){
+    const a=(reverse?n-i-1:i)*6,k=i*3,d=out?D[a+5]-.01:-.006;
+    p[k]=D[a]+D[a+2]*d;p[k+1]=out?0:D[a+4];p[k+2]=D[a+1]+D[a+3]*d;
+    if(i)s[i]=s[i-1]+Math.hypot(p[k]-p[k-3],p[k+2]-p[k-1]);
+  }
+  return {x:p[0],z:p[2],len:s[n-1],at(d){
+    const i=endOfSpan(s,d),k=(i-1)*3;
+    const t=Math.max(0,Math.min(1,(d-s[i-1])/((s[i]-s[i-1])||1)));
+    return [p[k]+(p[k+3]-p[k])*t,p[k+1]+(p[k+4]-p[k+1])*t,p[k+2]+(p[k+5]-p[k+2])*t];
+  }};
+}
+function stones(A,id,col,gut){const n=Math.max(1,Math.round(A.len));if(A.len<.5)return 0;const base=[col>>16&255,col>>8&255,col&255];
   for(let k=0;k<n;k+=8){const e=Math.min(n,k+8),m=A.at((k+e)/2*A.len/n);near(m[0],m[2],b=>{for(let i=k;i<e;i++){const a=A.at(i*A.len/n),c=A.at((i+1)*A.len/n),h=hash(a[0]*9,a[2]*9),t=.93+h*.12,ya=ry(a[0],a[2])+a[1]-.146,yc=ry(c[0],c[2])+c[1]-.146;
       if(!wet.has(gk(a[0],a[2]))&&!wet.has(gk(c[0],c[2])))lay1(b,"gutter-l",[a[0],ya-a[1]+.156,a[2]],[c[0],yc-c[1]+.156,c[2]],{w:gut/.30,age:.3+h*.4,far:NEAR*.8,wall:false});
       lay1(b,Math.max(a[1],c[1])<.05?"kerb-drop":h<=.84?id:id==="kerb-granite"?"kerb-chip":"kerb-nick",[a[0],ya,a[2]],[c[0],yc,c[2]],{c:base.map(v=>Math.min(255,Math.round(v*t))).reduce((s,v)=>s<<8|v,0),age:.25+h*.45,far:NEAR,wall:false});}});}
@@ -419,7 +446,7 @@ function stones(L,id,col,gut){const A=along(L),n=Math.max(1,Math.round(A.len));i
 const wet=new Set(),gk=(x,z)=>Math.floor(x/1.2)*20011+Math.floor(z/1.2);// 격자 덮개가 놓인 칸: 측구 판을 겹치지 않는다
 function lay1(b,...a){const B0=B;B=b;lay(...a);B=B0;}
 // 보도 바깥 끝: 작은 경계블록이 보통이고, 드문드문 고압블록을 세워 심거나 자연석을 둘렀다
-function outer(O,major){const A=along(O);if(A.len<3)return;const k=hash(O[0][0],O[0][2]),kind=major||k<.72?0:k<.94?1:2,u=kind===2?1.2:1,n=Math.max(1,Math.round(A.len/u));
+function outer(A,major){if(A.len<3)return;const k=hash(A.x,A.z),kind=major||k<.72?0:k<.94?1:2,u=kind===2?1.2:1,n=Math.max(1,Math.round(A.len/u));
   for(let j=0;j<n;j+=8){const e=Math.min(n,j+8),m=A.at((j+e)/2*A.len/n);near(m[0],m[2],b=>{for(let i=j;i<e;i++){const a=A.at(i*A.len/n),c=A.at((i+1)*A.len/n),q=mix(a,c,.5);if(hard(q[0]+(c[2]-a[2])*.4,q[2]-(c[0]-a[0])*.4)&&hard(q[0]-(c[2]-a[2])*.4,q[2]+(c[0]-a[0])*.4)||onWalk(q[0],q[2],-.1,-1))continue;const ya=ry(a[0],a[2])+.15,yc=ry(c[0],c[2])+.15,h=hash(a[0]*7,a[2]*7);
       if(kind===0)lay1(b,"kerb-conc",[a[0],ya-.133,a[2]],[c[0],yc-.133,c[2]],{c:0xb0aca2,w:.8,age:.3+h*.4,far:NEAR*.8});else lay1(b,kind===1?"edge-paver":"edge-rock",[a[0],ya-(kind===1?.05:.03),a[2]],[c[0],yc-(kind===1?.05:.03),c[2]],{age:.3+h*.4,far:NEAR});}});}
   cnt(["edgeBlock","edgePaver","edgeRock"][kind],Math.round(A.len));}
