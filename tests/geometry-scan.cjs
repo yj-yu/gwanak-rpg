@@ -17,14 +17,14 @@ class GL{
 const listeners={},gl=new GL();
 const run=new Function("gl","C2","addEventListener",`
   const window={},T={StaticDrawUsage:35044},on=k=>k==="geo",LEAN=true,fast=false,SMALL=4096;
-  const foldQ=new Set(),seenA=new WeakMap(),slim=new WeakMap(),pend=new WeakMap();
+  const foldQ=[],inQ=new WeakSet(),seenA=new WeakMap(),slim=new WeakMap(),pend=new WeakMap();
   let t=0,next;
   const now=()=>t,keepA=(o,v,how)=>{next=how;};
   ${part("const bufOf=", "const hold=")}
   ${part("const hold=","\n/*").split("\n")[0]}
   ${part("function lookA(","API.adopt=")}
   return {scan:(a,rough=true)=>lookA(a,5000,rough),later:()=>t+=10000,
-          release:()=>next?.(),foldQ};`)(gl,GL.prototype,(e,fn)=>listeners[e]=fn);
+          release:()=>next?.(),foldQ:inQ,queue:foldQ};`)(gl,GL.prototype,(e,fn)=>listeners[e]=fn);
 function upload(a){
   gl.bound={};gl.bufferData(0x8892,a.array,35044);return gl.bound;
 }
@@ -38,6 +38,7 @@ for(let i=0;i<100;i++)run.scan(live);
 assert.equal(gl.checks,0,"rough scans must not synchronize the graphics thread");
 for(const q of [removed,far]){run.scan(q);assert(run.foldQ.has(q));}
 assert(!run.foldQ.has(live));
+assert.deepEqual(run.queue.map(ref=>ref.deref()),[removed,far]);
 run.scan(live,false);
 assert.equal(gl.checks,0,"wait for storage before the driver check");
 const handle=run.release();

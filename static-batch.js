@@ -103,6 +103,7 @@ class BatchMesh extends T.Mesh{
   onBeforeShadow(r,o,cam,scam){this.g.pick(scam,this.g.shade,true);}
   onAfterShadow(){this.g.draw(this.g.shade);}
 }
+let MAPB=new Int32Array(0);// 번호 다시 매기는 표. 물체마다 새로 만들면 묶는 동안 수십 MB 가 버려진다
 class Group{
   constructor(key,mat,names,receive,order){this.order0=order||0;this.key=key;this.src=mat;this.names=names;this.receive=receive;this.items=[];this.ready=false;this.main={s:new Int32Array(64),c:new Int32Array(64),n:0,tri:0};this.shade={s:new Int32Array(64),c:new Int32Array(64),n:0,tri:0};}
   /* 여러 프레임에 걸쳐 복사한다. 도중에 임시 모양이 교체돼도 처음 고른 모양만 읽는다. */
@@ -112,7 +113,7 @@ class Group{
       const g=it.r.g,ix=g.index?.array,n0=g.attributes.position.count,end=Math.min(it.start+it.count,ix?ix.length:n0);it.count=Math.max(0,end-it.start);
       // 정점 묶음 하나를 여러 메시가 나눠 쓰는 일이 많다(산비탈, 땅 조각). 쓰는 정점만 옮기지 않으면 같은 정점이 수십 번 겹친다
       const whole=it.r.parts.length===1&&n0*3<it.count;
-      if(ix&&!whole){const map=new Int32Array(n0).fill(-1),use=[];const out=new Uint32Array(it.count);for(let i=0;i<it.count;i++){const v=ix[it.start+i];let k=map[v];if(k<0){k=map[v]=use.length;use.push(v);}out[i]=k;}it.use=use;it.ix=out;it.nv=use.length;it.map=runOf(use,n0);}
+      if(ix&&!whole){if(MAPB.length<n0)MAPB=new Int32Array(Math.max(n0,65536));const map=MAPB.fill(-1,0,n0),use=[];const out=new (n0>65535?Uint32Array:Uint16Array)(it.count);for(let i=0;i<it.count;i++){const v=ix[it.start+i];let k=map[v];if(k<0){k=map[v]=use.length;use.push(v);}out[i]=k;}it.ix=out;it.nv=use.length;it.map=runOf(use,n0);if(typeof it.map==="number"){it.use=null;it.from=it.map;}else it.use=it.map;}
       else if(ix){it.use=null;it.ix=ix;it.nv=n0;it.ix0=it.start;it.map=0;}
       else{it.use=null;it.from=it.start;it.nv=it.count;it.ix=null;it.map=it.start;}
       it.vb=nv;it.ib=ni;nv+=it.nv;ni+=it.count;

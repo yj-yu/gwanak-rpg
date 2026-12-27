@@ -12,13 +12,25 @@ const d=new Function("pako",`
   "use strict";
   const API={},window={pako,CompressionStream},ST={geo:0},on=()=>true,now=()=>0;
   const bufOf=new WeakMap(),slim=new WeakMap(),seenA=new WeakMap(),uploaded=()=>null,reg=null;
-  let resident=new WeakSet();
+  let resident=new WeakSet(),completed;
+  const fast=false;
+  // Use the game's worker code and byte transform. Only the message transport
+  // is in process, so this test does not need a browser to run.
+  class Worker {
+    constructor(url){
+      URL.revokeObjectURL(url);
+      this.handle=new Function("postMessage","let onmessage;("+squash+")();return onmessage;")(
+        data=>{this.onmessage({data});completed();});
+    }
+    postMessage(data){this.handle({data});}
+    terminate(){}
+  }
   ${part("function slimA(","const req=")}
   V.db={};
   ${part("function keepA(","function letA(")}
   ${part("let folding=","function lookA(")}
   ${part("API.adopt=","\n/*")}
-  return {fold,slim,pend,adopt:API.adopt,lose:()=>{resident=new WeakSet();}};
+  return {fold:(o,v)=>new Promise(done=>{completed=done;fold(o,v);}),slim,pend,adopt:API.adopt,lose:()=>{resident=new WeakSet();}};
 `)(require("../vendor/pako-inflate.min.js"));
 const attr=()=>({array:Float32Array.from({length:49152},(_,i)=>(i&15)/16),version:0});
 const offer=(a,read)=>d.adopt({attributes:{position:a}},{position:read});

@@ -2139,8 +2139,11 @@ post("관악당봇",`개강 첫날. 오늘 수업: ${P.classes.map(c=>c.name+"("
    if(!skip){LP(95,I18N.L("그림 준비하는 중","Preparing shaders"));
     // compileAsync는 쓰지 않는다: three r160은 아직 프로그램이 없는 재질에서 타이머 안에서 isReady 오류를 던진다(잡을 수 없음).
     // compile 뒤 프로그램을 직접 모아, 있는 것만 준비될 때까지 기다린다.
-    try{renderer.compile(scene,camera);const progs=new Set();
-     scene.traverseVisible(o=>{const ms=Array.isArray(o.material)?o.material:o.material?[o.material]:[];for(const m of ms){const pr=renderer.properties.get(m).currentProgram;if(pr&&typeof pr.isReady==="function")progs.add(pr);}});
+    // 휴대폰은 지금 보이는 것만 만든다. 장면 전체(130개 안팎)를 한꺼번에 만들면 들어가는 순간 메모리가 튀어 탭이 닫힌다. 나머지는 보일 때 draw-gate.js 가 하나씩 뒤에서 만든다
+    const seen=[],F=new THREE.Frustum();if(window.__lean){scene.updateMatrixWorld();F.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));}
+    const each=f=>{if(window.__lean){if(!seen.length)scene.traverseVisible(o=>{if(o.material&&o.layers.test(camera.layers)&&(o.isSprite||!o.geometry||!o.frustumCulled||F.intersectsObject(o)))seen.push(o);});seen.forEach(f);}else scene.traverseVisible(f);};
+    try{const was=renderer.getRenderTarget();renderer.setRenderTarget(window.Render?.target?.()||null);if(window.__lean)renderer.compile({traverse:each,traverseVisible(){}},camera,scene);else renderer.compile(scene,camera);renderer.setRenderTarget(was);const progs=new Set();
+     each(o=>{const ms=Array.isArray(o.material)?o.material:o.material?[o.material]:[];for(const m of ms){const pr=renderer.properties.get(m).currentProgram;if(pr&&typeof pr.isReady==="function")progs.add(pr);}});
      const lim=performance.now()+(MOBILE?15000:8000);
      while(progs.size&&performance.now()<lim){for(const pr of progs){let ok=true;try{ok=pr.isReady();}catch(e){}if(ok)progs.delete(pr);}if(progs.size)await wait(50);}
     }catch(e){console.warn("[boot] compile",e);}}
