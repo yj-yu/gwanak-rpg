@@ -14,15 +14,20 @@ const still=()=>{const l=document.getElementById("loading");if(l&&!l.hidden||doc
 const API=window.DrawGate={off,still,begin(){},end(){},reset(){},stats:()=>({...ST,swapping:API._n?.()||0})},ST={in:0,held:0,late:0,compiled:0,swapped:0,maxBytes:0};if(off)return;
 const BYTES=window.__isMobile?2.5e6:6e6,base=T.Frustum.prototype.intersectsObject;
 let on=false,R=null,scene=null,cam=null,left=0,used=0,fresh=0,seen=new WeakSet(),progs=new WeakSet(),lists=new WeakMap(),want=new Map();
-T.Frustum.prototype.intersectsObject=function(o){return base.call(this,o)&&(!on||o.__gk===o.geometry&&o.__gm===o.material||admit(o));};
-const pass=o=>{o.__gk=o.geometry;o.__gm=o.material;return true;};
+// 복구 전의 입장 기록은 새 그림칩에서 쓸 수 없다. 모양과 단일 재질은 번호만 기억한다.
+let epoch=1;
+const key=m=>m?.id??m;
+T.Frustum.prototype.intersectsObject=function(o){return base.call(this,o)&&(!on||o.__ge===epoch&&o.__gk===o.geometry.id&&o.__gm===key(o.material)||admit(o));};
+const pass=o=>{o.__ge=epoch;o.__gk=o.geometry.id;o.__gm=key(o.material);o.__gt=0;return true;};
 function mine(o){const me=window.__g?.P?.obj;for(let p=o;p;p=p.parent){if(p===me||p.userData.nogate)return true;if(p===scene)return false;}return true;}// 주인공이거나 주 장면 밖이면 건드리지 않는다
 function maps(m){let l=lists.get(m);if(l&&l.v===m.version)return l;l=[];l.v=m.version;for(const k in m){const t=m[k];if(t&&t.isTexture)l.push(t);}if(m.uniforms)for(const k in m.uniforms){const t=m.uniforms[k]?.value;if(t&&t.isTexture)l.push(t);}lists.set(m,l);return l;}
 function weigh(t){if(!t.version||t.isRenderTargetTexture)return 0;const p=R.properties.get(t);if(p.__version===t.version)return 0;const d=t.source?.data;if(!d||d.complete===false)return 0;if(t.isCompressedTexture)return (t.mipmaps||[]).reduce((a,q)=>a+(q.data?.byteLength||0),0);return Array.isArray(d)?d.length*(d[0]?.width||0)**2*4:(d.width||0)*(d.height||0)*(d.depth||1)*4;}
 const ball=new T.Sphere();
 function close(o){const g=o.geometry,s=o.boundingSphere||g.boundingSphere;if(!s)return true;ball.copy(s).applyMatrix4(o.matrixWorld);const e=cam.matrixWorld.elements;return Math.hypot(ball.center.x-e[12],ball.center.y-e[13],ball.center.z-e[14])<ball.radius+25;}
 function admit(o){
-  if(mine(o)||close(o))return pass(o);const g=o.geometry,t=o.__gt||(o.__gt=now());
+  if(mine(o)||close(o))return pass(o);
+  if(o.__ge!==epoch){o.__ge=epoch;o.__gk=null;o.__gt=0;}
+  const g=o.geometry,t=o.__gt||(o.__gt=now());
   const M=Array.isArray(o.material)?o.material:[o.material],late=now()-t>700,stuck=now()-t>3000;let bytes=0,first=0;
   for(const m of M){if(!m||m.visible===false)continue;const q=R.properties.get(m),p=q.currentProgram;
     if(!p||!ready(m,o,q)){if(!late){want.set(m,o);ST.held++;return false;}first++;continue;}
@@ -32,7 +37,7 @@ function admit(o){
   if(used&&!(now()-t>1500)&&(bytes>left||first&&fresh>=1)){ST.held++;return false;}// 이번 프레임 몫을 다 썼으면 다음에
   left-=bytes;if(bytes||first)used++;fresh+=first;if(bytes>ST.maxBytes)ST.maxBytes=bytes;
   for(const m of M){const p=m&&R.properties.get(m).currentProgram;if(p)progs.add(p);}
-  seen.add(g);if(late)ST.late++;ST.in++;o.__gt=0;return pass(o);
+  seen.add(g);if(late)ST.late++;ST.in++;return pass(o);
 }
 API.begin=(r,s,c)=>{if(R!==r){R=r;hook();}scene=s;cam=c;const l=document.getElementById("loading");on=!!(l?l.hidden:true)&&!document.hidden;{const t=now(),dt=t-(API._at||t);API._at=t;left=BYTES*Math.min(6,Math.max(1,dt/17));}used=fresh=0;/* 느린 기기에서도 1초에 들이는 양은 같게 */};
 /* 그리기가 끝난 뒤: 기다리는 재질의 셰이더를 하나만 건다. target 은 주 화면이 그려지는 곳(색 공간이 셰이더에 들어간다) */
@@ -64,6 +69,6 @@ function swap(target){
     if(now()-w.at>8000){swaps.delete(m);if(!w.go)m.version++;drop(w);continue;}// 화면 밖으로 나간 것은 다음에 그릴 때 바꾼다
     if(w.go)continue;if(w.p&&!w.fresh){const p=R.properties.get(w.p).currentProgram;if(!p||p.isReady()){w.go=true;m.version++;ST.swapped++;}continue;}
     if(busy++)break;drop(w);w.fresh=false;const p=Object.create(m);p._listeners=undefined;p.userData={...m.userData};w.p=p;try{compile([stand(w.o,p)],target);}catch(e){w.go=true;m.version++;}}}
-API.reset=()=>{known=new WeakMap();for(const [m,w] of swaps){if(!w.go)m.version++;}swaps.clear();pins.clear();seen=new WeakSet();progs=new WeakSet();want.clear();};
-addEventListener("webglcontextrestored",()=>API.reset(),true);
+API.reset=()=>{epoch++;known=new WeakMap();for(const [m,w] of swaps){if(!w.go)m.version++;}swaps.clear();pins.clear();seen=new WeakSet();progs=new WeakSet();want.clear();};
+addEventListener("webglcontextrestored",e=>{if(e.target===R?.domElement)API.reset();},true);
 })();
