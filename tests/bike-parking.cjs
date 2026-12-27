@@ -5,11 +5,11 @@
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
 const src=fs.readFileSync(require.resolve("../bike-rack.js"),"utf8");
 const points=require("../shared-parking.json").spots;
-const ids=["p02","p21","p27","r31","r43","r66","r72","r38","r39","r40","r48","r54","r56","r63",
-  "p05","p07","p24","r33","r42","r45","r50","r53","r64","r67","r69","r70","r74","r77","p22","r68","p00","p17","p18","r49","r80",
-  "p03","p09","r32","r35","r41","r57","r59","r60","r62","r75","r78","r79","r81","p16","r85",
-  "p01","p06","p10","p12","p13","p15","p19","p23","p25","p28","r30","r34","r36",
-  "r37","r44","r46","r47","r51","r52","r55","r58","r61","r76","r82","r83","r84"];
+const ids=points.map(s=>s.id);
+assert(ids.length>=86);
+// These survey points fall inside buildings. Where the old models shifted
+// clear of the wall, keep the previous boarding position in reach as well.
+const access={p07:null,p11:[77.3,-154.9],p26:[5.032233047,726.167766953],p29:[104.7,1480.9]};
 // Run the actual rack, slot and wall filters. Skip unrelated furniture and GPU uploads.
 function makeYard(ctx){
   const source=fs.readFileSync(require.resolve("../kit-yard.js"),"utf8");
@@ -55,7 +55,7 @@ async function check(w,kit,id,late=false){
   const j=api.spots().findIndex(s=>s.id===id),sp=api.spots()[j];
   // The pairs at buildings 58 and 15-1 are separated before gameplay.
   const anchor={p05:[77.08871549445,-344.7838699101],r42:[87.91128450555,-342.8161300899],
-    r52:[16.628077857841618,-48.49057413652312]}[id]||[ref.x,ref.z];
+    p14:[5.671922142158383,-47.50942586347688],r52:[16.628077857841618,-48.49057413652312]}[id]||[ref.x,ref.z];
   assert(Math.hypot(sp.x-anchor[0],sp.z-anchor[1])<1e-8,id+" return landmark changed");
   assert.deepEqual([api.ZONE,api.REACH],[12,5]);
   const count=Object.values(api.stock(sp)).reduce((a,b)=>a+b,0);
@@ -63,7 +63,7 @@ async function check(w,kit,id,late=false){
   scene.getObjectByName("bikeRackPaint").getMatrixAt(j,pad);
   const centre=new T.Vector3().setFromMatrixPosition(pad);
   const at=(x,z)=>new T.Vector3(x,0,z).applyMatrix4(pad);
-  assert(Math.hypot(centre.x-sp.x,centre.z-sp.z)<(rack||id==="p07"?api.ZONE:api.REACH),id+" return zone");
+  assert(Math.hypot(centre.x-sp.x,centre.z-sp.z)<(rack||Object.hasOwn(access,id)?api.ZONE:api.REACH),id+" return zone");
   assert(!R.isRoad(centre.x,centre.z),id+" paint on road");
   for(let i=-8;i<=8;i++)for(let k=-6;k<=6;k++){
     const {x,y,z}=at(i/16,k/12);
@@ -74,7 +74,7 @@ async function check(w,kit,id,late=false){
   if(kit){
     const yard=makeYard(ctx);
     for(const _ of api.kit(yard)){}
-    if(["r38","r39","r40","r46","r52","r54"].includes(id)){
+    if(["r38","r39","r40","r46","r52","r54","r73"].includes(id)){
       const roof=ctx.drawn.find(o=>o.id==="rack-roof"&&Math.hypot(o.x-centre.x,o.z-centre.z)<.2);
       assert(roof,id+" keep canopy over the rack");
       const c=Math.cos(roof.yaw),s=Math.sin(roof.yaw);
@@ -129,8 +129,10 @@ async function check(w,kit,id,late=false){
     assert.deepEqual(parked(),rows,id+" restore the same slots");
   }
   assert.equal(api.offer(centre.x,centre.z)?.id,id);
-  // p07's survey point is inside building 220. Use its painted bay for boarding.
-  if(!rack&&id!=="p07")assert.equal(api.offer(sp.x,sp.z)?.id,id);
+  if(!rack){
+    const from=Object.hasOwn(access,id)?access[id]:[sp.x,sp.z];
+    if(from)assert.equal(api.offer(...from)?.id,id,id+" previous boarding point");
+  }
 }
 (async()=>{
   const w=process.argv.includes("--map")?await require("./_campus.cjs")({low:true}):{
