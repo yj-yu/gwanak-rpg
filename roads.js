@@ -2486,6 +2486,7 @@ function clearTreeBase(x,z){
 }
 // Follow the bank at all eight vertices of each tree bed.
 let bedCount=0;
+const bedsBegin=CRB.i.length;
 function treeCorner(t,a,b,lift,r,g,blue){
   const x=t.x+t.ux*a-t.uz*b,z=t.z+t.uz*a+t.ux*b;
   return CRB.v(x,gH(x,z)+lift,z,0,1,0,0,0,r,g,blue);
@@ -2505,7 +2506,7 @@ for(const t of TREES_){
 // A paved face spanning a fold in the DEM can bridge a hollow or cut through
 // a crest. Keep faces on a single grade intact. Cut the others along the same
 // x, z and diagonal edges as the terrain, preserving surface offsets and UVs.
-function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0){
+function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0,resume=mesh.i.length){
   if(!GP)return;
   const P=mesh.p,indices=mesh.i.slice(0,start),ground=[],shared=new Map(),streams=vertexArrays(mesh);
   // The height field stays fixed during each batch. Quantization chooses
@@ -2659,7 +2660,16 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0)
       indices.push(sideVertex(a,x,z),sideVertex(b,x,z),sideVertex(c,x,z));
     }
   }
-  for(let k=start;k<count;k+=3){
+  for(let k=start;k<mesh.i.length;k+=3){
+    // The same curb stream also contains walls and upright fixtures.
+    // Copy that gap in place before resuming on the ground-level tree beds.
+    if(k===count){
+      for(;k<resume;k+=3){
+        if((k-count)%24576===0)yield;
+        indices.push(mesh.i[k],mesh.i[k+1],mesh.i[k+2]);
+      }
+      if(k===mesh.i.length)break;
+    }
     if((k-start)%24===0)yield;
     const a=mesh.i[k],b=mesh.i[k+1],c=mesh.i[k+2];
     const xmin=Math.min(P[a*3],P[b*3],P[c*3]),xmax=Math.max(P[a*3],P[b*3],P[c*3]);
@@ -2676,7 +2686,6 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0)
     if(fits(a,b,c,tolerance))emit(face);
     else refine(face,false);
   }
-  for(let k=count;k<mesh.i.length;k++)indices.push(mesh.i[k]);
   mesh.i=indices;
 }
 
@@ -2744,7 +2753,7 @@ function* trimAtBuildings(meshes){
 }
 const fitStart=clock();
 for(const mesh of [ASP,BRICK,SWK,MRK,DEC])yield* fitPavement(mesh);
-yield* fitPavement(CRB,sidewalkCurbIndices);
+yield* fitPavement(CRB,sidewalkCurbIndices,gH,.024,0,bedsBegin);
 yield* fitPavement(EDGE);
 edgeTriangles=EDGE.i.length/3;
 const pavementFitMs=Math.round(clock()-fitStart);

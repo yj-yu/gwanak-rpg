@@ -33,3 +33,24 @@ for(const _ of fit({p,i},i.length,seam)){}
 for(const x of [-.00001,0,.00001,.0000100000001])assert(seen.has(x),"merged near "+x);
 assert(many<once*24,"same sample read repeatedly: "+many+" for "+once);
 console.log("PASS duplicated pavement, exact seam neighbours and independent height functions",once,many);
+// A tree bed on a fold needs the same fit as the curb. The wall between
+// the two ranges is not pavement and must stay intact.
+const points=[.01,0,.01,.99,0,.01,.01,0,.99];
+const mound=(x,z)=>x>.2&&x<.8&&z>.2&&z<.8?.35:0;
+function piecewise(resume){
+  const p=[...points,...points,...points],i=[0,1,2,3,4,5,6,7,8],mesh={p,i};
+  for(const _ of fit(mesh,3,mound,.024,0,resume)){}
+  assert.deepEqual(p.slice(0,27),[...points,...points,...points]);
+  const wall=mesh.i.indexOf(3);
+  assert(wall>3);
+  assert.deepEqual(mesh.i.slice(wall,wall+3),[3,4,5]);
+  const resolved=mesh.i.map(i=>p.slice(i*3,i*3+3));
+  if(resume===undefined){
+    assert.deepEqual(mesh.i.slice(wall+3),[6,7,8]);
+  }else{
+    assert.deepEqual(resolved.slice(wall+3),resolved.slice(0,wall));
+  }
+}
+piecewise();
+piecewise(6);
+console.log("PASS fit a paving tail without subdividing a vertical wall");

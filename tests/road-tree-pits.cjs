@@ -17,7 +17,7 @@ function nearest(x,z,max){
   if(x===12)return null;
   return {d:z===5?x:x===229||x===327?1:7,a:{h:4}};
 }
-const curb={
+const curb={i:[],
   v(x,y,z){vertices.push([x,y,z]);return vertices.length-1;},
   quad(a,b,c,d){quads.push([a,b,c,d]);}
 };

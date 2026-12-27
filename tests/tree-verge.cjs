@@ -32,7 +32,7 @@ const pts=[3,.65,.8,.95,1.54,1.55,2.5,3].map((actual,k)=>({
   x:k*12,z:0,s:k*12,mit:1,ws:2.5,major:true,h:3,ux:0,uz:1,top:.15,actual
 }));
 const pit=[],grates=[],api={isSidewalk:()=>true};
-const group=run([{c:{},pts}],api,{v:x=>x,quad(a,b,c,d){pit.push((a+b+c+d)/4);}},{grate:x=>grates.push(x)});
+const group=run([{c:{},pts}],api,{i:[],v:x=>x,quad(a,b,c,d){pit.push((a+b+c+d)/4);}},{grate:x=>grates.push(x)});
 let result;
 do{result=group.next();}while(!result.done);
 assert.deepEqual(api.treeSpots().map(p=>p[0]),[12,24,36,48,60,72]);
