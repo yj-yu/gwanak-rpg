@@ -3,7 +3,7 @@
   python3 tools/pack_courses.py <옛 모양.json> [courses-v2.json]     tools/build_courses.py 가 부르거나 따로 돌린다
 푸는 쪽은 index.html 의 courseRows(차례로 옛 모양의 줄을 돌려준다). 줄의 뜻은 f 에 적힌 순서 그대로다.
 모양 v2: n 처음 나온 순서의 과목 이름, ni 이름 고르기(0 새 이름, 1 앞줄과 같음, 그 밖은 번호+2), cd 강좌번호 앞부분(앞줄과 같으면 빈 줄), sc 분반,
-  k 이름표로 바꾼 칸 {칸 번호:[이름들,번호들]}, v 숫자 칸 {칸 번호:값들}, tn 줄마다 수업 수, td 요일, ts 시작 분, tl 길이 분, r '동/호' 이름들, tr 그 번호"""
+  k 이름표로 바꾼 칸 {칸 번호:[값들,번호들](값이 열 가지 이하면 번호를 한 자리씩 이어 붙인 문자열)}, v 숫자 칸 {칸 번호:값들}, tn 줄마다 수업 수, td 요일, ts 시작 분, tl 길이 분, r '동/호' 이름들, tr 그 번호"""
 import json,sys,gzip
 def table(col):
     u=[];ix={};o=[]
@@ -11,6 +11,10 @@ def table(col):
         if q not in ix:ix[q]=len(u);u.append(q)
         o.append(ix[q])
     return u,o
+def column(col):
+    # 문자열의 한 자리로도 JS 배열을 그대로 찾을 수 있다. 열한 가지부터는 번호 배열 유지.
+    u,o=table(col)
+    return u,''.join(map(str,o)) if len(u)<=10 else o
 def pack(D):
     c=D['c'];n=[];ix={};ni=[];last=None
     for r in c:
@@ -22,7 +26,7 @@ def pack(D):
     for r in c:
         a=r[1][:-5];assert r[1][-5]=='(' and r[1][-1]==')' and r[1][-4:-1].isdigit(),r[1];cd.append('' if a==last else a);last=a
     S=[q for r in c for q in r[11]];u,tr=table([q[3]+'/'+q[4] for q in S])
-    return {**{k:D[k] for k in ('sem','src','f')},'v2':1,'n':n,'ni':ni,'cd':'\n'.join(cd),'sc':[int(r[1][-4:-1]) for r in c],'k':{i:table([r[i] for r in c]) for i in (2,3,4,6,10)},'v':{i:[r[i] for r in c] for i in (5,7,8,9)},
+    return {**{k:D[k] for k in ('sem','src','f')},'v2':1,'n':n,'ni':ni,'cd':'\n'.join(cd),'sc':[int(r[1][-4:-1]) for r in c],'k':{i:column([r[i] for r in c]) for i in (2,3,4,5,6,7,10)},'v':{i:[r[i] for r in c] for i in (8,9)},
         'tn':[len(r[11]) for r in c],'td':[q[0] for q in S],'ts':[q[1] for q in S],'tl':[q[2]-q[1] for q in S],'r':u,'tr':tr}
 def rows(P):
     cd=P['cd'].split('\n');t=0;name=code=None;fresh=0;o=[]
@@ -30,7 +34,7 @@ def rows(P):
         if k==0:name=P['n'][fresh];fresh+=1
         elif k>1:name=P['n'][k-2]
         code=cd[i] or code;r=[name,f"{code}({P['sc'][i]:03d})"]+[None]*9+[[]]
-        for j,(u,ix) in P['k'].items():r[int(j)]=u[ix[i]]
+        for j,(u,ix) in P['k'].items():r[int(j)]=u[int(ix[i])]
         for j,v in P['v'].items():r[int(j)]=v[i]
         for _ in range(P['tn'][i]):b,h=P['r'][P['tr'][t]].split('/',1);r[11].append([P['td'][t],P['ts'][t],P['ts'][t]+P['tl'][t],b,h]);t+=1
         o.append(r)
