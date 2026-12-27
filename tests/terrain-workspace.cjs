@@ -1,0 +1,82 @@
+// node --expose-gc tests/terrain-workspace.cjs
+// Keep the installed meshes live while collecting private construction buffers.
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs");
+const T=require("../three.min.js");
+const source=fs.readFileSync(require.resolve("../roads.js"),"utf8");
+const begin=source.indexOf("if(PCELL&&gm){const t2="),end=source.indexOf("let gStat={};",begin);
+assert(begin>0&&end>begin);
+const part=source.slice(begin,end);
+const watched=[];
+function watch(entries){
+  for(const [name,array] of Object.entries(entries)){
+    if(!array||!array.length)continue;
+    watched.push([name,new WeakRef(array)]);
+  }
+}
+const tracked=part.replace("SMS.stats.meshVerts=","watch({VM,pos,idx,bnd,uvs});SMS.stats.meshVerts=");
+const build=Function("T","G","gm","GP","SMS","API","PN","PNX","PH","PCELL","watch",
+  "return (function*(){\n"+
+  "const X0=0,Z0=0,X1=GP.widthSegments,Z1=GP.heightSegments,clock=()=>0;\n"+
+  "const researchGarage=null,garage917=null,practice=null,falls=null,pond=null,formerPool=null,stadium=null,courts=null,sections=null,terrace=null;\n"+
+  "let installTerrain;"+tracked+"\ninstallTerrain();})();");
+function map(nx,nz,n){
+  const scene=new T.Scene(),geo=new T.PlaneGeometry(nx,nz,nx,nz),normal=geo.attributes.normal;
+  geo.rotateX(-Math.PI/2);geo.translate(nx/2,0,nz/2);
+  for(let i=0;i<normal.count;i++)normal.setXYZ(i,0,1,0);
+  const gm=new T.Mesh(geo,new T.MeshBasicMaterial()),api={},stats={},cols=nx*n+1;
+  scene.add(gm);
+  const cells=new Uint8Array(nx*nz).fill(1),ph=new Float32Array(cols*(nz*n+1));
+  const steps=build(T,{scene},gm,geo.parameters,{cwx:1/n,cwz:1/n,stats},api,n,cols,ph,cells,watch);
+  let ticks=0;
+  for(const _ of steps)ticks++;
+  assert.equal(stats.meshVerts,ph.length);
+  assert.equal(api.terrain.geometry.index.count,nx*nz*n*n*6);
+  assert.equal(api.terrain.geometry.index.array.BYTES_PER_ELEMENT,ph.length>65535?4:2);
+  assert(ticks>=nz);
+  const top=api.terrain,attr=top.geometry.attributes;
+  let end=0;
+  top.traverse(obj=>{
+    const g=obj.geometry;
+    assert.equal(g.attributes.position,attr.position);
+    assert.equal(g.index,top.geometry.index);
+    assert.equal(g.drawRange.start,end);
+    end+=g.drawRange.count;
+  });
+  assert.equal(end,top.geometry.index.count);
+  for(let i=0;i<ph.length;i+=31){
+    const p=attr.position;
+    assert.equal(p.getY(i),0);
+    assert(Math.abs(attr.uv.getX(i)-p.getX(i)/nx)<1e-6);
+    assert(Math.abs(attr.uv.getY(i)-(1-p.getZ(i)/nz))<1e-6);
+    assert.equal(attr.normal.getY(i),1);
+  }
+  return {gm,top,nx,nz,n};
+}
+function cast({gm,top,nx,nz,n}){
+  for(const [cx,cz] of [[0,0],[nx-1,nz-1],[Math.floor(nx/2),Math.floor(nz/2)],[Math.min(32,nx-1),0]]){
+    const ray=new T.Raycaster(new T.Vector3(cx+.24/n,5,cz+.13/n),new T.Vector3(0,-1,0));
+    const face=(cx+cz*nx)*n*n*2;
+    for(const obj of [gm,top]){
+      const hits=ray.intersectObject(obj,false);
+      assert.equal(hits.length,1);
+      assert.equal(hits[0].object,obj);
+      assert.equal(hits[0].faceIndex,face);
+    }
+  }
+}
+(async()=>{
+  assert(global.gc,"run with node --expose-gc");
+  const scenes=[map(3,4,2),map(87,87,3)];
+  // A just-compiled function may keep a context alive for another turn.
+  for(let i=0;i<20;i++){
+    await new Promise(setImmediate);
+    global.gc();
+    if(watched.every(([,ref])=>!ref.deref()))break;
+  }
+  for(const s of scenes)cast(s);
+  assert(watched.length>0);
+  const live=watched.map(([name,ref])=>[name,ref.deref()?.length||0]).filter(([,n])=>n);
+  assert.deepEqual(live,[],"installed terrain kept the construction workspace");
+  console.log("PASS terrain workspace, 16/32-bit indices, normals, UV and face picking");
+})().catch(e=>{console.error(e);process.exitCode=1;});

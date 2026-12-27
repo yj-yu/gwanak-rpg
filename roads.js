@@ -3325,28 +3325,32 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     if(pieces.length)pieces[0].add(mesh);
     pieces.push(mesh);
   }
-  if(pieces.length){
-    const pm=pieces[0],cast=T.Mesh.prototype.raycast;
-    // 직접 클릭과 재귀 광선 모두 덮개를 단일 대상으로 취급하고 원래 면 번호를 돌려준다.
-    for(let i=1;i<pieces.length;i++)pieces[i].raycast=()=>{};
-    pm.raycast=function(rc,hits){
-      const start=hits.length;
-      for(const piece of pieces)cast.call(piece,rc,hits);
-      for(let i=start;i<hits.length;i++){
-        const h=hits[i],face=h.faceIndex;
-        let lo=0,hi=sourceRuns.length;
-        while(lo+1<hi){const mid=(lo+hi)>>>1;if(sourceRuns[mid].start<=face)lo=mid;else hi=mid;}
-        const run=sourceRuns[lo];h.object=this;h.faceIndex=run.original+face-run.start;
-      }
-    };
-    installTerrain=()=>{
-      for(let i=0;i<PCELL.length;i++)if(PCELL[i])gi.fill(0,6*i,6*i+6);
-      gm.geometry.index.needsUpdate=true;
-      G.scene.add(pm);pm.updateMatrixWorld(true);API.terrain=pm;
-      const originalRay=gm.raycast;gm.raycast=function(rc,hits){originalRay.call(this,rc,hits);const n0=hits.length;pm.raycast(rc,hits);for(let i=n0;i<hits.length;i++)hits[i].object=gm;};
-    };
-  }
+  if(pieces.length)mountTerrain(pieces,sourceRuns,gi);
   SMS.stats.meshVerts=pos.length/3;SMS.stats.meshMs=Math.round(clock()-t2);}
+
+// Keep picking and publication outside the builder's scope. Only the mesh
+// pieces, the original face order and the ground index live with the scene.
+function mountTerrain(pieces,sourceRuns,gi){
+  const pm=pieces[0],cast=T.Mesh.prototype.raycast;
+  // 직접 클릭과 재귀 광선 모두 덮개를 단일 대상으로 취급하고 원래 면 번호를 돌려준다.
+  for(let i=1;i<pieces.length;i++)pieces[i].raycast=()=>{};
+  pm.raycast=function(rc,hits){
+    const start=hits.length;
+    for(const piece of pieces)cast.call(piece,rc,hits);
+    for(let i=start;i<hits.length;i++){
+      const h=hits[i],face=h.faceIndex;
+      let lo=0,hi=sourceRuns.length;
+      while(lo+1<hi){const mid=(lo+hi)>>>1;if(sourceRuns[mid].start<=face)lo=mid;else hi=mid;}
+      const run=sourceRuns[lo];h.object=this;h.faceIndex=run.original+face-run.start;
+    }
+  };
+  installTerrain=()=>{
+    for(let i=0;i<PCELL.length;i++)if(PCELL[i])gi.fill(0,6*i,6*i+6);
+    gm.geometry.index.needsUpdate=true;
+    G.scene.add(pm);pm.updateMatrixWorld(true);API.terrain=pm;
+    const originalRay=gm.raycast;gm.raycast=function(rc,hits){originalRay.call(this,rc,hits);const n0=hits.length;pm.raycast(rc,hits);for(let i=n0;i<hits.length;i++)hits[i].object=gm;};
+  };
+}
 
 /* ── 9. 보행 그래프: 인도 노드 추가, 주요 차도 간선은 보행 비용 ↑ ── */
 let gStat={};
