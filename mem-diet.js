@@ -596,7 +596,7 @@ function opener(z,n,K,B){return ()=>{
 };}
 // The local pako 1.x build accepts a caller-owned zlib output window.
 // Decoding is synchronous. Return the block only after this stream stops.
-let decodeBlock=null;
+let decodeBlock=null,decodeHistory=null;
 function decode(z,n,B,out){
   if(!Number.isSafeInteger(n)||n<=0||n*B!==out.byteLength)throw Error("Invalid geometry length");
   const inflate=new pako.Inflate({chunkSize:65536});
@@ -605,6 +605,16 @@ function decode(z,n,B,out){
   if(stream&&stream.avail_out===0&&stream.next_out===0){
     block=decodeBlock||new Uint8Array(65536);decodeBlock=null;
     stream.output=block;stream.avail_out=block.length;
+  }
+  // The bundled decoder allocates a 32 KiB history for multi-block streams.
+  // Only lend an empty window to a pristine 15-bit stream. No old bytes are
+  // available (whave=0), and a nested decode gets its own working space.
+  const state=stream?.state;
+  let history=null;
+  if(block&&out.length>block.length&&state?.wbits===15&&state.window===null&&
+      state.wsize===0&&state.wnext===0&&state.whave===0){
+    history=decodeHistory||new Uint8Array(32768);decodeHistory=null;
+    state.window=history;state.wsize=history.length;
   }
   let lane=0,offset=0,prev=0;
   // Decoded chunks can end in the middle of a byte lane. Rebuild in the
@@ -623,7 +633,10 @@ function decode(z,n,B,out){
       stream.output=block;stream.next_out=0;stream.avail_out=block.length;
     }
   };
-  try{inflate.push(z,true);}finally{if(block)decodeBlock=block;}
+  try{inflate.push(z,true);}finally{
+    if(block)decodeBlock=block;
+    if(history)decodeHistory=history;
+  }
   if(inflate.err||lane!==B||offset!==0)throw Error(inflate.msg||"Invalid geometry backup");
 }
 /* 못 지운 버퍼: 이미 보관한 정점으로 접는다. 그림칩에 동기식 되읽기를 시키지 않는다. */

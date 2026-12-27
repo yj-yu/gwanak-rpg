@@ -26,8 +26,20 @@ function zip(v){
 // Count backing stores seen across chunks, excluding the final returned
 // arrays. The first decoded output must survive reusing the scratch space.
 const stores=new WeakSet();
-let scratch=0;
+let scratch=0,history=0;
 class Meter extends pako.Inflate{
+  constructor(...args){
+    super(...args);
+    const state=this.strm.state;
+    let window=state.window;
+    Object.defineProperty(state,"window",{
+      get:()=>window,
+      set(v){
+        if(v&&!stores.has(v.buffer)){history+=v.buffer.byteLength;stores.add(v.buffer);}
+        window=v;
+      }
+    });
+  }
   set onData(fn){
     Object.defineProperty(this,"onData",{value:v=>{
       if(!stores.has(v.buffer)){stores.add(v.buffer);scratch+=v.buffer.byteLength;}
@@ -60,9 +72,18 @@ const open=new Function("pako","ST",decode+"return opener;")(checked,ST);
       assert.throws(()=>open(z,0,K,K.BYTES_PER_ELEMENT)());
     }
   }
-  console.log({peak,blobs,inflated,unfold:ST.unfold,scratch});
+  console.log({peak,blobs,inflated,unfold:ST.unfold,scratch,history});
+  assert.equal(history,32768);
   assert.equal(scratch,65536);
   assert(peak<=65536);assert.equal(blobs,0);assert.equal(inflated,0);
   assert.equal(ST.unfold,48);
+  // A bad trailer after two full blocks must not poison the next stream.
+  const a=new Uint8Array(131091).fill(255),b=new Uint8Array(196615);
+  for(let i=0;i<b.length;i++)b[i]=((i*37)^(i>>5))&255;
+  const broken=await zip(a),clean=await zip(b);
+  broken[broken.length-1]^=1;
+  assert.throws(()=>open(broken,a.length,Uint8Array,1)());
+  assert.deepEqual(open(clean,b.length,Uint8Array,1)(),b);
+  assert.equal(history,32768);
   console.log("PASS exact vertex bytes across worker and decoder boundaries");
 })().catch(e=>{console.error(e);process.exitCode=1;});
