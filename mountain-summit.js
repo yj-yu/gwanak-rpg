@@ -8,37 +8,57 @@
 
   // Bake the fixed architectural details into a few meshes per landmark.
   function batch() {
-    const pos=[],colors=[],uv=[];
-    function tri(a,b,c,tint) {
-      const color=new T.Color(tint);
-      for(const point of [a,b,c]){
-        pos.push(point.x,point.y,point.z);colors.push(color.r,color.g,color.b);
-        uv.push((point.x*.83+point.z*.54)/2.8,(point.y+.17*point.z)/2.8);
-      }
+    // Queue one operation per panel or solid. This gives us the exact buffer
+    // sizes before emitting any vertices. All coordinates here are local.
+    const jobs=[],solids=new Set(),tubes=new Map(),rgb=new T.Color(),p=new T.Vector3();
+    let size=0,cube,pos,colors,uv,i=0;
+    function vertex(point){
+      pos[i*3]=point.x;pos[i*3+1]=point.y;pos[i*3+2]=point.z;
+      colors[i*3]=rgb.r;colors[i*3+1]=rgb.g;colors[i*3+2]=rgb.b;
+      uv[i*2]=(point.x*.83+point.z*.54)/2.8;uv[i*2+1]=(point.y+.17*point.z)/2.8;
+      i++;
+    }
+    function tri(a,b,c,tint){
+      size+=3;jobs.push(()=>{rgb.set(tint);vertex(a);vertex(b);vertex(c);});
     }
     function quad(a,b,c,d,tint){tri(a,b,c,tint);tri(a,c,d,tint);}
-    function shape(geom,center,rotation,tint){
-      const packed=geom.index?geom.toNonIndexed():geom, p=packed.attributes.position;
-      for(let j=0;j<p.count;j+=3){
-        const vertices=[j,j+1,j+2].map(index=>new T.Vector3().fromBufferAttribute(p,index).applyQuaternion(rotation).add(center));
-        tri(...vertices,tint);
-      }
-      packed.dispose();if(packed!==geom)geom.dispose();
+    function shape(geom,center,rotation,tint,sx=1,sy=1,sz=1){
+      const {index,attributes:{position}}=geom,n=(index||position).count;
+      solids.add(geom);size+=n;
+      jobs.push(()=>{
+        rgb.set(tint);
+        for(let j=0;j<n;j++){
+          p.fromBufferAttribute(position,index?index.getX(j):j);
+          // Match the Float32 positions of a freshly made primitive, before
+          // applying the rotation. Keep vertex order and flat normals intact.
+          p.set(Math.fround(p.x*sx),Math.fround(p.y*sy),Math.fround(p.z*sz));
+          vertex(p.applyQuaternion(rotation).add(center));
+        }
+      });
     }
     function box(x,y,z,w,h,d,color) {
-      shape(new T.BoxGeometry(w,h,d),v(x,y,z),new T.Quaternion(),color);
+      cube??=new T.BoxGeometry();
+      shape(cube,v(x,y,z),new T.Quaternion(),color,w,h,d);
     }
     function tube(a,b,r,color,sides=8,r2=r){
       const axis=b.clone().sub(a);
       if(axis.lengthSq()<.000001)return;
-      shape(new T.CylinderGeometry(r2,r,axis.length(),sides),a.clone().lerp(b,.5),
-        new T.Quaternion().setFromUnitVectors(up,axis.normalize()),color);
+      const key=r+":"+r2+":"+sides;
+      if(!tubes.has(key))tubes.set(key,new T.CylinderGeometry(r2,r,1,sides));
+      const length=axis.length();
+      shape(tubes.get(key),a.clone().lerp(b,.5),
+        new T.Quaternion().setFromUnitVectors(up,axis.normalize()),color,1,length);
     }
     function bake(group,name,map){
-      if(!pos.length)return;
+      if(!size)return;
+      pos=new Float32Array(size*3);colors=new Float32Array(size*3);uv=new Float32Array(size*2);
+      for(const write of jobs)write();
+      for(const shape of solids)shape.dispose();
+      jobs.length=0;solids.clear();tubes.clear();
       const geo=new T.BufferGeometry();
-      for(const [k,arr,n] of [["position",pos,3],["color",colors,3],["uv",uv,2]])
-        geo.setAttribute(k,new T.Float32BufferAttribute(arr,n));
+      geo.setAttribute("position",new T.BufferAttribute(pos,3));
+      geo.setAttribute("color",new T.BufferAttribute(colors,3));
+      geo.setAttribute("uv",new T.BufferAttribute(uv,2));
       geo.computeVertexNormals();geo.computeBoundingSphere();
       const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true,map:map||null}));
       mesh.name=name;mesh.receiveShadow=true;mesh.castShadow=true;group.add(mesh);
@@ -196,7 +216,7 @@
     flake(-4.50,.88,.64,1.05,5.16,-.65);
     flake(-3.95,2.12,.44,.80,4.36,-.43);
     // Rail and votive lanterns enclose the southeast edge seen from the overlook.
-    const burgundy=0x73392c;
+    const burgundy=0x73392c,lantern=new T.SphereGeometry(.165,9,7);
     for(let edge=2;edge<5;edge++){
       const a=corners[edge],c=corners[edge+1],n=Math.ceil(a.distanceTo(c)/1.35);
       for(let j=0;j<=n;j++){
@@ -207,7 +227,7 @@
       }
       for(let j=0;j<n*3;j++){
         const p=a.clone().lerp(c,(j+.55)/(n*3));p.y=1.53;
-        b.shape(new T.SphereGeometry(.165,9,7),p,new T.Quaternion(),j%6===0?0xc9544b:0xae3937);
+        b.shape(lantern,p,new T.Quaternion(),j%6===0?0xc9544b:0xae3937);
         b.box(p.x,p.y-.195,p.z,.056,.12,.046,0xd2ae7e);
       }
     }
