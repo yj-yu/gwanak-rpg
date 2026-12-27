@@ -2711,18 +2711,6 @@ for(const material of [mAsp,mSwk]){
 }
 const mR=new T.MeshBasicMaterial({color:"#ff3b2f"}),mG=new T.MeshBasicMaterial({color:"#2fe06a"});
 const add=(b,m,name,shadow)=>{if(!b.i.length)return null;const me=new T.Mesh(b.geo(),m);me.name="roads-"+name;me.receiveShadow=true;me.castShadow=!!shadow;me.matrixAutoUpdate=false;root.add(me);return me;};
-// 연석+노면 표시는 같은 재질(정점색)로 합친다: 연석 색을 정점색에 굽는다
-{const base=CRB.p.length/3;for(const name of ["p","n","u","c"])CRB[name]=CRB[name].concat(EDGE[name]);for(const i of EDGE.i)CRB.i.push(i+base);}
-{const cc=new T.Color("#cfccc4");const base=MRK.p.length/3;
-  // Ground paint and the roadbed sample the same grains, including at negative world Z.
-  const vOrigin=Math.ceil(-Z0*AU)+1;
-  for(let i=0;i<base;i++){MRK.u[i*2]=MRK.p[i*3]*AU;MRK.u[i*2+1]=MRK.p[i*3+2]*AU+vOrigin;}
-  for(let i=0;i<CRB.u.length;i+=2)if(CRB.u[i+1]===0){
-    const k=i/2*3;CRB.u[i]=CRB.p[k]*AU;CRB.u[i+1]=CRB.p[k+2]*AU+vOrigin;
-  }
-  for(let i=0;i<CRB.c.length;i+=3){CRB.c[i]*=cc.r;CRB.c[i+1]*=cc.g;CRB.c[i+2]*=cc.b;}
-  for(const name of ["p","n","u","c"]){MRK[name]=MRK[name].concat(CRB[name]);CRB[name]=[];yield;}
-  for(const i of CRB.i)MRK.i.push(i+base);CRB.i.length=0;}
 // 구역(청크) 나누기: 삼각형 무게중심으로 CHUNK m 칸에 나눠 담고, 칸마다 재질별 메시 하나(그리기 호출 = 보이는 칸 × 3)
 const CHUNK=320,FAR=LOW?520:800,chunks=new Map();
 // pave: 로드뷰 답사(survey.js)에서 포장이 다르다고 적은 보도와 보행로. 삼각형마다 종류를 묻고 아스팔트는 아스팔트 재질로, 나머지는 보도 재질로 옮긴다.
@@ -2819,9 +2807,50 @@ API.addWalkwayMeshSteps=(surface,fill,material,fit=true)=>addGroundMesh(fit?"wal
   fill,material||(surface==="asphalt"?mAsp:mSwk),fit);
 API.addWalkwayMesh=(...args)=>finish(API.addWalkwayMeshSteps(...args));
 API.addRoadDetailMesh=(name,fill,material)=>finish(addGroundMesh(name,fill,material,true));
-yield* split(ASP,mAsp,"asphalt");yield* split(BRICK,mSwk,"asphalt");yield* split(SWK,mSwk,"sidewalk",true);yield* split(MRK,mMrk,"plain");const mkM=null;
-window.MemDiet?.scrap(ASP,BRICK,SWK,MRK,EDGE);// 칸으로 나눠 담았으니 모으던 배열은 비운다
+// The tile attributes own their typed copies. Retire each private builder as
+// soon as its last tile is ready, also when general memory cleanup is off.
+const verts={asphalt:(ASP.p.length+BRICK.p.length)/3,sidewalk:SWK.p.length/3,
+  plain:(MRK.p.length+CRB.p.length+EDGE.p.length)/3};
+function dropBuilder(b){
+  b.p.length=b.n.length=b.u.length=b.c.length=b.i.length=0;
+  if(b.w)b.w.length=0;
+}
+yield* split(ASP,mAsp,"asphalt");dropBuilder(ASP);
+yield* split(BRICK,mSwk,"asphalt");dropBuilder(BRICK);
+yield* split(SWK,mSwk,"sidewalk",true);dropBuilder(SWK);
+
+// Keep paint, curb and drain in their original order. Append the two curb
+// streams together so we never need a second combined copy of the curbs.
+{
+  const cc=new T.Color("#cfccc4"),vOrigin=Math.ceil(-Z0*AU)+1;
+  let offset=MRK.p.length/3;
+  for(let i=0;i<offset;i++){
+    if(i%8192===0)yield;
+    MRK.u[i*2]=MRK.p[i*3]*AU;MRK.u[i*2+1]=MRK.p[i*3+2]*AU+vOrigin;
+  }
+  for(const b of [CRB,EDGE]){
+    for(let k=0;k<b.p.length;k+=3){
+      if(k%24576===0)yield;
+      const u=k/3*2;
+      if(b.u[u+1]===0){b.u[u]=b.p[k]*AU;b.u[u+1]=b.p[k+2]*AU+vOrigin;}
+      b.c[k]*=cc.r;b.c[k+1]*=cc.g;b.c[k+2]*=cc.b;
+    }
+    for(let i=0;i<b.i.length;i++){
+      if(i%16384===0)yield;
+      MRK.i.push(b.i[i]+offset);
+    }
+    b.i.length=0;
+    offset+=b.p.length/3;
+  }
+  for(const k of ["p","n","u","c"]){
+    yield;
+    MRK[k]=MRK[k].concat(CRB[k],EDGE[k]);
+    CRB[k].length=EDGE[k].length=0;
+  }
+}
+yield* split(MRK,mMrk,"plain");dropBuilder(MRK);
 add(DEC,mDec,"decal");add(POLE,mPole,"signal",!LOW);const lr=add(LR,mR,"lampR"),lg=add(LG,mG,"lampG");
+for(const b of [DEC,POLE,LR,LG])dropBuilder(b);
 // 먼 칸은 렌더 직전 카메라를 기준으로 숨긴다.
 // 젖은 노면: Roads.setWet(0~1) 로 직접, setWet(null) 이면 비(__g.RAIN)를 보고 저절로 젖었다 마른다
 const base={a:mAsp.color.clone(),s:mSwk.color.clone(),m:mMrk.color.clone()};let WET=0,manualWet=null;
@@ -2849,7 +2878,6 @@ G.scene.onBeforeRender=function(renderer,scene,camera){
   updateStreetTreeCells?.();
 };
 wetTick();API._visTimer=setInterval(wetTick,400);
-if(mkM)mkM.renderOrder=1;
 // 보행 신호: 게임 속 40초 주기로 초록/빨강
 if(lr&&lg){const dimR=new T.Color("#3a1512"),dimG=new T.Color("#123a1d"),onR=new T.Color("#ff3b2f"),onG=new T.Color("#2fe06a");lr.onBeforeRender=()=>{const t=(G.t||0)*60;const ph=(t%40)<18;const blink=(t%40)>14&&(t%40)<18&&(Math.floor(performance.now()/300)%2);mG.color.copy(ph&&!blink?onG:dimG);mR.color.copy(ph?dimR:onR);};}
 // 가로수(간단한 느티나무꼴, 렌더 품질 스레드가 Roads.treeSpots()로 바꿔 그릴 수 있음)
@@ -3486,7 +3514,7 @@ for(const [cx,cz,stalls] of campusParking){
 installTerrain?.();G.scene.add(root);API.root=root;
 API.stats={chains:CH.length,junctions:JUN.size,corners:corners.filter(c=>!c.straight).length,crossings:CW.length,osmCrossings:CW.filter(o=>o.src==="osm").length,signals:SIG.length,sidewalkRuns:RUNS.length,
   sidewalkKm:+(RUNS.reduce((s,R)=>s+R.pts[R.pts.length-1].s-R.pts[0].s,0)/1000).toFixed(1),decals:nDec,bumps:nBump,patches:nPatch,bridgeRailMeters:Math.round(railMeters),parkingLots:nPark,busStops:nBus,edgeKm:+(edgeMetres/1000).toFixed(1),edgeCorners,edgeTriangles,trees:TREES_.length,hiddenForestTrees:hidden,
-  smooth:SMS.stats||null,verts:{asphalt:(ASP.p.length+BRICK.p.length)/3,sidewalk:SWK.p.length/3,plain:MRK.p.length/3},chunks:chunks.size,graph:gStat,fitMs:pavementFitMs,paintedCells:painted,ms:Math.round(clock()-t0)};
+  smooth:SMS.stats||null,verts,chunks:chunks.size,graph:gStat,fitMs:pavementFitMs,paintedCells:painted,ms:Math.round(clock()-t0)};
 }
 // Road grades and navigation initialize before dependent buildings. Yield to input and
 // painting between batches, then publish the full road network and terrain together.

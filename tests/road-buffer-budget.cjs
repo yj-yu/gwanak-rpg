@@ -8,17 +8,20 @@ const probe=source.replace("const vertexArrays=b=>",`
   const reads=new Map();
   const vertexArrays=b=>{reads.set(b,(reads.get(b)||0)+1);return columns(b);};
   const columns=b=>`).replace("API.stats={chains:",`
-  window.probe={reads:[...reads.values()]};
+  const builders=[ASP,BRICK,SWK,MRK,CRB,EDGE,DEC,POLE,LR,LG];
+  const retained=builders.flatMap(b=>[b.p,b.u,b.c,b.n,b.w,b.i]).reduce((s,a)=>s+(a?.length||0),0);
+  window.probe={reads:[...reads.values()],retained};
   API.stats={chains:`);
 (async()=>{
   const w=await campus({low:true,roadsSource:probe}),r=w.Roads;
   assert(r.ready&&!r.error);
   assert(r.stats.verts.asphalt>0&&r.stats.verts.sidewalk>0&&r.stats.verts.plain>0);
-  const {reads}=w.probe;
+  const {reads,retained}=w.probe;
   assert(reads.length>=7);
   // Each batch is fitted and trimmed once. Aprons and extra paint need one more pass.
   console.log("vertex lists",reads.reduce((n,v)=>n+v,0),"batches",reads.length);
   assert(Math.max(...reads)<=3,"per-vertex attribute lists");
+  assert.equal(retained,0,"private road arrays left after packing");
   const kinds=new Set();
   r.root.traverse(m=>{
     if(!/^roads-(asphalt|sidewalk|plain)$/.test(m.name))return;
