@@ -114,20 +114,36 @@ class Group{
   constructor(key,mat,names,receive,order){this.order0=order||0;this.key=key;this.src=mat;this.names=names;this.receive=receive;this.items=[];this.ready=false;this.main={s:new Int32Array(64),c:new Int32Array(64),n:0,tri:0};this.shade={s:new Int32Array(64),c:new Int32Array(64),n:0,tri:0};}
   /* 여러 프레임에 걸쳐 복사한다. 도중에 임시 모양이 교체돼도 처음 고른 모양만 읽는다. */
   *build(){
-    // 묶는 사이에 모양이 바뀌거나 치워진 물체가 섞이면 그만둔다(모아서 다시 묶는다)
-    const fresh=()=>{for(const it of this.items){const o=it.r.o,g=o.geometry;if(g!==it.r.g||!inScene(o)||this.names.some(k=>!g.attributes[k]))throw Object.assign(new Error("바뀜"),{changed:true});}};fresh();
+    // Check the source about to be read. A removed preview must not
+    // cancel the work for its neighbours or keep the old mesh alive.
+    const valid=it=>{
+      const r=it.r,o=r.o,g=o.geometry;
+      if(r.dead)return false;
+      if(g===r.g&&inScene(o)&&this.names.every(k=>g.attributes[k]))return true;
+      r.dead=true;
+      if(seen.get(o)===r)seen.delete(o);
+      return false;
+    };
+    const prune=()=>{
+      let n=0;
+      for(const it of this.items)if(valid(it))this.items[n++]=it;
+      this.items.length=n;
+      if(!n)throw Object.assign(new Error("바뀜"),{changed:true});
+    };
     let nv=0,ni=0;
     for(const it of this.items){// 이 재질이 쓰는 정점만 골라 번호를 다시 매긴다
+      if(!valid(it))continue;
       const g=it.r.g,ix=g.index?.array,n0=g.attributes.position.count,end=Math.min(it.start+it.count,ix?ix.length:n0);it.count=Math.max(0,end-it.start);
       // 정점 묶음 하나를 여러 메시가 나눠 쓰는 일이 많다(산비탈, 땅 조각). 쓰는 정점만 옮기지 않으면 같은 정점이 수십 번 겹친다
       const whole=it.r.parts.length===1&&n0*3<it.count;
       if(ix&&!whole)remap(it,ix,n0);
       else if(ix){it.use=null;it.ix=ix;it.nv=n0;it.ix0=it.start;it.map=0;}
       else{it.use=null;it.from=it.start;it.nv=it.count;it.ix=null;it.map=it.start;}
-      it.vb=nv;it.ib=ni;nv+=it.nv;ni+=it.count;
       if(performance.now()>API._until)yield;
     }
-    fresh();this.nv=nv;this.ni=ni;if(nv>MAXV)throw new Error("정점이 너무 많음 "+nv);const f=this.items[0].r.g.attributes,geo=this.geo=new T.BufferGeometry(),bufs=this.bufs=[];
+    prune();
+    for(const it of this.items){it.vb=nv;it.ib=ni;nv+=it.nv;ni+=it.count;}
+    this.nv=nv;this.ni=ni;if(nv>MAXV)throw new Error("정점이 너무 많음 "+nv);const f=this.items[0].r.g.attributes,geo=this.geo=new T.BufferGeometry(),bufs=this.bufs=[];
     const make=(k,size,type,bytes,norm)=>{const b=gl.createBuffer();gl.bindBuffer(COPY,b);gl.bufferData(COPY,nv*size*bytes,gl.STATIC_DRAW);const a=new T.GLBufferAttribute(b,type,size,bytes,nv);a.normalized=norm;a.array={constructor:Object};geo.setAttribute(k,a);bufs.push(b);return b;};
     const GLT={Float32Array:5126,Int8Array:5120,Uint8Array:5121,Uint8ClampedArray:5121,Int16Array:5122,Uint16Array:5123,Int32Array:5124,Uint32Array:5125},out={};
     for(const k of this.names){const a=f[k],q=kindOf(k,a,this.items[0].r.g);
@@ -143,8 +159,9 @@ class Group{
     gl.bindBuffer(COPY,ib);gl.bufferData(COPY,ni*ISZ,gl.STATIC_DRAW);bufs.push(ib);
     const ia=new T.GLBufferAttribute(ib,IT,1,ISZ,ni);ia.array={constructor:Object};geo.index=ia;geo.setDrawRange(0,0);geo.boundingSphere=new T.Sphere(new T.Vector3(),1e6);geo.boundingBox=new T.Box3();this.bufs=bufs;this.out=out;this.ib=ib;yield;
     let sent=0;const push=(b,at,data)=>{gl.bindBuffer(COPY,b);gl.bufferSubData(COPY,at,data);sent+=data.byteLength;};
-    for(let n=0;n<this.items.length;n++){
-      if((n&15)===0)fresh();const it=this.items[n],g=it.r.g,from=it.from||0,use=it.use,N=it.nv;
+    upload:for(let n=0;n<this.items.length;n++){
+      const it=this.items[n],g=it.r.g,from=it.from||0,use=it.use,N=it.nv;
+      if(!valid(it))continue;
       for(const k of this.names){
         const a=g.attributes[k],z=a.itemSize,src=a.array,o=out[k];let sq=null;
         if(o.q==="p"){const lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];for(let v=0;v<N;v++){const s=(use?use[v]:from+v)*3;for(let c=0;c<3;c++){const x=src[s+c];if(x<lo[c])lo[c]=x;if(x>hi[c])hi[c]=x;}}
@@ -159,16 +176,16 @@ class Group{
           else if(!use)d=src.subarray((from+v0)*z,(from+v1)*z);
           else{d=uploadView(src.constructor,m*z);for(let v=0;v<m;v++){const s=use[v0+v]*z;for(let c=0;c<z;c++)d[v*z+c]=src[s+c];}}
           push(o.b,(it.vb+v0)*o.stride,d);
-          if(performance.now()>API._until||sent>BYTES){sent=0;yield;}
+          if(performance.now()>API._until||sent>BYTES){sent=0;yield;if(!valid(it))continue upload;}
         }
       }
       if(out.sbItem)for(let v0=0;v0<N;v0+=60000){
         const m=Math.min(60000,N-v0),d=uploadView(Uint16Array,m*2);
         for(let v=0;v<m;v++){d[v*2]=n;d[v*2+1]=0;}
         push(out.sbItem.b,(it.vb+v0)*4,d);
-        if(performance.now()>API._until||sent>BYTES){sent=0;yield;}
+        if(performance.now()>API._until||sent>BYTES){sent=0;yield;if(!valid(it))continue upload;}
       }
-      for(let i0=0;i0<it.count;i0+=60000){const m=Math.min(60000,it.count-i0),d=uploadView(wide?Uint32Array:Uint16Array,m),s=it.ix,q=it.ix0||0;for(let i=0;i<m;i++)d[i]=it.vb+(s?s[q+i0+i]:i0+i);push(ib,(it.ib+i0)*ISZ,d);if(performance.now()>API._until||sent>BYTES){sent=0;yield;}}
+      for(let i0=0;i0<it.count;i0+=60000){const m=Math.min(60000,it.count-i0),d=uploadView(wide?Uint32Array:Uint16Array,m),s=it.ix,q=it.ix0||0;for(let i=0;i<m;i++)d[i]=it.vb+(s?s[q+i0+i]:i0+i);push(ib,(it.ib+i0)*ISZ,d);if(performance.now()>API._until||sent>BYTES){sent=0;yield;if(!valid(it))continue upload;}}
       it.use=it.ix=null;
     }
     const W=256,H=Math.ceil(this.items.length*8/W),D=this.data=new Float32Array(W*H*4);this.tex=new T.DataTexture(D,W,H,T.RGBAFormat,T.FloatType);
@@ -185,6 +202,9 @@ class Group{
     this.mesh.layers=new OnlyView();this.mesh.layers.hide=false;
     // 처음 그리는 프레임에 그림을 몰아 올리지 않게 한 장씩 미리 올린다
     for(const k in this.src){const t=this.src[k],d=t&&t.isTexture&&t.version&&!t.isRenderTargetTexture&&t.source?.data;if(!d||d.complete===false||R.properties.get(t).__version===t.version)continue;yield;try{R.initTexture(t);}catch(e){}yield;}
+    // Keep the original shader row numbers. Only the list used for
+    // culling may shrink after the transform texture has been written.
+    prune();
   }
   place(it,n){
     const e=it.r.m.elements,D=this.data,a=n*32;D[a]=e[0];D[a+1]=e[4];D[a+2]=e[8];D[a+3]=e[12];D[a+4]=e[1];D[a+5]=e[5];D[a+6]=e[9];D[a+7]=e[13];D[a+8]=e[2];D[a+9]=e[6];D[a+10]=e[10];D[a+11]=e[14];

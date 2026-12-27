@@ -8,7 +8,7 @@ function upload(src,sets){
   const take=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i,a);return src.slice(i,j);};
   const window={__isMobile:true},original=new WeakSet(),seen=new WeakSet();
   const digest=require("node:crypto").createHash("sha256");
-  let binding,total=0,bytes=0,blocks=0,writes=0,peak=0,yields=0;
+  let binding,total=0,bytes=0,blocks=0,writes=0,peak=0,yields=0,checks=0;
   const gl={
     createBuffer:()=>({}),createVertexArray:()=>({}),deleteVertexArray(){},bindVertexArray(){},getParameter(){},
     bindBuffer(target,b){binding=b;},bufferData(target,n){binding.data=new Uint8Array(n);},
@@ -21,8 +21,8 @@ function upload(src,sets){
       }
     }
   };
-  const Group=new Function("gl","T","window",`
-    const API={_until:0},inScene=()=>true;
+  const Group=new Function("gl","T","window","inScene",`
+    const API={_until:0};
     ${take("const COPY=", "const BYTES=")}
     ${take("const BYTES=","// 한 번에")}
     ${take("const AR=","const DECAL=")}
@@ -30,7 +30,7 @@ function upload(src,sets){
     ${take("let MAPB=","    const W=256,H=")}
     }}
     return Group;
-  `)(gl,T,window);
+  `)(gl,T,window,()=>{checks++;return true;});
   for(const shapes of sets){
     const group=new Group("",null,Object.keys(shapes[0].attributes).sort());
     for(const g of shapes){
@@ -41,7 +41,7 @@ function upload(src,sets){
     for(const unused of group.build())yields++;
     for(const dest of group.bufs)digest.update(dest.data);
   }
-  return {total,bytes,blocks,peak,writes,yields,hash:digest.digest("hex")};
+  return {total,bytes,blocks,peak,writes,yields,checks,hash:digest.digest("hex")};
 }
 function shape(n,width,packed){
   const g=new T.BufferGeometry();
@@ -66,6 +66,12 @@ assert(result.yields>15);
 assert.equal(result.hash,"93f1536db15d5ef5cf16dc3442590ff40cbe1136cbea5d52769d00d978cef226");
 assert.equal(result.blocks,1);
 assert(result.peak<=240000);
+// Counting one group of many small items must not repeatedly walk the
+// entire group after each 16 items. Include a yield after every upload.
+const row=shape(6,.1,false),many=Array(1024).fill(row);
+const measured=upload(code,[many]);
+console.log("items",many.length,"source checks",measured.checks,"writes",measured.writes);
+assert(measured.checks>=many.length&&measured.checks<=4*many.length+measured.writes);
 // The inverse mapping must outlive the next item, including a smaller
 // consecutive range followed by another sparse range in the same table.
 const remap=new Function("let MAPB=new Int32Array(0);"+code.slice(code.indexOf("let inverse="),code.indexOf("const uses="))+"return remap;")();
