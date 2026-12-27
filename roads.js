@@ -1178,49 +1178,67 @@ function* settleCrossfalls(){
     const terms=[...coeff],norm=terms.reduce((sum,[,w])=>sum+w*w,0);
     if(norm>.025)list.push({terms,norm,offset:a.fixed-b.fixed,limit});
   }
+  // Only the previous section, the next section and the grade on the left
+  // are needed to decide which neighbours to constrain. Keep two rows.
+  function sampleRow(row,q,original){
+    row.q=null;row.bad=false;
+    const radius=(q.a.h+6)*Math.hypot(q.nx,q.nz);
+    const local=terrace&&q.x+radius>=terrace.left&&q.x-radius<=terrace.left+terrace.cols*terrace.dx&&
+      q.z+radius>=terrace.top&&q.z-radius<=terrace.top+terrace.rows*terrace.dz;
+    if(!local&&!sections.overlaps(q.x-radius,q.z-radius,q.x+radius,q.z+radius))return;
+    row.q=q;row.original=original;
+    const offsets=row.offsets,left=mappedWidth(q,-1)-.12,right=mappedWidth(q,1)-.12;
+    const nl=Math.ceil(left/1.2),nr=Math.ceil(right/1.2);
+    let i=0;
+    for(let k=nl;k>0;k--)offsets[i++]=-left*k/nl;
+    offsets[i++]=0;
+    for(let k=1;k<=nr;k++)offsets[i++]=right*k/nr;
+    row.count=i;
+    let h;
+    for(let k=0;k<i;k++){
+      const d=offsets[k],y=gH(q.x+d*q.nx,q.z+d*q.nz);
+      if(k&&Math.abs(y-h)>.13*(d-offsets[k-1])+.025){row.bad=true;break;}
+      h=y;
+    }
+  }
+  function constrainRow(row){
+    const {q,offsets,count}=row;
+    let centre,previous;
+    for(let k=0;k<count;k++){
+      const d=offsets[k],now=point(q.x+d*q.nx,q.z+d*q.nz);
+      if(!d)centre=now;
+      if(k)bound(now,previous,.075*(d-offsets[k-1]));
+      previous=now;
+    }
+    // Keep the longitudinal road profile even beside a junction.
+    bound(centre,{fixed:gH(q.x,q.z),terms:[]},.10,fixedAxes);
+    if(row.original){
+      // At a sharp turn the miter extends beyond the nominal width.
+      // Constrain the full clear driving section perpendicular to the axis.
+      const n=Math.hypot(q.nx,q.nz)||1,half=q.a.h-.38,steps=2*Math.ceil(half/.8);
+      for(let i=0;i<=steps;i++){
+        const off=half*(2*i/steps-1),now=point(q.x+q.nx*off/n,q.z+q.nz*off/n);
+        if(i)bound(previous,now,.07*(2*half/steps),carriageways);
+        previous=now;
+      }
+    }
+  }
+  let row={offsets:[]},next={offsets:[]};
   for(const c of CH){
     yield;
-    const stations=[],original=new Set(c.S);
+    let leftBad=false,n=0;row.q=null;row.bad=false;
     for(let k=0;k<c.S.length;k++){
-      const q=c.S[k];stations.push(q);
-      if(k===c.S.length-1)break;
-      const next=c.S[k+1];
-      for(let s=q.s+1.15;s<next.s-.3;s+=1.15)stations.push(at(c,s));
-    }
-    const rows=stations.map(q=>{
-      const radius=(q.a.h+6)*Math.hypot(q.nx,q.nz);
-      const local=terrace&&q.x+radius>=terrace.left&&q.x-radius<=terrace.left+terrace.cols*terrace.dx&&
-        q.z+radius>=terrace.top&&q.z-radius<=terrace.top+terrace.rows*terrace.dz;
-      if(!local&&!sections.overlaps(q.x-radius,q.z-radius,q.x+radius,q.z+radius))return null;
-      const offsets=[0];
-      for(const side of [-1,1]){
-        const width=mappedWidth(q,side)-.12,n=Math.ceil(width/1.2);
-        for(let k=1;k<=n;k++)offsets.push(side*width*k/n);
-      }
-      offsets.sort((a,b)=>a-b);
-      const heights=offsets.map(d=>gH(q.x+d*q.nx,q.z+d*q.nz));
-      const bad=heights.some((h,i)=>i&&Math.abs(h-heights[i-1])>.13*(offsets[i]-offsets[i-1])+.025);
-      return {q,offsets,bad};
-    });
-    for(let k=0;k<rows.length;k++){
-      if(!rows[k]||(!rows[k].bad&&!rows[k-1]?.bad&&!rows[k+1]?.bad))continue;
-      const {q,offsets}=rows[k],points=offsets.map(d=>point(q.x+d*q.nx,q.z+d*q.nz));
-      for(let n=1;n<points.length;n++)bound(points[n],points[n-1],.075*(offsets[n]-offsets[n-1]));
-      // Keep the longitudinal road profile. A few centimetres allow adjacent
-      // carriageways to resolve the last bit of disagreement at their junction.
-      bound(points[offsets.indexOf(0)],{fixed:gH(q.x,q.z),terms:[]},.10,fixedAxes);
-      // At a sharp turn the miter extends beyond the nominal width. Also
-      // constrain the complete clear driving section perpendicular to the axis.
-      if(original.has(q)){
-        const n=Math.hypot(q.nx,q.nz)||1,half=q.a.h-.38,count=2*Math.ceil(half/.8);
-        let previous;
-        for(let i=0;i<=count;i++){
-          const off=half*(2*i/count-1),now=point(q.x+q.nx*off/n,q.z+q.nz*off/n);
-          if(previous)bound(previous,now,.07*(2*half/count),carriageways);
-          previous=now;
-        }
+      const q=c.S[k],end=c.S[k+1];
+      for(let s=q.s;;s+=1.15){
+        if(++n>24){yield;n=1;}
+        sampleRow(next,s===q.s?q:at(c,s),s===q.s);
+        if(row.q&&(leftBad||row.bad||next.bad))constrainRow(row);
+        leftBad=row.bad;
+        const tmp=row;row=next;next=tmp;
+        if(!end||s+1.15>=end.s-.3)break;
       }
     }
+    if(row.q&&(leftBad||row.bad))constrainRow(row);
   }
   // The smoothed sidewalk width, curb cuts and corner miter are determined
   // by RUNS. Use those actual end points at tight outside bends such as 377.
