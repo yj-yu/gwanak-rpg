@@ -63,4 +63,30 @@ check(b.job.step(Infinity)===true,'retire replaced facade job');
 b.update();check(b.b.mesh.geometry===replacement,'never overwrite newer building mesh');
 check(b.ready()===0,'retired job cannot announce ready');
 check(b.far.attributes.position.count===16,'retired job leaves original buffer unchanged');
+// The library may finish its distant shell before buildings.js fills in the
+// common preview material. Exercise that order using the library's own layout.
+{
+  const fs=require('node:fs'),source=name=>fs.readFileSync(require.resolve('../'+name+'.js'),'utf8');
+  const mod=source('central-library'),fill=source('buildings');
+  const start=mod.indexOf('function toGeo('),end=mod.indexOf('\n}',start);
+  const first=fill.indexOf('for(const b of B){const g=b.custom&&'),last=fill.indexOf('GRIME_T=grimeTex();',first);
+  check(start>0&&end>start&&first>0&&last>first,'library and preview initializer');
+  const toGeo=new Function('T','API',mod.slice(start,end+2)+';return toGeo;')(T,{stats:{}});
+  const prepare=new Function('T','B',fill.slice(first,last));
+  const surface=z=>({p:[0,0,z,1,0,z,0,1,z],n:[0,0,1,0,0,1,0,0,1],k:[2,2,2],f:[0,0,1,0,0,1],indices:[0,1,2]});
+  const shell=geometry([0],[0]);shell.userData.campusShell=true;
+  for(const dong of ['62','62-1']){
+    const far=toGeo(surface(0),0,surface(0)),b={dong,custom:true,mesh:new T.Mesh(far)};
+    const refresh=FacadeOpening.streamFacade(b,far,3,180,()=>3,function*(){yield;return toGeo(surface(-.2),0);});
+    const job=jobs.shift();refresh();job.step(-Infinity);
+    prepare(T,[{custom:true,mesh:new T.Mesh(shell)},b]);
+    check(job.step(Infinity),dong+' can install close windows after generic preview pass');
+    refresh();
+    const g=b.mesh.geometry;
+    check(g!==far&&g.index.count===6&&g.attributes.fuv===g.attributes.uv,'preserve facade UV alias');
+    check(!far.attributes.color&&!far.attributes.blit&&g.attributes.ck.count===9,'only library attributes');
+    check(g.attributes.position.getZ(6)<-.19,'recessed library glass');
+  }
+  check(shell.attributes.color.getX(0)===1&&shell.attributes.blit.getX(0)===1,'plain preview keeps neutral paint');
+}
 console.log('PASS: '+checks+' streamed facade ownership checks');
