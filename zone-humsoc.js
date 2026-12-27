@@ -1955,13 +1955,25 @@ function* build(at){
     WallWear.patch(MF,{name:"humsoc",cells:[4,NR],size:[BAY,3.8],inset:[.004,.004],cls});
   }
   const built={};const meshes=[],lods=[];let tris=0,farTris=0,extraDetail=0;
+  // A bridge only needs the other footprint and its floor level. Collect
+  // those first so we never keep an entire district of JS vertex lists.
+  let sites=0;
   for(const dong in CFG){
-    yield;
+    if(sites++%4===0)yield;
     if(dong==="72"&&window.LawLib&&!LawLib.off)continue;const b=dong[0]==="@"?G.B.find(o=>o.name===dong.slice(1)):(G.BYDONG&&G.BYDONG.get(dong));if(!b||(dong[0]!=="@"&&b.dong!==dong)){API.stats["miss_"+dong]=1;continue;}
     const c={...CFG[dong],id:dong};const P0=dong==="7"?sevenClassrooms(clean(b.p)):clean(b.p);if(P0.length<3)continue;
     // The shared bounding box and grid still cover each inset ground-floor polygon.
     if(dong==="7")b.p=P0;
-    const A=Acc();A.windowJobs=[];const [gmin,gmax]=gRange(P0);const Y0=(c.ty==="jaha"?gh(...P0[0]):c.ty==="dongwon"||c.ty==="stone"||c.ty==="punch"?gmin:gmax)+0.1;let parts=[[P0,c]];
+    const [gmin,gmax]=gRange(P0);const Y0=(c.ty==="jaha"?gh(...P0[0]):c.ty==="dongwon"||c.ty==="stone"||c.ty==="punch"?gmin:gmax)+0.1;
+    built[dong]={b,P:P0,c,Y0,gmin};
+  }
+  let nBr=0;
+  const links=[["1","2",2,1],["2","3",1,1],["2","3",3,3],["2","3",4,4],["3","4",2,2],["3","5",4,3,true],["5","6",3,2],["6","7",3,3],["6","7",4,4]];
+  for(const dong in built){
+    yield;
+    const site=built[dong],{b,P:P0,c,Y0,gmin}=site;
+    const A=Acc();A.windowJobs=[];
+    let parts=[[P0,c]];
     if(c.annex){
       const {west,east,hall}=businessWings(b.p);
       parts=[[east,c],[west,{...c,...c.annex,annex:null}],[hall,{...c,nf:2,ty:"hall",annex:null}]];
@@ -1969,81 +1981,88 @@ function* build(at){
     }
     let top=-1e9,fmin=0,nw=0;const info=[];
     for(const [P,cc] of parts){const r=cc.ty==="dongwon"?dongwonHall(A,P,cc,Y0):mass(A,P,cc,Y0,gmin);top=Math.max(top,r.top);fmin=Math.min(fmin,r.FMIN);nw+=r.nw;info.push({P,c:cc,YT:r.YT});}
-    built[dong]={b,A,P:P0,Y0,parts:info,c};
+    site.A=A;site.parts=info;
     const management=info.find(part=>part.c.ty==="mgmt");
     if(management){b.wings=[{dong:"59-1",name:"경영연구소·산학협동관",p:management.P,top:management.YT}];businessCourt(A,b);}
     if(c.floorSource)b.floorSource=c.floorSource;
     b.fl=c.usableFloors||c.nf;b.h=c.ty==="ribbon"?window.CampusRegister?.[dong]?.height??17.25:c.nf*c.fh+1;b.ground=gmin;b.top=top;b.H=top-gmin;if(b.labelS)b.labelS.position.y=top+5;
-    API.stats[dong]={nf:c.nf,Y0:+Y0.toFixed(1),lower:-fmin,walls:nw};}
-  /* 특징 부품 */
-  if(built["15"])woocheonCourt(built["15"].A,built["15"].b);
-  if(built["2"])entrance250(built["2"]);
-  // 정치외교학부 2026년 1월 15일 공지의 B동 후면 항공사진. 83동 쪽 직선 구간에는
-  // 옥상 태양광 패널이 평행하게 놓이고 남쪽 끝 2층 문 앞에는 짧은 덮개가 붙는다.
-  // https://psir.snu.ac.kr/event/B260115025334
-  if(built["16"]){
-    const B=built["16"],edge=longest(B.P),n=outN(edge.a,edge.c,B.P);
-    const ux=Math.cos(edge.ry),uz=Math.sin(edge.ry);
-    const at=(u,v)=>[edge.a[0]+ux*u+n[0]*v,edge.a[1]+uz*u+n[1]*v];
-    const roofY=B.parts[0].YT+0.45,center=inner(B.P);
-    const front=edgeFrame(B.P,edge.a,edge.c);
-    const endU=edge.a[1]>edge.c[1]?4.7:edge.L-4.7;
-    const accessBase=B.parts[0].YT+.19;
-    boxT(B.A,at(endU,-2.25),accessBase,8.3,2.98,4.22,edge.ry,TL.CLAD,TRM(TR.ROOF),.96);
-    boxT(B.A,at(endU,-2.25),accessBase+2.98,8.5,.15,4.43,edge.ry,TRM(TR.WHITE),TRM(TR.ROOF),.95);
-    const doorU=endU+(front.n[1]*ux-front.n[0]*uz)*2.57;
-    boxT(B.A,at(doorU,-.10),accessBase,1.02,1.97,.10,edge.ry,TRM(TR.METAL),TRM(TR.METAL),.85);
-    boxT(B.A,at(doorU,.31),accessBase+2.06,1.58,.12,.95,edge.ry,TRM(TR.ROOF),TRM(TR.METAL),.92);
-    B.accessRoom={front,u:endU,base:accessBase};
-    if(!window.RoofKit?.own("16"))for(let u=5;u<edge.L-4;u+=5.4){// kit-roof.js 가 태양광을 놓는다
-      if(Math.abs(u-endU)<5.7)continue;
-      for(let col=0;col<4;col++){
-        const v=-4-col*2.8,point=at(u,v);
-        const corners=[at(u-1.5,v-1.3),at(u+1.5,v-1.3),at(u+1.5,v+1.3),at(u-1.5,v+1.3)];
-        if(!corners.every(p=>pip(...p,B.P))||Math.hypot(point[0]-center[0],point[1]-center[1])<7)continue;
-        boxT(B.A,point,roofY,3.1,0.14,2.72,edge.ry,TRM(TR.METAL),TRM(TR.WHITE),0.89);
-        for(const half of [-0.75,0.75]){
-          const V=(du,dv,x,z)=>{
-            const p=at(u+half+du,v+dv);
-            return [p[0],roofY+0.16,p[1],0,1,0,...trimUV(TR.METAL,x,z),0.83];
-          };
-          quad(B.A,V(-0.72,-1.29,0,0),V(0.72,-1.29,1,0),V(0.72,1.29,1,1),V(-0.72,1.29,0,1));
+    API.stats[dong]={nf:c.nf,Y0:+Y0.toFixed(1),lower:-fmin,walls:nw};
+    yield;
+    /* 특징 부품 */
+    if(dong==="15")woocheonCourt(built["15"].A,built["15"].b);
+    if(dong==="2")entrance250(built["2"]);
+    // 정치외교학부 2026년 1월 15일 공지의 B동 후면 항공사진. 83동 쪽 직선 구간에는
+    // 옥상 태양광 패널이 평행하게 놓이고 남쪽 끝 2층 문 앞에는 짧은 덮개가 붙는다.
+    // https://psir.snu.ac.kr/event/B260115025334
+    if(dong==="16"){
+      const B=built["16"],edge=longest(B.P),n=outN(edge.a,edge.c,B.P);
+      const ux=Math.cos(edge.ry),uz=Math.sin(edge.ry);
+      const at=(u,v)=>[edge.a[0]+ux*u+n[0]*v,edge.a[1]+uz*u+n[1]*v];
+      const roofY=B.parts[0].YT+0.45,center=inner(B.P);
+      const front=edgeFrame(B.P,edge.a,edge.c);
+      const endU=edge.a[1]>edge.c[1]?4.7:edge.L-4.7;
+      const accessBase=B.parts[0].YT+.19;
+      boxT(B.A,at(endU,-2.25),accessBase,8.3,2.98,4.22,edge.ry,TL.CLAD,TRM(TR.ROOF),.96);
+      boxT(B.A,at(endU,-2.25),accessBase+2.98,8.5,.15,4.43,edge.ry,TRM(TR.WHITE),TRM(TR.ROOF),.95);
+      const doorU=endU+(front.n[1]*ux-front.n[0]*uz)*2.57;
+      boxT(B.A,at(doorU,-.10),accessBase,1.02,1.97,.10,edge.ry,TRM(TR.METAL),TRM(TR.METAL),.85);
+      boxT(B.A,at(doorU,.31),accessBase+2.06,1.58,.12,.95,edge.ry,TRM(TR.ROOF),TRM(TR.METAL),.92);
+      B.accessRoom={front,u:endU,base:accessBase};
+      if(!window.RoofKit?.own("16"))for(let u=5;u<edge.L-4;u+=5.4){// kit-roof.js 가 태양광을 놓는다
+        if(Math.abs(u-endU)<5.7)continue;
+        for(let col=0;col<4;col++){
+          const v=-4-col*2.8,point=at(u,v);
+          const corners=[at(u-1.5,v-1.3),at(u+1.5,v-1.3),at(u+1.5,v+1.3),at(u-1.5,v+1.3)];
+          if(!corners.every(p=>pip(...p,B.P))||Math.hypot(point[0]-center[0],point[1]-center[1])<7)continue;
+          boxT(B.A,point,roofY,3.1,0.14,2.72,edge.ry,TRM(TR.METAL),TRM(TR.WHITE),0.89);
+          for(const half of [-0.75,0.75]){
+            const V=(du,dv,x,z)=>{
+              const p=at(u+half+du,v+dv);
+              return [p[0],roofY+0.16,p[1],0,1,0,...trimUV(TR.METAL,x,z),0.83];
+            };
+            quad(B.A,V(-0.72,-1.29,0,0),V(0.72,-1.29,1,0),V(0.72,1.29,1,1),V(-0.72,1.29,0,1));
+          }
         }
       }
+      const southEnd=edge.a[1]>edge.c[1]?3:edge.L-3;
+      const canopy=at(southEnd,1.1);
+      boxT(B.A,canopy,gh(...canopy)+3.0,5.6,0.20,2.35,edge.ry,TRM(TR.METAL),TRM(TR.ROOF),0.94);
     }
-    const southEnd=edge.a[1]>edge.c[1]?3:edge.L-3;
-    const canopy=at(southEnd,1.1);
-    boxT(B.A,canopy,gh(...canopy)+3.0,5.6,0.20,2.35,edge.ry,TRM(TR.METAL),TRM(TR.ROOF),0.94);
+    // 83동: 곡면 금속 정면 앞 높은 흰 원기둥 둘과 그 위 처마(사진 118)
+    if(dong==="83"){const B=built["83"];let be=null;for(let i=0;i<B.P.length;i++){const a=B.P[i],c=B.P[(i+1)%B.P.length];const n=outN(a,c,B.P),L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L>5&&(!be||n[0]>be.n[0]))be={a,c,n,L};}
+      if(be){const ry=Math.atan2(be.c[1]-be.a[1],be.c[0]-be.a[0]),yt=B.Y0+2*B.c.fh;const m=[(be.a[0]+be.c[0])/2,(be.a[1]+be.c[1])/2];
+        for(const t of [-0.32,0.32]){const p=[m[0]+(be.c[0]-be.a[0])*t+be.n[0]*4.5,m[1]+(be.c[1]-be.a[1])*t+be.n[1]*4.5];const g0=gh(p[0],p[1])-0.3;
+          const N=8;for(let i=0;i<N;i++){const a0=i/N*6.283,a1=(i+1)/N*6.283,am=(a0+a1)/2,r=0.55;const q0=[p[0]+Math.cos(a0)*r,p[1]+Math.sin(a0)*r],q1=[p[0]+Math.cos(a1)*r,p[1]+Math.sin(a1)*r];
+            const V=(q,y,fu,fv)=>{const tt=trimUV(TR.WHITE,fu,fv);return [q[0],y,q[1],Math.cos(am),0,Math.sin(am),tt[0],tt[1],0.98];};quad(B.A,V(q0,g0,0,0),V(q1,g0,1,0),V(q1,yt,1,1),V(q0,yt,0,1));}}
+        boxT(B.A,[m[0]+be.n[0]*2.6,m[1]+be.n[1]*2.6],yt,be.L+3,0.7,6.2,ry,TRM(TR.METAL),TRM(TR.ROOF),1);}}
+    // 서울대뉴스가 기록한 연결층. 두 건물 외벽 사이에 틈이 있는 경우만 연결부를 그린다.
+    for(const [from,to,floorA,floorB,open] of links){
+      if(from!==dong)continue;
+      const a=built[from],b=built[to];
+      if(!a||!b)continue;
+      // At a projecting corner the nearest OSM vertex can fall at the end of a wall.
+      // Set bridge mouths within the facing bays. Touching wings share the internal connection.
+      const anchors={"1-2":[[143.8,190.31],[144.7,188.02]],"6-7":[[319.90,159.47],[316.44,164.70]],"2-3":[[201.6,179.9],[207.7,169.7]],"3-4":[[214.7,137.4],[210.8,134.9]],"3-5":[[223.5,162.7],[236.9,170.8]]};
+      const known=anchors[from+"-"+to],nr=known?{a:known[0],b:known[1],d:Math.hypot(known[0][0]-known[1][0],known[0][1]-known[1][1])}:nearest(a.P,b.P);
+      if(nr.d<0.6||nr.d>32)continue;
+      bridge(a.A,nr.a,nr.b,a.Y0+(floorA-1)*a.c.fh,3.5,open,b.Y0+(floorB-1)*b.c.fh,from==="6"&&to==="7");
+      nBr++;
+    }
+    // 59-1 ↔ 58동 신관 구름다리(2, 3층)
+    const b58=G.BYDONG&&G.BYDONG.get("58");if(dong==="59"&&b58){const W=built["59"].parts[1]?built["59"].parts[1].P:built["59"].P;const nr=nearest(W,clean(b58.p));
+      if(nr.d>1&&nr.d<30){bridge(built["59"].A,nr.a,nr.b,built["59"].Y0+built["59"].c.fh,2*3.8);nBr++;API.stats.skybridge=+nr.d.toFixed(1);}}
+    if(dong==="16-1")tint(built["16-1"].A,(...q)=>WHITE_TRIM(...q)||LIGHT_MEMBER(...q),[.80,.78,.735]);
+    if(dong==="16")tint(built["16"].A,(c,r,u,v)=>c===3&&r===5||WHITE_TRIM(c,r,u,v)||LIGHT_MEMBER(c,r,u,v),[1.22,1.26,1.38]);// 새로 칠한 밝은 회색 벽
+    yield;
+    site.prepared={geo:toGeo(A),jobs:A.windowJobs,permanent:A.ix.length};
+    site.A=null;
   }
-  // 83동: 곡면 금속 정면 앞 높은 흰 원기둥 둘과 그 위 처마(사진 118)
-  if(built["83"]){const B=built["83"];let be=null;for(let i=0;i<B.P.length;i++){const a=B.P[i],c=B.P[(i+1)%B.P.length];const n=outN(a,c,B.P),L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L>5&&(!be||n[0]>be.n[0]))be={a,c,n,L};}
-    if(be){const ry=Math.atan2(be.c[1]-be.a[1],be.c[0]-be.a[0]),yt=B.Y0+2*B.c.fh;const m=[(be.a[0]+be.c[0])/2,(be.a[1]+be.c[1])/2];
-      for(const t of [-0.32,0.32]){const p=[m[0]+(be.c[0]-be.a[0])*t+be.n[0]*4.5,m[1]+(be.c[1]-be.a[1])*t+be.n[1]*4.5];const g0=gh(p[0],p[1])-0.3;
-        const N=8;for(let i=0;i<N;i++){const a0=i/N*6.283,a1=(i+1)/N*6.283,am=(a0+a1)/2,r=0.55;const q0=[p[0]+Math.cos(a0)*r,p[1]+Math.sin(a0)*r],q1=[p[0]+Math.cos(a1)*r,p[1]+Math.sin(a1)*r];
-          const V=(q,y,fu,fv)=>{const tt=trimUV(TR.WHITE,fu,fv);return [q[0],y,q[1],Math.cos(am),0,Math.sin(am),tt[0],tt[1],0.98];};quad(B.A,V(q0,g0,0,0),V(q1,g0,1,0),V(q1,yt,1,1),V(q0,yt,0,1));}}
-      boxT(B.A,[m[0]+be.n[0]*2.6,m[1]+be.n[1]*2.6],yt,be.L+3,0.7,6.2,ry,TRM(TR.METAL),TRM(TR.ROOF),1);}}
-  // 서울대뉴스가 기록한 연결층. 두 건물 외벽 사이에 틈이 있는 경우만 연결부를 그린다.
-  let nBr=0;
-  const links=[["1","2",2,1],["2","3",1,1],["2","3",3,3],["2","3",4,4],["3","4",2,2],["3","5",4,3,true],["5","6",3,2],["6","7",3,3],["6","7",4,4]];
-  for(const [from,to,floorA,floorB,open] of links){
-    const a=built[from],b=built[to];
-    if(!a||!b)continue;
-    // At a projecting corner the nearest OSM vertex can fall at the end of a wall.
-    // Set bridge mouths within the facing bays. Touching wings share the internal connection.
-    const anchors={"1-2":[[143.8,190.31],[144.7,188.02]],"6-7":[[319.90,159.47],[316.44,164.70]],"2-3":[[201.6,179.9],[207.7,169.7]],"3-4":[[214.7,137.4],[210.8,134.9]],"3-5":[[223.5,162.7],[236.9,170.8]]};
-    const known=anchors[from+"-"+to],nr=known?{a:known[0],b:known[1],d:Math.hypot(known[0][0]-known[1][0],known[0][1]-known[1][1])}:nearest(a.P,b.P);
-    if(nr.d<0.6||nr.d>32)continue;
-    bridge(a.A,nr.a,nr.b,a.Y0+(floorA-1)*a.c.fh,3.5,open,b.Y0+(floorB-1)*b.c.fh,from==="6"&&to==="7");
-    nBr++;
-  }
-  // 59-1 ↔ 58동 신관 구름다리(2, 3층)
-  const b58=G.BYDONG&&G.BYDONG.get("58");if(built["59"]&&b58){const W=built["59"].parts[1]?built["59"].parts[1].P:built["59"].P;const nr=nearest(W,clean(b58.p));
-    if(nr.d>1&&nr.d<30){bridge(built["59"].A,nr.a,nr.b,built["59"].Y0+built["59"].c.fh,2*3.8);nBr++;API.stats.skybridge=+nr.d.toFixed(1);}}
-  if(built["16-1"])tint(built["16-1"].A,(...q)=>WHITE_TRIM(...q)||LIGHT_MEMBER(...q),[.80,.78,.735]);
-  if(built["16"])tint(built["16"].A,(c,r,u,v)=>c===3&&r===5||WHITE_TRIM(c,r,u,v)||LIGHT_MEMBER(c,r,u,v),[1.22,1.26,1.38]);// 새로 칠한 밝은 회색 벽
+  // Keep the same handoff order. Every roof height is available before the
+  // first replacement mesh is passed to the renderer.
   for(const d in built){
     yield;
-    const B=built[d],geo=toGeo(B.A),jobs=B.A.windowJobs;
+    const B=built[d],{geo,jobs,permanent}=B.prepared;
+    B.prepared=null;
     if(!meshes.length){
       // Keep the old facade on the live building mesh while its replacement
       // program links. Every district facade uses this material and vertex layout.
@@ -2073,10 +2092,10 @@ function* build(at){
       return toGeo(A);
     }
     const farCount=geo.index.count/3;
-    const update=jobs.length?FacadeOpening.streamFacade(B.b,geo,B.A.ix.length,MOBILE?74:124,distance,closeWindows,
+    const update=jobs.length?FacadeOpening.streamFacade(B.b,geo,permanent,MOBILE?74:124,distance,closeWindows,
       count=>{extraDetail+=count-farCount;API.stats.tris=tris+extraDetail;}):null;
     lods.push({b:B.b,distance,update});
-    tris+=farCount;farTris+=farCount;B.A=null;
+    tris+=farCount;farTris+=farCount;
   }
   yield;
   API.stats.bridges=nBr;

@@ -1,0 +1,63 @@
+// node tests/humsoc-memory.cjs
+// Real footprints, height grid and facade builders. The renderer only needs
+// to supply an empty atlas to exercise both distance levels.
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const T=require("../three.min.js"),campus=require("../campus.json");
+const read=file=>fs.readFileSync(path.resolve(__dirname,"..",file),"utf8");
+function height(x,z){
+  const [x0,z0,x1,z1]=campus.bounds,n=campus.hm.n;
+  const u=(x-x0)/(x1-x0)*(n-1),v=(z-z0)/(z1-z0)*(n-1);
+  const i=Math.floor(u),j=Math.floor(v),s=u-i,t=v-j,k=j*n+i,a=campus.hm.v;
+  return (a[k]*(1-s)+a[k+1]*s)*(1-t)+(a[k+n]*(1-s)+a[k+n+1]*s)*t-40;
+}
+function exercise(source,phone){
+  const B=campus.b.map(b=>({dong:b.d,name:b.n,p:b.p.map(q=>q.slice()),c:b.c.slice(),mesh:new T.Mesh(),
+    bb:[Math.min(...b.p.map(q=>q[0])),Math.min(...b.p.map(q=>q[1])),Math.max(...b.p.map(q=>q[0])),Math.max(...b.p.map(q=>q[1]))]}));
+  const BYDONG=new Map();for(const b of B)if(!BYDONG.has(b.dong))BYDONG.set(b.dong,b);
+  const camera=new T.PerspectiveCamera();camera.position.set(-244,40,-440);
+  const g={B,BYDONG,camera,scene:new T.Scene(),hAt:height};
+  const w={THREE:T,__isMobile:phone,BuildQueue:{slices(){}}};
+  for(const mod of ["building-geometry.js","facade-opening.js"])new Function("window","THREE",read(mod))(w,T);
+  const end=source.indexOf("  API.stats.bridges=nBr;");
+  assert(end>0);
+  const body=source.slice(0,end).replace("const built={};","const built=window.data={};")+
+    "return {built,levels:lods,nBr};}\nG=window.g;window.task=build({map:null,rmt:null,emi:null});})();";
+  w.g=g;
+  new Function("window","location","navigator","addEventListener","FacadeOpening","BuildingGeometry",body)(
+    w,{search:""},{userAgent:phone?"Android":"desktop"},()=>{},w.FacadeOpening,w.BuildingGeometry);
+  let maxScalars=0,maxLists=0,turns=0,ready;
+  for(;;){
+    const r=w.task.next();
+    ++turns;if(r.done){ready=r.value;break;}
+    assert(turns<500);
+    const pending=Object.values(w.data).filter(b=>b.A);
+    maxLists=Math.max(maxLists,pending.length);
+    let count=0;
+    for(const b of pending)for(const k of ["p","n","u","c","ix","far"])count+=b.A[k].length;
+    maxScalars=Math.max(maxScalars,count);
+  }
+  let bytes=0,far=0,near=0;
+  for(const level of ready.levels){
+    const f=level.b.mesh.geometry,detail=level.update?.finish();
+    const check=(geo,label)=>{
+      assert(geo.index?.count>0);
+      for(const [k,a] of Object.entries({...geo.attributes,index:geo.index})){
+        bytes+=a.array.byteLength;
+        if(k==="position")assert(a.array.every(Number.isFinite));
+        if(k!=="index")assert.equal(a.count,geo.attributes.position.count,label);
+      }
+    };
+    check(f,"far");far+=f.index.count/3;
+    if(detail){check(detail,"near");near+=detail.index.count/3;}
+  }
+  console.log(JSON.stringify({phone,buildings:ready.levels.length,bridges:ready.nBr,maxLists,maxScalars,turns,bytes,far,near}));
+  assert.equal(maxLists,1,"only one building holds unconverted vertex lists");
+  assert(ready.levels.length>=18&&ready.nBr>=10);
+  assert(far>100000&&near>far);
+  for(const [d,site] of Object.entries(w.data)){
+    const b=site.b;assert(b.mesh.userData.humsoc&&b.top>b.ground,d);
+    assert(!site.A&&!site.prepared,"released "+d);
+  }
+}
+for(const phone of [true,false])exercise(read("zone-humsoc.js"),phone);
