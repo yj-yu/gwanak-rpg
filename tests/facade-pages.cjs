@@ -54,3 +54,31 @@ for(const count of [13,17000]){
   console.log(count,actual.index.array.constructor.name,actual.attributes.position.count,"vertices");
 }
 console.log("PASS: paged atlas geometry matches both index widths and editable trim");
+// Full-precision windows must not keep all their inputs in growable JS arrays
+// or round the normals, atlas coordinates and bright colours used for glass.
+for(const count of [0,7,65535,65536]){
+  peak=bytes=0;
+  const a=w.FacadeOpening.windowBatch();
+  for(let i=0;i<count;i++){
+    a.p.push(i*.2,-i,3);a.n.push(.23,.12,-.53);a.u.push(i/29,-.3);
+    a.c.push(.17,.052,1.04);a.ix.push(i);
+  }
+  if(count){
+    assert(peak>0&&peak<=8192);
+    assert(bytes>=count*48&&bytes<count*48+5*8192);
+  }
+  let step;const it=a.geometry();
+  do step=it.next();while(!step.done);
+  const g=step.value;
+  assert.equal(g.index.array.constructor,count>65535?Uint32Array:Uint16Array);
+  assert.equal(g.index.count,count);
+  for(const key of ["p","n","u","c","ix"])assert.equal(a[key].length,0);
+  for(let i=0;i<count;i++){
+    assert.equal(g.index.array[i],i);
+    assert.equal(g.attributes.position.getX(i),Math.fround(i*.2));
+    assert.equal(g.attributes.normal.getZ(i),Math.fround(-.53));
+    assert.equal(g.attributes.uv.getX(i),Math.fround(i/29));
+    assert.equal(g.attributes.color.getZ(i),Math.fround(1.04));
+  }
+}
+console.log("PASS full precision window columns");

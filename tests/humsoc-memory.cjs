@@ -17,7 +17,8 @@ function exercise(source,phone){
   const BYDONG=new Map();for(const b of B)if(!BYDONG.has(b.dong))BYDONG.set(b.dong,b);
   const camera=new T.PerspectiveCamera();camera.position.set(-244,40,-440);
   const g={B,BYDONG,camera,scene:new T.Scene(),hAt:height};
-  const w={THREE:T,__isMobile:phone,BuildQueue:{slices(){}}};
+  const queue=new Map();
+  const w={THREE:T,__isMobile:phone,BuildQueue:{slices(name,step){queue.set(name,step);}}};
   for(const mod of ["building-geometry.js","facade-opening.js"])new Function("window","THREE",read(mod))(w,T);
   const end=source.indexOf("  API.stats.bridges=nBr;");
   assert(end>0);
@@ -37,9 +38,27 @@ function exercise(source,phone){
     for(const b of pending)for(const k of ["p","n","u","c","ix","far"])count+=b.A[k].length;
     maxScalars=Math.max(maxScalars,count);
   }
-  let bytes=0,far=0,near=0;
+  let bytes=0,far=0,near=0,peak=0,checked=0;
+  function finish(level){
+    if(!level.update)return;
+    const step=queue.get("facade-"+(level.b.dong||level.b.name));
+    assert.equal(typeof step,"function");
+    const read=T.Vector3.prototype.fromBufferAttribute;
+    let reads=0,iterations=0;
+    T.Vector3.prototype.fromBufferAttribute=function(a,i){++reads;return read.call(this,a,i);};
+    try{
+      let done;
+      do {
+        reads=0;done=step(-Infinity);
+        peak=Math.max(peak,reads);
+        assert(++iterations<50000,"unfinished "+level.b.dong);
+      }while(!done);
+    }finally{T.Vector3.prototype.fromBufferAttribute=read;}
+    ++checked;
+    return level.update.finish();
+  }
   for(const level of ready.levels){
-    const f=level.b.mesh.geometry,detail=level.update?.finish();
+    const f=level.b.mesh.geometry,detail=finish(level);
     const check=(geo,label)=>{
       assert(geo.index?.count>0);
       for(const [k,a] of Object.entries({...geo.attributes,index:geo.index})){
@@ -49,9 +68,14 @@ function exercise(source,phone){
       }
     };
     check(f,"far");far+=f.index.count/3;
-    if(detail){check(detail,"near");near+=detail.index.count/3;}
+    if(detail){check(detail,"near");near+=detail.index.count/3;
+      assert(detail.boundingBox&&detail.boundingSphere&&Number.isFinite(detail.boundingSphere.radius));
+      for(const k of ["position","normal","color","uv"])assert(detail.attributes[k].array instanceof Float32Array);
+      assert(detail.index.array.every(i=>i<detail.attributes.position.count));}
   }
-  console.log(JSON.stringify({phone,buildings:ready.levels.length,bridges:ready.nBr,maxLists,maxScalars,turns,bytes,far,near}));
+  console.log(JSON.stringify({phone,buildings:ready.levels.length,bridges:ready.nBr,maxLists,maxScalars,turns,bytes,far,near,checked,peak}));
+  assert(checked>=15&&peak>0,"near window jobs");
+  assert(peak<=8192,"position reads between two yields "+peak);
   assert.equal(maxLists,1,"only one building holds unconverted vertex lists");
   assert(ready.levels.length>=18&&ready.nBr>=10);
   assert(far>100000&&near>far);

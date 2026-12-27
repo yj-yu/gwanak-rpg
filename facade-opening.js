@@ -112,7 +112,7 @@
   // editable until the builder has applied its final tint.
   // A builder belongs to one zone job. geometrySteps consumes each batch.
   // Only the exact copies attached to Three meshes outlive the job.
-  function atlasBuilder() {
+  function pageColumns(reuse) {
     const spare=new Map();
     function column(Type, encode) {
       if(!spare.has(Type))spare.set(Type,[]);
@@ -135,15 +135,43 @@
             const n=a===last?used:a.length;
             if(base)for(let j=0;j<n;j++)target[offset+j]=base+a[j];
             else target.set(n===a.length?a:a.subarray(0,n),offset);
-            offset+=n;free.push(a);
+            offset+=n;if(reuse)free.push(a);
           }
           pages.length=0;last=null;this.length=0;
         }
       };
     }
+    return column;
+  }
+  function atlasBuilder() {
+    const column=pageColumns(true);
     return (mutable=false)=>({compactAtlas:true,p:column(Float32Array),n:column(Int8Array,packNormal),
       u:column(Uint16Array,packUV),u1:column(Float32Array),
       c:mutable?[]:column(Uint16Array,window.THREE.DataUtils.toHalfFloat),indices:column(Uint32Array),rgb:false});
+  }
+
+  // Close-up windows in the humanities district use full precision, including
+  // trim colours. They are built only once, so release each column as it moves.
+  function windowBatch() {
+    const column=pageColumns(false);
+    return {
+      p:column(Float32Array),n:column(Float32Array),u:column(Float32Array),
+      c:column(Float32Array),ix:column(Uint32Array),
+      *geometry(){
+        const T=window.THREE,g=new T.BufferGeometry(),size=this.p.length/3;
+        for(const [attr,list,width] of [["position",this.p,3],["normal",this.n,3],["uv",this.u,2],["color",this.c,3]]){
+          const a=new Float32Array(list.length);
+          list.move(a,0);
+          g.setAttribute(attr,new T.BufferAttribute(a,width));
+          yield;
+        }
+        const ix=size>65535?new Uint32Array(this.ix.length):new Uint16Array(this.ix.length);
+        this.ix.move(ix,0);
+        g.setIndex(new T.BufferAttribute(ix,1));g.addGroup(0,ix.length,0);
+        yield* staticBounds(g);
+        return g;
+      }
+    };
   }
 
   // These building batches use the same four attributes. Write directly into
@@ -204,6 +232,13 @@
     g.setAttribute("uv",new T.BufferAttribute(uv,2,compactAtlas));
     if(uv1)g.setAttribute("uv1",new T.BufferAttribute(uv1,2));
     g.setAttribute("color",tint);
+    yield* staticBounds(g);
+    window.MemDiet?.scrap(...groups.map(([a])=>a));// 옮겨 담은 뒤 모으던 배열은 나중에 비운다(mem-diet.js)
+    return g;
+  }
+
+  function* staticBounds(g){
+    const T=window.THREE,size=g.attributes.position.count;
     // These static, non-morphing meshes only need one box pass. Use its
     // centre for Three's exact sphere and let the queue pause large scans.
     const pos=g.attributes.position,v=new T.Vector3(),box=new T.Box3(),ball=new T.Sphere();
@@ -222,8 +257,6 @@
     ball.radius=Math.sqrt(maxSq);
     g.boundingBox=box;g.boundingSphere=ball;
     if(Number.isNaN(maxSq)){g.computeBoundingBox();g.computeBoundingSphere();}
-    window.MemDiet?.scrap(...groups.map(([a])=>a));// 옮겨 담은 뒤 모으던 배열은 나중에 비운다(mem-diet.js)
-    return g;
   }
 
 
@@ -336,5 +369,5 @@
     return update;
   }
 
-  window.FacadeOpening = {write, surround, atlasBuilder, geometry, streamFacade,geometrySteps};
+  window.FacadeOpening = {write, surround, atlasBuilder, windowBatch, geometry, streamFacade,geometrySteps};
 })();
