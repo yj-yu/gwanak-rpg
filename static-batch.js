@@ -105,11 +105,11 @@ class BatchMesh extends T.Mesh{
 }
 class Group{
   constructor(key,mat,names,receive,order){this.order0=order||0;this.key=key;this.src=mat;this.names=names;this.receive=receive;this.items=[];this.ready=false;this.main={s:new Int32Array(64),c:new Int32Array(64),n:0,tri:0};this.shade={s:new Int32Array(64),c:new Int32Array(64),n:0,tri:0};}
-  /* 자리표를 만들고 물체마다 정점과 인덱스를 옮긴다. 몇 밀리초마다 쉰다 */
+  /* 여러 프레임에 걸쳐 복사한다. 도중에 임시 모양이 교체돼도 처음 고른 모양만 읽는다. */
   *build(){
     let nv=0,ni=0;
     for(const it of this.items){// 이 재질이 쓰는 정점만 골라 번호를 다시 매긴다
-      const g=it.r.o.geometry,ix=g.index?.array,n0=g.attributes.position.count,end=Math.min(it.start+it.count,ix?ix.length:n0);it.count=Math.max(0,end-it.start);
+      const g=it.r.g,ix=g.index?.array,n0=g.attributes.position.count,end=Math.min(it.start+it.count,ix?ix.length:n0);it.count=Math.max(0,end-it.start);
       // 정점 묶음 하나를 여러 메시가 나눠 쓰는 일이 많다(산비탈, 땅 조각). 쓰는 정점만 옮기지 않으면 같은 정점이 수십 번 겹친다
       const whole=it.r.parts.length===1&&n0*3<it.count;
       if(ix&&!whole){const map=new Int32Array(n0).fill(-1),use=[];const out=new Uint32Array(it.count);for(let i=0;i<it.count;i++){const v=ix[it.start+i];let k=map[v];if(k<0){k=map[v]=use.length;use.push(v);}out[i]=k;}it.use=use;it.ix=out;it.nv=use.length;it.map=runOf(use,n0);}
@@ -118,14 +118,14 @@ class Group{
       it.vb=nv;it.ib=ni;nv+=it.nv;ni+=it.count;
       if(performance.now()>API._until)yield;
     }
-    this.nv=nv;this.ni=ni;if(nv>MAXV)throw new Error("정점이 너무 많음 "+nv);const f=this.items[0].r.o.geometry.attributes,geo=this.geo=new T.BufferGeometry(),bufs=[];
+    this.nv=nv;this.ni=ni;if(nv>MAXV)throw new Error("정점이 너무 많음 "+nv);const f=this.items[0].r.g.attributes,geo=this.geo=new T.BufferGeometry(),bufs=[];
     const make=(k,size,type,bytes,norm)=>{const b=gl.createBuffer();gl.bindBuffer(COPY,b);gl.bufferData(COPY,nv*size*bytes,gl.STATIC_DRAW);const a=new T.GLBufferAttribute(b,type,size,bytes,nv);a.normalized=norm;a.array={constructor:Object};geo.setAttribute(k,a);bufs.push(b);return b;};
     const GLT={Float32Array:5126,Int8Array:5120,Uint8Array:5121,Uint8ClampedArray:5121,Int16Array:5122,Uint16Array:5123,Int32Array:5124,Uint32Array:5125},out={};
-    for(const k of this.names){const a=f[k],q=kindOf(k,a,this.items[0].r.o.geometry);
+    for(const k of this.names){const a=f[k],q=kindOf(k,a,this.items[0].r.g);
       if(q==="n")out[k]={b:make(k,4,5120,1,true),stride:4,q};
       else if(q==="c")out[k]={b:make("sbCol",4,0x8368,1,true),stride:4,q};
       else if(q==="p"){out[k]={b:make("sbPos",4,5123,2,false),stride:8,q};geo.setAttribute("position",geo.attributes.sbPos);}
-      else if(q==="t"){let u=true;for(const it of this.items){const v=it.r.o.geometry.attributes[k].array;if(v instanceof Uint16Array)continue;for(let i=0;i<v.length;i++)if(!(v[i]>=0&&v[i]<=1)){u=false;break;}if(!u)break;if(performance.now()>API._until)yield;}
+      else if(q==="t"){let u=true;for(const it of this.items){const v=it.r.g.attributes[k].array;if(v instanceof Uint16Array)continue;for(let i=0;i<v.length;i++)if(!(v[i]>=0&&v[i]<=1)){u=false;break;}if(!u)break;if(performance.now()>API._until)yield;}
         out[k]=u?{b:make(k,2,5123,2,true),stride:4,q:"tu"}:{b:make(k,2,5126,4,false),stride:8,q:"tf"};}
       else{const half=a.isFloat16BufferAttribute;out[k]={b:make(k,a.itemSize,half?5131:GLT[a.array.constructor.name],a.array.BYTES_PER_ELEMENT,a.normalized),stride:a.itemSize*a.array.BYTES_PER_ELEMENT,q};}}
     if(out.position.q!=="p")out.sbItem={b:make("sbItem",2,5123,2,false),stride:4,q:"i"};const wide=this.wide=nv>65535,ISZ=this.isz=wide?4:2,IT=this.itype=wide?5125:5123;
@@ -135,7 +135,7 @@ class Group{
     const ia=new T.GLBufferAttribute(ib,IT,1,ISZ,ni);ia.array={constructor:Object};geo.index=ia;geo.setDrawRange(0,0);geo.boundingSphere=new T.Sphere(new T.Vector3(),1e6);geo.boundingBox=new T.Box3();this.bufs=bufs;this.out=out;this.ib=ib;yield;
     let sent=0;const push=(b,at,data)=>{gl.bindBuffer(COPY,b);gl.bufferSubData(COPY,at,data);sent+=data.byteLength;};
     for(let n=0;n<this.items.length;n++){
-      const it=this.items[n],g=it.r.o.geometry,from=it.from||0,use=it.use,N=it.nv;
+      const it=this.items[n],g=it.r.g,from=it.from||0,use=it.use,N=it.nv;
       for(const k of this.names){
         const a=g.attributes[k],z=a.itemSize,src=a.array,o=out[k];let sq=null;
         if(o.q==="p"){const lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];for(let v=0;v<N;v++){const s=(use?use[v]:from+v)*3;for(let c=0;c<3;c++){const x=src[s+c];if(x<lo[c])lo[c]=x;if(x>hi[c])hi[c]=x;}}
@@ -203,7 +203,7 @@ function record(o){
   return {o,g,mat:o.material,iv:g.index?.version||0,pv:g.attributes.position.version,m:[e[0],e[5],e[10],e[12],e[13],e[14],e[8],e[2]],dark:(Array.isArray(o.material)?o.material:[]).filter(m=>m&&m.visible===false),order:o.renderOrder,ball:{x:_s.center.x,y:_s.center.y,z:_s.center.z,r:_s.radius+.05},on:false,vis:true,parts:[],own:o.layers};
 }
 const still=(r,e=r.o.matrixWorld.elements,m=r.m)=>e[12]===m[3]&&e[13]===m[4]&&e[14]===m[5]&&Math.abs(e[0]-m[0])<1e-6&&Math.abs(e[5]-m[1])<1e-6&&Math.abs(e[10]-m[2])<1e-6&&Math.abs(e[8]-m[6])<1e-6&&Math.abs(e[2]-m[7])<1e-6;
-const same=r=>{const o=r.o,g=o.geometry;return g===r.g&&o.material===r.mat&&(g.index?.version||0)===r.iv&&g.attributes.position?.version===r.pv&&o.layers===r.veil&&o.renderOrder===r.order&&!r.dark.some(m=>m.visible!==false);};
+const matches=r=>r.o.geometry===r.g&&r.o.material===r.mat&&(r.g.index?.version||0)===r.iv&&r.g.attributes.position?.version===r.pv&&r.o.renderOrder===r.order&&!r.dark.some(m=>m.visible!==false);
 function veil(r,on){
   if(r.on===on)return;r.on=on;const o=r.o;
   if(on){const l=new Veiled();l.mask=o.layers.mask;r.own=o.layers;r.veil=o.layers=l;
@@ -239,8 +239,8 @@ function tick(){
   round=(round+1)&7;let i=0;
   for(const r of meshes){i++;const b=r.ball,near=Math.abs(b.x-ex)<b.r+70&&Math.abs(b.z-ez)<b.r+70;if(!near&&(i&7)!==round)continue;
     if(r.dead)continue;const o=r.o;r.vis=shown(o);
-    if(r.on){if(!r.vis)continue;if(!still(r)){veil(r,false);r.moved=(r.moved||0)+1;if(r.moved>1)r.dead=true;}else if(!same(r))veil(r,false);}
-    else if(r.can&&still(r)&&o.geometry===r.g&&o.material===r.mat&&(r.g.index?.version||0)===r.iv&&o.layers===r.own)veil(r,true);}
+    if(r.on){if(!r.vis)continue;if(!still(r)){veil(r,false);r.moved=(r.moved||0)+1;if(r.moved>1)r.dead=true;}else if(o.layers!==r.veil||!matches(r))veil(r,false);}
+    else if(r.can&&still(r)&&o.layers===r.own&&matches(r))veil(r,true);}
   if((frame&3)===0)sweep();
   {const c=G.camera;c.updateMatrixWorld();planes(c);for(const g of API.groups){const l=g.mesh?.layers;if(!g.ready||l?.hide===undefined)continue;let any=false;for(const it of g.items){const q=it.r;if(!q.on||!q.vis)continue;const s=q.ball;let out=false;for(let j=0;j<24;j+=4)if(_P[j]*s.x+_P[j+1]*s.y+_P[j+2]*s.z+_P[j+3]<-s.r){out=true;break;}if(!out){any=true;break;}}l.hide=!any;}}
   if(Math.hypot(ex-sx,ez-sz)>6){sx=ex;sz=ez;for(const g of API.groups)if(g.ready)g.sort(ex,ez);}
@@ -260,14 +260,25 @@ function* scan(){
       if(p&&p.every((v,i)=>v===now[i])&&o.matrixWorld.determinant()>0){
         const M=Array.isArray(o.material)?o.material:null,g=o.geometry,names=sortedNames(g),sig=names.map(k=>k+":"+kindOf(k,g.attributes[k],g)).join(",");
         const L=M?g.groups.map((q,i)=>[M[q.materialIndex],q.start,q.count,i]):[[o.material,g.drawRange.start||0,g.drawRange.count===Infinity?(g.index?g.index.count:g.attributes.position.count):g.drawRange.count,-1]];
-        for(const [mat,s,c,gi] of L){if(mat.visible===false)continue;const key=mat.uuid+"|"+(o.receiveShadow?1:0)+"|"+o.renderOrder+"|"+hookId(o.onBeforeRender)+"|"+sig;let f=found.get(key);if(!f)found.set(key,f={mat,names,receive:o.receiveShadow,order:o.renderOrder,hook:o.onBeforeRender===base.onBeforeRender?null:o.onBeforeRender,list:[]});f.list.push([o,s,c,gi]);}
+        for(const [mat,s,c,gi] of L){if(mat.visible===false)continue;const key=mat.uuid+"|"+(o.receiveShadow?1:0)+"|"+o.renderOrder+"|"+hookId(o.onBeforeRender)+"|"+sig;let f=found.get(key);if(!f)found.set(key,f={mat,names,receive:o.receiveShadow,order:o.renderOrder,hook:o.onBeforeRender===base.onBeforeRender?null:o.onBeforeRender,list:[]});f.list.push([o,s,c,gi,o.material]);}
       }
     }
     for(const c of o.children)stack.push(c);if((++n&63)===0&&performance.now()>API._until)yield;
   }
   // 모든 조각이 묶음에 들어가는 메시만. 짝이 적은 묶음이 빠지면 거기 걸친 메시도 빠지므로 되풀이해 추린다
-  for(let again=true;again;){again=false;const bad=new Set();for(const [k,f] of found){if(f.list.length>=MINITEMS)continue;for(const l of f.list)bad.add(l[0]);found.delete(k);again=true;}
-    if(bad.size)for(const [k,f] of found){const m=f.list.length;f.list=f.list.filter(l=>!bad.has(l[0]));if(f.list.length!==m){again=true;if(!f.list.length)found.delete(k);}}yield;}
+  for(let again=true;again;){
+    yield;
+    again=false;const bad=new Set();
+    for(const [k,f] of found){
+      if(f.list.length<MINITEMS){for(const l of f.list)bad.add(l[0]);found.delete(k);again=true;continue;}
+      // 직전 프레임까지 모은 후보가 그대로인지 확인한 뒤 아래 record까지 쉬지 않는다.
+      for(const l of f.list){
+        const o=l[0],p=last.get(o),g=o.geometry;
+        if(g?.id!==p[5]||(g.index?.version||0)!==p[6]||g.attributes.position?.version!==p[7]||o.material!==l[4])bad.add(o);
+      }
+    }
+    if(bad.size)for(const [k,f] of found){const m=f.list.length;f.list=f.list.filter(l=>!bad.has(l[0]));if(f.list.length!==m){again=true;if(!f.list.length)found.delete(k);}}
+  }
   let saved=0;for(const f of found.values())saved+=f.list.length-1;if(saved<(API.groups.length?12:4))return;
   const made=[];
   const lots=[];// 가까운 것끼리 6만 5천 점 아래로 나눈다: 인덱스가 반으로 줄고, 한 덩이가 통째로 화면 밖이면 그리지 않는다
@@ -278,7 +289,7 @@ function* scan(){
     for(const [o,s,c,gi] of part){let r=seen.get(o);if(!r){r=record(o);seen.set(o,r);}const it=new Item(r,s,c,gi);r.parts.push(it);it.g=g;g.items.push(it);}
     groups.set(g.key,g);made.push(g);}
   for(const g of made){try{yield* g.build();root.add(g.mesh);g.ready=true;}catch(e){console.warn("[static-batch]",e);API.fail=String(e.stack);g.failed=true;}yield;}
-  for(const g of made)for(const it of g.items){const r=it.r;if(r.can!==undefined)continue;r.can=r.parts.every(p=>p.g.ready)&&still(r)&&r.o.geometry===r.g&&r.o.material===r.mat&&(r.g.index?.version||0)===r.iv;if(r.can)meshes.add(r);else r.dead=true;}
+  for(const g of made)for(const it of g.items){const r=it.r;if(r.can!==undefined)continue;r.can=!r.dead&&r.parts.every(p=>p.g.ready)&&still(r)&&matches(r);if(r.can)meshes.add(r);else r.dead=true;}
   API.groups=[...groups.values()];sx=1e9;
 }
 function pump(){
