@@ -369,13 +369,16 @@ function* swapAssets(){
 let FALL=null;
 function fallen(im){
   const e=im.instanceMatrix.array,b=B[OWN["kick-a"]];
-  FALL=FALL||{im,ids:[],v:-1};
+  FALL=FALL||{im,ids:[],v:-1,last:new Float32Array(e.length)};
   if(FALL.v===im.instanceMatrix.version)return;
   FALL.v=im.instanceMatrix.version;
   const copy=A?.spots?.kickDown?.upright;
   const m=copy&&new T.Matrix4(),rot=copy&&new T.Quaternion();
   for(let i=0;i<im.count;i++){
     const k=i*16;
+    let changed=FALL.ids[i]==null;
+    for(let j=k;!changed&&j<k+16;j++)changed=e[j]!==FALL.last[j];
+    if(!changed)continue;
     const x=e[k+12],z=e[k+14],o={c:pick(SHELL,hash(x,z))};
     let y=e[k+13];
     if(copy){
@@ -390,6 +393,7 @@ function fallen(im){
     if(FALL.ids[i]==null)FALL.ids[i]=put("kick-a",x,y,z,o);
     else b.set(FALL.ids[i],x,y,z,o);
   }
+  FALL.last.set(e);
 }
 function* swapStreet(){
   const L=window.Streetscape?.layers;if(!window.Streetscape?.ready||!L)return;const rows=k=>(L[k]?.items||[]).map(q=>[q.x,q.e?.[13]??H(q.x,q.z),q.z,q.e?yawOf(q.e):0]);let n=0;
