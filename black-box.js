@@ -30,7 +30,8 @@ const safe=QS.has("gfx")||pref==="off"?0:pref==="on"?1:Math.min(2,recent);
 /* 튕긴 것이면 시작 화면 없이 하던 자리에서 이어 간다(menus.js). 불러오다 거듭 꺼지면 시작 화면에서 멈춘다 */
 if(SS&&prev&&prev.play&&[...BAD,"bg"].includes(prev.kind)&&T0-prev.beat<36e5&&recent<4)try{SS.setItem("gwanak.title.cont","1");}catch(e){}
 /* ───────── 그림칩에 올린 양 ───────── */
-const mem={tex:0,buf:0,rb:0},of=new WeakMap(),C2=window.WebGL2RenderingContext?.prototype;
+const mem={tex:0,buf:0,rb:0},C2=window.WebGL2RenderingContext?.prototype;
+let of=new WeakMap();
 const count=(k,o,b)=>{if(!o)return;const p=of.get(o)||0;of.set(o,b);mem[k]+=b-p;};
 const BPP={0x8C43:4,0x8058:4,0x8229:1,0x822B:2,0x881A:8,0x8814:16,0x822E:4,0x8230:8,0x81A6:4,0x81A5:2,0x88F0:4,0x8CAC:4,0x8CAD:8,0x8C3A:4,0x8051:4,0x8D62:2,0x822D:2,0x822F:4};
 if(C2)try{
@@ -71,7 +72,7 @@ setInterval(tick,1000);save();
 /* ───────── 사건 ───────── */
 const src=s=>(String(s||"").split("\n").map(l=>(/([\w.-]+\.(?:js|html))[^:\s]*:(\d+)/.exec(l)||[]).slice(1,3).join(":")).filter(x=>x&&!x.startsWith("black-box"))[0]||"");
 addEventListener("webglcontextlost",e=>{if(e.target?.id!=="c")return;me.lost=true;note("gl-lost",e.statusMessage||"");},true);
-addEventListener("webglcontextrestored",e=>{if(e.target?.id!=="c"||!me.lost)return;me.lost=false;mem.tex=mem.buf=mem.rb=0;note("gl-back");},true);
+addEventListener("webglcontextrestored",e=>{if(e.target?.id!=="c"||!me.lost)return;me.lost=false;of=new WeakMap();mem.tex=mem.buf=mem.rb=0;note("gl-back");},true);
 addEventListener("error",e=>{if(!e.message)return;me.err++;note("error",e.message.slice(0,110)+" "+(e.filename?e.filename.replace(/^.*\//,"").split("?")[0]+":"+e.lineno:""));});
 addEventListener("unhandledrejection",e=>{me.err++;const r=e.reason;note("error",String(r?.message||r).slice(0,110)+" "+src(r?.stack));});
 document.addEventListener("visibilitychange",()=>{me.vis=!document.hidden;lastTick=performance.now();note(document.hidden?"hide":"show");});
