@@ -282,9 +282,15 @@ function guardWebGLContext(){
   const cv=document.getElementById("c");
   if(!cv||cv.__ctxGuarded)return false;
   cv.__ctxGuarded=true;
+  // The guard may predate Three. Register on loss so its renderer has reset
+  // its program cache before the tier change disposes any materials.
+  function recoverTier(){
+    try{window.GFX&&GFX.stepDown&&GFX.stepDown("ctx-restore");}catch(_){}
+  }
   cv.addEventListener("webglcontextlost",function(e){
     e.preventDefault();
     window.__gwCtxLost=true;
+    cv.addEventListener("webglcontextrestored",recoverTier,{once:true});
     emergencySave();
     try{window.GFX&&GFX.releaseTargets&&GFX.releaseTargets();}catch(_){}
     try{window.__g&&__g.toast&&__g.toast("그래픽 메모리를 정리하고 복구 중이에요…");}catch(_){}
@@ -294,7 +300,6 @@ function guardWebGLContext(){
   },false);
   cv.addEventListener("webglcontextrestored",function(){
     window.__gwCtxLost=false;
-    try{window.GFX&&GFX.stepDown&&GFX.stepDown("ctx-restore");}catch(_){}
     try{window.__g&&__g.toast&&__g.toast("화면을 복구했어요 (안정화 모드)");}catch(_){}
     console.info("[perf] WebGL context restored");
   },false);
