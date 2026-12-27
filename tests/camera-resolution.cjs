@@ -54,6 +54,12 @@ for(const mobile of [true,false]){
     return {
       view:()=>[camDist,camPitch],
       toggle(){setFpv(true);setFpv(false);},
+      underBridge(free){
+        solid=false;
+        window.ZoneNatsci={bridgeCameraLimit:()=>3.9};
+        followCamera({x:151,y:70,z:418},0,1,.34,1/60,free);
+        return camera.position.z-418;
+      },
       tick(wall,free=false){solid=wall;followCamera({x:0,y:2,z:0},0,1,0,1/60,free);return camera.position.z;}
     };
   `)(mobile);
@@ -66,6 +72,8 @@ for(const mobile of [true,false]){
   const release=probe.tick(false);
   assert.ok(release>limited&&release<distance);
   assert.equal(probe.tick(true,true),distance);
+  assert.ok(Math.abs(probe.underBridge(false)-3.9)<1e-6);
+  assert.equal(probe.underBridge(true),distance);
   probe.toggle();
   assert.deepEqual(probe.view(),original);
 }

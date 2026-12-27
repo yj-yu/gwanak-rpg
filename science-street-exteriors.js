@@ -581,6 +581,29 @@ SPEC["141"]=(A,b,P)=>{
   };
   sign(A,"141",F.point(u,.09),F.n,top-.98,1.38,.88);
   return {top:yBase+height,fl:levels,r};};
+// Transform the sight line into the bridge's length and width. Between the slab
+// and the roof, separation on either rectangle axis or across the ray is enough
+// to see past it. Ease back over the last two metres outside the soffit.
+function protectBridge(b,entry,landing,bottom,top){
+  const cx=(entry[0]+landing[0])*.5,cz=(entry[1]+landing[1])*.5;
+  const x=landing[0]-entry[0],z=landing[1]-entry[1],len=Math.hypot(x,z);
+  const tx=x/len,tz=z/len,half=len*.5,w=1.475;
+  window.ZoneNatsci.bridgeCameraLimit=(p,dx,dz,dy,limit)=>{
+    if(b.collapsed||dy<=0||p.y>top+.24||p.y+dy*limit<bottom-.4)return limit;
+    const near=Math.max(0,(bottom-.4-p.y)/dy),far=Math.min(limit,(top+.24-p.y)/dy);
+    const u=(p.x-cx)*tx+(p.z-cz)*tz,v=(p.z-cz)*tx-(p.x-cx)*tz;
+    const a=dx*tx+dz*tz,c=dz*tx-dx*tz,r=Math.max(.00001,Math.sqrt(a*a+c*c));
+    const mid=(near+far)*.5,span=(far-near)*.5;
+    const gap=Math.max(Math.abs(u+a*mid)-Math.abs(a)*span-half,
+      Math.abs(v+c*mid)-Math.abs(c)*span-w,
+      (Math.abs(u*c-v*a)-half*Math.abs(c)-w*Math.abs(a))/r);
+    if(gap>=2.25)return limit;
+    const edge=clamp((gap-.32)/1.93,0,1);
+    const safe=Math.min(limit,Math.max(1.15,near-.18,(Math.max(Math.abs(u)-half,Math.abs(v)-w)-.38)/r));
+    return safe+(limit-safe)*edge*edge*(3-2*edge);
+  };
+}
+
 /* 143동 신약개발연구센터. 길 쪽(로드뷰 1212805207, 2026-07): 1층은 연두빛 U형 유리 상자와 들인 현관 둘, 그 위 회색 석재 띠,
    위 네 층은 붉은 벽돌에 층 높이의 좁은 창과 넓은 창이 번갈아 서고 층마다 얇은 금속 띠가 지난다. 두 층짜리가 아닌 통유리 칸이 드문드문 섞인다.
    서쪽 둥근 모서리만 흰 세로 살과 유리다. 칸 3.3m, 층고 4.05m 는 사진 비례로 잰 값. 뒤뜰 쪽은 같은 벽돌로 추정. */
@@ -631,6 +654,7 @@ SPEC["143"]=(A,b,P)=>{
   // courtyard open beneath the deck; the aerial and street pictures show its roof and sides.
   const landing=[136.9,407.6],dx=landing[0]-entry[0],dz=landing[1]-entry[1],LB=Math.hypot(dx,dz),nx=-dz/LB,nz=dx/LB;
   const bridge=(t,d)=>[entry[0]+dx*t+nx*d,entry[1]+dz*t+nz*d],deckY=base+.05,ceiling=deckY+3.1;
+  protectBridge(b,entry,landing,deckY-.32,ceiling+.09);
   for(const off of [-1.35,1.35]){
     bar(A,bridge(0,off),bridge(1,off),deckY,.13,2.96,TL.GLC,[.79,.86,.85]);
     for(let k=0;k<=8;k++)box(A,bridge(k/8,off),deckY,.09,2.97,.12,Math.atan2(dz,dx),TL.WHITE);

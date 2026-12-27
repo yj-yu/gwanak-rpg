@@ -1273,6 +1273,8 @@ function followCamera(target,dx,dz,dy,dt,free){
     }
     if(target.x> -26&&target.x<70&&target.z>173&&target.z<268)
       limit=window.AdminHall?.cameraLimit?.(target,dx,dz,dy,limit)??limit;
+    if(target.x>106&&target.x<186&&target.z>377&&target.z<451)
+      limit=window.ZoneNatsci?.bridgeCameraLimit?.(target,dx,dz,dy,limit)??limit;
     limit=window.CentralLib?.tunnel?.cameraLimit?.(target,dx,dz,dy,limit)??limit;
   }
   if(free||camDist>28||limit<=followDistance)followDistance=limit;

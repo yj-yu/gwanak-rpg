@@ -13,7 +13,7 @@ const {chromium} = require("playwright");
     await page.goto(url.href, {waitUntil:"domcontentloaded"});
     await page.waitForFunction(() => window.ZoneNatsci?.ready && window.ZoneSouth?.ready && window.Roads?.ready && window.RetainingWalls?.ready, null, {timeout:120000});
     const result = await page.evaluate(() => {
-      const g=__g, ids="19 21 22 23 24 25 27 28 29 66 69 139-1 141 142".split(" ");
+      const g=__g, ids="19 21 22 23 24 25 27 28 29 66 69 139-1 141 142 143".split(" ");
       const models=Object.fromEntries(ids.map(id=>[id,ZoneNatsci.stats[id]?.tris || 0]));
       const lab=g.BYDONG.get("23"), stair=g.BYDONG.get("141");
       const hit=(b,p,y,dy)=>{
@@ -74,13 +74,28 @@ const {chromium} = require("playwright");
           last=y;
         }
       }
-      return {drive,portal,models,entrance,plant:g.B.some(b=>b.mesh&&ZoneSouth.keyOf(b)==="68"),tunnel,wingSolid,steps,paths,
+      const bridge=g.BYDONG.get("143"),back=new THREE.Vector3(-.838*Math.cos(.43),Math.sin(.43),-.545*Math.cos(.43)).normalize();
+      const view={old:0,hidden:0,min:19,outside:null};
+      bridge.mesh.updateWorldMatrix(true,false);
+      for(let i=0;i<=80;i++){
+        const x=139.1383+(153.54-139.1383)*i/80,z=410.0782+(419.46-410.0782)*i/80;
+        const eye=new THREE.Vector3(x,g.standingHeight(x,z)+1.65,z);
+        const limit=ZoneNatsci.bridgeCameraLimit(eye,back.x,back.z,back.y,19);
+        const wall=new THREE.Raycaster(eye,back,0,19).intersectObject(bridge.mesh,false)[0];
+        if(wall)view.old++;
+        if(wall&&wall.distance<limit)view.hidden++;
+        view.min=Math.min(view.min,limit);
+      }
+      const east={x:177,z:425,y:g.standingHeight(177,425)+1.65};
+      view.outside=ZoneNatsci.bridgeCameraLimit(east,.35,.84,.42,19);
+      return {view,drive,portal,models,entrance,plant:g.B.some(b=>b.mesh&&ZoneSouth.keyOf(b)==="68"),tunnel,wingSolid,steps,paths,
         classrooms:[lab.fl,g.BYDONG.get("25").fl],error:ZoneNatsci.error};
     });
     console.log(JSON.stringify(result));
     assert.ok(!result.error && Object.values(result.models).every(n=>n>0) && result.plant);
     assert.deepEqual(result.classrooms,[4,4]);
     assert.deepEqual(result.entrance,[],"142 driveway must not have a second stone wall");
+    assert.ok(result.view.old>20&&!result.view.hidden&&result.view.min>1.5&&result.view.outside===19,"keep the west approach visible and the courtyard distance unchanged");
     assert.ok(result.drive.step<.03&&result.drive.error<.012&&!result.drive.blocked,"continuity and mesh agreement at the 142 ramp");
     const {overLane,headroom,glazing,sign}=result.portal;
     assert.equal(overLane,null,"no floating canopy in the road");
