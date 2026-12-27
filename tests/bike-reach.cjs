@@ -38,3 +38,44 @@ for(const p of placed)for(const yaw of [0,1.1,-2.8,null]){
 const all=placed.length**2*12;
 assert(distances<all/10,"rental UI still checks the exact distance to every parked vehicle");
 console.log("PASS facing, ties, reach and outside",distances,"/",all);
+
+// Repeated map and zone lookups can reject candidates outside the current best radius.
+{
+  function body(start,stop){
+    const i=source.indexOf(start),j=source.indexOf(stop,i);
+    assert(i>0&&j>i);return source.slice(i,j);
+  }
+  const spots=require("../shared-parking.json").spots.slice();
+  const near=new Function("SPOTS","Math",body("function nearest(","function inZone(")+"return nearest;")(spots,math);
+  const closest=new Function("PLACED","Math",body("function closest(","function pickPlaced(")+"return closest;")(placed,math);
+  let work=0,calls=0;distances=0;
+  function check(x,z){
+    calls++;
+    for(const k of [null,"pm","rack","rental","missing"]){
+      let ref=null,best=Infinity;
+      for(const s of spots)if(!k||s.k===k){
+        const d=Math.hypot(s.x-x,s.z-z);work++;
+        if(d<best){ref={spot:s,dist:d};best=d;}
+      }
+      assert.deepEqual(near(x,z,k),ref);
+    }
+    let ref=null,best=1e9;
+    for(const s of placed){
+      const d=Math.hypot(s.x-x,s.z-z);work++;
+      if(d<best){best=d;ref={kind:s.kind,name:s.name,id:s.id,dist:d,x:s.x,z:s.z};}
+    }
+    assert.deepEqual(closest(x,z),ref);
+  }
+  placed.length=0;
+  for(const s of spots)for(const j of [-1,0,1])placed.push({x:s.x+j*.8,z:s.z,kind:s.k,id:s.id,name:"row"+j});
+  for(const s of spots){
+    for(const offset of [-260,-24,-12,0,5,12,24,260])check(s.x+offset,s.z);
+    check(s.x,s.z+12);check(s.x,s.z-12);
+  }
+  const pair=[{id:"L",x:-3,z:4,k:"pm"},{id:"R",x:5,z:0,k:"pm"}];
+  spots.splice(0,spots.length,...pair);placed.splice(0,placed.length,...pair);
+  check(0,0);check(1e-14,0);check(1e9+6,0);
+  spots.length=placed.length=0;check(0,0);
+  console.log("nearest and closest",calls,work,distances);
+  assert(distances<work*.45);
+}

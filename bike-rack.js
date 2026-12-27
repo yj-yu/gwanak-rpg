@@ -72,7 +72,9 @@ function nearest(x,z,kind){
   let best=null,bd=Infinity;
   for(const s of SPOTS){
     if(kind&&s.k!==kind)continue;
-    const d=Math.hypot(s.x-x,s.z-z);
+    const dx=s.x-x;if(dx>=bd||dx<=-bd)continue;
+    const dz=s.z-z;if(dz>=bd||dz<=-bd)continue;
+    const d=Math.hypot(dx,dz);
     if(d<bd){bd=d;best=s;}
   }
   return best?{spot:best,dist:bd}:null;
@@ -115,7 +117,11 @@ function stock(sp){
 /* 가장 가까이 세워 둔 공유 탈것 한 대(거리 제한 없이) */
 function closest(x,z){
   let best=null,bd=1e9;
-  for(const p of PLACED){const d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;best=p;}}
+  for(const p of PLACED){
+    const dx=p.x-x;if(dx>=bd||dx<=-bd)continue;
+    const dz=p.z-z;if(dz>=bd||dz<=-bd)continue;
+    const d=Math.hypot(dx,dz);if(d<bd){bd=d;best=p;}
+  }
   return best?{kind:best.kind,name:best.name,id:best.id,dist:bd,x:best.x,z:best.z}:null;
 }
 /* 지금 내 앞(REACH 안)에 서 있는 공유 탈것. 버튼이 보여 주고 B 가 이걸 탄다.
