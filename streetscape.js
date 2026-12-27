@@ -182,13 +182,44 @@ function advance(steps,deadline){
 }
 
 // Paths, signs and prop templates depend only on the loaded campus survey.
+// KitStreet and KitYard reserve space after this pass. For each 32 m tile
+// keep only the flag planes that are in use. Each row is 32 one-metre bits.
+function propGrid(width,height){
+  const cols=Math.ceil(width/32),count=cols*Math.ceil(height/32)*5;
+  const slots=count>65535?new Uint32Array(count):new Uint16Array(count);
+  const pages=[];
+  let used=0;
+  const first=(x,z)=>((z>>5)*cols+(x>>5))*5;
+  const row=(id,z)=>((id&511)<<5)|(z&31); // 512 planes per 64 KiB page
+  return {
+    mark(x,z,bits){
+      for(let k=first(x,z);bits;bits>>>=1,k++)if(bits&1){
+        let id=slots[k];
+        if(!id){
+          id=slots[k]=++used;
+          if(!pages[id>>9])pages.push(new Uint32Array(16384));
+        }
+        pages[id>>9][row(id,z)]|=1<<(x&31);
+      }
+    },
+    read(x,z){
+      let bits=0,k=first(x,z);
+      for(let flag=1;flag<=16;flag<<=1,k++){
+        const id=slots[k];
+        if(id&&(pages[id>>9][row(id,z)]&(1<<(x&31))))bits|=flag;
+      }
+      return bits;
+    },
+    get bytes(){return slots.byteLength+pages.length*65536;}
+  };
+}
 let preparation=null;
 function* prepareStatic(D,prepared){
   const [X0,Z0,X1,Z1]=D.bounds,OW=Math.ceil(X1-X0),OH=Math.ceil(Z1-Z0);
-  const OCC=prepared.occupancy=new Uint8Array(OW*OH);
+  const OCC=prepared.occupancy=propGrid(OW,OH);
   /* 보행로: 보행로, 계단 가운데는 비움(건물 앞 소품용) */
   const stamp=(ax,az,bx,bz,middle,walk)=>{const r=Math.max(middle,walk),x0=Math.max(0,Math.floor(Math.min(ax,bx)-r-X0)),x1=Math.min(OW-1,Math.ceil(Math.max(ax,bx)+r-X0)),z0=Math.max(0,Math.floor(Math.min(az,bz)-r-Z0)),z1=Math.min(OH-1,Math.ceil(Math.max(az,bz)+r-Z0));
-    const dx=bx-ax,dz=bz-az,L=dx*dx+dz*dz||1e-9;for(let j=z0;j<=z1;j++){const pz=Z0+j+0.5;for(let i=x0;i<=x1;i++){const px=X0+i+0.5;let t=((px-ax)*dx+(pz-az)*dz)/L;t=t<0?0:t>1?1:t;const ex=px-ax-dx*t,ez=pz-az-dz*t;const d2=ex*ex+ez*ez,k=j*OW+i;if(d2<=middle*middle)OCC[k]|=8;if(walk&&d2<=walk*walk)OCC[k]|=16;}}};
+    const dx=bx-ax,dz=bz-az,L=dx*dx+dz*dz||1e-9;for(let j=z0;j<=z1;j++){const pz=Z0+j+0.5;for(let i=x0;i<=x1;i++){const px=X0+i+0.5;let t=((px-ax)*dx+(pz-az)*dz)/L;t=t<0?0:t>1?1:t;const ex=px-ax-dx*t,ez=pz-az-dz*t;const d2=ex*ex+ez*ez,bits=(d2<=middle*middle?8:0)|(walk&&d2<=walk*walk?16:0);if(bits)OCC.mark(i,j,bits);}}};
   for(const [i,r] of D.r.entries()){
     if(!/^(footway|path|pedestrian|steps|cycleway|track)$/.test(r.t)||!r.p)continue;
     const tag=window.CampusRoadSurvey?.ways[i]||{};
@@ -228,8 +259,8 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   const surf=(x,z)=>R.surfaceH?R.surfaceH(x,z):G.hAt(x,z);
   const gnd=(x,z)=>R.groundHeight?R.groundHeight(x,z):G.hAt(x,z);
   /* 공간 해시(1m 칸): 1 내 소품, 2 비워 둘 곳(출입구 앞), 4 이미 있는 소품, 8 보행로 가운데, 16 지상 보행로의 조사 폭(가로등 기초용) */
-  const OW=Math.ceil(X1-X0),OH=Math.ceil(Z1-Z0);let OCC=prepared.occupancy;
-  const oi=(x,z)=>{const i=Math.floor(x-X0),j=Math.floor(z-Z0);return i<0||j<0||i>=OW||j>=OH?-1:j*OW+i;};
+  const OW=Math.ceil(X1-X0),OH=Math.ceil(Z1-Z0),OCC=prepared.occupancy;
+  const flags=(x,z)=>{const i=Math.floor(x-X0),j=Math.floor(z-Z0);return i<0||j<0||i>=OW||j>=OH?0:OCC.read(i,j);};
   const mark=(x,z,r,bit)=>{
     const reach=Math.ceil(r),limit=(r+.5)*(r+.5);
     for(let j=-reach;j<=reach;j++){
@@ -237,7 +268,7 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
       for(let i=-reach;i<=reach;i++){
         if(i*i+j*j>limit)continue;
         const xCell=Math.floor(x+i-X0);
-        if(xCell>=0&&xCell<OW)OCC[row*OW+xCell]|=bit;
+        if(xCell>=0&&xCell<OW)OCC.mark(xCell,row,bit);
       }
     }
   };
@@ -249,12 +280,12 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
       for(let i=-reach;i<=reach;i++){
         if(i*i+j*j>limit)continue;
         const xCell=Math.floor(x+i-X0);
-        if(xCell<0||xCell>=OW||(OCC[row*OW+xCell]&bits))return true;
+        if(xCell<0||xCell>=OW||(OCC.read(xCell,row)&bits))return true;
       }
     }
     return false;
   };
-  const onPath=(x,z)=>{const k=oi(x,z);return k>=0&&(OCC[k]&8)>0;};
+  const onPath=(x,z)=>(flags(x,z)&8)>0;
   /* 물(연못 등) */
   const WATER=D.a.filter(a=>/water|pond|reservoir/.test(a.t)&&a.p&&a.p.length>2).map(a=>{let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const q of a.p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}return {p:a.p,bb:[x0-2,z0-2,x1+2,z1+2]};});
   const pip=(x,z,P)=>{let ins=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const xi=P[i][0],zi=P[i][1],xj=P[j][0],zj=P[j][1];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))ins=!ins;}return ins;};
@@ -349,7 +380,7 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   // 정문 광장, 운동장, 랜드마크 광장은 그 모듈이 옛 InstancedMesh 의 행렬을 지워 비운다. 부품 상자 인스턴스에는 그 치우기가 닿지 않아 처음부터 놓지 않는다
   const PADS=(window.SportsPads?.pads||[]).filter(p=>p.P).map(p=>{const X=p.P.map(q=>q[0]),Z=p.P.map(q=>q[1]);return {P:p.P,b:[Math.min(...X),Math.min(...Z),Math.max(...X),Math.max(...Z)]};});
   const shut=(x,z)=>!!window.GatePlaza?.onPaving?.(x,z,.2)||PADS.some(p=>x>p.b[0]&&x<p.b[2]&&z>p.b[1]&&z<p.b[3]&&pip(x,z,p.P))||window.Landmarks?.plazaFloor?.(x,z)!=null;
-  const lampOK=(x,z)=>inside(x,z)&&!shut(x,z)&&!R.animalStair?.contains(x,z,.60)&&!G.buildingAt(x,z,0.6)&&!R.isRoad(x,z)&&!R.isCrosswalk(x,z)&&!(OCC[oi(x,z)]&16)&&!busy(x,z,1.2,1|2|4)&&!inWater(x,z)&&!nearCW(x,z,2.5);
+  const lampOK=(x,z)=>inside(x,z)&&!shut(x,z)&&!R.animalStair?.contains(x,z,.60)&&!G.buildingAt(x,z,0.6)&&!R.isRoad(x,z)&&!R.isCrosswalk(x,z)&&!(flags(x,z)&16)&&!busy(x,z,1.2,1|2|4)&&!inWater(x,z)&&!nearCW(x,z,2.5);
   const covered=new Map();// 사슬 id → 인도가 있는 s 구간들
   for(const Rn of RUNS){const P=Rn.pts;if(!P||P.length<2)continue;const cid=Rn.c.id;(covered.get(cid)||covered.set(cid,[]).get(cid)).push([P[0].s,P[P.length-1].s]);
     const major=P.filter(q=>q.major).length>P.length/2,SP=major?30:26,ph=Rn.side>0?0:SP/2;
@@ -505,7 +536,7 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   ST.low=LOW;ST.draw=LAYERS.filter(L=>L.mesh).length;
   for(const p of cars){yield;p.y=surf(p.x,p.z)+.02;}
   yield* CampusCars.placeSteps(root,cars,!LOW,FAR_C);
-  OCC=prepared.occupancy=null;// 자리 잡기에만 쓰는 1m 격자(6MB)
+  ST.gridBytes=OCC.bytes;
 }
 
 /* 기다리기: 본체, 에셋(정류장 쉼터, 불빛 재질), 도로, 랜드마크와 구역 소품(먼저 놓인 것을 피하려고, 최대 25초) */
