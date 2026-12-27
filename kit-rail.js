@@ -25,9 +25,9 @@ const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 // 세우기: 기둥. h 는 부품마다 정한 높이
 function post(id,p,h,yaw,o={}){const k=hash(p[0],p[2]);B.put(id,p[0],p[1],p[2],{yaw,size:[0,h,1],tilt:[(k-.5)*.010,((k*97)%1-.5)*.010],...o});}
 // 눕히기: 두 점 사이 거리만큼 늘여 그 방향으로 기울인다. 부품 앞은 가는 방향의 (-dz, dx) 쪽
-function lay(id,a,b,o={}){const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],h=Math.hypot(dx,dz),L=Math.hypot(h,dy);if(L<.03)return;
+function lay(id,a,b,o={},dest=B){const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],h=Math.hypot(dx,dz),L=Math.hypot(h,dy);if(L<.03)return;
   const t=Math.atan2(-dz,dx)/2,f=Math.atan2(dy,h)/2,s=Math.sin(t),c=Math.cos(t),p=Math.sin(f),q=Math.cos(f),{h:sh=1,w:sw=1,...r}=o;
-  B.put(id,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,{q:[s*p,s*q,c*p,c*q],size:[L,sh,sw],wall:true,...r});}
+  dest.put(id,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,{q:[s*p,s*q,c*p,c*q],size:[L,sh,sw],wall:true,...r});}
 // 밀기: 세로 부재는 곧게 선 채 가로대만 a 에서 b 로 오른다. up 은 부품 밑이 바닥에서 떠 있는 높이
 function panel(id,a,b,up=0,o={}){const dx=b[0]-a[0],dz=b[2]-a[2],h=Math.hypot(dx,dz);if(h<.05)return;B.put(id,(a[0]+b[0])/2,a[1]+up,(a[2]+b[2])/2,{yaw:Math.atan2(-dz,dx),size:[h,b[1]-a[1],o.v?-o.v:1],wall:true,...o});}
 // 여러 기둥을 지나는 긴 관: 한 줄로 곧은 마디는 하나로 이어 6m 까지 늘인다(이음은 드물고 자리 수도 준다)
@@ -452,15 +452,14 @@ function onDrive917(a,b){
 }
 function stones(A,id,col,gut){const n=Math.max(1,Math.round(A.len));if(A.len<.5)return 0;const base=[col>>16&255,col>>8&255,col&255];
   for(let k=0;k<n;k+=8){const e=Math.min(n,k+8),m=A.at((k+e)/2*A.len/n);near(m[0],m[2],b=>{for(let i=k;i<e;i++){const a=A.at(i*A.len/n),c=A.at((i+1)*A.len/n);if(onDrive917(a,c))continue;const h=hash(a[0]*9,a[2]*9),t=.93+h*.12,ya=ry(a[0],a[2])+a[1]-.146,yc=ry(c[0],c[2])+c[1]-.146;
-      if(!wet.has(gk(a[0],a[2]))&&!wet.has(gk(c[0],c[2])))lay1(b,"gutter-l",[a[0],ya-a[1]+.156,a[2]],[c[0],yc-c[1]+.156,c[2]],{w:gut/.30,age:.3+h*.4,far:NEAR*.8,wall:false});
-      lay1(b,Math.max(a[1],c[1])<.05?"kerb-drop":h<=.84?id:id==="kerb-granite"?"kerb-chip":"kerb-nick",[a[0],ya,a[2]],[c[0],yc,c[2]],{c:base.map(v=>Math.min(255,Math.round(v*t))).reduce((s,v)=>s<<8|v,0),age:.25+h*.45,far:NEAR,wall:false});}});}
+      if(!wet.has(gk(a[0],a[2]))&&!wet.has(gk(c[0],c[2])))lay("gutter-l",[a[0],ya-a[1]+.156,a[2]],[c[0],yc-c[1]+.156,c[2]],{w:gut/.30,age:.3+h*.4,far:NEAR*.8,wall:false},b);
+      lay(Math.max(a[1],c[1])<.05?"kerb-drop":h<=.84?id:id==="kerb-granite"?"kerb-chip":"kerb-nick",[a[0],ya,a[2]],[c[0],yc,c[2]],{c:base.map(v=>Math.min(255,Math.round(v*t))).reduce((s,v)=>s<<8|v,0),age:.25+h*.45,far:NEAR,wall:false},b);}});}
   return A.len;}
 const wet=new Set(),gk=(x,z)=>Math.floor(x/1.2)*20011+Math.floor(z/1.2);// 격자 덮개가 놓인 칸: 측구 판을 겹치지 않는다
-function lay1(b,...a){const B0=B;B=b;lay(...a);B=B0;}
 // 보도 바깥 끝: 작은 경계블록이 보통이고, 드문드문 고압블록을 세워 심거나 자연석을 둘렀다
 function outer(A,major){if(A.len<3)return;const k=hash(A.x,A.z),kind=major||k<.72?0:k<.94?1:2,u=kind===2?1.2:1,n=Math.max(1,Math.round(A.len/u));
   for(let j=0;j<n;j+=8){const e=Math.min(n,j+8),m=A.at((j+e)/2*A.len/n);near(m[0],m[2],b=>{for(let i=j;i<e;i++){const a=A.at(i*A.len/n),c=A.at((i+1)*A.len/n);if(onDrive917(a,c))continue;const q=mix(a,c,.5);if(hard(q[0]+(c[2]-a[2])*.4,q[2]-(c[0]-a[0])*.4)&&hard(q[0]-(c[2]-a[2])*.4,q[2]+(c[0]-a[0])*.4)||onWalk(q[0],q[2],-.1,-1))continue;const ya=ry(a[0],a[2])+.15,yc=ry(c[0],c[2])+.15,h=hash(a[0]*7,a[2]*7);
-      if(kind===0)lay1(b,"kerb-conc",[a[0],ya-.133,a[2]],[c[0],yc-.133,c[2]],{c:0xb0aca2,w:.8,age:.3+h*.4,far:NEAR*.8});else lay1(b,kind===1?"edge-paver":"edge-rock",[a[0],ya-(kind===1?.05:.03),a[2]],[c[0],yc-(kind===1?.05:.03),c[2]],{age:.3+h*.4,far:NEAR});}});}
+      if(kind===0)lay("kerb-conc",[a[0],ya-.133,a[2]],[c[0],yc-.133,c[2]],{c:0xb0aca2,w:.8,age:.3+h*.4,far:NEAR*.8},b);else lay(kind===1?"edge-paver":"edge-rock",[a[0],ya-(kind===1?.05:.03),a[2]],[c[0],yc-(kind===1?.05:.03),c[2]],{age:.3+h*.4,far:NEAR},b);}});}
   cnt(["edgeBlock","edgePaver","edgeRock"][kind],Math.round(A.len));}
 
 /* ───────── 9) 순서 ───────── */
