@@ -4,7 +4,11 @@
    모두 장식이며 게임 로직, 충돌에는 영향이 없다. 정적인 것은 InstancedMesh, 움직이는 것은 매 프레임 행렬만 갱신. */
 (function(){
 "use strict";
-function go(){const A=window.ASSETS,G=window.__g;if(!A||!A.ready||!A._lib||!G)return setTimeout(go,300);try{run(A,G);}catch(e){console.warn("DETAILS",e);}}
+function go(){
+  const A=window.ASSETS,G=window.__g,R=window.Roads;
+  if(!A?.ready||!A._lib||!G||R&&!R.ready&&!R.off&&!R.error)return setTimeout(go,300);
+  try{run(A,G);}catch(e){console.warn("DETAILS",e);}
+}
 go();
 function run(A,G){
 const T=THREE,L=A._lib,{part,merge,box,cyl,ICO,CONE,MAT}=L;L.setSeed(8080);const rnd=L.rnd,pick=L.pick;const scene=G.scene,route=A._route;
@@ -53,9 +57,9 @@ const LIBS=(G.LIBS||[]),FOODS=(G.FOODS||[]),DORMS=(G.DORMS||[]),LECTS=(G.LECTS||
   stats.board=n;}
 
 /* 5) 방향 안내판: 주요 갈림길에 파란 표지 */
-{const KEY=[G.LIB,G.SU,G.ADMIN,...FOODS.slice(0,2)].filter(Boolean);const pole=merge([cyl("#7f8c8d",0,1.5,0,0.06,3)]);let n=0;
+{const KEY=[G.LIB,G.SU,G.ADMIN,...FOODS.slice(0,2)].filter(Boolean);let n=0;
   for(const frac of [0.08,0.22,0.38,0.52,0.66,0.8]){const p=route.at(route.len*frac),off=7.5,x=p.x-p.dz*off,z=p.z+p.dx*off;if(!free(x,z))continue;
-    const g2=new T.Group();g2.add(new T.Mesh(pole,MAT));const near=KEY.map(b=>({b,d:Math.hypot(b.c[0]-x,b.c[1]-z)})).sort((a,b)=>a.d-b.d).slice(0,3);
+    const g2=new T.Group();const near=KEY.map(b=>({b,d:Math.hypot(b.c[0]-x,b.c[1]-z)})).sort((a,b)=>a.d-b.d).slice(0,3);
     // 그리기 호출을 줄이려고(표지 하나에 19 → 2) 판 몸통은 기둥과 한 메시, 글자 면은 판 세 장을 한 캔버스(가로 띠 3줄)에 모아 한 메시로
     const rows=near.length||1,cv=document.createElement("canvas");cv.translate=false;cv.width=256;cv.height=48*rows;const cg=cv.getContext("2d");const bodies=[],fp=[],fn=[],fu=[],fi=[];
     near.forEach((o,i)=>{const lab=(o.b.label||o.b.name||"").replace(/^\d+동\s*/,"").slice(0,9);const ang=Math.atan2(o.b.c[0]-x,o.b.c[1]-z);
@@ -65,17 +69,29 @@ const LIBS=(G.LIBS||[]),FOODS=(G.FOODS||[]),DORMS=(G.DORMS||[]),LECTS=(G.LECTS||
       for(const sd of [1,-1]){const b0=fp.length/3,nx=sn*sd,nz=cs*sd;// 앞면(+z), 뒷면(-z, 뒤에서 읽히게 좌우 뒤집음)
         for(const [lx,ly,u,v] of [[-0.65,-0.12,0,v0],[0.65,-0.12,1,v0],[0.65,0.12,1,v1],[-0.65,0.12,0,v1]]){const qx=lx*sd,qz=0.0205*sd;fp.push(px+qx*cs+qz*sn,py+ly,pz-qx*sn+qz*cs);fn.push(nx,0,nz);fu.push(u,v);}
         fi.push(b0,b0+1,b0+2,b0,b0+2,b0+3);}});
-    g2.children[0].geometry=merge([cyl("#7f8c8d",0,1.5,0,0.06,3),...bodies]);
+    g2.add(new T.Mesh(merge([cyl("#7f8c8d",0,1.5,0,0.06,3),...bodies]),MAT));
     if(fp.length){const fg=new T.BufferGeometry();fg.setAttribute("position",new T.Float32BufferAttribute(fp,3));fg.setAttribute("normal",new T.Float32BufferAttribute(fn,3));fg.setAttribute("uv",new T.Float32BufferAttribute(fu,2));fg.setIndex(fi);fg.computeBoundingSphere();
       const ft=new T.CanvasTexture(cv);ft.anisotropy=2;g2.add(new T.Mesh(fg,new T.MeshLambertMaterial({map:ft})));}
-    g2.position.set(x,G.hAt(x,z),z);scene.add(g2);n++;(SP.dirsign=SP.dirsign||[]).push([x,z]);}
+    // The sign beside the engineering overpass stands outside the rail, at court level.
+    const path=window.Roads?.tennisBridge?.walkHeight?.(x,z);
+    g2.position.set(x,path??G.standingHeight(x,z),z);
+    if(path!=null)g2.userData.__pfDone=1;
+    scene.add(g2);n++;(SP.dirsign=SP.dirsign||[]).push([x,z]);}
   stats.dirsign=n;}
 
 /* 6) 현수막: 가로등 사이 (축제, 입학 환영, 선거) */
 {const BAN=["새내기 여러분 환영합니다","봄 축제 5월 셋째 주","총학생회 선거 투표하세요","도서관 시험기간 24시간 개방","셔틀 줄은 정문 오른쪽으로"];let n=0;
   for(const frac of [0.04,0.18,0.3,0.47,0.62]){const p=route.at(route.len*frac),off=8.5,x=p.x-p.dz*off,z=p.z+p.dx*off;if(!free(x,z,2))continue;const t=BAN[n%BAN.length];const tx=txtTex([t],512,64,["#ffffff","#fff3c4","#e8f6ff"][n%3],"#c0392b",34);
-    const g2=new T.Group();const poles=merge([cyl("#888",-2.4,1.6,0,0.05,3.2),cyl("#888",2.4,1.6,0,0.05,3.2)]);g2.add(new T.Mesh(poles,MAT));const cl=new T.Mesh(new T.PlaneGeometry(4.6,0.6),new T.MeshLambertMaterial({map:tx,side:T.DoubleSide}));cl.position.y=2.7;g2.add(cl);
-    g2.position.set(x,G.hAt(x,z),z);g2.rotation.y=Math.atan2(p.dx,p.dz)+Math.PI/2;scene.add(g2);(SP.banner=SP.banner||[]).push([x,z,t]);n++;}
+    // The fabric is level. The two posts, 4.8 m apart, may have different lengths.
+    const yaw=Math.atan2(p.dx,p.dz)+Math.PI/2,y=G.standingHeight(x,z);
+    const poles=merge([-2.4,2.4].map(u=>{
+      const foot=G.standingHeight(x+Math.cos(yaw)*u,z-Math.sin(yaw)*u)-y;
+      return cyl("#888",u,(3.2+foot)/2,0,.05,3.2-foot);
+    }));
+    const g2=new T.Group();g2.add(new T.Mesh(poles,MAT));const cl=new T.Mesh(new T.PlaneGeometry(4.6,0.6),new T.MeshLambertMaterial({map:tx,side:T.DoubleSide}));cl.position.y=2.7;g2.add(cl);
+    g2.position.set(x,y,z);g2.rotation.y=yaw;
+    g2.userData.__pfDone=1; // A single bounding-box correction would lift the downhill post.
+    scene.add(g2);(SP.banner=SP.banner||[]).push([x,z,t]);n++;}
   stats.banner=n;}
 
 /* 7) 화분, 택배 상자, 커피컵 */
