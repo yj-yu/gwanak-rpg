@@ -95,6 +95,13 @@ function addFx(f){live.add(f);if(!raf){lastT=performance.now();raf=requestAnimat
 
 /* ───────── 데미지 숫자 스프라이트 ───────── */
 function popSprite(){const [c,g]=cv(256,128);const tex=ctex(c);const mat=new T.SpriteMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});const s=new T.Sprite(mat);s.renderOrder=999;s.visible=false;s.userData={c,g,tex,t:0,life:0};window.Labels&&Labels.register("damage",s);return s;}
+// Removing the group leaves its sprites parented, so the label sweep will
+// never see them as orphans. End the registration with the sprite's owner.
+function disposePop(s){
+  window.Labels?.unregister?.("damage",s);
+  s.userData.tex.dispose();
+  s.material.dispose();
+}
 function drawPop(s,text,color,big){const {c,g,tex}=s.userData;g.clearRect(0,0,256,128);g.font=`bold ${big?84:66}px ${FONT}`;g.textAlign="center";g.textBaseline="middle";g.lineJoin="round";
   g.lineWidth=12;g.strokeStyle="rgba(20,10,30,0.9)";g.strokeText(text,128,66);g.fillStyle=color;g.fillText(text,128,66);if(big){g.lineWidth=2;g.strokeStyle="#fff";g.strokeText(text,128,66);}tex.needsUpdate=true;}
 
@@ -297,7 +304,7 @@ function make(kind,name){kind=guess(kind,name);const g=new T.Group();g.name="bos
   const sparks=new Emitter(120,0.42);root.add(sparks.points);b.sparks=sparks;
   b.emit=(wp,col,n,spd)=>{if(b.hf)return;const lp=root.worldToLocal(_v.copy(wp));for(let i=0;i<n;i++){const a=Math.random()*6.28,e=Math.random()*1.2+0.2;sparks.emit(lp.x,lp.y,lp.z,Math.cos(a)*Math.cos(e)*spd,Math.sin(e)*spd+1,Math.sin(a)*Math.cos(e)*spd,col,0.6+Math.random()*0.5,7);}runFx(b);};
   const rig=B[kind](b);b.rig=rig;g.userData.boss=b;g.userData.height=rig.height;g.userData.labelY=rig.height+1.2;g.userData.kind=kind;
-  for(let i=0;i<6;i++){const s=popSprite();root.add(s);b.pops.push(s);b.own.push(s.userData.tex,s.material);}
+  for(let i=0;i<6;i++){const s=popSprite();root.add(s);b.pops.push(s);}
   rig.anim(b,0,b.t,1);tryHF(g,kind);return g;}
 
 function runFx(b){if(b.fxOn)return;b.fxOn=true;addFx(dt=>{if(b.disposed){b.fxOn=false;return false;}let busy=b.sparks.step(dt)>0;
@@ -345,10 +352,10 @@ function down(g){const b=g&&g.userData.boss;if(!b)return Promise.resolve();if(b.
     deb.forEach((d,i)=>{d.v.y-=14*dt;if(d.paper){d.v.multiplyScalar(Math.pow(0.4,dt));d.v.y=Math.max(d.v.y,-2.2);}d.p.addScaledVector(d.v,dt);if(d.p.y<d.s.y*0.5){d.p.y=d.s.y*0.5;d.v.set(d.v.x*0.4,-d.v.y*0.3,d.v.z*0.4);d.w.multiplyScalar(0.5);}
       d.r.addScaledVector(d.w,dt);const fade=T0>3?Math.max(0.001,1-(T0-3)/0.8):1;_q.setFromEuler(_e.set(d.r.x,d.r.y,d.r.z));_s.copy(d.s).multiplyScalar(fade);_m.compose(d.p,_q,_s);di.setMatrixAt(i,_m);});di.instanceMatrix.needsUpdate=true;
     fw.step(dt);const bk=Math.min(1,T0/0.25);big.scale.set(4.2*bk,2.1*bk,1);big.position.y=H+1.5+T0*0.6;big.material.opacity=T0>2.2?Math.max(0,1-(T0-2.2)/0.8):1;
-    if(T0>3.9&&!gone){gone=true;fx.parent&&fx.parent.remove(fx);fw.dispose();di.dispose();dm.dispose();big.material.map.dispose();big.material.dispose();return false;}return true;});
+    if(T0>3.9&&!gone){gone=true;fx.parent&&fx.parent.remove(fx);fw.dispose();di.dispose();dm.dispose();disposePop(big);return false;}return true;});
   b.downP=new Promise(res=>setTimeout(res,2600));return b.downP;}
 
-function dispose(g){if(!g)return;const b=g.userData.boss;if(g.parent)g.parent.remove(g);if(b){if(b.disposed)return;b.disposed=true;b.mats.list.forEach(m=>m.dispose());b.own.forEach(o=>{try{o.dispose();}catch(e){}});b.sparks.dispose();
+function dispose(g){if(!g)return;const b=g.userData.boss;if(g.parent)g.parent.remove(g);if(b){if(b.disposed)return;b.disposed=true;b.pops.forEach(disposePop);b.mats.list.forEach(m=>m.dispose());b.own.forEach(o=>{try{o.dispose();}catch(e){}});b.sparks.dispose();
 }
   else if(g.userData.disposeAll)g.userData.disposeAll();}
 
