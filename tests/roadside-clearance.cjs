@@ -22,20 +22,25 @@ function box(f,id){
     assert.equal(rows.length,count,zone+" "+id);
     assert.deepEqual(rows.map(a=>a.slice(0,3)),src.map(([,x,z,yaw])=>[Math.round(x*10),Math.round(z*10),yaw]));
     const b=box(family,id);
-    for(const [X,Z,deg] of rows){
+    for(const [X,Z,deg,percent] of rows){
       const x=X/10,z=Z/10,a=Math.PI-deg*Math.PI/180,s=Math.sin(a),c=Math.cos(a);
       const key=zone+" "+id+" "+x+","+z;
       if(R.isRoad(x,z)||R.isCrosswalk(x,z)||w.__g.buildingAt(x,z,.2))errors.push(key+" blocked");
-      const points=[];
+      // The granite seat stretches along X only. Its recessed plinth
+      // reaches the ground, so the top of a ramp matters even off the road.
+      const seat=id==="bench-stone",width=seat&&percent?percent/100:1,points=[];
       // Both edges and centre, along the full width of the part.
       for(let i=0;i<=Math.ceil((b[3]-b[0])*8);i++){
-        const u=Math.min(b[3],b[0]+i/8);
+        const u=width*Math.min(b[3],b[0]+i/8);
         for(const v of [b[2],0,b[5]])points.push([x+u*c+v*s,z-u*s+v*c]);
       }
-      list.push({key,x,z,points});
+      if(seat&&points.some(([a,b])=>R.isCrosswalk(a,b)))errors.push(key+" across landing");
+      list.push({key,x,z,points,seat,floor:R.groundHeight(x,z)});
     }
     return rows;
   }
+  check("z07","yard","bench-stone",2);
+  check("z10","yard","bench-stone",6);
   check("z13","street","sign-dong",2);
   check("z13","rail","edge-rock",6);
   check("z14","street-more","lamp-globe4",3);
@@ -47,17 +52,24 @@ function box(f,id){
   }
   let triangles=0;
   R._dbg.root.traverse(m=>{
-    if(!m.isMesh||m.name!=="roads-asphalt")return;
+    const walk=m.name==="roads-sidewalk";
+    if(!m.isMesh||(!walk&&m.name!=="roads-asphalt"))return;
     const g=m.geometry,p=g.attributes.position,idx=g.index?.array;
     for(let k=0;k<(idx?.length??p.count);k+=3){
       const a=idx?idx[k]:k,b=idx?idx[k+1]:k+1,c=idx?idx[k+2]:k+2;
       const x=p.getX(a),z=p.getZ(a),u=p.getX(b)-x,v=p.getZ(b)-z,U=p.getX(c)-x,V=p.getZ(c)-z;
       const det=u*V-v*U;
       if(Math.abs(det)<1e-9)continue;
-      triangles++;
+      if(!walk)triangles++;
       const lx=x+Math.min(0,u,U)-4,hx=x+Math.max(0,u,U)+4,lz=z+Math.min(0,v,V)-4,hz=z+Math.max(0,v,V)+4;
       for(const o of list){
-        if(o.hit||o.x<lx||o.x>hx||o.z<lz||o.z>hz)continue;
+        if((o.hit&&!walk)||o.x<lx||o.x>hx||o.z<lz||o.z>hz)continue;
+        if(walk){
+          if(!o.seat)continue;
+          const s=((o.x-x)*V-(o.z-z)*U)/det,t=((o.z-z)*u-(o.x-x)*v)/det;
+          if(s>=0&&t>=0&&s+t<=1)o.floor=Math.max(o.floor,(1-s-t)*p.getY(a)+s*p.getY(b)+t*p.getY(c));
+          continue;
+        }
         for(const [X,Z] of o.points){
           const s=((X-x)*V-(Z-z)*U)/det,t=((Z-z)*u-(X-x)*v)/det;
           if(s>=0&&t>=0&&s+t<=1){o.hit=true;errors.push(o.key+" on asphalt");break;}
@@ -65,6 +77,10 @@ function box(f,id){
       }
     }
   });
+  for(const o of list)if(o.seat){
+    const gap=R.surfaceH(o.x,o.z)-o.floor;
+    if(!Number.isFinite(gap)||Math.abs(gap)>.04)errors.push(o.key+" base offset "+gap.toFixed(3));
+  }
   assert.ok(triangles>0,"asphalt missing");
   assert.ok(!errors.length,errors.join("\n"));
   console.log("PASS",list.length,"placements,",triangles,"asphalt triangles");
