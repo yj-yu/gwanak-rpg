@@ -122,8 +122,9 @@ function closest(x,z){
 function pickPlaced(x,z,yaw){
   let best=null,bs=1e9;
   for(const p of PLACED){
-    const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);
-    if(d>REACH)continue;
+    const dx=p.x-x;if(dx>REACH||dx< -REACH)continue;
+    const dz=p.z-z;if(dz>REACH||dz< -REACH)continue;
+    const d=Math.hypot(dx,dz);if(d>REACH)continue;
     let sc=d;
     if(yaw!=null&&d>0.3)sc-=((dx*Math.sin(yaw)+dz*Math.cos(yaw))/d)*FACE;
     if(sc<bs){bs=sc;best=p;}
