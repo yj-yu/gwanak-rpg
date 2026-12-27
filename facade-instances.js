@@ -105,6 +105,9 @@
       if(!entries.length)return;
       const geo=mesh.geometry,index=geo.index,indices=index.array,range=geo.groups[0];
       const end=range?range.start+range.count:indices.length;
+      // A single building keeps its flat bays in an unchanged tail. A batch
+      // made up close must still copy that tail for the next distant view.
+      if(entries.length===1)(range||geo.drawRange).__flatCount=range?range.count:end;
       let read=range?range.start:0,write=read;
       for(const r of entries){
         r.bayCount=r.starts.length;
@@ -174,6 +177,9 @@
       geo.setIndex(new T.BufferAttribute(idx,1));
       r.frames=frames;r.wall=new T.Mesh(geo,r.wallMat);r.wall.castShadow=true;r.wall.receiveShadow=true;
       r.wall.name='facade-glazing-'+(r.b.dong||r.b.name);r.wall.userData.__pfDone=1;
+      // These secondary walls are evicted and recreated on return. The main
+      // static batch outlives them and would retain every obsolete wall.
+      r.wall.userData.noBatch=true;
       r.work={pos,norm,color,uv,uv1,glz,idx,vertex:0,next:0,matrix:new T.Matrix4()};
     }
     function buildCell(entry,i) {

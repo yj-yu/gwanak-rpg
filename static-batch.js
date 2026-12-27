@@ -42,7 +42,9 @@ function eligible(o){
 // 그리기 직전 고리가 같은 함수인 것끼리는 묶어도 된다(묶음에서 한 번만 부른다)
 const hooks=new Map(),hookId=f=>{if(f===base.onBeforeRender)return 0;let i=hooks.get(f);if(!i)hooks.set(f,i=hooks.size+1);return i;};
 const upright=e=>{const a=e[0]*e[0]+e[1]*e[1]+e[2]*e[2],b=e[4]*e[4]+e[5]*e[5]+e[6]*e[6],c=e[8]*e[8]+e[9]*e[9]+e[10]*e[10],m=Math.max(a,b,c)||1;return Math.abs(a-b)<m*1e-3&&Math.abs(b-c)<m*1e-3;};
-const shown=o=>{for(let p=o;p;p=p.parent)if(p.visible===false)return false;return true;};
+const shown=o=>{for(let p=o;p;p=p.parent){if(p.visible===false)return false;if(p===G.scene)return true;}return false;};
+// Near windows only hide the end of this range. Copy the whole range once.
+const capacity=q=>q.__flatCount??q.count;
 
 /* ───────── 묶음 ───────── */
 const HEAD=`uniform highp sampler2D sbTex;
@@ -272,7 +274,8 @@ function* scan(){
       last.set(o,now);// 두 번 살펴 그대로인 것만
       if(p&&p.every((v,i)=>v===now[i])&&o.matrixWorld.determinant()>0){
         const M=Array.isArray(o.material)?o.material:null,g=o.geometry,names=sortedNames(g),sig=names.map(k=>k+":"+kindOf(k,g.attributes[k],g)).join(",");
-        const L=M?g.groups.map((q,i)=>[M[q.materialIndex],q.start,q.count,i]):[[o.material,g.drawRange.start||0,g.drawRange.count===Infinity?(g.index?g.index.count:g.attributes.position.count):g.drawRange.count,-1]];
+        const L=M?g.groups.map((q,i)=>[M[q.materialIndex],q.start,capacity(q),i]):[[o.material,g.drawRange.start||0,
+          g.drawRange.count===Infinity?(g.index?g.index.count:g.attributes.position.count):capacity(g.drawRange),-1]];
         for(const [mat,s,c,gi] of L){if(mat.visible===false)continue;const key=mat.uuid+"|"+(o.receiveShadow?1:0)+"|"+o.renderOrder+"|"+hookId(o.onBeforeRender)+"|"+sig;let f=found.get(key);if(!f)found.set(key,f={mat,names,receive:o.receiveShadow,order:o.renderOrder,hook:o.onBeforeRender===base.onBeforeRender?null:o.onBeforeRender,list:[]});f.list.push([o,s,c,gi,o.material]);}
       }
     }
