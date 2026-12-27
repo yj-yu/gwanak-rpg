@@ -36,6 +36,8 @@ const BPP={0x8C43:4,0x8058:4,0x8229:1,0x822B:2,0x881A:8,0x8814:16,0x822E:4,0x823
 if(C2)try{
   const bound={0x0DE1:0x8069,0x8513:0x8514,0x8C1A:0x8C1D,0x806F:0x806A},wrap=(n,f)=>{const o=C2[n];C2[n]=function(...a){const r=o.apply(this,a);try{f.call(this,...a);}catch(e){}return r;};};
   const st=function(t,n,f,w,h,d){count("tex",this.getParameter(bound[t]),w*h*(d||1)*(t===0x8513?6:1)*(BPP[f]||4)*(n>1?4/3:1));};wrap("texStorage2D",st);wrap("texStorage3D",st);
+  // mem-diet.js 는 압축할 그림의 자리를 texImage 로 잡는다. 첫 장만 세고 밉맵 몫을 더한다
+  wrap("texImage2D",function(t,l,f,w,h){if(l===0&&arguments.length===9&&bound[t])st.call(this,t,Math.max(w,h)>4?2:1,f,w,h);});wrap("texImage3D",function(t,l,f,w,h,d){if(l===0&&bound[t])st.call(this,t,2,f,w,h,d);});
   wrap("bufferData",function(t,d){const q=t===0x8892?0x8894:t===0x8893?0x8895:0;if(!q)return;const b=typeof d==="number"?d:d?d.byteLength:0;if(b>4096)count("buf",this.getParameter(q),b);});
   wrap("renderbufferStorageMultisample",function(t,s,f,w,h){count("rb",this.getParameter(0x8CA7),w*h*(BPP[f]||4)*Math.max(1,s));});wrap("renderbufferStorage",function(t,f,w,h){count("rb",this.getParameter(0x8CA7),w*h*(BPP[f]||4));});
   for(const [n,k] of [["deleteTexture","tex"],["deleteBuffer","buf"],["deleteRenderbuffer","rb"]])wrap(n,function(o){if(o&&of.has(o)){count(k,o,0);of.delete(o);}});

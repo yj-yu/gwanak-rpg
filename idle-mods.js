@@ -29,6 +29,7 @@ function next(){
   function schedule(){
     if(idx>=list.length){finish();return;}
     if(idx<bootTo){setTimeout(step,0);return;}
+    if(window.__lean){setTimeout(function(){if(window.BuildQueue&&BuildQueue.nearPending(300)>0&&bqWait++<900)schedule();else step();},1600);return;}// 가벼운 기기: 들어가자마자 수십 개를 몰아 읽으면 그 순간 메모리가 튀어 탭이 닫힌다. 천천히 하나씩
     if(MOB||document.hidden){setTimeout(step,140);return;}
     // Leave a paint opportunity and prefer browser idle slack between cached scripts.
     var fired=false;

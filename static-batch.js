@@ -251,7 +251,7 @@ function start(){
   gl=R.getContext();MD=QS.get("batchmd")==="0"?null:gl.getExtension("WEBGL_multi_draw");G.camera.layers.__view=true;if(window.SceneRest&&!SceneRest.off){SceneRest.main=G.camera;SceneRest.before=(r,s)=>{if(s===G.scene)try{tick();}catch(e){if(!API.err){API.err=e;console.warn("[static-batch]",e);}}};}
   root=new T.Group();root.name="static-batches";root.matrixAutoUpdate=false;root.traverse=root.traverseVisible=()=>{};G.scene.add(root);
   const before=G.scene.onBeforeRender;G.scene.onBeforeRender=function(r,s,c,t){before.call(this,r,s,c,t);if(c===G.camera&&!window.SceneRest?.before)try{tick();}catch(e){if(!API.err){API.err=e;console.warn("[static-batch]",e);}}};
-  const quiet=()=>(!window.IdleMods||IdleMods.done.length>=IdleMods.list.length)&&!(window.BuildQueue?.pending>0);let calm=0;
+  const quiet=()=>window.__lean?!!document.getElementById("loading")?.hidden&&!(window.BuildQueue?.nearPending(300)>0):(!window.IdleMods||IdleMods.done.length>=IdleMods.list.length)&&!(window.BuildQueue?.pending>0);let calm=0;
   setInterval(()=>{if(document.hidden)return;calm=quiet()?calm+1:0;if(calm>=2&&calm%4===2)API.scan();},1500);
   (function loop(){pump();requestAnimationFrame(loop);})();
   R.domElement.addEventListener("webglcontextlost",()=>{for(const r of meshes){veil(r,false);r.dead=true;}for(const g of API.groups)root.remove(g.mesh);groups.clear();API.groups=[];API.off=true;});
