@@ -122,7 +122,7 @@ function look(r){
   const t=r.t.deref();if(!t){recs.delete(r);return;}if(r.done||r.wait||t.isVideoTexture||t.isRenderTargetTexture||t.isCompressedTexture||t.isCubeTexture)return;
   if(now()-r.at<QUIET)return;const p=R.properties.get(t),tex=p&&p.__webglTexture;
   // 아직 화면에 나온 적 없는 그림: 한가할 때 미리 올린다. 원본을 비울 수 있고, 처음 보일 때 멈칫하지 않는다
-  if(!tex){if(calm<8||early>0||!t.version)return;const d=t.source.data;if(!live(d)||Array.isArray(d)||d.complete===false||!(d.width*d.height>=16384)||t.isDepthTexture)return;if(!packOK&&(!LEAN||Math.max(d.width,d.height)<=512))return;/* 압축도 못 하고 줄지도 않는 그림은 미리 올려도 덜 쓰지 않는다 */early=3;R.initTexture(t);ST.early=(ST.early||0)+1;return;}
+  if(!tex){if(calm<8&&!LEAN||early>0||!t.version)return;const d=t.source.data;if(!live(d)||Array.isArray(d)||d.complete===false||!(d.width*d.height>=16384)||t.isDepthTexture)return;if(!packOK&&(!LEAN||Math.max(d.width,d.height)<=512))return;/* 압축도 못 하고 줄지도 않는 그림은 미리 올려도 덜 쓰지 않는다 */early=3;R.initTexture(t);ST.early=(ST.early||0)+1;return;}
   if(p.__version!==t.version)return;
   const a=alloc.get(tex);r.tex=tex;if(!a){r.done=true;return;}
   const color=a.f===0x8C43||t.userData.pack===true||t.source.data instanceof HTMLCanvasElement||t.source.data instanceof HTMLImageElement||a.t===0x8C1A&&a.f===0x8058&&t.userData.pack!==false;
@@ -190,10 +190,22 @@ API.squeeze=g=>{if(!on("geo")||squeezed.has(g)||g.isInstancedBufferGeometry)retu
   if(free(n)&&n.itemSize===3&&!n.normalized&&n.array instanceof Float32Array){const s=n.array,d=new Int8Array(s.length);for(let i=0;i<d.length;i++)d[i]=Math.round(Math.max(-1,Math.min(1,s[i]))*127);n.array=d;n.normalized=true;ST.squeeze=(ST.squeeze||0)+s.byteLength-d.byteLength;}
   if(free(c)&&c.itemSize===3&&!c.normalized&&c.array instanceof Float32Array){const s=c.array,d=new Uint16Array(s.length),h=T.DataUtils.toHalfFloat;for(let i=0;i<d.length;i++)d[i]=h(s[i]);c.array=d;c.isFloat16BufferAttribute=true;Object.setPrototypeOf(c,T.Float16BufferAttribute.prototype);ST.squeeze=(ST.squeeze||0)+s.byteLength-d.byteLength;}
   if(free(x)&&x.array instanceof Uint32Array&&g.attributes.position.count<65536){const s=x.array;x.array=Uint16Array.from(s);ST.squeeze=(ST.squeeze||0)+s.byteLength/2;}};
-function lookA(a,age){
+/* 아직 그린 적 없는(대부분 먼) 모양의 배열: 바이트를 자리별로 모아 압축해 둔다. 화면에 들어와 three 가 읽는 순간 그 자리에서 풀린다 */
+let folding=0,foldN=0;const foldQ=new Set();function foldNext(){while(folding<8&&foldQ.size){const o=foldQ.values().next().value;foldQ.delete(o);if(slim.has(o))continue;const v=o.array;if(v)fold(o,v);if(!PAKO())break;}}
+const PAKO=()=>window.pako?.inflate;
+async function fold(o,v){
+  if(v.byteLength<8192||!window.CompressionStream||pend.has(o))return;if(!PAKO()){if(!fold.asked){fold.asked=1;const s=document.createElement("script");s.src="vendor/pako-inflate.min.js";document.head.appendChild(s);}return;}
+  folding++;const ver=o.version,n=v.length,K=v.constructor,B=v.BYTES_PER_ELEMENT;pend.set(o,1);
+  try{const src=new Uint8Array(v.buffer,v.byteOffset,v.byteLength),d=new Uint8Array(src.length);for(let b=0;b<B;b++){const at=b*n;let prev=0;for(let i0=0;i0<n;){const i1=Math.min(n,i0+60000);for(let i=i0,j=b+i0*B;i<i1;i++,j+=B){const x=src[j];d[at+i]=x-prev;prev=x;}i0=i1;if(now()-foldN>5){await new Promise(k=>requestAnimationFrame(k));if(now()-foldN>9)foldN=now();}}}
+    const z=new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());pend.delete(o);
+    if(slim.has(o)||o.array!==v||o.version!==ver)return;const buf=bufOf.get(v);if(buf&&gl.isBuffer(buf))return;if(z.length>v.byteLength*.75){const q=seenA.get(o);if(q)q.hot=9;return;}
+    ST.fold=(ST.fold||0)+v.byteLength;ST.foldTo=(ST.foldTo||0)+z.length;
+    slimA(o,()=>{const e=pako.inflate(z),u=new K(n),t=new Uint8Array(u.buffer);for(let b=0;b<B;b++){const at=b*n;let prev=0;for(let i=0,j=b;i<n;i++,j+=B){prev=prev+e[at+i]&255;t[j]=prev;}}ST.unfold=(ST.unfold||0)+1;ST.fold-=u.byteLength;ST.foldTo-=z.length;return u;},null);
+  }catch(e){pend.delete(o);ST.foldErr=String(e);}finally{folding--;if(foldQ.size)foldNext();}}
+function lookA(a,age,rough){
   if(!a||a.isGLBufferAttribute)return;const o=a.isInterleavedBufferAttribute?a.data:a;if(slim.has(o)||o.usage!==T.StaticDrawUsage&&o.usage!==undefined)return;const v=o.array;if(!v||!v.buffer||v.byteLength<SMALL||pend.has(o))return;
   let q=seenA.get(o);if(!q){seenA.set(o,{v:o.version,at:now(),n:0});return;}if(q.v!==o.version){q.v=o.version;q.at=now();q.n++;return;}
-  if(now()-q.at<age||q.n>3||(q.hot||0)>3)return;const buf=bufOf.get(v);if(!buf||!gl.isBuffer(buf))return;const n=v.length,K=v.constructor;keepA(o,v,()=>gl.isBuffer(buf)&&{read:()=>readBuf(buf,0,n,K),drop:hold(backB,buf)});}
+  if(now()-q.at<age||q.n>3||(q.hot||0)>3)return;const buf=bufOf.get(v);if(!buf||!gl.isBuffer(buf)){if(now()-q.at>(LEAN?5000:8000)&&(q.hot||0)<3&&!foldQ.has(o)&&v.byteLength>=8192)foldQ.add(o);return;}if(rough)return;const n=v.length,K=v.constructor;keepA(o,v,()=>gl.isBuffer(buf)&&{read:()=>readBuf(buf,0,n,K),drop:hold(backB,buf)});}
 /* 묶음이 이 모양을 갖고 있을 때: 되살리는 함수를 묶음 쪽 것으로 바꾼다. read: {이름: () => 배열} */
 API.adopt=(g,read)=>{if(!on("geo"))return false;for(const k in read){const a=k==="index"?g.index:g.attributes[k];if(!a||a.isInterleavedBufferAttribute)continue;
     const s=slim.get(a);if(s){s.drop?.();s.drop=null;s.read=read[k];}else if(a.array.byteLength>=SMALL)keepA(a,a.array,()=>({read:read[k],drop:null}));}ST.adopt=(ST.adopt||0)+1;return true;};
@@ -207,24 +219,26 @@ if(on("scrap")){
   const F=T.Float32BufferAttribute;T.Float32BufferAttribute=class Float32BufferAttribute extends F{constructor(a,...r){super(a,...r);add(a);}};
   for(const k of ['Uint16BufferAttribute','Uint32BufferAttribute']){const U=T[k];T[k]=class extends U{constructor(a,...r){super(a,...r);add(a);}};}
   const si=T.BufferGeometry.prototype.setIndex;T.BufferGeometry.prototype.setIndex=function(i){add(i);return si.call(this,i);};}
-function sweepHeap(){const t=now();let n=0;for(let i=heap.length-1;i>=0;i--){const h=heap[i],a=h.r.deref();if(!a||kept.has(a)||a.length!==h.n){heap.splice(i,1);continue;}if(t-h.at<(LEAN?10000:15000))continue;ST.scrap+=a.length*8;if(spy){API.log.push([h.w,h.n]);}a.length=0;if(spy){again.add(a);Object.setPrototypeOf(a,spy);}heap.splice(i,1);if(++n>400)break;}}
+function sweepHeap(){const t=now();let n=0;for(let i=heap.length-1;i>=0;i--){const h=heap[i],a=h.r.deref();if(!a||kept.has(a)||a.length!==h.n){heap.splice(i,1);continue;}if(t-h.at<(LEAN?6000:15000))continue;ST.scrap+=a.length*8;if(spy){API.log.push([h.w,h.n]);}a.length=0;if(spy){again.add(a);Object.setPrototypeOf(a,spy);}heap.splice(i,1);if(++n>400)break;}}
 
 /* ───────── 돌리기 ───────── */
 // 가벼운 기기는 뒤늦게 읽는 모듈을 기다리지 않는다. 둘레가 서고 화면에 들어오면 바로 놓기 시작한다
 const built=()=>(document.getElementById("loading")?.hidden??true)&&!(window.BuildQueue?.nearPending(300)>0);
-let list=[],li=0,round=0,calm=0,beat=0;
+let list=[],li=0,round=0,roundAt=0,calm=0,beat=0;
 function turn(){
   requestAnimationFrame(turn);if(gl.isContextLost()||document.hidden)return;beat++;early--;const t0=now();
   // 텍스처: 프레임마다 몇 장만 본다
   if(on("tex")||on("canvas")){if(!cursor)cursor=recs.values();for(let i=0;i<16;i++){const q=cursor.next();if(q.done){cursor=null;break;}try{look(q.value);}catch(e){q.value.done=true;if(!ST.err)console.warn("[mem-diet]",ST.err=e);}}
-    if(calm>8&&beat%6===0&&on("canvas"))cold();
+    if((calm>8||LEAN)&&beat%6===0&&on("canvas"))cold();
     if(packing&&packOK&&TexPack.step(API.blocks||(window.__isMobile?16384:65536),J=>!J.alive()))R.resetState();}
-  if(on("geo")&&beat%6===0)flushV();
+  if(on("geo")&&beat%6===0)flushV();if(foldQ.size)foldNext();
   // 정점: 다 지은 뒤에
-  if(on("geo")&&calm>8&&!(window.StaticBatch?.stats().busy)){if(!list.length){if(beat%200===0||!round){round++;li=0;list=[];G.scene.traverse(o=>{if(o.geometry)list.push(o);});}}
-    for(let i=0;i<200&&li<list.length&&now()-t0<1.5;i++){const o=list[li++],g=o.geometry;if(!g||!g.attributes)continue;API.squeeze(g);const age=5000;for(const k in g.attributes)lookA(g.attributes[k],age);lookA(g.index,age);if(o.isInstancedMesh){lookA(o.instanceMatrix,age);lookA(o.instanceColor,age);}}if(li>=list.length){list=[];li=0;}}
+  /* 불러오는 동안과 묶는 동안(rough)에는 아직 안 그린 배열을 접기만 한다. 이때가 메모리가 가장 높은 때다. 그림칩에 올라간 것은 묶기가 곧 다시 읽으므로 그대로 둔다 */
+  const rough=calm<=8||!!window.StaticBatch?.stats().busy;
+  if(on("geo")&&(LEAN||!rough)){if(!list.length){if(now()-roundAt>(LEAN?2500:6000)||!round){round++;roundAt=now();li=0;list=[];G.scene.traverse(o=>{if(o.geometry)list.push(o);});}}
+    for(let i=0;i<400&&li<list.length&&now()-t0<(rough?3:1.5);i++){const o=list[li++],g=o.geometry;if(!g||!g.attributes)continue;if(!rough)API.squeeze(g);const age=5000;for(const k in g.attributes)lookA(g.attributes[k],age,rough);lookA(g.index,age,rough);if(o.isInstancedMesh){lookA(o.instanceMatrix,age,rough);lookA(o.instanceColor,age,rough);}}if(li>=list.length){list=[];li=0;}}
 }
-API.stats=()=>({pack:window.TexPack?{kind:TexPack.kind,...TexPack.stats,from:MB(TexPack.stats.from),to:MB(TexPack.stats.to)}:null,canvas:MB(ST.canvas),held:held.size,image:MB(ST.image),data:MB(ST.data),geo:MB(ST.geo),vault:{ready:!!V.db,n:V.n,mb:MB(V.bytes),wait:V.q.length,back:V.back,bad:V.bad,err:V.err},scrap:MB(ST.scrap),thaw:ST.thaw,wake:ST.wake,wakeMB:MB(ST.wakeB||0),adopt:ST.adopt,cold:ST.cold,squeeze:MB(ST.squeeze||0),early:ST.early,waiting:heap.length,woke:ST.woke,err:ST.err&&String(ST.err)});
+API.stats=()=>({pack:window.TexPack?{kind:TexPack.kind,...TexPack.stats,from:MB(TexPack.stats.from),to:MB(TexPack.stats.to)}:null,canvas:MB(ST.canvas),held:held.size,image:MB(ST.image),data:MB(ST.data),geo:MB(ST.geo),vault:{ready:!!V.db,n:V.n,mb:MB(V.bytes),wait:V.q.length,back:V.back,bad:V.bad,err:V.err},scrap:MB(ST.scrap),thaw:ST.thaw,wake:ST.wake,wakeMB:MB(ST.wakeB||0),adopt:ST.adopt,cold:ST.cold,squeeze:MB(ST.squeeze||0),fold:[MB(ST.fold||0),MB(ST.foldTo||0),ST.unfold||0,ST.foldErr],early:ST.early,waiting:heap.length,woke:ST.woke,err:ST.err&&String(ST.err)});
 API._={freed:()=>ST.canvas,seenA,slim,bufOf,alloc,held,recs};// 재기용
 API.idle=()=>{if(calm<20||packing||heap.length)return false;for(const r of recs){const t=r.t.deref();if(t&&!r.done&&!r.busy&&(R.properties.get(t).__webglTexture))return false;}return round>2;};
 function start(){

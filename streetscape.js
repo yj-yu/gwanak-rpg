@@ -228,7 +228,7 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   const surf=(x,z)=>R.surfaceH?R.surfaceH(x,z):G.hAt(x,z);
   const gnd=(x,z)=>R.groundHeight?R.groundHeight(x,z):G.hAt(x,z);
   /* 공간 해시(1m 칸): 1 내 소품, 2 비워 둘 곳(출입구 앞), 4 이미 있는 소품, 8 보행로 가운데, 16 지상 보행로의 조사 폭(가로등 기초용) */
-  const OW=Math.ceil(X1-X0),OH=Math.ceil(Z1-Z0),OCC=prepared.occupancy;
+  const OW=Math.ceil(X1-X0),OH=Math.ceil(Z1-Z0);let OCC=prepared.occupancy;
   const oi=(x,z)=>{const i=Math.floor(x-X0),j=Math.floor(z-Z0);return i<0||j<0||i>=OW||j>=OH?-1:j*OW+i;};
   const mark=(x,z,r,bit)=>{
     const reach=Math.ceil(r),limit=(r+.5)*(r+.5);
@@ -505,6 +505,7 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   ST.low=LOW;ST.draw=LAYERS.filter(L=>L.mesh).length;
   for(const p of cars){yield;p.y=surf(p.x,p.z)+.02;}
   yield* CampusCars.placeSteps(root,cars,!LOW,FAR_C);
+  OCC=prepared.occupancy=null;// 자리 잡기에만 쓰는 1m 격자(6MB)
 }
 
 /* 기다리기: 본체, 에셋(정류장 쉼터, 불빛 재질), 도로, 랜드마크와 구역 소품(먼저 놓인 것을 피하려고, 최대 25초) */
