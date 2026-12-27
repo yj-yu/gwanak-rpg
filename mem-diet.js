@@ -145,9 +145,57 @@ function letGo(r,t,tex,a){
   if(!V.db){if(V.open||!window.__lean)return;V.loose++;return drop1(r,t,tex,a,null);}
   if(!still()&&(d.width||0)*(d.height||0)>262144){r.done=false;return;}// 큰 그림을 되읽는 일은 멈춰 섰을 때
   if(beat-pixAt<((d.width||0)*(d.height||0)>65536&&!still()?60:10)){r.done=false;return;}pixAt=beat;// 읽어 오는 일은 몇 프레임에 하나씩만
-  let px=null;try{if(d instanceof HTMLCanvasElement){if(d.isConnected||held.has(d)||d.width*d.height<4096||!ctxOf.has(d))return;px=ctxOf.get(d).getImageData(0,0,d.width,d.height).data;}
-    else if(d.data?.buffer)px=d.data.slice?.();else{const w=d.naturalWidth||d.width,h=d.naturalHeight||d.height;if(!(w*h>=4096)||d instanceof HTMLVideoElement)return;const c=document.createElement("canvas");c.width=a.w;c.height=a.h;const x=c.getContext("2d");x.drawImage(d,0,0,a.w,a.h);px=x.getImageData(0,0,a.w,a.h).data;c.width=0;}}catch(e){return;}
-  if(!px)return;const key=SID+"/t"+(++V.n),ver=t.version,device=resident;r.wait=true;req(V.db.transaction("g","readwrite").objectStore("g").put(px,key)).then(()=>{V.bytes+=px.byteLength;r.wait=false;if(device!==resident||filling||gl.isContextLost()||t.version!==ver||t.source.data!==d||R.properties.get(t).__webglTexture!==tex)return;drop1(r,t,tex,a,key);},e=>{r.wait=false;V.err=String(e);V.db=null;});}
+  if(TIGHT&&V.picture){r.done=false;return;}
+  const ver=t.version,device=resident,pixels=d.data,width=d.width,height=d.height;
+  const current=()=>device===resident&&!filling&&!gl.isContextLost()&&t.version===ver&&
+    t.source.data===d&&pixels===d.data&&d.width===width&&d.height===height&&R.properties.get(t).__webglTexture===tex;
+  // Skip immutable source types that drop1 would have to keep anyway.
+  if(pixels?.buffer){
+    const ch={0x8058:4,0x8C43:4,0x822B:2,0x8229:1}[a.f];
+    if(!ch||pixels.byteLength<32768||t.mipmaps?.length||pixels.length!==a.w*a.h*a.d*ch||
+       !(pixels instanceof Uint8Array||pixels instanceof Uint8ClampedArray))return;
+  }else if(a.f!==0x8058&&a.f!==0x8C43)return;
+  r.wait=true;V.picture=(V.picture||0)+1;
+  savePicture(d,a,pixels,current).then(key=>{
+    r.wait=false;V.picture--;
+    if(key&&current())drop1(r,t,tex,a,key);
+  },e=>{r.wait=false;V.picture--;V.err=String(e);});
+}
+// Copy rows as the storage transaction can accept them. In particular, don't
+// allocate a second full source image when taking a backup on a phone.
+async function savePicture(d,a,pixels,current){
+  let ctx,copy,w;
+  try{
+    let size=pixels?.byteLength,step=VAULT_LIMIT;
+    if(!pixels?.buffer){
+      if(d instanceof HTMLCanvasElement){
+        if(d.isConnected||held.has(d)||d.width*d.height<4096||!ctxOf.has(d))return;
+        ctx=ctxOf.get(d);w=d.width;size=w*d.height*4;
+      }else{
+        if(!((d.naturalWidth||d.width)*(d.naturalHeight||d.height)>=4096)||d instanceof HTMLVideoElement)return;
+        copy=document.createElement("canvas");copy.width=a.w;copy.height=a.h;
+        ctx=copy.getContext("2d");ctx.drawImage(d,0,0,a.w,a.h);w=a.w;size=w*a.h*4;
+      }
+      step=Math.floor(VAULT_LIMIT/(4*w))*4*w;
+      if(!step)return;
+    }
+    const name=SID+"/t"+(++V.n),key=size<=step?name:{base:name,n:size,K:ctx?Uint8ClampedArray:pixels.constructor};
+    for(let i=0,at=0;at<size;at+=step,i++){
+      if(V.readOnly||!V.db||!current())return;
+      const end=Math.min(at+step,size);
+      const bytes=ctx?ctx.getImageData(0,at/(4*w),w,(end-at)/(4*w)).data:
+        at===0&&end===pixels.buffer.byteLength?pixels:pixels.slice(at,end);
+      try{
+        await new Promise((resolve,reject)=>{
+          const tx=V.db.transaction("g","readwrite");
+          tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);
+          tx.objectStore("g").put(bytes,pageId(key,i));
+        });
+      }catch(e){stopWrites(e);return;}
+    }
+    V.bytes+=size;return key;
+  }finally{if(copy)copy.width=0;}
+}
 function drop1(r,t,tex,a,key){// 올라간 그림의 원본을 놓는다
   const s=t.source,d=s.data;if(!live(d)||Array.isArray(d)||r.busy||(r.hot||0)>2||(r.n>4))return;
   const b={tex,a,flip:!!t.flipY,rec:r,key};if(t.premultiplyAlpha)return;
@@ -282,7 +330,7 @@ async function refill(cv){
       R0.forEach((v,k)=>{const [o,s]=L[i+k];if(slim.get(o)!==s)return;if(!v||v.length!==s.n||v.constructor!==s.K){V.bad++;return;}if(s.key?.sum&&crc(v)!==s.key.sum)V.bad++;if(s.key)kept0.set(v,s.key);slim.delete(o);s.drop?.();ST.geo-=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,writable:true,value:v});const q=seenA.get(o);if(q){q.at=now();q.hot=0;}V.back++;});}
   }catch(e){V.err=String(e);V.bad++;}
   // 캔버스와 그림
-  if(V.db)try{const load=k=>req(V.db.transaction("g").objectStore("g").get(k));
+  if(V.db)try{const load=k=>readBackup(k,V.db.transaction("g").objectStore("g"));
     for(const w of pics){const c=w.deref(),h=c&&held.get(c);if(!h||!h.key)continue;const v=await load(h.key);if(!v||v.length!==h.w*h.h*4){V.bad++;continue;}if(held.get(c)!==h)continue;h.back=v;thaw(c,"restore");h.b.rec.hot=0;V.back++;}pics.clear();
     for(const q of lazies){
       const o=q.o.deref();
