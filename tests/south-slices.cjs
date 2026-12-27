@@ -3,7 +3,7 @@
 "use strict";
 const assert=require("node:assert/strict");
 (async()=>{
-  const ids=["57","57-1","126","127","81","vet-center"];
+  const ids=["57","57-1","126","127","81","vet-center","137-2","906","150","936","83","125"];
   const w=await require("./_campus.cjs")({low:true,query:"gfx=low&zs="+ids.join(","),
     roadsSource:"window.Roads={ready:true,groundHeight:window.__g.hAt};"});
   const T=w.THREE,g=w.__g;
