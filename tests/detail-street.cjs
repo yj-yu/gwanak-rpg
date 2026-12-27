@@ -16,14 +16,15 @@ function setupYard(w,after,make){
   const snip=(a,b)=>{
     const x=assets.indexOf(a),y=assets.indexOf(b,x+1);assert(x>=0&&y>x,a);return assets.slice(x,y);
   };
-  new Function("window","THREE","setTimeout","make",
+  new Function("window","THREE","setTimeout","make","setInterval","clearInterval",
     assets.slice(a,b)+
     "const API=window.ASSETS,G=window.__g,PROPS=window.StreetProps;"+
+    snip("const NEAR_PROP=","function boxShelter(")+
     snip("function benchGeo(","/* ───────── 고양이")+
     snip("function vendGeo(","function polyline(")+
     snip("// Select a site","// 76동의")+
     "if(make){API.furnitureReady=false;placeFurniture(G);}"
-  )(w,T,after,make);
+  )(w,T,after,make,w.setInterval,w.clearInterval);
 }
 function scene(options={}){
   const {late=false,fallback=false}=options;
@@ -279,4 +280,46 @@ assert(!lots.API.isRoad,"keep traffic and navigation independent");
   }
   assert(cup.list[2][0]>1e5,"no pickup at discarded bench");
 }
-console.log("PASS furniture swaps, pickups, signs, banners, kerb clearance, boarding space and delayed pavement");
+// Exercise both distance levels with the actual street geometries and a
+// ninth unrelated instanced object sharing the same material.
+{
+  const stops=new Map(),w={THREE:T,__isMobile:true,Roads:{ready:true}};
+  let seq=0;w.setInterval=fn=>{stops.set(++seq,fn);return seq;};
+  w.clearInterval=k=>stops.delete(k);
+  new Function("window","location","navigator",read("street-props.js"))(w,{search:"?gfx=low"},{});
+  const row=x=>({x,z:35,nx:0,nz:1});
+  const A=w.ASSETS={spots:{},propDoor:(_,b)=>b,_lib:{}};
+  const G=w.__g={scene:new T.Scene(),NAMED:[row(0),row(100)],FOODS:[row(22)],LECTS:[row(52)],
+    standingHeight:()=>3,buildingAt:()=>false,camera:new T.PerspectiveCamera()};
+  G.camera.position.set(0,3,38);
+  setupYard(w,()=>assert.fail("roads already ready"),true);
+  const pairs=G.scene.children.slice();
+  assert.equal(pairs.length,8);
+  assert.equal(stops.size,1,"one shared distance update for four sets");
+  assert.equal(pairs[0].count,1);assert.equal(pairs[1].count,1);
+  G.camera.position.x=810;for(const step of stops.values())step();
+  assert(pairs.every(o=>o.count===0));
+  G.camera.position.x=0;for(const step of stops.values())step();
+  assert(pairs[0].count===1&&pairs[1].count===1);
+  let released=0,materials=0,buffers=0;
+  for(const o of pairs){
+    o.geometry.addEventListener("dispose",()=>released++);
+    o.addEventListener("dispose",()=>buffers++);
+    o.material.addEventListener("dispose",()=>materials++);
+  }
+  const other=new T.InstancedMesh(new T.BoxGeometry(),w.StreetProps.material,1);
+  other.userData.__pfDone=1;G.scene.add(other);
+  const yard=read("kit-yard.js"),i=yard.indexOf("function cups("),j=yard.indexOf("  // details.js:",i);
+  const swap=new Function("A","G","T","window","SET","flip",
+    "const {hypot,atan2,PI}=Math,H=G.standingHeight,hash=()=>0,rack=()=>{},done=()=>{},ST={swap:{}};"+
+    "const seat=(x,z)=>[x,z],veil=o=>o.visible=false;"+yard.slice(i,j)+"}\nreturn swapAssets();");
+  const stage=A.initialFurniture;
+  let commit;
+  for(const step of swap(A,G,T,w,quiet,f=>commit=f))assert.equal(stops.size,1);
+  assert.equal(released,0);
+  commit();stage.retire();
+  assert.deepEqual([stops.size,released,buffers,materials],[0,8,8,0],"stop and dispose only the replaced objects, exactly once");
+  assert.equal(A.initialFurniture,null);
+  assert.equal(G.scene.children.length,1);assert.equal(G.scene.children[0],other);
+}
+console.log("PASS furniture lifetime, swaps, pickups, signs, banners, kerb clearance, boarding space and delayed pavement");

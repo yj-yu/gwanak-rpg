@@ -299,16 +299,44 @@ function mountShelters(scene,anchors){
 }
 // 가까운 소품만 이음새까지 있는 모양으로, 나머지는 원래의 싼 모양으로 그린다.
 const NEAR_PROP=45,FAR_PROP=360;
-function nearFar(scene,G,near,far,rows){
-  const mk=(geo,mat)=>{const im=new T.InstancedMesh(geo,mat,Math.max(1,rows.length));im.castShadow=true;im.receiveShadow=true;im.userData.__pfDone=1;scene.add(im);return im;};
-  const A=mk(near,PROPS.material),B=mk(far,MAT);let at=null;
-  const pack=()=>{
-    const c=G.camera?.position;if(!c||at&&Math.hypot(c.x-at[0],c.z-at[1])<8)return;at=[c.x,c.z];
-    let a=0,b=0;
-    for(const m of rows){const d=Math.hypot(m.elements[12]-c.x,m.elements[14]-c.z);if(d<NEAR_PROP)A.setMatrixAt(a++,m);else if(d<FAR_PROP)B.setMatrixAt(b++,m);}
-    for(const [im,n] of [[A,a],[B,b]]){im.count=n;im.visible=n>0;im.instanceMatrix.needsUpdate=true;im.boundingSphere=null;}
+function nearFar(scene,G,near,far,rows,pairs){
+  const mk=(geo,mat)=>{
+    const im=new T.InstancedMesh(geo,mat,Math.max(1,rows.length));
+    im.castShadow=true;im.receiveShadow=true;im.userData.__pfDone=1;
+    im.count=0;pairs.push(im);scene.add(im);return im;
   };
-  A.count=B.count=0;pack();setInterval(pack,700);
+  const A=mk(near,PROPS.material),B=mk(far,MAT);
+  let lastX=NaN,lastZ=NaN;
+  function update(im,n){
+    im.count=n;im.visible=n>0;im.instanceMatrix.needsUpdate=true;im.boundingSphere=null;
+  }
+  function pack(){
+    const c=G.camera?.position;if(!c)return;
+    const dx=c.x-lastX,dz=c.z-lastZ;
+    if(dx*dx+dz*dz<64)return;
+    lastX=c.x;lastZ=c.z;
+    let a=0,b=0;
+    for(const m of rows){
+      const x=m.elements[12]-lastX,z=m.elements[14]-lastZ,d=x*x+z*z;
+      if(d<NEAR_PROP*NEAR_PROP)A.setMatrixAt(a++,m);
+      else if(d<FAR_PROP*FAR_PROP)B.setMatrixAt(b++,m);
+    }
+    update(A,a);update(B,b);
+  }
+  pack();return pack;
+}
+// These eight objects own their instance buffers and geometry. Their
+// materials remain in use by other street furniture and by people.
+function trackFurniture(pairs,updates){
+  const timer=setInterval(()=>{for(const pack of updates)pack();},700);
+  const stage=API.initialFurniture={pairs,retire(){
+    if(API.initialFurniture!==stage)return;
+    API.initialFurniture=null;clearInterval(timer);updates.length=0;
+    for(const o of pairs){
+      o.removeFromParent();o.dispose();o.geometry.dispose();
+    }
+    pairs.length=0;
+  }};
 }
 function boxShelter(){const p=[],F="#5d6b75",R="#2f7d4f";
   for(const x of [-1.8,1.8])p.push(box(F,x,1.25,-0.6,0.12,2.5,0.12),box(F,x,1.25,0.6,0.12,2.5,0.12));
@@ -533,7 +561,7 @@ API.propSites=propSites;
 function placeFurniture(G){
   const R=window.Roads;
   if(R&&!R.ready&&!R.off&&!R.error)return setTimeout(()=>placeFurniture(G),400);
-  const {place}=propSites(G),SP=API.spots;
+  const {place}=propSites(G),SP=API.spots,pairs=[],updates=[];
   const M=new T.Matrix4();
   function site(list,key,forward,side,geo,near){
     const [r,w,d]=FOOTPRINT[key],rows=SP[key]=[];
@@ -558,7 +586,7 @@ function placeFurniture(G){
       if(q)rows.push([q[0],q[1],yaw,i]);
     }
     const matrix=([x,z,a])=>M.makeRotationY(a).setPosition(x,G.standingHeight(x,z),z);
-    if(near)nearFar(G.scene,G,near(),geo,rows.map(l=>matrix(l).clone()));
+    if(near)updates.push(nearFar(G.scene,G,near(),geo,rows.map(l=>matrix(l).clone()),pairs));
     else{
       const im=new T.InstancedMesh(geo,MAT,Math.max(1,rows.length));
       rows.forEach((l,i)=>im.setMatrixAt(i,matrix(l)));
@@ -573,6 +601,7 @@ function placeFurniture(G){
   const racks=site([...(G.LECTS||[]).slice(0,40),...dorm],"rack",5,-4,rack,PROPS?.rackBikes);
   const bins=site(named,"bin",4,4.6,binGeo(),PROPS?.shapes.bins);
   API.stats={...API.stats,benches,vend,racks,bins};
+  if(updates.length)trackFurniture(pairs,updates);
   API.furnitureReady=true;
 }
 

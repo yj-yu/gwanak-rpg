@@ -256,7 +256,8 @@ function moveSpots(rows){
 }
 // assets.js: 이름 있는 건물 앞 벤치, 자판기, 거치대, 분리수거함. 메시에 이름이 없어 놓인 차례(가까운 모양과 먼 모양 한 쌍씩)로 알아본다
 function* swapAssets(){
-  const S=A.spots||{},LM=A._lib?.MAT,SM=window.StreetProps?.material,pairs=G.scene.children.filter(o=>o.isInstancedMesh&&!o.name&&o.userData.__pfDone&&(o.material===SM||o.material===LM));
+  const stage=A.initialFurniture;
+  const S=A.spots||{},LM=A._lib?.MAT,SM=window.StreetProps?.material,pairs=stage?.pairs||G.scene.children.filter(o=>o.isInstancedMesh&&!o.name&&o.userData.__pfDone&&(o.material===SM||o.material===LM));
   const row=(list,f,s,p)=>{const o=[];for(const b of list){const d=A.propDoor(G,b);if(!d)continue;const x=d.x+d.nx*f+d.nz*s,z=d.z+d.nz*f-d.nx*s;if(!G.buildingAt(x,z,p))o.push([x,z,atan2(d.nx,d.nz)]);}return o;};
   if(pairs.length===8&&S.vend&&S.bin){
     const benches=S.bench||row((G.NAMED||[]).slice(0,80),4,3,.8);yield;const racks=S.rack||row([...(G.LECTS||[]).slice(0,40),...(G.DORMS||[])],5,-4,.6);yield;
@@ -277,7 +278,10 @@ function* swapAssets(){
       const s=seat(q[0],q[1],1.7);other.push([q,s]);
       if(s)rack(s[0],s[1],q[2]+PI,{n:4,fill:.45+hash(q[0],q[1])*.35});yield;
     }
-    flip(()=>{cups(seats);moveSpots(seats);moveSpots(other);pairs.forEach(veil);});
+    flip(()=>{
+      cups(seats);moveSpots(seats);moveSpots(other);
+      if(stage)stage.retire();else pairs.forEach(veil);
+    });
     done("assets",S.vend.length+S.bin.length+benches.length+racks.length);
   }else ST.swap.assets="skip "+pairs.length;
   // details.js: 크기로 알아본다
