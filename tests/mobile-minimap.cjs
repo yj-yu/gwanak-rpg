@@ -37,7 +37,7 @@ const source = [
         const P={x:-730,z:1050,quests:[]}, B=D.b, npcs=[], buses=[], miniTrails=new Map();
         const camYaw=0, fallsMapWater=null, clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
         ${source}
-        return {P,B,npcs,buses,drawMini,mini,mc,tex,tc,groundTex};
+        return {P,B,npcs,buses,drawMini,mini,mc,tex,tc,groundTex,miniGround};
       `)({bounds,campus,b});
       const {P,B,npcs,buses,drawMini,mini,mc,tex,tc,groundTex} = fixture;
       tc.fillStyle='#81a36e';tc.fillRect(0,0,tex.width,tex.height);
@@ -71,7 +71,9 @@ const source = [
       B.pop();drawMini();
       mini.width=220;drawMini();
       mini.hidden=true;P.z+=800;drawMini();
-      return {source:dims(tex),ground:dims(groundTex.image),wide:dims(wide),copy:dims(copy.image),
+      const hidden=paints;
+      mini.hidden=false;groundTex.needsUpdate=true;drawMini();drawMini();
+      return {hidden,shared:fixture.miniGround().c===tex,source:dims(tex),ground:dims(groundTex.image),wide:dims(wide),copy:dims(copy.image),
         terrain,markers,walk,teleported,added,paints};
     },{source,bounds,campus,b});
     assert.deepEqual(result.source,[741,1024]);
@@ -83,7 +85,9 @@ const source = [
     assert.deepEqual(result.walk,[1,[27,39,51]]);
     assert.equal(result.teleported,2);
     assert.deepEqual(result.added,[107,90,64]);
-    assert.equal(result.paints,5);
+    assert.equal(result.hidden,5);
+    assert.equal(result.paints,6);
+    assert.equal(result.shared,true);
     console.log('Mobile terrain, texture sources, minimap cache and live markers passed.');
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});
