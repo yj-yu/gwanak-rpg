@@ -759,8 +759,29 @@ async function startPacking(){
     packOK=false;console.warn("[mem-diet]",e);
   }
 }
+// Three rebuilds its render lists and texture cache after a loss, but
+// the old caches still listen for disposal on the CPU objects. A timed
+// label can otherwise delete a texture belonging to a previous device.
+// Only detach a renderer callback we can identify on an uploaded resource.
+// Do not dispatch dispose on a resource shared with a second renderer.
+function retireTextures(renderer,records){
+  let dispose;
+  for(const {t} of records){
+    const tex=t.deref(),ls=tex?._listeners?.dispose;
+    if(ls?.length===1&&renderer.properties.get(tex).__webglInit){dispose=ls[0];break;}
+  }
+  for(const {t} of records){
+    const tex=t.deref();
+    if(!tex||!tex._listeners?.dispose?.length)continue;
+    const prop=renderer.properties.get(tex);
+    if(!prop.__webglInit)continue;
+    if(dispose)tex.removeEventListener("dispose",dispose);
+    renderer.properties.remove(tex);
+  }
+}
 function start(){
   G=window.__g;R=G?.renderer;if(!R||!G.scene)return false;gl=R.getContext();if(!(gl instanceof WebGL2RenderingContext)){API.off=true;return true;}
+  R.domElement.addEventListener("webglcontextlost",()=>retireTextures(R,recs));
   if(on("geo")||on("canvas"))openV().catch(e=>{V.err=String(e);}).finally(()=>{V.open=false;});else V.open=false;
   if(on("tex")||on("canvas")){
     const s=document.createElement("script");s.src="tex-pack.js"+(API.v||"");
