@@ -232,7 +232,7 @@ function small(c,x,z,r,nearRoad){
     if(fernly&&m<.46&&(season<3||m<.14)){id="fern";o.s=.55+.7*r();o.c=leafC(FERN,r(),r());o.tilt=slope(x,z,.35);}
     else if(m<lit){id="leaf-pile";const k=rim?.45:.6;o.s=[k+.7*r(),.7+.7*r(),k+.7*r()];o.c=leafC(LEAFY,r(),r());o.tilt=slope(x,z,1);}
     else if(m<lit+.12){id="twigs";fam="nature";o.s=.6+.6*r();o.tilt=slope(x,z,1);far*=.62;}
-    else if(m<lit+.22){const s=.12+.26*r()**2,[k,g]=rockFor(s,"forest",r());c.put("nature",k,x,gy(x,z)-s*.10,z,{yaw,s:g,far,age:.5});return;}
+    else if(m<lit+.22){if(R.nearAsphalt?.(x,z))return;const s=.12+.26*r()**2,[k,g]=rockFor(s,"forest",r());c.put("nature",k,x,gy(x,z)-s*.10,z,{yaw,s:g,far,age:.5});return;}
     else if(m<lit+.25){id="pebbles";fam="nature";o.s=.6+.6*r();o.tilt=slope(x,z,1);far*=.7;}
     else if(m<lit+.28){id=r()<.5?"branch-a":"branch-b";fam="nature";o.s=.6+.5*r();o.tilt=slope(x,z,1);far*=.8;}
     else if(m<lit+(rim?.44:.36)){id=rim&&r()<.5?(r()<.5?"turf-a":"turf-b"):"meadow";o.s=id==="meadow"?[.75,.45+.55*r(),.75]:.8+.5*r();o.c=lawnC();}
@@ -246,7 +246,7 @@ function small(c,x,z,r,nearRoad){
     else if(q<(edge?.39:.11)+.065&&zt===3){id=r()<.6?"weed":"meadow";if(season===3&&id==="weed")return;o.s=.6+.5*r();o.c=lawnC();}
     else if(season>1&&q>1-(edge?.09:.022)){id="leaf-pile";o.s=[.45+.6*r(),.6+.5*r(),.45+.6*r()];o.c=leafC(LEAFY,r(),r());o.tilt=slope(x,z,1);}
   }
-  if(!id||G.buildingAt(x,z,.2))return;o.far=far;c.put(fam,id,x,gy(x,z)+lift(x,z)-.012,z,o);
+  if(!id||G.buildingAt(x,z,.2)||R.nearAsphalt?.(x,z))return;o.far=far;c.put(fam,id,x,gy(x,z)+lift(x,z)-.012,z,o);
 }
 // 건물 밑둥: 벽선을 따라 드문드문. 벽 바깥이 흙이거나 잔디인 곳만
 function* feet(c,x0,z0,x1,z1){const seen=new Set();

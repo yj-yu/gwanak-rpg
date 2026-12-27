@@ -3370,6 +3370,16 @@ API.isCrosswalk=(x,z)=>!!(ras(x,z)&8);
 API.trafficCalming=()=>Array.from(bumps,([c,features])=>features.map(b=>({id:b.id,type:b.type,x:at(c,b.s).x,z:at(c,b.s).z}))).flat();
 API.crossings=()=>CW.map(o=>({x:o.x,z:o.z,dir:[o.tx,o.tz],width:o.w,length:o.h*2*Math.hypot(1,o.skew),src:o.src,site:o.site,signal:!!o.sig,id:o.id,markings:o.markings,tactile:o.tactile,banks:[across(o,-o.h),across(o,o.h)]}));
 API.roadAt=(x,z)=>{const n=nearestSample(x,z,20);if(!n||n.d>n.a.h+0.5)return null;const p=at(n.c,n.s),nl=Math.hypot(p.nx,p.nz)||1;return {half:n.a.h,lanes:n.a.lanes,oneway:n.a.one?n.a.ow:0,major:n.a.major,type:n.a.t,side:n.side,dist:n.d,nx:p.nx/nl,nz:p.nz/nl,tx:p.tx,tz:p.tz};};
+// 작은 풀과 돌은 중심점이 포장 경계에 걸친다. 인접한 칸에 포장이 있을 때만
+// 실제 도로 폭과 밑동의 여유를 확인한다. 주행과 보행 판정에는 쓰지 않는다.
+API.nearAsphalt=(x,z)=>{
+  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
+    if(!(ras(x+i,z+j)&1))continue;
+    const n=nearestSample(x,z,20);
+    return !!n&&n.d<=n.a.h+.6;
+  }
+  return false;
+};
 // 진행 방향(a→b) 기준 오른쪽 차로 가운데까지의 거리(m). lane=0 바깥(연석 쪽) 차로, 1 그 안쪽…
 // bay 는 오른쪽, other 는 왼쪽 턱에 붙은 주차 칸(답사 자료 bays)의 폭
 function laneCentre(a,lane=0,bay=0,other=0){
