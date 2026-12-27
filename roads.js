@@ -1143,6 +1143,13 @@ for(const R of RUNS){
 function* settleCrossfalls(){
   if(!sections)return;
   const vertices=new Map(),constraints=[],carriageways=[],sidewalks=[],fixedAxes=[];
+  function touchesApron(x,z){
+    for(let i=0;i<aprons.length;i++){
+      const p=aprons[i];
+      if(Math.abs(x-p.cx)<=p.r&&Math.abs(z-p.cz)<=p.r&&p.distance(x,z)<.25)return true;
+    }
+    return false;
+  }
   function point(x,z){
     if(x<=X0||x>=X1||z<=Z0||z>=Z1)return {fixed:gH(x,z),terms:[]};
     const {nx,cw,ch,tiles}=sections,i=Math.floor((x-X0)/cw),j=Math.floor((z-Z0)/ch);
@@ -1165,7 +1172,7 @@ function* settleCrossfalls(){
           if(!shared.boundary)for(let k=0;k<shared.n;k++)stores.push([shared.levels[k],shared.indices[k]]);
         }
         const locked=!stores.length||px<=X0+.01||px>=X1-.01||pz<=Z0+.01||pz>=Z1-.01||
-          aprons.some(({distance})=>distance(px,pz)<.25);
+          touchesApron(px,pz);
         const h=gH(px,pz);vertex={h,original:h,locked,stores};vertices.set(key,vertex);
       }
       if(vertex.locked)fixed+=vertex.h*w;else terms.push([vertex,w]);
