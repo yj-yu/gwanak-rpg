@@ -2323,13 +2323,20 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0)
   const base=i=>ground[i]??(ground[i]=height(P[i*3],P[i*3+2]));
   function divide(a,b,t){
     if(a>b)return divide(b,a,1-t);
-    const key=a*16777216+b,splits=shared.get(key);
-    if(splits)for(const cut of splits)if(Math.abs(cut.t-t)<1e-7)return cut.i;
+    const key=a*16777216+b;
+    // Most edges have exactly one cut. Keep ties in insertion order.
+    let tail=shared.get(key);
+    while(tail){
+      if(Math.abs(tail.t-t)<1e-7)return tail.i;
+      if(!tail.next)break;
+      tail=tail.next;
+    }
     const i=P.length/3;
     for(const [arr,n] of streams)
       for(let j=0;j<n;j++)arr.push(arr[a*n+j]+t*(arr[b*n+j]-arr[a*n+j]));
     P[3*i+1]+=base(i)-(base(a)+(base(b)-base(a))*t);
-    if(splits)splits.push({t,i});else shared.set(key,[{t,i}]);
+    const cut={t,i,next:null};
+    if(tail)tail.next=cut;else shared.set(key,cut);
     return i;
   }
   const cellX=(X1-X0)/GP.widthSegments,cellZ=(Z1-Z0)/GP.heightSegments;
@@ -2380,9 +2387,83 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0)
     let p=a,q=b;while(q){const r=p%q;p=q;q=r;}
     return a/p*b;
   }
+  // These helpers and the three starting indices belong to this builder.
+  // A face finishes synchronously before the generator can start the next.
+  let cw,ch,seam;
+  const face=[0,0,0];
+  const u=i=>(P[i*3]-X0)/cw,v=i=>(P[i*3+2]-Z0)/ch,diagonal=i=>u(i)+v(i);
+  const axes=[u,v,diagonal];
+  function edge(x,z,dx,dz,fromY,dy,u,v,du,dv,epsilon){
+    for(let axis=0;axis<3;axis++){
+      const from=axis===0?u:axis===1?v:u+v,delta=axis===0?du:axis===1?dv:du+dv;
+      const end=from+delta,max=Math.max(from,end)-1e-7;
+      for(let line=Math.ceil(Math.min(from,end)+1e-7);line<max;line++){
+        const t=(line-from)/delta;
+        if(Math.abs(height(x+t*dx,z+t*dz)-fromY-t*dy)>epsilon)return false;
+      }
+    }
+    return true;
+  }
+  // Each terrain triangle is planar. The maximum height error of a candidate
+  // face occurs at a terrain vertex inside it or where its edges cross a
+  // grid line. Only split the part of the pavement that actually bends.
+  function fits(a,b,c,epsilon){
+    const ax=P[a*3],az=P[a*3+2],bx=P[b*3],bz=P[b*3+2],cx=P[c*3],cz=P[c*3+2];
+    const au=(ax-X0)/cw,av=(az-Z0)/ch,bu=(bx-X0)/cw,bv=(bz-Z0)/ch,cu=(cx-X0)/cw,cv=(cz-Z0)/ch;
+    const det=(bx-ax)*(cz-az)-(bz-az)*(cx-ax);
+    const ah=base(a),bh=base(b),chh=base(c);
+    if(seam&&Math.abs(height((ax+bx+cx)/3,(az+bz+cz)/3)-(ah+bh+chh)/3)>epsilon)return false;
+    if(Math.abs(det)>1e-7){
+      const u1=Math.floor(Math.max(au,bu,cu)),v1=Math.floor(Math.max(av,bv,cv)),u0=Math.ceil(Math.min(au,bu,cu));
+      for(let j=Math.ceil(Math.min(av,bv,cv));j<=v1;j++)for(let i=u0;i<=u1;i++){
+        const x=X0+i*cw,z=Z0+j*ch,wb=((x-ax)*(cz-az)-(z-az)*(cx-ax))/det;
+        const wc=((bx-ax)*(z-az)-(bz-az)*(x-ax))/det,wa=1-wb-wc;
+        if(wa>0&&wb>0&&wc>0&&Math.abs(height(x,z)-wa*ah-wb*bh-wc*chh)>epsilon)return false;
+      }
+    }
+    return edge(ax,az,bx-ax,bz-az,ah,bh-ah,au,av,bu-au,bv-av,epsilon)&&
+      edge(bx,bz,cx-bx,cz-bz,bh,chh-bh,bu,bv,cu-bu,cv-bv,epsilon)&&
+      edge(cx,cz,ax-cx,az-cz,chh,ah-chh,cu,cv,au-cu,av-cv,epsilon);
+  }
+  function refine(poly,check){
+    if(check){
+      let flat=true;
+      for(let j=1;j+1<poly.length;j++)if(!fits(poly[0],poly[j],poly[j+1],Math.min(.009,tolerance))){flat=false;break;}
+      if(flat){emit(poly);return;}
+    }
+    let best=0,cut=0,coord;
+    for(const axis of axes){
+      let lo=Infinity,hi=-Infinity;
+      for(const i of poly){const x=axis(i);lo=Math.min(x,lo);hi=Math.max(x,hi);}
+      const first=Math.ceil(lo+1e-7),last=Math.floor(hi-1e-7),lines=last-first+1;
+      if(lines>best){best=lines;coord=axis;cut=Math.floor((first+last)/2);}
+    }
+    if(!best){emit(poly);return;}
+    const left=[],right=[];
+    let previous=poly[poly.length-1],d=coord(previous)-cut;
+    for(const i of poly){
+      const e=coord(i)-cut;
+      if((d>1e-7&&e< -1e-7)||(d< -1e-7&&e>1e-7)){
+        const q=divide(previous,i,d/(d-e));left.push(q);right.push(q);
+      }
+      if(e<=1e-7)left.push(i);
+      if(e>=-1e-7)right.push(i);
+      previous=i;d=e;
+    }
+    if(left.length>=3)refine(left,true);
+    if(right.length>=3)refine(right,true);
+  }
+  function emit(poly){
+    for(let j=1;j+1<poly.length;j++){
+      const a=poly[0],b=poly[j],c=poly[j+1];
+      if(!seam){indices.push(a,b,c);continue;}
+      const x=(P[a*3]+P[b*3]+P[c*3])/3,z=(P[a*3+2]+P[b*3+2]+P[c*3+2])/3;
+      indices.push(sideVertex(a,x,z),sideVertex(b,x,z),sideVertex(c,x,z));
+    }
+  }
   for(let k=start;k<count;k+=3){
     if((k-start)%24===0)yield;
-    const a=mesh.i[k],b=mesh.i[k+1],c=mesh.i[k+2],face=[a,b,c];
+    const a=mesh.i[k],b=mesh.i[k+1],c=mesh.i[k+2];
     const xmin=Math.min(P[a*3],P[b*3],P[c*3]),xmax=Math.max(P[a*3],P[b*3],P[c*3]);
     const zmin=Math.min(P[a*3+2],P[b*3+2],P[c*3+2]),zmax=Math.max(P[a*3+2],P[b*3+2],P[c*3+2]);
     if(xmax<X0||xmin>X1||zmax<Z0||zmin>Z1){indices.push(a,b,c);continue;}
@@ -2390,80 +2471,12 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0)
     const i1=Math.min(nx-1,Math.floor((xmax-X0)/cellX)),j1=Math.min(nz-1,Math.floor((zmax-Z0)/cellZ));
     for(let j=Math.max(0,Math.floor((zmin-Z0)/cellZ));j<=j1;j++)
       for(let i=Math.max(0,Math.floor((xmin-X0)/cellX));i<=i1;i++)scale=commonScale(scale,cellScale(i,j));
-    const cw=cellX/scale,ch=cellZ/scale;
-    const seam=Math.ceil((xmin-X0)/cellX-1e-7)<=(xmax-X0)/cellX+1e-7||
+    cw=cellX/scale;ch=cellZ/scale;
+    seam=Math.ceil((xmin-X0)/cellX-1e-7)<=(xmax-X0)/cellX+1e-7||
       Math.ceil((zmin-Z0)/cellZ-1e-7)<=(zmax-Z0)/cellZ+1e-7;
-    const u=i=>(P[i*3]-X0)/cw,v=i=>(P[i*3+2]-Z0)/ch,diagonal=i=>u(i)+v(i);
-    // Each terrain triangle is planar. The maximum height error of a candidate
-    // face occurs at a terrain vertex inside it or where its edges cross a
-    // grid line. Only split the part of the pavement that actually bends.
-    function fits(a,b,c,epsilon){
-      const ax=P[a*3],az=P[a*3+2],bx=P[b*3],bz=P[b*3+2],cx=P[c*3],cz=P[c*3+2];
-      const au=(ax-X0)/cw,av=(az-Z0)/ch,bu=(bx-X0)/cw,bv=(bz-Z0)/ch,cu=(cx-X0)/cw,cv=(cz-Z0)/ch;
-      const det=(bx-ax)*(cz-az)-(bz-az)*(cx-ax);
-      const ah=base(a),bh=base(b),chh=base(c);
-      if(seam&&Math.abs(height((ax+bx+cx)/3,(az+bz+cz)/3)-(ah+bh+chh)/3)>epsilon)return false;
-      if(Math.abs(det)>1e-7){
-        const u1=Math.floor(Math.max(au,bu,cu)),v1=Math.floor(Math.max(av,bv,cv)),u0=Math.ceil(Math.min(au,bu,cu));
-        for(let j=Math.ceil(Math.min(av,bv,cv));j<=v1;j++)for(let i=u0;i<=u1;i++){
-          const x=X0+i*cw,z=Z0+j*ch,wb=((x-ax)*(cz-az)-(z-az)*(cx-ax))/det;
-          const wc=((bx-ax)*(z-az)-(bz-az)*(x-ax))/det,wa=1-wb-wc;
-          if(wa>0&&wb>0&&wc>0&&Math.abs(height(x,z)-wa*ah-wb*bh-wc*chh)>epsilon)return false;
-        }
-      }
-      function edge(x,z,dx,dz,fromY,dy,u,v,du,dv){
-        for(let axis=0;axis<3;axis++){
-          const from=axis===0?u:axis===1?v:u+v,delta=axis===0?du:axis===1?dv:du+dv;
-          const end=from+delta,max=Math.max(from,end)-1e-7;
-          for(let line=Math.ceil(Math.min(from,end)+1e-7);line<max;line++){
-            const t=(line-from)/delta;
-            if(Math.abs(height(x+t*dx,z+t*dz)-fromY-t*dy)>epsilon)return false;
-          }
-        }
-        return true;
-      }
-      return edge(ax,az,bx-ax,bz-az,ah,bh-ah,au,av,bu-au,bv-av)&&
-        edge(bx,bz,cx-bx,cz-bz,bh,chh-bh,bu,bv,cu-bu,cv-bv)&&
-        edge(cx,cz,ax-cx,az-cz,chh,ah-chh,cu,cv,au-cu,av-cv);
-    }
-    if(fits(a,b,c,tolerance)){emit(face);continue;}
-    function refine(poly,check){
-      if(check){
-        let flat=true;
-        for(let j=1;j+1<poly.length;j++)if(!fits(poly[0],poly[j],poly[j+1],Math.min(.009,tolerance))){flat=false;break;}
-        if(flat){emit(poly);return;}
-      }
-      let best=0,cut=0,coord;
-      for(const axis of [u,v,diagonal]){
-        let lo=Infinity,hi=-Infinity;
-        for(const i of poly){const x=axis(i);lo=Math.min(x,lo);hi=Math.max(x,hi);}
-        const first=Math.ceil(lo+1e-7),last=Math.floor(hi-1e-7),lines=last-first+1;
-        if(lines>best){best=lines;coord=axis;cut=Math.floor((first+last)/2);}
-      }
-      if(!best){emit(poly);return;}
-      const left=[],right=[];
-      let previous=poly[poly.length-1],d=coord(previous)-cut;
-      for(const i of poly){
-        const e=coord(i)-cut;
-        if((d>1e-7&&e< -1e-7)||(d< -1e-7&&e>1e-7)){
-          const q=divide(previous,i,d/(d-e));left.push(q);right.push(q);
-        }
-        if(e<=1e-7)left.push(i);
-        if(e>=-1e-7)right.push(i);
-        previous=i;d=e;
-      }
-      if(left.length>=3)refine(left,true);
-      if(right.length>=3)refine(right,true);
-    }
-    function emit(poly){
-      for(let j=1;j+1<poly.length;j++){
-        const a=poly[0],b=poly[j],c=poly[j+1];
-        if(!seam){indices.push(a,b,c);continue;}
-        const x=(P[a*3]+P[b*3]+P[c*3])/3,z=(P[a*3+2]+P[b*3+2]+P[c*3+2])/3;
-        indices.push(sideVertex(a,x,z),sideVertex(b,x,z),sideVertex(c,x,z));
-      }
-    }
-    refine(face,false);
+    face[0]=a;face[1]=b;face[2]=c;
+    if(fits(a,b,c,tolerance))emit(face);
+    else refine(face,false);
   }
   for(let k=count;k<mesh.i.length;k++)indices.push(mesh.i[k]);
   mesh.i=indices;
