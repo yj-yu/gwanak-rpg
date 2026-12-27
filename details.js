@@ -334,7 +334,19 @@ const SEA={cur:null,trees:null,stats:{}};A.season=SEA;
     cyl("#c0392b",0,1.66,0,0.33,0.12),box("#c0392b",0.18,1.5,0.24,0.12,0.32,0.05,0.2),cyl("#2f6db3",0,2.28,0,0.22,0.24),cyl("#2f6db3",0,2.17,0,0.32,0.04),
     box("#6b4f36",-0.62,1.45,0,0.6,0.05,0.05,0,0,0.5),box("#6b4f36",0.62,1.45,0,0.6,0.05,0.05,0,0,-0.5)]);
   const SN=[];for(const d of doorsOf([...DORMS.slice(0,4),G.SU,G.LIB].filter(Boolean))){const [x,z]=at(d,4.5,-3);if(free(x,z,0.6))SN.push([x,z,Math.atan2(d.nx,d.nz)]);}
-  const sim=new T.InstancedMesh(snowGeo,MAT,Math.max(1,SN.length));sim.count=SN.length;sim.castShadow=true;sim.visible=false;SN.forEach((l,i)=>{Q.setFromAxisAngle(Y,l[2]);M.compose(V.set(l[0],G.hAt(l[0],l[1]),l[1]),Q,ONE);sim.setMatrixAt(i,M);});scene.add(sim);SP.snowman=SN;
+  yield* settle(SN,.92);
+  snowGeo.computeBoundingBox();
+  const foot=snowGeo.boundingBox.min.y;
+  const sim=new T.InstancedMesh(snowGeo,MAT,Math.max(1,SN.length));
+  sim.count=SN.length;sim.castShadow=true;sim.visible=false;
+  // The winter action reads the same coordinates. Do not move just the mesh in a later sweep.
+  sim.name="detail-snowmen";sim.userData.__pfDone=1;
+  SN.forEach(([x,z,yaw],i)=>{
+    Q.setFromAxisAngle(Y,yaw);
+    M.compose(V.set(x,G.standingHeight(x,z)-foot,z),Q,ONE);
+    sim.setMatrixAt(i,M);
+  });
+  scene.add(sim);SP.snowman=SN;
   const PAL={spring:["#f8e1e8","#f4d2dc","#fbeef1","#efc6d3"],autumn:["#e2742b","#c9471f","#f0b32f","#a8551e","#d98c2b"],winter:["#ffffff","#f3f7fb","#e9f0f6"]};
   const snap=m=>{if(!m)return null;if(!m.userData.seaOrig||m.userData.seaGeo!==m.geometry.uuid){m.userData.seaOrig=m.instanceColor.array.slice();m.userData.seaGeo=m.geometry.uuid;}return m.userData.seaOrig;};
   const col=new T.Color(),c2=new T.Color();let hseed=1;const hr=()=>{hseed=(hseed*16807)%2147483647;return hseed/2147483647;};

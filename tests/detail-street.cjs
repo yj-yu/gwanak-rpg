@@ -374,4 +374,40 @@ assert(!lots.API.isRoad,"keep traffic and navigation independent");
     assert.equal(tasks.length,0,"no repeating work");
   }
 }
+// Exercise the winter models and their real menu coordinates, without a renderer.
+function season(custom=()=>{}){
+  const i=detail.indexOf("let kickRows"),j=detail.indexOf("/* 12)"),k=detail.indexOf("let last=",j);
+  assert(i>0&&j>i&&k>j);
+  const source=detail.slice(0,i)+detail.slice(j,k)+"A.details=stats;\n}\n})();";
+  const document={body:{dataset:{season:"winter"}},createElement:()=>({getContext:()=>quiet})};
+  const G={scene:new T.Scene(),hAt:()=>33,standingHeight:(x,z)=>12+x*.047-z*.035,
+    buildingAt:()=>false,DORMS:[{x:3,z:-4.5,nx:0,nz:1},{x:35,z:8,nx:0,nz:1}]};
+  const R={ready:true,isRoad:x=>Math.abs(x)<2.3,isSidewalk:x=>Math.abs(x)<3.2};
+  const A={ready:true,_lib:lib,spots:{},propDoor:(_,d)=>d,_route:{len:240,at:x=>({x,z:0,dx:1,dz:0})}};
+  const w={__g:G,Roads:R,ASSETS:A};
+  custom(w);
+  setupYard(w,()=>{},false);
+  new Function("window","THREE","document","Roads","setInterval","setTimeout","console",source)(
+    w,T,document,w.Roads,()=>{},()=>{},{warn:(k,e)=>{throw e;}});
+  A.season.check();
+  const [mounds,snow]=G.scene.children;
+  return {A,G,R,mounds,snow};
+}
+{
+  const {A,G,R,snow}=season();
+  assert(snow.visible&&snow.count===2);
+  assert.equal(A.spots.snowman.length,snow.count);
+  snow.geometry.computeBoundingBox();
+  const mat=new T.Matrix4(),foot=snow.geometry.boundingBox.min.y;
+  A.spots.snowman.forEach(([x,z],i)=>{
+    assert(!R.isRoad(x,z)&&!R.isSidewalk(x,z),"keep snowmen off the road and pavement");
+    snow.getMatrixAt(i,mat);
+    const e=mat.elements;
+    assert(Math.abs(x-e[12])+Math.abs(z-e[14])<.0001,"interaction and model stay together");
+    assert(Math.abs(e[13]+foot-G.standingHeight(x,z))<.0001,"place the lowest vertex on the graded ground");
+  });
+  assert.equal(snow.userData.__pfDone,1,"no independent relocation after publishing the menu");
+  A.season.apply("summer");assert(!snow.visible);
+  A.season.apply("winter");assert(snow.visible);
+}
 console.log("PASS sliced builds, furniture lifetime, swaps, pickups, signs, banners, kerb clearance, boarding space and delayed pavement");
