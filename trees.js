@@ -20,7 +20,7 @@ const SRC=document.currentScript?.src||location.href,V=(/[?&]v=([^&#]+)/.exec(SR
 const UA=navigator.userAgent||"",PHONE=!!window.__isMobile||/Mobi|Android|iPhone|iPad|iPod/i.test(UA)||/Macintosh/.test(UA)&&navigator.maxTouchPoints>1;
 const lowNow=()=>{if(PHONE)return true;const t=window.Render?.tier||window.GFX?.tier;return t?t==="low"||t==="ultralow":QS.get("gfx")==="low";};
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,mix=(a,b,t)=>a+(b-a)*t,frac=v=>v-Math.floor(v);
-const TW=1024,F=12;
+const TABLE_SHIFT=window.MemDiet?.tableShift||10,TW=1<<TABLE_SHIFT,F=12;
 
 /* ───────── 종과 철 ───────── */
 const SP=["zelkova","cherry","maple","ginkgo","oak","magnolia","willow","plane","pine","fir","metasequoia","redmaple","buckeye","crape","juniper"],NS=SP.length,ID=Object.fromEntries(SP.map((s,i)=>[s,i]));
@@ -86,12 +86,12 @@ vec3 tPos,tNor,tShift;
 vec3 tLift(vec3 p,float b,float c){float t=b+LIFT_UP*(c-b),k=clamp((p.y-b)/(t-b),0.,1.),r=length(p.xz),s=r>.4?(.4+(r-.4)*mix(LIFT_IN,1.,smoothstep(0.,1.,k)))/r:1.;return vec3(p.x*s,p.y>=t||p.y<0.?p.y:p.y<b?p.y*c/b:mix(c,t,k),p.z*s);}
 void treeLoad(){
 #ifdef TREE_MD
-  int first=int(texelFetch(uTo,ivec2((uTb+gl_DrawID)&${TW-1},(uTb+gl_DrawID)>>10),0).r)+gl_InstanceID;
+  int first=int(texelFetch(uTo,ivec2((uTb+gl_DrawID)&${TW-1},(uTb+gl_DrawID)>>${TABLE_SHIFT}),0).r)+gl_InstanceID;
 #else
   int first=uTb+gl_InstanceID;
 #endif
-  int id=int(texelFetch(uTo,ivec2(first&${TW-1},first>>10),0).r)*3;
-  vec4 a=texelFetch(uTi,ivec2(id&${TW-1},id>>10),0),b=texelFetch(uTi,ivec2((id+1)&${TW-1},(id+1)>>10),0),c=texelFetch(uTi,ivec2((id+2)&${TW-1},(id+2)>>10),0);
+  int id=int(texelFetch(uTo,ivec2(first&${TW-1},first>>${TABLE_SHIFT}),0).r)*3;
+  vec4 a=texelFetch(uTi,ivec2(id&${TW-1},id>>${TABLE_SHIFT}),0),b=texelFetch(uTi,ivec2((id+1)&${TW-1},(id+1)>>${TABLE_SHIFT}),0),c=texelFetch(uTi,ivec2((id+2)&${TW-1},(id+2)>>${TABLE_SHIFT}),0);
   int bits=int(round(a.w)),part=bits&63,sp=(bits>>6)&15;float seed=float((bits>>10)&255)/256.;vec4 pt=uPt[part],S=uSp[sp],Q=uSq[sp];
   vec3 k=vec3(c.x,b.w,c.x);vec4 q=vec4(b.xyz,sqrt(max(0.,1.-dot(b.xyz,b.xyz))));
   int w=int(aP.w+.5);bool leaf=(w&1)==1;float order=float((w>>3)&255)/255.;vec3 p=aP.xyz/1500.;float clear=tClear(bits,b.w);bool cut=clear>pt.z;
@@ -260,7 +260,7 @@ gl_FragColor=vec4(l,n.x*.5+.5,n.y*.5+.5,1.);}`;
 const farUp=low=>low?1.10:1.05;
 const FARV=ROW+`uniform vec4 uCell;varying vec4 vFu;varying vec4 vFv;varying vec4 vFw;varying vec3 vFr;varying vec3 vFt;varying vec3 vFc;flat varying vec4 vFs;flat varying vec4 vFl;flat varying vec3 vFb;varying vec2 vFd;vec3 tPos,tNor;
 void farLoad(){
-  int id=gl_InstanceID*3;vec4 a=texelFetch(uTi,ivec2(id&${TW-1},id>>10),0),b=texelFetch(uTi,ivec2((id+1)&${TW-1},(id+1)>>10),0),c=texelFetch(uTi,ivec2((id+2)&${TW-1},(id+2)>>10),0);
+  int id=gl_InstanceID*3;vec4 a=texelFetch(uTi,ivec2(id&${TW-1},id>>${TABLE_SHIFT}),0),b=texelFetch(uTi,ivec2((id+1)&${TW-1},(id+1)>>${TABLE_SHIFT}),0),c=texelFetch(uTi,ivec2((id+2)&${TW-1},(id+2)>>${TABLE_SHIFT}),0);
   tPos=vec3(0.);tNor=vec3(0.,1.,0.);vFu=vFv=vFw=vec4(0.);vFr=vFt=vFc=vec3(0.);vFs=vFl=vec4(0.);vFb=vec3(0.);vFd=vec2(0.);
   if(b.w<=0.){gl_Position=vec4(2.);return;}
   int bits=int(round(a.w)),part=bits&63,sp=(bits>>6)&15;float seed=float((bits>>10)&255)/256.;vec4 pt=uPt[part];float d=tReach(a.xyz,pt.x*b.w,c.w);
@@ -355,15 +355,15 @@ function block(n){// 이어진 자리 n 개
   const at=R.n;R.n+=n;grow(R.n);return at;
 }
 function release(at,n){for(let i=at;i<at+n;i++)hide(i);ROWS.free.push([at,n]);}
-function mark(i){const l=ROWS.lines;l[i*3>>10]=l[i*3+2>>10]=1;ROWS.dirty=true;}
+function mark(i){const l=ROWS.lines;l[i*3>>TABLE_SHIFT]=l[i*3+2>>TABLE_SHIFT]=1;ROWS.dirty=true;}
 // 가까운 나무 목록은 둘레에서 바뀐 것이 있을 때만 다시 고른다
 function touch(x,z){const dx=x-main.nx,dz=z-main.nz,m=Math.max(main.nf,shade.nf)*1.4+20;if(dx*dx+dz*dz<m*m)stamp++;}
 function hide(i){const R=ROWS;if(!R.on[i]&&R.a[i*F+7]===0)return;R.on[i]=0;R.a[i*F+7]=0;mark(i);touch(R.x[i],R.z[i]);}
-function flush(r){// 바뀐 줄(341그루, 16KB)만 올린다
+function flush(r){// 바뀐 줄만 올린다
   const R=ROWS,t=U.uTi.value;if(!R.dirty||!t)return;R.dirty=false;const L=R.lines,p=r.properties.get(t);if(!p.__webglTexture||t.version!==p.__version){t.needsUpdate=true;L.fill(0);return;}
   const gl=r.getContext();r.state.activeTexture(gl.TEXTURE0);r.state.bindTexture(gl.TEXTURE_2D,p.__webglTexture);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
-  for(let y=0;y<L.length;y++){if(!L[y])continue;let e=y;while(e<L.length&&L[e])L[e++]=0;gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,TW,e-y,gl.RGBA,gl.FLOAT,R.a.subarray(y*TW*4,e*TW*4));y=e;}
+  for(let y=0;y<L.length;y++){if(!L[y])continue;let e=y;while(e<L.length&&L[e])L[e++]=0;gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,TW,e-y,gl.RGBA,gl.FLOAT,R.a,y*TW*4);y=e;}
 }
 let stamp=1,PARTS=[],BY=[],sea="",seaT=null;
 // 카메라 둘레만 담고 움직일 때마다 차례가 바뀌는 모음(구역 단장, 숲길 고리): 나무를 자리로 알아보고 새로 온 나무만 적고 떠난 나무만 지운다
@@ -391,7 +391,7 @@ function put(i,t){
   A[a+7]=sy;A[a+8]=sx;A[a+9]=paint(sp,s);A[a+10]=t.edge||0;const k=A[a+11]=clamp((t.h/11)**.7,.42,1.35);
   R.x[i]=t.x;R.y[i]=t.y+t.h*.5;R.z[i]=t.z;R.r[i]=Math.hypot(t.h*.5,P.wide*sx)*1.02;R.k[i]=k;R.h[i]=t.h;R.part[i]=P.i;R.on[i]=1;mark(i);touch(t.x,t.z);
 }
-function repaint(){const R=ROWS;for(let i=0;i<R.n;i++)if(R.on[i]){const a=i*F,sp=(R.a[a+3]>>6)&15;R.a[a+9]=paint(sp,hash(R.a[a],R.a[a+2])/4294967296);}if(R.n){R.lines.fill(1,0,(R.n*3>>10)+1);R.dirty=true;}}
+function repaint(){const R=ROWS;for(let i=0;i<R.n;i++)if(R.on[i]){const a=i*F,sp=(R.a[a+3]>>6)&15;R.a[a+9]=paint(sp,hash(R.a[a],R.a[a+2])/4294967296);}if(R.n){R.lines.fill(1,0,Math.ceil(R.n*3/TW));R.dirty=true;}}
 
 /* ───────── 보이는 나무 고르기 ───────── */
 /* 자리표에서 쓰는 줄만 바로 올린다. three 를 거치면 표 전체를 올리는 데다, 그림 크기를 512로 묶은 휴대폰에서는 올릴 때마다 경고문을 찍어 프레임마다 몇 ms 를 쓴다 */

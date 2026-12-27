@@ -19,7 +19,7 @@ const none={put(){return -1;},done(){return this;},remove(){},show(){},set(){},h
 if(API.off){API.load=()=>Promise.resolve(null);API.batch=()=>none;API.has=()=>false;API.geometry=()=>null;API.stats=()=>({off:true});return;}
 const SRC=document.currentScript?.src||location.href,V=(/[?&]v=([^&#]+)/.exec(SRC)||[])[1],BASE=new URL("kit/",SRC).href,ver=V?"?v="+V:"";
 const lowNow=()=>{const t=window.Render?.tier;return t?t==="low"||t==="ultralow":QS.get("gfx")==="low"||!!window.__isMobile;};
-const CELL=40,TW=1024,F=12;
+const CELL=40,TABLE_SHIFT=window.MemDiet?.tableShift||10,TW=1<<TABLE_SHIFT,F=12;
 
 /* ───────── 재질 표: 거칠기, 금속, 무늬 층, 무늬 한 장 크기(m) | 결 세기, 명암 세기, 때, 종류 ─────────
    종류 0 보통 1 유리 2 등 3 그림 4 반사띠 5 칠한 쇠 6 맨 쇠 7 돌과 콘크리트 8 물 9 철망 10 차 칠 11 잎 12 녹 없는 금속 13 나무 14 태양광 15 맑은 유리 16 짙은 유리. 순서는 kitlib.py 의 MATS 와 같다 */
@@ -48,12 +48,12 @@ vec3 kitPos,kitNor;
 vec3 kitTurn(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
 void kitLoad(){
 #ifdef KIT_MD
-  int first=int(texelFetch(uKitO,ivec2((uKitBase+gl_DrawID)&${TW-1},(uKitBase+gl_DrawID)>>10),0).r)+gl_InstanceID;
+  int first=int(texelFetch(uKitO,ivec2((uKitBase+gl_DrawID)&${TW-1},(uKitBase+gl_DrawID)>>${TABLE_SHIFT}),0).r)+gl_InstanceID;
 #else
   int first=uKitBase+gl_InstanceID;
 #endif
-  int id=int(texelFetch(uKitO,ivec2(first&${TW-1},first>>10),0).r)*3;
-  vec4 a=texelFetch(uKitI,ivec2(id&${TW-1},id>>10),0),b=texelFetch(uKitI,ivec2((id+1)&${TW-1},(id+1)>>10),0),c=texelFetch(uKitI,ivec2((id+2)&${TW-1},(id+2)>>10),0);
+  int id=int(texelFetch(uKitO,ivec2(first&${TW-1},first>>${TABLE_SHIFT}),0).r)*3;
+  vec4 a=texelFetch(uKitI,ivec2(id&${TW-1},id>>${TABLE_SHIFT}),0),b=texelFetch(uKitI,ivec2((id+1)&${TW-1},(id+1)>>${TABLE_SHIFT}),0),c=texelFetch(uKitI,ivec2((id+2)&${TW-1},(id+2)>>${TABLE_SHIFT}),0);
   int m=int(aP.w+.5),misc=int(a.w+.5);bool tint=m>=16384;m=m&16383;float ay=float(m>>6)/255.;m=m&63;
   int mode=(misc>>14)&3;vec3 p=aP.xyz*(b.w/32767.),n=aN.xyz;
   if(mode==0){p*=c.xyz;n=normalize(n/c.xyz);}
@@ -364,8 +364,8 @@ class Family{
         if(lod>last)lod=last;const s=p*3+lod;ids[n]=i;sl[n++]=s;cnt[s]++;
       }
     }
-    // 자리 표: 다중 그리기면 앞머리 TW 칸에 묶음마다 시작 번호를 적는다
-    const head=TW;let tot=head+n;if(tot>o.size){let s=o.size;while(s<tot)s*=2;o.size=s;o.u.value.dispose();const t=o.u.value=new T.DataTexture(new Uint32Array(s),TW,s/TW,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;}
+    // 다중 그리기의 묶음 시작 번호가 한 줄을 넘을 수 있다.
+    const head=Math.max(TW,slots);let tot=head+n;if(tot>o.size){let s=o.size;while(s<tot)s*=2;o.size=s;o.u.value.dispose();const t=o.u.value=new T.DataTexture(new Uint32Array(s),TW,s/TW,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;}
     const A=o.u.value.image.data;let at=head,d=0,tris=0;const pos=this._pos&&this._pos.length===slots?this._pos:(this._pos=new Uint32Array(slots));
     for(let s=0;s<slots;s++){if(!cnt[s])continue;const L=parts[(s/3)|0].lods[s%3];pos[s]=at;A[d]=at;o.starts[d]=L[0]*this.bytes;o.counts[d]=L[1];o.ones[d]=cnt[s];o.bases[d]=at;d++;at+=cnt[s];tris+=L[1]/3*cnt[s];}
     for(let i=0;i<n;i++)A[pos[sl[i]]++]=ids[i];

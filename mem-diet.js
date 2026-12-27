@@ -85,7 +85,7 @@ const stuck=[];// 지우려 했지만 놓아 준 배열이 기대고 있어 못 
 const hold=(m,x)=>{let b=m.get(x);if(!b)m.set(x,b={n:0,dead:null,owner:resident});b.n++;let done=false;return ()=>{if(done)return;done=true;if(--b.n===0&&b.dead){const f=b.dead;b.dead=null;if(b.owner===resident)f();}};};
 
 /* 가벼운 기기: 그림 긴 변을 512(더 튕긴 기기는 256)로 묶는다. three 는 이 값을 처음 한 번만 읽으므로 나중에 capabilities 를 고쳐서는 듣지 않는다 */
-if(LEAN&&QS.get("mobtex")!=="full"){const gp=C2.getParameter,cap=(window.BlackBox?.safe||0)>1?256:512;C2.getParameter=function(k){const v=gp.call(this,k);return k===0x0D33&&isMain(this)?Math.min(v,cap):v;};}
+if(LEAN&&QS.get("mobtex")!=="full"){const gp=C2.getParameter,cap=(window.BlackBox?.safe||0)>1?256:512;API.tableShift=Math.log2(cap);C2.getParameter=function(k){const v=gp.call(this,k);return k===0x0D33&&isMain(this)?Math.min(v,cap):v;};}
 
 /* ───────── 그리기 상태를 그대로 두고 읽기 ───────── */
 const deadP=new WeakSet();{const o=C2.deleteProgram;C2.deleteProgram=function(p){if(p)deadP.add(p);return o.call(this,p);};}

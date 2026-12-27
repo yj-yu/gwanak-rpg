@@ -4,7 +4,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),z=require("node:zlib"),T=require("../three.min.js");
 const code=fs.readFileSync(require.resolve("../kit.js"),"utf8");
 const roof=z.gunzipSync(fs.readFileSync(require.resolve("../kit/roof-more.kit.gz")));
-async function test(){
+async function test(shift){
   const draws=[],props={__webglTexture:{},__version:0};
   const gl={isContextLost:()=>false,getExtension:()=>null,pixelStorei(){},
     texSubImage2D(target,level,x,y,w,h,fmt,type,data,offset){
@@ -14,12 +14,17 @@ async function test(){
     }};
   const renderer={capabilities:{isWebGL2:true},domElement:new EventTarget(),getContext:()=>gl,
     state:{activeTexture(){},bindTexture(){}},properties:{get(){return props;}}};
-  const world={THREE:T,__g:{renderer,camera:new T.PerspectiveCamera(),scene:new T.Scene()}};
+  const world={THREE:T,MemDiet:{tableShift:shift},__g:{renderer,camera:new T.PerspectiveCamera(),scene:new T.Scene()}};
   const noop=()=>{};
   new Function("window","location","document","performance","setTimeout","setInterval","addEventListener","fetch",code)(
     world,{href:"https://local.invalid/",search:"?gfx=low"},{},performance,noop,noop,noop,
     async()=>({ok:true,arrayBuffer:async()=>roof.buffer.slice(roof.byteOffset,roof.byteOffset+roof.byteLength)}));
   const f=await world.Kit.load("roof-more");assert(f);
+  const target=1<<(shift||10);
+  for(const table of [f.uI,f.main.u,f.shade.u]){
+    assert.equal(table.value.image.width,target,"mobile table too wide");
+    assert(table.value.image.height<=target);
+  }
   f.grow(8192);
   const t=f.uI.value,{width,height}=t.image;
   props.__version=t.version;
@@ -52,4 +57,4 @@ async function test(){
   f.dirty.push(at(13));flush([[13,1]]);
   console.log("PASS kit row updates",width,height,"including restoration and growth");
 }
-test().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{for(const shift of [undefined,9,8])await test(shift);})().catch(e=>{console.error(e);process.exitCode=1;});
