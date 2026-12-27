@@ -326,6 +326,7 @@ const queue=[];{const KIND=["fresh","fresh","senior","grad","fresh","senior","fr
   }
   function* fitLine(R){
     if(!R?.kerbs||!R.fixtureH||!R.groundHeight)return;
+    const strips=R.takeKerbs?.("queue")||R.kerbs();
     // Index only the waiting people. Scan the existing kerb strips once,
     // before publishing the line. No road triangles or index survive this pass.
     const cells=new Map(),cell=(x,z)=>Math.floor(x/16)+65536*Math.floor(z/16);
@@ -342,7 +343,7 @@ const queue=[];{const KIND=["fresh","fresh","senior","grad","fresh","senior","fr
     }
     if(!cells.size)return;
     let work=0;
-    for(const [kind,a] of R.kerbs()){
+    for(const [kind,a] of strips){
       if(kind)continue;
       for(let i=6;i<a.length;i+=6){
         if((++work&255)===0)yield;

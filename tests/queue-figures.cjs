@@ -13,6 +13,22 @@ const pose=src.slice(0,cut)+"API.ready=true;const route={};"+lib+
   "window.advance=animate;window.rigs=RIGS;})();";
 const queue=d.slice(0,a)+d.slice(b,c)+
   "const birds=[],ducks=[],bim=new T.InstancedMesh(new T.BoxGeometry(),MAT,1),jc=null,birdSpan={};"+d.slice(end);
+// Run the rail generator before, and after, the queue. Both read the same
+// temporary road profiles, including when the queue was loaded on demand.
+function roadRows(w,strip){
+  const src=read("roads.js"),rail=read("kit-rail.js"),R=w.Roads;
+  const a=src.search(/(?:const|let) KERBS=\[\]/),b=src.indexOf("function sidewalkStrip(",a);
+  const start=rail.indexOf("function* kerbs()"),end=rail.indexOf("function stones(",start);
+  assert(a>=0&&b>a&&start>=0&&end>start);
+  new Function("API","window","qs",src.slice(a,b))(R,w,new URLSearchParams());
+  R.kerbs().push([1,[]],[0,new Float32Array(strip)]);
+  const run=new Function("R","ST","side","stones","outer",rail.slice(start,end)+";return kerbs();");
+  const iter=run(R,{},()=>[1,0],()=>1,()=>{});
+  return pause=>{
+    if(pause){assert.equal(iter.next().done,false);return;}
+    for(const _ of iter){}
+  };
+}
 function start(tier,accessory=false,legacy=false,walk=null){
   const GFX={tier},w={GFX},doc={hidden:false,body:{appendChild(){}},createElement:()=>({})};
   new Function("THREE","window","document","location","GFX",pose)(T,w,doc,{search:""},GFX);
@@ -23,6 +39,7 @@ function start(tier,accessory=false,legacy=false,walk=null){
   const G=w.__g={scene:new T.Scene(),camera:new T.PerspectiveCamera(),speed:1,P:{x:0,z:0},
     hourOf:()=>hour,wday:()=>day,hAt:()=>2,standingHeight:()=>2,
     STOPS:[{id:"gate",shel:[{x:0,z:0,ry:0}]}]};
+  let rails;
   if(walk){
     const floor=(x,z)=>2+x*.04+z*.02;
     const height=walk==="entrance"?.63:.2;
@@ -35,6 +52,12 @@ function start(tier,accessory=false,legacy=false,walk=null){
       fixtureH:(x,z)=>floor(x,z)+.2,kerbs:()=>[[1,[]],[0,new Float32Array(strip)]]
     };
     G.standingHeight=(x,z)=>floor(x,z)+height;
+    if(walk.startsWith("order")){
+      rails=roadRows(w,strip);
+      if(walk==="order-rail")rails();
+      if(walk==="order-yield")rails(true);
+      if(walk==="order-off")w.KitRail={off:true};
+    }
   }
   new Function("THREE","window","document","performance","requestAnimationFrame","console","Roads",queue)(
     T,w,doc,{now:()=>0},f=>frame=f,{warn:(k,e)=>{throw e;},log(){}},w.Roads);
@@ -46,6 +69,7 @@ function start(tier,accessory=false,legacy=false,walk=null){
     w.advance(.016,G.camera);G.scene.updateMatrixWorld(true);
     return people.filter(m=>m.visible);
   }
+  if(walk==="order-queue"||walk==="order-yield")rails();
   return {w,A,L,G,show,people};
 }
 function lowPoint(m){
@@ -117,5 +141,14 @@ for(const mode of ["cut","edge","normal","crossing","entrance"]){
   }
   show(180);show(10);
   for(const p of people)assert(Math.abs(lowPoint(p)-p.position.y)<.0001);
+}
+for(const mode of ["order-rail","order-queue","order-yield","order-off"]){
+  const {w,people,show}=start("low",false,false,mode);
+  assert.equal(show(10).length,10);
+  for(const p of people){
+    const {x,z}=p.position;
+    assert(Math.abs(lowPoint(p)-(2+x*.04+z*.02+.08))<1e-5,mode+" lost the lowered kerb");
+  }
+  assert.equal(w.Roads.kerbs().length,0,mode+" retained the road profiles");
 }
 console.log("PASS complete waiting figures, exact pose, colours, accessories, seed, visibility times and animation scope");

@@ -1481,8 +1481,21 @@ function smoothEdge(pts,keys=[["inX","inZ"],["outX","outZ"]]){
 // 연석 모서리는 2cm 깎고(품질 낮음은 생략), 차도 쪽에 콘크리트 측구를 붙인다
 const GUTTER=.22,BEVEL=LOW||!EDGES?0:.02;
 const grate=(x,z)=>window.Survey?.drain?.(x,z)||0;// 턱 앞 격자 덮개 측구(로드뷰 답사). 결은 road-wear.js 가 v<-3.9 에서 그린다
-const KERBS=[];// 턱 선 [종류 0 보도 1 보도 없는 길, (x, z, 바깥 방향 x, z, 턱 높이, 보도 폭)...]. 부품 상자(kit-rail.js)가 가까이에서 돌 하나하나를 얹는다
+let KERBS=[];// 턱 선 [종류 0 보도 1 보도 없는 길, (x, z, 바깥 방향 x, z, 턱 높이, 보도 폭)...]. 부품 상자(kit-rail.js)가 가까이에서 돌 하나하나를 얹는다
 API.kerbs=()=>KERBS;
+// Each one-shot builder keeps a local reference while yielding. Detach
+// the list after the last reader starts, without truncating a live iterator.
+const kerbReaders=new Set();
+API.takeKerbs=name=>{
+  const list=KERBS;
+  if(API.ready){
+    kerbReaders.add(name);
+    const rail=kerbReaders.has("rail")||window.KitRail?.off||window.KitRail?.failed||
+      window.__bare||window.Kit?.off||qs.get("rail")==="0";
+    if(rail&&kerbReaders.has("queue"))KERBS=[];
+  }
+  return list;
+};
 function sidewalkStrip(pts,corner=false){// 측구, 연석 앞면, 연석 윗면, 보도 윗면, 바깥 면
   KERBS.push([0,Float32Array.from(pts.flatMap(q=>[q.inX,q.inZ,q.ux,q.uz,q.top,Math.hypot(q.outX-q.inX,q.outZ-q.inZ)]))]);
   let prev=null,last=pts[0],along=0;

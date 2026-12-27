@@ -351,10 +351,10 @@ function look(){if(document.hidden||!F)return;const [x,z]=around();if(!busy&&(Ma
     for(const c of cells.values()){const d=Math.hypot(c.x-x,c.z-z);if(d<reach){if(!c.on||c.done<c.jobs.length)todo.push([d,c]);}else if(c.on&&d>reach+20){c.b.remove();c.on=false;c.done=0;}}
     if(todo.length){busy=true;todo.sort((a,b)=>a[0]-b[0]);run("RAIL near",(function*(){for(const [,c] of todo){if(!c.on){c.b=Kit.batch("rail");c.on=true;c.done=0;}while(c.done<c.jobs.length){const t=performance.now();try{c.jobs[c.done++](c.b);}catch(e){ST.nearError=String(e&&e.stack||e);}ST.nearJobs=(ST.nearJobs||0)+1;ST.nearMs=(ST.nearMs||0)+performance.now()-t;yield;}}busy=false;})(),()=>12);/* 눈앞의 것이라 먼 구역 일보다 먼저 */}}}
 /* 경계석: roads.js 가 그린 턱 바로 바깥에 1m 돌을 하나씩 겹쳐 진짜 줄눈, 모따기, 이 빠진 자리를 만든다. 턱이 낮아지는 곳은 돌을 그만큼 묻는다 */
-function* kerbs(){let km=0;const K=R.kerbs?.()||[];for(const [kind,D] of K){const n=D.length/6;if(n<2)continue;const L=[],O=[];for(let i=0;i<n;i++){const [x,z,ux,uz,top,w]=D.subarray(i*6,i*6+6);L.push([x-ux*.006,top,z-uz*.006]);if(w>.6)O.push([x+ux*(w-.01),0,z+uz*(w-.01)]);}
+function* kerbs(){let km=0;const K=R.takeKerbs?.("rail")||R.kerbs?.()||[];for(const [kind,D] of K){const n=D.length/6;if(n<2)continue;const L=[],O=[];for(let i=0;i<n;i++){const [x,z,ux,uz,top,w]=D.subarray(i*6,i*6+6);L.push([x-ux*.006,top,z-uz*.006]);if(w>.6)O.push([x+ux*(w-.01),0,z+uz*(w-.01)]);}
     yield;const m=n>>1||1,s=side(L[m-1],L[m],1);if(s[0]*D[m*6+2]+s[1]*D[m*6+3]>0){L.reverse();O.reverse();}// 부품 앞이 찻길을 보게
     km+=stones(L,kind?"kerb-conc":"kerb-granite",kind?0xb7b2a7:0xcac6be,kind?.30:.22);if(O.length===n)outer(O,!!R.roadAt?.(D[0]-D[2],D[1]-D[3])?.major);}
-  K.length=0;ST.kerbM=Math.round(km);}// 다 옮겨 적었으니 턱 선 자료는 놓아준다
+  ST.kerbM=Math.round(km);}
 function stones(L,id,col,gut){const A=along(L),n=Math.max(1,Math.round(A.len));if(A.len<.5)return 0;const base=[col>>16&255,col>>8&255,col&255];
   for(let k=0;k<n;k+=8){const e=Math.min(n,k+8),m=A.at((k+e)/2*A.len/n);near(m[0],m[2],b=>{for(let i=k;i<e;i++){const a=A.at(i*A.len/n),c=A.at((i+1)*A.len/n),h=hash(a[0]*9,a[2]*9),t=.93+h*.12,ya=ry(a[0],a[2])+a[1]-.146,yc=ry(c[0],c[2])+c[1]-.146;
       if(!wet.has(gk(a[0],a[2]))&&!wet.has(gk(c[0],c[2])))lay1(b,"gutter-l",[a[0],ya-a[1]+.156,a[2]],[c[0],yc-c[1]+.156,c[2]],{w:gut/.30,age:.3+h*.4,far:NEAR*.8,wall:false});
@@ -385,6 +385,6 @@ function start(){let left=JOBS.slice(),t0=performance.now(),busyJob=false;
 (function wait(n){G=window.__g;R=window.Roads;
   if(!(G?.scene&&G.D&&G.camera&&R&&(R.ready||R.off)&&window.CampusWalkways)){if(n<900)setTimeout(()=>wait(n+1),250);return;}
   if(R.off||R.error||!R.chains){API.failed=true;return;}
-  Kit.load("rail").then(f=>{if(!f){API.failed=true;for(let i=1;i<waiting.length;i+=2)try{waiting[i]?.();}catch(e){}waiting.length=0;return;}
+  Kit.load("rail").then(f=>{if(!f){API.failed=true;R.takeKerbs?.("rail");for(let i=1;i<waiting.length;i+=2)try{waiting[i]?.();}catch(e){}waiting.length=0;return;}
     F=f;f.grow?.(8192);B=Kit.batch("rail");NEAR=f.low?32:46;const q=waiting.splice(0);run("RAIL waiting",(function*(){for(let i=0;i<q.length;i+=2){try{q[i]();}catch(e){console.warn("[RAIL]",e);}yield;}})());start();});})(0);
 })();
