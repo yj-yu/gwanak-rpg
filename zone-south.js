@@ -1448,7 +1448,7 @@ function geneticsFrame(){
   return {at,coordinates,w,seam,original};
 }
 
-function publicPolicyHall(F,Tm,P,ground,S){
+function* publicPolicyHall(F,Tm,P,ground,S){
   const base=gh(...P[9])+.10,fh=S.fh,wall=TL.STNb,blue=TL.GBL;
   const localZ=p=>(p[1]-P[0][1])/(P[1][1]-P[0][1]);
   const crown=t=>base+4*fh+.60+4*Math.sin(Math.PI*clamp(t,0,1)*.82);
@@ -1464,6 +1464,7 @@ function publicPolicyHall(F,Tm,P,ground,S){
     });
   }
   for(let f=0;f<4;f++){
+    if(f)yield;
     const shape=outline(f),y=base+fh*f;
     for(let i=1;i<shape.length;i++){
       const a=shape[i],c=shape[(i+1)%shape.length],n=outN(a,c,shape),s=streetFacade(F,Tm,a,c,n);
@@ -1509,6 +1510,7 @@ function publicPolicyHall(F,Tm,P,ground,S){
   const subdivisions=10,roofLoop=[];
   const v=(p,y,n,tile,u=.5,t=.5)=>[p[0],y,p[1],n[0],0,n[1],...tileUV(tile,u,t),.96,3.5,4.5];
   for(let j=0;j<subdivisions;j++){
+    if(j%3===0)yield;
     const a=at(j/subdivisions,0),c=at((j+1)/subdivisions,0),n=nn,s=streetFacade(F,Tm,a,c,n),bay=s.w;
     roofLoop.push(a);
     const lo=base+11.35,hi=base+15.72,ya=elev(a),yc=elev(c);
@@ -1536,6 +1538,7 @@ function publicPolicyHall(F,Tm,P,ground,S){
   for(const face of ix)tri(Tm,...face.map(i=>roofV(roofLoop[i],elev(roofLoop[i]),[0,1,0])));
   // A bowed, two-storey lecture room stands on piers above the planted west bank.
   const arc=Array.from({length:13},(_,i)=>at(.16+.64*i/12,.40+3.95*Math.sin(i*Math.PI/12)));
+  yield;
   const backing=[...arc,at(.8,-.08),at(.16,-.08)],soffit=base+2.65,cap=base+11.98;
   flat(Tm,backing,soffit,TR.LG,.81,null,true);flat(Tm,backing,cap,TR.LG);
   for(let j=0;j<backing.length;j++){
@@ -1555,6 +1558,7 @@ function publicPolicyHall(F,Tm,P,ground,S){
     }
     flat(Tm,poly,lid,TR.LG);ring(Tm,poly,.08,lid-.17,lid,TR.LG);
   }
+  yield;
   administrationEntrance(F,Tm,windowBuilding,base,fh);
   if(window.WoodlandTrees){
     const trees=[[179.4,-419.4,3.8,1.75],[177.7,-422.5,4.8,2.2],[176.2,-425.6,4.2,2.0],[174.2,-427.2,4.7,2.6]];
@@ -2110,7 +2114,8 @@ function* buildOne(b,key,MF,MFd,MT,batch){
     // CJ의 동쪽 현관은 서쪽 조경 기단보다 약 한 층 높다.
     const y=key==="152"?gh(55,-471)+.10:key==="152-1"?Math.min(gmax+.08,gmin+fh):gmin+.08;
     const outline=key==="57"||key==="57-1"?b.p:P0; // collinear survey corners mark the doors and change of wing
-    const {top,count}=S.exterior(F,Tm,outline,y,S);
+    const walls=S.exterior(F,Tm,outline,y,S,true);
+    const {top,count}=walls.next?yield* walls:walls;
     streetDetails?.details(F,Tm,b,key,outline,y,top);
     return yield* installSouth(b,key,S,F,Tm,MF,MFd,MT,gmin,top,key==="152-1"?-1:0,count);
   }

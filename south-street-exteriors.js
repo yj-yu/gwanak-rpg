@@ -106,9 +106,19 @@ function facultyHouse(F,Tm,P,ground,S){
 const streetEdges=P=>P.map((p,i)=>[p,P[(i+1)%P.length]]);
 function segDistance(x,z,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(a[0]+dx*t-x,a[1]+dz*t-z);}
 // 층마다 가로로 이어진 띠창(126동과 127동 북쪽)
-function ribbon(s,y,floors,fh,wall,glass){
+// Older zone scripts still expect a complete exterior in one call.
+function staged(build){
+  return (F,Tm,P,y,S,sliced)=>{
+    const work=build(F,Tm,P,y,S);
+    if(sliced)return work;
+    let r;do r=work.next();while(!r.done);
+    return r.value;
+  };
+}
+function* ribbon(s,y,floors,fh,wall,glass){
   const bays=Math.max(1,Math.round(s.w/1.2/3));
   for(let f=0;f<floors;f++){
+    yield;
     const v=y+f*fh;s.panel(0,s.w,v,1.62,0,wall,bays);s.panel(0,s.w,v+1.62,fh-1.62-.12,-.16,glass,bays);
     s.slab(0,s.w,-.18,.03,v+1.56,.07,TR.LG);s.panel(0,s.w,v+fh-.12,.12,0,wall,bays);
     for(let j=1;j<bays*3;j++)s.slab(s.w*j/bays/3-.022,s.w*j/bays/3+.022,-.17,-.10,v+1.62,fh-1.74,TR.DG);
@@ -116,12 +126,12 @@ function ribbon(s,y,floors,fh,wall,glass){
   return bays*floors;
 }
 // 호암동관 126(1212805709, 1212805715): 분홍 도는 베이지 타일 띠와 남색 띠창, 가운데 큰 남색 유리 탑, 서쪽 끝 베이지 계단탑과 차양. 양 끝 벽은 벽돌
-function hoamAnnex(F,Tm,P,ground,S){
+function* hoamAnnex(F,Tm,P,ground,S){
   const north=edgeFacing(P,[-.4,-.92]),fh=S.fh,y=ground+.9,top=y+S.fl*fh+.55,tile=TL.APW;let count=0;
   for(let i=0;i<P.length;i++){
     const a=P[i],c=P[(i+1)%P.length],n=outN(a,c,P),s=streetFacade(F,Tm,a,c,n),w=s.w,low=Math.min(gh(...a),gh(...c),ground)-.4;
     s.panel(0,w,low,y-low,0,TL.STNb,Math.max(1,Math.round(w/3.6)));
-    if(w>30)count+=ribbon(s,y,S.fl,fh,tile,GLASS_START+2);
+    if(w>30)count+=yield* ribbon(s,y,S.fl,fh,tile,GLASS_START+2);
     else{const b=Math.max(1,Math.round(w/3.6));for(let f=0;f<S.fl;f++)s.panel(0,w,y+f*fh,fh,0,TL.FAMILY_END,b);count+=b;}
     s.panel(0,w,y+S.fl*fh,.55,0,w>30?tile:TL.FAMILY_END,Math.max(1,Math.round(w/3.6)));
   }
@@ -143,14 +153,15 @@ function hoamAnnex(F,Tm,P,ground,S){
   return {top:top+2.7,count};
 }
 // 호암 스테이 A동 127(1212805722): 찻길 쪽 긴 면은 흰 띠와 파란 띠창, 서쪽 날개와 뒤는 적갈색 벽돌에 흰 창틀. 둘이 만나는 곳에 푸른 유리 계단탑
-function hoamStay(F,Tm,P,ground,S){
+function* hoamStay(F,Tm,P,ground,S){
   const fh=S.fh,y=ground+.35,top=y+S.fl*fh,brick=TL.FAMILY_END;let count=0,tower=null;
   for(let i=0;i<P.length;i++){
     const a=P[i],c=P[(i+1)%P.length],n=outN(a,c,P),s=streetFacade(F,Tm,a,c,n),w=s.w,low=Math.min(gh(...a),gh(...c),ground)-.4;
     const white=n[1]<-.5&&(a[0]+c[0])/2>680;if(white&&w>30)tower={s,w};
     s.panel(0,w,low,y-low,0,white?TL.STNb:brick,Math.max(1,Math.round(w/3.6)));
-    if(white){count+=ribbon(s,y,S.fl,fh,TL.MTLb,GLASS_START+2);if(w<20)s.panel(w*.44,w*.56,y,S.fl*fh,.10,brick);}
+    if(white){count+=yield* ribbon(s,y,S.fl,fh,TL.MTLb,GLASS_START+2);if(w<20)s.panel(w*.44,w*.56,y,S.fl*fh,.10,brick);}
     else for(let f=0;f<S.fl;f++){
+      yield;
       const bays=Math.max(1,Math.round(w/4.6));policyWindows(F,Tm,s,n,0,w,y+f*fh,fh,bays,brick,{width:.40,sill:.95,head:2.35,glass:GLASS_START+1,verticals:[.5],horizontals:[],trim:TR.W});count+=bays;
     }
     s.panel(0,w,top,.7,0,white?TL.MTLb:brick,Math.max(1,Math.round(w/3.6)));
@@ -276,8 +287,8 @@ function hoamStore(F,Tm,P,ground,S){
 }
 SPEC["83"].exterior=mediaLectureHall;
 SPEC["125"].exterior=facultyHouse;
-SPEC["126"].exterior=hoamAnnex;
-SPEC["127"].exterior=hoamStay;
+SPEC["126"].exterior=staged(hoamAnnex);
+SPEC["127"].exterior=staged(hoamStay);
 SPEC["125-2"].exterior=guestHouse;
 SPEC["121"].exterior=officialResidence;
 SPEC["128"].exterior=hoamStore;
@@ -972,7 +983,7 @@ function admissionsHall(F,Tm,P,unused,S){
 }
 SPEC["150"].exterior=admissionsHall;
 
-function publicPolicyAnnex(F,Tm,P,ground,S){
+function* publicPolicyAnnex(F,Tm,P,ground,S){
   // Surveyed footprint has a high L-shaped block and a low pavilion across the courtyard.
   const o=P[10],v0=P[9],length=Math.hypot(v0[0]-o[0],v0[1]-o[1]),ux=(v0[0]-o[0])/length,uz=(v0[1]-o[1])/length;
   const at=(u,v)=>[o[0]+ux*u-uz*v,o[1]+uz*u+ux*v];
@@ -1034,7 +1045,7 @@ function publicPolicyAnnex(F,Tm,P,ground,S){
         }
       }
       s.slab(0,w,-.055,.12,y-.03,.13,TR.W);
-      count+=bays;
+      count+=bays;yield;
     }
     s.slab(0,w,-.08,.32,mainTop-.22,.24,TR.W);
     if(inner||north){
@@ -1063,7 +1074,7 @@ function publicPolicyAnnex(F,Tm,P,ground,S){
   surveyPaving(Tm,at,1.1,36.8,20.15,32.5,TR.BR);
   return {top:mainTop+2.2,count};
 }
-SPEC["57-1"].exterior=publicPolicyAnnex;
+SPEC["57-1"].exterior=staged(publicPolicyAnnex);
 
 function daelimHall(F,Tm,P,base,S){
   const front=edgeFacing(P,[0,1]),north=edgeFacing(P,[0,-1]),fh=S.fh;
