@@ -196,12 +196,16 @@ function runSlices(){
     if(sliceSkip<3&&(gap>34||sliceSkip===0)){sliceSkip++;sliceFrame=requestAnimationFrame(runSlices);return;}
     sliceSkip=0;}
   const deadline=OFF?Infinity:now()+(boot?(MOBILE?24:32):(MOBILE?2:2.5)),eligible=[];
+  // 같은 작업의 거리 값만 갱신한다. 이미 가까운 순서면 등록 순서 그대로 실행한다.
+  let last=-Infinity,ordered=true;
   for(const job of slices){
     const distance=distanceToJob(job);
-    if(Number.isFinite(distance))eligible.push({job,distance});
+    if(!Number.isFinite(distance))continue;
+    if(distance<last)ordered=false;
+    job.rank=last=distance;eligible.push(job);
   }
-  eligible.sort((a,b)=>a.distance-b.distance);
-  for(const {job} of eligible){
+  if(!ordered)eligible.sort((a,b)=>a.rank-b.rank);
+  for(const job of eligible){
     advanceSlice(job,deadline);
     if(now()>=deadline)break;
   }
@@ -223,7 +227,7 @@ const BQ=window.BuildQueue={budget:BUDGET,off:OFF,mobile:MOBILE,
   add(name,fn,at,prio){if(typeof fn!=="function"&&typeof at==="function"){const tmp=fn;fn=at;at=tmp;}if(OFF){try{fn();}catch(e){console.warn("[BuildQueue] "+name,e);}return;}Q.push({name,fn,at,prio});if(firstFrame)schedule();else kick();},
   wrap(name,fn,at,prio){if(typeof fn!=="function"&&typeof at==="function"){const tmp=fn;fn=at;at=tmp;}return function(){BQ.add(name,fn,at,prio);};},
   slices(name,step,distance){
-    const job={name,step,distance};slices.add(job);
+    const job={name,step,distance,rank:0};slices.add(job);
     // Disable time slicing for the comparison mode, but build near assets only
     // once their owner is installed and the camera is within range.
     if(OFF&&!distance){advanceSlice(job,Infinity);return;}
