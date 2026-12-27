@@ -16,7 +16,7 @@ const BYTES=1.2e6,SLICE=3,MINITEMS=2,MAXV=window.__isMobile?1.5e6:5e6;// 한 번
 class Veiled extends T.Layers{get __veiled(){return true;}test(l){return l.__view?false:super.test(l);}}
 // hide: 이번 프레임 화면에 하나도 안 걸리는 묶음. three 는 화면 목록을 만들 때 먼저 묻고 그림자에서 다시 물으므로 첫 물음에만 빠져 그림자는 남는다
 class OnlyView extends T.Layers{test(l){if(!l.__view)return false;if(this.hide){this.hide=false;return false;}return true;}}
-const base=T.Mesh.prototype,proto=T.Material.prototype,seen=new WeakMap(),meshes=new Set(),groups=new Map();
+const base=T.Mesh.prototype,proto=T.Material.prototype,meshes=new Set(),groups=new Map();
 let G=null,R=null,gl=null,MD=null,root=null,serial=0,jobs=[],busy=false,frame=0;
 const AR=a=>window.MemDiet?MemDiet.peek(a):a.array;// 놓아 준 배열(mem-diet.js)을 되살리지 않고 종류와 길이만
 const sortedNames=g=>Object.keys(g.attributes).sort();
@@ -234,7 +234,7 @@ const uses=new WeakMap(),owners=new WeakMap();// 모양을 쓰는 메시 수, �
 API.release=o=>{const r=seen.get(o);if(r&&r.parts){veil(r,false);r.dead=true;}};
 let ex=0,ez=0,sx=1e9,sz=1e9,round=0;
 function tick(){
-  if(!root)return;frame++;const c=G.camera.matrixWorld.elements;ex=c[12];ez=c[14];
+  if(!root||API.off)return;frame++;const c=G.camera.matrixWorld.elements;ex=c[12];ez=c[14];
   // 움직임, 바뀜, 켜짐을 본다. 가까운 것은 매 프레임, 먼 것은 여덟 프레임에 한 번
   round=(round+1)&7;let i=0;
   for(const r of meshes){i++;const b=r.ball,near=Math.abs(b.x-ex)<b.r+70&&Math.abs(b.z-ez)<b.r+70;if(!near&&(i&7)!==round)continue;
@@ -246,7 +246,7 @@ function tick(){
   if(Math.hypot(ex-sx,ez-sz)>6){sx=ex;sz=ez;for(const g of API.groups)if(g.ready)g.sort(ex,ez);}
 }
 /* ───────── 묶을 것 찾기 ───────── */
-let last=new WeakMap(),counted=new WeakSet(),scanning=false;
+let seen=new WeakMap(),last=new WeakMap(),counted=new WeakSet(),scanning=false;
 // 사람, 버스, 지나가는 차, 주인공: 잠깐 서 있어도 묶지 않는다
 function movers(){const s=new Set(),put=o=>{if(o?.isObject3D)s.add(o);};try{put(G.P?.obj);for(const n of G.npcs||[])put(n.obj);for(const b of G.buses||[])put(b.mesh);for(const t of window.ASSETS?.traffic||[])put(t.o||t.mesh);for(const v of window.Vehicles?.list||[])put(v.obj||v.mesh);}catch(e){}return s;}
 function* scan(){
@@ -297,17 +297,27 @@ function pump(){
   try{for(;;){const j=jobs[0],s=j.next();if(s.done){jobs.shift();scanning=false;if(!jobs.length)break;}if(s.value==="wait"||performance.now()>API._until||s.value===undefined)break;}}catch(e){console.warn("[static-batch]",e);jobs.shift();scanning=false;}
   gl.bindBuffer(COPY,null);busy=false;
 }
-API.scan=()=>{if(root&&!scanning){scanning=true;jobs.push(scan());}};
+API.scan=()=>{if(root&&!API.off&&!scanning){scanning=true;jobs.push(scan());}};
 API.stats=()=>{let veiled=0;for(const r of meshes)if(r.on)veiled++;return {md:!!MD,groups:API.groups.filter(g=>g.ready).length,meshes:meshes.size,veiled,items:API.groups.reduce((a,g)=>a+g.items.length,0),vertices:API.groups.reduce((a,g)=>a+(g.nv||0),0),main:API.groups.reduce((a,g)=>a+g.main.n,0),shadow:API.groups.reduce((a,g)=>a+g.shade.n,0),busy:jobs.length};};
 function start(){
   G=window.__g;R=G?.renderer;if(!R||!G.scene||!G.camera)return false;if(!R.capabilities.isWebGL2){API.off=true;return true;}
-  gl=R.getContext();MD=QS.get("batchmd")==="0"?null:gl.getExtension("WEBGL_multi_draw");G.camera.layers.__view=true;if(window.SceneRest&&!SceneRest.off){SceneRest.main=G.camera;SceneRest.before=(r,s)=>{if(s===G.scene)try{tick();}catch(e){if(!API.err){API.err=e;console.warn("[static-batch]",e);}}};}
+  const connect=()=>{gl=R.getContext();MD=QS.get("batchmd")==="0"?null:gl.getExtension("WEBGL_multi_draw");};
+  connect();G.camera.layers.__view=true;if(window.SceneRest&&!SceneRest.off){SceneRest.main=G.camera;SceneRest.before=(r,s)=>{if(s===G.scene)try{tick();}catch(e){if(!API.err){API.err=e;console.warn("[static-batch]",e);}}};}
   root=new T.Group();root.name="static-batches";root.matrixAutoUpdate=false;root.traverse=root.traverseVisible=()=>{};G.scene.add(root);
   const before=G.scene.onBeforeRender;G.scene.onBeforeRender=function(r,s,c,t){before.call(this,r,s,c,t);if(c===G.camera&&!window.SceneRest?.before)try{tick();}catch(e){if(!API.err){API.err=e;console.warn("[static-batch]",e);}}};
   const quiet=()=>(document.getElementById("loading")?.hidden??true)&&!(window.BuildQueue?.nearPending(300)>0);let calm=0;
-  setInterval(()=>{if(document.hidden)return;calm=quiet()?calm+1:0;if(calm>=2&&calm%4===2)API.scan();},1500);
+  setInterval(()=>{if(API.off||document.hidden)return;calm=quiet()?calm+1:0;if(calm>=2&&calm%4===2)API.scan();},1500);
   (function loop(){pump();requestAnimationFrame(loop);})();
-  R.domElement.addEventListener("webglcontextlost",()=>{for(const r of meshes){veil(r,false);r.dead=true;}for(const g of API.groups)root.remove(g.mesh);groups.clear();API.groups=[];API.off=true;});
+  R.domElement.addEventListener("webglcontextlost",()=>{
+    // 만들다 만 묶음도 옛 버퍼를 쓴다. 원본은 곧바로 풀고 새 화면에서 다시 모은다.
+    API.off=true;jobs.length=0;scanning=false;calm=0;trash.length=0;
+    for(const r of meshes)veil(r,false);
+    root.clear();groups.clear();meshes.clear();hooks.clear();API.groups=[];
+    seen=new WeakMap();last=new WeakMap();MD=null;
+  });
+  R.domElement.addEventListener("webglcontextrestored",()=>{
+    connect();API._at=0;API.off=false;
+  });
   return true;
 }
 (function go(n){if(start()||n>900)return;setTimeout(()=>go(n+1),250);})(0);
