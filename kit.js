@@ -354,7 +354,24 @@ class Family{
 }
 /* 셰이더는 화면에 나오기 전에 미리 컴파일한다. 병렬 컴파일을 하는 기기에서는 기다리는 동안 화면이 멈추지 않는다.
    그림(아틀라스)이 있으면 그림까지 올라간 뒤에 보인다. 묶음마다 한 프레임에 하나씩만 */
-let warmAt=0;
+let warmAt=0,warmEpoch=0;
+function dropMulti(set){
+  for(const m of set)if(m?.defines?.KIT_MD){delete m.defines.KIT_MD;m.needsUpdate=true;}
+}
+function guardKits(r){
+  r.domElement.addEventListener("webglcontextlost",()=>{
+    warmEpoch++;warmAt=0;
+  });
+  r.domElement.addEventListener("webglcontextrestored",()=>{
+    // 확장과 정점 배치는 새 그래픽 환경에 맞춘다. 확장이 사라져도 단일 그리기를 쓴다.
+    if(WORLD.md){
+      WORLD.md=r.getContext().getExtension("WEBGL_multi_draw");GLS.set(r,WORLD.md);
+      const refresh=f=>{f.stamp++;if(!WORLD.md)dropMulti([f.mat,f.depth,f.glass]);};
+      for(const f of Object.values(API.families))refresh(f);
+      for(const s of stages)if(s.r===r){s.md=WORLD.md;s.fams.forEach(refresh);}
+    }
+  });
+}
 function precompile(f,set,scene){
   const r=API._r,cam=API.camera||window.__g?.camera;if(!r?.compile||!r.getRenderTarget||!cam)return [];
   const old=r.getRenderTarget(),[mat,depth,glass]=set,tmp=new T.Group(),a=new T.Mesh(f.geo,mat);let sun=null;a.receiveShadow=true;tmp.add(a);if(glass){const g=new T.Mesh(f.geo,glass);g.receiveShadow=true;tmp.add(g);}
@@ -367,15 +384,35 @@ function precompile(f,set,scene){
 }
 // 한 묶음씩 간격을 두고 준비하고, 다 되면 then
 function warm(f,set,scene,then){
-  const now=performance.now(),at=Math.max(now,warmAt);warmAt=at+120;
-  setTimeout(()=>{const P=precompile(f,set,scene),t0=performance.now();
-    (function look(){if(performance.now()-t0<6000&&(P.some(p=>p.isReady&&!p.isReady())||f.atlas&&!f.uA.value))return void setTimeout(look,60);then();})();},at-now);
+  const now=performance.now(),at=Math.max(now,warmAt),r=API._r,epoch=warmEpoch;
+  warmAt=at+120;
+  // 복구 중에는 타이머를 돌리지 않는다. 백업을 다 읽은 뒤 캔버스가 받는 이벤트를 기다린다.
+  const retry=()=>warm(f,set,scene,then);
+  function paused(){
+    if(window.__gwCtxLost||r.getContext().isContextLost()){
+      r.domElement.addEventListener("webglcontextrestored",retry,{once:true});
+      return true;
+    }
+    if(epoch!==warmEpoch){retry();return true;}
+    return false;
+  }
+  setTimeout(()=>{
+    if(paused())return;
+    if(!WORLD.md)dropMulti(set);
+    const P=precompile(f,set,scene),t0=performance.now();
+    (function look(){
+      if(paused())return;
+      if(performance.now()-t0<6000&&(P.some(p=>p.isReady&&!p.isReady())||f.atlas&&!f.uA.value))return void setTimeout(look,60);
+      then();
+    })();
+  },at-now);
 }
 API.eye=WORLD.eye;
 let scene=null;const wait=[];
 function start(){
   const G=window.__g,sc=API.scene||G?.scene,r=API.renderer||G?.renderer||window.renderer;if(!sc||!r)return false;
   if(!r.capabilities.isWebGL2){API.off=true;return true;}
+  if(WORLD.r!==r)guardKits(r);
   WORLD.md=prepareGL(r);WORLD.r=r;scene=sc;API._r=r;for(const f of Object.values(API.families))if(f.mount)f.mount(sc);wait.splice(0).forEach(k=>k());loadDetail();
   setInterval(sky,250);sky();addEventListener("gwanak:gfx",()=>{for(const f of Object.values(API.families))if(f.mat&&f.low!==lowNow()){const set=f.materials();warm(f,set,scene,()=>f.wear(set));}});return true;
 }
@@ -407,7 +444,7 @@ async function loadDetail(){
 async function loadAtlas(f){// 그림 풀기는 다른 스레드에서, 올리기는 한가한 프레임에
   try{const b=await (await fetch(BASE+f.D.J.atlas+ver)).blob(),im=await createImageBitmap(b,{imageOrientation:"flipY",premultiplyAlpha:"none"}),t=new T.Texture(im);
     t.flipY=false;t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;t.generateMipmaps=true;t.needsUpdate=true;
-    await new Promise(k=>window.requestIdleCallback?requestIdleCallback(k,{timeout:1500}):setTimeout(k,50));try{f.stage.r.initTexture(t);}catch(e){}f.uA.value=t;f.stamp++;
+    await new Promise(k=>window.requestIdleCallback?requestIdleCallback(k,{timeout:1500}):setTimeout(k,50));try{if(!window.__gwCtxLost&&!f.stage.r.getContext().isContextLost())f.stage.r.initTexture(t);}catch(e){}f.uA.value=t;f.stamp++;
   }catch(e){new T.TextureLoader().load(BASE+f.D.J.atlas+ver,t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;f.uA.value=t;f.stamp++;});}
 }
 const blank=(()=>{const t=new T.DataArrayTexture(new Uint8Array([128,128,128,255]),1,1,1);t.needsUpdate=true;return t;})();U.uKitD.value=blank;
