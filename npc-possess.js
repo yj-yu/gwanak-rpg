@@ -979,16 +979,20 @@ function updateNPCVisuals(rdt){
   if(lifeT<=0){
     lifeT=4.5;
     if(S().lively&&!P.inside&&G.NODES&&G.NODES.length){
-      const visNear=(G.npcs||[]).filter(n=>n.vis&&!n._possessed&&Math.hypot(n.x-P.x,n.z-P.z)<95);
-      if(visNear.length<4){
+      let count=0;
+      for(const n of (G.npcs||[])){
+        if(n.vis&&!n._possessed&&rangeBelow(n.x-P.x,n.z-P.z,95)<95)count++;
+        if(count===4)break;
+      }
+      if(count<4){
         // 주변에 보이는 행인이 너무 적으면 실내에 있던 여분 NPC 1~2명을 근처 보행로 산책으로 유도
         const idlePool=(G.npcs||[]).filter(n=>!n.vis&&!n._possessed&&!n.fixed&&n.arch!=="staff");
         const nearNodes=[];
-        for(let i=0;i<G.NODES.length;i+=3){
-          const nd=G.NODES[i];const d=Math.hypot(nd[0]-P.x,nd[1]-P.z);
+        if(idlePool.length)for(let i=0;i<G.NODES.length;i+=3){
+          const nd=G.NODES[i];const d=rangeBelow(nd[0]-P.x,nd[1]-P.z,72);
           if(d>24&&d<72)nearNodes.push(nd);
         }
-        if(idlePool.length&&nearNodes.length>=2){
+        if(nearNodes.length>=2){
           const n=idlePool[Math.floor(Math.random()*idlePool.length)];
           const s0=nearNodes[Math.floor(Math.random()*nearNodes.length)];
           const s1=nearNodes[Math.floor(Math.random()*nearNodes.length)];

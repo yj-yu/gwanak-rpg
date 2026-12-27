@@ -269,5 +269,51 @@ ok("영혼 레이더 / 빙의 도감 / 설정 허브 열기 오류 없음",true)
   ctx.Math=Math;NP.S().lively=saved.lively;G.npcs=saved.npcs;G.CATS=saved.CATS;G.P.x=G.P.z=0;
 }
 
+
+// Drive the live pedestrian loop against the map's actual node order. No tags
+// or conversations here, so that only the walker selection consumes candidates.
+{
+  const graph=html.slice(html.indexOf("const NODES=[]"),html.indexOf("// 가장 큰 연결 덩어리"));
+  const nodes=new Function("D","hAt","CAR","window",graph+"\nreturn NODES;")(JSON.parse(rd("campus.json")),()=>0,()=>true,{});
+  const orig={...G},oldTags=NP.S().showTags,oldLive=NP.S().lively;
+  let stamp=1e6,total=0,cost=0,invites=0;
+  NP.S().showTags=false;NP.S().lively=true;G.CATS=[];G.NODES=nodes;
+  ctx.Math=Object.create(Math);ctx.Math.random=()=>.625;
+  ctx.Math.hypot=(...a)=>{cost++;return Math.hypot(...a);};
+  function tick(){for(let f=0;f<46;f++)rafCb(stamp+=100);}
+  function trial(x,z){
+    G.P.x=x;G.P.z=z;
+    const eligible=mkNpc(93,"club","산책",700,700);
+    eligible.vis=false;eligible.loc={occ:2};const room=eligible.loc;
+    const stay=mkNpc(94,"staff","직원",700,700);
+    stay.vis=false;
+    G.npcs=[stay,eligible];
+    const valid=nodes.filter(([u,v],i)=>i%3===0&&Math.hypot(u-x,v-z)>24&&Math.hypot(u-x,v-z)<72);
+    total+=Math.ceil(nodes.length/3);
+    tick();
+    if(stay.vis||eligible.vis!==(valid.length>=2))throw Error("wrong walker count");
+    if(eligible.vis){
+      invites++;
+      const [sx,sz]=valid[Math.floor(valid.length*.625)];
+      if(eligible.x!==sx||eligible.z!==sz||eligible.path[0][0]!==sx||eligible.path[0][1]!==sz||room.occ!==1)
+        throw Error("walker changed at "+x+","+z);
+    }
+  }
+  for(const s of JSON.parse(rd("shared-parking.json")).spots)trial(s.x,s.z);
+  console.log("walker graph",nodes.length,"invitations",invites,"one full scan per location",total,"hypot",cost);
+  ok("산책 유도에서 반경 밖 보행 노드 거리 계산 생략",invites>0&&cost<total/20,cost);
+  G.npcs=[{vis:false,arch:"staff"},{vis:false,fixed:true},{vis:false,_possessed:true}];cost=0;
+  tick();tick();
+  ok("산책 가능한 인물이 없을 때 보행 노드 탐색 생략",cost===0,cost);
+  G.P.x=G.P.z=0;G.NODES=[[24,0],0,0,[25,0],0,0,[71,0],0,0,[72,0]];
+  const waiting={vis:false,arch:"fresh",x:0,z:0};
+  G.npcs=[1,2,3,4].map(x=>({vis:true,x,z:0})).concat(waiting);
+  tick();tick();
+  ok("반경 안 4명이 보이면 산책 유도 중단",!waiting.vis);
+  G.npcs[3].x=95;tick();tick();
+  ok("24m, 72m와 95m 경계를 제외하고 후보 순서 유지",waiting.vis&&waiting.x===71&&waiting.path[0][0]===71);
+  ctx.Math=Math;NP.S().showTags=oldTags;NP.S().lively=oldLive;Object.assign(G,orig);G.P.x=G.P.z=0;
+}
+
 console.log(fail?`\n${fail} FAIL`:"\nALL OK");
 process.exit(fail?1:0);
