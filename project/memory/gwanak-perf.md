@@ -2,6 +2,13 @@
 
 사용자 지시(2026-12-26): "작업들 끝난 후에 모든 폰 컴퓨터에 끊김이 전혀 없도록 아주 최적화를 끝내주게 해라."
 
+## 2026-12-27 건물과 거리
+
+- 외벽을 붙이거나 뗄 때는 장면 소속, 평면 창 범위, 변환 행렬을 함께 본다. `tests/batch-facade.js`, `tests/batch-motion.js`, `tests/batch-replacement.js`는 `node tests/run.js`로 각각 실행한다. 공유 정점은 모든 사용처가 묶인 뒤에만 놓는다. `node tests/batch-shared.cjs`로 다시 확인한다.
+- 건물 밑 그늘은 도로 높이 확정 후 짧게 나눠 계산한다. 같은 인덱스 버퍼에서 가까운 범위만 바꾼다. 폐쇄한 건물 수가 같아도 어느 동이 바뀌었는지 비교한다. 관악산 원경은 512개씩 정렬해 원래 순서대로 합친다. `node tests/horizon-slices.cjs`는 실제 좌표를 바꾸지 않고 작업을 나누는지 검사한다.
+- 버퍼와 간판 그림은 현재 장치와 현재 자료가 맞아야 되살린다. `node --expose-gc tests/geometry-scan.cjs`, `node --expose-gc tests/texture-recovery.cjs`, `node tests/run.js tests/texture-context.js` 순으로 확인한다. 장치 복구 검사는 별도로 `tests/ctxlosstest.cjs`를 쓴다.
+- 명소 도착 사진은 240×150 사본 하나를 별도 작업자로 보낸다. 브라우저가 지원하지 않거나 응답이 끊기면 같은 장면을 기존 방식으로 저장한다. `node tests/tour-photograph.cjs`에서 다른 방문을 덮지 않는지도 확인한다.
+
 ## 재는 도구
 - `node tests/stutter.cjs out.json phone|phonelow|laptop|desktop walk|drive|warp 40`: 정해진 길을 달리며 프레임마다 자바스크립트 시간, 콜백별 시간, 새로 컴파일한 셰이더, 올린 텍스처와 버퍼 바이트를 적는다. CPU 를 네 배(phone) 느리게 해서 흉내 낸다. 소프트웨어 그림칩이라 실제 FPS 는 아니다
 - `Kit.stats()`, `StaticBatch.stats()`, `Render.stats()`
