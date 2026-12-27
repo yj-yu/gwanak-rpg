@@ -1,0 +1,55 @@
+// node tests/kit-rows.cjs
+// Load a real kit and inspect changes between frames, including roof height edits.
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),z=require("node:zlib"),T=require("../three.min.js");
+const code=fs.readFileSync(require.resolve("../kit.js"),"utf8");
+const roof=z.gunzipSync(fs.readFileSync(require.resolve("../kit/roof-more.kit.gz")));
+async function test(){
+  const draws=[],props={__webglTexture:{},__version:0};
+  const gl={isContextLost:()=>false,getExtension:()=>null,pixelStorei(){},
+    texSubImage2D(target,level,x,y,w,h,fmt,type,data,offset){
+      assert.equal(x,0);assert.equal(w,width);assert.equal(data,f.rows);
+      assert.equal(offset,y*w*4);
+      draws.push([y,h]);
+    }};
+  const renderer={capabilities:{isWebGL2:true},domElement:new EventTarget(),getContext:()=>gl,
+    state:{activeTexture(){},bindTexture(){}},properties:{get(){return props;}}};
+  const world={THREE:T,__g:{renderer,camera:new T.PerspectiveCamera(),scene:new T.Scene()}};
+  const noop=()=>{};
+  new Function("window","location","document","performance","setTimeout","setInterval","addEventListener","fetch",code)(
+    world,{href:"https://local.invalid/",search:"?gfx=low"},{},performance,noop,noop,noop,
+    async()=>({ok:true,arrayBuffer:async()=>roof.buffer.slice(roof.byteOffset,roof.byteOffset+roof.byteLength)}));
+  const f=await world.Kit.load("roof-more");assert(f);
+  f.grow(8192);
+  const t=f.uI.value,{width,height}=t.image;
+  props.__version=t.version;
+  const boundary=Math.floor(width/3);
+  // Repeated changes on one item, crossing from the first row into the second.
+  for(let i=0;i<4096;i++)f.write(boundary,0,i,2,-3,{});
+  assert(f.dirty.length<=height,`${f.dirty.length} changes retained for a texture with ${height} rows`);
+  assert.equal(f.rows[boundary*12],4095);
+  function flush(expected){
+    f.flush(renderer);assert.deepEqual(draws.splice(0),expected);
+    f.flush(renderer);assert.deepEqual(draws,[]);
+  }
+  flush([[0,2]]);
+  // The external roof code calls dirty.push after adjusting heights in place.
+  // Reverse order, duplicates, adjacent updates and one-row gaps.
+  const at=row=>Math.ceil(row*width/3);
+  for(const y of [12,10,7,7,5,4,0])f.dirty.push(at(y));
+  flush([[0,1],[4,4],[10,3]]);
+  const last=f.cap-1;
+  f.dirty.push(last);flush([[height-1,1]]);
+  // When the entire texture needs an upload, no pending rows may leak.
+  props.__version=-1;
+  f.dirty.push(at(8));flush([]);
+  assert(t.version>1);
+  props.__version=t.version;
+  f.dirty.push(at(2));flush([[2,1]]);
+  f.dirty.push(at(5));f.grow(f.cap+1);
+  assert.notEqual(f.uI.value,t);assert.equal(f.rows[boundary*12],4095);
+  props.__version=f.uI.value.version;
+  f.dirty.push(at(13));flush([[13,1]]);
+  console.log("PASS kit row updates",width,height,"including restoration and growth");
+}
+test().catch(e=>{console.error(e);process.exitCode=1;});

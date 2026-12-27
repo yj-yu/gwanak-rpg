@@ -234,6 +234,15 @@ function putTable(r,t,used){
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,TW,H,gl.RED_INTEGER,gl.UNSIGNED_INT,A,0);}
 const table=()=>{const t=new T.DataTexture(new Uint32Array(TW*4),TW,4,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;return t;};
+// kit-roof 도 높이를 바꾼 뒤 push 한다. 같은 줄을 여러 번 고쳐도 한 번만 기억한다.
+class ChangedRows{
+  constructor(height){this.rows=new Uint8Array(height);this.length=0;}
+  push(i){
+    const a=Math.floor(i*3/TW),b=Math.floor((i*3+2)/TW),r=this.rows;
+    if(!r[a]){r[a]=1;this.length++;}
+    if(!r[b]){r[b]=1;this.length++;}
+  }
+}
 class Family{
   constructor(name,D,stage=WORLD){
     this.name=name;this.D=D;this.stage=stage;this.low=stage.low();this.parts=D.J.parts;this.idx=new Map(D.J.parts.map((p,i)=>[p.id,i]));this.cast=D.J.parts.some(p=>p.cast);this.hasClear=D.J.parts.some(p=>p.lods.some(l=>l[4]));
@@ -242,7 +251,7 @@ class Family{
     g.setAttribute("position",P);g.setAttribute("aP",P);g.setAttribute("normal",N);g.setAttribute("aN",N);g.setAttribute("aC",new T.BufferAttribute(D.C,4,true));g.setAttribute("aT",new T.BufferAttribute(D.X,2,true));
     g.setIndex(new T.BufferAttribute(D.idx,1));g.setDrawRange(0,0);g.boundingSphere=new T.Sphere(new T.Vector3(),1e6);g.boundingBox=new T.Box3();
     this.type=D.idx.BYTES_PER_ELEMENT===4?5125:5123;this.bytes=D.idx.BYTES_PER_ELEMENT;
-    this.n=0;this.cap=0;this.free=[];this.cells=new Map();this.dirty=[];this.stamp=1;this.uI={value:null};this.uA={value:null};this.atlas=!!D.J.atlas;
+    this.n=0;this.cap=0;this.free=[];this.cells=new Map();this.stamp=1;this.uI={value:null};this.uA={value:null};this.atlas=!!D.J.atlas;
     this.main=this.pass();this.shade=this.pass();this.uO=this.main.u;this.uOs=this.shade.u;this.grow(256);
   }
   pass(){return {u:{value:table()},starts:[],counts:[],ones:[],bases:[],draws:0,tris:0,inst:0,stamp:-1,pos:new T.Vector3(1e9,0,0),dir:new T.Vector3(),fov:0,frame:-1,size:TW*4};}
@@ -265,17 +274,23 @@ class Family{
     const H=Math.ceil(cap*3/TW),a=new Float32Array(TW*H*4);if(this.rows)a.set(this.rows);this.rows=a;this.cap=Math.floor(TW*H/3);
     const g=(A,Ty,k)=>{const b=new Ty(this.cap*k);if(A)b.set(A);return b;};
     this.ball=g(this.ball,Float32Array,4);this.part=g(this.part,Uint16Array,1);this.lim=g(this.lim,Float32Array,3);this.on=g(this.on,Uint8Array,1);this.home=g(this.home,Int32Array,1);
-    this.uI.value?.dispose();const t=this.uI.value=new T.DataTexture(a,TW,H,T.RGBAFormat,T.FloatType);t.needsUpdate=true;this.dirty.length=0;
+    this.uI.value?.dispose();const t=this.uI.value=new T.DataTexture(a,TW,H,T.RGBAFormat,T.FloatType);t.needsUpdate=true;this.dirty=new ChangedRows(H);
   }
   // 바뀐 줄만 올린다
   flush(r){
-    const t=this.uI.value;if(!this.dirty.length)return;
-    const w=r.properties.get(t).__webglTexture;if(!w||t.version!==r.properties.get(t).__version){t.needsUpdate=true;this.dirty.length=0;return;}
+    const t=this.uI.value,d=this.dirty;if(!d.length)return;
+    const Y=d.rows,p=r.properties.get(t),w=p.__webglTexture;d.length=0;
+    if(!w||t.version!==p.__version){t.needsUpdate=true;Y.fill(0);return;}
     // 새 부품은 빈자리에 흩어져 들어간다. 처음과 끝 사이를 통째로 올리면 매번 2MB 라, 바뀐 줄끼리만 이어 올린다
-    const Y=new Set();for(const i of this.dirty){Y.add(Math.floor(i*3/TW));Y.add(Math.floor((i*3+2)/TW));}this.dirty.length=0;const ys=[...Y].sort((p,q)=>p-q),gl=r.getContext();
+    const gl=r.getContext();
     r.state.activeTexture(gl.TEXTURE0);r.state.bindTexture(gl.TEXTURE_2D,w);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
-    for(let k=0;k<ys.length;){const y0=ys[k];let y1=y0;while(++k<ys.length&&ys[k]<=y1+2)y1=ys[k];gl.texSubImage2D(gl.TEXTURE_2D,0,0,y0,TW,y1-y0+1,gl.RGBA,gl.FLOAT,this.rows,y0*TW*4);}
+    for(let y=0;y<Y.length;y++){
+      if(!Y[y])continue;
+      const start=y;Y[y]=0;
+      while(Y[y+1]||Y[y+2]){y+=Y[y+1]?1:2;Y[y]=0;}
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,start,TW,y-start+1,gl.RGBA,gl.FLOAT,this.rows,start*TW*4);
+    }
   }
   write(i,k,x,y,z,o){
     const p=this.parts[k],R=this.rows,a=i*F;let q=o.q;
