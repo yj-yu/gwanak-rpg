@@ -1190,7 +1190,7 @@ function vetHall(F,Tm,P,base,S){
   return {top,count};
 }
 SPEC["85"].exterior=vetHall;
-function hospitalPaving(Tm,line,laneLength,ground){
+function* hospitalPaving(Tm,line,laneLength,ground){
   // Use the same cross-section on both sides of every join. Keep the narrow
   // outer strips on the curved apron and span the middle in double widths.
   const cols=[0,1,2,3,4,6,8,10,12,14,16,17,18,19,20,21,22,23,24];
@@ -1229,6 +1229,7 @@ function hospitalPaving(Tm,line,laneLength,ground){
         quad(Tm,p,q,r,s);
       }
       const swap=prev;prev=next;next=swap;
+      if(j&&(j%16===0||j===n))yield;
     }
   }
 }
@@ -1253,7 +1254,7 @@ function foyerStops(rails,[x,z],[nx,nz]){
     return outside&&at(px,pz,pad);
   };
 }
-function centralVetHospital(F,Tm,cleaned,unused,S){
+function* centralVetHospital(F,Tm,cleaned,unused,S){
   const P=activeBuilding().p,brick=P.slice(0,8).concat(P.slice(12)),lobby=P.slice(7,13);
   const fh=S.fh,base=gh(182.7,-689.5)+.08,roof=base+fh*3;
   const point=(i,t,depth=0)=>{
@@ -1273,6 +1274,7 @@ function centralVetHospital(F,Tm,cleaned,unused,S){
   const baseWall=Math.min(gh(...P[yard]),gh(...P[0]),base)-.6;
   if(baseWall<base)panel(0,1,baseWall,base);
   for(let floor=0;floor<3;floor++){
+    yield;
     const lo=base+floor*fh,low=lo+.89,high=lo+fh-.67;
     panel(0,1,lo,low);panel(0,1,high,lo+fh);
     let end=0;
@@ -1296,6 +1298,7 @@ function centralVetHospital(F,Tm,cleaned,unused,S){
   // Exposed return stair with alternating flights on the northwest brick end.
   const stairRise=fh/2,steps=13,stairBase=gh(...point(0,.71,1.6))+.03;
   for(let flight=0;flight<4;flight++){
+    yield;
     const dir=flight%2?1:-1,near=flight%2?.85:1.88,y=stairBase+flight*stairRise;
     for(let k=0;k<steps;k++){
       const t=.71+dir*((k+.5)/steps-.5)*.31;
@@ -1315,6 +1318,7 @@ function centralVetHospital(F,Tm,cleaned,unused,S){
     boxT(Tm,point(0,landing,1.39),y+stairRise-.15,.89,.16,2.12,ang(0),TR.W);
     boxT(Tm,point(0,landing,2.43),y+stairRise,.89,.68,.095,ang(0),TR.W);
   }
+  yield;
   // VMTH emergency center, photos 05 and 06. The glass vestibule has a pair of
   // sliding doors. The white fascia sits below the two-storey glass curtain.
   const floor=gh(...point(10,.5,.6))+.08,lobbyH=2*fh+.16,ceiling=floor+lobbyH,front=10;
@@ -1361,8 +1365,8 @@ function centralVetHospital(F,Tm,cleaned,unused,S){
   letterFace(F,"vet-emergency",face.at(mid,1.10),normal,floor+head+.04,3.35,.37);
   // VMTH emergency department, exterior views 05 and 06. Rail lengths and
   // spacing estimated from the doors. Leave the central walk to the desk open.
+  yield;
   const rails=foyerEdges;
-  activeBuilding().postAt=foyerStops(rails,face.at(mid),normal);
   for(const [side,end] of rails){
     const x=mid+side,rightSide=side>0,rise=rightSide ? .14 : .09;
     const foot=Math.min(floor-.3,gh(...face.at(x,end)),gh(...face.at(x)))-.19;
@@ -1394,7 +1398,8 @@ function centralVetHospital(F,Tm,cleaned,unused,S){
     const a=drive[i-1],b=drive[Math.min(drive.length-1,i+1)],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
     return [x,z,-(b[1]-a[1])/length*half,(b[0]-a[0])/length*half];
   });
-  hospitalPaving(Tm,line,lane.length,ground);
+  yield;
+  yield* hospitalPaving(Tm,line,lane.length,ground);
   {
     // Entrance sign mentioned by the hospital's visitor directions. Both
     // faces share the clinic lettering already on the building.
@@ -1416,9 +1421,11 @@ function centralVetHospital(F,Tm,cleaned,unused,S){
       tri(Tm,...(flip===1?corners.reverse():corners));
     }
   }
+  // Keep the original foyer active until the new approach is complete.
+  activeBuilding().postAt=foyerStops(rails,face.at(mid),normal);
   return {top:Math.max(roof+1.42,ceiling+.23),count};
 }
-SPEC["vet-center"].exterior=centralVetHospital;
+SPEC["vet-center"].exterior=staged(centralVetHospital);
 function graduateHall906(F,Tm,P,unused,S){
   const north=edgeFacing(P,[0,-1]),courtWing=edgeFacing(P,[-1,0]);
   const end=surveyEdge(P,1); // surveyed southern end, beyond the long courtyard wall

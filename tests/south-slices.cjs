@@ -3,7 +3,7 @@
 "use strict";
 const assert=require("node:assert/strict");
 (async()=>{
-  const ids=["57","57-1","126","127"];
+  const ids=["57","57-1","126","127","81","vet-center"];
   const w=await require("./_campus.cjs")({low:true,query:"gfx=low&zs="+ids.join(","),
     roadsSource:"window.Roads={ready:true,groundHeight:window.__g.hAt};"});
   const T=w.THREE,g=w.__g;
@@ -41,5 +41,5 @@ const assert=require("node:assert/strict");
   }
   assert(all>vertices*2.95);
   console.log("south elevations",rows.length,vertices,"largest pass",peak/3);
-  assert(peak<=3*8192,"classrooms and accommodation should yield during assembly");
+  assert(peak<=3*8192,"large exterior models should yield during assembly");
 })().catch(e=>{console.error(e);process.exitCode=1;});

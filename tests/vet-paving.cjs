@@ -5,7 +5,7 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
 const read=f=>fs.readFileSync(path.resolve(__dirname,"..",f),"utf8");
 const target={};new Function("window",read("building-geometry.js"))(target);
 const {acc,quad}=target.BuildingGeometry,south=read("south-street-exteriors.js"),zone=read("zone-south.js");
-const source=south.slice(south.indexOf("function hospitalPaving("),south.indexOf("function centralVetHospital("));
+const source=south.slice(south.indexOf("function* hospitalPaving("),south.indexOf("function* centralVetHospital("));
 const {pave,TR,trimUV,foyerEdges,foyerStops}=new Function("quad","window",[
   zone.match(/^const TR=.+/m)[0],zone.match(/^function trimUV.+/m)[0],
   source,"return {pave:hospitalPaving,TR,trimUV,foyerEdges,foyerStops};"
@@ -15,7 +15,11 @@ const {pave,TR,trimUV,foyerEdges,foyerStops}=new Function("quad","window",[
 const line=[[0,0,0,4.4],[1,0,0,4.4],[2,0,0,4.4],[37,0,0,4.4],[38,0,0,3.6]];
 const surface=(x,z)=>40+.02*x*x+.03*Math.abs(z)+.1*Math.cos(x+z);
 const out=acc();out.u1=[];let calls=0;
-pave(out,line,3,(x,z)=>{calls++;return surface(x,z);});
+let slices=0,sampled=0;
+for(const _ of pave(out,line,3,(x,z)=>{calls++;return surface(x,z);})){
+  assert(calls-sampled<=17*19);slices++;sampled=calls;
+}
+assert(slices>=4&&sampled===calls);
 const rows=4+4+18+16+3,quads=rows*18;
 assert.equal(calls,(rows+1)*19);
 const advance=i=>out.p[i*18*12];

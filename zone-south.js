@@ -1233,7 +1233,7 @@ function vetParkingWing(F,Tm,P,base,top,fh){
   }
   b.walkThrough=(x,z,pad=0)=>portals.some(test=>test(x,z,pad))&&posts.every(p=>Math.hypot(p[0]-x,p[1]-z)>.37+pad);
 }
-function biotechHall(F,Tm,P,min,S){
+function* biotechHall(F,Tm,P,min,S){
   const b=windowBuilding,front=surveyEdge(P,1),base=gh((front.a[0]+front.c[0])/2+front.n[0],(front.a[1]+front.c[1])/2+front.n[1])+.14;
   const h=S.fh,top=base+h*S.fl,projected=offsetRaw(P,-1.16),openings=[],posts=[];
   const light=TL.STNb;let windowCount=0;
@@ -1258,6 +1258,7 @@ function biotechHall(F,Tm,P,min,S){
       surveyPaving(Tm,at,l+.13,r-.13,-rear+.08,street?2.85:1.25,TR.LG);
     }else panel(0,w,foot,entryHead-foot,.01,light,bays);
     for(let f=first;f<S.fl;f++){
+      yield;
       const y=base+f*h;
       if(street&&f===1){
         const j=(i+1)%P.length,face2=streetFacade(F,Tm,projected[i],projected[j],n);
@@ -1301,6 +1302,7 @@ function biotechHall(F,Tm,P,min,S){
       }else panel(0,w,y,h,0,TL.MTL,bays);
     }
   }
+  yield;
   // Paved northern passage descends from the wooded lane between two retaining walls.
   const approach=(u,d)=>[272.45+.434*u+.901*d,-596.07+.901*u-.434*d];
   surveyPaving(Tm,approach,0,19.8,-1.45,1.45,TR.BE);
