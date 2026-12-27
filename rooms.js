@@ -21,6 +21,9 @@ const EN=()=>T(()=>window.I18N&&I18N.lang==="en",false);
 const tr=s=>EN()?T(()=>I18N.t(s),s):s;
 const $=id=>document.getElementById(id);
 const MOB=Math.min(window.innerWidth||9999,window.innerHeight||9999)<760||/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+// 작은 창의 렌더링 예산과 실제 조작 버튼의 표시 조건은 다르다.
+const stickQuery="(max-width:880px),(pointer:coarse)",stickLayout=window.matchMedia?.(stickQuery);
+let showStick=stickLayout?.matches??MOB;
 const LOW=()=>MOB||window.RoomPreview?.low||T(()=>["low","ultralow"].includes(window.GFX.tier),false);
 
 const DEFS=API.defs;
@@ -280,7 +283,7 @@ function css(){if($("rooms-css"))return;const s=document.createElement("style");
 #rmStick{display:none;position:absolute;bottom:calc(var(--rb) + 4px);left:calc(var(--rx) + 4px);width:106px;height:106px;place-items:center;background:#1c304460;border:1px solid #fff7;border-radius:50%;box-shadow:inset 0 0 30px #14293855;touch-action:none}
 #rmNub{width:45%;height:45%;background:#fffc;box-shadow:0 1px 10px #10182045;border-radius:50%;pointer-events:none}
 #rooms-ov .rm-mobile{display:none}
-@media(max-width:880px),(pointer:coarse){
+@media${stickQuery}{
  #rmKeys,#rmSub{display:none}
  #rooms-ov .rm-actions button{font-size:12px;padding:9px 10px;min-height:38px}
  #rooms-ov .rm-name{padding:9px 11px;align-self:center;max-width:50vw}
@@ -313,13 +316,21 @@ function note(msg,ms){const el=$("rmNote");if(!el||!msg)return;el.textContent=tr
   clearTimeout(noteTimer);noteTimer=setTimeout(()=>el.classList.remove("show"),ms||4200);}
 API.note=note;
 
+const stickHint=()=>L("왼쪽 스틱으로 걷고 화면을 끌어 둘러보세요","Use the left stick to walk, drag to look around");
+stickLayout?.addEventListener?.("change",e=>{
+  showStick=e.matches;
+  if(!openFlag)return;
+  header();
+  const el=$("rmNote");
+  if(!showStick&&el?.textContent===tr(stickHint()))el.classList.remove("show");
+});
 function header(){if(!ov||!cur)return;
   $("rmTitle").textContent=tr(cur.n);$("rmSub").textContent=tr(cur.sub||"");
   $("rmView").textContent=freeCam?tr(L("걷기","Walk")):viewMode==="first"?tr(L("3인칭","3rd person")):tr(L("1인칭","1st person"));
   $("rmMenu").hidden=!host;
   $("rmAngles").textContent=tr(cur.cams?.some(c=>c.walk)?L("걸어가기","Walk to"):L("둘러보기","Views"));
   const w=$("rmCams");w.classList.remove("expanded");$("rmScenes").hidden=!(cur.cams||[]).length;
-  w.innerHTML=(cur.cams||[]).map((c,i)=>`<button type="button" data-cam="${E(c.id)}" aria-pressed="${freeCam?.id===c.id}">${MOB?"":(i+1)+"  "}${E(tr(c.n))}</button>`).join("");
+  w.innerHTML=(cur.cams||[]).map((c,i)=>`<button type="button" data-cam="${E(c.id)}" aria-pressed="${freeCam?.id===c.id}">${showStick?"":(i+1)+"  "}${E(tr(c.n))}</button>`).join("");
   w.querySelectorAll("[data-cam]").forEach(b=>b.onclick=()=>setCam(b.dataset.cam));}
 
 function dropView(){
@@ -735,12 +746,12 @@ function tick(now){if(!openFlag)return;rafId=requestAnimationFrame(tick);if(docu
 function updateUse(s){
     const u=$("rmUse"),stop=$("rmStop"),guide=waitSpot?.guide;
     if(guide){
-      const text=(MOB?"":"E  ")+tr(L("멈추기","Stop"))+"  /  "+tr(guide.n);
+      const text=(showStick?"":"E  ")+tr(L("멈추기","Stop"))+"  /  "+tr(guide.n);
       if(stop.textContent!==text)stop.textContent=text;
       stop.hidden=false;u.hidden=true;return;
     }
     stop.hidden=true;
-    if(u){const t=s?(MOB?"":"E  ")+tr(s.n):"";if(u.textContent!==t)u.textContent=t;u.hidden=!s;}}
+    if(u){const t=s?(showStick?"":"E  ")+tr(s.n):"";if(u.textContent!==t)u.textContent=t;u.hidden=!s;}}
 
 API.input=e=>{
   if(e.key==="Tab"){
@@ -803,7 +814,7 @@ function visit(def,building){if(!def)return false;
   $("rmNote").classList.remove("show");$("rmUse").hidden=true;$("rmStop").hidden=true;
   cv.focus?.({preventScroll:true});
   if(!def.first)note(`${tr(def.n)}. ${tr(def.sub||"")}`,3600);
-  else if(MOB)note(L("왼쪽 스틱으로 걷고 화면을 끌어 둘러보세요","Use the left stick to walk, drag to look around"),2300);
+  else if(showStick)note(stickHint(),2300);
   T(()=>def.onOpen&&def.onOpen());return true;}
 function close(menu=false,door){if(!openFlag)return;openFlag=false;window.__indoor=false;
   if(rafId){cancelAnimationFrame(rafId);rafId=0;}unbind();if(ov)ov.hidden=true;

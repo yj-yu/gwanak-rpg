@@ -27,7 +27,20 @@ async function check(browser,mobile){
   assert.ok(!info.files.some(f=>/campus\.json|terrain\/|room-atrium|net\.js/.test(f)));
   assert.match(await page.locator("#rmTitle").innerText(),mobile?/Veterinary Hospital/:/동물병원/);
   const calls=[info.s.calls];
+  async function controls(stick){
+    await page.waitForFunction(visible=>{
+      const numbered=/^1\s/.test(document.querySelector("#rmCams button")?.textContent||"");
+      return !!document.querySelector("#rmStick").offsetWidth===visible&&numbered!==visible;
+    },stick,{timeout:12000});
+    assert.equal(await page.locator("#rmKeys").isVisible(),!stick);
+  }
+  await controls(mobile);
+  assert.equal(/스틱|left stick/.test(await page.locator("#rmNote").textContent()),mobile);
   await shot("entry");
+  if(!mobile){
+    await page.setViewportSize({width:880,height:616});await controls(true);
+    await page.setViewportSize({width:1024,height:616});await controls(false);
+  }
   async function choose(id,key,walk){
     if(mobile){
       await page.locator("#rmAngles").tap();
@@ -48,6 +61,7 @@ async function check(browser,mobile){
   await choose("hall","1",false);
   await choose("wait","2",false);
   await choose("bell","3",true);
+  assert.equal(/^E\s/.test(await page.locator("#rmUse").textContent()),!mobile);
   await interact();assert.match(await page.locator("#rmNote").innerText(),mobile?/Ding/:/딩/);
   await choose("cat","4",true);
   await interact();assert.match(await page.locator("#rmNote").innerText(),mobile?/Walnut/:/호두/);
