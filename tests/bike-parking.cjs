@@ -5,7 +5,8 @@
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
 const src=fs.readFileSync(require.resolve("../bike-rack.js"),"utf8");
 const points=require("../shared-parking.json").spots;
-const ids=["p02","p21","p27","r31","r43","r66","r72","r38","r39","r40","r48","r54","r56","r63"];
+const ids=["p02","p21","p27","r31","r43","r66","r72","r38","r39","r40","r48","r54","r56","r63",
+  "p05","p07","p24","r33","r42","r45","r50","r53","r64","r67","r69","r70","r74","r77"];
 // Run the actual rack, slot and wall filters. Skip unrelated furniture and GPU uploads.
 function makeYard(ctx){
   const source=fs.readFileSync(require.resolve("../kit-yard.js"),"utf8");
@@ -49,13 +50,16 @@ async function check(w,kit,id,late=false){
   if(late){assert.equal(typeof update,"function");R.ready=true;update(R);}
   const api=ctx.BikeRack;assert(api.ready);
   const j=api.spots().findIndex(s=>s.id===id),sp=api.spots()[j];
-  assert.deepEqual([sp.x,sp.z,api.ZONE,api.REACH],[ref.x,ref.z,12,5]);
+  // The two surveyed rows by building 58 are separated before gameplay.
+  const anchor={p05:[77.08871549445,-344.7838699101],r42:[87.91128450555,-342.8161300899]}[id]||[ref.x,ref.z];
+  assert(Math.hypot(sp.x-anchor[0],sp.z-anchor[1])<1e-8,id+" return landmark changed");
+  assert.deepEqual([api.ZONE,api.REACH],[12,5]);
   const count=Object.values(api.stock(sp)).reduce((a,b)=>a+b,0);
   const pad=new T.Matrix4();
   scene.getObjectByName("bikeRackPaint").getMatrixAt(j,pad);
   const centre=new T.Vector3().setFromMatrixPosition(pad);
   const at=(x,z)=>new T.Vector3(x,0,z).applyMatrix4(pad);
-  assert(Math.hypot(centre.x-sp.x,centre.z-sp.z)<(rack?api.ZONE:api.REACH),id+" return zone");
+  assert(Math.hypot(centre.x-sp.x,centre.z-sp.z)<(rack||id==="p07"?api.ZONE:api.REACH),id+" return zone");
   assert(!R.isRoad(centre.x,centre.z),id+" paint on road");
   for(let i=-6;i<=6;i++)for(let k=-4;k<=4;k++){
     const {x,y,z}=at(i/12,k/8);
@@ -121,7 +125,8 @@ async function check(w,kit,id,late=false){
     assert.deepEqual(parked(),rows,id+" restore the same slots");
   }
   assert.equal(api.offer(centre.x,centre.z)?.id,id);
-  if(!rack)assert.equal(api.offer(sp.x,sp.z)?.id,id);
+  // p07's survey point is inside building 220. Use its painted bay for boarding.
+  if(!rack&&id!=="p07")assert.equal(api.offer(sp.x,sp.z)?.id,id);
 }
 (async()=>{
   const w=process.argv.includes("--map")?await require("./_campus.cjs")({low:true}):{

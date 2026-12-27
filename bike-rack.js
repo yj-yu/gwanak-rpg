@@ -55,11 +55,13 @@ async function load(){
     if(!r.ok)throw new Error("HTTP "+r.status);
     const d=await r.json();
     SPOTS=(d.spots||[]).filter(s=>isFinite(s.x)&&isFinite(s.z));
-    spread();
+    // Compare the unmodified survey before separating neighbouring stations.
     for(const s of SPOTS){
       const b=BAYS[s.id];
-      if(b&&s.x===b[0]&&s.z===b[1]){s._bay=b;s._c=[b[2],b[3]];}
+      if(b&&s.x===b[0]&&s.z===b[1])s._bay=b;
     }
+    spread();
+    for(const s of SPOTS)if(s._bay)s._c=[s._bay[2],s._bay[3]];
     API.attr=d.attr||"";
   }catch(e){console.warn("[BIKERACK] shared-parking.json",e);SPOTS=[];}
   return SPOTS.length;
@@ -152,6 +154,20 @@ function at(x,z){
 // unchanged for the map, returns and rental checks.
 // [original x, z, display x, z, yaw in degrees, width, depth, optional hoop spacing]
 const BAYS={
+  p05:[81.4,-344,75.649,-341.424,-110,0.96,1.96],
+  p07:[268.5,-278,262.02,-272.72,178.4,0.96,1.49],
+  p24:[42.4,615.9,42.4,616.38,-178.2,0.96,1.49],
+  r33:[-1136,-928.6,-1141.04,-923.8,89.4,3.9,1.16],
+  r42:[83.6,-343.6,92.471,-343.056,-100,3.9,1.16],
+  r45:[578.7,-316,578.7,-310.96,115.3,3.9,1.16],
+  r50:[671.7,-116.2,666.18,-120.28,116.3,3.9,1.16],
+  r53:[607,7.2,612.52,2.64,-1,3.9,1.16],
+  r64:[406.2,237.4,405.48,241.72,88,3.9,1.16],
+  r67:[-52.3,359.9,-44.38,361.58,-109.7,3.9,1.16],
+  r69:[123.7,398.1,122.5,400.02,88.6,3.9,1.16],
+  r70:[-80.6,494.6,-90.92,491.72,-127.7,3.9,1.16],
+  r74:[-38.8,667.5,-39.76,667.5,96.8,3.9,1.16],
+  r77:[70.6,1285.3,74.68,1286.02,-91.2,3.9,1.16],
   r63:[295.1,219,296.78,219.96,-126,3.9,1.16],
   r38:[704.9,-552.6,707.3,-552.6,84.7,4.4,1.26],
   r39:[727.8,-551.1,727.56,-551.58,-92.3,4.4,1.26],
