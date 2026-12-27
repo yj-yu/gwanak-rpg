@@ -103,7 +103,27 @@ if(API.off)return;
 const FLAT=QS.get("sportpad")!=="0";
 
 function pip(x,z,P){let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;}
-function edgeDist(x,z,P){let m=1e9;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[j],b=P[i],dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz||1;const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l));m=Math.min(m,Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t));}return m;}
+function edgeDist(x,z,P){
+  // Skip the square root for candidates known to be farther. Leave a
+  // rounding margin so tied corners still use the original hypot result.
+  let best=1e9,limit=Infinity;
+  for(let i=0,j=P.length-1;i<P.length;j=i++){
+    const a=P[j],b=P[i],dx=b[0]-a[0],dz=b[1]-a[1],rx=x-a[0],rz=z-a[1];
+    const f=(rx*dx+rz*dz)/(dx*dx+dz*dz||1),t=f<0?0:f>1?1:f;
+    const ex=rx-dx*t,ez=rz-dz*t,r=ex*ex+ez*ez;
+    if(r<=limit){
+      const d=Math.hypot(ex,ez);
+      if(d<best){best=d;limit=r*(1+16*Number.EPSILON);}
+    }
+  }
+  return best;
+}
+function padDistance(x,z,rings){
+  for(let i=0;i<rings.length;i++)if(pip(x,z,rings[i]))return 0;
+  let d=Infinity;
+  for(let i=0;i<rings.length;i++)d=Math.min(d,edgeDist(x,z,rings[i]));
+  return d;
+}
 const cen=P=>{let x=0,z=0;for(const p of P){x+=p[0];z+=p[1];}return [x/P.length,z/P.length];};
 
 function apply(D){
@@ -175,8 +195,8 @@ API.prepareStadium=D=>{
   const pts=rings.flat().concat(access),xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]);
   const bounds=[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)];
   const pad=API.stadium={id:"stadium",bounds,edge(x,z){
-    if(rings.some(p=>pip(x,z,p)))return 0;
-    const edge=Math.min(...rings.map(p=>edgeDist(x,z,p)));
+    const edge=padDistance(x,z,rings);
+    if(!edge)return 0;
     // Closely follow the narrow west staircase and upper passage. The parking
     // aisle lies beyond this strip and keeps its existing road grade.
     if(x< -196||x> -153||z< -280||z> -260)return edge;
@@ -226,7 +246,7 @@ API.prepareCourts=D=>{
     const vertices=outlines.flat(),xs=vertices.map(p=>p[0]),zs=vertices.map(p=>p[1]);
     const bounds=[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)];
     const patch={id:"courts-"+id,bounds,edge(x,z){
-      return outlines.some(P=>pip(x,z,P))?0:Math.min(...outlines.map(P=>edgeDist(x,z,P)));
+      return padDistance(x,z,outlines);
     }};
     // 76-1 has a road-level playing deck above a lower pedestrian approach.
     // Keep the hillside below the slab on the cafeteria side of the rooftop.
