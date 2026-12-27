@@ -3,7 +3,7 @@
 "use strict";
 const assert=require("node:assert/strict");
 (async()=>{
-  const ids=["57","57-1","126","127","81","vet-center","137-2","906","150","936","83","125"];
+  const ids=["57","57-1","126","127","81","vet-center","137-2","906","150","936","83","125","201","105","941-1","80-1"];
   const w=await require("./_campus.cjs")({low:true,query:"gfx=low&zs="+ids.join(","),
     roadsSource:"window.Roads={ready:true,groundHeight:window.__g.hAt};"});
   const T=w.THREE,g=w.__g;
@@ -22,15 +22,22 @@ const assert=require("node:assert/strict");
       return group;
     };
   };
+  const garage=g.B.find(b=>b.dong==="80-1"),annex=g.B.find(b=>b.dong==="105");
+  assert(garage&&annex);
+  const oldGarage=garage.walkThrough,oldAnnex=annex.walkThrough;
   w.FacadeInstances.buildZone=(name,work)=>{
     let r;
     do{
       current=0;r=work.next();
+      assert.equal(garage.walkThrough!==oldGarage,!!w.ZoneSouth.vetParkingFloor,"ramp and vehicle opening appear together");
+      assert.equal(annex.walkThrough!==oldAnnex,!!w.ZoneSouth.geneticsSteps,"garden stairs and passage appear together");
       all+=current;peak=Math.max(peak,current);
     }while(!r.done);
   };
   w._run("zone-south.js");
   assert(w.ZoneSouth.ready);
+  assert.equal(typeof w.ZoneSouth.vetParkingFloor,"function");
+  assert.equal(typeof w.ZoneSouth.geneticsSteps,"function");
   const rows=g.B.filter(b=>b.mesh.userData.zoneSouth);
   assert.deepEqual(Array.from(rows,b=>b.mesh.userData.zoneSouth).sort(),ids.slice().sort());
   let vertices=0;

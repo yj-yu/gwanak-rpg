@@ -111,9 +111,10 @@ function segDistance(x,z,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((x-a[0])*
 // 층마다 가로로 이어진 띠창(126동과 127동 북쪽)
 // Older zone scripts still expect a complete exterior in one call.
 function staged(build){
-  return (F,Tm,P,y,S,sliced)=>{
-    const work=build(F,Tm,P,y,S);
-    if(sliced)return work;
+  // A final true requests a generator for either the wall or the annex builder.
+  return (...args)=>{
+    const work=build(...args);
+    if(args[args.length-1]===true)return work;
     let r;do r=work.next();while(!r.done);
     return r.value;
   };
@@ -753,7 +754,7 @@ function tinted(Tm){
 }
 // 105동 신관(카카오 로드뷰 2026-08: 1213023541, 1213023535, 1213023528). 길 쪽 면은 북쪽 절반이 유리벽과 그 위 아연 비늘판,
 // 남쪽 절반과 나머지 두 면은 짙은 청회색 세로 날개와 좁은 창, 적갈색 판이 섞인 외피다. 날개 윗끝은 들쭉날쭉하다.
-function geneticsAnnex(F,Tm,b,frame){
+function* geneticsAnnex(F,Tm,b,frame){
   const {at,coordinates,w,seam}=frame,depth=13.55;
   const P=[at(0,seam),at(w,seam),at(w,depth),at(0,depth)],groundP=[P[0],P[1],at(w,1.2),at(0,1.2)];
   const low=gh(...at(w+4,-4)),base=low+1.34,height=22.6,fh=3.25,fu=(height-fh)/5,top=base+height,level=f=>f?base+fh+(f-1)*fu:base;
@@ -782,6 +783,7 @@ function geneticsAnnex(F,Tm,b,frame){
     for(let k=0;k<=n;k++)ink.plate(s,Math.max(l,l+c*k-.018),Math.min(r,l+c*k+.018),.032,y0,y1-y0,SEAM);
     for(let k=0;k<n;k++)for(let y=y0+(k%2?.55:1.5);y<y1-.2;y+=1.9)ink.plate(s,l+c*k,l+c*(k+1),.034,y,.035,SEAM);};
   for(let i=0;i<P.length;i++){
+    yield;
     const upperA=P[i],upperC=P[(i+1)%4],normal=outN(upperA,upperC,P),upper=streetFacade(F,Tm,upperA,upperC,normal);
     const a0=groundP[i],c0=groundP[(i+1)%4],n0=outN(a0,c0,groundP),g=streetFacade(F,Tm,a0,c0,n0),W=upper.w;
     const foot=Math.min(low,gh(...a0),gh(...c0))-.45;g.panel(0,g.w,foot,base-foot,0,TL.STNb);
@@ -804,6 +806,7 @@ function geneticsAnnex(F,Tm,b,frame){
       skin(upper,0,W,i===2?coordinates(upper.at(0))[0]>w/2:false,i===2?0:-1);
     }
   }
+  yield;
   flat(Tm,[at(0,1.17),at(w,1.17),at(w,depth),at(0,depth)],base+fh-.13,TR.LG,.78,null,true);
   for(const u of [1.12,w*.43,w-1.25]){
     const p=at(u,depth-.62),floor=gh(...p);
@@ -832,6 +835,13 @@ function geneticsAnnex(F,Tm,b,frame){
     s.panel(0,s.w,bottom,base-bottom,0,TL.STNb,Math.max(1,Math.round(s.w/2.1)));
     if(i>0)s.rail(0,s.w,base,0);
   }
+  for(let j=0;j<steps;j++){
+    const u=toeU-(j+.5)*run,p=at(u,doorV),toe=Math.min(low,gh(...p))-.22,lid=low+(base-low)*(j+1)/steps;
+    boxT(Tm,p,toe,run+.008,lid-toe,2*halfWidth,angle,TR.LG);
+  }
+  boxT(Tm,at(w+landing/2,doorV),low-.21,landing+.02,base-low+.21,2*halfWidth,angle,TR.LG);
+  ink.flush();
+  yield;
   if(window.WoodlandTrees){
     const planting=[[w+1.5,5.5,6.4,3.6,base],[w+4.9,terraceStart+1.3,2.5,1.6,null],[w+5.1,6.9,1.4,1.3,null]];
     const garden=WoodlandTrees.instances("pine",planting.map(([u,v,height,width,level])=>{
@@ -839,18 +849,13 @@ function geneticsAnnex(F,Tm,b,frame){
     }));
     garden.name="genetics-entrance-garden";b.mesh.add(garden);
   }
-  for(let j=0;j<steps;j++){
-    const u=toeU-(j+.5)*run,p=at(u,doorV),toe=Math.min(low,gh(...p))-.22,lid=low+(base-low)*(j+1)/steps;
-    boxT(Tm,p,toe,run+.008,lid-toe,2*halfWidth,angle,TR.LG);
-  }
-  boxT(Tm,at(w+landing/2,doorV),low-.21,landing+.02,base-low+.21,2*halfWidth,angle,TR.LG);
   API.geneticsSteps=(x,z)=>{
     const [u,v]=coordinates([x,z]);
     if(v>=terraceStart&&v<=terraceEnd&&u>=w&&u<=w+terraceWidth)return base;
     if(Math.abs(v-doorV)>halfWidth||u<w-.09||u>toeU)return null;
     return u<w+landing?base:low+(base-low)*Math.min(steps,1+Math.floor((toeU-u)/run))/steps;
   };
-  ink.flush();flat(Tm,P,top-.25,TR.RF);ring(Tm,P,.05,top-.12,top,TR.LG,top-.25);
+  flat(Tm,P,top-.25,TR.RF);ring(Tm,P,.05,top-.12,top,TR.LG,top-.25);
   b.walkThrough=(x,z,pad=0)=>{
     const [u,v]=coordinates([x,z]);return (u>=-.1&&u<2.85-pad&&v>seam+1&&v<depth)||(v>depth-2.82+pad&&v<depth+.12&&u>1&&u<w-1);
   };
@@ -1997,6 +2002,6 @@ function hoamOffice(F,Tm,P,ground,S){
   return {top,count};
 }
 SPEC["127-1"].exterior=hoamOffice;
-return {details,environmentDeck,geneticsAnnex};
+return {details,environmentDeck,geneticsAnnex:staged(geneticsAnnex)};
 };
 dispatchEvent(new Event("gwanak:south-street"));

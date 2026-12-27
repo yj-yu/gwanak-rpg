@@ -618,11 +618,12 @@ function daycareCourtyard(P){
   return [joint,...P.slice(1,6)];
 }
 
-function daycareStreetWall(F,Tm,core,base,fh){
+function* daycareStreetWall(F,Tm,core,base,fh){
   const a=core[1],b=core[2],len=Math.hypot(b[0]-a[0],b[1]-a[1]),bay=len/5;
   const ux=(b[0]-a[0])/len,uz=(b[1]-a[1])/len,n=outN(a,b,core),angle=Math.atan2(uz,ux);
   const at=(u,v)=>[a[0]+ux*u+n[0]*v,a[1]+uz*u+n[1]*v];
   for(let f=0;f<4;f++)for(let j=0;j<5;j++){
+    if(j===0)yield;
     const upper=f===3,out=upper?.33:0,left=upper?bay*.25:bay*.10;
     const opening={left,right:bay-left,bottom:upper?.14:f===0?.45:.90,top:upper?fh*.58:fh*.79,
       depth:upper?.52:.23,frame:.055,verticals:upper?[.52]:[.36,.70],horizontals:upper?[]:[.70]};
@@ -645,8 +646,9 @@ function daycareStreetWall(F,Tm,core,base,fh){
   }
 }
 
-function daycareCourtGlazing(F,Tm,core,base,fh){
+function* daycareCourtGlazing(F,Tm,core,base,fh){
   for(const side of [4,5]){
+    yield;
     const a=core[side],b=core[(side+1)%core.length],n=outN(a,b,core);
     const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
     const at=(u,v)=>[a[0]+dx*u+n[0]*v,a[1]+dz*u+n[1]*v];
@@ -856,11 +858,12 @@ function nicemWings(P){
   }
   return {upper:half(true),low:half(false),cut};
 }
-function nicemWindows(F,Tm,P,base,fh,f0,f1,cut){
+function* nicemWindows(F,Tm,P,base,fh,f0,f1,cut){
   for(let i=0;i<P.length;i++){
     const a=P[i],b=P[(i+1)%P.length],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);
     const n=outN(a,b,P),street=f0===0&&n[1]>.85&&L>16,nb=Math.max(1,Math.round(L/(street?6.1:3.65))),w=L/nb;
     for(let f=f0;f<f1;f++)for(let k=0;k<nb;k++){
+      if(k===0)yield;
       const low=a[0]+dx*(k+.5)/nb>cut,bottom=base+f*fh;
       const emit=(kind,vertices,normal)=>{
         const axis=[dx/L,dz/L],nn=[axis[0]*normal[0]+n[0]*normal[2],normal[1],axis[1]*normal[0]+n[1]*normal[2]];
@@ -1162,9 +1165,11 @@ function roundPost(Tm,p,r,bottom,top,trim){
     return [p[0]+r*nx,y,p[1]+r*nz,nx,0,nz,...trimUV(trim,i/segments,y===top?1:0),1];};
   for(let i=0;i<segments;i++)quad(Tm,vertex(i,bottom),vertex(i+1,bottom),vertex(i+1,top),vertex(i,top));
 }
-function vetParkingWing(F,Tm,P,base,top,fh){
-  const portals=[],posts=[],b=windowBuilding;
+function* vetParkingWing(F,Tm,P,base,top,fh){
+  const portals=[],posts=[];
+  let floorAt;
   for(const i of [1,2,3]){
+    yield;
     const {a,c,n}=surveyEdge(P,i),face=streetFacade(F,Tm,a,c,n),{w,at,panel,slab}=face;
     const grade=(u,d)=>gh(...at(u,d)),wide=i===1,front=i===2;
     const soffit=base+fh-.25,bottom=Math.min(grade(.05*w,.3),grade(.5*w,1),grade(.95*w,.3),gh(149,-652))-1;
@@ -1203,7 +1208,7 @@ function vetParkingWing(F,Tm,P,base,top,fh){
           quad(Tm,wall(0,bottom),wall(far,bottom),wall(far,floor(u,far)+.42),wall(0,garageFloor+.42));
           surveyRail(Tm,ramp(u,0),ramp(u,far),garageFloor+.42,floor(u,far)+.42,.085,TR.LG);
         }
-        API.vetParkingFloor=(x,z)=>{const [u,d]=facadeCoordinates(at,x,z);
+        floorAt=(x,z)=>{const [u,d]=facadeCoordinates(at,x,z);
           if(d>=-depth&&d<=0&&u>=l&&u<=r)return garageFloor;
           for(const [a,b,c] of rampFaces){
             const bx=b[0]-a[0],bz=b[2]-a[2],cx=c[0]-a[0],cz=c[2]-a[2],den=bx*cz-bz*cx;
@@ -1231,7 +1236,7 @@ function vetParkingWing(F,Tm,P,base,top,fh){
     slab(0,w,-.08,.26,soffit-.08,.39,TR.CR);
     panel(0,w,brickTop,top-brickTop,0,TL.MTLb,bays);
   }
-  b.walkThrough=(x,z,pad=0)=>portals.some(test=>test(x,z,pad))&&posts.every(p=>Math.hypot(p[0]-x,p[1]-z)>.37+pad);
+  return {floorAt,walkThrough:(x,z,pad=0)=>portals.some(test=>test(x,z,pad))&&posts.every(p=>Math.hypot(p[0]-x,p[1]-z)>.37+pad)};
 }
 function* biotechHall(F,Tm,P,min,S){
   const b=windowBuilding,front=surveyEdge(P,1),base=gh((front.a[0]+front.c[0])/2+front.n[0],(front.a[1]+front.c[1])/2+front.n[1])+.14;
@@ -1322,7 +1327,7 @@ function* biotechHall(F,Tm,P,min,S){
   return {top:top+.35,count:windowCount};
 }
 
-function companionHospital(F,Tm,P,base,top,fh){
+function* companionHospital(F,Tm,P,base,top,fh){
   const head=edgeFacing(P,[-.77,-.64]),yard=edgeFacing(P,[.58,-.81]);
   const point=(e,u,d)=>[e.a[0]+(e.c[0]-e.a[0])*u+e.n[0]*d,e.a[1]+(e.c[1]-e.a[1])*u+e.n[1]*d];
   const angle=e=>Math.atan2(e.c[1]-e.a[1],e.c[0]-e.a[0]);
@@ -1338,7 +1343,8 @@ function companionHospital(F,Tm,P,base,top,fh){
   }
   // The brick volume spans two floors but has a single row of tall, recessed
   // apertures. All glazed panels share the same masonry head and sill levels.
-  vetParkingWing(F,Tm,P,base,top,fh);
+  const parking=yield* vetParkingWing(F,Tm,P,base,top,fh);
+  yield;
   const bays=Math.max(1,Math.round(yard.L/BAYM)),brickEnd=Math.ceil(bays*.57-.5)/bays;
   const lo=base+fh,hi=top-fh,winLow=lo+.62,winHigh=hi-.72;
   const brick=(a,b,y,h)=>facilityFace(F,point(yard,a,.025),point(yard,b,.025),yard.n,y,h,TL.REDb,Math.max(1,Math.round((b-a)*yard.L/BAYM)));
@@ -1358,6 +1364,7 @@ function companionHospital(F,Tm,P,base,top,fh){
     window.FacadeOpening.write(emit,{left:-.52,right:.52,bottom:winLow,top:winHigh,depth:.36,frame:.055,horizontals:[.68]});
   }
   brick(left,brickEnd,winLow,winHigh);
+  yield;
   // The parking court follows the slope toward the older hospital. Sample its
   // surface so the markings lie on the walkable grade at both ends.
   const surface=(p)=>window.Roads?.surfaceH?.(...p)??gh(...p);
@@ -1390,6 +1397,7 @@ function companionHospital(F,Tm,P,base,top,fh){
   slab(centre-1.31,centre+1.31,3.34,3.49,ledge-.12,.59,TR.LG);
   letterFace(F,"80",point(yard,.47,3.49),yard.n,ledge-.055,2.44,.48);
   lengthBar(yard,0,.57,.24,top-.10,.28,.66,TR.LG);
+  yield;
   // The glass end's gridded canopy projects on all three exposed sides.
   const roof=top+1.38,depth=13,extension=2.15;
   for(const d of [extension,-depth])lengthBar(head,-.080,1.080,d,roof,.17,.16,TR.W);
@@ -1402,6 +1410,9 @@ function companionHospital(F,Tm,P,base,top,fh){
   for(const t of [.06,.50,.94])for(const d of [-.58,-depth+.60]){
     boxT(Tm,point(head,t,d),top+.20,.16,roof-top-.15,.16,angle(head),TR.W,1);
   }
+  // Activate the ramp height and the openings together, after the last yield.
+  if(parking.floorAt)API.vetParkingFloor=parking.floorAt;
+  windowBuilding.walkThrough=parking.walkThrough;
   return roof+.17;
 }
 
@@ -2401,9 +2412,10 @@ function* buildOne(b,key,MF,MFd,MT,batch){
     tiers.push({f0:3,f1:4,d:0,polygon:wings.upper});
     flat(Tm,wings.low,y+0.12,TR.LG,0.94);
     ring(Tm,wings.low,0.16,y-0.12,y+0.48,TR.W,y+0.14);
-    nicemWindows(F,Tm,P0,Y0,fh,0,3,wings.cut);
+    yield* nicemWindows(F,Tm,P0,Y0,fh,0,3,wings.cut);
+    yield;
     streetDetails?.environmentDeck(F,Tm,b.p);
-    nicemWindows(F,Tm,wings.upper,Y0,fh,3,4,wings.cut);
+    yield* nicemWindows(F,Tm,wings.upper,Y0,fh,3,4,wings.cut);
   }
   let polys=[],nW=0,yTop=Y0+nf*fh;
   for(let ti=0;ti<tiers.length;ti++){const t=tiers[ti];let P=t.polygon||P0;if(t.d>0){P=inset(P0,t.d)||inset(P0,t.d*0.5)||P0;}t.P=P;polys.push(P);
@@ -2597,12 +2609,12 @@ function* buildOne(b,key,MF,MFd,MT,batch){
         top=Math.max(top,ground+h);
       }
     }else if(key==="941-1"){
+      yield;
+      let support;
       if(daycareOutline){
-        const support=daycarePlayroom(F,Tm,P0,yTop);
-        // The courtyard is open below the mapped roof.
-        b.walkThrough=(x,z,pad=0)=>!pip(x,z,P0)&&Math.hypot(x-support[0],z-support[1])>.30+pad;
-        daycareStreetWall(F,Tm,P0,Y0,fh);
-        daycareCourtGlazing(F,Tm,P0,Y0,fh);
+        support=daycarePlayroom(F,Tm,P0,yTop);
+        yield* daycareStreetWall(F,Tm,P0,Y0,fh);
+        yield* daycareCourtGlazing(F,Tm,P0,Y0,fh);
       }
       // The entrance court in the July 2026 road views is paved. A low masonry curb
       // and light steel fence follow the road, with a pedestrian gate between posts.
@@ -2611,6 +2623,7 @@ function* buildOne(b,key,MF,MFd,MT,batch){
       const cols=Math.ceil(street.L/1.3),ryStreet=Math.atan2(az,ax),panel=street.L/cols;
       const pavement=(length,out)=>{const q=pt(length,out),uv=trimUV(TR.LG,(length%1.25)/1.25,(out%1.25)/1.25);return [q[0],gh(...q)+.16,q[1],0,1,0,...uv,.86];};
       for(let i=0;i<cols;i++){
+        if(i%6===0)yield;
         const start=i*panel,end=start+panel;
         for(let row=0;row<6;row++)quad(Tm,pavement(start,row*1.25),pavement(end,row*1.25),pavement(end,(row+1)*1.25),pavement(start,(row+1)*1.25));
         const center=pt((start+end)/2,7),floor=gh(...center),f=(i+.5)/cols,gate=f>.31&&f<.44;
@@ -2618,6 +2631,10 @@ function* buildOne(b,key,MF,MFd,MT,batch){
         const low=floor+(gate?.18:.55),height=gate?1.12:.72;
         for(const h of [low,low+height-.04])boxT(Tm,center,h,panel,.043,.044,ryStreet,TR.DG);
         for(let j=0;j<6;j++)boxT(Tm,pt(start+panel*j/6,7),low,j?.018:.045,height,j?.018:.045,ryStreet,TR.DG);
+      }
+      if(daycareOutline){
+        // The courtyard is open below the mapped roof.
+        b.walkThrough=(x,z,pad=0)=>!pip(x,z,P0)&&Math.hypot(x-support[0],z-support[1])>.30+pad;
       }
     }else if(dormPorch){
       // The Naver entrance view has a curved green fascia over glass doors,
@@ -2916,7 +2933,11 @@ function* buildOne(b,key,MF,MFd,MT,batch){
       for(let floor=1;floor<nf+S.cyl.up;floor++)ring(Tm,circ,.16,Y0+floor*fh-.17,Y0+floor*fh+.14,TR.LG);
     }
     top=Math.max(top,yTop+(S.cyl.up||0)*fh+0.35);}
-  if(genetics)top=Math.max(top,streetDetails.geneticsAnnex(F,Tm,b,genetics));
+  if(genetics){
+    yield;
+    const annex=streetDetails.geneticsAnnex(F,Tm,b,genetics,true);
+    top=Math.max(top,annex.next?yield* annex:annex);
+  }
   // 출입 캐노피
   if(S.canopy&&!dormPorch){const e=edgeFacing(P0,[Math.cos(hashS(key)*6.28),Math.sin(hashS(key)*6.28)]);const le=key==="102"?edgeFacing(P0,[.52,-.85]):S.canopy===1?longestEdge(P0):e;const m=[(le.a[0]+le.c[0])/2,(le.a[1]+le.c[1])/2];const ry=Math.atan2(le.c[1]-le.a[1],le.c[0]-le.a[0]);
     const d=key==="102"?3.55:2.8,w=Math.min(key==="102"?14:8,le.L*(key==="102"?.60:.4));
@@ -3117,7 +3138,10 @@ function* buildOne(b,key,MF,MFd,MT,batch){
     }
   }
   streetDetails?.details(F,Tm,b,key,P0,Y0,yTop);
-  if(key==="80-1")top=companionHospital(F,Tm,P0,Y0,yTop,fh);
+  if(key==="80-1"){
+    yield;
+    top=yield* companionHospital(F,Tm,P0,Y0,yTop,fh);
+  }
   // 82 하늘마당: 옥상 정원(잔디, 텃밭 틀, 데크 길, 퍼걸러, 분홍 창고, 흰 물탱크)
   if(S.garden){const le=longestEdge(PT);const ry=Math.atan2(le.c[1]-le.a[1],le.c[0]-le.a[0]);const ux=[Math.cos(ry),Math.sin(ry)],nx=[-le.n[0],-le.n[1]];
     const I=inset(PT,1.2);if(I)flat(Tm,I,yTop+0.33,TR.GR,0.95);const o=[(le.a[0]+le.c[0])/2+nx[0]*4,(le.a[1]+le.c[1])/2+nx[1]*4];const at=(u,v)=>[o[0]+ux[0]*u+nx[0]*v,o[1]+ux[1]*u+nx[1]*v];
