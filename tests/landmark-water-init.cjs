@@ -7,7 +7,7 @@ const path=require("node:path");
 const Three=require("../three.min.js"),D=require("../campus.json");
 const code=fs.readFileSync(path.join(__dirname,"..","landmarks.js"),"utf8");
 
-function exercise(withLight){
+function exercise(withLight,configure){
   const scene=new Three.Scene(),camera=new Three.PerspectiveCamera();
   const sun=new Three.DirectionalLight(0xfcdb93,1.2);
   if(withLight)scene.add(sun);
@@ -36,7 +36,7 @@ function exercise(withLight){
     document:{body:{dataset:{season:"spring"},classList:{contains:()=>false}},
       createElement:()=>({getContext:()=>paint})}
   };
-  box.window=box;
+  box.window=box;configure?.(box);
   vm.runInNewContext(code,box,{filename:"landmarks.js"});
   const boot=jobs.find(f=>f.name==="boot");
   assert.ok(boot);boot();

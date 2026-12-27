@@ -50,7 +50,7 @@ function replay(hour, season="spring") {
   // small stand-in stream records visibility without constructing the campus.
   function loadFalls(){
     const src=fs.readFileSync(path.join(__dirname,"..","landmarks.js"),"utf8");
-    const hook=src.slice(src.indexOf("let SEA=null,WXk="),src.indexOf("const monthSeason="));
+    const hook=src.slice(src.indexOf("let SEA=null,WXk="),src.indexOf("function monthSeason("));
     const from=src.indexOf("const raining=WXrain||");
     const logic=src.slice(from,src.indexOf("const ok=!raining",from));
     assert(hook.includes("gwanak:weather")&&logic.includes("FALL_ST.fallSpray.visible"));

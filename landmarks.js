@@ -375,7 +375,7 @@ function tex(kind,season){const key=kind+"|"+season;if(TEXC[key])return TEXC[key
     if(season==="autumn")leaves(g,512,512,90);if(season==="winter")snowOver(g,512,512,0.7);}
   const t=srgb(new T.CanvasTexture(c));t.wrapS=t.wrapT=T.RepeatWrapping;TEXC[key]=t;return t;}
 const OVL=[];// 계절마다 텍스처를 바꿀 깔개 재질들
-const OVM={};function ovMat(kind){if(OVM[kind])return OVM[kind];const m=new T.MeshLambertMaterial({map:tex(kind,"summer"),polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});m.userData.kind=kind;OVL.push(m);OVM[kind]=m;return m;}
+const OVM={};function ovMat(kind){if(OVM[kind])return OVM[kind];const m=new T.MeshLambertMaterial({map:tex(kind,document.body.dataset.season||monthSeason()),polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});m.userData.kind=kind;OVL.push(m);OVM[kind]=m;return m;}
 
 /* 다각형을 지형에 덮는 깔개: 삼각분할 후 긴 변을 잘게 나눠 바닥 굴곡을 따라간다 */
 const RDQ=(x,z)=>{const R=window.Roads;return !!(R&&R.ready&&R.isRoad&&(R.isRoad(x,z)||R.isCrosswalk(x,z)));};
@@ -1458,7 +1458,7 @@ cullForeign();setTimeout(cullForeign,8000);setTimeout(cullForeign,30000);
 
 /* ───────── 계절, 날씨, 밤 ───────── */
 let SEA=null,WXk=0,WXrain=document.body.classList.contains("mind-rain");addEventListener("gwanak:weather",e=>{const d=e.detail||{};WXrain=!!d.rain;});
-const monthSeason=()=>{try{const m=new Date(2026,2,2+G.dayIdx()).getMonth()+1;return m>=3&&m<=5?"spring":m<=8?"summer":m<=11?"autumn":"winter";}catch(e){return "summer";}};
+function monthSeason(){try{const m=new Date(2026,2,2+G.dayIdx()).getMonth()+1;return m>=3&&m<=5?"spring":m<=8?"summer":m<=11?"autumn":"winter";}catch(e){return "summer";}}
 const pickC=(v,j)=>Array.isArray(v)?v[Math.floor(j*v.length)%v.length]:v;
 const FLOWER_C={spring:"#ffd84d",summer:"#ff7a9c",autumn:"#f0a830",winter:"#f2f5f8"};
 function applySeason(s){SEA=s;for(const m of OVL)m.map=tex(m.userData.kind,s);
