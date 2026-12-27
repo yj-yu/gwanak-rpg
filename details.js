@@ -34,11 +34,40 @@ const LIBS=(G.LIBS||[]),FOODS=(G.FOODS||[]),DORMS=(G.DORMS||[]),LECTS=(G.LECTS||
 /* 2) 소화전, 볼라드, 맨홀: 차도 따라 */
 {const hyd=merge([cyl("#c0392b",0,0.4,0,0.13,0.8),cyl("#c0392b",0,0.82,0,0.15,0.06),part(ICO,"#c0392b",0,0.88,0,0,0,0,0.24,0.16,0.24),cyl("#d8d8d8",0.16,0.55,0,0.05,0.1,0,0,Math.PI/2),cyl("#d8d8d8",-0.16,0.55,0,0.05,0.1,0,0,Math.PI/2)]);
   const bol=merge([cyl("#e9edf0",0,0.4,0,0.09,0.8),cyl("#f1c40f",0,0.62,0,0.095,0.08)]);const man=merge([cyl("#3b3f44",0,0.03,0,0.42,0.04),box("#2c3034",0,0.055,0,0.6,0.01,0.05),box("#2c3034",0,0.055,0,0.05,0.01,0.6)]);
+  const R=window.Roads;
+  // Crossings include sloped kerbs. Check the approach on both sides before
+  // placing an upright post on the level part of the pavement.
+  function clear(x,z,r,tx,tz){
+    if(R?.isRoad?.(x,z)||R?.isCrosswalk?.(x,z)||window.SportsPads?.overpassUnder?.(x,z)>0)return false;
+    if(R?.isCrosswalk&&(R.isCrosswalk(x-1.4,z)||R.isCrosswalk(x+1.4,z)||R.isCrosswalk(x,z-1.4)||R.isCrosswalk(x,z+1.4)))return false;
+    if(tx!=null&&R?.isSidewalk?.(x,z)&&(!R.isSidewalk(x-tx,z-tz)||!R.isSidewalk(x+tx,z+tz)))return false;
+    const q=R?.roadAt?.(x,z);
+    return (!q||q.dist>=q.half+r)&&free(x,z,r);
+  }
   const H=[],B=[],MH=[];let k=0;for(let s=0;s<route.len;s+=15){const p=route.at(s);k++;
-    if(k%5===0){const off=6.2,x=p.x-p.dz*off,z=p.z+p.dx*off;if(free(x,z))H.push([x,z,0]);}
+    if(k%5===0){
+      const near=R?.roadAt?.(p.x,p.z),off=near?near.half+.94:6.2;
+      for(const delta of [0,3,-3,6,-6]){
+        const pt=delta?route.at(s+delta):p;
+        const x=pt.x-pt.dz*off,z=pt.z+pt.dx*off;
+        if(clear(x,z,.35,pt.dx,pt.dz)){H.push([x,z,0]);break;}
+      }
+    }
     if(k%4===2){MH.push([p.x+p.dz*1.2,p.z-p.dx*1.2,0,0.01]);}}
-  // 정문과 정류장 앞 볼라드 줄
-  for(const st of G.STOPS){const [x0,z0]=st.c;for(let i=-3;i<=3;i++){const x=x0+i*1.4,z=z0+4.5;if(free(x,z,0.3))B.push([x,z,0]);}}
+  // Keep the boarding edge clear. Place the short rows past the shelter, parallel to the kerb.
+  for(const st of G.STOPS){
+    const a=st.shel?.[0];
+    if(!Number.isFinite(a?.tx)){
+      const [cx,cz]=st.c;
+      for(let i=-3;i<=3;i++)if(clear(cx+i*1.4,cz+4.5,.3))B.push([cx+i*1.4,cz+4.5,0]);
+      continue;
+    }
+    for(const t of [-7.2,-5.8,-4.4,-3,4.7,6.1,7.5]){
+      const d=a.sd*(a.half+.8);
+      const x=a.cx+d*a.nx+t*a.tx,z=a.cz+d*a.nz+t*a.tz;
+      if(Math.hypot(x-st.c[0],z-st.c[1])>1&&clear(x,z,.3))B.push([x,z,0]);
+    }
+  }
   stats.hydrant=inst(hyd,H);stats.bollard=inst(bol,B);stats.manhole=inst(man,MH,false);}
 
 /* 3) 파라솔 테이블: 식당, 학생회관, 도서관 앞 */

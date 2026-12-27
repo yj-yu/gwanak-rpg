@@ -54,4 +54,40 @@ function check(o){
   }
 }
 check({});check({late:true});check({late:true,fallback:true});
-console.log("PASS signs, both banner feet, interaction points and delayed pavement");
+// A route centred on a 12.4 m road. The previous world-axis offsets
+// put both rows, including a stop with the opposite orientation, on asphalt.
+{
+  const {G}=scene({custom(A,G,R){
+    R.isRoad=(x,z)=>Math.abs(z)<=6.2;
+    R.isCrosswalk=(x,z)=>x>=15&&x<19&&Math.abs(z)<10;
+    R.roadAt=(x,z)=>Math.abs(z)<6.71?{half:6.2,dist:Math.abs(z),nx:0,nz:1,tx:1,tz:0,side:1}:null;
+    G.STOPS=[1,-1].map((sd,i)=>{
+      const a={sd,half:6.2,cx:10+i*34,cz:0,nx:0,nz:1,tx:1,tz:0};
+      return {c:[a.cx+3.2,sd*7.15],shel:[a]};
+    });
+  }});
+  let posts=0,hydrants=0,covers=0;
+  for(const o of G.scene.children){
+    if(!o.isInstancedMesh)continue;
+    const g=o.geometry;g.computeBoundingBox();
+    const size=g.boundingBox.getSize(new T.Vector3());
+    const is=(w,h)=>Math.abs(size.x-w)<.025&&Math.abs(size.y-h)<.025;
+    const pole=is(.19,.8),hydrant=is(.42,.96),cover=is(.84,.05);
+    if(!pole&&!hydrant&&!cover)continue;
+    for(let i=0;i<o.count;i++){
+      const m=new T.Matrix4();o.getMatrixAt(i,m);
+      const {x,y,z}=new T.Vector3().setFromMatrixPosition(m);
+      if(cover){assert(Math.abs(z)<6.2);covers++;continue;}
+      assert(Math.abs(z)>6.5,"upright posts clear asphalt");
+      assert(!(x>=15&&x<19&&Math.abs(z)<10),"crossing stays clear");
+      assert(Math.abs(y-G.standingHeight(x,z))<1e-5);
+      if(pole){
+        const s=G.STOPS[z>0?0:1];
+        assert(Math.abs(x-s.shel[0].cx)>2.2,"boarding stays clear");
+        assert(Math.hypot(x-s.c[0],z-s.c[1])>1);posts++;
+      }else hydrants++;
+    }
+  }
+  assert(posts>=8&&hydrants>0&&covers>0,"keep physical fixtures and flush road covers");
+}
+console.log("PASS signs, banners, kerb clearance, boarding space and delayed pavement");
