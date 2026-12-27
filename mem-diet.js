@@ -87,11 +87,11 @@ for(const k of ["width","height"]){const d=Object.getOwnPropertyDescriptor(CP,k)
 for(const [P,k] of [[XP,"drawImage"],[XP,"createPattern"],[window.OffscreenCanvasRenderingContext2D?.prototype,"drawImage"],[window,"createImageBitmap"]]){const o=P&&P[k];if(o)P[k]=function(s,...a){if(held.size&&held.has(s))thaw(s,k);return o.call(this,s,...a);};}
 {const ap=Node.prototype.appendChild,ib=Node.prototype.insertBefore,ea=Element.prototype.append;const see=c=>{if(held.size&&held.has(c))thaw(c,"attach");return c;};Node.prototype.appendChild=function(c){return ap.call(this,see(c));};Node.prototype.insertBefore=function(c,b){return ib.call(this,see(c),b);};Element.prototype.append=function(...a){a.forEach(see);return ea.apply(this,a);};}
 // The finalizer must never capture the canvas or its 2D context.
-const releaseCanvas=(ref,drop)=>()=>{pics.delete(ref);drop();};
+const releaseCanvas=(ref,drop,bytes)=>()=>{pics.delete(ref);ST.canvas-=bytes;drop();};
 function freeze(c,b){
   const x=ctxOf.get(c);if(!x||c.isConnected||held.has(c)||c.width*c.height<4096)return false;
   const h={c:new WeakRef(c),key:b.key,w:c.width,h:c.height,b,x,st:{},m:x.getTransform(),drop:hold(backT,b.tex)};for(const k of KEEP)h.st[k]=x[k];
-  h.drop=releaseCanvas(h.c,h.drop);reg?.register(x,h.drop,h.c);c.width=c.height=1;held.set(c,h);pics.add(h.c);Object.setPrototypeOf(x,XT);Object.setPrototypeOf(c,CT);ST.canvas+=h.w*h.h*4;return true;}
+  h.drop=releaseCanvas(h.c,h.drop,h.w*h.h*4);reg?.register(x,h.drop,h.c);c.width=c.height=1;held.set(c,h);pics.add(h.c);Object.setPrototypeOf(x,XT);Object.setPrototypeOf(c,CT);ST.canvas+=h.w*h.h*4;return true;}
 /* 어느 텍스처의 원본도 아닌 캔버스(휴대폰이 줄인 사본만 올리고 남은 원본, 다 옮겨 그린 밑그림): 그림칩에 압축해 두고 비운다 */
 let ci=0,coldBusy=0;
 function cold(){
@@ -140,7 +140,7 @@ function unwatch(c){
 }
 function thaw(c,why){
   if(watching.has(c)){unwatch(c);return;}
-  const h=held.get(c);if(!h||!h.back&&(filling||gl.isContextLost()))return;reg?.unregister(h.c);held.delete(c);Object.setPrototypeOf(c,CP);Object.setPrototypeOf(h.x,XP);ST.canvas-=h.w*h.h*4;ST.thaw++;note("canvas "+why);
+  const h=held.get(c);if(!h||!h.back&&(filling||gl.isContextLost()))return;reg?.unregister(h.c);held.delete(c);Object.setPrototypeOf(c,CP);Object.setPrototypeOf(h.x,XP);ST.thaw++;note("canvas "+why);
   const x=h.x;c.width=h.w;c.height=h.h;
   try{const d=h.back?new ImageData(new Uint8ClampedArray(h.back.buffer),h.w,h.h):imageData(h.b);h.back=null;if(d.width===h.w&&d.height===h.h)x.putImageData(d,0,0);else{const t=document.createElement("canvas");t.width=d.width;t.height=d.height;t.getContext("2d").putImageData(d,0,0);x.drawImage(t,0,0,h.w,h.h);t.width=0;}}catch(e){console.warn("[mem-diet] 캔버스",e);}
   for(const k in h.st)try{x[k]=h.st[k];}catch(e){}x.setTransform(h.m);h.drop();const r=h.b.rec;r.hot=(r.hot||0)+1;r.at=now();r.done=false;}
@@ -288,10 +288,17 @@ function unpackA(o,s,v){
 }
 // One outstanding restoration per attribute, even if it wakes many times.
 // Keep only a weak reference in the callback, including after adoption.
-const releaseA=(w,drop)=>()=>{all.delete(w);drop?.();};
+const releaseA=(w,drop,bytes,packed)=>()=>{
+  all.delete(w);ST.geo-=bytes;
+  if(packed){ST.fold-=bytes;ST.foldTo-=packed;}
+  drop?.();
+};
 function trackA(o,s){
   const w=s.entry=new WeakRef(o);
-  all.add(w);reg?.register(o,releaseA(w,s.drop),w);
+  // In-memory copies can be collected too. Keep them out of the disk
+  // recovery list, and never retain their decoder in the finalizer.
+  if(!s.packed)all.add(w);
+  reg?.register(o,releaseA(w,s.drop,s.bytes,s.packed),w);
 }
 function untrack(s){
   if(!s.entry)return;
@@ -300,7 +307,7 @@ function untrack(s){
 function slimA(o,read,drop,packed=0){const v=o.array,s={ref:new WeakRef(v),n:v.length,K:v.constructor,bytes:v.byteLength,read,drop,packed};slim.set(o,s);
   if(packed){ST.fold=(ST.fold||0)+s.bytes;ST.foldTo=(ST.foldTo||0)+packed;}
   ST.geo+=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,get(){return wakeA(this);},set(x){slim.delete(this);unpackA(this,s);ST.geo-=s.bytes;s.drop?.();Object.defineProperty(this,"array",{configurable:true,enumerable:true,writable:true,value:x});}});
-  if(!packed)trackA(o,s);}
+  if(!packed||reg)trackA(o,s);}
 /* ───────── 백업: 기기 저장소에 다 적힌 배열만 놓는다 ───────── */
 const SMALL=4096,SID=Date.now()+"-"+Math.floor(Math.random()*1e6),V={db:null,q:[],busy:false,readOnly:false,open:true,lost:false,n:0,bytes:0,err:null,back:0,bad:0},pend=new WeakMap(),kept0=new WeakMap(),all=new Set();
 const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
@@ -606,8 +613,10 @@ async function easeOne(o,s){
     if(!r.err&&active()){
       const z=r.z,d=s.drop;
       if(LOG)proof(v,z,n,K,B);
-      if(s.entry)untrack(s);
+      const tracked=!!s.entry;
+      if(tracked)untrack(s);
       s.read=opener(z,n,K,B);s.drop=null;s.packed=z.length;
+      if(tracked&&reg)trackA(o,s);
       ST.fold=(ST.fold||0)+s.bytes;ST.foldTo=(ST.foldTo||0)+z.length;
       ST.eased=(ST.eased||0)+s.bytes;d();
     }else if(r.err)ST.foldErr=r.err;
