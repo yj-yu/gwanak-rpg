@@ -9,10 +9,10 @@ function launch(){
     let time=0,round=1,arrB=0,loads=0,reads=0,script;
     const API={},window={CompressionStream},T={StaticDrawUsage:35044},fast=false,LEAN=true,TIGHT=true;
     const ST={},QS=new URLSearchParams(),recs=[],packing=0,seenA=new WeakMap(),slim=new WeakMap(),pend=new WeakMap();
-    const V={open:false},SMALL=4096,now=()=>time,uploaded=()=>null;
+    const V={open:false},packOK=true,SMALL=4096,now=()=>time,uploaded=()=>null;
     const document={createElement:()=>({}),head:{appendChild:s=>{script=s;loads++;}}};
     const attrs=Array.from({length:256},()=>({version:0,array:new Float32Array(1024)}));
-    ${part("API.left=","const QUIET=")}
+    ${part("const prefetch=","const QUIET=")}
     ${part("function keepA(","function letA(")}
     ${part("let folding=","API.adopt=")}
     return {attrs,window,
