@@ -113,6 +113,32 @@ check({});check({late:true});check({late:true,fallback:true});
   }
   assert(posts>=8&&hydrants>0&&covers>0,"keep physical fixtures and flush road covers");
 }
+// A clear centre can hide a curb at the foot of a post or under part of a hydrant.
+{
+  const {G,R}=scene({custom(A,G,R){
+    R.isRoad=(x,z)=>z>4.54&&z<4.77&&x<.3&&x>-.3||z>6.28&&z<6.7&&x>59&&x<61;
+    G.standingHeight=(x,z)=>z<5&&x>1&&x<1.8?7+(x-1.4)*.8:7;
+    G.STOPS=[{c:[0,0]}];
+  }});
+  let posts=0,hydrants=0;
+  for(const o of G.scene.children){
+    if(!o.isInstancedMesh)continue;
+    const g=o.geometry;g.computeBoundingBox();
+    const b=g.boundingBox.getSize(new T.Vector3()),pole=Math.abs(b.x-.19)<.025,hydrant=Math.abs(b.x-.42)<.025;
+    if(!((pole&&Math.abs(b.y-.8)<.025)||(hydrant&&Math.abs(b.y-.96)<.025)))continue;
+    const p=g.attributes.position,m=new T.Matrix4(),v=new T.Vector3();
+    for(let i=0;i<o.count;i++){
+      o.getMatrixAt(i,m);if(pole)posts++;else hydrants++;
+      for(let j=0;j<p.count;j++){
+        if(p.getY(j)>.005)continue;
+        v.fromBufferAttribute(p,j).applyMatrix4(m);
+        assert(!R.isRoad(v.x,v.z),"post foot reaches traffic");
+        assert(Math.abs(v.y-G.standingHeight(v.x,v.z))<.05,"post foot crosses a steep bank");
+      }
+    }
+  }
+  assert(posts>=5&&hydrants>=1,"keep the rest of the row");
+}
 // Before a model swap, both wheels and the fallen handle must follow
 // the slope. Drive the real pickup action on the same instance afterwards.
 for(const [gx,gz] of [[0,0],[.11,-.07],[-.09,.12]]){

@@ -134,7 +134,17 @@ yield;
     if(R?.isCrosswalk&&(R.isCrosswalk(x-1.4,z)||R.isCrosswalk(x+1.4,z)||R.isCrosswalk(x,z-1.4)||R.isCrosswalk(x,z+1.4)))return false;
     if(tx!=null&&R?.isSidewalk?.(x,z)&&(!R.isSidewalk(x-tx,z-tz)||!R.isSidewalk(x+tx,z+tz)))return false;
     const q=R?.roadAt?.(x,z);
-    return (!q||q.dist>=q.half+r)&&free(x,z,r);
+    if((q&&q.dist<q.half+r)||!free(x,z,r))return false;
+    // Centre tests miss a diagonal kerb. Check the base and leave room for
+    // the hydrant's side fittings, even outside the one-metre road mask.
+    const h=G.standingHeight(x,z),hydrant=tx!=null,d=hydrant?.14:.1;
+    const level=(u,v)=>!R?.isRoad?.(u,v)&&Math.abs(G.standingHeight(u,v)-h)<.046;
+    for(let s=-1;s<=1;s+=2){
+      const e=d*s,t=e*.707;
+      if(!level(x+e,z)||!level(x,z+e)||!level(x+t,z+t)||!level(x+t,z-t))return false;
+      if(hydrant&&!R?.isSidewalk?.(x,z)&&R?.isRoad&&(R.isRoad(x+.65*s,z)||R.isRoad(x,z+.65*s)||R.isRoad(x+.46*s,z+.46)||R.isRoad(x+.46*s,z-.46)))return false;
+    }
+    return true;
   }
   const H=[],B=[],MH=[];let k=0;for(let s=0;s<route.len;s+=15){const p=route.at(s);k++;
     if(k%5===0){
@@ -159,7 +169,13 @@ yield;
     for(const t of [-7.2,-5.8,-4.4,-3,4.7,6.1,7.5]){
       const d=a.sd*(a.half+.8);
       const x=a.cx+d*a.nx+t*a.tx,z=a.cz+d*a.nz+t*a.tz;
-      if(Math.hypot(x-st.c[0],z-st.c[1])>1&&clear(x,z,.3))B.push([x,z,0]);
+      if(Math.hypot(x-st.c[0],z-st.c[1])<=1)continue;
+      if(clear(x,z,.3)){B.push([x,z,0]);continue;}
+      // On a narrow kerb, allow a small shift away from traffic.
+      if(R?.isSidewalk?.(x,z)&&!R?.isRoad?.(x,z)){
+        const u=x+a.sd*.38*a.nx,v=z+a.sd*.38*a.nz;
+        if(R.isSidewalk(u,v)&&Math.hypot(u-st.c[0],v-st.c[1])>1&&clear(u,v,.3))B.push([u,v,0]);
+      }
     }
   }
   stats.hydrant=inst(hyd,H);stats.bollard=inst(bol,B);stats.manhole=inst(man,MH,false);}
