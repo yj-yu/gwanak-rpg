@@ -2733,7 +2733,7 @@ function* trimAtBuildings(meshes){
     for(const face of T.ShapeUtils.triangulateShape(p,[])){
       const pts=face.map(i=>p[i]),xs=pts.map(v=>v.x),zs=pts.map(v=>v.y);
       const xmin=Math.min(...xs),xmax=Math.max(...xs),zmin=Math.min(...zs),zmax=Math.max(...zs);
-      const t={pts,xmin,xmax,zmin,zmax};
+      const t={pts,xmin,xmax,zmin,zmax,last:0};
       for(let i=Math.floor(xmin/cell);i<=Math.floor(xmax/cell);i++)for(let j=Math.floor(zmin/cell);j<=Math.floor(zmax/cell);j++){
         const k=key(i,j);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(t);
       }
@@ -2744,6 +2744,9 @@ function* trimAtBuildings(meshes){
         const k=j*RW_+i;if(RAS[k]&&G.buildingAt(X0+i+.5,Z0+j+.5)===b)RAS[k]=0;
       }
   }
+  // The same wall triangle can occur in several bins. Tags continue
+  // across meshes and belong only to this local building index.
+  let face=0;
   for(const mesh of meshes){
     const P=mesh.p,src=mesh.i,indices=[],streams=vertexArrays(mesh);
     const cutVertex=(a,b,t)=>{
@@ -2755,12 +2758,15 @@ function* trimAtBuildings(meshes){
       if(k%768===0)yield;
       const a=src[k],b=src[k+1],c=src[k+2],xmin=Math.min(P[3*a],P[3*b],P[3*c]),xmax=Math.max(P[3*a],P[3*b],P[3*c]),
         zmin=Math.min(P[3*a+2],P[3*b+2],P[3*c+2]),zmax=Math.max(P[3*a+2],P[3*b+2],P[3*c+2]);
-      let pieces=null,seen;
+      let pieces=null;face++;
       for(let i=Math.floor(xmin/cell);i<=Math.floor(xmax/cell);i++)for(let j=Math.floor(zmin/cell);j<=Math.floor(zmax/cell);j++){
-        for(const t of bins.get(key(i,j))||[]){
-          if(t.xmax<xmin||t.xmin>xmax||t.zmax<zmin||t.zmin>zmax)continue;
-          if(!pieces){pieces=[[a,b,c]];seen=new Set();}
-          if(!seen.has(t)){pieces=pieces.flatMap(p=>subtractFootprint(P,p,t.pts,cutVertex));seen.add(t);}
+        const bin=bins.get(key(i,j));
+        if(!bin)continue;
+        for(const t of bin){
+          if(t.last===face||t.xmax<xmin||t.xmin>xmax||t.zmax<zmin||t.zmin>zmax)continue;
+          t.last=face;
+          if(!pieces)pieces=[[a,b,c]];
+          pieces=pieces.flatMap(p=>subtractFootprint(P,p,t.pts,cutVertex));
         }
       }
       if(!pieces){indices.push(a,b,c);continue;}
