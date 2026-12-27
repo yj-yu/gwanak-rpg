@@ -204,7 +204,24 @@
     g.setAttribute("uv",new T.BufferAttribute(uv,2,compactAtlas));
     if(uv1)g.setAttribute("uv1",new T.BufferAttribute(uv1,2));
     g.setAttribute("color",tint);
-    g.computeBoundingSphere();g.computeBoundingBox();
+    // These static, non-morphing meshes only need one box pass. Use its
+    // centre for Three's exact sphere and let the queue pause large scans.
+    const pos=g.attributes.position,v=new T.Vector3(),box=new T.Box3(),ball=new T.Sphere();
+    for(let i=0;i<size;){
+      const end=Math.min(i+8192,size);
+      for(;i<end;i++)box.expandByPoint(v.fromBufferAttribute(pos,i));
+      if(size>4096)yield;
+    }
+    const center=box.getCenter(ball.center);
+    let maxSq=0;
+    for(let i=0;i<size;){
+      const end=Math.min(i+8192,size);
+      for(;i<end;i++)maxSq=Math.max(maxSq,center.distanceToSquared(v.fromBufferAttribute(pos,i)));
+      if(i<size)yield;
+    }
+    ball.radius=Math.sqrt(maxSq);
+    g.boundingBox=box;g.boundingSphere=ball;
+    if(Number.isNaN(maxSq)){g.computeBoundingBox();g.computeBoundingSphere();}
     window.MemDiet?.scrap(...groups.map(([a])=>a));// 옮겨 담은 뒤 모으던 배열은 나중에 비운다(mem-diet.js)
     return g;
   }
