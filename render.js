@@ -744,23 +744,149 @@ function patchWater(m){m.userData.gwWater=1;REF.water.add(m);const prev=m.onBefo
 function wetStep(rdt,k){if(window.Roads&&Roads.setWet)return;/* 도로 2차(roads.js)가 젖은 노면을 맡음 */REF.wet+=(k>0.05?Math.min(1,k*1.3)-REF.wet:-REF.wet)*Math.min(1,rdt*(k>0.05?0.25:0.012));const w=REF.wet;
   for(const m of REF.road){m.reflectivity=m.userData.gwRoad*w;m.color.copy(m.userData.gwBase).multiplyScalar(1-0.32*w);}}
 
-// 접지 AO(보통, 높음): 건물 외곽선 바깥 3.2m 띠를 지면에 깔아 벽 밑을 어둡게. 메시 하나, 멀면 사라짐
-const AO={mesh:null,key:-1};
-function aoBuild(){const B=G.B||[];const pos=[],col=[],idx=[];let v=0;const W=3.2,A0=0.5;
-  for(const b of B){if(b.collapsed||!b.p||b.p.length<3)continue;let p=b.p;if(p.length>3&&p[0][0]===p[p.length-1][0]&&p[0][1]===p[p.length-1][1])p=p.slice(0,-1);const n=p.length;if(n<3||n>200)continue;
-    let ar=0;for(let i=0;i<n;i++){const a=p[i],c=p[(i+1)%n];ar+=a[0]*c[1]-c[0]*a[1];}const sg=ar>0?-1:1;
-    const nrm=[];for(let i=0;i<n;i++){const a=p[i],c=p[(i+1)%n];const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz)||1;nrm.push([dz/L*sg,-dx/L*sg]);}
-    const v0=v;for(let i=0;i<n;i++){const a=nrm[(i+n-1)%n],c=nrm[i];let mx=a[0]+c[0],mz=a[1]+c[1];const L=Math.hypot(mx,mz)||1;mx/=L;mz/=L;const dt=Math.max(0.5,mx*c[0]+mz*c[1]);const ox=mx/dt*W,oz=mz/dt*W;
-      const x=p[i][0],z=p[i][1];pos.push(x,G.hAt(x,z)+0.09,z,x+ox,G.hAt(x+ox,z+oz)+0.09,z+oz);col.push(0,0,0,A0,0,0,0,0);v+=2;}
-    for(let i=0;i<n;i++){const a=v0+i*2,c=v0+((i+1)%n)*2;idx.push(a,a+1,c+1,a,c+1,c);}}
-  const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pos,3));g.setAttribute("color",new T.Float32BufferAttribute(col,4));g.setIndex(idx);g.computeBoundingSphere();return g;}
-function aoTick(){const on=P.ao&&G.B;if(!on){if(AO.mesh)AO.mesh.visible=false;return;}
-  let key=0;for(let i=0;i<G.B.length;i++)if(G.B[i].collapsed)key++;
-  if(!AO.mesh){const m=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+// 한 장으로 그리는 건물 접지 그늘. 바깥으로 뻗는 띠를 다듬은 지면 위에 얹는다.
+const AO={mesh:null,pending:false};
+function* aoBands(B,ground){
+  const strips=[],bands=[],W=2.5;
+  let slots=0,calls=0,top=0,v=0;
+  // The ground can bend sharply along a cut slope or a retaining wall.
+  // Keep both triangles under the same height limit at their centroids.
+  function face(a,b,c){
+    const i=a*3,j=b*3,k=c*3;
+    if((pos[j+2]-pos[i+2])*(pos[k]-pos[i])<=(pos[j]-pos[i])*(pos[k+2]-pos[i+2]))return;
+    const x=(pos[i]+pos[j]+pos[k])/3,z=(pos[i+2]+pos[j+2]+pos[k+2])/3;
+    const gap=(pos[i+1]+pos[j+1]+pos[k+1])/3-ground(x,z);
+    if(gap>.11){const s=gap-.08;pos[i+1]-=s;pos[j+1]-=s;pos[k+1]-=s;}
+    idx[top++]=a;idx[top++]=b;idx[top++]=c;
+  }
+  for(const b of B){
+    let p=b.p;
+    if(!p||p.length<3||p.length>201)continue;
+    const l=p.length-1;
+    if(p[0][0]===p[l][0]&&p[0][1]===p[l][1])p=p.slice(0,l);
+    const n=p.length;
+    if(n<3)continue;
+    let ar=0;
+    for(let i=0;i<n;i++){
+      const a=p[i],c=p[(i+1)%n];ar+=a[0]*c[1]-c[0]*a[1];
+    }
+    if(!ar)continue;
+    // Clockwise in x/z keeps the band outside and both triangles facing up.
+    if(ar>0)p=p.slice().reverse();
+    const normals=p.map(([x,z],i)=>{
+      const [u,v]=p[(i+1)%n],d=Math.hypot(u-x,v-z)||1;
+      return [(z-v)/d,(u-x)/d];
+    });
+    const path=p.map(([x,z],i)=>{
+      const a=normals[(i+n-1)%n],c=normals[i];
+      const k=W/Math.max(.8,1+a[0]*c[0]+a[1]*c[1]);
+      return [x,z,x+(a[0]+c[0])*k,z+(a[1]+c[1])*k];
+    });
+    for(let i=0;i<n;i++){
+      const a=path[i],c=path[(i+1)%n];
+      const steps=Math.max(1,Math.ceil(Math.max(Math.hypot(c[0]-a[0],c[1]-a[1]),Math.hypot(c[2]-a[2],c[3]-a[3]))/6));
+      a.push(steps);slots+=steps;
+    }
+    strips.push({b,path});
+    if((calls+=n)>=80){calls=0;yield;}
+  }
+  const Index=slots*2>=65535?Uint32Array:Uint16Array;
+  const pos=new Float32Array(slots*6),col=new Uint8Array(slots*8),idx=new Index(slots*6);
+  for(const {b,path} of strips){
+    const start=v,first=top,n=path.length;
+    let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
+    for(let i=0;i<n;i++){
+      const a=path[i],c=path[(i+1)%n],dx=c[0]-a[0],dz=c[1]-a[1];
+      x0=Math.min(x0,a[0],a[2]);x1=Math.max(x1,a[0],a[2]);
+      z0=Math.min(z0,a[1],a[3]);z1=Math.max(z1,a[1],a[3]);
+      const du=c[2]-a[2],dv=c[3]-a[3],steps=a[4];
+      let last=0;
+      for(let j=0;j<steps;j++){
+        const f=j/steps,x=a[0]+f*dx,z=a[1]+f*dz,u=a[2]+f*du,w=a[3]+f*dv;
+        const y=ground(x,z)+.045,h=ground(u,w)+.045;
+        // Merge straight runs only where both sides follow the same grade.
+        let k=v*3;
+        const span=j-last;
+        if(j>=2&&span<=3&&Math.abs(pos[k-5]-(y+(pos[k-11]-y)/span))<.04&&
+            Math.abs(pos[k-2]-(h+(pos[k-8]-h)/span))<.04){
+          v-=2;k-=6;
+        }else last=j-1;
+        pos[k]=x;pos[k+1]=y;pos[k+2]=z;pos[k+3]=u;pos[k+4]=h;pos[k+5]=w;
+        col[v*4+3]=91;v+=2;
+        if(++calls===80){calls=0;yield;}
+      }
+    }
+    const end=v;
+    for(let a=start;a<end;a+=2){
+      const c=a+2<end?a+2:start;
+      face(a,a+1,c+1);face(a,c+1,c);
+      if(++calls===80){calls=0;yield;}
+    }
+    bands.push({building:b,x0,x1,z0,z1,first,last:top});
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute("position",new T.BufferAttribute(pos.subarray(0,3*v),3));
+  g.setAttribute("color",new T.BufferAttribute(col.subarray(0,4*v),4,true));
+  g.setIndex(new T.BufferAttribute(new Index(top),1).setUsage(T.DynamicDrawUsage));
+  g.setDrawRange(0,0);
+  return {g,bands,all:idx.subarray(0,top)};
+}
+// Reuse the same buffers when a building disappears or the view moves.
+// A margin beyond the 420 m fade leaves room for motion between ticks.
+function aoSelect(data,view){
+  const {g,bands,all}=data;
+  if(data.x===undefined||Math.abs(view.x-data.x)>32||Math.abs(view.z-data.z)>32){data.x=view.x;data.z=view.z;}
+  const x=data.x,z=data.z;
+  let changed=false;
+  for(const b of bands){
+    const dx=Math.max(0,b.x0-x,x-b.x1),dz=Math.max(0,b.z0-z,z-b.z1);
+    const show=!b.building.collapsed&&dx*dx+dz*dz<620*620;
+    if(b.show!==show){b.show=show;changed=true;}
+  }
+  if(!changed)return;
+  const index=g.index;
+  let n=0;
+  for(const b of bands)if(b.show){
+    index.array.set(all.subarray(b.first,b.last),n);n+=b.last-b.first;
+  }
+  g.setDrawRange(0,n);
+  if(n){
+    index.clearUpdateRanges();index.addUpdateRange(0,n);index.needsUpdate=true;
+  }
+}
+function aoTick(){
+  const on=P.ao&&G.B;
+  if(!on){if(AO.mesh)AO.mesh.visible=false;return;}
+  if(!AO.mesh){
+    const roads=window.Roads;
+    if(AO.pending||!G.B.length||roads&&!roads.off&&!roads.ready&&!roads.error)return;
+    const work=aoBands(G.B,roads?.groundHeight||G.hAt);
+    AO.pending=true;
+    const schedule=()=>window.requestIdleCallback?window.requestIdleCallback(step,{timeout:500}):setTimeout(step,16);
+    function step(deadline){
+      if(!P.ao||document.hidden||window.__gwCtxLost){AO.pending=false;return;}
+      const limit=performance.now()+3;
+      let result;
+      do{
+        result=work.next();
+        if(result.done)break;
+      }while(performance.now()<limit&&(!deadline||deadline.timeRemaining()>1));
+      if(!result.done){schedule();return;}
+      AO.data=result.value;AO.pending=false;
+      // A slope-dependent depth offset can pull the strip through a door.
+      const m=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-1});
       m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace("#include <fog_fragment>","#ifdef USE_FOG\n gl_FragColor.a *= 1.0 - smoothstep( 160.0, 420.0, vFogDepth );\n#endif");};m.customProgramCacheKey=()=>"gwAO";
-      AO.mesh=new T.Mesh(aoBuild(),m);AO.mesh.renderOrder=1;AO.mesh.frustumCulled=false;AO.mesh.userData.gwAO=1;G.scene.add(AO.mesh);AO.key=key;}
-  else if(key!==AO.key){AO.key=key;AO.mesh.geometry.dispose();AO.mesh.geometry=aoBuild();}
-  AO.mesh.material.opacity=P.post&&SSAO&&PP.ok!==false?0.6:1;AO.mesh.visible=!(G.P&&G.P.inside);}
+      AO.mesh=new T.Mesh(AO.data.g,m);AO.mesh.renderOrder=1;
+      AO.mesh.frustumCulled=false;AO.mesh.userData.gwAO=1;
+      aoTick();
+      G.scene.add(AO.mesh);
+    }
+    schedule();return;
+  }
+  aoSelect(AO.data,G.camera.position);
+  AO.mesh.material.opacity=P.post&&SSAO&&PP.ok!==false ? .6 : 1;
+  AO.mesh.visible=!G.P?.inside;
+}
 
 // 먼 나무 임포스터: 원래 나무 InstancedMesh 둘은 숨기고(계절 색, 도로가 숨긴 나무는 원본에서 계속 읽음),
 // 가까운 나무만 원래 모양으로(복사본), 먼 나무는 카메라를 향하는 사진 한 장(삼각형 2개)으로 그린다
