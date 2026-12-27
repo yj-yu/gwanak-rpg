@@ -6,7 +6,8 @@ const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/st
 const src=fs.readFileSync(require.resolve("../bike-rack.js"),"utf8");
 const points=require("../shared-parking.json").spots;
 const ids=["p02","p21","p27","r31","r43","r66","r72","r38","r39","r40","r48","r54","r56","r63",
-  "p05","p07","p24","r33","r42","r45","r50","r53","r64","r67","r69","r70","r74","r77","p22","r68","p00","p17","p18","r49","r80"];
+  "p05","p07","p24","r33","r42","r45","r50","r53","r64","r67","r69","r70","r74","r77","p22","r68","p00","p17","p18","r49","r80",
+  "p03","p09","r32","r35","r41","r57","r59","r60","r62","r75","r78","r79","r81","p16","r85"];
 // Run the actual rack, slot and wall filters. Skip unrelated furniture and GPU uploads.
 function makeYard(ctx){
   const source=fs.readFileSync(require.resolve("../kit-yard.js"),"utf8");
