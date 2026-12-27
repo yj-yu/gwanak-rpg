@@ -13,7 +13,7 @@
 (function(){
 "use strict";
 const T=window.THREE,QS=new URLSearchParams(location.search);
-const API=window.KitStreet={off:!T||!!window.__lean||!window.Kit||Kit.off||QS.get("kitstreet")==="0",ready:false,stats:{},list:{}};
+const API=window.KitStreet={off:!T||!!window.__bare||!window.Kit||Kit.off||QS.get("kitstreet")==="0",ready:false,stats:{},list:{}};
 if(API.off)return;
 let fams;Promise.all([Kit.load("street"),Kit.load("street-util")]).then(f=>{fams=f;},()=>{fams=[null,null];});
 const hash=(x,z)=>{let h=(Math.round(x*7)*73856093)^(Math.round(z*7)*19349663);h=(h^(h>>>13))*1274126177;return ((h^(h>>>16))>>>0)/4294967296;};

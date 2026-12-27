@@ -347,18 +347,7 @@ function overlay(){if(ov)return;css();
   // destination (especially an exit) when the walker arrives mid-tap.
   $("rmStop").onclick=()=>{if(waitSpot?.guide)stopWalk();};
   $("rmAngles").onclick=()=>$("rmCams").classList.toggle("expanded");
-  cv.addEventListener("pointerdown",e=>{
-    if(lookId!=null)return;lookId=e.pointerId;dragging=true;dragMoved=false;dragLength=0;lx=e.clientX;ly=e.clientY;
-    $("rmCams").classList.remove("expanded");cv.focus?.({preventScroll:true});
-    try{cv.setPointerCapture(e.pointerId);}catch(_){}
-  });
-  cv.addEventListener("pointermove",e=>{if(!dragging||e.pointerId!==lookId)return;const dx=e.clientX-lx,dy=e.clientY-ly;
-    dragLength+=Math.hypot(dx,dy);if(dragLength>5)dragMoved=true;
-    lx=e.clientX;ly=e.clientY;if(!dragMoved)return;
-    resume();av.aim=null;camYaw-=dx*0.0065;camPitch=Math.max(-1.15,Math.min(1.25,camPitch+dy*0.005));});
-  cv.addEventListener("pointerup",e=>{if(lookId!==e.pointerId)return;dragging=false;lookId=null;if(!dragMoved)tap(e);});
-  cv.addEventListener("lostpointercapture",e=>{if(lookId===e.pointerId){dragging=false;lookId=null;}});
-  cv.addEventListener("wheel",e=>{e.preventDefault();resume();camDist=Math.max(1.4,Math.min(6,camDist+e.deltaY*0.004));},{passive:false});
+  listen();
   const pad=$("rmStick"),nub=$("rmNub");
   function steer(e){
     if(e.pointerId!==stick.id)return;
@@ -371,7 +360,25 @@ function overlay(){if(ov)return;css();
   function center(e){if(e.pointerId===stick.id){stick.id=null;stick.x=stick.z=0;nub.style.transform="";}}
   for(const type of ["pointerup","pointercancel","lostpointercapture"])pad.addEventListener(type,center);
 }
-function ensureRenderer(){if(renderer)return;const TH=window.THREE,low=LOW();
+function listen(){
+  cv.addEventListener("pointerdown",e=>{
+    if(lookId!=null)return;lookId=e.pointerId;dragging=true;dragMoved=false;dragLength=0;lx=e.clientX;ly=e.clientY;
+    $("rmCams").classList.remove("expanded");cv.focus?.({preventScroll:true});
+    try{cv.setPointerCapture(e.pointerId);}catch(_){}
+  });
+  cv.addEventListener("pointermove",e=>{if(!dragging||e.pointerId!==lookId)return;const dx=e.clientX-lx,dy=e.clientY-ly;
+    dragLength+=Math.hypot(dx,dy);if(dragLength>5)dragMoved=true;
+    lx=e.clientX;ly=e.clientY;if(!dragMoved)return;
+    resume();av.aim=null;camYaw-=dx*0.0065;camPitch=Math.max(-1.15,Math.min(1.25,camPitch+dy*0.005));});
+  cv.addEventListener("pointerup",e=>{if(lookId!==e.pointerId)return;dragging=false;lookId=null;if(!dragMoved)tap(e);});
+  cv.addEventListener("lostpointercapture",e=>{if(lookId===e.pointerId){dragging=false;lookId=null;}});
+  cv.addEventListener("wheel",e=>{e.preventDefault();resume();camDist=Math.max(1.4,Math.min(6,camDist+e.deltaY*0.004));},{passive:false});
+}
+/* 나온 뒤 잠시 있다가 실내용 그래픽 문맥을 통째로 돌려준다. 문맥은 비어 있어도 화면 크기 버퍼와 셰이더를 쥐고 있고, 휴대폰은 문맥 둘을 오래 들고 있으면 먼저 닫힌다. 다시 들어가면 새로 만든다 */
+let retireT=0;
+function retire(){clearTimeout(retireT);retireT=setTimeout(()=>{if(openFlag||!renderer||Object.values(DEFS).some(d=>d._pre&&!d._pre.used))return;
+  const r=renderer,old=cv;renderer=null;camera=null;cv=old.cloneNode(false);cv.width=cv.height=1;old.replaceWith(cv);listen();try{r.dispose();r.forceContextLoss();}catch(e){}},6000);}
+function ensureRenderer(){clearTimeout(retireT);if(renderer)return;const TH=window.THREE,low=LOW();
   renderer=new TH.WebGLRenderer({canvas:cv,antialias:!low,powerPreference:low?"default":"high-performance"});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,low?1.25:2));
   renderer.shadowMap.enabled=!low;renderer.shadowMap.type=TH.PCFSoftShadowMap;
@@ -800,7 +807,7 @@ function visit(def,building){if(!def)return false;
   T(()=>def.onOpen&&def.onOpen());return true;}
 function close(menu=false,door){if(!openFlag)return;openFlag=false;window.__indoor=false;
   if(rafId){cancelAnimationFrame(rafId);rafId=0;}unbind();if(ov)ov.hidden=true;
-  const d=cur;dropView();dispose(ro);ro=null;cur=null;if(renderer)renderer.renderLists&&renderer.renderLists.dispose();
+  const d=cur;dropView();dispose(ro);ro=null;cur=null;if(renderer)renderer.renderLists&&renderer.renderLists.dispose();if(!window.RoomPreview)retire();
   clearTimeout(noteTimer);const b=host;host=null;const g=window.__g;
   if(b&&g?.P.inside===b){if(menu===true)g.renderBuildingCard(b);else g.exitBuilding(door);}
   K.snd("click");T(()=>d&&d.onClose&&d.onClose(false));

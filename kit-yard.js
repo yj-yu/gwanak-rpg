@@ -329,7 +329,7 @@ function tick(){if(document.hidden)return;const c=G.camera.position,now=performa
   shelters();latecomers();if(FALL)fallen(FALL.im);
   if(beat%20===0){const s=season();if(s!==SEA){SEA=s;for(const [b,i,x,y,z,o,k] of BEDS){o.c=BLOOM[s][k];b.set(i,x,y,z,o);}}}}
 async function boot(){
-  if(!T||!window.Kit||Kit.off||window.__lean||QS.get("yard")==="0")return off("disabled");
+  if(!T||!window.Kit||Kit.off||window.__bare||QS.get("yard")==="0")return off("disabled");
   await until(()=>window.__g?.scene&&window.__g.standingHeight&&window.THREE,90000);G=window.__g;if(!G?.scene)return off("no game");
   await until(()=>window.Roads?.ready||window.Roads?.off,90000);R=window.Roads;
   const plan=fetch(BASE+"yard-spots.json"+V).then(r=>r.ok?r.json():null).catch(()=>null);

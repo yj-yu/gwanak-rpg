@@ -11,7 +11,7 @@
 (function(){
 "use strict";
 const T=window.THREE,QS=new URLSearchParams(location.search);
-const API=window.KitRail={off:!T||!!window.__lean||!window.Kit||Kit.off||QS.get("rail")==="0",ready:false,failed:false,stats:{},SPOT:[],fills:[]};// fills: 규칙으로 새로 세운 난간 [모양, 기둥 자리들]
+const API=window.KitRail={off:!T||!!window.__bare||!window.Kit||Kit.off||QS.get("rail")==="0",ready:false,failed:false,stats:{},SPOT:[],fills:[]};// fills: 규칙으로 새로 세운 난간 [모양, 기둥 자리들]
 if(API.off)return;
 const ST=API.stats,cnt=(k,n=1)=>{ST[k]=(ST[k]||0)+n;};
 const LOW=()=>!!Kit.families.rail?.low;

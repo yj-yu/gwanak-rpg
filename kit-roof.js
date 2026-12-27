@@ -10,7 +10,7 @@
 (function(){
 "use strict";
 const T=window.THREE,QS=new URLSearchParams(location.search),RK=window.RoofKit;
-const API=window.KitRoof={off:!T||!!window.__lean||!RK||!RK.on,ready:false,stats:{roofs:0,items:0,parts:0},roofs:new Map(),owns:()=>false,base:()=>null,near:function*(){},mark:()=>{}};
+const API=window.KitRoof={off:!T||!!window.__bare||!RK||!RK.on,ready:false,stats:{roofs:0,items:0,parts:0},roofs:new Map(),owns:()=>false,base:()=>null,near:function*(){},mark:()=>{}};
 if(API.off){API.ready=true;return;}
 const V=(/[?&]v=([^&#]+)/.exec(document.currentScript?.src||"")||[])[1],ver=V?"?v="+V:"",ST=API.stats,RAD=Math.PI/180;
 const hash=(x,z,k)=>{let h=Math.imul(Math.round(x*20)|0,374761393)^Math.imul(Math.round(z*20)|0,668265263)^Math.imul(k|0,2147483629);h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296;};

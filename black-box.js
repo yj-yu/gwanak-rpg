@@ -38,7 +38,9 @@ if(C2)try{
   const st=function(t,n,f,w,h,d){count("tex",this.getParameter(bound[t]),w*h*(d||1)*(t===0x8513?6:1)*(BPP[f]||4)*(n>1?4/3:1));};wrap("texStorage2D",st);wrap("texStorage3D",st);
   // mem-diet.js 는 압축할 그림의 자리를 texImage 로 잡는다. 첫 장만 세고 밉맵 몫을 더한다
   wrap("texImage2D",function(t,l,f,w,h){if(l===0&&arguments.length===9&&bound[t])st.call(this,t,Math.max(w,h)>4?2:1,f,w,h);});wrap("texImage3D",function(t,l,f,w,h,d){if(l===0&&bound[t])st.call(this,t,2,f,w,h,d);});
-  wrap("bufferData",function(t,d){const q=t===0x8892?0x8894:t===0x8893?0x8895:0;if(!q)return;const b=typeof d==="number"?d:d?d.byteLength:0;if(b>4096)count("buf",this.getParameter(q),b);});
+  // 압축한 그림(tex-pack.js, kit.js)은 실제 바이트로 센다
+  {const zip=(n,at)=>{const o=C2[n],big=new WeakMap();C2[n]=function(...a){const r=o.apply(this,a);try{const t=a[0],l=a[1],x=this.getParameter(bound[t]),d=a[at],b=typeof d==="number"?d:d?.byteLength||0;if(x){if(l===0)big.set(x,0);const s=(big.get(x)||0)+b;big.set(x,s);count("tex",x,s);}}catch(e){}return r;};};zip("compressedTexImage2D",6);zip("compressedTexImage3D",7);}
+  wrap("bufferData",function(t,d){const q=t===0x8892?0x8894:t===0x8893?0x8895:t===0x8F37?0x8F37:0;/* COPY_WRITE, 묶음(static-batch.js)이 자리를 잡는다 */if(!q)return;const b=typeof d==="number"?d:d?d.byteLength:0;if(b>4096)count("buf",this.getParameter(q),b);});
   wrap("renderbufferStorageMultisample",function(t,s,f,w,h){count("rb",this.getParameter(0x8CA7),w*h*(BPP[f]||4)*Math.max(1,s));});wrap("renderbufferStorage",function(t,f,w,h){count("rb",this.getParameter(0x8CA7),w*h*(BPP[f]||4));});
   for(const [n,k] of [["deleteTexture","tex"],["deleteBuffer","buf"],["deleteRenderbuffer","rb"]])wrap(n,function(o){if(o&&of.has(o)){count(k,o,0);of.delete(o);}});
 }catch(e){}

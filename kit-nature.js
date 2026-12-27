@@ -12,7 +12,7 @@
 (function(){
 "use strict";
 const T=window.THREE,QS=new URLSearchParams(location.search);
-let settle;const API=window.KitNature={live:false,off:!T||!!window.__lean||QS.get("kitnature")==="0"||!window.Kit||Kit.off,loaded:new Promise(ok=>settle=ok),stats:()=>({off:true})};
+let settle;const API=window.KitNature={live:false,off:!T||!!window.__bare||QS.get("kitnature")==="0"||!window.Kit||Kit.off,loaded:new Promise(ok=>settle=ok),stats:()=>({off:true})};
 if(API.off){settle(false);return;}
 // 휴대폰이나 품질 낮음(LOW)은 성기게. 품질이 낮음이면 kit.js 가 보이는 거리를 0.6 배로 줄이므로 FK 로 되돌려, 여기 적은 거리가 실제로 보일 거리가 되게 한다
 const SPAN={low:{big:86,small:40,bigStep:6.0,smallStep:1.35,ms:1.6,shrub:150},high:{big:165,small:60,bigStep:4.7,smallStep:1.05,ms:2.6,shrub:270}};

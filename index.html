@@ -16,8 +16,10 @@
 </script>
 <script>/* 한글 입력 상태에서도 WASD 등 키가 먹게: 게임 키를 누를 때 e.key가 'ㅈ' 같은 자모로 오면 물리 키(e.code) 글자로 바꿔 준다. 입력칸에서는 그대로 */
 (function(){const J=/^[\u3131-\u318E\uAC00-\uD7A3]$/;function fix(e){try{if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;const m=/^Key([A-Z])$/.exec(e.code||"");if(!m||!J.test(e.key||""))return;const ch=e.shiftKey?m[1]:m[1].toLowerCase();Object.defineProperty(e,"key",{get:()=>ch,configurable:true});}catch(_){}}
-addEventListener("keydown",fix,true);addEventListener("keyup",fix,true);})();</script><script src="black-box.js"></script><script>/* 가벼운 캠퍼스: 아이폰, 메모리 4GB 이하, 거듭 튕긴 기기에서는 길가 부품과 구역 단장을 싣지 않아 그래픽 메모리를 크게 줄인다(2026-12-27, 아이폰에서 탭이 죽어서). ?lean=0 이면 모두 싣고 ?lean=1 이면 어디서나 가볍게 */
-window.__lean=(()=>{const q=new URLSearchParams(location.search).get("lean");if(q!==null)return q!=="0";return /iPhone|iPod/.test(navigator.userAgent)||(!!navigator.deviceMemory&&navigator.deviceMemory<=4)||(window.BlackBox?.safe||0)>0;})();</script><script src="perf.js"></script><!-- 로딩, 성능 공통 도구: 부팅 타임라인(?prof=1), BuildQueue, TexCache, DistVis (perf.js) -->
+addEventListener("keydown",fix,true);addEventListener("keyup",fix,true);})();</script><script src="black-box.js"></script><script>/* 가벼운 기기: 휴대폰과 태블릿, 메모리 4GB 이하, 거듭 튕긴 기기. 담장과 부품은 그대로 두고 그림 크기(512), 품질 단계, 원본을 놓는 때만 다르다. ?lean=0|1 */
+window.__lean=(()=>{const q=new URLSearchParams(location.search).get("lean");if(q!==null)return q!=="0";return /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)||(!!navigator.deviceMemory&&navigator.deviceMemory<=4)||(window.BlackBox?.safe||0)>0;})();
+/* 담장, 난간, 길가 부품까지 빼는 것은 거듭 튕긴 기기(두 번째 단계)에서만. ?lean=2 로 시험 */
+window.__bare=window.__lean&&((window.BlackBox?.safe||0)>1||new URLSearchParams(location.search).get("lean")==="2");</script><script src="perf.js"></script><!-- 로딩, 성능 공통 도구: 부팅 타임라인(?prof=1), BuildQueue, TexCache, DistVis (perf.js) -->
 <script src="mode.js"></script><!-- 혼자 하기 / 함께하기 고르기, 모드별 진행 분리 (mode.js) -->
 <script src="cheat.js"></script><!-- 치트(혼자 하기 전용): 설정의 스위치로 뭐든지 공짜, window.Cheat (cheat.js) -->
 <script>if(/[?&]mode=(?:field|gps)\b/.test(location.search))location.replace("field.html");</script><!-- GPS 모드(별도 시작 모드)로 바로 가기: index.html?mode=gps 또는 ?mode=field → field.html -->
