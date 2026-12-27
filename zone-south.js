@@ -30,6 +30,7 @@ const TR={W:0,LG:1,DG:2,RF:3,RG:4,GR:5,BE:6,RB:7,YE:8,DK:9,SO:10,PK:11,BR:12,TE:
    stair 유리 계단실 칸, cyl 원통, bands 층 띠 마감 칸, cap 파라펫 마감, roof 'flat' | 'hip', roofT 옥상 칸, tiers 층별 외곽 줄이기,
    canopy 출입 캐노피, ends 변 양 끝 칸 막힘, dorm 기숙사 불빛 */
 const S_=(o)=>Object.assign({fh:3.8,cap:TR.W,roofT:TR.RF,roof:"flat",kit:true},o);
+const annex80=window.BuildingGeometry.veterinaryAnnex;
 const SPEC={
   "85-1":S_({fl:1,fh:3.10,wall:TL.STNb,blank:TL.STNb,kit:false}),
   "98-2":S_({fl:1,fh:3.20,wall:TL.STNb,blank:TL.STNb,kit:false}),
@@ -37,7 +38,7 @@ const SPEC={
   // 수의대(사진 079~083)
   "80":S_({fl:3,fh:5.23,floorSource:"서울시 건축물대장 표제부",wall:TL.RED,blank:TL.REDb,base:TL.STO,stair:TL.GCL,canopy:1,ends:1,src:"079"}),
   "vet-center":S_({fl:3,fh:4.2,floorSource:"80동 병원 마당의 2026년 7월 거리뷰에서 3개 창 층을 확인, 높이는 사진 비례 추정",wall:TL.RED,blank:TL.REDb,kit:false}),
-  "80-1":S_({fl:4,registeredHeight:14.6,floorSource:"서울시 건축물대장 표제부 · 2017 신관",fh:(14.6-1.55)/4,wall:TL.RED,blank:TL.REDb,cap:TR.LG,kit:false}),
+  "80-1":S_({fl:annex80.floors,registeredHeight:annex80.height,floorSource:annex80.floorSource+" (2017 신관)",fh:(annex80.height-1.55)/annex80.floors,wall:TL.RED,blank:TL.REDb,cap:TR.LG,kit:false}),
   "81":S_({fl:6,fh:4.75,floorSource:"서울시 건축물대장 표제부",exterior:biotechHall,src:"081"}),
   "85":S_({fl:10,registeredHeight:46.85,fh:(46.85-.47)/10,floorSource:"서울시 건축물대장 표제부",wall:TL.STN,blank:TL.STNb,strip:{tile:TL.GTE,at:[0.72]},base:TL.STO,stair:TL.GTE,ends:1,src:"082"}),
   // 행정대학원, 환경대학원(092~095)
@@ -1354,13 +1355,28 @@ function companionHospital(F,Tm,P,base,top,fh){
   };
   for(let i=0;i<20;i++)for(let j=0;j<7;j++)paving(i/20,(i+1)/20,j*1.3,Math.min(9,(j+1)*1.3),TR.RF,.075);
   for(let i=0;i<=9;i++)for(let j=0;j<4;j++)paving(.58+i*.04,.58+i*.04+.085/yard.L,3.4+j*1.20,4.6+j*1.2,TR.W,.102);
-  const ledge=base+fh-.16;
-  lengthBar(yard,.355,.611,1.6,ledge,.28,3.5,TR.LG);
-  const door=point(yard,.47,.38),floor=gh(...door)+.04;
-  for(const t of [.386,.43,.475,.52,.575]){
-    const q=point(yard,t,.07);boxT(Tm,q,floor-.07,.075,Math.max(.9,ledge-floor),.13,angle(yard),TR.DG,.98);
+  // The courtyard is a storey above the low side of the parking wing.
+  // Set the entrance on this side of the slope without moving the roof.
+  const door=point(yard,.47,.38),floor=surface(door)+.08;
+  const ledge=Math.max(base+fh-.16,floor+3.10);
+  const gate=streetFacade(F,Tm,yard.a,yard.c,yard.n),centre=yard.L*.47;
+  const {slab}=gate;
+  facadeGlass(F,Tm,gate,centre-3.78,centre+3.78,floor-.28,ledge,.14,6);
+  // Two sliding leaves flank the centre line. The road comes up to the glass.
+  for(const side of [-1,1]){
+    const u=centre+side*1.26;
+    slab(u-.05,u+.05,.22,.36,floor-.22,2.62,TR.DG);
+    const grip=centre+side*.115;
+    slab(grip-.022,grip+.022,.24,.31,floor+.79,.61,TR.LG);
   }
+  slab(centre-1.35,centre+1.35,.22,.39,floor+2.34,.13,TR.DG);
+  for(const u of [centre-3.78,centre+3.78]){
+    slab(u-.10,u+.10,.02,.42,floor-.30,ledge-floor+.33,TR.LG);
+  }
+  lengthBar(yard,.355,.611,1.6,ledge,.28,3.5,TR.LG);
   lengthBar(yard,.353,.615,3.27,ledge-.04,.15,.17,TR.DG);
+  slab(centre-1.31,centre+1.31,3.34,3.49,ledge-.12,.59,TR.LG);
+  letterFace(F,"80",point(yard,.47,3.49),yard.n,ledge-.055,2.44,.48);
   lengthBar(yard,0,.57,.24,top-.10,.28,.66,TR.LG);
   // The glass end's gridded canopy projects on all three exposed sides.
   const roof=top+1.38,depth=13,extension=2.15;
@@ -2076,12 +2092,7 @@ function* buildOne(b,key,MF,MFd,MT){
   }
   if(S.registeredHeight&&!S.exterior){
     // 측량 원점이 없으므로 산쪽 꼭짓점 대신 외벽 주변 지반의 길이 가중 평균에서 대장 높이를 잰다.
-    let total=0,perimeter=0;
-    for(let i=0;i<P0.length;i++){
-      const a=P0[i],c=P0[(i+1)%P0.length],edge=Math.hypot(c[0]-a[0],c[1]-a[1]);
-      total+=edge*(gh(...a)+4*gh((a[0]+c[0])/2,(a[1]+c[1])/2)+gh(...c))/6;perimeter+=edge;
-    }
-    level=total/perimeter;
+    level=window.BuildingGeometry.perimeterGrade(P0,gh);
   }
   const fh=S.fh,nf=S.fl,Y0=level;const FMIN=-Math.max(0,Math.ceil((Y0-(gmin-0.6))/fh-0.02));
   if(S.exterior){
@@ -3149,7 +3160,35 @@ function guardHouse(MF,MT){const LM=window.Landmarks2,s=LM&&LM.guardSpot;if(!s)r
   const mesh=new T.Mesh(toGeo([[F,0],[Tm,1],[F.letters,2]]),[MF,MT,labels.material]);mesh.name="zs-guard144";mesh.castShadow=true;mesh.receiveShadow=true;G.scene.add(mesh);return mesh;}
 
 let streetDetails;
-function* build(){
+// Sort when a player reaches a different part of campus. An unranked
+// district otherwise waits behind every earlier district, even across the road.
+function southQueue(G,pending){
+  let x,z,active;
+  const gap=b=>Math.hypot(b.c[0]-G.P.x,b.c[1]-G.P.z);
+  function nearest(){
+    if(x===undefined||Math.abs(x-G.P.x)+Math.abs(z-G.P.z)>60){
+      x=G.P.x;z=G.P.z;
+      pending.sort((a,b)=>gap(b)-gap(a));
+    }
+    return pending.at(-1);
+  }
+  return {
+    priority(){
+      // Do not make the title screen wait for optional models.
+      if(!window.__rpg?.started)return Number.MAX_VALUE;
+      const next=nearest();
+      const d=Math.min(active?gap(active):Infinity,next?gap(next):Infinity);
+      return d<120?d:Number.MAX_VALUE;
+    },
+    *[Symbol.iterator](){
+      while(pending.length){
+        nearest();active=pending.pop();
+        yield active;active=null;
+      }
+    }
+  };
+}
+function* build(targets){
   gh=(window.Roads&&Roads.groundHeight)?Roads.groundHeight:G.hAt;
   streetDetails=window.SouthStreetExteriors?.({SPEC,TL,TR,GLASS_START,gh,boxT,quad,tri,trimUV,offsetRaw,longestEdge,edgeFacing,outN,streetFacade,policyWindows,inset,flat,ring,walls,cylinder,facadeLettering,surveyPaving,facilityFrame,facilityFace,boxF,API,letterFace,hipRoof,surveyEdge,tileUV,BAYM,FLM,G,T,clamp,activeBuilding:()=>windowBuilding});
   const SZ=MOBILE?512:1024;const fa=yield* facadeAtlas(SZ);yield;labels=labelAtlas();
@@ -3176,8 +3215,6 @@ function* build(){
   const done=[];const miss=[];
   const tick=()=>{try{windows.update(G,MOBILE);const e=nightK(G)*1.15;MF.emissiveIntensity=e;MFd.emissiveIntensity=e;}catch(err){console.warn("[ZoneSouth]",err);}};
   setInterval(tick,300);API.windows=windows.stats;
-  const targets=G.B.filter(b=>API.owns(b)).sort((a,b)=>
-    Math.hypot(a.c[0]-G.P.x,a.c[1]-G.P.z)-Math.hypot(b.c[0]-G.P.x,b.c[1]-G.P.z));
   for(const b of targets){
     const key=keyOf(b);
     try{const r=yield* buildOne(b,key,MF,MFd,MT);if(r)done.push(r);else miss.push(key);}
@@ -3194,7 +3231,12 @@ function* build(){
 (function wait(n){const g=window.__g;const BL=window.BUILDINGS;
   if(g&&g.B&&g.scene&&g.hAt&&g.camera&&(!BL||BL.off||BL.ready||n>300)){G=g;
     let started=false;
-    const go=()=>{if(started)return;started=true;window.FacadeInstances.buildZone("ZoneSouth",build(),API);};
+    const go=()=>{
+      if(started)return;
+      started=true;
+      const targets=southQueue(G,G.B.filter(b=>API.owns(b)));
+      window.FacadeInstances.buildZone("ZoneSouth",build(targets),API,false,targets.priority);
+    };
     if(window.Roads&&!Roads.ready&&n<400)return setTimeout(()=>wait(n+1),100);
     if(window.SouthStreetExteriors||!window.IdleMods)go();
     else{addEventListener("gwanak:south-street",go,{once:true});IdleMods.ready(go);}}

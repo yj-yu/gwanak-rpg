@@ -448,14 +448,7 @@ SPEC["142"]=(A,b,P)=>{const M=frame(P);const ls=lowSide(M);const FH=4.81,nf=5;
         {left:w*.385,right:w*.615,bottom:1.06,top:3.42,depth:.25,frame:.071,verticals:[],horizontals:[.53,.82],glassTile:TL.DG,glassShade:.61});
     }
   }
-  // Stone-faced edge separating the upper garden from the service lane.
-  // The three surveyed turns follow the outside of the mapped road bend.
-  const shoulder=[[207.5,589.2],[215.3,587.1],[222.1,585.5],[225.8,582.9],[233.7,570.7]];
-  for(let k=1;k<shoulder.length;k++){
-    const a=shoulder[k-1],b=shoulder[k],h=p=>gh(...p);
-    slopingStrip(A,a,b,h(a)-.35,h(b)-.35,h(a)+.94,h(b)+.94,.43,TL.STONE,.69);
-    slopingStrip(A,a,b,h(a)+.94,h(b)+.94,h(a)+1.07,h(b)+1.07,.51,TL.CONC,.79);
-  }
+  // RetainingWalls owns the stone edge, guard rail and open driveway.
   const face=streetFace(P,M.ay.map(n=>n*ls));
   CampusInscriptions.place(A,"142-entry",face.point(.62,.08),face.n,r.Y+FH-.24,1.70,.62);canopy(A,M,M.len*0.2,ls,r.Y+2.7,3,1.4,false);
   penthouse(A,M,0,0,YT+0.15,5,2.6,4,TL.OBX);

@@ -713,6 +713,17 @@ window.ResearchParking?.mount(D,ground,(x,z)=>campusHeight(x,z,HV,true));
 const mountainGround=MountainTerrain.mount({scene,renderer,D,hAt,campusHeight,BASE});
 
 /* ───────── 건물 ───────── */
+// Visitor-facing use is independent of the lecture, meal and quest pools.
+function buildingUse(b){
+  switch(b.dong||b.wingOf){
+    case "62-1":return I18N.L("도서관","Library");
+    case "63":return I18N.L("학생 공간, 식당","Student space and dining");
+    case "70":case "151":return I18N.L("전시 시설","Exhibitions");
+    case "80":case "80-1":return I18N.L("동물병원","Veterinary Hospital");
+    case "100":return I18N.L("공연장","Performance venue");
+    default:return KIND[b.k]?.[1]||"건물";
+  }
+}
 const KIND={lecture:["#d9c7a3","강의동"],lab:["#c9b6a0","연구동"],food:["#e5b27a","식당"],library:["#c3c9d6","도서관"],admin:["#d6d0c2","행정"],dorm:["#bcd0c0","기숙사"],art:["#e0b9c6","예술"],club:["#c8d7a8","학생 공간"],other:["#cfcac0","기타"]};
 /* 외관: 건물 유형별 절차 재질 (한 칸 = 폭 4m × 한 층 3.5m) */
 function facade(style,lit){const N=128,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
@@ -771,7 +782,7 @@ D.b.forEach((b,idx)=>{
   const style=styleOf(k,b.n,idx,b.d);const m=new THREE.Mesh(geo,MATS[style]);m.position.y=baseY;m.castShadow=true;m.receiveShadow=true;scene.add(m);
   let label=(b.n||"").replace(/\(\d+(-\d+)?\)$/,"");if(b.d&&!label.startsWith(b.d+"동"))label=b.d+"동 "+label;if(!label&&/^\d/.test(b.n))label=b.n;
   const obj={i:idx,name:b.n,label,dong:b.d,al:b.al||[],en:b.en,fl:b.fl,k,p:b.p,c:b.c,h:b.h,H,top:minG+H,ground:minG,inCampus:b.in,mesh:m,occ:0,door:null,hs:b.hs,style};
-  if(profile){obj.fl=profile.fl;obj.h=profile.h;}
+  if(profile){obj.fl=profile.fl;obj.h=profile.h;if(profile.floorSource)obj.floorSource=profile.floorSource;}
   if(profile?.walkEntry)obj.walkEntry=profile.walkEntry;
   if(profile?.entryDistance)obj.entryDistance=profile.entryDistance;
   if(profile?.postAt)obj.postAt=profile.postAt;
@@ -847,7 +858,7 @@ let TREES=null;
     const m=i<half?pine:broad,j=i<half?i:i-half;
     // Reserve the stone apron before tree impostors take their copy. Keep
     // the index and all random draws stable for every other tree and NPC.
-    if(BuildingGeometry.libraryForecourt.contains(x,z)||artCourt?.paved(x,z))o3.matrix.makeScale(0,0,0);
+    if(BuildingGeometry.libraryForecourt.contains(x,z)||artCourt?.paved(x,z)||BuildingGeometry.hospitalAccess.paved(x,z))o3.matrix.makeScale(0,0,0);
     m.setMatrixAt(j,o3.matrix);
     col.setRGB(.81+rnd()*.17,.82+rnd()*.18,.80+rnd()*.18);m.setColorAt(j,col);
   });
@@ -1503,6 +1514,37 @@ function walkEntry(b,origin,radius=Infinity){
   }
   return stop||desired;
 }
+function mapWalkPoint(b){
+  b=entranceBuilding(b);
+  const node=NODES[b.door]||b.c;
+  if(b.walkEntry)return b.walkEntry;
+  // For 500, the numbered footprint is behind the connected eastern block.
+  if(!b.dong||b.dong==="500")return node;
+  // The two footways meet outside 59. The old node sits inside the hall.
+  if(b.dong==="59")return [165.3,-348.7];
+  if(b.dong==="80")return window.BuildingGeometry.hospitalAccess.foyer.at(-1).slice();
+  if(b.dong==="80-1")return window.BuildingGeometry.hospitalAccess.wing.at(-1).slice();
+  return walkEntry(b,b.c);
+}
+function mapWalkPlan(b){
+  b=entranceBuilding(b);
+  function plan(point){
+    const path=walkPath(point[0],point[1]);
+    let x=P.x,z=P.z,length=0;
+    for(const [u,v] of path){
+      length+=Math.hypot(u-x,v-z);x=u;z=v;
+    }
+    return {point:point.slice(0,2),path,length};
+  }
+  const main=plan(mapWalkPoint(b));
+  if(b.dong!=="143")return main;
+  // A public footpath ends under the bridge to pharmacy buildings 20/21.
+  // Approaches from the south can still be shorter via the service court.
+  const west=[153.54,419.46];
+  if(Math.hypot(P.x-west[0],P.z-west[1])>=main.length)return main;
+  const alt=plan(west);
+  return alt.length<main.length?alt:main;
+}
 function walkPath(x,z){
   if(window.Move?.planWalk){
     const route=window.Move.planWalk([P.x,P.z],[x,z],{NODES,ADJ,astar,buildingAt,hAt});
@@ -1514,12 +1556,12 @@ function walkPath(x,z){
   path.push([x,z]);
   return path;
 }
-// Only the passport promises a length along this exact polyline.
+// The passport and map measure this exact polyline.
 let guidedWalk=null;
 function walkTo(x,z,b,guided=false){b=entranceBuilding(b);if(window.FieldLink?.view)window.FieldLink.stopView();
   if(window.Vehicles?.riding()){window.QuestNav?.trackPoint(x,z,b?.label,{inside:b});return;}
   if(b?.walkEntry&&x===NODES[b.door]?.[0]&&z===NODES[b.door]?.[1])[x,z]=b.walkEntry;
-  P.mtB=b;P.route=walkPath(x,z);guidedWalk=guided?P.route:null;
+  P.mtB=b;P.route=guided==="map"&&b?mapWalkPlan(b).path:walkPath(x,z);guidedWalk=guided?P.route:null;
   P.mt=P.route.shift();}
 function enterBuilding(b){b=entranceBuilding(b);
   P.outPos=[P.x,P.z];P.inside=b;P.mt=null;P.mtB=null;P.obj.visible=false;
@@ -1536,7 +1578,7 @@ function renderBuildingCard(b){
   const modelFloors=window.BUILDINGS?.FLOORS?.[b.dong];
   const floorSource=b.floorSource||(modelFloors&&modelFloors[0]===b.fl&&modelFloors[1])||
     (b.fl&&window.CampusRegister?.[b.dong]?.floors===b.fl?"서울시 건축물대장":HS[b.hs]||"추정");
-  html+=`<dl class="bfacts">${b.dong?`<dt>동 번호</dt><dd>${esc(b.dong)}동${b.al.length?` (${b.al.map(esc).join(", ")}동 포함)`:""}</dd>`:""}${b.en?`<dt>영문</dt><dd>${esc(b.en)}</dd>`:""}<dt>용도</dt><dd>${esc(KIND[b.k]?KIND[b.k][1]:"건물")}</dd><dt>규모</dt><dd>지상 ${b.fl||"?"}층, 높이 약 ${Math.round(b.h)}m <span class="note">(${esc(floorSource)})</span></dd><dt>해발</dt><dd>${Math.round(b.ground+BASE)}m</dd><dt>지금 안에</dt><dd>${inside.length}명</dd></dl>`;
+  html+=`<dl class="bfacts">${b.dong?`<dt>동 번호</dt><dd>${esc(b.dong)}동${b.al.length?` (${b.al.map(esc).join(", ")}동 포함)`:""}</dd>`:""}${b.en?`<dt>영문</dt><dd>${esc(b.en)}</dd>`:""}<dt>용도</dt><dd>${esc(buildingUse(b))}</dd><dt>규모</dt><dd>지상 ${b.fl||"?"}층, 높이 약 ${Math.round(b.h)}m <span class="note">(${esc(floorSource)})</span></dd><dt>해발</dt><dd>${Math.round(b.ground+BASE)}m</dd><dt>지금 안에</dt><dd>${inside.length}명</dd></dl>`;
   const L=LECT_AT.get(b);if(L){const w=wday(),m=tmin%1440;const today=L.filter(x=>x.d===w);const now=today.filter(x=>m>=x.s-10&&m<x.e),next=today.filter(x=>x.s>m).slice(0,4);
     html+=`<p class="note">이 건물의 이번 학기 강의 ${new Set(L.map(x=>x.c)).size}개, 오늘 ${today.length}회</p>`;
     for(const x of now.slice(0,5))html+=`<div class="lect now"><b>지금</b> ${esc(x.c.name)}, ${esc(x.room)}호, ${fmt(x.s)}~${fmt(x.e)}, 수강 ${x.c.en}/${x.c.cap}명</div>`;
@@ -1695,7 +1737,8 @@ function playerStep(rdt){ // 실제 이동 시간(초). 정지 중이면 0
     const e0=playerFloor(P.x,P.z),stride=Math.min(leg,spd*rdt);
     const slope=(playerFloor(P.x+vx*stride,P.z+vz*stride)-e0)/Math.max(0.001,stride);
     spd*=1/(1+Math.max(0,slope)*4*(P.slopeMul==null?1:P.slopeMul));const step=Math.min(leg,spd*rdt),sx=P.x+vx*step,sz=P.z+vz*step;
-    if(falls?.crossesFace?.(P.x,P.z,sx,sz)||window.Roads?.tennisBridge?.blocks(P.x,P.z,sx,sz,e0)){if(P.mt){P.mt=null;P.mtB=null;P.route=[];}return;}
+    if(falls?.crossesFace?.(P.x,P.z,sx,sz)||window.Roads?.tennisBridge?.blocks(P.x,P.z,sx,sz,e0)||
+       window.RetainingWalls?.blocks?.(P.x,P.z,sx,sz)){if(P.mt){P.mt=null;P.mtB=null;P.route=[];}return;}
     const hitB=buildingAt(sx,sz);
     if(hitB){facing=entranceBuilding(hitB);if(P.mt){if(P.route&&P.route.length)P.mt=P.route.shift();else P.mt=null;}}
     else{if(!inBounds([sx,sz]))return;const dh=playerFloor(sx,sz)-e0;P.x=sx;P.z=sz;P.st=Math.max(0,P.st-(Math.max(0,dh)*0.35+step/(P.spdMul||1)*0.006*(run?3:1)));
@@ -2103,7 +2146,7 @@ function welcome(){const g=PHOTOS.find(p=>p.match==="__GATE__");
   `<p>OpenStreetMap의 실제 건물 ${B.length}동과 길, 실제 고도로 만든 관악캠퍼스예요. ${COURSES.length?`서울대 캠퍼스맵의 동 번호와 층 정보, ${esc(CRS.sem)} 실제 강좌 ${COURSES.length.toLocaleString()}개가 들어 있어요. 학생들은 각자 실제 시간표대로 강의실을 오갑니다. `:""}${P.classes[0]?`첫 수업은 ${fmt(P.classes[0].h*60)} <b>${esc(P.classes[0].name)}</b>, ${esc(P.classes[0].room||P.classes[0].b.label)}입니다.`:""} 노란 화살표를 따라가거나, 정문 정류장에서 셔틀을 타 보세요.</p><p class="note">이동 WASD(달리기 Shift), 말 걸기, 입장, 셔틀 E, 드래그로 시점 회전. 휴대폰은 화면을 눌러 이동.</p>`);
  act("출발하기",()=>{$("card").hidden=true;},true);if(COURSES.length){act("단과대 고르고 시간표 짜기",()=>pickMajor(true));act("내 시간표 보기",showTT);}}
 requestAnimationFrame(frame);
-window.__g={clearWalkKeys,offerWalkEntry,campusTrees:TREES,ADJ,astar,resetNpcRouting,renderer,skyDome,RAIN,MATS,HK,say,nearestNode,makeQuest,OUT_GATE,OUT_E,npcLeave,welcome,cardOpen,act,toast,post,badge,renderBuildingCard,skipMinutes,closeCard,newDayClasses,mkSched,sleep,walkTo,walkPath,walkEntry,makeLabel,updatePhotoLabel,person,scene,D,BASE,LECTS,LABS,LIBS,DORMS,CLUBS,LIB,SU,ADMIN,ARCH,LINES,buildTT,isUG,isGrad,roomName,dateOf,hourOf,dayIdx,poiBy,GATE,BUDLE,JAHA,checkQuests,attendCheck,get speed(){return speed},get clockRate(){return travelClockRate()},markSide:()=>{sideDirty=true},COURSES,LECT_AT,BYDONG,setMajor,showTT,pickMajor,nowLectures,wday,pick:(x,y)=>{mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(mv,camera);const objs=[ground];for(const b of B)if(!b.collapsed)objs.push(b.ch?b.ch.im:b.mesh);const h=ray.intersectObjects(objs,false)[0];if(!h||h.object===ground)return null;return B.find(b=>b.mesh===h.object||(b.ch&&b.ch.im===h.object))||null;},joy,enableTouch,get camDist(){return camDist},set camDist(v){if(+v<=0)setFpv(true);else{if(fpv)setFpv(false);camDist=clamp(+v||65,8,220);}},get camYaw(){return camYaw},set camYaw(v){if(isFinite(v))camYaw=+v;},get camPitch(){return camPitch},set camPitch(v){if(isFinite(v))camPitch=clamp(+v,fpv?-1.15:0.15,fpv?1.15:1.35);},get fpv(){return fpv},set fpv(v){setFpv(!!v);},setFpv,camera,freeSpot,buildingAt,P,npcs,B,NAMED,STOPS,buses,get t(){return tmin},set t(v){setCampusTime(v);},simStep,enterBuilding,exitBuilding,openTalk,busPts,NODES,interact,nearStop,boardableBus,busEta,SH,nearbyBuilding,SM,setSmash,hitAt,smashRay,restoreAll,smashResult,selectWeapon,FOODS,activeRumor,CATS,setSpeed,get facing(){return facing},hAt,campusHeight,standingHeight,walkable,faceTrail(dx,dz,distance=19){
+window.__g={clearWalkKeys,offerWalkEntry,campusTrees:TREES,ADJ,astar,resetNpcRouting,renderer,skyDome,RAIN,MATS,HK,say,nearestNode,makeQuest,OUT_GATE,OUT_E,npcLeave,welcome,cardOpen,act,toast,post,badge,renderBuildingCard,skipMinutes,closeCard,newDayClasses,mkSched,sleep,walkTo,walkPath,walkEntry,mapWalkPoint,mapWalkPlan,buildingUse,makeLabel,updatePhotoLabel,person,scene,D,BASE,LECTS,LABS,LIBS,DORMS,CLUBS,LIB,SU,ADMIN,ARCH,LINES,buildTT,isUG,isGrad,roomName,dateOf,hourOf,dayIdx,poiBy,GATE,BUDLE,JAHA,checkQuests,attendCheck,get speed(){return speed},get clockRate(){return travelClockRate()},markSide:()=>{sideDirty=true},COURSES,LECT_AT,BYDONG,setMajor,showTT,pickMajor,nowLectures,wday,pick:(x,y)=>{mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(mv,camera);const objs=[ground];for(const b of B)if(!b.collapsed)objs.push(b.ch?b.ch.im:b.mesh);const h=ray.intersectObjects(objs,false)[0];if(!h||h.object===ground)return null;return B.find(b=>b.mesh===h.object||(b.ch&&b.ch.im===h.object))||null;},joy,enableTouch,get camDist(){return camDist},set camDist(v){if(+v<=0)setFpv(true);else{if(fpv)setFpv(false);camDist=clamp(+v||65,8,220);}},get camYaw(){return camYaw},set camYaw(v){if(isFinite(v))camYaw=+v;},get camPitch(){return camPitch},set camPitch(v){if(isFinite(v))camPitch=clamp(+v,fpv?-1.15:0.15,fpv?1.15:1.35);},get fpv(){return fpv},set fpv(v){setFpv(!!v);},setFpv,camera,freeSpot,buildingAt,P,npcs,B,NAMED,STOPS,buses,get t(){return tmin},set t(v){setCampusTime(v);},simStep,enterBuilding,exitBuilding,openTalk,busPts,NODES,interact,nearStop,boardableBus,busEta,SH,nearbyBuilding,SM,setSmash,hitAt,smashRay,restoreAll,smashResult,selectWeapon,FOODS,activeRumor,CATS,setSpeed,get facing(){return facing},hAt,campusHeight,standingHeight,walkable,faceTrail(dx,dz,distance=19){
   camYaw=Math.atan2(-dx,-dz);camPitch=fpv?0.05:.43;if(!fpv)camDist=distance;P.yaw=Math.atan2(dx,dz);
 },keys};
 if(D.hiking&&mountainGround){

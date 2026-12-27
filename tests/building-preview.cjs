@@ -122,6 +122,22 @@ for (const terrain of [()=>50, (x,z)=>50+.032*x+.071*z]) {
       assert.equal(b.h,raw.h);
       continue;
     }
+    if(raw.d==='80-1'){
+      assert.equal(b.fl,4);
+      close(b.h,14.6);
+      assert.equal(b.floorSource,'서울시 건축물대장 표제부');
+      // A linear hillside has its average exactly at each edge midpoint.
+      let sum=0,perimeter=0;
+      for(let i=0;i<raw.p.length;i++){
+        const [x,z]=raw.p[i],[u,v]=raw.p[(i+1)%raw.p.length];
+        const length=Math.hypot(u-x,v-z);
+        sum+=terrain((x+u)/2,(z+v)/2)*length;perimeter+=length;
+      }
+      close(b.top,sum/perimeter+14.6);
+      b.mesh.geometry.computeBoundingBox();
+      close(b.mesh.geometry.boundingBox.max.y+b.mesh.position.y,b.top);
+      continue;
+    }
     const r=register[b.dong];
     assert.ok(r && r.height && r.floors);
     assert.equal(b.fl,r.floors);
@@ -195,7 +211,7 @@ for (const input of [{d:'62-1'},{d:'63'},{d:'16-1'},{d:'302',layer:1},{d:'302',w
 const off=vm.createContext({THREE,location:{search:'?clib=0&zs=0&zarts=0&admin=0&moa=0'},URLSearchParams});
 off.window=off;
 vm.runInContext(read('building-geometry.js'),off);
-for(const b of D.b.filter(b=>b.d==='60'||b.d==='62'||b.d==='62-1'||b.d==='63'||b.d==='151'||/^[A-I]$/.test(b.n))){
+for(const b of D.b.filter(b=>b.d==='60'||b.d==='62'||b.d==='62-1'||b.d==='63'||b.d==='151'||b.d==='80-1'||/^[A-I]$/.test(b.n))){
   assert.equal(off.BuildingGeometry.shellProfile(b,50,50,()=>50),null);
 }
 // With the engineering module present, one visible tower and its lower wings

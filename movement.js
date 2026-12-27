@@ -421,7 +421,10 @@ function planWalk(from,to,env,venue=true){
   const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
   const clear=(a,b,wide=false)=>{
     const dx=b[0]-a[0],dz=b[1]-a[1],n=Math.ceil(Math.hypot(dx,dz)/.6);
-    for(let j=1;j<=n;j++)if(at(a[0]+dx*j/n,a[1]+dz*j/n))return false;
+    // The end of the open arcade at 81 clips less than 8 cm of the
+    // approach to 85. Keep the coarser checks on ordinary road edges.
+    const samples=wide?n*10:n;
+    for(let j=1;j<=samples;j++)if(at(a[0]+dx*j/samples,a[1]+dz*j/samples))return false;
     // A long crossing can clip a narrow vertex between samples. Check
     // the two shoulders as well on the approach to or from the road.
     if(wide&&n>20){
@@ -435,6 +438,16 @@ function planWalk(from,to,env,venue=true){
   };
   if(venue&&globalThis.Pungsan?.aisleRoute){
     const path=globalThis.Pungsan.aisleRoute(from,to,(a,b)=>planWalk(a,b,env,false),clear);
+    if(path)return path;
+  }
+  const access=globalThis.BuildingGeometry?.hospitalAccess;
+  if(access){
+    const path=access.route(from,to,(a,b)=>planWalk(a,b,env,false),clear);
+    if(path)return path;
+  }
+  const drive=globalThis.RetainingWalls?.driveway;
+  if(drive){
+    const path=drive(from,to,(a,b)=>planWalk(a,b,env,false),clear);
     if(path)return path;
   }
   const straight=distance(from,to);
@@ -487,7 +500,8 @@ function planWalk(from,to,env,venue=true){
         len+=meters;
         // Player motion switches targets within 1.2 m. Also check the
         // chord taken by a player turning a little before the corner.
-        if((i!==s&&j!==t&&!checked.has(code)&&!clear(a,b))||!clear(foot,b,i===s||j===t)){
+        // Guided walkers reach the vertex itself before turning.
+        if((i!==s&&!checked.has(code)&&!clear(a,b,j===t))||!clear(foot,b,i===s||j===t)){
           reject(i,j);reject(j,i);pass=false;
         }else checked.add(code);
         if(leg>1.19)foot=[b[0]+(foot[0]-b[0])*1.19/leg,b[1]+(foot[1]-b[1])*1.19/leg];
@@ -501,6 +515,22 @@ function planWalk(from,to,env,venue=true){
         }
         if(route.length)route[route.length-1]=to.slice(0,2);
         else route.push(to.slice(0,2));
+        // Starting partway along a footpath should not send the walker
+        // to the junction behind them and straight back along the same edge.
+        if(path.length>=4&&distance(nodes[path[1]],from)>.001&&
+           ADJ[path[1]].some(([j,,car])=>j===path[2]&&car===false)){
+          const [a,b]=route,d=distance(a,b),ux=(b[0]-a[0])/d,uz=(b[1]-a[1])/d;
+          const along=(from[0]-a[0])*ux+(from[1]-a[1])*uz;
+          if(along>3&&along<d-4&&Math.abs((from[0]-a[0])*uz-(from[1]-a[1])*ux)<3){
+            const join=[a[0]+(along+1.5)*ux,a[1]+(along+1.5)*uz],m=distance(from,join);
+            const early=join.map((v,i)=>v+(from[i]-v)*1.19/m);
+            if(Math.abs(hAt(...join)-hAt(...from))<.8&&clear(from,join,true)&&
+               clear(join,b,true)&&clear(early,b,true)){
+              len+=m+distance(join,b)-distance(from,a)-d;
+              route[0]=join;
+            }
+          }
+        }
         return {route,len};
       }
     }

@@ -44,12 +44,21 @@ const {chromium} = require("playwright");
         const first=g.nearestNode(ax,az),last=g.nearestNode(bx,bz);
         return {type:road.t,blocked,maxSlope,heights:road.p.map(q=>g.standingHeight(...q)),nodes:g.astar(first,last)?.length};
       });
-      return {models,plant:g.B.some(b=>b.mesh&&ZoneSouth.keyOf(b)==="68"),tunnel,wingSolid,steps,paths,
+      // The upper car park is accessed from the last, level span. The
+      // pharmacy mesh used to draw its own second wall across this gap.
+      const entrance=[];
+      for(let i=0;i<=60;i++){
+        const p=[226.6+3.85*i/60,577.29+2.13*i/60],y=g.standingHeight(...p);
+        const top=hit(g.BYDONG.get("142"),p,y+3,-1);
+        if(top!=null&&top-y>.16)entrance.push([i,top-y]);
+      }
+      return {models,entrance,plant:g.B.some(b=>b.mesh&&ZoneSouth.keyOf(b)==="68"),tunnel,wingSolid,steps,paths,
         classrooms:[lab.fl,g.BYDONG.get("25").fl],error:ZoneNatsci.error};
     });
     console.log(JSON.stringify(result));
     assert.ok(!result.error && Object.values(result.models).every(n=>n>0) && result.plant);
     assert.deepEqual(result.classrooms,[4,4]);
+    assert.deepEqual(result.entrance,[],"142 driveway must not have a second stone wall");
     assert.ok(result.tunnel.every(p=>p.clear && p.headroom>1.85) && result.wingSolid,"23 passage and adjacent wing");
     assert.ok(result.steps.every(p=>p.clear && p.error<.08) && result.steps.at(-1).y-result.steps[0].y>2,"141 stair standing and mesh heights");
     assert.deepEqual(result.paths.map(p=>p?.type),["pedestrian","service"]);

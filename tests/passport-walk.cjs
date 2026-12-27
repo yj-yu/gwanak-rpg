@@ -43,9 +43,33 @@ const G=new Function("D","window","P","B","BYDONG",`
   ${game.match(/^const inBounds=.*$/m)[0]}
   ${part(game,"function segDist(","function chooseDest(")}
   ${part(game,"function playerFloor(","let sideDirty=true;")}
-  return {P,keys,playerStep,nearbyBuilding,get facing(){return facing;},NODES,ADJ,walkEntry,buildingAt,nearestNode,BYDONG,astar,walkTo,toast(){},walkPath};
+  return {P,keys,playerStep,nearbyBuilding,get facing(){return facing;},NODES,ADJ,walkEntry,mapWalkPoint,mapWalkPlan,buildingAt,nearestNode,BYDONG,astar,walkTo,toast(){},walkPath};
 `)(D,window,P,B,BYDONG);
 const snapshot=JSON.stringify([G.NODES,G.ADJ]);
+// 85 is beyond the open ground floor of 81. Just the end of the jamb
+// crosses the line from the bend in road 751 to the veterinary entrance.
+{
+  const start=[261,-527],a=[256.7,-551.7,0],bend=[254.3,-560.8,0];
+  const stop=G.mapWalkPoint(BYDONG.get("85"));
+  const jamb=(x,z)=>Math.hypot(x-257.33364,z+554.9927)<.04;
+  const env={NODES:[a,bend],ADJ:[[[1,15,true]],[[0,15,true]]],astar:G.astar,buildingAt:jamb,hAt:()=>0};
+  const plan=window.Move.planWalk(start,stop,env);
+  assert.deepEqual(plan,[a.slice(0,2),bend.slice(0,2),stop]);
+  assert.deepEqual(window.Move.planWalk(start,stop,{...env,buildingAt:()=>false}),[a.slice(0,2),stop]);
+}
+// The old connector remains valid when the footpath cannot be joined.
+{
+  const a=[-12,0,0],z=[46,0,0];
+  const trial=(car=false,at=()=>false,hAt=()=>0,y=2.5)=>window.Move.planWalk([0,y],z.slice(0,2),{
+    NODES:[a,z],ADJ:[[[1,58,car]],[[0,58,car]]],astar:G.astar,buildingAt:at,hAt
+  })[0];
+  const back=a.slice(0,2);
+  assert.deepEqual(trial(),[1.5,0]);
+  assert.deepEqual(trial(true),back);
+  assert.deepEqual(trial(false,(x,y)=>x>.51&&x<1.08&&y>.7&&y<1.9),back);
+  assert.deepEqual(trial(false,undefined,x=>x>1&&x<2?2:0),back);
+  assert.deepEqual(trial(false,undefined,undefined,3.4),back);
+}
 const door=G.NODES[wing.door].slice(0,2),plaza=D.r[290].p[0];
 const site={c:wing.c,b:wing,r:18},gate={c:[-237.8,-398.1],r:26};
 const lib=BYDONG.get("62"),POS={kjgarden:site,gate,lib:{b:lib,c:lib.c,r:60}};
@@ -307,11 +331,177 @@ check(plaza,"kjgarden");
 G.keys.w=true;G.playerStep(.02);G.keys.w=false;
 assert.equal(P.mt,null);assert.equal(P.mtB,null);
 assert.deepEqual(P.route,[],"a movement key must interrupt the guide");
-// Taps without the passport keep the usual arrival radius.
+// A free tap outside the guide and the map keeps the usual arrival radius.
 [P.x,P.z]=gate.c;
 G.walkTo(P.x+.75,P.z,null);G.playerStep(.05);
 assert.deepEqual([P.x,P.z],gate.c);
 assert.equal(P.mt,null);
+// The big map used road nodes unconditionally, even inside building 143.
+// Run the real map button and player, including the inaccessible side of 59.
+{
+  const ui=read("ui.js"),start=[-219,-438];
+  const describe=new Function("I18N",part(game,"function buildingUse(","const KIND=")+
+    game.match(/^const KIND=.*$/m)[0]+";return buildingUse;")({L:ko=>ko});
+  for(const [dong,name] of [["70","전시 시설"],["151","전시 시설"],["62-1","도서관"],
+      ["100","공연장"],["80","동물병원"],["80-1","동물병원"],["63","학생 공간, 식당"]]){
+    const b=Object.freeze({dong,k:"lecture"});
+    assert.equal(describe(b),name);
+  }
+  assert.equal(describe({wingOf:"80",k:"lab"}),"동물병원");
+  assert.equal(describe({dong:"2",k:"lab"}),"연구동");
+  assert.equal((ui.match(/esc\(g\.buildingUse\(b\)\)/g)||[]).length,2);
+  // Each variable phrase needs its own translation boundary.
+  const card=part(ui,"function selectB(","function goTo(");
+  assert(card.includes('<span>${esc(g.buildingUse(b))}</span>'));
+  assert(card.includes('<span>지상 ${b.fl}층</span>'));
+  assert(read("i18n-en-2.js").includes('"지상 1층": "1 floor above ground"'));
+  // At 6x the old 100m bar was 600 pixels wide, and sat behind the
+  // selection in a narrow portrait view even at the initial map scale.
+  const bar=new Function(part(ui,"function mapScaleBar(","function draw()")+";return mapScaleBar;")();
+  for(const [w,h,pick] of [[318,380,298],[566,216,266],[478,158,215],[958,520,338]]){
+    const box={left:1,top:50,right:1+w,bottom:50+h,width:w};
+    const panel={right:pick+1,top:box.bottom-112},zoom={left:w-58,bottom:box.top+158};
+    for(const scale of [.12,.55,1.1,2.5,6]){
+      const m=bar(box,scale,panel,zoom);
+      assert.ok(m&&m.x>=0&&m.y>=24&&m.x+m.width<w);
+      assert.equal(m.width,m.metres*scale);
+      assert.ok(m.y+box.top+4<=panel.top||m.x+box.left>=panel.right);
+      assert.ok(m.y+box.top-24>=zoom.bottom||m.x+box.left+m.width<=zoom.left);
+    }
+  }
+  const mapGo=new Function("g","window","closeMap",part(ui,"function goTo(b)","function openMap()")+";return goTo;")(G,window,()=>{});
+  const preview=new Function("g","window",part(ui,"function mapWalkInfo(","function selectB(")+";return mapWalkInfo;")(G,window);
+  G.clockRate=1;
+  function mapped(b,from=start){
+    Object.assign(P,{x:from[0],z:from[1],st:100,yaw:0,mt:null,mtB:null,route:[]});
+    const stop=G.mapWalkPlan(b).point;
+    assert(!G.buildingAt(...stop),b.dong+" blocked goal");
+    const previous=JSON.stringify(P),plan=G.mapWalkPlan;
+    let previews=0;
+    G.mapWalkPlan=(...a)=>{ previews++;return plan(...a); };
+    const {label:info,direct,line}=preview(b);
+    G.mapWalkPlan=plan;
+    assert.equal(previews,1);
+    assert(Math.abs(direct-dist(from,stop))<1e-5,"direct and walking distances must end at the same door");
+    assert.equal(JSON.stringify(P),previous,"preview moved the player");
+    mapGo(b);
+    const path=[from,P.mt,...P.route].filter(Boolean);
+    assert.deepEqual(line,path,"the map should trace the same turns as a walk");
+    assert.deepEqual(path.at(-1),stop);
+    let walked=0,n=0;
+    while(P.mt&&n++<14000){
+      const pos=[P.x,P.z];G.playerStep(.05);walked+=dist(pos,[P.x,P.z]);
+    }
+    assert.equal(P.mt,null,b.dong+" stopped moving");
+    assert(dist(stop,[P.x,P.z])<1e-5,b.dong+" stopped early");
+    const length=path.slice(1).reduce((d,p,i)=>d+dist(p,path[i]),0);
+    const minutes=Math.round(length/80*G.clockRate);
+    const expected=Math.round(length)+"m"+(minutes>0?", 약 "+minutes+"분":"");
+    assert(info.includes(">"+expected+"<"),b.dong+" preview did not match its walk");
+    assert(direct<=length+.0001);
+    assert(Math.abs(length-walked)<1e-5,b.dong+" cut a corner");
+    assert.equal(G.facing?.dong,b.dong);
+    return stop;
+  }
+  for(const dong of ["70","151","62-1","103","59","143","32-1","919","942"])mapped(BYDONG.get(dong));
+  const science=BYDONG.get("500");
+  assert.deepEqual(mapped(science),G.NODES[science.door].slice(0,2));
+  const hospital=BYDONG.get("80"),central=B.find((b,i)=>D.b[i].wingOf==="80");
+  central.wingOf="80";
+  // The gate spawn is alongside the middle of the footpath. The old first
+  // waypoint took players 14.5 m back in the wrong direction.
+  for(const id of ["71-2","80","80-1","86","85-1"]){
+    const dest=BYDONG.get(id);
+    [P.x,P.z]=start;
+    const first=G.mapWalkPlan(dest).path[0];
+    assert(first[1]<start[1]&&(dist(start,first)<4||dist(first,[-225.5,-476.7])<.01),id+" should join the footpath ahead");
+  }
+  const at=mapped(hospital);
+  assert.deepEqual(G.mapWalkPoint(central),at);
+  assert.equal(G.nearbyBuilding(4.5),hospital);
+  const side=BYDONG.get("80-1"),next=mapped(side,at);
+  // Both stops are on the open side of a modelled entrance.
+  assert(dist(at,[179.731,-679.832])<.01);
+  assert(dist(next,[150.976,-702.299])<.01);
+  assert.equal(G.nearbyBuilding(4.5),side);
+  const {drive,wing,foyer}=window.BuildingGeometry.hospitalAccess;
+  function via(a,b){
+    P.x=a[0];P.z=a[1];
+    const path=G.walkPath(...b);
+    assert.deepEqual(path.at(-1),b);
+    assert(path.some(p=>dist(p,[159,-716.6])<.01),"missing turn at parking area");
+    return path.reduce((d,p,i)=>d+dist(i?path[i-1]:a,p),0);
+  }
+  assert(Math.abs(via(at,next)-63.38)<.1);
+  assert(Math.abs(via(next,at)-63.38)<.1);
+  for(const [b,path] of [[hospital,foyer],[side,wing]]){
+    const door=mapped(b,drive[0]);
+    const arc=path.slice(1).reduce((d,p,i)=>d+dist(path[i],p),0);
+    assert(Math.abs(via(drive[0],door)-arc)<.01);
+    assert(Math.abs(via(door,drive[0])-arc)<.01);
+    mapped(b,drive[2]);
+  }
+  mapped(hospital,next);
+  mapped(annex,at);
+  // The last span of the retaining wall, level with the lane, is the
+  // driveway. Use it in both directions even while details are loading.
+  new Function("window","location",read("retaining-walls.js"))(window,{search:""});
+  const stone=window.RetainingWalls,lot=BYDONG.get("142"),lane=[223.8,581.7];
+  const landing=G.mapWalkPoint(lot);
+  assert.ok(stone.band(...lane,...landing));
+  function checkLot(from,to){
+    P.x=from[0];P.z=from[1];
+    const path=[from,...G.walkPath(...to)];
+    for(let i=1;i<path.length;i++){
+      assert.ok(!stone.band(...path[i-1],...path[i]),"crossed the stone edge");
+    }
+    assert.deepEqual(path.at(-1),to);
+    return path;
+  }
+  const inbound=checkLot(lane,landing);
+  assert.equal(inbound.length,4);
+  assert.deepEqual(checkLot(landing,lane),inbound.slice().reverse());
+  stone.SITES[0].open=new Set([9]);stone.ready=true;
+  assert.deepEqual(checkLot(lane,landing),inbound);
+  for(const p of [[211.6,589.7],[216.1,598.2],[224.1,584.7],[228.1,580.2]]){
+    checkLot(p,lane);checkLot(p,landing);
+  }
+  mapped(lot,lane);
+  // Walk into the solid span, then step away. A player who was already
+  // inside the strip before the mesh arrived must be able to leave it.
+  function approach(z,key){
+    Object.assign(P,{x:219,z,st:100,mt:null,mtB:null,route:[]});
+    G.keys[key]=true;
+    for(let i=0;i<28;i++)G.playerStep(.05);
+    G.keys[key]=false;
+    return P.z;
+  }
+  const below=approach(583.1,"s"),above=approach(588.7,"w");
+  assert(below>584&&below<585.6&&above>585.8&&above<587);
+  assert(stone.band(219,585.4));
+  assert(approach(585.4,"w")<584);
+  assert(approach(585.4,"s")>587);
+  const x=BYDONG.get("143"),road=G.NODES[x.door].slice(0,2);
+  const west=mapped(x);
+  assert(dist(west,[154.9,420.6])>1&&dist(west,[154.9,420.6])<2);
+  assert.deepEqual(mapped(x,G.mapWalkPoint(BYDONG.get("20"))),west);
+  const court=G.mapWalkPoint(x);
+  assert.notDeepEqual(court,road);assert.notDeepEqual(west,court);
+  assert.deepEqual(mapped(x,court),court);
+  assert.deepEqual(mapped(x,G.mapWalkPoint(BYDONG.get("65"))),court);
+  // Taxi intercepts the original road coordinates. Driving uses them too.
+  let sent;
+  const walk=G.walkTo;
+  G.walkTo=(u,v,b)=>{sent=[u,v,b.dong];};
+  mapGo(x);assert.deepEqual(sent,[...road,"143"]);G.walkTo=walk;
+  window.Vehicles={riding:()=>true};window.QuestNav={trackPoint:(u,v)=>{sent=[u,v];}};
+  mapGo(x);assert.deepEqual(sent,road);assert.equal(P.mt,null);
+  const byCar=preview(x);
+  assert.equal(byCar.label,"","do not show walking time to a driver");
+  assert.equal(byCar.direct,dist([P.x,P.z],x.c));
+  assert.equal(byCar.line,undefined);
+  delete window.Vehicles;delete window.QuestNav;
+}
 assert.equal(JSON.stringify([G.NODES,G.ADJ]),snapshot,"shared paths must stay intact");
 let marked;
 window.Vehicles={riding:()=>true};window.QuestNav={trackPoint:(x,z)=>{marked=[x,z];}};

@@ -374,8 +374,26 @@
     return null;
   }
 
+  // Use the same perimeter-weighted reference elevation before and after
+  // streaming a registered facade on a hill.
+  function perimeterGrade(P0,gh){
+    let total=0,perimeter=0;
+    for(let i=0;i<P0.length;i++){
+      const a=P0[i],c=P0[(i+1)%P0.length],edge=Math.hypot(c[0]-a[0],c[1]-a[1]);
+      total+=edge*(gh(...a)+4*gh((a[0]+c[0])/2,(a[1]+c[1])/2)+gh(...c))/6;perimeter+=edge;
+    }
+    return total/perimeter;
+  }
+  const veterinaryAnnex={floors:4,height:14.6,floorSource:"서울시 건축물대장 표제부"};
+
   function shellProfile(source, low, high, hAt, campusHeight) {
     if (source.wingOf || source.layer > 0 || source.shelterType) return null;
+    if (source.d==='80-1' && source.p?.length>=3 && hAt &&
+        (!south || south==='1' || south.split(',').includes('80-1'))) {
+      const {floors:fl,height:h,floorSource}=veterinaryAnnex;
+      const datum=perimeterGrade(source.p,hAt);
+      if(Number.isFinite(datum))return {fl,h,H:h+datum-low,floorSource};
+    }
     if (source.d==='70' && hAt) {
       const entry=museumEntrance(source.p);
       if(!entry)return null;
@@ -669,5 +687,77 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     material.customProgramCacheKey = () => 'building-fill-light';
     return material;
   }
-  window.BuildingGeometry={shell,shellProfile,archiveEntrance,museumEntrance,museumApproach,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  // Shared centre lines for the approach from the Gwanak-ro footpath.
+  // The visitor map gives the order of the turns, not survey coordinates.
+  // The far ends line up with the two existing entrance meshes.
+  const hospitalAccess=(()=>{
+    const drive=[[63,-734.9],[73.4,-735.5],[107.8,-729.1],[132.7,-723.3],[148.6,-719.4],[159,-716.6],[165.5,-715.1],[169,-714]];
+    const foyer=drive.concat([[171.7,-707.3],[172.1,-697.7],[175.3,-688.2],[178.2,-681],[179.73,-679.83]]);
+    const wing=drive.slice(0,6).concat([[157,-711.3],[153.7,-706.2],[150.98,-702.3]]);
+    const junction=drive[0];
+    const near=p=>p[0]>67&&p[0]<188&&p[1]>-743&&p[1]<-676;
+    function route(from,to,connect,clear){
+      if(!near(from)&&!near(to))return null;
+      const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+      // Walk either direction, including a start anywhere on the driveway.
+      function attach(p){
+        if(!near(p))return null;
+        let gate=null,best=7.5;
+        for(const list of [foyer,wing])for(let i=1;i<list.length;i++){
+          const a=list[i-1],b=list[i],x=b[0]-a[0],z=b[1]-a[1];
+          const u=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*z)/(x*x+z*z)));
+          const foot=[a[0]+u*x,a[1]+u*z],gap=dist(p,foot);
+          if(gap>=best||!clear(p,foot))continue;
+          gate=[...list.slice(0,i),foot,p];best=gap;
+        }
+        return gate;
+      }
+      const a=attach(from),b=attach(to);
+      if(!a&&!b)return null;
+      if(dist(from,to)<30&&clear(from,to,true))return [to];
+      let path;
+      if(a&&b){
+        let i=1;
+        while(i<Math.min(a.length,b.length)&&dist(a[i],b[i])<.01)i++;
+        // A partial segment on the same lane may be joined directly.
+        // At the fork, keep the turn out of the parking bays.
+        const [x,z]=a[i-1],l=a[i],r=b[i];
+        const collinear=l&&r&&Math.abs((l[0]-x)*(r[1]-z)-(l[1]-z)*(r[0]-x))<.01;
+        const join=collinear&&clear(l,r,true)?i:i-1;
+        path=a.slice(join).reverse().concat(b.slice(i));
+      }else if(b){
+        const approach=connect(from,junction);
+        if(!approach)return null;
+        path=[from,...approach,...b.slice(1)];
+      }else{
+        const exit=connect(junction,to);
+        if(!exit)return null;
+        path=a.reverse().concat(exit);
+      }
+      const steps=[];
+      let prev=from;
+      for(const p of path.slice(1)){
+        if(dist(prev,p)<.0001)continue;
+        if(!clear(prev,p))return null;
+        steps.push(p.slice(0,2));prev=p;
+      }
+      return steps.length?steps:[to];
+    }
+    // Mask only the public approach and both entrances. Keep the
+    // sample indices stable for tree instancing, distant trees and NPCs.
+    const board=[72.8,-741.95],approach=[[58.4,-734.45],...drive];
+    const court=[approach[0],...foyer];
+    function paved(x,z){
+      if(x<52||x>186||z< -744||z> -674)return false;
+      for(const list of [court,wing])for(let i=list===wing?6:1;i<list.length;i++){
+        const [u,v]=list[i-1],dx=list[i][0]-u,dz=list[i][1]-v;
+        const t=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz)));
+        if((x-u-t*dx)**2+(z-v-t*dz)**2<(list===wing?13:28))return true;
+      }
+      return (x-board[0])**2+(z-board[1])**2<8;
+    }
+    return {drive,foyer,wing,route,paved,board,approach};
+  })();
+
+  window.BuildingGeometry={hospitalAccess,veterinaryAnnex,perimeterGrade,shell,shellProfile,archiveEntrance,museumEntrance,museumApproach,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();
