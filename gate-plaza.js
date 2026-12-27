@@ -2,7 +2,7 @@
    기준: 사용자가 준 항공 사진(정문 북쪽 위에서 캠퍼스와 관악산 쪽, 즉 남쪽을 내려다본 모습). 사진은 참고만 하고 텍스처로 잘라 쓰지 않는다.
    - 정문 조형물(ㄱ, ㅅ, ㄷ): 리벳 강판 질감의 ㅅ자 삼각 프레임 두 다리 + 서쪽(진입로 쪽) 다리 뒤 높은 기둥(위 ㄱ자 머리, 중간 서쪽으로 나온 가로 막대 둘 = ㄷ),
      다리 발치 원통 볼라드. 위치, 방향은 OSM way/419542255(man_made=portal) 가운데 (-230.2,-484.6), 긴 축 18m, 0.116rad.
-     높이는 공개 수치를 찾지 못해 사진 비례로 정함: 다리 바깥 폭 18m(OSM 바닥 길이)일 때 꼭짓점 약 10.2m, 기둥 약 16.5m.
+     다리 바깥 폭 18m(OSM 바닥 길이), 기둥 17m. 꼭짓점 약 10.2m와 보 너비는 정면 사진 비례로 추정.
    - 바닥: 밝은 흰색, 연회색 판석. 교표에서 바깥으로 흩날리는 회색 월계수 잎 인레이, ㅅ 다리 사이 교표 인레이(사용자가 준 공식 교표, tex/snu-emblem.png),
      그 뒤 짙은 삼각 연못(반사 수면, 잔물결, 석재 테두리). 아치 안쪽 삼각면에는 짙은 파란 판.
      교표는 사용자(저장소 주인, 교수)가 준 공식 교표 원본을 알파 마스크로 바꿔 씀(tex/snu-emblem.png, 사용 허락 2026-11-29).
@@ -376,8 +376,8 @@ if(parkToilet){
 }
 
 const gateM=new T.Matrix4().compose(VV.set(GATE[0],Y0,GATE[1]),QT.setFromAxisAngle(new T.Vector3(0,1,0),DIR),SV.set(1,1,1));
-// 정문 비례(정면 사진 기준): 다리 바깥 폭 18m, 바깥 꼭짓점 11m, 다리 보 단면 폭 2.0m(수직 방향) x 깊이 3.0m(앞뒤 두 보 + 사이 들어간 웹)
-const OUTF=9.0,HAO=11.0,K=HAO/OUTF,LEGW=2.0,HW=LEGW/Math.sin(Math.atan(K)),INF=OUTF-HW,FOOT=(OUTF+INF)/2,DEP=3.0,BEAM=0.95;
+// 정면에서 본 꼭짓점은 기둥 높이의 약 60%. 앞뒤 두 보 사이에 들어간 웹도 같은 외곽선을 쓴다.
+const OUTF=9.0,HAO=10.2,K=HAO/OUTF,LEGW=1.3,HW=LEGW/Math.sin(Math.atan(K)),INF=OUTF-HW,FOOT=(OUTF+INF)/2,DEP=3.0,BEAM=0.95;
 API.dims={outer:OUTF*2,apex:HAO,innerApex:+(INF*K).toFixed(2),legWidth:LEGW,depth:DEP};
 
 /* ═════ 바닥 ═════ */
@@ -524,19 +524,22 @@ const contact=(x,z,w,d,round=false)=>{
       part(x,(hi+lo)*.5,face*(DEP/2-.009),length,width,.065,edge,-side*inclination);
     }
   }
-  // 정문 사진의 두 판금 기둥. 위에서 보면 ㄱ 머리와 ㄷ 가로대 가운데가 뚫려 있다.
-  const TX=-FOOT,TZ=DEP/2+1.05,TH=17,TW=2.6,TDp=1.6,TT=0.5;
+  // 해안건축 정면과 서울대 상공 사진. 세로 강판은 길 양쪽에서 넓은 면이 보이고,
+  // 위쪽 ㄱ과 ㄷ의 가로판은 위에서 보면 가운데가 열린 네모다.
+  const TX=-FOOT,TZ=DEP/2+1.2,TH=17,TW=1.22,TDp=2.16,TT=.29;
   const tx0=TX-TW/2,tx1=TX+TW/2;
-  for(const x of [tx0+TT/2,tx1-TT/2]){
-    part(x,TH/2-.3,TZ,TT,TH+.6,TDp);
-    part(x,.07,TZ,TT+.18,.14,TDp+.18,edge);
-    part(x,.152,TZ,TT+.055,.025,TDp+.055,recess);
-    for(const edgeX of [-1,1])for(const face of [-1,1]){
-      part(x+edgeX*(TT/2-.02),TH/2,TZ+face*TDp/2,.043,TH,.033,edge);
+  for(const face of [-1,1]){
+    const z=TZ+face*(TDp-TT)/2;
+    part(TX,8.05,z,TW,16.50,TT);
+    for(const side of [-1,1]){
+      part(TX+side*(TW/2-.022),8.06,TZ+face*TDp/2,.043,16.12,.032,edge);
     }
-    const [ox,oz]=toW(x,TZ);
-    contact(ox,oz,1.42,3.18);
   }
+  part(TX,8.03,TZ,TW-.105,16.36,TDp-2*TT,recess);
+  part(TX,.068,TZ,TW+.22,.136,TDp+.2,edge);
+  part(TX,.15,TZ,TW+.078,.028,TDp+.065,recess);
+  const [ox,oz]=toW(TX,TZ);
+  contact(ox,oz,2.18,3.32);
   function collar(x0,x1,y0,y1){
     const w=x1-x0,h=y1-y0,cx=(x0+x1)/2,cy=(y0+y1)/2;
     // 면이 만나는 기둥보다 조금 돌출된 접합부
@@ -548,8 +551,9 @@ const contact=(x,z,w,d,round=false)=>{
     }
     for(const x of [x0+side/2,x1-side/2])part(x,cy,TZ,side,h,d-2*side);
   }
-  collar(tx0,tx1+2.7,TH-1.8,TH);
-  for(const y of [10.2,12.4])collar(tx0-1.9,tx1,y,y+1.3);
+  collar(tx0,tx1+2.14,TH-1.0,TH);
+  for(const y of [11.72,13.58])collar(tx0-1.16,tx1,y,y+.9);
+  part(TX-.34,TH+.31,TZ+.74,.035,.64,.035,edge);
 
   // 수평으로 설치한 강판 받침 아래에 기초가 지면까지 내려가도록 한다.
   for(const sign of [-1,1]){
@@ -950,7 +954,7 @@ saplingMesh.name="gate-saplings";root.add(saplingMesh);
   ST.chair=[+cx.toFixed(1),+cz.toFixed(1)];}
   // 매립등의 렌즈가 강판 받침과 뒤쪽 기둥 밖으로 드러나게 한다.
   const footClearance=(HW+1.4)/2+0.45;
-  for(const [lx,lz] of [[-FOOT+footClearance,-1.3],[-FOOT+footClearance,1.3],[FOOT-footClearance,-1.3],[FOOT-footClearance,1.3],[-FOOT,3.75],[FOOT+footClearance,0]]){
+  for(const [lx,lz] of [[-FOOT+footClearance,-1.3],[-FOOT+footClearance,1.3],[FOOT-footClearance,-1.3],[FOOT-footClearance,1.3],[-FOOT,4.32],[FOOT+footClearance,0]]){
     const [ux,uz]=toW(lx,lz),uy=deckY(ux,uz);
     contact(ux,uz,1.55,1.55,true);
     cyl(pb,"#454a4f",ux,uy+0.02,uz,0.22,0.04,G_CYL);cyl(pb,"#f7ebd2",ux,uy+0.042,uz,0.15,0.012,G_CYL);}}

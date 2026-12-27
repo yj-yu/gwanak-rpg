@@ -196,6 +196,20 @@ for(const compact of [false,true]){
   assert.equal(across(0,.031),0);
   assert(across(0,.14)>0&&across(.22,.031)>0,"stone and recess must both survive batching");
   assert(gate.dims.outer===18);
+  // Broad front and back plates instead of a slot through the middle of the post.
+  const sight=(u,y,side)=>{
+    const ray=new T.Raycaster(new T.Vector3(-230.2+co*u+si*side*7,gate.level+y,-484.6-si*u+co*side*7),
+      new T.Vector3(-si*side,0,-co*side),0,14);
+    return ray.intersectObject(gate.gate,false).length;
+  };
+  for(const s of [-1,1]){
+    for(const x of [-8.6,-8.13,-7.7])assert(sight(x,6.6,s),"unbroken tower plate "+[s,x]);
+    assert(!sight(-7.26,6.6,s));
+    assert(sight(-6.1,16.5,s)&&!sight(-6.1,15.6,s));
+    assert(sight(-9.42,12.18,s)&&!sight(-9.42,13.05,s)&&sight(-9.42,14,s));
+    assert(sight(.06,10,s)&&!sight(.06,10.55,s));
+    assert(!sight(0,4,s),"the middle of the gate must remain open");
+  }
   // From the plaza the opening starts at the slanted end of the wall.
   const cast=(z,y)=>{
     const beam=new T.Raycaster(new T.Vector3(-216,h(-213,z)+.1+y,z),new T.Vector3(1,0,0));
