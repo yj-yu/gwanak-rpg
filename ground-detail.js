@@ -83,13 +83,13 @@ function buildMask(G,R){
   const t=new T.CanvasTexture(MC);t.flipY=false;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.userData.keep=1;t.anisotropy=2;
   U.gdMask.value=t;U.gdMB.value.set(x0,z0,1/(x1-x0),1/(z1-z0));API.stats.mask=[W,H];
   const pr=window.SportsPads?.rotc?.bounds;if(pr)U.gdPr.value.fromArray(pr);}
-let leaf=null;
+let leaf=null,maskDirty=0;// 13MB 를 다시 올리는 일이라 달리는 중에는 미룬다
 function leafSprite(){if(leaf)return leaf;leaf=document.createElement("canvas");leaf.width=leaf.height=32;const g=leaf.getContext("2d"),r=g.createRadialGradient(16,16,0,16,16,16);
   r.addColorStop(0,"rgba(60,150,0,1)");r.addColorStop(.45,"rgba(46,120,0,1)");r.addColorStop(1,"rgba(0,0,0,1)");g.fillStyle=r;g.fillRect(0,0,32,32);return leaf;}
 /* 나무 밑 낙엽: [[x,z,수관 반지름]...]. 나무를 새로 심는 모듈이 직접 불러도 되고, 아래 scanTrees 가 woodland 재질을 찾아 부른다 */
 API.addTrees=function(list){if(!mg)return;mg.globalCompositeOperation="lighter";const s=leafSprite();
   for(const [x,z,r=3] of list){const q=Math.max(1.5,r*1.15)*mk;mg.drawImage(s,MX(x)-q,MZ(z)-q,2*q,2*q);}
-  U.gdMask.value.needsUpdate=true;API.stats.trees=(API.stats.trees||0)+list.length;};
+  maskDirty=maskDirty||performance.now();API.stats.trees=(API.stats.trees||0)+list.length;};
 const seen=new WeakMap(),planted=new Set();
 function scanTrees(G){const list=[],m=new T.Matrix4();
   G.scene.traverse(o=>{if(!o.isInstancedMesh||o.userData.gwImp||!o.count)return;const mat=Array.isArray(o.material)?o.material[0]:o.material;
@@ -216,7 +216,8 @@ API.install=async function(G,ground,paveTiles){
   API.low=low;U.dDry.value=window.TEXTURES?.dry||0;applySeason();buildMask(G,R);scanTrees(G);hook(ground.material);
   let busy=false,n=0;setInterval(async()=>{applySeason();U.gdSnow.value=+window.GfxPlus?.snow?.()||0;
     if(!dressed)window.CampusDressing?.root?.traverse(o=>{if(o.material?.name==="dress-ground")dressHook(o.material);});// 단장 조각이 처음 놓이면 1초 안에 고리를 건다
-    if(++n%6===0&&n<200)scanTrees(G);
+    if(++n%6===0&&n<200&&(window.DrawGate?.still?.()??true))scanTrees(G);
+    if(maskDirty&&(window.DrawGate?.still?.()??true)){maskDirty=0;U.gdMask.value.needsUpdate=true;}
     const want=lowNow();if(want===API.low||busy)return;busy=true;
     try{if(want?await buildPack(R):await buildArrays(R)&&await paveTiles(U)){API.low=want;ground.material.needsUpdate=true;}}finally{busy=false;}},1000);
   API.ready=true;return true;};

@@ -166,6 +166,8 @@ class Group{
     }catch(e){}finally{this.mesh.material=this.mat;R.setRenderTarget(before);}
     const prog=()=>R.properties.get(this.mat).currentProgram;for(let i=0;i<400&&prog()&&prog().isReady&&!prog().isReady();i++)yield "wait";
     this.mesh.layers=new OnlyView();
+    // 처음 그리는 프레임에 그림을 몰아 올리지 않게 한 장씩 미리 올린다
+    for(const k in this.src){const t=this.src[k],d=t&&t.isTexture&&t.version&&!t.isRenderTargetTexture&&t.source?.data;if(!d||d.complete===false||R.properties.get(t).__version===t.version)continue;yield;try{R.initTexture(t);}catch(e){}yield;}
   }
   place(it,n){
     const e=it.r.o.matrixWorld.elements,D=this.data,a=n*32;D[a]=e[0];D[a+1]=e[4];D[a+2]=e[8];D[a+3]=e[12];D[a+4]=e[1];D[a+5]=e[5];D[a+6]=e[9];D[a+7]=e[13];D[a+8]=e[2];D[a+9]=e[6];D[a+10]=e[10];D[a+11]=e[14];
@@ -207,7 +209,7 @@ trash.push(r);}
   else if(o.layers===r.veil){o.layers=r.own;window.SceneRest?.touch?.(G.scene);}
 }
 const trash=[];// 원래 정점 버퍼는 묶음이 자리 잡은 뒤 조금씩 그림칩에서 내린다. 다시 그리게 되면 three 가 올린다
-function sweep(){const t0=performance.now();for(let i=0;i<40&&trash.length&&performance.now()-t0<1.5;i++){const r=trash.shift();if(!r.on||r.freed)continue;if((uses.get(r.g)||1)>1)continue;r.freed=1;adopt(r);r.g.dispose();}}
+function sweep(){const t0=performance.now();for(let i=0;i<40&&trash.length&&performance.now()-t0<1.5;i++){const r=trash.shift();if(!r.on||r.freed)continue;if((uses.get(r.g)||1)>1)continue;r.freed=1;/* 정점 속성을 다른 모양과 나눠 쓰면(산비탈 조각) 지우지 않는다. 지우면 남은 쪽이 매번 수 MB 를 다시 올린다 */let shared=(owners.get(r.g.index)||0)>1;for(const k in r.g.attributes)if((owners.get(r.g.attributes[k])||0)>1)shared=true;if(shared)continue;adopt(r);r.g.dispose();}}
 // 묶음이 정점을 모두 갖고 있으니 원래 배열은 놓는다. 다시 읽으면 묶음의 버퍼에서 되살린다(mem-diet.js)
 function adopt(r){
   const D=window.MemDiet,g=r.g,P=r.parts,n0=g.attributes.position.count,x=g.index,xn=x?x.count:n0;if(!D||D.off||!P.every(it=>it.g.ready&&it.map!==undefined)||P.reduce((a,it)=>a+it.count,0)<xn)return;
@@ -226,7 +228,7 @@ function fetch(it,k,z,K){const o=it.g.out[k],D=window.MemDiet,n=it.nv,at=it.vb*o
   return D.readBuf(o.b,at,n*z,K);}
 // 옮긴 차례: 이어진 토막이면 시작 번호만, 아니면 번호표
 function runOf(use,n){let k=1;const b=use[0]||0;while(k<use.length&&use[k]===b+k)k++;return k>=use.length?b:n>65535?Uint32Array.from(use):Uint16Array.from(use);}
-const uses=new WeakMap();
+const uses=new WeakMap(),owners=new WeakMap();// 모양을 쓰는 메시 수, 속성을 쓰는 모양 수
 API.release=o=>{const r=seen.get(o);if(r&&r.parts){veil(r,false);r.dead=true;}};
 let ex=0,ez=0,sx=1e9,sz=1e9,round=0;
 function tick(){
@@ -248,7 +250,7 @@ function* scan(){
   const skip=movers();
   const found=new Map(),stack=[G.scene];let n=0;
   while(stack.length){
-    const o=stack.pop();if(o.isMesh&&o.geometry&&!counted.has(o)){counted.add(o);uses.set(o.geometry,(uses.get(o.geometry)||0)+1);}if(o===root||skip.has(o)||o.userData.dynamic||o.visible===false&&o!==G.scene&&!o.isMesh)continue;
+    const o=stack.pop();if(o.isMesh&&o.geometry&&!counted.has(o)){counted.add(o);if(!uses.has(o.geometry)){const g=o.geometry,q=a=>a&&owners.set(a,(owners.get(a)||0)+1);for(const k in g.attributes)q(g.attributes[k]);q(g.index);}uses.set(o.geometry,(uses.get(o.geometry)||0)+1);}if(o===root||skip.has(o)||o.userData.dynamic||o.visible===false&&o!==G.scene&&!o.isMesh)continue;
     if(o.isMesh&&!seen.has(o)&&eligible(o)){
       const e=o.matrixWorld.elements,p=last.get(o),now=[e[0],e[12],e[13],e[14],e[8],o.geometry.id,o.geometry.index?.version||0,o.geometry.attributes.position.version];
       last.set(o,now);// 두 번 살펴 그대로인 것만
@@ -272,7 +274,7 @@ function* scan(){
   for(const [k,f,part] of lots){let q=0;while(groups.has(k+"#"+q))q++;const g=new Group(k+"#"+q,f.mat,f.names,f.receive,f.order);g.hook=f.hook;
     for(const [o,s,c,gi] of part){let r=seen.get(o);if(!r){r=record(o);seen.set(o,r);}const it=new Item(r,s,c,gi);r.parts.push(it);it.g=g;g.items.push(it);}
     groups.set(g.key,g);made.push(g);}
-  for(const g of made){try{yield* g.build();root.add(g.mesh);g.ready=true;}catch(e){console.warn("[static-batch]",e);g.failed=true;}yield;}
+  for(const g of made){try{yield* g.build();root.add(g.mesh);g.ready=true;}catch(e){console.warn("[static-batch]",e);API.fail=String(e.stack);g.failed=true;}yield;}
   for(const g of made)for(const it of g.items){const r=it.r;if(r.can!==undefined)continue;r.can=r.parts.every(p=>p.g.ready)&&still(r)&&r.o.geometry===r.g&&r.o.material===r.mat&&(r.g.index?.version||0)===r.iv;if(r.can)meshes.add(r);else r.dead=true;}
   API.groups=[...groups.values()];sx=1e9;
 }

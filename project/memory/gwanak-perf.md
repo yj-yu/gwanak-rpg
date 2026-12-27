@@ -34,3 +34,10 @@
 - three r160 은 `capabilities.maxTextureSize` 를 만들 때 한 번만 읽는다. 나중에 고치면 듣지 않아 `getParameter` 에서 막는다.
 - rooms.js: 나온 지 6초 뒤 실내 WebGL 문맥을 돌려준다(`retire`). 다시 들어가면 새로 만든다.
 - 휴대폰 크기 흉내(크롬, 소프트웨어 그리기)에서 다 놓은 뒤: 텍스처 89, 버퍼 110~165, 캔버스 34. 실제 아이폰 확인은 아직.
+
+## 달릴 때 멈칫하던 것 (2026-12-27, 사용자: "bikenyc 처럼 끊김없이")
+- `draw-gate.js`: 처음 보이는 물체의 그림, 정점, 셰이더를 프레임마다 나눠 올리고 준비되면 보인다. 카메라 25m 안과 주인공은 바로, 기다림은 0.7초까지. render.js 의 `gated()` 가 주 화면에서만 켠다. `DrawGate.still()` 은 멈춰 섰을 때만 참이라 급하지 않은 무거운 일(메모리 정리, 땅 그림 다시 올리기)이 이것을 보고 미룬다. `?gate=0`, 점검 tests/drawgatetest.cjs
+- 이미 올라간 그림의 `anisotropy` 같은 값만 바꿀 때 `needsUpdate` 를 쓰지 말 것. 그림 전체를 다시 올린다(gfx-modern.js 가 4초마다 수십 MB 를 올렸다). `gl.texParameterf` 로 바꾼다
+- 프레임마다 바뀌는 작은 표(kit.js, trees.js)는 three 를 거치지 않고 `putTable` 로 쓰는 줄만 올린다. 가벼운 기기는 그림 크기를 512로 묶어 두어 three 를 거치면 올릴 때마다 경고문을 찍는다
+- `geometry.dispose()` 는 속성을 나눠 쓰는 다른 모양의 버퍼도 지운다. 산 지면이 5.7MB 를 되풀이해 올렸다(static-batch.js 의 owners)
+- `node tests/stutter.cjs` 가 이제 올린 것의 출처, 물체, 긴 일 속 함수를 적는다. 줄이지 않은 three 로 이름을 보려면 `THREE=/경로/three.js`, 주소 옵션은 `Q=gate=0`

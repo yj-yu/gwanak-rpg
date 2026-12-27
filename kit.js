@@ -227,6 +227,12 @@ class KitMesh extends T.Mesh{
   onBeforeShadow(r,o,cam,scam){this.fam.list(r,scam,this.fam.shade,true);}
   onAfterShadow(r,o,cam,scam,g,mat){this.fam.draw(r,mat,this.fam.shade);}
 }
+/* 자리표에서 쓰는 줄만 바로 올린다. three 를 거치면 표 전체를 올리는 데다, 그림 크기를 512로 묶은 휴대폰에서는 올릴 때마다 경고문을 찍어 프레임마다 몇 ms 를 쓴다 */
+function putTable(r,t,used){
+  const p=r.properties.get(t),w=p.__webglTexture;if(!w||t.version!==p.__version){t.needsUpdate=true;return;}
+  const gl=r.getContext(),A=t.image.data,H=Math.min(t.image.height,Math.ceil(used/TW));r.state.activeTexture(gl.TEXTURE0);r.state.bindTexture(gl.TEXTURE_2D,w);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,TW,H,gl.RED_INTEGER,gl.UNSIGNED_INT,A,0);}
 const table=()=>{const t=new T.DataTexture(new Uint32Array(TW*4),TW,4,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;return t;};
 class Family{
   constructor(name,D,stage=WORLD){
@@ -265,11 +271,11 @@ class Family{
   flush(r){
     const t=this.uI.value;if(!this.dirty.length)return;
     const w=r.properties.get(t).__webglTexture;if(!w||t.version!==r.properties.get(t).__version){t.needsUpdate=true;this.dirty.length=0;return;}
-    let a=Infinity,b=-1;for(const i of this.dirty){if(i<a)a=i;if(i>b)b=i;}this.dirty.length=0;
-    const gl=r.getContext(),y0=Math.floor(a*3/TW),y1=Math.floor((b*3+2)/TW);
+    // 새 부품은 빈자리에 흩어져 들어간다. 처음과 끝 사이를 통째로 올리면 매번 2MB 라, 바뀐 줄끼리만 이어 올린다
+    const Y=new Set();for(const i of this.dirty){Y.add(Math.floor(i*3/TW));Y.add(Math.floor((i*3+2)/TW));}this.dirty.length=0;const ys=[...Y].sort((p,q)=>p-q),gl=r.getContext();
     r.state.activeTexture(gl.TEXTURE0);r.state.bindTexture(gl.TEXTURE_2D,w);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
-    gl.texSubImage2D(gl.TEXTURE_2D,0,0,y0,TW,y1-y0+1,gl.RGBA,gl.FLOAT,this.rows,y0*TW*4);
+    for(let k=0;k<ys.length;){const y0=ys[k];let y1=y0;while(++k<ys.length&&ys[k]<=y1+2)y1=ys[k];gl.texSubImage2D(gl.TEXTURE_2D,0,0,y0,TW,y1-y0+1,gl.RGBA,gl.FLOAT,this.rows,y0*TW*4);}
   }
   write(i,k,x,y,z,o){
     const p=this.parts[k],R=this.rows,a=i*F;let q=o.q;
@@ -335,7 +341,7 @@ class Family{
     const A=o.u.value.image.data;let at=head,d=0,tris=0;const pos=this._pos&&this._pos.length===slots?this._pos:(this._pos=new Uint32Array(slots));
     for(let s=0;s<slots;s++){if(!cnt[s])continue;const L=parts[(s/3)|0].lods[s%3];pos[s]=at;A[d]=at;o.starts[d]=L[0]*this.bytes;o.counts[d]=L[1];o.ones[d]=cnt[s];o.bases[d]=at;d++;at+=cnt[s];tris+=L[1]/3*cnt[s];}
     for(let i=0;i<n;i++)A[pos[sl[i]]++]=ids[i];
-    o.draws=d;o.tris=tris;o.inst=n;o.u.value.needsUpdate=true;o.clear=0;
+    o.draws=d;o.tris=tris;o.inst=n;putTable(r,o.u.value,tot);o.clear=0;
     if(o.arr===undefined||o.arr.s.length<d){const m=Math.max(64,d*2);o.arr={s:new Int32Array(m),c:new Int32Array(m),n:new Int32Array(m),cs:new Int32Array(m),cc:new Int32Array(m)};}
     let i=0;for(let s=0;s<slots;s++){if(!cnt[s])continue;const L=parts[(s/3)|0].lods[s%3];o.arr.s[i]=o.starts[i];o.arr.c[i]=o.counts[i];o.arr.n[i]=o.ones[i];o.arr.cs[i]=(L[0]+L[1])*this.bytes;o.arr.cc[i]=L[4]||0;o.clear+=(L[4]||0)/3*cnt[s];i++;}
   }

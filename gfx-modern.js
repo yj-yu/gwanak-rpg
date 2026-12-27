@@ -67,7 +67,17 @@
     const cur = tex.anisotropy || 1;
     if (cur >= targetAniso) return false;
     tex.anisotropy = targetAniso;
-    tex.needsUpdate = true;
+    // 필터 값 하나 때문에 그림을 통째로 다시 올리지 않는다(needsUpdate 로 하면 4초마다 수십 MB 를 올려 화면이 멈췄다).
+    // 이미 올라간 그림은 그림칩의 값만 바꾸고, 아직이면 처음 올릴 때 들어간다
+    const p = API._renderer && API._renderer.properties.get(tex), gl = API._renderer && API._renderer.getContext();
+    if (p && p.__webglTexture && gl && !gl.isContextLost()) {
+      const ext = gl.getExtension("EXT_texture_filter_anisotropic"), target = tex.isDataArrayTexture || tex.isCompressedArrayTexture ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D;
+      if (ext && tex.magFilter !== 1003 && (tex.minFilter === 1005 || tex.minFilter === 1008 || p.__currentAnisotropy)) {
+        API._renderer.state.bindTexture(target, p.__webglTexture);
+        gl.texParameterf(target, ext.TEXTURE_MAX_ANISOTROPY_EXT, targetAniso);
+        p.__currentAnisotropy = targetAniso;
+      }
+    }
     ST.anisoUpgraded++;
     return true;
   }
@@ -107,6 +117,7 @@
 
   function scanScene(scene, T, targetAniso, budget, renderer) {
     if (!scene || !API.enabled) return false;
+    API._renderer = renderer;
     let ops = 0, recompile = 0, more = false;
     const props = renderer && renderer.properties;
     const stack = [scene];
@@ -128,7 +139,7 @@
         if (m.isMeshStandardMaterial && !(m.userData && m.userData.__gmSpecAA)) {
           const p = props && props.get(m);
           const compiled = !!(p && (p.currentProgram || (p.programs && p.programs.size)));
-          if (compiled && recompile >= 1) { more = true; continue; }
+          if (compiled && (recompile >= 1 || window.DrawGate?.still?.() === false)) { more = true; continue; }
           if (patchSpecAA(m, T)) { ops++; if (compiled) recompile++; }
         }
       }
