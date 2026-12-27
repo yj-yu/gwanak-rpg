@@ -106,6 +106,13 @@ class BatchMesh extends T.Mesh{
   onAfterShadow(){this.g.draw(this.g.shade);}
 }
 let MAPB=new Int32Array(0);// 번호 다시 매기는 표. 물체마다 새로 만들면 묶는 동안 수십 MB 가 버려진다
+// bufferSubData takes a snapshot before returning. Reuse one block for
+// converted attributes and indices until this batch of work is finished.
+let transfer=null;
+function uploadView(K,n){
+  if(!transfer)transfer=new ArrayBuffer(60000*4);
+  return new K(transfer,0,n);
+}
 class Group{
   constructor(key,mat,names,receive,order){this.order0=order||0;this.key=key;this.src=mat;this.names=names;this.receive=receive;this.items=[];this.ready=false;this.main={s:new Int32Array(64),c:new Int32Array(64),n:0,tri:0};this.shade={s:new Int32Array(64),c:new Int32Array(64),n:0,tri:0};}
   /* 여러 프레임에 걸쳐 복사한다. 도중에 임시 모양이 교체돼도 처음 고른 모양만 읽는다. */
@@ -146,18 +153,23 @@ class Group{
         else if(o.q==="c"){let m=1;const f=src instanceof Float32Array,un=T.DataUtils.fromHalfFloat;sq=f?null:new Map();for(let v=0;v<N;v++){const s=(use?use[v]:from+v)*3;for(let c=0;c<3;c++){let x=src[s+c];if(!f){let y=sq.get(x);if(y===undefined)sq.set(x,y=un(x));x=y;}if(x>m&&x<1e4)m=x;}}it.cs=m;}
         for(let v0=0;v0<N;v0+=5000){// 큰 메시는 조각내어
           const v1=Math.min(N,v0+5000),m=v1-v0;let d;
-          if(o.q==="n"){d=new Int8Array(m*4);const byte=src instanceof Int8Array;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;for(let c=0;c<3;c++)d[v*4+c]=byte?src[s+c]:Math.round(Math.max(-1,Math.min(1,src[s+c]))*127);}}
-          else if(o.q==="c"){d=new Uint32Array(m);const k=1/it.cs;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;let w=0;for(let c=0;c<3;c++){const x=sq?sq.get(src[s+c]):src[s+c];w|=Math.round(Math.sqrt(Math.max(0,Math.min(1,x*k)))*1023)<<(c*10);}d[v]=w;}}
-          else if(o.q==="p"){d=new Uint16Array(m*4);const [[ax,bx],[ay,by],[az,bz]]=it.q;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;d[v*4]=Math.round((src[s]-bx)/ax);d[v*4+1]=Math.round((src[s+1]-by)/ay);d[v*4+2]=Math.round((src[s+2]-bz)/az);d[v*4+3]=n;}}
-          else if(o.q==="tu"&&src instanceof Float32Array||o.q==="tf"&&src instanceof Uint16Array){const up=o.q==="tu",w=up?65535:1/65535;d=new (up?Uint16Array:Float32Array)(m*2);for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*2;for(let c=0;c<2;c++)d[v*2+c]=up?Math.round(src[s+c]*w):src[s+c]*w;}}
+          if(o.q==="n"){d=uploadView(Int8Array,m*4);const byte=src instanceof Int8Array;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;for(let c=0;c<3;c++)d[v*4+c]=byte?src[s+c]:Math.round(Math.max(-1,Math.min(1,src[s+c]))*127);d[v*4+3]=0;}}
+          else if(o.q==="c"){d=uploadView(Uint32Array,m);const k=1/it.cs;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;let w=0;for(let c=0;c<3;c++){const x=sq?sq.get(src[s+c]):src[s+c];w|=Math.round(Math.sqrt(Math.max(0,Math.min(1,x*k)))*1023)<<(c*10);}d[v]=w;}}
+          else if(o.q==="p"){d=uploadView(Uint16Array,m*4);const [[ax,bx],[ay,by],[az,bz]]=it.q;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;d[v*4]=Math.round((src[s]-bx)/ax);d[v*4+1]=Math.round((src[s+1]-by)/ay);d[v*4+2]=Math.round((src[s+2]-bz)/az);d[v*4+3]=n;}}
+          else if(o.q==="tu"&&src instanceof Float32Array||o.q==="tf"&&src instanceof Uint16Array){const up=o.q==="tu",w=up?65535:1/65535;d=uploadView(up?Uint16Array:Float32Array,m*2);for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*2;for(let c=0;c<2;c++)d[v*2+c]=up?Math.round(src[s+c]*w):src[s+c]*w;}}
           else if(!use)d=src.subarray((from+v0)*z,(from+v1)*z);
-          else{d=new src.constructor(m*z);for(let v=0;v<m;v++){const s=use[v0+v]*z;for(let c=0;c<z;c++)d[v*z+c]=src[s+c];}}
+          else{d=uploadView(src.constructor,m*z);for(let v=0;v<m;v++){const s=use[v0+v]*z;for(let c=0;c<z;c++)d[v*z+c]=src[s+c];}}
           push(o.b,(it.vb+v0)*o.stride,d);
           if(performance.now()>API._until||sent>BYTES){sent=0;yield;}
         }
       }
-      if(out.sbItem){const d=new Uint16Array(N*2);for(let v=0;v<N;v++)d[v*2]=n;push(out.sbItem.b,it.vb*4,d);}
-      for(let i0=0;i0<it.count;i0+=60000){const m=Math.min(60000,it.count-i0),d=new (wide?Uint32Array:Uint16Array)(m),s=it.ix,q=it.ix0||0;for(let i=0;i<m;i++)d[i]=it.vb+(s?s[q+i0+i]:i0+i);push(ib,(it.ib+i0)*ISZ,d);if(performance.now()>API._until||sent>BYTES){sent=0;yield;}}
+      if(out.sbItem)for(let v0=0;v0<N;v0+=60000){
+        const m=Math.min(60000,N-v0),d=uploadView(Uint16Array,m*2);
+        for(let v=0;v<m;v++){d[v*2]=n;d[v*2+1]=0;}
+        push(out.sbItem.b,(it.vb+v0)*4,d);
+        if(performance.now()>API._until||sent>BYTES){sent=0;yield;}
+      }
+      for(let i0=0;i0<it.count;i0+=60000){const m=Math.min(60000,it.count-i0),d=uploadView(wide?Uint32Array:Uint16Array,m),s=it.ix,q=it.ix0||0;for(let i=0;i<m;i++)d[i]=it.vb+(s?s[q+i0+i]:i0+i);push(ib,(it.ib+i0)*ISZ,d);if(performance.now()>API._until||sent>BYTES){sent=0;yield;}}
       it.use=it.ix=null;
     }
     const W=256,H=Math.ceil(this.items.length*8/W),D=this.data=new Float32Array(W*H*4);this.tex=new T.DataTexture(D,W,H,T.RGBAFormat,T.FloatType);
@@ -333,6 +345,7 @@ function* scan(){
 function pump(){
   if(!jobs.length||busy||gl.isContextLost())return;busy=true;{const t=performance.now(),gap=t-(API._at||t);API._at=t;const l=document.getElementById("loading");API._boot=!!l&&!l.hidden;API._until=t+(API.slice||(API._boot?26:Math.max(SLICE,Math.min(14,gap*.1))));}/* 느린 기기일수록 묶기 전 두 벌을 오래 들고 있게 되므로 프레임 길이의 1할까지 쓴다 */
   try{for(;;){const j=jobs[0],s=j.next();if(s.done){jobs.shift();scanning=false;if(!jobs.length)break;}if(s.value==="wait"||performance.now()>API._until||s.value===undefined&&!API._boot)break;}}catch(e){console.warn("[static-batch]",e);jobs.shift();scanning=false;}
+  if(!jobs.length)transfer=null;
   gl.bindBuffer(COPY,null);busy=false;
 }
 /* 여럿이 나눠 쓰는 모양과 속성: 쓰는 쪽이 모두 묶음으로 넘어갔으면 원래 버퍼를 내린다. 하나라도 스스로 그리면 두어야 한다(위 sweep) */

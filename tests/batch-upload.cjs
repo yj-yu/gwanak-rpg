@@ -1,0 +1,68 @@
+// node tests/batch-upload.cjs
+// Use the real generator, including yields, with a synchronous WebGL sink.
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs");
+const T=require("../three.min.js");
+const code=fs.readFileSync(require.resolve("../static-batch.js"),"utf8");
+function upload(src,sets){
+  const take=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i,a);return src.slice(i,j);};
+  const window={__isMobile:true},original=new WeakSet(),seen=new WeakSet();
+  const digest=require("node:crypto").createHash("sha256");
+  let binding,total=0,bytes=0,blocks=0,writes=0,peak=0,yields=0;
+  const gl={
+    createBuffer:()=>({}),createVertexArray:()=>({}),deleteVertexArray(){},bindVertexArray(){},getParameter(){},
+    bindBuffer(target,b){binding=b;},bufferData(target,n){binding.data=new Uint8Array(n);},
+    bufferSubData(target,at,a){
+      binding.data.set(new Uint8Array(a.buffer,a.byteOffset,a.byteLength),at);
+      total+=a.byteLength;writes++;
+      if(!original.has(a.buffer)&&!seen.has(a.buffer)){
+        seen.add(a.buffer);blocks++;bytes+=a.buffer.byteLength;
+        peak=Math.max(peak,a.buffer.byteLength);
+      }
+    }
+  };
+  const Group=new Function("gl","T","window",`
+    const API={_until:0};
+    ${take("const COPY=", "const BYTES=")}
+    ${take("const BYTES=","// 한 번에")}
+    ${take("const AR=","const DECAL=")}
+    ${take("function runOf(","const uses=")}
+    ${take("let MAPB=","    const W=256,H=")}
+    }}
+    return Group;
+  `)(gl,T,window);
+  for(const shapes of sets){
+    const group=new Group("",null,Object.keys(shapes[0].attributes).sort());
+    for(const g of shapes){
+      for(const a of [...Object.values(g.attributes),g.index])if(a)original.add(a.array.buffer);
+      const it={r:{g,parts:[]},start:0,count:g.index?.count||g.attributes.position.count};
+      it.r.parts.push(it);group.items.push(it);
+    }
+    for(const unused of group.build())yields++;
+    for(const dest of group.bufs)digest.update(dest.data);
+  }
+  return {total,bytes,blocks,peak,writes,yields,hash:digest.digest("hex")};
+}
+function shape(n,width,packed){
+  const g=new T.BufferGeometry();
+  const p=new Float32Array(n*3),c=new Float32Array(n*3),u=new Float32Array(n*2);
+  for(let i=0;i<n;i++){
+    p[3*i]=(i%211)*width;p[3*i+1]=i%33;p[3*i+2]=i%15;
+    c[3*i]=(i%9)/8;c[3*i+1]=1;c[3*i+2]=.125;
+    u[2*i]=i%4/3;u[2*i+1]=(i%9)/(width>1?4:8);
+  }
+  g.setAttribute("position",new T.BufferAttribute(p,3));
+  g.setAttribute("color",packed?new T.Float16BufferAttribute(Uint16Array.from(c,T.DataUtils.toHalfFloat),3):new T.BufferAttribute(c,3));
+  g.setAttribute("normal",packed?new T.Int8BufferAttribute(Int8Array.from(c,v=>v*128-2),3,true):new T.BufferAttribute(c,3));
+  g.setAttribute("uv",packed?new T.Uint16BufferAttribute(Uint16Array.from(u,v=>v*65535),2,true):new T.BufferAttribute(u,2));
+  g.setAttribute("extra",new T.Uint8BufferAttribute(Uint8Array.from(c,v=>v*251),3,true));
+  g.setIndex(new T.BufferAttribute((n>65535?Uint32Array:Uint16Array).from({length:n},(_,i)=>n-i-1),1));
+  return g;
+}
+const sets=[[shape(5010,.1,false),shape(8004,.1,true)],[shape(78003,2,true),shape(9003,2,false)]];
+const result=upload(code,sets);
+console.log(result);
+assert(result.yields>15);
+assert.equal(result.hash,"93f1536db15d5ef5cf16dc3442590ff40cbe1136cbea5d52769d00d978cef226");
+assert.equal(result.blocks,1);
+assert(result.peak<=240000);
