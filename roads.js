@@ -966,7 +966,7 @@ function* gradeCrossSections(){
         const dx=q.x-prev.x,dz=q.z-prev.z,ll=dx*dx+dz*dz;
         if(ll>1e-5){
           const radius=Math.max(left,right,prev.left,prev.right)+4;
-          const seg={a:prev,b:current,dx,dz,ll,chainId};
+          const seg={a:prev,b:current,dx,dz,ll,chainId,reach2:radius*radius+1e-7};
           eachCell(Math.min(q.x,prev.x)-radius,Math.min(q.z,prev.z)-radius,
             Math.max(q.x,prev.x)+radius,Math.max(q.z,prev.z)+radius,(cell,i,j)=>{
               (bins[cell]??=[]).push(seg);
@@ -1001,32 +1001,35 @@ function* gradeCrossSections(){
     });
   }
   const used=new Int32Array(CH.length),distances=new Float32Array(CH.length),candidateWeights=new Float32Array(CH.length);
-  const differences=new Float32Array(CH.length),active=[];let serial=0;
+  const differences=new Float32Array(CH.length),active=new Uint32Array(CH.length);let serial=0;
   const has=(i,j)=>i>=0&&j>=0&&i<nx&&j<nz&&!!tiles[j*nx+i];
-  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
-    const cell=i+j*nx;
-    if(cell%4===0)yield;
-    if(!tiles[cell])continue;
+  function gradeTile(i,j,cell){
+    const west=has(i-1,j),east=has(i+1,j),north=has(i,j-1),south=has(i,j+1);
     const margins=marginCells.get(cell);
     const levels=new Float32Array(steps*steps),segments=bins[cell]||[],nearby=fineCells.get(cell);let changed=false;
     for(let v=0;v<=sub;v++)for(let u=0;u<=sub;u++){
       const x=X0+(i+u/sub)*cw,z=Z0+(j+v/sub)*ch,raw=baseGrade(x,z);
-      const rim=Math.min(has(i-1,j)?2:u,has(i+1,j)?2:sub-u,has(i,j-1)?2:v,has(i,j+1)?2:sub-v);
+      const rim=Math.min(west?2:u,east?2:sub-u,north?2:v,south?2:sub-v);
       let y=raw;
       let margin=3;
       if(margins)for(const distance of margins)margin=Math.min(margin,distance(x,z));
       if(rim>0&&margin>0){
         // Use one orthogonal projection per chain. Near two competing
         // pavements blend their targets, instead of switching at a bisector.
-        serial++;active.length=0;
-        for(const {a,b,dx,dz,ll,chainId} of segments){
+        serial++;let count=0;
+        for(let k=0;k<segments.length;k++){
+          const {a,b,dx,dz,ll,chainId,reach2}=segments[k];
           const rx=x-a.x,rz=z-a.z,t=Math.max(0,Math.min(1,(rx*dx+rz*dz)/ll));
-          const off=Math.hypot(rx-t*dx,rz-t*dz);
+          const ex=rx-t*dx,ez=rz-t*dz;
+          // Outside both widths plus the shoulder no grade can contribute.
+          // Keep the original hypot and tie handling at the edge.
+          if(ex*ex+ez*ez>reach2)continue;
+          const off=Math.hypot(ex,ez);
           if(used[chainId]===serial&&distances[chainId]<=off)continue;
           const right=dx*rz-dz*rx>=0,w=right?a.right+(b.right-a.right)*t:a.left+(b.left-a.left)*t;
           if(off>=w+4)continue;
           const rank=off<=w?off/w:1+(off-w)/3;
-          if(used[chainId]!==serial){used[chainId]=serial;active.push(chainId);}
+          if(used[chainId]!==serial){used[chainId]=serial;active[count++]=chainId;}
           distances[chainId]=off;
           // A neighbouring hillside must not push up a pavement just because
           // its axis is close. Let the two road shoulders meet in the gap.
@@ -1035,7 +1038,7 @@ function* gradeCrossSections(){
           differences[chainId]=(target-raw)*smooth((w+4-off)/3);
         }
         let sum=0,delta=0;
-        for(const id of active){sum+=candidateWeights[id];delta+=differences[id]*candidateWeights[id];}
+        for(let k=0;k<count;k++){const id=active[k];sum+=candidateWeights[id];delta+=differences[id]*candidateWeights[id];}
         if(sum)y+=delta/sum*smooth(rim/2)*smooth(margin/3);
       }
       if(nearby&&rim>0)for(const apron of nearby){
@@ -1045,6 +1048,11 @@ function* gradeCrossSections(){
       levels[v*steps+u]=y;if(Math.abs(y-raw)>.012)changed=true;
     }
     tiles[cell]={levels,changed};
+  }
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+    const cell=i+j*nx;
+    if(cell%4===0)yield;
+    if(tiles[cell])gradeTile(i,j,cell);
   }
   // At a corner four cells meet, including diagonally opposite cells.
   // Use one elevation on both sides of every refined edge, returning exactly
