@@ -6,6 +6,9 @@ const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/st
 const src=fs.readFileSync(require.resolve("../bike-rack.js"),"utf8");
 const points=require("../shared-parking.json").spots;
 const ids=points.map(s=>s.id);
+// Exercise the actual ride action and its ground checks, before the DOM hooks.
+const movement=new vm.Script(fs.readFileSync(require.resolve("../movement.js"),"utf8")
+  .replace("window.Move=MV;","G=window.__g;buildSteps();buildGrass();window.Move=MV;"));
 assert(ids.length>=86);
 // These survey points fall inside buildings. Where the old models shifted
 // clear of the wall, keep the previous boarding position in reach as well.
@@ -48,7 +51,13 @@ async function check(w,kit,id,late=false){
     ctx.Kit={off:false};
     ctx.fixes=require("../kit/yard-spots.json").fix;
   }
-  ctx.window=ctx;vm.runInNewContext(src,ctx);
+  ctx.window=ctx;
+  if(kit){
+    G.D??=require("../campus.json");G.t=720;
+    Object.assign(ctx,{Cheat:{need:n=>n},addEventListener:noop,document:{addEventListener:noop,getElementById:()=>null}});
+    movement.runInNewContext(ctx);
+  }
+  vm.runInNewContext(src,ctx);
   await tick();
   if(late){assert.equal(typeof update,"function");R.ready=true;update(R);}
   const api=ctx.BikeRack;assert(api.ready);
@@ -108,6 +117,10 @@ async function check(w,kit,id,late=false){
   const inv=pad.clone().invert();
   for(const {x,z,kind} of rows){
     assert(!R.isRoad(x,z)&&!R.isCrosswalk(x,z),id+" vehicle on road or crossing");
+    if(kit&&id==="p28"){
+      assert(ctx.Move.onSteps(ref.x,ref.z),"original point should still be a stair");
+      assert(!ctx.Move.onSteps(x,z),"parked bike occupies steps");
+    }
     const q=new T.Vector3(x,R.surfaceH(x,z),z).applyMatrix4(inv);
     assert(Math.max(Math.abs(q.x),Math.abs(q.z))<.5,id+" vehicle outside paint");
     assert(!G.buildingAt(x,z,0),id+" vehicle inside a building");
@@ -115,17 +128,22 @@ async function check(w,kit,id,late=false){
     assert(api.inZone(x,z,ref.k));
     assert.equal(api.offer(x,z)?.kind,kind);assert.equal(api.offer(x,z)?.id,id);
     assert.equal(api.gate("start",x,z,kind),null);
-    Object.assign(G.P,{x,z,yaw:null,pay:0});
-    ctx.Move.S.vehicle=kind;
+    Object.assign(G.P,{x,z,yaw:null,pay:kit?23000:0});
+    if(!kit)ctx.Move.S.vehicle=kind;
     const before=parked().length;
     const rest=rows.filter(v=>v.x!==x||v.z!==z);
-    api.took(x,z,kind);ride(true);
+    if(kit){
+      assert(ctx.Move.ride(),id+" cannot board "+kind+" at "+x+", "+z);
+      assert.equal(ctx.Move.S.vehicle,kind);
+    }else{api.took(x,z,kind);ride(true);}
+    const paid=G.P.pay;
     assert.equal(parked().length,before-1,id+" take one");
     assert.deepEqual(parked(),rest,id+" only the selected vehicle may leave");
     if(kit)assert(ctx.drawn.find(o=>o.x===x&&o.z===z).hidden,id+" hide that instance");
     assert.equal(api.gate("end",x,z,kind),null);
-    ride(false);
-    assert.equal(G.P.pay,1000,id+" deposit");
+    if(kit)assert.equal(ctx.Move.ride(),false,id+" cannot return");
+    else ride(false);
+    assert.equal(G.P.pay-paid,1000,id+" deposit");
     assert.deepEqual(parked(),rows,id+" restore the same slots");
   }
   assert.equal(api.offer(centre.x,centre.z)?.id,id);
