@@ -387,8 +387,10 @@ function ensureRT(){const v=R.getDrawingBufferSize(_rtSz);const w=Math.max(2,v.x
   const w4=Math.max(2,w>>2),h4=Math.max(2,h>>2),w8=Math.max(2,w>>3),h8=Math.max(2,h>>3),w16=Math.max(2,w>>4),h16=Math.max(2,h>>4);
   PP.b1=new T.WebGLRenderTarget(w4,h4,o);PP.b2=new T.WebGLRenderTarget(w8,h8,o);PP.b3=new T.WebGLRenderTarget(w16,h16,o);PP.b4=new T.WebGLRenderTarget(w8,h8,o);PP.w=w;PP.h=h;}
 function pass(mat,target){QM.material=mat;R.setRenderTarget(target);PREV(QS_,QC);}
+// 처음 보이는 물체는 준비되는 대로 나눠 들인다(draw-gate.js)
+function gated(draw,scene,cam,target){const D=window.DrawGate;if(!D||D.off)return draw.call(R,scene,cam);D.begin(R,scene,cam);try{return draw.call(R,scene,cam);}finally{D.end(target);}}
 function renderPost(scene,cam,prepareNearby){ensureRT();const ac=R.autoClear;
-  R.setRenderTarget(PP.rt);prepareNearby();PREV(scene,cam);
+  R.setRenderTarget(PP.rt);prepareNearby();gated(PREV,scene,cam,PP.rt);
   const ao=!!PP.ao&&!(G.P&&G.P.inside);
   if(ao){const A=M_AO.uniforms,B=M_AOB.uniforms,e=cam.projectionMatrix.elements;
     A.tDepth.value=B.tDepth.value=PP.rt.depthTexture;A.uTx.value.set(1/PP.w,1/PP.h);A.uProj.value.set(1/e[0],1/e[5]);A.uNF.value.set(cam.near,cam.far);B.uNF.value.copy(A.uNF.value);
@@ -1409,7 +1411,7 @@ function install(g){G=g;R=g.renderer;
     let t0=0;try{update(cam);}catch(e){if(ST.errors++<3)console.warn("[render] update",e);}
     {const nw=performance.now(),rdt=Math.min(0.25,(nw-(R.__gwLast||nw))/1000);if(GOV.on)govStep(rdt,nw);else autoStep(rdt,nw);drsStep(rdt,nw);}R.__gwLast=performance.now();
     if(P.post&&postSupported()){try{t0=performance.now();renderPost(scene,cam,prepareNearby);ST.postMs=lerp(ST.postMs,performance.now()-t0,0.05);return;}catch(e){if(ST.errors++<3)console.warn("[render] post",e);PP.ok=false;R.setRenderTarget(null);}}
-    prepareNearby();return inner.call(R,scene,cam);};
+    prepareNearby();return gated(inner,scene,cam,null);};
   AUTO.t0=performance.now();BOOT_AT=AUTO.t0;
   const lowDev=!!(navigator.deviceMemory&&navigator.deviceMemory<=4);
   // 거듭 튕긴 뒤에는 이번만 가볍게 연다(black-box.js). 고른 설정은 그대로 두고, 설정에서 품질을 고르면 바로 풀린다

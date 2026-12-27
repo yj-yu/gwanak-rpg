@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>묶어 그리기 시험</title><style>body{margin:0;background:#333}</style><body>
-<script src="../three.min.js"></script><script src="../scene-rest.js"></script><script src="../mem-diet.js"></script>
+<div id="loading" hidden></div><script src="../three.min.js"></script><script src="../scene-rest.js"></script><script src="../mem-diet.js"></script>
 <script>
 /* 게임 없이 static-batch.js 만 시험한다. 여러 모양(인덱스 있음, 없음, 재질 여럿, 정점색, 그림, 기운 자리, 비스듬한 크기)을 흩어 놓고
    묶어 그린 화면과 원래대로 그린 화면이 같은지, 움직이거나 바뀐 물체가 바로 풀리는지 본다. tests/static-batchtest.cjs 가 쓴다 */
@@ -21,7 +21,7 @@ C.position.set(0,9,14);C.lookAt(0,2,-30);window.__g={scene:S,camera:C,renderer:R
 const frame=()=>{R.info.autoReset=false;R.info.reset();R.render(S,C);const g=R.getContext(),p=new Uint8Array(640*400*4);g.readPixels(0,0,640,400,g.RGBA,g.UNSIGNED_BYTE,p);return {p,calls:R.info.render.calls,tris:R.info.render.triangles,err:g.getError()};};
 const diff=(a,b)=>{let n=0,m=0;for(let i=0;i<a.p.length;i+=4){const d=Math.max(Math.abs(a.p[i]-b.p[i]),Math.abs(a.p[i+1]-b.p[i+1]),Math.abs(a.p[i+2]-b.p[i+2]));if(d>6)n++;if(d>m)m=d;}return [n,m];};
 // 놓은 정점이 묶음에서 원래대로 돌아오는지: 세모마다 자리, 법선, uv, 색을 견준다
-const tri=g=>{const o=[],x=g.index?.array,n=x?x.length:g.attributes.position.count;for(const k of ["position","normal","uv","color"]){const a=g.attributes[k];if(!a)continue;for(let i=0;i<n;i++){const v=x?x[i]:i;for(let c=0;c<a.itemSize;c++)o.push(a.getComponent(v,c));}}return o;};
+const tri=g=>{const o=[],x=g.index?.array,n=x?x.length:g.attributes.position.count;for(const k of ["position","normal","uv","color"]){const a=g.attributes[k];if(!a)continue;for(let i=0;i<n;i++){const v=x?x[i]:i;for(let c=0;c<a.itemSize;c++){const w=a.getComponent(v,c);o.push(a.isFloat16BufferAttribute?T.DataUtils.fromHalfFloat(w):w);}}}return o;};
 window.test=async()=>{
   const before=all.map(m=>tri(m.geometry));
   const out={},view=v=>{C.layers.__view=v;};let first=frame();
@@ -36,6 +36,6 @@ window.test=async()=>{
   const w=o=>{const m=new T.Matrix4();const c=[];for(let p=o;p;p=p.parent)c.unshift(p);for(const p of c)m.multiply(new T.Matrix4().compose(p.position,p.quaternion,p.scale));return m;},bad=()=>{S.updateMatrixWorld();let n=0;S.traverse(o=>{if(o.matrixAutoUpdate&&!w(o).elements.every((v,i)=>Math.abs(v-o.matrixWorld.elements[i])<1e-5))n++;});return n;};
   out.rest=[bad()];const kid=root.children[3];root.position.x+=2;out.rest.push(bad());root.visible=false;for(let i=0;i<20;i++)S.updateMatrixWorld();root.position.z-=3;S.updateMatrixWorld();S.updateMatrixWorld();root.visible=true;out.rest.push(bad());
   S.add(kid);out.rest.push(bad());kid.rotation.y+=1;out.rest.push(bad());kid.matrix.makeTranslation(9,9,9);out.rest.push(bad());S.position.y=.5;out.rest.push(bad());S.position.y=0;bad();
-  for(let i=0;i<300;i++)R.render(S,C);out.adopt=window.MemDiet?.stats().adopt||0;for(let i=0;i<4;i++){window.gc?.();await new Promise(k=>setTimeout(k,50));}out.back=0;all.forEach((m,i)=>{if(i===0)return;const q=tri(m.geometry),p=before[i];for(let k=0;k<p.length;k++)out.back=Math.max(out.back,Math.abs(p[k]-q[k]));if(q.length!==p.length)out.back=99;});out.wake=window.MemDiet?.stats().wake;
+  for(let i=0;i<300;i++)R.render(S,C);out.adopt=window.MemDiet?.stats().adopt||0;/* 백업(IndexedDB)이 적힐 틈 */for(let i=0;i<400&&(window.MemDiet?.stats().vault?.n||0)<20;i++)await new Promise(k=>setTimeout(k,25));for(let i=0;i<300;i++){R.render(S,C);if(i%30===0)await new Promise(k=>setTimeout(k,60));}for(let i=0;i<4;i++){window.gc?.();await new Promise(k=>setTimeout(k,50));}out.back=0;all.forEach((m,i)=>{if(i===0)return;const q=tri(m.geometry),p=before[i];for(let k=0;k<p.length;k++)out.back=Math.max(out.back,Math.abs(p[k]-q[k]));if(q.length!==p.length)out.back=99;});out.wake=window.MemDiet?.stats().wake;
   const ray=new T.Raycaster();ray.layers.set(0);for(let i=-9;i<10;i++){ray.setFromCamera(new T.Vector2(i/10,-.12),C);out.hits=(out.hits||0)+ray.intersectObjects(all).length;}out.err=String(StaticBatch.err||"");return out;};
 </script><script src="../static-batch.js"></script><script>window.ready=1;</script>

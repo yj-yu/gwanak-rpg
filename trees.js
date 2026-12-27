@@ -394,6 +394,12 @@ function put(i,t){
 function repaint(){const R=ROWS;for(let i=0;i<R.n;i++)if(R.on[i]){const a=i*F,sp=(R.a[a+3]>>6)&15;R.a[a+9]=paint(sp,hash(R.a[a],R.a[a+2])/4294967296);}if(R.n){R.lines.fill(1,0,(R.n*3>>10)+1);R.dirty=true;}}
 
 /* ───────── 보이는 나무 고르기 ───────── */
+/* 자리표에서 쓰는 줄만 바로 올린다. three 를 거치면 표 전체를 올리는 데다, 그림 크기를 512로 묶은 휴대폰에서는 올릴 때마다 경고문을 찍어 프레임마다 몇 ms 를 쓴다 */
+function putTable(r,t,used){
+  const p=r.properties.get(t),w=p.__webglTexture;if(!w||t.version!==p.__version){t.needsUpdate=true;return;}
+  const gl=r.getContext(),A=t.image.data,H=Math.min(t.image.height,Math.ceil(used/TW));r.state.activeTexture(gl.TEXTURE0);r.state.bindTexture(gl.TEXTURE_2D,w);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,TW,H,gl.RED_INTEGER,gl.UNSIGNED_INT,A,0);}
 const table=()=>{const t=new T.DataTexture(new Uint32Array(TW*4),TW,4,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;return t;};
 const mkPass=()=>({u:{value:table()},size:TW*4,draws:0,tris:0,inst:0,stamp:-1,pos:new T.Vector3(1e9,0,0),dir:new T.Vector3(),zoom:0,s:new Int32Array(256),c:new Int32Array(256),n:new Int32Array(256),b:new Int32Array(256),near:null,nn:0,nx:1e9,nz:1e9,nf:0,ns:-1});
 const main=mkPass(),shade=mkPass(),bakePass=mkPass();
@@ -434,7 +440,7 @@ function list(r,cam,o,shadow,eyeCam){
   // 가까운 단계부터 그려 가려진 잎을 덜 칠한다
   for(let l=0;l<3;l++)for(let q=0;q<PARTS.length;q++){const s=q*3+l;if(!cnt[s])continue;const g=PARTS[q].lods[l];pos[s]=at;A[d]=at;o.s[d]=g[0]*4;o.c[d]=g[1];o.n[d]=cnt[s];o.b[d]=at;d++;at+=cnt[s];tris+=g[1]/3*cnt[s];}
   for(let i=0;i<n;i++)if(sl[i]<65535)A[pos[sl[i]]++]=ids[i];
-  o.draws=d;o.tris=tris;o.inst=at-TW;o.u.value.needsUpdate=true;
+  o.draws=d;o.tris=tris;o.inst=at-TW;putTable(r,o.u.value,at);
 }
 function draw(r,mat,o){
   if(!o.draws)return;const p=r.properties.get(mat).currentProgram;if(!p)return;const u=p.getUniforms().map.uTb;if(!u)return;const gl=r.getContext(),ri=r.info.render;
