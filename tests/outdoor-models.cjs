@@ -63,6 +63,24 @@ function check(mode){
     found.add(model);
   }
   for(const name of ["sign","flower_redA","rock_largeA","traffic-light","construction-fence"])assert(found.has(name),name);
+  const lights=items.filter(p=>p[0]==="traffic-light");
+  assert.equal(lights.length,2);
+  // The main gate point of interest is west of both carriageways.
+  // A signal belongs on each sidewalk of road 333.
+  assert(lights.every(p=>Math.abs(p[2]<-217?p[2]+224.10:p[2]+208.89)<.05));
+  assert(lights.some(p=>p[2]<-217)&&lights.some(p=>p[2]>-217));
+  const panels=items.filter(p=>p[0]==="construction-fence");
+  assert.equal(panels.length,10);
+  for(let i=0;i<panels.length;i++){
+    const [,,x,y,z,a,s,tilt]=panels[i];
+    assert.equal(s,1);
+    if(i%5)assert(Math.abs(Math.hypot(x-panels[i-1][2],z-panels[i-1][4])-4)<1e-6);
+    for(const side of [-1,1]){
+      const d=1.595*side;
+      const H=(ready?top:raw)(x+d*Math.sin(a)*Math.cos(tilt),z+d*Math.cos(a)*Math.cos(tilt));
+      assert(Math.abs(y-d*Math.sin(tilt)-H)<.001,"fence foot off grade");
+    }
+  }
   return items;
 }
 assert.deepEqual(check("late"),check("ready"));

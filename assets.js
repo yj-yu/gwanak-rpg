@@ -416,9 +416,17 @@ function fitBoulders(roads,obj,placements,batches,pad,ways,walk){
   if(changed)for(const im of batches)im.instanceMatrix.needsUpdate=true;
 }
 /* GLB 하나를 여러 곳에 인스턴싱 (메시마다 InstancedMesh 하나) */
-function glbInstanced(scene,obj,pl,shadow=true,instances){if(!obj||!pl.length)return 0;obj.updateMatrixWorld(true);const M=new T.Matrix4(),q=new T.Quaternion(),Y=new T.Vector3(0,1,0);
-  obj.traverse(m=>{if(!m.isMesh)return;const local=m.matrixWorld.clone();const im=new T.InstancedMesh(m.geometry,m.material,pl.length);
-    pl.forEach((p,i)=>{q.setFromAxisAngle(Y,p[3]||0);M.compose(new T.Vector3(p[0],p[1],p[2]),q,new T.Vector3(p[4]||1,p[4]||1,p[4]||1));im.setMatrixAt(i,M.clone().multiply(local));});
+function glbInstanced(scene,obj,pl,shadow=true,instances){if(!obj||!pl.length)return 0;obj.updateMatrixWorld(true);const M=new T.Matrix4(),q=new T.Quaternion(),tilt=new T.Quaternion();
+  const X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0),point=new T.Vector3(),scale=new T.Vector3();
+  obj.traverse(m=>{
+    if(!m.isMesh)return;
+    const local=m.matrixWorld,im=new T.InstancedMesh(m.geometry,m.material,pl.length);
+    pl.forEach((p,i)=>{
+      q.setFromAxisAngle(Y,p[3]||0);
+      if(p[5])q.multiply(tilt.setFromAxisAngle(X,p[5]));
+      M.compose(point.set(p[0],p[1],p[2]),q,scale.setScalar(p[4]||1));
+      im.setMatrixAt(i,M.multiply(local));
+    });
     im.castShadow=shadow;im.receiveShadow=true;im.computeBoundingSphere&&im.computeBoundingSphere();scene.add(im);if(instances)instances.push(im);});return pl.length;}
 /* ───────── GLB 교체 (선택) ───────── */
 let GLB={};
@@ -679,19 +687,52 @@ function attach(G){
           try{const lb=G.makeLabel("관악산 등산로","→ 연주대");lb.scale.multiplyScalar(0.6);lb.position.set(sx,y+4,sz);scene.add(lb);}catch(_){}
         }
       }
-      if(CITY){// 정문 앞 신호등
-        const a=G.busPts[0],b=G.busPts[Math.min(4,G.busPts.length-1)],dl=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ux=(b[0]-a[0])/dl,uz=(b[1]-a[1])/dl,ang=Math.atan2(ux,uz);
-        const tl=[];for(const sd of [-1,1]){const x=G.GATE[0]+ux*30-uz*sd*8,z=G.GATE[1]+uz*30+ux*sd*8;tl.push([x,floor(x,z),z,ang+(sd>0?Math.PI:0),1]);}st3.traffic_light=glbInstanced(scene,CITY["traffic-light"],tl);
-        // 공사 구간 두 곳 (캠퍼스는 늘 어딘가 공사 중): 셔틀 길가, 건물과 겹치지 않는 곳
+      if(CITY){
+        // Two sides of the entrance road, measured along the loop from stop 1A.
+        // The gate POI itself is west of both lanes.
+        const at=route.at(54.4),ang=Math.atan2(at.dx,at.dz),tl=[];
+        const edge=(RD?.roadAt?.(at.x,at.z)?.half??6.2)+1.5;
+        for(const side of [-1,1]){
+          const x=at.x-at.dz*side*edge,z=at.z+at.dx*side*edge;
+          tl.push([x,floor(x,z),z,ang+(side>0?Math.PI:0),1]);
+        }
+        st3.traffic_light=glbInstanced(scene,CITY["traffic-light"],tl);
+
         const fence=[],cone=[],bar=[],lig=[],sites=[];
-        for(const frac of [0.33,0.58,0.45,0.7]){if(sites.length>=2)break;const p0=route.at(route.len*frac),sd=1,off=14;const cx=p0.x-p0.dz*off*sd,cz=p0.z+p0.dx*off*sd;
-          let ok=true;for(let i=-4;i<=4;i++)if(!free(cx+p0.dx*i*2.2,cz+p0.dz*i*2.2,1.5))ok=false;if(!ok)continue;const r=Math.atan2(p0.dx,p0.dz);
-          for(let i=-4;i<=4;i++){const x=cx+p0.dx*i*2.2,z=cz+p0.dz*i*2.2;fence.push([x,floor(x,z),z,r,1]);}
-          for(let i=-4;i<=4;i+=2){const x=cx-p0.dz*-2.5+p0.dx*i*2,z=cz+p0.dx*-2.5+p0.dz*i*2;cone.push([x,floor(x,z),z,rng()*6,1]);}
-          {const x=cx+p0.dx*11,z=cz+p0.dz*11;bar.push([x,floor(x,z),z,r,1]);const x2=cx-p0.dx*11,z2=cz-p0.dz*11;lig.push([x2,floor(x2,z2),z2,r,1]);}
-          const nb=G.buildingAt?null:null;sites.push([Math.round(cx),Math.round(cz)]);}
-        st3.fence=glbInstanced(scene,CITY["construction-fence"],fence);st3.cone=glbInstanced(scene,CITY["construction-cone"],cone);glbInstanced(scene,CITY["construction-barrier"],bar);glbInstanced(scene,CITY["construction-light"],lig);
-        API.construction=sites;}
+        const paved=(x,z)=>RD?.isRoad?.(x,z)||RD?.isCrosswalk?.(x,z)||RD?.isSidewalk?.(x,z);
+        for(const frac of [0.33,0.58,0.45,0.7]){
+          if(sites.length>=2)break;
+          const p=route.at(route.len*frac),r=Math.atan2(p.dx,p.dz);
+          // Keep the feet on the level shoulder before the fill drops away.
+          const cx=p.x-p.dz*10,cz=p.z+p.dx*10;
+          let ok=true;
+          for(let i=-5;i<=5;i++){
+            const x=cx+p.dx*i*2,z=cz+p.dz*i*2;
+            if(!free(x,z,1.5)||paved(x,z)||paved(x+p.dz*1.8,z-p.dx*1.8)){ok=false;break;}
+          }
+          if(!ok)continue;
+          // The panels are 3.99 m wide. Set their pitch from both feet.
+          const across=(s,half)=>{
+            const x=cx+p.dx*s,z=cz+p.dz*s;
+            const a=floor(x-p.dx*half,z-p.dz*half),b=floor(x+p.dx*half,z+p.dz*half);
+            return [x,(a+b)*.5,z,r,1,-Math.atan2(b-a,2*half)];
+          };
+          for(let i=-2;i<=2;i++){
+            fence.push(across(i*4,1.595));
+            const x=cx+p.dz*1.8+p.dx*i*4,z=cz-p.dx*1.8+p.dz*i*4;
+            cone.push([x,floor(x,z),z,rng()*6,1]);
+          }
+          bar.push(across(11,.79));
+          const x=cx-p.dx*11,z=cz-p.dz*11;
+          lig.push([x,floor(x,z),z,r,1]);
+          sites.push([Math.round(cx),Math.round(cz)]);
+        }
+        st3.fence=glbInstanced(scene,CITY["construction-fence"],fence);
+        st3.cone=glbInstanced(scene,CITY["construction-cone"],cone);
+        glbInstanced(scene,CITY["construction-barrier"],bar);
+        glbInstanced(scene,CITY["construction-light"],lig);
+        API.construction=sites;
+      }
     }finally{seed=previous;}
   }
   if(NAT||CITY)placeOutdoor();
