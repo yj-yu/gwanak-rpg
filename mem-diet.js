@@ -15,6 +15,35 @@ const note=k=>{const w=k+" "+caller();ST.woke[w]=(ST.woke[w]||0)+1;};
 /* ───────── WebGL 호출 엿보기: 어떤 배열이 어느 버퍼에, 어떤 크기의 그림이 어느 텍스처에 있는지 ───────── */
 const bufOf=new WeakMap(),alloc=new WeakMap(),backB=new WeakMap(),backT=new WeakMap();// backB, backT: 이 버퍼나 텍스처에 기대는 놓아 준 원본의 수
 const reg=window.FinalizationRegistry?new FinalizationRegistry(f=>f()):null;
+// One Three source can be sampled with several wrap or filter modes. A new
+// clone has no renderer properties yet, so only the upload knows the handle.
+// Remember directly uploaded canvases weakly. Resized sources still use touch().
+let canvasPacks=new WeakMap();
+function rememberPack(c,tex,a){
+  if(!(c instanceof HTMLCanvasElement)||a.t!==0x0DE1||c.width!==a.w||c.height!==a.h)return;
+  let refs=canvasPacks.get(c);
+  if(!refs)canvasPacks.set(c,refs=new Set());
+  for(const ref of refs){
+    const old=ref.deref();
+    if(old===tex)return;
+    if(!old||!TexPack.packed.has(old))refs.delete(ref);
+  }
+  refs.add(new WeakRef(tex));
+}
+function uploadCanvas(c){
+  const refs=canvasPacks.get(c);
+  if(!refs)return;
+  let bound;
+  for(const ref of refs){
+    const t=ref.deref();
+    if(!t||!TexPack.packed.has(t)){refs.delete(ref);continue;}
+    if(bound===undefined)bound=gl.getParameter(gl.TEXTURE_BINDING_2D);
+    if(t!==bound)continue;
+    guarded(()=>TexPack.unpack(t),true);
+    refs.delete(ref);
+  }
+  if(!refs.size)canvasPacks.delete(c);
+}
 const sz=(v,l)=>Math.max(1,v>>l),isMain=g=>g.canvas&&g.canvas.id==="c";
 // A lookup in the GL driver can wait for all drawing ahead of us.
 // Track uploads and retirements for the background scan. Check the real
@@ -22,7 +51,7 @@ const sz=(v,l)=>Math.max(1,v>>l),isMain=g=>g.canvas&&g.canvas.id==="c";
 let resident=new WeakSet();
 const uploaded=v=>{const b=bufOf.get(v);return b&&resident.has(b)?b:null;};
 if(on("tex")||on("canvas")||on("geo")){
-  addEventListener("webglcontextlost",e=>{if(e.target?.id==="c"){resident=new WeakSet();stuck.length=0;}},true);
+  addEventListener("webglcontextlost",e=>{if(e.target?.id==="c"){resident=new WeakSet();canvasPacks=new WeakMap();stuck.length=0;}},true);
   const bd=C2.bufferData;
   C2.bufferData=function(t,d,...r){
     bd.call(this,t,d,...r);
@@ -40,7 +69,15 @@ if(on("tex")||on("canvas")||on("geo")){
   C2.texStorage3D=function(t,n,f,w,h,d){if(t!==0x8C1A||!okF(f)||w*h<16384||!isMain(this)){s3.call(this,t,n,f,w,h,d);if(t===0x8C1A&&w*h>=16384)track(this,0x8C1D,{t,n,f,w,h,d,fixed:true});return;}
     for(let l=0;l<n;l++)this.texImage3D(t,l,f,sz(w,l),sz(h,l),d,0,0x1908,0x1401,null);track(this,0x8C1D,{t,n,f,w,h,d});};
   // 비워 둔 캔버스를 올리려 하면 먼저 되살린다
-  for(const k of ["texImage2D","texSubImage2D"]){const o=C2[k];C2[k]=function(...a){const s=a[a.length-1];if(held.size&&s&&typeof s==="object"&&held.has(s))thaw(s,"upload");return o.apply(this,a);};}
+  for(const k of ["texImage2D","texSubImage2D"]){
+    const o=C2[k];
+    C2[k]=function(...a){
+      const s=a[a.length-1];
+      if(held.size&&s&&typeof s==="object"&&held.has(s))thaw(s,"upload");
+      if(k==="texSubImage2D"&&this===gl&&a[0]===0x0DE1&&a[1]===0&&s instanceof HTMLCanvasElement)uploadCanvas(s);
+      return o.apply(this,a);
+    };
+  }
   // 놓아 준 원본이 기대고 있는 동안은 지우지 않는다. 그 물체가 사라지면 그때 지운다
   for(const [k,m] of [["deleteBuffer",backB],["deleteTexture",backT]]){const o=C2[k];C2[k]=function(x){if(m===backB&&x)resident.delete(x);const b=x&&m.get(x);if(b&&b.owner!==resident)return;if(b&&b.n>0){if(!b.dead){b.dead=()=>o.call(this,x);if(b.o)stuck.push(b);}return;}return o.call(this,x);};}}
 const stuck=[];// 지우려 했지만 놓아 준 배열이 기대고 있어 못 지운 버퍼
@@ -164,9 +201,15 @@ function thaw(c,why){
   for(const k in h.st)try{x[k]=h.st[k];}catch(e){}x.setTransform(h.m);h.drop();const r=h.b.rec;r.hot=(r.hot||0)+1;r.at=now();r.done=false;}
 
 /* ───────── 텍스처 살피기 ───────── */
-const recs=new Set(),recOf=new WeakMap(),packBy=new WeakMap();// packBy: 그림(Source) → 압축을 맡은 기록. 같은 그림을 여러 텍스처가 나눠 쓰면 그림칩의 자리도 하나다
+const recs=new Set(),recOf=new WeakMap(),packBy=new WeakMap();// Source fallback for arrays, images and resized canvases.
 {const d=Object.getOwnPropertyDescriptor(T.Texture.prototype,"needsUpdate");Object.defineProperty(T.Texture.prototype,"needsUpdate",{configurable:true,enumerable:d.enumerable,get(){return undefined;},set(v){if(v===true)touch(this);d.set.call(this,v);}});}
 function touch(t){let r=recOf.get(t);if(!r){r={t:new WeakRef(t),n:0,at:0,tex:null};recOf.set(t,r);recs.add(r);}r.n++;r.at=now();r.done=false;{const c=t.source?.data;if(c instanceof HTMLCanvasElement)srcOf.set(c,r.t);}if(r.n>12&&r.at-r.t0<9e5)r.busy=true;if(r.n===1)r.t0=r.at;
+  if(canvasPacks.has(t.source?.data)){
+    const c=t.source.data;
+    if(held.has(c)&&gl&&!filling&&!gl.isContextLost())thaw(c,"redraw");
+    if(r.n>3)r.busy=true;
+    return;
+  }
   // 압축한 뒤에 새 그림이 온다: 자리를 원래 형식으로 되돌려 둔다
   {const q=t.source&&packBy.get(t.source);if(q&&q!==r&&q.tex&&window.TexPack?.packed.has(q.tex)&&gl&&!filling&&!gl.isContextLost()){const c=t.source.data;if(c&&held.has(c))thaw(c,"redraw");guarded(()=>TexPack.unpack(q.tex),true);q.done=false;q.at=r.at;q.n++;q.busy=q.n>3;}}
   if(r.tex&&window.TexPack?.packed.has(r.tex)&&gl&&!filling&&!gl.isContextLost()){const c=t.source?.data;if(c&&held.has(c))thaw(c,"redraw");guarded(()=>TexPack.unpack(r.tex),true);r.busy=r.n>3;}}
@@ -294,7 +337,7 @@ function look(r){
   const color=a.f===0x8C43||t.userData.pack===true||t.source.data instanceof HTMLCanvasElement||t.source.data instanceof HTMLImageElement||a.t===0x8C1A&&a.f===0x8058&&t.userData.pack!==false;
   if(on("tex")&&packOK&&!a.fixed&&!r.busy&&color&&linear(t)&&t.userData.pack!==false&&!TexPack.packed.has(tex)){
     if(packing>=(fast?12:4))return;packing++;r.wait=true;const v=t.version,S=t.source,sv=S.version;packBy.set(S,r);
-    TexPack.pack({tex,target:a.t,w:a.w,h:a.h,layers:a.d,levels:a.n,srgb:a.f===0x8C43,alive:()=>{const q=r.t.deref();return q&&q.version===v&&S.version===sv&&R.properties.get(q).__webglTexture===tex;}}).then(n=>{packing--;r.wait=false;if(n){r.done=true;if(on("canvas"))letGo(r,t,tex,a);}else r.at=now();});return;}
+    TexPack.pack({tex,target:a.t,w:a.w,h:a.h,layers:a.d,levels:a.n,srgb:a.f===0x8C43,alive:()=>{const q=r.t.deref();return q&&q.version===v&&S.version===sv&&R.properties.get(q).__webglTexture===tex;}}).then(n=>{packing--;r.wait=false;if(n){r.done=true;rememberPack(S.data,tex,a);if(on("canvas"))letGo(r,t,tex,a);}else r.at=now();});return;}
   r.done=true;if(on("canvas")&&window.TexPack&&!r.busy)letGo(r,t,tex,a);
 }
 
