@@ -56,6 +56,24 @@ function box(f,id){
   check("z13","street","sign-dong",2);
   check("z13","rail","edge-rock",6);
   check("z14","street-more","lamp-globe4",3);
+  // The first scooter of a row can sit on asphalt even when its centre is clear.
+  // Use the game's spacing and jitter for each pair of wheels.
+  const yard=fs.readFileSync(require.resolve("../kit-yard.js"),"utf8");
+  let parked=0;
+  const row=new Function("kick","const {sin,cos,min,floor}=Math;"+
+    yard.slice(yard.indexOf("const hash="),yard.indexOf("const H="))+
+    "return ({"+yard.slice(yard.indexOf("  kicks("),yard.indexOf("  motos("))+"}).kicks;"
+  )((x,z,a)=>{
+    const points=[[x,z]];
+    for(const f of [-.43,.43])for(const w of [-.04,.04]){
+      points.push([x+f*Math.sin(a)+w*Math.cos(a),z+f*Math.cos(a)-w*Math.sin(a)]);
+    }
+    list.push({key:"parking scooter "+x+","+z,x,z,points});
+    parked++;
+  });
+  const extra=JSON.parse(fs.readFileSync(require.resolve("../kit/yard-spots.json"),"utf8"));
+  for(const [name,x,z,a,o] of extra.items)if(name==="kicks")row(x,z,a*Math.PI/180,o);
+  assert.ok(parked>=3,"parked scooter group missing");
   const posts=check("z14","street-more","banner-post",3),spans=check("z14","street-more","banner-span",2);
   for(const [i,[x,z]] of spans.entries()){
     const [a,b]=posts.slice(i,i+2);
