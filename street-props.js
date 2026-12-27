@@ -11,6 +11,12 @@ if(QS.get("props")==="0")return;
 const LOW=QS.get("gfx")==="low"||!!window.__isMobile||/Android|iPhone|iPad/i.test(navigator.userAgent);
 // 거칠기, 금속, 나뭇결, 인스턴스 색을 받는 칠
 const F={galv:[.46,.72,0,0],steel:[.26,.88,0,0],coat:[.42,.12,0,0],tint:[.38,.05,0,1],plastic:[.58,0,0,0],rubber:[.92,0,0,0],wood:[.74,0,1,0],conc:[.94,0,0,0],glossy:[.12,.05,0,0],paper:[.9,0,0,0],retro:[.3,.1,0,0]};
+// Pack through a byte view so a native word fill has the same RGBA order on either endianness.
+const surfaceWords={};
+for(const [name,channels] of Object.entries(F)){
+  const bytes=Uint8Array.from(channels,v=>Math.round(v*255));
+  surfaceWords[name]=new Uint32Array(bytes.buffer)[0];
+}
 const col=new T.Color(),V=(x,y,z)=>new T.Vector3(x,y,z);
 const BOX=new T.BoxGeometry(1,1,1).toNonIndexed();
 // 두께 없는 판: 눕힌 것(XZ)과 옆으로 선 것(YZ)
@@ -20,7 +26,7 @@ function kit(){
   const api={
     add(geo,c,f="coat",m){
       const g=geo.index?geo.toNonIndexed():geo.clone();if(m)g.applyMatrix4(m);
-      list.push([g,c,F[f]]);return api;
+      list.push([g,c,surfaceWords[f]]);return api;
     },
     at(geo,c,f,x,y,z,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1){
       return api.add(geo,c,f,new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),V(sx,sy,sz)));
@@ -49,10 +55,11 @@ function kit(){
     },
     done(){
       let n=0;for(const [g] of list)n+=g.attributes.position.count;
-      const pos=new Float32Array(n*3),nor=new Float32Array(n*3),cc=new Float32Array(n*3),sf=new Uint8Array(n*4);let o=0;
+      const pos=new Float32Array(n*3),nor=new Float32Array(n*3),cc=new Float32Array(n*3),sf=new Uint8Array(n*4),words=new Uint32Array(sf.buffer);let o=0;
       for(const [g,c,f] of list){
         const k=g.attributes.position.count;pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);col.set(c);
-        for(let i=o;i<o+k;i++){cc[i*3]=col.r;cc[i*3+1]=col.g;cc[i*3+2]=col.b;for(let j=0;j<4;j++)sf[i*4+j]=Math.round(f[j]*255);}
+        words.fill(f,o,o+k);
+        for(let i=o;i<o+k;i++){cc[i*3]=col.r;cc[i*3+1]=col.g;cc[i*3+2]=col.b;}
         o+=k;g.dispose();
       }
       const g=new T.BufferGeometry();
