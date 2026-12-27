@@ -10,9 +10,9 @@ function check(phone){
     if(k==="createImageData")return (w,h)=>({data:new Uint8ClampedArray(w*h*4)});
     return ()=>paint;
   }});
-  let boot;
+  let boot,sweep;
   const w={document:{createElementNS:()=>({addEventListener(){},removeEventListener(){}}),body:{dataset:{}},createElement:()=>({style:{},getContext:()=>paint})},
-    setTimeout(f){if(f.name==="boot")boot=f;},setInterval(){},performance,URLSearchParams,
+    setTimeout(f){if(f.name==="boot")boot=f;if(f.name==="sweep")sweep=f;},setInterval(){},performance,URLSearchParams,
     navigator:{userAgent:phone?"Android Mobile":"node"},screen:{width:phone?390:1440,height:900},
     location:{search:phone?"?gfx=low":""},__isMobile:phone,D,
     console:{log(){},warn(m){if(String(m).includes("non-indexed"))warnings.push(String(m));},error:console.error}};
@@ -44,6 +44,54 @@ function check(phone){
   const ball=new Function("T",sport.slice(sport.indexOf("const SOCGEO="),sport.indexOf("function loadBall("))+"return SOCGEO;")(T);
   assert.equal(ball.attributes.position.count,240);
   assert.equal(ball.attributes.color.count,240);
+  // Late static trees are checked more than once as new areas load.
+  const P=w.Jaunam.P,[x,z]=P.FC,root=new T.Group();
+  scene.add(root);
+  const unit=new T.BoxGeometry(1,3,1).translate(1.25,1.5,-.75);
+  const n=2048,treesLate=new T.InstancedMesh(unit,new T.MeshBasicMaterial(),n);
+  const skipped=new T.InstancedMesh(unit,treesLate.material,1);
+  root.add(treesLate,skipped);
+  root.rotation.y=Math.PI/6;root.position.set(x,222,z);
+  const matrix=new T.Matrix4();
+  const put=(i,u)=>treesLate.setMatrixAt(i,matrix.makeTranslation(u-1.25,0,.75));
+  for(let i=0;i<n;i++)put(i,160+i*.02);
+  put(1,0);put(2,0);put(n-1,0);
+  skipped.setMatrixAt(0,matrix.makeTranslation(-1.25,0,.75));
+  skipped.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  treesLate.count=n-1;
+  treesLate.setMatrixAt(2,matrix.makeScale(32,1,32).setPosition(-40,0,24));
+  treesLate.instanceMatrix.needsUpdate=true;
+  let reads=0,transforms=0;
+  const get=treesLate.getMatrixAt;
+  treesLate.getMatrixAt=function(i,m){reads++;return get.call(this,i,m);};
+  const transform=T.Box3.prototype.applyMatrix4;
+  T.Box3.prototype.applyMatrix4=function(m){transforms++;return transform.call(this,m);};
+  const size=(o,i)=>{o.getMatrixAt(i,matrix);return Math.abs(matrix.determinant());};
+  sweep();
+  assert.equal(size(treesLate,1),0,"new plant at the centre");
+  assert.ok(size(treesLate,2)>0,"oversize object");
+  assert.equal(size(skipped,0),1,"moving object");
+  const first=transforms;
+  reads=transforms=0;sweep();
+  const unchanged=reads;
+  put(3,0);treesLate.instanceMatrix.needsUpdate=true;sweep();
+  assert.equal(size(treesLate,3),0,"changed instance");
+  treesLate.count++;sweep();
+  assert.equal(size(treesLate,n-1),0,"new part of same batch");
+  put(4,160);treesLate.instanceMatrix.needsUpdate=true;sweep();
+  assert.equal(size(treesLate,4),1);
+  root.position.set(x,222,z+160);root.rotation.y=Math.PI/2;sweep();
+  assert.equal(size(treesLate,4),0,"moving parent");
+  const moved=new T.InstancedBufferAttribute(treesLate.instanceMatrix.array.slice(),16);
+  const old=treesLate.instanceMatrix;
+  treesLate.instanceMatrix=moved;
+  moved.version=old.version;
+  put(5,160);sweep();
+  assert.equal(size(treesLate,5),0,"replacement attribute");
+  T.Box3.prototype.applyMatrix4=transform;
+  console.log("footprint transforms",first,"unchanged reads",unchanged);
+  assert.ok(first<40,"far trees still require full box transforms");
+  assert.equal(unchanged,0,"unchanged instance buffer read again");
   console.log(phone?"mobile":"desktop","rocks",calls.length,"vertices",count,"warnings",warnings.length);
   assert.equal(warnings.length,0,"redundant triangle expansion");
   assert.deepEqual(calls.sort(),[0,1,3],"one rock template per detail level");

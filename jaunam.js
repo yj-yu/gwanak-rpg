@@ -409,10 +409,48 @@ function build(G,K){const tb=performance.now();const P=plan(G.D);API.P=P;API.O=P
   if(!liftHook()){let n=0;const iv=setInterval(()=>{if(liftHook()||++n>60)clearInterval(iv);},1000);}
   /* 남이 뿌린 나무, 덤불(인스턴스)이 터 안에 있으면 숨긴다(늦게 생기는 것도 몇 번 더) */
   const ZERO=new T.Matrix4().makeScale(0,0,0),m4=new T.Matrix4(),bx3=new T.Box3();const MINE=new Set([mesh,flames,halo]);
-  const sweep=()=>{try{G.scene.updateMatrixWorld(true);let k=0;G.scene.traverse(o=>{if(!o.isInstancedMesh||MINE.has(o)||!o.visible)return;if(o.instanceMatrix.usage===T.DynamicDrawUsage)return;const g=o.geometry;if(!g)return;if(!g.boundingBox)g.computeBoundingBox();let ch=false;
-      for(let i=0;i<o.count;i++){o.getMatrixAt(i,m4);const e=m4.elements;if(Math.abs(e[0])+Math.abs(e[5])+Math.abs(e[10])<1e-6)continue;m4.premultiply(o.matrixWorld);bx3.copy(g.boundingBox).applyMatrix4(m4);
-        if(bx3.max.x-bx3.min.x>16||bx3.max.z-bx3.min.z>16)continue;const x=(bx3.min.x+bx3.max.x)/2,z=(bx3.min.z+bx3.max.z)/2;if(!siteAt(P,x,z,0.6))continue;o.setMatrixAt(i,ZERO);ch=true;k++;}
-      if(ch)o.instanceMatrix.needsUpdate=true;});API.stats.zeroed=(API.stats.zeroed||0)+k;}catch(e){}};
+  const checked=new WeakMap(),center=new T.Vector3(),point=new T.Vector3();
+  const sweep=()=>{try{
+    G.scene.updateMatrixWorld(true);let k=0;
+    G.scene.traverse(o=>{
+      if(!o.isInstancedMesh||MINE.has(o)||!o.visible)return;
+      const attr=o.instanceMatrix,g=o.geometry;
+      if(attr.usage===T.DynamicDrawUsage||!g)return;
+      if(!g.boundingBox)g.computeBoundingBox();
+      const box=g.boundingBox;
+      if(!box||box.isEmpty())return;
+      // Reading a static instance array can wake its compressed backup. A
+      // new attribute, upload, count, parent transform or box invalidates it.
+      const cache=o.count>=128&&attr.usage===T.StaticDrawUsage;
+      const last=cache&&checked.get(attr);
+      if(last&&last.version===attr.version&&last.count===o.count&&
+         last.world.equals(o.matrixWorld)&&last.box.equals(box))return;
+      let ch=false;
+      box.getCenter(center);
+      for(let i=0;i<o.count;i++){
+        o.getMatrixAt(i,m4);
+        const e=m4.elements;
+        if(Math.abs(e[0])+Math.abs(e[5])+Math.abs(e[10])<1e-6)continue;
+        // A transformed box has the same centre as the transformed midpoint.
+        // siteAt rejects anything beyond 48 m. Keep a margin for roundoff.
+        point.copy(center).applyMatrix4(m4).applyMatrix4(o.matrixWorld);
+        if(Math.abs(point.x-FC[0])>49||Math.abs(point.z-FC[1])>49)continue;
+        m4.premultiply(o.matrixWorld);bx3.copy(box).applyMatrix4(m4);
+        if(bx3.max.x-bx3.min.x>16||bx3.max.z-bx3.min.z>16)continue;
+        const x=(bx3.min.x+bx3.max.x)/2,z=(bx3.min.z+bx3.max.z)/2;
+        if(!siteAt(P,x,z,0.6))continue;
+        o.setMatrixAt(i,ZERO);ch=true;k++;
+      }
+      if(ch)attr.needsUpdate=true;
+      if(cache){
+        const entry=last||{world:new T.Matrix4(),box:new T.Box3()};
+        entry.world.copy(o.matrixWorld);entry.box.copy(box);
+        entry.version=attr.version;entry.count=o.count;
+        if(!last)checked.set(attr,entry);
+      }
+    });
+    API.stats.zeroed=(API.stats.zeroed||0)+k;
+  }catch(e){}};
   sweep();for(const ms of [3000,9000,20000,45000])setTimeout(sweep,ms);
   wireE(G,P);
   API.stats=Object.assign(API.stats,{verts:b.p.length/3,drawCalls:3,ms:Math.round(performance.now()-tb),level:+Lv.toFixed(2),atlas:1024*S});
