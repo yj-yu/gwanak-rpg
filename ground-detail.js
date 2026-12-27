@@ -26,9 +26,22 @@ const MOSS={spring:"#64733f",summer:"#566b36",autumn:"#7b7748",winter:"#8f8460"}
 const wait0=()=>new Promise(r=>setTimeout(r,0));
 const loadImage=src=>new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src;});
 const LIN=new Float32Array(256);for(let i=0;i<256;i++){const s=i/255;LIN[i]=s<=.04045?s/12.92:Math.pow((s+.055)/1.055,2.4);}
-function pixels(im,w,h){const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0,w,h);const d=g.getImageData(0,0,w,h).data;c.width=c.height=0;return d;}
-const cache=new Map(); // 재질 이름 → 512x1024 화소(위 색, 아래 높이)
-async function tile(name){if(cache.has(name))return cache.get(name);const im=await loadImage("tex/ground-"+name+".webp");if(!im)return null;const d=pixels(im,N,N*2);cache.set(name,d);return d;}
+// Ground WebP files store colour above height. Keep network requests in
+// parallel, but pull just one 512 KiB strip into JS at a time. Low detail
+// never samples height. Do not retain partial tiles when an image fails.
+const tile=name=>loadImage("tex/ground-"+name+".webp");
+async function strips(im,h,rows,read){
+  const c=document.createElement("canvas"),step=N/2;
+  c.width=N;c.height=step;
+  try{
+    const g=c.getContext("2d",{willReadFrequently:true});
+    for(let y=0;y<rows;y+=step){
+      g.drawImage(im,0,-y,N,h);
+      read(g.getImageData(0,0,N,step).data,y*N);
+      if(y+step<rows)await wait0();
+    }
+  }finally{c.width=c.height=0;}
+}
 function sampler(t,srgb,R){t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;
   t.anisotropy=Math.max(1,Math.min(MOBILE?4:8,R.capabilities.getMaxAnisotropy()));if(srgb)t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;return t;}
 
@@ -41,23 +54,41 @@ API.uniforms=U;
 async function buildPack(R){
   if(U.gdPack.value)return true;
   const src=await Promise.all([tile("grass"),tile("soil"),tile("litter"),loadImage("tex/asphalt.jpg")]);if(src.some(x=>!x))return false;
-  src[3]=pixels(src[3],N,N);const out=new Uint8Array(N*N*4),lu=new Float32Array(N*N);
-  for(let c=0;c<4;c++){const d=src[c];let sum=0;for(let i=0;i<N*N;i++){const k=i*4;sum+=lu[i]=LIN[d[k]]*.2126+LIN[d[k+1]]*.7152+LIN[d[k+2]]*.0722;}
-    const m=sum/(N*N)*2;for(let i=0;i<N*N;i++)out[i*4+c]=Math.min(255,lu[i]/m*255+.5);await wait0();}cache.clear();
+  const out=new Uint8Array(N*N*4),lu=new Float32Array(N*N);
+  for(let c=0;c<4;c++){
+    let sum=0;
+    await strips(src[c],c===3?N:N*2,N,(d,base)=>{
+      for(let k=0,i=base;k<d.length;k+=4,i++)sum+=lu[i]=LIN[d[k]]*.2126+LIN[d[k+1]]*.7152+LIN[d[k+2]]*.0722;
+    });
+    src[c]=null;
+    const m=sum/(N*N)*2;
+    for(let i=0;i<N*N;i++)out[i*4+c]=Math.min(255,lu[i]/m*255+.5);
+    await wait0();
+  }
   U.gdPack.value=sampler(new T.DataTexture(out,N,N,T.RGBAFormat,T.UnsignedByteType),false,R);return true;}
 /* 보통 이상: 색(RGB) + 높이(A) 배열과 높이에서 구한 기울기(RG) 배열 */
 async function buildArrays(R){
   if(U.gdArr.value)return true;
   const src=await Promise.all(LAYERS.map(tile));if(src.some(x=>!x))return false;
   const n2=N*N,col=new Uint8Array(n2*4*LAYERS.length),nrm=new Uint8Array(n2*2*LAYERS.length);
-  for(let l=0;l<LAYERS.length;l++){const d=src[l],o=l*n2*4,q=l*n2*2,m=[0,0,0],H=(x,y)=>d[(n2+((y+N)%N)*N+(x+N)%N)*4],gain=l===0?.9:2.2;
-    for(let i=0;i<n2;i++){const k=i*4;for(let c=0;c<3;c++){col[o+k+c]=d[k+c];m[c]+=LIN[d[k+c]];}col[o+k+3]=d[(n2+i)*4];}
+  for(let l=0;l<LAYERS.length;l++){
+    const o=l*n2*4,q=l*n2*2,m=[0,0,0],gain=l===0?.9:2.2;
+    await strips(src[l],N*2,N*2,(d,base)=>{
+      if(base<n2){
+        for(let k=0,i=o+base*4;k<d.length;k+=4,i+=4)
+          for(let c=0;c<3;c++){col[i+c]=d[k+c];m[c]+=LIN[d[k+c]];}
+      }else{
+        for(let k=0,i=o+(base-n2)*4+3;k<d.length;k+=4,i+=4)col[i]=d[k];
+      }
+    });
+    src[l]=null;
+    const H=(x,y)=>col[o+(((y+N)%N)*N+(x+N)%N)*4+3];
     for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,gx=(H(x-1,y)-H(x+1,y))*gain,gy=(H(x,y-1)-H(x,y+1))*gain;
       nrm[q+i*2]=Math.max(0,Math.min(255,127.5+gx));nrm[q+i*2+1]=Math.max(0,Math.min(255,127.5+gy));}
     U.gdMean.value[l].set(m[0]/n2,m[1]/n2,m[2]/n2);await wait0();}
   const a=new T.DataArrayTexture(col,N,N,LAYERS.length);a.format=T.RGBAFormat;U.gdArr.value=sampler(a,true,R);
   const b=new T.DataArrayTexture(nrm,N,N,LAYERS.length);b.format=T.RGFormat;U.gdNrm.value=sampler(b,false,R);
-  cache.clear();return true;}
+  return true;}
 
 /* ───────── 배치 지도 ───────── */
 const ROAD={trunk:12,trunk_link:8,primary:11,primary_link:7,secondary:10,secondary_link:7,tertiary:9,residential:7,living_street:6,unclassified:6,service:5};
