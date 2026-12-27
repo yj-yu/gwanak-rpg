@@ -3,7 +3,7 @@
    설정과 복구 절차는 project/memory/gwanak-perf.md, 검사 tests/memdiettest.js */
 (function(){
 "use strict";
-const T=window.THREE,QS=new URLSearchParams(location.search),opt=QS.get("diet"),on=k=>opt===null||opt==="1"||opt.split(",").includes(k);
+const T=window.THREE,QS=new URLSearchParams(location.search),opt=QS.get("diet")??window.__dietTest??null,on=k=>opt===null||opt==="1"||opt.split(",").includes(k);
 const API=window.MemDiet={off:!T||opt==="0"||!window.WebGL2RenderingContext||!window.WeakRef,log:[],keep(){},scrap(){},peek:a=>a.array,adopt(){return false;},stats:()=>({off:true})};
 if(API.off)return;
 const LEAN=!!window.__lean,TIGHT=LEAN&&(/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)||navigator.deviceMemory<=4||(window.BlackBox?.safe||0)>0);// TIGHT: 한 번에 복사할 수 있는 양이 작은 기기
