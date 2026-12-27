@@ -943,8 +943,10 @@ function* gradeCrossSections(){
   const eachCell=(ax,az,bx,bz,fn)=>{
     const i0=Math.max(0,Math.floor((ax-X0)/cw)),i1=Math.min(nx-1,Math.floor((bx-X0)/cw));
     const j0=Math.max(0,Math.floor((az-Z0)/ch)),j1=Math.min(nz-1,Math.floor((bz-Z0)/ch));
-    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)fn(i+j*nx,i,j);
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(fn(i+j*nx,i,j)===true)return true;
+    return false;
   };
+  const changedCell=cell=>!!tiles[cell]?.changed;
   for(const [chainId,chain] of CH.entries()){
     yield;
     let prev;
@@ -1097,7 +1099,7 @@ function* gradeCrossSections(){
         H[k+steps+1]+(H[k+steps]-H[k+steps+1])*(1-s)+(H[k+1]-H[k+steps+1])*(1-t);
     },
     overlaps(x0,z0,x1,z1){
-      let found=false;eachCell(x0,z0,x1,z1,cell=>{if(tiles[cell]?.changed)found=true;});return found;
+      return eachCell(x0,z0,x1,z1,changedCell);
     }};
 }
 sections=yield* gradeCrossSections();
