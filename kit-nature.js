@@ -229,9 +229,10 @@ function small(c,x,z,r,nearRoad){
 function* feet(c,x0,z0,x1,z1){const seen=new Set();
   for(let i=Math.floor(x0/HC);i<=Math.floor((x1-.01)/HC);i++)for(let j=Math.floor(z0/HC);j<=Math.floor((z1-.01)/HC);j++)for(const [b,bi] of BH.get(hk(i,j))||[]){if(seen.has(bi)||b.collapsed)continue;seen.add(bi);
     for(let e=0,f=b.p.length-1;e<b.p.length;f=e++){const A=b.p[f],B=b.p[e],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<1.6||Math.max(A[0],B[0])<x0||Math.min(A[0],B[0])>x1||Math.max(A[1],B[1])<z0||Math.min(A[1],B[1])>z1)continue;const ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L;let nx=uz,nz=-ux;if(pip((A[0]+B[0])/2+nx*.2,(A[1]+B[1])/2+nz*.2,b.p)){nx=-nx;nz=-nz;}
-      for(let s=.7,k=0;s<L-.5;s+=.92,k++){const x=A[0]+ux*s+nx*.10,z=A[1]+uz*s+nz*.10;if(x<x0||x>=x1||z<z0||z>=z1)continue;const r=dice(bi,e*512+k,41);if(r()>.20)continue;if(!zone(x+nx*.45,z+nz*.45,.2)||R.blocked(x+nx*.45,z+nz*.45,0)||doorNear(b,x,z))continue;
-        c.put("green","foot-weed",x,gy(x+nx*.2,z+nz*.2)-.02,z,{yaw:Math.atan2(nx,nz),s:[.7+.5*r(),.55+.55*r(),.8],c:leafC(GREENS,r(),r(),.95),far:Q.small*FK*(.6+.4*r())});
-        if(season>1&&r()<.5)c.put("green","leaf-row",x+nx*.14,gy(x+nx*.2,z+nz*.2)+.004,z+nz*.14,{yaw:Math.atan2(nx,nz),s:.7+.4*r(),c:leafC(LEAFY,r(),r()),far:Q.small*FK*.8});}
+      for(let s=.7,k=0;s<L-.5;s+=.92,k++){const x=A[0]+ux*s+nx*.10,z=A[1]+uz*s+nz*.10;if(x<x0||x>=x1||z<z0||z>=z1)continue;const r=dice(bi,e*512+k,41);if(r()>.20)continue;if(!zone(x+nx*.45,z+nz*.45,.2)||R.blocked(x,z,0)||doorNear(b,x,z))continue;
+        c.put("green","foot-weed",x,gy(x,z)-.02,z,{yaw:Math.atan2(nx,nz),s:[.7+.5*r(),.55+.55*r(),.8],c:leafC(GREENS,r(),r(),.95),far:Q.small*FK*(.6+.4*r())});
+        if(season>1&&r()<.5){const X=x+nx*.14,Z=z+nz*.14;
+          c.put("green","leaf-row",X,gy(X,Z)+.004,Z,{yaw:Math.atan2(nx,nz),s:.7+.4*r(),c:leafC(LEAFY,r(),r()),far:Q.small*FK*.8});}}
       yield;}}}
 const doorNear=(b,x,z)=>{const d=b.door!=null&&G.NODES[b.door];return d&&Math.hypot(d[0]-x,d[1]-z)<4.5;};
 // 경계석 이음새: 차도 가장자리 선을 따라. 턱과 보도(또는 흙)가 만나는 자리
