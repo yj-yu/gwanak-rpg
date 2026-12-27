@@ -276,7 +276,8 @@
     // 4) 텍스처 비등방성 필터링 & 스페큘러 AA를 끊김 없이 주기적으로 분산 적용
     let lastN = -1, lastScan = 0, more = true;
     const runScan = () => {
-      if (document.hidden || !API.enabled) return;
+      // GL recovers before Three while MemDiet is reading its backups.
+      if (document.hidden || !API.enabled || window.__gwCtxLost || R.getContext().isContextLost()) return;
       const now = performance.now(), n = scene.children.length;
       if (!more && n === lastN && now - lastScan < 16000) return;
       lastN = n; lastScan = now;
