@@ -2484,8 +2484,23 @@ function clearTreeBase(x,z){
   for(const t of TREES_)if(clearTreeBase(t.x,t.z))TREES_[kept++]=t;
   TREES_.length=kept;
 }
-for(const t of TREES_){if(t.narrow)continue;const tx=-t.uz,tz=t.ux;const pt=(a,b)=>[t.x+t.ux*a+tx*b,t.z+t.uz*a+tz*b];const cs=[[-0.6,-0.6],[0.6,-0.6],[0.6,0.6],[-0.6,0.6]].map(([a,b])=>{const p=pt(a,b);return CRB.v(p[0],t.y+0.006,p[1],0,1,0,0,0,0.3,0.27,0.24);});CRB.quad(cs[0],cs[1],cs[2],cs[3],UP);
-  const ci=[[-0.45,-0.45],[0.45,-0.45],[0.45,0.45],[-0.45,0.45]].map(([a,b])=>{const p=pt(a,b);return CRB.v(p[0],t.y+0.01,p[1],0,1,0,0,0,0.2,0.17,0.13);});CRB.quad(ci[0],ci[1],ci[2],ci[3],UP);}
+// Follow the bank at all eight vertices of each tree bed.
+let bedCount=0;
+function treeCorner(t,a,b,lift,r,g,blue){
+  const x=t.x+t.ux*a-t.uz*b,z=t.z+t.uz*a+t.ux*b;
+  return CRB.v(x,gH(x,z)+lift,z,0,1,0,0,0,r,g,blue);
+}
+function treeBed(t,w,lift,r,g,b){
+  CRB.quad(treeCorner(t,-w,-w,lift,r,g,b),treeCorner(t,w,-w,lift,r,g,b),
+    treeCorner(t,w,w,lift,r,g,b),treeCorner(t,-w,w,lift,r,g,b),UP);
+}
+for(const t of TREES_){
+  if(t.narrow)continue;
+  if(bedCount++%32===0)yield;
+  const rise=t.y-gH(t.x,t.z);
+  treeBed(t,treePitHalf,rise+.006,.3,.27,.24);
+  treeBed(t,.45,rise+.01,.2,.17,.13);
+}
 
 // A paved face spanning a fold in the DEM can bridge a hollow or cut through
 // a crest. Keep faces on a single grade intact. Cut the others along the same

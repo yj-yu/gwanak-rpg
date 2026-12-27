@@ -7,7 +7,7 @@ const kit=fs.readFileSync(require.resolve("../kit-yard.js"),"utf8");
 const begin=roads.indexOf("\n}\n",roads.indexOf("function* clearWalkWidth("))+3;
 const end=roads.indexOf("  for(let k=1;k<R.pts.length;k++)",begin);
 const trees=roads.indexOf("const TREES_=[];",end),limit=roads.indexOf("const MAXT=",trees);
-const pads=roads.indexOf("for(const t of TREES_){",limit);
+const pads=roads.indexOf("let bedCount=",limit);
 const fitted=roads.indexOf("// A paved face spanning",pads);
 const access=roads.indexOf("API.treeSpots=",fitted),after=roads.indexOf("// 길거리 소품",access);
 const fixtures=kit.indexOf("function* grates()"),tail=kit.indexOf("\n",fixtures);
