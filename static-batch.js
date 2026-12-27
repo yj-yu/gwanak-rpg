@@ -150,9 +150,27 @@ class Group{
       if(q==="n")out[k]={b:make(k,4,5120,1,true),stride:4,q};
       else if(q==="c")out[k]={b:make("sbCol",4,0x8368,1,true),stride:4,q};
       else if(q==="p"){out[k]={b:make("sbPos",4,5123,2,false),stride:8,q};geo.setAttribute("position",geo.attributes.sbPos);}
-      else if(q==="t"){let u=true;for(const it of this.items){const v=it.r.g.attributes[k].array;if(v instanceof Uint16Array)continue;for(let i=0;i<v.length;i++)if(!(v[i]>=0&&v[i]<=1)){u=false;break;}if(!u)break;if(performance.now()>API._until)yield;}
+      else if(q==="t"){
+        let u=true;
+        const checked=new WeakMap();
+        uv:for(const it of this.items){
+          if(performance.now()>API._until)yield;
+          if(!valid(it))continue;
+          const attr=it.r.g.attributes[k],version=attr.version;
+          if(version!==undefined&&checked.get(attr)===version||AR(attr).constructor===Uint16Array)continue;
+          const v=attr.array;
+          for(let i=0;i<v.length;i++){
+            const x=v[i];if(!(x>=0&&x<=1)){u=false;break uv;}
+            if((i&8191)===8191&&performance.now()>API._until){
+              yield;
+              if(!valid(it))continue uv;
+              if(attr.version!==version||it.r.g.attributes[k]!==attr){u=false;break uv;}
+            }
+          }
+          checked.set(attr,version);
+        }
         out[k]=u?{b:make(k,2,5123,2,true),stride:4,q:"tu"}:{b:make(k,2,5126,4,false),stride:8,q:"tf"};}
-      else{const half=a.isFloat16BufferAttribute;out[k]={b:make(k,a.itemSize,half?5131:GLT[a.array.constructor.name],a.array.BYTES_PER_ELEMENT,a.normalized),stride:a.itemSize*a.array.BYTES_PER_ELEMENT,q};}}
+      else{const half=a.isFloat16BufferAttribute,v=AR(a);out[k]={b:make(k,a.itemSize,half?5131:GLT[v.constructor.name],v.BYTES_PER_ELEMENT,a.normalized),stride:a.itemSize*v.BYTES_PER_ELEMENT,q};}}
     if(out.position.q!=="p")out.sbItem={b:make("sbItem",2,5123,2,false),stride:4,q:"i"};const wide=this.wide=nv>65535,ISZ=this.isz=wide?4:2,IT=this.itype=wide?5125:5123;
     // 인덱스 버퍼는 처음 한 번은 인덱스 자리로 묶어야 한다(WebGL 규칙). three 의 정점 배열을 건드리지 않게 임시 배열에서
     const ib=gl.createBuffer(),was=gl.getParameter(gl.VERTEX_ARRAY_BINDING),tmpA=gl.createVertexArray();gl.bindVertexArray(tmpA);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bindVertexArray(was);gl.deleteVertexArray(tmpA);
@@ -164,9 +182,22 @@ class Group{
       if(!valid(it))continue;
       for(const k of this.names){
         const a=g.attributes[k],z=a.itemSize,src=a.array,o=out[k];let sq=null;
-        if(o.q==="p"){const lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];for(let v=0;v<N;v++){const s=(use?use[v]:from+v)*3;for(let c=0;c<3;c++){const x=src[s+c];if(x<lo[c])lo[c]=x;if(x>hi[c])hi[c]=x;}}
+        // Check the frame budget during the range pass as well as the upload.
+        if(o.q==="p"){const lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];
+          for(let v=0;v<N;v++){
+            const s=(use?use[v]:from+v)*3;
+            for(let c=0;c<3;c++){const x=src[s+c];if(x<lo[c])lo[c]=x;if(x>hi[c])hi[c]=x;}
+            if((v&4095)===4095&&performance.now()>API._until){yield;if(!valid(it))continue upload;}
+          }
           it.q=lo.map((x,c)=>x<=hi[c]?[Math.max((hi[c]-x)/65535,1e-9),x]:[1e-9,0]);}
-        else if(o.q==="c"){let m=1;const f=src instanceof Float32Array,un=T.DataUtils.fromHalfFloat;sq=f?null:new Map();for(let v=0;v<N;v++){const s=(use?use[v]:from+v)*3;for(let c=0;c<3;c++){let x=src[s+c];if(!f){let y=sq.get(x);if(y===undefined)sq.set(x,y=un(x));x=y;}if(x>m&&x<1e4)m=x;}}it.cs=m;}
+        else if(o.q==="c"){let m=1;const f=src instanceof Float32Array,un=T.DataUtils.fromHalfFloat;sq=f?null:new Map();
+          for(let v=0;v<N;v++){
+            const s=(use?use[v]:from+v)*3;
+            for(let c=0;c<3;c++){let x=src[s+c];if(!f){let y=sq.get(x);if(y===undefined)sq.set(x,y=un(x));x=y;}if(x>m&&x<1e4)m=x;}
+            if((v&4095)===4095&&performance.now()>API._until){yield;if(!valid(it))continue upload;}
+          }
+          it.cs=m;
+        }
         for(let v0=0;v0<N;v0+=5000){// 큰 메시는 조각내어
           const v1=Math.min(N,v0+5000),m=v1-v0;let d;
           if(o.q==="n"){d=uploadView(Int8Array,m*4);const byte=src instanceof Int8Array;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;for(let c=0;c<3;c++)d[v*4+c]=byte?src[s+c]:Math.round(Math.max(-1,Math.min(1,src[s+c]))*127);d[v*4+3]=0;}}

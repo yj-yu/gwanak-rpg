@@ -4,7 +4,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const T=require("../three.min.js");
 const code=fs.readFileSync(require.resolve("../static-batch.js"),"utf8");
-function upload(src,sets){
+function upload(src,sets,step){
   const take=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i,a);return src.slice(i,j);};
   const window={__isMobile:true},original=new WeakSet(),seen=new WeakSet();
   const digest=require("node:crypto").createHash("sha256");
@@ -38,7 +38,7 @@ function upload(src,sets){
       const it={r:{o:{geometry:g},g,parts:[]},start:0,count:g.index?.count||g.attributes.position.count};
       it.r.parts.push(it);group.items.push(it);
     }
-    for(const unused of group.build())yields++;
+    for(const unused of group.build()){yields++;step?.();}
     for(const dest of group.bufs)digest.update(dest.data);
   }
   return {total,bytes,blocks,peak,writes,yields,checks,hash:digest.digest("hex")};
@@ -87,3 +87,25 @@ assert.equal(piece(12,[5,5,6,7,7,8]).map,5);
 assert(piece(15,[2,9,2,7,9]).map instanceof Uint16Array);
 assert.equal(piece(44,[]).nv,0);
 assert.deepEqual(Array.from(first.map),[75111,2,40006,5,7]);
+// A shared ground tile should not monopolize the frame before the first
+// buffer write. Force the clock over budget between all generator steps.
+function budget(wrapped){
+  const g=shape(30009,.08,false);
+  if(wrapped)g.attributes.uv.array[g.attributes.uv.array.length-1]=1.2;
+  g.computeBoundingSphere();
+  let peak=0,reads=0,uv=0;
+  for(const k of ["uv","position","color"]){
+    const a=g.attributes[k];
+    a.array=new Proxy(a.array,{get(target,id){
+      if(typeof id==="string"&&/^\d+$/.test(id)){reads++;if(k==="uv")uv++;}
+      const v=target[id];return typeof v==="function"&&id!=="constructor"?v.bind(target):v;
+    }});
+  }
+  const r=upload(code,[[g,g,g]],()=>{peak=Math.max(peak,reads);reads=0;});
+  console.log("wrapped",wrapped,"max source values",peak,"uv reads",uv);
+  assert(peak<=30000);
+  // Three uploads, one range check. Wrapped coordinates must stay floats.
+  assert(uv<=g.attributes.uv.count*2*4);
+  assert.equal(r.total,g.attributes.position.count*3*(wrapped?31:27));
+}
+budget(false);budget(true);
