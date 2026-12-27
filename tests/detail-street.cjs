@@ -410,4 +410,25 @@ function season(custom=()=>{}){
   A.season.apply("summer");assert(!snow.visible);
   A.season.apply("winter");assert(snow.visible);
 }
+// The road readiness gate has already settled by the time seasonal ground
+// cover is built. Neither an unavailable route nor a failed one can wake a waiter.
+for(const mode of ["graded","off","error","absent"]){
+  let raw=0,graded=0,clear=0,waits=0;
+  const ready=mode==="graded";
+  const {mounds}=season(w=>{
+    w.__g.hAt=()=>{raw++;return 12;};
+    w.__g.DORMS=[];
+    if(mode==="absent"){delete w.Roads;return;}
+    const R=w.Roads;
+    R.ready=mode!=="off";R.off=mode==="off";R.error=mode==="error"?"not available":null;
+    R.groundHeight=()=>{graded++;return 17;};
+    R.clearInstances=(o,pad)=>{assert.equal(pad,.8);assert(o.count>0);clear++;};
+    R.whenReady=f=>{waits++;if(ready)f(R);};
+  });
+  const n=mounds.count;
+  assert(n>0);
+  assert.deepEqual([raw,graded,clear,waits],ready?[0,n*5,1,0]:[n*5,0,0,0],"one set of slope samples: "+mode);
+  const a=mounds.instanceMatrix.array;
+  for(let i=0;i<n;i++)assert(Math.abs(a[16*i+13]-(ready?17:12)-.035)<.0001);
+}
 console.log("PASS sliced builds, furniture lifetime, swaps, pickups, signs, banners, kerb clearance, boarding space and delayed pavement");
