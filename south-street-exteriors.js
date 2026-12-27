@@ -1186,6 +1186,25 @@ function hospitalPaving(Tm,line,laneLength,ground){
 }
 // Central outer ring of OSM relation 9741477. The 80 sign is on the old brick
 // end, overlooking the driveway to the two-storey glass lobby joining the new wing.
+// Store only the footprint on the building, never the facade writer or its arrays.
+const foyerEdges=[[3.32,4.58],[-2.26,2.44]];
+function foyerStops(rails,[x,z],[nx,nz]){
+  function at(px,pz,pad=0){
+    const d=(px-x)*nx+(pz-z)*nz;
+    if(d< -pad||d>rails[0][1]+pad)return false;
+    const u=(px-x)*nz-(pz-z)*nx;
+    for(const [side,end] of rails)if(d<end+pad&&Math.abs(u-side)<.28+pad)return true;
+    return false;
+  }
+  // A save in the new footprint can walk out in either direction.
+  const p=window.__g?.P;
+  if(!p||!at(p.x,p.z))return at;
+  let outside=false;
+  return (px,pz,pad)=>{
+    if(!outside)outside=!at(p.x,p.z);
+    return outside&&at(px,pz,pad);
+  };
+}
 function centralVetHospital(F,Tm,cleaned,unused,S){
   const P=activeBuilding().p,brick=P.slice(0,8).concat(P.slice(12)),lobby=P.slice(7,13);
   const fh=S.fh,base=gh(182.7,-689.5)+.08,roof=base+fh*3;
@@ -1256,7 +1275,10 @@ function centralVetHospital(F,Tm,cleaned,unused,S){
   const normal=outN(P[front],P[front+1],P),face=streetFacade(F,Tm,P[front],P[front+1],normal),wide=face.w;
   const mid=wide*.5,head=2.46,left=mid-1.65,right=mid+1.65;
   // A single grid, with no second set of painted bars through the opening.
-  face.slab(-.28,wide+.28,-.19,1.17,ceiling-.11,.46,TR.W);
+  face.slab(-.28,wide+.28,-.19,1.37,ceiling-.11,.46,TR.W);
+  // Folded metal fascia with a dark drip line. Keep the glazed corner visible.
+  face.slab(-.28,wide+.28,1.36,1.41,ceiling-.115,.048,TR.DG);
+  for(const u of [0,wide])face.slab(u-.084,u+.084,-.052,.18,floor-.21,lobbyH+.1,TR.LG);
   for(const [l,r,lo] of [[0,left,0],[right,wide,0],[left,right,head]])
     face.panel(l,r,floor+lo,lobbyH-lo,0,GLASS_START);
   for(let i=0;i<=6;i++){
@@ -1289,6 +1311,24 @@ function centralVetHospital(F,Tm,cleaned,unused,S){
   face.slab(left-.11,right+.11,-.08,1.10,floor+head,.45,TR.W);
   face.slab(left-.14,right+.14,-.08,1.12,floor+head+.45,.05,TR.LG);
   letterFace(F,"vet-emergency",face.at(mid,1.10),normal,floor+head+.04,3.35,.37);
+  // VMTH emergency department, exterior views 05 and 06. Rail lengths and
+  // spacing estimated from the doors. Leave the central walk to the desk open.
+  const rails=foyerEdges;
+  activeBuilding().postAt=foyerStops(rails,face.at(mid),normal);
+  for(const [side,end] of rails){
+    const x=mid+side,rightSide=side>0,rise=rightSide ? .14 : .09;
+    const foot=Math.min(floor-.3,gh(...face.at(x,end)),gh(...face.at(x)))-.19;
+    const seat=floor+rise,grip=floor+.94;
+    face.slab(x-.114,x+.114,.02,end,foot,seat-foot-.024,TR.LG);
+    face.slab(x-.135,x+.135,.02,end+.016,seat-.024,.05,TR.W);
+    face.slab(x-.031,x+.031,.028,end-.018,grip-.055,.06,TR.LG);
+    face.slab(x-.036,x+.036,.029,end-.019,grip+.005,.032,TR.BR);
+    const n=rightSide?28:12;
+    for(let j=0;j<=n;j++){
+      const thick=j%4===0,size=thick ? .044 : .021;
+      boxT(Tm,face.at(x,.07+(end-.14)*j/n),seat+.022,size,grip-seat-.075,size,ang(front),thick?TR.LG:TR.W,1,true);
+    }
+  }
   // Long, stepped roof plants identifiable in the overhead imagery. Span, height and clearances are approximate.
   for(const [x,z,w,h,d] of [[191.0,-688.4,4.55,1.25,8.7],[192.5,-681.0,4.55,.86,5.9],[195.1,-666.7,5.2,1.14,7.6]]){
     const ry=-.19;boxT(Tm,[x,z],roof+.02,w,h,d,ry,TR.LG);boxT(Tm,[x,z],roof+h,w+.17,.13,d+.17,ry,TR.W);

@@ -59,6 +59,11 @@ function inspect() {
   });
   const under=vestibule.at(vestibule.w*.5,-.79),shade=hit(centre,under,foot(under)+1,[0,1,0]);
   const doorClear=shade?shade.point.y-foot(under):0;
+  const rails=[[3.32,2.2],[-2.26,1.25]].map(([side,depth])=>{
+    const p=vestibule.at(vestibule.w*.5-side,-depth),y=foot(p);
+    const cap=hit(centre,p,y+1.8,[0,-1,0]);
+    return {solid:g.buildingAt(...p)===centre,height:(cap?.point.y??0)-y};
+  });
   const apron=[];
   for(let i=1;i<route.drive.length;i++){
     const a=route.drive[i-1],b=route.drive[i];
@@ -119,7 +124,7 @@ function inspect() {
   const absent=homes.filter(key=>!built.has(key));
   const northPath=[722.528,-128.94],insideNorth=[726.9,-128.94];
   const path922=!g.buildingAt(...northPath)&&g.buildingAt(...insideNorth)===byKey("922");
-  return {absent,doorSight,doorClear,path922,canopy,plaza,stairs,drive,apron,driveCover,ramp,trunks,thresholdGap,panel,headroom,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
+  return {absent,doorSight,doorClear,rails,path922,canopy,plaza,stairs,drive,apron,driveCover,ramp,trunks,thresholdGap,panel,headroom,vetBack:g.buildingAt(...vetBack)===vet,glassD,passage,pathWalk,column:g.buildingAt(...column)===ivi,door:g.buildingAt(...door)===ivi,
     lobbyHit,lobbyEntry:!g.buildingAt(...outside)&&g.buildingAt(...inside)===dorm,
     lg:!!lg&&laneReadable&&last&&!g.buildingAt(...last)&&network.length>2,inclines};
 }
@@ -146,6 +151,7 @@ function inspect() {
       assert.ok(m.lg,"942's access driveway is connected to the road graph and ends inside the open piloti");
       assert.ok(m.inclines.every(s=>Math.abs(s)<.13),"936's forecourt slopes gently to its parking road");
       assert.ok(m.doorSight.every(d=>d>1.15&&d<1.53)&&m.doorClear>2.22&&m.doorClear<2.82,"80 lobby glass and canopy line up with the map entrance");
+      assert.ok(m.rails.every(r=>r.solid&&r.height>.85&&r.height<1.29),"80 side rails rise from the driveway and block the drop");
       assert.ok(m.apron.every(p=>p.open&&p.lift>0&&p.lift<.18),"the hospital walk stays on the paved approach");
       assert.ok(m.driveCover>.015&&m.driveCover<.13,"the curved driveway covers the grass at the foot of the hill");
       assert.ok(m.ramp.every(p=>p.rise>.18&&p.rise<.45&&p.cross<.4),"no hollow or steep camber on the hospital drive");

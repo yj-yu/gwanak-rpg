@@ -6,10 +6,10 @@ const read=f=>fs.readFileSync(path.resolve(__dirname,"..",f),"utf8");
 const target={};new Function("window",read("building-geometry.js"))(target);
 const {acc,quad}=target.BuildingGeometry,south=read("south-street-exteriors.js"),zone=read("zone-south.js");
 const source=south.slice(south.indexOf("function hospitalPaving("),south.indexOf("function centralVetHospital("));
-const {pave,TR,trimUV}=new Function("quad",[
+const {pave,TR,trimUV,foyerEdges,foyerStops}=new Function("quad","window",[
   zone.match(/^const TR=.+/m)[0],zone.match(/^function trimUV.+/m)[0],
-  source,"return {pave:hospitalPaving,TR,trimUV};"
-].join("\n"))(quad);
+  source,"return {pave:hospitalPaving,TR,trimUV,foyerEdges,foyerStops};"
+].join("\n"))(quad,target);
 // Fine rows at both ends, coarser in the middle. Check both tile seams
 // around the white footway stripe, the camber and the width change.
 const line=[[0,0,0,4.4],[1,0,0,4.4],[2,0,0,4.4],[37,0,0,4.4],[38,0,0,3.6]];
@@ -42,4 +42,29 @@ for(let i=0;i<quads;i++){
   }
 }
 assert.equal(colors.size,4);
+// Rotate walk and collision into the actual vestibule's coordinate system.
+const {p}=require("../campus.json").b.find(b=>b.wingOf==="80");
+const [x,z]=p[10],[X,Z]=p[11],w=Math.hypot(X-x,Z-z),nx=(Z-z)/w,nz=(x-X)/w;
+const mid=[(X+x)/2,(Z+z)/2],at=(u,d)=>[mid[0]+u*nz+d*nx,mid[1]-u*nx+d*nz];
+const blocks=()=>foyerStops(foyerEdges,mid,[nx,nz]);
+const stop=blocks();
+for(const [side,end] of foyerEdges){
+  assert(stop(...at(side,.25)));
+  assert(stop(...at(side,end-.04)));
+  assert(!stop(...at(side,end+.25)));
+  assert(!stop(...at(side-.44,1)));
+  const [a,b]=at(side,1),player={x:a,z:b};target.__g={P:player};
+  const leave=blocks();
+  assert(!leave(a,b),"an old save can leave the rail");
+  [player.x,player.z]=at(0,2);
+  assert(leave(a,b),"the rail is solid after leaving");
+}
+for(let t=0;t<=100;t++){
+  assert(!stop(...at(-1.65+3.3*t/100,.64),.25),"sliding doors stay clear");
+  const path=target.BuildingGeometry.hospitalAccess.foyer;
+  for(let i=path.length-3;i<path.length;i++){
+    const a=path[i-1],b=path[i];
+    assert(!stop(a[0]+(b[0]-a[0])*t/100,a[1]+(b[1]-a[1])*t/100,.8));
+  }
+}
 console.log("PASS: hospital driveway",calls,"height samples for",quads*4,"pavement corners");
