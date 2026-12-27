@@ -35,9 +35,10 @@ const wrap=C=>class extends C{
 const THREE={...T,DataTexture:class extends T.DataTexture{
   constructor(...args){super(...args);atlas=this;maps++;}
 }};
+let checks=0;
 const W={THREE,__g:{B,D,scene:{},renderer:{},hAt(x,z){samples++;return ground(x,z);}}};
-new Function("window","location","navigator","performance","setTimeout","setInterval","Float32Array","Uint16Array","Uint32Array",src)(
-  W,{search:""},{userAgent:"Android"},{now:()=>samples*.025},fn=>queue.push(fn),fn=>tick=fn,wrap(Float32Array),wrap(Uint16Array),wrap(Uint32Array));
+new Function("window","location","navigator","performance","setTimeout","setInterval","Float32Array","Uint16Array","Uint32Array","Float64Array","count",src.replace("const pip=(x,z,p)=>{","const pip=(x,z,p)=>{count();"))(
+  W,{search:""},{userAgent:"Android"},{now:()=>samples*.025},fn=>queue.push(fn),fn=>tick=fn,wrap(Float32Array),wrap(Uint16Array),wrap(Uint32Array),wrap(Float64Array),()=>checks++);
 function turn(){
   for(let i=0;i<8;i++)tick();
   let steps=0;
@@ -55,14 +56,28 @@ for(let j=0;j<13;j++){
   if(j===5)B.splice(30,0,...saved);
   const prev=atlas,initial=prev?.image.data;
   const orig=initial&&new Uint16Array(initial);
-  const steps=turn();
-  assert(steps);
+  const before=checks,steps=turn();
+  if(j===0||j===3||j===5)assert(steps&&checks>before);
+  else assert.equal(checks,before,"a roof-only change should not rasterize footprints");
+  assert.equal(atlas.version,j+1);
   if(initial)assert.equal(Buffer.compare(Buffer.from(initial.buffer),Buffer.from(orig.buffer)),0);
   const ref=reference(),actual=atlas.image.data;
   assert.equal(Buffer.compare(Buffer.from(actual.buffer),Buffer.from(ref.buffer)),0,"wall-map pass "+j);
   used.add(actual.buffer);reads+=actual.length;
 }
 assert.equal(turn(),0);
-console.log({maps,bytes,buffers:used.size,samples,max,reads});
+const footprintChecks=checks;
+function compare(){
+  const v=atlas.version;
+  turn();
+  assert.equal(atlas.version,v+1);
+  assert.equal(Buffer.compare(Buffer.from(atlas.image.data.buffer),Buffer.from(reference().buffer)),0);
+}
+// A sum key misses this swap. A reference-only key misses the edited corner.
+B[50].top+=12;B[150].top-=12;compare();
+assert.equal(checks,footprintChecks);
+B[80].p[0][0]+=1.4;compare();
+assert(checks>footprintChecks);
+console.log({maps,bytes,buffers:used.size,samples,max,reads,footprintChecks});
 assert(max<=144);
-assert.equal(maps,1);assert.equal(used.size,2);assert(bytes<=8*w*h+320*1024);
+assert.equal(maps,1);assert.equal(used.size,2);assert(bytes<=8*w*h+840*1024);

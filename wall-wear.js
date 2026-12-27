@@ -24,7 +24,7 @@ function sharp(){return MOBILE||low()||T.__mobGuarded?1:2;}
 /* ── 땅과 두겁 높이 지도: R 땅, G 지붕 꼭대기(세계 높이 - 110). 건물 둘레만 채운다 ── */
 const EMPTY=-1000,BASE=110,CELL=3;
 const U={wwMap:{value:null},wwBox:{value:new T.Vector4(0,0,1/CELL,0)},wwAmt:{value:API.off?0:1}};
-const map={w:0,h:0,x:0,z:0,data:null,spare:null,cells:[],tex:null,key:"",busy:false};
+const map={w:0,h:0,x:0,z:0,data:null,spare:null,cells:[],tex:null,plan:null,busy:false};
 const pip=(x,z,p)=>{let s=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])s=!s;}return s;};
 function near(x,z,p,d){
   for(let i=0,j=p.length-1;i<p.length;j=i++){
@@ -38,11 +38,74 @@ function near(x,z,p,d){
   }
   return false;
 }
+// Most changes come from a building receiving its measured roof height.
+// Retain the cell spans in footprint order and the few competing roofs.
+// Coordinates can change in place, so object identity or a sum of heights
+// is not sufficient to validate the cached footprints.
+function shape(b){
+  const out=new Float64Array(4+b.p.length*2);
+  out.set(b.bb);
+  let j=4;
+  for(const p of b.p){out[j++]=p[0];out[j++]=p[1];}
+  return out;
+}
+function matches(B,plan){
+  if(!plan||B.length!==plan.roofs.length)return false;
+  for(let i=0;i<B.length;i++){
+    const b=B[i],a=plan.shapes[i];
+    if(b.p.length*2+4!==a.length)return false;
+    for(let j=0;j<4;j++)if(a[j]!==b.bb[j])return false;
+    let k=4;
+    for(const p of b.p)if(a[k++]!==p[0]||a[k++]!==p[1])return false;
+  }
+  return true;
+}
+function publish(data,plan){
+  if(!map.tex){
+    const tex=map.tex=new T.DataTexture(data,map.w,map.h,T.RGFormat,T.HalfFloatType);
+    tex.minFilter=tex.magFilter=T.NearestFilter;tex.generateMipmaps=false;
+    U.wwBox.value.set(map.x,map.z,1/CELL,1);U.wwMap.value=tex;
+  }else map.tex.image.data=data;
+  map.spare=map.data;map.data=data;map.plan=plan;map.busy=false;
+  map.tex.needsUpdate=true;
+}
+function refresh(B,plan){
+  if(B.every((b,i)=>b.top===plan.roofs[i]))return;
+  map.busy=true;
+  const roofs=B.map(b=>b.top),data=map.spare||new Uint16Array(map.data.length);
+  data.set(map.data);
+  const shared=plan.overlap.entries();
+  let b=0,k=0;
+  function step(){
+    const end=performance.now()+2;
+    let count=0;
+    for(;b<roofs.length;b++){
+      const stop=plan.ends[b];
+      if(roofs[b]===plan.roofs[b]){k=stop;continue;}
+      const value=T.DataUtils.toHalfFloat(roofs[b]-BASE);
+      for(;k<stop;k++){
+        if((++count&255)===0&&(count>=4096||performance.now()>=end)){setTimeout(step,16);return;}
+        const q=map.cells[k>>12][k&4095];
+        data[q*2+1]=value;
+      }
+    }
+    // Only the first footprint and later *interior* hits can own a cell.
+    for(const [q,ids] of shared){
+      let winner=roofs[ids[0]];
+      for(let j=1;j<ids.length;j++)if(roofs[ids[j]]>Math.fround(winner))winner=roofs[ids[j]];
+      data[q*2+1]=T.DataUtils.toHalfFloat(winner-BASE);
+      if((++count&255)===0&&(count>=4096||performance.now()>=end)){setTimeout(step,16);return;}
+    }
+    plan.roofs=roofs;
+    publish(data,plan);
+  }
+  step();
+}
 function raster(G){
   if(map.busy)return;
-  const live=G.B.filter(b=>b.p&&b.p.length>2&&b.bb&&isFinite(b.top));
-  const key=live.length+":"+live.reduce((s,b)=>s+b.top,0).toFixed(1);
-  if(key===map.key)return;
+  const live=G.B.filter(b=>b.p&&b.p.length>2&&b.bb&&isFinite(b.top)&&b.top>EMPTY);
+  if(matches(live,map.plan))return refresh(live,map.plan);
+  map.plan=null;
   map.busy=true;
   if(!map.data){
     const bd=(G.D&&G.D.bounds)||[-1150,-1110,975,1830];
@@ -56,6 +119,7 @@ function raster(G){
   const owner=new Uint32Array(data.buffer),empty=(map.empty*65537)>>>0;
   owner.fill(empty);
   const heights=live.map(b=>b.top);
+  const plan={roofs:heights,shapes:live.map(shape),ends:new Uint32Array(live.length),overlap:new Map()};
   let used=0,pixel=0;
   const gh=(window.Roads&&Roads.groundHeight&&!Roads.off)?Roads.groundHeight:G.hAt;
   // 넓은 건물에서도 프레임을 돌려준다. 마지막 칸 다음부터 이어야
@@ -84,13 +148,18 @@ function raster(G){
           if(!inside&&!near(x,z,b.p,reach))continue;
           const prev=owner[q];
           if(prev===empty){
-            if(heights[i]<=EMPTY)continue;
             const page=map.cells[used>>12]??=new Uint32Array(4096);
             page[used++&4095]=q;
             owner[q]=i+1;
-          }else if(inside&&heights[i]>Math.fround(heights[prev-1]))owner[q]=i+1;
+          }else if(inside){
+            let ids=plan.overlap.get(q);
+            if(!ids)plan.overlap.set(q,ids=[prev-1]);
+            ids.push(i);
+            if(heights[i]>Math.fround(heights[prev-1]))owner[q]=i+1;
+          }
           n++;
         }
+        plan.ends[i]=used;
         if(++i<live.length)bounds(live[i]);
       }
       // Reuse both the ground sample and the GPU allocation. Only walk
@@ -111,14 +180,8 @@ function raster(G){
         data[k+1]=T.DataUtils.toHalfFloat(heights[id-1]-BASE);
         cells++;
       }
-    }catch(e){API.error=String(e);map.busy=false;map.key=key;return;}
-    if(!map.tex){
-      const tex=map.tex=new T.DataTexture(data,map.w,map.h,T.RGFormat,T.HalfFloatType);
-      tex.minFilter=tex.magFilter=T.NearestFilter;tex.generateMipmaps=false;
-      U.wwBox.value.set(map.x,map.z,1/CELL,1);U.wwMap.value=tex;
-    }else map.tex.image.data=data;
-    map.spare=map.data;map.data=data;map.key=key;map.busy=false;
-    map.tex.needsUpdate=true;
+    }catch(e){API.error=String(e);map.busy=false;return;}
+    publish(data,plan);
     API.stats.texels=n;
   })();
 }
