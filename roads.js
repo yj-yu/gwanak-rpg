@@ -2474,7 +2474,17 @@ for(const t of TREES_){const tx=-t.uz,tz=t.ux;const pt=(a,b)=>[t.x+t.ux*a+tx*b,t
 function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0){
   if(!GP)return;
   const P=mesh.p,indices=mesh.i.slice(0,start),ground=[],shared=new Map(),streams=vertexArrays(mesh);
-  const base=i=>ground[i]??(ground[i]=height(P[i*3],P[i*3+2]));
+  // The height field stays fixed during each batch. Quantization chooses
+  // a cache slot only. Even opposite sides of a tiny seam must never alias.
+  const xs=new Float64Array(512).fill(NaN),zs=new Float64Array(512),ys=new Float64Array(512);
+  function sampleHeight(x,z){
+    const slot=((x*4271|0)*67^(z*4339|0)*131)&511;
+    if(xs[slot]===x&&zs[slot]===z)return ys[slot];
+    const y=height(x,z);
+    xs[slot]=x;zs[slot]=z;ys[slot]=y;
+    return y;
+  }
+  const base=i=>ground[i]??(ground[i]=sampleHeight(P[i*3],P[i*3+2]));
   function divide(a,b,t){
     if(a>b)return divide(b,a,1-t);
     const key=a*16777216+b;
@@ -2517,7 +2527,7 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0)
     if(cached!==undefined)return cached;
     // Independent terrain meshes can have different edge elevations. Query
     // the owning side of the seam, keeping each face's original pavement lift.
-    const delta=height(x+dx*1e-5,z+dz*1e-5)-base(i);
+    const delta=sampleHeight(x+dx*1e-5,z+dz*1e-5)-base(i);
     if(Math.abs(delta)<.0001){sides.set(key,i);return i;}
     const copy=P.length/3;
     for(const [arr,n] of streams)
@@ -2553,7 +2563,7 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0)
       const end=from+delta,max=Math.max(from,end)-1e-7;
       for(let line=Math.ceil(Math.min(from,end)+1e-7);line<max;line++){
         const t=(line-from)/delta;
-        if(Math.abs(height(x+t*dx,z+t*dz)-fromY-t*dy)>epsilon)return false;
+        if(Math.abs(sampleHeight(x+t*dx,z+t*dz)-fromY-t*dy)>epsilon)return false;
       }
     }
     return true;
@@ -2566,13 +2576,13 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0)
     const au=(ax-X0)/cw,av=(az-Z0)/ch,bu=(bx-X0)/cw,bv=(bz-Z0)/ch,cu=(cx-X0)/cw,cv=(cz-Z0)/ch;
     const det=(bx-ax)*(cz-az)-(bz-az)*(cx-ax);
     const ah=base(a),bh=base(b),chh=base(c);
-    if(seam&&Math.abs(height((ax+bx+cx)/3,(az+bz+cz)/3)-(ah+bh+chh)/3)>epsilon)return false;
+    if(seam&&Math.abs(sampleHeight((ax+bx+cx)/3,(az+bz+cz)/3)-(ah+bh+chh)/3)>epsilon)return false;
     if(Math.abs(det)>1e-7){
       const u1=Math.floor(Math.max(au,bu,cu)),v1=Math.floor(Math.max(av,bv,cv)),u0=Math.ceil(Math.min(au,bu,cu));
       for(let j=Math.ceil(Math.min(av,bv,cv));j<=v1;j++)for(let i=u0;i<=u1;i++){
         const x=X0+i*cw,z=Z0+j*ch,wb=((x-ax)*(cz-az)-(z-az)*(cx-ax))/det;
         const wc=((bx-ax)*(z-az)-(bz-az)*(x-ax))/det,wa=1-wb-wc;
-        if(wa>0&&wb>0&&wc>0&&Math.abs(height(x,z)-wa*ah-wb*bh-wc*chh)>epsilon)return false;
+        if(wa>0&&wb>0&&wc>0&&Math.abs(sampleHeight(x,z)-wa*ah-wb*bh-wc*chh)>epsilon)return false;
       }
     }
     return edge(ax,az,bx-ax,bz-az,ah,bh-ah,au,av,bu-au,bv-av,epsilon)&&
