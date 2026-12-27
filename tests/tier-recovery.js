@@ -41,9 +41,11 @@ const fs=require("node:fs"),path=require("node:path");
           const t=setTimeout(()=>fail(Error("missing restored event")),12000);
           canvas.addEventListener("webglcontextlost",()=>{
             if(!window.__gwCtxLost)fail(Error("renderer still active"));
+            // The guard appends its recovery listener on loss. Register last
+            // so the next loss cannot start before that listener has run.
+            canvas.addEventListener("webglcontextrestored",()=>{clearTimeout(t);done();},{once:true});
             setTimeout(()=>ext.restoreContext(),110);
           },{once:true});
-          canvas.addEventListener("webglcontextrestored",()=>{clearTimeout(t);done();},{once:true});
           ext.loseContext();
         });
         r.render(scene,camera);
