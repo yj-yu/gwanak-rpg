@@ -14,7 +14,7 @@ const still=()=>{const l=document.getElementById("loading");if(l&&!l.hidden||doc
 const API=window.DrawGate={off,still,begin(){},end(){},reset(){},stats:()=>({...ST,swapping:API._n?.()||0})},ST={in:0,held:0,late:0,compiled:0,swapped:0,maxBytes:0};if(off)return;
 const BYTES=window.__isMobile?2.5e6:6e6,base=T.Frustum.prototype.intersectsObject;
 let on=false,R=null,scene=null,cam=null,left=0,used=0,fresh=0,seen=new WeakSet(),progs=new WeakSet(),lists=new WeakMap(),want=new Map();
-T.Frustum.prototype.intersectsObject=function(o){return base.call(this,o)&&(!on||o.__gk===o.geometry&&o.__gm===o.material||admit(o));};
+T.Frustum.prototype.intersectsObject=function(o){if(!base.call(this,o))return false;const g=o.geometry;if(g)g.__seen=API._at||0;/* 마지막으로 보인 때(mem-diet.js 가 오래 안 보인 먼 것을 내린다) */return (!on||o.__gk===o.geometry&&o.__gm===o.material||admit(o));};
 const pass=o=>{o.__gk=o.geometry;o.__gm=o.material;return true;};
 function mine(o){const me=window.__g?.P?.obj;for(let p=o;p;p=p.parent){if(p===me||p.userData.nogate)return true;if(p===scene)return false;}return true;}// 주인공이거나 주 장면 밖이면 건드리지 않는다
 function maps(m){let l=lists.get(m);if(l&&l.v===m.version)return l;l=[];l.v=m.version;for(const k in m){const t=m[k];if(t&&t.isTexture)l.push(t);}if(m.uniforms)for(const k in m.uniforms){const t=m.uniforms[k]?.value;if(t&&t.isTexture)l.push(t);}lists.set(m,l);return l;}
@@ -64,6 +64,7 @@ function swap(target){
     if(now()-w.at>8000){swaps.delete(m);if(!w.go)m.version++;drop(w);continue;}// 화면 밖으로 나간 것은 다음에 그릴 때 바꾼다
     if(w.go)continue;if(w.p&&!w.fresh){const p=R.properties.get(w.p).currentProgram;if(!p||p.isReady()){w.go=true;m.version++;ST.swapped++;}continue;}
     if(busy++)break;drop(w);w.fresh=false;const p=Object.create(m);p._listeners=undefined;p.userData={...m.userData};w.p=p;try{compile([stand(w.o,p)],target);}catch(e){w.go=true;m.version++;}}}
+API.forget=g=>{seen.delete(g);};// 그림칩에서 내린 모양: 다시 보이면 나눠 들인다
 API.reset=()=>{known=new WeakMap();for(const [m,w] of swaps){if(!w.go)m.version++;}swaps.clear();pins.clear();seen=new WeakSet();progs=new WeakSet();want.clear();};
 addEventListener("webglcontextrestored",()=>API.reset(),true);
 })();

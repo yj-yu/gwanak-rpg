@@ -287,6 +287,13 @@ function pump(){
   try{for(;;){const j=jobs[0],s=j.next();if(s.done){jobs.shift();scanning=false;if(!jobs.length)break;}if(s.value==="wait"||performance.now()>API._until||s.value===undefined&&!API._boot)break;}}catch(e){console.warn("[static-batch]",e);jobs.shift();scanning=false;}
   gl.bindBuffer(COPY,null);busy=false;
 }
+/* 여럿이 나눠 쓰는 모양과 속성: 쓰는 쪽이 모두 묶음으로 넘어갔으면 원래 버퍼를 내린다. 하나라도 스스로 그리면 두어야 한다(위 sweep) */
+const gone=new WeakSet();function sweepShared(){
+  const on=new Map(),at=new Map();for(const r of meshes)if(r.on&&!r.dead&&r.o.geometry===r.g)on.set(r.g,(on.get(r.g)||0)+1);
+  const full=[];for(const [g,n] of on)if(n>=(uses.get(g)||1)){full.push(g);const S=new Set(Object.values(g.attributes));if(g.index)S.add(g.index);for(const a of S)at.set(a,(at.get(a)||0)+1);}
+  let n=0;for(const g of full){if(gone.has(g))continue;let ok=true;for(const a of [...Object.values(g.attributes),g.index])if(a&&(at.get(a)||0)<(owners.get(a)||1)){ok=false;break;}if(!ok)continue;gone.add(g);g.dispose();n++;}
+  API.shed=(API.shed||0)+n;}
+setInterval(()=>{if(root&&!jobs.length&&!trash.length&&(window.DrawGate?.still?.()??true))sweepShared();},4000);
 API.scan=()=>{if(root&&!scanning){scanning=true;jobs.push(scan());}};
 /* 로딩 화면 뒤에서 한꺼번에 묶는다(index.html settle). 본 장면을 아직 그리지 않으므로 자리 살피기도 직접 돌린다. 끝났으면 true */
 let pass=0;API.finish=()=>{if(!root||API.off)return true;if(jobs.length)return false;if(pass<3){pass++;G.scene.updateMatrixWorld();API.scan();return false;}G.camera.updateMatrixWorld();frame=1;for(let i=0;i<8;i++)tick();const t=performance.now();while(trash.length&&performance.now()-t<25)sweep();return !trash.length;};
