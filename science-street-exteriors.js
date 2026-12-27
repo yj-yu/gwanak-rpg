@@ -437,7 +437,7 @@ SPEC["139-1"]=(A,b,P)=>{
   return {top:top+.65,fl:nf,r};};
 
 /* 142동 약학관5: 주황 벽돌과 꺾이는 현관 옆 파란 142동 판 */
-SPEC["142"]=(A,b,P)=>{const M=frame(P);const ls=lowSide(M);const FH=4.81,nf=5;
+SPEC["142"]=(A,b,P)=>{const M=frame(P);const FH=4.81,nf=5;
   const south=streetFace(P,[-.16,.99]),north=streetFace(P,[.16,-.99]);
   const r=slab(A,P,{nf,FH,seed:142,M,skip:e=>e.i===south.i||e.i===north.i,tile:c=>c.f<0?TL.OBX:(c.e.L<6?TL.OBX:TL.OB)});const YT=r.Y+nf*FH;capParapet(A,P,YT,0.7,TL.OBX,W1,TL.WHITE);
   for(const gable of [south,north])for(let f=0;f<nf;f++){
@@ -449,8 +449,13 @@ SPEC["142"]=(A,b,P)=>{const M=frame(P);const ls=lowSide(M);const FH=4.81,nf=5;
     }
   }
   // RetainingWalls owns the stone edge, guard rail and open driveway.
-  const face=streetFace(P,M.ay.map(n=>n*ls));
-  CampusInscriptions.place(A,"142-entry",face.point(.62,.08),face.n,r.Y+FH-.24,1.70,.62);canopy(A,M,M.len*0.2,ls,r.Y+2.7,3,1.4,false);
+  // The wing is L-shaped. The low side of the bounding rectangle is in the road.
+  if(A.accessDoor){
+    const {position,normal,base,angle}=A.accessDoor;
+    box(A,position(0,.69),base+2.79,3.32,.38,1.48,angle,TL.WHITE);
+    box(A,position(0,.73),base+3.17,3.44,.055,1.56,angle,TL.DARK);
+    CampusInscriptions.place(A,"142-entry",position(0,1.435),normal,base+2.80,1.12,.36);
+  }
   penthouse(A,M,0,0,YT+0.15,5,2.6,4,TL.OBX);
   return {top:YT+0.85,fl:nf,r};};
 /* 141동 약학관4: 베이지 타일 3층 작은 동, 둥근 지붕 박공(흰 아치 테) */

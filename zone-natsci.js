@@ -488,6 +488,8 @@ function sculptScienceCell(A,pa,pc,n,yb,yTop,y0,FH,t,nid,f,tint,shade,layout) {
 // Entry coordinates are taken from the Seoul wheelchair-access survey.
 // Widths, sidelights and lettering are those visible in the individual records.
 const scienceEntries={
+  // 142동은 주차면과 도보 도착점에서 직교 투영한 추정치. 실측 입구 목록에서 제외한다.
+  "142":{p:[232.69,583.15],width:2.70,height:2.69,posts:[.18,.50,.82],frame:TL.DARK,estimated:true},
   // 69동은 기존 실내 진입점이 있는 북쪽 들여쌓은 벽과 서울대 사진 2614의 유리문.
   "69":{p:[147.86,501.32],width:2.94,height:2.78,posts:[.15,.5,.85],frame:TL.DARK},
   "18":{p:[149.33,580.20],width:4.75,height:2.83,posts:[.18,.50,.82],frame:TL.DARK},
@@ -510,7 +512,8 @@ function surveyedScienceDoor(id,P){
     const q=[a[0]+tangent[0]*u,a[1]+tangent[1]*u],distance=Math.hypot(q[0]-spec.p[0],q[1]-spec.p[1]);
     if(best&&best.distance<=distance)continue;
     const position=(x,z)=>[q[0]+x*tangent[0]+z*normal[0],q[1]+x*tangent[1]+z*normal[1]];
-    const base=gh(...position(0,.65))+.075+(spec.steps||0)*.15;
+    const deck=id==="142"&&window.RetainingWalls?.SITES?.find(s=>s.id==="142-parking");
+    const base=deck?deck.lv(q[0])+.064:gh(...position(0,.65))+.075+(spec.steps||0)*.15;
     best={...spec,id,position,base,normal,tangent,q,distance,angle:Math.atan2(tangent[1],tangent[0])};
   }
   return best;
@@ -552,6 +555,7 @@ function scienceDoorLeaves(A,d){
   }
   boxAt(0,.21,y-.12,w+.17,.12,1.01,TL.STONE);
   for(let i=0;i<(d.steps||0);i++)boxAt(0,.85+i*.31,y-.15*(i+2),w+.21,.16,.32,TL.STONE);
+  if(d.estimated)return;
   if(!API.surveyDoors)API.surveyDoors={};
   API.surveyDoors[d.id]={position:d.q,normal:d.normal,height:y};
 }

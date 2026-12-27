@@ -52,13 +52,26 @@ const {chromium} = require("playwright");
         const top=hit(g.BYDONG.get("142"),p,y+3,-1);
         if(top!=null&&top-y>.16)entrance.push([i,top-y]);
       }
-      return {models,entrance,plant:g.B.some(b=>b.mesh&&ZoneSouth.keyOf(b)==="68"),tunnel,wingSolid,steps,paths,
+      // The canopy, number plate and door belong together over the paved landing.
+      const hall=g.BYDONG.get("142"),stop=[231.05914,582.88517],sy=g.standingHeight(...stop);
+      const plaque=hall.mesh.getObjectByName("campus-inscriptions")?.userData.inscriptions?.find(a=>a.id==="142-entry");
+      const face=new THREE.Raycaster(new THREE.Vector3(stop[0],sy+1.65,stop[1]),new THREE.Vector3(.987,0,.161).normalize(),0,3);
+      const old=[218.54,581.3],fy=g.standingHeight(...old);
+      const portal={overLane:hit(hall,old,fy+.4,1)??null,
+        headroom:hit(hall,[231.65,582.96],sy+.4,1)-sy,
+        glazing:face.intersectObject(hall.mesh,false)[0]?.distance,
+        sign:plaque&&[Math.hypot(plaque.c[0]-stop[0],plaque.c[1]-stop[1]),plaque.y-sy,plaque.n[0]]};
+      return {portal,models,entrance,plant:g.B.some(b=>b.mesh&&ZoneSouth.keyOf(b)==="68"),tunnel,wingSolid,steps,paths,
         classrooms:[lab.fl,g.BYDONG.get("25").fl],error:ZoneNatsci.error};
     });
     console.log(JSON.stringify(result));
     assert.ok(!result.error && Object.values(result.models).every(n=>n>0) && result.plant);
     assert.deepEqual(result.classrooms,[4,4]);
     assert.deepEqual(result.entrance,[],"142 driveway must not have a second stone wall");
+    const {overLane,headroom,glazing,sign}=result.portal;
+    assert.equal(overLane,null,"no floating canopy in the road");
+    assert.ok(headroom>2.72&&headroom<2.98&&glazing>1.72&&glazing<1.91,"door pocket and shelter at the walk destination");
+    assert.ok(sign&&sign[0]<.4&&sign[1]>headroom&&sign[1]<headroom+.2&&sign[2]<-.95,"plate faces the arrival");
     assert.ok(result.tunnel.every(p=>p.clear && p.headroom>1.85) && result.wingSolid,"23 passage and adjacent wing");
     assert.ok(result.steps.every(p=>p.clear && p.error<.08) && result.steps.at(-1).y-result.steps[0].y>2,"141 stair standing and mesh heights");
     assert.deepEqual(result.paths.map(p=>p?.type),["pedestrian","service"]);
