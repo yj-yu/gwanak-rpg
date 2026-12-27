@@ -113,9 +113,31 @@ function touch(t){let r=recOf.get(t);if(!r){r={t:new WeakRef(t),n:0,at:0,tex:nul
   // 압축한 뒤에 새 그림이 온다: 자리를 원래 형식으로 되돌려 둔다
   if(r.tex&&window.TexPack?.packed.has(r.tex)&&gl&&!gl.isContextLost()){const c=t.source?.data;if(c&&held.has(c))thaw(c,"redraw");guarded(()=>TexPack.unpack(r.tex));r.busy=r.n>3;}}
 const live=o=>o&&typeof o==="object";
-function lazy(o,key,ref,make,back,save){// o[key] 를 놓고, 읽으면 되살린다. 다른 곳이 아직 들고 있으면 바로 그것을 준다
-  const put=v=>Object.defineProperty(o,key,{configurable:true,enumerable:true,writable:true,value:v});
-  Object.defineProperty(o,key,{configurable:true,enumerable:true,set:v=>{back.drop();put(v);back.gone?.();},get(){let v=ref.deref();if(!v&&gl.isContextLost())return save.blank();if(!v){ST.wake++;note("source");v=make();}put(v);back.drop();back.gone?.();return v;}});const d=back.drop;reg?.register(o,()=>d());lazies.add({o:new WeakRef(o),key,ref,save});}
+// The finalizer must not close over the object whose accessor it releases.
+function textureRelease(job,back){
+  return ()=>{if(lazies.delete(job)){back.drop();back.gone?.();}};
+}
+function lazy(o,key,ref,make,back,save){
+  const job={o:new WeakRef(o),key,ref,save},release=textureRelease(job,back);
+  function put(value){
+    Object.defineProperty(o,key,{configurable:true,enumerable:true,writable:true,value});
+    reg?.unregister(job);release();
+  }
+  function read(){
+    let v=ref.deref();
+    if(!v&&gl.isContextLost())return save.blank();
+    if(!v){ST.wake++;note("source");v=make();}
+    put(v);return v;
+  }
+  Object.defineProperty(o,key,{configurable:true,enumerable:true,set:put,get:read});
+  job.read=new WeakRef(read);job.release=release;lazies.add(job);reg?.register(o,release,job);
+}
+function isCurrentSource(o,q){
+  if(!lazies.has(q))return false;
+  const read=q.read.deref();
+  if(read&&o&&Object.getOwnPropertyDescriptor(o,q.key)?.get===read)return true;
+  reg?.unregister(q);q.release();return false;
+}
 /* 원본을 놓기 전에 백업부터 적는다. 적는 사이에 그림이 바뀌면 그만둔다 */
 function letGo(r,t,tex,a){
   const d=t.source?.data;if(!live(d)||Array.isArray(d)||r.busy||(r.hot||0)>2||r.n>4||t.premultiplyAlpha)return;
@@ -206,7 +228,18 @@ async function refill(cv){
   // 캔버스와 그림
   if(V.db)try{const load=k=>req(V.db.transaction("g").objectStore("g").get(k));
     for(const w of pics){const c=w.deref(),h=c&&held.get(c);if(!h||!h.key)continue;const v=await load(h.key);if(!v||v.length!==h.w*h.h*4){V.bad++;continue;}if(held.get(c)!==h)continue;h.back=v;thaw(c,"restore");h.b.rec.hot=0;V.back++;}pics.clear();
-    for(const q of lazies){const o=q.o.deref(),d=o&&Object.getOwnPropertyDescriptor(o,q.key);if(!d?.get)continue;let v=q.ref.deref();if(!v){const p=await load(q.save.key);if(!p){V.bad++;continue;}v=q.save.put(p);}if(Object.getOwnPropertyDescriptor(o,q.key)?.get){o[q.key]=v;V.back++;}}lazies.clear();
+    for(const q of lazies){
+      const o=q.o.deref();
+      if(!isCurrentSource(o,q))continue;
+      let v=q.ref.deref();
+      if(!v){
+        const p=await load(q.save.key);
+        if(!isCurrentSource(o,q))continue;
+        if(!p){V.bad++;continue;}
+        v=q.save.put(p);
+      }
+      o[q.key]=v;V.back++;
+    }
   }catch(e){V.err=String(e);V.bad++;}
   for(const r of recs){r.done=false;r.tex=null;r.at=now();}
   if(V.bad)window.BlackBox?.note("error","geometry backup "+V.bad+" "+(V.err||""));
