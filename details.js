@@ -56,6 +56,25 @@ function kickGround(G){
   };
   return pose;
 }
+// The detailed wooden pot reaches .56 m at its corners. Test the rim too,
+// since a clear centre can hide a kerb, a lane edge or a wall.
+function potFooting(G,x,z){
+  const R=window.Roads,H=G.standingHeight,h=H(x,z);
+  if(G.buildingAt(x,z,.68)||R?.isSidewalk?.(x,z))return false;
+  if(R?.isRoad&&(R.isRoad(x+1.3,z)||R.isRoad(x-1.3,z)||R.isRoad(x,z+1.3)||R.isRoad(x,z-1.3)))return false;
+  const dx=(H(x+.5,z)-H(x-.5,z)),dz=(H(x,z+.5)-H(x,z-.5));
+  if(dx*dx+dz*dz>.18*.18)return false;
+  function clear(u,v){
+    return !R?.isRoad?.(u,v)&&!R?.isParkingApron?.(u,v)&&!R?.isCrosswalk?.(u,v)&&
+      !R?.isSidewalk?.(u,v)&&!G.buildingAt(u,v,0)&&Math.abs(H(u,v)-h-(u-x)*dx-(v-z)*dz)<.022;
+  }
+  if(!(clear(x+.57,z)&&clear(x-.57,z)&&clear(x,z+.57)&&clear(x,z-.57)&&
+    clear(x+.4,z+.4)&&clear(x-.4,z+.4)&&clear(x+.4,z-.4)&&clear(x-.4,z-.4)&&
+    clear(x,z+.45)&&clear(x,z-.45)))return false;
+  if(R?.nearAsphalt&&(R.nearAsphalt(x+.4,z+.4)||R.nearAsphalt(x+.4,z-.4)||
+    R.nearAsphalt(x-.4,z+.4)||R.nearAsphalt(x-.4,z-.4)))return false;
+  return [-Math.atan(dz),Math.atan(dx/Math.sqrt(1+dz*dz))];
+}
 function* run(A,G){
 const T=THREE,L=A._lib,{part,merge,box,cyl,ICO,CONE,MAT}=L;L.setSeed(8080);const rnd=L.rnd,pick=L.pick;const scene=G.scene,route=A._route;
 const M=new T.Matrix4(),Q=new T.Quaternion(),Y=new T.Vector3(0,1,0),V=new T.Vector3(),ONE=new T.Vector3(1,1,1);
@@ -300,8 +319,30 @@ yield;
     const yaw=rnd()*6,seat=SP.bench?.find(q=>q[3]===i);
     if(seat)P3.push([seat[0],seat[1],yaw,window.StreetProps ? .462 : .48]);
   });
-  yield* settle(P1,.47);yield* settle(P2,.66);
-  stats.pot=inst(pot,P1);
+  const fits=A.potFooting=potFooting.bind(null,G);
+  const pots=new T.InstancedMesh(pot,MAT,Math.max(1,P1.length)),angle=new T.Euler();
+  let count=0;
+  for(const q of P1){
+    yield;
+    let tilt;
+    const ok=(x,z)=>tilt=fits(x,z);
+    let p=place(q[0],q[1],.58,ok);
+    if(!p&&A.propSites){
+      yield;
+      p=place(q[0]+.7,q[1]+.7,.58,ok);
+    }
+    if(!A.propSites&&p&&!ok(p[0],p[1]))continue;
+    if(!p)continue;
+    const [x,z]=p;
+    angle.set(tilt[0],0,tilt[1]);
+    pots.setMatrixAt(count++,M.makeRotationFromEuler(angle).setPosition(x,G.standingHeight(x,z),z));
+  }
+  stats.pot=pots.count=count;
+  if(count){
+    pots.name="detail-pots";pots.userData.__pfDone=1;
+    pots.castShadow=pots.receiveShadow=true;scene.add(pots);
+  }
+  yield* settle(P2,.66);
   // The stack extends further left than right. Fit both load-bearing boxes
   // on a single plane, keeping the search point at the centre of the stack.
   const stacks=new T.InstancedMesh(boxes,MAT,Math.max(1,P2.length));

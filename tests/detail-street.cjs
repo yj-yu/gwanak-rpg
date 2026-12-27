@@ -139,6 +139,65 @@ check({});check({late:true});check({late:true,fallback:true});
   }
   assert(posts>=5&&hydrants>=1,"keep the rest of the row");
 }
+// Door pots can be clear at their centre while a foot rests on a raised curb.
+{
+  const {G,A,R}=scene({custom(A,G,R){
+    const d=(x,z)=>({x,z,nx:0,nz:1,c:[x,z],name:"entrance"});
+    G.LECTS=[d(10,20),d(50,60)];
+    G.standingHeight=(x,z)=>30+(x<20&&z>21.93&&z<22.15?.17:0);
+    R.isRoad=(x,z)=>x>51.8&&x<52.7&&z>62&&z<62.12;
+  }});
+  const im=G.scene.children.find(o=>o.isInstancedMesh&&o.geometry.attributes.position.count===792);
+  assert.equal(im?.count,4,"both sides of each entrance");
+  const p=im.geometry.attributes.position,m=new T.Matrix4(),v=new T.Vector3();
+  for(let i=0;i<im.count;i++){
+    im.getMatrixAt(i,m);
+    for(let j=0;j<p.count;j++){
+      v.fromBufferAttribute(p,j).applyMatrix4(m);
+      if(p.getY(j)<.005)assert(Math.abs(v.y-G.standingHeight(v.x,v.z))<.05,"pot base crosses a curb");
+      assert(!R.isRoad(v.x,v.z),"pot reaches traffic");
+    }
+  }
+  assert.equal(im.name,"detail-pots");assert(im.userData.__pfDone);
+}
+// The kit can move the model away from its original mark. Use the final
+// plane for the replacement and keep the temporary model until the swap.
+{
+  const {G,A,R}=scene({custom(A,G,R){
+    G.LECTS=[{x:37,z:63,nx:0,nz:1,c:[37,63],name:"entrance"}];
+    G.standingHeight=(x,z)=>20+.12*x-.08*z;
+  }});
+  const im=G.scene.children.find(o=>o.name==="detail-pots"),m=new T.Matrix4(),v=new T.Vector3();
+  assert.equal(im?.count,2,"retain sloping sites");
+  for(let i=0;i<im.count;i++){
+    im.getMatrixAt(i,m);
+    const p=im.geometry.attributes.position;
+    for(let j=0;j<p.count;j++)if(p.getY(j)<.005){
+      v.fromBufferAttribute(p,j).applyMatrix4(m);
+      assert(Math.abs(v.y-G.standingHeight(v.x,v.z))<.001,"temporary base follows the slope");
+    }
+  }
+  R.nearAsphalt=(x,z)=>x>32&&x<33&&z>35&&z<36;
+  assert.equal(A.potFooting(32,35),false,"outer corner touches the asphalt");
+  const src=read("kit-yard.js"),start=src.indexOf("  const pots=child("),end=src.indexOf("  for(const q of S.board",start);
+  assert(start>0&&end>start);
+  const make=new Function("A","im","H","seat","planter","flip",
+    "const child=id=>id===im.name?im:null,WALL={near:()=>null},pick=()=> 'wood',veil=o=>o.visible=false;"+
+    "return (function*(){let n=0;"+src.slice(start,end)+"})();");
+  const parts=[],swaps=[];
+  G.standingHeight=(x,z)=>20-.07*x+.04*z;
+  const job=make(A,im,G.standingHeight,(x,z,r,o)=>{
+    const site=[x+1,z+1];
+    assert(o.fit(...site));return site;
+  },(...args)=>parts.push(args),f=>swaps.push(f));
+  while(!job.next().done){}
+  assert.equal(parts.length,im.count);assert(im.visible);assert.equal(swaps.length,1);
+  for(const [x,y,z,a,k,p,o] of parts){
+    assert.deepEqual(o.tilt,A.potFooting(x,z));
+    assert(Math.abs(y-G.standingHeight(x,z)+.0225)<1e-6);
+  }
+  swaps[0]();assert(!im.visible);
+}
 // The small parcel protrudes .625 m to one side of the stack.
 {
   const {G,A}=scene({custom(A,G,R){

@@ -190,11 +190,11 @@ API.set=(k,x,z,a,o)=>{if(SET[k])SET[k](x,z,a,o);};
 // 종이 묶음 넷을 한 판 안에서는 겹치지 않게 돌려 붙인다. 가끔 빈 칸
 function papers(at,cx,w,y,dz,a,h,from,bare){const n=max(1,Math.round(w/.98)),s=min(1,(w-.04)/(n*1.05)),step=h<.5?1:3;for(let i=0;i<n;i++){const k=(floor(h*97)+(i+from)*step)%4,r=hash(cx*10+i,h*50,3);if(bare||r<.1)continue;const [p,q]=at(cx+(i-(n-1)/2)*1.05*s+(r-.5)*.05,dz);put("papers-"+k,p,y+(1-s)*.5+(r-.5)*.03,q,{yaw:a,s:s*(.96+r*.04),wall:1});}}
 function planter(x,y,z,a,k,p,o={}){LOG?.placed.push(["planter",x,z,a,o]);const h=hash(x,z,12);k=k||pick(["wood","round","conc","mobile"],h);p=p||(h*7%1<.5?"ball":"bloom");const L=k==="round"?.8:o.L||{wood:.66,conc:1.2,mobile:1.2}[k],soil={wood:.55,conc:.40,round:.45,mobile:.54}[k],at=loc(x,z,a);
-  put("planter-"+k,x,y,z,k==="round"?{yaw:a,c:o.c??pick([0x8f5f45,0x6f7376,0xb7b1a5],h*5%1)}:{yaw:a,size:[L,1,1],c:o.c});
+  put("planter-"+k,x,y,z,k==="round"?{yaw:a,tilt:o.tilt,c:o.c??pick([0x8f5f45,0x6f7376,0xb7b1a5],h*5%1)}:{yaw:a,tilt:o.tilt,size:[L,1,1],c:o.c});
   const n=k==="round"?1:max(1,Math.round(L/(p==="ball"?.58:.42))),R=k==="round"?1.12:k==="mobile"||k==="conc"?.72:.9;
-  for(let i=0;i<n;i++){const j=hash(x+i,z,13),[u,v]=at((i-(n-1)/2)*L/n,0);const q={yaw:j*6.28,s:R*(.92+j*.16)*(o.s||1)};
-    if(p==="bloom"){const c=floor(h*31+i*(h<.5?1:0))%4;q.c=BLOOM[SEA][c];const b=B[OWN["plant-bloom"]],id=put("plant-bloom",u,y+soil,v,q);if(id>=0)BEDS.push([b,id,u,y+soil,v,q,c]);}
-    else put(p==="grass"?"plant-grass":"plant-ball",u,y+soil-(p==="ball"?.03:0),v,q);}}
+  for(let i=0;i<n;i++){const j=hash(x+i,z,13),[u,v]=at((i-(n-1)/2)*L/n,0);const bed=y+soil+(o.tilt?H(u,v)-H(x,z):0);const q={yaw:j*6.28,s:R*(.92+j*.16)*(o.s||1)};
+    if(p==="bloom"){const c=floor(h*31+i*(h<.5?1:0))%4;q.c=BLOOM[SEA][c];const b=B[OWN["plant-bloom"]],id=put("plant-bloom",u,bed,v,q);if(id>=0)BEDS.push([b,id,u,bed,v,q,c]);}
+    else put(p==="grass"?"plant-grass":"plant-ball",u,bed-(p==="ball"?.03:0),v,q);}}
 
 /* 탈것. tilt 는 땅 기울기에 받침대로 기운 만큼을 더한다: 축(yaw 방향)을 두고 phi 만큼 */
 const roll=(t,a,phi)=>[t[0]+phi*sin(a),t[1]+phi*cos(a)];
@@ -386,7 +386,23 @@ function* swapAssets(){
     }
     flip(()=>{moveSpots(next);shades.forEach(veil);});
   }
-  const pots=loose.find(o=>like(o,.9,1.2));if(pots){const e=pots.instanceMatrix.array;for(let i=0;i<pots.count;i++){const x=e[i*16+12],z=e[i*16+14],s=seat(x,z,.42,{raw:true}),w=WALL.near(x,z,6);if(s&&!bad(s[0],s[1],.2))planter(s[0],H(s[0],s[1]),s[1],w?atan2(s[0]-w.x,s[1]-w.z):0,pick(["round","wood","round","conc"],w?hash(w.o.c[0],w.o.c[1],14):.5),(w?hash(w.o.c[0],w.o.c[1],15):.5)<.6?"ball":"bloom",{L:.9});n++;yield;}flip(()=>veil(pots));}
+  const pots=child("detail-pots")||loose.find(o=>like(o,.9,1.2));
+  if(pots){
+    const e=pots.instanceMatrix.array;
+    let tilt;
+    const options={fit:A.potFooting&&((x,z)=>tilt=A.potFooting(x,z))};
+    for(let i=0;i<pots.count;i++){
+      const x=e[i*16+12],z=e[i*16+14],s=seat(x,z,.57,options),w=WALL.near(x,z,6);
+      if(s){
+        const kind=pick(["round","wood","round","conc"],w?hash(w.o.c[0],w.o.c[1],14):.5);
+        // The distant wood mesh skips its 4.5 cm feet. Split the gap between levels.
+        planter(s[0],H(s[0],s[1])-(kind==="wood"?.0225:0),s[1],w?atan2(s[0]-w.x,s[1]-w.z):0,kind,
+          (w?hash(w.o.c[0],w.o.c[1],15):.5)<.6?"ball":"bloom",{L:.9,tilt});
+      }
+      n++;yield;
+    }
+    flip(()=>veil(pots));
+  }
   for(const q of S.board||[]){const g=G.scene.children.find(o=>o.isGroup&&o.children.length===2&&abs(o.position.x-q[0])<.01&&abs(o.position.z-q[1])<.01);if(!g)continue;const s=seat(q[0],q[1],1.25);if(s){q[0]=s[0];q[1]=s[1];SET.board(s[0],s[1],g.rotation.y,{L:2.6});}else q[0]=q[1]=1e6;flip(()=>{g.visible=false;});n++;yield;}
   done("details",n);
 }
