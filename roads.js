@@ -2465,6 +2465,16 @@ for(const [x,z,scale] of [[229,-180.4,1.75],[237.3,-179.5,1.42],[245.5,-175.7,1.
   [254.4,-170.8,1.79],[223.7,-162.1,1.85],[240.9,-182.1,.76],[248.4,-176.8,.83],[251.1,-175.2,.82]]){
   TREES_.push({x,z,y:gH(x,z),ux:.88,uz:.48,scale});
 }
+// Filter before making the pits. Keep the order used for seasonal colours.
+function clearTreeBase(x,z){
+  const n=nearestSample(x,z,14);
+  return !n||n.d>=n.a.h+.35;
+}
+{
+  let kept=0;
+  for(const t of TREES_)if(clearTreeBase(t.x,t.z))TREES_[kept++]=t;
+  TREES_.length=kept;
+}
 for(const t of TREES_){const tx=-t.uz,tz=t.ux;const pt=(a,b)=>[t.x+t.ux*a+tx*b,t.z+t.uz*a+tz*b];const cs=[[-0.6,-0.6],[0.6,-0.6],[0.6,0.6],[-0.6,0.6]].map(([a,b])=>{const p=pt(a,b);return CRB.v(p[0],t.y+0.006,p[1],0,1,0,0,0,0.3,0.27,0.24);});CRB.quad(cs[0],cs[1],cs[2],cs[3],UP);
   const ci=[[-0.45,-0.45],[0.45,-0.45],[0.45,0.45],[-0.45,0.45]].map(([a,b])=>{const p=pt(a,b);return CRB.v(p[0],t.y+0.01,p[1],0,1,0,0,0,0.2,0.17,0.13);});CRB.quad(ci[0],ci[1],ci[2],ci[3],UP);}
 
@@ -2769,7 +2779,7 @@ for(const p of [[[268.1,620.3],[292,623.9],[293,617.7],[269,614.1]],
     box(CRB,x,gH(x,z)+.075,z,length/pieces,.15,.16,angle,[.51,.50,.47]);
   }
   for(const [x,z,scale] of [[323.0,660.5,.72],[327,661.1,.30],[334.5,661.4,.57],[337.7,662.1,.28]])
-    TREES_.push({x,z,y:gH(x,z),ux:1,uz:0,scale});
+    if(clearTreeBase(x,z))TREES_.push({x,z,y:gH(x,z),ux:1,uz:0,scale});
 }
 
 
@@ -3094,8 +3104,6 @@ wetTick();API._visTimer=setInterval(wetTick,400);
 // 보행 신호: 게임 속 40초 주기로 초록/빨강
 if(lr&&lg){const dimR=new T.Color("#3a1512"),dimG=new T.Color("#123a1d"),onR=new T.Color("#ff3b2f"),onG=new T.Color("#2fe06a");lr.onBeforeRender=()=>{const t=(G.t||0)*60;const ph=(t%40)<18;const blink=(t%40)>14&&(t%40)<18&&(Math.floor(performance.now()/300)%2);mG.color.copy(ph&&!blink?onG:dimG);mR.color.copy(ph?dimR:onR);};}
 // 가로수(간단한 느티나무꼴, 렌더 품질 스레드가 Roads.treeSpots()로 바꿔 그릴 수 있음)
-// 길 폭이나 선을 답사로 고친 뒤 찻길 안에 들게 된 나무는 뺀다
-for(let i=TREES_.length-1;i>=0;i--){const t=TREES_[i],n=nearestSample(t.x,t.z,14);if(n&&n.d<n.a.h+.35)TREES_.splice(i,1);}
 if(TREES_.length&&qs.get("roadtrees")!=="0"){const tg=new T.CylinderGeometry(0.13,0.2,2.6,5,1,true);tg.translate(0,1.3,0);const cg=WoodlandTrees.geometry("broad",5.8,4.2);
   const tr=new T.InstancedMesh(tg,new T.MeshLambertMaterial({color:"#5d4634"}),TREES_.length),cn=new T.InstancedMesh(cg,new T.MeshLambertMaterial({color:"#ffffff",flatShading:true}),TREES_.length);
   const o3=new T.Object3D(),col=new T.Color();let sd=77;const rr=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
