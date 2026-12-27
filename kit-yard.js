@@ -364,7 +364,7 @@ function* approach(){
   if(C?.young)for(const [x,z] of C.young()){SET.stake(x,z,hash(x,z)*6.28);mark(x,z,.8);done("drive",1);yield;}
   flip(()=>veil(old));
 }
-function* grates(){let n=0;for(const [x,z] of R.treeSpots?.()||[]){if(++n%4===0)yield;if(!R.isSidewalk(x,z))continue;const p=PATH.near(x,z,9);SET.grate(x,z,p?atan2(-p.tz,p.tx):0);mark(x,z,.62);}}
+function* grates(){let n=0;for(const [x,z] of R.treeSpots?.("grate")||[]){if(++n%4===0)yield;if(!R.isSidewalk(x,z))continue;const p=PATH.near(x,z,9);SET.grate(x,z,p?atan2(-p.tz,p.tx):0);mark(x,z,.62);}}
 
 /* ───────── 2) 늘리기: 미리 골라 둔 자리 ───────── */
 const SIZE={bench:.9,ring:1.2,board:1.3,bigBoard:1.4,sign:.75,map:1.5,aframe:.4,bin:.3,sort:.85,wheel:.9,ash:.25,vend:.6,lockers:1.6,book:.5,post:.35,canopy:1.4,box:.6,outlet:.2,valve:.2,tap:.3,fountain:.4,plinth:.6,flagpole:.5,table:1.4,picnic:1.1,pergola:2.4,pavilion:2.6,planter:.45,grate:.6,stake:.5,hoops:1.5,bikes:.8,leaning:.8,kicks:.6,motos:.8,gate:.4,banner:.4,smoke:1.8,atm:.9,guard:1.3};

@@ -1584,7 +1584,15 @@ function* clearWalkWidth(R){
   }
   return w.map((v,i)=>Math.min(P[i].ws,(Math.min(v,w[i-1]??v)+v*2+Math.min(v,w[i+1]??v))/4));
 }
-for(const R of RUNS){yield;const walkWidth=yield* clearWalkWidth(R),pts=R.pts.map((q,i)=>({inX:q.x+q.ux*q.h*q.mit,inZ:q.z+q.uz*q.h*q.mit,outX:q.x+q.ux*(q.h+walkWidth[i])*q.mit,outZ:q.z+q.uz*(q.h+walkWidth[i])*q.mit,top:q.top,ux:q.ux,uz:q.uz}));sidewalkStrip(smoothEdge(pts));
+// The visible walk can narrow on a bank while the walking mask stays wide.
+const treeOffset=.95,treePitHalf=.6,cutWalks=new WeakMap();
+for(const R of RUNS){
+  yield;
+  const walkWidth=yield* clearWalkWidth(R),pts=R.pts.map((q,i)=>{
+    if(q.major&&q.ws>=2.3&&walkWidth[i]<treeOffset+treePitHalf)cutWalks.set(q,walkWidth[i]);
+    return {inX:q.x+q.ux*q.h*q.mit,inZ:q.z+q.uz*q.h*q.mit,outX:q.x+q.ux*(q.h+walkWidth[i])*q.mit,outZ:q.z+q.uz*(q.h+walkWidth[i])*q.mit,top:q.top,ux:q.ux,uz:q.uz};
+  });
+  sidewalkStrip(smoothEdge(pts));
   for(let k=1;k<R.pts.length;k++){const a=R.pts[k-1],b=R.pts[k];const m=q=>[q.x+q.ux*(q.h+q.ws*0.5)*q.mit,q.z+q.uz*(q.h+q.ws*0.5)*q.mit];const A=m(a),Bb=m(b);stamp(A[0],A[1],Bb[0],Bb[1],(a.ws+0.2)/2,4);}
   // 끝 마감면
   for(const q of [R.pts[0],R.pts[R.pts.length-1]]){if(q.top<0.05)continue;const first=q===R.pts[0];const tx=-q.uz*R.side,tz=q.ux*R.side;void tx;void tz;
@@ -2419,8 +2427,9 @@ for(const c of CH){
 // 가로수 자리: 학교 안 주요 도로 인도, 연석에서 0.9m, 10m 간격
 const TREES_=[];
 for(const R of RUNS){if(!R.pts[0].major)continue;yield;const c=R.c;const camp=R.pts[0]&&at(c,R.pts[0].s).a.camp;if(!camp&&MOBILE)continue;let last=-1e9;
-  for(const q of R.pts){if(q.ws<2.3||q.s-last<10||at(c,q.s).a.parkingWidth)continue;if(cwNear(c,q.s,4)||q.s-R.pts[0].s<5||R.pts[R.pts.length-1].s-q.s<5)continue;const d=q.h+0.95;const x=q.x+q.ux*d*q.mit,z=q.z+q.uz*d*q.mit;if(B(x,z)||G.buildingAt&&G.buildingAt(x,z,2.2))continue;
-    TREES_.push({x,z,y:gH(x,z)+LIFT+CURB,ux:q.ux,uz:q.uz});last=q.s;}}
+  for(const q of R.pts){if(q.ws<2.3||q.s-last<10||at(c,q.s).a.parkingWidth)continue;if(cwNear(c,q.s,4)||q.s-R.pts[0].s<5||R.pts[R.pts.length-1].s-q.s<5)continue;const d=q.h+treeOffset;const x=q.x+q.ux*d*q.mit,z=q.z+q.uz*d*q.mit;if(B(x,z)||G.buildingAt&&G.buildingAt(x,z,2.2))continue;
+    const width=cutWalks.get(q),y=width!=null&&width<treeOffset?gH(x,z):gH(x,z)+LIFT+CURB;
+    TREES_.push({x,z,y,ux:q.ux,uz:q.uz,narrow:width!=null});last=q.s;}}
 for(let i=TREES_.length-1;i>=0;i--)if((ras(TREES_[i].x,TREES_[i].z)&32)||window.EastRoadDetails?.contains(TREES_[i].x,TREES_[i].z))TREES_.splice(i,1);
 const MAXT=LOW?350:900;if(TREES_.length>MAXT){const k=TREES_.length/MAXT;const keep=[];for(let i=0;i<TREES_.length;i+=k)keep.push(TREES_[Math.floor(i)]);TREES_.length=0;TREES_.push(...keep);}
 // 잔디광장 아래 회랑 자리에는 가로수가 없다(카카오 로드뷰 2026-08).
@@ -2475,7 +2484,7 @@ function clearTreeBase(x,z){
   for(const t of TREES_)if(clearTreeBase(t.x,t.z))TREES_[kept++]=t;
   TREES_.length=kept;
 }
-for(const t of TREES_){const tx=-t.uz,tz=t.ux;const pt=(a,b)=>[t.x+t.ux*a+tx*b,t.z+t.uz*a+tz*b];const cs=[[-0.6,-0.6],[0.6,-0.6],[0.6,0.6],[-0.6,0.6]].map(([a,b])=>{const p=pt(a,b);return CRB.v(p[0],t.y+0.006,p[1],0,1,0,0,0,0.3,0.27,0.24);});CRB.quad(cs[0],cs[1],cs[2],cs[3],UP);
+for(const t of TREES_){if(t.narrow)continue;const tx=-t.uz,tz=t.ux;const pt=(a,b)=>[t.x+t.ux*a+tx*b,t.z+t.uz*a+tz*b];const cs=[[-0.6,-0.6],[0.6,-0.6],[0.6,0.6],[-0.6,0.6]].map(([a,b])=>{const p=pt(a,b);return CRB.v(p[0],t.y+0.006,p[1],0,1,0,0,0,0.3,0.27,0.24);});CRB.quad(cs[0],cs[1],cs[2],cs[3],UP);
   const ci=[[-0.45,-0.45],[0.45,-0.45],[0.45,0.45],[-0.45,0.45]].map(([a,b])=>{const p=pt(a,b);return CRB.v(p[0],t.y+0.01,p[1],0,1,0,0,0,0.2,0.17,0.13);});CRB.quad(ci[0],ci[1],ci[2],ci[3],UP);}
 
 // A paved face spanning a fold in the DEM can bridge a hollow or cut through
@@ -3769,7 +3778,11 @@ API.fixtureH=(x,z,foot)=>foot==="road"?API.vehH(x,z):foot==="ground"?visibleGrou
   foot==="curb"?visibleGround(x,z)+LIFT+CURB:API.surfaceH(x,z);
 // Compatibility for consumers of the former blanket road-lift field.
 API.raise=()=>0;
-API.treeSpots=()=>TREES_.map(t=>[t.x,t.z]);
+API.treeSpots=use=>{
+  const spots=[];
+  for(const t of TREES_)if(use!=="grate"||!t.narrow)spots.push([t.x,t.z]);
+  return spots;
+};
 // 길거리 소품(streetscape.js)용 읽기 전용 자료: 사슬(표본 x,z,s,tx,tz,nx,nz,a), 인도 줄(RUNS), 교차로, 과속방지턱 자리
 API.chains=()=>CH;API.runs=()=>RUNS;API.junctions=()=>[...JUN.values()];API.bumps=()=>BUMPS;
 API.groundHeight=visibleGround;API._dbg={RAS,RW_,RH_,X0,Z0,root};
