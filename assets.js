@@ -619,8 +619,10 @@ function* furnish(G){
     }
     yield;
     const matrix=([x,z,a])=>M.makeRotationY(a).setPosition(x,G.standingHeight(x,z),z);
-    if(near)updates.push(nearFar(G.scene,G,near(),geo,rows.map(l=>matrix(l).clone()),pairs));
-    else{
+    if(near){
+      const model=near.steps?(yield* near.steps()):near();
+      updates.push(nearFar(G.scene,G,model,geo,rows.map(l=>matrix(l).clone()),pairs));
+    }else{
       const im=new T.InstancedMesh(geo,MAT,Math.max(1,rows.length));
       rows.forEach((l,i)=>im.setMatrixAt(i,matrix(l)));
       im.count=rows.length;im.castShadow=true;G.scene.add(im);

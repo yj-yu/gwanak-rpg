@@ -346,8 +346,19 @@ function dye(g,hex){
 }
 // 거치대와 자전거 한 대만 만들고 색과 방향은 최종 배열 안에서 바꾼다.
 function rackBikes(){
+  const parts=assembleRack();
+  let step;
+  do{step=parts.next();}while(!step.done);
+  return step.value;
+}
+rackBikes.steps=assembleRack;
+function* assembleRack(){
   const slots=[[0,false,"#23272a"],[2,true,"#35608f"],[5,false,"#b9bcbb"]];
-  const rack=shapes.rack(),bike=shapes.bike(),out=new T.BufferGeometry();
+  const rack=shapes.rack();
+  yield;
+  const bike=shapes.bike();
+  yield;
+  const out=new T.BufferGeometry();
   for(const [key,a] of Object.entries(bike.attributes)){
     const start=rack.attributes[key].array;
     const all=new a.array.constructor(start.length+slots.length*a.array.length);
@@ -366,6 +377,7 @@ function rackBikes(){
     }
     dye(view,hex);if(flip)view.rotateY(Math.PI);
     view.translate(-1.35+i*.54+.06,0,flip?-.08:.08);
+    yield;
   }
   view.dispose();bike.dispose();rack.dispose();
   out.computeBoundingSphere();out.computeBoundingBox();return out;

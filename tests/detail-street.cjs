@@ -374,6 +374,41 @@ assert(!lots.API.isRoad,"keep traffic and navigation independent");
     assert.equal(tasks.length,0,"no repeating work");
   }
 }
+// The yard must actually delegate to the incremental builder and publish
+// no half-assembled pair, even if each turn has less than 1ms left.
+{
+  const tasks=[],w={THREE:T,__isMobile:true,Roads:{ready:true},BuildQueue:{off:false}};
+  let time=0;
+  w.performance={now:()=>time+=1};
+  w.requestIdleCallback=fn=>tasks.push(()=>fn({timeRemaining:()=>.5}));
+  w.setInterval=()=>1;w.clearInterval=()=>{};
+  new Function("window","location","navigator",read("street-props.js"))(w,{search:""},{});
+  const A=w.ASSETS={spots:{},propDoor:(_,d)=>d,_lib:{}};
+  const G=w.__g={scene:new T.Scene(),NAMED:[],FOODS:[],LECTS:[{x:13,z:8,nx:0,nz:1}],
+    standingHeight:()=>2,buildingAt:()=>false,camera:new T.PerspectiveCamera()};
+  const rack=w.StreetProps.rackBikes;
+  const steps=rack.steps;
+  let turns=0,started=0,completed=0;
+  rack.steps=function*(){
+    started=turns;
+    const done=yield* steps();
+    completed=turns;
+    return done;
+  };
+  setupYard(w,()=>assert.fail("no road timeout"),true);
+  while(tasks.length){
+    assert(turns++<500);
+    tasks.shift()();
+    if(started&&!completed){
+      assert.equal(A.furnitureReady,false);
+      assert.equal(G.scene.children.length,4,"no partial rack added to the scene");
+      assert.equal(A.spots.rack,undefined);
+    }
+  }
+  assert(started&&completed>=started+5,"suspend the expensive part during the yard build");
+  assert(A.furnitureReady&&!A.furnitureError);
+  assert.equal(A.spots.rack.length,1);
+}
 // Exercise the winter models and their real menu coordinates, without a renderer.
 function season(custom=()=>{}){
   const i=detail.indexOf("let kickRows"),j=detail.indexOf("/* 12)"),k=detail.indexOf("let last=",j);

@@ -35,6 +35,21 @@ for(const mobile of [true,false]){
   assert(Number.isFinite(model.boundingSphere.radius)&&model.boundingSphere.radius>1.5);
   assert.equal(builds,1,"assemble one bike, not one per colour");
   assert.equal(freed,1);
-  for(const g of [...parts,model])g.dispose();
+  assert.equal(typeof props.rackBikes.steps,"function","yard can suspend the large model");
+  const gen=props.rackBikes.steps();
+  let step=gen.next(),turns=0;
+  assert(!step.done&&builds===1,"yield after the rack before constructing the bicycle");
+  while(!step.done){
+    assert(++turns<32);
+    // Other generators may run between parts and change the shared paint colour.
+    props.shapes.bollard().dispose();
+    step=gen.next();
+  }
+  assert(turns>=5,"separate rack, bicycle, three slot transforms and final bounds");
+  assert.equal(builds,2);assert.equal(freed,2);
+  for(const [name,a] of Object.entries(model.attributes))assert.deepEqual(a.array,step.value.attributes[name].array);
+  assert(step.value.boundingBox.equals(model.boundingBox));
+  assert(step.value.boundingSphere.equals(model.boundingSphere));
+  for(const g of [...parts,model,step.value])g.dispose();
 }
 console.log("PASS one bicycle build per rack, identical vertices, normals, paint and bounds");
