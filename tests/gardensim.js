@@ -37,7 +37,7 @@ let calls=0;scene.traverse(o=>{if(o.isMesh)calls++;});console.log('meshes',calls
 // Each trailhead's sign is visible from the path while distant prop meshes are culled.
 const assert=require('node:assert/strict');
 // Paving, sign panels and pavilion pieces share one mesh. Do not expand
-// shared vertices into a separate set of five attributes per triangle corner.
+// shared vertices into a separate set of attributes per triangle corner.
 assert.ok(win.Garden.ready&&!win.Garden.error,win.Garden.error);
 {
   const geo=win.Garden.root.getObjectByName('garden-props').geometry;
@@ -46,7 +46,9 @@ assert.ok(win.Garden.ready&&!win.Garden.error,win.Garden.error);
   assert.equal(index.count%3,0);
   for(const v of index.array)assert.ok(v<n,'out-of-range garden index');
   let bytes=index.array.byteLength,flat=0;
-  for(const name of ['position','normal','color','uv','leaf']){
+  // The props use a standard material. Flower instances below still use leaf.
+  assert.ok(!attributes.leaf,'unused instance weight on paths and railings');
+  for(const name of ['position','normal','color','uv']){
     const a=attributes[name];
     assert.equal(a.count,n,name);
     assert.ok(a.array.every(Number.isFinite),name);
