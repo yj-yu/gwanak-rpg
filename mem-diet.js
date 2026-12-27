@@ -8,14 +8,14 @@
       다 지은 뒤에도 읽어야 하는 배열은 MemDiet.keep(배열) 로 뺀다. 고리를 거치지 않는 배열은 MemDiet.scrap(배열, ...) 으로 알려 준다.
    기본은 네 가지를 모든 기기에서 켠다(2026-12-27 사용자: "아이폰 뿐 아니라 모든데서 가벼워지도록"). 운영체제는 그래픽 메모리를 언제든 거둬 갈 수 있다(context lost). 그때 제자리에서 되살리려면 원본이 어딘가에 있어야 하므로
    기기 저장소(IndexedDB)에 다 적힌 것만 놓는다. 1)은 기기가 압축을 바로 읽는지 처음에 스스로 시험해 보고, 다르면 쓰지 않는다.
-   저장소를 못 쓰는 기기에서는 놓지 않되, 가벼운 캠퍼스는 메모리로 죽는 것이 더 잦아 그냥 놓는다. 그런 기기에서만 그래픽이 끊기면 perf.js 가 저장하고 이어서 다시 연다(API.restores 가 거짓).
+   저장소를 못 쓰면 그림 원본은 유지하고 가벼운 기기의 정점은 작업자가 무손실 압축한다. 마지막 사본은 놓지 않는다.
    페이지를 스스로 다시 읽지 않는다. ?diet=0 끄기, ?diet=1 모두 켜기(시험용), ?diet=tex,canvas,geo,scrap 가운데 골라 켜기. stats() 로 줄인 양을 본다. 점검 tests/memdiettest.js, 재기 tests/memory.cjs */
 (function(){
 "use strict";
 const T=window.THREE,QS=new URLSearchParams(location.search),opt=QS.get("diet"),on=k=>opt===null||opt==="1"||opt.split(",").includes(k);
 const API=window.MemDiet={off:!T||opt==="0"||!window.WebGL2RenderingContext||!window.WeakRef,log:[],keep(){},scrap(){},peek:a=>a.array,adopt(){return false;},stats:()=>({off:true})};
 if(API.off)return;
-const LEAN=!!window.__lean,TIGHT=LEAN&&(/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)||navigator.deviceMemory<=4||(window.BlackBox?.safe||0)>0);// TIGHT: 백업하느라 한 번 더 복사할 여유도 없는 기기
+const LEAN=!!window.__lean,TIGHT=LEAN&&(/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)||navigator.deviceMemory<=4||(window.BlackBox?.safe||0)>0);// TIGHT: 한 번에 복사할 수 있는 양이 작은 기기
 const now=()=>performance.now(),C2=WebGL2RenderingContext.prototype,MB=v=>Math.round(v/1048576*10)/10;
 const ST={canvas:0,image:0,data:0,geo:0,scrap:0,thaw:0,wake:0,woke:{}};let gl=null,R=null,G=null;
 const caller=()=>{const l=(new Error().stack||"").split("\n").map(s=>(/\/([\w.-]+\.(?:js|html))[^:]*:(\d+)/.exec(s)||[]).slice(1,3).join(":")).filter(s=>s&&!/^(mem-diet|three\.min|scene-rest|perf\.js)/.test(s));return l[0]||"?";};
@@ -141,8 +141,8 @@ function isCurrentSource(o,q){
 /* 원본을 놓기 전에 백업부터 적는다. 적는 사이에 그림이 바뀌면 그만둔다 */
 function letGo(r,t,tex,a){
   const d=t.source?.data;if(!live(d)||Array.isArray(d)||r.busy||(r.hot||0)>2||r.n>4||t.premultiplyAlpha)return;
-  if(V.readOnly)return;
-  if(!V.db){if(V.open||!window.__lean)return;V.loose++;return drop1(r,t,tex,a,null);}
+  if(V.open){r.done=false;return;}
+  if(!V.db||V.readOnly)return;
   if(!still()&&(d.width||0)*(d.height||0)>262144){r.done=false;return;}// 큰 그림을 되읽는 일은 멈춰 섰을 때
   if(beat-pixAt<((d.width||0)*(d.height||0)>65536&&!still()?60:10)){r.done=false;return;}pixAt=beat;// 읽어 오는 일은 몇 프레임에 하나씩만
   if(TIGHT&&V.picture){r.done=false;return;}
@@ -246,16 +246,23 @@ function slimA(o,read,drop,packed=0){const v=o.array,s={ref:new WeakRef(v),n:v.l
   ST.geo+=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,get(){return wakeA(this);},set(x){slim.delete(this);unpackA(this,s);ST.geo-=s.bytes;s.drop?.();Object.defineProperty(this,"array",{configurable:true,enumerable:true,writable:true,value:x});}});
   if(drop&&reg)reg.register(o,drop);}
 /* ───────── 백업: 기기 저장소에 다 적힌 배열만 놓는다 ───────── */
-const SMALL=4096,SID=Date.now()+"-"+Math.floor(Math.random()*1e6),V={db:null,q:[],busy:false,readOnly:false,open:true,loose:0,n:0,bytes:0,err:null,back:0,bad:0},pend=new WeakMap(),kept0=new WeakMap(),all=new Set();
+const SMALL=4096,SID=Date.now()+"-"+Math.floor(Math.random()*1e6),V={db:null,q:[],busy:false,readOnly:false,open:true,lost:false,n:0,bytes:0,err:null,back:0,bad:0},pend=new WeakMap(),kept0=new WeakMap(),all=new Set();
 const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
 const crc=v=>{const b=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);let h=0;for(let i=0;i<b.length;i+=7)h=(h*31+b[i])|0;return h;};
 async function openV(){
   if(!window.indexedDB)return;const e=await navigator.storage?.estimate?.().catch(()=>null);if(e&&e.quota-e.usage<6e8){V.err="quota";return;}
-  const q=indexedDB.open("gwanak-geo",1);q.onupgradeneeded=()=>q.result.createObjectStore("g");const db=await req(q);db.onclose=()=>{V.db=null;V.err="closed";};
+  const q=indexedDB.open("gwanak-geo",1);q.onupgradeneeded=()=>q.result.createObjectStore("g");const db=await req(q);db.onclose=()=>{V.db=null;V.lost=V.bytes>0;stopWrites("closed");};
   let last=null;try{last=sessionStorage.getItem("gwanak.geosid");sessionStorage.setItem("gwanak.geosid",SID);}catch(x){}
   const s=db.transaction("g","readwrite").objectStore("g"),c=s.openKeyCursor();c.onsuccess=()=>{const k=c.result;if(!k)return;const id=String(k.key).split("/")[0];if(id===last||Date.now()-parseInt(id)>864e5)s.delete(k.key);k.continue();};V.db=db;}
 function keepA(o,v,how){// how(): 놓기 직전에 부르는 {read,drop}
-  if(!V.db||V.readOnly){if(!V.open&&window.__lean&&!V.readOnly){const h=how();if(h){V.loose++;slimA(o,h.read,h.drop);}}return;}const had=kept0.get(v);if(had&&had.ver===o.version&&had.n===v.length){const h=how();if(h)letA(o,h,had);return;}
+  if(!V.db||V.readOnly){
+    // Even a private tab must be able to rebuild uploaded geometry.
+    if(!V.open&&LEAN&&window.CompressionStream&&!inQ.has(o)&&!pend.has(o)){
+      inQ.add(o);foldQ.push(new WeakRef(o));
+    }
+    return;
+  }
+  const had=kept0.get(v);if(had&&had.ver===o.version&&had.n===v.length){const h=how();if(h)letA(o,h,had);return;}
   const j=pend.get(o);if(j){if(j!==1)j.how=how;return;}/* 1: 지금 접는 중(fold). 다 접히면 거기서 놓는다 */pend.set(o,{how,v,ver:o.version});V.q.push(new WeakRef(o));}
 function letA(o,h,k){slimA(o,h.read,h.drop);slim.get(o).key=k;all.add(new WeakRef(o));}
 // Limit the amount synchronously cloned into a transaction. A single wall
@@ -393,7 +400,7 @@ function fold(o,v){
   if(v.byteLength<4096||!window.CompressionStream||pend.has(o)||!hand())return;
   const ver=o.version,n=v.length,K=v.constructor,B=v.BYTES_PER_ELEMENT,size=v.byteLength,id=++jobN;folding++;foldB+=size;sent+=size;pend.set(o,1);
   jobs.set(id,r=>{folding--;foldB-=size;pend.delete(o);if(!r.err&&!slim.has(o)&&o.array===v&&o.version===ver){const buf=uploaded(v),z=new Uint8Array(r.z);
-      if(buf&&gl.isBuffer(buf));else if(z.length>size*.75){const q=seenA.get(o);if(q)q.hot=9;}
+      if(buf&&!(LEAN&&(!V.db||V.readOnly))&&gl.isBuffer(buf));else if(z.length>size*.75){const q=seenA.get(o);if(q)q.hot=9;}
       else{if(LOG)proof(v,z,n,K,B);slimA(o,opener(z,n,K,B),null,z.length);}}
     else if(r.err)ST.foldErr=r.err;foldNext();
     // 작업자가 쓰고 버린 배열은 그쪽에서 언제 치워질지 모른다. 12MB 를 넘기거나 할 일이 없으면 작업자를 통째로 끈다(다음 일에 새로 켠다)
@@ -469,7 +476,7 @@ function turn(){
   if(on("geo")&&(LEAN||fast||!rough)){if(!list.length){if(now()-roundAt>(fast?900:LEAN?2500:6000)||!round){round++;arrS=arrB;arrB=0;roundAt=now();li=0;list=[];G.scene.traverse(o=>{if(o.geometry)list.push(o);});}}
     for(let i=0;i<(fast?4000:1500)&&li<list.length&&now()-t0<(fast?16:rough?3:1.5);i++){const o=list[li++],g=o.geometry;if(!g||!g.attributes)continue;if(!rough&&((g.attributes.position?.count||0)<4000||still()))API.squeeze(g);if(LEAN&&!fast)unload(o,g);const age=fast?1200:LEAN?2500:5000;for(const k in g.attributes)lookA(g.attributes[k],age,rough);lookA(g.index,age,rough);if(o.isInstancedMesh){lookA(o.instanceMatrix,age,rough);lookA(o.instanceColor,age,rough);}}if(li>=list.length){list=[];li=0;}}
 }
-API.stats=()=>({pack:window.TexPack?{kind:TexPack.kind,...TexPack.stats,from:MB(TexPack.stats.from),to:MB(TexPack.stats.to)}:null,canvas:MB(ST.canvas),held:held.size,image:MB(ST.image),data:MB(ST.data),geo:MB(ST.geo),vault:{ready:!!V.db,n:V.n,mb:MB(V.bytes),wait:V.q.length,back:V.back,bad:V.bad,err:V.err},scrap:MB(ST.scrap),thaw:ST.thaw,wake:ST.wake,wakeMB:MB(ST.wakeB||0),adopt:ST.adopt,cold:ST.cold,squeeze:MB(ST.squeeze||0),fold:[MB(ST.fold||0),MB(ST.foldTo||0),ST.unfold||0,ST.foldErr],early:ST.early,off:ST.off,eased:MB(ST.eased||0),stuck:stuck.length,proof:[ST.same||0,ST.differ||0],waiting:heap.length,woke:ST.woke,err:ST.err&&String(ST.err)});
+API.stats=()=>({pack:window.TexPack?{kind:TexPack.kind,...TexPack.stats,from:MB(TexPack.stats.from),to:MB(TexPack.stats.to)}:null,canvas:MB(ST.canvas),held:held.size,image:MB(ST.image),data:MB(ST.data),geo:MB(ST.geo),vault:{ready:!!V.db&&!V.readOnly,n:V.n,mb:MB(V.bytes),wait:V.q.length,back:V.back,bad:V.bad,err:V.err},scrap:MB(ST.scrap),thaw:ST.thaw,wake:ST.wake,wakeMB:MB(ST.wakeB||0),adopt:ST.adopt,cold:ST.cold,squeeze:MB(ST.squeeze||0),fold:[MB(ST.fold||0),MB(ST.foldTo||0),ST.unfold||0,ST.foldErr],early:ST.early,off:ST.off,eased:MB(ST.eased||0),stuck:stuck.length,proof:[ST.same||0,ST.differ||0],waiting:heap.length,woke:ST.woke,err:ST.err&&String(ST.err)});
 API._={fold:()=>({q:foldQ.length,run:folding,b:foldB,jobs:jobN,round}),freed:()=>ST.canvas,seenA,slim,bufOf,alloc,held,recs};// 재기용
 API.idle=()=>{if(calm<20||packing||heap.length)return false;for(const r of recs){const t=r.t.deref();if(t&&!r.done&&!r.busy&&(R.properties.get(t).__webglTexture))return false;}return round>2;};
 async function startPacking(){
@@ -495,7 +502,7 @@ async function startPacking(){
 }
 function start(){
   G=window.__g;R=G?.renderer;if(!R||!G.scene)return false;gl=R.getContext();if(!(gl instanceof WebGL2RenderingContext)){API.off=true;return true;}
-  if(!TIGHT&&(on("geo")||on("canvas")))openV().catch(e=>{V.err=String(e);}).finally(()=>{V.open=false;});else V.open=false;
+  if(on("geo")||on("canvas"))openV().catch(e=>{V.err=String(e);}).finally(()=>{V.open=false;});else V.open=false;
   if(on("tex")||on("canvas")){
     const s=document.createElement("script");s.src="tex-pack.js"+(API.v||"");
     s.onload=()=>{
@@ -506,7 +513,7 @@ function start(){
   }
   setInterval(()=>{calm=built()?calm+3:Math.min(calm,12);if(on("scrap")&&(calm>10||LEAN||boot()))sweepHeap();},1500);
   requestAnimationFrame(turn);return true;}
-Object.defineProperty(API,"restores",{get:()=>!V.loose});// 끊겨도 제자리에서 되살릴 수 있는지(perf.js 가 본다)
+Object.defineProperty(API,"restores",{get:()=>!V.lost});// 끊겨도 제자리에서 되살릴 수 있는지(perf.js 가 본다)
 API.v=(/[?&]v=[^&#]+/.exec(document.currentScript?.src||"")||[""])[0].replace(/^&/,"?");
 (function go(n){if(start()||n>1200)return;setTimeout(()=>go(n+1),250);})(0);
 })();

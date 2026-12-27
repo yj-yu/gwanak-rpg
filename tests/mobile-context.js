@@ -1,0 +1,98 @@
+// node tests/run.js tests/mobile-context.js
+// Real WebGL, IndexedDB and Three attributes in a separate mobile profile.
+// Exercise the same loss guard as the game, including the no-storage case.
+"use strict";
+const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict"),{chromium}=require("playwright");
+(async()=>{
+  const browser=await chromium.launch({args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
+  const code=fs.readFileSync("perf.js","utf8"),i=code.indexOf("function emergencySave()"),j=code.indexOf("if(!guardWebGLContext()",i);
+  assert(i>=0&&j>i);
+  try{
+    for(const disk of [true,false]){
+      const page=await browser.newPage({viewport:{width:360,height:740},hasTouch:true,isMobile:true});
+      const errors=[];let pages=0;
+      page.on("pageerror",e=>errors.push(e.message));
+      page.on("framenavigated",f=>{if(f===page.mainFrame())pages++;});
+      page.on("console",m=>{if(/INVALID_|wrong context|WebGLProgram/.test(m.text()))errors.push(m.text().slice(0,130));});
+      await page.route("**/phone-local.html*",r=>r.fulfill({contentType:"text/html",body:"<canvas id=c></canvas>"}));
+      await page.goto(new URL("phone-local.html?server=off&diet=canvas,geo",process.argv[2]).href);
+      await page.addScriptTag({path:path.resolve("three.min.js")});
+      await page.evaluate(enabled=>{
+        Object.defineProperty(navigator,"deviceMemory",{get:()=>2});
+        if(!enabled)Object.defineProperty(window,"indexedDB",{get:()=>undefined});
+        window.__isMobile=window.__lean=true;window.__saved=0;
+        window.RPGSave={save:()=>++window.__saved};
+        const write=IDBObjectStore.prototype.put;
+        window.__size=0;
+        IDBObjectStore.prototype.put=function(v,...args){
+          if(this.name==="g")window.__size=Math.max(window.__size,v.buffer?.byteLength||0);
+          return write.call(this,v,...args);
+        };
+      },disk);
+      await page.addScriptTag({content:code.slice(i,j)+"\nguardWebGLContext();"});
+      await page.evaluate(()=>{
+        const r=new THREE.WebGLRenderer({canvas:document.getElementById("c")});
+        r.setSize(180,180);
+        const camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,15);
+        camera.position.z=3;
+        window.__g={renderer:r,camera,scene:new THREE.Scene(),P:{x:0,z:0}};
+      });
+      await page.addScriptTag({path:path.resolve("mem-diet.js")});
+      await page.waitForFunction(()=>window.TexPack&&window.MemDiet&&!MemDiet.off,null,{timeout:20000});
+      const check=await page.evaluate(async enabled=>{
+        const {renderer:r,camera,scene}=__g,gl=r.getContext(),c=r.domElement;
+        const canvas=document.createElement("canvas");canvas.width=canvas.height=512;
+        const ctx=canvas.getContext("2d");ctx.fillStyle="#d23319";ctx.fillRect(0,0,512,256);
+        ctx.fillStyle="#357b96";ctx.fillRect(0,256,512,256);
+        const geom=new THREE.PlaneGeometry(2,2),t=new THREE.CanvasTexture(canvas);
+        const a=new THREE.BufferAttribute(new Float32Array(360080),1);
+        a.array[2]=1.5;a.array[134763]=21;a.array[360079]=.25;
+        geom.setAttribute("survey",a);
+        scene.add(new THREE.Mesh(geom,new THREE.MeshBasicMaterial({map:t})));
+        const frame=()=>new Promise(r=>requestAnimationFrame(r));
+        const paint=()=>{
+          r.render(scene,camera);
+          const pixels=new Uint8Array(8);
+          gl.readPixels(40,30,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels,0);
+          gl.readPixels(40,150,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels,4);
+          return Array.from(pixels);
+        };
+        const before=paint(),until=performance.now()+12000;
+        while(enabled&&!MemDiet.stats().vault.ready&&performance.now()<until)await frame();
+        MemDiet.adopt(geom,{survey(){throw Error("retired geometry buffer");}});
+        const until2=performance.now()+9500;
+        while(enabled&&(!MemDiet.slim(a)||!MemDiet._.held.has(canvas))&&performance.now()<until2)await frame();
+        if(!enabled)await new Promise(done=>setTimeout(done,3100));
+        const start=MemDiet.stats(),safe=MemDiet.restores,held=MemDiet._.held.has(canvas);
+        const slim=MemDiet._.slim.get(a);
+        const info={safe,held,slim:!!slim,saved:0,before,maxBytes:window.__size,vault:start.vault};
+        if(!safe||enabled&&(!held||!slim))return info;
+        if(slim)slim.ref={deref:()=>undefined};
+        const ext=gl.getExtension("WEBGL_lose_context");
+        await new Promise((done,reject)=>{
+          const timer=setTimeout(()=>reject(Error("no context restore")),18000);
+          c.addEventListener("webglcontextlost",()=>setTimeout(()=>ext.restoreContext(),140),{once:true});
+          c.addEventListener("webglcontextrestored",()=>{clearTimeout(timer);done();},{once:true});
+          ext.loseContext();
+        });
+        await new Promise(done=>setTimeout(done,1660));
+        const after=paint(),pix=ctx.getImageData(2,425,1,1).data;
+        return {...info,after,tex:pix[2],vertex:[a.array[2],a.array[134763],a.array[360079]],saved:window.__saved,
+          gl:gl.getError(),lost:window.__gwCtxLost,end:MemDiet.stats().vault};
+      },disk);
+      console.log(JSON.stringify({disk,check,pages,errors:errors.slice(0,3)}));
+      assert(check.safe,"never discard the only recoverable copy");
+      if(disk){
+        assert(check.held&&check.slim);
+        assert(check.maxBytes>0&&check.maxBytes<=524288);
+        assert(check.end.back>=2);
+      }
+      assert.notEqual(check.before[2],check.before[6]);assert.deepEqual(check.after,check.before);
+      assert.deepEqual(check.vertex,[1.5,21,.25]);assert.equal(check.tex,150);
+      assert.equal(check.end.bad,0);assert.equal(check.saved,1);assert.equal(check.lost,false);
+      assert.equal(check.gl,0);assert.equal(pages,1);assert.deepEqual(errors,[]);
+      await page.close();
+    }
+    console.log("PASS mobile restore with and without storage");
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

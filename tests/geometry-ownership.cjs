@@ -35,7 +35,7 @@ const d=new Function("pako",`
   ${part("let folding=","API.adopt=")}
   ${part("API.adopt=","\n/*")}
   const scan=o=>{bufOf.set(o.array,{});lookA(o,2000,false);time+=5000;round++;lookA(o,2000,false);};
-  return {scan,ST,fill:v=>{filling=v;},flush:()=>{flushV();tx.oncomplete();},fold:(o,v)=>new Promise(done=>{completed=done;fold(o,v);}),slim,pend,adopt:API.adopt,lose:()=>{resident=new WeakSet();}};
+  return {scan,ST,uploaded(o){bufOf.set(o.array,{});},offline(){V.open=false;V.db=null;window.__lean=true;},foldQ,next:()=>new Promise(done=>{completed=done;foldNext();}),fill:v=>{filling=v;},flush:()=>{flushV();tx.oncomplete();},fold:(o,v)=>new Promise(done=>{completed=done;fold(o,v);}),slim,pend,adopt:API.adopt,lose:()=>{resident=new WeakSet();}};
 `)(require("../vendor/pako-inflate.min.js"));
 const attr=()=>({array:Float32Array.from({length:49152},(_,i)=>(i&15)/16),version:0});
 const offer=(a,read)=>d.adopt({attributes:{position:a}},{position:read});
@@ -89,5 +89,14 @@ const invalid=()=>{throw Error("read from retired buffer");};
   const c=attr(),live=()=>before;
   offer(c,invalid);offer(c,live);
   assert.equal(d.pend.get(c).how().read,live,"pending storage writes can still switch to a live batch");
+  d.offline();
+  const privateRoad=attr();d.uploaded(privateRoad);offer(privateRoad,invalid);
+  assert(!d.slim.has(privateRoad),"do not discard the only copy when storage is unavailable");
+  assert(d.foldQ.some(w=>w.deref()===privateRoad));
+  await d.next();
+  const compressed=d.slim.get(privateRoad);
+  assert(compressed?.packed,"save a lossless copy of an uploaded object");
+  compressed.ref={deref:()=>undefined};d.lose();
+  assert.deepEqual(privateRoad.array,before);
   console.log("PASS: compression and batch handoff keep a recoverable copy, including delayed writes");
 })().catch(e=>{console.error(e);process.exitCode=1;});
