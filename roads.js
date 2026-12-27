@@ -3680,5 +3680,11 @@ async function prepare(g){
     while(RQ.length){const fn=RQ.shift();try{fn(API);}catch(e){console.warn("[ROADS] whenReady",e);}}
   }catch(e){console.warn("[ROADS]",e);API.ready=true;API.error=String(e);}
 }
-(function wait(n){const G=window.__g;if(G&&G.scene&&G.D&&G.NODES&&G.hAt)prepare(G);else if(n<600)setTimeout(()=>wait(n+1),100);})(0);
+// A slow download can finish after the first minute. Check less often then,
+// but still start the road builder exactly once when the game exists.
+(function wait(n){
+  const G=window.__g;
+  if(G&&G.scene&&G.D&&G.NODES&&G.hAt)prepare(G);
+  else setTimeout(()=>wait(n+1),n<600?100:1000);
+})(0);
 })();
