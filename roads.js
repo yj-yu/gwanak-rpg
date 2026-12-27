@@ -2106,7 +2106,24 @@ if(EDGES){
       flush();
     }
   }
-  for(const [i,pts] of strips.entries()){if(i%12===0)yield;edgeStrip(pts);KERBS.push([1,Float32Array.from(pts.flatMap(q=>[q.x,q.z,q.ux,q.uz,q.top,0]))]);}
+  // Cut the kerb and gutter together, after placing the drains. Keep the same
+  // random sequence on every other street, and export only the visible strips.
+  const entrance=window.RetainingWalls?.atDriveway;
+  function emitEdge(pts){
+    if(pts.length<2)return;
+    edgeStrip(pts);
+    KERBS.push([1,Float32Array.from(pts.flatMap(q=>[q.x,q.z,q.ux,q.uz,q.top,0]))]);
+  }
+  for(const [i,pts] of strips.entries()){
+    if(i%12===0)yield;
+    const cut=entrance?pts.findIndex(q=>entrance(q.x,q.z)):-1;
+    if(cut<0){emitEdge(pts);continue;}
+    let end=cut+1;
+    while(end<pts.length&&entrance(pts[end].x,pts[end].z))end++;
+    if(cut)pts[cut-1].top=.015;
+    if(end<pts.length)pts[end].top=.015;
+    emitEdge(pts.slice(0,cut));emitEdge(pts.slice(end));
+  }
   // 미끄럼 방지 포장(누런 판). 2026-01-01 항공사진에서 확인한 순환도로 횡단보도와 방지턱 앞 자리. [x, z, 폭, 길이], 폭 0 은 차도 전체
   for(const [x,z,width,length] of [[609.7,-149.4,7.5,6],[600,-125.4,0,5],[-219.8,-353.5,8,4.5],
     [-212.6,-331.8,0,4.2],[367.7,-397.9,0,4.4],[371.3,-388.3,0,4.5]]){

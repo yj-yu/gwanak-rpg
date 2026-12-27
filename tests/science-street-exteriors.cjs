@@ -61,7 +61,9 @@ const {chromium} = require("playwright");
         headroom:hit(hall,[231.65,582.96],sy+.4,1)-sy,
         glazing:face.intersectObject(hall.mesh,false)[0]?.distance,
         sign:plaque&&[Math.hypot(plaque.c[0]-stop[0],plaque.c[1]-stop[1]),plaque.y-sy,plaque.n[0]]};
-      const drive={step:0,error:0,blocked:0},pavement={mesh:g.scene.getObjectByName("rwall-misc")};
+      const drive={step:0,error:0,blocked:0,lip:0},pavement={mesh:g.scene.getObjectByName("rwall-misc")};
+      // The road shoulder is a separate render layer. Its height isn't in standingHeight.
+      const edge={mesh:Roads.root.getObjectByName("roads-chunk-0,1").getObjectByName("roads-plain")};
       // Five parallel lines sampled every 2.5 cm from the lane into the car park.
       for(let col=-2;col<=2;col++){
         let last;
@@ -70,6 +72,10 @@ const {chromium} = require("playwright");
           const y=g.standingHeight(...p);
           if(last!=null)drive.step=Math.max(drive.step,Math.abs(last-y));
           if(g.buildingAt(...p))drive.blocked++;
+          if(d>=2.25&&d<=3.35&&i%2===0&&col%2===0){
+            const raised=hit(edge,p,y+.45,-1);
+            if(raised!=null)drive.lip=Math.max(drive.lip,raised-y);
+          }
           if(d>=2.25&&d<=3.85)drive.error=Math.max(drive.error,Math.abs((hit(pavement,p,y+.4,-1)??-10)-y));
           last=y;
         }
@@ -108,6 +114,7 @@ const {chromium} = require("playwright");
     assert.ok(result.view.returnHits.every(d=>d>1.25&&d<1.8),"143 west ground floor has no gap or projecting wall");
     assert.ok(result.view.returnHits.slice(-2).some(d=>d>1.64),"143 west doors have a recessed glass panel");
     assert.ok(result.view.old>20&&!result.view.hidden&&result.view.min>1.5&&result.view.outside===19,"keep the west approach visible and the courtyard distance unchanged");
+    assert.ok(result.drive.lip<.03,"no raised kerbstones across the 142 driveway");
     assert.ok(result.drive.step<.03&&result.drive.error<.012&&!result.drive.blocked,"continuity and mesh agreement at the 142 ramp");
     const {overLane,headroom,glazing,sign}=result.portal;
     assert.equal(overLane,null,"no floating canopy in the road");
