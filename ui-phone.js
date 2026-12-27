@@ -31,6 +31,7 @@ const L=(ko,en)=>{try{return window.I18N&&I18N.L?I18N.L(ko,en):ko;}catch(_){retu
 const CSS=`
 body.phone{--hud-suggest-bottom:calc(var(--ph-cb) + 196px + env(safe-area-inset-bottom,0px));--ph-sl:max(8px,env(safe-area-inset-left,0px));--ph-sr:max(8px,env(safe-area-inset-right,0px));--ph-st:env(safe-area-inset-top,0px);--ph-sb:env(safe-area-inset-bottom,0px);--ph-cb:calc(var(--hud-bar-h) + 18px);--ph-joyw:124px}
 body.phone.ph-land{--ph-cb:12px}
+body.phone.ph-land #ped-punch{right:calc((169px + env(safe-area-inset-right,0px)) * var(--ui-scale,1))!important;bottom:calc((var(--hud-bar-h) + 16px + var(--ph-sb)) * var(--ui-scale,1))!important}
 body.phone button,body.phone .hx-r{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 body.touch #joy,body.touch #mob-brake{touch-action:none}
 body.phone #hx-bar,body.phone #hx-move,body.phone #hx-main,body.phone #mob-brake,body.phone #ph-chatbtn,body.phone #joy{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}

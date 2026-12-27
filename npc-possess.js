@@ -186,6 +186,7 @@ let sharedRingGeo=null,ringMats={},shadowMat=null,shadowGeo=null;
 let tagPool=new Map();  // target -> { sprite, key, ring, shadow, emote, emoteT }
 let possessTag=null;
 let hudWrap=null,barEl=null,nearEl=null,flashEl=null,nearPrompt=null;
+let nearLabel,nearAction,nearName;
 let lodT=0,lifeT=0,emoteT=0,rafId=0,lastNow=0;
 let origSetPlayerLook=null,origPlayerOpt=null,origSleep=null;
 
@@ -755,6 +756,21 @@ function ensureHUD(){
 #np-bar button.ret{background:#7c3aed;border-color:#a78bfa;color:#fff}
 #np-near{position:fixed;bottom:78px;right:14px;z-index:47;display:none;align-items:center;gap:6px;padding:7px 12px;border-radius:12px;background:rgba(14,24,40,.86);backdrop-filter:blur(8px);border:1px solid rgba(56,189,248,.55);color:#e0f2fe;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #np-near.on{display:flex}
+#np-near .np-tap,#np-near .np-who{display:none}
+body.phone #np-near{
+  --z:var(--ui-scale,1);
+  bottom:calc(var(--ph-leftb,230px) - 54px);left:calc(var(--ph-sl) + 58px);right:auto;
+  width:clamp(64px,calc(100vw - var(--ph-sl) - 62px - (162px + env(safe-area-inset-right,0px)) * var(--z)),130px);
+  min-height:44px;box-sizing:border-box;flex-direction:column;justify-content:center;
+  padding:4px 2px;gap:2px;font-size:12px;line-height:1.15
+}
+body.phone #np-near .np-wide{display:none}
+body.phone #np-near .np-tap,body.phone #np-near .np-who{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.phone #np-near .np-who{color:#bae6fd;font-size:11px;font-weight:500}
+body.phone #np-near .np-who:empty{display:none}
+body.phone.ph-land #np-near{left:46%;transform:translateX(-50%);bottom:calc((var(--hud-bar-h) + 16px + var(--ph-sb)) * var(--z));width:min(148px,20vw)}
+html body.phone:not(.ph-land):has(#np-near.on) #hx-ctx{bottom:max(30.9%,calc(var(--ph-leftb,230px) / var(--ui-scale,1)))!important}
+body.phone.ph-sheet #np-near,body.phone.ph-ride-open #np-near,body.phone.ph-battle #np-near{display:none}
 #np-near:hover{background:rgba(30,58,95,.92)}
 #np-flash{position:fixed;inset:0;z-index:115;pointer-events:none;opacity:0;transition:opacity .32s;background:radial-gradient(circle at center,rgba(56,189,248,0) 45%,rgba(56,189,248,.34) 82%,rgba(167,139,250,.45) 100%)}
 #np-flash.on{opacity:1}`;
@@ -768,6 +784,10 @@ function ensureHUD(){
     <button type="button" id="npMindBtn">💭 ${E(L("속마음","Thoughts"))}</button>
     <button type="button" id="npRetBtn" class="ret">↩️ ${E(L("원래 몸 복귀","Return"))}</button>`;
   nearEl=document.createElement("button");nearEl.type="button";nearEl.id="np-near";
+  nearLabel=document.createElement("span");nearLabel.className="np-wide";
+  nearAction=document.createElement("span");nearAction.className="np-tap";
+  nearName=document.createElement("span");nearName.className="np-who";
+  nearEl.append(nearLabel,nearAction,nearName);
   flashEl=document.createElement("div");flashEl.id="np-flash";
   document.body.append(barEl,nearEl,flashEl);
 
@@ -845,13 +865,16 @@ function updateNPCVisuals(rdt){
          last.name!==t?.name||last.arch!==t?.arch||last.id!==t?.id||last.cat!==t?.isCat){
         if(!last)nearEl.classList.add("on");
         if(nearShell){
-          nearEl.textContent=`↩️ [G] ${tr(L("원래 내 몸으로 복귀","Return to Original Body"))}`;
+          nearLabel.textContent=`↩️ [G] ${tr(L("원래 내 몸으로 복귀","Return to Original Body"))}`;
         }else{
           const p=profileOf(t);
-          nearEl.textContent=active
+          nearLabel.textContent=active
             ?`⚡ [G] ${p.name} (${p.roleLabel}) ${tr(L("연쇄 빙의","Chain Possess"))}`
             :`👻 [G] ${p.name} (Lv.${p.lv} ${p.roleLabel}) ${tr(L("빙의하기","Possess"))}`;
         }
+        nearEl.ariaLabel=nearLabel.textContent;
+        nearAction.textContent=nearShell?tr(L("복귀","Return")):active?tr(L("연쇄","Chain")):tr(L("빙의","Possess"));
+        nearName.textContent=t?.name||"";
         nearPrompt={t,mode,lang,nick,name:t?.name,arch:t?.arch,id:t?.id,cat:t?.isCat};
       }
     }else if(nearPrompt){

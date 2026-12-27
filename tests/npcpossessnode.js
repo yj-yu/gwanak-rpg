@@ -143,7 +143,7 @@ ok("로밍 NPC 유저형 이름표/링 부착 및 가장 가까운 대상(김하
 {
   const near=elById["np-near"],card=doc.getElementById("card");
   let text="",writes=0,changes=0,on=false;
-  Object.defineProperty(near,"textContent",{get:()=>text,set:v=>{writes++;text=v;}});
+  Object.defineProperty(near.children[0],"textContent",{get:()=>text,set:v=>{writes++;text=v;}});
   near.classList.add=()=>{changes++;on=true;};
   near.classList.remove=()=>{changes++;on=false;};
   card.hidden=true;
@@ -151,6 +151,7 @@ ok("로밍 NPC 유저형 이름표/링 부착 및 가장 가까운 대상(김하
   const frame=()=>rafCb(time+=16);
   for(let i=0;i<120;i++)frame();
   ok("같은 대상 120프레임 동안 안내 한 번",on&&writes===1&&changes===1&&text.includes("김하늘"),{writes,changes,text});
+  ok("터치용 빙의 버튼의 이름과 접근성 안내",near.children[1].textContent==="빙의"&&near.children[2].textContent==="김하늘"&&near.ariaLabel===text);
   npcs[0].name="하늘";frame();
   ok("가까운 인물의 이름 변경",text.includes("하늘")&&!text.includes("김하늘"),text);
   npcs[0].name="김하늘";frame();
