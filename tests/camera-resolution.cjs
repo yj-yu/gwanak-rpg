@@ -8,9 +8,9 @@ const source=(file,begin,end)=>{
   return text.slice(i,j);
 };
 const resolution=source('render.js','const DRS={','function requestAutoTier(');
-function run(search){
+function run(search,pace){
   const ratios=[];
-  return new Function('QS','navigator','document','performance','ratios',`
+  return new Function('QS','navigator','document','performance','ratios','window',`
     let tier='mid',P={pr:1.25},tierChange=null,now=0;
     const R={getPixelRatio:()=>ratios.at(-1)||P.pr,setPixelRatio:r=>ratios.push(r)};
     ${resolution}
@@ -19,7 +19,7 @@ function run(search){
       reset(){resetResolution();return DRS.scale;},
       ratios
     };
-  `)(new URLSearchParams(search),{webdriver:false},{hidden:false,getElementById:()=>null},{now:()=>0},ratios);
+  `)(new URLSearchParams(search),{webdriver:false},{hidden:false,getElementById:()=>null},{now:()=>0},ratios,{Pace:pace});
 }
 const r=run('');
 assert.equal(r.frames(90,1/60),1);
@@ -35,6 +35,13 @@ assert.equal(r.frames(1200,1/60),1);
 assert.equal(r.frames(450,1/25),.72);
 assert.equal(r.reset(),1);
 assert.equal(run('drs=0').frames(400,1/22),1);
+
+// At a deliberate 30 Hz cadence, hitting 30 Hz should not blur nearby facades.
+const phone=run('',{interval:1000/30});
+assert.equal(phone.frames(240,1/30),1);
+assert.equal(phone.ratios.length,0);
+assert.equal(phone.frames(32,1/16),.92,'sustained slow frames still reduce resolution');
+assert.equal(phone.frames(145,1/30),1,'recover on a 30 Hz budget');
 
 const input=source('index.html','let camYaw=','let drag=null;');
 for(const mobile of [true,false]){
