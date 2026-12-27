@@ -831,7 +831,30 @@ if(on("scrap")){
   const F=T.Float32BufferAttribute;T.Float32BufferAttribute=class Float32BufferAttribute extends F{constructor(a,...r){super(a,...r);add(a);}};
   for(const k of ['Uint16BufferAttribute','Uint32BufferAttribute']){const U=T[k];T[k]=class extends U{constructor(a,...r){super(a,...r);add(a);}};}
   const si=T.BufferGeometry.prototype.setIndex;T.BufferGeometry.prototype.setIndex=function(i){add(i);return si.call(this,i);};}
-function sweepHeap(){const t=now();let n=0;for(let i=heap.length-1;i>=0;i--){const h=heap[i],a=h.r.deref();if(!a||kept.has(a)||a.length!==h.n){heap.splice(i,1);continue;}if(t-h.at<(LEAN||boot()?6000:15000))continue;ST.scrap+=a.length*8;if(spy){API.log.push([h.w,h.n]);}a.length=0;if(spy){again.add(a);Object.setPrototypeOf(a,spy);}heap.splice(i,1);if(++n>400)break;}}
+function sweepHeap(){
+  if(!heap.length)return;
+  const t=now(),delay=LEAN||boot()?6000:15000;
+  // Keep young records together at the end. Move them back once, leaving
+  // the older, unvisited prefix untouched when this pass hits its limit.
+  let i=heap.length,write=i,n=0;
+  while(i>0){
+    const h=heap[--i],a=h.r.deref();
+    if(!a||kept.has(a)||a.length!==h.n)continue;
+    if(t-h.at<delay){
+      if(--write!==i)heap[write]=h;
+      continue;
+    }
+    ST.scrap+=a.length*8;
+    if(spy)API.log.push([h.w,h.n]);
+    a.length=0;
+    if(spy){again.add(a);Object.setPrototypeOf(a,spy);}
+    if(++n>400)break;
+  }
+  if(write>i){
+    heap.copyWithin(i,write);
+    heap.length-=write-i;
+  }
+}
 
 /* ───────── 지나온 곳 내리기(가벼운 기기) ─────────
    20초 넘게 화면과 그림자에 나오지 않았고 200m 밖에 있는 모양은 그림칩에서 내린다. 접어 둔 것이 있는 모양만이라 되읽지 않는다. 다시 보이면 three 가 펴서 올리고, 들이는 양은 draw-gate.js 가 나눈다 */
