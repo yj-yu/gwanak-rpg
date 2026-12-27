@@ -2041,7 +2041,7 @@ function dormUtilityCage(F,Tm,e,key){
     slab(u-.027,u+.027,.24,2.03,level+h,.038,TR.GR);
 }
 
-function* buildOne(b,key,MF,MFd,MT){
+function* buildOne(b,key,MF,MFd,MT,batch){
   const S=SPEC[key];let P0=clean(b.p);if(P0.length<3)return null;
   if(key==="922"&&P0.length===8){
     // Two July 2026 street cameras stand on the walk west of the north wing.
@@ -2071,7 +2071,8 @@ function* buildOne(b,key,MF,MFd,MT){
     P0=[first[0],first[1],second[0],second[1],second[2],second[3],first[2],first[3]];
     familyHalves=[first,second];
   }
-  const F=Acc(),Tm=Acc();windowBuilding=b;windows.begin(b,F);sd=Math.floor(hashS(key)*1e6)+3;CELL=Math.floor(hashS(key+"c")*3000);
+  // A custom exterior may adjust individual colour channels after drawing a bar.
+  const F=batch(),Tm=batch(!!S.exterior);windowBuilding=b;windows.begin(b,F);sd=Math.floor(hashS(key)*1e6)+3;CELL=Math.floor(hashS(key+"c")*3000);
   let gmax=-1e9,gmin=1e9;for(const v of P0){const h=gh(v[0],v[1]);gmax=Math.max(gmax,h);gmin=Math.min(gmin,h);}
   // 외곽선 안쪽 몇 점도
   const cc=b.c;{const h=gh(cc[0],cc[1]);if(pip(cc[0],cc[1],P0))gmax=Math.max(gmax,h);}
@@ -3127,7 +3128,7 @@ function* installSouth(b,key,S,F,Tm,MF,MFd,MT,gmin,top,FMIN,nW){
   const nf=S.fl,fh=S.fh;
   const groups=[[F,0],[Tm,1]],materials=[S.dorm?MFd:MF,MT];
   if(F.letters){groups.push([F.letters,2]);materials.push(labels.material);}
-  const geo=toGeo(groups);
+  const geo=yield* FacadeOpening.geometrySteps(groups,true);
   yield* FacadeInstances.prepareSurface(geo,materials[0]);
   const m=b.mesh;if(b.bldGeo){try{b.bldGeo.near&&b.bldGeo.near!==m.geometry&&b.bldGeo.near.dispose();b.bldGeo.far&&b.bldGeo.far!==m.geometry&&b.bldGeo.far.dispose();}catch(e){}b.bldGeo=null;}
   if(m.geometry&&m.geometry!==geo)m.geometry.dispose();m.geometry=geo;m.material=materials;m.position.set(0,0,0);m.rotation.set(0,0,0);m.scale.set(1,1,1);
@@ -3225,9 +3226,10 @@ function* build(targets){
   const done=[];const miss=[];
   const tick=()=>{try{windows.update(G,MOBILE);const e=nightK(G)*1.15;MF.emissiveIntensity=e;MFd.emissiveIntensity=e;}catch(err){console.warn("[ZoneSouth]",err);}};
   setInterval(tick,300);API.windows=windows.stats;
+  const batch=FacadeOpening.atlasBuilder?.()||Acc;
   for(const b of targets){
     const key=keyOf(b);
-    try{const r=yield* buildOne(b,key,MF,MFd,MT);if(r)done.push(r);else miss.push(key);}
+    try{const r=yield* buildOne(b,key,MF,MFd,MT,batch);if(r)done.push(r);else miss.push(key);}
     catch(e){console.warn("[ZoneSouth]",key,e);miss.push(key+":"+e.message);}
     yield;
   }

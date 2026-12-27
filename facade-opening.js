@@ -105,6 +105,47 @@
     panel(right, width, bottom, top);
   }
 
+  const packNormal=x=>Math.round(127*Math.max(-1,Math.min(1,x)));
+  const packUV=x=>Math.round(65535*Math.max(0,Math.min(1,x)));
+  // Large compact walls are emitted one panel at a time. Fixed-size pages
+  // avoid repeatedly growing six arrays of doubles. Trim colours stay
+  // editable until the builder has applied its final tint.
+  // A builder belongs to one zone job. geometrySteps consumes each batch.
+  // Only the exact copies attached to Three meshes outlive the job.
+  function atlasBuilder() {
+    const spare=new Map();
+    function column(Type, encode) {
+      if(!spare.has(Type))spare.set(Type,[]);
+      const free=spare.get(Type),pages=[];
+      let last,used=0;
+      return {
+        length:0,
+        push(){
+          for(let i=0;i<arguments.length;i++){
+            if(!last||used===last.length){
+              last=free.pop()||new Type(2048);pages.push(last);used=0;
+            }
+            const x=arguments[i];last[used++]=encode?encode(x):x;
+          }
+          this.length+=arguments.length;
+          return this.length;
+        },
+        move(target,offset,base=0){
+          for(const a of pages){
+            const n=a===last?used:a.length;
+            if(base)for(let j=0;j<n;j++)target[offset+j]=base+a[j];
+            else target.set(n===a.length?a:a.subarray(0,n),offset);
+            offset+=n;free.push(a);
+          }
+          pages.length=0;last=null;this.length=0;
+        }
+      };
+    }
+    return (mutable=false)=>({compactAtlas:true,p:column(Float32Array),n:column(Int8Array,packNormal),
+      u:column(Uint16Array,packUV),u1:column(Float32Array),
+      c:mutable?[]:column(Uint16Array,window.THREE.DataUtils.toHalfFloat),indices:column(Uint32Array),rgb:false});
+  }
+
   // These building batches use the same four attributes. Write directly into
   // the final arrays so constructing a detailed elevation doesn't keep a second
   // expanded set of JS numbers alive. Linear colours may exceed 1 in shaded
@@ -127,19 +168,32 @@
     for(const [a,material] of groups){
       const vertices=a.p.length/3;
       if(!vertices)continue;
-      position.set(a.p,offset*3);
-      if(compactAtlas){
-        for(let i=0;i<a.u.length;i++)uv[offset*2+i]=Math.round(65535*Math.max(0,Math.min(1,a.u[i])));
-      }else uv.set(a.u,offset*2);
-      if(uv1&&a.u1)uv1.set(a.u1,offset*2);
-      yield;
-      for(let i=0;i<a.p.length;i++){
-        if(i%6000===5999)yield;
-        normal[offset*3+i]=Math.round(127*Math.max(-1,Math.min(1,a.n[i])));
-        color[offset*3+i]=T.DataUtils.toHalfFloat(a.c[i]);
-      }
       const count=a.indices?.length??vertices;
-      if(indices)for(let i=0;i<count;i++)indices[draw+i]=offset+(a.indices?a.indices[i]:i);
+      if(a.compactAtlas){
+        if(!compactAtlas)throw Error("compact UVs required");
+        a.p.move(position,offset*3);a.n.move(normal,offset*3);
+        a.u.move(uv,offset*2);a.u1.move(uv1,offset*2);
+        a.indices.move(indices,draw,offset);
+        yield;
+        if(a.c.move)a.c.move(color,offset*3);
+        else for(let i=0;i<a.c.length;i++){
+          if(i%6000===5999)yield;
+          color[offset*3+i]=T.DataUtils.toHalfFloat(a.c[i]);
+        }
+      }else{
+        position.set(a.p,offset*3);
+        if(compactAtlas){
+          for(let i=0;i<a.u.length;i++)uv[offset*2+i]=packUV(a.u[i]);
+        }else uv.set(a.u,offset*2);
+        if(uv1&&a.u1)uv1.set(a.u1,offset*2);
+        yield;
+        for(let i=0;i<a.p.length;i++){
+          if(i%6000===5999)yield;
+          normal[offset*3+i]=packNormal(a.n[i]);
+          color[offset*3+i]=T.DataUtils.toHalfFloat(a.c[i]);
+        }
+        if(indices)for(let i=0;i<count;i++)indices[draw+i]=offset+(a.indices?a.indices[i]:i);
+      }
       g.addGroup(draw,count,material);
       offset+=vertices;
       draw+=count;
@@ -265,5 +319,5 @@
     return update;
   }
 
-  window.FacadeOpening = {write, surround, geometry, streamFacade,geometrySteps};
+  window.FacadeOpening = {write, surround, atlasBuilder, geometry, streamFacade,geometrySteps};
 })();
