@@ -11,7 +11,7 @@ function part(text,from,to){
 }
 const B=D.b.map(b=>{
   const xs=b.p.map(p=>p[0]),zs=b.p.map(p=>p[1]);
-  return {dong:b.d,p:b.p,c:b.c,
+  return {dong:b.d,p:b.p,c:b.c,wingOf:b.wingOf,
     bb:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)]};
 });
 const BYDONG=new Map(B.map(b=>[b.dong,b]));
@@ -407,7 +407,7 @@ assert.equal(P.mt,null);
   const science=BYDONG.get("500");
   assert.deepEqual(mapped(science),G.NODES[science.door].slice(0,2));
   const hospital=BYDONG.get("80"),central=B.find((b,i)=>D.b[i].wingOf==="80");
-  central.wingOf="80";
+  assert.equal(central.wingOf,"80");
   // The gate spawn is alongside the middle of the footpath. The old first
   // waypoint took players 14.5 m back in the wrong direction.
   for(const id of ["71-2","80","80-1","86","85-1"]){
@@ -489,6 +489,17 @@ assert.equal(P.mt,null);
   assert.notDeepEqual(court,road);assert.notDeepEqual(west,court);
   assert.deepEqual(mapped(x,court),court);
   assert.deepEqual(mapped(x,G.mapWalkPoint(BYDONG.get("65"))),court);
+  // Optional campus-wide sweep after retaining walls load. Check the preview,
+  // actual turns, arrival and target without advancing a real save.
+  if(process.argv.includes("--all")){
+    let count=0;
+    for(const [id,b] of BYDONG)if(id){
+      mapped(b);
+      count++;
+    }
+    assert(count>=195,"unexpectedly few numbered destinations on campus");
+    console.log("Walked the map routes from the main gate:",count);
+  }
   // Taxi intercepts the original road coordinates. Driving uses them too.
   let sent;
   const walk=G.walkTo;
