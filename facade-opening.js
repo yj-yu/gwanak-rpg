@@ -294,10 +294,23 @@
     const size=near.attributes.position.count;
     const indices=size>65535?new Uint32Array(shellCount+detailCount):new Uint16Array(shellCount+detailCount);
     let offset=0;
-    const append=(source,start,count,baseVertex)=>{
+    // Reuse the shell indices unchanged. Rebase the windows in bounded
+    // slices, including when several material groups share a slice.
+    let room=8192;
+    function* append(source,start,count,baseVertex){
       const src=source.index?.array;
-      for(let i=start;i<start+count;i++)indices[offset++]=baseVertex+(src?src[i]:i);
-    };
+      if(!count)return;
+      if(!baseVertex&&src?.subarray){
+        indices.set(src.subarray(start,start+count),offset);offset+=count;
+        return;
+      }
+      for(let i=start;i<start+count;){
+        const end=Math.min(start+count,i+room);
+        room-=end-i;
+        for(;i<end;i++)indices[offset++]=baseVertex+(src?src[i]:i);
+        if(!room){room=8192;yield;}
+      }
+    }
     if(far.groups.length){
       const detailGroups=detail.groups.length?detail.groups:[{start:0,count:detailCount,materialIndex:0}];
       const materials=new Set([...far.groups,...detailGroups].map(g=>g.materialIndex));
@@ -306,15 +319,15 @@
         let remaining=perMaterial?(permanentCount.get(material)??0):0;
         for(const g of far.groups)if(g.materialIndex===material){
           const count=Math.max(0,Math.min(g.count,perMaterial?remaining:shellCount-g.start));
-          append(far,g.start,count,0);
+          yield* append(far,g.start,count,0);
           if(perMaterial)remaining-=count;
         }
-        for(const g of detailGroups)if(g.materialIndex===material)append(detail,g.start,g.count,farVertices);
+        for(const g of detailGroups)if(g.materialIndex===material)yield* append(detail,g.start,g.count,farVertices);
         if(offset>start)near.addGroup(start,offset-start,material);
       }
     }else{
-      append(far,0,shellCount,0);
-      append(detail,0,detailCount,farVertices);
+      yield* append(far,0,shellCount,0);
+      yield* append(detail,0,detailCount,farVertices);
     }
     near.setIndex(new T.BufferAttribute(indices,1));
     if(!far.boundingBox)far.computeBoundingBox();

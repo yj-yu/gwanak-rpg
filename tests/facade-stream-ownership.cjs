@@ -89,4 +89,37 @@ check(b.far.attributes.position.count===16,'retired job leaves original buffer u
   }
   check(shell.attributes.color.getX(0)===1&&shell.attributes.blit.getX(0)===1,'plain preview keeps neutral paint');
 }
+// Keep the distant facade active while joining a large recessed window mesh.
+// Count the individual index reads the JavaScript loop performs per work slice.
+for(const indexed of [true,false]){
+  const far=geometry([0],[0]),n=90000;
+  const detail=new T.BufferGeometry();
+  detail.setAttribute("position",new T.BufferAttribute(new Float32Array(n*3),3));
+  const uv=new T.BufferAttribute(new Float32Array(n*2),2);
+  detail.setAttribute("uv",uv);detail.setAttribute("uv1",uv);
+  detail.addGroup(0,n/2,0);detail.addGroup(n/2,n/2,0);
+  let reads=0,peak=0;
+  if(indexed){
+    detail.setIndex(new T.BufferAttribute(Uint32Array.from({length:n},(_,i)=>n-i-1),1));
+    detail.index.array=new Proxy(detail.index.array,{get(a,k){
+      if(typeof k==="string"&&/^\d+$/.test(k))reads++;
+      return Reflect.get(a,k,a);
+    }});
+  }
+  const b={name:"wide",mesh:new T.Mesh(far)};
+  const update=FacadeOpening.streamFacade(b,far,6,50,()=>10,function*(){return detail;});
+  const job=jobs.shift();
+  let done=false,turns=0;
+  while(!done){
+    check(b.mesh.geometry===far,"no partial close facade");
+    reads=0;done=job.step(-Infinity);peak=Math.max(peak,reads);
+    if(++turns>500)throw Error("index merge stalled");
+  }
+  const mesh=update.finish(),ix=mesh.index.array;
+  check(ix instanceof Uint32Array&&ix.length===n+6,"wide near index");
+  check(ix.subarray(6).every((k,i)=>k===4+(indexed?n-1-i:i)),"complete near index order");
+  check(mesh.groups.length===1&&mesh.groups[0].count===n+6,"window material continuity");
+  check(peak<=8192,"near index loop read "+peak+" entries in one slice");
+  check(turns>=Math.ceil(n/8192),"spread implicit and explicit indices over scheduled work");
+}
 console.log('PASS: '+checks+' streamed facade ownership checks');
