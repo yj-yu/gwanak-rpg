@@ -13,7 +13,7 @@ const d=new Function("pako",`
   const API={},window={pako,CompressionStream},ST={geo:0},on=()=>true,now=()=>0;
   const bufOf=new WeakMap(),slim=new WeakMap(),seenA=new WeakMap(),uploaded=()=>null,reg=null;
   let resident=new WeakSet(),completed;
-  const fast=false;
+  const fast=false,QS=new URLSearchParams();
   // Use the game's worker code and byte transform. Only the message transport
   // is in process, so this test does not need a browser to run.
   class Worker {

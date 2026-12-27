@@ -18,7 +18,7 @@ const listeners={},gl=new GL();
 const run=new Function("gl","C2","addEventListener",`
   const window={},T={StaticDrawUsage:35044},on=k=>k==="geo",LEAN=true,fast=false,SMALL=4096;
   const foldQ=[],inQ=new WeakSet(),seenA=new WeakMap(),slim=new WeakMap(),pend=new WeakMap();
-  let t=0,next;
+  const zOf=new WeakMap();let round=1,arrB=0,t=0,next;
   const readBuf=(buf,at,n,K)=>new K(n);
   const now=()=>t,keepA=(o,v,how)=>{next=how;};
   ${part("const bufOf=", "const hold=")}

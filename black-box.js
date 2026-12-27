@@ -55,8 +55,8 @@ function note(kind,text){const s=Math.round((Date.now()-T0)/1000),l=me.ev[me.ev.
 let canB=0,canAt=-1e9,frame=0,frameAt=performance.now(),n=0,lastTick=performance.now();
 function live(){
   const g=window.__g,R=g?.renderer,h=performance.memory;if(performance.now()-canAt>5000){canAt=performance.now();canB=Math.max(0,canvas()-(window.MemDiet?._?.freed?.()||0));}/* 비운 캔버스도 크기는 원래대로 대답하므로 그 몫을 뺀다 */
-  const m={heap:h?Math.round(h.usedJSHeapSize/MB):null,cap:h?Math.round(h.jsHeapSizeLimit/MB):null,tex:Math.round(mem.tex/MB),buf:Math.round(mem.buf/MB),rb:Math.round(mem.rb/MB),can:Math.round(canB/MB),nt:R?R.info.memory.textures:0,ng:R?R.info.memory.geometries:0};
-  m.sum=m.tex+m.buf+m.rb+m.can+(m.heap||0);return m;}
+  const m={heap:h?Math.round(h.usedJSHeapSize/MB):null,cap:h?Math.round(h.jsHeapSizeLimit/MB):null,tex:Math.round(mem.tex/MB),buf:Math.round(mem.buf/MB),rb:Math.round(mem.rb/MB),can:Math.round(canB/MB),nt:R?R.info.memory.textures:0,ng:R?R.info.memory.geometries:0,np:R?.info.programs?.length||0,arr:Math.round((window.MemDiet?.arrays?.()||0)/MB)};
+  m.sum=m.tex+m.buf+m.rb+m.can+m.arr+(m.heap||0);return m;}
 function stage(){const g=window.__g;if(!g||!g.renderer)return "boot";const l=document.getElementById("loading");if(l&&!l.hidden)return "load";if(window.GameMenu?.titleOn)return "title";return "play";}
 function tick(){
   n++;const t=performance.now(),gap=t-lastTick;lastTick=t;const g=window.__g;
@@ -80,7 +80,7 @@ addEventListener("pagehide",()=>{me.bye={t:Date.now(),code:go?.code||""};me.beat
 addEventListener("pageshow",e=>{if(e.persisted){me.bye=null;go=null;note("show");}});
 /* ───────── 글로 옮기기 ───────── */
 const dev=()=>{let gpu="?";try{const g=window.__g.renderer.getContext(),x=g.getExtension("WEBGL_debug_renderer_info");gpu=g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER);}catch(e){}return `${navigator.userAgent}\nGPU ${gpu}\nscreen ${screen.width}x${screen.height}@${devicePixelRatio} ram ${navigator.deviceMemory||"?"}GB cores ${navigator.hardwareConcurrency||"?"} mobile ${!!window.__isMobile}`;};
-const memT=m=>m?`sum ${m.sum}MB (heap ${m.heap??"?"}, tex ${m.tex}, geo ${m.buf}, rt ${m.rb}, canvas ${m.can}) n ${m.nt}/${m.ng}`:"-";
+const memT=m=>m?`sum ${m.sum}MB (heap ${m.heap??"?"}, tex ${m.tex}, geo ${m.buf}, rt ${m.rb}, canvas ${m.can}, arrays ${m.arr??"?"}) n ${m.nt}/${m.ng}/${m.np??"?"}`:"-";
 const row=h=>`${new Date(h.beat).toLocaleString("sv")} ${h.kind||"now"} ${h.dur??Math.round((h.beat-h.t0)/1000)}s stage ${h.stage} safe ${h.safe} tier ${h.tier} fps ${h.fps} at ${h.at||"-"}\n  ${memT(h.mem)} peak ${h.peak} trend ${h.trend.join(",")}${h.bye?.code?"\n  by "+h.bye.code:""}\n${h.ev.map(e=>`  +${e[0]}s ${e[1]} ${e[2]}${e[3]?" x"+e[3]:""}`).join("\n")}`;
 function report(){return `gwanak-rpg black box ${new Date().toISOString()}\n${dev()}\n\n[now]\n${row(me)}\n\n[before]\n${[...hist].reverse().map(row).join("\n\n")||"-"}`;}
 /* ───────── 창 ───────── */
