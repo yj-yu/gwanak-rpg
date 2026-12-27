@@ -547,12 +547,40 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
   // Otherwise the ungraded vertex across an adjacent cell pulls the lane uphill.
   const terrainReach=Math.hypot(cwx,cwz),pavedCore=new Uint8Array(NV);
   // 도로 높이 장: 폭(+인도) 안은 무게 1, 어깨 SH m 동안 0으로. 여러 사슬이 겹치면 거리 역제곱으로 섞어 교차로에서 턱이 없게
+  // Keep the dense numerical loop out of the campus generator. Only the
+  // caller needs to suspend, and every chain writes into the same fields.
+  function addBand(ax,az,bx,bz,h0,h1,core){
+    const dx=bx-ax,dz=bz-az,LL=dx*dx+dz*dz||1e-9,R=core+SH;
+    const i0=Math.max(0,Math.floor((Math.min(ax,bx)-R-X0)/cwx));
+    const i1=Math.min(PNX-1,Math.ceil((Math.max(ax,bx)+R-X0)/cwx));
+    const j0=Math.max(0,Math.floor((Math.min(az,bz)-R-Z0)/cwz));
+    const j1=Math.min(PNZ-1,Math.ceil((Math.max(az,bz)+R-Z0)/cwz));
+    for(let j=j0;j<=j1;j++){
+      const rz=Z0+j*cwz-az;
+      for(let i=i0;i<=i1;i++){
+        const rx=X0+i*cwx-ax;
+        let t=(rx*dx+rz*dz)/LL;
+        t=t<0?0:t>1?1:t;
+        const ex=rx-dx*t,ez=rz-dz*t,d2=ex*ex+ez*ez;
+        if(d2>=R*R)continue;
+        const d=Math.sqrt(d2),v=j*PNX+i;
+        let w=1;
+        if(d>core){const u=(d-core)/SH;w=1-u*u*(3-2*u);}
+        else pavedCore[v]=1;
+        const om=w/(d2+1);
+        SW[v]+=om;SWT[v]+=om*(h0+(h1-h0)*t);
+        if(w>WM[v])WM[v]=w;
+      }
+    }
+  }
   for(const c of CH){
-    yield;
-    const S=c.S,P=c.P;for(let k=0;k+1<S.length;k++){const A=S[k],Bq=S[k+1],a=A.a;const width=a.h+(a.sw?a.ws:0),core=width+terrainReach,SHc=SH,R=core+SHc;
-    const dx=Bq.x-A.x,dz=Bq.z-A.z,LL=dx*dx+dz*dz||1e-9;const i0=Math.max(0,Math.floor((Math.min(A.x,Bq.x)-R-X0)/cwx)),i1=Math.min(PNX-1,Math.ceil((Math.max(A.x,Bq.x)+R-X0)/cwx)),j0=Math.max(0,Math.floor((Math.min(A.z,Bq.z)-R-Z0)/cwz)),j1=Math.min(PNZ-1,Math.ceil((Math.max(A.z,Bq.z)+R-Z0)/cwz));
-    for(let j=j0;j<=j1;j++){const pz=Z0+j*cwz;for(let i=i0;i<=i1;i++){const px=X0+i*cwx;let t=((px-A.x)*dx+(pz-A.z)*dz)/LL;t=t<0?0:t>1?1:t;const ex=px-A.x-dx*t,ez=pz-A.z-dz*t,d2=ex*ex+ez*ez;if(d2>=R*R)continue;const d=Math.sqrt(d2);
-      let w=1;if(d>core){const u=(d-core)/SHc;w=1-u*u*(3-2*u);}const v=j*PNX+i,om=w/(d2+1);if(d<=core)pavedCore[v]=1;SW[v]+=om;SWT[v]+=om*(P[k]+(P[k+1]-P[k])*t);if(w>WM[v])WM[v]=w;}}}}
+    const S=c.S,P=c.P;
+    for(let k=0;k+1<S.length;k++){
+      if(k%24===0)yield;
+      const A=S[k],Bq=S[k+1],a=A.a;
+      addBand(A.x,A.z,Bq.x,Bq.z,P[k],P[k+1],a.h+(a.sw?a.ws:0)+terrainReach);
+    }
+  }
   // 손대지 않을 상자: 301동 부지(포디움 앞 광장, 계단, 비탈은 eng-towers.js 몫) + 다른 모듈이 window.RoadSmoothSkip 에 넣은 것. 상자 밖 5m 동안 서서히 0 으로
   const SKIP=[[106,1273,148,1409]].concat(Array.isArray(window.RoadSmoothSkip)?window.RoadSmoothSkip:[]);
   // Carry the grade at the upper driveway across the marked bays. Without the
