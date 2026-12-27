@@ -3,14 +3,14 @@
 "use strict";
 const fs=require("node:fs"),assert=require("node:assert/strict");
 const src=fs.readFileSync(require.resolve("../roads.js"),"utf8");
-const a=src.indexOf("const eachCell="),b=src.indexOf("for(const [chainId,chain]",a);
+const a=src.indexOf("const eachCell="),hit=src.indexOf("const changedCell=",a),b=src.indexOf(";",hit)+1;
 const c=src.indexOf("overlaps(x0,z0,x1,z1){",b),d=src.indexOf("}};",c);
-assert(a>0&&b>a&&c>b&&d>c);
+assert(a>0&&hit>a&&b>hit&&c>b&&d>c);
 const make=Function("tiles","nx","nz","X0","Z0","cw","ch",
   src.slice(a,b)+"return {eachCell,"+src.slice(c,d)+"}};");
 const nx=13,nz=9,x0=-33,z0=-32,cw=4.5,ch=8.25;
 let reads=0;
-const data=Array.from({length:nx*nz},(_,i)=>i%11?{changed:i%5===0}:null);
+const data=Array.from({length:nx*nz},(_,i)=>i%11?{changed:i%5===0}:i%2?true:null);
 const shadow=new Proxy(data,{get(store,k){reads++;return store[k];}});
 const cells=make(shadow,nx,nz,x0,z0,cw,ch);
 let count=0,needed=0,total=0;
