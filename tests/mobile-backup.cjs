@@ -9,7 +9,10 @@ function part(a,b){
 function fixture(){
   return new Function(`
     const TIGHT=true,LEAN=true,window={__lean:true,__isMobile:true};
-    const gl={isContextLost:()=>false},seenA=new WeakMap(),slim=new WeakMap(),reg=null,ST={geo:0};
+    const gl={isContextLost:()=>false},seenA=new WeakMap(),slim=new WeakMap(),ST={geo:0};
+    const listeners=new Map(),reg={
+      register(o,fn,key){listeners.set(key||fn,fn);},unregister(key){return listeners.delete(key);}
+    };
     const QS=new URLSearchParams(),now=()=>0,req=x=>Promise.resolve(x);
     const pics=new Set(),lazies=new Set(),recs=[],store=new Map(),batches=[],gets=[];
     let list=[],li=0,tx,released=0;
@@ -38,7 +41,7 @@ function fixture(){
       if(ok)tx.oncomplete();else tx.onabort();
     }
     function drain(){let limit=1000;while(V.q.length&&--limit)flush();if(!limit)throw Error("queue stalled");}
-    return {pin,flush,drain,slim,pend,ST,V,batches,gets,released:()=>released,
+    return {pin,flush,drain,slim,pend,ST,V,batches,gets,all,registered:()=>listeners.size,released:()=>released,
       close:()=>V.db.onclose(),block:b=>blocked=b,reopened:()=>reopened,store,resume,
       restore(){filling=true;return refill({dispatchEvent(){}});}};
   `)();
@@ -97,6 +100,26 @@ const road=(K,n)=>({array:K.from({length:n},(_,i)=>i%197),version:2});
     assert.equal(z.store.size,entries.length,"same session backups survive reconnect");
   }
   console.log("PASS closed connection, unavailable storage, missing page, direct retry and live references");
+  const churn=fixture(),lane=road(Float32Array,12019);
+  const live=lane.array;
+  for(let i=0;i<240;i++){
+    churn.pin(lane);churn.drain();
+    assert.equal(lane.array,live);
+  }
+  churn.pin(lane);churn.drain();
+  churn.slim.get(lane).ref={deref:()=>undefined};
+  console.log("after 240 accesses",churn.all.size,"recovery entries",churn.registered(),"active finalizers");
+  await churn.restore();
+  console.log("cold reads",churn.gets.length,"remaining",churn.all.size,churn.registered());
+  assert.equal(churn.gets.length,1);
+  assert.equal(churn.registered(),0);
+  assert.equal(churn.all.size,0);
+  assert.equal(churn.released(),241);
+  assert.deepEqual(lane.array,live);
+  churn.pin(lane);churn.drain();
+  lane.array=new Float32Array(live);
+  assert.equal(churn.registered(),0);
+  assert.equal(churn.all.size,0);
   if(global.gc){
     const q=fixture();
     function build(){const o=road(Uint16Array,800000);q.pin(o);return new WeakRef(o);}

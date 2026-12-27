@@ -287,15 +287,27 @@ const readBuf=(buf,at,n,K)=>{const o=new K(n);gl.bindBuffer(COPY,buf);gl.getBuff
 // Reuse a cold copy only for the exact typed array that was read. A new
 // array on the same attribute can have the very same length and version.
 function unpackA(o,s,v){
+  untrack(s);
   if(s.key&&v)kept0.set(v,s.key);
   if(!s.packed)return;
   ST.fold-=s.bytes;ST.foldTo-=s.packed;
   if(LEAN&&v)zOf.set(v,{read:s.read,ver:o.version,bytes:s.packed});
 }
+// One outstanding restoration per attribute, even if it wakes many times.
+// Keep only a weak reference in the callback, including after adoption.
+const releaseA=(w,drop)=>()=>{all.delete(w);drop?.();};
+function trackA(o,s){
+  const w=s.entry=new WeakRef(o);
+  all.add(w);reg?.register(o,releaseA(w,s.drop),w);
+}
+function untrack(s){
+  if(!s.entry)return;
+  all.delete(s.entry);reg?.unregister(s.entry);s.entry=null;
+}
 function slimA(o,read,drop,packed=0){const v=o.array,s={ref:new WeakRef(v),n:v.length,K:v.constructor,bytes:v.byteLength,read,drop,packed};slim.set(o,s);
   if(packed){ST.fold=(ST.fold||0)+s.bytes;ST.foldTo=(ST.foldTo||0)+packed;}
   ST.geo+=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,get(){return wakeA(this);},set(x){slim.delete(this);unpackA(this,s);ST.geo-=s.bytes;s.drop?.();Object.defineProperty(this,"array",{configurable:true,enumerable:true,writable:true,value:x});}});
-  if(drop&&reg)reg.register(o,drop);}
+  if(!packed)trackA(o,s);}
 /* ───────── 백업: 기기 저장소에 다 적힌 배열만 놓는다 ───────── */
 const SMALL=4096,SID=Date.now()+"-"+Math.floor(Math.random()*1e6),V={db:null,q:[],busy:false,readOnly:false,open:true,lost:false,n:0,bytes:0,err:null,back:0,bad:0},pend=new WeakMap(),kept0=new WeakMap(),all=new Set();
 const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
@@ -332,7 +344,7 @@ function keepA(o,v,how){// how(): 놓기 직전에 부르는 {read,drop}
   }
   const had=kept0.get(v);if(had&&had.ver===o.version&&had.n===v.length){const h=how();if(h)letA(o,h,had);return;}
   const j=pend.get(o);if(j){if(j!==1)j.how=how;return;}/* 1: 지금 접는 중(fold). 다 접히면 거기서 놓는다 */pend.set(o,{how,v,ver:o.version});V.q.push(new WeakRef(o));}
-function letA(o,h,k){slimA(o,h.read,h.drop);slim.get(o).key=k;all.add(new WeakRef(o));}
+function letA(o,h,k){slimA(o,h.read,h.drop);slim.get(o).key=k;}
 // Limit the amount synchronously cloned into a transaction. A single wall
 // or road attribute can exceed the limit, even when it is first in line.
 const VAULT_LIMIT=TIGHT?524288:window.__isMobile?6e5:2e6;
@@ -404,7 +416,7 @@ async function refill(cv){
       while(end<L.length&&end<i+200&&(!bytes||bytes+L[end][1].bytes<=VAULT_LIMIT))bytes+=L[end++][1].bytes;
       const st=V.db?.transaction("g").objectStore("g");
       const R0=await Promise.all(L.slice(i,end).map(([,s])=>s.ref.deref()||(st&&s.key&&readBackup(s.key.key,st))));
-      R0.forEach((v,k)=>{const [o,s]=L[i+k];if(slim.get(o)!==s)return;if(!v||v.length!==s.n||v.constructor!==s.K){V.bad++;return;}if(s.key?.sum&&crc(v)!==s.key.sum){V.bad++;return;}if(s.key)kept0.set(v,s.key);slim.delete(o);s.drop?.();ST.geo-=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,writable:true,value:v});const q=seenA.get(o);if(q){q.at=now();q.hot=0;}V.back++;});}
+      R0.forEach((v,k)=>{const [o,s]=L[i+k];if(slim.get(o)!==s)return;if(!v||v.length!==s.n||v.constructor!==s.K){V.bad++;return;}if(s.key?.sum&&crc(v)!==s.key.sum){V.bad++;return;}unpackA(o,s,v);slim.delete(o);s.drop?.();ST.geo-=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,writable:true,value:v});const q=seenA.get(o);if(q){q.at=now();q.hot=0;}V.back++;});}
   }catch(e){V.err=String(e);V.bad++;}
   // 캔버스와 그림
   try{const load=k=>V.db&&readBackup(k,V.db.transaction("g").objectStore("g"));
@@ -591,6 +603,7 @@ async function easeOne(o,s){
     if(!r.err&&active()){
       const z=r.z,d=s.drop;
       if(LOG)proof(v,z,n,K,B);
+      if(s.entry)untrack(s);
       s.read=opener(z,n,K,B);s.drop=null;s.packed=z.length;
       ST.fold=(ST.fold||0)+s.bytes;ST.foldTo=(ST.foldTo||0)+z.length;
       ST.eased=(ST.eased||0)+s.bytes;d();
@@ -662,7 +675,7 @@ const hang=(o,buf)=>{const d=hold(backB,buf);if(LEAN)backB.get(buf).o=new WeakRe
 API.adopt=(g,read)=>{if(!on("geo"))return false;const buffers=resident;for(const k in read){const a=k==="index"?g.index:g.attributes[k];if(!a||a.isInterleavedBufferAttribute)continue;
     // 압축 중이거나 압축본만 남은 모양은 그림칩에 넘기지 않는다.
     const s=slim.get(a);if(pend.get(a)===1||s?.packed)continue;
-    if(s){s.drop?.();s.drop=null;s.read=read[k];}
+    if(s){if(s.drop){s.drop();s.drop=null;untrack(s);trackA(a,s);}s.read=read[k];}
     else if(a.array.byteLength>=SMALL)keepA(a,a.array,()=>buffers===resident&&{read:read[k],drop:null});
   }ST.adopt=(ST.adopt||0)+1;return true;};
 
