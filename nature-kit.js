@@ -152,8 +152,24 @@ K.atlas=function(W,H){const c=document.createElement("canvas");c.width=W;c.heigh
   return A;};
 // 글자 여러 줄 맞춰 쓰기
 K.text=function(g,lines,x,y,w,h,o){o=o||{};g.textAlign=o.align||"center";g.textBaseline="middle";const n=lines.length;const lh=h/n;
-  lines.forEach((ln,i)=>{const t=typeof ln==="string"?{t:ln}:ln;let fs=Math.floor(lh*(t.k||0.62));g.font=(t.w||"700")+" "+fs+"px 'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
-    while(g.measureText(t.t).width>w*0.92&&fs>8){fs-=1;g.font=(t.w||"700")+" "+fs+"px 'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";}
+  lines.forEach((ln,i)=>{const t=typeof ln==="string"?{t:ln}:ln;
+    const max=w*.92,initial=Math.floor(lh*(t.k||.62)),weight=t.w||"700";
+    const font=size=>weight+" "+size+"px 'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
+    g.font=font(initial);
+    const width=g.measureText(t.t).width;
+    if(width>max&&initial>8){
+      // Probe the proportional fit first. Verify the next pixel as hinting
+      // and fallback fonts can shift the boundary in either direction.
+      let lo=8,hi=initial,guess=Math.min(hi-1,Math.max(9,Math.floor(initial*max/width))),first=true;
+      while(hi-lo>1){
+        g.font=font(guess);
+        const fits=g.measureText(t.t).width<=max;
+        if(fits)lo=guess;else hi=guess;
+        guess=first?guess+(fits?1:-1):Math.floor((lo+hi)/2);
+        first=false;
+      }
+      g.font=font(lo);
+    }
     g.fillStyle=t.c||o.c||"#fff";g.fillText(t.t,o.align==="left"?x+w*0.04:x+w/2,y+lh*(i+0.5));});};
 
 /* ───────── 나무, 덤불 도형 ───────── */
