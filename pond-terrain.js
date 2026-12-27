@@ -7,10 +7,14 @@
   function shoreDistance(x,z,ring){
     let inside=false,min=Infinity;
     for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-      const [a,b]=ring[j],[c,d]=ring[i],dx=c-a,dz=d-b;
-      const t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz));
-      min=Math.min(min,(x-a-t*dx)**2+(z-b-t*dz)**2);
-      if((b>z)!==(d>z)&&x<a+(z-b)*dx/dz)inside=!inside;
+      // Read the shared survey points directly on every resample. A closed
+      // ring can repeat its first point, leaving a zero-length segment.
+      const p=ring[j],q=ring[i],a=p[0],b=p[1],dx=q[0]-a,dz=q[1]-b;
+      const u=x-a,v=z-b,s=(u*dx+v*dz)/(dx*dx+dz*dz||1);
+      const t=s<0?0:s>1?1:s,ex=u-t*dx,ez=v-t*dz;
+      const d=ex*ex+ez*ez;
+      if(d<min)min=d;
+      if((b>z)!==(q[1]>z)&&x<a+v*dx/dz)inside=!inside;
     }
     return (inside?1:-1)*Math.sqrt(min);
   }
