@@ -1,0 +1,91 @@
+// node tests/bike-parking.cjs [--map]
+// The painted bay and the vehicles should use the same spot. Keep the
+// surveyed coordinates for rental and return rules. Test both render paths.
+"use strict";
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+const src=fs.readFileSync(require.resolve("../bike-rack.js"),"utf8");
+const points=require("../shared-parking.json").spots;
+const ids=["p02","p21","p27"];
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+async function check(w,kit,id,late=false){
+  let update;
+  const T=w.THREE,scene=new T.Scene(),R=late?{...w.Roads,ready:false,whenReady:fn=>{update=fn;}}:w.Roads;
+  const ref=points.find(p=>p.id===id);
+  const G={...w.__g,scene,P:{x:ref.x,z:ref.z,yaw:0},standingHeight:(x,z)=>R.ready?R.surfaceH(x,z):0};
+  const shape={id:"rack",geometry:new T.BoxGeometry(),material:new T.MeshBasicMaterial()};
+  let ride;
+  const shared={share:true},noop=()=>{};
+  const ctx={THREE:T,__g:G,Roads:R,console,requestIdleCallback:f=>f(),requestAnimationFrame:noop,
+    setTimeout,clearTimeout,setInterval:noop,clearInterval:noop,AssetLib:{get:()=>shape},
+    fetch:async()=>({ok:true,json:async()=>({spots:structuredClone(points)})}),
+    Move:{S:{},on(event,cb){if(event==="ride")ride=cb;},VEH:{cycle:shared,share:shared,ebike:shared},buildVehicle:()=>new T.Mesh(shape.geometry,shape.material)}};
+  if(kit)ctx.Kit={off:false};
+  ctx.window=ctx;vm.runInNewContext(src,ctx);
+  await tick();
+  if(late){assert.equal(typeof update,"function");R.ready=true;update(R);}
+  const api=ctx.BikeRack;assert(api.ready);
+  const j=api.spots().findIndex(s=>s.id===id),sp=api.spots()[j];
+  assert.deepEqual([sp.x,sp.z,api.ZONE,api.REACH],[ref.x,ref.z,12,5]);
+  const count=Object.values(api.stock(sp)).reduce((a,b)=>a+b,0);
+  const pad=new T.Matrix4();
+  scene.getObjectByName("bikeRackPaint").getMatrixAt(j,pad);
+  const centre=new T.Vector3().setFromMatrixPosition(pad);
+  const at=(x,z)=>new T.Vector3(x,0,z).applyMatrix4(pad);
+  assert(Math.hypot(centre.x-sp.x,centre.z-sp.z)<api.REACH);
+  assert(!R.isRoad(centre.x,centre.z),id+" paint on road");
+  for(let i=-6;i<=6;i++)for(let k=-4;k<=4;k++){
+    const {x,y,z}=at(i/12,k/8);
+    assert(!R.isRoad(x,z)&&!R.isCrosswalk(x,z),id+" paint edge on road or crossing");
+    assert(!G.buildingAt(x,z,0),id+" paint inside a building");
+    assert(Math.abs(y-R.surfaceH(x,z))<.055,id+" paint on slope");
+  }
+  if(kit){
+    const yard={face:()=>0,rack:()=>[],park:(kind,x,z)=>({kind,x,z,show:noop})};
+    for(const _ of api.kit(yard)){}
+  }
+  function parked(){
+    if(kit)return sp._v.filter(v=>!v.away);
+    const rows=[];
+    for(const kind of ["share","ebike"]){
+      const m=scene.getObjectByName("bikeRack:"+kind),v=new T.Matrix4();
+      for(let i=0;i<m.count;i++){
+        m.getMatrixAt(i,v);
+        const {x,y,z}=new T.Vector3().setFromMatrixPosition(v);
+        if(Math.hypot(x-centre.x,z-centre.z)>2)continue;
+        assert(Math.abs(y-R.surfaceH(x,z))<.002,id+" vehicle on slope");
+        rows.push({x,z,kind});
+      }
+    }
+    return rows;
+  }
+  const rows=parked();
+  assert.equal(rows.length,count,id+" count");
+  const inv=pad.clone().invert();
+  for(const {x,z,kind} of rows){
+    assert(!R.isRoad(x,z)&&!R.isCrosswalk(x,z),id+" vehicle on road or crossing");
+    const q=new T.Vector3(x,R.surfaceH(x,z),z).applyMatrix4(inv);
+    assert(Math.max(Math.abs(q.x),Math.abs(q.z))<.5,id+" vehicle outside paint");
+    assert(api.inZone(x,z,"pm"));
+    assert.equal(api.offer(x,z)?.kind,kind);assert.equal(api.offer(x,z)?.id,id);
+    assert.equal(api.gate("start",x,z,kind),null);
+    Object.assign(G.P,{x,z,yaw:null,pay:0});
+    ctx.Move.S.vehicle=kind;
+    const before=parked().length;
+    api.took(x,z,kind);ride(true);
+    assert.equal(parked().length,before-1,id+" take one");
+    assert.equal(api.gate("end",x,z,kind),null);
+    ride(false);
+    assert.equal(G.P.pay,1000,id+" deposit");
+    assert.equal(parked().length,before,id+" restore one");
+  }
+  assert.equal(api.offer(sp.x,sp.z)?.id,id);
+}
+(async()=>{
+  const w=process.argv.includes("--map")?await require("./_campus.cjs")({low:true}):{
+    THREE:require("../three.min.js"),__g:{buildingAt:()=>false},Roads:{ready:true,
+      surfaceH:(x,z)=>x*.06-z*.08,isRoad:(x,z)=>x>80&&x<87&&z< -434.9&&z> -438,
+      isCrosswalk:(x,z)=>x>=87&&z< -434&&z> -436}};
+  for(const kit of [false,true])for(const id of ids)await check(w,kit,id);
+  await check(w,false,"p02",true);
+  console.log("PASS mobility parking, paint slope, offers and return zones",ids.length);
+})().catch(e=>{console.error(e);process.exitCode=1;});

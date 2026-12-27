@@ -56,6 +56,10 @@ async function load(){
     const d=await r.json();
     SPOTS=(d.spots||[]).filter(s=>isFinite(s.x)&&isFinite(s.z));
     spread();
+    for(const s of SPOTS){
+      const b=BAYS[s.id];
+      if(b&&s.x===b[0]&&s.z===b[1]){s._bay=b;s._c=[b[2],b[3]];}
+    }
     API.attr=d.attr||"";
   }catch(e){console.warn("[BIKERACK] shared-parking.json",e);SPOTS=[];}
   return SPOTS.length;
@@ -138,6 +142,26 @@ function at(x,z){
 }
 
 /* ───────── 바닥 표시 ───────── */
+// Fitted footprints for rows whose surveyed centre or end crosses traffic.
+// Anchor each correction to this revision of shared-parking.json. Keep x,z
+// unchanged for the map, returns and rental checks.
+const BAYS={
+  p02:[84.6,-436.1,83.2,-433.8,180,4.24,1.52],
+  p21:[136,428.3,133.2,431.4,180,1.06,1.52],
+  p27:[81.6,772.7,83,772.7,90,2.62,1.96],
+};
+function fitPaint(m,s,sc){
+  const [,,x,z,degrees,w,d]=s._bay,angle=degrees*Math.PI/180;
+  const height=(u,v)=>G.standingHeight(x+u,z+v);
+  m.makeRotationY(angle).scale(sc.set(w,1,d)).setPosition(x,height(0,0)+.015,z);
+  const e=m.elements;
+  // Sample once along each axis of the stripe. Keep horizontal dimensions.
+  const rise=(u,v)=>height(u/2,v/2)-height(-u/2,-v/2);
+  e[1]=rise(e[0],e[2]);e[9]=rise(e[8],e[10]);
+  e[4]=-e[0]*e[1]/(w*w)-e[8]*e[9]/(d*d);
+  e[6]=-e[2]*e[1]/(w*w)-e[10]*e[9]/(d*d);
+  s._y=e[13];
+}
 function build(){
   const THREE=window.THREE;if(!THREE||!G||!G.scene||!SPOTS.length)return;
   const geo=new THREE.PlaneGeometry(1,1);
@@ -172,14 +196,22 @@ diffuseColor.a*=(1.-padWear*.62)*smoothstep(0.,padAA*2.,padEdge);`);
     const w=s.k==="pm"?3.2:s.k==="rental"?3.6:3.4, d=s.k==="pm"?2.0:s.k==="rental"?2.2:1.1;
     pos.set(s.x,y,s.z);sc.set(w,1,d);
     m.compose(pos,q,sc);
+    if(s._bay)fitPaint(m,s,sc);
     mesh.setMatrixAt(i,m);
     col.set(s.k==="pm"?0x3d7bd6:s.k==="rental"?0x2e9e6b:0x9aa3a9);
     mesh.setColorAt(i,col);
-    s._y=y;
+    if(!s._bay)s._y=y;
   });
   mesh.instanceMatrix.needsUpdate=true;
   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
   G.scene.add(mesh);
+  // Idle loading can run before the roads finish grading the ground.
+  const R=window.Roads;
+  if(R&&!R.ready&&!R.off)R.whenReady?.(()=>{
+    SPOTS.forEach((s,i)=>{if(s._bay){fitPaint(m,s,sc);mesh.setMatrixAt(i,m);}});
+    mesh.instanceMatrix.needsUpdate=true;
+    if(!Y&&rackIM)refresh(true);
+  });
 }
 
 /* ───────── 실제 거치대와 자전거 ─────────
@@ -245,7 +277,7 @@ const COVER={r38:0x4d8a68,r39:0x4d8a68,r40:0x4d8a68,r46:0x9fb0b8,r54:0x9fb0b8,r7
 API.kit=function*(yard){
   Y=yard;
   for(const sp of SPOTS){
-    const st=stock(sp),R=seeded(hash(sp.id)+29),[cx,cz]=sp._c||(sp._c=clearAt(sp.x,sp.z)),yaw=sp._yaw=yard.face(cx,cz);
+    const st=stock(sp),R=seeded(hash(sp.id)+29),[cx,cz]=sp._c||(sp._c=clearAt(sp.x,sp.z)),yaw=sp._yaw=sp._bay?sp._bay[4]*Math.PI/180:yard.face(cx,cz);
     sp._v=[];
     if(sp.k==="pm"){
       const list=[];for(const k of ["share","ebike"])for(let j=0;j<(st[k]||0);j++)list.push(k);
@@ -317,14 +349,15 @@ function refresh(force){
     const gone=(rented&&rented.id===sp.id)?rented.kind:null;   // 내가 타고 나온 한 대는 자리에 없다
     const nm=spotName(sp);
     if(sp.k==="pm"){                       // 킥보드 주차구역: 킥보드와 전기자전거가 섞여 선다
-      const ry=R()*Math.PI*2,c=Math.cos(ry),sn=Math.sin(ry);
+      const angle=R()*Math.PI*2,ry=sp._bay?sp._bay[4]*Math.PI/180:angle,c=Math.cos(ry),sn=Math.sin(ry);
       const list=[];
       for(const k of ["share","ebike"]){let n=st[k]||0;if(gone===k)n--;for(let j=0;j<n;j++)list.push(k);}
       for(let k=0;k<list.length;k++){
         const kind=list[k],lx=(k-(list.length-1)/2)*GAP;
         const x=cx+lx*c,z=cz-lx*sn,ry2=ry+(R()-0.5)*0.2;
-        if(kind==="ebike"){if(!ebIM||ei>=EB_MAX)continue;put(ebIM,ei++,x,gy,z,ry2);}
-        else{if(!shIM||si>=SH_MAX)continue;put(shIM,si++,x,gy,z,ry2);}
+        const h=sp._bay?G.standingHeight(x,z):gy;
+        if(kind==="ebike"){if(!ebIM||ei>=EB_MAX)continue;put(ebIM,ei++,x,h,z,ry2);}
+        else{if(!shIM||si>=SH_MAX)continue;put(shIM,si++,x,h,z,ry2);}
         PLACED.push({kind,x,z,id:sp.id,name:nm});
       }
       continue;
