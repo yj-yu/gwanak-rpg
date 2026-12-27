@@ -141,6 +141,7 @@ function isCurrentSource(o,q){
 /* 원본을 놓기 전에 백업부터 적는다. 적는 사이에 그림이 바뀌면 그만둔다 */
 function letGo(r,t,tex,a){
   const d=t.source?.data;if(!live(d)||Array.isArray(d)||r.busy||(r.hot||0)>2||r.n>4||t.premultiplyAlpha)return;
+  if(V.readOnly)return;
   if(!V.db){if(V.open||!window.__lean)return;V.loose++;return drop1(r,t,tex,a,null);}
   if(!still()&&(d.width||0)*(d.height||0)>262144){r.done=false;return;}// 큰 그림을 되읽는 일은 멈춰 섰을 때
   if(beat-pixAt<((d.width||0)*(d.height||0)>65536&&!still()?60:10)){r.done=false;return;}pixAt=beat;// 읽어 오는 일은 몇 프레임에 하나씩만
@@ -197,7 +198,7 @@ function slimA(o,read,drop,packed=0){const v=o.array,s={ref:new WeakRef(v),n:v.l
   ST.geo+=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,get(){return wakeA(this);},set(x){slim.delete(this);unpackA(this,s);ST.geo-=s.bytes;s.drop?.();Object.defineProperty(this,"array",{configurable:true,enumerable:true,writable:true,value:x});}});
   if(drop&&reg)reg.register(o,drop);}
 /* ───────── 백업: 기기 저장소에 다 적힌 배열만 놓는다 ───────── */
-const SMALL=4096,SID=Date.now()+"-"+Math.floor(Math.random()*1e6),V={db:null,q:[],b:0,busy:false,open:true,loose:0,n:0,bytes:0,err:null,back:0,bad:0},pend=new Map(),kept0=new WeakMap(),all=new Set();
+const SMALL=4096,SID=Date.now()+"-"+Math.floor(Math.random()*1e6),V={db:null,q:[],busy:false,readOnly:false,open:true,loose:0,n:0,bytes:0,err:null,back:0,bad:0},pend=new WeakMap(),kept0=new WeakMap(),all=new Set();
 const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
 const crc=v=>{const b=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);let h=0;for(let i=0;i<b.length;i+=7)h=(h*31+b[i])|0;return h;};
 async function openV(){
@@ -206,24 +207,79 @@ async function openV(){
   let last=null;try{last=sessionStorage.getItem("gwanak.geosid");sessionStorage.setItem("gwanak.geosid",SID);}catch(x){}
   const s=db.transaction("g","readwrite").objectStore("g"),c=s.openKeyCursor();c.onsuccess=()=>{const k=c.result;if(!k)return;const id=String(k.key).split("/")[0];if(id===last||Date.now()-parseInt(id)>864e5)s.delete(k.key);k.continue();};V.db=db;}
 function keepA(o,v,how){// how(): 놓기 직전에 부르는 {read,drop}
-  if(!V.db){if(!V.open&&window.__lean){const h=how();if(h){V.loose++;slimA(o,h.read,h.drop);}}return;}const had=kept0.get(v);if(had&&had.ver===o.version&&had.n===v.length){const h=how();if(h)letA(o,h,had);return;}
-  const j=pend.get(o);if(j){if(j!==1)j.how=how;return;}/* 1: 지금 접는 중(fold). 다 접히면 거기서 놓는다 */pend.set(o,{how,v,ver:o.version});V.q.push(o);V.b+=v.byteLength;}
+  if(!V.db||V.readOnly){if(!V.open&&window.__lean&&!V.readOnly){const h=how();if(h){V.loose++;slimA(o,h.read,h.drop);}}return;}const had=kept0.get(v);if(had&&had.ver===o.version&&had.n===v.length){const h=how();if(h)letA(o,h,had);return;}
+  const j=pend.get(o);if(j){if(j!==1)j.how=how;return;}/* 1: 지금 접는 중(fold). 다 접히면 거기서 놓는다 */pend.set(o,{how,v,ver:o.version});V.q.push(new WeakRef(o));}
 function letA(o,h,k){slimA(o,h.read,h.drop);slim.get(o).key=k;all.add(new WeakRef(o));}
-function flushV(){// 몇 개씩 묶어 한 번에 적는다. 부르는 순간 복사되므로 한 번에 1MB 안팎만
-  if(V.busy||!V.q.length||!V.db||gl.isContextLost())return;V.busy=true;const L=[];let b=0,tx;
-  try{tx=V.db.transaction("g","readwrite");const s=tx.objectStore("g");
-    while(V.q.length&&b<(window.__isMobile?6e5:2e6)&&L.length<60){const o=V.q.shift(),j=pend.get(o);V.b-=j.v.byteLength;if(o.array!==j.v||o.version!==j.ver){pend.delete(o);continue;}const key=SID+"/"+(++V.n);b+=j.v.byteLength;s.put(j.v.byteLength===j.v.buffer.byteLength?j.v:j.v.slice(),key);L.push([o,j,key]);}
-  }catch(e){V.err=String(e);V.db=null;for(const [o] of L)pend.delete(o);V.busy=false;return;}
-  const end=ok=>{V.busy=false;for(const [o,j,key] of L){pend.delete(o);if(!ok||gl.isContextLost()||slim.has(o)||o.array!==j.v||o.version!==j.ver)continue;const h=j.how();if(!h)continue;const k={key,ver:j.ver,n:j.v.length,sum:QS.has("dietlog")?crc(j.v):0};kept0.set(j.v,k);V.bytes+=j.v.byteLength;letA(o,h,k);}};
-  tx.oncomplete=()=>end(true);tx.onabort=tx.onerror=()=>{V.err=String(tx.error);V.db=null;/* 저장소가 찼거나 막힘: 더는 놓지 않는다 */end(false);};}
+// Limit the amount synchronously cloned into a transaction. A single wall
+// or road attribute can exceed the limit, even when it is first in line.
+const VAULT_LIMIT=TIGHT?524288:window.__isMobile?6e5:2e6;
+function pageKey(key,v){
+  return v.byteLength<=VAULT_LIMIT?key:{base:key,n:v.length,K:v.constructor};
+}
+const pageId=(key,i)=>typeof key==="string"?key:key.base+"/"+i;
+async function readBackup(key,store){
+  if(typeof key==="string")return req(store.get(key));
+  const out=new key.K(key.n);
+  for(let offset=0,i=0;offset<out.length;i++){
+    const v=await req((i?V.db.transaction("g").objectStore("g"):store).get(pageId(key,i)));
+    if(!v||v.constructor!==key.K||!v.length||v.length>out.length-offset)return;
+    out.set(v,offset);offset+=v.length;
+  }
+  return out;
+}
+function stopWrites(e){
+  // A full database can still read the backups that already committed.
+  V.err=String(e);V.readOnly=true;
+  for(const ref of V.q){const o=ref.deref();if(o)pend.delete(o);}
+  V.q.length=0;
+}
+function flushV(){
+  if(V.busy||!V.q.length||V.readOnly||!V.db||gl.isContextLost())return;
+  V.busy=true;
+  const L=[];let bytes=0,tx;
+  const finish=ok=>{
+    V.busy=false;
+    for(const [o,j] of L){
+      pend.delete(o);
+      if(!ok||gl.isContextLost()||slim.has(o)||o.array!==j.v||o.version!==j.ver)continue;
+      const h=j.how();if(!h)continue;
+      const k={key:j.key,ver:j.ver,n:j.v.length,sum:QS.has("dietlog")?crc(j.v):0};
+      kept0.set(j.v,k);V.bytes+=j.v.byteLength;letA(o,h,k);
+    }
+  };
+  try{
+    tx=V.db.transaction("g","readwrite");const store=tx.objectStore("g");
+    for(let steps=0;V.q.length&&steps<60;steps++){
+      const o=V.q[0].deref(),j=o&&pend.get(o);
+      if(!j||slim.has(o)||o.array!==j.v||o.version!==j.ver){
+        V.q.shift();if(j)pend.delete(o);continue;
+      }
+      const v=j.v,span=VAULT_LIMIT/v.BYTES_PER_ELEMENT;
+      if(bytes&&bytes+v.byteLength>VAULT_LIMIT)break;
+      if(!j.key){j.key=pageKey(SID+"/"+(++V.n),v);j.page=0;}
+      const from=j.page*span,to=Math.min(v.length,from+span);
+      // A subarray would cause IndexedDB to clone the entire backing buffer.
+      const data=from||to!==v.length||v.byteLength!==v.buffer.byteLength?v.slice(from,to):v;
+      store.put(data,pageId(j.key,j.page++));bytes+=data.byteLength;
+      if(to<v.length)break;
+      V.q.shift();L.push([o,j]);
+    }
+  }catch(e){stopWrites(e);finish(false);return;}
+  tx.oncomplete=()=>finish(true);
+  tx.onabort=()=>{stopWrites(tx.error);finish(false);};
+}
 /* 그래픽이 되살아날 때: three 와 다른 모듈이 다시 올리기 전에 놓아 준 배열을 모두 채워 놓고 알린다 */
 /* 점검용: 놓아 준 배열을 그림칩에서 읽은 것이 백업과 같은지 물체마다 견준다(?dietlog=1 일 때만 합이 있다) */
 API.verify=()=>{const bad=[],seen=new Set();let n=0;G.scene.traverse(m=>{const g=m.geometry;if(!g?.attributes)return;for(const k of [...Object.keys(g.attributes),"index"]){const a=k==="index"?g.index:g.attributes[k],o=a?.isInterleavedBufferAttribute?a.data:a,s=o&&slim.get(o);if(!s||!s.key?.sum||seen.has(o))continue;seen.add(o);n++;let c=0;try{c=crc(s.read());}catch(e){c=String(e);}if(c!==s.key.sum){let p=m,t=[];while(p&&p!==G.scene){t.push(p.name||p.type);p=p.parent;}bad.push([t.join("<"),k,s.n,s.K.name,s.drop?"own":"batch"]);}}});return {n,bad};};
 let filling=false,filled=false;
 async function refill(cv){
   const L=[];for(const w of all){const o=w.deref(),s=o&&slim.get(o);if(s&&!s.packed)L.push([o,s]);}all.clear();
-  if(L.length&&V.db)try{for(let i=0;i<L.length;i+=200){const st=V.db.transaction("g").objectStore("g"),P=L.slice(i,i+200).map(([o,s])=>{const v=s.ref.deref();return v||!s.key?v:req(st.get(s.key.key));});const R0=await Promise.all(P);
-      R0.forEach((v,k)=>{const [o,s]=L[i+k];if(!v||v.length!==s.n){V.bad++;return;}if(slim.get(o)!==s)return;if(s.key?.sum&&crc(v)!==s.key.sum)V.bad++;if(s.key)kept0.set(v,s.key);slim.delete(o);ST.geo-=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,writable:true,value:v});const q=seenA.get(o);if(q){q.at=now();q.hot=0;}V.back++;});}
+  if(L.length&&V.db)try{for(let i=0,end=0;i<L.length;i=end){
+      let bytes=0;
+      while(end<L.length&&end<i+200&&(!bytes||bytes+L[end][1].bytes<=VAULT_LIMIT))bytes+=L[end++][1].bytes;
+      const st=V.db.transaction("g").objectStore("g");
+      const R0=await Promise.all(L.slice(i,end).map(([,s])=>s.ref.deref()||(s.key&&readBackup(s.key.key,st))));
+      R0.forEach((v,k)=>{const [o,s]=L[i+k];if(slim.get(o)!==s)return;if(!v||v.length!==s.n||v.constructor!==s.K){V.bad++;return;}if(s.key?.sum&&crc(v)!==s.key.sum)V.bad++;if(s.key)kept0.set(v,s.key);slim.delete(o);s.drop?.();ST.geo-=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,writable:true,value:v});const q=seenA.get(o);if(q){q.at=now();q.hot=0;}V.back++;});}
   }catch(e){V.err=String(e);V.bad++;}
   // 캔버스와 그림
   if(V.db)try{const load=k=>req(V.db.transaction("g").objectStore("g").get(k));
@@ -358,7 +414,7 @@ function turn(){
   if(on("tex")||on("canvas")){if(!cursor)cursor=recs.values();for(let i=0;i<(fast?300:16)&&(!fast||now()-t0<14);i++){const q=cursor.next();if(q.done){cursor=null;break;}try{look(q.value);}catch(e){q.value.done=true;if(!ST.err)console.warn("[mem-diet]",ST.err=e);}}
     if((calm>8||LEAN||fast)&&(fast||beat%6===0)&&on("canvas")&&(TIGHT||calm<=8||still()))cold();
     if(packing&&packOK&&TexPack.step(API.blocks||(window.__isMobile?16384:65536)*(fast?6:1),J=>!J.alive()))R.resetState();}
-  if(on("geo")&&beat%6===0)flushV();if(foldQ.length)foldNext();if(LEAN&&!fast)ease();
+  if(on("geo")&&V.q.length&&(TIGHT||beat%6===0))flushV();if(foldQ.length)foldNext();if(LEAN&&!fast)ease();
   // 정점: 다 지은 뒤에
   /* 불러오는 동안과 묶는 동안(rough)에는 아직 안 그린 배열을 접기만 한다. 이때가 메모리가 가장 높은 때다. 그림칩에 올라간 것은 묶기가 곧 다시 읽으므로 그대로 둔다 */
   const rough=calm<=8&&!(fast&&window.__settling)||!!window.StaticBatch?.stats().busy;

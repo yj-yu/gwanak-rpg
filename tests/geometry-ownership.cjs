@@ -12,7 +12,7 @@ const d=new Function("pako",`
   "use strict";
   const API={},window={pako,CompressionStream},ST={geo:0,wake:0},on=()=>true,now=()=>time;
   let time=0,round=1,arrB=0,filling=false;
-  const LEAN=true,T={StaticDrawUsage:35044},gl={isContextLost:()=>false},note=()=>{};
+  const LEAN=true,TIGHT=true,T={StaticDrawUsage:35044},gl={isContextLost:()=>false},note=()=>{};
   const bufOf=new WeakMap(),slim=new WeakMap(),seenA=new WeakMap(),uploaded=v=>bufOf.get(v),reg=null;
   let resident=new WeakSet(),completed;
   const fast=false,QS=new URLSearchParams();
