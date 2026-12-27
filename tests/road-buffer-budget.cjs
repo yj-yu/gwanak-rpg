@@ -4,7 +4,14 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const campus=require("./_campus.cjs");
 const source=fs.readFileSync(require.resolve("../roads.js"),"utf8");
-const probe=source
+// Count work between scheduling opportunities, not elapsed time on this machine.
+const probe="const roadSteps=window.roadSteps={height:0,max:0,all:0};\n"+source
+  .replace("function gH(x,z){","function gH(x,z){roadSteps.height++;")
+  .replace("function gH0(x,z){","function gH0(x,z){roadSteps.height++;")
+  .replace("part=work.next();",`part=work.next();
+    roadSteps.all+=roadSteps.height;
+    roadSteps.max=Math.max(roadSteps.max,roadSteps.height);
+    roadSteps.height=0;`)
   .replace("function* start(G,clock){", "function* start(G,clock){let fullScan=0,checks=0;")
   .replace("const vertexArrays=b=>",`
   const reads=new Map();
@@ -28,6 +35,8 @@ const probe=source
   assert(Math.max(...reads)<=3,"per-vertex attribute lists");
   assert.equal(retained,0,"private road arrays left after packing");
   assert(w.probe.checks>0&&w.probe.checks<w.probe.fullScan/4,"whole-campus apron scan");
+  assert(w.roadSteps.all>100000&&w.roadSteps.max>0&&w.roadSteps.max<=24000,
+    "height samples between yields: "+w.roadSteps.max);
   const kinds=new Set();
   r.root.traverse(m=>{
     if(!/^roads-(asphalt|sidewalk|plain)$/.test(m.name))return;
