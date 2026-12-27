@@ -24,7 +24,7 @@ function sharp(){return MOBILE||low()||T.__mobGuarded?1:2;}
 /* ── 땅과 두겁 높이 지도: R 땅, G 지붕 꼭대기(세계 높이 - 110). 건물 둘레만 채운다 ── */
 const EMPTY=-1000,BASE=110,CELL=3;
 const U={wwMap:{value:null},wwBox:{value:new T.Vector4(0,0,1/CELL,0)},wwAmt:{value:API.off?0:1}};
-const map={w:0,h:0,x:0,z:0,data:null,ground:null,tex:null,key:"",busy:false};
+const map={w:0,h:0,x:0,z:0,data:null,spare:null,cells:[],tex:null,key:"",busy:false};
 const pip=(x,z,p)=>{let s=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])s=!s;}return s;};
 function near(x,z,p,d){
   for(let i=0,j=p.length-1;i<p.length;j=i++){
@@ -47,10 +47,16 @@ function raster(G){
   if(!map.data){
     const bd=(G.D&&G.D.bounds)||[-1150,-1110,975,1830];
     map.x=bd[0];map.z=bd[1];map.w=Math.ceil((bd[2]-bd[0])/CELL);map.h=Math.ceil((bd[3]-bd[1])/CELL);
-    map.ground=new Float32Array(map.w*map.h).fill(NaN);
     map.empty=T.DataUtils.toHalfFloat(EMPTY);
   }
-  const data=new Uint16Array(map.w*map.h*2).fill(map.empty),top=new Float32Array(map.w*map.h).fill(EMPTY);
+  // A cell holds one 32-bit building index during construction, then the
+  // finished pair of 16-bit heights. The displayed map stays immutable
+  // until every cell is complete, including during a device restoration.
+  const data=map.spare||new Uint16Array(map.w*map.h*2);
+  const owner=new Uint32Array(data.buffer),empty=(map.empty*65537)>>>0;
+  owner.fill(empty);
+  const heights=live.map(b=>b.top);
+  let used=0,pixel=0;
   const gh=(window.Roads&&Roads.groundHeight&&!Roads.off)?Roads.groundHeight:G.hAt;
   // 넓은 건물에서도 프레임을 돌려준다. 마지막 칸 다음부터 이어야
   // 겹친 건물의 높이와 경계 바깥의 첫 표본 순서가 그대로 남는다.
@@ -76,19 +82,43 @@ function raster(G){
           cells++;
           const x=map.x+(col+.5)*CELL,z=map.z+(row+.5)*CELL,q=row*map.w+col,inside=pip(x,z,b.p);
           if(!inside&&!near(x,z,b.p,reach))continue;
-          // 건물 밑 땅은 고르지 않다. 벽 바깥 땅이 먼저다
-          if(map.ground[q]!==map.ground[q])map.ground[q]=gh(x,z);
-          data[q*2]=T.DataUtils.toHalfFloat(map.ground[q]-BASE);
-          if(b.top>top[q]&&(inside||top[q]===EMPTY)){top[q]=b.top;data[q*2+1]=T.DataUtils.toHalfFloat(b.top-BASE);}
+          const prev=owner[q];
+          if(prev===empty){
+            if(heights[i]<=EMPTY)continue;
+            const page=map.cells[used>>12]??=new Uint32Array(4096);
+            page[used++&4095]=q;
+            owner[q]=i+1;
+          }else if(inside&&heights[i]>Math.fround(heights[prev-1]))owner[q]=i+1;
           n++;
         }
         if(++i<live.length)bounds(live[i]);
       }
+      // Reuse both the ground sample and the GPU allocation. Only walk
+      // cells touched by a footprint, never the whole campus grid.
+      let nextCheck=cells;
+      for(;pixel<used;pixel++){
+        if(cells>=nextCheck){
+          if(cells>=4080||cells&&performance.now()>=until){setTimeout(step,16);return;}
+          nextCheck=cells+24;
+        }
+        const q=map.cells[pixel>>12][pixel&4095],id=owner[q],k=q*2;
+        const cached=map.data?map.data[k]:map.empty;
+        if(cached!==map.empty)data[k]=cached;
+        else{
+          const x=map.x+(q%map.w+.5)*CELL,z=map.z+(Math.floor(q/map.w)+.5)*CELL;
+          data[k]=T.DataUtils.toHalfFloat(Math.fround(gh(x,z))-BASE);
+        }
+        data[k+1]=T.DataUtils.toHalfFloat(heights[id-1]-BASE);
+        cells++;
+      }
     }catch(e){API.error=String(e);map.busy=false;map.key=key;return;}
-    const old=map.tex,tex=new T.DataTexture(data,map.w,map.h,T.RGFormat,T.HalfFloatType);
-    tex.minFilter=tex.magFilter=T.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
-    map.tex=tex;map.data=data;map.key=key;map.busy=false;
-    U.wwBox.value.set(map.x,map.z,1/CELL,1);U.wwMap.value=tex;if(old)old.dispose();
+    if(!map.tex){
+      const tex=map.tex=new T.DataTexture(data,map.w,map.h,T.RGFormat,T.HalfFloatType);
+      tex.minFilter=tex.magFilter=T.NearestFilter;tex.generateMipmaps=false;
+      U.wwBox.value.set(map.x,map.z,1/CELL,1);U.wwMap.value=tex;
+    }else map.tex.image.data=data;
+    map.spare=map.data;map.data=data;map.key=key;map.busy=false;
+    map.tex.needsUpdate=true;
     API.stats.texels=n;
   })();
 }
