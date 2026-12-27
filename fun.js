@@ -12,7 +12,20 @@ const once=k=>{const d=day();if(F.day[k]===d)return false;F.day[k]=d;return true
 const cnt=k=>(F.n[k]=(F.n[k]||0)+1);
 function title(t){try{const st=window.RPGX&&RPGX._story;if(st&&st.S){if(!st.S.titles.includes(t))st.S.titles.push(t);st.S.title=t;}}catch(e){}G.toast("칭호 획득: "+t);G.post("관악당봇",`누군가 칭호 '${t}'를 얻었습니다`);}
 function milestone(k,n,t,badge){const c=F.n[k]||0;if(c===n){title(t);if(badge)G.badge("fun_"+k,badge);xp(20,t);}}
-const near=(list,r)=>{if(!list)return null;const p=P();let best=null,bd=r;list.forEach((s,i)=>{const d=Math.hypot(s[0]-p.x,s[1]-p.z);if(d<bd){bd=d;best={s,i};}});return best;};
+function near(list,r,skip){
+  if(!list)return null;
+  const p=P();
+  let best=-1,bd=r;
+  for(let i=0;i<list.length;i++){
+    const s=list[i],dx=s[0]-p.x;
+    if(dx<=-bd||dx>=bd)continue;
+    const dz=s[1]-p.z;
+    if(dz<=-bd||dz>=bd||skip?.has(i))continue;
+    const d=Math.hypot(dx,dz);
+    if(d<bd){bd=d;best=i;}
+  }
+  return best<0?null:{s:list[best],i:best};
+}
 const card=(t,sub,html)=>G.cardOpen(t,sub,html);
 const done=(msg)=>{G.closeCard();if(msg)G.toast(msg);G.markSide();};
 const pay=n=>{P().pay+=n;};
@@ -33,7 +46,7 @@ const ACTS=[
    else{st(12);done(["캔커피 획득. 체력 +12","이온음료 획득. 체력 +12","옥수수수염차 획득. 체력 +12","식혜 획득. 체력 +12"][Math.floor(Math.random()*4)]);}
    xp(2);milestone("vend",10,"자판기 VIP","자판기 단골");}};},
  // 넘어진 킥보드 세우기
- ()=>{const k=SP.kickDown;if(!k)return null;const n=near(k.list.filter((_,i)=>!F.righted.has(i)).map((s,j)=>s),2.4);if(!n)return null;const idx=k.list.indexOf(n.s);return {hint:"넘어진 공유 킥보드 세우기",run:()=>{
+ ()=>{const k=SP.kickDown;if(!k)return null;const n=near(k.list,2.4,F.righted);if(!n)return null;const idx=n.i;return {hint:"넘어진 공유 킥보드 세우기",run:()=>{
    F.righted.add(idx);const M=new THREE.Matrix4(),Q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),n.s[2]);M.compose(new THREE.Vector3(n.s[0],G.standingHeight(n.s[0],n.s[1]),n.s[1]),Q,new THREE.Vector3(1,1,1));k.im.setMatrixAt(idx,M);k.im.instanceMatrix.needsUpdate=true;
    P().rep+=1;xp(3);cnt("kickfix");G.toast("킥보드를 세웠다. 인맥 +1");milestone("kickfix",5,"킥보드 정리 요정","킥보드 정리");}};},
  // 공유 킥보드 타기: 다음 수업 건물 앞까지
@@ -45,7 +58,7 @@ const ACTS=[
      if(tgt){const d=G.NODES[tgt.door]||tgt.c;const f=G.freeSpot?G.freeSpot(d[0],d[1],tgt.c[0],tgt.c[1]):d;P().x=f[0];P().z=f[1];G.skipMinutes(4);done("슝! "+(tgt.label||tgt.name)+" 도착");}else{G.skipMinutes(5);st(5);done("바람이 시원하다. 체력 +5");}
      xp(3);milestone("kick",5,"관악 킥라니","킥보드 마스터");},true);G.act("안 탄다",()=>G.closeCard());}};},
  // 커피컵 줍기
- ()=>{const c=SP.cup;if(!c)return null;const n=near(c.list.filter((_,i)=>!F.picked.has(i)),2.2);if(!n)return null;const idx=c.list.indexOf(n.s);return {hint:"버려진 커피컵 줍기",run:()=>{
+ ()=>{const c=SP.cup;if(!c)return null;const n=near(c.list,2.2,F.picked);if(!n)return null;const idx=n.i;return {hint:"버려진 커피컵 줍기",run:()=>{
    F.picked.add(idx);F.cups++;const M=new THREE.Matrix4().makeScale(0,0,0);c.im.setMatrixAt(idx,M);c.im.instanceMatrix.needsUpdate=true;G.toast(`커피컵을 주웠다 (손에 ${F.cups}개). 분리수거함에 버리자`);}};},
  // 분리수거함
  ()=>{if(!F.cups)return null;const n=near(SP.bin,2.6);if(!n)return null;return {hint:`분리수거함에 컵 ${F.cups}개 버리기`,run:()=>{
