@@ -78,14 +78,21 @@ const inside=(x,z,P)=>{let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){co
 function* index(){
   let n=0;for(const b of G.B||[]){const P=b.p;if(!P)continue;for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length];if(hypot(c[0]-a[0],c[1]-a[1])>.6)WALL.add(a,c,0,b);}if(++n%8===0)yield;}
   for(const r of G.D.r||[]){const w=WAYS[r.t];if(!w||r.tu||!r.p)continue;for(let i=1;i<r.p.length;i++)(r.t==="steps"?STEP:PATH).add(r.p[i-1],r.p[i],w,r.t);if(++n%8===0)yield;}
-  for(const a of G.D.a||[])if(/water|pond|reservoir|swimming_pool/.test(a.t)&&a.p?.length>2)WATER.push(a.p);
+  for(const a of G.D.a||[])if(/water|pond|reservoir|swimming_pool/.test(a.t)&&a.p?.length>2){
+    let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+    for(const p of a.p){x0=min(x0,p[0]);x1=max(x1,p[0]);z0=min(z0,p[1]);z1=max(z1,p[1]);}
+    WATER.push({p:a.p,x0,x1,z0,z1});
+  }
 }
 // 놓으면 안 되는 땅: 차도, 횡단보도, 건물, 계단, 물
+const traffic=(x,z)=>R.isRoad(x,z)||R.isCrosswalk(x,z);
 function bad(x,z,r){
   if(G.buildingAt(x,z,min(.3,r*.4))||R?.isParkingApron?.(x,z)||window.SportsPads?.overpassUnder?.(x,z)>0)return true;
-  if(R?.isRoad)for(const [a,b] of [[0,0],[r*.8,0],[-r*.8,0],[0,r*.8],[0,-r*.8]])if(R.isRoad(x+a,z+b)||R.isCrosswalk(x+a,z+b))return true;
+  const d=r*.8;
+  if(R?.isRoad&&(traffic(x,z)||traffic(x+d,z)||traffic(x-d,z)||traffic(x,z+d)||traffic(x,z-d)))return true;
   const s=STEP.near(x,z,3+r);if(s&&s.d<s.w+r*.6)return true;
-  return WATER.some(P=>inside(x,z,P));
+  for(const w of WATER)if(x>=w.x0&&x<=w.x1&&z>=w.z0&&z<=w.z1&&inside(x,z,w.p))return true;
+  return false;
 }
 // 다른 묶음(거리, 울타리, 외벽, 관목, 차)이 이미 세운 것. 바닥에 깔린 것은 상관없다
 function kitBusy(x,z,r){const F=window.Kit.families;for(const n in F){const f=F[n];if(!f.cells||OWN[n])continue;for(let i=floor((x-r-1)/40);i<=floor((x+r+1)/40);i++)for(let j=floor((z-r-1)/40);j<=floor((z+r+1)/40);j++){const c=f.cells.get(key(i,j));if(!c)continue;

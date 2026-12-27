@@ -43,3 +43,34 @@ assert.equal(map.near(0,0,1).o,"point");
 assert.equal(map.near(500,800,16),null);
 assert.equal(sets,0,"temporary set per segment");
 console.log("PASS yard line bins, all windings, strict distance and placement order");
+
+// Preserve the ray test on concave shores, polygon boundaries and real map data.
+// Far-away furniture must not walk every shoreline vertex.
+let reads=0;
+const areas=require("../campus.json").a.filter(a=>/water|pond|reservoir|swimming_pool/.test(a.t)&&a.p?.length>2);
+areas.push({t:"pond",p:[[0,0],[5,0],[5,5],[3,2],[0,5]]});
+const G={buildingAt:()=>false,B:[],D:{r:[],a:areas.map(a=>({t:a.t,p:a.p.map(([x,z])=>({
+  get 0(){reads++;return x;},get 1(){reads++;return z;}
+}))}))}};
+const stop=src.indexOf("function kitBusy(",j);assert(stop>j);
+const R={isRoad:()=>false,isCrosswalk:()=>false};
+const {bad,inside}=Function("key","G","R","window",`
+  const {floor,max,min,hypot,abs}=Math;
+  ${src.slice(i,stop)}
+  for(const step of index()){}
+  return {bad,inside};
+`)(key,G,R,{});
+reads=0;
+assert.equal(bad(5000,5000,.5),false);
+assert.equal(reads,0,"unrelated placement scanned water polygons");
+for(const a of areas)for(const [x,z] of a.p)for(const d of [-.1,0,.1]){
+  const X=x+d,Z=z-d;
+  assert.equal(bad(X,Z,.3),areas.some(q=>inside(X,Z,q.p)));
+}
+R.isRoad=(x,z)=>x===5000.8&&z===5000;
+assert(bad(5000,5000,1));
+R.isRoad=()=>false;
+R.isCrosswalk=(x,z)=>x===5000&&z===4999.2;
+assert(bad(5000,5000,1));
+assert(!bad(5000,5000,.25));
+console.log("PASS water edges, distant shores and offset road probes");
