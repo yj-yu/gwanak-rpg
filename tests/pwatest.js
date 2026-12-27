@@ -84,6 +84,13 @@ ok(list.includes("perf.js?v=abcd1234") && list.includes("menus.css?v=abcd1234") 
 ok(!list.some(u => /^https?:/.test(u)), "shellList 외부 주소 제외");
 // 실제 index.html도 스탬프 흉내를 내고 뽑아 보기(136개 남짓 스크립트)
 const real = rd("index.html").replace(/(<script\b[^>]*\bsrc=")(?!https?:|\/\/|data:)([^"?#]+\.js)"/g, '$1$2?v=abcd1234"');
+// Model 200 uses the existing pre-entry queue. No blocking request in the
+// document, no second model, and still available in the same offline build.
+const queued = real.match(/data-idle="([^"]+)"/)[1].split(/\s+/);
+const until = real.match(/IdleMods\.boot\("([^"]+)"\)/)[1];
+ok(!real.includes('src="b200.js?') && queued.filter(x=>x==="b200.js").length===1, "200동은 대기열에서 한 번만 읽음");
+ok(queued.indexOf("b200.js")<=queued.indexOf(until), "200동은 로딩 중 읽는 건물에 포함");
+ok(prod.shellList(real).includes("b200.js?v=abcd1234"), "200동과 203동의 오프라인 건물 버전 일치");
 ok(prod.shellList(real).includes("taxi-ui.js?v=abcd1234"), "첫 오프라인 택시 호출에 같은 빌드의 목적지 창 사용");
 ok(prod.shellList(real).filter(u => /\.js\?v=/.test(u)).length > 100, "실제 index.html 스크립트 목록");
 
