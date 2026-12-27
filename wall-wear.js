@@ -26,12 +26,23 @@ const EMPTY=-1000,BASE=110,CELL=3;
 const U={wwMap:{value:null},wwBox:{value:new T.Vector4(0,0,1/CELL,0)},wwAmt:{value:API.off?0:1}};
 const map={w:0,h:0,x:0,z:0,data:null,ground:null,tex:null,key:"",busy:false};
 const pip=(x,z,p)=>{let s=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])s=!s;}return s;};
-function near(x,z,p,d){for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[j],b=p[i],dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz||1;
-  const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l));if(Math.hypot(a[0]+dx*t-x,a[1]+dz*t-z)<d)return true;}return false;}
+function near(x,z,p,d){
+  for(let i=0,j=p.length-1;i<p.length;j=i++){
+    const a=p[j],b=p[i];
+    if((x+d<a[0]&&x+d<b[0])||(x-d>a[0]&&x-d>b[0])||
+      (z+d<a[1]&&z+d<b[1])||(z-d>a[1]&&z-d>b[1]))continue;
+    const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz||1;
+    const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l));
+    const ex=a[0]+dx*t-x,ez=a[1]+dz*t-z;
+    if(ex*ex+ez*ez<d*d)return true;
+  }
+  return false;
+}
 function raster(G){
+  if(map.busy)return;
   const live=G.B.filter(b=>b.p&&b.p.length>2&&b.bb&&isFinite(b.top));
   const key=live.length+":"+live.reduce((s,b)=>s+b.top,0).toFixed(1);
-  if(map.busy||key===map.key)return;
+  if(key===map.key)return;
   map.busy=true;
   if(!map.data){
     const bd=(G.D&&G.D.bounds)||[-1150,-1110,975,1830];
@@ -41,16 +52,29 @@ function raster(G){
   }
   const data=new Uint16Array(map.w*map.h*2).fill(map.empty),top=new Float32Array(map.w*map.h).fill(EMPTY);
   const gh=(window.Roads&&Roads.groundHeight&&!Roads.off)?Roads.groundHeight:G.hAt;
-  let i=0,n=0;
+  // 넓은 건물에서도 프레임을 돌려준다. 마지막 칸 다음부터 이어야
+  // 겹친 건물의 높이와 경계 바깥의 첫 표본 순서가 그대로 남는다.
+  const reach=CELL*1.5;
+  let i=0,n=0,row=0,col=0,x0,x1,z1;
+  function bounds(b){
+    col=x0=Math.max(0,Math.floor((b.bb[0]-reach-map.x)/CELL));
+    x1=Math.min(map.w-1,Math.ceil((b.bb[2]+reach-map.x)/CELL));
+    row=Math.max(0,Math.floor((b.bb[1]-reach-map.z)/CELL));
+    z1=Math.min(map.h-1,Math.ceil((b.bb[3]+reach-map.z)/CELL));
+  }
+  if(live.length)bounds(live[0]);
   (function step(){
     const until=performance.now()+3;
+    let cells=0;
     try{
-      while(i<live.length&&performance.now()<until){
-        const b=live[i++],reach=CELL*1.5;
-        const x0=Math.max(0,Math.floor((b.bb[0]-reach-map.x)/CELL)),x1=Math.min(map.w-1,Math.ceil((b.bb[2]+reach-map.x)/CELL));
-        const z0=Math.max(0,Math.floor((b.bb[1]-reach-map.z)/CELL)),z1=Math.min(map.h-1,Math.ceil((b.bb[3]+reach-map.z)/CELL));
-        for(let r=z0;r<=z1;r++)for(let c=x0;c<=x1;c++){
-          const x=map.x+(c+.5)*CELL,z=map.z+(r+.5)*CELL,q=r*map.w+c,inside=pip(x,z,b.p);
+      while(i<live.length){
+        const b=live[i];
+        for(;row<=z1;row++,col=x0)for(;col<=x1;col++){
+          if(cells&&cells%24===0&&(cells>=4080||performance.now()>=until)){
+            setTimeout(step,16);return;
+          }
+          cells++;
+          const x=map.x+(col+.5)*CELL,z=map.z+(row+.5)*CELL,q=row*map.w+col,inside=pip(x,z,b.p);
           if(!inside&&!near(x,z,b.p,reach))continue;
           // 건물 밑 땅은 고르지 않다. 벽 바깥 땅이 먼저다
           if(map.ground[q]!==map.ground[q])map.ground[q]=gh(x,z);
@@ -58,9 +82,9 @@ function raster(G){
           if(b.top>top[q]&&(inside||top[q]===EMPTY)){top[q]=b.top;data[q*2+1]=T.DataUtils.toHalfFloat(b.top-BASE);}
           n++;
         }
+        if(++i<live.length)bounds(live[i]);
       }
     }catch(e){API.error=String(e);map.busy=false;map.key=key;return;}
-    if(i<live.length){setTimeout(step,30);return;}
     const old=map.tex,tex=new T.DataTexture(data,map.w,map.h,T.RGFormat,T.HalfFloatType);
     tex.minFilter=tex.magFilter=T.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
     map.tex=tex;map.data=data;map.key=key;map.busy=false;
