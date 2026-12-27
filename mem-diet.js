@@ -372,13 +372,34 @@ API.squeeze=g=>{if(!on("geo")||squeezed.has(g)||g.isInstancedBufferGeometry)retu
 // 압축은 작업자(Worker)가 한다. 화면을 막지 않고, 작업용 배열이 이쪽에 쌓이지 않는다. 줄에는 약한 고리만 둔다(줄이 배열을 붙들면 안 된다)
 let arrB=0,arrS=0;API.arrays=()=>arrS+(ST.foldTo||0);// 모양 배열이 자바스크립트 쪽에 쥔 양(지난 바퀴). 튕김 기록기가 적는다
 let folding=0,foldB=0,sent=0,worker=null,jobN=0;const foldQ=[],inQ=new WeakSet(),jobs=new Map(),zOf=new WeakMap();// zOf: 접어 둔 것. 다시 펴서 올린 뒤에도 남겨 두어 그림칩에서 되읽지 않고 놓거나 내릴 수 있게
-const PAKO=()=>window.pako?.inflate;
+const PAKO=()=>window.pako?.Inflate;
 function foldNext(){if(!PAKO()){askPako();return;}while(folding<(fast?90:48)&&foldB<(fast?8e6:2.5e6)&&sent<(fast?2.4e7:1.2e7)&&foldQ.length){const o=foldQ.shift().deref();if(!o)continue;inQ.delete(o);if(slim.has(o))continue;const v=o.array;if(v)fold(o,v);}}
 function askPako(){if(askPako.did)return;askPako.did=1;const s=document.createElement("script");s.src="vendor/pako-inflate.min.js";document.head.appendChild(s);}
-function squash(){// 바이트를 자리별로 모아 앞 값과의 차로 바꾼 뒤 압축한다
-  let L=Promise.resolve();onmessage=e=>{L=L.then(()=>one(e.data));};
-  async function one({id,b,B}){try{const s=new Uint8Array(b),n=s.length/B,d=new Uint8Array(s.length);for(let k=0;k<B;k++){const at=k*n;let p=0;for(let i=0,j=k;i<n;i++,j+=B){const x=s[j];d[at+i]=x-p;p=x;}}
-    const z=await new Response(new Blob([d]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer();postMessage({id,z},[z]);}catch(x){postMessage({id,err:String(x)});}}}
+function squash(){
+  let work=Promise.resolve();
+  onmessage=e=>{work=work.then(()=>one(e.data));};
+  async function one({id,b,B}){
+    try{
+      const raw=new Uint8Array(b),n=raw.length/B;
+      let lane=0,offset=0,prev=0;
+      // Supply one block at a time. A second full-size array and a Blob
+      // of that array otherwise coexist with the input in the worker.
+      const stream=new ReadableStream({pull(controller){
+        if(lane===B){controller.close();return;}
+        const bytes=new Uint8Array(Math.min(65536,(B-lane)*n-offset));
+        for(let i=0;i<bytes.length;){
+          const end=Math.min(bytes.length,i+n-offset);
+          let j=offset*B+lane;offset+=end-i;
+          for(;i<end;i++,j+=B){const x=raw[j];bytes[i]=x-prev;prev=x;}
+          if(offset===n){lane++;offset=prev=0;}
+        }
+        controller.enqueue(bytes);
+      }});
+      const z=await new Response(stream.pipeThrough(new CompressionStream("deflate"))).arrayBuffer();
+      postMessage({id,z},[z]);
+    }catch(x){postMessage({id,err:String(x)});}
+  }
+}
 let workerURL;
 function closeWorker(next){
   if(worker)worker.terminate();
@@ -405,7 +426,23 @@ function proof(v,z,n,K,B){
   const k=a.every((x,i)=>Object.is(x,v[i]))?"same":"differ";
   ST[k]=(ST[k]||0)+1;
 }
-function opener(z,n,K,B){return ()=>{const e=pako.inflate(z),u=new K(n),t=new Uint8Array(u.buffer);for(let b=0;b<B;b++){const at=b*n;let prev=0;for(let i=0,j=b;i<n;i++,j+=B){prev=prev+e[at+i]&255;t[j]=prev;}}ST.unfold=(ST.unfold||0)+1;return u;};}
+function opener(z,n,K,B){return ()=>{
+  const u=new K(n),out=new Uint8Array(u.buffer),inflate=new pako.Inflate({chunkSize:Math.min(out.length,65536)});
+  let lane=0,offset=0,prev=0;
+  // Decoded chunks can end in the middle of a byte lane. Rebuild in the
+  // final attribute without flattening two more copies of the whole mesh.
+  inflate.onData=bytes=>{
+    for(let i=0;i<bytes.length;){
+      const end=Math.min(bytes.length,i+n-offset);
+      let j=offset*B+lane;offset+=end-i;
+      for(;i<end;i++,j+=B)out[j]=prev=(prev+bytes[i])&255;
+      if(offset===n){lane++;offset=prev=0;}
+    }
+  };
+  inflate.push(z,true);
+  if(inflate.err||lane!==B||offset!==0)throw Error(inflate.msg||"Invalid geometry backup");
+  ST.unfold=(ST.unfold||0)+1;return u;
+};}
 /* 못 지운 버퍼: 한 번 읽어 접어 두고 지운다. 읽는 동안 그림칩을 기다리므로 멈춰 섰을 때는 바로, 달릴 때는 드문드문 */
 let easeAt=0;function ease(){
   if(!stuck.length||beat-easeAt<(still()?2:20)||!hand())return;easeAt=beat;let left=still()?6e5:1.5e5;
