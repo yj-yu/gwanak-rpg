@@ -316,6 +316,14 @@ function start(){
     API.off=true;pass=0;jobs.length=0;scanning=false;calm=0;trash.length=0;
     for(const r of meshes)veil(r,false);
     root.clear();groups.clear();meshes.clear();hooks.clear();API.groups=[];
+    // 원본을 새 화면에서 묶은 뒤 dispose하면 Three의 옛 버퍼 해제기도 뒤늦게 돈다.
+    // 끊긴 동안 GPU 등록만 정리한다. 아직 첫 검사 전인 물체도 복구 후 묶일 수 있다.
+    const released=new Set();
+    G.scene.traverse(o=>{
+      const g=o.geometry;
+      if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.userData.noBatch||!g?.isBufferGeometry||released.has(g))return;
+      released.add(g);g.dispose();
+    });
     seen=new WeakMap();last=new WeakMap();MD=null;
   });
   R.domElement.addEventListener("webglcontextrestored",()=>{

@@ -62,7 +62,13 @@ const assert=require("node:assert/strict"),path=require("node:path"),{chromium}=
       api.scan();await finish();api.scan();
       for(let i=0;!uploads&&i<40;i++)steps.shift()();
       if(!uploads||!api.stats().busy)throw Error("buffer upload did not yield");
-      const half=await bounce(),ready=await bounce();return [half,ready];
+      const half=await bounce(),ready=await bounce();
+      // A building which was drawn but was still moving when the previous scan ran.
+      const o=s.children.find(o=>o.isMesh&&!o.userData.noBatch);
+      o.geometry=new THREE.BoxGeometry(.86,.86,.86);
+      for(let i=0;i<12;i++)draw();
+      const recent=await bounce();
+      return [half,ready,recent];
     });
     console.log(JSON.stringify({v,errs}));
     for(const {during,first,after} of v){
@@ -73,6 +79,6 @@ const assert=require("node:assert/strict"),path=require("node:path"),{chromium}=
       assert.equal(after.stats.groups,1);assert.equal(after.stats.busy,0);
       assert.deepEqual(after.result,[120,0]);assert.equal(after.error,0);assert(!after.err);
     }
-    assert.deepEqual(errs,[]);console.log("PASS: recovered a partly built batch and a visible batch");
+    assert.deepEqual(errs,[]);console.log("PASS: recovered mid-upload, while visible and just after geometry replacement");
   }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
