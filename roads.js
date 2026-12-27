@@ -2284,14 +2284,14 @@ for(const t of TREES_){const tx=-t.uz,tz=t.ux;const pt=(a,b)=>[t.x+t.ux*a+tx*b,t
 // x, z and diagonal edges as the terrain, preserving surface offsets and UVs.
 function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0){
   if(!GP)return;
-  const P=mesh.p,indices=mesh.i.slice(0,start),ground=[],shared=new Map();
+  const P=mesh.p,indices=mesh.i.slice(0,start),ground=[],shared=new Map(),streams=vertexArrays(mesh);
   const base=i=>ground[i]??(ground[i]=height(P[i*3],P[i*3+2]));
   function divide(a,b,t){
     if(a>b)return divide(b,a,1-t);
     const key=a*16777216+b,splits=shared.get(key);
     if(splits)for(const cut of splits)if(Math.abs(cut.t-t)<1e-7)return cut.i;
     const i=P.length/3;
-    for(const [arr,n] of vertexArrays(mesh))
+    for(const [arr,n] of streams)
       for(let j=0;j<n;j++)arr.push(arr[a*n+j]+t*(arr[b*n+j]-arr[a*n+j]));
     P[3*i+1]+=base(i)-(base(a)+(base(b)-base(a))*t);
     if(splits)splits.push({t,i});else shared.set(key,[{t,i}]);
@@ -2324,7 +2324,7 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0)
     const delta=height(x+dx*1e-5,z+dz*1e-5)-base(i);
     if(Math.abs(delta)<.0001){sides.set(key,i);return i;}
     const copy=P.length/3;
-    for(const [arr,n] of vertexArrays(mesh))
+    for(const [arr,n] of streams)
       for(let j=0;j<n;j++)arr.push(arr[i*n+j]);
     P[3*copy+1]+=delta;sides.set(key,copy);return copy;
   }
@@ -2472,10 +2472,10 @@ function* trimAtBuildings(meshes){
       }
   }
   for(const mesh of meshes){
-    const P=mesh.p,src=mesh.i,indices=[];
+    const P=mesh.p,src=mesh.i,indices=[],streams=vertexArrays(mesh);
     const cutVertex=(a,b,t)=>{
       const out=P.length/3;
-      for(const [arr,n] of vertexArrays(mesh))for(let j=0;j<n;j++)arr.push(arr[n*a+j]+(arr[n*b+j]-arr[n*a+j])*t);
+      for(const [arr,n] of streams)for(let j=0;j<n;j++)arr.push(arr[n*a+j]+(arr[n*b+j]-arr[n*a+j])*t);
       return out;
     };
     for(let k=0;k<src.length;k+=3){

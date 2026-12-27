@@ -15,7 +15,7 @@ module.exports=async function(o={}){
     console:{log(){},info(){},debug(){},warn:(...a)=>errs.push(a.map(q=>q&&q.stack||q).join(" ")),error:(...a)=>errs.push(a.map(q=>q&&q.stack||q).join(" "))},
     fetch:async u=>{const f=path.join(ROOT,String(u).split("?")[0]);if(!fs.existsSync(f))return {ok:false,status:404,json:async()=>{throw Error("404 "+u);},arrayBuffer:async()=>{throw Error("404 "+u);}};const b=fs.readFileSync(f);return {ok:true,status:200,json:async()=>JSON.parse(b),text:async()=>b.toString("utf8"),arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length),blob:async()=>b};}};
   const timers=w._timers=[];w.window=w.self=w.globalThis=w;vm.createContext(w);w._errs=errs;
-  const run=f=>vm.runInContext(rd(f),w,{filename:f});w._run=run;
+  const run=f=>vm.runInContext(f==="roads.js"&&o.roadsSource||rd(f),w,{filename:f});w._run=run;
   run("three.min.js");const T=w.THREE;T.TextureLoader.prototype.load=function(u,ok){const t=new T.Texture();if(ok)setTimeout(()=>ok(t),0);return t;};
   w.pako={inflate:b=>{const u=zlib.gunzipSync(Buffer.from(b));return new Uint8Array(u.buffer.slice(u.byteOffset,u.byteOffset+u.length));}};
   for(const f of o.before||["building-geometry.js","sports-pad.js","mountain-terrain.js","pond-terrain.js","parking-917.js","parking-220.js","engineering-falls.js","road-survey.js","survey-data.js","survey.js"])try{run(f);}catch(e){errs.push(f+" "+(e&&e.stack||e));}
