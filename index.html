@@ -2086,7 +2086,12 @@ post("관악당봇",`개강 첫날. 오늘 수업: ${P.classes.map(c=>c.name+"("
     LP(72+Math.round(20*(1-Math.min(1,bq/first))),bq?I18N.L("건물 세우는 중 ({s}곳 남음)","Raising buildings ({s} left)").replace("{s}",bq):I18N.L("땅 다지는 중","Leveling the ground"));
     await wait(250);
    }
-   if(!skip){LP(94,I18N.L("그림 준비하는 중","Preparing shaders"));
+   // 메모리 정리를 여기서 끝낸다(2026-12-27): 들어간 직후가 메모리가 가장 높아 휴대폰이 탭을 닫던 때다. 다 지은 것을 묶고, 원본 배열과 그림을 놓은 뒤에 들어간다
+   if(!skip){window.__settling=true;const t1=performance.now(),lim=MOBILE?15000:7000;let most=1;
+    while(!skip&&performance.now()-t1<lim){let done=true,left=0;try{done=window.StaticBatch?.finish?.()??true;left=window.MemDiet?.left?.()||0;}catch(e){}
+     most=Math.max(most,left);LP(90+Math.round(4*(1-left/most)),I18N.L("짐 가볍게 싸는 중","Packing light"));if(done&&left<25&&performance.now()-t1>2500)break;await wait(50);}
+    window.__settleMs=Math.round(performance.now()-t1);window.__settling=false;}
+   if(!skip){LP(95,I18N.L("그림 준비하는 중","Preparing shaders"));
     // compileAsync는 쓰지 않는다: three r160은 아직 프로그램이 없는 재질에서 타이머 안에서 isReady 오류를 던진다(잡을 수 없음).
     // compile 뒤 프로그램을 직접 모아, 있는 것만 준비될 때까지 기다린다.
     try{renderer.compile(scene,camera);const progs=new Set();

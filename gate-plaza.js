@@ -272,7 +272,8 @@ if(G.renderer.capabilities.isWebGL2&&window.DecompressionStream){
     const source=blob.size===size*size?blob:new Response(blob.stream().pipeThrough(new DecompressionStream("gzip")));
     const bytes=new Uint8Array(await source.arrayBuffer());
     if(bytes.length!==size*size)throw Error("Invalid emblem texture size");
-    mask.image.data=bytes;mask.needsUpdate=true;
+    if(window.__lean){const h=size/2,d=new Uint8Array(h*h);for(let y=0;y<h;y++)for(let x=0;x<h;x++){const i=(y*size+x)*2;d[y*h+x]=(bytes[i]+bytes[i+1]+bytes[i+size]+bytes[i+size+1]+2)>>2;}mask.image={data:d,width:h,height:h};}// 가벼운 기기는 절반 크기
+    else mask.image.data=bytes;mask.needsUpdate=true;
     G.renderer.initTexture(mask);
   }
   loadEmblemMask().catch(()=>{mEmb.alphaMap=null;mask.dispose();loadEmblemPng();});

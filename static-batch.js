@@ -282,11 +282,13 @@ function* scan(){
   API.groups=[...groups.values()];sx=1e9;
 }
 function pump(){
-  if(!jobs.length||busy)return;busy=true;{const t=performance.now(),gap=t-(API._at||t);API._at=t;API._until=t+(API.slice||Math.max(SLICE,Math.min(14,gap*.1)));}/* 느린 기기일수록 묶기 전 두 벌을 오래 들고 있게 되므로 프레임 길이의 1할까지 쓴다 */
-  try{for(;;){const j=jobs[0],s=j.next();if(s.done){jobs.shift();scanning=false;if(!jobs.length)break;}if(s.value==="wait"||performance.now()>API._until||s.value===undefined)break;}}catch(e){console.warn("[static-batch]",e);jobs.shift();scanning=false;}
+  if(!jobs.length||busy)return;busy=true;{const t=performance.now(),gap=t-(API._at||t);API._at=t;const l=document.getElementById("loading");API._boot=!!l&&!l.hidden;API._until=t+(API.slice||(API._boot?26:Math.max(SLICE,Math.min(14,gap*.1))));}/* 느린 기기일수록 묶기 전 두 벌을 오래 들고 있게 되므로 프레임 길이의 1할까지 쓴다 */
+  try{for(;;){const j=jobs[0],s=j.next();if(s.done){jobs.shift();scanning=false;if(!jobs.length)break;}if(s.value==="wait"||performance.now()>API._until||s.value===undefined&&!API._boot)break;}}catch(e){console.warn("[static-batch]",e);jobs.shift();scanning=false;}
   gl.bindBuffer(COPY,null);busy=false;
 }
 API.scan=()=>{if(root&&!scanning){scanning=true;jobs.push(scan());}};
+/* 로딩 화면 뒤에서 한꺼번에 묶는다(index.html settle). 본 장면을 아직 그리지 않으므로 자리 살피기도 직접 돌린다. 끝났으면 true */
+let pass=0;API.finish=()=>{if(!root||API.off)return true;if(jobs.length)return false;if(pass<3){pass++;G.scene.updateMatrixWorld();API.scan();return false;}G.camera.updateMatrixWorld();frame=1;for(let i=0;i<8;i++)tick();const t=performance.now();while(trash.length&&performance.now()-t<25)sweep();return !trash.length;};
 API.stats=()=>{let veiled=0;for(const r of meshes)if(r.on)veiled++;return {md:!!MD,groups:API.groups.filter(g=>g.ready).length,meshes:meshes.size,veiled,items:API.groups.reduce((a,g)=>a+g.items.length,0),vertices:API.groups.reduce((a,g)=>a+(g.nv||0),0),main:API.groups.reduce((a,g)=>a+g.main.n,0),shadow:API.groups.reduce((a,g)=>a+g.shade.n,0),busy:jobs.length};};
 function start(){
   G=window.__g;R=G?.renderer;if(!R||!G.scene||!G.camera)return false;if(!R.capabilities.isWebGL2){API.off=true;return true;}
