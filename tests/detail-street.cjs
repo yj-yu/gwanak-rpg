@@ -192,11 +192,13 @@ assert(!lots.API.isRoad,"keep traffic and navigation independent");
   const yard=read("kit-yard.js"),a=yard.indexOf("  const shades="),b=yard.indexOf("  const pots=",a);
   assert(a>0&&b>a);
   const swap=new Function("A","S","seat","SET","flip","veil",
+    yard.slice(yard.indexOf("function moveSpots("),yard.indexOf("function* swapAssets("))+
     "return (function*(){let n=0;"+yard.slice(a,b)+"return n;})()");
   let delivered=0,commit;
-  const work=swap(A,S,(x,z)=>[x,z],{table(){delivered++;}},fn=>commit=fn,o=>o.visible=false);
-  for(const step of work)assert(parts.every(o=>o.visible));
-  assert.equal(delivered,count);commit();assert(parts.every(o=>!o.visible));
+  const oldX=S.parasol[0][0];
+  const work=swap(A,S,(x,z)=>[x+1,z],{table(){delivered++;}},fn=>commit=fn,o=>o.visible=false);
+  for(const step of work){assert(parts.every(o=>o.visible));assert.equal(S.parasol[0][0],oldX);}
+  assert.equal(delivered,count);commit();assert(parts.every(o=>!o.visible));assert.equal(S.parasol[0][0],oldX+1);
 }
 {
   const {A,G,R}=scene({furniture:true,late:true,custom(A,G,R){
@@ -237,4 +239,44 @@ assert(!lots.API.isRoad,"keep traffic and navigation independent");
   assert.equal(A.spots.cup.im.count,0);
   assert.equal(A.spots.cup.list.length,0,"no pickup in an unreachable place");
 }
-console.log("PASS first furniture, pickups, signs, banners, kerb clearance, boarding space and delayed pavement");
+// The kit may take a number of frames to finish a swap. Interaction
+// coordinates must not move until the visible models change.
+{
+  const yard=read("kit-yard.js"),i=yard.indexOf("function cups("),j=yard.indexOf("  // details.js:",i);
+  assert(i>0&&j>i);
+  const SM=new T.MeshBasicMaterial(),LM=lib.MAT;
+  const G={scene:new T.Scene(),standingHeight:(x,z)=>.125*x-.05*z};
+  const pairs=Array.from({length:8},(_,i)=>{
+    const o=new T.InstancedMesh(new T.BoxGeometry(),i%2?SM:LM,1);
+    o.userData.__pfDone=1;G.scene.add(o);return o;
+  });
+  const cup={im:new T.InstancedMesh(new T.BoxGeometry(),LM,3),list:[[1,1,0,.462,3],[2,2,0,.462,5],[3,3,0,.462,7]]};
+  const picked=new Set(),w={StreetProps:{material:SM},FUN:{picked}};
+  const S={bench:[[1,1,0,3],[2,2,0,5],[3,3,0,7]],vend:[[4,4,0]],bin:[[5,5,0]],rack:[[6,6,0]],cup};
+  const A={spots:S,_lib:{MAT:LM}};
+  const SET={vend(){},sort(){},bench(){}};
+  const swap=new Function("A","G","T","window","SET","flip",
+    "const {hypot,atan2,PI}=Math,H=G.standingHeight,hash=()=>0,rack=()=>{},done=()=>{},ST={swap:{}};"+
+    "const seat=(x,z)=>x===3?null:[x+1,z+1],veil=o=>o.visible=false;"+
+    yard.slice(i,j)+"}\nreturn swapAssets();");
+  let after;
+  const before=JSON.stringify([S.bench,S.vend,S.bin,S.rack,cup.list]);
+  for(const step of swap(A,G,T,w,SET,f=>after=f)){
+    assert(pairs.every(o=>o.visible));
+    assert.equal(JSON.stringify([S.bench,S.vend,S.bin,S.rack,cup.list]),before,"move the prompt at the visual swap");
+  }
+  // While the swap is suspended a player can still pick up the second cup.
+  const m=new T.Matrix4();picked.add(1);cup.im.setMatrixAt(1,m.makeScale(0,0,0));
+  after();
+  assert(pairs.every(o=>!o.visible));
+  assert.deepEqual([S.bench[0][0],S.vend[0][0],S.bin[0][0],S.rack[0][0]],[2,5,6,7]);
+  assert.deepEqual(cup.list[0].slice(0,2),[2,2],"moving into another old seat does not move the same cup twice");
+  cup.im.getMatrixAt(0,m);
+  assert(Math.abs(m.elements[13]-(G.standingHeight(2,2)+.44))<1e-5);
+  for(const i of [1,2]){
+    cup.im.getMatrixAt(i,m);
+    assert.equal(m.elements[0],0,"picked or removed cup stays hidden");
+  }
+  assert(cup.list[2][0]>1e5,"no pickup at discarded bench");
+}
+console.log("PASS furniture swaps, pickups, signs, banners, kerb clearance, boarding space and delayed pavement");

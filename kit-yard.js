@@ -230,34 +230,78 @@ const ZONE={
 };
 function* swapZone(){const Q=window.ZoneAssets?.yard;if(!Q?.at.length)return;for(const [k,x,y,z,a,i] of Q.at){yield;const d=ZONE[k],s=seat(x,z,d[0],{raw:k==="cafe"||k==="pergola"});if(s)d[1](s[0],s[1],a,i,y);}flip(()=>Q.hide());done("zone",Q.at.length);}
 // details.js 가 벤치 위에 올려 둔 커피컵(줍기 놀이): 벤치를 옮기면 컵과 줍는 자리도 따라가고, 새 앉음판 높이(0.44m)에 맞춘다
-function cups(x,z,s){const C=A.spots?.cup;if(!C?.im)return;C.list.forEach((q,i)=>{if(hypot(q[0]-x,q[1]-z)>.4||window.FUN?.picked?.has(i))return;const m=new T.Matrix4();if(s){q[0]=s[0];q[1]=s[1];m.makeRotationY(q[2]||0).setPosition(s[0],H(s[0],s[1])+.44,s[1]);}else{q[0]=q[1]=1e6;m.makeScale(0,0,0);}C.im.setMatrixAt(i,m);C.im.instanceMatrix.needsUpdate=true;C.im.boundingSphere=null;});}
+function cups(seats){
+  const C=A.spots?.cup;if(!C?.im)return;
+  const m=new T.Matrix4();
+  C.list.forEach((q,i)=>{
+    if(window.FUN?.picked?.has(i))return;
+    const row=seats.find(([b])=>hypot(q[0]-b[0],q[1]-b[1])<.4);
+    if(!row)return;
+    const s=row[1];
+    if(s){
+      q[0]=s[0];q[1]=s[1];q[3]=.44;
+      m.makeRotationY(q[2]||0).setPosition(s[0],H(s[0],s[1])+.44,s[1]);
+    }else{q[0]=q[1]=1e6;m.makeScale(0,0,0);}
+    C.im.setMatrixAt(i,m);
+  });
+  C.im.instanceMatrix.needsUpdate=true;C.im.boundingSphere=null;
+}
+// Hold the new coordinates just like the hidden kit parts. Reading every
+// old position before changing any row also handles a swap between seats.
+function moveSpots(rows){
+  for(const [q,s] of rows){
+    if(s){q[0]=s[0];q[1]=s[1];}
+    else q[0]=q[1]=1e6;
+  }
+}
 // assets.js: 이름 있는 건물 앞 벤치, 자판기, 거치대, 분리수거함. 메시에 이름이 없어 놓인 차례(가까운 모양과 먼 모양 한 쌍씩)로 알아본다
 function* swapAssets(){
   const S=A.spots||{},LM=A._lib?.MAT,SM=window.StreetProps?.material,pairs=G.scene.children.filter(o=>o.isInstancedMesh&&!o.name&&o.userData.__pfDone&&(o.material===SM||o.material===LM));
   const row=(list,f,s,p)=>{const o=[];for(const b of list){const d=A.propDoor(G,b);if(!d)continue;const x=d.x+d.nx*f+d.nz*s,z=d.z+d.nz*f-d.nx*s;if(!G.buildingAt(x,z,p))o.push([x,z,atan2(d.nx,d.nz)]);}return o;};
   if(pairs.length===8&&S.vend&&S.bin){
     const benches=S.bench||row((G.NAMED||[]).slice(0,80),4,3,.8);yield;const racks=S.rack||row([...(G.LECTS||[]).slice(0,40),...(G.DORMS||[])],5,-4,.6);yield;
-    for(const q of S.vend){const s=seat(q[0],q[1],.65);if(s){q[0]=s[0];q[1]=s[1];SET.vend(s[0],s[1],q[2]);}else q[0]=q[1]=1e6;yield;}
-    for(const q of S.bin){const s=seat(q[0],q[1],.85);if(s){q[0]=s[0];q[1]=s[1];SET.sort(s[0],s[1],q[2],{n:hash(q[0],q[1])<.3?4:3});}else q[0]=q[1]=1e6;yield;}
-    for(const [x,z,a] of benches){const s=seat(x,z,.95);if(s)SET.bench(s[0],s[1],a);cups(x,z,s);yield;}
-    for(const [x,z,a] of racks){const s=seat(x,z,1.7);if(s)rack(s[0],s[1],a+PI,{n:4,fill:.45+hash(x,z)*.35});yield;}
-    flip(()=>pairs.forEach(veil));done("assets",S.vend.length+S.bin.length+benches.length+racks.length);
+    const seats=[],other=[];
+    for(const q of S.vend){
+      const s=seat(q[0],q[1],.65);other.push([q,s]);
+      if(s)SET.vend(s[0],s[1],q[2]);yield;
+    }
+    for(const q of S.bin){
+      const s=seat(q[0],q[1],.85);other.push([q,s]);
+      if(s)SET.sort(s[0],s[1],q[2],{n:hash(s[0],s[1])<.3?4:3});yield;
+    }
+    for(const q of benches){
+      const s=seat(q[0],q[1],.95);seats.push([q,s]);
+      if(s)SET.bench(s[0],s[1],q[2]);yield;
+    }
+    for(const q of racks){
+      const s=seat(q[0],q[1],1.7);other.push([q,s]);
+      if(s)rack(s[0],s[1],q[2]+PI,{n:4,fill:.45+hash(q[0],q[1])*.35});yield;
+    }
+    flip(()=>{cups(seats);moveSpots(seats);moveSpots(other);pairs.forEach(veil);});
+    done("assets",S.vend.length+S.bin.length+benches.length+racks.length);
   }else ST.swap.assets="skip "+pairs.length;
   // details.js: 크기로 알아본다
   const like=(o,w,h,d)=>{const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();const b=g.boundingBox;return abs(b.max.x-b.min.x-w)<.06&&abs(b.max.y-b.min.y-h)<.09&&(d==null||abs(b.max.z-b.min.z-d)<.08);};
   const loose=G.scene.children.filter(o=>o.isInstancedMesh&&!o.name&&!o.userData.__pfDone&&o.material===LM);let n=0;
   const kicks=loose.find(o=>o.count===S.kick?.length&&like(o,.5,1.18)),down=S.kickDown?.im;yield;
-  if(kicks&&down){for(const q of S.kick){const s=seat(q[0],q[1],.45);if(s){q[0]=s[0];q[1]=s[1];kick(s[0],s[1],q[2]);}else q[0]=q[1]=1e6;n++;yield;}fallen(down);flip(()=>{veil(kicks);veil(down);});n+=down.count;}
+  if(kicks&&down){
+    const next=[];
+    for(const q of S.kick){
+      const s=seat(q[0],q[1],.45);next.push([q,s]);
+      if(s)kick(s[0],s[1],q[2]);n++;yield;
+    }
+    fallen(down);flip(()=>{moveSpots(next);veil(kicks);veil(down);});n+=down.count;
+  }
   const shades=A.parasolParts||loose.filter(o=>like(o,2.4,2.525));
   const tables=A.parasolParts?shades[0]?.count:shades.reduce((a,o)=>a+o.count,0);
   if(S.parasol&&tables===S.parasol.length){
+    const next=[];
     for(const q of S.parasol){
-      const s=seat(q[0],q[1],1.45);
-      if(s){q[0]=s[0];q[1]=s[1];SET.table(s[0],s[1],q[2]);}
-      else q[0]=q[1]=1e6;
+      const s=seat(q[0],q[1],1.45);next.push([q,s]);
+      if(s)SET.table(s[0],s[1],q[2]);
       n++;yield;
     }
-    flip(()=>shades.forEach(veil));
+    flip(()=>{moveSpots(next);shades.forEach(veil);});
   }
   const pots=loose.find(o=>like(o,.9,1.2));if(pots){const e=pots.instanceMatrix.array;for(let i=0;i<pots.count;i++){const x=e[i*16+12],z=e[i*16+14],s=seat(x,z,.42,{raw:true}),w=WALL.near(x,z,6);if(s&&!bad(s[0],s[1],.2))planter(s[0],H(s[0],s[1]),s[1],w?atan2(s[0]-w.x,s[1]-w.z):0,pick(["round","wood","round","conc"],w?hash(w.o.c[0],w.o.c[1],14):.5),(w?hash(w.o.c[0],w.o.c[1],15):.5)<.6?"ball":"bloom",{L:.9});n++;yield;}flip(()=>veil(pots));}
   for(const q of S.board||[]){const g=G.scene.children.find(o=>o.isGroup&&o.children.length===2&&abs(o.position.x-q[0])<.01&&abs(o.position.z-q[1])<.01);if(!g)continue;const s=seat(q[0],q[1],1.25);if(s){q[0]=s[0];q[1]=s[1];SET.board(s[0],s[1],g.rotation.y,{L:2.6});}else q[0]=q[1]=1e6;flip(()=>{g.visible=false;});n++;yield;}
