@@ -862,15 +862,18 @@ function aoTick(){
     if(AO.pending||!G.B.length||roads&&!roads.off&&!roads.ready&&!roads.error)return;
     const work=aoBands(G.B,roads?.groundHeight||G.hAt);
     AO.pending=true;
-    const schedule=()=>window.requestIdleCallback?window.requestIdleCallback(step,{timeout:500}):setTimeout(step,16);
+    const schedule=()=>window.requestIdleCallback?window.requestIdleCallback(step,{timeout:240}):setTimeout(step,16);
     function step(deadline){
       if(!P.ao||document.hidden||window.__gwCtxLost){AO.pending=false;return;}
-      const limit=performance.now()+3;
-      let result;
+      // Busy phones can run every idle callback at its deadline, with no
+      // time remaining. Progress within 1 ms, capped even on a coarse clock.
+      const expired=deadline?.didTimeout;
+      const limit=performance.now()+(expired?1:3);
+      let result,remaining=expired?6:48;
       do{
         result=work.next();
         if(result.done)break;
-      }while(performance.now()<limit&&(!deadline||deadline.timeRemaining()>1));
+      }while(--remaining>0&&performance.now()<limit&&(!deadline||expired||deadline.timeRemaining()>1));
       if(!result.done){schedule();return;}
       AO.data=result.value;AO.pending=false;
       // A slope-dependent depth offset can pull the strip through a door.

@@ -6,7 +6,7 @@ const fs=require("node:fs"),path=require("node:path");
 const src=fs.readFileSync(path.resolve(__dirname,"../render.js"),"utf8");
 const script=src.slice(src.indexOf("const AO={mesh:"),src.indexOf("// 먼 나무 임포스터:"));
 const T=require("../three.min.js");
-function prepare(B,height){
+function prepare(B,height,expired=false){
   const view=new T.PerspectiveCamera(57,896/560,.1,1600);
   view.position.set(157.9,58.406902093814935,-712.8);
   view.lookAt(150.9,58.560586106746086,-702.3);view.updateMatrixWorld();
@@ -14,7 +14,8 @@ function prepare(B,height){
   let reads=0,peak=0;
   const win={Roads:{ready:false,groundHeight(x,z){reads++;return height(x,z);}},requestIdleCallback:fn=>idle.push(fn)};
   const P={ao:true,post:false},idle=[];
-  const {AO,tick}=new Function("G","T","window","document","P",script+"\nreturn {AO,tick:aoTick};")(G,T,win,{},P);
+  const clock=expired?{now:()=>0}:performance;
+  const {AO,tick}=new Function("G","T","window","document","P","performance",script+"\nreturn {AO,tick:aoTick};")(G,T,win,{},P,clock);
   tick();assert.equal(idle.length,0,"let the road elevations settle");
   win.Roads.ready=true;
   tick();tick();assert.equal(idle.length,1);
@@ -24,10 +25,10 @@ function prepare(B,height){
   while(idle.length){
     assert(++turns<2500);
     const pre=reads;
-    idle.shift()({timeRemaining:()=>0});
+    idle.shift()({timeRemaining:()=>0,didTimeout:expired});
     peak=Math.max(peak,reads-pre);
   }
-  assert(peak<=160&&reads>0);
+  assert(peak<=(expired?6:1)*160&&reads>0);
   assert.equal(G.scene.children.length,1);
   assert.equal(AO.mesh.material.polygonOffsetFactor,0);
   const g=AO.mesh.geometry,index=g.index,version=index.version;
@@ -68,6 +69,13 @@ function rectangles(){
   const w=await require("./_campus.cjs")(),h=w.Roads.groundHeight;
   assert(w.Roads.ready&&w.__g.B.length>350);
   const {mesh,g,AO,view,turns,peak}=prepare(w.__g.B,h);
+  // Real terrain, a coarse clock and only timed-out idle requests.
+  const busy=prepare(w.__g.B,h,true);
+  console.log("idle callbacks for the same street",turns,busy.turns);
+  assert(busy.turns<=Math.ceil(turns/6));
+  assert.deepEqual(busy.AO.data.all,AO.data.all);
+  assert.deepEqual(busy.g.attributes.position.array,g.attributes.position.array);
+  assert.deepEqual(busy.g.attributes.color.array,g.attributes.color.array);
   const ray=new T.Raycaster();
   for(let y=380;y<=381;y++){
     ray.setFromCamera(new T.Vector2(425.5/448-1,1-(y+.5)/280),view);
