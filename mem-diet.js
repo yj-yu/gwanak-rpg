@@ -183,9 +183,11 @@ function letGo(r,t,tex,a){
   const d=t.source?.data;if(!live(d)||Array.isArray(d)||r.busy||(r.hot||0)>2||r.n>4||t.premultiplyAlpha)return;
   if(V.open){r.done=false;return;}
   if(!V.db||V.readOnly)return;
-  if(!still()&&(d.width||0)*(d.height||0)>262144){r.done=false;return;}// 큰 그림을 되읽는 일은 멈춰 섰을 때
-  if(beat-pixAt<((d.width||0)*(d.height||0)>65536&&!still()?60:10)){r.done=false;return;}pixAt=beat;// 읽어 오는 일은 몇 프레임에 하나씩만
-  if(TIGHT&&V.picture){r.done=false;return;}
+  const rest=still(),area=(d.width||0)*(d.height||0);
+  // During movement keep the longer gaps. At rest a slow phone can run
+  // out of space before the next ten frames, especially on the loading page.
+  const gap=!rest&&area>65536?60:TIGHT&&rest?2:10;
+  if(!rest&&area>262144||beat-pixAt<gap||TIGHT&&V.picture){r.done=false;return;}
   const ver=t.version,device=resident,pixels=d.data,width=d.width,height=d.height;
   const current=()=>device===resident&&!filling&&!gl.isContextLost()&&t.version===ver&&
     t.source.data===d&&pixels===d.data&&d.width===width&&d.height===height&&R.properties.get(t).__webglTexture===tex;
@@ -195,6 +197,11 @@ function letGo(r,t,tex,a){
     if(!ch||pixels.byteLength<32768||t.mipmaps?.length||pixels.length!==a.w*a.h*a.d*ch||
        !(pixels instanceof Uint8Array||pixels instanceof Uint8ClampedArray))return;
   }else if(a.f!==0x8058&&a.f!==0x8C43)return;
+  if(d instanceof HTMLCanvasElement){
+    if(d.isConnected||held.has(d)||!ctxOf.has(d))return;
+    if(watching.has(d)){r.done=false;return;}
+  }
+  pixAt=beat;
   r.wait=true;V.picture=(V.picture||0)+1;
   savePicture(d,a,pixels,current).then(key=>{
     r.wait=false;V.picture--;
