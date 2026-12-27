@@ -122,7 +122,7 @@ class Group{
       const g=it.r.g,ix=g.index?.array,n0=g.attributes.position.count,end=Math.min(it.start+it.count,ix?ix.length:n0);it.count=Math.max(0,end-it.start);
       // 정점 묶음 하나를 여러 메시가 나눠 쓰는 일이 많다(산비탈, 땅 조각). 쓰는 정점만 옮기지 않으면 같은 정점이 수십 번 겹친다
       const whole=it.r.parts.length===1&&n0*3<it.count;
-      if(ix&&!whole){if(MAPB.length<n0)MAPB=new Int32Array(Math.max(n0,65536));const map=MAPB.fill(-1,0,n0),use=[];const out=new (n0>65535?Uint32Array:Uint16Array)(it.count);for(let i=0;i<it.count;i++){const v=ix[it.start+i];let k=map[v];if(k<0){k=map[v]=use.length;use.push(v);}out[i]=k;}it.ix=out;it.nv=use.length;it.map=runOf(use,n0);if(typeof it.map==="number"){it.use=null;it.from=it.map;}else it.use=it.map;}
+      if(ix&&!whole)remap(it,ix,n0);
       else if(ix){it.use=null;it.ix=ix;it.nv=n0;it.ix0=it.start;it.map=0;}
       else{it.use=null;it.from=it.start;it.nv=it.count;it.ix=null;it.map=it.start;}
       it.vb=nv;it.ib=ni;nv+=it.nv;ni+=it.count;
@@ -261,7 +261,25 @@ function fetch(it,k,z,K){const o=it.g.out[k],D=window.MemDiet,n=it.nv,at=it.vb*o
   if(o.q==="tu"&&F||o.q==="tf"&&!F){const s=D.readBuf(o.b,at,n*2,F?Uint16Array:Float32Array),d=new K(n*2);for(let i=0;i<d.length;i++)d[i]=F?s[i]/65535:Math.round(s[i]*65535);return d;}
   return D.readBuf(o.b,at,n*z,K);}
 // 옮긴 차례: 이어진 토막이면 시작 번호만, 아니면 번호표
-function runOf(use,n){let k=1;const b=use[0]||0;while(k<use.length&&use[k]===b+k)k++;return k>=use.length?b:n>65535?Uint32Array.from(use):Uint16Array.from(use);}
+// This scratch table is overwritten on each item. Keep only a run offset
+// or a private copy of the used entries for later readback.
+let inverse=new Uint32Array(0);
+function remap(it,ix,n0){
+  if(MAPB.length<n0)MAPB=new Int32Array(Math.max(n0,65536));
+  const map=MAPB.fill(-1,0,n0),K=n0>65535?Uint32Array:Uint16Array;
+  const out=it.ix=new K(it.count),start=it.start,first=it.count?ix[start]:0;
+  const slots=Math.min(n0,it.count);
+  if(inverse.length<slots)inverse=new Uint32Array(Math.max(slots,8192));
+  let n=0,direct=true;
+  for(let i=0;i<it.count;i++){
+    const v=ix[start+i];let k=map[v];
+    if(k<0){k=map[v]=n++;inverse[k]=v;if(v!==first+k)direct=false;}
+    out[i]=k;
+  }
+  it.nv=n;
+  if(direct){it.use=null;it.map=it.from=first;return;}
+  it.map=it.use=new K(inverse.subarray(0,n));
+}
 const uses=new WeakMap(),owners=new WeakMap();// 모양을 쓰는 메시 수, 속성을 쓰는 모양 수
 API.release=o=>{const r=seen.get(o);if(r&&r.parts){veil(r,false);r.dead=true;}};
 let ex=0,ez=0,sx=1e9,sz=1e9,round=0;
@@ -345,7 +363,11 @@ function* scan(){
 function pump(){
   if(!jobs.length||busy||gl.isContextLost())return;busy=true;{const t=performance.now(),gap=t-(API._at||t);API._at=t;const l=document.getElementById("loading");API._boot=!!l&&!l.hidden;API._until=t+(API.slice||(API._boot?26:Math.max(SLICE,Math.min(14,gap*.1))));}/* 느린 기기일수록 묶기 전 두 벌을 오래 들고 있게 되므로 프레임 길이의 1할까지 쓴다 */
   try{for(;;){const j=jobs[0],s=j.next();if(s.done){jobs.shift();scanning=false;if(!jobs.length)break;}if(s.value==="wait"||performance.now()>API._until||s.value===undefined&&!API._boot)break;}}catch(e){console.warn("[static-batch]",e);jobs.shift();scanning=false;}
-  if(!jobs.length)transfer=null;
+  if(!jobs.length){
+    transfer=null;
+    if(MAPB.length>65536)MAPB=new Int32Array(0);
+    if(inverse.length>8192)inverse=new Uint32Array(0);
+  }
   gl.bindBuffer(COPY,null);busy=false;
 }
 /* 여럿이 나눠 쓰는 모양과 속성: 쓰는 쪽이 모두 묶음으로 넘어갔으면 원래 버퍼를 내린다. 하나라도 스스로 그리면 두어야 한다(위 sweep) */

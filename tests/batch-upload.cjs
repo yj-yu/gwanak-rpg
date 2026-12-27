@@ -26,7 +26,7 @@ function upload(src,sets){
     ${take("const COPY=", "const BYTES=")}
     ${take("const BYTES=","// 한 번에")}
     ${take("const AR=","const DECAL=")}
-    ${take("function runOf(","const uses=")}
+    ${take("let inverse=","const uses=")}
     ${take("let MAPB=","    const W=256,H=")}
     }}
     return Group;
@@ -66,3 +66,18 @@ assert(result.yields>15);
 assert.equal(result.hash,"93f1536db15d5ef5cf16dc3442590ff40cbe1136cbea5d52769d00d978cef226");
 assert.equal(result.blocks,1);
 assert(result.peak<=240000);
+// The inverse mapping must outlive the next item, including a smaller
+// consecutive range followed by another sparse range in the same table.
+const remap=new Function("let MAPB=new Int32Array(0);"+code.slice(code.indexOf("let inverse="),code.indexOf("const uses="))+"return remap;")();
+function piece(n,ix){
+  const it={start:1,count:ix.length};
+  remap(it,Uint32Array.from([77,...ix,98]),n);
+  assert.deepEqual(Array.from(it.ix,i=>it.use?it.use[i]:it.from+i),ix);
+  assert.equal(it.nv,new Set(ix).size);return it;
+}
+const first=piece(83000,[75111,2,40006,75111,5,7,2]);
+assert(first.map instanceof Uint32Array);
+assert.equal(piece(12,[5,5,6,7,7,8]).map,5);
+assert(piece(15,[2,9,2,7,9]).map instanceof Uint16Array);
+assert.equal(piece(44,[]).nv,0);
+assert.deepEqual(Array.from(first.map),[75111,2,40006,5,7]);
