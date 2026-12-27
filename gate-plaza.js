@@ -926,17 +926,27 @@ saplingMesh.name="gate-saplings";root.add(saplingMesh);
 }
 /* 2022 정문 광장 리뉴얼 상징 '지식인 의자' (샤 앞 북쪽 포토존 석조 의자) + 샤 바닥 매립 업라이트 조명 (추가 그리기 호출 0) */
 {const [cx,cz]=toW(0,-11.2);if(inDeck(cx,cz,0.6)){const cy=deckY(cx,cz);
-  // 화강석 낮은 기단(2단) + 대리석/화강석 조각 의자(북쪽을 향해 앉아 뒤로 '샤'가 프레임되는 포토존)
-  const cm=new T.Matrix4().compose(VV.set(cx,cy,cz),QT.setFromAxisAngle(new T.Vector3(0,1,0),DIR),SV.set(1,1,1));
-  const cpart=(col,lx,ly,lz,w,h,d,rx=0)=>{const g=sized(G_BOX,w,h,d);addGeo(pb,g,new T.Matrix4().multiplyMatrices(cm,mat(lx,ly,lz,0,rx,0)),col);g.dispose();};
-  cpart("#c6c2b8",0,0.06,0,2.5,0.12,2.1);cpart("#d7d3ca",0,0.14,0,2.15,0.05,1.75);// 기단
-  cpart("#e6e3dc",-0.38,0.38,0,0.15,0.44,0.78);cpart("#e6e3dc",0.38,0.38,0,0.15,0.44,0.78);// 좌우 석조 다리
-  cpart("#f3f1eb",0,0.64,-0.02,0.96,0.13,0.88);// 좌판
-  cpart("#efede6",0,1.24,0.38,0.96,1.16,0.15,-0.11);// 완만히 기운 등받이
-  cpart("#e4e1d9",0,1.84,0.45,0.98,0.08,0.19,-0.11);// 등받이 상단 마감
-  cpart("#eae7e0",-0.44,0.86,0.04,0.12,0.32,0.76);cpart("#eae7e0",0.44,0.86,0.04,0.12,0.32,0.76);// 팔걸이
-  cpart("#4a3c2a",0.78,0.28,-0.62,0.44,0.24,0.22,-0.45);cpart("#bfa065",0.78,0.38,-0.65,0.36,0.03,0.16,-0.45);// 안내 명판
-  contact(cx,cz,4.4,3.8);
+  // 해안건축의 옆모습 사진을 기준으로 좌판과 등받이가 한 돌에서 이어진다.
+  // 가로축은 정문 바깥 방향, 아래의 얕은 반원은 실제로 뚫어 둔다.
+  const cut=new T.Shape();
+  cut.moveTo(.242,.009);cut.lineTo(.328,.344);
+  cut.quadraticCurveTo(.331,.364,.309,.367);cut.lineTo(-.097,.371);
+  cut.quadraticCurveTo(-.124,.371,-.13,.409);
+  cut.lineTo(-.198,1.075);cut.quadraticCurveTo(-.201,1.092,-.217,1.092);
+  cut.lineTo(-.332,1.092);cut.lineTo(-.278,.396);cut.lineTo(-.308,.009);
+  cut.lineTo(-.152,.009);cut.quadraticCurveTo(-.089,.085,.008,.078);
+  cut.quadraticCurveTo(.091,.075,.091,.009);cut.closePath();
+  const chair=new T.ExtrudeGeometry(cut,{depth:.484,bevelSegments:1,bevelThickness:.008,bevelSize:.008,curveSegments:3});
+  chair.translate(0,0,-.242).rotateY(Math.PI/2);
+  const first=pb.p.length;
+  addGeo(pb,chair,mat(cx,cy,cz,DIR),"#abb0b1");chair.dispose();
+  // 아랫단의 그늘은 기존 정점색에 넣어 따로 그리지 않는다.
+  for(let i=first;i<pb.p.length;i+=3){
+    const shade=Math.min(1,.72+Math.max(0,pb.p[i+1]-cy)*1.12);
+    pb.c[i]*=shade;pb.c[i+1]*=shade;pb.c[i+2]*=shade;
+  }
+  decal(db,cx,cz,NX,NZ,-EX,-EZ,3.24,1.05,(u,v)=>ruv(RECT.leaf,u,v),(x,z)=>deckY(x,z)+.012,2);
+  contact(cx,cz,1.03,1.12,true);
   ST.chair=[+cx.toFixed(1),+cz.toFixed(1)];}
   // 매립등의 렌즈가 강판 받침과 뒤쪽 기둥 밖으로 드러나게 한다.
   const footClearance=(HW+1.4)/2+0.45;

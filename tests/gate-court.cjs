@@ -183,6 +183,18 @@ for(const compact of [false,true]){
   }
   console.log("basin",poolProbes,"surface probes");
   assert(gate.root.getObjectByName("gplaza-emblem"));
+  // The chair is one granite block with a shallow arch at ground level.
+  const atChair=(u,v)=>[-230.2+co*u+si*(v-11.2),-484.6-si*u+co*(v-11.2)];
+  const seatLevel=(u,v)=>{const p=atChair(u,v);return hits(...p,[props])[0]?.point.y-gate.walkHeight(...p);};
+  const back=seatLevel(0,.251),seat=seatLevel(.187,-.14);
+  assert(Math.abs(back-1.1)<.015&&Math.abs(seat-.38)<.015,"life-size granite chair "+[back,seat]);
+  assert(Number.isNaN(seatLevel(.47,.18)),"stone ends before the path");
+  function across(z,dy){
+    const p=atChair(-.7,z),ray=new T.Raycaster(new T.Vector3(p[0],gate.walkHeight(...p)+dy,p[1]),new T.Vector3(co,0,-si),0,1.4);
+    return ray.intersectObject(props,false).length;
+  }
+  assert.equal(across(0,.031),0);
+  assert(across(0,.14)>0&&across(.22,.031)>0,"stone and recess must both survive batching");
   assert(gate.dims.outer===18);
   // From the plaza the opening starts at the slanted end of the wall.
   const cast=(z,y)=>{
