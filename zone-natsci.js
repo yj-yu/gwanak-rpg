@@ -335,9 +335,9 @@ function nightMask(){const CW=24,[c,g]=cv(CW*NT,CW);g.fillStyle="#000";g.fillRec
   const tx=texOf(c,true,true);tx.channel=1;tx.anisotropy=1;return tx;}
 
 /* ───────── 지오메트리 누적기(위치, 법선, uv, uv1, 색) ───────── */
-function Acc(){return {p:[],n:[],u:[],w:[],c:[],indices:[]};}
+function Acc(){return {p:[],n:[],u:[],u1:[],c:[],indices:[]};}
 let NID=0;
-function vtx(A,v){A.p.push(v[0],v[1],v[2]);A.n.push(v[3],v[4],v[5]);A.u.push(v[6],v[7]);A.w.push(v[8],v[9]);A.c.push(v[10],v[11],v[12]);}
+function vtx(A,v){A.p.push(v[0],v[1],v[2]);A.n.push(v[3],v[4],v[5]);A.u.push(v[6],v[7]);A.u1.push(v[8],v[9]);A.c.push(v[10],v[11],v[12]);}
 function tri(A,a,b,c){
   const sign=BuildingGeometry.winding(a,b,c);
   if(!sign)return;
@@ -356,15 +356,16 @@ function quad(A,a,b,c,d){
   vtx(A,a);vtx(A,b);vtx(A,c);vtx(A,d);
   A.indices.push(i,i+(left>0?1:2),i+(left>0?2:1),i,i+(right>0?2:3),i+(right>0?3:2));
 }
-function toGeo(A){const g=new T.BufferGeometry();g.setIndex(A.indices);
-  // Atlas UVs are bounded. The emissive UV contains a per-bay seed up to 1800
-  // and must retain float precision to keep the small window masks aligned.
-  g.setAttribute("position",new T.Float32BufferAttribute(A.p,3));
-  g.setAttribute("normal",new T.BufferAttribute(Int8Array.from(A.n,v=>Math.round(v*127)),3,true));
-  g.setAttribute("uv",new T.BufferAttribute(Uint16Array.from(A.u,v=>Math.round(v*65535)),2,true));
-  g.setAttribute("uv1",new T.Float32BufferAttribute(A.w,2));
-  g.setAttribute("color",new T.Float16BufferAttribute(Uint16Array.from(A.c,T.DataUtils.toHalfFloat),3));
-  g.computeBoundingSphere();g.computeBoundingBox();return g;}
+// Write both portions into their final buffers in short slices. The atlas
+// UV is compact, but the per-bay seed in UV1 must stay full precision.
+function* toGeo(A){
+  const groups=[[A,0]];
+  if(A.flat?.p.length)groups.push([A.flat,0]);
+  const g=yield* FacadeOpening.geometrySteps(groups,true);
+  g.clearGroups(); // One material. The far-only panes are the index suffix.
+  A.flat=A.p=A.n=A.u=A.u1=A.c=A.indices=null;
+  return g;
+}
 function pip(x,z,P){let ins=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const xi=P[i][0],zi=P[i][1],xj=P[j][0],zj=P[j][1];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))ins=!ins;}return ins;}
 function area(P){let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];}return a/2;}
 function normRaw(a,c){const L=Math.hypot(c[0]-a[0],c[1]-a[1])||1;return [(c[1]-a[1])/L,-(c[0]-a[0])/L];}
@@ -1487,10 +1488,8 @@ function* build(){
       A.accessDoor=surveyedScienceDoor(d,P);
       A.openings=0;A.windowJobs=[];A.flat=Acc();NID=hash(+d.replace("-","")||7,3,5)*1000|0;ROOFD=d;const res=SPEC[d](A,b,P);
       if(A.accessDoor)scienceDoorLeaves(A,A.accessDoor);
-      const permanent=A.indices.length,offset=A.p.length/3,jobs=A.windowJobs;
-      for(const key of ["p","n","u","w","c"])for(const value of A.flat[key])A[key].push(value);
-      for(const i of A.flat.indices)A.indices.push(offset+i);
-      const geo=toGeo(A);
+      const permanent=A.indices.length,jobs=A.windowJobs;
+      const geo=yield* toGeo(A);
       yield* FacadeInstances.prepareSurface(geo,MAT);
       useMesh(b,geo,MAT);CampusInscriptions.mount(b.mesh,A);meshes.push(b.mesh);
       if(jobs.length){
@@ -1500,7 +1499,7 @@ function* build(){
           const detail=Acc();detail.openings=0;
           for(const job of jobs){detail.approach=job[2];sculptScienceCell(detail,...job);yield;}
           jobs.length=0;
-          return toGeo(detail);
+          return yield* toGeo(detail);
         }
         levels.push(FacadeOpening.streamFacade(b,geo,permanent,MOBILE?75:125,distance,closeWindows,
           count=>{extraDetail+=count-API.stats[d].tris;API.stats[d].tris=count;API.stats.tris=tris+extraDetail;}));
@@ -1529,7 +1528,8 @@ function* build(){
     }
     box(A,M.c,floor-.23,M.len+.12,.23,M.wid+.12,M.ry,TL.CONC);
     capParapet(A,P,floor+fh,.20,TL.CONC,W1,TL.CPX);
-    useMesh(link,toGeo(A),MAT);meshes.push(link.mesh);tris+=A.indices.length/3;
+    const geo=yield* toGeo(A);
+    useMesh(link,geo,MAT);meshes.push(link.mesh);tris+=geo.index.count/3;
     link.ground=minGrade;link.top=floor+fh+.34;link.h=fh+.57;link.H=link.top-minGrade;
     API.stats.rotcPassage={underside:floor-.23,windows:A.openings};
   }
