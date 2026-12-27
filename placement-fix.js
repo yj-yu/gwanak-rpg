@@ -268,7 +268,7 @@ let running=null;
 async function runSweep(){
   const G=G_();if(!G||!R())return;
   API.stats.passes++;
-  const seen=API._seen||(API._seen=new Map());
+  const seen=API._seen||(API._seen=new WeakMap());
   const items=await runPhase("PFIX.collect",collectSteps(G,skipSet(G,true),seen));
   await new Promise(resolve=>setTimeout(resolve,900));
   await runPhase("PFIX.apply",applySweep(items,seen));
