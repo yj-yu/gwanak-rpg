@@ -1313,7 +1313,7 @@ function profFrame(){if(!PROF){try{mkProf();}catch(e){console.warn("[memes] prof
   const t=performance.now();o.position.set(PROF.x,G.hAt(PROF.x,PROF.z)+Math.abs(Math.sin(t/420))*0.05,PROF.z);o.rotation.y=Math.atan2(P.x-PROF.x,P.z-PROF.z);
   PROF.bulb.material.color.set((t%2400)<1200?"#ffe27a":"#fff6c9");
 }
-const nearProf=()=>!!(PROF&&PROF.obj.visible&&!G.P.inside&&!G.P.riding&&Math.hypot(G.P.x-PROF.x,G.P.z-PROF.z)<5);
+const nearProf=()=>!!(PROF&&PROF.obj.visible&&!G.P.inside&&!G.P.riding&&Math.hypot(G.P.x-PROF.x,G.P.z-PROF.z)<5&&!G.boardableBus?.());// 정류장에 셔틀이 와 있으면 E 는 타기에 양보한다
 
 function jokeOfDay(){const d=DAY();const used=S.seenJ[d]||[];const order=[];for(let i=0;i<JOKES.length;i++)order.push(i);
   order.sort((a,b)=>hashS(d+":"+a)-hashS(d+":"+b));const i=order.find(x=>!used.includes(x));return i==null?null:i;}
