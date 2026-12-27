@@ -145,7 +145,13 @@ function at(x,z){
 // Fitted footprints for rows whose surveyed centre or end crosses traffic.
 // Anchor each correction to this revision of shared-parking.json. Keep x,z
 // unchanged for the map, returns and rental checks.
+// [original x, z, display x, z, yaw in degrees, width, depth, optional hoop spacing]
 const BAYS={
+  r31:[-994.1,-952.5,-994.34,-959.46,46,3.9,1.16],
+  r43:[127.6,-336.3,128.08,-346.38,175,3.9,1.16],
+  // 학생회관 옆은 폭이 좁아 같은 다섯 칸을 66cm 간격으로 놓는다.
+  r66:[-69.6,267,-63.69,257.99,205.6,3.12,1.12,0.66],
+  r72:[7.9,551.4,1.66,551.4,95.5,3.9,1.16],
   p02:[84.6,-436.1,83.2,-433.8,180,4.24,1.52],
   p21:[136,428.3,133.2,431.4,180,1.06,1.52],
   p27:[81.6,772.7,83,772.7,90,2.62,1.96],
@@ -282,7 +288,7 @@ API.kit=function*(yard){
     if(sp.k==="pm"){
       const list=[];for(const k of ["share","ebike"])for(let j=0;j<(st[k]||0);j++)list.push(k);
       list.forEach((kind,k)=>{const lx=(k-(list.length-1)/2)*GAP,x=cx+lx*Math.cos(yaw),z=cz-lx*Math.sin(yaw);sp._v.push({kind,...yard.park(kind,x,z,yaw+(R()-.5)*.16)});});
-    }else for(const v of yard.rack(cx,cz,yaw,{n:sp.k==="rental"?6:5,share:st.cycle||0,fill:sp.k==="rental"?.12:.35+R()*.35,roof:COVER[sp.id]}))sp._v.push({kind:"cycle",...v});
+    }else for(const v of yard.rack(cx,cz,yaw,{n:sp.k==="rental"?6:5,share:st.cycle||0,pitch:sp._bay?.[7],fill:sp.k==="rental"?.12:.35+R()*.35,roof:COVER[sp.id]}))sp._v.push({kind:"cycle",...v});
     yield;
   }
   kitRefresh();clearInterval(timer);timer=setInterval(()=>{try{hint();}catch(e){console.warn("[BIKERACK]",e);}},600);
@@ -363,12 +369,12 @@ function refresh(force){
       continue;
     }
     if(ri>=RACK_MAX)continue;              // 거치대, 대여소: 공유 자전거
-    const ry=R()*Math.PI,c=Math.cos(ry),sn=Math.sin(ry);
+    const angle=R()*Math.PI,ry=sp._bay?sp._bay[4]*Math.PI/180:angle,c=Math.cos(ry),sn=Math.sin(ry);
     put(rackIM,ri++,cx,gy,cz,ry);
     let n=st.cycle||0;if(gone==="cycle")n--;
     for(let k=0;k<n&&bi<BIKE_MAX;k++){
-      const lx=(k-(n-1)/2)*0.8,x=cx+lx*c,z=cz-lx*sn;
-      put(bikeIM,bi++,x,gy,z,ry+(R()-0.5)*0.14);
+      const lx=(k-(n-1)/2)*(sp._bay?.[7]||.8),x=cx+lx*c,z=cz-lx*sn;
+      put(bikeIM,bi++,x,sp._bay?G.standingHeight(x,z):gy,z,ry+(R()-0.5)*0.14);
       PLACED.push({kind:"cycle",x,z,id:sp.id,name:nm});
     }
   }

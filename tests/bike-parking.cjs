@@ -5,12 +5,26 @@
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
 const src=fs.readFileSync(require.resolve("../bike-rack.js"),"utf8");
 const points=require("../shared-parking.json").spots;
-const ids=["p02","p21","p27"];
+const ids=["p02","p21","p27","r31","r43","r66","r72"];
+// Run the actual rack, slot and wall filters. Skip unrelated furniture and GPU uploads.
+function makeYard(ctx){
+  const source=fs.readFileSync(require.resolve("../kit-yard.js"),"utf8");
+  const end=source.indexOf("boot().catch");
+  assert(end>0);
+  ctx.URLSearchParams=URLSearchParams;ctx.location={search:""};ctx.__g.D??={};
+  vm.runInNewContext(source.slice(0,end)+`
+    G=window.__g;R=window.Roads;
+    FIX=window.fixes;
+    for(const _ of index()){}
+  })();`,ctx);
+  return ctx.KitYard;
+}
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 async function check(w,kit,id,late=false){
   let update;
   const T=w.THREE,scene=new T.Scene(),R=late?{...w.Roads,ready:false,whenReady:fn=>{update=fn;}}:w.Roads;
   const ref=points.find(p=>p.id===id);
+  const rack=ref.k!=="pm";
   const G={...w.__g,scene,P:{x:ref.x,z:ref.z,yaw:0},standingHeight:(x,z)=>R.ready?R.surfaceH(x,z):0};
   const shape={id:"rack",geometry:new T.BoxGeometry(),material:new T.MeshBasicMaterial()};
   let ride;
@@ -19,7 +33,10 @@ async function check(w,kit,id,late=false){
     setTimeout,clearTimeout,setInterval:noop,clearInterval:noop,AssetLib:{get:()=>shape},
     fetch:async()=>({ok:true,json:async()=>({spots:structuredClone(points)})}),
     Move:{S:{},on(event,cb){if(event==="ride")ride=cb;},VEH:{cycle:shared,share:shared,ebike:shared},buildVehicle:()=>new T.Mesh(shape.geometry,shape.material)}};
-  if(kit)ctx.Kit={off:false};
+  if(kit){
+    ctx.Kit={off:false};
+    ctx.fixes=require("../kit/yard-spots.json").fix;
+  }
   ctx.window=ctx;vm.runInNewContext(src,ctx);
   await tick();
   if(late){assert.equal(typeof update,"function");R.ready=true;update(R);}
@@ -31,7 +48,7 @@ async function check(w,kit,id,late=false){
   scene.getObjectByName("bikeRackPaint").getMatrixAt(j,pad);
   const centre=new T.Vector3().setFromMatrixPosition(pad);
   const at=(x,z)=>new T.Vector3(x,0,z).applyMatrix4(pad);
-  assert(Math.hypot(centre.x-sp.x,centre.z-sp.z)<api.REACH);
+  assert(Math.hypot(centre.x-sp.x,centre.z-sp.z)<(rack?api.ZONE:api.REACH),id+" return zone");
   assert(!R.isRoad(centre.x,centre.z),id+" paint on road");
   for(let i=-6;i<=6;i++)for(let k=-4;k<=4;k++){
     const {x,y,z}=at(i/12,k/8);
@@ -40,13 +57,13 @@ async function check(w,kit,id,late=false){
     assert(Math.abs(y-R.surfaceH(x,z))<.055,id+" paint on slope");
   }
   if(kit){
-    const yard={face:()=>0,rack:()=>[],park:(kind,x,z)=>({kind,x,z,show:noop})};
+    const yard=makeYard(ctx);
     for(const _ of api.kit(yard)){}
   }
   function parked(){
     if(kit)return sp._v.filter(v=>!v.away);
     const rows=[];
-    for(const kind of ["share","ebike"]){
+    for(const kind of rack?["cycle"]:["share","ebike"]){
       const m=scene.getObjectByName("bikeRack:"+kind),v=new T.Matrix4();
       for(let i=0;i<m.count;i++){
         m.getMatrixAt(i,v);
@@ -65,7 +82,9 @@ async function check(w,kit,id,late=false){
     assert(!R.isRoad(x,z)&&!R.isCrosswalk(x,z),id+" vehicle on road or crossing");
     const q=new T.Vector3(x,R.surfaceH(x,z),z).applyMatrix4(inv);
     assert(Math.max(Math.abs(q.x),Math.abs(q.z))<.5,id+" vehicle outside paint");
-    assert(api.inZone(x,z,"pm"));
+    assert(!G.buildingAt(x,z,0),id+" vehicle inside a building");
+    assert(Math.hypot(x-sp.x,z-sp.z)<api.ZONE,id+" vehicle outside its return zone");
+    assert(api.inZone(x,z,ref.k));
     assert.equal(api.offer(x,z)?.kind,kind);assert.equal(api.offer(x,z)?.id,id);
     assert.equal(api.gate("start",x,z,kind),null);
     Object.assign(G.P,{x,z,yaw:null,pay:0});
@@ -78,7 +97,8 @@ async function check(w,kit,id,late=false){
     assert.equal(G.P.pay,1000,id+" deposit");
     assert.equal(parked().length,before,id+" restore one");
   }
-  assert.equal(api.offer(sp.x,sp.z)?.id,id);
+  assert.equal(api.offer(centre.x,centre.z)?.id,id);
+  if(!rack)assert.equal(api.offer(sp.x,sp.z)?.id,id);
 }
 (async()=>{
   const w=process.argv.includes("--map")?await require("./_campus.cjs")({low:true}):{
@@ -87,5 +107,6 @@ async function check(w,kit,id,late=false){
       isCrosswalk:(x,z)=>x>=87&&z< -434&&z> -436}};
   for(const kit of [false,true])for(const id of ids)await check(w,kit,id);
   await check(w,false,"p02",true);
+  await check(w,false,"r66",true);
   console.log("PASS mobility parking, paint slope, offers and return zones",ids.length);
 })().catch(e=>{console.error(e);process.exitCode=1;});

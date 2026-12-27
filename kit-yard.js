@@ -205,7 +205,7 @@ API.park=(kind,x,z,a,ax,phi)=>{const [id,c]=RENT[kind],f=B[OWN[id]],i=put(id,x,H
 /* 거치대 줄: 고리는 0.8m 간격, 고리 하나에 양쪽으로 한 대씩 기대 세운다. a 는 앞바퀴 쪽(벽). 공유 자전거 share 대는 한 칸에 하나씩 떨어뜨려 고르기 쉽게 */
 function rack(x,z,a,o={}){
   LOG?.placed.push(["hoops",x,z,a,o]);
-  const at=loc(x,z,a),P=.8,n=o.n||4,S=[];for(let i=0;i<n;i++){const lx=(i-(n-1)/2)*P,[p,q]=at(lx,0);if(o.raw||!bad(p,q,.45))S.push(lx);}if(!S.length)S.push(0);
+  const at=loc(x,z,a),P=o.pitch||.8,n=o.n||4,S=[];for(let i=0;i<n;i++){const lx=(i-(n-1)/2)*P,[p,q]=at(lx,0);if(o.raw||!bad(p,q,.45))S.push(lx);}if(!S.length)S.push(0);
   const t=lean(x,z,.7,.12),out=[];for(const lx of S){const [p,q]=at(lx,0);put("rack-hoop",p,H(p,q),q,{yaw:a,tilt:t});mark(p,q,.62);}
   if(o.roof!=null){const m=(S[0]+S[S.length-1])/2,L=S[S.length-1]-S[0]+1.3,[p,q]=at(m,0),y=low(p,q,a,L/2-.1,.6);put("rack-roof",p,y,q,{yaw:a+PI,size:[L,1,1],c:o.roof});for(const v of [-.35,.35]){const [u,w]=at(m,v);put("rack-rail",u,H(u,w),w,{yaw:a,size:[L-.2,1,1],tilt:t});}}
   let left=o.share||0;const fill=o.fill??.6;
