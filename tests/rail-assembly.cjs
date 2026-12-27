@@ -33,3 +33,29 @@ assert.equal(near.length,16);
 game.lay("bar-flat",[0,1,1],[1,1,1]);
 assert.deepEqual(base,["pipe-ss","bar-flat"]);
 console.log("PASS near batch recovery and permanent rails");
+
+// Within an 8 m job adjacent pieces share endpoints. Do not reuse a stale
+// height across a skipped piece, or carry it across jobs and camera returns.
+for(const side of ["stones","outer"]){
+  let samples=0,heights=0,offset=0;
+  const world=create({vehH(x){heights++;return x*.125+offset;}},{},x=>x===3.5);
+  const A={...line,at(x){samples++;return [x,.15,0];}};
+  if(side==="stones")world.stones(A,"kerb-granite",0xcac6be,.22);
+  else world.outer(A,true);
+  const draw=[...world.cells.values()][0].jobs[0];
+  for(offset=0;offset<2;offset++){
+    samples=heights=0;
+    const out=[];
+    draw({put(id,x,y,z,o){out.push(x);assert.equal(z,0);
+      const lift=side==="outer"?.017:id==="gutter-l"?.01:.004;
+      assert(Math.abs(y-(offset+x*.125+lift))<1e-10);
+      assert(Math.abs(o.size[0]-Math.hypot(1,.125))<1e-10);
+      assert(o.q.every(Number.isFinite));
+    }});
+    assert.equal(out.length,side==="outer"?7:16);
+    assert.equal(out.includes(3.5),side==="stones");
+    assert.equal(samples,9,"interpolate each shared endpoint once");
+    assert.equal(heights,9,"sample each shared road height once");
+  }
+}
+console.log("PASS shared endpoints, gap and fresh heights on return");

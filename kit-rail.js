@@ -450,17 +450,51 @@ function onDrive917(a,b){
   const w=g.halfWidth(x)+.075,t=g.halfWidth(u)+.075;
   return !(z>w&&v>t||z< -w&&v< -t);
 }
-function stones(A,id,col,gut){const n=Math.max(1,Math.round(A.len));if(A.len<.5)return 0;const base=[col>>16&255,col>>8&255,col&255];
-  for(let k=0;k<n;k+=8){const e=Math.min(n,k+8),m=A.at((k+e)/2*A.len/n);near(m[0],m[2],b=>{for(let i=k;i<e;i++){const a=A.at(i*A.len/n),c=A.at((i+1)*A.len/n);if(onDrive917(a,c))continue;const h=hash(a[0]*9,a[2]*9),t=.93+h*.12,ya=ry(a[0],a[2])+a[1]-.146,yc=ry(c[0],c[2])+c[1]-.146;
-      if(!wet.has(gk(a[0],a[2]))&&!wet.has(gk(c[0],c[2])))lay("gutter-l",[a[0],ya-a[1]+.156,a[2]],[c[0],yc-c[1]+.156,c[2]],{w:gut/.30,age:.3+h*.4,far:NEAR*.8,wall:false},b);
-      lay(Math.max(a[1],c[1])<.05?"kerb-drop":h<=.84?id:id==="kerb-granite"?"kerb-chip":"kerb-nick",[a[0],ya,a[2]],[c[0],yc,c[2]],{c:base.map(v=>Math.min(255,Math.round(v*t))).reduce((s,v)=>s<<8|v,0),age:.25+h*.45,far:NEAR,wall:false},b);}});}
-  return A.len;}
+function stones(A,id,col,gut){
+  if(A.len<.5)return 0;
+  const n=Math.max(1,Math.round(A.len)),red=col>>16&255,green=col>>8&255,blue=col&255;
+  for(let k=0;k<n;k+=8){
+    const e=Math.min(n,k+8),m=A.at((k+e)/2*A.len/n);
+    near(m[0],m[2],b=>{
+      // Share only adjacent endpoints within this job. Sample again on return.
+      let c=A.at(k*A.len/n),yc;
+      for(let i=k;i<e;i++){
+        const a=c;c=A.at((i+1)*A.len/n);
+        if(onDrive917(a,c)){yc=undefined;continue;}
+        const h=hash(a[0]*9,a[2]*9),t=.93+h*.12,ya=yc??(ry(a[0],a[2])+a[1]-.146);
+        yc=ry(c[0],c[2])+c[1]-.146;
+        if(!wet.has(gk(a[0],a[2]))&&!wet.has(gk(c[0],c[2])))lay("gutter-l",[a[0],ya-a[1]+.156,a[2]],[c[0],yc-c[1]+.156,c[2]],{w:gut/.30,age:.3+h*.4,far:NEAR*.8,wall:false},b);
+        const color=Math.min(255,Math.round(red*t))<<16|Math.min(255,Math.round(green*t))<<8|Math.min(255,Math.round(blue*t));
+        const name=Math.max(a[1],c[1])<.05?"kerb-drop":h<=.84?id:id==="kerb-granite"?"kerb-chip":"kerb-nick";
+        lay(name,[a[0],ya,a[2]],[c[0],yc,c[2]],{c:color,age:.25+h*.45,far:NEAR,wall:false},b);
+      }
+    });
+  }
+  return A.len;
+}
 const wet=new Set(),gk=(x,z)=>Math.floor(x/1.2)*20011+Math.floor(z/1.2);// 격자 덮개가 놓인 칸: 측구 판을 겹치지 않는다
 // 보도 바깥 끝: 작은 경계블록이 보통이고, 드문드문 고압블록을 세워 심거나 자연석을 둘렀다
-function outer(A,major){if(A.len<3)return;const k=hash(A.x,A.z),kind=major||k<.72?0:k<.94?1:2,u=kind===2?1.2:1,n=Math.max(1,Math.round(A.len/u));
-  for(let j=0;j<n;j+=8){const e=Math.min(n,j+8),m=A.at((j+e)/2*A.len/n);near(m[0],m[2],b=>{for(let i=j;i<e;i++){const a=A.at(i*A.len/n),c=A.at((i+1)*A.len/n);if(onDrive917(a,c))continue;const q=mix(a,c,.5);if(hard(q[0]+(c[2]-a[2])*.4,q[2]-(c[0]-a[0])*.4)&&hard(q[0]-(c[2]-a[2])*.4,q[2]+(c[0]-a[0])*.4)||onWalk(q[0],q[2],-.1,-1))continue;const ya=ry(a[0],a[2])+.15,yc=ry(c[0],c[2])+.15,h=hash(a[0]*7,a[2]*7);
-      if(kind===0)lay("kerb-conc",[a[0],ya-.133,a[2]],[c[0],yc-.133,c[2]],{c:0xb0aca2,w:.8,age:.3+h*.4,far:NEAR*.8},b);else lay(kind===1?"edge-paver":"edge-rock",[a[0],ya-(kind===1?.05:.03),a[2]],[c[0],yc-(kind===1?.05:.03),c[2]],{age:.3+h*.4,far:NEAR},b);}});}
-  cnt(["edgeBlock","edgePaver","edgeRock"][kind],Math.round(A.len));}
+function outer(A,major){
+  if(A.len<3)return;
+  const k=hash(A.x,A.z),kind=major||k<.72?0:k<.94?1:2,u=kind===2?1.2:1,n=Math.max(1,Math.round(A.len/u));
+  for(let j=0;j<n;j+=8){
+    const e=Math.min(n,j+8),m=A.at((j+e)/2*A.len/n);
+    near(m[0],m[2],b=>{
+      let c=A.at(j*A.len/n),yc;
+      for(let i=j;i<e;i++){
+        const a=c;c=A.at((i+1)*A.len/n);
+        if(onDrive917(a,c)){yc=undefined;continue;}
+        const dx=c[0]-a[0],dz=c[2]-a[2],x=a[0]+dx*.5,z=a[2]+dz*.5;
+        if(hard(x+dz*.4,z-dx*.4)&&hard(x-dz*.4,z+dx*.4)||onWalk(x,z,-.1,-1)){yc=undefined;continue;}
+        const ya=yc??(ry(a[0],a[2])+.15),h=hash(a[0]*7,a[2]*7);
+        yc=ry(c[0],c[2])+.15;
+        if(kind===0)lay("kerb-conc",[a[0],ya-.133,a[2]],[c[0],yc-.133,c[2]],{c:0xb0aca2,w:.8,age:.3+h*.4,far:NEAR*.8},b);
+        else lay(kind===1?"edge-paver":"edge-rock",[a[0],ya-(kind===1?.05:.03),a[2]],[c[0],yc-(kind===1?.05:.03),c[2]],{age:.3+h*.4,far:NEAR},b);
+      }
+    });
+  }
+  cnt(["edgeBlock","edgePaver","edgeRock"][kind],Math.round(A.len));
+}
 
 /* ───────── 9) 순서 ───────── */
 function run(name,steps,dist){const adv=dl=>{do{if(steps.next().done)return true;}while(performance.now()<dl);return false;};if(window.BuildQueue?.slices)BuildQueue.slices(name,adv,dist);else adv(Infinity);}
