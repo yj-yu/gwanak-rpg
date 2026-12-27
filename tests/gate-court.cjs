@@ -4,9 +4,11 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
 const read=f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8");
 const D=require("../campus.json");
 function courtyard(compact,height,late=false){
+  const writes=[];
   const paint=new Proxy({},{get(o,k){
     if(k==="measureText")return ()=>({width:64});
-    if(k==="getImageData"||k==="createImageData")return (w,h)=>({data:new Uint8ClampedArray(w*h*4)});
+    if(k==="getImageData"||k==="createImageData")return (w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)});
+    if(k==="putImageData")return (im,x,y)=>writes.push([x,y,im.width,im.height]);
     return ()=>paint;
   }});
   const document={createElementNS:()=>({addEventListener(){},removeEventListener(){}}),
@@ -42,6 +44,10 @@ function courtyard(compact,height,late=false){
   assert.equal(neighbour.parent===scene,true,"adjacent park lost");
   const gate=ctx.GatePlaza;
   assert.ok(gate.ready);assert.equal(gate.error,undefined);
+  // putImageData uses canvas pixels even after translate(). The concrete
+  // must fill four separate tiles, never the two road names at upper left.
+  const tiles=writes.filter(([,,,h])=>h===424);
+  assert.deepEqual(tiles,[[1052,28,464,424],[1534,28,464,424],[1052,482,464,424],[1534,482,464,424]],"wall pixels in road markings");
   gate.root.updateMatrixWorld(true);
   const meshes=gate.root.children.filter(o=>o.isMesh),props=gate.props,ray=new T.Raycaster();
   function hits(x,z,batch=meshes){

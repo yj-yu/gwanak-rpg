@@ -126,6 +126,7 @@ const RIVET=(()=>{const [c,g]=cv(256,256);const gr=g.createLinearGradient(0,0,25
   const t=srgb(new T.CanvasTexture(c));t.wrapS=t.wrapT=T.RepeatWrapping;return t;})();
 // 아틀라스 2048²(선명하게): 교표(0,0,2048,1440), 벽 글씨(0,1440,2048,96), 잎(0,1536,512,256), 단색 칸(512+64k,1536,64,64), 노면 글자(1024,1536,1024,256)(1024,1792,1024,256)
 const AS=2048;
+const wallTile=p=>[1056+482*(p%2),32+454*(p>>1),456,416];
 const contactPads=[[1056,1120,128,128],[1312,1120,128,128]];
 const ATL=(()=>{const [c,g]=cv(AS,AS);g.clearRect(0,0,AS,AS);
   /* 교표는 사용자가 준 공식 교표 원본(tex/snu-emblem.png, 알파 마스크)을 따로 씀 */
@@ -135,14 +136,15 @@ const ATL=(()=>{const [c,g]=cv(AS,AS);g.clearRect(0,0,AS,AS);
   let castSeed=137;
   const pour=()=>((castSeed=Math.imul(castSeed,1664525)+1013904223>>>0)/4294967296);
   for(let p=0;p<4;p++){
-    g.save();g.translate(1056+482*(p%2),32+454*(p>>1));
-    const w=456,h=416;
+    const [x0,y0,w,h]=wallTile(p);
+    g.save();g.translate(x0,y0);
     const tone=[195,192,198,202][p],tile=g.createImageData(w+8,h+8),a=tile.data;
     for(let i=0;i<a.length;i+=4){
       const noise=pour(),k=tone+(noise-.5)*28-(noise<.012?25:0);
       a[i]=k+6;a[i+1]=k;a[i+2]=k-11;a[i+3]=255;
     }
-    g.putImageData(tile,-4,-4);
+    // putImageData ignores the current transform, unlike the joint details.
+    g.putImageData(tile,x0-4,y0-4);
     for(let i=0;i<108;i++){
       const x=pour()*w,y=pour()*h,r=.5+pour()*1.7;
       g.fillStyle="rgba(43,37,30,.25)";g.beginPath();g.ellipse(x,y,r*.68,r,0,0,Math.PI*2);g.fill();
@@ -629,7 +631,7 @@ const WALL=[[-213.2,-505.9],[-213.4,-494.3],[-209.35,-452.62]];
       face([point(a,1),point(c,1),point(c,1,-thick),point(a,1,-thick)],"#ddd6cb");
       for(let row=0;row<2;row++){
         const p=(course*3+(course>>2)+row*2)%4;
-        const tile=[1056+482*(p%2),32+454*(p>>1),456,416];
+        const tile=wallTile(p);
         const lead=point(a,row*.5),tail=point(a,row*.5+.5);
         const d=s=>Math.max(0,(s.z-z)*dz+(s.x-x)*dx-a)/(c-a);
         face(corners(row*.5,row*.5+.5,.004),null,[ruv(tile,d(lead),0),ruv(tile,1,0),ruv(tile,1,1),ruv(tile,d(tail),1)]);
