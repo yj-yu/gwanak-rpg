@@ -58,4 +58,25 @@ for(const [level,trees,blocks] of [["low",9000,2200],["ultralow",5000,1500],["mi
 assert.equal(result,"e0768639f55b14d57e9e69ce05ffa550aefd53ef8b1e3970fe02d45bf4c3030f");
 assert(ctx.biggest<=512,"a single call must not sort a whole hillside");
 assert(largest<100000,"placement and painting must share the same idle budget");
+// Once a slot is reused, equal scores must still follow the original map
+// order. Compare with an unbounded stable sort, even across the last tie.
+const start=source.indexOf("function shortlist("),end=source.indexOf("function* place(",start);
+assert(start>=0&&end>start);
+const shortlist=new Function(source.slice(start,end)+"return shortlist;")();
+function check(limit,total,buckets){
+  const picker=shortlist(limit),rows=[],slots=[];
+  for(let i=0;i<total;i++){
+    const cost=(Math.imul(i,2654435761)>>>0)%buckets-9;
+    const slot=picker.offer(cost);
+    assert(slot<limit);if(slot!==-1)slots[slot]=i;
+    rows.push({i,cost});
+  }
+  assert.equal(slots.length,Math.min(limit,total));
+  const gen=picker.order();let part=gen.next(),steps=0;
+  while(!part.done){steps++;part=gen.next();}
+  assert(steps>=Math.floor((Math.min(limit,total)-1)/256));
+  assert.deepEqual(Array.from(part.value,k=>slots[k]),rows.sort((a,b)=>a.cost-b.cost).slice(0,limit).map(v=>v.i));
+}
+for(const size of [0,1,24,33,34,3103])check(33,size,9);
+check(1,1200,120);check(200,10000,1);check(9000,28929,111);check(22000,94616,10003);
 console.log("PASS horizon order, map bytes, quality settings and slices", {largest,sort:ctx.biggest,slices});

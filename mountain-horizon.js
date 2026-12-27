@@ -144,28 +144,46 @@ function cityMaterial(map){
 API._materials=()=>({clump:clumpMaterial(),town:cityMaterial()});
 
 /* 자리 찾기: 20m 격자 표고 한 번을 능선 판정과 건물 바닥이 같이 쓴다. 조금씩 나눠 계산한다. */
-// 최고 설정에서도 쓰지 않을 뒤쪽은 합치지 않는다. 점수가 같으면 지도 순서를 지킨다.
-function* ranked(list,limit,compare){
-  const size=list.length,block=512;
-  let src=new Array(size),dst=list;
-  for(let i=0;i<size;i+=block){
-    const part=list.slice(i,i+block).sort(compare);
-    for(let j=0;j<part.length;j++)src[i+j]=part[j];
-    yield;
-  }
-  for(let width=block;width<size;width*=2){
-    for(let i=0;i<size;i+=2*width){
-      const mid=Math.min(size,i+width),end=Math.min(size,mid+width),take=Math.min(end,i+limit);
-      let a=i,b=mid;
-      for(let j=i;j<take;j++){
-        dst[j]=b===end||a<mid&&compare(src[a],src[b])<=0?src[a++]:src[b++];
-        if((j&1023)===1023)yield;
-      }
+// Keep just the sites usable at the highest setting. The root is the
+// worst site, with the later map position losing a tie. Reuse its slot.
+function shortlist(limit){
+  const cost=new Float64Array(limit),age=new Uint32Array(limit),heap=new Uint32Array(limit);
+  let count=0,serial=0;
+  const worse=(a,b)=>cost[a]>cost[b]||cost[a]===cost[b]&&age[a]>age[b];
+  function sink(slot){
+    let i=0;
+    for(let j=1;j<count;j=i*2+1){
+      if(j+1<count&&worse(heap[j+1],heap[j]))j++;
+      if(!worse(heap[j],slot))break;
+      heap[i]=heap[j];i=j;
     }
-    [src,dst]=[dst,src];
+    heap[i]=slot;
   }
-  src.length=Math.min(size,limit);
-  return src;
+  function offer(score){
+    if(count===limit){
+      const slot=heap[0];
+      if(score>=cost[slot])return -1;
+      cost[slot]=score;age[slot]=serial++;sink(slot);return slot;
+    }
+    const slot=count++;let i=slot;
+    cost[slot]=score;age[slot]=serial++;
+    while(i){
+      const parent=(i-1)>>1;
+      if(!worse(slot,heap[parent]))break;
+      heap[i]=heap[parent];i=parent;
+    }
+    heap[i]=slot;return slot;
+  }
+  function* order(){
+    const indices=heap.subarray(0,count);
+    while(count>1){
+      const slot=heap[0];
+      count--;sink(heap[count]);heap[count]=slot;
+      if((count&255)===0)yield;
+    }
+    return indices;
+  }
+  return {offer,order};
 }
 function* place(G){
   const MT=MountainTerrain,F=window.Forest,[X0,Z0,X1,Z1]=MT.bounds,C=20,W=Math.floor((X1-X0)/C),H=Math.floor((Z1-Z0)/C);
@@ -179,7 +197,13 @@ function* place(G){
   const at=(i,j)=>y[Math.max(0,Math.min(H-1,j))*W+Math.max(0,Math.min(W-1,i))];
   const cover=(x,z,d,c)=>MT.landCover(x,z)===c&&MT.landCover(x+d,z)===c&&MT.landCover(x-d,z)===c&&MT.landCover(x,z+d)===c&&MT.landCover(x,z-d)===c;
   const ground=(x,z)=>inMap(x,z)?G.hAt(x,z):MT.heightAt(x,z);
-  let trees=[],town=[];
+  const canopy=shortlist(LIMIT.high[0]),blocks=shortlist(LIMIT.high[1]);
+  // Keep tree coordinates at full precision until the last ground sample.
+  const trunk=new Float64Array(LIMIT.high[0]*6),home=new Float32Array(LIMIT.high[1]*8);
+  function plant(rank,x,z,nx,nz,seed){
+    const k=canopy.offer(-rank)*6;if(k<0)return;
+    trunk[k]=x;trunk[k+2]=z;trunk[k+3]=nx;trunk[k+4]=nz;trunk[k+5]=seed;
+  }
   const dry=window.Roads?.blocked;
   for(let j=1;j<H-1;j++){
     for(let i=1;i<W-1;i++){
@@ -191,10 +215,10 @@ function* place(G){
         if(!cover(x,z,9,10))continue;
         if(inside&&F?.masks?.ok&&(F.campAt(x,z)>.05||F.densAt(x,z)<.6||F.edgeAt(x,z)<11||F.roadAt(x,z)<9))continue;
         const h=at(i,j),ridge=h-(at(i-4,j)+at(i+4,j)+at(i,j-4)+at(i,j+4))/4;
-        const slope=[(at(i-1,j)-at(i+1,j))/(2*C),(at(i,j-1)-at(i,j+1))/(2*C)],rank=ridge/5+Math.max(0,1-away/900)*4+hash(i,j,3)*.7;
-        trees.push([rank,x,z,...slope,hash(i,j,4)]);
+        const nx=(at(i-1,j)-at(i+1,j))/(2*C),nz=(at(i,j-1)-at(i,j+1))/(2*C),rank=ridge/5+Math.max(0,1-away/900)*4+hash(i,j,3)*.7;
+        plant(rank,x,z,nx,nz,hash(i,j,4));
         // 캠퍼스에서 바로 보이는 비탈은 칸마다 하나 더
-        if(away<350){const a=x+(hash(i,j,12)<.5?-10:10),b=z+(hash(i,j,13)-.5)*18;if(cover(a,b,7,10)&&(!inside||!F?.masks?.ok||F.densAt(a,b)>.6&&F.edgeAt(a,b)>11&&F.roadAt(a,b)>9&&F.campAt(a,b)<.05))trees.push([rank-.6,a,b,...slope,hash(i,j,14)]);}
+        if(away<350){const a=x+(hash(i,j,12)<.5?-10:10),b=z+(hash(i,j,13)-.5)*18;if(cover(a,b,7,10)&&(!inside||!F?.masks?.ok||F.densAt(a,b)>.6&&F.edgeAt(a,b)>11&&F.roadAt(a,b)>9&&F.campAt(a,b)<.05))plant(rank-.6,a,b,nx,nz,hash(i,j,14));}
       }else{
         if(!away||!cover(x,z,8,50))continue;
         // 지도에 있는 건물, 길, 캠퍼스 둘레는 비운다
@@ -213,22 +237,22 @@ function* place(G){
         }
         let low=1e9;for(const [dx,dz] of [[0,0],[7,7],[-7,7],[7,-7],[-7,-7]])low=Math.min(low,ground(x+dx,z+dz));
         if(!Number.isFinite(low))continue;
-        town.push([away+hash(i,j,10)*700-(estate?500:0),x,low-.6,z,yaw,w,fl*3+1.6,d,hash(i,j,11)]);
+        const j0=blocks.offer(away+hash(i,j,10)*700-(estate?500:0))*8;
+        if(j0<0)continue;
+        home[j0]=x;home[j0+1]=low-.6;home[j0+2]=z;home[j0+3]=yaw;
+        home[j0+4]=w;home[j0+5]=fl*3+1.6;home[j0+6]=d;home[j0+7]=hash(i,j,11);
       }
     }
     yield;
   }
-  trees=yield* ranked(trees,LIMIT.high[0],(a,b)=>b[0]-a[0]);
-  town=yield* ranked(town,LIMIT.high[1],(a,b)=>a[0]-b[0]);
+  const trees=yield* canopy.order(),town=yield* blocks.order();
   let kept=0;
   for(let i=0;i<trees.length;i++){
-    const t=trees[i];
-    t.y=ground(t[1],t[2]);
-    if(Number.isFinite(t.y))trees[kept++]=t;
+    const k=trees[i]*6,h=ground(trunk[k],trunk[k+2]);
+    if(Number.isFinite(h)){trunk[k+1]=h;trees[kept++]=trees[i];}
     if((i&127)===127)yield;
   }
-  trees.length=kept;
-  return {trees,town};
+  return {trees:trees.subarray(0,kept),trunk,town,home};
 }
 function instanced(base,attributes,material,name){
   const geo=new T.InstancedBufferGeometry();
@@ -242,13 +266,13 @@ function instanced(base,attributes,material,name){
   return mesh;
 }
 // 자리 잡기가 끝나도 그림과 배열을 만드는 마지막 작업까지 같은 시간 예산으로 나눈다.
-function* build(G,{trees,town}){
+function* build(G,{trees,trunk,town,home}){
   const quad=new T.PlaneGeometry(1,1);quad.translate(0,.5,0);
   const p=new Float32Array(trees.length*4),n=new Float32Array(trees.length*4);
   for(let i=0;i<trees.length;i++){
-    const t=trees[i],j=i*4;
-    p[j]=t[1];p[j+1]=t.y;p[j+2]=t[2];p[j+3]=.78+.5*((t[5]*17)%1);
-    n[j]=t[3];n[j+1]=1;n[j+2]=t[4];n[j+3]=t[5];
+    const k=trees[i]*6,j=i*4;
+    p[j]=trunk[k];p[j+1]=trunk[k+1];p[j+2]=trunk[k+2];p[j+3]=.78+.5*((trunk[k+5]*17)%1);
+    n[j]=trunk[k+3];n[j+1]=1;n[j+2]=trunk[k+4];n[j+3]=trunk[k+5];
     if((i&255)===255)yield;
   }
   yield;
@@ -257,9 +281,9 @@ function* build(G,{trees,town}){
   box.setIndex([...box.index.array].filter((_,i)=>i<18||i>=24));
   const q=new Float32Array(town.length*4),s=new Float32Array(town.length*4);
   for(let i=0;i<town.length;i++){
-    const t=town[i],j=i*4;
-    q[j]=t[1];q[j+1]=t[2];q[j+2]=t[3];q[j+3]=t[4];
-    s[j]=t[5];s[j+1]=t[6];s[j+2]=t[7];s[j+3]=t[8];
+    const k=town[i]*8,j=i*4;
+    q[j]=home[k];q[j+1]=home[k+1];q[j+2]=home[k+2];q[j+3]=home[k+3];
+    s[j]=home[k+4];s[j+1]=home[k+5];s[j+2]=home[k+6];s[j+3]=home[k+7];
     if((i&255)===255)yield;
   }
   yield;
