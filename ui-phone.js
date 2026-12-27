@@ -64,6 +64,8 @@ body.phone .pn.pn-min{padding:0 3px!important}
 body.phone .pn.pn-min .pn-chipl{display:inline-flex;align-items:center;min-height:calc(32px / var(--zt,1));padding:0 9px;font-size:calc(12px / var(--zt,1));white-space:nowrap;cursor:pointer}
 /* 탈것 묶음: 🛴 🚕 🚗 은 🚘 하나로 접고, 누르면 왼쪽으로 펼친다 */
 body.phone:not(.ph-ride-open) #hx-move :is(#hx-scoot,#hx-taxi,#hx-vh){display:none!important}
+/* 펼친 탈것과 같은 위치에 있는 자동 이동과 휠은 닫을 때 복원한다. */
+body.phone.ph-ride-open #hx-move :is(#hx-auto,#hx-wheelb){display:none!important}
 #ph-ride{display:none}
 body.phone #hx-move #ph-ride{display:grid}
 body.phone #ph-ride .rb{position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--amber,#f0b33a);display:none}
