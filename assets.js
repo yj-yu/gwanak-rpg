@@ -628,52 +628,73 @@ function attach(G){
     if(G.CATS)for(const c of G.CATS)if(c.model){const nap=c.nap>0;c.model.userData.awake.visible=!nap;c.model.userData.sleep.visible=nap;}};
 
   // ── 3차: 오픈 에셋(Kenney CC0) 배치 ──
-  const NAT=GLB.nature&&GLB.nature.byName,CITY=GLB.city&&GLB.city.byName;const rng=()=>rnd();seed=4242;const st3={};
-  const free=(x,z,pad=1.2)=>!G.buildingAt(x,z,pad);
-  if(NAT){const L=route.len,s0=L*0.72;const bag={rock:[],rockS:[],bush:[],bushL:[],grass:[],fr:[],fy:[],fp:[],stump:[],log:[]};
-    // 식생은 도로 마스크(roads.js Roads.blocked)를 피한다. 도로가 아직 준비 전이면 만든 뒤 Roads.whenReady 로 걸러 낸다
-    const RD=window.Roads,VPAD=1.2,offRoad=(x,z)=>!(RD&&RD.ready&&RD.blocked(x,z,VPAD));
-    for(let s=s0;s<L;s+=3.2){const p=route.at(s);for(const side of [-1,1]){const off=side*(8+rng()*12),x=p.x-p.dz*off,z=p.z+p.dx*off;if(!free(x,z)||!offRoad(x,z))continue;if(x>=-252&&x<=-201&&z>=-530&&z<=-406)continue;const y=G.hAt(x,z),r=rng()*6.28,k=rng();
-      const pt=[x,y,z,r,0.8+rng()*0.6];
-      if(k<0.12)bag.rock.push([x,y-0.2,z,r,1.5+rng()*1.5]);else if(k<0.25)bag.rockS.push([x,y,z,r,1.5+rng()]);else if(k<0.42)bag.bush.push([x,y,z,r,1.4+rng()]);else if(k<0.5)bag.bushL.push([x,y,z,r,1.3+rng()*0.6]);
-      else if(k<0.68)bag.grass.push([x,y,z,r,1.6]);else if(k<0.76)bag.fr.push(pt);else if(k<0.84)bag.fy.push(pt);else if(k<0.92)bag.fp.push(pt);else if(k<0.96)bag.stump.push([x,y,z,r,1.4]);else bag.log.push([x,y,z,r,1.4]);}}
-    // 벤치 옆 화단
-    for(const b of G.NAMED.slice(0,60)){
-      const d=API.propDoor(G,b);if(!d)continue;
-      for(let i=0;i<4;i++){
-        const x=d.x+d.nx*4.6+d.nz*(5+i*.7),z=d.z+d.nz*4.6-d.nx*(5+i*.7);
-        if(!free(x,z,.5)||!offRoad(x,z))continue;
-        [bag.fr,bag.fy,bag.fp][i%3].push([x,G.hAt(x,z),z,rng()*6,1.2]);
-      }
-    }
-    const put=(n,a)=>{
-      const items=[];
-      st3[n]=(st3[n]||0)+glbInstanced(scene,NAT[n],a,false,items);
-      for(const im of items){im.name=im.name||"veg-"+n;im.userData.veg=VPAD;}
-      if(items.length&&RD?.whenReady)RD.whenReady(R=>{
-        if(n==="rock_largeA")fitBoulders(R,NAT[n],a,items,VPAD,G.D?.r,window.CampusWalkways);
-        for(const im of items)R.clearInstances(im,VPAD);
-      });
-    };
-    put("rock_largeA",bag.rock);put("rock_smallA",bag.rockS);put("plant_bushDetailed",bag.bush);put("plant_bushLarge",bag.bushL);put("grass_large",bag.grass);
-    put("flower_redA",bag.fr);put("flower_yellowA",bag.fy);put("flower_purpleA",bag.fp);put("stump_round",bag.stump);put("log",bag.log);
-    // 등산로 입구 표지
-    const e=route.at(L-2);const sx=e.x+e.dz*7,sz=e.z-e.dx*7;API.spots.trail=[[sx,sz]];if(NAT.sign){glbInstanced(scene,NAT.sign,[[sx,G.hAt(sx,sz),sz,Math.atan2(e.dx,e.dz),2]]);try{const lb=G.makeLabel("관악산 등산로","→ 연주대");lb.scale.multiplyScalar(0.6);lb.position.set(sx,G.hAt(sx,sz)+4,sz);scene.add(lb);}catch(_){}}
-  }
-  if(CITY){// 정문 앞 신호등
-    const a=G.busPts[0],b=G.busPts[Math.min(4,G.busPts.length-1)],dl=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ux=(b[0]-a[0])/dl,uz=(b[1]-a[1])/dl,ang=Math.atan2(ux,uz);
-    const tl=[];for(const sd of [-1,1]){const x=G.GATE[0]+ux*30-uz*sd*8,z=G.GATE[1]+uz*30+ux*sd*8;tl.push([x,G.hAt(x,z),z,ang+(sd>0?Math.PI:0),1]);}st3.traffic_light=glbInstanced(scene,CITY["traffic-light"],tl);
-    // 공사 구간 두 곳 (캠퍼스는 늘 어딘가 공사 중): 셔틀 길가, 건물과 겹치지 않는 곳
-    const fence=[],cone=[],bar=[],lig=[],sites=[];
-    for(const frac of [0.33,0.58,0.45,0.7]){if(sites.length>=2)break;const p0=route.at(route.len*frac),sd=1,off=14;const cx=p0.x-p0.dz*off*sd,cz=p0.z+p0.dx*off*sd;
-      let ok=true;for(let i=-4;i<=4;i++)if(!free(cx+p0.dx*i*2.2,cz+p0.dz*i*2.2,1.5))ok=false;if(!ok)continue;const r=Math.atan2(p0.dx,p0.dz);
-      for(let i=-4;i<=4;i++){const x=cx+p0.dx*i*2.2,z=cz+p0.dz*i*2.2;fence.push([x,G.hAt(x,z),z,r,1]);}
-      for(let i=-4;i<=4;i+=2){const x=cx-p0.dz*-2.5+p0.dx*i*2,z=cz+p0.dx*-2.5+p0.dz*i*2;cone.push([x,G.hAt(x,z),z,rng()*6,1]);}
-      {const x=cx+p0.dx*11,z=cz+p0.dz*11;bar.push([x,G.hAt(x,z),z,r,1]);const x2=cx-p0.dx*11,z2=cz-p0.dz*11;lig.push([x2,G.hAt(x2,z2),z2,r,1]);}
-      const nb=G.buildingAt?null:null;sites.push([Math.round(cx),Math.round(cz)]);}
-    st3.fence=glbInstanced(scene,CITY["construction-fence"],fence);st3.cone=glbInstanced(scene,CITY["construction-cone"],cone);glbInstanced(scene,CITY["construction-barrier"],bar);glbInstanced(scene,CITY["construction-light"],lig);
-    API.construction=sites;}
+  const NAT=GLB.nature&&GLB.nature.byName,CITY=GLB.city&&GLB.city.byName;
+  const st3={};
   API.stats={...API.stats,kenney:st3};
+  // Keep the interaction spot available while the actual terrain is still loading.
+  const e=NAT&&route.at(route.len-2);
+  if(e)API.spots.trail=[[e.x+e.dz*7,e.z-e.dx*7]];
+  function placeOutdoor(){
+    const roads=window.Roads;
+    if(roads&&!roads.ready&&!roads.off&&!roads.error)return setTimeout(placeOutdoor,400);
+    const RD=roads?.ready&&!roads.off&&!roads.error?roads:null;
+    const ground=(x,z)=>RD?.groundHeight?.(x,z)??G.hAt(x,z);
+    const floor=(x,z)=>RD?G.standingHeight(x,z):G.hAt(x,z);
+    // Other modules can be using the appearance seed when roads finish late.
+    const previous=seed,rng=()=>rnd();
+    try{
+      seed=4242;
+      const free=(x,z,pad=1.2)=>!G.buildingAt(x,z,pad);
+      if(NAT){const L=route.len,s0=L*0.72;const bag={rock:[],rockS:[],bush:[],bushL:[],grass:[],fr:[],fy:[],fp:[],stump:[],log:[]};
+        // Keep plants out of the finished road and pavement mask.
+        const VPAD=1.2,offRoad=(x,z)=>!RD?.blocked?.(x,z,VPAD);
+        for(let s=s0;s<L;s+=3.2){const p=route.at(s);for(const side of [-1,1]){const off=side*(8+rng()*12),x=p.x-p.dz*off,z=p.z+p.dx*off;if(!free(x,z)||!offRoad(x,z))continue;if(x>=-252&&x<=-201&&z>=-530&&z<=-406)continue;const y=ground(x,z),r=rng()*6.28,k=rng();
+          const pt=[x,y,z,r,0.8+rng()*0.6];
+          if(k<0.12)bag.rock.push([x,y-0.2,z,r,1.5+rng()*1.5]);else if(k<0.25)bag.rockS.push([x,y,z,r,1.5+rng()]);else if(k<0.42)bag.bush.push([x,y,z,r,1.4+rng()]);else if(k<0.5)bag.bushL.push([x,y,z,r,1.3+rng()*0.6]);
+          else if(k<0.68)bag.grass.push([x,y,z,r,1.6]);else if(k<0.76)bag.fr.push(pt);else if(k<0.84)bag.fy.push(pt);else if(k<0.92)bag.fp.push(pt);else if(k<0.96)bag.stump.push([x,y,z,r,1.4]);else bag.log.push([x,y,z,r,1.4]);}}
+        // 벤치 옆 화단
+        for(const b of G.NAMED.slice(0,60)){
+          const d=API.propDoor(G,b);if(!d)continue;
+          for(let i=0;i<4;i++){
+            const x=d.x+d.nx*4.6+d.nz*(5+i*.7),z=d.z+d.nz*4.6-d.nx*(5+i*.7);
+            if(!free(x,z,.5)||!offRoad(x,z))continue;
+            [bag.fr,bag.fy,bag.fp][i%3].push([x,ground(x,z),z,rng()*6,1.2]);
+          }
+        }
+        const put=(n,a)=>{
+          const items=[];
+          st3[n]=(st3[n]||0)+glbInstanced(scene,NAT[n],a,false,items);
+          for(const im of items){im.name=im.name||"veg-"+n;im.userData.veg=VPAD;}
+          if(items.length&&RD?.clearInstances){
+            if(n==="rock_largeA")fitBoulders(RD,NAT[n],a,items,VPAD,G.D?.r,window.CampusWalkways);
+            for(const im of items)RD.clearInstances(im,VPAD);
+          }
+        };
+        put("rock_largeA",bag.rock);put("rock_smallA",bag.rockS);put("plant_bushDetailed",bag.bush);put("plant_bushLarge",bag.bushL);put("grass_large",bag.grass);
+        put("flower_redA",bag.fr);put("flower_yellowA",bag.fy);put("flower_purpleA",bag.fp);put("stump_round",bag.stump);put("log",bag.log);
+        // 등산로 입구 표지
+        if(NAT.sign){
+          const [[sx,sz]]=API.spots.trail,y=floor(sx,sz);
+          glbInstanced(scene,NAT.sign,[[sx,y,sz,Math.atan2(e.dx,e.dz),2]]);
+          try{const lb=G.makeLabel("관악산 등산로","→ 연주대");lb.scale.multiplyScalar(0.6);lb.position.set(sx,y+4,sz);scene.add(lb);}catch(_){}
+        }
+      }
+      if(CITY){// 정문 앞 신호등
+        const a=G.busPts[0],b=G.busPts[Math.min(4,G.busPts.length-1)],dl=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ux=(b[0]-a[0])/dl,uz=(b[1]-a[1])/dl,ang=Math.atan2(ux,uz);
+        const tl=[];for(const sd of [-1,1]){const x=G.GATE[0]+ux*30-uz*sd*8,z=G.GATE[1]+uz*30+ux*sd*8;tl.push([x,floor(x,z),z,ang+(sd>0?Math.PI:0),1]);}st3.traffic_light=glbInstanced(scene,CITY["traffic-light"],tl);
+        // 공사 구간 두 곳 (캠퍼스는 늘 어딘가 공사 중): 셔틀 길가, 건물과 겹치지 않는 곳
+        const fence=[],cone=[],bar=[],lig=[],sites=[];
+        for(const frac of [0.33,0.58,0.45,0.7]){if(sites.length>=2)break;const p0=route.at(route.len*frac),sd=1,off=14;const cx=p0.x-p0.dz*off*sd,cz=p0.z+p0.dx*off*sd;
+          let ok=true;for(let i=-4;i<=4;i++)if(!free(cx+p0.dx*i*2.2,cz+p0.dz*i*2.2,1.5))ok=false;if(!ok)continue;const r=Math.atan2(p0.dx,p0.dz);
+          for(let i=-4;i<=4;i++){const x=cx+p0.dx*i*2.2,z=cz+p0.dz*i*2.2;fence.push([x,floor(x,z),z,r,1]);}
+          for(let i=-4;i<=4;i+=2){const x=cx-p0.dz*-2.5+p0.dx*i*2,z=cz+p0.dx*-2.5+p0.dz*i*2;cone.push([x,floor(x,z),z,rng()*6,1]);}
+          {const x=cx+p0.dx*11,z=cz+p0.dz*11;bar.push([x,floor(x,z),z,r,1]);const x2=cx-p0.dx*11,z2=cz-p0.dz*11;lig.push([x2,floor(x2,z2),z2,r,1]);}
+          const nb=G.buildingAt?null:null;sites.push([Math.round(cx),Math.round(cz)]);}
+        st3.fence=glbInstanced(scene,CITY["construction-fence"],fence);st3.cone=glbInstanced(scene,CITY["construction-cone"],cone);glbInstanced(scene,CITY["construction-barrier"],bar);glbInstanced(scene,CITY["construction-light"],lig);
+        API.construction=sites;}
+    }finally{seed=previous;}
+  }
+  if(NAT||CITY)placeOutdoor();
   // 출처 표기 (CC0라 의무는 아니지만 밝혀 둔다)
   try{const cr=document.getElementById("credits");if(cr&&Object.keys(GLB).length&&!/Kenney/.test(cr.textContent)){const srcs=[...new Set(Object.values(GLB).map(g=>g.v&&g.v.source).filter(Boolean))];if(srcs.length)cr.insertAdjacentHTML("beforeend"," 3D 모델: "+srcs.map(x=>x.replace(/[<>&]/g,"")).join(", ")+".");}}catch(e){}
   API._lib={part,merge,box,cyl,BOX,CYL,CYL6,ICO,CONE,SPH,MAT,polyline,buildPerson,glbInstanced,rnd:()=>rnd(),pick,setSeed:v=>{seed=v;}};API._route=route;
