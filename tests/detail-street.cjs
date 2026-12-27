@@ -11,6 +11,20 @@ const lib=new Function("THREE",assets.slice(a,b)+
   "return {part,merge,box,cyl,BOX,CYL,CYL6,ICO,CONE,SPH,MAT,rnd,pick,setSeed:v=>{seed=v}}")(T);
 const start=new Function("window","THREE","document","setTimeout","console",detail.slice(0,cut)+"\n}\n})();");
 const quiet=new Proxy({},{get:()=>()=>{}});
+// The first models matter even when a later kit is available.
+function setupYard(w,after,make){
+  const snip=(a,b)=>{
+    const x=assets.indexOf(a),y=assets.indexOf(b,x+1);assert(x>=0&&y>x,a);return assets.slice(x,y);
+  };
+  new Function("window","THREE","setTimeout","make",
+    assets.slice(a,b)+
+    "const API=window.ASSETS,G=window.__g,PROPS=window.StreetProps;"+
+    snip("function benchGeo(","/* ───────── 고양이")+
+    snip("function vendGeo(","function polyline(")+
+    snip("// Select a site","// 76동의")+
+    "if(make){API.furnitureReady=false;placeFurniture(G);}"
+  )(w,T,after,make);
+}
 function scene(options={}){
   const {late=false,fallback=false}=options;
   const group=new T.Scene(),queue=[];
@@ -21,10 +35,16 @@ function scene(options={}){
   const A={ready:true,_lib:lib,spots:{},propDoor:(_,b)=>b,_route:{len:100,at:x=>({x,z:0,dx:1,dz:0})}};
   options.custom?.(A,G,R);
   const w={ASSETS:A,__g:G,Roads:R};
+  setupYard(w,f=>queue.push(f),options.furniture);
   start(w,T,{createElement:()=>({getContext:()=>quiet})},f=>queue.push(f),{warn:(k,e)=>{throw e;}});
   if(late&&!fallback){
     assert.equal(group.children.length,0,"no props before paving is ready");
-    assert.equal(queue.length,1);R.ready=true;queue.shift()();
+    if(options.furniture){
+      assert.equal(queue.length,2);R.ready=true;
+      queue.pop()(); // details requested just before the furniture callback
+      assert.equal(group.children.length,0);queue.shift()();
+    }else R.ready=true;
+    assert.equal(queue.length,1);queue.shift()();
   }
   assert.equal(queue.length,0);
   return {A,G,R};
@@ -130,6 +150,20 @@ const poly=[{x:1,y:2},{x:4,y:2},{x:1,y:5}];
 lots.pavedLots.push({x0:1,z0:2,x1:4,z1:5,pts:poly});
 assert(lots.API.isParkingApron(2,3)&&!lots.API.isParkingApron(3.8,4.8)&&!lots.API.isParkingApron(6,7));
 assert(!lots.API.isRoad,"keep traffic and navigation independent");
+// At the triangular parking area by building 45 a loaded bench leg can
+// land inside the painted lot but outside the one-metre driving mask.
+{
+  const stop=R.indexOf("  const pip=",end);assert(stop>end);
+  const testLot=new Function("API","T","ar",
+    "const X0=-1e4,Z0=-1e4,X1=1e4,Z1=1e4,computerApron=null,gH=()=>0,LIFT=.05,AU=1,UP={},ASP={v(){},tri(){}};"+
+    R.slice(p,stop)+"}\ndrawParking(ar);return API;");
+  const campus=JSON.parse(read("campus.json"));
+  const lot=campus.a.find(q=>q.t==="parking"&&q.p.some(([x,z])=>Math.hypot(x-159.2,z-869.9)<.01));
+  assert(lot);
+  const a=testLot({},T,lot);
+  assert(!a.isParkingApron(163.764,864.988),"bench centre is outside");
+  assert(a.isParkingApron(163.115,864.904),"bench leg overlaps the exact painted triangle");
+}
 // A table and four chairs share a heading. Each chair rests on its own patch of ground.
 {
   const {A,G}=scene({custom(A,G){
@@ -164,4 +198,43 @@ assert(!lots.API.isRoad,"keep traffic and navigation independent");
   for(const step of work)assert(parts.every(o=>o.visible));
   assert.equal(delivered,count);commit();assert(parts.every(o=>!o.visible));
 }
-console.log("PASS signs, banners, kerb clearance, boarding space and delayed pavement");
+{
+  const {A,G,R}=scene({furniture:true,late:true,custom(A,G,R){
+    G.NAMED=Array.from({length:20},(_,i)=>({x:i*16,z:0,nx:0,nz:1,c:[i*16,0],name:"fixture"}));
+    G.FOODS=[G.NAMED[5]];G.LECTS=[G.NAMED[7]];G.standingHeight=(x,z)=>8+x*.015+z*.015;
+    G.buildingAt=(x,z)=>x>80&&x<89&&z>2&&z<9;
+    R.isRoad=(x,z)=>Math.abs(z)<5;
+    R.isParkingApron=(x,z)=>x<36&&z>4&&z<8;
+    R.isCrosswalk=(x,z)=>x>100&&x<140&&z>4&&z<6;
+    R.roadAt=(x,z)=>Math.abs(z)<5.1?{half:5,dist:Math.abs(z),nx:0,nz:1,side:z<0?-1:1,tx:1,tz:0}:null;
+  }});
+  const m=new T.Matrix4(),v=new T.Vector3(),S=A.spots;
+  for(const [j,k] of ["bench","vend","rack","bin"].entries()){
+    const mesh=G.scene.children[j];
+    assert(mesh.isInstancedMesh&&mesh.count>0,k);
+    for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,m);v.setFromMatrixPosition(m);
+      assert(!R.isRoad(v.x,v.z)&&!R.isCrosswalk(v.x,v.z)&&!R.isParkingApron(v.x,v.z),k+" clear of traffic");
+      assert(Math.abs(v.y-G.standingHeight(v.x,v.z))<1e-4,k+" follows paving");
+      assert(Math.hypot(v.x-S[k][i][0],v.z-S[k][i][1])<1e-4,k+" matches its spot");
+    }
+  }
+  const C=S.cup;assert(C.im.count>=2&&C.list.length===C.im.count);
+  for(let i=0;i<C.im.count;i++){
+    C.im.getMatrixAt(i,m);v.setFromMatrixPosition(m);
+    const [x,z]=C.list[i];
+    assert(Math.hypot(x-v.x,z-v.z)<1e-4,"pickup point matches cup");
+    assert(S.bench.some(q=>Math.hypot(x-q[0],z-q[1])<.001),"no cup without a bench");
+    assert(Math.abs(v.y-G.standingHeight(x,z)-.48)<1e-4,"cup on actual seat, never raw terrain");
+  }
+}
+{
+  const {A}=scene({furniture:true,custom(A,G,R){
+    G.NAMED=Array.from({length:21},(_,i)=>({x:i*8,z:3,nx:0,nz:1,c:[i*8,3],name:"blocked"}));
+    R.isRoad=()=>true;
+  }});
+  assert.equal(A.spots.bench.length,0);
+  assert.equal(A.spots.cup.im.count,0);
+  assert.equal(A.spots.cup.list.length,0,"no pickup in an unreachable place");
+}
+console.log("PASS first furniture, pickups, signs, banners, kerb clearance, boarding space and delayed pavement");

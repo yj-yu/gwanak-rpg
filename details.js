@@ -6,7 +6,7 @@
 "use strict";
 function go(){
   const A=window.ASSETS,G=window.__g,R=window.Roads;
-  if(!A?.ready||!A._lib||!G||R&&!R.ready&&!R.off&&!R.error)return setTimeout(go,300);
+  if(!A?.ready||!A._lib||A.furnitureReady===false||!G||R&&!R.ready&&!R.off&&!R.error)return setTimeout(go,300);
   try{run(A,G);}catch(e){console.warn("DETAILS",e);}
 }
 go();
@@ -22,64 +22,7 @@ function txtTex(lines,w,h,bg,fg,size){const c=document.createElement("canvas");c
   lines.forEach((t,i)=>{g.font=`bold ${size}px 'IBM Plex Sans KR','Do Hyeon',sans-serif`;g.fillText(t,w/2,h*(i+1)/(lines.length+1));});const tx=new T.CanvasTexture(c);tx.anisotropy=2;return tx;}
 const LIBS=(G.LIBS||[]),FOODS=(G.FOODS||[]),DORMS=(G.DORMS||[]),LECTS=(G.LECTS||[]);
 
-// Select a site when the low-detail model is created, before the later
-// furnishing pass. The same row drives the visible instance and its prompt.
-function propSites(G){
-  const R=window.Roads,used=[];
-  function blocked(x,z){
-    return R?.isRoad?.(x,z)||R?.isCrosswalk?.(x,z)||R?.isParkingApron?.(x,z);
-  }
-  function place(x,z,r){
-    const accept=(u,v)=>{
-      if(blocked(u,v)||R?.isSidewalk?.(u,v)||window.SportsPads?.overpassUnder?.(u,v)>0)return;
-      const e=r+.15;
-      if(blocked(u+e,v)||blocked(u-e,v)||blocked(u,v-e)||blocked(u,v+e))return;
-      const near=R?.roadAt?.(u,v);
-      if(near&&near.dist<near.half+e)return;
-      if(G.buildingAt(u,v,Math.min(r,.8)))return;
-      for(let i=0;i<used.length;i+=3){
-        const dx=u-used[i],dz=v-used[i+1],d=used[i+2]+r;
-        if(dx*dx+dz*dz<d*d)return;
-      }
-      if(r>1.4){
-        if(R?.isSidewalk&&(R.isSidewalk(u-.9,v)||R.isSidewalk(u+.9,v)||R.isSidewalk(u,v-.9)||R.isSidewalk(u,v+.9)))return;
-        const h=G.standingHeight(u,v);
-        if(Math.abs(G.standingHeight(u-1,v)-h)>.42||Math.abs(G.standingHeight(u+1,v)-h)>.42||
-           Math.abs(G.standingHeight(u,v-1)-h)>.42||Math.abs(G.standingHeight(u,v+1)-h)>.42)return;
-      }
-      used.push(u,v,r);
-      return [u,v];
-    };
-    let site=accept(x,z);
-    if(site)return site;
-    const q=R?.roadAt?.(x,z);
-    if(q){
-      const d=q.side*(q.half+r+.75-q.dist),a=x+q.nx*d,b=z+q.nz*d;
-      for(const t of [0,1.8,-1.8,3.6,-3.6]){
-        site=accept(a+q.tx*t,b+q.tz*t);
-        if(site)return site;
-      }
-    }
-    for(const d of [1.4,2.8,4.5,5.5,6.4]){
-      for(let k=0;k<8;k++){
-        const a=k*Math.PI/4;
-        site=accept(x+Math.cos(a)*d,z+Math.sin(a)*d);
-        if(site)return site;
-      }
-    }
-  }
-  function settle(rows,r){
-    let n=0;
-    for(const row of rows){
-      const q=place(row[0],row[1],r);if(!q)continue;
-      row[0]=q[0];row[1]=q[1];rows[n++]=row;
-    }
-    rows.length=n;
-  }
-  return {place,settle};
-}
-
-const {place,settle}=propSites(G);
+const {place,settle}=A.propSites(G,SP);
 
 /* 1) 공유 킥보드: 길가에 아무렇게나 (일부는 넘어져 있음) */
 {const geo=merge([box("#1f1f1f",0,0.1,0,0.16,0.05,0.95),cyl("#111",0,0.1,0.42,0.1,0.06,0,0,Math.PI/2),cyl("#111",0,0.1,-0.42,0.1,0.06,0,0,Math.PI/2),box("#1f1f1f",0,0.62,0.44,0.05,1.05,0.05,-0.1),box("#2bd46a",0,1.12,0.48,0.5,0.04,0.04),box("#2bd46a",0,0.14,0,0.17,0.02,0.6)]);
@@ -240,9 +183,20 @@ const {place,settle}=propSites(G);
   const cup=merge([cyl("#f3efe6",0,0.06,0,0.04,0.12),cyl("#5a3a28",0,0.125,0,0.042,0.012),cyl("#2e7d32",0,0.06,0,0.0415,0.04)]);
   const P1=[],P2=[],P3=[];for(const d of doorsOf([...LECTS.slice(0,40),...LIBS,G.ADMIN].filter(Boolean))){for(const s of [-2.2,2.2]){const [x,z]=at(d,1.6,s);if(free(x,z,0.3))P1.push([x,z,0]);}}
   for(const d of doorsOf(DORMS)){const [x,z]=at(d,2,1.8);if(free(x,z,0.3))P2.push([x,z,rnd()*6]);}
-  for(const d of doorsOf(G.NAMED.slice(0,80)))if(rnd()<0.3){const [x,z]=at(d,4,3);P3.push([x,z,rnd()*6,0.5]);}
+  // Keep the seeded choice tied to its entrance even if a bench was skipped.
+  G.NAMED.slice(0,80).forEach((b,i)=>{
+    if(!A.propDoor(G,b)||rnd()>=.3)return;
+    const yaw=rnd()*6,seat=SP.bench?.find(q=>q[3]===i);
+    if(seat)P3.push([seat[0],seat[1],yaw,window.StreetProps ? .462 : .48]);
+  });
   settle(P1,.47);settle(P2,.66);
-  stats.pot=inst(pot,P1);stats.parcel=inst(boxes,P2);SP.parcel=P2;{const cim=new T.InstancedMesh(cup,MAT,Math.max(1,P3.length));P3.forEach((l,i)=>{Q.setFromAxisAngle(Y,l[2]);M.compose(V.set(l[0],G.hAt(l[0],l[1])+0.5,l[1]),Q,ONE);cim.setMatrixAt(i,M);});cim.count=P3.length;scene.add(cim);SP.cup={list:P3,im:cim};stats.cup=P3.length;}}
+  stats.pot=inst(pot,P1);stats.parcel=inst(boxes,P2);SP.parcel=P2;
+  const cim=new T.InstancedMesh(cup,MAT,Math.max(1,P3.length));
+  cim.name="detail-cups";cim.userData.__pfDone=1;
+  cim.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  P3.forEach(([x,z,yaw,h],i)=>cim.setMatrixAt(i,M.makeRotationY(yaw).setPosition(x,G.standingHeight(x,z)+h,z)));
+  cim.count=P3.length;scene.add(cim);SP.cup={list:P3,im:cim};stats.cup=P3.length;
+}
 
 /* 8) 정문 안내도. 교표와 연못을 비우고 동쪽에 둔다. E 상호작용도 같은 좌표를 쓴다. */
 {

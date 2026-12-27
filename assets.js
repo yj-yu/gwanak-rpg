@@ -464,6 +464,118 @@ function makePerson(kind,opt,appearanceSeed){
   try{seed=appearanceSeed;return buildPerson(kind,opt);}finally{seed=previous;}
 }
 const API=window.ASSETS={looks:LOOKS,makePerson,buildBus,buildGate,buildCat,buildCar,buildScooter,buildShelter,props:{vendGeo,rackGeo,binGeo,benchGeo,lampGeo},loadModel:async key=>{await loadGLBs(key);return GLB[key]?.obj?.clone?.()||null;},ready:false,stats:{}};
+// Select a site when the low-detail model is created, before the later
+// furnishing pass. The same row drives the visible instance and its prompt.
+const FOOTPRINT={bench:[.95,.67,.27],rack:[1.83,1.6,.76],vend:[.68,.47,.4],bin:[.85,.59,.27]};
+function propSites(G,spots){
+  const R=window.Roads,used=[];
+  if(spots)for(const key in FOOTPRINT){
+    for(const [x,z] of spots[key]||[])used.push(x,z,FOOTPRINT[key][0]);
+  }
+  function blocked(x,z){
+    return R?.isRoad?.(x,z)||R?.isCrosswalk?.(x,z)||R?.isParkingApron?.(x,z);
+  }
+  function place(x,z,r,fit){
+    const accept=(u,v)=>{
+      if(blocked(u,v)||R?.isSidewalk?.(u,v)||window.SportsPads?.overpassUnder?.(u,v)>0)return;
+      const e=r+.15;
+      if(blocked(u+e,v)||blocked(u-e,v)||blocked(u,v-e)||blocked(u,v+e))return;
+      const near=R?.roadAt?.(u,v);
+      if(near&&near.dist<near.half+e)return;
+      if(G.buildingAt(u,v,Math.min(r,.8)))return;
+      for(let i=0;i<used.length;i+=3){
+        const dx=u-used[i],dz=v-used[i+1],d=used[i+2]+r;
+        if(dx*dx+dz*dz<d*d)return;
+      }
+      if(r>1.4&&!fit){
+        if(R?.isSidewalk&&(R.isSidewalk(u-.9,v)||R.isSidewalk(u+.9,v)||R.isSidewalk(u,v-.9)||R.isSidewalk(u,v+.9)))return;
+        const h=G.standingHeight(u,v);
+        if(Math.abs(G.standingHeight(u-1,v)-h)>.42||Math.abs(G.standingHeight(u+1,v)-h)>.42||
+           Math.abs(G.standingHeight(u,v-1)-h)>.42||Math.abs(G.standingHeight(u,v+1)-h)>.42)return;
+      }
+      if(fit&&!fit(u,v))return;
+      used.push(u,v,r);
+      return [u,v];
+    };
+    let site=accept(x,z);
+    if(site)return site;
+    const q=R?.roadAt?.(x,z);
+    if(q){
+      const d=q.side*(q.half+r+.75-q.dist),a=x+q.nx*d,b=z+q.nz*d;
+      for(const t of [0,1.8,-1.8,3.6,-3.6]){
+        site=accept(a+q.tx*t,b+q.tz*t);
+        if(site)return site;
+      }
+    }
+    for(const d of [1.4,2.8,4.5,5.5,6.4,7.4,8.25]){
+      if(!fit&&d>6.4)break;
+      for(let k=0;k<8;k++){
+        const a=k*Math.PI/4;
+        site=accept(x+Math.cos(a)*d,z+Math.sin(a)*d);
+        if(site)return site;
+      }
+    }
+  }
+  function settle(rows,r){
+    let n=0;
+    for(const row of rows){
+      const q=place(row[0],row[1],r);if(!q)continue;
+      row[0]=q[0];row[1]=q[1];rows[n++]=row;
+    }
+    rows.length=n;
+  }
+  return {place,settle};
+}
+
+API.propSites=propSites;
+// Initial furniture is interactive while the detailed yard kit loads.
+// Keep the same spot object for anyone already watching it.
+function placeFurniture(G){
+  const R=window.Roads;
+  if(R&&!R.ready&&!R.off&&!R.error)return setTimeout(()=>placeFurniture(G),400);
+  const {place}=propSites(G),SP=API.spots;
+  const M=new T.Matrix4();
+  function site(list,key,forward,side,geo,near){
+    const [r,w,d]=FOOTPRINT[key],rows=SP[key]=[];
+    for(let i=0;i<list.length;i++){
+      const p=API.propDoor(G,list[i]);if(!p)continue;
+      const x=p.x+p.nx*forward+p.nz*side,z=p.z+p.nz*forward-p.nx*side;
+      if(G.buildingAt(x,z,key==="bench" ? .8 : .6))continue;
+      let yaw=Math.atan2(p.nx,p.nz),c=Math.cos(yaw),s=Math.sin(yaw);
+      // Do not straddle the edge of a kerb or a steep cut in the ground.
+      const ok=(x,z,h)=>!R?.isRoad?.(x,z)&&!R?.isSidewalk?.(x,z)&&!R?.isCrosswalk?.(x,z)&&
+        !R?.isParkingApron?.(x,z)&&Math.abs(G.standingHeight(x,z)-h)<=.095&&!R?.roadAt?.(x,z);
+      const flat=(a,b)=>{
+        const u=c*w,v=s*w,h=G.standingHeight(a,b);
+        return ok(a+u+s*d,b-v+c*d,h)&&ok(a+u-s*d,b-v-c*d,h)&&
+               ok(a-u+s*d,b+v+c*d,h)&&ok(a-u-s*d,b+v-c*d,h);
+      };
+      let q=place(x,z,r,flat);
+      if(!q){
+        yaw+=Math.PI/2;const old=c;c=-s;s=old;
+        q=place(x,z,r,flat);
+      }
+      if(q)rows.push([q[0],q[1],yaw,i]);
+    }
+    const matrix=([x,z,a])=>M.makeRotationY(a).setPosition(x,G.standingHeight(x,z),z);
+    if(near)nearFar(G.scene,G,near(),geo,rows.map(l=>matrix(l).clone()));
+    else{
+      const im=new T.InstancedMesh(geo,MAT,Math.max(1,rows.length));
+      rows.forEach((l,i)=>im.setMatrixAt(i,matrix(l)));
+      im.count=rows.length;im.castShadow=true;G.scene.add(im);
+    }
+    return rows.length;
+  }
+  const named=G.NAMED.slice(0,80),dorm=G.DORMS||[];
+  const benches=site(named,"bench",4,3,benchGeo(),PROPS?.bench);
+  const vend=site([...(G.FOODS||[]),...(G.LIBS||[]),...dorm,G.SU].filter(Boolean),"vend",2.2,-3.2,vendGeo(),PROPS?.vend);
+  const before=seed,rack=rackGeo();seed=before;
+  const racks=site([...(G.LECTS||[]).slice(0,40),...dorm],"rack",5,-4,rack,PROPS?.rackBikes);
+  const bins=site(named,"bin",4,4.6,binGeo(),PROPS?.shapes.bins);
+  API.stats={...API.stats,benches,vend,racks,bins};
+  API.furnitureReady=true;
+}
+
 // 76동의 새 계단과 좌단은 통행 공간이다. 실외 가구는 같은 현관 왼편 마당을 사용한다.
 const renewedCafeteria=new URLSearchParams(location.search).get("zarts")!=="0";
 API.propDoor=(g,b)=>{
@@ -574,16 +686,7 @@ function attach(G){
   // 밤에 켜지는 등: 작은 발광 점
   const glowG=new T.SphereGeometry(0.22,6,4),glowM=new T.MeshBasicMaterial({color:0xfff1b8,transparent:true,opacity:0});const glow=new T.InstancedMesh(glowG,glowM,lamps.length);
   lamps.forEach((l,i)=>{const c=Math.cos(l[2]),s=-Math.sin(l[2]);M.makeTranslation(l[0]+0.65*c,G.standingHeight(l[0],l[1])+4.55,l[1]+0.65*s);glow.setMatrixAt(i,M);});if(lamps.length){scene.add(glow);API.lampGlowMesh=glow;}API.lampGlow=glowM;
-  // 벤치: 이름 있는 건물 앞 길 쪽 + 정류장 옆
-  const benches=[];for(const b of G.NAMED.slice(0,80)){
-    const d=API.propDoor(G,b);if(!d)continue;
-    const x=d.x+d.nx*4+d.nz*3,z=d.z+d.nz*4-d.nx*3;
-    if(!G.buildingAt(x,z,.8))benches.push([x,z,Math.atan2(d.nx,d.nz)]);
-  }
-  const matrixOf=l=>{q.setFromAxisAngle(new T.Vector3(0,1,0),l[2]);return new T.Matrix4().compose(new T.Vector3(l[0],G.standingHeight(l[0],l[1]),l[1]),q,one);};
-  if(PROPS)nearFar(scene,G,PROPS.bench(),benchGeo(),benches.map(matrixOf));
-  else{const bim=new T.InstancedMesh(benchGeo(),MAT,Math.max(1,benches.length));benches.forEach((l,i)=>{q.setFromAxisAngle(new T.Vector3(0,1,0),l[2]);M.compose(new T.Vector3(l[0],G.standingHeight(l[0],l[1]),l[1]),q,one);bim.setMatrixAt(i,M);});bim.count=benches.length;bim.castShadow=true;scene.add(bim);}
-  API.stats={...API.stats,npcs:G.npcs.length,buses:G.buses.length,lamps:lamps.length,benches:benches.length,ms:Math.round(performance.now()-t0),glb:Object.keys(GLB)};
+  API.stats={...API.stats,npcs:G.npcs.length,buses:G.buses.length,lamps:lamps.length,ms:Math.round(performance.now()-t0),glb:Object.keys(GLB)};
 
   // ── 2차: 고양이, 차량, 등산객, 소품 ──
   if(!GLB.cat&&G.CATS)for(const c of G.CATS){for(const ch of c.obj.children)ch.visible=false;seed=31+c.name.length*97;const m=buildCat(c.color,c.name);c.obj.add(m);c.model=m;}
@@ -600,19 +703,9 @@ function attach(G){
   const hikers=[];const hstart=route.len*0.05;
   for(let gidx=0;gidx<2;gidx++){const dir=gidx?-1:1,s0=gidx?route.len*0.9:hstart;for(let i=0;i<(gidx?4:5);i++){seed=900+gidx*50+i*7;const m=buildPerson("hiker");scene.add(m);hikers.push({o:m,s:s0-dir*i*2.6,dir,side:5+(i%2)*0.9,v:1.15+gidx*0.1});}}
   API.traffic=traffic;API.hikers=hikers;
-  const placeNear=(list,f,off)=>{
-    const out=[];for(const b of list){
-      const d=API.propDoor(G,b);if(!d)continue;
-      const x=d.x+d.nx*off[0]+d.nz*off[1],z=d.z+d.nz*off[0]-d.nx*off[1];
-      if(!G.buildingAt(x,z,.6))out.push([x,z,Math.atan2(d.nx,d.nz)]);
-    }
-    return out;
-  };
-  const inst=(geo,pl,near)=>{if(PROPS&&near){nearFar(scene,G,near(),geo,pl.map(matrixOf));return pl.length;}const im=new T.InstancedMesh(geo,MAT,Math.max(1,pl.length));pl.forEach((l,i)=>{q.setFromAxisAngle(new T.Vector3(0,1,0),l[2]);M.compose(new T.Vector3(l[0],G.standingHeight(l[0],l[1]),l[1]),q,one);im.setMatrixAt(i,M);});im.count=pl.length;im.castShadow=true;scene.add(im);return pl.length;};
-  API.spots={};const vendPl=placeNear([...(G.FOODS||[]),...(G.LIBS||[]),...(G.DORMS||[]),G.SU].filter(Boolean),null,[2.2,-3.2]);API.spots.vend=vendPl;const vend=inst(vendGeo(),vendPl,PROPS?.vend);
-  const racks=inst(rackGeo(),placeNear([...(G.LECTS||[]).slice(0,40),...(G.DORMS||[])],null,[5,-4]),PROPS?.rackBikes);
-  const binPl=placeNear(G.NAMED.slice(0,80),null,[4,4.6]);API.spots.bin=binPl;const bins=inst(binGeo(),binPl,PROPS?.shapes.bins);
-  API.stats={...API.stats,cats:G.CATS?G.CATS.length:0,traffic:traffic.length,hikers:hikers.length,vend,racks,bins};
+  API.stats={...API.stats,cats:G.CATS?G.CATS.length:0,traffic:traffic.length,hikers:hikers.length};
+  API.spots={};API.furnitureReady=false;
+  placeFurniture(G);
   API.ambient=function(dt){const sp=G.speed;const h=G.hourOf();const run=sp>0?Math.min(dt,0.1)*sp:0; // 게임 배속 반영 (NPC, 셔틀과 같은 기준)
     const VP=window.VehPose,WEXT=window.FleetDriveExt?.wheelRig,cp=G.camera?.position;
     for(const t of traffic){if(t.taken||t.skidding)continue;const prevS=t.s,prevYaw=t.yaw;const nearPlayer=Math.hypot(t.o.position.x-G.P.x,t.o.position.z-G.P.z)<7&&!G.P.inside&&!G.P.riding&&!window.Vehicles?.riding();t.s+=t.dir*t.v*(nearPlayer?.70:1)*(sp>0?Math.min(dt,.1):0)*(VP?VP.mul(t.o):1);if(t.s>route.len){t.s=route.len;t.dir=-1;}if(t.s<0){t.s=0;t.dir=1;}

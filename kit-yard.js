@@ -55,7 +55,7 @@ function* index(){
 }
 // 놓으면 안 되는 땅: 차도, 횡단보도, 건물, 계단, 물
 function bad(x,z,r){
-  if(G.buildingAt(x,z,min(.3,r*.4)))return true;
+  if(G.buildingAt(x,z,min(.3,r*.4))||R?.isParkingApron?.(x,z)||window.SportsPads?.overpassUnder?.(x,z)>0)return true;
   if(R?.isRoad)for(const [a,b] of [[0,0],[r*.8,0],[-r*.8,0],[0,r*.8],[0,-r*.8]])if(R.isRoad(x+a,z+b)||R.isCrosswalk(x+a,z+b))return true;
   const s=STEP.near(x,z,3+r);if(s&&s.d<s.w+r*.6)return true;
   return WATER.some(P=>inside(x,z,P));
@@ -236,7 +236,7 @@ function* swapAssets(){
   const S=A.spots||{},LM=A._lib?.MAT,SM=window.StreetProps?.material,pairs=G.scene.children.filter(o=>o.isInstancedMesh&&!o.name&&o.userData.__pfDone&&(o.material===SM||o.material===LM));
   const row=(list,f,s,p)=>{const o=[];for(const b of list){const d=A.propDoor(G,b);if(!d)continue;const x=d.x+d.nx*f+d.nz*s,z=d.z+d.nz*f-d.nx*s;if(!G.buildingAt(x,z,p))o.push([x,z,atan2(d.nx,d.nz)]);}return o;};
   if(pairs.length===8&&S.vend&&S.bin){
-    const benches=row((G.NAMED||[]).slice(0,80),4,3,.8);yield;const racks=row([...(G.LECTS||[]).slice(0,40),...(G.DORMS||[])],5,-4,.6);yield;
+    const benches=S.bench||row((G.NAMED||[]).slice(0,80),4,3,.8);yield;const racks=S.rack||row([...(G.LECTS||[]).slice(0,40),...(G.DORMS||[])],5,-4,.6);yield;
     for(const q of S.vend){const s=seat(q[0],q[1],.65);if(s){q[0]=s[0];q[1]=s[1];SET.vend(s[0],s[1],q[2]);}else q[0]=q[1]=1e6;yield;}
     for(const q of S.bin){const s=seat(q[0],q[1],.85);if(s){q[0]=s[0];q[1]=s[1];SET.sort(s[0],s[1],q[2],{n:hash(q[0],q[1])<.3?4:3});}else q[0]=q[1]=1e6;yield;}
     for(const [x,z,a] of benches){const s=seat(x,z,.95);if(s)SET.bench(s[0],s[1],a);cups(x,z,s);yield;}

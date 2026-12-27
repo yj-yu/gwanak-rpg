@@ -1988,8 +1988,8 @@ const instrumentLots=[
   {rowEdge:0,p:[[318.0,657.4],[314.8,677.4],[313.0,684.1],[305.5,691.6],[299.1,689.5],[304.0,656.4]]},
   {rowEdge:0,p:[[293.8,704.9],[281.3,709.5],[279.1,709.5],[279.1,692.9],[294.6,690.1],[299.1,689.5],[305.5,691.6],[301.8,697.1]]}
 ].map(ar=>({...ar,t:"parking",stalls:instrumentStalls}));
-// Extra paved forecourts have no entry in the driving mask. Keep that mask
-// untouched. Only query their outlines when placing decorations.
+// Keep the exact lot edges for placing props. Even in drivable lots a leg
+// can cross the painted edge between two samples of the vehicle mask.
 const pavedLots=[];
 function lotContains(pts,x,z){
   let inside=false;
@@ -2030,7 +2030,7 @@ function drawParking(ar,visualOnly=false,paintHeight){
     ASP.tri(vertex(A),vertex(Bv),vertex(C),UP);
   }
   for(const t of tris)sub(pts[t[0]],pts[t[1]],pts[t[2]],0);
-  if(visualOnly)pavedLots.push({x0,z0,x1,z1,pts});
+  pavedLots.push({x0,z0,x1,z1,pts});
   const pip=(x,z)=>lotContains(pts,x,z);
   if(!visualOnly)for(let j=Math.floor(z0);j<=z1;j++)for(let i=Math.floor(x0);i<=x1;i++)if(pip(i+0.5,j+0.5)){const ii=Math.floor(i-X0),jj=Math.floor(j-Z0);if(ii>=0&&jj>=0&&ii<RW_&&jj<RH_)RAS[jj*RW_+ii]|=1;}
   // 주차 칸: 10m 넘는 변마다 안쪽으로 5m, 2.5m 간격
