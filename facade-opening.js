@@ -122,7 +122,7 @@
     const position=new Float32Array(3*size),normal=new Int8Array(3*size);
     const uv=compactAtlas?new Uint16Array(2*size):new Float32Array(2*size);
     const uv1=groups.some(([a])=>a.u1)?new Float32Array(2*size):null;
-    const color=new Uint16Array(3*size);
+    const tint=new T.Float16BufferAttribute(3*size,3),color=tint.array;
     let offset=0,draw=0;
     for(const [a,material] of groups){
       const vertices=a.p.length/3;
@@ -149,7 +149,7 @@
     g.setAttribute("normal",new T.BufferAttribute(normal,3,true));
     g.setAttribute("uv",new T.BufferAttribute(uv,2,compactAtlas));
     if(uv1)g.setAttribute("uv1",new T.BufferAttribute(uv1,2));
-    g.setAttribute("color",new T.Float16BufferAttribute(color,3));
+    g.setAttribute("color",tint);
     g.computeBoundingSphere();g.computeBoundingBox();
     window.MemDiet?.scrap(...groups.map(([a])=>a));// 옮겨 담은 뒤 모으던 배열은 나중에 비운다(mem-diet.js)
     return g;
@@ -166,9 +166,20 @@
       if(name==="glz")continue;// glass-fx.js 가 잰 유리 자리. 합친 뒤 다시 잰다.
       const extra=detail.getAttribute(name),shared=buffers.get(base);
       if(shared?.source===extra){attributes[name]=shared.attr;near.setAttribute(name,shared.attr);continue;}
-      const values=new base.array.constructor(base.array.length+extra.array.length);
-      values.set(base.array); values.set(extra.array,base.array.length);
-      const attr=new base.constructor(values,base.itemSize,base.normalized);
+      // MemDiet can pack the distant wall before windows arrive. Its original
+      // attribute class may no longer describe the array used on the GPU.
+      const a=base.array,b=extra.array,len=a.length+b.length;
+      const attr=base.isFloat16BufferAttribute?new T.Float16BufferAttribute(len,base.itemSize):
+        new T.BufferAttribute(new a.constructor(len),base.itemSize,base.normalized);
+      const values=attr.array;
+      values.set(a);
+      if(a.constructor===b.constructor)values.set(b,a.length);
+      else if(base.itemSize===3&&(base.normalized||extra.normalized||base.isFloat16BufferAttribute||extra.isFloat16BufferAttribute)){
+        for(let i=0;i<extra.count;i++){
+          attr.setXYZ(base.count+i,extra.getX(i),extra.getY(i),extra.getZ(i));
+          if(i%4096===4095)yield;
+        }
+      }else values.set(b,a.length);
       buffers.set(base,{source:extra,attr});attributes[name]=attr;near.setAttribute(name,attr);
       yield;
     }
