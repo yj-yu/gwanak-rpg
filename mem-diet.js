@@ -423,7 +423,18 @@ API.squeeze=g=>{if(!on("geo")||squeezed.has(g)||g.isInstancedBufferGeometry)retu
 let arrB=0,arrS=0;API.arrays=()=>arrS+(ST.foldTo||0);// 모양 배열이 자바스크립트 쪽에 쥔 양(지난 바퀴). 튕김 기록기가 적는다
 let folding=0,foldB=0,sent=0,worker=null,jobN=0;const foldQ=[],inQ=new WeakSet(),jobs=new Map(),zOf=new WeakMap();// zOf: 접어 둔 것. 다시 펴서 올린 뒤에도 남겨 두어 그림칩에서 되읽지 않고 놓거나 내릴 수 있게
 const PAKO=()=>window.pako?.Inflate;
-function foldNext(){if(!PAKO()){askPako();return;}while(folding<(fast?90:48)&&foldB<(fast?8e6:2.5e6)&&sent<(fast?2.4e7:1.2e7)&&foldQ.length){const o=foldQ.shift().deref();if(!o)continue;inQ.delete(o);if(slim.has(o))continue;const v=o.array;if(v)fold(o,v);}}
+function foldNext(){
+  if(!PAKO()){askPako();return;}
+  const limit=TIGHT?(fast?2097152:1048576):(fast?8e6:2.5e6);
+  while(folding<(fast?90:48)&&foldB<limit&&sent<(fast?2.4e7:1.2e7)&&foldQ.length){
+    const o=foldQ[0].deref(),v=o&&!slim.has(o)&&o.array;
+    // An oversized mesh runs alone, one slice at a time. Do not queue a
+    // second copy of the next building while the first is still in flight.
+    if(v&&foldB&&foldB+v.byteLength>limit)break;
+    foldQ.shift();if(o)inQ.delete(o);
+    if(v)fold(o,v);
+  }
+}
 function askPako(){if(askPako.did)return;askPako.did=1;const s=document.createElement("script");s.src="vendor/pako-inflate.min.js";document.head.appendChild(s);}
 function squash(){
   let work=Promise.resolve();
@@ -477,7 +488,18 @@ function proof(v,z,n,K,B){
   ST[k]=(ST[k]||0)+1;
 }
 function opener(z,n,K,B){return ()=>{
-  const u=new K(n),out=new Uint8Array(u.buffer),inflate=new pako.Inflate({chunkSize:Math.min(out.length,65536)});
+  const u=new K(n),out=new Uint8Array(u.buffer);
+  if(z.parts){
+    let at=0;
+    for(const [part,len] of z.parts){
+      decode(part,len/B,B,out.subarray(at,at+len));at+=len;
+    }
+    if(at!==out.length)throw Error("Incomplete geometry backup");
+  }else decode(z,n,B,out);
+  ST.unfold=(ST.unfold||0)+1;return u;
+};}
+function decode(z,n,B,out){
+  const inflate=new pako.Inflate({chunkSize:Math.min(out.length,65536)});
   let lane=0,offset=0,prev=0;
   // Decoded chunks can end in the middle of a byte lane. Rebuild in the
   // final attribute without flattening two more copies of the whole mesh.
@@ -491,8 +513,7 @@ function opener(z,n,K,B){return ()=>{
   };
   inflate.push(z,true);
   if(inflate.err||lane!==B||offset!==0)throw Error(inflate.msg||"Invalid geometry backup");
-  ST.unfold=(ST.unfold||0)+1;return u;
-};}
+}
 /* 못 지운 버퍼: 한 번 읽어 접어 두고 지운다. 읽는 동안 그림칩을 기다리므로 멈춰 섰을 때는 바로, 달릴 때는 드문드문 */
 let easeAt=0;function ease(){
   if(!stuck.length||beat-easeAt<(still()?2:20)||!hand())return;easeAt=beat;let left=still()?6e5:1.5e5;
@@ -503,16 +524,40 @@ let easeAt=0;function ease(){
   tidy();
 }
 const tidy=()=>{if(!folding&&worker)closeWorker(null);};
+// Keep the live attribute readable. Transfer only the next piece after
+// the previous worker message returns, and commit the result atomically.
+function sendFold(id,v,done){
+  const size=v.byteLength,B=v.BYTES_PER_ELEMENT,step=TIGHT?524288:size;
+  const z=size>step?{parts:[],length:0}:null;
+  function send(offset){
+    const bytes=Math.min(step,size-offset);
+    jobs.set(id,r=>{
+      if(r.err){done(r);return;}
+      const part=new Uint8Array(r.z);
+      if(!z){done({z:part});return;}
+      z.parts.push([part,bytes]);z.length+=part.length;
+      if(offset+bytes===size)done({z});else send(offset+bytes);
+    });
+    try{
+      const at=v.byteOffset+offset,c=v.buffer.slice(at,at+bytes);
+      if(c.byteLength!==bytes)throw Error("Detached geometry");
+      worker.postMessage({id,b:c,B},[c]);
+    }catch(err){
+      jobs.delete(id);queueMicrotask(()=>done({err:String(err)}));
+    }
+  }
+  send(0);
+}
 function fold(o,v){
   if(v.byteLength<4096||!window.CompressionStream||pend.has(o)||!hand())return;
   const ver=o.version,n=v.length,K=v.constructor,B=v.BYTES_PER_ELEMENT,size=v.byteLength,id=++jobN;folding++;foldB+=size;sent+=size;pend.set(o,1);
-  jobs.set(id,r=>{folding--;foldB-=size;pend.delete(o);if(!r.err&&!slim.has(o)&&o.array===v&&o.version===ver){const buf=uploaded(v),z=new Uint8Array(r.z);
+  sendFold(id,v,r=>{folding--;foldB-=size;pend.delete(o);if(!r.err&&!slim.has(o)&&o.array===v&&o.version===ver){const buf=uploaded(v),z=r.z;
       if(buf&&!(LEAN&&(!V.db||V.readOnly))&&gl.isBuffer(buf));else if(z.length>size*.75){const q=seenA.get(o);if(q)q.hot=9;}
       else{if(LOG)proof(v,z,n,K,B);slimA(o,opener(z,n,K,B),null,z.length);}}
     else if(r.err)ST.foldErr=r.err;foldNext();
     // 작업자가 쓰고 버린 배열은 그쪽에서 언제 치워질지 모른다. 12MB 를 넘기거나 할 일이 없으면 작업자를 통째로 끈다(다음 일에 새로 켠다)
     tidy();});
-  const c=v.buffer.slice(v.byteOffset,v.byteOffset+size);worker.postMessage({id,b:c,B},[c]);}
+}
 function lookA(a,age,rough){
   if(!a||a.isGLBufferAttribute)return;const o=a.isInterleavedBufferAttribute?a.data:a;if(o.__mr!==round&&!slim.has(o)&&o.array){o.__mr=round;arrB+=o.array.byteLength||0;if(LEAN)arrB+=zOf.get(o.array)?.bytes||0;}if(slim.has(o)||o.usage!==T.StaticDrawUsage&&o.usage!==undefined)return;const v=o.array;if(!v||!v.buffer||v.byteLength<SMALL||pend.has(o))return;
   let q=seenA.get(o);if(!q){seenA.set(o,{v:o.version,at:now(),n:0});return;}if(q.v!==o.version){q.v=o.version;q.at=now();q.n++;return;}
