@@ -101,7 +101,7 @@ function cold(){
   packing++;TexPack.pack({tex,target:0x0DE1,w,h,levels:1,srgb:false,alive:()=>held.get(c)===h0}).then(()=>{packing--;coldBusy--;});}
 let pixAt=-1e3;const srcOf=new WeakMap(),pics=new Set(),lazies=new Set();// 놓아 준 캔버스, 놓아 준 그림과 자료(되살릴 때 훑는다)
 function thaw(c,why){
-  const h=held.get(c);if(!h||!h.back&&gl.isContextLost())return;held.delete(c);Object.setPrototypeOf(c,CP);Object.setPrototypeOf(h.x,XP);ST.canvas-=h.w*h.h*4;ST.thaw++;note("canvas "+why);
+  const h=held.get(c);if(!h||!h.back&&(filling||gl.isContextLost()))return;held.delete(c);Object.setPrototypeOf(c,CP);Object.setPrototypeOf(h.x,XP);ST.canvas-=h.w*h.h*4;ST.thaw++;note("canvas "+why);
   const x=h.x;c.width=h.w;c.height=h.h;
   try{const d=h.back?new ImageData(new Uint8ClampedArray(h.back.buffer),h.w,h.h):imageData(h.b);h.back=null;if(d.width===h.w&&d.height===h.h)x.putImageData(d,0,0);else{const t=document.createElement("canvas");t.width=d.width;t.height=d.height;t.getContext("2d").putImageData(d,0,0);x.drawImage(t,0,0,h.w,h.h);t.width=0;}}catch(e){console.warn("[mem-diet] 캔버스",e);}
   for(const k in h.st)try{x[k]=h.st[k];}catch(e){}x.setTransform(h.m);h.drop();const r=h.b.rec;r.hot=(r.hot||0)+1;r.at=now();r.done=false;}
@@ -111,7 +111,7 @@ const recs=new Set(),recOf=new WeakMap();
 {const d=Object.getOwnPropertyDescriptor(T.Texture.prototype,"needsUpdate");Object.defineProperty(T.Texture.prototype,"needsUpdate",{configurable:true,enumerable:d.enumerable,get(){return undefined;},set(v){if(v===true)touch(this);d.set.call(this,v);}});}
 function touch(t){let r=recOf.get(t);if(!r){r={t:new WeakRef(t),n:0,at:0,tex:null};recOf.set(t,r);recs.add(r);}r.n++;r.at=now();r.done=false;{const c=t.source?.data;if(c instanceof HTMLCanvasElement)srcOf.set(c,r.t);}if(r.n>12&&r.at-r.t0<9e5)r.busy=true;if(r.n===1)r.t0=r.at;
   // 압축한 뒤에 새 그림이 온다: 자리를 원래 형식으로 되돌려 둔다
-  if(r.tex&&window.TexPack?.packed.has(r.tex)&&gl&&!gl.isContextLost()){const c=t.source?.data;if(c&&held.has(c))thaw(c,"redraw");guarded(()=>TexPack.unpack(r.tex));r.busy=r.n>3;}}
+  if(r.tex&&window.TexPack?.packed.has(r.tex)&&gl&&!filling&&!gl.isContextLost()){const c=t.source?.data;if(c&&held.has(c))thaw(c,"redraw");guarded(()=>TexPack.unpack(r.tex));r.busy=r.n>3;}}
 const live=o=>o&&typeof o==="object";
 // The finalizer must not close over the object whose accessor it releases.
 function textureRelease(job,back){
@@ -125,7 +125,7 @@ function lazy(o,key,ref,make,back,save){
   }
   function read(){
     let v=ref.deref();
-    if(!v&&gl.isContextLost())return save.blank();
+    if(!v&&(filling||gl.isContextLost()))return save.blank();
     if(!v){ST.wake++;note("source");v=make();}
     put(v);return v;
   }
@@ -146,7 +146,7 @@ function letGo(r,t,tex,a){
   if(beat-pixAt<((d.width||0)*(d.height||0)>65536&&!still()?60:10)){r.done=false;return;}pixAt=beat;// 읽어 오는 일은 몇 프레임에 하나씩만
   let px=null;try{if(d instanceof HTMLCanvasElement){if(d.isConnected||held.has(d)||d.width*d.height<4096||!ctxOf.has(d))return;px=ctxOf.get(d).getImageData(0,0,d.width,d.height).data;}
     else if(d.data?.buffer)px=d.data.slice?.();else{const w=d.naturalWidth||d.width,h=d.naturalHeight||d.height;if(!(w*h>=4096)||d instanceof HTMLVideoElement)return;const c=document.createElement("canvas");c.width=a.w;c.height=a.h;const x=c.getContext("2d");x.drawImage(d,0,0,a.w,a.h);px=x.getImageData(0,0,a.w,a.h).data;c.width=0;}}catch(e){return;}
-  if(!px)return;const key=SID+"/t"+(++V.n),ver=t.version;r.wait=true;req(V.db.transaction("g","readwrite").objectStore("g").put(px,key)).then(()=>{V.bytes+=px.byteLength;r.wait=false;if(gl.isContextLost()||t.version!==ver||t.source.data!==d||R.properties.get(t).__webglTexture!==tex)return;drop1(r,t,tex,a,key);},e=>{r.wait=false;V.err=String(e);V.db=null;});}
+  if(!px)return;const key=SID+"/t"+(++V.n),ver=t.version,device=resident;r.wait=true;req(V.db.transaction("g","readwrite").objectStore("g").put(px,key)).then(()=>{V.bytes+=px.byteLength;r.wait=false;if(device!==resident||filling||gl.isContextLost()||t.version!==ver||t.source.data!==d||R.properties.get(t).__webglTexture!==tex)return;drop1(r,t,tex,a,key);},e=>{r.wait=false;V.err=String(e);V.db=null;});}
 function drop1(r,t,tex,a,key){// 올라간 그림의 원본을 놓는다
   const s=t.source,d=s.data;if(!live(d)||Array.isArray(d)||r.busy||(r.hot||0)>2||(r.n>4))return;
   const b={tex,a,flip:!!t.flipY,rec:r,key};if(t.premultiplyAlpha)return;
@@ -181,7 +181,7 @@ function look(r){
 /* ───────── 정점 배열 놓기 ───────── */
 const slim=new WeakMap(),seenA=new WeakMap();// slim: 놓아 준 속성 {n,K,bytes,read,drop}
 const BA=T.BufferAttribute.prototype,IB=T.InterleavedBuffer.prototype,COPY=0x8F36;
-function wakeA(o){const s=slim.get(o);if(!s)return;slim.delete(o);let v=s.ref.deref();if(!v&&gl.isContextLost()){slim.set(o,s);return new s.K(s.n);}/* 끊긴 동안에는 빈 배열로 넘기고, 되살아날 때 백업에서 채운다 */if(!v){ST.wake++;ST.wakeB=(ST.wakeB||0)+s.bytes;note("vertex");v=s.read();}unpackA(o,s,v);ST.geo-=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,writable:true,value:v});s.drop?.();const q=seenA.get(o);if(q){q.at=now();q.hot=(q.hot||0)+1;}return v;}
+function wakeA(o){const s=slim.get(o);if(!s)return;slim.delete(o);let v=s.ref.deref();if(!v&&(gl.isContextLost()||filling&&!s.packed)){slim.set(o,s);return new s.K(s.n);}/* 끊긴 동안에는 빈 배열로 넘기고, 되살아날 때 백업에서 채운다 */if(!v){ST.wake++;ST.wakeB=(ST.wakeB||0)+s.bytes;note("vertex");v=s.read();}unpackA(o,s,v);ST.geo-=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,writable:true,value:v});s.drop?.();const q=seenA.get(o);if(q){q.at=now();q.hot=(q.hot||0)+1;}return v;}
 for(const P of [BA,IB]){const d=Object.getOwnPropertyDescriptor(P,"needsUpdate");Object.defineProperty(P,"needsUpdate",{configurable:true,enumerable:d.enumerable,get(){return undefined;},set(v){if(v===true&&slim.has(this))wakeA(this);d.set.call(this,v);}});}
 const readBuf=(buf,at,n,K)=>{const o=new K(n);gl.bindBuffer(COPY,buf);gl.getBufferSubData(COPY,at,o);gl.bindBuffer(COPY,null);return o;};
 // Reuse a cold copy only for the exact typed array that was read. A new

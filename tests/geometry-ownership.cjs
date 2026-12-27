@@ -11,7 +11,7 @@ function part(start,end){
 const d=new Function("pako",`
   "use strict";
   const API={},window={pako,CompressionStream},ST={geo:0,wake:0},on=()=>true,now=()=>time;
-  let time=0,round=1,arrB=0;
+  let time=0,round=1,arrB=0,filling=false;
   const LEAN=true,T={StaticDrawUsage:35044},gl={isContextLost:()=>false},note=()=>{};
   const bufOf=new WeakMap(),slim=new WeakMap(),seenA=new WeakMap(),uploaded=v=>bufOf.get(v),reg=null;
   let resident=new WeakSet(),completed;
@@ -35,7 +35,7 @@ const d=new Function("pako",`
   ${part("let folding=","API.adopt=")}
   ${part("API.adopt=","\n/*")}
   const scan=o=>{bufOf.set(o.array,{});lookA(o,2000,false);time+=5000;round++;lookA(o,2000,false);};
-  return {scan,ST,flush:()=>{flushV();tx.oncomplete();},fold:(o,v)=>new Promise(done=>{completed=done;fold(o,v);}),slim,pend,adopt:API.adopt,lose:()=>{resident=new WeakSet();}};
+  return {scan,ST,fill:v=>{filling=v;},flush:()=>{flushV();tx.oncomplete();},fold:(o,v)=>new Promise(done=>{completed=done;fold(o,v);}),slim,pend,adopt:API.adopt,lose:()=>{resident=new WeakSet();}};
 `)(require("../vendor/pako-inflate.min.js"));
 const attr=()=>({array:Float32Array.from({length:49152},(_,i)=>(i&15)/16),version:0});
 const offer=(a,read)=>d.adopt({attributes:{position:a}},{position:read});
@@ -49,6 +49,17 @@ const invalid=()=>{throw Error("read from retired buffer");};
   const backup=d.slim.get(a);assert(backup);
   offer(a,invalid);
   assert.deepEqual(backup.read(),before,"the compressed copy must survive adoption");
+  const deferred=attr();offer(deferred,invalid);d.flush();
+  const deferredBackup=d.slim.get(deferred);
+  deferredBackup.ref={deref:()=>undefined};
+  d.fill(true);
+  assert.equal(deferred.array[5],0,"no access to a retired vertex buffer during refill");
+  assert.equal(d.slim.get(deferred),deferredBackup,"keep waiting for backup");
+  backup.ref={deref:()=>undefined};
+  assert.deepEqual(a.array,before,"compressed bytes need no GPU");
+  d.fill(false);
+  deferred.array=before.slice();
+  assert.deepEqual(deferred.array,before);
   const disk=attr();offer(disk,invalid);d.flush();
   const key=d.slim.get(disk).key;
   assert.deepEqual(disk.array,before);

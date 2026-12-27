@@ -20,10 +20,22 @@ function fixture(){
     class HTMLCanvasElement{}
     class HTMLVideoElement{}
     ${part('const live=','/* 원본을 놓기')}
-    ${part('function drop1(','let cursor=')}
+    let pixAt=0,beat=100,finish,resident=new WeakSet();
+    const SID="session",R={properties:{get:t=>t}},tex={},db=V.db;
+    V.n=V.bytes=0;
+    V.db={transaction:(k,mode)=>mode?{objectStore:()=>({put:()=>new Promise(f=>finish=f)})}:db.transaction()};
+    ${part('function letGo(','let cursor=')}
     ${part('let filling=', 'if(on("geo")||on("canvas"))addEventListener')}
     function drop(o,key){drop1({}, {source:{data:o}},key,{f:0x8058,w:128,h:64,d:1},key);}
-    return {ST,V,blobs,reads,lazies,drops,drop,restore:()=>refill({dispatchEvent(){}})};
+    function write(o){
+      const r={n:1},t={source:{data:o},version:1,__webglTexture:tex};
+      letGo(r,t,tex,{f:0x8058,w:128,h:64,d:1});
+      return async lose=>{
+        if(lose)resident=new WeakSet();
+        finish();await Promise.resolve();return r.wait;
+      };
+    }
+    return {write,ST,V,blobs,reads,lazies,drops,drop,restore(){filling=true;return refill({dispatchEvent(){}});}};
   `)();
 }
 const image=n=>new Uint8Array(32768).fill(n);
@@ -38,7 +50,7 @@ async function replace(direct=false){
   assert.equal(h.ST.data,0);assert.deepEqual(h.drops,["before","after"]);
   assert.equal(h.V.bad,0);assert.equal(h.lazies.size,0);
 }
-async function replaceDuring(){
+async function replaceDuring(replace){
   const h=fixture(),o={data:image(12)},b=image(32);
   h.drop(o,"old");
   for(let i=0;i<5;i++){await new Promise(done=>setImmediate(done));global.gc();}
@@ -46,10 +58,13 @@ async function replaceDuring(){
   h.blobs.set("old",new Promise(f=>resolve=f));
   const recovery=h.restore();
   assert.deepEqual(h.reads,["old"]);
-  o.data=b;h.drop(o,"new");
+  for(let i=0;i<2;i++)assert.equal(o.data[4],0,"do not read from a retired device during refill");
+  assert.equal(h.ST.wake,0);
+  assert.equal(h.lazies.size,1,"the backup must remain pending");
+  if(replace){o.data=b;h.drop(o,"new");}
   resolve(image(12));await recovery;
-  assert.equal(o.data[4],32,"a slow read must not replace a newer upload");
-  assert.equal(h.V.bad,0);assert.deepEqual(h.drops,["old","new"]);
+  assert.equal(o.data[4],replace?32:12,"restore the backup unless a newer upload won");
+  assert.equal(h.V.bad,0);assert.deepEqual(h.drops,replace?["old","new"]:["old"]);
 }
 async function collect(){
   const h=fixture();
@@ -62,7 +77,13 @@ async function collect(){
   assert.deepEqual(h.drops,["unused"]);
 }
 (async()=>{
+  for(const lose of [false,true]){
+    const h=fixture(),o={data:image(25)};
+    assert.equal(await h.write(o)(lose),false);
+    assert.equal(h.lazies.size,lose?0:1,"discard a write from an older graphics context");
+    assert.equal(o.data[12],25);
+  }
   await replace();await replace(true);
-  if(global.gc){await collect();await replaceDuring();}
+  if(global.gc){await collect();await replaceDuring(false);await replaceDuring(true);}
   console.log("PASS: replaced textures"+(global.gc?", late disk reads and collection":""));
 })().catch(e=>{console.error(e);process.exitCode=1;});
