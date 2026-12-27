@@ -3,6 +3,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const T=require('../three.min.js');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const forest=read('forest.js');
+// Let the real terrain loader own the shared crown and litter maps. Skip
+// the full mountain mesh in this small terrain fixture.
+const mountain=read('mountain-terrain.js').replace('function loadEcology(G) {',
+  'window.startEcology=loadEcology; function loadEcology(G) {');
 const woodland=[...read('index.html').matchAll(/<script>([\s\S]*?)<\/script>/g)]
   .find(([,src])=>src.includes('window.WoodlandTrees ='))[1];
 
@@ -21,7 +25,7 @@ function check(tier,mobile,webgl2) {
     navigator:{webdriver:true}, __isMobile:mobile, GFX:{tier},
     document:{createElement:()=>canvas,body:{dataset:{season:'spring'}}},
     location:{search:'?gfx='+tier}, URLSearchParams, console, performance:{now:()=>now},
-    addEventListener(){}, setInterval(fn){tick=fn;}, fetch:()=>new Promise(()=>{}),
+    addEventListener(){}, matchMedia:()=>({matches:mobile}), setTimeout(){}, setInterval(fn,ms){if(ms===1000)tick=fn;}, fetch:()=>new Promise(()=>{}),
     __g:{scene, D:{bounds:[-64,-64,64,64],a:[],b:[],r:[]},hAt:()=>0,
       renderer:{capabilities:{isWebGL2:webgl2,getMaxAnisotropy:()=>4}}}
   };
@@ -49,6 +53,10 @@ function check(tier,mobile,webgl2) {
   const low=/^(ultra)?low$/.test(tier);
   assert.ok(images.every(url=>url.endsWith('-small.webp')===(low||mobile)));
 
+  vm.runInNewContext(mountain,ctx);
+  ctx.startEcology(ctx.__g);
+  assert.deepEqual(textures.map(t=>t.url),['tex/canopy-256.jpg','terrain/trail-ground.jpg',
+    (low||mobile)?'terrain/gwanak-ecology-small.webp':'terrain/gwanak-ecology.webp']);
   vm.runInNewContext(forest,ctx);
   const stats=ctx.Forest.stats();
   assert.equal(stats.errors,0);
@@ -59,15 +67,29 @@ function check(tier,mobile,webgl2) {
   const mask=sh.uniforms.gwFCm.value;
   assert.equal(mask.format,webgl2?T.RedFormat:T.LuminanceFormat);
   assert.equal(mask.image.data.length,16*16);
-  now=800; tick();
-  assert.equal(textures[0].url,low?'tex/canopy-256.jpg':'tex/canopy.jpg');
-  assert.equal(textures.length,low?1:2);
-  // A download started under the old quality must not undo an intervening change.
-  ctx.GFX.tier=low?'mid':'ultralow';
+  const shared=ctx.MountainTerrain.ecology.uniforms;
+  assert.equal(sh.uniforms.gwEcoCrown,shared.gwEcoCrown);
+  assert.equal(sh.uniforms.gwEcoDuff,shared.gwEcoDuff);
+  const tiles=textures.map(()=>new T.Texture());
+  textures.forEach((t,i)=>t.done(tiles[i]));
+  assert.equal(shared.gwEcoCrown.value,tiles[0]);
+  assert.equal(shared.gwEcoDuff.value,tiles[1]);
+  assert.equal(shared.gwEco.value,tiles[2]);
+  assert.equal(ctx.Forest.stats().ecology,true);
+  assert.equal(tiles[0].anisotropy,low||mobile?2:4);
+  now=800;tick();
+  assert.equal(textures.length,low?3:4);
+  // A granite tile arriving after a change to low quality must be freed,
+  // while the ground and trees continue to use the original shared maps.
+  if(low){ctx.GFX.tier='mid';tick();}
+  assert.deepEqual(textures.slice(3).map(t=>t.url),['tex/granite.jpg']);
+  ctx.GFX.tier='ultralow';
   let released=0;
-  textures[0].done({dispose(){released++;}});
+  textures[3].done({dispose(){released++;}});
   assert.equal(released,1);
-  assert.equal(ctx.Forest.stats().tex,'');
+  assert.equal(ctx.Forest.stats().granite,false);
+  assert.equal(sh.uniforms.gwEcoCrown.value,tiles[0]);
+  assert.equal(ctx.Forest.stats().errors,0);
 }
 check('high',false,true);
 check('mid',true,true);
