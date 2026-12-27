@@ -2748,7 +2748,8 @@ function* trimAtBuildings(meshes){
   // across meshes and belong only to this local building index.
   let face=0;
   for(const mesh of meshes){
-    const P=mesh.p,src=mesh.i,indices=[],streams=vertexArrays(mesh);
+    const P=mesh.p,src=mesh.i,insert=[],cuts=[],streams=vertexArrays(mesh);
+    let kept=0;
     const cutVertex=(a,b,t)=>{
       const out=P.length/3;
       for(const [arr,n] of streams)for(let j=0;j<n;j++)arr.push(arr[n*a+j]+(arr[n*b+j]-arr[n*a+j])*t);
@@ -2769,10 +2770,35 @@ function* trimAtBuildings(meshes){
           pieces=pieces.flatMap(p=>subtractFootprint(P,p,t.pts,cutVertex));
         }
       }
-      if(!pieces){indices.push(a,b,c);continue;}
-      for(const poly of pieces)for(let j=1;j+1<poly.length;j++)indices.push(poly[0],poly[j],poly[j+1]);
+      // Compact intact faces as we go. Only the clipped pieces need
+      // separate storage, even when a cut produces several triangles.
+      const one=pieces?.length===1&&pieces[0];
+      if(!pieces||one&&one.length===3&&one[0]===a&&one[1]===b&&one[2]===c){
+        if(kept!==k){src[kept]=a;src[kept+1]=b;src[kept+2]=c;}
+        kept+=3;
+        continue;
+      }
+      const start=insert.length;
+      for(const poly of pieces)for(let j=1;j+1<poly.length;j++)insert.push(poly[0],poly[j],poly[j+1]);
+      if(insert.length!==start)cuts.push(kept,start);
     }
-    mesh.i=indices;
+    // Open the gaps backwards so an earlier move cannot overwrite a
+    // later face. Limit both large untouched runs and small insertions.
+    let end=insert.length,work=0;
+    src.length=kept+end;
+    for(let j=cuts.length-2;j>=0;j-=2){
+      const at=cuts[j],start=cuts[j+1];
+      while(kept>at){
+        const from=Math.max(at,kept-8192);
+        src.copyWithin(from+end,from,kept);
+        work+=kept-from;kept=from;
+        if(work>=8192){work=0;yield;}
+      }
+      while(end>start){
+        end--;src[kept+end]=insert[end];
+        if(++work>=8192){work=0;yield;}
+      }
+    }
   }
 }
 const fitStart=clock();

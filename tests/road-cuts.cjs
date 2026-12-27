@@ -54,6 +54,7 @@ function area(m){
   return area;
 }
 const count=64,first=make(count),second=make(count);
+const initial=first.i;
 const pauses=[...clip([first,second])];
 assert(pauses.length>=6);
 assert.deepEqual(first,second);
@@ -62,4 +63,20 @@ assert.equal(mask[19*80+19],0);
 assert.equal(mask[4*80+65],1);
 assert(tests>0&&tests<32*count,"visited duplicate bins: "+tests);
 assert(sets<5,"allocated a Set per overlapping face: "+sets);
-console.log("PASS building cuts, through roads and empty bins",sets,tests);
+assert(first.i===initial,"copied all road indices for local cuts");
+// An entire deletion and an unchanged run after a growing cut exercise
+// backward insertion across more than one scheduling slice.
+const vanishes=make(1);vanishes.i=vanishes.i.slice(6,12);
+const long=make(1);
+for(let j=0;j<10000;j++)long.i.push(12,13,14);
+const tail=long.i.slice(-30000),target=long.i;
+const spare={p:[],i:[],u:[]};
+const original=make(1);original.i=original.i.slice(-6);
+const unchanged=original.i;
+for(const _ of clip([vanishes,long,spare,original])){}
+assert.equal(vanishes.i.length,0);assert.equal(spare.i.length,0);
+assert.equal(original.i,unchanged);
+assert(long.i===target);
+assert.deepEqual(long.i.slice(-30000),tail);
+assert.deepEqual(long.i.slice(0,-30000),first.i.slice(0,first.i.length/count).map(i=>i<16?i:i-(count-1)*16));
+console.log("PASS building cuts, through roads, empty bins and in-place indices",sets,tests);
