@@ -1064,7 +1064,7 @@ function frame(rdt){if(!G||!T)return;const dt=Math.min(.1,Math.max(0,rdt||.016))
   const paused=G.speed<=0||uiOpen(),gone=busy(),t=now();ME.pmax=pmaxOf();
   if(BT)tick(dt);
   for(const m of mons.slice()){
-    if(m.st==="leave"){animFoe(m,dt);place(m);if((m.gone||0)>=1||t-(m.leftAt||(m.leftAt=t))>1600)disposeMon(m);continue;}
+    if(m.st==="leave"){animFoe(m,dt);place(m);if((m.gone||0)>=1||t-(m.leftAt||(m.leftAt=t))>1600){if(BT&&BT.m===m)m.g.visible=false;/* 결과를 읽는 중이다. 모습만 감추고 창을 닫은 뒤에 치운다 */else disposeMon(m);}continue;}
     const inB=!!BT&&BT.m===m;if(!inB&&gone){finish(m,"ran2");continue;}
     if(!inB&&m.st==="idle"&&!paused){const d=dist(m);
       // 다가가면(7m) 턴제 겨루기. 다른 몬스터와 겨루는 중이면 제자리에서 기다린다
