@@ -278,7 +278,7 @@ if(G.renderer.capabilities.isWebGL2&&window.DecompressionStream){
   }
   loadEmblemMask().catch(()=>{mEmb.alphaMap=null;mask.dispose();loadEmblemPng();});
 }else loadEmblemPng();
-// 삼각 연못 수면: 짙은 반사, 잔물결 노멀맵(캔버스 256, 천천히 흐름)
+// 지식의 계단 수면. 잔물결 노멀맵(캔버스 256)을 그대로 쓴다.
 const RIP=(()=>{const N=256,[c,g]=cv(N,N),im=g.createImageData(N,N),h=(x,y)=>Math.sin(x*0.098+Math.sin(y*0.05)*1.3)*0.6+Math.sin((x+y)*0.074)*0.5+Math.sin((x*0.6-y)*0.123)*0.35;
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const dx=h(x+1,y)-h(x-1,y),dy=h(x,y+1)-h(x,y-1);const l=Math.hypot(dx,dy,1.6);const i=(y*N+x)*4;im.data[i]=128+127*(-dx/l);im.data[i+1]=128+127*(-dy/l);im.data[i+2]=128+127*(1.6/l);im.data[i+3]=255;}
   g.putImageData(im,0,0);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;return t;})();
@@ -393,6 +393,11 @@ function pineSeat(x,z){
   const u=(x-PX)*EX+(z-PZ)*EZ,v=(x-PX)*NX+(z-PZ)*NZ;
   return Math.abs(u)<=5&&Math.abs(v)<=3 ? .18 : 0;
 }
+// 지식의 계단. 2025년 서울대 항공사진의 정문 두 발 너비를 18m로 놓고 잰 근삿값.
+// 끝부분의 가는 배수 홈은 마른 판석까지 이어지며, 수면은 그보다 먼저 끝난다.
+const pondFront=16.95,pondEnd=28.52,pondHalf=v=>3.12-(v-pondFront)*2.98/(pondEnd-pondFront);
+const pondOutline=[toW(-pondHalf(pondFront),pondFront),toW(pondHalf(pondFront),pondFront),
+  toW(pondHalf(pondEnd),pondEnd),toW(-pondHalf(pondEnd),pondEnd)];
 const bed=[[-5,-3.7],[-3,-3.7],[-3,-4.38],[3,-4.38],[3,-3.7],[5,-3.7],
   [5,-3],[5.66,-3],[5.66,3],[5,3],[5,3.7],[-1,3.7],[-1,3],[-2,3],[-2,3.7],
   [-5,3.7],[-5,3],[-5.66,3],[-5.66,-3],[-5,-3]];
@@ -400,8 +405,9 @@ const bed=[[-5,-3.7],[-3,-3.7],[-3,-4.38],[3,-4.38],[3,-3.7],[5,-3.7],
   const b=Buf(),shp=GP.map(p=>new T.Vector2(p[0],p[1]));
   // With the ground-level polygon offset, paving beneath the stones
   // breaks through at a shallow viewing angle. Cut its footprint out.
-  const verge=bed.map(([u,v])=>pineAt(u,v)),outline=GP.concat(verge);
-  const tris=T.ShapeUtils.triangulateShape(shp,[verge.map(p=>new T.Vector2(...p))]);
+  const verge=bed.map(([u,v])=>pineAt(u,v)),outline=GP.concat(verge,pondOutline);
+  const holes=[verge,pondOutline].map(loop=>loop.map(p=>new T.Vector2(...p)));
+  const tris=T.ShapeUtils.triangulateShape(shp,holes);
   const uvOf=(x,z)=>{const dx=x-GATE[0],dz=z-GATE[1];return [(dx*EX+dz*EZ)/4,(dx*NX+dz*NZ)/4];};
   const put=(a,c,d)=>{for(const v of [a,d,c]){b.p.push(v[0],deckY(v[0],v[1]),v[1]);const uv=uvOf(v[0],v[1]);b.u.push(uv[0],uv[1]);}};
   // Split long edges in half so neighbours insert exactly the same
@@ -410,13 +416,15 @@ const bed=[[-5,-3.7],[-3,-3.7],[-3,-4.38],[3,-4.38],[3,-3.7],[5,-3.7],
   function needsEdge(a,c){
     // The road shoulder bends between the smooth pad and the gutter.
     // Base each split on the shared edge, regardless of triangle order.
-    if(len2(a,c)<.12**2)return false;
+    if(len2(a,c)<.095**2)return false;
     const x=(a[0]+c[0])*.5,z=(a[1]+c[1])*.5;
     const ya=deckY(...a),yc=deckY(...c),mid=deckY(x,z);
-    if(Math.abs(mid-.5*(ya+yc))>.025)return true;
-    if(len2(a,c)<.38**2)return false;
-    return Math.abs(deckY((a[0]+x)/2,(a[1]+z)/2)-.5*(ya+mid))>.025||
-           Math.abs(deckY((c[0]+x)/2,(c[1]+z)/2)-.5*(yc+mid))>.025;
+    // A narrow curb can bend off-centre even on a short edge.
+    const tolerance=z<-504?.019:.025;
+    if(Math.abs(mid-.5*(ya+yc))>tolerance)return true;
+    if(len2(a,c)<.25**2)return false;
+    return Math.abs(deckY((a[0]+x)/2,(a[1]+z)/2)-.5*(ya+mid))>tolerance||
+           Math.abs(deckY((c[0]+x)/2,(c[1]+z)/2)-.5*(yc+mid))>tolerance;
   }
   function split(a,c,d,steps){
     const m=[(a[0]+c[0])*.5,(a[1]+c[1])*.5];
@@ -839,16 +847,83 @@ saplingMesh.name="gate-saplings";root.add(saplingMesh);
   const ex=new T.ExtrudeGeometry(sh,{depth:0.16,bevelEnabled:false});ex.translate(0,0,-0.08);addGeo(pb,ex,gateM,"#1f3e8a");ex.dispose();
   const [bx,bz]=toW(0,0);// 아래 가장자리 강판 띠
   const g=sized(G_BOX,xb*2+0.2,0.22,0.5);addGeo(pb,g,new T.Matrix4().multiplyMatrices(gateM,mat(0,yb-0.1,0)),"#aeb3b8");g.dispose();}
-/* 삼각 연못: 교표 뒤(캠퍼스 쪽), 꼭짓점이 남쪽. 짙은 반사 수면, 잔물결, 석재 테두리 */
-const POND=[[-4.3,16.9],[4.3,16.9],[0,23.7]];
-{const W=POND.map(([lx,lz])=>toW(lx,lz));const y=Math.max(...W.map(p=>deckY(p[0],p[1])));
-  const wb=Buf();for(const v of [W[0],W[2],W[1]]){wb.p.push(v[0],y+0.06,v[1]);wb.n.push(0,1,0);wb.u.push((v[0]-GATE[0])/3,(v[1]-GATE[1])/3);}
+// 사진에 보이는 바닥과 같은 높이의 화강석과 배수 홈을 소품에 합친다.
+// 광장 판석은 안쪽을 미리 비워서 낮은 시선에서도 수면 위로 삐져나오지 않는다.
+{
+  const wb=Buf(),wetA=pondFront+.31,wetB=26.32,slot=.078;
+  function strip(a,b,l,r,L,R,tone){
+    const buf=tone?pb:wb;
+    if(tone)CC.set(tone);
+    for(const [u,v] of [[l,a],[L,b],[R,b],[l,a],[R,b],[r,a]]){
+      const [x,z]=toW(u,v);
+      buf.p.push(x,deckY(x,z)+.003,z);buf.n.push(0,1,0);
+      if(tone)buf.c.push(CC.r,CC.g,CC.b);else buf.u.push(u/3,v/3);
+    }
+  }
+  const row=(a,b,inset,c)=>{const w=pondHalf(a)-inset,W=pondHalf(b)-inset;strip(a,b,-w,w,-W,W,c);};
+  const sides=(a,b,lo,hi,c)=>{
+    const u=pondHalf(a),v=pondHalf(b);
+    strip(a,b,u-hi,u-lo,v-hi,v-lo,c);strip(a,b,lo-u,hi-u,lo-v,hi-v,c);
+  };
+  const rail="#48525c",edge="#9ea5a7",grit="#878b8c";
+  row(pondFront,pondFront+slot,0,rail);
+  row(pondEnd-slot,pondEnd,0,rail);
+  for(let i=0;i<10;i++){
+    const at=k=>pondFront+slot+(pondEnd-pondFront-2*slot)*k/10;
+    const a=at(i),b=at(i+1);
+    sides(a,b,0,.017,edge);sides(a,b-.03,.017,slot,rail);
+    sides(b-.03,b,.017,slot,edge);
+  }
+  row(pondFront+slot,wetA,slot,grit);
+  for(let i=0;i<6;i++){
+    const a=wetA+(wetB-wetA)*i/6,b=wetA+(wetB-wetA)*(i+1)/6;
+    sides(a,b-.012,slot,.31,i%2?"#969998":"#909394");
+    sides(b-.012,b,slot,.31,rail);
+    row(a,b,.31,null);
+  }
+  // 삼각형의 좁은 끝은 물을 담지 않는 돌이다.
+  const tail=pondEnd-slot;
+  for(let i=0;i<3;i++){
+    const a=wetB+(tail-wetB)*i/3,b=wetB+(tail-wetB)*(i+1)/3;
+    row(a,a+.012,slot,rail);
+    row(a+.012,b,slot,i===2?edge:grit);
+  }
+  // 정문 앞면에 반사광이 닿는 위치를 구한다. 별도 카메라나 반사 그림을 만들지 않는다.
+  mWater.customProgramCacheKey=()=>"gplaza-pond";
+  mWater.onBeforeCompile=sh=>{
+    sh.uniforms.uPondNight=gateUplightU.uNight;
+    sh.vertexShader="varying vec3 vPool;\n"+sh.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\nvPool=(modelMatrix*vec4(transformed,1.)).xyz;");
+    sh.fragmentShader="varying vec3 vPool;uniform float uPondNight;\n"+sh.fragmentShader.replace("#include <opaque_fragment>",`
+      {
+        mat2 axis=mat2(${EX},${NX},${EZ},${NZ});
+        vec2 uvM=axis*(vPool.xz-vec2(${GATE[0]},${GATE[1]}));
+        vec3 look=vPool-cameraPosition;
+        vec3 up=inverseTransformDirection(normal,viewMatrix);
+        vec3 ray=reflect(look,normalize(vec3(up.x*.28,1.,up.z*.28)));
+        vec2 dir=axis*ray.xz;
+        float grazing=1.-clamp(abs(normalize(look).y),0.,1.);
+        vec3 reflection=vec3(.19,.32,.46);
+        if(dir.y<-.05){
+          float t=(uvM.y-${(DEP*.5).toFixed(3)})/(-dir.y);
+          vec2 hit=vec2(uvM.x+dir.x*t,vPool.y-${Y0.toFixed(3)}+ray.y*t);
+          float roof=(${OUTF.toFixed(3)}-abs(hit.x))*${K};
+          float inside=roof-${(K*HW).toFixed(4)};
+          float beam=min(min(roof-hit.y,hit.y-inside),hit.y);
+          float panel=min(inside-hit.y,hit.y-4.8);
+          reflection=mix(reflection,vec3(.04,.09,.23),smoothstep(-.09,.09,panel));
+          reflection=mix(reflection,vec3(.88,.89,.89),smoothstep(-.09,.09,beam));
+        }
+        float sheen=.025+.76*grazing*grazing*grazing;
+        vec2 joints=abs(fract(vec2(uvM.x,uvM.y-${wetA.toFixed(3)})/1.18+.5)-.5);
+        float stone=smoothstep(.001,.008,min(joints.x,joints.y));
+        outgoingLight=mix(outgoingLight*(.57+.43*stone),reflection*(1.-.91*uPondNight),sheen);
+      }
+      #include <opaque_fragment>`);
+  };
   const wm=new T.Mesh(bufGeo(wb),mWater);wm.name="gplaza-pond";wm.receiveShadow=true;let lastT=performance.now();
   wm.onBeforeRender=()=>{const n=performance.now(),dt=Math.min(0.1,(n-lastT)/1000);lastT=n;RIP.offset.x+=dt*0.012;RIP.offset.y+=dt*0.007;};root.add(wm);API.pond=wm;
-  for(let i=0;i<3;i++){const a=W[i],c=W[(i+1)%3],L=Math.hypot(c[0]-a[0],c[1]-a[1]);// 테두리: 수면을 둘러싼 밝은 화강석
-    const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2,[gx,gz]=toW(0,19.2);const ox=gx-mx,oz=gz-mz,ol=Math.hypot(ox,oz)||1;
-    box(pb,"#cfcbc2",mx-ox/ol*0.2,y+0.09,mz-oz/ol*0.2,L+0.9,0.2,0.5,Math.atan2(c[0]-a[0],c[1]-a[1])+Math.PI/2);
-    box(pb,"#5f6468",mx+ox/ol*0.06,y+0.02,mz+oz/ol*0.06,L,0.08,0.14,Math.atan2(c[0]-a[0],c[1]-a[1])+Math.PI/2);}}
+}
 /* 2022 정문 광장 리뉴얼 상징 '지식인 의자' (샤 앞 북쪽 포토존 석조 의자) + 샤 바닥 매립 업라이트 조명 (추가 그리기 호출 0) */
 {const [cx,cz]=toW(0,-11.2);if(inDeck(cx,cz,0.6)){const cy=deckY(cx,cz);
   // 화강석 낮은 기단(2단) + 대리석/화강석 조각 의자(북쪽을 향해 앉아 뒤로 '샤'가 프레임되는 포토존)
@@ -927,7 +1002,7 @@ if(roadPts.length>3){
   const em=new T.Mesh(bufGeo(eb),mEmb);em.name="gplaza-emblem";em.renderOrder=3;em.receiveShadow=true;root.add(em);ST.mark=[+cx.toFixed(1),+cz.toFixed(1),EW];
   // 광장 사진에서 조형물 앞뒤의 큰 판석 구획은 보행 방향을 가로지른다.
   const local=GP.map(([x,z])=>[(x-GATE[0])*EX+(z-GATE[1])*EZ,(x-GATE[0])*NX+(z-GATE[1])*NZ]);
-  for(const v of [-23,-12,-4,5,29,41,53]){
+  for(const v of [-23,-12,-4,5,16.55,29,41,53]){
     const ends=[];
     for(let i=0;i<local.length;i++){
       const a=local[i],b=local[(i+1)%local.length];
@@ -939,7 +1014,7 @@ if(roadPts.length>3){
   // 다리 발치 바닥 틀(회색 선)
   for(const s of [-1,1]){const fx=s*FOOT;const c=[[fx-3.5,-3.5],[fx+3.5,-3.5],[fx+3.5,3.5+(s<0?1.2:0)],[fx-3.5,3.5+(s<0?1.2:0)],[fx-3.5,-3.5]].map(([a,b2])=>toW(a,b2));stripe(db,c,0.12,0,(x,z)=>deckY(x,z)+0.012);}
   // 월계수 잎: 교표에서 바깥으로 뻗어 흩날림(가까울수록 촘촘, 멀수록 듬성, 잎끝이 바깥을 향함)
-  const avoid=(lx,lz)=>(Math.abs(lx)<5.9&&lz>4.8&&lz<16.4)||(Math.abs(lx)<5.2&&lz>16&&lz<24.4)||(Math.abs(Math.abs(lx)-FOOT)<4.0&&lz>-3.8&&lz<5.0)||(lx<-5.5&&lx>-10.4&&lz>0&&lz<5.4)||(Math.abs(lx)<2.0&&lz>-13.2&&lz<-9.2);
+  const avoid=(lx,lz)=>(Math.abs(lx)<5.9&&lz>4.8&&lz<16.4)||(lz>pondFront-1&&lz<pondEnd+1&&Math.abs(lx)<pondHalf(lz)+1.05)||(Math.abs(Math.abs(lx)-FOOT)<4.0&&lz>-3.8&&lz<5.0)||(lx<-5.5&&lx>-10.4&&lz>0&&lz<5.4)||(Math.abs(lx)<2.0&&lz>-13.2&&lz<-9.2);
   const placed=[];let nl=0;
   for(let i=0;i<2200&&nl<170;i++){const th=rnd()*Math.PI*2,u=rnd();const r=6.2+46*Math.pow(u,2.1);// 가까운 쪽에 몰림
     const lx=Math.cos(th)*r,lz=EZc+Math.sin(th)*r*1.05;if(avoid(lx,lz))continue;const [x,z]=toW(lx,lz);if(!inDeck(x,z,1.4))continue;if(edgeDist(x,z,GP)<3.4&&x>-226)continue;

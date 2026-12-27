@@ -81,7 +81,8 @@ for(const compact of [false,true]){
   }
   const route=D.r[796].p;
   const gross=.5*Math.abs(route.slice(1).reduce((r,[x,z],i)=>r+route[i][0]*z-x*route[i][1],0));
-  assert(min>0&&Math.abs(gross-area-85.30)<.024,JSON.stringify({area,gross,min}));
+  const inset=(3.12+.14)*(28.52-16.95);
+  assert(min>0&&Math.abs(gross-area-85.30-inset)<.024,JSON.stringify({area,gross,min}));
   assert(gate.stats.deckTris<7000);
   console.log("deck",gate.stats.deckTris,"coverage",area,"gross",gross);
   for(let i=0;i<64;i++){
@@ -162,7 +163,25 @@ for(const compact of [false,true]){
   assert(count>1900&&err<.022&&floating<.032,JSON.stringify({count,err,floating}));
   console.log("tree court",count,"max offset",err,"step",floating);
   assert(gate.stats.leaves>=150&&gate.stats.youngTrees>=4);
-  assert(gate.root.getObjectByName("gplaza-pond"));
+  // A recess between the emblem and the shuttle path, flush with the walking plane.
+  const pond=gate.root.getObjectByName("gplaza-pond");
+  assert(pond&&pond.geometry.attributes.position.count<=48);
+  const angle=Math.atan2(2.1,18),co=Math.cos(angle),si=Math.sin(angle);
+  let poolProbes=0;
+  for(let j=0;j<=48;j++){
+    const v=16.70+j*.253,half=3.12-(v-16.95)*2.98/(28.52-16.95);
+    for(const s of [-1,1])for(const d of [-.38,-.19,-.046,.046]){
+      const u=s*Math.max(.007,half+d),x=-230.2+u*co+v*si,z=-484.6-u*si+v*co;
+      const layer=hits(x,z,[pond,pavement,props]).filter(t=>t.point.y>17.95);
+      const paved=v<16.95||v>28.52||d>0;
+      const wet=!paved&&d<-.31&&v>17.26&&v<26.32;
+      assert.equal(layer.length,1,"no missing or overlapping stone at "+[u,v]);
+      assert.equal(layer[0].object.name,(paved?pavement:wet?pond:props).name,"surface "+[u,v]);
+      assert(Math.abs(layer[0].point.y-gate.walkHeight(x,z))<.012);
+      poolProbes++;
+    }
+  }
+  console.log("basin",poolProbes,"surface probes");
   assert(gate.root.getObjectByName("gplaza-emblem"));
   assert(gate.dims.outer===18);
   // From the plaza the opening starts at the slanted end of the wall.
