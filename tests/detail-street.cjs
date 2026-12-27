@@ -158,12 +158,13 @@ assert(!lots.API.isRoad,"keep traffic and navigation independent");
 {
   const stop=R.indexOf("  const pip=",end);assert(stop>end);
   const testLot=new Function("API","T","ar",
-    "const X0=-1e4,Z0=-1e4,X1=1e4,Z1=1e4,computerApron=null,gH=()=>0,LIFT=.05,AU=1,UP={},ASP={v(){},tri(){}};"+
+    "const D={a:[ar]},X0=-1e4,Z0=-1e4,X1=1e4,Z1=1e4,computerApron=null,gH=()=>0,LIFT=.05,AU=1,UP={},ASP={v(){},tri(){}};"+
     R.slice(p,stop)+"}\ndrawParking(ar);return API;");
   const campus=JSON.parse(read("campus.json"));
   const lot=campus.a.find(q=>q.t==="parking"&&q.p.some(([x,z])=>Math.hypot(x-159.2,z-869.9)<.01));
   assert(lot);
   const a=testLot({},T,lot);
+  assert(!a.extraAprons?.length,"the original map lot is already indexed");
   assert(!a.isParkingApron(163.764,864.988),"bench centre is outside");
   assert(a.isParkingApron(163.115,864.904),"bench leg overlaps the exact painted triangle");
 }

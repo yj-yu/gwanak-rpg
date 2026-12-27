@@ -2046,6 +2046,8 @@ function drawParking(ar,visualOnly=false,paintHeight){
   }
   for(const t of tris)sub(pts[t[0]],pts[t[1]],pts[t[2]],0);
   pavedLots.push({x0,z0,x1,z1,pts});
+  // Include supplemental parking polygons that the vegetation map doesn't have.
+  if(tris.length&&(visualOnly||!D.a.includes(ar)))(API.extraAprons??=[]).push(ar.p);
   const pip=(x,z)=>lotContains(pts,x,z);
   if(!visualOnly)for(let j=Math.floor(z0);j<=z1;j++)for(let i=Math.floor(x0);i<=x1;i++)if(pip(i+0.5,j+0.5)){const ii=Math.floor(i-X0),jj=Math.floor(j-Z0);if(ii>=0&&jj>=0&&ii<RW_&&jj<RH_)RAS[jj*RW_+ii]|=1;}
   // 주차 칸: 10m 넘는 변마다 안쪽으로 5m, 2.5m 간격

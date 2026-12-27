@@ -163,6 +163,7 @@ function* ground(){let n=0;const D=G.D;
   for(const [i,b] of G.B.entries()){into(BH,b.bb[0]-4,b.bb[1]-4,b.bb[2]+4,b.bb[3]+4,[b,i]);if(++n%120===0)yield;}
   for(const a of D.a){if(BAD.test(a.t))area(a.p,0);else if(LAWN.test(a.t))area(a.p,2);if(++n%60===0)yield;}
   try{for(const s of window.Landmarks?._dbg?.LMS||[])for(const [i,c] of (s.cull||[]).entries())if(c?.P){const lawn=s.id==="chongjang"&&!i;area(c.P,lawn?2:0);if(lawn)LIFT.push([box(c.P),c.P,.07]);}/* 총장잔디는 땅보다 7cm 높게 덮은 잔디라 풀도 그만큼 올린다 */}catch(e){}
+  for(const P of R.extraAprons||[])area(P,0);
   for(const P of window.__kitBlock||[])area(P,0);}
 let FORD=null;const LIFT=[],lift=(x,z)=>{for(const [q,P,h] of LIFT)if(x>q[0]&&x<q[2]&&z>q[1]&&z<q[3]&&pip(x,z,P))return h;return 0;},SH=new Map(),WET=new Set(),wk=(x,z)=>Math.floor(x)*131072+Math.floor(z);
 function ford(a,b,c,d,w){const ux=b[0]-a[0],uz=b[1]-a[1],vx=d[0]-c[0],vz=d[1]-c[1],q=ux*vz-uz*vx;if(Math.abs(q)<1e-6)return;const t=((c[0]-a[0])*vz-(c[1]-a[1])*vx)/q,s=((c[0]-a[0])*uz-(c[1]-a[1])*ux)/q;if(t<0||t>1||s<0||s>1)return;
@@ -179,13 +180,19 @@ function* trunks(o){const M=o.instanceMatrix,a=M.array,e=o.matrixWorld.elements,
   if(first&&n&&TRUNK.size>n)stale(x0,z0,x1,z1,"big");}
 const treed=(x,z,d)=>{for(let i=Math.floor(x-d);i<=Math.floor(x+d);i++)for(let j=Math.floor(z-d);j<=Math.floor(z+d);j++)if(TRUNK.has(i*131072+j)&&Math.hypot(i+.5-x,j+.5-z)<d+.3)return true;return false;};
 const inMap=(x,z)=>{const b=G.D.bounds;return x>b[0]&&x<b[2]&&z>b[1]&&z<b[3];};
+function areaAt(x,z){
+  let g=0;
+  const l=near(AH,x,z);
+  if(l)for(const [P,t] of l)if((!t||t>g)&&pip(x,z,P)){if(!t)return -1;g=t;}
+  return g;
+}
 // 0 심지 않는 곳, 1 숲, 2 잔디, 3 그 밖의 맨땅, 4 나무 밑 낙엽 바닥. pad 는 길과 보행로에서 뗄 거리
 function zone(x,z,pad){
   let l;if(inMap(x,z)){if(R.blocked(x,z,pad>.6?1:0))return 0;}else{const c=window.MountainTerrain?.landCover?.(x,z);if(c!==10&&c!==20)return 0;}
   if(l=near(PH,x,z))for(const [a,b,w] of l)if(segd(x,z,a,b)<w+pad)return 0;
   if(l=near(SH,x,z))for(const [a,b,w] of l)if(segd(x,z,a,b)<w+pad*.5)return 0;
   if(WET.size&&WET.has(wk(x,z)))return 0;
-  let g=0;if(l=near(AH,x,z))for(const [P,t] of l)if((!t||t>g)&&pip(x,z,P)){if(!t)return 0;g=t;}
+  const g=areaAt(x,z);if(g<0)return 0;
   if(!inMap(x,z))return 1;const F=window.Forest?.densAt;if(!F)return g||3;if(F(x,z)>.45)return 1;if(g)return g;
   // 숲속 길과 개울 둘레는 forest.js 가 나무를 비워 둔 곳이라 숲 값이 낮다. 둘레가 숲이면 숲 바닥으로 본다
   return F(x+7,z)>.45||F(x-7,z)>.45||F(x,z+7)>.45||F(x,z-7)>.45?1:3;}
@@ -245,9 +252,9 @@ function small(c,x,z,r,nearRoad){
 function* feet(c,x0,z0,x1,z1){const seen=new Set();
   for(let i=Math.floor(x0/HC);i<=Math.floor((x1-.01)/HC);i++)for(let j=Math.floor(z0/HC);j<=Math.floor((z1-.01)/HC);j++)for(const [b,bi] of BH.get(hk(i,j))||[]){if(seen.has(bi)||b.collapsed)continue;seen.add(bi);
     for(let e=0,f=b.p.length-1;e<b.p.length;f=e++){const A=b.p[f],B=b.p[e],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<1.6||Math.max(A[0],B[0])<x0||Math.min(A[0],B[0])>x1||Math.max(A[1],B[1])<z0||Math.min(A[1],B[1])>z1)continue;const ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L;let nx=uz,nz=-ux;if(pip((A[0]+B[0])/2+nx*.2,(A[1]+B[1])/2+nz*.2,b.p)){nx=-nx;nz=-nz;}
-      for(let s=.7,k=0;s<L-.5;s+=.92,k++){const x=A[0]+ux*s+nx*.10,z=A[1]+uz*s+nz*.10;if(x<x0||x>=x1||z<z0||z>=z1)continue;const r=dice(bi,e*512+k,41);if(r()>.20)continue;if(!zone(x+nx*.45,z+nz*.45,.2)||R.blocked(x,z,0)||doorNear(b,x,z))continue;
+      for(let s=.7,k=0;s<L-.5;s+=.92,k++){const x=A[0]+ux*s+nx*.10,z=A[1]+uz*s+nz*.10;if(x<x0||x>=x1||z<z0||z>=z1)continue;const r=dice(bi,e*512+k,41);if(r()>.20)continue;if(!zone(x+nx*.45,z+nz*.45,.2)||R.blocked(x,z,0)||areaAt(x,z)<0||doorNear(b,x,z))continue;
         c.put("green","foot-weed",x,gy(x,z)-.02,z,{yaw:Math.atan2(nx,nz),s:[.7+.5*r(),.55+.55*r(),.8],c:leafC(GREENS,r(),r(),.95),far:Q.small*FK*(.6+.4*r())});
-        if(season>1&&r()<.5){const X=x+nx*.14,Z=z+nz*.14;
+        if(season>1&&r()<.5){const X=x+nx*.14,Z=z+nz*.14;if(areaAt(X,Z)<0)continue;
           c.put("green","leaf-row",X,gy(X,Z)+.004,Z,{yaw:Math.atan2(nx,nz),s:.7+.4*r(),c:leafC(LEAFY,r(),r()),far:Q.small*FK*.8});}}
       yield;}}}
 const doorNear=(b,x,z)=>{const d=b.door!=null&&G.NODES[b.door];return d&&Math.hypot(d[0]-x,d[1]-z)<4.5;};
