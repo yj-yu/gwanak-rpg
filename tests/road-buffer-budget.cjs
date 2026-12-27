@@ -5,19 +5,22 @@ const assert=require("node:assert/strict"),fs=require("node:fs");
 const campus=require("./_campus.cjs");
 const source=fs.readFileSync(require.resolve("../roads.js"),"utf8");
 // Count work between scheduling opportunities, not elapsed time on this machine.
-const probe="const roadSteps=window.roadSteps={height:0,max:0,all:0,bands:0,maxBands:0,pairs:0,precise:0};\n"+source
+const probe="const roadSteps=window.roadSteps={height:0,max:0,all:0,bands:0,maxBands:0,pairs:0,precise:0,solved:0,maxSolved:0};\n"+source
   .replace("const upper=[],lower=[];", "const upper=[],lower=[];let checks301=0;")
   .replace("const rx=x-seg.a.x","checks301++;const rx=x-seg.a.x")
   .replace("terrace={sub,i0",`window.bank301={checks:checks301,full:(upper.length+lower.length)*levels.length,levels};
     terrace={sub,i0`)
   .replace("if(ex*ex+ez*ez>reach2)","roadSteps.pairs++;if(ex*ex+ez*ez>reach2)")
   .replace("const off=Math.hypot(ex,ez);","roadSteps.precise++;const off=Math.hypot(ex,ez);")
+  .replace("function solve(c,amount){","function solve(c,amount){roadSteps.solved++;")
   .replace("addBand(A.x,","roadSteps.bands++;addBand(A.x,")
   .replace("function gH(x,z){","function gH(x,z){roadSteps.height++;")
   .replace("function gH0(x,z){","function gH0(x,z){roadSteps.height++;")
   .replace("part=work.next();",`part=work.next();
     roadSteps.maxBands=Math.max(roadSteps.maxBands,roadSteps.bands);
     roadSteps.bands=0;
+    roadSteps.maxSolved=Math.max(roadSteps.maxSolved,roadSteps.solved);
+    roadSteps.solved=0;
     roadSteps.all+=roadSteps.height;
     roadSteps.max=Math.max(roadSteps.max,roadSteps.height);
     roadSteps.height=0;`)
@@ -48,6 +51,7 @@ const probe="const roadSteps=window.roadSteps={height:0,max:0,all:0,bands:0,maxB
     "height samples between yields: "+w.roadSteps.max);
   assert(w.roadSteps.maxBands>0&&w.roadSteps.maxBands<=24,"road segment batches");
   assert(w.roadSteps.precise>0&&w.roadSteps.precise<w.roadSteps.pairs/2,"distant cross slopes");
+  assert(w.roadSteps.maxSolved>0&&w.roadSteps.maxSolved<=512,"cross slope iterations");
   const bank=w.bank301;
   assert(bank.checks>0&&bank.checks<bank.full/5,"301: full search over both road axes");
   assert(bank.levels.length>10000&&bank.levels.every(Number.isFinite),"301: missing terrain");

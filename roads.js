@@ -1234,19 +1234,32 @@ function* settleCrossfalls(){
       previous=now;
     }
   }
+  const clampTo=(x,lo,hi)=>{const cap=x>hi?hi:x;return cap<lo?lo:cap;};
   function solve(c,amount){
-    let d=c.offset;for(const [v,w] of c.terms)d+=v.h*w;
-    const error=d-Math.max(-c.limit,Math.min(c.limit,d));
-    if(Math.abs(error)<.002)return;
-    const move=Math.max(-.25,Math.min(.25,error*amount/c.norm));
-    for(const [v,w] of c.terms)v.h=Math.max(v.original-2.3,Math.min(v.original+2.3,v.h-move*w));
+    const terms=c.terms;
+    let d=c.offset;
+    for(let i=0;i<terms.length;i++)d+=terms[i][0].h*terms[i][1];
+    const error=d-clampTo(d,-c.limit,c.limit);
+    if(error>-.002&&error<.002)return;
+    const move=clampTo(error*amount/c.norm,-.25,.25);
+    for(let i=0;i<terms.length;i++){
+      const v=terms[i][0];
+      v.h=clampTo(v.h-move*terms[i][1],v.original-2.3,v.original+2.3);
+    }
+  }
+  // Each pass depends on the previous solution. Only yield control between
+  // blocks, preserving both the traversal direction and the final publication.
+  function* adjust(list,amount){
+    for(let i=0;i<list.length;i++){
+      if(i%512===0)yield;
+      solve(list[i],amount);
+    }
   }
   for(let n=0;n<24;n++){
-    yield;
-    for(const c of constraints)solve(c,.72);
-    for(const c of fixedAxes)solve(c,.5);
-    for(const c of carriageways)solve(c,.98);
-    for(const c of sidewalks)solve(c,.98);
+    yield* adjust(constraints,.72);
+    yield* adjust(fixedAxes,.5);
+    yield* adjust(carriageways,.98);
+    yield* adjust(sidewalks,.98);
     constraints.reverse();
   }
   for(const v of vertices.values())if(v.h!==v.original)for(const [levels,index] of v.stores)levels[index]=v.h;
