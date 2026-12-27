@@ -57,15 +57,20 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
           gl.readPixels(40,150,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels,4);
           return Array.from(pixels);
         };
+        const spare=document.createElement("canvas");
+        spare.width=512;spare.height=384;
+        const brush=spare.getContext("2d");
+        brush.fillStyle="#78485d";brush.fillRect(0,0,512,384);
+        brush.translate(2,7);
         const before=paint(),until=performance.now()+12000;
         while(enabled&&!MemDiet.stats().vault.ready&&performance.now()<until)await frame();
         MemDiet.adopt(geom,{survey(){throw Error("retired geometry buffer");}});
-        const until2=performance.now()+9500;
-        while(enabled&&(!MemDiet.slim(a)||!MemDiet._.held.has(canvas))&&performance.now()<until2)await frame();
-        if(!enabled)await new Promise(done=>setTimeout(done,3100));
+        const until2=performance.now()+14000;
+        while(enabled&&(!MemDiet.slim(a)||!MemDiet._.held.has(canvas)||!MemDiet._.held.has(spare))&&performance.now()<until2)await frame();
+        if(!enabled)await new Promise(done=>setTimeout(done,7300));
         const start=MemDiet.stats(),safe=MemDiet.restores,held=MemDiet._.held.has(canvas);
         const slim=MemDiet._.slim.get(a);
-        const info={safe,held,slim:!!slim,saved:0,before,maxBytes:window.__size,vault:start.vault};
+        const info={safe,held,sketch:MemDiet._.held.has(spare),packed:start.pack?.kind,slim:!!slim,saved:0,before,maxBytes:window.__size,vault:start.vault};
         if(!safe||enabled&&(!held||!slim))return info;
         if(slim)slim.ref={deref:()=>undefined};
         const ext=gl.getExtension("WEBGL_lose_context");
@@ -77,7 +82,8 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
         });
         await new Promise(done=>setTimeout(done,1660));
         const after=paint(),pix=ctx.getImageData(2,425,1,1).data;
-        return {...info,after,tex:pix[2],vertex:[a.array[2],a.array[134763],a.array[360079]],saved:window.__saved,
+        const point=brush.getImageData(387,340,1,1);
+        return {...info,after,spare:Array.from(point.data),shift:brush.getTransform().f,tex:pix[2],vertex:[a.array[2],a.array[134763],a.array[360079]],saved:window.__saved,
           gl:gl.getError(),lost:window.__gwCtxLost,end:MemDiet.stats().vault};
       },disk);
       console.log(JSON.stringify({disk,check,pages,errors:errors.slice(0,3)}));
@@ -85,8 +91,9 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
       if(disk){
         assert(check.held&&check.slim);
         assert(check.maxBytes>0&&check.maxBytes<=524288);
-        assert(check.end.back>=2);
+        assert(check.end.back>=(check.sketch?3:2));
       }
+      assert.deepEqual(check.spare,[120,72,93,255]);assert.equal(check.shift,7);
       assert.notEqual(check.before[2],check.before[6]);assert.deepEqual(check.after,check.before);
       assert.deepEqual(check.vertex,[1.5,21,.25]);assert.equal(check.tex,150);
       assert.equal(check.end.bad,0);assert.equal(check.saved,1);assert.equal(check.lost,false);

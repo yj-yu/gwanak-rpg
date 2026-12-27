@@ -78,30 +78,64 @@ const trap=(proto,find,skip)=>{const o=Object.create(proto);for(const k of Objec
   if(d.get||d.set)Object.defineProperty(o,k,{configurable:true,get(){thaw(find(this),k);return d.get.call(this);},set(v){thaw(find(this),k);d.set?.call(this,v);}});
   else if(typeof d.value==="function")Object.defineProperty(o,k,{configurable:true,writable:true,value:function(...a){thaw(find(this),k);return proto[k].apply(this,a);}});}return o;};
 const canvasOf=Object.getOwnPropertyDescriptor(XP,"canvas").get,XT=trap(XP,x=>canvasOf.call(x),["constructor","canvas"]),CT=trap(CP,c=>c,["constructor","width","height"]);
-for(const k of ["width","height"]){const d=Object.getOwnPropertyDescriptor(CP,k);Object.defineProperty(CT,k,{configurable:true,get(){return held.get(this)[k[0]];},set(v){thaw(this,k);d.set.call(this,v);}});}
+for(const k of ["width","height"]){const d=Object.getOwnPropertyDescriptor(CP,k);Object.defineProperty(CT,k,{configurable:true,get(){return held.get(this)?.[k[0]]??d.get.call(this);},set(v){thaw(this,k);d.set.call(this,v);}});}
 for(const [P,k] of [[XP,"drawImage"],[XP,"createPattern"],[window.OffscreenCanvasRenderingContext2D?.prototype,"drawImage"],[window,"createImageBitmap"]]){const o=P&&P[k];if(o)P[k]=function(s,...a){if(held.size&&held.has(s))thaw(s,k);return o.call(this,s,...a);};}
 {const ap=Node.prototype.appendChild,ib=Node.prototype.insertBefore,ea=Element.prototype.append;const see=c=>{if(held.size&&held.has(c))thaw(c,"attach");return c;};Node.prototype.appendChild=function(c){return ap.call(this,see(c));};Node.prototype.insertBefore=function(c,b){return ib.call(this,see(c),b);};Element.prototype.append=function(...a){a.forEach(see);return ea.apply(this,a);};}
+// The finalizer must never capture the canvas or its 2D context.
+const releaseCanvas=(ref,drop)=>()=>{pics.delete(ref);drop();};
 function freeze(c,b){
   const x=ctxOf.get(c);if(!x||c.isConnected||held.has(c)||c.width*c.height<4096)return false;
   const h={c:new WeakRef(c),key:b.key,w:c.width,h:c.height,b,x,st:{},m:x.getTransform(),drop:hold(backT,b.tex)};for(const k of KEEP)h.st[k]=x[k];
-  {const d=h.drop;reg?.register(x,()=>d());}c.width=c.height=1;held.set(c,h);pics.add(h.c);Object.setPrototypeOf(x,XT);Object.setPrototypeOf(c,CT);ST.canvas+=h.w*h.h*4;return true;}
+  h.drop=releaseCanvas(h.c,h.drop);reg?.register(x,h.drop,h.c);c.width=c.height=1;held.set(c,h);pics.add(h.c);Object.setPrototypeOf(x,XT);Object.setPrototypeOf(c,CT);ST.canvas+=h.w*h.h*4;return true;}
 /* 어느 텍스처의 원본도 아닌 캔버스(휴대폰이 줄인 사본만 올리고 남은 원본, 다 옮겨 그린 밑그림): 그림칩에 압축해 두고 비운다 */
 let ci=0,coldBusy=0;
 function cold(){
-  if(coldBusy>=(fast?6:1)||!packOK||packing&&!fast||packing>14||!cans.length)return;let e=null,c=null;
-  for(let k=0;k<80&&cans.length;k++){const i=ci++%cans.length,x=cans[i],o=x.r.deref();if(!o||x.n>1){cans.splice(i,1);continue;}
-    if(held.has(o)||o.isConnected||o.__keep2d||now()-x.at<(fast||LEAN?6000:20000)||o.width*o.height<65536||Math.max(o.width,o.height)>4096)continue;
-    if(srcOf.has(o)){const t=srcOf.get(o).deref();if(t&&t.source.data===o)continue;}e=x;c=o;break;}
-  if(!c)return;
-  coldBusy++;e.n++;const w=c.width,h=c.height,x=ctxOf.get(c),tex=gl.createTexture(),n=1;
-  guarded(()=>{gl.activeTexture(0x84C0);gl.bindTexture(0x0DE1,tex);gl.bindBuffer(0x88EC,null);gl.pixelStorei(0x9240,false);gl.pixelStorei(0x9241,false);gl.pixelStorei(0x0CF5,4);gl.texImage2D(0x0DE1,0,0x8058,0x1908,0x1401,c);gl.texParameteri(0x0DE1,0x2801,0x2601);gl.texParameteri(0x0DE1,0x2800,0x2601);gl.texParameteri(0x0DE1,0x2802,0x812F);gl.texParameteri(0x0DE1,0x2803,0x812F);});
-  const a={t:0x0DE1,n,f:0x8058,w,h,d:1};// 먼저 비우고(그사이 누가 그리면 되살아난다) 뒤에서 압축한다
-  if(!freeze(c,{tex,a,flip:false,rec:{hot:0,n:0}})){coldBusy--;return gl.deleteTexture(tex);}
-  const h0=held.get(c),drop=h0.drop;h0.drop=()=>{drop();gl.deleteTexture(tex);e.at=now();};if(reg)reg.register(h0.x,()=>gl.deleteTexture(tex));ST.cold=(ST.cold||0)+1;
-  packing++;TexPack.pack({tex,target:0x0DE1,w,h,levels:1,srgb:false,alive:()=>held.get(c)===h0}).then(()=>{packing--;coldBusy--;});}
+  if(!V.db||V.readOnly||coldBusy>=(fast&&!TIGHT?6:1)||TIGHT&&V.picture||!packOK||packing&&!fast||packing>14||!cans.length)return;
+  for(let k=0;k<80&&cans.length;k++){
+    const i=ci++%cans.length,e=cans[i],c=e.r.deref();
+    if(!c||e.n>1){cans.splice(i,1);continue;}
+    if(held.has(c)||watching.has(c)||c.isConnected||c.__keep2d||now()-e.at<(fast||LEAN?6000:20000))continue;
+    const area=c.width*c.height;
+    if(area<65536||Math.max(c.width,c.height)>4096||TIGHT&&(area>1048576||!still()&&area>262144))continue;
+    if(srcOf.get(c)?.deref()?.source.data===c)continue;
+    coldBusy++;e.n++;e.at=now();
+    cool(c,e).catch(err=>{V.err=String(err);}).finally(()=>{coldBusy--;});
+    return;
+  }
+}
+async function cool(c,e){
+  // A standalone sketch has no Three texture to recreate it after a loss.
+  const w=c.width,h=c.height,a={t:0x0DE1,n:1,f:0x8058,w,h,d:1},device=resident;
+  const current=()=>device===resident&&!filling&&!gl.isContextLost()&&!c.isConnected&&!c.__keep2d&&
+    c.width===w&&c.height===h&&!held.has(c)&&srcOf.get(c)?.deref()?.source.data!==c;
+  V.picture=(V.picture||0)+1;
+  let key;
+  try{key=await savePicture(c,a,null,current);}finally{V.picture--;}
+  if(!key||!current())return;
+  const tex=gl.createTexture();if(!tex)return;
+  try{
+    guarded(()=>{gl.activeTexture(0x84C0);gl.bindTexture(0x0DE1,tex);gl.bindBuffer(0x88EC,null);gl.pixelStorei(0x9240,false);gl.pixelStorei(0x9241,false);gl.pixelStorei(0x0CF5,4);gl.texImage2D(0x0DE1,0,0x8058,0x1908,0x1401,c);gl.texParameteri(0x0DE1,0x2801,0x2601);gl.texParameteri(0x0DE1,0x2800,0x2601);gl.texParameteri(0x0DE1,0x2802,0x812F);gl.texParameteri(0x0DE1,0x2803,0x812F);});
+    if(!freeze(c,{tex,a,flip:false,rec:e,key}))return;
+  }finally{
+    // hold(backT) defers this deletion until thaw or garbage collection.
+    gl.deleteTexture(tex);
+  }
+  const h0=held.get(c);ST.cold=(ST.cold||0)+1;
+  packing++;
+  try{await TexPack.pack({tex,target:0x0DE1,w,h,levels:1,srgb:false,alive:()=>held.get(c)===h0});}
+  finally{packing--;}
+}
 let pixAt=-1e3;const srcOf=new WeakMap(),pics=new Set(),lazies=new Set();// 놓아 준 캔버스, 놓아 준 그림과 자료(되살릴 때 훑는다)
+// Cancel a pending snapshot on a draw or resize, before it can become stale.
+const watching=new WeakMap();
+function unwatch(c){
+  const watch=watching.get(c);
+  if(!watch||watch.changed)return;
+  watch.changed=true;Object.setPrototypeOf(c,CP);Object.setPrototypeOf(watch.ctx,XP);
+}
 function thaw(c,why){
-  const h=held.get(c);if(!h||!h.back&&(filling||gl.isContextLost()))return;held.delete(c);Object.setPrototypeOf(c,CP);Object.setPrototypeOf(h.x,XP);ST.canvas-=h.w*h.h*4;ST.thaw++;note("canvas "+why);
+  if(watching.has(c)){unwatch(c);return;}
+  const h=held.get(c);if(!h||!h.back&&(filling||gl.isContextLost()))return;reg?.unregister(h.c);held.delete(c);Object.setPrototypeOf(c,CP);Object.setPrototypeOf(h.x,XP);ST.canvas-=h.w*h.h*4;ST.thaw++;note("canvas "+why);
   const x=h.x;c.width=h.w;c.height=h.h;
   try{const d=h.back?new ImageData(new Uint8ClampedArray(h.back.buffer),h.w,h.h):imageData(h.b);h.back=null;if(d.width===h.w&&d.height===h.h)x.putImageData(d,0,0);else{const t=document.createElement("canvas");t.width=d.width;t.height=d.height;t.getContext("2d").putImageData(d,0,0);x.drawImage(t,0,0,h.w,h.h);t.width=0;}}catch(e){console.warn("[mem-diet] 캔버스",e);}
   for(const k in h.st)try{x[k]=h.st[k];}catch(e){}x.setTransform(h.m);h.drop();const r=h.b.rec;r.hot=(r.hot||0)+1;r.at=now();r.done=false;}
@@ -164,13 +198,16 @@ function letGo(r,t,tex,a){
 // Copy rows as the storage transaction can accept them. In particular, don't
 // allocate a second full source image when taking a backup on a phone.
 async function savePicture(d,a,pixels,current){
-  let ctx,copy,w;
+  let ctx,copy,w,watch;
   try{
     let size=pixels?.byteLength,step=VAULT_LIMIT;
     if(!pixels?.buffer){
       if(d instanceof HTMLCanvasElement){
         if(d.isConnected||held.has(d)||d.width*d.height<4096||!ctxOf.has(d))return;
         ctx=ctxOf.get(d);w=d.width;size=w*d.height*4;
+        if(watching.has(d)||Object.getPrototypeOf(d)!==CP||Object.getPrototypeOf(ctx)!==XP||
+           !Object.isExtensible(d)||!Object.isExtensible(ctx))return;
+        watch={ctx,changed:false};watching.set(d,watch);Object.setPrototypeOf(ctx,XT);Object.setPrototypeOf(d,CT);
       }else{
         if(!((d.naturalWidth||d.width)*(d.naturalHeight||d.height)>=4096)||d instanceof HTMLVideoElement)return;
         copy=document.createElement("canvas");copy.width=a.w;copy.height=a.h;
@@ -181,9 +218,9 @@ async function savePicture(d,a,pixels,current){
     }
     const name=SID+"/t"+(++V.n),key=size<=step?name:{base:name,n:size,K:ctx?Uint8ClampedArray:pixels.constructor};
     for(let i=0,at=0;at<size;at+=step,i++){
-      if(V.readOnly||!V.db||!current())return;
+      if(V.readOnly||!V.db||watch?.changed||!current())return;
       const end=Math.min(at+step,size);
-      const bytes=ctx?ctx.getImageData(0,at/(4*w),w,(end-at)/(4*w)).data:
+      const bytes=ctx?XP.getImageData.call(ctx,0,at/(4*w),w,(end-at)/(4*w)).data:
         at===0&&end===pixels.buffer.byteLength?pixels:pixels.slice(at,end);
       try{
         await new Promise((resolve,reject)=>{
@@ -193,8 +230,9 @@ async function savePicture(d,a,pixels,current){
         });
       }catch(e){stopWrites(e);return;}
     }
+    if(watch?.changed)return;
     V.bytes+=size;return key;
-  }finally{if(copy)copy.width=0;}
+  }finally{if(watch){unwatch(d);watching.delete(d);}if(copy)copy.width=0;}
 }
 function drop1(r,t,tex,a,key){// 올라간 그림의 원본을 놓는다
   const s=t.source,d=s.data;if(!live(d)||Array.isArray(d)||r.busy||(r.hot||0)>2||(r.n>4))return;
