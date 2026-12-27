@@ -182,7 +182,7 @@ API.profileOf=profileOf;
 let G=null,active=null; // active = { target, prof, origKind, origScale, origPos, origYaw, origRole, origOpt, origMeTag, origHaloCol, shell, chainCount, specialCd, reactCd, startedAt }
 let soulFx=null;        // { grp, p0, p1, t, dur, ring }
 let nearTarget=null;
-let sharedRingGeo=null,ringMats={},shadowTex=null,shadowGeo=null;
+let sharedRingGeo=null,ringMats={},shadowMat=null,shadowGeo=null;
 let tagPool=new Map();  // target -> { sprite, key, ring, shadow, emote, emoteT }
 let possessTag=null;
 let hudWrap=null,barEl=null,nearEl=null,flashEl=null,nearPrompt=null;
@@ -218,7 +218,7 @@ function ensureShared3D(){
     gr.addColorStop(0,"rgba(10,16,24,0.38)");gr.addColorStop(0.6,"rgba(10,16,24,0.14)");gr.addColorStop(1,"rgba(10,16,24,0)");
     g.fillStyle=gr;g.fillRect(0,0,64,64);
   }
-  shadowTex=new THREE.CanvasTexture(c);
+  shadowMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false});
   shadowGeo=new THREE.PlaneGeometry(1.25,1.25);
   shadowGeo.rotateX(-Math.PI/2);
 }
@@ -893,7 +893,7 @@ function updateNPCVisuals(rdt){
       if(!rec){
         const ring=new THREE.Mesh(sharedRingGeo,ringMats[prof.arch]||ringMats.fresh);
         ring.scale.setScalar(inv);ring.position.y=0.06*inv;
-        const shadow=new THREE.Mesh(shadowGeo,new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false}));
+        const shadow=new THREE.Mesh(shadowGeo,shadowMat);
         shadow.scale.setScalar(inv);shadow.position.y=0.04*inv;
         t.obj.add(ring,shadow);
         rec={sprite:null,key:"",ring,shadow,emote:null,emoteT:0};

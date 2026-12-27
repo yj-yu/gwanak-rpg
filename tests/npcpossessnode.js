@@ -207,6 +207,27 @@ ok("원래 몸 복귀 시 스케일(1), meTag, 고양이 원본, 위치 모두 �
   relOk&&!NP.isPossessing()&&pObj.scale.x===1&&meTag.visible&&CATS[0].obj.visible&&G.P.x===0&&G.P.z===0,
   {possessing:NP.isPossessing(),scale:pObj.scale.x,meTag:meTag.visible,pos:[G.P.x,G.P.z]});
 
+// Re-enter tag range several times. The plane and its shadow material are immutable.
+{
+  const mats=new Set(),meshes=new Set();
+  let time=4100;
+  for(let i=0;i<9;i++){
+    G.P.x=G.P.z=550;
+    for(let n=0;n<4;n++)rafCb(time+=100);
+    const targets=[...npcs,...CATS];
+    for(const t of targets)if(t.obj.children.some(o=>o.geometry instanceof THREE.PlaneGeometry))throw Error("shadow outside tag range");
+    G.P.x=G.P.z=0;
+    for(let n=0;n<4;n++)rafCb(time+=100);
+    for(const t of targets){
+      const shadows=t.obj.children.filter(o=>o.geometry instanceof THREE.PlaneGeometry);
+      if(shadows.length!==1)throw Error("expected one shadow per nearby target");
+      const o=shadows[0];meshes.add(o);mats.add(o.material);
+      if(!o.material.transparent||o.material.depthWrite||!o.material.map)throw Error("shadow settings changed");
+    }
+  }
+  ok("근처 인물과 고양이의 발밑 그림자 재질 공유",mats.size===1&&meshes.size===45,{materials:mats.size,planes:meshes.size});
+}
+
 // 8) 허브/속마음 UI 안전 실행
 NP.openHub("radar");NP.openHub("dex");NP.openHub("opt");
 ok("영혼 레이더 / 빙의 도감 / 설정 허브 열기 오류 없음",true);
