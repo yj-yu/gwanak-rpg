@@ -464,12 +464,30 @@ let pass=0;API.finish=()=>{if(!root||API.off)return true;if(jobs.length)return f
 Object.defineProperty(API,"pending",{get:()=>jobs.length});
 API.left=()=>{let out=0,dead=0;for(const r of meshes){if(!inScene(r.o))out++;if(r.dead)dead++;}let nv=0,live=0;for(const g of API.groups){nv+=g.nv||0;for(const it of g.items)if(!it.r.dead&&inScene(it.r.o))live+=it.nv||0;}return {sbOut:out,sbDead:dead,sbLive:Math.round(live/(nv||1)*100)};};// 점검용: 씬에서 빠졌는데 쥐고 있는 것, 묶음 가운데 아직 쓰는 비율(%)
 API.stats=()=>{let veiled=0;for(const r of meshes)if(r.on)veiled++;return {md:!!MD,groups:API.groups.filter(g=>g.ready).length,meshes:meshes.size,veiled,items:API.groups.reduce((a,g)=>a+g.items.length,0),vertices:API.groups.reduce((a,g)=>a+(g.nv||0),0),main:API.groups.reduce((a,g)=>a+g.main.n,0),shadow:API.groups.reduce((a,g)=>a+g.shade.n,0),busy:jobs.length};};
+// Three는 GPU를 복구할 때 새 버퍼 저장소를 쓰지만 예전 해제 함수는 계속 남는다.
+// 첫 그리기에서 비어 있는 인스턴스 하나로 이 렌더러의 함수 두 개만 식별한다.
+// 카메라나 다른 렌더러가 공유하는 자원에 가짜 dispose 이벤트를 보내지 않는다.
+let releaseGeometry,releaseInstances,probe,identify=true;
+function identifyReleases(){
+  identify=false;
+  const g=new T.BufferGeometry(),m=new T.MeshBasicMaterial({visible:false});
+  const o=probe=new T.InstancedMesh(g,m,0);
+  o.boundingSphere=new T.Sphere();o.frustumCulled=false;o.layers.enableAll();o.userData.noBatch=true;
+  root.add(o);
+  queueMicrotask(()=>{
+    if(probe!==o)return;
+    releaseGeometry=g._listeners?.dispose?.[0];
+    releaseInstances=o._listeners?.dispose?.[0];
+    root.remove(o);probe=null;
+    o.dispose();g.dispose();m.dispose();
+  });
+}
 function start(){
   G=window.__g;R=G?.renderer;if(!R||!G.scene||!G.camera)return false;if(!R.capabilities.isWebGL2){API.off=true;return true;}
   const connect=()=>{gl=R.getContext();MD=QS.get("batchmd")==="0"?null:gl.getExtension("WEBGL_multi_draw");};
   connect();G.camera.layers.__view=true;if(window.SceneRest&&!SceneRest.off){SceneRest.main=G.camera;SceneRest.before=(r,s)=>{if(s===G.scene)try{tick();}catch(e){if(!API.err){API.err=e;console.warn("[static-batch]",e);}}};}
   root=new T.Group();root.name="static-batches";root.matrixAutoUpdate=false;root.traverse=root.traverseVisible=()=>{};G.scene.add(root);
-  const before=G.scene.onBeforeRender;G.scene.onBeforeRender=function(r,s,c,t){before.call(this,r,s,c,t);if(c===G.camera&&!window.SceneRest?.before)try{tick();}catch(e){if(!API.err){API.err=e;console.warn("[static-batch]",e);}}};
+  const before=G.scene.onBeforeRender;G.scene.onBeforeRender=function(r,s,c,t){before.call(this,r,s,c,t);if(identify&&r===R&&!API.off)identifyReleases();if(c===G.camera&&!window.SceneRest?.before)try{tick();}catch(e){if(!API.err){API.err=e;console.warn("[static-batch]",e);}}};
   const quiet=()=>(document.getElementById("loading")?.hidden??true)&&!(window.BuildQueue?.nearPending(300)>0);let calm=0;
   setInterval(()=>{if(API.off||document.hidden)return;calm=quiet()?calm+1:0;if(calm>=2&&calm%4===2)API.scan();},1500);
   (function loop(){pump();requestAnimationFrame(loop);})();
@@ -478,18 +496,16 @@ function start(){
     API.off=true;gone=new WeakSet();sharedDue=false;pass=0;jobs.length=0;scanning=false;calm=0;trash.length=0;
     for(const r of meshes)veil(r,false);
     root.clear();groups.clear();meshes.clear();hooks.clear();API.groups=[];
-    // 원본을 새 화면에서 묶은 뒤 dispose하면 Three의 옛 버퍼 해제기도 뒤늦게 돈다.
-    // 끊긴 동안 GPU 등록만 정리한다. 아직 첫 검사 전인 물체도 복구 후 묶일 수 있다.
-    const released=new Set();
     G.scene.traverse(o=>{
       const g=o.geometry;
-      if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.userData.noBatch||!g?.isBufferGeometry||released.has(g))return;
-      released.add(g);g.dispose();
+      if(releaseGeometry&&g?.isBufferGeometry)g.removeEventListener("dispose",releaseGeometry);
+      if(releaseInstances&&o.isInstancedMesh)o.removeEventListener("dispose",releaseInstances);
     });
+    probe=releaseGeometry=releaseInstances=null;
     seen=new WeakMap();last=new WeakMap();members=new WeakSet();MD=null;
   });
   R.domElement.addEventListener("webglcontextrestored",()=>{
-    connect();API._at=0;API.off=false;
+    connect();identify=true;API._at=0;API.off=false;
   });
   return true;
 }
