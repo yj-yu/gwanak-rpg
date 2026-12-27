@@ -373,19 +373,24 @@ for(const st of STREAMS){const S=st.S;if(S.length<3)continue;const halfW=i=>0.7+
       for(const sd of [-1,1])rockAt(X.x+tx*sd*(len/2+0.2),X.z+tz*sd*(len/2+0.2),0.9,GREY(),0.35,0.8);}}}}
 
 /* 5) 이정표 */
-function drawSign(lines,bg){return atlas.draw(256,64,(g,x,y,w,h)=>{g.fillStyle=bg||"#5b3e27";g.fillRect(x,y,w,h);g.strokeStyle="rgba(255,240,210,0.6)";g.lineWidth=3;g.strokeRect(x+3,y+3,w-6,h-6);K.text(g,lines,x+6,y+4,w-12,h-8,{c:"#fff4dc"});});}
+const signFaces=new Map();
+function drawSign(text){
+  if(signFaces.has(text))return signFaces.get(text);
+  const uv=atlas.draw(256,64,(g,x,y,w,h)=>{g.fillStyle="#5b3e27";g.fillRect(x,y,w,h);g.strokeStyle="rgba(255,240,210,0.6)";g.lineWidth=3;g.strokeRect(x+3,y+3,w-6,h-6);K.text(g,[text],x+6,y+4,w-12,h-8,{c:"#fff4dc"});});
+  signFaces.set(text,uv);return uv;
+}
 function arrowBoard(P,x,y,z,dirx,dirz,uv,len){// 판: 로컬 +x 가 가리키는 방향, 끝을 뾰족하게
   const ry=Math.atan2(-dirz,dirx);M4.makeRotationY(ry);M4.setPosition(x+dirx*len/2,y,z+dirz*len/2);M4.scale(new T.Vector3(len,0.3,0.05));add(P,cube,M4,"#ffffff",uv);
   M4.makeRotationY(ry);M4.setPosition(x+dirx*(len+0.06),y,z+dirz*(len+0.06));add(P,arrow,M4,"#5b3e27");}
 let nSigns=0;const SIGNS=[];
 function signpost(x,z,up,down){const P=propsAt(x,z),y=gH(x,z);box(P,x,y+1.1,z,0.13,2.4,0.13,0,"#6b4a30");box(P,x,y+2.33,z,0.18,0.06,0.18,0,"#4a3220");
-  if(up)arrowBoard(P,x,y+2.0,z,up.dx,up.dz,drawSign([up.t]),1.25);if(down)arrowBoard(P,x,y+1.6,z,down.dx,down.dz,drawSign([down.t]),1.25);nSigns++;SIGNS.push([+x.toFixed(1),+z.toFixed(1)]);}
-for(const C of COURSES){const S=K.resample(C.chain,2);if(S.length<4)continue;const end=S[S.length-1];const upDir=gH(end.x,end.z)>gH(S[0].x,S[0].z)?1:-1;
+  if(up)arrowBoard(P,x,y+2.0,z,up.dx,up.dz,drawSign(up.t),1.25);if(down)arrowBoard(P,x,y+1.6,z,down.dx,down.dz,drawSign(down.t),1.25);nSigns++;SIGNS.push([+x.toFixed(1),+z.toFixed(1)]);}
+for(const C of COURSES){yield;const S=K.resample(C.chain,2);if(S.length<4)continue;const end=S[S.length-1];const upDir=gH(end.x,end.z)>gH(S[0].x,S[0].z)?1:-1;
   const topName=C.id==="C"?"자운암 능선":"연주대 방면";
   for(let i=0;i<S.length;i+=175){const s=S[Math.min(i,S.length-1)];const j=Math.min(S.length-1,i+3),k=Math.max(0,i-3);let tx=S[j].x-S[k].x,tz=S[j].z-S[k].z;const l=Math.hypot(tx,tz)||1;tx/=l;tz/=l;
     const off=1.9;const x=s.x-tz*off,z=s.z+tx*off;if(paved(x,z)||bld(x,z,0.5)||streamDist(x,z)<1.5)continue;
     const dist=upDir>0?s.s:(S[S.length-1].s-s.s);const ud={dx:tx*upDir,dz:tz*upDir},dd={dx:-tx*upDir,dz:-tz*upDir};
-    signpost(x,z,Object.assign(ud,{t:tr(topName)}),i===0?null:Object.assign(dd,{t:tr(C.start)+" "+(dist/1000).toFixed(1)+"km"}));}
+    signpost(x,z,Object.assign(ud,{t:tr(topName)}),i===0?null:Object.assign(dd,{t:tr(C.start)+" "+(dist/1000).toFixed(1)+"km"}));yield;}
   // 코스 시작 큰 안내판
   {const s=upDir>0?S[0]:S[S.length-1],n=upDir>0?S[3]:S[S.length-4];let tx=n.x-s.x,tz=n.z-s.z;const l=Math.hypot(tx,tz)||1;tx/=l;tz/=l;const x=s.x+tz*2.6,z=s.z-tx*2.6;
     if(!paved(x,z)&&!bld(x,z,0.5)){const P=propsAt(x,z),y=gH(x,z),face=Math.atan2(-tx,-tz);const uv=atlas.draw(300,170,(g,X,Y0,w,h)=>{g.fillStyle="#2f4a2a";g.fillRect(X,Y0,w,h);g.fillStyle="#7a5434";g.fillRect(X,Y0,w,40);
@@ -394,8 +399,9 @@ for(const C of COURSES){const S=K.resample(C.chain,2);if(S.length<4)continue;con
       M4.makeRotationY(ry);M4.setPosition(x,y+1.45,z);M4.scale(new T.Vector3(1.6,0.9,0.07));add(P,cube,M4,"#ffffff",uv);
       box(P,x,y+1.98,z,1.9,0.1,0.4,ry,"#4a3220");C.head=[+x.toFixed(1),+z.toFixed(1)];}}}
 // 스탬프 자리 말뚝
+yield;
 const stampSamples=LINES.map(line=>K.resample(line,2));
-const STAMPAT=[];for(const [name,re,fb] of STAMPS){const poi=(G.poiBy&&G.poiBy(re))||null;const c=poi?poi.c:fb;let best=null;for(const samples of stampSamples)for(const p of samples){const d=Math.hypot(p.x-c[0],p.z-c[1]);if(!best||d<best[0])best=[d,p];}
+const STAMPAT=[];for(const [name,re,fb] of STAMPS){yield;const poi=(G.poiBy&&G.poiBy(re))||null;const c=poi?poi.c:fb;let best=null;for(const samples of stampSamples)for(const p of samples){const d=Math.hypot(p.x-c[0],p.z-c[1]);if(!best||d<best[0])best=[d,p];}
   if(!best||best[0]>60)continue;const p=best[1];const x=p.x-p.tz*2.2,z=p.z+p.tx*2.2;if(paved(x,z))continue;const P=propsAt(x,z),y=gH(x,z);
   const uv=atlas.draw(220,90,(g,X,Y0,w,h)=>{g.fillStyle="#7a2f22";g.fillRect(X,Y0,w,h);g.strokeStyle="#f3d9a4";g.lineWidth=4;g.strokeRect(X+4,Y0+4,w-8,h-8);K.text(g,[tr(name),{t:tr("등산 스탬프"),k:0.45,w:"500",c:"#f3d9a4"}],X+6,Y0+6,w-12,h-12);});
   const ry=Math.atan2(p.tx,p.tz);box(P,x,y+0.7,z,0.16,1.4,0.16,0,"#5a3f2a");M4.makeRotationY(ry);M4.setPosition(x,y+1.45,z);M4.scale(new T.Vector3(0.9,0.38,0.06));add(P,cube,M4,"#ffffff",uv);
