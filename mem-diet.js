@@ -206,8 +206,10 @@ function letGo(r,t,tex,a){
   // out of space before the next ten frames, especially on the loading page.
   const gap=!rest&&area>65536?60:TIGHT&&rest?2:10;
   if(!rest&&area>262144||beat-pixAt<gap||TIGHT&&V.picture){r.done=false;return;}
+  const canvas=d instanceof HTMLCanvasElement;
+  if(canvas&&kept.has(d))return;
   const ver=t.version,device=resident,pixels=d.data,width=d.width,height=d.height;
-  const current=()=>device===resident&&!filling&&!gl.isContextLost()&&t.version===ver&&
+  const current=()=>device===resident&&!filling&&!gl.isContextLost()&&t.version===ver&&(!canvas||!kept.has(d))&&
     t.source.data===d&&pixels===d.data&&d.width===width&&d.height===height&&R.properties.get(t).__webglTexture===tex;
   // Skip immutable source types that drop1 would have to keep anyway.
   if(pixels?.buffer){
@@ -215,7 +217,7 @@ function letGo(r,t,tex,a){
     if(!ch||pixels.byteLength<32768||t.mipmaps?.length||pixels.length!==a.w*a.h*a.d*ch||
        !(pixels instanceof Uint8Array||pixels instanceof Uint8ClampedArray))return;
   }else if(a.f!==0x8058&&a.f!==0x8C43)return;
-  if(d instanceof HTMLCanvasElement){
+  if(canvas){
     if(d.isConnected||held.has(d)||!ctxOf.has(d))return;
     if(watching.has(d)){r.done=false;return;}
   }

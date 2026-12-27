@@ -37,9 +37,10 @@ const source = [
         const P={x:-730,z:1050,quests:[]}, B=D.b, npcs=[], buses=[], miniTrails=new Map();
         const camYaw=0, fallsMapWater=null, clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
         ${source}
-        return {P,B,npcs,buses,drawMini,mini,mc,tex,tc,groundTex,miniGround};
+        return {P,B,npcs,buses,drawMini,mini,mc,tex,tc,groundTex,miniGround,miniTile};
       `)({bounds,campus,b});
       const {P,B,npcs,buses,drawMini,mini,mc,tex,tc,groundTex} = fixture;
+      const kept=new WeakSet();window.MemDiet={keep:c=>kept.add(c)};
       tc.fillStyle='#81a36e';tc.fillRect(0,0,tex.width,tex.height);
       const wide=document.createElement('canvas');wide.width=1024;wide.height=128;
       const copy=new THREE.CanvasTexture(wide);
@@ -73,7 +74,7 @@ const source = [
       mini.hidden=true;P.z+=800;drawMini();
       const hidden=paints;
       mini.hidden=false;groundTex.needsUpdate=true;drawMini();drawMini();
-      return {hidden,shared:fixture.miniGround().c===tex,source:dims(tex),ground:dims(groundTex.image),wide:dims(wide),copy:dims(copy.image),
+      return {hidden,kept:kept.has(tex)&&fixture.miniTile.__keep2d,shared:fixture.miniGround().c===tex,source:dims(tex),ground:dims(groundTex.image),wide:dims(wide),copy:dims(copy.image),
         terrain,markers,walk,teleported,added,paints};
     },{source,bounds,campus,b});
     assert.deepEqual(result.source,[741,1024]);
@@ -88,6 +89,7 @@ const source = [
     assert.equal(result.hidden,5);
     assert.equal(result.paints,6);
     assert.equal(result.shared,true);
+    assert.equal(result.kept,true);
     console.log('Mobile terrain, texture sources, minimap cache and live markers passed.');
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

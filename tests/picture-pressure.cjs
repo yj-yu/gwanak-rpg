@@ -10,6 +10,8 @@ function fixture(){
   return new Function(`
     const TIGHT=true,filling=false,V={db:{},picture:0},live=x=>!!x,resident={},gl={isContextLost:()=>false};
     const R={properties:{get:t=>t}},held=new WeakSet(),watching=new WeakMap(),ctxOf=new WeakMap();
+    const API={};
+    ${src.slice(src.indexOf("const heap=[],kept="),src.indexOf("const again=new WeakSet()"))}
     class HTMLCanvasElement{}
     let beat=0,pixAt=-1000,moving=false,finish;
     const still=()=>!moving;
@@ -22,6 +24,14 @@ function fixture(){
     const drop1=()=>commits.push(beat);
     ${src.slice(i,j)}
     return {V,starts,commits,step(n,move=false){beat=n;moving=move;},
+      tile(timing){
+        const d=Object.assign(new HTMLCanvasElement(),{width:741,height:1024}),r={n:1,done:true},tex={};
+        ctxOf.set(d,{});
+        if(timing==="before")API.keep(d);
+        letGo(r,{source:{data:d},version:1,__webglTexture:tex},tex,{f:0x8058,w:d.width,h:d.height,d:1});
+        if(timing==="during")API.keep(d);
+        return r;
+      },
       submit(w=128,h=128,K=Uint8Array){
         const d={width:w,height:h,data:new K(w*h*4)},r={n:1,done:true},tex={};
         letGo(r,{source:{data:d},version:1,__webglTexture:tex},tex,{f:0x8058,w,h,d:1});
@@ -32,6 +42,10 @@ function fixture(){
   `)();
 }
 (async()=>{
+  const m=fixture();
+  m.tile("before");assert.equal(m.starts.length,0);
+  m.tile("during");await m.commit();assert.equal(m.commits.length,0);
+  m.step(4);m.tile("other");await m.commit();assert.deepEqual(m.commits,[4]);
   const h=fixture();
   for(let i=0;i<120;i++){h.step(i);h.submit();h.submit();await h.commit();}
   console.log("stationary 120 frames",h.starts.length);

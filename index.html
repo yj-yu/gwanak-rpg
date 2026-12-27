@@ -1840,6 +1840,7 @@ function flushHud(){
 const mini=$("mini"),mc=mini.getContext("2d");
 const miniPad=48,miniScale=1/2.2; // Matches quest-nav and multiplayer overlays.
 const miniTile=document.createElement("canvas"),miniCtx=miniTile.getContext("2d");
+miniTile.__keep2d=true; // drawMini reads this tile even when the player stands still.
 let miniBase=null,miniCampusPath=null,miniBldPath=null,miniBuildings=-1;
 miniTile.addEventListener("contextrestored",()=>{miniBase=null;});
 // 작은 지도는 지면과 같은 캔버스를 읽고, 고해상도 지면만 따로 축소한다.
@@ -1847,7 +1848,7 @@ const miniCopy={c:null,v:-1,k:1};
 function miniGround(){
   if(miniCopy.c&&miniCopy.v===groundTex.version)return miniCopy;
   const k=Math.min(1,miniScale*2/Math.min(sx,sz));
-  if(k===1){miniCopy.c=tex;miniCopy.v=groundTex.version;return miniCopy;}
+  if(k===1){window.MemDiet?.keep?.(tex);miniCopy.c=tex;miniCopy.v=groundTex.version;return miniCopy;}
   const c=miniCopy.c||(miniCopy.c=document.createElement("canvas"));c.__keep2d=true;c.width=Math.round(tex.width*k);c.height=Math.round(tex.height*k);
   const g=c.getContext("2d");g.imageSmoothingQuality="high";g.drawImage(tex,0,0,c.width,c.height);miniCopy.v=groundTex.version;miniCopy.k=k;return miniCopy;
 }
