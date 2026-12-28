@@ -425,6 +425,8 @@ function* build(){
     for(const member of cell.mem){
       const gone=!!(member.b.collapsed||!member.b.mesh.visible);
       if(gone===cell.hidden.has(member))continue;
+      // 평소에는 선택과 그리기가 같은 좌표를 읽는다. 처음 숨길 때만 그릴 쪽을 분리한다.
+      if(gone&&pa.array.buffer===cell.orig.buffer)pa.array=pa.array.slice();
       function updateRange(start,end,original,offset){
         if(end<=start)return;
         if(gone)for(let i=start;i<end;i++)pa.setXYZ(i,member.b.c[0],-500,member.b.c[1]);
@@ -433,7 +435,11 @@ function* build(){
       }
       updateRange(member.a0,member.a1,cell.orig,0);
       if(cell.detailOrig)updateRange(member.d0,member.d1,cell.detailOrig,cell.bodyVertices);
-      if(gone)cell.hidden.add(member);else cell.hidden.delete(member);
+      if(gone)cell.hidden.add(member);
+      else{
+        cell.hidden.delete(member);
+        if(!cell.hidden.size&&pa.array.length===cell.orig.length)pa.array=cell.orig;
+      }
     }
   }
   function tickCells(){for(const update of updates)update();for(const cell of cells)syncDamage(cell);}
@@ -464,7 +470,7 @@ function* build(){
       const mesh=new T.Mesh(geo,material);
       mesh.name="bplus-cell";mesh.castShadow=true;mesh.receiveShadow=true;
       mesh.userData.bplus=1;mesh.userData.__pfDone=1;mesh.matrixAutoUpdate=false;mesh.updateMatrixWorld(true);
-      const orig=geo.attributes.position.array.slice();
+      const orig=geo.attributes.position.array;
       Object.assign(cell,{m:mesh,geo,nA,mem:records,orig,bodyVertices:vertices,hidden:new Set()});
       // Keep the initial footprint visible and clickable until the batched surface is in the scene.
       G.scene.add(mesh);
@@ -494,10 +500,20 @@ function* build(){
       const update=FacadeOpening.streamFacade(owner,geo,nA,near,()=>distance(cell),generate,count=>{
         detailTris+=count-nA/3;API.stats.detailTris=detailTris;API.stats.tris=bodyTris+detailTris;
         if(merge){
-          const pos=geo.attributes.position.array;
-          cell.detailOrig=pos.slice(vertices*3);
-          // Damage can change while the detail arrays are being joined over several frames.
-          pos.set(cell.orig);cell.hidden.clear();syncDamage(cell);
+          const pa=geo.attributes.position,pos=pa.array;
+          for(const r of records){
+            const start=r.a0*3,end=r.a1*3;
+            // 합치는 사이 복구한 벽이 이전 숨김 높이로 업로드됐을 수 있다.
+            // 건물을 숨기면 해당 범위의 모든 꼭짓점 높이가 함께 바뀐다.
+            if(start<end&&pos[start+1]!==cell.orig[start+1]){
+              pos.set(cell.orig.subarray(start,end),start);
+              pa.addUpdateRange(start,end-start);pa.needsUpdate=true;
+            }
+            const pick=r.b.mesh?.geometry?.attributes?.position;
+            if(pick?.array?.buffer===cell.orig.buffer)pick.array=pos.subarray(start,end);
+          }
+          cell.orig=pos;cell.detailOrig=pos.subarray(vertices*3);
+          cell.hidden.clear();syncDamage(cell);
         }
       });
       updates.push(update);
