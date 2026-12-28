@@ -6,7 +6,8 @@ const src=fs.readFileSync(require.resolve("../zone-assets.js"),"utf8");
 const first=src.indexOf("const ITEM="),last=src.indexOf("function placeItem(",first);
 assert(first>0&&last>first);
 const place=Function("groundY","kind","x","v","yaw","index",`
- const API={},G_={},proto=k=>k,labels=[],quad=(z,c,x,y)=>labels.push(y),C_MENU=()=>null,C_SMALL=()=>null;
+ const API={},G_={},proto=k=>k,labels=[],quad=(z,c,x,y)=>labels.push(y),C_MENU=()=>null,C_SMALL=()=>null,C_FENCE=()=>null;
+ ${src.split("\n").find(l=>l.startsWith("const lw="))}
  const box=(color,x,y,z,w,h,d,rx,a)=>({color,x,y,z,w,h,d,a});
  const bake=(dst,id,x,y,z,a)=>dst.push({id,x,y,z,a});
  ${src.slice(first,last)}
@@ -116,4 +117,34 @@ const posts=Function(`
 `)();
 assert.equal(posts.length,16);
 assert.equal(new Set(posts.map(p=>p.x.toFixed(2)+","+p.z.toFixed(2))).size,posts.length);
-console.log("PASS decks, seats, display plinths, crops, signs, unique posts and glazing");
+// The pipe stack and track sit on the pad, the cones outside it.
+const works=Function(`
+ const part=()=>({}),BOX=0,CONE=1,merge=a=>a;
+ const box=(c,x,y,z,w,h)=>({c,y,h}),cyl=(c,x,y,z,r,h)=>({pipe:[x,y,z,r,h]});
+ const make={${src.slice(src.indexOf(" construct:()=>"),src.indexOf(" bedRim:()=>"))}};
+ return make.construct();
+`)();
+const pipes=works.filter(p=>p.pipe).map(p=>p.pipe);
+assert.equal(new Set(pipes.map(p=>p.join(","))).size,pipes.length,"coincident pipes");
+assert.equal(pipes.length,2);
+const track=works.find(p=>p.c==="#2b2b2b");
+assert(Math.abs(track.y-track.h/2-.03)<1e-6);
+for(const yaw of [0,.7,-1.82]){
+ const h=(x,z)=>80-.086*x+.04*z,{base:b,st,labels}=place(h,"construct",2,-4,yaw);
+ assert(b.h>0&&st[1].id==="construct","pad under fence");
+ const top=b.y+b.h/2;
+ assert(Math.abs(st[1].y+.03-top)<1e-6);
+ assert.equal(labels.length,5);
+ assert(labels.every(y=>Math.abs(y-top)<1e-6));
+ for(const i of [-.5,.5])for(const j of [-.5,.5]){
+  const v=h(b.x+i*b.w*Math.cos(yaw)+j*b.d*Math.sin(yaw),b.z+j*b.d*Math.cos(yaw)-i*b.w*Math.sin(yaw));
+  assert(b.y-b.h/2<v&&v<top);
+ }
+ const cones=st.filter(p=>p.id==="workCone");
+ assert.equal(cones.length,5);
+ for(const p of cones){
+  assert(h(p.x,p.z)-p.y<.075);
+  for(const i of [-.19,.19])for(const j of [-.19,.19])assert(p.y<h(p.x+i,p.z+j));
+ }
+}
+console.log("PASS work sites, decks, seats, display plinths, crops, signs, unique posts and glazing");

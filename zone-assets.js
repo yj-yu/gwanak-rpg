@@ -288,9 +288,10 @@ const G_={
  construct:()=>{const p=[];const W2=6,H2=4;const seg=(x0,z0,x1,z1)=>{const l=Math.hypot(x1-x0,z1-z0),n=Math.round(l/2),ry=Math.atan2(x1-x0,z1-z0)+Math.PI/2;for(let i=0;i<n;i++){const t=(i+0.5)/n,x=x0+(x1-x0)*t,z=z0+(z1-z0)*t;
      p.push(part(BOX,"#f4f4f0",x,1.0,z,0,ry,0,l/n-0.04,2.0,0.05),part(BOX,"#2f8f5b",x,0.25,z,0,ry,0,l/n-0.04,0.3,0.07),part(BOX,"#7d858c",x,0.06,z,0,ry,0,0.3,0.12,0.5));}};
    seg(-W2,H2,W2,H2);seg(W2,H2,W2,-H2);seg(W2,-H2,-W2,-H2);seg(-W2,-H2,-W2,H2);
-   p.push(part(CONE,"#c9a66b",-2.5,0.6,-1,0,0,0,3.2,1.3,2.6));for(let i=0;i<5;i++)p.push(cyl("#7f8c8d",1.8,0.2+(i%2)*0.34,-2.2+i*0.0+((i/2|0))*0.0,0.17,3.4,Math.PI/2,0,0));
-   p.push(box("#2b2b2b",1.0,0.25,1.2,1.4,0.35,2.0),box("#f1c40f",1.0,0.75,1.4,1.3,0.6,1.3),box("#3a4a5a",1.0,1.3,1.1,0.9,0.7,0.8),box("#f1c40f",1.0,1.15,2.55,0.2,0.2,1.6,-0.6),box("#f1c40f",1.0,0.95,3.2,0.18,0.9,0.18,0.5),box("#333",1.0,0.4,3.4,0.6,0.3,0.4));
-   for(let i=-2;i<=2;i++)p.push(part(CONE,"#e8742c",i*1.6,0.35,H2+1.2,0,0,0,0.38,0.7,0.38),box("#fff",i*1.6,0.4,H2+1.2,0.26,0.08,0.26));return merge(p);},
+   p.push(part(CONE,"#c9a66b",-2.5,0.6,-1,0,0,0,3.2,1.3,2.6));for(let i=0;i<2;i++)p.push(cyl("#7f8c8d",1.8,0.2+i*0.34,-2.2,0.17,3.4,Math.PI/2,0,0));
+   p.push(box("#2b2b2b",1.0,0.24,1.2,1.4,0.42,2.0),box("#f1c40f",1.0,0.75,1.4,1.3,0.6,1.3),box("#3a4a5a",1.0,1.3,1.1,0.9,0.7,0.8),box("#f1c40f",1.0,1.15,2.55,0.2,0.2,1.6,-0.6),box("#f1c40f",1.0,0.95,3.2,0.18,0.9,0.18,0.5),box("#333",1.0,0.4,3.4,0.6,0.3,0.4));
+   return merge(p);},
+ workCone:()=>merge([part(CONE,"#e8742c",0,0.35,0,0,0,0,0.38,0.7,0.38),box("#fff",0,0.4,0,0.26,0.08,0.26)]),
  // 인문대
  bedRim:()=>merge([box(STONE,0,0.2,0.62,3.2,0.4,0.16),box(STONE,0,0.2,-0.62,3.2,0.4,0.16),box(STONE,1.52,0.2,0,0.16,0.4,1.1),box(STONE,-1.52,0.2,0,0.16,0.4,1.1),box("#4f3a2b",0,0.12,0,2.9,0.5,1.1)]),
  roundRim:()=>merge([cyl(STONE,0,0.18,0,1.3,0.36,0,0,0,new T.CylinderGeometry(0.5,0.5,1,14)),cyl("#4f3a2b",0,0.37,0,1.16,0.04,0,0,0,new T.CylinderGeometry(0.5,0.5,1,14))]),
@@ -399,7 +400,14 @@ const ITEM={// r 반경, bp 건물 거리, w 작은 소품 층(sm), f(z,x,y,zz,y
  crates:{r:1.15,sm:1,f:(z,x,y,zz,yaw)=>bake(z.sm,proto("crates",G_.crates),x,y,zz,yaw)},
  dronePad:{r:1.4,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("dronePad",G_.dronePad),x,y,zz,yaw);(z.dyn.pads=z.dyn.pads||[]).push([x,y,zz]);}},
  gasCage:{r:1.0,f:(z,x,y,zz,yaw)=>bake(z.st,proto("gasCage",G_.gasCage),x,y,zz,yaw)},
- construct:{r:7.6,bp:1.5,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("construct",G_.construct),x,y-0.03,zz,yaw);const c=C_FENCE();for(const [lx,lz,ry] of [[-2,4.05,0],[2,4.05,0],[6.05,0,Math.PI/2],[-2,-4.05,Math.PI],[-6.05,0,-Math.PI/2]]){const q=lw(x,y,zz,yaw,lx,0,lz);quad(z,c,q[0],y,q[2],yaw+ry,0,1.1,0,1.9,0.95);}}},
+ construct:{r:7.6,bp:1.5,f:(z,x,y,zz,yaw)=>{
+   y=terrace(z,x,y-.03,zz,yaw,6.25,4.25,.03,"#91775d")+.03;
+   bake(z.st,proto("construct",G_.construct),x,y-.03,zz,yaw);
+   for(let i=-2;i<=2;i++){
+     const [u,,v]=lw(x,y,zz,yaw,i*1.6,0,5.2);
+     bake(z.st,proto("workCone",G_.workCone),u,groundRange(u,groundY(u,v),v,yaw,.19,.19)[0],v,yaw);
+   }
+   const c=C_FENCE();for(const [lx,lz,ry] of [[-2,4.05,0],[2,4.05,0],[6.05,0,Math.PI/2],[-2,-4.05,Math.PI],[-6.05,0,-Math.PI/2]]){const q=lw(x,y,zz,yaw,lx,0,lz);quad(z,c,q[0],y,q[2],yaw+ry,0,1.1,0,1.9,0.95);}}},
  bed:{r:1.75,f:(z,x,y,v,a)=>flowerBed(z,x,y,v,a,false)},
  roundBed:{r:1.4,f:(z,x,y,v,a)=>flowerBed(z,x,y,v,a,true)},
  azalea:{r:0.85,f:(z,x,y,zz,yaw)=>z.fl.push(["azalea",x,y-0.05,zz,yaw,z.fl.length%4])},
