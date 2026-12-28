@@ -3222,9 +3222,9 @@ if(TREES_.length&&qs.get("roadtrees")!=="0"){const tg=new T.CylinderGeometry(0.1
   for(const m of [tr,cn]){m.castShadow=!LOW;m.receiveShadow=true;m.name="roads-tree";root.add(m);}API.streetTrees=cn;
   // 느티나무의 기본 색을 보관해 계절이 바뀌어도 같은 자리의 나무는 같은 색 변화를 따른다.
   // 가을은 느티나무 적갈색과 은행 노랑을 섞고, 겨울은 잎 진 회갈색에 눈 얹힌 흰빛, 봄은 새잎 연두. 2초마다 계절만 보고 바뀔 때만 색을 다시 쓴다
-  {const orig=cn.instanceColor.array.slice(),colors=orig.slice(),c=new T.Color(),c2=new T.Color();let cur="";
+  {const orig=cn.instanceColor.array.slice(),colors=cn.instanceColor.clone(),c=new T.Color(),c2=new T.Color();let cur="";
     // 위치와 색은 원래 나무 순서로 보관한다. 보이는 도로 칸이 바뀔 때만 두 메시의 공유 행렬을 채운다.
-    const matrices=cn.instanceMatrix.array;
+    const matrices=cn.instanceMatrix;
     cn.instanceMatrix=tr.instanceMatrix;
     cn.instanceMatrix.setUsage(T.DynamicDrawUsage);
     cn.instanceColor.setUsage(T.DynamicDrawUsage);
@@ -3243,8 +3243,8 @@ if(TREES_.length&&qs.get("roadtrees")!=="0"){const tg=new T.CylinderGeometry(0.1
       if(!changed&&!newColors)return;
       let n=0;
       for(const cell of cells.values())if(cell.visible)for(const i of cell.ids){
-        if(changed)cn.instanceMatrix.array.set(matrices.subarray(i*16,i*16+16),n*16);
-        cn.instanceColor.array.set(colors.subarray(i*3,i*3+3),n*3);
+        if(changed)cn.instanceMatrix.copyAt(n,matrices,i);
+        cn.instanceColor.copyAt(n,colors,i);
         n++;
       }
       cn.instanceColor.needsUpdate=true;
@@ -3253,7 +3253,6 @@ if(TREES_.length&&qs.get("roadtrees")!=="0"){const tg=new T.CylinderGeometry(0.1
         cn.computeBoundingSphere();tr.computeBoundingSphere();
       }
     };
-    updateStreetTreeCells();
     const AUT=["#b8662e","#9a4a26","#d4a234","#a9703a","#c98d34"];
     const sea=()=>{const s=document.body&&document.body.dataset.season;if(s)return s;try{if(window.ASSETS&&ASSETS.season&&ASSETS.season.cur)return ASSETS.season.cur;}catch(e){}return "summer";};
     // 겨울에는 같은 위치의 수관을 큰 가지 다섯 개와 가는 가지 열다섯 개로 바꾼다.
@@ -3305,7 +3304,7 @@ if(TREES_.length&&qs.get("roadtrees")!=="0"){const tg=new T.CylinderGeometry(0.1
         if(s!=="winter"){const tone=.82+.16*((i*73)%101)/100;c.setRGB(tone*.96,tone,tone*.92);}
         if(s==="autumn")c.lerp(c2.set(AUT[i%5]),q<0.85?0.75:0.3);else if(s==="winter")c.lerp(c2.set(q<0.3?"#b4b2ad":"#6b5d50"),0.88);else if(s==="spring")c.lerp(c2.set("#94c25e"),0.22);
         if(s==="spring"&&TREES_[i].cherry)c.setRGB(2,1,1);
-        colors[i*3]=c.r;colors[i*3+1]=c.g;colors[i*3+2]=c.b;}updateStreetTreeCells(true);API.streetTreeSeason=s;};
+        colors.setXYZ(i,c.r,c.g,c.b);}updateStreetTreeCells(true);API.streetTreeSeason=s;};
     tint();
     API.streetTreeTint=tint;setInterval(()=>{try{tint();}catch(e){}},2000);setTimeout(()=>{try{tint();}catch(e){}},600);}}
 root.traverse(o=>{if(o.isMesh)boundRoadMaterial(o.material);});
