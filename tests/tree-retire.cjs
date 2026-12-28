@@ -60,3 +60,22 @@ function setup(){
   original.visible=true;settle();assert.equal(trees.count(),1);
 }
 console.log("PASS crown removal, replacement and duplicate ownership");
+for(const start of [false,true]){
+  const {I,R,trees,make,settle}=setup();
+  const n=start?460:8,old=make(undefined,12,n);
+  trees.scan();I.check();
+  if(start){
+    assert.equal(I.begin(),false);
+    assert.equal(trees.count(),240);
+  }
+  old.removeFromParent();I.check();
+  // If the first slice reserved rows, a direct planting can use them now.
+  trees.set("live",Array.from({length:n},(_,i)=>({x:3000+4*i,y:0,z:7,h:5,w:4,sp:"oak"})));
+  settle();
+  assert.equal(I.srcs.size,0);assert.equal(I.claims.size,0,"late update recreated claims");
+  assert.equal(trees.count(),n,"late update planted retired trees");
+  assert.equal(R.n,n);
+  for(let i=0;i<n;i++)assert.equal(R.x[i],3000+4*i,"late update overwrote a replacement");
+  trees.set("live",[]);assert.equal(trees.count(),0);
+}
+console.log("PASS retirement while waiting and between slices");

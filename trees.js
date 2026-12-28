@@ -627,6 +627,7 @@ function unclaim(q){
   q.claims.length=0;
 }
 function* update(q){
+  if(q.retired)return;
   const o=q.o,a=o.instanceMatrix.array,cap=o.instanceMatrix.count,vis=q.vis;q.mv=o.instanceMatrix.version;q.cv=o.instanceColor?.version;q.n=o.count;
   if(q.d.drop)return;if(q.cap!==cap){if(q.at>=0)release(q.at,q.cap);q.at=block(cap);q.cap=cap;q.old=new Float32Array(cap*16);q.up=new Uint8Array(cap);}
   o.updateWorldMatrix(true,false);const W=o.matrixWorld,e=_w.elements,d=q.d,G=window.__g,plain=W.equals(I4),count=d.crown&&!o.count&&bareOf(sea)?cap:o.count;let k=0;// 겨울에 수관만 치우던 모듈: 맨가지로 세운다
@@ -643,7 +644,8 @@ function* update(q){
     const up=e[5]/sy,sp=ID[kindOf(q,x,z,w/h,i,h)]??0,wild=!d.crown&&!d.street&&!TRIM.has(SP[sp])&&wood(x,z);
     const t={x,y,z,h:wild?Math.max(5,h*1.12):h,w:wild?0:w,sp,form:wild?1:0,yaw:Math.atan2(e[8]/sz,e[0]/sx)};
     if(up<.985){_w.decompose(_v,_q,_s);const f=_q.w<0?-1:1;t.q=[_q.x*f,_q.y*f,_q.z*f];}// 넘어진 나무는 넘어진 대로
-    put(row,t);q.up[i]=1;if(++k%240===0)yield;
+    put(row,t);q.up[i]=1;
+    if(++k%240===0){yield;if(q.retired)return;}// 기다리는 동안 자리를 다른 나무가 가져갔을 수 있다
   }
   q.sea=sea;
 }
@@ -690,7 +692,7 @@ function* poolSteps(){
 let work=null;const queue=[];
 function check(){
   for(const q of srcs.values()){
-    const o=q.o,pool=q.d.pool?pools:q.d.zone?zones:null;if(!o.parent){unclaim(q);if(pool)pool.due=true;else if(q.at>=0)release(q.at,q.cap);o.layers.mask=q.mask;srcs.delete(o);continue;}
+    const o=q.o,pool=q.d.pool?pools:q.d.zone?zones:null;if(!o.parent){q.retired=true;unclaim(q);if(pool)pool.due=true;else if(q.at>=0)release(q.at,q.cap);o.layers.mask=q.mask;srcs.delete(o);continue;}
     if(o.layers.mask){q.mask=o.layers.mask;o.layers.mask=0;}const vis=shown(o);
     if(pool){if(vis!==q.vis||q.mv!==o.instanceMatrix.version||q.n!==o.count)pool.due=true;continue;}
     if(!q.wait&&(vis!==q.vis||q.mv!==o.instanceMatrix.version||q.n!==o.count||q.d.street&&q.cv!==o.instanceColor?.version||q.cap!==o.instanceMatrix.count&&!q.d.drop)){q.vis=vis;q.wait=true;queue.push(q);}
