@@ -10,14 +10,14 @@ ok("문법: rooms.js, room-danfung.js",(()=>{try{new Function(eng);new Function(
 ok("가운뎃점 없음",!eng.includes("·")&&!room.includes("·"));
 const idle=(/data-idle="([^"]*)"/.exec(html)||[])[1]||"";
 const il=idle.split(/\s+/);
-ok("data-idle 맨 앞에 rooms.js, 바로 뒤에 room-danfung.js(게임이 뜨자마자 입구가 생기게)",il[0]==="rooms.js"&&il[1]==="room-danfung.js",il.slice(0,3));
+ok("data-idle에서 탑승 모델 직후 실내 엔진과 단풍 동방을 차례로 읽음",il[0]==="ride-models.js"&&il[1]==="rooms.js"&&il[2]==="room-danfung.js",il.slice(0,3));
 ok("index.html: 실내에 있는 동안 본 장면 그리기를 쉼",/if\(!window\.__indoor\b[^;\n]*\)renderer\.render\(scene,camera\)/.test(html));
 
-const noop=()=>{};let disposed=0,rendered=0,now=1000;
+const noop=()=>{};let disposed=0,rendered=0,now=1000,retired=0,lost=0;
 const ctx2d=new Proxy({},{get:(t,k)=>k==="createLinearGradient"?()=>({addColorStop:noop}):noop,set:()=>true});
 const els={};
 const mkEl=(tag,id)=>{const el={tagName:tag,id:id||"",hidden:false,textContent:"",innerHTML:"",style:{},dataset:{},width:1,height:1,
-  classList:{add:noop,remove:noop,toggle:noop},getContext:()=>ctx2d,addEventListener:noop,setPointerCapture:noop,
+  classList:{add:noop,remove:noop,toggle:noop},getContext:()=>ctx2d,addEventListener:noop,setPointerCapture:noop,cloneNode:()=>mkEl(tag,id),replaceWith:noop,
   getBoundingClientRect:()=>({left:0,top:0,width:800,height:600}),appendChild(c){if(c.id)els[c.id]=c;return c;},querySelectorAll:()=>[],onclick:null};
   if(id)els[id]=el;return el;};
 const document={hidden:false,head:mkEl("head"),body:mkEl("body"),createElement:t=>mkEl(t),getElementById:id=>id==="rooms-css"?null:(els[id]||mkEl("div",id))};
@@ -26,13 +26,14 @@ class O3{constructor(){this.children=[];this.position=new V3();this.rotation=new
   add(...a){this.children.push(...a);return this;}lookAt(){}traverse(f){f(this);for(const c of this.children)c.traverse(f);}}
 class Geo{dispose(){disposed++;}}
 function Mat(o){Object.assign(this,o);this.isMaterial=true;this.dispose=()=>{disposed++;};}
-const THREE={RepeatWrapping:1,PCFSoftShadowMap:2,ACESFilmicToneMapping:4,SRGBColorSpace:"srgb",Color:function(){},Vector2:function(){this.set=noop;},Vector3:V3,
+const THREE={EventDispatcher:class extends require("../three.min.js").EventDispatcher{},RepeatWrapping:1,PCFSoftShadowMap:2,ACESFilmicToneMapping:4,SRGBColorSpace:"srgb",Color:function(){},Vector2:function(){this.set=noop;},Vector3:V3,
   Scene:class extends O3{},Group:class extends O3{},Mesh:class extends O3{constructor(g,m){super();this.geometry=g;this.material=m;this.isMesh=true;}},
   PlaneGeometry:Geo,BoxGeometry:Geo,CylinderGeometry:Geo,SphereGeometry:Geo,MeshStandardMaterial:Mat,
   CanvasTexture:function(){this.repeat={set:noop};this.dispose=()=>{disposed++;};},
   HemisphereLight:class extends O3{},PointLight:class extends O3{constructor(){super();this.shadow={mapSize:{set:noop}};}},
   PerspectiveCamera:class extends O3{updateProjectionMatrix(){}},Raycaster:function(){this.setFromCamera=noop;this.intersectObjects=()=>[];},
-  WebGLRenderer:function(){this.setPixelRatio=noop;this.setSize=noop;this.shadowMap={};this.render=()=>{rendered++;};}};
+  WebGLRenderer:function(){this.setPixelRatio=noop;this.setSize=noop;this.shadowMap={};this.render=()=>{rendered++;shared.addEventListener("dispose",listener);};this.dispose=()=>{retired++;};this.forceContextLoss=()=>{lost++;};}};
+const shared=new THREE.EventDispatcher(),listener=()=>{};
 const signs=[],spots=[],entries=[],acts=[],cards=[],toasts=[],activity=[];
 const G={P:{x:0,z:0,inside:null,riding:false},NODES:[[10,700]],freeSpot:(x,z)=>[x,z],closeCard:noop,
   BYDONG:new Map([["36",{dong:"36",c:[28.6,716.8],door:0}],["138",{dong:"138",c:[323,686],door:0}]])};
@@ -69,8 +70,12 @@ ok("네 악기 잡음",Object.keys(win.RoomDanfung.tried).length===4,win.RoomDan
 R.use("jam");ok("연주가 울리는 동안에는 합주를 못 시작함",!win.RoomDanfung.jammed);
 now+=5000;R.use("jam");ok("합주 완료",win.RoomDanfung.jammed===true);
 for(let i=0;i<3&&raf;i++){now+=16;raf(now);}
+ok("실내 렌더러가 공유 부품의 해제 통지를 기다림",shared.hasEventListener("dispose",listener)&&retired===0&&lost===0);
 R.close();
+// This test clock runs the delayed retirement callback immediately.
+ok("나간 뒤 렌더러와 문맥을 돌려주고 공유 부품의 연결도 해제",retired===1&&lost===1&&!shared.hasEventListener("dispose",listener));
 ok("나가면 본 장면 그리기 재개, 부원은 동아리 활동으로 기록",win.__indoor===false&&!R.isOpen()&&activity.length===1&&activity[0][0]==="danfung"&&activity[0][1]==="36",activity);
 R.open("danfung");R.close();ok("합주 없이 드나들면 활동 기록 안 함",activity.length===1);
+ok("다시 나온 뒤 두 번째 문맥까지 해제",retired===2&&lost===2&&!shared.hasEventListener("dispose",listener));
 ok("138동 연구실 연결은 SnupiLab이 없으면 안내만",(()=>{R.open("snupi512");return toasts.length===1;})(),toasts);
 process.exit(fail?1:0);
