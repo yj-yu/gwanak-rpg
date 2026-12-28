@@ -17,6 +17,11 @@ const assert=require("node:assert/strict"),vm=require("node:vm");
   })();`,w,{filename:"streetscape.js"});
   const posts=layers.bollard.items,library=R.libraryArrivalBollards;
   // The yellow hatched no-entry strip has its own surveyed row of posts.
+  // This corner of the wider landing falls outside the vehicle raster.
+  const x=75.792,z=433.583;
+  assert(!R.isRoad(x,z),"do not widen the driving mask");
+  assert(R.isParkingApron(x,z),"protect the rendered edge from lamp bases");
+  assert(!R.isParkingApron(x+2,z+2),"keep the adjoining verge");
   assert.equal(library.length,5);
   for(const [x,z] of library)assert.equal(posts.filter(p=>p.x===x&&p.z===z).length,1);
   const kerb=posts.filter(p=>!library.some(([x,z])=>p.x===x&&p.z===z));

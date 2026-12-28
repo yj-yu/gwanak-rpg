@@ -1790,7 +1790,7 @@ const sidewalkCurbIndices=CRB.i.length;
 
 /* ── 7. 노면 표시 ── */
 const WH=[0.93,0.93,0.9],YE=[0.95,0.72,0.16];
-function strip(c,s0,s1,o0,o1,col,builder=MRK,lift=MLIFT){
+function strip(c,s0,s1,o0,o1,col,builder=MRK,lift=MLIFT,rim){
   if(s1-s0<0.05)return;
   const n=Math.max(1,Math.ceil((s1-s0)/STEP)),acrossCount=Math.max(1,Math.ceil((o1-o0)/1.2));
   let prev=null;
@@ -1799,6 +1799,11 @@ function strip(c,s0,s1,o0,o1,col,builder=MRK,lift=MLIFT){
     for(let k=0;k<=acrossCount;k++){
       const off=o0+(o1-o0)*k/acrossCount,x=p.x+p.nx*off,z=p.z+p.nz*off;
       row.push(builder.v(x,gH(x,z)+lift,z,0,1,0,builder===MRK?0:x*AU,builder===MRK?0:z*AU,...col));
+    }
+    if(rim){
+      const a=builder.p,last=a.length-3,first=last-3*acrossCount;
+      rim.push({x:a[first],y:a[first+2]});
+      rim.unshift({x:a[last],y:a[last+2]});
     }
     if(prev)for(let k=0;k<acrossCount;k++)builder.quad(prev[k],prev[k+1],row[k+1],row[k],UP);
     prev=row;
@@ -1853,10 +1858,10 @@ if(wooseokJunction&&wooseokCrossing){
 
 // The library service entrance opens into a hatched apron before a row of posts
 // (Kakao 1213022560). The OSM centreline is west of the hatching's centre.
-const libraryArrival=surveyPoint({p:[73.4,424.0],roads:[286]});
+const libraryArrival=surveyPoint({p:[73.4,424.0],roads:[286]}),arrivalRim=[];
 if(libraryArrival){
   const {c,s}=libraryArrival,lo=-5.15,hi=2.05;
-  strip(c,s-13,s+8,lo-.14,hi+.14,[.91,.91,.91],ASP,LIFT+.009);
+  strip(c,s-13,s+8,lo-.14,hi+.14,[.91,.91,.91],ASP,LIFT+.009,arrivalRim);
   const far=s-5.9,near=s+6.5,slope=1.5,paint=[1,.70,.025];
   strip(c,far,near,lo,lo+.14,paint);
   strip(c,far,near,hi-.14,hi,paint);
@@ -2214,6 +2219,11 @@ function drawParking(ar,visualOnly=false,paintHeight){
       };
       for(let j=0;j<pieces;j++)MRK.quad(vertex(j/pieces,-1),vertex(j/pieces,1),vertex((j+1)/pieces,1),vertex((j+1)/pieces,-1),UP);}}
   if(!visualOnly)nPark++;
+}
+// Use the actual bends in the wider entrance for props only.
+if(arrivalRim.length){
+  const {min,max}=new T.Box2().setFromPoints(arrivalRim);
+  pavedLots.push({x0:min.x,z0:min.y,x1:max.x,z1:max.y,pts:arrivalRim});
 }
 for(const ar of [...D.a,libraryParking,lectureParking]){
   if(ar.t==="parking")yield;
