@@ -8,9 +8,11 @@ const assert=require("node:assert/strict");
   try{
     const page=await browser.newPage({viewport:{width:960,height:700}});
     const errors=[];
+    let receivedSoil=false;
+    page.on("response",r=>{if(r.ok()&&new URL(r.url()).pathname.endsWith("/terrain/trail-ground.jpg"))receivedSoil=true;});
     page.on("pageerror",error=>errors.push(error.message));
     await page.goto(process.argv[2]+"?server=off&gfx=low&mode=single&role=student&tut=0",{waitUntil:"domcontentloaded",timeout:120000});
-    await page.waitForFunction(()=>window.MountainTrailArt?.stats&&window.Roads?.ready&&window.Garden?.ready&&window.Trails?.ready&&window.Jaunam?.ready&&window.RPG?._?.HIKE?.length&&window.RPGX?._peak&&window.__g?.scene.getObjectByName("campus-unpaved-trails"),null,{timeout:180000});
+    await page.waitForFunction(()=>window.MountainTrailArt?.stats&&window.Roads?.ready&&window.Garden?.ready&&window.Trails?.ready&&window.Jaunam?.ready&&window.RPG?._?.HIKE?.length&&window.RPGX?._peak&&window.__g?.scene.getObjectByName("campus-unpaved-trails")?.material.map?.version>0,null,{timeout:180000});
     const result=await page.evaluate(()=>{
       const g=window.__g, terrain=window.MountainTerrain;
       const [west,north,east,south]=g.D.bounds;
@@ -76,7 +78,9 @@ const assert=require("node:assert/strict");
         const height=y-Roads.groundHeight(x,z);
         soilRange.min=Math.min(soilRange.min,height);soilRange.max=Math.max(soilRange.max,height);
       }
-      const soilMap=soil.material.map?.image?.src;
+      // The image can be released after upload. Check the actual material without forcing a readback.
+      const map=soil.material.map;
+      const soilMap=map===NatureKit.trailSoilTexture(g.renderer)&&map.version>0&&map.name;
       const count=name=>g.scene.getObjectsByProperty("name",name).length;
       const landmarks=["jaunam","gwanaksan-summit-landmarks","yeonjudae-eungjinjeon","gwanak-weather-radar","yeonjudae-summit-marker","gwanak-mountain-streams"];
       const peak=Peak._ext.topPt().c,stamp=RPG._.HIKE.find(s=>s.id==="top").c;
@@ -88,7 +92,8 @@ const assert=require("node:assert/strict");
     for(const [name,clearance] of Object.entries(result.clearances))assert(clearance>=-.02&&clearance<1,name+" clearance "+clearance);
     for(const [course,height] of Object.entries(result.coursesSoil))assert(height>0&&height<.14,"Course "+course+" soil "+height);
     assert(result.soilRange.min>0&&result.soilRange.max<.14,"Course soil range "+JSON.stringify(result.soilRange));
-    assert.match(result.soilMap,/terrain\/trail-ground\.jpg$/);
+    assert(receivedSoil,"Missing soil texture response");
+    assert.equal(result.soilMap,"terrain/trail-ground.jpg");
     assert(result.shoulders.every(h=>h>.35)&&result.tread.every(h=>h<.2),"Radar approach "+JSON.stringify([result.shoulders,result.tread]));
     assert.deepEqual(result.courses,["A","B","C"]);
     for(const [name,count] of Object.entries(result.landmarks))assert.equal(count,1,name);

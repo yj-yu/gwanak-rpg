@@ -397,7 +397,7 @@ vec3 ecFloor(vec2 p,vec3 eco){
     const max=Math.min(lo?2:8,G.renderer.capabilities.getMaxAnisotropy()),loader=new T.TextureLoader();
     function tile(url,target) {
       loader.load(url,texture=>{
-        texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=max;target.value=texture;
+        texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=max;texture.name=url;target.value=texture;
       });
     }
     tile("tex/canopy-256.jpg",u.gwEcoCrown);tile("terrain/trail-ground.jpg",u.gwEcoDuff);

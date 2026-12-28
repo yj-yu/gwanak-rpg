@@ -34,9 +34,15 @@ const M4=new T.Matrix4(),N3=new T.Matrix3(),V=new T.Vector3(),VN=new T.Vector3()
 let trailSoil;
 K.trailSoilTexture=renderer=>{
   if(!trailSoil){
-    trailSoil=new T.TextureLoader().load("terrain/trail-ground.jpg");
-    trailSoil.colorSpace=T.SRGBColorSpace;trailSoil.wrapS=trailSoil.wrapT=T.RepeatWrapping;
-    trailSoil.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    const url="terrain/trail-ground.jpg",max=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    const soil=window.MountainTerrain?.ecology?.uniforms?.gwEcoDuff?.value;
+    if(soil?.name===url&&soil.anisotropy===max)return trailSoil=soil;
+    // 숲의 필터 한도가 다르면 원본 그림만 재사용한다. 회수한 그림은 GPU에서 다시 읽지 않는다.
+    const image=soil?.name===url&&Object.getOwnPropertyDescriptor(soil.source,"data")?.value;
+    if(image){trailSoil=new T.Texture(image);trailSoil.needsUpdate=true;}
+    else trailSoil=new T.TextureLoader().load(url);
+    trailSoil.name=url;trailSoil.colorSpace=T.SRGBColorSpace;trailSoil.wrapS=trailSoil.wrapT=T.RepeatWrapping;
+    trailSoil.anisotropy=max;
   }
   return trailSoil;
 };
