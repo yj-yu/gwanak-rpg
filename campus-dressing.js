@@ -143,7 +143,8 @@ class Pool{constructor(name,geo,mat,o){this.name=name;this.geo=geo;this.mat=mat;
     this.cap=cap;}
   fill(cx,cz,sea){const {r0=0,r1,thin=1e9}=this.o,pad=PC*.71,pick=[];let need=0;
     for(const l of this.cells.values()){const d=Math.hypot(l.x-cx,l.z-cz);if(d>r1+pad||d<r0-pad)continue;pick.push([d,l]);need+=l.r.length;}
-    if(!need){if(this.mesh){this.mesh.count=0;this.mesh.visible=false;}this.shown=0;return;}
+    // 빈 범위도 갱신이 끝났다. 이동, 계절 변화, 새 배치가 있을 때 다시 채운다.
+    if(!need){if(this.mesh){this.mesh.count=0;this.mesh.visible=false;}this.shown=0;this.dirty=false;return;}
     if(need>this.cap)this.grow(need);pick.sort((a,b)=>a[0]-b[0]);
     const m=this.mesh,M=m.instanceMatrix.array,C=m.instanceColor.array,S=this.o.sp?m.geometry.attributes.aSp.array:null;let n=0;
     for(const [d,l] of pick){if(!(l.m instanceof Float32Array)&&l.m.length)l.m=Float32Array.from(l.m);
