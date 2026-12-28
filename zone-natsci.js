@@ -529,15 +529,17 @@ function walls(A,P,o,M){let n=0;const FH=o.FH||FHM,bay=o.bay||BAYM,tint=o.tint||
         cell(A,pa,pc,nn,yb,y1,y0,FH,t,nid,f,tint,SH(nn)*(f<=0?0.93:1));n++;}}}
   return n;}
 // 상자(마감 칸 t 하나로 덮음): 아래 중심 q, 바닥 y0, 크기 w(긴 축) × h × d, 회전 ry(라디안, x 축 기준)
-function box(A,q,y0,w,h,d,ry,t,tint,lit){const cs=Math.cos(ry),sn=Math.sin(ry);tint=tint||[1,1,1];
-  const P=(lx,ly,lz)=>[q[0]+lx*cs-lz*sn,y0+ly,q[1]+lx*sn+lz*cs];
-  const F=[[[1,0,0],[[w/2,0,-d/2],[w/2,0,d/2],[w/2,h,d/2],[w/2,h,-d/2]],d,h],[[-1,0,0],[[-w/2,0,d/2],[-w/2,0,-d/2],[-w/2,h,-d/2],[-w/2,h,d/2]],d,h],
-    [[0,0,1],[[w/2,0,d/2],[-w/2,0,d/2],[-w/2,h,d/2],[w/2,h,d/2]],w,h],[[0,0,-1],[[-w/2,0,-d/2],[w/2,0,-d/2],[w/2,h,-d/2],[-w/2,h,-d/2]],w,h],
-    [[0,1,0],[[-w/2,h,-d/2],[w/2,h,-d/2],[w/2,h,d/2],[-w/2,h,d/2]],w,d],[[0,-1,0],[[-w/2,0,d/2],[w/2,0,d/2],[w/2,0,-d/2],[-w/2,0,-d/2]],w,d]];
-  const UVQ=[[0,0],[1,0],[1,1],[0,1]];const nid=lit?(NID++%1800):1799;
-  for(const [n,vs] of F){const nw=[n[0]*cs-n[2]*sn,n[1],n[0]*sn+n[2]*cs];const k=n[1]>0?1:n[1]<0?0.62:SH([nw[0],nw[2]]);
-    const L=vs.map((v,i)=>{const p=P(v[0],v[1],v[2]);const uv=tileUV(t,UVQ[i][0],UVQ[i][1]);
-      return [p[0],p[1],p[2],nw[0],nw[1],nw[2],uv[0],uv[1],(nid*NT+t+0.5)/NT,0.5,tint[0]*k,tint[1]*k,tint[2]*k];});quad(A,L[0],L[1],L[2],L[3]);}}
+function box(A,q,y0,w,h,d,ry,t,tint,lit){
+  tint=tint||[1,1,1];
+  const nid=lit?(NID++%1800):1799;
+  BuildingGeometry.boxPanels(A,q,y0,w,h,d,ry,6,quad,n=>{
+    const k=n[1]>0?1:n[1]<0?0.62:SH([n[0],n[2]]);
+    return (x,y,z,u,v)=>{
+      const uv=tileUV(t,u,v);
+      return [x,y,z,n[0],n[1],n[2],uv[0],uv[1],(nid*NT+t+0.5)/NT,0.5,tint[0]*k,tint[1]*k,tint[2]*k];
+    };
+  });
+}
 // 두 점 사이 막대(가로 보, 난간): a, b(월드 xz), 높이 y, 단면 w × h
 function bar(A,a,b,y,w,h,t,tint){const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<0.05)return;box(A,[(a[0]+b[0])/2,(a[1]+b[1])/2],y,L,h,w,Math.atan2(b[1]-a[1],b[0]-a[0]),t,tint);}
 // 처마, 파라펫 고리: 다각형 바깥으로 d 내민 띠(y0~y1), 윗면, 밑면, 안쪽 면(옥상 yr 까지)

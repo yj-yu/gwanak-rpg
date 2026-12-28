@@ -175,13 +175,14 @@ async function loadAtlas(){
 /* ───────── 짓기 ───────── */
 let G=null,gh=null;
 function boxT(A,q,y0,w,h,d,ry,side,top,k){// side/top: 타일 번호(0~14) 또는 마감 칸(100+r)
-  const cs=Math.cos(ry),sn=Math.sin(ry);const P=(lx,ly,lz)=>[q[0]+lx*cs-lz*sn,y0+ly,q[1]+lx*sn+lz*cs];
-  const F=[[[1,0,0],[[w/2,0,-d/2],[w/2,0,d/2],[w/2,h,d/2],[w/2,h,-d/2]],d],[[-1,0,0],[[-w/2,0,d/2],[-w/2,0,-d/2],[-w/2,h,-d/2],[-w/2,h,d/2]],d],
-    [[0,0,1],[[w/2,0,d/2],[-w/2,0,d/2],[-w/2,h,d/2],[w/2,h,d/2]],w],[[0,0,-1],[[-w/2,0,-d/2],[w/2,0,-d/2],[w/2,h,-d/2],[-w/2,h,-d/2]],w],
-    [[0,1,0],[[-w/2,h,-d/2],[w/2,h,-d/2],[w/2,h,d/2],[-w/2,h,d/2]],w],[[0,-1,0],[[-w/2,0,d/2],[w/2,0,d/2],[w/2,0,-d/2],[-w/2,0,-d/2]],w]];
-  const UVQ=[[0,0],[1,0],[1,1],[0,1]];
-  for(const [n,vs] of F){const nw=[n[0]*cs-n[2]*sn,n[1],n[0]*sn+n[2]*cs];const tt=n[1]!==0?top:side;
-    const L=vs.map((v,i)=>{const p=P(v[0],v[1],v[2]);const t=tt>=100?trimUV(tt-100,UVQ[i][0],UVQ[i][1]):tileUV(tt,UVQ[i][0],UVQ[i][1]);return [p[0],p[1],p[2],nw[0],nw[1],nw[2],t[0],t[1],(k||1)*(n[1]>0?1:n[1]<0?0.55:0.9)];});quad(A,L[0],L[1],L[2],L[3]);}}
+  BuildingGeometry.boxPanels(A,q,y0,w,h,d,ry,6,quad,n=>{
+    const tt=n[1]!==0?top:side;
+    return (x,y,z,u,v)=>{
+      const t=tt>=100?trimUV(tt-100,u,v):tileUV(tt,u,v);
+      return [x,y,z,n[0],n[1],n[2],t[0],t[1],(k||1)*(n[1]>0?1:n[1]<0?0.55:0.9)];
+    };
+  });
+}
 const TRM=r=>100+r;
 // The same atlas is used by the night shader. Positive d is outwards, away from the room.
 function localBay(A,origin,e,y0,w,h,light) {

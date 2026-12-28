@@ -728,13 +728,14 @@ function nightK(G){return G.MATS&&G.MATS.brick&&G.MATS.brick[1]?G.MATS.brick[1].
 /* ───────── 짓기 ───────── */
 let G=null,gh=null,CELL=0;
 // 마감 상자(바닥 중심 c, 바닥 y0)
-function boxT(A,c,y0,w,h,d,ry,r,k,openEnds=false){const cs=Math.cos(ry),sn=Math.sin(ry);const P=(lx,ly,lz)=>[c[0]+lx*cs-lz*sn,y0+ly,c[1]+lx*sn+lz*cs];
-  const F=[[[1,0,0],[[w/2,0,-d/2],[w/2,0,d/2],[w/2,h,d/2],[w/2,h,-d/2]]],[[-1,0,0],[[-w/2,0,d/2],[-w/2,0,-d/2],[-w/2,h,-d/2],[-w/2,h,d/2]]],
-    [[0,0,1],[[w/2,0,d/2],[-w/2,0,d/2],[-w/2,h,d/2],[w/2,h,d/2]]],[[0,0,-1],[[-w/2,0,-d/2],[w/2,0,-d/2],[w/2,h,-d/2],[-w/2,h,-d/2]]],
-    [[0,1,0],[[-w/2,h,-d/2],[w/2,h,-d/2],[w/2,h,d/2],[-w/2,h,d/2]]],[[0,-1,0],[[-w/2,0,d/2],[w/2,0,d/2],[w/2,0,-d/2],[-w/2,0,-d/2]]]];
-  const UVQ=[[0,0],[1,0],[1,1],[0,1]];
-  for(const [n,vs] of F){if(openEnds&&n[1])continue;const nw=[n[0]*cs-n[2]*sn,n[1],n[0]*sn+n[2]*cs];
-    const L=vs.map((v,i)=>{const p=P(v[0],v[1],v[2]);const t=trimUV(r,UVQ[i][0],UVQ[i][1]);return [p[0],p[1],p[2],nw[0],nw[1],nw[2],t[0],t[1],(k||1)*(n[1]>0?1:n[1]<0?0.62:0.92)];});quad(A,L[0],L[1],L[2],L[3]);}}
+function boxT(A,c,y0,w,h,d,ry,r,k,openEnds=false){
+  BuildingGeometry.boxPanels(A,c,y0,w,h,d,ry,openEnds?4:6,quad,n=>{
+    return (x,y,z,u,v)=>{
+      const t=trimUV(r,u,v);
+      return [x,y,z,n[0],n[1],n[2],t[0],t[1],(k||1)*(n[1]>0?1:n[1]<0?0.62:0.92)];
+    };
+  });
+}
 // 외벽 칸 한 장(pa→pc 아래 ya, yc 위 y1), 칸 번호 cx, cy
 function cellQuad(A,pa,pc,yb,yt,n,tile,cx,cy,ga,gc,fv0,fv1){
   const V=(p,y,fu,fv,g0,face=tile)=>{const uv=tileUV(face,fu,fv);const sh=clamp(0.8+0.2*(y-g0)/3,0.8,1);return [p[0],y,p[1],n[0],0,n[1],uv[0],uv[1],sh,cx+uv[0],cy+uv[1]];};

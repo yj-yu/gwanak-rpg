@@ -297,13 +297,15 @@ function wallQ(A,a,c,n,ya0,yc0,y1,t,fu0,fu1,fv0,k){const V=(p,y,fu,fv,tile=t)=>{
     windows.record(windowBuilding,A,t,a,c,n,(ya0+yc0)*.5,y1,k);
   quad(A,V(a,ya0,fu0,fv0),V(c,yc0,fu1,fv0),V(c,y1,fu1,1),V(a,y1,fu0,1));}
 // 상자: 바닥 중심 q, y0, 크기 w(가로, ry 방향) h d, 면마다 칸 t
-function box(A,q,y0,w,h,d,ry,t,k,tTop){const cs=Math.cos(ry),sn=Math.sin(ry);const P=(lx,ly,lz)=>[q[0]+lx*cs-lz*sn,y0+ly,q[1]+lx*sn+lz*cs];
-  const F=[[[1,0,0],[[w/2,0,-d/2],[w/2,0,d/2],[w/2,h,d/2],[w/2,h,-d/2]],d],[[-1,0,0],[[-w/2,0,d/2],[-w/2,0,-d/2],[-w/2,h,-d/2],[-w/2,h,d/2]],d],
-    [[0,0,1],[[w/2,0,d/2],[-w/2,0,d/2],[-w/2,h,d/2],[w/2,h,d/2]],w],[[0,0,-1],[[-w/2,0,-d/2],[w/2,0,-d/2],[w/2,h,-d/2],[-w/2,h,-d/2]],w],
-    [[0,1,0],[[-w/2,h,-d/2],[w/2,h,-d/2],[w/2,h,d/2],[-w/2,h,d/2]],w],[[0,-1,0],[[-w/2,0,d/2],[w/2,0,d/2],[w/2,0,-d/2],[-w/2,0,-d/2]],w]];
-  const UVQ=[[0,0],[1,0],[1,1],[0,1]];
-  for(const [n,vs] of F){const nw=[n[0]*cs-n[2]*sn,n[1],n[0]*sn+n[2]*cs];const tt=n[1]>0&&tTop!=null?tTop:t;
-    const L=vs.map((v,i)=>{const p=P(v[0],v[1],v[2]);const uv=tileUV(tt,UVQ[i][0],UVQ[i][1]);return [p[0],p[1],p[2],nw[0],nw[1],nw[2],uv[0],uv[1],(k||1)*(n[1]>0?1:n[1]<0?0.55:shadeK(nw))];});quad(A,L[0],L[1],L[2],L[3]);}}
+function box(A,q,y0,w,h,d,ry,t,k,tTop){
+  BuildingGeometry.boxPanels(A,q,y0,w,h,d,ry,6,quad,n=>{
+    const tt=n[1]>0&&tTop!=null?tTop:t;
+    return (x,y,z,u,v)=>{
+      const uv=tileUV(tt,u,v);
+      return [x,y,z,n[0],n[1],n[2],uv[0],uv[1],(k||1)*(n[1]>0?1:n[1]<0?0.55:shadeK(n))];
+    };
+  });
+}
 // 두 점 사이 상자(보, 난간)
 function beam(A,a,c,y0,h,d,t,k){const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<0.05)return;box(A,[(a[0]+c[0])/2,(a[1]+c[1])/2],y0,L,h,d,Math.atan2(c[1]-a[1],c[0]-a[0]),t,k);}
 function cyl(A,x,z,y0,y1,r,seg,t,k){for(let i=0;i<seg;i++){const a0=i/seg*Math.PI*2,a1=(i+1)/seg*Math.PI*2;const p0=[x+Math.cos(a0)*r,z+Math.sin(a0)*r],p1=[x+Math.cos(a1)*r,z+Math.sin(a1)*r];

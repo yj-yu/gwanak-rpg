@@ -136,13 +136,14 @@ function trimAtlas(S){const [c,g]=cv(S,S/2);const H=S/4;sd=1395;
 
 /* ───────── 짓기 ───────── */
 let G=null,gh=null;
-function box(A,q,y0,w,h,d,ry,r,k){const cs=Math.cos(ry),sn=Math.sin(ry);const Pp=(lx,ly,lz)=>[q[0]+lx*cs-lz*sn,y0+ly,q[1]+lx*sn+lz*cs];
-  const F=[[[1,0,0],[[w/2,0,-d/2],[w/2,0,d/2],[w/2,h,d/2],[w/2,h,-d/2]]],[[-1,0,0],[[-w/2,0,d/2],[-w/2,0,-d/2],[-w/2,h,-d/2],[-w/2,h,d/2]]],
-    [[0,0,1],[[w/2,0,d/2],[-w/2,0,d/2],[-w/2,h,d/2],[w/2,h,d/2]]],[[0,0,-1],[[-w/2,0,-d/2],[w/2,0,-d/2],[w/2,h,-d/2],[-w/2,h,-d/2]]],
-    [[0,1,0],[[-w/2,h,-d/2],[w/2,h,-d/2],[w/2,h,d/2],[-w/2,h,d/2]]],[[0,-1,0],[[-w/2,0,d/2],[w/2,0,d/2],[w/2,0,-d/2],[-w/2,0,-d/2]]]];
-  const UVQ=[[0,0],[1,0],[1,1],[0,1]];
-  for(const [n,vs] of F){const nw=[n[0]*cs-n[2]*sn,n[1],n[0]*sn+n[2]*cs];
-    const L=vs.map((v,i)=>{const p=Pp(v[0],v[1],v[2]);const t=trimUV(r,UVQ[i][0],UVQ[i][1]);return [p[0],p[1],p[2],nw[0],nw[1],nw[2],t[0],t[1],(k||1)*(n[1]>0?1:n[1]<0?0.6:0.9)];});quad(A,L[0],L[1],L[2],L[3]);}}
+function box(A,q,y0,w,h,d,ry,r,k){
+  BuildingGeometry.boxPanels(A,q,y0,w,h,d,ry,6,quad,n=>{
+    return (x,y,z,u,v)=>{
+      const t=trimUV(r,u,v);
+      return [x,y,z,n[0],n[1],n[2],t[0],t[1],(k||1)*(n[1]>0?1:n[1]<0?0.6:0.9)];
+    };
+  });
+}
 // 팔각 기둥(소나무 줄기, 잎 덩어리)
 function prism(A,c,y0,h,r0,r1,r,k,seg){seg=seg||8;for(let i=0;i<seg;i++){const a=i/seg*Math.PI*2,b=(i+1)/seg*Math.PI*2,am=(a+b)/2;const n=[Math.cos(am),0,Math.sin(am)];
     const V=(ang,rr,y,fu,fv)=>{const t=trimUV(r,fu,fv);return [c[0]+Math.cos(ang)*rr,y,c[1]+Math.sin(ang)*rr,n[0],0.25,n[2],t[0],t[1],k];};

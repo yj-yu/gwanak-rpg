@@ -323,13 +323,13 @@ function box(A,q,y0,w,h,d,ry,r,k,bottom=true){
   if(A.panes&&Math.max(w,h,d)>.35&&((w<.15&&h<.15)||(h<.15&&d<.15)||(w<.15&&d<.15))){
     A.panes.push({bar:[q,y0,w,h,d,ry,r,k,bottom]});return;
   }
-  const cs=Math.cos(ry),sn=Math.sin(ry);const P=(lx,ly,lz)=>[q[0]+lx*cs-lz*sn,y0+ly,q[1]+lx*sn+lz*cs];
-  const F=[[[1,0,0],[[w/2,0,-d/2],[w/2,0,d/2],[w/2,h,d/2],[w/2,h,-d/2]]],[[-1,0,0],[[-w/2,0,d/2],[-w/2,0,-d/2],[-w/2,h,-d/2],[-w/2,h,d/2]]],
-    [[0,0,1],[[w/2,0,d/2],[-w/2,0,d/2],[-w/2,h,d/2],[w/2,h,d/2]]],[[0,0,-1],[[-w/2,0,-d/2],[w/2,0,-d/2],[w/2,h,-d/2],[-w/2,h,-d/2]]],
-    [[0,1,0],[[-w/2,h,-d/2],[w/2,h,-d/2],[w/2,h,d/2],[-w/2,h,d/2]]],[[0,-1,0],[[-w/2,0,d/2],[w/2,0,d/2],[w/2,0,-d/2],[-w/2,0,-d/2]]]];
-  const UVQ=[[0,0],[1,0],[1,1],[0,1]];
-  for(const [n,vs] of F){if(!bottom&&n[1]===-1)continue;const nw=[n[0]*cs-n[2]*sn,n[1],n[0]*sn+n[2]*cs];
-    const L=vs.map((v,i)=>{const p=P(v[0],v[1],v[2]);const t=trimUV(r,UVQ[i][0],UVQ[i][1]);return [p[0],p[1],p[2],nw[0],nw[1],nw[2],t[0],t[1],k?.length?k.map(v=>v*(n[1]>0?1:n[1]<0?0.6:0.9)):(k||1)*(n[1]>0?1:n[1]<0?0.6:0.9)];});quad(A,L[0],L[1],L[2],L[3]);}}
+  BuildingGeometry.boxPanels(A,q,y0,w,h,d,ry,bottom?6:5,quad,n=>{
+    return (x,y,z,u,v)=>{
+      const t=trimUV(r,u,v);
+      return [x,y,z,n[0],n[1],n[2],t[0],t[1],k?.length?k.map(v=>v*(n[1]>0?1:n[1]<0?0.6:0.9)):(k||1)*(n[1]>0?1:n[1]<0?0.6:0.9)];
+    };
+  });
+}
 // 외벽 칸 상자(아틀라스 칸으로 네 옆면)
 function fbox(A,q,y0,w,h,d,ry,t,fh,bay,kind){const cs=Math.cos(ry),sn=Math.sin(ry);const P=(lx,lz)=>[q[0]+lx*cs-lz*sn,q[1]+lx*sn+lz*cs];
   const C=[P(-w/2,-d/2),P(w/2,-d/2),P(w/2,d/2),P(-w/2,d/2)];return walls(A,C,{Y0:y0,FH:fh,BAY:bay||3.6,f0:()=>0,f1:Math.round(h/fh),tile:()=>t,kind:kind||1,seed:hash(q[0]|0,q[1]|0,7)});}

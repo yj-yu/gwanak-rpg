@@ -869,5 +869,28 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     return {pip,area,normRaw,outN,offsetPoly,clean,frame};
   })();
 
-  window.BuildingGeometry={footprint,hospitalAccess,veterinaryAnnex,perimeterGrade,shell,shellProfile,archiveEntrance,museumEntrance,museumApproach,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  // 건물의 상자마다 같은 여섯 면과 무늬 좌표를 만들지 않는다. 밑면은 높이 0이고 윗면은 1이다.
+  const boxFaces=[
+    [[1,0,0],[[.5,0,-.5],[.5,0,.5],[.5,1,.5],[.5,1,-.5]]],
+    [[-1,0,0],[[-.5,0,.5],[-.5,0,-.5],[-.5,1,-.5],[-.5,1,.5]]],
+    [[0,0,1],[[.5,0,.5],[-.5,0,.5],[-.5,1,.5],[.5,1,.5]]],
+    [[0,0,-1],[[-.5,0,-.5],[.5,0,-.5],[.5,1,-.5],[-.5,1,-.5]]],
+    [[0,1,0],[[-.5,1,-.5],[.5,1,-.5],[.5,1,.5],[-.5,1,.5]]],
+    [[0,-1,0],[[-.5,0,.5],[.5,0,.5],[.5,0,-.5],[-.5,0,-.5]]]
+  ];
+  // 면 순서는 옆 4장, 윗면, 아랫면이다. 각 건물의 색과 창 무늬, 삼각형 순서는 그대로 쓴다.
+  function boxPanels(A,q,y0,w,h,d,ry,count,quad,style){
+    const c=Math.cos(ry),s=Math.sin(ry);
+    function corner(make,p,u,v){
+      const x=p[0]*w,z=p[2]*d;
+      return make(q[0]+x*c-z*s,y0+(p[1]?h:0),q[1]+x*s+z*c,u,v);
+    }
+    for(let i=0;i<count;i++){
+      const face=boxFaces[i],n=face[0],vs=face[1];
+      const make=style([n[0]*c-n[2]*s,n[1],n[0]*s+n[2]*c]);
+      quad(A,corner(make,vs[0],0,0),corner(make,vs[1],1,0),corner(make,vs[2],1,1),corner(make,vs[3],0,1));
+    }
+  }
+
+  window.BuildingGeometry={boxPanels,footprint,hospitalAccess,veterinaryAnnex,perimeterGrade,shell,shellProfile,archiveEntrance,museumEntrance,museumApproach,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();
