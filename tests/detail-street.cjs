@@ -568,6 +568,36 @@ assert(!lots.API.isRoad,"keep traffic and navigation independent");
   }
   assert(cup.list[2][0]>1e5,"no pickup at discarded bench");
 }
+// A model swap can widen a seat into a wall or put the last recycling bin
+// over traffic. The rack fits only after a small adjustment in a narrow gap.
+{
+  const yard=read("kit-yard.js");
+  const a=yard.indexOf("let FIX={}"),b=yard.indexOf("// 가까운 벽",a);
+  const c=yard.indexOf("function cups("),d=yard.indexOf("  // details.js:",c);
+  assert(a>0&&b>a&&c>b&&d>c);
+  const road=(x,z)=>x>10.92&&x<14,walk=(x,z)=>x>20.48&&x<24;
+  const wall=(x,z)=>x<4&&z>.8||x>31.69;
+  const run=new Function("A","G","R","window","SET","rack","flip",
+    "const {cos,sin,PI}=Math,ST={moved:0,dropped:0},done=()=>{},hash=()=>.15;"+
+    "const mark=()=>{},hit=()=>false,bad=(x,z)=>x>26&&Math.hypot(x-30,z)>.4;"+
+    "const QS=new URLSearchParams();"+yard.slice(a,b)+yard.slice(c,d)+"}\nreturn swapAssets();");
+  const S={bench:[[0,0,Math.PI/2,1]],bin:[[10,0,0,2]],vend:[[20,0,0,3]],rack:[[30,0,0,4]]};
+  const A={spots:S,initialFurniture:{pairs:new Array(8),retire(){}}},placed={};
+  let commit;
+  const SET={bench:(x,z)=>placed.bench=[x,z],vend:(x,z)=>placed.vend=[x,z],
+    sort(x,z,yaw,o){assert.equal(o.n,4);placed.bin=[x,z];}};
+  const first=JSON.stringify(S);
+  for(const step of run(A,{buildingAt:wall},{isRoad:road,isSidewalk:walk},{},SET,
+    (x,z)=>placed.rack=[x,z],f=>commit=f))assert.equal(JSON.stringify(S),first);
+  commit();
+  assert.equal(Object.keys(placed).length,4,"keep all four activities");
+  for(const k in S)assert.deepEqual(placed[k],S[k][0].slice(0,2));
+  const {bench,bin,vend,rack}=placed;
+  assert(!wall(bench[0],bench[1]+.85),"end of the rotated seat inside the wall");
+  assert(!road(bin[0]+1,bin[1]),"last bin over the road");
+  assert(!walk(vend[0]+.495,vend[1]),"machine on the path");
+  assert(!wall(rack[0]+1.72,rack[1])&&Math.hypot(rack[0]-30,rack[1])<.4);
+}
 // Exercise both distance levels with the actual street geometries and a
 // ninth unrelated instanced object sharing the same material.
 {

@@ -107,7 +107,8 @@ let FIX={};const LOG=QS.has("yardlog")?API.log={placed:[],seat:new Map()}:null,s
 function seat(x,z,r,o={}){const id=spot(x,z),f=FIX[id];if(f===0){ST.dropped++;return null;}if(f){[x,z]=f;ST.moved++;}const s=settle(x,z,r,o);if(s&&LOG)LOG.seat.set(spot(...s),id);return s;}
 function settle(x,z,r,o){
   if(!hit(x,z,r)&&(o.raw||!bad(x,z,r))&&(!o.fit||o.fit(x,z))){mark(x,z,r);return [x,z];}
-  for(const d of o.fit?[.7,1.4,2.2,3.2,4.4,5.4,6.3]:[.7,1.4,2.2,3.2,4.4])for(let k=0;k<8;k++){const t=k*PI/4+d,a=x+cos(t)*d,b=z+sin(t)*d;if(!hit(a,b,r)&&!bad(a,b,r)&&(!o.fit||o.fit(a,b))){mark(a,b,r);ST.moved++;return [a,b];}}
+  const rings=o.rings||(o.fit?[.7,1.4,2.2,3.2,4.4,5.4,6.3]:[.7,1.4,2.2,3.2,4.4]);
+  for(const d of rings)for(let k=0;k<8;k++){const t=k*PI/4+d,a=x+cos(t)*d,b=z+sin(t)*d;if(!hit(a,b,r)&&!bad(a,b,r)&&(!o.fit||o.fit(a,b))){mark(a,b,r);ST.moved++;return [a,b];}}
   ST.dropped++;return null;
 }
 // 가까운 벽을 보는 방향(거치대에 앞바퀴를 넣는 쪽). 벽이 없으면 길을 등진다
@@ -341,21 +342,39 @@ function* swapAssets(){
   const row=(list,f,s,p)=>{const o=[];for(const b of list){const d=A.propDoor(G,b);if(!d)continue;const x=d.x+d.nx*f+d.nz*s,z=d.z+d.nz*f-d.nx*s;if(!G.buildingAt(x,z,p))o.push([x,z,atan2(d.nx,d.nz)]);}return o;};
   if(pairs.length===8&&S.vend&&S.bin){
     const benches=S.bench||row((G.NAMED||[]).slice(0,80),4,3,.8);yield;const racks=S.rack||row([...(G.LECTS||[]).slice(0,40),...(G.DORMS||[])],5,-4,.6);yield;
+    // The detailed models can be wider than the first ones. Try a short
+    // adjustment first for narrow gaps like the racks outside building 43-1.
+    const rings=[.35,.7,1.4,2.2,3.2,4.4,5.4,6.3],bins=(x,z)=>hash(x,z)<.3?4:3;
+    const clear=(x,z)=>!R?.isRoad?.(x,z)&&!R?.isCrosswalk?.(x,z)&&!R?.isSidewalk?.(x,z)&&
+      !R?.isParkingApron?.(x,z)&&!G.buildingAt(x,z,0)&&window.Landmarks?.stairFloor?.(x,z)==null;
+    const footprint=(q,w,d)=>({rings,fit(x,z){
+      if(window.Move?.onSteps?.(x,z)||R?.isSidewalk?.(x,z))return false;
+      // Each bin occupies half a metre. Allow for the lip leaning downhill.
+      const c=cos(q[2]),s=sin(q[2]),a=w||bins(x,z)*.25+.11;
+      const u=c*a,v=s*a,m=s*d,n=c*d;
+      if(!clear(x+u+m,z-v+n)||!clear(x+u-m,z-v-n)||
+         !clear(x-u+m,z+v+n)||!clear(x-u-m,z+v-n))return false;
+      if(a>1.2)for(let t=-.5;t<=.5;t++){
+        if(!clear(x+u*t+m,z-v*t+n)||!clear(x+u*t-m,z-v*t-n)||
+           !clear(x+u+m*t,z-v+n*t)||!clear(x-u+m*t,z+v+n*t))return false;
+      }
+      return clear(x+m,z+n)&&clear(x-m,z-n)&&clear(x+u,z-v)&&clear(x-u,z+v);
+    }});
     const seats=[],other=[];
     for(const q of S.vend){
-      const s=seat(q[0],q[1],.65);other.push([q,s]);
+      const s=seat(q[0],q[1],.65,footprint(q,.5,.43));other.push([q,s]);
       if(s)SET.vend(s[0],s[1],q[2]);yield;
     }
     for(const q of S.bin){
-      const s=seat(q[0],q[1],.85);other.push([q,s]);
-      if(s)SET.sort(s[0],s[1],q[2],{n:hash(s[0],s[1])<.3?4:3});yield;
+      const s=seat(q[0],q[1],.85,footprint(q,0,.38));other.push([q,s]);
+      if(s)SET.sort(s[0],s[1],q[2],{n:bins(s[0],s[1])});yield;
     }
     for(const q of benches){
-      const s=seat(q[0],q[1],.95);seats.push([q,s]);
+      const s=seat(q[0],q[1],.95,footprint(q,.96,.36));seats.push([q,s]);
       if(s)SET.bench(s[0],s[1],q[2]);yield;
     }
     for(const q of racks){
-      const s=seat(q[0],q[1],1.7);other.push([q,s]);
+      const s=seat(q[0],q[1],1.7,footprint(q,1.74,1.02));other.push([q,s]);
       if(s)rack(s[0],s[1],q[2]+PI,{n:4,fill:.45+hash(q[0],q[1])*.35});yield;
     }
     flip(()=>{
