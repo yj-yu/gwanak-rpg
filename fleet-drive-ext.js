@@ -57,12 +57,15 @@ function wheelRig(model){
   if(minI<0||maxEnd>basePos.length)return null;
   const cloned=baseGeo.clone();
   body.geometry=cloned;
-  const dstPos=cloned.attributes.position,dstNorm=cloned.attributes.normal;
-  let angle=0,lastSteer=NaN,released=false,next=null;
+  // Traffic keeps this handle when a kit replaces the temporary body.
+  // Keep all references to the old geometry in one releasable state.
+  let drive={body,wheels,baseGeo,basePos,baseNorm,cloned,dstPos:cloned.attributes.position,dstNorm:cloned.attributes.normal};
+  let angle=0,lastSteer=NaN,next=null;
   const r0=wheels[0].r||.34;
   function update(travel,steerRad=0){
     // 달리는 사이에 블렌더 모양으로 갈아입었으면 새 바퀴를 굴린다
-    if(released)return void (next||=window.FleetKit?.wheelRig?.(model))?.update(travel,steerRad);
+    if(!drive)return void (next||=window.FleetKit?.wheelRig?.(model))?.update(travel,steerRad);
+    const {wheels,basePos,baseNorm,dstPos,dstNorm}=drive;
     if(dstPos.array.length!==basePos.length){release();return;}
     const sAngle=clamp(-steerRad,-.62,.62);
     if(!travel&&Math.abs(lastSteer-sAngle)<1e-4)return;
@@ -100,8 +103,9 @@ function wheelRig(model){
     }
   }
   function release(){
-    if(released)return;
-    released=true;
+    if(!drive)return;
+    const {body,baseGeo,cloned}=drive;
+    drive=null;
     if(body.geometry===cloned){body.geometry=baseGeo;cloned.dispose();}
     delete body.userData._wheelRelease;
   }

@@ -1,6 +1,6 @@
 // 블렌더로 만든 차(fleet-kit.js, kit/cars*.kit.gz).
 // 1. 브라우저 없이 몇 초: 게임 스크립트를 순서대로 읽고 실제 묶음을 켠 뒤 fleet-handlingtest.js 의 검사 본문(바퀴 닿기, 찌그러짐과 수리, 한 문으로 함께 타기)을 새 모양으로 돌린다.
-//    달리다가 갈아입기, 모는 차의 제동등 재질, 등 자리, 나눠 굽기도 본다. 따로: node tests/kit-carstest.js --node [low]
+//    달리다가 갈아입기, 모는 차의 제동등 재질, 등 자리, 나눠 굽기도 본다. node --expose-gc tests/kit-carstest.js --node [low] 로 교체한 도형의 회수까지 확인한다.
 // 2. tests/kitview.html 위에서: 갈아입기, 문, 좌석, 바퀴, 멀어지면 한 덩이, 주차 묶음, 빌리고 돌려주기, 그림. 사용: flock /tmp/pw.lock node tests/run.js tests/kit-carstest.js <출력폴더>
 const assert=require("node:assert/strict"),fs=require("fs"),path=require("path");
 const OUT=process.argv[3]||".",LOW=!!process.env.LOW;
@@ -14,12 +14,14 @@ async function driveCheck(LOW){
   const load=f=>{document.currentScript={src:"http://x/"+f,getAttribute:()=>null};vm.runInThisContext(fs.readFileSync(path.join(ROOT,f),"utf8"),{filename:f});};
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1.5,.1,2000);camera.position.set(0,2,9);camera.updateMatrixWorld();
   const person=()=>{const g=new T.Group(),rig={};g.add(new T.Mesh(new T.BoxGeometry(.4,1.7,.3),new T.MeshBasicMaterial()));for(const k of ["aL","aR","lL","lR"])g.add(rig[k]=new T.Group());Object.assign(g.userData,{model:g,rig});return g;};
-  global.__g={scene,camera,speed:1,P:{x:0,z:0,obj:person()},person,hAt:()=>0,standingHeight:()=>0,walkable:()=>true,buildingAt:()=>null,renderer:{capabilities:{isWebGL2:true},getContext:()=>({getExtension:()=>null}),render(){}}};
+  global.__g={scene,camera,speed:1,P:{x:0,z:0,obj:person()},person,hAt:()=>0,standingHeight:()=>0,walkable:()=>true,buildingAt:()=>null,renderer:{domElement:el(),capabilities:{isWebGL2:true},getContext:()=>({getExtension:()=>null,isContextLost:()=>false}),render(){}}};
   global.Roads={ready:true,vehH:()=>0,isRoad:()=>true};global.ASSETS={makePerson:person,forget(){},disposeCharacter(){}};
   const jobs=[],drain=()=>{let n=0;while(jobs.length){if(jobs[0](0))jobs.shift();if(++n>1e5)throw Error("끝나지 않는 일");}return n;};global.BuildQueue={get pending(){return jobs.length;},slices:(name,fn)=>{jobs.push(fn);}};
   for(const f of ["fleet-specs.js","fleet-coast.js","fleet-roadster.js","fleet-details.js","fleet-shuttle.js","fleet-police-model.js","fleet-generic.js","fleet-models.js","campus-cars.js","kit.js","vehicle-pose.js","vehicle-entry.js","fleet-drive-ext.js","vehicles.js"])load(f);
   // 묶음을 받기 전에 이미 달리던 차와 세워만 둔 소품
   const old=Vehicles.sharedModel({model:"avante"}),prop=FleetModels.parked("bongo");scene.add(old);FleetModels.setActiveLights(old,true);const rig=FleetDriveExt.wheelRig(old);rig.update(1,0);FleetModels.door(old,0,.6);const plain=prop.geometry;assert(!old.userData.kit);
+  // A moving car keeps its steering handle when the kit replaces the old mesh.
+  const retired=(g=>[g,g.attributes.position,g.attributes.normal].map(q=>new WeakRef(q)))(old.getObjectByName("body").geometry);
   for(const f of ["fleet-kit.js","car-lights.js","fleet-door-batch.js"])load(f);// index.html 의 data-idle 순서
   assert.equal(await FleetKit.load(),true,"묶음을 못 받았다");assert.equal(FleetKit.stats().shapes.length,0,"묶음을 받는 순간 한꺼번에 굽는다");
   const steps=drain(),shapes=FleetKit.stats().shapes.length;assert(steps>shapes*20,"굽는 걸음이 크다 "+steps);await FleetShuttle.ready;drain();
@@ -27,6 +29,14 @@ async function driveCheck(LOW){
   assert(old.userData.kit&&prop.geometry!==plain,"갈아입지 않았다");assert(Math.abs(old.getObjectByName("door-0").rotation.y)>.4,"갈아입으며 문이 닫혔다");assert(skin(old,/^(body|door-|wheels)/).every(n=>n==="fleet-kit-driven"),"모는 차 재질");
   const wheel=old.children.find(o=>o.name==="wheels"),was=wheel.instanceMatrix.array.slice();rig.update(.4,.3);assert(was.some((v,i)=>Math.abs(v-wheel.instanceMatrix.array[i])>.01),"갈아입은 뒤 바퀴가 안 돈다");
   FleetModels.setActiveLights(old,false);assert(!skin(old,/./).includes("fleet-kit-driven"),"내린 뒤에도 제동등이 켜진다");scene.remove(old);
+  if(global.gc){
+    for(let i=0;i<10;i++){await new Promise(done=>setImmediate(done));global.gc();}
+    const retained=retired.map(q=>!!q.deref());
+    console.log("old wheel buffers after replacement",retained);
+    assert.deepEqual(retained,[false,false,false]);
+    const prev=wheel.instanceMatrix.version;
+    rig.update(.5,-.23);assert(wheel.instanceMatrix.version>prev);
+  }
   // fleet-handlingtest.js 의 검사 본문 그대로. 새 모양이 쓰였는지도 센다
   const src=fs.readFileSync(path.join(__dirname,"fleet-handlingtest.js"),"utf8"),open="const rows = await page.evaluate(",a=src.indexOf(open)+open.length,b=src.indexOf(");\n    assert.deepEqual(pageErrors,[]);",a);assert(a>open.length&&b>a,"fleet-handlingtest.js 의 본문을 못 찾았다");
   const real=Vehicles.sharedModel,seen={};Vehicles.sharedModel=c=>{const m=real(c);seen[c.model]=!!m.userData.kit;return m;};const rows=await vm.runInThisContext("("+src.slice(a,b)+")")();Vehicles.sharedModel=real;assert.deepEqual(FleetKit.ids.filter(id=>!seen[id]),[],"옛 모양으로 검사한 차");
