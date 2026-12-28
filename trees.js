@@ -415,8 +415,8 @@ function around(o,x,z,far){// 둘레 후보. 4m 움직일 때마다 다시
 }
 function list(r,cam,o,shadow,eyeCam){
   flush(r);const e=cam.matrixWorld.elements,px=e[12],py=e[13],pz=e[14],E=shadow?eyeCam.matrixWorld.elements:e,ex=E[12],ey=E[13],ez=E[14],pe=cam.projectionMatrix.elements,zoom=pe[5],keep=shadow?1.5:.3,t=TIER[tierNow()];_d.set(e[8],e[9],e[10]);
-  if(o.stamp===stamp&&o.zoom===zoom&&o.q===Qk&&o.pos.distanceToSquared(_v.set(px,py,pz))<keep*keep&&o.dir.dot(_d)>.99985&&(!shadow||Math.hypot(ex-o.nx,ez-o.nz)<4))return;
-  o.stamp=stamp;o.zoom=zoom;o.q=Qk;o.pos.set(px,py,pz);o.dir.copy(_d);
+  if(o.stamp===stamp&&o.zoom===zoom&&o.sx===pe[0]&&o.q===Qk&&o.pos.distanceToSquared(_v.set(px,py,pz))<keep*keep&&o.dir.dot(_d)>.99985&&(!shadow||Math.hypot(ex-o.nx,ez-o.nz)<4))return;
+  o.stamp=stamp;o.zoom=zoom;o.sx=pe[0];o.q=Qk;o.pos.set(px,py,pz);o.dir.copy(_d);
   // 망원으로 당기면 그만큼 자세히
   const zoomed=shadow?1:clamp((cam.isPerspectiveCamera?zoom:1.732)/1.732,.7,3)*(API.quality||1),L=U.uLod.value,far0=t.lod[3]*zoomed*Qk;
   around(o,ex,ez,shadow?t.shade:far0);
