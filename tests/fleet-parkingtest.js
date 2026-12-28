@@ -22,7 +22,7 @@ for(let i=0;i<N;i++){
 }
 assert(vivid/N>.05&&vivid/N<.15,"vivid paint share "+vivid/N);
 assert((share.g_sedan+share.g_large)/N>.36&&share.g_suv/N>.27&&share.g_truck/N>.02,JSON.stringify(share));
-function run(queued){
+function run(queued,distance,off=false){
   const calls=[],jobs=[],scene=new T.Scene();let tick;
   const context={
     THREE:T,FleetSpawn,FleetGeneric,performance,
@@ -31,10 +31,13 @@ function run(queued){
     FleetModels:{...FleetModels,parkedFar(id){calls.push(id);return FleetModels.parkedFar(id);}},
     setInterval:fn=>{tick=fn;}
   };
-  if(queued)context.BuildQueue={slices:(name,fn)=>jobs.push(fn)};
+  if(queued)context.BuildQueue={off,slices:(name,fn,rank)=>{
+    if(name==="PARKED-CARS")assert.equal(rank,off?undefined:distance);
+    jobs.push(fn);
+  }};
   context.window=context;
   vm.runInNewContext(source,context);
-  const lot=context.CampusCars.place(scene,[...poses.values()]);
+  const lot=context.CampusCars.place(scene,[...poses.values()],true,420,distance);
   assert.equal(lot.parent,scene);
   if(queued){
     assert.equal(lot.children.length,0);
@@ -85,5 +88,5 @@ function run(queued){
     context.__g.camera.position.set(0,2,-4000);tick();
   }
 }
-run(true);run(false);
+run(true);run(false);run(true,()=>300);run(true,()=>560,true);
 console.log("PASS generic parked cars: mix, paint, sliced and synchronous placement, contact shadows, near/far swaps and leases",share);

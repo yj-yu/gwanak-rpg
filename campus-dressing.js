@@ -567,7 +567,8 @@ function park(g){if(!window.CampusCars||!window.FleetSpawn)return;const out=[],a
     // 모델은 자리 해시로 정해진다(모두에게 같게). 축마다 40cm 안에서 자리를 옮겨 원하는 차급이 나오게 하고, 한 칸에 모델 넷만 쓴다
     const still=STILL[k],l=KIND[k]||KIND.sedan,want=still?[]:k==="sedan"?[l[++n%2]]:[l[alt]||l[0]];let bx=x,bz=z,ok=false;for(let i=0;i<81&&!ok&&!still;i++){const a=x+((i%9)-4)*.1,b=z+(Math.floor(i/9)-4)*.1;if(want.includes(FleetSpawn.parkedModel(a,b))){bx=a;bz=b;ok=true;}}
     out.push(parkedPose(bx,bz,still,yaw,still||(ok?want[0]:FleetSpawn.parkedModel(bx,bz))));}
-  if(out.length){CampusCars.place(root,out,!LOW,Q.cars);cnt("cars",out.length);}}
+  // 이미 카메라 가까이 들어온 자리다. 차체도 구역 배치와 같은 순서로 준비한다.
+  if(out.length){CampusCars.place(root,out,!LOW,Q.cars,()=>Q.load);cnt("cars",out.length);}}
 
 /* ───────── 9) 진행: 가까운 구역 읽기, 둘레 채우기, 옥상, 계절, 부서진 건물 ───────── */
 let lx=1e9,lz=1e9,ls="",lf=0,busy=false,roofBusy=false,timer=0;

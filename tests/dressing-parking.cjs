@@ -8,7 +8,7 @@ const first=source.indexOf("const parkQ="),last=source.indexOf("/* ────�
 assert(first>0&&last>first);
 const make=new Function("window","R","G","CampusCars","FleetSpawn",`
   const PH=new Map(),key=()=>0,bldDist=()=>Infinity,treeNear=()=>false;
-  const strSeed=()=>0,Q={cars:170},root={},cnt=()=>{},LOW=true,sy=R.surfaceH;
+  const strSeed=()=>0,Q={cars:170,load:300},root={},cnt=()=>{},LOW=true,sy=R.surfaceH;
   ${source.slice(first,last)}
   return l=>park({l,c:"0,0"});
 `);
@@ -20,7 +20,9 @@ function state(kind,yaw,mode="soil",single=true){
     blocked:(x,z,r)=>mode==="asphalt"||mode==="edge"&&r>0,isParkingApron:()=>mode==="paint",
     groundHeight:surface,vehH:(x,z)=>{reads++;return surface(x,z)+(mode==="deck"?2:.05);}};
   const placed=[];
-  const cars={*parked(){},place(_,items){placed.push(...items);}};
+  const cars={*parked(){},place(_,items,shadow,reach,rank){
+    assert.equal(reach,170);assert.equal(rank(),300);placed.push(...items);
+  }};
   const G={buildingAt:()=>false};
   const build=make({CampusCars:cars,FleetSpawn},R,G,cars,FleetSpawn);
   const x=-70.3,z=5.1,rows=[[x,z,yaw,kind]];

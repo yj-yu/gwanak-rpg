@@ -151,9 +151,9 @@ function* dress(lot){
   items.forEach((p,i)=>{if(p.row){p.row.kit=true;detailed.delete(p.row);}if(lot.on&&!p.row?.taken)showCar(lot,i,true);});
   stale=true;
 }
-function run(name,steps){
+function run(name,steps,distance){
   const advance=deadline=>{do{if(steps.next().done)return true;}while(performance.now()<deadline);return false;};
-  if(window.BuildQueue?.slices)BuildQueue.slices(name,advance);else advance(Infinity);
+  if(window.BuildQueue?.slices)BuildQueue.slices(name,advance,BuildQueue.off?undefined:distance);else advance(Infinity);
 }
 function kitReady(ids){
   const own=new Set(ids),eye=window.__g?.camera?.position,todo=lots.filter(l=>!l.kit&&own.has(l.model));
@@ -294,10 +294,10 @@ function* placeSteps(parent,poses,shadow=true,reach=420,root=new T.Group()){
   }
   return root;
 }
-function place(parent,poses,shadow,far){
+function place(parent,poses,shadow,far,distance){
   const root=new T.Group(),steps=placeSteps(parent,poses,shadow,far,root);
   // Attach the lot immediately. Wait until the next slice for its first model.
-  if(!steps.next().done)run("PARKED-CARS",steps);
+  if(!steps.next().done)run("PARKED-CARS",steps,distance);
   return root;
 }
 window.CampusCars={kitReady,placeSteps,register,registerDynamic:provider=>providers.add(provider),place,syncTraffic,trafficModels,parked,candidates,id:c=>c?.id,resolve,claim,leave,release,reset};
