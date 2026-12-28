@@ -262,8 +262,13 @@ let seed=4190;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/214748
 
 /* ───────── 도형 도우미: 정점색 하나로 합친다 (assets.js와 같은 방식) ───────── */
 const UP=new T.Vector3(0,1,0),M4=new T.Matrix4(),QQ=new T.Quaternion(),VV=new T.Vector3(),SV=new T.Vector3(),EU=new T.Euler(),CC=new T.Color();
-const G_BOX=new T.BoxGeometry(1,1,1),G_CYL=new T.CylinderGeometry(.5,.5,1,8),G_CYL16=new T.CylinderGeometry(.5,.5,1,16),G_CYL6=new T.CylinderGeometry(.5,.5,1,6),
-  G_ICO=new T.IcosahedronGeometry(.5,1),G_ICO0=new T.IcosahedronGeometry(.5,0),G_CONE=new T.ConeGeometry(.5,1,8);
+// 같은 상자와 기둥은 한 번만 펼친다. 색이 있는 소품에는 좌표와 법선만 복제한다.
+function solidUnit(g){
+  const a=(g.index?g.toNonIndexed():g).attributes;
+  return new T.BufferGeometry().setAttribute("position",a.position).setAttribute("normal",a.normal);
+}
+const G_BOX=solidUnit(new T.BoxGeometry(1,1,1)),G_CYL=solidUnit(new T.CylinderGeometry(.5,.5,1,8)),G_CYL16=solidUnit(new T.CylinderGeometry(.5,.5,1,16)),G_CYL6=solidUnit(new T.CylinderGeometry(.5,.5,1,6)),
+  G_ICO=solidUnit(new T.IcosahedronGeometry(.5,1)),G_ICO0=solidUnit(new T.IcosahedronGeometry(.5,0)),G_CONE=solidUnit(new T.ConeGeometry(.5,1,8));
 function part(geo,color,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1,order="XYZ"){const g=geo.index?geo.toNonIndexed():geo.clone();
   M4.compose(VV.set(x,y,z),QQ.setFromEuler(EU.set(rx,ry,rz,order)),SV.set(sx,sy,sz));g.applyMatrix4(M4);CC.set(color);
   const n=g.attributes.position.count,c=new Float32Array(n*3);for(let i=0;i<n;i++){c[i*3]=CC.r;c[i*3+1]=CC.g;c[i*3+2]=CC.b;}g.setAttribute("color",new T.BufferAttribute(c,3));
@@ -1022,7 +1027,7 @@ function pondSurface(P,level){
 }
 
 /* ── 연못: 수면 + 둑 깔개 + 낮은 쪽 돌 축대 ── */
-const G_REED=new T.ConeGeometry(.5,1,5);const BERM1=[0.9,0.9,0.9],BERM2=[1,1,1];const BERMMAT=new T.MeshLambertMaterial({vertexColors:true,color:0x6f9446});
+const G_REED=solidUnit(new T.ConeGeometry(.5,1,5));const BERM1=[0.9,0.9,0.9],BERM2=[1,1,1];const BERMMAT=new T.MeshLambertMaterial({vertexColors:true,color:0x6f9446});
 function pond(st,P,level,o={}){
   const w=pondSurface(P,level);st.g.add(w);
   const n=P.length,parts=[],starts=[],ends=[],berm={pos:[],nor:[],col:[]};
@@ -1333,7 +1338,7 @@ const CLOCKS=[],fountain=L("mtgate",60),pendingFountainSurfaces=[];
       const hp=new T.Group(),mp=new T.Group();hp.position.z=mp.position.z=0.6;const hm=new T.Mesh(new T.BoxGeometry(0.05,0.28,0.012),MAT_K()),mm=new T.Mesh(new T.BoxGeometry(0.035,0.42,0.012),MAT_K());hm.position.y=0.12;mm.position.y=0.18;mm.position.z=0.01;hp.add(hm);mp.add(mm);grp.add(hp,mp);hands.push([hp,mp]);st.det.add(grp);}
     CLOCKS.push(hands);}
   // 분수: 둥근 돌 수반 + 수면 + 가운데 받침 + 물줄기
-  {const x=-383.9,z=-699.7,y=gH(x,z);const R=4.2;st.parts.push(cyl("#b0aa9f",x,y+0.3,z,R+0.35,0.6,new T.CylinderGeometry(.5,.5,1,28)),cyl("#c8c2b6",x,y+0.62,z,R+0.4,0.06,new T.CylinderGeometry(.5,.5,1,28)),cyl("#9c968b",x,y+0.9,z,0.45,1.2,G_CYL16),cyl("#b0aa9f",x,y+1.5,z,1.1,0.2,G_CYL16));
+  {const x=-383.9,z=-699.7,y=gH(x,z);const R=4.2,rim=solidUnit(new T.CylinderGeometry(.5,.5,1,28));st.parts.push(cyl("#b0aa9f",x,y+0.3,z,R+0.35,0.6,rim),cyl("#c8c2b6",x,y+0.62,z,R+0.4,0.06,rim),cyl("#9c968b",x,y+0.9,z,0.45,1.2,G_CYL16),cyl("#b0aa9f",x,y+1.5,z,1.1,0.2,G_CYL16));
     const w=new T.Mesh(drape(circlePoly(x,z,R,28),{flatY:y+0.55,maxE:5}),WATER);st.g.add(w);
     jet(st,x,y+1.6,z,2.3,0.1);const pts=sprayPoints([{x,y:y+1.65,z,n:180,spread:0.35,up:6.8,period:1.4,size:0.32},{x,y:y+1.6,z,n:110,spread:2.2,up:3.0,period:1.0,size:0.24},
       ...[0,1,2,3,4,5].map(i=>({x:x+Math.cos(i*1.047)*3,y:y+0.6,z:z+Math.sin(i*1.047)*3,n:30,spread:0.15,up:3.2,period:0.7,size:0.2}))]);st.g.add(pts);st.spray=pts;
