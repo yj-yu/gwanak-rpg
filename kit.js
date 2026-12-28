@@ -237,8 +237,9 @@ class KitMesh extends T.Mesh{
   onAfterShadow(r,o,cam,scam,g,mat){this.fam.draw(r,mat,this.fam.shade);}
 }
 /* 자리표에서 쓰는 줄만 바로 올린다. three 를 거치면 표 전체를 올리는 데다, 그림 크기를 512로 묶은 휴대폰에서는 올릴 때마다 경고문을 찍어 프레임마다 몇 ms 를 쓴다 */
-function putTable(r,t,used){
+function putTable(r,t,used,diff){
   const p=r.properties.get(t),w=p.__webglTexture;if(!w||t.version!==p.__version){t.needsUpdate=true;return;}
+  if(!diff)return;
   const gl=r.getContext(),A=t.image.data,H=Math.min(t.image.height,Math.ceil(used/TW));r.state.activeTexture(gl.TEXTURE0);r.state.bindTexture(gl.TEXTURE_2D,w);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,Math.min(used,TW),H,gl.RED_INTEGER,gl.UNSIGNED_INT,A,0);}
@@ -416,7 +417,9 @@ class Family{
     }
     // 묶음 수는 보이는 자리 수와 부품 단계 수를 넘지 않는다. 그만큼만 시작 번호로 남긴다.
     const head=Math.min(n,slots),tot=head+n;if(tot>o.size){let s=o.size;while(s<tot)s*=2;o.size=s;o.u.value.dispose();const t=o.u.value=new T.DataTexture(new Uint32Array(s),TW,s/TW,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;}
-    const A=o.u.value.image.data;let at=head,d=0,tris=0;const pos=this._pos&&this._pos.length===slots?this._pos:(this._pos=new Uint32Array(slots));
+    // A camera move can leave the same ids at the same offsets. Compare
+    // the words the shader reads while writing them, including draw bases.
+    const A=o.u.value.image.data;let at=head,d=0,tris=0,diff=0;const pos=this._pos&&this._pos.length===slots?this._pos:(this._pos=new Uint32Array(slots));
     if(!o.arr||o.arr.s.length!==slots){
       const ints=()=>new Int32Array(slots);
       o.arr={s:ints(),c:ints(),n:ints(),cs:ints(),cc:ints()};
@@ -425,12 +428,14 @@ class Family{
     for(let s=0;s<slots;s++){
       if(!cnt[s])continue;
       const L=parts[(s/3)|0].lods[s%3];
-      pos[s]=at;A[d]=at;q.s[d]=L[0]*this.bytes;q.c[d]=L[1];q.n[d]=cnt[s];
+      pos[s]=at;diff|=A[d]^at;A[d]=at;q.s[d]=L[0]*this.bytes;q.c[d]=L[1];q.n[d]=cnt[s];
       q.cs[d]=(L[0]+L[1])*this.bytes;q.cc[d]=L[4]||0;
       o.clear+=q.cc[d]/3*cnt[s];tris+=L[1]/3*cnt[s];at+=cnt[s];d++;
     }
-    for(let i=0;i<n;i++)A[pos[sl[i]]++]=ids[i];
-    o.draws=d;o.tris=tris;o.inst=n;if(n)putTable(r,o.u.value,tot);
+    for(let i=0;i<n;i++){
+      const j=pos[sl[i]]++;diff|=A[j]^ids[i];A[j]=ids[i];
+    }
+    o.draws=d;o.tris=tris;o.inst=n;if(n)putTable(r,o.u.value,tot,diff);
   }
   draw(r,mat,o,clear){
     const d=o.draws;if(!d||clear&&!o.clear)return;const S=clear?o.arr?.cs:o.arr.s,C=clear?o.arr.cc:o.arr.c;const p=r.properties.get(mat).currentProgram;if(!p)return;const u=p.getUniforms().map.uKitBase;if(!u)return;const gl=r.getContext(),ri=r.info.render,MD=this.stage.md;

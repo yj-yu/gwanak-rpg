@@ -36,7 +36,7 @@ async function test(shift){
     }
     return p.__webglTexture;
   }
-  function check(o,n,full=false){
+  function check(o,n,full=false,first=0){
     f.list(renderer,camera,o,o===f.shade);
     const tex=resident(o.u.value);
     assert.equal(o.inst,n);
@@ -57,7 +57,7 @@ async function test(shift){
     }
     assert.equal(o.tris,tris);assert.equal(o.clear,clear);
     assert.equal(seen.length,n);
-    assert.deepEqual(seen.sort((a,b)=>a-b),Array.from({length:n},(_,i)=>i));
+    assert.deepEqual(seen.sort((a,b)=>a-b),Array.from({length:n},(_,i)=>i+first));
     const words=uploads.splice(0);
     if(!n||full)assert.deepEqual(words,[]);
     else{
@@ -74,7 +74,26 @@ async function test(shift){
   }
   for(const o of [f.main,f.shade]){
     props.delete(o.u.value);f.stamp++;check(o,7,true);
-    f.stamp++;check(o,7);
+    // A new view must recompute the draw ranges but all table words
+    // used by the shader still match the restored texture.
+    const version=o.u.value.version;
+    camera.position.x+=2;
+    camera.updateMatrixWorld();
+    check(o,7,true);
+    assert.equal(o.pos.x,camera.position.x);
+    f.stamp++;check(o,7,true);
+    assert.equal(o.u.value.version,version,"no full upload for a matching table");
+    // Keep the same number of instances but change the ids, then
+    // restore them. An unchanged count alone cannot justify skipping.
+    b.hide(0);b.hide(7,false);
+    check(o,7,false,1);
+    b.hide(7);b.hide(0,false);
+    check(o,7);
+    // Also test replacement of a texture with identical contents.
+    const t=o.u.value;
+    t.needsUpdate=true;
+    f.stamp++;check(o,7,true);
+    assert.equal(props.get(t).__version,t.version);
   }
   console.log("PASS kit draw offsets and partial uploads",width);
 }
