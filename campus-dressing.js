@@ -352,7 +352,7 @@ function* shifts(S,N,m,p0,p1,low){
 function* trace(list,step,zone,kind){const E=new Map(),at=(q,e)=>near4(q.P[e?q.P.length-1:0]);list.forEach((q,i)=>{q.i=i;q.len=q.P.reduce((s,p,k)=>s+(k?Math.hypot(p[0]-q.P[k-1][0],p[1]-q.P[k-1][1]):0),0);q.got=0;q.why={};for(const e of [0,1]){const k=at(q,e);(E.get(k)||E.set(k,[]).get(k)).push([q,e]);}});
   const mate=(q,e)=>{const l=E.get(at(q,e));return l.length===2?l[0][0]===q&&l[0][1]===e?l[1]:l[0]:null;},used=new Set(),walk=(q,e)=>{const c=[];while(q&&!used.has(q)){used.add(q);c.push([q,e]);const o=mate(q,1-e);q=o&&o[0];e=o&&o[1];}return c;},all=[];
   for(const q of list)for(const e of [0,1])if(!used.has(q)&&!mate(q,e))all.push(walk(q,e));for(const q of list)if(!used.has(q))all.push(walk(q,0));
-  for(const C of all){yield;const S=[],own=[],U=[],from=[];let u=0;C.forEach(([q,e],c)=>{const P=resample(e?q.P.slice().reverse():q.P,step);from.push(u);P.forEach((p,i)=>{if(!i){if(!c){S.push(p);U.push(0);}return;}const l=S[S.length-1],d=Math.hypot(p[0]-l[0],p[1]-l[1]);if(d<.02)return;u+=d;S.push(p);U.push(u);own.push(c);});});from.push(u);
+  for(const C of all){yield;const S=[],own=[],U=[],from=[],joins=[0];let u=0;C.forEach(([q,e],c)=>{const P=resample(e?q.P.slice().reverse():q.P,step);from.push(u);P.forEach((p,i)=>{if(!i){if(!c){S.push(p);U.push(0);}return;}const l=S[S.length-1],d=Math.hypot(p[0]-l[0],p[1]-l[1]);if(d<.02)return;u+=d;S.push(p);U.push(u);own.push(c);});joins.push(S.length-1);});from.push(u);
     const n=S.length;if(n<2)continue;const last=C[C.length-1],half=Math.max(...C.map(([q])=>q.half)),k0=at(C[0][0],C[0][1]),k1=at(last[0],1-last[1]),ring=k0===k1;
     const D=S.map((p,i)=>i?[p[0]-S[i-1][0],p[1]-S[i-1][1]]:null).map((d,i)=>{if(!i)return null;const l=Math.hypot(...d);return [-d[1]/l,d[0]/l];}),
       N=S.map((p,i)=>{const a=D[i]||(ring?D[n-1]:D[1]),b=D[i+1]||(ring?D[1]:D[n-1]),k=1+a[0]*b[0]+a[1]*b[1];return k>.5?[(a[0]+b[0])/k,(a[1]+b[1])/k]:b;});// 모서리에서는 두 벽의 두께가 만나는 자리까지
@@ -369,10 +369,21 @@ function* trace(list,step,zone,kind){const E=new Map(),at=(q,e)=>near4(q.P[e?q.P
       by=(p,h)=>p&&p.kind===kind&&Math.abs(p.h-h)<=.9,shut=(p,h)=>p&&p.kind===kind&&!(p.h<h-.9),
       H0=C.map(([q],c)=>c?J[c-1]:by(p0,q.h)?p0.h:null),H1=C.map(([q],c)=>c<C.length-1?J[c]:by(p1,q.h)?p1.h:null),
       hAtU=(c,v)=>{const h=C[c][0].h,a=v-from[c],b=from[c+1]-v,r=Math.min(6,(a+b)/2)||1;return a<r&&H0[c]!=null?H0[c]+(h-H0[c])*a/r:b<r&&H1[c]!=null?H1[c]+(h-H1[c])*b/r:h;};
-    C.forEach(([q,e],c)=>{const i=U.findIndex(v=>v>=from[c]-1e-6),j=c===C.length-1?n-1:U.findIndex(v=>v>=from[c+1]-1e-6);for(const [k,g,h] of [[at(q,e),i,H0[c]],[at(q,1-e),j,H1[c]]])if(!PIN.has(k))PIN.set(k,{x:Q[g][0],z:Q[g][1],h:h??q.h,kind});});
+    C.forEach(([q,e],c)=>{const i=joins[c],j=joins[c+1];for(const [k,g,h] of [[at(q,e),i,H0[c]],[at(q,1-e),j,H1[c]]])if(!PIN.has(k))PIN.set(k,{x:Q[g][0],z:Q[g][1],h:h??q.h,kind});});
     // 비울 구간 [처음, 끝, 까닭]
-    const X=[],to=v=>{let i=1;while(i<n-1&&U[i]<v)i++;const t=Math.max(0,Math.min(1,(v-U[i-1])/(U[i]-U[i-1]||1)));return {i,t,p:[Q[i-1][0]+(Q[i][0]-Q[i-1][0])*t,Q[i-1][1]+(Q[i][1]-Q[i-1][1])*t],n:[N[i-1][0]+(N[i][0]-N[i-1][0])*t,N[i-1][1]+(N[i][1]-N[i-1][1])*t]};},
-      st=v=>{const [x,z]=to(v).p;return inB(x,z)?"building":!mid&&onRoad(x,z)>.5?"road":kind==="hedge"&&(DH.get(key(x,z))||[]).some(p=>Math.hypot(p[0]-x,p[1]-z)<1.3)?"door":"";},M=Math.ceil(u/.4);yield;
+    // 거리는 대체로 증가한다. 경계를 좁힐 때와 다음 단계에서만 되돌아간다.
+    let cursor=1;
+    const X=[],seek=v=>{
+      while(cursor>1&&U[cursor-1]>=v)cursor--;
+      while(cursor<n-1&&U[cursor]<v)cursor++;
+      return cursor;
+    };
+    const ratio=(i,v)=>Math.max(0,Math.min(1,(v-U[i-1])/(U[i]-U[i-1]||1)));
+    const to=v=>{const i=seek(v),t=ratio(i,v);
+      return {p:[Q[i-1][0]+(Q[i][0]-Q[i-1][0])*t,Q[i-1][1]+(Q[i][1]-Q[i-1][1])*t],
+        n:[N[i-1][0]+(N[i][0]-N[i-1][0])*t,N[i-1][1]+(N[i][1]-N[i-1][1])*t]};
+    };
+    const st=v=>{const i=seek(v),t=ratio(i,v),x=Q[i-1][0]+(Q[i][0]-Q[i-1][0])*t,z=Q[i-1][1]+(Q[i][1]-Q[i-1][1])*t;return inB(x,z)?"building":!mid&&onRoad(x,z)>.5?"road":kind==="hedge"&&(DH.get(key(x,z))||[]).some(p=>Math.hypot(p[0]-x,p[1]-z)<1.3)?"door":"";},M=Math.ceil(u/.4);yield;
     for(let k=1,a=st(0),g=0;k<=M;k++){const v=u*k/M,b=st(v);if(!a===!b){if(a)X.push([g,v,a]);}else{let y=a?v:g,f=a?g:v;for(let t=0;t<5;t++){const m=(y+f)/2;st(m)?f=m:y=m;}const w=a||b;y+=(a?1:-1)*(w==="road"?.3:-.05);X.push(a?[g,y,w]:[y,v,w]);}a=b;g=v;}
     for(let i=1;i<n;i++){const p=Q[i-1],r=[Q[i][0]-p[0],Q[i][1]-p[1]],l=Math.hypot(...r)||1;for(const [c,d,w,hid,e0,e1] of PH.get(key(p[0]+r[0]/2,p[1]+r[1]/2))||[]){if(hid)continue;const s=[d[0]-c[0],d[1]-c[1]],o=Math.hypot(...s)||1,k=(r[0]*s[1]-r[1]*s[0])/l/o;if(Math.abs(k)<.5)continue;
       const t=((c[0]-p[0])*s[1]-(c[1]-p[1])*s[0])/(k*o)/l,v=((c[0]-p[0])*r[1]-(c[1]-p[1])*r[0])/(k*l)/o;if(t<0||t>1||v<0||v>1||e0&&v*o<.8||e1&&(1-v)*o<.8)continue;const g=(w+.1)/Math.abs(k),m=U[i-1]+(U[i]-U[i-1])*t;X.push([m-g,m+g,"path"]);}}// 줄에 닿아 끝나는 보행로는 가로지르는 것이 아니다
@@ -380,8 +391,10 @@ function* trace(list,step,zone,kind){const E=new Map(),at=(q,e)=>near4(q.P[e?q.P
     for(const [a,b,w] of X)C.forEach(([q],c)=>{const l=Math.min(b,from[c+1])-Math.max(a,from[c]);if(l>0)q.why[w]=+((q.why[w]||0)+l).toFixed(1);});
     for(const [a,b,w1,w2] of A){C.forEach(([q],c)=>{q.got+=Math.max(0,Math.min(b,from[c+1])-Math.max(a,from[c]));});
       // 높이가 계단으로 바뀌는 이음매에서는 토막을 나눈다. 높은 쪽만 끝이 드러난다
-      let g=null;const L=[a,...U.filter(v=>v>a+.02&&v<b-.02),b];
-      for(let i=1;i<L.length;i++){const m=(L[i-1]+L[i])/2,o=to(m),c=own[o.i-1],q=C[c][0],cut=g&&c!==g.c&&J[Math.min(c,g.c)]==null&&q.h!=null;
+      let g=null;const L=[a];
+      for(let j=seek(a+.02);j<n&&U[j]<b-.02;j++)if(U[j]>a+.02)L.push(U[j]);
+      L.push(b);
+      for(let i=1;i<L.length;i++){const m=(L[i-1]+L[i])/2,c=own[seek(m)-1],q=C[c][0],cut=g&&c!==g.c&&J[Math.min(c,g.c)]==null&&q.h!=null;
         if(!g||cut){const y=g&&C[g.c][0].h;if(cut){g.open[1]=y>q.h+.1;yield g;}const f=to(L[i-1]);g={S:[f.p],N:[f.n],h:[hAtU(c,L[i-1])],q:[],pin:[!cut&&a<.05&&!ring&&PIN.get(k0),null],open:[cut?q.h>y+.1:L[i-1]>.05?w1!=="building":!ring&&!shut(p0,q.h),true],c};}
         const f=to(L[i]);g.S.push(f.p);g.N.push(f.n);g.h.push(hAtU(c,L[i]));g.q.push(q);g.c=c;}
       if(g){g.open[1]=b<u-.05?w2!=="building":!ring&&!shut(p1,C[g.c][0].h);if(b>u-.05&&!ring)g.pin[1]=PIN.get(k1);yield g;}}
