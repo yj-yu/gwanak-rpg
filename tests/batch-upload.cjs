@@ -123,7 +123,7 @@ let cleared=0;
 class RemapTable extends Int32Array{
   fill(value,start=0,end=this.length){cleared+=end-start;return super.fill(value,start,end);}
 }
-const remap=new Function("Int32Array","let MAPB=new Int32Array(0);"+code.slice(code.indexOf("let inverse="),code.indexOf("const uses="))+"return remap;")(RemapTable);
+const remap=new Function("Int32Array","T","const API={_until:0};let MAPB=new Int32Array(0);"+code.slice(code.indexOf("let inverse="),code.indexOf("const uses="))+"return remap;")(RemapTable,T);
 function piece(n,ix){
   const it={start:1,count:ix.length,r:{g:{index:{version:0}}}};
   assert(remap(it,Uint32Array.from([77,...ix,98]),n).next().done);
@@ -144,6 +144,35 @@ piece(240103,[441,240102,320,2,240102,441]);
 piece(240103,[2,441,240102,320,441,240102]);
 assert.deepEqual(Array.from(wide.map),[240102,320,441,2]);
 assert.equal(cleared,0,"touch only the vertices referenced by each tile");
+// The road strips already reference every vertex in first-use order.
+{
+  const stream=[0,1,2,2,1,3,3,4,0],ix=Uint16Array.from(stream);
+  function run(a,n,count=a.length,start=0,usage=T.StaticDrawUsage){
+    const it={start,count,r:{g:{index:{version:0,usage}}}};
+    for(const unused of remap(it,a,n,()=>true)){}
+    const q=it.ix.subarray(it.ix0||0,(it.ix0||0)+count);
+    assert.deepEqual(Array.from(q,k=>it.use?it.use[k]:it.from+k),Array.from(a.subarray(start,start+count)));
+    return it;
+  }
+  assert.equal(run(ix,5).ix,ix,"an ordered road strip needs no second index");
+  assert.notEqual(run(ix,5,ix.length,0,T.DynamicDrawUsage).ix,ix);
+  const large=new Uint16Array(300);large.set(stream,22);
+  const sub=large.subarray(22,31);
+  assert.notEqual(run(sub,5).ix.buffer,large.buffer);
+  assert.notEqual(run(large,5,9,22).ix.buffer,large.buffer);
+  const late=Uint16Array.from([0,1,2,2,1,3,5,4,0]);
+  assert.notEqual(run(late,6).ix,late);
+  const wide=Uint32Array.from([0,1,2,2,1,3,3,4,0]);
+  assert(run(wide,5).ix instanceof Uint16Array);
+  const many=Uint16Array.from({length:30003},(_,i)=>i%3000);
+  const borrowed=run(many,3000);
+  assert.equal(borrowed.ix,many);
+  assert.equal(borrowed.nv,3000);
+  const it={count:many.length,start:0,r:{g:{index:{version:0,usage:T.StaticDrawUsage}}}};
+  const paused=remap(it,many,3000,()=>false);
+  assert(!paused.next().done);assert(paused.next().done);
+  assert(!it.ix,"discard a replaced source between slices");
+}
 // A shared ground tile should not monopolize the frame before the first
 // buffer write. Force the clock over budget between all generator steps.
 function budget(wrapped){

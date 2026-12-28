@@ -373,6 +373,25 @@ function* remap(it,ix,n0,valid){
   // The scheduler runs one build at a time. Both scratch tables remain
   // private to this item until it finishes or the build is abandoned.
   const index=it.r.g.index,version=index.version;
+  // Some roads already enumerate the whole index in first-use order.
+  // Only borrow a complete source, never pin a tiny view of a large buffer.
+  if(index.usage===T.StaticDrawUsage&&!it.start&&it.count===ix.length&&it.count>n0&&
+     ix.byteLength===ix.buffer.byteLength&&ix.BYTES_PER_ELEMENT===(n0>65535?4:2)){
+    let n=0,i=0;
+    for(;i<it.count;i++){
+      const v=ix[i];
+      if(v>n)break;
+      if(v===n)n++;
+      if((i&8191)===8191&&i+1<it.count&&performance.now()>API._until){
+        yield;
+        if(!valid(it,index,version))return;
+      }
+    }
+    if(i===it.count&&n===n0){
+      it.use=null;it.map=it.from=0;it.nv=n;it.ix=ix;return;
+    }
+    if(performance.now()>API._until){yield;if(!valid(it,index,version))return;}
+  }
   if(MAPB.length<n0)MAPB=new Int32Array(Math.max(n0,65536));
   // A forward slot belongs to this item only if the current inverse
   // table points back to that vertex. Avoid clearing the whole shared terrain map.
