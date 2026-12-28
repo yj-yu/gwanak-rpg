@@ -438,7 +438,27 @@ const roofSig=b=>[+(b.top-b.ground).toFixed(1),b.mesh?.geometry?.attributes.posi
 function* roofGrid(b,F){let best=0,ang=0;for(let i=0,j=b.p.length-1;i<b.p.length;j=i++){const dx=b.p[i][0]-b.p[j][0],dz=b.p[i][1]-b.p[j][1],l=Math.hypot(dx,dz);if(l>best){best=l;ang=Math.atan2(dz,dx);}}
   const c=Math.cos(ang),s=Math.sin(ang),[cx,cz]=b.c,uv=(x,z)=>[(x-cx)*c+(z-cz)*s,-(x-cx)*s+(z-cz)*c],P0=b.p.map(p=>uv(p[0],p[1])),bb=box2(P0),u0=bb[0]-RS,v0=bb[1]-RS,nu=Math.ceil((bb[2]-u0)/RS)+2,nv=Math.ceil((bb[3]-v0)/RS)+2;
   if(nu*nv>400000)return null;const mask=new Uint8Array(nu*nv),H=new Float32Array(nu*nv).fill(-1e9);let nm=0;
-  for(let j=0;j<nv;j++){for(let i=0;i<nu;i++)if(pip(u0+(i+.5)*RS,v0+(j+.5)*RS,P0)){mask[j*nu+i]=1;nm++;}if(j%8===7)yield;}
+  // 같은 줄에서 각 변과 만나는 좌표는 한 번만 구한다. 칸 중심이 변 위에 놓이면
+  // pip과 똑같이 중심보다 오른쪽인 교점만 센다. 오목한 지붕에는 한 줄에 여러 구간이 있다.
+  const cuts=[],ascending=(a,b)=>a-b;
+  for(let j=0;j<nv;j++){
+    const z=v0+(j+.5)*RS;
+    cuts.length=0;
+    for(let i=0,k=P0.length-1;i<P0.length;k=i++){
+      const a=P0[i],b=P0[k];
+      if((a[1]>z)!==(b[1]>z))cuts.push((b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]);
+    }
+    if(cuts.length){
+      cuts.sort(ascending);
+      let k=0;
+      for(let i=0;i<nu;i++){
+        const x=u0+(i+.5)*RS;
+        while(k<cuts.length&&x>=cuts[k])k++;
+        if((cuts.length-k)&1){mask[j*nu+i]=1;nm++;}
+      }
+    }
+    if(j%8===7)yield;
+  }
   if(F){const [t,n]=roofSig(b);if(Math.abs(t-F[0])<.15&&(LOW||n===F[1])){const levels=F[2].map(y=>({y:y+b.ground,k:Math.round((y+b.ground)*5),m2:0})),r=F[3];H.fill(1e3);for(let q=0;q<r.length;q+=5){const l=levels[r[q]];l.m2+=r[q+3]*r[q+4]*RS*RS;for(let a=0;a<r[q+4];a++)H.fill(l.y,(r[q+2]+a)*nu+r[q+1],(r[q+2]+a)*nu+r[q+1]+r[q+3]);}cnt("roofBaked");return {c,s,cx,cz,u0,v0,nu,nv,mask,H,levels,uv,occ:new Uint8Array(nu*nv),baked:true};}}
   const rad=Math.hypot(Math.max(-bb[0],bb[2]),Math.max(-bb[1],bb[3]))+1,low=(b.ground??gy(cx,cz))+2,high=(b.top??low+70)+14,v=new T.Vector3(),bs=new T.Sphere(),im=new T.Matrix4(),q=new Float64Array(9);
   function tri(A,ix,t,e){for(let k=0;k<3;k++){const i=ix?ix.getX(t+k):t+k,x=A.getX(i),y=A.getY(i),z=A.getZ(i),X=e[0]*x+e[4]*y+e[8]*z+e[12],Z=e[2]*x+e[6]*y+e[10]*z+e[14];q[k*3]=((X-cx)*c+(Z-cz)*s-u0)/RS-.5;q[k*3+1]=(-(X-cx)*s+(Z-cz)*c-v0)/RS-.5;q[k*3+2]=e[1]*x+e[5]*y+e[9]*z+e[13];}
@@ -458,6 +478,16 @@ function* roofGrid(b,F){let best=0,ang=0;for(let i=0,j=b.p.length-1;i<b.p.length
     if(best*RS*RS<Math.max(9,nm*RS*RS*.025))break;let sum=0,m=0;for(let q=-2;q<=2;q++){const v=bins.get(at+q);if(v){m+=v[0];sum+=v[1];}}for(let q=-5;q<=5;q++)bins.delete(at+q);levels.push({k:at,y:sum/m,m2:Math.round(best*RS*RS)});}
   if(!levels.length)return null;
   return {c,s,cx,cz,u0,v0,nu,nv,mask,H,levels,uv,occ:new Uint8Array(nu*nv)};}
+// 옥상 정원은 지붕 일부만 덮는다. 그 바깥 칸은 경계를 따라가지 않는다.
+function gardenCells(g,inner,polygon){
+  const [x0,z0,x1,z1]=box2(polygon);
+  return (k,i,j)=>{
+    if(!inner(k,i,j)||g.occ[k])return null;
+    const u=g.u0+(i+.5)*RS,v=g.v0+(j+.5)*RS,x=g.cx+u*g.c-v*g.s,z=g.cz+u*g.s+v*g.c;
+    if(x<x0||x>x1||z<z0||z>z1)return null;
+    return pip(x,z,polygon)?levelOf(g,k):null;
+  };
+}
 const roofFar=b=>{const [x,z]=near();return Math.hypot(b.c[0]-x,b.c[1]-z)-Math.hypot(b.bb[2]-b.bb[0],b.bb[3]-b.bb[1])/2;};
 // 그 칸이 놓인 면. 조금 꺼진 곳(14cm)은 덮고, 6cm 넘게 솟은 곳은 면이 아니다
 const onLevel=(L,h)=>{let b=null,m=.14;for(const l of L){const d=l.y-h,a=d<0?-d*2.33:d;if(a<m){m=a;b=l;}}return b;},levelOf=(g,k)=>g.mask[k]?onLevel(g.levels,g.H[k]):null;
@@ -499,7 +529,7 @@ function* buildRoof(job){if(job.fine){job.done=true;const b=job.b,g=yield* roofG
       const W=c.map(([a,q])=>[g.cx+a*g.c-q*g.s,l.y+.03,g.cz+a*g.s+q*g.c]),T2=c.map(([a,q])=>[(a-g.u0)/u,(q-g.v0)/u]);
       for(let [x,y,z] of T.ShapeUtils.triangulateShape(c.map(q=>new T.Vector2(q[0],q[1])),[])){if((c[y][0]-c[x][0])*(c[z][1]-c[x][1])-(c[z][0]-c[x][0])*(c[y][1]-c[x][1])>0)[y,z]=[z,y];bag.quad(W[x],W[y],W[z],W[z],bc,bl,T2[x],T2[y],T2[z],T2[z]);bag.p.length-=9;bag.n.length-=9;bag.c.length-=9;bag.d.length-=9;}});}
   yield;if(KR)KR.mark(d,g);
-  for(const P0 of garden){rects(g,(k,i,j)=>{if(!inner(k,i,j)||g.occ[k])return null;const p=at(i+.5,j+.5);return pip(p[0],p[1],P0)?levelOf(g,k):null;},(l,i,j,w,h)=>{if(w*h<4)return;const m=at(i+w/2,j+h/2);bag.box({x:m[0],y:l.y,z:m[1],c:g.c,s:g.s},0,0,0,w*RS,.22,h*RS,"#cfcdc6",-1,1,{top:"#d6e6bf",topL:8});
+  for(const P0 of garden){rects(g,gardenCells(g,inner,P0),(l,i,j,w,h)=>{if(w*h<4)return;const m=at(i+w/2,j+h/2);bag.box({x:m[0],y:l.y,z:m[1],c:g.c,s:g.s},0,0,0,w*RS,.22,h*RS,"#cfcdc6",-1,1,{top:"#d6e6bf",topL:8});
       const r=rng(i*977+j),n=Math.floor(w*h*RS*RS/3.2);for(let q=0;q<n;q++){const p=at(i+1+r()*(w-2),j+1+r()*(h-2));plantBush(P.shrub,r()<.5?0:r()<.6?1:2,p[0],l.y+.18,p[1],r()*6,.7+r()*.4,.4+r()*.35,.7+r()*.4,0,r());}
       for(let a=j;a<j+h;a++)for(let q=i;q<i+w;q++)g.occ[a*g.nu+q]=1;});yield;}
   if(garden.length)share();// 옥상 정원에 풀을 심었을 때만 나무 목록을 다시 채운다
