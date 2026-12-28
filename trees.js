@@ -399,7 +399,7 @@ function putTable(r,t,used){
   const p=r.properties.get(t),w=p.__webglTexture;if(!w||t.version!==p.__version){t.needsUpdate=true;return;}
   const gl=r.getContext(),A=t.image.data,H=Math.min(t.image.height,Math.ceil(used/TW));r.state.activeTexture(gl.TEXTURE0);r.state.bindTexture(gl.TEXTURE_2D,w);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
-  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,TW,H,gl.RED_INTEGER,gl.UNSIGNED_INT,A,0);}
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,Math.min(TW,used),H,gl.RED_INTEGER,gl.UNSIGNED_INT,A,0);}
 const table=()=>{const t=new T.DataTexture(new Uint32Array(TW*4),TW,4,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;return t;};
 const mkPass=()=>({u:{value:table()},size:TW*4,draws:0,tris:0,inst:0,stamp:-1,pos:new T.Vector3(1e9,0,0),dir:new T.Vector3(),zoom:0,s:new Int32Array(256),c:new Int32Array(256),n:new Int32Array(256),b:new Int32Array(256),near:null,nn:0,nx:1e9,nz:1e9,nf:0,ns:-1});
 const main=mkPass(),shade=mkPass(),bakePass=mkPass();
@@ -435,12 +435,12 @@ function list(r,cam,o,shadow,eyeCam){
     if(shadow||est<=t.cap*1.04||Qk<=.45)break;Qk=Math.max(.45,Qk*Math.max(.6,Math.sqrt(t.cap/est)*.97));
   }
   if(!shadow){L.set(t.lod[0]*zoomed*Qk,t.lod[1]*zoomed*Qk,t.lod[2]*zoomed*Qk,t.lod[3]*zoomed*Qk);o.q=Qk;if(est<t.cap*.80&&Qk<1)Qk=Math.min(1,Qk*1.02);}
-  let tot=TW+n;if(tot>o.size){let s=o.size;while(s<tot)s*=2;o.size=s;o.u.value.dispose();o.u.value=new T.DataTexture(new Uint32Array(s),TW,s/TW,T.RedIntegerFormat,T.UnsignedIntType);}
-  const A=o.u.value.image.data;let at=TW,d=0,tris=0;
+  const head=Math.min(n,PARTS.length*3),tot=head+n;if(tot>o.size){let s=o.size;while(s<tot)s*=2;o.size=s;o.u.value.dispose();o.u.value=new T.DataTexture(new Uint32Array(s),TW,s/TW,T.RedIntegerFormat,T.UnsignedIntType);}
+  const A=o.u.value.image.data;let at=head,d=0,tris=0;
   // 가까운 단계부터 그려 가려진 잎을 덜 칠한다
   for(let l=0;l<3;l++)for(let q=0;q<PARTS.length;q++){const s=q*3+l;if(!cnt[s])continue;const g=PARTS[q].lods[l];pos[s]=at;A[d]=at;o.s[d]=g[0]*4;o.c[d]=g[1];o.n[d]=cnt[s];o.b[d]=at;d++;at+=cnt[s];tris+=g[1]/3*cnt[s];}
   for(let i=0;i<n;i++)if(sl[i]<65535)A[pos[sl[i]]++]=ids[i];
-  o.draws=d;o.tris=tris;o.inst=at-TW;putTable(r,o.u.value,at);
+  o.draws=d;o.tris=tris;o.inst=at-head;if(o.inst)putTable(r,o.u.value,at);
 }
 function draw(r,mat,o){
   if(!o.draws)return;const p=r.properties.get(mat).currentProgram;if(!p)return;const u=p.getUniforms().map.uTb;if(!u)return;const gl=r.getContext(),ri=r.info.render;
