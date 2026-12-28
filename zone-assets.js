@@ -424,19 +424,61 @@ const GLOW={led:[0,4.38,0.3],classic:[0,3.93,0],globe:[0,3.58,0]};
 
 /* ───────── 구역마다 자리 후보(벽 앞, 길가, 빈 땅) ───────── */
 function shuffle(a,rn){for(let i=a.length-1;i>0;i--){const j=Math.floor(rn()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-function inZone(z,x,y){if(Math.hypot(x-z.c[0],y-z.c[1])>z.R)return false;for(const b of z.bs)if(Math.hypot(x-b.c[0],y-b.c[1])<80)return true;return false;}
-function pools(z,rn){const wall=[],path=[],open=[],door=[];
+function inZone(z,x,y){
+  const dx=x-z.c[0],dy=y-z.c[1],edge=dx*dx+dy*dy-z.R*z.R;
+  // Preserve the original inclusion rule at either radius after rounding.
+  if(Math.abs(edge)<1e-7?Math.hypot(dx,dy)>z.R:edge>0)return false;
+  for(const b of z.bs){
+    const a=x-b.c[0],c=y-b.c[1],d=a*a+c*c-6400;
+    if(Math.abs(d)<1e-7?Math.hypot(a,c)<80:d<0)return true;
+  }
+  return false;
+}
+function pools(z,rn){
+  const wall=[],path=[],open=[],door=[],wallOffsets=[2.4,3.6,5.5,8],pathOffsets=[1,1.8,3];
+  // Door discs only add bit 32, which this first pass deliberately ignores.
+  function usable(x,y){
+    if(rget(x,y)&(1|2|16)||G.buildingAt(x,y,0))return false;
+    return !R||!(R.isRoad(x,y)||R.isCrosswalk(x,y)||R.isSidewalk(x,y));
+  }
   for(const b of z.bs){const P=b.p;for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l<2)continue;let nx=(c[1]-a[1])/l,nz=-(c[0]-a[0])/l;
       const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2;if(pip(mx+nx*0.6,mz+nz*0.6,P)){nx=-nx;nz=-nz;}
-      for(let t=1.5;t<l-1.5;t+=3)for(const off of [2.4,3.6,5.5,8]){const x=a[0]+(c[0]-a[0])*t/l+nx*off,y=a[1]+(c[1]-a[1])*t/l+nz*off;wall.push({x,z:y,yaw:Math.atan2(nx,nz)});}}
-    if(b.door!=null&&G.NODES[b.door]){const d=G.NODES[b.door],dx=d[0]-b.c[0],dz=d[1]-b.c[1],l=Math.hypot(dx,dz)||1;for(const s of [-1.8,1.8,-2.6,2.6])door.push({x:d[0]+dx/l*0.9+dz/l*s,z:d[1]+dz/l*0.9-dx/l*s,yaw:Math.atan2(dx,dz)});
+      let yaw;
+      for(let t=1.5;t<l-1.5;t+=3)for(const off of wallOffsets){
+        const x=a[0]+(c[0]-a[0])*t/l+nx*off,y=a[1]+(c[1]-a[1])*t/l+nz*off;
+        if(!inZone(z,x,y)||!usable(x,y))continue;
+        if(yaw==null)yaw=Math.atan2(nx,nz);
+        wall.push({x,z:y,yaw});
+      }
+    }
+    if(b.door!=null&&G.NODES[b.door]){const d=G.NODES[b.door],dx=d[0]-b.c[0],dz=d[1]-b.c[1],l=Math.hypot(dx,dz)||1,yaw=Math.atan2(dx,dz);for(const s of [-1.8,1.8,-2.6,2.6])door.push({x:d[0]+dx/l*0.9+dz/l*s,z:d[1]+dz/l*0.9-dx/l*s,yaw});
       disc(d[0],d[1],2.2,32);}}
   for(const r of D.r){const hw=PATHW[r.t];if(!hw||r.t==="steps"||!r.p)continue;let acc=0;for(let k=1;k<r.p.length;k++){const a=r.p[k-1],c=r.p[k],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l<0.5)continue;const tx=(c[0]-a[0])/l,tz=(c[1]-a[1])/l;
-      for(let t=(6-acc%6);t<l;t+=6){const px=a[0]+tx*t,pz=a[1]+tz*t;if(!inZone(z,px,pz))continue;for(const sd of [-1,1])for(const off of [hw+1.0,hw+1.8,hw+3.0]){const x=px-tz*sd*off,y=pz+tx*sd*off;path.push({x,z:y,yaw:Math.atan2(tz*sd,-tx*sd),px,pz,t:tx,tt:tz});}}acc+=l;}}
-  for(let gx=z.c[0]-z.R;gx<=z.c[0]+z.R;gx+=4.5)for(let gz=z.c[1]-z.R;gz<=z.c[1]+z.R;gz+=4.5){const x=gx+(rn()-0.5)*2,y=gz+(rn()-0.5)*2;if(inZone(z,x,y))open.push({x,z:y,yaw:rn()*6.283});}
-  const cheap=s=>{const b=rget(s.x,s.z);if(b&(1|2|16))return false;if(G.buildingAt(s.x,s.z,0))return false;if(R&&(R.isRoad(s.x,s.z)||R.isCrosswalk(s.x,s.z)||R.isSidewalk(s.x,s.z)))return false;return true;};
-  const W=wall.filter(s=>inZone(z,s.x,s.z)&&cheap(s)),Pp=path.filter(cheap),O=open.filter(cheap);
-  return {wall:shuffle(W,rn),path:shuffle(Pp,rn),open:shuffle(O,rn),door:shuffle(door,rn)};}
+      let left,right;
+      for(let t=6-acc%6;t<l;t+=6){
+        const px=a[0]+tx*t,pz=a[1]+tz*t;
+        if(!inZone(z,px,pz))continue;
+        for(let sd=-1;sd<=1;sd+=2){
+          for(const delta of pathOffsets){
+            const off=hw+delta,x=px-tz*sd*off,y=pz+tx*sd*off;
+            if(!usable(x,y))continue;
+            if(sd<0){if(left==null)left=Math.atan2(-tz,tx);}
+            else if(right==null)right=Math.atan2(tz,-tx);
+            path.push({x,z:y,yaw:sd<0?left:right,px,pz,t:tx,tt:tz});
+          }
+        }
+      }
+      acc+=l;
+    }
+  }
+  for(let gx=z.c[0]-z.R;gx<=z.c[0]+z.R;gx+=4.5)for(let gz=z.c[1]-z.R;gz<=z.c[1]+z.R;gz+=4.5){
+    const x=gx+(rn()-.5)*2,y=gz+(rn()-.5)*2;
+    if(!inZone(z,x,y))continue;
+    const yaw=rn()*6.283; // Even a rejected site advances the seeded sequence.
+    if(usable(x,y))open.push({x,z:y,yaw});
+  }
+  return {wall:shuffle(wall,rn),path:shuffle(path,rn),open:shuffle(open,rn),door:shuffle(door,rn)};
+}
 function take(pool,r,o){if(!pool.length)return null;pool.i=pool.i||0;const lim=Math.min(pool.length,(o&&o.tries)||1500);for(let n=0;n<lim;n++){const s=pool[pool.i];pool.i=(pool.i+1)%pool.length;if(s.used)continue;
   if(ok(s.x,s.z,r,o)){s.used=1;claim(s.x,s.z,r);return s;}}return null;}
 /* 건물 앞 물건은 kit-yard.js 가 블렌더 부품으로 바꿔 끼운다. 자리는 at 에 적고 옛 모양은 구역마다 따로 묶었다가 그때 hide() 로 치운다(부품을 못 받으면 그대로) */
