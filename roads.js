@@ -2147,9 +2147,29 @@ function lotContains(pts,x,z){
   }
   return inside;
 }
+// Roads append lots while loading. Pad each cell once for small prop queries.
+const lotCells=new Map(),LOT_PAD=8,lotCell=x=>Math.floor(x/128);
+let indexedLots=0;
+function nearbyLots(x,z,r){
+  if(r>LOT_PAD)return pavedLots;
+  while(indexedLots<pavedLots.length){
+    const p=pavedLots[indexedLots++];
+    const x0=lotCell(p.x0-LOT_PAD),x1=lotCell(p.x1+LOT_PAD);
+    const z0=lotCell(p.z0-LOT_PAD),z1=lotCell(p.z1+LOT_PAD);
+    for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
+      const key=j*8192+i;
+      let list=lotCells.get(key);
+      if(!list)lotCells.set(key,list=[]);
+      list.push(p);
+    }
+  }
+  return lotCells.get(lotCell(z)*8192+lotCell(x));
+}
 API.isParkingApron=(x,z,r=0)=>{
+  const lots=nearbyLots(x,z,r);
+  if(!lots)return false;
   const left=x-r,right=x+r,top=z-r,bottom=z+r;
-  for(const p of pavedLots){
+  for(const p of lots){
     if(right<p.x0||left>p.x1||bottom<p.z0||top>p.z1)continue;
     if(lotContains(p.pts,x,z))return true;
     // A prop can bridge a thin strip even when its centre and corners miss it.
