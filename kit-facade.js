@@ -24,10 +24,10 @@ async function read(){
    있는 것만 적는 열: s 크기 [번호,w,h,깊이,...](cm), c 색 [번호,색 번호,...], y 몸 돌리기 [번호,밀리라디안,...], r 눕히기 [번호,각도 표 번호,...], f 보이는 거리 [번호,m,...], k 배율 [번호,백분율,...] */
 const ground=(x,z)=>{try{return Roads.surfaceH(x,z);}catch(_){return -1e9;}};
 // 개별 지상기는 본체, 선택 배관, 같은 위치의 받침 순서다. 벽걸이와 공용 받침은 제외한다.
-function floorUnit(q,i,parts,ex,x,y,z,nx,nz,y0,sh,center){
-  const j=i+(parts[q.p[i+1]]==="ac-tail"?2:1),size=ex[j]?.s;
-  if(parts[q.p[j]]!=="ac-base"||!size||q.u[j]!==q.u[i]||q.d[j]!==q.d[i])return;
-  const a=size[0]/200,h=size[1]/100,dx=a*nz,dz=-a*nx,fx=.21*nx,fz=.21*nz;
+function floorUnit(q,i,parts,si,x,y,z,nx,nz,y0,sh,center){
+  const j=i+(parts[q.p[i+1]]==="ac-tail"?2:1);
+  if(parts[q.p[j]]!=="ac-base"||q.s?.[si]!==j||q.u[j]!==q.u[i]||q.d[j]!==q.d[i])return;
+  const a=q.s[si+1]/200,h=q.s[si+2]/100,dx=a*nz,dz=-a*nx,fx=.21*nx,fz=.21*nz;
   const p=ground(x+dx+fx,z+dz+fz),r=ground(x+dx-fx,z+dz-fz);
   const s=ground(x-dx+fx,z-dz+fz),t=ground(x-dx-fx,z-dz-fz);
   let lo=Math.min(p,r,s,t),hi=Math.max(p,r,s,t);
@@ -48,13 +48,20 @@ function floorUnit(q,i,parts,ex,x,y,z,nx,nz,y0,sh,center){
 function* place(b,e,J){
   const batch=e.batch=Kit.batch(FAM),sh=e.shift;let n=0;
   for(const [ox,oz,yw,y0,q] of JSON.parse(e.line)){
-    const yaw=yw/1e4,nx=Math.sin(yaw),nz=Math.cos(yaw),tx=nz,tz=-nx,ex=[];
-    for(const [k,w] of [["s",3],["c",1],["y",1],["r",1],["f",1],["k",1]]){const a=q[k];if(a)for(let i=0;i<a.length;i+=w+1)(ex[a[i]]||(ex[a[i]]={}))[k]=w>1?[a[i+1],a[i+2],a[i+3]]:a[i+1];}
-    let pad;
+    const yaw=yw/1e4,nx=Math.sin(yaw),nz=Math.cos(yaw),tx=nz,tz=-nx;
+    // 생성기가 부품 순으로 기록한 열마다 다음 번호만 본다. 다음 조각의 옵션은 미리 풀지 않는다.
+    let si=0,ci=0,yi=0,fi=0,ki=0,ri=0,pad;
     for(let i=0;i<q.p.length;i++){
-      const u=q.u[i]/100,d=q.d[i]/1000,o={yaw,wall:J.low[q.p[i]]?0:1,age:J.age[(i*7+n)%J.age.length]},x=ex[i];
-      if(x){if(x.s)o.size=[x.s[0]/100,x.s[1]/100,x.s[2]/100];if(x.c!=null)o.c=J.colors[x.c];if(x.y)o.yaw+=x.y/1000;if(x.f)o.far=x.f;if(x.k)o.s=x.k/100;
-        if(x.r){const a=x.r/2000,c=Math.cos(yaw/2),s=Math.sin(yaw/2);o.q=[s*Math.sin(a),s*Math.cos(a),c*Math.sin(a),c*Math.cos(a)];}}// 벽 면 안에서 돌리기(가로 배관, 비탈 난간)
+      const u=q.u[i]/100,d=q.d[i]/1000,o={yaw,wall:J.low[q.p[i]]?0:1,age:J.age[(i*7+n)%J.age.length]};
+      if(q.s?.[si]===i){o.size=[q.s[si+1]/100,q.s[si+2]/100,q.s[si+3]/100];si+=4;}
+      if(q.c?.[ci]===i){o.c=J.colors[q.c[ci+1]];ci+=2;}
+      if(q.y?.[yi]===i){o.yaw+=q.y[yi+1]/1000;yi+=2;}
+      if(q.f?.[fi]===i){o.far=q.f[fi+1];fi+=2;}
+      if(q.k?.[ki]===i){o.s=q.k[ki+1]/100;ki+=2;}
+      if(q.r?.[ri]===i){
+        const a=q.r[ri+1]/2000,c=Math.cos(yaw/2),s=Math.sin(yaw/2);ri+=2;
+        o.q=[s*Math.sin(a),s*Math.cos(a),c*Math.sin(a),c*Math.cos(a)];
+      }
       const X=ox+tx*u+nx*d,Z=oz+tz*u+nz*d,k=J.parts[q.p[i]];
       let y=(y0+q.v[i])/100;
       if(pad){
@@ -64,7 +71,7 @@ function* place(b,e,J){
         const center=sh&&ground(X,Z);
         if(sh&&y-center>.35)y+=sh;
         if(k==="ac-1fan"||k==="ac-2fan"){
-          pad=floorUnit(q,i,J.parts,ex,X,y,Z,nx,nz,y0,sh,center);
+          pad=floorUnit(q,i,J.parts,si,X,y,Z,nx,nz,y0,sh,center);
           if(pad)y=pad.y;
         }
       }
