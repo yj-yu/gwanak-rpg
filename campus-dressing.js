@@ -652,8 +652,12 @@ function park(g){if(!window.CampusCars||!window.FleetSpawn)return;const out=[],a
   // 다음 구역을 열 때도 이미 가까이에 있는 차가 그 뒤에서 기다리지 않게 한다.
   if(out.length){
     const {x,z}=g,loading=window.document?.getElementById?.("loading");
+    // 묶음 중심은 멀 수 있어 바로 옆 차 한 대만 추적한다.
+    const close=c=>G.P&&(c.x-G.P.x)**2+(c.z-G.P.z)**2<=6.5**2;
+    const beside=out.find(c=>!c.still&&close(c));
     CampusCars.place(root,out,!LOW,Q.cars,()=>{
       if(loading&&!loading.hidden)return Q.load;
+      if(beside&&close(beside)&&!G.P.inside&&!G.P.riding&&!window.FieldLink?.view?.eye)return 0;
       const [a,b]=near();
       return Math.hypot(a-x,b-z);
     });

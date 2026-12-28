@@ -11,8 +11,34 @@ const make=new Function("window","R","G","CampusCars","FleetSpawn",`
   const strSeed=()=>0,Q={cars:170,load:300},root={},cnt=()=>{},LOW=true,sy=R.surfaceH;
   ${source.slice(first,last)}
   const near=()=>G.eye;
-  return l=>park({l,c:"0,0",x:l[0][0],z:l[0][1]});
+  return (l,x=l[0][0],z=l[0][1])=>park({l,c:"0,0",x,z});
 `);
+// The camera is behind the student standing near the east hospital parking bay.
+// A different zone begins 10 m from the camera. Parking has a lower priority
+// there unless a vehicle in this group is already within reach of the player.
+{
+  const R={isRoad:()=>false,isSidewalk:()=>false,isCrosswalk:()=>false,roadAt:()=>null,surfaceH:()=>59};
+  const loading={hidden:false},G={buildingAt:()=>false,P:{x:178,z:-702},eye:[176.75,-691.8]};
+  const win={document:{getElementById:()=>loading},FleetSpawn};
+  let checked=false;
+  const cars=win.CampusCars={*parked(){},place(_,rows,shadow,reach,rank){
+    assert.equal(rank(),300);
+    loading.hidden=true;
+    const normal=rank();
+    assert.equal(rows.length,2);
+    assert(normal<10,"car next to player must precede the next zone");
+    G.P.inside=true;assert(rank()>10);G.P.inside=false;
+    win.FieldLink={view:{eye:[176.75,60,-691.8]}};
+    assert(rank()>10);delete win.FieldLink;
+    G.P.x+=25;assert(rank()>10,"walking away cancels the boost");
+    G.P.x-=25;assert.equal(rank(),normal);
+    G.P.riding=true;assert(rank()>10);G.P.riding=false;
+    loading.hidden=false;checked=true;
+  }};
+  const run=make(win,R,G,cars,FleetSpawn);
+  run([[182.5,-703.3,120,"sedan"],[171,-702.5,170,"van"]],176.75,-702.9);
+  assert(checked);
+}
 let cases=0;
 function state(kind,yaw,mode="soil",single=true){
   const surface=(x,z)=>5+x*.08-z*.12;
