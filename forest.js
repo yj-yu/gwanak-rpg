@@ -66,12 +66,14 @@ function buildMask(D,hAt,BASE){if(M.ok)return M;const t0=performance.now();
   function roadMask(g,withPaths){
     g.lineJoin="round";g.lineCap="round";g.strokeStyle="#000";
     for(const [i,r] of D.r.entries()){if(r.tu)continue;const car=CAR.test(r.t);if(!car&&!withPaths)continue;g.lineWidth=((window.CampusWalkways?.width(r,i)||RW[r.t]||3)+(car?4:2))/CS;g.beginPath();(r.displayPath||r.p).forEach((q,i)=>i?g.lineTo(X(q[0]),Z(q[1])):g.moveTo(X(q[0]),Z(q[1])));g.stroke();}
-    const id=g.getImageData(0,0,W,H).data,o=new Uint8Array(W*H);for(let i=0;i<W*H;i++)o[i]=id[i*4];return o;}
+    return g.getImageData(0,0,W,H).data;}
+  const red=id=>{const o=new Uint8Array(W*H);for(let i=0;i<W*H;i++)o[i]=id[i*4];return o;};
   const wrf={willReadFrequently:true},ca=mk(),cb=mk(),ga=ca.getContext("2d",wrf),gb=cb.getContext("2d",wrf);
   drawLand(ga);gb.drawImage(ca,0,0);
-  const A=roadMask(ga,false),Bm=roadMask(gb,true);ca.width=ca.height=cb.width=cb.height=0;
+  const A=red(roadMask(ga,false)),pixels=roadMask(gb,true),Bm=red(pixels);ca.width=ca.height=cb.width=cb.height=0;
   // 가장자리 거리: A 에서 밀도 0.35 미만을 0 으로 두고 두 번 훑는 근사 거리(칸 단위 → m)
-  const N=W*H,E=new Float32Array(N),D1=CS,D2=CS*1.4142;
+  // The last RGBA readback is no longer used. Its four bytes per cell fit one distance.
+  const N=W*H,E=new Float32Array(pixels.buffer,pixels.byteOffset,N),D1=CS,D2=CS*1.4142;
   function distance(out){
     for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=j*W+i;let v=E[k];if(!v)continue;if(i>0)v=Math.min(v,E[k-1]+D1);if(j>0){v=Math.min(v,E[k-W]+D1);if(i>0)v=Math.min(v,E[k-W-1]+D2);if(i<W-1)v=Math.min(v,E[k-W+1]+D2);}E[k]=v;}
     for(let j=H-1;j>=0;j--)for(let i=W-1;i>=0;i--){const k=j*W+i;let v=E[k];if(!v)continue;if(i<W-1)v=Math.min(v,E[k+1]+D1);if(j<H-1){v=Math.min(v,E[k+W]+D1);if(i<W-1)v=Math.min(v,E[k+W+1]+D2);if(i>0)v=Math.min(v,E[k+W-1]+D2);}E[k]=v;}

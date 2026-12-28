@@ -8,15 +8,23 @@ const a=code.indexOf("const M={};"),b=code.indexOf("const mIdx=",a);
 assert(a>0&&b>a);
 const bounds=require("../campus.json").bounds;
 const W=Math.ceil((bounds[2]-bounds[0])/4),H=Math.ceil((bounds[3]-bounds[1])/4),n=W*H;
-let masks=0,bytes=0,work=0;
+let masks=0,bytes=0,work=0,reads,borrowed;
 class Output extends Uint8Array{constructor(n){super(n);bytes+=this.byteLength;}}
-class Dist extends Float32Array{constructor(n){super(n);work+=this.byteLength;}}
+class Dist extends Float32Array{
+  constructor(...args){
+    super(...args);
+    if(typeof args[0]==="number")work+=this.byteLength;
+    else borrowed=this;
+  }
+}
 const ctx={
   createImageData:()=>({data:new Uint8ClampedArray(n*4)}),
   putImageData(){},drawImage(){},fillRect(){},
   getImageData(x,y,w,h){
     assert.deepEqual([x,y,w,h],[0,0,W,H]);
-    const data=new Uint8ClampedArray(4*n),kind=masks++;
+    const kind=masks++,data=new Uint8ClampedArray(new ArrayBuffer(4*n+40),12,4*n);
+    data.fill(255);
+    if(kind===1)reads=data;
     for(let i=0;i<n;i++)data[i*4]=kind===0?90:kind===1?i%211:kind===2?60:i%113;
     if(kind===0)data[0]=89;
     if(kind===2)data[(n-1)*4]=61;
@@ -36,7 +44,10 @@ for(let i=0;i<n;i++){
   assert.equal(m.dens[i],i%211);assert.equal(m.camp[i],i%113);
 }
 console.log("forest grids",W,H,bytes,work);
-assert.equal(bytes,n*4);assert.equal(work,n*4);
+assert.equal(bytes,n*4);assert.equal(work,0,"extra distance buffer");
+assert.equal(borrowed.buffer,reads.buffer);assert.equal(borrowed.byteOffset,reads.byteOffset);
+assert.equal(borrowed.length,n);
+for(const out of [m.road,m.edge,m.camp,m.dens])assert.notEqual(out.buffer,reads.buffer);
 
 // The two canopy textures share no data. The temporary height grid can be
 // overwritten after making the slope map. Preserve slope and blur bytes.
