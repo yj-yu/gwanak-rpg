@@ -17,7 +17,7 @@ const text=file=>fs.readFileSync(require.resolve("../"+file),"utf8");
   const rows=require("../dressing/z01.json").kit[family],places=[],bases=new Map();
   const batch={put(id,x,y,z,o){places.push({id,x,y,z,o});}};
   const place=Function("Kit","R","sy","_c","addSolid","const KP=[],gen=0,cnt=()=>{};"+
-    src.slice(src.indexOf("class Bag{"),src.indexOf("const frame="))+
+    src.slice(src.indexOf("const SC="),src.indexOf("const frame="))+
     src.slice(src.indexOf("function* place("),src.indexOf("\n",src.indexOf("const PLATE=")))+
     "\nreturn place;")({batch:()=>batch},R,R.surfaceH,new T.Color(),(x,z,bag)=>bases.set(x+","+z,bag.pack()));
   for(const id of ["stand-bay","stand-end"])for(const _ of place(family,f,{[id]:rows[id]},0)){}
