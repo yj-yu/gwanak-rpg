@@ -259,13 +259,15 @@ if(NL&&NL.patch){const night=NL.patch;NL.patch=function(m,o){const out=night.cal
 
 /* 유리 자리 재기. 삼각형 둘이 두 점을 나눠 쓰면 사각형 하나로 보고 네 꼭짓점에 [x, 위에서 y, 폭, 높이]를 적는다. */
 const filled=new WeakMap();
+// Measurement only writes to glz. Let the source arrays stay packed.
+const measureView=a=>window.MemDiet?.batchView?.(a)??a.array;
 API.measure=function*(geo){
   const pos=geo.attributes.position,nor=geo.attributes.normal;
   if(!pos||!nor||pos.isInterleavedBufferAttribute||nor.isInterleavedBufferAttribute)return;
   let glz=filled.get(pos);
   if(!glz){glz=new T.BufferAttribute(new Int16Array(pos.count*4),4);filled.set(pos,glz);}
-  const p=pos.array,n=nor.array,out=glz.array,ns=n instanceof Int8Array?1/127:n instanceof Int16Array?1/32767:1;
-  const ix=geo.index?geo.index.array:null,count=ix?ix.length:pos.count,v=[0,0,0,0];
+  const p=measureView(pos),n=measureView(nor),out=glz.array,ns=n instanceof Int8Array?1/127:n instanceof Int16Array?1/32767:1;
+  const ix=geo.index?measureView(geo.index):null,count=ix?ix.length:pos.count,v=[0,0,0,0];
   const at=i=>ix?ix[i]:i;
   let work=0;
   for(let i=0;i+2<count;){

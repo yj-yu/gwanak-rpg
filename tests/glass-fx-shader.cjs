@@ -62,6 +62,31 @@ for(const search of ["","?gfx=low"])for(const kind of ["standard","phong"])for(c
   }
   const big=new THREE.PlaneGeometry(7.2,3);for(const _ of w.GlassFX.measure(big));assert.equal(big.attributes.glz.getZ(0),-720,"나눈 칸은 음수로 알린다");n++;
 }
+{// Geometry inputs may be packed, but the generated glass coordinates must be writable.
+  const w=load(""),cold=new WeakMap();
+  let wakes=0,reads=0;
+  w.MemDiet={batchView(a){reads++;return cold.get(a)??a.array;}};
+  function fold(a){
+    cold.set(a,a.array);
+    Object.defineProperty(a,"array",{configurable:true,get(){wakes++;return cold.get(a);}});
+  }
+  for(const indexed of [true,false]){
+    const g=new THREE.PlaneGeometry(16,8,104,70),q=indexed?g:g.toNonIndexed();
+    if(!indexed)q.setAttribute('normal',new THREE.BufferAttribute(Int8Array.from(q.attributes.normal.array,x=>Math.round(x*127)),3,true));
+    for(const _ of w.GlassFX.measure(q)){}
+    const z=q.attributes.glz,ref=z.array.slice();
+    assert(ref.some(x=>x!==0));
+    z.array.fill(0);
+    for(const a of [q.attributes.position,q.attributes.normal,q.index])if(a)fold(a);
+    reads=0;
+    for(const _ of w.GlassFX.measure(q)){}
+    assert.equal(wakes,0,"measuring glass must not restore the input arrays");
+    assert.equal(reads,indexed?3:2);
+    assert.equal(q.attributes.glz,z);
+    assert.deepEqual(z.array,ref);
+    n++;
+  }
+}
 {// 가까이용 창(facade-instances): 벽 방향과 좌우 뒤집힘에 상관없이 판 왼쪽 끝이 한 점이고, 창살이 하나면 판 폭은 창의 반이다
   const w=load("");global.THREE=THREE;global.GlassFX=w.GlassFX;const run=f=>new Function("window",read(f))(w);run("facade-opening.js");run("facade-instances.js");
   const jobs=[];w.BuildQueue={slices(_,step){jobs.push(step);}};
