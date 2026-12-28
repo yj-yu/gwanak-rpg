@@ -2385,8 +2385,15 @@ if(EDGES){
         const s=s0+(s1-s0)*j/n,p=at(c,s),S=c.S,A=S[p.k],Z=S[Math.min(S.length-1,p.k+1)];
         const f=Z.s>A.s?(s-A.s)/(Z.s-A.s):0,h=A.a.h+(Z.a.h-A.a.h)*f,mit=Math.hypot(p.nx,p.nz)||1;
         const ux=p.nx/mit*side,uz=p.nz/mit*side,x=p.x+p.nx*side*h,z=p.z+p.nz*side*h;
-        const gap=median(p,x,z,ux,uz,c);
+        let gap=median(p,x,z,ux,uz,c);
         if(p.a.id===engineeringBridge||gap&&through(c,s,x+ux*gap/2,z+uz*gap/2)||!free(x,z,ux,uz,p.a.seen,gap)){flush();continue;}
+        // The two approaches at 903 share a chain. The opposite-chain search
+        // can pick a distant end beyond the junction. Limit only the planted strip.
+        if(gap>.7&&(p.a.i===907||p.a.i===911)){
+          const other=p.a.i===907?911:907;
+          const near=nearestSample(x,z,7,(q,k)=>q===c&&q.S[k].a.i===other);
+          if(near)gap=Math.min(gap,near.d-near.a.h);
+        }
         run.push({s,x,z,ux,uz,top:RISE,gap:gap>.7?gap:0});
       }
       flush();
