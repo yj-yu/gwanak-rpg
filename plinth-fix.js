@@ -75,7 +75,8 @@ function* build(G){
     const mats=Array.isArray(mesh.material)?mesh.material:[mesh.material];
     if(mats.every(m=>!m||m.visible===false))return;
     meshes++;
-    const pos=geometry.attributes.position,index=geometry.index,indices=index?.array;
+    const view=window.MemDiet?.batchView,pos=geometry.attributes.position,index=geometry.index;
+    const indices=index&&(view?view(index):index.array);
     const end=Math.min(index?index.count:pos.count,geometry.drawRange.start+geometry.drawRange.count);
     mesh.updateWorldMatrix(true,false);
     const mx=mesh.matrixWorld;
@@ -84,16 +85,19 @@ function* build(G){
     // Most exterior meshes store untransformed world coordinates. Read height
     // before decoding the complete triangle so upper storeys never enter the
     // wall-foot search. Other attribute formats retain Three's conversions.
-    const xyz=!world&&pos.array instanceof Float32Array&&pos.itemSize===3&&!pos.normalized&&!pos.isInterleavedBufferAttribute?pos.array:null;
+    const raw=pos.itemSize===3&&!pos.normalized&&!pos.isInterleavedBufferAttribute&&!pos.isFloat16BufferAttribute?
+      (view?view(pos):pos.array):null;
+    const xyz=raw instanceof Float32Array?raw:null;
     function scan(start,limit){
       for(let k=start;k+2<limit;k+=3){
         const ia=indices?indices[k]:k,ib=indices?indices[k+1]:k+1,ic=indices?indices[k+2]:k+2;
-        if(xyz){
+        if(xyz&&!world){
           const a=ia*3,b=ib*3,c=ic*3,ay=xyz[a+1],by=xyz[b+1],cy=xyz[c+1],low=Math.min(ay,by,cy);
           if(low>maxY||Math.max(ay,by,cy)-low<.12)continue;
           av.set(xyz[a],ay,xyz[a+2]);bv.set(xyz[b],by,xyz[b+2]);cv.set(xyz[c],cy,xyz[c+2]);
         }else{
-          av.fromBufferAttribute(pos,ia);bv.fromBufferAttribute(pos,ib);cv.fromBufferAttribute(pos,ic);
+          if(xyz){av.fromArray(xyz,ia*3);bv.fromArray(xyz,ib*3);cv.fromArray(xyz,ic*3);}
+          else{av.fromBufferAttribute(pos,ia);bv.fromBufferAttribute(pos,ib);cv.fromBufferAttribute(pos,ic);}
           if(world){av.applyMatrix4(mx);bv.applyMatrix4(mx);cv.applyMatrix4(mx);}
           const low=Math.min(av.y,bv.y,cv.y);
           if(low>maxY||Math.max(av.y,bv.y,cv.y)-low<.12)continue;
