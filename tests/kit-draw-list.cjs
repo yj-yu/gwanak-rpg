@@ -40,12 +40,22 @@ async function test(shift){
     f.list(renderer,camera,o,o===f.shade);
     const tex=resident(o.u.value);
     assert.equal(o.inst,n);
+    assert.equal(o.arr.s.length,f.parts.length*3,"reserve one entry per possible part and level");
+    assert.equal(o.bases===o.u.value.image.data,true,"the same offsets feed both draw paths");
     const seen=[];
+    let tris=0,clear=0;
     for(let d=0;d<o.draws;d++){
+      const a=o.arr,part=f.parts[f.part[tex[tex[d]]]];
+      const lod=part.lods.find(l=>l[0]*f.bytes===a.s[d]&&l[1]===a.c[d]);
+      assert.ok(lod,"draw offset, type and count must refer to the same part");
+      assert.equal(a.cs[d],(lod[0]+lod[1])*f.bytes);
+      assert.equal(a.cc[d],lod[4]||0);
+      tris+=lod[1]/3*a.n[d];clear+=a.cc[d]/3*a.n[d];
       assert.equal(tex[d],o.bases[d]);
       assert(tex[d]>=o.draws);
       for(let j=0;j<o.arr.n[d];j++)seen.push(tex[tex[d]+j]);
     }
+    assert.equal(o.tris,tris);assert.equal(o.clear,clear);
     assert.equal(seen.length,n);
     assert.deepEqual(seen.sort((a,b)=>a-b),Array.from({length:n},(_,i)=>i));
     const words=uploads.splice(0);

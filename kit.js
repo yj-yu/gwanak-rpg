@@ -254,7 +254,7 @@ class Family{
     this.n=0;this.cap=0;this.free=[];this.cells=new Map();this.stamp=1;this.uI={value:null};this.uA={value:null};this.atlas=!!D.J.atlas;
     this.main=this.pass();this.shade=this.pass();this.uO=this.main.u;this.uOs=this.shade.u;this.grow(256);
   }
-  pass(){return {u:{value:table()},starts:[],counts:[],ones:[],bases:[],draws:0,tris:0,inst:0,stamp:-1,pos:new T.Vector3(1e9,0,0),dir:new T.Vector3(),fov:0,frame:-1,size:TW*4};}
+  pass(){return {u:{value:table()},draws:0,tris:0,inst:0,stamp:-1,pos:new T.Vector3(1e9,0,0),dir:new T.Vector3(),fov:0,frame:-1,size:TW*4};}
   // 품질 단계에 맞는 재질 한 벌: [불투명, 그림자, 비치는 유리]
   materials(){
     const low=this.low=this.stage.low(),g={transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true};
@@ -367,16 +367,25 @@ class Family{
     // 묶음 수는 보이는 자리 수와 부품 단계 수를 넘지 않는다. 그만큼만 시작 번호로 남긴다.
     const head=Math.min(n,slots),tot=head+n;if(tot>o.size){let s=o.size;while(s<tot)s*=2;o.size=s;o.u.value.dispose();const t=o.u.value=new T.DataTexture(new Uint32Array(s),TW,s/TW,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;}
     const A=o.u.value.image.data;let at=head,d=0,tris=0;const pos=this._pos&&this._pos.length===slots?this._pos:(this._pos=new Uint32Array(slots));
-    for(let s=0;s<slots;s++){if(!cnt[s])continue;const L=parts[(s/3)|0].lods[s%3];pos[s]=at;A[d]=at;o.starts[d]=L[0]*this.bytes;o.counts[d]=L[1];o.ones[d]=cnt[s];o.bases[d]=at;d++;at+=cnt[s];tris+=L[1]/3*cnt[s];}
+    if(!o.arr||o.arr.s.length!==slots){
+      const ints=()=>new Int32Array(slots);
+      o.arr={s:ints(),c:ints(),n:ints(),cs:ints(),cc:ints()};
+    }
+    const q=o.arr;o.bases=A;o.clear=0;
+    for(let s=0;s<slots;s++){
+      if(!cnt[s])continue;
+      const L=parts[(s/3)|0].lods[s%3];
+      pos[s]=at;A[d]=at;q.s[d]=L[0]*this.bytes;q.c[d]=L[1];q.n[d]=cnt[s];
+      q.cs[d]=(L[0]+L[1])*this.bytes;q.cc[d]=L[4]||0;
+      o.clear+=q.cc[d]/3*cnt[s];tris+=L[1]/3*cnt[s];at+=cnt[s];d++;
+    }
     for(let i=0;i<n;i++)A[pos[sl[i]]++]=ids[i];
-    o.draws=d;o.tris=tris;o.inst=n;if(n)putTable(r,o.u.value,tot);o.clear=0;
-    if(o.arr===undefined||o.arr.s.length<d){const m=Math.max(64,d*2);o.arr={s:new Int32Array(m),c:new Int32Array(m),n:new Int32Array(m),cs:new Int32Array(m),cc:new Int32Array(m)};}
-    let i=0;for(let s=0;s<slots;s++){if(!cnt[s])continue;const L=parts[(s/3)|0].lods[s%3];o.arr.s[i]=o.starts[i];o.arr.c[i]=o.counts[i];o.arr.n[i]=o.ones[i];o.arr.cs[i]=(L[0]+L[1])*this.bytes;o.arr.cc[i]=L[4]||0;o.clear+=(L[4]||0)/3*cnt[s];i++;}
+    o.draws=d;o.tris=tris;o.inst=n;if(n)putTable(r,o.u.value,tot);
   }
   draw(r,mat,o,clear){
     const d=o.draws;if(!d||clear&&!o.clear)return;const S=clear?o.arr?.cs:o.arr.s,C=clear?o.arr.cc:o.arr.c;const p=r.properties.get(mat).currentProgram;if(!p)return;const u=p.getUniforms().map.uKitBase;if(!u)return;const gl=r.getContext(),ri=r.info.render,MD=this.stage.md;
     if(MD){gl.uniform1i(u.addr,0);MD.multiDrawElementsInstancedWEBGL(gl.TRIANGLES,C,0,this.type,S,0,o.arr.n,0,d);ri.calls++;}
-    else for(let i=0;i<d;i++){if(!C[i])continue;gl.uniform1i(u.addr,o.bases[i]);gl.drawElementsInstanced(gl.TRIANGLES,C[i],this.type,S[i],o.ones[i]);ri.calls++;}
+    else for(let i=0;i<d;i++){if(!C[i])continue;gl.uniform1i(u.addr,o.bases[i]);gl.drawElementsInstanced(gl.TRIANGLES,C[i],this.type,S[i],o.arr.n[i]);ri.calls++;}
     ri.triangles+=clear?o.clear:o.tris;
   }
 }
