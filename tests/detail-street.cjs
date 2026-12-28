@@ -183,6 +183,25 @@ check({});check({late:true});check({late:true,fallback:true});
   }
   assert.equal(im.name,"detail-pots");assert(im.userData.__pfDone);
 }
+// A bench can vacate a flat landing before the door planters arrive.
+{
+  const stairs=(x,z)=>Math.hypot(x-7.8,z-21.6)<.85;
+  const floor=(x,z)=>Math.hypot(x-12.77,z-21.6)<.05?0:undefined;
+  const {G,A}=scene({hooks:{Move:{onSteps:stairs},Landmarks:{stairFloor:floor}},custom(A,G){
+    G.LECTS=[{x:10,z:20,nx:0,nz:1,c:[10,20],name:"landing"}];
+    G.standingHeight=()=>0;
+  }});
+  const pots=G.scene.children.find(o=>o.name==="detail-pots"),m=new T.Matrix4();
+  assert.equal(pots?.count,2,"keep both planters near the door");
+  for(let i=0;i<pots.count;i++){
+    pots.getMatrixAt(i,m);
+    const x=m.elements[12],z=m.elements[14];
+    assert(!stairs(x,z)&&floor(x+.57,z)==null,"planter occupies the landing");
+  }
+  assert.equal(A.potFooting(7.8,21.6),false,"replacement avoids mapped steps");
+  assert.equal(A.potFooting(12.2,21.6),false,"replacement avoids a step under the rim");
+  assert.equal(A.potFooting(12.77,21.6),false,"a step at zero is still a step");
+}
 // The kit can move the model away from its original mark. Use the final
 // plane for the replacement and keep the temporary model until the swap.
 {

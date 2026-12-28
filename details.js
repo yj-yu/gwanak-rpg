@@ -60,13 +60,15 @@ function kickGround(G){
 // since a clear centre can hide a kerb, a lane edge or a wall.
 function potFooting(G,x,z){
   const R=window.Roads,H=G.standingHeight,h=H(x,z);
-  if(G.buildingAt(x,z,.68)||R?.isSidewalk?.(x,z))return false;
+  // A level landing is still part of the stairs, even after a bench moves.
+  const stair=window.Landmarks?.stairFloor;
+  if(G.buildingAt(x,z,.68)||R?.isSidewalk?.(x,z)||window.Move?.onSteps?.(x,z)||stair?.(x,z)!=null)return false;
   if(R?.isRoad&&(R.isRoad(x+1.3,z)||R.isRoad(x-1.3,z)||R.isRoad(x,z+1.3)||R.isRoad(x,z-1.3)))return false;
   const dx=(H(x+.5,z)-H(x-.5,z)),dz=(H(x,z+.5)-H(x,z-.5));
   if(dx*dx+dz*dz>.18*.18)return false;
   function clear(u,v){
     return !R?.isRoad?.(u,v)&&!R?.isParkingApron?.(u,v)&&!R?.isCrosswalk?.(u,v)&&
-      !R?.isSidewalk?.(u,v)&&!G.buildingAt(u,v,0)&&Math.abs(H(u,v)-h-(u-x)*dx-(v-z)*dz)<.022;
+      !R?.isSidewalk?.(u,v)&&!G.buildingAt(u,v,0)&&stair?.(u,v)==null&&Math.abs(H(u,v)-h-(u-x)*dx-(v-z)*dz)<.022;
   }
   if(!(clear(x+.57,z)&&clear(x-.57,z)&&clear(x,z+.57)&&clear(x,z-.57)&&
     clear(x+.4,z+.4)&&clear(x-.4,z+.4)&&clear(x+.4,z-.4)&&clear(x-.4,z-.4)&&
