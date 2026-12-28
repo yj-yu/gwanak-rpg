@@ -143,10 +143,10 @@ class Group{
   *build(){
     // Check the source about to be read. A removed preview must not
     // cancel the work for its neighbours or keep the old mesh alive.
-    const valid=it=>{
+    const valid=(it,index,version)=>{
       const r=it.r,o=r.o,g=o.geometry;
       if(r.dead)return false;
-      if(g===r.g&&inScene(o)&&this.names.every(k=>g.attributes[k]))return true;
+      if(g===r.g&&(!index||g.index===index&&index.version===version)&&inScene(o)&&this.names.every(k=>g.attributes[k]))return true;
       r.dead=true;
       if(seen.get(o)===r)seen.delete(o);
       return false;
@@ -163,7 +163,7 @@ class Group{
       const g=it.r.g,ix=g.index?batchView(g.index):null,n0=g.attributes.position.count,end=Math.min(it.start+it.count,ix?ix.length:n0);it.count=Math.max(0,end-it.start);
       // 정점 묶음 하나를 여러 메시가 나눠 쓰는 일이 많다(산비탈, 땅 조각). 쓰는 정점만 옮기지 않으면 같은 정점이 수십 번 겹친다
       const whole=it.r.parts.length===1&&n0*3<it.count;
-      if(ix&&!whole)remap(it,ix,n0);
+      if(ix&&!whole)yield* remap(it,ix,n0,valid);
       else if(ix){it.use=null;it.ix=ix;it.nv=n0;it.ix0=it.start;it.map=0;}
       else{it.use=null;it.from=it.start;it.nv=it.count;it.ix=null;it.map=it.start;}
       if(performance.now()>API._until)yield;
@@ -369,17 +369,24 @@ function fetch(it,k,z,K){const o=it.g.out[k],D=window.MemDiet,n=it.nv,at=it.vb*o
 // This scratch table is overwritten on each item. Keep only a run offset
 // or a private copy of the used entries for later readback.
 let inverse=new Uint32Array(0);
-function remap(it,ix,n0){
+function* remap(it,ix,n0,valid){
+  // The scheduler runs one build at a time. Both scratch tables remain
+  // private to this item until it finishes or the build is abandoned.
+  const index=it.r.g.index,version=index.version;
   if(MAPB.length<n0)MAPB=new Int32Array(Math.max(n0,65536));
   const map=MAPB.fill(-1,0,n0),K=n0>65535?Uint32Array:Uint16Array;
-  const out=it.ix=new K(it.count),start=it.start,first=it.count?ix[start]:0;
+  const out=it.ix=new K(it.count),start=it.start;
   const slots=Math.min(n0,it.count);
   if(inverse.length<slots)inverse=new Uint32Array(Math.max(slots,8192));
-  let n=0,direct=true;
+  let n=0,first=0,direct=true;
   for(let i=0;i<it.count;i++){
     const v=ix[start+i];let k=map[v];
-    if(k<0){k=map[v]=n++;inverse[k]=v;if(v!==first+k)direct=false;}
+    if(k<0){k=map[v]=n++;inverse[k]=v;if(!k)first=v;else if(v!==first+k)direct=false;}
     out[i]=k;
+    if((i&8191)===8191&&i+1<it.count&&performance.now()>API._until){
+      yield;
+      if(!valid(it,index,version)){it.ix=null;return;}
+    }
   }
   it.nv=n;
   if(direct){it.use=null;it.map=it.from=first;return;}

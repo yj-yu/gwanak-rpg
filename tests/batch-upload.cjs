@@ -22,7 +22,7 @@ function upload(src,sets,step,mem){
     }
   };
   const Group=new Function("gl","T","window","inScene",`
-    const API={_until:0},MemDiet=window.MemDiet;
+    const API={_until:0},MemDiet=window.MemDiet,seen=new WeakMap();
     ${take("const COPY=", "const BYTES=")}
     ${take("const BYTES=","// 한 번에")}
     ${take("const AR=","const DECAL=")}
@@ -84,6 +84,33 @@ assert.equal(views.size,24);
 assert.equal(borrowed.hash,result.hash);
 assert.equal(borrowed.total,result.total);
 
+// An index stream can exceed the upload slice before the first vertex
+// attribute is read. Count actual reads between scheduler yields.
+{
+  const g=shape(78003,.1,false),other=shape(24,.1,false);
+  const same=upload(code,[[g,other]]),only=upload(code,[[other]]);
+  let count=0,peak=0;
+  const src=g.index.array;
+  g.index.array=new Proxy(src,{get(a,k){
+    if(typeof k==="string"&&/^\d+$/.test(k))count++;
+    return a[k];
+  }});
+  const sliced=upload(code,[[g,other]],()=>{peak=Math.max(peak,count);count=0;});
+  assert.equal(sliced.hash,same.hash);
+  console.log("index entries",src.length,"max reads between yields",peak);
+  assert(peak>0&&peak<=8192);
+  // Replace an index while paused. Its neighbours must still upload.
+  for(const replace of [false,true]){
+    let changed=false;
+    const r=upload(code,[[g,other]],()=>{
+      if(changed)return;
+      changed=true;
+      if(replace)g.setIndex(new T.BufferAttribute(src,1));
+      else g.index.needsUpdate=true;
+    });
+    assert(changed);assert.equal(r.hash,only.hash);
+  }
+}
 // Counting one group of many small items must not repeatedly walk the
 // entire group after each 16 items. Include a yield after every upload.
 const row=shape(6,.1,false),many=Array(1024).fill(row);
@@ -94,8 +121,8 @@ assert(measured.checks>=many.length&&measured.checks<=4*many.length+measured.wri
 // consecutive range followed by another sparse range in the same table.
 const remap=new Function("let MAPB=new Int32Array(0);"+code.slice(code.indexOf("let inverse="),code.indexOf("const uses="))+"return remap;")();
 function piece(n,ix){
-  const it={start:1,count:ix.length};
-  remap(it,Uint32Array.from([77,...ix,98]),n);
+  const it={start:1,count:ix.length,r:{g:{index:{version:0}}}};
+  assert(remap(it,Uint32Array.from([77,...ix,98]),n).next().done);
   assert.deepEqual(Array.from(it.ix,i=>it.use?it.use[i]:it.from+i),ix);
   assert.equal(it.nv,new Set(ix).size);return it;
 }
