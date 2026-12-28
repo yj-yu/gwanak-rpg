@@ -418,14 +418,37 @@ function* ground(list){const cells=new Map();
     else for(let j=j0;j<j1;j++){for(let i=i0;i<i1;i++){const x=i*step,z=j*step,c=clip(P0,x,z,x+step,z+step);if(c.length>2&&area(c)>.02)cell(x,z).q.push([ti,0,c.map(p=>[p[0],p[1],1]),uv]);}yield;}}
   for(const c of cells.values()){
     const fill=function*(o){let n=0;for(const [ti,soft,p,uv] of c.q){if(++n%60===0)yield;const id=p.map(q=>{const u=uv(q[0],q[1]);const g0=gy(q[0],q[1]),s0=soft?0:sy(q[0],q[1])-g0;return o.v(q[0],g0+(s0>.012&&s0<.075?s0+.010:.02)+ti*.0012,q[1],0,1,0,u[0],u[1],q[2],ti,soft);/* 아스팔트 길과 겹친 단단한 바닥은 그 위로 올려 길이 조각조각 비쳐 나오지 않게 */});
-        const tri=id.length===4?[[0,1,2],[0,2,3]]:T.ShapeUtils.triangulateShape(p.map(q=>new T.Vector2(q[0],q[1])),[]);for(const t of tri)o.tri(id[t[0]],id[t[1]],id[t[2]],[0,1,0]);}};
+        const tri=id.length===4?[[0,1,2],[0,2,3]]:T.ShapeUtils.triangulateShape(p.map(q=>new T.Vector2(q[0],q[1])),[]);for(const t of tri)o.tri(id[t[0]],id[t[1]],id[t[2]],[0,1,0]);}
+      c.q.length=0; // 지면에 맞추는 동안 이미 내보낸 조각의 꼭짓점과 변환 함수는 필요 없다.
+    };
     let g;if(R.fitTrailGeometrySteps)g=yield* R.fitTrailGeometrySteps(fill);if(!g||!g.index?.count)continue;yield;
     g.computeVertexNormals();g.setAttribute("aG",g.attributes.color);g.setAttribute("aUv",g.attributes.uv);g.deleteAttribute("color");g.deleteAttribute("uv");g.computeBoundingSphere();
     const k=c.x+","+c.z;let s=decals.get(k);if(!s)decals.set(k,s={x:c.x,z:c.z,g:[],m:null,dirty:0});s.g.push(g);s.dirty=performance.now();cnt("groundTris",g.index.count/3);}}
-function mergeGround(s){s.dirty=0;let nv=0,ni=0;for(const g of s.g){nv+=g.attributes.position.count;ni+=g.index.count;}const ix=nv>65535?new Uint32Array(ni):new Uint16Array(ni),g=new T.BufferGeometry();
-  for(const [k,n] of [["position",3],["normal",3],["aG",3],["aUv",2]]){const a=new Float32Array(nv*n);let o=0;for(const q of s.g){a.set(q.attributes[k].array,o);o+=q.attributes[k].array.length;}g.setAttribute(k,new T.BufferAttribute(a,n));}
-  let o=0,v=0;for(const q of s.g){const a=q.index.array;for(let i=0;i<q.index.count;i++)ix[o++]=a[i]+v;v+=q.attributes.position.count;}g.setIndex(new T.BufferAttribute(ix,1));g.computeBoundingSphere();s.g=[g];
-  if(s.m){s.m.geometry.dispose();s.m.geometry=g;return;}
+function joinGround(parts){
+  // 하나뿐이면 높이 맞춤과 법선 계산을 마친 원래 도형을 바로 쓴다.
+  if(parts.length===1)return parts[0];
+  let nv=0,ni=0;
+  for(const q of parts){nv+=q.attributes.position.count;ni+=q.index.count;}
+  const ix=nv>65535?new Uint32Array(ni):new Uint16Array(ni),g=new T.BufferGeometry();
+  for(const [k,n] of [["position",3],["normal",3],["aG",3],["aUv",2]]){
+    const a=new Float32Array(nv*n);let o=0;
+    for(const q of parts){const src=q.attributes[k].array;a.set(src,o);o+=src.length;}
+    g.setAttribute(k,new T.BufferAttribute(a,n));
+  }
+  let o=0,v=0;
+  for(const q of parts){
+    const a=q.index.array;
+    for(let i=0;i<a.length;i++)ix[o++]=a[i]+v;
+    v+=q.attributes.position.count;
+  }
+  g.setIndex(new T.BufferAttribute(ix,1));g.computeBoundingSphere();
+  return g;
+}
+function mergeGround(s){
+  s.dirty=0;
+  const g=joinGround(s.g);
+  if(s.g.length!==1)s.g=[g];
+  if(s.m){if(s.m.geometry!==g){s.m.geometry.dispose();s.m.geometry=g;}return;}
   const m=s.m=new T.Mesh(g,mGround);m.name="dress-ground";m.receiveShadow=!LOW;m.renderOrder=-1;m.matrixAutoUpdate=false;m.userData.__pfDone=1;m.raycast=()=>{};root.add(m);s.v=window.DistVis?.add(m,{x:s.x,z:s.z,far:Q.ground+GC*.6});}
 // 다각형을 네모 칸으로 자르기(Sutherland-Hodgman)
 function clip(P0,x0,z0,x1,z1){let p=P0;for(const [ax,v,s] of [[0,x0,1],[0,x1,-1],[1,z0,1],[1,z1,-1]]){const o=[];for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[j],b=p[i],ia=(a[ax]-v)*s>=0,ib=(b[ax]-v)*s>=0;if(ia!==ib){const t=(v-a[ax])/(b[ax]-a[ax]);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}if(ib)o.push(b);}p=o;if(p.length<3)return p;}return p;}
