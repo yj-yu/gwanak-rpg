@@ -509,7 +509,23 @@ function* place(fam,f,list,my){const B=Kit.batch(fam);let n=0;KP.push(B);
       // 늘어나는 부품은 크기를 m 로 받으므로 원래 크기에 배율을 곱한다. 표지판 판은 기둥 위 높이에 단다
       if(p.mode)o.size=id==="sign-post"?[.1,2.6*k,1]:p.mode===1?[W*k,1,1]:p.mode===2?[W*k,H*k,1]:[W*k,H*k,D*k];else if(s)o.s=k;if(c!=null&&c>=0)o.c=c;
       const base=foot==="pads"?postPads(id,x,z,o.yaw):foot&&R?.fixtureH?R.fixtureH(x,z,foot):sy(x,z);
+      if(id==="stand-bay"||id==="stand-end")standBase(id,x,base,z,o.yaw,k);
       if(plate)o.wall=true;B.put(id,x,base+(plate?2.25:id==="gate-arm" ? .92 : 0),z,o);cnt("survey");if(++n%24===0){yield;if(my!==gen)return;}}}}
+// 야구장 관중석은 길 높이를 유지한다. street_more.py의 운동장 쪽 외기둥과 세 단 아래만 경사까지 잇는다.
+function standBase(id,x,y,z,yaw,k){
+  const f={x,y:0,z,c:Math.cos(yaw),s:-Math.sin(yaw)},bag=new Bag(),bay=id==="stand-bay";
+  function support(u,v,w,d,cap){
+    let floor=Infinity;
+    for(const dx of [-w/2,0,w/2])for(const dz of [-d/2,0,d/2]){
+      const a=(u+dx)*k,b=(v+dz)*k;
+      floor=Math.min(floor,R.groundHeight(x+a*f.c-b*f.s,z+a*f.s+b*f.c));
+    }
+    if(floor<y-.4*k)bag.box(f,u*k,floor-.04,v*k,w*k,y+cap*k-floor+.04,d*k,"#a29f96");
+  }
+  support(bay?-1.51:0,-4.42,.30,.30,0);
+  if(bay)support(0,-2.155,3.11,3.25,-.39);
+  addSolid(x,z,bag);
+}
 // 경사에 선 물건은 양쪽 다리 밑에만 짧은 돌 받침을 댄다. yard.py의 기둥 중심과 바닥 폭(기본 크기)을 따른다.
 function postPads(id,x,z,yaw){
   const [leg,w,d,mid]=id==="board-big"?[1,.17,1.04,-.04]:id==="bench-back"?[.65,.18,.70,0]:[.7,.24,.24,0];
