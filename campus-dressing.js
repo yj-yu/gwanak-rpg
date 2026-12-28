@@ -261,11 +261,12 @@ function plantBush(pool,si,x,y,z,ry,sx,h,sz,pitch,r){if(KG){const sp=HS[si],o={y
 const SC=240,solid=new Map();
 // vertex() copies numbers immediately. No vector escapes a synchronous primitive.
 const corners=Array.from({length:8},()=>[0,0,0]),rectUV=[[0,0],[0,0],[0,0],[0,0]],plainOpts={};
-function boxEdge(i,f,x,z,y0,y1){
+function verticalEdge(i,x,z,y0,y1){
   const a=corners[i],b=corners[i+4];
-  a[0]=b[0]=f.x+x*f.c-z*f.s;
-  a[2]=b[2]=f.z+x*f.s+z*f.c;
-  a[1]=f.y+y0;b[1]=f.y+y1;
+  a[0]=b[0]=x;a[2]=b[2]=z;a[1]=y0;b[1]=y1;
+}
+function boxEdge(i,f,x,z,y0,y1){
+  verticalEdge(i,f.x+x*f.c-z*f.s,f.z+x*f.s+z*f.c,f.y+y0,f.y+y1);
 }
 function roundEdge(i,f,x,y,z,h,c,s,r,top){
   boxEdge(i,f,x+c*r,z+s*r,y,y+h);
@@ -309,8 +310,16 @@ class Bag{constructor(){this.p=[];this.n=[];this.c=[];this.d=[];this.faces=[];th
       if(cap)this.tri(corners[b+4],corners[a+4],corners[2],o.top||col);
     }
   }
-  bar(a,b,w,h,col,l=-1){const dx=b[0]-a[0],dz=b[2]-a[2],L0=Math.hypot(dx,dz)||1e-6,nx=-dz/L0*w/2,nz=dx/L0*w/2,P2=(q,s,y)=>[q[0]+nx*s,q[1]+y,q[2]+nz*s];const A=[P2(a,1,0),P2(a,-1,0),P2(a,-1,h),P2(a,1,h)],B=[P2(b,1,0),P2(b,-1,0),P2(b,-1,h),P2(b,1,h)];
-    for(const [i,j] of [[0,3],[2,1],[3,2]])this.quad(A[i],B[i],B[j],A[j],col,l,[0,0],[L0,0],[L0,h],[0,h]);}
+  bar(a,b,w,h,col,l=-1){
+    const dx=b[0]-a[0],dz=b[2]-a[2],L0=Math.hypot(dx,dz)||1e-6,nx=-dz/L0*w/2,nz=dx/L0*w/2;
+    verticalEdge(0,a[0]+nx,a[2]+nz,a[1],a[1]+h);
+    verticalEdge(1,a[0]-nx,a[2]-nz,a[1],a[1]+h);
+    verticalEdge(2,b[0]+nx,b[2]+nz,b[1],b[1]+h);
+    verticalEdge(3,b[0]-nx,b[2]-nz,b[1],b[1]+h);
+    rectFace(this,0,2,6,4,col,l,L0,h);
+    rectFace(this,5,7,3,1,col,l,L0,h);
+    rectFace(this,4,6,7,5,col,l,L0,h);
+  }
   // 예전에 Float32로 먼저 저장한 뒤 합치던 반올림 순서를 지킨다.
   pack(b){
     const n=new Int8Array(this.n.length),c=new Uint8Array(this.c.length);

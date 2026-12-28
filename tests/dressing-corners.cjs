@@ -49,4 +49,17 @@ for(const [n,r,cap] of [[8,.4,true],[9,.21,false],[6,0,0x882233]]){
 }
 assert(positions.size<=5,"temporary cylinder corners "+positions.size);
 assert.deepEqual(m.pack(),original);
-console.log("OK dressing boxes, open and tapered cylinders, winding, UVs and reusable corners");
+positions.clear();textures.clear();
+const rail=new Bag();
+rail.bar([1,2,3],[5,4,3],.5,1,0xaaccbb,7);
+assert.deepEqual(rail.p,[
+  1,2,3.25, 5,4,3.25, 5,5,3.25, 1,3,3.25,
+  1,3,2.75, 5,5,2.75, 5,4,2.75, 1,2,2.75,
+  1,3,3.25, 5,5,3.25, 5,5,2.75, 1,3,2.75
+]);
+assert.deepEqual(rail.d,Array(3).fill([0,0,7,4,0,7,4,1,7,0,1,7]).flat());
+const firstRail=rail.pack();
+for(let i=1;i<=20;i++)new Bag().bar([i,1,-2],[2*i,1,.3],.2,.34,0x220000);
+assert.deepEqual(rail.pack(),firstRail);
+assert(positions.size<=8&&textures.size<=4,"temporary bar corners "+[positions.size,textures.size]);
+console.log("OK dressing boxes, cylinders and sloped rails, winding, UVs and reusable corners");
