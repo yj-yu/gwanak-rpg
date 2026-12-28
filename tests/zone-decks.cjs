@@ -6,13 +6,13 @@ const src=fs.readFileSync(require.resolve("../zone-assets.js"),"utf8");
 const first=src.indexOf("const ITEM="),last=src.indexOf("function placeItem(",first);
 assert(first>0&&last>first);
 const place=Function("groundY","kind","x","v","yaw","index",`
- const API={},G_={},proto=k=>k,quad=()=>{},C_MENU=()=>null;
+ const API={},G_={},proto=k=>k,labels=[],quad=(z,c,x,y)=>labels.push(y),C_MENU=()=>null,C_SMALL=()=>null;
  const box=(color,x,y,z,w,h,d,rx,a)=>({color,x,y,z,w,h,d,a});
  const bake=(dst,id,x,y,z,a)=>dst.push({id,x,y,z,a});
  ${src.slice(first,last)}
- const zone={st:[],sm:[],yd:[],fl:[],dyn:{}};
+ const zone={st:[],sm:[],yd:[],fl:[],dyn:{},gl:[]};
  lay(zone,kind,x,groundY(x,v),v,yaw,index||0);
- return {st:zone.st,dyn:zone.dyn,base:zone.st[0],row:YARD.at[0],parts:zone.yd,flora:zone.fl};
+ return {st:zone.st,gl:zone.gl,labels,dyn:zone.dyn,base:zone.st[0],row:YARD.at[0],parts:zone.yd,flora:zone.fl};
 `);
 const kit=fs.readFileSync(require.resolve("../kit-yard.js"),"utf8");
 const swap=Function("yard",`
@@ -86,4 +86,34 @@ for(const [k,half,tyre] of [["formula",2,.11],["solarCar",2.2,.05]]){
  assert(Math.abs(min.y-tyre)<1e-6,k+" wheel height");
  g.dispose();
 }
-console.log("PASS level decks, furniture, canopy and exhibition plinths");
+
+// The arch and glazing share an origin, as do the sign, field and crop row.
+for(const [k,r,half] of [["plot",.09,2.58],["tunnel",.06,3.65]]){
+ for(const yaw of [0,.61,1.83]){
+  const ground=(x,z)=>10+.082*x-.11*z;
+  const {base:b,st,gl,flora,labels}=place(ground,k,0,0,yaw);
+  assert(b.h>0,"soil missing for "+k);
+  assert.equal(b.d,2*half);
+  const top=b.y+b.h/2,q=st[1];
+  assert(Math.abs(q.y+r-top)<1e-6);
+  if(k==="tunnel"){
+    assert.equal(gl[0].id,"tunnelSkin");assert.equal(gl[0].y,q.y);
+  }else{
+    assert.equal(st[2].id,"plotSign");assert.equal(st[2].y,q.y);
+    assert.equal(flora[0][2],q.y);assert.equal(labels[0],q.y);
+  }
+  for(const i of [-.5,.5])for(const j of [-.5,.5]){
+    const x=i*b.w*Math.cos(yaw)+j*b.d*Math.sin(yaw),z=j*b.d*Math.cos(yaw)-i*b.w*Math.sin(yaw);
+    assert(b.y-b.h/2<ground(x,z)&&ground(x,z)<top);
+  }
+ }
+}
+// Two intersecting rails share one post at each corner.
+const posts=Function(`
+ const WHITE="",box=(c,x,y,z,w,h)=>({x,z,w,h}),merge=a=>a,part=()=>({}),BOX=0;
+ const make={${src.slice(src.indexOf(" plotBase:()=>"),src.indexOf(" weather:()=>"))}};
+ return make.plotBase().filter(p=>p.w===.06&&p.h===.6);
+`)();
+assert.equal(posts.length,16);
+assert.equal(new Set(posts.map(p=>p.x.toFixed(2)+","+p.z.toFixed(2))).size,posts.length);
+console.log("PASS decks, seats, display plinths, crops, signs, unique posts and glazing");

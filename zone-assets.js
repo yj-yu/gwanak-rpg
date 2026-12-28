@@ -297,13 +297,15 @@ const G_={
    for(const z of [-0.85,0.85]){for(let i=0;i<3;i++)p.push(box(WOOD,0,0.45,z-0.12+i*0.12,2.4,0.04,0.1));p.push(box("#5a4433",-1.0,0.22,z,0.1,0.44,0.36),box("#5a4433",1.0,0.22,z,0.1,0.44,0.36));}return merge(p);},
  // 자연대, 농생대
  tunnel:()=>{const p=[];for(let i=0;i<=6;i++){const z=-3.6+i*1.2;p.push(tor("#e8ecef",0,0,z,1.9,0.035,0,0,0,Math.PI));}
-   p.push(box("#e8ecef",0,1.9,0,0.05,0.05,7.2),box("#4b3b2e",0,0.03,0,3.6,0.06,7.2));for(const x of [-0.9,0.9])p.push(box("#5c4333",x,0.14,0,0.8,0.22,6.6));
+   p.push(box("#e8ecef",0,1.9,0,0.05,0.05,7.2));for(const x of [-0.9,0.9])p.push(box("#5c4333",x,0.14,0,0.8,0.22,6.6));
    for(let i=0;i<14;i++)p.push(ico(i%5?"#4f8f3a":"#7bb661",(i%2?0.9:-0.9),0.42,-3.0+(i>>1)*0.92,0.5,0.45,0.5));p.push(box("#e8ecef",-0.5,1.0,3.62,0.05,2.0,0.05),box("#e8ecef",0.5,1.0,3.62,0.05,2.0,0.05),box("#e8ecef",0,2.0,3.62,1.0,0.05,0.05));return merge(p);},
  tunnelSkin:()=>{const g1=new T.CylinderGeometry(1.9,1.9,7.2,12,1,true,-Math.PI/2,Math.PI);g1.rotateX(-Math.PI/2);const cap=new T.CircleGeometry(1.9,12,0,Math.PI);const c1=cap.clone();c1.translate(0,0,3.6);const c2=cap.clone();c2.rotateY(Math.PI);c2.translate(0,0,-3.6);
    return merge([part(g1,"#ffffff"),part(c1,"#ffffff"),part(c2,"#ffffff")]);},
- plotBase:()=>{const p=[box("#6b5240",0,0.04,0,3.6,0.1,4.8)];for(const x of [-1.15,0,1.15])p.push(box("#5c4333",x,0.14,0,0.85,0.26,4.2));
+ plotBase:()=>{const p=[];for(const x of [-1.15,0,1.15])p.push(box("#5c4333",x,0.14,0,0.85,0.26,4.2));
    for(const [x0,z0,x1,z1] of [[-1.9,-2.5,1.9,-2.5],[-1.9,2.5,1.9,2.5],[-1.9,-2.5,-1.9,2.5],[1.9,-2.5,1.9,2.5]]){const l=Math.hypot(x1-x0,z1-z0),ry=Math.atan2(x1-x0,z1-z0);p.push(part(BOX,"#c8b08a",(x0+x1)/2,0.42,(z0+z1)/2,0,ry,0,0.04,0.05,l));
-     for(let t=0;t<=1.001;t+=0.25)p.push(box("#a68a62",x0+(x1-x0)*t,0.3,z0+(z1-z0)*t,0.06,0.6,0.06));}
+     // End rails already have posts at both corners.
+     const inset=x0===x1?.25:0;
+     for(let t=inset;t<=1-inset;t+=.25)p.push(box("#a68a62",x0+(x1-x0)*t,0.3,z0+(z1-z0)*t,0.06,0.6,0.06));}
    for(const x of [-1.15,0,1.15])p.push(box("#a68a62",x,0.35,-2.05,0.03,0.42,0.03),box(WHITE,x,0.52,-2.05,0.16,0.1,0.01));return merge(p);},
  weather:()=>{const p=[box("#5e8f45",0,0.03,0,4.2,0.06,4.2)];for(const [x0,z0,x1,z1] of [[-2,-2,2,-2],[-2,2,2,2],[-2,-2,-2,2],[2,-2,2,2]]){const l=Math.hypot(x1-x0,z1-z0),ry=Math.atan2(x1-x0,z1-z0);
      p.push(part(BOX,WHITE,(x0+x1)/2,0.55,(z0+z1)/2,0,ry,0,0.04,0.05,l),part(BOX,WHITE,(x0+x1)/2,0.25,(z0+z1)/2,0,ry,0,0.04,0.05,l));for(let t=0;t<=1.001;t+=0.25)p.push(box(WHITE,x0+(x1-x0)*t,0.35,z0+(z1-z0)*t,0.07,0.7,0.07));}
@@ -401,9 +403,13 @@ const ITEM={// r 반경, bp 건물 거리, w 작은 소품 층(sm), f(z,x,y,zz,y
  fors:{r:1.0,f:(z,x,y,zz,yaw)=>z.fl.push(["fors",x,y-0.03,zz,yaw,z.fl.length%3])},
  cherry:{r:1.3,bp:2.8,f:(z,x,y,zz,yaw)=>{if(window.Survey?.cut("tree",x,zz))return;bake(z.st,proto("trunk",G_.trunk),x,y-0.05,zz,yaw);z.fl.push(["cherry",x,y-0.05,zz,yaw,z.fl.length%4]);}},
  pergola:{r:2.8,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("pergola",G_.pergola),x,y-0.03,zz,yaw);z.fl.push(["wist",x,y-0.03,zz,yaw,0]);}},
- tunnel:{r:4.0,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("tunnel",G_.tunnel),x,y-0.02,zz,yaw);bake(z.gl,proto("tunnelSkin",G_.tunnelSkin),x,y-0.02,zz,yaw);}},
- plot:{r:2.9,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("plotBase",G_.plotBase),x,y-0.03,zz,yaw);z.fl.push(["plot",x,y-0.03,zz,yaw,z.fl.length%2]);quad(z,C_SMALL("plot","실험 텃밭","작물 시험 중, 밟지 마세요","#ffffff","#2f5d2a"),x,y,zz,yaw,0,0.75,2.56,0.9,0.34);
-   bake(z.st,proto("plotSign",()=>merge([box("#a68a62",-0.35,0.4,2.55,0.05,0.8,0.05),box("#a68a62",0.35,0.4,2.55,0.05,0.8,0.05),box(WHITE,0,0.75,2.54,0.96,0.4,0.02)])),x,y-0.03,zz,yaw);}},
+ tunnel:{r:4.0,f:(z,x,y,zz,yaw)=>{
+   y=terrace(z,x,y+.01,zz,yaw,1.94,3.65,.03,"#4b3b2e")-.03;
+   bake(z.st,proto("tunnel",G_.tunnel),x,y,zz,yaw);bake(z.gl,proto("tunnelSkin",G_.tunnelSkin),x,y,zz,yaw);}},
+ plot:{r:2.9,f:(z,x,y,zz,yaw)=>{
+   y=terrace(z,x,y+.01,zz,yaw,1.93,2.58,.05,"#6b5240")-.04;
+   bake(z.st,proto("plotBase",G_.plotBase),x,y,zz,yaw);z.fl.push(["plot",x,y,zz,yaw,z.fl.length%2]);quad(z,C_SMALL("plot","실험 텃밭","작물 시험 중, 밟지 마세요","#ffffff","#2f5d2a"),x,y,zz,yaw,0,0.75,2.56,0.9,0.34);
+   bake(z.st,proto("plotSign",()=>merge([box("#a68a62",-0.35,0.4,2.55,0.05,0.8,0.05),box("#a68a62",0.35,0.4,2.55,0.05,0.8,0.05),box(WHITE,0,0.75,2.54,0.96,0.4,0.02)])),x,y,zz,yaw);}},
  weather:{r:2.9,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("weather",G_.weather),x,y-0.03,zz,yaw);bake(z.st,proto("wxSign",()=>merge([box(WHITE,1.2,0.45,2.08,0.05,0.9,0.05),box(WHITE,1.2,0.9,2.07,0.9,0.36,0.02)])),x,y-0.03,zz,yaw);
    quad(z,C_SMALL("wx","기상 관측 장비","만지지 마세요, 자동 기록 중","#ffffff","#14284b"),x,y-0.03,zz,yaw,1.2,0.9,2.085,0.86,0.32);}},
  sculpt:{r:0.95,f:(z,x,y,zz,yaw,i)=>{const k=["sculptRings","sculptTwist","sculptCube","sculptFigure"][i%4];bake(z.st,proto(k,G_[k]),x,y-0.05,zz,yaw);}},
