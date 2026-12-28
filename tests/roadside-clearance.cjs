@@ -81,6 +81,7 @@ function box(f,id){
   const join=read("src/z09").walls.filter(v=>v.t==="gyeonchi").at(-1).p.at(-1);
   assert(read("src/z11").walls.some(v=>v.t==="gyeonchi"&&v.p[0].every((x,i)=>x===join[i])),"lost divider joint");
   barrier("z11","walls","gyeonchi",.21,5,(x,z)=>x>103&&x<116&&z>508&&z<538);
+  barrier("z09","fences","bal",.06,1,(x,z)=>x>196&&x<205&&z>349&&z<356);
   check("z12","street-more","lamp-disc",5);
   check("z13","street-more","lamp-bell",4);
   check("z05","yard-green","plinth",2);
