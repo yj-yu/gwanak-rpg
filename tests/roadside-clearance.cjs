@@ -48,6 +48,39 @@ function box(f,id){
   check("z08","street-more","lamp-globe2",1);
   // The direction sign belongs on the small island between the two lanes.
   check("z11","street-more","guide-blue",1);
+  // The one-metre road mask misses the edge of winding traffic islands.
+  // Check the surveyed line with its width before the renderer trims it.
+  function barrier(zone,group,material,half,count,inArea){
+    const src=read("src/"+zone)[group],packed=read(zone)[group];
+    let seen=0;
+    for(const [j,line] of src.entries()){
+      if(line.t!==material||!line.p.some(([x,z])=>inArea(x,z)))continue;
+      seen++;
+      const key=zone+" "+material+" "+j,f=packed[j][2],P=[];
+      for(let i=0,x=0,z=0;i<f.length;i+=2)P.push([(x+=f[i])/10,(z+=f[i+1])/10]);
+      assert.deepEqual(P,line.p,key+" survey");
+      for(let i=1;i<P.length;i++){
+        const [x,z]=P[i-1],dx=P[i][0]-x,dz=P[i][1]-z,L=Math.hypot(dx,dz);
+        assert(L>.01,key+" length");
+        // Stay inside the 4 m broad phase used in the triangle loop below.
+        const n=Math.ceil(L/6);
+        for(let k=0;k<n;k++){
+          const points=[],steps=Math.ceil(L/n*12),t=(k+.5)/n;
+          for(let j=0;j<=steps;j++){
+            const u=(k+j/steps)/n,X=x+u*dx,Z=z+u*dz;
+            for(const d of [-half,0,half])points.push([X-d*dz/L,Z+d*dx/L]);
+          }
+          if(points.some(([a,b])=>w.__g.buildingAt(a,b,0)))errors.push(key+" in building");
+          list.push({key,x:x+t*dx,z:z+t*dz,points});
+        }
+      }
+    }
+    assert.equal(seen,count,zone+" "+material+" missing");
+  }
+  barrier("z09","walls","gyeonchi",.21,12,(x,z)=>x>114&&x<143&&z>441&&z<510);
+  const join=read("src/z09").walls.filter(v=>v.t==="gyeonchi").at(-1).p.at(-1);
+  assert(read("src/z11").walls.some(v=>v.t==="gyeonchi"&&v.p[0].every((x,i)=>x===join[i])),"lost divider joint");
+  barrier("z11","walls","gyeonchi",.21,5,(x,z)=>x>103&&x<116&&z>508&&z<538);
   check("z12","street-more","lamp-disc",5);
   check("z13","street-more","lamp-bell",4);
   check("z05","yard-green","plinth",2);
