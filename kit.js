@@ -232,7 +232,7 @@ function putTable(r,t,used){
   const p=r.properties.get(t),w=p.__webglTexture;if(!w||t.version!==p.__version){t.needsUpdate=true;return;}
   const gl=r.getContext(),A=t.image.data,H=Math.min(t.image.height,Math.ceil(used/TW));r.state.activeTexture(gl.TEXTURE0);r.state.bindTexture(gl.TEXTURE_2D,w);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
-  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,TW,H,gl.RED_INTEGER,gl.UNSIGNED_INT,A,0);}
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,Math.min(used,TW),H,gl.RED_INTEGER,gl.UNSIGNED_INT,A,0);}
 const table=()=>{const t=new T.DataTexture(new Uint32Array(TW*4),TW,4,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;return t;};
 // kit-roof 도 높이를 바꾼 뒤 push 한다. 같은 줄을 여러 번 고쳐도 한 번만 기억한다.
 class ChangedRows{
@@ -364,12 +364,12 @@ class Family{
         if(lod>last)lod=last;const s=p*3+lod;ids[n]=i;sl[n++]=s;cnt[s]++;
       }
     }
-    // 다중 그리기의 묶음 시작 번호가 한 줄을 넘을 수 있다.
-    const head=Math.max(TW,slots);let tot=head+n;if(tot>o.size){let s=o.size;while(s<tot)s*=2;o.size=s;o.u.value.dispose();const t=o.u.value=new T.DataTexture(new Uint32Array(s),TW,s/TW,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;}
+    // 묶음 수는 보이는 자리 수와 부품 단계 수를 넘지 않는다. 그만큼만 시작 번호로 남긴다.
+    const head=Math.min(n,slots),tot=head+n;if(tot>o.size){let s=o.size;while(s<tot)s*=2;o.size=s;o.u.value.dispose();const t=o.u.value=new T.DataTexture(new Uint32Array(s),TW,s/TW,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;}
     const A=o.u.value.image.data;let at=head,d=0,tris=0;const pos=this._pos&&this._pos.length===slots?this._pos:(this._pos=new Uint32Array(slots));
     for(let s=0;s<slots;s++){if(!cnt[s])continue;const L=parts[(s/3)|0].lods[s%3];pos[s]=at;A[d]=at;o.starts[d]=L[0]*this.bytes;o.counts[d]=L[1];o.ones[d]=cnt[s];o.bases[d]=at;d++;at+=cnt[s];tris+=L[1]/3*cnt[s];}
     for(let i=0;i<n;i++)A[pos[sl[i]]++]=ids[i];
-    o.draws=d;o.tris=tris;o.inst=n;putTable(r,o.u.value,tot);o.clear=0;
+    o.draws=d;o.tris=tris;o.inst=n;if(n)putTable(r,o.u.value,tot);o.clear=0;
     if(o.arr===undefined||o.arr.s.length<d){const m=Math.max(64,d*2);o.arr={s:new Int32Array(m),c:new Int32Array(m),n:new Int32Array(m),cs:new Int32Array(m),cc:new Int32Array(m)};}
     let i=0;for(let s=0;s<slots;s++){if(!cnt[s])continue;const L=parts[(s/3)|0].lods[s%3];o.arr.s[i]=o.starts[i];o.arr.c[i]=o.counts[i];o.arr.n[i]=o.ones[i];o.arr.cs[i]=(L[0]+L[1])*this.bytes;o.arr.cc[i]=L[4]||0;o.clear+=(L[4]||0)/3*cnt[s];i++;}
   }
