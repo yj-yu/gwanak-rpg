@@ -4,17 +4,19 @@
 const fs=require("node:fs"),assert=require("node:assert/strict"),T=require("../three.min.js");
 const read=f=>fs.readFileSync(require.resolve("../"+f),"utf8");
 const src=read("zone-assets.js"),lib=read("assets.js");
-const line=t=>src.split("\n").find(l=>l.startsWith(t));
 const build=Function("THREE","groundY",`
   ${lib.slice(lib.indexOf("const T=THREE;"),lib.indexOf("\n",lib.indexOf("const cyl=")))}
   ${src.slice(src.indexOf("const M4=new T.Matrix4()"),src.indexOf("const lw="))}
-  const API={},STONE="#ccc",G_={${line(" bedRim:")}${line(" roundRim:")}};
-  ${line("const P_=")}
+  const API={},labels=[],drawBanner=()=>0,C_BOOTH=()=>0,C_SMALL=()=>0;
+  const quad=(z,c,x,y,v,yaw,u,b)=>labels.push(y+b);
+  ${src.slice(src.indexOf("const ICO0="),src.indexOf("const TOR="))}
+  ${src.slice(src.indexOf("const P_="),src.indexOf("const BIKEC="))}
   ${src.slice(src.indexOf("const ITEM="),src.indexOf("function placeItem("))}
   return (kind,x,z,yaw)=>{
-    const a={st:[],fl:[]};
+    labels.length=0;const a={st:[],sm:[],fl:[]};
     lay(a,kind,x,groundY(x,z),z,yaw,0);
-    return {list:a.st,plants:a.fl,g:mergeBaked(a.st)};
+    const list=a.st.concat(a.sm);
+    return {list,plants:a.fl,labels:labels.slice(),g:mergeBaked(list)};
   };
 `);
 for(const slope of [0,.17,-.18]){
@@ -45,4 +47,22 @@ for(const slope of [0,.17,-.18]){
     model.dispose();
   }
 }
-console.log("PASS flower bed support, level caps, plant heights and shared shapes");
+for(const kind of ["banner","booth"]){
+  const terrain=(x,z)=>37+.12*x-.13*z,make=build(T,terrain);
+  for(const yaw of [0,.85,-1.75]){
+    const {g,list,labels}=make(kind,2,6,yaw);
+    const base=list[0],raw=base.geo.attributes.position,pos=g.attributes.position;
+    assert.equal(pos.count,raw.count);
+    let supports=0;
+    for(let i=0;i<pos.count;i++){
+      if(raw.getY(i)<.001){
+        assert(pos.getY(i)<terrain(pos.getX(i),pos.getZ(i)),kind+" floating leg");
+        supports++;
+      }else assert(Math.abs(pos.getY(i)-base.y-raw.getY(i))<.00002,"unmodified upper assembly");
+    }
+    assert(supports>0);
+    assert.deepEqual(labels,kind==="banner"?[base.y+2.62,base.y+2.62]:[base.y+2.18]);
+    g.dispose();
+  }
+}
+console.log("PASS flower beds, banner and booth supports, sign heights and shared shapes");

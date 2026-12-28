@@ -382,14 +382,14 @@ const ITEM={// r 반경, bp 건물 거리, w 작은 소품 층(sm), f(z,x,y,zz,y
  bike:{r:0.7,sm:1,f:(z,x,y,zz,yaw,i)=>{bake(z.sm,bikeGeo(i),x,y,zz,yaw+Math.PI/2+(i%3-1)*0.25);if(i%2)bake(z.sm,bikeGeo(i+3),x+Math.cos(yaw)*0.7,y,zz-Math.sin(yaw)*0.7,yaw+Math.PI/2+0.15);}},
  umb:{r:0.3,sm:1,f:(z,x,y,zz,yaw)=>bake(z.sm,proto("umb",G_.umb),x,y,zz,yaw)},
  board:{r:1.15,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("board",G_.board),x,y,zz,yaw);quad(z,drawPosters(z.board||"eng"),x,y,zz,yaw,0,1.45,0.022,1.88,1.18);}},
- banner:{r:2.4,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("banner",G_.banner),x,y,zz,yaw);quad(z,drawBanner(z.banner||"eng"),x,y,zz,yaw,0,2.62,0.022,4.2,0.8);quad(z,drawBanner(z.banner||"eng"),x,y,zz,yaw+Math.PI,0,2.62,0.022,4.2,0.8);}},
+ banner:{r:2.4,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("banner",G_.banner),x,y,zz,yaw).foot=groundRange(x,y,zz,yaw,2.25,.05)[0];quad(z,drawBanner(z.banner||"eng"),x,y,zz,yaw,0,2.62,0.022,4.2,0.8);quad(z,drawBanner(z.banner||"eng"),x,y,zz,yaw+Math.PI,0,2.62,0.022,4.2,0.8);}},
  bench:{r:1.0,f:(z,x,y,zz,yaw)=>bake(z.st,proto("bench",G_.bench),x,y,zz,yaw)},
  poem:{r:0.8,f:(z,x,y,zz,yaw,i)=>{bake(z.st,proto("poem",G_.poem),x,y,zz,yaw);quad(z,drawPoem(i),x,y,zz,yaw,0,1.35,0.012,0.92,1.2);}},
  statue:{r:1.5,f:(z,x,y,zz,yaw)=>{z.statue={x,y,z:zz,yaw};}},
  armCell:{r:2.3,f:(z,x,y,zz,yaw)=>{
    y=terrace(z,x,y+.05,zz,yaw,1.6,1.6,.06,"#3a3f44")-.05;
    bake(z.st,proto("armBase",G_.armBase),x,y,zz,yaw);(z.dyn.arms=z.dyn.arms||[]).push({x,y:y+0.76,z:zz,yaw,ph:z.dyn.arms.length*1.7});}},
- booth:{r:2.1,f:(z,x,y,zz,yaw,i)=>{const k=i%2;bake(z.st,proto("booth"+k,()=>G_.booth(k)),x,y,zz,yaw);quad(z,C_BOOTH(k),x,y,zz,yaw,0,2.18,1.53,2.6,0.4);}},
+ booth:{r:2.1,f:(z,x,y,zz,yaw,i)=>{const k=i%2;bake(z.st,proto("booth"+k,()=>G_.booth(k)),x,y,zz,yaw).foot=groundRange(x,y,zz,yaw,1.49,1.49)[0];quad(z,C_BOOTH(k),x,y,zz,yaw,0,2.18,1.53,2.6,0.4);}},
  vehicle:{r:2.4,f:(z,x,y,zz,yaw,i)=>{
    const solar=i%3===1,k=solar?"solarCar":"formula";
    const top=terrace(z,x,y+.06,zz,yaw,solar?1.3:1.2,solar?2.2:2,.06,"#55595e")+.06;
