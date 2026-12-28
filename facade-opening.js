@@ -382,5 +382,60 @@
     return update;
   }
 
-  window.FacadeOpening = {write, surround, atlasBuilder, windowBatch, pageColumns, staticBounds, geometry, streamFacade,geometrySteps};
+  // Keep the tile origin and paint queue private to each generator.
+  function tilePainter({S,NC,BAYM,cv,rnd,texOf}){
+    const dense=window.WallWear?.sharp()||1;
+    const [c,g]=cv(S*dense,S*dense),RS=S/4,[cr,gr]=cv(RS,RS);g.scale(dense,dense);gr.fillStyle="rgb(0,236,0)";gr.fillRect(0,0,RS,RS);
+    const TW=S/NC,mx=TW/BAYM;
+    let X0=0,Y0=0;// 현재 칸의 왼쪽 위(px)
+    const PX=x=>X0+x*mx,PY=y=>Y0+TW-y*mx;// 미터 → 칸 안 px(y 는 아래에서 위로)
+    const rect=(x0,y0,x1,y1,col)=>{g.fillStyle=col;g.fillRect(PX(x0),PY(y1),(x1-x0)*mx,(y1-y0)*mx);};
+    const rm=(x0,y0,x1,y1,rough,metal)=>{const k=RS/S;gr.fillStyle=`rgb(0,${rough},${metal})`;gr.fillRect(PX(x0)*k,PY(y1)*k,(x1-x0)*mx*k+0.5,(y1-y0)*mx*k+0.5);};
+    const grain=(n,a)=>{
+      g.save();
+      for(let i=0;i<n;i++){
+        g.fillStyle=rnd()<.5?"#282828":"#f5f5f5";g.globalAlpha=a*(.4+rnd());
+        g.fillRect(X0+rnd()*TW,Y0+rnd()*TW,1+rnd()*1.6,1+rnd()*1.6);
+      }
+      g.restore();
+    };
+    const painters=[];
+    const at=(tile,paint)=>painters.push([tile,paint]);
+    // 벽돌: 줄눈 색, 벽돌 색 목록(rgb), 높이 범위
+    const bricks=(y0,y1,mort,cols,cw,ch)=>{rect(0,y0,BAYM,y1,mort);cw=cw||0.23;ch=ch||0.075;
+      for(let r=0,y=y0;y<y1;r++,y+=ch){for(let x=-(r%2)*cw/2;x<BAYM;x+=cw){const k=0.88+rnd()*0.24,cc=cols[(rnd()*cols.length)|0];
+          g.fillStyle=`rgb(${cc[0]*k|0},${cc[1]*k|0},${cc[2]*k|0})`;const xa=Math.max(x,0),xb=Math.min(x+cw-0.012,BAYM),yb=Math.min(y+ch-0.012,y1);if(xb>xa&&yb>y)g.fillRect(PX(xa),PY(yb),(xb-xa)*mx,(yb-y)*mx);}}};
+    // 창: 들인 그늘, 유리 그라데이션, 블라인드, 창살
+    const win=(x0,y0,x1,y1,o)=>{o=o||{};const fr=o.frame||"#d8d8d2",depth=o.depth==null?0.1:o.depth;
+      rect(x0-0.05,y0-0.08,x1+0.05,y0,o.sill||"#d9d6cf");
+      rect(x0,y0,x1,y1,"#3a3a38");
+      const gx0=x0+depth,gy1=y1-depth*1.3;const gd=g.createLinearGradient(0,PY(gy1),0,PY(y0));
+      gd.addColorStop(0,o.g0||"#8fa3ad");gd.addColorStop(0.5,o.g1||"#4c5f69");gd.addColorStop(1,o.g2||"#26323a");g.fillStyle=gd;g.fillRect(PX(gx0),PY(gy1),(x1-gx0)*mx,(gy1-y0)*mx);
+      if(o.blind!==false&&rnd()<0.6){g.fillStyle=`rgba(${228+rnd()*20|0},${222+rnd()*20|0},${206+rnd()*20|0},0.78)`;g.fillRect(PX(gx0),PY(gy1),(x1-gx0)*mx,(gy1-y0)*mx*(0.15+rnd()*0.4));}
+      g.fillStyle="rgba(255,255,255,0.14)";g.fillRect(PX(gx0+(x1-gx0)*0.1),PY(gy1),(x1-gx0)*mx*0.14,(gy1-y0)*mx*0.6);
+      rm(gx0,y0,x1,gy1,34,120);
+      const nm=o.mull==null?Math.max(1,Math.round((x1-x0)/1.0)):o.mull;g.fillStyle=fr;
+      for(let k=0;k<=nm;k++){const x=x0+(x1-x0)*k/nm;g.fillRect(PX(x)-1.2,PY(y1),2.4,(y1-y0)*mx);}
+      g.fillRect(PX(x0),PY(y1),(x1-x0)*mx,2.2);g.fillRect(PX(x0),PY(y0)-2.2,(x1-x0)*mx,2.2);
+      if(o.transom)g.fillRect(PX(x0),PY(y0+(y1-y0)*o.transom)-1,(x1-x0)*mx,2);
+      g.fillStyle="rgba(0,0,0,0.42)";g.fillRect(PX(x0),PY(y1),(x1-x0)*mx,depth*1.3*mx);g.fillRect(PX(x0),PY(y1),depth*mx,(y1-y0)*mx);};
+    const curtain=(y0,y1,gc,mc,pitch,tr)=>{const gd=g.createLinearGradient(PX(0),PY(y1),PX(BAYM),PY(y0));gd.addColorStop(0,gc[0]);gd.addColorStop(0.55,gc[1]);gd.addColorStop(1,gc[2]);
+      g.fillStyle=gd;g.fillRect(PX(0),PY(y1),TW,(y1-y0)*mx);for(let k=0;k<3;k++){g.fillStyle="rgba(235,245,250,0.12)";g.fillRect(PX(rnd()*BAYM),PY(y1),4+rnd()*8,(y1-y0)*mx);}
+      for(let k=0;k<5;k++){g.fillStyle=`rgba(${220+rnd()*30|0},${215+rnd()*30|0},${190+rnd()*40|0},${0.06+rnd()*0.1})`;g.fillRect(PX(rnd()*BAYM),PY(y0+0.4+rnd()*(y1-y0-0.8)),6+rnd()*14,4+rnd()*10);}
+      rm(0,y0,BAYM,y1,26,120);g.fillStyle=mc;
+      for(let x=0;x<=BAYM+0.01;x+=pitch)g.fillRect(PX(x)-1.5,PY(y1),3,(y1-y0)*mx);for(const t of tr)g.fillRect(PX(0),PY(t)-1.5,TW,3);};
+    const plain=(col,n,a)=>{rect(0,0,BAYM,BAYM,col);grain(n||600,a||0.05);};
+    const slab=(y0,y1,col)=>{rect(0,y0,BAYM,y1,col);g.fillStyle="rgba(0,0,0,0.22)";g.fillRect(PX(0),PY(y0),TW,2);};
+    function* finish(seed){
+      for(const [tile,paint] of painters){
+        yield;
+        X0=(tile%NC)*TW;Y0=Math.floor(tile/NC)*TW;seed(1000+tile*37);
+        g.save();g.beginPath();g.rect(X0,Y0,TW,TW);g.clip();paint(X0,Y0);g.restore();
+      }
+      return {map:texOf(c,true),rm:texOf(cr,false)};
+    }
+    return {g,TW,mx,PX,PY,rect,rm,grain,at,bricks,win,curtain,plain,slab,finish};
+  }
+
+  window.FacadeOpening = {write, surround, atlasBuilder, tilePainter, windowBatch, pageColumns, staticBounds, geometry, streamFacade,geometrySteps};
 })();
