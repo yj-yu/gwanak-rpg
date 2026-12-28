@@ -82,8 +82,11 @@ check({});check({late:true});check({late:true,fallback:true});
 {
   const {G}=scene({custom(A,G,R){
     R.isRoad=(x,z)=>Math.abs(z)<=6.2;
-    // Of three covers, one sits on a stripe, one clips its corner, one is clear.
-    A._route.len=145;
+    // Stripe, clipped corner, clear slope, raised speed hump.
+    A._route.len=205;
+    const grade=G.standingHeight;
+    R.groundHeight=(x,z)=>grade(x,z)-.05;
+    G.standingHeight=(x,z)=>grade(x,z)+(Math.abs(x-195)<1?.07:0);
     R.isCrosswalk=(x,z)=>x>=15&&x<19&&Math.abs(z)<10||
       x>=75.25&&x<76.25&&z>=-.95&&z<.05;
     R.roadAt=(x,z)=>Math.abs(z)<6.71?{half:6.2,dist:Math.abs(z),nx:0,nz:1,tx:1,tz:0,side:1}:null;
@@ -107,7 +110,19 @@ check({});check({late:true});check({late:true,fallback:true});
         assert(Math.abs(z)<6.2);
         assert(x-.42>=19||x+.42<15,"cover over crossing");
         assert(Math.hypot(x-75.25,z+.95)>.42,"rim over crossing");
-        covers++;continue;
+        assert(Math.abs(x-135)<1e-4,"keep off the raised speed hump");
+        const p=g.attributes.position,v=new T.Vector3();
+        let top=0,base=0;
+        for(let j=0;j<p.count;j++){
+          v.fromBufferAttribute(p,j);
+          if(Math.hypot(v.x,v.z)<.4)continue;
+          const isTop=v.y>.03;
+          v.applyMatrix4(m);
+          const dy=v.y-G.standingHeight(v.x,v.z);
+          if(isTop){assert(dy>0&&dy<.022,"level metal rim just above asphalt");top++;}
+          else{assert(dy<0&&dy>-.022,"rim meets the asphalt all the way round");base++;}
+        }
+        assert(top>=6&&base>=6);covers++;continue;
       }
       assert(Math.abs(z)>6.5,"upright posts clear asphalt");
       assert(!(x>=15&&x<19&&Math.abs(z)<10),"crossing stays clear");

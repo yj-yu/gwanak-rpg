@@ -79,7 +79,17 @@ function* run(A,G){
 const T=THREE,L=A._lib,{part,merge,box,cyl,ICO,CONE,MAT}=L;L.setSeed(8080);const rnd=L.rnd,pick=L.pick;const scene=G.scene,route=A._route;
 const M=new T.Matrix4(),Q=new T.Quaternion(),Y=new T.Vector3(0,1,0),V=new T.Vector3(),ONE=new T.Vector3(1,1,1);
 const free=(x,z,p=0.8)=>!G.buildingAt(x,z,p);
-const inst=(geo,pl,shadow=true)=>{if(!pl.length)return 0;const im=new T.InstancedMesh(geo,MAT,pl.length);pl.forEach((l,i)=>{Q.setFromAxisAngle(Y,l[2]||0);M.compose(V.set(l[0],G.standingHeight(l[0],l[1])+(l[3]||0),l[1]),Q,ONE);im.setMatrixAt(i,M);});im.castShadow=shadow;im.receiveShadow=true;scene.add(im);return pl.length;};
+const inst=(geo,pl,shadow=true)=>{
+  if(!pl.length)return 0;
+  const im=new T.InstancedMesh(geo,MAT,pl.length);
+  pl.forEach(([x,z,yaw,dy,dx,dz],i)=>{
+    if(dx!=null)Q.setFromUnitVectors(Y,V.set(dx,.84,dz).normalize());
+    else Q.setFromAxisAngle(Y,yaw||0);
+    M.compose(V.set(x,G.standingHeight(x,z)+(dy||0),z),Q,ONE);
+    im.setMatrixAt(i,M);
+  });
+  im.castShadow=shadow;im.receiveShadow=true;scene.add(im);return pl.length;
+};
 const doorsOf=list=>list.map(b=>A.propDoor(G,b)).filter(Boolean);
 const at=(d,f,s)=>[d.x+d.nx*f+d.nz*s,d.z+d.nz*f-d.nx*s];
 const stats={};const SP=A.spots=A.spots||{};
@@ -180,7 +190,11 @@ yield;
       // The 84 cm cover spans at most two one-metre mask cells per axis.
       if(R?.isCrosswalk&&(R.isCrosswalk(x-.42,z-.42)||R.isCrosswalk(x+.42,z-.42)||
         R.isCrosswalk(x-.42,z+.42)||R.isCrosswalk(x+.42,z+.42)))continue;
-      MH.push([x,z,0,.01]);
+      // Plain asphalt sits 5 cm above the roadbed. Leave raised humps clear.
+      const h=R?.groundHeight||G.standingHeight;
+      if(R?.groundHeight&&Math.abs(G.standingHeight(x,z)-h(x,z)-.05)>.003)continue;
+      // The rim spans 1 to 5 cm in the model. Set its middle into the grade.
+      MH.push([x,z,0,-.03,h(x-.42,z)-h(x+.42,z),h(x,z-.42)-h(x,z+.42)]);
     }
   }
   // Keep the boarding edge clear. Place the short rows past the shelter, parallel to the kerb.
