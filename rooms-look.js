@@ -21,7 +21,11 @@ API.surfaces=Object.keys(SURF).concat("glass-frost");
 const texs=new Map();// 이름 → {t,n}: 나가는 방만 쓰던 것은 release 가 지운다
 function texture(name,srgb,low){
   let e=texs.get(name);if(e)return e;const T=window.THREE;e={n:0,t:new T.Texture()};const t=e.t;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=low?2:8;t.flipY=false;if(srgb)t.colorSpace=T.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;
-  e.ready=(async()=>{const b=await (await fetch(url("tex/in/"+name+".webp"))).blob(),opt={premultiplyAlpha:"none",colorSpaceConversion:"none"};let im=await createImageBitmap(b,opt);if(low&&im.width>512){const k=512/im.width;im.close?.();im=await createImageBitmap(b,{...opt,resizeWidth:512,resizeHeight:Math.round(im.height*k)||512,resizeQuality:"medium"});}t.image=im;t.needsUpdate=true;})().catch(x=>{console.warn("[rooms] 표면",name,x);const c=document.createElement("canvas");c.width=c.height=2;const g=c.getContext("2d");g.fillStyle=srgb?"#bbb":"#8080cc";g.fillRect(0,0,2,2);t.image=c;t.needsUpdate=true;});
+  e.ready=(async()=>{const b=await (await fetch(url("tex/in/"+name+".webp"))).blob(),opt={premultiplyAlpha:"none",colorSpaceConversion:"none"};
+    if(texs.get(name)!==e)return;
+    let im=await createImageBitmap(b,opt);if(low&&im.width>512&&texs.get(name)===e){const k=512/im.width;im.close?.();im=await createImageBitmap(b,{...opt,resizeWidth:512,resizeHeight:Math.round(im.height*k)||512,resizeQuality:"medium"});}
+    if(texs.get(name)!==e){im.close?.();return;}
+    t.image=im;t.needsUpdate=true;})().catch(x=>{if(texs.get(name)!==e)return;console.warn("[rooms] 표면",name,x);const c=document.createElement("canvas");c.width=c.height=2;const g=c.getContext("2d");g.fillStyle=srgb?"#bbb":"#8080cc";g.fillRect(0,0,2,2);t.image=c;t.needsUpdate=true;});
   texs.set(name,e);return e;}
 const SURF_V=["#include <common>\nvarying vec3 gwP,gwW;",`#include <begin_vertex>
 {vec4 q=vec4(transformed,1.);vec3 m=objectNormal;
@@ -51,7 +55,10 @@ function surfMaterial(name,o,low,used){
   const T=window.THREE;
   if(name==="glass-frost")return new T.MeshStandardMaterial({color:o.c??0xe9f0f0,roughness:.55,metalness:0,transparent:true,opacity:o.a??.86,depthWrite:true});
   const d=SURF[name];if(!d){console.warn("[rooms] 없는 표면",name);return new T.MeshStandardMaterial({color:o.c??0xbbbbbb,roughness:.8});}
-  const A=texture(name,true,low),N=low?null:texture(name+"-n",false,low),k=o.s||1,c=new T.Color(o.c??0xffffff),tint=o.c!=null&&(d[5]||o.tint)?1:0;used.add(name);if(N)used.add(name+"-n");
+  const A=texture(name,true,low),N=low?null:texture(name+"-n",false,low),k=o.s||1,c=new T.Color(o.c??0xffffff),tint=o.c!=null&&(d[5]||o.tint)?1:0;
+  // 조립 중에 이전 층을 닫아도 이 방이 이미 쓰는 그림은 남긴다.
+  if(!used.has(name)){used.add(name);A.n++;}
+  if(N&&!used.has(name+"-n")){used.add(name+"-n");N.n++;}
   const m=new T.MeshStandardMaterial({roughness:low?Math.max(.05,Math.min(1,d[3]+(o.r||0))):(o.r||0),metalness:0,side:o.side??T.FrontSide});m.userData.surf={name,lum:d[2],c:c.getHex(),tint};
   const U={gwA:{value:A.t},gwN:{value:N?.t||null},gwS:{value:new T.Vector4(1/(d[0]*k),1/(d[1]*k),d[4]*(o.n??1),d[2])},gwT:{value:new T.Vector4(c.r,c.g,c.b,tint)}};
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);sh.vertexShader=sh.vertexShader.replace("#include <common>",SURF_V[0]).replace("#include <begin_vertex>",SURF_V[1]);
@@ -154,7 +161,7 @@ API.tools=(c,r,pre,low)=>{
 /* 방을 다 만든 뒤: 부품을 장면에 걸고, 구운 빛이 있으면 모든 재질에 입히고 실시간 등을 치운다. 없으면 어림 등을 단다 */
 API.finish=(r,def,low)=>{
   const T=window.THREE,K=r.look;if(!K)return;const pre=K.pre,L=pre?.light;pre?.stage?.mount();r.stage=pre?.stage||null;r.light=L;
-  const pics=[...K.surfs].map(n=>{const e=texs.get(n);e.n++;return e.ready;});r.ready=Promise.all(pics);
+  r.ready=Promise.all([...K.surfs].map(n=>texs.get(n).ready));
   if(L){
     const still=!def.live,off=[];
     r.scene.traverse(o=>{if(o.isLight){if(!def.live||o.isAmbientLight||o.isHemisphereLight)off.push(o);}else if(o.material&&!o.isKitMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])if(!m.userData.gpKind)lightMaterial(m,L,still,low);});
