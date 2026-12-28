@@ -3072,7 +3072,9 @@ function* split(b,material,name,pave){
   let serial=0;
   for(const {cx,cz,to,triangles,kinds:mixed} of bins.values()){
     yield;
-    const source=[],kindOf=mixed?[]:null,count=triangles.length*3,local3=new Uint32Array(count);
+    const source=[],kindOf=mixed?[]:null,count=triangles.length*3;
+    // Each corner can introduce at most one vertex, even with different paving.
+    const local3=count<=65535?new Uint16Array(count):new Uint32Array(count);
     if(mixed)triangles.sort((s,t)=>kinds[s/3]-kinds[t/3]);
     let cursor=0,last=-1;
     for(const t of triangles){
@@ -3084,8 +3086,8 @@ function* split(b,material,name,pave){
         local3[cursor++]=local[i];
       }
     }
-    const size=source.length,order=size>65535?local3:new Uint16Array(local3),moved=to!==material;
-    const position=new Float32Array(size*3),normal=new Int8Array(size*3),uv=new Float32Array(size*2),color=new Uint16Array(size*3),lane=(b.w||mixed)&&new Float32Array(size*3);
+    const size=source.length,order=count>65535&&size<=65535?new Uint16Array(local3):local3,moved=to!==material;
+    const position=new Float32Array(size*3),normal=new Int8Array(size*3),uv=new Float32Array(size*2),tint=new T.Float16BufferAttribute(size*3,3),color=tint.array,lane=(b.w||mixed)&&new Float32Array(size*3);
     for(let j=0;j<size;j++){
       if(j%2048===0)yield;
       const i=source[j];
@@ -3104,7 +3106,7 @@ function* split(b,material,name,pave){
     geo.setAttribute("position",new T.BufferAttribute(position,3));
     geo.setAttribute("normal",new T.BufferAttribute(normal,3,true));
     geo.setAttribute("uv",new T.BufferAttribute(uv,2));
-    geo.setAttribute("color",new T.Float16BufferAttribute(color,3));
+    geo.setAttribute("color",tint);
     if(lane)geo.setAttribute("gwLane",new T.BufferAttribute(lane,3));
     geo.setIndex(new T.BufferAttribute(order,1));geo.computeBoundingSphere();
     const key=cx+","+cz;
