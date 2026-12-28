@@ -144,7 +144,36 @@ const claim=(x,z,r)=>disc(x,z,r+0.35,8);
 
 /* ───────── 도형 굽기 ───────── */
 const M4=new T.Matrix4(),Q=new T.Quaternion(),UP=new T.Vector3(0,1,0),V3=new T.Vector3(),S3=new T.Vector3();
-function bake(list,geo,x,y,z,yaw,s){const g=geo.clone();M4.compose(V3.set(x,y,z),Q.setFromAxisAngle(UP,yaw||0),S3.set(s||1,s||1,s||1));g.applyMatrix4(M4);list.push(g);}
+// Keep the shared prototype until the final array sizes are known. Only the
+// loose geometry (the statue plinth) belongs to this list and needs disposal.
+function bake(list,geo,x,y,z,yaw,s){list.push({geo,x,y,z,yaw:yaw||0,s:s||1});}
+const normalMatrix=new T.Matrix3();
+function mergeBaked(list){
+  let size=0;
+  for(const p of list)size+=(p.geo||p).attributes.position.array.length;
+  const pos=new Float32Array(size),nor=new Float32Array(size),col=new Float32Array(size);
+  let start=0;
+  for(const p of list){
+    const a=(p.geo||p).attributes,end=start+a.position.array.length;
+    col.set(a.color.array,start);
+    if(p.geo){
+      M4.compose(V3.set(p.x,p.y,p.z),Q.setFromAxisAngle(UP,p.yaw),S3.setScalar(p.s));
+      normalMatrix.getNormalMatrix(M4);
+      for(let i=0,k=start;k<end;i++,k+=3){
+        V3.fromBufferAttribute(a.position,i).applyMatrix4(M4).toArray(pos,k);
+        V3.fromBufferAttribute(a.normal,i).applyNormalMatrix(normalMatrix).toArray(nor,k);
+      }
+    }else{
+      pos.set(a.position.array,start);nor.set(a.normal.array,start);p.dispose();
+    }
+    start=end;
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute("position",new T.BufferAttribute(pos,3));
+  g.setAttribute("normal",new T.BufferAttribute(nor,3));
+  g.setAttribute("color",new T.BufferAttribute(col,3));
+  g.computeBoundingSphere();return g;
+}
 const lw=(x,y,z,yaw,lx,ly,lz)=>{const c=Math.cos(yaw),s=Math.sin(yaw);return [x+lx*c+lz*s,y+ly,z-lx*s+lz*c];};
 /* 글씨 아틀라스 (1024², 캔버스로 그림 — 다운로드 없음) */
 const AW=1024,acv=document.createElement("canvas");acv.translate=false;acv.width=acv.height=AW;const ag=acv.getContext("2d");ag.fillStyle="#d8d4cc";ag.fillRect(0,0,AW,AW);
@@ -442,7 +471,7 @@ function floraMesh(z,s){const L=[];
     if(KITFL&&KITFL.has(f[0]))continue;// 부품(kit-nature.js flora)이 대신 심었다
     bake(L,floraGeo(f[0],s,f[5]),f[1],f[2],f[3],f[4]);
   }
-  return L.length?merge(L):new T.BufferGeometry();
+  return L.length?mergeBaked(L):new T.BufferGeometry();
 }
 const dc=()=>{let n=0;root.traverse(o=>{if(o.isMesh)n++;});return n;};
 for(const z of ZONES){await yieldF();const rn=mkR(z.id);const P=pools(z,rn);
@@ -471,9 +500,9 @@ for(const z of ZONES){await yieldF();const rn=mkR(z.id);const P=pools(z,rn);
   for(const [k,n,m] of items){const nn=n<=2||YARD.names.has(k)&&window.Kit&&!Kit.off?n:Math.max(1,Math.round(n*DENS));placeItem(z,P,k,nn,m);}
   lamps(z,P);
   const g=new T.Group();g.name="zone-"+z.id;g.userData.zone=z.id;root.add(g);z.group=g;
-  if(z.st.length){const m=new T.Mesh(merge(z.st),MAT);m.castShadow=!LOW;m.receiveShadow=true;m.name="za-static";g.add(m);z.mSt=m;}
-  if(z.sm.length){const m=new T.Mesh(merge(z.sm),MAT);m.castShadow=false;m.receiveShadow=true;m.name="za-small";g.add(m);z.mSm=m;}
-  if(z.gl.length){const m=new T.Mesh(merge(z.gl),glassMat);m.renderOrder=2;m.name="za-glass";g.add(m);z.mGl=m;}
+  if(z.st.length){const m=new T.Mesh(mergeBaked(z.st),MAT);m.castShadow=!LOW;m.receiveShadow=true;m.name="za-static";g.add(m);z.mSt=m;}
+  if(z.sm.length){const m=new T.Mesh(mergeBaked(z.sm),MAT);m.castShadow=false;m.receiveShadow=true;m.name="za-small";g.add(m);z.mSm=m;}
+  if(z.gl.length){const m=new T.Mesh(mergeBaked(z.gl),glassMat);m.renderOrder=2;m.name="za-glass";g.add(m);z.mGl=m;}
   const cherries=z.fl.filter(f=>f[0]==="cherry");
   if(cherries.length){
     const mesh=WoodlandTrees.instances("cherry",cherries.map(([,x,y,z,yaw])=>({
@@ -482,7 +511,7 @@ for(const z of ZONES){await yieldF();const rn=mkR(z.id);const P=pools(z,rn);
     mesh.name="zone-cherry-crowns";mesh.receiveShadow=true;g.add(mesh);z.cherryLeaves=mesh;cherrySeason(z,SEA0);
   }
   if(z.fl.length){const m=new T.Mesh(floraMesh(z,SEA0),MAT);m.castShadow=false;m.receiveShadow=true;m.name="za-flora";g.add(m);z.mFl=m;}
-  if(z.yd.length){const m=new T.Mesh(merge(z.yd),MAT);m.receiveShadow=true;m.name="za-yard";g.add(m);z.mYd=m;}
+  if(z.yd.length){const m=new T.Mesh(mergeBaked(z.yd),MAT);m.receiveShadow=true;m.name="za-yard";g.add(m);z.mYd=m;}
   for(const [sg,k] of [[z.sg,"mSg"],[z.ys,"mYs"]])if(sg.p.length){const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(sg.p,3));geo.setAttribute("normal",new T.Float32BufferAttribute(sg.n,3));geo.setAttribute("uv",new T.Float32BufferAttribute(sg.uv,2));geo.computeBoundingSphere();
     const m=new T.Mesh(geo,signMat);m.name=k==="mSg"?"za-signs":"za-yard-signs";g.add(m);z[k]=m;}
   z.st=z.sm=z.gl=z.yd=null;z.sg=z.ys=null;
