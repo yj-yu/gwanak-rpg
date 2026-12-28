@@ -310,11 +310,11 @@ const G_={
      for(let t=inset;t<=1-inset;t+=.25)p.push(box("#a68a62",x0+(x1-x0)*t,0.3,z0+(z1-z0)*t,0.06,0.6,0.06));}
    for(const x of [-1.15,0,1.15])p.push(box("#a68a62",x,0.35,-2.05,0.03,0.42,0.03),box(WHITE,x,0.52,-2.05,0.16,0.1,0.01));return merge(p);},
  weather:()=>{const p=[box("#5e8f45",0,0.03,0,4.2,0.06,4.2)];for(const [x0,z0,x1,z1] of [[-2,-2,2,-2],[-2,2,2,2],[-2,-2,-2,2],[2,-2,2,2]]){const l=Math.hypot(x1-x0,z1-z0),ry=Math.atan2(x1-x0,z1-z0);
-     p.push(part(BOX,WHITE,(x0+x1)/2,0.55,(z0+z1)/2,0,ry,0,0.04,0.05,l),part(BOX,WHITE,(x0+x1)/2,0.25,(z0+z1)/2,0,ry,0,0.04,0.05,l));for(let t=0;t<=1.001;t+=0.25)p.push(box(WHITE,x0+(x1-x0)*t,0.35,z0+(z1-z0)*t,0.07,0.7,0.07));}
+     p.push(part(BOX,WHITE,(x0+x1)/2,0.55,(z0+z1)/2,0,ry,0,0.04,0.05,l),part(BOX,WHITE,(x0+x1)/2,0.25,(z0+z1)/2,0,ry,0,0.04,0.05,l));for(let t=0;t<=1;t+=.25)if(x0!==x1||t>0&&t<1)p.push(box(WHITE,x0+(x1-x0)*t,0.35,z0+(z1-z0)*t,0.07,0.7,0.07));}
    for(const [x,z] of [[-0.9,0.4],[-0.3,0.4],[-0.9,0.9],[-0.3,0.9]])p.push(box(WHITE,x,0.6,z,0.05,1.2,0.05));p.push(box(WHITE,-0.6,1.45,0.65,0.85,0.62,0.62));for(let i=0;i<4;i++)p.push(box("#d8dcdf",-0.6,1.25+i*0.13,0.97,0.82,0.03,0.02,0.4));p.push(box(WHITE,-0.6,1.82,0.65,1.0,0.06,0.8,0.08));
    p.push(cyl("#9aa3ad",1.0,3.0,-1.0,0.05,6.0,0,0,0,CYL6),box("#9aa3ad",1.0,5.8,-1.0,1.2,0.04,0.04),cyl("#9aa3ad",1.5,6.0,-1.0,0.02,0.4),cyl("#9aa3ad",0.5,6.0,-1.0,0.02,0.4));
    for(let i=0;i<3;i++){const a=i*2.094;p.push(box("#9aa3ad",1.5+Math.cos(a)*0.15,6.2,-1.0+Math.sin(a)*0.15,0.3,0.015,0.015,0,-a,0),ico("#e9ecef",1.5+Math.cos(a)*0.3,6.2,-1.0+Math.sin(a)*0.3,0.1));}
-   p.push(box("#2b2f36",0.5,6.22,-1.0,0.5,0.03,0.03),box("#e74c3c",0.28,6.22,-1.0,0.02,0.16,0.14),cyl("#c9ced3",0.8,0.3,1.0,0.1,0.6),cyl("#111",0.8,0.61,1.0,0.11,0.02),box("#c9ced3",0.2,0.8,-1.0,0.4,0.5,0.25),box("#1f3a68",1.0,1.6,-0.8,0.5,0.02,0.4,0.6));return merge(p);},
+   p.push(box("#2b2f36",0.5,6.22,-1.0,0.5,0.03,0.03),box("#e74c3c",0.28,6.22,-1.0,0.02,0.16,0.14),cyl("#c9ced3",0.8,0.3,1.0,0.1,0.6),cyl("#111",0.8,0.61,1.0,0.11,0.02),box("#c9ced3",0.78,0.8,-1.0,0.4,0.5,0.25),box("#1f3a68",1.0,1.6,-0.8,0.5,0.02,0.4,0.6));return merge(p);},
  // 음대, 미대
  sculptRings:()=>merge([box("#d9d4c9",0,0.3,0,1.2,0.6,1.2),part(new T.TorusGeometry(0.5,0.12,6,14),"#9c6b3c",0,1.1,0,0,0,0),part(new T.TorusGeometry(0.45,0.11,6,14),"#a8763f",0,1.75,0,0,Math.PI/2,0),part(new T.TorusGeometry(0.4,0.1,6,14),"#8d5d33",0,2.3,0,Math.PI/2,0,0.4)]),
  sculptTwist:()=>{const p=[box("#d9d4c9",0,0.25,0,1.0,0.5,1.0)];for(let i=0;i<9;i++)p.push(box("#c0392b",0,0.68+i*0.36,0,0.62,0.34,0.62,0,i*0.21,0));return merge(p);},
@@ -412,8 +412,11 @@ const ITEM={// r 반경, bp 건물 거리, w 작은 소품 층(sm), f(z,x,y,zz,y
    y=terrace(z,x,y+.01,zz,yaw,1.93,2.58,.05,"#6b5240")-.04;
    bake(z.st,proto("plotBase",G_.plotBase),x,y,zz,yaw);z.fl.push(["plot",x,y,zz,yaw,z.fl.length%2]);quad(z,C_SMALL("plot","실험 텃밭","작물 시험 중, 밟지 마세요","#ffffff","#2f5d2a"),x,y,zz,yaw,0,0.75,2.56,0.9,0.34);
    bake(z.st,proto("plotSign",()=>merge([box("#a68a62",-0.35,0.4,2.55,0.05,0.8,0.05),box("#a68a62",0.35,0.4,2.55,0.05,0.8,0.05),box(WHITE,0,0.75,2.54,0.96,0.4,0.02)])),x,y,zz,yaw);}},
- weather:{r:2.9,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("weather",G_.weather),x,y-0.03,zz,yaw);bake(z.st,proto("wxSign",()=>merge([box(WHITE,1.2,0.45,2.08,0.05,0.9,0.05),box(WHITE,1.2,0.9,2.07,0.9,0.36,0.02)])),x,y-0.03,zz,yaw);
-   quad(z,C_SMALL("wx","기상 관측 장비","만지지 마세요, 자동 기록 중","#ffffff","#14284b"),x,y-0.03,zz,yaw,1.2,0.9,2.085,0.86,0.32);}},
+ weather:{r:2.9,f:(z,x,y,zz,yaw)=>{
+   const [lo,hi]=groundRange(x,y,zz,yaw,2.1,2.1),base=Math.max(y-.03,hi-.06);
+   bake(z.st,proto("weather",G_.weather),x,base,zz,yaw).foot=lo;
+   bake(z.st,proto("wxSign",()=>merge([box(WHITE,1.2,0.45,2.08,0.05,0.9,0.05),box(WHITE,1.2,0.9,2.07,0.9,0.36,0.02)])),x,base,zz,yaw).foot=lo;
+   quad(z,C_SMALL("wx","기상 관측 장비","만지지 마세요, 자동 기록 중","#ffffff","#14284b"),x,base,zz,yaw,1.2,0.9,2.085,0.86,0.32);}},
  sculpt:{r:0.95,f:(z,x,y,zz,yaw,i)=>{const k=["sculptRings","sculptTwist","sculptCube","sculptFigure"][i%4];bake(z.st,proto(k,G_[k]),x,y-0.05,zz,yaw);}},
  easel:{r:0.8,sm:1,f:(z,x,y,zz,yaw,i)=>{bake(z.sm,proto("easel",G_.easel),x,y,zz,yaw);quad(z,C_PAINT(i),x,y,zz,yaw,0,1.3,0.072,0.62,0.8,-0.12);}},
  instr:{r:1.3,sm:1,f:(z,x,y,zz,yaw)=>bake(z.sm,proto("instr",G_.instr),x,y,zz,yaw)},

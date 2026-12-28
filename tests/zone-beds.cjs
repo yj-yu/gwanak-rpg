@@ -65,4 +65,35 @@ for(const kind of ["banner","booth"]){
     g.dispose();
   }
 }
-console.log("PASS flower beds, banner and booth supports, sign heights and shared shapes");
+for(const slope of [0,.16,-.13]){
+  const terrain=(x,z)=>37+slope*(x-.9*z),make=build(T,terrain);
+  for(const yaw of [0,.85,-1.75]){
+    const {g,list,labels}=make("weather",2,6,yaw),pos=g.attributes.position;
+    assert.equal(list.length,2);
+    assert.equal(list[0].y,list[1].y);
+    if(!slope)assert.equal(list[0].y,37-.03);
+    assert.deepEqual(labels,[list[0].y+.9]);
+    let offset=0,corner=0,side=0,top=0,sensor=0;
+    for(const item of list){
+      const raw=item.geo.attributes.position;
+      for(let j=0;j<raw.count;j++,offset++){
+        const x=raw.getX(j),y=raw.getY(j),z=raw.getZ(j),b=pos.getY(offset);
+        const h=terrain(pos.getX(offset),pos.getZ(offset));
+        if(y<.001)assert(b<h,"instrument pad floats");
+        else assert(Math.abs(b-item.y-y)<.00002,"level instruments");
+        if(y>.059&&y<.061){top++;assert(b>h+.01,"buried pad");}
+        if(Math.abs(y-.7)<.001&&Math.abs(z-2.035)<.001){
+          if(Math.abs(x-2.035)<.001)corner++;
+          if(Math.abs(x-1.035)<.001)side++;
+        }
+        if(Math.abs(y-1.05)<.001&&Math.abs(z+1)<.13)sensor=Math.max(sensor,x);
+      }
+    }
+    assert.equal(offset,pos.count);
+    assert(top&&side);
+    assert.equal(corner,side,"one fence post per corner");
+    assert(sensor>.96&&sensor<=1,"instrument box meets mast");
+    g.dispose();
+  }
+}
+console.log("PASS flower beds, banners, booths, instrument stations and shared shapes");
