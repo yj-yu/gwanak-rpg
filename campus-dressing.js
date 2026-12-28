@@ -60,9 +60,13 @@ function* existingTrees(){let n=0;const m=new T.Vector3();TH=new Map();
     if(o.isInstancedMesh){if(!/^woodland-/.test(o.material.name||""))continue;const a=o.instanceMatrix.array;o.updateWorldMatrix(true,false);
       for(let i=0;i<o.count;i++){const j=i*16;if(!a[j]&&!a[j+5])continue;m.set(a[j+12],a[j+13],a[j+14]).applyMatrix4(o.matrixWorld);addTree(m.x,m.z);if(i%1024===1023)yield;}}
     else for(const c of o.children)st.push(c);}}
-function addTree(x,z){const k=key(x,z);let l=TH.get(k);if(!l)TH.set(k,l=[]);l.push(x,z);}
-function treeNear(x,z,r){const i0=Math.floor((x-r)/HC),i1=Math.floor((x+r)/HC),j0=Math.floor((z-r)/HC),j1=Math.floor((z+r)/HC),r2=r*r;
-  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const l=TH.get(i*4096+j);if(l)for(let k=0;k<l.length;k+=2)if((l[k]-x)**2+(l[k+1]-z)**2<r2)return true;}return false;}
+function addTree(x,z,spacingOnly){
+  const k=key(x,z);let l=TH.get(k);if(!l)TH.set(k,l=[]);
+  if(spacingOnly)(l.gaps??=new Set()).add(l.length);
+  l.push(x,z);
+}
+function treeNear(x,z,r,scatter){const i0=Math.floor((x-r)/HC),i1=Math.floor((x+r)/HC),j0=Math.floor((z-r)/HC),j1=Math.floor((z+r)/HC),r2=r*r;
+  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const l=TH.get(i*4096+j);if(l)for(let k=0;k<l.length;k+=2)if((l[k]-x)**2+(l[k+1]-z)**2<r2&&(scatter||!l.gaps?.has(k)))return true;}return false;}
 function bldDist(x,z,max){let m=max;const l=BH.get(key(x,z));if(l)for(const b of l){if(b.collapsed||x<b.bb[0]-max||x>b.bb[2]+max||z<b.bb[1]-max||z>b.bb[3]+max)continue;if(pip(x,z,b.p))return 0;m=Math.min(m,edge(x,z,b.p));}return m;}
 /* o: b 건물, r 차도와 보도, w 보행로 가장자리, d 출입구 간격(m), lot 주차장 허용 */
 function clear(x,z,o){
@@ -228,8 +232,13 @@ function pools(){const W=window.WoodlandTrees,near=Q.treeNear,o=(r0,r1,x)=>Objec
 // 심은 나무의 종: trees.js 가 자리로 묻는다(인스턴스 자료가 32비트라 같은 반올림으로 적는다)
 const SPOT=new Map(),spotKey=(x,z)=>Math.round(Math.fround(x)*16)*4194304+Math.round(Math.fround(z)*16);API.species=(x,z)=>SPOT.get(spotKey(x,z));
 const PRUNED=new Set();API.seen=(x,z)=>PRUNED.has(spotKey(x,z));// 로드뷰로 본 가로수(밑가지를 쳐 둔 나무)인가
-function plantTree(si,x,z,h,r,rnd){const n=SP[si],t=TR[n],pine=t[1],w=h*t[0]*(.9+rnd()*.2);addTree(x,z);SPOT.set(spotKey(x,z),n);
-  _q.setFromAxisAngle(_p.set(0,1,0),rnd()*6.283);_s.set(w/(pine?6.13:7.3),h/(pine?9.2:8.1),w/(pine?6.13:7.3));_m.compose(_p.set(x,gy(x,z)-.12,z),_q,_s);(pine?P.pine:P.broad).add(_m.elements,x,z,null,si,r);cnt("trees");}
+function plantTree(si,x,z,h,r,rnd,scatter){
+  const n=SP[si],t=TR[n],pine=t[1],w=h*t[0]*(.9+rnd()*.2),yaw=rnd()*6.283;
+  // Additional paved aprons have no driving mask. Keep the spacing and seed
+  // of this grove, without a visible trunk or an obstacle to parking.
+  if(scatter&&R.isParkingApron?.(x,z)){addTree(x,z,true);return;}
+  addTree(x,z);SPOT.set(spotKey(x,z),n);
+  _q.setFromAxisAngle(_p.set(0,1,0),yaw);_s.set(w/(pine?6.13:7.3),h/(pine?9.2:8.1),w/(pine?6.13:7.3));_m.compose(_p.set(x,gy(x,z)-.12,z),_q,_s);(pine?P.pine:P.broad).add(_m.elements,x,z,null,si,r);cnt("trees");}
 let KN=null,KG=null;// 잎 부품(kit-nature.js). 받았으면 관목과 생울타리는 이쪽으로 심고, 못 받으면 아래 카드로 그린다
 function plantBush(pool,si,x,y,z,ry,sx,h,sz,pitch,r){if(KG){const sp=HS[si],o={yaw:ry,t:r,pitch};return pool===P.hedge?KG.hedge(sp,x,y,z,ry,sx,h,sz,o):KG.bush(sp,x,y,z,{w:sx,h,d:sz,yaw:ry,t:r,level:o.level});}_q.setFromEuler(_e.set(0,ry,pitch||0,"YXZ"));_m.compose(_p.set(x,y,z),_q,_s.set(sx,h,sz));pool.add(_m.elements,x,z,null,si,r);}
 
@@ -668,8 +677,8 @@ function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.no
   for(const [L,near,ok] of [[J.seenTrees,1.6,treeSeen],[J.trees,2.6,(a,b)=>clear(a,b,TREE_OK)]])for(const [s,f] of Object.entries(L||{})){let x=0,q=0;const si=SP.indexOf(s);for(let i=0;i<f.length;i+=3){x+=f[i];q+=f[i+1];if(treeNear(x/10,q/10,near)){cnt("treeHave");continue;}const p=nudge(x/10,q/10,2.5,ok);if(!p){cnt("treeSkip");continue;}if(L===J.seenTrees)PRUNED.add(spotKey(p[0],p[1]));plantTree(si,p[0],p[1],f[i+2]/10,0,rnd);if(i%45===0)yield;}}
   share();yield;
   for(const [sp,mix,h0,h1,g10,f] of J.groves||[]){const P0=poly(f),bb=box2(P0),A0=area(P0),gap=Math.max(3,g10/10)*(Q.keep<1?1/Math.sqrt(Q.keep):1),n=Math.min(40000,Math.ceil(A0/(gap*gap)*4.5));const sum=mix.reduce((a,b)=>a+b,0)||1;
-    for(let i=0;i<n;i++){if(i%24===0){yield;if(my!==gen)return;}const x=bb[0]+rnd()*(bb[2]-bb[0]),q=bb[1]+rnd()*(bb[3]-bb[1]);if(!pip(x,q,P0)||treeNear(x,q,gap*.82)||!clear(x,q,TREE_OK)||window.Survey?.cut("tree",x,q))continue;
-      let m=rnd()*sum,k=0;while(k<sp.length-1&&(m-=mix[k])>0)k++;const e=Math.min(1,edge(x,q,P0)/6);plantTree(sp[k],x,q,(h0+(h1-h0)*rnd())/10*(.82+.18*e),rnd(),rnd);}
+    for(let i=0;i<n;i++){if(i%24===0){yield;if(my!==gen)return;}const x=bb[0]+rnd()*(bb[2]-bb[0]),q=bb[1]+rnd()*(bb[3]-bb[1]);if(!pip(x,q,P0)||treeNear(x,q,gap*.82,true)||!clear(x,q,TREE_OK)||window.Survey?.cut("tree",x,q))continue;
+      let m=rnd()*sum,k=0;while(k<sp.length-1&&(m-=mix[k])>0)k++;const e=Math.min(1,edge(x,q,P0)/6);plantTree(sp[k],x,q,(h0+(h1-h0)*rnd())/10*(.82+.18*e),rnd(),rnd,true);}
     share();}
   yield* hedges((J.hedges||[]).map(([si,h,w,f])=>({P:poly(f),si,hh:h/10,half:w/20+.1})),z.id,rnd);
   for(const [si,g10,h10,f,bounds] of J.shrubs||[]){const P0=poly(f),bb=box2(P0),gap=Math.max(.8,g10/10)*(LOW?1.2:1),h=h10?h10/10:[.6,.75,.95,.9][si];let row=0;
