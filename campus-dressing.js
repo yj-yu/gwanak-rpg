@@ -224,13 +224,45 @@ class Bag{constructor(){this.p=[];this.n=[];this.c=[];this.d=[];}
     for(let i=0;i<n;i++){const a=i/n*6.2832,b=(i+1)/n*6.2832;this.quad(V(b,ly,r),V(a,ly,r),V(a,ly+h,r2),V(b,ly+h,r2),col,-1);if(o.top!==false)this.tri(V(b,ly+h,r2),V(a,ly+h,r2),V(0,ly+h,0),o.top||col);}}
   bar(a,b,w,h,col,l=-1){const dx=b[0]-a[0],dz=b[2]-a[2],L0=Math.hypot(dx,dz)||1e-6,nx=-dz/L0*w/2,nz=dx/L0*w/2,P2=(q,s,y)=>[q[0]+nx*s,q[1]+y,q[2]+nz*s];const A=[P2(a,1,0),P2(a,-1,0),P2(a,-1,h),P2(a,1,h)],B=[P2(b,1,0),P2(b,-1,0),P2(b,-1,h),P2(b,1,h)];
     for(const [i,j] of [[0,3],[2,1],[3,2]])this.quad(A[i],B[i],B[j],A[j],col,l,[0,0],[L0,0],[L0,h],[0,h]);}
-  pack(b){return {p:Float32Array.from(this.p),n:Float32Array.from(this.n),c:Float32Array.from(this.c),d:Float32Array.from(this.d),b,gone:false};}
+  // 예전에 Float32로 먼저 저장한 뒤 합치던 반올림 순서를 지킨다.
+  pack(b){
+    const n=new Int8Array(this.n.length),c=new Uint8Array(this.c.length);
+    for(let i=0;i<n.length;i++){
+      n[i]=Math.round(Math.fround(this.n[i])*127);
+      c[i]=Math.min(255,Math.round(Math.fround(this.c[i])*255));
+    }
+    return {p:Float32Array.from(this.p),n,c,d:Float32Array.from(this.d),b,gone:false};
+  }
   get size(){return this.p.length/9;}}
 const frame=(x,y,z,yaw)=>({x,y,z,c:Math.cos(yaw*Math.PI/180),s:Math.sin(yaw*Math.PI/180)});
 function addSolid(x,z,bag,b){if(!bag.p.length)return;const k=Math.floor(x/SC)+","+Math.floor(z/SC);let s=solid.get(k);if(!s)solid.set(k,s={x:(Math.floor(x/SC)+.5)*SC,z:(Math.floor(z/SC)+.5)*SC,chunks:[],mesh:null,dirty:0});s.chunks.push(bag.pack(b));s.dirty=performance.now();cnt("solidTris",bag.size);}
-function mergeSolid(s){s.dirty=0;const on=s.chunks.filter(c=>!c.gone);let n=0;for(const c of on)n+=c.p.length;const cat=(k,cons,f)=>{const a=new cons(n);let o=0;for(const c of on){if(f)for(let i=0;i<c[k].length;i++)a[o+i]=f(c[k][i]);else a.set(c[k],o);o+=c[k].length;}return a;};
-  const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(cat("p",Float32Array),3));g.setAttribute("normal",new T.BufferAttribute(cat("n",Int8Array,v=>Math.round(v*127)),3,true));
-  g.setAttribute("color",new T.BufferAttribute(cat("c",Uint8Array,v=>Math.min(255,Math.round(v*255))),3,true));g.setAttribute("aD",new T.BufferAttribute(cat("d",Float32Array),3));g.computeBoundingSphere();
+// 화면용 속성 배열과 각 조각이 같은 저장 공간을 쓴다. 숨긴 옥상은
+// 이전 셀 전체가 남지 않도록 다음 조립 때 제 부분만 따로 보관한다.
+function mergeSolid(s){
+  s.dirty=0;
+  const on=[];let n=0;
+  for(const c of s.chunks){
+    if(!c.gone){on.push(c);n+=c.p.length;}
+    else if(c.p.byteLength!==c.p.buffer.byteLength){
+      for(const key of ["p","n","c","d"])c[key]=c[key].slice();
+    }
+  }
+  const cat=(k,Type)=>{
+    if(on.length===1&&on[0][k].buffer.byteLength===on[0][k].byteLength)return on[0][k];
+    const a=new Type(n);let offset=0;
+    for(const c of on){
+      const next=offset+c[k].length;
+      a.set(c[k],offset);
+      c[k]=on.length===1?a:a.subarray(offset,next);
+      offset=next;
+    }
+    return a;
+  };
+  const g=new T.BufferGeometry();
+  g.setAttribute("position",new T.BufferAttribute(cat("p",Float32Array),3));
+  g.setAttribute("normal",new T.BufferAttribute(cat("n",Int8Array),3,true));
+  g.setAttribute("color",new T.BufferAttribute(cat("c",Uint8Array),3,true));
+  g.setAttribute("aD",new T.BufferAttribute(cat("d",Float32Array),3));g.computeBoundingSphere();
   if(s.mesh){s.mesh.geometry.dispose();s.mesh.geometry=g;s.vis?.setBase(n>0);return;}
   const m=s.mesh=new T.Mesh(g,mSolid);m.name="dress-solid";m.customDepthMaterial=mSolidDepth;m.castShadow=!LOW;m.receiveShadow=!LOW;m.matrixAutoUpdate=false;m.userData.__pfDone=1;m.raycast=()=>{};root.add(m);s.vis=window.DistVis?.add(m,{x:s.x,z:s.z,far:Q.solid+SC*.7});}
 

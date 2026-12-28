@@ -1,0 +1,63 @@
+// node tests/dressing-solid.cjs
+// Compare packed attributes with the original two-stage float32 -> byte conversion.
+// A hidden roof must survive replacement of the visible geometry without pinning it.
+"use strict";
+const fs=require("node:fs"),assert=require("node:assert/strict"),T=require("../three.min.js");
+const src=fs.readFileSync(require.resolve("../campus-dressing.js"),"utf8");
+const a=src.indexOf("const SC="),b=src.indexOf("\n/*",src.indexOf("function mergeSolid("));
+assert(a>0&&b>a);
+const {Bag,mergeSolid,addSolid,solid}=new Function("T",`
+  const root=new T.Group(),window={},LOW=true,mSolid=new T.MeshBasicMaterial(),
+    mSolidDepth=null,cnt=()=>{},Q={solid:450},_c=new T.Color();
+  ${src.slice(a,b)}
+  return {Bag,mergeSolid,addSolid,solid};
+`)(T);
+const specs=[
+  ["p","position",Float32Array,v=>v],["d","aD",Float32Array,v=>v],
+  ["n","normal",Int8Array,v=>Math.round(v*127)],
+  ["c","color",Uint8Array,v=>Math.min(255,Math.round(v*255))]
+];
+const ref=[];
+function add(i){
+  const bag=new Bag(),x=i*1.1;
+  bag.quad([x,1,2],[x+.37,5.3,4],[5,7,2.035],[3.5,6,8],0xa898f2,i,
+    [0,0],[.1,0],[.1,.5],[0,.5]);
+  for(let j=0;j<i;j++)bag.tri([i,2,j],[j,2,3],[1.17,5,1],0x563218);
+  // Values on either side of half steps change if rounding happens before float32.
+  for(let k=0;k<9;k++){bag.n[k]=(i+k+.5-1e-9)/127;bag.c[k]=(i-k+25.5-1e-9)/255;}
+  bag.c[11]=1.15;bag.n[10]=-.68;
+  addSolid(1,1,bag,{id:i});
+  ref.push(bag);
+}
+let merges=0,disposals=0;
+function check(...hidden){
+  const s=solid.values().next().value;
+  s.chunks.forEach((c,i)=>{c.gone=hidden.includes(i);});
+  const old=s.mesh?.geometry;
+  if(old)old.addEventListener("dispose",()=>disposals++);
+  mergeSolid(s);
+  assert.equal(disposals,merges++);
+  const g=s.mesh.geometry;
+  const arrays=new Set();
+  let bytes=0;
+  for(const [key,name,Type,pack] of specs){
+    const visible=[];
+    for(const [i,c] of s.chunks.entries()){
+      const values=Type.from(Float32Array.from(ref[i][key]),pack);
+      bytes+=values.byteLength;
+      if(!c.gone)visible.push(...values);
+      arrays.add(c[key].buffer);
+      if(c.gone)assert.equal(c[key].byteLength,c[key].buffer.byteLength,"hidden part retains a merged cell");
+    }
+    const att=g.getAttribute(name);
+    assert.equal(att.normalized,Type!==Float32Array);
+    assert.deepEqual(att.array,Type.from(visible),name);
+    arrays.add(att.array.buffer);
+  }
+  assert.equal([...arrays].reduce((n,b)=>n+b.byteLength,0),bytes,"one backing store per part");
+}
+add(0);check();add(1);add(2);check();check(1);add(3);check(0,1);
+check(0,2,3);check(0,1,2,3);check();
+for(let i=0;i<16;i++)check(...[0,1,2,3].filter(k=>i&(1<<k)));
+check();
+console.log("PASS",merges,"cell rebuilds, packed attributes, hide, show and disposal");
