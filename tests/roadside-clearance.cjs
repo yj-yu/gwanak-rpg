@@ -194,7 +194,7 @@ function box(f,id){
     const data=read(zone.id),src=read("src/"+zone.id);
     for(const [family,group] of Object.entries(data.kit||{})){
       for(const [id,list] of Object.entries(group)){
-        const checked=zone.id==="z15"&&(id==="board-mid"||id==="lamp-6m")||/^(delineator|guard-bear|trench-1m|plinth|gate-box|gate-arm|sign-post|sign-back|sign-nopark|sign-noentry|lamp-bell|guide-big|lamp-twin|mirror|chevron)$/.test(id);
+        const checked=zone.id==="z12"&&id==="bollard-steel"||zone.id==="z15"&&(id==="board-mid"||id==="lamp-6m")||/^(delineator|guard-bear|trench-1m|plinth|gate-box|gate-arm|sign-post|sign-back|sign-nopark|sign-noentry|lamp-bell|guide-big|lamp-twin|mirror|chevron)$/.test(id);
         const rows=checked?list:list.filter(v=>v[5]);
         if(!rows.length)continue;
         for(const [X,Z,,,,foot] of rows){
@@ -210,6 +210,8 @@ function box(f,id){
   const verge=fixtures.filter(o=>o.z>100&&o.z<115&&o.x>600&&o.x<615&&(o.id==="board-mid"||o.id==="lamp-6m"));
   assert.equal(verge.length,2);
   assert(Math.abs(Math.hypot(verge[0].x-verge[1].x,verge[0].z-verge[1].z)-Math.hypot(.6,1.3))<1e-6);
+  const posts39=fixtures.filter(o=>o.id==="bollard-steel"&&o.x>=70&&o.x<=73&&o.z>745&&o.z<747);
+  assert.equal(posts39.length,4,"walkway at building 39");
   assert.ok(fixtures.length>830,"missing road posts");
   let triangles=0;
   R._dbg.root.traverse(m=>{
@@ -255,6 +257,7 @@ function box(f,id){
   const ramps=new Set(["guard-bear -261.6,-503.6","plinth -171.5,473","plinth -171.1,475","plinth -170.7,477.1"]);
   for(const o of fixtures){
     const diff=o.base-o.floor;
+    if(posts39.includes(o)&&Math.abs(diff)>.018)errors.push(o.id+" 39 ground gap "+diff.toFixed(3));
     if(verge.includes(o)&&Math.abs(diff)>.018)errors.push(o.id+" 903 ground gap "+diff.toFixed(3));
     const ramp=ramps.delete(o.id+" "+o.x+","+o.z);
     if(!Number.isFinite(diff)||Math.abs(diff)>(ramp ? .01 : .08))

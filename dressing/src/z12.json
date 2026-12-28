@@ -229,7 +229,7 @@
  ["delineator",275.3,840.5,0,{"c":"#26282b"}],["delineator",274.5,842,0,{"c":"#26282b"}],["delineator",299.9,768.1,0,{"c":"#26282b"}],
  ["delineator",298.7,767.4,0,{"c":"#26282b"}],["delineator",298.0,767.0,0,{"c":"#26282b"}],["bollard-u",297.0,767.1,31,{"c":"#e0b11c"}],
  ["delineator",66.7,746.6,0,{"c":"#26282b"}],["delineator",66.2,746.8,0,{"c":"#26282b"}],["delineator",65.6,746.9,0,{"c":"#26282b"}],
- ["delineator",65,747,0,{"c":"#26282b"}],["bollard-steel",72.4,745.2,0],["bollard-steel",72.5,745.9,0],["bollard-steel",71.7,746.3,0],
+ ["delineator",65,747,0,{"c":"#26282b"}],["bollard-steel",72.4,745.2,0,{"foot":"ground"}],["bollard-steel",72.5,745.9,0],["bollard-steel",71.7,746.3,0],
  ["bollard-steel",70.5,746.7,0],["bollard-steel",257.4,874.7,0,{"c":"#e0b11c"}],["bollard-steel",254.7,879.3,0,{"c":"#e0b11c"}],["cone",256.5,874.0,0],
  ["cone",257.0,873.1,0],["planter-round",-70.1,863.1,0],["boxwood",-70.1,863.1,0,{"s":0.9}],["planter-round",-69.4,866.0,0],
  ["boxwood",-69.4,866.0,0,{"s":0.9}],["planter-round",-66.6,857.6,0],["boxwood",-66.6,857.6,0,{"s":0.9}],["planter-round",-66.0,864.9,0],
