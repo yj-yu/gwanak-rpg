@@ -81,17 +81,31 @@ function baseGrade(x,z){
   const local=terrace?.heightAt(x,z)??practiceHeight?.(x,z);
   if(local!=null)return local;
   if(x<X0||x>X1||z<Z0||z>Z1)return G.hAt(x,z);
-  return (PCELL?gHf(x,z):null)??gH0(x,z);
+  return meshGrade(x,z,PCELL);
 }
-function gHf(x,z){const nx=GP.widthSegments,nz=GP.heightSegments;let u=(x-X0)/(X1-X0)*nx,v=(z-Z0)/(Z1-Z0)*nz;u=Math.max(0,Math.min(nx-1e-4,u));v=Math.max(0,Math.min(nz-1e-4,v));
-  const ix=Math.floor(u),iz=Math.floor(v);if(!PCELL[iz*nx+ix])return null;const fu=(u-ix)*PN,fv=(v-iz)*PN;const i=Math.min(PN-1,Math.floor(fu)),j=Math.min(PN-1,Math.floor(fv)),gu=fu-i,gv=fv-j;
-  const I=ix*PN+i,J=iz*PN+j;const a=PH[J*PNX+I],b=PH[(J+1)*PNX+I],c=PH[(J+1)*PNX+I+1],d=PH[J*PNX+I+1];
-  return gu+gv<=1?a+(d-a)*gu+(b-a)*gv:c+(b-c)*(1-gu)+(d-c)*(1-gv);}
-function gH0(x,z){if(!GP)return G.hAt(x,z);const nx=GP.widthSegments,nz=GP.heightSegments,c1=nx+1;
-  let u=(x-X0)/(X1-X0)*nx,v=(z-Z0)/(Z1-Z0)*nz;u=Math.max(0,Math.min(nx-1e-4,u));v=Math.max(0,Math.min(nz-1e-4,v));
-  const ix=Math.floor(u),iz=Math.floor(v),fu=u-ix,fv=v-iz;const Y=i=>GA[i*3+1];
-  const a=Y(ix+c1*iz),b=Y(ix+c1*(iz+1)),c=Y(ix+1+c1*(iz+1)),d=Y(ix+1+c1*iz);
-  return fu+fv<=1?a+(d-a)*fu+(b-a)*fv:c+(b-c)*(1-fu)+(d-c)*(1-fv);}
+// 잘게 나누지 않은 칸도 방금 찾은 칸 번호와 칸 안의 좌표를 쓴다.
+// 고른 땅을 만드는 동안에는 항상 원래 격자만 읽는다.
+function gH0(x,z){return meshGrade(x,z,null);}
+function meshGrade(x,z,cells){
+  if(!GP)return G.hAt(x,z);
+  const nx=GP.widthSegments,nz=GP.heightSegments;
+  let u=(x-X0)/(X1-X0)*nx,v=(z-Z0)/(Z1-Z0)*nz;
+  u=Math.max(0,Math.min(nx-1e-4,u));v=Math.max(0,Math.min(nz-1e-4,v));
+  const ix=Math.floor(u),iz=Math.floor(v);
+  let fu=u-ix,fv=v-iz,a,b,c,d;
+  if(cells&&cells[iz*nx+ix]){
+    fu*=PN;fv*=PN;
+    const i=Math.min(PN-1,Math.floor(fu)),j=Math.min(PN-1,Math.floor(fv));
+    const I=ix*PN+i,J=iz*PN+j;
+    const k=J*PNX+I;
+    a=PH[k];b=PH[k+PNX];c=PH[k+PNX+1];d=PH[k+1];
+    fu-=i;fv-=j;
+  }else{
+    const stride=(nx+1)*3,k=iz*stride+ix*3+1;
+    a=GA[k];b=GA[k+stride];c=GA[k+stride+3];d=GA[k+3];
+  }
+  return fu+fv<=1?a+(d-a)*fu+(b-a)*fv:c+(b-c)*(1-fu)+(d-c)*(1-fv);
+}
 /* ── 래스터(1m): 1 차도 2 주요 차도 4 인도 8 횡단보도 16 OSM 보도선 ── */
 const RW_=Math.ceil(X1-X0),RH_=Math.ceil(Z1-Z0),RAS=new Uint8Array(RW_*RH_);
 function stamp(ax,az,bx,bz,r,bit){const x0=Math.max(0,Math.floor(Math.min(ax,bx)-r-X0)),x1=Math.min(RW_-1,Math.ceil(Math.max(ax,bx)+r-X0)),z0=Math.max(0,Math.floor(Math.min(az,bz)-r-Z0)),z1=Math.min(RH_-1,Math.ceil(Math.max(az,bz)+r-Z0));
