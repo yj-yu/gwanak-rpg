@@ -8,7 +8,15 @@ const THREE=require("../three.min.js");
 const source=fs.readFileSync(path.join(__dirname,"..","mountain-horizon.js"),"utf8");
 const idle=[],scene=new THREE.Scene(),tier={tier:"high"};
 const data={bounds:[-80,-80,80,80],campus:[[[-45,-45],[-45,45],[45,45],[45,-45]]]};
-const h=(x,z)=>270+x/50+z/40+Math.floor(Math.abs(x+z)/60);
+const samples=new Set();
+const h=(x,z)=>{
+  if(Math.abs(x%20)===10&&Math.abs(z%20)===10){
+    const key=x+","+z;
+    assert(!samples.has(key),"sample the same grid location only once");
+    samples.add(key);
+  }
+  return 270+x/50+z/40+Math.floor(Math.abs(x+z)/60);
+};
 let now=0,change,ops=0,largest=0,slices=0;
 const math=Object.create(Math);
 math.imul=(a,b)=>{ops++;return Math.imul(a,b);};
@@ -56,6 +64,8 @@ for(const [level,trees,blocks] of [["low",9000,2200],["ultralow",5000,1500],["mi
 }
 // Baseline instance attributes and both maps before time slicing.
 assert.equal(result,"e0768639f55b14d57e9e69ce05ffa550aefd53ef8b1e3970fe02d45bf4c3030f");
+console.log("ridge samples",samples.size);
+assert(samples.size>0&&samples.size<30000,"skip the non-forest half of the landscape");
 assert(ctx.biggest<=512,"a single call must not sort a whole hillside");
 assert(largest<100000,"placement and painting must share the same idle budget");
 // Once a slot is reused, equal scores must still follow the original map
@@ -67,7 +77,9 @@ function check(limit,total,buckets){
   const picker=shortlist(limit),rows=[],slots=[];
   for(let i=0;i<total;i++){
     const cost=(Math.imul(i,2654435761)>>>0)%buckets-9;
+    const eligible=picker.accepts(cost);
     const slot=picker.offer(cost);
+    assert.equal(eligible,slot>=0,"precheck must match heap tie and replacement rules");
     assert(slot<limit);if(slot!==-1)slots[slot]=i;
     rows.push({i,cost});
   }

@@ -143,7 +143,7 @@ function cityMaterial(map){
 }
 API._materials=()=>({clump:clumpMaterial(),town:cityMaterial()});
 
-/* 자리 찾기: 20m 격자 표고 한 번을 능선 판정과 건물 바닥이 같이 쓴다. 조금씩 나눠 계산한다. */
+/* 숲을 놓을 때만 20m 격자 표고를 읽는다. 능선 판정은 위아래 네 줄까지 참조한다. */
 // Keep just the sites usable at the highest setting. The root is the
 // worst site, with the later map position losing a tie. Reuse its slot.
 function shortlist(limit){
@@ -183,18 +183,23 @@ function shortlist(limit){
     }
     return indices;
   }
-  return {offer,order};
+  return {offer,order,accepts:score=>count<limit||score<cost[heap[0]]};
 }
 function* place(G){
   const MT=MountainTerrain,F=window.Forest,[X0,Z0,X1,Z1]=MT.bounds,C=20,W=Math.floor((X1-X0)/C),H=Math.floor((Z1-Z0)/C);
-  const y=new Float32Array(W*H),[bx0,bz0,bx1,bz1]=G.D.bounds,ring=G.D.campus[0];
+  const y=new Float32Array(W*9).fill(NaN);
+  const [bx0,bz0,bx1,bz1]=G.D.bounds,ring=G.D.campus[0];
   let cx0=1e9,cz0=1e9,cx1=-1e9,cz1=-1e9;for(const [x,z] of ring){cx0=Math.min(cx0,x);cx1=Math.max(cx1,x);cz0=Math.min(cz0,z);cz1=Math.max(cz1,z);}
   const inMap=(x,z)=>x>bx0&&x<bx1&&z>bz0&&z<bz1;
-  for(let j=0;j<H;j++){
-    for(let i=0;i<W;i++){const x=X0+(i+.5)*C,z=Z0+(j+.5)*C,h=inMap(x,z)?G.hAt(x,z):MT.heightAt(x,z);y[j*W+i]=Number.isFinite(h)?h:0;}
-    yield;
+  function at(i,j){
+    i=Math.max(0,Math.min(W-1,i));j=Math.max(0,Math.min(H-1,j));
+    const k=(j%9)*W+i;
+    if(Number.isNaN(y[k])){
+      const x=X0+(i+.5)*C,z=Z0+(j+.5)*C,h=inMap(x,z)?G.hAt(x,z):MT.heightAt(x,z);
+      y[k]=Number.isFinite(h)?h:0;
+    }
+    return y[k];
   }
-  const at=(i,j)=>y[Math.max(0,Math.min(H-1,j))*W+Math.max(0,Math.min(W-1,i))];
   const cover=(x,z,d,c)=>MT.landCover(x,z)===c&&MT.landCover(x+d,z)===c&&MT.landCover(x-d,z)===c&&MT.landCover(x,z+d)===c&&MT.landCover(x,z-d)===c;
   const ground=(x,z)=>inMap(x,z)?G.hAt(x,z):MT.heightAt(x,z);
   const canopy=shortlist(LIMIT.high[0]),blocks=shortlist(LIMIT.high[1]);
@@ -206,8 +211,10 @@ function* place(G){
   }
   const dry=window.Roads?.blocked;
   for(let j=1;j<H-1;j++){
+    // 이제 j-5를 참조하지 않으므로 그 자리에 j+4의 높이를 담는다.
+    if(j>=5){const start=((j+4)%9)*W;y.fill(NaN,start,start+W);}
     for(let i=1;i<W-1;i++){
-      if((i&127)===0)yield;
+      if((i&63)===0)yield;
       const x=X0+(i+.12+.76*hash(i,j,1))*C,z=Z0+(j+.12+.76*hash(i,j,2))*C,k=MT.landCover(x,z);
       if(k!==10&&k!==50)continue;
       const away=Math.hypot(Math.max(cx0-x,0,x-cx1),Math.max(cz0-z,0,z-cz1)),inside=inMap(x,z);
@@ -227,18 +234,21 @@ function* place(G){
           let near=false;for(const [dx,dz] of [[0,0],[55,0],[-55,0],[0,55],[0,-55]])if(F.campAt(x+dx,z+dz)>.02){near=true;break;}
           if(near)continue;
         }
-        const estate=away>650&&noise(x/430+3,z/430+9,41)>.67&&cover(x,z,45,50),block=hash(Math.floor(x/270),Math.floor(z/270),42),yaw=(block-.5)*1.3;
+        const estate=away>650&&noise(x/430+3,z/430+9,41)>.67&&cover(x,z,45,50);
+        if(estate ? i%3||j%3 : away>1700&&(i+j)%2)continue;
+        const score=away+hash(i,j,10)*700-(estate?500:0);
+        // 순위 밖의 건물은 지반 다섯 곳을 재지 않는다. 지반 확인 뒤에만 순위를 바꾼다.
+        if(!blocks.accepts(score))continue;
+        const low=Math.min(ground(x,z),ground(x+7,z+7),ground(x-7,z+7),ground(x+7,z-7),ground(x-7,z-7));
+        if(!Number.isFinite(low))continue;
+        const j0=blocks.offer(score)*8;
+        const block=hash(Math.floor(x/270),Math.floor(z/270),42),yaw=(block-.5)*1.3;
         let w,d,fl;
-        if(estate){if(i%3||j%3)continue;w=36+14*hash(i,j,5);d=12.5;fl=13+Math.floor(12*hash(Math.floor(x/200),Math.floor(z/200),6));}
+        if(estate){w=36+14*hash(i,j,5);d=12.5;fl=13+Math.floor(12*hash(Math.floor(x/200),Math.floor(z/200),6));}
         else{
-          if(away>1700&&(i+j)%2)continue;
           const big=hash(i,j,7);w=10.5+6*hash(i,j,5);d=9.5+5*hash(i,j,6);fl=3+Math.floor(2.6*hash(i,j,8));
           if(big>.93){w+=9;d+=5;fl+=3+Math.floor(5*hash(i,j,9));}
         }
-        let low=1e9;for(const [dx,dz] of [[0,0],[7,7],[-7,7],[7,-7],[-7,-7]])low=Math.min(low,ground(x+dx,z+dz));
-        if(!Number.isFinite(low))continue;
-        const j0=blocks.offer(away+hash(i,j,10)*700-(estate?500:0))*8;
-        if(j0<0)continue;
         home[j0]=x;home[j0+1]=low-.6;home[j0+2]=z;home[j0+3]=yaw;
         home[j0+4]=w;home[j0+5]=fl*3+1.6;home[j0+6]=d;home[j0+7]=hash(i,j,11);
       }
