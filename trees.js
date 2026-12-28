@@ -621,11 +621,16 @@ function kindOf(q,x,z,ratio,i,h){
   return near2(/gate-fence/.test(n)?MIX.gate:d.street?MIX.street:wild?MIX.wood:q.o===window.__g?.campusTrees?.broad||/garden/.test(n)?MIX.park:MIX.door,wild?frac(own*3.1):u);
 }
 const wood=(x,z)=>(window.Forest?.densAt?.(x,z)||0)>.5;
+function unclaim(q){
+  if(!q.claims)return;
+  for(const c of q.claims)if(claims.get(c[0])===c)claims.delete(c[0]);
+  q.claims.length=0;
+}
 function* update(q){
   const o=q.o,a=o.instanceMatrix.array,cap=o.instanceMatrix.count,vis=q.vis;q.mv=o.instanceMatrix.version;q.cv=o.instanceColor?.version;q.n=o.count;
   if(q.d.drop)return;if(q.cap!==cap){if(q.at>=0)release(q.at,q.cap);q.at=block(cap);q.cap=cap;q.old=new Float32Array(cap*16);q.up=new Uint8Array(cap);}
   o.updateWorldMatrix(true,false);const W=o.matrixWorld,e=_w.elements,d=q.d,G=window.__g,plain=W.equals(I4),count=d.crown&&!o.count&&bareOf(sea)?cap:o.count;let k=0;// 겨울에 수관만 치우던 모듈: 맨가지로 세운다
-  if(d.crown){for(const c of q.claims||[])if(claims.get(c[0])===c)claims.delete(c[0]);q.claims=[];q.trunks??=(o.parent?.children||[]).filter(t=>t.isInstancedMesh&&t!==o&&t.geometry.type==="CylinderGeometry"&&!/lamp|pole|post|jet|delin/.test(t.name));}
+  if(d.crown){unclaim(q);q.claims??=[];q.trunks??=(o.parent?.children||[]).filter(t=>t.isInstancedMesh&&t!==o&&t.geometry.type==="CylinderGeometry"&&!/lamp|pole|post|jet|delin/.test(t.name));}
   for(let i=0;i<cap;i++){
     const j=i*16,row=q.at+i;if(!vis||i>=count||(a[j]===0&&a[j+5]===0)||CUT&&Survey.cut("tree",a[j+12],a[j+14])){if(q.up[i]){hide(row);q.up[i]=0;}continue;}
     if(q.up[i]&&q.sea===sea&&!d.crown){let same=true;for(let m=0;m<16;m++)if(q.old[j+m]!==a[j+m]){same=false;break;}if(same)continue;}
@@ -685,7 +690,7 @@ function* poolSteps(){
 let work=null;const queue=[];
 function check(){
   for(const q of srcs.values()){
-    const o=q.o,pool=q.d.pool?pools:q.d.zone?zones:null;if(!o.parent){if(pool)pool.due=true;else if(q.at>=0)release(q.at,q.cap);o.layers.mask=q.mask;srcs.delete(o);continue;}
+    const o=q.o,pool=q.d.pool?pools:q.d.zone?zones:null;if(!o.parent){unclaim(q);if(pool)pool.due=true;else if(q.at>=0)release(q.at,q.cap);o.layers.mask=q.mask;srcs.delete(o);continue;}
     if(o.layers.mask){q.mask=o.layers.mask;o.layers.mask=0;}const vis=shown(o);
     if(pool){if(vis!==q.vis||q.mv!==o.instanceMatrix.version||q.n!==o.count)pool.due=true;continue;}
     if(!q.wait&&(vis!==q.vis||q.mv!==o.instanceMatrix.version||q.n!==o.count||q.d.street&&q.cv!==o.instanceColor?.version||q.cap!==o.instanceMatrix.count&&!q.d.drop)){q.vis=vis;q.wait=true;queue.push(q);}
