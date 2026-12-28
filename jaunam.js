@@ -427,14 +427,21 @@ function build(G,K){const tb=performance.now();const P=plan(G.D);API.P=P;API.O=P
          last.world.equals(o.matrixWorld)&&last.box.equals(box))return;
       let ch=false;
       box.getCenter(center);
+      const {x:cx,y:cy,z:cz}=center;
+      const a=o.count&&o.getMatrixAt===T.InstancedMesh.prototype.getMatrixAt&&attr.itemSize===16?
+        (window.MemDiet?.batchView?.(attr)??attr.array):null;
       for(let i=0;i<o.count;i++){
-        o.getMatrixAt(i,m4);
-        const e=m4.elements;
-        if(Math.abs(e[0])+Math.abs(e[5])+Math.abs(e[10])<1e-6)continue;
-        // A transformed box has the same centre as the transformed midpoint.
-        // siteAt rejects anything beyond 48 m. Keep a margin for roundoff.
-        point.copy(center).applyMatrix4(m4).applyMatrix4(o.matrixWorld);
+        if(!a)o.getMatrixAt(i,m4);
+        const e=a||m4.elements,j=a?i*16:0;
+        if(Math.abs(e[j])+Math.abs(e[j+5])+Math.abs(e[j+10])<1e-6)continue;
+        // Test only the midpoint before copying a complete matrix. Use the
+        // same homogeneous divide as Vector3.applyMatrix4 for custom data.
+        const w=1/(e[j+3]*cx+e[j+7]*cy+e[j+11]*cz+e[j+15]);
+        point.set((e[j]*cx+e[j+4]*cy+e[j+8]*cz+e[j+12])*w,
+          (e[j+1]*cx+e[j+5]*cy+e[j+9]*cz+e[j+13])*w,
+          (e[j+2]*cx+e[j+6]*cy+e[j+10]*cz+e[j+14])*w).applyMatrix4(o.matrixWorld);
         if(Math.abs(point.x-FC[0])>49||Math.abs(point.z-FC[1])>49)continue;
+        if(a)m4.fromArray(a,j);
         m4.premultiply(o.matrixWorld);bx3.copy(box).applyMatrix4(m4);
         if(bx3.max.x-bx3.min.x>16||bx3.max.z-bx3.min.z>16)continue;
         const x=(bx3.min.x+bx3.max.x)/2,z=(bx3.min.z+bx3.max.z)/2;

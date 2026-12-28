@@ -88,6 +88,29 @@ function check(phone){
   moved.version=old.version;
   put(5,160);sweep();
   assert.equal(size(treesLate,5),0,"replacement attribute");
+  // A cold static batch away from the temple must stay cold. Moved plants
+  // still need the real setter and fresh bounds, even after a cached pass.
+  const patch=new T.InstancedMesh(unit,treesLate.material,n);
+  root.add(patch);
+  const far=matrix.makeTranslation(1400,0,980);
+  for(let i=0;i<n;i++)patch.setMatrixAt(i,far);
+  const attr=patch.instanceMatrix,raw=attr.array;
+  let wakes=0,borrows=0,copies=0;
+  Object.defineProperty(attr,"array",{configurable:true,get(){wakes++;return raw;}});
+  w.MemDiet={batchView(a){if(a!==attr)return a.array;borrows++;return raw;}};
+  const clone=T.Matrix4.prototype.fromArray;
+  T.Matrix4.prototype.fromArray=function(a,i){if(a===raw)copies++;return clone.call(this,a,i);};
+  sweep();sweep();
+  assert.equal(wakes,0,"opening a distant forest permanently woke its matrix");
+  assert.equal(borrows,1,"one temporary read for a static forest");
+  assert.equal(copies,0,"copied full matrices for distant trees");
+  matrix.makeTranslation(160-1.25,0,.75).toArray(raw,16);
+  attr.needsUpdate=true;
+  sweep();
+  assert.equal(size(patch,1),0,"new plant on the temple grounds");
+  assert.equal(size(patch,n-1),1,"distant plant");
+  assert.equal(borrows,2);
+  T.Matrix4.prototype.fromArray=clone;
   T.Box3.prototype.applyMatrix4=transform;
   console.log("footprint transforms",first,"unchanged reads",unchanged);
   assert.ok(first<40,"far trees still require full box transforms");
