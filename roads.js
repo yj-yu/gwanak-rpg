@@ -856,9 +856,14 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
     pd._level=L;padSt.push({level:+L.toFixed(2),roadSamples:nr,verts:nv});}
   let ncell=0;PH=SW;// SW 를 높이 배열로 다시 쓴다(바뀐 칸 꼭짓점만 채움)
   for(let cz=0;cz<GNZ;cz++)for(let cx=0;cx<GNX;cx++){
-    if(!PCELL[cz*GNX+cx])continue;
+    const cell=cz*GNX+cx;
+    if(!PCELL[cell])continue;
     if(ncell++%64===0)yield;
-    for(let j=cz*N;j<=cz*N+N;j++)for(let i=cx*N;i<=cx*N+N;i++){const v=j*PNX+i;PH[v]=gH0(X0+i*cwx,Z0+j*cwz)+DL[v];}}
+    // The preceding row and column already wrote their shared edge.
+    const j0=cz*N+(cz&&PCELL[cell-GNX]?1:0),i0=cx*N+(cx&&PCELL[cell-1]?1:0);
+    for(let j=j0;j<=cz*N+N;j++)for(let i=i0;i<=cx*N+N;i++){
+      const v=j*PNX+i;PH[v]=gH0(X0+i*cwx,Z0+j*cwz)+DL[v];}
+  }
   SMS.stats={N,gradeIt:gIt,steep:null,pads:padSt,cells:ncell,verts:nz,maxDelta:+dmax.toFixed(2),ms:Math.round(clock()-t1)};SMS.cwx=cwx;SMS.cwz=cwz;
   // The live apron callbacks share this scope. Retain the finished heights
   // through PH only, not the weights, masks and construction lookups.
