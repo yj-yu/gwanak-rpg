@@ -413,11 +413,63 @@ assert(!lots.API.isRoad,"keep traffic and navigation independent");
   const {A}=scene({furniture:true,hooks:{Move:{onSteps:(a,b)=>Math.hypot(a,b)<.1}},custom(A,G){
     G.FOODS=[{x:3.2,z:-2.2,nx:0,nz:1,c:[3.2,-2.2]}];
     G.standingHeight=()=>8;
-    G.buildingAt=(a,b)=>Math.hypot(a,b)>.1&&Math.hypot(a-x,b-z)>.02;
+    // Leave enough room for the entire machine. Neither
+    // neighbouring ray reaches the opening.
+    G.buildingAt=(a,b)=>Math.hypot(a,b)>.1&&(Math.abs(a-x)>.48||Math.abs(b-z)>.41);
   }});
   assert.equal(A.spots.vend.length,1);
   const [a,b,yaw]=A.spots.vend[0];
   assert(Math.hypot(a-x,b-z)<1e-5&&yaw===0);
+}
+// A corner can cross a wall even when the centre passes the building test.
+{
+  const wall=(x,z)=>z<-.17&&x<.42;
+  const {A,G}=scene({furniture:true,custom(A,G){
+    G.FOODS=[{x:3.2,z:-2.2,nx:0,nz:1,c:[3.2,-2.2]}];
+    G.standingHeight=()=>8;
+    G.buildingAt=wall;
+  }});
+  assert.equal(A.spots.vend.length,1);
+  const [x,z,yaw,i]=A.spots.vend[0],m=new T.Matrix4();
+  G.scene.children[1].getMatrixAt(0,m);
+  assert(Math.hypot(x-m.elements[12],z-m.elements[14])<1e-5);
+  assert.equal(i,0);
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  for(const u of [-.47,.47])for(const v of [-.4,.4]){
+    assert(!wall(x+c*u+s*v,z-s*u+c*v),"vending machine clips the wall");
+  }
+}
+// The end and the centre of a rack can both miss a strip of pavement.
+{
+  const path=(x,z)=>Math.hypot(x-.8,z-.76)<.12;
+  const {A,G}=scene({furniture:true,custom(A,G,R){
+    G.LECTS=[{x:4,z:-5,nx:0,nz:1,c:[4,-5]}];
+    G.standingHeight=()=>8;
+    R.isSidewalk=path;
+  }});
+  assert.equal(A.spots.rack.length,1);
+  const [x,z,yaw]=A.spots.rack[0],m=new T.Matrix4();
+  G.scene.children[2].getMatrixAt(0,m);
+  assert(Math.hypot(x-m.elements[12],z-m.elements[14])<1e-5);
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
+    const u=i*.4,v=j*.19;
+    assert(!path(x+c*u+s*v,z-s*u+c*v),"rack crosses the path");
+  }
+}
+// Keep a rack in a narrow diagonal opening after both axis-aligned poses fail.
+{
+  const wall=(x,z)=>Math.abs(x+z)>1.62*Math.SQRT2||Math.abs(x-z)>.78*Math.SQRT2;
+  const {A}=scene({furniture:true,custom(A,G){
+    G.LECTS=[{x:4,z:-5,nx:0,nz:1,c:[4,-5]}];
+    G.standingHeight=()=>8;
+    G.buildingAt=wall;
+  }});
+  assert.equal(A.spots.rack.length,1,"the rack still fits");
+  const [x,z,a]=A.spots.rack[0],c=Math.cos(a),s=Math.sin(a);
+  for(const u of [-1.6,1.6])for(const v of [-.76,.76]){
+    assert(!wall(x+c*u+s*v,z-s*u+c*v),"turn the rack inside the opening");
+  }
 }
 // The first furniture is interactive before the detailed yard swap.
 {

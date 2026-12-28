@@ -624,19 +624,36 @@ function* furnish(G){
       // Do not straddle the edge of a kerb or a steep cut in the ground.
       const ok=(x,z,h)=>!R?.isRoad?.(x,z)&&!R?.isSidewalk?.(x,z)&&!R?.isCrosswalk?.(x,z)&&
         !R?.isParkingApron?.(x,z)&&Math.abs(G.standingHeight(x,z)-h)<=.095&&!R?.roadAt?.(x,z);
-      let stairs=false;
+      let stairs=false,clipped=false;
       const flat=(a,b)=>{
-        // Use the existing stair index while the detailed yard is loading.
         if(window.Move?.onSteps?.(a,b)){stairs=true;return false;}
-        const u=c*w,v=s*w,h=G.standingHeight(a,b);
-        return ok(a+u+s*d,b-v+c*d,h)&&ok(a+u-s*d,b-v-c*d,h)&&
-               ok(a-u+s*d,b+v+c*d,h)&&ok(a-u-s*d,b+v-c*d,h);
+        const u=c*w,v=s*w,m=s*d,n=c*d,h=G.standingHeight(a,b);
+        if(!ok(a+u+m,b-v+n,h)||!ok(a+u-m,b-v-n,h)||
+           !ok(a-u+m,b+v+n,h)||!ok(a-u-m,b+v-n,h))return false;
+        // A clear centre can still leave the far end inside a neighbouring wall.
+        if(G.buildingAt(a+u+m,b-v+n,0)||G.buildingAt(a+u-m,b-v-n,0)||
+           G.buildingAt(a-u+m,b+v+n,0)||G.buildingAt(a-u-m,b+v-n,0)){
+          clipped=true;return false;
+        }
+        // The path can meet the middle of a rack edge between two clear corners.
+        if(key==="rack")for(let t=-.5;t<=.5;t++){
+          if(!ok(a+u*t+m,b-v*t+n,h)||!ok(a+u*t-m,b-v*t-n,h)||
+             !ok(a+u+m*t,b-v+n*t,h)||!ok(a-u+m*t,b+v+n*t,h)){
+            clipped=true;return false;
+          }
+        }
+        return true;
       };
       let q=place(x,z,r,flat);
-      // A stair can leave only a diagonal gap between the usual eight rays.
-      if(!q&&stairs)q=place(x,z,r,flat,Math.PI/8);
+      // A stair or wall can leave only a diagonal gap between the usual eight rays.
+      if(!q&&(stairs||clipped))q=place(x,z,r,flat,Math.PI/8);
       if(!q){
         yaw+=Math.PI/2;const old=c;c=-s;s=old;
+        q=place(x,z,r,flat);
+      }
+      // Try a diagonal only if both grid orientations would lose a rack.
+      if(!q&&clipped&&key==="rack"){
+        yaw+=Math.PI/4;c=Math.cos(yaw);s=Math.sin(yaw);
         q=place(x,z,r,flat);
       }
       if(q)rows.push([q[0],q[1],yaw,i]);
