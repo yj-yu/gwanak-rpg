@@ -8,7 +8,7 @@ function run(tight=true,fast=false){
   return new Function("pako","TIGHT","fast",`
     const window={pako,CompressionStream},QS=new URLSearchParams(),ST={};
     const LEAN=true,pend=new WeakMap(),slim=new WeakMap(),seenA=new WeakMap();
-    const buffers=new WeakMap(),uploaded=v=>buffers.get(v),gl={isBuffer:b=>b.valid};
+    const staticSources=new WeakMap(),buffers=new WeakMap(),uploaded=v=>buffers.get(v),gl={isBuffer:b=>b.valid};
     const slimA=(o,read,drop,packed)=>slim.set(o,{read,packed});
     const measurements={peak:0,single:0,sends:0,bytes:0},sends=[];
     let interrupt=null,inFlight=0,beat=1,resident=new WeakSet();

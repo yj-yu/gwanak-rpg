@@ -603,9 +603,10 @@ const PAKO=()=>window.pako?.Inflate;
 // A failed script request must not leave phantom jobs on the loading page.
 // A subsequent scan can use a decoder supplied later by another module.
 function offerFold(o){
-  if(!window.CompressionStream||worker===false||inQ.has(o))return;
-  if(!PAKO()){askPako();return;}
-  inQ.add(o);foldQ.push(new WeakRef(o));
+  if(!window.CompressionStream||worker===false)return false;
+  if(inQ.has(o))return true;
+  if(!PAKO()){askPako();return false;}
+  inQ.add(o);foldQ.push(new WeakRef(o));return true;
 }
 function foldNext(){
   if(worker===false){foldQ.length=0;return;}
@@ -808,10 +809,14 @@ function skipFold(v){
   return buf&&(!LEAN||V.db&&!V.readOnly)&&gl.isBuffer(buf);
 }
 function fold(o,v){
-  if(v.byteLength<4096||!window.CompressionStream||pend.has(o)||skipFold(v)||!hand())return;
+  if(v.byteLength<4096||!window.CompressionStream||pend.has(o))return;
+  // Shared static parts need a CPU reader even after a successful upload.
+  const source=LEAN&&staticSources.get(o),shared=source?.raw===v;
+  if(!shared&&skipFold(v)||!hand())return;
+  if(shared)source.tried=true;
   const ver=o.version,n=v.length,K=v.constructor,B=v.BYTES_PER_ELEMENT,size=v.byteLength,id=++jobN;folding++;foldB+=size;sent+=size;pend.set(o,1);
   sendFold(id,v,r=>{folding--;foldB-=size;pend.delete(o);
-    if(!r.err&&!slim.has(o)&&o.array===v&&o.version===ver&&!skipFold(v)){
+    if(!r.err&&!slim.has(o)&&o.array===v&&o.version===ver&&(shared||!skipFold(v))){
       const z=r.z;
       if(z.length>size*.75){const q=seenA.get(o);if(q)q.hot=9;}
       else{if(LOG)proof(v,z,n,K,B);slimA(o,opener(z,n,K,B),null,z.length);}}
@@ -839,6 +844,10 @@ function lookA(a,age,rough){
   if(rough&&now()-q.at<(LEAN?15000:1e9))return;
   const z=LEAN&&zOf.get(v);
   if(z&&z.ver===o.version){slimA(o,z.read,null,z.bytes);return;}
+  // The disk path keeps a second owner of the uncompressed array alive.
+  // Try the bounded worker once. Fall back if unsupported or interrupted.
+  const source=LEAN&&staticSources.get(o);
+  if(source?.raw===v&&!source.tried&&offerFold(o))return;
   const n=v.length,K=v.constructor;
   keepA(o,v,()=>uploaded(v)===buf&&gl.isBuffer(buf)&&bufferHandle(o,buf,n,K));
 }

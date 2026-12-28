@@ -12,8 +12,8 @@ const d=new Function("pako",`
   "use strict";
   const API={},window={pako,CompressionStream},ST={geo:0,wake:0},on=()=>true,now=()=>time;
   let time=0,round=1,arrB=0,filling=false;
-  let lost=false;
-  const LEAN=true,TIGHT=true,T={StaticDrawUsage:35044},gl={isContextLost:()=>lost,isBuffer:()=>false},note=()=>{};
+  let lost=false,interrupt=false;
+  const LEAN=true,TIGHT=true,T={StaticDrawUsage:35044},gl={isContextLost:()=>lost,isBuffer:b=>!!b?.valid},note=()=>{};
   const bufOf=new WeakMap(),slim=new WeakMap(),seenA=new WeakMap(),uploaded=v=>bufOf.get(v),reg=null;
   let resident=new WeakSet(),completed;
   const fast=false,QS=new URLSearchParams();
@@ -24,7 +24,10 @@ const d=new Function("pako",`
       this.handle=new Function("postMessage","let onmessage;("+squash+")();return onmessage;")(
         data=>{this.onmessage({data});completed();});
     }
-    postMessage(data){this.handle({data});}
+    postMessage(data){
+      if(interrupt){interrupt=false;queueMicrotask(()=>{this.onmessage({data:{id:data.id,err:"interrupted"}});completed();});return;}
+      this.handle({data});
+    }
     terminate(){}
   }
   ${part("function wakeA(","for(const P of [BA,IB]")}
@@ -35,8 +38,8 @@ const d=new Function("pako",`
   ${part("API.peek=","API.slim=")}
   ${part("let folding=","API.adopt=")}
   ${part("API.adopt=","\n/*")}
-  const scan=o=>{bufOf.set(o.array,{});lookA(o,2000,false);time+=5000;round++;lookA(o,2000,false);};
-  return {scan,ST,staticSource:API.staticSource,
+  const scan=(o,valid=false)=>{bufOf.set(o.array,{valid});lookA(o,2000,false);time+=5000;round++;lookA(o,2000,false);};
+  return {scan,ST,staticSource:API.staticSource,interrupt(){interrupt=true;},support(ok){window.CompressionStream=ok?CompressionStream:null;},
     retire(a,drop){
       slimA(a,()=>{throw Error("GPU readback");},drop);
       hand();
@@ -239,6 +242,44 @@ const invalid=()=>{throw Error("read from retired buffer");};
     d.lost(false);
     const room=K.family(bytes,{low:()=>true});
     assert.equal(Object.getOwnPropertyDescriptor(room.D,"P").value,room.geo.attributes.position.array);
+  }
+  // When a kit has already reached the GPU, its assembler still holds
+  // the original CPU array. A disk backup alone cannot free it.
+  {
+    const a=attr(),h=d.staticSource(a);
+    d.scan(a,true);d.scan(a,true);
+    assert.equal(d.foldQ.filter(w=>w.deref()===a).length,1,"uploaded shared data must be folded once");
+    assert(!d.pend.has(a),"no duplicate disk copy while queued");
+    const task=d.next();
+    assert.equal(h.raw,a.array,"decoder has not arrived yet");
+    await task;
+    const cold=d.slim.get(a);assert(cold?.packed);
+    assert.equal(h.raw,null);
+    assert(!cold.key);
+    cold.ref={deref(){}};
+    d.lost(true);
+    assert.deepEqual(h.read(),before);
+    assert.equal(d.slim.get(a),cold);
+    d.lost(false);
+
+    const stale=attr(),original=stale.array,b=d.staticSource(stale);
+    stale.array=original.slice();
+    d.scan(stale,true);assert.equal(d.pend.get(stale)?.v,stale.array);
+    assert.equal(b.read(),original);
+    const movable=attr();
+    d.scan(movable,true);assert.equal(d.pend.get(movable)?.v,movable.array);
+    const failed=attr(),source=d.staticSource(failed);
+    d.scan(failed,true);d.interrupt();await d.next();
+    assert.equal(source.read(),failed.array);
+    d.scan(failed,true);assert.equal(d.pend.get(failed)?.v,failed.array,"worker failure falls back to disk");
+    const basic=attr(),raw=d.staticSource(basic);
+    d.support(false);d.scan(basic,true);d.support(true);
+    assert.equal(d.pend.get(basic)?.v,basic.array);assert.equal(raw.read(),basic.array);
+    const race=attr(),prev=d.staticSource(race);
+    d.scan(race,true);
+    const pending=d.next();race.version++;await pending;
+    assert(!d.slim.has(race));assert.equal(prev.read(),race.array);
+    assert.equal(d.foldQ.length,0);
   }
   d.offline();
   const privateRoad=attr();d.uploaded(privateRoad);offer(privateRoad,invalid);
