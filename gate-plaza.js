@@ -1074,13 +1074,25 @@ scene.traverse(o=>{if(!groundMesh&&o.isMesh&&o.geometry&&o.geometry.type==="Plan
 function protectedObj(o){let p=o;while(p&&p!==scene){if(PROT.has(p))return true;p=p.parent;}return false;}
 // Large batches arrive after play starts. Calculate missing static bounds in pieces and
 // publish them only once complete. Keep Three's specialized GPU/morph bounds handling.
+// Re-read at the start of each slice. A real edit between slices can
+// replace the backing array. Only use raw values for ordinary xyz.
+function matrixView(o){
+  if(o.getMatrixAt===T.InstancedMesh.prototype.getMatrixAt)return window.MemDiet?.batchView?.(o.instanceMatrix);
+}
 function* geometryBounds(g){
-  const p=g.attributes.position;
-  if(!g.boundingBox&&p&&p.count>1024&&!p.isGLBufferAttribute&&!g.morphAttributes.position){
+  if(g.boundingBox)return g.boundingBox;
+  const p=g.attributes.position,diet=window.MemDiet;
+  const raw=p?.isBufferAttribute&&p.itemSize===3&&!p.normalized&&!p.isFloat16BufferAttribute&&diet?.batchView;
+  if(p&&!p.isGLBufferAttribute&&!g.morphAttributes.position&&(p.count>1024||raw&&diet.slim?.(p))){
     const bounds=new T.Box3(),v=new T.Vector3(),version=p.version;
+    let xyz;
     for(let i=0;i<p.count;i++){
-      if(i%512===0)yield;
-      bounds.expandByPoint(v.fromBufferAttribute(p,i));
+      if(i%512===0){
+        if(p.count>1024)yield;
+        if(g.boundingBox||p!==g.attributes.position||p.version!==version)break;
+        if(raw)xyz=diet.batchView(p);
+      }
+      bounds.expandByPoint(xyz?v.fromArray(xyz,i*3):v.fromBufferAttribute(p,i));
     }
     if(!g.boundingBox&&p===g.attributes.position&&p.version===version)g.boundingBox=bounds;
   }
@@ -1097,13 +1109,18 @@ function* boundsUntil(objects,reject){
       if(!o.boundingBox){
         const g=yield* geometryBounds(o.geometry);
         if(o.isInstancedMesh){
-          const instanceBounds=new T.Box3(),count=o.count,version=o.instanceMatrix.version;
+          const instanceBounds=new T.Box3(),count=o.count,attr=o.instanceMatrix,version=attr.version;
+          let matrices;
           for(let i=0;i<count;i++){
-            if(i%64===0)yield;
-            o.getMatrixAt(i,m4);
+            if(i%64===0){
+              yield;
+              if(o.count!==count||o.instanceMatrix!==attr||attr.version!==version)return;
+              matrices=matrixView(o);
+            }
+            if(matrices)m4.fromArray(matrices,i*16);else o.getMatrixAt(i,m4);
             instanceBounds.union(box3.copy(g).applyMatrix4(m4));
           }
-          if(o.count!==count||o.instanceMatrix.version!==version)return;
+          if(o.count!==count||o.instanceMatrix!==attr||attr.version!==version)return;
           if(!o.boundingBox)o.boundingBox=instanceBounds;
         }else o.computeBoundingBox();
       }
@@ -1174,9 +1191,11 @@ function* sweep(list){if(API.error)return;sweepN++;let hid=0,zer=0,tri=0;
       if(o.isInstancedMesh){if(o.instanceMatrix.usage===T.DynamicDrawUsage||protectedObj(o))continue;let ch=false;
         const isVeg=/^veg-/.test(o.name||"");
         const maxSpan=isVeg?18:12;
+        let matrices;
         for(let i=0;i<o.count;i++){
-          if(i%64===0)yield;
-          o.getMatrixAt(i,m4);const e=m4.elements;if(Math.abs(e[0])+Math.abs(e[5])+Math.abs(e[10])<1e-6)continue;m4.premultiply(o.matrixWorld);box3.copy(bb).applyMatrix4(m4);
+          if(i%64===0){yield;matrices=matrixView(o);}
+          if(matrices)m4.fromArray(matrices,i*16);else o.getMatrixAt(i,m4);
+          const e=m4.elements;if(Math.abs(e[0])+Math.abs(e[5])+Math.abs(e[10])<1e-6)continue;m4.premultiply(o.matrixWorld);box3.copy(bb).applyMatrix4(m4);
           const x=(box3.min.x+box3.max.x)/2,z=(box3.min.z+box3.max.z)/2;if(box3.max.x-box3.min.x>maxSpan||box3.max.z-box3.min.z>maxSpan||box3.max.y-box3.min.y>16)continue;
           const hit=isVeg?(x>=BB[0]-3&&x<=BB[2]+3&&z>=BB[1]-3&&z<=BB[3]+3&&(pip(x,z,GP)||edgeDist(x,z,GP)<2.5)):inDeck(x,z,0.15);
           if(!hit)continue;
