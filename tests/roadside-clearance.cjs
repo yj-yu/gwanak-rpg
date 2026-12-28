@@ -16,6 +16,37 @@ function box(f,id){
 (async()=>{
   const w=await require("./_campus.cjs")({low:!process.argv.includes("high")}),R=w.Roads;
   assert.ok(R.ready,"road build did not finish");
+  // The concrete strip outside building 28 follows a service road and
+  // ends at the side of the stairway. Neither surface is a driveway.
+  {
+    const hit=q=>q.t==="concrete"&&q.p.some(([x,z])=>x===-64.5&&z===497.2);
+    const raw=read("src/z09").ground.find(hit);
+    assert(raw,"retain the forecourt at 28");
+    const i=read("src/z09").ground.findIndex(hit),[kind,deltas]=read("z09").ground[i];
+    let px=0,pz=0;
+    const path=[];
+    for(let j=0;j<deltas.length;j+=2)path.push([(px+=deltas[j])/10,(pz+=deltas[j+1])/10]);
+    assert.equal(kind,6);assert.deepEqual(path,raw.p);
+    const stair=w._D.r[298],[[ax,az],[bx,bz]]=stair.p;
+    assert.equal(stair.t,"steps");
+    const width=w.CampusWalkways.width(stair,298),len=Math.hypot(bx-ax,bz-az);
+    const u=(bx-ax)/len,v=(bz-az)/len;
+    let area=0;
+    for(let j=0;j<path.length;j++){
+      const [x,z]=path[j],[a,b]=path[(j+1)%path.length];
+      const n=Math.ceil(Math.hypot(a-x,b-z)*10);
+      area+=x*b-z*a;
+      for(let k=0;k<n;k++){
+        const X=x+(a-x)*k/n,Z=z+(b-z)*k/n;
+        const t=(X-ax)*u+(Z-az)*v,s=(Z-az)*u-(X-ax)*v;
+        assert(t<0||t>len||Math.abs(s)>width/2,"concrete over a stair tread");
+        assert(!R.isRoad(X,Z)&&!R.isCrosswalk(X,Z),"concrete over traffic");
+        const r=R.roadAt(X,Z);
+        assert(!r||r.dist>r.half,"concrete over the edge of the road");
+      }
+    }
+    assert(Math.abs(area)/2>100,"keep the apron between the stairs and the east entrance");
+  }
   const list=[],errors=[];
   function check(zone,family,id,count){
     const rows=read(zone).kit[family][id],src=read("src/"+zone).kit.filter(r=>r[0]===id);
@@ -205,7 +236,7 @@ function box(f,id){
   const fixtures=[],bins=new Map(),cell=(x,z)=>x*4096+z,scale=8;
   // Read the footing caps from the actual packed solids in the local frame
   // of the board or seat. The support points include each load-bearing edge.
-  const Bag=new Function("_c",script.slice(script.indexOf("class Bag{"),script.indexOf("const frame="))+";return Bag;")(new w.THREE.Color());
+  const Bag=new Function("_c",script.slice(script.indexOf("const SC="),script.indexOf("const frame="))+";return Bag;")(new w.THREE.Color());
   const pads=new Map();
   function addSolid(x,z,bag){pads.set(x+","+z,bag.pack());}
   function padTop({p,n},id,x,z,yaw){
