@@ -271,29 +271,13 @@ function frame(P){let best=null;for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+
   return {ax,ay,c,len:s1-s0,wid:t1-t0,ry:Math.atan2(ax[1],ax[0]),at:(s,t)=>[c[0]+ax[0]*s+ay[0]*t,c[1]+ax[1]*s+ay[1]*t]};}
 // 기준(지면 낮은 쪽 면) 찾기: 긴 축 양쪽 중 지면이 낮은 쪽 부호
 function lowSide(M){const g1=gh(...M.at(0,M.wid/2+4)),g2=gh(...M.at(0,-M.wid/2-4));return g1<=g2?1:-1;}
-function groundRange(P){let mn=1e9,mx=-1e9;for(const p of P){for(const d of [0,1.5]){const n=[0,0];const h=gh(p[0]+n[0]*d,p[1]+n[1]*d);mn=Math.min(mn,h);mx=Math.max(mx,h);}}
-  for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length];const m=[(a[0]+c[0])/2,(a[1]+c[1])/2];const h=gh(m[0],m[1]);mn=Math.min(mn,h);mx=Math.max(mx,h);}return [mn,mx];}
 const fminOf=(Y,gmin,FH)=>-Math.max(0,Math.ceil((Y-(gmin-0.6))/FH-0.02));
-// 옥상 난간(흰 기둥 + 위 손잡이): 다각형 바깥으로 d 띠 위
-function rail(A,P,d,y,h,step,t,tint){const Q=offsetPoly(P,d);for(let i=0;i<Q.length;i++){const a=Q[i],c=Q[(i+1)%Q.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);
-    bar(A,a,c,y+h-0.1,0.12,0.1,t,tint);bar(A,a,c,y+h*0.45,0.05,0.05,t,tint);const n=Math.max(1,Math.round(L/step));
-    for(let k=0;k<n;k++){const u=k/n;box(A,[a[0]+(c[0]-a[0])*u,a[1]+(c[1]-a[1])*u],y,0.1,h,0.1,Math.atan2(c[1]-a[1],c[0]-a[0]),t,tint);}}}
-// 돌출 덩어리(계단탑, 끝 날개): 긴 축 좌표 s 중심, 폭 w, 외벽에서 out 만큼 나옴(side = +1/-1 면), 깊이 inD 만큼 안으로 겹침
-function blockPoly(M,s,w,side,out,inD){const t0=side*(M.wid/2-inD),t1=side*(M.wid/2+out);return [M.at(s-w/2,t0),M.at(s+w/2,t0),M.at(s+w/2,t1),M.at(s-w/2,t1)];}
-
 function capParapet(A,P,YT,h,wallT,tint,copeT,green=false){ring(A,P,0.04,YT,YT+h,YT+0.15,wallT,tint,0.28);ring(A,P,0.12,YT+h,YT+h+0.14,YT+h,copeT==null?TL.WHITE:copeT,W1,0.3);roof(A,offsetPoly(P,green?-.22:-.20),YT+(green?.17:.15),green?TL.ROOFG:TL.ROOF);}
 function capEave(A,P,YT,d,th){ring(A,P,d,YT,YT+th,YT+0.25,TL.WHITE,W1,0.3);roof(A,offsetPoly(P,-0.2),YT+0.25,TL.ROOF);}
 let ROOFD="";// 지금 짓는 동: kit-roof.js 가 맡은 동은 옥탑과 실외기를 그리지 않는다
 function penthouse(A,M,s,t,y,w,h,d,tt){if(window.RoofKit?.own(ROOFD))return;box(A,M.at(s,t),y,w,h,d,M.ry,tt==null?TL.WHITE:tt);box(A,M.at(s,t),y+h,w+0.3,0.2,d+0.3,M.ry,TL.WHITE);}
 function acUnits(A,M,s0,s1,t,y,n){if(window.RoofKit?.own(ROOFD))return;for(let k=0;k<n;k++){const s=s0+(s1-s0)*(k+0.5)/n;box(A,M.at(s,t),y,1.0,0.9,0.8,M.ry,TL.DARK,[1.5,1.5,1.5]);}}
 function downspouts(A,M,P,side,list,Y0,YT){for(const s of list){const q=M.at(s,side*(M.wid/2+0.12));const g0=gh(q[0],q[1]);box(A,q,g0-0.2,0.14,YT-g0+0.2,0.14,M.ry,TL.DARK,[1.3,1.3,1.3]);}}
-function canopy(A,M,s,side,y,w,d,cols){const q=M.at(s,side*(M.wid/2+d/2));box(A,q,y,w,0.35,d,M.ry,TL.WHITE);
-  if(cols){for(const ds of [-w/2+0.3,w/2-0.3]){const p=M.at(s+ds,side*(M.wid/2+d-0.3));const g0=gh(p[0],p[1]);box(A,p,g0-0.2,0.28,y-g0+0.2,0.28,M.ry,TL.WHITE);}}}
-function steps(A,M,s,side,w,yTop,n){const p0=M.at(s,side*(M.wid/2));const g0=gh(...M.at(s,side*(M.wid/2+n*0.35+0.6)));const dh=(yTop-g0)/n;if(dh<=0.02)return;
-  for(let k=0;k<n;k++){const q=M.at(s,side*(M.wid/2+0.3+(n-k-0.5)*0.35));box(A,q,g0-0.3,w,dh*(k+1)+0.3,0.36,M.ry,TL.STONE,[1.15,1.15,1.15]);}}
-// 흰 콘크리트 기둥 줄(필로티 앞)
-function columns(A,M,s0,s1,step,side,y0,y1,size){for(let s=s0;s<=s1+0.01;s+=step){const q=M.at(s,side*(M.wid/2+size/2+0.35));box(A,q,Math.min(y0,gh(q[0],q[1]))-0.3,size,y1-Math.min(y0,gh(q[0],q[1]))+0.3,size,M.ry,TL.WHITE);}}
-
 /* ───────── 이 파일 도구 ───────── */
 // 바닥 규칙: 외곽선 둘레 2m 간격, 안팎 0.4m 지면 최저(공통 규칙)
 function groundRange2(P){let mn=1e9,mx=-1e9;for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length];const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);if(L<0.05)continue;const ux=dz/L,uz=-dx/L;
