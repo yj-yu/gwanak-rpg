@@ -601,7 +601,29 @@ function mergeGround(s){
   if(s.m){if(s.m.geometry!==g){s.m.geometry.dispose();s.m.geometry=g;}return;}
   const m=s.m=new T.Mesh(g,mGround);m.name="dress-ground";m.receiveShadow=!LOW;m.renderOrder=-1;m.matrixAutoUpdate=false;m.userData.__pfDone=1;m.raycast=()=>{};root.add(m);s.v=window.DistVis?.add(m,{x:s.x,z:s.z,far:Q.ground+GC*.6});}
 // 다각형을 네모 칸으로 자르기(Sutherland-Hodgman)
-function clip(P0,x0,z0,x1,z1){let p=P0;for(const [ax,v,s] of [[0,x0,1],[0,x1,-1],[1,z0,1],[1,z1,-1]]){const o=[];for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[j],b=p[i],ia=(a[ax]-v)*s>=0,ib=(b[ax]-v)*s>=0;if(ia!==ib){const t=(v-a[ax])/(b[ax]-a[ax]);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}if(ib)o.push(b);}p=o;if(p.length<3)return p;}return p;}
+// 자르는 도중의 교점은 두 줄을 번갈아 쓰고 보관할 마지막 다각형만 만든다.
+const clipA=[],clipB=[];
+function clip(P0,x0,z0,x1,z1){
+  let p=clipA,n=P0.length*2;
+  for(let i=0;i<n;i+=2){p[i]=P0[i/2][0];p[i+1]=P0[i/2][1];}
+  for(let k=0;k<4;k++){
+    const ax=k>>1,v=k===0?x0:k===1?x1:k===2?z0:z1,s=k%2?-1:1;
+    const o=k%2?clipA:clipB;let m=0;
+    for(let i=0,j=n-2;i<n;j=i,i+=2){
+      const a=p[j+ax],b=p[i+ax],inside=(b-v)*s>=0;
+      if(((a-v)*s>=0)!==inside){
+        const t=(v-a)/(b-a);
+        o[m++]=p[j]+(p[i]-p[j])*t;
+        o[m++]=p[j+1]+(p[i+1]-p[j+1])*t;
+      }
+      if(inside){o[m++]=p[i];o[m++]=p[i+1];}
+    }
+    p=o;n=m;if(n<6)break;
+  }
+  const out=new Array(n/2);
+  for(let i=0;i<n;i+=2)out[i/2]=[p[i],p[i+1]];
+  return out;
+}
 
 /* ───────── 6) 옥상: 위에서 본 높이 칸 ───────── */
 const RS=.5,roofQ=[],roofs=new Map();API.roofAt=d=>{const r=roofs.get(String(d));return r?{levels:r.levels,placed:r.placed,skipped:r.skipped,f:r.f}:null;};
