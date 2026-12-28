@@ -42,7 +42,18 @@ const C=w.CampusDressing,sleep=t=>new Promise(r=>setTimeout(r,t));
   ok(!nan,'NaN 없음 '+nan);ok(trees>50&&!badTree&&!low0,`나무 ${trees}, 건물이나 차도 위 ${badTree}, 땅에서 뜬 것 ${low0}`);
   ok(s.roofs>40&&s.roofItems>200,`옥상 ${s.roofs}동, 설비 ${s.roofItems}, 못 놓음 ${s.roofSkip||0}, 못 잰 동 ${s.roofMissed||''}`);
   let lv=0;for(const b of B){const r=b.dong&&C.roofAt(b.dong);if(r&&Math.abs(r.levels[0][0]-b.top)>.02)lv++;}ok(!lv,'옥상 높이가 지붕과 같음 '+lv);
-  let up=0,down=0;C.root.traverse(o=>{if(o.name!=='dress-solid')return;const n=o.geometry.attributes.normal.array,d=o.geometry.attributes.aD.array;for(let i=0;i<d.length;i+=9)if(d[i+2]===15||d[i+2]===3){if(n[i+1]>100)up++;else if(n[i+1]<-100)down++;}});ok(up>500&&down<up*.001,`옥상 바닥이 위를 봄 ${up}, 뒤집힘 ${down}`);
+  let up=0,down=0;
+  C.root.traverse(o=>{
+    if(o.name!=='dress-solid')return;
+    const {attributes:a,index}=o.geometry,n=a.normal.array,d=a.aD.array;
+    for(let j=0;j<index.count;j+=3){
+      const i=3*index.getX(j);
+      if(d[i+2]===15||d[i+2]===3){
+        if(n[i+1]>100)up++;else if(n[i+1]<-100)down++;
+      }
+    }
+  });
+  ok(up>500&&down<up*.001,`옥상 바닥이 위를 봄 ${up}, 뒤집힘 ${down}`);
   ok(cars.length>10&&cars.every(c=>!at(c.x,c.z)),'차 '+cars.length);{const m=cars.filter(c=>!c.still).map(c=>w.FleetSpawn.parkedModel(c.x,c.z));ok(cars.some(c=>c.still==='coach')&&m.includes('g_truck')&&m.includes('g_van'),'차급: 버스 '+cars.filter(c=>c.still).length+', '+[...new Set(m)].join(' '));}ok(tris>1000,'병합 메시 삼각형 '+Math.round(tris));
   await C.rebuild();for(let k=0;k<20;k++){for(const f of timers)f();await sleep(30);}ok(C.zones.some(z=>z.state==='ready')&&!C.stats.error,'다시 짓기');
   process.exit(bad?1:0);})();

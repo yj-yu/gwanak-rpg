@@ -259,11 +259,12 @@ function plantBush(pool,si,x,y,z,ry,sx,h,sz,pitch,r){if(KG){const sp=HS[si],o={y
 
 /* ───────── 4) 병합 메시: 정점색 + 층, 240m 칸 ───────── */
 const SC=240,solid=new Map();
-class Bag{constructor(){this.p=[];this.n=[];this.c=[];this.d=[];}
+class Bag{constructor(){this.p=[];this.n=[];this.c=[];this.d=[];this.faces=[];this.size=0;}
   vertex(v,u,l,x,y,z){this.p.push(v[0],v[1],v[2]);this.n.push(x,y,z);this.c.push(_c.r,_c.g,_c.b);this.d.push(u?u[0]:0,u?u[1]:0,l);}
   quad(a,b,c,d,col,l,ua,ub,uc,ud,single=false){const x1=b[0]-a[0],y1=b[1]-a[1],z1=b[2]-a[2],x2=d[0]-a[0],y2=d[1]-a[1],z2=d[2]-a[2];let nx=y1*z2-z1*y2,ny=z1*x2-x1*z2,nz=x1*y2-y1*x2;const k=Math.hypot(nx,ny,nz)||1;nx/=k;ny/=k;nz/=k;_c.set(col);
     this.vertex(a,ua,l,nx,ny,nz);this.vertex(b,ub,l,nx,ny,nz);this.vertex(c,uc,l,nx,ny,nz);
-    if(!single){this.vertex(a,ua,l,nx,ny,nz);this.vertex(c,uc,l,nx,ny,nz);this.vertex(d,ud,l,nx,ny,nz);}
+    this.faces.push(single?3:4);this.size+=single?1:2;
+    if(!single)this.vertex(d,ud,l,nx,ny,nz);
   }
   tri(a,b,c,col,l=-1,ua,ub,uc){this.quad(a,b,c,c,col,l,ua,ub,uc,null,true);}
   // f: {x,y,z,c,s} 위에서 볼 때 시계 방향 yaw. 상자 가운데 (lx,lz), 바닥 ly. l 층, u 텍스처 한 장의 m 크기
@@ -282,18 +283,18 @@ class Bag{constructor(){this.p=[];this.n=[];this.c=[];this.d=[];}
       n[i]=Math.round(Math.fround(this.n[i])*127);
       c[i]=Math.min(255,Math.round(Math.fround(this.c[i])*255));
     }
-    return {p:Float32Array.from(this.p),n,c,d:Float32Array.from(this.d),b,gone:false};
+    return {p:Float32Array.from(this.p),n,c,d:Float32Array.from(this.d),faces:Uint8Array.from(this.faces),size:this.size,b,gone:false};
   }
-  get size(){return this.p.length/9;}}
+}
 const frame=(x,y,z,yaw)=>({x,y,z,c:Math.cos(yaw*Math.PI/180),s:Math.sin(yaw*Math.PI/180)});
 function addSolid(x,z,bag,b){if(!bag.p.length)return;const k=Math.floor(x/SC)+","+Math.floor(z/SC);let s=solid.get(k);if(!s)solid.set(k,s={x:(Math.floor(x/SC)+.5)*SC,z:(Math.floor(z/SC)+.5)*SC,chunks:[],mesh:null,dirty:0});s.chunks.push(bag.pack(b));s.dirty=performance.now();cnt("solidTris",bag.size);}
 // 화면용 속성 배열과 각 조각이 같은 저장 공간을 쓴다. 숨긴 옥상은
 // 이전 셀 전체가 남지 않도록 다음 조립 때 제 부분만 따로 보관한다.
 function mergeSolid(s){
   s.dirty=0;
-  const on=[];let n=0;
+  const on=[];let n=0,tris=0;
   for(const c of s.chunks){
-    if(!c.gone){on.push(c);n+=c.p.length;}
+    if(!c.gone){on.push(c);n+=c.p.length;tris+=c.size;}
     else if(c.p.byteLength!==c.p.buffer.byteLength){
       for(const key of ["p","n","c","d"])c[key]=c[key].slice();
     }
@@ -309,7 +310,15 @@ function mergeSolid(s){
     }
     return a;
   };
-  const g=new T.BufferGeometry();
+  // 사각형은 네 점만 보관한다. 옥상을 숨기거나 되살릴 때 보이는 순서대로 두 면을 잇는다.
+  const ix=new (n/3>65535?Uint32Array:Uint16Array)(tris*3);
+  let i=0,v=0;
+  for(const c of on)for(const k of c.faces){
+    ix[i++]=v;ix[i++]=v+1;ix[i++]=v+2;
+    if(k===4){ix[i++]=v;ix[i++]=v+2;ix[i++]=v+3;}
+    v+=k;
+  }
+  const g=new T.BufferGeometry();g.setIndex(new T.BufferAttribute(ix,1));
   g.setAttribute("position",new T.BufferAttribute(cat("p",Float32Array),3));
   g.setAttribute("normal",new T.BufferAttribute(cat("n",Int8Array),3,true));
   g.setAttribute("color",new T.BufferAttribute(cat("c",Uint8Array),3,true));

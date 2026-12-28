@@ -31,8 +31,9 @@ const specs=[
   assert.deepEqual(t.p.slice(),[...a,...b,...c]);
   assert(t.n.every((v,i)=>v===(i%3===1?1:0)));
   t.quad(a,b,c,d,0xffffff,3);
-  assert.deepEqual(counts,{p:27,n:27,c:27,d:27});
-  assert.deepEqual(t.p.slice(9),[...a,...b,...c,...a,...c,...d]);
+  assert.deepEqual(counts,{p:21,n:21,c:21,d:21},"duplicate quad corners");
+  assert.deepEqual(t.p.slice(9),[...a,...b,...c,...d]);
+  assert.equal(t.size,3);
   t.tri(a,a,a,0xffffff);
   assert(t.n.slice(-9).every(n=>n===0));
   assert.deepEqual(t.d.slice(-9),[0,0,-1,0,0,-1,0,0,-1]);
@@ -58,6 +59,14 @@ function check(...hidden){
   mergeSolid(s);
   assert.equal(disposals,merges++);
   const g=s.mesh.geometry;
+  const order=[];
+  let v=0;
+  for(let i=0;i<ref.length;i++)if(!hidden.includes(i)){
+    order.push(v,v+1,v+2,v,v+2,v+3);v+=4;
+    for(let j=0;j<i;j++){order.push(v,v+1,v+2);v+=3;}
+  }
+  assert.equal(g.attributes.position.count,v);
+  assert.deepEqual(g.index.array,Uint16Array.from(order));
   const arrays=new Set();
   let bytes=0;
   for(const [key,name,Type,pack] of specs){
@@ -80,4 +89,23 @@ add(0);check();add(1);add(2);check();check(1);add(3);check(0,1);
 check(0,2,3);check(0,1,2,3);check();
 for(let i=0;i<16;i++)check(...[0,1,2,3].filter(k=>i&(1<<k)));
 check();
+// Cases on either side of the 16-bit vertex-id limit, with a roof in
+// between two walls. Hiding one leaf must renumber the following ones.
+{
+  const q=new Bag(),a=[0,0,0],b=[1,0,0],c=[1,0,1],d=[0,0,1];
+  for(let i=0;i<8192;i++)q.quad(a,b,c,d,0xffffff,2);
+  const roof=new Bag();roof.tri(a,b,c,0x777777);
+  const cell={chunks:[q.pack(),roof.pack(),q.pack()]};
+  for(const hidden of [false,true,false]){
+    cell.chunks[0].gone=hidden;
+    mergeSolid(cell);
+    const g=cell.mesh.geometry,n=hidden?32771:65539;
+    assert.equal(g.index.array.BYTES_PER_ELEMENT,hidden?2:4);
+    assert.equal(g.index.array.at(-1),n-1);
+    assert.equal(g.attributes.position.count,n);
+    assert.equal(g.index.count,(hidden?1:2)*8192*6+3);
+    const bytes=Object.values(g.attributes).reduce((v,a)=>v+a.array.byteLength,0)+g.index.array.byteLength;
+    assert(bytes<g.index.count*30*.81,"indexed faces must save space even with 32-bit indices");
+  }
+}
 console.log("PASS",merges,"cell rebuilds, packed attributes, hide, show and disposal");
