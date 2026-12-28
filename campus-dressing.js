@@ -437,14 +437,35 @@ function* ground(list){const cells=new Map();
   const cell=(x,z)=>{const k=Math.floor(x/GC)+","+Math.floor(z/GC);let c=cells.get(k);if(!c)cells.set(k,c={x:(Math.floor(x/GC)+.5)*GC,z:(Math.floor(z/GC)+.5)*GC,q:[]});return c;};
   for(const [ti,f] of list){const P0=poly(f),bb=box2(P0);if(area(P0)<1)continue;let per=0,best=0,ang=0;for(let i=0,j=P0.length-1;i<P0.length;j=i++){const l=Math.hypot(P0[i][0]-P0[j][0],P0[i][1]-P0[j][1]);per+=l;if(l>best){best=l;ang=Math.atan2(P0[i][1]-P0[j][1],P0[i][0]-P0[j][0]);}}
     const wide=2*area(P0)/per,soft=SOFT.has(ti),step=soft?Math.max(.6,Math.min(2.4,wide/3))*Q.step:1.6*Q.step,feather=Math.min(1.1,wide/3),ca=Math.cos(ang)/TILE[ti],sa=Math.sin(ang)/TILE[ti];
-    const uv=(x,z)=>[x*ca+z*sa,-x*sa+z*ca],i0=Math.floor(bb[0]/step),i1=Math.ceil(bb[2]/step),j0=Math.floor(bb[1]/step),j1=Math.ceil(bb[3]/step);
+    const i0=Math.floor(bb[0]/step),i1=Math.ceil(bb[2]/step),j0=Math.floor(bb[1]/step),j1=Math.ceil(bb[3]/step);
     if(soft){const W=i1-i0+1,H=j1-j0+1,al=new Float32Array(W*H);
       for(let j=0;j<H;j++){for(let i=0;i<W;i++){const x=(i0+i)*step,z=(j0+j)*step;if(!pip(x,z,P0)||R.isRoad(x,z)||R.isSidewalk(x,z))continue;al[j*W+i]=Math.max(.03,Math.min(1,edge(x,z,P0)/feather));}yield;}
-      for(let j=0;j<H-1;j++){for(let i=0;i<W-1;i++){const a=al[j*W+i],b=al[j*W+i+1],c=al[(j+1)*W+i+1],d=al[(j+1)*W+i];if(a+b+c+d<.05)continue;const x=(i0+i)*step,z=(j0+j)*step;if(G.buildingAt(x+step/2,z+step/2,0)&&a*b*c*d>.9)continue;cell(x,z).q.push([ti,1,[[x,z,a],[x+step,z,b],[x+step,z+step,c],[x,z+step,d]],uv]);}yield;}}
-    else for(let j=j0;j<j1;j++){for(let i=i0;i<i1;i++){const x=i*step,z=j*step,c=clip(P0,x,z,x+step,z+step);if(c.length>2&&area(c)>.02)cell(x,z).q.push([ti,0,c.map(p=>[p[0],p[1],1]),uv]);}yield;}}
+      for(let j=0;j<H-1;j++){for(let i=0;i<W-1;i++){const a=al[j*W+i],b=al[j*W+i+1],c=al[(j+1)*W+i+1],d=al[(j+1)*W+i];if(a+b+c+d<.05)continue;const x=(i0+i)*step,z=(j0+j)*step;if(G.buildingAt(x+step/2,z+step/2,0)&&a*b*c*d>.9)continue;cell(x,z).q.push([ti,1,ca,sa,x,z,step,a,b,c,d]);}yield;}}
+    else for(let j=j0;j<j1;j++){for(let i=i0;i<i1;i++){const x=i*step,z=j*step,c=clip(P0,x,z,x+step,z+step);if(c.length>2&&area(c)>.02)cell(x,z).q.push([ti,0,ca,sa,c]);}yield;}}
   for(const c of cells.values()){
-    const fill=function*(o){let n=0;for(const [ti,soft,p,uv] of c.q){if(++n%60===0)yield;const id=p.map(q=>{const u=uv(q[0],q[1]);const g0=gy(q[0],q[1]),s0=soft?0:sy(q[0],q[1])-g0;return o.v(q[0],g0+(s0>.012&&s0<.075?s0+.010:.02)+ti*.0012,q[1],0,1,0,u[0],u[1],q[2],ti,soft);/* 아스팔트 길과 겹친 단단한 바닥은 그 위로 올려 길이 조각조각 비쳐 나오지 않게 */});
-        const tri=id.length===4?[[0,1,2],[0,2,3]]:T.ShapeUtils.triangulateShape(p.map(q=>new T.Vector2(q[0],q[1])),[]);for(const t of tri)o.tri(id[t[0]],id[t[1]],id[t[2]],[0,1,0]);}
+    // 같은 격자는 기점과 간격, 네 불투명도만 보관하고 잘린 바닥은 원래 다각형을 쓴다.
+    const fill=function*(o){
+      const id=[],up=[0,1,0];let n=0;
+      function put(q,x,z,a){
+        const [ti,soft,ca,sa]=q,g=gy(x,z),s=soft?0:sy(x,z)-g;
+        // 아스팔트와 겹친 단단한 바닥은 길 위로 올린다.
+        return o.v(x,g+(s>.012&&s<.075?s+.010:.02)+ti*.0012,z,0,1,0,x*ca+z*sa,-x*sa+z*ca,a,ti,soft);
+      }
+      for(const q of c.q){
+        if(++n%60===0)yield;
+        if(q[1]){
+          const x=q[4],z=q[5],s=q[6];
+          id[0]=put(q,x,z,q[7]);id[1]=put(q,x+s,z,q[8]);
+          id[2]=put(q,x+s,z+s,q[9]);id[3]=put(q,x,z+s,q[10]);
+        }else{
+          const p=q[4];for(let i=0;i<p.length;i++)id[i]=put(q,p[i][0],p[i][1],1);
+          if(p.length!==4){
+            for(const [a,b,d] of T.ShapeUtils.triangulateShape(p.map(v=>new T.Vector2(v[0],v[1])),[]))o.tri(id[a],id[b],id[d],up);
+            continue;
+          }
+        }
+        o.tri(id[0],id[1],id[2],up);o.tri(id[0],id[2],id[3],up);
+      }
       c.q.length=0; // 지면에 맞추는 동안 이미 내보낸 조각의 꼭짓점과 변환 함수는 필요 없다.
     };
     let g;if(R.fitTrailGeometrySteps)g=yield* R.fitTrailGeometrySteps(fill);if(!g||!g.index?.count)continue;yield;

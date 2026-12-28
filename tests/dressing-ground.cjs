@@ -22,13 +22,25 @@ function tile(n,x=2){
   g.setIndex(new T.BufferAttribute(new Uint16Array([0,1,2]),1));return g;
 }
 const R={*fitTrailGeometrySteps(fill){
-  let n=0;yield* fill({v(){return n++;},tri(){}});
+  // A cell can emit hundreds of faces. Their orientation hint never changes.
+  const up=new Set();
+  let n=0;
+  yield* fill({
+    v(...args){assert(args.length===11&&args.every(Number.isFinite));return n++;},
+    tri(i,j,k,u){
+      assert([i,j,k].every(v=>Number.isInteger(v)&&v>=0&&v<n));
+      up.add(u);
+    }
+  });
+  assert.equal(up.size,1,"one up direction per tile");
+  assert.deepEqual([...up][0],[0,1,0]);
   assert(n>0);
   kept.push(lists.filter(q=>!q.length).length);
   const g=tile(n,n/10);fitted.push(g);return g;
 }};
+R.isRoad=R.isSidewalk=()=>false;
 const {ground,mergeGround,decals}=Function("T","R","Map",`
-  const Q={step:1,ground:150},root=new T.Group(),window={},LOW=true;
+  const Q={step:1,ground:150},G={buildingAt:()=>false},root=new T.Group(),window={},LOW=true;
   const mGround=new T.MeshBasicMaterial(),gy=()=>0,sy=()=>0,cnt=()=>{};
   ${src.slice(c,d)}
   ${src.slice(a,b)}
@@ -64,4 +76,7 @@ s.g.unshift(big);
 mergeGround(s);
 assert(mesh.geometry.index.array instanceof Uint32Array);
 assert.deepEqual([...mesh.geometry.index.array].slice(3),[...combined.index.array].map(i=>i+65535));
+// Mix feathered tiles, a narrow corner and a clipped polygon in one cell.
+for(const _ of ground([[1,patch(110)[1]],[6,[120,150,116,32,-34,127,-79,-5]],[3,patch(170)[1]]])){}
+assert(lists.every(q=>!q.length));
 console.log("PASS single cell, temporary polygons, later joins, 16/32 bit indices, disposal");
