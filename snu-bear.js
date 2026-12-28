@@ -10,43 +10,14 @@
   // 학교 실물 정면 사진 https://www.snu.ac.kr/80th-anniversary/assets/pr-02-jUsBbmMD.jpg
   // 2026-08-08 설치 보도 https://edukorea.news/archives/20842, 사진 행사 마감 12-31
   // https://ece.snu.ac.kr/community/campus-life?bbsidx=58069&md=v
-  // The landmark lawn is a separate triangulated surface above the campus terrain.
+  // Landmarks builds the triangle grid before it signals readiness. The
+  // bear and the five letters all stand inside the indexed grass surface.
   function lawnHeight(g) {
-    const lawn=g.scene.getObjectByName('lm-chongjang');
-    const paving=lawn?.children.filter(mesh=>mesh.isMesh && mesh.renderOrder===-1) || [];
-    for(const mesh of paving) mesh.updateWorldMatrix(true,false);
-    // 글자 다섯 개의 발밑 수천 점을 잔디 전체에 광선으로 물으면 휴대폰에서 3초 넘게 멈춘다.
-    // 곰과 글자 둘레의 삼각형만 1m 칸에 나눠 담아 두고 그 칸만 본다. 결과는 같다.
-    const X0=-90,Z0=100,N=80,cells=new Map(),v=[0,1,2].map(()=>new THREE.Vector3());
-    for(const mesh of paving){
-      const position=mesh.geometry.attributes.position,index=mesh.geometry.index;
-      const array=position.array,plain=!position.isInterleavedBufferAttribute&&!position.normalized,size=position.itemSize;
-      const count=index?index.count:position.count,order=index?.array;
-      for(let t=0;t+2<count;t+=3){
-        for(let k=0;k<3;k++){
-          const at=order?order[t+k]:t+k;
-          if(plain)v[k].set(array[at*size],array[at*size+1],array[at*size+2]);else v[k].fromBufferAttribute(position,at);
-          v[k].applyMatrix4(mesh.matrixWorld);
-        }
-        const [a,b,c]=v,area=(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x),side=mesh.material.side;
-        // 위에서 내려다보는 광선이 맞는 면만(뒷면은 양면 재질일 때만)
-        if(Math.abs(area)<1e-9||side!==THREE.DoubleSide&&(area<0)===(side===THREE.BackSide))continue;
-        const x0=Math.max(0,Math.floor(Math.min(a.x,b.x,c.x)-X0)),x1=Math.min(N-1,Math.floor(Math.max(a.x,b.x,c.x)-X0));
-        const z0=Math.max(0,Math.floor(Math.min(a.z,b.z,c.z)-Z0)),z1=Math.min(N-1,Math.floor(Math.max(a.z,b.z,c.z)-Z0));
-        if(x0>x1||z0>z1)continue;
-        const tri=[a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,area];
-        for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const key=z*N+x,list=cells.get(key);if(list)list.push(tri);else cells.set(key,[tri]);}
-      }
-    }
+    const plaza=window.Landmarks?.plazaFloor;
     return (x,z)=>{
       const ground=window.Roads?.groundHeight?.(x,z) ?? g.hAt(x,z);
-      let top=-Infinity;
-      for(const t of cells.get(Math.floor(z-Z0)*N+Math.floor(x-X0))||[]){
-        const q=((x-t[0])*(t[8]-t[2])-(z-t[2])*(t[6]-t[0]))/t[9],r=((t[3]-t[0])*(z-t[2])-(t[5]-t[2])*(x-t[0]))/t[9];
-        if(q<-1e-7||r<-1e-7||q+r>1+1e-7)continue;
-        const y=t[1]+q*(t[4]-t[1])+r*(t[7]-t[1]);if(y<=ground+3&&y>top)top=y;
-      }
-      return Math.max(ground,top);
+      const y=plaza?.(x,z);
+      return y!=null&&y<=ground+3?Math.max(ground,y):ground;
     };
   }
 
