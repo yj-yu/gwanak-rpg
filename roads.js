@@ -2142,9 +2142,17 @@ function lotContains(pts,x,z){
   }
   return inside;
 }
-API.isParkingApron=(x,z)=>{
+API.isParkingApron=(x,z,r=0)=>{
+  const left=x-r,right=x+r,top=z-r,bottom=z+r;
   for(const p of pavedLots){
-    if(x>=p.x0&&x<=p.x1&&z>=p.z0&&z<=p.z1&&lotContains(p.pts,x,z))return true;
+    if(right<p.x0||left>p.x1||bottom<p.z0||top>p.z1)continue;
+    if(lotContains(p.pts,x,z))return true;
+    // A prop can bridge a thin strip even when its centre and corners miss it.
+    if(r>0)for(let i=0,j=p.pts.length-1;i<p.pts.length;j=i++){
+      const a=p.pts[j],b=p.pts[i],dx=b.x-a.x,dz=b.y-a.y,u=x-a.x,v=z-a.y;
+      const t=Math.min(1,Math.max(0,(u*dx+v*dz)/(dx*dx+dz*dz||1)));
+      if((u-t*dx)**2+(v-t*dz)**2<=r*r)return true;
+    }
   }
   return false;
 };

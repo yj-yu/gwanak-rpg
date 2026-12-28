@@ -133,6 +133,8 @@ await yieldF();
 /* ───────── 빈자리 검사 ───────── */
 function ok(x,z,r,o){o=o||{};if(window.EngTowers?.inDoorWalk?.(x,z,r))return false;if(rget(x,z)===255)return false;const forb=(o.allowPath?0:1)|2|4|8|16|(o.door?0:32);
   if(rget(x,z)&forb)return false;if(G.buildingAt(x,z,0))return false;
+  // Check supplemental paving here, after shuffling, to keep the other candidates in order.
+  if(R?.isParkingApron?.(x,z,r))return false;
   const rr=r+0.2;for(let dz=-Math.floor(rr);dz<=rr;dz++)for(let dx=-Math.floor(rr);dx<=rr;dx++){if(dx*dx+dz*dz>rr*rr+0.3)continue;const px=x+dx,pz=z+dz;
     if(rget(px,pz)&forb)return false;if(R&&(R.isRoad(px,pz)||R.isCrosswalk(px,pz)||(!o.allowWalk&&R.isSidewalk(px,pz))))return false;if(G.buildingAt(px,pz,0))return false;}
   const bp=r+(o.bpad!=null?o.bpad:0.9);for(let k=0;k<10;k++){const a=k/10*6.2832;if(G.buildingAt(x+Math.cos(a)*bp,z+Math.sin(a)*bp,0))return false;}

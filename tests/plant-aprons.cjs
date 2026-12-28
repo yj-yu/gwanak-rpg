@@ -51,4 +51,29 @@ const dst={put(_,id,x,y,z){n++;assert(!R.isParkingApron(x,z),id+" on a narrow st
 for(const _ of N.feet(dst,-32,-32,32,32)){}
 assert(n>12);
 assert(!R.isRoad&&R.blocked(18,1460)===false);
-console.log("PASS parking apron vegetation, walls and open verge",n);
+// 310: a 3.2 m rotating display was accepted in the driving aisle. Exercise
+// the actual placement gate with no other blockers to hide the missing check.
+const za=read("zone-assets.js");
+const okAt=za.indexOf("function ok("),next=za.indexOf("const claim=",okAt);
+const takeAt=za.indexOf("function take("),endTake=za.indexOf("/*",takeAt);
+assert(okAt>0&&next>okAt&&takeAt>next&&endTake>takeAt);
+const arm=Number(za.match(/armCell:\{r:([\d.]+)/)[1]),claims=[];
+const placement=Function("R","claims",`
+  const window={},rget=()=>0,G={buildingAt:()=>false},gH=()=>3;
+  const claim=(x,z,r)=>claims.push([x,z,r]);
+  ${za.slice(okAt,next)}
+  ${za.slice(takeAt,endTake)}
+  return {ok,take};
+`)({...R,isRoad:()=>false,isCrosswalk:()=>false,isSidewalk:()=>false},claims);
+const aisle={x:28.269,z:1455.604},edge={x:36,z:1460},clear={x:40,z:1460};
+assert(arm>=Math.hypot(1.6,1.6));
+assert(!placement.ok(aisle.x,aisle.z,arm),"310 aisle is paved even without a road mask");
+assert(!R.isParkingApron(edge.x,edge.z)&&R.isParkingApron(edge.x,edge.z,arm));
+assert(!placement.ok(edge.x,edge.z,arm,{allowWalk:true,allowPath:true,door:true}));
+assert(placement.ok(edge.x,edge.z,.3),"a small item that clears the edge still fits");
+assert.equal(placement.take([aisle,edge,clear],arm),clear);
+assert.deepEqual(claims,[[clear.x,clear.z,arm]]);
+assert(!aisle.used&&!edge.used);
+assert(R.isParkingApron(64.3,-27.62,.51)&&!R.isParkingApron(64.3,-27.62,.49),"rounded corner");
+assert(R.isParkingApron(0,-28.5,.31)&&!R.isParkingApron(0,-28.5,.29),"narrow strip");
+console.log("PASS parking apron vegetation, walls, displays and open verge",n);
