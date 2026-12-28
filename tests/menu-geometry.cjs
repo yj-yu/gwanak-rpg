@@ -14,7 +14,7 @@ const doc={createElement(){
   return {printed,getContext:()=>ctx};
 }};
 const make=Function("T","document","scene","G","boards",`
-  const PR={},MAT=new T.MeshBasicMaterial(),merge=()=>new T.BoxGeometry(),box=()=>{},hAt=()=>0;
+  const window={},PR={},MAT=new T.MeshBasicMaterial(),merge=()=>new T.BoxGeometry(),box=()=>{},hAt=()=>0;
   ${cut("const texCache=","// 식판")}
   ${cut("function menuTex(","// 배식대")}
   ${cut("PR.place=","PR.fair=")}

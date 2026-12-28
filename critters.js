@@ -352,9 +352,34 @@ PR.lib=()=>({part,merge,box,cyl,MAT});
 
 /* 식당 앞 '오늘의 학식' 입간판 (날마다 메뉴가 바뀜) */
 const MENU=[["제육볶음","된장찌개","콩나물무침"],["돈까스","크림스프","양배추샐러드"],["카레라이스","미역국","단무지"],["순두부찌개","계란말이","김치"],["비빔밥","북엇국","깍두기"],["치킨마요","유부장국","샐러드"],["짜장면","탕수육","단무지"],["김치볶음밥","어묵국","계란후라이"],["불고기덮밥","시금치된장국","잡채"],["떡볶이","순대","튀김"]];
-const boards=[];{let k=0;for(const d of doorsOf(G.FOODS||[]).slice(0,10)){const x=d.x+d.nx*2.6-d.nz*5.2,z=d.z+d.nz*2.6+d.nx*5.2; /* 벤치(+3), 자판기(-3.2)와 겹치지 않는 쪽 */if(!free(x,z,0.5))continue;boards.push({x,z,rot:Math.atan2(d.nx,d.nz),k:k++,obj:null});}}
-let menuDay=-1;function menuRefresh(){let day=0;try{day=G.dayIdx();}catch(e){}if(day===menuDay)return;menuDay=day;
-  for(const b of boards){if(b.obj)PR.remove(b.obj);const m=MENU[(day*3+b.k*7)%MENU.length];b.obj=PR.place(PR.menuBoard(["A "+m[0],"B "+m[1],"+ "+m[2]]),b.x,b.z,b.rot);b.menu=m;}}
+const boards=[];{
+  // 진입 차도에 걸리는 다섯 곳만 도로와 건물 사이의 빈 곳을 쓴다.
+  const sites={"65":[265.7,452.9],"30-2":[-33.55,529.25],"76":[404.16,150.27],"125":[680.4,-641.65],"127":[699.3,-616.4]};
+  for(const d of doorsOf(G.FOODS||[]).slice(0,10)){
+    const p=sites[d.b.dong];
+    const [x,z]=p&&Math.hypot(p[0]-d.x,p[1]-d.z)<8?p:[d.x+d.nx*2.6-d.nz*5.2,d.z+d.nz*2.6+d.nx*5.2];
+    if(!free(x,z,.5))continue;
+    boards.push({x,z,rot:Math.atan2(d.nx,d.nz),k:boards.length,obj:null});
+  }
+}
+let menuDay=-1,menuGround,menuDeck;
+function menuRefresh(){
+  let day=0;try{day=G.dayIdx();}catch(e){}
+  // 제3식당 데크는 입간판보다 늦게 생길 수 있다. 높이만 바뀔 때는 메뉴를 다시 만들지 않는다.
+  const ground=window.Roads?.surfaceH,deck=window.B75?.walkingSurface,changed=day!==menuDay;
+  if(!changed&&ground===menuGround&&deck===menuDeck)return;
+  menuDay=day;menuGround=ground;menuDeck=deck;
+  for(const b of boards){
+    if(changed){
+      if(b.obj)PR.remove(b.obj);
+      const m=MENU[(day*3+b.k*7)%MENU.length];
+      b.obj=PR.place(PR.menuBoard(["A "+m[0],"B "+m[1],"+ "+m[2]]),b.x,b.z,b.rot);b.menu=m;
+    }
+    // 기울인 A자 틀의 아래 모서리가 그룹 원점보다 7mm 높다.
+    const y=G.standingHeight?.(b.x,b.z);
+    if(Number.isFinite(y)){b.obj.position.y=y-.007;b.obj.userData.__pfDone=1;}
+  }
+}
 menuRefresh();setInterval(()=>{try{menuRefresh();
   // 거리 숨김
   const c=camPos();for(const b of boards)if(b.obj)b.obj.visible=Math.hypot(c.x-b.x,c.z-b.z)<140;}catch(e){}},2000);
