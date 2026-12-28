@@ -234,7 +234,9 @@ API.prepareCourts=D=>{
     if(!clusters.has(p.cluster))clusters.set(p.cluster,[]);
     clusters.get(p.cluster).push(p);
   }
-  const patches=[],cells=new Map();
+  const patches=[],rows=new Uint32Array(D.hm.n),hits=[];
+  // 운동장이 있는 행만 연속으로 보관한다. 행과 구역 번호 0은 빈 땅이다.
+  let size=1;
   const [x0,z0,x1,z1]=D.bounds,n=D.hm.n,cw=(x1-x0)/(n-1),ch=(z1-z0)/(n-1);
   for(const [id,pads] of clusters){
     const outlines=pads.map(p=>{
@@ -274,14 +276,23 @@ API.prepareCourts=D=>{
     },true);
     for(let j=Math.floor((bounds[1]-16-z0)/ch);j<Math.ceil((bounds[3]+16-z0)/ch);j++)
       for(let i=Math.floor((bounds[0]-16-x0)/cw);i<Math.ceil((bounds[2]+16-x0)/cw);i++)
-        if(patch.ownsCell(i,j))cells.set(j*n+i,patch);
+        if(patch.ownsCell(i,j)){
+          if(!rows[j]){rows[j]=size;size+=n;}
+          hits.push(rows[j]+i,patches.length+1);
+        }
     patches.push(patch);
   }
+  const cells=new (patches.length<256?Uint8Array:Uint16Array)(size);
+  for(let k=0;k<hits.length;k+=2)cells[hits[k]]=hits[k+1];
   API.courts={
     mount(ground,raw,base){for(const p of patches)p.mount(ground,raw,base);},
     resample(raw){for(const p of patches)p.resample(raw);},
-    ownsCell(i,j){return cells.has(j*n+i);},
-    heightAt(x,z){return cells.get(Math.floor((z-z0)/ch)*n+Math.floor((x-x0)/cw))?.heightAt?.(x,z);}
+    ownsCell(i,j){return !!(rows[j]&&i>=0&&i<n&&cells[rows[j]+i]);},
+    heightAt(x,z){
+      const offset=rows[Math.floor((z-z0)/ch)];if(!offset)return;
+      const i=Math.floor((x-x0)/cw);if(i<0||i>=n)return;
+      const id=cells[offset+i];if(id)return patches[id-1].heightAt?.(x,z);
+    }
   };
 };
 
