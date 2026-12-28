@@ -3599,7 +3599,7 @@ if(MODE!=="nograph"&&G.ADJ&&G.NODES){const N=G.NODES,ADJ=G.ADJ,hAt=G.hAt;const K
   gStat={nodes:nn,corners:nc,crossLinks:nx,footLinks:nf,penalized:pen,movedSidewalkNodes:moved};}
 
 /* ── API ── */
-API.isRoad=(x,z,majorOnly)=>!!(ras(x,z)&(majorOnly?2:1))&&!(ras(x,z)&4);
+API.isRoad=(x,z,majorOnly)=>{const bit=majorOnly?2:1;return (ras(x,z)&(bit|4))===bit;};
 API.isSidewalk=(x,z)=>!!(ras(x,z)&4);
 API.isCrosswalk=(x,z)=>!!(ras(x,z)&8);
 API.trafficCalming=()=>Array.from(bumps,([c,features])=>features.map(b=>({id:b.id,type:b.type,x:at(c,b.s).x,z:at(c,b.s).z}))).flat();
