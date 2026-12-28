@@ -48,4 +48,19 @@ function draw(f,o){
   }
   console.log("temporary visibility and slot allocations",bytes,"bytes",visits.length,"families");
   assert(bytes<30000,"small families must not allocate a separate large visibility list");
+  // resize() in index.html can change the horizontal field of view without
+  // changing camera movement, vertical field of view or the family revision.
+  const s=w.Kit.stage(renderer,new T.Scene(),{low:true}),f=await s.load("cars");
+  const parked=s.batch("cars");
+  for(const x of [0,16,-16])parked.put("car-mid",x,0,-24,{far:160});
+  for(const [width,height,n] of [[360,740,1],[740,360,3],[360,740,1]]){
+    c.aspect=width/height;c.updateProjectionMatrix();
+    const first=draw(f,f.main),shadow=draw(f,f.shade);
+    f.stamp++;
+    assert.deepEqual(first,draw(f,f.main),"stale view after resize "+width);
+    assert.deepEqual(shadow,draw(f,f.shade),"stale shadow after resize "+width);
+    assert.equal(first.length,n);
+    console.log("PASS",width,height,first.length,shadow.length);
+  }
+  parked.remove();s.dispose();
 })().catch(e=>{console.error(e);process.exitCode=1;});

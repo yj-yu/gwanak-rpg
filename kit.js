@@ -338,8 +338,8 @@ class Family{
   list(r,cam,o,shadow){
     this.flush(r);if(!shadow)this.stage.U.uKitT.value=performance.now()/1000%3600;const e=cam.matrixWorld.elements,px=e[12],py=e[13],pz=e[14];_dir.set(e[8],e[9],e[10]);
     const pe=cam.projectionMatrix.elements,zoom=pe[5],keep=shadow?1.5:.35;
-    if(o.stamp===this.stamp&&o.zoom===zoom&&o.pos.distanceToSquared(_v.set(px,py,pz))<keep*keep&&o.dir.dot(_dir)>.99985)return;
-    o.stamp=this.stamp;o.zoom=zoom;o.pos.set(px,py,pz);o.dir.copy(_dir);
+    if(o.stamp===this.stamp&&o.zoom===zoom&&o.sx===pe[0]&&o.pos.distanceToSquared(_v.set(px,py,pz))<keep*keep&&o.dir.dot(_dir)>.99985)return;
+    o.stamp=this.stamp;o.zoom=zoom;o.sx=pe[0];o.pos.set(px,py,pz);o.dir.copy(_dir);
     _m.copy(cam.projectionMatrix);const me=_m.elements,k=cam.isPerspectiveCamera?.955:.97;for(const j of [0,4,8,12,1,5,9,13])me[j]*=k;
     _m.multiply(cam.matrixWorldInverse);const M=_m.elements;let np=0;
     for(const [s,a] of [[1,0],[-1,0],[1,1],[-1,1],[1,2],[-1,2]]){const A=M[3]+s*M[a],B=M[7]+s*M[4+a],C=M[11]+s*M[8+a],D=M[15]+s*M[12+a],l=Math.hypot(A,B,C)||1;_p[np++]=A/l;_p[np++]=B/l;_p[np++]=C/l;_p[np++]=D/l;}
