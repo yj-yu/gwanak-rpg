@@ -293,7 +293,6 @@ const G_={
  pergola:()=>{const p=[];for(const [x,z] of [[-1.9,-1.3],[1.9,-1.3],[-1.9,1.3],[1.9,1.3]])p.push(box("#7a5236",x,1.25,z,0.18,2.5,0.18));
    p.push(box("#7a5236",0,2.5,-1.3,4.6,0.16,0.14),box("#7a5236",0,2.5,1.3,4.6,0.16,0.14));for(let i=0;i<8;i++)p.push(box("#8a6040",-2.0+i*0.57,2.62,0,0.08,0.1,3.2));
    for(const z of [-0.85,0.85]){for(let i=0;i<3;i++)p.push(box(WOOD,0,0.45,z-0.12+i*0.12,2.4,0.04,0.1));p.push(box("#5a4433",-1.0,0.22,z,0.1,0.44,0.36),box("#5a4433",1.0,0.22,z,0.1,0.44,0.36));}return merge(p);},
- pergolaBase:()=>merge([box("#b9b2a5",0,0.03,0,4.4,0.08,3.2)]),
  // 자연대, 농생대
  tunnel:()=>{const p=[];for(let i=0;i<=6;i++){const z=-3.6+i*1.2;p.push(tor("#e8ecef",0,0,z,1.9,0.035,0,0,0,Math.PI));}
    p.push(box("#e8ecef",0,1.9,0,0.05,0.05,7.2),box("#4b3b2e",0,0.03,0,3.6,0.06,7.2));for(const x of [-0.9,0.9])p.push(box("#5c4333",x,0.14,0,0.8,0.22,6.6));
@@ -325,7 +324,7 @@ const G_={
  // 경영, 사회대
  rack6:()=>{const p=[box("#6b7378",0,0.02,0,4.2,0.04,0.3)];const C=["#2e86de","#222","#e74c3c","#27ae60","#f1f1f1","#8e44ad"];for(let i=0;i<6;i++){const x=(i-2.5)*0.7;p.push(tor("#9aa3ad",x,0,0,0.38,0.03,0,Math.PI/2,0,Math.PI));}
    return merge(p);},
- cafeDeck:()=>{const p=[box("#a47b55",0,0.06,0,6.2,0.2,4.2)];for(let i=0;i<10;i++)p.push(box("#8c6544",-3.0+i*0.67,0.165,0,0.02,0.01,4.2));return merge(p);},
+ cafeDeck:()=>{const p=[];for(let i=0;i<10;i++)p.push(box("#8c6544",-3.0+i*0.67,0.165,0,0.02,0.01,4.2));return merge(p);},
  cafe:()=>{const p=[];
    for(const [x,z] of [[-1.8,-0.6],[0.2,0.6],[2.0,-0.7]]){p.push(cyl("#3a3f44",x,0.4,z,0.04,0.75),cyl("#eae4d8",x,0.78,z,0.42,0.04),cyl("#3a3f44",x,0.18,z,0.2,0.03));
      for(const s of [-1,1])p.push(box("#3a3f44",x+s*0.6,0.45,z,0.4,0.04,0.4),box("#3a3f44",x+s*0.78,0.7,z,0.04,0.5,0.4),box("#3a3f44",x+s*0.6,0.22,z,0.36,0.44,0.03));
@@ -394,7 +393,7 @@ const ITEM={// r 반경, bp 건물 거리, w 작은 소품 층(sm), f(z,x,y,zz,y
  azalea:{r:0.85,f:(z,x,y,zz,yaw)=>z.fl.push(["azalea",x,y-0.05,zz,yaw,z.fl.length%4])},
  fors:{r:1.0,f:(z,x,y,zz,yaw)=>z.fl.push(["fors",x,y-0.03,zz,yaw,z.fl.length%3])},
  cherry:{r:1.3,bp:2.8,f:(z,x,y,zz,yaw)=>{if(window.Survey?.cut("tree",x,zz))return;bake(z.st,proto("trunk",G_.trunk),x,y-0.05,zz,yaw);z.fl.push(["cherry",x,y-0.05,zz,yaw,z.fl.length%4]);}},
- pergola:{r:2.8,f:(z,x,y,zz,yaw)=>{bake(z.base||z.st,proto("pergolaBase",G_.pergolaBase),x,y-0.03,zz,yaw);bake(z.st,proto("pergola",G_.pergola),x,y-0.03,zz,yaw);z.fl.push(["wist",x,y-0.03,zz,yaw,0]);}},
+ pergola:{r:2.8,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("pergola",G_.pergola),x,y-0.03,zz,yaw);z.fl.push(["wist",x,y-0.03,zz,yaw,0]);}},
  tunnel:{r:4.0,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("tunnel",G_.tunnel),x,y-0.02,zz,yaw);bake(z.gl,proto("tunnelSkin",G_.tunnelSkin),x,y-0.02,zz,yaw);}},
  plot:{r:2.9,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("plotBase",G_.plotBase),x,y-0.03,zz,yaw);z.fl.push(["plot",x,y-0.03,zz,yaw,z.fl.length%2]);quad(z,C_SMALL("plot","실험 텃밭","작물 시험 중, 밟지 마세요","#ffffff","#2f5d2a"),x,y,zz,yaw,0,0.75,2.56,0.9,0.34);
    bake(z.st,proto("plotSign",()=>merge([box("#a68a62",-0.35,0.4,2.55,0.05,0.8,0.05),box("#a68a62",0.35,0.4,2.55,0.05,0.8,0.05),box(WHITE,0,0.75,2.54,0.96,0.4,0.02)])),x,y-0.03,zz,yaw);}},
@@ -429,7 +428,21 @@ function take(pool,r,o){if(!pool.length)return null;pool.i=pool.i||0;const lim=M
   if(ok(s.x,s.z,r,o)){s.used=1;claim(s.x,s.z,r);return s;}}return null;}
 /* 건물 앞 물건은 kit-yard.js 가 블렌더 부품으로 바꿔 끼운다. 자리는 at 에 적고 옛 모양은 구역마다 따로 묶었다가 그때 hide() 로 치운다(부품을 못 받으면 그대로) */
 const YARD=API.yard={names:new Set(["vend","recyc","bike","board","bench","rack6","pergola","cafe"]),at:[],hide(){for(const z of ZONES)for(const k of ["mYd","mYs"]){const m=z[k];if(m){m.visible=false;m.removeFromParent();m.geometry.dispose();z[k]=null;}}}};
+// These decks outlive the furniture swap. Fit the original box to both
+// sides of the grade and pass its upper surface to both sets of furniture.
+function terrace(z,x,y,v,yaw,w,d,r,color){
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  let lo=y-r,hi=y+r;
+  for(let i=-6;i<=6;i++)for(let j=-4;j<=4;j++){
+    const a=i*w/6,b=j*d/4,h=groundY(x+c*a+s*b,v+c*b-s*a);
+    lo=Math.min(lo,h-.025);hi=Math.max(hi,h+.025);
+  }
+  z.st.push(box(color,x,(lo+hi)/2,v,2*w,hi-lo,2*d,0,yaw));
+  return hi-r;
+}
 function lay(z,kind,x,y,zz,yaw,i){const f=ITEM[kind].f;if(!YARD.names.has(kind))return f(z,x,y,zz,yaw,i);
+  if(kind==="pergola")y=terrace(z,x,y,zz,yaw,2.2,1.6,.04,"#b9b2a5");
+  if(kind==="cafe")y=terrace(z,x,y,zz,yaw,3.1,2.1,.1,"#a47b55");
   YARD.at.push([kind,x,y,zz,yaw,i]);const {st,sm,sg}=z;z.base=st;z.st=z.sm=z.yd;z.sg=z.ys;f(z,x,y,zz,yaw,i);z.st=st;z.sm=sm;z.sg=sg;z.base=null;}
 function placeItem(z,P,kind,n,mode){const it=ITEM[kind];if(!it)return 0;let got=0;z.want[kind]=(z.want[kind]||0)+n;
   if(z.anchor&&z.anchor[kind]){const b=G.BYDONG.get(z.anchor[kind]);if(b){const d=b.door!=null&&G.NODES[b.door]?G.NODES[b.door]:b.c;const near=P.open.concat(P.wall).filter(s=>!s.used&&Math.hypot(s.x-d[0],s.z-d[1])<45).sort((a,c)=>Math.hypot(a.x-d[0],a.z-d[1])-Math.hypot(c.x-d[0],c.z-d[1]));

@@ -305,7 +305,7 @@ function* swapReal(){
 }
 const ZONE={
   vend:[.6,(x,z,a,i)=>SET.vend(x,z,a,{k:i%2?"vend-can":"vend-coffee"})],recyc:[1,(x,z,a)=>SET.sort(x,z,a,{n:4})],bench:[.9,(x,z,a)=>SET.bench(x,z,a)],board:[1.2,(x,z,a)=>SET.board(x,z,a,{L:2.4})],
-  bike:[.6,(x,z,a,i)=>SET.bikes(x,z,a+PI/2,{n:i%2?2:1})],rack6:[1.9,(x,z,a)=>rack(x,z,a+PI,{n:5,fill:.7})],pergola:[2.6,(x,z,a)=>SET.pergola(x,z,a)],
+  bike:[.6,(x,z,a,i)=>SET.bikes(x,z,a+PI/2,{n:i%2?2:1})],rack6:[1.9,(x,z,a)=>rack(x,z,a+PI,{n:5,fill:.7})],pergola:[2.6,(x,z,a,i,y)=>SET.pergola(x,z,a,{y:y+.04})],
   cafe:[3.6,(x,z,a,i,y)=>{const at=loc(x,z,a),Y=y+.1;[[-1.9,-.5],[.1,.7],[2,-.5]].forEach(([u,v],k)=>{const [p,q]=at(u,v);SET.table(p,q,a+k,{y:Y,n:k%2?2:3,shade:k%2?0:1,c:0xd9ceb6});});for(const [u,v,b,L] of [[-2.85,-1.45,PI/2,1],[2.85,-1.45,PI/2,1],[0,-1.8,0,2.4]]){const [p,q]=at(u,v);planter(p,Y,q,a+b,"mobile","ball",{L});}const [p,q]=at(2.6,1.75);put("sign-aboard",p,Y,q,{yaw:a-.2});}]
 };
 function* swapZone(){const Q=window.ZoneAssets?.yard;if(!Q?.at.length)return;for(const [k,x,y,z,a,i] of Q.at){yield;const d=ZONE[k],s=seat(x,z,d[0],{raw:k==="cafe"||k==="pergola"});if(s)d[1](s[0],s[1],a,i,y);}flip(()=>Q.hide());done("zone",Q.at.length);}
