@@ -30,9 +30,22 @@ function session(reply) {
 }
 
 function fingerprint(terrain) {
-  const geometryWorld = {D:{bounds:[-1500,-1500,1500,1500]}, BASE:40, scene:new THREE.Scene(),
+  const geometryWorld = {D:{bounds:require("../campus.json").bounds}, BASE:40, scene:new THREE.Scene(),
     renderer:{capabilities:{getMaxAnisotropy:()=>8}}};
   const mesh = terrain.mount(geometryWorld);
+  const {position,uv}=mesh.geometry.attributes;
+  const [w,n,e,s]=geometryWorld.D.bounds,r=8320;
+  assert.equal(uv.count,position.count);
+  let maxPx=0;
+  for(let i=0;i<uv.count;i++){
+    const u=Math.fround((position.getX(i)-w+r)/(e-w+2*r));
+    const v=Math.fround((s+r-position.getZ(i))/(s-n+2*r));
+    maxPx=Math.max(maxPx,1792*Math.abs(uv.getX(i)-u),1870*Math.abs(uv.getY(i)-v));
+  }
+  console.log("shared terrain UV bytes, max drift on the 1792 x 1870 map",uv.array.byteLength,maxPx);
+  assert(maxPx<.015);
+  assert.equal(uv.array.byteLength,position.count*4);
+  assert(uv.normalized);
   const fine=mesh.getObjectsByProperty("name","gwanak-walkable-slope");
   const coarse=mesh.getObjectsByProperty("name","gwanak-distant-slope");
   const batches=mesh.getObjectsByProperty("name","gwanak-distant-slope-batch");

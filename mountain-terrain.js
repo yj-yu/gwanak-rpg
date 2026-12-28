@@ -611,13 +611,15 @@ vec3 ecFloor(vec2 p,vec3 eco){
     // Saved ridge destinations are selected from the original campus elevation grid.
     if(originalCampusHeights) api.checkpointHeight=(x,z)=>campusHeight(x,z,originalCampusHeights);
     const [w,n,e,s]=G.D.bounds, imageRadius=8320;
-    const geometry=new T.BufferGeometry(), uv=new Float32Array(positions.length/3*2);
-    for(let i=0;i<uv.length/2;i++) {
-      uv[2*i]=(positions[3*i]-w+imageRadius)/(e-w+2*imageRadius);
-      uv[2*i+1]=(s+imageRadius-positions[3*i+2])/(s-n+2*imageRadius);
+    const geometry=new T.BufferGeometry(), uv=new T.Uint16BufferAttribute(positions.length/3*2,2,true);
+    const du=65535/(e-w+2*imageRadius),dv=65535/(s-n+2*imageRadius);
+    const pack=v=>Math.max(0,Math.min(65535,v+.5));
+    for(let i=0;i<uv.count;i++) {
+      uv.array[2*i]=pack((positions[3*i]-w+imageRadius)*du);
+      uv.array[2*i+1]=pack((s+imageRadius-positions[3*i+2])*dv);
     }
     geometry.setAttribute("position",new T.BufferAttribute(positions,3));
-    geometry.setAttribute("uv",new T.BufferAttribute(uv,2));
+    geometry.setAttribute("uv",uv);
     geometry.setIndex(new T.BufferAttribute(indices,1));
     geometry.computeVertexNormals();
     ecology.uniforms.gwEcoMap.value.set(bounds[0],bounds[3],1/(bounds[2]-bounds[0]),1/(bounds[3]-bounds[1]));
