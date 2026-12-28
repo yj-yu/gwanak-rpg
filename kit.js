@@ -195,9 +195,14 @@ reflectedLight.indirectSpecular*=clamp(pow(saturate(dot(geometryNormal,geometryV
 /* ───────── 묶음 받기 ───────── */
 async function unzip(buf){
   const h=new Uint8Array(buf,0,2);if(h[0]!==0x1f||h[1]!==0x8b)return buf;
-  if(window.DecompressionStream)return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  // The reader owns buf. Let the decoder consume that buffer directly.
+  if(window.DecompressionStream){
+    const input=new ReadableStream({start(c){c.enqueue(new Uint8Array(buf));c.close();}});
+    return new Response(input.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  }
   if(!window.pako)await new Promise((ok,no)=>{const s=document.createElement("script");s.src=new URL("vendor/pako-inflate.min.js",SRC).href;s.onload=ok;s.onerror=no;document.head.appendChild(s);});
-  const o=pako.ungzip?pako.ungzip(new Uint8Array(buf)):pako.inflate(new Uint8Array(buf));return o.buffer.slice(o.byteOffset,o.byteOffset+o.byteLength);
+  const o=pako.ungzip?pako.ungzip(new Uint8Array(buf)):pako.inflate(new Uint8Array(buf));
+  return !o.byteOffset&&o.byteLength===o.buffer.byteLength?o.buffer:o.buffer.slice(o.byteOffset,o.byteOffset+o.byteLength);
 }
 function parse(buf){
   const dv=new DataView(buf);if(dv.getUint32(0,true)!==0x3154494b)throw new Error("Kit: 머리가 다름");
