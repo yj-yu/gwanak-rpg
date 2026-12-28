@@ -112,6 +112,19 @@ function box(f,id){
   }
   checkLine(east310.trees.filter(([sp,x,z])=>sp==="cherry"&&x>29&&x<44&&z>=1446&&z<=1470).map(t=>t.slice(1,3)),"310 row",.40);
   check("z12","street-more","lamp-disc",5);
+  // The vent lid and both canopy feet at dorm 924 must stay clear of
+  // the service lane, even if their centre is already off the asphalt.
+  const [[rx,rz]]=check("z16","yard-ride","rack-roof",1);
+  const [,vx,vz,yaw]=read("src/z16").props.find(p=>p[0]==="vent");
+  assert(read("z16").props.some(([id,x,z,a])=>id===5&&x===Math.round(vx*10)&&z===Math.round(vz*10)&&a===yaw));
+  const a=yaw*Math.PI/180,dx=.95*Math.cos(a),dz=.95*Math.sin(a);
+  checkLine([[vx-dx,vz-dz],[vx+dx,vz+dz]],"924 vent",.75);
+  if(Math.hypot(rx/10-vx,rz/10-vz)<3.3)errors.push("924 vent blocks canopy");
+  for(const [x,z] of [[rx/10,rz/10],[vx,vz]]){
+    if(w.__g.buildingAt(x,z,1.9)||R.blocked(x,z,.35))errors.push("924 fixture on road or building");
+    if(Math.hypot(x-727.5,z+165)>5)errors.push("924 fixture left the forecourt");
+  }
+
   check("z13","street-more","lamp-bell",4);
   // The surveyed road mask does not include the parallel bays at 138.
   // Sample the physical fixtures and both tree trunks against the rendered lot.
