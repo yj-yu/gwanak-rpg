@@ -92,8 +92,20 @@ function depthFor(tex,form){
   d.onBeforeCompile=sh=>{sh.uniforms.sbTex=tex;sh.vertexShader=intoVertex(sh.vertexShader,form);};d.customProgramCacheKey=()=>"sbdepth2"+form;return d;
 }
 const _s=new T.Sphere(),_v=new T.Vector3(),_m=new T.Matrix4(),_n=new T.Matrix3(),_P=new Float64Array(24);
-function planes(cam){_m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);const M=_m.elements;let np=0;
-  for(const [s,a] of [[1,0],[-1,0],[1,1],[-1,1],[1,2],[-1,2]]){const A=M[3]+s*M[a],B=M[7]+s*M[4+a],C=M[11]+s*M[8+a],D=M[15]+s*M[12+a],l=Math.hypot(A,B,C)||1;_P[np++]=A/l;_P[np++]=B/l;_P[np++]=C/l;_P[np++]=D/l;}}
+// Shadow and view passes can mutate the same camera. Compare matrix values.
+let projection,view;
+function planes(cam){
+  if(projection?.equals(cam.projectionMatrix)&&view.equals(cam.matrixWorldInverse))return;
+  (projection??=new T.Matrix4()).copy(cam.projectionMatrix);
+  (view??=new T.Matrix4()).copy(cam.matrixWorldInverse);
+  const M=_m.multiplyMatrices(projection,view).elements;let np=0;
+  for(let i=0;i<6;i++){
+    const a=i>>1,s=i&1?-1:1;
+    const A=M[3]+s*M[a],B=M[7]+s*M[4+a],C=M[11]+s*M[8+a],D=M[15]+s*M[12+a],l=Math.hypot(A,B,C)||1;
+    _P[np++]=A/l;_P[np++]=B/l;_P[np++]=C/l;_P[np++]=D/l;
+  }
+}
+const byDistance=(a,b)=>a.d-b.d;
 class BatchMesh extends T.Mesh{
   constructor(g){super(g.geo,g.mat);this.g=g;this.name="static-batch";this.frustumCulled=false;this.matrixAutoUpdate=false;this.castShadow=g.items.some(i=>i.r.o.castShadow);this.receiveShadow=g.receive;this.renderOrder=g.order0-(g.src.transparent?.25:0);this.customDepthMaterial=g.depth;this.layers=new OnlyView();this.userData.__pfDone=1;}
   raycast(){}
@@ -254,7 +266,18 @@ class Group{
     L.n=n;L.tri=tri;
   }
   draw(L){if(!L.n)return;const i=R.info.render;if(MD){MD.multiDrawElementsWEBGL(gl.TRIANGLES,L.c,0,this.itype,L.s,0,L.n);i.calls++;}else{for(let k=0;k<L.n;k++)gl.drawElements(gl.TRIANGLES,L.c[k],this.itype,L.s[k]);i.calls+=L.n;}i.triangles+=L.tri;}
-  sort(x,z){if(this.items.length<3)return;for(const it of this.items)it.d=Math.hypot(it.r.ball.x-x,it.r.ball.z-z)-it.r.ball.r;this.order=this.items.slice().sort((a,b)=>a.d-b.d);}
+  sort(x,z){
+    const I=this.items;
+    if(I.length<3){this.order=null;return;}
+    const o=this.order??=[];
+    o.length=I.length;
+    // Start from upload order so equal distances keep the same tie break.
+    for(let i=0;i<I.length;i++){
+      const it=o[i]=I[i],s=it.r.ball;
+      it.d=Math.hypot(s.x-x,s.z-z)-s.r;
+    }
+    o.sort(byDistance);
+  }
   drop(){root.remove(this.mesh);this.geo?.dispose();for(const b of this.bufs||[])gl.deleteBuffer(b);this.tex?.dispose();this.depth?.dispose();
     // A variant has its own renderer listeners, but can inherit a custom
     // disposer that also destroys the source material's shared textures.
