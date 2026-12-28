@@ -16,7 +16,8 @@ const build=Function("THREE","groundY",`
     labels.length=0;const a={st:[],sm:[],fl:[]};
     lay(a,kind,x,groundY(x,z),z,yaw,0);
     const list=a.st.concat(a.sm);
-    return {list,plants:a.fl,labels:labels.slice(),g:mergeBaked(list)};
+    const g=mergeBaked(list);
+    return {list,plants:a.fl,labels:labels.slice(),g:g.index?g.toNonIndexed():g};
   };
 `);
 for(const slope of [0,.17,-.18]){

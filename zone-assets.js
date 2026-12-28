@@ -150,29 +150,65 @@ const M4=new T.Matrix4(),Q=new T.Quaternion(),UP=new T.Vector3(0,1,0),V3=new T.V
 // loose geometry (the statue plinth) belongs to this list and needs disposal.
 function bake(list,geo,x,y,z,yaw,s){const p={geo,x,y,z,yaw:yaw||0,s:s||1};list.push(p);return p;}
 const normalMatrix=new T.Matrix3();
+// Store each prototype corner once when position, normal and paint match.
+// A bucket miss only costs an extra vertex. Compare the exact Float32 bits.
+const layouts=new WeakMap(),recent=new Uint32Array(2048);
+const floatBits=a=>new Int32Array(a.buffer,a.byteOffset,a.length);
+const equal3=(a,i,j)=>a[i]===a[j]&&a[i+1]===a[j+1]&&a[i+2]===a[j+2];
+function layout(geo){
+  let plan=layouts.get(geo);if(plan)return plan;
+  const a=geo.attributes,p=a.position.array,n=a.normal.array;
+  const pos=floatBits(p),nor=floatBits(n),col=floatBits(a.color.array),size=a.position.count;
+  const Type=size<=65535?Uint16Array:Uint32Array,id=new Type(size),first=new Type(size);
+  let count=0;recent.fill(0);
+  // Spread nearby positions and face directions over a small scratch table.
+  for(let i=0,j=0;i<size;i++,j+=3){
+    const h=(p[j]*7491+p[j+1]*3109+p[j+2]*2137+n[j]*611+n[j+1]*379+n[j+2]*557)&2047;
+    const k=recent[h]-1;recent[h]=i+1;
+    if(k>=0&&equal3(pos,j,k*3)&&equal3(nor,j,k*3)&&equal3(col,j,k*3))id[i]=id[k];
+    else{first[count]=i;id[i]=count++;}
+  }
+  plan={id,first,count};layouts.set(geo,plan);return plan;
+}
 function mergeBaked(list){
-  let size=0;
-  for(const p of list)size+=(p.geo||p).attributes.position.array.length;
-  const pos=new Float32Array(size),nor=new Float32Array(size),col=new Float32Array(size);
-  let start=0;
+  let raw=0,unique=0;
   for(const p of list){
-    const a=(p.geo||p).attributes,end=start+a.position.array.length;
-    col.set(a.color.array,start);
+    const n=(p.geo||p).attributes.position.count;
+    raw+=n;unique+=p.geo?layout(p.geo).count:n;
+  }
+  const Type=unique<=65535?Uint16Array:Uint32Array;
+  // Three Float32 triples per vertex. Keep flat geometry if indexing would cost more.
+  const index=(raw-unique)*36>raw*Type.BYTES_PER_ELEMENT?new Type(raw):null;
+  const size=3*(index?unique:raw);
+  const pos=new Float32Array(size),nor=new Float32Array(size),col=new Float32Array(size);
+  let start=0,cursor=0;
+  for(const p of list){
+    const a=(p.geo||p).attributes,plan=index&&p.geo?layout(p.geo):null;
+    const end=start+3*(plan?plan.count:a.position.count);
+    if(index){
+      const base=start/3;
+      if(plan)for(let i=0;i<plan.id.length;i++)index[cursor++]=base+plan.id[i];
+      else for(let i=0;i<a.position.count;i++)index[cursor++]=base+i;
+    }
     if(p.geo){
       M4.compose(V3.set(p.x,p.y,p.z),Q.setFromAxisAngle(UP,p.yaw),S3.setScalar(p.s));
       normalMatrix.getNormalMatrix(M4);
-      for(let i=0,k=start;k<end;i++,k+=3){
-        V3.fromBufferAttribute(a.position,i).applyMatrix4(M4).toArray(pos,k);
-        V3.fromBufferAttribute(a.normal,i).applyNormalMatrix(normalMatrix).toArray(nor,k);
+      const color=a.color.array,point=a.position.array,normal=a.normal.array;
+      for(let j=0,k=start;k<end;j++,k+=3){
+        const i=plan?plan.first[j]:j,t=i*3;
+        col[k]=color[t];col[k+1]=color[t+1];col[k+2]=color[t+2];
+        V3.fromArray(point,t).applyMatrix4(M4).toArray(pos,k);
+        V3.fromArray(normal,t).applyNormalMatrix(normalMatrix).toArray(nor,k);
       }
       // Extend vertical sides only in the final buffer, never on a shared prototype.
       if(p.foot!=null)for(let k=start+1;k<end;k+=3)if(pos[k]<p.y+.0001&&pos[k]>p.foot)pos[k]=p.foot;
     }else{
-      pos.set(a.position.array,start);nor.set(a.normal.array,start);p.dispose();
+      col.set(a.color.array,start);pos.set(a.position.array,start);nor.set(a.normal.array,start);p.dispose();
     }
     start=end;
   }
   const g=new T.BufferGeometry();
+  if(index)g.setIndex(new T.BufferAttribute(index,1));
   g.setAttribute("position",new T.BufferAttribute(pos,3));
   g.setAttribute("normal",new T.BufferAttribute(nor,3));
   g.setAttribute("color",new T.BufferAttribute(col,3));
