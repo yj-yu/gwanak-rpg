@@ -2388,7 +2388,8 @@ function cafeteriaTerrace(A,c){
     }
   }
   if(window.WoodlandTrees){
-    const trees=[[half+2.2,5.3,7.8],[half+3.4,9.5,9.4],[half+6.3,6.8,8.4],[-half-2.9,6.1,7.8]];
+    // Plant at the foot of each bank, clear of the service lane on both sides.
+    const trees=[[half+2.2,12.1,7.8],[half+3.4,9.5,9.4],[half+6.3,10.7,8.4],[-half-2.9,9.1,7.8]];
     const grove=WoodlandTrees.instances("pine",trees.map(([x,z,height])=>{
       const p=at(x,z);return {x:p[0],z:p[1],y:street(p)-.08,height,width:height*.57,color:0xb1bf95};
     }));
