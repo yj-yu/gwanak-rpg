@@ -187,12 +187,41 @@ function box(f,id){
   // the final batch insert, so the chosen ground and sign offsets are real.
   const script=fs.readFileSync(require.resolve("../campus-dressing.js"),"utf8");
   const fixtures=[],bins=new Map(),cell=(x,z)=>x*4096+z,scale=8;
+  // Read the two caps from the actual packed solids in the local frame
+  // of the board or seat. The support points include each load-bearing edge.
+  const Bag=new Function("_c",script.slice(script.indexOf("class Bag{"),script.indexOf("const frame="))+";return Bag;")(new w.THREE.Color());
+  const pads=new Map();
+  function addSolid(x,z,bag){pads.set(x+","+z,bag.pack());}
+  function padTop({p,n},id,x,z,yaw){
+    const c=Math.cos(yaw),s=Math.sin(yaw),tops=[[],[]];
+    const [leg,half,z0,z1]=id==="bench-back"?[.65,.036,-.295,.291]:id==="board-big"?[1,.03,-.50,.42]:[.70,.08,-.08,.08];
+    const top=Math.max(...p.filter((_,i)=>i%3===1)),bottom=Math.min(...p.filter((_,i)=>i%3===1));
+    for(let i=0;i<p.length;i+=3)if(n[i+1]>100){
+      const X=p[i],Z=p[i+2],u=(X-x)*c-(Z-z)*s,v=(X-x)*s+(Z-z)*c;
+      tops[+(u>0)].push([Math.abs(u),v]);
+      assert.equal(p[i+1],top);
+      const ground=R.groundHeight(X,Z);
+      assert(ground>bottom&&top>=ground-.001&&top-ground<.19,id+" unsupported foot at "+X+","+Z);
+      assert(!R.isRoad(X,Z)&&!R.isSidewalk(X,Z)&&!R.isParkingApron(X,Z)&&!R.isCrosswalk(X,Z)&&!w.__g.buildingAt(X,Z,.1));
+    }
+    for(const side of tops){
+      assert.equal(side.length,4);
+      const U=side.map(q=>q[0]),V=side.map(q=>q[1]);
+      assert(Math.min(...U)<leg-half&&Math.max(...U)>leg+half&&Math.min(...V)<z0&&Math.max(...V)>z1,id+" short cap");
+    }
+    return top;
+  }
   const batch={put(id,x,y,z,o){
     const plate=/^sign-(back|nopark|noentry)$/.test(id);
     assert.equal(!!o.wall,plate,id+" plate");
     const base=y-(plate?2.25:id==="gate-arm" ? .92 : 0);
     const v={id,x,z,base,floor:R.groundHeight(x,z)};
-    if(id==="sign-bldg"){
+    const supports=pads.get(x+","+z);
+    if(supports){
+      const top=padTop(supports,id,x,z,o.yaw);
+      assert(Math.abs(base-top)<.0001,id+" detached from the two caps");
+      v.floor=Math.max(v.floor,top);
+    }else if(id==="sign-bldg"){
       // Both 16 cm footplates need support, including the actual yaw jitter.
       const c=Math.cos(o.yaw),s=Math.sin(o.yaw),k=o.s||1;
       let gap=0,blocked=false;
@@ -225,10 +254,10 @@ function box(f,id){
     bins.get(key).push(v);
     fixtures.push(v);
   }};
-  const place=new Function("R","Kit","sy",
+  const place=new Function("R","Kit","sy","Bag","addSolid",
     "const KP=[],gen=0,cnt=()=>{};"+
     script.slice(script.indexOf("function* place("),script.indexOf("\n",script.indexOf("const PLATE=")))+
-    "\nreturn place;")(R,{batch:()=>batch},R.surfaceH);
+    "\nreturn place;")(R,{batch:()=>batch},R.surfaceH,Bag,addSolid);
   for(const zone of read("index").zones){
     const data=read(zone.id),src=read("src/"+zone.id);
     for(const [family,group] of Object.entries(data.kit||{})){
@@ -248,7 +277,8 @@ function box(f,id){
     }
   }
   assert.equal(fixtures.filter(o=>o.id==="stop-timber").length,1);
-  assert.equal(fixtures.filter(o=>o.id==="sign-bldg").length,2);
+  assert.equal(fixtures.filter(o=>o.id==="sign-bldg").length,4);
+  assert.equal(pads.size,4,"pairs of sloped footings");
   const verge=fixtures.filter(o=>o.z>100&&o.z<115&&o.x>600&&o.x<615&&(o.id==="board-mid"||o.id==="lamp-6m"));
   assert.equal(verge.length,2);
   assert(Math.abs(Math.hypot(verge[0].x-verge[1].x,verge[0].z-verge[1].z)-Math.hypot(.6,1.3))<1e-6);

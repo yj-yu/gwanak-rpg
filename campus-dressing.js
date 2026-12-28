@@ -508,8 +508,22 @@ function* place(fam,f,list,my){const B=Kit.batch(fam);let n=0;KP.push(B);
     for(const [X,Z,yaw,s,c,foot] of list[id]){const x=X/10,z=Z/10,h=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1,k=s?s/100:1,o={yaw:Math.PI-yaw*Math.PI/180+(ROW.test(id)?0:(h-.5)*.03),age:.2+h*.45,keep:1};
       // 늘어나는 부품은 크기를 m 로 받으므로 원래 크기에 배율을 곱한다. 표지판 판은 기둥 위 높이에 단다
       if(p.mode)o.size=id==="sign-post"?[.1,2.6*k,1]:p.mode===1?[W*k,1,1]:p.mode===2?[W*k,H*k,1]:[W*k,H*k,D*k];else if(s)o.s=k;if(c!=null&&c>=0)o.c=c;
-      const base=foot&&R?.fixtureH?R.fixtureH(x,z,foot):sy(x,z);
+      const base=foot==="pads"?postPads(id,x,z,o.yaw):foot&&R?.fixtureH?R.fixtureH(x,z,foot):sy(x,z);
       if(plate)o.wall=true;B.put(id,x,base+(plate?2.25:id==="gate-arm" ? .92 : 0),z,o);cnt("survey");if(++n%24===0){yield;if(my!==gen)return;}}}}
+// 경사에 선 물건은 양쪽 다리 밑에만 짧은 돌 받침을 댄다. yard.py의 기둥 중심과 바닥 폭(기본 크기)을 따른다.
+function postPads(id,x,z,yaw){
+  const [leg,w,d,mid]=id==="board-big"?[1,.17,1.04,-.04]:id==="bench-back"?[.65,.18,.70,0]:[.7,.24,.24,0];
+  const f={x,y:0,z,c:Math.cos(yaw),s:-Math.sin(yaw)},bag=new Bag();
+  let lo=Infinity,hi=-Infinity;
+  for(const side of [-leg,leg])for(const dx of [-w/2,0,w/2])for(const dz of [-d/2,0,d/2]){
+    const u=side+dx,v=mid+dz,h=R.groundHeight(x+u*f.c-v*f.s,z+u*f.s+v*f.c);
+    lo=Math.min(lo,h);hi=Math.max(hi,h);
+  }
+  const top=hi+.008,bottom=lo-.03;
+  for(const side of [-leg,leg])bag.box(f,side,bottom,mid,w,top-bottom,d,"#afa99e");
+  addSolid(x,z,bag);
+  return top;
+}
 const ROW=/-(bay|end)$|^banner-(post|span)$/;// 한 칸씩 이어 놓는 부품은 방향을 흔들지 않는다(이음매가 어긋난다)
 const PLATE=/^sign-(back|cross|child|bump|speed30|nopark|noentry|stop|oneway|parking|nosmoke)$/;
 const KP=[];
