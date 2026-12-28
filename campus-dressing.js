@@ -308,13 +308,45 @@ const onWalk=(x,z)=>{const l=PH.get(key(x,z));if(l)for(const q of l)if(!q[3]&&se
 function toll(x,z,n,m,low){const r=onRoad(x,z);if(r>.5)return 40+20*r;if(inB(x,z))return 8;const at=(f,s)=>f(x+n[0]*s,z+n[1]*s,0),two=(f,s)=>at(f,s)&&at(f,-s),e=Math.max(at(onRoad,m),at(onRoad,-m));
   return (e>.5?8*e:0)+(!R.blocked(x,z,0)?0:R.isSidewalk(x,z)?two(R.isSidewalk,.7)||!low&&(at(onRoad,1.2)>.5||at(onRoad,-1.2)>.5)?2.5:0:two(R.blocked,.8)?2.5:0)+(onWalk(x,z)?1.5:0);}
 // 점마다 옆으로 밀 거리: 나쁨과 민 거리, 이웃과의 차이를 더해 가장 작은 길을 고른다. p0, p1 은 먼저 선 이웃 줄이 정한 끝 자리
-function* shifts(S,N,m,p0,p1,low){const n=S.length,K=SHIFT.length,go=(i,d)=>[S[i][0]+N[i][0]*d,S[i][1]+N[i][1]*d],pin=i=>i===0?p0:i===n-1?p1:null,cost=(i,d)=>toll(...go(i,d),N[i],m,low);
+function* shifts(S,N,m,p0,p1,low){
+  const n=S.length,K=SHIFT.length,pin=i=>i===0?p0:i===n-1?p1:null;
+  const cost=(i,d)=>toll(S[i][0]+N[i][0]*d,S[i][1]+N[i][1]*d,N[i],m,low);
   // 나쁜 점에서 열 칸 안만 따지고 나머지는 제자리에 둔다
-  const near=new Uint8Array(n);let any=false;for(let i=0;i<n;i++){if(i%16===15)yield;const f=pin(i),g=i<n-1?go(i+1,0):S[i];if(f&&Math.hypot(S[i][0]-f.x,S[i][1]-f.z)>.05||cost(i,0)||toll((S[i][0]+g[0])/2,(S[i][1]+g[1])/2,N[i],m,low)){any=true;near.fill(1,Math.max(0,i-10),i+11);}}
-  if(!any)return S.map(()=>0);const C=new Float64Array(n*K).fill(1e12),B=new Uint8Array(n*K);
-  for(let i=0;i<n;i++){if(i%3===2&&near[i])yield;for(let k=0;k<(near[i]?K:1);k++){const q=go(i,SHIFT[k]),f=pin(i),g=i<n-1?go(i+1,SHIFT[k]):q;let c=near[i]?cost(i,SHIFT[k])+toll((q[0]+g[0])/2,(q[1]+g[1])/2,N[i],m,low)+1.2*Math.abs(SHIFT[k])+.4*SHIFT[k]**2+(f?60*Math.hypot(q[0]-f.x,q[1]-f.z):0):0;
-    if(i){let b=1e18;for(let j=0;j<K;j++){const e=Math.abs(SHIFT[k]-SHIFT[j]),v=C[(i-1)*K+j]+2.5*e+4*e*e;if(v<b){b=v;B[i*K+k]=j;}}c+=b;}C[i*K+k]=c;}}
-  let k=0;for(let j=1;j<K;j++)if(C[(n-1)*K+j]<C[(n-1)*K+k])k=j;let d=new Array(n);for(let i=n-1;i>=0;i--){d[i]=SHIFT[k];k=B[i*K+k];}
+  const near=new Uint8Array(n);let any=false;
+  for(let i=0;i<n;i++){
+    if(i%16===15)yield;
+    const f=pin(i),g=S[i+1]||S[i];
+    if(f&&Math.hypot(S[i][0]-f.x,S[i][1]-f.z)>.05||cost(i,0)||toll((S[i][0]+g[0])/2,(S[i][1]+g[1])/2,N[i],m,low)){
+      any=true;near.fill(1,Math.max(0,i-10),i+11);
+    }
+  }
+  if(!any)return S.map(()=>0);
+  // 비용은 앞 행만 필요하며 되짚을 때는 선택한 칸 번호만 쓴다.
+  const C=new Float64Array(2*K),B=new Uint8Array(n*K);
+  for(let i=0;i<n;i++){
+    if(i%3===2&&near[i])yield;
+    const row=(i&1)*K,prev=K-row,f=pin(i),a=Math.min(i+1,n-1);
+    if(!near[i])C.fill(1e12,row+1,row+K);
+    for(let k=0;k<(near[i]?K:1);k++){
+      let c=0;
+      if(near[i]){
+        const d=SHIFT[k],x=S[i][0]+N[i][0]*d,z=S[i][1]+N[i][1]*d,X=S[a][0]+N[a][0]*d,Z=S[a][1]+N[a][1]*d;
+        c=toll(x,z,N[i],m,low)+toll((x+X)/2,(z+Z)/2,N[i],m,low)+1.2*Math.abs(d)+.4*d**2+(f?60*Math.hypot(x-f.x,z-f.z):0);
+      }
+      if(i){
+        let b=1e18;
+        for(let j=0;j<K;j++){
+          const e=Math.abs(SHIFT[k]-SHIFT[j]),v=C[prev+j]+2.5*e+4*e*e;
+          if(v<b){b=v;B[i*K+k]=j;}
+        }
+        c+=b;
+      }
+      C[row+k]=c;
+    }
+  }
+  const end=((n-1)&1)*K;
+  let k=0;for(let j=1;j<K;j++)if(C[end+j]<C[end+k])k=j;
+  let d=new Array(n);for(let i=n-1;i>=0;i--){d[i]=SHIFT[k];k=B[i*K+k];}
   for(let t=0;t<3;t++){yield;d=d.map((v,i)=>{if(!i||i===n-1)return v;const s=(d[i-1]+2*v+d[i+1])/4;return s===v||cost(i,s)<=cost(i,v)+.5?s:v;});}return d;}
 /* list: [{P 점들, h 높이, ...}], 돌려주는 토막 {S:[[x,z]], N 법선, h 점마다 높이, q 마디마다 줄, open:[처음,끝] 이 드러나는가}. kind 는 기록용 이름 */
 function* trace(list,step,zone,kind){const E=new Map(),at=(q,e)=>near4(q.P[e?q.P.length-1:0]);list.forEach((q,i)=>{q.i=i;q.len=q.P.reduce((s,p,k)=>s+(k?Math.hypot(p[0]-q.P[k-1][0],p[1]-q.P[k-1][1]):0),0);q.got=0;q.why={};for(const e of [0,1]){const k=at(q,e);(E.get(k)||E.set(k,[]).get(k)).push([q,e]);}});
