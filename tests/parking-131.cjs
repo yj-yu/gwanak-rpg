@@ -36,13 +36,15 @@ assert(a>0&&b>a&&row);
   assert(worst<.055&&tilt<.174,"parking space on the embankment");
   // Four concrete plinths behind 131 stand at the uphill end of this bank.
   // Each corner of the 98 x 42 cm pad must remain on the ground.
-  let gap=-Infinity;
-  for(const [x,z,y] of [[-41.281,956.644,92.45],[-40.006,956.529,92.58],[-38.731,956.414,92.72],[-37.456,956.299,92.85]]){
-    for(const dx of [-.49,0,.49])for(const dz of [-.21,0,.21])
-      gap=Math.max(gap,y-R.groundHeight(x+dx*.996+dz*.09,z-dx*.09+dz*.996));
+  let gap=-Infinity,lip=Infinity;
+  for(const [x,z,y,top] of [[-41.281,956.644,92.45,92.71],[-40.006,956.529,92.58,92.85],[-38.731,956.414,92.72,92.99],[-37.456,956.299,92.85,93.11]]){
+    for(const dx of [-.49,0,.49])for(const dz of [-.21,0,.21]){
+      const surface=R.groundHeight(x+dx*.996+dz*.09,z-dx*.09+dz*.996);
+      gap=Math.max(gap,y-surface);lip=Math.min(lip,top-surface);
+    }
   }
-  console.log("worst plinth gap (mm)",Math.round(gap*1000));
-  assert(gap<.015,"exposed concrete base on the south wall");
+  console.log("plinth depth and clearance (mm)",Math.round(-gap*1000),Math.round(lip*1000));
+  assert(gap<.005&&lip>=0,"exposed plinth or buried condenser on the south wall");
   const bld=w.__g.BYDONG.get("131");
   assert(Math.abs(bld.ground-89.609)<.01);
   for(let i=0;i<=32;i++){

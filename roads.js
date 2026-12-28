@@ -724,10 +724,10 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
   // The stadium pergola opens straight onto the roadside pavement.
   // 131 parking row and four AC pads.
   const level131=G.BYDONG?.get?.("131")?.ground??gH0(-48.2,937);
-  gradeApron(-47.85,947.75,.0742,.9972,13.15,3.16,2.18,
-    (x,z)=>level131+(x+48.2)*.072+(z-937)*.05,true);
-  gradeApron(-39.37,956.47,.996,-.09,3.05,.94,1.4,
-    x=>level131+2.97+(x+41.28)*.106,true);
+  gradeApron(-47.4,947.75,.0742,.9972,13.1,3.12,4.24,
+    (x,z)=>level131+.41+(x+48.2)*.071+(z-937)*.08);
+  gradeApron(-39.37,956.47,.996,-.09,4.82,2.25,1.7,
+    x=>level131+3.03+(x+41.28)*.09);
   // The apartment parking court follows the service road. The raw DEM rises 4 m
   // between the parking stripe and the doors over the width of a single car.
   const parkingWest=edgeHeight([744.4,-566.9]),parkingEast=edgeHeight([790.4,-584.4]);
