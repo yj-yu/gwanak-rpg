@@ -85,15 +85,25 @@ function box(f,id){
   assert(read("src/z11").walls.some(v=>v.t==="gyeonchi"&&v.p[0].every((x,i)=>x===join[i])),"lost divider joint");
   barrier("z11","walls","gyeonchi",.21,5,(x,z)=>x>103&&x<116&&z>508&&z<538);
   barrier("z09","fences","bal",.06,1,(x,z)=>x>196&&x<205&&z>349&&z<356);
-  const beds=read("z09").shrubs.filter(q=>["1425,4407","1450,4416"].includes(q[3].slice(0,2).join(",")));
-  assert.equal(beds.length,2);
-  assert.deepEqual(beds[0][4],beds[1][4],"divider beds must agree");
-  assert.deepEqual(read("z11").shrubs.find(q=>q[3][0]===1150&&q[3][1]===5100)?.[4],[],"narrow divider must stay clear");
-  const f=beds[0][4],bed=[];
-  for(let i=0,x=0,z=0;i<f.length;i+=2)bed.push([(x+=f[i])/10,(z+=f[i+1])/10]);
-  assert(bed.length>2);
-  assert.deepEqual(read("src/z09").shrubs.filter(q=>["142.5,440.7","145,441.6"].includes(q.p[0].join(","))).map(q=>q.bed),[bed,bed]);
-  checkLine([...bed,bed[0]],"z09 divider planting",.10);
+  function planting(zone,x,z,closed=false){
+    const row=read(zone).shrubs.find(q=>q[3][0]===Math.round(10*x)&&q[3][1]===Math.round(10*z));
+    const src=read("src/"+zone).shrubs.find(q=>q.p[0][0]===x&&q.p[0][1]===z);
+    const key=zone+" planting at "+x+","+z;
+    assert(row?.[4]&&src?.bed,key+" missing bed");
+    const f=row[4],bed=[];
+    for(let i=0,X=0,Z=0;i<f.length;i+=2)bed.push([(X+=f[i])/10,(Z+=f[i+1])/10]);
+    assert.deepEqual(bed,src.bed,key+" survey");
+    if(closed){assert.equal(bed.length,0,key+" must stay empty");return;}
+    assert(bed.length>2,key);
+    checkLine([...bed,bed[0]],key,.10);
+    return bed;
+  }
+  assert.deepEqual(planting("z09",142.5,440.7),planting("z09",145,441.6),"divider beds must agree");
+  planting("z11",115,510,true);
+  planting("z13",283,620,true);
+  planting("z12",-60.8,1050);
+  planting("z14",66,1328.5);
+  planting("z07",75.5,414);
   check("z12","street-more","lamp-disc",5);
   check("z13","street-more","lamp-bell",4);
   check("z05","yard-green","plinth",2);
