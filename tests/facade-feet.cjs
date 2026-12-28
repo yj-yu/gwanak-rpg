@@ -30,7 +30,9 @@ function build(h,sh,tail=true,u=0){
 }
 for(const tail of [true,false])for(const [name,h,sh] of [
   ["flat",()=>10.06,0],["floating",()=>9.21,0],["uphill",(x,z)=>9.89+.13*(x-5)-.21*(z-7),.32],
-  ["split",()=>9.76,-1.8],["buried",()=>9.19,-1.65]
+  ["split",()=>9.76,-1.8],["buried",()=>9.19,-1.65],
+  ["valley",(x,z)=>9.2+.31*Math.abs((x-5)*Math.cos(1.19)-(z-7)*Math.sin(1.19)),0],
+  ["ridge",(x,z)=>9.7-.38*Math.abs((x-5)*Math.cos(1.19)-(z-7)*Math.sin(1.19)),0]
 ]){
   const items=build(h,sh,tail),fan=items[0],base=items[tail?2:1];
   const near=(a,b)=>assert(Math.abs(a-b)<1e-5,name+" "+a+" vs "+b);

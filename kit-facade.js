@@ -30,11 +30,16 @@ function floorUnit(q,i,parts,ex,x,y,z,nx,nz,y0,sh,center){
   const a=size[0]/200,h=size[1]/100,dx=a*nz,dz=-a*nx,fx=.21*nx,fz=.21*nz;
   const p=ground(x+dx+fx,z+dz+fz),r=ground(x+dx-fx,z+dz-fz);
   const s=ground(x-dx+fx,z-dz+fz),t=ground(x-dx-fx,z-dz-fz);
-  const lo=Math.min(p,r,s,t),hi=Math.max(p,r,s,t);
+  let lo=Math.min(p,r,s,t),hi=Math.max(p,r,s,t);
   if(!(lo>y-5&&hi<y+5))return;
   let foot=(y0+q.v[j])/100;
   if(sh&&foot-center>.35)foot+=sh;
   if(foot>lo+.015||y<hi-.015||Math.abs(y-foot-h)>.015){
+    // 비탈에 다시 앉히는 칸만 앞뒤 중앙의 꺾인 지면도 포함한다.
+    const front=ground(x+fx,z+fz),back=ground(x-fx,z-fz);
+    if(front>y-5&&front<y+5&&back>y-5&&back<y+5){
+      lo=Math.min(lo,front,back);hi=Math.max(hi,front,back);
+    }
     y=Math.max(hi+.05,Math.min(hi+.13,y));
     foot=Math.min(y-h,lo-.055);
   }
