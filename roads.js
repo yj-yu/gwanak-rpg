@@ -3170,29 +3170,33 @@ function* split(b,material,name,pave){
   }
   // Resolve shared corners directly into one typed array per attribute. Only
   // vertices referenced by this material and tile get copied to its GPU buffer.
-  const owner=new Uint32Array(p.length/3),local=new Uint32Array(owner.length);
-  let serial=0;
+  // Zero is unused. Number a tile's vertices from one and clear only the
+  // touched entries as their attributes are copied into the tile.
+  const local=new Uint32Array(p.length/3);
   for(const {cx,cz,to,triangles,kinds:mixed} of bins.values()){
     yield;
     const source=[],kindOf=mixed?[]:null,count=triangles.length*3;
     // Each corner can introduce at most one vertex, even with different paving.
     const local3=count<=65535?new Uint16Array(count):new Uint32Array(count);
     if(mixed)triangles.sort((s,t)=>kinds[s/3]-kinds[t/3]);
-    let cursor=0,last=-1;
+    let cursor=0,last=-1,styleStart=0;
     for(const t of triangles){
       if(cursor%6144===0)yield;
-      const kind=mixed?kinds[t/3]:0;if(kind!==last){last=kind;serial++;}
+      const kind=mixed?kinds[t/3]:0;
+      if(kind!==last){last=kind;styleStart=source.length;}
       for(let k=t;k<t+3;k++){
         const i=index[k];
-        if(owner[i]!==serial){owner[i]=serial;local[i]=source.length;source.push(i);kindOf?.push(kind);}
-        local3[cursor++]=local[i];
+        // A different paving style needs its own UV and lane attributes.
+        let slot=local[i];
+        if(slot<=styleStart){slot=source.push(i);local[i]=slot;kindOf?.push(kind);}
+        local3[cursor++]=slot-1;
       }
     }
     const size=source.length,order=count>65535&&size<=65535?new Uint16Array(local3):local3,moved=to!==material;
     const position=new Float32Array(size*3),normal=new Int8Array(size*3),uv=new Float32Array(size*2),tint=new T.Float16BufferAttribute(size*3,3),color=tint.array,lane=(b.w||mixed)&&new Float32Array(size*3);
     for(let j=0;j<size;j++){
       if(j%2048===0)yield;
-      const i=source[j];
+      const i=source[j];local[i]=0;
       for(let k=0;k<3;k++){
         position[3*j+k]=p[3*i+k];
         normal[3*j+k]=Math.round(b.n[3*i+k]*127);
