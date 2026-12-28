@@ -27,10 +27,10 @@ function watch(entries){
   }
 }
 const tracked=part.replace("pg.setIndex(","watch({beforeIndex:pos});pg.setIndex(").replace("const nAt=(x,z,o)=>{","const nAt=(x,z,o)=>{readNormal();").replace("SMS.stats.meshVerts=","watch({VM,pos,idx,bnd,uvs:uvs===pg.attributes.uv.array?null:uvs});SMS.stats.meshVerts=");
-const build=Function("T","G","gm","GP","SMS","API","PN","PNX","PH","PCELL","watch","readNormal",
+const build=Function("T","G","gm","GP","SMS","API","PN","PNX","PH","PCELL","watch","readNormal","Int32Array",
   "return (function*(){\n"+
   "const X0=0,Z0=0,X1=GP.widthSegments,Z1=GP.heightSegments,clock=()=>0;\n"+
-  "const researchGarage=null,garage917=null,practice=null,falls=null,pond=null,formerPool=null,stadium=null,courts=null,sections=null,terrace=null;\n"+
+  "const researchGarage=null,garage917=null,practice=null,falls=null,pond=null,formerPool=null,stadium=null,courts=null,sections=API.sections,terrace=API.terrace;\n"+
   "let installTerrain;"+tracked+"\ninstallTerrain();})();");
 function map(nx,nz,n,raised=false){
   const scene=new T.Scene(),geo=new T.PlaneGeometry(nx,nz,nx,nz),normal=geo.attributes.normal;
@@ -44,7 +44,7 @@ function map(nx,nz,n,raised=false){
     ph[cols+32*n]=3;ph[cols*3+32*n]=-1;
   }
   stripSlots=cols*(n+1);
-  const steps=build(T,{scene},gm,geo.parameters,{cwx:1/n,cwz:1/n,stats},api,n,cols,ph,cells,watch,()=>{normalReads++;});
+  const steps=build(T,{scene},gm,geo.parameters,{cwx:1/n,cwz:1/n,stats},api,n,cols,ph,cells,watch,()=>{normalReads++;},Int32Array);
   let ticks=0;
   function finishStep(){peakNormals=Math.max(peakNormals,normalReads);normalReads=0;}
   for(const _ of steps){ticks++;finishStep();}
@@ -78,6 +78,32 @@ function map(nx,nz,n,raised=false){
   }
   return {gm,top,nx,nz,n};
 }
+function mixed(){
+  // One band of original ground between strips, plus 9- and 24-step patches.
+  // Vary all four corner heights so stale local indices change the drawn plane.
+  const nx=5,nz=4,n=3,cols=nx*n+1,geo=new T.PlaneGeometry(nx,nz,nx,nz),scene=new T.Scene();
+  geo.rotateX(-Math.PI/2);geo.translate(nx/2,0,nz/2);
+  const gm=new T.Mesh(geo,new T.MeshBasicMaterial()),ph=new Float32Array(cols*(nz*n+1));
+  scene.add(gm);
+  const cells=new Uint8Array(nx*nz).fill(1);cells.fill(0,nx,nx*2);
+  const tiles=Array(cells.length).fill(null);
+  const patch=(sub,base)=>Float32Array.from({length:(sub+1)**2},(_,i)=>base+(i%(sub+1)+Math.floor(i/(sub+1)))/sub*.25);
+  for(const i of [0,2,3,10,12,14,17])tiles[i]={changed:true,levels:patch(9,i+2)};
+  const api={sections:{tiles,sub:9},terrace:{i0:1,i1:2,j0:2,j1:3,sub:24,cols:24,levels:patch(24,13)}};
+  const made=[];
+  class Tracked extends Int32Array{constructor(n){super(n);made.push(n);}}
+  stripSlots=cols*(n+1);
+  const steps=build(T,{scene},gm,geo.parameters,{cwx:1/n,cwz:1/n,stats:{}},api,n,cols,ph,cells,watch,()=>{},Tracked);
+  for(const _ of steps){}
+  assert(made.filter(n=>n>=100).length<=1,"per-cell vertex ids: "+made.join(","));
+  for(let i=0;i<cells.length;i++){
+    const ray=new T.Raycaster(new T.Vector3(i%nx+.29,31,Math.floor(i/nx)+.19),new T.Vector3(0,-1,0));
+    const hits=ray.intersectObject(gm,false);
+    assert.equal(hits.length,1);
+    const y=(tiles[i]||i===11)?i+2+.48*.25:0;
+    assert(Math.abs(hits[0].point.y-y)<.0001,"wrong tile at "+i);
+  }
+}
 function cast({gm,top,nx,nz,n}){
   for(const [cx,cz] of [[0,0],[nx-1,nz-1],[Math.floor(nx/2),Math.floor(nz/2)],[Math.min(32,nx-1),0]]){
     const ray=new T.Raycaster(new T.Vector3(cx+.24/n,5,cz+.13/n),new T.Vector3(0,-1,0));
@@ -93,7 +119,8 @@ function cast({gm,top,nx,nz,n}){
 (async()=>{
   assert(global.gc,"run with node --expose-gc");
   const scenes=[map(3,4,2),map(19,57,4),map(87,87,3),map(65,34,3,true)];
-  assert.equal(checked,scenes.length);
+  mixed();
+  assert.equal(checked,scenes.length+1);
   // A just-compiled function may keep a context alive for another turn.
   for(let i=0;i<20;i++){
     await new Promise(setImmediate);

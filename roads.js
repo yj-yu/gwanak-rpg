@@ -3375,8 +3375,9 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     const ca=i%N===0?i/N-1:Math.floor(i/N),cb=Math.floor(i/N),za=j%N===0?j/N-1:Math.floor(j/N),zb=Math.floor(j/N);let edge=false;for(let cz=za;cz<=zb;cz++)for(let cx=ca;cx<=cb;cx++)if(!cellOn(cx,cz))edge=true;if(edge)bnd.push(g,k);return k;};
   // Many small grade samples are coplanar. Emit a single pair of triangles
   // for each such block, retaining all vertices at non-planar banks and joins.
+  const vertexIds=new Int32Array((Math.max(sections?.sub||0,terrace?.sub||0)+1)**2);
   function emitGradedCell(cx,cz,sub,levels,origin,stride){
-    const vertexIds=new Int32Array((sub+1)*(sub+1)).fill(-1);
+    vertexIds.fill(-1,0,(sub+1)*(sub+1));
     const h=(u,v)=>levels[origin+v*stride+u];
     function vertex(u,v){
       const k=v*(sub+1)+u;
