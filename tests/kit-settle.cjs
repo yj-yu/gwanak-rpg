@@ -1,0 +1,50 @@
+// node tests/kit-settle.cjs
+// Fit real fixture code to overlapping road, gutter and pedestrian surfaces.
+"use strict";
+const assert=require("node:assert/strict"),T=require("../three.min.js");
+const src=require("node:fs").readFileSync(require.resolve("../kit-street.js"),"utf8");
+const start=src.indexOf("function* settle(list)"),end=src.indexOf("API.flush=0",start);
+assert(start>0&&end>start);
+const assemble=new Function("window","R","T","API","put","cnt","road","surf",
+  "const UP=new T.Vector3(0,1,0),_n=new T.Vector3(),_q=new T.Quaternion(),_y=new T.Quaternion();"+
+  src.slice(start,end)+"return settle;");
+const fixture=(kind,id=kind,x=0,z=0)=>({kind,x,z,id,yaw:.35,rx:.36,rz:.21});
+function replay(lean){
+  const R={root:new T.Group()},API={flush:0},w={},hits=[],calls={},data=new Map(),saved=new Map();
+  const road=(x,z)=>4+.125*x-.0625*z;
+  function lane(type,lift){
+    const g=new T.BufferGeometry(),p=[];
+    for(const [x,z] of [[-1,-1],[-1,1],[1,1],[1,-1]])p.push(x,road(x,z)+lift,z);
+    g.setAttribute("position",new T.Float32BufferAttribute(p,3));
+    g.setAttribute("uv",new T.Float32BufferAttribute([0,0,0,1,1,1,1,0],2));
+    g.setIndex([0,1,2,2,3,0]);g.computeBoundingSphere();
+    const m=new T.Mesh(g);m.name="roads-"+type;R.root.add(m);
+    for(const [k,a] of [["p",g.attributes.position],["uv",g.attributes.uv],["i",g.index]]){
+      data.set(a,a.array);saved.set(a,a.array.slice());
+      Object.defineProperty(a,"array",{get(){
+        const name=type+":"+k;calls[name]=(calls[name]||0)+1;
+        return data.get(a);
+      }});
+    }
+  }
+  lane("asphalt",0);lane("plain",.03125);lane("sidewalk",.125);lane("walkway-tile",.09375);
+  let borrowed=0;
+  if(lean)w.MemDiet={batchView(a){borrowed++;return data.get(a);}};
+  const counters={},settle=assemble(w,R,T,API,(...a)=>hits.push(a),k=>counters[k]=(counters[k]||0)+1,road,road);
+  const batch=[fixture("road"),fixture("gutter"),fixture("walk"),fixture("walk","miss",10,12)];
+  for(const step of settle(batch)){}
+  assert.equal(API.flush,4);assert.equal(counters.flushSkip,1);
+  assert.deepEqual(hits.map(r=>r[0]),["road","gutter","walk"]);
+  for(let i=0;i<3;i++){
+    assert(Math.abs(hits[i][2]-(4.0006+[0,.03125,.125][i]))<1e-7);
+    const up=new T.Vector3(0,1,0).applyQuaternion(new T.Quaternion(...hits[i][4].q));
+    assert(up.distanceTo(new T.Vector3(-.125,1,.0625).normalize())<1e-7);
+  }
+  for(const [a,v] of data)assert.deepEqual(v,saved.get(a));
+  assert(!Object.keys(calls).some(k=>k.endsWith(":uv")),"fitting never needs texture coordinates");
+  if(lean){assert.equal(borrowed,8);assert.deepEqual(calls,{},"keep compressed attributes intact");}
+  else assert.equal(Object.keys(calls).length,8);
+  return hits;
+}
+assert.deepEqual(replay(false),replay(true));
+console.log("PASS road, drain and tile fitting without restoring UVs or changing heights and normals");

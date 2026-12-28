@@ -402,7 +402,11 @@ function* build(G,R){
     const C=2,grid=new Map(),meshes=[];let n=0;
     for(const it of list){if(n++%40===0)yield;it.p=[];const c=Math.cos(it.yaw),s=Math.sin(it.yaw);for(const [a,b] of [[0,0],[1,1],[-1,-1],[1,-1],[-1,1]]){const lx=a*it.rx,lz=b*it.rz,q={x:it.x+lx*c+lz*s,z:it.z-lx*s+lz*c,y:-1e9,g:-1e9,kind:it.kind};it.p.push(q);const k=Math.floor(q.x/C)*65536+Math.floor(q.z/C);(grid.get(k)||grid.set(k,[]).get(k)).push(q);}}
     R.root.traverse(o=>{if(o.isMesh&&o.geometry?.index&&/^roads-(asphalt|sidewalk|plain|walkway-)/.test(o.name))meshes.push(o);});
-    for(const me of meshes){const g=me.geometry,p=g.attributes.position.array,ix=g.index.array,uv=g.attributes.uv?.array,plain=me.name==="roads-plain",walk=/sidewalk|walkway/.test(me.name);
+    // Read-only samples of the finished pavement. UVs belong to the renderer.
+    const view=window.MemDiet?.batchView||(a=>a.array);
+    for(const me of meshes){
+      const g=me.geometry,p=view(g.attributes.position),ix=view(g.index);
+      const plain=me.name==="roads-plain",walk=/sidewalk|walkway/.test(me.name);
       for(let t=0;t<ix.length;t+=3){if(t%4608===0)yield;const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3,ax=p[a],az=p[a+2],bx=p[b],bz=p[b+2],cx=p[c],cz=p[c+2];
         const i0=Math.floor(Math.min(ax,bx,cx)/C),i1=Math.floor(Math.max(ax,bx,cx)/C),j0=Math.floor(Math.min(az,bz,cz)/C),j1=Math.floor(Math.max(az,bz,cz)/C);let det=0;
         for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const L=grid.get(i*65536+j);if(!L)continue;
