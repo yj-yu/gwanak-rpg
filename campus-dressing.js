@@ -30,8 +30,15 @@ const run=(name,steps,dist)=>{const adv=dl=>{do{if(steps.next().done)return true
 const rng=s=>{s=(s>>>0)%2147483647||1;return ()=>(s=s*16807%2147483647)/2147483647;};
 const strSeed=s=>{let h=7;for(const c of s)h=Math.imul(h,31)+c.charCodeAt(0)|0;return h>>>0;};
 const pip=(x,z,P)=>{let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;};
-const seg=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1e-9)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);};
-const edge=(x,z,P)=>{let m=1e9;for(let i=0,j=P.length-1;i<P.length;j=i++)m=Math.min(m,seg(x,z,P[j],P[i]));return m;};
+// 반경 밖의 먼 구간은 비교에 쓰는 한계만 돌려준다. 경계에서는 원래 거리식을 쓴다.
+const seg=(x,z,a,b,limit)=>{
+  if(x+limit<a[0]&&x+limit<b[0]||x-limit>a[0]&&x-limit>b[0]||
+     z+limit<a[1]&&z+limit<b[1]||z-limit>a[1]&&z-limit>b[1])return limit;
+  const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1e-9)));
+  return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);
+};
+const within=(x,z,a,b,r)=>r>0&&seg(x,z,a,b,r)<r;
+const edge=(x,z,P,m=1e9)=>{for(let i=0,j=P.length-1;i<P.length;j=i++)m=Math.min(m,seg(x,z,P[j],P[i],m));return m;};
 const box2=P=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,z] of P){a=Math.min(a,x);b=Math.min(b,z);c=Math.max(c,x);d=Math.max(d,z);}return [a,b,c,d];};
 const area=P=>{let s=0;for(let i=0,j=P.length-1;i<P.length;j=i++)s+=P[j][0]*P[i][1]-P[i][0]*P[j][1];return Math.abs(s/2);};
 const poly=f=>{const o=[];let x=0,z=0;for(let i=0;i<f.length;i+=2){x+=f[i];z+=f[i+1];o.push([x/10,z/10]);}return o;};
@@ -67,7 +74,7 @@ function addTree(x,z,spacingOnly){
 }
 function treeNear(x,z,r,scatter){const i0=Math.floor((x-r)/HC),i1=Math.floor((x+r)/HC),j0=Math.floor((z-r)/HC),j1=Math.floor((z+r)/HC),r2=r*r;
   for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const l=TH.get(i*4096+j);if(l)for(let k=0;k<l.length;k+=2)if((l[k]-x)**2+(l[k+1]-z)**2<r2&&(scatter||!l.gaps?.has(k)))return true;}return false;}
-function bldDist(x,z,max){let m=max;const l=BH.get(key(x,z));if(l)for(const b of l){if(b.collapsed||x<b.bb[0]-max||x>b.bb[2]+max||z<b.bb[1]-max||z>b.bb[3]+max)continue;if(pip(x,z,b.p))return 0;m=Math.min(m,edge(x,z,b.p));}return m;}
+function bldDist(x,z,max){let m=max;const l=BH.get(key(x,z));if(l)for(const b of l){if(b.collapsed||x<b.bb[0]-max||x>b.bb[2]+max||z<b.bb[1]-max||z>b.bb[3]+max)continue;if(pip(x,z,b.p))return 0;m=edge(x,z,b.p,m);}return m;}
 // 길가와 보도 경계는 이전 표본과 정확히 같은 순서로 살핀다. 마지막 2π도 따로 둔다.
 const directions=new Float64Array(18);
 for(let i=0;i<=8;i++){
@@ -78,7 +85,7 @@ function clear(x,z,o){
   if(R.blocked(x,z,0))return false;
   if(o.r>0)for(let k=0;k<16;k+=2)if(R.blocked(x+directions[k]*o.r,z+directions[k+1]*o.r,0))return false;
   if(o.b&&bldDist(x,z,o.b)<o.b||G.buildingAt(x,z,0))return false;
-  const k=key(x,z);let l=PH.get(k);if(l)for(const [a,b,w] of l)if(seg(x,z,a,b)<w+o.w)return false;
+  const k=key(x,z);let l=PH.get(k);if(l)for(const [a,b,w] of l)if(within(x,z,a,b,w+o.w))return false;
   l=DH.get(k);if(l&&o.d)for(const p of l)if(Math.hypot(p[0]-x,p[1]-z)<o.d)return false;
   l=AH.get(k);if(l)for(const a of l)if(pip(x,z,a.p))return false;return true;}
 const TREE_OK={b:2,r:1.5,w:1,d:3},PLANT_OK={b:.7,r:.5,w:.4,d:3},PROP_OK={b:.35,r:.35,w:.25,d:3};
@@ -87,7 +94,7 @@ API.clear=(x,z)=>!!BH&&clear(x,z,TREE_OK);
 const treeSeen=(x,z)=>{const W=window.Roads;
   if(W?.isRoad?.(x,z))return false;
   for(let k=4;k<=16;k+=4)if(W?.isRoad?.(x+directions[k]*.4,z+directions[k+1]*.4))return false;
-  if(bldDist(x,z,.8)<.8||G.buildingAt(x,z,0))return false;const k=key(x,z);let l=PH.get(k);if(l)for(const [a,b,w] of l)if(seg(x,z,a,b)<Math.min(.7,w*.6))return false;
+  if(bldDist(x,z,.8)<.8||G.buildingAt(x,z,0))return false;const k=key(x,z);let l=PH.get(k);if(l)for(const [a,b,w] of l)if(within(x,z,a,b,Math.min(.7,w*.6)))return false;
   l=DH.get(k);if(l)for(const p of l)if(Math.hypot(p[0]-x,p[1]-z)<2)return false;return true;};
 
 /* ───────── 2) 재질: 텍스처 배열(바닥, 벽, 옥상 공용), 잎 아틀라스 ───────── */
@@ -320,7 +327,7 @@ const PIN=new Map(),SHIFT=[0];for(let d=.25;d<3.1;d+=.25)SHIFT.push(d,-d);API.sh
 const inB=(x,z)=>!!G.buildingAt(x,z,0)||bldDist(x,z,.1)<.1,near4=p=>Math.round(p[0]*10)+","+Math.round(p[1]*10);
 // 차도 지도는 1m 칸이라 이웃 네 칸을 섞어 가장자리를 매끄럽게 읽는다(.5 가 차도 끝)
 const onRoad=(x,z)=>{const [X,Z]=G.D.bounds,i=Math.floor(x-X-.5),j=Math.floor(z-Z-.5),a=x-X-.5-i,b=z-Z-.5-j,q=(p,r)=>R.isRoad(X+i+p+.5,Z+j+r+.5)?1:0;return (q(0,0)*(1-a)+q(1,0)*a)*(1-b)+(q(0,1)*(1-a)+q(1,1)*a)*b;};
-const onWalk=(x,z)=>{const l=PH.get(key(x,z));if(l)for(const q of l)if(!q[3]&&seg(x,z,q[0],q[1])<q[2]-.35)return true;return false;};// 안 그리는 보행로(q[3])는 세지 않는다
+const onWalk=(x,z)=>{const l=PH.get(key(x,z));if(l)for(const q of l)if(!q[3]&&within(x,z,q[0],q[1],q[2]-.35))return true;return false;};// 안 그리는 보행로(q[3])는 세지 않는다
 // 이 자리에 세울 때의 나쁨. 40 이 넘으면 차도 위. 보도에서는 가장자리(울타리는 턱 뒤도)가 좋고 한가운데가 나쁘다
 function toll(x,z,n,m,low){const r=onRoad(x,z);if(r>.5)return 40+20*r;if(inB(x,z))return 8;const at=(f,s)=>f(x+n[0]*s,z+n[1]*s,0),two=(f,s)=>at(f,s)&&at(f,-s),e=Math.max(at(onRoad,m),at(onRoad,-m));
   return (e>.5?8*e:0)+(!R.blocked(x,z,0)?0:R.isSidewalk(x,z)?two(R.isSidewalk,.7)||!low&&(at(onRoad,1.2)>.5||at(onRoad,-1.2)>.5)?2.5:0:two(R.blocked,.8)?2.5:0)+(onWalk(x,z)?1.5:0);}
@@ -516,7 +523,7 @@ function* ground(list){const cells=new Map();
     const wide=2*area(P0)/per,soft=SOFT.has(ti),step=soft?Math.max(.6,Math.min(2.4,wide/3))*Q.step:1.6*Q.step,feather=Math.min(1.1,wide/3),ca=Math.cos(ang)/TILE[ti],sa=Math.sin(ang)/TILE[ti];
     const i0=Math.floor(bb[0]/step),i1=Math.ceil(bb[2]/step),j0=Math.floor(bb[1]/step),j1=Math.ceil(bb[3]/step);
     if(soft){const W=i1-i0+1,H=j1-j0+1,al=new Float32Array(W*H);
-      for(let j=0;j<H;j++){for(let i=0;i<W;i++){const x=(i0+i)*step,z=(j0+j)*step;if(!pip(x,z,P0)||R.isRoad(x,z)||R.isSidewalk(x,z))continue;al[j*W+i]=Math.max(.03,Math.min(1,edge(x,z,P0)/feather));}yield;}
+      for(let j=0;j<H;j++){for(let i=0;i<W;i++){const x=(i0+i)*step,z=(j0+j)*step;if(!pip(x,z,P0)||R.isRoad(x,z)||R.isSidewalk(x,z))continue;al[j*W+i]=Math.max(.03,edge(x,z,P0,feather)/feather);}yield;}
       for(let j=0;j<H-1;j++){for(let i=0;i<W-1;i++){const a=al[j*W+i],b=al[j*W+i+1],c=al[(j+1)*W+i+1],d=al[(j+1)*W+i];if(a+b+c+d<.05)continue;const x=(i0+i)*step,z=(j0+j)*step;if(G.buildingAt(x+step/2,z+step/2,0)&&a*b*c*d>.9)continue;cell(x,z).q.push([ti,1,ca,sa,x,z,step,a,b,c,d]);}yield;}}
     else for(let j=j0;j<j1;j++){for(let i=i0;i<i1;i++){const x=i*step,z=j*step,c=clip(P0,x,z,x+step,z+step);if(c.length>2&&area(c)>.02)cell(x,z).q.push([ti,0,ca,sa,c]);}yield;}}
   for(const c of cells.values()){
@@ -705,7 +712,7 @@ function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.no
   share();yield;
   for(const [sp,mix,h0,h1,g10,f] of J.groves||[]){const P0=poly(f),bb=box2(P0),A0=area(P0),gap=Math.max(3,g10/10)*(Q.keep<1?1/Math.sqrt(Q.keep):1),n=Math.min(40000,Math.ceil(A0/(gap*gap)*4.5));const sum=mix.reduce((a,b)=>a+b,0)||1;
     for(let i=0;i<n;i++){if(i%24===0){yield;if(my!==gen)return;}const x=bb[0]+rnd()*(bb[2]-bb[0]),q=bb[1]+rnd()*(bb[3]-bb[1]);if(!pip(x,q,P0)||treeNear(x,q,gap*.82,true)||!clear(x,q,TREE_OK)||window.Survey?.cut("tree",x,q))continue;
-      let m=rnd()*sum,k=0;while(k<sp.length-1&&(m-=mix[k])>0)k++;const e=Math.min(1,edge(x,q,P0)/6);plantTree(sp[k],x,q,(h0+(h1-h0)*rnd())/10*(.82+.18*e),rnd(),rnd,true);}
+      let m=rnd()*sum,k=0;while(k<sp.length-1&&(m-=mix[k])>0)k++;const e=edge(x,q,P0,6)/6;plantTree(sp[k],x,q,(h0+(h1-h0)*rnd())/10*(.82+.18*e),rnd(),rnd,true);}
     share();}
   yield* hedges((J.hedges||[]).map(([si,h,w,f])=>({P:poly(f),si,hh:h/10,half:w/20+.1})),z.id,rnd);
   for(const [si,g10,h10,f,bounds] of J.shrubs||[]){const P0=poly(f),bb=box2(P0),gap=Math.max(.8,g10/10)*(LOW?1.2:1),h=h10?h10/10:[.6,.75,.95,.9][si];let row=0;
@@ -774,7 +781,7 @@ function parkedPose(x,z,still,yaw,model){
 function park(g){if(!window.CampusCars||!window.FleetSpawn)return;const out=[],alt=strSeed(g.c)%2;let n=alt;
   for(let [x,z,yaw,k] of g.l){const ra=R.roadAt(x,z),bay=!!R.bayAt?.(x,z),kerb=ra&&ra.dist>=ra.half-1.6;// 큰길이라도 턱에 붙은 주차 칸이면 세운다
     if(!bay&&(R.isRoad(x,z,true)&&!kerb||R.isSidewalk(x,z))||R.isCrosswalk(x,z)||G.buildingAt(x,z,0)||bldDist(x,z,1.1)<1.1)continue;if(ra&&!kerb&&!bay){cnt("carSkip");continue;}
-    const pw=PH.get(key(x,z));if(pw&&pw.some(([a,b,w])=>seg(x,z,a,b)<w+.6)){cnt("carSkip");continue;}
+    const pw=PH.get(key(x,z));if(pw&&pw.some(([a,b,w])=>within(x,z,a,b,w+.6))){cnt("carSkip");continue;}
     if(out.some(c=>Math.abs(c.x-x)<2.1&&Math.abs(c.z-z)<2.1&&Math.hypot(c.x-x,c.z-z)<2.1)||!CampusCars.parked(x,z,2.3).next().done||treeNear(x,z,1.2)){cnt("carSkip");continue;}
     // 모델은 자리 해시로 정해진다(모두에게 같게). 축마다 40cm 안에서 자리를 옮겨 원하는 차급이 나오게 하고, 한 칸에 모델 넷만 쓴다
     const still=STILL[k],l=KIND[k]||KIND.sedan,want=still?[]:k==="sedan"?[l[++n%2]]:[l[alt]||l[0]];let bx=x,bz=z,ok=false;for(let i=0;i<81&&!ok&&!still;i++){const a=x+((i%9)-4)*.1,b=z+(Math.floor(i/9)-4)*.1;if(want.includes(FleetSpawn.parkedModel(a,b))){bx=a;bz=b;ok=true;}}
