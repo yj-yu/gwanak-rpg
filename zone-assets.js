@@ -434,7 +434,11 @@ const ITEM={// r 반경, bp 건물 거리, w 작은 소품 층(sm), f(z,x,y,zz,y
    bake(z.st,proto(k,G_[k]),x,top-(solar?.05:.11),zz,yaw);}},
  solar:{r:2.5,f:(z,x,y,zz,yaw)=>bake(z.st,proto("solar",G_.solar),x,y,zz,yaw)},
  crates:{r:1.15,sm:1,f:(z,x,y,zz,yaw)=>bake(z.sm,proto("crates",G_.crates),x,y,zz,yaw)},
- dronePad:{r:1.4,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("dronePad",G_.dronePad),x,y,zz,yaw);(z.dyn.pads=z.dyn.pads||[]).push([x,y,zz]);}},
+ dronePad:{r:1.4,f:(z,x,y,zz,yaw)=>{
+   const [lo,hi]=groundRange(x,y,zz,yaw,1.3,0,16),base=Math.max(y,hi-.05);
+   bake(z.st,proto("dronePad",G_.dronePad),x,base,zz,yaw).foot=lo;
+   (z.dyn.pads=z.dyn.pads||[]).push([x,base,zz]);
+ }},
  gasCage:{r:1.0,f:(z,x,y,zz,yaw)=>bake(z.st,proto("gasCage",G_.gasCage),x,y,zz,yaw)},
  construct:{r:7.6,bp:1.5,f:(z,x,y,zz,yaw)=>{
    y=terrace(z,x,y-.03,zz,yaw,6.25,4.25,.03,"#91775d")+.03;
@@ -535,7 +539,7 @@ function take(pool,r,o){if(!pool.length)return null;pool.i=pool.i||0;const lim=M
 const YARD=API.yard={names:new Set(["vend","recyc","bike","board","bench","rack6","pergola","cafe"]),at:[],hide(){for(const z of ZONES)for(const k of ["mYd","mYs"]){const m=z[k];if(m){m.visible=false;m.removeFromParent();m.geometry.dispose();z[k]=null;}}}};
 // Keep the footprint and level top. Sample the grade at most 55 cm apart.
 // Return the new centre line for the original model and any replacement.
-function groundRange(x,y,v,yaw,w,d){
+function groundRange(x,y,v,yaw,w,d,sides=14){
   const c=Math.cos(yaw),s=Math.sin(yaw);
   let lo=y,hi=y;
   function sample(a,b){
@@ -546,9 +550,10 @@ function groundRange(x,y,v,yaw,w,d){
     const nx=Math.ceil(w/.55),nz=Math.ceil(d/.55);
     for(let i=-nx;i<=nx;i++)for(let j=-nz;j<=nz;j++)sample(i*w/nx,j*d/nz);
   }else{
-    // Sample the 14-sided planter and its interior, not a larger square.
-    for(let i=0;i<28;i++){
-      const a=i*Math.PI/14,r=i%2?w*Math.cos(Math.PI/14):w;
+    // Sample corners, edges and interior of the actual round base.
+    const mid=w*Math.cos(Math.PI/sides);
+    for(let i=0;i<2*sides;i++){
+      const a=i*Math.PI/sides,r=i%2?mid:w;
       const u=r*Math.sin(a),b=r*Math.cos(a);sample(u,b);sample(u*.5,b*.5);
     }
   }

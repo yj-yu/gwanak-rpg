@@ -9,19 +9,37 @@ const build=Function("THREE","groundY",`
   ${src.slice(src.indexOf("const M4=new T.Matrix4()"),src.indexOf("const lw="))}
   const API={},labels=[],drawBanner=()=>0,C_BOOTH=()=>0,C_SMALL=()=>0;
   const quad=(z,c,x,y,v,yaw,u,b)=>labels.push(y+b);
-  ${src.slice(src.indexOf("const ICO0="),src.indexOf("const TOR="))}
+  ${src.slice(src.indexOf("const ICO0="),src.indexOf("\n",src.indexOf("const TOR=")))}
   ${src.slice(src.indexOf("const P_="),src.indexOf("const BIKEC="))}
   ${src.slice(src.indexOf("const ITEM="),src.indexOf("function placeItem("))}
   return (kind,x,z,yaw)=>{
-    labels.length=0;const a={st:[],sm:[],fl:[]};
+    labels.length=0;const a={st:[],sm:[],fl:[],dyn:{}};
     lay(a,kind,x,groundY(x,z),z,yaw,0);
     const list=a.st.concat(a.sm);
     const g=mergeBaked(list);
-    return {list,plants:a.fl,labels:labels.slice(),g:g.index?g.toNonIndexed():g};
+    return {list,plants:a.fl,pads:a.dyn.pads,labels:labels.slice(),g:g.index?g.toNonIndexed():g};
   };
 `);
 for(const slope of [0,.17,-.18]){
   const h=(x,z)=>100+slope*x-.8*slope*z,make=build(T,h);
+  for(const yaw of [0,.3,-.92,Math.PI/2]){
+    const {list,pads,g}=make("dronePad",5,-7,yaw);
+    const raw=list[0].geo.attributes.position,p=g.attributes.position,base=list[0].y;
+    assert.deepEqual(pads,[[5,base,-7]]);
+    if(!slope)assert.equal(base,100,"level landing");
+    let top=0,bottom=0,mark=0;
+    for(let i=0;i<raw.count;i++){
+      const a=raw.getY(i),y=p.getY(i),ground=h(p.getX(i),p.getZ(i));
+      if(a<0){assert(y<ground,"floating pad edge");bottom++;}
+      else{
+        assert(Math.abs(y-base-a)<.00002,"level pad and markings");
+        if(Math.abs(a-.05)<.00001){assert(y>ground+.01,"buried deck");top++;}
+        if(Math.abs(a-.06)<.00001){assert(y>ground+.02,"buried H");mark++;}
+      }
+    }
+    assert(bottom&&top&&mark);
+    g.dispose();
+  }
   for(const kind of ["bed","roundBed"]){
     let model,snapshot;
     for(const yaw of [0,Math.PI/4,1.13,-.47]){
@@ -97,4 +115,4 @@ for(const slope of [0,.16,-.13]){
     g.dispose();
   }
 }
-console.log("PASS flower beds, banners, booths, instrument stations and shared shapes");
+console.log("PASS flower beds, banners, booths, instrument stations, drone pads and shared shapes");
