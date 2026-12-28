@@ -22,8 +22,8 @@ function box(f,id){
     assert.equal(rows.length,count,zone+" "+id);
     assert.deepEqual(rows.map(a=>a.slice(0,3)),src.map(([,x,z,yaw])=>[Math.round(x*10),Math.round(z*10),yaw]));
     const b=box(family,id);
-    // Lamp arms extend over the lane by design. Check the concrete foot.
-    const foot={"light-cross":.21,"lamp-bell":.25,"lamp-globe2":.25,"lamp-disc":.17,"lamp-6m":.18}[id];
+    // Check the lamp plinth or board post base, excluding the overhead arms.
+    const foot={"light-cross":.21,"lamp-bell":.25,"lamp-globe2":.25,"lamp-disc":.17,"lamp-6m":.18,"board-mid":.12}[id];
     for(const [X,Z,deg,percent] of rows){
       const x=X/10,z=Z/10,a=Math.PI-deg*Math.PI/180,s=Math.sin(a),c=Math.cos(a);
       const key=zone+" "+id+" "+x+","+z;
@@ -141,6 +141,10 @@ function box(f,id){
   check("z13","street","sign-dong",2);
   check("z13","rail","edge-rock",6);
   check("z14","street-more","lamp-globe4",3);
+  // Two one-way roads at 903. The gap between the surfaces is narrower
+  // than the lamp base even where the one-metre mask shows open ground.
+  check("z15","street","lamp-6m",2);
+  check("z15","yard","board-mid",1);
   // The first scooter of a row can sit on asphalt even when its centre is clear.
   // Use the game's spacing and jitter for each pair of wheels.
   const yard=fs.readFileSync(require.resolve("../kit-yard.js"),"utf8");
@@ -190,7 +194,7 @@ function box(f,id){
     const data=read(zone.id),src=read("src/"+zone.id);
     for(const [family,group] of Object.entries(data.kit||{})){
       for(const [id,list] of Object.entries(group)){
-        const checked=/^(delineator|guard-bear|trench-1m|plinth|gate-box|gate-arm|sign-post|sign-back|sign-nopark|sign-noentry|lamp-bell|guide-big|lamp-twin|mirror|chevron)$/.test(id);
+        const checked=zone.id==="z15"&&(id==="board-mid"||id==="lamp-6m")||/^(delineator|guard-bear|trench-1m|plinth|gate-box|gate-arm|sign-post|sign-back|sign-nopark|sign-noentry|lamp-bell|guide-big|lamp-twin|mirror|chevron)$/.test(id);
         const rows=checked?list:list.filter(v=>v[5]);
         if(!rows.length)continue;
         for(const [X,Z,,,,foot] of rows){
@@ -203,6 +207,9 @@ function box(f,id){
       }
     }
   }
+  const verge=fixtures.filter(o=>o.z>100&&o.z<115&&o.x>600&&o.x<615&&(o.id==="board-mid"||o.id==="lamp-6m"));
+  assert.equal(verge.length,2);
+  assert(Math.abs(Math.hypot(verge[0].x-verge[1].x,verge[0].z-verge[1].z)-Math.hypot(.6,1.3))<1e-6);
   assert.ok(fixtures.length>830,"missing road posts");
   let triangles=0;
   R._dbg.root.traverse(m=>{
@@ -248,6 +255,7 @@ function box(f,id){
   const ramps=new Set(["guard-bear -261.6,-503.6","plinth -171.5,473","plinth -171.1,475","plinth -170.7,477.1"]);
   for(const o of fixtures){
     const diff=o.base-o.floor;
+    if(verge.includes(o)&&Math.abs(diff)>.018)errors.push(o.id+" 903 ground gap "+diff.toFixed(3));
     const ramp=ramps.delete(o.id+" "+o.x+","+o.z);
     if(!Number.isFinite(diff)||Math.abs(diff)>(ramp ? .01 : .08))
       errors.push(o.id+" "+o.x+","+o.z+" support "+diff.toFixed(3));
