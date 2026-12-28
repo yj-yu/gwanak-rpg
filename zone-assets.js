@@ -362,8 +362,14 @@ const G_={
  sculptTwist:()=>{const p=[box("#d9d4c9",0,0.25,0,1.0,0.5,1.0)];for(let i=0;i<9;i++)p.push(box("#c0392b",0,0.68+i*0.36,0,0.62,0.34,0.62,0,i*0.21,0));return merge(p);},
  sculptCube:()=>merge([box("#d9d4c9",0,0.2,0,1.3,0.4,1.3),part(BOX,"#2c3e50",0,1.25,0,Math.atan(1/Math.SQRT2),Math.PI/4,0,1.2,1.2,1.2),box("#e8e2d4",0.0,0.6,0,0.18,0.4,0.18)]),
  sculptFigure:()=>merge([box("#d9d4c9",0,0.35,0,0.9,0.7,0.9),ico("#e8e2d4",0,1.3,0,0.8,1.3,0.55),ico("#e8e2d4",0.08,2.15,0.05,0.42),part(new T.TorusGeometry(0.22,0.07,5,10),"#cfc8b8",0,1.35,0.25,0,0,0)]),
- easel:()=>merge([box(WOOD,-0.3,0.85,0.05,0.04,1.7,0.04,0.18,0,0.12),box(WOOD,0.3,0.85,0.05,0.04,1.7,0.04,0.18,0,-0.12),box(WOOD,0,0.8,-0.35,0.04,1.6,0.04,-0.32),box(WOOD,0,0.83,0.15,0.7,0.04,0.06),box("#fbfbf6",0,1.3,0.05,0.72,0.92,0.03,-0.12),
-   cyl("#7a5236",0.6,0.3,0.45,0.17,0.6),box("#c0392b",0.6,0.63,0.45,0.3,0.05,0.2),box("#3a3f44",-0.6,0.1,0.3,0.35,0.2,0.22)]),
+ easel:()=>{
+   // Front legs follow the back of the canvas. The third leg opens away from it.
+   const h=1.7/(Math.cos(.12)*Math.cos(.065));
+   return merge([box(WOOD,-.25,.84,.071,.04,h,.04,-.12,0,-.065),box(WOOD,.25,.84,.071,.04,h,.04,-.12,0,.065),
+     box(WOOD,0,.82,-.309,.04,Math.hypot(1.66,.57),.04,Math.atan2(.57,1.66)),
+     box(WOOD,0,.827,.10,.73,.045,.10),box("#fbfbf6",0,1.3,.05,.72,.92,.03,-.12)]);},
+ paintStool:()=>merge([cyl("#7a5236",0,.3,0,.17,.6),box("#c0392b",0,.63,0,.3,.05,.2)]),
+ paintCase:()=>box("#3a3f44",0,.1,0,.35,.2,.22),
  instr:()=>{const p=[];for(let i=0;i<3;i++)p.push(box(WOOD,0,0.45,-0.12+i*0.12,1.6,0.04,0.1));p.push(box("#22262a",-0.68,0.22,0,0.06,0.44,0.36),box("#22262a",0.68,0.22,0,0.06,0.44,0.36));
    p.push(ico("#1f4d3a",-0.95,0.75,0.0,0.48,1.35,0.26,0,0,0.12),box("#1f4d3a",-1.0,1.45,0,0.14,0.4,0.12,0,0,0.12),ico("#111",0.2,0.56,0.0,0.7,0.12,0.36),box("#111",0.6,0.56,0,0.5,0.1,0.14),box("#5a2d1e",-0.3,0.52,0.05,0.62,0.12,0.22));
    p.push(cyl("#22262a",1.2,0.6,0.3,0.015,1.2),box("#22262a",1.2,1.22,0.32,0.45,0.32,0.02,-0.35),box("#fafafa",1.2,1.24,0.335,0.38,0.26,0.005,-0.35));for(let i=0;i<3;i++){const a=i*2.094;p.push(box("#22262a",1.2+Math.cos(a)*0.15,0.06,0.3+Math.sin(a)*0.15,0.32,0.015,0.015,0,-a,0));}return merge(p);},
@@ -481,7 +487,16 @@ const ITEM={// r 반경, bp 건물 거리, w 작은 소품 층(sm), f(z,x,y,zz,y
    bake(z.st,proto("wxSign",()=>merge([box(WHITE,1.2,0.45,2.08,0.05,0.9,0.05),box(WHITE,1.2,0.9,2.07,0.9,0.36,0.02)])),x,base,zz,yaw).foot=lo;
    quad(z,C_SMALL("wx","기상 관측 장비","만지지 마세요, 자동 기록 중","#ffffff","#14284b"),x,base,zz,yaw,1.2,0.9,2.085,0.86,0.32);}},
  sculpt:{r:0.95,f:(z,x,y,zz,yaw,i)=>{const k=["sculptRings","sculptTwist","sculptCube","sculptFigure"][i%4];bake(z.st,proto(k,G_[k]),x,y-0.05,zz,yaw);}},
- easel:{r:0.8,sm:1,f:(z,x,y,zz,yaw,i)=>{bake(z.sm,proto("easel",G_.easel),x,y,zz,yaw);quad(z,C_PAINT(i),x,y,zz,yaw,0,1.3,0.072,0.62,0.8,-0.12);}},
+ easel:{r:.8,sm:1,f:(z,x,y,zz,yaw,i)=>{
+   // Keep the frame behind the painting beyond the small-prop cutoff.
+   const [cx,,cz]=lw(x,y,zz,yaw,0,0,-.22);
+   bake(z.st,proto("easel",G_.easel),x,y,zz,yaw).foot=groundRange(cx,y,cz,yaw,.34,.44)[0]-.035;
+   quad(z,C_PAINT(i),x,y,zz,yaw,0,1.3,.072,.62,.8,-.12);
+   const [a,,b]=lw(x,y,zz,yaw,.6,0,.45),h=groundY(a,b);
+   bake(z.sm,proto("paintStool",G_.paintStool),a,h,b,yaw).foot=groundRange(a,h,b,yaw,.17,0,8)[0];
+   const [u,,v]=lw(x,y,zz,yaw,-.6,0,.3),t=groundY(u,v);
+   const [lo,hi]=groundRange(u,t,v,yaw,.175,.11);
+   bake(z.sm,proto("paintCase",G_.paintCase),u,Math.max(t,hi-.14),v,yaw).foot=lo;}},
  instr:{r:1.3,sm:1,f:(z,x,y,zz,yaw)=>bake(z.sm,proto("instr",G_.instr),x,y,zz,yaw)},
  piano:{r:1.1,f:(z,x,y,zz,yaw)=>bake(z.st,proto("piano",G_.piano),x,y,zz,yaw)},
  rack6:{r:2.2,f:(z,x,y,zz,yaw,i)=>{bake(z.st,proto("rack6",G_.rack6),x,y,zz,yaw);for(let k=0;k<6;k++){if((k+i)%5===4)continue;const q=lw(x,y,zz,yaw,(k-2.5)*0.7,0,0.05);bake(z.sm,bikeGeo(k+i),q[0],y,q[2],yaw);}}},

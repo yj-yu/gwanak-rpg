@@ -7,7 +7,7 @@ const src=read("zone-assets.js"),lib=read("assets.js");
 const build=Function("THREE","groundY",`
   ${lib.slice(lib.indexOf("const T=THREE;"),lib.indexOf("\n",lib.indexOf("const cyl=")))}
   ${src.slice(src.indexOf("const M4=new T.Matrix4()"),src.indexOf("/* 글씨 아틀라스"))}
-  const API={},labels=[],drawBanner=()=>0,C_BOOTH=()=>0,C_SMALL=()=>0;
+  const API={},labels=[],drawBanner=()=>0,C_BOOTH=()=>0,C_SMALL=()=>0,C_PAINT=()=>0;
   const quad=(z,c,x,y,v,yaw,u,b)=>labels.push(y+b);
   ${src.slice(src.indexOf("const ICO0="),src.indexOf("\n",src.indexOf("const TOR=")))}
   ${src.slice(src.indexOf("const P_="),src.indexOf("const BIKEC="))}
@@ -17,7 +17,7 @@ const build=Function("THREE","groundY",`
     lay(a,kind,x,groundY(x,z),z,yaw,0);
     const list=a.st.concat(a.sm);
     const g=mergeBaked(list);
-    return {list,plants:a.fl,pads:a.dyn.pads,labels:labels.slice(),g:g.index?g.toNonIndexed():g};
+    return {list,staticCount:a.st.length,plants:a.fl,pads:a.dyn.pads,labels:labels.slice(),g:g.index?g.toNonIndexed():g};
   };
 `);
 for(const slope of [0,.17,-.18]){
@@ -89,6 +89,45 @@ for(const slope of [0,.17,-.18]){
     assert(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)-Math.hypot(.95,.15))<1e-6);
     if(slope)assert(Math.abs(a.y-b.y)>.005,"separate elevations");
     g.dispose();
+  }
+  // A painting stays visible 40 m beyond small props. It needs its frame
+  // in the permanent zone mesh, with a separate rear leg and level ledge.
+  for(const yaw of [0,.57,-.85,2.1]){
+    const {list,staticCount,labels,g}=make("easel",5,-7,yaw),p=g.attributes.position;
+    assert.equal(staticCount,1,"canvas would outlast the easel");
+    assert.equal(list.length,3,"easel, stool and case have separate bases");
+    const frame=list[0],a=frame.geo.attributes.position;
+    assert.deepEqual(labels,[frame.y+1.3]);
+    const feet=[];
+    for(let leg=0;leg<3;leg++){
+      let minX=1,maxX=-1,minZ=1,maxZ=-1,n=0,near=0;
+      for(let i=leg*36;i<(leg+1)*36;i++){
+        const y=a.getY(i),z=a.getZ(i),x=a.getX(i);
+        if(y<.001){
+          minX=Math.min(x,minX);maxX=Math.max(x,maxX);
+          minZ=Math.min(z,minZ);maxZ=Math.max(z,maxZ);n++;
+        }else{
+          const d=(y-1.3)*Math.sin(.12)+(z-.05)*Math.cos(.12);
+          assert(d<-.009,"support pokes through canvas");
+          if(Math.abs(d+.015)<.006)near++;
+        }
+      }
+      assert(n&&near,"leg must touch both ground and backing");
+      feet.push([(minX+maxX)/2,(minZ+maxZ)/2]);
+    }
+    assert(feet[1][0]-feet[0][0]>.55&&feet[0][1]-feet[2][1]>.65,"tripod footprint");
+    let offset=0;
+    for(const part of list){
+      const raw=part.geo.attributes.position;
+      let contact=0;
+      for(let i=0;i<raw.count;i++,offset++){
+        const y=p.getY(offset),floor=h(p.getX(offset),p.getZ(offset));
+        if(raw.getY(i)<.001){assert(y<floor,"dangling leg or case");contact++;}
+        else assert(y>floor+.025,"buried paint supplies");
+      }
+      assert(contact);
+    }
+    assert.equal(offset,p.count);g.dispose();
   }
   for(const kind of ["bed","roundBed"]){
     let model,snapshot;
