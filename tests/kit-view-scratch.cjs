@@ -6,11 +6,14 @@ const assert=require("node:assert/strict"),T=require("../three.min.js"),z=requir
 const code=fs.readFileSync(require.resolve("../kit.js"),"utf8");
 const gl={getExtension:()=>null,isContextLost:()=>false},renderer={getContext:()=>gl,properties:{get:()=>({})}};
 const w={THREE:T},noop=()=>{},c=new T.PerspectiveCamera(67,1,.1,250);
-let recording=false,bytes=0,planeReads=0;
+let recording=false,bytes=0,planeReads=0,planeWrites=0;
 function tracedPlanes(n){
   const v=new Float64Array(n);
   if(n!==24)return v;
-  return new Proxy(v,{get(a,k){if(recording)planeReads++;return a[k];}});
+  return new Proxy(v,{
+    get(a,k){if(recording)planeReads++;return a[k];},
+    set(a,k,x){if(recording)planeWrites++;a[k]=x;return true;}
+  });
 }
 const trace=A=>class extends A{constructor(...a){super(...a);if(recording)bytes+=this.byteLength;}};
 const fetch=async url=>{
@@ -42,6 +45,7 @@ function draw(f,o){
     assert.equal(main.length,n);
     visits.push({f,s,b,main,shade});
   }
+  assert.equal(planeWrites,24,"all families sharing this view need just six planes");
   for(const {s,f,b,main,shade} of visits.reverse()){
     assert.deepEqual(draw(f,f.shade),shade);
     assert.deepEqual(draw(f,f.main),main);
@@ -67,6 +71,22 @@ function draw(f,o){
     assert.equal(first.length,n);
     console.log("PASS",width,height,first.length,shadow.length);
   }
+  // A replacement camera can share all matrix values, and the same
+  // camera can acquire a new projection or view without a new frame.
+  const before=planeWrites;
+  const update=cam=>{f.stamp++;recording=true;f.list(renderer,cam,f.main,false);recording=false;};
+  const side=c.clone();
+  update(side);
+  assert.equal(planeWrites,before,"same projection and view");
+  side.projectionMatrix.elements[8]=.9;
+  update(side);assert.equal(planeWrites,before+24,"off-centre projection");
+  side.position.x=4;side.updateMatrixWorld(true);
+  update(side);assert.equal(planeWrites,before+48,"new view");
+  const ortho=new T.OrthographicCamera();
+  ortho.projectionMatrix.copy(side.projectionMatrix);ortho.matrixWorldInverse.copy(side.matrixWorldInverse);
+  update(ortho);assert.equal(planeWrites,before+72,"different clip margin");
+  update(c);assert.equal(planeWrites,before+96);
+  assert.equal(f.main.inst,1,"restore the portrait list");
   parked.remove();
   // This cell crosses just one side of the view. The other five planes
   // already contain the entire cell, including both rows of cars.

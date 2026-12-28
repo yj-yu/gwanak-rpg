@@ -256,6 +256,24 @@ class ChangedRows{
 let viewIds,viewSlots;
 // Only intersecting frustum planes need a second test per instance.
 const clipPlanes=new Uint8Array(6);
+// The street, roof and vehicle families usually share a camera. A room or
+// shadow pass can interrupt them, so compare both matrices by value.
+const clipProjection=new T.Matrix4(),clipView=new T.Matrix4();
+let clipMargin;
+function viewPlanes(cam){
+  const projection=cam.projectionMatrix,view=cam.matrixWorldInverse,k=cam.isPerspectiveCamera?.955:.97;
+  if(k===clipMargin&&clipView.equals(view)&&clipProjection.equals(projection))return;
+  clipMargin=k;clipView.copy(view);clipProjection.copy(projection);
+  const M=_m.copy(projection).elements;
+  for(let j=0;j<16;j+=4){M[j]*=k;M[j+1]*=k;}
+  _m.multiply(view);
+  let np=0;
+  for(let i=0;i<6;i++){
+    const a=i>>1,s=i&1?-1:1;
+    const A=M[3]+s*M[a],B=M[7]+s*M[4+a],C=M[11]+s*M[8+a],D=M[15]+s*M[12+a],l=Math.hypot(A,B,C)||1;
+    _p[np++]=A/l;_p[np++]=B/l;_p[np++]=C/l;_p[np++]=D/l;
+  }
+}
 // World parts are read again for standalone meshes (bikes, gate arms).
 // Keep the raw source until an identical, CPU-readable backup takes over.
 // Room stages retain their own shared cache.
@@ -365,9 +383,7 @@ class Family{
     const pe=cam.projectionMatrix.elements,zoom=pe[5],keep=shadow?1.5:.35;
     if(o.stamp===this.stamp&&o.zoom===zoom&&o.sx===pe[0]&&o.pos.distanceToSquared(_v.set(px,py,pz))<keep*keep&&o.dir.dot(_dir)>.99985)return;
     o.stamp=this.stamp;o.zoom=zoom;o.sx=pe[0];o.pos.set(px,py,pz);o.dir.copy(_dir);
-    _m.copy(cam.projectionMatrix);const me=_m.elements,k=cam.isPerspectiveCamera?.955:.97;for(const j of [0,4,8,12,1,5,9,13])me[j]*=k;
-    _m.multiply(cam.matrixWorldInverse);const M=_m.elements;let np=0;
-    for(const [s,a] of [[1,0],[-1,0],[1,1],[-1,1],[1,2],[-1,2]]){const A=M[3]+s*M[a],B=M[7]+s*M[4+a],C=M[11]+s*M[8+a],D=M[15]+s*M[12+a],l=Math.hypot(A,B,C)||1;_p[np++]=A/l;_p[np++]=B/l;_p[np++]=C/l;_p[np++]=D/l;}
+    viewPlanes(cam);
     const eye=shadow?this.stage.eye:_v.set(px,py,pz),ex=eye.x,ey=eye.y,ez=eye.z;
     const Q=shadow?1:(cam.isPerspectiveCamera?zoom/1.732:1)*(API.quality||(this.low?.72:1.15)),Q2=Q*Q,E2=(this.low?.6:1)**2*(shadow?1:Math.min(2.2,Math.max(1,zoom/1.732))**2),pad=shadow?1.5:.6;
     const slots=this.parts.length*3,cnt=this._cnt&&this._cnt.length===slots?this._cnt.fill(0):(this._cnt=new Uint32Array(slots));
