@@ -481,10 +481,17 @@ async function loadDetail(){
   }catch(e){console.warn("Kit detail",e);detail=false;}
 }
 async function loadAtlas(f){// 그림 풀기는 다른 스레드에서, 올리기는 한가한 프레임에
-  try{const b=await (await fetch(BASE+f.D.J.atlas+ver)).blob(),im=await createImageBitmap(b,{imageOrientation:"flipY",premultiplyAlpha:"none"}),t=new T.Texture(im);
+  // The player may have left while the room was waiting for its image.
+  try{
+    const r=await fetch(BASE+f.D.J.atlas+ver);if(f.stage.gone)return;
+    const b=await r.blob();if(f.stage.gone)return;
+    const im=await createImageBitmap(b,{imageOrientation:"flipY",premultiplyAlpha:"none"});
+    if(!f.stage.gone)await new Promise(k=>window.requestIdleCallback?requestIdleCallback(k,{timeout:1500}):setTimeout(k,50));
+    if(f.stage.gone)return im.close?.();
+    const t=new T.Texture(im);
     t.flipY=false;t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;t.generateMipmaps=true;t.needsUpdate=true;
-    await new Promise(k=>window.requestIdleCallback?requestIdleCallback(k,{timeout:1500}):setTimeout(k,50));try{if(!window.__gwCtxLost&&!f.stage.r.getContext().isContextLost())f.stage.r.initTexture(t);}catch(e){}f.uA.value=t;f.stamp++;
-  }catch(e){new T.TextureLoader().load(BASE+f.D.J.atlas+ver,t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;f.uA.value=t;f.stamp++;});}
+    try{if(!window.__gwCtxLost&&!f.stage.r.getContext().isContextLost())f.stage.r.initTexture(t);}catch(e){}f.uA.value=t;f.stamp++;
+  }catch(e){if(!f.stage.gone)new T.TextureLoader().load(BASE+f.D.J.atlas+ver,t=>{if(f.stage.gone)return t.dispose();t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;f.uA.value=t;f.stamp++;});}
 }
 const blank=(()=>{const t=new T.DataArrayTexture(new Uint8Array([128,128,128,255]),1,1,1);t.needsUpdate=true;return t;})();U.uKitD.value=blank;
 
@@ -511,7 +518,7 @@ API.stage=(r,scene,o={})=>{
   s.mount=()=>{for(const f of s.fams.values())if(f.n&&!f.mesh)f.mount(scene);};
   s.family=n=>s.fams.get(n)||null;
   s.find=(id,names)=>{for(const n of names||s.fams.keys())if(s.fams.get(n)?.idx.has(id))return n;return null;};
-  s.dispose=()=>{s.gone=true;stages.delete(s);trimRooms();for(const f of s.fams.values()){f.mesh?.removeFromParent();f.mesh2?.removeFromParent();f.geo.dispose();for(const m of [f.mat,f.depth,f.glass])m?.dispose();f.uI.value?.dispose();f.uA.value?.dispose();f.uO.value.dispose();f.uOs.value.dispose();}s.fams.clear();};
+  s.dispose=()=>{s.gone=true;stages.delete(s);trimRooms();for(const f of s.fams.values()){f.mesh?.removeFromParent();f.mesh2?.removeFromParent();f.geo.dispose();for(const m of [f.mat,f.depth,f.glass])m?.dispose();f.uI.value?.dispose();f.uA.value?.dispose();f.uA.value?.image?.close?.();f.uA.value=null;f.uO.value.dispose();f.uOs.value.dispose();}s.fams.clear();};
   return s;
 };
 API.load=name=>loading[name]||(loading[name]=(async()=>{
