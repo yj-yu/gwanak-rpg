@@ -3973,7 +3973,10 @@ for(const [cx,cz,stalls] of campusParking){
       const pitch=Math.atan2(h(p.x+dx,p.z+dz)-h(p.x-dx,p.z-dz),2);
       return {...p,y:h(p.x,p.z)+.04,rx:-pitch};
     });
-    CampusCars.place(root,cars,!LOW);
+    CampusCars.place(root,cars,!LOW,undefined,()=>{
+      const p=G.camera.position,entryRadius=300;
+      return entryRadius+Math.hypot(p.x-cx,p.z-cz);
+    });
   });
 }
 installTerrain?.();G.scene.add(root);API.root=root;

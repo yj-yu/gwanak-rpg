@@ -24,6 +24,44 @@ function test({mobile=false,off=false,loading=false}={}){
   const next=(gap=16)=>{time+=gap;assert(frames.length);frames.shift()();};
   return {q:ctx.BuildQueue,next,frames,timers,spend:n=>{time+=n;},counts:()=>[vm.runInContext("refs.size",ctx),ctx.samples,ctx.sorts]};
 }
+// The five road lots are requested on approach. Keep them out of the
+// entry barrier, after immediate work but ahead of unrelated decoration.
+{
+  const road=fs.readFileSync(require.resolve("../roads.js"),"utf8");
+  const start=road.indexOf("const campusParking="),end=road.indexOf("installTerrain?.();",start);
+  assert(start>0&&end>start);
+  const create=Function("G","CampusCars","AssetLib","EngineeringRoads","LOW",`
+    const root={},window={AssetLib,EngineeringRoads},API={surfaceH:()=>11};
+    const spot=(x,z)=>[{x,z,ry:0}];
+    const libraryStalls=spot(138,358),lectureStalls=spot(239,-167),instrumentStalls=spot(300,682);
+    const nearestSample=()=>({c:{},s:1}),cwNear=()=>false;
+    const at=()=>({x:16,z:899,nx:0,nz:1,a:{h:2},tx:0,tz:1});
+    ${road.slice(start,end)}
+  `);
+  for(const mobile of [false,true]){
+    const t=test({mobile}),lots=[],order=[],G={camera:{position:{x:138,z:358}}};
+    const work=x=>()=>{order.push(x);t.spend(4);return true;};
+    const fleet={place(parent,poses,shadow,far,distance){
+      assert.equal(shadow,!mobile);
+      assert.equal(far,undefined);
+      assert(poses.length&&poses.every(p=>p.y===11.04&&p.rx===0));
+      t.q.slices("PARKED-CARS",work(poses[0].x),distance);
+    }};
+    create(G,fleet,{near:(x,z,r,fn)=>{assert.equal(r,190);lots.push(fn);}},
+      {stalls310:[{x:32,z:1458,ry:1.5}]},mobile);
+    assert.equal(lots.length,5);
+    assert.equal(t.q.pending,0);
+    t.q.slices("background",work("late"));
+    for(const add of lots)add();
+    assert.equal(t.q.nearPending(300),0);
+    t.q.slices("visible",work("near"),()=>35);
+    G.camera.position={x:26.7,z:1458};
+    for(let k=0;k<20&&order.length<7;k++)t.next();
+    assert.deepEqual(order.slice(0,2),["near",32]);
+    assert.equal(order.at(-1),"late");
+    assert.equal(order.length,7);
+  }
+}
 // The street index and shared racks are prerequisites for replacing temporary rentals.
 // They must keep yielding without getting stuck behind an outlying building.
 {
