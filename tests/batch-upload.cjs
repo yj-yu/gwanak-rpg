@@ -119,7 +119,11 @@ console.log("items",many.length,"source checks",measured.checks,"writes",measure
 assert(measured.checks>=many.length&&measured.checks<=4*many.length+measured.writes);
 // The inverse mapping must outlive the next item, including a smaller
 // consecutive range followed by another sparse range in the same table.
-const remap=new Function("let MAPB=new Int32Array(0);"+code.slice(code.indexOf("let inverse="),code.indexOf("const uses="))+"return remap;")();
+let cleared=0;
+class RemapTable extends Int32Array{
+  fill(value,start=0,end=this.length){cleared+=end-start;return super.fill(value,start,end);}
+}
+const remap=new Function("Int32Array","let MAPB=new Int32Array(0);"+code.slice(code.indexOf("let inverse="),code.indexOf("const uses="))+"return remap;")(RemapTable);
 function piece(n,ix){
   const it={start:1,count:ix.length,r:{g:{index:{version:0}}}};
   assert(remap(it,Uint32Array.from([77,...ix,98]),n).next().done);
@@ -132,6 +136,14 @@ assert.equal(piece(12,[5,5,6,7,7,8]).map,5);
 assert(piece(15,[2,9,2,7,9]).map instanceof Uint16Array);
 assert.equal(piece(44,[]).nv,0);
 assert.deepEqual(Array.from(first.map),[75111,2,40006,5,7]);
+// Adjacent road tiles share the same large source. A stale forward
+// slot can be in range and already claimed by a different vertex.
+cleared=0;
+const wide=piece(240103,[240102,320,441,2,240102,441]);
+piece(240103,[441,240102,320,2,240102,441]);
+piece(240103,[2,441,240102,320,441,240102]);
+assert.deepEqual(Array.from(wide.map),[240102,320,441,2]);
+assert.equal(cleared,0,"touch only the vertices referenced by each tile");
 // A shared ground tile should not monopolize the frame before the first
 // buffer write. Force the clock over budget between all generator steps.
 function budget(wrapped){

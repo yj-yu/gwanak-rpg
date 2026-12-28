@@ -374,14 +374,19 @@ function* remap(it,ix,n0,valid){
   // private to this item until it finishes or the build is abandoned.
   const index=it.r.g.index,version=index.version;
   if(MAPB.length<n0)MAPB=new Int32Array(Math.max(n0,65536));
-  const map=MAPB.fill(-1,0,n0),K=n0>65535?Uint32Array:Uint16Array;
+  // A forward slot belongs to this item only if the current inverse
+  // table points back to that vertex. Avoid clearing the whole shared terrain map.
+  const map=MAPB,K=n0>65535?Uint32Array:Uint16Array;
   const out=it.ix=new K(it.count),start=it.start;
   const slots=Math.min(n0,it.count);
   if(inverse.length<slots)inverse=new Uint32Array(Math.max(slots,8192));
   let n=0,first=0,direct=true;
   for(let i=0;i<it.count;i++){
     const v=ix[start+i];let k=map[v];
-    if(k<0){k=map[v]=n++;inverse[k]=v;if(!k)first=v;else if(v!==first+k)direct=false;}
+    if(k>=n||inverse[k]!==v){
+      k=map[v]=n++;inverse[k]=v;
+      if(!k)first=v;else if(v!==first+k)direct=false;
+    }
     out[i]=k;
     if((i&8191)===8191&&i+1<it.count&&performance.now()>API._until){
       yield;
