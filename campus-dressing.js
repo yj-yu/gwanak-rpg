@@ -522,9 +522,28 @@ function* ground(list){const cells=new Map();
   for(const [ti,f] of list){const P0=poly(f),bb=box2(P0);if(area(P0)<1)continue;let per=0,best=0,ang=0;for(let i=0,j=P0.length-1;i<P0.length;j=i++){const l=Math.hypot(P0[i][0]-P0[j][0],P0[i][1]-P0[j][1]);per+=l;if(l>best){best=l;ang=Math.atan2(P0[i][1]-P0[j][1],P0[i][0]-P0[j][0]);}}
     const wide=2*area(P0)/per,soft=SOFT.has(ti),step=soft?Math.max(.6,Math.min(2.4,wide/3))*Q.step:1.6*Q.step,feather=Math.min(1.1,wide/3),ca=Math.cos(ang)/TILE[ti],sa=Math.sin(ang)/TILE[ti];
     const i0=Math.floor(bb[0]/step),i1=Math.ceil(bb[2]/step),j0=Math.floor(bb[1]/step),j1=Math.ceil(bb[3]/step);
-    if(soft){const W=i1-i0+1,H=j1-j0+1,al=new Float32Array(W*H);
-      for(let j=0;j<H;j++){for(let i=0;i<W;i++){const x=(i0+i)*step,z=(j0+j)*step;if(!pip(x,z,P0)||R.isRoad(x,z)||R.isSidewalk(x,z))continue;al[j*W+i]=Math.max(.03,edge(x,z,P0,feather)/feather);}yield;}
-      for(let j=0;j<H-1;j++){for(let i=0;i<W-1;i++){const a=al[j*W+i],b=al[j*W+i+1],c=al[(j+1)*W+i+1],d=al[(j+1)*W+i];if(a+b+c+d<.05)continue;const x=(i0+i)*step,z=(j0+j)*step;if(G.buildingAt(x+step/2,z+step/2,0)&&a*b*c*d>.9)continue;cell(x,z).q.push([ti,1,ca,sa,x,z,step,a,b,c,d]);}yield;}}
+    if(soft){
+      // 맞닿은 두 줄만 있으면 바닥 한 줄을 낼 수 있다.
+      const W=i1-i0+1,H=j1-j0+1,al=new Float32Array(2*W);
+      for(let j=0;j<H;j++){
+        const cur=(j%2)*W,prev=W-cur,z=(j0+j)*step;
+        for(let i=0;i<W;i++){
+          const x=(i0+i)*step;
+          al[cur+i]=!pip(x,z,P0)||R.isRoad(x,z)||R.isSidewalk(x,z)?0:Math.max(.03,edge(x,z,P0,feather)/feather);
+        }
+        yield;
+        if(!j)continue;
+        const z0=(j0+j-1)*step;
+        for(let i=0;i<W-1;i++){
+          const a=al[prev+i],b=al[prev+i+1],c=al[cur+i+1],d=al[cur+i];
+          if(a+b+c+d<.05)continue;
+          const x=(i0+i)*step;
+          if(G.buildingAt(x+step/2,z0+step/2,0)&&a*b*c*d>.9)continue;
+          cell(x,z0).q.push([ti,1,ca,sa,x,z0,step,a,b,c,d]);
+        }
+        yield;
+      }
+    }
     else for(let j=j0;j<j1;j++){for(let i=i0;i<i1;i++){const x=i*step,z=j*step,c=clip(P0,x,z,x+step,z+step);if(c.length>2&&area(c)>.02)cell(x,z).q.push([ti,0,ca,sa,c]);}yield;}}
   for(const c of cells.values()){
     // 같은 격자는 기점과 간격, 네 불투명도만 보관하고 잘린 바닥은 원래 다각형을 쓴다.
