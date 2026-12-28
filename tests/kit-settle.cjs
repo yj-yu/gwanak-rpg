@@ -44,7 +44,19 @@ function replay(lean){
   assert(!Object.keys(calls).some(k=>k.endsWith(":uv")),"fitting never needs texture coordinates");
   if(lean){assert.equal(borrowed,8);assert.deepEqual(calls,{},"keep compressed attributes intact");}
   else assert.equal(Object.keys(calls).length,8);
-  return hits;
+  // Late tiles never use plain ground. Empty and road-only batches are cheaper still.
+  if(lean){
+    for(const [kind,n] of [["walk",6],["road",2],["gutter",4],["",0]]){
+      borrowed=0;
+      const before=hits.length,steps=[...settle(kind?[fixture(kind)]:[])];
+      assert.equal(borrowed,n,"only eligible surfaces for "+(kind||"empty"));
+      assert.equal(hits.length,before+Number(!!kind));
+      if(kind)assert.deepEqual(hits.at(-1),hits.find(r=>r[0]===kind));
+      else assert.equal(steps.length,0);
+    }
+    assert.equal(API.flush,7);
+  }
+  return hits.slice(0,3);
 }
 assert.deepEqual(replay(false),replay(true));
 console.log("PASS road, drain and tile fitting without restoring UVs or changing heights and normals");
