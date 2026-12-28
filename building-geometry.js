@@ -763,5 +763,92 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     return {drive,foyer,wing,route,paved,board,approach};
   })();
 
-  window.BuildingGeometry={hospitalAccess,veterinaryAnnex,perimeterGrade,shell,shellProfile,archiveEntrance,museumEntrance,museumApproach,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  // Both the science district and BldPlus use these same footprint rules.
+  // Keep the original winding, the longest edge tie break and the mitre limit.
+  const footprint=(()=>{
+    function pip(x,z,P){
+      let inside=false;
+      for(let i=0,j=P.length-1;i<P.length;j=i++){
+        const a=P[i],b=P[j];
+        if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+      }
+      return inside;
+    }
+    function area(P){
+      let a=0;
+      for(let i=0;i<P.length;i++){
+        const p=P[i],q=P[(i+1)%P.length];
+        a+=p[0]*q[1]-q[0]*p[1];
+      }
+      return a/2;
+    }
+    function normRaw(a,c){
+      const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz)||1;
+      return [dz/L,-dx/L];
+    }
+    function outN(a,c,P){
+      const n=normRaw(a,c);
+      if(pip((a[0]+c[0])/2+n[0]*.15,(a[1]+c[1])/2+n[1]*.15,P)){
+        n[0]=-n[0];n[1]=-n[1];
+      }
+      return n;
+    }
+    function offsetPoly(P,d){
+      const n=P.length,out=[];
+      if(!n)return out;
+      // Every edge is shared by two corners, including the closing edge.
+      const first=outN(P[n-1],P[0],P);
+      let prev=first;
+      for(let i=0;i<n;i++){
+        const p=P[i],next=i+1===n?first:outN(p,P[i+1],P);
+        let x=prev[0]+next[0],z=prev[1]+next[1];
+        const L=Math.hypot(x,z);
+        if(L<.001){x=prev[0];z=prev[1];}else{x/=L;z/=L;}
+        const k=Math.max(1,Math.min(2.5,1/Math.max(.35,x*prev[0]+z*prev[1])));
+        out.push([p[0]+x*d*k,p[1]+z*d*k]);
+        prev=next;
+      }
+      return out;
+    }
+    // Short or nearly straight edges would break a facade into tiny bays.
+    function clean(P0,tol){
+      let P=P0.map(p=>[p[0],p[1]]);tol=tol||.04;
+      for(let it=0;it<3;it++){
+        const Q=[];
+        for(let i=0;i<P.length;i++){
+          const a=P[(i-1+P.length)%P.length],b=P[i],c=P[(i+1)%P.length];
+          const L1=Math.hypot(b[0]-a[0],b[1]-a[1]),L2=Math.hypot(c[0]-b[0],c[1]-b[1]);
+          if(L2<.6)continue;
+          const cr=Math.abs((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]))/(L1*L2||1);
+          if(cr<tol&&L1>.01)continue;
+          Q.push(b);
+        }
+        if(Q.length<3||Q.length===P.length)break;
+        P=Q;
+      }
+      return P;
+    }
+    function frame(P){
+      let longest=-1,start,end,cx=0,cz=0;
+      for(let i=0;i<P.length;i++){
+        const a=P[i],b=P[(i+1)%P.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+        if(L>longest){longest=L;start=a;end=b;}
+        cx+=a[0];cz+=a[1];
+      }
+      cx/=P.length;cz/=P.length;
+      const ax=[(end[0]-start[0])/longest,(end[1]-start[1])/longest],ay=[-ax[1],ax[0]];
+      let s0=1e9,s1=-1e9,t0=1e9,t1=-1e9;
+      for(const p of P){
+        const s=(p[0]-cx)*ax[0]+(p[1]-cz)*ax[1],t=(p[0]-cx)*ay[0]+(p[1]-cz)*ay[1];
+        s0=Math.min(s0,s);s1=Math.max(s1,s);t0=Math.min(t0,t);t1=Math.max(t1,t);
+      }
+      const sc=(s0+s1)/2,tc=(t0+t1)/2;
+      const c=[cx+ax[0]*sc+ay[0]*tc,cz+ax[1]*sc+ay[1]*tc];
+      return {ax,ay,c,len:s1-s0,wid:t1-t0,ry:Math.atan2(ax[1],ax[0]),
+        at:(s,t)=>[c[0]+ax[0]*s+ay[0]*t,c[1]+ax[1]*s+ay[1]*t]};
+    }
+    return {pip,area,normRaw,outN,offsetPoly,clean,frame};
+  })();
+
+  window.BuildingGeometry={footprint,hospitalAccess,veterinaryAnnex,perimeterGrade,shell,shellProfile,archiveEntrance,museumEntrance,museumApproach,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();

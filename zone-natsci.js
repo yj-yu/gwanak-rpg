@@ -366,18 +366,7 @@ function* toGeo(A){
   A.flat=A.p=A.n=A.u=A.u1=A.c=A.indices=null;
   return g;
 }
-function pip(x,z,P){let ins=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const xi=P[i][0],zi=P[i][1],xj=P[j][0],zj=P[j][1];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))ins=!ins;}return ins;}
-function area(P){let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];}return a/2;}
-function normRaw(a,c){const L=Math.hypot(c[0]-a[0],c[1]-a[1])||1;return [(c[1]-a[1])/L,-(c[0]-a[0])/L];}
-function outN(a,c,P){const n=normRaw(a,c);const m=[(a[0]+c[0])/2+n[0]*0.15,(a[1]+c[1])/2+n[1]*0.15];return pip(m[0],m[1],P)?[-n[0],-n[1]]:n;}
-function offsetPoly(P,d){const n=P.length,out=[];for(let i=0;i<n;i++){const a=P[(i-1+n)%n],b=P[i],c=P[(i+1)%n];const n1=outN(a,b,P),n2=outN(b,c,P);
-    let mx=n1[0]+n2[0],mz=n1[1]+n2[1];const ml=Math.hypot(mx,mz);if(ml<1e-3){mx=n1[0];mz=n1[1];}else{mx/=ml;mz/=ml;}const k=clamp(1/Math.max(0.35,mx*n1[0]+mz*n1[1]),1,2.5);out.push([b[0]+mx*d*k,b[1]+mz*d*k]);}return out;}
-// 거의 일직선인 꼭짓점과 아주 짧은 변을 정리(외곽선의 작은 꺾임 때문에 칸이 잘게 쪼개지지 않게)
-function clean(P0,tol){let P=P0.map(p=>[p[0],p[1]]);tol=tol||0.04;
-  for(let it=0;it<3;it++){const Q=[];for(let i=0;i<P.length;i++){const a=P[(i-1+P.length)%P.length],b=P[i],c=P[(i+1)%P.length];
-      const L1=Math.hypot(b[0]-a[0],b[1]-a[1]),L2=Math.hypot(c[0]-b[0],c[1]-b[1]);if(L2<0.6)continue;
-      const cr=Math.abs((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]))/((L1*L2)||1);if(cr<tol&&L1>0.01)continue;Q.push(b);}if(Q.length>=3)P=Q;}
-  return P;}
+const {pip,normRaw,outN,offsetPoly,clean,frame}=BuildingGeometry.footprint;
 
 /* ───────── 짓기 도구 ───────── */
 let G=null,gh=null;
@@ -614,12 +603,6 @@ function sign(A,name,c,n,y,w,h=w){if(!numberInk[name])return;
   const [width,height]=SignLettering.contain(w,h,1);y+=(h-height)/2;w=width;h=height;
   const off=0.06;const V=(dx,dy,fu,fv)=>{const uv=signUV(name,fu,fv);return [c[0]+r[0]*dx+n[0]*off,y+dy,c[1]+r[1]*dx+n[1]*off,n[0],0,n[1],uv[0],uv[1],(1799*NT+TL.WHITE+0.5)/NT,0.5,1,1,1];};
   quad(A,V(-w/2,0,0,0),V(w/2,0,1,0),V(w/2,h,1,1),V(-w/2,h,0,1));}
-// 긴 축 틀: 가장 긴 변 방향 ax, 수직 ay, 중심 c, 길이 범위
-function frame(P){let best=null;for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(!best||L>best.L)best={L,a,c};}
-  const ax=[(best.c[0]-best.a[0])/best.L,(best.c[1]-best.a[1])/best.L];let cx=0,cz=0;for(const p of P){cx+=p[0];cz+=p[1];}cx/=P.length;cz/=P.length;
-  const ay=[-ax[1],ax[0]];let s0=1e9,s1=-1e9,t0=1e9,t1=-1e9;for(const p of P){const s=(p[0]-cx)*ax[0]+(p[1]-cz)*ax[1],t=(p[0]-cx)*ay[0]+(p[1]-cz)*ay[1];s0=Math.min(s0,s);s1=Math.max(s1,s);t0=Math.min(t0,t);t1=Math.max(t1,t);}
-  const sc=(s0+s1)/2,tc=(t0+t1)/2;const c=[cx+ax[0]*sc+ay[0]*tc,cz+ax[1]*sc+ay[1]*tc];
-  return {ax,ay,c,len:s1-s0,wid:t1-t0,ry:Math.atan2(ax[1],ax[0]),at:(s,t)=>[c[0]+ax[0]*s+ay[0]*t,c[1]+ax[1]*s+ay[1]*t]};}
 // 기준(지면 낮은 쪽 면) 찾기: 긴 축 양쪽 중 지면이 낮은 쪽 부호
 function lowSide(M){const g1=gh(...M.at(0,M.wid/2+4)),g2=gh(...M.at(0,-M.wid/2-4));return g1<=g2?1:-1;}
 function groundRange(P){let mn=1e9,mx=-1e9;for(const p of P){for(const d of [0,1.5]){const n=[0,0];const h=gh(p[0]+n[0]*d,p[1]+n[1]*d);mn=Math.min(mn,h);mx=Math.max(mx,h);}}

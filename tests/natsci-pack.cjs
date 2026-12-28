@@ -6,7 +6,7 @@ const T=require("../three.min.js"),assert=require("node:assert/strict"),fs=requi
 const w={THREE:T};
 new Function("window",fs.readFileSync(require.resolve("../facade-opening.js"),"utf8"))(w);
 const source=fs.readFileSync(require.resolve("../zone-natsci.js"),"utf8");
-const from=source.indexOf("function* toGeo("),end=source.indexOf("function pip(",from);
+const from=source.indexOf("function* toGeo("),end=source.indexOf("const {pip,",from);
 assert(from>0&&end>from);
 const pack=new Function("FacadeOpening",source.slice(from,end)+"return toGeo;")(w.FacadeOpening);
 function build(n,off){
