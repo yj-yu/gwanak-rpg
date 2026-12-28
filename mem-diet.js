@@ -794,7 +794,15 @@ function fold(o,v){
     tidy();});
 }
 function lookA(a,age,rough){
-  if(!a||a.isGLBufferAttribute)return;const o=a.isInterleavedBufferAttribute?a.data:a;if(o.__mr!==round&&!slim.has(o)&&o.array){o.__mr=round;arrB+=o.array.byteLength||0;if(LEAN)arrB+=zOf.get(o.array)?.bytes||0;}if(slim.has(o)||o.usage!==T.StaticDrawUsage&&o.usage!==undefined)return;const v=o.array;if(!v||!v.buffer||v.byteLength<SMALL||pend.has(o))return;
+  if(!a||a.isGLBufferAttribute)return;
+  const o=a.isInterleavedBufferAttribute?a.data:a;
+  // Reading a packed array wakes it. Inspect the backing store only once.
+  if(slim.has(o))return;
+  const count=o.__mr!==round,dynamic=o.usage!==T.StaticDrawUsage&&o.usage!==undefined;
+  if(dynamic&&!count)return;
+  const v=o.array;
+  if(count&&v){o.__mr=round;arrB+=v.byteLength||0;if(LEAN)arrB+=zOf.get(v)?.bytes||0;}
+  if(dynamic||!v||!v.buffer||v.byteLength<SMALL||pend.has(o))return;
   let q=seenA.get(o);if(!q){seenA.set(o,{v:o.version,at:now(),n:0});return;}if(q.v!==o.version){q.v=o.version;q.at=now();q.n++;return;}
   if(now()-q.at<age||q.n>3||(q.hot||0)>3)return;
   const buf=uploaded(v);

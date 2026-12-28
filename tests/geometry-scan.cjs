@@ -15,6 +15,31 @@ class GL{
   deleteBuffer(b){this.deletes++;this.active.delete(b);}
   deleteTexture(){this.deletes++;}
 }
+// The visit that counts a live array must reuse it for the size check.
+// A compressed attribute must not be woken even just to measure it.
+{
+  const check=Function(`
+    const T={StaticDrawUsage:35044},LEAN=true,SMALL=4096,zOf=new WeakMap(),keys=new WeakSet();
+    let checks=0,arrB=0,round=1;
+    const slim={has(o){checks++;return keys.has(o);}};
+    ${part("function lookA(","API.adopt=")}
+    return {keys,zOf,scan:a=>lookA(a,2500,false),bytes:()=>arrB,checks:()=>checks,step:()=>round++};
+  `)();
+  const v=new Float32Array(90);
+  let n=0;
+  const a={get array(){n++;return v;}},b={isInterleavedBufferAttribute:true,data:a};
+  const packed={get array(){throw Error("read packed data");}};
+  check.zOf.set(v,{bytes:123});
+  check.keys.add(packed);
+  check.scan(packed);check.scan(b);
+  assert.equal(n,1,"one array read for measurement and eligibility");
+  assert.equal(check.checks(),2,"one packed check per visit");
+  check.scan(a);assert.equal(check.bytes(),v.byteLength+123);
+  check.step();a.usage=35048;check.scan(b);
+  assert.equal(check.bytes(),(v.byteLength+123)*2);
+  const before=n;check.scan(a);check.scan({isGLBufferAttribute:true,get array(){throw Error("GL only");}});
+  assert.equal(n,before,"no repeated dynamic access");
+}
 const listeners={},gl=new GL();
 const run=new Function("gl","C2","addEventListener",`
   const worker=null,window={CompressionStream,pako:{Inflate:true}},T={StaticDrawUsage:35044},on=k=>k==="geo",fast=false,SMALL=4096;
