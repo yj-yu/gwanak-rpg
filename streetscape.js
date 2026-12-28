@@ -298,6 +298,11 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   const root=new T.Group();root.name="streetscape";root.userData.__pfDone=1;
   {const skip=new Set();const markObj=o=>{if(o)skip.add(o);};for(const n of G.npcs||[])markObj(n.obj);for(const b of G.buses||[])markObj(b.mesh);for(const b of G.B||[]){markObj(b.mesh);if(b.ch)markObj(b.ch.im);}
     if(R.root)markObj(R.root);for(const t of A.traffic||[])markObj(t.o);
+    // The survey runs in the background. A passing character must not
+    // reserve a permanent spot or require a pose-dependent bounding box.
+    markObj(G.P?.obj);
+    for(const h of A.hikers||[])markObj(h.o);
+    for(const c of G.CATS||[])markObj(c.obj);
     const v=new T.Vector3(),bx=new T.Box3();let n=0;
     let visited=0;
     function* visit(o){
