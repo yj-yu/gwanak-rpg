@@ -29,18 +29,28 @@ API.stadiumSurface={straight:84.39,innerRadius:36.3,courtLength:28,courtWidth:15
 // 공대 테니스장 A와 B&C 사이 차도는 곧은 한 경사로 오른다(roads.js, engineering-overpass.js).
 // 코트 바닥 고르기가 길 쪽으로 번져 노면을 끌어내리지 않게, 길 폭 안은 도로 높이를 그대로 둔다.
 API.overpass={A:[-136.4,620],B:[-102.2,756],half:8.2};
-API.overpassKeep=(x,z)=>{const {A,B,half}=API.overpass,dx=B[0]-A[0],dz=B[1]-A[1],L=Math.hypot(dx,dz),ux=dx/L,uz=dz/L;
-  const rx=x-A[0],rz=z-A[1],t=rx*ux+rz*uz;if(t<-6||t>L+6)return 0;
-  const k=Math.max(0,Math.min(1,(half+1.5-Math.abs(-rx*uz+rz*ux))/1.5));return k*k*(3-2*k);};
+{
+  const {A,B}=API.overpass,dx=B[0]-A[0],dz=B[1]-A[1],L=Math.hypot(dx,dz),ux=dx/L,uz=dz/L;
+  API.overpassKeep=(x,z)=>{
+    const rx=x-A[0],rz=z-A[1],t=rx*ux+rz*uz;if(t<-6||t>L+6)return 0;
+    const k=Math.max(0,Math.min(1,(API.overpass.half+1.5-Math.abs(-rx*uz+rz*ux))/1.5));
+    return k*k*(3-2*k);
+  };
+}
 // 다리(OSM 457001535) 밑: 상판 높이를 유지하고 보이는 지면과 하부 보행면을 함께 코트 높이로 내린다.
 // 다리 양 끝 4m 동안 교대 쪽으로 다시 오른다(engineering-overpass.js가 교대 벽을 세운다).
 API.overpass.bridge=[[-127.5,657.8],[-113,716]];
-API.overpassUnder=(x,z)=>{const [a,b]=API.overpass.bridge,dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),t=((x-a[0])*dx+(z-a[1])*dz)/L;
-  const e=Math.max(0,Math.min(1,Math.min(t-1,L-1-t)/4));if(!e)return 0;
-  // 다리 옆 띠(난간 밖부터 코트 가장자리까지)도 코트 높이로 고르게 내린다. 예전엔 overpassKeep의 끝자락에서
-  // 도로로 고른 12m 격자 땅이 섞여 난간 밖 띠가 톱니처럼 오르내렸다(2026-12-07 사용자 스크린샷).
-  const {half}=API.overpass,d=Math.abs(((z-a[1])*dx-(x-a[0])*dz)/L),k=Math.max(0,Math.min(1,(half+5-d)/2));
-  return e*e*(3-2*e)*k*k*(3-2*k);};
+{
+  const [a,b]=API.overpass.bridge,dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);
+  API.overpassUnder=(x,z)=>{
+    const t=((x-a[0])*dx+(z-a[1])*dz)/L;
+    const e=Math.max(0,Math.min(1,Math.min(t-1,L-1-t)/4));if(!e)return 0;
+    // 다리 옆 띠(난간 밖부터 코트 가장자리까지)도 코트 높이로 고르게 내린다. 예전엔 overpassKeep의 끝자락에서
+    // 도로로 고른 12m 격자 땅이 섞여 난간 밖 띠가 톱니처럼 오르내렸다(2026-12-07 사용자 스크린샷).
+    const d=Math.abs(((z-a[1])*dx-(x-a[0])*dz)/L),k=Math.max(0,Math.min(1,(API.overpass.half+5-d)/2));
+    return e*e*(3-2*e)*k*k*(3-2*k);
+  };
+}
 API.overpassBand=()=>API.overpass.half+5;
 // The roadway and the court floor overlap in plan. Use the walker's last foot
 // height to choose the level; the open ends of the deck stay ordinary road.
