@@ -11,15 +11,24 @@ function asset(url){
   if(!file.startsWith(path.join(ROOT,'avatar-assets','citizens')+path.sep))throw Error(file);
   return fs.readFileSync(file);
 }
-async function boot(search,width){
+// The game classifies the device before loading Crowd. A narrow desktop
+// window and a touchscreen can have the same CSS width.
+const perf=fs.readFileSync(path.join(ROOT,'perf.js'),'utf8');
+const start=perf.indexOf("const SMALLWIN="),stop=perf.indexOf("window.__isMobile=MOBILE;",start);
+if(start<0||stop<start)throw Error("device check in perf.js");
+const device=perf.slice(start,stop+"window.__isMobile=MOBILE;".length);
+async function boot(search,width,touch=false){
   const store={};let rafs=[];
   const win={innerWidth:width||1280,innerHeight:760,navigator:{userAgent:'node',webdriver:true},location:{search:search||''},
     localStorage:{getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];}},
     document:{baseURI:base,getElementById:()=>null,createElement:()=>({}),hidden:false,addEventListener(){}},
     addEventListener(){},dispatchEvent(){},requestAnimationFrame:f=>{rafs.push(f);return 1;},performance:{now:()=>Date.now()},console,setTimeout:(f)=>{f();return 0;},setInterval:()=>0,
     URL,URLSearchParams,ArrayBuffer,TextDecoder,Math,Date,JSON,Float32Array,Uint16Array,Uint32Array,Int32Array,Uint8Array,Array,Object,Map,Set,WeakMap,isFinite,parseFloat,parseInt,String,Number,Symbol,Error,Promise};
+  win.screen={width:win.innerWidth,height:win.innerHeight};
+  win.matchMedia=q=>({matches:q==='(pointer:coarse)'?touch:q==='(hover:hover) and (pointer:fine)'&&!touch});
   win.window=win;win.self=win;win.globalThis=win;
   const ctx=vm.createContext(win);
+  vm.runInContext("(()=>{"+device+"})();",ctx,{filename:"perf.js"});
   vm.runInContext(fs.readFileSync(path.join(ROOT,'three.min.js'),'utf8'),ctx,{filename:'three.min.js'});
   const T=win.THREE;
   vm.runInContext(fs.readFileSync(path.join(ROOT,'gltf-loader.js'),'utf8'),ctx);
@@ -143,7 +152,8 @@ async function test(){
 // 2) 새벽은 적게
 {const b=await boot('',1280);b.setT(3*60);b.step(40,33);const night=b.C.stats();ok(night.target<40,'새벽 목표 '+night.target+'명 (점심보다 적게)');}
 // 3) 휴대폰
-{const {C}=await boot('',390);const s=C.stats();ok(s.mobile&&s.pool===33,'휴대폰 풀 33 (한낮 최대 26): '+s.pool);ok(s.total<=100&&s.total>=60+20,'휴대폰 합계 '+s.total);const caps=C.ghostCaps();ok(caps.full<=8&&caps.lod<=40,'휴대폰 분신 '+caps.full+'+'+caps.lod);}
+{const {C}=await boot('',390);const s=C.stats();ok(!s.mobile&&s.pool===200,'마우스가 있는 좁은 창 '+s.pool);}
+{const {C}=await boot('',390,true);const s=C.stats();ok(s.mobile&&s.pool===33,'휴대폰 풀 33 (한낮 최대 26): '+s.pool);ok(s.total<=100&&s.total>=60+20,'휴대폰 합계 '+s.total);const caps=C.ghostCaps();ok(caps.full<=8&&caps.lod<=40,'휴대폰 분신 '+caps.full+'+'+caps.lod);}
 // 4) 배율, 끄기
 {const {C}=await boot('?crowd=0.5',1280);ok(C.stats().pool===100,'?crowd=0.5 풀 100');}
 {const {C,G}=await boot('?crowd=0',1280);ok(C.off&&C.ready&&C.ghostCaps().lod===0,'?crowd=0 끔(분신은 예전처럼 40명 전체 모습)');ok(!G.scene.children.some(o=>o.name==='crowd'),'끄면 메시 없음');}
