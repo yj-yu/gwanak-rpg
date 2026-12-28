@@ -8,6 +8,7 @@ const begin=source.indexOf("if(PCELL&&gm){const t2="),end=source.indexOf("let gS
 assert(begin>0&&end>begin);
 const part=source.slice(begin,end);
 const watched=[];
+let stripSlots=0;
 let normalReads=0,peakNormals=0,checked=0;
 function watch(entries){
   if("beforeIndex" in entries){
@@ -17,6 +18,7 @@ function watch(entries){
   }
   for(const [name,array] of Object.entries(entries)){
     if(!array||!array.length)continue;
+    if(name==="VM")assert(array.length<=stripSlots,"whole-map vertex lookup: "+array.length+" slots for a strip of "+stripSlots);
     // Geometric detail must not turn into a flat, growable JS number array.
     if(name==="pos"||name==="idx"||name==="uvs"){
       if(Array.isArray(array))assert(array.length<=8192,"large temporary "+name+": "+array.length);
@@ -41,6 +43,7 @@ function map(nx,nz,n,raised=false){
     // Both sides of a tile boundary share the high and low points.
     ph[cols+32*n]=3;ph[cols*3+32*n]=-1;
   }
+  stripSlots=cols*(n+1);
   const steps=build(T,{scene},gm,geo.parameters,{cwx:1/n,cwz:1/n,stats},api,n,cols,ph,cells,watch,()=>{normalReads++;});
   let ticks=0;
   function finishStep(){peakNormals=Math.max(peakNormals,normalReads);normalReads=0;}
@@ -89,7 +92,7 @@ function cast({gm,top,nx,nz,n}){
 }
 (async()=>{
   assert(global.gc,"run with node --expose-gc");
-  const scenes=[map(3,4,2),map(87,87,3),map(65,34,3,true)];
+  const scenes=[map(3,4,2),map(19,57,4),map(87,87,3),map(65,34,3,true)];
   assert.equal(checked,scenes.length);
   // A just-compiled function may keep a context alive for another turn.
   for(let i=0;i<20;i++){
