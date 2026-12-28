@@ -536,6 +536,10 @@ for(const z of ZONES){const dy=z.dyn;
     const im=imesh(proto("drone",G_.drone),n,"za-drones");z.group.add(im);dy.droneIM=im;z.n.drone=n;}
   if(dy.arms&&dy.arms.length){dy.armA=imesh(proto("armA",G_.armA),dy.arms.length,"za-armA");dy.armB=imesh(proto("armB",G_.armB),dy.arms.length,"za-armB");z.group.add(dy.armA,dy.armB);}}
 
+// Dynamic meshes keep their own references. Dropping the construction
+// caches must not dispose the geometry used by a live statue or drone.
+for(const cache of [P_,TOR])for(const k of Object.keys(cache))delete cache[k];
+
 // 가로등 불빛: 전체에 InstancedMesh 하나, 밤에만 보인다
 const allGlow=[];for(const z of ZONES)for(const q of z.glow)allGlow.push(q);
 const glowMat=new T.MeshBasicMaterial({color:0xfff1c4,transparent:true,opacity:0.95,depthWrite:false});
@@ -553,7 +557,20 @@ function loadStatue(z){if(HF.state||/[?&]zglb=0/.test(QS))return;HF.state=1;
    .catch(()=>{HF.state=3;API.stats.statueGLB=false;});}
 
 /* ───────── 계절 바꾸기 ───────── */
-let SEA=SEA0;function rebuild(s){SEA=s||seasonNow();for(const z of ZONES){cherrySeason(z,SEA);if(!z.mFl)continue;z.mFl.geometry.dispose();z.mFl.geometry=floraMesh(z,SEA);}API.stats.season=SEA;}
+let SEA=SEA0;
+function rebuild(s){
+  SEA=s||seasonNow();
+  for(const key of fCache.keys()){
+    const [kind,season]=key.split("|");
+    if(season!==SEA||KITFL?.has(kind))fCache.delete(key);
+  }
+  for(const z of ZONES){
+    cherrySeason(z,SEA);
+    if(!z.mFl)continue;
+    z.mFl.geometry.dispose();z.mFl.geometry=floraMesh(z,SEA);
+  }
+  API.stats.season=SEA;
+}
 
 /* ───────── 매 프레임 ───────── */
 const mA=new T.Matrix4(),mB=new T.Matrix4(),mT=new T.Matrix4(),E=new T.Euler();
