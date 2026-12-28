@@ -79,3 +79,27 @@ for(const start of [false,true]){
   trees.set("live",[]);assert.equal(trees.count(),0);
 }
 console.log("PASS retirement while waiting and between slices");
+for(const name of ["deck-crown","dress-broad","zm-trunk"]){
+  const {I,R,trees,scene,make,settle}=setup();
+  const outer=new T.Group(),group=new T.Group();scene.add(outer);outer.add(group);
+  const source=make(group,6,16,true,"broad",name);
+  settle();
+  assert.equal(trees.count(),16);
+  const cap=R.n;
+  for(let i=0;i<10;i++){
+    outer.visible=false;settle();
+    assert.equal(I.srcs.size,1,"a temporarily hidden source should be kept");
+    assert.equal(trees.count(),0);assert.equal(source.layers.mask,0);
+    outer.removeFromParent();settle();
+    assert.equal(I.srcs.size,0,"a detached ancestor retained the source");
+    assert.equal(I.claims.size,0);
+    assert.equal(source.layers.mask,5);assert.equal(trees.count(),0);
+    outer.visible=true;scene.add(outer);settle();
+    assert.equal(trees.count(),16);assert.equal(R.n,cap);
+    assert.equal(source.layers.mask,0);
+  }
+  outer.removeFromParent();settle();
+  assert.equal(trees.count(),0);assert.equal(I.srcs.size,0);
+  assert.equal(I.pools.map.size,0);assert.equal(I.zones.map.size,0);
+}
+console.log("PASS nested foliage, pool and zone detach with a hidden ancestor");

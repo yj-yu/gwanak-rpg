@@ -585,7 +585,12 @@ function* scanSteps(){// 장면을 조금씩 훑어 새로 온 나무 메시를 
 let looking=null;
 function scan(){if(!API.active)return 0;looking=null;const g=scanSteps();let r;do r=g.next();while(!r.done);return r.value;}
 // 보이는가: 숨긴 묶음 안에 있거나 장면에서 떨어져 나갔으면 아니다
-const shown=o=>{const s=top();for(;o;o=o.parent){if(!o.visible)return false;if(o===s)return true;}return false;};
+// 숨긴 묶음(false)은 다시 켤 수 있다. 장면을 떠난 묶음(null)은 등록에서 뺀다.
+const shown=o=>{
+  const s=top();let visible=true;
+  for(;o;o=o.parent){if(!o.visible)visible=false;if(o===s)return visible;}
+  return null;
+};
 const near2=(list,v)=>{let h=v,o=null;for(const [w,k] of list){if(h<w)return k;h-=w;}return list[list.length-1][1];};
 const MIX={park:[[.40,"zelkova"],[.20,"cherry"],[.17,"maple"],[.10,"ginkgo"],[.09,"oak"],[.04,"magnolia"]],wood:[[.66,"oak"],[.12,"cherry"],[.11,"maple"],[.11,"zelkova"]],street:[[.44,"zelkova"],[.32,"cherry"],[.18,"ginkgo"],[.06,"oak"]],door:[[.50,"zelkova"],[.22,"cherry"],[.28,"maple"]],gate:[[.82,"zelkova"],[.18,"ginkgo"]],
   pinepark:[[.86,"pine"],[.10,"fir"],[.04,"metasequoia"]],pinewood:[[.95,"pine"],[.05,"fir"]]};
@@ -661,14 +666,14 @@ const pools={...keyed(),due:false},zones={...keyed(),due:false};
 function* zoneSteps(){// 줄기 하나가 나무 하나. 종은 같은 자리 수관의 폭과 줄기 색으로(겨울에는 수관이 없어 한 번 본 것을 기억한다)
   const s=zones,by={};s.due=false;s.gen++;for(const q of srcs.values())if(q.d.zone){const o=q.o;q.mv=o.instanceMatrix.version;q.n=o.count;q.vis=shown(o);by[q.d.zone]=q;}
   const crown=new Map();for(const k of ["broad","pine","willow"]){const q=by[k];if(!q?.vis)continue;const a=q.o.instanceMatrix.array;for(let i=0;i<q.n;i++){const j=i*16;if(a[j+5]){const id=keyOf(a[j+12],a[j+14]);if(k==="willow"||!crown.has(id))crown.set(id,[k,a[j+13]+a[j+5]*.5,Math.hypot(a[j],a[j+2])]);}}}
-  yield;const q=by.trunk;if(q?.vis){
+  yield;const q=by.trunk;if(q?.vis&&!q.retired){
     const o=q.o,a=o.instanceMatrix.array,C=o.instanceColor?.array;let k=0;
     for(let i=0;i<q.n;i++){
       const j=i*16,th=a[j+5];if(!th)continue;const x=a[j+12],y=a[j+13],z=a[j+14],id=keyOf(x,z);if(CUT&&Survey.cut("tree",x,z))continue;let row=s.map.get(id);if(row!==undefined&&Math.abs(ROWS.a[row*F+1]-y)<.02){ROWS.g[row]=s.gen;continue;}
       if(row===undefined)row=take(s,id);else ROWS.g[row]=s.gen;const c=crown.get(id),g=C?C[i*3]:0,b=C?C[i*3+2]:0;let sp=known.get(id);
       const slim=Math.abs(Math.hypot(a[j],a[j+2])-.22)<.004,h=slim&&c?c[1]-y:th/(slim?.64:c?.[0]==="pine"?.5:c?.[0]==="willow"?.42:.48);
       if(!sp){sp=!c?"zelkova":c[0]!=="broad"?c[0]:g>.25&&b>.2?"plane":g<.08?"cherry":c[2]/h<.46?"ginkgo":c[2]/h<.62?"maple":"zelkova";if(c)known.set(id,sp);}
-      put(row,{x,y,z,h,sp:ID[sp],form:0});if(++k%200===0){yield;if(o.instanceMatrix.version!==q.mv){s.due=true;return;}}
+      put(row,{x,y,z,h,sp:ID[sp],form:0});if(++k%200===0){yield;if(q.retired||o.instanceMatrix.version!==q.mv){s.due=true;return;}}
     }
   }
   sweep(s);
@@ -676,7 +681,7 @@ function* zoneSteps(){// 줄기 하나가 나무 하나. 종은 같은 자리 �
 function* poolSteps(){
   const s=pools;s.due=false;s.gen++;let k=0;
   for(const q of [...srcs.values()]){
-    if(!q.d.pool)continue;const o=q.o,I=o.instanceMatrix,a=I.array,n=o.count,v=I.version,C=o.instanceColor?.array;q.mv=v;q.n=n;q.vis=shown(o);if(!q.vis)continue;
+    if(q.retired||!q.d.pool)continue;const o=q.o,I=o.instanceMatrix,a=I.array,n=o.count,v=I.version,C=o.instanceColor?.array;q.mv=v;q.n=n;q.vis=shown(o);if(!q.vis)continue;
     for(let i=0;i<n;i++){
       const j=i*16;if(a[j]===0&&a[j+5]===0)continue;const x=a[j+12],z=a[j+14],id=keyOf(x,z);let row=s.map.get(id);
       if(row!==undefined&&Math.abs(ROWS.a[row*F+1]-a[j+13])<.02)ROWS.g[row]=s.gen;
@@ -684,7 +689,7 @@ function* poolSteps(){
         if(row===undefined)row=take(s,id);else ROWS.g[row]=s.gen;const sx=Math.hypot(a[j],a[j+1],a[j+2]),sy=Math.hypot(a[j+4],a[j+5],a[j+6]),h=sy*q.d.h,w=sx*q.d.w,sp=dressKind(q.d.kind==="pine",w/h,C?[C[i*3],C[i*3+1],C[i*3+2]]:[1,1,1],sea,x,z),wild=!TRIM.has(sp)&&wood(x,z);
         put(row,{x,y:a[j+13],z,h:wild?Math.max(5,h*1.12):h,w:wild?0:w,sp:ID[sp]??0,form:wild?1:0,yaw:Math.atan2(a[j+8],a[j])});k+=3;
       }
-      if(++k>700){k=0;yield;if(o.instanceMatrix!==I||I.version!==v||o.count!==n){s.due=true;return;}}// 그새 다시 채웠으면 처음부터
+      if(++k>700){k=0;yield;if(q.retired||o.instanceMatrix!==I||I.version!==v||o.count!==n){s.due=true;return;}}// 그새 다시 채웠으면 처음부터
     }
   }
   sweep(s);
@@ -692,8 +697,14 @@ function* poolSteps(){
 let work=null;const queue=[];
 function check(){
   for(const q of srcs.values()){
-    const o=q.o,pool=q.d.pool?pools:q.d.zone?zones:null;if(!o.parent){q.retired=true;unclaim(q);if(pool)pool.due=true;else if(q.at>=0)release(q.at,q.cap);o.layers.mask=q.mask;srcs.delete(o);continue;}
-    if(o.layers.mask){q.mask=o.layers.mask;o.layers.mask=0;}const vis=shown(o);
+    const o=q.o,pool=q.d.pool?pools:q.d.zone?zones:null,vis=shown(o);
+    if(vis===null){
+      q.retired=true;unclaim(q);
+      if(pool)pool.due=true;else if(q.at>=0)release(q.at,q.cap);
+      if(!o.layers.mask)o.layers.mask=q.mask;
+      srcs.delete(o);continue;
+    }
+    if(o.layers.mask){q.mask=o.layers.mask;o.layers.mask=0;}
     if(pool){if(vis!==q.vis||q.mv!==o.instanceMatrix.version||q.n!==o.count)pool.due=true;continue;}
     if(!q.wait&&(vis!==q.vis||q.mv!==o.instanceMatrix.version||q.n!==o.count||q.d.street&&q.cv!==o.instanceColor?.version||q.cap!==o.instanceMatrix.count&&!q.d.drop)){q.vis=vis;q.wait=true;queue.push(q);}
   }
