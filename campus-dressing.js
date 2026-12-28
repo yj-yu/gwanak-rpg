@@ -880,7 +880,10 @@ function park(g){if(!window.CampusCars||!window.FleetSpawn)return;const out=[],a
     const pw=PH.get(key(x,z));if(pw&&pw.some(([a,b,w])=>within(x,z,a,b,w+.6))){cnt("carSkip");continue;}
     if(out.some(c=>Math.abs(c.x-x)<2.1&&Math.abs(c.z-z)<2.1&&Math.hypot(c.x-x,c.z-z)<2.1)||!CampusCars.parked(x,z,2.3).next().done||treeNear(x,z,1.2)){cnt("carSkip");continue;}
     // 모델은 자리 해시로 정해진다(모두에게 같게). 축마다 40cm 안에서 자리를 옮겨 원하는 차급이 나오게 하고, 한 칸에 모델 넷만 쓴다
-    const still=STILL[k],l=KIND[k]||KIND.sedan,want=still?[]:k==="sedan"?[l[++n%2]]:[l[alt]||l[0]];let bx=x,bz=z,ok=false;for(let i=0;i<81&&!ok&&!still;i++){const a=x+((i%9)-4)*.1,b=z+(Math.floor(i/9)-4)*.1;if(want.includes(FleetSpawn.parkedModel(a,b))){bx=a;bz=b;ok=true;}}
+    const still=STILL[k],l=KIND[k]||KIND.sedan,want=still?[]:k==="sedan"?[l[++n%2]]:[l[alt]||l[0]];
+    // 310동 평행칸과 동쪽 직각칸 사이 통로. 뒤쪽 차의 좌표와 차종을 지키도록 추첨과 순번은 그대로 둔다.
+    if(x>22.65&&x<30&&z>=1440.4&&z<=1471.7){cnt("carSkip");continue;}
+    let bx=x,bz=z,ok=false;for(let i=0;i<81&&!ok&&!still;i++){const a=x+((i%9)-4)*.1,b=z+(Math.floor(i/9)-4)*.1;if(want.includes(FleetSpawn.parkedModel(a,b))){bx=a;bz=b;ok=true;}}
     out.push(parkedPose(bx,bz,still,yaw,still||(ok?want[0]:FleetSpawn.parkedModel(bx,bz))));}
   // 다음 구역을 열 때도 이미 가까이에 있는 차가 그 뒤에서 기다리지 않게 한다.
   if(out.length){

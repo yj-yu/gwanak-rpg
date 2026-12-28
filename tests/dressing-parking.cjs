@@ -39,6 +39,26 @@ const make=new Function("window","R","G","CampusCars","FleetSpawn",`
   run([[182.5,-703.3,120,"sedan"],[171,-702.5,170,"van"]],176.75,-702.9);
   assert(checked);
 }
+// The survey rows at 310 leave the east aisle open. Consume the original
+// sedan slot so cars later in this group retain their model and station.
+{
+  const placed=[],CampusCars={*parked(){},place(_,rows){placed.push(...rows);}};
+  const R={roadAt:()=>null,isSidewalk:()=>false,isRoad:()=>false,isCrosswalk:()=>false,surfaceH:()=>170};
+  const run=make({CampusCars,FleetSpawn},R,{buildingAt:()=>false},CampusCars,FleetSpawn);
+  const row=require("../dressing/z14.json").carRows.find(r=>r[0]===280&&r[1]===14420);
+  const [x,a,,b,yaw,n]=row;
+  const next=[93.6,1469.3,358,"sedan"];
+  run([[84,1450,yaw,"sedan"],next]);
+  const control=placed.at(-1);
+  assert.equal(FleetSpawn.parkedModel(control.x,control.z),"g_sedan");
+  placed.length=0;
+  const line=Array.from({length:n},(_,i)=>[x/10,(a+(b-a)*i/(n-1))/10,yaw,i===2?"sedan":"suv"]);
+  run([...line,next]);
+  assert.deepEqual(placed,[control],"310 through aisle occupied or next station changed");
+  placed.length=0;
+  run([[21.03,1451,0,"sedan"],[32.25,1451,90,"sedan"],[28,1480,90,"suv"]]);
+  assert.equal(placed.length,3,"preserve adjacent bays and other rows");
+}
 let cases=0;
 function state(kind,yaw,mode="soil",single=true){
   const surface=(x,z)=>5+x*.08-z*.12;
