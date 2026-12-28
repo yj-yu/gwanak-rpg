@@ -554,27 +554,46 @@ function ring(P,step,inset){const out=[];const n=P.length;let sgn=null;
 /* ═════════ 1) 총장잔디 ═════════ */
 // 보행 높이는 그림과 같은 면에서 찾는다. 잔디와 광장은 꼭짓점을 공유하고 경계석은 면마다 따로 둔다.
 function plazaGrid(){
-  const cells=new Map();
+  const cells=new Map(),meshes=[];
+  let packed,largest=0;
   function add(g){
-    const p=g.attributes.position.array,ix=g.index?.array,mesh={p,ix};
-    for(let j=0,n=ix?ix.length:p.length/3;j<n;j+=3){
+    const p=g.attributes.position.array,ix=g.index?.array,n=ix?ix.length:p.length/3;
+    const id=meshes.push({p,ix})-1;
+    largest=Math.max(largest,n,id);
+    for(let j=0;j<n;j+=3){
       const A=3*(ix?ix[j]:j),B=3*(ix?ix[j+1]:j+1),C=3*(ix?ix[j+2]:j+2);
       const x0=Math.floor(Math.min(p[A],p[B],p[C])/3),x1=Math.floor(Math.max(p[A],p[B],p[C])/3);
       const z0=Math.floor(Math.min(p[A+2],p[B+2],p[C+2])/3),z1=Math.floor(Math.max(p[A+2],p[B+2],p[C+2])/3);
       for(let i=x0;i<=x1;i++)for(let k=z0;k<=z1;k++){
         const key=i*256+k;
         let bucket=cells.get(key);if(!bucket)cells.set(key,bucket=[]);
-        bucket.push(mesh,j);
+        bucket.push(id,j);
       }
+    }
+  }
+  // Steps, signs and plantings query the grid during construction. Once all
+  // surfaces are in place, keep the pairs in a single fixed-width array.
+  function compact(){
+    let size=0;
+    for(const v of cells.values()){
+      size+=v.length+1;
+      largest=Math.max(largest,v.length);
+    }
+    packed=largest>65535?new Uint32Array(size):new Uint16Array(size);
+    let next=0;
+    for(const [key,v] of cells){
+      cells.set(key,next);packed[next++]=v.length;
+      packed.set(v,next);next+=v.length;
     }
   }
   function at(x,z){
     if(x< -110||x>110||z<86||z>324)return;
-    const v=cells.get(Math.floor(x/3)*256+Math.floor(z/3));
-    if(!v)return;
+    const cell=cells.get(Math.floor(x/3)*256+Math.floor(z/3));
+    if(cell===undefined)return;
+    const v=packed||cell,start=packed?cell+1:0,end=packed?start+v[cell]:v.length;
     let top;
-    for(let i=0;i<v.length;i+=2){
-      const {p,ix}=v[i],j=v[i+1],A=3*(ix?ix[j]:j),B=3*(ix?ix[j+1]:j+1),C=3*(ix?ix[j+2]:j+2);
+    for(let i=start;i<end;i+=2){
+      const {p,ix}=meshes[v[i]],j=v[i+1],A=3*(ix?ix[j]:j),B=3*(ix?ix[j+1]:j+1),C=3*(ix?ix[j+2]:j+2);
       const ax=p[A],az=p[A+2],dx=x-ax,dz=z-az;
       const a=p[B]-ax,b=p[B+2]-az,d=p[C]-ax,e=p[C+2]-az,det=a*e-b*d;
       if(Math.abs(det)<1e-8)continue;
@@ -585,7 +604,7 @@ function plazaGrid(){
     }
     return top;
   }
-  return {add,at};
+  return {add,at,compact};
 }
 const plaza=plazaGrid();
 // 정보화본부와 행정관 사이. 서울대 2026.8 보도 정비도에서 두 모서리를
@@ -1466,6 +1485,7 @@ const STEP_CH=new Map();let stepCount=0;
 
 /* ───────── 마무리: 랜드마크별 메시 합치기, 나무 인스턴스, 이름표 ───────── */
 acroGarden(acroLawn,acroData.paving,acroData.flights);
+plaza.compact();
 const SEASON_IMS=[];
 for(const st of LMS){
   const bySp={};for(const t of st.trees){(bySp[t.sp]=bySp[t.sp]||[]).push(t);}
