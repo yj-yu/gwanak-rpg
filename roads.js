@@ -728,6 +728,10 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
     (x,z)=>level131+.41+(x+48.2)*.071+(z-937)*.08);
   gradeApron(-39.37,956.47,.996,-.09,4.82,2.25,1.7,
     x=>level131+3.03+(x+41.28)*.09);
+  // The west bay of 313 meets the service lane above the forest bank.
+  const court313=G.BYDONG?.get?.("313")?.ground??gH0(28.3,1171.6)-2.57;
+  gradeApron(28.1,1171.32,.866,-.5,3.04,1.96,3.72,
+    (x,z)=>court313+2.57+(x-28.3)*0.052+(z-1171.6)*0.04);
   // The apartment parking court follows the service road. The raw DEM rises 4 m
   // between the parking stripe and the doors over the width of a single car.
   const parkingWest=edgeHeight([744.4,-566.9]),parkingEast=edgeHeight([790.4,-584.4]);
