@@ -121,9 +121,16 @@ function mkNpcPart(p,g){const def=D.npcs.find(x=>x.id===p.id);if(!def)return nul
   if(G.makeLabel){const s=G.makeLabel(def.emoji+" "+def.name);s.scale.multiplyScalar(0.26);s.position.set(0.9,2.5,0);g.add(s);}return null;}
 const MK={flock:mkFlock,paper:mkPaper,glow:mkGlow,props:mkProps,arc:mkArc,crowd:mkCrowd,npc:mkNpcPart};
 const ALLI=()=>D.incidents.concat(D.kindness||[]);
-function disposeGroup(g){mats();G.scene.remove(g);g.traverse(o=>{if(o.isInstancedMesh){o.dispose&&o.dispose();}else if(o.isMesh&&o.userData.own&&o.material&&o.material!==MAT.lam&&o.material!==MAT.glow)o.material.dispose();
+function disposeGroup(g){mats();G.scene.remove(g);g.traverse(o=>{
+    if(o.userData.crowd&&o.userData.rig){
+      window.ASSETS?.disposeCharacter?.(o);
+      o.userData.rig=null;
+    }
+    if(o.isInstancedMesh){o.dispose&&o.dispose();}else if(o.isMesh&&o.userData.own&&o.material&&o.material!==MAT.lam&&o.material!==MAT.glow)o.material.dispose();
     if(o.isSprite&&o.material){if(o.material.map)o.material.map.dispose();o.material.dispose();}});
-  for(const ge of (g.userData.geos||[]))ge.dispose();}// 사람 모델(ASSETS) 지오메트리는 공유일 수 있어 지우지 않는다
+  for(const ge of (g.userData.geos||[]))ge.dispose();
+  g.clear(); // 끝난 사람은 다음 아바타 후보에서 뺀다.
+}
 
 /* ───────── 사건 ───────── */
 const ACT=new Map();// id → {d,g,x,z,ups,leaveT}
