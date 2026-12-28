@@ -10,7 +10,8 @@ const make=new Function("window","R","G","CampusCars","FleetSpawn",`
   const PH=new Map(),key=()=>0,bldDist=()=>Infinity,treeNear=()=>false;
   const strSeed=()=>0,Q={cars:170,load:300},root={},cnt=()=>{},LOW=true,sy=R.surfaceH;
   ${source.slice(first,last)}
-  return l=>park({l,c:"0,0"});
+  const near=()=>G.eye;
+  return l=>park({l,c:"0,0",x:l[0][0],z:l[0][1]});
 `);
 let cases=0;
 function state(kind,yaw,mode="soil",single=true){
@@ -21,11 +22,17 @@ function state(kind,yaw,mode="soil",single=true){
     groundHeight:surface,vehH:(x,z)=>{reads++;return surface(x,z)+(mode==="deck"?2:.05);}};
   const placed=[];
   const cars={*parked(){},place(_,items,shadow,reach,rank){
-    assert.equal(reach,170);assert.equal(rank(),300);placed.push(...items);
+    assert.equal(reach,170);
+    assert.equal(rank(),300,"keep parking out of the initial loading wait");
+    loading.hidden=true;
+    assert.equal(rank(),5,"rank by the nearby parking group before the next district");
+    G.eye=[x+6,z+8];assert.equal(rank(),10,"follow the active camera");
+    placed.push(...items);
   }};
-  const G={buildingAt:()=>false};
-  const build=make({CampusCars:cars,FleetSpawn},R,G,cars,FleetSpawn);
-  const x=-70.3,z=5.1,rows=[[x,z,yaw,kind]];
+  const x=-70.3,z=5.1,G={buildingAt:()=>false,eye:[x+3,z+4]};
+  const loading={hidden:false},document={getElementById:id=>id==="loading"?loading:null};
+  const build=make({CampusCars:cars,FleetSpawn,document},R,G,cars,FleetSpawn);
+  const rows=[[x,z,yaw,kind]];
   if(!single)rows.push([x+.18,z+.2,yaw,kind]);
   build(rows);
   if(mode==="cross"){assert.equal(placed.length,0);return;}
