@@ -147,7 +147,7 @@ const claim=(x,z,r)=>disc(x,z,r+0.35,8);
 const M4=new T.Matrix4(),Q=new T.Quaternion(),UP=new T.Vector3(0,1,0),V3=new T.Vector3(),S3=new T.Vector3();
 // Keep the shared prototype until the final array sizes are known. Only the
 // loose geometry (the statue plinth) belongs to this list and needs disposal.
-function bake(list,geo,x,y,z,yaw,s){list.push({geo,x,y,z,yaw:yaw||0,s:s||1});}
+function bake(list,geo,x,y,z,yaw,s){const p={geo,x,y,z,yaw:yaw||0,s:s||1};list.push(p);return p;}
 const normalMatrix=new T.Matrix3();
 function mergeBaked(list){
   let size=0;
@@ -164,6 +164,8 @@ function mergeBaked(list){
         V3.fromBufferAttribute(a.position,i).applyMatrix4(M4).toArray(pos,k);
         V3.fromBufferAttribute(a.normal,i).applyNormalMatrix(normalMatrix).toArray(nor,k);
       }
+      // Extend vertical sides only in the final buffer, never on a shared prototype.
+      if(p.foot!=null)for(let k=start+1;k<end;k+=3)if(pos[k]<p.y+.0001&&pos[k]>p.foot)pos[k]=p.foot;
     }else{
       pos.set(a.position.array,start);nor.set(a.normal.array,start);p.dispose();
     }
@@ -397,8 +399,8 @@ const ITEM={// r 반경, bp 건물 거리, w 작은 소품 층(sm), f(z,x,y,zz,y
  dronePad:{r:1.4,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("dronePad",G_.dronePad),x,y,zz,yaw);(z.dyn.pads=z.dyn.pads||[]).push([x,y,zz]);}},
  gasCage:{r:1.0,f:(z,x,y,zz,yaw)=>bake(z.st,proto("gasCage",G_.gasCage),x,y,zz,yaw)},
  construct:{r:7.6,bp:1.5,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("construct",G_.construct),x,y-0.03,zz,yaw);const c=C_FENCE();for(const [lx,lz,ry] of [[-2,4.05,0],[2,4.05,0],[6.05,0,Math.PI/2],[-2,-4.05,Math.PI],[-6.05,0,-Math.PI/2]]){const q=lw(x,y,zz,yaw,lx,0,lz);quad(z,c,q[0],y,q[2],yaw+ry,0,1.1,0,1.9,0.95);}}},
- bed:{r:1.75,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("bedRim",G_.bedRim),x,y-0.02,zz,yaw);z.fl.push(["bed",x,y-0.02,zz,yaw,z.fl.length%3]);}},
- roundBed:{r:1.4,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("roundRim",G_.roundRim),x,y-0.02,zz,yaw);z.fl.push(["roundBed",x,y-0.02,zz,yaw,z.fl.length%3]);}},
+ bed:{r:1.75,f:(z,x,y,v,a)=>flowerBed(z,x,y,v,a,false)},
+ roundBed:{r:1.4,f:(z,x,y,v,a)=>flowerBed(z,x,y,v,a,true)},
  azalea:{r:0.85,f:(z,x,y,zz,yaw)=>z.fl.push(["azalea",x,y-0.05,zz,yaw,z.fl.length%4])},
  fors:{r:1.0,f:(z,x,y,zz,yaw)=>z.fl.push(["fors",x,y-0.03,zz,yaw,z.fl.length%3])},
  cherry:{r:1.3,bp:2.8,f:(z,x,y,zz,yaw)=>{if(window.Survey?.cut("tree",x,zz))return;bake(z.st,proto("trunk",G_.trunk),x,y-0.05,zz,yaw);z.fl.push(["cherry",x,y-0.05,zz,yaw,z.fl.length%4]);}},
@@ -485,16 +487,35 @@ function take(pool,r,o){if(!pool.length)return null;pool.i=pool.i||0;const lim=M
 const YARD=API.yard={names:new Set(["vend","recyc","bike","board","bench","rack6","pergola","cafe"]),at:[],hide(){for(const z of ZONES)for(const k of ["mYd","mYs"]){const m=z[k];if(m){m.visible=false;m.removeFromParent();m.geometry.dispose();z[k]=null;}}}};
 // Keep the footprint and level top. Sample the grade at most 55 cm apart.
 // Return the new centre line for the original model and any replacement.
-function terrace(z,x,y,v,yaw,w,d,r,color){
+function groundRange(x,y,v,yaw,w,d){
   const c=Math.cos(yaw),s=Math.sin(yaw);
-  let lo=y-r,hi=y+r;
-  const nx=Math.ceil(w/.55),nz=Math.ceil(d/.55);
-  for(let i=-nx;i<=nx;i++)for(let j=-nz;j<=nz;j++){
-    const a=i*w/nx,b=j*d/nz,h=groundY(x+c*a+s*b,v+c*b-s*a);
-    lo=Math.min(lo,h-.025);hi=Math.max(hi,h+.025);
+  let lo=y,hi=y;
+  function sample(a,b){
+    const h=groundY(x+c*a+s*b,v+c*b-s*a);
+    lo=Math.min(lo,h);hi=Math.max(hi,h);
   }
+  if(d){
+    const nx=Math.ceil(w/.55),nz=Math.ceil(d/.55);
+    for(let i=-nx;i<=nx;i++)for(let j=-nz;j<=nz;j++)sample(i*w/nx,j*d/nz);
+  }else{
+    // Sample the 14-sided planter and its interior, not a larger square.
+    for(let i=0;i<28;i++){
+      const a=i*Math.PI/14,r=i%2?w*Math.cos(Math.PI/14):w;
+      const u=r*Math.sin(a),b=r*Math.cos(a);sample(u,b);sample(u*.5,b*.5);
+    }
+  }
+  return [lo-.025,hi+.025];
+}
+function terrace(z,x,y,v,yaw,w,d,r,color){
+  const [a,b]=groundRange(x,y,v,yaw,w,d),lo=Math.min(y-r,a),hi=Math.max(y+r,b);
   z.st.push(box(color,x,(lo+hi)/2,v,2*w,hi-lo,2*d,0,yaw));
   return hi-r;
+}
+function flowerBed(z,x,y,v,yaw,round){
+  const [lo,hi]=groundRange(x,y,v,yaw,round?1.3:1.6,round?0:.7);
+  const key=round?"roundRim":"bedRim",base=Math.max(y-.02,hi-.30);
+  bake(z.st,proto(key,G_[key]),x,base,v,yaw).foot=lo;
+  z.fl.push([round?"roundBed":"bed",x,base,v,yaw,z.fl.length%3]);
 }
 function lay(z,kind,x,y,zz,yaw,i){const f=ITEM[kind].f;if(!YARD.names.has(kind))return f(z,x,y,zz,yaw,i);
   if(kind==="pergola")y=terrace(z,x,y,zz,yaw,2.2,1.6,.04,"#b9b2a5");
