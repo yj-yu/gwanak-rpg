@@ -1918,19 +1918,20 @@ function parkCars13(){
   const taken=[],stack=G.scene.children.slice();
   while(stack.length){
     const o=stack.pop();stack.push(...o.children);
-    if(!o.isInstancedMesh||o.userData.gwGrass)continue;
-    const m=o.instanceMatrix.array,e=o.matrixWorld.elements;
+    if(!o.isInstancedMesh||!o.count||o.userData.gwGrass)continue;
+    // Only inspect occupied positions. Keep a folded matrix recoverable.
+    const a=o.instanceMatrix,m=window.MemDiet?.batchView?.(a)??a.array,e=o.matrixWorld.elements;
     for(let j=0;j<o.count*16;j+=16){const x=m[j+12]+e[12],z=m[j+14]+e[14];if((m[j]||m[j+5])&&x>205&&x<305&&z>270&&z<346)taken.push([x,z]);}
   }
-  const poses=[],kinds=["avante","tucson","ray"];
+  const poses=[];
   PARK13.forEach((q,row)=>{
     const {tx,tz,at}=lane13(q),count=Math.floor((q.s[1]-q.s[0])/6);
     for(let i=0;i<count;i++){
       if(hash(i,row,71)>.74)continue;
       const c=at(q.s[0]+3.1+i*6,q.at);
       if(taken.some(t=>Math.abs((t[0]-c[0])*tx+(t[1]-c[1])*tz)<2.9&&Math.abs((t[1]-c[1])*tx-(t[0]-c[0])*tz)<1.35)||G.buildingAt?.(...c,.9))continue;
-      // 차종은 자리로 정해진다. 길 방향으로 20cm 안에서 옮겨 세 차종만 쓰게 한다(그리기 호출 절약).
-      let [x,z]=c;for(let k=-20;k<=20;k++){const u=k*.02;if(kinds.includes(fleet.parkedModel(c[0]+tx*u,c[1]+tz*u))){x=c[0]+tx*u;z=c[1]+tz*u;break;}}
+      // CampusCars assigns the parked model from the station coordinates.
+      const [x,z]=c;
       poses.push({x,z,y:sh(x,z)+.05,ry:Math.atan2(tx,tz)+(hash(i,row,5)<.2?Math.PI:0),rx:0,rz:0});
     }
   });
