@@ -192,6 +192,17 @@ function box(f,id){
     assert.equal(!!o.wall,plate,id+" plate");
     const base=y-(plate?2.25:id==="gate-arm" ? .92 : 0);
     const v={id,x,z,base,floor:R.groundHeight(x,z)};
+    if(id==="sign-bldg"){
+      // Both 16 cm footplates need support, including the actual yaw jitter.
+      const c=Math.cos(o.yaw),s=Math.sin(o.yaw),k=o.s||1;
+      let gap=0,blocked=false;
+      for(const side of [-.7,.7])for(const dx of [-.08,0,.08])for(const dz of [-.08,0,.08]){
+        const u=side+dx,X=x+k*(u*c+dz*s),Z=z+k*(-u*s+dz*c);
+        gap=Math.max(gap,Math.abs(base-R.groundHeight(X,Z)));
+        if(R.isRoad(X,Z)||R.isSidewalk(X,Z)||R.isCrosswalk(X,Z)||R.isParkingApron(X,Z)||w.__g.buildingAt(X,Z,.08))blocked=true;
+      }
+      if(blocked||!(gap<.03))errors.push(id+" "+x+","+z+" footing "+gap.toFixed(3)+" blocked "+blocked);
+    }
     if(id==="stop-timber"){
       // The foundation extends from -0.43 to +0.03. Include the small yaw
       // variation the game adds and check the whole floor, not the wider roof.
@@ -223,7 +234,8 @@ function box(f,id){
     for(const [family,group] of Object.entries(data.kit||{})){
       for(const [id,list] of Object.entries(group)){
         const checked=zone.id==="z14"&&id==="stop-timber"||zone.id==="z12"&&id==="bollard-steel"||zone.id==="z15"&&(id==="board-mid"||id==="lamp-6m")||/^(delineator|guard-bear|trench-1m|plinth|gate-box|gate-arm|sign-post|sign-back|sign-nopark|sign-noentry|lamp-bell|guide-big|lamp-twin|mirror|chevron)$/.test(id);
-        const rows=checked?list:list.filter(v=>v[5]);
+        const rows=checked?list:list.filter(([X,Z,,,,foot])=>foot||
+          id==="sign-bldg"&&(zone.id==="z07"&&Z>1550&&Z<1800||zone.id==="z08"&&Z>2950&&Z<3150));
         if(!rows.length)continue;
         for(const [X,Z,,,,foot] of rows){
           const raw=src.kit.find(r=>r[0]===id&&Math.round(10*r[1])===X&&Math.round(10*r[2])===Z);
@@ -236,6 +248,7 @@ function box(f,id){
     }
   }
   assert.equal(fixtures.filter(o=>o.id==="stop-timber").length,1);
+  assert.equal(fixtures.filter(o=>o.id==="sign-bldg").length,2);
   const verge=fixtures.filter(o=>o.z>100&&o.z<115&&o.x>600&&o.x<615&&(o.id==="board-mid"||o.id==="lamp-6m"));
   assert.equal(verge.length,2);
   assert(Math.abs(Math.hypot(verge[0].x-verge[1].x,verge[0].z-verge[1].z)-Math.hypot(.6,1.3))<1e-6);
