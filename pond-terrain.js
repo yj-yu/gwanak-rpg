@@ -74,9 +74,12 @@
     patch.heightAt=(x,z)=>{
       if(x<left||z<top||x>=left+cols*sx||z>=top+rows*sz)return;
       const u=(x-left)/sx,v=(z-top)/sz,i=Math.floor(u),j=Math.floor(v),a=i+j*(cols+1),b=a+cols+1;
-      const f=u-i,g=v-j;
-      return f+g<=1?pos.getY(a)*(1-f-g)+pos.getY(a+1)*f+pos.getY(b)*g:
-        pos.getY(b+1)*(f+g-1)+pos.getY(b)*(1-f)+pos.getY(a+1)*(1-g);
+      // The grid stores XYZ floats. Borrow the same view for all three
+      // heights so a walk over a packed patch does not retire its backup.
+      const p=window.MemDiet?.batchView?.(pos)??pos.array;
+      const f=u-i,g=v-j,A=3*a+1,B=3*b+1;
+      return f+g<=1?p[A]*(1-f-g)+p[A+3]*f+p[B]*g:
+        p[B+3]*(f+g-1)+p[B]*(1-f)+p[A+3]*(1-g);
     };
     const mesh=new THREE.Mesh(geo,ground.material);mesh.receiveShadow=true;mesh.name=name;ground.add(mesh);
     const saved=ground.raycast,cast=mesh.raycast.bind(mesh);
