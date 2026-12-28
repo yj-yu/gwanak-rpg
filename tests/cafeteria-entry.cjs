@@ -25,7 +25,9 @@ const build=Function("footprint","BuildingGeometry","gh",`
 `);
 const hall=D.b.find(b=>b.d==="76"),lane=D.r.find(r=>r.t==="service"&&r.p[0][0]===393.5);
 const gh=(x,z)=>78.16-.018*(x-409)-.015*(z-152.25);
-const {A,b,Y0,at,height}=build(hall.p,fixture.BuildingGeometry,gh);
+module.exports=()=>build(hall.p,fixture.BuildingGeometry,gh);
+if(require.main!==module)return;
+const {A,b,Y0,at,height}=module.exports();
 const g=new T.BufferGeometry();g.setIndex(A.indices);
 g.setAttribute("position",new T.Float32BufferAttribute(A.p,3));
 const mesh=new T.Mesh(g,new T.MeshBasicMaterial()),ray=new T.Raycaster(),down=new T.Vector3(0,-1,0);

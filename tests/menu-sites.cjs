@@ -46,6 +46,16 @@ for(const [i,b] of boards.entries()){
   }
 }
 assert.deepEqual([...new Set(blocked)],[]);
+const terrace=require("./cafeteria-entry.cjs")();
+const fourth=boards[open.findIndex(b=>b.dong==="76")];
+assert(fourth);
+for(let j=-3;j<=3;j++)for(let k=-3;k<=3;k++){
+  const dx=j*.105,dz=k*.086,c=Math.cos(fourth.rot),s=Math.sin(fourth.rot);
+  const x=fourth.x+dx*c+dz*s,z=fourth.z-dx*s+dz*c;
+  assert.equal(terrace.height(x,z),null,"board on the entrance stairs");
+  const [a,b]=terrace.at(-8.2,.62);
+  assert(Math.hypot(x-a,z-b)>1,"leave space at the foot of the stairs");
+}
 const board=boards[open.findIndex(b=>b.dong==="75-1")],obj=board.obj;
 assert(Math.abs(obj.position.y-13)<.02);
 host.B75.walkingSurface=(x,z)=>x===board.x&&z===board.z?15.5:null;
