@@ -385,11 +385,27 @@ function drape(P,o={}){const lift=o.lift==null?0.06:o.lift,maxE=o.maxE||3.2,flat
     if(m===ab){const p=a.clone().lerp(b,.5);sub(a,p,c,d+1);sub(p,b,c,d+1);}else if(m===bc){const p=b.clone().lerp(c,.5);sub(a,b,p,d+1);sub(a,p,c,d+1);}else{const p=c.clone().lerp(a,.5);sub(a,b,p,d+1);sub(p,b,c,d+1);}};
   for(const t of tris)sub(ct[t[0]],ct[t[1]],ct[t[2]],0);
   const n=out.length,pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2);
-  for(let i=0;i<n;i+=3){let a=out[i],b=out[i+1],c=out[i+2];if((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)>0){const t=b;b=c;c=t;}// 위를 보게
-    [a,b,c].forEach((p,k)=>{const j=i+k,y=flat!=null?flat:gH(p.x,p.y)+(RDQ(p.x,p.y)?0.005:lift);// 차도 위 꼭짓점은 아스팔트(+0.05) 아래로: z-fighting 없앰
-      pos[j*3]=p.x;pos[j*3+1]=y;pos[j*3+2]=p.y;
-      if(flat!=null){nor[j*3+1]=1;}else{const hx=gH(p.x+1,p.y)-gH(p.x-1,p.y),hz=gH(p.x,p.y+1)-gH(p.x,p.y-1),l=Math.hypot(hx/2,1,hz/2);nor[j*3]=-hx/2/l;nor[j*3+1]=1/l;nor[j*3+2]=-hz/2/l;}
-      const q=o.uv?o.uv(p.x,p.y):[p.x/6,p.y/6];uv[j*2]=q[0];uv[j*2+1]=q[1];});}
+  // 분할할 때 만든 점은 이 깔개 안에서만 공유한다. 이웃 면은 같은 높이, 기울기와 무늬를 쓴다.
+  function corner(p,j){
+    const a=j*3,b=j*2,r=p.slot;
+    if(r!==undefined){
+      pos.copyWithin(a,r*3,r*3+3);nor.copyWithin(a,r*3,r*3+3);uv.copyWithin(b,r*2,r*2+2);return;
+    }
+    p.slot=j;
+    const x=p.x,z=p.y;
+    pos[a]=x;pos[a+1]=flat!=null?flat:gH(x,z)+(RDQ(x,z)?0.005:lift);pos[a+2]=z; // 차도에서는 아스팔트 아래
+    if(flat!=null)nor[a+1]=1;
+    else{
+      const hx=gH(x+1,z)-gH(x-1,z),hz=gH(x,z+1)-gH(x,z-1),l=Math.hypot(hx/2,1,hz/2);
+      nor[a]=-hx/2/l;nor[a+1]=1/l;nor[a+2]=-hz/2/l;
+    }
+    if(o.uv){const q=o.uv(x,z);uv[b]=q[0];uv[b+1]=q[1];}
+    else{uv[b]=x/6;uv[b+1]=z/6;}
+  }
+  for(let i=0;i<n;i+=3){
+    const a=out[i],b=out[i+1],c=out[i+2],flip=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)>0;
+    corner(a,i);corner(flip?c:b,i+1);corner(flip?b:c,i+2);
+  }
   const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3));g.setAttribute("uv",new T.BufferAttribute(uv,2));g.computeBoundingSphere();return g;}
 
 /* ───────── 물: 공유 셰이더 (잔물결 + 하늘 반사 흉내 + 햇빛 반짝임 + 얼음 + 빗방울 고리) ───────── */
