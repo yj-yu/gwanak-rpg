@@ -126,10 +126,23 @@ API.thin=function(pts,o){if(GFXOFF)return pts;try{buildMask(o.D,o.hAt,o.BASE);}c
   }
   const out=pts.filter(p=>set.has(p));
   // 캠퍼스 안 숲 비탈(밀도 0.5 이상, 길에서 4m, 건물 둘레는 마스크가 이미 뺌)에 격자+해시로 더 심는다. 휴대폰은 절반
-  const ADD=MOBILE?700:1400,CSx=MOBILE?9:6.5;let added=0;const cand=[];
-  for(let z=M.Z0;z<M.Z1;z+=CSx)for(let x=M.X0;x<M.X1;x+=CSx){const gx=Math.round(x/CSx),gz=Math.round(z/CSx);const h=h32(gx,gz,31);const px=x+((h&255)/256-0.5)*CSx*0.8,pz=z+(((h>>>8)&255)/256-0.5)*CSx*0.8;
-    if(campAt(px,pz)<0.5||densAt(px,pz)<0.5||roadAt(px,pz)<4)continue;cand.push([((h>>>16)&65535),px,pz]);}
-  cand.sort((a,b)=>a[0]-b[0]);for(const c of cand){if(added>=ADD)break;out.push([c[1],c[2]]);added++;}
+  const ADD=MOBILE?700:1400,step=MOBILE?9:6.5,xs=[],zs=[],cand=[];
+  for(let x=M.X0;x<M.X1;x+=step)xs.push(x);
+  for(let z=M.Z0;z<M.Z1;z+=step)zs.push(z);
+  const cols=xs.length,cells=cols*zs.length;
+  const jitter=n=>((n&255)/256-.5)*step*.8;
+  const hash=(x,z)=>h32(Math.round(x/step),Math.round(z/step),31);
+  // 같은 해시 안에서는 위에서부터 왼쪽 순서다. 뽑힌 좌표만 배열을 만든다.
+  for(let j=0;j<zs.length;j++)for(let i=0;i<cols;i++){
+    const x=xs[i],z=zs[j],h=hash(x,z),k=mIdx(x+jitter(h),z+jitter(h>>>8));
+    if(k>=0&&M.camp[k]>=128&&M.dens[k]>=128&&M.road[k]>=4)cand.push((h>>>16)*cells+j*cols+i);
+  }
+  cand.sort((a,b)=>a-b);
+  const added=Math.min(ADD,cand.length);
+  for(let j=0;j<added;j++){
+    const k=cand[j]%cells,x=xs[k%cols],z=zs[Math.floor(k/cols)],h=hash(x,z);
+    out.push([x+jitter(h),z+jitter(h>>>8)]);
+  }
   ST.thin={before:pts.length,after:out.length,campusAdded:added,park,forestKept:kept,roadBand:nb,forestDropped:pts.length-park-kept,roadMax,maskMs:M.ms};return out;};
 
 /* The lower stem is solid and continues underground on sloping ground. Bent

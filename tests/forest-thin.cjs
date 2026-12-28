@@ -43,3 +43,38 @@ for(const d of [0,12,13,255]){
   M.dens.fill(255);M.road.fill(d);check(true,pts);check(false,pts);
 }
 console.log("PASS forest road bands, order, boundary and repeated points");
+
+// The add-on pass runs after selection. Use equal priorities to exercise
+// scan order, and a fractional origin so the exact point coordinates count.
+function additions(mobile,clumped){
+  const step=mobile?9:6.5,cap=mobile?700:1400;
+  const x0=-919.7,z0=-12.1;
+  const grid={...M,X0:x0,Z0:z0,X1:x0+4*W,Z1:z0+4*H};
+  for(let k=0;k<n;k++){
+    grid.dens[k]=k%17?128:127;
+    grid.camp[k]=k%23?128:127;
+    grid.road[k]=k%13?4:3;
+  }
+  const h32=new Function(src.split("\n").find(s=>s.startsWith("function h32("))+";return h32;")();
+  const hash=(x,z,r)=>clumped?h32(x,z,r)&0x3ffff:h32(x,z,r);
+  const w={M:grid,MOBILE:mobile,GFXOFF:false,ST:{},API:{},buildMask(){},h32:hash,triples:0};
+  vm.runInNewContext(`const sort=Array.prototype.sort;
+    Array.prototype.sort=function(cmp){
+      if(this.length&&Array.isArray(this[0])&&this[0].length===3)triples+=this.length;
+      return sort.call(this,cmp);
+    };`+src.slice(start,end),w);
+  const list=[];
+  for(let z=z0;z<grid.Z1;z+=step)for(let x=x0;x<grid.X1;x+=step){
+    const h=hash(Math.round(x/step),Math.round(z/step),31);
+    const X=x+((h&255)/256-.5)*step*.8,Z=z+(((h>>>8)&255)/256-.5)*step*.8;
+    if(w.API.campAt(X,Z)>=.5&&w.API.densAt(X,Z)>=.5&&w.API.roadAt(X,Z)>=4)list.push([h>>>16,X,Z]);
+  }
+  const expected=list.sort((a,b)=>a[0]-b[0]).slice(0,cap).map(p=>p.slice(1));
+  const actual=Array.from(w.API.thin([],{}),p=>Array.from(p));
+  assert(expected.length>500);
+  assert.equal(w.ST.thin.campusAdded,expected.length);
+  assert.deepEqual(actual,expected);
+  assert.equal(w.triples,0,"allocated a separate coordinate array for each candidate");
+}
+for(const mobile of [true,false])for(const clumped of [true,false])additions(mobile,clumped);
+console.log("PASS campus planting caps, exact offsets and tied priorities");
