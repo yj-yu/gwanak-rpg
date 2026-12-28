@@ -3602,6 +3602,12 @@ if(MODE!=="nograph"&&G.ADJ&&G.NODES){const N=G.NODES,ADJ=G.ADJ,hAt=G.hAt;const K
 API.isRoad=(x,z,majorOnly)=>{const bit=majorOnly?2:1;return (ras(x,z)&(bit|4))===bit;};
 API.isSidewalk=(x,z)=>!!(ras(x,z)&4);
 API.isCrosswalk=(x,z)=>!!(ras(x,z)&8);
+// 길가 울타리가 걸치는 네 칸을 같은 좌표계에서 읽는다.
+const laneCell=(i,j)=>+(i>=0&&i<RW_&&j>=0&&j<RH_&&(RAS[j*RW_+i]&5)===1);
+API.roadCoverage=(x,z)=>{
+  const u=x-X0-.5,v=z-Z0-.5,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
+  return (laneCell(i,j)*(1-a)+laneCell(i+1,j)*a)*(1-b)+(laneCell(i,j+1)*(1-a)+laneCell(i+1,j+1)*a)*b;
+};
 API.trafficCalming=()=>Array.from(bumps,([c,features])=>features.map(b=>({id:b.id,type:b.type,x:at(c,b.s).x,z:at(c,b.s).z}))).flat();
 API.crossings=()=>CW.map(o=>({x:o.x,z:o.z,dir:[o.tx,o.tz],width:o.w,length:o.h*2*Math.hypot(1,o.skew),src:o.src,site:o.site,signal:!!o.sig,id:o.id,markings:o.markings,tactile:o.tactile,banks:[across(o,-o.h),across(o,o.h)]}));
 API.roadAt=(x,z)=>{const n=nearestSample(x,z,20);if(!n||n.d>n.a.h+0.5)return null;const p=at(n.c,n.s),nl=Math.hypot(p.nx,p.nz)||1;return {half:n.a.h,lanes:n.a.lanes,oneway:n.a.one?n.a.ow:0,major:n.a.major,type:n.a.t,side:n.side,dist:n.d,nx:p.nx/nl,nz:p.nz/nl,tx:p.tx,tz:p.tz};};

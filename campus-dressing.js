@@ -326,7 +326,13 @@ const resample=(P0,step)=>{const o=[];for(let i=1;i<P0.length;i++){const a=P0[i-
 const PIN=new Map(),SHIFT=[0];for(let d=.25;d<3.1;d+=.25)SHIFT.push(d,-d);API.short=[];
 const inB=(x,z)=>!!G.buildingAt(x,z,0)||bldDist(x,z,.1)<.1,near4=p=>Math.round(p[0]*10)+","+Math.round(p[1]*10);
 // 차도 지도는 1m 칸이라 이웃 네 칸을 섞어 가장자리를 매끄럽게 읽는다(.5 가 차도 끝)
-const onRoad=(x,z)=>{const [X,Z]=G.D.bounds,i=Math.floor(x-X-.5),j=Math.floor(z-Z-.5),a=x-X-.5-i,b=z-Z-.5-j,q=(p,r)=>R.isRoad(X+i+p+.5,Z+j+r+.5)?1:0;return (q(0,0)*(1-a)+q(1,0)*a)*(1-b)+(q(0,1)*(1-a)+q(1,1)*a)*b;};
+const onRoad=(x,z)=>{
+  if(R.roadCoverage)return R.roadCoverage(x,z);
+  // 업데이트 전 도로 모듈이 열린 탭에서도 같은 경계를 얻는다.
+  const [X,Z]=G.D.bounds,i=Math.floor(x-X-.5),j=Math.floor(z-Z-.5),a=x-X-.5-i,b=z-Z-.5-j;
+  const q=(p,r)=>R.isRoad(X+i+p+.5,Z+j+r+.5)?1:0;
+  return (q(0,0)*(1-a)+q(1,0)*a)*(1-b)+(q(0,1)*(1-a)+q(1,1)*a)*b;
+};
 const onWalk=(x,z)=>{const l=PH.get(key(x,z));if(l)for(const q of l)if(!q[3]&&within(x,z,q[0],q[1],q[2]-.35))return true;return false;};// 안 그리는 보행로(q[3])는 세지 않는다
 // 이 자리에 세울 때의 나쁨. 40 이 넘으면 차도 위. 보도에서는 가장자리(울타리는 턱 뒤도)가 좋고 한가운데가 나쁘다
 function toll(x,z,n,m,low){const r=onRoad(x,z);if(r>.5)return 40+20*r;if(inB(x,z))return 8;const at=(f,s)=>f(x+n[0]*s,z+n[1]*s,0),two=(f,s)=>at(f,s)&&at(f,-s),e=Math.max(at(onRoad,m),at(onRoad,-m));
