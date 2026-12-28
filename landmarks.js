@@ -116,7 +116,16 @@ API.exteriorStairRuns=(points,buildingAt)=>{
   const runs=[];
   for(let k=1;k<points.length;k++){
     const a=points[k-1],b=points[k],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
-    if(!buildingAt(...mid,0)){runs.push([a,b]);continue;}
+    if(!buildingAt(...mid,0)){
+      // The 11 m flight below 76 joins two road centrelines. End both
+      // the stairs and their rails 3.93 m inside each junction.
+      const lo=a[0]<b[0]?a:b,hi=lo===a?b:a;
+      if(lo[0]===396&&lo[1]===168.7&&hi[0]===404&&hi[1]===154.4){
+        const inset=(p,q)=>[p[0]+.24*(q[0]-p[0]),p[1]+.24*(q[1]-p[1])];
+        runs.push([inset(a,b),inset(b,a)]);
+      }else runs.push([a,b]);
+      continue;
+    }
     if(window.EngTowers?.ownsStair?.(a,b)||window.LibStair?.owns?.(a,b))continue;
     for(const end of [a,b]){
       if(buildingAt(...end,0))continue;
