@@ -68,9 +68,15 @@ function addTree(x,z,spacingOnly){
 function treeNear(x,z,r,scatter){const i0=Math.floor((x-r)/HC),i1=Math.floor((x+r)/HC),j0=Math.floor((z-r)/HC),j1=Math.floor((z+r)/HC),r2=r*r;
   for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const l=TH.get(i*4096+j);if(l)for(let k=0;k<l.length;k+=2)if((l[k]-x)**2+(l[k+1]-z)**2<r2&&(scatter||!l.gaps?.has(k)))return true;}return false;}
 function bldDist(x,z,max){let m=max;const l=BH.get(key(x,z));if(l)for(const b of l){if(b.collapsed||x<b.bb[0]-max||x>b.bb[2]+max||z<b.bb[1]-max||z>b.bb[3]+max)continue;if(pip(x,z,b.p))return 0;m=Math.min(m,edge(x,z,b.p));}return m;}
+// 길가와 보도 경계는 이전 표본과 정확히 같은 순서로 살핀다. 마지막 2π도 따로 둔다.
+const directions=new Float64Array(18);
+for(let i=0;i<=8;i++){
+  const a=i*Math.PI/4;directions[i*2]=Math.cos(a);directions[i*2+1]=Math.sin(a);
+}
 /* o: b 건물, r 차도와 보도, w 보행로 가장자리, d 출입구 간격(m), lot 주차장 허용 */
 function clear(x,z,o){
-  if(R.blocked(x,z,0))return false;if(o.r>0)for(let k=0;k<8;k++){const a=k*Math.PI/4;if(R.blocked(x+Math.cos(a)*o.r,z+Math.sin(a)*o.r,0))return false;}
+  if(R.blocked(x,z,0))return false;
+  if(o.r>0)for(let k=0;k<16;k+=2)if(R.blocked(x+directions[k]*o.r,z+directions[k+1]*o.r,0))return false;
   if(o.b&&bldDist(x,z,o.b)<o.b||G.buildingAt(x,z,0))return false;
   const k=key(x,z);let l=PH.get(k);if(l)for(const [a,b,w] of l)if(seg(x,z,a,b)<w+o.w)return false;
   l=DH.get(k);if(l&&o.d)for(const p of l)if(Math.hypot(p[0]-x,p[1]-z)<o.d)return false;
@@ -78,7 +84,9 @@ function clear(x,z,o){
 const TREE_OK={b:2,r:1.5,w:1,d:3},PLANT_OK={b:.7,r:.5,w:.4,d:3},PROP_OK={b:.35,r:.35,w:.25,d:3};
 API.clear=(x,z)=>!!BH&&clear(x,z,TREE_OK);
 /* 로드뷰로 본 나무: 보도 안 가로수 구덩이와 턱 바로 뒤에도 서 있으니 차도, 건물, 출입구, 보행로 한가운데만 비운다 */
-const treeSeen=(x,z)=>{const W=window.Roads;for(let k=0;k<5;k++){const r=k?.4:0,a=k*Math.PI/2;if(W?.isRoad?.(x+Math.cos(a)*r,z+Math.sin(a)*r))return false;}
+const treeSeen=(x,z)=>{const W=window.Roads;
+  if(W?.isRoad?.(x,z))return false;
+  for(let k=4;k<=16;k+=4)if(W?.isRoad?.(x+directions[k]*.4,z+directions[k+1]*.4))return false;
   if(bldDist(x,z,.8)<.8||G.buildingAt(x,z,0))return false;const k=key(x,z);let l=PH.get(k);if(l)for(const [a,b,w] of l)if(seg(x,z,a,b)<Math.min(.7,w*.6))return false;
   l=DH.get(k);if(l)for(const p of l)if(Math.hypot(p[0]-x,p[1]-z)<2)return false;return true;};
 
@@ -483,7 +491,22 @@ function* place(fam,f,list,my){const B=Kit.batch(fam);let n=0;KP.push(B);
 const ROW=/-(bay|end)$|^banner-(post|span)$/;// 한 칸씩 이어 놓는 부품은 방향을 흔들지 않는다(이음매가 어긋난다)
 const PLATE=/^sign-(back|cross|child|bump|speed30|nopark|noentry|stop|oneway|parking|nosmoke)$/;
 const KP=[];
-function nudge(x,z,max,ok){if(ok(x,z))return [x,z];for(let r=.5;r<=max;r+=.5)for(let k=0;k<8;k++){const a=k*Math.PI/4+r,X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r;if(ok(X,Z))return [X,Z];}return null;}
+const rings=[];
+function nudge(x,z,max,ok){
+  if(ok(x,z))return [x,z];
+  for(let r=.5;r<=max;r+=.5){
+    let d=rings[2*r];
+    if(!d){
+      d=rings[2*r]=new Float64Array(16);
+      for(let k=0;k<8;k++){const a=k*Math.PI/4+r;d[k*2]=Math.cos(a)*r;d[k*2+1]=Math.sin(a)*r;}
+    }
+    for(let k=0;k<16;k+=2){
+      const X=x+d[k],Z=z+d[k+1];
+      if(ok(X,Z))return [X,Z];
+    }
+  }
+  return null;
+}
 
 /* ───────── 5) 바닥 데칼 ───────── */
 const GC=200,SOFT=new Set([0,1,2,3,4,8]),TILE=[2.4,1.7,1.7,1.3,1.8,1.7,3.2,2.2,3,2],decals=new Map();
