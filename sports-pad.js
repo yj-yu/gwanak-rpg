@@ -335,21 +335,27 @@ function gradeTerrain(D,pad,sub,margin,blend,levelAt,sparse=false){
     }
     idx.needsUpdate=true;
     const buffer=Math.hypot(sx,sz);
-    // Static weights are reused after roads finish grading the adjacent approaches.
-    const weights=new Float32Array(pos.count),drops=pad.dropFraction?new Float32Array(pos.count):null;
-    const south=pad.tennisBridge&&API.overpass.bridge[1];
-    for(let k=0;k<pos.count;k++){
-      const x=pos.getX(k),z=pos.getZ(k);
-      // The parking deck itself will support the courts. Keep lower ground
-      // visible below its south and west facades while grading the road entrance.
-      const deck=pad.deck;
-      const apron=deck?((z-deck.cz)*Math.cos(deck.ang)-(x-deck.cx)*Math.sin(deck.ang)<-deck.W/2+3):true;
-      // 남쪽 교대에서 서편 인도가 다시 시작하는 8m는 코트 A 대신 도로의 원래 경사를 따른다.
-      const landing=south&&x>=south[0]-API.overpass.half&&x<=south[0]&&z>=south[1]&&z<=south[1]+8;
-      const t=landing||deck&&!apron?1:Math.max(0,Math.min(1,(pad.edge(x,z)-buffer)/blend));
-      weights[k]=Math.max(t*t*(3-2*t),API.overpassKeep(x,z));
-      if(drops)drops[k]=pad.dropFraction(x,z);
+    // Share edge weights with the road pass, then release them. Heights
+    // stay available for walking without retaining the grading workspace.
+    let weights,drops;
+    function prepareWeights(){
+      weights=new Float32Array(pos.count);
+      drops=pad.dropFraction?new Float32Array(pos.count):null;
+      const south=pad.tennisBridge&&API.overpass.bridge[1];
+      for(let k=0;k<pos.count;k++){
+        const x=pos.getX(k),z=pos.getZ(k);
+        // The parking deck itself will support the courts. Keep lower ground
+        // visible below its south and west facades while grading the road entrance.
+        const deck=pad.deck;
+        const apron=deck?((z-deck.cz)*Math.cos(deck.ang)-(x-deck.cx)*Math.sin(deck.ang)<-deck.W/2+3):true;
+        // 남쪽 교대에서 서편 인도가 다시 시작하는 8m는 코트 A 대신 도로의 원래 경사를 따른다.
+        const landing=south&&x>=south[0]-API.overpass.half&&x<=south[0]&&z>=south[1]&&z<=south[1]+8;
+        const t=landing||deck&&!apron?1:Math.max(0,Math.min(1,(pad.edge(x,z)-buffer)/blend));
+        weights[k]=Math.max(t*t*(3-2*t),API.overpassKeep(x,z));
+        if(drops)drops[k]=pad.dropFraction(x,z);
+      }
     }
+    prepareWeights();
     if(sparse){
       const row=cols+1,index=geo.index.array;
       // Reuse the cell mask: 0 outside, 1 detailed, 2 level. Count once
@@ -384,7 +390,7 @@ function gradeTerrain(D,pad,sub,margin,blend,levelAt,sparse=false){
       geo.setIndex(new THREE.BufferAttribute(faces,1));
     }
     const H=new Float32Array(pos.count);// 걷기와 도로가 쓰는 높이(다리 밑은 보이는 땅과 다르다)
-    pad.resample=raw=>{
+    const shape=raw=>{
       const level=levelAt(raw,base);pad.level=level+base;
       for(let k=0;k<pos.count;k++){
         const w=weights[k],x=pos.getX(k),z=pos.getZ(k);
@@ -397,7 +403,12 @@ function gradeTerrain(D,pad,sub,margin,blend,levelAt,sparse=false){
       }
       pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();
     };
-    pad.resample(rawHeight);
+    shape(rawHeight);
+    pad.resample=raw=>{
+      if(!weights)prepareWeights();
+      shape(raw);
+      weights=drops=null;
+    };
     const right=left+cols*sx,bottom=top+rows*sz;
     pad.heightAt=(x,z)=>{
       if(x<left||x>=right||z<top||z>=bottom)return;
