@@ -50,6 +50,23 @@ function box(f,id){
   check("z11","street-more","guide-blue",1);
   // The one-metre road mask misses the edge of winding traffic islands.
   // Check the surveyed line with its width before the renderer trims it.
+  function checkLine(P,key,half){
+    for(let i=1;i<P.length;i++){
+      const [x,z]=P[i-1],dx=P[i][0]-x,dz=P[i][1]-z,L=Math.hypot(dx,dz);
+      assert(L>.01,key+" length");
+      // Stay inside the 4 m broad phase used in the triangle loop below.
+      const n=Math.ceil(L/6);
+      for(let k=0;k<n;k++){
+        const points=[],steps=Math.ceil(L/n*12),t=(k+.5)/n;
+        for(let j=0;j<=steps;j++){
+          const u=(k+j/steps)/n,X=x+u*dx,Z=z+u*dz;
+          for(const d of [-half,0,half])points.push([X-d*dz/L,Z+d*dx/L]);
+        }
+        if(points.some(([a,b])=>w.__g.buildingAt(a,b,0)))errors.push(key+" in building");
+        list.push({key,x:x+t*dx,z:z+t*dz,points});
+      }
+    }
+  }
   function barrier(zone,group,material,half,count,inArea){
     const src=read("src/"+zone)[group],packed=read(zone)[group];
     let seen=0;
@@ -59,21 +76,7 @@ function box(f,id){
       const key=zone+" "+material+" "+j,f=packed[j][2],P=[];
       for(let i=0,x=0,z=0;i<f.length;i+=2)P.push([(x+=f[i])/10,(z+=f[i+1])/10]);
       assert.deepEqual(P,line.p,key+" survey");
-      for(let i=1;i<P.length;i++){
-        const [x,z]=P[i-1],dx=P[i][0]-x,dz=P[i][1]-z,L=Math.hypot(dx,dz);
-        assert(L>.01,key+" length");
-        // Stay inside the 4 m broad phase used in the triangle loop below.
-        const n=Math.ceil(L/6);
-        for(let k=0;k<n;k++){
-          const points=[],steps=Math.ceil(L/n*12),t=(k+.5)/n;
-          for(let j=0;j<=steps;j++){
-            const u=(k+j/steps)/n,X=x+u*dx,Z=z+u*dz;
-            for(const d of [-half,0,half])points.push([X-d*dz/L,Z+d*dx/L]);
-          }
-          if(points.some(([a,b])=>w.__g.buildingAt(a,b,0)))errors.push(key+" in building");
-          list.push({key,x:x+t*dx,z:z+t*dz,points});
-        }
-      }
+      checkLine(P,key,half);
     }
     assert.equal(seen,count,zone+" "+material+" missing");
   }
@@ -82,6 +85,15 @@ function box(f,id){
   assert(read("src/z11").walls.some(v=>v.t==="gyeonchi"&&v.p[0].every((x,i)=>x===join[i])),"lost divider joint");
   barrier("z11","walls","gyeonchi",.21,5,(x,z)=>x>103&&x<116&&z>508&&z<538);
   barrier("z09","fences","bal",.06,1,(x,z)=>x>196&&x<205&&z>349&&z<356);
+  const beds=read("z09").shrubs.filter(q=>["1425,4407","1450,4416"].includes(q[3].slice(0,2).join(",")));
+  assert.equal(beds.length,2);
+  assert.deepEqual(beds[0][4],beds[1][4],"divider beds must agree");
+  assert.deepEqual(read("z11").shrubs.find(q=>q[3][0]===1150&&q[3][1]===5100)?.[4],[],"narrow divider must stay clear");
+  const f=beds[0][4],bed=[];
+  for(let i=0,x=0,z=0;i<f.length;i+=2)bed.push([(x+=f[i])/10,(z+=f[i+1])/10]);
+  assert(bed.length>2);
+  assert.deepEqual(read("src/z09").shrubs.filter(q=>["142.5,440.7","145,441.6"].includes(q.p[0].join(","))).map(q=>q.bed),[bed,bed]);
+  checkLine([...bed,bed[0]],"z09 divider planting",.10);
   check("z12","street-more","lamp-disc",5);
   check("z13","street-more","lamp-bell",4);
   check("z05","yard-green","plinth",2);

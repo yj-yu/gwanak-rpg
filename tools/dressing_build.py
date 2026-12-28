@@ -105,7 +105,7 @@ def check(J,size):
     keep('trees',lambda t:t[0] in SP and num(*t[1:4]) and 2<=t[3]<=25 and t[4:] in ([],[1]),lambda t:'건물 안' if bld(t[1],t[2]) else '차도 위' if road(t[1],t[2],.3) else None)
     keep('groves',lambda g:g['sp'] and set(g['sp'])<=set(SP) and poly(g['p'],3) and g.get('gap',4)>=3 and num(*g.get('h',[8,12])),none)
     keep('hedges',lambda h:h['sp'] in HS and poly(h['p'],2),lambda h:(lambda l:f'{"건물 안" if bld(*l[0]) else "차도 위"} {l[0]}' if len(l)*2>len(h['p']) else None)([p for p in h['p'] if bld(*p) or road(*p)]))
-    keep('shrubs',lambda h:h['sp'] in HS and poly(h['p'],3),none);keep('ground',lambda h:h['t'] in GT and poly(h['p'],3),none)
+    keep('shrubs',lambda h:h['sp'] in HS and poly(h['p'],3) and ('bed' not in h or h['bed']==[] or poly(h['bed'],3)),none);keep('ground',lambda h:h['t'] in GT and poly(h['p'],3),none)
     keep('cars',lambda c:c[3] in CK and num(*c[:3]),lambda c:'건물 안' if bld(c[0],c[1]) else None)
     keep('carRows',lambda c:num(*c['a'],*c['b'],c['yaw']) and len(c['a'])==2 and len(c['b'])==2 and c['n']>0,none)
     fence=lambda w:w['t'] in FT and .15<=w.get('h',1.1)<=6 and col(w.get('c')) and 0<=w.get('base',0)<=2
@@ -267,7 +267,7 @@ def pack(J):
     o={'v':2,'zone':J['zone'],'trees':rows(t for t in J['trees'] if not t[4:]),'seenTrees':rows(t for t in J['trees'] if t[4:]),
      'groves':[[[SP.index(s) for s in g['sp']],[round(m*100) for m in g.get('mix',[1/len(g['sp'])]*len(g['sp']))],i10(g.get('h',[8,12])[0]),i10(g.get('h',[8,12])[1]),i10(g.get('gap',4.5)),flat(g['p'])] for g in J['groves']],
      'hedges':[[HS.index(h['sp']),i10(h.get('h',.7)),i10(h.get('w',.8)),flat(h['p'])] for h in J['hedges']],
-     'shrubs':[[HS.index(h['sp']),i10(h.get('gap',1.2)),i10(h.get('h',0)),flat(h['p'])] for h in J['shrubs']],
+     'shrubs':[[HS.index(h['sp']),i10(h.get('gap',1.2)),i10(h.get('h',0)),flat(h['p'])]+([flat(h['bed'])] if 'bed' in h else []) for h in J['shrubs']],
      'ground':[[GT.index(g['t']),flat(g['p'])] for g in J['ground']],
      'cars':[[i10(c[0]),i10(c[1]),round(c[2]),CK.index(c[3])] for c in J['cars']],
      'carRows':[[i10(c['a'][0]),i10(c['a'][1]),i10(c['b'][0]),i10(c['b'][1]),round(c['yaw']),int(c['n']),round(c.get('fill',.7)*100)] for c in J['carRows']],

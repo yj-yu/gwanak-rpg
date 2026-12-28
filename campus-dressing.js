@@ -672,8 +672,29 @@ function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.no
       let m=rnd()*sum,k=0;while(k<sp.length-1&&(m-=mix[k])>0)k++;const e=Math.min(1,edge(x,q,P0)/6);plantTree(sp[k],x,q,(h0+(h1-h0)*rnd())/10*(.82+.18*e),rnd(),rnd);}
     share();}
   yield* hedges((J.hedges||[]).map(([si,h,w,f])=>({P:poly(f),si,hh:h/10,half:w/20+.1})),z.id,rnd);
-  for(const [si,g10,h10,f] of J.shrubs||[]){const P0=poly(f),bb=box2(P0),gap=Math.max(.8,g10/10)*(LOW?1.2:1),h=h10?h10/10:[.6,.75,.95,.9][si];let row=0;
-    for(let q=bb[1];q<=bb[3];q+=gap*.87,row++){for(let x=bb[0]+(row%2)*gap/2;x<=bb[2];x+=gap){const X=x+(rnd()-.5)*gap*.45,Z=q+(rnd()-.5)*gap*.45;if(!pip(X,Z,P0)||!clear(X,Z,PLANT_OK))continue;const s=gap*(1.12+rnd()*.35);plantBush(P.shrub,si,X,gy(X,Z)-.08,Z,rnd()*6.28,s,h*(.8+rnd()*.4)+.08,s*(.9+rnd()*.2),0,rnd());cnt("shrubs");}yield;}if(KG){const ok=(a,b)=>clear(a,b,PLANT_OK);if(si!==2&&bb[2]-bb[0]+bb[3]-bb[1]>7)KN.edging(KG,P0,ok);cnt("stones",KN.stones(KG,P0,ok));}share();}
+  for(const [si,g10,h10,f,bounds] of J.shrubs||[]){const P0=poly(f),bb=box2(P0),gap=Math.max(.8,g10/10)*(LOW?1.2:1),h=h10?h10/10:[.6,.75,.95,.9][si];let row=0;
+    // 좁은 분리대는 잎과 돌까지 들어갈 때만 심는다. 빈 배열은 자리가 없는 구간이다.
+    const bed=bounds&&poly(bounds);
+    const room=(a,b)=>pip(a,b,bed)?edge(a,b,bed):0;
+    for(let q=bb[1];q<=bb[3];q+=gap*.87,row++){
+      for(let x=bb[0]+(row%2)*gap/2;x<=bb[2];x+=gap){
+        const X=x+(rnd()-.5)*gap*.45,Z=q+(rnd()-.5)*gap*.45;
+        if(!pip(X,Z,P0)||!clear(X,Z,PLANT_OK))continue;
+        // 뒤의 화단과 주차 배치도 같은 난수를 쓴다. 규격과 색을 뽑은 다음에 거른다.
+        const s=gap*(1.12+rnd()*.35),yaw=rnd()*6.28,hh=h*(.8+rnd()*.4)+.08,d=s*(.9+rnd()*.2),color=rnd();
+        const k=bed?Math.min(1,.84*room(X,Z)/Math.max(s,d)):1;
+        if(bed&&s*k<.44)continue;
+        plantBush(P.shrub,si,X,gy(X,Z)-.08,Z,yaw,s*k,bed?Math.min(hh,s*k):hh,d*k,0,color);cnt("shrubs");
+      }
+      yield;
+    }
+    if(KG&&(!bed||bed.length)){
+      const ok=(a,b)=>clear(a,b,PLANT_OK);
+      if(si!==2&&bb[2]-bb[0]+bb[3]-bb[1]>7)KN.edging(KG,P0,bed?(a,b)=>room(a,b)>.22&&ok(a,b):ok);
+      cnt("stones",KN.stones(KG,P0,bed?(a,b)=>room(a,b)>1.05&&ok(a,b):ok));
+    }
+    share();
+  }
   const tint=c=>c==null||c<0?undefined:c;
   yield* walls((J.walls||[]).map(([t,h,f,c,top,on,stay])=>({P:poly(f),t:WT[t],h:h/10,half:.21,c:tint(c),top:TOP[top||0],on:""+(on||""),fence:on?{t:FT[on[0]],h:on[1]/10,c:tint(on[2])}:null,stay})),z.id);
   yield* fences((J.fences||[]).map(([t,h,f,c,base,stay])=>({P:poly(f),t:FT[t],fh:h/10,half:.06,c:tint(c),base:(base||0)/10,stay})),z.id);
