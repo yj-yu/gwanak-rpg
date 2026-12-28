@@ -312,7 +312,8 @@ function menuTex(title,lines,bg="#24343f"){return textTex("menu|"+title+"|"+line
   g.fillStyle="#f6f1e4";lines.slice(0,5).forEach((s,i)=>{fitText(g,s,w-50,34,"600");g.fillText(s,w/2,118+i*54);});},256,400);}
 // 입간판 (A자 칠판)
 PR.menuBoard=(lines,o={})=>{const g=new T.Group();const fr=new T.Mesh(once("aframe",()=>merge([box("#6b4f36",0,0.55,0.12,0.62,1.1,0.04,-0.2),box("#6b4f36",0,0.55,-0.12,0.62,1.1,0.04,0.2)])),MAT);fr.castShadow=true;g.add(fr);
-  const tx=menuTex(o.title||"오늘의 학식",lines);for(const s of [1,-1]){const p=new T.Mesh(new T.PlaneGeometry(0.52,0.84),lam("mb"+tx.uuid,tx));p.position.set(0,0.58,s*0.145);p.rotation.x=s*-0.2;if(s<0)p.rotation.y=Math.PI;g.add(p);}return g;};
+  const tx=menuTex(o.title||"오늘의 학식",lines),face=once("menu-face",()=>new T.PlaneGeometry(0.52,0.84));
+  for(const s of [1,-1]){const p=new T.Mesh(face,lam("mb"+tx.uuid,tx));p.position.set(0,0.58,s*0.145);p.rotation.x=s*-0.2;if(s<0)p.rotation.y=Math.PI;g.add(p);}return g;};
 // 배식대: 스테인리스 카운터 + 반찬통 4 + 밥솥 + 식판 더미 + 위 메뉴판
 PR.counter=(o={})=>{const menus=o.menus||["제육볶음","된장국","계란말이","김치"];const g=new T.Group();
   const cols=["#b5482a","#c9a36a","#ffd54a","#d62839","#5a8f4e","#e9776b"];
