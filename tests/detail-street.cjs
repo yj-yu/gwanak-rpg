@@ -598,6 +598,31 @@ assert(!lots.API.isRoad,"keep traffic and navigation independent");
   assert(!walk(vend[0]+.495,vend[1]),"machine on the path");
   assert(!wall(rack[0]+1.72,rack[1])&&Math.hypot(rack[0]-30,rack[1])<.4);
 }
+// A vending machine can clear the wall yet face it. Turn in place only
+// if the other side leaves a walkable place for the player.
+{
+  const row=x=>({x,z:0,nx:0,nz:1});
+  const run=(obstacle=false)=>{
+    const A={spots:{},propDoor:(_,b)=>b,_lib:{}};
+    const G={scene:new T.Scene(),NAMED:[row(0)],FOODS:[row(50),row(80)],LECTS:[],
+      standingHeight:()=>5,
+      buildingAt:(x,z)=>x<10?z>4.55:x<60&&z>3.1};
+    const w={ASSETS:A,__g:G,Roads:{ready:true},Move:{onSteps:(x,z)=>obstacle&&z<1.1}};
+    setupYard(w,()=>assert.fail("ready"),true);
+    assert(!A.furnitureError,A.furnitureError);
+    const m=new T.Matrix4();
+    for(const [j,key] of ["bench","vend"].entries())A.spots[key].forEach(([x,z,a],i)=>{
+      G.scene.children[j].getMatrixAt(i,m);
+      assert(Math.abs(m.elements[8]-Math.sin(a))<1e-6);
+      assert(Math.abs(m.elements[10]-Math.cos(a))<1e-6);
+    });
+    return A.spots;
+  };
+  const q=run();
+  assert.deepEqual(q.bench,[[3,4,Math.PI,0]]);
+  assert.deepEqual(q.vend,[[46.8,2.2,Math.PI,0],[76.8,2.2,0,1]]);
+  assert.deepEqual(run(true).vend[0],[46.8,2.2,0,0],"a flight of stairs is not a landing");
+}
 // Exercise both distance levels with the actual street geometries and a
 // ninth unrelated instanced object sharing the same material.
 {

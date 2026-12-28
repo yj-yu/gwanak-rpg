@@ -656,6 +656,13 @@ function* furnish(G){
         yaw+=Math.PI/4;c=Math.cos(yaw);s=Math.sin(yaw);
         q=place(x,z,r,flat);
       }
+      if(q&&(key==="bench"||key==="vend")){
+        // Leave a standing place in front. A half turn keeps the fitted footprint.
+        const u=s*(d+.8),v=c*(d+.8),a=q[0]-u,b=q[1]-v;
+        if(G.buildingAt(q[0]+u,q[1]+v,0)&&!G.buildingAt(a,b,0)&&
+           !R?.isRoad?.(a,b)&&!R?.isCrosswalk?.(a,b)&&!R?.isParkingApron?.(a,b)&&!window.Move?.onSteps?.(a,b)&&
+           Math.abs(G.standingHeight(a,b)-G.standingHeight(q[0],q[1]))<.2)yaw+=Math.PI;
+      }
       if(q)rows.push([q[0],q[1],yaw,i]);
     }
     yield;
