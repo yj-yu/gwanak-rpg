@@ -14,7 +14,7 @@ function box(f,id){
   return kits.get(f).find(v=>v.id===id).box;
 }
 (async()=>{
-  const w=await require("./_campus.cjs")({low:true}),R=w.Roads;
+  const w=await require("./_campus.cjs")({low:!process.argv.includes("high")}),R=w.Roads;
   assert.ok(R.ready,"road build did not finish");
   const list=[],errors=[];
   function check(zone,family,id,count){
@@ -46,6 +46,8 @@ function box(f,id){
   check("z04","street-more","light-cross",4);
   check("z05","street-more","lamp-bell",1);
   check("z08","street-more","lamp-globe2",1);
+  // The direction sign belongs on the small island between the two lanes.
+  check("z11","street-more","guide-blue",1);
   check("z12","street-more","lamp-disc",5);
   check("z13","street-more","lamp-bell",4);
   check("z05","yard-green","plinth",2);
