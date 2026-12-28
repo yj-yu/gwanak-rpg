@@ -23,7 +23,7 @@ function box(f,id){
     assert.deepEqual(rows.map(a=>a.slice(0,3)),src.map(([,x,z,yaw])=>[Math.round(x*10),Math.round(z*10),yaw]));
     const b=box(family,id);
     // Lamp arms extend over the lane by design. Check the concrete foot.
-    const foot={"light-cross":.21,"lamp-bell":.25,"lamp-globe2":.25,"lamp-disc":.17}[id];
+    const foot={"light-cross":.21,"lamp-bell":.25,"lamp-globe2":.25,"lamp-disc":.17,"lamp-6m":.18}[id];
     for(const [X,Z,deg,percent] of rows){
       const x=X/10,z=Z/10,a=Math.PI-deg*Math.PI/180,s=Math.sin(a),c=Math.cos(a);
       const key=zone+" "+id+" "+x+","+z;
@@ -113,6 +113,26 @@ function box(f,id){
   checkLine(east310.trees.filter(([sp,x,z])=>sp==="cherry"&&x>29&&x<44&&z>=1446&&z<=1470).map(t=>t.slice(1,3)),"310 row",.40);
   check("z12","street-more","lamp-disc",5);
   check("z13","street-more","lamp-bell",4);
+  // The surveyed road mask does not include the parallel bays at 138.
+  // Sample the physical fixtures and both tree trunks against the rendered lot.
+  check("z13","street","lamp-6m",2);
+  check("z13","street","bollard-steel",1);
+  check("z13","street-util","hydrant",1);
+  check("z13","facade","ac-2fan",1);
+  barrier("z13","fences","timber",.10,1,(x,z)=>x>320&&x<336&&z>650&&z<664);
+  const north138=read("src/z13").trees.filter(([t,x,z])=>
+    t==="maple"&&x>322&&x<331&&z>648&&z<662||t==="zelkova"&&x>316&&x<321&&z>669&&z<675);
+  assert.equal(north138.length,2);
+  for(const [t,x,z] of north138){
+    const row=read("z13").seenTrees[t];
+    let X=0,Z=0,found=false;
+    for(let i=0;i<row.length;i+=3){
+      X+=row[i];Z+=row[i+1];
+      if(X/10===x&&Z/10===z)found=true;
+    }
+    assert(found,t+" at 138 missing from packed survey");
+    checkLine([[x-.32,z],[x+.32,z]],"138 "+t,.32);
+  }
   check("z05","yard-green","plinth",2);
   check("z07","yard-green","plinth",2);
   check("z10","yard","bench-back",3);
