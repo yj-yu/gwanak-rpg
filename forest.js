@@ -70,7 +70,7 @@ function buildMask(D,hAt,BASE){if(M.ok)return M;const t0=performance.now();
   const red=id=>{const o=new Uint8Array(W*H);for(let i=0;i<W*H;i++)o[i]=id[i*4];return o;};
   const wrf={willReadFrequently:true},ca=mk(),cb=mk(),ga=ca.getContext("2d",wrf),gb=cb.getContext("2d",wrf);
   drawLand(ga);gb.drawImage(ca,0,0);
-  const A=red(roadMask(ga,false)),pixels=roadMask(gb,true),Bm=red(pixels);ca.width=ca.height=cb.width=cb.height=0;
+  const A=red(roadMask(ga,false)),pixels=roadMask(gb,true),Bm=red(pixels);cb.width=cb.height=0;
   // 가장자리 거리: A 에서 밀도 0.35 미만을 0 으로 두고 두 번 훑는 근사 거리(칸 단위 → m)
   // The last RGBA readback is no longer used. Its four bytes per cell fit one distance.
   const N=W*H,E=new Float32Array(pixels.buffer,pixels.byteOffset,N),D1=CS,D2=CS*1.4142;
@@ -83,13 +83,14 @@ function buildMask(D,hAt,BASE){if(M.ok)return M;const t0=performance.now();
   for(let i=0;i<N;i++)E[i]=A[i]<90?0:1e6;
   const EG=distance(A); // 밀도값을 다 읽었으니 같은 칸에 거리(m)를 적는다.
   // 길까지 거리(m): 차도·보도·계단·산책로 가장자리의 실제 수림만 근거리 나무로 표시한다. 3D 나무는 이 띠에만.
-  const cr=mk(),gr=cr.getContext("2d",wrf);gr.fillStyle="#000";gr.fillRect(0,0,W,H);gr.strokeStyle="#fff";gr.lineCap="round";gr.lineJoin="round";
+  // 두 번 다 처음에 검정으로 전부 덮으므로 첫 캔버스를 길과 경계에도 다시 쓴다.
+  const gr=ga;gr.fillStyle="#000";gr.fillRect(0,0,W,H);gr.strokeStyle="#fff";gr.lineCap="round";gr.lineJoin="round";
   for(const [i,r] of D.r.entries()){if(r.tu)continue;gr.lineWidth=Math.max(1,(window.CampusWalkways?.width(r,i)||RW[r.t]||3)/CS);gr.beginPath();(r.displayPath||r.p).forEach((q,i)=>i?gr.lineTo(X(q[0]),Z(q[1])):gr.moveTo(X(q[0]),Z(q[1])));gr.stroke();}
-  const rd=gr.getImageData(0,0,W,H).data;cr.width=cr.height=0;for(let i=0;i<N;i++)E[i]=rd[i*4]>60?0:1e6;
+  const rd=gr.getImageData(0,0,W,H).data;for(let i=0;i<N;i++)E[i]=rd[i*4]>60?0:1e6;
   const RDm=distance(new Uint8Array(N));
   // 캠퍼스 안(경계 고리 안): 밝은 숲 색, 비탈 나무 더 심기(사용자 2026-11-29 "학교 내부 산이 너무 까만 느낌")
-  {const cc=mk(),gc=cc.getContext("2d",wrf);gc.fillStyle="#000";gc.fillRect(0,0,W,H);gc.fillStyle="#fff";if(D.campus)for(const ring of D.campus){gc.beginPath();ring.forEach((q,i)=>i?gc.lineTo(X(q[0]),Z(q[1])):gc.moveTo(X(q[0]),Z(q[1])));gc.closePath();gc.fill();}
-   const cd=gc.getImageData(0,0,W,H).data,CMm=new Uint8Array(N);for(let i=0;i<N;i++)CMm[i]=cd[i*4];M.camp=CMm;cc.width=cc.height=0;}
+  {const gc=ga;gc.fillStyle="#000";gc.fillRect(0,0,W,H);gc.fillStyle="#fff";if(D.campus)for(const ring of D.campus){gc.beginPath();ring.forEach((q,i)=>i?gc.lineTo(X(q[0]),Z(q[1])):gc.moveTo(X(q[0]),Z(q[1])));gc.closePath();gc.fill();}
+   const cd=gc.getImageData(0,0,W,H).data,CMm=new Uint8Array(N);for(let i=0;i<N;i++)CMm[i]=cd[i*4];M.camp=CMm;ca.width=ca.height=0;}
   M.dens=Bm;M.edge=EG;M.road=RDm;M.ok=true;M.ms=Math.round(performance.now()-t0);return M;}
 const mIdx=(x,z)=>{const i=Math.floor((x-M.X0)/M.CS),j=Math.floor((z-M.Z0)/M.CS);if(i<0||j<0||i>=M.W||j>=M.H)return -1;return j*M.W+i;};
 const densAt=(x,z)=>{const k=mIdx(x,z);return k<0?0:M.dens[k]/255;};

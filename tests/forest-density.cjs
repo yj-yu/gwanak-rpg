@@ -31,11 +31,17 @@ const ctx={
     return {data};
   }
 };
-const document={createElement:()=>({getContext:()=>Object.create(ctx)})};
+const canvases=[];
+const document={createElement:()=>{
+  const c={getContext:()=>Object.create(ctx)};
+  canvases.push(c);return c;
+}};
 const build=Function("document","window","Uint8Array","Float32Array",code.slice(a,b)+"\nreturn buildMask;")(document,{},Output,Dist);
 const D={bounds,r:[],a:[],b:[],campus:[],landCover:()=>0};
 const m=build(D,()=>0,40);
 assert.equal(m,build(D,()=>10,40));assert.equal(masks,4);
+assert.equal(canvases.length,2,"redundant forest canvases");
+assert(canvases.every(c=>c.width===0&&c.height===0),"canvas not released");
 assert.equal(new Set([m.road,m.edge,m.camp,m.dens]).size,4);
 const gap=(x,z)=>Math.min(255,Math.floor(4*(Math.max(x,z)+.4142*Math.min(x,z))));
 for(let i=0;i<n;i++){
