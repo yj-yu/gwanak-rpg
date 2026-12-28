@@ -175,7 +175,10 @@ function* assemble(def,pre){
   }catch(err){dispose(r);throw err;}
   return r;
 }
-function dispose(r){if(!r)return;r.disposed=true;window.RoomLook?.release(r);
+function dispose(r){if(!r)return;r.disposed=true;
+  // 층을 옮길 때는 close를 거치지 않는다. 이 방을 담은 준비 기록만 놓는다.
+  if(r.def?._pre?.room===r)r.def._pre=null;
+  window.RoomLook?.release(r);
   r.actor?.release();r.person?.actor?.release();
   const seen=new Set();
   r.scene.traverse(o=>{if(o.geometry&&!seen.has(o.geometry)){seen.add(o.geometry);o.geometry.dispose();}
