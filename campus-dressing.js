@@ -229,9 +229,12 @@ function plantBush(pool,si,x,y,z,ry,sx,h,sz,pitch,r){if(KG){const sp=HS[si],o={y
 /* ───────── 4) 병합 메시: 정점색 + 층, 240m 칸 ───────── */
 const SC=240,solid=new Map();
 class Bag{constructor(){this.p=[];this.n=[];this.c=[];this.d=[];}
-  quad(a,b,c,d,col,l,ua,ub,uc,ud){const x1=b[0]-a[0],y1=b[1]-a[1],z1=b[2]-a[2],x2=d[0]-a[0],y2=d[1]-a[1],z2=d[2]-a[2];let nx=y1*z2-z1*y2,ny=z1*x2-x1*z2,nz=x1*y2-y1*x2;const k=Math.hypot(nx,ny,nz)||1;nx/=k;ny/=k;nz/=k;_c.set(col);
-    for(const [v,u] of [[a,ua],[b,ub],[c,uc],[a,ua],[c,uc],[d,ud]]){this.p.push(v[0],v[1],v[2]);this.n.push(nx,ny,nz);this.c.push(_c.r,_c.g,_c.b);this.d.push(u?u[0]:0,u?u[1]:0,l);}}
-  tri(a,b,c,col,l=-1){this.quad(a,b,c,c,col,l);this.p.length-=9;this.n.length-=9;this.c.length-=9;this.d.length-=9;}
+  vertex(v,u,l,x,y,z){this.p.push(v[0],v[1],v[2]);this.n.push(x,y,z);this.c.push(_c.r,_c.g,_c.b);this.d.push(u?u[0]:0,u?u[1]:0,l);}
+  quad(a,b,c,d,col,l,ua,ub,uc,ud,single=false){const x1=b[0]-a[0],y1=b[1]-a[1],z1=b[2]-a[2],x2=d[0]-a[0],y2=d[1]-a[1],z2=d[2]-a[2];let nx=y1*z2-z1*y2,ny=z1*x2-x1*z2,nz=x1*y2-y1*x2;const k=Math.hypot(nx,ny,nz)||1;nx/=k;ny/=k;nz/=k;_c.set(col);
+    this.vertex(a,ua,l,nx,ny,nz);this.vertex(b,ub,l,nx,ny,nz);this.vertex(c,uc,l,nx,ny,nz);
+    if(!single){this.vertex(a,ua,l,nx,ny,nz);this.vertex(c,uc,l,nx,ny,nz);this.vertex(d,ud,l,nx,ny,nz);}
+  }
+  tri(a,b,c,col,l=-1,ua,ub,uc){this.quad(a,b,c,c,col,l,ua,ub,uc,null,true);}
   // f: {x,y,z,c,s} 위에서 볼 때 시계 방향 yaw. 상자 가운데 (lx,lz), 바닥 ly. l 층, u 텍스처 한 장의 m 크기
   box(f,lx,ly,lz,w,h,d,col,l=-1,u=1,o={}){const V=(a,y,b)=>[f.x+a*f.c-b*f.s,f.y+y,f.z+a*f.s+b*f.c],x0=lx-w/2,x1=lx+w/2,z0=lz-d/2,z1=lz+d/2,y0=ly,y1=ly+h,q=(a,b,c,e,W,H,cc,ll)=>this.quad(a,b,c,e,cc||col,ll??l,[0,0],[W/u,0],[W/u,H/u],[0,H/u]);
     const fit=o.fit;const W=fit?u*Math.max(1,Math.round(w/fit)):w,D=fit?u*Math.max(1,Math.round(d/fit)):d,H=fit?u:h;
@@ -566,7 +569,7 @@ function* buildRoof(job){if(job.fine){job.done=true;const b=job.b,g=yield* roofG
     rects(g,(k,i,j)=>full(k,i,j)?wide[k]:null,(l,i,j,w,h)=>slab(i,j,w,h,l.y+.03,bc,bl,u));yield;
     rects(g,(k,i,j)=>wide[k]&&!full(k,i,j)?wide[k]:null,(l,i,j,w,h)=>{const c=clip(P1,g.u0+i*RS,g.v0+j*RS,g.u0+(i+w)*RS,g.v0+(j+h)*RS);if(c.length<3||area(c)<.005)return;
       const W=c.map(([a,q])=>[g.cx+a*g.c-q*g.s,l.y+.03,g.cz+a*g.s+q*g.c]),T2=c.map(([a,q])=>[(a-g.u0)/u,(q-g.v0)/u]);
-      for(let [x,y,z] of T.ShapeUtils.triangulateShape(c.map(q=>new T.Vector2(q[0],q[1])),[])){if((c[y][0]-c[x][0])*(c[z][1]-c[x][1])-(c[z][0]-c[x][0])*(c[y][1]-c[x][1])>0)[y,z]=[z,y];bag.quad(W[x],W[y],W[z],W[z],bc,bl,T2[x],T2[y],T2[z],T2[z]);bag.p.length-=9;bag.n.length-=9;bag.c.length-=9;bag.d.length-=9;}});}
+      for(let [x,y,z] of T.ShapeUtils.triangulateShape(c.map(q=>new T.Vector2(q[0],q[1])),[])){if((c[y][0]-c[x][0])*(c[z][1]-c[x][1])-(c[z][0]-c[x][0])*(c[y][1]-c[x][1])>0)[y,z]=[z,y];bag.tri(W[x],W[y],W[z],bc,bl,T2[x],T2[y],T2[z]);}});}
   yield;if(KR)KR.mark(d,g);
   for(const P0 of garden){rects(g,gardenCells(g,inner,P0),(l,i,j,w,h)=>{if(w*h<4)return;const m=at(i+w/2,j+h/2);bag.box({x:m[0],y:l.y,z:m[1],c:g.c,s:g.s},0,0,0,w*RS,.22,h*RS,"#cfcdc6",-1,1,{top:"#d6e6bf",topL:8});
       const r=rng(i*977+j),n=Math.floor(w*h*RS*RS/3.2);for(let q=0;q<n;q++){const p=at(i+1+r()*(w-2),j+1+r()*(h-2));plantBush(P.shrub,r()<.5?0:r()<.6?1:2,p[0],l.y+.18,p[1],r()*6,.7+r()*.4,.4+r()*.35,.7+r()*.4,0,r());}

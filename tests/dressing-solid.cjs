@@ -17,6 +17,26 @@ const specs=[
   ["n","normal",Int8Array,v=>Math.round(v*127)],
   ["c","color",Uint8Array,v=>Math.min(255,Math.round(v*255))]
 ];
+// A clipped roof triangle must send three vertices with the original UVs.
+{
+  const t=new Bag(),a=[0,0,0],b=[0,0,2],c=[2,0,2],d=[2,0,0];
+  const counts={};
+  for(const key of ["p","n","c","d"]){
+    counts[key]=0;
+    t[key].push=function(...v){counts[key]+=v.length;return Array.prototype.push.apply(this,v);};
+  }
+  t.tri(a,b,c,0xffffff,15,[0,0],[0,1],[1,1]);
+  assert.deepEqual(counts,{p:9,n:9,c:9,d:9},"unused second triangle");
+  assert.deepEqual(t.d.slice(),[0,0,15,0,1,15,1,1,15]);
+  assert.deepEqual(t.p.slice(),[...a,...b,...c]);
+  assert(t.n.every((v,i)=>v===(i%3===1?1:0)));
+  t.quad(a,b,c,d,0xffffff,3);
+  assert.deepEqual(counts,{p:27,n:27,c:27,d:27});
+  assert.deepEqual(t.p.slice(9),[...a,...b,...c,...a,...c,...d]);
+  t.tri(a,a,a,0xffffff);
+  assert(t.n.slice(-9).every(n=>n===0));
+  assert.deepEqual(t.d.slice(-9),[0,0,-1,0,0,-1,0,0,-1]);
+}
 const ref=[];
 function add(i){
   const bag=new Bag(),x=i*1.1;
