@@ -29,7 +29,6 @@ const tierNow=()=>{const t=window.GFX&&GFX.tier;return t==="ultralow"?"low":TIER
 const ST={thin:null,ring:[0,0],fills:0,ringMs:0,canopy:false,ridge:false,season:"",maskBytes:0,errors:0};
 function season(){const s=document.body&&document.body.dataset.season;if(s)return s;try{if(window.ASSETS&&ASSETS.season&&ASSETS.season.cur)return ASSETS.season.cur;}catch(e){}return "spring";}
 const sstep=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
-function pip(x,z,P){let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;}
 
 /* ───────── 1) 숲 마스크 (CPU 4m 칸, GPU 8m 칸 RG8) ─────────
    dens: ESA WorldCover 수목·관목 분류에 지도상의 작은 수림과 공터, 건물, 도로를 반영한 밀도.
@@ -107,17 +106,31 @@ API.masks=M;API.densAt=densAt;API.edgeAt=edgeAt;API.roadAt=roadAt;
 const ROADBAND=12;
 const NEARCAP=m=>m?420:900;API.nearCap=NEARCAP;
 API.thin=function(pts,o){if(GFXOFF)return pts;try{buildMask(o.D,o.hAt,o.BASE);}catch(e){console.warn("[forest] mask",e);return pts;}
-  const MINS=MOBILE?460:960;const keep=[],forest=[];
-  for(const p of pts){const d=densAt(p[0],p[1]);if(d<0.5){keep.push(p);continue;}forest.push([roadAt(p[0],p[1]),p]);}
-  forest.sort((a,b)=>a[0]-b[0]);let nb=0;while(nb<forest.length&&forest[nb][0]<=ROADBAND)nb++;
-  const room=Math.max(nb,2*MINS-keep.length);const fk=forest.slice(0,Math.max(0,room));
-  const set=new Set(fk.map(f=>f[1]));for(const p of keep)set.add(p);for(const f of forest)if(campAt(f[1][0],f[1][1])>0.5)set.add(f[1]);const out=pts.filter(p=>set.has(p));// 원래 순서(종 배분) 유지
+  // 길까지 거리는 0~255m 정수다. 같은 거리에서는 원래 순서를 지킨다.
+  const bins=[],set=new Set();let park=0,nb=0,roadMax=0;
+  for(const p of pts){
+    const k=mIdx(p[0],p[1]);
+    if(k<0||M.dens[k]<128){set.add(p);park++;continue;}
+    const d=M.road[k];
+    if(d<=ROADBAND){set.add(p);nb++;roadMax=Math.max(roadMax,d);}
+    else{
+      (bins[d]??=[]).push(p);
+      if(M.camp[k]>=128)set.add(p);
+    }
+  }
+  const room=(MOBILE?920:1920)-park;
+  let kept=nb;
+  for(let d=ROADBAND+1;kept<room&&d<bins.length;d++){
+    const row=bins[d];if(!row)continue;
+    for(let j=0;j<row.length&&kept<room;j++){set.add(row[j]);kept++;roadMax=d;}
+  }
+  const out=pts.filter(p=>set.has(p));
   // 캠퍼스 안 숲 비탈(밀도 0.5 이상, 길에서 4m, 건물 둘레는 마스크가 이미 뺌)에 격자+해시로 더 심는다. 휴대폰은 절반
   const ADD=MOBILE?700:1400,CSx=MOBILE?9:6.5;let added=0;const cand=[];
   for(let z=M.Z0;z<M.Z1;z+=CSx)for(let x=M.X0;x<M.X1;x+=CSx){const gx=Math.round(x/CSx),gz=Math.round(z/CSx);const h=h32(gx,gz,31);const px=x+((h&255)/256-0.5)*CSx*0.8,pz=z+(((h>>>8)&255)/256-0.5)*CSx*0.8;
     if(campAt(px,pz)<0.5||densAt(px,pz)<0.5||roadAt(px,pz)<4)continue;cand.push([((h>>>16)&65535),px,pz]);}
   cand.sort((a,b)=>a[0]-b[0]);for(const c of cand){if(added>=ADD)break;out.push([c[1],c[2]]);added++;}
-  ST.thin={before:pts.length,after:out.length,campusAdded:added,park:keep.length,forestKept:fk.length,roadBand:nb,forestDropped:forest.length-fk.length,roadMax:fk.length?fk[fk.length-1][0]:0,maskMs:M.ms};return out;};
+  ST.thin={before:pts.length,after:out.length,campusAdded:added,park,forestKept:kept,roadBand:nb,forestDropped:pts.length-park-kept,roadMax,maskMs:M.ms};return out;};
 
 /* The lower stem is solid and continues underground on sloping ground. Bent
    crown planes preserve fine twig and leaf cut-outs when viewed along the trail. */
