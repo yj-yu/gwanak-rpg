@@ -342,7 +342,42 @@ const frame=(x,y,z,yaw)=>({x,y,z,c:Math.cos(yaw*Math.PI/180),s:Math.sin(yaw*Math
 function addSolid(x,z,bag,b){if(!bag.p.length)return;const k=Math.floor(x/SC)+","+Math.floor(z/SC);let s=solid.get(k);if(!s)solid.set(k,s={x:(Math.floor(x/SC)+.5)*SC,z:(Math.floor(z/SC)+.5)*SC,chunks:[],mesh:null,dirty:0});s.chunks.push(bag.pack(b));s.dirty=performance.now();cnt("solidTris",bag.size);}
 // 화면용 속성 배열과 각 조각이 같은 저장 공간을 쓴다. 숨긴 옥상은
 // 이전 셀 전체가 남지 않도록 다음 조립 때 제 부분만 따로 보관한다.
+const solidFields=[["p","position"],["n","normal"],["c","color"],["d","aD"]];
+function solidIndex(parts,ix){
+  let i=0,v=0;
+  for(const c of parts){
+    if(c.gone){v+=c.width/3;continue;}
+    for(const k of c.faces){
+      ix[i++]=v;ix[i++]=v+1;ix[i++]=v+2;
+      if(k===4){ix[i++]=v;ix[i++]=v+2;ix[i++]=v+3;}
+      v+=k;
+    }
+  }
+  return i;
+}
 function mergeSolid(s){
+  // Parts are append-only. The buffers already cover every part if no
+  // chunk was added or left out. A roof toggle then changes indices only.
+  if(s.sources&&s.live.length===s.chunks.length){
+    const g=s.mesh.geometry,index=g.index;
+    const ix=new (g.attributes.position.count>65535?Uint32Array:Uint16Array)(index.count);
+    const count=solidIndex(s.live,ix);
+    index.array=ix;index.needsUpdate=true;
+    g.setDrawRange(0,count);s.vis?.setBase(count>0);s.dirty=0;
+    return;
+  }
+  // The previous order also includes roofs that have just become hidden.
+  // Restore each channel once, before splitting off the hidden pieces.
+  if(s.sources){
+    for(const k in s.sources){
+      const a=s.sources[k].read();let i=0;
+      for(const c of s.live){
+        const end=i+c.width;
+        c[k]=s.live.length===1?a:a.subarray(i,end);i=end;
+      }
+    }
+    s.live=s.sources=null;
+  }
   s.dirty=0;
   const on=[];let n=0,tris=0;
   for(const c of s.chunks){
@@ -364,17 +399,19 @@ function mergeSolid(s){
   };
   // 사각형은 네 점만 보관한다. 옥상을 숨기거나 되살릴 때 보이는 순서대로 두 면을 잇는다.
   const ix=new (n/3>65535?Uint32Array:Uint16Array)(tris*3);
-  let i=0,v=0;
-  for(const c of on)for(const k of c.faces){
-    ix[i++]=v;ix[i++]=v+1;ix[i++]=v+2;
-    if(k===4){ix[i++]=v;ix[i++]=v+2;ix[i++]=v+3;}
-    v+=k;
-  }
+  solidIndex(on,ix);
   const g=new T.BufferGeometry();g.setIndex(new T.BufferAttribute(ix,1));
   g.setAttribute("position",new T.BufferAttribute(cat("p",Float32Array),3));
   g.setAttribute("normal",new T.BufferAttribute(cat("n",Int8Array),3,true));
   g.setAttribute("color",new T.BufferAttribute(cat("c",Uint8Array),3,true));
   g.setAttribute("aD",new T.BufferAttribute(cat("d",Float32Array),3));g.computeBoundingSphere();
+  const hold=window.MemDiet?.staticSource;
+  if(hold&&n)for(const [k,name] of solidFields){
+    const h=hold(g.attributes[name]);if(!h)continue;
+    if(!s.sources){s.live=on;s.sources={};}
+    s.sources[k]=h;
+    for(const c of on){c.width=c[k].length;c[k]=null;}
+  }
   if(s.mesh){s.mesh.geometry.dispose();s.mesh.geometry=g;s.vis?.setBase(n>0);return;}
   const m=s.mesh=new T.Mesh(g,mSolid);m.name="dress-solid";m.customDepthMaterial=mSolidDepth;m.castShadow=!LOW;m.receiveShadow=!LOW;m.matrixAutoUpdate=false;m.userData.__pfDone=1;m.raycast=()=>{};root.add(m);s.vis=window.DistVis?.add(m,{x:s.x,z:s.z,far:Q.solid+SC*.7});}
 

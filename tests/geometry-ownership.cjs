@@ -36,7 +36,13 @@ const d=new Function("pako",`
   ${part("let folding=","API.adopt=")}
   ${part("API.adopt=","\n/*")}
   const scan=o=>{bufOf.set(o.array,{});lookA(o,2000,false);time+=5000;round++;lookA(o,2000,false);};
-  return {scan,ST,batchView:API.batchView||(a=>a.array),lost:b=>{lost=b;},uploaded(o){bufOf.set(o.array,{});},offline(){V.open=false;V.db=null;window.__lean=true;},foldQ,next:()=>new Promise(done=>{completed=done;foldNext();}),fill:v=>{filling=v;},flush:()=>{flushV();tx.oncomplete();},fold:(o,v)=>new Promise(done=>{completed=done;fold(o,v);}),slim,pend,adopt:API.adopt,unadopt:a=>API.unadopt({attributes:{position:a}}),tracked:()=>all.size,lose:()=>{resident=new WeakSet();}};
+  return {scan,ST,staticSource:API.staticSource,
+    retire(a,drop){
+      slimA(a,()=>{throw Error("GPU readback");},drop);
+      hand();
+      return new Promise(done=>{completed=done;easeOne(a,slim.get(a));});
+    },
+    batchView:API.batchView||(a=>a.array),lost:b=>{lost=b;},uploaded(o){bufOf.set(o.array,{});},offline(){V.open=false;V.db=null;window.__lean=true;},foldQ,next:()=>new Promise(done=>{completed=done;foldNext();}),fill:v=>{filling=v;},flush:()=>{flushV();tx.oncomplete();},fold:(o,v)=>new Promise(done=>{completed=done;fold(o,v);}),slim,pend,adopt:API.adopt,unadopt:a=>API.unadopt({attributes:{position:a}}),tracked:()=>all.size,lose:()=>{resident=new WeakSet();}};
 `)(require("../vendor/pako-inflate.min.js"));
 const attr=()=>({array:Float32Array.from({length:49152},(_,i)=>(i&15)/16),version:0});
 const offer=(a,read)=>d.adopt({attributes:{position:a}},{position:read});
@@ -127,6 +133,74 @@ const invalid=()=>{throw Error("read from retired buffer");};
   assert.equal(d.foldQ.filter(w=>w.deref()===copy).length,1);
   await d.next();
   assert(d.slim.get(copy)?.packed,"keep a recoverable copy after the batch leaves");
+  {
+    // A dressing cell can need its original streams again after a late roof
+    // change. Packed data can supply them even with no GPU or live weak ref.
+    const T=require("../three.min.js"),source=fs.readFileSync(require.resolve("../campus-dressing.js"),"utf8");
+    const i=source.indexOf("const SC="),j=source.indexOf("\n/*",source.indexOf("function mergeSolid("));
+    assert(i>0&&j>i);
+    const {Bag,merge}=new Function("T","window",`
+      const root=new T.Group(),LOW=true,mSolid=new T.MeshBasicMaterial(),
+        mSolidDepth=null,cnt=()=>{},Q={solid:450},_c=new T.Color();
+      ${source.slice(i,j)}
+      return {Bag,merge:mergeSolid};
+    `)(T,{MemDiet:d});
+    const bag=new Bag();
+    for(let k=0;k<768;k++)bag.quad([0,0,0],[1,0,0],[1,2,0],[0,2,0],0xbac9df,k%6);
+    const cell={chunks:[bag.pack(),bag.pack()]};
+    merge(cell);
+    const g=cell.mesh.geometry,bufs=Object.values(g.attributes).map(a=>a.array.slice());
+    for(const [k,key] of [["p","position"],["n","normal"],["c","color"],["d","aD"]]){
+      const a=g.attributes[key],raw=a.array;
+      await d.fold(a,raw);
+      const packed=d.slim.get(a);
+      assert(packed?.packed);
+      assert(!cell.chunks.some(q=>q[k]?.buffer===raw.buffer),"chunk still pins packed "+key);
+      assert.equal(cell.sources[k].raw,null,"cell handle pins "+key);
+      packed.ref={deref(){}};
+    }
+    const count=d.ST.unfold||0,ix=g.index.array.slice(),version=g.index.version;
+    await d.fold(g.index,g.index.array);
+    assert(d.slim.get(g.index)?.packed);
+    d.lost(true);
+    cell.chunks[0].gone=true;merge(cell);
+    assert.equal((d.ST.unfold||0)-count,0,"hiding a roof decoded the whole cell");
+    assert.equal(cell.mesh.geometry,g);
+    assert.equal(g.index.version,version+1);
+    assert.equal(g.drawRange.count,ix.length/2);
+    assert.deepEqual(g.index.array.slice(0,g.drawRange.count),ix.slice(ix.length/2));
+    cell.chunks[1].gone=true;merge(cell);
+    assert.equal(g.drawRange.count,0);
+    cell.chunks[0].gone=cell.chunks[1].gone=false;merge(cell);
+    assert.deepEqual(g.index.array,ix);
+    assert.equal((d.ST.unfold||0)-count,0);
+    // A late addition changes the geometry, unlike a visibility toggle.
+    const triangle=new Bag();
+    triangle.tri([0,1,2],[0,2,3],[3,2,1],0xabc123);
+    cell.chunks.push(triangle.pack());merge(cell);
+    assert.equal((d.ST.unfold||0)-count,4,"one decode per stream, regardless of roof count");
+    assert.equal(cell.mesh.geometry.index.count,ix.length+3);
+    d.lost(false);
+    Object.values(cell.mesh.geometry.attributes).forEach((a,i)=>{
+      assert.deepEqual(a.array.slice(0,-9),bufs[i]);
+    });
+    // A disk/GPU handoff cannot replace the CPU copy needed during loss.
+    const gpu=attr(),raw=gpu.array,retained=d.staticSource(gpu);
+    offer(gpu,invalid);d.flush();assert(d.slim.has(gpu));d.lost(true);
+    assert.equal(retained.read(),raw);
+    d.lost(false);
+    const retiring=attr(),back=d.staticSource(retiring),original=retiring.array.slice();
+    let drops=0;
+    await d.retire(retiring,()=>drops++);
+    assert.equal(drops,1);
+    assert.equal(back.raw,null,"a GPU backup later converted to a CPU decoder");
+    d.slim.get(retiring).ref={deref(){}};
+    assert.deepEqual(back.read(),original);
+    const replacement=attr(),old=replacement.array,stale=d.staticSource(replacement);
+    replacement.array=old.slice();replacement.array[4]=9;
+    await d.fold(replacement,replacement.array);
+    assert.equal(stale.read(),old,"replacement cannot take over an earlier source");
+  }
   d.offline();
   const privateRoad=attr();d.uploaded(privateRoad);offer(privateRoad,invalid);
   assert(!d.slim.has(privateRoad),"do not discard the only copy when storage is unavailable");

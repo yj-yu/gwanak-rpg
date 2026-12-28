@@ -389,8 +389,19 @@ function untrack(s){
   if(!s.entry)return;
   all.delete(s.entry);reg?.unregister(s.entry);s.entry=null;
 }
+// Static parts sometimes share an attribute's storage with its assembler.
+// Release that alias only when the exact same array has a CPU decoder.
+// A GPU or disk-only backup cannot rebuild a roof during context loss.
+const staticSources=new WeakMap();
+function readSource(){return this.raw||this.packed.ref.deref()||this.packed.read();}
+function packedSource(s){this.packed=s;this.raw=null;}
 function slimA(o,read,drop,packed=0){const v=o.array,s={ref:new WeakRef(v),n:v.length,K:v.constructor,bytes:v.byteLength,read,drop,packed};slim.set(o,s);
   if(packed){ST.fold=(ST.fold||0)+s.bytes;ST.foldTo=(ST.foldTo||0)+packed;}
+  const source=staticSources.get(o);
+  if(source&&source.raw===v){
+    if(packed)source.accept(s);
+    else s.source=source;
+  }
   ST.geo+=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,get(){return wakeA(this);},set(x){slim.delete(this);unpackA(this,s);ST.geo-=s.bytes;s.drop?.();Object.defineProperty(this,"array",{configurable:true,enumerable:true,writable:true,value:x});}});
   if(!packed||reg)trackA(o,s);}
 /* ───────── 백업: 기기 저장소에 다 적힌 배열만 놓는다 ───────── */
@@ -556,6 +567,12 @@ if(on("geo")||on("canvas"))addEventListener("webglcontextrestored",e=>{
 // 배열을 되살리지 않고 종류와 길이만 본다(static-batch.js)
 API.readBuf=(b,at,n,K)=>readBuf(b,at,n,K);
 API.peek=a=>{const s=slim.get(a);return s?{length:s.n,constructor:s.K,BYTES_PER_ELEMENT:s.K.BYTES_PER_ELEMENT,byteLength:s.bytes}:a.array;};
+if(LEAN)API.staticSource=a=>{
+  const raw=a.array;
+  if(raw.byteLength<SMALL)return null;
+  const h={raw,read:readSource,accept:packedSource};
+  staticSources.set(a,h);return h;
+};
 // Static upload only reads. On lean devices a folded attribute can supply
 // a temporary view without replacing the getter or dropping its backup.
 API.batchView=a=>{
@@ -749,6 +766,7 @@ async function easeOne(o,s){
       const tracked=!!s.entry;
       if(tracked)untrack(s);
       s.read=opener(z,n,K,B);s.drop=null;s.packed=z.length;
+      if(s.source){s.source.accept(s);s.source=null;}
       if(tracked&&reg)trackA(o,s);
       ST.fold=(ST.fold||0)+s.bytes;ST.foldTo=(ST.foldTo||0)+z.length;
       ST.eased=(ST.eased||0)+s.bytes;d();
