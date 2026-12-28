@@ -9,10 +9,8 @@
       나무는 새 메시를 만들지 않고 index.html 의 숲 나무 목록(Forest.thin 뒤)에 덧붙인다. 그래서 Kenney 나무 모델, 계절 색(details.js),
       바람, 먼 나무 임포스터와 가까운 나무 복사본(render.js), 도로 위 나무 숨기기(roads.js)를 그대로 받고 그리기 호출은 0 늘어난다.
       목록은 앞 절반이 침엽, 뒤 절반이 활엽이라 활엽 위주(침엽 25%)로 넣으려고 침엽 쪽 남는 칸은 지도 밖 표시 좌표에 두었다가 곧바로 0 크기로 숨긴다.
-   ③ 주차장: 102동 북쪽, 자연대 셔틀 정류장 옆 서비스 도로(OSM 471) 서쪽 잔디에 56면. 바닥은 campus.json 면 목록에 parking 으로 넣어
-      roads.js 가 아스팔트, 식생 마스크(Roads.blocked), 걷는 높이를 맡게 하고(변을 10m 미만으로 잘라 roads.js 자동 주차 칸은 안 그림),
-      주차선, 바퀴 멈춤턱, 주차된 차는 여기서 메시 하나로 합친다(그리기 호출 +1). 도로 쪽 화단 띠와 둘레 관목은 AssetLib bush InstancedMesh(+1, 가까이 갈 때 받음).
-      위치는 캠퍼스 안내도와 OSM(정보화본부 102동, 자연대.행정관입구 정류장)을 참고한 대략 자리다.
+   ③ 102동 북쪽 주차장 24면. 캠퍼스 안내도와 OSM의 자연대.행정관입구 정류장, 서비스 도로(471) 서쪽을 참고한 추정 위치다.
+      바닥과 식생 마스크는 roads.js, 차량은 CampusCars, 주차선과 턱은 여기서 한 메시로 그린다.
    ?fill=0 이면 아무것도 하지 않는다. API window.CampusFill {off, stats, plan(D,o), lot}. 점검 tests/fillplan.js(Node), tests/filltest.js(브라우저). */
 (function(){
 "use strict";
@@ -148,26 +146,62 @@ function sweep(G){if(!API.trees)return;const R=window.Roads;
 /* ───────── 3) 주차장: 주차선, 멈춤턱, 차(메시 하나), 화단 관목(AssetLib bush) ───────── */
 function lot(G){if(API.lotDone)return;API.lotDone=true;const R=window.Roads;
   const surf=(x,z)=>R&&R.surfaceH&&!R.off?R.surfaceH(x,z):G.hAt(x,z);const {P,u,w}=LOT;
-  // 정점색 사각형 모으기
-  const pos=[],col=[];const quad=(a,b,c,d,y,cl)=>{for(const q of [a,b,c,a,c,d]){pos.push(q[0],surf(q[0],q[1])+y,q[1]);col.push(cl[0],cl[1],cl[2]);}};
-  const box=(s,t,ls,lt,hy,y0,cl)=>{// 지역 좌표 상자(윗면 + 옆 네 면)
-    const c=[P(s-ls/2,t-lt/2),P(s+ls/2,t-lt/2),P(s+ls/2,t+lt/2),P(s-ls/2,t+lt/2)],g=surf(...P(s,t));
-    const v=(q,y)=>[q[0],g+y,q[1]];const top=c.map(q=>v(q,y0+hy)),bot=c.map(q=>v(q,y0));
-    const f=(a,b,cc,d)=>{for(const q of [a,b,cc,a,cc,d]){pos.push(q[0],q[1],q[2]);col.push(cl[0],cl[1],cl[2]);}};
-    f(top[0],top[1],top[2],top[3]);for(let i=0;i<4;i++){const j=(i+1)%4;f(bot[i],bot[j],top[j],top[i]);}};
-  const WH=[0.92,0.92,0.88],YE=[0.85,0.7,0.2],CU=[0.62,0.6,0.56];const LW=0.12;
-  const line=(s0,t0,s1,t1,cl)=>{const ds=s1-s0,dt=t1-t0,l=Math.hypot(ds,dt)||1,ns=-dt/l*LW/2,nt=ds/l*LW/2;quad(P(s0+ns,t0+nt),P(s1+ns,t1+nt),P(s1-ns,t1-nt),P(s0-ns,t0-nt),0.035,cl);};
+  // 노면의 기울기가 달라지는 곳만 나눈다. 주차선과 턱 모두 같은 차도 높이를 쓴다.
+  const pave=R?.vehH&&!R.off?R.vehH:surf;
+  const pos=[],col=[],idx=[];
+  const face=(a,b,c,d)=>idx.push(a,b,c,a,c,d);
+  const WH=[.92,.92,.88],YE=[.85,.7,.2],CU=[.62,.6,.56];
+  function strip(s,t,ds,dt,width,color,h){
+    const l=Math.hypot(ds,dt),n=Math.ceil(l/.9),ns=-dt/l*width/2,nt=ds/l*width/2;
+    const at=(a,b)=>{const [x,z]=P(a,b);return [x,pave(x,z),z];};
+    const rows=[];
+    for(let i=0;i<=n;i++){
+      const a=s+ds*i/n,b=t+dt*i/n;
+      rows.push([at(a-ns,b-nt),at(a+ns,b+nt)]);
+    }
+    const v=([x,y,z],dy)=>{pos.push(x,y+dy,z);col.push(...color);return pos.length/3-1;};
+    const top=h||.025,foot=-.11;
+    const cap=(a,b)=>face(v(a,foot),v(b,foot),v(b,top),v(a,top));
+    let prev;
+    function draw([a,b]){
+      // Share the two top vertices along the strip. Keep a separate
+      // bottom/top pair per side so the curb edges stay sharp.
+      const q=v(a,top);v(b,top);
+      if(h){v(a,foot);v(a,top);v(b,foot);v(b,top);}
+      if(prev!=null){
+        face(prev,q,q+1,prev+1);
+        if(h){
+          face(prev+2,q+2,q+3,prev+3);
+          face(q+4,prev+4,prev+5,q+5);
+        }
+      }else if(h)cap(b,a);
+      prev=q;
+    }
+    function fit(i,j){
+      let error=.012,split;
+      for(let k=i+1;k<j;k++)for(let side=0;side<2;side++){
+        const y=rows[i][side][1],end=rows[j][side][1];
+        const d=Math.abs(rows[k][side][1]-y-(end-y)*(k-i)/(j-i));
+        if(d>error){error=d;split=k;}
+      }
+      if(split){fit(i,split);fit(split,j);}else draw(rows[j]);
+    }
+    draw(rows[0]);fit(0,n);
+    if(h)cap(...rows[n]);
+  }
+  const line=(s,t,x,z,c)=>strip(s,t,x-s,z-t,.12,c,0);
+  const box=(s,t,ls,lt,h)=>ls>lt?strip(s-ls/2,t,ls,0,lt,CU,h):strip(s,t-lt/2,0,lt,ls,CU,h);
   const {SA,SL,T1,T2,NS}=LOT;const s0=SA+(SL-2*SA-NS*2.5)/2;
   for(const r of LOT.rows){const t0=r.t0,t1=r.t0+5;for(let i=0;i<=NS;i++){const s=s0+i*2.5;line(s,t0,s,t1,WH);}}
   // 가운데 통로 노란 점선, 진입로 정지선
   for(let s=SA+1;s<SL-SA-1;s+=3)line(s,T1+8.25,s+1.5,T1+8.25,YE);line(0.4,LOT.T0+0.6,SA-0.4,LOT.T0+0.6,WH);line(SL-SA+0.4,LOT.T0+0.6,SL-0.4,LOT.T0+0.6,WH);
   // 멈춤턱(칸마다 안쪽 끝)
-  for(const st of LOT.stalls){const r=LOT.rows.find(q=>q.t0===st.row);const tb=r.dir>0?r.t0+0.6:r.t0+4.4;box(st.s,tb,1.6,0.18,0.12,0.03,CU);}
+  for(const st of LOT.stalls){const r=LOT.rows.find(q=>q.t0===st.row);const tb=r.dir>0?r.t0+0.6:r.t0+4.4;box(st.s,tb,1.6,.18,.12);}
   // 아스팔트 가장자리 연석(도로 쪽 화단 띠와 바깥 둘레)
-  box(SL/2,T1-0.1,SL-2*SA,0.2,0.15,0.0,CU);box(SL/2,T2-0.1,SL,0.2,0.15,0.0,CU);box(0.1,(T1+T2)/2,0.2,T2-T1,0.15,0.0,CU);box(SL-0.1,(T1+T2)/2,0.2,T2-T1,0.15,0.0,CU);
+  box(SL/2,T1-0.1,SL-2*SA,0.2,.15);box(SL/2,T2-0.1,SL,0.2,.15);box(0.1,(T1+T2)/2,0.2,T2-T1,.15);box(SL-0.1,(T1+T2)/2,0.2,T2-T1,.15);
   ST.lot={stalls:LOT.stalls.length,corner:[LOT.poly[0],P(SL,T2)]};
   const mat=()=>{const A=window.ASSETS;return (A&&A._lib&&A._lib.MAT)||new T.MeshLambertMaterial({vertexColors:true});};
-  const geoOf=(p,c)=>{const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setAttribute("color",new T.Float32BufferAttribute(c,3));g.computeVertexNormals();g.computeBoundingSphere();return g;};
+  const geoOf=(p,c)=>{const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setAttribute("color",new T.Float32BufferAttribute(c,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();return g;};
   const mesh=new T.Mesh(geoOf(pos,col),mat());mesh.name="fill-lot";mesh.receiveShadow=true;mesh.userData.__pfDone=1;G.scene.add(mesh);API.lotMesh=mesh;
   const C0=P(SL/2,(LOT.T0+T2)/2),FAR=MOBILE?450:700;setInterval(()=>{const c=G.camera&&G.camera.position;if(c)mesh.visible=Math.hypot(c.x-C0[0],c.z-C0[1])<FAR;},700);
   // 차: 칸의 약 65%(휴대폰 45%), AssetLib car_* 합쳐서 같은 메시에 덧붙인다
