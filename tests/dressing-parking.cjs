@@ -1,0 +1,56 @@
+// node tests/dressing-parking.cjs
+// Invoke the zone parking pass without WebGL. A station's x,z are also its vehicle identity.
+"use strict";
+const fs=require("node:fs"),assert=require("node:assert/strict");
+require("../fleet-specs.js");
+const source=fs.readFileSync(require.resolve("../campus-dressing.js"),"utf8");
+const first=source.indexOf("const parkQ="),last=source.indexOf("/* ───────── 9)",first);
+assert(first>0&&last>first);
+const make=new Function("window","R","G","CampusCars","FleetSpawn",`
+  const PH=new Map(),key=()=>0,bldDist=()=>Infinity,treeNear=()=>false;
+  const strSeed=()=>0,Q={cars:170},root={},cnt=()=>{},LOW=true,sy=R.surfaceH;
+  ${source.slice(first,last)}
+  return l=>park({l,c:"0,0"});
+`);
+let cases=0;
+function state(kind,yaw,mode="soil",single=true){
+  const surface=(x,z)=>5+x*.08-z*.12;
+  let reads=0;
+  const R={isRoad:()=>false,isSidewalk:()=>false,isCrosswalk:()=>mode==="cross",roadAt:()=>null,
+    blocked:(x,z,r)=>mode==="asphalt"||mode==="edge"&&r>0,isParkingApron:()=>mode==="paint",
+    groundHeight:surface,vehH:(x,z)=>{reads++;return surface(x,z)+(mode==="deck"?2:.05);}};
+  const placed=[];
+  const cars={*parked(){},place(_,items){placed.push(...items);}};
+  const G={buildingAt:()=>false};
+  const build=make({CampusCars:cars,FleetSpawn},R,G,cars,FleetSpawn);
+  const x=-70.3,z=5.1,rows=[[x,z,yaw,kind]];
+  if(!single)rows.push([x+.18,z+.2,yaw,kind]);
+  build(rows);
+  if(mode==="cross"){assert.equal(placed.length,0);return;}
+  assert.equal(placed.length,1);
+  const p=placed[0],still=kind==="bus"?"coach":kind==="bigbus"?"liner":undefined;
+  assert.equal(p.still,still);
+  const id=({sedan:"g_large",suv:"g_suv",van:"g_van",truck:"g_truck",hatch:"g_hatch",compact:"g_kei"})[kind];
+  let ax=x,az=z;
+  if(!still)for(let i=0;i<81;i++){
+    const a=x+((i%9)-4)*.1,b=z+(Math.floor(i/9)-4)*.1;
+    if(FleetSpawn.parkedModel(a,b)===id){ax=a;az=b;break;}
+  }
+  assert.equal(p.x,ax);assert.equal(p.z,az);
+  assert.equal(p.ry,Math.PI-yaw*Math.PI/180);
+  const lift=mode==="asphalt"||mode==="paint" ? .05:mode==="deck"?2:mode==="edge" ? .025:0;
+  const sx=Math.sin(p.ry),cz=Math.cos(p.ry);
+  for(const u of [-.78,.78])for(const d of [-1.3,1.5]){
+    const h=p.y-d*Math.sin(p.rx)+u*Math.cos(p.rx)*Math.sin(p.rz);
+    const target=surface(ax+u*cz+d*sx,az-u*sx+d*cz)+lift;
+    assert(Math.abs(h-target-.02)<.006,kind+" "+mode+" "+yaw+" gap "+(h-target));
+  }
+  assert.equal(reads,4,"sample the axles once during placement");
+  cases++;
+}
+for(const kind of ["sedan","suv","compact","hatch","van","truck","bus","bigbus"])
+ for(const mode of ["soil","paint","asphalt","edge","deck"])
+  for(const yaw of [0,40,90,152,253,330])state(kind,yaw,mode);
+state("sedan",13,"cross");
+state("compact",11,"soil",false);
+console.log("PASS",cases,"parked poses, original station and model selection, crossing and duplicate guards");

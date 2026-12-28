@@ -503,14 +503,37 @@ function cars(J,rnd){const o=[],add=(x,z,yaw,k)=>{const c=Math.floor(x/160)+","+
   for(const [x,z,y,k] of J.cars||[])add(x/10,z/10,y,CK[k]);
   for(const [ax,az,bx,bz,y,n,f] of J.carRows||[])for(let i=0;i<n;i++){if(rnd()*100>f*Q.carFill)continue;const t=n>1?i/(n-1):.5;add((ax+(bx-ax)*t)/10+(rnd()-.5)*.15,(az+(bz-az)*t)/10+(rnd()-.5)*.25,y+(rnd()<.18?180:0)+(rnd()-.5)*3,["sedan","suv","sedan","suv","compact"][Math.floor(rnd()*5)]);}
   for(const g of o){g.x/=g.l.length;g.z/=g.l.length;}return o;}
+// 뒤 차축 거리, 앞 차축 거리, 바퀴 간격의 절반(m). 같은 차급의 두 모양은 중간값을 쓴다.
+// 부품을 아직 받지 않은 화면도 처음부터 같은 기울기로 보이게 한다.
+const AXLES={
+  g_sedan:[1.265,1.445,.77],g_large:[1.335,1.54,.776],g_suv:[1.34,1.4,.775],
+  g_hatch:[1.28,1.34,.71],g_kei:[1.30,1.1,.68],g_van:[1.465,1.625,.83],
+  g_truck:[1.21,1.43,.71],coach:[1.655,2.43,.887],liner:[2.8,2.9,1.045]
+};
+function parkedPose(x,z,still,yaw,model){
+  const [back,front,w]=AXLES[model]||AXLES.g_sedan;
+  const ry=Math.PI-yaw*Math.PI/180,dx=Math.sin(ry),dz=Math.cos(ry),h=R.vehH||sy;
+  // 포장 밖은 지면에 맞추고 길 가장자리의 한 칸 오차는 두 면의 중간을 쓴다.
+  const blend=!R.vehH||!R.groundHeight||R.blocked(x,z,0)||R.isParkingApron?.(x,z)?0:R.blocked(x,z,1.5) ? .5 : 1;
+  function at(u,d){
+    const a=x+dx*d+dz*u,b=z+dz*d-dx*u,y=h(a,b);
+    if(!blend||R.isSidewalk(a,b))return y;
+    const diff=y-R.groundHeight(a,b);
+    return diff>0&&diff<=.065?y-blend*diff:y;
+  }
+  const br=at(w,-back),bl=at(-w,-back),fr=at(w,front),fl=at(-w,front);
+  const rear=(br+bl)/2,nose=(fr+fl)/2,span=front+back;
+  return {x,z,still,ry,y:(rear*front+nose*back)/span+.02,
+    rx:-Math.atan2(nose-rear,span),rz:Math.atan2(br-bl+fr-fl,4*w)};
+}
 function park(g){if(!window.CampusCars||!window.FleetSpawn)return;const out=[],alt=strSeed(g.c)%2;let n=alt;
   for(let [x,z,yaw,k] of g.l){const ra=R.roadAt(x,z),bay=!!R.bayAt?.(x,z),kerb=ra&&ra.dist>=ra.half-1.6;// 큰길이라도 턱에 붙은 주차 칸이면 세운다
     if(!bay&&(R.isRoad(x,z,true)&&!kerb||R.isSidewalk(x,z))||R.isCrosswalk(x,z)||G.buildingAt(x,z,0)||bldDist(x,z,1.1)<1.1)continue;if(ra&&!kerb&&!bay){cnt("carSkip");continue;}
     const pw=PH.get(key(x,z));if(pw&&pw.some(([a,b,w])=>seg(x,z,a,b)<w+.6)){cnt("carSkip");continue;}
-    if(out.some(c=>Math.hypot(c.x-x,c.z-z)<2.1)||!CampusCars.parked(x,z,2.3).next().done||treeNear(x,z,1.2)){cnt("carSkip");continue;}
-    // 모델은 자리 해시로 정해진다(모두에게 같게). 20cm 안에서 자리를 옮겨 원하는 차급이 나오게 하고, 한 칸에 모델 넷만 쓴다
+    if(out.some(c=>Math.abs(c.x-x)<2.1&&Math.abs(c.z-z)<2.1&&Math.hypot(c.x-x,c.z-z)<2.1)||!CampusCars.parked(x,z,2.3).next().done||treeNear(x,z,1.2)){cnt("carSkip");continue;}
+    // 모델은 자리 해시로 정해진다(모두에게 같게). 축마다 40cm 안에서 자리를 옮겨 원하는 차급이 나오게 하고, 한 칸에 모델 넷만 쓴다
     const still=STILL[k],l=KIND[k]||KIND.sedan,want=still?[]:k==="sedan"?[l[++n%2]]:[l[alt]||l[0]];let bx=x,bz=z,ok=false;for(let i=0;i<81&&!ok&&!still;i++){const a=x+((i%9)-4)*.1,b=z+(Math.floor(i/9)-4)*.1;if(want.includes(FleetSpawn.parkedModel(a,b))){bx=a;bz=b;ok=true;}}
-    const ry=Math.PI-yaw*Math.PI/180,dx=Math.sin(ry),dz=Math.cos(ry),h=R.vehH||sy;out.push({x:bx,z:bz,still,y:h(bx,bz)+.02,ry,rx:-Math.atan2(h(bx+dx*1.3,bz+dz*1.3)-h(bx-dx*1.3,bz-dz*1.3),2.6),rz:Math.atan2(h(bx+dz*.8,bz-dx*.8)-h(bx-dz*.8,bz+dx*.8),1.6)});}
+    out.push(parkedPose(bx,bz,still,yaw,still||(ok?want[0]:FleetSpawn.parkedModel(bx,bz))));}
   if(out.length){CampusCars.place(root,out,!LOW,Q.cars);cnt("cars",out.length);}}
 
 /* ───────── 9) 진행: 가까운 구역 읽기, 둘레 채우기, 옥상, 계절, 부서진 건물 ───────── */
