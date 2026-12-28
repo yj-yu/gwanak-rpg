@@ -3172,7 +3172,7 @@ function* split(b,material,name,pave){
   // vertices referenced by this material and tile get copied to its GPU buffer.
   // Zero is unused. Number a tile's vertices from one and clear only the
   // touched entries as their attributes are copied into the tile.
-  const local=new Uint32Array(p.length/3);
+  const local=new Uint32Array(p.length/3),box=new T.Box3(),point=new T.Vector3();
   for(const {cx,cz,to,triangles,kinds:mixed} of bins.values()){
     yield;
     const source=[],kindOf=mixed?[]:null,count=triangles.length*3;
@@ -3194,6 +3194,7 @@ function* split(b,material,name,pave){
     }
     const size=source.length,order=count>65535&&size<=65535?new Uint16Array(local3):local3,moved=to!==material;
     const position=new Float32Array(size*3),normal=new Int8Array(size*3),uv=new Float32Array(size*2),tint=new T.Float16BufferAttribute(size*3,3),color=tint.array,lane=(b.w||mixed)&&new Float32Array(size*3);
+    box.makeEmpty();
     for(let j=0;j<size;j++){
       if(j%2048===0)yield;
       const i=source[j];local[i]=0;
@@ -3202,6 +3203,7 @@ function* split(b,material,name,pave){
         normal[3*j+k]=Math.round(b.n[3*i+k]*127);
         color[3*j+k]=T.DataUtils.toHalfFloat(b.c[3*i+k]);
       }
+      box.expandByPoint(point.fromArray(position,j*3));
       uv[2*j]=b.u[2*i];uv[2*j+1]=b.u[2*i+1];
       if(moved&&to===mAsp){uv[2*j]=p[3*i]*AU;uv[2*j+1]=p[3*i+2]*AU;}
       if(b.w)for(let k=0;k<3;k++)lane[3*j+k]=b.w[3*i+k];
@@ -3214,7 +3216,17 @@ function* split(b,material,name,pave){
     geo.setAttribute("uv",new T.BufferAttribute(uv,2));
     geo.setAttribute("color",tint);
     if(lane)geo.setAttribute("gwLane",new T.BufferAttribute(lane,3));
-    geo.setIndex(new T.BufferAttribute(order,1));geo.computeBoundingSphere();
+    geo.setIndex(new T.BufferAttribute(order,1));
+    // Use the same Float32 positions and midpoint as Three, with time to yield.
+    const sphere=new T.Sphere();
+    box.getCenter(sphere.center);
+    let r2=0;
+    for(let j=0;j<size;j++){
+      if(j%2048===0)yield;
+      r2=Math.max(r2,point.fromArray(position,3*j).distanceToSquared(sphere.center));
+    }
+    if(Number.isFinite(r2)){sphere.radius=Math.sqrt(r2);geo.boundingSphere=sphere;}
+    else geo.computeBoundingSphere();
     const key=cx+","+cz;
     let group=chunks.get(key);
     if(!group){group=new T.Group();group.name="roads-chunk-"+key;group.userData.c=[(cx+.5)*CHUNK,(cz+.5)*CHUNK];group.visible=nearCamera(group,G.camera);chunks.set(key,group);root.add(group);}

@@ -6,7 +6,14 @@ const src=fs.readFileSync(require.resolve("../roads.js"),"utf8");
 const code=src.slice(src.indexOf("function* split(b,"),src.indexOf("// Extensions can build"));
 function test(n,repeat,mixed=false){
   const root=new T.Group(),chunks=new Map(),road=new T.MeshBasicMaterial();
-  let copies=0,colors=0;
+  let copies=0,colors=0,reads=0;
+  let pending=0;
+  class Point extends T.Vector3{
+    fromArray(a,i){pending++;return super.fromArray(a,i);}
+  }
+  class Attr extends T.BufferAttribute{
+    getX(i){reads++;return super.getX(i);}
+  }
   class Half extends T.Float16BufferAttribute{
     constructor(a,size){super(a,size);if(ArrayBuffer.isView(a))colors+=a.byteLength;}
   }
@@ -17,20 +24,30 @@ function test(n,repeat,mixed=false){
     const CHUNK=320,nearCamera=()=>true,G={},AU=1,PAVE={pave:x=>x<.4?1:2};
     ${code}
     return split;
-  `)({...T,Float16BufferAttribute:Half},root,chunks,Index,road,road);
+  `)({...T,Vector3:Point,BufferAttribute:Attr,Float16BufferAttribute:Half},root,chunks,Index,road,road);
   const b={p:[],n:[],u:[],i:[],c:[]};
   for(let i=0;i<n;i+=3){
     const z=i/n;
-    b.p.push(0,0,z,1,0,z,0,0,z+1);
+    if(n>65535)b.p.push(-8,.1,z,-7,15*z,z,-8,-.55,z+1);
+    else b.p.push(0,0,z,1,0,z,0,0,z+1);
     b.i.push(i,i+1,i+2);b.u.push(0,0,1,0,0,1);
     for(let v=0;v<3;v++){b.n.push(0,1,0);b.c.push(.625,1.25,.5);}
   }
   if(repeat)for(let i=0;i<22000;i++)b.i.push(0,1,2);
   if(mixed){b.p.push(1,0,1);b.u.push(1,1);b.n.push(0,1,0);b.c.push(.625,1.25,.5);b.i.push(1,3,2);}
   let yields=0;
-  for(const _ of body(b,road,"test",mixed))yields++;
+  for(const _ of body(b,road,"test",mixed)){
+    assert(pending<=2048,"yield while fitting a large tile");
+    pending=0;yields++;
+  }
+  assert(pending<=2048);
   assert.equal(chunks.size,1);
   const g=root.children[0].children[0].geometry,c=g.attributes.color;
+  const expected=new T.BufferGeometry();
+  expected.setAttribute("position",new T.BufferAttribute(g.attributes.position.array,3));
+  expected.computeBoundingSphere();
+  assert(g.boundingSphere.equals(expected.boundingSphere),"same centre and radius from rounded positions");
+  assert.equal(reads,0,"no uninterrupted bounding sphere scan via attribute accessors");
   assert(c.isFloat16BufferAttribute);
   assert.equal(c.getX(0),.625);assert.equal(c.getY(c.count-1),1.25);
   assert.equal(g.index.count,b.i.length);
