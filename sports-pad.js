@@ -351,7 +351,10 @@ function gradeTerrain(D,pad,sub,margin,blend,levelAt,sparse=false){
       if(drops)drops[k]=pad.dropFraction(x,z);
     }
     if(sparse){
-      const faces=[],row=cols+1,index=geo.index.array;
+      const row=cols+1,index=geo.index.array;
+      // Reuse the cell mask: 0 outside, 1 detailed, 2 level. Count once
+      // so a temporary array of every corner is not needed at startup.
+      let count=0,maxIndex=0;
       for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
         if(!nearCell[j*nx+i])continue;
         const start=sub*(j*row+i);
@@ -360,16 +363,25 @@ function gradeTerrain(D,pad,sub,margin,blend,levelAt,sparse=false){
           const v=start+r*row+c;
           if(weights[v]||drops?.[v]){flat=false;break;}
         }
-        if(flat){
-          // One pair of triangles covers the cell under a level playing field.
-          const west=start+sub*row,east=start+sub;
-          faces.push(start,west,east,west,west+sub,east);
+        nearCell[j*nx+i]=flat?2:1;
+        count+=flat?6:sub*sub*6;
+        maxIndex=start+sub*(row+1);
+      }
+      const Index=maxIndex>=65535?Uint32Array:Uint16Array,faces=new Index(count);
+      let at=0;
+      for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+        const kind=nearCell[j*nx+i];
+        if(!kind)continue;
+        if(kind===2){
+          const start=sub*(j*row+i),west=start+sub*row,east=start+sub;
+          faces[at++]=start;faces[at++]=west;faces[at++]=east;
+          faces[at++]=west;faces[at++]=west+sub;faces[at++]=east;
         }else for(let k=0;k<sub;k++){
           const first=(sub*j*cols+sub*i+k*cols)*6;
-          for(let n=first;n<first+sub*6;n++)faces.push(index[n]);
+          for(let n=first;n<first+sub*6;n++)faces[at++]=index[n];
         }
       }
-      geo.setIndex(faces);
+      geo.setIndex(new THREE.BufferAttribute(faces,1));
     }
     const H=new Float32Array(pos.count);// 걷기와 도로가 쓰는 높이(다리 밑은 보이는 땅과 다르다)
     pad.resample=raw=>{
