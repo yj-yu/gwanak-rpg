@@ -524,7 +524,7 @@ function propSites(G,spots){
   function blocked(x,z){
     return R?.isRoad?.(x,z)||R?.isCrosswalk?.(x,z)||R?.isParkingApron?.(x,z);
   }
-  function place(x,z,r,fit){
+  function place(x,z,r,fit,turn=0){
     const accept=(u,v)=>{
       if(blocked(u,v)||R?.isSidewalk?.(u,v)||window.SportsPads?.overpassUnder?.(u,v)>0)return;
       const e=r+.15;
@@ -559,7 +559,7 @@ function propSites(G,spots){
     for(const d of [1.4,2.8,4.5,5.5,6.4,7.4,8.25]){
       if(!fit&&d>6.4)break;
       for(let k=0;k<8;k++){
-        const a=k*Math.PI/4;
+        const a=k*Math.PI/4+turn;
         site=accept(x+Math.cos(a)*d,z+Math.sin(a)*d);
         if(site)return site;
       }
@@ -624,12 +624,17 @@ function* furnish(G){
       // Do not straddle the edge of a kerb or a steep cut in the ground.
       const ok=(x,z,h)=>!R?.isRoad?.(x,z)&&!R?.isSidewalk?.(x,z)&&!R?.isCrosswalk?.(x,z)&&
         !R?.isParkingApron?.(x,z)&&Math.abs(G.standingHeight(x,z)-h)<=.095&&!R?.roadAt?.(x,z);
+      let stairs=false;
       const flat=(a,b)=>{
+        // Use the existing stair index while the detailed yard is loading.
+        if(window.Move?.onSteps?.(a,b)){stairs=true;return false;}
         const u=c*w,v=s*w,h=G.standingHeight(a,b);
         return ok(a+u+s*d,b-v+c*d,h)&&ok(a+u-s*d,b-v-c*d,h)&&
                ok(a-u+s*d,b+v+c*d,h)&&ok(a-u-s*d,b+v-c*d,h);
       };
       let q=place(x,z,r,flat);
+      // A stair can leave only a diagonal gap between the usual eight rays.
+      if(!q&&stairs)q=place(x,z,r,flat,Math.PI/8);
       if(!q){
         yaw+=Math.PI/2;const old=c;c=-s;s=old;
         q=place(x,z,r,flat);

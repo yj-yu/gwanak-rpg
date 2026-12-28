@@ -388,6 +388,36 @@ assert(!lots.API.isRoad,"keep traffic and navigation independent");
   for(const step of work){assert(parts.every(o=>o.visible));assert.equal(S.parasol[0][0],oldX);}
   assert.equal(delivered,count);commit();assert(parts.every(o=>!o.visible));assert.equal(S.parasol[0][0],oldX+1);
 }
+// A narrow landing can leave a clear site between the eight search directions.
+{
+  const x=1.4*Math.cos(Math.PI/8),z=1.4*Math.sin(Math.PI/8);
+  const {A}=scene({furniture:true,hooks:{Move:{onSteps:(a,b)=>Math.hypot(a,b)<.1}},custom(A,G){
+    G.FOODS=[{x:3.2,z:-2.2,nx:0,nz:1,c:[3.2,-2.2]}];
+    G.standingHeight=()=>8;
+    G.buildingAt=(a,b)=>Math.hypot(a,b)>.1&&Math.hypot(a-x,b-z)>.02;
+  }});
+  assert.equal(A.spots.vend.length,1);
+  const [a,b,yaw]=A.spots.vend[0];
+  assert(Math.hypot(a-x,b-z)<1e-5&&yaw===0);
+}
+// The first furniture is interactive before the detailed yard swap.
+{
+  const stairs=(x,z)=>Math.abs(z-4)<.4||Math.abs(x+3.2)<.4;
+  const {A,G}=scene({furniture:true,hooks:{Move:{onSteps:stairs}},custom(A,G,R){
+    G.NAMED=[{x:12,z:0,nx:0,nz:1,c:[12,0]}];
+    G.FOODS=[{x:0,z:0,nx:0,nz:1,c:[0,0]}];
+    G.standingHeight=()=>8;
+  }});
+  const m=new T.Matrix4(),v=new T.Vector3();
+  for(const [j,k] of [[0,"bench"],[1,"vend"],[3,"bin"]]){
+    const rows=A.spots[k];
+    assert.equal(rows.length,1,k+" retained");
+    G.scene.children[j].getMatrixAt(0,m);v.setFromMatrixPosition(m);
+    assert(!stairs(v.x,v.z),k+" clear of steps");
+    assert(Math.hypot(v.x-rows[0][0],v.z-rows[0][1])<1e-5,k+" usable at its new position");
+    assert.equal(rows[0][3],0);
+  }
+}
 {
   const {A,G,R}=scene({furniture:true,late:true,custom(A,G,R){
     G.NAMED=Array.from({length:20},(_,i)=>({x:i*16,z:0,nx:0,nz:1,c:[i*16,0],name:"fixture"}));
