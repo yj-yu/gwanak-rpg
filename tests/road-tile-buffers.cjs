@@ -64,17 +64,28 @@ function test(n,repeat,mixed=false){
 {
   const root=new T.Group(),chunks=new Map(),mat=new T.MeshBasicMaterial();
   const p=[320,0,0, 320,0,1, 319,0,0, 321,0,0, 319,.4,2];
-  let tables=0;
+  let tables=0,pending;
+  class Tiles extends Map{
+    constructor(){super();pending=this;}
+  }
   class Table extends Uint32Array{
     constructor(n){super(n);if(n===p.length/3)tables++;}
   }
-  const build=new Function("T","root","chunks","mSwk","mAsp","Uint32Array",`
+  const build=new Function("T","root","chunks","mSwk","mAsp","Uint32Array","Map",`
     const CHUNK=320,nearCamera=()=>true,G={},AU=1,PAVE={pave:(x,z)=>z>.7?2:0};
     ${code}
     return split;
-  `)(T,root,chunks,mat,mat,Table);
+  `)(T,root,chunks,mat,mat,Table,Tiles);
   const b={p,i:[0,1,2,0,1,4,1,0,3,0,1,2],n:p.map(()=>0),c:p.map(()=>1),u:Array(10).fill(.25)};
-  for(const part of build(b,mat,"sidewalk",true)){}
+  let nextTile=false;
+  for(const part of build(b,mat,"sidewalk",true)){
+    if(chunks.has("0,0")){
+      nextTile=true;
+      assert(!pending.get(0)?.styles?.length,"completed tile keeps its triangle lists");
+    }
+  }
+  assert(nextTile);
+  assert(!pending.get(1)?.styles?.length,"final tile keeps its triangle lists");
   const west=chunks.get("0,0").children[0].geometry,east=chunks.get("1,0").children[0].geometry;
   const positions=ids=>new Float32Array(ids.flatMap(i=>p.slice(i*3,i*3+3)));
   assert.deepEqual(west.attributes.position.array,positions([0,1,2,0,1,4]));

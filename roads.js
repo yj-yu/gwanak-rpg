@@ -3178,27 +3178,35 @@ function* split(b,material,name,pave){
   // Zero is unused. Number a tile's vertices from one and clear only the
   // touched entries as their attributes are copied into the tile.
   const local=new Uint32Array(p.length/3),box=new T.Box3(),point=new T.Vector3();
+  // Only one tile is assembled at a time. Keep the high-water capacity for
+  // the next tile, but never read past its own vertex count.
+  const source=[],tags=[];
   for(const {cx,cz,to,styles,count} of bins.values()){
     yield;
-    const mixed=styles.length>1,source=[],kindOf=mixed?[]:null;
+    const mixed=styles.length>1;
     // Each corner can introduce at most one vertex, even with different paving.
     const local3=count<=65535?new Uint16Array(count):new Uint32Array(count);
-    let cursor=0;
+    let cursor=0,size=0;
     for(let kind=0;kind<styles.length;kind++){
       const triangles=styles[kind];if(!triangles)continue;
-      const styleStart=source.length;
+      const styleStart=size;
       for(const t of triangles){
         if(cursor%6144===0)yield;
         for(let k=t;k<t+3;k++){
           const i=index[k];
           // A different paving style needs its own UV and lane attributes.
           let slot=local[i];
-          if(slot<=styleStart){slot=source.push(i);local[i]=slot;kindOf?.push(kind);}
+          if(slot<=styleStart){
+            source[size]=i;if(mixed)tags[size]=kind;
+            local[i]=slot=++size;
+          }
           local3[cursor++]=slot-1;
         }
       }
     }
-    const size=source.length,order=count>65535&&size<=65535?new Uint16Array(local3):local3,moved=to!==material;
+    // The index now owns this tile's order. Release its triangle lists before yielding.
+    styles.length=0;
+    const order=count>65535&&size<=65535?new Uint16Array(local3):local3,moved=to!==material;
     const position=new Float32Array(size*3),normal=new Int8Array(size*3),uv=new Float32Array(size*2),tint=new T.Float16BufferAttribute(size*3,3),color=tint.array,lane=(b.w||mixed)&&new Float32Array(size*3);
     box.makeEmpty();
     for(let j=0;j<size;j++){
@@ -3213,7 +3221,7 @@ function* split(b,material,name,pave){
       uv[2*j]=b.u[2*i];uv[2*j+1]=b.u[2*i+1];
       if(moved&&to===mAsp){uv[2*j]=p[3*i]*AU;uv[2*j+1]=p[3*i+2]*AU;}
       if(b.w)for(let k=0;k<3;k++)lane[3*j+k]=b.w[3*i+k];
-      if(kindOf)lane[3*j+1]+=64*kindOf[j];
+      if(mixed)lane[3*j+1]+=64*tags[j];
       if(moved&&!b.w&&lane)lane[3*j]=0;
     }
     const geo=new T.BufferGeometry();
