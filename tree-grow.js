@@ -181,24 +181,48 @@ async function sprayArt(url,n,keep){
   // 알파로 자르는 화면(저품질, MSAA 없음)의 작은 밉: 그냥 줄이면 카드가 큰 잎 한 장으로 뭉치거나 다 사라진다.
   // 덮은 만큼의 넓이를 두세 화소짜리 얼룩으로 남긴다. 얼룩은 그림에 구워져 있어 걸을 때 자글거리지 않는다.
   // 바늘잎과 버들처럼 카드 하나가 곧 가지 모양인 칸(keep[k] 가 0)은 얼룩 없이 넓이만 지키고, 1 보다 크면 그만큼 더 채운다(벚꽃)
-  let a=O,seed=9157;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  let seed=9157;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  // 얼룩 좌표는 예전과 같은 단계 순서로 뽑는다. 화소는 겹별로 처리해 한 겹 분량의 작업 공간만 둔다.
+  const steps=[];
   for(let s=S>>1,ps=S;s>=1;ps=s,s>>=1){
-    const b=new Float32Array(s*s*4*n),out=new Uint8Array(b.length),m=s*s,w=s>=72?0:s>=36?.45:1;let T=null;
+    const m=s*s,out=new Uint8Array(m*4*n),w=s>=72?0:s>=36?.45:1;let T=null;
     if(w&&s>4){// 이어 붙여도 맞물리는 고른 분포의 얼룩
       const c=Math.max(2,Math.round(s/2.5)),q=Float32Array.from({length:c*c},rnd),v=new Float32Array(m),f=t=>t*t*(3-2*t);
       for(let y=0;y<s;y++)for(let x=0;x<s;x++){const u=x/s*c,z=y/s*c,i=u|0,j=z|0,g=f(u-i),h=f(z-j),i1=(i+1)%c,j1=(j+1)%c;v[y*s+x]=(q[j*c+i]*(1-g)+q[j*c+i1]*g)*(1-h)+(q[j1*c+i]*(1-g)+q[j1*c+i1]*g)*h;}
       const o=Uint32Array.from({length:m},(_,i)=>i).sort((i,j)=>v[i]-v[j]);T=new Float32Array(m);for(let i=0;i<m;i++)T[o[i]]=(i+.5)/m;
     }
-    for(let k=0;k<n;k++){
-      const o0=k*ps*ps*4,q0=k*m*4,ox=rnd()*s|0,oy=rnd()*s|0,plain=keep[k]===0;let full=1;
-      for(let y=0;y<s;y++)for(let x=0;x<s;x++){
-        const q=q0+(y*s+x)*4,o=o0+(y*2*ps+x*2)*4;for(let c=0;c<4;c++)b[q+c]=(a[o+c]+a[o+4+c]+a[o+ps*4+c]+a[o+ps*4+4+c])/4;
-        out[q]=b[q];out[q+1]=b[q+1];out[q+2]=b[q+2];const d=b[q+3]/255*1.22*(keep[k]||1),t=T?.5+(T[(y+oy)%s*s+(x+ox)%s]-.5)*w:.5;out[q+3]=Math.max(0,Math.min(255,(.5+(d-t)*(T?1.9:1.2))*255));
-      }
-      if(plain){let c0=0,lo=1,hi=6;for(let i=k*S*S*4+3,e=(k+1)*S*S*4;i<e;i+=4)if(O[i]>127)c0++;c0/=S*S;
-        for(let i=0;i<9;i++){const f=(lo+hi)/2;let c=0;for(let j=q0+3,e=q0+m*4;j<e;j+=4)if(b[j]*f>127.5)c++;c/m<c0?lo=f:hi=f;}full=s>5?Math.min(hi,2.6):1.6;for(let j=q0+3,e=q0+m*4;j<e;j+=4)out[j]=Math.min(255,b[j]*full);}
+    const shifts=new Uint32Array(2*n);
+    for(let i=0;i<shifts.length;i++)shifts[i]=rnd()*s|0;
+    steps.push({s,ps,m,out,w,T,shifts});L.push(out);
+  }
+  const b=new Float32Array((S>>1)**2*4);
+  for(let k=0;k<n;k++){
+    const start=k*S*S*4,plain=keep[k]===0;
+    let a=O,o0=start,c0=0;
+    if(plain){
+      for(let i=start+3,e=start+S*S*4;i<e;i+=4)if(O[i]>127)c0++;
+      c0/=S*S;
     }
-    L.push(out);a=b;// 다음 밉은 고치기 전 값에서
+    for(const {s,ps,m,out,w,T,shifts} of steps){
+      const q0=k*m*4,ox=shifts[2*k],oy=shifts[2*k+1];
+      // 앞에서부터 2x2씩 읽으면 아직 읽지 않은 화소를 덮지 않는다. 보정한 알파는 out에만 쓴다.
+      for(let y=0;y<s;y++)for(let x=0;x<s;x++){
+        const j=(y*s+x)*4,q=q0+j,o=o0+(y*2*ps+x*2)*4;
+        for(let c=0;c<4;c++)b[j+c]=(a[o+c]+a[o+4+c]+a[o+ps*4+c]+a[o+ps*4+4+c])/4;
+        out[q]=b[j];out[q+1]=b[j+1];out[q+2]=b[j+2];
+        if(!plain){
+          const d=b[j+3]/255*1.22*(keep[k]||1),t=T?.5+(T[(y+oy)%s*s+(x+ox)%s]-.5)*w:.5;
+          out[q+3]=Math.max(0,Math.min(255,(.5+(d-t)*(T?1.9:1.2))*255));
+        }
+      }
+      if(plain){
+        let lo=1,hi=6;
+        for(let i=0;i<9;i++){const f=(lo+hi)/2;let c=0;for(let j=3;j<m*4;j+=4)if(b[j]*f>127.5)c++;c/m<c0?lo=f:hi=f;}
+        const full=s>5?Math.min(hi,2.6):1.6;
+        for(let j=3;j<m*4;j+=4)out[q0+j]=Math.min(255,b[j]*full);
+      }
+      a=b;o0=0;
+    }
   }
   return {size:S,n,levels:L};
 }
