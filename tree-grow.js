@@ -89,18 +89,25 @@ function plan(t,L,chains,cards,size){
   size.n+=count*2*(cols+1);size.i+=count*6*cols;
   return {L,branches};
 }
+// 같은 단면의 각도는 나무와 단계가 달라도 같다.
+const profiles=[];
+function profile(sides){
+  return profiles[sides]||(profiles[sides]=Array.from({length:sides+1},(_,i)=>{
+    const a=i/sides*Math.PI*2;return {a,ca:Math.cos(a),sa:Math.sin(a)};
+  }));
+}
 function wood(t,L,bag,branches){
   for(const {p,c,n,sides,keep,e} of branches){
-    const trunk=c===0,girth=p[8],around=Math.max(1,Math.round(2*Math.PI*girth/TILE));
+    const trunk=c===0,girth=p[8],around=Math.max(1,Math.round(2*Math.PI*girth/TILE)),angles=profile(sides);
     let sx=1,sy=0,sz=0,v=chance(c,3)*7,px=0,py=0,pz=0,first=true,ring=-1;
     const cut=(x,y,z,r,light,dx,dy,dz,end)=>{
       if(!first)v+=Math.hypot(x-px,y-py,z-pz)/(girth>.05?TILE:TILE*Math.max(.25,girth*14));px=x;py=y;pz=z;first=false;
       let al=sx*dx+sy*dy+sz*dz;if(Math.abs(al)>.95){sx=0;sy=1;sz=0;al=dy;}sx-=dx*al;sy-=dy*al;sz-=dz*al;const m=Math.hypot(sx,sy,sz);sx/=m;sy/=m;sz/=m;
       const bx=dy*sz-dz*sy,by=dz*sx-dx*sz,bz=dx*sy-dy*sx,flare=trunk?Math.exp(-Math.max(0,y+.02)/.17):0,rad=Math.max(r,L.least),code=Math.max(0,Math.min(255,Math.round(34*Math.log2(rad/.002))));
-      const base=bag.n;
+      const base=bag.n,ridge=r>.045?.025*Math.sin(y*4.3+c):0;
       for(let i=0;i<=sides;i++){
-        const a=i/sides*Math.PI*2,ca=Math.cos(a),sa=Math.sin(a),nx=sx*ca+bx*sa,ny=sy*ca+by*sa,nz=sz*ca+bz*sa;
-        const ripple=r>.045?.035*Math.sin(a*2+y*1.7+c)+.03*Math.sin(a*3-y*2.9+t.w)+.025*Math.sin(y*4.3+c):0,g=rad*(1+flare*(.42+.30*Math.sin(a*3+t.h)+.16*Math.sin(a*5+1.3))+ripple);
+        const {a,ca,sa}=angles[i],nx=sx*ca+bx*sa,ny=sy*ca+by*sa,nz=sz*ca+bz*sa;
+        const ripple=r>.045?.035*Math.sin(a*2+y*1.7+c)+.03*Math.sin(a*3-y*2.9+t.w)+ridge:0,g=rad*(1+(trunk?flare*(.42+.30*Math.sin(a*3+t.h)+.16*Math.sin(a*5+1.3)):0)+ripple);
         bag.v(x+nx*g,y+ny*g,z+nz*g,code<<3,0,0,0,0,nx*.97,(ny+flare*.35)*.94,nz*.97,(.25+.75*light)*(1-.45*flare),Math.min(65535,i/sides*around*8192),Math.min(65535,v%60*1024));
       }
       if(ring>=0)for(let i=0;i<sides;i++){const lo=ring+i,hi=base+i;if(!end)bag.t(lo,hi+1,hi);bag.t(lo,lo+1,hi+1);}
@@ -125,10 +132,10 @@ function faceOf(ax,ay,az,a,o){
   let x=-ax*ay,y=1-ay*ay,z=-az*ay;if(Math.hypot(x,y,z)<.05){x=1;y=0;z=0;}const d=x*ax+y*ay+z*az;x-=ax*d;y-=ay*d;z-=az*d;const m=Math.hypot(x,y,z)||1;x/=m;y/=m;z/=m;
   const c=Math.cos(a),e=Math.sin(a);o[0]=x*c+(ay*z-az*y)*e;o[1]=y*c+(az*x-ax*z)*e;o[2]=z*c+(ax*y-ay*x)*e;return o;
 }
-function sprays(D,t,L,bag){
-  let X=0,Y=0,Z=0,n=0;const q=D.J.q,[times,shrink]=t.k;
-  const card=(id,x,y,z,ax,ay,az,turn,size,sky)=>{
-    const nth=n++;if(nth%L.every)return;const [fx,fy,fz]=faceOf(ax,ay,az,turn,B3),wx=ay*fz-az*fy,wy=az*fx-ax*fz,wz=ax*fy-ay*fx,order=Math.floor(chance(id,11)*255),flip=chance(id,9)<.5,cols=L.fold?2:1;
+function sprays(D,t,L,bag,counts){
+  let X=0,Y=0,Z=0,n=0;const q=D.J.q,shrink=t.k[1];
+  const card=(nth,id,x,y,z,ax,ay,az,turn,size,sky)=>{
+    const [fx,fy,fz]=faceOf(ax,ay,az,turn,B3),wx=ay*fz-az*fy,wy=az*fx-ax*fz,wz=ax*fy-ay*fx,order=Math.floor(chance(id,11)*255),flip=chance(id,9)<.5,cols=L.fold?2:1;
     const fold=L.fold?(chance(id,13)-.5)*.7:0,bend=L.fold?(chance(id,17)-.5)*.3:0,rank=(nth%3?.34+chance(id,5)*.66:chance(id,5)*.33)*32767,w=1|(chance(id,19)<.5?2:0)|(sky<.35?4:0)|order<<3|(ay>.52?2048:0);// 2048: 위로 선 잔가지(꽃대가 서는 칠엽수가 쓴다)
     const base=bag.n;
     for(let row=0;row<2;row++)for(let i=0;i<=cols;i++){
@@ -138,14 +145,19 @@ function sprays(D,t,L,bag){
     for(let i=0;i<cols;i++){const lo=base+i,hi=base+cols+1+i;bag.t(lo,lo+1,hi+1);bag.t(lo,hi+1,hi);}
   };
   for(let s=0;s<t.s;s++){
-    const k=t.s0+s;X+=D.px[k];Y+=D.py[k];Z+=D.pz[k];const x=X/q,y=Y/q,z=Z/q,size=D.sz[k]/150,sky=D.sk[k]/255;unoct(D.al[0][k],D.al[1][k],A3);unoct(D.op[0][k],D.op[1][k],O3);const [ax,ay,az]=A3;
-    card(s*8,x,y,z,ax,ay,az,D.fa[k]/256*Math.PI*2,size*shrink,sky);
+    const k=t.s0+s;X+=D.px[k];Y+=D.py[k];Z+=D.pz[k];
+    // 먼 단계에서 건너뛸 잔가지도 위치 누적과 번호에는 들어간다. 방향은 실제로 그리는 것만 푼다.
+    const end=counts[k],start=n,first=(L.every-n%L.every)%L.every;
+    n+=end;if(first>=end)continue;
+    const x=X/q,y=Y/q,z=Z/q,size=D.sz[k]/150,sky=D.sk[k]/255;unoct(D.al[0][k],D.al[1][k],A3);unoct(D.op[0][k],D.op[1][k],O3);const [ax,ay,az]=A3;
+    if(first===0)card(start,s*8,x,y,z,ax,ay,az,D.fa[k]/256*Math.PI*2,size*shrink,sky);
     // 갈라진 잔가지(tools/trees/skeletons.mjs 의 split 과 같은 규칙)
-    for(let j=1,end=splits(s,times);j<end;j++){
-      const id=s*8+j,h=Math.abs(ay)>.9;let ux=h?0:az,uy=h?-az:0,uz=h?ay:-ax;const m=Math.hypot(ux,uy,uz)||1;ux/=m;uy/=m;uz/=m;const vx=ay*uz-az*uy,vy=az*ux-ax*uz,vz=ax*uy-ay*ux;
-      const a=j*2.4+chance(id,29)*1.6,b=.55+chance(id,31)*.55,c=Math.cos(a),e=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),ox=ux*c+vx*e,oy=uy*c+vy*e,oz=uz*c+vz*e;
+    const next=first||L.every;if(next>=end)continue;
+    const h=Math.abs(ay)>.9;let ux=h?0:az,uy=h?-az:0,uz=h?ay:-ax;const m=Math.hypot(ux,uy,uz)||1;ux/=m;uy/=m;uz/=m;const vx=ay*uz-az*uy,vy=az*ux-ax*uz,vz=ax*uy-ay*ux;
+    for(let j=next;j<end;j+=L.every){
+      const id=s*8+j,a=j*2.4+chance(id,29)*1.6,b=.55+chance(id,31)*.55,c=Math.cos(a),e=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),ox=ux*c+vx*e,oy=uy*c+vy*e,oz=uz*c+vz*e;
       let bx=ax*cb+ox*sb,by=ay*cb+oy*sb+.10,bz=az*cb+oz*sb;const l=Math.hypot(bx,by,bz);bx/=l;by/=l;bz/=l;const d=size*(.10+.46*chance(id,37));
-      card(id,x+ax*d,y+ay*d,z+az*d,bx,by,bz,(chance(id,41)-.5)*2.4,size*shrink*(.78+.34*chance(id,43)),Math.max(0,Math.min(1,sky+(bx*O3[0]+by*O3[1]+bz*O3[2]-.2)*.10)));
+      card(start+j,id,x+ax*d,y+ay*d,z+az*d,bx,by,bz,(chance(id,41)-.5)*2.4,size*shrink*(.78+.34*chance(id,43)),Math.max(0,Math.min(1,sky+(bx*O3[0]+by*O3[1]+bz*O3[2]-.2)*.10)));
     }
   }
 }
@@ -203,15 +215,15 @@ const JOBS={
   async open(url){const r=await fetch(url);if(!r.ok)throw Error(url+" "+r.status);data=parse(await unzip(await r.arrayBuffer()));return data.J.trees.map(({n,sp,f,h,w,cy,lo,s})=>({n,sp,f,h,w,cy,lo,s}));},
   // levels: 만들 단계, bare: 나무 번호마다 잎이 졌는지. 모든 나무와 단계를 한 덩어리로
   build(levels,bare){
-    const chains=points(data),size={n:0,i:0};
+    const chains=points(data),counts=new Uint32Array(data.J.sprays),size={n:0,i:0};
     const plans=data.J.trees.map((t,i)=>{
       let cards=0;
-      for(let s=0;s<t.s;s++)cards+=splits(s,t.k[0]);
+      for(let s=0;s<t.s;s++)cards+=(counts[t.s0+s]=splits(s,t.k[0]));
       return levels.map(l=>plan(t,(bare[i]?BARE:LEVELS)[l],chains,cards,size));
     });
     const bag=new Bag(size.n,size.i);
     const parts=data.J.trees.map((t,i)=>plans[i].map(({L,branches})=>{
-      const a=bag.i;wood(t,L,bag,branches);const b=bag.i;sprays(data,t,L,bag);
+      const a=bag.i;wood(t,L,bag,branches);const b=bag.i;sprays(data,t,L,bag,counts);
       return [a,bag.i-a,b-a];
     }));
     if(bag.n!==size.n||bag.i!==size.i)throw Error("Tree buffer size mismatch");
