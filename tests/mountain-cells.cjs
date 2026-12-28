@@ -53,4 +53,34 @@ for(const span of [65535,65536]){
   s.drapePolygon([[10,10,2],[11,10,4],[10,11,8]],(poly,y)=>hits.push(poly.map(([x,z,u])=>[y(x,z),u])));
   assert.deepEqual(hits,[[[3,2],[3,4],[3,8]]]);
 }
+// The same pair of faces is indexed by several bins. Start away from the
+// first bin, preserve the shared edge and retain interpolated attributes.
+{
+  const positions=Float32Array.from([0,40,0, 128,168,0, 0,296,128, 128,424,128]);
+  const indices=Uint32Array.of(0,1,2,3,2,1);
+  const s=run(null,{indices,positions,bounds:[0,0,128,128]});
+  const input=[[34,40],[98,40],[98,90],[34,90]].map(([x,z])=>[x,z,3*x-z]);
+  const keep=JSON.stringify(input),out=[];
+  let copies=0;
+  Object.defineProperty(input,"map",{value(...args){copies++;return Array.prototype.map.apply(this,args);}});
+  s.drapePolygon(input,(p,height)=>{
+    const original=JSON.stringify(p);
+    s.drapePolygon([[65,62],[65,64],[66,66]],()=>{});
+    assert.equal(JSON.stringify(p),original);
+    for(const [x,z,u] of p){
+      assert(Math.abs(height(x,z)-x-2*z)<1e-7);
+      assert(Math.abs(u-3*x+z)<1e-7);
+    }
+    out.push(p);
+  });
+  assert.equal(JSON.stringify(input),keep);
+  assert.equal(out.length,2);
+  let area=0;
+  for(const p of out)for(let i=0;i<p.length;i++){
+    const [x,z]=p[i],[u,v]=p[(i+1)%p.length];
+    area+=x*v-u*z;
+  }
+  assert(Math.abs(area-2*64*50)<1e-7);
+  assert.equal(copies,0,"do not map a temporary distance array for each clip edge");
+}
 console.log("PASS terrain order, empty cells, height, trail and wide references");
