@@ -221,7 +221,9 @@ function lot(G){if(API.lotDone)return;API.lotDone=true;const R=window.Roads;
     CampusCars.place(G.scene,picks,!MOBILE);
     // 관목: 도로 쪽 화단 띠, 주차장 바깥 둘레
     const bl=[];for(let s=SA+1;s<=SL-SA-1;s+=1.7)bl.push(P(s,LOT.T0+(T1-LOT.T0)/2+(rnd()-0.5)*0.4));
-    for(let s=1;s<=SL-1;s+=2.2)bl.push(P(s,T2+1.6+(rnd()-0.5)*0.5));for(let t=T1+1;t<=T2;t+=2.2){bl.push(P(-1.6,t));bl.push(P(SL+1.6,t));}
+    // 남쪽은 7구역 옆 주차장까지 포장이 이어진다. 양쪽 줄의 순서와 수종은 유지한다.
+    for(let s=1;s<=SL-1;s+=2.2)bl.push(P(s,T2+(s===1?4.25:1.6)+(rnd()-0.5)*0.5));
+    for(let i=0,t=T1+1;t<=T2;t+=2.2,i++)bl.push([-132.8,222+1.25*i],P(SL+1.6,t));
     const ok=window.PlacementFix&&PlacementFix.okAt;const list=bl.filter(q=>!ok||ok(q[0],q[1],0.6,0.5)).map(q=>({x:q[0],z:q[1],y:surf(q[0],q[1])-0.05,ry:rnd()*6.28,s:0.8+rnd()*0.45,color:new T.Color().setHSL(0.27+rnd()*0.05,0.3,0.78+rnd()*0.12)}));
     const plain=()=>{if(AL.instance)AL.instance("bush",list,{far:FAR,shadow:false}).then(im=>{im.name="fill-shrubs";ST.shrubs=list.length;}).catch(e=>console.warn("[FILL] bush",e));};
     // 잎이 있는 관목(kit-nature.js)으로. 부품을 못 쓰면 옛 덤불
