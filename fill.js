@@ -206,10 +206,15 @@ function lot(G){if(API.lotDone)return;API.lotDone=true;const R=window.Roads;
   const C0=P(SL/2,(LOT.T0+T2)/2),FAR=MOBILE?450:700;setInterval(()=>{const c=G.camera&&G.camera.position;if(c)mesh.visible=Math.hypot(c.x-C0[0],c.z-C0[1])<FAR;},700);
   // 차: 칸의 약 65%(휴대폰 45%), AssetLib car_* 합쳐서 같은 메시에 덧붙인다
   let sd=4242;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
+  // 정차한 차의 경사는 처음 한 번만 읽는다. 앞 칸의 기울기는 이어받지 않는다.
+  const vp=R?.ready&&R.vehH&&!R.off&&window.VehPose,car=vp&&new T.Object3D();
   const picks=LOT.stalls.filter(()=>rnd()<(MOBILE?.45:.66)).map(st=>{
     const row=LOT.rows.find(q=>q.t0===st.row),[x,z]=P(st.s+(rnd()-.5)*.2,row.t0+2.5);
     const sign=row.dir>0?-1:1;
-    return {x,z,y:surf(x,z),ry:Math.atan2(w[0]*sign,w[1]*sign)+(rnd()-.5)*.06};
+    const ry=Math.atan2(w[0]*sign,w[1]*sign)+(rnd()-.5)*.06;
+    if(!car)return {x,z,y:pave(x,z),ry};
+    vp.reset(car);vp.pose(car,x,z,ry);
+    return {x,z,y:car.position.y,ry,rx:car.rotation.x,rz:car.rotation.z};
   });
   ST.cars=picks.length;
   const AL=window.AssetLib;if(AL?.near)AL.near(C0[0],C0[1],320,()=>{
