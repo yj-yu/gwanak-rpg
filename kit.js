@@ -208,10 +208,14 @@ function parse(buf){
   const dv=new DataView(buf);if(dv.getUint32(0,true)!==0x3154494b)throw new Error("Kit: 머리가 다름");
   const n=dv.getUint32(4,true),J=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,n))),o=8+n,nv=J.nv;
   const P=new Int16Array(nv*4),N=new Int8Array(nv*4),C=new Uint8Array(nv*4),X=new Uint16Array(nv*2);
-  const i16=new Int16Array(buf,o,nv*10),i8=new Int8Array(buf,o,nv*20),u8=new Uint8Array(buf,o,nv*20),u16=new Uint16Array(buf,o,nv*10);
-  for(let v=0,a=0,b=0,q=0,t=0;v<nv;v++,a+=10,b+=20,q+=4,t+=2){
-    P[q]=i16[a];P[q+1]=i16[a+1];P[q+2]=i16[a+2];P[q+3]=i16[a+3];N[q]=i8[b+8];N[q+1]=i8[b+9];N[q+2]=i8[b+10];N[q+3]=i8[b+11];
-    C[q]=u8[b+12];C[q+1]=u8[b+13];C[q+2]=u8[b+14];C[q+3]=u8[b+15];X[t]=u16[a+8];X[t+1]=u16[a+9];
+  // Copy each 20-byte record as five words. Typed views keep the exact
+  // signed, normalised and colour bytes, with independent backing stores.
+  const words=(o&3)===2?new Uint32Array(buf.slice(o,o+nv*20),0,nv*5):new Uint32Array(buf,o,nv*5);
+  const pos=new Uint32Array(P.buffer),nor=new Uint32Array(N.buffer);
+  const col=new Uint32Array(C.buffer),aux=new Uint32Array(X.buffer);
+  for(let v=0,i=0;v<nv;v++,i+=5){
+    pos[v*2]=words[i];pos[v*2+1]=words[i+1];
+    nor[v]=words[i+2];col[v]=words[i+3];aux[v]=words[i+4];
   }
   const idx=J.wide?new Uint32Array(buf.slice(o+nv*20)):new Uint16Array(buf.slice(o+nv*20));
   return {J,P,N,C,X,idx};
