@@ -46,6 +46,21 @@ function box(f,id){
   check("z04","street-more","light-cross",4);
   check("z05","street-more","lamp-bell",1);
   check("z08","street-more","lamp-globe2",1);
+  // The granite pairs flank the paths near 12 and 13. Check their 25 cm
+  // bases, including the high-detail terrain at the north end of the steps.
+  const granite=check("z08","street","bollard-granite",4);
+  for(const [X,Z] of granite){
+    const x=X/10,z=Z/10,y=R.surfaceH(x,z);
+    for(let i=0;i<24;i++){
+      const a=i*Math.PI/12,u=x+.125*Math.cos(a),v=z+.125*Math.sin(a);
+      if(R.isRoad(u,v)||R.isSidewalk(u,v)||R.isParkingApron(u,v)||R.isCrosswalk(u,v)){errors.push("granite on pavement "+x+","+z);break;}
+      if(Math.abs(y-R.groundHeight(u,v))>.030){errors.push("granite slope "+x+","+z);break;}
+    }
+  }
+  for(const i of [0,2]){
+    const [a,b]=granite[i],[c,d]=granite[i+1];
+    assert(Math.hypot(a-c,b-d)/10-.25>1,"keep the path open between the posts");
+  }
   // The direction sign belongs on the small island between the two lanes.
   check("z11","street-more","guide-blue",1);
   // The one-metre road mask misses the edge of winding traffic islands.

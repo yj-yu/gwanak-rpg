@@ -245,7 +245,7 @@
  ["delineator",203.1,360.5,229,{"c":"#7d3527"}],["delineator",201.8,361.6,229,{"c":"#7d3527"}],["delineator",200.5,362.7,229,{"c":"#7d3527"}],
  ["delineator",199.2,363.8,229,{"c":"#7d3527"}],["delineator",198.0,364.9,229,{"c":"#7d3527"}],["delineator",196.7,366.0,227,{"c":"#7d3527"}],
  ["delineator",195.5,367.2,227,{"c":"#7d3527"}],["delineator",194.2,368.3,227,{"c":"#7d3527"}],["delineator",193.0,369.5,227,{"c":"#7d3527"}],
- ["bollard-granite",201.3,314.8,0],["bollard-granite",202.6,313.8,0],["bollard-granite",296.2,273.4,0],["bollard-granite",296.4,274.7,0],
+ ["bollard-granite",200.8,314,0],["bollard-granite",202.1,313,0],["bollard-granite",295.4,272.7,0],["bollard-granite",294.1,273.2,0],
  ["bollard-steel",354.8,303.7,0,{"c":"#2b2d30"}],["bollard-steel",355.7,302.3,0,{"c":"#2b2d30"}],["bollard-steel",356.6,300.8,0,{"c":"#2b2d30"}],
  ["bollard-steel",357.4,299.4,0,{"c":"#2b2d30"}],["bollard-steel",358.3,297.9,0,{"c":"#2b2d30"}],["sign-bldg",341.2,304.6,215],
  ["bollard-steel",403.0,175.2,0,{"c":"#e0b11c"}],["bollard-steel",403.8,174.3,0],["bollard-steel",404.6,173.3,0],
