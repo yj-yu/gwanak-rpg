@@ -449,9 +449,23 @@ function pump(){
 }
 /* 묶음 치우기: 물체가 씬에서 빠진 지 30초가 지나면 놓고, 남은 것이 없는 묶음은 지운다. 남은 것이 4할이 안 되면 풀어서 다시 묶는다 */
 function clean(){
-  const t=performance.now();for(const r of meshes){if(inScene(r.o)){r.out=0;if(r.dead&&r.parts.every(p=>!groups.has(p.g.key)||p.g.gone))meshes.delete(r);continue;}if(!r.out)r.out=t;else if(t-r.out>30000){veil(r,false);r.dead=true;meshes.delete(r);if(seen.get(r.o)===r)seen.delete(r.o);}}
-  let n=0;for(const g of API.groups.slice()){if(!g.ready||!g.nv)continue;let live=0;for(const it of g.items)if(!it.r.dead)live+=it.nv;
-    if(live>g.nv*.4||live&&g.nv<3000)continue;if(live){for(const it of g.items){const r=it.r;if(r.dead)continue;veil(r,false);r.dead=true;meshes.delete(r);seen.delete(r.o);}}
+  const t=performance.now();for(const r of meshes){if(inScene(r.o)){r.out=0;if(r.dead&&r.parts.every(p=>!groups.has(p.g.key)||p.g.gone))meshes.delete(r);continue;}if(!r.out)r.out=t;else if(t-r.out>30000){veil(r,false);r.expired=r.dead=true;meshes.delete(r);if(seen.get(r.o)===r)seen.delete(r.o);}}
+  let n=0;for(const g of API.groups.slice()){if(!g.ready||!g.nv)continue;let live=0,dirty=false;
+    for(const it of g.items)if(!it.r.dead)live+=it.nv;else if(it.r.expired)dirty=true;
+    if(live>g.nv*.4||live&&g.nv<3000){
+      if(dirty){
+        // Keep the uploaded offsets. Only surviving geometry needs a
+        // readback before we eventually delete the shared buffers.
+        for(const {r} of g.items)if(r.expired&&r.freed&&window.MemDiet?.unadopt)
+          (g.retired??=[]).push(new WeakRef(r.g));
+        const keep=it=>!it.r.expired;
+        g.items=g.items.filter(keep);
+        if(g.order)g.order=g.order.filter(keep);
+      }
+      continue;
+    }
+    if(g.retired)for(const ref of g.retired){const geo=ref.deref();if(geo)window.MemDiet?.unadopt?.(geo);}
+    if(live){for(const it of g.items){const r=it.r;if(r.dead)continue;veil(r,false);r.dead=true;meshes.delete(r);seen.delete(r.o);}}
     for(const it of g.items)window.MemDiet?.unadopt?.(it.r.g);g.gone=true;g.drop();API.cleaned=(API.cleaned||0)+1;if(++n>=3)break;}}
 /* 여럿이 나눠 쓰는 모양과 속성: 쓰는 쪽이 모두 묶음으로 넘어갔으면 원래 버퍼를 내린다. 하나라도 스스로 그리면 두어야 한다(위 sweep) */
 // Only a new admission can make another shared buffer eligible. Stay
