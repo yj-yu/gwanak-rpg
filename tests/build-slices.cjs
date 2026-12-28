@@ -24,6 +24,33 @@ function test({mobile=false,off=false,loading=false}={}){
   const next=(gap=16)=>{time+=gap;assert(frames.length);frames.shift()();};
   return {q:ctx.BuildQueue,next,frames,timers,spend:n=>{time+=n;},counts:()=>[vm.runInContext("refs.size",ctx),ctx.samples,ctx.sorts]};
 }
+// The placement index gates even the zone under the camera. Distant scenery
+// must not keep that prerequisite behind an unlimited number of distant jobs.
+{
+  const dress=fs.readFileSync(require.resolve("../campus-dressing.js"),"utf8");
+  const between=(left,right)=>{
+    const i=dress.indexOf(left),j=dress.indexOf(right,i+1);
+    assert(i>=0&&j>i,left);return dress.slice(i,j);
+  };
+  const mask=between('run("DRESS-masks"',";if(my!==gen)return;pools()");
+  const init=Function("window","masks","LOW","performance",
+    "const BuildQueue=window.BuildQueue;"+
+    between("const Q=LOW","const SP=")+between("const run=(name,steps,dist)","const rng=")+
+    "new Promise(ok=>"+mask+";");
+  for(const mobile of [false,true]){
+    const t=test({mobile}),log=[],q=t.q;
+    q.slices("far",()=>{log.push("far");t.spend(4);return false;},()=>900);
+    q.slices("near",()=>{log.push("near");t.spend(4);return true;},()=>15);
+    let now=0;
+    init({BuildQueue:q},function*(){log.push("mask");now+=4;t.spend(4);yield;log.push("done");},mobile,{now:()=>now});
+    assert.equal(q.nearPending(300),1,"placement must not extend first-screen waiting");
+    for(let i=0;i<20&&log.length<2;i++)t.next();
+    assert.deepEqual(log.slice(0,2),["near","mask"]);
+  }
+  const t=test({off:true}),hits=[];
+  init({BuildQueue:t.q},function*(){hits.push(0);yield;hits.push(1);},true,{now:()=>0});
+  assert.deepEqual(hits,[0,1],"bq=0 keeps the synchronous comparison");
+}
 {
   const t=test(),out=[];
   let far=Infinity;
