@@ -179,8 +179,8 @@ API.fillNear=function(geo,dm,dc,n,cap,cx,cz,idx){n=filterNearTrees(dm,dc,n);if(!
     const k=mIdx(x,z);if(k<0||M.dens[k]<128||M.road[k]<3||M.road[k]>P.band)continue;
     const h2=h32(gx,gz,11);if((h2&1023)/1024>M.dens[k]/255*P.fill*(1-M.road[k]/(P.band+4)))continue;// 길가 숲 띠만
     if(blk&&blk(x,z,1.3))continue;if(G.buildingAt&&G.buildingAt(x,z,2.5))continue;
-    // The upper car park at 142 sits outside the road mask.
-    if(window.RetainingWalls?.onDeck?.(x,z))continue;
+    // The deck at 142 and paved parking aisles such as 310 can lie outside the drive mask.
+    if(window.RetainingWalls?.onDeck?.(x,z)||RD?.isParkingApron?.(x,z))continue;
     const r1=((h2>>>10)&1023)/1024,r2=((h2>>>20)&1023)/1024,r3=(h32(gx,gz,23)&1023)/1024;
     const sc=0.72+r1*0.62;_s.set(sc,sc*(0.85+r2*0.45),sc);_q.setFromAxisAngle(_y,r3*6.283);_p.set(x,(RD?.groundHeight||G.hAt)(x,z)-0.2,z);_m.compose(_p,_q,_s);_m.toArray(dm,n*16);
     _c.setHSL(0.25+r2*0.06,0.2,0.85+r1*0.15);seaTint(_c,pine,gx*7+gz,r3,sea);dc[n*3]=_c.r;dc[n*3+1]=_c.g;dc[n*3+2]=_c.b;n++;}
