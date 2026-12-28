@@ -16,18 +16,23 @@ const MAT=new T.MeshLambertMaterial({vertexColors:true});
 MAT.userData.sharedProp=true;
 MAT.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n#ifndef FLAT_SHADED\n{vec3 aN=normalize(vNormal),aV=normalize(vViewPosition);float aRim=pow(1.0-clamp(abs(dot(aN,aV)),0.0,1.0),2.8);totalEmissiveRadiance+=diffuseColor.rgb*aRim*0.14;}\n#endif\n");};
 MAT.customProgramCacheKey=()=>"assets-rim-v1";
-const MAT_GLASS=new T.MeshLambertMaterial({color:0x2a3a48,emissive:0x0,transparent:true,opacity:0.85});
-const col=new T.Color();
+const col=new T.Color(),transform=new T.Matrix4(),move=new T.Vector3(),spin=new T.Quaternion(),angles=new T.Euler(),size=new T.Vector3();
 let seed=1234567;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646;};
 const pick=a=>a[Math.floor(rnd()*a.length)];
 
 /* 여러 도형을 정점색이 들어간 하나의 BufferGeometry로 합친다 */
 function part(geo,color,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1){
-  const g=geo.index?geo.toNonIndexed():geo.clone();
-  const m=new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(sx,sy,sz));
+  let base=pieces.get(geo);
+  if(base===null){
+    base=geo.index?geo.toNonIndexed():new T.BufferGeometry().copy(geo);
+    base.deleteAttribute("uv");pieces.set(geo,base);
+  }
+  const g=base?base.clone():geo.index?geo.toNonIndexed():geo.clone();
+  const m=transform.compose(move.set(x,y,z),spin.setFromEuler(angles.set(rx,ry,rz)),size.set(sx,sy,sz));
   g.applyMatrix4(m);col.set(color);const n=g.attributes.position.count,c=new Float32Array(n*3);
   for(let i=0;i<n;i++){c[i*3]=col.r;c[i*3+1]=col.g;c[i*3+2]=col.b;}
-  g.setAttribute("color",new T.BufferAttribute(c,3));for(const k of Object.keys(g.attributes))if(!["position","normal","color"].includes(k))g.deleteAttribute(k);
+  g.setAttribute("color",new T.BufferAttribute(c,3));
+  if(!base)for(const k of Object.keys(g.attributes))if(!["position","normal","color"].includes(k))g.deleteAttribute(k);
   return g;}
 function merge(parts){let n=0;for(const p of parts)n+=p.attributes.position.count;
   const pos=new Float32Array(n*3),nor=new Float32Array(n*3),cc=new Float32Array(n*3);let o=0;
@@ -37,6 +42,7 @@ function merge(parts){let n=0;for(const p of parts)n+=p.attributes.position.coun
 /* 꾸미기 확장 고리 (cosmetics.js): body(ex,parts,H) 몸에 붙는 소품(따로 한 메시로 합쳐 먼 거리에서 숨김), arm(ex,parts,right,H), leg(ex,parts,sx,H) 참이면 기본 신발을 그리지 않음, sleeve(ex,H) 소매 색 */
 const HOOKS={body:[],arm:[],leg:[],sleeve:[]};
 const BOX=new T.BoxGeometry(1,1,1),CYL=new T.CylinderGeometry(0.5,0.5,1,8),CYL6=new T.CylinderGeometry(0.5,0.5,1,6),ICO=new T.IcosahedronGeometry(0.5,1),CONE=new T.ConeGeometry(0.5,1,8),SPH=new T.SphereGeometry(0.5,8,6);
+const pieces=new Map([BOX,CYL,CYL6,ICO,CONE,SPH].map(g=>[g,null]));
 const box=(c,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>part(BOX,c,x,y,z,rx,ry,rz,w,h,d);
 const cyl=(c,x,y,z,r,h,rx=0,ry=0,rz=0,g=CYL)=>part(g,c,x,y,z,rx,ry,rz,r*2,h,r*2);
 
@@ -258,8 +264,6 @@ function animate(dt,cam){
     r.torso.position.y=Math.abs(Math.cos(r.ph))*0.04*r.amp;}
 }
 const tmpV=new T.Vector3();
-/* 꾸미기 소품 메시를 보이는 거리: 데스크톱 70m, 품질 '낮음'(휴대폰) 35m */
-const ACC_FAR={get v(){try{return window.GFX&&GFX.tier==="low"?35:70;}catch(e){return 70;}}};
 
 /* ───────── 셔틀버스 ───────── */
 function buildBus(pivot=0){
