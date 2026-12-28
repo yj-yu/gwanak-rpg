@@ -243,6 +243,8 @@ class ChangedRows{
     if(!r[b]){r[b]=1;this.length++;}
   }
 }
+// list() writes all selected ids into the pass texture before returning.
+let viewIds,viewSlots;
 class Family{
   constructor(name,D,stage=WORLD){
     this.name=name;this.D=D;this.stage=stage;this.low=stage.low();this.parts=D.J.parts;this.idx=new Map(D.J.parts.map((p,i)=>[p.id,i]));this.cast=D.J.parts.some(p=>p.cast);this.hasClear=D.J.parts.some(p=>p.lods.some(l=>l[4]));
@@ -344,7 +346,7 @@ class Family{
     const eye=shadow?this.stage.eye:_v.set(px,py,pz),ex=eye.x,ey=eye.y,ez=eye.z;
     const Q=shadow?1:(cam.isPerspectiveCamera?zoom/1.732:1)*(API.quality||(this.low?.72:1.15)),Q2=Q*Q,E2=(this.low?.6:1)**2*(shadow?1:Math.min(2.2,Math.max(1,zoom/1.732))**2),pad=shadow?1.5:.6;
     const slots=this.parts.length*3,cnt=this._cnt&&this._cnt.length===slots?this._cnt.fill(0):(this._cnt=new Uint32Array(slots));
-    let ids=this._ids||(this._ids=new Uint32Array(4096)),sl=this._sl||(this._sl=new Uint16Array(4096)),n=0;const B=this.ball,LM=this.lim,PT=this.part,ON=this.on,parts=this.parts;
+    let ids=viewIds??=new Uint32Array(256),sl=viewSlots??=new Uint16Array(256),n=0;const B=this.ball,LM=this.lim,PT=this.part,ON=this.on,parts=this.parts;
     for(const c of this.cells.values()){
       const dx=Math.max(c.lo[0]-ex,0,ex-c.hi[0]),dy=Math.max(c.lo[1]-ey,0,ey-c.hi[1]),dz=Math.max(c.lo[2]-ez,0,ez-c.hi[2]);if(dx*dx+dy*dy+dz*dz>c.end*c.end*E2)continue;
       let inside=true,out=false;
@@ -352,7 +354,7 @@ class Family{
         if(A*(A>0?c.hi[0]:c.lo[0])+Bb*(Bb>0?c.hi[1]:c.lo[1])+C*(C>0?c.hi[2]:c.lo[2])+D<-pad){out=true;break;}
         if(A*(A>0?c.lo[0]:c.hi[0])+Bb*(Bb>0?c.lo[1]:c.hi[1])+C*(C>0?c.lo[2]:c.hi[2])+D<0)inside=false;}
       if(out)continue;
-      const I=c.ids;if(n+I.length>ids.length){const m=Math.max(ids.length*2,n+I.length);const a=new Uint32Array(m),b=new Uint16Array(m);a.set(ids);b.set(sl);ids=this._ids=a;sl=this._sl=b;}
+      const I=c.ids;if(n+I.length>ids.length){const m=Math.max(ids.length*2,n+I.length);const a=new Uint32Array(m),b=new Uint16Array(m);a.set(ids);b.set(sl);ids=viewIds=a;sl=viewSlots=b;}
       for(let h=0;h<I.length;h++){
         const i=I[h];if(!ON[i])continue;const b=i*4,x=B[b],y=B[b+1],z=B[b+2],R=B[b+3];
         if(!inside){let hid=false;for(let j=0;j<24;j+=4)if(_p[j]*x+_p[j+1]*y+_p[j+2]*z+_p[j+3]<-R-pad){hid=true;break;}if(hid)continue;}

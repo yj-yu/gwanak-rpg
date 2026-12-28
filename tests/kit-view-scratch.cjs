@@ -1,0 +1,51 @@
+// node tests/kit-view-scratch.cjs
+// The temporary visibility list is consumed inside list(). Reusing its
+// largest allocation must not modify another room or pass's draw table.
+"use strict";
+const assert=require("node:assert/strict"),T=require("../three.min.js"),z=require("node:zlib"),fs=require("node:fs");
+const code=fs.readFileSync(require.resolve("../kit.js"),"utf8");
+const gl={getExtension:()=>null,isContextLost:()=>false},renderer={getContext:()=>gl,properties:{get:()=>({})}};
+const w={THREE:T},noop=()=>{},c=new T.PerspectiveCamera(67,1,.1,250);
+let recording=false,bytes=0;
+const trace=A=>class extends A{constructor(...a){super(...a);if(recording)bytes+=this.byteLength;}};
+const fetch=async url=>{
+  const file=new URL(url).pathname.split("/").pop();
+  const b=z.gunzipSync(fs.readFileSync(__dirname+"/../kit/"+file));
+  return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};
+};
+Function("window","location","document","performance","setTimeout","setInterval","addEventListener","fetch","Uint32Array","Uint16Array",code)(
+  w,{href:"https://local.invalid/",search:""},{},performance,noop,noop,noop,fetch,trace(Uint32Array),trace(Uint16Array));
+function draw(f,o){
+  recording=true;
+  f.list(renderer,c,o,o===f.shade);
+  recording=false;
+  const tex=o.u.value.image.data;
+  const seen=[];
+  for(let d=0;d<o.draws;d++)for(let i=0;i<o.arr.n[d];i++)seen.push(tex[tex[d]+i]);
+  assert.equal(seen.length,o.inst);
+  assert.equal(new Set(seen).size,seen.length);
+  for(const id of seen)assert(f.on[id]);
+  return seen;
+}
+(async()=>{
+  const visits=[];
+  for(const name of ["roof-more","cars","indoor-small","in-art","yard","street","in-lib"]){
+    const s=w.Kit.stage(renderer,new T.Scene(),{low:true}),f=await s.load(name),b=s.batch(name);
+    const n=visits.length?32:1311;
+    for(let i=0;i<n;i++)b.put(f.parts[i%f.parts.length].id,0,0,-10,{far:150});
+    const main=draw(f,f.main),shade=draw(f,f.shade);
+    assert.equal(main.length,n);
+    visits.push({f,s,b,main,shade});
+  }
+  for(const {s,f,b,main,shade} of visits.reverse()){
+    assert.deepEqual(draw(f,f.shade),shade);
+    assert.deepEqual(draw(f,f.main),main);
+    b.hide(3,true);
+    assert.deepEqual(draw(f,f.main),main.filter(i=>i!==3));
+    b.hide(3,false);
+    assert.deepEqual(draw(f,f.main),main);
+    b.remove();s.dispose();
+  }
+  console.log("temporary visibility and slot allocations",bytes,"bytes",visits.length,"families");
+  assert(bytes<30000,"small families must not allocate a separate large visibility list");
+})().catch(e=>{console.error(e);process.exitCode=1;});
