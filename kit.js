@@ -245,6 +245,18 @@ class ChangedRows{
 }
 // list() writes all selected ids into the pass texture before returning.
 let viewIds,viewSlots;
+// World parts are read again for standalone meshes (bikes, gate arms).
+// Keep the raw source until an identical, CPU-readable backup takes over.
+// Room stages retain their own shared cache.
+function worldSource(D,g,hold){
+  const data={J:D.J};
+  for(const [k,a] of [["P",g.attributes.position],["N",g.attributes.normal],["C",g.attributes.aC],["X",g.attributes.aT],["idx",g.index]]){
+    const source=hold(a);
+    if(source)Object.defineProperty(data,k,{enumerable:true,get:source.read.bind(source)});
+    else data[k]=D[k];
+  }
+  return data;
+}
 class Family{
   constructor(name,D,stage=WORLD){
     this.name=name;this.D=D;this.stage=stage;this.low=stage.low();this.parts=D.J.parts;this.idx=new Map(D.J.parts.map((p,i)=>[p.id,i]));this.cast=D.J.parts.some(p=>p.cast);this.hasClear=D.J.parts.some(p=>p.lods.some(l=>l[4]));
@@ -253,6 +265,8 @@ class Family{
     g.setAttribute("position",P);g.setAttribute("aP",P);g.setAttribute("normal",N);g.setAttribute("aN",N);g.setAttribute("aC",new T.BufferAttribute(D.C,4,true));g.setAttribute("aT",new T.BufferAttribute(D.X,2,true));
     g.setIndex(new T.BufferAttribute(D.idx,1));g.setDrawRange(0,0);g.boundingSphere=new T.Sphere(new T.Vector3(),1e6);g.boundingBox=new T.Box3();
     this.type=D.idx.BYTES_PER_ELEMENT===4?5125:5123;this.bytes=D.idx.BYTES_PER_ELEMENT;
+    const hold=stage.world&&window.MemDiet?.staticSource;
+    if(hold)this.D=worldSource(D,g,hold);
     this.n=0;this.cap=0;this.free=[];this.cells=new Map();this.stamp=1;this.uI={value:null};this.uA={value:null};this.atlas=!!D.J.atlas;
     this.main=this.pass();this.shade=this.pass();this.uO=this.main.u;this.uOs=this.shade.u;this.grow(256);
   }
@@ -559,7 +573,7 @@ API.clear=(x,z,rad,keep)=>{let n=0;for(const f of Object.values(API.families)){i
   const c=f.cells.get(a*8192+b);if(c)for(const i of c.ids){const q=i*F;if(f.on[i]&&Math.hypot(f.rows[q]-x,f.rows[q+2]-z)<rad&&!keep?.(f.parts[f.part[i]].id)){f.on[i]=0;f.stamp++;n++;}}}}return n;};
 // 따로 움직이는 물건(차단기 팔, 문)에 쓸 보통 메시용 모양. 늘어나는 부품은 size 로 편다
 API.geometry=(name,id,lod=0,size)=>{
-  const f=name?.D?name:API.families[name];if(!f)return null;const k=f.idx.get(id);if(k===undefined)return null;const p=f.parts[k],L=p.lods[Math.min(lod,p.lods.length-1)],{P,N,C,X,idx}=f.D,n=L[3],o=L[2];
+  const f=name?.D?name:API.families[name];if(!f)return null;const k=f.idx.get(id);if(k===undefined)return null;const p=f.parts[k],L=p.lods[Math.min(lod,p.lods.length-1)],{P,N,C,idx}=f.D,X=p.mode?f.D.X:null,n=L[3],o=L[2];
   const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3),S=size||[1,1,1],lin=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;};
   for(let i=0;i<n;i++){const v=o+i,m=P[v*4+3]&16383,ao=.4+.6*(N[v*4+3]/254+.5);for(let a=0;a<3;a++){pos[i*3+a]=P[v*4+a]/32767*p.e;nor[i*3+a]=N[v*4+a]/127;col[i*3+a]=lin(C[v*4+a])*ao;}
     if(p.mode){pos[i*3]+=(X[v*2]/65535-.5)*S[0];if(p.mode>1)pos[i*3+1]=pos[i*3+1]*(p.mode===2&&S[2]<0?-S[2]:1)+X[v*2+1]/65535*S[1];if(p.mode===3)pos[i*3+2]+=((m>>6)/255-.5)*S[2];}}

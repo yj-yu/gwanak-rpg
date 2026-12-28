@@ -201,6 +201,45 @@ const invalid=()=>{throw Error("read from retired buffer");};
     await d.fold(replacement,replacement.array);
     assert.equal(stale.read(),old,"replacement cannot take over an earlier source");
   }
+  // Cold world kits still supply standalone meshes to moving objects.
+  {
+    const kit=fs.readFileSync(require.resolve("../kit.js"),"utf8");
+    const world={THREE:require("../three.min.js"),MemDiet:d};
+    const cut=kit.indexOf("(function go(n)");
+    assert(cut>0);
+    new Function("window","location","document","addEventListener",
+      kit.slice(0,cut)+"API.family=(v,s)=>new Family('yard',parse(v),s);})();")(
+        world,{href:"https://local.invalid/",search:""},{},()=>{});
+    const raw=require("node:zlib").gunzipSync(fs.readFileSync(require.resolve("../kit/yard.kit.gz")));
+    const bytes=raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength);
+    const K=world.Kit,f=K.family(bytes),g=f.geo,arm=()=>K.geometry(f,"bench-back",1,[2,1,1]);
+    const ref=arm(),slots=g.attributes;
+    assert(ref.index.count>0);
+    const keys={P:slots.position,N:slots.normal,C:slots.aC,X:slots.aT,idx:g.index};
+    for(const [k,a] of Object.entries(keys)){
+      assert.equal(f.D[k],a.array);
+      const original=a.array.slice();
+      await d.fold(a,a.array);
+      const s=d.slim.get(a);assert(s?.packed,k);
+      s.ref={deref(){}};
+      assert(!Object.getOwnPropertyDescriptor(f.D,k).value,"raw kit alias "+k);
+      assert.deepEqual(f.D[k],original);
+    }
+    d.lost(true);
+    const mesh=arm();
+    const tex=d.slim.get(slots.aT),read=tex.read;
+    let uvReads=0;
+    tex.read=()=>{uvReads++;return read();};
+    assert(K.geometry(f,"sort-gen",0)?.index.count);
+    assert.equal(uvReads,0,"a rigid part does not need the stretch coordinates");
+    tex.read=read;
+    assert.deepEqual(mesh.index.array,ref.index.array);
+    for(const k in ref.attributes)assert.deepEqual(mesh.attributes[k].array,ref.attributes[k].array);
+    assert(Object.values(keys).every(a=>d.slim.has(a)));
+    d.lost(false);
+    const room=K.family(bytes,{low:()=>true});
+    assert.equal(Object.getOwnPropertyDescriptor(room.D,"P").value,room.geo.attributes.position.array);
+  }
   d.offline();
   const privateRoad=attr();d.uploaded(privateRoad);offer(privateRoad,invalid);
   assert(!d.slim.has(privateRoad),"do not discard the only copy when storage is unavailable");
