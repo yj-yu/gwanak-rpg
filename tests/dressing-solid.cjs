@@ -38,6 +38,31 @@ const specs=[
   assert(t.pack().n.slice(-9).every(n=>n===0));
   assert.deepEqual(t.d.slice(-9),[0,0,-1,0,0,-1,0,0,-1]);
 }
+// Compare the final culling sphere, including empty and one-point cells.
+function checkBounds(g){
+  const sphere=g.boundingSphere.clone();
+  g.computeBoundingSphere();
+  assert.deepEqual(sphere,g.boundingSphere);
+}
+{
+  const part=new Bag();
+  for(let i=0;i<4096;i++){
+    const x=100*Math.sin(i*1.31),y=i/71,z=-800+19*Math.cos(i*.35);
+    part.tri([x,y,z],[x+1,y-3,z],[x-.9,y,z-.7],0xffffff);
+  }
+  const s={chunks:[part.pack()]};
+  const attr=T.BufferAttribute.prototype,get=attr.getX;
+  let reads=0;
+  try{
+    attr.getX=function(i){reads++;return get.call(this,i);};
+    mergeSolid(s);
+  }finally{attr.getX=get;}
+  checkBounds(s.mesh.geometry);
+  assert.equal(reads,0,"repeated accessor reads for newly assembled positions");
+  const point=new Bag(),v=[-1.7,3.8,628.75];
+  point.tri(v,v,v,0x445566);
+  const p={chunks:[point.pack()]};mergeSolid(p);checkBounds(p.mesh.geometry);
+}
 const ref=[];
 function add(i){
   const bag=new Bag(),x=i*1.1;
@@ -65,7 +90,7 @@ function check(...hidden){
   if(old)old.addEventListener("dispose",()=>disposals++);
   mergeSolid(s);
   assert.equal(disposals,merges++);
-  const g=s.mesh.geometry;
+  const g=s.mesh.geometry;checkBounds(g);
   const order=[];
   let v=0;
   for(let i=0;i<ref.length;i++)if(!hidden.includes(i)){
@@ -107,6 +132,7 @@ check();
     cell.chunks[0].gone=hidden;
     mergeSolid(cell);
     const g=cell.mesh.geometry,n=hidden?32771:65539;
+    checkBounds(g);
     assert.equal(g.index.array.BYTES_PER_ELEMENT,hidden?2:4);
     assert.equal(g.index.array.at(-1),n-1);
     assert.equal(g.attributes.position.count,n);

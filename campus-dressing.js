@@ -342,6 +342,28 @@ const frame=(x,y,z,yaw)=>({x,y,z,c:Math.cos(yaw*Math.PI/180),s:Math.sin(yaw*Math
 function addSolid(x,z,bag,b){if(!bag.p.length)return;const k=Math.floor(x/SC)+","+Math.floor(z/SC);let s=solid.get(k);if(!s)solid.set(k,s={x:(Math.floor(x/SC)+.5)*SC,z:(Math.floor(z/SC)+.5)*SC,chunks:[],mesh:null,dirty:0});s.chunks.push(bag.pack(b));s.dirty=performance.now();cnt("solidTris",bag.size);}
 // 화면용 속성 배열과 각 조각이 같은 저장 공간을 쓴다. 숨긴 옥상은
 // 이전 셀 전체가 남지 않도록 다음 조립 때 제 부분만 따로 보관한다.
+// Fresh packed xyz values have neither morph targets nor normalization.
+// Match Three's box midpoint and farthest vertex without reading the same
+// components through BufferAttribute for every vertex twice.
+function cellBounds(g){
+  const v=g.attributes.position.array,ball=new T.Sphere();
+  if(!v.length){ball.radius=0;g.boundingSphere=ball;return;}
+  let x0=v[0],x1=x0,y0=v[1],y1=y0,z0=v[2],z1=z0;
+  for(let i=3;i<v.length;i+=3){
+    const x=v[i],y=v[i+1],z=v[i+2];
+    if(x<x0)x0=x;else if(x>x1)x1=x;
+    if(y<y0)y0=y;else if(y>y1)y1=y;
+    if(z<z0)z0=z;else if(z>z1)z1=z;
+  }
+  const x=(x0+x1)*.5,y=(y0+y1)*.5,z=(z0+z1)*.5;
+  let r=0;
+  for(let i=0;i<v.length;i+=3){
+    const a=v[i]-x,b=v[i+1]-y,c=v[i+2]-z;
+    r=Math.max(r,a*a+b*b+c*c);
+  }
+  if(!Number.isFinite(r)){g.computeBoundingSphere();return;}
+  ball.center.set(x,y,z);ball.radius=Math.sqrt(r);g.boundingSphere=ball;
+}
 const solidFields=[["p","position"],["n","normal"],["c","color"],["d","aD"]];
 function solidIndex(parts,ix){
   let i=0,v=0;
@@ -404,7 +426,7 @@ function mergeSolid(s){
   g.setAttribute("position",new T.BufferAttribute(cat("p",Float32Array),3));
   g.setAttribute("normal",new T.BufferAttribute(cat("n",Int8Array),3,true));
   g.setAttribute("color",new T.BufferAttribute(cat("c",Uint8Array),3,true));
-  g.setAttribute("aD",new T.BufferAttribute(cat("d",Float32Array),3));g.computeBoundingSphere();
+  g.setAttribute("aD",new T.BufferAttribute(cat("d",Float32Array),3));cellBounds(g);
   const hold=window.MemDiet?.staticSource;
   if(hold&&n)for(const [k,name] of solidFields){
     const h=hold(g.attributes[name]);if(!h)continue;
