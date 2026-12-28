@@ -437,16 +437,32 @@ function placeItem(z,P,kind,n,mode){const it=ITEM[kind];if(!it)return 0;let got=
   for(let i=got;i<n;i++){let s=null;for(const m of order){s=take(P[m],it.r,{bpad:it.bp,allowPath:mode==="door",allowWalk:mode==="door",door:mode==="door"});if(s)break;}if(!s)break;
     const y=groundY(s.x,s.z);lay(z,kind,s.x,y,s.z,s.yaw,got);got++;(API.spots[kind]=API.spots[kind]||[]).push([+s.x.toFixed(1),+s.z.toFixed(1),+s.yaw.toFixed(2)]);}
   z.n[kind]=(z.n[kind]||0)+got;return got;}
-function lamps(z,P){if(!z.lamp)return 0;const geo=proto("lamp_"+z.lamp,G_["lamp_"+z.lamp]),g=GLOW[z.lamp];let n=0,last=[];const max=Math.round((LOW?14:26));
-  const cand=P.path.filter(s=>!s.used).slice();cand.sort((a,b)=>a.px-b.px||a.pz-b.pz);
-  for(const s of shuffle(cand,mkR(z.id+"L"))){if(n>=max)break;if(last.some(q=>Math.hypot(q[0]-s.x,q[1]-s.z)<20))continue;if(!ok(s.x,s.z,0.3,{bpad:0.5,tries:1}))continue;
-    // A path-side light needs a level footing on the shoulder, including beside terraced roads.
-    const y=groundY(s.x,s.z);
-    const feet=[[.16,.16],[.16,-.16],[-.16,.16],[-.16,-.16]]
-      .map(([dx,dz])=>groundY(s.x+dx,s.z+dz));
-    if(Math.max(...feet)-Math.min(...feet)>.12)continue;
-    claim(s.x,s.z,0.3);bake(z.st,geo,s.x,y,s.z,s.yaw);const q=lw(s.x,y,s.z,s.yaw,g[0],g[1],g[2]);z.glow.push(q);last.push([s.x,s.z]);n++;}
-  z.n.lamp=n;return n;}
+function lamps(z,P){
+  if(!z.lamp)return 0;
+  const geo=proto("lamp_"+z.lamp,G_["lamp_"+z.lamp]),g=GLOW[z.lamp];
+  const last=[],max=LOW?14:26,opt={bpad:.5};
+  const cand=P.path.filter(s=>!s.used);cand.sort((a,b)=>a.px-b.px||a.pz-b.pz);
+  shuffle(cand,mkR(z.id+"L"));
+  // Fill gaps within 1 m along the path only if the usual samples run out.
+  for(const step of [0,1,-1])pick:for(const s of cand){
+    if(last.length>=max)break;
+    const x=s.x+step*s.t,v=s.z+step*s.tt;
+    for(const p of last)if((p[0]-x)**2+(p[1]-v)**2<400)continue pick;
+    if(!ok(x,v,.3,opt)||R?.nearAsphalt?.(x,v))continue;
+    // The rotated 26 cm base reaches 18.4 cm. Check every touched cell.
+    const y=groundY(x,v);
+    let lo=y,hi=y;
+    for(let i=0;i<4;i++){
+      const a=x+(i&1 ? .19:-.19),b=v+(i&2 ? .19:-.19);
+      if(R&&(R.isRoad(a,b)||R.isCrosswalk(a,b)||R.isSidewalk(a,b)))continue pick;
+      const h=groundY(a,b);lo=Math.min(lo,h);hi=Math.max(hi,h);
+      if(hi-lo>.12)continue pick;
+    }
+    claim(x,v,.3);bake(z.st,geo,x,y,v,s.yaw);
+    z.glow.push(lw(x,y,v,s.yaw,g[0],g[1],g[2]));last.push([x,v]);
+  }
+  return z.n.lamp=last.length;
+}
 function mkR(seed){let s=0;for(const ch of String(seed))s=(s*31+ch.charCodeAt(0))%2147483647;s=s||7;return ()=>{s=(s*16807)%2147483647;return (s-1)/2147483646;};}
 
 /* ───────── 짓기 ───────── */
