@@ -296,8 +296,11 @@ const G_={
    for(const x of [-0.3,0.3])for(const z of [-0.26,0,0.26])p.push(cyl("#111",x,0.1,z,0.1,0.08,0,0,Math.PI/2));p.push(cyl("#888",-0.18,1.0,-0.28,0.012,0.8),box("#ff6b1a",-0.12,1.32,-0.28,0.12,0.1,0.01));return merge(p);},
  drone:()=>{const p=[box(DARK,0,0,0,0.34,0.1,0.34),box("#e5e7ea",0,0.06,0,0.22,0.04,0.22),box(DARK,0,0,0,0.9,0.04,0.05,0,Math.PI/4),box(DARK,0,0,0,0.9,0.04,0.05,0,-Math.PI/4)];
    for(const [x,z] of [[0.32,0.32],[-0.32,0.32],[0.32,-0.32],[-0.32,-0.32]])p.push(cyl("#cfd5db",x,0.05,z,0.17,0.01),cyl("#111",x,0.03,z,0.04,0.05));p.push(box("#e74c3c",0.1,-0.03,0.18,0.04,0.03,0.03),box("#2ecc71",-0.1,-0.03,0.18,0.04,0.03,0.03),box("#111",0,-0.09,0.12,0.08,0.07,0.08));return merge(p);},
- crates:()=>{const p=[box("#2b2e33",0,0.35,0,1.0,0.7,0.6),box("#b5bcc4",0,0.35,0.305,1.02,0.06,0.02),box("#b5bcc4",-0.5,0.35,0,0.03,0.72,0.62),box("#b5bcc4",0.5,0.35,0,0.03,0.72,0.62),box("#2b2e33",0.05,0.92,0,0.8,0.44,0.5,0,0.2),box("#f1c40f",0.05,0.92,0.255,0.3,0.08,0.01,0,0.2)];
-   p.push(box("#a9824f",-0.95,0.32,0.15,0.66,0.64,0.66),box("#7d5c36",-0.95,0.32,0.485,0.66,0.08,0.01),box("#7d5c36",-0.95,0.5,0.485,0.66,0.06,0.01),box("#7d5c36",-0.95,0.14,0.485,0.66,0.06,0.01));return merge(p);},
+ crates:()=>{const p=[box("#2b2e33",0,0.35,0,1.0,0.7,0.6),box("#b5bcc4",0,0.35,0.305,1.02,0.06,0.02),box("#b5bcc4",-0.5,0.35,0,0.03,0.72,0.62),box("#b5bcc4",0.5,0.35,0,0.03,0.72,0.62),box("#2b2e33",0.05,0.92,0,0.8,0.44,0.5,0,0.2),box("#f1c40f",0.05,0.92,0.255,0.3,0.08,0.01,0,0.2),
+   box("#505457",0,-.02,0,1.07,.04,.67)];return merge(p).translate(0,.04,0);},
+ woodCrate:()=>merge([box("#a9824f",0,.32,0,.66,.64,.66),box("#7d5c36",0,.32,.335,.66,.08,.01),
+   box("#7d5c36",0,.5,.335,.66,.06,.01),box("#7d5c36",0,.14,.335,.66,.06,.01),
+   box("#544631",0,-.02,0,.7,.04,.7)]).translate(0,.04,0),
  solar:()=>{const p=[],tilt=Math.tan(.55),front=1-.2*tilt,rear=1.45+.15*tilt;
    for(let c=-1;c<=1;c++){const x=c*1.08;p.push(box("#9aa3ad",x,front/2,.55,.06,front,.06),box("#9aa3ad",x,rear/2,-.55,.06,rear,.06));
    for(let r=0;r<2;r++){const zz=0.35-r*0.75,yy=1.0+r*0.45;p.push(box("#1f3a68",x,yy,zz,1.0,0.04,0.72,0.55),box("#c9d6e8",x,yy+0.025,zz,0.02,0.01,0.7,0.55),box("#c9d6e8",x,yy+0.025,zz,0.98,0.01,0.02,0.55));}}
@@ -434,7 +437,13 @@ const ITEM={// r 반경, bp 건물 거리, w 작은 소품 층(sm), f(z,x,y,zz,y
    const top=terrace(z,x,y+.06,zz,yaw,solar?1.3:1.2,solar?2.2:2,.06,"#55595e")+.06;
    bake(z.st,proto(k,G_[k]),x,top-(solar?.05:.11),zz,yaw);}},
  solar:{r:2.5,f:(z,x,y,zz,yaw)=>bake(z.st,proto("solar",G_.solar),x,y,zz,yaw).foot=groundRange(x,y,zz,yaw,1.925,.58)[0]},
- crates:{r:1.15,sm:1,f:(z,x,y,zz,yaw)=>bake(z.sm,proto("crates",G_.crates),x,y,zz,yaw)},
+ crates:{r:1.15,sm:1,f:(z,x,y,zz,yaw)=>{
+   // Each stack sits on its own level support, in the same small-prop mesh.
+   const [u,,v]=lw(x,y,zz,yaw,-.95,0,.15);
+   const [lo,hi]=groundRange(x,y,zz,yaw,.535,.335);
+   const [a,b]=groundRange(u,groundY(u,v),v,yaw,.35,.35);
+   bake(z.sm,proto("crates",G_.crates),x,hi-.025,zz,yaw).foot=lo;
+   bake(z.sm,proto("woodCrate",G_.woodCrate),u,b-.025,v,yaw).foot=a;}},
  dronePad:{r:1.4,f:(z,x,y,zz,yaw)=>{
    const [lo,hi]=groundRange(x,y,zz,yaw,1.3,0,16),base=Math.max(y,hi-.05);
    bake(z.st,proto("dronePad",G_.dronePad),x,base,zz,yaw).foot=lo;

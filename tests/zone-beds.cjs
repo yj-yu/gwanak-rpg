@@ -6,7 +6,7 @@ const read=f=>fs.readFileSync(require.resolve("../"+f),"utf8");
 const src=read("zone-assets.js"),lib=read("assets.js");
 const build=Function("THREE","groundY",`
   ${lib.slice(lib.indexOf("const T=THREE;"),lib.indexOf("\n",lib.indexOf("const cyl=")))}
-  ${src.slice(src.indexOf("const M4=new T.Matrix4()"),src.indexOf("const lw="))}
+  ${src.slice(src.indexOf("const M4=new T.Matrix4()"),src.indexOf("/* 글씨 아틀라스"))}
   const API={},labels=[],drawBanner=()=>0,C_BOOTH=()=>0,C_SMALL=()=>0;
   const quad=(z,c,x,y,v,yaw,u,b)=>labels.push(y+b);
   ${src.slice(src.indexOf("const ICO0="),src.indexOf("\n",src.indexOf("const TOR=")))}
@@ -64,6 +64,30 @@ for(const slope of [0,.17,-.18]){
     }
     assert(feet>0&&top>0);
     if(kind==="solar")assert.equal(top,6*18,"all six post tops");
+    g.dispose();
+  }
+  for(const yaw of [0,.33,1.27,-1.71]){
+    const {list,g}=make("crates",5,-7,yaw),p=g.attributes.position;
+    let start=0;
+    for(const row of list){
+      const src=row.geo.attributes.position;
+      let feet=0;
+      for(let i=0;i<src.count;i++){
+        const j=start+i,y=p.getY(j),ground=h(p.getX(j),p.getZ(j));
+        if(src.getY(i)<.001){assert(y<ground-.005,"floating crate corner");feet++;}
+        else{
+          assert(y>ground+.01,"crate buried in slope");
+          assert(Math.abs(y-row.y-src.getY(i))<.00002,"level freight");
+        }
+      }
+      assert(feet>0);
+      start+=src.count;
+    }
+    assert.equal(start,p.count);
+    assert.equal(list.length,2,"independent supports for the two stacks");
+    const [a,b]=list;
+    assert(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)-Math.hypot(.95,.15))<1e-6);
+    if(slope)assert(Math.abs(a.y-b.y)>.005,"separate elevations");
     g.dispose();
   }
   for(const kind of ["bed","roundBed"]){
