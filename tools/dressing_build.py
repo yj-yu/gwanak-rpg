@@ -135,7 +135,7 @@ def check(J,size):
     keep('walks',lambda w:w['t'] in WK and poly(w['p'],2) and .8<=w.get('w',2.5)<=30,none)
     def support(v,p):
         if v=='pads':
-            return p[0] in ('sign-bldg','board-big','bench-back') and p[4].get('s',1)==1
+            return p[0] in ('sign-bldg','board-big','bench-back','board-long') and p[4].get('s',1)==1
         # Lowered sidewalk height above ground, in whole centimetres.
         return v in ('road','curb','ground') or type(v) is int and 5<=v<=20
     def part(p):return isinstance(p,list) and 4<=len(p)<=5 and p[0] in PARTS and num(*p[1:4]) and (len(p)<5 or isinstance(p[4],dict) and col(p[4].get('c')) and num(p[4].get('s',1)) and

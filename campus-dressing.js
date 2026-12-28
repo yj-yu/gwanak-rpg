@@ -526,17 +526,19 @@ function standBase(id,x,y,z,yaw,k){
   if(bay)support(0,-2.155,3.11,3.25,-.39);
   addSolid(x,z,bag);
 }
-// 경사에 선 물건은 양쪽 다리 밑에만 짧은 돌 받침을 댄다. yard.py의 기둥 중심과 바닥 폭(기본 크기)을 따른다.
+// 경사 위의 다리마다 돌 받침을 댄다. yard.py와 street_more.py의 기둥 중심과 바닥 폭을 따른다.
 function postPads(id,x,z,yaw){
-  const [leg,w,d,mid]=id==="board-big"?[1,.17,1.04,-.04]:id==="bench-back"?[.65,.18,.70,0]:[.7,.24,.24,0];
+  const long=id==="board-long";
+  const [leg,w,d,mid]=long?[2.39,.22,.22,0]:id==="board-big"?[1,.17,1.04,-.04]:id==="bench-back"?[.65,.18,.70,0]:[.7,.24,.24,0];
+  const legs=long?[-leg,0,leg]:[-leg,leg];
   const f={x,y:0,z,c:Math.cos(yaw),s:-Math.sin(yaw)},bag=new Bag();
   let lo=Infinity,hi=-Infinity;
-  for(const side of [-leg,leg])for(const dx of [-w/2,0,w/2])for(const dz of [-d/2,0,d/2]){
+  for(const side of legs)for(const dx of [-w/2,0,w/2])for(const dz of [-d/2,0,d/2]){
     const u=side+dx,v=mid+dz,h=R.groundHeight(x+u*f.c-v*f.s,z+u*f.s+v*f.c);
     lo=Math.min(lo,h);hi=Math.max(hi,h);
   }
   const top=hi+.008,bottom=lo-.03;
-  for(const side of [-leg,leg])bag.box(f,side,bottom,mid,w,top-bottom,d,"#afa99e");
+  for(const side of legs)bag.box(f,side,bottom,mid,w,top-bottom,d,"#afa99e");
   addSolid(x,z,bag);
   return top;
 }

@@ -174,6 +174,7 @@ function box(f,id){
   // than the lamp base even where the one-metre mask shows open ground.
   check("z15","street","lamp-6m",2);
   check("z15","yard","board-mid",1);
+  check("z09","street-more","board-long",1);
   // The first scooter of a row can sit on asphalt even when its centre is clear.
   // Use the game's spacing and jitter for each pair of wheels.
   const yard=fs.readFileSync(require.resolve("../kit-yard.js"),"utf8");
@@ -202,27 +203,29 @@ function box(f,id){
   // the final batch insert, so the chosen ground and sign offsets are real.
   const script=fs.readFileSync(require.resolve("../campus-dressing.js"),"utf8");
   const fixtures=[],bins=new Map(),cell=(x,z)=>x*4096+z,scale=8;
-  // Read the two caps from the actual packed solids in the local frame
+  // Read the footing caps from the actual packed solids in the local frame
   // of the board or seat. The support points include each load-bearing edge.
   const Bag=new Function("_c",script.slice(script.indexOf("class Bag{"),script.indexOf("const frame="))+";return Bag;")(new w.THREE.Color());
   const pads=new Map();
   function addSolid(x,z,bag){pads.set(x+","+z,bag.pack());}
   function padTop({p,n},id,x,z,yaw){
-    const c=Math.cos(yaw),s=Math.sin(yaw),tops=[[],[]];
-    const [leg,half,z0,z1]=id==="bench-back"?[.65,.036,-.295,.291]:id==="board-big"?[1,.03,-.50,.42]:[.70,.08,-.08,.08];
+    const long=id==="board-long";
+    const c=Math.cos(yaw),s=Math.sin(yaw),tops=long?[[],[],[]]:[[],[]];
+    const [leg,half,z0,z1]=long?[2.39,.085,-.085,.085]:id==="bench-back"?[.65,.036,-.295,.291]:id==="board-big"?[1,.03,-.50,.42]:[.70,.08,-.08,.08];
     const top=Math.max(...p.filter((_,i)=>i%3===1)),bottom=Math.min(...p.filter((_,i)=>i%3===1));
     for(let i=0;i<p.length;i+=3)if(n[i+1]>100){
       const X=p[i],Z=p[i+2],u=(X-x)*c-(Z-z)*s,v=(X-x)*s+(Z-z)*c;
-      tops[+(u>0)].push([Math.abs(u),v]);
+      const centre=long&&Math.abs(u)<1;
+      tops[centre?2:+(u>0)].push([centre?u:Math.abs(u)-leg,v]);
       assert.equal(p[i+1],top);
       const ground=R.groundHeight(X,Z);
-      assert(ground>bottom&&top>=ground-.001&&top-ground<.19,id+" unsupported foot at "+X+","+Z);
+      assert(ground>bottom&&top>=ground-.001&&top-ground<(long ? .60 : .19),id+" unsupported foot at "+X+","+Z);
       assert(!R.isRoad(X,Z)&&!R.isSidewalk(X,Z)&&!R.isParkingApron(X,Z)&&!R.isCrosswalk(X,Z)&&!w.__g.buildingAt(X,Z,.1));
     }
     for(const side of tops){
       assert.equal(side.length,4);
       const U=side.map(q=>q[0]),V=side.map(q=>q[1]);
-      assert(Math.min(...U)<leg-half&&Math.max(...U)>leg+half&&Math.min(...V)<z0&&Math.max(...V)>z1,id+" short cap");
+      assert(Math.min(...U)<-half&&Math.max(...U)>half&&Math.min(...V)<z0&&Math.max(...V)>z1,id+" short cap");
     }
     return top;
   }
@@ -234,7 +237,7 @@ function box(f,id){
     const supports=pads.get(x+","+z);
     if(supports){
       const top=padTop(supports,id,x,z,o.yaw);
-      assert(Math.abs(base-top)<.0001,id+" detached from the two caps");
+      assert(Math.abs(base-top)<.0001,id+" detached from the caps");
       v.floor=Math.max(v.floor,top);
     }else if(id==="sign-bldg"){
       // Both 16 cm footplates need support, including the actual yaw jitter.
@@ -246,6 +249,18 @@ function box(f,id){
         if(R.isRoad(X,Z)||R.isSidewalk(X,Z)||R.isCrosswalk(X,Z)||R.isParkingApron(X,Z)||w.__g.buildingAt(X,Z,.08))blocked=true;
       }
       if(blocked||!(gap<.03))errors.push(id+" "+x+","+z+" footing "+gap.toFixed(3)+" blocked "+blocked);
+    }
+    if(id==="board-long"){
+      assert(supports,"the three posts need support between the two service roads");
+      const c=Math.cos(o.yaw),s=Math.sin(o.yaw);
+      // The eave and both ends follow the small yaw variation of the actual model.
+      const points=[];
+      for(let i=-25;i<=25;i++)for(const v of [-.391,0,.370]){
+        const u=2.502*i/25,X=x+c*u+s*v,Z=z-s*u+c*v;
+        assert(!R.isRoad(X,Z)&&!R.isSidewalk(X,Z)&&!R.isCrosswalk(X,Z)&&!R.isParkingApron(X,Z)&&!w.__g.buildingAt(X,Z,.25));
+        points.push([X,Z]);
+      }
+      list.push({key:"z09 board eave",x,z,points,eave:true});
     }
     if(id==="stop-timber"){
       // The foundation extends from -0.43 to +0.03. Include the small yaw
@@ -277,7 +292,7 @@ function box(f,id){
     const data=read(zone.id),src=read("src/"+zone.id);
     for(const [family,group] of Object.entries(data.kit||{})){
       for(const [id,list] of Object.entries(group)){
-        const checked=zone.id==="z14"&&id==="stop-timber"||zone.id==="z12"&&id==="bollard-steel"||zone.id==="z15"&&(id==="board-mid"||id==="lamp-6m")||/^(delineator|guard-bear|trench-1m|plinth|gate-box|gate-arm|sign-post|sign-back|sign-nopark|sign-noentry|lamp-bell|guide-big|lamp-twin|mirror|chevron)$/.test(id);
+        const checked=zone.id==="z09"&&id==="board-long"||zone.id==="z14"&&id==="stop-timber"||zone.id==="z12"&&id==="bollard-steel"||zone.id==="z15"&&(id==="board-mid"||id==="lamp-6m")||/^(delineator|guard-bear|trench-1m|plinth|gate-box|gate-arm|sign-post|sign-back|sign-nopark|sign-noentry|lamp-bell|guide-big|lamp-twin|mirror|chevron)$/.test(id);
         const rows=checked?list:list.filter(([X,Z,,,,foot])=>foot||
           id==="sign-bldg"&&(zone.id==="z07"&&Z>1550&&Z<1800||zone.id==="z08"&&Z>2950&&Z<3150));
         if(!rows.length)continue;
@@ -293,7 +308,8 @@ function box(f,id){
   }
   assert.equal(fixtures.filter(o=>o.id==="stop-timber").length,1);
   assert.equal(fixtures.filter(o=>o.id==="sign-bldg").length,4);
-  assert.equal(pads.size,4,"pairs of sloped footings");
+  assert.equal(fixtures.filter(o=>o.id==="board-long").length,1);
+  assert.equal(pads.size,5,"sloped footings");
   const verge=fixtures.filter(o=>o.z>100&&o.z<115&&o.x>600&&o.x<615&&(o.id==="board-mid"||o.id==="lamp-6m"));
   assert.equal(verge.length,2);
   assert(Math.abs(Math.hypot(verge[0].x-verge[1].x,verge[0].z-verge[1].z)-Math.hypot(.6,1.3))<1e-6);
@@ -324,7 +340,7 @@ function box(f,id){
       }
       for(const o of list){
         if((o.hit&&!walk)||o.x<lx||o.x>hx||o.z<lz||o.z>hz)continue;
-        if(walk){
+        if(walk&&!o.eave){
           if(!o.seat)continue;
           const s=((o.x-x)*V-(o.z-z)*U)/det,t=((o.z-z)*u-(o.x-x)*v)/det;
           if(s>=0&&t>=0&&s+t<=1)o.floor=Math.max(o.floor,(1-s-t)*p.getY(a)+s*p.getY(b)+t*p.getY(c));
@@ -332,7 +348,7 @@ function box(f,id){
         }
         for(const [X,Z] of o.points){
           const s=((X-x)*V-(Z-z)*U)/det,t=((Z-z)*u-(X-x)*v)/det;
-          if(s>=0&&t>=0&&s+t<=1){o.hit=true;errors.push(o.key+" on asphalt");break;}
+          if(s>=0&&t>=0&&s+t<=1){o.hit=true;errors.push(o.key+(walk?" on sidewalk":" on asphalt"));break;}
         }
       }
     }
