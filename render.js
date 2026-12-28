@@ -452,7 +452,13 @@ function grassMask(){const D=G.D,bd=D.bounds||[-1150,-1110,975,1830];const RM=10
   for(const b of D.b)poly(b.p);
   const RW={trunk:12,trunk_link:8,primary:11,primary_link:7,secondary:10,secondary_link:7,tertiary:9,residential:7,living_street:6,unclassified:6,service:5,pedestrian:5,footway:2.6,path:2.2,track:3,cycleway:2.4,steps:3,construction:4};
   g.strokeStyle="#000";g.lineCap="round";for(const [i,r] of D.r.entries()){if(r.tu)continue;g.lineWidth=((window.CampusWalkways?.width(r,i)||RW[r.t]||3)+1.2)*k;g.beginPath();(r.displayPath||r.p).forEach((q,i)=>i?g.lineTo(X(q[0]),Z(q[1])):g.moveTo(X(q[0]),Z(q[1])));g.stroke();}
-  const data=g.getImageData(0,0,RM,H).data;c.width=c.height=0;return (x,z)=>{const i=Math.floor(Z(z)),j=Math.floor(X(x));if(i<0||j<0||i>=H||j>=RM)return 0;return data[(i*RM+j)*4]/255;};}
+  // 풀의 밀도는 빨간 채널만 쓴다. 전체 RGBA 사본을 남기지 않는다.
+  const data=new Uint8Array(RM*H);
+  try{for(let y=0;y<H;y+=256){
+    const p=g.getImageData(0,y,RM,Math.min(256,H-y)).data;
+    for(let i=0,j=y*RM;i<p.length;i+=4)data[j++]=p[i];
+  }}finally{c.width=c.height=0;}
+  return (x,z)=>{const i=Math.floor(Z(z)),j=Math.floor(X(x));if(i<0||j<0||i>=H||j>=RM)return 0;return data[i*RM+j]/255;};}
 function grassGeo(){const pos=[],col=[],nrm=[];const base=new T.Color("#667048"),tip=new T.Color("#a0ad74");let s=7;const r=()=>{s=(s*16807)%2147483647;return s/2147483647;};
   for(let i=0;i<9;i++){const a=r()*Math.PI*2,rad=r()*0.32,h=0.16+r()*0.21,w=0.012+r()*0.013,lean=(r()-0.5)*0.20;const cx=Math.cos(a)*rad,cz=Math.sin(a)*rad,ra=r()*Math.PI;const dx=Math.cos(ra)*w,dz=Math.sin(ra)*w;
     pos.push(cx-dx,0,cz-dz, cx+dx,0,cz+dz, cx+Math.cos(a)*lean,h,cz+Math.sin(a)*lean);for(let j=0;j<3;j++){nrm.push(0,1,0);}const b=base,t=tip;col.push(b.r,b.g,b.b,b.r,b.g,b.b,t.r,t.g,t.b);}
