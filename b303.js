@@ -750,9 +750,10 @@ function* clearSite(){if(!G||!API.ready)return;const C=[];const add=(P,ymax)=>C.
     yield;
     o.updateMatrixWorld();
     if(o.isInstancedMesh){
-      const matrices=o.instanceMatrix.array;
       let dirty=false;
       for(let start=0;start<o.count;start+=256){
+        // A slice only borrows the current data. setMatrixAt wakes actual edits.
+        const a=o.instanceMatrix,matrices=window.MemDiet?.batchView?.(a)??a.array;
         for(let i=start,end=Math.min(o.count,start+256);i<end;i++){
           const k=i*16;
           if(matrices[k]===0&&matrices[k+5]===0)continue;
