@@ -254,6 +254,8 @@ class ChangedRows{
 }
 // list() writes all selected ids into the pass texture before returning.
 let viewIds,viewSlots;
+// Only intersecting frustum planes need a second test per instance.
+const clipPlanes=new Uint8Array(6);
 // World parts are read again for standalone meshes (bikes, gate arms).
 // Keep the raw source until an identical, CPU-readable backup takes over.
 // Room stages retain their own shared cache.
@@ -372,15 +374,22 @@ class Family{
     let ids=viewIds??=new Uint32Array(256),sl=viewSlots??=new Uint16Array(256),n=0;const B=this.ball,LM=this.lim,PT=this.part,ON=this.on,parts=this.parts;
     for(const c of this.cells.values()){
       const dx=Math.max(c.lo[0]-ex,0,ex-c.hi[0]),dy=Math.max(c.lo[1]-ey,0,ey-c.hi[1]),dz=Math.max(c.lo[2]-ez,0,ez-c.hi[2]);if(dx*dx+dy*dy+dz*dz>c.end*c.end*E2)continue;
-      let inside=true,out=false;
+      let cuts=0,out=false;
       for(let j=0;j<24;j+=4){const A=_p[j],Bb=_p[j+1],C=_p[j+2],D=_p[j+3];
         if(A*(A>0?c.hi[0]:c.lo[0])+Bb*(Bb>0?c.hi[1]:c.lo[1])+C*(C>0?c.hi[2]:c.lo[2])+D<-pad){out=true;break;}
-        if(A*(A>0?c.lo[0]:c.hi[0])+Bb*(Bb>0?c.lo[1]:c.hi[1])+C*(C>0?c.lo[2]:c.hi[2])+D<0)inside=false;}
+        if(A*(A>0?c.lo[0]:c.hi[0])+Bb*(Bb>0?c.lo[1]:c.hi[1])+C*(C>0?c.lo[2]:c.hi[2])+D<0)clipPlanes[cuts++]=j;}
       if(out)continue;
       const I=c.ids;if(n+I.length>ids.length){const m=Math.max(ids.length*2,n+I.length);const a=new Uint32Array(m),b=new Uint16Array(m);a.set(ids);b.set(sl);ids=viewIds=a;sl=viewSlots=b;}
       for(let h=0;h<I.length;h++){
         const i=I[h];if(!ON[i])continue;const b=i*4,x=B[b],y=B[b+1],z=B[b+2],R=B[b+3];
-        if(!inside){let hid=false;for(let j=0;j<24;j+=4)if(_p[j]*x+_p[j+1]*y+_p[j+2]*z+_p[j+3]<-R-pad){hid=true;break;}if(hid)continue;}
+        if(cuts){
+          let hid=false;
+          for(let t=0;t<cuts;t++){
+            const j=clipPlanes[t];
+            if(_p[j]*x+_p[j+1]*y+_p[j+2]*z+_p[j+3]<-R-pad){hid=true;break;}
+          }
+          if(hid)continue;
+        }
         const ddx=x-ex,ddy=y-ey,ddz=z-ez,d2=ddx*ddx+ddy*ddy+ddz*ddz,l=i*3;if(d2>LM[l+2]*LM[l+2]*E2)continue;
         const p=PT[i],P=parts[p],last=P.lods.length-1;let lod;
         if(shadow){if(!P.cast||R<.10)continue;if(R<.35&&d2>900)continue;lod=d2<LM[l]*LM[l]*.5?1:2;}

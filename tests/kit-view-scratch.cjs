@@ -6,15 +6,20 @@ const assert=require("node:assert/strict"),T=require("../three.min.js"),z=requir
 const code=fs.readFileSync(require.resolve("../kit.js"),"utf8");
 const gl={getExtension:()=>null,isContextLost:()=>false},renderer={getContext:()=>gl,properties:{get:()=>({})}};
 const w={THREE:T},noop=()=>{},c=new T.PerspectiveCamera(67,1,.1,250);
-let recording=false,bytes=0;
+let recording=false,bytes=0,planeReads=0;
+function tracedPlanes(n){
+  const v=new Float64Array(n);
+  if(n!==24)return v;
+  return new Proxy(v,{get(a,k){if(recording)planeReads++;return a[k];}});
+}
 const trace=A=>class extends A{constructor(...a){super(...a);if(recording)bytes+=this.byteLength;}};
 const fetch=async url=>{
   const file=new URL(url).pathname.split("/").pop();
   const b=z.gunzipSync(fs.readFileSync(__dirname+"/../kit/"+file));
   return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};
 };
-Function("window","location","document","performance","setTimeout","setInterval","addEventListener","fetch","Uint32Array","Uint16Array",code)(
-  w,{href:"https://local.invalid/",search:""},{},performance,noop,noop,noop,fetch,trace(Uint32Array),trace(Uint16Array));
+Function("window","location","document","performance","setTimeout","setInterval","addEventListener","fetch","Uint32Array","Uint16Array","Float64Array",code)(
+  w,{href:"https://local.invalid/",search:""},{},performance,noop,noop,noop,fetch,trace(Uint32Array),trace(Uint16Array),tracedPlanes);
 function draw(f,o){
   recording=true;
   f.list(renderer,c,o,o===f.shade);
@@ -62,5 +67,17 @@ function draw(f,o){
     assert.equal(first.length,n);
     console.log("PASS",width,height,first.length,shadow.length);
   }
-  parked.remove();s.dispose();
+  parked.remove();
+  // This cell crosses just one side of the view. The other five planes
+  // already contain the entire cell, including both rows of cars.
+  const row=s.batch("cars");
+  for(let i=0;i<64;i++)row.put("car-mid",i%2?17:5,0,-24,{far:160});
+  assert.equal(f.cells.size,1);
+  planeReads=0;
+  const seen=draw(f,f.main);
+  assert.deepEqual(seen,row.ids.filter((_,i)=>!(i%2)));
+  assert(planeReads>0&&planeReads<=4*(6+64),"retested planes that contained the cell: "+planeReads);
+  c.aspect=2; c.updateProjectionMatrix();
+  assert.deepEqual(draw(f,f.main),row.ids,"wide view accepts the cell");
+  row.remove();s.dispose();
 })().catch(e=>{console.error(e);process.exitCode=1;});
