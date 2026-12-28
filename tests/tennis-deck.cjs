@@ -9,10 +9,11 @@ const assert=require("node:assert/strict");
   const [a,b]=S.overpass.bridge,L=Math.hypot(b[0]-a[0],b[1]-a[1]);
   const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;
   const at=(s,d)=>[a[0]+s*ux-d*uz,a[1]+s*uz+d*ux];
-  const meshes=[],root=R._dbg.root;
+  const meshes=[],walks=[],root=R._dbg.root;
   root.updateWorldMatrix(true,true);
   root.traverse(m=>{
     if(m.name==="roads-asphalt"&&m.isMesh&&!m.isInstancedMesh)meshes.push(m);
+    if(m.name==="roads-sidewalk"&&m.isMesh&&!m.isInstancedMesh)walks.push(m);
   });
   assert(meshes.length);
   const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0),0,8);
@@ -38,4 +39,23 @@ const assert=require("node:assert/strict");
   assert(ground<.06&&drawn<.06,"parking strip sinks towards the court");
   assert(gap<.05,"wheel contact does not match asphalt");
   assert(lower<.01,"court floor moved");
+  // Just beyond the south abutment the west pavement starts again.
+  // Compare its rendered top and the outer parking strip with the centre.
+  let bay=0,edge=0,path=0,seen=0;
+  for(const s of [56.5,57.5,58.25,59.5,60.75,61.5,62.5,63.5,64,65]){
+    const mid=R.groundHeight(...at(s,0));
+    for(const d of [5,5.5,5.75,6.65,7.2,7.65]){
+      const walk=d>6;
+      if(walk&&s<L+.5)continue;
+      const [x,z]=at(s,d);
+      ray.ray.origin.set(x,mid+3,z);
+      const top=ray.intersectObjects(walk?walks:meshes,false)[0]?.point.y;
+      assert(Number.isFinite(top),"missing approach surface "+[s,d]);
+      edge=Math.max(edge,Math.abs(R.groundHeight(x,z)-mid));
+      if(walk){path=Math.max(path,Math.abs(top-mid-.2));seen++;}
+      else bay=Math.max(bay,Math.abs(top-mid-.05));
+    }
+  }
+  console.log("south approach ground, asphalt, walk (mm)",...[edge,bay,path].map(h=>Math.round(h*1000)));
+  assert(seen===18&&edge<.06&&bay<.06&&path<.08,"west pavement dips towards court A");
 })().catch(e=>{console.error(e);process.exitCode=1;});

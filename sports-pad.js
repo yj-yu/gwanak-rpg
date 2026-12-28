@@ -337,13 +337,16 @@ function gradeTerrain(D,pad,sub,margin,blend,levelAt,sparse=false){
     const buffer=Math.hypot(sx,sz);
     // Static weights are reused after roads finish grading the adjacent approaches.
     const weights=new Float32Array(pos.count),drops=pad.dropFraction?new Float32Array(pos.count):null;
+    const south=pad.tennisBridge&&API.overpass.bridge[1];
     for(let k=0;k<pos.count;k++){
       const x=pos.getX(k),z=pos.getZ(k);
       // The parking deck itself will support the courts. Keep lower ground
       // visible below its south and west facades while grading the road entrance.
       const deck=pad.deck;
       const apron=deck?((z-deck.cz)*Math.cos(deck.ang)-(x-deck.cx)*Math.sin(deck.ang)<-deck.W/2+3):true;
-      const t=deck&&!apron?1:Math.max(0,Math.min(1,(pad.edge(x,z)-buffer)/blend));
+      // 남쪽 교대에서 서편 인도가 다시 시작하는 8m는 코트 A 대신 도로의 원래 경사를 따른다.
+      const landing=south&&x>=south[0]-API.overpass.half&&x<=south[0]&&z>=south[1]&&z<=south[1]+8;
+      const t=landing||deck&&!apron?1:Math.max(0,Math.min(1,(pad.edge(x,z)-buffer)/blend));
       weights[k]=Math.max(t*t*(3-2*t),API.overpassKeep(x,z));
       if(drops)drops[k]=pad.dropFraction(x,z);
     }
