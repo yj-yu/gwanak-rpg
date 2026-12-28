@@ -104,6 +104,13 @@ function box(f,id){
   planting("z12",-60.8,1050);
   planting("z14",66,1328.5);
   planting("z07",75.5,414);
+  const east310=read("src/z14");
+  const strip=p=>p.some(([x,z])=>x>30&&x<44&&z>1430&&z<1482);
+  for(const group of [east310.ground.filter(o=>o.t==="soil"),east310.groves]){
+    const {p}=group.find(o=>strip(o.p));
+    checkLine([...p,p[0]],"310 eastern strip",.25);
+  }
+  checkLine(east310.trees.filter(([sp,x,z])=>sp==="cherry"&&x>29&&x<44&&z>=1446&&z<=1470).map(t=>t.slice(1,3)),"310 row",.40);
   check("z12","street-more","lamp-disc",5);
   check("z13","street-more","lamp-bell",4);
   check("z05","yard-green","plinth",2);
