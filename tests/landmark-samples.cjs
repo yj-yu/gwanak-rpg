@@ -1,6 +1,6 @@
 // node tests/landmark-samples.cjs
-// Every split triangle needs its own three corners, but the corners shared
-// by adjoining triangles need just one ground and road lookup per drape.
+// Each split keeps three indices. A shared corner needs just one sample
+// and one copy of its coordinates, normal and UV in the upload.
 "use strict";
 const fs=require("node:fs"),assert=require("node:assert/strict"),T=require("../three.min.js");
 const s=fs.readFileSync(require.resolve("../landmarks.js"),"utf8");
@@ -13,9 +13,12 @@ const points=[[-8,-8],[24,-8],[24,16],[4,16],[4,8],[-8,8]];
 let calls=0,vertices=0;
 function check(poly,lift,flatY){
   ground=road=tex=0;
-  const g=drape(poly,{maxE:1.75,lift,flatY,uv:(x,z)=>{tex++;return [-z/4,x/8];}});
-  const {position:p,normal:n,uv}=g.attributes;
-  assert.equal(g.index,null);assert(p.count>1000&&p.count%3===0);
+  const raw=drape(poly,{maxE:1.75,lift,flatY,uv:(x,z)=>{tex++;return [-z/4,x/8];}});
+  assert(raw.index,"shared corners missing from the element buffer");
+  assert.equal(raw.attributes.position.count,tex);
+  assert.equal(raw.index.array.BYTES_PER_ELEMENT,2);
+  const {position:p,normal:n,uv}=raw.toNonIndexed().attributes;
+  assert(p.count>1000&&p.count%3===0);
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),z=p.getZ(i),y=flatY??(h(x,z)+(asphalt(x,z) ? .005 : lift));
     assert.equal(p.getY(i),Math.fround(y));
@@ -40,3 +43,38 @@ shift=2.75;
 check([...points].reverse(),.2);
 check(points,.7,0);
 console.log("PASS",vertices,calls);
+// A stone apron can be appended to an indexed lawn. Keep the start and
+// winding of each triangle, also when the combined vertex ids exceed 16 bits.
+const merge=new Function("T",s.slice(s.indexOf("function merge("),s.indexOf("const xf="))+"return merge;")(T);
+for(const n of [2,181]){
+  const tile=new T.PlaneGeometry(2,2,n,n),edge=new T.PlaneGeometry(1,2).toNonIndexed();
+  const joined=merge([tile,edge,tile.clone()],true),a=tile.attributes.position.count;
+  assert.equal(joined.index.array.BYTES_PER_ELEMENT,n===2?2:4);
+  assert.equal(joined.attributes.position.count,a*2+6);
+  assert.equal(joined.index.count,tile.index.count*2+6);
+  for(let i=0;i<6;i++)assert.equal(joined.index.getX(tile.index.count+i),a+i);
+  for(let i=0;i<tile.index.count;i++){
+    assert.equal(joined.index.getX(i),tile.index.getX(i));
+    assert.equal(joined.index.getX(tile.index.count+6+i),tile.index.getX(i)+a+6);
+  }
+}
+
+// The shallow triangles exposed above the pond bed are at the beginning of
+// the bank. Compare the actual contact points separately from its outer rim.
+let rim;
+const box=require("./landmark-water-init.cjs")(false,b=>{b.Jahayeon={setBank(v){rim=v;}};});
+const lake=box.__g.scene.getObjectByName("lm-jaha-water").geometry;
+const bank=box.__g.scene.getObjectByName("lm-jaha-bank").geometry.attributes.position;
+const {position,uv}=lake.toNonIndexed().attributes;
+let offset=0;
+for(let i=0;i<uv.count;i+=3){
+  if(Math.min(uv.getX(i),uv.getX(i+1),uv.getX(i+2))>.04)continue;
+  for(let j=0;j<3;j++){
+    assert.equal(bank.getX(offset),position.getX(i+j));
+    assert.equal(bank.getZ(offset),position.getZ(i+j));
+    offset++;
+  }
+}
+assert(offset>0&&rim.length>0);
+assert.equal(offset+rim.length/3,bank.count);
+console.log("PASS mixed surfaces and pond bank",offset);

@@ -275,10 +275,22 @@ function part(geo,color,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1,order="XYZ"){c
   for(const k of Object.keys(g.attributes))if(k!=="position"&&k!=="normal"&&k!=="color")g.deleteAttribute(k);return g;}
 const box=(c,x,y,z,w,h,d,ry=0,rx=0,rz=0)=>part(G_BOX,c,x,y,z,rx,ry,rz,w,h,d);
 const cyl=(c,x,y,z,r,h,geo=G_CYL,rx=0,rz=0)=>part(geo,c,x,y,z,rx,0,rz,r*2,h,r*2);
-function merge(list,uv=false){let n=0;for(const p of list)n+=p.attributes.position.count;
+function merge(list,uv=false){
+  let n=0,count=0,off=0,indexed=false;
+  for(const p of list){
+    n+=p.attributes.position.count;
+    if(uv){count+=p.index?.count??p.attributes.position.count;if(p.index)indexed=true;}
+  }
+  const index=indexed?new (n>65535?Uint32Array:Uint16Array)(count):null;
   const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=uv?null:new Float32Array(n*3),uvs=uv?new Float32Array(n*2):null;let o=0;
-  for(const p of list){pos.set(p.attributes.position.array,o*3);nor.set(p.attributes.normal.array,o*3);if(col)col.set(p.attributes.color.array,o*3);if(uvs)uvs.set(p.attributes.uv.array,o*2);o+=p.attributes.position.count;p.dispose();}
+  for(const p of list){
+    if(index){
+      const a=p.index?.array,len=a?.length??p.attributes.position.count;
+      for(let i=0;i<len;i++)index[off++]=o+(a?a[i]:i);
+    }
+    pos.set(p.attributes.position.array,o*3);nor.set(p.attributes.normal.array,o*3);if(col)col.set(p.attributes.color.array,o*3);if(uvs)uvs.set(p.attributes.uv.array,o*2);o+=p.attributes.position.count;p.dispose();}
   const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3));
+  if(index)g.setIndex(new T.BufferAttribute(index,1));
   if(col)g.setAttribute("color",new T.BufferAttribute(col,3));if(uvs)g.setAttribute("uv",new T.BufferAttribute(uvs,2));g.computeBoundingSphere();return g;}
 const xf=(g,x,y,z,ry=0,s=1,sy)=>{const o=g.clone();M4.compose(VV.set(x,y,z),QQ.setFromAxisAngle(UP,ry),SV.set(s,sy==null?s:sy,s));o.applyMatrix4(M4);return o;};
 /* 자연석: 정이십면체를 위치 기반 난수로 찌그러뜨림 */
@@ -385,18 +397,22 @@ const OVM={};function ovMat(kind){if(OVM[kind])return OVM[kind];const m=new T.Me
 /* 다각형을 지형에 덮는 깔개: 삼각분할 후 긴 변을 잘게 나눠 바닥 굴곡을 따라간다 */
 const RDQ=(x,z)=>{const R=window.Roads;return !!(R&&R.ready&&R.isRoad&&(R.isRoad(x,z)||R.isCrosswalk(x,z)));};
 function drape(P,o={}){const lift=o.lift==null?0.06:o.lift,maxE=o.maxE||3.2,flat=o.flatY;
-  const ct=P.map(p=>new T.Vector2(p[0],p[1]));const tris=T.ShapeUtils.triangulateShape(ct,[]);const out=[];
-  const sub=(a,b,c,d)=>{const ab=a.distanceTo(b),bc=b.distanceTo(c),ca=c.distanceTo(a),m=Math.max(ab,bc,ca);if(m<=maxE||d>9){out.push(a,b,c);return;}
+  const ct=P.map(p=>new T.Vector2(p[0],p[1]));const tris=T.ShapeUtils.triangulateShape(ct,[]);const out=[],points=[];
+  function slot(p){
+    if(p.slot===undefined){p.slot=points.length;points.push(p);}
+    return p.slot;
+  }
+  const sub=(a,b,c,d)=>{const ab=a.distanceTo(b),bc=b.distanceTo(c),ca=c.distanceTo(a),m=Math.max(ab,bc,ca);
+    if(m<=maxE||d>9){
+      const flip=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)>0;
+      out.push(slot(a),slot(flip?c:b),slot(flip?b:c));return;
+    }
     if(m===ab){const p=a.clone().lerp(b,.5);sub(a,p,c,d+1);sub(p,b,c,d+1);}else if(m===bc){const p=b.clone().lerp(c,.5);sub(a,b,p,d+1);sub(a,p,c,d+1);}else{const p=c.clone().lerp(a,.5);sub(a,b,p,d+1);sub(p,b,c,d+1);}};
   for(const t of tris)sub(ct[t[0]],ct[t[1]],ct[t[2]],0);
-  const n=out.length,pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2);
+  const n=points.length,pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2);
   // 분할할 때 만든 점은 이 깔개 안에서만 공유한다. 이웃 면은 같은 높이, 기울기와 무늬를 쓴다.
-  function corner(p,j){
-    const a=j*3,b=j*2,r=p.slot;
-    if(r!==undefined){
-      pos.copyWithin(a,r*3,r*3+3);nor.copyWithin(a,r*3,r*3+3);uv.copyWithin(b,r*2,r*2+2);return;
-    }
-    p.slot=j;
+  for(let j=0;j<n;j++){
+    const a=j*3,b=j*2,p=points[j];
     const x=p.x,z=p.y;
     pos[a]=x;pos[a+1]=flat!=null?flat:gH(x,z)+(RDQ(x,z)?0.005:lift);pos[a+2]=z; // 차도에서는 아스팔트 아래
     if(flat!=null)nor[a+1]=1;
@@ -407,11 +423,7 @@ function drape(P,o={}){const lift=o.lift==null?0.06:o.lift,maxE=o.maxE||3.2,flat
     if(o.uv){const q=o.uv(x,z);uv[b]=q[0];uv[b+1]=q[1];}
     else{uv[b]=x/6;uv[b+1]=z/6;}
   }
-  for(let i=0;i<n;i+=3){
-    const a=out[i],b=out[i+1],c=out[i+2],flip=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)>0;
-    corner(a,i);corner(flip?c:b,i+1);corner(flip?b:c,i+2);
-  }
-  const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3));g.setAttribute("uv",new T.BufferAttribute(uv,2));g.computeBoundingSphere();return g;}
+  const g=new T.BufferGeometry();g.setIndex(out);g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3));g.setAttribute("uv",new T.BufferAttribute(uv,2));g.computeBoundingSphere();return g;}
 
 /* ───────── 물: 공유 셰이더 (잔물결 + 하늘 반사 흉내 + 햇빛 반짝임 + 얼음 + 빗방울 고리) ───────── */
 const WU={uT:{value:0},uReflection:{value:1},uSky:{value:new T.Color("#a9cbe0")},uDeep:{value:new T.Color("#1f4a52")},uSun:{value:new T.Vector3(0.4,0.8,0.3)},uSunI:{value:1},uFrozen:{value:0},uRain:{value:0}};
@@ -540,21 +552,19 @@ function ring(P,step,inset){const out=[];const n=P.length;let sgn=null;
       out.push({x:x+nx*inset,z:z+nz*inset,nx,nz,ang:Math.atan2(ux,uz)});}}return out;}
 
 /* ═════════ 1) 총장잔디 ═════════ */
-// Keep the existing floor queries on the actual triangles, including the
-// crowns of the stone walk and the shallow folds between the two squares.
-// drape and merge both return unindexed, world-space geometry. A cell keeps
-// only an array reference and vertex offset per face. Build once on load.
+// 보행 높이는 그림과 같은 면에서 찾는다. 잔디와 광장은 꼭짓점을 공유하고 경계석은 면마다 따로 둔다.
 function plazaGrid(){
   const cells=new Map();
   function add(g){
-    const p=g.attributes.position.array;
-    for(let j=0;j<p.length;j+=9){
-      const x0=Math.floor(Math.min(p[j],p[j+3],p[j+6])/3),x1=Math.floor(Math.max(p[j],p[j+3],p[j+6])/3);
-      const z0=Math.floor(Math.min(p[j+2],p[j+5],p[j+8])/3),z1=Math.floor(Math.max(p[j+2],p[j+5],p[j+8])/3);
+    const p=g.attributes.position.array,ix=g.index?.array,mesh={p,ix};
+    for(let j=0,n=ix?ix.length:p.length/3;j<n;j+=3){
+      const A=3*(ix?ix[j]:j),B=3*(ix?ix[j+1]:j+1),C=3*(ix?ix[j+2]:j+2);
+      const x0=Math.floor(Math.min(p[A],p[B],p[C])/3),x1=Math.floor(Math.max(p[A],p[B],p[C])/3);
+      const z0=Math.floor(Math.min(p[A+2],p[B+2],p[C+2])/3),z1=Math.floor(Math.max(p[A+2],p[B+2],p[C+2])/3);
       for(let i=x0;i<=x1;i++)for(let k=z0;k<=z1;k++){
         const key=i*256+k;
         let bucket=cells.get(key);if(!bucket)cells.set(key,bucket=[]);
-        bucket.push(p,j);
+        bucket.push(mesh,j);
       }
     }
   }
@@ -564,12 +574,13 @@ function plazaGrid(){
     if(!v)return;
     let top;
     for(let i=0;i<v.length;i+=2){
-      const p=v[i],j=v[i+1],ax=p[j],az=p[j+2],dx=x-ax,dz=z-az;
-      const a=p[j+3]-ax,b=p[j+5]-az,d=p[j+6]-ax,e=p[j+8]-az,det=a*e-b*d;
+      const {p,ix}=v[i],j=v[i+1],A=3*(ix?ix[j]:j),B=3*(ix?ix[j+1]:j+1),C=3*(ix?ix[j+2]:j+2);
+      const ax=p[A],az=p[A+2],dx=x-ax,dz=z-az;
+      const a=p[B]-ax,b=p[B+2]-az,d=p[C]-ax,e=p[C+2]-az,det=a*e-b*d;
       if(Math.abs(det)<1e-8)continue;
       const u=(dx*e-dz*d)/det,w=(dz*a-dx*b)/det;
       if(u< -1e-5||w< -1e-5||u+w>1.00001)continue;
-      const h=p[j+1],y=h+u*(p[j+4]-h)+w*(p[j+7]-h);
+      const h=p[A+1],y=h+u*(p[B+1]-h)+w*(p[C+1]-h);
       if(top==null||y>top)top=y;
     }
     return top;
@@ -685,7 +696,7 @@ const CJ=[[-99.0,160.7],[-29.1,93.2],[21.1,144.4],[-48.9,211.9],[-68.4,192.0]];
   }
   slab(basinU,-0.72,half*2+0.65,0.3,h0-1.6,h0+0.11,"#c5c1b5");
   // 앞 보도에서 하부 수반 가장자리로 완만하게 올라간다. 물이 담긴 면은 수평이다.
-  const apron=drape(rect(basinU-half-1.4,basinU+half+1.4,-4.8,-0.59),{lift:0.115,maxE:1.2});
+  const apron=drape(rect(basinU-half-1.4,basinU+half+1.4,-4.8,-0.59),{lift:0.115,maxE:1.2}).toNonIndexed(); // 이 경사로만 면마다 법선을 다시 만든다
   const ap=apron.attributes.position;
   for(let i=0;i<ap.count;i++){
     const dx=ap.getX(i)-CJ[2][0],dz=ap.getZ(i)-CJ[2][1],v=dx*front[0]+dz*front[1];
@@ -1041,9 +1052,11 @@ function pond(st,P,level,o={}){
       const x=position.getX(i),z=position.getZ(i);
       return [x,level-uv.getX(i)+(RDQ(x,z) ? .005 : .04),z];
     };
-    for(let i=0;i<uv.count;i+=3){
-      if(Math.min(uv.getX(i),uv.getX(i+1),uv.getX(i+2))>.04)continue;
-      tri(lip(i),lip(i+1),lip(i+2),BERM1);
+    const ix=w.geometry.index.array;
+    for(let i=0;i<ix.length;i+=3){
+      const a=ix[i],b=ix[i+1],c=ix[i+2];
+      if(Math.min(uv.getX(a),uv.getX(b),uv.getX(c))>.04)continue;
+      tri(lip(a),lip(b),lip(c),BERM1);
     }
   }
   const bankStart=berm.pos.length;
