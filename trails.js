@@ -192,7 +192,7 @@ function fitSoil(p,u,indices){
   const fitted=R.fitTrailGeometry(batch=>{
     for(let i=0;i<p.length/3;i++)batch.v(p[3*i],p[3*i+1],p[3*i+2],0,1,0,u[2*i],u[2*i+1],1,1,1);
     batch.i=indices;
-  });
+  },true);
   fitted.deleteAttribute("color");fitted.deleteAttribute("normal");
   return fitted;
 }

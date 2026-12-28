@@ -1371,13 +1371,13 @@ const visibleGround=gH;
 /* ── 기하 빌더 ── */
 // w: road-wear.js 가 읽는 길 방향 좌표(gwLane). 아스팔트와 보도에만 둔다
 function Bld(lane){this.p=[];this.n=[];this.u=[];this.c=[];this.i=[];if(lane){this.w=[];this.lane=[0,0,0];}}
-const vertexArrays=b=>b.w?[[b.p,3],[b.n,3],[b.u,2],[b.c,3],[b.w,3]]:[[b.p,3],[b.n,3],[b.u,2],[b.c,3]];
-Bld.prototype.v=function(x,y,z,nx,ny,nz,u,v,r,g,b){this.p.push(x,y,z);this.n.push(nx,ny,nz);this.u.push(u,v);this.c.push(r,g,b);if(this.w)this.w.push(this.lane[0],this.lane[1],this.lane[2]);return this.p.length/3-1;};
+const vertexArrays=b=>b.w?[[b.p,3],[b.n,3],[b.u,2],[b.c,3],[b.w,3]]:b.n?[[b.p,3],[b.n,3],[b.u,2],[b.c,3]]:[[b.p,3],[b.u,2],[b.c,3]];
+Bld.prototype.v=function(x,y,z,nx,ny,nz,u,v,r,g,b){this.p.push(x,y,z);this.n?.push(nx,ny,nz);this.u.push(u,v);this.c.push(r,g,b);if(this.w)this.w.push(this.lane[0],this.lane[1],this.lane[2]);return this.p.length/3-1;};
 Bld.prototype.tri=function(a,b,c,up){// up: 원하는 법선 방향 [x,y,z] 에 맞게 감기 방향 정리
   const P=this.p,ax=P[a*3],ay=P[a*3+1],az=P[a*3+2];const ux=P[b*3]-ax,uy=P[b*3+1]-ay,uz=P[b*3+2]-az,vx=P[c*3]-ax,vy=P[c*3+1]-ay,vz=P[c*3+2]-az;
   const cx=uy*vz-uz*vy,cy=uz*vx-ux*vz,cz=ux*vy-uy*vx;if(cx*up[0]+cy*up[1]+cz*up[2]<0)this.i.push(a,c,b);else this.i.push(a,b,c);};
 Bld.prototype.quad=function(a,b,c,d,up){this.tri(a,b,c,up);this.tri(a,c,d,up);};
-Bld.prototype.geo=function(){const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(this.p,3));g.setAttribute("normal",new T.Float32BufferAttribute(this.n,3));g.setAttribute("uv",new T.Float32BufferAttribute(this.u,2));g.setAttribute("color",new T.Float32BufferAttribute(this.c,3));
+Bld.prototype.geo=function(){const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(this.p,3));if(this.n)g.setAttribute("normal",new T.Float32BufferAttribute(this.n,3));g.setAttribute("uv",new T.Float32BufferAttribute(this.u,2));g.setAttribute("color",new T.Float32BufferAttribute(this.c,3));
   g.setIndex(this.p.length/3>65535?new T.Uint32BufferAttribute(this.i,1):new T.Uint16BufferAttribute(this.i,1));g.computeBoundingSphere();return g;};
 const UP=[0,1,0];
 const WEAR=!!window.RoadWear?.on,EDGES=qs.get("roadedge")!=="0";
@@ -3153,18 +3153,21 @@ function finish(steps){
   do{result=steps.next();}while(!result.done);
   return result.value;
 }
-function* fillMesh(fill){
-  const batch=new Bld(),steps=fill(batch);
+function* fillMesh(fill,noNormals){
+  const batch=new Bld();
+  if(noNormals)batch.n=null;
+  const steps=fill(batch);
   if(steps?.next)yield* steps;
   return batch;
 }
 // The unlit soil atlas encodes raised and flat paths in the sign of the red channel.
-API.fitTrailGeometrySteps=function*(fill){
-  const batch=yield* fillMesh(fill);
+// 흙길과 바닥은 지면에 맞춘 뒤 법선을 새로 구하거나 쓰지 않는다.
+API.fitTrailGeometrySteps=function*(fill,noNormals){
+  const batch=yield* fillMesh(fill,noNormals);
   yield* fitPavement(batch,batch.i.length,visibleGround,.025);
   return batch.geo();
 };
-API.fitTrailGeometry=fill=>finish(API.fitTrailGeometrySteps(fill));
+API.fitTrailGeometry=(fill,noNormals)=>finish(API.fitTrailGeometrySteps(fill,noNormals));
 function* addGroundMesh(name,fill,material,fit){
   const batch=yield* fillMesh(fill);
   if(fit)yield* fitPavement(batch,batch.i.length,visibleGround,.009);

@@ -220,7 +220,7 @@
             batch.uv[k*2],batch.uv[k*2+1],batch.verge[k],0,0);
         }
         out.i=batch.indices;
-      });
+      },true);
       // The surface fitter interpolates the signed edge coordinate across DEM cuts.
       // Reuse its red component for the feather and drop the temporary colour attribute.
       const colors=geo.getAttribute("color");

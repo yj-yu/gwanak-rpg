@@ -21,7 +21,8 @@ function tile(n,x=2){
   }
   g.setIndex(new T.BufferAttribute(new Uint16Array([0,1,2]),1));return g;
 }
-const R={*fitTrailGeometrySteps(fill){
+const R={*fitTrailGeometrySteps(fill,noNormals){
+  assert.equal(noNormals,true,"discard up vectors before fitting");
   // A cell can emit hundreds of faces. Their orientation hint never changes.
   const up=new Set();
   let n=0;
@@ -36,7 +37,11 @@ const R={*fitTrailGeometrySteps(fill){
   assert.deepEqual([...up][0],[0,1,0]);
   assert(n>0);
   kept.push(lists.filter(q=>!q.length).length);
-  const g=tile(n,n/10);fitted.push(g);return g;
+  const g=tile(n,n/10);
+  g.deleteAttribute("normal");
+  g.computeBoundingSphere();
+  g.computeBoundingSphere=()=>assert.fail("repeated bounds");
+  fitted.push(g);return g;
 }};
 R.isRoad=R.isSidewalk=()=>false;
 const {ground,mergeGround,decals}=Function("T","R","Map",`

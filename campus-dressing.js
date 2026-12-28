@@ -600,8 +600,8 @@ function* ground(list){const cells=new Map();
       }
       c.q.length=0; // 지면에 맞추는 동안 이미 내보낸 조각의 꼭짓점과 변환 함수는 필요 없다.
     };
-    let g;if(R.fitTrailGeometrySteps)g=yield* R.fitTrailGeometrySteps(fill);if(!g||!g.index?.count)continue;yield;
-    g.computeVertexNormals();g.setAttribute("aG",g.attributes.color);g.setAttribute("aUv",g.attributes.uv);g.deleteAttribute("color");g.deleteAttribute("uv");g.computeBoundingSphere();
+    let g;if(R.fitTrailGeometrySteps)g=yield* R.fitTrailGeometrySteps(fill,true);if(!g||!g.index?.count)continue;yield;
+    g.computeVertexNormals();g.setAttribute("aG",g.attributes.color);g.setAttribute("aUv",g.attributes.uv);g.deleteAttribute("color");g.deleteAttribute("uv");if(!g.boundingSphere)g.computeBoundingSphere();
     const k=c.x+","+c.z;let s=decals.get(k);if(!s)decals.set(k,s={x:c.x,z:c.z,g:[],m:null,dirty:0});s.g.push(g);s.dirty=performance.now();cnt("groundTris",g.index.count/3);}}
 function joinGround(parts){
   // 하나뿐이면 높이 맞춤과 법선 계산을 마친 원래 도형을 바로 쓴다.
