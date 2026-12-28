@@ -34,6 +34,15 @@ assert(a>0&&b>a&&row);
   }
   console.log(low?"low":"high",poses,"poses, max wheel difference",Math.round(worst*1000),"mm, tilt",+(tilt*180/Math.PI).toFixed(2));
   assert(worst<.055&&tilt<.174,"parking space on the embankment");
+  // Four concrete plinths behind 131 stand at the uphill end of this bank.
+  // Each corner of the 98 x 42 cm pad must remain on the ground.
+  let gap=-Infinity;
+  for(const [x,z,y] of [[-41.281,956.644,92.45],[-40.006,956.529,92.58],[-38.731,956.414,92.72],[-37.456,956.299,92.85]]){
+    for(const dx of [-.49,0,.49])for(const dz of [-.21,0,.21])
+      gap=Math.max(gap,y-R.groundHeight(x+dx*.996+dz*.09,z-dx*.09+dz*.996));
+  }
+  console.log("worst plinth gap (mm)",Math.round(gap*1000));
+  assert(gap<.015,"exposed concrete base on the south wall");
   const bld=w.__g.BYDONG.get("131");
   assert(Math.abs(bld.ground-89.609)<.01);
   for(let i=0;i<=32;i++){

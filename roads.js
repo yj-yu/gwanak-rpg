@@ -722,10 +722,12 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
   gradeApron(151.3,-660.4,.290,.957,12,9.6,3.0,vetParking);
   gradeApron(158.6,-644.2,.371,.928,16.1,8.2,4.9,vetParking);
   // The stadium pergola opens straight onto the roadside pavement.
-  // The asphalt strip below 131 follows its row of nine parking spaces.
+  // 131 parking row and four AC pads.
   const level131=G.BYDONG?.get?.("131")?.ground??gH0(-48.2,937);
-  gradeApron(-47.4,947.75,.0742,.9972,13.3,3.55,3.55,
-    (x,z)=>level131+(x+48.2)*0.072+(z-937)*0.05);
+  gradeApron(-47.85,947.75,.0742,.9972,13.15,3.16,2.18,
+    (x,z)=>level131+(x+48.2)*.072+(z-937)*.05,true);
+  gradeApron(-39.37,956.47,.996,-.09,3.05,.94,1.4,
+    x=>level131+2.97+(x+41.28)*.106,true);
   // The apartment parking court follows the service road. The raw DEM rises 4 m
   // between the parking stripe and the doors over the width of a single car.
   const parkingWest=edgeHeight([744.4,-566.9]),parkingEast=edgeHeight([790.4,-584.4]);
