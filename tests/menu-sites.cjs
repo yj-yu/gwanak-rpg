@@ -34,6 +34,8 @@ function dist(x,z,r){
   return v;
 }
 const roads=D.r.filter(r=>r.t==="service"||r.t==="residential");
+const stair=D.r.find(r=>r.t==="steps"&&r.p[0][0]===114.1&&r.p[0][1]===87.2);
+assert(stair);
 const blocked=[];
 menuRefresh();
 for(const [i,b] of boards.entries()){
@@ -43,6 +45,7 @@ for(const [i,b] of boards.entries()){
   for(const dx of [-.31,0,.31])for(const dz of [-.25,0,.25]){
     const X=x+dx*Math.cos(rot)+dz*Math.sin(rot),Z=z-dx*Math.sin(rot)+dz*Math.cos(rot);
     if(roads.some(r=>dist(X,Z,r)<(r.t==="service"?2.5:3.7)))blocked.push(open[i].dong);
+    if(open[i].dong==="109")assert(dist(X,Z,stair)>1.6,"menu board on the Jahayeon steps");
   }
 }
 assert.deepEqual([...new Set(blocked)],[]);
