@@ -258,7 +258,12 @@ const invalid=()=>{throw Error("read from retired buffer");};
     assert(!cold.key);
     cold.ref={deref(){}};
     d.lost(true);
-    assert.deepEqual(h.read(),before);
+    const decodes=d.ST.unfold||0,first=h.read();
+    assert.deepEqual(first,before);
+    assert.equal(h.read()===first,true,"adjacent static reads must reuse the live view");
+    assert.equal(d.ST.unfold,decodes+1);
+    assert(cold.ref instanceof WeakRef,"the original must remain collectible");
+    assert.equal(h.raw,null);
     assert.equal(d.slim.get(a),cold);
     d.lost(false);
 

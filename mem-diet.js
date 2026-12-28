@@ -393,7 +393,15 @@ function untrack(s){
 // Release that alias only when the exact same array has a CPU decoder.
 // A GPU or disk-only backup cannot rebuild a roof during context loss.
 const staticSources=new WeakMap();
-function readSource(){return this.raw||this.packed.ref.deref()||this.packed.read();}
+// A single kit can supply several parts in a row. Remember the decoded
+// array weakly, so an assembler never needs to hold it between visits.
+function readSource(){
+  if(this.raw)return this.raw;
+  const s=this.packed;
+  let v=s.ref.deref();
+  if(!v){v=s.read();s.ref=new WeakRef(v);}
+  return v;
+}
 function packedSource(s){this.packed=s;this.raw=null;}
 function slimA(o,read,drop,packed=0){const v=o.array,s={ref:new WeakRef(v),n:v.length,K:v.constructor,bytes:v.byteLength,read,drop,packed};slim.set(o,s);
   if(packed){ST.fold=(ST.fold||0)+s.bytes;ST.foldTo=(ST.foldTo||0)+packed;}
