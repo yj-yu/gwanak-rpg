@@ -28,12 +28,26 @@ const okMat=(m,decal)=>m&&(m.visible===false||!m.transparent||decal)&&!m.wirefra
 function eligible(o){
   if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.isBatchedMesh||o.userData.kit||o.userData.noBatch||o.layers.mask!==1||o.layers.constructor!==T.Layers)return false;
   if(o.onAfterRender!==base.onAfterRender||o.onBeforeShadow!==base.onBeforeShadow||o.customDepthMaterial||o.morphTargetInfluences?.length)return false;
-  const g=o.geometry;if(!g||!g.attributes.position||Object.keys(g.morphAttributes).length||g.isInstancedBufferGeometry)return false;
-  for(const k in g.attributes){const a=g.attributes[k];if(a.isInterleavedBufferAttribute||a.isGLBufferAttribute||!AR(a)||AR(a).length<a.count*a.itemSize||a.itemSize>4||a.isInstancedBufferAttribute)return false;if(a.usage===T.DynamicDrawUsage)return false;}
-  if(g.index&&!AR(g.index))return false;
-  const M=Array.isArray(o.material)?o.material:[o.material],decal=DECAL.test(o.name||o.parent?.name||"");
-  if(Array.isArray(o.material)){if(!g.groups.length)return false;for(const q of g.groups)if(!okMat(M[q.materialIndex],decal))return false;if(g.groups.every(q=>M[q.materialIndex].visible===false))return false;}else if(!okMat(M[0],decal)||M[0].visible===false)return false;
-  return g.attributes.position.count>0;
+  const g=o.geometry;if(!g||!(g.attributes.position?.count>0)||g.isInstancedBufferGeometry)return false;
+  for(const k in g.morphAttributes)if(Object.prototype.hasOwnProperty.call(g.morphAttributes,k))return false;
+  const M=o.material,decal=DECAL.test(o.name||o.parent?.name||"");
+  if(Array.isArray(M)){
+    if(!g.groups.length)return false;
+    let visible=false;
+    for(const q of g.groups){
+      const m=M[q.materialIndex];
+      if(!okMat(m,decal))return false;
+      if(m.visible!==false)visible=true;
+    }
+    if(!visible)return false;
+  }else if(!okMat(M,decal)||M.visible===false)return false;
+  for(const k in g.attributes){
+    const a=g.attributes[k];
+    if(a.isInterleavedBufferAttribute||a.isGLBufferAttribute||a.itemSize>4||a.isInstancedBufferAttribute||a.usage===T.DynamicDrawUsage)return false;
+    const v=AR(a);
+    if(!v||v.length<a.count*a.itemSize)return false;
+  }
+  return !g.index||!!AR(g.index);
 }
 // 그리기 직전 고리가 같은 함수인 것끼리는 묶어도 된다(묶음에서 한 번만 부른다)
 const hooks=new Map(),hookId=f=>{if(f===base.onBeforeRender)return 0;let i=hooks.get(f);if(!i)hooks.set(f,i=hooks.size+1);return i;};
