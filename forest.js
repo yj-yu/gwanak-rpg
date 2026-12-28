@@ -165,10 +165,11 @@ function cloudK(){const t=WXF.heavy?1:WXF.rain?0.85:0.12;WXF.k+=(t-WXF.k)*0.01;r
 /* 마스크 텍스처 하나(8m 칸 RGBA8): R 지붕 색 무게, G 들어 올림 무게, B 지형 곡률(128 = 평평, 밝음 = 능선, 어두움 = 골짜기),
    A 화강암 노출 무게(높고 가파른 곳 + OSM bare_rock/rock 면). 참고 사진(공대 뒤 관악산, 윗공대 항공): 빽빽한 혼합림 얼룩,
    골짜기 어둡고 능선 밝음, 위쪽 비탈에 길쭉한 회백색 바위 패치, 중턱에 걸린 구름. */
-function canopyTex(R){const W2=Math.ceil(M.W/2),H2=Math.ceil(M.H/2),ch=4,a=new Uint8Array(W2*H2*ch),G=window.__g,hAt=G.hAt,BASE=G.BASE||40,C2=M.CS*2;
+function canopyTex(R){const W2=Math.ceil(M.W/2),H2=Math.ceil(M.H/2),ch=4,G=window.__g,hAt=G.hAt,BASE=G.BASE||40,C2=M.CS*2;
   const rc=document.createElement("canvas");rc.width=W2;rc.height=H2;const g=rc.getContext("2d",{willReadFrequently:true});g.fillStyle="#fff";
   for(const ar of G.D.a)if(/^(bare_rock|rock|cliff|scree)$/.test(ar.t)){g.beginPath();ar.p.forEach((q,i)=>{const x=(q[0]-M.X0)/C2,z=(q[1]-M.Z0)/C2;i?g.lineTo(x,z):g.moveTo(x,z);});g.closePath();g.fill();}
-  const rp=g.getImageData(0,0,W2,H2).data;rc.width=rc.height=0;
+  // Read a rock pixel, then write the mask over it.
+  const rp=g.getImageData(0,0,W2,H2).data,a=new Uint8Array(rp.buffer,rp.byteOffset,rp.length);rc.width=rc.height=0;
   // 높이 격자 1회 선계산(hAt 호출 9배 절감)
   const H0=new Float32Array(W2*H2);
   for(let j=0;j<H2;j++){const z=M.Z0+(j+.5)*C2,row=j*W2;for(let i=0;i<W2;i++)H0[row+i]=hAt(M.X0+(i+.5)*C2,z);}
@@ -183,7 +184,7 @@ function canopyTex(R){const W2=Math.ceil(M.W/2),H2=Math.ceil(M.H/2),ch=4,a=new U
     const k=(j*W2+i)*ch;a[k]=r/n;a[k+1]=gg/n*(1-rock*0.8)*sstep(8,38,Math.min(x-M.X0,M.X1-x,z-M.Z0,M.Z1-z));a[k+2]=Math.max(0,Math.min(255,128-lap*14));a[k+3]=rock*255;}
   const tx=new T.DataTexture(a,W2,H2,T.RGBAFormat,T.UnsignedByteType);tx.minFilter=T.LinearFilter;tx.magFilter=T.LinearFilter;tx.generateMipmaps=false;tx.wrapS=tx.wrapT=T.ClampToEdgeWrapping;tx.needsUpdate=true;
   // 캠퍼스 무게 텍스처(분리형 박스 블러 2회 = canvas filter blur(3px) 동등 품질, ~1.5ms로 수초 멈춤 제거)
-  {const b1=new Float32Array(W2*H2),b2=new Float32Array(W2*H2);
+  {const b1=new Float32Array(W2*H2),b2=H0; // blur overwrites all of H0
    if(M.camp)for(let j=0;j<H2;j++)for(let i=0;i<W2;i++){let s=0;for(let b=0;b<2;b++)for(let c=0;c<2;c++)s+=M.camp[Math.min(M.H-1,j*2+b)*M.W+Math.min(M.W-1,i*2+c)];b1[j*W2+i]=s*0.25;}
    const blur=(src,dst,rad)=>{const inv=1/(rad*2+1);
      for(let j=0;j<H2;j++){const row=j*W2;let acc=src[row]*(rad+1);for(let i=1;i<=rad;i++)acc+=src[row+Math.min(W2-1,i)];

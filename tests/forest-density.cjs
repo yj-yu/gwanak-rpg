@@ -37,3 +37,33 @@ for(let i=0;i<n;i++){
 }
 console.log("forest grids",W,H,bytes,work);
 assert.equal(bytes,n*4);assert.equal(work,n*4);
+
+// The two canopy textures share no data. The temporary height grid can be
+// overwritten after making the slope map. Preserve slope and blur bytes.
+{
+ const start=code.indexOf("function canopyTex(R)"),end=code.indexOf("const VS_HEAD=",start);
+ assert(start>0&&end>start);
+ const width=Math.ceil(W/2),height=Math.ceil(H/2),count=width*height;
+ const pixels=new Uint8ClampedArray(4*count+16).subarray(8,-8);
+ const canvas={createElement:()=>({getContext:()=>({getImageData:()=>({data:pixels})})})};
+ const env={__g:{D:{a:[]},hAt:(x,z)=>.07*x+.18*z+((x+z)&31)}};
+ const state={},T=require("../three.min.js");
+ const sstep=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+ const build=Function("document","window","T","M","CAN","ST","sstep","Float32Array",
+   code.slice(start,end)+"\nreturn canopyTex;")(canvas,env,T,m,state,{},sstep,Dist);
+ for(const webgl2 of [false,true]){
+   for(let i=0;i<count;i++)pixels[i*4]=(i*29)%256;
+   const last=work,tx=build({capabilities:{isWebGL2:webgl2}}),color=tx.image.data,mask=state.campTex;
+   const bytes=mask.image.data;
+   assert(color instanceof Uint8Array);assert.equal(color.length,count*4);assert.equal(bytes.length,count);
+   assert.equal(mask.format,webgl2?T.RedFormat:T.LuminanceFormat);
+   assert.notEqual(color.buffer,bytes.buffer);
+   const digest=a=>require("node:crypto").createHash("sha256").update(a).digest("hex");
+   assert.equal(digest(color),"344453ef8293a0581fb0cbd73876e5cbfb5a77aacef600c7b115bf1f5402d624");
+   assert.equal(digest(bytes),"5e1bfab74701c7ea7e908ea40883661c8eb812375fbc93b72207076e4c40c48e");
+   console.log("canopy",width,height,work-last,color.buffer===pixels.buffer);
+   assert.equal(work-last,count*8);
+   assert.equal(color.buffer,pixels.buffer);
+   tx.dispose();mask.dispose();
+ }
+}
