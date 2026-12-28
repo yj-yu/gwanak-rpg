@@ -24,6 +24,29 @@ function test({mobile=false,off=false,loading=false}={}){
   const next=(gap=16)=>{time+=gap;assert(frames.length);frames.shift()();};
   return {q:ctx.BuildQueue,next,frames,timers,spend:n=>{time+=n;},counts:()=>[vm.runInContext("refs.size",ctx),ctx.samples,ctx.sorts]};
 }
+// The street index and shared racks are prerequisites for replacing temporary rentals.
+// They must keep yielding without getting stuck behind an outlying building.
+{
+  const yard=fs.readFileSync(require.resolve("../kit-yard.js"),"utf8");
+  const first=yard.indexOf("function run(name,gen)"),end=yard.indexOf("const hash=",first);
+  assert(first>=0&&end>first);
+  const create=new Function("window","performance","const BuildQueue=window.BuildQueue;"+yard.slice(first,end)+"return run;");
+  for(const mobile of [false,true]){
+    const t=test({mobile}),q=t.q,events=[];
+    const run=create({BuildQueue:q},{now:()=>Infinity});
+    q.slices("outlying",()=>{events.push("far");t.spend(5);return false;},()=>900);
+    q.slices("active",()=>{events.push("close");t.spend(5);return true;},()=>35);
+    const one=function*(name){events.push(name);t.spend(5);};
+    run("more",one("extra"));run("index",one("index"));run("racks",one("racks"));
+    assert.equal(q.nearPending(300),1);
+    for(let i=0;i<24&&events.length<4;i++)t.next();
+    assert.deepEqual(events,["close","index","racks","far"]);
+  }
+  const t=test({off:true}),hits=[];
+  const run=create({BuildQueue:t.q},{now:()=>0});
+  run("index",(function*(){hits.push(1);yield;hits.push(2);})());
+  assert.deepEqual(hits,[1,2]);
+}
 // The placement index gates even the zone under the camera. Distant scenery
 // must not keep that prerequisite behind an unlimited number of distant jobs.
 {

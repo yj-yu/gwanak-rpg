@@ -25,7 +25,11 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms)),{PI,sin,cos,atan2,hypot,min,max
 async function until(f,ms){const t=performance.now();for(;;){let v=false;try{v=f();}catch(e){}if(v||performance.now()-t>ms)return !!v;await sleep(250);}}
 // 자리 놓기는 BuildQueue 가 프레임마다 몇 ms 씩 나눠 돌린다
 function run(name,gen){return new Promise(end=>{const step=dl=>{try{do{if(gen.next().done){end(true);return true;}}while(performance.now()<dl);return false;}catch(e){API.error=name+": "+(e&&e.stack||e);console.warn("[YARD]",name,e);end(false);return true;}};
-  if(window.BuildQueue?.slices)BuildQueue.slices("YARD."+name,step);else step(Infinity);});}
+  if(window.BuildQueue?.slices){
+    // 대여 거치대를 바꾸는 두 단계만 입장 대기 거리(300m 미만) 바로 뒤에서 처리한다.
+    const rank=!BuildQueue.off&&(name==="index"||name==="racks")?()=>300:undefined;
+    BuildQueue.slices("YARD."+name,step,rank);
+  }else step(Infinity);});}
 const hash=(x,z,k=0)=>{let h=Math.imul(Math.round(x*97)+k*7919,73856093)^Math.imul(Math.round(z*89)-k*104729,19349663);h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296;};
 const pick=(a,h)=>a[min(a.length-1,floor(h*a.length))];
 const loc=(x,z,yaw)=>{const c=cos(yaw),s=sin(yaw);return (a,b)=>[x+a*c+b*s,z-a*s+b*c];};
