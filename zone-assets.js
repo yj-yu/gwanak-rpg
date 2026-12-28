@@ -91,7 +91,8 @@ if(!ZONES.length){API.ready=true;API.stats={zones:0};return;}
 
 /* ───────── 1m 격자: 1 보행로 2 금지 면 4 기존 물체 8 이 모듈 16 랜드마크 ───────── */
 let rx0=1e9,rz0=1e9,rx1=-1e9,rz1=-1e9;for(const z of ZONES){rx0=Math.min(rx0,z.c[0]-z.R-20);rz0=Math.min(rz0,z.c[1]-z.R-20);rx1=Math.max(rx1,z.c[0]+z.R+20);rz1=Math.max(rz1,z.c[1]+z.R+20);}
-const RX0=Math.floor(rx0),RZ0=Math.floor(rz0),RW=Math.ceil(rx1-rx0),RH=Math.ceil(rz1-rz0),RAS=new Uint8Array(RW*RH);
+const RX0=Math.floor(rx0),RZ0=Math.floor(rz0),RW=Math.ceil(rx1-rx0),RH=Math.ceil(rz1-rz0);
+let RAS=new Uint8Array(RW*RH);
 const rget=(x,z)=>{const i=Math.floor(x-RX0),j=Math.floor(z-RZ0);return (i<0||j<0||i>=RW||j>=RH)?255:RAS[j*RW+i];};
 function disc(x,z,r,bit){const r2=r*r+0.25;for(let j=Math.max(0,Math.floor(z-r-RZ0));j<=Math.min(RH-1,Math.floor(z+r-RZ0));j++)for(let i=Math.max(0,Math.floor(x-r-RX0));i<=Math.min(RW-1,Math.floor(x+r-RX0));i++){const dx=RX0+i+0.5-x,dz=RZ0+j+0.5-z;if(dx*dx+dz*dz<=r2)RAS[j*RW+i]|=bit;}}
 function rect(x0,z0,x1,z1,bit){for(let j=Math.max(0,Math.floor(z0-RZ0));j<=Math.min(RH-1,Math.floor(z1-RZ0));j++)for(let i=Math.max(0,Math.floor(x0-RX0));i<=Math.min(RW-1,Math.floor(x1-RX0));i++)RAS[j*RW+i]|=bit;}
@@ -603,7 +604,40 @@ lod();requestAnimationFrame(tick);
 /* ───────── API ───────── */
 const counts={};for(const z of ZONES)for(const k in z.n)counts[k]=(counts[k]||0)+z.n[k];
 API.zones=ZONES.map(z=>({id:z.id,name:z.name,c:[+z.c[0].toFixed(1),+z.c[1].toFixed(1)],R:Math.round(z.R),n:z.n,want:z.want,meshes:z.group.children.length}));
-API.season=()=>SEA;API.rebuild=s=>rebuild(s);API._dbg={ZONES,ok,RAS,RX0,RZ0,RW,RH,root,CELL,atlas:acv};
+// Only the inspector uses the placement grid after construction. Yield
+// between chunks and abandon packing if an inspector takes the live array.
+let packed,inspected=false;
+async function parkGrid(){
+  if(inspected)return;
+  const tmp=new Uint8Array(RAS.length>>>3);
+  let n=0;
+  for(let i=0;i<RAS.length;){
+    await yieldF();
+    if(inspected)return;
+    const stop=Math.min(RAS.length,i+131072);
+    while(i<stop){
+      if(n+2>tmp.length)return;
+      const from=i,value=RAS[i++],end=Math.min(from+255,stop);
+      while(i<end&&RAS[i]===value)i++;
+      tmp[n++]=i-from;tmp[n++]=value;
+    }
+  }
+  packed=tmp.slice(0,n);RAS=null;
+}
+function inspectGrid(){
+  inspected=true;
+  if(packed){
+    RAS=new Uint8Array(RW*RH);
+    let offset=0;
+    for(let i=0;i<packed.length;i+=2){
+      const end=offset+packed[i];RAS.fill(packed[i+1],offset,end);offset=end;
+    }
+    packed=null;
+  }
+  return RAS;
+}
+API.season=()=>SEA;API.rebuild=s=>rebuild(s);
+API._dbg={ZONES,get ok(){inspectGrid();return ok;},get RAS(){return inspectGrid();},RX0,RZ0,RW,RH,root,CELL,atlas:acv};
 API.stats={zones:ZONES.length,counts,meshes:dc(),drawCallsPerZone:Object.fromEntries(ZONES.map(z=>[z.id,z.group.children.length])),glow:allGlow.length,low:LOW,season:SEA,
   verts:ZONES.reduce((s,z)=>s+["mSt","mSm","mFl","mGl","mSg","mYd","mYs"].reduce((a,k)=>a+(z[k]?z[k].geometry.attributes.position.count:0),0),0),atlasUsedPx:ay+arow,scannedObjects:API.stats.scannedObjects,ms:Math.round(performance.now()-tb)};
 API.ready=true;console.log("[ZONE-ASSETS]",JSON.stringify(API.stats));
@@ -612,5 +646,6 @@ API.ready=true;console.log("[ZONE-ASSETS]",JSON.stringify(API.stats));
     for(const z of ZONES)for(const f of z.fl)if(kinds.has(f[0])&&!(f[0]==="azalea"&&Math.hypot(f[1]-29.0,f[3]-536.2)<3.2))list.push(f);
     N.flora(list,()=>{KITFL=kinds;rebuild(SEA);});});})(0);
 try{dispatchEvent(new CustomEvent("zoneassets:ready",{detail:API.stats}));}catch(e){}
+await parkGrid();
 }
 })();
