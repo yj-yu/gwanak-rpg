@@ -40,6 +40,32 @@ for(const slope of [0,.17,-.18]){
     assert(bottom&&top&&mark);
     g.dispose();
   }
+  for(const kind of ["solar","gasCage"])for(const yaw of [0,.61,Math.PI/2,-1.83]){
+    const {list,g}=make(kind,5,-7,yaw);
+    const raw=list[0].geo.attributes.position,pos=g.attributes.position,base=list[0].y;
+    let feet=0,top=0;
+    if(!slope)assert.equal(base,100);
+    for(let i=0;i<raw.count;i++){
+      const x=raw.getX(i),y=raw.getY(i),z=raw.getZ(i);
+      const h0=h(pos.getX(i),pos.getZ(i)),Y=pos.getY(i);
+      if(Math.abs(y)<.0001){
+        assert(Y<h0,"raised equipment foot");
+        feet++;
+      }else assert(Math.abs(Y-base-y)<.00002,"preserve equipment height");
+      if(kind==="gasCage"&&Math.abs(y-.08)<.0001){
+        assert(Y>h0+.01,"buried cage floor");top++;
+      }
+      // The three pairs of posts are 6 cm across, centred on z = +/- 0.55.
+      if(kind==="solar"&&Math.abs(Math.abs(z)-.55)>.029&&Math.abs(Math.abs(z)-.55)<.031&&y>.5){
+        const d=(y-(z>0?1:1.45))*Math.cos(.55)+(z-(z>0?.35:-.4))*Math.sin(.55);
+        assert(Math.abs(d)<.02,"post must terminate inside the panel");
+        top++;
+      }
+    }
+    assert(feet>0&&top>0);
+    if(kind==="solar")assert.equal(top,6*18,"all six post tops");
+    g.dispose();
+  }
   for(const kind of ["bed","roundBed"]){
     let model,snapshot;
     for(const yaw of [0,Math.PI/4,1.13,-.47]){
@@ -115,4 +141,4 @@ for(const slope of [0,.16,-.13]){
     g.dispose();
   }
 }
-console.log("PASS flower beds, banners, booths, instrument stations, drone pads and shared shapes");
+console.log("PASS flower beds, banners, booths, instrument stations, drone pads, equipment and shared shapes");

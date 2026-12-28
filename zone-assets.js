@@ -298,7 +298,8 @@ const G_={
    for(const [x,z] of [[0.32,0.32],[-0.32,0.32],[0.32,-0.32],[-0.32,-0.32]])p.push(cyl("#cfd5db",x,0.05,z,0.17,0.01),cyl("#111",x,0.03,z,0.04,0.05));p.push(box("#e74c3c",0.1,-0.03,0.18,0.04,0.03,0.03),box("#2ecc71",-0.1,-0.03,0.18,0.04,0.03,0.03),box("#111",0,-0.09,0.12,0.08,0.07,0.08));return merge(p);},
  crates:()=>{const p=[box("#2b2e33",0,0.35,0,1.0,0.7,0.6),box("#b5bcc4",0,0.35,0.305,1.02,0.06,0.02),box("#b5bcc4",-0.5,0.35,0,0.03,0.72,0.62),box("#b5bcc4",0.5,0.35,0,0.03,0.72,0.62),box("#2b2e33",0.05,0.92,0,0.8,0.44,0.5,0,0.2),box("#f1c40f",0.05,0.92,0.255,0.3,0.08,0.01,0,0.2)];
    p.push(box("#a9824f",-0.95,0.32,0.15,0.66,0.64,0.66),box("#7d5c36",-0.95,0.32,0.485,0.66,0.08,0.01),box("#7d5c36",-0.95,0.5,0.485,0.66,0.06,0.01),box("#7d5c36",-0.95,0.14,0.485,0.66,0.06,0.01));return merge(p);},
- solar:()=>{const p=[];for(let c=-1;c<=1;c++){const x=c*1.08;p.push(box("#9aa3ad",x,0.45,0.55,0.06,0.9,0.06),box("#9aa3ad",x,0.95,-0.55,0.06,1.9,0.06));
+ solar:()=>{const p=[],tilt=Math.tan(.55),front=1-.2*tilt,rear=1.45+.15*tilt;
+   for(let c=-1;c<=1;c++){const x=c*1.08;p.push(box("#9aa3ad",x,front/2,.55,.06,front,.06),box("#9aa3ad",x,rear/2,-.55,.06,rear,.06));
    for(let r=0;r<2;r++){const zz=0.35-r*0.75,yy=1.0+r*0.45;p.push(box("#1f3a68",x,yy,zz,1.0,0.04,0.72,0.55),box("#c9d6e8",x,yy+0.025,zz,0.02,0.01,0.7,0.55),box("#c9d6e8",x,yy+0.025,zz,0.98,0.01,0.02,0.55));}}
    p.push(box("#c9ced3",1.7,0.5,0,0.45,1.0,0.35),box("#2ecc71",1.7,0.82,0.18,0.08,0.06,0.01));return merge(p);},
  formula:()=>{const C="#c0392b",p=[box(C,0,0.35,0.1,0.75,0.3,2.6),part(CONE,C,0,0.33,1.75,Math.PI/2,0,0,0.42,1.0,0.32),box(C,-0.5,0.33,-0.2,0.35,0.26,1.1),box(C,0.5,0.33,-0.2,0.35,0.26,1.1),
@@ -432,14 +433,17 @@ const ITEM={// r 반경, bp 건물 거리, w 작은 소품 층(sm), f(z,x,y,zz,y
    const solar=i%3===1,k=solar?"solarCar":"formula";
    const top=terrace(z,x,y+.06,zz,yaw,solar?1.3:1.2,solar?2.2:2,.06,"#55595e")+.06;
    bake(z.st,proto(k,G_[k]),x,top-(solar?.05:.11),zz,yaw);}},
- solar:{r:2.5,f:(z,x,y,zz,yaw)=>bake(z.st,proto("solar",G_.solar),x,y,zz,yaw)},
+ solar:{r:2.5,f:(z,x,y,zz,yaw)=>bake(z.st,proto("solar",G_.solar),x,y,zz,yaw).foot=groundRange(x,y,zz,yaw,1.925,.58)[0]},
  crates:{r:1.15,sm:1,f:(z,x,y,zz,yaw)=>bake(z.sm,proto("crates",G_.crates),x,y,zz,yaw)},
  dronePad:{r:1.4,f:(z,x,y,zz,yaw)=>{
    const [lo,hi]=groundRange(x,y,zz,yaw,1.3,0,16),base=Math.max(y,hi-.05);
    bake(z.st,proto("dronePad",G_.dronePad),x,base,zz,yaw).foot=lo;
    (z.dyn.pads=z.dyn.pads||[]).push([x,base,zz]);
  }},
- gasCage:{r:1.0,f:(z,x,y,zz,yaw)=>bake(z.st,proto("gasCage",G_.gasCage),x,y,zz,yaw)},
+ gasCage:{r:1.0,f:(z,x,y,zz,yaw)=>{
+   const [lo,hi]=groundRange(x,y,zz,yaw,.775,.375);
+   bake(z.st,proto("gasCage",G_.gasCage),x,Math.max(y,hi-.08),zz,yaw).foot=lo;
+ }},
  construct:{r:7.6,bp:1.5,f:(z,x,y,zz,yaw)=>{
    y=terrace(z,x,y-.03,zz,yaw,6.25,4.25,.03,"#91775d")+.03;
    bake(z.st,proto("construct",G_.construct),x,y-.03,zz,yaw);
