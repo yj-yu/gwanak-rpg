@@ -84,6 +84,44 @@ function test(n,repeat,mixed=false){
   assert.deepEqual([...west.attributes.gwLane.array].filter((v,i)=>i%3===1),[0,0,0,128,128,128]);
   assert(tables<=1,"at most one full-size vertex lookup table, got "+tables);
 }
+// Keep the original order within each style without sorting a full tile
+// between yields. A surveyed asphalt patch still changes material.
+{
+  const root=new T.Group(),chunks=new Map(),mSwk=new T.MeshBasicMaterial(),mAsp=new T.MeshBasicMaterial();
+  const ctx={T,root,chunks,mSwk,mAsp,sorts:0};
+  const build=require("node:vm").runInNewContext(`
+    const sort=Array.prototype.sort;
+    Array.prototype.sort=function(...a){
+      if(this.length>1000)sorts++;return sort.apply(this,a);
+    };
+    const CHUNK=320,nearCamera=()=>true,G={},AU=.5,PAVE={pave:x=>[3,0,2,3,6][Math.floor(x)%5]};
+    ${code}
+    split;`,ctx);
+  const b={p:[],i:[],n:[],u:[],c:[]},byStyle=[[],[],[],[]],asphalt=[];
+  for(let i=0;i<2400;i++){
+    const x=i%10,z=Math.floor(i/10),j=i*3;
+    b.p.push(x,0,z,x+.5,0,z,x,0,z+.5);
+    b.i.push(j,j+1,j+2);
+    b.u.push(0,0,1,0,0,1);b.n.push(0,1,0,0,1,0,0,1,0);b.c.push(1,1,1,1,1,1,1,1,1);
+    const k=[3,0,2,3,6][x%5];
+    if(k===6)asphalt.push(x,z);
+    else byStyle[k].push(x,z,k*64);
+  }
+  for(const step of build(b,mSwk,"sidewalk",true)){}
+  const both=chunks.get("0,0").children;
+  assert.equal(both.length,2);
+  for(const o of both){
+    const a=o.geometry.attributes,got=[];
+    for(let i=0;i<a.position.count;i+=3){
+      const x=a.position.getX(i),z=a.position.getZ(i);
+      got.push(x,z);
+      if(o.material===mSwk)got.push(a.gwLane.getY(i));
+      else {assert.equal(a.uv.getX(i),x*.5);assert.equal(a.uv.getY(i),z*.5);}
+    }
+    assert.deepEqual(got,o.material===mSwk?byStyle.flat():asphalt);
+  }
+  assert.equal(ctx.sorts,0,"no uninterrupted sort of an entire pavement tile");
+}
 const results=[test(3,false,true),test(65535,false),test(65538,false),test(3,true)];
 console.log(results);
 for(const q of results){

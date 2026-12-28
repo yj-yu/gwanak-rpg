@@ -3152,7 +3152,7 @@ const CHUNK=320,FAR=LOW?520:800,chunks=new Map();
 // 종류는 gwLane.y(폭)에 64 씩 얹어 넘긴다(road-wear.js 가 읽는다). 블록 찻길(5절)은 처음부터 얹혀 있어 다시 묻지 않는다. 한 정점을 두 종류가 나눠 쓰지 않게 종류마다 정점을 따로 둔다
 const PAVE=WEAR&&window.Survey?.walks?.length?window.Survey:null;
 function* split(b,material,name,pave){
-  const p=b.p,index=b.i,bins=new Map(),kinds=pave&&PAVE?new Uint8Array(index.length/3):null;
+  const p=b.p,index=b.i,bins=new Map(),survey=pave&&PAVE;
   // Cull only faces that collapse to zero area at GPU position precision.
   for(let t=0;t<index.length;t+=3){
     if(t%3072===0)yield;
@@ -3161,35 +3161,41 @@ function* split(b,material,name,pave){
     const vx=Math.fround(p[c])-Math.fround(p[a]),vy=Math.fround(p[c+1])-Math.fround(p[a+1]),vz=Math.fround(p[c+2])-Math.fround(p[a+2]);
     if(uy*vz===uz*vy && uz*vx===ux*vz && ux*vy===uy*vx)continue;
     const cx=Math.floor((p[a]+p[bb]+p[c])/(3*CHUNK)),cz=Math.floor((p[a+2]+p[bb+2]+p[c+2])/(3*CHUNK));
-    let to=material;
-    if(kinds&&!(b.w&&b.w[index[t]*3+1]>=64)){const k=PAVE.pave((p[a]+p[bb]+p[c])/3,(p[a+2]+p[bb+2]+p[c+2])/3);if(k){kinds[t/3]=k;to=k===6?mAsp:mSwk;if(k===6)kinds[t/3]=0;}}
+    let to=material,kind=0;
+    if(survey&&!(b.w&&b.w[index[t]*3+1]>=64)){
+      const k=PAVE.pave((p[a]+p[bb]+p[c])/3,(p[a+2]+p[bb+2]+p[c+2])/3);
+      if(k===6)to=mAsp;
+      else if(k){to=mSwk;kind=k;}
+    }
     const key=cx+65536*cz+(to===material?0:to===mAsp?.25:.5);
     let bin=bins.get(key);
-    if(!bin){bin={cx,cz,to,triangles:[],kinds:0};bins.set(key,bin);}
-    bin.triangles.push(t);if(kinds&&kinds[t/3])bin.kinds=1;
+    if(!bin){bin={cx,cz,to,styles:[],count:0};bins.set(key,bin);}
+    // Keep input order within each paving style as we visit the triangles.
+    (bin.styles[kind]??=[]).push(t);bin.count+=3;
   }
   // Resolve shared corners directly into one typed array per attribute. Only
   // vertices referenced by this material and tile get copied to its GPU buffer.
   // Zero is unused. Number a tile's vertices from one and clear only the
   // touched entries as their attributes are copied into the tile.
   const local=new Uint32Array(p.length/3),box=new T.Box3(),point=new T.Vector3();
-  for(const {cx,cz,to,triangles,kinds:mixed} of bins.values()){
+  for(const {cx,cz,to,styles,count} of bins.values()){
     yield;
-    const source=[],kindOf=mixed?[]:null,count=triangles.length*3;
+    const mixed=styles.length>1,source=[],kindOf=mixed?[]:null;
     // Each corner can introduce at most one vertex, even with different paving.
     const local3=count<=65535?new Uint16Array(count):new Uint32Array(count);
-    if(mixed)triangles.sort((s,t)=>kinds[s/3]-kinds[t/3]);
-    let cursor=0,last=-1,styleStart=0;
-    for(const t of triangles){
-      if(cursor%6144===0)yield;
-      const kind=mixed?kinds[t/3]:0;
-      if(kind!==last){last=kind;styleStart=source.length;}
-      for(let k=t;k<t+3;k++){
-        const i=index[k];
-        // A different paving style needs its own UV and lane attributes.
-        let slot=local[i];
-        if(slot<=styleStart){slot=source.push(i);local[i]=slot;kindOf?.push(kind);}
-        local3[cursor++]=slot-1;
+    let cursor=0;
+    for(let kind=0;kind<styles.length;kind++){
+      const triangles=styles[kind];if(!triangles)continue;
+      const styleStart=source.length;
+      for(const t of triangles){
+        if(cursor%6144===0)yield;
+        for(let k=t;k<t+3;k++){
+          const i=index[k];
+          // A different paving style needs its own UV and lane attributes.
+          let slot=local[i];
+          if(slot<=styleStart){slot=source.push(i);local[i]=slot;kindOf?.push(kind);}
+          local3[cursor++]=slot-1;
+        }
       }
     }
     const size=source.length,order=count>65535&&size<=65535?new Uint16Array(local3):local3,moved=to!==material;
