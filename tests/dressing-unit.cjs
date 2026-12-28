@@ -4,7 +4,7 @@
 const fs=require('fs'),path=require('path'),vm=require('vm'),ROOT=path.resolve(__dirname,'..'),rd=f=>fs.readFileSync(path.join(ROOT,f),'utf8');
 let bad=0;const ok=(c,m)=>{console.log((c?'통과 ':'실패 ')+m);if(!c)bad++;};
 const D=JSON.parse(rd('campus.json')),low=process.argv.includes('low');
-const w={location:{search:low?'?gfx=low':'?gfx=high'},document:{hidden:false,body:{dataset:{season:process.env.SEASON||'spring'}},currentScript:null,createElement:()=>({getContext:()=>({drawImage(){},getImageData:(a,b,W,H)=>({data:new Uint8ClampedArray(W*H*4)})})})},
+const w={location:{search:low?'?gfx=low':'?gfx=high'},document:{hidden:false,body:{dataset:{season:process.env.SEASON||'spring'}},currentScript:null,createElement:()=>({getContext:()=>({clearRect(){},drawImage(){},getImageData:(a,b,W,H)=>({data:new Uint8ClampedArray(W*H*4)})})})},
   performance,URLSearchParams,console,setTimeout,clearTimeout,Promise,Math,Float32Array,Uint8Array,Int8Array,Uint16Array,Uint32Array,Float64Array,Uint8ClampedArray,Map,Set,Object,JSON,Date,
   Image:class{set src(v){setTimeout(()=>this.onload(),0);}},fetch:async u=>({ok:true,json:async()=>JSON.parse(rd(u.split('?')[0]))})};
 const timers=[];w.setInterval=f=>timers.push(f);w.window=w.self=w.globalThis=w;vm.createContext(w);
@@ -34,7 +34,8 @@ const C=w.CampusDressing,sleep=t=>new Promise(r=>setTimeout(r,t));
   for(const f of fs.readdirSync(path.join(ROOT,'dressing')).filter(f=>/^z/.test(f)))for(const d of Object.keys(JSON.parse(rd('dressing/'+f)).roofs||{})){const b=w.__g.BYDONG.get(d);cam.position.set(b.c[0],20,b.c[1]);for(let i=0;i<3&&!C.roofAt(d);i++){for(const g of timers)g();await sleep(1);}}
   await sleep(1000);for(const f of timers)f();
   const s=C.stats;console.log(JSON.stringify(s),((Date.now()-t0)/1000).toFixed(1)+'초');
-  ok(C.zones.every(z=>z.state==='ready'),'모든 구역 '+C.zones.filter(z=>z.state!=='ready').map(z=>z.id+z.state+(z.err||'')));ok(!err.length&&!s.error,'오류 없음 '+err.slice(0,3).join('\n')+(s.error||''));
+  const expected=JSON.parse(rd('dressing/index.json')).zones;
+  ok(expected.length>0&&C.zones.length===expected.length&&C.zones.every(z=>z.state==='ready'),'모든 구역 '+C.zones.filter(z=>z.state!=='ready').map(z=>z.id+z.state+(z.err||'')));ok(!err.length&&!s.error,'오류 없음 '+err.slice(0,3).join('\n')+(s.error||''));
   let nan=0,trees=0,badTree=0,low0=0,tris=0;C.root.traverse(o=>{if(!o.isMesh)return;const g=o.geometry;for(const a of Object.values(g.attributes))for(let i=0;i<a.array.length;i++)if(!Number.isFinite(a.array[i])){nan++;break;}
     if(o.isInstancedMesh){const m=o.instanceMatrix.array;for(let i=0;i<o.count*16;i++)if(!Number.isFinite(m[i])){nan++;break;}if(/broad|pine/.test(o.name))for(let i=0;i<o.count;i++){const x=m[i*16+12],z=m[i*16+14];trees++;if(at(x,z)||road(x,z))badTree++;if(Math.abs(m[i*16+13]-h(x,z))>.3)low0++;}}
     else tris+=(g.index||g.attributes.position).count/3;});
