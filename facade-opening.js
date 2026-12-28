@@ -260,6 +260,10 @@
   }
 
 
+  // Joining only copies static inputs. Keep compressed wall data available
+  // to the memory manager until the new geometry replaces it.
+  const joinView=a=>window.MemDiet?.batchView?.(a)??a.array;
+
   // The distant mesh is pickable immediately. Keep one copy of its permanent surfaces
   // when a building first needs recessed glass. Its far-only panels remain in the far index.
   function* joinFacade(far, permanentCount, detail) {
@@ -272,7 +276,7 @@
       if(shared?.source===extra){attributes[name]=shared.attr;near.setAttribute(name,shared.attr);continue;}
       // MemDiet can pack the distant wall before windows arrive. Its original
       // attribute class may no longer describe the array used on the GPU.
-      const a=base.array,b=extra.array,len=a.length+b.length;
+      const a=joinView(base),b=extra.array,len=a.length+b.length;
       const attr=base.isFloat16BufferAttribute?new T.Float16BufferAttribute(len,base.itemSize):
         new T.BufferAttribute(new a.constructor(len),base.itemSize,base.normalized);
       const values=attr.array;
@@ -298,8 +302,8 @@
     // slices, including when several material groups share a slice.
     let room=8192;
     function* append(source,start,count,baseVertex){
-      const src=source.index?.array;
       if(!count)return;
+      const src=source.index&&joinView(source.index);
       if(!baseVertex&&src?.subarray){
         indices.set(src.subarray(start,start+count),offset);offset+=count;
         return;
