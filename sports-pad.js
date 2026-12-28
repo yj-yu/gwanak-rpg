@@ -247,7 +247,7 @@ API.prepareCourts=D=>{
     });
     const vertices=outlines.flat(),xs=vertices.map(p=>p[0]),zs=vertices.map(p=>p[1]);
     const bounds=[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)];
-    const patch={id:"courts-"+id,bounds,edge(x,z){
+    const patch={id:"courts-"+id,bounds,tennisBridge:pads.some(p=>p.id==="etA"||p.id==="etBC"),edge(x,z){
       return padDistance(x,z,outlines);
     }};
     // 76-1 has a road-level playing deck above a lower pedestrian approach.
@@ -384,6 +384,22 @@ function gradeTerrain(D,pad,sub,margin,blend,levelAt,sparse=false){
       return f+g<=1?Y(a)+(Y(a+1)-Y(a))*f+(Y(b)-Y(a))*g:
         Y(b+1)+(Y(b)-Y(b+1))*(1-f)+(Y(a+1)-Y(b+1))*(1-g);
     };
+    // 고가 양쪽 주차 띠만 중앙 노면에 잇는다. 교대 4.6m와 코트 메시, 하부 보행면은 유지한다.
+    if(pad.tennisBridge){
+      const [a,b]=API.overpass.bridge,dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);
+      const ux=dx/L,uz=dz/L,raw=pad.heightAt;
+      pad.heightAt=(x,z)=>{
+        const y=raw(x,z),d=Math.abs((z-a[1])*ux-(x-a[0])*uz);
+        if(y==null||d<=3.6||d>=6.45)return y;
+        const s=(x-a[0])*ux+(z-a[1])*uz;
+        if(s<=4.6||s>=L-4.6)return y;
+        const target=raw(a[0]+ux*s,a[1]+uz*s);
+        if(target==null)return y;
+        // 차로 안쪽 3.6m를 보존하고 포장 끝을 지나서만 원래 지형으로 돌아간다.
+        const k=Math.min(1,d-3.6,(6.45-d)/.1,(s-4.6)/2,(L-s-4.6)/2);
+        return y+(target-y)*k*k*(3-2*k);
+      };
+    }
     const mesh=new THREE.Mesh(geo,ground.material);mesh.name=pad.id+"-terrain";mesh.receiveShadow=true;ground.add(mesh);
     // Campus picking passes the parent mesh with recursive=false. Delegate
     // both recursive and direct picks to this same public terrain target.

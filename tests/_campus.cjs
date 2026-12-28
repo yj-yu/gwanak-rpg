@@ -19,7 +19,10 @@ module.exports=async function(o={}){
   run("three.min.js");const T=w.THREE;T.TextureLoader.prototype.load=function(u,ok){const t=new T.Texture();if(ok)setTimeout(()=>ok(t),0);return t;};
   w.pako={inflate:b=>{const u=zlib.gunzipSync(Buffer.from(b));return new Uint8Array(u.buffer.slice(u.byteOffset,u.byteOffset+u.length));}};
   for(const f of o.before||["building-geometry.js","sports-pad.js","mountain-terrain.js","pond-terrain.js","parking-917.js","parking-220.js","engineering-falls.js","road-survey.js","survey-data.js","survey.js"])try{run(f);}catch(e){errs.push(f+" "+(e&&e.stack||e));}
-  const D=JSON.parse(rd("campus.json"));try{await w.MountainTerrain?.load();w.MountainTerrain?.applyCampus(D);}catch(e){errs.push("terrain "+(e&&e.stack||e));}
+  // Opt in to the game's fetch hook and ground mounts for multiple surface levels.
+  const D=o.mountSports?await (await w.fetch("campus.json")).json():JSON.parse(rd("campus.json"));
+  if(o.mountSports)w.__isMobile=!!o.low;
+  try{await w.MountainTerrain?.load();w.MountainTerrain?.applyCampus(D);}catch(e){errs.push("terrain "+(e&&e.stack||e));}
   for(const k of ["prepareStadium","prepareCourts","preparePracticeGround"])try{w.SportsPads?.[k]?.(D);}catch(e){errs.push(k+" "+(e&&e.stack||e));}
   w.Survey?.apply?.(D);
   // 본문(index.html)의 땅 높이, 보행로 폭, 건물 찾기 코드를 글자 그대로 옮겨 쓴다
@@ -30,9 +33,11 @@ ${cut("const [X0,Z0,X1,Z1]=D.bounds,GN=D.hm.n","function walkable(")}
 ${cut("const RW={trunk:12","\n")}
 ${cut("const walkwayWidths={path","\n")}
 ${cut("const surveyWays=window.CampusRoadSurvey","const modelTrails=")}
+${o.mountSports?"const groundTex=null;"+cut("const gg=new THREE.PlaneGeometry(X1-X0,Z1-Z0,GN-1,GN-1);","const mountainGround="):`
 const gg=new THREE.PlaneGeometry(X1-X0,Z1-Z0,GN-1,GN-1);gg.rotateX(-Math.PI/2);gg.translate((X0+X1)/2,0,(Z0+Z1)/2);
 {const p=gg.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,campusHeight(p.getX(i),p.getZ(i)));}
 const ground=new THREE.Mesh(gg,new THREE.MeshLambertMaterial());scene.add(ground);ground.updateMatrixWorld();try{practice?.mount?.(ground,(x,z)=>campusHeight(x,z,HV,true),BASE);}catch(e){console.warn("practice "+(e&&e.stack||e));}
+`}
 const B=[];D.b.forEach((b,i)=>{if(b.p.length<3)return;let minG=1e9,maxG=-1e9;for(const p of b.p){const h=hAt(p[0],p[1]);minG=Math.min(minG,h);maxG=Math.max(maxG,h);}
   let f=null;try{f=BuildingGeometry.shellProfile?.(b,minG,maxG,hAt,campusHeight);}catch(e){}const open=b.shelterType==="gazebo"||b.shelterType==="workshop"||b.layer>0,X=b.p.map(q=>q[0]),Z=b.p.map(q=>q[1]);
   const q={i,name:b.n,dong:b.d,al:b.al||[],p:b.p,c:b.c,h:b.h,H:b.h+maxG-minG,ground:minG,top:maxG+b.h,inCampus:b.in,door:null,collapsed:false,bb:[Math.min(...X),Math.min(...Z),Math.max(...X),Math.max(...Z)]};
@@ -40,7 +45,7 @@ const B=[];D.b.forEach((b,i)=>{if(b.p.length<3)return;let minG=1e9,maxG=-1e9;for
 const BYDONG=new Map();for(const b of B)if(b.dong){if(!BYDONG.has(b.dong))BYDONG.set(b.dong,b);for(const a of b.al)if(!BYDONG.has(a))BYDONG.set(a,b);}
 ${cut("function pip(x,z,pts){","\n")}
 ${cut("const GRID=40,bgrid=","\nlet TREES=null;")}
-window.__g={scene,D,B,BYDONG,BASE,hAt,buildingAt,NODES:[],ADJ:[],RAIN:{},campusTrees:{broad:{},pine:{}},camera:{position:new THREE.Vector3(0,30,0)},P:{obj:null},dayIdx:()=>28,t:28*1440+780,renderer:{capabilities:{isWebGL2:true,getMaxAnisotropy:()=>1},getPixelRatio:()=>1}};})()`,w,{filename:"index.html(땅, 건물)"});
+window.__g={scene,${o.mountSports?"ground,":""}D,B,BYDONG,BASE,hAt,buildingAt,NODES:[],ADJ:[],RAIN:{},campusTrees:{broad:{},pine:{}},camera:{position:new THREE.Vector3(0,30,0)},P:{obj:null},dayIdx:()=>28,t:28*1440+780,renderer:{capabilities:{isWebGL2:true,getMaxAnisotropy:()=>1},getPixelRatio:()=>1}};})()`,w,{filename:"index.html(땅, 건물)"});
   const mt=new Map(),plane=(a,b)=>new T.PlaneGeometry(a,b,4,4);
   w.WoodlandTrees={geometry:()=>{const g=plane(5,8);g.setAttribute("color",new T.Float32BufferAttribute(new Float32Array(100),4));return g;},material:k=>{if(!mt.has(k)){const m=new T.MeshLambertMaterial();m.name="woodland-"+k;mt.set(k,m);}return mt.get(k);}};
   run("roads.js");for(let i=0;i<6000&&!w.Roads.ready;i++)await new Promise(k=>setTimeout(k,10));if(w.Roads.error)throw Error("roads.js "+w.Roads.error);
