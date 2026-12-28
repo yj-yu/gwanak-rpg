@@ -32,7 +32,7 @@ const R={number:[0,.50,.50,.625],fac:[[0,0,0.5,0.25],[0,0.25,0.5,0.5],[0,0.75,0.
 let sd=1;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
 function cv(n){const c=document.createElement("canvas");c.width=c.height=n;return [c,c.getContext("2d")];}
 function paint(S,imgs,mg,rg,eg){const k=256/S,px=r=>[r[0]*S,r[1]*S,(r[2]-r[0])*S,(r[3]-r[1])*S];sd=3001;
-  const RM=(G_,B_,x,y,w,h)=>{rg.fillStyle=`rgb(0,${G_},${B_})`;rg.fillRect(x*k,y*k,Math.max(1,w*k),Math.max(1,h*k));};
+  const RM=(G_,B_,x,y,w,h)=>{if(!rg)return;rg.fillStyle=`rgb(0,${G_},${B_})`;rg.fillRect(x*k,y*k,Math.max(1,w*k),Math.max(1,h*k));};
   const fill=(r,c,G_,B_)=>{const [x,y,w,h]=px(r);mg.fillStyle=c;mg.fillRect(x,y,w,h);RM(G_,B_,x,y,w,h);return [x,y,w,h];};
   const noise=(x,y,w,h,a)=>{for(let n=0;n<w*h/60;n++){const v=rnd()<0.5?0:255;mg.fillStyle=`rgba(${v},${v},${v},${rnd()*a})`;mg.fillRect(x+rnd()*w,y+rnd()*h,2,2);}};
   const pat=(img,x,y,w,h,tw)=>{const [c2,g2]=cv(Math.max(8,Math.round(tw)));g2.drawImage(img,0,0,c2.width,c2.height);const p=mg.createPattern(c2,"repeat");
@@ -43,7 +43,7 @@ function paint(S,imgs,mg,rg,eg){const k=256/S,px=r=>[r[0]*S,r[1]*S,(r[2]-r[0])*S
   for(const [j,r] of R.fac.slice(1).entries()){const [x,y,w,h]=fill(r,"#516e86",38,130);
     const gr=mg.createLinearGradient(0,y,0,y+h);gr.addColorStop(0,["#a1bace","#89a8bf","#95b2c6"][j]);
     gr.addColorStop(1,["#7896aa","#708b9c","#809ba8"][j]);mg.fillStyle=gr;mg.fillRect(x,y,w,h);
-    if(j!==1){eg.fillStyle=j===0?"#767160":"#524f45";eg.fillRect(x*k+1,y*k+1,w*k-2,h*k-2);}}
+    if(eg&&j!==1){eg.fillStyle=j===0?"#767160":"#524f45";eg.fillRect(x*k+1,y*k+1,w*k-2,h*k-2);}}
   // Applied white numerals on the upper southwest corner, on a clear atlas swatch.
   {const [x,y,w,h]=px(R.number);mg.clearRect(x,y,w,h);mg.textAlign="center";mg.textBaseline="middle";
     mg.font="600 "+Math.round(h*.89)+"px Arial";mg.fillStyle="#e6e8e8";mg.fillText("300",x+w/2,y+h*.54);RM(178,9,x,y,w,h);}
@@ -60,8 +60,13 @@ function paint(S,imgs,mg,rg,eg){const k=256/S,px=r=>[r[0]*S,r[1]*S,(r[2]-r[0])*S
   {const [x,y,w,h]=fill(R.deck,"#9a7458",200,0);for(let i=0;i<h;i+=h/16){mg.fillStyle=`rgba(40,20,10,${0.25+rnd()*0.2})`;mg.fillRect(x,y+i,w,1.5);}}}
 function atlas(){const S=MOBILE?512:1024;const [mc,mg]=cv(S),[rc,rg]=cv(256),[ec,eg]=cv(256);eg.fillStyle="#000";eg.fillRect(0,0,256,256);
   const mk=(c,srgb)=>{const t=new T.CanvasTexture(c);t.flipY=false;t.wrapS=t.wrapT=T.ClampToEdgeWrapping;if(srgb)t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t;};
-  const A={map:mk(mc,true),rm:mk(rc,false),em:mk(ec,true),redraw(imgs){eg.fillStyle="#000";eg.fillRect(0,0,256,256);paint(S,imgs,mg,rg,eg);A.map.needsUpdate=A.rm.needsUpdate=A.em.needsUpdate=true;}};
-  A.redraw({});return A;}
+  // 사진을 받기 전후로 재질과 발광 영역은 같다. 색상만 다시 보낸다.
+  paint(S,{},mg,rg,eg);
+  const A={map:mk(mc,true),rm:mk(rc,false),em:mk(ec,true),redraw(imgs){
+    if(!imgs.tile&&!imgs.stone&&!imgs.wood)return;
+    paint(S,imgs,mg);A.map.needsUpdate=true;
+  }};
+  return A;}
 
 /* ───────── 지오메트리 ───────── */
 function Acc(){return {pos:[],nor:[],uv:[],col:[],indices:[]};}
