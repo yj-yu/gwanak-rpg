@@ -141,7 +141,9 @@ API.exteriorStairRuns=(points,buildingAt)=>{
 };
 // Ordinary mapped steps follow the local ground including intermediate ridges. Both the tread
 // builder and its railings consume this profile. Do not extrapolate one end-to-end rise.
-const stairCells=new Map();
+// Preserve the original segment identity before sorting its ends by height.
+const stairCells=new Map(),profiledStarts=new WeakSet();
+API.hasStairProfile=p=>profiledStarts.has(p);
 API.stairFloor=(x,z)=>{
   const nearby=stairCells.get(Math.floor(x/16)+","+Math.floor(z/16));if(!nearby)return;
   let floor;
@@ -1422,14 +1424,14 @@ const STEP_CH=new Map();let stepCount=0;
       if(!inB(a)||!inB(b)||window.EngTowers?.ownsStair?.(a,b))continue;
       const animal=window.Roads?.animalStairFor?.(a,b),lectureLot=API.lectureStair(a,b);
       if(animal){a=animal.start;b=animal.end;}else if(lectureLot)a=lectureLot.start;
-      const stairGround=lectureLot&&window.Roads?.surfaceH?Roads.surfaceH:window.Roads?.groundHeight||gH;
+      const start=a,stairGround=lectureLot&&window.Roads?.surfaceH?Roads.surfaceH:window.Roads?.groundHeight||gH;
       const L2=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L2<1.2)continue;const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if(bAt(mx,mz,0))continue;if(window.LibStair&&LibStair.owns&&LibStair.owns(a,b))continue;// 중도 대계단: lib-stairs.js
       let ya=animal?.low??stairGround(...a),yb=animal?.high??stairGround(...b);if(ya>yb){[a,b]=[b,a];[ya,yb]=[yb,ya];}const special=animal||lectureLot||API.lawnStairWidth(a,b)!=null||wi===521;
       const W=animal?.width??lectureLot?.width??API.lawnStairWidth(a,b)??(API.acroStair(a,b)?ACRO_WIDTH:wi===521?10:window.CampusWalkways.width(r,wi));if(!W)continue;
       const profile=special?null:API.profileForSteps(a,b,W,count?Math.max(1,Math.round(count*L2/total)):0,stairGround,plaza.at);
       if(profile?.breaks)acroData.flights.push(profile);
       const S=animal?.plan||profile||stairPlan(L2,yb-ya),lift=animal?0:STEP_LIFT;
-      if(profile)registerStair(profile,b);
+      if(profile){registerStair(profile,b);profiledStarts.add(start);}
       const ux=(b[0]-a[0])/L2,uz=(b[1]-a[1])/L2,px=-uz*W/2,pz=ux*W/2;const wood=!!(profile&&window.Roads?.plankMaterial&&window.CampusRoadSurvey?.ways[wi]?.surface==="wood");
       const key=Math.floor(mx/200)+","+Math.floor(mz/200)+(wood?",wood":"");
       let ch=STEP_CH.get(key);if(!ch){ch={pos:[],nor:[],col:[],idx:[],uv:wood?[]:null,cx:(Math.floor(mx/200)+0.5)*200,cz:(Math.floor(mz/200)+0.5)*200};STEP_CH.set(key,ch);}

@@ -625,11 +625,18 @@ function run(G){
   const WALK=[],WG=new Map(),WC=8;
   const addWalk=(cx,cz,ry,w,d,top,tag)=>{const ca=Math.cos(ry),sa=Math.sin(ry),r=Math.hypot(w,d)/2;const o={cx,cz,ca,sa,hw:w/2,hd:d/2,top,tag};WALK.push(o);
     for(let gx=Math.floor((cx-r)/WC);gx<=Math.floor((cx+r)/WC);gx++)for(let gz=Math.floor((cz-r)/WC);gz<=Math.floor((cz+r)/WC);gz++){const k=gx+","+gz;if(!WG.has(k))WG.set(k,[]);WG.get(k).push(o);}return o;};
-  const walkHit=(x,z)=>{const l=WG.get(Math.floor(x/WC)+","+Math.floor(z/WC));if(!l)return null;let best=null;
-    for(const w of l){const dx=x-w.cx,dz=z-w.cz;const lx=dx*w.ca-dz*w.sa,lz=dx*w.sa+dz*w.ca;if(Math.abs(lx)>w.hw||Math.abs(lz)>w.hd)continue;const t=typeof w.top==="function"?w.top(lz,lx):w.top;if(!best||t>best.y)best={y:t,w};}
-    // Preserve the rest interaction here, but walk on the Acropolis flights
-    // once Landmarks has built their landings. The fallback has uniform steps.
-    if(best?.w.acro)best.y=window.Landmarks.stairFloor(x,z)??best.y;
+  const walkHit=(x,z)=>{const l=WG.get(Math.floor(x/WC)+","+Math.floor(z/WC));if(!l)return null;let best=null,stair;
+    for(const w of l){const dx=x-w.cx,dz=z-w.cz;const lx=dx*w.ca-dz*w.sa,lz=dx*w.sa+dz*w.ca;if(Math.abs(lx)>w.hw||Math.abs(lz)>w.hd)continue;
+      let t;
+      if(w.start&&window.Landmarks?.hasStairProfile?.(w.start)){
+        // The drawn treads replace the provisional height and width. Keep
+        // the walk entry for resting, but discard its invisible side strips.
+        if(stair===undefined)stair=window.Landmarks.stairFloor(x,z)??null;
+        if(stair===null)continue;
+        t=stair;
+      }else t=typeof w.top==="function"?w.top(lz,lx):w.top;
+      if(!best||t>best.y)best={y:t,w};
+    }
     // The mapped flight by the pond overlaps the cafeteria's own treads.
     // Leave the entrance to Roads once the detailed stairs have been built.
     if(best?.w.tag==="steps"&&window.ZoneHumSoc?.jahaSteps?.(x,z)!=null)return null;
@@ -1166,7 +1173,7 @@ function run(G){
       const ux=(b[0]-a[0])/L2,uz=(b[1]-a[1])/L2,ry=Math.atan2(ux,uz);
       const top=lz=>ya+0.14+Math.min(S.n,Math.max(0,Math.floor((lz+L2/2)/S.d))+1)*S.rise;
       const w=addWalk(mx,mz,ry,W,L2,top,"steps");nStepW++;
-      w.acro=!!window.Landmarks?.acroStair?.(a,b);
+      w.start=r.p[i-1];w.acro=!!window.Landmarks?.acroStair?.(a,b);
       if(W>=10){const o={a,b,L2,ux,uz,ya,yb,S,W,ry,mx,mz,w,library:w.acro||edgeDist(mx,mz,p62)<28};w.big=o;BIG.push(o);}}}
   API.stats.stepWalk=nStepW;API.stats.bigSteps=BIG.length;
   // 사진 lib-ref4 의 대계단(학생회관 앞에서 원형 광장, 관정관 포털 쪽으로 오르는 계단): 중점이 (42,343) 근처인 넓은 계단

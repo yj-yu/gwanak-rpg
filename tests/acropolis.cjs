@@ -81,6 +81,34 @@ function verifyApron(g,box,lm,flights) {
   }
 }
 
+// The library installs a temporary floor on nearby stairs before the campus
+// meshes arrive. The two flights by Jahayeon bend at the same landing.
+function checkDiningStairs(box,stairs,way){
+  const {Landmarks:lm,CentralLib:lib,Roads,__g:g}=box;
+  const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0));
+  stairs.updateMatrixWorld(true);
+  for(let j=1;j<way.p.length;j++){
+    const [x,z]=way.p[j-1],[u,v]=way.p[j],a=u-x,b=v-z,l=Math.hypot(a,b);
+    const at=(t,s)=>[x+a*t-b*s/l,z+b*t+a*s/l];
+    const mid=at(.5,0);
+    box.Landmarks=undefined;
+    try{assert.ok(Number.isFinite(lib.walkTop(...mid)),"early floor before the staircase loads");}
+    finally{box.Landmarks=lm;}
+    for(let i=0;i<17;i++)for(const s of [-.6,0,.6]){
+      const p=at((i+.37)/17,s);
+      ray.ray.origin.set(p[0],120,p[1]);
+      const y=ray.intersectObject(stairs,true)[0]?.point.y;
+      assert.ok(Math.abs(y-lm.stairFloor(...p))<.001,"drawn tread at "+p);
+      assert.ok(Math.abs(y-Roads.surfaceH(...p))<.001,"library floor at "+p);
+      assert.ok(Math.abs(y-g.hAt(...p)-Roads.lift(...p))<.001,"lift at "+p);
+    }
+    for(const side of [-1.26,1.26]){
+      const p=at(.5,side);
+      assert.ok(lm.stairFloor(...p)==null);
+      assert.equal(lib.walkTop(...p),null,"invisible step beside the railing");
+    }
+  }
+}
 async function check(survey){
   const world={THREE}; world.window=world;
   vm.runInNewContext(script("building-geometry.js"),world);
@@ -89,14 +117,19 @@ async function check(survey){
   const porch=world.BuildingGeometry.libraryPorch(campus.b.find(b=>b.d==="62").p);
   // The library also wraps Roads.surfaceH for its tunnel and nearby stairs.
   // Check that the wrapper uses the same landing profile as the visible treads.
-  const box=build(false),{Landmarks:lm,__g:g}=box,{scene}=g;
+  const way=campus.r.find(r=>r.t==="steps"&&r.p[0][0]===114.1&&r.p[0][1]===87.2);
+  assert.equal(way.p.length,3);
+  const box=build(false,w=>{
+    const width=w.CampusWalkways.width;
+    w.CampusWalkways.width=(r,i)=>r===way?2.2:width(r,i);
+  }),{Landmarks:lm,__g:g}=box,{scene}=g;
   const mapped=(x,z)=>lm.stairFloor(x,z)??lm.plazaFloor(x,z)??lm._dbg.gH(x,z);
   g.hAt=g.campusHeight=lm._dbg.gH;
   g.P={x:0,z:0};
   g.B=campus.b.filter(b=>["62","62-1"].includes(b.d)).map(b=>({
     ...b,dong:b.d,mesh:new THREE.Mesh(),bb:[0,225,175,415]
   }));
-  box.Roads={surfaceH:mapped,groundHeight:lm._dbg.gH};
+  box.Roads={surfaceH:mapped,groundHeight:lm._dbg.gH,lift:(x,z)=>mapped(x,z)-g.hAt(x,z)};
   box.RPGX={};
   box.BuildQueue={add:(key,fn)=>fn(),slices(){}};
   box.setInterval=()=>{};
@@ -106,6 +139,7 @@ async function check(survey){
   assert.ok(box.CentralLib.surfaceHooked,box.CentralLib.error);
   const floor=box.Roads.surfaceH;
   const stairs=scene.getObjectByName("lm-steps");
+  checkDiningStairs(box,stairs,way);
   const paved=stairs.children.filter(m=>m.material.map?.isDataTexture);
   assert.equal(paved.length,1,'both flights share their existing campus chunk');
   const tile=paved[0].material.map.image,{position,uv}=paved[0].geometry.attributes;
