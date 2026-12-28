@@ -581,9 +581,17 @@ function joinGround(parts){
   for(const q of parts){nv+=q.attributes.position.count;ni+=q.index.count;}
   const ix=nv>65535?new Uint32Array(ni):new Uint16Array(ni),g=new T.BufferGeometry();
   for(const [k,n] of [["position",3],["normal",3],["aG",3],["aUv",2]]){
-    const a=new Float32Array(nv*n);let o=0;
-    for(const q of parts){const src=q.attributes[k].array;a.set(src,o);o+=src.length;}
-    g.setAttribute(k,new T.BufferAttribute(a,n));
+    // 이전 구역만 먼저 압축됐으면 법선의 바이트를 실제 방향값으로 읽는다.
+    const packed=k==="normal"&&parts.every(q=>q.attributes.normal.normalized&&q.attributes.normal.array instanceof Int8Array);
+    const a=packed?new Int8Array(nv*n):new Float32Array(nv*n);let o=0;
+    for(const q of parts){
+      const attr=q.attributes[k],src=attr.array;
+      if(!packed&&k==="normal"&&attr.normalized){
+        for(let i=0;i<src.length;i++)a[o+i]=T.MathUtils.denormalize(src[i],src);
+      }else a.set(src,o);
+      o+=src.length;
+    }
+    g.setAttribute(k,new T.BufferAttribute(a,n,packed));
   }
   let o=0,v=0;
   for(const q of parts){
