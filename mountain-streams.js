@@ -17,15 +17,14 @@ window.MountainStreams={
       if(!areas.has(key))areas.set(key,{bed:[],wet:[],colors:[],stones:[]});
       return areas.get(key);
     }
-    function writeStrip(area,a,b,c,d,lift,band){
-      const wet=band===undefined,out=wet?area.wet:area.bed;
+    function writeStrip(area,a,b,c,d,band){
       const emit=(poly,height)=>{
-        for(let i=1;i<poly.length-1;i++)for(const [x,z] of [poly[0],poly[i],poly[i+1]]){
-          out.push(x,height(x,z)+lift,z);
-          if(!wet){
-            const light=(band===1?.34:.42)+.065*Math.sin(x*.9+z*.73);
-            color.setRGB(light,light*.95,light*.80,T.SRGBColorSpace);area.colors.push(color.r,color.g,color.b);
-          }
+        for(let i=1;i<poly.length-1;i++)for(let j=0;j<3;j++){
+          const [x,z]=poly[j?i+j-1:0],y=height(x,z);
+          area.bed.push(x,y+.05,z);
+          if(band===1)area.wet.push(x,y+.085,z);
+          const light=(band===1?.34:.42)+.065*Math.sin(x*.9+z*.73);
+          color.setRGB(light,light*.95,light*.80,T.SRGBColorSpace);area.colors.push(color.r,color.g,color.b);
         }
       };
       MountainTerrain.drapePolygon([a,b,c],emit);
@@ -43,20 +42,18 @@ window.MountainStreams={
         const point=k=>[x+(k+offset)*half*nx,z+(k+offset)*half*nz];
         const left=-.42-.13*Math.sin(travel*.21),right=.39+.11*Math.cos(travel*.27);
         const bed=[point(-1),point(left),point(right),point(1)];
-        const wet=[bed[1],bed[2]];
         if(prev){
           const area=tile(x,z);
           // A strip joining two heights can cut through an intervening DEM
           // ridge. Clip its triangles to those of the terrain, as the trails do.
           for(let i=0;i<3;i++)
-            writeStrip(area,prev.bed[i],prev.bed[i+1],bed[i],bed[i+1],.05,i);
-          writeStrip(area,prev.wet[0],prev.wet[1],wet[0],wet[1],.085);
+            writeStrip(area,prev[i],prev[i+1],bed[i],bed[i+1],i);
           if(rand()<.55){
             const edge=(rand()<.5?-1:1)*(.36+.65*rand()),[px,pz]=point(edge),p=[px,ground(px,pz)+.03,pz];
             area.stones.push({p,r:(.12+rand()**2*.52)*Math.min(1,width/2.8),y:rand()*6,l:.42+.28*rand()});
           }
         }
-        prev={bed,wet};
+        prev=bed;
       }
       for(let j=1;j<pts.length;j++){
         const [x,z]=pts[j-1],[bx,bz]=pts[j],dx=bx-x,dz=bz-z,dist=Math.hypot(dx,dz);
