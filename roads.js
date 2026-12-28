@@ -436,7 +436,7 @@ function calmingHeight(x,z){
    Roads.groundHeight, vehH, surfaceH, lift 가 새 높이를 쓴다. 어깨에 걸린 건물 자리, 301동 부지, window.RoadSmoothSkip=[[x0,z0,x1,z1],...] 상자는 건드리지 않는다. ?roadsmooth=0 끔 ── */
 const SMS={on:!!GP&&qs.get("roadsmooth")!=="0"};
 if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=LOW?3:4;PN=N;PNX=GNX*N+1;const PNZ=GNZ*N+1,cwx=(X1-X0)/(GNX*N),cwz=(Z1-Z0)/(GNZ*N);
-  const SIG=14,SH=10,NV=PNX*PNZ;const SW=new Float32Array(NV),SWT=new Float32Array(NV),WM=new Float32Array(NV);
+  const SIG=14,SH=10,NV=PNX*PNZ;let SW=new Float32Array(NV),SWT=new Float32Array(NV),WM=new Float32Array(NV);
   // 사슬 높이 줄: 폭 방향 5점 평균 → 국소 선형 회귀(끝에서도 경사가 치우치지 않게)
   for(const c of CH){
     yield;
@@ -559,7 +559,7 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
   }
   // Every terrain vertex that supports a paved section must carry its grade.
   // Otherwise the ungraded vertex across an adjacent cell pulls the lane uphill.
-  const terrainReach=Math.hypot(cwx,cwz),pavedCore=new Uint8Array(NV);
+  const terrainReach=Math.hypot(cwx,cwz);let pavedCore=new Uint8Array(NV);
   // 도로 높이 장: 폭(+인도) 안은 무게 1, 어깨 SH m 동안 0으로. 여러 사슬이 겹치면 거리 역제곱으로 섞어 교차로에서 턱이 없게
   // Keep the dense numerical loop out of the campus generator. Only the
   // caller needs to suspend, and every chain writes into the same fields.
@@ -812,7 +812,7 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
   const bDist=(x,z)=>{const l=BG.get(Math.floor(x/BGC)+","+Math.floor(z/BGC));if(!l)return 8;let best=8;for(const b of l){const r=b._rb;if(x<r[0]||x>r[2]||z<r[1]||z>r[3])continue;const P=b.p;let ins=false;
     for(let i=0,j=P.length-1;i<P.length;j=i++){const xi=P[i][0],zi=P[i][1],xj=P[j][0],zj=P[j][1];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))ins=!ins;
       const dx=xi-xj,dz=zi-zj,L=dx*dx+dz*dz||1e-9;let t=((x-xj)*dx+(z-zj)*dz)/L;t=t<0?0:t>1?1:t;const d=Math.hypot(xj+dx*t-x,zj+dz*t-z);if(d<best)best=d;}if(ins)return 0;}return best;};
-  PCELL=new Uint8Array(GNX*GNZ);let nz=0,dmax=0;const DL=WM;// WM 를 Δ 로 다시 쓴다
+  PCELL=new Uint8Array(GNX*GNZ);let nz=0,dmax=0;let DL=WM;// WM 를 Δ 로 다시 쓴다
   for(let j=0;j<PNZ;j++)for(let i=0;i<PNX;i++){if(!i&&!(j%8))yield;const v=j*PNX+i,w=WM[v];if(w<=0){DL[v]=0;continue;}const x=X0+i*cwx,z=Z0+j*cwz;let dd=0;
     const sk=(ras(x,z)&1)?1:skipK(x,z);if(sk>0&&!(w<1&&BLD(x,z))){dd=w*sk*(SWT[v]/SW[v]-gH0(x,z));dd=Math.max(-22,Math.min(22,dd));if(dd<0){const bd=bDist(x,z);if(bd<8)dd*=Math.min(1,Math.max(0,(w<1?(bd-3)/5:1)));}if(Math.abs(dd)<0.015)dd=0;}
     const arrival=entrances.get(v);
@@ -860,6 +860,10 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
     if(ncell++%64===0)yield;
     for(let j=cz*N;j<=cz*N+N;j++)for(let i=cx*N;i<=cx*N+N;i++){const v=j*PNX+i;PH[v]=gH0(X0+i*cwx,Z0+j*cwz)+DL[v];}}
   SMS.stats={N,gradeIt:gIt,steep:null,pads:padSt,cells:ncell,verts:nz,maxDelta:+dmax.toFixed(2),ms:Math.round(clock()-t1)};SMS.cwx=cwx;SMS.cwz=cwz;
+  // The live apron callbacks share this scope. Retain the finished heights
+  // through PH only, not the weights, masks and construction lookups.
+  SW=SWT=WM=DL=pavedCore=null;
+  for(const table of [entrances,BG,JH,JR,junctionChange])table.clear();
   if(!ncell){PCELL=null;PH=null;}}
 
 // Between the 301 frontage and the lower service lane the two road axes
