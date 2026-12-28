@@ -133,12 +133,23 @@ diffuseColor.rgb*=vAo;{float SN=vUp;${SNOW}}`).replace("#include <normal_fragmen
 
 /* ───────── 3) 인스턴스 모음: 48m 칸으로 담아 두고 카메라 둘레 것만 앞에 채운다 ───────── */
 const PC=48;
+// 처음 만들 때는 전체 용량이 필요하지만 이동할 때는 그리는 개수만큼만 갱신한다.
+function updatePool(a,n){
+  a.clearUpdateRanges();
+  a.addUpdateRange(0,n*a.itemSize);
+  a.needsUpdate=true;
+}
 class Pool{constructor(name,geo,mat,o){this.name=name;this.geo=geo;this.mat=mat;this.o=o;this.cells=new Map();this.total=0;this.mesh=null;this.cap=0;this.dirty=false;}
   add(e,x,z,c,sp,r){const k=Math.floor(x/PC)+","+Math.floor(z/PC);let l=this.cells.get(k);if(!l)this.cells.set(k,l={x:(Math.floor(x/PC)+.5)*PC,z:(Math.floor(z/PC)+.5)*PC,m:[],sp:[],r:[],c:null,s:""});if(l.m instanceof Float32Array)l.m=Array.from(l.m);for(let i=0;i<16;i++)l.m.push(e[i]);l.sp.push(sp);l.r.push(r);l.c=null;this.total++;this.dirty=true;}
   grow(n){const cap=Math.ceil(n*1.3/64)*64;if(!this.mesh){const g=new T.BufferGeometry();for(const [k,a] of Object.entries(this.geo.attributes))g.setAttribute(k,a);g.setIndex(this.geo.index);if(this.geo.userData.wood)g.userData.wood=Object.assign({},this.geo.userData.wood);/* 나무 엔진이 가까운 나무를 정밀 모델로 바꿀 때 읽는다. 빠지면 34m 안에서 나무가 사라진다 */g.boundingSphere=new T.Sphere(new T.Vector3(),1e5);
       const m=this.mesh=new T.InstancedMesh(g,this.mat,cap);m.name="dress-"+this.name;m.frustumCulled=false;m.castShadow=!!this.o.shadow&&!LOW;m.receiveShadow=!LOW;m.matrixAutoUpdate=false;m.userData.__pfDone=1;m.userData.gwImp=1;if(this.o.raycast!==true)m.raycast=()=>{};root.add(m);}
-    else this.mesh.dispose();
-    const m=this.mesh;m.instanceMatrix=new T.InstancedBufferAttribute(new Float32Array(cap*16),16);m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(cap*3),3);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.instanceColor.setUsage(T.DynamicDrawUsage);
+    else{
+      this.mesh.dispose();
+      this.mesh.instanceMatrix=new T.InstancedBufferAttribute(new Float32Array(cap*16),16);
+    }
+    const m=this.mesh;
+    m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(cap*3),3);
+    m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.instanceColor.setUsage(T.DynamicDrawUsage);
     if(this.o.sp){m.geometry.dispose();const a=new T.InstancedBufferAttribute(new Float32Array(cap),1);a.setUsage(T.DynamicDrawUsage);m.geometry.setAttribute("aSp",a);}
     this.cap=cap;}
   fill(cx,cz,sea){const {r0=0,r1,thin=1e9}=this.o,pad=PC*.71,pick=[];let need=0;
@@ -153,7 +164,12 @@ class Pool{constructor(name,geo,mat,o){this.name=name;this.geo=geo;this.mat=mat;
       if(all){M.set(l.m,n*16);C.set(l.c,n*3);if(S)S.set(l.a,n);n+=l.r.length;continue;}
       for(let i=0;i<l.r.length;i++){const x=l.m[i*16+12]-cx,z=l.m[i*16+14]-cz,q=Math.hypot(x,z);if(q<r0||q>=r1||(q>thin&&l.r[i]>.5))continue;
         for(let k=0;k<16;k++)M[n*16+k]=l.m[i*16+k];C[n*3]=l.c[i*3];C[n*3+1]=l.c[i*3+1];C[n*3+2]=l.c[i*3+2];if(S)S[n]=l.a[i];n++;}}
-    m.count=n;m.visible=n>0;m.instanceMatrix.clearUpdateRanges?.();m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true;if(S)m.geometry.attributes.aSp.needsUpdate=true;this.shown=n;this.dirty=false;}
+    m.count=n;m.visible=n>0;
+    if(n){
+      updatePool(m.instanceMatrix,n);updatePool(m.instanceColor,n);
+      if(S)updatePool(m.geometry.attributes.aSp,n);
+    }
+    this.shown=n;this.dirty=false;}
   dispose(){if(this.mesh){this.mesh.removeFromParent();this.mesh.dispose();this.mesh.geometry.dispose();}}}
 const _c=new T.Color(),_c2=new T.Color(),_m=new T.Matrix4(),_q=new T.Quaternion(),_p=new T.Vector3(),_s=new T.Vector3(),_e=new T.Euler();
 // 종별 [수관 폭/높이, 침엽 도형, 봄, 여름, 가을, 겨울 색과 세기]. 원래 캠퍼스 나무(details.js)와 같은 흐름
