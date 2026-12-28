@@ -811,6 +811,16 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
   const pipP=(x,z,P)=>{let o=false;for(let a=0,b=P.length-1;a<P.length;b=a++){const A=P[a],Bp=P[b];if((A[1]>z)!==(Bp[1]>z)&&x<(Bp[0]-A[0])*(z-A[1])/(Bp[1]-A[1])+A[0])o=!o;}return o;};
   const edP=(x,z,P)=>{let m=1e9;for(let a=0,b=P.length-1;a<P.length;b=a++){const A=P[b],Bp=P[a],dx=Bp[0]-A[0],dz=Bp[1]-A[1],l=dx*dx+dz*dz||1;const t=Math.max(0,Math.min(1,((x-A[0])*dx+(z-A[1])*dz)/l));m=Math.min(m,Math.hypot(x-A[0]-dx*t,z-A[1]-dz*t));}return m;};
   const markV=(i,j)=>{const ca=i%N===0?i/N-1:Math.floor(i/N),cb=Math.floor(i/N),za=j%N===0?j/N-1:Math.floor(j/N),zb=Math.floor(j/N);for(let cz=za;cz<=zb;cz++)for(let cx=ca;cx<=cb;cx++)if(cx>=0&&cz>=0&&cx<GNX&&cz<GNZ)PCELL[cz*GNX+cx]=1;};
+  // On the east side of the animal hospital drive, a single parking space
+  // straddles the fold in the DEM. Fill only the low side on the finer grid.
+  // Keep the downhill path and the brick wing's exterior stair on their grades.
+  const bayX=182.1,bayZ=-703.3,radius=5.1;
+  for(let j=Math.floor((bayZ-radius-Z0)/cwz);j<=Math.ceil((bayZ+radius-Z0)/cwz);j++)
+    for(let i=Math.floor((bayX-radius-X0)/cwx);i<=Math.ceil((bayX+radius-X0)/cwx);i++)markV(i,j);
+  fineAprons.push({cx:bayX,cz:bayZ,r:radius,shoulder:3.4,
+    distance:(x,z)=>Math.hypot(x-bayX,z-bayZ)-1.7,
+    target:(x,z)=>Math.max(baseGrade(x,z),vetEntrance+1.53+(x-bayX)*.08-(z+703.6)*.055)
+  });
   for(const pd of PADS){const P=pd&&pd.poly;if(!P||P.length<3)continue;const E=pd.edge||6;let b0=1e9,b1=1e9,b2=-1e9,b3=-1e9;for(const q of P){b0=Math.min(b0,q[0]);b2=Math.max(b2,q[0]);b1=Math.min(b1,q[1]);b3=Math.max(b3,q[1]);}
     const i0=Math.max(0,Math.floor((b0-E-12-X0)/cwx)),i1=Math.min(PNX-1,Math.ceil((b2+E+12-X0)/cwx)),j0=Math.max(0,Math.floor((b1-E-12-Z0)/cwz)),j1=Math.min(PNZ-1,Math.ceil((b3+E+12-Z0)/cwz));
     let L=pd.level,sr=0,nr=0,sg=0,ng=0;if(L==null){for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const v=j*PNX+i,x=X0+i*cwx,z=Z0+j*cwz;const dd=edP(x,z,P);if(dd>12)continue;
