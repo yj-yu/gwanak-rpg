@@ -1218,7 +1218,18 @@ function* sweep(list){if(API.error)return;sweepN++;let hid=0,zer=0,tri=0;
     }
   }
   if(R?._dbg?.root&&!API._swk){API._swk=1;const sidewalks=[];R._dbg.root.traverse(o=>{if(o.isMesh&&o.name==="roads-sidewalk")sidewalks.push(o);});
-    for(const o of sidewalks){o.updateWorldMatrix(true,false);tri+=yield* filterTris(o,Y0+3);}}
+    for(const o of sidewalks){
+      o.updateWorldMatrix(true,false);
+      // 도로 생성 때 계산한 외곽만 본다. 정문에서 먼 보도의 압축 정점까지 열지 않는다.
+      const g=o.geometry;
+      if(g.boundingBox||g.boundingSphere){
+        if(g.boundingBox)box3.copy(g.boundingBox);else g.boundingSphere.getBoundingBox(box3);
+        box3.applyMatrix4(o.matrixWorld);
+        if(box3.max.x<BB[0]||box3.min.x>BB[2]||box3.max.z<BB[1]||box3.min.z>BB[3])continue;
+      }
+      tri+=yield* filterTris(o,Y0+3);
+    }
+  }
   ST.sweeps=sweepN;ST.hiddenMeshes=(ST.hiddenMeshes||0)+hid;ST.zeroedInstances=(ST.zeroedInstances||0)+zer;ST.collapsedTris=(ST.collapsedTris||0)+tri;
 }
 // Keep sweeps in order: hiding a small prop requires observing it stationary twice.
