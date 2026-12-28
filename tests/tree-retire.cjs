@@ -103,3 +103,27 @@ for(const name of ["deck-crown","dress-broad","zm-trunk"]){
   assert.equal(I.pools.map.size,0);assert.equal(I.zones.map.size,0);
 }
 console.log("PASS nested foliage, pool and zone detach with a hidden ancestor");
+for(const kind of ["broad","willow"])for(const how of ["hide","move","detach"]){
+  const {I,trees,make,settle}=setup();
+  const a=make(undefined,10);settle();
+  const b=make(undefined,10.2,1,true,kind);settle();
+  const [winner,other]=kind==="willow"?[b,a]:[a,b];
+  const owner=()=>[...I.claims.values()].find(c=>Math.abs(c[1]-10)<1)?.[4].o;
+  assert.equal(trees.count(),1);assert(owner()===winner);
+  if(how==="move"){
+    winner.setMatrixAt(0,new T.Matrix4().makeScale(6,5,6).setPosition(22,5,7));
+    winner.instanceMatrix.needsUpdate=true;
+  }else if(how==="hide")winner.visible=false;
+  else winner.removeFromParent();
+  settle();
+  assert(owner()===other,"a surviving crown was never reconsidered");
+  assert.equal(trees.near(10,7,1).length,1);
+  assert.equal(trees.count(),how==="move"?2:1);
+  if(how==="hide"){
+    winner.visible=true;settle();assert.equal(trees.count(),1);
+    if(kind==="willow")assert(owner()===winner);
+  }
+  winner.removeFromParent();other.removeFromParent();settle();
+  assert.equal(I.srcs.size,0);assert.equal(I.claims.size,0);assert.equal(trees.count(),0);
+}
+console.log("PASS surviving crown after hiding, moving or detaching an overlapping source");

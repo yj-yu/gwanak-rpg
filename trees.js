@@ -562,7 +562,7 @@ async function load(){
   }catch(e){console.warn("Trees",e);API.error=String(e&&e.stack||e);if(!API.ready)quit();}
   busy=false;
 }
-function quit(){API.off=true;API.active=false;if(mesh)mesh.visible=farMesh.visible=false;for(const q of srcs.values())q.o.layers.mask=q.mask;srcs.clear();Object.assign(API,idle);}
+function quit(){API.off=true;API.active=false;if(mesh)mesh.visible=farMesh.visible=false;for(const q of srcs.values())q.o.layers.mask=q.mask;srcs.clear();claims.clear();overlaps.clear();Object.assign(API,idle);}
 async function setSeason(s){
   sea=s;seaT=SEASON[s]||SEASON.summer;speciesTables();repaint();
   if(bareOf(s)!==bareNow&&!busy){busy=true;try{bareNow=bareOf(s);const B=await run("build",LV,PARTS.map(p=>bareNow&&!EVER.has(SP[p.sp])));const old=geo;geo=geometry(B);fit(B);mesh.geometry=geo;old.dispose();stamp++;}catch(e){console.warn("Trees",e);}busy=false;}
@@ -636,16 +636,19 @@ function kindOf(q,x,z,ratio,i,h){
 }
 const wood=(x,z)=>(window.Forest?.densAt?.(x,z)||0)>.5;
 function unclaim(q){
-  if(!q.claims)return;
-  for(const c of q.claims)if(claims.get(c[0])===c)claims.delete(c[0]);
-  q.claims.length=0;
+  if(!q.claims)return false;
+  if(q.missed){overlaps.delete(q);q.missed.length=0;}
+  let freed=false;
+  for(const c of q.claims)if(claims.get(c[0])===c){claims.delete(c[0]);freed=true;}
+  q.claims.length=0;return freed;
 }
 function* update(q){
   if(q.retired)return;
   const o=q.o,a=o.instanceMatrix.array,cap=o.instanceMatrix.count,vis=q.vis;q.mv=o.instanceMatrix.version;q.cv=o.instanceColor?.version;q.n=o.count;
   if(q.d.drop)return;if(q.cap!==cap){if(q.at>=0)release(q.at,q.cap);q.at=block(cap);q.cap=cap;q.old=new Float32Array(cap*16);q.up=new Uint8Array(cap);}
   o.updateWorldMatrix(true,false);const W=o.matrixWorld,e=_w.elements,d=q.d,G=window.__g,plain=W.equals(I4),count=d.crown&&!o.count&&bareOf(sea)?cap:o.count;let k=0;// 겨울에 수관만 치우던 모듈: 맨가지로 세운다
-  if(d.crown){unclaim(q);q.claims??=[];q.trunks??=(o.parent?.children||[]).filter(t=>t.isInstancedMesh&&t!==o&&t.geometry.type==="CylinderGeometry"&&!/lamp|pole|post|jet|delin/.test(t.name));}
+  const freed=d.crown&&unclaim(q);
+  if(d.crown){q.claims??=[];q.trunks??=(o.parent?.children||[]).filter(t=>t.isInstancedMesh&&t!==o&&t.geometry.type==="CylinderGeometry"&&!/lamp|pole|post|jet|delin/.test(t.name));}
   for(let i=0;i<cap;i++){
     const j=i*16,row=q.at+i;if(!vis||i>=count||(a[j]===0&&a[j+5]===0)||CUT&&Survey.cut("tree",a[j+12],a[j+14])){if(q.up[i]){hide(row);q.up[i]=0;}continue;}
     if(q.up[i]&&q.sea===sea&&!d.crown){let same=true;for(let m=0;m<16;m++)if(q.old[j+m]!==a[j+m]){same=false;break;}if(same)continue;}
@@ -662,13 +665,37 @@ function* update(q){
     if(++k%240===0){yield;if(q.retired)return;}// 기다리는 동안 자리를 다른 나무가 가져갔을 수 있다
   }
   q.sea=sea;
+  if(freed)retryCrowns();
 }
 const I4=new T.Matrix4();
 // 수관만 InstancedMesh 이고 줄기는 따로 원기둥인 나무: 줄기 하나에 나무 하나만 세우고(수관 덩어리를 여럿 겹친 나무가 있다) 원기둥은 치운다
-const stumps=new Set(),claims=new Map();
+const stumps=new Set(),claims=new Map(),overlaps=new Set();
+// 다른 묶음에 밀린 좌표만 기억한다. 사라진 물체나 이전 소유자를 참조하지 않는다.
+function deferCrown(q,x,z){
+  overlaps.add(q);(q.missed??=[]).push(x,z);
+}
+function covered(x,z,q){
+  for(let i=-1;i<2;i++)for(let k=-1;k<2;k++){
+    const c=claims.get((Math.round(x)+i)*65536+Math.round(z)+k);
+    if(!c||Math.hypot(c[1]-x,c[2]-z)>=.7)continue;
+    if(!q||c[4]===q)return true;
+    if(q.d.kind!=="willow"){deferCrown(q,x,z);return true;}
+    deferCrown(c[4],c[1],c[2]);hide(c[3]);claims.delete(c[0]);
+  }
+  return false;
+}
+// 자리가 실제로 비었을 때만 원래 작업 대기열로 돌린다.
+function retryCrowns(){
+  for(const q of overlaps)if(q.vis&&!q.wait){
+    const a=q.missed;
+    for(let i=0;i<a.length;i+=2)if(!covered(a[i],a[i+1])){
+      q.wait=true;queue.push(q);break;
+    }
+  }
+}
 function claim(q,row,x,z){
   for(const o of q.trunks){const a=o.instanceMatrix.array;for(let i=0;i<o.count;i++){const j=i*16;if(Math.hypot(a[j+12]-x,a[j+14]-z)>.4||a[j+5]&&(a[j+5]<1.2||Math.hypot(a[j],a[j+2])>1))continue;if(a[j+5]){a.fill(0,j,j+12);o.instanceMatrix.needsUpdate=true;stumps.add(o.name);}}}
-  for(let i=-1;i<2;i++)for(let k=-1;k<2;k++){const c=claims.get((Math.round(x)+i)*65536+Math.round(z)+k);if(c&&Math.hypot(c[1]-x,c[2]-z)<.7){if(q.d.kind!=="willow"||c[4]===q)return false;hide(c[3]);claims.delete(c[0]);}}
+  if(covered(x,z,q))return false;
   const c=[Math.round(x)*65536+Math.round(z),x,z,row,q];claims.set(c[0],c);q.claims.push(c);return true;
 }
 const pools={...keyed(),due:false},zones={...keyed(),due:false};
@@ -705,10 +732,11 @@ function* poolSteps(){
 }
 let work=null;const queue=[];
 function check(){
+  let freed=false;
   for(const q of srcs.values()){
     const o=q.o,pool=q.d.pool?pools:q.d.zone?zones:null,vis=shown(o);
     if(vis===null){
-      q.retired=true;unclaim(q);
+      q.retired=true;if(unclaim(q))freed=true;
       if(pool)pool.due=true;else if(q.at>=0)release(q.at,q.cap);
       if(!o.layers.mask)o.layers.mask=q.mask;
       srcs.delete(o);continue;
@@ -717,6 +745,7 @@ function check(){
     if(pool){if(vis!==q.vis||q.mv!==o.instanceMatrix.version||q.n!==o.count)pool.due=true;continue;}
     if(!q.wait&&(vis!==q.vis||q.mv!==o.instanceMatrix.version||q.n!==o.count||q.d.street&&q.cv!==o.instanceColor?.version||q.cap!==o.instanceMatrix.count&&!q.d.drop)){q.vis=vis;q.wait=true;queue.push(q);}
   }
+  if(freed)retryCrowns();
 }
 function step(ms){const end=performance.now()+ms;while(performance.now()<end){if(!work){const q=queue.shift();if(q){q.wait=false;work=update(q);}else if(zones.due)work=zoneSteps();else if(pools.due)work=poolSteps();else if(looking)work=looking,looking=null;else return;}if(work.next().done)work=null;}}
 /* 숲길 둘레 나무(forest.js 가 카메라 둘레 고리에 채우는 것). 한 번에 한 종류씩, 고리에 새로 들어온 나무만 적고 벗어난 나무만 지운다 */
