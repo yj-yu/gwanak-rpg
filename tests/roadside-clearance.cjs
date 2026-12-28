@@ -135,7 +135,7 @@ function box(f,id){
   const batch={put(id,x,y,z,o){
     const plate=/^sign-(back|nopark|noentry)$/.test(id);
     assert.equal(!!o.wall,plate,id+" plate");
-    const base=y-(plate?2.25:id==="gate-arm"?1:0);
+    const base=y-(plate?2.25:id==="gate-arm" ? .92 : 0);
     const v={id,x,z,base,floor:R.groundHeight(x,z)};
     // Raised crossings stand on a separate deck above the asphalt.
     const drive=R.vehH(x,z);

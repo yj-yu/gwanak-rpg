@@ -470,7 +470,7 @@ function* place(fam,f,list,my){const B=Kit.batch(fam);let n=0;KP.push(B);
       // 늘어나는 부품은 크기를 m 로 받으므로 원래 크기에 배율을 곱한다. 표지판 판은 기둥 위 높이에 단다
       if(p.mode)o.size=id==="sign-post"?[.1,2.6*k,1]:p.mode===1?[W*k,1,1]:p.mode===2?[W*k,H*k,1]:[W*k,H*k,D*k];else if(s)o.s=k;if(c!=null&&c>=0)o.c=c;
       const base=foot&&R?.fixtureH?R.fixtureH(x,z,foot):sy(x,z);
-      if(plate)o.wall=true;B.put(id,x,base+(plate?2.25:id==="gate-arm"?1:0),z,o);cnt("survey");if(++n%24===0){yield;if(my!==gen)return;}}}}
+      if(plate)o.wall=true;B.put(id,x,base+(plate?2.25:id==="gate-arm" ? .92 : 0),z,o);cnt("survey");if(++n%24===0){yield;if(my!==gen)return;}}}}
 const ROW=/-(bay|end)$|^banner-(post|span)$/;// 한 칸씩 이어 놓는 부품은 방향을 흔들지 않는다(이음매가 어긋난다)
 const PLATE=/^sign-(back|cross|child|bump|speed30|nopark|noentry|stop|oneway|parking|nosmoke)$/;
 const KP=[];
