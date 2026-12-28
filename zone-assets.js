@@ -140,7 +140,8 @@ function ok(x,z,r,o){o=o||{};if(window.EngTowers?.inDoorWalk?.(x,z,r))return fal
     if(rget(px,pz)&forb)return false;if(R&&(R.isRoad(px,pz)||R.isCrosswalk(px,pz)||(!o.allowWalk&&R.isSidewalk(px,pz))))return false;if(G.buildingAt(px,pz,0))return false;}
   const bp=r+(o.bpad!=null?o.bpad:0.9);for(let k=0;k<10;k++){const a=k/10*6.2832;if(G.buildingAt(x+Math.cos(a)*bp,z+Math.sin(a)*bp,0))return false;}
   if(r>0.5){const h0=gH(x,z);let mx=0;for(const [dx,dz] of [[r,0],[-r,0],[0,r],[0,-r],[r*.7,r*.7],[-r*.7,-r*.7]])mx=Math.max(mx,Math.abs(gH(x+dx,z+dz)-h0));if(mx>Math.max(0.32,r*0.16))return false;}
-  return true;}
+  // A doorway can share a walkable cell with the edge of a paved lane.
+  return !(o.door&&R?.nearAsphalt?.(x,z));}
 const claim=(x,z,r)=>disc(x,z,r+0.35,8);
 
 /* ───────── 도형 굽기 ───────── */
@@ -380,7 +381,7 @@ const ITEM={// r 반경, bp 건물 거리, w 작은 소품 층(sm), f(z,x,y,zz,y
  vend:{r:0.65,f:(z,x,y,zz,yaw,i)=>bake(z.st,proto(i%2?"vendCan":"vendCoffee",G_[i%2?"vendCan":"vendCoffee"]),x,y,zz,yaw)},
  recyc:{r:1.4,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("recyc",G_.recyc),x,y,zz,yaw);quad(z,C_RECYC(),x,y,zz,yaw,0,1.62,-0.305,2.3,0.38);}},
  bike:{r:0.7,sm:1,f:(z,x,y,zz,yaw,i)=>{bake(z.sm,bikeGeo(i),x,y,zz,yaw+Math.PI/2+(i%3-1)*0.25);if(i%2)bake(z.sm,bikeGeo(i+3),x+Math.cos(yaw)*0.7,y,zz-Math.sin(yaw)*0.7,yaw+Math.PI/2+0.15);}},
- umb:{r:0.3,sm:1,f:(z,x,y,zz,yaw)=>bake(z.sm,proto("umb",G_.umb),x,y,zz,yaw)},
+ umb:{r:0.3,sm:1,f:(z,x,y,zz,yaw)=>bake(z.sm,proto("umb",G_.umb),x,y,zz,yaw).foot=groundRange(x,y,zz,yaw,.18,.18)[0]},
  board:{r:1.15,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("board",G_.board),x,y,zz,yaw);quad(z,drawPosters(z.board||"eng"),x,y,zz,yaw,0,1.45,0.022,1.88,1.18);}},
  banner:{r:2.4,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("banner",G_.banner),x,y,zz,yaw).foot=groundRange(x,y,zz,yaw,2.25,.05)[0];quad(z,drawBanner(z.banner||"eng"),x,y,zz,yaw,0,2.62,0.022,4.2,0.8);quad(z,drawBanner(z.banner||"eng"),x,y,zz,yaw+Math.PI,0,2.62,0.022,4.2,0.8);}},
  bench:{r:1.0,f:(z,x,y,zz,yaw)=>bake(z.st,proto("bench",G_.bench),x,y,zz,yaw)},

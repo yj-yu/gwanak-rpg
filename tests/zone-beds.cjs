@@ -47,7 +47,7 @@ for(const slope of [0,.17,-.18]){
     model.dispose();
   }
 }
-for(const kind of ["banner","booth"]){
+for(const kind of ["banner","booth","umb"]){
   const terrain=(x,z)=>37+.12*x-.13*z,make=build(T,terrain);
   for(const yaw of [0,.85,-1.75]){
     const {g,list,labels}=make(kind,2,6,yaw);
@@ -61,7 +61,7 @@ for(const kind of ["banner","booth"]){
       }else assert(Math.abs(pos.getY(i)-base.y-raw.getY(i))<.00002,"unmodified upper assembly");
     }
     assert(supports>0);
-    assert.deepEqual(labels,kind==="banner"?[base.y+2.62,base.y+2.62]:[base.y+2.18]);
+    assert.deepEqual(labels,kind==="banner"?[base.y+2.62,base.y+2.62]:kind==="booth"?[base.y+2.18]:[]);
     g.dispose();
   }
 }

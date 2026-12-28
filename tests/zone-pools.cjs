@@ -44,4 +44,30 @@ for(const mask of [1,2,16]){
   assert.equal(r.angles,1,"only the door needs an angle when every other candidate is blocked");
 }
 assert.deepEqual(normal,sample(32));
+
+// At a doorway the centre can be marked as a walkable cell even though
+// the umbrella holder overlaps the wider paved edge of a service road.
+{
+  const code=src.slice(src.indexOf("function ok("),src.indexOf("const claim="));
+  const line=src.slice(src.indexOf("function take("),src.indexOf("/*",src.indexOf("function take(")));
+  const used=[],seen=[],R={
+    isRoad:()=>false,isSidewalk:()=>true,isCrosswalk:x=>x===4,isParkingApron:x=>x===5,
+    nearAsphalt:x=>{seen.push(x);return x===2;}
+  };
+  const take=Function("R","claim",`
+    const window={},G={buildingAt:()=>null},rget=()=>0;
+    ${code}
+    ${line}
+    return take;`)(R,x=>used.push(x));
+  const spots=[1,2,4,5,6].map(x=>({x,z:0}));
+  const door={door:true,allowPath:true,allowWalk:true};
+  assert.equal(take(spots,.3,door).x,1);
+  assert.equal(take(spots,.3,door).x,6,"skip asphalt, crossings and parking");
+  assert.deepEqual(used,[1,6]);
+  assert(!spots[1].used);
+  assert.equal(take(spots,.3,door),null);
+  assert.equal(take([{x:8,z:0}],.3,{}),null,"ordinary sites still reject sidewalk");
+  assert(!seen.includes(8));
+  assert.equal(take([{x:2,z:0}],.3,{allowWalk:true}).x,2,"do not change unrelated pools");
+}
 console.log("PASS zone sampling, seeded ordering, building and road exclusions");
