@@ -34,9 +34,23 @@ function survey(){
   // Use the surveyed front edge rather than the rounded label position for tread depths.
   const hall=g.BYDONG.get("76"),edge=hall.p.slice(0,2),dx=edge[1][0]-edge[0][0],dz=edge[1][1]-edge[0][1];
   const mag=Math.hypot(dx,dz),T=[dx/mag,dz/mag],N=[-T[1],T[0]];
-  for(const offset of [-7,0,7])for(const depth of [1.55,3.85,6.2,9.14,11.7]){
-    const p=[mid[0]+offset*T[0]+depth*N[0],mid[1]+offset*T[1]+depth*N[1]],y=game(p);
+  const approach=(w,d)=>[mid[0]+w*T[0]+d*N[0],mid[1]+w*T[1]+d*N[1]];
+  for(const side of [-1,1])for(let i=-1;i<15;i++){
+    const p=approach(side*(3.1+.34*(i+.5)),.8),y=game(p);
     steps.push([y,top(edu,p,y+.11),ZoneArts.cafeteriaSteps(...p)]);
+  }
+  const lane=[],lowerSteps=[];
+  for(const w of [-7,0,7])for(const d of [1.55,3.85,6.2,9.14,11.7]){
+    const p=approach(w,d);
+    if(ZoneArts.cafeteriaSteps(...p)!=null)throw Error("duplicate step at "+p);
+  }
+  for(const w of [-8,-4,0,4,8])for(const d of [3.85,4.5,6.2]){
+    const p=approach(w,d);
+    lane.push([game(p),Roads.vehH(...p),Roads.isRoad(...p)]);
+  }
+  for(const f of [.32,.5,.68]){
+    const p=[396+8*f,168.7-14.3*f];
+    lowerSteps.push([game(p),Landmarks.stairFloor(...p)]);
   }
   const small=B75.f751,big=B75.f75,surfaces=[];
   for(const q of [B75.P751(small.sEnt+5.2,0,small.DW*.55),B75.P75((big.L*.45),0,big.tv+.6)]){
@@ -71,7 +85,7 @@ function survey(){
     }
     const landing=cursor(dir*2.52,.62);move(landing,previous);previous=game(landing);
   }
-  return {gymWalk,bridgeLevel,soffit,ramp,roof,sill,streetEye:ground([401.336,103.055])+3,lower,back,column,upper,court,switchback,steps,surfaces,clearance,under,over};
+  return {gymWalk,bridgeLevel,soffit,ramp,roof,sill,streetEye:ground([401.336,103.055])+3,lower,back,column,upper,court,switchback,steps,lane,lowerSteps,surfaces,clearance,under,over};
 }
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME||undefined,args:process.env.CHROME_ANGLE?["--use-angle="+process.env.CHROME_ANGLE]:[]});
@@ -79,7 +93,7 @@ function survey(){
     const page=await browser.newPage({viewport:{width,height}}),url=new URL(process.argv[2]||"http://127.0.0.1:8000/");
     url.searchParams.set("server","off");url.searchParams.set("gfx",quality);
     await page.goto(url.href,{waitUntil:"domcontentloaded"});
-    await page.waitForFunction(()=>window.B75?.ready&&window.ZoneArts?.ready&&window.Sports?.ready&&window.Roads?.ready&&window.CampusWalkways?.surfacesReady,null,{timeout:150000});
+    await page.waitForFunction(()=>window.B75?.ready&&window.ZoneArts?.ready&&window.Sports?.ready&&window.Roads?.ready&&window.CampusWalkways?.surfacesReady&&window.Landmarks?.ready,null,{timeout:150000});
     const m=await page.evaluate(survey);console.log(quality,JSON.stringify(m));
     assert.ok(m.streetEye<m.roof-2.3,"the photographed west street is below the parking deck");
     assert.ok(m.lower.every(r=>r.open&&Math.abs(r.y-m.sill)<.06&&Math.abs(r.draw-r.y)<.06),"walk under the west beam to the recess");
@@ -88,7 +102,9 @@ function survey(){
     assert.ok(m.ramp.every(t=>t.clear&&t.delta>.13&&t.delta<.23&&t.error<.037),"all four POSCO stair flights use the step below the player's feet");
     assert.ok(m.upper.free&&Math.abs(m.upper.y-m.roof)<.07&&m.court.every(y=>Math.abs(y-m.roof)<.07),"the same point and the rest of both courts stay playable from above");
     assert.ok(m.switchback.every(([walk,draw])=>Number.isFinite(draw)&&Math.abs(walk-draw)<.035),"both exterior stair flights carry the player's feet");
-    assert.ok(m.steps.every(([walk,draw,surface])=>surface!=null&&Number.isFinite(draw)&&Math.abs(walk-draw)<.035),"the broad terrace and its narrower side treads are walkable");
+    assert.ok(m.steps.every(([walk,draw,surface])=>surface!=null&&Number.isFinite(draw)&&Math.abs(walk-draw)<.035),"both flights beside the entrance are walkable");
+    assert.ok(m.lane.every(([walk,road,on])=>on&&Math.abs(walk-road)<.035),"the access lane is open");
+    assert.ok(m.lowerSteps.every(([walk,y])=>Number.isFinite(y)&&Math.abs(walk-y)<.035),"the lower stair carries the player");
     assert.ok(m.surfaces.every(([walk,draw,surface])=>surface!=null&&Number.isFinite(draw)&&Math.abs(walk-draw)<.045),"the 75 terrace and 75-1 entry deck share their walking height with the visible paving");
     assert.ok(m.clearance>3.8&&m.clearance<5.8&&m.over-m.under>3.8,"walk both the 75-1 porch bridge and the service lane underneath");
     await page.close();

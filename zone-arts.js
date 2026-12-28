@@ -8,7 +8,7 @@
    - 사범대 9, 10, 11: 흰 콘크리트 격자(층마다 내민 슬래브, 세로 핀) 안에 갈색 벽돌 허리벽과 창, 열린 계단실 칸, 'COLLEGE OF EDUCATION 11'.
      10-1 교육정보관: 흰 석재 판과 청록 유리 띠창, 필로티 입구. 12 사범교육협력센터: 흰 세로 핀과 유리, 1층 둥근 기둥 필로티.
      10, 12 옥상 정원(잔디, 나무 데크 길, 목재 정자). 13 과학교육관: 회색 판과 흰 슬래브, 녹색 유리 계단실.
-     76 제4식당: 2층 밝은 벽돌, 세로창, 1층 연속 유리, 넓은 외부 계단, 좌단. 76-1 주차건물: 기숙사삼거리 코트 아래 흰 가로 철제 난간 층.
+     76 제4식당: 2층 밝은 벽돌, 세로창, 1층 연속 유리, 도로 옆 양쪽 계단. 76-1 주차건물: 기숙사삼거리 코트 아래 흰 가로 철제 난간 층.
      카페(111동 자리, 외곽선 'Caffè Pascucci'): 2층 유리 위쪽에 수평 나무 차양, 벽돌 벽 한쪽, 짙은 처마. 도로 쪽 유리문 위에 매장 간판.
    - 생활과학 222: 주황 벽돌과 흰 틀 띠창 7개 층, 한쪽은 회색 패널 띠창, 파란 '222'. 220: 2개 층 필로티 위 유리 커튼월, 회색 패널 끝벽, '220'.
      221: 주황 벽돌 띠창, 가운데 유리 계단실, 옥상 흰 틀 차양.
@@ -2322,50 +2322,43 @@ function studentHall(A,b){
 function cafeteriaTerrace(A,c){
   const e=edgeAt(c.P,c.front),mid=along(e,.5),u=[Math.cos(e.ry),Math.sin(e.ry)],n=e.n;
   const at=(x,z)=>[mid[0]+u[0]*x+n[0]*z,mid[1]+u[1]*x+n[1]*z];
-  const half=Math.min(11.3,e.L*.39),landing=1.30,run=11.0,hi=c.Y0+.04;
-  // 보도가 건물 전면을 가로질러 기울어진다. 아래 단의 좌우 끝은 그 자리의 보도에 접한다.
+  // The wide mapped stair is on the far side of the service road (Landmarks).
+  // The glass lobby stands above the lane. Two short flights along the wall
+  // keep the 5.5 m carriageway clear without changing the building datum.
+  const half=Math.min(11.3,e.L*.39),landing=3.1,depth=1.24,hi=c.Y0+.04;
   const street=p=>Math.max(gh(...p),window.Roads?.surfaceH?.(...p)??-Infinity);
-  const toeLeft=street(at(-half,landing+run))+.08,toeRight=street(at(half,landing+run))+.08;
-  const toeAt=x=>toeLeft+(toeRight-toeLeft)*(x+half)/(2*half);
-  box(A,at(0,landing/2),hi-.44,half*2,.44,landing+.05,e.ry,K.T_WHITE,.9);
-  const counts=x=>Math.abs(x)<half*.58?7:21;
-  function tread(x,z,steps){
-    if(z<landing)return hi;
-    const step=Math.min(steps,1+Math.floor((z-landing)*steps/run));
-    return hi+(toeAt(x)-hi)*step/steps;
-  }
-  // 중앙의 넓은 좌단 양옆에 한 좌단당 세 단씩 작은 보행 계단이 붙는다.
-  for(const [x0,x1,steps] of [[-half,-half*.58,21],[-half*.58,half*.58,7],[half*.58,half,21]]){
-    for(let i=0;i<steps;i++){
-      const z=landing+(i+.5)*run/steps,first=A.p.length,midX=(x0+x1)/2,y=tread(midX,z,steps);
-      const bottom=Math.min(gh(...at(x0,z)),gh(...at(x1,z)),y)-.50;
-      box(A,at(midX,z),bottom,x1-x0,y-bottom,run/steps+.018,e.ry,K.CAFE_RISER,.91,K.T_WHITE);
-      for(let j=first;j<A.p.length;j+=3){
-        if(A.p[j+1]<y-.01)continue;
-        const x=(A.p[j]-mid[0])*u[0]+(A.p[j+2]-mid[1])*u[1];A.p[j+1]=tread(x,z,steps);
-      }
-      // 계단 밑 보도에서는 수평면이 가려진다. 밝은 화강석 코가 회색 수직면 밖으로 드러난다.
-      const edge=A.p.length;
-      box(A,at(midX,z+.5*run/steps+.04),y-.082,x1-x0,.082,.14,e.ry,K.T_WHITE,1);
-      for(let j=edge;j<A.p.length;j+=3){
-        const x=(A.p[j]-mid[0])*u[0]+(A.p[j+2]-mid[1])*u[1];A.p[j+1]+=tread(x,z,steps)-y;
-      }
+  const steps=15,pitch=.34,run=steps*pitch,end=landing+run,rail=depth-.065;
+  const rise=side=>(hi-street(at(side*end,depth/2)))/(steps+1);
+  const left=rise(-1),right=rise(1);
+  const tread=x=>{
+    const t=Math.abs(x)-landing;
+    return t<=0?hi:hi-(x<0?left:right)*Math.min(steps,1+Math.floor(t/pitch));
+  };
+  const slab=(x,w,y)=>{
+    const p=at(x,depth/2),base=Math.min(y,gh(...p))-.36;
+    box(A,p,base,w,y-base,depth,e.ry,K.CAFE_RISER,.91,K.T_WHITE);
+  };
+  slab(0,2*landing,hi);
+  for(const side of [-1,1]){
+    for(let j=0;j<steps;j++){
+      const x=side*(landing+(j+.5)*pitch);
+      slab(x,pitch,tread(x));
+    }
+    const drop=(side<0?left:right)/pitch,first=A.p.length;
+    box(A,at(side*(landing+run/2),rail),hi+.89,run,.065,.06,e.ry,K.STEEL,1);
+    for(let j=first;j<A.p.length;j+=3){
+      const x=(A.p[j]-mid[0])*u[0]+(A.p[j+2]-mid[1])*u[1];
+      A.p[j+1]-=(x*side-landing)*drop;
+      const ny=A.n[j+1],nx=A.n[j]+ny*drop*side*u[0],nz=A.n[j+2]+ny*drop*side*u[1],l=Math.hypot(nx,ny,nz);
+      A.n[j]=nx/l;A.n[j+1]=ny/l;A.n[j+2]=nz/l;
+    }
+    for(let j=0;j<=5;j++){
+      const t=run*j/5,x=side*(landing+t),bottom=tread(x)-.04;
+      box(A,at(x,rail),bottom,.055,hi+.92-t*drop-bottom,.055,e.ry,K.STEEL,1);
     }
   }
-  for(const x of [-half+.15,-half*.58,half*.58,half-.15]){
-    const z0=.09,z1=landing+run-.08,drop=(hi-toeAt(x))/(z1-z0),start=A.p.length;
-    box(A,at(x,(z0+z1)*.5),hi+.89,.06,.065,z1-z0,e.ry,K.STEEL,1);
-    // 기울어진 손스침은 계단참에서 첫 단까지 일정한 구배로 내려간다.
-    for(let i=start;i<A.p.length;i+=3){
-      const z=(A.p[i]-mid[0])*n[0]+(A.p[i+2]-mid[1])*n[1];A.p[i+1]-=(z-z0)*drop;
-      const nx=A.n[i]+A.n[i+1]*drop*n[0],ny=A.n[i+1],nz=A.n[i+2]+A.n[i+1]*drop*n[1],l=Math.hypot(nx,ny,nz);
-      A.n[i]=nx/l;A.n[i+1]=ny/l;A.n[i+2]=nz/l;
-    }
-    for(let j=0;j<=7;j++){
-      const z=z0+(z1-z0)*j/7,bottom=tread(x,z,21)-.03,top=hi+.94-(z-z0)*drop;
-      box(A,at(x,z),bottom,.06,Math.max(.25,top-bottom),.06,e.ry,K.STEEL,1);
-    }
-  }
+  box(A,at(0,rail),hi+.89,landing*2,.065,.06,e.ry,K.STEEL,1);
+  for(let j=-1;j<=1;j++)box(A,at(j*landing/2,rail),hi,.055,.92,.055,e.ry,K.STEEL,1);
   // 로비 상부의 얇은 캔틸레버와 유리 코너까지 이어지는 알루미늄 덮개.
   box(A,at(0,.22),c.Y0+c.FH-.15,e.L+.06,.16,.54,e.ry,K.T_GREY,.95);
   // The campus-map façade has a timber fascia above the covered dining entrance.
@@ -2375,20 +2368,8 @@ function cafeteriaTerrace(A,c){
     const x=width*(j/Math.ceil(width/.48)-.5);
     box(A,at(x,.89),soffit+.045,.032,.60,.041,e.ry,K.CAFE_BRICK,.76);
   }
-  // The planted bank follows the outer stair stringer down to the side drive.
-  for(const side of [-1,1]){
-    const edgeX=side*half,outer=edgeX+side*2.7;
-    for(let j=0;j<12;j++){
-      const point=(x,z,inner)=>{
-        const p=at(x,z),y=inner?tread(edgeX,z,21)-.10:street(p)+.055;
-        return [p[0],y,p[1],n[0]*.2,.9,n[1]*.2,...tileUV(K.GARDEN,.5,.5),.65];
-      };
-      const a=landing+run*j/12,b=landing+run*(j+1)/12;
-      quad(A,point(edgeX,a,true),point(outer,a,false),point(outer,b,false),point(edgeX,b,true));
-    }
-  }
   if(window.WoodlandTrees){
-    // Plant at the foot of each bank, clear of the service lane on both sides.
+    // Keep the original pines on the slope beyond the service road.
     const trees=[[half+2.2,12.1,7.8],[half+3.4,9.5,9.4],[half+6.3,10.7,8.4],[-half-2.9,9.1,7.8]];
     const grove=WoodlandTrees.instances("pine",trees.map(([x,z,height])=>{
       const p=at(x,z);return {x:p[0],z:p[1],y:street(p)-.08,height,width:height*.57,color:0xb1bf95};
@@ -2397,7 +2378,7 @@ function cafeteriaTerrace(A,c){
   }
   API.cafeteriaSteps=(x,z)=>{
     const dx=x-mid[0],dz=z-mid[1],d=dx*n[0]+dz*n[1],w=dx*u[0]+dz*u[1];
-    return !c.b.collapsed&&c.b.mesh.visible!==false&&d>=0&&d<=landing+run&&Math.abs(w)<=half?tread(w,d,counts(w)):null;
+    return !c.b.collapsed&&c.b.mesh.visible!==false&&d>=0&&d<=depth&&Math.abs(w)<=end?tread(w):null;
   };
 }
 /* ═════════ 동별 설정 ═════════ */
