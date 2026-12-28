@@ -112,14 +112,22 @@ const cell=(x,z)=>Math.round(x)*stride+Math.round(z)-minZ;
     if(o.isInstancedMesh){
       const big=/tree|pine|zel|cherry|crown|trunk|veg|bush/i.test(o.name||"");
       const count=o.count;
-      for(let i=0;i<count;i++){
-        if(i%64===0)yield;
-        o.getMatrixAt(i,m4);
-        const e=m4.elements;
-        if(e[0]===0&&e[5]===0&&e[10]===0)continue;
-        v.setFromMatrixPosition(m4);
-        if(o.parent&&o.parent!==scene)v.applyMatrix4(o.parent.matrixWorld);
-        mark(v.x,v.z,big?1.6:0.7);
+      for(let start=0;start<count;start+=64){
+        yield;
+        // Placement may replace a buffer while this scan yields. Borrow the
+        // current slice for standard matrices only, keeping overrides intact.
+        const attr=o.instanceMatrix,end=Math.min(count,o.count,start+64);
+        if(start>=end)break;
+        const a=o.getMatrixAt===T.InstancedMesh.prototype.getMatrixAt&&attr?.itemSize===16?
+          (window.MemDiet?.batchView?.(attr)??attr.array):null;
+        for(let i=start;i<end;i++){
+          if(!a)o.getMatrixAt(i,m4);
+          const e=a||m4.elements,j=a?i*16:0;
+          if(e[j]===0&&e[j+5]===0&&e[j+10]===0)continue;
+          v.set(e[j+12],e[j+13],e[j+14]);
+          if(o.parent&&o.parent!==scene)v.applyMatrix4(o.parent.matrixWorld);
+          mark(v.x,v.z,big?1.6:0.7);
+        }
       }
     }else{
       if(o.geometry&&o.geometry.boundingSphere===null)try{o.geometry.computeBoundingSphere();}catch(e){}
