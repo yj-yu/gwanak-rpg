@@ -486,7 +486,7 @@ function build(){
     const ra=P5(uN1+0.4,0,vW+0.35),rb=P5(L5-0.4,0,vW+0.35);const m=Math.round((L5-uN1)/1.6);for(let i=0;i<=m;i++){const x=lerp(ra[0],rb[0],i/m),z=lerp(ra[2],rb[2],i/m);ibox(x,BPAR,z,[0.05,0,0],[0,1.0,0],[0,0,0.05],STEEL);}
     const mx=(ra[0]+rb[0])/2,mz=(ra[2]+rb[2])/2,L=Math.hypot(rb[0]-ra[0],rb[2]-ra[2]);ibox(mx,BPAR+0.97,mz,[eu[0]*L,0,eu[1]*L],[0,0.05,0],[ev[0]*0.06,0,ev[1]*0.06],STEEL);ibox(mx,BPAR+0.5,mz,[eu[0]*L,0,eu[1]*L],[0,0.03,0],[ev[0]*0.03,0,ev[1]*0.03],STEEL);}
   /* 2. 필로티 + 유리 박스(크림 석재 액자) */
-  {const Q=(A,a,b,c,d,n,col,uvk)=>{uvk=uvk||6;quad(A,a,b,c,d,[0,0],[1,0],[1,1],[0,1].map(x=>x),col,n);};
+  {
     const sq=(A,u0_,u1_,y0,y1,v,n,col)=>{const E=n[0]*NV[0]+n[2]*NV[2]<0?ef([u0_,v],[u1_,v],neg(NV)):ef([u0_,v],[u1_,v],NV);
       facade(E,{acc:A,col,ybot:()=>y0,ytop:()=>y1,joints:J5,uvS:sUV5(u0_),glass:GL5,sOff:u0_});};
     const sv=(A,u,v0_,v1_,y0,y1,n,col)=>{const E=ef([u,v0_],[u,v1_],n);facade(E,{acc:A,col,ybot:()=>y0,ytop:()=>y1,joints:J5,uvS:sUV5(v0_),glass:GL5,sOff:v0_});};

@@ -404,7 +404,7 @@ function* facadeAtlas(S){
   at(TL.GCL);curtain(["#c9d8de","#7d969f","#4b5e66"],1.5,[3.3],"#e9ecee",{interior:true,rough:24,metal:90,lit:"#fff4e0"});
   // 17~20
   yield;
-  at(TL.DGR);panel("#55585d","#45484c",1.2,1.9);win(0.45,0.5,1.05,3.3,{frame:"#3a3c3f",mull:0,blind:false});win(2.55,0.5,3.15,3.3,{frame:"#3a3c3f",mull:0,blind:false});rmOver(160,60);
+  at(TL.DGR);panel("#55585d","#45484c",1.2,1.9);win(0.45,0.5,1.05,3.3,{frame:"#3a3c3f",mull:0,blind:false});win(2.55,0.5,3.15,3.3,{frame:"#3a3c3f",mull:0,blind:false});
   at(TL.DGRb);panel("#55585d","#45484c",1.2,1.9);rm(160,60,0,0,BAYM,FLM);
   yield;
   at(TL.WTE);panel("#ecebe7","#cfcfcb",1.8,1.9);win(0.9,1.0,2.7,2.6,{frame:"#f2f2f0",glass:["#9fd2cc","#4d9d96","#2c6b66"],mull:1});
@@ -513,8 +513,6 @@ function* facadeAtlas(S){
     for(let i=0;i<5;i++){g.fillStyle=`rgba(${220+rnd()*30|0},${210+rnd()*30|0},${190+rnd()*30|0},${0.12+rnd()*0.2})`;const q=R(rnd()*BAYM,y0+0.2,BAYM,y0+1.8);g.fillRect(q[0],q[1],q[2]*0.2,q[3]*0.6);}
     for(let x=0;x<=BAYM+0.01;x+=mw)fill(frame,x-0.04,y0,x+0.04,y1);for(const y of trs)fill(frame,0,y-0.03,BAYM,y+0.03);rm(28,100,0,y0,BAYM,y1);
     for(let x=0;x<BAYM-0.05;x+=mw)emi("#fff3dc",x+0.06,y0+0.05,Math.min(BAYM,x+mw)-0.06,y1-0.05);}
-  function rmOver(r0,m0,keepWin){if(!keepWin)return;}
-  function brick0(x0,y0,x1,y1){const ch=0.075,cw=0.24;fill("#a99a88",x0,y0,x1,y1);for(let r=0,y=y0;y<y1;r++,y+=ch)for(let x=x0-(r%2)*cw/2;x<x1;x+=cw){const k=0.85+rnd()*0.3;g.fillStyle=`rgb(${120*k|0},${58*k|0},${44*k|0})`;const q=R(Math.max(x0,x),y,Math.min(x1,x+cw),Math.min(y1,y+ch));g.fillRect(q[0]+0.5,q[1]+0.5,Math.max(0.5,q[2]-1),Math.max(0.5,q[3]-1));}}
   yield;
   at(TL.ASIA);brick([156,120,92],"#ab917c",.13);
   win(1.16,.20,2.21,3.27,{glass:["#d8e0d5","#88a19e","#577776"],frame:"#777872",mull:0,tr:.70});

@@ -129,7 +129,6 @@ const CHS=300;const root=new T.Group();root.name="real-details";root.userData.__
 function chunk(x,z){const i=Math.floor(x/CHS),j=Math.floor(z/CHS),k=i+","+j;let c=CH.get(k);if(!c){c={parts:[],lines:[],rails:[],faces:[],fence:[],trees:[],cx:(i+.5)*CHS,cz:(j+.5)*CHS};CH.set(k,c);}return c;}
 const PC={};const proto=(name,fn)=>PC[name]||(PC[name]=merge(fn()));
 function put(name,fn,x,z,ry=0,o={}){const g=proto(name,fn).clone();const y=o.y!=null?o.y:Y(x,z)+(o.dy||0);const s=o.s||1;M4.compose(VV.set(x,y,z),QQ.setFromAxisAngle(UP,ry),SV.set(s,s,s));g.applyMatrix4(M4);if(YARD.names.test(name))yardPart(name,x,y,z,ry,g);else chunk(x,z).parts.push(g);}
-const xf=(list,x,y,z,ry)=>{M4.compose(VV.set(x,y,z),QQ.setFromAxisAngle(UP,ry),SV.set(1,1,1));for(const g of list)g.applyMatrix4(M4);return list;};
 const raw=(x,z,list)=>{chunk(x,z).parts.push(...list);};
 /* 건물 앞 물건(벤치, 통, 거치대, 게시판, 부스, 화분)은 kit-yard.js 가 블렌더 부품으로 바꿔 끼운다.
    자리는 at 에 적어 두고 옛 모양은 따로 묶었다가 그때 hide() 로 치운다. 부품을 못 받으면 옛 모양이 그대로 남는다 */

@@ -212,7 +212,6 @@ function sign(A,name,c,n,y,w){const r=[n[1],-n[0]];// 밖에서 볼 때 오른�
 function lowSide(M){const g1=gh(...M.at(0,M.wid/2+4)),g2=gh(...M.at(0,-M.wid/2-4));return g1<=g2?1:-1;}
 const fminOf=(Y,gmin,FH)=>-Math.max(0,Math.ceil((Y-(gmin-0.6))/FH-0.02));
 function capParapet(A,P,YT,h,wallT,tint,copeT,green=false){ring(A,P,0.04,YT,YT+h,YT+0.15,wallT,tint,0.28);ring(A,P,0.12,YT+h,YT+h+0.14,YT+h,copeT==null?TL.WHITE:copeT,W1,0.3);roof(A,offsetPoly(P,green?-.22:-.20),YT+(green?.17:.15),green?TL.ROOFG:TL.ROOF);}
-function capEave(A,P,YT,d,th){ring(A,P,d,YT,YT+th,YT+0.25,TL.WHITE,W1,0.3);roof(A,offsetPoly(P,-0.2),YT+0.25,TL.ROOF);}
 let ROOFD="";// 지금 짓는 동: kit-roof.js 가 맡은 동은 옥탑과 실외기를 그리지 않는다
 function penthouse(A,M,s,t,y,w,h,d,tt){if(window.RoofKit?.own(ROOFD))return;box(A,M.at(s,t),y,w,h,d,M.ry,tt==null?TL.WHITE:tt);box(A,M.at(s,t),y+h,w+0.3,0.2,d+0.3,M.ry,TL.WHITE);}
 function acUnits(A,M,s0,s1,t,y,n){if(window.RoofKit?.own(ROOFD))return;for(let k=0;k<n;k++){const s=s0+(s1-s0)*(k+0.5)/n;box(A,M.at(s,t),y,1.0,0.9,0.8,M.ry,TL.DARK,[1.5,1.5,1.5]);}}

@@ -179,7 +179,6 @@ function mergeBoxes(list){// list: [color, x,y,z, sx,sy,sz, ry]
     for(let i=0;i<bp.count;i++){v.fromBufferAttribute(bp,i).applyMatrix4(m);n.fromBufferAttribute(bn,i).applyMatrix3(nm).normalize();pos.push(v.x,v.y,v.z);nor.push(n.x,n.y,n.z);col.push(c.r,c.g,c.b);}
     for(let i=0;i<bi.count;i++)idx.push(o+bi.getX(i));}
   const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pos,3));g.setAttribute("normal",new T.Float32BufferAttribute(nor,3));g.setAttribute("color",new T.Float32BufferAttribute(col,3));g.setIndex(idx);return g;}
-function vcol(g,hex){const c=new T.Color(hex),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++){a[i*3]=c.r;a[i*3+1]=c.g;a[i*3+2]=c.b;}g.setAttribute("color",new T.BufferAttribute(a,3));return g;}
 // 벤치(버들골 사진 3554: 나무 좌판 + 등판, 검은 주철 다리), 길이 1.8m
 const benchGeo=mergeBoxes([
  ["#8a6040",0,0.45,0,1.8,0.05,0.13],["#8a6040",0,0.45,0.15,1.8,0.05,0.13],["#8a6040",0,0.45,-0.15,1.8,0.05,0.13],

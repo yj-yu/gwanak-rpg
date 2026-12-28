@@ -411,8 +411,6 @@ function build(){
 
   /* 4. 바닥 쪽(SI): 회랑, 입구 캐노피, 광장, 북쪽 마당, 화단, 사인 벽, 나무 머리 */
   const COLS=cols500;// 둥근 기둥, 나무줄기: [x,y0,z,r,h,color]
-  const paveQ=(x0,z0,x1,z1,k,yOff)=>{const ys=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]].map(p=>gh(p[0],p[1])+(yOff||0.07));
-    quad(SI,[x0,ys[0],z0],[x1,ys[1],z0],[x1,ys[2],z1],[x0,ys[3],z1],[x0/1.6,z0/1.6],[x1/1.6,z0/1.6],[x1/1.6,z1/1.6],[x0/1.6,z1/1.6],k||W,UP);};
   // 벽돌 한 장(rgb 183,99,78) 자리의 색을 나눠, 무늬 없는 면은 정점색이 예전처럼 밝은 회색 바탕으로 보이게
   const lin=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;},UNB=[183,99,78].map(v=>lin(226)/lin(v)),plainK=k=>k.map((v,i)=>v*UNB[i]);
   const flatQ=(a,b,c,d,k,n)=>quad(SI,a,b,c,d,PV_PLAIN,PV_PLAIN,PV_PLAIN,PV_PLAIN,plainK(k),n||UP);
