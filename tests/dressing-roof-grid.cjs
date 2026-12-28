@@ -70,3 +70,55 @@ for(const r of [0,.42,-1.3]){
   assert(count>0&&roofReads.reads-before<48*36*garden.length,"garden scans too many cells");
 }
 console.log("PASS partial and rotated roof gardens");
+
+// Reuse the saved level map. With a freshly measured roof, a rim must not
+// propagate through two consecutive empty cells in the same pass.
+const l0=source.indexOf("const onLevel="),l1=source.indexOf("function roofSpot(",l0);
+const s0=source.indexOf("lv=new Array(g.nu*g.nv)"),s1=source.indexOf("if(window.__roofBake){const r=",s0);
+assert(l0>0&&l1>l0&&s0>0&&s1>s0);
+const {expand,onLevel}=Function(`
+  ${source.slice(l0,l1)}
+  function* expand(g){
+    const ${source.slice(s0,s1)}
+    return {lv,wide};
+  }
+  return {expand,onLevel};
+`)();
+let layouts=0,cells=0;
+function verify(g){
+  const levels=Array.from(g.H,(y,i)=>g.baked||g.mask[i]?onLevel(g.levels,y):null);
+  const expect=levels.slice();
+  const {nu,nv}=g;
+  if(!g.baked)for(let j=1;j<nv-1;j++)for(let i=1;i<nu-1;i++){
+    const k=j*nu+i;if(levels[k])continue;
+    for(const d of [-1,1,-nu,nu,-nu-1,-nu+1,nu-1,nu+1]){
+      const l=levels[k+d];
+      if(l&&(g.H[k]>l.y||!g.mask[k])){expect[k]=l;break;}
+    }
+  }
+  const it=expand(g);let t;
+  do{t=it.next();}while(!t.done);
+  const {lv,wide}=t.value;
+  assert.equal(wide.length,nu*nv);
+  for(let k=0;k<wide.length;k++){
+    assert.equal(lv[k],levels[k]);
+    assert.equal(wide[k],expect[k]);
+  }
+  if(g.baked){
+    assert.equal(lv===wide,true,"a saved roof must not copy the full grid to extend its rim");
+    layouts++;cells+=nu*nv;
+  }
+}
+const sample={nu:9,nv:8,H:new Float32Array(72).fill(1000),mask:new Uint8Array(72),levels:[{y:10},{y:11}]};
+for(const k of [12,21,22,30,34,51]){sample.mask[k]=1;sample.H[k]=k===22?11:9.93;}
+sample.mask[31]=1;sample.H[31]=11.4;
+verify(sample);
+for(const [key,{f}] of Object.entries(require("../kit/roof-layout.json").roofs)){
+  if(!f)continue;
+  const b=key[0]==="@"?B[+key.slice(1)]:byDong.get(key);
+  const it=roofGrid({...b,p:b.p.map(a=>a.slice()),ground:27,top:27+f[0]},f);
+  let t;do{t=it.next();}while(!t.done);
+  assert(t.value?.baked);verify(t.value);
+}
+assert(layouts>0);
+console.log("PASS saved roofs and measured edges",layouts,"layouts",cells,"cells");

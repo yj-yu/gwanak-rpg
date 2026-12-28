@@ -561,9 +561,19 @@ function* buildRoof(job){if(job.fine){job.done=true;const b=job.b,g=yield* roofG
   const slab=(i,j,w,h,y,col,l,u)=>{const a=at(i,j+h),b2=at(i+w,j+h),c=at(i+w,j),e=at(i,j),t=1/u;bag.quad([a[0],y,a[1]],[b2[0],y,b2[1]],[c[0],y,c[1]],[e[0],y,e[1]],col,l,[i*RS*t,(j+h)*RS*t],[(i+w)*RS*t,(j+h)*RS*t],[(i+w)*RS*t,j*RS*t],[i*RS*t,j*RS*t]);};
   const inner=(k,i,j)=>i>0&&j>0&&i<g.nu-1&&j<g.nv-1&&g.mask[k-1]&&g.mask[k+1]&&g.mask[k-g.nu]&&g.mask[k+g.nu];
   yield;const [bc,bl]=ROOFCOL[base]||(/^#/.test(base||"")?[base,L.roof]:[]);
-  if(bc||window.__roofBake){const u=bl===3?1.6:5.5,P1=b.p.map(p=>g.uv(p[0],p[1])),lv=new Array(g.nu*g.nv).fill(null);for(let k=0;k<lv.length;k++)lv[k]=g.baked?onLevel(g.levels,g.H[k]):levelOf(g,k);yield;
+  if(bc||window.__roofBake){const u=bl===3?1.6:5.5,P1=b.p.map(p=>g.uv(p[0],p[1])),lv=new Array(g.nu*g.nv);for(let k=0;k<lv.length;k++)lv[k]=g.baked?onLevel(g.levels,g.H[k]):levelOf(g,k);yield;
     // 바로 옆이 난간이나 옥탑처럼 더 높은 칸이면 그 밑까지 깔아 톱니가 보이지 않게 한다(구워 둔 면에는 이미 들어 있다)
-    const wide=lv.slice();if(!g.baked)for(let j=1;j<g.nv-1;j++)for(let i=1;i<g.nu-1;i++){const k=j*g.nu+i;if(lv[k])continue;for(const q of [-1,1,-g.nu,g.nu,-g.nu-1,-g.nu+1,g.nu-1,g.nu+1]){const l=lv[k+q];if(l&&(g.H[k]>l.y||!g.mask[k])){wide[k]=l;break;}}}yield;
+    const wide=g.baked?lv:lv.slice();
+    if(!g.baked){
+      const adjacent=[-1,1,-g.nu,g.nu,-g.nu-1,-g.nu+1,g.nu-1,g.nu+1];
+      for(let j=1;j<g.nv-1;j++)for(let i=1;i<g.nu-1;i++){
+        const k=j*g.nu+i;if(lv[k])continue;
+        for(const q of adjacent){
+          const l=lv[k+q];if(l&&(g.H[k]>l.y||!g.mask[k])){wide[k]=l;break;}
+        }
+      }
+    }
+    yield;
     if(window.__roofBake){const r=[];rects(g,k=>wide[k],(l,i,j,w,h)=>r.push(g.levels.indexOf(l),i,j,w,h));rec.f=[...roofSig(b),g.levels.map(l=>+(l.y-b.ground).toFixed(2)),r];if(!bc){addSolid(b.c[0],b.c[1],bag,b);return;}}// 자리표에 구워 넣을 값: __roofBake 를 켜고 rebuild() 뒤 roofAt(동).f 를 모은다
     const full=(k,i,j)=>inner(k,i,j)&&g.mask[k-g.nu-1]&&g.mask[k-g.nu+1]&&g.mask[k+g.nu-1]&&g.mask[k+g.nu+1];
     rects(g,(k,i,j)=>full(k,i,j)?wide[k]:null,(l,i,j,w,h)=>slab(i,j,w,h,l.y+.03,bc,bl,u));yield;
