@@ -175,7 +175,14 @@ yield;
         if(clear(x,z,.35,pt.dx,pt.dz)){H.push([x,z,0]);break;}
       }
     }
-    if(k%4===2){MH.push([p.x+p.dz*1.2,p.z-p.dx*1.2,0,0.01]);}}
+    if(k%4===2){
+      const x=p.x+p.dz*1.2,z=p.z-p.dx*1.2;
+      // The 84 cm cover spans at most two one-metre mask cells per axis.
+      if(R?.isCrosswalk&&(R.isCrosswalk(x-.42,z-.42)||R.isCrosswalk(x+.42,z-.42)||
+        R.isCrosswalk(x-.42,z+.42)||R.isCrosswalk(x+.42,z+.42)))continue;
+      MH.push([x,z,0,.01]);
+    }
+  }
   // Keep the boarding edge clear. Place the short rows past the shelter, parallel to the kerb.
   for(const st of G.STOPS){
     yield;

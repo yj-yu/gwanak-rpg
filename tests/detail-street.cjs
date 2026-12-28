@@ -82,7 +82,10 @@ check({});check({late:true});check({late:true,fallback:true});
 {
   const {G}=scene({custom(A,G,R){
     R.isRoad=(x,z)=>Math.abs(z)<=6.2;
-    R.isCrosswalk=(x,z)=>x>=15&&x<19&&Math.abs(z)<10;
+    // Of three covers, one sits on a stripe, one clips its corner, one is clear.
+    A._route.len=145;
+    R.isCrosswalk=(x,z)=>x>=15&&x<19&&Math.abs(z)<10||
+      x>=75.25&&x<76.25&&z>=-.95&&z<.05;
     R.roadAt=(x,z)=>Math.abs(z)<6.71?{half:6.2,dist:Math.abs(z),nx:0,nz:1,tx:1,tz:0,side:1}:null;
     G.STOPS=[1,-1].map((sd,i)=>{
       const a={sd,half:6.2,cx:10+i*34,cz:0,nx:0,nz:1,tx:1,tz:0};
@@ -100,7 +103,12 @@ check({});check({late:true});check({late:true,fallback:true});
     for(let i=0;i<o.count;i++){
       const m=new T.Matrix4();o.getMatrixAt(i,m);
       const {x,y,z}=new T.Vector3().setFromMatrixPosition(m);
-      if(cover){assert(Math.abs(z)<6.2);covers++;continue;}
+      if(cover){
+        assert(Math.abs(z)<6.2);
+        assert(x-.42>=19||x+.42<15,"cover over crossing");
+        assert(Math.hypot(x-75.25,z+.95)>.42,"rim over crossing");
+        covers++;continue;
+      }
       assert(Math.abs(z)>6.5,"upright posts clear asphalt");
       assert(!(x>=15&&x<19&&Math.abs(z)<10),"crossing stays clear");
       assert(Math.abs(y-G.standingHeight(x,z))<1e-5);
@@ -111,7 +119,7 @@ check({});check({late:true});check({late:true,fallback:true});
       }else hydrants++;
     }
   }
-  assert(posts>=8&&hydrants>0&&covers>0,"keep physical fixtures and flush road covers");
+  assert(posts>=8&&hydrants>0&&covers===1,"keep physical fixtures and flush road covers");
 }
 // A clear centre can hide a curb at the foot of a post or under part of a hydrant.
 {
