@@ -379,7 +379,16 @@ function paint(sp,s){// 종과 씨앗으로 잎 색
 // 밑가지 치기: 로드뷰로 본 가로수와 찻길에서 3m 안의 나무는 차와 사람이 지나가게 아래쪽 가지를 쳐 둔다. 종마다 땅에서 맨 아래 잎까지 m(키의 0.36배를 넘지 않는다).
 // 자리표의 번호 칸 위쪽 6비트에 0.1m 단위로 적고 셰이더(tLift)가 같은 메시를 끌어올린다. 바늘잎나무와 다듬는 나무는 그대로
 const CLEAR={zelkova:2.8,ginkgo:3.2,plane:3.3,oak:2.7,metasequoia:2.7,buckeye:2.5,willow:2.3,cherry:2.2,maple:2.1,redmaple:2.1,magnolia:2};
-function curb(x,z){const W=window.Roads;if(!W?.isRoad)return false;for(let k=0;k<16;k++){const a=k*.3927,r=k&1?2.9:1.4;if(W.isRoad(x+Math.cos(a)*r,z+Math.sin(a)*r))return true;}return false;}
+const curbOffsets=new Float64Array(32);
+for(let k=0;k<16;k++){
+  const a=k*.3927,r=k&1?2.9:1.4;
+  curbOffsets[k*2]=Math.cos(a)*r;curbOffsets[k*2+1]=Math.sin(a)*r;
+}
+function curb(x,z){
+  const W=window.Roads;if(!W?.isRoad)return false;
+  for(let i=0;i<curbOffsets.length;i+=2)if(W.isRoad(x+curbOffsets[i],z+curbOffsets[i+1]))return true;
+  return false;
+}
 function clearOf(x,z,h,sp,P,up){const c=CLEAR[SP[sp]];if(!c||up===0||up===undefined&&!window.CampusDressing?.seen?.(x,z)&&!curb(x,z))return 0;const v=Math.min(up||c,h*.36);return v*P.h/h>P.low+.05?Math.min(63,Math.round(v*10)):0;}
 function lift(){const R=ROWS;for(let i=0;i<R.n;i++)if(R.on[i]){const a=i*F,b=R.a[a+3];if(b<262144){const c=clearOf(R.x[i],R.z[i],R.h[i],b>>6&15,PARTS[R.part[i]]);if(c){R.a[a+3]=b+c*262144;mark(i);}}}stamp++;}
 // t: {x,y,z,h,w,sp,form,yaw 또는 q,edge, up 맨 아래 잎의 높이 m(0 은 그대로, 없으면 자리를 보고 정한다)}
@@ -387,7 +396,7 @@ function put(i,t){
   const R=ROWS,s=hash(t.x,t.z)/4294967296,sp=t.sp,list=BY[sp][t.form?1:0],P=PARTS[list[Math.floor(frac(s*3.77)*list.length)]],a=i*F,A=R.a;
   const sy=Math.max(.05,t.h/P.h),want=t.w?t.w*.5/P.w:sy,sx=clamp(want,sy*.84,sy*1.18)*(.95+.10*frac(s*5.3)),yaw=(t.yaw??0)+s*6.2832,q=t.q;
   A[a]=t.x;A[a+1]=t.y;A[a+2]=t.z;A[a+3]=P.i|sp<<6|Math.floor(frac(s*11.1)*255)<<10|clearOf(t.x,t.z,t.h,sp,P,t.up)<<18;
-  if(q){A[a+4]=q[0];A[a+5]=q[1];A[a+6]=q[2];}else{const l=(frac(s*17.9)-.5)*.055,m=(frac(s*23.3)-.5)*.055,sn=Math.sin(yaw/2);A[a+4]=l*Math.cos(yaw/2)*.5;A[a+5]=sn;A[a+6]=m*Math.cos(yaw/2)*.5;if(Math.cos(yaw/2)<0){A[a+4]*=-1;A[a+5]*=-1;A[a+6]*=-1;}}
+  if(q){A[a+4]=q[0];A[a+5]=q[1];A[a+6]=q[2];}else{const l=(frac(s*17.9)-.5)*.055,m=(frac(s*23.3)-.5)*.055,sn=Math.sin(yaw/2),cs=Math.cos(yaw/2);A[a+4]=l*cs*.5;A[a+5]=sn;A[a+6]=m*cs*.5;if(cs<0){A[a+4]*=-1;A[a+5]*=-1;A[a+6]*=-1;}}
   A[a+7]=sy;A[a+8]=sx;A[a+9]=paint(sp,s);A[a+10]=t.edge||0;const k=A[a+11]=clamp((t.h/11)**.7,.42,1.35);
   R.x[i]=t.x;R.y[i]=t.y+t.h*.5;R.z[i]=t.z;R.r[i]=Math.hypot(t.h*.5,P.wide*sx)*1.02;R.k[i]=k;R.h[i]=t.h;R.part[i]=P.i;R.on[i]=1;mark(i);touch(t.x,t.z);
 }
