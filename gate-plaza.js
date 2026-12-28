@@ -1064,11 +1064,12 @@ function retireFallback(){
 }
 if(window.Landmarks?.ready)retireFallback();
 else if(!window.Landmarks?.off)addEventListener("landmarks:ready",retireFallback,{once:true});
-const PROT=new Set();try{for(const n of G.npcs||[])if(n.obj)PROT.add(n.obj);for(const c of G.CATS||[])if(c.obj)PROT.add(c.obj);for(const b of G.buses||[])if(b.mesh)PROT.add(b.mesh);}catch(e){}
+// These membership checks must not keep detached props or characters alive.
+const PROT=new WeakSet();try{for(const n of G.npcs||[])if(n.obj)PROT.add(n.obj);for(const c of G.CATS||[])if(c.obj)PROT.add(c.obj);for(const b of G.buses||[])if(b.mesh)PROT.add(b.mesh);}catch(e){}
 const COLLAPSE=/^(real-details|landmarks2|zone-assets|asset-lib|za-|zone-|clubFairTents)/;
 // E로 여는 캠퍼스 안내도는 장식 정리 대상에서 제외한다.
 const SKIPTOP=o=>o===root||/^(roads|landmarks|gate-plaza|gate-mapboard)$/.test(o.name||"")||o.isLight||o.isCamera;
-const lastPos=new Map();const box3=new T.Box3(),m4=new T.Matrix4(),ZERO=new T.Matrix4().makeScale(0,0,0);let groundMesh=null;
+const lastPos=new WeakMap();const box3=new T.Box3(),m4=new T.Matrix4(),ZERO=new T.Matrix4().makeScale(0,0,0);let groundMesh=null;
 scene.traverse(o=>{if(!groundMesh&&o.isMesh&&o.geometry&&o.geometry.type==="PlaneGeometry"&&o.geometry.parameters.width>800)groundMesh=o;});
 function protectedObj(o){let p=o;while(p&&p!==scene){if(PROT.has(p))return true;p=p.parent;}return false;}
 // Large batches arrive after play starts. Calculate missing static bounds in pieces and
@@ -1220,7 +1221,7 @@ function scheduleSweep(list){
 }
 scheduleSweep();for(const ms of [3000,10000,24000,50000,120000])setTimeout(()=>scheduleSweep(),ms);
 // 늦게 붙는 것(정문 GLB, details.js 안내도 등 ASSETS.gate 를 기다리는 소품): 새 최상위 물체만 1초마다 보고, 두 번 연속 같은 자리면 숨김. 5분까지
-{const seen=new Set(scene.children);let pend=[];const t1=performance.now();const iv=setInterval(()=>{try{
+{const seen=new WeakSet(scene.children);let pend=[];const t1=performance.now();const iv=setInterval(()=>{try{
   const fresh=scene.children.filter(o=>!seen.has(o));for(const o of fresh)seen.add(o);const list=pend.concat(fresh);pend=fresh;
   if(list.length)scheduleSweep(list);else hideGate(window.ASSETS?.gate);
   if(performance.now()-t1>300000)clearInterval(iv);}catch(e){}},1000);}
