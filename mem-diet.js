@@ -10,7 +10,9 @@ const LEAN=!!window.__lean,TIGHT=LEAN&&(/iPhone|iPad|iPod|Macintosh/.test(naviga
 const now=()=>performance.now(),C2=WebGL2RenderingContext.prototype,MB=v=>Math.round(v/1048576*10)/10;
 const ST={canvas:0,image:0,data:0,geo:0,scrap:0,thaw:0,wake:0,woke:{}};let gl=null,R=null,G=null;
 const caller=()=>{const l=(new Error().stack||"").split("\n").map(s=>(/\/([\w.-]+\.(?:js|html))[^:]*:(\d+)/.exec(s)||[]).slice(1,3).join(":")).filter(s=>s&&!/^(mem-diet|three\.min|scene-rest|perf\.js)/.test(s));return l[0]||"?";};
-const note=k=>{const w=k+" "+caller();ST.woke[w]=(ST.woke[w]||0)+1;};
+// Attribute recovery can happen hundreds of times on a short walk.
+const traceWake=QS.has("dietlog")||QS.get("diettrace")==="1";
+const note=k=>{const w=traceWake?k+" "+caller():k;ST.woke[w]=(ST.woke[w]||0)+1;};
 
 /* ───────── WebGL 호출 엿보기: 어떤 배열이 어느 버퍼에, 어떤 크기의 그림이 어느 텍스처에 있는지 ───────── */
 const bufOf=new WeakMap(),alloc=new WeakMap(),backB=new WeakMap(),backT=new WeakMap();// backB, backT: 이 버퍼나 텍스처에 기대는 놓아 준 원본의 수
