@@ -408,10 +408,18 @@ const TIER={high:{lod:[15,20,58,108],shade:165,most:170,cap:9e5},mid:{lod:[0,14,
 const tierNow=()=>{const t=window.Render?.tier||window.GFX?.tier;return PHONE&&(t==="mid"||t==="high")?"phone":TIER[t]?t:lowNow()?"low":"mid";};
 let Qk=1;// 삼각형이 상한을 넘으면 거리를 조금씩 줄인다
 const _m=new T.Matrix4(),_v=new T.Vector3(),_d=new T.Vector3(),_p=new Float64Array(24),cnt=new Uint32Array(192),pos=new Uint32Array(192);let ids=new Uint32Array(2048),sl=new Uint16Array(2048),ds=new Float32Array(2048);
+// Sorting is synchronous. Each pass keeps just the ordered tree numbers.
+const treeD2=[],treeId=[];
 function around(o,x,z,far){// 둘레 후보. 4m 움직일 때마다 다시
-  if(o.ns===stamp&&Math.hypot(x-o.nx,z-o.nz)<4&&o.nf===far)return;o.ns=stamp;o.nx=x;o.nz=z;o.nf=far;const R=ROWS,l=[],m=far+5;
-  for(let i=0;i<R.n;i++){if(!R.on[i])continue;const dx=R.x[i]-x,dz=R.z[i]-z,w=m*R.k[i]+5;if(dx*dx+dz*dz<w*w)l.push([dx*dx+dz*dz,i]);}
-  l.sort((p,q)=>p[0]-q[0]);o.near=Uint32Array.from(l,p=>p[1]);
+  if(o.ns===stamp&&Math.hypot(x-o.nx,z-o.nz)<4&&o.nf===far)return;o.ns=stamp;o.nx=x;o.nz=z;o.nf=far;const R=ROWS,l=o.near??=[],m=far+5;
+  let n=0;
+  for(let i=0;i<R.n;i++){
+    if(!R.on[i])continue;
+    const dx=R.x[i]-x,dz=R.z[i]-z,w=m*R.k[i]+5,d=dx*dx+dz*dz;
+    if(d<w*w){treeId[n]=i;treeD2[n]=d;l[n]=n;n++;}
+  }
+  l.length=n;l.sort((a,b)=>treeD2[a]-treeD2[b]);
+  for(let i=0;i<n;i++)l[i]=treeId[l[i]];
 }
 function list(r,cam,o,shadow,eyeCam){
   flush(r);const e=cam.matrixWorld.elements,px=e[12],py=e[13],pz=e[14],E=shadow?eyeCam.matrixWorld.elements:e,ex=E[12],ey=E[13],ez=E[14],pe=cam.projectionMatrix.elements,zoom=pe[5],keep=shadow?1.5:.3,t=TIER[tierNow()];_d.set(e[8],e[9],e[10]);

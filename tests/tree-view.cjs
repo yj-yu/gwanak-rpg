@@ -5,7 +5,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),T=require("../t
 const src=fs.readFileSync(require.resolve("../trees.js"),"utf8");
 function test(shift){
   const scope={THREE:T,MemDiet:{tableShift:shift},Render:{tier:"low"}};
-  const code=src.replace("API.rows=ROWS;","API.inspect={grow,main,shade,list};API.rows=ROWS;");
+  const code=src.replace("API.rows=ROWS;","API.inspect={grow,main,shade,list,around};API.rows=ROWS;");
   Function("window","document","location","navigator",code)(scope,{},{href:"https://local.invalid/",search:"?treeview=1"},{userAgent:""});
   const {inspect:I,rows:R}=scope.Trees;
   scope.Trees.parts().push({lods:[[0,30],[30,12],[42,6]]});
@@ -57,6 +57,38 @@ function test(shift){
     I.list(gpu,c,I.main,false,c);
     assert.deepEqual(writes,[],"cached view updated twice");
   }
+  // Cross the camera's four-metre refresh threshold in both directions.
+  // The scratch ordering of one pass must not be retained by the other.
+  const main=I.main.near,shadow=I.shade.near;
+  R.n=4600;I.grow(R.n);
+  for(let i=0;i<R.n;i++){
+    R.x[i]=(i%77-39)*4;R.z[i]=(Math.floor(i/77)-30)*4;
+    R.k[i]=.42+(i%7)*.15;R.on[i]=i%13?1:0;
+  }
+  const reference=(x,z,r)=>{
+    const items=[];
+    for(let i=0;i<R.n;i++){
+      const d=(R.x[i]-x)**2+(R.z[i]-z)**2;
+      if(R.on[i]&&d<((r+5)*R.k[i]+5)**2)items.push([d,i]);
+    }
+    return items.sort((a,b)=>a[0]-b[0]).map(a=>a[1]);
+  };
+  scope.Trees.refresh();
+  let keep=[];
+  for(const [x,z,r] of [[0,0,350],[0,0,46],[20,2,46],[999,222,46],[20,2,46]]){
+    I.around(I.main,x,z,r);
+    assert.equal(I.main.near===main,true,"reuse the candidate list after moving");
+    assert.deepEqual(Array.from(main),reference(x,z,r));
+    if(keep.length)assert.deepEqual(Array.from(shadow),keep);
+    I.around(I.shade,x,z,80);
+    assert.equal(I.shade.near===shadow,true);
+    keep=reference(x,z,80);
+    assert.deepEqual(Array.from(shadow),keep);
+    assert.deepEqual(Array.from(main),reference(x,z,r));
+  }
+  const saved=Array.from(main);
+  I.around(I.main,23.99,2,46);assert.deepEqual(Array.from(main),saved);
+  I.around(I.main,24,2,46);assert.deepEqual(Array.from(main),reference(24,2,46));
   console.log("PASS tree aspect and main/shadow visibility",1<<shift);
 }
 for(const shift of [8,9,10])test(shift);
