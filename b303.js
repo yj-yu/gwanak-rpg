@@ -216,6 +216,13 @@ function surf(x,z){if(!API.ready)return null;
   return null;}
 API.surf=surf;
 
+// Keep the model behind the 300 m entry queue, but ahead of unrelated
+// background work while the mobile camera is in range of the windows.
+const C0=[60,1295],wingRange=MOBILE?180:300;
+function modelRank(){
+  const p=G.camera.position,x=p.x-C0[0],z=p.z-C0[1];
+  return x*x+z*z<wingRange*wingRange?300:Number.MAX_VALUE;
+}
 // Keep the original shell and walkable surface active until every part is ready.
 function scheduleSteps(name,steps,onError){
   const advance=deadline=>{
@@ -223,7 +230,10 @@ function scheduleSteps(name,steps,onError){
     catch(err){if(!onError)throw err;onError(err);return true;}
     return false;
   };
-  if(window.BuildQueue?.slices)BuildQueue.slices(name,advance);
+  if(window.BuildQueue?.slices){
+    const rank=MOBILE&&!BuildQueue.off&&name==="B303.model"?modelRank:undefined;
+    BuildQueue.slices(name,advance,rank);
+  }
   else advance(Infinity);
 }
 function* build(){
@@ -709,8 +719,8 @@ function* build(){
       const y=s==null?G.hAt(x,z)+orig(x,z):s;if(isP)pY=y;return y-G.hAt(x,z);};
     f._b303=1;Roads.lift=f;}
   /* 매 0.3초: 시야 밖 숨김, 밤 불빛 */
-  const FAR=MOBILE?450:700;const C0=[60,1295];let lastE=-1;const dayC=new T.Color("#8a8e91"),nightC=new T.Color("#ffffff");
-  const updateWings=FacadeOpening.streamFacade(b,distantWings,permanent,MOBILE?180:300,
+  const FAR=MOBILE?450:700;let lastE=-1;const dayC=new T.Color("#8a8e91"),nightC=new T.Color("#ffffff");
+  const updateWings=FacadeOpening.streamFacade(b,distantWings,permanent,wingRange,
     ()=>Math.hypot(G.camera.position.x-C0[0],G.camera.position.z-C0[1]),closeWings,
     count=>{API.stats.tris.wings=count;});
   setInterval(()=>{try{const c=G.camera.position,d=Math.hypot(c.x-C0[0],c.z-C0[1]);const v=b.mesh.visible;updateWings();grp.visible=v;near.visible=v&&d<FAR;
