@@ -246,7 +246,7 @@ const G_={
    for(const x of [-0.72,0.72])p.push(box("#22262a",x,0.24,0,0.06,0.48,0.46),box("#22262a",x,0.62,0.08,0.06,0.04,0.36),box("#22262a",x,0.7,-0.28,0.06,0.5,0.05,-0.12));return merge(p);},
  poem:()=>merge([box(DKW,-0.55,0.9,0,0.1,1.8,0.1),box(DKW,0.55,0.9,0,0.1,1.8,0.1),box("#5a3d28",0,1.35,-0.03,1.1,1.42,0.05),part(PYR,"#3c3a38",0,2.02,0,0,Math.PI/4,0,1.75,0.35,0.6)]),
  // 공대
- armBase:()=>{const p=[box("#3a3f44",0,0.05,0,3.2,0.12,3.2)];for(const s of [-1,1]){p.push(box("#f1c40f",s*1.55,0.115,0,0.1,0.01,3.2),box("#f1c40f",0,0.115,s*1.55,3.2,0.01,0.1));}
+ armBase:()=>{const p=[];for(const s of [-1,1]){p.push(box("#f1c40f",s*1.55,0.115,0,0.1,0.01,3.2),box("#f1c40f",0,0.115,s*1.55,3.2,0.01,0.1));}
    for(const [x,z] of [[-1.55,-1.55],[1.55,-1.55],[-1.55,1.55],[1.55,1.55]])p.push(box("#f1c40f",x,0.55,z,0.07,1.0,0.07));
    p.push(box("#d0d4d8",0,0.95,-1.55,3.1,0.05,0.05),box("#d0d4d8",-1.55,0.95,0,0.05,0.05,3.1),box("#d0d4d8",1.55,0.95,0,0.05,0.05,3.1),box("#d0d4d8",0,0.55,-1.55,3.1,0.04,0.04));
    p.push(box("#c9ced3",1.05,0.75,-1.1,0.55,1.4,0.45),box("#1d4f7a",1.05,1.15,-0.87,0.4,0.3,0.02),box("#e74c3c",0.92,0.85,-0.87,0.06,0.06,0.03),box("#27ae60",1.05,0.85,-0.87,0.06,0.06,0.03));
@@ -262,10 +262,12 @@ const G_={
  solar:()=>{const p=[];for(let c=-1;c<=1;c++){const x=c*1.08;p.push(box("#9aa3ad",x,0.45,0.55,0.06,0.9,0.06),box("#9aa3ad",x,0.95,-0.55,0.06,1.9,0.06));
    for(let r=0;r<2;r++){const zz=0.35-r*0.75,yy=1.0+r*0.45;p.push(box("#1f3a68",x,yy,zz,1.0,0.04,0.72,0.55),box("#c9d6e8",x,yy+0.025,zz,0.02,0.01,0.7,0.55),box("#c9d6e8",x,yy+0.025,zz,0.98,0.01,0.02,0.55));}}
    p.push(box("#c9ced3",1.7,0.5,0,0.45,1.0,0.35),box("#2ecc71",1.7,0.82,0.18,0.08,0.06,0.01));return merge(p);},
- formula:()=>{const C="#c0392b",p=[box("#55595e",0,0.06,0,2.4,0.12,4.0),box(C,0,0.35,0.1,0.75,0.3,2.6),part(CONE,C,0,0.33,1.75,Math.PI/2,0,0,0.42,1.0,0.32),box(C,-0.5,0.33,-0.2,0.35,0.26,1.1),box(C,0.5,0.33,-0.2,0.35,0.26,1.1),
+ formula:()=>{const C="#c0392b",p=[box(C,0,0.35,0.1,0.75,0.3,2.6),part(CONE,C,0,0.33,1.75,Math.PI/2,0,0,0.42,1.0,0.32),box(C,-0.5,0.33,-0.2,0.35,0.26,1.1),box(C,0.5,0.33,-0.2,0.35,0.26,1.1),
    box("#111",0,0.52,0.0,0.45,0.1,0.6),ico("#f1c40f",0,0.66,-0.05,0.28),box("#333",0,0.75,-0.4,0.05,0.42,0.05),box("#333",0,0.95,-0.4,0.45,0.05,0.05),box("#222",0,0.25,2.15,1.5,0.05,0.35),box(C,0,0.9,-1.35,1.2,0.05,0.4),box("#222",-0.58,0.65,-1.35,0.04,0.5,0.3),box("#222",0.58,0.65,-1.35,0.04,0.5,0.3)];
-   for(const [x,z] of [[-0.78,1.15],[0.78,1.15],[-0.8,-1.05],[0.8,-1.05]])p.push(cyl("#111",x,0.38,z,0.27,0.3,0,0,Math.PI/2),cyl("#888",x*1.12,0.38,z,0.12,0.04,0,0,Math.PI/2));return merge(p);},
- solarCar:()=>{const p=[box("#55595e",0,0.06,0,2.6,0.12,4.4),box(WHITE,0,0.5,0,1.7,0.22,3.8),box("#1f3a68",0,0.62,-0.2,1.55,0.02,3.0),ico("#9fc9e8",0,0.75,0.9,0.6,0.42,0.9),box("#e74c3c",0,0.42,1.95,1.6,0.08,0.06)];
+   for(const [x,z] of [[-0.78,1.15],[0.78,1.15],[-0.8,-1.05],[0.8,-1.05]])p.push(cyl("#111",x,0.38,z,0.27,0.3,0,0,Math.PI/2),cyl("#888",x*1.12,0.38,z,0.12,0.04,0,0,Math.PI/2));
+   // Centre the two wings (-1.55 to 2.325 m) on the four-metre stand.
+   return merge(p).translate(0,0,-.3875);},
+ solarCar:()=>{const p=[box(WHITE,0,0.5,0,1.7,0.22,3.8),box("#1f3a68",0,0.62,-0.2,1.55,0.02,3.0),ico("#9fc9e8",0,0.75,0.9,0.6,0.42,0.9),box("#e74c3c",0,0.42,1.95,1.6,0.08,0.06)];
    for(const [x,z] of [[-0.6,1.3],[0.6,1.3],[0,-1.5]])p.push(cyl("#111",x,0.3,z,0.25,0.12,0,0,Math.PI/2));return merge(p);},
  booth:k=>{const c=k?"#0b5d8a":ORANGE,p=[];for(const [x,z] of [[-1.45,-1.45],[1.45,-1.45],[-1.45,1.45],[1.45,1.45]])p.push(cyl("#cfd5db",x,1.1,z,0.035,2.2));
    p.push(part(PYR,WHITE,0,2.5,0,0,Math.PI/4,0,4.2,0.65,4.2),box(c,0,2.18,1.47,3.0,0.24,0.02),box(c,0,2.18,-1.47,3.0,0.24,0.02),box(c,1.47,2.18,0,0.02,0.24,3.0),box(c,-1.47,2.18,0,0.02,0.24,3.0));
@@ -380,9 +382,14 @@ const ITEM={// r 반경, bp 건물 거리, w 작은 소품 층(sm), f(z,x,y,zz,y
  bench:{r:1.0,f:(z,x,y,zz,yaw)=>bake(z.st,proto("bench",G_.bench),x,y,zz,yaw)},
  poem:{r:0.8,f:(z,x,y,zz,yaw,i)=>{bake(z.st,proto("poem",G_.poem),x,y,zz,yaw);quad(z,drawPoem(i),x,y,zz,yaw,0,1.35,0.012,0.92,1.2);}},
  statue:{r:1.5,f:(z,x,y,zz,yaw)=>{z.statue={x,y,z:zz,yaw};}},
- armCell:{r:2.3,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("armBase",G_.armBase),x,y,zz,yaw);(z.dyn.arms=z.dyn.arms||[]).push({x,y:y+0.76,z:zz,yaw,ph:z.dyn.arms.length*1.7});}},
+ armCell:{r:2.3,f:(z,x,y,zz,yaw)=>{
+   y=terrace(z,x,y+.05,zz,yaw,1.6,1.6,.06,"#3a3f44")-.05;
+   bake(z.st,proto("armBase",G_.armBase),x,y,zz,yaw);(z.dyn.arms=z.dyn.arms||[]).push({x,y:y+0.76,z:zz,yaw,ph:z.dyn.arms.length*1.7});}},
  booth:{r:2.1,f:(z,x,y,zz,yaw,i)=>{const k=i%2;bake(z.st,proto("booth"+k,()=>G_.booth(k)),x,y,zz,yaw);quad(z,C_BOOTH(k),x,y,zz,yaw,0,2.18,1.53,2.6,0.4);}},
- vehicle:{r:2.4,f:(z,x,y,zz,yaw,i)=>bake(z.st,proto(i%3===1?"solarCar":"formula",G_[i%3===1?"solarCar":"formula"]),x,y,zz,yaw)},
+ vehicle:{r:2.4,f:(z,x,y,zz,yaw,i)=>{
+   const solar=i%3===1,k=solar?"solarCar":"formula";
+   const top=terrace(z,x,y+.06,zz,yaw,solar?1.3:1.2,solar?2.2:2,.06,"#55595e")+.06;
+   bake(z.st,proto(k,G_[k]),x,top-(solar?.05:.11),zz,yaw);}},
  solar:{r:2.5,f:(z,x,y,zz,yaw)=>bake(z.st,proto("solar",G_.solar),x,y,zz,yaw)},
  crates:{r:1.15,sm:1,f:(z,x,y,zz,yaw)=>bake(z.sm,proto("crates",G_.crates),x,y,zz,yaw)},
  dronePad:{r:1.4,f:(z,x,y,zz,yaw)=>{bake(z.st,proto("dronePad",G_.dronePad),x,y,zz,yaw);(z.dyn.pads=z.dyn.pads||[]).push([x,y,zz]);}},
@@ -428,13 +435,14 @@ function take(pool,r,o){if(!pool.length)return null;pool.i=pool.i||0;const lim=M
   if(ok(s.x,s.z,r,o)){s.used=1;claim(s.x,s.z,r);return s;}}return null;}
 /* 건물 앞 물건은 kit-yard.js 가 블렌더 부품으로 바꿔 끼운다. 자리는 at 에 적고 옛 모양은 구역마다 따로 묶었다가 그때 hide() 로 치운다(부품을 못 받으면 그대로) */
 const YARD=API.yard={names:new Set(["vend","recyc","bike","board","bench","rack6","pergola","cafe"]),at:[],hide(){for(const z of ZONES)for(const k of ["mYd","mYs"]){const m=z[k];if(m){m.visible=false;m.removeFromParent();m.geometry.dispose();z[k]=null;}}}};
-// These decks outlive the furniture swap. Fit the original box to both
-// sides of the grade and pass its upper surface to both sets of furniture.
+// Keep the footprint and level top. Sample the grade at most 55 cm apart.
+// Return the new centre line for the original model and any replacement.
 function terrace(z,x,y,v,yaw,w,d,r,color){
   const c=Math.cos(yaw),s=Math.sin(yaw);
   let lo=y-r,hi=y+r;
-  for(let i=-6;i<=6;i++)for(let j=-4;j<=4;j++){
-    const a=i*w/6,b=j*d/4,h=groundY(x+c*a+s*b,v+c*b-s*a);
+  const nx=Math.ceil(w/.55),nz=Math.ceil(d/.55);
+  for(let i=-nx;i<=nx;i++)for(let j=-nz;j<=nz;j++){
+    const a=i*w/nx,b=j*d/nz,h=groundY(x+c*a+s*b,v+c*b-s*a);
     lo=Math.min(lo,h-.025);hi=Math.max(hi,h+.025);
   }
   z.st.push(box(color,x,(lo+hi)/2,v,2*w,hi-lo,2*d,0,yaw));

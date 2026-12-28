@@ -5,14 +5,14 @@ const assert=require("node:assert/strict"),fs=require("node:fs");
 const src=fs.readFileSync(require.resolve("../zone-assets.js"),"utf8");
 const first=src.indexOf("const ITEM="),last=src.indexOf("function placeItem(",first);
 assert(first>0&&last>first);
-const place=Function("groundY","kind","x","v","yaw",`
+const place=Function("groundY","kind","x","v","yaw","index",`
  const API={},G_={},proto=k=>k,quad=()=>{},C_MENU=()=>null;
  const box=(color,x,y,z,w,h,d,rx,a)=>({color,x,y,z,w,h,d,a});
  const bake=(dst,id,x,y,z,a)=>dst.push({id,x,y,z,a});
  ${src.slice(first,last)}
- const zone={st:[],sm:[],yd:[],fl:[]};
- lay(zone,kind,x,groundY(x,v),v,yaw,0);
- return {base:zone.st[0],row:YARD.at[0],parts:zone.yd,flora:zone.fl};
+ const zone={st:[],sm:[],yd:[],fl:[],dyn:{}};
+ lay(zone,kind,x,groundY(x,v),v,yaw,index||0);
+ return {st:zone.st,dyn:zone.dyn,base:zone.st[0],row:YARD.at[0],parts:zone.yd,flora:zone.fl};
 `);
 const kit=fs.readFileSync(require.resolve("../kit-yard.js"),"utf8");
 const swap=Function("yard",`
@@ -45,4 +45,45 @@ for(const [kind,W,D,r] of [["pergola",4.4,3.2,.04],["cafe",6.2,4.2,.10]]){
    if(kind==="pergola")assert.equal(flora[0][2],parts[0].y);
  }
 }
-console.log("PASS sloped and level decks, furniture swap and canopy");
+
+// Scale-model cars and demonstration arms have permanent bases too.
+// The moving arm pivot and yellow edge must stay on the same plinth.
+for(const [kind,index,id,w,d,offset] of [
+ ["armCell",0,"armBase",3.2,3.2,.11],
+ ["vehicle",0,"formula",2.4,4,.11],
+ ["vehicle",1,"solarCar",2.6,4.4,.05]
+]){
+ for(const gradient of [0,.165,-.135])for(const yaw of [0,.69,2.87]){
+   const ground=(x,z)=>14+gradient*(x-.7*z);
+   const {base:b,st,dyn}=place(ground,kind,0,0,yaw,index);
+   assert.equal(st.length,2,"missing plinth "+id);
+   assert.deepEqual([b.x,b.z,b.w,b.d,b.a],[0,0,w,d,yaw]);
+   const top=b.y+b.h/2,p=st[1];
+   assert.equal(p.id,id);
+   assert(Math.abs(p.y+offset-top)<1e-6);
+   if(!gradient)assert(Math.abs(top-14-(kind==="vehicle"?.12:.11))<1e-6);
+   if(kind==="armCell")assert(Math.abs(dyn.arms[0].y-p.y-.76)<1e-6);
+   for(const i of [-.5,.5])for(const j of [-.5,.5]){
+     const h=ground(i*w*Math.cos(yaw)+j*d*Math.sin(yaw),j*d*Math.cos(yaw)-i*w*Math.sin(yaw));
+     assert(b.y-b.h/2<h&&top>h);
+   }
+ }
+}
+
+// Measure the actual wings and wheels, not just the nominal base dimensions.
+const lib=fs.readFileSync(require.resolve("../assets.js"),"utf8");
+const models=Function("THREE",`
+  ${lib.slice(lib.indexOf("const T=THREE;"),lib.indexOf("\n",lib.indexOf("const cyl=")))}
+  ${src.slice(src.indexOf("const ICO0="),src.indexOf("const TOR="))}
+  const WHITE="#ffffff";
+  return {${src.slice(src.indexOf(" formula:()=>"),src.indexOf(" booth:k=>"))}};
+`)(require("../three.min.js"));
+for(const [k,half,tyre] of [["formula",2,.11],["solarCar",2.2,.05]]){
+ const g=models[k]();
+ g.computeBoundingBox();
+ const {min,max}=g.boundingBox;
+ assert(min.z>=-half&&max.z<=half,k+" overhangs the edge");
+ assert(Math.abs(min.y-tyre)<1e-6,k+" wheel height");
+ g.dispose();
+}
+console.log("PASS level decks, furniture, canopy and exhibition plinths");
