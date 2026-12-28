@@ -12,7 +12,8 @@ const d=new Function("pako",`
   "use strict";
   const API={},window={pako,CompressionStream},ST={geo:0,wake:0},on=()=>true,now=()=>time;
   let time=0,round=1,arrB=0,filling=false;
-  const LEAN=true,TIGHT=true,T={StaticDrawUsage:35044},gl={isContextLost:()=>false,isBuffer:()=>false},note=()=>{};
+  let lost=false;
+  const LEAN=true,TIGHT=true,T={StaticDrawUsage:35044},gl={isContextLost:()=>lost,isBuffer:()=>false},note=()=>{};
   const bufOf=new WeakMap(),slim=new WeakMap(),seenA=new WeakMap(),uploaded=v=>bufOf.get(v),reg=null;
   let resident=new WeakSet(),completed;
   const fast=false,QS=new URLSearchParams();
@@ -31,10 +32,11 @@ const d=new Function("pako",`
   const tx={objectStore:()=>({put(){}})};
   V.db={transaction:()=>tx};
   ${part("function keepA(","/* 그래픽이 되살아날 때")}
+  ${part("API.peek=","API.slim=")}
   ${part("let folding=","API.adopt=")}
   ${part("API.adopt=","\n/*")}
   const scan=o=>{bufOf.set(o.array,{});lookA(o,2000,false);time+=5000;round++;lookA(o,2000,false);};
-  return {scan,ST,uploaded(o){bufOf.set(o.array,{});},offline(){V.open=false;V.db=null;window.__lean=true;},foldQ,next:()=>new Promise(done=>{completed=done;foldNext();}),fill:v=>{filling=v;},flush:()=>{flushV();tx.oncomplete();},fold:(o,v)=>new Promise(done=>{completed=done;fold(o,v);}),slim,pend,adopt:API.adopt,unadopt:a=>API.unadopt({attributes:{position:a}}),tracked:()=>all.size,lose:()=>{resident=new WeakSet();}};
+  return {scan,ST,batchView:API.batchView||(a=>a.array),lost:b=>{lost=b;},uploaded(o){bufOf.set(o.array,{});},offline(){V.open=false;V.db=null;window.__lean=true;},foldQ,next:()=>new Promise(done=>{completed=done;foldNext();}),fill:v=>{filling=v;},flush:()=>{flushV();tx.oncomplete();},fold:(o,v)=>new Promise(done=>{completed=done;fold(o,v);}),slim,pend,adopt:API.adopt,unadopt:a=>API.unadopt({attributes:{position:a}}),tracked:()=>all.size,lose:()=>{resident=new WeakSet();}};
 `)(require("../vendor/pako-inflate.min.js"));
 const attr=()=>({array:Float32Array.from({length:49152},(_,i)=>(i&15)/16),version:0});
 const offer=(a,read)=>d.adopt({attributes:{position:a}},{position:read});
@@ -48,6 +50,30 @@ const invalid=()=>{throw Error("read from retired buffer");};
   const backup=d.slim.get(a);assert(backup);
   offer(a,invalid);
   assert.deepEqual(backup.read(),before,"the compressed copy must survive adoption");
+
+  // Reading a cold vertex stream for a static upload doesn't give it back
+  // to the owning mesh. Re-use the same view while a reader still has it.
+  const packed=attr(),expected=packed.array.slice();
+  await d.fold(packed,packed.array);
+  const cold=d.slim.get(packed);assert(cold?.packed);
+  const hot=d.ST.wake,bytes=d.ST.geo,unfold=d.ST.unfold||0;
+  cold.ref={deref:()=>undefined};
+  const v=d.batchView(packed);
+  assert.deepEqual(v,expected);
+  assert.equal(d.slim.get(packed),cold,"read-only upload retained the expanded vertex array");
+  assert.equal(d.batchView(packed),v);
+  assert.equal(d.ST.unfold,unfold+1);
+  assert.equal(d.ST.wake,hot);assert.equal(d.ST.geo,bytes);
+  offer(packed,invalid);
+  cold.ref={deref:()=>undefined};
+  d.lost(true);assert.equal(d.batchView(packed)[5],0);
+  assert.equal(d.slim.get(packed),cold);
+  d.lost(false);
+  assert.deepEqual(d.batchView(packed),expected);
+  const v2=packed.array;
+  assert(!d.slim.has(packed));
+  assert.deepEqual(v2,expected);v2[3]=77;
+  assert.equal(d.batchView(packed)[3],77);
   const deferred=attr();offer(deferred,invalid);d.flush();
   const deferredBackup=d.slim.get(deferred);
   deferredBackup.ref={deref:()=>undefined};

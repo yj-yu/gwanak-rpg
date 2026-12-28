@@ -14,6 +14,7 @@ class OnlyView extends T.Layers{test(l){if(!l.__view)return false;if(this.hide){
 const base=T.Mesh.prototype,proto=T.Material.prototype,meshes=new Set(),groups=new Map();
 let G=null,R=null,gl=null,MD=null,root=null,serial=0,jobs=[],busy=false,frame=0;
 const AR=a=>window.MemDiet?MemDiet.peek(a):a.array;// 놓아 준 배열(mem-diet.js)을 되살리지 않고 종류와 길이만
+const batchView=a=>window.MemDiet?.batchView?.(a)??a.array;
 const sortedNames=g=>Object.keys(g.attributes).sort();
 /* 자리는 물체마다 제 상자를 65535칸으로 나눈 16비트로 담고(지름 260m 까지, 오차 2mm 이하) 남는 한 칸에 물체 번호를 넣는다: 16바이트 → 8바이트. 색은 제곱근으로 펴서 10비트씩: 6 → 4바이트 */
 const FINE=130,small=g=>{if(!g.boundingSphere)g.computeBoundingSphere();return g.boundingSphere.radius<FINE;};
@@ -145,7 +146,7 @@ class Group{
     let nv=0,ni=0;
     for(const it of this.items){// 이 재질이 쓰는 정점만 골라 번호를 다시 매긴다
       if(!valid(it))continue;
-      const g=it.r.g,ix=g.index?.array,n0=g.attributes.position.count,end=Math.min(it.start+it.count,ix?ix.length:n0);it.count=Math.max(0,end-it.start);
+      const g=it.r.g,ix=g.index?batchView(g.index):null,n0=g.attributes.position.count,end=Math.min(it.start+it.count,ix?ix.length:n0);it.count=Math.max(0,end-it.start);
       // 정점 묶음 하나를 여러 메시가 나눠 쓰는 일이 많다(산비탈, 땅 조각). 쓰는 정점만 옮기지 않으면 같은 정점이 수십 번 겹친다
       const whole=it.r.parts.length===1&&n0*3<it.count;
       if(ix&&!whole)remap(it,ix,n0);
@@ -170,7 +171,7 @@ class Group{
           if(!valid(it))continue;
           const attr=it.r.g.attributes[k],version=attr.version;
           if(version!==undefined&&checked.get(attr)===version||AR(attr).constructor===Uint16Array)continue;
-          const v=attr.array;
+          const v=batchView(attr);
           for(let i=0;i<v.length;i++){
             const x=v[i];if(!(x>=0&&x<=1)){u=false;break uv;}
             if((i&8191)===8191&&performance.now()>API._until){
@@ -193,7 +194,7 @@ class Group{
       const it=this.items[n],g=it.r.g,from=it.from||0,use=it.use,N=it.nv;
       if(!valid(it))continue;
       for(const k of this.names){
-        const a=g.attributes[k],z=a.itemSize,src=a.array,o=out[k];let sq=null;
+        const a=g.attributes[k],z=a.itemSize,src=batchView(a),o=out[k];let sq=null;
         // Check the frame budget during the range pass as well as the upload.
         if(o.q==="p"){const lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];
           for(let v=0;v<N;v++){

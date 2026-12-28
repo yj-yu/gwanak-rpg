@@ -556,6 +556,18 @@ if(on("geo")||on("canvas"))addEventListener("webglcontextrestored",e=>{
 // 배열을 되살리지 않고 종류와 길이만 본다(static-batch.js)
 API.readBuf=(b,at,n,K)=>readBuf(b,at,n,K);
 API.peek=a=>{const s=slim.get(a);return s?{length:s.n,constructor:s.K,BYTES_PER_ELEMENT:s.K.BYTES_PER_ELEMENT,byteLength:s.bytes}:a.array;};
+// Static upload only reads. On lean devices a folded attribute can supply
+// a temporary view without replacing the getter or dropping its backup.
+API.batchView=a=>{
+  const s=LEAN&&slim.get(a);
+  if(!s?.packed)return a.array;
+  let v=s.ref.deref();
+  if(!v){
+    if(gl.isContextLost())return a.array;
+    v=s.read();s.ref=new WeakRef(v);
+  }
+  return v;
+};
 API.slim=a=>slim.has(a);
 /* 아직 올라가지 않은 고정 모양의 형식을 줄인다: 법선 실수 → 8비트, 색 실수 → 반정밀도, 6만 점 아래 인덱스 → 16비트. 여러 모듈이 이미 쓰는 형식이다.
    같은 속성 물체를 그대로 두고 속만 바꾸므로 쥐고 있던 쪽도 getX, setXYZ 로 그대로 쓴다 */

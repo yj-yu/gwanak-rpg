@@ -4,9 +4,9 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const T=require("../three.min.js");
 const code=fs.readFileSync(require.resolve("../static-batch.js"),"utf8");
-function upload(src,sets,step){
+function upload(src,sets,step,mem){
   const take=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i,a);return src.slice(i,j);};
-  const window={__isMobile:true},original=new WeakSet(),seen=new WeakSet();
+  const window={__isMobile:true,MemDiet:mem},original=new WeakSet(),seen=new WeakSet();
   const digest=require("node:crypto").createHash("sha256");
   let binding,total=0,bytes=0,blocks=0,writes=0,peak=0,yields=0,checks=0;
   const gl={
@@ -22,7 +22,7 @@ function upload(src,sets,step){
     }
   };
   const Group=new Function("gl","T","window","inScene",`
-    const API={_until:0};
+    const API={_until:0},MemDiet=window.MemDiet;
     ${take("const COPY=", "const BYTES=")}
     ${take("const BYTES=","// 한 번에")}
     ${take("const AR=","const DECAL=")}
@@ -34,7 +34,7 @@ function upload(src,sets,step){
   for(const shapes of sets){
     const group=new Group("",null,Object.keys(shapes[0].attributes).sort());
     for(const g of shapes){
-      for(const a of [...Object.values(g.attributes),g.index])if(a)original.add(a.array.buffer);
+      for(const a of [...Object.values(g.attributes),g.index])if(a)original.add((mem?mem.peek(a):a.array).buffer);
       const it={r:{o:{geometry:g},g,parts:[]},start:0,count:g.index?.count||g.attributes.position.count};
       it.r.parts.push(it);group.items.push(it);
     }
@@ -66,6 +66,24 @@ assert(result.yields>15);
 assert.equal(result.hash,"93f1536db15d5ef5cf16dc3442590ff40cbe1136cbea5d52769d00d978cef226");
 assert.equal(result.blocks,1);
 assert(result.peak<=240000);
+// A retained packed backup must be enough for the index, UV range pass
+// and every vertex stream. Fail if the generator asks for a mutable array.
+const cold=new WeakMap(),views=new Set(),packed=sets.map(group=>group.map(g=>g.clone()));
+for(const g of packed.flat()){
+  g.computeBoundingSphere();
+  for(const a of [...Object.values(g.attributes),g.index]){
+    cold.set(a,a.array);
+    Object.defineProperty(a,"array",{get(){throw Error("forced a mutable vertex array");}});
+  }
+}
+const borrowed=upload(code,packed,null,{
+  peek:a=>cold.get(a),
+  batchView(a){views.add(a);return cold.get(a);}
+});
+assert.equal(views.size,24);
+assert.equal(borrowed.hash,result.hash);
+assert.equal(borrowed.total,result.total);
+
 // Counting one group of many small items must not repeatedly walk the
 // entire group after each 16 items. Include a yield after every upload.
 const row=shape(6,.1,false),many=Array(1024).fill(row);
