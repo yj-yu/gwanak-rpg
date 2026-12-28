@@ -1472,11 +1472,28 @@ function pavementFace(mesh,ids,joints,owner){
     mesh.tri(a,b,c,UP);
   }
 }
+// 903동의 두 차로는 기존 아스팔트 자체를 물들인다. 별도 면은 경사에서 포장과 교차한다.
+const residenceLanes=[];
+const onCourse=(c,a,b)=>residenceLanes.some(l=>l.c===c&&a<l.s+11.5&&b>l.s-11.5);
+for(const [way,x] of [[907,614.65],[911,609.16]]){
+  const n=surveyPoint({p:[x,112],roads:[way]});
+  if(n)residenceLanes.push({way,c:n.c,s:n.s,h:n.a.h+.20});
+}
 for(const c of CH){
   yield;
-  const S=c.S,first=junctionBeds.get(c.ka),last=junctionBeds.get(c.kb);
-  // 바닥: 0 아스팔트, 1 붉은 미끄럼 방지, 2 붉은 벽돌, 11~13 블록과 검은 띠와 잔돌(road-wear.js 의 KINDS 번호). 블록 길은 보도 메시에 얹어 그리기 호출을 늘리지 않는다
+  const first=junctionBeds.get(c.ka),last=junctionBeds.get(c.kb);
+  let S=c.S;
+  for(const lane of residenceLanes)if(lane.c===c){
+    // 주행과 측량 표본은 그대로 두고 포장 양 끝에만 렌더링용 단면을 끼운다.
+    if(S===c.S)S=S.slice();
+    for(const s of [lane.s-11.5,lane.s+11.5]){
+      if(s>0&&s<c.len&&!S.some(q=>Math.abs(q.s-s)<.001))S.push({...at(c,s),s});
+    }
+  }
+  if(S!==c.S)S.sort((a,b)=>a.s-b.s);
+  // 바닥: 0 아스팔트, 1 붉은 미끄럼 방지, 2 붉은 벽돌, 3 관악사 포장, 11~13 블록과 검은 띠와 잔돌(road-wear.js 의 KINDS 번호). 블록 길은 보도 메시에 얹어 그리기 호출을 늘리지 않는다
   const bed=(p,q)=>{
+    if(S!==c.S&&onCourse(c,p.s,q.s))return 3;
     const f=window.Survey?.finish?.(p.a.i,(p.x+q.x)/2,(p.z+q.z)/2);
     if(f&&!f[1])return f[0]===1?1:f[0]+9;
     return p.a.i===351||p.a.i===352?2:p.a.finish?.red||(p.a.i===534&&p.z<73)?1:0;
@@ -1484,12 +1501,12 @@ for(const c of CH){
   const meshOf=kind=>kind>10?SWK:kind===2?BRICK:ASP;
   function rowAt(q,kind){
     const mesh=meshOf(kind),half=pavedHalf(q.a.h);
-    const tint=kind===2?[1.15,.58,.46]:kind===1?RED:[1,1,1];
+    const tint=kind===3?[1.42,.94,.82]:kind===2?[1.15,.58,.46]:kind===1?RED:[1,1,1];
     if(mesh.w)mesh.lane=kind>10?[0,2*half+64*kind,q.s]:[0,q.a.one?-q.a.h:q.a.h,q.s];
     const row=[-1,1].map(side=>{
       const off=half*side;
       if(mesh.w)mesh.lane[0]=kind>10?off+half:off;
-      const x=q.x+q.nx*off,z=q.z+q.nz*off,t=anoise(x,z);
+      const x=q.x+q.nx*off,z=q.z+q.nz*off,t=kind===3?1:anoise(x,z);
       return mesh.v(x,gH(x,z)+LIFT,z,0,1,0,x*AU,z*AU,t*tint[0],t*tint[1],t*tint[2]);
     });
     if(mesh.w)mesh.lane=[0,0,0];
@@ -1787,12 +1804,9 @@ function strip(c,s0,s1,o0,o1,col,builder=MRK,lift=MLIFT){
     prev=row;
   }
 }
-// The two service lanes outside 903 have a warm fine-grained wearing course
-// and a separate, lighter block walk along each building-facing edge.
-for(const [way,x] of [[907,614.65],[911,609.16]]){
-  const n=surveyPoint({p:[x,112],roads:[way]});if(!n)continue;
-  const {c,s}=n,q=at(c,s),h=n.a.h+.20;
-  strip(c,s-11.5,s+11.5,-h,h,[1.42,.94,.82],ASP,LIFT+.009);
+// The lighter block walks sit along the building-facing edges.
+for(const {c,way,s,h} of residenceLanes){
+  const q=at(c,s);
   const side=Math.sign(q.nx)*(way===907?1:-1),start=side*h,end=side*(h+1.20);
   strip(c,s-11.5,s+11.5,Math.min(start,end),Math.max(start,end),[1.31,1.17,1.00],BRICK,LIFT+.010);
 }
@@ -2045,6 +2059,7 @@ for(const c of CH){
   if(!WEAR)for(let s=5+rr()*30;s<c.len-5;s+=18+rr()*40){if(rr()<0.45||nCW(c,s,1))continue;const a=at(c,s).a;const sz=1.6+rr()*2.2;decals.push({c,s,off:(rr()*2-1)*(a.h-1.2),d:1,cell:6,w:sz,l:sz*(0.8+rr()*0.6),rot:rr()*6.28});}
   // 보수 자국(아스팔트 띠, 색만 조금 다름): ASP 에 1cm 위로
   if(!WEAR)for(let s=10+rr()*50;s<c.len-8;s+=50+rr()*90){if(nCW(c,s,3))continue;const a=at(c,s).a;const L=1.5+rr()*4,o0=(rr()*2-1)*(a.h-1.5),W=0.8+rr()*1.6;const sh=rr()<0.5?0.8:1.12;let pv=null;
+    if(onCourse(c,s,s+L))continue; // 난수 순서를 유지하고 이 구간에 회색 보수 띠를 겹치지 않는다.
     for(const ss of [s,s+L]){const p=at(c,ss);const row=[o0-W/2,o0+W/2].map(o=>{const x=p.x+p.nx*o,z=p.z+p.nz*o;return ASP.v(x,gH(x,z)+LIFT+0.012,z,0,1,0,x*AU+0.37,z*AU+0.61,sh,sh,sh*1.01);});if(pv)ASP.quad(pv[0],pv[1],row[1],row[0],UP);pv=row;}nPatch++;}
   // Model only recorded bumps and tables. Leave the plateau clear for zebra paint.
   for(const b of bumps.get(c)||[]){
