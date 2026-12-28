@@ -783,11 +783,19 @@ function sendFold(id,v,done,owned=false){
   }
   send(0);
 }
+// The renderer may upload a queued array before dispatch or while the
+// worker runs. Lean clients without writable storage still need the copy.
+function skipFold(v){
+  const buf=uploaded(v);
+  return buf&&(!LEAN||V.db&&!V.readOnly)&&gl.isBuffer(buf);
+}
 function fold(o,v){
-  if(v.byteLength<4096||!window.CompressionStream||pend.has(o)||!hand())return;
+  if(v.byteLength<4096||!window.CompressionStream||pend.has(o)||skipFold(v)||!hand())return;
   const ver=o.version,n=v.length,K=v.constructor,B=v.BYTES_PER_ELEMENT,size=v.byteLength,id=++jobN;folding++;foldB+=size;sent+=size;pend.set(o,1);
-  sendFold(id,v,r=>{folding--;foldB-=size;pend.delete(o);if(!r.err&&!slim.has(o)&&o.array===v&&o.version===ver){const buf=uploaded(v),z=r.z;
-      if(buf&&!(LEAN&&(!V.db||V.readOnly))&&gl.isBuffer(buf));else if(z.length>size*.75){const q=seenA.get(o);if(q)q.hot=9;}
+  sendFold(id,v,r=>{folding--;foldB-=size;pend.delete(o);
+    if(!r.err&&!slim.has(o)&&o.array===v&&o.version===ver&&!skipFold(v)){
+      const z=r.z;
+      if(z.length>size*.75){const q=seenA.get(o);if(q)q.hot=9;}
       else{if(LOG)proof(v,z,n,K,B);slimA(o,opener(z,n,K,B),null,z.length);}}
     else if(r.err)ST.foldErr=r.err;foldNext();
     // 작업자가 쓰고 버린 배열은 그쪽에서 언제 치워질지 모른다. 12MB 를 넘기거나 할 일이 없으면 작업자를 통째로 끈다(다음 일에 새로 켠다)

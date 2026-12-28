@@ -7,7 +7,8 @@ function part(a,b){const i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i,a)
 function run(tight=true,fast=false){
   return new Function("pako","TIGHT","fast",`
     const window={pako,CompressionStream},QS=new URLSearchParams(),ST={};
-    const LEAN=true,pend=new WeakMap(),slim=new WeakMap(),seenA=new WeakMap(),uploaded=()=>null;
+    const LEAN=true,pend=new WeakMap(),slim=new WeakMap(),seenA=new WeakMap();
+    const buffers=new WeakMap(),uploaded=v=>buffers.get(v),gl={isBuffer:b=>b.valid};
     const slimA=(o,read,drop,packed)=>slim.set(o,{read,packed});
     const measurements={peak:0,single:0,sends:0,bytes:0},sends=[];
     let interrupt=null,inFlight=0,beat=1,resident=new WeakSet();
@@ -41,6 +42,8 @@ function run(tight=true,fast=false){
     }
     ${part("let folding=","function lookA(")}
     return {ST,pend,measurements,slim,retire,
+      upload(o,valid=true){buffers.set(o.array,{valid});},
+      storage(mode){if(mode==="offline")V.db=null;if(mode==="protected")V.readOnly=true;},
       ease(ready=true){beat+=21;window.pako=ready?pako:null;ease();},
       deliver(v){disk=v.slice();resolve(disk);},
       reset(){resident=new WeakSet();},
@@ -77,6 +80,31 @@ async function drain(d){
       assert(d.measurements.single<=524288);
       assert(d.measurements.peak<=(fast?2097152:1048576));
     }
+  }
+  // A large first job delays the others. The renderer can upload the
+  // second mesh before the worker gets to it. Never drop the fallback.
+  for(const mode of ["live","invalid","offline","protected"]){
+    const d=run(),a=input(288000),b=input(160000),c=input(4096);
+    d.storage(mode);
+    d.next([a,b,c]);
+    assert(!d.pend.has(b));
+    d.upload(b,mode!=="invalid");
+    await drain(d);
+    const need=mode!=="live";
+    assert.equal(d.measurements.bytes,a.array.byteLength+c.array.byteLength+(need?b.array.byteLength:0),mode);
+    assert.equal(d.slim.has(b),need);assert(!d.pend.has(b));
+    if(need)assert.deepEqual(d.slim.get(b).read(),b.array);
+    assert.deepEqual(d.slim.get(c).read(),c.array);
+  }
+  // If upload wins while the worker is already doing the copy, keep
+  // the completion check. A later invalidation must allow a new offer.
+  {
+    const d=run(),a=input(9901);
+    d.next([a]);d.upload(a);
+    await drain(d);
+    assert(!d.slim.has(a)&&!d.pend.has(a));
+    d.upload(a,false);d.next([a]);await drain(d);
+    assert.deepEqual(d.slim.get(a).read(),a.array);
   }
   for(const event of ["replacement","change","failure"]){
     const d=run(),o=input(580101);
