@@ -543,11 +543,11 @@
   // panel. Merge matching corners of neighbouring triangles while the source is at hand.
   function flatParts(parts,{windowKey=false,tile=false}={}) {
     const maximum=parts.reduce((sum,part)=>sum+part.p.length/3,0);
-    const pos=new Float32Array(maximum*3), normal=new Int8Array(maximum*3), uv=new Float32Array(maximum*2);
-    const color=new Uint16Array(maximum*3), wk=windowKey?new Float32Array(maximum):null;
-    const atlas=tile?new Float32Array(maximum*4):null, Index=maximum>65535?Uint32Array:Uint16Array;
+    // Keep just a signed normal per triangle while counting unique corners.
+    // -128 cannot occur when a unit component is scaled to [-127,127].
+    const faces=new Int8Array(maximum),Index=maximum>65535?Uint32Array:Uint16Array;
     const indices=new Index(maximum),g=new T.BufferGeometry();
-    let count=0,used=0;
+    let count=0,used=0,face=0;
     for(const [material,part] of parts.entries()){
       const p=part.p,u=part.u||part.r,c=part.c,first=used,previous=new Int32Array(3);
       let nx0,ny0,nz0;
@@ -555,40 +555,59 @@
         for(let k=0;k<size;k++)if(values[i*size+k]!==values[j*size+k])return false;
         return true;
       }
-      for(let i=0;i<p.length/3;i+=3){
+      for(let i=0;i<p.length/3;i+=3,face+=3){
         const base=i*3,dx=p[base+3]-p[base],dy=p[base+4]-p[base+1],dz=p[base+5]-p[base+2];
         const ux=p[base+6]-p[base],uy=p[base+7]-p[base+1],uz=p[base+8]-p[base+2];
         const x=dy*uz-dz*uy,y=dz*ux-dx*uz,z=dx*uy-dy*ux,len=Math.hypot(x,y,z);
-        if(len<1e-12){nx0=null;continue;}
+        if(len<1e-12){faces[face]=-128;nx0=null;continue;}
         const nx=Math.round(x/len*127),ny=Math.round(y/len*127),nz=Math.round(z/len*127);
+        faces[face]=nx;faces[face+1]=ny;faces[face+2]=nz;
         const coplanar=nx===nx0&&ny===ny0&&nz===nz0;
         for(let v=i;v<i+3;v++){
           let reuse=-1;
           if(coplanar)for(let j=i-3;j<i;j++){
             if(equal(p,3,v,j)&&equal(u,2,v,j)&&equal(c,3,v,j)&&
-               (!wk||part.w[v]===part.w[j])&&(!atlas||equal(part.t,4,v,j))){reuse=previous[j-i+3];break;}
+               (!windowKey||part.w[v]===part.w[j])&&(!tile||equal(part.t,4,v,j))){reuse=previous[j-i+3];break;}
           }
           if(reuse>=0){indices[used++]=reuse;continue;}
-          indices[used++]=count;
-          for(let k=0;k<3;k++){pos[count*3+k]=p[v*3+k];color[count*3+k]=T.DataUtils.toHalfFloat(c[v*3+k]);}
-          normal[count*3]=nx;normal[count*3+1]=ny;normal[count*3+2]=nz;
-          uv[count*2]=u[v*2];uv[count*2+1]=u[v*2+1];
-          if(wk)wk[count]=part.w[v];
-          if(atlas)for(let k=0;k<4;k++)atlas[count*4+k]=part.t[v*4+k];
-          count++;
+          indices[used++]=count++;
         }
         nx0=nx;ny0=ny;nz0=nz;for(let k=0;k<3;k++)previous[k]=indices[used-3+k];
       }
       if(used>first)g.addGroup(first,used-first,material);
     }
-    g.setAttribute('position',new T.BufferAttribute(pos.slice(0,count*3),3));
-    g.setAttribute('normal',new T.BufferAttribute(normal.slice(0,count*3),3,true));
-    g.setAttribute('uv',new T.BufferAttribute(uv.slice(0,count*2),2));
-    g.setAttribute('color',new T.Float16BufferAttribute(color.slice(0,count*3),3));
-    if(wk)g.setAttribute('wk',new T.BufferAttribute(wk.slice(0,count),1));
-    if(atlas)g.setAttribute('tile',new T.BufferAttribute(atlas.slice(0,count*4),4));
+    const pos=new Float32Array(count*3),normal=new Int8Array(count*3),uv=new Float32Array(count*2);
+    const tint=new T.Float16BufferAttribute(count*3,3),color=tint.array;
+    const wk=windowKey?new Float32Array(count):null,atlas=tile?new Float32Array(count*4):null;
+    let next=0,corner=0;
+    face=0;
+    for(const part of parts){
+      const p=part.p,u=part.u||part.r,c=part.c;
+      for(let i=0;i<p.length/3;i+=3,face+=3){
+        if(faces[face]===-128)continue;
+        for(let v=i;v<i+3;v++){
+          const j=indices[corner++];
+          if(j<next)continue;
+          next++;
+          for(let k=0;k<3;k++){
+            pos[j*3+k]=p[v*3+k];
+            normal[j*3+k]=faces[face+k];
+            color[j*3+k]=T.DataUtils.toHalfFloat(c[v*3+k]);
+          }
+          uv[j*2]=u[v*2];uv[j*2+1]=u[v*2+1];
+          if(wk)wk[j]=part.w[v];
+          if(atlas)for(let k=0;k<4;k++)atlas[j*4+k]=part.t[v*4+k];
+        }
+      }
+    }
+    g.setAttribute('position',new T.BufferAttribute(pos,3));
+    g.setAttribute('normal',new T.BufferAttribute(normal,3,true));
+    g.setAttribute('uv',new T.BufferAttribute(uv,2));
+    g.setAttribute('color',tint);
+    if(wk)g.setAttribute('wk',new T.BufferAttribute(wk,1));
+    if(atlas)g.setAttribute('tile',new T.BufferAttribute(atlas,4));
     g.setIndex(new T.BufferAttribute(count<=65535&&Index===Uint32Array?
-      Uint16Array.from(indices.subarray(0,used)):indices.slice(0,used),1));
+      new Uint16Array(indices.subarray(0,used)):maximum===used?indices:indices.slice(0,used),1));
     g.computeBoundingSphere();g.computeBoundingBox();window.MemDiet?.scrap(...parts);return g;
   }
   // Add optional frame/trim geometry only when its owning building is in range.
