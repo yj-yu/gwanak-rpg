@@ -133,7 +133,8 @@ const lastT={};function toast1(k,m){if(now()-(lastT[k]||-1e9)<6000)return;lastT[
 function burst(x,y,z,k){if(calm())return;for(let i=0;i<6;i++){const s=sprite(k,0.35);const a=i/6*6.283;FX.push({s,x,y,z,vx:Math.sin(a)*3,vy:2+Math.random()*2,vz:Math.cos(a)*3,t:0});}}
 /* 회복 구슬 샘 */
 let SPR=[];const Z={spr:{}};
-function buildSprings(){const out=[];const add=(id,n,x,z,k)=>{if(isFinite(x)&&isFinite(z)&&!T(()=>G.buildingAt(x,z),true))out.push({id,n,x,z,k});};
+// The empty footprint is null. Convert it to a boolean before T applies its fallback.
+function buildSprings(){const out=[];const add=(id,n,x,z,k)=>{if(isFinite(x)&&isFinite(z)&&T(()=>{const b=G.buildingAt(x,z);return b===null||b===false;},false))out.push({id,n,x,z,k});};
   const poi=T(()=>G.D.poi,[])||[];for(const [nm,k,en] of [["약수정","st","Yaksujeong"],["파고다쉼터","hp","Pagoda rest stop"],["정자","mp","Pavilion"]]){const p=poi.find(q=>q&&q.n===nm);if(p)add("p_"+nm,L(nm,en),p.c[0],p.c[1],k);}
   const door=b=>{const n=T(()=>G.NODES[b.door],null);return n?[n[0]+1.5,n[1]+1.5]:null;};
   const foods=T(()=>G.NAMED.filter(b=>b.k==="food"),[])||[];foods.slice(0,6).forEach((b,i)=>{const p=door(b);if(p)add("f"+i,L(b.label+" 앞",b.label+" entrance"),p[0],p[1],"hp");});

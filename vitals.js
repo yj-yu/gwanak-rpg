@@ -201,7 +201,8 @@ const SCENES={
   peak:["등산로 쉼터에서 눈을 떴다. 등산객 아저씨가 '젊은 사람이 무리하면 안 돼' 하며 오이를 건넸다."]};
 const KW={stop:1,lib:1.2,dorm:1.1,clinic:1.3,budle:1,hall:0.9,peak:1};
 let SPOTS=null;
-function buildSpots(){if(SPOTS&&SPOTS.length)return SPOTS;const out=[];const ok=(x,z)=>isFinite(x)&&isFinite(z)&&!T(()=>G.buildingAt(x,z),true);
+// Convert the normal open-ground result (null) before T applies its fallback.
+function buildSpots(){if(SPOTS&&SPOTS.length)return SPOTS;const out=[];const ok=(x,z)=>isFinite(x)&&isFinite(z)&&T(()=>{const b=G.buildingAt(x,z);return b===null||b===false;},false);
   const door=b=>{const n=T(()=>G.NODES[b.door],null);if(n&&ok(n[0],n[1]))return [n[0],n[1]];const f=T(()=>G.freeSpot(b.c[0],b.c[1],b.c[0]+1,b.c[1]+1),null);return f&&ok(f[0],f[1])?f:null;};
   for(const s of G.STOPS||[]){if(s&&s.c&&ok(s.c[0],s.c[1]))out.push({k:"stop",n:s.name,x:s.c[0],z:s.c[1]});}
   for(const b of G.LIBS||[]){const p=door(b);if(p)out.push({k:"lib",n:b.label,x:p[0],z:p[1]});}
