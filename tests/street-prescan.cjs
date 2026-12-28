@@ -49,4 +49,34 @@ for(const r of [a,b]){
   assert.equal(r.n,empty.n);
   assert.deepEqual(r.occupied,empty.occupied);
 }
+// Once a group spans ten metres it must be visited child by child. Its
+// remaining bounds are redundant, but later individual props still count.
+for(const axis of ["x","z"]){
+  let queries=0;
+  const scene=new T.Scene(),group=new T.Group(),children=new T.Group();
+  group.position.set(28,0,30);scene.add(group);
+  const span=new T.Mesh(new T.BoxGeometry(1,1,1));
+  span.scale[axis]=10;group.add(span);
+  group.add(children);
+  children.visible=false;
+  for(let i=0;i<256;i++){
+    const g=new T.BoxGeometry(.6,1.2,.5);
+    g.computeBoundingBox=function(){queries++;T.BufferGeometry.prototype.computeBoundingBox.call(this);};
+    children.add(new T.Mesh(g));
+  }
+  const post=new T.Mesh(new T.BoxGeometry(.7,2,.7));
+  post.position.set(33,0,4);group.add(post);
+  const result=scan(T,{scene},{},{});
+  assert(result.occupied.includes(34*96+61),"later child skipped");
+  assert.equal(queries,0,"unneeded group bounds on "+axis);
+  // An instanced object's own bounds are different from its template.
+  const scene2=new T.Scene(),small=new T.Group();
+  small.position.set(12,0,32);scene2.add(small);
+  const two=new T.InstancedMesh(new T.BoxGeometry(.5,1,.5),new T.MeshBasicMaterial(),2);
+  two.setMatrixAt(0,new T.Matrix4().makeTranslation(3,0,5));
+  two.setMatrixAt(1,new T.Matrix4().makeTranslation(5,0,5));
+  small.add(two);small.rotation.y=Math.PI/2;
+  const compact=scan(T,{scene:scene2},{},{});
+  assert.equal(compact.n,1);assert(compact.occupied.includes(28*96+17));
+}
 console.log("PASS fixed furniture stays, player and passers-by leave no marks");

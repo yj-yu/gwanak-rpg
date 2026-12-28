@@ -303,7 +303,15 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
     markObj(G.P?.obj);
     for(const h of A.hikers||[])markObj(h.o);
     for(const c of G.CATS||[])markObj(c.obj);
-    const v=new T.Vector3(),bx=new T.Box3();let n=0;
+    // Only groups smaller than ten metres are marked as a whole. Once
+    // either span reaches that limit, visit the individual props below.
+    class PropBounds extends T.Box3{
+      expandByObject(o,precise){
+        if(this.max.x-this.min.x>=10||this.max.z-this.min.z>=10)return this;
+        return super.expandByObject(o,precise);
+      }
+    }
+    const v=new T.Vector3(),bx=new PropBounds();let n=0;
     let visited=0;
     function* visit(o){
       if(++visited%32===0)yield;
