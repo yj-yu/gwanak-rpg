@@ -480,21 +480,32 @@ const blank=(()=>{const t=new T.DataArrayTexture(new Uint8Array([128,128,128,255
 const loading={},data=new Map();
 const read=name=>{let p=data.get(name);if(!p){p=(async()=>{const r=await fetch(BASE+name+".kit.gz"+ver);if(!r.ok)throw new Error(r.status);return parse(await unzip(await r.arrayBuffer()));})();data.set(name,p);p.catch(()=>data.delete(name));}return p;};
 /* 실내 방: const s=Kit.stage(렌더러,장면,{low}); await s.load("indoor"); s.batch("indoor").put(...); 나갈 때 s.dispose(). 부품 모양은 캠퍼스와 나눠 쓴다 */
-const stages=new Set();
+const stages=new Set(),roomCache=new Set();
+// On small devices keep enough decoded parts to reopen the last room.
+// Only settled reads enter this list. Active rooms keep their shared sources.
+function trimRooms(name){
+  if(!window.__lean)return;
+  if(name){roomCache.delete(name);roomCache.add(name);}
+  for(const k of roomCache){
+    if(roomCache.size<=10)break;
+    if(k===name||[...stages].some(s=>s.fams.has(k)))continue;
+    roomCache.delete(k);data.delete(k);
+  }
+}
 API.stage=(r,scene,o={})=>{
   const w=o.low?0:U.uKitS.value.w,s={r,md:prepareGL(r),U:{uKitM:U.uKitM,uKitD:U.uKitD,uKitS:{value:new T.Vector4(o.lamp??1,0,0,w)},uKitT:{value:0}},eye:new T.Vector3(),low:()=>!!o.low,extend:o.extend||null,key:o.key||"",fams:new Map(),gone:false};
   stages.add(s);if(!o.low)loadDetail();
-  s.load=async name=>{if(s.fams.has(name))return s.fams.get(name);try{const D=await read(name);if(s.gone)return null;let f=s.fams.get(name);if(!f){f=new Family(name,D,s);s.fams.set(name,f);}return f;}catch(e){console.warn("Kit "+name,e);return null;}};
+  s.load=async name=>{if(s.fams.has(name))return s.fams.get(name);try{const D=await read(name);trimRooms(name);if(s.gone)return null;let f=s.fams.get(name);if(!f){f=new Family(name,D,s);s.fams.set(name,f);}return f;}catch(e){console.warn("Kit "+name,e);return null;}};
   s.batch=name=>{const f=s.fams.get(name);return f?batch(f):none;};
   s.mount=()=>{for(const f of s.fams.values())if(f.n&&!f.mesh)f.mount(scene);};
   s.family=n=>s.fams.get(n)||null;
   s.find=(id,names)=>{for(const n of names||s.fams.keys())if(s.fams.get(n)?.idx.has(id))return n;return null;};
-  s.dispose=()=>{s.gone=true;stages.delete(s);for(const f of s.fams.values()){f.mesh?.removeFromParent();f.mesh2?.removeFromParent();f.geo.dispose();for(const m of [f.mat,f.depth,f.glass])m?.dispose();f.uI.value?.dispose();f.uA.value?.dispose();f.uO.value.dispose();f.uOs.value.dispose();}s.fams.clear();};
+  s.dispose=()=>{s.gone=true;stages.delete(s);trimRooms();for(const f of s.fams.values()){f.mesh?.removeFromParent();f.mesh2?.removeFromParent();f.geo.dispose();for(const m of [f.mat,f.depth,f.glass])m?.dispose();f.uI.value?.dispose();f.uA.value?.dispose();f.uO.value.dispose();f.uOs.value.dispose();}s.fams.clear();};
   return s;
 };
 API.load=name=>loading[name]||(loading[name]=(async()=>{
   try{
-    const f=new Family(name,await read(name));data.delete(name);API.families[name]=f;
+    const f=new Family(name,await read(name));data.delete(name);roomCache.delete(name);API.families[name]=f;
     if(!scene)await new Promise(k=>wait.push(k));if(API.off)return null;f.mount(scene);return f;
   }catch(e){console.warn("Kit "+name,e);delete loading[name];return null;}// 못 받은 것은 적어 두지 않아 다음에 다시 받는다
 })());
