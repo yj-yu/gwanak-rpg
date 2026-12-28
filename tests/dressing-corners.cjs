@@ -19,8 +19,9 @@ const expected=points.flatMap(i=>corners[i]);
 assert.deepEqual(m.p,expected);
 assert.deepEqual(m.d,[[2,1,3],[2,1,3],[3,1,3],[3,1,3],[1,1.5,15],[1,1.5,3]]
   .flatMap(([u,v,l])=>[0,0,l,u,0,l,u,v,l,0,v,l]));
-assert.equal(m.n[49],1);
-assert.equal(m.n[61],-1);
+const normals=m.pack().n;
+assert.equal(normals[49],127);
+assert.equal(normals[61],-127);
 const original=m.pack();
 for(let i=0;i<40;i++){
   const other=new Bag();

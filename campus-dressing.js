@@ -280,11 +280,13 @@ function rectFace(bag,a,b,c,d,col,l,w,h){
   bag.quad(corners[a],corners[b],corners[c],corners[d],col,l,rectUV[0],rectUV[1],rectUV[2],rectUV[3]);
 }
 class Bag{constructor(){this.p=[];this.n=[];this.c=[];this.d=[];this.faces=[];this.size=0;}
-  vertex(v,u,l,x,y,z){this.p.push(v[0],v[1],v[2]);this.n.push(x,y,z);this.c.push(_c.r,_c.g,_c.b);this.d.push(u?u[0]:0,u?u[1]:0,l);}
+  vertex(v,u,l){this.p.push(v[0],v[1],v[2]);this.d.push(u?u[0]:0,u?u[1]:0,l);}
   quad(a,b,c,d,col,l,ua,ub,uc,ud,single=false){const x1=b[0]-a[0],y1=b[1]-a[1],z1=b[2]-a[2],x2=d[0]-a[0],y2=d[1]-a[1],z2=d[2]-a[2];let nx=y1*z2-z1*y2,ny=z1*x2-x1*z2,nz=x1*y2-y1*x2;const k=Math.hypot(nx,ny,nz)||1;nx/=k;ny/=k;nz/=k;_c.set(col);
-    this.vertex(a,ua,l,nx,ny,nz);this.vertex(b,ub,l,nx,ny,nz);this.vertex(c,uc,l,nx,ny,nz);
+    // 한 면의 법선과 색은 꼭짓점 전체가 공유한다.
+    this.n.push(nx,ny,nz);this.c.push(_c.r,_c.g,_c.b);
+    this.vertex(a,ua,l);this.vertex(b,ub,l);this.vertex(c,uc,l);
     this.faces.push(single?3:4);this.size+=single?1:2;
-    if(!single)this.vertex(d,ud,l,nx,ny,nz);
+    if(!single)this.vertex(d,ud,l);
   }
   tri(a,b,c,col,l=-1,ua,ub,uc){this.quad(a,b,c,c,col,l,ua,ub,uc,null,true);}
   // f: {x,y,z,c,s} 위에서 볼 때 시계 방향 yaw. 상자 가운데 (lx,lz), 바닥 ly. l 층, u 텍스처 한 장의 m 크기
@@ -322,10 +324,16 @@ class Bag{constructor(){this.p=[];this.n=[];this.c=[];this.d=[];this.faces=[];th
   }
   // 예전에 Float32로 먼저 저장한 뒤 합치던 반올림 순서를 지킨다.
   pack(b){
-    const n=new Int8Array(this.n.length),c=new Uint8Array(this.c.length);
-    for(let i=0;i<n.length;i++){
-      n[i]=Math.round(Math.fround(this.n[i])*127);
-      c[i]=Math.min(255,Math.round(Math.fround(this.c[i])*255));
+    const n=new Int8Array(this.p.length),c=new Uint8Array(this.p.length);
+    let at=0,i=0;
+    for(const count of this.faces){
+      const end=at+3*count;
+      for(let k=0;k<3;k++,i++){
+        const normal=Math.round(Math.fround(this.n[i])*127);
+        const color=Math.min(255,Math.round(Math.fround(this.c[i])*255));
+        for(let j=at+k;j<end;j+=3){n[j]=normal;c[j]=color;}
+      }
+      at=end;
     }
     return {p:Float32Array.from(this.p),n,c,d:Float32Array.from(this.d),faces:Uint8Array.from(this.faces),size:this.size,b,gone:false};
   }

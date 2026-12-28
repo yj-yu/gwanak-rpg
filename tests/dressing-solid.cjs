@@ -26,16 +26,16 @@ const specs=[
     t[key].push=function(...v){counts[key]+=v.length;return Array.prototype.push.apply(this,v);};
   }
   t.tri(a,b,c,0xffffff,15,[0,0],[0,1],[1,1]);
-  assert.deepEqual(counts,{p:9,n:9,c:9,d:9},"unused second triangle");
+  assert.deepEqual(counts,{p:9,n:3,c:3,d:9},"unused second triangle");
   assert.deepEqual(t.d.slice(),[0,0,15,0,1,15,1,1,15]);
   assert.deepEqual(t.p.slice(),[...a,...b,...c]);
   assert(t.n.every((v,i)=>v===(i%3===1?1:0)));
   t.quad(a,b,c,d,0xffffff,3);
-  assert.deepEqual(counts,{p:21,n:21,c:21,d:21},"duplicate quad corners");
+  assert.deepEqual(counts,{p:21,n:6,c:6,d:21},"duplicate quad corners");
   assert.deepEqual(t.p.slice(9),[...a,...b,...c,...d]);
   assert.equal(t.size,3);
   t.tri(a,a,a,0xffffff);
-  assert(t.n.slice(-9).every(n=>n===0));
+  assert(t.pack().n.slice(-9).every(n=>n===0));
   assert.deepEqual(t.d.slice(-9),[0,0,-1,0,0,-1,0,0,-1]);
 }
 const ref=[];
@@ -45,10 +45,17 @@ function add(i){
     [0,0],[.1,0],[.1,.5],[0,.5]);
   for(let j=0;j<i;j++)bag.tri([i,2,j],[j,2,3],[1.17,5,1],0x563218);
   // Values on either side of half steps change if rounding happens before float32.
-  for(let k=0;k<9;k++){bag.n[k]=(i+k+.5-1e-9)/127;bag.c[k]=(i-k+25.5-1e-9)/255;}
-  bag.c[11]=1.15;bag.n[10]=-.68;
+  assert.equal(bag.n.length,3*(i+1));assert.equal(bag.c.length,bag.n.length);
+  for(let k=0;k<bag.n.length;k++){bag.n[k]=(i+k+.5-1e-9)/127;bag.c[k]=(i-k+25.5-1e-9)/255;}
+  if(i===3){bag.c[11]=1.15;bag.n[10]=-.68;}
   addSolid(1,1,bag,{id:i});
-  ref.push(bag);
+  // Compare with the expanded streams that Three.js receives.
+  const expand=a=>{
+    const out=[];
+    for(let j=0;j<=i;j++)for(let p=0;p<(j?3:4);p++)out.push(...a.slice(j*3,j*3+3));
+    return out;
+  };
+  ref.push({p:bag.p,d:bag.d,n:expand(bag.n),c:expand(bag.c)});
 }
 let merges=0,disposals=0;
 function check(...hidden){
