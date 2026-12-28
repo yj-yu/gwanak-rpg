@@ -4,7 +4,7 @@
    건물 안 겹: 학생식당 웅성거림과 식판 소리(식당 건물 안, 끼니때 가장 큼, 7회차).
    한 번씩 나는 소리: 까마귀(산비탈 낮, 겨울엔 캠퍼스에서도, 4회차), 딱따구리 드러밍(산 숲 낮, 늦겨울~봄에 잦음, 5회차), 까치(캠퍼스 낮, 겨울 둥지 철에 잦음, 6회차).
    - 파일은 audio/amb/*.ogg(Opus) 와 .mp3(옛 Safari). 출처는 audio/amb/SOURCES.md.
-   - 처음 필요해질 때만 받아 디코드한다(지연 로드, 한 겹 약 120~240KB). 한 번 받은 뒤엔 소리 없이 계속 돌아 끊김이 없다.
+   - 처음 필요해질 때만 받아 디코드한다. 가벼운 기기는 30초 넘게 무음이면 압축한 원본과 재생 시점만 남긴다.
    - audio.js 의 환경음 버스(bus.amb)에 붙으므로 설정의 '환경음' 볼륨과 건물 안 먹먹함을 그대로 따른다.
    - 끄기: 설정 > 소리 > '녹음 환경음' 체크 해제(__audio.S.ambRec=false) 또는 주소에 ?amb=0.
    - 디버그: window.__amb.state() */
@@ -26,16 +26,21 @@ function pickExt(){try{const a=document.createElement("audio");if(a.canPlayType(
 function season(g){const s=document.body&&document.body.dataset.season;if(s)return s;
   try{const m=new Date(2026,2,2+g.dayIdx()).getMonth()+1;return m>=3&&m<=5?"spring":m<=8?"summer":m<=11?"autumn":"winter";}catch(e){return "spring";}}
 function load(id,A){const o=L[id];if(o.loading||o.src)return;o.loading=true;ext=ext||pickExt();
-  fetch(DIR+id+ext).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer();})
-    .then(b=>new Promise((ok,no)=>{const p=A.ctx.decodeAudioData(b,ok,no);if(p&&p.then)p.then(ok,no);}))
-    .then(buf=>{const ctx=A.ctx,bus=A.bus&&(A.bus[o.bus||"amb"]||A.bus.amb);if(!bus)return;
+  const file=o.encoded?Promise.resolve(o.encoded):fetch(DIR+id+ext).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer();});
+  file.then(b=>new Promise((ok,no)=>{
+      // 디코더는 받은 메모리를 가져간다. 작은 원본을 남겨야 오프라인에서도 다시 들린다.
+      if(window.__lean)o.encoded=b;
+      const p=A.ctx.decodeAudioData(o.encoded?b.slice(0):b,ok,no);if(p&&p.then)p.then(ok,no);
+    }))
+    .then(buf=>{const ctx=A.ctx,bus=A.bus&&(A.bus[o.bus||"amb"]||A.bus.amb);if(!bus){o.loading=false;return;}
       const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;
       const g=ctx.createGain();g.gain.value=0;let tail=g;
       if(ctx.createStereoPanner){o.pan=ctx.createStereoPanner();g.connect(o.pan);tail=o.pan;}
       tail.connect(bus);s.connect(g);
       // 겹마다 다른 자리에서 시작해서 여러 겹이 같이 돌 때 반복이 덜 드러나게
-      s.start(0,Math.random()*buf.duration);o.src=s;o.g=g;o.loading=false;})
-    .catch(()=>{o.loading=false;o.failed=(o.failed||0)+1;if(o.failed>=3)o.dead=true;});}
+      const t=ctx.currentTime,offset=o.zero==null||t<o.zero?Math.random()*buf.duration:(t-o.zero)%buf.duration;
+      s.start(0,offset);o.zero=t-offset;o.src=s;o.g=g;o.loading=false;o.failed=0;})
+    .catch(()=>{o.encoded=null;o.loading=false;o.failed=(o.failed||0)+1;if(o.failed>=3)o.dead=true;});}
 // 가까운 물: 자하연(연못 가장자리 근처), 산 계곡(OSM 물길 선분). 2초마다만 계산
 function nearWater(g,P){
   let d=1e9;
@@ -153,6 +158,13 @@ function tick(now){requestAnimationFrame(tick);
   want.birds*=1-0.4*want.stream;
   for(const id in L){const o=L[id],w=want[id]||0;ST[id]=w;
     if(w>0.01&&!o.src&&!o.dead)load(id,A);
+    if(window.__lean&&o.src){
+      if(w>0)o.quiet=null;
+      else if(t-(o.quiet??=t)>30&&o.g.gain.value<.0001){
+        o.src.stop();o.src.disconnect();o.g.disconnect();o.pan?.disconnect();
+        o.src=o.g=o.pan=o.quiet=null;
+      }
+    }
     if(o.g){const v=w*o.v*(P.riding&&id!=="rain"?0.5:1);o.g.gain.setTargetAtTime(v,t,id==="rain"?1.2:id==="cafeteria"?0.6:2.5);
       if(o.pan)o.pan.pan.setTargetAtTime(id==="stream"||id==="cafeteria"?0:Math.sin(now/9000+id.length)*0.25,t,2);}}
   // 까마귀: 낮, 바깥, 큰비 아닐 때. 산으로 오를수록(해발 60m 위부터) 자주
