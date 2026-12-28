@@ -38,3 +38,26 @@ for(const n of [4,5,6])for(const a of [0,-1.17,Math.PI/2,Math.PI]){
   sample(n,.125,.0625,33,a);
 }
 console.log("PASS",seen,"corners with trim UVs and rotated normals");
+
+// The tiled halls use distance along a wall. The museum also maps its soffit
+// from world coordinates, with the diagonal through the original first corner.
+const G=env.BuildingGeometry;
+assert.equal(typeof G.tiledBox,"function");
+for(const angle of [0,Math.PI/3,-2.022])for(const cap of [false,true]){
+  const q=[72.5,-84.25],c=Math.cos(angle),s=Math.sin(angle),width=12.5,depth=9.25,height=4.5;
+  const out=G.acc(),want=G.acc(),T=cap?4.8:4,shadow=cap ? .9 : .88;
+  if(cap)G.tiledBox(out,q,100,width,height,depth,angle,.75,true,T,shadow);
+  else G.tiledBox(out,q,100,width,height,depth,angle,.75);
+  const refs=order.slice(0,5);
+  if(cap)refs.push([3,2,1,0]);
+  refs.forEach((ids,i)=>{
+    const [a,b,d]=normals[i];
+    G.quad(want,...ids.map(k=>{
+      const [u,v,r]=corners[k],lx=u*width/2,lz=r*depth/2;
+      const x=q[0]+lx*c-lz*s,y=100+v*height,z=q[1]+lx*s+lz*c;
+      return [x,y,z,a*c-d*s,b,a*s+d*c,(b?x:lx+lz)/T,(b?z:y)/T,.75*(b>0?1:shadow)];
+    }));
+  });
+  assert.deepEqual(out,want);
+}
+console.log("PASS tiled side, top and underside UVs with original indices");

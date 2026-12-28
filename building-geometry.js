@@ -879,18 +879,30 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     [[0,-1,0],[[-.5,0,.5],[.5,0,.5],[.5,0,-.5],[-.5,0,-.5]]]
   ];
   // 면 순서는 옆 4장, 윗면, 아랫면이다. 각 건물의 색과 창 무늬, 삼각형 순서는 그대로 쓴다.
-  function boxPanels(A,q,y0,w,h,d,ry,count,quad,style){
+  // 박물관과 우석관 처마 밑은 다른 모서리부터 그려 대각선과 무늬 방향을 맞춘다.
+  const boxBase=boxFaces[5][1];
+  const tiledFaces=boxFaces.slice(0,5);
+  tiledFaces.push([boxFaces[5][0],[boxBase[3],boxBase[0],boxBase[1],boxBase[2]]]);
+  function boxPanels(A,q,y0,w,h,d,ry,count,quad,style,faces=boxFaces){
     const c=Math.cos(ry),s=Math.sin(ry);
     function corner(make,p,u,v){
-      const x=p[0]*w,z=p[2]*d;
-      return make(q[0]+x*c-z*s,y0+(p[1]?h:0),q[1]+x*s+z*c,u,v);
+      const x=p[0]*w,y=p[1]?h:0,z=p[2]*d;
+      return make(q[0]+x*c-z*s,y0+y,q[1]+x*s+z*c,u,v,x,y,z);
     }
     for(let i=0;i<count;i++){
-      const face=boxFaces[i],n=face[0],vs=face[1];
+      const face=faces[i],n=face[0],vs=face[1];
       const make=style([n[0]*c-n[2]*s,n[1],n[0]*s+n[2]*c]);
       quad(A,corner(make,vs[0],0,0),corner(make,vs[1],1,0),corner(make,vs[2],1,1),corner(make,vs[3],0,1));
     }
   }
 
-  window.BuildingGeometry={boxPanels,footprint,hospitalAccess,veterinaryAnnex,perimeterGrade,shell,shellProfile,archiveEntrance,museumEntrance,museumApproach,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
+  // 벽은 부품 안의 가로 거리와 실제 높이, 수평면은 캠퍼스 좌표로 타일을 잇는다.
+  function tiledBox(A,q,y0,w,h,d,ry,k,underside=false,scale=4,shade=.88){
+    boxPanels(A,q,y0,w,h,d,ry,underside?6:5,quad,n=>{
+      const value=k*(n[1]>0?1:shade);
+      return (x,y,z,u,v,lx,ly,lz)=>[x,y,z,n[0],n[1],n[2],(n[1]?x:lx+lz)/scale,(n[1]?z:y)/scale,value];
+    },tiledFaces);
+  }
+
+  window.BuildingGeometry={boxPanels,tiledBox,footprint,hospitalAccess,veterinaryAnnex,perimeterGrade,shell,shellProfile,archiveEntrance,museumEntrance,museumApproach,artMuseum,administration,adminSection,studentCenter,studentPorch,libraryPorch,libraryApron,prepareLibraryCourt,libraryRoof,libraryLanding,libraryForecourt,libraryGarden,facultyHousing,acc,tri,quad,winding,flatParts,nearObject,nearModel,distanceToBuilding,openings,addFillLight};
 })();

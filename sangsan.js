@@ -348,11 +348,15 @@ function build(){
   API.ready=true;console.log("[SANGSAN]",JSON.stringify(API.stats));
 }
 // 상자(축 정렬 후 ry 회전): 아랫면 중심 q, 바닥 y0, 크기 w×h×d. uvf(x,y)→[u,v]
-function box(A,q,y0,w,h,d,ry,uvf,k){const cs=Math.cos(ry),sn=Math.sin(ry);const P=(lx,ly,lz)=>[q[0]+lx*cs-lz*sn,y0+ly,q[1]+lx*sn+lz*cs];
-  const F=[[[1,0,0],[[w/2,0,-d/2],[w/2,0,d/2],[w/2,h,d/2],[w/2,h,-d/2]]],[[-1,0,0],[[-w/2,0,d/2],[-w/2,0,-d/2],[-w/2,h,-d/2],[-w/2,h,d/2]]],
-    [[0,0,1],[[w/2,0,d/2],[-w/2,0,d/2],[-w/2,h,d/2],[w/2,h,d/2]]],[[0,0,-1],[[-w/2,0,-d/2],[w/2,0,-d/2],[w/2,h,-d/2],[-w/2,h,-d/2]]],
-    [[0,1,0],[[-w/2,h,-d/2],[w/2,h,-d/2],[w/2,h,d/2],[-w/2,h,d/2]]]];
-  for(const [n,vs] of F){const nw=[n[0]*cs-n[2]*sn,n[1],n[0]*sn+n[2]*cs];const L=vs.map(v=>{const p=P(v[0],v[1],v[2]);const uv=uvf(v[0]+v[2],v[1]);return [p[0],p[1],p[2],nw[0],nw[1],nw[2],uv[0],uv[1],k*(n[1]>0?1:0.9)];});quad(A,L[0],L[1],L[2],L[3]);}}
+function box(A,q,y0,w,h,d,ry,uvf,k){
+  BuildingGeometry.boxPanels(A,q,y0,w,h,d,ry,5,quad,n=>{
+    const value=k*(n[1]>0?1:.9);
+    return (x,y,z,u,v,lx,ly,lz)=>{
+      const uv=uvf(lx+lz,ly);
+      return [x,y,z,n[0],n[1],n[2],uv[0],uv[1],value];
+    };
+  });
+}
 
 /* ───────── 시작: 길(지면 높이), 건물 그래픽(buildings.js)이 끝난 뒤 ───────── */
 (function wait(n){const g=window.__g;if(g&&g.B&&g.scene&&g.hAt&&g.camera&&g.makeLabel){G=g;
