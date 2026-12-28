@@ -792,8 +792,15 @@ function unbind(){if(kd)removeEventListener("keydown",kd,true);if(ku)removeEvent
 /* ───────── 열기, 닫기 ───────── */
 // 방을 보이기 전에 다 해 둔다: 부품과 구운 빛 받기, 방 만들기(8ms 씩 끊어서), 결 올리기, 셰이더 컴파일. 그동안 지금 화면은 계속 움직인다
 const breathe=()=>new Promise(k=>setTimeout(k,0));
+const preparing=new WeakMap();
 API.prepare=async def=>{
   if(!def||def.link||!window.THREE||!window.RoomLook||def._pre&&!def._pre.used)return def;
+  // 같은 입구를 거듭 눌러도 준비 중인 방은 하나만 만든다.
+  const active=preparing.get(def);if(active)return active;
+  const job=prepareRoom(def);preparing.set(def,job);
+  try{return await job;}finally{preparing.delete(def);}
+};
+async function prepareRoom(def){
   overlay();ensureRenderer();const low=LOW(),pre=await window.RoomLook.prepare(def,renderer,low),steps=assemble(def,pre);
   for(let t=performance.now();;){const s=steps.next();if(s.done){pre.room=s.value;break;}if(performance.now()-t>8){await breathe();t=performance.now();}}
   const r=pre.room;
@@ -803,7 +810,7 @@ API.prepare=async def=>{
     for(const t of seen){renderer.initTexture(t);await breathe();}
     if(renderer.compileAsync)await renderer.compileAsync(r.scene,camera);
   }catch(e){console.warn("[rooms] 준비",e);}
-  def._pre=pre;return def;};
+  def._pre=pre;return def;}
 function open(id){return visit(DEFS[id],null);}
 function visit(def,building){if(!def)return false;
   if(def.link){try{def.open();}catch(e){console.warn("Rooms link",e);}return true;}

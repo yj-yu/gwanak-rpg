@@ -40,5 +40,24 @@ const dispose=Function("window","API",[
   dispose(pending.room);
   assert.equal(def._pre,null);
   assert.equal(released.length,3);
+  // Multiple visits can arrive together while the model files are loading.
+  let requests=0;
+  const load=window.RoomLook.prepare;
+  window.RoomLook.prepare=async d=>{requests++;return load(d);};
+  const other={...def},both=await Promise.all([API.prepare(def),API.prepare(def),API.prepare(other)]);
+  assert.equal(requests,2,"only one scene per destination while work is pending");
+  assert.equal(both[0],def);assert.equal(both[1],def);assert.equal(both[2],other);
+  assert.notEqual(def._pre,other._pre,"different entrances are independent");
+  const ready=def._pre;
+  await API.prepare(def);
+  assert.equal(def._pre,ready);
+  assert.equal(requests,2);
+  dispose(ready.room);dispose(other._pre.room);
+  // A failed attempt cannot lock out the next visit.
+  window.RoomLook.prepare=async ()=>{throw Error("no kit");};
+  await assert.rejects(API.prepare(def),/no kit/);
+  window.RoomLook.prepare=load;
+  await API.prepare(def);
+  assert.ok(def._pre?.room);dispose(def._pre.room);
   console.log("ok room preparation lifetime");
 })().catch(e=>{console.error(e);process.exitCode=1;});
