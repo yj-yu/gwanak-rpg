@@ -162,11 +162,14 @@ function box(f,id){
     const gap=R.surfaceH(o.x,o.z)-o.floor;
     if(!Number.isFinite(gap)||Math.abs(gap)>.04)errors.push(o.key+" base offset "+gap.toFixed(3));
   }
+  const ramps=new Set(["guard-bear -261.6,-503.6","plinth -171.5,473","plinth -171.1,475","plinth -170.7,477.1"]);
   for(const o of fixtures){
     const diff=o.base-o.floor;
-    if(!Number.isFinite(diff)||Math.abs(diff)>.08)
+    const ramp=ramps.delete(o.id+" "+o.x+","+o.z);
+    if(!Number.isFinite(diff)||Math.abs(diff)>(ramp ? .01 : .08))
       errors.push(o.id+" "+o.x+","+o.z+" support "+diff.toFixed(3));
   }
+  assert.equal(ramps.size,0,"lost lowered kerb fixtures");
   assert.ok(triangles>0,"asphalt missing");
   assert.ok(!errors.length,errors.join("\n"));
   console.log("PASS",list.length,"placements,",fixtures.length,"fixture bases,",triangles,"asphalt triangles");

@@ -3896,7 +3896,8 @@ API.surfaceH=(x,z)=>x<X0||x>X1||z<Z0||z>Z1?G.hAt(x,z):window.EastRoadDetails?.ra
 // The metre-wide road mask can straddle a kerb. Only surveyed fixtures
 // with an explicit support use this lookup. A raised crossing stays raised.
 API.fixtureH=(x,z,foot)=>foot==="road"?API.vehH(x,z):foot==="ground"?visibleGround(x,z):
-  foot==="curb"?visibleGround(x,z)+LIFT+CURB:API.surfaceH(x,z);
+  // Lowered kerbs use the measured deck offset above the terrain, in cm.
+  foot==="curb"?visibleGround(x,z)+LIFT+CURB:Number.isInteger(foot)?visibleGround(x,z)+foot/100:API.surfaceH(x,z);
 // Compatibility for consumers of the former blanket road-lift field.
 API.raise=()=>0;
 API.treeSpots=use=>{

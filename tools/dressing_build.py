@@ -133,8 +133,11 @@ def check(J,size):
     keep('gaps',lambda q:poly(q['p'],2) and 1<=q.get('w',3)<=12,none)
     keep('drains',lambda q:isinstance(q['r'],int) and D['r'][q['r']]['t'] in WD and q['side'] in ('left','right') and .25<=q.get('w',.5)<=.9 and all(len(q[k])==2 for k in 'ab' if k in q),none)
     keep('walks',lambda w:w['t'] in WK and poly(w['p'],2) and .8<=w.get('w',2.5)<=30,none)
+    def support(v):
+        # Lowered sidewalk height above ground, in whole centimetres.
+        return v in ('road','curb','ground') or type(v) is int and 5<=v<=20
     def part(p):return isinstance(p,list) and 4<=len(p)<=5 and p[0] in PARTS and num(*p[1:4]) and (len(p)<5 or isinstance(p[4],dict) and col(p[4].get('c')) and num(p[4].get('s',1)) and
-        ('foot' not in p[4] or PARTS[p[0]]!='green' and p[4]['foot'] in ('road','curb','ground')))
+        ('foot' not in p[4] or PARTS[p[0]]!='green' and support(p[4]['foot'])))
     for p in J.get('kit',[]):
         if isinstance(p,list) and p and p[0] not in PARTS:err.append(f'kit 부품 이름 없음 {p[0]}')
     J['kit']=[p for p in J.get('kit',[]) if not(isinstance(p,list) and p and p[0] not in PARTS)]
