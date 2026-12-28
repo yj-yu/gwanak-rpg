@@ -1330,6 +1330,19 @@ function* settleCrossfalls(){
   for(const v of vertices.values())if(v.h!==v.original)for(const [levels,index] of v.stores)levels[index]=v.h;
 }
 yield* settleCrossfalls();
+// 301동 앞 나무 쉼터. 계단식 지형을 만들 때 받침 아래만 고르고 보도 전에 기존 경사에 잇는다.
+if(terrace){
+  const {left,top,dx,dz,cols,levels}=terrace,cx=137.9,cz=1183.5,h=terrace.heightAt(cx,cz);
+  const i0=Math.ceil((cx-left-8)/dx),j0=Math.ceil((cz-top-9)/dz);
+  const i1=Math.floor((cx-left+8)/dx),j1=Math.floor((cz-top+9)/dz);
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+    const x=left+i*dx-cx,z=top+j*dz-cz,u=Math.abs(-.342*x+.94*z),v=.94*x+.342*z;
+    if(u>6.8||v>5.3||v< -2.15)continue;
+    // 폭 5.1m, 깊이 2.05m인 기초에 지형 삼각형 한 칸의 여유를 둔다.
+    const rise=.32*Math.max(0,u-3)+Math.max(0,.7*(v-1.5),.29*(-v-1.35)),k=j*(cols+1)+i;
+    levels[k]=Math.max(h-.1-rise,Math.min(levels[k],h+rise));
+  }
+}
 if(garage917?.resample){garage917.resample(gradedHeight);garageHeight=garage917.heightAt;}
 if(formerPool?.resample){formerPool.resample(gradedHeight);formerPoolHeight=formerPool.heightAt;}
 if(pond?.resample){pond.resample(gradedHeight);pondHeight=pond.heightAt;}

@@ -154,6 +154,7 @@ function box(f,id){
   check("z13","street","sign-dong",2);
   check("z13","rail","edge-rock",6);
   check("z14","street-more","lamp-globe4",3);
+  check("z14","street-stop","stop-timber",1);
   // Two one-way roads at 903. The gap between the surfaces is narrower
   // than the lamp base even where the one-metre mask shows open ground.
   check("z15","street","lamp-6m",2);
@@ -191,6 +192,20 @@ function box(f,id){
     assert.equal(!!o.wall,plate,id+" plate");
     const base=y-(plate?2.25:id==="gate-arm" ? .92 : 0);
     const v={id,x,z,base,floor:R.groundHeight(x,z)};
+    if(id==="stop-timber"){
+      // The foundation extends from -0.43 to +0.03. Include the small yaw
+      // variation the game adds and check the whole floor, not the wider roof.
+      const c=Math.cos(o.yaw),s=Math.sin(o.yaw);
+      let lo=Infinity,hi=-Infinity;
+      for(let i=-24;i<=24;i++)for(let j=-10;j<=10;j++){
+        const u=2.55*i/24,v=1.025*j/10,X=x+c*u+s*v,Z=z-s*u+c*v;
+        const h=R.groundHeight(X,Z)-base;
+        lo=Math.min(lo,h);hi=Math.max(hi,h);
+        assert(!R.isRoad(X,Z)&&!R.isSidewalk(X,Z)&&!w.__g.buildingAt(X,Z,0));
+      }
+      console.log("301 shelter ground range (mm)",Math.round(lo*1000),Math.round(hi*1000));
+      if(!(lo>-.16&&hi<.03))errors.push("301 shelter floor exposed or buried");
+    }
     // Raised crossings stand on a separate deck above the asphalt.
     const drive=R.vehH(x,z);
     if(drive>v.floor+.08)v.floor=drive;
@@ -207,7 +222,7 @@ function box(f,id){
     const data=read(zone.id),src=read("src/"+zone.id);
     for(const [family,group] of Object.entries(data.kit||{})){
       for(const [id,list] of Object.entries(group)){
-        const checked=zone.id==="z12"&&id==="bollard-steel"||zone.id==="z15"&&(id==="board-mid"||id==="lamp-6m")||/^(delineator|guard-bear|trench-1m|plinth|gate-box|gate-arm|sign-post|sign-back|sign-nopark|sign-noentry|lamp-bell|guide-big|lamp-twin|mirror|chevron)$/.test(id);
+        const checked=zone.id==="z14"&&id==="stop-timber"||zone.id==="z12"&&id==="bollard-steel"||zone.id==="z15"&&(id==="board-mid"||id==="lamp-6m")||/^(delineator|guard-bear|trench-1m|plinth|gate-box|gate-arm|sign-post|sign-back|sign-nopark|sign-noentry|lamp-bell|guide-big|lamp-twin|mirror|chevron)$/.test(id);
         const rows=checked?list:list.filter(v=>v[5]);
         if(!rows.length)continue;
         for(const [X,Z,,,,foot] of rows){
@@ -220,6 +235,7 @@ function box(f,id){
       }
     }
   }
+  assert.equal(fixtures.filter(o=>o.id==="stop-timber").length,1);
   const verge=fixtures.filter(o=>o.z>100&&o.z<115&&o.x>600&&o.x<615&&(o.id==="board-mid"||o.id==="lamp-6m"));
   assert.equal(verge.length,2);
   assert(Math.abs(Math.hypot(verge[0].x-verge[1].x,verge[0].z-verge[1].z)-Math.hypot(.6,1.3))<1e-6);
