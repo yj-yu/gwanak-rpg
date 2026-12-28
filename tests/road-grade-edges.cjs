@@ -25,11 +25,14 @@ function check(width,depth,n,mask){
       const k=b*nx+a;expected[k]=value(a,b)+delta[k];
     }
   }
-  const gen=heights(width,depth,n,mask,src,delta,(x,z)=>{calls++;return value(x,z);});
+  const cells=Uint32Array.from(mask);
+  const gen=heights(width,depth,n,cells,src,delta,(x,z)=>{calls++;return value(x,z);});
   let ticks=0,r;
   while(!(r=gen.next()).done)ticks++;
   assert.equal(ticks,Math.ceil(count/64));assert.equal(r.value,count);
   assert.deepEqual(src,expected);
+  assert.deepEqual(cells,Uint32Array.from(mask,(v,k)=>
+    v?1+n*(Math.floor(k/width)*nx+k%width):0));
   if(count===width*depth)assert.equal(calls,src.length,"repeat sampling at a shared edge");
 }
 for(const n of [3,4]){

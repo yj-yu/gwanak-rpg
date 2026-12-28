@@ -93,11 +93,12 @@ function meshGrade(x,z,cells){
   u=Math.max(0,Math.min(nx-1e-4,u));v=Math.max(0,Math.min(nz-1e-4,v));
   const ix=Math.floor(u),iz=Math.floor(v);
   let fu=u-ix,fv=v-iz,a,b,c,d;
-  if(cells&&cells[iz*nx+ix]){
+  const cell=cells?cells[iz*nx+ix]:0;
+  if(cell){
     fu*=PN;fv*=PN;
-    const i=Math.min(PN-1,Math.floor(fu)),j=Math.min(PN-1,Math.floor(fv));
-    const I=ix*PN+i,J=iz*PN+j;
-    const k=J*PNX+I;
+    // The clamped fractions are in [0,1), so these indices are in [0,PN).
+    const i=fu|0,j=fv|0;
+    const k=cell-1+j*PNX+i;
     a=PH[k];b=PH[k+PNX];c=PH[k+PNX+1];d=PH[k+1];
     fu-=i;fv-=j;
   }else{
@@ -812,7 +813,7 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
   const bDist=(x,z)=>{const l=BG.get(Math.floor(x/BGC)+","+Math.floor(z/BGC));if(!l)return 8;let best=8;for(const b of l){const r=b._rb;if(x<r[0]||x>r[2]||z<r[1]||z>r[3])continue;const P=b.p;let ins=false;
     for(let i=0,j=P.length-1;i<P.length;j=i++){const xi=P[i][0],zi=P[i][1],xj=P[j][0],zj=P[j][1];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))ins=!ins;
       const dx=xi-xj,dz=zi-zj,L=dx*dx+dz*dz||1e-9;let t=((x-xj)*dx+(z-zj)*dz)/L;t=t<0?0:t>1?1:t;const d=Math.hypot(xj+dx*t-x,zj+dz*t-z);if(d<best)best=d;}if(ins)return 0;}return best;};
-  PCELL=new Uint8Array(GNX*GNZ);let nz=0,dmax=0;let DL=WM;// WM 를 Δ 로 다시 쓴다
+  PCELL=new Uint32Array(GNX*GNZ);let nz=0,dmax=0;let DL=WM;// WM 를 Δ 로 다시 쓴다
   for(let j=0;j<PNZ;j++)for(let i=0;i<PNX;i++){if(!i&&!(j%8))yield;const v=j*PNX+i,w=WM[v];if(w<=0){DL[v]=0;continue;}const x=X0+i*cwx,z=Z0+j*cwz;let dd=0;
     const sk=(ras(x,z)&1)?1:skipK(x,z);if(sk>0&&!(w<1&&BLD(x,z))){dd=w*sk*(SWT[v]/SW[v]-gH0(x,z));dd=Math.max(-22,Math.min(22,dd));if(dd<0){const bd=bDist(x,z);if(bd<8)dd*=Math.min(1,Math.max(0,(w<1?(bd-3)/5:1)));}if(Math.abs(dd)<0.015)dd=0;}
     const arrival=entrances.get(v);
@@ -859,6 +860,7 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
     const cell=cz*GNX+cx;
     if(!PCELL[cell])continue;
     if(ncell++%64===0)yield;
+    PCELL[cell]=1+N*(cz*PNX+cx);
     // The preceding row and column already wrote their shared edge.
     const j0=cz*N+(cz&&PCELL[cell-GNX]?1:0),i0=cx*N+(cx&&PCELL[cell-1]?1:0);
     for(let j=j0;j<=cz*N+N;j++)for(let i=i0;i<=cx*N+N;i++){
@@ -960,7 +962,7 @@ if(PCELL){
       const a=levels[k],b=levels[k+cols+1],c=levels[k+cols+2],d=levels[k+1];
       return s+t<=1?a+(d-a)*s+(b-a)*t:c+(b-c)*(1-s)+(d-c)*(1-t);
     }};
-  for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++)PCELL[j*GP.widthSegments+i]=1;
+  for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++)PCELL[j*GP.widthSegments+i]=1+PN*(j*PNX+i);
 }
 
 if(practice?.resample){practice.resample(gH);practiceHeight=practice.heightAt;}
@@ -3646,6 +3648,29 @@ function mountTerrain(pieces,sourceRuns,gi){
 
 /* ── 9. 보행 그래프: 인도 노드 추가, 주요 차도 간선은 보행 비용 ↑ ── */
 let gStat={};
+// Once the terrain mesh is built, keep a small square of heights per active
+// cell. The one-based offsets leave zero for cells on the original ground.
+function* compactGrades(){
+  const span=PN+1,area=span*span;
+  let n=0;
+  for(let k=0;k<PCELL.length;k++)if(PCELL[k])n++;
+  if(!n||n*area>=PH.length)return;
+  const heights=new Float32Array(n*area);
+  let to=0;
+  for(let k=0;k<PCELL.length;k++){
+    if(k&&!(k%1024))yield;
+    if(!PCELL[k])continue;
+    const base=PCELL[k]-1;
+    for(let j=0;j<span;j++){
+      const at=base+j*PNX;
+      for(let i=0;i<span;i++)heights[to++]=PH[at+i];
+    }
+  }
+  // Switch offsets and stride together. Reads during a yield use the old grid.
+  for(let k=0,at=1;k<PCELL.length;k++)if(PCELL[k]){PCELL[k]=at;at+=area;}
+  PH=heights;PNX=span;
+}
+if(PCELL)yield* compactGrades();
 if(MODE!=="nograph"&&G.ADJ&&G.NODES){const N=G.NODES,ADJ=G.ADJ,hAt=G.hAt;const KI=new Map();N.forEach((n,i)=>{const k=key(n[0],n[1]);if(!KI.has(k))KI.set(k,i);});
   const majorKey=new Set();for(const c of CH)for(const q of c.S)if(q.v&&q.a.major&&q.a.sw)majorKey.add(key(q.x,q.z));
   // Building arrivals use the original OSM node. Five of those nodes already

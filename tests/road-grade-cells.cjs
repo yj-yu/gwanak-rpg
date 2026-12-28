@@ -11,7 +11,7 @@ math.floor=x=>{floors++;return Math.floor(x);};
 const {grade,raw}=Function("Math",`
   const G={hAt:()=>-101},X0=0,X1=4,Z0=-1,Z1=3,GP={widthSegments:2,heightSegments:2};
   const terrace={heightAt:(x,z)=>x===-2?9:null},practiceHeight=(x,z)=>x===-3?8:null;
-  const PCELL=[0,1,1,0],PN=2,PNX=5;
+  const PCELL=[0,3,11,0],PN=2,PNX=5;
   const GA=new Float32Array(27).fill(-999),PH=new Float32Array(25);
   for(let i=0;i<9;i++)GA[3*i+1]=i*i;
   for(let i=0;i<25;i++)PH[i]=100+i*i;
@@ -26,12 +26,12 @@ function probe(f,x,z,expected,calls){
 }
 probe(grade,.5,-.5,2.5,2);
 probe(grade,1.5,.5,10.5,2);
-probe(grade,2,-1,104,4);
-probe(grade,2.25,-.25,139,4);
-probe(grade,2.75,-.25,146.5,4);
+probe(grade,2,-1,104,2);
+probe(grade,2.25,-.25,139,2);
+probe(grade,2.75,-.25,146.5,2);
 probe(raw,2,-1,1,2);
 probe(raw,2.25,-.25,7,2);
-probe(grade,0,1,200,4);
+probe(grade,0,1,200,2);
 probe(grade,2,1,16,2);
 probe(grade,4,3,64-39e-4-15e-4,2);
 probe(grade,-1,0,-101,0);
