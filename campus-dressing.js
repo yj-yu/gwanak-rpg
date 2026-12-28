@@ -259,6 +259,19 @@ function plantBush(pool,si,x,y,z,ry,sx,h,sz,pitch,r){if(KG){const sp=HS[si],o={y
 
 /* ───────── 4) 병합 메시: 정점색 + 층, 240m 칸 ───────── */
 const SC=240,solid=new Map();
+// vertex() copies numbers immediately. No vector escapes a synchronous primitive.
+const corners=Array.from({length:8},()=>[0,0,0]),rectUV=[[0,0],[0,0],[0,0],[0,0]],plainOpts={};
+function boxEdge(i,f,x,z,y0,y1){
+  const a=corners[i],b=corners[i+4];
+  a[0]=b[0]=f.x+x*f.c-z*f.s;
+  a[2]=b[2]=f.z+x*f.s+z*f.c;
+  a[1]=f.y+y0;b[1]=f.y+y1;
+}
+function rectFace(bag,a,b,c,d,col,l,w,h){
+  rectUV[1][0]=rectUV[2][0]=w;
+  rectUV[2][1]=rectUV[3][1]=h;
+  bag.quad(corners[a],corners[b],corners[c],corners[d],col,l,rectUV[0],rectUV[1],rectUV[2],rectUV[3]);
+}
 class Bag{constructor(){this.p=[];this.n=[];this.c=[];this.d=[];this.faces=[];this.size=0;}
   vertex(v,u,l,x,y,z){this.p.push(v[0],v[1],v[2]);this.n.push(x,y,z);this.c.push(_c.r,_c.g,_c.b);this.d.push(u?u[0]:0,u?u[1]:0,l);}
   quad(a,b,c,d,col,l,ua,ub,uc,ud,single=false){const x1=b[0]-a[0],y1=b[1]-a[1],z1=b[2]-a[2],x2=d[0]-a[0],y2=d[1]-a[1],z2=d[2]-a[2];let nx=y1*z2-z1*y2,ny=z1*x2-x1*z2,nz=x1*y2-y1*x2;const k=Math.hypot(nx,ny,nz)||1;nx/=k;ny/=k;nz/=k;_c.set(col);
@@ -268,10 +281,16 @@ class Bag{constructor(){this.p=[];this.n=[];this.c=[];this.d=[];this.faces=[];th
   }
   tri(a,b,c,col,l=-1,ua,ub,uc){this.quad(a,b,c,c,col,l,ua,ub,uc,null,true);}
   // f: {x,y,z,c,s} 위에서 볼 때 시계 방향 yaw. 상자 가운데 (lx,lz), 바닥 ly. l 층, u 텍스처 한 장의 m 크기
-  box(f,lx,ly,lz,w,h,d,col,l=-1,u=1,o={}){const V=(a,y,b)=>[f.x+a*f.c-b*f.s,f.y+y,f.z+a*f.s+b*f.c],x0=lx-w/2,x1=lx+w/2,z0=lz-d/2,z1=lz+d/2,y0=ly,y1=ly+h,q=(a,b,c,e,W,H,cc,ll)=>this.quad(a,b,c,e,cc||col,ll??l,[0,0],[W/u,0],[W/u,H/u],[0,H/u]);
-    const fit=o.fit;const W=fit?u*Math.max(1,Math.round(w/fit)):w,D=fit?u*Math.max(1,Math.round(d/fit)):d,H=fit?u:h;
-    q(V(x0,y0,z1),V(x1,y0,z1),V(x1,y1,z1),V(x0,y1,z1),W,H);q(V(x1,y0,z0),V(x0,y0,z0),V(x0,y1,z0),V(x1,y1,z0),W,H);q(V(x1,y0,z1),V(x1,y0,z0),V(x1,y1,z0),V(x1,y1,z1),D,H);q(V(x0,y0,z0),V(x0,y0,z1),V(x0,y1,z1),V(x0,y1,z0),D,H);
-    q(V(x0,y1,z1),V(x1,y1,z1),V(x1,y1,z0),V(x0,y1,z0),w,d,o.top,o.topL??(fit?-1:l));if(o.bottom)q(V(x0,y0,z0),V(x1,y0,z0),V(x1,y0,z1),V(x0,y0,z1),w,d);}
+  box(f,lx,ly,lz,w,h,d,col,l=-1,u=1,o=plainOpts){
+    const x0=lx-w/2,x1=lx+w/2,z0=lz-d/2,z1=lz+d/2,y1=ly+h;
+    boxEdge(0,f,x0,z0,ly,y1);boxEdge(1,f,x1,z0,ly,y1);
+    boxEdge(2,f,x1,z1,ly,y1);boxEdge(3,f,x0,z1,ly,y1);
+    const fit=o.fit,W=fit?u*Math.max(1,Math.round(w/fit)):w,D=fit?u*Math.max(1,Math.round(d/fit)):d,H=fit?u:h;
+    rectFace(this,3,2,6,7,col,l,W/u,H/u);rectFace(this,1,0,4,5,col,l,W/u,H/u);
+    rectFace(this,2,1,5,6,col,l,D/u,H/u);rectFace(this,0,3,7,4,col,l,D/u,H/u);
+    rectFace(this,7,6,5,4,o.top||col,o.topL??(fit?-1:l),w/u,d/u);
+    if(o.bottom)rectFace(this,0,1,2,3,col,l,w/u,d/u);
+  }
   cyl(f,lx,ly,lz,r,h,col,n=8,o={}){const r2=o.r2??r,V=(a,y,R0)=>{const X=lx+Math.cos(a)*R0,Z=lz+Math.sin(a)*R0;return [f.x+X*f.c-Z*f.s,f.y+y,f.z+X*f.s+Z*f.c];};
     for(let i=0;i<n;i++){const a=i/n*6.2832,b=(i+1)/n*6.2832;this.quad(V(b,ly,r),V(a,ly,r),V(a,ly+h,r2),V(b,ly+h,r2),col,-1);if(o.top!==false)this.tri(V(b,ly+h,r2),V(a,ly+h,r2),V(0,ly+h,0),o.top||col);}}
   bar(a,b,w,h,col,l=-1){const dx=b[0]-a[0],dz=b[2]-a[2],L0=Math.hypot(dx,dz)||1e-6,nx=-dz/L0*w/2,nz=dx/L0*w/2,P2=(q,s,y)=>[q[0]+nx*s,q[1]+y,q[2]+nz*s];const A=[P2(a,1,0),P2(a,-1,0),P2(a,-1,h),P2(a,1,h)],B=[P2(b,1,0),P2(b,-1,0),P2(b,-1,h),P2(b,1,h)];
