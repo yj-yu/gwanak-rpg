@@ -116,6 +116,25 @@ for(const slope of [0,.17,-.18]){
     model.dispose();
   }
 }
+// A terrain triangle can dip between samples along the exposed edge.
+{
+  const h=(x,z)=>100-Math.max(0,.035-.14*Math.abs(x-5.2675)-.15*Math.abs(z+6.665),
+    .035-.21*Math.abs(x-4.225)-.15*Math.abs(z+6.5));
+  const {list,g}=build(T,h)("crates",5,-7,0),pos=g.attributes.position;
+  let start=0;
+  for(const [i,row] of list.entries()){
+    const end=start+row.geo.attributes.position.count;
+    let bottom=Infinity;
+    for(let j=start;j<end;j++)bottom=Math.min(bottom,pos.getY(j));
+    const w=i ? .35 : .535,d=i ? .35 : .335;
+    for(let k=-8;k<=8;k++){
+      assert(bottom<h(row.x+k*w/8,row.z+d)-.005,"gap along support edge");
+    }
+    assert.equal(row.y,100,"do not lift the freight");
+    start=end;
+  }
+  g.dispose();
+}
 for(const kind of ["banner","booth","umb"]){
   const terrain=(x,z)=>37+.12*x-.13*z,make=build(T,terrain);
   for(const yaw of [0,.85,-1.75]){

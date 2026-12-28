@@ -440,10 +440,11 @@ const ITEM={// r 반경, bp 건물 거리, w 작은 소품 층(sm), f(z,x,y,zz,y
  crates:{r:1.15,sm:1,f:(z,x,y,zz,yaw)=>{
    // Each stack sits on its own level support, in the same small-prop mesh.
    const [u,,v]=lw(x,y,zz,yaw,-.95,0,.15);
+   // Leave another 25 mm below grade for a dip between corner and midpoint.
    const [lo,hi]=groundRange(x,y,zz,yaw,.535,.335);
    const [a,b]=groundRange(u,groundY(u,v),v,yaw,.35,.35);
-   bake(z.sm,proto("crates",G_.crates),x,hi-.025,zz,yaw).foot=lo;
-   bake(z.sm,proto("woodCrate",G_.woodCrate),u,b-.025,v,yaw).foot=a;}},
+   bake(z.sm,proto("crates",G_.crates),x,hi-.025,zz,yaw).foot=lo-.025;
+   bake(z.sm,proto("woodCrate",G_.woodCrate),u,b-.025,v,yaw).foot=a-.025;}},
  dronePad:{r:1.4,f:(z,x,y,zz,yaw)=>{
    const [lo,hi]=groundRange(x,y,zz,yaw,1.3,0,16),base=Math.max(y,hi-.05);
    bake(z.st,proto("dronePad",G_.dronePad),x,base,zz,yaw).foot=lo;
