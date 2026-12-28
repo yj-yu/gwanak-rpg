@@ -267,6 +267,12 @@ function boxEdge(i,f,x,z,y0,y1){
   a[2]=b[2]=f.z+x*f.s+z*f.c;
   a[1]=f.y+y0;b[1]=f.y+y1;
 }
+function roundEdge(i,f,x,y,z,h,c,s,r,top){
+  boxEdge(i,f,x+c*r,z+s*r,y,y+h);
+  if(top===r)return;
+  const a=x+c*top,b=z+s*top,p=corners[i+4];
+  p[0]=f.x+a*f.c-b*f.s;p[2]=f.z+a*f.s+b*f.c;
+}
 function rectFace(bag,a,b,c,d,col,l,w,h){
   rectUV[1][0]=rectUV[2][0]=w;
   rectUV[2][1]=rectUV[3][1]=h;
@@ -291,8 +297,18 @@ class Bag{constructor(){this.p=[];this.n=[];this.c=[];this.d=[];this.faces=[];th
     rectFace(this,7,6,5,4,o.top||col,o.topL??(fit?-1:l),w/u,d/u);
     if(o.bottom)rectFace(this,0,1,2,3,col,l,w/u,d/u);
   }
-  cyl(f,lx,ly,lz,r,h,col,n=8,o={}){const r2=o.r2??r,V=(a,y,R0)=>{const X=lx+Math.cos(a)*R0,Z=lz+Math.sin(a)*R0;return [f.x+X*f.c-Z*f.s,f.y+y,f.z+X*f.s+Z*f.c];};
-    for(let i=0;i<n;i++){const a=i/n*6.2832,b=(i+1)/n*6.2832;this.quad(V(b,ly,r),V(a,ly,r),V(a,ly+h,r2),V(b,ly+h,r2),col,-1);if(o.top!==false)this.tri(V(b,ly+h,r2),V(a,ly+h,r2),V(0,ly+h,0),o.top||col);}}
+  cyl(f,lx,ly,lz,r,h,col,n=8,o=plainOpts){
+    const r2=o.r2??r,cap=o.top!==false;
+    if(cap)boxEdge(2,f,lx,lz,ly+h,ly+h);
+    roundEdge(0,f,lx,ly,lz,h,1,0,r,r2);
+    for(let i=0;i<n;i++){
+      // Adjacent sides share an edge. Preserve the original closing angle.
+      const a=i&1,b=a^1,t=(i+1)/n*6.2832;
+      roundEdge(b,f,lx,ly,lz,h,Math.cos(t),Math.sin(t),r,r2);
+      this.quad(corners[b],corners[a],corners[a+4],corners[b+4],col,-1);
+      if(cap)this.tri(corners[b+4],corners[a+4],corners[2],o.top||col);
+    }
+  }
   bar(a,b,w,h,col,l=-1){const dx=b[0]-a[0],dz=b[2]-a[2],L0=Math.hypot(dx,dz)||1e-6,nx=-dz/L0*w/2,nz=dx/L0*w/2,P2=(q,s,y)=>[q[0]+nx*s,q[1]+y,q[2]+nz*s];const A=[P2(a,1,0),P2(a,-1,0),P2(a,-1,h),P2(a,1,h)],B=[P2(b,1,0),P2(b,-1,0),P2(b,-1,h),P2(b,1,h)];
     for(const [i,j] of [[0,3],[2,1],[3,2]])this.quad(A[i],B[i],B[j],A[j],col,l,[0,0],[L0,0],[L0,h],[0,h]);}
   // 예전에 Float32로 먼저 저장한 뒤 합치던 반올림 순서를 지킨다.

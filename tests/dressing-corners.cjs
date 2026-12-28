@@ -30,4 +30,23 @@ for(let i=0;i<40;i++){
 }
 assert.deepEqual(m.pack(),original);
 assert(positions.size<=8&&textures.size<=4,"temporary corner and UV arrays "+[positions.size,textures.size]);
-console.log("OK dressing boxes: winding, tile fit, top, bottom and reusable corners");
+positions.clear();
+const post=frame(-4,2,7,.81);
+const P=(i,r,y,n)=>{
+  const x=.2+Math.cos(i/n*6.2832)*r,z=-.6+Math.sin(i/n*6.2832)*r;
+  return [post.x+x*post.c-z*post.s,post.y+y,post.z+x*post.s+z*post.c];
+};
+for(const [n,r,cap] of [[8,.4,true],[9,.21,false],[6,0,0x882233]]){
+  const postMesh=new Bag(),values=[];
+  postMesh.cyl(post,.2,.1,-.6,.4,.9,0x223344,n,{r2:r,top:cap===true?undefined:cap});
+  for(let i=0;i<n;i++){
+    values.push(...P(i+1,.4,.1,n),...P(i,.4,.1,n),...P(i,r,1,n),...P(i+1,r,1,n));
+    if(cap)values.push(...P(i+1,r,1,n),...P(i,r,1,n),...P(0,0,1,n));
+  }
+  assert.deepEqual(postMesh.p,values);
+  assert.equal(postMesh.size,n*(cap?3:2));
+  assert(postMesh.n.every(Number.isFinite));
+}
+assert(positions.size<=5,"temporary cylinder corners "+positions.size);
+assert.deepEqual(m.pack(),original);
+console.log("OK dressing boxes, open and tapered cylinders, winding, UVs and reusable corners");
