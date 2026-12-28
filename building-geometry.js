@@ -879,7 +879,7 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
     [[0,-1,0],[[-.5,0,.5],[.5,0,.5],[.5,0,-.5],[-.5,0,-.5]]]
   ];
   // 면 순서는 옆 4장, 윗면, 아랫면이다. 각 건물의 색과 창 무늬, 삼각형 순서는 그대로 쓴다.
-  // 박물관과 우석관 처마 밑은 다른 모서리부터 그려 대각선과 무늬 방향을 맞춘다.
+  // 박물관과 우석경제관 처마 밑은 다른 모서리부터 그려 대각선과 무늬 방향을 맞춘다.
   const boxBase=boxFaces[5][1];
   const tiledFaces=boxFaces.slice(0,5);
   tiledFaces.push([boxFaces[5][0],[boxBase[3],boxBase[0],boxBase[1],boxBase[2]]]);
