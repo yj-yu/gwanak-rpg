@@ -1,11 +1,9 @@
 /* 구슬 게이지와 월드 회복 구슬 (orbs.js) — window.Orbs
    사용자 "그리고 HP, MP, Stamina 구슬을 만들어서 RPG 요소 넣어".
-   1) 구슬 게이지: 액션 RPG처럼 둥근 유리 구슬에 액체가 차오르는 높이로 HP(빨강), MP(파랑), 기력(초록)을 보여 준다.
-      표면 출렁임, 거품, 유리 하이라이트, 숫자, 잔상(줄어든 만큼 옅게 남았다가 따라 내려옴), 줄면 흔들림, HP 25% 아래면 테두리가 붉게 맥박.
-      데스크톱: 행동 줄(#hx-bar, 겨루기 중에는 #wl-bar) 왼쪽에 기력과 HP, 오른쪽에 MP. 대화 카드와 겹치면 숨긴다.
-      휴대폰(#hx-line이 보일 때): 위쪽 얇은 상태 줄 안에 작은 구슬 셋(Vitals.lineHTML이 자리를 내준다). 조이스틱, 행동 버튼 구역과 겹치지 않는다(ui-phone.js 구역 규칙).
-      캔버스 2D, 초당 30번(그래픽 '낮음'이나 움직임 줄이기면 12번), 탭이 숨겨지면 멈춘다.
-      설정 '화면' 칸 「체력 표시」에서 구슬/바(기본 구슬). 바를 고르면 상태판의 세 줄 바(vitals.js)만 쓴다. 저장 localStorage "gwanak.orbs.v1".
+   1) 시험관 게이지: 상태판 아래의 캔버스 하나에 HP(빨강), MP(파랑), 기력(초록)을 표시한다.
+      잔상과 낮은 HP 테두리를 그린다. 휴대폰에서도 같은 패널을 쓴다.
+      초당 최대 30번(그래픽 '낮음'이나 움직임 줄이기면 12번) 확인하고 표시가 바뀔 때만 그린다.
+      설정의 체력 표시는 시험관(기본값)과 바(vitals.js) 중에서 고른다. 저장 localStorage "gwanak.orbs.v1".
    2) 월드 회복 구슬: 몬스터 기세를 꺾으면(2~3개), 카드 전투 승리(2개), 공동 보스가 쓰러지면(4개), 사건 카드(35%), 빛알 줍기(25%) 때
       빨강(HP 10%), 파랑(MP 12%), 초록(기력 15) 작은 빛 구슬이 근처에 떨어진다. 7m 안이면 빨려 들어와 회복(작은 소리, 반짝임). 90초 뒤 사라짐.
       회복 구슬 샘: 약수정, 파고다쉼터, 정자, 학식 건물 앞, 도서관 입구, 버들골, 자하연. 게임 시간 한 시간마다 다시 차고 두 배로 채운다.
@@ -28,59 +26,34 @@ let PREF={mode:"orb"};try{Object.assign(PREF,JSON.parse(localStorage.getItem(LS)
 const savePref=()=>{try{localStorage.setItem(LS,JSON.stringify(PREF));}catch(_){}};
 let G=null,R=null;
 
-/* ───────── 1) 구슬 게이지 ───────── */
-const COL={hp:{a:"#ff5a4a",b:"#7a0d0d",gh:"rgba(255,170,150,.28)",rim:"#d9a441"},mp:{a:"#62b4ff",b:"#0d2f78",gh:"rgba(170,210,255,.28)",rim:"#d9a441"},st:{a:"#8ff08a",b:"#16602a",gh:"rgba(190,255,190,.28)",rim:"#b8c2c8"},stLo:{a:"#ffd34e",b:"#7a5a06",gh:"rgba(255,235,160,.3)",rim:"#b8c2c8"}};
+/* ───────── 1) 시험관 게이지 ───────── */
+const COL={hp:{a:"#ff5a4a",b:"#7a0d0d",gh:"rgba(255,170,150,.28)"},mp:{a:"#62b4ff",b:"#0d2f78",gh:"rgba(170,210,255,.28)"},st:{a:"#8ff08a",b:"#16602a",gh:"rgba(190,255,190,.28)"},stLo:{a:"#ffd34e",b:"#7a5a06",gh:"rgba(255,235,160,.3)"}};
 const CSS=`
-.ob-c{position:fixed;z-index:7;pointer-events:none;display:none}
-body.vt-orbs .ob-c.on{display:block}
 body.vt-orbs:not(.phone) #vt-box .vt-bar{display:none}
 #ob-panel{position:fixed;z-index:8;pointer-events:none;display:none;padding:3px 6px;border-radius:10px;background:rgba(14,22,30,.82);border:1px solid #f0b33a55;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 body.vt-orbs #ob-panel{display:block}#ob-panel canvas{display:block}
 body.phone #ob-panel{transform:scale(.85);transform-origin:top left}
 body.wl-fight #ob-panel,body.minigame-open #ob-panel{display:none}
 .vt-orbslot{display:none!important}
-.vt-orbslot canvas{display:block}
-.ob-shake{animation:obsh .3s linear}@keyframes obsh{20%{translate:-3px 0}40%{translate:3px 1px}60%{translate:-2px 0}80%{translate:2px -1px}}
 #ui-orb-seg button.on{background:var(--amber,#f0b33a);color:#1b2733}
 `;
-const g8={hp:null,mp:null,st:null};       // 보여 주는 값(부드럽게), 잔상, 흔들림
-const S0=()=>({f:-1,gh:-1,hold:0,shake:0,last:-1});
+const S0=()=>({f:-1,gh:-1,hold:0,last:-1});
 const ST={hp:S0(),mp:S0(),st:S0()};
-let cL=null,cR=null,cP=null,cD=null,panel=null,dpr=1;
-function mkCanvas(cls,w,h){const c=document.createElement("canvas");c.className=cls;c._w=w;c._h=h;sizeC(c);return c;}
-function sizeC(c){dpr=Math.min(2,window.devicePixelRatio||1);c.width=Math.round(c._w*dpr);c.height=Math.round(c._h*dpr);c.style.width=c._w+"px";c.style.height=c._h+"px";}
+let cD=null,panel=null,dpr=0;
+function sizePanel(){
+  const next=Math.min(2,window.devicePixelRatio||1);
+  if(next===dpr)return;
+  dpr=next;
+  cD.width=Math.round(cD._w*dpr);
+  cD.height=Math.round(cD._h*dpr);
+  lastSig=""; // 배율이 바뀌면 수치가 같아도 새 버퍼에 다시 그린다.
+}
 function vals(){const V=window.Vitals,P=G&&G.P;if(!V||!P)return null;return {hp:[V.hp,V.max],mp:[V.mp,V.mpMax],st:[P.st||0,V.stMax||100]};}
 function track(k,v,max,dt){const s=ST[k],f=max>0?cl(v/max,0,1):0;
   if(s.f<0){s.f=s.gh=f;s.last=f;return s;}
-  if(f<s.last-0.004){s.shake=0.3;s.hold=0.35;s.gh=Math.max(s.gh,s.last);}s.last=f;
+  if(f<s.last-0.004){s.hold=0.35;s.gh=Math.max(s.gh,s.last);}s.last=f;
   s.f+= (f-s.f)*Math.min(1,dt*10);if(s.hold>0)s.hold-=dt;else if(s.gh>s.f)s.gh=Math.max(s.f,s.gh-dt*0.5);else s.gh=s.f;
-  if(s.shake>0)s.shake-=dt;return s;}
-function orb(g,cx,cy,r,s,col,t,num,small,low){
-  const f=s.f,lvl=y=>cy+r-2*r*y;
-  g.save();g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);
-  const bg=g.createRadialGradient(cx,cy-r*.3,r*.1,cx,cy,r);bg.addColorStop(0,"#26313c");bg.addColorStop(1,"#080c11");g.fillStyle=bg;g.fill();g.clip();
-  if(s.gh>f+0.004){g.fillStyle=col.gh;g.fillRect(cx-r,lvl(s.gh),2*r,2*r);}
-  if(f>0.002){const top=lvl(f),amp=f<0.995?r*(small?.05:.065):0,st=small?r/3:r/7;
-    g.beginPath();g.moveTo(cx-r,cy+r);for(let x=-r;x<=r+0.1;x+=st)g.lineTo(cx+x,top+Math.sin(x/r*3+t*2.3)*amp+Math.sin(x/r*5.3-t*1.4)*amp*.45);g.lineTo(cx+r,cy+r);g.closePath();
-    const lg=g.createLinearGradient(0,top-amp,0,cy+r);lg.addColorStop(0,col.a);lg.addColorStop(1,col.b);g.fillStyle=lg;g.fill();
-    // 표면 반짝임
-    g.globalAlpha=.35;g.strokeStyle="#fff";g.lineWidth=small?.8:1.2;g.beginPath();for(let x=-r*.7;x<=r*.7;x+=st){const y=top+Math.sin(x/r*3+t*2.3)*amp+Math.sin(x/r*5.3-t*1.4)*amp*.45+1;x===-r*.7?g.moveTo(cx+x,y):g.lineTo(cx+x,y);}g.stroke();
-    // 거품
-    if(!small){g.fillStyle="#fff";for(let i=0;i<6;i++){const u=(i*.37+t*.16*(1+(i%3)*.35))%1,by=cy+r-u*(cy+r-top),bx=cx+Math.sin(i*2.1+t*1.3)*r*.55;if(by>top+3){g.globalAlpha=.4*(1-u);g.beginPath();g.arc(bx,by,1+(i%3)*.6,0,Math.PI*2);g.fill();}}}
-    g.globalAlpha=1;}
-  const vg=g.createRadialGradient(cx,cy,r*.5,cx,cy,r);vg.addColorStop(0,"rgba(0,0,0,0)");vg.addColorStop(1,"rgba(0,0,0,.5)");g.fillStyle=vg;g.fillRect(cx-r,cy-r,2*r,2*r);
-  const hg=g.createRadialGradient(cx-r*.32,cy-r*.45,0,cx-r*.32,cy-r*.45,r*.55);hg.addColorStop(0,"rgba(255,255,255,.6)");hg.addColorStop(1,"rgba(255,255,255,0)");
-  g.fillStyle=hg;g.beginPath();g.ellipse(cx-r*.3,cy-r*.42,r*.45,r*.28,-.55,0,Math.PI*2);g.fill();
-  g.fillStyle="rgba(255,255,255,.18)";g.beginPath();g.ellipse(cx+r*.35,cy+r*.5,r*.18,r*.08,-.6,0,Math.PI*2);g.fill();
-  g.restore();
-  // 테두리
-  const pulse=low?.5+.5*Math.sin(t*6):0;g.lineWidth=small?1.6:Math.max(2.5,r*.085);
-  const rg=g.createLinearGradient(cx-r,cy-r,cx+r,cy+r);rg.addColorStop(0,low?"#ff5a4a":col.rim);rg.addColorStop(.5,"#3b3326");rg.addColorStop(1,low?"#ff6b5b":col.rim);
-  g.strokeStyle=rg;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.stroke();
-  if(low&&!small){g.globalAlpha=.35*pulse;g.lineWidth=6;g.strokeStyle="#ff3b2b";g.beginPath();g.arc(cx,cy,r+3,0,Math.PI*2);g.stroke();g.globalAlpha=1;}
-  // 숫자
-  if(num!=null){g.font=`800 ${small?8.5:Math.round(r*.34)}px system-ui,sans-serif`;g.textAlign="center";g.textBaseline="middle";g.lineWidth=small?2:3;g.strokeStyle="rgba(0,0,0,.75)";
-    const ny=small?cy+.5:cy+r*.12;g.strokeText(num,cx,ny);g.fillStyle="#fff";g.fillText(num,cx,ny);}}
+  return s;}
 /* 시험관: 둥근 바닥, 위가 트인 유리관. x,y는 관 왼쪽 위, w 너비, h 높이 */
 function tube(g,x,y,w,h,s,col,low){const r=w/2,bot=y+h-r;
   g.save();g.beginPath();g.moveTo(x,y);g.lineTo(x,bot);g.arc(x+r,bot,r,Math.PI,0,true);g.lineTo(x+w,y);g.closePath();
@@ -92,50 +65,34 @@ function tube(g,x,y,w,h,s,col,low){const r=w/2,bot=y+h-r;
   g.fillStyle="rgba(255,255,255,.22)";g.fillRect(x+w*.18,y+2,Math.max(1,w*.16),h-r-2);g.restore();
   g.lineWidth=1.2;g.strokeStyle=low?"#ff5a4a":"rgba(225,232,238,.85)";g.beginPath();g.moveTo(x,y);g.lineTo(x,bot);g.arc(x+r,bot,r,Math.PI,0,true);g.lineTo(x+w,y);g.stroke();
   g.beginPath();g.moveTo(x-1.5,y+.5);g.lineTo(x+w+1.5,y+.5);g.stroke();g.restore();}
-function tubeTxt(g,x,y,a,b,small){g.textAlign="left";g.textBaseline="middle";g.fillStyle="#f3ecd9";g.font=`700 ${small?8:9}px system-ui,sans-serif`;g.fillText(a,x,y);if(b!=null){g.font=`800 ${small?9:11}px system-ui,sans-serif`;g.fillStyle="#fff";g.fillText(b,x,y+(small?9:12));}}
-function label(g,cx,y,txt){g.font="700 10px system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";g.lineWidth=3;g.strokeStyle="rgba(0,0,0,.7)";g.strokeText(txt,cx,y);g.fillStyle="#f3ecd9";g.fillText(txt,cx,y);}
-function phoneOn(){const ln=$("hx-line");if(!ln)return false;if(!phoneOn.t||now()-phoneOn.t>800){phoneOn.t=now();phoneOn.v=getComputedStyle(ln).display!=="none";}return phoneOn.v;}
-function visible(el){if(!el||el.hidden)return null;const r=el.getBoundingClientRect();return r.width>0&&r.height>0?r:null;}
-/* 자리는 화면 크기로만 정한다(다른 줄이 나타나고 사라져도 구슬이 움직이지 않게). 카드에 0.6초 넘게 가려질 때만 숨긴다 */
-let hideSince=0;
-function placeDesk(){const W=innerWidth,H=innerHeight;const cx=W/2,a={left:cx-190,right:cx+190,bottom:H-8,top:H-60};
-  const bot=Math.max(6,H-a.bottom);const lx=Math.max(6,a.left-10-cL._w),rx=Math.min(W-6-cR._w,a.right+10);
-  cL.style.left=lx+"px";cL.style.bottom=bot+"px";cR.style.left=rx+"px";cR.style.bottom=bot+"px";
-  const card=visible($("card"));const hit=c=>{if(!card)return false;const r=c.getBoundingClientRect();return !(r.right<card.left||r.left>card.right||r.bottom<card.top||r.top>card.bottom);};
-  const tooNarrow=W<560,covered=hit(cL)||hit(cR);if(covered){if(!hideSince)hideSince=now();}else hideSince=0;
-  const show=!tooNarrow&&!(hideSince&&now()-hideSince>600);cL.classList.toggle("on",show);cR.classList.toggle("on",show);}
-let lastDraw=0,placeDirty=true,tt=0,lastSig="",lastOrbCls=null,lastTop=-1,lastLeft=-1,hudObs=false;
-function syncPlace(){placeDirty=false;if(!panel||!panel.isConnected)return;const h=$("hud"),r=h&&h.getBoundingClientRect();const top=r&&r.height>8?Math.round(r.bottom+6):10,left=r&&r.width>8?Math.round(r.left):10;if(top!==lastTop){lastTop=top;panel.style.top=top+"px";}if(left!==lastLeft){lastLeft=left;panel.style.left=left+"px";}}
-function draw(force){const v=vals();const t0=now();const fps=calm()||T(()=>Render.tier==="low",false)?12:30;
-  if(!force&&t0-lastDraw<1000/fps)return;const dt=Math.min(.2,(t0-(lastDraw||t0))/1000);lastDraw=t0;tt+=dt;
+function tubeTxt(g,x,y,a,b){
+  g.textAlign="left";g.textBaseline="middle";g.fillStyle="#f3ecd9";
+  g.font="700 9px system-ui,sans-serif";g.fillText(a,x,y);
+  g.font="800 11px system-ui,sans-serif";g.fillStyle="#fff";g.fillText(b,x,y+12);
+}
+let lastDraw=0,placeDirty=true,lastSig="",lastOrbCls=null,lastTop=-1,lastLeft=-1,hudObs=false;
+function syncPlace(){if(!panel||!panel.isConnected)return;const h=$("hud"),r=h&&h.getBoundingClientRect();const top=r&&r.height>8?Math.round(r.bottom+6):10,left=r&&r.width>8?Math.round(r.left):10;if(top!==lastTop){lastTop=top;panel.style.top=top+"px";}if(left!==lastLeft){lastLeft=left;panel.style.left=left+"px";}}
+function draw(force){
+  const t0=now(),fps=calm()||T(()=>Render.tier==="low",false)?12:30;
+  if(!force&&t0-lastDraw<1000/fps)return;
+  const dt=Math.min(.2,(t0-(lastDraw||t0))/1000);lastDraw=t0;
+  const v=PREF.mode==="orb"?vals():null;
   const on=PREF.mode==="orb"&&!!v&&T(()=>R.started,false)&&!document.hidden;
   if(PREF.mode!=="orb"||v){const want=PREF.mode==="orb";if(want!==lastOrbCls){lastOrbCls=want;document.body.classList.toggle("vt-orbs",want);}}
-  if(!on){if(PREF.mode==="orb"&&!document.hidden)return;if(panel&&panel.isConnected)panel.remove();if(cL){cL.classList.remove("on");cR.classList.remove("on");}return;}
+  if(!on){if(PREF.mode==="orb"&&!document.hidden)return;if(panel&&panel.isConnected)panel.remove();return;}
   for(const k of ["hp","mp","st"])track(k,v[k][0],v[k][1],dt);
-  const lowHp=v.hp[0]<v.hp[1]*.25,stCol=v.st[0]<v.st[1]*.25?COL.stLo:COL.st,t=0;
-  if(false&&phoneOn()){if(cL){cL.classList.remove("on");cR.classList.remove("on");}
-    const slot=document.querySelector("#hx-line .vt-orbslot");if(!slot)return;if(cP.parentNode!==slot){slot.innerHTML="";slot.appendChild(cP);}
-    const g=cP.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cP._w,cP._h);
-    tube(g,2,2,7,22,ST.hp,COL.hp,lowHp);g.font="800 9px system-ui,sans-serif";g.fillStyle="#fff";g.textBaseline="middle";g.textAlign="left";g.fillText(Math.floor(v.hp[0]),12,13);
-    tube(g,32,2,7,22,ST.mp,COL.mp,false);g.fillText(Math.floor(v.mp[0]),42,13);
-    tube(g,62,2,7,22,ST.st,stCol,false);g.fillText(Math.round(v.st[0]),72,13);return;}
-  if(cL&&cL.classList.contains("on")){cL.classList.remove("on");cR.classList.remove("on");}
-  { if(cD.parentNode!==panel){panel.appendChild(cD);}if(!panel.isConnected){document.body.appendChild(panel);placeDirty=true;}
-    if(!hudObs&&window.ResizeObserver){const h=$("hud");if(h){hudObs=true;new ResizeObserver(()=>{syncPlace();}).observe(h);}}
-    if(force||placeDirty)syncPlace();
-    const sig=`${Math.floor(v.hp[0])}/${v.hp[1]}|${Math.floor(v.mp[0])}/${v.mp[1]}|${Math.round(v.st[0])}/${v.st[1]}|${Math.round(ST.hp.f*200)}|${Math.round(ST.hp.gh*200)}|${Math.round(ST.mp.f*200)}|${Math.round(ST.mp.gh*200)}|${Math.round(ST.st.f*200)}|${Math.round(ST.st.gh*200)}|${lowHp?1:0}`;
-    if(!force&&sig===lastSig)return;lastSig=sig;
-    if(cD.parentNode){const g=cD.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cD._w,cD._h);
-      const col=[["HP",ST.hp,COL.hp,lowHp,`${Math.floor(v.hp[0])}/${v.hp[1]}`],["MP",ST.mp,COL.mp,false,`${Math.floor(v.mp[0])}/${v.mp[1]}`],["ST",ST.st,stCol,false,`${Math.round(v.st[0])}/${v.st[1]}`]];
-      col.forEach((c,i)=>{const x=2+i*62;tube(g,x,3,10,36,c[1],c[2],c[3]);tubeTxt(g,x+15,15,c[0],c[4],false);});}
-    return; }
-  if(false){const g=cL.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cL._w,cL._h);
-    orb(g,30,cL._h-34,24,ST.st,stCol,t,Math.round(v.st[0]),false,false);label(g,30,cL._h-5,"ST");
-    orb(g,cL._w-48,48,44,ST.hp,COL.hp,t,Math.floor(v.hp[0]),false,lowHp);label(g,cL._w-48,cL._h-5,`HP ${Math.floor(v.hp[0])}/${v.hp[1]}`);
-    shakeEl(cL,ST.hp.shake>0||ST.st.shake>0);}
-  if(cR.classList.contains("on")){const g=cR.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cR._w,cR._h);
-    orb(g,48,48,44,ST.mp,COL.mp,t,Math.floor(v.mp[0]),false,false);label(g,48,cR._h-5,`MP ${Math.floor(v.mp[0])}/${v.mp[1]}`);shakeEl(cR,ST.mp.shake>0);}}
-function shakeEl(el,on){return;if(on&&!el._sh){el._sh=1;el.classList.remove("ob-shake");void el.offsetWidth;el.classList.add("ob-shake");setTimeout(()=>{el._sh=0;el.classList.remove("ob-shake");},320);}}
+  const lowHp=v.hp[0]<v.hp[1]*.25,stCol=v.st[0]<v.st[1]*.25?COL.stLo:COL.st;
+  reattach();
+  if(!panel.isConnected){document.body.appendChild(panel);placeDirty=true;}
+  if(!hudObs&&window.ResizeObserver){const h=$("hud");if(h){hudObs=true;new ResizeObserver(()=>{syncPlace();}).observe(h);}}
+  if(force||placeDirty){sizePanel();syncPlace();placeDirty=false;}
+  const sig=`${Math.floor(v.hp[0])}/${v.hp[1]}|${Math.floor(v.mp[0])}/${v.mp[1]}|${Math.round(v.st[0])}/${v.st[1]}|${Math.round(ST.hp.f*200)}|${Math.round(ST.hp.gh*200)}|${Math.round(ST.mp.f*200)}|${Math.round(ST.mp.gh*200)}|${Math.round(ST.st.f*200)}|${Math.round(ST.st.gh*200)}|${lowHp?1:0}`;
+  if(!force&&sig===lastSig)return;lastSig=sig;
+  const g=cD.getContext("2d");
+  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cD._w,cD._h);
+  const col=[["HP",ST.hp,COL.hp,lowHp,`${Math.floor(v.hp[0])}/${v.hp[1]}`],["MP",ST.mp,COL.mp,false,`${Math.floor(v.mp[0])}/${v.mp[1]}`],["ST",ST.st,stCol,false,`${Math.round(v.st[0])}/${v.st[1]}`]];
+  col.forEach((c,i)=>{const x=2+i*62;tube(g,x,3,10,36,c[1],c[2],c[3]);tubeTxt(g,x+15,15,c[0],c[4]);});
+}
 function setMode(m){PREF.mode=m==="bar"?"bar":"orb";savePref();try{document.body.classList.toggle("vt-orbs",PREF.mode==="orb");}catch(_){}const ln=$("hx-line");if(ln)ln.dataset.k="";syncSeg();draw(true);
   try{G&&G.toast(PREF.mode==="orb"?L("체력 표시: 시험관","Vitals display: tubes"):L("체력 표시: 바","Vitals display: bars"));}catch(_){}}
 /* 설정 '화면' 칸에 「체력 표시」 */
@@ -224,15 +181,16 @@ function apply(o){Z.spr={};if(o&&o.spr&&typeof o.spr==="object")for(const k in o
 function boot(){if(!window.__g||!__g.P||!window.Vitals||!window.__rpg||!document.body||!window.THREE){setTimeout(boot,150);return;}
   G=window.__g;R=window.__rpg;
   const st=document.createElement("style");st.id="ob-css";st.textContent=CSS;document.head.appendChild(st);
-  cL=mkCanvas("ob-c ob-l",158,108);cR=mkCanvas("ob-c ob-r",96,108);cP=mkCanvas("ob-p",84,26);cD=mkCanvas("ob-d",188,42);panel=document.createElement("div");panel.id="ob-panel";panel.className="ui-keep";document.body.append(cL,cR);
-  addEventListener("resize",()=>{for(const c of [cL,cR,cP])sizeC(c);placeDirty=true;});
+  cD=document.createElement("canvas");cD.className="ob-d";cD._w=188;cD._h=42;
+  cD.style.width=cD._w+"px";cD.style.height=cD._h+"px";
+  panel=document.createElement("div");panel.id="ob-panel";panel.className="ui-keep";
+  addEventListener("resize",()=>{placeDirty=true;});
   if(G.scene){root=new THREE.Group();root.name="orbs";G.scene.add(root);try{buildSprings();}catch(e){console.warn("[Orbs] springs",e);}}
   try{window.Balance&&Balance.caps&&!Balance.caps.orb&&(Balance.caps.orb={label:L("회복 구슬","recovery orbs"),xp:0,money:0,rep:0,st:400,free:999});}catch(_){}
   try{RPGSave.register("orbs",{collect,apply});}catch(_){}
   setInterval(()=>{wrapUI();inject();},1500);
   requestAnimationFrame(frame);console.log("[Orbs] ready");}
-/* 상태 줄이 다시 그려져도 같은 캔버스를 바로 옮겨 붙여 깜빡이지 않게 */
-function reattach(){const slot=cP&&document.querySelector("#hx-line .vt-orbslot");if(slot&&cP.parentNode!==slot){slot.innerHTML="";slot.appendChild(cP);}}
+function reattach(){if(cD&&cD.parentNode!==panel)panel.appendChild(cD);}
 window.Orbs={reattach,get mode(){return PREF.mode;},setMode,drop,drops:()=>DROPS.map(o=>({k:o.k,x:o.x,z:o.z,t:o.t})),springs:()=>SPR.map(s=>({id:s.id,n:s.n,k:s.k,x:s.x,z:s.z,ready:springReady(s)})),
   pick,draw:()=>draw(true),collect,apply,get Z(){return Z;}};
 boot();
