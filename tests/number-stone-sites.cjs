@@ -36,12 +36,14 @@ const sites=[
   ["28",[-78.2,497.3],null,[-82.64,497.1]],
   ["36",[8.8,736.8],null,[9.53,741.18]],
   ["49",[261.4,-157.4],null,[257.28,-155.75]],
+  ["58",[89.3,-433.5],null,[86.41,-435.152]],
   ["62-1",[94.1,383.9],null,[95.483,388.12]],
   ["64",[-160.2,-189.4],null,[-159.532,-185.01]],
   ["72",[44.6,10.9],null,[41.566,14.143]],
   ["74",[174,21],null,[177.945,23.039]],
   ["84",[84.2,-32.6],null,[80.881,-29.65]],
   ["85",[260.5,-571.9],null,[259.65,-565.914]],
+  ["97",[-29.8,-444.6],null,[-26.235,-441.952]],
   ["98-2",[11.3,-530.8],null,[13.095,-534.862]],
   ["104",[188.3,774.1],null,[187.844,769.683]],
   ["107-1",[408,771],null,[405.072,767.661]],
@@ -101,6 +103,8 @@ for(const [id,door,bins,edge] of sites){
 // Dressing adds surfaces outside the route graph. Also check the rails,
 // planters and brick path that pass nearest to the selected door nodes.
 const edges={
+  "58":[require("../dressing/src/z02.json").walks,"grey",163.3,-439.6],
+  "97":[require("../dressing/src/z01.json").shrubs,"euonymus",19.1,-447,true],
   "133":[require("../dressing/src/z12.json").walks,"redbrick",-90.8,775.4],
   "18":[require("../dressing/src/z13.json").fences,"balr",133.9,606.8],
   "28":[require("../dressing/src/z09.json").ground,"concrete",-77.3,500.4,true],
