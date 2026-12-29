@@ -3486,11 +3486,29 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
   const pageSize=8192,pageLength=3*pageSize;
   let vertices=0,indices=0,buildingTile,rowStart;
   const includeY=y=>{buildingTile.minY=Math.min(buildingTile.minY,y);buildingTile.maxY=Math.max(buildingTile.maxY,y);};
-  function appendPoint(x,y,z){
-    const k=vertices++,offset=k%pageSize*3;
-    if(!offset)pos.push(new Float64Array(pageLength));
+  // Each row or column has one coordinate for the whole grid. Keep its
+  // double precision for UVs and the bridge, including the two finer grids.
+  function axis(origin,step,cells){
+    const section=cells*N+1,fine=sections?.sub||0,slope=terrace?.sub||0;
+    const bank=section+(fine?cells*fine+1:0);
+    const values=new Float64Array(bank+(slope?cells*slope+1:0));
+    for(let i=0;i<section;i++)values[i]=origin+i*step;
+    for(const [offset,sub] of [[section,fine],[bank,slope]])if(sub){
+      for(let i=0;i<=cells*sub;i++){
+        const at=Math.floor(i/sub)+(i%sub)/sub;
+        values[offset+i]=origin+at*step*N;
+      }
+    }
+    return {values,section,bank};
+  }
+  const axisX=axis(X0,cwx,GNX),axisZ=axis(Z0,cwz,GNZ);
+  const AxisIndex=Math.max(axisX.values.length,axisZ.values.length)<=65536?Uint16Array:Uint32Array;
+  function appendPoint(i,y,j){
+    const k=vertices++,offset=k%pageSize;
+    if(!offset)pos.push({xz:new AxisIndex(pageSize*2),height:new Float64Array(pageSize)});
     const p=pos[pos.length-1];
-    p[offset]=x;p[offset+1]=underY(x,y,z);p[offset+2]=z;includeY(p[offset+1]);
+    p.xz[offset*2]=i;p.xz[offset*2+1]=j;
+    p.height[offset]=underY(axisX.values[i],y,axisZ.values[j]);includeY(p.height[offset]);
     return k;
   }
   function appendQuad(a,b,c,d){
@@ -3518,23 +3536,23 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
   const vtx=(i,j)=>{const g=j*PNX+i,slot=g-rowStart;let k=VM[slot];
     if(k>=0){
       // A shared vertex can be an extremum for either tile at the seam.
-      if(!(i%(tileSpan*N))||!(j%(tileSpan*N)))includeY(pos[(k/pageSize)|0][k%pageSize*3+1]);
+      if(!(i%(tileSpan*N))||!(j%(tileSpan*N)))includeY(pos[(k/pageSize)|0].height[k%pageSize]);
       return k;
     }
-    k=VM[slot]=appendPoint(X0+i*cwx,PH[g],Z0+j*cwz);
+    k=VM[slot]=appendPoint(i,PH[g],j);
     // 칸 변 위 꼭짓점이고 옆 칸이 원래 땅이면 가장자리(법선을 원래 땅에 맞춤)
     const ca=i%N===0?i/N-1:Math.floor(i/N),cb=Math.floor(i/N),za=j%N===0?j/N-1:Math.floor(j/N),zb=Math.floor(j/N);let edge=false;for(let cz=za;cz<=zb;cz++)for(let cx=ca;cx<=cb;cx++)if(!cellOn(cx,cz))edge=true;if(edge)bnd.push(g,k);return k;};
   // Many small grade samples are coplanar. Emit a single pair of triangles
   // for each such block, retaining all vertices at non-planar banks and joins.
   const vertexIds=new Int32Array((Math.max(sections?.sub||0,terrace?.sub||0)+1)**2);
-  function emitGradedCell(cx,cz,sub,levels,origin,stride){
+  function emitGradedCell(cx,cz,sub,levels,origin,stride,grid){
+    const left=axisX[grid]+cx*sub,back=axisZ[grid]+cz*sub;
     vertexIds.fill(-1,0,(sub+1)*(sub+1));
     const h=(u,v)=>levels[origin+v*stride+u];
     function vertex(u,v){
       const k=v*(sub+1)+u;
       if(vertexIds[k]>=0)return vertexIds[k];
-      const x=X0+(cx+u/sub)*SMS.cwx*PN,z=Z0+(cz+v/sub)*SMS.cwz*PN;
-      return vertexIds[k]=appendPoint(x,h(u,v),z);
+      return vertexIds[k]=appendPoint(left+u,h(u,v),back+v);
     }
     function block(u,v,size){
       const a=h(u,v),b=h(u,v+size),c=h(u+size,v+size),d=h(u+size,v);
@@ -3572,10 +3590,10 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     buildingTile=tile;
     tile.left=Math.min(tile.left,cx);tile.right=Math.max(tile.right,cx);tile.front=cz;
     const graded=sections?.tiles[cz*GNX+cx],start=indices;
-    if(graded?.changed)emitGradedCell(cx,cz,sections.sub,graded.levels,0,sections.sub+1);
+    if(graded?.changed)emitGradedCell(cx,cz,sections.sub,graded.levels,0,sections.sub+1,"section");
     else if(terrace&&cx>=terrace.i0&&cx<terrace.i1&&cz>=terrace.j0&&cz<terrace.j1){
       const t=terrace,origin=((cz-t.j0)*(t.cols+1)+cx-t.i0)*t.sub;
-      emitGradedCell(cx,cz,t.sub,t.levels,origin,t.cols+1);
+      emitGradedCell(cx,cz,t.sub,t.levels,origin,t.cols+1,"bank");
     }else for(let j=0;j<N;j++)for(let i=0;i<N;i++){const I=cx*N+i,J=cz*N+j;const a=vtx(I,J),b=vtx(I,J+1),c=vtx(I+1,J+1),d=vtx(I+1,J);appendQuad(a,b,c,d);}
     // Graded and terraced cells emit variable triangle counts. Adjacent cells in a
     // tile can share a contiguous range in the original row-major triangle stream.
@@ -3587,11 +3605,11 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
   const pg=new T.BufferGeometry(),positions=new Float32Array(vertices*3),uvs=new Float32Array(vertices*2);
   for(let base=0;base<vertices;base+=pageSize){
     yield;
-    const page=pos[base/pageSize],size=Math.min(pageSize,vertices-base);
-    positions.set(page.subarray(0,size*3),base*3);
+    const {xz,height}=pos[base/pageSize],size=Math.min(pageSize,vertices-base);
     for(let i=0;i<size;i++){
-      uvs[(base+i)*2]=(page[i*3]-X0)/(X1-X0);
-      uvs[(base+i)*2+1]=1-(page[i*3+2]-Z0)/(Z1-Z0);
+      const x=axisX.values[xz[i*2]],z=axisZ.values[xz[i*2+1]],k=base+i;
+      positions[k*3]=x;positions[k*3+1]=height[i];positions[k*3+2]=z;
+      uvs[k*2]=(x-X0)/(X1-X0);uvs[k*2+1]=1-(z-Z0)/(Z1-Z0);
     }
     pos[base/pageSize]=null;
   }

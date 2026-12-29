@@ -20,10 +20,40 @@ const part=source.slice(begin,end);
   assert.equal(pages[1].data.BYTES_PER_ELEMENT,2);
   assert.deepEqual(Array.from(pages[1].data.slice(0,4),v=>v+pages[1].base),[99999,100005,100007,100006]);
 }
+// A wider map must not wrap a column number at 65536. Keep the finer
+// coordinates in the same evaluation order as a graded tile at the seam.
+{
+  const fn=part.slice(part.indexOf("  function axis("),part.indexOf("  function appendQuad("));
+  const sample=Function("GNX","const GNZ=3,N=3,sections={sub:9},terrace={sub:24},"+
+    "X0=-1124.7,Z0=-750.2,cwx=1.39,cwz=1.22,underY=(x,y,z)=>x+y+z,"+
+    "pageSize=2,pos=[],includeY=()=>{};let vertices=0;"+fn+
+    "appendPoint(axisX.bank+24*GNX-5,7,axisZ.section+9);return [axisX,axisZ,pos[0]];");
+  for(const n of [12,2000]){
+    const [x,z,p]=sample(n);
+    assert.equal(p.xz.BYTES_PER_ELEMENT,n===12?2:4);
+    const X=-1124.7+(n-1+19/24)*1.39*3,Z=-750.2+1.22*3;
+    assert.equal(x.values[p.xz[0]],X);
+    assert.equal(z.values[p.xz[1]],Z);
+    assert.equal(p.height[0],X+7+Z);
+  }
+}
 const watched=[];
-let stripSlots=0;
+let measured=0,stripSlots=0;
 let normalReads=0,peakNormals=0,checked=0;
 function watch(entries){
+  if("beforePositions" in entries){
+    const {beforePositions,points,axes}=entries;
+    for(const a of axes)watched.push(["axis",new WeakRef(a.values)]);
+    if(points>=60000){
+      measured++;
+      const size=v=>ArrayBuffer.isView(v)?v.byteLength:
+        v&&typeof v==="object"?Object.values(v).reduce((n,a)=>n+size(a),0):0;
+      const bytes=size(beforePositions)+size(axes);
+      console.log("terrain temporary coordinates",bytes,"bytes for",points,"points");
+      assert(bytes<=16*points,"repeated full xyz triples in terrain work pages");
+    }
+    return;
+  }
   if("beforeIndex" in entries){
     checked++;
     const {pages,count}=entries;
@@ -47,7 +77,9 @@ function watch(entries){
     watched.push([name,new WeakRef(array)]);
   }
 }
-const tracked=part.replace("pg.setIndex(","watch({beforeIndex:pos,pages:idx,count:indices});pg.setIndex(").replace("const nAt=(x,z,o)=>{","const nAt=(x,z,o)=>{readNormal();").replace("SMS.stats.meshVerts=","watch({VM,pos,idx,bnd,uvs:uvs===pg.attributes.uv.array?null:uvs});SMS.stats.meshVerts=");
+const tracked=part.replace("const pg=new T.BufferGeometry(),positions=",
+  'watch({beforePositions:pos,points:vertices,axes:typeof axisX==="undefined"?[]:[axisX,axisZ]});const pg=new T.BufferGeometry(),positions=')
+  .replace("pg.setIndex(","watch({beforeIndex:pos,pages:idx,count:indices});pg.setIndex(").replace("const nAt=(x,z,o)=>{","const nAt=(x,z,o)=>{readNormal();").replace("SMS.stats.meshVerts=","watch({VM,pos,idx,bnd,uvs:uvs===pg.attributes.uv.array?null:uvs});SMS.stats.meshVerts=");
 const build=Function("T","G","gm","GP","SMS","API","PN","PNX","PH","PCELL","watch","readNormal","Int32Array",
   "return (function*(){\n"+
   "const X0=0,Z0=0,X1=GP.widthSegments,Z1=GP.heightSegments,clock=()=>0;\n"+
@@ -142,6 +174,7 @@ function cast({gm,top,nx,nz,n}){
   const scenes=[map(3,4,2),map(19,57,4),map(87,87,3),map(65,34,3,true)];
   mixed();
   assert.equal(checked,scenes.length+1);
+  assert(measured>0,"no large position pages checked");
   // A just-compiled function may keep a context alive for another turn.
   for(let i=0;i<20;i++){
     await new Promise(setImmediate);
