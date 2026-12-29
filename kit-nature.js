@@ -76,7 +76,9 @@ class Group{
   hedge(sp,x,y,z,yaw,len,h,w,o={}){if(this.cut&8&&Survey.cut(8,x,z))return;if(sp==="euonymus"&&h32(Math.floor(x/120),Math.floor(z/120),51)%5<2)sp="privet";/* 사철나무 울타리 다섯에 둘은 겨울에 잎 지는 쥐똥나무로(추정) */const t=o.t??at(x,z,1),u=at(z,x,2);const turn=u*97%1<.5;this.items.push({sp,x,y,z,len,h,w,yaw:yaw+(turn?Math.PI:0),t,u,pitch:(turn?-1:1)*(o.pitch||0),far:(o.far||Q.shrub)*FK,k:null});this.paint(this.items.length-1);}
   put(fam,id,x,y,z,o){return (fam==="green"?this.g:this.n).put(id,x,y,z,o);}
   rock(x,y,z,size,o={}){if(this.cut&64&&Survey.cut(64,x,z))return;const t=at(x,z,5),[id,s]=rockFor(size,o.kind,t),f=o.flat||1;this.n.put(id,x,y,z,{yaw:o.yaw??t*6.283,s:[s,s*f,s],age:o.age??.25+.5*at(z,x,6),tilt:o.tilt,far:(o.far||Math.min(600,Math.max(70,size*230)))*FK});}
-  paint(i){const p=this.items[i],[id,c]=p.b?look(p.sp,season,p.t,p.u):hedgeLook(p.sp,season,p.t,p.u,p.h),N=SIZE[id],o={c,age:.3,far:p.far};
+  paint(i){const p=this.items[i],[id,c]=p.b?look(p.sp,season,p.t,p.u):hedgeLook(p.sp,season,p.t,p.u,p.h);
+    if(p.k!=null&&Kit.families?.green?.tintIfSame?.(this.g.ids?.[p.k],id,c))return;
+    const N=SIZE[id],o={c,age:.3,far:p.far};
     if(p.b){o.yaw=p.yaw;o.s=[p.w/N[0],p.h/N[1],p.d/N[2]];}
     else{o.s=[p.len*1.02/N[0],p.h/N[1],p.w/N[2]];if(p.pitch){const a=p.yaw/2,b=p.pitch/2;o.q=qm([0,Math.sin(a),0,Math.cos(a)],[0,0,Math.sin(b),Math.cos(b)]);}else o.yaw=p.yaw;}
     if(p.k==null)p.k=this.g.put(id,p.x,p.y,p.z,o);else this.g.set(p.k,p.x,p.y,p.z,o,id);}

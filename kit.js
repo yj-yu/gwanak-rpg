@@ -352,6 +352,13 @@ class Family{
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,start,TW,y-start+1,gl.RGBA,gl.FLOAT,this.rows,start*TW*4);
     }
   }
+  // Fixed plants keep their position and scale when only the tint changes.
+  tintIfSame(i,id,color){
+    if(i==null||i<0||i>=this.n||this.idx.get(id)!==this.part[i])return false;
+    const j=i*F+11,c=color??0xffffff;
+    if(this.rows[j]!==c){this.rows[j]=c;this.dirty.push(i);}
+    return true;
+  }
   write(i,k,x,y,z,o){
     const p=this.parts[k],R=this.rows,a=i*F;let q=o.q;
     if(!q&&o.m){o.m.decompose(_v,_q,_v2);q=[_q.x,_q.y,_q.z,_q.w];x=_v.x;y=_v.y;z=_v.z;if(o.s==null&&!o.size)o={...o,s:[_v2.x,_v2.y,_v2.z]};}
