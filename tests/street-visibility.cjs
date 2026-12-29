@@ -70,4 +70,27 @@ for(const lod of [false,true])for(const colors of [false,true]){
   for(let i=0;i<120;i++)move((i*89)%481-240,i%4===0);
   camera.position.set(0,0,0);
 }
+// KitYard replaces both meshes in one flip. Distance changes elsewhere
+// should not wake the retired arrays or re-enable their scene traversal.
+for(const lod of [false,true]){
+  const L=layer("replaced"+lod,geo,mat,{far:72,colors:true,...(lod?{near:24,farGeo:geo,farMat:mat}:{})});
+  for(const x of [0,48,96])add(L,x,0,0,0,1,0x123456+x);
+  camera.position.set(0,0,0);mountLayer(root,L,camera);compact();
+  const all=[L.mesh,L.farMesh].filter(Boolean);
+  const versions=()=>all.map(im=>[im.instanceMatrix.version,im.instanceColor.version]);
+  const before=versions(),refs=all.map(track);
+  for(const im of all){im.visible=false;im.layers.mask=0;im.castShadow=false;}
+  camera.position.set(48,0,0);compact();
+  assert(all.every(im=>!im.visible),"the replaced mesh must stay hidden");
+  assert.deepEqual(versions(),before);
+  wakes=0;compactLayer(L,camera);assert.equal(wakes,0);
+  if(lod){
+    L.farMesh.layers.mask=1;
+    camera.position.set(96,0,0);compact();
+    compare(L.farMesh,refs[1],[L.items[1]]);
+  }
+  L.mesh.layers.mask=1;camera.position.set(32,0,0);compact();
+  compare(L.mesh,refs[0],lod?[L.items[1]]:L.items);
+  if(lod)compare(L.farMesh,refs[1],[L.items[0],L.items[2]]);
+}
 console.log({stable,uploads,unnecessary});assert(stable>0);assert.equal(unnecessary,0);

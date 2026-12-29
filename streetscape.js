@@ -124,6 +124,8 @@ function add(L,x,y,z,ry,s,c,sy){_Q.setFromAxisAngle(UP,ry||0);_S.set(s||1,sy||s|
 // 0은 범위 밖, 1은 가까운 모양, 2는 먼 모양이다. 각 목록은 바뀐 첫 자리부터 쓴다.
 function compactLayer(L,camera){
   const im=L.mesh,far=L.farMesh,reach=far?L.near:L.far,near2=reach*reach,far2=L.far*L.far;
+  // KitYard가 두 모양을 모두 교체한 뒤에는 이동해도 이전 소품을 깨우지 않는다.
+  if(im.layers.mask===0&&(!far||far.layers.mask===0))return;
   const shown=L.shown??=new Uint8Array(L.items.length);
   let n=0,m=0,dirty=0,mat,colors,farMat,farColors;
   for(let i=0;i<L.items.length;i++){
