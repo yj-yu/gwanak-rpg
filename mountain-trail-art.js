@@ -86,11 +86,13 @@
     const inCampus=(x,z)=>x>=bounds[0]&&x<=bounds[2]&&z>=bounds[1]&&z<=bounds[3];
     const ground=g.hAt,roadMaterials=window.Roads?.surfaceMaterials;
     const soilMap=window.NatureKit?.trailSoilTexture?.(g.renderer)||"terrain/trail-ground.jpg";
+    // Share only the texture. Solid steps still write depth and use their own fade.
+    const soil=material(g,soilMap,0xeee5d8,true);
+    const granite=material(g,"terrain/trail-bedrock.jpg",0xfff7e9,true);
     const mat={
-      soil:material(g,soilMap,0xeee5d8,true),
-      granite:material(g,"terrain/trail-bedrock.jpg",0xfff7e9,true),
-      stone:material(g,"terrain/trail-bedrock.jpg",0xe1d5c1,false,true),
-      gravel:material(g,soilMap,0xcac3b5,true),
+      soil,granite,
+      stone:material(g,granite.map,0xe1d5c1,false,true),
+      gravel:material(g,soil.map,0xcac3b5,true),
       asphalt:roadMaterials?.asphalt||material(g,"tex/asphalt.jpg",0xc3c3bf),
       paving:roadMaterials?.paving||material(g,"tex/paver.jpg",0xd0c7b6),
       plank:material(g,"terrain/trail-planks.jpg",0xffe2bc,false,true),
