@@ -134,6 +134,18 @@ assert.deepEqual([ordinary.x,ordinary.z],[6.6,12.6]);
 const marker={x:5,z:8,nx:0,nz:-1};
 const [library]=place(G,()=>true,{BuildingGeometry:{libraryApron:()=>({marker})}});
 assert.deepEqual([library.x,library.z],[5,8]);
+// Check the drawn plinth, not just its placement transform. The steepest
+// measured corner at 104-1 is 16 cm below the old foot. The 75-1 slab
+// is 28 cm deep and the transform already sits 4 cm below the surface.
+const shape=Function("T",src.slice(src.indexOf("const M4=new T.Matrix4()"),src.indexOf("const xf="))+
+  src.slice(end,src.indexOf("const stoneIM="))+"return SGEO;")(require("../three.min.js"));
+const p=shape.attributes.position;
+let bottom=Infinity,rim=-Infinity;
+for(let i=0;i<p.count;i++)if(Math.abs(p.getX(i))>.49){
+  bottom=Math.min(bottom,p.getY(i));rim=Math.max(rim,p.getY(i));
+}
+assert(Math.abs(rim-.12)<1e-6,"flat ground must expose the same width and height");
+assert(bottom<-.16&&bottom>-.24,"support the downhill corners without piercing the cafeteria slab");
 console.log("PASS number stones",checks.length,"sites with occupied alternatives");
 
 async function map(low){
@@ -182,6 +194,15 @@ async function map(low){
       lo=Math.min(lo,gap);hi=Math.max(hi,gap);samples++;
     }
   }
+  let hillside=0;
+  for(const [id,door] of [["56",[30.2,449.2]],["104-1",[211.1,802.9]],["107-3",[403.1,847.7]],["82",[245.9,-13.1]]]){
+    const {x,z,ry}=first(id,door),c=Math.cos(ry),s=Math.sin(ry),foot=R.surfaceH(x,z)-.04+bottom;
+    for(let u=-.5;u<=.5;u+=.125)for(let v=-.25;v<=.25;v+=.125){
+      assert(foot<=R.surfaceH(x+c*u+s*v,z-s*u+c*v),id+" above slope");
+      hillside++;
+    }
+  }
+  console.log("PASS hillside",hillside);
   console.log("PASS",low?"low":"high",samples,"points",lo,hi);
 }
 if(process.argv.includes("--map"))map(!process.argv.includes("--high"))

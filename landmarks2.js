@@ -163,7 +163,9 @@ const stoneSites={
   const offsets=mark?[[0,0],[0,-1.6],[1,0]]:stoneSites[b.dong]||[[2.6,3.6],[2.6,-3.6],[3.4,5],[3.4,-5],[1.8,2.8],[1.8,-2.8]];
   for(const [f,s,angle] of offsets){const x=d[0]+nx*f+nz*s,z=d[1]+nz*f-nx*s;if(!clear(x,z,0.9,{pad:0.4,lm:4}))continue;const k=numSlot(b.dong);if(k<0)break;
     stones.push({x,z,ry:angle??Math.atan2(nx,nz),k,dong:b.dong});use(x,z,0.9);break;}}}
-const SGEO=(()=>{const l=[box("#9d978c",0,0.06,0,1.0,0.12,0.5),box("#b3ada2",0,0.45,0,0.82,0.7,0.32),box("#a29c91",0,0.82,0,0.86,0.05,0.36)];return merge(l);})();
+// Extend just the underside into sloping ground. Same rim, body, label and
+// triangle count. Including the 4 cm inset this fits the 28 cm cafeteria deck.
+const SGEO=(()=>{const l=[box("#9d978c",0,-0.03,0,1.0,0.30,0.5),box("#b3ada2",0,0.45,0,0.82,0.7,0.32),box("#a29c91",0,0.82,0,0.86,0.05,0.36)];return merge(l);})();
 const stoneIM=new T.InstancedMesh(SGEO,MAT,Math.max(1,stones.length));stoneIM.count=stones.length;stoneIM.castShadow=true;stoneIM.receiveShadow=true;
 const NGEO=new T.PlaneGeometry(0.62,0.3);NGEO.translate(0,0.46,0.162);
 const NTEX=srgb(new T.CanvasTexture(NC));const NMAT=new T.MeshLambertMaterial({map:NTEX});
