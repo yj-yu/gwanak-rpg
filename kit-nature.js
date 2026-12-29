@@ -171,14 +171,32 @@ function* ground(){let n=0;const D=G.D;
   try{for(const s of window.Landmarks?._dbg?.LMS||[])for(const [i,c] of (s.cull||[]).entries())if(c?.P){const lawn=s.id==="chongjang"&&!i;area(c.P,lawn?2:0);if(lawn)LIFT.push([box(c.P),c.P,.07]);}/* 총장잔디는 땅보다 7cm 높게 덮은 잔디라 풀도 그만큼 올린다 */}catch(e){}
   for(const P of R.extraAprons||[])area(P,0);
   for(const P of window.__kitBlock||[])area(P,0);}
-let FORD=null;const LIFT=[],lift=(x,z)=>{for(const [q,P,h] of LIFT)if(x>q[0]&&x<q[2]&&z>q[1]&&z<q[3]&&pip(x,z,P))return h;return 0;},SH=new Map(),WET=new Set(),wk=(x,z)=>Math.floor(x)*131072+Math.floor(z);
+let FORD=null;const LIFT=[],lift=(x,z)=>{for(const [q,P,h] of LIFT)if(x>q[0]&&x<q[2]&&z>q[1]&&z<q[3]&&pip(x,z,P))return h;return 0;},SH=new Map(),WET=new Map(),wk=(x,z)=>Math.floor(x)*131072+Math.floor(z);
+// A trail only touches a small part of the map. One bit per covered metre,
+// with separate 32 x 32 tiles for the parts we actually visit.
+const wetTile=(x,z)=>hk(Math.floor(x/32),Math.floor(z/32));
+let wetCount=0;
+function markWet(x,z){
+  const k=wetTile(x,z);
+  let t=WET.get(k);
+  if(!t){t=new Uint32Array(32);WET.set(k,t);}
+  const row=Math.floor(x)&31,bit=1<<(Math.floor(z)&31);
+  if(!(t[row]&bit)){t[row]|=bit;wetCount++;}
+}
+function isWet(x,z){
+  const t=WET.get(wetTile(x,z));
+  return !!(t&&(t[Math.floor(x)&31]&(1<<(Math.floor(z)&31))));
+}
 function ford(a,b,c,d,w){const ux=b[0]-a[0],uz=b[1]-a[1],vx=d[0]-c[0],vz=d[1]-c[1],q=ux*vz-uz*vx;if(Math.abs(q)<1e-6)return;const t=((c[0]-a[0])*vz-(c[1]-a[1])*vx)/q,s=((c[0]-a[0])*uz-(c[1]-a[1])*ux)/q;if(t<0||t>1||s<0||s>1)return;
   const L=Math.hypot(vx,vz),tx=vx/L,tz=vz/L,x=a[0]+ux*t,z=a[1]+uz*t,m=Math.ceil(w/.62),y=Math.max(gy(x-tx*w,z-tz*w),gy(x+tx*w,z+tz*w),gy(x,z)+.04);for(let i=-m;i<=m;i++){const r=dice(Math.round(x*4),Math.round(z*4),i+70),X=x+tx*i*.62-tz*(r()-.5)*.16,Z=z+tz*i*.62+tx*(r()-.5)*.16;FORD.put("nature",r()<.5?"step-a":"step-b",X,Math.max(gy(X,Z),y-.10)+.02,Z,{yaw:Math.atan2(-tz,tx)+Math.PI/2+(r()-.5)*.5,s:.9+.3*r(),far:90*FK});}}
 // 길 흙과 물 메시(trails.js, garden.js)가 덮은 1m 칸에는 심지 않는다
 function* soak(o){const P=o.geometry.attributes.position,I=o.geometry.index,n=I?I.count:P.count,a=[0,0,0],b=[0,0,0];o.updateWorldMatrix(true,false);const e=o.matrixWorld.elements,at0=(i,q)=>{const x=P.getX(i),y=P.getY(i),z=P.getZ(i);q[0]=e[0]*x+e[4]*y+e[8]*z+e[12];q[1]=e[2]*x+e[6]*y+e[10]*z+e[14];};let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;const c=[0,0];
   for(let i=0;i+2<n;i+=3){at0(I?I.getX(i):i,a);at0(I?I.getX(i+1):i+1,b);at0(I?I.getX(i+2):i+2,c);const m=Math.min(12,Math.ceil(Math.max(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(c[0]-b[0],c[1]-b[1]),Math.hypot(a[0]-c[0],a[1]-c[1]))/.7)||1);
-    for(let u=0;u<=m;u++)for(let v=0;v<=m-u;v++){const w=m-u-v;WET.add(wk((a[0]*u+b[0]*v+c[0]*w)/m,(a[1]*u+b[1]*v+c[1]*w)/m));}for(const q of [a,b,c]){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}if(i%360===0)yield;}
-  stale(x0,z0,x1,z1);ST.wet=WET.size;}
+    for(let u=0;u<=m;u++)for(let v=0;v<=m-u;v++){const w=m-u-v;markWet((a[0]*u+b[0]*v+c[0]*w)/m,(a[1]*u+b[1]*v+c[1]*w)/m);}
+    x0=Math.min(x0,a[0],b[0],c[0]);x1=Math.max(x1,a[0],b[0],c[0]);
+    z0=Math.min(z0,a[1],b[1],c[1]);z1=Math.max(z1,a[1],b[1],c[1]);
+    if(i%360===0)yield;}
+  stale(x0,z0,x1,z1);ST.wet=wetCount;}
 // 나무 줄기 자리(1m 칸). 큰 바위와 쓰러진 나무가 나무에 박히지 않게 비켜 놓는다
 const TRUNK=new Set(),TV=new WeakMap();
 function* trunks(o){
@@ -202,7 +220,7 @@ function zone(x,z,pad){
   let l;if(inMap(x,z)){if(R.blocked(x,z,pad>.6?1:0))return 0;}else{const c=window.MountainTerrain?.landCover?.(x,z);if(c!==10&&c!==20)return 0;}
   if(l=near(PH,x,z))for(const [a,b,w] of l)if(segd(x,z,a,b,w+pad)<w+pad)return 0;
   if(l=near(SH,x,z))for(const [a,b,w] of l)if(segd(x,z,a,b,w+pad*.5)<w+pad*.5)return 0;
-  if(WET.size&&WET.has(wk(x,z)))return 0;
+  if(wetCount&&isWet(x,z))return 0;
   const g=areaAt(x,z);if(g<0)return 0;
   if(!inMap(x,z))return 1;const F=window.Forest?.densAt;if(!F)return g||3;if(F(x,z)>.45)return 1;if(g)return g;
   // 숲속 길과 개울 둘레는 forest.js 가 나무를 비워 둔 곳이라 숲 값이 낮다. 둘레가 숲이면 숲 바닥으로 본다
