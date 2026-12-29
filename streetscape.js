@@ -452,7 +452,8 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   // 정문 광장, 운동장, 랜드마크 광장은 그 모듈이 옛 InstancedMesh 의 행렬을 지워 비운다. 부품 상자 인스턴스에는 그 치우기가 닿지 않아 처음부터 놓지 않는다
   const PADS=(window.SportsPads?.pads||[]).filter(p=>p.P).map(p=>{const X=p.P.map(q=>q[0]),Z=p.P.map(q=>q[1]);return {P:p.P,b:[Math.min(...X),Math.min(...Z),Math.max(...X),Math.max(...Z)]};});
   const shut=(x,z)=>!!window.GatePlaza?.onPaving?.(x,z,.2)||PADS.some(p=>x>p.b[0]&&x<p.b[2]&&z>p.b[1]&&z<p.b[3]&&pip(x,z,p.P))||window.Landmarks?.plazaFloor?.(x,z)!=null;
-  const lampOK=(x,z)=>inside(x,z)&&!shut(x,z)&&!R.animalStair?.contains(x,z,.60)&&!G.buildingAt(x,z,0.6)&&!R.isRoad(x,z)&&!R.isCrosswalk(x,z)&&!(flags(x,z)&16)&&!busy(x,z,1.2,1|2|4)&&!inWater(x,z)&&!nearCW(x,z,2.5);
+  // The 917 garage apron has its own driving surface outside the road mask.
+  const lampOK=(x,z)=>inside(x,z)&&!shut(x,z)&&window.Parking917?.surface(x,z)==null&&!R.animalStair?.contains(x,z,.60)&&!G.buildingAt(x,z,0.6)&&!R.isRoad(x,z)&&!R.isCrosswalk(x,z)&&!(flags(x,z)&16)&&!busy(x,z,1.2,1|2|4)&&!inWater(x,z)&&!nearCW(x,z,2.5);
   const covered=new Map();// 사슬 id → 인도가 있는 s 구간들
   for(const Rn of RUNS){const P=Rn.pts;if(!P||P.length<2)continue;const cid=Rn.c.id;(covered.get(cid)||covered.set(cid,[]).get(cid)).push([P[0].s,P[P.length-1].s]);
     const major=P.filter(q=>q.major).length>P.length/2,SP=major?30:26,ph=Rn.side>0?0:SP/2;
