@@ -45,10 +45,16 @@ async function run(){
   assert.equal(decodes,1);assert.equal(back.U.uKitD.value.image.data[0],83);
   back.U.uKitD.value.onUpdate();
   for(const ref of refs)ref.v=null;
+  let staleDeletes=0;
+  outside.addEventListener("dispose",()=>staleDeletes++);
   r.domElement.dispatchEvent(new Event("webglcontextrestored"));await tick();
+  assert.equal(staleDeletes,0,"cannot delete a handle from the lost context");
   assert.equal(decodes,2);assert.equal(U.uKitD.value.image.data[0],83);
   assert.equal(back.U.uKitD.value.image.data,null);
+  let currentDeletes=0;
+  U.uKitD.value.addEventListener("dispose",()=>currentDeletes++);
   back.dispose();econ.dispose();await quality("low");
+  assert.equal(currentDeletes,1,"live contexts must still free their texture");
   assert.equal(U.uKitD.value,blank);assert.equal(k.stats().detail,false);
   for(const ref of refs)ref.v=null;
   fail=true;await quality("high");

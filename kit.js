@@ -556,7 +556,8 @@ async function loadDetail(r=WORLD.r){
   if(!entry){
     entry={};details.set(r,entry);
     r.domElement?.addEventListener?.("webglcontextrestored",()=>{
-      entry.t?.dispose();entry.t=null;loadDetail(r);
+      // 이전 문맥의 자원은 이미 해제되었다. 복구된 문맥에 그 핸들을 지우라고 보내지 않는다.
+      entry.t=null;loadDetail(r);
     });
   }
   entry.waiting=true;
