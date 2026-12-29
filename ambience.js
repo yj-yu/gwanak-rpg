@@ -25,13 +25,16 @@ function rainSync(){if(!WX.seen&&document.body)WX.rain=document.body.classList.c
 function pickExt(){try{const a=document.createElement("audio");if(a.canPlayType('audio/ogg; codecs="opus"'))return ".ogg";}catch(e){}return ".mp3";}
 function season(g){const s=document.body&&document.body.dataset.season;if(s)return s;
   try{const m=new Date(2026,2,2+g.dayIdx()).getMonth()+1;return m>=3&&m<=5?"spring":m<=8?"summer":m<=11?"autumn":"winter";}catch(e){return "spring";}}
-function load(id,A){const o=L[id];if(o.loading||o.src)return;o.loading=true;ext=ext||pickExt();
+function decode(id,o,A){ext=ext||pickExt();
   const file=o.encoded?Promise.resolve(o.encoded):fetch(DIR+id+ext).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer();});
-  file.then(b=>new Promise((ok,no)=>{
+  return file.then(b=>new Promise((ok,no)=>{
       // 디코더는 받은 메모리를 가져간다. 작은 원본을 남겨야 오프라인에서도 다시 들린다.
       if(window.__lean)o.encoded=b;
       const p=A.ctx.decodeAudioData(o.encoded?b.slice(0):b,ok,no);if(p&&p.then)p.then(ok,no);
-    }))
+    }));
+}
+function load(id,A){const o=L[id];if(o.loading||o.src)return;o.loading=true;
+  decode(id,o,A)
     .then(buf=>{const ctx=A.ctx,bus=A.bus&&(A.bus[o.bus||"amb"]||A.bus.amb);if(!bus){o.loading=false;return;}
       const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;
       const g=ctx.createGain();g.gain.value=0;let tail=g;
@@ -59,10 +62,14 @@ function nearWater(g,P){
    반복 겹이 아니라 한 번씩 나는 소리라 귀에 덜 질린다. 한 번 울 때 2~4번, 매번 높낮이와 좌우 자리를 조금씩 바꾼다. 무리 소리(crows)는 높은 곳에서 드물게.
    파일 crow(0.55초, 3KB), crows(9초, 43KB). 처음 울 차례가 올 때 받는다. */
 const CALL={crow:{},crows:{},woodpecker:{},magpie:{}};let callT=25+Math.random()*30,callN=0,crowK=0;
-function loadOne(id,A){const o=CALL[id];if(o.buf||o.loading||o.dead)return;o.loading=true;ext=ext||pickExt();
-  fetch(DIR+id+ext).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer();})
-    .then(b=>new Promise((ok,no)=>{const p=A.ctx.decodeAudioData(b,ok,no);if(p&&p.then)p.then(ok,no);}))
-    .then(buf=>{o.buf=buf;o.loading=false;}).catch(()=>{o.loading=false;o.failed=(o.failed||0)+1;if(o.failed>=3)o.dead=true;});}
+function loadOne(id,A){const o=CALL[id];if(o.buf||o.loading||o.dead)return;o.loading=true;
+  decode(id,o,A).then(buf=>{o.buf=buf;o.loading=false;o.failed=0;})
+    .catch(()=>{o.encoded=null;o.loading=false;o.failed=(o.failed||0)+1;if(o.failed>=3)o.dead=true;});}
+// 이미 예약한 소리는 재생 노드가 끝까지 보관한다. 다음 울음용 사본만 놓는다.
+function restCall(o,k,t){
+  if(k>.05||!o.buf)o.quiet=null;
+  else if(t-(o.quiet??=t)>30)o.buf=o.quiet=null;
+}
 function playOne(A,buf,at,vol,pan,rate){const ctx=A.ctx,bus=A.bus&&A.bus.amb;if(!bus||!buf)return;
   const s=ctx.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;const g=ctx.createGain();g.gain.value=vol;let tail=g;
   if(ctx.createStereoPanner){const pn=ctx.createStereoPanner();pn.pan.value=pan;g.connect(pn);tail=pn;}
@@ -171,18 +178,25 @@ function tick(now){requestAnimationFrame(tick);
       if(o.pan)o.pan.pan.setTargetAtTime(id==="stream"||id==="cafeteria"?0:Math.sin(now/9000+id.length)*0.25,t,2);}}
   // 까마귀: 낮, 바깥, 큰비 아닐 때. 산으로 오를수록(해발 60m 위부터) 자주
   crowK=on&&!P.inside&&!WX.heavy&&dayK>0.5?clamp(clamp((hA-60)/120,0,1)+(winter?0.35:0),0,1):0;
-  if(crowK>0.05){if(!CALL.crow.buf)loadOne("crow",A);callT-=0.5;
-    if(callT<=0){crowCall(A,crowK*(P.riding?0.5:1));callT=(35+Math.random()*50)/Math.max(0.35,crowK);}}
+  const strength=crowK*(P.riding?0.5:1),flock=strength>0.7;
+  if(crowK>0.05){if(!CALL.crow.buf)loadOne("crow",A);
+    if(flock&&CALL.crows.encoded&&!CALL.crows.buf)loadOne("crows",A);
+    if(callT>0)callT-=0.5;
+    if(callT<=0&&!CALL.crow.loading&&!(flock&&CALL.crows.loading)){crowCall(A,strength);callT=(35+Math.random()*50)/Math.max(0.35,crowK);}}
   // 딱따구리: 산 숲(해발 50m 위, 220m 위에서 가장 잦음) 낮 7~17시, 비 없고 바깥. 늦겨울~봄에 잦다(겨울은 2월 무렵 드러밍이 시작되는 것을 반쯤 반영)
   const wpSe=se==="spring"?1:se==="winter"?0.55:se==="autumn"?0.4:0.35;
   wpK=on&&!P.inside&&!WX.rain&&h>=7&&h<17?clamp((hA-50)/170,0,1)*wpSe:0;
-  if(wpK>0.05){if(!CALL.woodpecker.buf)loadOne("woodpecker",A);wpT-=0.5;
-    if(wpT<=0){if(!P.riding)wpPlay(A,wpK);wpT=(60+Math.random()*80)/Math.max(0.3,wpK);}}
+  if(wpK>0.05){if(!CALL.woodpecker.buf)loadOne("woodpecker",A);if(wpT>0)wpT-=0.5;
+    if(wpT<=0&&!CALL.woodpecker.loading){if(!P.riding)wpPlay(A,wpK);wpT=(60+Math.random()*80)/Math.max(0.3,wpK);}}
   // 까치: 캠퍼스 평지와 낮은 비탈(해발 110m 아래, 오를수록 줄어듦) 낮 6:30~18시, 바깥, 큰비 아닐 때. 둥지 철인 겨울에 가장 잦다
   const mpSe=winter?1:se==="spring"?0.85:se==="autumn"?0.7:0.5;
   mpK=on&&!P.inside&&!WX.heavy&&h>=6.5&&h<18?clamp(1-(hA-50)/60,0,1)*mpSe*(WX.rain?0.4:1):0;
-  if(mpK>0.05){if(!CALL.magpie.buf)loadOne("magpie",A);mpT-=0.5;
-    if(mpT<=0){mpPlay(A,mpK*(P.riding?0.6:1));mpT=(40+Math.random()*55)/Math.max(0.35,mpK);}}
+  if(mpK>0.05){if(!CALL.magpie.buf)loadOne("magpie",A);if(mpT>0)mpT-=0.5;
+    if(mpT<=0&&!CALL.magpie.loading){mpPlay(A,mpK*(P.riding?0.6:1));mpT=(40+Math.random()*55)/Math.max(0.35,mpK);}}
+  if(window.__lean){
+    restCall(CALL.crow,crowK,t);restCall(CALL.crows,flock?1:0,t);
+    restCall(CALL.woodpecker,wpK,t);restCall(CALL.magpie,mpK,t);
+  }
 }
 function boot(){if(started)return;started=true;requestAnimationFrame(tick);}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();

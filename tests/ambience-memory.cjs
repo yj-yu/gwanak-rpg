@@ -11,7 +11,7 @@ async function exercise(lean,callback){
   const param=()=>({value:0,setTargetAtTime(value){if(!this.hold)this.value=value;}});
   const ctx={state:"running",currentTime:0,
     createBufferSource(){
-      const s={...node(),start(when,offset){this.offset=offset;this.time=ctx.currentTime;},stop(){assert(!this.stopped);this.stopped=true;}};
+      const s={...node(),playbackRate:param(),start(when,offset){this.offset=offset;this.time=ctx.currentTime;},stop(){assert(!this.stopped);this.stopped=true;}};
       loops.push(s);return s;
     },
     createGain(){return {...node(),gain:param()};},
@@ -31,7 +31,7 @@ async function exercise(lean,callback){
   const body={dataset:{season:"summer"},classList:{contains(){return false;}}};
   const w={__lean:lean,__audio:audio,__g:g};
   function fetch(url){
-    const id=w.__amb.files.findIndex(n=>url.endsWith("/"+n+(callback?".mp3":".ogg")));
+    const id=w.__amb.files.concat(w.__amb.calls).findIndex(n=>url.endsWith("/"+n+(callback?".mp3":".ogg")));
     assert(id>=0,url);net.push(id);
     return Promise.resolve({ok:true,arrayBuffer:()=>Uint8Array.of(id,1,2,3).buffer});
   }
@@ -121,6 +121,62 @@ async function exercise(lean,callback){
     await settle();await step(1);
     assert.equal(live(),5);
     assert.equal(net.length,7);
+    ctx.decodeAudioData=decode;
+  }
+  // Single calls use their own sound bank. Exercise the hill at midday,
+  // a short detour, then a long indoor visit with no network on return.
+  const amb=w.__amb,calls=()=>{
+    const s=amb.state();
+    return [s.crow.loaded,s.crow.flock,s.woodpecker.loaded,s.magpie.loaded];
+  };
+  body.dataset.season="spring";g.hAt=()=>85;g.P.inside=null;
+  await step(1);await step(1);
+  assert.deepEqual(calls(),[true,false,true,true]);
+  assert.equal(amb.caw("crows"),false);
+  await settle();
+  assert(calls().every(Boolean));
+  assert.equal(net.length,11);
+  const decoded=()=>decodes.filter(id=>id>=7).length;
+  assert.equal(decoded(),4);
+  g.hAt=()=>165;await step(1);
+  g.P.inside=room;await step(1);await step(21);
+  g.P.inside=null;g.hAt=()=>85;await step(1);
+  g.hAt=()=>165;await step(1);
+  g.P.inside=room;await step(1);await step(14);
+  assert(calls().every(Boolean),"short indoor visits evicted active sounds");
+  await step(18);
+  assert(calls().every(loaded=>loaded===!lean),"silent bird calls retained decoded buffers");
+  g.hAt=()=>85;g.P.inside=null;await step(1);await step(1);
+  assert.deepEqual(calls(),[true,!lean,true,true],"flock cannot play on the low slope");
+  g.hAt=()=>165;g.P.riding=true;await step(1);
+  assert.equal(calls()[1],!lean,"riding dampens the call below the flock threshold");
+  g.P.riding=false;await step(1);
+  assert(calls().every(Boolean));
+  assert.equal(net.length,11,"returning outdoors fetched the calls again");
+  assert.equal(decoded(),lean?8:4);
+  assert(amb.caw("crows")&&amb.peck()&&amb.kkak());
+  assert.equal(net.length,11);
+  if(lean){
+    // If re-decoding takes longer than the time left to the next call,
+    // play it once when ready, without losing it or starting a second decode.
+    g.hAt=()=>40;
+    for(let i=0;i<100&&amb.state().magpie.next>1;i++)await step(1);
+    assert(amb.state().magpie.next<=1);
+    const n=amb.state().magpie.calls,play=loops.filter(s=>!s.loop);
+    g.P.inside=room;await step(1);await step(33);
+    assert(!amb.state().magpie.loaded);
+    assert(play.length>0&&play.every(s=>!s.stopped),"a scheduled call was cancelled");
+    const decode=ctx.decodeAudioData,pending=[];
+    ctx.decodeAudioData=(...a)=>{
+      if(new Uint8Array(a[0])[0]!==10)return decode(...a);
+      pending.push(()=>{const p=decode(...a);if(p)p.then(a[1]);});
+    };
+    g.P.inside=null;for(let j=0;j<5;j++)await step(1);
+    assert.equal(pending.length,1);
+    assert.equal(amb.state().magpie.calls,n);
+    pending[0]();await settle();await step(1);await step(1);
+    assert.equal(amb.state().magpie.calls,n+1);
+    assert.equal(net.length,11);
   }
 }
 (async()=>{
