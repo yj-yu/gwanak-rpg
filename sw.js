@@ -101,26 +101,37 @@ function offlinePage() {
     { status: 503, headers: { "content-type": "text/html; charset=utf-8" } });
 }
 
-async function net(req, cacheName) {
-  try {
-    const r = await fetch(req);
-    if (r.ok && r.type !== "opaque") { const c = await caches.open(cacheName); c.put(req, r.clone()).catch(() => {}); }
-    return r;
-  } catch (e) {
-    const hit = await caches.match(req) || await caches.match(req, { ignoreSearch: true });
+// Storage can be refused while the network still works.
+async function cached(req, options) {
+  try { return await caches.match(req, options); } catch (_) { return undefined; }
+}
+async function net(req, cacheName, ev) {
+  let r;
+  try { r = await fetch(req); }
+  catch (e) {
+    const hit = await cached(req) || await cached(req, { ignoreSearch: true });
     if (hit) return hit;
-    if (req.mode === "navigate") return (await caches.match(new URL("index.html", SCOPE).href)) || offlinePage();
+    if (req.mode === "navigate") return (await cached(new URL("index.html", SCOPE).href)) || offlinePage();
     throw e;
   }
+  if (r.ok && r.type !== "opaque") {
+    try {
+      const c = await caches.open(cacheName);
+      ev.waitUntil(c.put(req, r.clone()).catch(() => {}));
+    } catch (_) { /* Return the live response even when the cache cannot open. */ }
+  }
+  return r;
 }
-async function cacheFirst(req) {
-  const hit = await caches.match(req);
+async function cacheFirst(req, ev) {
+  const hit = await cached(req);
   if (hit) return hit;
-  return net(req, SHELL);
+  return net(req, SHELL, ev);
 }
 let puts = 0;
 async function swr(req, cacheName, ev) {
-  const c = await caches.open(cacheName), hit = await c.match(req);
+  let c, hit;
+  try { c = await caches.open(cacheName); hit = await c.match(req); }
+  catch (_) { return fetch(req); }
   const fresh = fetch(req).then(async r => {
     if (r.ok || r.type === "opaque") {
       // A hit already has a response for the page. Only a miss needs two readers.
@@ -153,8 +164,8 @@ if (typeof self.addEventListener === "function") {
       const target = new URL("interior.html", SCOPE);
       target.search = new URL(req.url).search;
       ev.respondWith(Response.redirect(target.href, 302));
-    } else if (how === "net") ev.respondWith(net(req, req.mode === "navigate" || /\.html?$/.test(new URL(req.url).pathname) ? SHELL : RT));
-    else if (how === "cache") ev.respondWith(cacheFirst(req));
+    } else if (how === "net") ev.respondWith(net(req, req.mode === "navigate" || /\.html?$/.test(new URL(req.url).pathname) ? SHELL : RT, ev));
+    else if (how === "cache") ev.respondWith(cacheFirst(req, ev));
     else if (how === "swr") ev.respondWith(swr(req, RT, ev));
     else if (how === "font") ev.respondWith(swr(req, FONTS, ev));
   });
