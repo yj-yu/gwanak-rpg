@@ -495,7 +495,15 @@ function* swapStreet(){
   const L=window.Streetscape?.layers;if(!window.Streetscape?.ready||!L)return;const rows=k=>(L[k]?.items||[]).map(q=>[q.x,q.e?.[13]??H(q.x,q.z),q.z,q.e?yawOf(q.e):0]);let n=0;
   for(const [x,,z,a] of rows("rack")){const s=seat(x,z,1.6,{raw:true});if(s)rack(s[0],s[1],a,{n:4,fill:.4+hash(x,z)*.4});n++;yield;}
   // 가까이에 분리수거함이 또 있으면 쓰레기통 하나로
-  const near=(x,z,r)=>{for(const f of ["sort-gen"]){const F=Kit.families.yard,k=F.idx.get(f);for(let i=0;i<F.n;i++)if(F.on[i]&&F.part[i]===k&&hypot(F.ball[i*4]-x,F.ball[i*4+2]-z)<r)return true;}return false;};
+  const near=(x,z,r)=>{
+    // The kit indexes by the same sphere centres used for the distance test.
+    const F=Kit.families.yard,k=F.idx.get("sort-gen");
+    for(let u=floor((x-r)/40);u<=floor((x+r)/40);u++)for(let v=floor((z-r)/40);v<=floor((z+r)/40);v++){
+      const c=F.cells.get(key(u,v));if(!c)continue;
+      for(const i of c.ids)if(F.on[i]&&F.part[i]===k&&hypot(F.ball[i*4]-x,F.ball[i*4+2]-z)<r)return true;
+    }
+    return false;
+  };
   for(const [x,,z,a] of rows("bins")){const s=seat(x,z,.8,{raw:true});if(s){if(near(x,z,14))SET.bin(s[0],s[1],a);else SET.sort(s[0],s[1],a);}n++;yield;}
   for(const [x,,z,a] of rows("bin")){const s=seat(x,z,.3,{raw:true});if(s)SET.bin(s[0],s[1],a,{k:"bin-steel"});n++;yield;}
   for(const [x,,z,a] of rows("vend")){const s=seat(x,z,.5,{raw:true});if(s)SET.vend(s[0],s[1],a);n++;yield;}
