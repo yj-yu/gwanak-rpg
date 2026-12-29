@@ -112,7 +112,7 @@
   // editable until the builder has applied its final tint.
   // A builder belongs to one zone job. geometrySteps consumes each batch.
   // Only the exact copies attached to Three meshes outlive the job.
-  function pageColumns(reuse) {
+  function pageColumns(reuse,capacity=2048) {
     const spare=new Map();
     function column(Type, encode) {
       if(!spare.has(Type))spare.set(Type,[]);
@@ -123,12 +123,25 @@
         push(){
           for(let i=0;i<arguments.length;i++){
             if(!last||used===last.length){
-              last=free.pop()||new Type(2048);pages.push(last);used=0;
+              last=free.pop()||new Type(capacity);pages.push(last);used=0;
             }
             const x=arguments[i];last[used++]=encode?encode(x):x;
           }
           this.length+=arguments.length;
           return this.length;
+        },
+        // A zone can reject an unfinished building after earlier members
+        // have succeeded. Resume at its first vertex, including page edges.
+        truncate(length){
+          if(!Number.isInteger(length)||length<0||length>this.length)throw RangeError("column length");
+          const count=Math.ceil(length/capacity);
+          while(pages.length>count){
+            const page=pages.pop();
+            if(reuse)free.push(page);
+          }
+          last=pages[count-1];
+          used=count?length-(count-1)*capacity:0;
+          this.length=length;
         },
         move(target,offset,base=0){
           for(const a of pages){

@@ -112,7 +112,18 @@ const CLN=["아랫공대","실험동","윗공대"];
 for(const s of SPEC)if(s.sign)s.si=SIGNS.push(s.sign)-1;
 
 /* ───────── 지오메트리 도우미 ───────── */
-function Acc(){return {p:[],n:[],u:[],c:[],l:[],indices:[]};}
+// Store final encodings from the first vertex. Small close-up jobs can
+// be cancelled mid-build, so don't reserve full wall pages for them.
+function Acc(detail=false){
+  const column=FacadeOpening.pageColumns(false,detail?256:2048);
+  return {p:column(Float32Array),n:column(Int8Array,x=>Math.round(x*127)),
+    u:column(Uint16Array,x=>Math.round(x*65535)),c:column(Uint16Array,T.DataUtils.toHalfFloat),
+    l:column(Float32Array),indices:column(Uint32Array)};
+}
+function rewind(A,v,i){
+  A.indices.truncate(i);A.l.truncate(v);A.u.truncate(v*2);
+  A.p.truncate(v*3);A.n.truncate(v*3);A.c.truncate(v*3);
+}
 function vtx(A,q,l){A.p.push(q[0],q[1],q[2]);A.n.push(q[3],q[4],q[5]);A.u.push(q[6],q[7]);const k=q[8];if(k.length)A.c.push(k[0],k[1],k[2]);else A.c.push(k,k,k);A.l.push(l||0);}
 // A quad has four independent attribute tuples; its two triangles share the diagonal.
 // Cross products also discard zero-area triangles at dome poles and clipped wall edges.
@@ -143,17 +154,15 @@ function* packGeometry(list){
   const bounds=new T.Box3(),point=new T.Vector3();
   for(const [A,mi] of list){
     if(!A.indices.length)continue;
-    P.set(A.p,off*3);L.set(A.l,off);
-    for(let i=0;i<A.l.length;i++){
-      const at=off+i;
-      for(let k=0;k<3;k++)N[at*3+k]=Math.round(A.n[i*3+k]*127);
-      for(let k=0;k<3;k++)K.array[at*3+k]=T.DataUtils.toHalfFloat(A.c[i*3+k]);
-      U[at*2]=Math.round(A.u[i*2]*65535);U[at*2+1]=Math.round(A.u[i*2+1]*65535);
-      bounds.expandByPoint(point.fromArray(P,at*3));
+    const vertices=A.l.length,indices=A.indices.length;
+    A.p.move(P,off*3);A.l.move(L,off);
+    A.n.move(N,off*3);A.u.move(U,off*2);A.c.move(K.array,off*3);
+    for(let i=0;i<vertices;i++){
+      bounds.expandByPoint(point.fromArray(P,(off+i)*3));
       if(i%4096===4095)yield;
     }
-    for(let j=0;j<A.indices.length;j++)idx[first+j]=off+A.indices[j];
-    g.addGroup(first,A.indices.length,mi);off+=A.l.length;first+=A.indices.length;
+    A.indices.move(idx,first,off);
+    g.addGroup(first,indices,mi);off+=vertices;first+=indices;
   }
   g.setIndex(new T.BufferAttribute(idx,1));
   g.setAttribute("position",new T.BufferAttribute(P,3));g.setAttribute("normal",new T.BufferAttribute(N,3,true));
@@ -778,11 +787,8 @@ function garage331(b,S,F,Tm,P){
   part(center,depth-0.27,0,body,opening,0.54,TR.DARK,0.65);
   part(left+0.25,depth/2,0,0.5,opening,depth,TR.W);
   part(divider,0.26,0,0.20,opening,0.52,TR.DARK);
-  const yellow=new T.Color("#ffc120");
-  for(const h of [0.16,0.48,0.80]){
-    const first=Tm.c.length;part(divider,-0.015,h,0.21,0.13,0.055,TR.W);
-    for(let i=first;i<Tm.c.length;i+=3){Tm.c[i]*=yellow.r;Tm.c[i+1]*=yellow.g;Tm.c[i+2]*=yellow.b;}
-  }
+  const yellow=new T.Color("#ffc120").toArray();
+  for(const h of [0.16,0.48,0.80])part(divider,-0.015,h,0.21,0.13,0.055,TR.W,yellow);
   const officeWidth=end-office,officeFace={a:point(office,0),c:point(end,0),L:officeWidth,n:front.n};
   part(doorCenter,(depth+.42)/2,0,officeWidth,opening,depth-.42,TR.W);
   // The projecting garage is double height. To its right the staff block
@@ -1469,20 +1475,17 @@ function construction32(b,Tm,P){
   // Map the yard continuously. Resetting rubble-wall UVs at each terrain
   // triangle stamped identical giant stones across the entire excavation.
   const earth=new T.Color("#ac9779"),clay=new T.Color("#8a735b");
-  const soilVertex=p=>[p[0],gh(...p)+.20,p[1],0,1,0,
-    ...trimUV(TR.W,(p[0]-xmin)/(xmax-xmin),(p[1]-zmin)/(zmax-zmin)),1];
+  const soilVertex=p=>{
+    const [x,z]=p;
+    const mix=.5+.22*Math.sin(x*.17+z*.06)+.17*Math.sin(z*.31-x*.07)+.1*Math.cos(x*.59+z*.48);
+    const tint=[earth.r+(clay.r-earth.r)*mix,earth.g+(clay.g-earth.g)*mix,earth.b+(clay.b-earth.b)*mix];
+    return [x,gh(...p)+.20,z,0,1,0,
+      ...trimUV(TR.W,(x-xmin)/(xmax-xmin),(z-zmin)/(zmax-zmin)),tint];
+  };
   const soil=(a,c,d,depth)=>{
     if(depth>0){const ac=midpoint(a,c),cd=midpoint(c,d),da=midpoint(d,a);
       soil(a,ac,da,depth-1);soil(ac,c,cd,depth-1);soil(da,cd,d,depth-1);soil(ac,cd,da,depth-1);return;}
-    const first=Tm.c.length;
     tri(Tm,soilVertex(a),soilVertex(c),soilVertex(d));
-    for(let i=first;i<Tm.c.length;i+=3){
-      const x=Tm.p[i],z=Tm.p[i+2];
-      const mix=.5+.22*Math.sin(x*.17+z*.06)+.17*Math.sin(z*.31-x*.07)+.1*Math.cos(x*.59+z*.48);
-      Tm.c[i]=earth.r+(clay.r-earth.r)*mix;
-      Tm.c[i+1]=earth.g+(clay.g-earth.g)*mix;
-      Tm.c[i+2]=earth.b+(clay.b-earth.b)*mix;
-    }
   };
   for(const f of faces)soil(im[f[0]],im[f[1]],im[f[2]],4);
   for(const [x,z] of [[-79,598],[-76,598],[-89,585]])for(let j=0;j<5;j++)box(Tm,[x+j*.26,z],gh(x,z)+.22,.21,.4,6.4,.1,TR.SILVER,.72);
@@ -1510,13 +1513,12 @@ function engineerHouse(b,F,Tm,P){
   function panel(points,n,tile,face=Tm,tint){
     const uv=face===Tm?trimUV:tile===TL.GDARK||tile===TL.GTEAL?
       (t,u,v)=>tileUV(t,.39+.075*u,.27+.38*v):tileUV;
+    const shade=tint?tint.toArray():1;
     const verts=points.map(([s,d,y],i)=>{
       const p=at(s,d),u=[0,1,1,0][i],v=[0,0,1,1][i];
-      return [p[0],base+y,p[1],...n,...uv(tile,u,v),1];
+      return [p[0],base+y,p[1],...n,...uv(tile,u,v),shade];
     });
-    const first=face.c.length;
     if(verts.length===4)quad(face,...verts,face===F?1.34:0);else tri(face,...verts,face===F?1.34:0);
-    if(tint)for(let i=first;i<face.c.length;i+=3)tint.toArray(face.c,i);
   }
   function sheet(l,r,d0,h0,d1,h1,tile,tint){
     const norm=new T.Vector3(east[0]*(h1-h0),d0-d1,east[1]*(h1-h0)).normalize();
@@ -2516,10 +2518,7 @@ function* build(finishes){
       if(result){per[S.id]=result;C.members.push({b,panes,start,end:offsets(),inscriptions:Tm.inscriptions});}
     }catch(error){
       // Keep this building's original visible shell, and discard its unfinished batch.
-      for(const [j,a] of accs.entries()){
-        a.indices.length=start[j];a.l.length=vertices[j];a.u.length=vertices[j]*2;
-        a.p.length=a.n.length=a.c.length=vertices[j]*3;
-      }
+      for(const [j,a] of accs.entries())rewind(a,vertices[j],start[j]);
       per[S.id]={err:String(error)};console.warn("[ZoneEng]",S.id,error);
     }
     F.panes=Tm.panes=null;yield;
@@ -2571,7 +2570,7 @@ function* build(finishes){
     API.stats["tris_"+lod.i]=triangles;
   }
   function* makeDetail(lod,q,job){
-    const F=Acc(),Tm=Acc();
+    const F=Acc(true),Tm=Acc(true);
     for(let i=0;i<q.panes.length;i++){
       if(q.job!==job)return;
       const cell=q.panes[i];
