@@ -216,7 +216,17 @@ class Pool{constructor(name,geo,mat,o){this.name=name;this.geo=geo;this.mat=mat;
     for(const [d,l] of pick){
       // Keep the exact upload length when near and far trees share a cell.
       if(l.m.length!==l.r.length*16)l.m=l.m.slice(0,l.r.length*16);
-      if(!l.c||l.s!==sea||l.c.length!==l.r.length*3){l.s=sea;l.c=new Float32Array(l.r.length*3);l.a=new Float32Array(l.r.length);for(let i=0;i<l.r.length;i++){l.a[i]=this.o.color(l.sp[i],l.r[i],sea,_c);l.c[i*3]=_c.r;l.c[i*3+1]=_c.g;l.c[i*3+2]=_c.b;}}
+      const count=l.r.length;
+      if(!l.c||l.s!==sea||l.c.length!==count*3||S&&!l.a){
+        if(!l.c||l.c.length!==count*3){l.c=new Float32Array(count*3);l.a=null;}
+        if(S&&!l.a)l.a=new Float32Array(count);
+        l.s=sea;
+        for(let i=0;i<count;i++){
+          const kind=this.o.color(l.sp[i],l.r[i],sea,_c);
+          if(l.a)l.a[i]=kind;
+          l.c[i*3]=_c.r;l.c[i*3+1]=_c.g;l.c[i*3+2]=_c.b;
+        }
+      }
       const all=d>r0+pad&&d<r1-pad&&(d<thin-pad);
       if(all){M.set(l.m,n*16);C.set(l.c,n*3);if(S)S.set(l.a,n);n+=l.r.length;continue;}
       for(let i=0;i<l.r.length;i++){const x=l.m[i*16+12]-cx,z=l.m[i*16+14]-cz,q=Math.hypot(x,z);if(q<r0||q>=r1||(q>thin&&l.r[i]>.5))continue;
