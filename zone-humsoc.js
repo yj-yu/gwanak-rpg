@@ -2086,7 +2086,7 @@ function* build(at){
     const radius=Math.hypot(B.b.bb[2]-B.b.bb[0],B.b.bb[3]-B.b.bb[1])/2;
     const distance=()=>Math.hypot(G.camera.position.x-B.b.c[0],G.camera.position.z-B.b.c[1])-radius;
     function* closeWindows(){
-      const A=FacadeOpening.windowBatch?.()||Acc();
+      const A=FacadeOpening.windowBatch?.(geo)||Acc();
       for(const job of jobs){
         const {pa,e,w,h,y0,light,g,frame,reveal,sill,settings}=job;
         const {face}=localBay(A,pa,e,y0,w,h,light);

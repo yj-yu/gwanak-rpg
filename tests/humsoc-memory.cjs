@@ -20,6 +20,13 @@ function exercise(source,phone){
   const queue=new Map();
   const w={THREE:T,__isMobile:phone,BuildQueue:{slices(name,step){queue.set(name,step);}}};
   for(const mod of ["building-geometry.js","facade-opening.js"])new Function("window","THREE",read(mod))(w,T);
+  const windowBatch=w.FacadeOpening.windowBatch;
+  let batches=0;
+  w.FacadeOpening.windowBatch=wall=>{
+    assert(wall?.attributes?.normal&&wall.attributes.color,"use the installed wall format");
+    ++batches;
+    return windowBatch(wall);
+  };
   const end=source.indexOf("  API.stats.bridges=nBr;");
   assert(end>0);
   const body=source.slice(0,end).replace("const built={};","const built=window.data={};")+
@@ -74,6 +81,7 @@ function exercise(source,phone){
       assert(detail.index.array.every(i=>i<detail.attributes.position.count));}
   }
   console.log(JSON.stringify({phone,buildings:ready.levels.length,bridges:ready.nBr,maxLists,maxScalars,turns,bytes,far,near,checked,peak}));
+  assert.equal(batches,checked);
   assert(checked>=15&&peak>0,"near window jobs");
   assert(peak<=8192,"position reads between two yields "+peak);
   assert.equal(maxLists,1,"only one building holds unconverted vertex lists");

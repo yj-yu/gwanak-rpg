@@ -163,19 +163,24 @@
       c:mutable?[]:column(Uint16Array,window.THREE.DataUtils.toHalfFloat),indices:column(Uint32Array),rgb:false});
   }
 
-  // Close-up windows in the humanities district use full precision, including
-  // trim colours. They are built only once, so release each column as it moves.
-  function windowBatch() {
-    const column=pageColumns(false);
+  // Match only columns MemDiet has already packed on the distant wall.
+  // Preserve the Float32 rounding that preceded conversion in joinFacade.
+  function windowBatch(wall) {
+    const column=pageColumns(false),T=window.THREE,n=wall?.attributes.normal;
+    const narrow=!!n?.normalized&&(window.MemDiet?.peek?.(n)??n.array).constructor===Int8Array;
+    const half=!!wall?.attributes.color?.isFloat16BufferAttribute;
     return {
-      p:column(Float32Array),n:column(Float32Array),u:column(Float32Array),
-      c:column(Float32Array),ix:column(Uint32Array),
+      p:column(Float32Array),u:column(Float32Array),ix:column(Uint32Array),
+      n:narrow?column(Int8Array,x=>packNormal(Math.fround(x))):column(Float32Array),
+      c:half?column(Uint16Array,x=>T.DataUtils.toHalfFloat(Math.fround(x))):column(Float32Array),
       *geometry(){
-        const T=window.THREE,g=new T.BufferGeometry(),size=this.p.length/3;
+        const g=new T.BufferGeometry(),size=this.p.length/3;
         for(const [attr,list,width] of [["position",this.p,3],["normal",this.n,3],["uv",this.u,2],["color",this.c,3]]){
-          const a=new Float32Array(list.length);
-          list.move(a,0);
-          g.setAttribute(attr,new T.BufferAttribute(a,width));
+          const packed=attr==="normal"&&narrow;
+          const a=attr==="color"&&half?new T.Float16BufferAttribute(list.length,width):
+            new T.BufferAttribute(packed?new Int8Array(list.length):new Float32Array(list.length),width,packed);
+          list.move(a.array,0);
+          g.setAttribute(attr,a);
           yield;
         }
         const ix=size>65535?new Uint32Array(this.ix.length):new Uint16Array(this.ix.length);

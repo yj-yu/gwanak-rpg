@@ -82,3 +82,29 @@ for(const count of [0,7,65535,65536]){
   }
 }
 console.log("PASS full precision window columns");
+// A distant wall can have either or both columns packed before approach.
+// Reading the type through MemDiet must not unfold a cold wall.
+new Function("window",read("facade-opening.js"))(w);
+for(const norm of [false,true])for(const half of [false,true]){
+  const wall=new T.BufferGeometry();
+  const normal=new T.BufferAttribute(norm?new Int8Array(3):new Float32Array(3),3,norm);
+  const color=half?new T.Float16BufferAttribute(3,3):new T.BufferAttribute(new Float32Array(3),3);
+  wall.setAttribute("normal",normal).setAttribute("color",color);
+  const Type=normal.array.constructor;
+  w.MemDiet={peek(a){assert.equal(a,normal);return {constructor:Type};}};
+  Object.defineProperty(normal,"array",{get(){throw Error("woke the cold wall");}});
+  const batch=w.FacadeOpening.windowBatch(wall);
+  const n=[.5/127-1e-12,-.5/127-1e-12,-1],c=[1.04,.75-1e-12,.23];
+  batch.p.push(1,2,3);batch.u.push(.31,.42);batch.n.push(...n);batch.c.push(...c);batch.ix.push(0);
+  const it=batch.geometry();
+  let r;do r=it.next();while(!r.done);
+  const a=r.value.attributes,ref=new T.BufferAttribute(new Type(3),3,norm);
+  ref.setXYZ(0,...n.map(Math.fround));color.setXYZ(0,...c.map(Math.fround));
+  assert.equal(a.normal.normalized,norm);
+  assert.equal(!!a.color.isFloat16BufferAttribute,half);
+  assert.deepEqual(a.normal.array,ref.array);
+  assert.deepEqual(a.color.array,color.array);
+  assert.deepEqual(a.uv.array,new Float32Array([.31,.42]));
+  delete w.MemDiet;
+}
+console.log("PASS window columns follow the installed wall");
