@@ -497,15 +497,31 @@ function* build(G,R){
   function* settle(list){
     if(!list.length)return;
     const C=2,grid=new Map(),meshes=[],nearby=new Map(),W=32;
+    // Five samples per fitting. Keep full precision across slices without
+    // attaching temporary points or cell lists to the placement records.
+    const size=list.length*5,xs=new Float64Array(size),zs=new Float64Array(size);
+    const ys=new Float64Array(size),base=new Float64Array(size),next=new Int32Array(size),kind=new Uint8Array(size);
+    const dx=[0,1,-1,1,-1],dz=[0,1,-1,-1,1];
+    let cursor=0;
     let n=0,needWalk=false,needPlain=false,pad=0;
     for(const it of list){
       if(n++%40===0)yield;
       if(it.kind==="walk")needWalk=true;
       else if(it.kind!=="road")needPlain=true;
       const cell=Math.floor(it.x/W)*65536+Math.floor(it.z/W);
-      nearby.set(cell,(nearby.get(cell)||0)|(it.kind==="walk"?1:it.kind==="road"?2:4));
+      const mask=it.kind==="walk"?1:it.kind==="road"?2:4;
+      nearby.set(cell,(nearby.get(cell)||0)|mask);
       pad=Math.max(pad,Math.abs(it.rx)+Math.abs(it.rz));
-      it.p=[];const c=Math.cos(it.yaw),s=Math.sin(it.yaw);for(const [a,b] of [[0,0],[1,1],[-1,-1],[1,-1],[-1,1]]){const lx=a*it.rx,lz=b*it.rz,q={x:it.x+lx*c+lz*s,z:it.z-lx*s+lz*c,y:-1e9,g:-1e9,kind:it.kind};it.p.push(q);const k=Math.floor(q.x/C)*65536+Math.floor(q.z/C);(grid.get(k)||grid.set(k,[]).get(k)).push(q);}}
+      const c=Math.cos(it.yaw),s=Math.sin(it.yaw);
+      for(let i=0;i<5;i++,cursor++){
+        const lx=dx[i]*it.rx,lz=dz[i]*it.rz;
+        const x=xs[cursor]=it.x+lx*c+lz*s,z=zs[cursor]=it.z-lx*s+lz*c;
+        ys[cursor]=base[cursor]=-1e9;kind[cursor]=mask;
+        const k=Math.floor(x/C)*65536+Math.floor(z/C);
+        next[cursor]=grid.get(k)??-1;
+        grid.set(k,cursor);
+      }
+    }
     R.root.traverse(o=>{if(o.isMesh&&o.geometry?.index&&/^roads-(asphalt|sidewalk|plain|walkway-)/.test(o.name))meshes.push(o);});
     // Reject distant tiles before decoding either buffer. Cover rotated corners
     // and one fine cell for edge tolerances. Missing bounds keep the full scan.
@@ -525,24 +541,53 @@ function* build(G,R){
       const plain=me.name==="roads-plain",walk=/sidewalk|walkway/.test(me.name);
       // Apply the same surface filter before reading a whole mesh.
       if(plain&&!needPlain||walk&&!needWalk)continue;
-      if(!nearTile(me.geometry.boundingSphere,plain?4:walk?1:7))continue;
+      const mask=plain?4:walk?1:7;
+      if(!nearTile(me.geometry.boundingSphere,mask))continue;
       const g=me.geometry,p=view(g.attributes.position),ix=view(g.index);
       for(let t=0;t<ix.length;t+=3){if(t%4608===0)yield;const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3,ax=p[a],az=p[a+2],bx=p[b],bz=p[b+2],cx=p[c],cz=p[c+2];
         const i0=Math.floor(Math.min(ax,bx,cx)/C),i1=Math.floor(Math.max(ax,bx,cx)/C),j0=Math.floor(Math.min(az,bz,cz)/C),j1=Math.floor(Math.max(az,bz,cz)/C);let det=0;
-        for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const L=grid.get(i*65536+j);if(!L)continue;
-          for(const q of L){if(q.kind==="road"?walk||plain:q.kind==="walk"?plain:walk)continue;det=det||(bx-ax)*(cz-az)-(bz-az)*(cx-ax);if(Math.abs(det)<1e-9)break;
-            const u=((q.x-ax)*(cz-az)-(q.z-az)*(cx-ax))/det,v=((bx-ax)*(q.z-az)-(bz-az)*(q.x-ax))/det;if(u<-1e-4||v<-1e-4||u+v>1.0002)continue;const y=p[a+1]+(p[b+1]-p[a+1])*u+(p[c+1]-p[a+1])*v;
-            if(plain){if(y>q.g&&y-road(q.x,q.z)<.05)q.g=y;}else if(y>q.y)q.y=y;}}}}
+        for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
+          for(let q=grid.get(i*65536+j)??-1;q>=0;q=next[q]){
+            if(!(kind[q]&mask))continue;
+            det=det||(bx-ax)*(cz-az)-(bz-az)*(cx-ax);
+            if(Math.abs(det)<1e-9)break;
+            const x=xs[q],z=zs[q],u=((x-ax)*(cz-az)-(z-az)*(cx-ax))/det,v=((bx-ax)*(z-az)-(bz-az)*(x-ax))/det;
+            if(u<-1e-4||v<-1e-4||u+v>1.0002)continue;
+            const y=p[a+1]+(p[b+1]-p[a+1])*u+(p[c+1]-p[a+1])*v;
+            if(plain){if(y>base[q]&&y-road(x,z)<.05)base[q]=y;}
+            else if(y>ys[q])ys[q]=y;
+          }
+        }
+      }
+    }
+    grid.clear();nearby.clear();
     const out=[],no=(it,why)=>{cnt(why);if(it.grp)it.grp.bad=1;};
-    for(const it of list){yield;
-      for(const q of it.p)if(q.g>-1e8&&(q.y<-1e8||q.g-q.y<.06))q.y=Math.max(q.y,q.g);
-      if(it.must&&it.p.some(q=>q.y<-1e8))for(const q of it.p)if(q.y<-1e8)q.y=surf(q.x,q.z);// 길 메시가 아닌 광장 포장 위
-      const ok=it.p.filter(q=>q.y>-1e8);if(!ok.length||it.p[0].y<-1e8&&(it.paved||ok.length<3)){no(it,"flushSkip");continue;}
+    for(let i=0;i<list.length;i++){
+      yield;
+      const it=list[i],o=i*5;
+      let count=0,sum=0;
+      for(let q=o;q<o+5;q++){
+        const g=base[q];
+        if(g>-1e8&&(ys[q]<-1e8||g-ys[q]<.06))ys[q]=Math.max(ys[q],g);
+        if(it.must&&ys[q]<-1e8)ys[q]=surf(xs[q],zs[q]);// 별도 광장 포장
+        if(ys[q]>-1e8){count++;sum+=ys[q];}
+      }
+      if(!count||ys[o]<-1e8&&(it.paved||count<3)){no(it,"flushSkip");continue;}
       // 네 귀의 대각선 둘로 면을 잡고, 어느 귀도 묻히지 않을 만큼 올린다
-      const [o,a,b,c,d]=it.p,full=ok.length===5;let y=o.y>-1e8?o.y:ok.reduce((s,q)=>s+q.y,0)/ok.length;
-      if(full){const u=[a.x-b.x,a.y-b.y,a.z-b.z],v=[c.x-d.x,c.y-d.y,c.z-d.z];_n.set(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]);if(_n.y<0)_n.negate();_n.normalize();
+      let y=ys[o]>-1e8?ys[o]:sum/count;
+      if(count===5){
+        const a=o+1,b=o+2,c=o+3,d=o+4;
+        const ux=xs[a]-xs[b],uy=ys[a]-ys[b],uz=zs[a]-zs[b];
+        const vx=xs[c]-xs[d],vy=ys[c]-ys[d],vz=zs[c]-zs[d];
+        _n.set(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);
+        if(_n.y<0)_n.negate();
+        _n.normalize();
         if(_n.y<.9&&(it.paved||_n.y<.8)){no(it,"flushSteep");continue;}
-        let up=0,dn=0;for(const q of it.p){const e=q.y-(y-(_n.x*(q.x-it.x)+_n.z*(q.z-it.z))/_n.y);up=Math.max(up,e);dn=Math.min(dn,e);}
+        let up=0,dn=0;
+        for(let q=o;q<o+5;q++){
+          const e=ys[q]-(y-(_n.x*(xs[q]-it.x)+_n.z*(zs[q]-it.z))/_n.y);
+          up=Math.max(up,e);dn=Math.min(dn,e);
+        }
         if(it.flat&&Math.max(up,-dn)>.022){no(it,"flushBent");continue;}y+=it.flat?up+.001:Math.min(up,.018);}
       else{if(it.paved){no(it,"flushSkip");continue;}const e=.4;_n.set((road(it.x-e,it.z)-road(it.x+e,it.z))/(2*e),1,(road(it.x,it.z-e)-road(it.x,it.z+e))/(2*e)).normalize();}
       _q.setFromUnitVectors(UP,_n).multiply(_y.setFromAxisAngle(UP,it.yaw));out.push([it,y+(it.top?.026:.0006),[_q.x,_q.y,_q.z,_q.w]]);

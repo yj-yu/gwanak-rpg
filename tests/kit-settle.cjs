@@ -82,10 +82,19 @@ function locality(sign){
   tile("drain",x+160,z,1,"plain");
   tile("other",x,z+150,2);
   const w={MemDiet:{batchView(a){seen.push(owner.get(a));return a.array;}}};
-  const settle=assemble(w,R,T,API,()=>{},()=>{},()=>0,()=>0);
-  const cover={...fixture("road","cover",x,z),rx:.45,rz:.45,yaw:0};
-  for(const step of settle([cover,fixture("walk","dot",x-150,z),fixture("gutter","drain",x+160,z)])){}
-  assert.equal(cover.p[0].y,0);assert.equal(cover.p[1].y,0);
+  const missing=[],hits=[];
+  const settle=assemble(w,R,T,API,(...r)=>hits.push(r),()=>{},()=>0,
+    (x,z)=>{missing.push([x,z]);return 0;});
+  const cover={...fixture("road","cover",x,z),rx:.45,rz:.45,yaw:0,must:true};
+  const batch=[cover,fixture("walk","dot",x-150,z),fixture("gutter","drain",x+160,z)];
+  const saved=structuredClone(batch);
+  for(const step of settle(batch)){}
+  // The centre and the +x,+z corner have actual support. Only the other
+  // three points may use the plaza fallback, in either signed tile.
+  assert.deepEqual(missing,[[x-.45,z-.45],[x+.45,z-.45],[x-.45,z+.45]]);
+  assert.equal(hits[0][0],"cover");assert.equal(hits[0][2],.0006);
+  assert(!batch.some(it=>"p" in it),"fitting retained per-point objects on the input");
+  assert.deepEqual(batch,saved);
   assert.deepEqual(seen,["edge","edge","no bounds","no bounds","path","path","drain","drain"]);
 }
 locality(1);locality(-1);
