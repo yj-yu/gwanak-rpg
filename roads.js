@@ -320,23 +320,32 @@ for(const r of D.r){
 }
 // 표본 공간 격자(가까운 차도 찾기)
 const sampleColumns=new Map(),SGC=12;
-for(const c of CH)c.S.forEach((q,k)=>{
-  const gx=Math.floor(q.x/SGC),gz=Math.floor(q.z/SGC);
-  let column=sampleColumns.get(gx);
-  if(!column){column=new Map();sampleColumns.set(gx,column);}
-  let cell=column.get(gz);
-  if(!cell){cell=[];column.set(gz,cell);}
-  cell.push(c,k);
-});
+// Build backwards so equal-distance hits still see the original chain
+// and vertex order. Zero ends the list. Each cell needs only its head.
+const sampleChains=CH.slice();
+let sampleCount=0;
+for(const c of sampleChains)sampleCount+=c.S.length;
+const SampleIndex=sampleCount*3<65536&&sampleChains.length<=65536?Uint16Array:Uint32Array;
+const sampleLinks=new SampleIndex(1+sampleCount*3);
+for(let i=sampleChains.length-1,n=1;i>=0;i--){
+  const S=sampleChains[i].S;
+  for(let k=S.length-1;k>=0;k--,n+=3){
+    const q=S[k],gx=Math.floor(q.x/SGC),gz=Math.floor(q.z/SGC);
+    let column=sampleColumns.get(gx);
+    if(!column){column=new Map();sampleColumns.set(gx,column);}
+    sampleLinks[n]=column.get(gz)||0;
+    sampleLinks[n+1]=i;sampleLinks[n+2]=k;
+    column.set(gz,n);
+  }
+}
 function nearestSample(x,z,maxD,filt,keepSegment,vertex){
   let c=null,k=0,bd=maxD*maxD;
   const gx=Math.floor(x/SGC),gz=Math.floor(z/SGC),radius=Math.ceil(maxD/SGC);
   for(let i=-radius;i<=radius;i++){
     const column=sampleColumns.get(gx+i);if(!column)continue;
     for(let j=-radius;j<=radius;j++){
-      const cell=column.get(gz+j);if(!cell)continue;
-      for(let n=0;n<cell.length;n+=2){
-        const chain=cell[n],index=cell[n+1];
+      for(let n=column.get(gz+j);n;n=sampleLinks[n]){
+        const chain=sampleChains[sampleLinks[n+1]],index=sampleLinks[n+2];
         if(filt&&!filt(chain,index))continue;
         if(keepSegment&&!((index>0&&keepSegment(chain,index-1))||
           (index<chain.S.length-1&&keepSegment(chain,index))))continue;

@@ -21,15 +21,16 @@ for(let mask=0;mask<256;mask++){
 console.log("road samples",samples);
 assert.equal(samples,5*256);
 
-// One bucket per occupied cell. Keeping a two-element array for every
-// road sample leaves thousands of extra objects alive for the whole game.
+// A cell stores just an offset. Neither a cell array nor one array per
+// sample should stay alive for the lifetime of the road index.
 const from=source.indexOf("const sampleColumns="),until=source.indexOf("function at(c,s)",from);
 assert(from>0&&until>from);
 const chain=(id,z)=>({id,S:Array.from({length:73},(_,i)=>
   ({x:i-36,z,nx:0,nz:1,s:i,a:{id,k:i}}))});
 const chains=[chain(0,-1),chain(1,1),chain(2,1)];
-const {near,grid}=Function("CH",source.slice(from,until)+
-    "return {near:nearestSample,grid:sampleColumns};")(chains);
+const make=Function("CH",source.slice(from,until)+
+    "return {near:nearestSample,grid:sampleColumns};");
+const {near,grid}=make(chains);
 function check(n,id,k,s,d,side){
   assert.equal(n.c,chains[id]);assert.equal(n.k,k);assert.equal(n.a,n.c.S[k].a);
   assert.equal(n.s,s);assert.equal(n.d,d);assert.equal(n.side,side);
@@ -46,8 +47,21 @@ check(near(37,1,2),1,71,72,1,1);
 assert.equal(near(0,0,1),null);
 assert.equal(near(0,0,3,null,()=>false),null);
 assert.equal(near(999,999,9),null);
-let pairs=0;
-for(const col of grid.values())for(const cell of col.values())
-  for(const v of cell)if(Array.isArray(v))pairs++;
-console.log("sample pair arrays",pairs);
-assert.equal(pairs,0,"road index retained a nested array per sample");
+let cells=0;
+for(const col of grid.values())for(const head of col.values()){
+  assert(Number.isInteger(head)&&head>0,"expected a numeric head per road cell");cells++;
+}
+assert(cells>0);
+// The public array may be reordered after the index is built.
+chains.reverse();
+const vertex={};
+assert.equal(near(.25,0,3,null,null,vertex),vertex);
+assert.equal(vertex.c.id,0);assert.equal(vertex.k,36);
+// The offset into a three-word record can exceed 16 bits before the
+// sample count does. Keep both ends of a crowded cell and their order.
+const wide={S:Array.from({length:22000},(_,i)=>({x:i/22000,z:0}))};
+const big=make([wide]);let count=0;
+big.near(.75,0,2,(c,k)=>{assert.equal(c,wide);assert.equal(k,count++);return false;});
+assert.equal(count,wide.S.length);
+assert.equal(big.near(.75,0,2,null,null,{}).k,16500);
+console.log("road index offsets",cells,"wide samples",count);
