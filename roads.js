@@ -165,7 +165,22 @@ function roadMask(w,h){
     }
     return (sample(i,j)*(1-a)+sample(i+1,j)*a)*(1-b)+(sample(i,j+1)*(1-a)+sample(i+1,j+1)*a)*b;
   }
-  return {cell,stamp,next,inspect,coverage};
+  function asphalt3(u,v){
+    // 수풀과 길가 소품이 묻는 아홉 칸이 한 구획 안이면 구획 번호를 한 번만 찾는다.
+    let sum=0;
+    if(!full&&u+1<w&&v+1<h&&(u&15)>0&&(u&15)<15&&(v&15)>0&&(v&15)<15){
+      const id=slots[(v>>4)*cols+(u>>4)];
+      if(!id)return 0;
+      const page=pages[id>>8],k=((id&255)<<8)+((v&15)<<4)+(u&15);
+      for(let i=k-16;i<=k+16;i+=16)sum+=(page[i-1]&1)+(page[i]&1)+(page[i+1]&1);
+    }else{
+      for(let j=Math.max(0,v-1);j<=Math.min(h-1,v+1);j++){
+        for(let i=Math.max(0,u-1);i<=Math.min(w-1,u+1);i++)sum+=cell(i,j)&1;
+      }
+    }
+    return sum;
+  }
+  return {cell,stamp,next,inspect,coverage,asphalt3};
 }
 function stamp(ax,az,bx,bz,r,bit){const x0=Math.max(0,Math.floor(Math.min(ax,bx)-r-X0)),x1=Math.min(RW_-1,Math.ceil(Math.max(ax,bx)+r-X0)),z0=Math.max(0,Math.floor(Math.min(az,bz)-r-Z0)),z1=Math.min(RH_-1,Math.ceil(Math.max(az,bz)+r-Z0));
   const dx=bx-ax,dz=bz-az,L=dx*dx+dz*dz||1e-9,r2=r*r;
@@ -3967,11 +3982,7 @@ API.roadAt=(x,z)=>{const n=nearestSample(x,z,20);if(!n||n.d>n.a.h+0.5)return nul
 API.nearAsphalt=(x,z)=>{
   const u=Math.floor(x-X0),v=Math.floor(z-Z0);
   if(u<0||u>=RW_||v<0||v>=RH_)return false;
-  let paved=0;
-  for(let j=Math.max(0,v-1);j<=Math.min(RH_-1,v+1);j++){
-    const end=Math.min(RW_-1,u+1);
-    for(let i=Math.max(0,u-1);i<=end;i++)paved+=RAS.cell(i,j)&1;
-  }
+  const paved=RAS.asphalt3(u,v);
   if(!paved&&!((ras(x-2,z)|ras(x+2,z)|ras(x,z-2)|ras(x,z+2))&1))return false;
   const n=nearestSample(x,z,20);
   // 둘레 여덟 칸 중 절반 이상이 포장인 모서리에서만 더 넓은 여유를 둔다.
