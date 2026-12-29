@@ -520,15 +520,20 @@ const mLeaf=K.leafMat({flatShading:true});
 const C1=new T.Color(),tc=K.rng(99);
 const treeItems=[],rockItems=[];
 // 입구를 비우면서 목록이 짧아져도 각 행렬은 처음 넣은 자리를 가리킨다.
-const treeMatrices=new Float32Array(16*TREES.length),rockMatrices=new Float32Array(16*ROCKS.length);
+// Each row holds the transform followed by the three values sent to instanceColor.
+const stride=19,treeData=new Float32Array(stride*TREES.length),rockData=new Float32Array(stride*ROCKS.length);
 for(const [i,t] of TREES.entries()){
   if((i&127)===0)yield;
   const y=gH(t.x,t.z)-.1,c=K.treeColor(t.kind,tc,C1);
-  treeItems.push({x:t.x,z:t.z,kind:t.kind,m:K.mat(t.x,y,t.z,t.r,t.s,t.s*(.9+rr()*.25),t.s,0,0,treeMatrices,i*16),c:[c.r,c.g,c.b]});
+  const m=K.mat(t.x,y,t.z,t.r,t.s,t.s*(.9+rr()*.25),t.s,0,0,treeData,i*stride);
+  c.toArray(treeData,m+16);
+  treeItems.push({x:t.x,z:t.z,kind:t.kind,m});
 }
 for(const [i,t] of ROCKS.entries()){
   if((i&127)===0)yield;
-  rockItems.push({x:t.x,z:t.z,shrub:t.shrub,m:K.mat(t.x,t.y,t.z,t.r,t.s[0],t.s[1],t.s[2],(rr()-.5)*.4,(rr()-.5)*.4,rockMatrices,i*16),c:t.c});
+  const m=K.mat(t.x,t.y,t.z,t.r,t.s[0],t.s[1],t.s[2],(rr()-.5)*.4,(rr()-.5)*.4,rockData,i*stride);
+  rockData.set(t.c,m+16);
+  rockItems.push({x:t.x,z:t.z,shrub:t.shrub,m});
 }
 const TCAP=MOB?800:(LOW?1300:2000),RCAP=MOB?800:2000,TRAD=MOB?170:300,RRAD=MOB?130:220;
 const imT=new T.InstancedMesh(WoodlandTrees.geometry("broad",6.8,5),WoodlandTrees.material("broad"),TCAP);imT.name="trails-trees";imT.castShadow=!LOW;imT.receiveShadow=true;imT.frustumCulled=false;imT.count=0;
@@ -537,15 +542,15 @@ imT.setColorAt(0,C1.set(1,1,1));imR.setColorAt(0,C1.set(1,1,1));
 for(const im of [imT,imR]){im.instanceMatrix.setUsage(T.DynamicDrawUsage);im.userData.trails=1;root.add(im);}
 // Keep the photographed engineering entrance paving clear, including the tree crowns.
 const outsideEntrance=(item,pad)=>!window.EngTowers?.inDoorWalk?.(item.x,item.z,pad);
-const CIT=K.cellInstancer(imT,treeItems.filter(t=>outsideEntrance(t,2)),TRAD,64,treeMatrices);
-const CIR=K.cellInstancer(imR,rockItems.filter(t=>outsideEntrance(t,.5)),RRAD,64,rockMatrices);
+const CIT=K.cellInstancer(imT,treeItems.filter(t=>outsideEntrance(t,2)),TRAD,64,treeData);
+const CIR=K.cellInstancer(imR,rockItems.filter(t=>outsideEntrance(t,.5)),RRAD,64,rockData);
 // 숲 지붕 파내기(길 5.5m, 물 4.5m)
 try{if(window.Forest&&Forest.carve){const L=[];for(const p of LINES)for(const q of K.resample(p,6))L.push([q.x,q.z,5.5]);for(const st of STREAMS)for(const q of K.resample(st.pts,6))L.push([q.x,q.z,4.5]);Forest.carve(L);API.stats.carved=L.length;}}catch(e){}
 // 코스 상자(멀면 전체 숨김)
 let bb=[1e9,1e9,-1e9,-1e9];for(const p of LINES)for(const q of p){bb[0]=Math.min(bb[0],q[0]);bb[1]=Math.min(bb[1],q[1]);bb[2]=Math.max(bb[2],q[0]);bb[3]=Math.max(bb[3],q[1]);}
 let lastSea=K.season();
 const tick=()=>{const c=G.camera;if(!c)return;const x=c.position.x,z=c.position.z;const dx=Math.max(bb[0]-x,0,x-bb[2]),dz=Math.max(bb[1]-z,0,z-bb[3]);root.visible=Math.hypot(dx,dz)<(MOB?500:800);if(!root.visible)return;
-  const s=K.season();if(s!==lastSea){lastSea=s;const r=K.rng(99);CIT.recolor(it=>{const c2=K.treeColor(it.kind,r,C1);it.c=[c2.r,c2.g,c2.b];});}
+  const s=K.season();if(s!==lastSea){lastSea=s;const r=K.rng(99);CIT.recolor(it=>K.treeColor(it.kind,r,C1).toArray(treeData,it.m+16));}
   CIT.fill(x,z);CIR.fill(x,z);};
 tick();API._tick=setInterval(tick,450);
 API.courses=COURSES.map(C=>({id:C.id,ko:C.ko,lines:C.lines.length,len:Math.round(C.chain.reduce((a,p,i)=>i?a+Math.hypot(p[0]-C.chain[i-1][0],p[1]-C.chain[i-1][1]):0,0)),miss:C.miss||0,head:C.head||null}));

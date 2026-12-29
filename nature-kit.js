@@ -896,7 +896,11 @@ K.cellInstancer=function(im,items,radius,cell,store){
         if(n>=cap)break;
         if(store){const p=n*16,o=it.m;for(let k=0;k<16;k++)MA[p+k]=store[o+k];}
         else MA.set(it.m,n*16);
-        if(CA){CA[n*3]=it.c[0];CA[n*3+1]=it.c[1];CA[n*3+2]=it.c[2];}
+        if(CA){
+          // Old rows carry their own color. Packed rows keep RGB next to the matrix.
+          const rgb=it.c||store,i=it.c?0:it.m+16;
+          CA[n*3]=rgb[i];CA[n*3+1]=rgb[i+1];CA[n*3+2]=rgb[i+2];
+        }
         n++;
       }
     }
