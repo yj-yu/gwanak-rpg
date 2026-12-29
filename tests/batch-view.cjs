@@ -49,3 +49,31 @@ console.log("same order storage",reused,"repeat views without plane work",holds,
 assert.equal(reused,9);
 assert.equal(holds,steps);
 assert(norms<=6*40);
+// Several materials share one static sphere. Their current ranges and
+// visibility still change independently while the camera stays put.
+let reads=0;
+const ball={get x(){++reads;return 0;},y:0,z:0,r:2};
+const shared={ball,vis:true,on:true,o:{castShadow:true}};
+const multi=new Group("parts",null,[]);multi.isz=2;
+let count=6;
+multi.items=[{r:shared,ib:0,live:()=>count},{r:shared,ib:6,live:()=>3}];
+view.position.set(0,0,12);view.lookAt(0,0,0);view.updateMatrixWorld();
+multi.pick(view,multi.main,false);
+const tested=reads;
+assert(tested>0&&tested<=6,"one test per sphere with two materials: "+tested);
+assert.equal(multi.main.n,2);
+count=0;multi.pick(view,multi.main,false);
+assert.equal(multi.main.n,1);assert.equal(multi.main.s[0],12);
+shared.vis=false;multi.pick(view,multi.main,false);assert.equal(multi.main.n,0);
+shared.vis=true;shared.on=false;multi.pick(view,multi.main,false);assert.equal(multi.main.n,0);
+shared.on=true;shared.o.castShadow=false;multi.pick(view,multi.shade,true);assert.equal(multi.shade.n,0);
+shared.o.castShadow=true;multi.pick(view,multi.shade,true);assert.equal(multi.shade.n,1);
+assert.equal(reads,tested,"same matrices should reuse the sphere result");
+view.matrixWorldInverse.elements[12]+=80;
+multi.pick(view,multi.main,false);assert.equal(multi.main.n,0);
+const rejected=reads;assert(rejected>tested);
+multi.pick(view,multi.main,false);assert.equal(reads,rejected,"outside sphere");
+view.matrixWorldInverse.elements[12]-=80;
+multi.pick(view,multi.main,false);assert.equal(multi.main.n,1);
+assert(reads>rejected);
+console.log("shared view and material ranges",tested,rejected);

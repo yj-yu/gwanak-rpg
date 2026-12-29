@@ -108,9 +108,10 @@ function depthFor(tex,form){
 }
 const _s=new T.Sphere(),_v=new T.Vector3(),_m=new T.Matrix4(),_n=new T.Matrix3(),_P=new Float64Array(24);
 // Shadow and view passes can mutate the same camera. Compare matrix values.
-let projection,view;
+let projection,view,planeVersion=0;
 function planes(cam){
   if(projection?.equals(cam.projectionMatrix)&&view.equals(cam.matrixWorldInverse))return;
+  ++planeVersion;
   (projection??=new T.Matrix4()).copy(cam.projectionMatrix);
   (view??=new T.Matrix4()).copy(cam.matrixWorldInverse);
   const M=_m.multiplyMatrices(projection,view).elements;let np=0;
@@ -119,6 +120,15 @@ function planes(cam){
     const A=M[3]+s*M[a],B=M[7]+s*M[4+a],C=M[11]+s*M[8+a],D=M[15]+s*M[12+a],l=Math.hypot(A,B,C)||1;
     _P[np++]=A/l;_P[np++]=B/l;_P[np++]=C/l;_P[np++]=D/l;
   }
+}
+// A static record owns one immutable sphere, shared by all of its parts.
+// Only reuse the geometric test. Visibility and draw ranges can change.
+function inView(s){
+  if(s.tested===planeVersion)return s.inside;
+  s.tested=planeVersion;
+  for(let j=0;j<24;j+=4)
+    if(_P[j]*s.x+_P[j+1]*s.y+_P[j+2]*s.z+_P[j+3]<-s.r)return s.inside=false;
+  return s.inside=true;
 }
 const byDistance=(a,b)=>a.d-b.d;
 class BatchMesh extends T.Mesh{
@@ -298,8 +308,7 @@ class Group{
   pick(cam,L,shadow){
     planes(cam);
     let n=0,tri=0;const I=this.order||this.items;
-    for(let i=0;i<I.length;i++){const it=I[i],r=it.r;if(!r.on||!r.vis||shadow&&!r.o.castShadow)continue;const s=r.ball;let out=false;
-      for(let j=0;j<24;j+=4)if(_P[j]*s.x+_P[j+1]*s.y+_P[j+2]*s.z+_P[j+3]<-s.r){out=true;break;}if(out)continue;
+    for(let i=0;i<I.length;i++){const it=I[i],r=it.r;if(!r.on||!r.vis||shadow&&!r.o.castShadow||!inView(r.ball))continue;
       const c=it.live();if(!c)continue;if(n>=L.s.length){const a=new Int32Array(n*2),b=new Int32Array(n*2);a.set(L.s);b.set(L.c);L.s=a;L.c=b;}
       L.s[n]=it.ib*this.isz;L.c[n++]=c;tri+=c/3;}
     L.n=n;L.tri=tri;
@@ -332,7 +341,7 @@ class Item{
 function record(o){
   const g=o.geometry,m=last.get(o).m;last.delete(o);
   if(!g.boundingSphere)g.computeBoundingSphere();_s.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
-  return {o,g,mat:o.material,iv:g.index?.version||0,pv:g.attributes.position.version,m,dark:(Array.isArray(o.material)?o.material:[]).filter(m=>m&&m.visible===false),order:o.renderOrder,ball:{x:_s.center.x,y:_s.center.y,z:_s.center.z,r:_s.radius+.05},on:false,vis:true,parts:[],own:o.layers};
+  return {o,g,mat:o.material,iv:g.index?.version||0,pv:g.attributes.position.version,m,dark:(Array.isArray(o.material)?o.material:[]).filter(m=>m&&m.visible===false),order:o.renderOrder,ball:{x:_s.center.x,y:_s.center.y,z:_s.center.z,r:_s.radius+.05,tested:-1,inside:false},on:false,vis:true,parts:[],own:o.layers};
 }
 // A tilted pane at +a and -a has the same diagonal entries. Compare
 // the full affine transform and upload the same snapshot even if building yields.
@@ -452,7 +461,7 @@ function tick(){
     if(r.on){if(!r.vis)continue;if(!still(r)){veil(r,false);r.moved=(r.moved||0)+1;if(r.moved>1)r.dead=true;}else if(o.layers!==r.veil||!matches(r))veil(r,false);}
     else if(r.can&&still(r)&&o.layers===r.own&&matches(r))veil(r,true);}
   if((frame&3)===0)sweep();
-  {const c=G.camera;c.updateMatrixWorld();planes(c);for(const g of API.groups){const l=g.mesh?.layers;if(!g.ready||l?.hide===undefined)continue;let any=false;for(const it of g.items){const q=it.r;if(!q.on||!q.vis)continue;const s=q.ball;let out=false;for(let j=0;j<24;j+=4)if(_P[j]*s.x+_P[j+1]*s.y+_P[j+2]*s.z+_P[j+3]<-s.r){out=true;break;}if(!out){any=true;break;}}l.hide=!any;}}
+  {const c=G.camera;c.updateMatrixWorld();planes(c);for(const g of API.groups){const l=g.mesh?.layers;if(!g.ready||l?.hide===undefined)continue;let any=false;for(const it of g.items){const q=it.r;if(q.on&&q.vis&&inView(q.ball)){any=true;break;}}l.hide=!any;}}
   if(Math.hypot(ex-sx,ez-sz)>6){sx=ex;sz=ez;for(const g of API.groups)if(g.ready)g.sort(ex,ez);}
 }
 /* ───────── 묶을 것 찾기 ───────── */
