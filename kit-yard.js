@@ -56,8 +56,11 @@ class Lines{
       const k=key(floor((a[0]+(b[0]-a[0])*i/n)/this.c),floor((a[1]+(b[1]-a[1])*i/n)/this.c));
       if(k===last)continue;
       last=k;
-      let l=this.m.get(k);if(!l)this.m.set(k,l=[]);
-      l.push(L);
+      // Most cells hold only one or two segments. Avoid spare push capacity.
+      const l=this.m.get(k);
+      if(!l)this.m.set(k,[L]);
+      else if(l.length===1)this.m.set(k,[l[0],L]);
+      else l.push(L);
     }
   }
   near(x,z,r){
