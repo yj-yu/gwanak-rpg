@@ -95,7 +95,12 @@ const ROAD={trunk:12,trunk_link:8,primary:11,primary_link:7,secondary:10,seconda
 let MC=null,mg=null,MX,MZ,mk;
 function buildMask(G,R){
   const D=G.D,[x0,z0,x1,z1]=D.bounds,W=lowNow()?768:1536,H=Math.round(W*(z1-z0)/(x1-x0));mk=W/(x1-x0);
-  MC=document.createElement("canvas");MC.translate=false;MC.__keep2d=true;MC.width=W;MC.height=H;mg=MC.getContext("2d");MX=x=>(x-x0)*mk;MZ=z=>(z-z0)*mk;
+  // Match the mobile __keep2d limit before drawing the roads and building edges.
+  const scale=T.__mobGuarded?Math.min(1,1024/Math.max(W,H)):1;
+  MC=document.createElement("canvas");MC.translate=false;MC.__keep2d=true;
+  MC.width=Math.max(1,Math.round(W*scale));MC.height=Math.max(1,Math.round(H*scale));
+  mg=MC.getContext("2d");MX=x=>(x-x0)*mk;MZ=z=>(z-z0)*mk;
+  if(scale<1)mg.scale(MC.width/W,MC.height/H);
   // 10m 토지피복은 '무엇이 있나'만 정한다: [흙 드러남, 낙엽]. 건물 사이(50)는 풀, 닳은 땅, 흙이 섞인 화단과 비탈이다(항공사진 2026-01).
   const C={10:[.44,.74],20:[.42,.48],30:[.20,.05],40:[.42,.08],50:[.37,.20],60:[.74,.04],80:[.55,.05],90:[.36,.10]};
   const rw=212,rh=Math.round(rw*H/W),s=document.createElement("canvas");s.width=rw;s.height=rh;const c=s.getContext("2d"),im=c.createImageData(rw,rh);
@@ -112,7 +117,8 @@ function buildMask(G,R){
   for(const [r,v] of [[4.2,34],[3.0,46],[2.0,62],[1.1,110]]){mg.strokeStyle=`rgb(0,0,${v})`;mg.lineWidth=2*r*mk;
     for(const b of D.b){if(b.walkThrough||!b.p||b.p.length<3)continue;line(b.p,true);mg.stroke();}}
   const t=new T.CanvasTexture(MC);t.flipY=false;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.userData.keep=1;t.anisotropy=2;
-  // 휴대폰에서는 CanvasTexture가 축소본을 쓴다. 나중에 심은 나무도 실제로 읽는 지도에 그린다.
+  if(scale<1)mg.imageSmoothingQuality="low"; // Match the old copy's context for late tree stamps.
+  // If a different cap still makes a copy, direct late trees to that copy.
   if(t.image!==MC){
     MC.width=MC.height=0;
     MC=t.image;MC.__keep2d=true;MC.translate=false;
