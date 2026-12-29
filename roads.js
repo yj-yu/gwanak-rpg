@@ -3345,7 +3345,11 @@ function* split(b,material,name,pave){
   // vertices referenced by this material and tile get copied to its GPU buffer.
   // Zero is unused. Number a tile's vertices from one and clear only the
   // touched entries as their attributes are copied into the tile.
-  const local=new Uint32Array(p.length/3),box=new T.Box3(),point=new T.Vector3();
+  // Values are one-based slots within a tile. Even when a corner is copied
+  // for several styles, it cannot create more slots than there are indices.
+  let Lookup=Uint16Array;
+  for(const bin of bins.values())if(bin.count>65535){Lookup=Uint32Array;break;}
+  const local=new Lookup(p.length/3),box=new T.Box3(),point=new T.Vector3();
   // Only one tile is assembled at a time. Keep the high-water capacity for
   // the next tile, but never read past its own vertex count.
   const source=[],tags=[];
