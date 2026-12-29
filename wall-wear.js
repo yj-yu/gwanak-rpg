@@ -60,6 +60,10 @@ function matches(B,plan){
   }
   return true;
 }
+function lastRow(rows,y){
+  while(rows[y+1]||rows[y+2])y+=rows[y+1]?1:2;
+  return y;
+}
 // Keep the complete CPU image for first use and context restoration. A live
 // texture with the previous version needs only the rows where roofs changed.
 function uploadRows(rows){
@@ -76,7 +80,7 @@ function uploadRows(rows){
   gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
   while(y>=0){
     const first=y;
-    while(rows[y+1]||rows[y+2])y+=rows[y+1]?1:2;
+    y=lastRow(rows,y);
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,first,map.w,y-first+1,gl.RG,gl.HALF_FLOAT,map.data,first*map.w*2);
     y=rows.indexOf(1,y+1);
   }
@@ -88,16 +92,24 @@ function publish(data,plan,rows){
     tex.minFilter=tex.magFilter=T.NearestFilter;tex.generateMipmaps=false;
     U.wwBox.value.set(map.x,map.z,1/CELL,1);U.wwMap.value=tex;
   }else map.tex.image.data=data;
-  map.spare=map.data;map.data=data;map.plan=plan;map.busy=false;
+  map.spare=map.data;map.data=data;map.plan=plan;map.rows=rows;map.busy=false;
   if(!rows||!uploadRows(rows))map.tex.needsUpdate=true;
 }
 function refresh(B,plan){
   if(B.every((b,i)=>b.top===plan.roofs[i]))return;
   map.busy=true;
   const roofs=B.map(b=>b.top),data=map.spare||new Uint16Array(map.data.length);
-  data.set(map.data);
-  const rows=map.rows??=new Uint8Array(map.h);
-  rows.fill(0);
+  // The spare is one update behind. After a footprint rebuild it needs the
+  // full image again, otherwise only the previous roof strips can differ.
+  const rows=map.rows||new Uint8Array(map.h);
+  if(map.rows){
+    for(let y=rows.indexOf(1);y>=0;y=rows.indexOf(1,y+1)){
+      const start=y*map.w*2;
+      y=lastRow(rows,y);
+      data.set(map.data.subarray(start,(y+1)*map.w*2),start);
+    }
+    rows.fill(0);
+  }else data.set(map.data);
   function write(q,value){
     const i=q*2+1;
     if(data[i]===value)return;
