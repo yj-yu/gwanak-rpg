@@ -59,6 +59,7 @@ const sites=[
   ["203",[-245.6,432.9],null,[-242.517,436.096]],
   ["300",[138.3,1221.63],null,[134.346,1223.651]],
   ["301",[103.8,1356.4],null,[101.365,1360.114]],
+  ["310",[12,1483.9],null,[15.535,1488.806]],
   ["314",[132,1140],null,[133.93,1136.001]],
   ["331",[-116,1414.4],null,[-120.494,1410.355]],
   ["918",[634.4,164.8],null,[631.66,168.3]],
@@ -91,7 +92,22 @@ for(const [id,door,bins,edge] of sites){
   assert(a&&b&&a.dong===id&&b.dong===id,id);
   for(const s of [a,b]){
     if(bins)assert(Math.hypot(s.x-bins[0],s.z-bins[1])>1.65,id+" overlaps the bins");
-    assert(Math.hypot(s.x-door[0],s.z-door[1])<11,id);
+    if(id==="310"){
+      // The east entrance has a wheelchair ramp on the north and
+      // freestanding supports to the south. Keep clear of the projecting feet.
+      const P=campus.b.find(b=>b.d===id).p;
+      let span=0,ux,uz;
+      for(let i=0;i<P.length;i++){
+        const [x,z]=P.at(i-1),dx=P[i][0]-x,dz=P[i][1]-z,len=Math.hypot(dx,dz);
+        if(len>span){span=len;ux=dx*Math.sign(dz)/len;uz=Math.abs(dz)/len;}
+      }
+      const along=([x,z])=>ux*(x-door[0])+uz*(z-door[1]);
+      const a=along([s.x,s.z]),east=uz*(s.x-door[0])-ux*(s.z-door[1]);
+      assert(a>8.9&&a<15&&facadeDistance(s,id)>.8,"310 entrance clearance");
+      const wing=Math.max(...P.map(along))-8.15,bays=Math.round(wing/5.6);
+      for(let i=0;i<bays;i++)
+        assert(Math.hypot(a-8.15-(i+.5)*wing/bays,east+2.48)>1.35,"310 column footing");
+    }else assert(Math.hypot(s.x-door[0],s.z-door[1])<11,id);
     if(id==="5"){
       assert(Math.hypot(s.x-284.67,s.z-120.52)>1.4,"steel bin at 5");
       assert(Math.abs(s.ry-Math.PI/3)<.003,"5 follows the contour");
