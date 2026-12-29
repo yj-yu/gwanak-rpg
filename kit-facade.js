@@ -45,9 +45,9 @@ function floorUnit(q,i,parts,si,x,y,z,nx,nz,y0,sh,center){
   }
   return {j,y,foot};
 }
-function* place(b,e,J){
+function* place(b,e,J,walls){
   const batch=e.batch=Kit.batch(FAM),sh=e.shift;let n=0;
-  for(const [ox,oz,yw,y0,q] of JSON.parse(e.line)){
+  for(const [ox,oz,yw,y0,q] of walls||JSON.parse(e.line)){
     const yaw=yw/1e4,nx=Math.sin(yaw),nz=Math.cos(yaw),tx=nz,tz=-nx;
     // 생성기가 부품 순으로 기록한 열마다 다음 번호만 본다. 다음 조각의 옵션은 미리 풀지 않는다.
     let si=0,ci=0,yi=0,fi=0,ki=0,ri=0,pad;
@@ -85,20 +85,55 @@ async function start(){
   const line=text.split("\n"),J=JSON.parse(line[0]);fam.grow?.(fam.n+J.n);// 자리 표를 한 번에 잡아 되풀이해 늘리지 않는다
   const near=(b,x,z)=>b&&Math.hypot(b.c[0]-x,b.c[1]-z)<1.5,wait=[],miss=[];
   J.b.forEach(([i,d,x,z,t,h],k)=>{let b=G.B[i];if(!near(b,x,z))b=G.B.find(q=>near(q,x,z));if(b)wait.push({b,id:d||i,top:t/100,h:h/100,shift:0,line:line[k+1],batch:null,gone:false,job:null});else miss.push(d||i);});
-  Object.defineProperty(API.stats,"skipped",{enumerable:true,get:()=>miss.concat(wait.map(e=>e.id))});API.list=list;API.waiting=()=>wait.map(e=>[e.id,+(e.b.top-e.top).toFixed(2),e.b.h,e.h]);let left=0,calm=0,mods=!window.IdleMods;window.IdleMods?.ready(()=>{mods=true;});
+  Object.defineProperty(API.stats,"skipped",{enumerable:true,get:()=>miss.concat(wait.map(e=>e.id))});API.list=list;API.waiting=()=>wait.map(e=>[e.id,+(e.b.top-e.top).toFixed(2),e.b.h,e.h]);let left=0,mods=!window.IdleMods;window.IdleMods?.ready(()=>{mods=true;});
   const built=()=>mods&&["BUILDINGS","ZoneArts","ZoneEng","ZoneSouth","ZoneHumSoc","ZoneNatsci"].every(k=>{const m=window[k];return !m||m.ready||m.off;});// 벽을 짓는 모듈이 모두 끝났나
-  const go=e=>{left++;list.push(e);e.job=place(e.b,e,J);
+  const go=e=>{
+    // Stepped dorms replaced a rectangular footprint. The layout stores
+    // surveyed wall origins to a centimetre. Reject the old rectangle.
+    const outline=e.b.mesh?.userData?.facadeOutline;
+    let walls;
+    if(outline){
+      walls=JSON.parse(e.line);
+      if(!walls.every(([x,z])=>outline.some(([a,b])=>Math.hypot(a-x,b-z)<.02))){miss.push(e.id);return;}
+    }
+    left++;list.push(e);e.job=place(e.b,e,J,walls);
     const step=deadline=>{const t=performance.now();try{for(;;){if(e.job.next().done){e.job=null;break;}if(performance.now()>=deadline)break;}}catch(x){console.warn("KitFacade",e.id,x);e.job=null;}
       const ms=performance.now()-t;API.stats.ms+=ms;API.stats.steps++;if(ms>8)API.stats.slow++;if(ms>API.stats.max)API.stats.max=ms;if(!e.job){e.line=null;left--;return true;}return false;};
     if(window.BuildQueue?.slices)BuildQueue.slices("kit-facade "+e.id,step,()=>{const p=G.P||G.camera.position;return 200+Math.hypot(e.b.c[0]-p.x,e.b.c[1]-p.z);});// 창과 벽 조각이 먼저 서게 뒤로 민다
     else{const run=()=>{if(!step(performance.now()+3))requestAnimationFrame(run);};run();}};
   // 구역 모듈은 저마다 늦게 벽을 다시 짓는다. 꼭대기 높이가 자료와 같아진 건물부터 붙인다.
   // 다 읽고 나서도 다르면: 대장 높이가 같고 통째로 오르내린 건물(불러오는 차례에 따라 땅을 다르게 재는 동이 있다)은 그만큼 옮겨 붙이고, 조금 다르면 그대로, 많이 다르면(모양이 바뀐 건물) 붙이지 않는다
-  const look=()=>{for(let i=0;i<wait.length;){const e=wait[i],dy=e.b.top-e.top,a=Math.abs(dy);
-      if(a>.05&&calm>4&&a<3&&Math.abs(e.b.h-e.h)<.06)e.shift=dy;
-      if(a<=.05||e.shift||calm>4&&a<=1.2)go(wait.splice(i,1)[0]);else i++;}
-    if(left||!built())calm=0;else if(!(window.BuildQueue?.pending>0))calm++;
-    if(!wait.length&&!left||calm>15){if(!API.ready){API.ready=true;dispatchEvent(new CustomEvent("kitfacade:ready"));}if(!wait.length)clearInterval(timer);}};
+  // Background traffic, planting and props need not finish together. Require
+  // the actual building dimensions to hold steady after its zone has loaded.
+  const look=()=>{
+    const builtWalls=!left&&built();
+    let settled=true;
+    for(let i=0;i<wait.length;){
+      const e=wait[i],top=e.b.top,h=e.b.h,dy=top-e.top,a=Math.abs(dy);
+      if(a<=.05){go(wait.splice(i,1)[0]);continue;}
+      const roof=e.b.mesh?.userData?.facadeSurveyTop;
+      if(!builtWalls||e.prevTop!==top||e.prevH!==h||e.prevRoof!==roof||e.calm==null){
+        e.calm=0;e.prevTop=top;e.prevH=h;e.prevRoof=roof;
+      }else if(e.calm<16)e.calm++;
+      // A new custom exterior can retain its declared height even after
+      // the walls move. Hold metre-scale mismatches for a new survey.
+      if(e.calm>=5&&(a<=1||!e.b.mesh?.userData?.zoneSouthCustom)){
+        const canShift=a<3&&Math.abs(h-e.h)<.06;
+        if(canShift){
+          // A separate roof can lower the reported maximum without moving the walls.
+          const delta=roof>top&&Math.abs(roof-e.top)<a?roof-e.top:dy;
+          if(Math.abs(delta)>.05)e.shift=delta;
+        }
+        if(canShift||a<=1.2){go(wait.splice(i,1)[0]);continue;}
+      }
+      if(e.calm<16)settled=false;
+      i++;
+    }
+    if(!left&&settled){
+      if(!API.ready){API.ready=true;dispatchEvent(new CustomEvent("kitfacade:ready"));}
+      if(!wait.length)clearInterval(timer);
+    }
+  };
   const timer=setInterval(look,1000);look();
   setInterval(()=>{for(const e of list){const gone=!!(e.b.collapsed||e.b.ch);if(gone!==e.gone&&e.batch){e.gone=gone;e.batch.show(!gone);}}},400);
 }

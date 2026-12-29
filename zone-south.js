@@ -2919,9 +2919,21 @@ function* buildOne(b,key,MF,MFd,MT,batch){
   }
   // 옥탑, 실외기
   const area0=Math.abs(area(PT));
-  if(S.kit&&S.roof!=="hip"&&area0>150&&!window.RoofKit?.own(key)&&!window.RoofKit?.own(b)){const le=longestEdge(PT);const ry=Math.atan2(le.c[1]-le.a[1],le.c[0]-le.a[0]);let cx=0,cz=0;for(const v of PT){cx+=v[0];cz+=v[1];}cx/=PT.length;cz/=PT.length;
-    if(pip(cx,cz,PT)&&edgeDist(cx,cz,PT)>4){const w=clamp(Math.sqrt(area0)*0.22,4,9);boxT(Tm,[cx,cz],yTop+0.25,w,3.2,w*0.7,ry,TR.W,0.97);boxT(Tm,[cx,cz],yTop+3.45,w+0.3,0.25,w*0.7+0.3,ry,TR.LG,1);top=Math.max(top,yTop+3.7);
-      for(let k=0;k<4;k++){const t=0.2+k*0.18;const q=[le.a[0]+(le.c[0]-le.a[0])*t-le.n[0]*2.4,le.a[1]+(le.c[1]-le.a[1])*t-le.n[1]*2.4];if(pip(q[0],q[1],PT)&&edgeDist(q[0],q[1],PT)>1.2)boxT(Tm,q,yTop+0.25,1.3,1.1,0.9,ry,TR.LG,0.85);}}}
+  let surveyRoofTop;
+  if(S.kit&&S.roof!=="hip"&&area0>150){
+    let cx=0,cz=0;for(const v of PT){cx+=v[0];cz+=v[1];}cx/=PT.length;cz/=PT.length;
+    if(pip(cx,cz,PT)&&edgeDist(cx,cz,PT)>4){
+      // The facade layout was measured with this penthouse. Keep the same
+      // wall reference if the separate roof model replaces the boxes.
+      const houseTop=yTop+3.7;
+      if(window.RoofKit?.own(key)||window.RoofKit?.own(b))surveyRoofTop=houseTop;
+      else{
+        const le=longestEdge(PT);const ry=Math.atan2(le.c[1]-le.a[1],le.c[0]-le.a[0]);
+        const w=clamp(Math.sqrt(area0)*0.22,4,9);boxT(Tm,[cx,cz],yTop+0.25,w,3.2,w*0.7,ry,TR.W,0.97);boxT(Tm,[cx,cz],yTop+3.45,w+0.3,0.25,w*0.7+0.3,ry,TR.LG,1);top=Math.max(top,houseTop);
+        for(let k=0;k<4;k++){const t=0.2+k*0.18;const q=[le.a[0]+(le.c[0]-le.a[0])*t-le.n[0]*2.4,le.a[1]+(le.c[1]-le.a[1])*t-le.n[1]*2.4];if(pip(q[0],q[1],PT)&&edgeDist(q[0],q[1],PT)>1.2)boxT(Tm,q,yTop+0.25,1.3,1.1,0.9,ry,TR.LG,0.85);}
+      }
+    }
+  }
   // 유리 계단실: 가장 긴 변 가운데에서 0.8m 내밀고 지붕 위 한 층
   if(S.stair!=null){const le=longestEdge(P0);const t=S.stairAt||0.5;const m=[le.a[0]+(le.c[0]-le.a[0])*t+le.n[0]*0.4,le.a[1]+(le.c[1]-le.a[1])*t+le.n[1]*0.4];const ry=Math.atan2(le.c[1]-le.a[1],le.c[0]-le.a[0]);
     const g0=Math.min(gh(m[0]+le.n[0],m[1]+le.n[1]),Y0)-0.5;const h=yTop+3.4-g0;boxF(F,Tm,m,g0,4.4,h,1.6,ry,S.stair,TR.W,fh);top=Math.max(top,yTop+3.75);}
@@ -3152,9 +3164,9 @@ function* buildOne(b,key,MF,MFd,MT,batch){
     const tk=at(-le.L*0.3,10);if(pip(tk[0],tk[1],PT))boxT(Tm,tk,yTop+0.3,3.6,1.8,2.2,ry,TR.W,1);
     API.stats.garden={beds:nG};top=Math.max(top,yTop+3.1);}
   yield;
-  return yield* installSouth(b,key,S,F,Tm,MF,MFd,MT,gmin,top,FMIN,nW);
+  return yield* installSouth(b,key,S,F,Tm,MF,MFd,MT,gmin,top,FMIN,nW,surveyRoofTop,familyHalves&&P0);
 }
-function* installSouth(b,key,S,F,Tm,MF,MFd,MT,gmin,top,FMIN,nW){
+function* installSouth(b,key,S,F,Tm,MF,MFd,MT,gmin,top,FMIN,nW,surveyRoofTop,facadeOutline){
   const nf=S.fl,fh=S.fh;
   const groups=[[F,0],[Tm,1]],materials=[S.dorm?MFd:MF,MT];
   if(F.letters){groups.push([F.letters,2]);materials.push(labels.material);}
@@ -3163,6 +3175,11 @@ function* installSouth(b,key,S,F,Tm,MF,MFd,MT,gmin,top,FMIN,nW){
   const m=b.mesh;if(b.bldGeo){try{b.bldGeo.near&&b.bldGeo.near!==m.geometry&&b.bldGeo.near.dispose();b.bldGeo.far&&b.bldGeo.far!==m.geometry&&b.bldGeo.far.dispose();}catch(e){}b.bldGeo=null;}
   if(m.geometry&&m.geometry!==geo)m.geometry.dispose();m.geometry=geo;m.material=materials;m.position.set(0,0,0);m.rotation.set(0,0,0);m.scale.set(1,1,1);
   m.castShadow=true;m.receiveShadow=true;m.userData.zoneSouth=key;m.updateMatrixWorld(true);
+  m.userData.zoneSouthCustom=!!S.exterior;
+  if(facadeOutline)m.userData.facadeOutline=facadeOutline;
+  else delete m.userData.facadeOutline;
+  if(surveyRoofTop>top)m.userData.facadeSurveyTop=surveyRoofTop;
+  else delete m.userData.facadeSurveyTop;
   if(S.floorSource)b.floorSource=S.floorSource;
   b.fl=nf;b.h=S.registeredHeight??nf*fh;b.ground=gmin;b.top=top;b.H=top-gmin;if(b.labelS)b.labelS.position.y=b.top+5;
   windows.bind(m,[b],G.scene,m);windowBuilding=null;
