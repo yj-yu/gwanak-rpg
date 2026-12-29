@@ -19,6 +19,7 @@ module.exports=function campusUploads(T){
     ${part("const recs=new Set()","// The finalizer")}
     ${part("const prefetch=","/* ───────── 정점 배열")}
     return {
+      roomTexture:API.roomTexture,
       pending:API.left,
       tries(t){
         clock+=5000;early=0;requests.length=0;

@@ -205,6 +205,13 @@ function thaw(c,why){
 /* ───────── 텍스처 살피기 ───────── */
 const recs=new Set(),recOf=new WeakMap(),packBy=new WeakMap();// Source fallback for arrays, images and resized canvases.
 {const d=Object.getOwnPropertyDescriptor(T.Texture.prototype,"needsUpdate");Object.defineProperty(T.Texture.prototype,"needsUpdate",{configurable:true,enumerable:d.enumerable,get(){return undefined;},set(v){if(v===true&&!this.userData?.roomOnly)touch(this);d.set.call(this,v);}});}
+// CanvasTexture는 생성자에서 이미 갱신을 요청한다. 실내에서만 쓸 그림은
+// 생성 직후 대기 목록에서도 빼고 이후 내용 수정도 실내에만 맡긴다.
+API.roomTexture=t=>{
+  t.userData.roomOnly=true;
+  const rec=recOf.get(t);
+  if(rec){recs.delete(rec);recOf.delete(t);}
+};
 function touch(t){let r=recOf.get(t);if(!r){r={t:new WeakRef(t),n:0,at:0,tex:null};recOf.set(t,r);recs.add(r);}r.n++;r.at=now();r.done=false;{const c=t.source?.data;if(c instanceof HTMLCanvasElement)srcOf.set(c,r.t);}if(r.n>12&&r.at-r.t0<9e5)r.busy=true;if(r.n===1)r.t0=r.at;
   if(canvasPacks.has(t.source?.data)){
     const c=t.source.data;

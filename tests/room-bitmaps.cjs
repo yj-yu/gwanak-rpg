@@ -39,8 +39,31 @@ async function run(low){
     assert.equal(q,resize?"medium":undefined);
   }
 }
+// CanvasTexture signals an update from its constructor. Apply the same
+// ownership rule to indoor drawings and any subsequent noticeboard edits.
+function signs(){
+  const src=fs.readFileSync(require.resolve("../rooms.js"),"utf8");
+  const start=src.indexOf("tex(w,h,draw,"),end=src.indexOf("add(m,x,y,z,",start);
+  assert(start>0&&end>start);
+  const doc={createElement:()=>({getContext:()=>({})})};
+  const make=Function("window","TH","document","def","low",
+    "return ({"+src.slice(start,end)+"}).tex;")({MemDiet:uploads},T,doc,{batch:true},true);
+  let paints=0;
+  const sign=make(640,512,()=>paints++,2,3),v=sign.version;
+  assert(sign.isCanvasTexture&&v>0);
+  assert.equal(paints,1);assert.deepEqual(sign.repeat.toArray(),[2,3]);
+  assert.equal(uploads.tries(sign),0,"indoor canvas leaked to campus renderer");
+  sign.needsUpdate=true;
+  assert.equal(sign.version,v+1);
+  assert.equal(uploads.tries(sign),0);
+  assert.equal(uploads.pending(),0);
+  const other=new T.CanvasTexture({width:640,height:512});
+  assert.equal(uploads.tries(other),1,"campus canvas should still be prefetched");
+  sign.dispose();other.dispose();
+}
 (async()=>{
   await run(false);await run(true);
+  signs();
   for(const b of [new Blob(),new Blob([new Uint8Array(30)]),{slice(){throw Error("no slice");}}]){
     assert.equal(await look.resizeHint(b,512,"medium"),undefined);
   }

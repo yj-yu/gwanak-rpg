@@ -83,7 +83,8 @@ function* assemble(def,pre){
     mat(col,rough,extra){const k=extra&&extra.map?null:col+"|"+rough+"|"+(extra?JSON.stringify(extra):"");let m=k&&mats.get(k);
       if(!m){m=new TH.MeshStandardMaterial(Object.assign({color:col,roughness:rough==null?0.82:rough},extra||{}));if(k)mats.set(k,m);}return m;},
     tex(w,h,draw,rx,ry){const cn=document.createElement("canvas");cn.width=w;cn.height=h;draw(cn.getContext("2d"),w,h);
-      const t=new TH.CanvasTexture(cn);t.colorSpace=TH.SRGBColorSpace||t.colorSpace;
+      const t=new TH.CanvasTexture(cn);window.MemDiet?.roomTexture?.(t);
+      t.colorSpace=TH.SRGBColorSpace||t.colorSpace;
       if(def.batch)t.anisotropy=low?2:4;
       if(rx){t.wrapS=t.wrapT=TH.RepeatWrapping;t.repeat.set(rx,ry||rx);}return t;},
     add(m,x,y,z,o){o=o||{};m.position.set(x,y,z);if(o.ry)m.rotation.y=o.ry;if(o.rx)m.rotation.x=o.rx;if(o.rz)m.rotation.z=o.rz;
