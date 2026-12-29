@@ -127,7 +127,7 @@ function compactLayer(L,camera){
   // KitYard가 두 모양을 모두 교체한 뒤에는 이동해도 이전 소품을 깨우지 않는다.
   if(im.layers.mask===0&&(!far||far.layers.mask===0))return;
   const shown=L.shown??=new Uint8Array(L.items.length);
-  let n=0,m=0,dirty=0,mat,colors,farMat,farColors;
+  let n=0,m=0,dirty=0,first=-1,farFirst=-1,mat,colors,farMat,farColors;
   for(let i=0;i<L.items.length;i++){
     const it=L.items[i];let next=0;
     if(!it.taken){
@@ -141,23 +141,39 @@ function compactLayer(L,camera){
     if(!next)continue;
     const k=next===1?n++:m++;
     if(!(dirty&next))continue;
-    const target=next===1?(mat??=im.instanceMatrix.array):(farMat??=far.instanceMatrix.array);
-    target.set(it.e,k*16);
+    if(next===1){
+      if(!mat){first=k;mat=im.instanceMatrix.array;}
+      mat.set(it.e,k*16);
+    }else{
+      if(!farMat){farFirst=k;farMat=far.instanceMatrix.array;}
+      farMat.set(it.e,k*16);
+    }
     if(L.colors){
       const c=next===1?(colors??=im.instanceColor.array):(farColors??=far.instanceColor.array);
       col.set(it.c==null?0xffffff:it.c);col.toArray(c,k*3);
     }
   }
-  publish(im,n,mat);
-  if(far)publish(far,m,farMat);
+  publish(im,n,first);
+  if(far)publish(far,m,farFirst);
 }
-function publish(im,n,written){
-  if(written||im.count!==n)im.boundingSphere=null;
+function publish(im,n,first){
+  if(first>=0||im.count!==n)im.boundingSphere=null;
   im.count=n;im.visible=n>0;
-  if(written){
-    im.instanceMatrix.needsUpdate=true;
-    if(im.instanceColor)im.instanceColor.needsUpdate=true;
+  if(first<0)return;
+  uploadChanges(im.instanceMatrix,first,n);
+  if(im.instanceColor)uploadChanges(im.instanceColor,first,n);
+}
+function uploadChanges(a,first,n){
+  // 첫 업로드는 버퍼 전체를 만든다. 그 뒤에는 가까운 것과 먼 것의 변경 구간이 다르다.
+  if(a.version){
+    const start=first*a.itemSize,end=n*a.itemSize,pending=a.updateRanges[0];
+    // 화면 밖에서 여러 번 이동해도 그리기 전에 쌓인 앞부분을 놓치지 않는다.
+    if(pending){
+      const last=Math.max(end,pending.start+pending.count);
+      pending.start=Math.min(start,pending.start);pending.count=last-pending.start;
+    }else a.addUpdateRange(start,end-start);
   }
+  a.needsUpdate=true;
 }
 function mountLayer(root,L,camera){
   if(!L.items.length)return;
