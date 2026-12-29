@@ -3783,13 +3783,45 @@ if(MODE!=="nograph"&&G.ADJ&&G.NODES){const N=G.NODES,ADJ=G.ADJ,hAt=G.hAt;const K
   const addNode=(x,z)=>{N.push([x,z,hAt(x,z)]);ADJ.push([]);return N.length-1;};
   const link=(a,b,mul)=>{const A=N[a],Bn=N[b];const d=Math.max(0.3,Math.hypot(A[0]-Bn[0],A[1]-Bn[1]));const dh=Bn[2]-A[2];mul=mul||1;ADJ[a].push([b,d*(1+Math.max(0,dh)/d*5)*mul,false]);ADJ[b].push([a,d*(1+Math.max(0,-dh)/d*5)*mul,false]);};
   // 인도 노드 사슬
-  const runNodes=[];let nn=0;
+  let nn=0;
   for(const R of RUNS){const ids=[];let last=-1e9;R.pts.forEach((q,k)=>{if(k!==R.pts.length-1&&q.s-last<7)return;const d=q.h+q.ws*0.5;const id=addNode(q.x+q.ux*d*q.mit,q.z+q.uz*d*q.mit);ids.push({id,s:q.s});last=q.s;nn++;});
-    for(let k=1;k<ids.length;k++)link(ids[k-1].id,ids[k].id);R.ids=ids;runNodes.push(R);
+    for(let k=1;k<ids.length;k++)link(ids[k-1].id,ids[k].id);R.ids=ids;
     // 연석에서 내려가 차도 꼭짓점으로(무단횡단 억제를 위해 비용 4배)
     const S=R.c.S;for(const it of ids){const p=at(R.c,it.s);let best=-1,bd=1e9;for(let k=Math.max(0,p.k-3);k<=Math.min(S.length-1,p.k+4);k++){if(!S[k].v)continue;const gi=KI.get(key(S[k].x,S[k].z));if(gi===undefined)continue;const dd=Math.hypot(S[k].x-p.x,S[k].z-p.z);if(dd<bd){bd=dd;best=gi;}}if(best>=0&&bd<10)link(it.id,best,4);}}
-  const runEnd=(c,ci,atStart)=>{let best=null;for(const R of runNodes){if(R.c!==c||(R.side>0?0:1)!==ci)continue;const it=atStart?R.ids[0]:R.ids[R.ids.length-1];if(!best||(atStart?it.s<best.s:it.s>best.s))best=it;}return best;};
-  const nearRun=(x,z,maxD,side,c)=>{let best=null,bd=maxD;for(const R of runNodes){if(c&&(R.c!==c||R.side!==side))continue;for(const it of R.ids){const n=N[it.id];const d=Math.hypot(n[0]-x,n[1]-z);if(d<bd){bd=d;best=it.id;}}}return best;};
+  // Crossings and footways query one side of one chain. Keep insertion
+  // order inside each group so equal-distance links still pick the first.
+  const sideRuns=[new Map(),new Map()];
+  for(const R of RUNS){
+    const index=sideRuns[R.side>0?0:1],group=index.get(R.c);
+    if(group)group.push(R);
+    else index.set(R.c,[R]);
+  }
+  const runEnd=(c,ci,atStart)=>{
+    const group=sideRuns[ci].get(c);if(!group)return null;
+    let best=null;
+    for(const R of group){
+      const it=atStart?R.ids[0]:R.ids[R.ids.length-1];
+      if(!best||(atStart?it.s<best.s:it.s>best.s))best=it;
+    }
+    return best;
+  };
+  const nearRun=(x,z,maxD,side,c)=>{
+    const group=c?sideRuns[side>0?0:1].get(c):RUNS;
+    if(!group)return null;
+    let best=null,bd=maxD;
+    for(const R of group){
+      if(c&&R.side!==side)continue;
+      for(const it of R.ids){
+        const n=N[it.id],dx=n[0]-x;
+        if(Math.abs(dx)>=bd)continue;
+        const dz=n[1]-z;
+        if(Math.abs(dz)>=bd)continue;
+        const d=Math.hypot(dx,dz);
+        if(d<bd){bd=d;best=it.id;}
+      }
+    }
+    return best;
+  };
   // 교차로 모서리: 두 갈래의 인도 끝을 잇는다
   let nc=0;for(const cn of corners){const ends=[];for(const [arm,s] of [[cn.a,cn.sa],[cn.b,cn.sb]]){const side=arm.e===0?s:-s;const ci=side>0?0:1;const it=runEnd(arm.c,ci,arm.e===0);if(it)ends.push(it.id);}
     if(ends.length===2){if(cn.mid){const m=addNode(cn.mid[0],cn.mid[1]);link(ends[0],m);link(m,ends[1]);}else link(ends[0],ends[1]);nc++;}
