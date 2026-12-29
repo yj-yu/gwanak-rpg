@@ -45,6 +45,23 @@ function floorUnit(q,i,parts,si,x,y,z,nx,nz,y0,sh,center){
   }
   return {j,y,foot};
 }
+// 층별 홈통은 아래에서 위로 이어지고 선택 물받이는 그 뒤에 온다.
+// 바닥과 함께 남는 맨 아래 토막만 다음 층 높이에 맞춘다.
+function drainBase(q,i,parts,y0,center,sh,y,size){
+  const type=q.p[i],u=q.u[i],d=q.d[i];
+  if(q.p[i-1]===type&&q.u[i-1]===u&&q.d[i-1]===d)return y;
+  let j=i+1,base=y;
+  while(q.p[j]===type&&q.u[j]===u&&q.d[j]===d)j++;
+  if(parts[q.p[j]]==="dp-foot"&&q.u[j]===u&&q.d[j]===d){
+    const foot=(y0+q.v[j])/100;
+    base=foot+(foot-center>.35?sh:0)+.42;
+  }
+  const end=j>i+1?(y0+q.v[i+1])/100:(y0+q.v[i])/100+size[1];
+  const h=end+(end-center>.35?sh:0)-base;
+  if(!(h>0))return y;
+  size[1]=h;
+  return base;
+}
 function* place(b,e,J,walls){
   const batch=e.batch=Kit.batch(FAM),sh=e.shift;let n=0;
   for(const [ox,oz,yw,y0,q] of walls||JSON.parse(e.line)){
@@ -70,6 +87,7 @@ function* place(b,e,J,walls){
       }else{
         const center=sh&&ground(X,Z);
         if(sh&&y-center>.35)y+=sh;
+        if(sh&&o.size&&(k==="dp-round"||k==="dp-rect"))y=drainBase(q,i,J.parts,y0,center,sh,y,o.size);
         if(k==="ac-1fan"||k==="ac-2fan"){
           pad=floorUnit(q,i,J.parts,si,X,y,Z,nx,nz,y0,sh,center);
           if(pad)y=pad.y;
