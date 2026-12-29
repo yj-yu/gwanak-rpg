@@ -19,11 +19,35 @@ const QS=new URLSearchParams(location.search),API=window.RoomLook={};
 const SURF={"terrazzo":[0.9,0.9,0.620,0.29,0.25,0],"vinyl":[1.8,1.8,0.568,0.36,0.25,1],"deco-oak":[0.912,1.828,0.243,0.45,0.5,0],"oak":[1.8,1.8,0.211,0.30,0.6,0],"maple":[1.8,1.8,0.197,0.24,0.5,0],"carpet":[0.6,0.6,0.298,0.97,1.0,1],"carpet-tile":[1.0,1.0,0.292,0.97,1.0,1],"porcelain":[1.2,1.2,0.528,0.24,0.4,1],"marble":[1.8,1.8,0.426,0.17,0.3,1],"granite":[1.2,1.2,0.379,0.30,0.4,1],"conc":[1.8,1.8,0.340,0.62,0.5,1],"conc-form":[1.8,1.8,0.305,0.70,0.8,1],"epoxy":[2.4,2.4,0.449,0.20,0.2,1],"rubber":[0.75,0.75,0.157,0.82,0.6,1],"tile-white":[1.0,1.0,0.941,0.13,0.8,1],"tile-pool":[1.0,1.0,0.395,0.28,0.8,1],"paint":[0.6,0.6,0.760,0.76,0.5,1],"plaster":[1.2,1.2,0.623,0.79,0.7,1],"brick":[1.25,1.25,0.177,0.54,1.0,1],"brick-white":[1.05,1.05,0.690,0.60,1.0,1],"wood-panel":[1.2,1.2,0.220,0.47,0.5,1],"wood-slat":[0.4,0.4,0.127,0.66,1.0,1],"wood-perf":[0.512,0.512,0.196,0.52,1.0,1],"felt":[0.8,0.8,0.390,0.96,0.6,1],"fabric":[0.35,0.35,0.358,0.92,0.9,1],"stone":[1.2,1.2,0.630,0.34,0.4,1],"ceil-tile":[0.6,0.6,0.775,0.94,0.8,1],"ceil-600":[2.4,2.4,0.755,0.88,0.8,1],"ceil-metal":[1.2,1.2,0.725,0.42,0.6,1]};
 API.surfaces=Object.keys(SURF).concat("glass-frost");
 const texs=new Map();// 이름 → {t,n}: 나가는 방만 쓰던 것은 release 가 지운다
+// 크기를 아는 WebP는 원본을 한 번 펼친 다음 다시 축소하지 않는다.
+// 다른 형식이나 헤더를 읽을 수 없는 환경에서는 기존처럼 실제 그림 크기를 본다.
+async function resizeHint(blob,width,quality){
+  if(!blob.slice)return;
+  try{
+    const a=new Uint8Array(await blob.slice(0,30).arrayBuffer());
+    if(a.length<30||String.fromCharCode(...a.subarray(0,4))!=="RIFF")return;
+    const kind=String.fromCharCode(...a.subarray(8,16));
+    let w,h;
+    if(kind==="WEBPVP8 "&&a[23]===157&&a[24]===1&&a[25]===42){
+      w=a[26]+256*(a[27]&63);h=a[28]+256*(a[29]&63);
+    }else if(kind==="WEBPVP8X"){
+      w=1+a[24]+256*a[25]+65536*a[26];h=1+a[27]+256*a[28]+65536*a[29];
+    }
+    if(w>width&&h)return {resizeWidth:width,resizeHeight:Math.max(1,Math.round(h*width/w)),resizeQuality:quality};
+  }catch{}
+}
+API.resizeHint=resizeHint;
 function texture(name,srgb,low){
   let e=texs.get(name);if(e)return e;const T=window.THREE;e={n:0,t:new T.Texture()};const t=e.t;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=low?2:8;t.flipY=false;if(srgb)t.colorSpace=T.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;
   e.ready=(async()=>{const b=await (await fetch(url("tex/in/"+name+".webp"))).blob(),opt={premultiplyAlpha:"none",colorSpaceConversion:"none"};
     if(texs.get(name)!==e)return;
-    let im=await createImageBitmap(b,opt);if(low&&im.width>512&&texs.get(name)===e){const k=512/im.width;im.close?.();im=await createImageBitmap(b,{...opt,resizeWidth:512,resizeHeight:Math.round(im.height*k)||512,resizeQuality:"medium"});}
+    const hint=low&&await resizeHint(b,512,"medium");
+    if(texs.get(name)!==e)return;
+    let im=await createImageBitmap(b,hint?{...opt,...hint}:opt);
+    if(low&&!hint&&im.width>512&&texs.get(name)===e){
+      const h=Math.max(1,Math.round(im.height*512/im.width));im.close?.();
+      im=await createImageBitmap(b,{...opt,resizeWidth:512,resizeHeight:h,resizeQuality:"medium"});
+    }
     if(texs.get(name)!==e){im.close?.();return;}
     t.image=im;t.needsUpdate=true;})().catch(x=>{if(texs.get(name)!==e)return;console.warn("[rooms] 표면",name,x);const c=document.createElement("canvas");c.width=c.height=2;const g=c.getContext("2d");g.fillStyle=srgb?"#bbb":"#8080cc";g.fillRect(0,0,2,2);t.image=c;t.needsUpdate=true;});
   texs.set(name,e);return e;}
