@@ -14,7 +14,7 @@ function fixture(tier,loaded){
   const ctx={putImageData(){},drawImage(){},createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:()=>({data:pixels})};
   const document={body:{dataset:{}},createElement:()=>({getContext:()=>ctx})};
   class Image{
-    set src(path){requests.push(path);this.width=this.height=512;queueMicrotask(()=>{loaded?.(path,GFX);this.onload();});}
+    set src(path){requests.push(path);this.width=this.height=512;queueMicrotask(()=>{if(loaded?.(path,GFX)===false)this.onerror();else this.onload();});}
   }
   let timer,now=0;
   const vars={window,GFX,document,Image,location:{search:""},navigator:{userAgent:"Mobile"},performance:{now:()=>now},
@@ -90,4 +90,29 @@ async function switches(){
   await boot.tick("mid");boot.shader(true);
   console.log("PASS superseded upgrade, downgrade, paving and startup");
 }
-switches().then(memory).catch(e=>{console.error(e);process.exitCode=1;});
+async function retry(){
+  let missing="ground-worn.webp";
+  const served=path=>!path.endsWith(missing);
+  const a=fixture("mid",served);
+  await a.start();a.shader(true);
+  const attempts=(g,path)=>g.requests.filter(s=>s.endsWith(path)).length;
+  await a.tick("mid",60);a.shader(true);
+  assert.equal(attempts(a,missing),6,"one missing layer should not retry the whole set every second");
+  assert.equal(a.requests.length,6*6+4);
+  missing="none";
+  await a.tick("mid",3);a.shader(false);
+  const b=fixture("low",served);
+  await b.start();missing="paver.jpg";
+  await b.tick("high",122);b.shader(true);
+  assert.equal(attempts(b,missing),6);
+  assert.equal(attempts(b,"ground-worn.webp"),1);
+  await b.tick("low");
+  missing="none";await b.tick("mid");b.shader(false);
+  const c=fixture("mid",served);
+  await c.start();missing="asphalt.jpg";
+  await c.tick("ultralow",60);c.shader(false);
+  assert.equal(attempts(c,missing),1+5);
+  missing="none";await c.tick("low",3);c.shader(true);
+  console.log("PASS missing layers, paving and pack retries, manual reset and automatic recovery");
+}
+retry().then(switches).then(memory).catch(e=>{console.error(e);process.exitCode=1;});
