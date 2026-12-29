@@ -140,8 +140,8 @@ function ok(x,z,r,o){o=o||{};if(window.EngTowers?.inDoorWalk?.(x,z,r))return fal
     if(rget(px,pz)&forb)return false;if(R&&(R.isRoad(px,pz)||R.isCrosswalk(px,pz)||(!o.allowWalk&&R.isSidewalk(px,pz))))return false;if(G.buildingAt(px,pz,0))return false;}
   const bp=r+(o.bpad!=null?o.bpad:0.9);for(let k=0;k<10;k++){const a=k/10*6.2832;if(G.buildingAt(x+Math.cos(a)*bp,z+Math.sin(a)*bp,0))return false;}
   if(r>0.5){const h0=gH(x,z);let mx=0;for(const [dx,dz] of [[r,0],[-r,0],[0,r],[0,-r],[r*.7,r*.7],[-r*.7,-r*.7]])mx=Math.max(mx,Math.abs(gH(x+dx,z+dz)-h0));if(mx>Math.max(0.32,r*0.16))return false;}
-  // A doorway can share a walkable cell with the edge of a paved lane.
-  return !(o.door&&R?.nearAsphalt?.(x,z));}
+  // The one-metre mask can miss a paved edge under a doorway or a vending cabinet.
+  return !((o.door||o.clearLane)&&R?.nearAsphalt?.(x,z));}
 const claim=(x,z,r)=>disc(x,z,r+0.35,8);
 
 /* ───────── 도형 굽기 ───────── */
@@ -605,8 +605,9 @@ function lay(z,kind,x,y,zz,yaw,i){const f=ITEM[kind].f;if(!YARD.names.has(kind))
   YARD.at.push([kind,x,y,zz,yaw,i]);const {st,sm,sg}=z;z.base=st;z.st=z.sm=z.yd;z.sg=z.ys;f(z,x,y,zz,yaw,i);z.st=st;z.sm=sm;z.sg=sg;z.base=null;}
 function placeItem(z,P,kind,n,mode){const it=ITEM[kind];if(!it)return 0;let got=0;z.want[kind]=(z.want[kind]||0)+n;
   if(z.anchor&&z.anchor[kind]){const b=G.BYDONG.get(z.anchor[kind]);if(b){const d=b.door!=null&&G.NODES[b.door]?G.NODES[b.door]:b.c;const near=P.open.concat(P.wall).filter(s=>!s.used&&Math.hypot(s.x-d[0],s.z-d[1])<45).sort((a,c)=>Math.hypot(a.x-d[0],a.z-d[1])-Math.hypot(c.x-d[0],c.z-d[1]));
-    const s=take(near,it.r,{bpad:it.bp});if(s){s.yaw=Math.atan2(d[0]-s.x,d[1]-s.z)+Math.PI;const y=groundY(s.x,s.z);lay(z,kind,s.x,y,s.z,s.yaw,0);got=1;(API.spots[kind]=API.spots[kind]||[]).push([+s.x.toFixed(1),+s.z.toFixed(1),+s.yaw.toFixed(2)]);}}}const order=mode==="door"?["door"]:mode==="path"?["path","wall","open"]:mode==="wall"?["wall","open"]:["open","wall"];
-  for(let i=got;i<n;i++){let s=null;for(const m of order){s=take(P[m],it.r,{bpad:it.bp,allowPath:mode==="door",allowWalk:mode==="door",door:mode==="door"});if(s)break;}if(!s)break;
+    const s=take(near,it.r,{bpad:it.bp,clearLane:kind==="vend"});if(s){s.yaw=Math.atan2(d[0]-s.x,d[1]-s.z)+Math.PI;const y=groundY(s.x,s.z);lay(z,kind,s.x,y,s.z,s.yaw,0);got=1;(API.spots[kind]=API.spots[kind]||[]).push([+s.x.toFixed(1),+s.z.toFixed(1),+s.yaw.toFixed(2)]);}}}const order=mode==="door"?["door"]:mode==="path"?["path","wall","open"]:mode==="wall"?["wall","open"]:["open","wall"];
+  const door=mode==="door",options={bpad:it.bp,allowPath:door,allowWalk:door,door,clearLane:kind==="vend"};
+  for(let i=got;i<n;i++){let s=null;for(const m of order){s=take(P[m],it.r,options);if(s)break;}if(!s)break;
     const y=groundY(s.x,s.z);lay(z,kind,s.x,y,s.z,s.yaw,got);got++;(API.spots[kind]=API.spots[kind]||[]).push([+s.x.toFixed(1),+s.z.toFixed(1),+s.yaw.toFixed(2)]);}
   z.n[kind]=(z.n[kind]||0)+got;return got;}
 function lamps(z,P){
