@@ -122,7 +122,13 @@ function* build(G,R){
   const free=(x,z,r,o)=>!shut(x,z)&&!clash(x,z,r)&&uneven(x,z,Math.min(r,.5))<.42&&(S?S.ok(x,z,r,o):!R.isRoad(x,z)&&!R.isCrosswalk(x,z)&&!G.buildingAt(x,z,r));
   const use=(x,z,r)=>S?.use(x,z,r);
   const uneven=(x,z,r)=>{const h=[surf(x,z),surf(x+r,z),surf(x-r,z),surf(x,z+r),surf(x,z-r)];return Math.max(...h)-Math.min(...h);};
-  const stand=(id,x,z,yaw,r,o={})=>{const y=low(x,z,Math.min(r,.5));put(id,x,y,z,{yaw:yaw+jit(x,z,1)*.02,...o});use(x,z,r);(API.list[id]||(API.list[id]=[])).push([x,z]);return y;};
+  // 44-1동 앞 볼라드와 농생대 진입금지 표지는 1m 보도 칸 안이지만 포장 끝을 벗어난다.
+  const support=(id,x,z)=>{
+    if(!R.fixtureH)return;
+    if(id==="bollard-steel"&&Math.abs(x-69.99)<.02&&Math.abs(z-744.19)<.02||
+       id==="sign-noentry"&&Math.abs(x+158.33)<.02&&Math.abs(z-540.8)<.02)return R.fixtureH(x,z,"ground");
+  };
+  const stand=(id,x,z,yaw,r,o={})=>{const y=support(id,x,z)??low(x,z,Math.min(r,.5));put(id,x,y,z,{yaw:yaw+jit(x,z,1)*.02,...o});use(x,z,r);(API.list[id]||(API.list[id]=[])).push([x,z]);return y;};
   const CH=R.chains?R.chains():[],RUNS=R.runs?R.runs():[],CW=R.crossings?R.crossings():[],JN=R.junctions?R.junctions():[],CALM=R.trafficCalming?R.trafficCalming():[];
   const nearCW=streetSearch(CW,true);
   // 인도 줄 위의 점
@@ -141,7 +147,7 @@ function* build(G,R){
     if(m){m.side=(z-m.z)*m.tx-(x-m.x)*m.tz<0?-1:1;m.nx=-m.tz*m.side;m.nz=m.tx*m.side;}return m;};
   const FLUSH=[];// 바닥에 묻히는 것: 마지막에 한꺼번에 노면에 맞춘다
   const flush=(id,x,z,yaw,rx,rz,kind,o={})=>{FLUSH.push({id,x,z,yaw,rx,rz,kind,...o});};
-  const sign=(id,x,z,fx,fz,hp,top)=>{const y=surf(x,z),o={yaw:yawOf(fx,fz)+jit(x,z,2)*.05,wall:1};put("sign-post",x,y,z,{size:[.1,hp+top,1]});put(id,x,y+hp,z,o);put("sign-back",x,y+hp,z,o);use(x,z,.35);(API.list[id]||(API.list[id]=[])).push([x,z]);};
+  const sign=(id,x,z,fx,fz,hp,top)=>{const y=support(id,x,z)??surf(x,z),o={yaw:yawOf(fx,fz)+jit(x,z,2)*.05,wall:1};put("sign-post",x,y,z,{size:[.1,hp+top,1]});put(id,x,y+hp,z,o);put("sign-back",x,y+hp,z,o);use(x,z,.35);(API.list[id]||(API.list[id]=[])).push([x,z]);};
   const LAMP=0x444b50,GREY=0x8b9296;
 
   /* ── 1. 노면에 그린 맨홀과 빗물받이 ── */
