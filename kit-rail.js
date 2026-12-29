@@ -289,13 +289,13 @@ function straight(P,tol){
 }
 // 산길 계단인가: 학교 건물에서 70m 넘게 떨어진 곳
 const wild=(x,z)=>!G.B.some(b=>(b.dong||b.d)&&x>b.bb[0]-70&&x<b.bb[2]+70&&z>b.bb[1]-70&&z<b.bb[3]+70);
-function handrail(f,o,style){const P=clean(f,line(f,o,SPAN.hand));if(P.length<2)return;const p={age:.25,...FAR,far:240},h=.87;
+function handrail(f,o,style){const P=clean(f,line(f,o,SPAN.hand),o);if(P.length<2)return;const p={age:.25,...FAR,far:240},h=.87;
   if(style==="flat"){API.guard("flat",P,{h:.9});return;}
   const Q=P.rail,last=P.length-1;P.forEach((q,i)=>{const e=i===0?P.end[0]:i===last?P.end[1]:null;if(!e||e.own)post("post-ss",q,h+Q[i][1]-q[1],yawTo(P[Math.max(0,i-1)],P[Math.min(last,i+1)]),{...p,tilt:null});});for(const e of [h,.62])pipe("pipe-ss",Q,e,{h:.76,w:.76,...p});
   for(const [q,to,k] of [[Q[0],Q[1],0],[Q[last],Q[last-1],1]]){if(P.end[k])continue;const dx=q[0]-to[0],dz=q[2]-to[2],l=Math.hypot(dx,dz)||1;B.put("loop-ss",q[0]+dx/l*.15,q[1]+.62,q[2]+dz/l*.15,{yaw:Math.atan2(-dz,dx),size:[.30,h-.62,1],wall:true,...p});}// 양끝은 앞으로 30cm 나와 아랫손잡이로 돌아온다
   claim(P);cnt("handrail",Math.round(along(P).len));}
 // 69동: 계단 가운데 T자 기둥에 손잡이 두 줄
-function twin(f,o){const P=clean(f,line(f,o,1.15));if(P.length<2)return;const p={age:.22,...FAR,far:260},h=.88;const Q=P.rail;P.forEach((q,i)=>post("post-twin",q,h+Q[i][1]-q[1],yawTo(P[0],P[P.length-1]),{...p,tilt:null}));for(const s of [-.17,.17]){const d=side(P[0],P[P.length-1],s);pipe("pipe-ss",Q.map(q=>shift(q,d)),h-.012,{h:.84,w:.84,...p});}cnt("twin",Math.round(along(P).len));}
+function twin(f,o){const P=clean(f,line(f,o,1.15),o);if(P.length<2)return;const p={age:.22,...FAR,far:260},h=.88;const Q=P.rail;P.forEach((q,i)=>post("post-twin",q,h+Q[i][1]-q[1],yawTo(P[0],P[P.length-1]),{...p,tilt:null}));for(const s of [-.17,.17]){const d=side(P[0],P[P.length-1],s);pipe("pipe-ss",Q.map(q=>shift(q,d)),h-.012,{h:.84,w:.84,...p});}cnt("twin",Math.round(along(P).len));}
 // 한 길에서 잇닿은 두 계단 A, B 가 만나는 끝을 서로 맞춘다. m: 옆으로 o 만큼 나간 줄이 줄어들거나 늘어나는 비율
 function meet(A,B){for(const i of [0,1])for(const j of [0,1]){if(dist(i?A.b:A.a,j?B.b:B.a)>.05)continue;const s=i?1:-1,r=j?-1:1,ax=A.ux*s,az=A.uz*s,bx=B.ux*r,bz=B.uz*r,th=Math.atan2(ax*bz-az*bx,ax*bx+az*bz);if(Math.abs(th)>1.8)return;
     const mid=q=>q.y[q.y.length>>1],k=Math.tan(th/2),y=(mid(A.steps[i?A.steps.length-1:0])+mid(B.steps[j?B.steps.length-1:0]))/2;(A.end=A.end||[])[i]={m:-k,y,own:true};(B.end=B.end||[])[j]={m:k,y,own:false};return;}}
@@ -319,8 +319,20 @@ function* stairNeighbors(fl){
   }
 }
 /* 찻길 위나 다른 계단의 디딤판 위로 넘어가는 토막은 잘라 낸다. 가장 긴 성한 구간만 남긴다 */
-function clean(f,P){const foul=p=>R.isRoad(p[0],p[2])||(f.near||[]).some(g=>{const x=p[0]-g.a[0],z=p[2]-g.a[1],t=x*g.ux+z*g.uz;return t>.2&&t<g.L-.2&&Math.abs(z*g.ux-x*g.uz)<g.W/2-.3;});
-  let a=0,b=-1,s=-1;for(let i=0;i<=P.length;i++){if(i<P.length&&!foul(P[i])){if(s<0)s=i;}else if(s>=0){if(i-1-s>b-a)[a,b]=[s,i-1];s=-1;}}if(b-a<1)return [];const O=P.slice(a,b+1);O.rail=P.rail.slice(a,b+1);O.end=[a?null:f.end?.[0],b<P.length-1?null:f.end?.[1]];return O;}
+function clean(f,P,o){const foul=p=>R.isRoad(p[0],p[2])||(f.near||[]).some(g=>{const x=p[0]-g.a[0],z=p[2]-g.a[1],t=x*g.ux+z*g.uz;return t>.2&&t<g.L-.2&&Math.abs(z*g.ux-x*g.uz)<g.W/2-.3;});
+  let a=0,b=-1,s=-1;for(let i=0;i<=P.length;i++){if(i<P.length&&!foul(P[i])){if(s<0)s=i;}else if(s>=0){if(i-1-s>b-a)[a,b]=[s,i-1];s=-1;}}if(b-a<1)return [];
+  // 길 가장자리만 더 확인한다. 손잡이의 되굽은 끝이 기둥보다 30cm 더 나간다.
+  const edge=([x,,z],dir)=>{
+    if(f.wi===955&&(x-f.a[0])*f.ux+(z-f.a[1])*f.uz<6.35)return true; // 900동 앞 보행로
+    if(R.isSidewalk?.(x,z)||R.roadCoverage?.(x,z)>.1||R.nearAsphalt?.(x,z))return true;
+    const dx=dir*f.ux*.3,dz=dir*f.uz*.3;
+    return R.nearAsphalt?.(x+dx,z+dz)||R.isSidewalk?.(x+dx,z+dz)||R.isSidewalk?.(x+2*dx,z+2*dz);
+  };
+  while(a<b&&edge(P[a],-1))a++;
+  while(a<b&&edge(P[b],1))b--;
+  // 짧고 완만한 구간에서 한 기둥만 남으면 촘촘한 간격으로 한 번 더 맞춰 본다.
+  if(b<=a)return f.deep&&o!=null?clean(f,line(f,o,.5)):[];
+  const O=P.slice(a,b+1);O.rail=P.rail.slice(a,b+1);O.end=[a?null:f.end?.[0],b<P.length-1?null:f.end?.[1]];return O;}
 const bothSides=f=>f.steps.length>=7||f.L>4.5;
 /* 디딤판 높이는 landmarks.js 가 계단을 지을 때와 같은 식(profileForSteps, 지금 땅)으로 셈한다. 걷는 높이(Roads.surfaceH)는 쓰지 않는다: central-library.js 가 지도 계단을 곧은 비탈로 셈해 눈에 보이는 디딤판보다 1m 넘게 높은 곳이 있다 */
 function* stairs(){const D=G.D,fl=[],bAt=(x,z)=>!!G.buildingAt(x,z,0),LM=window.Landmarks;if(!LM?.exteriorStairRuns)return;const [X0,Z0,X1,Z1]=D.bounds,inB=p=>p[0]>X0+2&&p[0]<X1-2&&p[1]>Z0+2&&p[1]<Z1-2;
