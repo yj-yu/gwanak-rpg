@@ -506,22 +506,48 @@ function* layWarningTiles(){
   const rows=new Map();
   const surfaces=[];
   R.root.traverse(o=>{if(o.isMesh&&/^roads-(sidewalk|asphalt|walkway-.*)$/.test(o.name))surfaces.push(o);});
-  function* landingFloor(x,z){
-    const triangles=[];
-    for(const mesh of surfaces){
-      const g=mesh.geometry,bs=g.boundingSphere;
-      if(bs&&Math.hypot(bs.center.x-x,bs.center.z-z)>bs.radius+5)continue;
-      const p=g.attributes.position.array,ix=g.index.array,walk=mesh.name!=="roads-asphalt";
-      for(let t=0;t<ix.length;t+=3){
-        if(t%3072===0)yield;
-        const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3,ax=p[a],az=p[a+2];
-        if(Math.min(ax,p[b],p[c])>x+5||Math.max(ax,p[b],p[c])<x-5||
-           Math.min(az,p[b+2],p[c+2])>z+5||Math.max(az,p[b+2],p[c+2])<z-5)continue;
-        const ux=p[b]-ax,uz=p[b+2]-az,vx=p[c]-ax,vz=p[c+2]-az,area=ux*vz-uz*vx;
-        if(Math.abs(area)>1e-7)triangles.push({ax,az,ux,uz,vx,vz,area,y:p[a+1],uy:p[b+1]-p[a+1],vy:p[c+1]-p[a+1],walk});
+  const banks=[];let scanned=0;
+  for(const cw of R.crossings()){
+    if(scanned++%24===0)yield;
+    if(cw.tactile===false||tile<0)continue;
+    const [tx,tz]=cw.dir;
+    for(let i=0;i<2;i++){
+      const s=i?1:-1,legacy=cw.length/2+.55,oldX=cw.x-tz*s*legacy,oldZ=cw.z+tx*s*legacy;
+      if(!cw.tactile&&(onRoad(oldX,oldZ)||!R.isSidewalk(oldX,oldZ)||bAt(oldX,oldZ)))continue;
+      const [bx,bz]=cw.banks[i];
+      banks.push({cw,bx,bz,triangles:[]});
+    }
+  }
+  // 한 도로 조각을 여러 횡단보도가 공유한다. 원본을 한 번만 읽고 가까운 턱에만 면을 나눠 준다.
+  const view=window.MemDiet?.batchView||(a=>a.array);
+  for(const mesh of surfaces){
+    const g=mesh.geometry,bs=g.boundingSphere;
+    const near=bs?banks.filter(q=>!(Math.hypot(bs.center.x-q.bx,bs.center.z-q.bz)>bs.radius+5)):banks;
+    if(!near.length)continue;
+    const p=view(g.attributes.position),ix=view(g.index),walk=mesh.name!=="roads-asphalt";
+    const slice=3*Math.max(1,Math.floor(1024/near.length));
+    for(let t=0;t<ix.length;t+=3){
+      if(t%slice===0)yield;
+      const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3,ax=p[a],az=p[a+2];
+      const x0=Math.min(ax,p[b],p[c]),x1=Math.max(ax,p[b],p[c]);
+      const z0=Math.min(az,p[b+2],p[c+2]),z1=Math.max(az,p[b+2],p[c+2]);
+      let face;
+      for(const q of near){
+        if(x0>q.bx+5||x1<q.bx-5||z0>q.bz+5||z1<q.bz-5)continue;
+        if(!face){
+          const ux=p[b]-ax,uz=p[b+2]-az,vx=p[c]-ax,vz=p[c+2]-az,area=ux*vz-uz*vx;
+          if(!(Math.abs(area)>1e-7))break;
+          face={ax,az,ux,uz,vx,vz,area,y:p[a+1],uy:p[b+1]-p[a+1],vy:p[c+1]-p[a+1],walk};
+        }
+        q.triangles.push(face);
       }
     }
-    return (px,pz)=>{
+  }
+  for(const {cw,bx,bz,triangles} of banks){
+    yield;
+    const [tx,tz]=cw.dir,len=Math.hypot(bx-cw.x,bz-cw.z),ux=(bx-cw.x)/len,uz=(bz-cw.z)/len;
+    const count=Math.floor(Math.min(cw.width,3)/.3);
+    const floor=(px,pz)=>{
       let walk=-Infinity,road=-Infinity;
       for(const f of triangles){
         const dx=px-f.ax,dz=pz-f.az,u=(dx*f.vz-dz*f.vx)/f.area,v=(f.ux*dz-f.uz*dx)/f.area;
@@ -531,40 +557,30 @@ function* layWarningTiles(){
       }
       return walk>road&&walk>=R.groundHeight(px,pz)-.005?walk:null;
     };
-  }
-  for(const cw of R.crossings()){
-    if(cw.tactile===false||tile<0)continue;
-    const [tx,tz]=cw.dir;
-    for(let i=0;i<2;i++){
-      const s=i?1:-1,legacy=cw.length/2+.55,oldX=cw.x-tz*s*legacy,oldZ=cw.z+tx*s*legacy;
-      if(!cw.tactile&&(onRoad(oldX,oldZ)||!R.isSidewalk(oldX,oldZ)||bAt(oldX,oldZ)))continue;
-      const [bx,bz]=cw.banks[i],len=Math.hypot(bx-cw.x,bz-cw.z),ux=(bx-cw.x)/len,uz=(bz-cw.z)/len;
-      const floor=yield* landingFloor(bx,bz),count=Math.floor(Math.min(cw.width,3)/.3);
-      // At a change in road width the bank can fall one parking bay short of the paved kerb.
-      for(let setback=.45;setback<=(cw.tactile?3.75:1.65)+.001;setback+=.3){
-        const cx=bx+ux*setback,cz=bz+uz*setback,tiles=[];
-        for(let j=0;j<count;j++){
-          const d=(j-(count-1)/2)*.3,x=cx+tx*d,z=cz+tz*d;
-          const corners=[[-1,1],[1,1],[-1,-1],[1,-1]].map(([i,k])=>{
-            const px=x+.15*(i*tx+k*tz),pz=z+.15*(i*tz-k*tx),y=floor(px,pz);
-            return y===null?null:[px,y+.009,pz];
-          });
-          tiles.push(corners.every(Boolean)?corners:null);
-        }
-        // A row ends at the edge of the paved landing, including on a curved return.
-        const center=Math.floor(count/2);if(!tiles[center])continue;
-        let lo=center,hi=center;
-        while(lo&&tiles[lo-1])lo--;while(hi+1<count&&tiles[hi+1])hi++;
-        if(hi-lo<1)continue;
-        const c=chunk(cx,cz);
-        if(!rows.has(c))rows.set(c,[]);
-        for(let j=lo;j<=hi;j++){
-          const f=face(tile,.3,.3),pos=f.attributes.position;
-          for(const [k,at] of [0,2,1,2,3,1].entries())pos.setXYZ(k,...tiles[j][at]);
-          rows.get(c).push(f);
-        }
-        nTac++;break;
+    // At a change in road width the bank can fall one parking bay short of the paved kerb.
+    for(let setback=.45;setback<=(cw.tactile?3.75:1.65)+.001;setback+=.3){
+      const cx=bx+ux*setback,cz=bz+uz*setback,tiles=[];
+      for(let j=0;j<count;j++){
+        const d=(j-(count-1)/2)*.3,x=cx+tx*d,z=cz+tz*d;
+        const corners=[[-1,1],[1,1],[-1,-1],[1,-1]].map(([i,k])=>{
+          const px=x+.15*(i*tx+k*tz),pz=z+.15*(i*tz-k*tx),y=floor(px,pz);
+          return y===null?null:[px,y+.009,pz];
+        });
+        tiles.push(corners.every(Boolean)?corners:null);
       }
+      // A row ends at the edge of the paved landing, including on a curved return.
+      const center=Math.floor(count/2);if(!tiles[center])continue;
+      let lo=center,hi=center;
+      while(lo&&tiles[lo-1])lo--;while(hi+1<count&&tiles[hi+1])hi++;
+      if(hi-lo<1)continue;
+      const c=chunk(cx,cz);
+      if(!rows.has(c))rows.set(c,[]);
+      for(let j=lo;j<=hi;j++){
+        const f=face(tile,.3,.3),pos=f.attributes.position;
+        for(const [k,at] of [0,2,1,2,3,1].entries())pos.setXYZ(k,...tiles[j][at]);
+        rows.get(c).push(f);
+      }
+      nTac++;break;
     }
   }
   for(const [c,tiles] of rows){
