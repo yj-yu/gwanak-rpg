@@ -38,7 +38,22 @@ async function measure(low){
     [369.1,658.4],
     [227.26,899.82],
     [610.03,-508.63],
-    [-92.92,-428.21]
+    [-92.92,-428.21],
+    [-404.88,-743],
+    [-408.67,-733.75],
+    [-422.02,-727.74],
+    [-572.09,-851.55],
+    [-568.91,-861.3],
+    [-550.41,-882.2],
+    [-553.79,-872.6],
+    [-840.53,-954.28],
+    [-846.56,-985.54],
+    [-843.44,-976.66],
+    [-1003.76,-970.35],
+    [-146.21,-617.68],
+    [-137.54,-606.92],
+    [-128.37,-586.26],
+    [-138.19,-594.99]
   ];
   const verges=[[-1001.86,-931.93],[100.3,1517.9],[-154.49,-76.51],[266.71,829.44],[361.22,661.77],
     [-191.16,-292.89],[-125.64,613.89],[223.4,904.7],[100.47,1277.18],
@@ -74,12 +89,25 @@ async function measure(low){
     const point=add(x+u*Math.cos(angle)+v*Math.sin(angle),y,z-u*Math.sin(angle)+v*Math.cos(angle));
     (pad?margin:guide).push(point);
   }
+  const postPath=new w._T.Triangle(),probe=new w._T.Vector3(),hit=new w._T.Vector3();
+  function checkMast(a,i,j,k){
+    // Only compare the mast at bollard height. The box above a pedestrian
+    // signal extends beyond the shaft and can safely project over the walk.
+    const x=a[i],z=a[i+2];
+    postPath.a.fromArray(a,i);postPath.b.fromArray(a,j);postPath.c.fromArray(a,k);
+    for(const p of posts){
+      if(Math.abs(p.x-x)>1||Math.abs(p.z-z)>1)continue;
+      probe.set(p.x,p.y+.45,p.z);postPath.closestPointToPoint(probe,hit);
+      if(hit.distanceToSquared(probe)<.098**2)p.mast=true;
+    }
+  }
   R.root.traverse(mesh=>{
     const signal=mesh.name==="roads-signal",asphalt=mesh.name==="roads-asphalt";
     if(!mesh.isMesh||(!signal&&!asphalt&&mesh.name!=="roads-sidewalk"))return;
     const a=mesh.geometry.attributes.position.array,ix=mesh.geometry.index.array;
     for(let t=0;t<ix.length;t+=3){
       const i=ix[t]*3,j=ix[t+1]*3,k=ix[t+2]*3,x0=a[i],z0=a[i+2];
+      if(signal)checkMast(a,i,j,k);
       const xmin=Math.floor(Math.min(x0,a[j],a[k])/8),xmax=Math.floor(Math.max(x0,a[j],a[k])/8);
       const zmin=Math.floor(Math.min(z0,a[j+2],a[k+2])/8),zmax=Math.floor(Math.max(z0,a[j+2],a[k+2])/8);
       for(let x=xmin;x<=xmax;x++)for(let z=zmin;z<=zmax;z++){
@@ -136,11 +164,12 @@ async function measure(low){
   // Roadside cells can extend beyond the actual end of the pavement.
   const suspended=list.filter(p=>!p.signal&&!Number.isFinite(p.deck)&&p.y-p.ground>.035);
   assert.deepEqual(suspended.map(address),[],"post has neither pavement nor terrain support");
+  assert.deepEqual(list.filter(p=>p.mast).map(address),[],"keep steel bases clear of signal masts");
   const moved=list.filter(p=>p.rim);
   assert.equal(list.length,288,"omit only the narrow tip");
   assert.equal(moved.filter(p=>p.verge).length,29);
   for(const p of moved.filter(p=>p.verge))assert.equal(p.y,p.ground,"base at "+address(p));
-  assert.equal(moved.filter(p=>!p.verge).length,14);
+  assert.equal(moved.filter(p=>!p.verge).length,29);
   assert(!list.some(q=>Math.hypot(q.x-227.11,q.z-899.87)<.03));
   assert(moved.some(q=>q.x===81.7&&q.z===-451.37));
   assert(!list.some(q=>Math.hypot(q.x-79.57,q.z+447.39)<.5));
