@@ -2621,8 +2621,23 @@ AT.width=T.__mobGuarded?512:1024;AT.height=AT.width/2;
   cell(4,()=>{const gr=g.createRadialGradient(0,0,20,0,0,118);gr.addColorStop(0,"#5a5853");gr.addColorStop(1,"#3a3936");g.fillStyle=gr;g.beginPath();g.arc(0,0,118,0,Math.PI*2);g.fill();g.strokeStyle="#77746c";g.lineWidth=10;g.stroke();
     g.strokeStyle="#2c2b29";g.lineWidth=5;for(let r=30;r<110;r+=22){g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke();}for(let a=0;a<8;a++){g.beginPath();g.moveTo(0,0);g.lineTo(Math.cos(a*0.785)*110,Math.sin(a*0.785)*110);g.stroke();}});
   cell(5,()=>{g.fillStyle="#4b4a46";g.fillRect(-60,-120,120,240);g.strokeStyle="#8b8880";g.lineWidth=8;g.strokeRect(-60,-120,120,240);g.fillStyle="#1d1c1a";for(let y=-104;y<104;y+=22)g.fillRect(-46,y,92,12);});
-  cell(6,()=>{g.strokeStyle="rgba(22,22,22,1)";g.lineCap="round";let s3=11;const r3=()=>{s3=(s3*16807)%2147483647;return s3/2147483647;};
-    const br=(x,y,a,len,w,dep)=>{g.lineWidth=w;g.beginPath();g.moveTo(x,y);let cx=x,cy=y;for(let k=0;k<6;k++){a+=(r3()-0.5)*0.9;cx+=Math.cos(a)*len/6;cy+=Math.sin(a)*len/6;g.lineTo(cx,cy);if(dep<2&&r3()<0.25)br(cx,cy,a+(r3()<0.5?1:-1)*(0.6+r3()*0.6),len*0.45,Math.max(2,w-2),dep+1);}g.stroke();};
+  cell(6,()=>{
+    // A branch can reach the speed limit in the tile above. Leave a filtering margin.
+    g.beginPath();g.rect(-126,-126,252,252);g.clip();
+    g.strokeStyle="rgba(22,22,22,1)";g.lineCap="round";let s3=11;const r3=()=>{s3=(s3*16807)%2147483647;return s3/2147483647;};
+    const br=(x,y,a,len,w,dep)=>{
+      g.lineWidth=w;g.beginPath();g.moveTo(x,y);
+      for(let k=0;k<6;k++){
+        a+=(r3()-0.5)*0.9;x+=Math.cos(a)*len/6;y+=Math.sin(a)*len/6;g.lineTo(x,y);
+        if(dep<2&&r3()<0.25){
+          g.stroke();
+          br(x,y,a+(r3()<0.5?1:-1)*(0.6+r3()*0.6),len*0.45,Math.max(2,w-2),dep+1);
+          // beginPath in the branch replaced the parent path. Resume at the fork.
+          g.lineWidth=w;g.beginPath();g.moveTo(x,y);
+        }
+      }
+      g.stroke();
+    };
     br(-110,-30,0.1,230,6,0);br(-40,60,-0.9,120,4,1);br(20,-90,1.7,140,4,1);});
   cell(7,()=>{g.fillStyle="#f0c23a";g.font="bold 104px 'IBM Plex Sans KR','Noto Sans KR',sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText("버스",0,0);});}
 const cellUV=i=>{const c=i%4,r=Math.floor(i/4);return [c/4,(c+1)/4,1-(r+1)/2,1-r/2];};
