@@ -9,8 +9,8 @@ const a=kit.indexOf("  cell(i){"),b=kit.indexOf("  drop(i){",a);
 const c=src.indexOf("function* swapStreet()"),d=src.indexOf('done("street",n);',c);
 assert(a>0&&b>a&&c>0&&d>c);
 const cell=Function("CELL","return ({"+kit.slice(a,b)+"}).cell;")(+kit.match(/const CELL=(\d+)/)[1]);
-const build=Function("window","Kit","seat","SET","flip","done",`
- const {floor,hypot}=Math,key=(x,z)=>x*8192+z,H=()=>0,yawOf=()=>0,veil=()=>{};
+const build=Function("window","Kit","seat","SET","flip","done","yawOf",`
+ const {floor,hypot}=Math,key=(x,z)=>x*8192+z,H=()=>0,veil=()=>{};
  ${src.slice(c,d)} done("street",n);}
  return swapStreet();`);
 const F={ball:[],n:0,lim:[],part:[],home:[],idx:new Map([["sort-gen",1]]),cells:new Map()};
@@ -39,3 +39,23 @@ visible[1503]=1;
 assert.deepEqual(replay(),[1,1,3,1,1,3]);
 assert(reads<100,"visibility reads include distant objects: "+reads);
 console.log("PASS yard recycling, visibility reads",reads);
+
+// The first yield must bound work even on a layer with many items.
+{
+  const calls=[],angles=[];
+  let touched=0,retired=0;
+  const entries=Array.from({length:256},(_,i)=>({get x(){touched++;return 100+i;},z:300,e:i?Object.assign([i],{13:20}):null}));
+  const w={Streetscape:{ready:true,layers:{bins:{items:entries}}}};
+  const set={bin(){assert.fail("unexpected neighbour");},sort(x,z,a){calls.push([x,z,a]);}};
+  const gen=build(w,{families:{yard:F}},(x,z)=>[x,z],set,fn=>{retired++;fn();},
+    (k,n)=>assert.equal(n,entries.length),e=>{angles.push(e[0]);return e[0];});
+  assert(!gen.next().done);
+  assert.equal(touched,1,"the first slice read future rows");
+  assert.equal(angles.length,0);
+  assert.equal(retired,0);
+  for(const _ of gen){}
+  assert.equal(retired,1);
+  assert.equal(angles.length,entries.length-1);
+  assert.deepEqual(calls,entries.map((_,i)=>[100+i,300,i]));
+}
+console.log("PASS hand off street items one row at a time");
