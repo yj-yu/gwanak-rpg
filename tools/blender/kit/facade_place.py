@@ -301,7 +301,7 @@ class Site:
     def eave(self, w, u, f, t, below=1.25):
         """선홈통 자리: 처마가 있으면 그 밑까지, 없으면 난간 아래 물받이통까지. (벽, 튀어나온 깊이, 위 끝, 처마에 닿음)"""
         s = w.rect(u-.1, u+.1, f, t)
-        if s[0].stop-s[0].start < 40: return None
+        if s[0].stop-s[0].start < 40 or s[1].stop <= s[1].start: return None
         D = np.median(w.D[s], 1); m = float(np.median(D)); over = np.nonzero(D > m+.12)[0]; top = t-below; cap = below < 1
         if len(over) and over[0]*RES > (t-f)*.55: top = f+over[0]*RES; cap = True
         r = self.strip(w, u, .13, f+.05, top-.02)
