@@ -565,7 +565,10 @@ async function loadDetail(r=WORLD.r){
     const D=lastDetail?.deref()||await (detailJob??=unpackDetail().finally(()=>{detailJob=null;}));
     if(!bindDetail(r,null))return;
     const n=detailLayers,S=Math.sqrt(D.length/(4*n));
-    const t=new T.DataArrayTexture(D,S,S,n);t.format=T.RGBAFormat;t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.unpackAlignment=4;t.needsUpdate=true;
+    const t=new T.DataArrayTexture(D,S,S,n);t.format=T.RGBAFormat;t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.unpackAlignment=4;
+    // 실내에 먼저 올린 뒤에는 원본이 없다. 캠퍼스의 미리 올리기에서도 이 무늬를 제외한다.
+    if(r!==WORLD.r)t.userData.roomOnly=true;
+    t.needsUpdate=true;
     t.onUpdate=()=>{t.image.data=null;t.onUpdate=null;};
     entry.t=t;bindDetail(r,t);
   }catch(e){console.warn("Kit detail",e);}
