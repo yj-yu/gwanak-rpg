@@ -170,21 +170,27 @@
           const k=key(ix,iz);if(!state.segments.has(k))state.segments.set(k,[]);state.segments.get(k).push(seg);
         }
       if(state.inCampus(...a)&&state.inCampus(...b)){textureStation+=surfaceLength;continue;}
-      const section=t=>({x:mix(a[0],b[0],t),z:mix(a[1],b[1],t),nx:mix(joins[j][0],joins[j+1][0],t),
-        nz:mix(joins[j][1],joins[j+1][1],t),d:dist[j]+len*t,textureStation:textureStation+surfaceLength*t});
-      let from=section(0);
+      // Store one range per uninterrupted stretch of a segment in a tile.
+      // Only nearby tiles will need the normals, UVs and individual treads.
+      let x0=a[0],z0=a[1],run,lastCell;
       for(let i=1;i<=n;i++){
         if(i%64===0)yield;
-        const to=section(i/n),x=(from.x+to.x)/2,z=(from.z+to.z)/2;
+        const t=i/n,x1=mix(a[0],b[0],t),z1=mix(a[1],b[1],t);
+        const x=(x0+x1)/2,z=(z0+z1)/2;
+        x0=x1;z0=z1;
         // Campus roads and the three original Trails courses supply their own surfaces.
-        if(state.inCampus(x,z)){from=to;continue;}
+        if(state.inCampus(x,z)){lastCell=null;continue;}
         const ix=Math.floor(x/TILE),iz=Math.floor(z/TILE),k=key(ix,iz);
         let cell=state.cells.get(k);
-        if(!cell){cell={ix,iz,spans:[]};state.cells.set(k,cell);}
-        const span={from,to,width,way,steps,deck,overall,surveyed};
-        cell.spans.push(span);
-        if(hasRail)(cell.rails??=[]).push(span);
-        from=to;state.stats.spans++;
+        if(!cell){cell={ix,iz,runs:[]};state.cells.set(k,cell);}
+        if(cell!==lastCell){
+          run={seg,startNormal:joins[j],endNormal:joins[j+1],d:dist[j],textureStation,surfaceLength,
+            n,first:i-1,end:i,steps,deck,overall,surveyed};
+          cell.runs.push(run);
+          if(hasRail)(cell.rails??=[]).push(run);
+          lastCell=cell;
+        }else run.end=i;
+        state.stats.spans++;
       }
       textureStation+=surfaceLength;
     }
@@ -425,10 +431,27 @@
       }
     }
   }
+  function section(run,i) {
+    const {seg:{a,b,len},startNormal:p,endNormal:q}=run,t=i/run.n;
+    return {x:mix(a[0],b[0],t),z:mix(a[1],b[1],t),nx:mix(p[0],q[0],t),nz:mix(p[1],q[1],t),
+      d:run.d+len*t,textureStation:run.textureStation+run.surfaceLength*t};
+  }
+  function* cellSpans(runs) {
+    for(const run of runs){
+      const {seg:{width,way},steps,deck,overall,surveyed}=run;
+      // Shared row identity joins successive steps, but never across a gap or bend.
+      let from=section(run,run.first);
+      for(let i=run.first+1;i<=run.end;i++){
+        const to=section(run,i);
+        yield {from,to,width,way,steps,deck,overall,surveyed};
+        from=to;
+      }
+    }
+  }
   function* buildCell(cell,group,fittings) {
     const batches=new Map();
     let previous=null;
-    for(const s of fittings?cell.rails:cell.spans){
+    for(const s of cellSpans(fittings?cell.rails:cell.runs)){
       if(fittings)handrail(s,meshBatch(batches,"rail"));
       else{
         const type=surface(s);
