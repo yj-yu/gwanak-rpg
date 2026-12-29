@@ -1542,7 +1542,7 @@ for(const st of LMS){
   if(st.detParts.length){const m=new T.Mesh(merge(st.detParts),MAT);m.castShadow=true;m.receiveShadow=true;st.det.add(m);}
   if(st.glow.length){st.det.add(new T.Mesh(merge(st.glow),GLOW));}
   if(st.sign.length){const g=merge(st.sign.map(f=>{if(!f.attributes.normal)f.computeVertexNormals();return f;}),true);st.det.add(new T.Mesh(g,st.signMaterial||SIGNMAT));}
-  if(st.flowers.length){const m=new T.Mesh(merge(st.flowers.map(shadeY)),FLOWER);st.det.add(m);}
+  if(st.flowers.length){const m=new T.Mesh(merge(st.flowers.map(g=>shadeY(g))),FLOWER);st.det.add(m);}
   try{if(G.makeLabel&&st.id!=="libsteps"&&st.id!=="ojak"){const s=G.makeLabel(st.d.name,"랜드마크");s.scale.multiplyScalar(0.62);const [x,z]=st.c;s.position.set(x,gH(x,z)+(st.id==="m419"?15:st.id==="fall"?8:6.5),z);s.visible=false;root.add(s);st.label=s;window.Labels&&Labels.register("landmark",s);}}catch(e){}
   st.parts=st.detParts=st.glow=st.sign=st.flowers=null;}
 
