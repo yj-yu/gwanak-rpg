@@ -480,6 +480,36 @@ function glbInstanced(scene,obj,pl,shadow=true,instances){if(!obj||!pl.length)re
 /* ───────── GLB 교체 (선택) ───────── */
 let GLB={};
 let pendingGatePlaza;
+// The city kit embeds the same PNG in several separate glTFs. Compare the
+// bytes before decoding. Each model still needs its own transform and lifetime.
+function cityLoader(){
+  const loader=new T.GLTFLoader(),palettes=[];
+  loader.register?.(parser=>({
+    name:"cityPalette",
+    loadTexture(i){
+      const j=parser.json,t=j.textures[i],img=j.images?.[t.source];
+      if(j.textures.length!==1||t.extensions||img?.name!=="colormap"||
+         img.mimeType!=="image/png"||img.bufferView==null)return null;
+      const spec=JSON.stringify([t,j.samplers?.[t.sampler],j.materials]);
+      return parser.getDependency("bufferView",img.bufferView).then(buffer=>{
+        const bytes=new Uint8Array(buffer);
+        const same=palettes.find(p=>p.spec===spec&&p.bytes.length===bytes.length&&bytes.every((b,k)=>p.bytes[k]===b));
+        if(!same){
+          const pending=parser.loadTexture(i);
+          palettes.push({spec,bytes,pending});
+          return pending;
+        }
+        return same.pending.then(map=>{
+          if(!map)return parser.loadTexture(i);
+          const copy=map.clone();
+          parser.associations.set(copy,{textures:i});
+          return copy;
+        });
+      },()=>parser.loadTexture(i));
+    }
+  }));
+  return loader;
+}
 async function loadGLBs(only){
   let man;try{const r=await fetch("models/manifest.json",{cache:"no-cache"});if(!r.ok)return;man=await r.json();}catch(e){return;}
   if(!T.GLTFLoader){await new Promise(res=>{const s=document.createElement("script");s.src="gltf-loader.js";s.onload=res;s.onerror=res;document.head.appendChild(s);});}
@@ -488,10 +518,11 @@ async function loadGLBs(only){
   const ents=Object.entries(man).filter(([key,v])=>(!only||key===only)&&(!v.lazy||only===key));
   // Load the model families from the asset manifest.
   await Promise.all(ents.filter(([,v])=>v.files).map(async([key,v])=>{
+    const modelLoader=key==="city"&&v.dir==="kenney/city/"?cityLoader():ld;
     const list=await Promise.all(v.files.map(async file=>{
       const url="models/"+(v.dir||"")+file;
       try{
-        const scene=(await ld.loadAsync(url)).scene;
+        const scene=(await modelLoader.loadAsync(url)).scene;
         const name=file.replace(/\.(glb|json)$/,"");scene.userData.fname=name;
         const model=fit(scene,v);model.name=name;return model;
       }catch(e){return null;}
