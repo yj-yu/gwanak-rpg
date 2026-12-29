@@ -125,6 +125,13 @@ function* build(G,R){
   // 44-1동 앞 볼라드와 농생대 진입금지 표지는 1m 보도 칸 안이지만 포장 끝을 벗어난다.
   const support=(id,x,z)=>{
     if(!R.fixtureH)return;
+    // 낮아지는 보도의 실측 높이(cm). 1m 단위 보도 판정은 네 곳 모두 20cm다.
+    if(id==="lamp-bollard"&&Math.abs(x-513.01)<.02&&Math.abs(z-191.54)<.02)return R.fixtureH(x,z,8);
+    if(id==="lamp-garden"){
+      if(Math.abs(x-45.05)<.02&&Math.abs(z+422.65)<.02)return R.fixtureH(x,z,12);
+      if(Math.abs(x-590.17)<.02&&Math.abs(z+69.64)<.02)return R.fixtureH(x,z,10);
+      if(Math.abs(x+221.35)<.02&&Math.abs(z+422.93)<.02)return R.fixtureH(x,z,11);
+    }
     if(id==="bollard-steel"&&Math.abs(x-69.99)<.02&&Math.abs(z-744.19)<.02||
        id==="sign-noentry"&&Math.abs(x+158.33)<.02&&Math.abs(z-540.8)<.02)return R.fixtureH(x,z,"ground");
   };

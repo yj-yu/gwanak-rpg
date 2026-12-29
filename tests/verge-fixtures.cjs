@@ -39,4 +39,24 @@ for(const [lawn,bank] of [[80.75963,58.35121],[80.725,58.2764]]){
   delete R.fixtureH;
   near(kit.stand("bollard-steel",x,z,0,.2),lawn+.2);
 }
+// A 20 cm sidewalk cell can include a sloping pedestrian landing.
+// These anchors are selected before the final street pass, which can skip
+// one if another lamp was placed first. Check both the base and the row.
+const paths=[
+  ["lamp-bollard",513.013,191.536,8],
+  ["lamp-garden",45.052,-422.651,12],
+  ["lamp-garden",590.174,-69.636,10],
+  ["lamp-garden",-221.35,-422.93,11]
+];
+for(const [id,x,z,cm] of paths){
+  const rows=[],h=31.12;
+  const R={surfaceH:()=>h+.2,fixtureH:(x,z,offset)=>h+offset/100};
+  const kit=build(R,(...args)=>rows.push(args));
+  near(kit.stand(id,x,z,0,.25,{c:0x3f464b}),h+cm/100);
+  assert.deepEqual(rows,[[id,x,h+cm/100,z,{yaw:0,c:0x3f464b}]]);
+  near(kit.stand(id,x,z+.1,0,.25),h+.2);
+  near(kit.stand("lamp-6m",x,z,0,.25),h+.2);
+  delete R.fixtureH;
+  near(kit.stand(id,x,z,0,.25),h+.2);
+}
 console.log("PASS: verge bases, sign panels and unaffected fixtures");
