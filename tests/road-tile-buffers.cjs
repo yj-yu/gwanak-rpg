@@ -117,7 +117,7 @@ function test(n,repeat,mixed=false){
   for(const step of build(...rows))for(const [i,b] of rows.entries()){
     for(const key in limits[i])assert(b[key].length<=limits[i][key],"copied road stream: "+key);
   }
-  for(const b of rows)for(const a of Object.values(b))assert.equal(a.length,0);
+  for(const [i,b] of rows.entries())for(const key in limits[i])assert.equal(b[key].length,0,key);
   const tile=chunks.get("0,0");
   assert.equal(tile.children.length,1);
   const obj=tile.children[0],a=obj.geometry.attributes;

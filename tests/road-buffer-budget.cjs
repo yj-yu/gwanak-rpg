@@ -25,6 +25,14 @@ const probe="const roadSteps=window.roadSteps={height:0,max:0,all:0,bands:0,maxB
     roadSteps.max=Math.max(roadSteps.max,roadSteps.height);
     roadSteps.height=0;`)
   .replace("function* start(G,clock){", "function* start(G,clock){let fullScan=0,checks=0;")
+  .replace("this.p.push(x,y,z);",`
+    if((this===ASP||this===BRICK||this===SWK)&&(nx!==0||ny!==1||nz!==0))
+      throw new Error("varying normals on a flat road stream");
+    this.p.push(x,y,z);`)
+  .replace("const verts={asphalt:",`
+    window.flat=[ASP,BRICK,SWK].map(b=>[b.p.length,b.n?.length||0]);
+    window.paint=[MRK.p.length,MRK.u?.length||0];
+    const verts={asphalt:`)
   .replace("const vertexArrays=b=>",`
   const reads=new Map();
   const vertexArrays=b=>{reads.set(b,(reads.get(b)||0)+1);return columns(b);};
@@ -46,6 +54,12 @@ const probe="const roadSteps=window.roadSteps={height:0,max:0,all:0,bands:0,maxB
   console.log("vertex lists",reads.reduce((n,v)=>n+v,0),"batches",reads.length);
   assert(Math.max(...reads)<=3,"per-vertex attribute lists");
   assert.equal(retained,0,"private road arrays left after packing");
+  for(const [positions,normals] of w.flat){
+    assert(positions>0);
+    assert.equal(normals,0,"duplicate upward normals");
+  }
+  assert(w.paint[0]>0);
+  assert.equal(w.paint[1],0,"redundant paint UVs");
   assert(w.probe.checks>0&&w.probe.checks<w.probe.fullScan/4,"whole-campus apron scan");
   assert(w.roadSteps.all>100000&&w.roadSteps.max>0&&w.roadSteps.max<=24000,
     "height samples between yields: "+w.roadSteps.max);
@@ -60,6 +74,9 @@ const probe="const roadSteps=window.roadSteps={height:0,max:0,all:0,bands:0,maxB
   r.root.traverse(m=>{
     if(!/^roads-(asphalt|sidewalk|plain)$/.test(m.name))return;
     const a=m.geometry.attributes,N=a.position.count,index=m.geometry.index.array;
+    if(m.name==="roads-asphalt"||m.name==="roads-sidewalk"){
+      for(let i=0;i<N;i++)assert(a.normal.getX(i)===0&&a.normal.getY(i)===1&&a.normal.getZ(i)===0);
+    }
     assert(N>0&&index.length>0&&index.length%3===0);
     for(const k of ["normal","uv","color"])assert.equal(a[k].count,N);
     for(let i=0;i<index.length;i++)assert(index[i]<N);

@@ -1514,8 +1514,15 @@ const visibleGround=gH;
 /* ── 기하 빌더 ── */
 // w: road-wear.js 가 읽는 길 방향 좌표(gwLane). 아스팔트와 보도에만 둔다
 function Bld(lane){this.p=[];this.n=[];this.u=[];this.c=[];this.i=[];if(lane){this.w=[];this.lane=[0,0,0];}}
-const vertexArrays=b=>b.w?[[b.p,3],[b.n,3],[b.u,2],[b.c,3],[b.w,3]]:b.n?[[b.p,3],[b.n,3],[b.u,2],[b.c,3]]:[[b.p,3],[b.u,2],[b.c,3]];
-Bld.prototype.v=function(x,y,z,nx,ny,nz,u,v,r,g,b){this.p.push(x,y,z);this.n?.push(nx,ny,nz);this.u.push(u,v);this.c.push(r,g,b);if(this.w)this.w.push(this.lane[0],this.lane[1],this.lane[2]);return this.p.length/3-1;};
+const vertexArrays=b=>{
+  const parts=[[b.p,3]];
+  if(b.n)parts.push([b.n,3]);
+  if(b.u)parts.push([b.u,2]);
+  parts.push([b.c,3]);
+  if(b.w)parts.push([b.w,3]);
+  return parts;
+};
+Bld.prototype.v=function(x,y,z,nx,ny,nz,u,v,r,g,b){this.p.push(x,y,z);this.n?.push(nx,ny,nz);this.u?.push(u,v);this.c.push(r,g,b);if(this.w)this.w.push(this.lane[0],this.lane[1],this.lane[2]);return this.p.length/3-1;};
 Bld.prototype.tri=function(a,b,c,up){// up: 원하는 법선 방향 [x,y,z] 에 맞게 감기 방향 정리
   const P=this.p,ax=P[a*3],ay=P[a*3+1],az=P[a*3+2];const ux=P[b*3]-ax,uy=P[b*3+1]-ay,uz=P[b*3+2]-az,vx=P[c*3]-ax,vy=P[c*3+1]-ay,vz=P[c*3+2]-az;
   const cx=uy*vz-uz*vy,cy=uz*vx-ux*vz,cz=ux*vy-uy*vx;if(cx*up[0]+cy*up[1]+cz*up[2]<0)this.i.push(a,c,b);else this.i.push(a,b,c);};
@@ -1525,6 +1532,10 @@ Bld.prototype.geo=function(){const g=new T.BufferGeometry();g.setAttribute("posi
 const UP=[0,1,0];
 const WEAR=!!window.RoadWear?.on,EDGES=qs.get("roadedge")!=="0";
 const ASP=new Bld(WEAR),BRICK=new Bld(),SWK=new Bld(WEAR),CRB=new Bld(),MRK=new Bld(),DEC=new Bld(),POLE=new Bld();
+// Only these three pavement streams use a constant upward normal.
+// Derive paint UVs from the final position after fitting and clipping.
+ASP.n=BRICK.n=SWK.n=null;
+MRK.u=null;
 
 /* ── 5. 아스팔트 ── */
 // Both pavement scans cover a measured 2 × 2 m patch.
@@ -3397,12 +3408,14 @@ function* split(b,material,name,pave){
         const i=source[j];local[i]=0;
         for(let k=0;k<3;k++){
           position[3*j+k]=p[3*i+k];
-          normal[3*j+k]=Math.round(b.n[3*i+k]*127);
+          if(b.n)normal[3*j+k]=Math.round(b.n[3*i+k]*127);
           color[3*j+k]=T.DataUtils.toHalfFloat(b.c[3*i+k]);
         }
         box.expandByPoint(point.fromArray(position,j*3));
-        uv[2*j]=b.u[2*i];uv[2*j+1]=b.u[2*i+1];
-        if(moved&&to===mAsp){uv[2*j]=p[3*i]*AU;uv[2*j+1]=p[3*i+2]*AU;}
+        if(!b.n)normal[3*j+1]=127;
+        if(b.vOrigin!=null){uv[2*j]=p[3*i]*AU;uv[2*j+1]=p[3*i+2]*AU+b.vOrigin;}
+        else if(moved&&to===mAsp){uv[2*j]=p[3*i]*AU;uv[2*j+1]=p[3*i+2]*AU;}
+        else{uv[2*j]=b.u[2*i];uv[2*j+1]=b.u[2*i+1];}
         if(b.w)for(let k=0;k<3;k++)lane[3*j+k]=b.w[3*i+k];
         if(mixed)lane[3*j+1]+=64*kind;
         if(moved&&!b.w&&lane)lane[3*j]=0;
@@ -3468,7 +3481,9 @@ API.addRoadDetailMesh=(name,fill,material)=>finish(addGroundMesh(name,fill,mater
 const verts={asphalt:(ASP.p.length+BRICK.p.length)/3,sidewalk:SWK.p.length/3,
   plain:(MRK.p.length+CRB.p.length+EDGE.p.length)/3};
 function dropBuilder(b){
-  b.p.length=b.n.length=b.u.length=b.c.length=b.i.length=0;
+  b.p.length=b.c.length=b.i.length=0;
+  if(b.n)b.n.length=0;
+  if(b.u)b.u.length=0;
   if(b.w)b.w.length=0;
 }
 yield* split(ASP,mAsp,"asphalt");dropBuilder(ASP);
@@ -3478,10 +3493,7 @@ yield* split(SWK,mSwk,"sidewalk",true);dropBuilder(SWK);
 // Apply the existing UVs and tint before packing the three streams together.
 {
   const cc=new T.Color("#cfccc4"),vOrigin=Math.ceil(-Z0*AU)+1;
-  for(let i=0;i<MRK.p.length/3;i++){
-    if(i%8192===0)yield;
-    MRK.u[i*2]=MRK.p[i*3]*AU;MRK.u[i*2+1]=MRK.p[i*3+2]*AU+vOrigin;
-  }
+  MRK.vOrigin=vOrigin;
   for(const b of [CRB,EDGE]){
     for(let k=0;k<b.p.length;k+=3){
       if(k%24576===0)yield;
