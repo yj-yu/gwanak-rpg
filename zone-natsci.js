@@ -33,8 +33,11 @@ window.CampusInscriptions=(()=>{
   const slots=new Map();
   const font="'Apple SD Gothic Neo','Malgun Gothic',Arial,sans-serif";
   function atlas(){
-    const c=document.createElement("canvas");c.translate=false;c.width=c.height=1024;
+    const c=document.createElement("canvas");c.translate=false;
+    c.width=c.height=T.__mobGuarded?512:1024;
     const g=c.getContext("2d");
+    // Keep the 1024-unit slots and draw directly at the final upload size.
+    if(c.width!==1024)g.scale(c.width/1024,c.height/1024);
     function cell(id,x,y,w,h,draw){
       g.save();g.translate(x,y);g.beginPath();g.rect(0,0,w,h);g.clip();
       const line=(s,c,px,u,v,max=w-6,weight=600)=>{
