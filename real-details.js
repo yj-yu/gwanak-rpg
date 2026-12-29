@@ -122,11 +122,44 @@ function near(x,z,r,o={}){if(free(x,z,r,o))return [x,z];const mx=o.max==null?4:o
   return null;}
 const use=(x,z,r)=>USED.add(x,z,r);const MYSPOTS={};const mySpot=(k,x,z)=>(MYSPOTS[k]=MYSPOTS[k]||[]).push([+x.toFixed(1),+z.toFixed(1)]);
 // 길(보행로, 차도) 점 해시: 소품이 가장 가까운 길을 보게
-const PH=new Map();{const re=/footway|path|pedestrian|steps|service|residential|tertiary|secondary|primary|living|unclassified|track|cycleway/;
-  for(const r of D.r){yield;if(r.tu||!re.test(r.t))continue;for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/4));
-    for(let j=0;j<=n;j++){const x=a[0]+(b[0]-a[0])*j/n,z=a[1]+(b[1]-a[1])*j/n,k=Math.floor(x/20)+","+Math.floor(z/20);let l=PH.get(k);if(!l)PH.set(k,l=[]);l.push(x,z);}}}}
-function nearestPath(x,z,maxD=30){let best=null,bd=maxD;const ci=Math.floor(x/20),cj=Math.floor(z/20),rr=Math.ceil(maxD/20);
-  for(let i=ci-rr;i<=ci+rr;i++)for(let j=cj-rr;j<=cj+rr;j++){const l=PH.get(i+","+j);if(!l)continue;for(let k=0;k<l.length;k+=2){const d=Math.hypot(l[k]-x,l[k+1]-z);if(d<bd&&d>0.6){bd=d;best=[l[k],l[k+1],d];}}}return best;}
+const PH=new Map();
+{
+  const re=/footway|path|pedestrian|steps|service|residential|tertiary|secondary|primary|living|unclassified|track|cycleway/;
+  for(const r of D.r){
+    yield;
+    if(r.tu||!re.test(r.t))continue;
+    for(let i=1;i<r.p.length;i++){
+      const a=r.p[i-1],b=r.p[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4));
+      for(let j=0;j<=n;j++){
+        const x=a[0]+(b[0]-a[0])*j/n,z=a[1]+(b[1]-a[1])*j/n;
+        const k=Math.floor(x/20)*65536+Math.floor(z/20);
+        let l=PH.get(k);
+        // A shared endpoint was already sampled at the end of the previous segment.
+        if(!l)PH.set(k,l=[]);
+        else if(l[l.length-2]===x&&l[l.length-1]===z)continue;
+        l.push(x,z);
+      }
+    }
+  }
+}
+function nearestPath(x,z,maxD=30){
+  const ci=Math.floor(x/20),cj=Math.floor(z/20),rr=Math.ceil(maxD/20);
+  let bx,bz,bd=maxD;
+  for(let i=ci-rr;i<=ci+rr;i++){
+    if(i*20>x+bd||(i+1)*20<x-bd)continue;
+    for(let j=cj-rr;j<=cj+rr;j++){
+      if(j*20>z+bd||(j+1)*20<z-bd)continue;
+      const l=PH.get(i*65536+j);if(!l)continue;
+      for(let k=0;k<l.length;k+=2){
+        const dx=l[k]-x,dz=l[k+1]-z;
+        if(Math.abs(dx)>=bd||Math.abs(dz)>=bd)continue;
+        const d=Math.hypot(dx,dz);
+        if(d<bd&&d>0.6){bd=d;bx=l[k];bz=l[k+1];}
+      }
+    }
+  }
+  return bd<maxD?[bx,bz,bd]:null;
+}
 const facePath=(x,z,dflt)=>{const p=nearestPath(x,z);return p?Math.atan2(p[0]-x,p[1]-z):(dflt==null?rnd()*6.283:dflt);};
 
 /* ───── 도형 도우미 ───── */
