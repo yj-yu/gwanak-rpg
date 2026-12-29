@@ -396,7 +396,7 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
     const move=edgeSigns.get(rampKey(x,z));
     let y;
     if(move&&move[0]===k){
-      if(move.length===3)y=R.fixtureH?.(x,z,"ground");
+      if(move.length<=4)y=R.fixtureH?.(x,z,move[3]??"ground");
       else{
         x=move[3];z=move[4];
         if(R.isRoad(x,z)||R.isCrosswalk(x,z)||shut(x,z)||G.buildingAt(x,z,.3)||busy(x,z,.6,1|2|4)||inWater(x,z))return false;
@@ -499,7 +499,10 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
     ["bump",240.06,-456.35,240.56,-455.75],
     ["bump",244.96,-457.65,245.26,-456.65],
     ["bump",87.92,889.58,87.62,890.88],
-    // 옮길 좌표가 없는 곳은 받침 전체가 포장 밖이라 원래 자리에서 땅에 맞춘다.
+    // 낮아지는 보도의 두 표지는 제자리에서 보도 윗면 높이(cm)만 맞춘다.
+    ["bump",-182.91,170.18,9],
+    ["bump",-157.06,471.2,11],
+    // 세 값만 있는 곳은 받침 전체가 포장 밖이라 원래 자리에서 땅에 맞춘다.
     ["cross",99.71,1270.3],
     ["cross",-994.04,-931.74],
     ["cross",-599.44,-871.85],

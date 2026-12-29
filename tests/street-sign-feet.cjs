@@ -78,4 +78,23 @@ for(const [kind,x,z] of verges){
   delete R.fixtureH;
   stand(kind,x,z,0,1,2.3);close(a.at(-4)[2],55.2);
 }
+// A ramp is lower than the surrounding 20 cm pavement. Move both panels with the pole.
+for(const [x,z,cm] of [[-182.9136,170.1755,9],[-157.0567,471.2047,11]]){
+  for(const kit of [true,false]){
+    const rows=[],put=(...q)=>rows.push(q);
+    const R={surfaceH:()=>31.2,fixtureH:(a,b,v)=>31+v/100};
+    const place=build(R,kit?{put}:null,put,false);
+    place("bump",x,z,0,1,2.3);
+    close(rows[0][2],31+cm/100);
+    close(rows[1][2],31+cm/100+2.3);
+    if(kit)close(rows[2][2],rows[1][2]);
+    assert.deepEqual(rows.at(-1).slice(0,3),["occupancy",x,z]);
+    for(const [kind,dz] of [["cross",0],["bump",.05]]){
+      rows.length=0;place(kind,x,z+dz,0,1,2.3);
+      close(rows[0][2],31.2);
+    }
+    delete R.fixtureH;rows.length=0;place("bump",x,z,0,1,2.3);
+    close(rows[0][2],31.2);
+  }
+}
 console.log("PASS: sign bases, both panels, fallback and occupancy");

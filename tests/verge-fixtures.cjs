@@ -59,4 +59,18 @@ for(const [id,x,z,cm] of paths){
   delete R.fixtureH;
   near(kit.stand(id,x,z,0,.25),h+.2);
 }
+{
+  const x=-164.4516,z=166.1053,rows=[];
+  const R={surfaceH:()=>31.2,fixtureH:(x,z,cm)=>31+cm/100};
+  const kit=build(R,(...p)=>rows.push(p));
+  const place=(id,dz=0)=>{rows.length=0;kit.sign(id,x,z+dz,0,1,2.2,.33);};
+  place("sign-oneway");
+  assert.deepEqual(rows.map(p=>p[0]),["sign-post","sign-oneway","sign-back"]);
+  near(rows[0][2],31.08);
+  for(const p of rows.slice(1)){near(p[2],31.08+2.2);near(p[1],x);near(p[3],z);}
+  place("sign-noentry");near(rows[0][2],31.2);
+  place("sign-oneway",.05);near(rows[0][2],31.2);
+  delete R.fixtureH;
+  place("sign-oneway");near(rows[0][2],31.2);
+}
 console.log("PASS: verge bases, sign panels and unaffected fixtures");
