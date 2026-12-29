@@ -1185,13 +1185,33 @@ for(const c of CH){
       const mx=p.x+ux*(a.h+ws*0.5)*mit,mz=p.z+uz*(a.h+ws*0.5)*mit,ix=p.x+ux*(a.h+0.7)*mit,iz=p.z+uz*(a.h+0.7)*mit;
       const bad=(ras(mx,mz)&1)||(ras(ix,iz)&1)||B(mx,mz);
       if(bad){flush();continue;}
-      if(!cur)cur={c,side,pts:[]};cur.pts.push({x:p.x,z:p.z,s,ux,uz,mit,h:a.h,ws,wallLimit,major:a.major});}
+      if(!cur)cur={c,side,pts:[]};cur.pts.push({x:p.x,z:p.z,s,ux,uz,mit,h:a.h,ws,wallLimit,major:a.major,top:CURB});}
     flush();}}
 // 폭 다듬기(이웃 평균) + 경사로(횡단보도 자리)
 for(const R of RUNS){
   yield;
-  const P=R.pts;const w0=P.map(q=>q.ws);for(let k=0;k<P.length;k++){let s=0,n=0;for(let j=-2;j<=2;j++){const q=w0[k+j];if(q!==undefined){s+=q;n++;}}P[k].ws=Math.min(s/n,P[k].wallLimit);}
-  for(const q of P){const o=R.c.cw.find(o=>Math.abs(o.s+R.side*o.h*o.skew-q.s)<o.w/2+1.2);q.top=CURB;if(o){const d=Math.abs(o.s+R.side*o.h*o.skew-q.s)-o.w/2;q.top=d<=0?0.03:0.03+(CURB-0.03)*Math.min(1,d/1.2);}}}
+  const P=R.pts,cw=R.c.cw;
+  // Keep unfiltered widths on the left. The current and next two are
+  // still untouched, so the addition order is the same as for a copy.
+  let left,older;
+  for(let k=0;k<P.length;k++){
+    const q=P[k],w=q.ws;
+    let sum=0,n=0;
+    if(k>1){sum+=older;n++;}
+    if(k){sum+=left;n++;}
+    for(let j=k;j<P.length&&j<=k+2;j++){sum+=P[j].ws;n++;}
+    q.ws=Math.min(sum/n,q.wallLimit);
+    older=left;left=w;
+    for(let j=0;j<cw.length;j++){
+      const o=cw[j],offset=Math.abs(o.s+R.side*o.h*o.skew-q.s);
+      if(offset<o.w/2+1.2){
+        const d=offset-o.w/2;
+        q.top=d<=0?0.03:0.03+(CURB-.03)*Math.min(1,d/1.2);
+        break;
+      }
+    }
+  }
+}
 
 // Two approaches can share a gate or tightly curved footway even after their
 // individual road grades have been fitted. Limit the crossfall of the surface
