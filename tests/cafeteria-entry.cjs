@@ -9,9 +9,11 @@ function cut(start,end){
   const i=src.indexOf(start),j=src.indexOf(end,i);assert(i>=0&&i<j);
   return src.slice(i,j);
 }
-const build=Function("footprint","BuildingGeometry","gh",`
-  const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),API={},K={},tileUV=()=>[0,0],{quad}=BuildingGeometry;
-  const window={Roads:{surfaceH:gh}};
+const build=Function("footprint","BuildingGeometry","gh","surface","level",`
+  const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),API={},K={},tileUV=()=>[0,0],{quad,acc:Acc}=BuildingGeometry;
+  const G={scene:{add(){}}},WoodlandTrees={instances:(kind,trees)=>({kind,trees})};
+  const window={Roads:{surfaceH:surface},WoodlandTrees};
+  ${cut("function appendRail(","function pip(")}
   ${cut("function segDist(","function offsetPoly(")}
   ${cut("function edgeAt(","\n")}
   ${cut("function along(","\n")}
@@ -19,15 +21,17 @@ const build=Function("footprint","BuildingGeometry","gh",`
   ${cut("function box(","\n//")}
   ${cut("function cafeteriaTerrace(","\n/*")}
   const P=clean(footprint),front=0,edge=edgeAt(P,front),at=(w,d)=>along(edge,.5+w/edge.L,d);
-  const b={mesh:{}},A=BuildingGeometry.acc(),Y0=gh(...at(0,0))+2.48;
+  let grove;
+  const b={mesh:{attach:o=>{grove=o;}}},A=Acc(),Y0=level??gh(...at(0,0))+2.48;
   cafeteriaTerrace(A,{P,front,b,Y0,FH:4.715});
-  return {A,b,Y0,at,height:API.cafeteriaSteps};
+  return {A,b,Y0,at,grove,edge,segDist,height:API.cafeteriaSteps};
 `);
 const hall=D.b.find(b=>b.d==="76"),lane=D.r.find(r=>r.t==="service"&&r.p[0][0]===393.5);
 const gh=(x,z)=>78.16-.018*(x-409)-.015*(z-152.25);
-module.exports=()=>build(hall.p,fixture.BuildingGeometry,gh);
+module.exports=(ground=gh,surface=ground,level)=>build(hall.p,fixture.BuildingGeometry,ground,surface,level);
 if(require.main!==module)return;
 const {A,b,Y0,at,height}=module.exports();
+assert(A.indices.every(i=>Number.isInteger(i)&&i>=0&&i<A.p.length/3));
 const g=new T.BufferGeometry();g.setIndex(A.indices);
 g.setAttribute("position",new T.Float32BufferAttribute(A.p,3));
 const mesh=new T.Mesh(g,new T.MeshBasicMaterial()),ray=new T.Raycaster(),down=new T.Vector3(0,-1,0);
