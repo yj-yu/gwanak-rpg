@@ -323,6 +323,29 @@ function spcNumber(A,center,n,baseY){
   });
 }
 
+// Record only the heights of the quads that were built. The street kit can
+// fit its feet without reading the whole mesh back from the GPU.
+function spcPaving(origin,right,first,width){
+  const cols=Math.ceil((width-1-first)/1.6),rows=Math.ceil(22/1.6);
+  const heights=new Float32Array(4*cols*rows).fill(NaN);
+  return {
+    put(u,d,p){
+      const k=(Math.round((d-1)/1.6)*cols+Math.round((u-first)/1.6))*4;
+      for(let j=0;j<4;j++)heights[k+j]=p[j][1];
+    },
+    at(x,z){
+      const a=x-origin[0],b=z-origin[1];
+      const u=(a*right[0]+b*right[1]-first)/1.6,v=(b*right[0]-a*right[1]-1)/1.6;
+      const i=Math.floor(u),j=Math.floor(v);
+      if(i<0||j<0||i>=cols||j>=rows)return null;
+      const k=4*(i+cols*j),h=heights[k],s=u-i,t=v-j;
+      if(!Number.isFinite(h))return null;
+      // BuildingGeometry.quad splits along the first-to-third diagonal.
+      return h*(1-Math.max(s,t))+heights[k+2]*Math.min(s,t)+heights[k+(s>t?1:3)]*Math.abs(s-t);
+    }
+  };
+}
+
 // Metres from the southeast OSM corner: u runs north across the entrance, d east towards the plaza.
 // The aerial separates the 16.4 m entrance roof from the 33.9 m long southern laboratory wing.
 function buildSpc(F,Tm,P,Y,lowest,apron){
@@ -428,6 +451,7 @@ function buildSpc(F,Tm,P,Y,lowest,apron){
   }
   // East plaza. The brick paving reaches the roadside kerb with a grey
   // stone strip along the approach axis. Both follow the playable ground.
+  const paving=spcPaving(origin,right,lobbyLeft-4,width);
   for(let u=lobbyLeft-4;u<width-1;u+=1.6)for(let d=1;d<23;d+=1.6){
     const test=at(u+.8,d+.8);if(window.Roads?.isRoad?.(...test)||G.buildingAt?.(...test))continue;
     const grey=Math.abs(u-door)<1.42;
@@ -436,7 +460,9 @@ function buildSpc(F,Tm,P,Y,lowest,apron){
       return [q[0],h+.083,q[1],0,1,0,...(grey?trimUV(0,i===1||i===2?1:0,i>=2?1:0):[s/2,t/2]),grey?.59:.92];
     });
     quad(grey?Tm:apron,...pts);
+    paving.put(u,d,pts);
   }
+  API.spcPavingAt=paving.at;
   return count;
 }
 // 초승달 조형물: 바깥 반지름 2.4m 원호, 두께는 가운데 0.85m → 끝 0.06m, 앞뒤 두께 0.35m. 마천석 좌대 위

@@ -180,6 +180,21 @@ const SET=API.SET={
         }
         base=max(base,center-.05);
       }
+      // Building 203 has a raised brick apron over the walking surface.
+      // Use the four actual feet after the kit's XZY rotation.
+      const paving=globalThis.B200?.spcPavingAt;
+      if(paving?.(p,q)!=null){
+        const cx=cos(t[0]),sx=sin(t[0]),cz=cos(t[1]),sz=sin(t[1]);
+        let lo=Infinity,hi=-Infinity;
+        for(const u of [-.215,.215])for(const v of [-.215,.215]){
+          const X=u*dx-v*dz,Z=u*dz+v*dx;
+          const h=paving(p+cz*X,q+sx*sz*X+cx*Z);
+          if(h==null){lo=-Infinity;continue;}
+          const foot=h-cx*sz*X+sx*Z;
+          lo=min(lo,foot);hi=max(hi,foot);
+        }
+        if(hi-lo<.065&&abs(lo-base)<.25)base=lo+.001;
+      }
       put(id,p,base,q,{yaw:a,tilt:t,age:.3+hash(x,z,8)*.4});
     });},
   wheel(x,z,a,o={}){const n=o.n||3,at=loc(x,z,a);for(let i=0;i<n;i++){const [p,q]=at((i-(n-1)/2)*.62,(hash(x+i,z)-.5)*.12);put("bin-wheel",p,H(p,q),q,{yaw:a+(hash(x,z+i)-.5)*.22,c:i%3===1?0x4f7a3c:0xcf9f22,tilt:lean(p,q,.3)});}},
