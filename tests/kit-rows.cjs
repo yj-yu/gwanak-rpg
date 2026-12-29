@@ -29,6 +29,8 @@ async function test(shift){
   f.grow(8192);
   const t=f.uI.value,{width,height}=t.image;
   props.__version=t.version;
+  // Explicit reservations for the rail batch must fit to the last row.
+  assert.equal(height,Math.ceil(8192*3/width),"oversized preallocated table");
   const boundary=Math.floor(width/3);
   // Repeated changes on one item, crossing from the first row into the second.
   for(let i=0;i<4096;i++)f.write(boundary,0,i,2,-3,{});
@@ -64,8 +66,18 @@ async function test(shift){
   f.dirty.push(at(2));flush([[2,1,at(2)*3%width,3]]);
   f.dirty.push(at(5));f.grow(f.cap+1);
   assert.notEqual(f.uI.value,t);assert.equal(f.rows[boundary*12],4095);
+  assert(f.cap>=16384,"incremental allocation lost geometric growth");
   props.__version=f.uI.value.version;
   f.dirty.push(at(13));flush([[13,1,at(13)*3%width,3]]);
+  // The facade header declares an upper bound before its first instance.
+  const head=z.gunzipSync(fs.readFileSync(require.resolve("../kit/facade-place.gz"))).toString();
+  const n=JSON.parse(head.slice(0,head.indexOf("\n"))).n;
+  const facade=await world.Kit.load("facade");
+  facade.grow(n);
+  assert.equal(facade.uI.value.image.height,Math.ceil(n*3/width));
+  const reserved=facade.rows;facade.grow(n);
+  assert.equal(facade.rows,reserved);
+  assert(facade.cap>=n&&facade.ball.length===4*facade.cap);
   console.log("PASS kit row updates",width,height,"including restoration and growth");
 }
 (async()=>{for(const shift of [undefined,9,8])await test(shift);})().catch(e=>{console.error(e);process.exitCode=1;});
