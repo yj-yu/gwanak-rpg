@@ -101,12 +101,20 @@ ng.fillStyle="#2f2d2b";ng.fillRect(0,0,1024,1024);
 function numSlot(t){if(NSLOT.has(t))return NSLOT.get(t);if(nK>=210)return -1;const k=nK++;const x=(k%10)*NSW,y=Math.floor(k/10)*NSH;ng.fillStyle="#2f2d2b";ng.fillRect(x,y,NSW,NSH);
   ng.fillStyle="#efe9da";ng.textAlign="center";ng.textBaseline="middle";ng.font=`700 ${t.length>4?30:36}px ${FONT}`;SignLettering.line(ng,t,x+NSW/2,y+NSH/2+2,NSW-8,(.62/.30)/(NSW/NSH));NSLOT.set(t,k);return k;}
 const stones=[];
-// Metres out from the door, then along its front. Keep both choices
-// off the cut at 7 and clear of the three-bin rows beside 11 and 57.
+// Metres out from the door, then along its front. Use sites that avoid
+// steep cuts and bin rows on both terrains. Still check for occupied space.
 const stoneSites={
   "7":[[2.6,-2.4],[7.6,2.4]],
   "11":[[3.6,-2.4],[6.2,2.4]],
-  "57":[[3.8,-4.4],[5.2,-5.6]]
+  "14":[[2,5.8],[4,6]],
+  "18":[[2.2,-3.6],[1.4,-5.4]],
+  "28":[[1.6,6.6],[6.6,-3.4]],
+  "36":[[4.4,-8.6],[2.8,-9.6]],
+  "49":[[9,-2.4],[9,-4.8]],
+  "57":[[3.8,-4.4],[5.2,-5.6]],
+  "128":[[6.2,-5.4],[8.8,2.4]],
+  "201":[[1.4,-3.2],[5,-5.6]],
+  "918":[[3.8,-3.6],[6.8,-5.2]]
 };
 {const seen=new Set();for(const b of G.B){if(!b.dong||!b.inCampus||b.door==null||seen.has(b)||!G.NODES[b.door])continue;if(!/^\d{1,3}(-\d{1,2})?$/.test(b.dong))continue;seen.add(b);
   const mark=window.BuildingGeometry?.libraryApron?.(b)?.marker;

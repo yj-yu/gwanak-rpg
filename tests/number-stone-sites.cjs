@@ -15,7 +15,15 @@ const place=Function("G","clear","window",`
 const sites=[
   ["57",[183.9,-415.9],[179.3423,-416.6689]],
   ["11",[392,236.7],[393.1601,233.4195]],
-  ["7",[321.5,180.9]]
+  ["7",[321.5,180.9],null,[322.52,176.58]],
+  ["14",[346.3,136.9],null,[347.22,141.24]],
+  ["18",[138,592.7],null,[134.25,590.32]],
+  ["28",[-78.2,497.3],null,[-82.64,497.1]],
+  ["36",[8.8,736.8],null,[9.53,741.18]],
+  ["49",[261.4,-157.4],null,[257.28,-155.75]],
+  ["128",[726.7,-706.4],null,[731.36,-710.25]],
+  ["201",[-199.7,549.4],null,[-198.97,545.02]],
+  ["918",[634.4,164.8],null,[631.66,168.3]]
 ];
 function first(id,point,skip=0){
   const b=campus.b.find(row=>row.d===id);
@@ -24,13 +32,13 @@ function first(id,point,skip=0){
   return place({B:[{...b,dong:id,inCampus:true,door:0}],NODES:[d]},()=>skip--<=0,{})[0];
 }
 const checks=[];
-for(const [id,door,bins] of sites){
+for(const [id,door,bins,edge] of sites){
   const a=first(id,door),b=first(id,door,1);
   assert(a&&b&&a.dong===id&&b.dong===id,id);
   for(const s of [a,b]){
     if(bins)assert(Math.hypot(s.x-bins[0],s.z-bins[1])>1.65,id+" overlaps the bins");
     assert(Math.hypot(s.x-door[0],s.z-door[1])<11,id);
-    if(id==="7")assert(Math.hypot(s.x-322.52,s.z-176.58)>1.15,"stone on the terrain break");
+    if(edge)assert(Math.hypot(s.x-edge[0],s.z-edge[1])>(id==="7"?1.15:.3),id+" on the terrain break");
     checks.push(s);
   }
   assert(Math.hypot(a.x-b.x,a.z-b.z)>1.5,id+" fallback needs separate space");
@@ -49,11 +57,25 @@ async function map(low){
   const before=["building-geometry.js","sports-pad.js","mountain-terrain.js","pond-terrain.js","parking-917.js","parking-220.js","engineering-falls.js","road-survey.js","survey-data.js","survey.js","road-east-details.js","road-engineering-details.js","road-wear.js"];
   const w=await require("./_campus.cjs")({low,mountSports:true,before}),R=w.Roads,g=w.__g;
   assert(R.ready&&!R.error);
+  // The visible asphalt may extend beyond isRoad at a junction. Filter
+  // meshes once, then also test the full plinth against the rendered edges.
+  const T=w.THREE,paving=[],ray=new T.Raycaster();
+  g.scene.updateMatrixWorld(true);
+  g.scene.traverse(o=>{
+    if(o.isMesh&&/^roads-(asphalt|sidewalk|plain)$/.test(o.name))
+      paving.push([o,new T.Box3().setFromObject(o)]);
+  });
+  assert(paving.some(([o])=>o.name==="roads-asphalt"));
+  ray.ray.direction.set(0,-1,0);
   let samples=0,lo=Infinity,hi=-Infinity;
   for(const {x,z,ry,dong} of checks){
     const c=Math.cos(ry),s=Math.sin(ry),base=R.surfaceH(x,z)-.04;
-    for(const u of [-.5,0,.5])for(const v of [-.25,0,.25]){
+    const local=paving.filter(([,b])=>x>=b.min.x-.6&&x<=b.max.x+.6&&
+      z>=b.min.z-.6&&z<=b.max.z+.6).map(([o])=>o);
+    for(let u=-.5;u<=.5;u+=.125)for(let v=-.25;v<=.25;v+=.125){
       const X=x+c*u+s*v,Z=z-s*u+c*v,gap=base-R.surfaceH(X,Z);
+      ray.ray.origin.set(X,base+1,Z);
+      assert(!ray.intersectObjects(local,false).some(t=>Math.abs(t.point.y-base)<1),dong+" on paving");
       assert(!R.isRoad(X,Z)&&!R.isCrosswalk(X,Z)&&!R.isSidewalk(X,Z)&&
         !R.isParkingApron(X,Z)&&!g.buildingAt(X,Z,.1),dong+" occupied");
       assert(gap<=0&&gap>=-.08,dong+" unsupported at "+[X,Z,gap]);
