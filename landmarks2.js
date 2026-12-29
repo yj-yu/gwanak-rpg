@@ -22,6 +22,8 @@ function boot(){const G=window.__g,A=window.ASSETS;if(!G||!G.scene||!G.D||!G.cam
   // A fixed timeout can permanently bake signs into the old slope on a
   // slow phone. The road builder publishes ready on both success and error.
   if(window.Roads&&!Roads.ready&&!Roads.off&&!Roads.error)return setTimeout(boot,300);
+  // clear() must see the final row of bins even if their models are still streaming.
+  if(A?.furnitureReady===false&&!A.furnitureError)return setTimeout(boot,300);
   if(!window.Landmarks||(!Landmarks.ready&&!Landmarks.off&&performance.now()-t0<20000))return setTimeout(boot,300);// 랜드마크가 먼저 자리 잡게
   const run=()=>{try{build(G,A);}catch(e){console.warn("LANDMARKS2",e);API.ready=true;}};
   if(window.BuildQueue)BuildQueue.add("LANDMARKS2",run,{x:-100,z:-200});else run();}

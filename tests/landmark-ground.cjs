@@ -7,7 +7,7 @@ const THREE=require("../three.min.js"),D=require("../campus.json");
 const src=fs.readFileSync(require.resolve("../landmarks2.js"),"utf8");
 const sign=fs.readFileSync(require.resolve("../sign-lettering.js"),"utf8");
 const height=(x,z)=>19+.031*x+.041*z;
-function build(mode){
+function build(mode,yard){
   const jobs=[],warn=[];
   const ctx={save(){},restore(){},scale(){},translate(){},fillRect(){},fillText(){},measureText:s=>({width:s.length*12})};
   let now=0;
@@ -19,6 +19,12 @@ function build(mode){
     setTimeout:f=>jobs.push(f),setInterval(){},document:{createElement:()=>({getContext:()=>ctx})},
     console:{warn:(...args)=>warn.push(args.join(" ")),log(){}},ASSETS:{ready:true},
     Roads:roads,RPGX:{},Landmarks:{ready:true},__g:g};
+  if(yard){
+    g.B=[{dong:"80",inCampus:true,c:[3,0],door:0}];g.NODES=[[3,10]];
+    w.ASSETS.furnitureReady=yard==="ready";
+    w.ASSETS.spots={bin:yard==="ready"?[[6.6,12.6]]:[]};
+    if(yard==="error")w.ASSETS.furnitureError="interrupted";
+  }
   w.window=w;
   vm.runInNewContext(sign,w);
   vm.runInNewContext(src,w);
@@ -29,7 +35,19 @@ function build(mode){
     roads.ready=true;roads.surfaceH=height;
     jobs.shift()();
   }
+  if(yard==="late"){
+    assert(!w.Landmarks2.ready,"placed markers before the initial furniture was known");
+    assert.equal(g.scene.children.length,0);
+    w.ASSETS.spots.bin.push([6.6,12.6]);
+    w.ASSETS.furnitureReady=true;
+    jobs.shift()();
+  }
   assert.deepEqual(warn,[]);assert(w.Landmarks2.ready);
+  if(yard){
+    const [stone]=w.Landmarks2.stones;
+    assert(stone&&Math.abs(stone.z-12.6)<1e-6);
+    assert(Math.abs(stone.x-(yard==="error"?6.6:-.6))<1e-6,"use the free side of the door");
+  }
   const root=g.scene.getObjectByName("landmarks2");
   const stops=w.Landmarks2.list().filter(s=>s.id==="bus");
   const result=[];
@@ -52,6 +70,9 @@ function build(mode){
 }
 const ready=build("ready");
 assert.deepEqual(build("late"),ready);
+assert.deepEqual(build("ready","ready"),build("ready","late"));
+assert.deepEqual(build("late","late"),ready);
+assert.deepEqual(build("ready","error"),ready);
 const fallback=build("off");
 assert.deepEqual(build("error"),fallback);
 assert.notDeepEqual(ready,fallback);
