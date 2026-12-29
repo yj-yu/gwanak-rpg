@@ -637,6 +637,29 @@ vec3 ecFloor(vec2 p,vec3 eco){
     return detailedTiles;
   }
 
+  // This terrain always has a tightly packed, indexed position buffer.
+  // Accumulate area-weighted faces in the order used by Three, then pack once.
+  function terrainNormals(p,ix) {
+    const sum=new Float32Array(p.length);
+    for(let i=0;i<ix.length;i+=3) {
+      const a=ix[i]*3,b=ix[i+1]*3,c=ix[i+2]*3;
+      const ux=p[c]-p[b],uy=p[c+1]-p[b+1],uz=p[c+2]-p[b+2];
+      const vx=p[a]-p[b],vy=p[a+1]-p[b+1],vz=p[a+2]-p[b+2];
+      const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;
+      sum[a]+=x;sum[a+1]+=y;sum[a+2]+=z;
+      sum[b]+=x;sum[b+1]+=y;sum[b+2]+=z;
+      sum[c]+=x;sum[c+1]+=y;sum[c+2]+=z;
+    }
+    const normal=new T.Int16BufferAttribute(p.length,3,true),out=normal.array;
+    for(let i=0;i<p.length;i+=3) {
+      const x=sum[i],y=sum[i+1],z=sum[i+2],s=1/(Math.sqrt(x*x+y*y+z*z)||1);
+      out[i]=Math.round(Math.fround(x*s)*32767);
+      out[i+1]=Math.round(Math.fround(y*s)*32767);
+      out[i+2]=Math.round(Math.fround(z*s)*32767);
+    }
+    return normal;
+  }
+
   function mount(G) {
     if (!positions) return null;
     if (api.mesh) return api.mesh;
@@ -654,7 +677,7 @@ vec3 ecFloor(vec2 p,vec3 eco){
     geometry.setAttribute("position",new T.BufferAttribute(positions,3));
     geometry.setAttribute("uv",uv);
     geometry.setIndex(new T.BufferAttribute(indices,1));
-    geometry.computeVertexNormals();
+    geometry.setAttribute("normal",terrainNormals(positions,indices));
     ecology.uniforms.gwEcoMap.value.set(bounds[0],bounds[3],1/(bounds[2]-bounds[0]),1/(bounds[3]-bounds[1]));
     ecology.setSeason("spring");loadEcology(G);
     material=surfaceMaterial(G);

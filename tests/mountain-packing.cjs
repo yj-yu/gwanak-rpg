@@ -33,7 +33,24 @@ function fingerprint(terrain) {
   const geometryWorld = {D:{bounds:require("../campus.json").bounds}, BASE:40, scene:new THREE.Scene(),
     renderer:{capabilities:{getMaxAnisotropy:()=>8}}};
   const mesh = terrain.mount(geometryWorld);
-  const {position,uv}=mesh.geometry.attributes;
+  const {position,uv,normal}=mesh.geometry.attributes;
+  // Compare every component with Three's area-weighted result on the
+  // exact loaded index. Quantization must only happen after accumulation.
+  const ref=new THREE.BufferGeometry();
+  ref.setAttribute("position",position);
+  ref.setIndex(mesh.geometry.index);
+  ref.computeVertexNormals();
+  const base=ref.getAttribute("normal").array;
+  assert.equal(normal.count,position.count);
+  assert.equal(normal.array.byteLength,position.count*6);
+  assert(normal.normalized&&normal.array instanceof Int16Array);
+  let drift=0;
+  for(let i=0;i<base.length;i++){
+    assert.equal(normal.array[i],Math.round(base[i]*32767)||0);
+    drift=Math.max(drift,Math.abs(normal.array[i]/32767-base[i]));
+  }
+  assert(drift<=.5/32767);
+  console.log("shared normal bytes, max change",base.byteLength,normal.array.byteLength,drift);
   const [w,n,e,s]=geometryWorld.D.bounds,r=8320;
   assert.equal(uv.count,position.count);
   let maxPx=0;
