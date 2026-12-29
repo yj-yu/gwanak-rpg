@@ -103,14 +103,22 @@ function* propsGeometry(T,buffer,geometry){
   buffer.faces([],0);
   const IndexType=buffer.p.length/3<65536?Uint16Array:Uint32Array;
   for(const [key,name,width] of [["p","position",3],["n","normal",3],["c","color",3],["u","uv",2],["i","index",1]]){
-    const source=buffer[key],data=key==="i"?new IndexType(source.length):new Float32Array(source.length);
+    // Match MemDiet.squeeze while each 4K page is still available.
+    const source=buffer[key],pack=window.MemDiet?.packGeometry;
+    const normal=pack&&key==="n",color=pack&&key==="c";
+    const Type=key==="i"?IndexType:normal?Int8Array:Float32Array;
+    const attribute=color?new T.Float16BufferAttribute(source.length,width):
+      new T.BufferAttribute(new Type(source.length),width,!!normal);
+    const data=attribute.array;
     let offset=0;
     for(let i=0;i<source.chunks.length;i++){
       const chunk=source.chunks[i],count=Math.min(chunk.length,data.length-offset);
-      data.set(chunk.subarray(0,count),offset);offset+=count;source.chunks[i]=null;
+      if(normal)for(let j=0;j<count;j++)data[offset+j]=Math.round(Math.max(-1,Math.min(1,chunk[j]))*127);
+      else if(color)for(let j=0;j<count;j++)data[offset+j]=T.DataUtils.toHalfFloat(chunk[j]);
+      else data.set(chunk.subarray(0,count),offset);
+      offset+=count;source.chunks[i]=null;
       yield;
     }
-    const attribute=new T.BufferAttribute(data,width);
     if(key==="i")geometry.setIndex(attribute);else geometry.setAttribute(name,attribute);
     buffer[key]=null;
   }

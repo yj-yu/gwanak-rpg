@@ -603,6 +603,8 @@ API.batchView=a=>{
 API.slim=a=>slim.has(a);
 /* 아직 올라가지 않은 고정 모양의 형식을 줄인다: 법선 실수 → 8비트, 색 실수 → 반정밀도, 6만 점 아래 인덱스 → 16비트. 여러 모듈이 이미 쓰는 형식이다.
    같은 속성 물체를 그대로 두고 속만 바꾸므로 쥐고 있던 쪽도 getX, setXYZ 로 그대로 쓴다 */
+// Paged builders can encode each slice before a full-size copy is made.
+API.packGeometry=LEAN&&on("geo");
 const squeezed=new WeakSet();
 API.squeeze=g=>{if(!on("geo")||squeezed.has(g)||g.isInstancedBufferGeometry)return;squeezed.add(g);
   const free=a=>a&&!a.isInterleavedBufferAttribute&&!a.isGLBufferAttribute&&!slim.has(a)&&a.usage===T.StaticDrawUsage&&a.array&&a.array.length>300&&!bufOf.has(a.array),n=g.attributes.normal,c=g.attributes.color,x=g.index;
