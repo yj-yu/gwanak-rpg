@@ -590,16 +590,31 @@ function* layWarningTiles(){
     const near=bs?banks.filter(q=>!(Math.hypot(bs.center.x-q.bx,bs.center.z-q.bz)>bs.radius+5)):banks;
     if(!near.length)continue;
     const p=view(g.attributes.position),ix=view(g.index),walk=mesh.name!=="roads-asphalt";
+    // A triangle up to 20 m wide can touch a bank's five metre search
+    // box only within 15 m of its centre on each axis. Index the bank in
+    // that 16 m cell and its neighbours. Wider faces still test every bank.
+    const cells=new Map();
+    for(const q of near){
+      const i=Math.floor(q.bx/16),j=Math.floor(q.bz/16);
+      for(let x=i-1;x<=i+1;x++)for(let z=j-1;z<=j+1;z++){
+        const k=x*65536+z;
+        if(!cells.has(k))cells.set(k,[]);
+        cells.get(k).push(q);
+      }
+    }
     const slice=3*Math.max(1,Math.floor(1024/near.length));
     for(let t=0;t<ix.length;t+=3){
       if(t%slice===0)yield;
       const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3,ax=p[a],az=p[a+2];
       const x0=Math.min(ax,p[b],p[c]),x1=Math.max(ax,p[b],p[c]);
       const z0=Math.min(az,p[b+2],p[c+2]),z1=Math.max(az,p[b+2],p[c+2]);
+      const candidates=x1-x0<=20&&z1-z0<=20?
+        cells.get(Math.floor((x0+x1)/32)*65536+Math.floor((z0+z1)/32)):near;
+      if(!candidates)continue;
       // 아래 삼각형 안쪽 판정에서 허용하는 오차도 포함한다.
       const ex=.00002*(x1-x0)+1e-6,ez=.00002*(z1-z0)+1e-6;
       let face;
-      for(const q of near){
+      for(const q of candidates){
         if(x0>q.bx+5||x1<q.bx-5||z0>q.bz+5||z1<q.bz-5)continue;
         if(x0>q.x1+ex||x1<q.x0-ex||z0>q.z1+ez||z1<q.z0-ez)continue;
         if(!face){
