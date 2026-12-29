@@ -84,4 +84,26 @@ function exercise(source,phone){
     assert(!site.A&&!site.prepared,"released "+d);
   }
 }
+// Keep the distant glass as the final range without a second JS index list.
+const original=read("zone-humsoc.js");
+const from=original.indexOf("function Acc("),end=original.indexOf("function pip(",from);
+assert(from>0&&end>from);
+const {Acc,toGeo}=Function("T",original.slice(from,end)+"return {Acc,toGeo}")(T);
+for(const vertices of [3,65535,65536,70333]){
+  const a=Acc(),last=vertices-1;
+  a.p=new Float32Array(3*vertices);
+  a.n=a.c=new Float32Array(a.p.length);a.u=new Float32Array(2*vertices);
+  a.ix.push(0,1,2);
+  a.far.push(0,2,last);
+  const reference=new T.BufferGeometry().setIndex([...a.ix,...a.far]);
+  a.ix.concat=()=>{throw Error("temporary JS copy of the far indices");};
+  const mesh=toGeo(a);
+  assert.equal(mesh.index.constructor,reference.index.constructor);
+  assert.deepEqual(mesh.index.array,reference.index.array);
+  assert.deepEqual(mesh.groups,[{start:0,count:6,materialIndex:0}]);
+  assert.equal(a.ix.length,3,"preserve the close-up prefix");
+  a.far.length=0;
+  const plain=toGeo(a);
+  assert.deepEqual(plain.index.array,new Uint16Array([0,1,2]));
+}
 for(const phone of [true,false])exercise(read("zone-humsoc.js"),phone);

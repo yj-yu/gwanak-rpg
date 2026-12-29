@@ -89,8 +89,14 @@ function toGeo(A){
   const g=new T.BufferGeometry();
   for(const [attr,values,size] of [["position",A.p,3],["normal",A.n,3],["uv",A.u,2],["color",A.c,3]])
     g.setAttribute(attr,new T.Float32BufferAttribute(values,size));
-  const indices=A.far.length?A.ix.concat(A.far):A.ix;
-  g.setIndex(indices);g.addGroup(0,indices.length,0);g.computeBoundingSphere();g.computeBoundingBox();return g;
+  // Keep the permanent prefix for close windows without staging both lists in JS.
+  if(A.far.length){
+    const Index=A.p.length/3>65535?T.Uint32BufferAttribute:T.Uint16BufferAttribute;
+    const indices=new Index(A.ix.length+A.far.length,1);
+    indices.array.set(A.ix);indices.array.set(A.far,A.ix.length);
+    g.setIndex(indices);
+  }else g.setIndex(A.ix);
+  g.addGroup(0,g.index.count,0);g.computeBoundingSphere();g.computeBoundingBox();return g;
 }
 function pip(x,z,pts){let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const xi=pts[i][0],zi=pts[i][1],xj=pts[j][0],zj=pts[j][1];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))ins=!ins;}return ins;}
 function segDist(px,pz,a,c){const dx=c[0]-a[0],dz=c[1]-a[1],L2=dx*dx+dz*dz||1;const t=clamp(((px-a[0])*dx+(pz-a[1])*dz)/L2,0,1);return [Math.hypot(a[0]+dx*t-px,a[1]+dz*t-pz),[a[0]+dx*t,a[1]+dz*t]];}
