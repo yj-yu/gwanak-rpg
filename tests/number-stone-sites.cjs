@@ -28,6 +28,7 @@ const sites=[
   ["45",[159.2,869.9],null,[157.11,865.982]],
   ["5",[287.7,126.2],[287.42,122.59]],
   ["50",[146.4,-100.6],null,[148.758,-95.032]],
+  ["53",[216.4,-153.8],null,[218.122,-157.893]],
   ["57",[183.9,-415.9],[179.3423,-416.6689]],
   ["11",[392,236.7],[393.1601,233.4195]],
   ["7",[321.5,180.9],null,[322.52,176.58]],
@@ -42,6 +43,7 @@ const sites=[
   ["72",[44.6,10.9],null,[41.566,14.143]],
   ["74",[174,21],null,[177.945,23.039]],
   ["75-1",[-201.7,607.1],[-201.17,602.23],[-196.267,609.754]],
+  ["80-1",[137.3,-671.8],null,[136.263,-665.843]],
   ["84",[84.2,-32.6],null,[80.881,-29.65]],
   ["85",[260.5,-571.9],null,[259.65,-565.914]],
   ["97",[-29.8,-444.6],null,[-26.235,-441.952]],
@@ -51,6 +53,7 @@ const sites=[
   ["125-1",[763.7,-644.7],null,[757.673,-645.179]],
   ["128",[726.7,-706.4],null,[731.36,-710.25]],
   ["133",[-70,854.1],null,[-72.256,850.275]],
+  ["150",[-63.6,-521.5],null,[-60.248,-518.587]],
   ["200",[-257.2,495.3],null,[-260.957,492.932]],
   ["201",[-199.7,549.4],null,[-198.97,545.02]],
   ["203",[-245.6,432.9],null,[-242.517,436.096]],
@@ -60,6 +63,7 @@ const sites=[
   ["331",[-116,1414.4],null,[-120.494,1410.355]],
   ["918",[634.4,164.8],null,[631.66,168.3]],
   ["920",[709.8,-235.9],null,[706.2,-238.5]],
+  ["921",[711.9,-122.4],null,[716.205,-121.31]],
   ["924",[745.9,-162.8],null,[745.914,-159.471]],
   ["925",[686.7,-232.6],null,[689.565,-235.993]]
 ];
@@ -69,6 +73,18 @@ function first(id,point,skip=0){
   assert(b&&d,id);
   return place({B:[{...b,dong:id,inCampus:true,door:0}],NODES:[d]},()=>skip--<=0,{})[0];
 }
+// A stone beside the wrong facade misdirects pedestrians even on level ground.
+function facadeDistance(site,id){
+  const P=campus.b.find(b=>b.d===id).p;
+  let nearest=Infinity;
+  for(let i=0,j=P.length-1;i<P.length;j=i++){
+    const [x,z]=P[j],dx=P[i][0]-x,dz=P[i][1]-z;
+    const u=Math.max(0,Math.min(1,((site.x-x)*dx+(site.z-z)*dz)/(dx*dx+dz*dz||1)));
+    nearest=Math.min(nearest,Math.hypot(site.x-x-u*dx,site.z-z-u*dz));
+  }
+  return nearest;
+}
+const adjacent={"53":"52","80-1":"71","150":"98","921":"922"};
 const checks=[];
 for(const [id,door,bins,edge] of sites){
   const a=first(id,door),b=first(id,door,1);
@@ -80,6 +96,8 @@ for(const [id,door,bins,edge] of sites){
       assert(Math.hypot(s.x-284.67,s.z-120.52)>1.4,"steel bin at 5");
       assert(Math.abs(s.ry-Math.PI/3)<.003,"5 follows the contour");
     }
+    if(adjacent[id])assert(facadeDistance(s,id)+1<facadeDistance(s,adjacent[id]),
+      id+" marker closer to the wrong building "+adjacent[id]);
     if(edge)assert(Math.hypot(s.x-edge[0],s.z-edge[1])>(id==="7"?1.15:.3),id+" on the terrain break");
     checks.push(s);
   }
