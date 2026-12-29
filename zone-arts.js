@@ -2649,12 +2649,13 @@ function* build(){
     WallWear.patch(MAT,{name:"arts",cells:[8,ATLAS_ROWS],size:[3.6,3.8],inset:[.012,.012],cls});
   }
   const HIDE=new T.MeshBasicMaterial({visible:false});
-  // This atlas has a single UV set. Tint edits still use the source colors.
+  // One UV set. Keep only the current building's colors editable.
   const batch=FacadeOpening.atlasBuilder({secondary:false,reuse:false});
   const CL={};const per=[];const st={};
   const targets=G.B.filter(b=>API.owns(b));
   for(const b of targets){const key=b.dong&&SPEC[b.dong]?b.dong:b.name;const s=SPEC[key];if(!s)continue;
-    const cl=CL[s.cl]||(CL[s.cl]={A:batch(true),members:[]});const A=cl.A;const v0=A.p.length/3;
+    const cl=CL[s.cl]||(CL[s.cl]={A:batch(),members:[]});const A=cl.A;const v0=A.p.length/3;
+    const packed=A.c;A.c=[];
     try{windowBuilding=b;windows.begin(b,A);const ax=axisOf(clean(b.p));const s2=Object.assign({},s);const t0=s.tile;s2.tile=c=>{c.axis=ax;c.i=c.e.i;if(c.e.inner&&s.wallInner!=null)return s.wallInner;return t0(c);};
       const r=buildOne(A,b,s2);if(!r)continue;const P=r.P||clean(b.p);
       // 표지: [번호, 변("front"), 변 위치 t, "top"|"par"|"door", 폭]
@@ -2662,9 +2663,16 @@ function* build(){
         const y=where==="par"?r.YT+0.05:where==="door"?r.Y0+3.0:r.YT-h-0.6;const c0=along(e,clamp(t,0.08,0.92),where==="par"?(s.par?s.par.d:0):0);sign(A,c0,e.n,y,w,h,si);}
       cl.members.push({b,v0,v1:A.p.length/3});{const fe=edgeAt(P,r.front),fm=along(fe,0.5);st[key]={Y0:+r.Y0.toFixed(1),top:+b.top.toFixed(1),q:r.quads,low:-r.FMIN,fm:[+fm[0].toFixed(1),+fm[1].toFixed(1)],fn:[+fe.n[0].toFixed(2),+fe.n[1].toFixed(2)]};}
     }catch(e){console.warn("[ZONE-ARTS]",key,e);st[key]={err:String(e)};}
-    windowBuilding=null;yield;
+    finally{
+      windowBuilding=null;
+      const rgb=A.c;A.c=packed;
+      for(let i=0;i<rgb.length;i+=3){
+        packed.push(rgb[i],rgb[i+1],rgb[i+2]);
+        if(i%6000===5997)yield;
+      }
+    }
+    yield;
   }
-  windowBuilding=null;
   // 76-1: the dorm-junction courts form the roof. The upper road meets the
   // north edge and the white guardrails face the lower cafeteria approach.
   const b76=G.BYDONG&&G.BYDONG.get("76"),pad76=window.SportsPads?.pads.find(p=>p.id==="bbE");
@@ -2698,7 +2706,6 @@ function* build(){
   for(const k in CL){const A=CL[k].A;if(!A.p.length)continue;
     const count=A.indices.length;
     const g=yield* FacadeOpening.geometrySteps([[A,0]],true);g.clearGroups();
-    A.c.length=0;
     const m=new T.Mesh(g,MAT);m.name="zone-arts-"+k;m.castShadow=true;m.receiveShadow=true;m.userData.__pfDone=1;G.scene.add(m);
     const members=CL[k].members.filter(member=>!member.extra).map(member=>member.b);
     windows.bind(m,members,G.scene);

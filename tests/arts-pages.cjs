@@ -35,11 +35,10 @@ async function build(reference){
   assert.equal(seen.length,z.stats.draws,"all district batches use the compact writer");
   if(!reference)for(const a of seen){
     assert(!a.u1,"no second UV set for these buildings");
-    for(const k of ["p","n","u","indices"]){
+    for(const k of ["p","n","u","c","indices"]){
       assert(!Array.isArray(a[k]),k);
       assert.equal(a[k].length,0,k+" retained after binding");
     }
-    assert.equal(a.c.length,0);
   }
   const arrays={};
   for(const [key,{m,members}] of Object.entries(z.meshes)){
