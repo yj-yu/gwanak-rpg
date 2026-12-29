@@ -561,7 +561,11 @@ function* build(G,R){
       }
     }
     grid.clear();nearby.clear();
-    const out=[],no=(it,why)=>{cnt(why);if(it.grp)it.grp.bad=1;};
+    // A bad tile can invalidate earlier members of its group. Delay the
+    // writes, using each finished fitting's five heights for y and rotation.
+    const poses=ys,order=next;
+    let used=0;
+    const no=(it,why)=>{cnt(why);if(it.grp)it.grp.bad=1;};
     for(let i=0;i<list.length;i++){
       yield;
       const it=list[i],o=i*5;
@@ -590,9 +594,18 @@ function* build(G,R){
         }
         if(it.flat&&Math.max(up,-dn)>.022){no(it,"flushBent");continue;}y+=it.flat?up+.001:Math.min(up,.018);}
       else{if(it.paved){no(it,"flushSkip");continue;}const e=.4;_n.set((road(it.x-e,it.z)-road(it.x+e,it.z))/(2*e),1,(road(it.x,it.z-e)-road(it.x,it.z+e))/(2*e)).normalize();}
-      _q.setFromUnitVectors(UP,_n).multiply(_y.setFromAxisAngle(UP,it.yaw));out.push([it,y+(it.top?.026:.0006),[_q.x,_q.y,_q.z,_q.w]]);
+      _q.setFromUnitVectors(UP,_n).multiply(_y.setFromAxisAngle(UP,it.yaw));
+      poses[o]=y+(it.top?.026:.0006);
+      _q.toArray(poses,o+1);
+      order[used++]=i;
     }
-    for(const [it,y,q] of out){yield;if(it.grp?.bad)cnt("flushGroup");else put(it.id,it.x,y,it.z,{q,s:it.s,age:it.age});}
+    for(let j=0;j<used;j++){
+      yield;
+      const i=order[j],it=list[i],o=i*5;
+      if(it.grp?.bad){cnt("flushGroup");continue;}
+      const q=[poses[o+1],poses[o+2],poses[o+3],poses[o+4]];
+      put(it.id,it.x,poses[o],it.z,{q,s:it.s,age:it.age});
+    }
     API.flush+=list.length;
   }
 
