@@ -258,7 +258,13 @@ API.steps=(f,rail)=>{if(API.failed)return;if(!F){waiting.push(()=>API.steps(f,ra
   for(const s of [1,-1]){const o=s*(f.W/2-.08),S=SPAN[rail]||1.5,n=Math.max(1,Math.round(f.L/S)),P=[];for(let k=0;k<=n;k++){const t=.12+(f.L-.24)*k/n,q=pt(f,t,o),j=Math.min(f.steps.length-1,Math.floor(t/f.L*f.steps.length));P.push([q[0],f.steps[j].y[0],q[1]]);}
     if(rail==="hand"){for(const p of P)post("post-ss",p,.87,yawTo(P[0],P[P.length-1]),{keep:1,...FAR});for(let k=1;k<P.length;k++)lay("pipe-ss",lift(P[k-1],.87),lift(P[k],.87),{keep:1,...FAR});}else API.guard(STYLE[rail]?rail:"ssbar",P,{p:{keep:1}});}};
 /* 손잡이가 지날 높이: 디딤판 코를 잇는 선. 계단참에서는 평평하다 */
-function line(f,o,step){const S=f.steps,P=[];if(!S.length)return P;f.deep??=S.map(q=>q.t1-q.t0).sort((a,b)=>a-b)[S.length>>1]>.7;let last=-9;
+function deepFlight(steps){
+  // 정렬했을 때 가운데(짝수면 큰 쪽)가 70cm보다 큰지 센다.
+  let wide=0;
+  for(const q of steps)if(q.t1-q.t0>.7)wide++;
+  return wide*2>=steps.length;
+}
+function line(f,o,step){const S=f.steps,P=[];if(!S.length)return P;let last=-9;
   if(f.deep){const t0=S[0].t0+.16,t1=S[S.length-1].t1-.16,n=Math.max(1,Math.round((t1-t0)/step));for(let k=0,j=0;k<=n;k++){const t=t0+(t1-t0)*k/n;while(j<S.length-1&&S[j].t1<t)j++;P.push([t,yAt(f,S[j],o)]);}}// 디딤판이 깊어 비탈길 같은 계단: 기둥은 고르게, 손잡이는 평균 기울기로
   else for(let k=0;k<S.length;k++){const q=S[k],t=q.t0+Math.min(.16,(q.t1-q.t0)*.45),long=q.t1-q.t0>.9;if(t-last>=step||k===S.length-1&&t-last>.5||long){P.push([t,yAt(f,q,o)]);last=t;}if(long){P.push([q.t1-.12,yAt(f,q,o)]);last=q.t1-.12;}}
   const e0=f.end?.[0],e1=f.end?.[1];// 다른 계단과 꺾여 만나는 끝은 맞모금까지 줄이거나 늘인다
@@ -310,7 +316,7 @@ function* stairs(){const D=G.D,fl=[],bAt=(x,z)=>!!G.buildingAt(x,z,0),LM=window.
     fl.push(...set);}
   yield* stairNeighbors(fl);
   for(const f of fl){yield;const wi=f.wi;{
-      const n=f.steps.length,wood=f.tag==="wood",rock=f.tag==="rock",m=pt(f,f.L/2,0);f.stone=!wood&&!rock&&(f.special||f.acro||hash(wi*3.7,wi)<.62);if(!rock)treads(f);line(f,0,2);if(f.acro)continue;
+      const n=f.steps.length,wood=f.tag==="wood",rock=f.tag==="rock",m=pt(f,f.L/2,0);f.stone=!wood&&!rock&&(f.special||f.acro||hash(wi*3.7,wi)<.62);if(!rock)treads(f);f.deep=deepFlight(f.steps);if(f.acro)continue;
       if(rock||wild(...m)){if(f.L>5)API.guard("rope",line(f,f.W/2+.05,SPAN.rope),{p:{far:160}});continue;}// 등산로 계단은 말뚝과 밧줄
       if(f.L>=2.4){const flat=wi===412;// 관정관 옆 계단: 짙은 회색 평철
         if(f.W>=3.4)for(let k=0,c=Math.max(1,Math.round(f.W/6));k<c;k++)twin(f,(k+.5)/c*f.W-f.W/2);
