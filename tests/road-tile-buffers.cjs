@@ -96,6 +96,40 @@ function test(n,repeat,mixed=false){
   assert(tables<=1,"at most one full-size vertex lookup table, got "+tables);
   assert.equal(tableBytes,2*p.length/3,"dense lookup only stores tile-local slot numbers");
 }
+// Paint, kerb and gutter all start at vertex zero. Pack them in that order,
+// without ever extending a builder with another stream's indices or attributes.
+{
+  const root=new T.Group(),chunks=new Map(),mat=new T.MeshBasicMaterial();
+  const blank=()=>({p:[],n:[],u:[],c:[],i:[]});
+  const strip=(x,z)=>({
+    p:[x,0,z,x+1,0,z,x,0,z+1],n:[0,1,0,0,1,0,0,1,0],
+    u:[0,0,.5,0,0,.5],c:Array(9).fill(.5),i:[0,1,2,0,2,1]
+  });
+  const pack=src.slice(src.indexOf("function dropBuilder("),src.indexOf("add(DEC,mDec,"));
+  const build=new Function("T","root","chunks","mMrk","blank",`
+    const CHUNK=320,nearCamera=()=>true,G={},AU=.5,PAVE=null,Z0=0;
+    const ASP=blank(),BRICK=blank(),SWK=blank(),mAsp=mMrk,mSwk=mMrk;
+    ${code}
+    return function*(MRK,CRB,EDGE){${pack}};
+  `)(T,root,chunks,mat,blank);
+  const rows=[strip(1,2),strip(3,4),strip(5,6)];
+  const limits=rows.map(b=>Object.fromEntries(Object.entries(b).map(([key,a])=>[key,a.length])));
+  for(const step of build(...rows))for(const [i,b] of rows.entries()){
+    for(const key in limits[i])assert(b[key].length<=limits[i][key],"copied road stream: "+key);
+  }
+  for(const b of rows)for(const a of Object.values(b))assert.equal(a.length,0);
+  const tile=chunks.get("0,0");
+  assert.equal(tile.children.length,1);
+  const obj=tile.children[0],a=obj.geometry.attributes;
+  assert.equal(obj.renderOrder,1);
+  assert(!a.gwLane);
+  assert.deepEqual([...obj.geometry.index.array],[0,1,2,0,2,1,3,4,5,3,5,4,6,7,8,6,8,7]);
+  assert.deepEqual([...a.position.array], [strip(1,2),strip(3,4),strip(5,6)].flatMap(q=>q.p));
+  assert.deepEqual([...a.uv.array],[.5,2,1,2,.5,2.5,1.5,3,2,3,0,.5,2.5,4,3,4,0,.5]);
+  const grey=new T.Color("#cfccc4");
+  assert.equal(a.color.getX(0),.5);
+  for(const j of [3,6])assert.equal(a.color.array[j*3],T.DataUtils.toHalfFloat(.5*grey.r));
+}
 // Keep the original order within each style without sorting a full tile
 // between yields. A surveyed asphalt patch still changes material.
 {

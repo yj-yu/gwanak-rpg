@@ -3320,26 +3320,33 @@ const CHUNK=320,FAR=LOW?520:800,chunks=new Map();
 // 종류는 gwLane.y(폭)에 64 씩 얹어 넘긴다(road-wear.js 가 읽는다). 블록 찻길(5절)은 처음부터 얹혀 있어 다시 묻지 않는다. 한 정점을 두 종류가 나눠 쓰지 않게 종류마다 정점을 따로 둔다
 const PAVE=WEAR&&window.Survey?.walks?.length?window.Survey:null;
 function* split(b,material,name,pave){
-  const p=b.p,index=b.i,bins=new Map(),survey=pave&&PAVE;
-  // Cull only faces that collapse to zero area at GPU position precision.
-  for(let t=0;t<index.length;t+=3){
-    if(t%3072===0)yield;
-    const a=index[t]*3,bb=index[t+1]*3,c=index[t+2]*3;
-    const ux=Math.fround(p[bb])-Math.fround(p[a]),uy=Math.fround(p[bb+1])-Math.fround(p[a+1]),uz=Math.fround(p[bb+2])-Math.fround(p[a+2]);
-    const vx=Math.fround(p[c])-Math.fround(p[a]),vy=Math.fround(p[c+1])-Math.fround(p[a+1]),vz=Math.fround(p[c+2])-Math.fround(p[a+2]);
-    if(uy*vz===uz*vy && uz*vx===ux*vz && ux*vy===uy*vx)continue;
-    const cx=Math.floor((p[a]+p[bb]+p[c])/(3*CHUNK)),cz=Math.floor((p[a+2]+p[bb+2]+p[c+2])/(3*CHUNK));
-    let to=material,kind=0;
-    if(survey&&!(b.w&&b.w[index[t]*3+1]>=64)){
-      const k=PAVE.pave((p[a]+p[bb]+p[c])/3,(p[a+2]+p[bb+2]+p[c+2])/3);
-      if(k===6)to=mAsp;
-      else if(k){to=mSwk;kind=k;}
+  const parts=Array.isArray(b)?b:[b],bins=new Map(),survey=pave&&PAVE;
+  let capacity=0;
+  // Paint, kerbs and drains have separate indices. Bin each input in order
+  // without first concatenating campus-wide copies of all five arrays.
+  for(let part=0;part<parts.length;part++){
+    const b=parts[part],p=b.p,index=b.i;
+    capacity=Math.max(capacity,p.length/3);
+    // Cull only faces that collapse to zero area at GPU position precision.
+    for(let t=0;t<index.length;t+=3){
+      if(t%3072===0)yield;
+      const a=index[t]*3,bb=index[t+1]*3,c=index[t+2]*3;
+      const ux=Math.fround(p[bb])-Math.fround(p[a]),uy=Math.fround(p[bb+1])-Math.fround(p[a+1]),uz=Math.fround(p[bb+2])-Math.fround(p[a+2]);
+      const vx=Math.fround(p[c])-Math.fround(p[a]),vy=Math.fround(p[c+1])-Math.fround(p[a+1]),vz=Math.fround(p[c+2])-Math.fround(p[a+2]);
+      if(uy*vz===uz*vy && uz*vx===ux*vz && ux*vy===uy*vx)continue;
+      const cx=Math.floor((p[a]+p[bb]+p[c])/(3*CHUNK)),cz=Math.floor((p[a+2]+p[bb+2]+p[c+2])/(3*CHUNK));
+      let to=material,kind=0;
+      if(survey&&!(b.w&&b.w[index[t]*3+1]>=64)){
+        const k=PAVE.pave((p[a]+p[bb]+p[c])/3,(p[a+2]+p[bb+2]+p[c+2])/3);
+        if(k===6)to=mAsp;
+        else if(k){to=mSwk;kind=k;}
+      }
+      const key=cx+65536*cz+(to===material?0:to===mAsp?.25:.5);
+      let bin=bins.get(key);
+      if(!bin){bin={cx,cz,to,styles:[],count:0};bins.set(key,bin);}
+      const run=bin.styles[kind*parts.length+part]??={b,kind,triangles:[]};
+      run.triangles.push(t);bin.count+=3;
     }
-    const key=cx+65536*cz+(to===material?0:to===mAsp?.25:.5);
-    let bin=bins.get(key);
-    if(!bin){bin={cx,cz,to,styles:[],count:0};bins.set(key,bin);}
-    // Keep input order within each paving style as we visit the triangles.
-    (bin.styles[kind]??=[]).push(t);bin.count+=3;
   }
   // Resolve shared corners directly into one typed array per attribute. Only
   // vertices referenced by this material and tile get copied to its GPU buffer.
@@ -3349,53 +3356,59 @@ function* split(b,material,name,pave){
   // for several styles, it cannot create more slots than there are indices.
   let Lookup=Uint16Array;
   for(const bin of bins.values())if(bin.count>65535){Lookup=Uint32Array;break;}
-  const local=new Lookup(p.length/3),box=new T.Box3(),point=new T.Vector3();
+  const local=new Lookup(capacity),box=new T.Box3(),point=new T.Vector3();
   // Only one tile is assembled at a time. Keep the high-water capacity for
   // the next tile, but never read past its own vertex count.
-  const source=[],tags=[];
+  const source=[],lanes=parts.some(part=>part.w);
   for(const {cx,cz,to,styles,count} of bins.values()){
     yield;
-    const mixed=styles.length>1;
+    const mixed=styles.length>parts.length;
     // Each corner can introduce at most one vertex, even with different paving.
     const local3=count<=65535?new Uint16Array(count):new Uint32Array(count);
     let cursor=0,size=0;
-    for(let kind=0;kind<styles.length;kind++){
-      const triangles=styles[kind];if(!triangles)continue;
+    for(const run of styles){
+      if(!run)continue;
+      const index=run.b.i,triangles=run.triangles;
       const styleStart=size;
       for(const t of triangles){
         if(cursor%6144===0)yield;
         for(let k=t;k<t+3;k++){
           const i=index[k];
-          // A different paving style needs its own UV and lane attributes.
+          // A new stream or paving style owns its own vertex numbering.
           let slot=local[i];
           if(slot<=styleStart){
-            source[size]=i;if(mixed)tags[size]=kind;
+            source[size]=i;
             local[i]=slot=++size;
           }
           local3[cursor++]=slot-1;
         }
       }
+      run.end=size;run.triangles=null;
     }
-    // The index now owns this tile's order. Release its triangle lists before yielding.
-    styles.length=0;
     const order=count>65535&&size<=65535?new Uint16Array(local3):local3,moved=to!==material;
-    const position=new Float32Array(size*3),normal=new Int8Array(size*3),uv=new Float32Array(size*2),tint=new T.Float16BufferAttribute(size*3,3),color=tint.array,lane=(b.w||mixed)&&new Float32Array(size*3);
+    const position=new Float32Array(size*3),normal=new Int8Array(size*3),uv=new Float32Array(size*2),tint=new T.Float16BufferAttribute(size*3,3),color=tint.array,lane=(lanes||mixed)&&new Float32Array(size*3);
     box.makeEmpty();
-    for(let j=0;j<size;j++){
-      if(j%2048===0)yield;
-      const i=source[j];local[i]=0;
-      for(let k=0;k<3;k++){
-        position[3*j+k]=p[3*i+k];
-        normal[3*j+k]=Math.round(b.n[3*i+k]*127);
-        color[3*j+k]=T.DataUtils.toHalfFloat(b.c[3*i+k]);
+    let j=0;
+    for(const run of styles){
+      if(!run)continue;
+      const {b,kind,end}=run,p=b.p;
+      for(;j<end;j++){
+        if(j%2048===0)yield;
+        const i=source[j];local[i]=0;
+        for(let k=0;k<3;k++){
+          position[3*j+k]=p[3*i+k];
+          normal[3*j+k]=Math.round(b.n[3*i+k]*127);
+          color[3*j+k]=T.DataUtils.toHalfFloat(b.c[3*i+k]);
+        }
+        box.expandByPoint(point.fromArray(position,j*3));
+        uv[2*j]=b.u[2*i];uv[2*j+1]=b.u[2*i+1];
+        if(moved&&to===mAsp){uv[2*j]=p[3*i]*AU;uv[2*j+1]=p[3*i+2]*AU;}
+        if(b.w)for(let k=0;k<3;k++)lane[3*j+k]=b.w[3*i+k];
+        if(mixed)lane[3*j+1]+=64*kind;
+        if(moved&&!b.w&&lane)lane[3*j]=0;
       }
-      box.expandByPoint(point.fromArray(position,j*3));
-      uv[2*j]=b.u[2*i];uv[2*j+1]=b.u[2*i+1];
-      if(moved&&to===mAsp){uv[2*j]=p[3*i]*AU;uv[2*j+1]=p[3*i+2]*AU;}
-      if(b.w)for(let k=0;k<3;k++)lane[3*j+k]=b.w[3*i+k];
-      if(mixed)lane[3*j+1]+=64*tags[j];
-      if(moved&&!b.w&&lane)lane[3*j]=0;
     }
+    styles.length=0;
     const geo=new T.BufferGeometry();
     geo.setAttribute("position",new T.BufferAttribute(position,3));
     geo.setAttribute("normal",new T.BufferAttribute(normal,3,true));
@@ -3462,12 +3475,10 @@ yield* split(ASP,mAsp,"asphalt");dropBuilder(ASP);
 yield* split(BRICK,mSwk,"asphalt");dropBuilder(BRICK);
 yield* split(SWK,mSwk,"sidewalk",true);dropBuilder(SWK);
 
-// Keep paint, curb and drain in their original order. Append the two curb
-// streams together so we never need a second combined copy of the curbs.
+// Apply the existing UVs and tint before packing the three streams together.
 {
   const cc=new T.Color("#cfccc4"),vOrigin=Math.ceil(-Z0*AU)+1;
-  let offset=MRK.p.length/3;
-  for(let i=0;i<offset;i++){
+  for(let i=0;i<MRK.p.length/3;i++){
     if(i%8192===0)yield;
     MRK.u[i*2]=MRK.p[i*3]*AU;MRK.u[i*2+1]=MRK.p[i*3+2]*AU+vOrigin;
   }
@@ -3478,20 +3489,10 @@ yield* split(SWK,mSwk,"sidewalk",true);dropBuilder(SWK);
       if(b.u[u+1]===0){b.u[u]=b.p[k]*AU;b.u[u+1]=b.p[k+2]*AU+vOrigin;}
       b.c[k]*=cc.r;b.c[k+1]*=cc.g;b.c[k+2]*=cc.b;
     }
-    for(let i=0;i<b.i.length;i++){
-      if(i%16384===0)yield;
-      MRK.i.push(b.i[i]+offset);
-    }
-    b.i.length=0;
-    offset+=b.p.length/3;
-  }
-  for(const k of ["p","n","u","c"]){
-    yield;
-    MRK[k]=MRK[k].concat(CRB[k],EDGE[k]);
-    CRB[k].length=EDGE[k].length=0;
   }
 }
-yield* split(MRK,mMrk,"plain");dropBuilder(MRK);
+yield* split([MRK,CRB,EDGE],mMrk,"plain");
+for(const b of [MRK,CRB,EDGE])dropBuilder(b);
 add(DEC,mDec,"decal");add(POLE,mPole,"signal",!LOW);const lr=add(LR,mR,"lampR"),lg=add(LG,mG,"lampG");
 for(const b of [DEC,POLE,LR,LG])dropBuilder(b);
 // 먼 칸은 렌더 직전 카메라를 기준으로 숨긴다.
