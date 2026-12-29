@@ -16,6 +16,7 @@ function box(f,id){
 (async()=>{
   const w=await require("./_campus.cjs")({low:!process.argv.includes("high")}),R=w.Roads;
   assert.ok(R.ready,"road build did not finish");
+  const list=[],errors=[];
   // The 955 steps end at the centre of service road 940 between the
   // residence halls. Check the coarse handrail shown before the kit loads.
   {
@@ -44,8 +45,26 @@ function box(f,id){
       const spans=ridge.filter(p=>p.w===.055);
       assert(spans.length>=20,"the long set of stairs still has handrails");
       for(const p of spans)assert(p.d*Math.cos(p.rx)>=.18-1e-8,"reversed or doubled stair posts on 848");
+      // A post can stand on rendered asphalt even in a clear 1 m cell.
+      // Use the same triangle tests as other fixtures for both ends.
+      for(const wi of low?[955,556]:[955,556,368]){
+        const row=wi===955?rails:[];
+        if(wi!==955)for(const _ of run(w,{bounds:D.bounds,r:{entries:()=>[[wi,w._D.r[wi]]]}},R,low,row)()){}
+        const posts=row.filter(p=>p.w===.05);
+        assert(posts.length>=2,"retain stair rail "+wi);
+        for(const {x,z} of [posts[0],posts.at(-1)]){
+          const points=[[x,z]];
+          for(const dx of [-.025,.025])for(const dz of [-.025,.025])points.push([x+dx,z+dz]);
+          list.push({key:"stair rail "+wi+" "+x+","+z,x,z,points,rail:true});
+        }
+      }
       const posts=rails.filter(p=>p.w===.05);
       assert(posts.length>=7,"retain the handrail along the stairs");
+      const [[bx,bz],[ax,az]]=stair.p,L=Math.hypot(bx-ax,bz-az);
+      for(const p of posts){
+        const s=((p.x-ax)*(bx-ax)+(p.z-az)*(bz-az))/L;
+        assert(s>6,"keep the concrete walking strip outside 900 clear");
+      }
       assert.equal(rails.length,2*posts.length-1,"connect all retained posts");
       for(const p of rails){
         const length=p.d*Math.cos(p.rx),n=Math.ceil(length*10);
@@ -87,7 +106,6 @@ function box(f,id){
     }
     assert(Math.abs(area)/2>100,"keep the apron between the stairs and the east entrance");
   }
-  const list=[],errors=[];
   function check(zone,family,id,count){
     const rows=read(zone).kit[family][id],src=read("src/"+zone).kit.filter(r=>r[0]===id);
     assert.equal(rows.length,count,zone+" "+id);
@@ -411,7 +429,7 @@ function box(f,id){
       }
       for(const o of list){
         if((o.hit&&!walk)||o.x<lx||o.x>hx||o.z<lz||o.z>hz)continue;
-        if(walk&&!o.eave){
+        if(walk&&!o.eave&&!o.rail){
           if(!o.seat)continue;
           const s=((o.x-x)*V-(o.z-z)*U)/det,t=((o.z-z)*u-(o.x-x)*v)/det;
           if(s>=0&&t>=0&&s+t<=1)o.floor=Math.max(o.floor,(1-s-t)*p.getY(a)+s*p.getY(b)+t*p.getY(c));

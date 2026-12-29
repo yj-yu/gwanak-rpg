@@ -388,14 +388,20 @@ yield* place("rails",function*(){const inBp=p=>p[0]>X0+2&&p[0]<X1-2&&p[1]>Z0+2&&
       for(const [o,col] of offs){const px=-uz*o,pz=ux*o;
         // 끝 기둥과 18cm보다 가까운 중간 기둥은 생략한다. 끝에서 되돌아가는 짧은 손잡이도 막는다.
         const ts=[],tip=L2-.35;
-        for(let t=.35;t<tip-.18;t+=PS)ts.push(t);
+        // 900동 앞 콘크리트 보행로는 955번 계단의 낮은 끝에서 약 6m까지 이어진다.
+        for(let t=wi===955?6.35:.35;t<tip-.18;t+=PS)ts.push(t);
         ts.push(tip);
-        // 지도 계단의 끝은 차도 중심선까지 이어지기도 한다. 상세 난간과 같이 길에 놓인 끝 기둥은 빼고, 홀로 남은 기둥도 세우지 않는다.
+        // 계단 선이 차도 가운데까지 이어지기도 한다. 길에 걸친 끝은 계단 쪽으로 물린다.
+        // 1m 격자 사이로 나온 아스팔트와 인도도 확인하고, 홀로 남은 기둥은 놓지 않는다.
         let first=0,end=ts.length;
         if(R?.isRoad){
-          const paved=t=>R.isRoad(a[0]+ux*t+px,a[1]+uz*t+pz);
-          while(first<end&&paved(ts[first]))first++;
-          while(first<end&&paved(ts[end-1]))end--;
+          for(const dir of [1,-1])while(end-first>=2){
+            const i=dir===1?first:end-1,t=ts[i],x=a[0]+ux*t+px,z=a[1]+uz*t+pz;
+            const edge=R.isRoad(x,z)||R.isSidewalk?.(x,z)||R.roadCoverage?.(x,z)>.1||R.nearAsphalt?.(x,z);
+            if(!edge)break;
+            if(end-first===2&&(ts[i+dir]-t)*dir>.7)ts[i]+=dir*.35;
+            else if(dir===1)first++;else end--;
+          }
           if(end-first<2)continue;
         }
         const special=animal||lectureLot||window.Landmarks?.lawnStairWidth(a,b)!=null||wi===521;
