@@ -2,6 +2,7 @@
 // Exercise the real room stage at every async boundary of its atlas upload.
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),z=require("node:zlib"),T=require("../three.min.js");
+const campus=require("./_room-uploads.cjs")(T);
 const code=fs.readFileSync(require.resolve("../kit.js"),"utf8");
 const bytes=z.gunzipSync(fs.readFileSync(require.resolve("../kit/indoor.kit.gz")));
 const turn=()=>new Promise(done=>setImmediate(done)),noop=()=>{};
@@ -15,8 +16,8 @@ async function scenario(at){
   class TextureLoader{
     load(url,done){
       assert.match(url,/indoor-atlas\.webp/);
-      const t=new Texture({width:32,height:32});
-      late.push(()=>done(t));
+      const t=new Texture({width:256,height:288});
+      late.push(()=>{t.needsUpdate=true;done(t);});
       return t;
     }
   }
@@ -31,7 +32,7 @@ async function scenario(at){
     decodes++;
     await wait(at==="fail-late"?"fail-late":"decode");
     if(at.startsWith("fail"))throw Error("no bitmap");
-    const im={width:32,height:32,closed:0,close(){this.closed++;}};
+    const im={width:256,height:288,closed:0,close(){this.closed++;}};
     bitmaps.push(im);return im;
   };
   const r={getContext:()=>({getExtension:()=>null,isContextLost:()=>lost}),initTexture:t=>{uploads.push(t);}};
@@ -54,6 +55,7 @@ async function scenario(at){
   assert.equal(!!f.uA.value,live,at+" binding");
   assert.equal(f.stamp-stamp,+live,at+" revision");
   if(live){
+    assert.equal(campus.tries(f.uA.value),0,at+" indoor atlas in outdoor queue");
     assert.equal(disposed.length,0,at);
     assert.ok(bitmaps.every(b=>!b.closed),at+" live bitmap");
     if(at==="visible")assert.equal(f.uA.value,uploads[0]);

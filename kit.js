@@ -575,6 +575,8 @@ async function loadDetail(r=WORLD.r){
   finally{entry.waiting=false;}
 }
 async function loadAtlas(f){// 그림 풀기는 다른 스레드에서, 올리기는 한가한 프레임에
+  // Mark the loader's returned texture before its asynchronous update as well.
+  const own=t=>{if(!f.stage.world)t.userData.roomOnly=true;return t;};
   // The player may have left while the room was waiting for its image.
   try{
     const r=await fetch(BASE+f.D.J.atlas+ver);if(f.stage.gone)return;
@@ -582,10 +584,10 @@ async function loadAtlas(f){// 그림 풀기는 다른 스레드에서, 올리�
     const im=await createImageBitmap(b,{imageOrientation:"flipY",premultiplyAlpha:"none"});
     if(!f.stage.gone)await new Promise(k=>window.requestIdleCallback?requestIdleCallback(k,{timeout:1500}):setTimeout(k,50));
     if(f.stage.gone)return im.close?.();
-    const t=new T.Texture(im);
+    const t=own(new T.Texture(im));
     t.flipY=false;t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;t.generateMipmaps=true;t.needsUpdate=true;
     try{if(!window.__gwCtxLost&&!f.stage.r.getContext().isContextLost())f.stage.r.initTexture(t);}catch(e){}f.uA.value=t;f.stamp++;
-  }catch(e){if(!f.stage.gone)new T.TextureLoader().load(BASE+f.D.J.atlas+ver,t=>{if(f.stage.gone)return t.dispose();t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;f.uA.value=t;f.stamp++;});}
+  }catch(e){if(!f.stage.gone)own(new T.TextureLoader().load(BASE+f.D.J.atlas+ver,t=>{if(f.stage.gone)return t.dispose();t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;f.uA.value=t;f.stamp++;}));}
 }
 const blank=(()=>{const t=new T.DataArrayTexture(new Uint8Array([128,128,128,255]),1,1,1);t.needsUpdate=true;return t;})();U.uKitD.value=blank;
 
