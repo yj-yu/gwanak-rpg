@@ -59,4 +59,34 @@ function replay(lean){
   return hits.slice(0,3);
 }
 assert.deepEqual(replay(false),replay(true));
+
+// A nearby patch across a 32 m boundary supports a cover's corner.
+// Distant compressed tiles and a sidewalk near a road-only sample stay cold.
+function locality(sign){
+  const R={root:new T.Group()},API={flush:0},seen=[],owner=new Map();
+  function tile(key,x,z,width,type="asphalt",bounds=true){
+    const g=new T.BufferGeometry();
+    g.setAttribute("position",new T.Float32BufferAttribute(
+      [[-1,-1],[1,-1],[1,1],[-1,1]].flatMap(([i,j])=>[x+i*width,0,z+j*width]),3));
+    g.setIndex([0,1,2,0,2,3]);
+    if(bounds)g.computeBoundingSphere();
+    const m=new T.Mesh(g);m.name="roads-"+type;R.root.add(m);
+    owner.set(g.attributes.position,key);owner.set(g.index,key);
+  }
+  const x=32*sign-.2,z=-32*sign-.2;
+  tile("distant",x+120,z-140,10);
+  tile("edge",x+.45,z+.45,.05);
+  tile("no bounds",x,z,.1,"asphalt",false);
+  tile("walk",x,z,1,"sidewalk");
+  tile("path",x-150,z,1,"walkway-tile");
+  tile("drain",x+160,z,1,"plain");
+  tile("other",x,z+150,2);
+  const w={MemDiet:{batchView(a){seen.push(owner.get(a));return a.array;}}};
+  const settle=assemble(w,R,T,API,()=>{},()=>{},()=>0,()=>0);
+  const cover={...fixture("road","cover",x,z),rx:.45,rz:.45,yaw:0};
+  for(const step of settle([cover,fixture("walk","dot",x-150,z),fixture("gutter","drain",x+160,z)])){}
+  assert.equal(cover.p[0].y,0);assert.equal(cover.p[1].y,0);
+  assert.deepEqual(seen,["edge","edge","no bounds","no bounds","path","path","drain","drain"]);
+}
+locality(1);locality(-1);
 console.log("PASS road, drain and tile fitting without restoring UVs or changing heights and normals");

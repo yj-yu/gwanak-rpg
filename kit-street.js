@@ -481,19 +481,36 @@ function* build(G,R){
   /* ── 노면에 맞추기 ── */
   function* settle(list){
     if(!list.length)return;
-    const C=2,grid=new Map(),meshes=[];let n=0,needWalk=false,needPlain=false;
+    const C=2,grid=new Map(),meshes=[],nearby=new Map(),W=32;
+    let n=0,needWalk=false,needPlain=false,pad=0;
     for(const it of list){
       if(n++%40===0)yield;
       if(it.kind==="walk")needWalk=true;
       else if(it.kind!=="road")needPlain=true;
+      const cell=Math.floor(it.x/W)*65536+Math.floor(it.z/W);
+      nearby.set(cell,(nearby.get(cell)||0)|(it.kind==="walk"?1:it.kind==="road"?2:4));
+      pad=Math.max(pad,Math.abs(it.rx)+Math.abs(it.rz));
       it.p=[];const c=Math.cos(it.yaw),s=Math.sin(it.yaw);for(const [a,b] of [[0,0],[1,1],[-1,-1],[1,-1],[-1,1]]){const lx=a*it.rx,lz=b*it.rz,q={x:it.x+lx*c+lz*s,z:it.z-lx*s+lz*c,y:-1e9,g:-1e9,kind:it.kind};it.p.push(q);const k=Math.floor(q.x/C)*65536+Math.floor(q.z/C);(grid.get(k)||grid.set(k,[]).get(k)).push(q);}}
     R.root.traverse(o=>{if(o.isMesh&&o.geometry?.index&&/^roads-(asphalt|sidewalk|plain|walkway-)/.test(o.name))meshes.push(o);});
+    // Reject distant tiles before decoding either buffer. Cover rotated corners
+    // and one fine cell for edge tolerances. Missing bounds keep the full scan.
+    function nearTile(s,mask){
+      if(!s||!(s.radius>=0))return true;
+      const d=s.radius+pad+C,{x,z}=s.center;
+      if(!(d<1024&&Math.abs(x)<1e6&&Math.abs(z)<1e6))return true;
+      const x1=Math.floor((x+d)/W),z1=Math.floor((z+d)/W);
+      for(let i=Math.floor((x-d)/W);i<=x1;i++)
+        for(let j=Math.floor((z-d)/W);j<=z1;j++)
+          if(nearby.get(i*65536+j)&mask)return true;
+      return false;
+    }
     // Read-only samples of the finished pavement. UVs belong to the renderer.
     const view=window.MemDiet?.batchView||(a=>a.array);
     for(const me of meshes){
       const plain=me.name==="roads-plain",walk=/sidewalk|walkway/.test(me.name);
       // Apply the same surface filter before reading a whole mesh.
       if(plain&&!needPlain||walk&&!needWalk)continue;
+      if(!nearTile(me.geometry.boundingSphere,plain?4:walk?1:7))continue;
       const g=me.geometry,p=view(g.attributes.position),ix=view(g.index);
       for(let t=0;t<ix.length;t+=3){if(t%4608===0)yield;const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3,ax=p[a],az=p[a+2],bx=p[b],bz=p[b+2],cx=p[c],cz=p[c+2];
         const i0=Math.floor(Math.min(ax,bx,cx)/C),i1=Math.floor(Math.max(ax,bx,cx)/C),j0=Math.floor(Math.min(az,bz,cz)/C),j1=Math.floor(Math.max(az,bz,cz)/C);let det=0;
