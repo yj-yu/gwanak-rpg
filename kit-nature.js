@@ -335,15 +335,31 @@ class Mirror{constructor(o,fn){this.o=o;this.fn=fn;this.v=-1;this.c=-1;this.map=
   stale(){return this.o.instanceMatrix.version!==this.v||this.o.count!==this.c||this.s!==season;}
   *sync(){const o=this.o,M=o.instanceMatrix;if(this.ended||!this.stale())return;this.v=M.version;this.c=o.count;const fresh=this.s!==season;this.s=season;const a=M.array,C=o.instanceColor?.array,tiles=new Map(),todo=[];o.updateWorldMatrix(true,false);
     for(let i=0;i<o.count;i++){const j=i*16;if(!a[j]&&!a[j+2]&&!a[j+5])continue;const k=hk(Math.floor(a[j+12]/64),Math.floor(a[j+14]/64));let t=tiles.get(k);if(!t)tiles.set(k,t={h:0,l:[]});t.h=(t.h+h32(Math.round(a[j+12]*8),Math.round(a[j+14]*8),C?Math.round(C[i*3]*15)*16+Math.round(C[i*3+1]*15):0))>>>0;t.l.push(i);}
-    for(const [k,t] of tiles){const old=this.map.get(k);if(old&&!fresh&&old.h===t.h&&old.n===t.l.length)continue;todo.push([k,t,t.l.map(i=>[_m.fromArray(a,i*16).clone().premultiply(o.matrixWorld),C?new T.Color().fromArray(C,i*3):new T.Color(1,1,1)])]);}
+    let count=0;
+    for(const [k,t] of tiles){
+      const old=this.map.get(k);if(old&&!fresh&&old.h===t.h&&old.n===t.l.length)continue;
+      todo.push([k,t]);count+=t.l.length;
+    }
+    // The source can refill between work slices. Capture changed instances in one
+    // block, then apply the saved parent transform in the existing 25-item slices.
+    const stride=C?19:16,ArrayType=a instanceof Float32Array&&(!C||C instanceof Float32Array)?Float32Array:Float64Array;
+    const data=count&&new ArrayType(count*stride),world=count&&o.matrixWorld.clone();
+    let at=0;
+    for(const [,t] of todo)for(const i of t.l){
+      for(let j=i*16;j<i*16+16;j++)data[at++]=a[j];
+      if(C){const j=i*3;data[at++]=C[j];data[at++]=C[j+1];data[at++]=C[j+2];}
+    }
     yield;for(const [k,old] of this.map)if(!tiles.has(k)){old.E.remove();this.map.delete(k);yield;}
-    for(const [k,t,L] of todo){
+    at=0;
+    for(const [k,t] of todo){
       // The source mesh can leave the scene while this job is queued or paused.
       if(this.ended)return;
       const E=this.pending=new Group("mirror");let n=0;
       try{
-        for(const [m,c] of L){
-          m.decompose(_p,_q,_s);_e.setFromQuaternion(_q,"YXZ");this.fn(E,_p,_s,_e.y,c);
+        while(n<t.l.length){
+          _m.fromArray(data,at).premultiply(world).decompose(_p,_q,_s);_e.setFromQuaternion(_q,"YXZ");
+          if(C)_c.fromArray(data,at+16);else _c.setRGB(1,1,1);
+          this.fn(E,_p,_s,_e.y,_c);at+=stride;
           if(++n%25===0){yield;if(this.ended)return;}
         }
         this.map.get(k)?.E.remove();this.map.set(k,{h:t.h,n:t.l.length,E});this.pending=null;

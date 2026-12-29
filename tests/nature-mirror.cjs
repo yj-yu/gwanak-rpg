@@ -65,5 +65,44 @@ source.count=30;source.instanceMatrix.needsUpdate=true;poll();step();
 assert.throws(step,/test interruption/);
 assert.equal(planted-freed,36);assert.equal(groups.size,1);
 check(source,"after an exception");
+// Source buffers and the parent transform can change before the next work slice.
+// Compare every component exactly, including uncoloured and non-standard attributes.
+let cloneCount=0,records=0,maxColors=0;
+for(const color of [true,false])for(const Wide of [false,true]){
+  const o=start("zm-shrub",103),m=mirrors.get(o),a=o.instanceMatrix;
+  if(!color)o.instanceColor=null;
+  const C=o.instanceColor;
+  if(Wide){
+    a.array=Float64Array.from(a.array);
+    if(C)C.array=Float64Array.from(C.array);
+  }
+  o.position.set(5.21,5.01,-1.753);o.rotation.set(.13,.98,.01);o.updateWorldMatrix(true,false);
+  const seen=[],expected=[],colors=new Set(),matrix=new T.Matrix4();
+  for(let i=0;i<o.count;i++){
+    if(i===9){o.setMatrixAt(i,matrix.makeScale(0,0,0));continue;}
+    matrix.makeRotationY(Math.sin(i)*.751).scale(new T.Vector3(.2+i*.01,1.235,3.456));
+    o.setMatrixAt(i,matrix.setPosition(.5+i*.31,1.0000000001*i,i<60?.7:68.9));
+    if(C)o.setColorAt(i,new T.Color(i/109,.737103,.26));
+    const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3();
+    o.getMatrixAt(i,matrix);matrix.premultiply(o.matrixWorld).decompose(p,q,s);
+    const c=new T.Color(1,1,1);if(C)o.getColorAt(i,c);
+    expected.push([...p,...s,new T.Euler().setFromQuaternion(q,"YXZ").y,...c.toArray()]);
+  }
+  m.fn=(_,p,s,y,c)=>{colors.add(c);seen.push([...p,...s,y,...c.toArray()]);};
+  const clone=T.Matrix4.prototype.clone;
+  try{
+    T.Matrix4.prototype.clone=function(){cloneCount++;return clone.call(this);};
+    step();
+    a.array.fill(0);if(C)C.array.fill(.9);o.matrixWorld.identity();
+    while(slow.length)step();
+  }finally{T.Matrix4.prototype.clone=clone;}
+  assert.deepEqual(seen,expected);
+  records+=seen.length;maxColors=Math.max(maxColors,colors.size);
+  check(o,"after a source change");
+}
+assert.equal(records,408);
+assert(cloneCount<=4,"matrix clones during 4 syncs: "+cloneCount);
+assert.equal(maxColors,1,"retain no per-instance temporary colours");
+console.log("PASS mirror snapshots",records,cloneCount,maxColors);
 assert.equal(planted,freed);
 console.log("PASS detached vegetation",planted,freed);
