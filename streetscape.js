@@ -400,7 +400,7 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
       else{
         x=move[3];z=move[4];
         if(R.isRoad(x,z)||R.isCrosswalk(x,z)||shut(x,z)||G.buildingAt(x,z,.3)||busy(x,z,.6,1|2|4)||inWater(x,z))return false;
-        y=R.fixtureH?.(x,z,19);
+        y=R.fixtureH?.(x,z,move[5]??19);
       }
     }
     y??=surf(x,z);
@@ -489,9 +489,11 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   // tests/crossing-feet.cjs --print 로 두 지도의 완성된 보도 윗면에서 측정.
   // 각 줄은 지면 위 높이(cm), 이어서 x, z 쌍(m). 차도 기둥과 보행 높이는 그대로 둔다.
   const rampKey=(x,z)=>Math.round(x*100)*1e6+Math.round(z*100),rampFeet=new Map();
-  // 표지 기둥이 차도 위에 걸리는 모서리. 두 지도의 보도 높이가 모두 19cm 이상인 지점으로 옮긴다.
+  // 차도에 걸치는 표지는 두 지도에서 받침 전체를 확인한 쪽으로 옮긴다.
+  // 새 x, z 뒤의 값은 땅 위 받침 높이(cm). 보도 19cm가 기본이고 풀밭은 0이다.
   const edgeSigns=new Map();
   for(const p of [
+    ["cross",348.38,-408.88,348.78,-408.78,0],
     ["cross",-192.94,-301.97,-194.84,-303.17],
     ["cross",-183.22,416.09,-183.42,415.69],
     ["bump",491.84,78.57,492.44,78.57],

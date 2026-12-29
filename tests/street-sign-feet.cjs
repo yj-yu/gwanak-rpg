@@ -17,6 +17,7 @@ const build=Function("R","kit","add","blocked",`
   return sign;
 `);
 const sites=[
+  ["cross",348.38,-408.88,348.78,-408.78,0],
   ["cross",-192.94,-301.97,-194.84,-303.17],
   ["cross",-183.22,416.09,-183.42,415.69],
   ["bump",491.84,78.57,492.44,78.57],
@@ -26,8 +27,8 @@ const sites=[
   ["bump",87.92,889.58,87.62,890.88]
 ];
 const close=(x,y)=>assert(Math.abs(x-y)<1e-5,x+" != "+y);
-for(const [kind,x,z,nx,nz] of sites){
-  const ground=(x,z)=>x*.032-z*.082,base=ground(nx,nz)+.19,high=kind==="cross"?2.45:2.3;
+for(const [kind,x,z,nx,nz,cm=19] of sites){
+  const ground=(x,z)=>x*.032-z*.082,base=ground(nx,nz)+cm/100,high=kind==="cross"?2.45:2.3;
   const rows=[],add=(...args)=>rows.push(args);
   const R={isRoad:()=>false,isCrosswalk:()=>false,surfaceH:(x,z)=>ground(x,z)+.2,
     fixtureH:(x,z,h)=>ground(x,z)+h/100};
