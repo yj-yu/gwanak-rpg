@@ -311,11 +311,16 @@ function* build(G,R){
       for(let i=0;i<za.count;i++)L.add(a[i*16+12],a[i*16+14]);
     }
     const bolls=[],park=D.a.find(a=>a.n==="버들골")?.p;/*i18n-skip*/
+    // 버들골 경계에서 14m 이내인 후보만 꼭짓점과 거리를 비교한다.
+    let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+    for(const [x,z] of park||[]){
+      x0=Math.min(x0,x-14);z0=Math.min(z0,z-14);x1=Math.max(x1,x+14);z1=Math.max(z1,z+14);
+    }
     const gate=[];
     for(const w of yield* loadWalks()){let last=1e9,k=H(...w.P[0],2)<.5?1:-1,was=null;const phase=6+H(...w.P[0],3)*8;
       for(let i=0;i<w.P.length;i++){yield;const [x,z,tx,tz]=w.P[i];if(!inCampus(x,z))continue;const off=w.w/2+.42;
         // 버들골 길가는 낮은 볼라드등(학교 사진 기록), 그 밖은 정원등 26m
-        const green=park&&(pip(x,z,park)||park.some(q=>Math.hypot(q[0]-x,q[1]-z)<14)),gap=green?9:26;
+        const green=park&&x>=x0&&x<=x1&&z>=z0&&z<=z1&&(pip(x,z,park)||park.some(q=>Math.hypot(q[0]-x,q[1]-z)<14)),gap=green?9:26;
         if((i*2-phase+1e4)%2<2&&i*2>=phase&&(last>1e8||i*2-last>=gap)){const qx=x-tz*k*off,qz=z+tx*k*off;
           if(!L.near(qx,qz,green?6:15)&&!plaza(qx,qz)&&free(qx,qz,.26,{slope:true,path:true})){L.add(qx,qz);stand(green?"lamp-bollard":"lamp-garden",qx,qz,yawOf(tz*k,-tx*k),.25,{c:Math.hypot(qx-95,qz-150)<85?0x5d4838:0x3f464b});last=i*2;k=-k;}
           else k=-k;}
