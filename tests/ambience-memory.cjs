@@ -44,6 +44,18 @@ async function exercise(lean,callback){
     for(let i=0;i<4;i++){frame(now+=250);await settle();}
   };
   const layers=()=>w.__amb.state().layers,live=()=>loops.filter(s=>!s.stopped).length;
+  // A live AudioContext can be silent after the settings sliders change.
+  // Include the one-shot bird calls on the hillside and the indoor bus.
+  const room=g.P.inside;
+  for(const silent of [{amb:0},{master:0},{mute:true}]){
+    audio.S=silent;
+    for(const inside of [room,null]){
+      g.P.inside=inside;await step(1);
+      assert.equal(net.length,0,"silent ambience requested "+net.length+" sound files");
+      assert.equal(decodes.length,0);assert.equal(live(),0);
+    }
+  }
+  g.P.inside=room;audio.S={master:.8,amb:.7,mute:false};
   await step(1);await step(1);
   assert(layers().birds.loaded&&layers().cicada.loaded&&layers().stream.loaded&&layers().cafeteria.loaded);
   const first=loops.find(s=>s.buffer.id===0),gain=first.next,tail=gain.next;
@@ -78,6 +90,16 @@ async function exercise(lean,callback){
   assert(Math.abs(current.offset-(first.offset+current.time-first.time)%30)<1e-6);
   assert.equal(net.length,7,"never refetch a previously decoded layer");
   assert.equal(decodes.length,lean?10:7);
+  audio.S.mute=true;await step(1);await step(5);
+  assert.equal(live(),7,"keep the grace period for brief mutes");
+  audio.S.mute=false;await step(1);
+  assert(w.__amb.level("birds")>0);
+  const known=net.length;
+  audio.S.amb=0;await step(1);await step(35);
+  assert.equal(live(),lean?0:7,"silent bus still decoding loops");
+  audio.S.amb=.7;await step(1);await step(1);
+  assert(w.__amb.level("birds")>0);
+  assert.equal(net.length,known,"unmuting fetched a second copy");
   audio.S.ambRec=false;await step(1);await step(65);
   assert.equal(live(),lean?0:7);
   audio.S.ambRec=true;await step(1);await step(1);

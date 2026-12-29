@@ -134,7 +134,9 @@ const ST={};
 function tick(now){requestAnimationFrame(tick);
   const A=window.__audio,g=window.__g;if(!A||!A.ctx||!A.bus||!g||!g.P||document.hidden)return;
   const dt=Math.min(0.2,(now-lastT)/1000||0);lastT=now;checkT-=dt;if(checkT>0)return;checkT=0.5;// 0.5초마다면 충분(크기는 setTargetAtTime 으로 부드럽게)
-  const ctx=A.ctx,t=ctx.currentTime,P=g.P,on=A.S.ambRec!==false&&ctx.state==="running";
+  const ctx=A.ctx,t=ctx.currentTime,P=g.P,S=A.S;
+  // 음소거해도 출력을 연 브라우저의 시계는 계속 돈다. 들리지 않는 녹음은 새로 풀지 않는다.
+  const on=ctx.state==="running"&&S.ambRec!==false&&!S.mute&&(S.master??1)>0&&(S.amb??1)>0;
   const h=((g.t||0)%1440)/60,se=season(g),winter=se==="winter";
   const hA=g.hAt?g.hAt(P.x,P.z):0;
   streamT-=0.5;if(streamT<=0){streamT=2;streamD=nearWater(g,P);}
