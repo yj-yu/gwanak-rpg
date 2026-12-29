@@ -62,6 +62,7 @@ const RSET={any:/^(rock-(?!moss)|land|stone|stream-c)/,forest:/^(rock|land|stone
 function rockFor(size,kind,t){const re=RSET[kind]||RSET.any;let c=ROCKS.filter(r=>re.test(r[0])&&size/r[1]>.6&&size/r[1]<1.5);if(!c.length)c=[ROCKS.filter(r=>re.test(r[0])).reduce((a,b)=>Math.abs(Math.log(size/a[1]))<Math.abs(Math.log(size/b[1]))?a:b)];const r=pick(c,t);return [r[0],size/r[1]];}
 
 /* ───────── 묶음: 심은 것을 기억해 계절마다 다시 칠하고, 통째로 지우거나 숨긴다 ───────── */
+// Reserve the batch slot when creating seasonal records. The first paint fills it in place.
 const groups=new Set();
 class Group{
   constructor(name){this.name=name;this.cut=name==="dressing"?0:(window.Survey?.mask||0)&(8|16|64);/* 실물에 없다고 적힌 자리의 생울타리, 관목, 바위는 심지 않는다. 구역 자료가 직접 적은 것은 그대로 */this.g=Kit.batch("green");this.n=Kit.batch("nature");this.items=[];this.on=true;groups.add(this);}
@@ -70,9 +71,9 @@ class Group{
     // 부품보다 훨씬 크면 잎까지 커지지 않게 여럿으로 나눈다
     const m=Math.max(w,d)/N[0],n=m>2.6?5:m>1.7?3:1;if(n===1)return this.one(sp,x,y,z,w,h,d,o.yaw??u*6.283,t,u,o.far);
     const y0=o.yaw||0,c=Math.cos(y0),s=Math.sin(y0);for(let i=0;i<n;i++){const a=i/n*6.283+t*6,q=n===5&&i===4?0:.27,lx=Math.cos(a)*w*q,lz=Math.sin(a)*d*q,X=x+lx*c+lz*s,Z=z-lx*s+lz*c,k=n===5?.52:.62;this.one(sp,X,o.level?y:Math.min(y+.25,Math.max(y-.6,gy(X,Z)-.04)),Z,w*k,h*(.86+.14*at(X,Z,3)),d*k,a,(t+i*.137)%1,at(Z,X,4),o.far);}}
-  one(sp,x,y,z,w,h,d,yaw,t,u,far){this.items.push({b:1,sp,x,y,z,w,h,d,yaw,t,u,far:(far||Q.shrub)*FK});this.paint(this.items.length-1);}
+  one(sp,x,y,z,w,h,d,yaw,t,u,far){this.items.push({b:1,sp,x,y,z,w,h,d,yaw,t,u,far:(far||Q.shrub)*FK,k:null});this.paint(this.items.length-1);}
   // 생울타리 한 마디: 길이 len, 높이 h, 폭 w. 가운데 자리와 방향, pitch 는 비탈 기울기
-  hedge(sp,x,y,z,yaw,len,h,w,o={}){if(this.cut&8&&Survey.cut(8,x,z))return;if(sp==="euonymus"&&h32(Math.floor(x/120),Math.floor(z/120),51)%5<2)sp="privet";/* 사철나무 울타리 다섯에 둘은 겨울에 잎 지는 쥐똥나무로(추정) */const t=o.t??at(x,z,1),u=at(z,x,2);const turn=u*97%1<.5;this.items.push({sp,x,y,z,len,h,w,yaw:yaw+(turn?Math.PI:0),t,u,pitch:(turn?-1:1)*(o.pitch||0),far:(o.far||Q.shrub)*FK});this.paint(this.items.length-1);}
+  hedge(sp,x,y,z,yaw,len,h,w,o={}){if(this.cut&8&&Survey.cut(8,x,z))return;if(sp==="euonymus"&&h32(Math.floor(x/120),Math.floor(z/120),51)%5<2)sp="privet";/* 사철나무 울타리 다섯에 둘은 겨울에 잎 지는 쥐똥나무로(추정) */const t=o.t??at(x,z,1),u=at(z,x,2);const turn=u*97%1<.5;this.items.push({sp,x,y,z,len,h,w,yaw:yaw+(turn?Math.PI:0),t,u,pitch:(turn?-1:1)*(o.pitch||0),far:(o.far||Q.shrub)*FK,k:null});this.paint(this.items.length-1);}
   put(fam,id,x,y,z,o){return (fam==="green"?this.g:this.n).put(id,x,y,z,o);}
   rock(x,y,z,size,o={}){if(this.cut&64&&Survey.cut(64,x,z))return;const t=at(x,z,5),[id,s]=rockFor(size,o.kind,t),f=o.flat||1;this.n.put(id,x,y,z,{yaw:o.yaw??t*6.283,s:[s,s*f,s],age:o.age??.25+.5*at(z,x,6),tilt:o.tilt,far:(o.far||Math.min(600,Math.max(70,size*230)))*FK});}
   paint(i){const p=this.items[i],[id,c]=p.b?look(p.sp,season,p.t,p.u):hedgeLook(p.sp,season,p.t,p.u,p.h),N=SIZE[id],o={c,age:.3,far:p.far};
@@ -326,7 +327,7 @@ const KENNEY={rock_largeA:[1.15,"rock"],rock_smallA:[.42,"rock"],plant_bushDetai
 function* adoptKenney(name,list){const [size,kind]=KENNEY[name],o=list[0],E=new Group("adopt:"+name);o.updateWorldMatrix(true,false);
   for(let i=0;i<o.count;i++){o.getMatrixAt(i,_m);_m.premultiply(o.matrixWorld);_m.decompose(_p,_q,_s);if(_s.x<.02||_s.y<.004)continue;const x=_p.x,z=_p.z;if(!zone(x,z,.4)&&inMap(x,z))continue;const y=gy(x,z),k=_s.x,t=at(x,z,1),u=at(z,x,2);
     if(kind==="rock")E.rock(x,y-size*k*.09,z,Math.min(2.4,size*k),{kind:"forest",tilt:slope(x,z,.5)});else if(kind==="wild"||kind==="azalea")E.bush(kind,x,y-.05,z,{w:size*k,h:size*k*.72});
-    else if(/^(meadow|clover|dandelion|violet)$/.test(kind))for(let j=0;j<(kind==="clover"?1:3);j++){const X=x+(at(x,z,j+7)-.5)*.9,Z=z+(at(z,x,j+7)-.5)*.9;E.items.push({f:1,fam:kind,x:X,y:gy(X,Z)+lift(X,Z)-.015,z:Z,s:.75+.45*at(X,Z,9),t:at(X,Z,1),u:at(Z,X,2)});paintPlant(E,E.items.length-1);}
+    else if(/^(meadow|clover|dandelion|violet)$/.test(kind))for(let j=0;j<(kind==="clover"?1:3);j++){const X=x+(at(x,z,j+7)-.5)*.9,Z=z+(at(z,x,j+7)-.5)*.9;E.items.push({f:1,fam:kind,x:X,y:gy(X,Z)+lift(X,Z)-.015,z:Z,s:.75+.45*at(X,Z,9),t:at(X,Z,1),u:at(Z,X,2),k:null});paintPlant(E,E.items.length-1);}
     else E.put("nature",kind,x,y-.03,z,{yaw:t*6.28,s:kind==="log-long"?.55+.3*u:.7+.3*u,tilt:slope(x,z,1)});if(i%30===29)yield;}
   for(const m of list){taken.set(m,E);hideOld(m);}ST.adopted+=o.count;}
 // 바위와 관목이 섞여 계속 다시 채워지는 메시(등산로, 구역 맞춤): 보이는 것만 거울처럼 따라간다
@@ -352,8 +353,8 @@ function streamStones(o){const E=new Group("mountain-streams");return (function*
     if(i%3===0)E.put("nature",size>.7?"cobbles":"pebbles",x+(at(x,z,8)-.5)*1.3,gy(x,z)+.03,z+(at(z,x,8)-.5)*1.3,{yaw:q.y*2,s:.8+.5*at(x,z,9),far:52*FK});if(i%19===7&&size<.7)E.put("nature","gravel-heap",x,gy(x,z)-.03,z,{yaw:q.y*3,s:[1.1+.5*at(x,z,10),.34,.8+.3*at(z,x,10)],age:.5,far:75*FK});/* 물이 밀어 놓은 납작한 자갈 둔덕 */if(i%40===39)yield;}taken.set(o,E);hideOld(o);})();}
 // 식물원 화단: 꽃 색이 정해진 포기와 초록 포기
 function* garden(o){const E=new Group("garden");o.updateWorldMatrix(true,false);for(let i=0;i<o.count;i++){o.getMatrixAt(i,_m);_m.decompose(_p,_q,_s);if(_s.x<.02)continue;o.getColorAt(i,_c);const x=_p.x,z=_p.z,y=_p.y+.02,t=at(x,z,1),u=at(z,x,2),w=1.25*_s.x,h=.8*_s.y;
-    if(_c.g>=_c.r*.98&&_c.g>_c.b*1.05){if(t<.34)E.bush("azalea",x,y,z,{w,h,t:.9});else if(t<.5)E.bush("boxwood",x,y,z,{w:w*.75,h:h*.8});else if(t<.7){E.items.push({f:1,fam:"fern",x,y,z,s:.9+.5*u,t,u});paintPlant(E,E.items.length-1);}else for(let j=0;j<3;j++){const X=x+(at(x,z,j+3)-.5)*w*.8,Z=z+(at(z,x,j+3)-.5)*w*.8;E.items.push({f:1,fam:"liriope",x:X,y:gy(X,Z)-.01,z:Z,s:.8+.4*u,t,u});paintPlant(E,E.items.length-1);}}
-    else{const hex="#"+_c.getHexString(),pink=_c.r>_c.g*1.6&&_c.b>_c.g*1.1;if(pink&&t<.6&&w>1)E.items.push({f:1,fam:"azalea-bloom",x,y,z,s:w/1.2,t,u,hex});else{const n=w>1.2?5:4;for(let j=0;j<n;j++){const a=j*2.4+t*6,d=w*.30*Math.sqrt(j/n+.05),X=x+Math.cos(a)*d,Z=z+Math.sin(a)*d;E.items.push({f:1,fam:t<.5?"flower-wide":"flower-mum",x:X,y:gy(X,Z)-.01,z:Z,s:.95+.5*at(X,Z,4),t,u:at(X,Z,5),hex});paintPlant(E,E.items.length-1);}continue;}paintPlant(E,E.items.length-1);}
+    if(_c.g>=_c.r*.98&&_c.g>_c.b*1.05){if(t<.34)E.bush("azalea",x,y,z,{w,h,t:.9});else if(t<.5)E.bush("boxwood",x,y,z,{w:w*.75,h:h*.8});else if(t<.7){E.items.push({f:1,fam:"fern",x,y,z,s:.9+.5*u,t,u,k:null});paintPlant(E,E.items.length-1);}else for(let j=0;j<3;j++){const X=x+(at(x,z,j+3)-.5)*w*.8,Z=z+(at(z,x,j+3)-.5)*w*.8;E.items.push({f:1,fam:"liriope",x:X,y:gy(X,Z)-.01,z:Z,s:.8+.4*u,t,u,k:null});paintPlant(E,E.items.length-1);}}
+    else{const hex="#"+_c.getHexString(),pink=_c.r>_c.g*1.6&&_c.b>_c.g*1.1;if(pink&&t<.6&&w>1)E.items.push({f:1,fam:"azalea-bloom",x,y,z,s:w/1.2,t,u,hex,k:null});else{const n=w>1.2?5:4;for(let j=0;j<n;j++){const a=j*2.4+t*6,d=w*.30*Math.sqrt(j/n+.05),X=x+Math.cos(a)*d,Z=z+Math.sin(a)*d;E.items.push({f:1,fam:t<.5?"flower-wide":"flower-mum",x:X,y:gy(X,Z)-.01,z:Z,s:.95+.5*at(X,Z,4),t,u:at(X,Z,5),hex,k:null});paintPlant(E,E.items.length-1);}continue;}paintPlant(E,E.items.length-1);}
     if(i%20===19)yield;}
   taken.set(o,E);hideOld(o);ST.adopted+=E.items.length;}
 // 꽃, 고사리, 맥문동 한 포기: 겨울에는 꽃 대신 마른 포기나 낮은 회양목
@@ -384,19 +385,19 @@ API.flora=(list,done)=>{if(!API.live)return false;const E=new Group("zone-flora"
       if(k==="azalea")for(let i=0,m=3+v%2;i<m;i++){const [X,Z]=to((r()-.5)*1.3,(r()-.5)),w=.85+.45*r();E.bush("azalea",X,gy(X,Z)-.05,Z,{w,h:w*.72,t:r()});}
       else if(k==="fors")for(let i=0;i<2;i++){const [X,Z]=to((i-.5)*.8,(r()-.5)*.5);E.bush("forsythia",X,gy(X,Z)-.05,Z,{w:1.35,h:1.1+.3*r(),t:r()});}
       else if(k==="bed"||k==="roundBed"){const m=LOW?10:18,rd=k==="roundBed";for(let i=0;i<m;i++){const a=i*2.4,d=.88*Math.sqrt((i+.5)/m),[X,Z]=rd?to(Math.cos(a)*d,Math.sin(a)*d):to(-1.25+2.5*(i+.5)/m,((i%3)-1)*.27+(r()-.5)*.1);
-          push({f:1,fam:i%4===3?"liriope":i%2?"flower-mum":"flower-wide",x:X,y:y+.30,z:Z,s:(i%4===3?.5:.95)+.25*r(),t:r(),u:r(),hex:BEDHEX[(i*5+v)%BEDHEX.length]});}}
-      else if(k==="wist"){for(let i=0;i<3;i++){const [X,Z]=to((i-1)*1.35,(r()-.5)*.3);push({f:1,fam:"roof",x:X,y:y+2.72,z:Z,s:[.72,.30,.86],t:r(),u:r(),far:220});}
-        for(let i=0,m=LOW?16:40;i<m;i++){const [X,Z]=to(-1.95+3.9*r(),-1.25+2.5*r()),h=.50+.38*r();push({f:1,fam:"wist",x:X,y:y+2.66,z:Z,s:[.15,h,.15],t:r(),u:r(),hex:WIST[i%3],far:120});}}
+          push({f:1,fam:i%4===3?"liriope":i%2?"flower-mum":"flower-wide",x:X,y:y+.30,z:Z,s:(i%4===3?.5:.95)+.25*r(),t:r(),u:r(),hex:BEDHEX[(i*5+v)%BEDHEX.length],k:null});}}
+      else if(k==="wist"){for(let i=0;i<3;i++){const [X,Z]=to((i-1)*1.35,(r()-.5)*.3);push({f:1,fam:"roof",x:X,y:y+2.72,z:Z,s:[.72,.30,.86],t:r(),u:r(),far:220,k:null});}
+        for(let i=0,m=LOW?16:40;i<m;i++){const [X,Z]=to(-1.95+3.9*r(),-1.25+2.5*r()),h=.50+.38*r();push({f:1,fam:"wist",x:X,y:y+2.66,z:Z,s:[.15,h,.15],t:r(),u:r(),hex:WIST[i%3],far:120,k:null});}}
       if(++n%6===0)yield;}
     done?.();})(),0,"flora");return true;};
 
 /* 옹벽(campus-dressing.js wall): 낮은 쪽 발치의 잡초와 담쟁이. r 점, N 법선, lo hi 두 옆 땅, top 윗선, w 반 두께 */
 API.wallLine=(E,r,N,top,w,side,more=0)=>{if(!API.live||!E)return;const n=r.length;for(let i=1;i<n;i++){const a=r[i-1],b=r[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,nx=N[i][0],nz=N[i][1],s=side||(gy(mx+nx*.7,mz+nz*.7)<=gy(mx-nx*.7,mz-nz*.7)?1:-1),fx=mx+nx*s*w,fz=mz+nz*s*w,y=gy(mx+nx*s*(w+.3),mz+nz*s*(w+.3)),t=at(mx,mz,1),u=at(mz,mx,2),yaw=Math.atan2(nx*s,nz*s),H=(top[i]+top[i-1])/2-y;
-    if(t<.42&&!side)E.items.push({wl:1,fam:"foot-weed",x:fx,y:y-.02,z:fz,yaw,s:[.9+.5*u,.7+.6*t,.9],t,u})&&paintWall(E,E.items.length-1);
+    if(t<.42&&!side)E.items.push({wl:1,fam:"foot-weed",x:fx,y:y-.02,z:fz,yaw,s:[.9+.5*u,.7+.6*t,.9],t,u,k:null})&&paintWall(E,E.items.length-1);
     const cv=vn(mx/8,mz/8,31)*.72+vn(mx/2.7,mz/2.7,32)*.28+more;if(H<.7||cv<.50)continue;// 덮인 정도: 넓은 얼룩과 잔 얼룩
     const climb=Math.min(H+.12,H*((cv-.50)*5.2+.22)+.35*u),dy=LOW?.85:.64,cols=Math.max(1,Math.round(L/(LOW?1.1:.82)));
     for(let j=0;j<cols;j++){const f=(j+.5)/cols;for(let q=0;q*dy<climb;q++){const r=dice(Math.round((mx+j)*9),Math.round(mz*9),q+33),v=q*dy/climb;if(v>.45&&r()<(v-.35)*.75)continue;const k=1.02+.42*r(),x=a[0]+(b[0]-a[0])*f+(r()-.5)*.5*(b[0]-a[0])/cols,z=a[1]+(b[1]-a[1])*f+(r()-.5)*.5*(b[1]-a[1])/cols,o=w+.006+.011*((q*2+j)%3);
-      E.items.push({wl:1,fam:"ivy",x:x+nx*s*o,y:Math.min(y+q*dy-.10+(r()-.5)*.24,y+Math.max(0,H-.92*k)),z:z+nz*s*o,yaw,roll:(r()-.5)*.62,s:[k,k*(.86+.2*r()),1],t:r(),u:r()});paintWall(E,E.items.length-1);}}}};
+      E.items.push({wl:1,fam:"ivy",x:x+nx*s*o,y:Math.min(y+q*dy-.10+(r()-.5)*.24,y+Math.max(0,H-.92*k)),z:z+nz*s*o,yaw,roll:(r()-.5)*.62,s:[k,k*(.86+.2*r()),1],t:r(),u:r(),k:null});paintWall(E,E.items.length-1);}}}};
 function paintWall(E,i){const p=E.items[i],s=season;let id=p.fam,c;if(id==="ivy"){if(s===3)id="ivy-bare";c=tint(pick([["#6f9140","#7d9c48"],["#47702f","#517935"],["#a8322c","#b9502f","#8f3a34"],["#6b5c50"]][s],p.t),.9+.2*p.u);}else c=tint(pick(GREENS[s],p.t),.95);
   const o={yaw:p.yaw,q:p.roll?qm([0,Math.sin(p.yaw/2),0,Math.cos(p.yaw/2)],[0,0,Math.sin(p.roll/2),Math.cos(p.roll/2)]):undefined,s:p.s,c,wall:id!=="foot-weed",far:(id==="foot-weed"?52:170)*FK};if(p.k==null)p.k=E.g.put(id,p.x,p.y,p.z,o);else E.g.set(p.k,p.x,p.y,p.z,o,id);}
 // 담쟁이가 덮였다고 거리뷰에 적힌 건물: 41동 북쪽 면, 29동과 53동(어느 면인지 적혀 있지 않아 몇 면의 모서리 둘레만. 추정)
@@ -406,7 +407,7 @@ function* vines(){const E=new Group("vines");for(const [d,north] of [["41",1],["
     if(r.length>1)API.wallLine(E,r,N,top,.01,1,north?.24:.14);yield;}}}
 /* 화단 가장자리 맥문동 줄: 다각형 안쪽 0.28m */
 API.edging=(E,P,ok)=>{if(!API.live||!E)return;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[j],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1.5)continue;const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;let nx=-uz,nz=ux;if(!pip((a[0]+b[0])/2+nx*.3,(a[1]+b[1])/2+nz*.3,P)){nx=-nx;nz=-nz;}
-    for(let s=.2;s<L-.1;s+=LOW?.62:.40){const x=a[0]+ux*s+nx*.28,z=a[1]+uz*s+nz*.28;if(!ok(x,z))continue;const t=at(x,z,1),u=at(z,x,2);E.items.push({f:1,fam:"liriope",x:x+(t-.5)*.08,y:gy(x,z)-.015,z:z+(u-.5)*.08,s:.78+.36*u,t,u,far:95});paintPlant(E,E.items.length-1);}}};
+    for(let s=.2;s<L-.1;s+=LOW?.62:.40){const x=a[0]+ux*s+nx*.28,z=a[1]+uz*s+nz*.28;if(!ok(x,z))continue;const t=at(x,z,1),u=at(z,x,2);E.items.push({f:1,fam:"liriope",x:x+(t-.5)*.08,y:gy(x,z)-.015,z:z+(u-.5)*.08,s:.78+.36*u,t,u,far:95,k:null});paintPlant(E,E.items.length-1);}}};
 
 /* 비탈진 관목 화단의 조경석: 납작한 자연석을 반쯤 묻어 줄지어 쌓은 듯 놓는다. 앞면이 비탈 아래를 본다 */
 API.stones=(E,P,ok)=>{if(!API.live||!E)return 0;const q=box(P);let n=0;for(let a=Math.ceil(q[0]/1.9);a*1.9<=q[2];a++)for(let b=Math.ceil(q[1]/1.9);b*1.9<=q[3];b++){const r=dice(a,b,61),x=(a+(r()-.5)*.7)*1.9,z=(b+(r()-.5)*.7)*1.9;if(r()>.46||!pip(x,z,P)||!ok(x,z))continue;
