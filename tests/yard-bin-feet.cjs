@@ -48,3 +48,49 @@ for(const b of station(0,0,0,4,x=>x<-.55?7:7.2,()=>7)){
   assert.equal(b.y,7.2);assert(b.o.tilt.every(v=>v===0));
 }
 console.log("PASS bin feet on continuous and changing slopes, original kerb support");
+
+// node tests/yard-bin-feet.cjs --map [--high]
+// The accessory rows behind 223 and 64 are surveyed separately from the
+// automatic rows at the doors. Use the same terrain and pose as the game.
+async function courtyard(low){
+  const before=["building-geometry.js","sports-pad.js","mountain-terrain.js","pond-terrain.js","parking-917.js","parking-220.js","engineering-falls.js","road-survey.js","survey-data.js","survey.js","road-east-details.js","road-engineering-details.js","road-wear.js"];
+  const w=await require("./_campus.cjs")({low,mountSports:true,before}),R=w.Roads,G=w.__g;
+  assert(R.ready&&!R.error);
+  const items=require("../kit/yard-spots.json").items;
+  let feet=0,worst=0;
+  for(const [dong,angle] of [["223",142],["64",223.8]]){
+    const b=G.B.find(t=>t.dong===dong);
+    const nearby=items.filter(([k,x,z])=>k==="sort"&&Math.hypot(x-b.c[0],z-b.c[1])<36);
+    assert.equal(nearby.length,1,dong);
+    const [[,x,z,deg,{n}]]=nearby;
+    assert.equal(deg,angle);assert.equal(n,3);
+    if(dong==="64"){
+      // The raised plaza is drawn above the walking height. Leave room
+      // for the full bin depth on the outside of its left edge.
+      const s=fs.readFileSync(require.resolve("../ibk-center.js"),"utf8");
+      const a=s.indexOf("const pts=b.p"),end=s.indexOf("};",s.indexOf("const toLocal=",a));
+      assert(a>0&&end>a);
+      const u=Function("b","x","z",s.slice(a,end+2)+"return toLocal(x,z)[0];")(b,x,z);
+      const edge=+s.match(/const PU0=(-?[\d.]+)/)[1];
+      assert(u+.4<edge,"station on raised plaza");
+    }
+    const row=station(x,z,deg*Math.PI/180,n,R.surfaceH,R.groundHeight);
+    assert.equal(row[1].id,"sort-pla");
+    let gap=0;
+    for(const {p,y,q,o} of row){
+      const rot=new T.Quaternion().setFromEuler(new T.Euler(o.tilt[0],o.yaw,o.tilt[1],"XZY"));
+      for(const u of [-.215,.215])for(const v of [-.215,.215]){
+        const d=new T.Vector3(u,0,v).applyQuaternion(rot),X=p+d.x,Z=q+d.z;
+        assert(!G.buildingAt(X,Z,.12)&&!R.isRoad(X,Z)&&!R.isCrosswalk(X,Z)&&
+          !R.isSidewalk(X,Z)&&!R.isParkingApron(X,Z),dong+" occupied");
+        gap=Math.max(gap,Math.abs(y+d.y-R.surfaceH(X,Z)));feet++;
+      }
+    }
+    console.log(dong,"maximum foot gap (mm)",(gap*1000).toFixed(1));
+    worst=Math.max(worst,gap);
+  }
+  assert.equal(feet,24);
+  assert(worst<.035,"station crosses a steep bank: "+worst);
+  console.log("PASS",low?"low":"high",feet,"courtyard bin feet");
+}
+if(process.argv.includes("--map"))courtyard(!process.argv.includes("--high")).then(()=>process.exit(0),e=>{console.error(e);process.exit(1);});
