@@ -120,3 +120,19 @@ assert(!isolated(0,1e20,4));
 assert(isolated(0,1e20,1e22));
 console.log("crossing distance calculations",hypot);
 assert(hypot<30000,"do not check every distant crossing");
+
+// Keep the nine metre clearance for transformers without searching every entrance.
+const doorsInit=take("    const tr=[],","    const area=");
+const doorClause=take("ra.dist-ra.half<-3||","||plaza(x,z)").slice("ra.dist-ra.half<-3||".length);
+const makeDoor=Function("Math","S",near+doorsInit+"return (x,z)=>"+doorClause+";");
+const single=makeDoor(math,{doors:[{x:0,z:-16}]});
+assert(!single(0,-7));assert(single(0,-7.00000001));
+assert(!makeDoor(math,null)(0,0));
+const checkDoor=makeDoor(math,{doors:marks});
+hypot=0;
+for(const q of marks)for(const d of [-12,-9,-8.999999,0,8.999999,9,15]){
+  const x=q.x+3,z=q.z+d;
+  assert.equal(checkDoor(x,z),marks.some(p=>Math.hypot(p.x-x,p.z-z)<9));
+}
+console.log("entrance distance calculations",hypot);
+assert(hypot<5000,"skip doors outside the nearby band");

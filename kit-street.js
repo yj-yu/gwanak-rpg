@@ -267,11 +267,11 @@ function* build(G,R){
     for(const r of RUNS){const P=r.pts;if(!P||P.length<2)continue;for(let s=P[0].s+11;s<P[P.length-1].s-6;s+=17){yield;const q=onRun(P,s);if(!inCampus(q.x,q.z)||near(hyd,q.x,q.z,120)||nearCW(q.x,q.z,6))continue;
       const [x,z]=side(q,q.h+.55);if(!free(x,z,.3,{path:true}))continue;hyd.push([x,z]);stand("hydrant",x,z,yawOf(-q.ux,-q.uz),.25);flushNear(x,z,q);}}
     // 지상 변압기: 큰 건물 옆, 출입구 반대쪽 벽에서 2.1m, 찻길에서 가까운 평지
-    const tr=[],doors=S?.doors||[];
+    const tr=[],nearDoor=streetSearch(S?.doors||[]);
     const area=b=>{let s=0;for(let i=0,j=b.p.length-1;i<b.p.length;j=i++)s+=b.p[j][0]*b.p[i][1]-b.p[i][0]*b.p[j][1];return Math.abs(s/2);};
     for(const b of G.B.filter(b=>b.inCampus&&b.p&&!b.collapsed&&area(b)>1100).sort((a,b)=>area(b)-area(a))){yield;if(tr.length>=18)break;if(near(tr,b.c[0],b.c[1],130))continue;let best=null;
       for(let i=0;i<b.p.length;i++){const a=b.p[i],c=b.p[(i+1)%b.p.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<7)continue;let nx=-(c[1]-a[1])/L,nz=(c[0]-a[0])/L;const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2;if(pip(mx+nx*.7,mz+nz*.7,b.p)){nx=-nx;nz=-nz;}
-        for(const t of [.5,.25,.75]){const x=a[0]+(c[0]-a[0])*t+nx*2.1,z=a[1]+(c[1]-a[1])*t+nz*2.1,ra=roadNear(x+nx*4,z+nz*4,26);if(!ra||ra.dist-ra.half<-3||doors.some(d=>Math.hypot(d.x-x,d.z-z)<9)||plaza(x,z)||!free(x,z,1.3,{}))continue;
+        for(const t of [.5,.25,.75]){const x=a[0]+(c[0]-a[0])*t+nx*2.1,z=a[1]+(c[1]-a[1])*t+nz*2.1,ra=roadNear(x+nx*4,z+nz*4,26);if(!ra||ra.dist-ra.half<-3||nearDoor(x,z,9)||plaza(x,z)||!free(x,z,1.3,{}))continue;
           const f=ra.dist+(ra.major?25:0);if(!best||f<best.f)best={f,x,z,nx,nz};}}
       if(!best)continue;tr.push([best.x,best.z]);stand("transformer",best.x,best.z,yawOf(best.nx,best.nz),1.1,{c:H(best.x,best.z,2)<.75?0x3f5c49:0x9aa39a});
       const x=best.x+best.nz*1.75,z=best.z-best.nx*1.75;if(free(x,z,.5,{}))stand("comm-box",x,z,yawOf(best.nx,best.nz),.5,{c:0xb7bcb6});}
