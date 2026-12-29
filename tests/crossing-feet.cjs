@@ -19,12 +19,37 @@ async function measure(low){
     const p={x,y,z,ground:R.groundHeight(x,z),base:R.surfaceH(x,z),deck:-Infinity,signal:false};
     const k=key(x,z);
     if(!cells.has(k))cells.set(k,[]);
-    cells.get(k).push(p);records.push(p);
+    cells.get(k).push(p);records.push(p);return p;
   }
   for(const step of run(R,w.__g,add)){}
+  const posts=records.slice();
+  // Check the full base at the tight bends, including the two near the main gate.
+  const corners=[
+    [-161.05,165.19],
+    [-195.21,-302.04],
+    [-137.25,-396.23],
+    [226.59,907.73],
+    [81.7,-451.37],
+    [-854.27,-952.58],
+    [-844.59,-953.31],
+    [-1003.34,-960.61],
+    [353.04,-411.96],
+    [192.65,-462.08],
+    [369.1,658.4],
+    [610.03,-508.63],
+    [-92.92,-428.21]
+  ];
+  for(const p of posts){
+    if(!corners.some(([x,z])=>Math.hypot(p.x-x,p.z-z)<.02))continue;
+    p.rim=[];
+    for(let j=0;j<16;j++){
+      const a=j*Math.PI/8;
+      p.rim.push(add(p.x+.13*Math.cos(a),p.y,p.z+.13*Math.sin(a)));
+    }
+  }
   R.root.traverse(mesh=>{
-    const signal=mesh.name==="roads-signal";
-    if(!mesh.isMesh||(!signal&&mesh.name!=="roads-sidewalk"))return;
+    const signal=mesh.name==="roads-signal",asphalt=mesh.name==="roads-asphalt";
+    if(!mesh.isMesh||(!signal&&!asphalt&&mesh.name!=="roads-sidewalk"))return;
     const a=mesh.geometry.attributes.position.array,ix=mesh.geometry.index.array;
     for(let t=0;t<ix.length;t+=3){
       const i=ix[t]*3,j=ix[t+1]*3,k=ix[t+2]*3,x0=a[i],z0=a[i+2];
@@ -38,13 +63,14 @@ async function measure(low){
           const dx=q.x-x0,dz=q.z-z0,du=(dx*s-dz*r)/det,dv=(dz*u-dx*v)/det;
           if(du<0||dv<0||du+dv>1)continue;
           if(signal)q.signal=true;
+          else if(asphalt)q.road=true;
           else q.deck=Math.max(q.deck,a[i+1]+du*(a[j+1]-a[i+1])+dv*(a[k+1]-a[i+1]));
         }
       }
     }
   });
-  assert(records.length>260);
-  return records;
+  assert(posts.length>260);
+  return posts;
 }
 (async()=>{
   const print=process.argv.includes("--print"),low=!process.argv.includes("high");
@@ -55,7 +81,7 @@ async function measure(low){
     const rows=new Map();
     for(const p of list){
       const q=other.get(address(p));
-      if(!q||[p,q].some(a=>a.signal||!Number.isFinite(a.deck)||a.base-a.deck<.02))continue;
+      if(!q||[p,q].some(a=>a.rim||a.signal||!Number.isFinite(a.deck)||a.base-a.deck<.02))continue;
       const h=Math.floor(100*Math.min(p.deck-p.ground,q.deck-q.ground));
       if(h<5||h>18)continue;
       if(!rows.has(h))rows.set(h,[h]);
@@ -64,9 +90,22 @@ async function measure(low){
     console.log(JSON.stringify([...rows.values()].sort((a,b)=>a[0]-b[0])));
     return;
   }
+  const lane=list.filter(p=>p.road&&!Number.isFinite(p.deck));
+  console.log({bareAsphalt:lane.map(address)});
+  assert.equal(lane.length,0,"keep crossing bollards off bare asphalt");
+  const moved=list.filter(p=>p.rim);
+  assert.equal(list.length,288,"omit only the narrow tip");
+  assert.equal(moved.length,13);
+  assert(moved.some(q=>q.x===81.7&&q.z===-451.37));
+  assert(!list.some(q=>Math.hypot(q.x-79.57,q.z+447.39)<.5));
+  for(const p of moved)for(const q of p.rim){
+    assert(!q.signal&&!q.road,"clear lane at "+address(p));
+    assert.equal(Number.isFinite(q.deck),Number.isFinite(p.deck),"seat entire foot at "+address(p));
+  }
   let adjusted=0,floating=0,worst=0;
   for(const p of list){
     const d=p.y-p.deck;
+    if(p.y===p.ground&&!Number.isFinite(p.deck)){assert(!p.road&&!p.signal);continue;}
     if(p.y!==p.base){
       adjusted++;
       assert(!p.signal&&Number.isFinite(d)&&d<=.003&&d>=-.04,"seat on ramp at "+address(p));

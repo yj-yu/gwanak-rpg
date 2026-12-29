@@ -464,6 +464,25 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
     [16,-194.24,287.34,-194.84,281.57,573.52,-77.22,-191.27,-266.68,622.96,-298.08,214.52,-450.92,100.38,928.33,-87.67,763.88],
     [17,361.04,-218.13]
   ])for(let i=1;i<row.length;i+=2)rampFeet.set(rampKey(row[i],row[i+1]),row[0]);
+  // 굽은 모서리에서는 1m 보도 칸이 차도까지 넘어간다. 원래 x,z에서 인도 안쪽 x,z와 받침 높이(cm)로.
+  // 정문 동쪽 모서리 한 자리는 둥근 턱과 횡단보도 사이에 기둥을 세울 폭이 없다.
+  const cornerPosts=new Map();
+  for(const p of [
+    [-161.05,164.79,-161.05,165.19,0],
+    [-193.51,-300.84,-195.21,-302.04,19],
+    [-138.45,-397.63,-137.25,-396.23,0],
+    [226.89,907.33,226.59,907.73,14],
+    [79.57,-447.39],
+    [80.6,-451.57,81.7,-451.37,16],
+    [-852.87,-952.68,-854.27,-952.58,15],
+    [-845.29,-953.21,-844.59,-953.31,15],
+    [-1003.04,-961.41,-1003.34,-960.61,19],
+    [352.54,-412.56,353.04,-411.96,16],
+    [193.05,-461.98,192.65,-462.08,10],
+    [369.1,658.78,369.1,658.4,10],
+    [610.03,-509.13,610.03,-508.63,17],
+    [-93.52,-428.01,-92.92,-428.21,14]
+  ])cornerPosts.set(rampKey(p[0],p[1]),p);
   for(const o of CW){
     yield;
     if(o.site==="301")continue; // Street-view posts are set out separately below.
@@ -478,16 +497,22 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
           const d=k*(o.width/2+.35+i*.1),bx=ex+tx*d,bz=ez+tz*d;
           if(!R.isSidewalk(bx,bz)||R.isRoad(bx,bz)||shut(bx,bz)||busy(bx,bz,.3,1|4)||G.buildingAt(bx,bz,.2))break;
           if(R.isCrosswalk(bx,bz))continue;
-          const cm=rampFeet.get(rampKey(bx,bz));
-          const y=cm!==undefined&&R.fixtureH?R.fixtureH(bx,bz,cm):surf(bx,bz);
-          bollard(bx,y,bz);mark(bx,bz,.35,1);cnt("bollard");break;
+          const key=rampKey(bx,bz),move=cornerPosts.get(key);
+          let x=bx,z=bz,cm=rampFeet.get(key);
+          if(move){
+            if(move.length===2)break;
+            x=move[2];z=move[3];cm=move[4];
+            if(R.isRoad(x,z)||R.isCrosswalk(x,z)||shut(x,z)||busy(x,z,.3,1|4)||G.buildingAt(x,z,.2))break;
+          }
+          const y=cm!==undefined&&R.fixtureH?R.fixtureH(x,z,cm):surf(x,z);
+          bollard(x,y,z);mark(x,z,.35,1);cnt("bollard");break;
         }
       }
       // 표지: 이 쪽 차로(진행 방향 오른쪽 = +n 쪽은 +t 방향으로 달림)로 다가오는 차가 보도록, 횡단보도 앞쪽 연석
       const dirT=side;const sx=ex+nx*side*0.2-tx*dirT*(o.width/2+1.6),sz=ez+nz*side*0.2-tz*dirT*(o.width/2+1.6);
       if(!R.isRoad(sx,sz)&&!R.isCrosswalk(sx,sz)&&!shut(sx,sz)&&!G.buildingAt(sx,sz,0.3)&&!busy(sx,sz,0.6,1|4))sign("cross",sx,sz,-tx*dirT,-tz*dirT,2.45);}}
 
-  rampFeet.clear();
+  rampFeet.clear();cornerPosts.clear();
   for(const [x,z] of R.libraryArrivalBollards||[]){
     bollard(x,R.vehH(x,z),z);
     mark(x,z,.20,1);cnt("bollard");
