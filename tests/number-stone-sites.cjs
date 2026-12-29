@@ -99,12 +99,20 @@ function facadeDistance(site,id){
   }
   return nearest;
 }
+// Yard kit scooters arrive after the number stones. Reserve the full row
+// (0.62 m spacing and up to 7 cm jitter) plus both footprint radii.
+const scooters=require("../kit/yard-spots.json").items.filter(([k])=>k==="kicks");
+assert(scooters.length>0);
 const adjacent={"53":"52","80-1":"71","150":"98","901":"902","921":"922","943":"940"};
 const checks=[];
 for(const [id,door,bins,edge] of sites){
   const a=first(id,door),b=first(id,door,1);
   assert(a&&b&&a.dong===id&&b.dong===id,id);
   for(const s of [a,b]){
+    for(const [,x,z,,opts] of scooters){
+      const extent=((opts?.n||2)-1)*.31+.07+.67;
+      assert(Math.hypot(s.x-x,s.z-z)>extent+.56,id+" overlaps the scooter row");
+    }
     if(bins)assert(Math.hypot(s.x-bins[0],s.z-bins[1])>1.65,id+" overlaps the bins");
     if(id==="310"){
       // The east entrance has a wheelchair ramp on the north and
