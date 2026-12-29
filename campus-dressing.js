@@ -48,7 +48,19 @@ const season=()=>{const s=document.body.dataset.season;if(s)return s;try{const m
 /* ───────── 1) 비워 둘 곳: 건물, 차도, 보행로, 출입구, 물, 운동장, 원래 나무 ───────── */
 const HC=24,key=(x,z)=>Math.floor(x/HC)*4096+Math.floor(z/HC);
 let BH,PH,DH,AH,TH;
-function put(h,a,b,c,d,v){for(let i=Math.floor(a/HC);i<=Math.floor(c/HC);i++)for(let j=Math.floor(b/HC);j<=Math.floor(d/HC);j++){const k=i*4096+j;let l=h.get(k);if(!l)h.set(k,l=[]);l.push(v);}}
+// One occupant can cover several cells. Split a shared row before growing it.
+function put(h,a,b,c,d,v){
+  let one;
+  for(let i=Math.floor(a/HC);i<=Math.floor(c/HC);i++)for(let j=Math.floor(b/HC);j<=Math.floor(d/HC);j++){
+    const k=i*4096+j,l=h.get(k);
+    if(!l)h.set(k,one||=[v]);
+    else if(l.length<6){
+      const q=new Array(l.length+1);
+      for(let n=0;n<l.length;n++)q[n]=l[n];
+      q[l.length]=v;h.set(k,q);
+    }else l.push(v);
+  }
+}
 function* masks(){BH=new Map();PH=new Map();DH=new Map();AH=new Map();TH=new Map();let n=0;
   const door=(x,z)=>put(DH,x-4,z-4,x+4,z+4,[x,z]);
   for(const b of G.B){if(++n%64===0)yield;put(BH,b.bb[0]-5,b.bb[1]-5,b.bb[2]+5,b.bb[3]+5,b);
