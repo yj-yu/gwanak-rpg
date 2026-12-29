@@ -169,32 +169,53 @@ API.sweep=()=>{
 // The first cell of an enclosed four-connected region has pavement above and
 // to its left. Start there in row-major order to preserve the planting seed.
 function* roadIslands(raster,width,height,sliced=false){
-  const seen=new Uint8Array(raster.length),stack=[],members=[];
-  const paved=13,majorRoad=2,finished=1,queued=2;
+  // Unseen -> queued -> finished. Both transitions only set bits, so four
+  // cells share a byte without touching the road mask or adjacent searches.
+  const seen=new Uint8Array(Math.ceil(raster.length/4));
+  const state=k=>(seen[k>>2]>>((k&3)*2))&3;
+  const mark=(k,value)=>{seen[k>>2]|=value<<((k&3)*2);};
+  const limit=600,queue=new Uint32Array(limit);
+  const paved=13,majorRoad=2,queued=1,finished=3;
   for(let row=1;row<height-1;row++){
     if(sliced&&row%4===0)yield null;
     for(let seed=row*width+1,end=(row+1)*width-1;seed<end;seed++){
-      if((raster[seed]&paved)||!(raster[seed-1]&paved)||!(raster[seed-width]&paved)||seen[seed])continue;
-      stack.push(seed);seen[seed]=queued;
-      let closed=true,major=0,edge=0;
-      while(stack.length&&closed){
-        const k=stack.pop();members.push(k);
+      if((raster[seed]&paved)||!(raster[seed-1]&paved)||!(raster[seed-width]&paved)||state(seed))continue;
+      // Stay near the seed so adjacent searches quickly hit a rejected area.
+      queue[0]=seed;mark(seed,queued);
+      let first=0,last=1,closed=true,major=0,edge=0;
+      while(first<last&&closed){
+        const k=queue[first++];
         const x=k%width;
-        if(members.length>600||k<width||k>=raster.length-width||x===0||x===width-1){closed=false;break;}
+        if(k<width||k>=raster.length-width||x===0||x===width-1){closed=false;break;}
         for(let d=0;d<4;d++){
           const next=d===0?k-1:d===1?k+1:d===2?k-width:k+width;
           const bits=raster[next];
           if(bits&paved){edge++;if(bits&majorRoad)major++;continue;}
-          if(seen[next]===finished){closed=false;break;}
-          if(!seen[next]){seen[next]=queued;stack.push(next);}
+          const prev=state(next);
+          if(prev===finished){closed=false;break;}
+          if(!prev){
+            if(last===limit){closed=false;break;}
+            mark(next,queued);queue[last++]=next;
+          }
         }
       }
-      // Reaching an earlier partial fill proves this region was rejected already.
-      for(const k of stack)seen[k]=finished;
-      for(const k of members)seen[k]=finished;
-      stack.length=0;
-      if(closed&&members.length>=4&&major>=edge*.3)yield members.slice();
-      members.length=0;
+      if(!closed||last<4||major<edge*.3){
+        for(let i=0;i<last;i++)mark(queue[i],finished);
+        continue;
+      }
+      // Only an accepted island needs the original depth-first planting order.
+      // Its cells are exactly the ones still marked queued. Reuse the buffer.
+      const members=[],steps=[-1,1,-width,width];
+      let top=1;
+      mark(seed,finished);
+      while(top){
+        const k=queue[--top];members.push(k);
+        for(const step of steps){
+          const next=k+step;
+          if(state(next)===queued){mark(next,finished);queue[top++]=next;}
+        }
+      }
+      yield members;
     }
   }
 }
