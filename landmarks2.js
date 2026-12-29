@@ -141,9 +141,10 @@ const stones=[];
 // Metres out from the door, then along its front. Use sites that avoid
 // steep cuts and bin rows on both terrains. Still check for occupied space.
 const stoneSites={
-  // Parallel to the contours outside 5, between its bins and the path to 6.
-  "5":[[4.2,4.5,Math.PI/3],[5.7,5.9,Math.PI/3]],
+  // Parallel to the contours at 5. Keep both sites clear of the steps.
+  "5":[[5.9,6.4,Math.PI/3],[-3.5,-2.8,Math.PI/3]],
   "7":[[2.6,-2.4],[7.6,2.4]],
+  "8":[[-4,2.2],[-2.4,2.2]],
   "11":[[3.6,-2.4],[6.2,2.4]],
   "14":[[2,5.8],[4,6]],
   "15":[[1.2,-4.8],[-2.2,-2.2]],
@@ -155,6 +156,7 @@ const stoneSites={
   "27":[[1.2,-3.6],[3.2,-4]],
   "28":[[5.2,-4.4],[6.6,-3.4]],
   "29":[[-2.4,-3.6],[-1.6,-5.6]],
+  "30":[[0,-3.4,-5*Math.PI/6],[.8,-5,-5*Math.PI/6]],
   "33":[[1.2,7.6],[2.8,8.4]],
   "35":[[2.2,7],[-2.4,-6]],
   "36":[[4.4,-8.6],[2.8,-9.6]],

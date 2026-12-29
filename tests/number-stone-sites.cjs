@@ -20,6 +20,7 @@ const sites=[
   ["25-1",[-179.8,352.4],null,[-182.408,348.806]],
   ["27",[-105.5,418.8],null,[-109.781,419.981]],
   ["29",[218.4,649.3],null,[216.081,651.688]],
+  ["30",[-36.9,564.8]],
   ["33",[-53,659.1],null,[-49.656,664.137]],
   ["35",[122.5,605.2],null,[125.565,601.986]],
   ["39",[6.8,802.8],null,[4.207,808.262]],
@@ -33,6 +34,7 @@ const sites=[
   ["55",[181.8,-45.1],null,[184.4,-41.5]],
   ["56-1",[70.4,430.9],null,[72.722,434.685]],
   ["57",[183.9,-415.9],[179.3423,-416.6689]],
+  ["8",[263.3,225.5]],
   ["11",[392,236.7],[393.1601,233.4195]],
   ["7",[321.5,180.9],null,[322.52,176.58]],
   ["14",[346.3,136.9],null,[347.22,141.24]],
@@ -122,6 +124,8 @@ for(const [id,door,bins,edge] of sites){
       assert(Math.hypot(s.x-284.67,s.z-120.52)>1.4,"steel bin at 5");
       assert(Math.abs(s.ry-Math.PI/3)<.003,"5 follows the contour");
     }
+    if(id==="5"||id==="8")assert(facadeDistance(s,id)<facadeDistance(s,id==="5"?"6":"7"),
+      id+" sits across the shared corner");
     if(adjacent[id])assert(facadeDistance(s,id)+1<facadeDistance(s,adjacent[id]),
       id+" marker closer to the wrong building "+adjacent[id]);
     if(edge)assert(Math.hypot(s.x-edge[0],s.z-edge[1])>(id==="7"?1.15:.3),id+" on the terrain break");
@@ -250,7 +254,14 @@ async function map(low){
   }
   // The library also supplies stair heights that can be below the lawn.
   // Test both the early surface above and the fully mounted entrance here.
+  w.ASSETS={ready:true,spots:{kick:[]}};
+  g.GATE=g.D.poi.find(p=>p.n==="서울대정문").c;
+  w.WoodlandTrees.tint=c=>c;
   w._run("facade-opening.js");
+  w._run("lib-stairs.js");
+  w._run("landmarks.js");
+  for(let t=0;t<100&&!w.Landmarks.ready;t++)await new Promise(done=>setTimeout(done,80));
+  assert(w.Landmarks.ready&&w.Landmarks.stats.steps>0,"mapped stair profiles");
   w._run("central-library.js");
   const lib=w.CentralLib;
   assert(lib.ready&&!lib.error&&lib.walkTop(90.159,382.518)!=null,"portal stairs");
@@ -262,6 +273,17 @@ async function map(low){
       assert(lib.walkTop(X,Z)==null,"62-1 overlaps a library stair or landing");
       assert(Math.abs(base-R.groundHeight(X,Z))<=.08,"62-1 below the lawn");
       stairs++;
+    }
+  }
+  // On exterior stairs a plinth can appear level while it blocks the path.
+  const flights=checks.filter(s=>["5","8","30"].includes(s.dong));
+  assert.equal(flights.length,6);
+  for(const {x,z,ry,dong} of flights){
+    const c=Math.cos(ry),s=Math.sin(ry);
+    for(let i=-5;i<=5;i++)for(let j=-3;j<=3;j++){
+      const X=x+c*i/8+s*j/8,Z=z-s*i/8+c*j/8;
+      assert(w.Landmarks.stairFloor(X,Z)==null&&lib.walkTop(X,Z)==null,
+        dong+" on the steps at "+[X,Z]);
     }
   }
   assert.equal(stairs,234);
