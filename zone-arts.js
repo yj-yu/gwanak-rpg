@@ -274,6 +274,12 @@ function atlas(S){
 
 /* ═════════ 지오메트리 도우미 ═════════ */
 const {acc:Acc,tri,quad}=window.BuildingGeometry;
+// Finish each slope on one box in double precision before packing the district.
+function appendRail(A,part){
+  const base=A.p.length/3;
+  for(const k of ["p","n","u","c"])A[k].push(...part[k]);
+  for(const i of part.indices)A.indices.push(base+i);
+}
 function pip(x,z,pts){let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const xi=pts[i][0],zi=pts[i][1],xj=pts[j][0],zj=pts[j][1];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))ins=!ins;}return ins;}
 function segDist(px,pz,a,c){const dx=c[0]-a[0],dz=c[1]-a[1],L2=dx*dx+dz*dz||1;const t=clamp(((px-a[0])*dx+(pz-a[1])*dz)/L2,0,1);return Math.hypot(a[0]+dx*t-px,a[1]+dz*t-pz);}
 function area(P){let s=0;for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length];s+=a[0]*c[1]-c[0]*a[1];}return s/2;}
@@ -956,12 +962,13 @@ function poscoSportsCenter(A,b,P){
       const a=point(stairU+dir*length*(k/rails-.5),v+frontSign*.58),b=point(stairU+dir*length*((k+1)/rails-.5),v+frontSign*.58);
       const y=floor+rise*(level+k/rails);
       box(A,a,y,.046,.86,.045,axis.ry,K.STEEL);
-      const first=A.p.length;
-      beam(A,a,b,y+.86,.047,.050,K.STEEL);
-      for(let i=first;i<A.p.length;i+=3){
-        const f=((A.p[i]-a[0])*ux+(A.p[i+2]-a[1])*uz)*dir/(length/rails);
-        A.p[i+1]+=rise/rails*clamp(f,0,1);
+      const part=Acc();
+      beam(part,a,b,y+.86,.047,.050,K.STEEL);
+      for(let i=0;i<part.p.length;i+=3){
+        const f=((part.p[i]-a[0])*ux+(part.p[i+2]-a[1])*uz)*dir/(length/rails);
+        part.p[i+1]+=rise/rails*clamp(f,0,1);
       }
+      appendRail(A,part);
     }
   }
   const coords=(x,z)=>[x*ux+z*uz-stairU,(x*vx+z*vz-vm-apronV)*frontSign];
@@ -2344,14 +2351,15 @@ function cafeteriaTerrace(A,c){
       const x=side*(landing+(j+.5)*pitch);
       slab(x,pitch,tread(x));
     }
-    const drop=(side<0?left:right)/pitch,first=A.p.length;
-    box(A,at(side*(landing+run/2),rail),hi+.89,run,.065,.06,e.ry,K.STEEL,1);
-    for(let j=first;j<A.p.length;j+=3){
-      const x=(A.p[j]-mid[0])*u[0]+(A.p[j+2]-mid[1])*u[1];
-      A.p[j+1]-=(x*side-landing)*drop;
-      const ny=A.n[j+1],nx=A.n[j]+ny*drop*side*u[0],nz=A.n[j+2]+ny*drop*side*u[1],l=Math.hypot(nx,ny,nz);
-      A.n[j]=nx/l;A.n[j+1]=ny/l;A.n[j+2]=nz/l;
+    const drop=(side<0?left:right)/pitch,part=Acc();
+    box(part,at(side*(landing+run/2),rail),hi+.89,run,.065,.06,e.ry,K.STEEL,1);
+    for(let j=0;j<part.p.length;j+=3){
+      const x=(part.p[j]-mid[0])*u[0]+(part.p[j+2]-mid[1])*u[1];
+      part.p[j+1]-=(x*side-landing)*drop;
+      const ny=part.n[j+1],nx=part.n[j]+ny*drop*side*u[0],nz=part.n[j+2]+ny*drop*side*u[1],l=Math.hypot(nx,ny,nz);
+      part.n[j]=nx/l;part.n[j+1]=ny/l;part.n[j+2]=nz/l;
     }
+    appendRail(A,part);
     for(let j=0;j<=5;j++){
       const t=run*j/5,x=side*(landing+t),bottom=tread(x)-.04;
       box(A,at(x,rail),bottom,.055,hi+.92-t*drop-bottom,.055,e.ry,K.STEEL,1);
@@ -2641,10 +2649,12 @@ function* build(){
     WallWear.patch(MAT,{name:"arts",cells:[8,ATLAS_ROWS],size:[3.6,3.8],inset:[.012,.012],cls});
   }
   const HIDE=new T.MeshBasicMaterial({visible:false});
+  // This atlas has a single UV set. Tint edits still use the source colors.
+  const batch=FacadeOpening.atlasBuilder({secondary:false,reuse:false});
   const CL={};const per=[];const st={};
   const targets=G.B.filter(b=>API.owns(b));
   for(const b of targets){const key=b.dong&&SPEC[b.dong]?b.dong:b.name;const s=SPEC[key];if(!s)continue;
-    const cl=CL[s.cl]||(CL[s.cl]={A:Acc(),members:[]});const A=cl.A;const v0=A.p.length/3;
+    const cl=CL[s.cl]||(CL[s.cl]={A:batch(true),members:[]});const A=cl.A;const v0=A.p.length/3;
     try{windowBuilding=b;windows.begin(b,A);const ax=axisOf(clean(b.p));const s2=Object.assign({},s);const t0=s.tile;s2.tile=c=>{c.axis=ax;c.i=c.e.i;if(c.e.inner&&s.wallInner!=null)return s.wallInner;return t0(c);};
       const r=buildOne(A,b,s2);if(!r)continue;const P=r.P||clean(b.p);
       // 표지: [번호, 변("front"), 변 위치 t, "top"|"par"|"door", 폭]
@@ -2686,12 +2696,14 @@ function* build(){
   /* 묶음마다 메시 하나 */
   const meshes={};let tris=0;
   for(const k in CL){const A=CL[k].A;if(!A.p.length)continue;
-    const g=FacadeOpening.geometry([[A,0]],true);g.clearGroups();
+    const count=A.indices.length;
+    const g=yield* FacadeOpening.geometrySteps([[A,0]],true);g.clearGroups();
+    A.c.length=0;
     const m=new T.Mesh(g,MAT);m.name="zone-arts-"+k;m.castShadow=true;m.receiveShadow=true;m.userData.__pfDone=1;G.scene.add(m);
     const members=CL[k].members.filter(member=>!member.extra).map(member=>member.b);
     windows.bind(m,members,G.scene);
     for(const b of members){b.mesh.material=HIDE;b.mesh.castShadow=false;b.mesh.receiveShadow=false;}
-    meshes[k]={m,members:CL[k].members,hidden:new Map()};tris+=A.indices.length/3;yield;}
+    meshes[k]={m,members:CL[k].members,hidden:new Map()};tris+=count/3;yield;}
   /* 부서짐: 그 동 정점 접기 / 되살리기, 밤 창 */
   const tick=()=>{try{windows.update(G,MOBILE);for(const k in meshes){const M=meshes[k];let dirty=false;const pa=M.m.geometry.attributes.position;
       for(const q of M.members){const gone=q.b.collapsed||q.b.mesh.visible===false;const was=M.hidden.has(q);if(gone===was)continue;

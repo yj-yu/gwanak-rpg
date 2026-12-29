@@ -143,10 +143,10 @@
     }
     return column;
   }
-  function atlasBuilder() {
-    const column=pageColumns(true);
+  function atlasBuilder({secondary=true,reuse=true}={}) {
+    const column=pageColumns(reuse);
     return (mutable=false)=>({compactAtlas:true,p:column(Float32Array),n:column(Int8Array,packNormal),
-      u:column(Uint16Array,packUV),u1:column(Float32Array),
+      u:column(Uint16Array,packUV),u1:secondary?column(Float32Array):null,
       c:mutable?[]:column(Uint16Array,window.THREE.DataUtils.toHalfFloat),indices:column(Uint32Array),rgb:false});
   }
 
@@ -200,7 +200,7 @@
       if(a.compactAtlas){
         if(!compactAtlas)throw Error("compact UVs required");
         a.p.move(position,offset*3);a.n.move(normal,offset*3);
-        a.u.move(uv,offset*2);a.u1.move(uv1,offset*2);
+        a.u.move(uv,offset*2);a.u1?.move(uv1,offset*2);
         a.indices.move(indices,draw,offset);
         yield;
         if(a.c.move)a.c.move(color,offset*3);
