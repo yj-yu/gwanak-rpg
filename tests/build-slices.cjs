@@ -96,7 +96,7 @@ function test({mobile=false,off=false,loading=false}={}){
   const mask=between('run("DRESS-masks"',";if(my!==gen)return;pools()");
   const init=Function("window","masks","LOW","performance",
     "const BuildQueue=window.BuildQueue;"+
-    between("const Q=LOW","const SP=")+between("const run=(name,steps,dist)","const rng=")+
+    between("const Q=LOW","const SP=")+between("let G,R,K,root,","const rng=")+
     "new Promise(ok=>"+mask+";");
   for(const mobile of [false,true]){
     const t=test({mobile}),log=[],q=t.q;

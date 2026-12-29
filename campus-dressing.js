@@ -25,8 +25,17 @@ const WT=["stone","concrete","block","rubble","form","liner","brick","gabion","b
 const PT=["pole","sign","bin","manhole","bollard","vent","box","cone","bench","bikerack"];
 const L={stone:10,block:11,wall:12,louver:13,solar:14,roof:15,plain:-1,mesh:-2};
 const ST=API.stats,cnt=(k,n=1)=>{ST[k]=(ST[k]||0)+n;};
-let G,R,K,root,gen=0,A=null;
-const run=(name,steps,dist)=>{const adv=dl=>{do{if(steps.next().done)return true;}while(performance.now()<dl);return false;};if(window.BuildQueue?.slices)BuildQueue.slices(name,adv,dist);else adv(Infinity);};
+let G,R,K,root,gen=0,readyGen=0;
+// 이전 배치가 잠시 멈춘 사이 다시 짓기가 시작되면 다음 조각부터 건너뛴다.
+// 취소된 위치표를 기다리는 쪽도 깨어나서 자기 차례가 끝났는지 확인한다.
+const run=(name,steps,dist,finish)=>{
+  const my=gen;
+  const adv=dl=>{
+    while(my===gen&&!steps.next().done)if(performance.now()>=dl)return false;
+    finish?.();return true;
+  };
+  if(window.BuildQueue?.slices)BuildQueue.slices(name,adv,dist);else adv(Infinity);
+};
 const rng=s=>{s=(s>>>0)%2147483647||1;return ()=>(s=s*16807%2147483647)/2147483647;};
 const strSeed=s=>{let h=7;for(const c of s)h=Math.imul(h,31)+c.charCodeAt(0)|0;return h>>>0;};
 const pip=(x,z,P)=>{let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;};
@@ -1062,9 +1071,9 @@ function park(g){if(!window.CampusCars||!window.FleetSpawn)return;const out=[],a
 let lx=1e9,lz=1e9,ls="",lf=0,busy=false,roofBusy=false,timer=0;
 const away=(z,x,y)=>Math.hypot(Math.max(z.bb[0]-x,0,x-z.bb[2]),Math.max(z.bb[1]-y,0,y-z.bb[3]));
 function near(){const p=G.camera.position,v=window.FieldLink?.view?.eye;return v?[v[0],v[2]]:[p.x,p.z];}
-function tick(){try{if(document.hidden)return;const [x,z]=near(),now=performance.now(),my=gen;
+function tick(){try{if(document.hidden||gen!==readyGen)return;const [x,z]=near(),now=performance.now(),my=gen;
   if(!busy){let b=null,bd=Q.load;for(const q of API.zones)if(q.state==="wait"){const d=away(q,x,z);if(d<bd){bd=d;b=q;}}
-    if(b){busy=true;b.state="load";fetch("dressing/"+b.f+V).then(r=>{if(!r.ok)throw r.status;return r.json();}).then(J=>{if(my!==gen)return;const s=buildZone(b,J,my);run("DRESS-"+b.id,(function*(){try{yield* s;}catch(e){b.state="error";b.err=String(e&&e.stack||e);ST.error=b.err;console.warn("[dress]",b.id,e);}busy=false;})(),()=>away(b,...near()));}).catch(e=>{b.state="error";b.err=String(e);busy=false;});}
+    if(b){busy=true;b.state="load";fetch("dressing/"+b.f+V).then(r=>{if(my!==gen)return;if(!r.ok)throw r.status;return r.json();}).then(J=>{if(my!==gen)return;const s=buildZone(b,J,my);run("DRESS-"+b.id,(function*(){try{yield* s;}catch(e){b.state="error";b.err=String(e&&e.stack||e);ST.error=b.err;console.warn("[dress]",b.id,e);}busy=false;})(),()=>away(b,...near()));}).catch(e=>{if(my!==gen)return;b.state="error";b.err=String(e);busy=false;});}
   }
   if(!roofQ.kr&&window.KitRoof?.ready){roofQ.kr=1;for(const [d,b] of KitRoof.list())if(!roofQ.some(q=>q.b===b))roofQ.push({d,b,base:null,items:[],garden:[],tries:0,next:0});}// 옥상 자리표에 있는 동은 구역 자료를 기다리지 않는다
   if(!roofBusy&&(!window.IdleMods||!IdleMods.ready||idleDone)&&(!window.KitRoof||KitRoof.ready)){let j=null,bd=Q.roof;for(const q of roofQ){if(q.done||q.next>now||q.b.collapsed)continue;const d=roofFar(q.b);if(d<bd&&!(q.fine&&d>Q.fine)){bd=d;j=q;}}
@@ -1083,11 +1092,12 @@ let idleDone=false;
 function reset(){gen++;for(const b of KP.splice(0))b.remove();KG?.remove();KG=null;SPOT.clear();PRUNED.clear();for(const p of Object.values(P))p.dispose();for(const s of solid.values()){s.vis?.remove();s.mesh?.removeFromParent();s.mesh?.geometry.dispose();}solid.clear();for(const d of decals.values()){d.v?.remove();d.m?.removeFromParent();d.m?.geometry.dispose();}decals.clear();roofQ.length=roofQ.kr=0;parkQ.length=0;PIN.clear();API.short.length=0;roofs.clear();busy=roofBusy=false;for(const k of Object.keys(ST))delete ST[k];lx=lz=1e9;}
 // 자료를 다시 읽어 처음부터 짓는다(차는 CampusCars 에 이미 등록되어 그대로 둔다)
 // 가까운 구역을 여는 배치 자료를 먼 장식보다 먼저 준비한다. 입장 대기 범위는 그대로 둔다.
-API.rebuild=async function(){const again=!!A;reset();const my=gen;await new Promise(ok=>run("DRESS-masks",(function*(){yield* masks();ok();})(),window.BuildQueue?.off?undefined:()=>Q.load));if(my!==gen)return;pools();
-  A=await (await fetch("dressing/index.json"+V)).json();if(my!==gen)return;
+API.rebuild=async function(){const again=!!readyGen;reset();const my=gen;
+  await new Promise(ok=>run("DRESS-masks",masks(),window.BuildQueue?.off?undefined:()=>Q.load,ok));if(my!==gen)return;pools();
+  const A=await (await fetch("dressing/index.json"+V)).json();if(my!==gen)return;
   // 위치표를 준비하거나 구역 목록을 받는 중에 도착한 관목도 첫 배치에 쓴다.
   KG=KN?.group("dressing")||null;
-  API.zones=A.zones.map(z=>Object.assign({state:"wait"},z));ST.again=again;if(!timer)timer=setInterval(tick,400);tick();API.ready=true;};
+  API.zones=A.zones.map(z=>Object.assign({state:"wait"},z));ST.again=again;readyGen=my;if(!timer)timer=setInterval(tick,400);tick();API.ready=true;};
 async function start(){G=window.__g;R=window.Roads;root=new T.Group();root.name="dressing";root.userData.__pfDone=1;root.userData.bedsDone=1;root.matrixAutoUpdate=false;G.scene.add(root);API.root=root;
   if(!G.renderer.capabilities.isWebGL2){API.off=true;API.ready=true;return;}
   window.IdleMods?.ready?IdleMods.ready(()=>{setTimeout(()=>{idleDone=true;},1500);}):idleDone=true;

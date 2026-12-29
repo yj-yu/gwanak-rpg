@@ -54,4 +54,48 @@ async function game(){
     assert.equal(g.c.stats.survey,expected.length);
   }
   console.log("PASS late foliage during placement masks and zone index");
+  // A second build starts if the kit arrives after the first index.
+  for(const phase of ["timer","fetch","slice"]){
+    const g=await game();
+    g.take("masks")(Infinity);await flush();await g.load();
+    const old=g.requests.shift();
+    let resume;
+    if(phase==="slice"){
+      old.ok(response(data));await flush();resume=g.take("a");
+      assert.equal(resume(-1),false);
+    }
+    await g.arrive();
+    if(phase==="timer"){
+      g.tick();
+      assert.equal(g.requests.length,0,"previous zone list used during rebuild");
+      old.ok(response(data));await flush();
+    }
+    g.take("masks")(Infinity);await flush();await g.load();
+    const current=g.requests.shift();
+    if(phase==="fetch"){old.fail(Error("old request"));await flush();}
+    if(phase==="slice"){
+      assert.equal(resume(Infinity),true);
+      assert.equal(g.shrubs.length,0,"old job planted into the new group");
+    }
+    g.tick();
+    assert.equal(g.requests.length,0,"old "+phase+" unlocked the current request");
+    current.ok(response(data));await flush();g.take("a")(Infinity);
+    assert.deepEqual(g.shrubs,expected);
+    assert.equal(g.c.stats.zones,1);
+    g.tick();assert.equal(g.requests.shift().url,"dressing/b.json");
+  }
+  {
+    const g=await game();
+    g.take("masks")(Infinity);await flush();await g.load();
+    const outstanding=g.requests.shift();
+    const first=g.c.rebuild(),second=g.c.rebuild();
+    let reads=0;
+    outstanding.ok({ok:true,json(){reads++;return data;}});
+    g.take("masks")(Infinity);g.take("masks")(Infinity);await flush();
+    assert.equal(reads,0,"obsolete response was decoded");
+    assert.equal(g.requests.length,1);await g.load();
+    const done=Promise.all([first,second]).then(()=>true);
+    assert(await Promise.race([done,flush()]),"cancelled placement promise still pending");
+  }
+  console.log("PASS timer, fetch, paused zone and mask cancellation");
 })().catch(e=>{console.error(e);process.exitCode=1;});
