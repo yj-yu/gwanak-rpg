@@ -6,12 +6,35 @@
   const stoneFile="terrain/trail-bedrock.jpg";
   const v=(x,y,z)=>new T.Vector3(x,y,z);
 
+  // Non-indexed solids share one face normal per triangle. Round the cross
+  // product and unit vector exactly as Three does via its Float32 buffer.
+  function packNormals(geometry,pos){
+    const n=new Int8Array(pos.length),a=v(),b=v(),c=v(),f=Math.fround;
+    const byte=x=>Math.round(Math.max(-1,Math.min(1,f(x)))*127);
+    for(let i=0;i<pos.length;i+=9){
+      a.fromArray(pos,i);b.fromArray(pos,i+3);c.fromArray(pos,i+6);
+      c.sub(b).cross(a.sub(b));
+      c.set(f(c.x),f(c.y),f(c.z)).normalize();
+      const x=byte(c.x),y=byte(c.y),z=byte(c.z);
+      for(let j=i;j<i+9;j+=3){n[j]=x;n[j+1]=y;n[j+2]=z;}
+    }
+    geometry.setAttribute("normal",new T.BufferAttribute(n,3,true));
+  }
+
   // Bake the fixed architectural details into a few meshes per landmark.
   function batch() {
     // Queue one operation per panel or solid. This gives us the exact buffer
     // sizes before emitting any vertices. All coordinates here are local.
     const jobs=[],solids=new Set(),tubes=new Map(),rgb=new T.Color(),p=new T.Vector3();
+    const compact=window.MemDiet?.packGeometry;
     let size=0,cube,pos,colors,uv,i=0;
+    function paint(tint){
+      rgb.set(tint);
+      if(compact){
+        const half=T.DataUtils.toHalfFloat,f=Math.fround;
+        rgb.setRGB(half(f(rgb.r)),half(f(rgb.g)),half(f(rgb.b)));
+      }
+    }
     function vertex(point){
       pos[i*3]=point.x;pos[i*3+1]=point.y;pos[i*3+2]=point.z;
       colors[i*3]=rgb.r;colors[i*3+1]=rgb.g;colors[i*3+2]=rgb.b;
@@ -19,14 +42,14 @@
       i++;
     }
     function tri(a,b,c,tint){
-      size+=3;jobs.push(()=>{rgb.set(tint);vertex(a);vertex(b);vertex(c);});
+      size+=3;jobs.push(()=>{paint(tint);vertex(a);vertex(b);vertex(c);});
     }
     function quad(a,b,c,d,tint){tri(a,b,c,tint);tri(a,c,d,tint);}
     function shape(geom,center,rotation,tint,sx=1,sy=1,sz=1){
       const {index,attributes:{position}}=geom,n=(index||position).count;
       solids.add(geom);size+=n;
       jobs.push(()=>{
-        rgb.set(tint);
+        paint(tint);
         for(let j=0;j<n;j++){
           p.fromBufferAttribute(position,index?index.getX(j):j);
           // Match the Float32 positions of a freshly made primitive, before
@@ -51,15 +74,17 @@
     }
     function bake(group,name,map){
       if(!size)return;
-      pos=new Float32Array(size*3);colors=new Float32Array(size*3);uv=new Float32Array(size*2);
+      const tint=compact?new T.Float16BufferAttribute(size*3,3):new T.BufferAttribute(new Float32Array(size*3),3);
+      pos=new Float32Array(size*3);colors=tint.array;uv=new Float32Array(size*2);
       for(const write of jobs)write();
       for(const shape of solids)shape.dispose();
       jobs.length=0;solids.clear();tubes.clear();
       const geo=new T.BufferGeometry();
       geo.setAttribute("position",new T.BufferAttribute(pos,3));
-      geo.setAttribute("color",new T.BufferAttribute(colors,3));
+      geo.setAttribute("color",tint);
       geo.setAttribute("uv",new T.BufferAttribute(uv,2));
-      geo.computeVertexNormals();geo.computeBoundingSphere();
+      if(compact)packNormals(geo,pos);else geo.computeVertexNormals();
+      geo.computeBoundingSphere();
       const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true,map:map||null}));
       mesh.name=name;mesh.receiveShadow=true;mesh.castShadow=true;group.add(mesh);
     }
