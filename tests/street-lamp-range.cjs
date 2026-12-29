@@ -3,7 +3,7 @@
 "use strict";
 const assert=require("node:assert/strict");
 const src=require("node:fs").readFileSync(require.resolve("../streetscape.js"),"utf8");
-const start=src.indexOf("  const CH=R.chains?"),end=src.indexOf("    const y=surf(x,z),ry=ryOf",start);
+const start=src.indexOf("  const CH=R.chains?"),end=src.indexOf("    const y=",src.indexOf("  const lamp=(tall",start));
 assert(start>0&&end>start);
 const prepare=Function("window","R","Math",`
   let skip=false;

@@ -434,9 +434,17 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   // 답사로 적은 등: 부품은 campus-dressing.js 가 놓고 여기서는 밤 불빛만 맡는다. 그 둘레와 답사가 비운 자리에는 규칙 등을 세우지 않는다
   const SL=window.Survey?.lamps||[];for(const [x,z,h] of SL){const y=surf(x,z);API.lamps.push({x,y,z,ux:0,uz:1,ry:0,tall:false});add(L_glow,x,y+h,z,0,.4);}
   const nearLamp=nearSites(SL.map(l=>[l[0],l[1],0]));
+  // 보도 칸이 실제 턱을 넘어선 자리. 부품의 기초 12cm 중 7cm를 지면에 묻는다.
+  const lampKey=(x,z)=>Math.round(x*10)*1e5+Math.round(z*10),vergeLamps=new Set();
+  for(const [x,z] of [
+    [-1087.764,-942.784],[-121.505,1407.465],[-131.683,1435.252],
+    [-166.634,1530.809],[-119.287,1634.259],[41.472,-773.631],
+    [620.488,-299.62],[585.483,-486.565],[36.585,-761.015],[-110.366,-614.549]
+  ])vergeLamps.add(lampKey(x,z));
   const lamp=(tall,x,z,ux,uz)=>{// ux,uz: 차도 쪽 단위 벡터(팔 방향)
     if(window.Survey?.cut("prop",x,z)||nearLamp(x,z,16)){cnt("lampSeen");return;}
-    const y=surf(x,z),ry=ryOf(ux,uz);API.lamps.push({x,y,z,ux,uz,ry,tall});
+    const y=R.fixtureH&&vergeLamps.has(lampKey(x,z))?R.fixtureH(x,z,kit?5:0):surf(x,z);
+    const ry=ryOf(ux,uz);API.lamps.push({x,y,z,ux,uz,ry,tall});
     // 주요 도로는 밝은 회색, 학교 안 길은 짙은 회색, 자하연 둘레는 밤색(사진 기록)
     if(kit)kit.put(tall?"lamp-8m":"lamp-6m",x,y,z,{far:620,yaw:ry+wob(x,z,1)*.02,tilt:[wob(x,z,2)*.005,wob(x,z,3)*.005],c:Math.hypot(x-95,z-150)<85?0x5d4838:tall?0x8b9296:0x444b50});
     else add(tall?L_lampT:L_lampS,x,y,z,ry);
@@ -470,6 +478,7 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
       for(const side of [1,-1]){const d=p.a.h+0.75,x=p.x+p.nx*d*side,z=p.z+p.nz*d*side;if(lampOK(x,z)&&Math.abs(gnd(x,z)-R.vehH(p.x,p.z))<0.8){lamp(false,x,z,-p.nx*side,-p.nz*side);done=true;break;}}
       if(!done)cnt("lampSkip");}}
 
+  vergeLamps.clear();
   // The lamp positions are final. Show them while the smaller props are still being placed.
   G.scene.add(root);API.root=root;
   for(const L of [L_lampT,L_lampS,L_glow]){yield;mountLayer(root,L,G.camera);}
