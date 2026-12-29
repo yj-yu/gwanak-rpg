@@ -148,7 +148,9 @@ function* build(G,R){
   const holes=streetPoints(8);
   function* decals(){
     const me=R.root?.children.find(o=>o.name==="roads-decal"),g=me?.geometry;if(!g?.index)return;
-    const p=g.attributes.position.array,uv=g.attributes.uv.array,ix=g.index.array,cell=new Map(),found=[];let cut=0;
+    // Collapse only the replaced triangles. Positions and UVs stay read-only.
+    const view=window.MemDiet?.batchView||(a=>a.array);
+    const p=view(g.attributes.position),uv=view(g.attributes.uv),ix=g.index.array,cell=new Map(),found=[];let cut=0;
     for(let t=0;t<ix.length;t+=3){
       if(t%768===0)yield;
       const a=ix[t],b=ix[t+1],c=ix[t+2],u=(uv[a*2]+uv[b*2]+uv[c*2])/3,v=(uv[a*2+1]+uv[b*2+1]+uv[c*2+1])/3;
