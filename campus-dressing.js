@@ -178,7 +178,18 @@ function updatePool(a,n){
   a.needsUpdate=true;
 }
 class Pool{constructor(name,geo,mat,o){this.name=name;this.geo=geo;this.mat=mat;this.o=o;this.cells=new Map();this.total=0;this.mesh=null;this.cap=0;this.dirty=false;}
-  add(e,x,z,c,sp,r){const k=Math.floor(x/PC)+","+Math.floor(z/PC);let l=this.cells.get(k);if(!l)this.cells.set(k,l={x:(Math.floor(x/PC)+.5)*PC,z:(Math.floor(z/PC)+.5)*PC,m:[],sp:[],r:[],c:null,s:""});if(l.m instanceof Float32Array)l.m=Array.from(l.m);for(let i=0;i<16;i++)l.m.push(e[i]);l.sp.push(sp);l.r.push(r);l.c=null;this.total++;this.dirty=true;}
+  add(e,x,z,c,sp,r){
+    const u=Math.floor(x/PC),v=Math.floor(z/PC),k=u+","+v;
+    let l=this.cells.get(k);
+    if(!l)this.cells.set(k,l={x:(u+.5)*PC,z:(v+.5)*PC,m:new Float32Array(4*16),sp:[],r:[],c:null,s:""});
+    const n=l.r.length;
+    if(n*16===l.m.length){
+      const a=new Float32Array((n+1+(n>>1))*16);
+      a.set(l.m);l.m=a;
+    }
+    for(let i=0;i<16;i++)l.m[n*16+i]=e[i];
+    l.sp.push(sp);l.r.push(r);l.c=null;this.total++;this.dirty=true;
+  }
   grow(n){const cap=Math.ceil(n*1.3/64)*64;if(!this.mesh){const g=new T.BufferGeometry();for(const [k,a] of Object.entries(this.geo.attributes))g.setAttribute(k,a);g.setIndex(this.geo.index);if(this.geo.userData.wood)g.userData.wood=Object.assign({},this.geo.userData.wood);/* 나무 엔진이 가까운 나무를 정밀 모델로 바꿀 때 읽는다. 빠지면 34m 안에서 나무가 사라진다 */g.boundingSphere=new T.Sphere(new T.Vector3(),1e5);
       const m=this.mesh=new T.InstancedMesh(g,this.mat,cap);m.name="dress-"+this.name;m.frustumCulled=false;m.castShadow=!!this.o.shadow&&!LOW;m.receiveShadow=!LOW;m.matrixAutoUpdate=false;m.userData.__pfDone=1;m.userData.gwImp=1;if(this.o.raycast!==true)m.raycast=()=>{};root.add(m);}
     else{
@@ -202,7 +213,9 @@ class Pool{constructor(name,geo,mat,o){this.name=name;this.geo=geo;this.mat=mat;
     if(!need){if(this.mesh){this.mesh.count=0;this.mesh.visible=false;}this.shown=0;this.dirty=false;return;}
     if(need>this.cap)this.grow(need);pick.sort((a,b)=>a[0]-b[0]);
     const m=this.mesh,M=m.instanceMatrix.array,C=m.instanceColor.array,S=this.o.sp?m.geometry.attributes.aSp.array:null;let n=0;
-    for(const [d,l] of pick){if(!(l.m instanceof Float32Array)&&l.m.length)l.m=Float32Array.from(l.m);
+    for(const [d,l] of pick){
+      // Keep the exact upload length when near and far trees share a cell.
+      if(l.m.length!==l.r.length*16)l.m=l.m.slice(0,l.r.length*16);
       if(!l.c||l.s!==sea||l.c.length!==l.r.length*3){l.s=sea;l.c=new Float32Array(l.r.length*3);l.a=new Float32Array(l.r.length);for(let i=0;i<l.r.length;i++){l.a[i]=this.o.color(l.sp[i],l.r[i],sea,_c);l.c[i*3]=_c.r;l.c[i*3+1]=_c.g;l.c[i*3+2]=_c.b;}}
       const all=d>r0+pad&&d<r1-pad&&(d<thin-pad);
       if(all){M.set(l.m,n*16);C.set(l.c,n*3);if(S)S.set(l.a,n);n+=l.r.length;continue;}
