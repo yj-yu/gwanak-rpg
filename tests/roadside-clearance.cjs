@@ -16,6 +16,39 @@ function box(f,id){
 (async()=>{
   const w=await require("./_campus.cjs")({low:!process.argv.includes("high")}),R=w.Roads;
   assert.ok(R.ready,"road build did not finish");
+  // The 955 steps end at the centre of service road 940 between the
+  // residence halls. Check the coarse handrail shown before the kit loads.
+  {
+    const src=fs.readFileSync(require.resolve("../real-details.js"),"utf8");
+    const start=src.indexOf("const STEP_LIFT="),end=src.indexOf("// 2-3b)",start);
+    assert(start>=0&&end>start);
+    const stair=w._D.r[955];
+    assert.equal(stair.t,"steps");
+    assert.ok(stair.p.some(p=>R.isRoad(...p)),"the mapped end reaches the road");
+    const D={bounds:w._D.bounds,r:{entries:()=>[[955,stair]]}};
+    const run=Function("window","D","R","LOW","rails",`
+      const [X0,Z0,X1,Z1]=D.bounds,bAt=window.__g.buildingAt;
+      const C={},CNT={},chunk=()=>({rails}),gH=R.groundHeight;
+      const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+      function* place(name,steps){yield* steps();}
+      const box=(_,x,y,z,w,h,d,ry=0,rx=0)=>({x,z,w,d,ry,rx});
+      return function*(){${src.slice(start,end)}};
+    `);
+    for(const low of [true,false]){
+      const rails=[];
+      for(const _ of run(w,D,R,low,rails)()){}
+      const posts=rails.filter(p=>p.w===.05);
+      assert(posts.length>=7,"retain the handrail along the stairs");
+      assert.equal(rails.length,2*posts.length-1,"connect all retained posts");
+      for(const p of rails){
+        const length=p.d*Math.cos(p.rx),n=Math.ceil(length*10);
+        for(let i=0;i<=n;i++){
+          const t=(i/n-.5)*length;
+          assert(!R.isRoad(p.x+t*Math.sin(p.ry),p.z+t*Math.cos(p.ry)),"handrail in service road 940");
+        }
+      }
+    }
+  }
   // The concrete strip outside building 28 follows a service road and
   // ends at the side of the stairway. Neither surface is a driveway.
   {

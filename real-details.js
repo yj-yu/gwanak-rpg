@@ -386,11 +386,19 @@ yield* place("rails",function*(){const inBp=p=>p[0]>X0+2&&p[0]<X1-2&&p[1]>Z0+2&&
       const ux=(b[0]-a[0])/L2,uz=(b[1]-a[1])/L2,ry=Math.atan2(ux,uz);const stepTop=t=>ya+lift+Math.min(S.n,Math.floor(t/S.d)+1)*S.rise;const nose=t=>ya+lift+clamp(t/S.d,0,S.n)*S.rise+S.rise*.5;
       const offs=animal?[[0,C.steel]]:W>=10?[[-(W/2-.3),C.dg],[0,C.steel],[W/2-.3,C.dg]]:W>=5?[[-(W/2-.25),C.dg],[W/2-.25,C.dg]]:[[W/2-.2,C.dg]];const c=chunk(mx,mz);
       for(const [o,col] of offs){const px=-uz*o,pz=ux*o;const ts=[];for(let t=.35;t<L2-.3;t+=PS)ts.push(t);ts.push(L2-.35);
+        // 지도 계단의 끝은 차도 중심선까지 이어지기도 한다. 상세 난간과 같이 길에 놓인 끝 기둥은 빼고, 홀로 남은 기둥도 세우지 않는다.
+        let first=0,end=ts.length;
+        if(R?.isRoad){
+          const paved=t=>R.isRoad(a[0]+ux*t+px,a[1]+uz*t+pz);
+          while(first<end&&paved(ts[first]))first++;
+          while(first<end&&paved(ts[end-1]))end--;
+          if(end-first<2)continue;
+        }
         const special=animal||lectureLot||window.Landmarks?.lawnStairWidth(a,b)!=null||wi===521;
         const profile=!special&&window.Landmarks?.profileForSteps(a,b,W,count?Math.max(1,Math.round(count*L2/total)):0,stairGround);
         const rail=t=>profile?profile.height(t,o)+.90:nose(t)+.90;
         let last=null;
-        for(const t of ts){const x=a[0]+ux*t+px,z=a[1]+uz*t+pz,y0=profile?profile.height(t,o):Math.max(stepTop(t),sGH(x,z)),y1=rail(t);
+        for(let i=first;i<end;i++){const t=ts[i],x=a[0]+ux*t+px,z=a[1]+uz*t+pz,y0=profile?profile.height(t,o):Math.max(stepTop(t),sGH(x,z)),y1=rail(t);
           c.rails.push(box(col,x,(y0+y1)/2,z,.05,Math.max(.05,y1-y0),.05));railPosts++;
           if(last){const run=t-last.t,dy=y1-last.y;
             c.rails.push(box(col,(x+last.x)/2,(y1+last.y)/2,(z+last.z)/2,.055,.055,Math.hypot(run,dy),ry,-Math.atan2(dy,run)));}
