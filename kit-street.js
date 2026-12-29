@@ -21,6 +21,26 @@ const H=(x,z,k)=>hash(x+k*3.1,z-k*1.7),jit=(x,z,k)=>(H(x,z,k)-.5)*2;
 const yawOf=(dx,dz)=>Math.atan2(dx,dz);// 앞(+Z)을 (dx,dz)로
 const pip=(x,z,P)=>{let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;};
 const near=(L,x,z,d)=>{const d2=d*d;for(const p of L)if((p[0]-x)**2+(p[1]-z)**2<d2)return true;return false;};
+// 가까운 자리만 조회한다. 한 줄을 놓는 도중에는 그 줄을 넣기 전 번호까지만 본다.
+function streetPoints(size){
+  const cells=new Map();let n=0;
+  return {
+    get length(){return n;},
+    add(x,z){
+      const k=Math.floor(x/size)*65536+Math.floor(z/size);
+      let a=cells.get(k);if(!a)cells.set(k,a=[]);
+      a.push(n++,x,z);
+    },
+    near(x,z,d,end=n){
+      const i1=Math.floor((x+d)/size),j1=Math.floor((z+d)/size),d2=d*d;
+      for(let i=Math.floor((x-d)/size);i<=i1;i++)for(let j=Math.floor((z-d)/size);j<=j1;j++){
+        const a=cells.get(i*65536+j);if(!a)continue;
+        for(let k=0;k<a.length&&a[k]<end;k+=3)if((a[k+1]-x)**2+(a[k+2]-z)**2<d2)return true;
+      }
+      return false;
+    }
+  };
+}
 const ST=API.stats,cnt=(k,n=1)=>{ST[k]=(ST[k]||0)+n;};
 const UP=new T.Vector3(0,1,0),_n=new T.Vector3(),_q=new T.Quaternion(),_y=new T.Quaternion();
 
@@ -382,20 +402,20 @@ function* build(G,R){
       for(const dir of [1,-1])for(let end=all[i];;){let hit=-1;for(let j=Math.max(0,i-24);j<Math.min(all.length,i+24);j++){if(used.has(j))continue;const q=all[j];if(Math.hypot(q.x-end.x-dir*end.ax*.3,q.z-end.z-dir*end.az*.3)<.05){hit=j;break;}}if(hit<0)break;used.add(hit);end=all[hit];if(dir>0)line.push(end);else line.unshift(end);}
       let k=0;while(line.length-k>=4){tile("tactile-dot4",line.slice(k,k+4));k+=4;}for(;k<line.length;k++)tile("tactile-dot1",[line[k]]);
       // 안쪽(차도 반대편)으로 60cm 폭 선형 블록 띠. 어느 쪽이 차도인지는 가까운 횡단보도의 가운데로 안다
-      for(const q of line)tac.push([q.x,q.z]);
-      const m=line[Math.floor(line.length/2)],o=CW.reduce((b,q)=>{const d=Math.hypot(q.x-m.x,q.z-m.z);return !b||d<b[0]?[d,q]:b;},null)?.[1];if(o){const f=-m.az*(m.x-o.x)+m.ax*(m.z-o.z)<0?-1:1;strip(m.x,m.z,-m.az*f,m.ax*f,m.ax,m.az,0,tac.slice(0,-line.length));}}
+      const was=tac.length;for(const q of line)tac.add(q.x,q.z);
+      const m=line[Math.floor(line.length/2)],o=CW.reduce((b,q)=>{const d=Math.hypot(q.x-m.x,q.z-m.z);return !b||d<b[0]?[d,q]:b;},null)?.[1];if(o){const f=-m.az*(m.x-o.x)+m.ax*(m.z-o.z)<0?-1:1;strip(m.x,m.z,-m.az*f,m.ax*f,m.ax,m.az,0,was);}}
     // 나머지 횡단보도 턱: 연석에서 30cm 뒤에 점형 한 줄, 그 안쪽으로 선형 띠. 점자블록이 없다고 기록된 곳(tactile:false)은 비운다
     for(const o of CW){if(o.tactile===false)continue;const l=Math.hypot(...o.dir)||1,tx=o.dir[0]/l,tz=o.dir[1]/l;
       for(const [bx,bz] of o.banks){yield;if(all.some(q=>Math.hypot(q.x-bx,q.z-bz)<4))continue;let nx=-tz,nz=tx;if(nx*(bx-o.x)+nz*(bz-o.z)<0){nx=-nx;nz=-nz;}
         const on=(d,k)=>walk(bx+nx*d+tx*k,bz+nz*d+tz*k);
-        let d=.45;while(d<1.8&&!(on(d,0)&&on(d+.3,0)))d+=.15;if(d>=1.8)continue;const n=Math.max(1,Math.floor(Math.min(o.width,3.7)/1.2)),yaw=Math.atan2(-tz,tx),was=tac.slice(),grp={};let c=0;
-        for(let i=0;i<n;i++){const k=(i-(n-1)/2)*1.2,x=bx+nx*d+tx*k,z=bz+nz*d+tz*k;if(!on(d,k-.45)||!on(d,k+.45)||near(was,x,z,1.1))continue;flush("tactile-dot4",x,z,yaw,.58,.14,"walk",{paved:1,flat:1,grp});tac.push([x-tx*.4,z-tz*.4],[x+tx*.4,z+tz*.4]);c++;}
+        let d=.45;while(d<1.8&&!(on(d,0)&&on(d+.3,0)))d+=.15;if(d>=1.8)continue;const n=Math.max(1,Math.floor(Math.min(o.width,3.7)/1.2)),yaw=Math.atan2(-tz,tx),was=tac.length,grp={};let c=0;
+        for(let i=0;i<n;i++){const k=(i-(n-1)/2)*1.2,x=bx+nx*d+tx*k,z=bz+nz*d+tz*k;if(!on(d,k-.45)||!on(d,k+.45)||tac.near(x,z,1.1,was))continue;flush("tactile-dot4",x,z,yaw,.58,.14,"walk",{paved:1,flat:1,grp});tac.add(x-tx*.4,z-tz*.4);tac.add(x+tx*.4,z+tz*.4);c++;}
         if(c)strip(bx,bz,nx,nz,tx,tz,d,was,grp);}}
   }
   // 횡단보도 래스터는 턱 위까지 덮으므로 인도인지만 본다
   const walk=(x,z)=>R.isSidewalk(x,z)&&!R.isRoad(x,z)&&!shut(x,z)&&!G.buildingAt(x,z,.2);
-  const tac=[];// 놓인 점자블록 자리
-  const strip=(x,z,nx,nz,tx,tz,d,was,grp={})=>{if(![.7,1.3].every(e=>walk(x+nx*(d+e),z+nz*(d+e))&&!near(was,x+nx*(d+e),z+nz*(d+e),.75)))return;tac.push([x+nx*(d+.5),z+nz*(d+.5)],[x+nx*(d+1.1),z+nz*(d+1.1)]);for(const k of [-.15,.15])flush("tactile-line4",x+nx*(d+.755)+tx*k,z+nz*(d+.755)+tz*k,Math.atan2(-nz,nx),.58,.14,"walk",{paved:1,flat:1,grp});};
+  const tac=streetPoints(2);// 놓인 점자블록 자리
+  const strip=(x,z,nx,nz,tx,tz,d,was,grp={})=>{if(![.7,1.3].every(e=>walk(x+nx*(d+e),z+nz*(d+e))&&!tac.near(x+nx*(d+e),z+nz*(d+e),.75,was)))return;tac.add(x+nx*(d+.5),z+nz*(d+.5));tac.add(x+nx*(d+1.1),z+nz*(d+1.1));for(const k of [-.15,.15])flush("tactile-line4",x+nx*(d+.755)+tx*k,z+nz*(d+.755)+tz*k,Math.atan2(-nz,nx),.58,.14,"walk",{paved:1,flat:1,grp});};
 
   /* ── 노면에 맞추기 ── */
   function* settle(list){
