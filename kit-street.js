@@ -502,6 +502,11 @@ function* build(G,R){
     const size=list.length*5,xs=new Float64Array(size),zs=new Float64Array(size);
     const ys=new Float64Array(size),base=new Float64Array(size),next=new Int32Array(size),kind=new Uint8Array(size);
     const dx=[0,1,-1,1,-1],dz=[0,1,-1,-1,1];
+    // Four bits of space per sample, rounded up to a whole power of two.
+    // An empty bit rules a cell out. Collisions still use the exact grid.
+    const slots=2**Math.max(5,Math.ceil(Math.log2(size*4)));
+    const hash=(i,j)=>(i*367+j)&(slots-1);
+    const occupied=new Uint32Array(slots/32);
     let cursor=0;
     let n=0,needWalk=false,needPlain=false,pad=0;
     for(const it of list){
@@ -517,7 +522,9 @@ function* build(G,R){
         const lx=dx[i]*it.rx,lz=dz[i]*it.rz;
         const x=xs[cursor]=it.x+lx*c+lz*s,z=zs[cursor]=it.z-lx*s+lz*c;
         ys[cursor]=base[cursor]=-1e9;kind[cursor]=mask;
-        const k=Math.floor(x/C)*65536+Math.floor(z/C);
+        const a=Math.floor(x/C),b=Math.floor(z/C),k=a*65536+b;
+        const h=hash(a,b);
+        occupied[h>>5]|=1<<(h&31);
         next[cursor]=grid.get(k)??-1;
         grid.set(k,cursor);
       }
@@ -547,6 +554,8 @@ function* build(G,R){
       for(let t=0;t<ix.length;t+=3){if(t%4608===0)yield;const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3,ax=p[a],az=p[a+2],bx=p[b],bz=p[b+2],cx=p[c],cz=p[c+2];
         const i0=Math.floor(Math.min(ax,bx,cx)/C),i1=Math.floor(Math.max(ax,bx,cx)/C),j0=Math.floor(Math.min(az,bz,cz)/C),j1=Math.floor(Math.max(az,bz,cz)/C);let det=0;
         for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
+          const h=hash(i,j);
+          if(!(occupied[h>>5]&(1<<(h&31))))continue;
           for(let q=grid.get(i*65536+j)??-1;q>=0;q=next[q]){
             if(!(kind[q]&mask))continue;
             det=det||(bx-ax)*(cz-az)-(bz-az)*(cx-ax);

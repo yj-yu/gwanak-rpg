@@ -5,7 +5,7 @@ const assert=require("node:assert/strict"),T=require("../three.min.js");
 const src=require("node:fs").readFileSync(require.resolve("../kit-street.js"),"utf8");
 const start=src.indexOf("function* settle(list)"),end=src.indexOf("API.flush=0",start);
 assert(start>0&&end>start);
-const assemble=new Function("window","R","T","API","put","cnt","road","surf",
+const assemble=new Function("window","R","T","API","put","cnt","road","surf","Map=globalThis.Map",
   "const UP=new T.Vector3(0,1,0),_n=new T.Vector3(),_q=new T.Quaternion(),_y=new T.Quaternion();"+
   src.slice(start,end)+"return settle;");
 const fixture=(kind,id=kind,x=0,z=0)=>({kind,x,z,id,yaw:.35,rx:.36,rz:.21});
@@ -98,4 +98,33 @@ function locality(sign){
   assert.deepEqual(seen,["edge","edge","no bounds","no bounds","path","path","drain","drain"]);
 }
 locality(1);locality(-1);
+
+// Empty spans inside a nearby tile need no per-cell lookup. Two wide
+// rows include negative coordinates, grid boundaries and many collisions.
+function sparse(){
+  let reads=0;
+  class Trace extends Map{get(k){reads++;return super.get(k);}}
+  const R={root:new T.Group()},api={flush:0},hits=[],batch=[];
+  const g=new T.BufferGeometry(),p=[],ix=[];
+  for(let i=-512;i<512;i++)for(const z of [-3,1]){
+    const x=2*i+1,y=i%16,n=p.length/3;
+    p.push(x-.9,y,z-.9,x+.9,y,z-.9,x+.9,y,z+.9,x-.9,y,z+.9);
+    ix.push(n,n+1,n+2,n+2,n+3,n);
+    if(i%127===0)batch.push(fixture("road",String(batch.length),x,z));
+  }
+  g.setAttribute("position",new T.Float32BufferAttribute(p,3));
+  g.setIndex(ix);g.computeBoundingSphere();
+  const m=new T.Mesh(g);m.name="roads-asphalt";R.root.add(m);
+  const run=assemble({},R,T,api,(...r)=>hits.push(r),()=>{},()=>0,()=>0,Trace);
+  for(const step of run(batch)){}
+  assert.equal(hits.length,batch.length);
+  for(let i=0;i<batch.length;i++){
+    const b=batch[i];
+    assert.equal(hits[i][0],b.id);
+    assert.equal(hits[i][2],(b.x-1)/2%16+.0006);
+  }
+  assert(reads<1000,"empty cells still looked up "+reads+" times");
+}
+sparse();
+
 console.log("PASS road, drain and tile fitting without restoring UVs or changing heights and normals");
