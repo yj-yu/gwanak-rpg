@@ -28,6 +28,7 @@ function run(g){
 }
 assert.deepEqual(run(sample(23,false,true)),[1,new Array(23).fill(0)]);
 assert.equal(bytes,0);
+assert.equal(calls,45,"the last point has no following segment to sample");
 let x,y,l=0,r=0;
 do{
   if(!x?.done){x=a0.next();if(!x.done)l++;}
@@ -35,7 +36,7 @@ do{
 }while(!x.done||!y.done);
 // Original two paths, including the .25 m shifts after three smoothing passes.
 const checksum=v=>v.reduce((h,d)=>Math.imul(31,h)+d*256|0,0);
-assert.deepEqual([l,r,calls,checksum(x.value),checksum(y.value)],[62,50,13686,1084777862,-1105713918]);
+assert.deepEqual([l,r,calls,checksum(x.value),checksum(y.value)],[62,50,13635,1084777862,-1105713918]);
 assert.deepEqual([x.value[0],x.value[27],x.value[40],x.value[72],x.value[104],x.value.at(-1)],[.75,0,.5,.75,-1,-.5]);
 console.log("cost bytes",bytes,"peak cells",peak);
 assert(peak<=K*2&&bytes<=K*4*8,"cost matrix grows with fence length");

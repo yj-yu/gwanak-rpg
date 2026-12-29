@@ -477,8 +477,8 @@ function* shifts(S,N,m,p0,p1,low){
   const near=new Uint8Array(n);let any=false;
   for(let i=0;i<n;i++){
     if(i%16===15)yield;
-    const f=pin(i),g=S[i+1]||S[i];
-    if(f&&Math.hypot(S[i][0]-f.x,S[i][1]-f.z)>.05||cost(i,0)||toll((S[i][0]+g[0])/2,(S[i][1]+g[1])/2,N[i],m,low)){
+    const f=pin(i),g=S[i+1];
+    if(f&&Math.hypot(S[i][0]-f.x,S[i][1]-f.z)>.05||cost(i,0)||g&&toll((S[i][0]+g[0])/2,(S[i][1]+g[1])/2,N[i],m,low)){
       any=true;near.fill(1,Math.max(0,i-10),i+11);
     }
   }
@@ -493,7 +493,9 @@ function* shifts(S,N,m,p0,p1,low){
       let c=0;
       if(near[i]){
         const d=SHIFT[k],x=S[i][0]+N[i][0]*d,z=S[i][1]+N[i][1]*d,X=S[a][0]+N[a][0]*d,Z=S[a][1]+N[a][1]*d;
-        c=toll(x,z,N[i],m,low)+toll((x+X)/2,(z+Z)/2,N[i],m,low)+1.2*Math.abs(d)+.4*d**2+(f?60*Math.hypot(x-f.x,z-f.z):0);
+        // At the last point the midpoint is identical. Keep its weight.
+        const here=toll(x,z,N[i],m,low);
+        c=here+(i===a?here:toll((x+X)/2,(z+Z)/2,N[i],m,low))+1.2*Math.abs(d)+.4*d**2+(f?60*Math.hypot(x-f.x,z-f.z):0);
       }
       if(i){
         let b=1e18;
