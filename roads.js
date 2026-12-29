@@ -192,16 +192,17 @@ for(let si=0;si<segs.length;si++){if(used[si])continue;used[si]=1;let pts=segs[s
   chains.push(pts);}
 // 표본화: STEP 간격, 접선, 오른쪽 법선(진행방향 기준 오른쪽 = (-dz,dx)), 누적거리
 const CH=[];
+function roadSample(x,z,a,v){return {x,z,a,v,s:0,tx:0,tz:0,nx:0,nz:0};}
 for(const pts of chains){
   yield;
-  const S=[];for(let k=0;k<pts.length;k++){const p=pts[k];if(k){const q=pts[k-1],L=Math.hypot(p[0]-q[0],p[1]-q[1]);if(L<0.05)continue;const n=Math.ceil(L/STEP);for(let j=1;j<n;j++){const f=j/n;S.push({x:q[0]+(p[0]-q[0])*f,z:q[1]+(p[1]-q[1])*f,a:q[2],v:false});}}S.push({x:p[0],z:p[1],a:k<pts.length-1?p[2]:(pts[k-1]?pts[k-1][2]:p[2]),v:true});}
+  const S=[];for(let k=0;k<pts.length;k++){const p=pts[k];if(k){const q=pts[k-1],L=Math.hypot(p[0]-q[0],p[1]-q[1]);if(L<0.05)continue;const n=Math.ceil(L/STEP);for(let j=1;j<n;j++){const f=j/n;S.push(roadSample(q[0]+(p[0]-q[0])*f,q[1]+(p[1]-q[1])*f,q[2],false));}}S.push(roadSample(p[0],p[1],k<pts.length-1?p[2]:(pts[k-1]?pts[k-1][2]:p[2]),true));}
   // 로드뷰로 본 찻길 바닥이 바뀌는 자리에서 끊어 경계를 또렷하게 둔다
   if(window.Survey?.ends)for(let k=1;k<S.length;k++){
     const A=S[k-1],B=S[k],dx=B.x-A.x,dz=B.z-A.z,L=dx*dx+dz*dz;
     for(const [x,z] of L>.1?Survey.ends(A.a.i):[]){
       const t=((x-A.x)*dx+(z-A.z)*dz)/L;
       if(t<.05||t>.95||Math.hypot(A.x+dx*t-x,A.z+dz*t-z)>.5)continue;
-      S.splice(k--,0,{x:A.x+dx*t,z:A.z+dz*t,a:A.a,v:false});break;
+      S.splice(k--,0,roadSample(A.x+dx*t,A.z+dz*t,A.a,false));break;
     }
   }
   // 129's access flares out across the mapped 18 m footway crossing, then
