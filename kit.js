@@ -324,7 +324,7 @@ class Family{
     const cap=Math.max(256,this.cap*2,n);
     const H=Math.ceil(cap*3/TW),a=new Float32Array(TW*H*4);if(this.rows)a.set(this.rows);this.rows=a;this.cap=Math.floor(TW*H/3);
     const g=(A,Ty,k)=>{const b=new Ty(this.cap*k);if(A)b.set(A);return b;};
-    this.ball=g(this.ball,Float32Array,4);this.part=g(this.part,Uint16Array,1);this.lim=g(this.lim,Float32Array,3);this.on=g(this.on,Uint8Array,1);this.home=g(this.home,Int32Array,1);
+    this.ball=g(this.ball,Float32Array,4);this.part=g(this.part,this.parts.length<=256?Uint8Array:Uint16Array,1);this.lim=g(this.lim,Float32Array,3);this.on=g(this.on,Uint8Array,1);this.home=g(this.home,Int32Array,1);
     // The camera frequently evicts entire rail batches. Other families pay no storage cost.
     if(this.name==="rail")this.slot=g(this.slot,Uint16Array,1);
     this.uI.value?.dispose();const t=this.uI.value=new T.DataTexture(a,TW,H,T.RGBAFormat,T.FloatType);t.needsUpdate=true;this.dirty=new ChangedRows(H);

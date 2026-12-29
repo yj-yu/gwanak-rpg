@@ -21,6 +21,20 @@ async function test(shift){
     world,{href:"https://local.invalid/",search:"?gfx=low"},{},performance,noop,noop,noop,
     async()=>({ok:true,arrayBuffer:async()=>roof.buffer.slice(roof.byteOffset,roof.byteOffset+roof.byteLength)}));
   const f=await world.Kit.load("roof-more");assert(f);
+  // A slot stores a zero-based index into this family's immutable parts.
+  assert.equal(f.part.BYTES_PER_ELEMENT,1);
+  for(const count of [256,257]){
+    const parts=Array.from({length:count},(_,i)=>({...f.parts[0],id:"test-"+i}));
+    const a=new f.constructor("boundary",{...f.D,J:{...f.D.J,parts}});
+    assert.equal(a.part.BYTES_PER_ELEMENT,count===256?1:2);
+    a.add(count-1,10,11,-12,{});
+    assert.equal(a.part[0],count-1);
+    a.grow(a.cap+1);
+    assert.equal(a.part[0],count-1);
+    a.add(0,13,14,15,{});
+    assert.equal(a.part[1],0);
+    assert.equal(a.part.length,a.cap);
+  }
   const target=1<<(shift||10);
   for(const table of [f.uI,f.main.u,f.shade.u]){
     assert.equal(table.value.image.width,target,"mobile table too wide");
