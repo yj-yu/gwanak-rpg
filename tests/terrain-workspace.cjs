@@ -7,12 +7,33 @@ const source=fs.readFileSync(require.resolve("../roads.js"),"utf8");
 const begin=source.indexOf("if(PCELL&&gm){const t2="),end=source.indexOf("let gStat={};",begin);
 assert(begin>0&&end>begin);
 const part=source.slice(begin,end);
+// Stress a page that starts far from vertex zero and then reaches back
+// across an unusually wide strip. The full 32-bit numbers must survive.
+{
+  const fn=part.slice(part.indexOf("  function appendQuad("),part.indexOf("  const underY="));
+  const pages=Function("let vertices=100000,indices=0;const pageSize=4,pageLength=12,idx=[];"+
+    fn+"appendQuad(99990,99994,99999,99993);vertices+=4;appendQuad(2,99997,100003,100001);"+
+    "vertices+=4;appendQuad(99999,100005,100007,100006);return idx;")();
+  assert.equal(pages.length,2);
+  assert.deepEqual(Array.from(pages[0].data),[99990,99994,99999,99993,2,99997,100003,100001]);
+  assert.equal(pages[0].base,0);
+  assert.equal(pages[1].data.BYTES_PER_ELEMENT,2);
+  assert.deepEqual(Array.from(pages[1].data.slice(0,4),v=>v+pages[1].base),[99999,100005,100007,100006]);
+}
 const watched=[];
 let stripSlots=0;
 let normalReads=0,peakNormals=0,checked=0;
 function watch(entries){
   if("beforeIndex" in entries){
     checked++;
+    const {pages,count}=entries;
+    const bytes=pages.reduce((sum,page)=>sum+(page.data||page).byteLength,0);
+    // Shared edges of regular cells fit on a compact page even if the final
+    // terrain needs 32-bit vertex numbers. Include the unused tail of a page.
+    if(count>=200000){
+      console.log("terrain temporary indices",bytes,"bytes for",count,"indices");
+      assert(bytes<=2*count,"temporary face pages still store full 32-bit triangles");
+    }
     assert.equal(entries.beforeIndex.filter(Boolean).length,0,"double-precision pages still held when allocating the final index");
     return;
   }
@@ -26,7 +47,7 @@ function watch(entries){
     watched.push([name,new WeakRef(array)]);
   }
 }
-const tracked=part.replace("pg.setIndex(","watch({beforeIndex:pos});pg.setIndex(").replace("const nAt=(x,z,o)=>{","const nAt=(x,z,o)=>{readNormal();").replace("SMS.stats.meshVerts=","watch({VM,pos,idx,bnd,uvs:uvs===pg.attributes.uv.array?null:uvs});SMS.stats.meshVerts=");
+const tracked=part.replace("pg.setIndex(","watch({beforeIndex:pos,pages:idx,count:indices});pg.setIndex(").replace("const nAt=(x,z,o)=>{","const nAt=(x,z,o)=>{readNormal();").replace("SMS.stats.meshVerts=","watch({VM,pos,idx,bnd,uvs:uvs===pg.attributes.uv.array?null:uvs});SMS.stats.meshVerts=");
 const build=Function("T","G","gm","GP","SMS","API","PN","PNX","PH","PCELL","watch","readNormal","Int32Array",
   "return (function*(){\n"+
   "const X0=0,Z0=0,X1=GP.widthSegments,Z1=GP.heightSegments,clock=()=>0;\n"+

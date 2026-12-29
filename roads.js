@@ -3481,8 +3481,8 @@ let hidden=0;
 if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=PN,cwx=SMS.cwx,cwz=SMS.cwz;
   // Cells are emitted north to south. Only the last row of each strip is shared.
   const VM=new Int32Array(PNX*(N+1)),pos=[],idx=[],bnd=[];const GNm=gm.geometry.attributes.normal.array;
-  // Graded cells emit a variable number of faces. Store complete triples in
-  // bounded pages, keeping doubles for the edge normals and tile bounds.
+  // A page covers 4096 quads. Keep the four corners relative to a nearby
+  // vertex until the two triangles are written in the final tile order.
   const pageSize=8192,pageLength=3*pageSize;
   let vertices=0,indices=0,buildingTile,rowStart;
   const includeY=y=>{buildingTile.minY=Math.min(buildingTile.minY,y);buildingTile.maxY=Math.max(buildingTile.maxY,y);};
@@ -3494,11 +3494,20 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     return k;
   }
   function appendQuad(a,b,c,d){
-    const offset=indices%pageLength;
-    if(!offset)idx.push(new Uint32Array(pageLength));
+    const offset=indices%pageLength/6*4;
+    if(!offset)idx.push({base:Math.max(0,vertices-32768),data:new Uint16Array(pageSize*2)});
     const page=idx[idx.length-1];
-    page[offset]=a;page[offset+1]=b;page[offset+2]=d;
-    page[offset+3]=b;page[offset+4]=c;page[offset+5]=d;
+    // A very wide strip may reuse a vertex from far back in the previous
+    // row. Promote this page only, preserving its earlier quads.
+    if(page.data.BYTES_PER_ELEMENT===2&&
+       (vertices>page.base+65536||Math.min(a,b,c,d)<page.base)){
+      const wide=new Uint32Array(page.data.length);
+      for(let i=0;i<offset;i++)wide[i]=page.data[i]+page.base;
+      page.data=wide;page.base=0;
+    }
+    const {data,base}=page;
+    data[offset]=a-base;data[offset+1]=b-base;
+    data[offset+2]=c-base;data[offset+3]=d-base;
     indices+=6;
   }
   // 공대 테니스장 위 다리 밑: 상판 노면은 gH를 쓰고 아래 지면은 보행자와 같은 코트 높이로 내린다.
@@ -3591,17 +3600,20 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
   pg.setIndex(new T.BufferAttribute(vertices>65535?new Uint32Array(indices):new Uint16Array(indices),1));
   // Accumulate the same area-weighted smooth normals as Three, in bounded batches.
   const normals=new Float32Array(positions.length);
-  for(let base=0;base<indices;base+=pageLength){
+  function accumulate(a,b,c){
+    const dx=positions[c]-positions[b],dy=positions[c+1]-positions[b+1],dz=positions[c+2]-positions[b+2];
+    const ux=positions[a]-positions[b],uy=positions[a+1]-positions[b+1],uz=positions[a+2]-positions[b+2];
+    const x=dy*uz-dz*uy,y=dz*ux-dx*uz,z=dx*uy-dy*ux;
+    normals[a]+=x;normals[a+1]+=y;normals[a+2]+=z;
+    normals[b]+=x;normals[b+1]+=y;normals[b+2]+=z;
+    normals[c]+=x;normals[c+1]+=y;normals[c+2]+=z;
+  }
+  for(let first=0;first<indices;first+=pageLength){
     yield;
-    const page=idx[base/pageLength],size=Math.min(pageLength,indices-base);
-    for(let k=0;k<size;k+=3){
-      const a=page[k]*3,b=page[k+1]*3,c=page[k+2]*3;
-      const dx=positions[c]-positions[b],dy=positions[c+1]-positions[b+1],dz=positions[c+2]-positions[b+2];
-      const ux=positions[a]-positions[b],uy=positions[a+1]-positions[b+1],uz=positions[a+2]-positions[b+2];
-      const x=dy*uz-dz*uy,y=dz*ux-dx*uz,z=dx*uy-dy*ux;
-      normals[a]+=x;normals[a+1]+=y;normals[a+2]+=z;
-      normals[b]+=x;normals[b+1]+=y;normals[b+2]+=z;
-      normals[c]+=x;normals[c+1]+=y;normals[c+2]+=z;
+    const {data,base}=idx[first/pageLength],size=Math.min(pageLength,indices-first)/6*4;
+    for(let k=0;k<size;k+=4){
+      const a=(base+data[k])*3,b=(base+data[k+1])*3,c=(base+data[k+2])*3,d=(base+data[k+3])*3;
+      accumulate(a,b,d);accumulate(b,c,d);
     }
   }
   for(let i=0;i<normals.length;i+=3){
@@ -3628,8 +3640,13 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
       for(let i=from;i<end;){
         yield;
         const offset=i%pageLength,n=Math.min(12288,pageLength-offset,end-i);
-        index.set(idx[(i/pageLength)|0].subarray(offset,offset+n),write);
-        write+=n;i+=n;
+        const {base,data}=idx[(i/pageLength)|0],stop=(offset+n)/6*4;
+        for(let k=offset/6*4;k<stop;k+=4){
+          const a=base+data[k],b=base+data[k+1],c=base+data[k+2],d=base+data[k+3];
+          index[write++]=a;index[write++]=b;index[write++]=d;
+          index[write++]=b;index[write++]=c;index[write++]=d;
+        }
+        i+=n;
       }
     }
     const geo=pieces.length?new T.BufferGeometry():pg;
