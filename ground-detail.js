@@ -112,7 +112,13 @@ function buildMask(G,R){
   for(const [r,v] of [[4.2,34],[3.0,46],[2.0,62],[1.1,110]]){mg.strokeStyle=`rgb(0,0,${v})`;mg.lineWidth=2*r*mk;
     for(const b of D.b){if(b.walkThrough||!b.p||b.p.length<3)continue;line(b.p,true);mg.stroke();}}
   const t=new T.CanvasTexture(MC);t.flipY=false;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.userData.keep=1;t.anisotropy=2;
-  U.gdMask.value=t;U.gdMB.value.set(x0,z0,1/(x1-x0),1/(z1-z0));API.stats.mask=[W,H];
+  // 휴대폰에서는 CanvasTexture가 축소본을 쓴다. 나중에 심은 나무도 실제로 읽는 지도에 그린다.
+  if(t.image!==MC){
+    MC.width=MC.height=0;
+    MC=t.image;MC.__keep2d=true;MC.translate=false;
+    mg=MC.getContext("2d");mg.scale(MC.width/W,MC.height/H);
+  }
+  U.gdMask.value=t;U.gdMB.value.set(x0,z0,1/(x1-x0),1/(z1-z0));API.stats.mask=[MC.width,MC.height];
   const pr=window.SportsPads?.rotc?.bounds;if(pr)U.gdPr.value.fromArray(pr);}
 let leaf=null,maskDirty=0;// 13MB 를 다시 올리는 일이라 달리는 중에는 미룬다
 function leafSprite(){if(leaf)return leaf;leaf=document.createElement("canvas");leaf.width=leaf.height=32;const g=leaf.getContext("2d"),r=g.createRadialGradient(16,16,0,16,16,16);
