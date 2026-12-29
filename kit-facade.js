@@ -85,6 +85,7 @@ async function start(){
   const line=text.split("\n"),J=JSON.parse(line[0]);fam.grow?.(fam.n+J.n);// 자리 표를 한 번에 잡아 되풀이해 늘리지 않는다
   const near=(b,x,z)=>b&&Math.hypot(b.c[0]-x,b.c[1]-z)<1.5,wait=[],miss=[];
   J.b.forEach(([i,d,x,z,t,h],k)=>{let b=G.B[i];if(!near(b,x,z))b=G.B.find(q=>near(q,x,z));if(b)wait.push({b,id:d||i,top:t/100,h:h/100,shift:0,line:line[k+1],batch:null,gone:false,job:null});else miss.push(d||i);});
+  line.length=0;// The timer only needs the rows still waiting for placement.
   Object.defineProperty(API.stats,"skipped",{enumerable:true,get:()=>miss.concat(wait.map(e=>e.id))});API.list=list;API.waiting=()=>wait.map(e=>[e.id,+(e.b.top-e.top).toFixed(2),e.b.h,e.h]);let left=0,mods=!window.IdleMods;window.IdleMods?.ready(()=>{mods=true;});
   const built=()=>mods&&["BUILDINGS","ZoneArts","ZoneEng","ZoneSouth","ZoneHumSoc","ZoneNatsci"].every(k=>{const m=window[k];return !m||m.ready||m.off;});// 벽을 짓는 모듈이 모두 끝났나
   const go=e=>{
@@ -130,7 +131,15 @@ async function start(){
       i++;
     }
     if(!left&&settled){
-      if(!API.ready){API.ready=true;dispatchEvent(new CustomEvent("kitfacade:ready"));}
+      if(!API.ready){
+        // A few substring views can keep the entire decoded map alive.
+        // Detach small leftovers once. Keep the late-building retry path.
+        if(wait.length&&typeof structuredClone==="function"&&wait.reduce((n,e)=>n+e.line.length,0)<=65536){
+          const rows=structuredClone(wait.map(e=>e.line));
+          wait.forEach((e,j)=>{e.line=rows[j];});
+        }
+        API.ready=true;dispatchEvent(new CustomEvent("kitfacade:ready"));
+      }
       if(!wait.length)clearInterval(timer);
     }
   };
