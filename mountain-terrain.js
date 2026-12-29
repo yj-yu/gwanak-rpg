@@ -250,6 +250,26 @@
 
   async function inflateTerrain(response) {
     if (!response.ok) throw Error("Mountain terrain HTTP "+response.status);
+    // 응답을 통째로 복사하기 전에 gzip인지 확인한다. 앞 두 바이트가 다른 조각에 올 수도 있다.
+    const body=response.body;
+    if (window.DecompressionStream && body?.getReader && typeof TransformStream==="function") {
+      const reader=body.getReader(),prefix=[];
+      let magic=0,n=0;
+      try {
+        while (n<2) {
+          const {value,done}=await reader.read();
+          if (done) break;
+          if (!value.length) continue;
+          prefix.push(value);
+          for (let i=0;i<value.length&&n<2;i++,n++) magic=(magic<<8)|value[i];
+        }
+      } finally { reader.releaseLock(); }
+      const source=body.pipeThrough(new TransformStream({
+        start(c){ for (const chunk of prefix) c.enqueue(chunk); }
+      }));
+      const data=magic===0x1f8b?source.pipeThrough(new DecompressionStream("gzip")):source;
+      return new Response(data).arrayBuffer();
+    }
     const bytes=new Uint8Array(await response.arrayBuffer());
     // Some static servers add Content-Encoding: gzip and decode this automatically.
     if (bytes[0]!==0x1f || bytes[1]!==0x8b) return bytes.buffer;
