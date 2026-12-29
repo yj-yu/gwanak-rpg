@@ -67,9 +67,9 @@ async function buildPack(R){
   }
   U.gdPack.value=sampler(new T.DataTexture(out,N,N,T.RGBAFormat,T.UnsignedByteType),false,R);return true;}
 /* 보통 이상: 색(RGB) + 높이(A) 배열과 높이에서 구한 기울기(RG) 배열 */
-async function buildArrays(R){
+async function buildArrays(R,active=()=>true){
   if(U.gdArr.value)return true;
-  const src=await Promise.all(LAYERS.map(tile));if(src.some(x=>!x))return false;
+  const src=await Promise.all(LAYERS.map(tile));if(src.some(x=>!x)||!active())return false;
   const n2=N*N,col=new Uint8Array(n2*4*LAYERS.length),nrm=new Uint8Array(n2*2*LAYERS.length);
   for(let l=0;l<LAYERS.length;l++){
     const o=l*n2*4,q=l*n2*2,m=[0,0,0],gain=l===0?.9:2.2;
@@ -85,7 +85,7 @@ async function buildArrays(R){
     const H=(x,y)=>col[o+(((y+N)%N)*N+(x+N)%N)*4+3];
     for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,gx=(H(x-1,y)-H(x+1,y))*gain,gy=(H(x,y-1)-H(x,y+1))*gain;
       nrm[q+i*2]=Math.max(0,Math.min(255,127.5+gx));nrm[q+i*2+1]=Math.max(0,Math.min(255,127.5+gy));}
-    U.gdMean.value[l].set(m[0]/n2,m[1]/n2,m[2]/n2);await wait0();}
+    U.gdMean.value[l].set(m[0]/n2,m[1]/n2,m[2]/n2);await wait0();if(!active())return false;}
   const a=new T.DataArrayTexture(col,N,N,LAYERS.length);a.format=T.RGBAFormat;U.gdArr.value=sampler(a,true,R);
   const b=new T.DataArrayTexture(nrm,N,N,LAYERS.length);b.format=T.RGFormat;U.gdNrm.value=sampler(b,false,R);
   return true;}
@@ -248,7 +248,9 @@ function applySeason(){const s=document.body.dataset.season||"spring";if(s===sea
 /* asph, pave: textures.js 가 도로와 같이 쓰는 타일을 만드는 함수 */
 API.install=async function(G,ground,paveTiles){
   const R=G.renderer;let low=lowNow();
-  if(!low&&!(await buildArrays(R)&&await paveTiles(U)))low=true;
+  // 그림을 기다리는 사이 자동 품질이나 사용자 설정이 다시 바뀔 수 있다.
+  const high=()=>!lowNow(),detail=async()=>await buildArrays(R,high)&&high()&&paveTiles(U);
+  if(!low&&(!await detail()||lowNow()))low=true;
   if(low&&!await buildPack(R))return false;
   API.low=low;U.dDry.value=window.TEXTURES?.dry||0;applySeason();buildMask(G,R);scanTrees(G);hook(ground.material);
   let busy=false,n=0,idle=0;setInterval(async()=>{applySeason();U.gdSnow.value=+window.GfxPlus?.snow?.()||0;
@@ -264,6 +266,10 @@ API.install=async function(G,ground,paveTiles){
       return;
     }
     idle=0;busy=true;
-    try{if(want?await buildPack(R):await buildArrays(R)&&await paveTiles(U)){API.low=want;ground.material.needsUpdate=true;}}finally{busy=false;}},1000);
+    try{
+      const ok=want?await buildPack(R):await detail();
+      if(ok&&want===lowNow()){API.low=want;ground.material.needsUpdate=true;}
+    }finally{busy=false;}
+  },1000);
   API.ready=true;return true;};
 })();

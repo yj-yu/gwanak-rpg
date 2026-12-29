@@ -7,14 +7,14 @@ const ground=src("ground-detail"),textures=src("textures");
 const pavement=textures.slice(textures.indexOf("const tiles=async U=>"),textures.indexOf("try{if(await GD.install"));
 const load=textures.split("\n").find(line=>line.startsWith("const load=src=>"));
 const heavy=["gdArr","gdNrm","dAsph","dPave"];
-function fixture(tier){
+function fixture(tier,loaded){
   const GFX={tier},window={THREE:T,GFX,__isMobile:true},material=new T.MeshLambertMaterial();
   const G={D:{bounds:[0,0,100,100],a:[],r:[],b:[]},scene:new T.Scene(),renderer:{capabilities:{getMaxAnisotropy:()=>4}}};
   const requests=[],pixels=new Uint8ClampedArray(512*256*4).fill(154);
   const ctx={putImageData(){},drawImage(){},createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:()=>({data:pixels})};
   const document={body:{dataset:{}},createElement:()=>({getContext:()=>ctx})};
   class Image{
-    set src(path){requests.push(path);this.width=this.height=512;queueMicrotask(()=>this.onload());}
+    set src(path){requests.push(path);this.width=this.height=512;queueMicrotask(()=>{loaded?.(path,GFX);this.onload();});}
   }
   let timer,now=0;
   const vars={window,GFX,document,Image,location:{search:""},navigator:{userAgent:"Mobile"},performance:{now:()=>now},
@@ -66,4 +66,28 @@ async function memory(){
   assert.equal(U.gdPack.value,pack);assert.equal(U.gdMask.value,mask);
   console.log("PASS ground tier",raw,"array bytes",dropped.length,"textures, cached return and cold rebuild");
 }
-memory().catch(e=>{console.error(e);process.exitCode=1;});
+async function switches(){
+  const a=fixture("low");
+  await a.start();a.shader(true);
+  const v=a.material.version,n=a.requests.length,up=a.tick("mid");
+  await a.tick("low");await up;
+  assert.equal(a.gd.low,true,"discard superseded upgrade");
+  assert.equal(a.material.version,v);
+  assert.equal(a.requests.length,n+6,"skip paving after cancellation");
+  assert.equal(a.U.gdArr.value,null);
+  const b=fixture("mid");
+  await b.start();b.shader(false);
+  const rev=b.material.version,down=b.tick("low");
+  await b.tick("high");await down;
+  b.shader(false);assert.equal(b.material.version,rev);
+  await b.tick("low");b.shader(true);
+  const during=(path,gfx)=>{if(path.endsWith("/paver.jpg"))gfx.tier="low";};
+  const c=fixture("low",during);
+  await c.start();await c.tick("high");c.shader(true);
+  await c.tick("mid");c.shader(false);
+  const boot=fixture("mid",(path,gfx)=>{if(path.includes("worn"))gfx.tier="low";});
+  await boot.start();boot.shader(true);assert.equal(boot.U.gdArr.value,null);
+  await boot.tick("mid");boot.shader(true);
+  console.log("PASS superseded upgrade, downgrade, paving and startup");
+}
+switches().then(memory).catch(e=>{console.error(e);process.exitCode=1;});
