@@ -46,10 +46,26 @@ const LMS=(window.Landmarks&&Landmarks.list)?Landmarks.list():[];
 const SPOTS=[];try{const S=A&&A.spots||{};for(const k in S){const v=S[k];const l=Array.isArray(v)?v:(v&&v.list)||[];for(const q of l)if(Array.isArray(q)&&typeof q[0]==="number")SPOTS.push(q);}}catch(e){}
 const PADS=(window.SportsPads&&SportsPads.pads)||[];
 function pip(x,z,P){let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;}
+// Most props are in another part of campus. Reject by axis first, keeping
+// the same radial test and strict boundary for nearby candidates.
+function distanceWithin(dx,dz,limit){
+  return Math.abs(dx)<limit&&Math.abs(dz)<limit?Math.hypot(dx,dz):Infinity;
+}
 const USED=[];// 이 파일이 이미 쓴 자리
 function clear(x,z,r=1.2,o={}){if(!inB(x,z)||bAt(x,z,o.pad==null?0.8:o.pad))return false;if(!o.road&&onRoad(x,z))return false;
-  for(const q of SPOTS)if(Math.hypot(q[0]-x,q[1]-z)<r+0.6)return false;for(const q of USED)if(Math.hypot(q[0]-x,q[1]-z)<r+q[2])return false;
-  for(const p of PADS)if(pip(x,z,p.P))return false;if(o.lm!==false)for(const m of LMS)if(Math.hypot(m.x-x,m.z-z)<(o.lm||6))return false;return true;}
+  const space=r+0.6;
+  for(const q of SPOTS)if(distanceWithin(q[0]-x,q[1]-z,space)<space)return false;
+  for(const q of USED){
+    const sep=r+q[2];
+    if(distanceWithin(q[0]-x,q[1]-z,sep)<sep)return false;
+  }
+  for(const p of PADS)if(pip(x,z,p.P))return false;
+  if(o.lm!==false){
+    const gap=o.lm||6;
+    for(const m of LMS)if(distanceWithin(m.x-x,m.z-z,gap)<gap)return false;
+  }
+  return true;
+}
 const use=(x,z,r=1)=>USED.push([x,z,r]);
 
 /* 도형 */
@@ -215,7 +231,7 @@ const MAPS=[];
   for(const p of D.poi){if(p.t!=="information"||p.n)continue;const [px,pz]=p.c;if(!inB(px,pz)||!inCampus(px,pz))continue;
     let spot=null;for(let r=0;r<=6&&!spot;r+=1.5)for(let a=0;a<6.28;a+=0.785){const x=px+Math.cos(a)*r,z=pz+Math.sin(a)*r;if(clear(x,z,1.8,{lm:3})){spot=[x,z];break;}if(r===0)break;}
     if(!spot)continue;// 안내판은 가장 가까운 길을 바라보게
-    let best=null,bd=40;for(const r of D.r){if(r.tu||!/footway|path|pedestrian|service|residential|tertiary|secondary|living/.test(r.t))continue;for(const q of r.p){const d=Math.hypot(q[0]-spot[0],q[1]-spot[1]);if(d<bd&&d>1){bd=d;best=q;}}}
+    let best=null,bd=40;for(const r of D.r){if(r.tu||!/footway|path|pedestrian|service|residential|tertiary|secondary|living/.test(r.t))continue;for(const q of r.p){const d=distanceWithin(q[0]-spot[0],q[1]-spot[1],bd);if(d<bd&&d>1){bd=d;best=q;}}}
     const ry=best?Math.atan2(best[0]-spot[0],best[1]-spot[1]):0;MAPS.push({x:spot[0],z:spot[1],ry,i:MAPS.length});use(spot[0],spot[1],2);}}
 let mapMesh=null;const MAPMAT=new T.MeshLambertMaterial({color:0xffffff});
 function drawMap(){const W=512,H=320,c=document.createElement("canvas");c.translate=false;c.width=W;c.height=H;const g=c.getContext("2d");g.fillStyle="#0e3b6b";g.fillRect(0,0,W,H);g.fillStyle="#fff";g.font=`700 22px ${FONT}`;g.textBaseline="middle";g.fillText("관악캠퍼스 안내도",14,20);g.font=`500 13px ${FONT}`;g.fillText("● 현재 위치   ■ 건물(동 번호)   ━ 길",270,20);
