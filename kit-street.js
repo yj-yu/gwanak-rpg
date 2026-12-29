@@ -19,7 +19,33 @@ let fams;Promise.all([Kit.load("street"),Kit.load("street-util")]).then(f=>{fams
 const hash=(x,z)=>{let h=(Math.round(x*7)*73856093)^(Math.round(z*7)*19349663);h=(h^(h>>>13))*1274126177;return ((h^(h>>>16))>>>0)/4294967296;};
 const H=(x,z,k)=>hash(x+k*3.1,z-k*1.7),jit=(x,z,k)=>(H(x,z,k)-.5)*2;
 const yawOf=(dx,dz)=>Math.atan2(dx,dz);// 앞(+Z)을 (dx,dz)로
-const pip=(x,z,P)=>{let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;};
+const pip=(x,z,P)=>{let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++)if(crosses(x,z,P[i],P[j]))o=!o;return o;};
+const crosses=(x,z,a,b)=>(a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0];
+// 캠퍼스 경계를 16m 폭으로 나눈다. 반직선이 만날 수 있는 변만 원래 순서로 검사한다.
+function campusTest(rings){
+  const bands=rings.map(P=>{
+    const rows=new Map();
+    for(let i=0,j=P.length-1;i<P.length;j=i++){
+      const a=P[i],b=P[j];if(a[1]===b[1])continue;
+      const top=Math.floor(Math.max(a[1],b[1])/16);
+      for(let s=Math.floor(Math.min(a[1],b[1])/16);s<=top;s++){
+        let p=rows.get(s);if(!p)rows.set(s,p=[]);
+        p.push(a,b);
+      }
+    }
+    return rows;
+  });
+  return (x,z)=>{
+    const s=Math.floor(z/16);
+    for(const rows of bands){
+      const p=rows.get(s);if(!p)continue;
+      let hit=false;
+      for(let k=0;k<p.length;k+=2)if(crosses(x,z,p[k],p[k+1]))hit=!hit;
+      if(hit)return true;
+    }
+    return false;
+  };
+}
 const near=(L,x,z,d)=>{const d2=d*d;for(const p of L)if((p[0]-x)**2+(p[1]-z)**2<d2)return true;return false;};
 // 가까운 자리만 조회한다. 한 줄을 놓는 도중에는 그 줄을 넣기 전 번호까지만 본다.
 function streetPoints(size){
@@ -58,7 +84,7 @@ function* build(G,R){
   const surf=(x,z)=>R.surfaceH(x,z),road=(x,z)=>R.vehH(x,z);
   // 비탈에서는 낮은 쪽에 맞춘다(기초가 뜨지 않게)
   const low=(x,z,r)=>Math.min(surf(x,z),surf(x+r,z),surf(x-r,z),surf(x,z+r),surf(x,z-r));
-  const CAMP=D.campus||[],inCampus=(x,z)=>CAMP.some(r=>pip(x,z,r));
+  const inCampus=campusTest(D.campus||[]);
   const PADS=(window.SportsPads?.pads||[]).filter(p=>p.P).map(p=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const q of p.P){a=Math.min(a,q[0]);b=Math.min(b,q[1]);c=Math.max(c,q[0]);d=Math.max(d,q[1]);}return {P:p.P,b:[a,b,c,d]};});
   // 다른 모듈이 일부러 비워 둔 곳: 정문 광장, 운동장, 광장 포장(landmarks 가 등과 화분을 직접 놓는다)
   const shut=(x,z)=>!!window.GatePlaza?.onPaving?.(x,z,.4)||PADS.some(p=>x>p.b[0]&&x<p.b[2]&&z>p.b[1]&&z<p.b[3]&&pip(x,z,p.P));
