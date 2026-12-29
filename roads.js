@@ -180,7 +180,21 @@ function roadMask(w,h){
     }
     return sum;
   }
-  return {cell,stamp,next,inspect,coverage,asphalt3};
+  // 식재의 반경이 두 칸보다 작으면 이웃 네 칸이나 여덟 칸만 확인한다.
+  function neighbors(x,z,diagonal){
+    const i=Math.floor(x-X0),j=Math.floor(z-Z0);
+    if(full||i<1||j<1||i+1>=w||j+1>=h||(i&15)===0||(i&15)===15||(j&15)===0||(j&15)===15)return null;
+    // Match ras(x+dx,z+dz) even on a rounded metre boundary.
+    if(Math.floor(x-1-X0)!==i-1||Math.floor(x+1-X0)!==i+1||
+       Math.floor(z-1-Z0)!==j-1||Math.floor(z+1-Z0)!==j+1)return null;
+    const id=slots[(j>>4)*cols+(i>>4)];
+    if(!id)return false;
+    const p=pages[id>>8],k=((id&255)<<8)+((j&15)<<4)+(i&15);
+    let bits=p[k-1]|p[k+1]|p[k-16]|p[k+16];
+    if(diagonal)bits|=p[k-17]|p[k-15]|p[k+15]|p[k+17];
+    return !!(bits&45);
+  }
+  return {cell,stamp,next,inspect,coverage,asphalt3,neighbors};
 }
 function stamp(ax,az,bx,bz,r,bit){const x0=Math.max(0,Math.floor(Math.min(ax,bx)-r-X0)),x1=Math.min(RW_-1,Math.ceil(Math.max(ax,bx)+r-X0)),z0=Math.max(0,Math.floor(Math.min(az,bz)-r-Z0)),z1=Math.min(RH_-1,Math.ceil(Math.max(az,bz)+r-Z0));
   const dx=bx-ax,dz=bz-az,L=dx*dx+dz*dz||1e-9,r2=r*r;
@@ -3583,6 +3597,8 @@ let installTerrain;
 /* ── 식생 마스크: 차도, 인도, 횡단보도, 주차장(래스터 1|4|8, 주차장은 1로 찍힘)과 그 둘레 pad m. 풀, 덤불, 꽃, 나무를 뿌리는 모든 코드가 이것 하나를 쓴다 ── */
 const museumCourt=window.BuildingGeometry?.artMuseum?.(G.BYDONG?.get("151")?.p);
 API.blocked=(x,z,pad)=>{if((ras(x,z)&45)||window.CommonsPad?.covers(x,z)||museumCourt?.paved(x,z)||window.KYUJANGGAK?.inForecourt?.(x,z)||window.BuildingGeometry?.libraryForecourt?.contains(x,z)||window.EastRoadDetails?.contains(x,z))return true;pad=pad||0;if(pad<=0)return false;const r=Math.ceil(pad),r2=(pad+0.5)*(pad+0.5);
+  if(r2<1)return false;
+  if(r2<4){const found=RAS.neighbors(x,z,r2>=2);if(found!==null)return found;}
   for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){if((i||j)&&i*i+j*j<=r2&&(ras(x+i,z+j)&45))return true;}return false;};
 // InstancedMesh 에서 마스크에 걸린 인스턴스를 0 크기로(그리기 호출은 그대로). 이미 0 크기인 것은 건너뜀
 API.vegCleared=0;
