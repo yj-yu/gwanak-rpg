@@ -23,3 +23,23 @@ for(const widths of [[.7],[.2,.7,.8],[1,.7],[.7,1],[.2,.8,.6,1],[.3,.6,.8],[.71,
 }
 assert.equal(calls,0,"do not compute a throwaway rail just to classify the steps");
 console.log("ok",cases,"stair depths");
+
+// Interpolated values are also the error estimates used during splitting.
+// A long straight handrail must not search ahead for every sample.
+let lookups=0;
+const mask=class extends Uint8Array{
+  constructor(n){
+    super(n);
+    return new Proxy(this,{get(a,k){lookups++;return a[k];}});
+  }
+};
+const heights=Function("Uint8Array",code+"\nreturn straight;")(mask);
+const flat=Array.from({length:120},(_,i)=>[i*.5,4+i*.25]);
+assert.deepEqual(Array.from(heights(flat,.1)),flat.map(q=>q[1]));
+assert(lookups<=flat.length*3,"repeated scans for the same endpoint: "+lookups);
+for(const [p,t,want] of [
+  [[[0,2]],.05,[2]],
+  [[[0,1],[1,2],[2,4]],.5,[1,2.5,4]],
+  [[[0,1],[1,2],[2,4]],.49,[1,2,4]],
+  [[[0,0],[1,.48],[2,1],[3,2.01],[4,3],[6,3]],.05,[0,.5,1,2,3,3]]
+])assert.deepEqual(Array.from(heights(p,t)),want);

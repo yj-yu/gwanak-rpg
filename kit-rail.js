@@ -272,8 +272,21 @@ function line(f,o,step){const S=f.steps,P=[];if(!S.length)return P;let last=-9;
   if(e1){const t=f.L+Math.min(2,Math.max(-f.L*.45,e1.m*o));while(P.length>1&&P[P.length-1][0]>t-.3)P.pop();P.push([t,e1.y]);}
   const R0=straight(P,f.deep?.17:.055),O=P.map(([t,y])=>{const p=pt(f,t,o);return [p[0],y,p[1]];});O.rail=O.map((p,i)=>[p[0],R0[i],p[2]]);return O;}
 // 들쭉날쭉한 [거리, 높이] 를 tol 안에서 가장 적은 꺾임으로 고른 높이들
-function straight(P,tol){const n=P.length,keep=new Uint8Array(n);keep[0]=keep[n-1]=1;const go=(a,b)=>{let m=0,k=-1;for(let i=a+1;i<b;i++){const e=Math.abs(P[a][1]+(P[b][1]-P[a][1])*(P[i][0]-P[a][0])/(P[b][0]-P[a][0])-P[i][1]);if(e>m){m=e;k=i;}}if(m>tol){keep[k]=1;go(a,k);go(k,b);}};go(0,n-1);
-  const y=[];let a=0;for(let i=0;i<n;i++){if(keep[i])a=i;let b=i;while(!keep[b])b++;y.push(a===b?P[i][1]:P[a][1]+(P[b][1]-P[a][1])*(P[i][0]-P[a][0])/(P[b][0]-P[a][0]));}y.keep=keep;return y;}
+function straight(P,tol){
+  // 꺾임 검사에 쓴 높이도 보관한다. 갈라지는 구간만 새 끝점으로 다시 맞춘다.
+  const y=new Array(P.length);
+  const go=(a,b)=>{
+    let m=0,k=-1;
+    y[a]=P[a][1];y[b]=P[b][1];
+    for(let i=a+1;i<b;i++){
+      y[i]=P[a][1]+(P[b][1]-P[a][1])*(P[i][0]-P[a][0])/(P[b][0]-P[a][0]);
+      const e=Math.abs(y[i]-P[i][1]);if(e>m){m=e;k=i;}
+    }
+    if(m>tol){go(a,k);go(k,b);}
+  };
+  if(P.length)go(0,P.length-1);
+  return y;
+}
 // 산길 계단인가: 학교 건물에서 70m 넘게 떨어진 곳
 const wild=(x,z)=>!G.B.some(b=>(b.dong||b.d)&&x>b.bb[0]-70&&x<b.bb[2]+70&&z>b.bb[1]-70&&z<b.bb[3]+70);
 function handrail(f,o,style){const P=clean(f,line(f,o,SPAN.hand));if(P.length<2)return;const p={age:.25,...FAR,far:240},h=.87;
