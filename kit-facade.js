@@ -67,7 +67,7 @@ function* place(b,e,J,walls){
   for(const [ox,oz,yw,y0,q] of walls||JSON.parse(e.line)){
     const yaw=yw/1e4,nx=Math.sin(yaw),nz=Math.cos(yaw),tx=nz,tz=-nx;
     // 생성기가 부품 순으로 기록한 열마다 다음 번호만 본다. 다음 조각의 옵션은 미리 풀지 않는다.
-    let si=0,ci=0,yi=0,fi=0,ki=0,ri=0,pad;
+    let si=0,ci=0,yi=0,fi=0,ki=0,ri=0,pad,gx,gz,center;
     for(let i=0;i<q.p.length;i++){
       const u=q.u[i]/100,d=q.d[i]/1000,o={yaw,wall:J.low[q.p[i]]?0:1,age:J.age[(i*7+n)%J.age.length]};
       if(q.s?.[si]===i){o.size=[q.s[si+1]/100,q.s[si+2]/100,q.s[si+3]/100];si+=4;}
@@ -85,7 +85,8 @@ function* place(b,e,J,walls){
         if(i===pad.j){y=pad.foot;o.size[1]=pad.y-y;pad=null;}
         else y=pad.y;
       }else{
-        const center=sh&&ground(X,Z);
+        // 같은 세로줄의 지면 높이는 이번 작업 조각 안에서만 재사용한다.
+        if(sh&&(X!==gx||Z!==gz)){center=ground(X,Z);gx=X;gz=Z;}
         if(sh&&y-center>.35)y+=sh;
         if(sh&&o.size&&(k==="dp-round"||k==="dp-rect"))y=drainBase(q,i,J.parts,y0,center,sh,y,o.size);
         if(k==="ac-1fan"||k==="ac-2fan"){
@@ -93,7 +94,7 @@ function* place(b,e,J,walls){
           if(pad)y=pad.y;
         }
       }
-      batch.put(k,X,y,Z,o);n++;if(n%12===0)yield;
+      batch.put(k,X,y,Z,o);n++;if(n%12===0){gx=undefined;yield;}
     }
   }
   batch.done();API.stats.placed+=n;API.stats.buildings++;
