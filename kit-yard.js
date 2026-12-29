@@ -51,15 +51,17 @@ class Lines{
   add(a,b,w,o){
     const n=max(1,Math.ceil(hypot(b[0]-a[0],b[1]-a[1])/this.c)),L={a,b,w,o};
     // A straight line can only visit the same grid cell consecutively.
-    let last;
+    let last,one;
     for(let i=0;i<=n;i++){
       const k=key(floor((a[0]+(b[0]-a[0])*i/n)/this.c),floor((a[1]+(b[1]-a[1])*i/n)/this.c));
       if(k===last)continue;
       last=k;
-      // Most cells hold only one or two segments. Avoid spare push capacity.
+      // Cells touched by this segment alone can share one row until a second arrives.
       const l=this.m.get(k);
-      if(!l)this.m.set(k,[L]);
+      if(!l)this.m.set(k,one||=[L]);
       else if(l.length===1)this.m.set(k,[l[0],L]);
+      else if(l.length===2)this.m.set(k,[l[0],l[1],L]);
+      else if(l.length===3)this.m.set(k,[l[0],l[1],l[2],L]);
       else l.push(L);
     }
   }

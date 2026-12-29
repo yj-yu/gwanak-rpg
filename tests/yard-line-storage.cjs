@@ -24,11 +24,20 @@ assert.equal(map.m.size,4);
 assert.equal(empty,0,"a single segment should not grow a row from an empty array");
 const left=map.m.get(key(-1,0)),wall=left[0];
 assert.equal(map.m.get(key(1,0))[0],wall);
+assert.equal(new Set(map.m.values()).size,1,"same lone segment was stored more than once");
 map.add([-6,3],[-4,3],1,"path");
 assert.equal(left.length,1,"the second occupant should not grow the singleton");
 assert.deepEqual(map.m.get(key(-1,0)).map(v=>v.o),["wall","path"]);
 assert.deepEqual(map.m.get(key(1,0)),[wall]);
-for(let i=0;i<5;i++)map.add([-7,4+i/2],[-2,4+i/2],1,i);
+for(let i=0;i<5;i++){
+  const prev=map.m.get(key(-1,0));
+  map.add([-7,4+i/2],[-2,4+i/2],1,i);
+  if(i<2)assert.equal(prev.length,2+i,"growing a short row in place");
+}
+assert.deepEqual(map.m.get(key(1,0)),[wall],"a neighbour must keep its own membership");
+map.add([9,2],[14,2],1,"right");
+assert.deepEqual(map.m.get(key(1,0)).map(q=>q.o),["wall","right"]);
+assert.deepEqual(map.m.get(key(0,0)),[wall]);
 assert.deepEqual(map.m.get(key(-1,0)).map(v=>v.o),["wall","path",0,1,2,3,4]);
 assert.equal(map.near(-5,2,2).o,"wall","first hit wins ties");
 assert.equal(map.near(-5,6,1).o,4);
