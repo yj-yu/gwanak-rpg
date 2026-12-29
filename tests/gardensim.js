@@ -13,7 +13,16 @@ const treeScript=[...fs.readFileSync(ROOT+'/index.html','utf8').matchAll(/<scrip
 vm.runInContext(treeScript[1],win);
 // D 를 전역 렉시컬로: garden 의 dig 가 typeof D 를 본다
 vm.runInContext('var D=null;',win);win.D=D;
-for(const f of ['nature-kit.js','garden.js','trails.js'])vm.runInContext(fs.readFileSync(ROOT+'/'+f,'utf8'),win,{filename:f});
+for(const f of ['nature-kit.js','garden.js','trails.js']){
+  let src=fs.readFileSync(ROOT+'/'+f,'utf8');
+  if(f==='trails.js'){
+    // Inspect only lengths so this harness never keeps the inputs alive.
+    src=src.replace('API.shown=()',`
+      window.trailScratch=[ends.size,!!trailDist,W.p.length,W.u.length,W.i.length,ROCKS.length];
+      API.shown=()`);
+  }
+  vm.runInContext(src,win,{filename:f});
+}
 // 높이: index.html hAt 과 같은 식(dig 뒤)
 const [X0,Z0,X1,Z1]=D.bounds,GN=D.hm.n,HV=D.hm.v,BASE=40;const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 function hAt(x,z){const u=cl((x-X0)/(X1-X0),0,1)*(GN-1),v=cl((z-Z0)/(Z1-Z0),0,1)*(GN-1);const c=Math.min(GN-2,Math.floor(u)),r=Math.min(GN-2,Math.floor(v)),fu=u-c,fv=v-r;return HV[r*GN+c]*(1-fu)*(1-fv)+HV[r*GN+c+1]*fu*(1-fv)+HV[(r+1)*GN+c]*(1-fu)*fv+HV[(r+1)*GN+c+1]*fu*fv-BASE;}
@@ -63,6 +72,9 @@ const soil=win.Trails.root.getObjectByName('trails-soil').geometry;
 const water=win.Trails.root.getObjectByName('trails-water').geometry;
 assert.ok(soil.index.count>soil.attributes.position.count);
 assert.ok(water.index.count>water.attributes.position.count);
+assert.equal(water.attributes.position.count,win.Trails.stats.waterVerts);
+assert.ok(win.Trails.stats.rocks>0&&win.Trails.paths.length>0);
+assert.deepEqual(Array.from(win.trailScratch),[0,false,0,0,0,0],"trail construction data kept by live callbacks");
 const props=scene.getObjectsByProperty('name','trails-props');
 for(const {geometry:g} of props)assert.ok(g.index.count>0&&g.attributes.position.count<g.index.count);
 assert.ok(props.length>1);

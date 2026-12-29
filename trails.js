@@ -176,7 +176,7 @@ function nearbyDistance(lines,cell,reach){
     return Math.sqrt(best);
   };
 }
-const trailDist=nearbyDistance(LINES,8,4.5);
+let trailDist=nearbyDistance(LINES,8,4.5);
 
 /* 2) 길 리본, 계단, 로프 난간 */
 const soilParts=[];
@@ -298,6 +298,7 @@ function lineOf(C,a,b){const w=findWay(a,b);return w?w.p:null;}
   if(GD&&GD.stream&&GD.stream.length>4)STREAMS.push({id:"S1",ko:"도림천 상류",pts:GD.stream,garden:true});}
 for(const s of STREAMS){const P_=s.pts;let L=0;s.S=K.resample(P_,1.4);L=s.S.length?s.S[s.S.length-1].s:0;s.len=L;
   const h0=gH(P_[0][0],P_[0][1]),h1=gH(P_[P_.length-1][0],P_[P_.length-1][1]);s.down=h0>=h1?1:-1;s.drop=+Math.abs(h0-h1).toFixed(1);}
+ends.clear(); // No more endpoint searches after the stream guides.
 const streamDist=nearbyDistance(STREAMS.map(s=>s.pts),6,2.2);
 API.streams=STREAMS.map(s=>({id:s.id,ko:s.ko,len:Math.round(s.len),drop:s.drop,start:s.pts[0].map(v=>+v.toFixed(1)),end:s.pts[s.pts.length-1].map(v=>+v.toFixed(1))}));
 
@@ -429,6 +430,8 @@ const mWater=K.streamMat(),waterGeo=surface(W.p,W.u,W.i);
 const waterNormals=new Int8Array(W.p.length);
 for(let i=1;i<waterNormals.length;i+=3)waterNormals[i]=127;
 waterGeo.setAttribute("normal",new T.BufferAttribute(waterNormals,3,true));
+const waterVerts=W.p.length/3;
+W.p.length=W.u.length=W.i.length=0; // The geometry owns typed copies now.
 // The wide reach of Dorimcheon beside the northern approach was only a
 // coloured patch on the base map. Keep its surveyed banks and let the
 // road meshes pass above the water at crossings.
@@ -516,6 +519,9 @@ for(const C of COURSES)for(const Ln of C.lines){const S=K.resample(Ln.p,3.1);for
 for(const st of STREAMS){if(st.garden)continue;for(const [i,s] of K.resample(st.pts,4).entries()){if((i&31)===0)yield;for(const sd of [-1,1]){if(rr()>0.7)continue;const o=2.6+rr()*4;const x=s.x-s.tz*o*sd,z=s.z+s.tx*o*sd;
   if(!inMap(x,z)||trailDist(x,z)<1.9||streamDist(x,z)<2.2||paved(x,z)||bld(x,z,2)||inGarden(x,z,2))continue;TREES.push({x,z,s:0.8+rr()*0.45,kind:rr()<0.3?"zelkova":"oak",r:rr()*6.28,v:rr()<0.4?1:0});}}}
 
+// The water and seasonal callbacks outlive the builder. Drop the planting
+// index once the last tree has been chosen, keeping API.paths unchanged.
+trailDist=null;
 const mLeaf=K.leafMat({flatShading:true});
 const C1=new T.Color(),tc=K.rng(99);
 const treeItems=[],rockItems=[];
@@ -535,6 +541,7 @@ for(const [i,t] of ROCKS.entries()){
   rockData.set(t.c,m+16);
   rockItems.push({x:t.x,z:t.z,shrub:t.shrub,m});
 }
+ROCKS.length=0;
 const TCAP=MOB?800:(LOW?1300:2000),RCAP=MOB?800:2000,TRAD=MOB?170:300,RRAD=MOB?130:220;
 const imT=new T.InstancedMesh(WoodlandTrees.geometry("broad",6.8,5),WoodlandTrees.material("broad"),TCAP);imT.name="trails-trees";imT.castShadow=!LOW;imT.receiveShadow=true;imT.frustumCulled=false;imT.count=0;
 const imR=new T.InstancedMesh(K.rockGeo(0),mLeaf,RCAP);imR.name="trails-rocks";imR.receiveShadow=true;imR.castShadow=false;imR.frustumCulled=false;imR.count=0;
@@ -554,8 +561,8 @@ const tick=()=>{const c=G.camera;if(!c)return;const x=c.position.x,z=c.position.
   CIT.fill(x,z);CIR.fill(x,z);};
 tick();API._tick=setInterval(tick,450);
 API.courses=COURSES.map(C=>({id:C.id,ko:C.ko,lines:C.lines.length,len:Math.round(C.chain.reduce((a,p,i)=>i?a+Math.hypot(p[0]-C.chain[i-1][0],p[1]-C.chain[i-1][1]):0,0)),miss:C.miss||0,head:C.head||null}));
-API.stats=Object.assign(API.stats,{courses:API.courses,streams:API.streams,pools:POOLS,bridges:nBridges,steps:nSteps,ropes:nRope,signs:SIGNS,stamps:STAMPAT,trees:TREES.length,rocks:ROCKS.length,
-  propsVerts,waterVerts:W.p.length/3,caps:[TCAP,RCAP],radius:[TRAD,RRAD],drawCalls:root.children.length});
+API.stats=Object.assign(API.stats,{courses:API.courses,streams:API.streams,pools:POOLS,bridges:nBridges,steps:nSteps,ropes:nRope,signs:SIGNS,stamps:STAMPAT,trees:TREES.length,rocks:rockItems.length,
+  propsVerts,waterVerts,caps:[TCAP,RCAP],radius:[TRAD,RRAD],drawCalls:root.children.length});
 API.shown=()=>({trees:CIT.st.shown,rocks:CIR.st.shown});
 }
 })();
