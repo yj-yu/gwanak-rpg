@@ -175,7 +175,7 @@ function* assemble(def,pre){
   }catch(err){dispose(r);throw err;}
   return r;
 }
-function dispose(r){if(!r)return;r.disposed=true;
+function dispose(r){if(!r)return;r.disposed=true;waitingRooms.delete(r);
   // 층을 옮길 때는 close를 거치지 않는다. 이 방을 담은 준비 기록만 놓는다.
   if(r.def?._pre?.room===r)r.def._pre=null;
   window.RoomLook?.release(r);
@@ -188,6 +188,9 @@ function dispose(r){if(!r)return;r.disposed=true;
       }m.dispose();}
     if(o.isInstancedMesh)o.dispose();
     if(o.shadow?.dispose)o.shadow.dispose();else if(o.shadow?.map)o.shadow.map.dispose();});}
+
+// 보통 입구와 임시 통로 모두 방문하거나 정리하기 전까지만 보관한다.
+const waitingRooms=new Set();
 
 // A room owns a separate rig. It never reparents the outdoor player or releases shared assets.
 function prepareActor(r){
@@ -395,10 +398,10 @@ let ears=[],hearing=0;
 function overhear(r){const P=window.THREE.EventDispatcher.prototype;
   if(!P.__rooms){P.__rooms=true;const add=P.addEventListener;P.addEventListener=function(t,f){if(hearing&&t==="dispose")ears.push([new WeakRef(this),f]);return add.call(this,t,f);};}
   for(const k of ["render","compile","initTexture"]){const f=r[k];r[k]=function(...a){hearing++;try{return f.apply(this,a);}finally{hearing--;}};}}
-function retire(wait=6000){clearTimeout(retireT);retireT=setTimeout(()=>{if(openFlag||!renderer)return;
+function retire(wait=6000){clearTimeout(retireT);retireT=setTimeout(()=>{if(openFlag||!renderer||preparingCount)return;
   // 미리 만들어 두고 들어가지 않은 방은 조금 더 기다렸다가 함께 놓는다
-  const idle=Object.values(DEFS).filter(d=>d._pre&&!d._pre.used);if(idle.length&&!late){late=true;retire(40000);return;}late=false;
-  for(const d of idle){const p=d._pre;d._pre=null;try{dispose(p.room);}catch(e){}}
+  if(waitingRooms.size&&!late){late=true;retire(40000);return;}late=false;
+  for(const r of waitingRooms)try{dispose(r);}catch(e){}
   const r=renderer,old=cv;renderer=null;camera=null;cv=old.cloneNode(false);cv.width=cv.height=1;old.replaceWith(cv);listen();try{r.dispose();r.forceContextLoss();}catch(e){}
   for(const [w,f] of ears)w.deref()?.removeEventListener("dispose",f);ears=[];},wait);}
 function ensureRenderer(){clearTimeout(retireT);if(renderer)return;const TH=window.THREE,low=LOW();
@@ -799,12 +802,17 @@ API.discard=def=>{
   if(p?.room&&!p.used&&p.room.def===def&&DEFS[def.id]!==def)dispose(p.room);
 };
 const preparing=new WeakMap();
+let preparingCount=0;
 API.prepare=async def=>{
   if(!def||def.link||!window.THREE||!window.RoomLook||def._pre&&!def._pre.used)return def;
   // 같은 입구를 거듭 눌러도 준비 중인 방은 하나만 만든다.
   const active=preparing.get(def);if(active)return active;
-  const job=prepareRoom(def);preparing.set(def,job);
-  try{return await job;}finally{preparing.delete(def);}
+  const job=prepareRoom(def);preparing.set(def,job);preparingCount++;
+  try{return await job;}finally{
+    preparing.delete(def);preparingCount--;
+    // 준비 도중 나갔거나 입장이 취소되면 마지막 요청이 끝난 뒤 다시 정리한다.
+    if(!preparingCount&&!openFlag&&renderer&&!window.RoomPreview)retire();
+  }
 };
 async function prepareRoom(def){
   overlay();ensureRenderer();const low=LOW(),pre=await window.RoomLook.prepare(def,renderer,low),steps=assemble(def,pre);
@@ -816,7 +824,7 @@ async function prepareRoom(def){
     for(const t of seen){renderer.initTexture(t);await breathe();}
     if(renderer.compileAsync)await renderer.compileAsync(r.scene,camera);
   }catch(e){console.warn("[rooms] 준비",e);}
-  def._pre=pre;return def;}
+  waitingRooms.add(r);def._pre=pre;return def;}
 function open(id){return visit(DEFS[id],null);}
 function visit(def,building){if(!def)return false;
   if(def.link){try{def.open();}catch(e){console.warn("Rooms link",e);}return true;}
@@ -825,7 +833,7 @@ function visit(def,building){if(!def)return false;
   // A failed builder must leave the existing view and campus controls intact.
   const pre=def._pre;
   if(!pre?.room||pre.used)if(def.kits?.length&&window.RoomLook){const from=ro;K.toast(L("실내를 준비하고 있어요","Preparing the room"));API.prepare(def).then(()=>{if(ro===from)visit(def,building);}).catch(e=>console.warn("[rooms] 준비",e));return true;}
-  let next;if(pre?.room&&!pre.used){pre.used=true;next=pre.room;}else next=build(def);
+  let next;if(pre?.room&&!pre.used){pre.used=true;next=pre.room;waitingRooms.delete(next);}else next=build(def);
   if(ro){T(()=>cur.onClose&&cur.onClose(true));dispose(ro);}
   else{host=building;const g=window.__g;g?.clearWalkKeys?.();if(g?.P){g.P.mt=null;g.P.route=[];if(g.joy)g.joy.on=false;}}
   releaseInput();cur=def;ro=next;viewMode=def.first?"first":"third";animT=0;

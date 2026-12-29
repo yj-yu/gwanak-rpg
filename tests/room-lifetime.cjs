@@ -12,7 +12,7 @@ const window={THREE:{},RoomLook:{
   prepare:async ()=>({}),reflect:async ()=>{},release:r=>released.push(r)
 }};
 const dispose=Function("window","API",[
-  "const DEFS=API.defs,overlay=()=>{},ensureRenderer=()=>{},LOW=()=>true,renderer={},camera={};",
+  "const DEFS=API.defs,openFlag=true,overlay=()=>{},ensureRenderer=()=>{},LOW=()=>true,renderer={},camera={};",
   "function* assemble(def){return {def,scene:{traverse(){}}};}",
   part("function dispose(r)","function prepareActor("),
   part("const breathe=","function visit(def,building)"),
