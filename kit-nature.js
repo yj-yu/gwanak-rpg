@@ -150,8 +150,10 @@ const stale=(a,b,c,d,only)=>{for(const L of layers){if(only&&L.name!==only)conti
 API.block=P=>{const q=area(P,0);if(q)stale(...q);};API.litter=P=>{const q=area(P,4);if(q)stale(...q);};// 포장(심지 않음), 나무 밑 낙엽 바닥
 const FOOT=/^(footway|path|pedestrian|steps|cycleway|track)$/,LAWN=/^(grass|garden|village_green|park|meadow|flowerbed)$/,BAD=/^(water|pitch|swimming_pool|track|stadium|parking|parking_space|construction|square|playground|sand|bare_rock|rock)$/;
 function* ground(){let n=0;const D=G.D;
+  // 같은 선분을 걸친 칸들은 두 끝점과 폭을 담은 기록 하나를 공유한다.
+  const path=(a,b,w)=>into(PH,Math.min(a[0],b[0])-w-2,Math.min(a[1],b[1])-w-2,Math.max(a[0],b[0])+w+2,Math.max(a[1],b[1])+w+2,{a,b,w});
   for(const [i,r] of D.r.entries()){if(r.tu||!r.p||!FOOT.test(r.t))continue;const p=r.displayPath||r.p,w=(window.CampusWalkways?.width(r,i)||2.2)/2;
-    for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k];into(PH,Math.min(a[0],b[0])-w-2,Math.min(a[1],b[1])-w-2,Math.max(a[0],b[0])+w+2,Math.max(a[1],b[1])+w+2,[a,b,w]);if(++n%120===0)yield;}}
+    for(let k=1;k<p.length;k++){path(p[k-1],p[k],w);if(++n%120===0)yield;}}
   // 표본 사이 실제 턱 위에서만 자리를 고른다. 먼 칸은 높이와 식생 부품을 아직 만들지 않는다.
   const strips=R.takeKerbs?.("nature")||R.kerbs?.()||[];
   for(const [kind,a] of strips)for(let i=6;i<a.length;i+=6){
@@ -168,10 +170,21 @@ function* ground(){let n=0;const D=G.D;
     if(!inMap(x,z)||R.isRoad(x,z)||R.isCrosswalk(x,z))continue;
     into(RH,x,z,x,z,[x,z,.05+top,Math.atan2(-dz,dx),h]);
   }
-  for(const r of D.hiking?.ways||[]){const p=(r.p||[]).map(q=>Array.isArray(q)?q:D.hiking.nodes[q]);for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k],w=(parseFloat(r.width)||{steps:1.6,path:1.4,track:2.7,service:4.6,footway:2.1,pedestrian:3.2,residential:5}[r.type]||1.4)/2;if(!a||!b)continue;into(PH,Math.min(a[0],b[0])-w-2,Math.min(a[1],b[1])-w-2,Math.max(a[0],b[0])+w+2,Math.max(a[1],b[1])+w+2,[a,b,w]);if(++n%120===0)yield;}}
+  const point=q=>Array.isArray(q)?q:D.hiking.nodes[q];
+  const widths={steps:1.6,path:1.4,track:2.7,service:4.6,footway:2.1,pedestrian:3.2,residential:5};
+  for(const r of D.hiking?.ways||[]){
+    const p=r.p;if(!p||p.length<2)continue;
+    const w=(parseFloat(r.width)||widths[r.type]||1.4)/2;
+    let a=point(p[0]);
+    for(let k=1;k<p.length;k++){
+      const b=point(p[k]);
+      if(a&&b){path(a,b,w);if(++n%120===0)yield;}
+      a=b;
+    }
+  }
   // 산속 물길(지도 밖)에는 심지 않고, 길과 만나는 곳에 디딤돌을 놓는다
   if(!FORD)FORD=new Group("fords");
-  for(const st of D.hiking?.streams||[]){const p=st.p||[],w=Math.min(12,Math.max(1.1,st.width||(st.name==="도림천"/*i18n-skip*/?3.5:1.8)))*.55;for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k];if(inMap(a[0],a[1]))continue;for(const [c,d,pw] of near(PH,(a[0]+b[0])/2,(a[1]+b[1])/2)||[])if(pw)ford(a,b,c,d,w);into(SH,Math.min(a[0],b[0])-w,Math.min(a[1],b[1])-w,Math.max(a[0],b[0])+w,Math.max(a[1],b[1])+w,[a,b,w]);if(++n%60===0)yield;}}
+  for(const st of D.hiking?.streams||[]){const p=st.p||[],w=Math.min(12,Math.max(1.1,st.width||(st.name==="도림천"/*i18n-skip*/?3.5:1.8)))*.55;for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k];if(inMap(a[0],a[1]))continue;for(const s of near(PH,(a[0]+b[0])/2,(a[1]+b[1])/2)||[])if(s.w)ford(a,b,s.a,s.b,w);into(SH,Math.min(a[0],b[0])-w,Math.min(a[1],b[1])-w,Math.max(a[0],b[0])+w,Math.max(a[1],b[1])+w,{a,b,w});if(++n%60===0)yield;}}
   for(const o of [G.campusTrees?.broad,G.campusTrees?.pine])if(o?.isInstancedMesh){o.updateWorldMatrix(true,false);yield* trunks(o);}
   for(const [i,b] of G.B.entries()){into(BH,b.bb[0]-4,b.bb[1]-4,b.bb[2]+4,b.bb[3]+4,[b,i]);if(++n%120===0)yield;}
   for(const a of D.a){if(BAD.test(a.t))area(a.p,0);else if(LAWN.test(a.t))area(a.p,2);if(++n%60===0)yield;}
@@ -225,8 +238,8 @@ function areaAt(x,z){
 // 0 심지 않는 곳, 1 숲, 2 잔디, 3 그 밖의 맨땅, 4 나무 밑 낙엽 바닥. pad 는 길과 보행로에서 뗄 거리
 function zone(x,z,pad){
   let l;if(inMap(x,z)){if(R.blocked(x,z,pad>.6?1:0))return 0;}else{const c=window.MountainTerrain?.landCover?.(x,z);if(c!==10&&c!==20)return 0;}
-  if(l=near(PH,x,z))for(const [a,b,w] of l)if(segd(x,z,a,b,w+pad)<w+pad)return 0;
-  if(l=near(SH,x,z))for(const [a,b,w] of l)if(segd(x,z,a,b,w+pad*.5)<w+pad*.5)return 0;
+  if(l=near(PH,x,z))for(const {a,b,w} of l)if(segd(x,z,a,b,w+pad)<w+pad)return 0;
+  if(l=near(SH,x,z))for(const {a,b,w} of l)if(segd(x,z,a,b,w+pad*.5)<w+pad*.5)return 0;
   if(wetCount&&isWet(x,z))return 0;
   const g=areaAt(x,z);if(g<0)return 0;
   if(!inMap(x,z))return 1;const F=window.Forest?.densAt;if(!F)return g||3;if(F(x,z)>.45)return 1;if(g)return g;
