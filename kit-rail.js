@@ -360,10 +360,47 @@ const SPOT=API.SPOT=[[262,250,332,312,"timber"],[-166,585,-108,668,"iron"],[86,1
 const HAVE=[[-279.8,137.5,6],[-20.9,88.5,4.5],[-103.7,715.7,4.5],[15.3,-356,4.5],[655,59,5]],have=(x,z)=>HAVE.some(h=>Math.hypot(x-h[0],z-h[1])<h[2]);// 다른 모듈이 이미 난간이나 벽을 세운 자리[x,z,반경]
 const spotAt=(x,z)=>{for(const s of SPOT)if(x>s[0]&&x<s[2]&&z>s[1]&&z<s[3])return s[4];return "";};
 const styleAt=(x,z,k)=>{const s=spotAt(x,z);return s?s:k<.45?"ssbar":k<.78?"ssbal":"bal";};
-let WALK=null;// 보행로 선분 칸: 난간이 길을 막지 않게
-function* walkways(){WALK=new Map();let n=0;for(const [i,r] of G.D.r.entries()){if(r.tu||!/^(footway|path|pedestrian|steps|cycleway|track|service|residential)$/.test(r.t))continue;const w=/service|residential/.test(r.t)?2.6:(window.CampusWalkways?.width(r,i)||2.2)/2,p=r.displayPath||r.p;
-    for(let k=1;k<p.length;k++){if(++n%80===0)yield;const a=p[k-1],b=p[k],s=[a,b,w,i];for(let x=Math.floor((Math.min(a[0],b[0])-w-2)/12);x<=(Math.max(a[0],b[0])+w+2)/12;x++)for(let z=Math.floor((Math.min(a[1],b[1])-w-2)/12);z<=(Math.max(a[1],b[1])+w+2)/12;z++){const q=x*4096+z;let l=WALK.get(q);if(!l)WALK.set(q,l=[]);l.push(s);}}}}
-const onWalk=(x,z,pad,not)=>{for(const [a,b,w,i] of WALK.get(Math.floor(x/12)*4096+Math.floor(z/12))||[]){if(i===not)continue;const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1e-9)));if(Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)<w+pad)return true;}return false;};
+// A cell only answers whether a walkway would be blocked. Keep a linked
+// list of segment offsets, with one head per cell in occupied 16 x 16 tiles.
+let WALK=null;
+function* walkways(){
+  const tiles=new Map(),segments=[],links=[];
+  WALK={tiles,segments,links};
+  let n=0;
+  for(const [i,r] of G.D.r.entries()){
+    if(r.tu||!/^(footway|path|pedestrian|steps|cycleway|track|service|residential)$/.test(r.t))continue;
+    const w=/service|residential/.test(r.t)?2.6:(window.CampusWalkways?.width(r,i)||2.2)/2,p=r.displayPath||r.p;
+    for(let k=1;k<p.length;k++){
+      if(++n%80===0)yield;
+      const a=p[k-1],b=p[k],s=segments.length;
+      segments.push(a,b,w,i);
+      const x0=Math.floor((Math.min(a[0],b[0])-w-2)/12),x1=Math.floor((Math.max(a[0],b[0])+w+2)/12);
+      const z0=Math.floor((Math.min(a[1],b[1])-w-2)/12),z1=Math.floor((Math.max(a[1],b[1])+w+2)/12);
+      for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
+        const key=(x>>4)*4096+(z>>4),cell=(x&15)*16+(z&15);
+        let tile=tiles.get(key);
+        if(!tile)tiles.set(key,tile=new Uint32Array(256));
+        // A link points just past [segment, previous head]. Zero terminates the list.
+        tile[cell]=links.push(s,tile[cell]);
+      }
+    }
+  }
+  WALK.links=new Uint32Array(links);
+}
+const onWalk=(x,z,pad,not)=>{
+  const i=Math.floor(x/12),j=Math.floor(z/12),{tiles,segments,links}=WALK;
+  const tile=tiles.get((i>>4)*4096+(j>>4));
+  if(!tile)return false;
+  for(let h=tile[(i&15)*16+(j&15)];h;h=links[h-1]){
+    const s=links[h-2];
+    if(segments[s+3]===not)continue;
+    const a=segments[s],b=segments[s+1],radius=segments[s+2]+pad;
+    const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1e-9)));
+    const ex=x-a[0]-dx*t,ez=z-a[1]-dz*t;
+    if(Math.abs(ex)<radius&&Math.abs(ez)<radius&&Math.hypot(ex,ez)<radius)return true;
+  }
+  return false;
+};
 const inLib=(x,z)=>{const L=window.LibStair;if(!L?.on)return false;if(!L.prof)return Math.hypot(x-42,z-342)<40;const [t,s]=L.ts?.(x,z)||[1e9,0];return t>L.prof.tB-14&&t<L.prof.tEnd+8&&Math.abs(s)<30;};
 const hard=(x,z)=>R.isRoad(x,z)||R.isSidewalk(x,z)||R.isCrosswalk(x,z)||!!G.buildingAt(x,z,0);
 /* 7-1 낭떠러지 옆 난간. 보도 바깥 끝(보도 줄)과 보행로 양옆에서, 1m 안팎 옆 땅이 1m 넘게 꺼진 데가 4m 넘게 이어질 때 */
