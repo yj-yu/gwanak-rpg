@@ -44,6 +44,29 @@ for(const [id,door,bins,edge] of sites){
   assert(Math.hypot(a.x-b.x,a.z-b.z)>1.5,id+" fallback needs separate space");
   assert.equal(first(id,door,100),undefined);
 }
+// Dressing adds surfaces outside the route graph. Also check the rails,
+// planters and brick path that pass nearest to the selected door nodes.
+const edges={
+  "18":[require("../dressing/src/z13.json").fences,"balr",133.9,606.8],
+  "28":[require("../dressing/src/z09.json").ground,"concrete",-77.3,500.4,true],
+  "49":[require("../dressing/src/z05.json").shrubs,"azalea",244,-170.5,true],
+  "918":[require("../dressing/src/z15.json").walks,"redbrick",628.4,156]
+};
+function dressing({dong,x,z}){
+  if(!edges[dong])return;
+  const [rows,kind,X,Z,closed]=edges[dong];
+  const row=rows.find(q=>(q.t||q.sp)===kind&&q.p[0][0]===X&&q.p[0][1]===Z);
+  assert(row,dong+" registered feature");
+  let inside=false;
+  for(let i=closed?0:1;i<row.p.length;i++){
+    const [u,v]=row.p.at(i-1),[a,b]=row.p[i],dx=a-u,dz=b-v;
+    const t=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)));
+    assert(Math.hypot(x-u-dx*t,z-v-dz*t)>.65+(row.w||0)/2,dong+" too close to "+kind);
+    if(closed&&(v>z)!==(b>z)&&x<u+dx*(z-v)/dz)inside=!inside;
+  }
+  assert(!inside,dong+" in "+kind);
+}
+for(const s of checks)dressing(s);
 // Keep normal offsets and the central library's separate entrance datum.
 const G={B:[{dong:"62",inCampus:true,door:0,c:[3,0]}],NODES:[[3,10]]};
 const [ordinary]=place(G,()=>true,{});
