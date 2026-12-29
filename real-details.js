@@ -88,6 +88,7 @@ function siteIndex(){
       cells.set(key,{x,z,m,k,next:cells.get(key)});
       if(m>widest)widest=m;
     },
+    clear(){cells.clear();widest=0;},
     near(x,z,r,type){
       const d=type?r:r+widest;
       const i1=Math.floor((x+d)/size),j1=Math.floor((z+d)/size);
@@ -549,6 +550,8 @@ let nDir=0;for(const [dg,nm] of DIRS){yield;const b=G.B.find(q=>q.dong===dg);if(
   const ry=Math.atan2(nx,nz),y=Y(p[0],p[1]);put("dirsign",P.dirsign,p[0],p[1],ry);const slot=textCell("dong"+dg,nm,{bg:C.blue,band:"#ffffff",num:dg+"동",numFg:C.blue,sub:"서울대학교 관악캠퍼스"});addFace(slot,1.14,.57,p[0],y+1.62,p[1],ry,.012,false,true);YARD.signs.push([slot,p[0],y,p[1],ry]);
   use(p[0],p[1],.9);nDir++;item("dirsign",dg+"동 "+nm+" 안내판",p[0],p[1],"kyujanggak.jpg 파란 안내판 색");}/*i18n-skip*/
 CNT["파란 건물 안내판"]=nDir;
+// The last direction sign is in place. Later tiles use the road meshes.
+PH.clear();SPOTS.clear();USED.clear();
 
 // 3-2) 경고용 점형 블록. 실제 보도 표면에서 네 모서리가 모두 지지되는 타일만 깐다.
 const tile=R?.root?cell("warning-tile",(g,w,h)=>{
