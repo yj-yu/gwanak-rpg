@@ -60,20 +60,50 @@ function matches(B,plan){
   }
   return true;
 }
-function publish(data,plan){
+// Keep the complete CPU image for first use and context restoration. A live
+// texture with the previous version needs only the rows where roofs changed.
+function uploadRows(rows){
+  const r=window.__g?.renderer,t=map.tex;
+  if(!r?.capabilities?.isWebGL2)return false;
+  const p=r.properties.get(t);
+  if(!p.__webglTexture||p.__version!==t.version)return false;
+  const gl=r.getContext();
+  if(gl.isContextLost())return false;
+  let y=rows.indexOf(1);
+  if(y<0)return true;
+  r.state.activeTexture(gl.TEXTURE0);r.state.bindTexture(gl.TEXTURE_2D,p.__webglTexture);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
+  while(y>=0){
+    const first=y;
+    while(rows[y+1]||rows[y+2])y+=rows[y+1]?1:2;
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,first,map.w,y-first+1,gl.RG,gl.HALF_FLOAT,map.data,first*map.w*2);
+    y=rows.indexOf(1,y+1);
+  }
+  return true;
+}
+function publish(data,plan,rows){
   if(!map.tex){
     const tex=map.tex=new T.DataTexture(data,map.w,map.h,T.RGFormat,T.HalfFloatType);
     tex.minFilter=tex.magFilter=T.NearestFilter;tex.generateMipmaps=false;
     U.wwBox.value.set(map.x,map.z,1/CELL,1);U.wwMap.value=tex;
   }else map.tex.image.data=data;
   map.spare=map.data;map.data=data;map.plan=plan;map.busy=false;
-  map.tex.needsUpdate=true;
+  if(!rows||!uploadRows(rows))map.tex.needsUpdate=true;
 }
 function refresh(B,plan){
   if(B.every((b,i)=>b.top===plan.roofs[i]))return;
   map.busy=true;
   const roofs=B.map(b=>b.top),data=map.spare||new Uint16Array(map.data.length);
   data.set(map.data);
+  const rows=map.rows??=new Uint8Array(map.h);
+  rows.fill(0);
+  function write(q,value){
+    const i=q*2+1;
+    if(data[i]===value)return;
+    data[i]=value;
+    rows[Math.floor(q/map.w)]=1;
+  }
   const shared=plan.overlap.entries();
   let b=0,k=0;
   function step(){
@@ -86,18 +116,18 @@ function refresh(B,plan){
       for(;k<stop;k++){
         if((++count&255)===0&&(count>=4096||performance.now()>=end)){setTimeout(step,16);return;}
         const q=map.cells[k>>12][k&4095];
-        data[q*2+1]=value;
+        if(!plan.overlap.has(q))write(q,value);
       }
     }
     // Only the first footprint and later *interior* hits can own a cell.
     for(const [q,ids] of shared){
       let winner=roofs[ids[0]];
       for(let j=1;j<ids.length;j++)if(roofs[ids[j]]>Math.fround(winner))winner=roofs[ids[j]];
-      data[q*2+1]=T.DataUtils.toHalfFloat(winner-BASE);
+      write(q,T.DataUtils.toHalfFloat(winner-BASE));
       if((++count&255)===0&&(count>=4096||performance.now()>=end)){setTimeout(step,16);return;}
     }
     plan.roofs=roofs;
-    publish(data,plan);
+    publish(data,plan,rows);
   }
   step();
 }
