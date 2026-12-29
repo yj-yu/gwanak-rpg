@@ -69,12 +69,14 @@ const sites=[
   ["310",[12,1483.9],null,[15.535,1488.806]],
   ["314",[132,1140],null,[133.93,1136.001]],
   ["331",[-116,1414.4],null,[-120.494,1410.355]],
+  ["901",[566,19.2],null,[565.09,23.546]],
   ["918",[634.4,164.8],null,[631.66,168.3]],
   ["920",[709.8,-235.9],null,[706.2,-238.5]],
   ["921",[711.9,-122.4],null,[716.205,-121.31]],
   ["924",[745.9,-162.8],null,[745.914,-159.471]],
   ["925",[686.7,-232.6],null,[689.565,-235.993]],
-  ["940",[769.4,-400.8],null,[775.411,-401.454]]
+  ["940",[769.4,-400.8],null,[775.411,-401.454]],
+  ["943",[805.3,-476],null,[802.353,-472.678]]
 ];
 function first(id,point,skip=0){
   const b=campus.b.find(row=>row.d===id);
@@ -93,7 +95,7 @@ function facadeDistance(site,id){
   }
   return nearest;
 }
-const adjacent={"53":"52","80-1":"71","150":"98","921":"922"};
+const adjacent={"53":"52","80-1":"71","150":"98","901":"902","921":"922","943":"940"};
 const checks=[];
 for(const [id,door,bins,edge] of sites){
   const a=first(id,door),b=first(id,door,1);
@@ -217,9 +219,11 @@ async function map(low){
   let samples=0,lo=Infinity,hi=-Infinity;
   for(const {x,z,ry,dong} of checks){
     const c=Math.cos(ry),s=Math.sin(ry),base=R.surfaceH(x,z)-.04;
-    const local=paving.filter(([,b])=>x>=b.min.x-.6&&x<=b.max.x+.6&&
-      z>=b.min.z-.6&&z<=b.max.z+.6).map(([o])=>o);
-    for(let u=-.5;u<=.5;u+=.125)for(let v=-.25;v<=.25;v+=.125){
+    // Include 25 cm around both edges at the two narrow roadside entrances.
+    const pad=(dong==="901"||dong==="943") ? .25 : 0,reach=Math.hypot(.5+pad,.25+pad)+.01;
+    const local=paving.filter(([,b])=>x>=b.min.x-reach&&x<=b.max.x+reach&&
+      z>=b.min.z-reach&&z<=b.max.z+reach).map(([o])=>o);
+    for(let u=-.5-pad;u<=.5+pad;u+=.125)for(let v=-.25-pad;v<=.25+pad;v+=.125){
       const X=x+c*u+s*v,Z=z-s*u+c*v,gap=base-R.surfaceH(X,Z);
       ray.ray.origin.set(X,base+1,Z);
       if(dong==="75-1"){
