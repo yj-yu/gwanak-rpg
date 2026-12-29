@@ -219,8 +219,8 @@ async function map(low){
   let samples=0,lo=Infinity,hi=-Infinity;
   for(const {x,z,ry,dong} of checks){
     const c=Math.cos(ry),s=Math.sin(ry),base=R.surfaceH(x,z)-.04;
-    // Include 25 cm around both edges at the two narrow roadside entrances.
-    const pad=(dong==="901"||dong==="943") ? .25 : 0,reach=Math.hypot(.5+pad,.25+pad)+.01;
+    // Include 25 cm around the plinth near traffic and the library stairs.
+    const pad=(dong==="62-1"||dong==="901"||dong==="943") ? .25 : 0,reach=Math.hypot(.5+pad,.25+pad)+.01;
     const local=paving.filter(([,b])=>x>=b.min.x-reach&&x<=b.max.x+reach&&
       z>=b.min.z-reach&&z<=b.max.z+reach).map(([o])=>o);
     for(let u=-.5-pad;u<=.5+pad;u+=.125)for(let v=-.25-pad;v<=.25+pad;v+=.125){
@@ -248,6 +248,24 @@ async function map(low){
       hillside++;
     }
   }
+  // The library also supplies stair heights that can be below the lawn.
+  // Test both the early surface above and the fully mounted entrance here.
+  w._run("facade-opening.js");
+  w._run("central-library.js");
+  const lib=w.CentralLib;
+  assert(lib.ready&&!lib.error&&lib.walkTop(90.159,382.518)!=null,"portal stairs");
+  let stairs=0;
+  for(const {x,z,ry} of checks.filter(s=>s.dong==="62-1")){
+    const c=Math.cos(ry),s=Math.sin(ry),base=R.surfaceH(x,z)-.04;
+    for(let u=-.75;u<=.75;u+=.125)for(let v=-.5;v<=.5;v+=.125){
+      const X=x+c*u+s*v,Z=z-s*u+c*v;
+      assert(lib.walkTop(X,Z)==null,"62-1 overlaps a library stair or landing");
+      assert(Math.abs(base-R.groundHeight(X,Z))<=.08,"62-1 below the lawn");
+      stairs++;
+    }
+  }
+  assert.equal(stairs,234);
+  console.log("PASS portal",stairs);
   console.log("PASS hillside",hillside);
   console.log("PASS",low?"low":"high",samples,"points",lo,hi);
 }
