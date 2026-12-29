@@ -120,40 +120,42 @@ const LAYERS=[];
 function layer(name,geo,mat,o){const L={name,geo,mat,far:o.far||260,shadow:!!o.shadow,items:[],mesh:null,colors:!!o.colors,keep:!!o.keep,near:o.near||0,farGeo:o.farGeo||null,farMat:o.farMat||null};LAYERS.push(L);API.layers[name]=L;return L;}
 const _M=new T.Matrix4(),_Q=new T.Quaternion(),_V=new T.Vector3(),_S=new T.Vector3(),_E=new T.Euler(),UP=new T.Vector3(0,1,0);
 function add(L,x,y,z,ry,s,c,sy){_Q.setFromAxisAngle(UP,ry||0);_S.set(s||1,sy||s||1,s||1);_M.compose(_V.set(x,y,z),_Q,_S);L.items.push({x,z,e:_M.elements.slice(),c:c==null?null:c});}
-// Upload the visible subset on first publication as well as after camera movement.
+// 배치가 끝난 뒤에는 각 물체의 행렬과 색은 고정이고, 보이는 거리와 taken만 바뀐다.
+// 0은 범위 밖, 1은 가까운 모양, 2는 먼 모양이다. 각 목록은 바뀐 첫 자리부터 쓴다.
 function compactLayer(L,camera){
-  const im=L.mesh,matrices=im.instanceMatrix.array,colors=im.instanceColor?.array,reach=L.farMesh?L.near:L.far,far2=reach*reach;
-  if(L.farMesh)compactFar(L,camera);
-  let n=0;
-  for(const it of L.items){
-    if(it.taken)continue;
-    if(camera&&!L.keep){
-      const dx=it.x-camera.position.x,dz=it.z-camera.position.z;
-      if(dx*dx+dz*dz>far2)continue;
+  const im=L.mesh,far=L.farMesh,reach=far?L.near:L.far,near2=reach*reach,far2=L.far*L.far;
+  const shown=L.shown??=new Uint8Array(L.items.length);
+  let n=0,m=0,dirty=0,mat,colors,farMat,farColors;
+  for(let i=0;i<L.items.length;i++){
+    const it=L.items[i];let next=0;
+    if(!it.taken){
+      if(!camera||L.keep)next=1;
+      else{
+        const dx=it.x-camera.position.x,dz=it.z-camera.position.z,d=dx*dx+dz*dz;
+        next=d<=near2?1:far&&d<=far2?2:0;
+      }
     }
-    matrices.set(it.e,n*16);
-    if(colors){col.set(it.c==null?0xffffff:it.c);col.toArray(colors,n*3);}
-    n++;
+    if(shown[i]!==next){dirty|=shown[i]|next;shown[i]=next;}
+    if(!next)continue;
+    const k=next===1?n++:m++;
+    if(!(dirty&next))continue;
+    const target=next===1?(mat??=im.instanceMatrix.array):(farMat??=far.instanceMatrix.array);
+    target.set(it.e,k*16);
+    if(L.colors){
+      const c=next===1?(colors??=im.instanceColor.array):(farColors??=far.instanceColor.array);
+      col.set(it.c==null?0xffffff:it.c);col.toArray(c,k*3);
+    }
   }
-  im.count=n;im.visible=n>0;im.instanceMatrix.needsUpdate=true;
-  if(colors)im.instanceColor.needsUpdate=true;
-  im.boundingSphere=null;
+  publish(im,n,mat);
+  if(far)publish(far,m,farMat);
 }
-// 가까운 것은 이음새까지 있는 모양, 먼 것은 같은 치수의 싼 모양으로 나눠 담는다.
-function compactFar(L,camera){
-  const im=L.farMesh,m=im.instanceMatrix.array,colors=im.instanceColor?.array,near2=L.near*L.near,far2=L.far*L.far;
-  let n=0;
-  if(camera)for(const it of L.items){
-    if(it.taken)continue;
-    const dx=it.x-camera.position.x,dz=it.z-camera.position.z,d=dx*dx+dz*dz;
-    if(d<=near2||d>far2)continue;
-    m.set(it.e,n*16);
-    if(colors){col.set(it.c==null?0xffffff:it.c);col.toArray(colors,n*3);}
-    n++;
+function publish(im,n,written){
+  if(written||im.count!==n)im.boundingSphere=null;
+  im.count=n;im.visible=n>0;
+  if(written){
+    im.instanceMatrix.needsUpdate=true;
+    if(im.instanceColor)im.instanceColor.needsUpdate=true;
   }
-  im.count=n;im.visible=n>0;im.instanceMatrix.needsUpdate=true;
-  if(colors)im.instanceColor.needsUpdate=true;
-  im.boundingSphere=null;
 }
 function mountLayer(root,L,camera){
   if(!L.items.length)return;
