@@ -43,6 +43,10 @@ function boot(){G=window.__g;T=window.THREE;if(!G||!T||!G.NAMED||!G.P||!G.P.obj)
   // 건물 이름: 상한 + 다른 건물 뒤면 가림
   for(const b of G.NAMED){const s=b.labelS;if(!s)continue;attach(s,false);if(s.material){s.material.depthTest=true;}}
   for(const s of G.STOPS||[])if(s.label)attach(s.label,false);
+  // 랜드마크가 먼저 완성되면 makeLabel을 감싸기 전에 만든 글씨판만 빠진다.
+  for(const root of G.scene?.children||[])if(root.name==="landmarks"){
+    for(const s of root.children)if(s.userData.informationLabel)attach(s,false);
+  }
   // 모듈들이 만드는 글씨판(G.makeLabel)
   if(G.makeLabel&&!G.makeLabel.plWrap){const mk=G.makeLabel;const w=function(){return attach(mk.apply(this,arguments),false);};w.plWrap=1;G.makeLabel=w;}
   // 내 이름표(역할, 칭호가 바뀌면 새로 만들어짐) — 가끔 훑기
