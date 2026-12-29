@@ -39,4 +39,33 @@ for(const [shell,glass] of [[3,0],[6000,60],[65532,3],[65535,3]]){
   assert(color.isFloat16BufferAttribute&&color.getZ(all-1)>1.23);
   assert(normal.normalized&&uv.normalized);
 }
+// The biggest window job at Gwanak has more than 32,000 vertices. Feed the
+// production accumulator with a fractional secondary UV and a bright tint.
+const begin=source.lastIndexOf("/*",source.indexOf("let NID=0;"));
+const {Acc,vtx}=new Function("FacadeOpening",
+  source.slice(begin,source.indexOf("function tri(A,"))+"return {Acc,vtx};")(w.FacadeOpening);
+function packed(n,z){
+  const a=Acc();
+  for(const k of ["p","n","u","u1","c","indices"])
+    assert(!Array.isArray(a[k])&&a[k].move,k+" cannot retain a growing number array");
+  for(let i=0;i<n;i++){
+    vtx(a,[i%8,Math.floor(i/8),z,.6,-.8,0,.125,.84,1743.345,.15,.67,.19,1.24]);
+    a.indices.push(i);
+  }
+  return a;
+}
+function finish(a){
+  const it=pack(a);let next;
+  do{next=it.next();}while(!next.done);
+  return next.value;
+}
+for(const n of [3,32937,65535]){
+  const a=build(n,1),b=packed(n,1);
+  a.flat=build(6,2);b.flat=packed(6,2);
+  const normal=finish(a),compact=finish(b);
+  assert.deepEqual(normal.index.array,compact.index.array);
+  for(const [key,attribute] of Object.entries(normal.attributes))
+    assert.deepEqual(attribute.array,compact.attributes[key].array,key);
+  assert.deepEqual(normal.boundingSphere,compact.boundingSphere);
+}
 console.log("PASS: science windows, night UVs, packed colors, sliced conversion and 16/32-bit indices");

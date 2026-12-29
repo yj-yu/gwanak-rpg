@@ -290,7 +290,9 @@ function nightMask(){const CW=24,[c,g]=cv(CW*NT,CW);g.fillStyle="#000";g.fillRec
   const tx=texOf(c,true,true);tx.channel=1;tx.anisotropy=1;return tx;}
 
 /* ───────── 지오메트리 누적기(위치, 법선, uv, uv1, 색) ───────── */
-function Acc(){return {p:[],n:[],u:[],u1:[],c:[],indices:[]};}
+// Each shell and its close-up windows are consumed independently. Keep the
+// per-bay secondary UV at full precision without a second full-size copy.
+const Acc=FacadeOpening.atlasBuilder({reuse:false});
 let NID=0;
 function vtx(A,v){A.p.push(v[0],v[1],v[2]);A.n.push(v[3],v[4],v[5]);A.u.push(v[6],v[7]);A.u1.push(v[8],v[9]);A.c.push(v[10],v[11],v[12]);}
 function tri(A,a,b,c){
