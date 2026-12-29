@@ -4,7 +4,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const T=require("../three.min.js");
 const code=fs.readFileSync(require.resolve("../static-batch.js"),"utf8");
-function upload(src,sets,step,mem,math=Math){
+function upload(src,sets,step,mem,math=Math,inspect){
   const take=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i,a);return src.slice(i,j);};
   const window={__isMobile:true,MemDiet:mem},original=new WeakSet(),seen=new WeakSet();
   const digest=require("node:crypto").createHash("sha256");
@@ -39,6 +39,7 @@ function upload(src,sets,step,mem,math=Math){
       it.r.parts.push(it);group.items.push(it);
     }
     for(const unused of group.build()){yields++;step?.();}
+    inspect?.(group);
     const id=group.geo.attributes.sbItem;
     for(const dest of group.bufs){
       if(dest!==id?.buffer){digest.update(dest.data);continue;}
@@ -78,6 +79,50 @@ function shape(n,width,packed){
   g.setAttribute("extra",new T.Uint8BufferAttribute(Uint8Array.from(c,v=>v*251),3,true));
   g.setIndex(new T.BufferAttribute((n>65535?Uint32Array:Uint16Array).from({length:n},(_,i)=>n-i-1),1));
   return g;
+}
+// Bounds from different objects must not overwrite each other when building
+// pauses, or when a now-hidden item leaves a hole in the original draw order.
+{
+  const mem={peek:a=>a.array,readBuf:(b,at,n,K)=>new K(b.data.buffer,at,n)};
+  const decode=Function("window",code.slice(code.indexOf("function fetch(it,"),code.indexOf("let inverse="))+";return fetch;")({MemDiet:mem});
+  const place=Function("upright","return ({"+code.slice(code.indexOf("  place(it,n){"),code.indexOf("  pick(cam,L,"))+"}).place;")(()=>true);
+  const parts=[shape(51,.22,true),shape(4098,.11,false),shape(15006,.14,true)];
+  for(const [i,g] of parts.entries()){
+    for(const attr of ["normal","uv","color","extra"])g.deleteAttribute(attr);
+    const pos=g.attributes.position;
+    for(let j=0;j<pos.count;j++)pos.setXYZ(j,pos.getX(j)-.1234-i*63.2,i-6.05,pos.getZ(j)*.0278+i);
+  }
+  upload(code,[parts],null,mem,Math,group=>{
+    const bytes=new Uint16Array(group.out.position.b.data.buffer);
+    group.data=new Float32Array(32*parts.length);
+    const last=group.items.at(-1);
+    for(const [n,it] of group.items.entries()){
+      it.g=group;it.r.m=new T.Matrix4();
+      place.call(group,it,n);
+      const data=it.r.g.attributes.position.array;
+      const restore=decode(it,"position",3,Float32Array);
+      for(let c=0;c<3;c++){
+        let lo=Infinity,hi=-Infinity;
+        for(let j=c;j<data.length;j+=3){lo=Math.min(lo,data[j]);hi=Math.max(hi,data[j]);}
+        const scale=Math.max((hi-lo)/65535,1e-9);
+        assert.equal(group.data[32*n+24+c],Math.fround(scale));
+        assert.equal(group.data[32*n+28+c],Math.fround(lo));
+        for(let j=0;j<it.nv;j++){
+          const v=typeof it.map==="number"?it.map+j:it.map[j];
+          const word=Math.round((data[3*v+c]-lo)/scale);
+          assert.equal(bytes[4*(it.vb+j)+c],word);
+          assert.equal(restore[3*j+c],Math.fround(word*scale+lo));
+        }
+      }
+    }
+    const expected=decode(last,"position",3,Float32Array);
+    group.items.shift();
+    assert.deepEqual(decode(last,"position",3,Float32Array),expected);
+    assert(group.ranges instanceof Float64Array,"one bounds buffer per packed group");
+    assert.equal(group.ranges.length,6*parts.length);
+    assert(group.items.every(it=>!Array.isArray(it.q)));
+  });
+  upload(code,[[shape(24,75,false)]],null,null,Math,group=>assert(!group.ranges));
 }
 // Check both sides of the last byte ID and a nonzero ID across upload slices.
 {

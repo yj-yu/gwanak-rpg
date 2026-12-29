@@ -220,19 +220,30 @@ class Group{
     gl.bindBuffer(COPY,ib);gl.bufferData(COPY,ni*ISZ,gl.STATIC_DRAW);bufs.push(ib);
     const ia=new T.GLBufferAttribute(ib,IT,1,ISZ,ni);ia.array={constructor:Object};geo.index=ia;geo.setDrawRange(0,0);geo.boundingSphere=new T.Sphere(new T.Vector3(),1e6);geo.boundingBox=new T.Box3();this.bufs=bufs;this.out=out;this.ib=ib;yield;
     let sent=0;const push=(b,at,data)=>{gl.bindBuffer(COPY,b);gl.bufferSubData(COPY,at,data);sent+=data.byteLength;};
+    // Keep full precision for CPU readback. Rows stay fixed when pruning
+    // a hidden item later changes its neighbours' indices in this.items.
+    // Each row starts with XYZ minima, then stores the three decode scales.
+    const ranges=this.ranges=out.position.q==="p"?new Float64Array(6*this.items.length):null;
     upload:for(let n=0;n<this.items.length;n++){
       const it=this.items[n],g=it.r.g,from=it.from||0,use=it.use,N=it.nv;
       if(!valid(it))continue;
       for(const k of this.names){
         const a=g.attributes[k],z=a.itemSize,src=batchView(a),o=out[k];let sq=null;
         // Check the frame budget during the range pass as well as the upload.
-        if(o.q==="p"){const lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];
+        if(o.q==="p"){
+          const q=it.range=6*n;
+          for(let c=0;c<3;c++){ranges[q+c]=Infinity;ranges[q+c+3]=-Infinity;}
           for(let v=0;v<N;v++){
             const s=(use?use[v]:from+v)*3;
-            for(let c=0;c<3;c++){const x=src[s+c];if(x<lo[c])lo[c]=x;if(x>hi[c])hi[c]=x;}
+            for(let c=0;c<3;c++){const x=src[s+c],i=q+c;if(x<ranges[i])ranges[i]=x;if(x>ranges[i+3])ranges[i+3]=x;}
             if((v&4095)===4095&&performance.now()>API._until){yield;if(!valid(it))continue upload;}
           }
-          it.q=lo.map((x,c)=>x<=hi[c]?[Math.max((hi[c]-x)/65535,1e-9),x]:[1e-9,0]);}
+          for(let c=0;c<3;c++){
+            const i=q+c,lo=ranges[i],hi=ranges[i+3];
+            if(lo<=hi)ranges[i+3]=Math.max((hi-lo)/65535,1e-9);
+            else{ranges[i]=0;ranges[i+3]=1e-9;}
+          }
+        }
         else if(o.q==="c"){
           // 양수인 반정밀도는 부호 없는 비트 순서가 값의 순서와 같다. 1과 10000은 정확히 표현된다.
           const f=src instanceof Float32Array,cap=f?1e4:half(1e4);let m=f?1:half(1);
@@ -262,7 +273,10 @@ class Group{
               d[v]=w;
             }
           }
-          else if(o.q==="p"){d=uploadView(Uint16Array,m*4);const [[ax,bx],[ay,by],[az,bz]]=it.q;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;d[v*4]=Math.round((src[s]-bx)/ax);d[v*4+1]=Math.round((src[s+1]-by)/ay);d[v*4+2]=Math.round((src[s+2]-bz)/az);d[v*4+3]=n;}}
+          else if(o.q==="p"){
+            d=uploadView(Uint16Array,m*4);
+            const q=it.range,bx=ranges[q],by=ranges[q+1],bz=ranges[q+2],ax=ranges[q+3],ay=ranges[q+4],az=ranges[q+5];
+            for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;d[v*4]=Math.round((src[s]-bx)/ax);d[v*4+1]=Math.round((src[s+1]-by)/ay);d[v*4+2]=Math.round((src[s+2]-bz)/az);d[v*4+3]=n;}}
           else if(o.q==="tu"&&src instanceof Float32Array||o.q==="tf"&&src instanceof Uint16Array){const up=o.q==="tu",w=up?65535:1/65535;d=uploadView(up?Uint16Array:Float32Array,m*2);for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*2;for(let c=0;c<2;c++)d[v*2+c]=up?Math.round(src[s+c]*w):src[s+c]*w;}}
           else if(!use)d=src.subarray((from+v0)*z,(from+v1)*z);
           else{d=uploadView(src.constructor,m*z);for(let v=0;v<m;v++){const s=use[v0+v]*z;for(let c=0;c<z;c++)d[v*z+c]=src[s+c];}}
@@ -302,7 +316,8 @@ class Group{
     const e=it.r.m.elements,D=this.data,a=n*32;D[a]=e[0];D[a+1]=e[4];D[a+2]=e[8];D[a+3]=e[12];D[a+4]=e[1];D[a+5]=e[5];D[a+6]=e[9];D[a+7]=e[13];D[a+8]=e[2];D[a+9]=e[6];D[a+10]=e[10];D[a+11]=e[14];
     if(upright(e)){for(let c=0;c<3;c++)for(let r=0;r<3;r++)D[a+12+c*4+r]=e[c*4+r];}
     else{_n.getNormalMatrix(it.r.m);const q=_n.elements;for(let c=0;c<3;c++)for(let r=0;r<3;r++)D[a+12+c*4+r]=q[c*3+r];}
-    for(let c=0;c<3;c++){D[a+24+c]=it.q?it.q[c][0]:1;D[a+28+c]=it.q?it.q[c][1]:0;}D[a+27]=it.cs||1;
+    const q=it.range,R=this.ranges;
+    for(let c=0;c<3;c++){D[a+24+c]=q==null?1:R[q+c+3];D[a+28+c]=q==null?0:R[q+c];}D[a+27]=it.cs||1;
   }
   /* 보이는 물체만 골라 그리기 목록을 만든다 */
   pick(cam,L,shadow){
@@ -395,7 +410,8 @@ function adopt(r){
 function fetch(it,k,z,K){const o=it.g.out[k],D=window.MemDiet,n=it.nv,at=it.vb*o.stride,F=K===Float32Array;
   if(o.q==="n"){const s=D.readBuf(o.b,at,n*4,Int8Array),d=new K(n*3);for(let i=0;i<n;i++)for(let c=0;c<3;c++)d[i*3+c]=F?s[i*4+c]/127:s[i*4+c];return d;}
   if(o.q==="c"){const s=D.readBuf(o.b,at,n,Uint32Array),d=new K(n*3),H=F?x=>x:T.DataUtils.toHalfFloat;for(let i=0;i<n;i++)for(let c=0;c<3;c++){const x=(s[i]>>>(c*10)&1023)/1023;d[i*3+c]=H(x*x*it.cs);}return d;}
-  if(o.q==="p"){const s=D.readBuf(o.b,at,n*4,Uint16Array),d=new K(n*3);for(let i=0;i<n;i++)for(let c=0;c<3;c++)d[i*3+c]=s[i*4+c]*it.q[c][0]+it.q[c][1];return d;}
+  if(o.q==="p"){const s=D.readBuf(o.b,at,n*4,Uint16Array),d=new K(n*3),q=it.range,R=it.g.ranges;
+    for(let i=0;i<n;i++)for(let c=0;c<3;c++)d[i*3+c]=s[i*4+c]*R[q+c+3]+R[q+c];return d;}
   if(o.q==="tu"&&F||o.q==="tf"&&!F){const s=D.readBuf(o.b,at,n*2,F?Uint16Array:Float32Array),d=new K(n*2);for(let i=0;i<d.length;i++)d[i]=F?s[i]/65535:Math.round(s[i]*65535);return d;}
   return D.readBuf(o.b,at,n*z,K);}
 // 옮긴 차례: 이어진 토막이면 시작 번호만, 아니면 번호표
