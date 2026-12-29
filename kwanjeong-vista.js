@@ -62,11 +62,17 @@ void main(){
   c=mix(c,haze(),rain*(.08+.60*far)+dusk*.10*far);
   gl_FragColor=vec4(c,D.a*on);
 }`;
-async function picture(T,file,low){
+async function picture(T,file,low,active){
   const r=await fetch(new URL("tex/view/"+file+".webp",SRC).href+ver);if(!r.ok)throw Error(file);
-  const b=await r.blob(),opt={premultiplyAlpha:"none",colorSpaceConversion:"none"};let im=await createImageBitmap(b,opt);
-  if(low&&im.width>2048){const w=2048,h=Math.round(im.height*2048/im.width);im.close?.();im=await createImageBitmap(b,{...opt,resizeWidth:w,resizeHeight:h,resizeQuality:"high"});}
-  const t=new T.Texture(im);t.flipY=false;t.generateMipmaps=false;t.minFilter=t.magFilter=T.LinearFilter;t.wrapS=T.RepeatWrapping;t.needsUpdate=true;return t;
+  if(!active())return;
+  const b=await r.blob(),opt={premultiplyAlpha:"none",colorSpaceConversion:"none"};
+  const hint=low&&await window.RoomLook?.resizeHint?.(b,2048,"high");
+  if(!active())return;
+  let im=await createImageBitmap(b,hint?{...opt,...hint}:opt);
+  if(low&&!hint&&im.width>2048&&active()){const w=2048,h=Math.round(im.height*2048/im.width);im.close?.();im=await createImageBitmap(b,{...opt,resizeWidth:w,resizeHeight:h,resizeQuality:"high"});}
+  const t=new T.Texture(im);t.flipY=false;t.generateMipmaps=false;t.minFilter=t.magFilter=T.LinearFilter;t.wrapS=T.RepeatWrapping;t.needsUpdate=true;
+  t.addEventListener("dispose",function close(){t.removeEventListener("dispose",close);im.close?.();});
+  return t;
 }
 window.RoomView=function(c,light,name){
   const V=VIEWS[name];if(!V)return;const {TH:T,scene,low}=c;
@@ -87,11 +93,21 @@ window.RoomView=function(c,light,name){
   const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(pos,3));geo.setAttribute("rel",new T.Float32BufferAttribute(rel,3));geo.setIndex(ix);
   const U={dayPic:{value:blank},nightPic:{value:blank},on:{value:0},lift:{value:V.lift||0},box:{value:new T.Vector4(V.u[0],V.u[1],V.el[0],V.el[1])}};
   const land=add(geo,"attribute vec3 rel;varying vec3 p;void main(){p=rel;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}",LAND,U,-10,{transparent:true,depthWrite:false});land.blank=blank;
-  let gone=false,ready=false;land.addEventListener("dispose",()=>{gone=true;});
-  Promise.all([picture(T,(V.pic||name)+"-day",low),picture(T,(V.pic||name)+"-night",low)]).then(([a,b])=>{
-    if(gone){a.dispose();b.dispose();a.image.close?.();b.image.close?.();return;}
+  let gone=false,ready=false;
+  // 두 장을 다 받기 전에 나가거나 한 장만 실패해도 먼저 받은 그림을 놓는다.
+  const waiting=[];
+  function stop(){gone=true;for(const t of waiting)t.dispose();waiting.length=0;}
+  land.addEventListener("dispose",stop);
+  async function load(which){
+    const t=await picture(T,(V.pic||name)+which,low,()=>!gone);
+    if(gone){t?.dispose();return;}
+    waiting.push(t);return t;
+  }
+  Promise.all([load("-day"),load("-night")]).then(([a,b])=>{
+    if(gone)return;
+    waiting.length=0;
     U.dayPic.value=land.dayPic=a;U.nightPic.value=land.nightPic=b;ready=true;
-  }).catch(e=>console.warn("[rooms] 창밖",e));
+  }).catch(e=>{stop();console.warn("[rooms] 창밖",e);});
   const phi=37.46*rad,dec=6*rad;
   function update(t,dt){
     common.weather.value.set(light.day,light.dusk,light.rain);common.clock.value=t||0;
