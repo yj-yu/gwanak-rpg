@@ -206,20 +206,24 @@ function* build(G,R){
       const e={gully,x,z,area,yaw:yawOf(xv,zv),w:Math.hypot(xu,zu)*.25};found.push(e);(cell.get(k)||cell.set(k,[]).get(k)).push(e);
     }
     g.index.needsUpdate=true;cnt("decalTris",cut);
-    // Six metre-wide rims straddle a seam or an asphalt edge. Match the
-    // source centre to 1 cm so other road layouts keep their own decals.
+    // Keep rigid rims off seams. Require a matching type and source centre
+    // within 1 cm so other road layouts keep their own markings.
     const seats=new Map([
       [-1037,[-1037,-324.7,0.5,-0.5]],
       [-997,[-996.63,-1105.76,0.15,-0.45]],
       [-1106,[-1105.64,-522.44,-0.1,0]],
       [311,[310.85,-347.48,0.45,0.05]],
       [972,[971.92,-636.92,0.6,0.1]],
-      [-626,[-625.97,-892.31,-0.4,-0.3]]
+      [-626,[-625.97,-892.31,-0.4,-0.3]],
+      // Rectangular drains move along their kerb.
+      [166,[166.31,-1179.82,-.06,.44,true]],
+      [-111,[-111.10,155.64,.70,-.69,true]],
+      [736,[735.58,-629.91,.84,-.37,true]]
     ]);
     let n=0;for(const e of found){
       if(n++%24===0)yield;
-      const s=!e.gully&&seats.get(Math.round(e.x));
-      if(s&&Math.abs(e.x-s[0])<.01&&Math.abs(e.z-s[1])<.01){e.x+=s[2];e.z+=s[3];}
+      const s=seats.get(Math.round(e.x));
+      if(s&&e.gully===!!s[4]&&Math.abs(e.x-s[0])<.01&&Math.abs(e.z-s[1])<.01){e.x+=s[2];e.z+=s[3];}
       if(G.buildingAt(e.x,e.z,0))continue;
       if(e.gully)flush("gully",e.x,e.z,e.yaw,.20*e.w/.42,.40*e.w/.42,"gutter",{s:e.w/.42});
       else{holes.add(e.x,e.z);flush("manhole-round",e.x,e.z,e.yaw,.36,.36,"road");}
