@@ -64,11 +64,38 @@ function boot(){G=window.__g;T=window.THREE;if(!G||!T||!G.NAMED||!G.P||!G.P.obj)
 const MQ=matchMedia("(max-width:760px)");let docked=false;
 function dock(){try{const hud=document.getElementById("hud"),chip=document.getElementById("bal-chip"),lt=document.getElementById("langToggle");
   const R=window.__rpg,on=MQ.matches&&R&&R.started&&hud&&hud.getClientRects().length>0;
-  if(!on){if(docked){docked=false;if(chip)chip.style.cssText="";if(lt){lt.style.left=lt.style.top="";lt.style.right="10px";lt.style.bottom="10px";lt.style.padding="7px 12px";lt.textContent=lt.dataset.plTxt||lt.textContent;}}return;}
+  if(!on){
+    if(!docked)return;
+    docked=false;
+    if(chip){const s=chip.style;s.top=s.left=s.right=s.bottom=s.maxWidth="";}
+    if(lt){
+      lt.style.left=lt.style.top="";lt.style.right="10px";lt.style.bottom="10px";lt.style.padding="7px 12px";
+      if(!lt.disabled&&lt.dataset.plTxt)lt.textContent=lt.dataset.plTxt;
+    }
+    return;
+  }
   docked=true;const y=Math.round(hud.getBoundingClientRect().bottom)+6;let y2=y;
-  if(chip&&!chip.hidden&&chip.getClientRects().length>0){chip.style.cssText="top:"+y+"px;left:10px;right:auto;bottom:auto;max-width:140px";y2=y+chip.offsetHeight+6;}
-  if(lt){if(!lt.dataset.plTxt)lt.dataset.plTxt=lt.textContent;const en=document.documentElement.lang==="en";
-    lt.textContent=en?"한":"EN";lt.style.right="auto";lt.style.bottom="auto";lt.style.left="10px";lt.style.top=y2+"px";lt.style.padding="5px 9px";}
+  if(chip&&!chip.hidden&&chip.getClientRects().length>0){
+    const s=chip.style,top=y+"px";
+    if(s.top!==top)s.top=top;
+    if(s.left!=="10px"||s.right!=="auto"||s.bottom!=="auto"||s.maxWidth!=="140px"){
+      s.left="10px";s.right=s.bottom="auto";s.maxWidth="140px";
+    }
+    y2=y+chip.offsetHeight+6;
+  }
+  if(lt){
+    // 언어 사전을 받는 동안은 전환 버튼에 표시된 진행 문구를 유지한다.
+    if(!lt.disabled){
+      if(!lt.dataset.plTxt)lt.dataset.plTxt=lt.textContent;
+      const label=document.documentElement.lang==="en"?"한":"EN";
+      if(lt.textContent!==label)lt.textContent=label;
+    }
+    const s=lt.style,top=y2+"px";
+    if(s.top!==top)s.top=top;
+    if(s.right!=="auto"||s.bottom!=="auto"||s.left!=="10px"||s.padding!=="5px 9px"){
+      s.right=s.bottom="auto";s.left="10px";s.padding="5px 9px";
+    }
+  }
 }catch(e){}}
 boot();
 })();
