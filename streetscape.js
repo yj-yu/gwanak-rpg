@@ -175,6 +175,8 @@ function mountLayer(root,L,camera){
 }
 let lastCX=1e9,lastCZ=1e9;
 function compact(){
+  // 복구 중에는 임시 배열이 반환될 수 있으므로 직전 위치와 목록을 그대로 둔다.
+  if(window.__gwCtxLost)return;
   const camera=window.__g?.camera;if(!camera)return;
   const {x,z}=camera.position;if(Math.hypot(x-lastCX,z-lastCZ)<15)return;
   lastCX=x;lastCZ=z;

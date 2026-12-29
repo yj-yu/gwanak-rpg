@@ -93,4 +93,27 @@ for(const lod of [false,true]){
   compare(L.mesh,refs[0],lod?[L.items[1]]:L.items);
   if(lod)compare(L.farMesh,refs[1],[L.items[0],L.items[2]]);
 }
+// MemDiet can return a temporary blank buffer while restoring the context.
+// A visibility decision must not be committed to that discarded copy.
+{
+  const L=layer("restoring",geo,mat,{far:72,colors:true});
+  for(const x of [0,96,160])add(L,x,0,0,0,1,0x123456+x);
+  camera.position.set(0,0,0);mountLayer(root,L,camera);compact();
+  let blanks=0;
+  const refs=[L.mesh.instanceMatrix,L.mesh.instanceColor].map(a=>{
+    const saved=a.array;
+    Object.defineProperty(a,"array",{get(){
+      if(!win.__gwCtxLost)return saved;
+      blanks++;return new Float32Array(saved.length);
+    }});
+    return saved;
+  });
+  win.__gwCtxLost=true;
+  camera.position.set(112,0,0);compact();
+  win.__gwCtxLost=false;
+  compact();compare(L.mesh,refs,L.items.slice(1));
+  camera.position.set(128,0,0);compact();
+  compare(L.mesh,refs,L.items.slice(1));
+  assert.equal(blanks,0,"do not change the draw list during a restore");
+}
 console.log({stable,uploads,unnecessary});assert(stable>0);assert.equal(unnecessary,0);
