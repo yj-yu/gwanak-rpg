@@ -18,15 +18,16 @@ for(const [name,channels] of Object.entries(F)){
   surfaceWords[name]=new Uint32Array(bytes.buffer)[0];
 }
 const col=new T.Color(),V=(x,y,z)=>new T.Vector3(x,y,z);
-const BOX=new T.BoxGeometry(1,1,1).toNonIndexed();
+const BOX=new T.BoxGeometry(1,1,1);
 // 두께 없는 판: 눕힌 것(XZ)과 옆으로 선 것(YZ)
 const PL=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),PZ=new T.PlaneGeometry(1,1).rotateY(Math.PI/2);
 function kit(){
   const list=[];
   const api={
     add(geo,c,f="coat",m){
-      const g=geo.index?geo.toNonIndexed():geo.clone();if(m)g.applyMatrix4(m);
-      list.push([g,c,surfaceWords[f]]);return api;
+      // 같은 틀을 여러 번 쓴다. 모양을 바꾸지 않고 마지막 배열에 바로 펼친다.
+      const {position,normal}=geo.attributes;
+      list.push([position,normal,geo.index,c,surfaceWords[f],m]);return api;
     },
     at(geo,c,f,x,y,z,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1){
       return api.add(geo,c,f,new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),V(sx,sy,sz)));
@@ -54,13 +55,20 @@ function kit(){
       return api.add(g,c,f);
     },
     done(){
-      let n=0;for(const [g] of list)n+=g.attributes.position.count;
+      let n=0;for(const [p,,idx] of list)n+=idx?idx.count:p.count;
       const pos=new Float32Array(n*3),nor=new Float32Array(n*3),cc=new Float32Array(n*3),sf=new Uint8Array(n*4),words=new Uint32Array(sf.buffer);let o=0;
-      for(const [g,c,f] of list){
-        const k=g.attributes.position.count;pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);col.set(c);
-        words.fill(f,o,o+k);
-        for(let i=o;i<o+k;i++){cc[i*3]=col.r;cc[i*3+1]=col.g;cc[i*3+2]=col.b;}
-        o+=k;g.dispose();
+      const point=new T.Vector3(),dir=new T.Vector3(),normalMatrix=new T.Matrix3();
+      for(const [p,normal,idx,c,f,m] of list){
+        const k=idx?idx.count:p.count;
+        if(m)normalMatrix.getNormalMatrix(m);
+        col.set(c);words.fill(f,o,o+k);
+        for(let i=0;i<k;i++){
+          const from=idx?idx.getX(i):i,to=(o+i)*3;
+          point.fromBufferAttribute(p,from);dir.fromBufferAttribute(normal,from);
+          if(m){point.applyMatrix4(m);dir.applyNormalMatrix(normalMatrix);}
+          point.toArray(pos,to);dir.toArray(nor,to);col.toArray(cc,to);
+        }
+        o+=k;
       }
       const g=new T.BufferGeometry();
       g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3));
