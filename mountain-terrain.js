@@ -457,7 +457,7 @@ vec3 ecFloor(vec2 p,vec3 eco){
       texture.anisotropy=Math.min(4,G.renderer.capabilities.getMaxAnisotropy());
       return texture;
     }
-    const granite=detail("terrain/trail-bedrock.jpg");
+    const granite=api.bedrock=detail("terrain/trail-bedrock.jpg");
     const classes = new T.Vector4(bounds[0],bounds[3],1/(bounds[2]-bounds[0]),1/(bounds[3]-bounds[1]));
     material.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{

@@ -282,8 +282,13 @@
   window.MountainSummit={mount(g){
     if(!g?.scene||g.scene.getObjectByName("gwanaksan-summit-landmarks"))return;
     const root=new T.Group();root.name="gwanaksan-summit-landmarks";
-    const granite=new T.TextureLoader().load(stoneFile);
-    granite.wrapS=granite.wrapT=T.RepeatWrapping;granite.colorSpace=T.SRGBColorSpace;
+    // On mobile the graphics pass uses the same anisotropy as the rock floor.
+    // Keep the independent sampler for compatibility mode and desktop.
+    let granite=window.__isMobile&&window.GfxModern?.enabled&&window.MountainTerrain?.bedrock;
+    if(!granite){
+      granite=new T.TextureLoader().load(stoneFile);
+      granite.wrapS=granite.wrapT=T.RepeatWrapping;granite.colorSpace=T.SRGBColorSpace;
+    }
     radar(g,root,granite);hermitage(g,root,granite);g.scene.add(root);
   }};
 })();

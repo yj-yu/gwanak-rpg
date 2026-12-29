@@ -88,7 +88,9 @@
     const soilMap=window.NatureKit?.trailSoilTexture?.(g.renderer)||"terrain/trail-ground.jpg";
     // Share only the texture. Solid steps still write depth and use their own fade.
     const soil=material(g,soilMap,0xeee5d8,true);
-    const granite=material(g,"terrain/trail-bedrock.jpg",0xfff7e9,true);
+    const rock=window.MountainTerrain?.bedrock;
+    const sameFilter=rock&&rock.anisotropy===Math.min(6,g.renderer.capabilities.getMaxAnisotropy());
+    const granite=material(g,sameFilter?rock:"terrain/trail-bedrock.jpg",0xfff7e9,true);
     const mat={
       soil,granite,
       stone:material(g,granite.map,0xe1d5c1,false,true),
