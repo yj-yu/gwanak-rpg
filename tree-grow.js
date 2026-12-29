@@ -166,9 +166,21 @@ function sprays(D,t,L,bag,counts){
 const canvas=(w,h)=>self.OffscreenCanvas?new OffscreenCanvas(w,h):Object.assign(document.createElement("canvas"),{width:w,height:h});
 async function grey(url){
   const r=await fetch(url);if(!r.ok)throw Error(url+" "+r.status);const im=await createImageBitmap(await r.blob(),{premultiplyAlpha:"none",colorSpaceConversion:"none"});
-  const w=im.width,h=im.height,o=new Uint8Array(w*h),step=512,c=canvas(w,Math.min(step,h)),x=c.getContext("2d",{willReadFrequently:true});
-  for(let y=0;y<h;y+=step){const k=Math.min(step,h-y);x.drawImage(im,0,y,w,k,0,0,w,k);const d=x.getImageData(0,0,w,k).data;for(let i=0,j=y*w,e=w*k;i<e;i++)o[j+i]=d[i*4];}
-  im.close?.();c.width=c.height=1;return {o,w,h};
+  // Bound both the drawing surface and each RGBA readback to 1 MiB.
+  const w=im.width,h=im.height,step=Math.max(1,Math.min(512,Math.floor(262144/w)));
+  let c;
+  try{
+    const o=new Uint8Array(w*h);
+    c=canvas(w,Math.min(step,h));
+    const x=c.getContext("2d",{willReadFrequently:true});
+    for(let y=0;y<h;y+=step){
+      const k=Math.min(step,h-y);
+      x.drawImage(im,0,y,w,k,0,0,w,k);
+      const d=x.getImageData(0,0,w,k).data;
+      for(let i=0,j=y*w,e=w*k;i<e;i++)o[j+i]=d[i*4];
+    }
+    return {o,w,h};
+  }finally{im.close?.();if(c)c.width=c.height=1;}
 }
 const half=(g,x0,y0,s,x,y)=>{// 절반 크기 그림을 부드럽게 읽는다
   const u=Math.max(0,Math.min(s-1.001,x/2-.25)),v=Math.max(0,Math.min(s-1.001,y/2-.25)),i=u|0,j=v|0,a=u-i,b=v-j,p=(y0+j)*g.w+x0+i;return (g.o[p]*(1-a)+g.o[p+1]*a)*(1-b)+(g.o[p+g.w]*(1-a)+g.o[p+g.w+1]*a)*b;};
