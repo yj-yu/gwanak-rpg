@@ -13,6 +13,7 @@ const place=Function("G","clear","window",`
 // Door nodes and confirmed centres of three-bin rows. The first and last
 // bins reach a further half metre from the row centre in each direction.
 const sites=[
+  ["5",[287.7,126.2],[287.42,122.59]],
   ["57",[183.9,-415.9],[179.3423,-416.6689]],
   ["11",[392,236.7],[393.1601,233.4195]],
   ["7",[321.5,180.9],null,[322.52,176.58]],
@@ -38,6 +39,10 @@ for(const [id,door,bins,edge] of sites){
   for(const s of [a,b]){
     if(bins)assert(Math.hypot(s.x-bins[0],s.z-bins[1])>1.65,id+" overlaps the bins");
     assert(Math.hypot(s.x-door[0],s.z-door[1])<11,id);
+    if(id==="5"){
+      assert(Math.hypot(s.x-284.67,s.z-120.52)>1.4,"steel bin at 5");
+      assert(Math.abs(s.ry-Math.PI/3)<.003,"5 follows the contour");
+    }
     if(edge)assert(Math.hypot(s.x-edge[0],s.z-edge[1])>(id==="7"?1.15:.3),id+" on the terrain break");
     checks.push(s);
   }

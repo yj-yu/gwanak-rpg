@@ -104,6 +104,8 @@ const stones=[];
 // Metres out from the door, then along its front. Use sites that avoid
 // steep cuts and bin rows on both terrains. Still check for occupied space.
 const stoneSites={
+  // Parallel to the contours outside 5, between its bins and the path to 6.
+  "5":[[4.2,4.5,Math.PI/3],[5.7,5.9,Math.PI/3]],
   "7":[[2.6,-2.4],[7.6,2.4]],
   "11":[[3.6,-2.4],[6.2,2.4]],
   "14":[[2,5.8],[4,6]],
@@ -121,8 +123,8 @@ const stoneSites={
   const d=mark?[mark.x,mark.z]:G.NODES[b.propDoor??b.door];
   const dx=d[0]-b.c[0],dz=d[1]-b.c[1],l=Math.hypot(dx,dz)||1,nx=mark?.nx??dx/l,nz=mark?.nz??dz/l;
   const offsets=mark?[[0,0],[0,-1.6],[1,0]]:stoneSites[b.dong]||[[2.6,3.6],[2.6,-3.6],[3.4,5],[3.4,-5],[1.8,2.8],[1.8,-2.8]];
-  for(const [f,s] of offsets){const x=d[0]+nx*f+nz*s,z=d[1]+nz*f-nx*s;if(!clear(x,z,0.9,{pad:0.4,lm:4}))continue;const k=numSlot(b.dong);if(k<0)break;
-    stones.push({x,z,ry:Math.atan2(nx,nz),k,dong:b.dong});use(x,z,0.9);break;}}}
+  for(const [f,s,angle] of offsets){const x=d[0]+nx*f+nz*s,z=d[1]+nz*f-nx*s;if(!clear(x,z,0.9,{pad:0.4,lm:4}))continue;const k=numSlot(b.dong);if(k<0)break;
+    stones.push({x,z,ry:angle??Math.atan2(nx,nz),k,dong:b.dong});use(x,z,0.9);break;}}}
 const SGEO=(()=>{const l=[box("#9d978c",0,0.06,0,1.0,0.12,0.5),box("#b3ada2",0,0.45,0,0.82,0.7,0.32),box("#a29c91",0,0.82,0,0.86,0.05,0.36)];return merge(l);})();
 const stoneIM=new T.InstancedMesh(SGEO,MAT,Math.max(1,stones.length));stoneIM.count=stones.length;stoneIM.castShadow=true;stoneIM.receiveShadow=true;
 const NGEO=new T.PlaneGeometry(0.62,0.3);NGEO.translate(0,0.46,0.162);
