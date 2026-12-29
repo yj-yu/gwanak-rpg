@@ -40,7 +40,14 @@ async function measure(low){
     [610.03,-508.63],
     [-92.92,-428.21]
   ];
-  const verges=[[-1001.86,-931.93],[100.3,1517.9],[-154.49,-76.51],[266.71,829.44],[361.22,661.77]];
+  const verges=[[-1001.86,-931.93],[100.3,1517.9],[-154.49,-76.51],[266.71,829.44],[361.22,661.77],
+    [-191.16,-292.89],[-125.64,613.89],[223.4,904.7],[100.47,1277.18],
+    [-909.55,-984.44],[-844.93,-948.82],[-604.83,-877.85],[-599.31,-873.01],
+    [-544.53,-796],[-498.03,-843.42],[-493.82,-838.96],[553.36,-21.73],
+    [166.3,-438.79],[-155.31,-85.27],[-137.95,20.73],[-95.44,-431.96],
+    [628.9,-175.91],[629.57,-182.66],[-96.73,201.75],[-149.67,493.16],
+    [-166.56,407.51],[-188.72,417.4],[-187.29,424.87],[-89.87,755.89]
+  ];
   for(const p of posts){
     p.verge=verges.some(([x,z])=>Math.hypot(p.x-x,p.z-z)<.02);
     if(!p.verge&&!corners.some(([x,z])=>Math.hypot(p.x-x,p.z-z)<.02))continue;
@@ -126,9 +133,12 @@ async function measure(low){
   const lane=list.filter(p=>p.road&&!Number.isFinite(p.deck));
   console.log({bareAsphalt:lane.map(address)});
   assert.equal(lane.length,0,"keep crossing bollards off bare asphalt");
+  // Roadside cells can extend beyond the actual end of the pavement.
+  const suspended=list.filter(p=>!p.signal&&!Number.isFinite(p.deck)&&p.y-p.ground>.035);
+  assert.deepEqual(suspended.map(address),[],"post has neither pavement nor terrain support");
   const moved=list.filter(p=>p.rim);
   assert.equal(list.length,288,"omit only the narrow tip");
-  assert.equal(moved.filter(p=>p.verge).length,5);
+  assert.equal(moved.filter(p=>p.verge).length,29);
   for(const p of moved.filter(p=>p.verge))assert.equal(p.y,p.ground,"base at "+address(p));
   assert.equal(moved.filter(p=>!p.verge).length,14);
   assert(!list.some(q=>Math.hypot(q.x-227.11,q.z-899.87)<.03));
