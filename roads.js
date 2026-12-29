@@ -2607,7 +2607,12 @@ if(EDGES){
 }
 
 // 아틀라스 1024×512, 4×2 칸: 0 ◇ 1 천천히 2 30 3 직진 화살표 4 맨홀 5 빗물받이 6 균열 7 버스
-const AT=document.createElement("canvas");AT.translate=false;AT.width=1024;AT.height=512;{const g=AT.getContext("2d");g.clearRect(0,0,1024,512);const W="#eeeeea";
+const AT=document.createElement("canvas");AT.translate=false;
+AT.width=T.__mobGuarded?512:1024;AT.height=AT.width/2;
+{
+  const g=AT.getContext("2d");
+  if(AT.width!==1024)g.scale(AT.width/1024,AT.height/512);
+  g.clearRect(0,0,1024,512);const W="#eeeeea";
   const cell=(i,f)=>{g.save();g.translate((i%4)*256+128,Math.floor(i/4)*256+128);f();g.restore();};
   cell(0,()=>{g.strokeStyle=W;g.lineWidth=14;g.beginPath();g.moveTo(0,-112);g.lineTo(62,0);g.lineTo(0,112);g.lineTo(-62,0);g.closePath();g.stroke();});
   cell(1,()=>{g.fillStyle=W;g.font="bold 72px 'IBM Plex Sans KR','Noto Sans KR',sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText("천천히",0,0);});
