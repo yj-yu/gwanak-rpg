@@ -385,7 +385,11 @@ yield* place("rails",function*(){const inBp=p=>p[0]>X0+2&&p[0]<X1-2&&p[1]>Z0+2&&
       let ya=animal?.low??stairGround(...a),yb=animal?.high??stairGround(...b);if(ya>yb){[a,b]=[b,a];[ya,yb]=[yb,ya];}const S=animal?.plan||stairPlan(L2,yb-ya),lift=animal?0:STEP_LIFT;const W=animal?.width??lectureLot?.width??window.Landmarks?.lawnStairWidth?.(a,b)??(wi===521?10:window.CampusWalkways.width(r,wi));if(!W)continue;
       const ux=(b[0]-a[0])/L2,uz=(b[1]-a[1])/L2,ry=Math.atan2(ux,uz);const stepTop=t=>ya+lift+Math.min(S.n,Math.floor(t/S.d)+1)*S.rise;const nose=t=>ya+lift+clamp(t/S.d,0,S.n)*S.rise+S.rise*.5;
       const offs=animal?[[0,C.steel]]:W>=10?[[-(W/2-.3),C.dg],[0,C.steel],[W/2-.3,C.dg]]:W>=5?[[-(W/2-.25),C.dg],[W/2-.25,C.dg]]:[[W/2-.2,C.dg]];const c=chunk(mx,mz);
-      for(const [o,col] of offs){const px=-uz*o,pz=ux*o;const ts=[];for(let t=.35;t<L2-.3;t+=PS)ts.push(t);ts.push(L2-.35);
+      for(const [o,col] of offs){const px=-uz*o,pz=ux*o;
+        // 끝 기둥과 18cm보다 가까운 중간 기둥은 생략한다. 끝에서 되돌아가는 짧은 손잡이도 막는다.
+        const ts=[],tip=L2-.35;
+        for(let t=.35;t<tip-.18;t+=PS)ts.push(t);
+        ts.push(tip);
         // 지도 계단의 끝은 차도 중심선까지 이어지기도 한다. 상세 난간과 같이 길에 놓인 끝 기둥은 빼고, 홀로 남은 기둥도 세우지 않는다.
         let first=0,end=ts.length;
         if(R?.isRoad){

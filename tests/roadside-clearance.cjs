@@ -37,6 +37,13 @@ function box(f,id){
     for(const low of [true,false]){
       const rails=[];
       for(const _ of run(w,D,R,low,rails)()){}
+      // The upper end on 848 used to overlap the last regular support in
+      // both quality modes. On some flights the short span doubled back.
+      const ridge=[],side={bounds:w._D.bounds,r:{entries:()=>[[848,w._D.r[848]]]}};
+      for(const _ of run(w,side,R,low,ridge)()){}
+      const spans=ridge.filter(p=>p.w===.055);
+      assert(spans.length>=20,"the long set of stairs still has handrails");
+      for(const p of spans)assert(p.d*Math.cos(p.rx)>=.18-1e-8,"reversed or doubled stair posts on 848");
       const posts=rails.filter(p=>p.w===.05);
       assert(posts.length>=7,"retain the handrail along the stairs");
       assert.equal(rails.length,2*posts.length-1,"connect all retained posts");
