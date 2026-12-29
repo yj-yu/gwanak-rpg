@@ -251,11 +251,19 @@ API.install=async function(G,ground,paveTiles){
   if(!low&&!(await buildArrays(R)&&await paveTiles(U)))low=true;
   if(low&&!await buildPack(R))return false;
   API.low=low;U.dDry.value=window.TEXTURES?.dry||0;applySeason();buildMask(G,R);scanTrees(G);hook(ground.material);
-  let busy=false,n=0;setInterval(async()=>{applySeason();U.gdSnow.value=+window.GfxPlus?.snow?.()||0;
+  let busy=false,n=0,idle=0;setInterval(async()=>{applySeason();U.gdSnow.value=+window.GfxPlus?.snow?.()||0;
     if(!dressed)window.CampusDressing?.root?.traverse(o=>{if(o.material?.name==="dress-ground")dressHook(o.material);});// 단장 조각이 처음 놓이면 1초 안에 고리를 건다
     if(++n%6===0&&n<200&&(window.DrawGate?.still?.()??true))scanTrees(G);
     if(maskDirty&&(window.DrawGate?.still?.()??true)){maskDirty=0;U.gdMask.value.needsUpdate=true;}
-    const want=lowNow();if(want===API.low||busy)return;busy=true;
+    const want=lowNow();if(busy)return;
+    if(want===API.low){
+      // 자동 품질이 다시 오를 때는 재사용한다. 낮음이 30초 이어지면 지면 전용 고화질 타일만 놓는다.
+      if(want&&U.gdArr.value&&++idle===30){
+        for(const u of [U.gdArr,U.gdNrm,U.dAsph,U.dPave]){u.value?.dispose();u.value=null;}
+      }
+      return;
+    }
+    idle=0;busy=true;
     try{if(want?await buildPack(R):await buildArrays(R)&&await paveTiles(U)){API.low=want;ground.material.needsUpdate=true;}}finally{busy=false;}},1000);
   API.ready=true;return true;};
 })();
