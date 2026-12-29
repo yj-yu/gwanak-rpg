@@ -506,7 +506,7 @@ function start(){
   if(!r.capabilities.isWebGL2){API.off=true;return true;}
   if(WORLD.r!==r)guardKits(r);
   WORLD.md=prepareGL(r);WORLD.r=r;scene=sc;API._r=r;for(const f of Object.values(API.families))if(f.mount)f.mount(sc);wait.splice(0).forEach(k=>k());loadDetail();
-  setInterval(sky,250);sky();addEventListener("gwanak:gfx",()=>{for(const f of Object.values(API.families))if(f.mat&&f.low!==lowNow()){const set=f.materials();warm(f,set,scene,()=>f.wear(set));}});return true;
+  setInterval(sky,250);sky();addEventListener("gwanak:gfx",()=>{loadDetail(r);for(const f of Object.values(API.families))if(f.mat&&f.low!==lowNow()){const set=f.materials();warm(f,set,scene,()=>f.wear(set));}});return true;
 }
 API.start=start;
 // 밤, 젖음, 눈, 보는 이
@@ -517,21 +517,58 @@ function sky(){
   const c=API.camera||G?.camera;if(c)API.eye.setFromMatrixPosition(c.matrixWorld);
 }
 /* ───────── 표면 결: 무늬 18장을 세로로 붙인 회색조 그림 하나(tools/blender/kit/detail.py) ───────── */
-let detail=false;
-async function loadDetail(){
-  if(detail||lowNow()&&!stages.size)return;detail=true;
+// 결을 풀어 놓은 큰 배열은 보관하지 않는다. 동시에 여는 무대들만 같은 해독 작업을 기다린다.
+const details=new WeakMap(),detailLayers=18;
+let detailJob,lastDetail;
+async function unpackDetail(){
+  const b=await (await fetch(BASE+"detail.webp"+ver)).blob(),n=detailLayers,S=window.__isMobile?256:384,D=new Uint8Array(S*S*4*n);
+  const cv=document.createElement("canvas");cv.width=cv.height=S;const x=cv.getContext("2d",{willReadFrequently:true});
+  const im=await createImageBitmap(b,{premultiplyAlpha:"none",colorSpaceConversion:"none"}),w=im.width/3;
   try{
-    const b=await (await fetch(BASE+"detail.webp"+ver)).blob(),n=18,S=window.__isMobile?256:384,D=new Uint8Array(S*S*4*n);
-    const cv=document.createElement("canvas");cv.width=cv.height=S;const x=cv.getContext("2d",{willReadFrequently:true});
-    const im=await createImageBitmap(b,{premultiplyAlpha:"none",colorSpaceConversion:"none"}),w=im.width/3;
     for(let i=0;i<n;i++)for(let k=0;k<3;k++){// 가로 셋: 기울기 x, 기울기 y, 밝기
       x.drawImage(im,k*w,i*w,w,w,0,0,S,S);const q=x.getImageData(0,0,S,S).data;for(let j=0,o=i*S*S*4+k,e=S*S*4;j<e;j+=4,o+=4)D[o]=q[j];
       if(k===2)await new Promise(k=>setTimeout(k,0));
     }
-    im.close?.();const t=new T.DataArrayTexture(D,S,S,n);t.format=T.RGBAFormat;t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.unpackAlignment=4;t.needsUpdate=true;
+    if(typeof WeakRef==="function")lastDetail=new WeakRef(D);
+    return D;
+  }finally{im.close?.();}
+}
+// 렌더러가 다르면 그림칩의 무늬도 따로 올린다. 같은 렌더러에서 층만 바꾸면 나눠 쓴다.
+function bindDetail(r,t){
+  let needed=false;
+  function bind(s){
+    if(s.r!==r)return;
+    const use=!s.low();if(use)needed=true;
+    s.U.uKitD.value=use&&t?t:blank;
+    s.U.uKitS.value.w=use&&t?1:0;
+  }
+  bind(WORLD);for(const s of stages)bind(s);
+  return needed;
+}
+async function loadDetail(r=WORLD.r){
+  if(!r)return;
+  let entry=details.get(r);
+  if(!bindDetail(r,entry?.t)){
+    if(entry?.t){entry.t.dispose();entry.t=null;}
+    return;
+  }
+  if(entry?.t||entry?.waiting)return;
+  if(!entry){
+    entry={};details.set(r,entry);
+    r.domElement?.addEventListener?.("webglcontextrestored",()=>{
+      entry.t?.dispose();entry.t=null;loadDetail(r);
+    });
+  }
+  entry.waiting=true;
+  try{
+    const D=lastDetail?.deref()||await (detailJob??=unpackDetail().finally(()=>{detailJob=null;}));
+    if(!bindDetail(r,null))return;
+    const n=detailLayers,S=Math.sqrt(D.length/(4*n));
+    const t=new T.DataArrayTexture(D,S,S,n);t.format=T.RGBAFormat;t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.unpackAlignment=4;t.needsUpdate=true;
     t.onUpdate=()=>{t.image.data=null;t.onUpdate=null;};
-    U.uKitD.value=t;U.uKitS.value.w=1;for(const s of stages)s.U.uKitS.value.w=1;
-  }catch(e){console.warn("Kit detail",e);detail=false;}
+    entry.t=t;bindDetail(r,t);
+  }catch(e){console.warn("Kit detail",e);}
+  finally{entry.waiting=false;}
 }
 async function loadAtlas(f){// 그림 풀기는 다른 스레드에서, 올리기는 한가한 프레임에
   // The player may have left while the room was waiting for its image.
@@ -564,14 +601,14 @@ function trimRooms(name){
   }
 }
 API.stage=(r,scene,o={})=>{
-  const w=o.low?0:U.uKitS.value.w,s={r,md:prepareGL(r),U:{uKitM:U.uKitM,uKitD:U.uKitD,uKitS:{value:new T.Vector4(o.lamp??1,0,0,w)},uKitT:{value:0}},eye:new T.Vector3(),low:()=>!!o.low,extend:o.extend||null,key:o.key||"",fams:new Map(),gone:false};
-  stages.add(s);if(!o.low)loadDetail();
+  const s={r,md:prepareGL(r),U:{uKitM:U.uKitM,uKitD:{value:blank},uKitS:{value:new T.Vector4(o.lamp??1,0,0,0)},uKitT:{value:0}},eye:new T.Vector3(),low:()=>!!o.low,extend:o.extend||null,key:o.key||"",fams:new Map(),gone:false};
+  stages.add(s);if(!o.low)loadDetail(r);
   s.load=async name=>{if(s.fams.has(name))return s.fams.get(name);try{const D=await read(name);trimRooms(name);if(s.gone)return null;let f=s.fams.get(name);if(!f){f=new Family(name,D,s);s.fams.set(name,f);}return f;}catch(e){console.warn("Kit "+name,e);return null;}};
   s.batch=name=>{const f=s.fams.get(name);return f?batch(f):none;};
   s.mount=()=>{for(const f of s.fams.values())if(f.n&&!f.mesh)f.mount(scene);};
   s.family=n=>s.fams.get(n)||null;
   s.find=(id,names)=>{for(const n of names||s.fams.keys())if(s.fams.get(n)?.idx.has(id))return n;return null;};
-  s.dispose=()=>{s.gone=true;stages.delete(s);trimRooms();for(const f of s.fams.values()){f.mesh?.removeFromParent();f.mesh2?.removeFromParent();f.geo.dispose();for(const m of [f.mat,f.depth,f.glass])m?.dispose();f.uI.value?.dispose();f.uA.value?.dispose();f.uA.value?.image?.close?.();f.uA.value=null;f.uO.value.dispose();f.uOs.value.dispose();}s.fams.clear();};
+  s.dispose=()=>{s.gone=true;stages.delete(s);s.U.uKitD.value=blank;s.U.uKitS.value.w=0;if(details.get(r)?.t)loadDetail(r);trimRooms();for(const f of s.fams.values()){f.mesh?.removeFromParent();f.mesh2?.removeFromParent();f.geo.dispose();for(const m of [f.mat,f.depth,f.glass])m?.dispose();f.uI.value?.dispose();f.uA.value?.dispose();f.uA.value?.image?.close?.();f.uA.value=null;f.uO.value.dispose();f.uOs.value.dispose();}s.fams.clear();};
   return s;
 };
 API.load=name=>loading[name]||(loading[name]=(async()=>{
