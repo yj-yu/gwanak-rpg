@@ -65,6 +65,16 @@ const RIB_TOP={cap:2.4,open:.95};
 
 /* ───────── 지오메트리 도우미(b200.js 와 같은 방식) ───────── */
 function Acc(){return {p:[],n:[],u:[],c:[],ix:[],far:[],mode:"both"};}
+// Only the cafe canopy, painted trim and law school planters edit columns
+// after emission. Keep those calculations at their original precision.
+function shellLists(dong,ty){
+  const column=FacadeOpening.pageColumns?.(false);
+  if(!column)return Acc();
+  const tint=dong==="16"||dong==="16-1",cafe=ty==="jaha";
+  return {p:cafe?[]:column(Float32Array),n:column(Float32Array),u:tint?[]:column(Float32Array),
+    c:tint||cafe||ty==="redframe"?[]:column(Float32Array),
+    ix:column(Uint32Array),far:column(Uint32Array),mode:"both"};
+}
 function vtx(A,q){A.p.push(q[0],q[1],q[2]);A.n.push(q[3],q[4],q[5]);A.u.push(q[6],q[7]);A.c.push(q[8],q[8],q[8]);}
 function polygon(A,verts){
   const [a,b,c,d]=verts;
@@ -86,14 +96,22 @@ function tint(A,hit,rgb){
 }
 const WHITE_TRIM=(c,r,u,v)=>c===3&&r===3&&u<1/3&&v<1/3,LIGHT_MEMBER=(c,r,u,v)=>c===1&&r===6&&u>=.5&&u<.75&&v>.5;
 function toGeo(A){
-  const g=new T.BufferGeometry();
-  for(const [attr,values,size] of [["position",A.p,3],["normal",A.n,3],["uv",A.u,2],["color",A.c,3]])
-    g.setAttribute(attr,new T.Float32BufferAttribute(values,size));
+  const g=new T.BufferGeometry(),vertices=A.p.length/3;
+  for(const [attr,values,size] of [["position",A.p,3],["normal",A.n,3],["uv",A.u,2],["color",A.c,3]]){
+    const out=new T.Float32BufferAttribute(values.move?values.length:values,size);
+    if(values.move)values.move(out.array,0);
+    g.setAttribute(attr,out);
+  }
   // Keep the permanent prefix for close windows without staging both lists in JS.
-  if(A.far.length){
-    const Index=A.p.length/3>65535?T.Uint32BufferAttribute:T.Uint16BufferAttribute;
+  if(A.far.length||A.ix.move){
+    const Index=vertices>65535?T.Uint32BufferAttribute:T.Uint16BufferAttribute;
     const indices=new Index(A.ix.length+A.far.length,1);
-    indices.array.set(A.ix);indices.array.set(A.far,A.ix.length);
+    if(A.ix.move){
+      A.far.move(indices.array,A.ix.length);
+      A.ix.move(indices.array,0);
+    }else{
+      indices.array.set(A.ix);indices.array.set(A.far,A.ix.length);
+    }
     g.setIndex(indices);
   }else g.setIndex(A.ix);
   g.addGroup(0,g.index.count,0);g.computeBoundingSphere();g.computeBoundingBox();return g;
@@ -1980,7 +1998,7 @@ function* build(at){
   for(const dong in built){
     yield;
     const site=built[dong],{b,P:P0,c,Y0,gmin}=site;
-    const A=Acc();A.windowJobs=[];
+    const A=shellLists(dong,c.ty);A.windowJobs=[];
     let parts=[[P0,c]];
     if(c.annex){
       const {west,east,hall}=businessWings(b.p);
@@ -2062,7 +2080,8 @@ function* build(at){
     if(dong==="16-1")tint(built["16-1"].A,(...q)=>WHITE_TRIM(...q)||LIGHT_MEMBER(...q),[.80,.78,.735]);
     if(dong==="16")tint(built["16"].A,(c,r,u,v)=>c===3&&r===5||WHITE_TRIM(c,r,u,v)||LIGHT_MEMBER(c,r,u,v),[1.22,1.26,1.38]);// 새로 칠한 밝은 회색 벽
     yield;
-    site.prepared={geo:toGeo(A),jobs:A.windowJobs,permanent:A.ix.length};
+    const permanent=A.ix.length;
+    site.prepared={geo:toGeo(A),jobs:A.windowJobs,permanent};
     site.A=null;
   }
   // Keep the same handoff order. Every roof height is available before the

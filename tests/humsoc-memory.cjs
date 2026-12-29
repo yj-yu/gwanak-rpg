@@ -35,6 +35,7 @@ function exercise(source,phone){
   new Function("window","location","navigator","addEventListener","FacadeOpening","BuildingGeometry",body)(
     w,{search:""},{userAgent:phone?"Android":"desktop"},()=>{},w.FacadeOpening,w.BuildingGeometry);
   let maxScalars=0,maxLists=0,turns=0,ready;
+  const walls=new Map();
   for(;;){
     const r=w.task.next();
     ++turns;if(r.done){ready=r.value;break;}
@@ -44,7 +45,18 @@ function exercise(source,phone){
     let count=0;
     for(const b of pending)for(const k of ["p","n","u","c","ix","far"])count+=b.A[k].length;
     maxScalars=Math.max(maxScalars,count);
+    for(const [id,b] of Object.entries(w.data)){
+      if(!b.A)continue;
+      const a=b.A;
+      assert(a.n.move&&a.ix.move&&a.far.move,"unbounded wall columns at "+id);
+      if(b.c.ty!=="jaha")assert(a.p.move,"position "+id);
+      if(id!=="16"&&id!=="16-1")assert(a.u.move,"uv "+id);
+      walls.set(id,["p","n","u","c","ix","far"].map(k=>a[k]).filter(s=>s.move));
+    }
   }
+  assert.equal(walls.size,ready.levels.length);
+  for(const columns of walls.values())for(const col of columns)assert.equal(col.length,0,"wall column not released");
+  walls.clear();
   let bytes=0,far=0,near=0,peak=0,checked=0;
   function finish(level){
     if(!level.update)return;
