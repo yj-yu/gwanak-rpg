@@ -8,8 +8,13 @@ const a=code.indexOf("const M={};"),b=code.indexOf("const mIdx=",a);
 assert(a>0&&b>a);
 const bounds=require("../campus.json").bounds;
 const W=Math.ceil((bounds[2]-bounds[0])/4),H=Math.ceil((bounds[3]-bounds[1])/4),n=W*H;
-let masks=0,bytes=0,work=0,reads,borrowed;
-class Output extends Uint8Array{constructor(n){super(n);bytes+=this.byteLength;}}
+let masks=0,bytes=0,work=0,reads,borrowed,paint,allocated=0;
+class Output extends Uint8Array{
+  constructor(...args){
+    super(...args);bytes+=this.byteLength;
+    if(typeof args[0]==="number")allocated+=this.byteLength;
+  }
+}
 class Dist extends Float32Array{
   constructor(...args){
     super(...args);
@@ -18,7 +23,12 @@ class Dist extends Float32Array{
   }
 }
 const ctx={
-  createImageData:()=>({data:new Uint8ClampedArray(n*4)}),
+  createImageData(x,y){
+    assert.deepEqual([x,y],[W,H]);
+    const storage=new Uint8ClampedArray(n*4+48).fill(37);
+    paint=storage.subarray(19,19+n*4);
+    return {data:paint};
+  },
   putImageData(){},drawImage(){},fillRect(){},
   getImageData(x,y,w,h){
     assert.deepEqual([x,y,w,h],[0,0,W,H]);
@@ -53,7 +63,16 @@ console.log("forest grids",W,H,bytes,work);
 assert.equal(bytes,n*4);assert.equal(work,0,"extra distance buffer");
 assert.equal(borrowed.buffer,reads.buffer);assert.equal(borrowed.byteOffset,reads.byteOffset);
 assert.equal(borrowed.length,n);
-for(const out of [m.road,m.edge,m.camp,m.dens])assert.notEqual(out.buffer,reads.buffer);
+assert.equal(allocated,0,"reallocate the four forest grids after drawing");
+const planes=[m.road,m.edge,m.camp,m.dens];
+for(const out of planes){
+  assert.notEqual(out.buffer,reads.buffer);
+  assert.equal(out.buffer,paint.buffer);
+  assert.equal(out.length,n);
+}
+assert.deepEqual(planes.map(a=>a.byteOffset).sort((a,b)=>a-b),[0,1,2,3].map(i=>paint.byteOffset+i*n));
+const storage=new Uint8ClampedArray(paint.buffer);
+assert(storage.subarray(0,19).every(x=>x===37)&&storage.subarray(19+n*4).every(x=>x===37));
 
 // The two canopy textures share no data. The temporary height grid can be
 // overwritten after making the slope map. Preserve slope and blur bytes.

@@ -61,18 +61,21 @@ function buildMask(D,hAt,BASE){if(M.ok)return M;const t0=performance.now();
     for(const apron of [D.daycareApron,D.hoamGuestApron])if(apron)poly(apron);
     try{const SP=window.SportsPads;if(SP&&SP.pads)for(const p of SP.pads)if(p.P)poly(p.P);}catch(e){}
     g.lineJoin="round";g.lineCap="round";g.strokeStyle="#000";g.lineWidth=10/CS;for(const b of D.b){g.beginPath();b.p.forEach((q,i)=>i?g.lineTo(X(q[0]),Z(q[1])):g.moveTo(X(q[0]),Z(q[1])));g.closePath();g.fill();g.stroke();}
+    return d;
   }
   function roadMask(g,withPaths){
     g.lineJoin="round";g.lineCap="round";g.strokeStyle="#000";
     for(const [i,r] of D.r.entries()){if(r.tu)continue;const car=CAR.test(r.t);if(!car&&!withPaths)continue;g.lineWidth=((window.CampusWalkways?.width(r,i)||RW[r.t]||3)+(car?4:2))/CS;g.beginPath();(r.displayPath||r.p).forEach((q,i)=>i?g.lineTo(X(q[0]),Z(q[1])):g.moveTo(X(q[0]),Z(q[1])));g.stroke();}
     return g.getImageData(0,0,W,H).data;}
-  const red=id=>{const o=new Uint8Array(W*H);for(let i=0;i<W*H;i++)o[i]=id[i*4];return o;};
   const wrf={willReadFrequently:true},ca=mk(),cb=mk(),ga=ca.getContext("2d",wrf),gb=cb.getContext("2d",wrf);
-  drawLand(ga);gb.drawImage(ca,0,0);
-  const A=red(roadMask(ga,false)),pixels=roadMask(gb,true),Bm=red(pixels);cb.width=cb.height=0;
+  // putImageData copied the land colors. Reuse its RGBA storage as four independent byte grids.
+  const painted=drawLand(ga),N=W*H;gb.drawImage(ca,0,0);
+  const grid=i=>new Uint8Array(painted.buffer,painted.byteOffset+i*N,N);
+  const red=(id,index)=>{const o=grid(index);for(let i=0;i<N;i++)o[i]=id[i*4];return o;};
+  const A=red(roadMask(ga,false),0),pixels=roadMask(gb,true),Bm=red(pixels,1);cb.width=cb.height=0;
   // 가장자리 거리: A 에서 밀도 0.35 미만을 0 으로 두고 두 번 훑는 근사 거리(칸 단위 → m)
   // The last RGBA readback is no longer used. Its four bytes per cell fit one distance.
-  const N=W*H,E=new Float32Array(pixels.buffer,pixels.byteOffset,N),D1=CS,D2=CS*1.4142;
+  const E=new Float32Array(pixels.buffer,pixels.byteOffset,N),D1=CS,D2=CS*1.4142;
   function distance(out){
     for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=j*W+i;let v=E[k];if(!v)continue;if(i>0)v=Math.min(v,E[k-1]+D1);if(j>0){v=Math.min(v,E[k-W]+D1);if(i>0)v=Math.min(v,E[k-W-1]+D2);if(i<W-1)v=Math.min(v,E[k-W+1]+D2);}E[k]=v;}
     for(let j=H-1;j>=0;j--)for(let i=W-1;i>=0;i--){const k=j*W+i;let v=E[k];if(!v)continue;if(i<W-1)v=Math.min(v,E[k+1]+D1);if(j<H-1){v=Math.min(v,E[k+W]+D1);if(i<W-1)v=Math.min(v,E[k+W+1]+D2);if(i>0)v=Math.min(v,E[k+W-1]+D2);}E[k]=v;}
@@ -86,10 +89,10 @@ function buildMask(D,hAt,BASE){if(M.ok)return M;const t0=performance.now();
   const gr=ga;gr.fillStyle="#000";gr.fillRect(0,0,W,H);gr.strokeStyle="#fff";gr.lineCap="round";gr.lineJoin="round";
   for(const [i,r] of D.r.entries()){if(r.tu)continue;gr.lineWidth=Math.max(1,(window.CampusWalkways?.width(r,i)||RW[r.t]||3)/CS);gr.beginPath();(r.displayPath||r.p).forEach((q,i)=>i?gr.lineTo(X(q[0]),Z(q[1])):gr.moveTo(X(q[0]),Z(q[1])));gr.stroke();}
   const rd=gr.getImageData(0,0,W,H).data;for(let i=0;i<N;i++)E[i]=rd[i*4]>60?0:1e6;
-  const RDm=distance(new Uint8Array(N));
+  const RDm=distance(grid(2));
   // 캠퍼스 안(경계 고리 안): 밝은 숲 색, 비탈 나무 더 심기(사용자 2026-11-29 "학교 내부 산이 너무 까만 느낌")
   {const gc=ga;gc.fillStyle="#000";gc.fillRect(0,0,W,H);gc.fillStyle="#fff";if(D.campus)for(const ring of D.campus){gc.beginPath();ring.forEach((q,i)=>i?gc.lineTo(X(q[0]),Z(q[1])):gc.moveTo(X(q[0]),Z(q[1])));gc.closePath();gc.fill();}
-   const cd=gc.getImageData(0,0,W,H).data,CMm=new Uint8Array(N);for(let i=0;i<N;i++)CMm[i]=cd[i*4];M.camp=CMm;ca.width=ca.height=0;}
+   M.camp=red(gc.getImageData(0,0,W,H).data,3);ca.width=ca.height=0;}
   M.dens=Bm;M.edge=EG;M.road=RDm;M.ok=true;M.ms=Math.round(performance.now()-t0);return M;}
 const mIdx=(x,z)=>{const i=Math.floor((x-M.X0)/M.CS),j=Math.floor((z-M.Z0)/M.CS);if(i<0||j<0||i>=M.W||j>=M.H)return -1;return j*M.W+i;};
 const densAt=(x,z)=>{const k=mIdx(x,z);return k<0?0:M.dens[k]/255;};
