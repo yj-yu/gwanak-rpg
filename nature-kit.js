@@ -64,9 +64,9 @@ function appendSolid(b,geo,m,leaf){
   const count=index?index.length:vertices;
   if(!count)return;
   let po=b.p.reserve(count),no=b.n.reserve(count),co=b.c.reserve(count),uo=b.u.reserve(count);
-  const lo=b.l.reserve(count),p=b.p.page,n=b.n.page,c=b.c.page,u=b.u.page;
+  const p=b.p.page,n=b.n.page,c=b.c.page,u=b.u.page;
   const a=m.elements,t=N3.getNormalMatrix(m).elements,r=CC.r,g=CC.g,blue=CC.b;
-  b.l.page.fill(leaf,lo,lo+count);
+  if(b.l){const lo=b.l.reserve(count);b.l.page.fill(leaf,lo,lo+count);}
   const whiteU=K.WHITE_UV[0],whiteV=K.WHITE_UV[1];
   for(let i=0;i<count;i++){
     const off=(index?index[i]:i)*3,x=positions[off],y=positions[off+1],z=positions[off+2];
@@ -93,7 +93,7 @@ K.add=function(b,geo,m,col,uv,leaf){const fn=typeof col==="function"?col:null,lf
   const P=g.attributes.position,Nn=g.attributes.normal,UV=g.attributes.uv;N3.getNormalMatrix(m);
   for(let i=0;i<P.count;i++){V.fromBufferAttribute(P,i);const lx=V.x,ly=V.y,lz=V.z;V.applyMatrix4(m);VN.fromBufferAttribute(Nn,i).applyMatrix3(N3).normalize();b.p.push(V.x,V.y,V.z);b.n.push(VN.x,VN.y,VN.z);
     if(fn){const c=fn(lx,ly,lz,V.x,V.y,V.z);b.c.push(c[0],c[1],c[2]);}else b.c.push(CC.r,CC.g,CC.b);
-    if(uv&&UV){b.u.push(uv[0]+(uv[2]-uv[0])*UV.getX(i),uv[1]+(uv[3]-uv[1])*UV.getY(i));}else b.u.push(K.WHITE_UV[0],K.WHITE_UV[1]);b.l.push(lf);}
+    if(uv&&UV){b.u.push(uv[0]+(uv[2]-uv[0])*UV.getX(i),uv[1]+(uv[3]-uv[1])*UV.getY(i));}else b.u.push(K.WHITE_UV[0],K.WHITE_UV[1]);b.l?.push(lf);}
   if(g!==geo)g.dispose();return b;};
 // 상자(축 정렬, 회전 ry) 빠르게
 const boxSource=new T.BoxGeometry(1,1,1),BOX=boxSource.toNonIndexed();
@@ -116,7 +116,7 @@ K.quad=function(b,A,Bp,C,D,col,uv,leaf){
     b.p.push(q[0],q[1],q[2]);b.n.push(nx,ny,nz);
     if(cs){const c=cs[j];b.c.push(c[0],c[1],c[2]);}else b.c.push(CC.r,CC.g,CC.b);
     if(uv)b.u.push(uv[j===1||j===2?2:0],uv[j<2?1:3]);else b.u.push(K.WHITE_UV[0],K.WHITE_UV[1]);
-    b.l.push(leaf||0);
+    b.l?.push(leaf||0);
   }
   return b;
 };
@@ -1040,7 +1040,7 @@ K.pavilion=function(b,o){const box=K.box,rod=K.rod;const x=o.x,z=o.z,FY=o.y,ry0=
   const V3=(u,v,y)=>{const p=W(u,v);return [p[0],y,p[1]];};
   const triUp=(A,B2,C)=>{const e1=[B2[0]-A[0],B2[1]-A[1],B2[2]-A[2]],e2=[C[0]-A[0],C[1]-A[1],C[2]-A[2]];let nx=e1[1]*e2[2]-e1[2]*e2[1],ny=e1[2]*e2[0]-e1[0]*e2[2],nz=e1[0]*e2[1]-e1[1]*e2[0];
     let P3=[A,B2,C];if(ny<0){nx=-nx;ny=-ny;nz=-nz;P3=[A,C,B2];}const l=Math.hypot(nx,ny,nz)||1;return [P3,[nx/l,ny/l,nz/l]];};
-  const push=(A,B2,C,col)=>{const [P3,nn]=triUp(A,B2,C);for(const q of P3){b.p.push(q[0],q[1],q[2]);b.n.push(nn[0],nn[1],nn[2]);b.c.push(col[0],col[1],col[2]);b.u.push(K.WHITE_UV[0],K.WHITE_UV[1]);b.l.push(0);}};
+  const push=(A,B2,C,col)=>{const [P3,nn]=triUp(A,B2,C);for(const q of P3){b.p.push(q[0],q[1],q[2]);b.n.push(nn[0],nn[1],nn[2]);b.c.push(col[0],col[1],col[2]);b.u.push(K.WHITE_UV[0],K.WHITE_UV[1]);b.l?.push(0);}};
   const lift=t=>upK*Math.pow(Math.abs(2*t-1),4);
   // e0,e1: 처마 모서리(로컬 u,v), t0,t1: 위 끝(용마루 끝, 삼각면이면 같은 점)
   const face=(e0,e1,t0,t1)=>{const L=Math.hypot(e1[0]-e0[0],e1[1]-e0[1]);const N=Math.max(4,Math.round(L/0.42));

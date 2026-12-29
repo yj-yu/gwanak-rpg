@@ -86,8 +86,8 @@ function propAttribute(width,ArrayType=Float32Array){
 // Fill in their sequential indices before each indexed part, in draw order.
 function propBuffer(){
   let next=0;
-  // NatureKit also writes a leaf weight. Solid props only emit zero here.
-  return {p:propAttribute(3),n:propAttribute(3),c:propAttribute(3),u:propAttribute(2),l:propAttribute(1,Uint8Array),
+  // Only the separate plant instances use leaf weights.
+  return {p:propAttribute(3),n:propAttribute(3),c:propAttribute(3),u:propAttribute(2),
     i:propAttribute(1,Uint32Array),
     faces(indices,count){
       const start=this.p.length/3;
@@ -101,7 +101,6 @@ function propBuffer(){
 
 function* propsGeometry(T,buffer,geometry){
   buffer.faces([],0);
-  buffer.l=null; // Only the separate plant instances have a leaf shader.
   const IndexType=buffer.p.length/3<65536?Uint16Array:Uint32Array;
   for(const [key,name,width] of [["p","position",3],["n","normal",3],["c","color",3],["u","uv",2],["i","index",1]]){
     const source=buffer[key],data=key==="i"?new IndexType(source.length):new Float32Array(source.length);
