@@ -92,9 +92,20 @@ const EMBDEF=[["laurel","월계관","행정관",()=>door(G.ADMIN),"승리와 영
  ["gatemark","교문 심볼","정문",()=>gate(),"책 위에 얹힌 정문 모양. '국립서울대'의 ㄱ, ㅅ, ㄷ이고, 진리를 찾는 열쇠다."]];
 function buildThings(){EMB=EMBDEF.map(([id,n,where,f,txt])=>{let a=null;try{a=f();}catch(_){}const c=hideNear(a,"emb"+id,14,40);return c?{id,n,where,txt,c}:null;}).filter(Boolean);
   dummy=new T.Object3D();IM=new T.InstancedMesh(new T.BoxGeometry(0.55,0.75,0.07),new T.MeshLambertMaterial({color:0x0f3d7a,emissive:0x0a2a55}),Math.max(1,EMB.length));IM.frustumCulled=false;G.scene.add(IM);
-  const t=hideNear(gate(),"zelkova",45,110);if(t){TREE={c:t};const y=G.hAt(t[0],t[1]);const g=new T.Group();const tr=new T.Mesh(new T.CylinderGeometry(0.45,0.7,5,7),new T.MeshLambertMaterial({color:0x6b4a2f}));tr.position.y=2.5;g.add(tr);
-    const cr=new T.Mesh(new T.SphereGeometry(4.2,9,7),new T.MeshLambertMaterial({color:0x4f8f3f}));cr.position.y=7.2;cr.scale.y=0.72;g.add(cr);g.position.set(t[0]+3,y,t[1]+3);G.scene.add(g);TREE.g=g;TREE.c=[t[0]+3,t[1]+3];
-    let tries=0;(function real(){const TT=window.Trees;if(TT&&!TT.off)TT.set("lexicon",[{sp:"zelkova",x:t[0]+3,y:y-.05,z:t[1]+3,h:11.5,w:10.5}]);else if(!TT&&tries++<120)setTimeout(real,1000);})();}}
+  // 정문 예술 공원의 보도 안쪽. 길찾기 노드는 차도에도 있어 교목의 자리를 정하는 데 쓰지 않는다.
+  const x=-132,z=-424.5,g=new T.Group();
+  const tr=new T.Mesh(new T.CylinderGeometry(0.45,0.7,5,7),new T.MeshLambertMaterial({color:0x6b4a2f}));tr.position.y=2.5;g.add(tr);
+  const cr=new T.Mesh(new T.SphereGeometry(4.2,9,7),new T.MeshLambertMaterial({color:0x4f8f3f}));cr.position.y=7.2;cr.scale.y=0.72;g.add(cr);
+  G.scene.add(g);TREE={c:[x,z],g};
+  let waiting=false,tries=0;
+  function place(){
+    const r=window.Roads,trees=window.Trees,y=r?.groundHeight?.(x,z)??G.hAt(x,z);
+    g.position.set(x,y,z);
+    if(trees&&!trees.off)trees.set("lexicon",[{sp:"zelkova",x,y:y-.05,z,h:11.5,w:10.5}]);
+    if(!waiting&&r?.whenReady&&!r.off&&!r.ready){waiting=true;r.whenReady(place);}
+  }
+  (function real(){place();if(!window.Trees&&tries++<120)setTimeout(real,1000);})();
+}
 function embFrame(t){const P=G.P;let dirty=false;EMB.forEach((e,i)=>{const vis=!S.emb.includes(e.id)&&Math.hypot(e.c[0]-P.x,e.c[1]-P.z)<140;if(vis){dummy.position.set(e.c[0],G.hAt(e.c[0],e.c[1])+1.6+Math.sin(t*2+i)*0.15,e.c[1]);dummy.rotation.set(0,t*1.2+i,0);dummy.scale.setScalar(1);}else{dummy.position.set(0,-999,0);dummy.scale.setScalar(0.0001);}
     if(vis||e._v!==vis){dummy.updateMatrix();IM.setMatrixAt(i,dummy.matrix);dirty=true;}e._v=vis;});if(dirty)IM.instanceMatrix.needsUpdate=true;if(TREE)TREE.g.visible=!window.Trees?.active&&Math.hypot(TREE.c[0]-P.x,TREE.c[1]-P.z)<500;/* 진짜 나무(trees.js)가 서면 공 모양은 숨긴다 */}
 function onEmb(e){S.emb.push(e.id);xp(30,"정장 조각");save();const all=S.emb.length===EMB.length;
