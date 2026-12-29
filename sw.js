@@ -61,14 +61,32 @@ function shellList(html) {
 
 async function precache() {
   const c = await caches.open(SHELL);
-  const put = async (u, opt) => { try { const r = await fetch(new Request(new URL(u, SCOPE), opt)); if (r.ok) await c.put(new URL(u, SCOPE).href, r.clone()); return r; } catch (_) { return null; } };
-  const pages = await Promise.all(["index.html", "field.html"].map(u => put(u, { cache: "no-cache" })));
-  await Promise.allSettled(CORE.filter(u => !/\.html$/.test(u)).map(u => put(u)));
+  const put = async (u, page = false) => {
+    try {
+      const url = new URL(u, SCOPE);
+      const r = await fetch(new Request(url, page ? { cache: "no-cache" } : undefined));
+      if (!r.ok) return;
+      // Only the two pages also need a parser. Consume both streams together.
+      if (page && !DEV) {
+        const [html] = await Promise.all([r.clone().text(), c.put(url.href, r)]);
+        return html;
+      }
+      await c.put(url.href, r);
+    } catch (_) { /* A missing file or a full cache must not stop the next one. */ }
+  };
+  // Include cache writes in the limit, so a slow device never holds the whole
+  // download queue open while installing a new version.
+  const fill = async urls => {
+    let next = 0;
+    const worker = async () => { while (next < urls.length) await put(urls[next++]); };
+    await Promise.all(Array.from({length: Math.min(6, urls.length)}, worker));
+  };
+  const pages = await Promise.all(["index.html", "field.html"].map(u => put(u, true)));
+  await fill(CORE.filter(u => !/\.html$/.test(u)));
   if (DEV) return;
   const more = new Set();
-  for (const r of pages) if (r) { try { for (const u of shellList(await r.clone().text())) more.add(u); } catch (_) {} }
-  // 브라우저 HTTP 캐시에 이미 있는 것은 다시 받지 않는다(cache: default)
-  await Promise.allSettled([...more].map(u => put(u)));
+  for (const html of pages) if (html) for (const u of shellList(html)) more.add(u);
+  await fill([...more]);
 }
 
 async function trim(name, max) {
