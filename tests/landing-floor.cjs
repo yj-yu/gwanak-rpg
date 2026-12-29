@@ -31,6 +31,13 @@ function run(cold,legacy=false){
   const height=(x,z)=>2+x/160+z/16;
   surface("roads-sidewalk",height);surface("roads-asphalt",()=>.25);
   surface("roads-sidewalk",height,true);surface("roads-plain",()=>20);
+  // The road centre lies inside the old five metre search. No corner
+  // reaches it even at the last setback. Ignore it before copying heights.
+  const median=[-2,0,-.5,2,0,-.5,0,0,.5];
+  Object.defineProperty(median,1,{get(){throw Error("stored the road centre");}});
+  meshes.push({name:"roads-asphalt",isMesh:true,geometry:{
+    attributes:{position:attr(median)},index:attr(new Uint16Array([0,1,2]))
+  }});
   const cw=Array.from({length:64},(_,i)=>{
     const x=i*2-63;
     return {x,z:0,banks:[[x,-4],[x,4]],width:1.2,dir:[1,0],length:8,tactile:legacy?undefined:true};
@@ -48,7 +55,7 @@ function run(cold,legacy=false){
   }
   console.log({legacy,cold,reads,views,yields,tiles:faces.length});
   assert(yields>0);
-  assert.equal(reads+views,4,"only the two local meshes need views");
+  assert.equal(reads+views,6,"only the three local meshes need views");
   return faces.map(f=>f.points);
 }
 for(const legacy of [false,true])assert.deepEqual(run(false,legacy),run(true,legacy));

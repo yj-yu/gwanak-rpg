@@ -515,7 +515,13 @@ function* layWarningTiles(){
       const s=i?1:-1,legacy=cw.length/2+.55,oldX=cw.x-tz*s*legacy,oldZ=cw.z+tx*s*legacy;
       if(!cw.tactile&&(onRoad(oldX,oldZ)||!R.isSidewalk(oldX,oldZ)||bAt(oldX,oldZ)))continue;
       const [bx,bz]=cw.banks[i];
-      banks.push({cw,bx,bz,triangles:[]});
+      const len=Math.hypot(bx-cw.x,bz-cw.z),ux=(bx-cw.x)/len,uz=(bz-cw.z)/len;
+      const count=Math.floor(Math.min(cw.width,3)/.3),end=cw.tactile?3.75:1.65;
+      // 첫 줄과 마지막 줄 사이에서 모서리가 닿을 수 있는 구역만 남긴다.
+      const rx=.15*(count*Math.abs(tx)+Math.abs(tz)),rz=.15*(count*Math.abs(tz)+Math.abs(tx));
+      banks.push({cw,bx,bz,ux,uz,count,end,triangles:[],
+        x0:bx+Math.min(ux*.45,ux*end)-rx,x1:bx+Math.max(ux*.45,ux*end)+rx,
+        z0:bz+Math.min(uz*.45,uz*end)-rz,z1:bz+Math.max(uz*.45,uz*end)+rz});
     }
   }
   // 한 도로 조각을 여러 횡단보도가 공유한다. 원본을 한 번만 읽고 가까운 턱에만 면을 나눠 준다.
@@ -531,9 +537,12 @@ function* layWarningTiles(){
       const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3,ax=p[a],az=p[a+2];
       const x0=Math.min(ax,p[b],p[c]),x1=Math.max(ax,p[b],p[c]);
       const z0=Math.min(az,p[b+2],p[c+2]),z1=Math.max(az,p[b+2],p[c+2]);
+      // 아래 삼각형 안쪽 판정에서 허용하는 오차도 포함한다.
+      const ex=.00002*(x1-x0)+1e-6,ez=.00002*(z1-z0)+1e-6;
       let face;
       for(const q of near){
         if(x0>q.bx+5||x1<q.bx-5||z0>q.bz+5||z1<q.bz-5)continue;
+        if(x0>q.x1+ex||x1<q.x0-ex||z0>q.z1+ez||z1<q.z0-ez)continue;
         if(!face){
           const ux=p[b]-ax,uz=p[b+2]-az,vx=p[c]-ax,vz=p[c+2]-az,area=ux*vz-uz*vx;
           if(!(Math.abs(area)>1e-7))break;
@@ -543,10 +552,9 @@ function* layWarningTiles(){
       }
     }
   }
-  for(const {cw,bx,bz,triangles} of banks){
+  for(const {cw,bx,bz,ux,uz,count,end,triangles} of banks){
     yield;
-    const [tx,tz]=cw.dir,len=Math.hypot(bx-cw.x,bz-cw.z),ux=(bx-cw.x)/len,uz=(bz-cw.z)/len;
-    const count=Math.floor(Math.min(cw.width,3)/.3);
+    const [tx,tz]=cw.dir;
     const floor=(px,pz)=>{
       let walk=-Infinity,road=-Infinity;
       for(const f of triangles){
@@ -558,7 +566,7 @@ function* layWarningTiles(){
       return walk>road&&walk>=R.groundHeight(px,pz)-.005?walk:null;
     };
     // At a change in road width the bank can fall one parking bay short of the paved kerb.
-    for(let setback=.45;setback<=(cw.tactile?3.75:1.65)+.001;setback+=.3){
+    for(let setback=.45;setback<=end+.001;setback+=.3){
       const cx=bx+ux*setback,cz=bz+uz*setback,tiles=[];
       for(let j=0;j<count;j++){
         const d=(j-(count-1)/2)*.3,x=cx+tx*d,z=cz+tz*d;
