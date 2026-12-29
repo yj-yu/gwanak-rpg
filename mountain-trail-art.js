@@ -141,6 +141,11 @@
       window.CampusWalkways?.width(state.g.D.r[way.campusRoad],way.campusRoad);
     const width=clamp(parseFloat(way.width)||campusWidth||({steps:1.55,path:1.35,track:2.7,service:4.6,
       footway:2.1,pedestrian:3.2,residential:5,cycleway:2.4}[way.type]||1.3),.55,12);
+    // There is no mountain mesh or tree/bench lookup inside a complete
+    // campus tile. Include the path margin and one tile for either edge.
+    const margin=width/2+3,guard=TILE+margin;
+    if(way.id!==337498790&&pts.every(([x,z])=>
+      state.inCampus(x-guard,z-guard)&&state.inCampus(x+guard,z+guard)))return;
     const normals=[],dist=[0];
     for(let i=1;i<pts.length;i++){
       const dx=pts[i][0]-pts[i-1][0],dz=pts[i][1]-pts[i-1][1],len=Math.hypot(dx,dz);
@@ -167,10 +172,15 @@
       // the two adjoining mapped spans, or on the whole surveyed short bridge.
       const sample=state.nodes[way.surveySurfaceNode];
       const surveyed=!!sample&&(!!deck||sample===a||sample===b);
+      const minX=Math.floor((Math.min(a[0],b[0])-margin)/TILE),maxX=Math.floor((Math.max(a[0],b[0])+margin)/TILE);
+      const minZ=Math.floor((Math.min(a[1],b[1])-margin)/TILE),maxZ=Math.floor((Math.max(a[1],b[1])+margin)/TILE);
+      // Mixed routes still need the travelled distance for the next visible UV.
+      if(state.inCampus(minX*TILE,minZ*TILE)&&state.inCampus((maxX+1)*TILE,(maxZ+1)*TILE)){
+        textureStation+=surfaceLength;continue;
+      }
       const seg={a,b,dx:b[0]-a[0],dz:b[1]-a[1],len,width,way};
-      const margin=width/2+3;
-      for(let iz=Math.floor((Math.min(a[1],b[1])-margin)/TILE);iz<=Math.floor((Math.max(a[1],b[1])+margin)/TILE);iz++)
-        for(let ix=Math.floor((Math.min(a[0],b[0])-margin)/TILE);ix<=Math.floor((Math.max(a[0],b[0])+margin)/TILE);ix++){
+      for(let iz=minZ;iz<=maxZ;iz++)
+        for(let ix=minX;ix<=maxX;ix++){
           const k=key(ix,iz);if(!state.segments.has(k))state.segments.set(k,[]);state.segments.get(k).push(seg);
         }
       if(state.inCampus(...a)&&state.inCampus(...b)){textureStation+=surfaceLength;continue;}
