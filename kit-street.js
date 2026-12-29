@@ -293,8 +293,23 @@ function* build(G,R){
     for(const c of CH){const mid=c.S[Math.floor(c.S.length/2)].a;if(!mid.camp||c.len<36)continue;
       // 제설함: 비탈이 6.5% 를 넘는 길가. 학교 이야기에 염화칼슘으로 가로수가 상한다는 기록이 있다
       for(let s=16;s<c.len-16;s+=14){yield;const a=at(c,s-8),b=at(c,s+8),p=at(c,s);if(Math.abs(road(a.x,a.z)-road(b.x,b.z))/16<.065||near(grits,p.x,p.z,165))continue;
-        for(const k of [1,-1]){let done=false;for(const d of [.95,1.5,2.6]){const x=p.x+p.rx*k*(p.h+d),z=p.z+p.rz*k*(p.h+d);if(!free(x,z,.68,{path:true,slope:true}))continue;
-          grits.push([x,z]);lean("grit-box",x,z,yawOf(-p.rx*k,-p.rz*k),.6,{c:H(x,z,2)<.7?0xe3ab1f:0x3f7a50});done=true;break;}if(done)break;}}
+        for(const k of [1,-1]){
+          let done=false;
+          for(const d of [.95,1.5,2.6]){
+            const x=p.x+p.rx*k*(p.h+d),z0=p.z+p.rz*k*(p.h+d);
+            // These two outside slots straddle the curb. Keep both feet on
+            // one surface before checking clearance and sampling the slope.
+            let z=z0;
+            if(Math.abs(x-294.13)<.02&&Math.abs(z0+472.31)<.02)z+=.30;
+            else if(Math.abs(x-22.34)<.02&&Math.abs(z0+446.05)<.02)z-=1.10;
+            if(!free(x,z,.68,{path:true,slope:true}))continue;
+            grits.push([x,z]);
+            lean("grit-box",x,z,yawOf(-p.rx*k,-p.rz*k),.6,{c:H(x,z0,2)<.7?0xe3ab1f:0x3f7a50});
+            done=true;break;
+          }
+          if(done)break;
+        }
+      }
       // 굽이: 18m 사이에 방향이 얼마나 도는가
       let run=null;const list=[];
       for(let s=12;s<c.len-12;s+=3){yield;const a=at(c,s-9),b=at(c,s+9),g=Math.atan2(a.tx*b.tz-a.tz*b.tx,a.tx*b.tx+a.tz*b.tz)*57.3,k=Math.sign(g);
