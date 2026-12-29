@@ -849,14 +849,65 @@ K.plantHedge=(sp,points,o={})=>K.plantHedges([{sp,h:o.h,w:o.w,p:points}],o)[0];
 
 /* ───────── 거리 인스턴서 ─────────
    items: [{m:Float32Array(16), c:[r,g,b], x, z}] → 64m 칸. tick(cam) 에서 카메라가 12m 넘게 움직였으면 반경 안 칸만 앞쪽에 채움 */
-K.cellInstancer=function(im,items,radius,cell){cell=cell||64;const cells=new Map();for(const it of items){const k=Math.floor(it.x/cell)+","+Math.floor(it.z/cell);let a=cells.get(k);if(!a){a=[];cells.set(k,a);}a.push(it);}
-  const MA=im.instanceMatrix.array,CA=im.instanceColor?im.instanceColor.array:null,cap=im.instanceMatrix.count;let lx=1e9,lz=1e9;const st={shown:0,total:items.length,cap};
-  function fill(cx,cz,force){if(!force&&Math.hypot(cx-lx,cz-lz)<12)return false;lx=cx;lz=cz;let n=0;const r2=(radius+cell*0.71)**2,R=Math.ceil(radius/cell)+1,ci=Math.floor(cx/cell),cj=Math.floor(cz/cell);
-    const order=[];for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++){const a=cells.get((ci+i)+","+(cj+j));if(!a)continue;const mx=(ci+i+0.5)*cell-cx,mz=(cj+j+0.5)*cell-cz,d2=mx*mx+mz*mz;if(d2>r2)continue;order.push([d2,a]);}
-    order.sort((p,q)=>p[0]-q[0]);
-    for(const [,a] of order){for(const it of a){if(n>=cap)break;MA.set(it.m,n*16);if(CA){CA[n*3]=it.c[0];CA[n*3+1]=it.c[1];CA[n*3+2]=it.c[2];}n++;}if(n>=cap)break;}
-    im.count=n;im.instanceMatrix.needsUpdate=true;if(CA)im.instanceColor.needsUpdate=true;st.shown=n;return true;}
-  return {fill,st,items,recolor(fn){for(const it of items)fn(it);lx=1e9;}};};
+K.cellInstancer=function(im,items,radius,cell){
+  cell=cell||64;
+  const rows=new Map(),order=[],previous=[];
+  for(const it of items){
+    const x=Math.floor(it.x/cell),z=Math.floor(it.z/cell);
+    let row=rows.get(z);if(!row)rows.set(z,row=new Map());
+    let block=row.get(x);if(!block)row.set(x,block={d:0,list:[]});
+    block.list.push(it);
+  }
+  const MA=im.instanceMatrix.array,CA=im.instanceColor?.array,cap=im.instanceMatrix.count;
+  const st={shown:0,total:items.length,cap},r2=(radius+cell*.71)**2,R=Math.ceil(radius/cell)+1;
+  let lx=1e9,lz=1e9;
+  function changed(a,start,end){
+    // 빈 목록이 먼저 그려질 수도 있으므로 버전 0부터 변경 범위를 모은다.
+    const p=a.updateRanges[0],from=start*a.itemSize,to=end*a.itemSize;
+    if(p){
+      const last=Math.max(to,p.start+p.count);
+      p.start=Math.min(p.start,from);p.count=last-p.start;
+    }else a.addUpdateRange(from,to-from);
+    a.needsUpdate=true;
+  }
+  function fill(cx,cz,force){
+    if(!force&&Math.hypot(cx-lx,cz-lz)<12)return false;
+    lx=cx;lz=cz;order.length=0;
+    const ci=Math.floor(cx/cell),cj=Math.floor(cz/cell);
+    for(let j=cj-R;j<=cj+R;j++){
+      const row=rows.get(j);if(!row)continue;
+      const mz=(j+.5)*cell-cz;
+      for(let i=ci-R;i<=ci+R;i++){
+        const block=row.get(i);if(!block)continue;
+        const mx=(i+.5)*cell-cx,d=mx*mx+mz*mz;
+        if(d<=r2){block.d=d;order.push(block);}
+      }
+    }
+    order.sort((p,q)=>p.d-q.d);
+    // 같은 칸이 같은 순서로 이어지는 앞부분은 그대로 둔다. 뒤쪽 칸의 크기는 다를 수 있다.
+    let n=0,used=0,first=-1;
+    for(const block of order){
+      if(n>=cap)break;
+      if(first<0&&!force&&previous[used]===block){n=Math.min(cap,n+block.list.length);used++;continue;}
+      if(first<0)first=n;
+      previous[used++]=block;
+      for(const it of block.list){
+        if(n>=cap)break;
+        MA.set(it.m,n*16);
+        if(CA){CA[n*3]=it.c[0];CA[n*3+1]=it.c[1];CA[n*3+2]=it.c[2];}
+        n++;
+      }
+    }
+    previous.length=used;
+    im.count=st.shown=n;
+    if(first>=0){
+      changed(im.instanceMatrix,first,n);
+      if(CA)changed(im.instanceColor,first,n);
+    }
+    return true;
+  }
+  return {fill,st,items,recolor(fn){for(const it of items)fn(it);previous.length=0;lx=1e9;}};
+};
 // 행렬 하나를 Float32Array(16)로
 const O3=new T.Object3D();K.mat=(x,y,z,ry,sx,sy,sz,rx,rz)=>{O3.position.set(x,y,z);O3.rotation.set(rx||0,ry||0,rz||0);O3.scale.set(sx,sy==null?sx:sy,sz==null?sx:sz);O3.updateMatrix();return Float32Array.from(O3.matrix.elements);};
 
