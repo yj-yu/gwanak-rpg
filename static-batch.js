@@ -132,6 +132,7 @@ class BatchMesh extends T.Mesh{
 let MAPB=new Int32Array(0);// 번호 다시 매기는 표. 물체마다 새로 만들면 묶는 동안 수십 MB 가 버려진다
 // bufferSubData takes a snapshot before returning. Reuse one block for
 // converted attributes and indices until this batch of work is finished.
+const packColor=(x,k)=>Math.round(Math.sqrt(Math.max(0,Math.min(1,x*k)))*1023);
 let transfer=null;
 function uploadView(K,n){
   if(!transfer)transfer=new ArrayBuffer(60000*4);
@@ -217,18 +218,35 @@ class Group{
             if((v&4095)===4095&&performance.now()>API._until){yield;if(!valid(it))continue upload;}
           }
           it.q=lo.map((x,c)=>x<=hi[c]?[Math.max((hi[c]-x)/65535,1e-9),x]:[1e-9,0]);}
-        else if(o.q==="c"){let m=1;const f=src instanceof Float32Array,un=T.DataUtils.fromHalfFloat;sq=f?null:new Map();
+        else if(o.q==="c"){
+          // 양수인 반정밀도는 부호 없는 비트 순서가 값의 순서와 같다. 1과 10000은 정확히 표현된다.
+          const f=src instanceof Float32Array,cap=f?1e4:half(1e4);let m=f?1:half(1);
+          sq=f?null:new Map();
           for(let v=0;v<N;v++){
             const s=(use?use[v]:from+v)*3;
-            for(let c=0;c<3;c++){let x=src[s+c];if(!f){let y=sq.get(x);if(y===undefined)sq.set(x,y=un(x));x=y;}if(x>m&&x<1e4)m=x;}
+            for(let c=0;c<3;c++){const x=src[s+c];if(x>m&&x<cap)m=x;}
             if((v&4095)===4095&&performance.now()>API._until){yield;if(!valid(it))continue upload;}
           }
-          it.cs=m;
+          it.cs=f?m:T.DataUtils.fromHalfFloat(m);
         }
         for(let v0=0;v0<N;v0+=5000){// 큰 메시는 조각내어
           const v1=Math.min(N,v0+5000),m=v1-v0;let d;
           if(o.q==="n"){d=uploadView(Int8Array,m*4);const byte=src instanceof Int8Array;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;for(let c=0;c<3;c++)d[v*4+c]=byte?src[s+c]:Math.round(Math.max(-1,Math.min(1,src[s+c]))*127);d[v*4+3]=0;}}
-          else if(o.q==="c"){d=uploadView(Uint32Array,m);const k=1/it.cs;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;let w=0;for(let c=0;c<3;c++){const x=sq?sq.get(src[s+c]):src[s+c];w|=Math.round(Math.sqrt(Math.max(0,Math.min(1,x*k)))*1023)<<(c*10);}d[v]=w;}}
+          else if(o.q==="c"){
+            d=uploadView(Uint32Array,m);const k=1/it.cs;
+            for(let v=0;v<m;v++){
+              const s=(use?use[v0+v]:from+v0+v)*3;let w=0;
+              for(let c=0;c<3;c++){
+                const x=src[s+c];let bits;
+                if(sq){
+                  bits=sq.get(x);
+                  if(bits===undefined){bits=packColor(T.DataUtils.fromHalfFloat(x),k);sq.set(x,bits);}
+                }else bits=packColor(x,k);
+                w|=bits<<(c*10);
+              }
+              d[v]=w;
+            }
+          }
           else if(o.q==="p"){d=uploadView(Uint16Array,m*4);const [[ax,bx],[ay,by],[az,bz]]=it.q;for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*3;d[v*4]=Math.round((src[s]-bx)/ax);d[v*4+1]=Math.round((src[s+1]-by)/ay);d[v*4+2]=Math.round((src[s+2]-bz)/az);d[v*4+3]=n;}}
           else if(o.q==="tu"&&src instanceof Float32Array||o.q==="tf"&&src instanceof Uint16Array){const up=o.q==="tu",w=up?65535:1/65535;d=uploadView(up?Uint16Array:Float32Array,m*2);for(let v=0;v<m;v++){const s=(use?use[v0+v]:from+v0+v)*2;for(let c=0;c<2;c++)d[v*2+c]=up?Math.round(src[s+c]*w):src[s+c]*w;}}
           else if(!use)d=src.subarray((from+v0)*z,(from+v1)*z);

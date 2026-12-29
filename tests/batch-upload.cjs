@@ -4,7 +4,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const T=require("../three.min.js");
 const code=fs.readFileSync(require.resolve("../static-batch.js"),"utf8");
-function upload(src,sets,step,mem){
+function upload(src,sets,step,mem,math=Math){
   const take=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i,a);return src.slice(i,j);};
   const window={__isMobile:true,MemDiet:mem},original=new WeakSet(),seen=new WeakSet();
   const digest=require("node:crypto").createHash("sha256");
@@ -21,7 +21,7 @@ function upload(src,sets,step,mem){
       }
     }
   };
-  const Group=new Function("gl","T","window","inScene",`
+  const Group=new Function("gl","T","window","inScene","Math",`
     const API={_until:0},MemDiet=window.MemDiet,seen=new WeakMap();
     ${take("const COPY=", "const BYTES=")}
     ${take("const BYTES=","// 한 번에")}
@@ -30,7 +30,7 @@ function upload(src,sets,step,mem){
     ${take("let MAPB=","    const W=256,H=")}
     }}
     return Group;
-  `)(gl,T,window,()=>{checks++;return true;});
+  `)(gl,T,window,()=>{checks++;return true;},math);
   for(const shapes of sets){
     const group=new Group("",null,Object.keys(shapes[0].attributes).sort());
     for(const g of shapes){
@@ -58,6 +58,22 @@ function shape(n,width,packed){
   g.setAttribute("extra",new T.Uint8BufferAttribute(Uint8Array.from(c,v=>v*251),3,true));
   g.setIndex(new T.BufferAttribute((n>65535?Uint32Array:Uint16Array).from({length:n},(_,i)=>n-i-1),1));
   return g;
+}
+// Exercise the full half-float domain, including signed zero, 10000,
+// infinities and NaNs. Compare the upload to expanded Float32 colors.
+{
+  const g=shape(21846,.1,true),c=g.attributes.color.array;
+  for(let i=0;i<c.length;i++)c[i]=i;
+  const full=g.clone();
+  full.setAttribute("color",new T.BufferAttribute(Float32Array.from(c,T.DataUtils.fromHalfFloat),3));
+  assert.equal(upload(code,[[g]]).hash,upload(code,[[full]]).hash);
+  const repeat=shape(78003,2,true),math=Object.create(Math);
+  let roots=0;
+  math.sqrt=x=>{roots++;return Math.sqrt(x);};
+  const run=upload(code,[[repeat]],null,null,math);
+  assert.equal(run.hash,upload(code,[[repeat]]).hash);
+  console.log("color channels",repeat.attributes.color.array.length,"roots",roots);
+  assert(roots<=new Set(repeat.attributes.color.array).size);
 }
 const sets=[[shape(5010,.1,false),shape(8004,.1,true)],[shape(78003,2,true),shape(9003,2,false)]];
 const result=upload(code,sets);
