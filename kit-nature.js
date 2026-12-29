@@ -91,12 +91,14 @@ const qm=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1
 API.group=name=>API.live?new Group(name):null;
 
 /* ───────── 조각 일: 앞 것부터 조금씩 ───────── */
-const fast=[],slow=[];let raf=0;// 둘레 칸이 먼저, 갈아 끼우기는 그 뒤
-function add(it,front,tag){it.tag=tag;(front?fast:slow).push(it);if(!raf)raf=requestAnimationFrame(work);}
+const fast=[],slow=[];let scheduled=false;// 둘레 칸이 먼저, 갈아 끼우기는 그 뒤
+function add(it,front,tag){it.tag=tag;(front?fast:slow).push(it);if(!scheduled){scheduled=true;requestAnimationFrame(work);}}
 const left=()=>fast.length+slow.length;
 function run(ms){const t0=performance.now();let t=t0;while(left()&&t-t0<ms){const l=fast.length?fast:slow,j=l[0];let r;try{r=j.next();}catch(e){r={done:true};fail(e);}if(r.done)l.splice(l.indexOf(j),1);const n=performance.now();if(n-t>ST.stepMs){ST.stepMs=n-t;ST.slowest=j.tag;}t=n;}return t-t0;}
-function work(){raf=0;if(document.hidden){setTimeout(()=>{if(left()&&!raf)raf=requestAnimationFrame(work);},400);return;}
-  const d=run(Q.ms);ST.ms+=d;ST.maxMs=Math.max(ST.maxMs,d);if(left())raf=requestAnimationFrame(work);}
+// Keep the slot while running. The ground job queues cells via tick().
+function nextFrame(){if(left())requestAnimationFrame(work);else scheduled=false;}
+function work(){if(document.hidden){setTimeout(nextFrame,400);return;}
+  const d=run(Q.ms);ST.ms+=d;ST.maxMs=Math.max(ST.maxMs,d);nextFrame();}
 API.flush=(ms=60000)=>{tick();const d=run(ms);return {ms:Math.round(d),left:left()};};// 점검용: 밀린 일을 한 번에
 function fail(e){API.error=String(e&&e.stack||e);if(ST.errors++<4)console.warn("[KitNature]",e);}
 
