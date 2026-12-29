@@ -692,7 +692,9 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   const tryAt=(d,f,list,r,o,fn)=>{for(const s of list){const [x,z]=at(d,f,s);if(ok(x,z,r,o)){fn(x,z,s);return true;}}return false;};
   for(const d of doors){yield;const b=d.b,busyB=isSU(b)||LIB.has(b)||DORM.has(b)||bigLect.has(b),face=ryOf(d.nx,d.nz),along=ryOf(d.tx,d.tz);
     // 쓰레기통 + 분리수거함: 출입구 옆 벽 가까이
-    tryAt(d,1.0,[3.4,-3.4,4.6,-4.6],0.75,{door:false},(x,z)=>{add(L_bins,x,surf(x,z),z,face);mark(x,z,0.8,1);cnt("bins");});
+    // The 7.2 m landing at 57 loads later. The east side is inside its
+    // return wing, so leave room for the full 1.5 m row on the west.
+    tryAt(d,1.0,b.dong==="57"?[4.6,5.8]:[3.4,-3.4,4.6,-4.6],0.75,{door:false},(x,z)=>{add(L_bins,x,surf(x,z),z,face);mark(x,z,0.8,1);cnt("bins");});
     // 금연 표지(건물 출입구 앞 10m 금연 구역): 절반의 건물
     if(hash(b.c[0],b.c[1])<0.55)tryAt(d,3.4,[-3.0,3.0,-4.2,4.2],0.4,{},(x,z)=>{sign("nosmoke",x,z,d.nx,d.nz,1.55);});
     // 자판기 둘: 붐비는 건물 벽에 등을 대고
