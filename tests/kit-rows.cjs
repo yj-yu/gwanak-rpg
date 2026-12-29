@@ -8,9 +8,10 @@ async function test(shift){
   const draws=[],props={__webglTexture:{},__version:0};
   const gl={isContextLost:()=>false,getExtension:()=>null,pixelStorei(){},
     texSubImage2D(target,level,x,y,w,h,fmt,type,data,offset){
-      assert.equal(x,0);assert.equal(w,width);assert.equal(data,f.rows);
-      assert.equal(offset,y*w*4);
-      draws.push([y,h]);
+      assert.equal(data,f.rows);
+      assert.equal(offset,(y*width+x)*4);
+      assert(x>=0&&w>0&&x+w<=width&&h>=1);
+      draws.push([y,h,x,w]);
     }};
   const renderer={capabilities:{isWebGL2:true},domElement:new EventTarget(),getContext:()=>gl,
     state:{activeTexture(){},bindTexture(){}},properties:{get(){return props;}}};
@@ -34,7 +35,8 @@ async function test(shift){
   assert(f.dirty.length<=height,`${f.dirty.length} changes retained for a texture with ${height} rows`);
   assert.equal(f.rows[boundary*12],4095);
   function flush(expected){
-    f.flush(renderer);assert.deepEqual(draws.splice(0),expected);
+    f.flush(renderer);
+    assert.deepEqual(draws.splice(0),expected.map(([y,h,x=0,w=width])=>[y,h,x,w]));
     f.flush(renderer);assert.deepEqual(draws,[]);
   }
   flush([[0,2]]);
@@ -44,17 +46,26 @@ async function test(shift){
   for(const y of [12,10,7,7,5,4,0])f.dirty.push(at(y));
   flush([[0,1],[4,4],[10,3]]);
   const last=f.cap-1;
-  f.dirty.push(last);flush([[height-1,1]]);
+  f.dirty.push(last);flush([[height-1,1,last*3%width,3]]);
+  // One row can be uploaded directly from the shared table. Edits may
+  // arrive out of order and a duplicate must not shrink the range.
+  const a=at(3)+4,b=a+7;
+  for(const i of [a+1,b,a,b-1])f.dirty.push(i);
+  flush([[3,1,a*3%width,(b-a+1)*3]]);
+  f.write(0,0,1,2,3,{});
+  flush([[0,1,0,3]]);
+  f.dirty.push(boundary);
+  flush([[0,2]]);
   // When the entire texture needs an upload, no pending rows may leak.
   props.__version=-1;
   f.dirty.push(at(8));flush([]);
   assert(t.version>1);
   props.__version=t.version;
-  f.dirty.push(at(2));flush([[2,1]]);
+  f.dirty.push(at(2));flush([[2,1,at(2)*3%width,3]]);
   f.dirty.push(at(5));f.grow(f.cap+1);
   assert.notEqual(f.uI.value,t);assert.equal(f.rows[boundary*12],4095);
   props.__version=f.uI.value.version;
-  f.dirty.push(at(13));flush([[13,1]]);
+  f.dirty.push(at(13));flush([[13,1,at(13)*3%width,3]]);
   console.log("PASS kit row updates",width,height,"including restoration and growth");
 }
 (async()=>{for(const shift of [undefined,9,8])await test(shift);})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -246,9 +246,11 @@ function putTable(r,t,used,diff){
 const table=()=>{const t=new T.DataTexture(new Uint32Array(TW*4),TW,4,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;return t;};
 // kit-roof 도 높이를 바꾼 뒤 push 한다. 같은 줄을 여러 번 고쳐도 한 번만 기억한다.
 class ChangedRows{
-  constructor(height){this.rows=new Uint8Array(height);this.length=0;}
+  constructor(height){this.rows=new Uint8Array(height);this.length=0;this.lo=0;this.hi=0;}
   push(i){
     const a=Math.floor(i*3/TW),b=Math.floor((i*3+2)/TW),r=this.rows;
+    if(!this.length)this.lo=this.hi=i;
+    else if(this.length===1){if(i<this.lo)this.lo=i;if(i>this.hi)this.hi=i;}
     if(!r[a]){r[a]=1;this.length++;}
     if(!r[b]){r[b]=1;this.length++;}
   }
@@ -327,12 +329,19 @@ class Family{
   // 바뀐 줄만 올린다
   flush(r){
     const t=this.uI.value,d=this.dirty;if(!d.length)return;
-    const Y=d.rows,p=r.properties.get(t),w=p.__webglTexture;d.length=0;
+    const single=d.length===1,Y=d.rows,p=r.properties.get(t),w=p.__webglTexture;d.length=0;
     if(!w||t.version!==p.__version){t.needsUpdate=true;Y.fill(0);return;}
     // 새 부품은 빈자리에 흩어져 들어간다. 처음과 끝 사이를 통째로 올리면 매번 2MB 라, 바뀐 줄끼리만 이어 올린다
     const gl=r.getContext();
     r.state.activeTexture(gl.TEXTURE0);r.state.bindTexture(gl.TEXTURE_2D,w);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
+    // A single row needs no stride setting or staging buffer. One slot
+    // occupies three RGBA texels, and the WebGL source offset is in floats.
+    if(single){
+      const first=d.lo*3,y=Math.floor(first/TW);Y[y]=0;
+      gl.texSubImage2D(gl.TEXTURE_2D,0,first%TW,y,(d.hi-d.lo+1)*3,1,gl.RGBA,gl.FLOAT,this.rows,first*4);
+      return;
+    }
     for(let y=0;y<Y.length;y++){
       if(!Y[y])continue;
       const start=y;Y[y]=0;
