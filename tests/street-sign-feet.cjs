@@ -53,4 +53,29 @@ for(const [kind,x,z,nx,nz] of sites){
   emit(kind,x,z,1,0,high);
   close(rows[0][2],R.surfaceH(nx,nz));
 }
+// Unpaved verges use terrain height even when the metre-wide cell is marked as a kerb.
+const verges=[
+  ["cross",99.71,1270.3],
+  ["cross",-994.04,-931.74],
+  ["cross",-599.44,-871.85],
+  ["cross",-544.6,-794.84],
+  ["cross",-497.33,-844.35],
+  ["cross",554.22,-20.89],
+  ["cross",-154.15,-85.4],
+  ["cross",-188.38,425.31],
+  ["cross",-88.85,755.3],
+  ["bump",-158.73,542.04],
+  ["bump",-4.04,753.6]
+];
+for(const [kind,x,z] of verges){
+  const a=[],add=(...row)=>a.push(row);
+  const R={surfaceH:()=>55.2,fixtureH:(x,z,k)=>{assert.equal(k,"ground");return 55;}};
+  const stand=build(R,{put:add},add,false);
+  stand(kind,x,z,0,1,2.3);
+  assert.equal(a[0][2],55,"base at "+x+","+z);
+  for(const p of a.slice(1,3))assert.deepEqual(p.slice(1,4),[x,57.3,z]);
+  stand(kind,x,z+.3,0,1,2.3);close(a.at(-4)[2],55.2);
+  delete R.fixtureH;
+  stand(kind,x,z,0,1,2.3);close(a.at(-4)[2],55.2);
+}
 console.log("PASS: sign bases, both panels, fallback and occupancy");

@@ -36,11 +36,14 @@ async function measure(low){
     [353.04,-411.96],
     [192.65,-462.08],
     [369.1,658.4],
+    [227.26,899.82],
     [610.03,-508.63],
     [-92.92,-428.21]
   ];
+  const verges=[[-1001.86,-931.93],[100.3,1517.9],[-154.49,-76.51],[266.71,829.44],[361.22,661.77]];
   for(const p of posts){
-    if(!corners.some(([x,z])=>Math.hypot(p.x-x,p.z-z)<.02))continue;
+    p.verge=verges.some(([x,z])=>Math.hypot(p.x-x,p.z-z)<.02);
+    if(!p.verge&&!corners.some(([x,z])=>Math.hypot(p.x-x,p.z-z)<.02))continue;
     p.rim=[];
     for(let j=0;j<16;j++){
       const a=j*Math.PI/8;
@@ -95,7 +98,10 @@ async function measure(low){
   assert.equal(lane.length,0,"keep crossing bollards off bare asphalt");
   const moved=list.filter(p=>p.rim);
   assert.equal(list.length,288,"omit only the narrow tip");
-  assert.equal(moved.length,13);
+  assert.equal(moved.filter(p=>p.verge).length,5);
+  for(const p of moved.filter(p=>p.verge))assert.equal(p.y,p.ground,"base at "+address(p));
+  assert.equal(moved.filter(p=>!p.verge).length,14);
+  assert(!list.some(q=>Math.hypot(q.x-227.11,q.z-899.87)<.03));
   assert(moved.some(q=>q.x===81.7&&q.z===-451.37));
   assert(!list.some(q=>Math.hypot(q.x-79.57,q.z+447.39)<.5));
   for(const p of moved)for(const q of p.rim){
