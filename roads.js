@@ -299,7 +299,7 @@ for(const c of CH)c.S.forEach((q,k)=>{
   if(!cell){cell=[];column.set(gz,cell);}
   cell.push(c,k);
 });
-function nearestSample(x,z,maxD,filt,keepSegment){
+function nearestSample(x,z,maxD,filt,keepSegment,vertex){
   let c=null,k=0,bd=maxD*maxD;
   const gx=Math.floor(x/SGC),gz=Math.floor(z/SGC),radius=Math.ceil(maxD/SGC);
   for(let i=-radius;i<=radius;i++){
@@ -316,7 +316,10 @@ function nearestSample(x,z,maxD,filt,keepSegment){
       }
     }
   }
-  if(!c)return null;// 선분 위로 투영
+  if(!c)return null;
+  // Street fixtures project the nearest vertex onto their own pair of segments.
+  if(vertex){vertex.c=c;vertex.k=k;return vertex;}
+  // 선분 위로 투영
   const S=c.S;let bk=k,bt=0,bdd=1e18;for(let kk=k-1;kk<=k;kk++){if(kk<0||kk>=S.length-1||keepSegment&&!keepSegment(c,kk))continue;const A=S[kk],B=S[kk+1],dx=B.x-A.x,dz=B.z-A.z,L=dx*dx+dz*dz||1e-9;let t=((x-A.x)*dx+(z-A.z)*dz)/L;t=Math.max(0,Math.min(1,t));const d=(A.x+dx*t-x)**2+(A.z+dz*t-z)**2;if(d<bdd){bdd=d;bk=kk;bt=t;}}
   const A=S[bk],B=S[Math.min(S.length-1,bk+1)];const s=A.s+(B.s-A.s)*bt;const px=A.x+(B.x-A.x)*bt,pz=A.z+(B.z-A.z)*bt;
   const side=Math.sign((x-px)*A.nx+(z-pz)*A.nz)||1;return {c,k:bk,s,d:Math.sqrt(bdd),side,a:A.a};}
@@ -4280,6 +4283,7 @@ API.treeSpots=use=>{
   return spots;
 };
 // 길거리 소품(streetscape.js)용 읽기 전용 자료: 사슬(표본 x,z,s,tx,tz,nx,nz,a), 인도 줄(RUNS), 교차로, 과속방지턱 자리
+API.nearestRoadVertex=(x,z,maxD,out={})=>nearestSample(x,z,maxD,null,null,out);
 API.chains=()=>CH;API.runs=()=>RUNS;API.junctions=()=>[...JUN.values()];API.bumps=()=>BUMPS;
 API.groundHeight=visibleGround;API._dbg={get RAS(){return RAS.inspect();},roadCells:{cell:RAS.cell,next:RAS.next},RW_,RH_,X0,Z0,root};
 const campusParking=[[138,358,libraryStalls],[239,-167,lectureStalls],[300,682,instrumentStalls]];

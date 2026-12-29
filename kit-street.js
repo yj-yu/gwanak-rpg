@@ -147,9 +147,21 @@ function* build(G,R){
   const at=(c,s)=>{const A=c.S;let k=0,h=A.length-1;while(h-k>1){const m=(k+h)>>1;if(A[m].s<s)k=m;else h=m;}const a=A[k],b=A[Math.min(A.length-1,k+1)],f=Math.max(0,Math.min(1,(s-a.s)/((b.s-a.s)||1))),L=(p,q)=>p+(q-p)*f;
     let tx=L(a.tx,b.tx),tz=L(a.tz,b.tz);const l=Math.hypot(tx,tz)||1;tx/=l;tz/=l;return {x:L(a.x,b.x),z:L(a.z,b.z),tx,tz,rx:-tz,rz:tx,a:a.a,h:L(a.a.h,b.a.h)};};
   // 가장 가까운 차도. Roads.roadAt 은 차도 위에서만 답하므로 길가 자리에는 이것을 쓴다. nx,nz 는 길에서 이 점 쪽, side 는 사슬 진행 방향의 오른쪽이면 +1
-  const RG=new Map(),RC=12;for(const c of CH){yield;c.S.forEach((q,k)=>{const g=Math.floor(q.x/RC)*65536+Math.floor(q.z/RC);(RG.get(g)||RG.set(g,[]).get(g)).push([c,k]);});}
-  const roadNear=(x,z,max=20)=>{let c=null,k=0,bd=max*max;const gx=Math.floor(x/RC),gz=Math.floor(z/RC),n=Math.ceil(max/RC);
-    for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++)for(const e of RG.get((gx+i)*65536+gz+j)||[]){const q=e[0].S[e[1]],d=(q.x-x)**2+(q.z-z)**2;if(d<bd){bd=d;c=e[0];k=e[1];}}
+  // Prefer the existing road index. Keep a fallback for cached older Roads.
+  const RG=R.nearestRoadVertex?null:new Map(),RC=12,vertex={};
+  if(RG)for(const c of CH){yield;c.S.forEach((q,k)=>{const g=Math.floor(q.x/RC)*65536+Math.floor(q.z/RC);(RG.get(g)||RG.set(g,[]).get(g)).push([c,k]);});}
+  const roadNear=(x,z,max=20)=>{let c=null,k=0;
+    if(!RG){
+      const seed=R.nearestRoadVertex(x,z,max,vertex);
+      if(!seed)return null;
+      c=seed.c;k=seed.k;
+    }else{
+      let bd=max*max;const gx=Math.floor(x/RC),gz=Math.floor(z/RC),n=Math.ceil(max/RC);
+      for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++){
+        const cell=RG.get((gx+i)*65536+gz+j);if(!cell)continue;
+        for(const e of cell){const q=e[0].S[e[1]],d=(q.x-x)**2+(q.z-z)**2;if(d<bd){bd=d;c=e[0];k=e[1];}}
+      }
+    }
     let m=null;if(c)for(let i=Math.max(0,k-1);i<=k&&i<c.S.length-1;i++){const A=c.S[i],b=c.S[i+1],dx=b.x-A.x,dz=b.z-A.z,l=Math.hypot(dx,dz)||1e-6,t=Math.max(0,Math.min(1,((x-A.x)*dx+(z-A.z)*dz)/(l*l))),px=A.x+dx*t,pz=A.z+dz*t,d=Math.hypot(px-x,pz-z);
       if(!m||d<m.dist)m={c,s:A.s+(b.s-A.s)*t,x:px,z:pz,dist:d,tx:dx/l,tz:dz/l,a:A.a,half:A.a.h,major:A.a.major};}
     if(m){m.side=(z-m.z)*m.tx-(x-m.x)*m.tz<0?-1:1;m.nx=-m.tz*m.side;m.nz=m.tx*m.side;}return m;};
