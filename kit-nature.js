@@ -314,9 +314,21 @@ function* build(L,i,j,C){// 칸 하나: 자리를 다 정한 뒤 올린다
   if(L.C.get(hk(i,j))!==C)return;C.g=new Group(L.name);ST.chunks++;for(const [k,a] of c.l){C.g[k](...a);if(++n%30===0)yield;}}
 class Buffer{constructor(){this.l=[];}put(...a){this.l.push(["put",a]);}bush(...a){this.l.push(["bush",a]);}rock(...a){this.l.push(["rock",a]);}}
 function stream(L,x,z){const m=L.cell;if(Math.hypot(x-L.x,z-L.z)<m*.3&&L.s===season&&!L.old)return;const again=L.s!==season;L.old=0;L.x=x;L.z=z;L.s=season;const out=L.R+m*1.1,want=[];
-  for(const [k,C] of L.C){const d=Math.hypot(C.x-x,C.z-z);if(d>out){L.C.delete(k);if(C.g)add(drop(C.g),1,"drop");}else if(again||C.old){C.old=0;want.push([d,C]);}}
+  for(const [k,C] of L.C){const d=Math.hypot(C.x-x,C.z-z);if(d>out){L.C.delete(k);if(C.g)add(drop(C.g),1,"drop");}else if(again||C.old){C.old=0;if(!C.pending)want.push([d,C]);}}
   for(let i=Math.floor((x-L.R)/m);i<=Math.floor((x+L.R)/m);i++)for(let j=Math.floor((z-L.R)/m);j<=Math.floor((z+L.R)/m);j++){const cx=(i+.5)*m,cz=(j+.5)*m,d=Math.hypot(cx-x,cz-z);if(d>L.R+m*.5||L.C.has(hk(i,j)))continue;const C={i,j,x:cx,z:cz,g:null};L.C.set(hk(i,j),C);want.push([d,C]);}
-  want.sort((a,b)=>a[0]-b[0]);for(const [,C] of want)add((function*(){if(L.C.get(hk(C.i,C.j))!==C)return;const old=C.g;yield* build(L,C.i,C.j,C);if(old&&old!==C.g){yield;old.remove();}})(),1,L.name);}
+  want.sort((a,b)=>a[0]-b[0]);
+  for(const [,C] of want){
+    // An unstarted job already reads the newest tier and season. Once a
+    // build has begun, a change must still be able to queue a replacement.
+    C.pending=true;
+    add((function*(){
+      C.pending=false;
+      if(L.C.get(hk(C.i,C.j))!==C)return;
+      const old=C.g;yield* build(L,C.i,C.j,C);
+      if(old&&old!==C.g){yield;old.remove();}
+    })(),1,L.name);
+  }
+}
 function* drop(g){g.remove();yield;}
 
 /* ───────── 이미 있는 관목, 생울타리, 바위를 부품으로 ───────── */
