@@ -61,8 +61,10 @@ console.log("PASS recycling clear of both ends of the 57 landing before and afte
 
 // Sloped entrances. Project a recorded door point back onto the real outline.
 // The preferred pad must go through the usual blocker checks. If occupied,
-// the normal two-sided search must still work for this building.
-for(const [dong,dx,dz,X,Z] of [["20",138.0234,408.8619,137.274,413.076],
+// use the second surveyed space or the normal search on ordinary sites.
+for(const [dong,dx,dz,X,Z,other] of [["20",138.0234,408.8619,137.274,413.076],
+  ["14",349.9327,130.7723,344.0256,129.363,[341.9611,128.1391]],
+  ["64",-156.0607,-193.4236,-168.5968,-187.0953,[-170.5484,-189.1031]],
   ["203",-247.8627,419.8016,-236.8386,421.3476],
   ["72",50.5894,17.2561,47.4291,18.8601],
   ["125-1",772.6231,-648.367,767.2737,-652.4393]]){
@@ -80,6 +82,13 @@ for(const [dong,dx,dz,X,Z] of [["20",138.0234,408.8619,137.274,413.076],
   const backup=run((x,z,r,o)=>r===.75&&o.door===false&&!wanted(x,z));
   assert.equal(backup.length,1);
   assert(!wanted(backup[0].x,backup[0].z));
+  if(other){
+    const spare=(x,z)=>Math.hypot(x-other[0],z-other[1])<.002;
+    assert(spare(backup[0].x,backup[0].z));
+    // Neither an inaccessible spot under a terrace nor a steep fall
+    // should be used when both surveyed options are occupied.
+    assert.deepEqual(run((x,z)=>!wanted(x,z)&&!spare(x,z)),[]);
+  }
   assert.deepEqual(run(()=>false),[]);
 }
 console.log("PASS sloping door placement and occupied alternatives");

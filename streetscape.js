@@ -698,7 +698,11 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
     // return wing, so leave room for the full 1.5 m row on the west.
     const pad=binPads[b.dong];
     const putBins=(x,z)=>{add(L_bins,x,surf(x,z),z,face);mark(x,z,0.8,1);cnt("bins");};
-    if(!pad||!tryAt(d,pad[0],[pad[1]],.75,{door:false},putBins))
+    // At 64 the ordinary row is behind the exterior stairs. The row
+    // at 14 crosses a steep bank. Use the clear edge at each site.
+    if(b.dong==="64")tryAt(d,13.4,[4.2,7],.75,{door:false},putBins);
+    else if(b.dong==="14")tryAt(d,1.8,[-5.8,-8.2],.75,{door:false},putBins);
+    else if(!pad||!tryAt(d,pad[0],[pad[1]],.75,{door:false},putBins))
       tryAt(d,1,b.dong==="57"?[4.6,5.8]:[3.4,-3.4,4.6,-4.6],.75,{door:false},putBins);
     // 금연 표지(건물 출입구 앞 10m 금연 구역): 절반의 건물
     if(hash(b.c[0],b.c[1])<0.55)tryAt(d,3.4,[-3.0,3.0,-4.2,4.2],0.4,{},(x,z)=>{sign("nosmoke",x,z,d.nx,d.nz,1.55);});
