@@ -13,6 +13,7 @@ const place=Function("G","clear","window",`
 // Door nodes and confirmed centres of three-bin rows. The first and last
 // bins reach a further half metre from the row centre in each direction.
 const sites=[
+  ["15",[77.3,-24.6],null,[81.272,-26.587]],
   ["16-1",[-27.8,-83.8],null,[-30.032,-87.639]],
   ["19",[137.7,643.5],null,[134.203,638.568]],
   ["21-1",[72.6,503.3],null,[76.66,505.1]],
@@ -36,9 +37,13 @@ const sites=[
   ["36",[8.8,736.8],null,[9.53,741.18]],
   ["49",[261.4,-157.4],null,[257.28,-155.75]],
   ["62-1",[94.1,383.9],null,[95.483,388.12]],
+  ["64",[-160.2,-189.4],null,[-159.532,-185.01]],
   ["72",[44.6,10.9],null,[41.566,14.143]],
+  ["74",[174,21],null,[177.945,23.039]],
+  ["84",[84.2,-32.6],null,[80.881,-29.65]],
   ["85",[260.5,-571.9],null,[259.65,-565.914]],
   ["98-2",[11.3,-530.8],null,[13.095,-534.862]],
+  ["104",[188.3,774.1],null,[187.844,769.683]],
   ["107-1",[408,771],null,[405.072,767.661]],
   ["125-1",[763.7,-644.7],null,[757.673,-645.179]],
   ["128",[726.7,-706.4],null,[731.36,-710.25]],
@@ -47,9 +52,12 @@ const sites=[
   ["201",[-199.7,549.4],null,[-198.97,545.02]],
   ["203",[-245.6,432.9],null,[-242.517,436.096]],
   ["300",[138.3,1221.63],null,[134.346,1223.651]],
+  ["301",[103.8,1356.4],null,[101.365,1360.114]],
   ["314",[132,1140],null,[133.93,1136.001]],
+  ["331",[-116,1414.4],null,[-120.494,1410.355]],
   ["918",[634.4,164.8],null,[631.66,168.3]],
   ["920",[709.8,-235.9],null,[706.2,-238.5]],
+  ["924",[745.9,-162.8],null,[745.914,-159.471]],
   ["925",[686.7,-232.6],null,[689.565,-235.993]]
 ];
 function first(id,point,skip=0){
@@ -74,6 +82,21 @@ for(const [id,door,bins,edge] of sites){
   }
   assert(Math.hypot(a.x-b.x,a.z-b.z)>1.5,id+" fallback needs separate space");
   assert.equal(first(id,door,100),undefined);
+}
+// Keep both spots clear of the raised IBK paving and the sorting row.
+// The fallback near 15 must also leave room for the marker at 84.
+{
+  const ibk=fs.readFileSync(require.resolve("../ibk-center.js"),"utf8"),b=campus.b.find(v=>v.d==="64");
+  const i=ibk.indexOf("const pts=b.p"),j=ibk.indexOf("};",ibk.indexOf("const toLocal=",i));
+  assert(i>0&&j>i);
+  const local=Function("b","x","z",ibk.slice(i,j+2)+"return toLocal(x,z)[1];");
+  const front=+ibk.match(/,PV0=(-?[\d.]+)/)[1];
+  for(const a of checks.filter(s=>s.dong==="64")){
+    assert(local(b,a.x,a.z)+.6<front,"64 by the raised paving");
+    assert(Math.hypot(a.x+168.597,a.z+187.095)>1.9,"64 by the sorting row");
+  }
+  for(const a of checks.filter(s=>s.dong==="15"))for(const b of checks.filter(s=>s.dong==="84"))
+    assert(Math.hypot(a.x-b.x,a.z-b.z)>2.6,"15 and 84 share a site");
 }
 // Dressing adds surfaces outside the route graph. Also check the rails,
 // planters and brick path that pass nearest to the selected door nodes.
