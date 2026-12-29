@@ -18,7 +18,7 @@ if(API.off){settle(false);return;}
 const SPAN={low:{big:86,small:40,bigStep:6.0,smallStep:1.35,ms:1.6,shrub:150},high:{big:165,small:60,bigStep:4.7,smallStep:1.05,ms:2.6,shrub:270}};
 let LOW=false,FK=1,Q=SPAN.high;
 function tune(){const t=window.Render?.tier,k=t?t==="low"||t==="ultralow":QS.get("gfx")==="low"||!!window.__isMobile,l=k||!!window.__isMobile,f=k?1/.6:1;if(l===LOW&&f===FK&&layers[0].R)return false;LOW=l;FK=f;Q=SPAN[l?"low":"high"];for(const L of layers){L.R=Q[L.name];L.step=Q[L.name+"Step"];}for(const n of ["green","nature"]){const m=Kit.families[n]?.mesh;if(m)m.castShadow=!k;}/* 낮음에서는 옛 관목처럼 그림자를 드리우지 않는다 */return true;}
-let G,R,season=-1;const ST={adopted:0,mirrored:0,chunks:0,seasons:0,ms:0,maxMs:0,stepMs:0,errors:0};
+let G,R,season=-1;const ST={adopted:0,chunks:0,seasons:0,ms:0,maxMs:0,stepMs:0,errors:0};
 const SEA={spring:0,summer:1,autumn:2,fall:2,winter:3};
 function seasonNow(){const s=document.body.dataset.season;if(s in SEA)return SEA[s];try{const m=new Date(2026,2,2+G.dayIdx()).getMonth()+1;return m>=3&&m<=5?0:m<=8&&m>5?1:m<=11&&m>8?2:3;}catch(e){return 0;}}
 
@@ -333,14 +333,28 @@ function* adoptKenney(name,list){const [size,kind]=KENNEY[name],o=list[0],E=new 
 // 바위와 관목이 섞여 계속 다시 채워지는 메시(등산로, 구역 맞춤): 보이는 것만 거울처럼 따라간다
 class Mirror{constructor(o,fn){this.o=o;this.fn=fn;this.v=-1;this.c=-1;this.map=new Map();hideOld(o);}
   stale(){return this.o.instanceMatrix.version!==this.v||this.o.count!==this.c||this.s!==season;}
-  *sync(){const o=this.o,M=o.instanceMatrix;if(!this.stale())return;this.v=M.version;this.c=o.count;const fresh=this.s!==season;this.s=season;const a=M.array,C=o.instanceColor?.array,tiles=new Map(),todo=[];o.updateWorldMatrix(true,false);
+  *sync(){const o=this.o,M=o.instanceMatrix;if(this.ended||!this.stale())return;this.v=M.version;this.c=o.count;const fresh=this.s!==season;this.s=season;const a=M.array,C=o.instanceColor?.array,tiles=new Map(),todo=[];o.updateWorldMatrix(true,false);
     for(let i=0;i<o.count;i++){const j=i*16;if(!a[j]&&!a[j+2]&&!a[j+5])continue;const k=hk(Math.floor(a[j+12]/64),Math.floor(a[j+14]/64));let t=tiles.get(k);if(!t)tiles.set(k,t={h:0,l:[]});t.h=(t.h+h32(Math.round(a[j+12]*8),Math.round(a[j+14]*8),C?Math.round(C[i*3]*15)*16+Math.round(C[i*3+1]*15):0))>>>0;t.l.push(i);}
     for(const [k,t] of tiles){const old=this.map.get(k);if(old&&!fresh&&old.h===t.h&&old.n===t.l.length)continue;todo.push([k,t,t.l.map(i=>[_m.fromArray(a,i*16).clone().premultiply(o.matrixWorld),C?new T.Color().fromArray(C,i*3):new T.Color(1,1,1)])]);}
     yield;for(const [k,old] of this.map)if(!tiles.has(k)){old.E.remove();this.map.delete(k);yield;}
-    for(const [k,t,L] of todo){const E=new Group("mirror");let n=0;for(const [m,c] of L){m.decompose(_p,_q,_s);_e.setFromQuaternion(_q,"YXZ");this.fn(E,_p,_s,_e.y,c);if(++n%25===0)yield;}this.map.get(k)?.E.remove();this.map.set(k,{h:t.h,n:t.l.length,E});E.show(this.vis!==false);yield;}
-    ST.mirrored=[...mirrors.values()].reduce((q,M)=>[...M.map.values()].reduce((a,t)=>a+t.n,q),0);}
+    for(const [k,t,L] of todo){
+      // The source mesh can leave the scene while this job is queued or paused.
+      if(this.ended)return;
+      const E=this.pending=new Group("mirror");let n=0;
+      try{
+        for(const [m,c] of L){
+          m.decompose(_p,_q,_s);_e.setFromQuaternion(_q,"YXZ");this.fn(E,_p,_s,_e.y,c);
+          if(++n%25===0){yield;if(this.ended)return;}
+        }
+        this.map.get(k)?.E.remove();this.map.set(k,{h:t.h,n:t.l.length,E});this.pending=null;
+      }finally{this.cancelTile();}
+      E.show(this.vis!==false);yield;
+    }
+  }
+  cancelTile(){this.pending?.remove();this.pending=null;}
   show(v){this.vis=v;for(const t of this.map.values())t.E.show(v);}
-  end(){for(const t of this.map.values())t.E.remove();this.map.clear();}}
+  end(){this.ended=true;this.cancelTile();for(const t of this.map.values())t.E.remove();this.map.clear();}
+}
 // 구역 맞춤(zone-match.js)의 관목은 종 이름 없이 계절 색만 있어, 그 색표에서 가장 가까운 종을 고른다
 const ZM=[["forsythia","#f2d23a","#5d8a3e","#8a8a3c","#7a6a52"],["azalea","#d8458f","#4b7238","#9a4a35","#5a4a3c"],["boxwood","#4e7a3a","#3f6a31","#476e36","#3e6232"],["euonymus","#5f8f42","#4a7a37","#7a7a3a","#4f6a3c"]].map(q=>[q[0],q.slice(1).map(h=>new T.Color(h))]);
 const zmKind=c=>{let b="azalea",m=1e9;for(const [k,l] of ZM){const q=l[season],d=(q.r-c.r)**2+(q.g-c.g)**2+(q.b-c.b)**2;if(d<m){m=d;b=k;}}return b;};
@@ -442,7 +456,9 @@ function tick(){if(document.hidden)return;try{
     if(frame%5===0)for(const [o,E] of taken){if(!o.parent&&!o.isScene){E.remove();taken.delete(o);continue;}if(o.layers.mask)o.layers.mask=0;/* 셰이더를 미리 만들던 render.js 가 되켠 것 */E.show(shown(o));}
     if(!sweeping&&now>nextSweep){sweeping=true;add((function*(){try{yield* sweep();}finally{sweeping=false;nextSweep=performance.now()+(++sweeps<10?4000:20000);}})(),0,"sweep");}
   }catch(e){fail(e);}}
-API.stats=()=>{const k=Kit.stats?.()||{};return Object.assign({live:API.live,low:LOW,season,groups:groups.size,items:[...groups].reduce((a,g)=>a+g.g.n+g.n.n,0),jobs:left(),layers:layers.map(L=>[L.name,L.C.size]),mirrors:[...mirrors].map(([o,M])=>[o.name,o.count,M.map.size,M.vis]),trunks:TRUNK.size,green:k.families?.green,nature:k.families?.nature},ST);};
+API.stats=()=>{const k=Kit.stats?.()||{};
+  let mirrored=0;for(const m of mirrors.values())for(const t of m.map.values())mirrored+=t.n;
+  return Object.assign({mirrored,live:API.live,low:LOW,season,groups:groups.size,items:[...groups].reduce((a,g)=>a+g.g.n+g.n.n,0),jobs:left(),layers:layers.map(L=>[L.name,L.C.size]),mirrors:[...mirrors].map(([o,M])=>[o.name,o.count,M.map.size,M.vis]),trunks:TRUNK.size,green:k.families?.green,nature:k.families?.nature},ST);};
 API.zone=zone;API.refresh=()=>{for(const L of layers)L.x=1e9;};
 async function start(){const [a,b]=await Promise.all([Kit.load("green"),Kit.load("nature")]);if(!a||!b){API.off=true;R.takeKerbs?.("nature");settle(false);return;}
   tune();season=seasonNow();API.live=true;settle(true);add((function*(){yield* ground();setInterval(tick,300);tick();yield* vines();})(),0,"ground");}
