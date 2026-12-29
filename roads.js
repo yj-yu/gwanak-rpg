@@ -1434,6 +1434,27 @@ function* settleCrossfalls(){
   for(const v of vertices.values())if(v.h!==v.original)for(const [levels,index] of v.stores)levels[index]=v.h;
 }
 yield* settleCrossfalls();
+// 호암교수회관 쪽 주차장. 아래 진입로의 종단 경사를 양쪽 주차칸에 잇고
+// 멈춤턱 뒤부터 낙성대로15길 보도 전에 원래 비탈로 돌아간다.
+if(sections){
+  const {sub,cw,ch}=sections,dx=cw/sub,dz=ch/sub;
+  const y0=gH(729,-719.7),grade=(gH(782.9,-711.6)-y0)/54.5;
+  for(let j=Math.ceil((-737-Z0)/dz);j<(-695-Z0)/dz;j++){
+    if(j%4===0)yield;
+    for(let i=Math.ceil((720-X0)/dx);i<(805-X0)/dx;i++){
+      const x=X0+i*dx-729,z=Z0+j*dz+719.7;
+      const u=.988896*x+.14861*z,v=.988896*z-.14861*x;
+      // 주차선 바깥으로 4m를 잇되, 위 도로 쪽은 두 길 사이의 남은 폭만 쓴다.
+      const t=Math.max(0,(-.55-u)/4,(u-69)/4,(-11.8-v)/4,(v-6.28-.025*u)/(1.38+.025*u));
+      if(t>=1)continue;
+      const s=sections.sharedVertex(i,j);
+      if(s.boundary)continue;
+      const h=y0+grade*Math.max(0,Math.min(54.5,u))+.012*v;
+      const level=h+(s.levels[0][s.indices[0]]-h)*t*(.5+.5*t*(3-2*t));
+      for(let k=0;k<s.n;k++)s.levels[k][s.indices[k]]=level;
+    }
+  }
+}
 // 301동 앞 나무 쉼터. 계단식 지형을 만들 때 받침 아래만 고르고 보도 전에 기존 경사에 잇는다.
 if(terrace){
   const {left,top,dx,dz,cols,levels}=terrace,cx=137.9,cz=1183.5,h=terrace.heightAt(cx,cz);
