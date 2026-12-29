@@ -64,7 +64,7 @@ class Lines{
     }
   }
   near(x,z,r){
-    let best=null,bd=r;
+    let best=null,bd=r,bx,bz,vx,vz,len;
     const n=Math.ceil(r/this.c),i=floor(x/this.c),j=floor(z/this.c);
     for(let p=-n;p<=n;p++)for(let q=-n;q<=n;q++){
       const row=this.m.get(key(i+p,j+q));if(!row)continue;
@@ -73,10 +73,13 @@ class Lines{
         const t=max(0,min(1,((x-L.a[0])*dx+(z-L.a[1])*dz)/l)),px=L.a[0]+dx*t,pz=L.a[1]+dz*t;
         if(abs(px-x)>=bd||abs(pz-z)>=bd)continue;
         const d=hypot(px-x,pz-z);
-        if(d<bd){bd=d;const k=Math.sqrt(l);best={d,x:px,z:pz,tx:dx/k,tz:dz/k,w:L.w,o:L.o};}
+        if(d<bd){bd=d;best=L;bx=px;bz=pz;vx=dx;vz=dz;len=l;}
       }
     }
-    return best;
+    // Only the closest segment needs a direction and a result object.
+    if(!best)return null;
+    const k=Math.sqrt(len);
+    return {d:bd,x:bx,z:bz,tx:vx/k,tz:vz/k,w:best.w,o:best.o};
   }
 }
 const WALL=new Lines(8),PATH=new Lines(8),STEP=new Lines(8),WATER=[];

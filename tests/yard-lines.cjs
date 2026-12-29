@@ -13,6 +13,22 @@ const Lines=Function("Set","key",`
  ${src.slice(i,j)}
  return Lines;
 `)(class extends Set{constructor(){super();sets++;}},key);
+// A closer wall can be found many times during a single search. Do not
+// normalize the direction of every temporary match.
+{
+  let normals=0;
+  const source=Function("Math","key",`
+    const {floor,max,min,hypot,abs}=Math;
+    ${src.slice(i,j)}
+    return new Lines(8);
+  `)(Object.assign(Object.create(Math),{sqrt(v){normals++;return Math.sqrt(v);}}),key);
+  for(let n=0;n<48;n++)source.add([0,n/8],[6,n/8],.5,n);
+  assert.deepEqual(source.near(3,6,8),{x:3,z:47/8,d:1/8,tx:1,tz:0,w:.5,o:47});
+  assert(source.near(8,17,1)===null);
+  assert.equal(normals,1,"only the final tangent is needed");
+  source.add([9,9],[9,9],0,"point");
+  assert.deepEqual(source.near(9,9,.2),{x:9,z:9,d:0,tx:0,tz:0,w:0,o:"point"});
+}
 const map=new Lines(8),reference=new Map();
 function add(a,b,w,id){
   map.add(a,b,w,id);
