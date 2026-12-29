@@ -43,6 +43,7 @@ const sites=[
   ["36",[8.8,736.8],null,[9.53,741.18]],
   ["49",[261.4,-157.4],null,[257.28,-155.75]],
   ["58",[89.3,-433.5],null,[86.41,-435.152]],
+  ["60",[19.6,200.8]],
   ["62-1",[94.1,383.9],null,[95.483,388.12]],
   ["64",[-160.2,-189.4],null,[-159.532,-185.01]],
   ["72",[44.6,10.9],null,[41.566,14.143]],
@@ -55,6 +56,7 @@ const sites=[
   ["98-2",[11.3,-530.8],null,[13.095,-534.862]],
   ["104",[188.3,774.1],null,[187.844,769.683]],
   ["107-1",[408,771],null,[405.072,767.661]],
+  ["109",[117.1,101.3]],
   ["113",[33.2,-347.6],null,[27.991,-344.531]],
   ["125-1",[763.7,-644.7],null,[757.673,-645.179]],
   ["128",[726.7,-706.4],null,[731.36,-710.25]],
@@ -276,14 +278,44 @@ async function map(low){
     }
   }
   // On exterior stairs a plinth can appear level while it blocks the path.
-  const flights=checks.filter(s=>["5","8","30"].includes(s.dong));
-  assert.equal(flights.length,6);
+  const flights=checks.filter(s=>["5","8","30","60","109"].includes(s.dong));
+  assert.equal(flights.length,10);
   for(const {x,z,ry,dong} of flights){
     const c=Math.cos(ry),s=Math.sin(ry);
     for(let i=-5;i<=5;i++)for(let j=-3;j<=3;j++){
       const X=x+c*i/8+s*j/8,Z=z-s*i/8+c*j/8;
       assert(w.Landmarks.stairFloor(X,Z)==null&&lib.walkTop(X,Z)==null,
         dong+" on the steps at "+[X,Z]);
+    }
+  }
+  // The hall installs a separate paved forecourt. Keep the steps, the
+  // lounge approach and the route along the front of the building open.
+  const hall=checks.filter(q=>q.dong==="60");
+  assert.equal(hall.length,2);
+  const early=hall.map(q=>R.surfaceH(q.x,q.z)-.04);
+  w.BuildQueue={wrap:(_,build)=>build,slices(){}};
+  w.setInterval=()=>0;
+  w._run("admin-hall.js");
+  for(let i=0;i<100&&!w.AdminHall.ready&&!w.AdminHall.error;i++)await new Promise(done=>setTimeout(done,60));
+  assert(w.AdminHall.ready&&!w.AdminHall.error,w.AdminHall.error||"hall not ready");
+  const plan=w.BuildingGeometry.administration(g.BYDONG.get("60").p);
+  const lounge=plan.doors.find(d=>d.id==="lounge");
+  const path=g.D.r.find(r=>r.t==="footway"&&r.p.some(([x,z])=>x===-3.3&&z===221.9)&&r.p.some(([x,z])=>x===19.6&&z===200.8));
+  assert(path,"front path");
+  for(const [idx,{x,z,ry}] of hall.entries()){
+    const c=Math.cos(ry),s=Math.sin(ry),base=R.surfaceH(x,z)-.04;
+    for(let i=-4;i<=4;i++)for(let j=-2;j<=2;j++){
+      const X=x+c*i/8+s*j/8,Z=z-s*i/8+c*j/8;
+      const u=plan.uOf(X,Z),v=plan.wOf(X,Z);
+      assert(u>lounge.u+lounge.half+.25&&v< -2.48&&v> -6.4,"hall entrance or steps");
+      for(let k=1;k<path.p.length;k++){
+        const [a,b]=path.p[k-1],dx=path.p[k][0]-a,dz=path.p[k][1]-b;
+        const t=Math.max(0,Math.min(1,((X-a)*dx+(Z-b)*dz)/(dx*dx+dz*dz||1)));
+        assert(Math.hypot(X-a-t*dx,Z-b-t*dz)>1.5,"hall walk");
+      }
+      const top=w.AdminHall.floorAt(X,Z);
+      assert(top!=null&&Math.abs(top-R.surfaceH(X,Z))<.001,"hall surface");
+      for(const y of [base,early[idx]])assert(y<=top&&top-y<=.08,"hall plinth spans both load orders");
     }
   }
   assert.equal(stairs,234);
