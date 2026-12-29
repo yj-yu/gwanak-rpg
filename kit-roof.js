@@ -175,6 +175,9 @@ API.owns=d=>!!LAY?.roofs[d];API.floor=d=>LAY?.roofs[d]?.f||null;API.list=()=>Obj
 
 /* ───────── 시작 ───────── */
 function* all(){const p=G.camera?.position||{x:0,z:0},L=Object.keys(LAY.roofs).filter(d=>byDong(d)).sort((a,b)=>{const q=d=>{const c=byDong(d).c;return Math.hypot(c[0]-p.x,c[1]-p.z);};return q(a)-q(b);});
+  // The campus layout averages ten parts per item. Leave some space
+  // for the first nearby drains and seams. This is a hint, never a cap.
+  if(kit&&!kit.n)kit.reserve?.(12*L.reduce((s,d)=>s+LAY.roofs[d].items.length,0));
   for(const d of L){try{yield* build(d);}catch(e){console.warn("[kit-roof]",d,e);ST.error=String(e&&e.stack||e);}yield;}}
 async function start(){
   G=window.__g;const [f,J]=await Promise.all([window.Kit&&!Kit.off?Kit.load("roof"):null,fetch("kit/roof-layout.json"+ver).then(r=>r.ok?r.json():null).catch(()=>null)]);

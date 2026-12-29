@@ -27,6 +27,10 @@ async function plain(){
   D.b.forEach((b,i)=>{if(!b.d)BY.set('@'+i,{dong:null,i,p:b.p,c:b.c,h:b.h,ground:100,top:100+b.h});});// 동 번호 없는 건물
   const {w,K,puts,err,cam}=await place(J,BY);
   const N=keys.reduce((n,d)=>n+J[d].items.length,0);ok(K.ready&&!K.stats.error&&!err.length,'오류 없이 놓음 '+(K.stats.error||err[0]||''));ok(K.stats.roofs===keys.length&&K.stats.items===N,`${K.stats.roofs}동, 항목 ${K.stats.items} / ${N}, 부품 ${puts.length}`);
+  // Count only real initial placements, before near-roof floors are added.
+  const initial=w.Kit.families.roof,extra=w.Kit.families['roof-more']?.n||0;
+  ok(K.stats.parts>0&&initial?.n+extra===K.stats.parts&&initial.cap>=initial.n&&initial.cap<=K.stats.parts*1.3,
+    `옥상 배치 표 ${initial?.n} / ${initial?.cap}`);
   ok(puts.every(q=>q[0] in mode),'모르는 부품 없음 '+[...new Set(puts.filter(q=>!(q[0] in mode)).map(q=>q[0]))]);
   ok(puts.every(([,x,y,z,o])=>[x,y,z,...(o.size||[]),...(o.q||[]),...[].concat(o.s??[])].every(Number.isFinite)&&(o.size||[].concat(o.s??[])).every(v=>v>0)),'자리와 크기가 올바른 수');
   const st=new Set(PT.filter(p=>p.s).map(p=>p.id));ok(puts.every(q=>!st.has(q[0])||q[4].size),'늘어나는 부품에는 크기가 있음');

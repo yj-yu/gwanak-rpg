@@ -83,6 +83,21 @@ async function test(shift){
   assert(f.cap>=16384,"incremental allocation lost geometric growth");
   props.__version=f.uI.value.version;
   f.dirty.push(at(13));flush([[13,1,at(13)*3%width,3]]);
+  // A hint must never cause a bigger later table than adding one at a time.
+  const base=new f.constructor("plain",f.D),hint=new f.constructor("hint",f.D);
+  hint.reserve(14520);
+  assert.equal(hint.uI.value.image.height,Math.ceil(14520*3/width));
+  const before=hint.rows;
+  hint.add(0,4,9,12,{});
+  hint.reserve(30000); // A repeated layout pass must not grow a live batch.
+  assert.equal(hint.rows,before);
+  for(let i=1;i<=50000;i++){
+    if(i>base.cap)base.grow(i);
+    if(i>hint.cap)hint.grow(i);
+    if(i>=14520)assert(hint.cap<=base.cap&&hint.cap>=i);
+    if(i===23658)assert(hint.cap<base.cap,"all surveyed roofs still allocate a double table");
+  }
+  assert.equal(hint.rows[0],4);assert.equal(hint.on[0],1);
   // The facade header declares an upper bound before its first instance.
   const head=z.gunzipSync(fs.readFileSync(require.resolve("../kit/facade-place.gz"))).toString();
   const n=JSON.parse(head.slice(0,head.indexOf("\n"))).n;

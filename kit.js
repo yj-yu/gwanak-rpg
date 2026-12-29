@@ -317,11 +317,26 @@ class Family{
   mount(scene){if(this.mesh)return;this.wear(this.materials());this.mesh=new KitMesh(this);if(this.hasClear)this.mesh2=new ClearMesh(this);if(this.D.J.atlas)loadAtlas(this);
     if(!this.stage.world){scene.add(this.mesh);if(this.mesh2)scene.add(this.mesh2);this.shown=true;this.stamp++;return;}// 방은 열 때 가림막이 있으니 바로 건다
     warm(this,[this.mat,this.depth,this.glass],scene,()=>{scene.add(this.mesh);if(this.mesh2)scene.add(this.mesh2);this.shown=true;this.stamp++;});}
+  // Approximate the first batch, then grow between the same boundaries
+  // as normal incremental placement. Only empty batches can opt in.
+  reserve(n){
+    if(this.n||n<=this.cap)return;
+    const rows=this.uI.value.image.height;
+    this.grow(n);this.baseRows=rows;
+  }
   grow(n){
     if(n<=this.cap)return;
     // Grow geometrically for individual additions. Larger up-front reservations
     // already specify their upper bound and need only the final row rounded up.
-    const cap=Math.max(256,this.cap*2,n);
+    let cap=Math.max(256,this.cap*2,n);
+    if(this.baseRows){
+      // After reaching an old boundary, use a half step before doubling.
+      const now=this.uI.value.image.height;
+      let h=this.baseRows;
+      while(h<now)h*=2;
+      if(h===now)h+=Math.ceil(h/2);
+      cap=Math.max(n,Math.floor(h*TW/3));
+    }
     const H=Math.ceil(cap*3/TW),a=new Float32Array(TW*H*4);if(this.rows)a.set(this.rows);this.rows=a;this.cap=Math.floor(TW*H/3);
     const g=(A,Ty,k)=>{const b=new Ty(this.cap*k);if(A)b.set(A);return b;};
     this.ball=g(this.ball,Float32Array,4);this.part=g(this.part,this.parts.length<=256?Uint8Array:Uint16Array,1);this.lim=g(this.lim,Float32Array,3);this.on=g(this.on,Uint8Array,1);this.home=g(this.home,Int32Array,1);
