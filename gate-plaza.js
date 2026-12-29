@@ -602,10 +602,12 @@ const contact=(x,z,w,d,round=false)=>{
 const DG="#3b3f43",DG2="#2c2f32",LAMPLIGHT="#f3efe0";
 function tLamp(x,z,ang,y0){const y=y0??deckY(x,z);cyl(pb,DG,x,y+3.2,z,0.085,6.4,G_CYL6);const bx=Math.cos(ang),bz=-Math.sin(ang);
   box(pb,DG,x,y+6.42,z,1.9,0.14,0.16,ang);for(const s of [-1,1]){box(pb,DG2,x+bx*s*0.85,y+6.33,z+bz*s*0.85,0.5,0.14,0.26,ang);box(pb,LAMPLIGHT,x+bx*s*0.85,y+6.255,z+bz*s*0.85,0.42,0.02,0.2,ang);}
-  cyl(pb,DG2,x,y+0.15,z,0.16,0.3,G_CYL6);
+  // 서쪽 네 자리는 광장보다 높은 보도의 판석에 묻힌다. 기둥과 조명은 그대로 두고 받침만 보도에 맞춘다.
+  const foot=y0==null&&R?.root&&API.onCurbApron(x,z)?Math.max(y,roadY(x,z)):y;
+  cyl(pb,DG2,x,foot+0.15,z,0.16,0.3,G_CYL6);
   if(y0==null)contact(x,z,1.5,1.5,true);
-  box(pb,"#4a4d51",x,y+.032,z,.43,.065,.43,ang);
-  cyl(pb,"#767a7e",x,y+.31,z,.135,.04,G_CYL6);
+  box(pb,"#4a4d51",x,foot+.032,z,.43,.065,.43,ang);
+  cyl(pb,"#767a7e",x,foot+.31,z,.135,.04,G_CYL6);
   box(pb,DG2,x+Math.sin(ang)*.08,y+.65,z+Math.cos(ang)*.08,.09,.39,.013,ang);
 }
 function bollard(x,z,col="#4a4e52"){const y=deckY(x,z);cyl(pb,col,x,y+0.4,z,0.1,0.8);cyl(pb,"#d9dcdf",x,y+0.68,z,0.105,0.05);
