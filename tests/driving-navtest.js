@@ -33,13 +33,18 @@ const {chromium}=require("playwright");
     const junction=await page.evaluate(()=>Roads.drivingRoute(-1122.7,-1117,-986.1,-806.5)?.distance);
     assert.ok(junction>540&&junction<565,"The one-way endpoint must remain reachable from the connecting street");
     if(!output)await page.evaluate(()=>__g.renderer.setPixelRatio(.5));
-    await page.evaluate(()=>{
+    await page.evaluate(async()=>{
       const car=ASSETS.traffic.find(v=>v.lane<3&&v.o.visible&&v.o.name==="avante"),o=car.o,g=__g;
+      // Road checks take different numbers of traffic ticks on different GPUs.
+      // Start on the gate approach. Past the turn, the route points backwards.
+      car.s=11;car.dir=1;car.yaw=null;
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       g.closeCard();g.P.x=o.position.x+Math.cos(o.rotation.y)*1.8;g.P.z=o.position.z-Math.sin(o.rotation.y)*1.8;
       g.P.mt=null;g.P.route=[];g.camDist=32;
     });
     await page.keyboard.press("e");
     await page.waitForFunction(()=>Vehicles.state().source==="traffic"&&Vehicles.driving());
+    await page.keyboard.down("Space");
     await page.keyboard.press("m");
     await page.locator("#ui-search").fill("60");
     await page.locator("#ui-results button").first().click();
@@ -52,14 +57,39 @@ const {chromium}=require("playwright");
       const g=__g,route=QuestNav.path(),objective=QuestNav.current(),marker=g.scene.getObjectByName("quest-navigation-marker");
       const marks=g.scene.getObjectByName("quest-navigation-trail"),view=g.camera;
       const proj=new THREE.Vector3(),matrix=new THREE.Matrix4(),ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
-      const pavingMeshes=[];
-      g.scene.traverse(o=>{if(o.isMesh&&o.name==="roads-asphalt")pavingMeshes.push([o,new THREE.Box3().setFromObject(o)]);});
-      function cast(x,z){
-        const targets=pavingMeshes.filter(([,b])=>x>=b.min.x-.01&&x<=b.max.x+.01&&z>=b.min.z-.01&&z<=b.max.z+.01).map(([o])=>o);
-        ray.set(proj.set(x,Roads.vehH(x,z)+6,z),down);
-        return ray.intersectObjects(targets,false)[0]?.point.y;
+      const asphalt=[],blocks=[];
+      g.scene.traverse(o=>{
+        if(!o.isMesh||(o.name!=="roads-asphalt"&&o.name!=="roads-sidewalk"))return;
+        (o.name==="roads-asphalt"?asphalt:blocks).push([o,new THREE.Box3().setFromObject(o)]);
+      });
+      // Some surveyed lanes share the sidewalk mesh. Match the actual span,
+      // including each end's width. The nearest road can be a different branch.
+      const stone=[];
+      for(const {S} of Roads.chains())for(let i=1;i<S.length;i++){
+        const p=S[i-1],q=S[i],f=Survey.finish(p.a.i,(p.x+q.x)/2,(p.z+q.z)/2);
+        if(f&&!f[1]&&f[0]>=2&&f[0]<=4)stone.push({p,q,kind:f[0]+9});
       }
-      function asphalt(x,z){
+      function cast(x,z){
+        const targets=list=>list.filter(([,b])=>x>=b.min.x-.01&&x<=b.max.x+.01&&z>=b.min.z-.01&&z<=b.max.z+.01).map(([o])=>o);
+        ray.set(proj.set(x,Roads.vehH(x,z)+6,z),down);
+        const hit=ray.intersectObjects(targets(asphalt),false)[0];
+        if(hit)return hit.point.y;
+        if(!Roads.isRoad(x,z)||!Roads.roadAt(x,z))return;
+        for(const h of ray.intersectObjects(targets(blocks),false)){
+          const lane=h.object.geometry.attributes.gwLane;
+          if(!lane)continue;
+          const {a,b,c}=h.face;
+          for(const {p,q,kind} of stone){
+            const reach=Math.max(p.a.h,q.a.h)+.6;
+            if(Math.hypot(x-p.x,z-p.z)>reach+q.s-p.s||q.s<=p.s)continue;
+            if([a,b,c].every(i=>{
+              const s=lane.getZ(i),t=(s-p.s)/(q.s-p.s),half=p.a.h+t*(q.a.h-p.a.h);
+              return s>=p.s-.01&&s<=q.s+.01&&Math.abs(lane.getY(i)-64*kind-2*(half+.25)*1.03)<.01;
+            }))return h.point.y;
+          }
+        }
+      }
+      function pavedAt(x,z){
         const centre=cast(x,z);if(centre!=null)return centre;
         // Shared Float32 triangle edges can miss a ray at the exact survey point.
         // Require visible paving on all four sides of such a seam, within 1 cm.
@@ -70,7 +100,7 @@ const {chromium}=require("playwright");
       const off=[];
       for(let i=0;i<marks.count;i++){
         marks.getMatrixAt(i,matrix);
-        const p=new THREE.Vector3().setFromMatrixPosition(matrix).applyMatrix4(marks.matrixWorld),surface=asphalt(p.x,p.z);
+        const p=new THREE.Vector3().setFromMatrixPosition(matrix).applyMatrix4(marks.matrixWorld),surface=pavedAt(p.x,p.z);
         if(surface!=null)onRoad++;
         else off.push([p.x,p.z]);
         heightError=Math.max(heightError,Math.abs(p.y-.14-Roads.vehH(p.x,p.z)));
@@ -83,7 +113,7 @@ const {chromium}=require("playwright");
           const a=route.pts[i-1],b=route.pts[i],parts=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/3));
           for(let j=1;j<=parts;j++){
             const x=a[0]+(b[0]-a[0])*j/parts,z=a[1]+(b[1]-a[1])*j/parts;
-            samples++;if(asphalt(x,z)==null)misses.push([x,z]);
+            samples++;if(pavedAt(x,z)==null)misses.push([x,z]);
           }
         }
       }
@@ -104,24 +134,27 @@ const {chromium}=require("playwright");
     });
     const drive=await inspect(),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
     console.log("Driving route",JSON.stringify({...drive,misses:drive.misses.slice(0,6),off:drive.off.slice(0,5)}));
-    assert.ok(drive.samples>60&&drive.misses.length===0,"Route left rendered asphalt "+JSON.stringify(drive.misses.slice(0,12)));
+    assert.ok(drive.samples>60&&drive.misses.length===0,"Route left rendered driving surface "+JSON.stringify(drive.misses.slice(0,12)));
     assert.ok(drive.arrows>8&&drive.onRoad===drive.arrows&&drive.visible>=2&&drive.heightError<.055,"Driving arrows leave the road or camera");
     assert.ok(drive.pinVisible&&dist(drive.pin,drive.approach)<.15&&dist(drive.endpoint,drive.approach)<.2&&dist(drive.approach,drive.goal)>3,
       "Road destination must be marked separately from the entrance "+JSON.stringify(drive));
+    await page.keyboard.up("Space");
     if(output){
       await page.keyboard.press("h");
       await page.evaluate(()=>{window.UIOpt?.set("lbNpc",false);window.UIOpt?.set("lbTitle",false);window.Labels?.apply();});
       await page.waitForFunction(()=>!document.querySelector("#tour-stamp:not([hidden])"));
-      await page.keyboard.down("w");
-      try{
-        await page.waitForFunction(()=>Vehicles.state().v>3);
-        await page.screenshot({path:path.join(output,"driving-directions.png")});
-      }finally{await page.keyboard.up("w");}
-      await page.keyboard.down("Space");
-      try{await page.waitForFunction(()=>Math.abs(Vehicles.state().v)<.45);}
-      finally{await page.keyboard.up("Space");}
-      await page.keyboard.press("h");
     }
+    // Exercise the same stop and dismount whether or not we save a picture.
+    await page.keyboard.down("w");
+    try{
+      await page.waitForFunction(()=>Vehicles.state().v>3);
+      if(output)await page.screenshot({path:path.join(output,"driving-directions.png")});
+    }finally{await page.keyboard.up("w");}
+    await page.keyboard.down("Space");
+    try{
+      await page.waitForFunction(()=>Math.abs(Vehicles.state().v)<.05);
+      if(output)await page.keyboard.press("h");
+    }finally{await page.keyboard.up("Space");}
     await page.keyboard.press("e");
     await page.waitForFunction(()=>{
       const it=QuestNav.current(),mark=__g.scene.getObjectByName("quest-navigation-marker")?.position;
@@ -137,9 +170,13 @@ const {chromium}=require("playwright");
       "Exiting should restore the same destination's walking route and marker "+JSON.stringify(foot));
     await page.keyboard.press("e");
     await page.waitForFunction(()=>Vehicles.driving());
+    // Hold the brake when selecting pins. Traffic keeps moving under the map.
+    await page.keyboard.down("Space");
+    await page.waitForFunction(()=>Math.abs(Vehicles.state().v)<.05);
     const points=await page.evaluate(()=>{
       const {x,z,yaw}=Vehicles.state();
-      return [19,42].map(d=>[x+Math.sin(yaw)*d,z+Math.cos(yaw)*d]);
+      // Select two distinct pins along the straight section before the bend.
+      return [19,34].map(d=>[x+Math.sin(yaw)*d,z+Math.cos(yaw)*d]);
     });
     // The same canvas click and Shift-click as a player; just centre the large map
     // on the chosen nearby road so the test can hit the exact two world points.
@@ -153,6 +190,7 @@ const {chromium}=require("playwright");
     assert.equal(destinations.length,2,"Shift-click should add a driving waypoint");
     await page.locator('#ui-pick [data-mode="drive"]').first().click();
     await page.waitForFunction(()=>!__ui.mapOpen&&QuestNav.path()?.mode==="drive");
+    await page.keyboard.up("Space");
     await page.keyboard.down("w");
     try{
       await page.waitForFunction(id=>QuestNav.current()?.id===id,destinations[1].id);
@@ -165,7 +203,7 @@ const {chromium}=require("playwright");
     assert.ok(await page.evaluate(()=>Vehicles.driving()&&!QuestNav.auto),"The driver keeps control at the waypoint");
     assert.equal(await page.evaluate(()=>QuestNav.waypoints().length),1,"The driver must keep the final destination until exiting");
     await page.keyboard.down("Space");
-    try{await page.waitForFunction(()=>Math.abs(Vehicles.state().v)<.45);}
+    try{await page.waitForFunction(()=>Math.abs(Vehicles.state().v)<.05);}
     finally{await page.keyboard.up("Space");}
     await page.keyboard.press("e");
     await page.waitForFunction(()=>!Vehicles.driving());
