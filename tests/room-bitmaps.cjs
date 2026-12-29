@@ -3,6 +3,7 @@
 "use strict";
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
 const T=require("../three.min.js"),win={THREE:T};
+const uploads=require("./_room-uploads.cjs")(T);
 const shape=new WeakMap(),calls=[];
 const env={window:win,document:{},URL,URLSearchParams,console,location:{href:"https://game.local/",search:""},
   fetch:async url=>{
@@ -27,6 +28,7 @@ async function run(low){
   for(const n of names)c.surf(n);
   look.finish(r,c.def,low);
   await r.ready;
+  assert.equal(uploads.pending(),0,"room surfaces queued on the outdoor renderer");
   look.release(r);
   const textures=names.length*(low?1:2);
   console.log({low,textures,decodes:calls.length,pixels:calls.reduce((s,[,,w,h])=>s+w*h,0)});

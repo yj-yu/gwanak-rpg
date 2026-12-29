@@ -38,7 +38,8 @@ async function resizeHint(blob,width,quality){
 }
 API.resizeHint=resizeHint;
 function texture(name,srgb,low){
-  let e=texs.get(name);if(e)return e;const T=window.THREE;e={n:0,t:new T.Texture()};const t=e.t;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=low?2:8;t.flipY=false;if(srgb)t.colorSpace=T.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;
+  let e=texs.get(name);if(e)return e;const T=window.THREE;e={n:0,t:new T.Texture()};const t=e.t;t.userData.roomOnly=true;
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=low?2:8;t.flipY=false;if(srgb)t.colorSpace=T.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;
   e.ready=(async()=>{const b=await (await fetch(url("tex/in/"+name+".webp"))).blob(),opt={premultiplyAlpha:"none",colorSpaceConversion:"none"};
     if(texs.get(name)!==e)return;
     const hint=low&&await resizeHint(b,512,"medium");
