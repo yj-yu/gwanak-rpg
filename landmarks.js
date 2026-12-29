@@ -288,25 +288,46 @@ function part(geo,color,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1,order="XYZ"){
   return g;}
 const box=(c,x,y,z,w,h,d,ry=0,rx=0,rz=0)=>part(G_BOX,c,x,y,z,rx,ry,rz,w,h,d);
 const cyl=(c,x,y,z,r,h,geo=G_CYL,rx=0,rz=0)=>part(geo,c,x,y,z,rx,0,rz,r*2,h,r*2);
+const xfNormal=new T.Matrix3();
 function merge(list,uv=false){
   let n=0,count=0,off=0,indexed=false;
-  for(const p of list){
+  for(const item of list){
+    const p=item.template||item;
     n+=p.attributes.position.count;
     count+=p.index?.count??p.attributes.position.count;
     if(p.index)indexed=true;
   }
   const index=indexed?new (n>65535?Uint32Array:Uint16Array)(count):null;
   const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=uv?null:new Float32Array(n*3),uvs=uv?new Float32Array(n*2):null;let o=0;
-  for(const p of list){
+  for(const item of list){
+    const p=item.template||item;
     if(index){
       const a=p.index?.array,len=a?.length??p.attributes.position.count;
       for(let i=0;i<len;i++)index[off++]=o+(a?a[i]:i);
     }
-    pos.set(p.attributes.position.array,o*3);nor.set(p.attributes.normal.array,o*3);if(col)col.set(p.attributes.color.array,o*3);if(uvs)uvs.set(p.attributes.uv.array,o*2);o+=p.attributes.position.count;p.dispose();}
+    const {position,normal,color,uv:tex}=p.attributes;
+    if(item.template){
+      // Store each repeated prop directly in the final buffer. Preserve the
+      // same inverse transpose and unit normals as BufferGeometry.applyMatrix4.
+      const {x,y,z,ry,s,sy}=item;
+      M4.compose(VV.set(x,y,z),QQ.setFromAxisAngle(UP,ry),SV.set(s,sy,s));
+      xfNormal.getNormalMatrix(M4);
+      for(let i=0;i<position.count;i++){
+        VV.fromBufferAttribute(position,i).applyMatrix4(M4).toArray(pos,(o+i)*3);
+        VV.fromBufferAttribute(normal,i).applyNormalMatrix(xfNormal).toArray(nor,(o+i)*3);
+      }
+    }else{
+      pos.set(position.array,o*3);nor.set(normal.array,o*3);
+    }
+    if(col)col.set(color.array,o*3);
+    if(uvs)uvs.set(tex.array,o*2);
+    o+=position.count;
+    if(!item.template)p.dispose();
+  }
   const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3));
   if(index)g.setIndex(new T.BufferAttribute(index,1));
   if(col)g.setAttribute("color",new T.BufferAttribute(col,3));if(uvs)g.setAttribute("uv",new T.BufferAttribute(uvs,2));g.computeBoundingSphere();return g;}
-const xf=(g,x,y,z,ry=0,s=1,sy)=>{const o=g.clone();M4.compose(VV.set(x,y,z),QQ.setFromAxisAngle(UP,ry),SV.set(s,sy==null?s:sy,s));o.applyMatrix4(M4);return o;};
+const xf=(template,x,y,z,ry=0,s=1,sy=s)=>({template,x,y,z,ry,s,sy});
 /* 자연석: 정이십면체를 위치 기반 난수로 찌그러뜨림 */
 function rockGeo(color,sd,stretch=1){const g=G_ICO.clone();const p=g.attributes.position;
   for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);const h=Math.sin(x*12.9+y*78.2+z*37.7+sd*3.1)*43758.5;const k=0.78+0.4*(h-Math.floor(h));p.setXYZ(i,x*k,(y*k+0.12)*stretch,z*k);}
@@ -1343,7 +1364,8 @@ if(window.EngineeringFalls?.pool){
   const deck=new T.Mesh(merge(timber),MAT);deck.name="lm-fall-deck";deck.receiveShadow=true;st.g.add(deck);
   const benches=[];
   for(const s of [len*.29,len*.73]){const [x,z]=at(s,-.94);
-    const seat=xf(PROTO.bench,x,floor(s),z,Math.atan2(uz,-ux)),p=seat.attributes.position;
+    // These benches are reshaped to the slope before the final merge.
+    const seat=merge([xf(PROTO.bench,x,floor(s),z,Math.atan2(uz,-ux))]),p=seat.attributes.position;
     for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)+floor(s+(p.getX(i)-x)*ux+(p.getZ(i)-z)*uz)-floor(s));
     benches.push(seat);}
   const seats=new T.Mesh(merge(benches),MAT);seats.name="lm-fall-benches";seats.castShadow=true;st.g.add(seats);
