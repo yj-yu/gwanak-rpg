@@ -273,24 +273,27 @@ let seed=4190;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/214748
 
 /* ───────── 도형 도우미: 정점색 하나로 합친다 (assets.js와 같은 방식) ───────── */
 const UP=new T.Vector3(0,1,0),M4=new T.Matrix4(),QQ=new T.Quaternion(),VV=new T.Vector3(),SV=new T.Vector3(),EU=new T.Euler(),CC=new T.Color();
-// 같은 상자와 기둥은 한 번만 펼친다. 색이 있는 소품에는 좌표와 법선만 복제한다.
+// 상자와 기둥의 모서리는 면마다 한 번만 변환하고 원본 삼각형 순서를 유지한다.
 function solidUnit(g){
-  const a=(g.index?g.toNonIndexed():g).attributes;
-  return new T.BufferGeometry().setAttribute("position",a.position).setAttribute("normal",a.normal);
+  const a=g.attributes;
+  return new T.BufferGeometry().setAttribute("position",a.position).setAttribute("normal",a.normal).setIndex(g.index);
 }
 const G_BOX=solidUnit(new T.BoxGeometry(1,1,1)),G_CYL=solidUnit(new T.CylinderGeometry(.5,.5,1,8)),G_CYL16=solidUnit(new T.CylinderGeometry(.5,.5,1,16)),G_CYL6=solidUnit(new T.CylinderGeometry(.5,.5,1,6)),
   G_ICO=solidUnit(new T.IcosahedronGeometry(.5,1)),G_ICO0=solidUnit(new T.IcosahedronGeometry(.5,0)),G_CONE=solidUnit(new T.ConeGeometry(.5,1,8));
-function part(geo,color,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1,order="XYZ"){const g=geo.index?geo.toNonIndexed():geo.clone();
+function part(geo,color,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1,order="XYZ"){
+  const g=new T.BufferGeometry().setAttribute("position",geo.attributes.position.clone()).setAttribute("normal",geo.attributes.normal.clone());
+  if(geo.index)g.setIndex(geo.index.clone());
   M4.compose(VV.set(x,y,z),QQ.setFromEuler(EU.set(rx,ry,rz,order)),SV.set(sx,sy,sz));g.applyMatrix4(M4);CC.set(color);
   const n=g.attributes.position.count,c=new Float32Array(n*3);for(let i=0;i<n;i++){c[i*3]=CC.r;c[i*3+1]=CC.g;c[i*3+2]=CC.b;}g.setAttribute("color",new T.BufferAttribute(c,3));
-  for(const k of Object.keys(g.attributes))if(k!=="position"&&k!=="normal"&&k!=="color")g.deleteAttribute(k);return g;}
+  return g;}
 const box=(c,x,y,z,w,h,d,ry=0,rx=0,rz=0)=>part(G_BOX,c,x,y,z,rx,ry,rz,w,h,d);
 const cyl=(c,x,y,z,r,h,geo=G_CYL,rx=0,rz=0)=>part(geo,c,x,y,z,rx,0,rz,r*2,h,r*2);
 function merge(list,uv=false){
   let n=0,count=0,off=0,indexed=false;
   for(const p of list){
     n+=p.attributes.position.count;
-    if(uv){count+=p.index?.count??p.attributes.position.count;if(p.index)indexed=true;}
+    count+=p.index?.count??p.attributes.position.count;
+    if(p.index)indexed=true;
   }
   const index=indexed?new (n>65535?Uint32Array:Uint16Array)(count):null;
   const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=uv?null:new Float32Array(n*3),uvs=uv?new Float32Array(n*2):null;let o=0;
