@@ -376,7 +376,16 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   const kit=KIT&&Kit.has("street","lamp-8m")?Kit.batch("street"):null;API.kit=kit;
   const wob=(x,z,k)=>(hash(x+k*1.7,z-k*2.3)-.5)*2;
   const PLATE={cross:["sign-cross",.36],bump:["sign-bump",.44],limit:["sign-speed30",.33],nosmoke:["sign-nosmoke",.25]};// 판, 판 가운데에서 기둥 끝까지
-  const sign=(k,x,z,fx,fz,hp)=>{const y=surf(x,z),yaw=ryOf(fx,fz);
+  const sign=(k,x,z,fx,fz,hp)=>{
+    const move=edgeSigns.get(rampKey(x,z));
+    let y;
+    if(move&&move[0]===k){
+      x=move[3];z=move[4];
+      if(R.isRoad(x,z)||R.isCrosswalk(x,z)||shut(x,z)||G.buildingAt(x,z,.3)||busy(x,z,.6,1|2|4)||inWater(x,z))return false;
+      if(R.fixtureH)y=R.fixtureH(x,z,19);
+    }
+    y??=surf(x,z);
+    const yaw=ryOf(fx,fz);
     if(kit&&k==="bus")kit.put("sign-bus",x,y,z,{yaw,far:320});
     else if(kit){const [id,top]=PLATE[k],o={yaw:yaw+wob(x,z,1)*.04,wall:1,far:300};
       kit.put("sign-post",x,y,z,{size:[.1,hp+top,1],far:300});kit.put(id,x,y+hp,z,o);kit.put("sign-back",x,y+hp,z,o);}
@@ -452,6 +461,17 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   // tests/crossing-feet.cjs --print 로 두 지도의 완성된 보도 윗면에서 측정.
   // 각 줄은 지면 위 높이(cm), 이어서 x, z 쌍(m). 차도 기둥과 보행 높이는 그대로 둔다.
   const rampKey=(x,z)=>Math.round(x*100)*1e6+Math.round(z*100),rampFeet=new Map();
+  // 표지 기둥이 차도 위에 걸리는 모서리. 두 지도의 보도 높이가 모두 19cm 이상인 지점으로 옮긴다.
+  const edgeSigns=new Map();
+  for(const p of [
+    ["cross",-192.94,-301.97,-194.84,-303.17],
+    ["cross",-183.22,416.09,-183.42,415.69],
+    ["bump",491.84,78.57,492.44,78.57],
+    ["bump",456.3,71.21,456.3,70.61],
+    ["bump",240.06,-456.35,240.56,-455.75],
+    ["bump",244.96,-457.65,245.26,-456.65],
+    ["bump",87.92,889.58,87.62,890.88]
+  ])edgeSigns.set(rampKey(p[1],p[2]),p);
   for(const row of [
     [8,311.34,-464.87,606.97,-519.47],
     [9,494.48,110.15,-195.56,-210.84,-200.15,-389,3.63,-672.18,-440.41,-712.91,-846.41,-985.34,628.04,-288.32,-117.35,-421.64,627.54,-728.92],
@@ -552,13 +572,14 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   /* ── 3. 과속방지턱 표지, 제한속도 표지 ── */
   const roadSign=(k,c0x,c0z,tx,tz,h,dirT,back)=>{// 진행 방향 dirT(+1/-1) 차로의 오른쪽 길가, 대상에서 back m 앞
     const nx=-tz,nz=tx;for(const extra of [0.7,1.4,2.2]){const x=c0x-tx*dirT*back+nx*dirT*(h+extra),z=c0z-tz*dirT*back+nz*dirT*(h+extra);
-      if(inside(x,z)&&!R.isRoad(x,z)&&!R.isCrosswalk(x,z)&&!G.buildingAt(x,z,0.3)&&!busy(x,z,0.6,1|2|4)&&!inWater(x,z)){sign(k,x,z,-tx*dirT,-tz*dirT,2.3);return true;}}return false;};
+      if(inside(x,z)&&!R.isRoad(x,z)&&!R.isCrosswalk(x,z)&&!G.buildingAt(x,z,0.3)&&!busy(x,z,0.6,1|2|4)&&!inWater(x,z)){if(sign(k,x,z,-tx*dirT,-tz*dirT,2.3)!==false)return true;}}return false;};
   // 기록된 방지턱과 고원식 횡단보도(Roads.trafficCalming). 일방통행은 차가 오는 쪽만
   for(const b of (R.trafficCalming?R.trafficCalming():[])){yield;const a=R.roadAt(b.x,b.z);if(!a||!inside(b.x,b.z))continue;const l=Math.hypot(a.tx,a.tz)||1;
     for(const d of [1,-1])if(!a.oneway||Math.sign(a.oneway)===d)for(const back of [25,20,30])if(roadSign("bump",b.x,b.z,a.tx/l,a.tz/l,a.half,d,back))break;}
   for(const c of CH){const a0=c.S[Math.floor(c.S.length/2)].a;if(!a0.major||!a0.camp||c.len<120)continue;
     for(let s=60,i=0;s<c.len-40;s+=350,i++){yield;const p=atC(c,s);if(nearCW(p.x,p.z,10))continue;roadSign("limit",p.x,p.z,p.tx,p.tz,p.a.h,i%2?-1:1,0);}}
 
+  edgeSigns.clear();
   /* ── 4. 가드레일: 인도 없는 길, 길가 밖 땅이 꺼지는 곳 ── */
   for(const c of CH){if(c.len<20)continue;const a0=c.S[Math.floor(c.S.length/2)].a;if(a0.park)continue;
     for(const side of [1,-1]){let run=0;for(let s=8;s<c.len-8;s+=4){yield;if(covAt(c,s,4)){run=0;continue;}const p=atC(c,s+2),h=p.a.h;
