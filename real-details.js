@@ -79,18 +79,39 @@ const inPad=(x,z)=>PADS.some(p=>p.P&&pip(x,z,p.P));
 const LMS=(window.Landmarks&&Landmarks.list)?Landmarks.list():[];
 const PF=window.PlacementFix&&!PlacementFix.off&&PlacementFix.okAt?PlacementFix:null;
 // 다른 모듈 소품 자리
-const SPOTS=[];const addSpots=(S,src,m)=>{try{for(const k in S){const v=S[k];const l=Array.isArray(v)?v:(v&&v.list)||[];for(const q of l)if(Array.isArray(q)&&typeof q[0]==="number")SPOTS.push({x:q[0],z:q[1],k:src+":"+k,m:m||0.5});}}catch(e){}};
+// 반경이 다른 벤치와 긴 담장을 함께 찾는다. 같은 종류의 OSM 중복 판정은 고정 거리다.
+function siteIndex(){
+  const cells=new Map(),size=16;let widest=0;
+  return {
+    add(x,z,m,k){
+      const key=Math.floor(x/size)*65536+Math.floor(z/size);
+      cells.set(key,{x,z,m,k,next:cells.get(key)});
+      if(m>widest)widest=m;
+    },
+    near(x,z,r,type){
+      const d=type?r:r+widest;
+      const i1=Math.floor((x+d)/size),j1=Math.floor((z+d)/size);
+      for(let i=Math.floor((x-d)/size);i<=i1;i++)for(let j=Math.floor((z-d)/size);j<=j1;j++){
+        for(let q=cells.get(i*65536+j);q;q=q.next){
+          if(type&&!type.test(q.k))continue;
+          if(Math.hypot(q.x-x,q.z-z)<(type?r:r+q.m))return true;
+        }
+      }
+      return false;
+    }
+  };
+}
+const SPOTS=siteIndex();const addSpots=(S,src,m)=>{try{for(const k in S){const v=S[k];const l=Array.isArray(v)?v:(v&&v.list)||[];for(const q of l)if(Array.isArray(q)&&typeof q[0]==="number")SPOTS.add(q[0],q[1],m||0.5,src+":"+k);}}catch(e){}};
 addSpots(A&&A.spots||{},"assets");if(window.ZoneAssets&&ZoneAssets.spots)addSpots(ZoneAssets.spots,"zone",1.8);// 구역 소품은 크기를 모르니 넉넉히
 // 다른 스레드 몫 자리: 버들골 풍산마당(pungsan.js)
 const KEEP=[[393.6,402.2,32]];
-const USED=[];
+const USED=siteIndex();
 function free(x,z,r=0.5,o={}){if(window.EngTowers?.inDoorWalk?.(x,z,r))return false;if(!inB(x,z))return false;if(bAt(x,z,o.pad==null?0.4:o.pad))return false;const k=Math.min(r,1.6)*0.75;
   for(const [dx,dz] of [[0,0],[k,0],[-k,0],[0,k],[0,-k]]){if(onRoad(x+dx,z+dz))return false;if((dx||dz)&&bAt(x+dx,z+dz,0))return false;}
   if(PF&&!PF.okAt(x,z,Math.min(r,1.2),o.pad==null?0.3:o.pad))return false;
   if(o.noWalk&&R&&R.blocked&&R.blocked(x,z,0))return false;
   if(!o.padOk&&inPad(x,z))return false;
-  for(const q of USED)if(Math.hypot(q[0]-x,q[1]-z)<r+q[2])return false;
-  if(!o.spotOk)for(const q of SPOTS)if(Math.hypot(q.x-x,q.z-z)<r+q.m)return false;
+  if(USED.near(x,z,r)||(!o.spotOk&&SPOTS.near(x,z,r)))return false;
   for(const k of KEEP)if(Math.hypot(k[0]-x,k[1]-z)<k[2]+r)return false;
   if(o.lm)for(const m of LMS)if(Math.hypot(m.x-x,m.z-z)<o.lm)return false;
   return true;}
@@ -98,7 +119,7 @@ function near(x,z,r,o={}){if(free(x,z,r,o))return [x,z];const mx=o.max==null?4:o
   for(let d=0.7;d<=mx;d+=0.7){const n=Math.max(8,Math.round(d*6));for(let i=0;i<n;i++){const a=i/n*6.2832+d;const px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;if(free(px,pz,r,o))return [px,pz];}}
   if(PF&&PF.spot&&mx>0){const s=PF.spot(x,z,r);if(s&&Math.hypot(s[0]-x,s[1]-z)<=mx+2&&free(s[0],s[1],r,o))return s;}
   return null;}
-const use=(x,z,r)=>USED.push([x,z,r]);const MYSPOTS={};const mySpot=(k,x,z)=>(MYSPOTS[k]=MYSPOTS[k]||[]).push([+x.toFixed(1),+z.toFixed(1)]);
+const use=(x,z,r)=>USED.add(x,z,r);const MYSPOTS={};const mySpot=(k,x,z)=>(MYSPOTS[k]=MYSPOTS[k]||[]).push([+x.toFixed(1),+z.toFixed(1)]);
 // 길(보행로, 차도) 점 해시: 소품이 가장 가까운 길을 보게
 const PH=new Map();{const re=/footway|path|pedestrian|steps|service|residential|tertiary|secondary|primary|living|unclassified|track|cycleway/;
   for(const r of D.r){yield;if(r.tu||!re.test(r.t))continue;for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/4));
@@ -295,7 +316,7 @@ const mappedGateNodes=new Set(OSMW.filter(([kind])=>kind==="gatew").flatMap(([, 
 for(const [ty,ox,oz,id,e] of OSM){yield;if(mappedShelters.has(id)){skip(ty,"전용 쉼터");continue;}const d=DEF[ty];if(!d){skip(ty,"종류 없음");continue;}/*i18n-skip*/
   // The gate ways below supply the jambs. Their centre nodes sit in the open passage.
   if(ty==="gate"&&mappedGateNodes.has(ox+","+oz))continue;
-  if(d.dup&&SPOTS.some(q=>d.dup.test(q.k)&&Math.hypot(q.x-ox,q.z-oz)<3)){skip(ty,"중복");continue;}/*i18n-skip*/
+  if(d.dup&&SPOTS.near(ox,oz,3,d.dup)){skip(ty,"중복");continue;}/*i18n-skip*/
   if(d.indoor&&bAt(ox,oz,0)){skip(ty,"실내");continue;}
   if(ty==="manhole"&&onRoad(ox,oz)){skip(ty,"차도(roads 데칼)");continue;}/*i18n-skip*/
   const o=Object.assign({max:d.max==null?3.5:d.max},d.o||{});const p=near(ox,oz,d.r||.5,o);if(!p){skip(ty,"빈자리 없음");continue;}/*i18n-skip*/
