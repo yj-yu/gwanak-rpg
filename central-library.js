@@ -101,6 +101,22 @@ function cap(A,contour,holes,y,up,k){const yF=typeof y==="function"?y:()=>y;cons
   for(const f of faces){const a=all[f[0]],b=all[f[1]],c=all[f[2]];const P=v=>[v.x,yF(v.x,v.y),v.y],U=v=>[v.x,v.y];
     const cr=(b.y-a.y)*(c.x-a.x)-(b.x-a.x)*(c.y-a.y);
     if((cr>0)===up)tri(A,[P(a),P(b),P(c)],N,[U(a),U(b),U(c)],k);else tri(A,[P(a),P(c),P(b)],N,[U(a),U(c),U(b)],k);}}
+// Paving, steps and the deck have texture coordinates and vertex colours.
+// They do not share the wall material or its indexed format.
+function detailLists(){
+  const column=FacadeOpening.pageColumns?.(false,512);
+  return column?{p:column(Float32Array),n:column(Float32Array),u:column(Float32Array),c:column(Float32Array)}:{p:[],n:[],u:[],c:[]};
+}
+function detailGeometry(a){
+  const g=new T.BufferGeometry();
+  for(const [name,values,width] of [["position",a.p,3],["normal",a.n,3],["uv",a.u,2],["color",a.c,3]]){
+    const data=new Float32Array(values.length);
+    if(values.move)values.move(data,0);else data.set(values);
+    g.setAttribute(name,new T.BufferAttribute(data,width));
+  }
+  g.computeBoundingSphere();
+  return g;
+}
 function toGeo(A,base,facade){
   const parts=facade?[A,facade]:[A],count=parts.reduce((sum,p)=>sum+p.k.length,0);
   const draw=parts.reduce((sum,p)=>sum+p.indices.length,0);
@@ -631,7 +647,7 @@ function run(G){
     }));
   }
   const COLS=[],ROOFI=[],roofTrees=[];// [x,y0,z,sx,sy,sz,ry,(color)]
-  const STEP={p:[],n:[],u:[],c:[]};
+  const STEP=detailLists();
   /* 걷는 높이 목록: 회전 사각형(계단 디딤판, 통로 바닥, 데크). 위 높이는 수 또는 함수(lz). 8m 격자로 찾는다. Roads.lift 감싸기로 사람, NPC 높이에 더한다 */
   const WALK=[],WG=new Map(),WC=8;
   const addWalk=(cx,cz,ry,w,d,top,tag)=>{const ca=Math.cos(ry),sa=Math.sin(ry),r=Math.hypot(w,d)/2;const o={cx,cz,ca,sa,hw:w/2,hd:d/2,top,tag};WALK.push(o);
@@ -1251,7 +1267,7 @@ function run(G){
   const amap=new T.CanvasTexture(acv);amap.colorSpace=T.SRGBColorSpace;amap.anisotropy=4;const aemi=new T.CanvasTexture(ecv);aemi.colorSpace=T.SRGBColorSpace;
 
   // 쌓개: q4(네 점, 법선, uv 4, 색) 감김 자동, wbox(중심, 축 A, 반길이 ha, 반폭 hb, 아래, 위, 색, uv 칸, 앞(+A)칸, 뒤(-A)칸)
-  const DA={p:[],n:[],u:[],c:[]};
+  const DA=detailLists();
   const q4=(S,P,N,UV,col)=>{const e1=[P[1][0]-P[0][0],P[1][1]-P[0][1],P[1][2]-P[0][2]],e2=[P[2][0]-P[0][0],P[2][1]-P[0][1],P[2][2]-P[0][2]];
     const cx=e1[1]*e2[2]-e1[2]*e2[1],cy=e1[2]*e2[0]-e1[0]*e2[2],cz=e1[0]*e2[1]-e1[1]*e2[0];const ord=(cx*N[0]+cy*N[1]+cz*N[2])>=0?[0,1,2,0,2,3]:[0,2,1,0,3,2];
     for(const i of ord){S.p.push(P[i][0],P[i][1],P[i][2]);S.n.push(N[0],N[1],N[2]);S.u.push(UV[i][0],UV[i][1]);S.c.push(col[0],col[1],col[2]);}};
@@ -1357,8 +1373,8 @@ function run(G){
       DJ.inDeck=(x,z)=>{const dx=x-a[0],dz=z-a[1];const lx=dx*e[0]+dz*e[1],ly=dx*n[0]+dz*n[1];return lx>X0&&lx<X1&&ly>0&&ly<DEP-0.2;};
       API.doraji={x:+Wd(L/2,DEP/2)[0].toFixed(1),z:+Wd(L/2,DEP/2)[1].toFixed(1),y:+dY.toFixed(2),ground:[+gmin.toFixed(1),+gmax.toFixed(1)],steps:DJ.steps,len:+L.toFixed(1)};}}
   const djMat=new T.MeshLambertMaterial({map:amap,vertexColors:true,emissive:0xffffff,emissiveMap:aemi,emissiveIntensity:0.6});
-  if(DA.p.length){const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(DA.p,3));g.setAttribute("normal",new T.Float32BufferAttribute(DA.n,3));g.setAttribute("uv",new T.Float32BufferAttribute(DA.u,2));g.setAttribute("color",new T.Float32BufferAttribute(DA.c,3));g.computeBoundingSphere();
-    const m=new T.Mesh(g,djMat);m.castShadow=true;m.receiveShadow=true;scene.add(m);EX2.push(m);API.stats.djTris=DA.p.length/9;}
+  if(DA.p.length){const g=detailGeometry(DA);
+    const m=new T.Mesh(g,djMat);m.castShadow=true;m.receiveShadow=true;scene.add(m);EX2.push(m);API.stats.djTris=g.attributes.position.count/3;}
 
   /* ── InstancedMesh: 기둥, 보(1) + 옥상 설비, 안테나(1) ── */
   const unit=new T.BoxGeometry(1,1,1);unit.translate(0,0.5,0);
@@ -1369,8 +1385,7 @@ function run(G){
   const roofMat=new T.MeshLambertMaterial({color:0xffffff,map:concTex("#e8e8e4")});
   const IMC=mkIM(COLS,colMat,true),IMR=mkIM(ROOFI,roofMat,!LOW);
   // 계단 메시
-  const sg=new T.BufferGeometry();sg.setAttribute("position",new T.BufferAttribute(new Float32Array(STEP.p),3));sg.setAttribute("normal",new T.BufferAttribute(new Float32Array(STEP.n),3));
-  sg.setAttribute("uv",new T.BufferAttribute(new Float32Array(STEP.u),2));sg.setAttribute("color",new T.BufferAttribute(new Float32Array(STEP.c),3));sg.computeBoundingSphere();window.MemDiet?.scrap(STEP);
+  const sg=detailGeometry(STEP);window.MemDiet?.scrap(STEP);
   const gt=graniteTex();gt.repeat.set(1/1.2,1/1.2);const stepMat=new T.MeshLambertMaterial({color:0xffffff,map:gt,vertexColors:true});
   const steps=new T.Mesh(sg,stepMat);steps.receiveShadow=true;scene.add(steps);
   steps.name="library-paving";IMC.name="library-structure";
