@@ -169,27 +169,33 @@ API.sweep=()=>{
 // The first cell of an enclosed four-connected region has pavement above and
 // to its left. Start there in row-major order to preserve the planting seed.
 function* roadIslands(raster,width,height,sliced=false){
+  const size=width*height,read=raster.cell||((i,j)=>raster[j*width+i]);
+  const advance=raster.next||(i=>i);
   // Unseen -> queued -> finished. Both transitions only set bits, so four
   // cells share a byte without touching the road mask or adjacent searches.
-  const seen=new Uint8Array(Math.ceil(raster.length/4));
+  const seen=new Uint8Array(Math.ceil(size/4));
   const state=k=>(seen[k>>2]>>((k&3)*2))&3;
   const mark=(k,value)=>{seen[k>>2]|=value<<((k&3)*2);};
   const limit=600,queue=new Uint32Array(limit);
   const paved=13,majorRoad=2,queued=1,finished=3;
   for(let row=1;row<height-1;row++){
     if(sliced&&row%4===0)yield null;
-    for(let seed=row*width+1,end=(row+1)*width-1;seed<end;seed++){
-      if((raster[seed]&paved)||!(raster[seed-1]&paved)||!(raster[seed-width]&paved)||state(seed))continue;
+    // Test the paved left neighbour first. The island itself can begin in
+    // an empty tile even when its left edge is at the end of a stored tile.
+    for(let i=advance(0,row);i<width-2;i=advance(i+1,row)){
+      if(!(read(i,row)&paved)||(read(i+1,row)&paved)||!(read(i+1,row-1)&paved))continue;
+      const seed=row*width+i+1;
+      if(state(seed))continue;
       // Stay near the seed so adjacent searches quickly hit a rejected area.
       queue[0]=seed;mark(seed,queued);
       let first=0,last=1,closed=true,major=0,edge=0;
       while(first<last&&closed){
         const k=queue[first++];
         const x=k%width;
-        if(k<width||k>=raster.length-width||x===0||x===width-1){closed=false;break;}
+        if(k<width||k>=size-width||x===0||x===width-1){closed=false;break;}
         for(let d=0;d<4;d++){
           const next=d===0?k-1:d===1?k+1:d===2?k-width:k+width;
-          const bits=raster[next];
+          const bits=read(next%width,(next/width)|0);
           if(bits&paved){edge++;if(bits&majorRoad)major++;continue;}
           const prev=state(next);
           if(prev===finished){closed=false;break;}
@@ -225,7 +231,7 @@ function* build(G,R){const T=THREE,scene=G.scene,gH=(R&&R.groundHeight)||G.hAt;
   const plant=[];// 꽃/잎 자리 [x,y,z,s,band,bedId,kind(0 꽃 1 잎)]
   let bedId=0;
   // 2-1) 교통섬, 중앙 분리대: 1m 래스터에서 차도/인도/횡단보도(13)로 둘러싸인 작은 땅
-  if(R){const D=R._dbg,RAS=D.RAS,W=D.RW_,H=D.RH_,X0=D.X0,Z0=D.Z0;
+  if(R){const D=R._dbg,RAS=D.roadCells||D.RAS,W=D.RW_,H=D.RH_,X0=D.X0,Z0=D.Z0;
     const LMS=(window.Landmarks&&Landmarks._dbg&&Landmarks._dbg.LMS)||[];const plazas=[];for(const st of LMS)for(const c of (st.cull||[]))if(c&&c.P&&c.P.length>2)plazas.push(c.P);
     const pip=(x,z,P)=>{let ins=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])ins=!ins;}return ins;};
     for(const mem of roadIslands(RAS,W,H,true)){

@@ -108,11 +108,55 @@ function meshGrade(x,z,cells){
   return fu+fv<=1?a+(d-a)*fu+(b-a)*fv:c+(b-c)*(1-fu)+(d-c)*(1-fv);
 }
 /* ── 래스터(1m): 1 차도 2 주요 차도 4 인도 8 횡단보도 16 OSM 보도선 ── */
-const RW_=Math.ceil(X1-X0),RH_=Math.ceil(Z1-Z0),RAS=new Uint8Array(RW_*RH_);
+const RW_=Math.ceil(X1-X0),RH_=Math.ceil(Z1-Z0),RAS=roadMask(RW_,RH_);
+function roadMask(w,h){
+  // A 16 by 16 tile is a byte per metre. Tile zero is shared by empty ground.
+  // A page holds 256 tiles, so adding a street never copies the other tiles.
+  const cols=Math.ceil(w/16),size=cols*Math.ceil(h/16);
+  let slots=size<=65535?new Uint16Array(size):new Uint32Array(size);
+  let pages=[new Uint8Array(65536)],used=0,full=null;
+  function cell(i,j){
+    if(full)return full[j*w+i];
+    const id=slots[(j>>4)*cols+(i>>4)];
+    if(!id)return 0;
+    return pages[id>>8][((id&255)<<8)+((j&15)<<4)+(i&15)];
+  }
+  function stamp(i,j,v){
+    if(full){if(v)full[j*w+i]|=v;else full[j*w+i]=0;return;}
+    const t=(j>>4)*cols+(i>>4);
+    let id=slots[t];
+    if(!id){
+      if(!v)return;
+      id=slots[t]=++used;
+      if(!(id&255))pages.push(new Uint8Array(65536));
+    }
+    const page=pages[id>>8],k=((id&255)<<8)+((j&15)<<4)+(i&15);
+    if(v)page[k]|=v;else page[k]=0;
+  }
+  // A row scan can skip unallocated tiles, including long runs of mountain.
+  function next(i,j){
+    if(full||i>=w)return i;
+    const row=(j>>4)*cols;
+    let x=i>>4;
+    if(slots[row+x])return i;
+    while(++x<cols&&!slots[row+x]){}
+    return Math.min(w,x<<4);
+  }
+  // Inspection still exposes one live, mutable byte array on demand.
+  function inspect(){
+    if(!full){
+      const data=new Uint8Array(w*h);
+      for(let j=0;j<h;j++)for(let i=next(0,j);i<w;i=next(i+1,j))data[j*w+i]=cell(i,j);
+      full=data;slots=pages=null;
+    }
+    return full;
+  }
+  return {cell,stamp,next,inspect};
+}
 function stamp(ax,az,bx,bz,r,bit){const x0=Math.max(0,Math.floor(Math.min(ax,bx)-r-X0)),x1=Math.min(RW_-1,Math.ceil(Math.max(ax,bx)+r-X0)),z0=Math.max(0,Math.floor(Math.min(az,bz)-r-Z0)),z1=Math.min(RH_-1,Math.ceil(Math.max(az,bz)+r-Z0));
   const dx=bx-ax,dz=bz-az,L=dx*dx+dz*dz||1e-9,r2=r*r;
-  for(let j=z0;j<=z1;j++){const pz=Z0+j+0.5;for(let i=x0;i<=x1;i++){const px=X0+i+0.5;let t=((px-ax)*dx+(pz-az)*dz)/L;t=t<0?0:t>1?1:t;const ex=px-ax-dx*t,ez=pz-az-dz*t;if(ex*ex+ez*ez<=r2)RAS[j*RW_+i]|=bit;}}}
-const ras=(x,z)=>{const i=Math.floor(x-X0),j=Math.floor(z-Z0);return i<0||j<0||i>=RW_||j>=RH_?0:RAS[j*RW_+i];};
+  for(let j=z0;j<=z1;j++){const pz=Z0+j+0.5;for(let i=x0;i<=x1;i++){const px=X0+i+0.5;let t=((px-ax)*dx+(pz-az)*dz)/L;t=t<0?0:t>1?1:t;const ex=px-ax-dx*t,ez=pz-az-dz*t;if(ex*ex+ez*ez<=r2)RAS.stamp(i,j,bit);}}}
+const ras=(x,z)=>{const i=Math.floor(x-X0),j=Math.floor(z-Z0);return i<0||j<0||i>=RW_||j>=RH_?0:RAS.cell(i,j);};
 
 /* ── 1. 도로 분류, 폭 ── */
 const inCampus=(x,z)=>{if(!D.campus)return true;for(const ring of D.campus){let ins=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const xi=ring[i][0],zi=ring[i][1],xj=ring[j][0],zj=ring[j][1];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))ins=!ins;}if(ins)return true;}return false;};
@@ -1471,7 +1515,7 @@ function stampPavement(P,a,b,c){
     const x=X0+i+.5,z=Z0+j+.5;
     if(sign*((bx-ax)*(z-az)-(bz-az)*(x-ax))>=-1e-7&&
        sign*((cx-bx)*(z-bz)-(cz-bz)*(x-bx))>=-1e-7&&
-       sign*((ax-cx)*(z-cz)-(az-cz)*(x-cx))>=-1e-7)RAS[j*RW_+i]|=1;
+       sign*((ax-cx)*(z-cz)-(az-cz)*(x-cx))>=-1e-7)RAS.stamp(i,j,1);
   }
 }
 function pavementFace(mesh,ids,joints,owner){
@@ -1796,7 +1840,7 @@ for(const cn of corners){if(cn.straight)continue;
       }
       // Register the same footprint in the one-metre walking raster.
       for(let j=Math.floor(505-Z0);j<=Math.ceil(515-Z0);j++)for(let i=Math.floor(-151-X0);i<=Math.ceil(-128-X0);i++){
-        if(corner129Offset(X0+i+.5,Z0+j+.5)!=null)RAS[j*RW_+i]|=4;
+        if(corner129Offset(X0+i+.5,Z0+j+.5)!=null)RAS.stamp(i,j,4);
       }
       // Continue the stone kerb along the front of the landing.
       const rows=front.map(([x,z,h])=>({inX:x,inZ:z,outX:x+a.ux*.181,outZ:z+a.uz*.181,
@@ -2242,7 +2286,7 @@ function drawParking(ar,visualOnly=false,paintHeight){
   // Include supplemental parking polygons that the vegetation map doesn't have.
   if(tris.length&&(visualOnly||!D.a.includes(ar)))(API.extraAprons??=[]).push(ar.p);
   const pip=(x,z)=>lotContains(pts,x,z);
-  if(!visualOnly)for(let j=Math.floor(z0);j<=z1;j++)for(let i=Math.floor(x0);i<=x1;i++)if(pip(i+0.5,j+0.5)){const ii=Math.floor(i-X0),jj=Math.floor(j-Z0);if(ii>=0&&jj>=0&&ii<RW_&&jj<RH_)RAS[jj*RW_+ii]|=1;}
+  if(!visualOnly)for(let j=Math.floor(z0);j<=z1;j++)for(let i=Math.floor(x0);i<=x1;i++)if(pip(i+0.5,j+0.5)){const ii=Math.floor(i-X0),jj=Math.floor(j-Z0);if(ii>=0&&jj>=0&&ii<RW_&&jj<RH_)RAS.stamp(ii,jj,1);}
   // 주차 칸: 10m 넘는 변마다 안쪽으로 5m, 2.5m 간격
   const area=pts.reduce((s2,p,i)=>{const q=pts[(i+1)%pts.length];return s2+p.x*q.y-q.x*p.y;},0);const ccw=area>0?1:-1;
   for(let i=0;i<pts.length;i++){const A=pts[i],Bv=pts[(i+1)%pts.length];const L=A.distanceTo(Bv);if(L<10||(ar.rowEdge!==undefined&&i!==ar.rowEdge)||(ar===libraryParking&&i!==0)||(ar===lectureParking&&i!==0))continue;const tx=(Bv.x-A.x)/L,tz=(Bv.y-A.y)/L;let nx=-tz*ccw,nz=tx*ccw;// 안쪽
@@ -2892,7 +2936,7 @@ function* trimAtBuildings(meshes){
     const [x0,z0,x1,z1]=b.bb;
     for(let j=Math.max(0,Math.floor(z0-Z0));j<Math.min(RH_,Math.ceil(z1-Z0));j++)
       for(let i=Math.max(0,Math.floor(x0-X0));i<Math.min(RW_,Math.ceil(x1-X0));i++){
-        const k=j*RW_+i;if(RAS[k]&&G.buildingAt(X0+i+.5,Z0+j+.5)===b)RAS[k]=0;
+        if(RAS.cell(i,j)&&G.buildingAt(X0+i+.5,Z0+j+.5)===b)RAS.stamp(i,j,0);
       }
   }
   // The same wall triangle can occur in several bins. Tags continue
@@ -3025,12 +3069,28 @@ yield* fitPavement(MRK,MRK.i.length,gH,.012,paintStart);
    이 두 색(#d8d3c6 차도, #eee5cc 보도)을 알아보고 아스팔트, 보도블록 무늬로 바꾼다. ?roadpaint=0 끔 ── */
 let painted=0;
 try{const map=gm&&gm.material&&gm.material.map,cv=map&&map.image;if(cv&&cv.getContext&&qs.get("roadpaint")!=="0"){const ctx=cv.getContext("2d"),kx=cv.width/(X1-X0),kz=cv.height/(Z1-Z0);
-  const W13=i=>RAS[i]&13;
+  const W13=(i,j)=>RAS.cell(i,j)&13;
   // 바닥 그림은 1m 칸이라 한 칸만 깎으면 비스듬한 길에서 계단이 번져 가장자리가 톱니로 보인다. 차도는 두 칸 안쪽만 칠한다
-  const wide=k=>W13(k-2)&&W13(k+2)&&W13(k-2*RW_)&&W13(k+2*RW_)&&W13(k-RW_-1)&&W13(k-RW_+1)&&W13(k+RW_-1)&&W13(k+RW_+1);
-  const cls=(i,j)=>{if(i<1||j<1||i>=RW_-1||j>=RH_-1)return 0;const k=j*RW_+i,r=RAS[k];if(!(r&13))return 0;if(!W13(k-1)||!W13(k+1)||!W13(k-RW_)||!W13(k+RW_))return 0;if((r&4)&&!(r&9))return 2;return !EDGES||i>1&&j>1&&i<RW_-2&&j<RH_-2&&wide(k)?1:0;};
+  const wide=(i,j)=>W13(i-2,j)&&W13(i+2,j)&&W13(i,j-2)&&W13(i,j+2)&&W13(i-1,j-1)&&W13(i+1,j-1)&&W13(i-1,j+1)&&W13(i+1,j+1);
+  const cls=(i,j)=>{
+    if(i<1||j<1||i>=RW_-1||j>=RH_-1)return 0;
+    const r=RAS.cell(i,j);
+    if(!(r&13)||!W13(i-1,j)||!W13(i+1,j)||!W13(i,j-1)||!W13(i,j+1))return 0;
+    if((r&4)&&!(r&9))return 2;
+    return !EDGES||i>1&&j>1&&i<RW_-2&&j<RH_-2&&wide(i,j)?1:0;
+  };
   const COL=["","#d8d3c6","#eee5cc"];
-  for(let j=1;j<RH_-1;j++){if(j%32===0)yield;let i=1;while(i<RW_-1){const c=cls(i,j);if(!c){i++;continue;}let e=i+1;while(e<RW_-1&&cls(e,j)===c)e++;ctx.fillStyle=COL[c];ctx.fillRect(i*kx,j*kz,(e-i)*kx+0.6,kz+0.6);painted+=e-i;i=e;}}
+  for(let j=1;j<RH_-1;j++){
+    if(j%32===0)yield;
+    let i=RAS.next(1,j);
+    while(i<RW_-1){
+      const c=cls(i,j);
+      if(!c){i=RAS.next(i+1,j);continue;}
+      let e=i+1;while(e<RW_-1&&cls(e,j)===c)e++;
+      ctx.fillStyle=COL[c];ctx.fillRect(i*kx,j*kz,(e-i)*kx+0.6,kz+0.6);painted+=e-i;
+      i=RAS.next(e,j);
+    }
+  }
   map.needsUpdate=true;}}catch(e){console.warn("[ROADS] paint",e);}
 
 /* ── 장면에 붙이기 ── */
@@ -3857,7 +3917,7 @@ API.isRoad=(x,z,majorOnly)=>{const bit=majorOnly?2:1;return (ras(x,z)&(bit|4))==
 API.isSidewalk=(x,z)=>!!(ras(x,z)&4);
 API.isCrosswalk=(x,z)=>!!(ras(x,z)&8);
 // 길가 울타리가 걸치는 네 칸을 같은 좌표계에서 읽는다.
-const laneCell=(i,j)=>+(i>=0&&i<RW_&&j>=0&&j<RH_&&(RAS[j*RW_+i]&5)===1);
+const laneCell=(i,j)=>+(i>=0&&i<RW_&&j>=0&&j<RH_&&(RAS.cell(i,j)&5)===1);
 API.roadCoverage=(x,z)=>{
   const u=x-X0-.5,v=z-Z0-.5,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
   return (laneCell(i,j)*(1-a)+laneCell(i+1,j)*a)*(1-b)+(laneCell(i,j+1)*(1-a)+laneCell(i+1,j+1)*a)*b;
@@ -3873,7 +3933,7 @@ API.nearAsphalt=(x,z)=>{
   let paved=0;
   for(let j=Math.max(0,v-1);j<=Math.min(RH_-1,v+1);j++){
     const end=Math.min(RW_-1,u+1);
-    for(let i=Math.max(0,u-1);i<=end;i++)paved+=RAS[j*RW_+i]&1;
+    for(let i=Math.max(0,u-1);i<=end;i++)paved+=RAS.cell(i,j)&1;
   }
   if(!paved&&!((ras(x-2,z)|ras(x+2,z)|ras(x,z-2)|ras(x,z+2))&1))return false;
   const n=nearestSample(x,z,20);
@@ -4187,7 +4247,7 @@ API.treeSpots=use=>{
 };
 // 길거리 소품(streetscape.js)용 읽기 전용 자료: 사슬(표본 x,z,s,tx,tz,nx,nz,a), 인도 줄(RUNS), 교차로, 과속방지턱 자리
 API.chains=()=>CH;API.runs=()=>RUNS;API.junctions=()=>[...JUN.values()];API.bumps=()=>BUMPS;
-API.groundHeight=visibleGround;API._dbg={RAS,RW_,RH_,X0,Z0,root};
+API.groundHeight=visibleGround;API._dbg={get RAS(){return RAS.inspect();},roadCells:{cell:RAS.cell,next:RAS.next},RW_,RH_,X0,Z0,root};
 const campusParking=[[138,358,libraryStalls],[239,-167,lectureStalls],[300,682,instrumentStalls]];
 if(window.EngineeringRoads){
   const roadside=[];

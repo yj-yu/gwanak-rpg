@@ -26,14 +26,15 @@ assert.deepEqual(scatter(2,.7,unused),[]);
 const roads=source("roads"),start=roads.indexOf("API.nearAsphalt=");
 assert(start>0);
 let reads=0;
-const mask=new Uint8Array(32*32).fill(4);
+const roadMask=require("./road-mask.cjs")(32,32);
+const mask=roadMask.inspect().fill(4);
 mask[21*32+12]=1;
 const near=Function("RAS","nearestSample",`
 const API={},RW_=32,RH_=32,X0=0,Z0=0;
-const ras=(x,z)=>x>=0&&x<32&&z>=0&&z<32?RAS[Math.floor(z)*32+Math.floor(x)]:0;
+const ras=(x,z)=>x>=0&&x<32&&z>=0&&z<32?RAS.cell(Math.floor(x),Math.floor(z)):0;
 ${roads.match(/const pavedHalf=[^;]+;/)[0]}
 ${roads.slice(start,roads.indexOf("\n};",start)+3)}
-return API.nearAsphalt`)(mask,(x,z)=>{
+return API.nearAsphalt`)(roadMask,(x,z)=>{
   reads++;
   if(x<12)return null;
   return {d:x-10,a:{h:3}};

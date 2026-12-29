@@ -12,7 +12,8 @@ function extract(name){
 const wall={p:[[19,19],[21,19],[21,21],[19,21]],bb:[19,19,21,21]};
 const passage={p:[[60,2],[72,2],[72,7],[60,7]],bb:[60,2,72,7]};
 const G={B:[wall,passage],buildingAt(x,z){return this.B.find(b=>x>b.bb[0]&&z>b.bb[1]&&x<b.bb[2]&&z<b.bb[3]);}};
-const mask=new Uint8Array(80*48).fill(1),D={r:[{t:"road",p:[[61,4],[71,4]]}]};
+const roadMask=require("./road-mask.cjs")(80,48);
+const mask=roadMask.inspect().fill(1),D={r:[{t:"road",p:[[61,4],[71,4]]}]};
 let sets=0,tests=0;
 class Meter extends Set{constructor(...a){super(...a);sets++;}}
 const clip=Function("T","G","D","RAS","Set","visit",`
@@ -20,7 +21,7 @@ const clip=Function("T","G","D","RAS","Set","visit",`
  const vertexArrays=m=>[[m.p,3],[m.u,2]];
  ${extract("function subtractFootprint(").replace("cutVertex){","cutVertex){visit();")}
  ${extract("function* trimAtBuildings(")}
- return trimAtBuildings;`)(T,G,D,mask,Meter,()=>tests++);
+ return trimAtBuildings;`)(T,G,D,roadMask,Meter,()=>tests++);
 function make(n){
   const mesh={p:[],u:[],i:[]};
   function square(x,z,size){

@@ -14,13 +14,15 @@ const data=Uint8Array.from({length:W*H},(_,k)=>((k*29)^(k>>3))&63);
 let calls=0;
 const math=Object.create(Math);
 math.floor=x=>{calls++;return Math.floor(x);};
+const roadMask=require("./road-mask.cjs")(W,H);
+for(let i=0;i<data.length;i++)roadMask.stamp(i%W,Math.floor(i/W),data[i]);
 const {weigh,older}=Function("G","Math","RAS",`
   const [X0,Z0,X1,Z1]=G.D.bounds,RW_=Math.ceil(X1-X0),RH_=Math.ceil(Z1-Z0),API={},R=API;
   ${cut(lanes,"const ras=(x,z)=>","\n")}
   ${cut(lanes,"API.isRoad=","API.trafficCalming=")}
   ${cut(dress,"const onRoad=","const onWalk=")}
   return {weigh:onRoad,older(){delete R.roadCoverage;}};
-`)({D:{bounds}},math,data);
+`)({D:{bounds}},math,roadMask);
 function expected(x,z){
   const i=Math.floor(x-X-.5),j=Math.floor(z-Z-.5),a=x-X-.5-i,b=z-Z-.5-j;
   const test=(i,j)=>+(i>=0&&i<W&&j>=0&&j<H&&(data[j*W+i]&5)===1);
