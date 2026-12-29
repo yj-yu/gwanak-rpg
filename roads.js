@@ -2207,7 +2207,16 @@ for(const c of CH){
         for(let j=0;j<nl;j++){const off=a.one?-edge+lw*(j+0.5):d*(a.frontage?lw*.5:edge-lw*(j+0.5));decals.push({c,s:sd,off,d,cell:0,w:1.6,l:3.0});}}
       if(a.camp){const st=o.s-d*(o.w/2+12);if(st>c.markS+3&&st<c.len-c.markE-3&&!cwNear(c,st,4)){const off=a.one?0:d*(edge*0.5);decals.push({c,s:st,off,d,cell:1,w:Math.min(2.8,edge*0.9),l:Math.min(2.8,edge*0.9)});}}}}
   // 학교 안 주요 도로: 시작에서 40m 지점에 제한속도 30
-  const a=c.S[0].a;if(a.major&&a.camp&&a.speed===30&&c.len>140){for(const d of a.one?[a.ow>=0?1:-1]:[1,-1]){const s=d>0?c.markS+40:c.len-c.markE-40;if(cwNear(c,s,10)||at(c,s).a.speed!==30)continue;const edge=a.h-0.3;decals.push({c,s,off:a.one?0:d*edge*0.5,d,cell:2,w:2.4,l:2.4});}}}
+  const a=c.S[0].a;if(a.major&&a.camp&&a.speed===30&&c.len>140){
+    for(const d of a.one?[a.ow>=0?1:-1]:[1,-1]){
+      let s=d>0?c.markS+40:c.len-c.markE-40,off=a.one?0:d*(a.h-.3)*.5;
+      // 과학교육관(13동) 옆은 점선의 빈 칸에 맞춰 주차선과도 간격을 둔다.
+      if(a.i===627&&a.one&&d>0&&window.Survey?.lines?.length){s+=.96;off=-.24;}
+      if(cwNear(c,s,10)||at(c,s).a.speed!==30)continue;
+      decals.push({c,s,off,d,cell:2,w:2.4,l:2.4});
+    }
+  }
+}
 // 교차로 진입 정지선(교차로에 주요 도로가 둘 이상, 근처에 횡단보도가 없을 때)
 for(const J of JUN.values()){if(J.nMajor<2)continue;for(const am of J.arms){if(!am.major)continue;const c=am.c,a=am.e===0?c.S[0].a:c.S[c.S.length-1].a;const edge=a.h-0.3;
   const s=am.e===0?c.markS+0.3:c.len-c.markE-0.3;if(cwNear(c,s,8))continue;const d=am.e===0?-1:1;// 교차로로 들어가는 진행 방향
