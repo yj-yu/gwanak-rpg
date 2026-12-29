@@ -131,13 +131,47 @@ const facePath=(x,z,dflt)=>{const p=nearestPath(x,z);return p?Math.atan2(p[0]-x,
 /* ───── 도형 도우미 ───── */
 const M4=new T.Matrix4(),QQ=new T.Quaternion(),VV=new T.Vector3(),SV=new T.Vector3(),EU=new T.Euler(),CC=new T.Color(),UP=new T.Vector3(0,1,0);
 const G_BOX=new T.BoxGeometry(1,1,1),G_CYL=new T.CylinderGeometry(.5,.5,1,8),G_CYL6=new T.CylinderGeometry(.5,.5,1,6),G_CYL12=new T.CylinderGeometry(.5,.5,1,12),G_ICO=new T.IcosahedronGeometry(.5,1),G_CONE4=new T.ConeGeometry(.5,1,4);
-function part(geo,color,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1,ord="XYZ"){const g=geo.index?geo.toNonIndexed():geo.clone();M4.compose(VV.set(x,y,z),QQ.setFromEuler(EU.set(rx,ry,rz,ord)),SV.set(sx,sy,sz));g.applyMatrix4(M4);CC.set(color);
-  const n=g.attributes.position.count,c=new Float32Array(n*3);for(let i=0;i<n;i++){c[i*3]=CC.r;c[i*3+1]=CC.g;c[i*3+2]=CC.b;}g.setAttribute("color",new T.BufferAttribute(c,3));for(const k of Object.keys(g.attributes))if(k!=="position"&&k!=="normal"&&k!=="color")g.deleteAttribute(k);return g;}
+// 상자와 원기둥은 변환값만 남기고 마지막 묶음에서 한 번만 펼친다.
+function part(geo,color,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1,ord="XYZ"){
+  return {geo,color,x,y,z,rx,ry,rz,sx,sy,sz,ord};
+}
 const box=(c,x,y,z,w,h,d,ry=0,rx=0,rz=0)=>part(G_BOX,c,x,y,z,rx,ry,rz,w,h,d,"YXZ");
 const cyl=(c,x,y,z,r,h,geo=G_CYL,rx=0,rz=0)=>part(geo,c,x,y,z,rx,0,rz,r*2,h,r*2);
-function merge(list,uv=false){let n=0;for(const p of list)n+=p.attributes.position.count;const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=uv?null:new Float32Array(n*3),uvs=uv?new Float32Array(n*2):null;let o=0;
-  for(const p of list){pos.set(p.attributes.position.array,o*3);nor.set(p.attributes.normal.array,o*3);if(col)col.set(p.attributes.color.array,o*3);if(uvs)uvs.set(p.attributes.uv.array,o*2);o+=p.attributes.position.count;p.dispose();}
+const normalMatrix=new T.Matrix3();
+function vertexCount(p){return p.geo?(p.geo.index||p.geo.attributes.position).count:p.attributes.position.count;}
+function* mergeSlices(list,uv=false){
+  let n=0;for(const p of list)n+=vertexCount(p);
+  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=uv?null:new Float32Array(n*3),uvs=uv?new Float32Array(n*2):null;
+  let o=0,start=0;
+  for(const p of list){
+    const count=vertexCount(p);
+    if(!p.geo){
+      pos.set(p.attributes.position.array,o*3);nor.set(p.attributes.normal.array,o*3);
+      if(col)col.set(p.attributes.color.array,o*3);if(uvs)uvs.set(p.attributes.uv.array,o*2);
+      o+=count;p.dispose();continue;
+    }
+    // 긴 난간을 한꺼번에 변환하지 않는다. 부품 경계에서만 양보해야 임시 행렬을 안전하게 쓸 수 있다.
+    if(o-start>=3072){start=o;yield;}
+    const {position,normal,color}=p.geo.attributes,idx=p.geo.index;
+    const painted=p.color===null; // 조립된 원형은 부품별 정점색을 이미 지닌다.
+    if(painted)QQ.setFromAxisAngle(UP,p.ry);
+    else{QQ.setFromEuler(EU.set(p.rx,p.ry,p.rz,p.ord));CC.set(p.color);}
+    M4.compose(VV.set(p.x,p.y,p.z),QQ,SV.set(p.sx,p.sy,p.sz));
+    normalMatrix.getNormalMatrix(M4);
+    for(let i=0;i<count;i++,o++){
+      const j=idx?idx.getX(i):i;
+      VV.fromBufferAttribute(position,j).applyMatrix4(M4).toArray(pos,o*3);
+      VV.fromBufferAttribute(normal,j).applyNormalMatrix(normalMatrix).toArray(nor,o*3);
+      if(painted)VV.fromBufferAttribute(color,j).toArray(col,o*3);
+      else CC.toArray(col,o*3);
+    }
+  }
   const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3));if(col)g.setAttribute("color",new T.BufferAttribute(col,3));if(uvs)g.setAttribute("uv",new T.BufferAttribute(uvs,2));g.computeBoundingSphere();return g;}
+function merge(list,uv=false){
+  const it=mergeSlices(list,uv);let step;
+  do{step=it.next();}while(!step.done);
+  return step.value;
+}
 const MAT=(A&&A._lib&&A._lib.MAT)||new T.MeshLambertMaterial({vertexColors:true});
 const FONT="'IBM Plex Sans KR','Noto Sans KR','Noto Sans CJK KR','Malgun Gothic',sans-serif";
 const srgb=t=>{t.colorSpace=T.SRGBColorSpace||t.colorSpace;t.anisotropy=4;return t;};
@@ -149,7 +183,11 @@ const C={dg:"#3d4348",dg2:"#2b3034",galv:"#a7afb4",steel:"#c9ced3",wood:"#a0703f
 const CHS=300;const root=new T.Group();root.name="real-details";root.userData.__pfDone=1;const CH=new Map();
 function chunk(x,z){const i=Math.floor(x/CHS),j=Math.floor(z/CHS),k=i+","+j;let c=CH.get(k);if(!c){c={parts:[],lines:[],rails:[],faces:[],fence:[],trees:[],cx:(i+.5)*CHS,cz:(j+.5)*CHS};CH.set(k,c);}return c;}
 const PC={};const proto=(name,fn)=>PC[name]||(PC[name]=merge(fn()));
-function put(name,fn,x,z,ry=0,o={}){const g=proto(name,fn).clone();const y=o.y!=null?o.y:Y(x,z)+(o.dy||0);const s=o.s||1;M4.compose(VV.set(x,y,z),QQ.setFromAxisAngle(UP,ry),SV.set(s,s,s));g.applyMatrix4(M4);if(YARD.names.test(name))yardPart(name,x,y,z,ry,g);else chunk(x,z).parts.push(g);}
+function put(name,fn,x,z,ry=0,o={}){
+  const geo=proto(name,fn),y=o.y!=null?o.y:Y(x,z)+(o.dy||0),s=o.s||1;
+  const g=part(geo,null,x,y,z,0,ry,0,s,s,s,null);
+  if(YARD.names.test(name))yardPart(name,x,y,z,ry,g);else chunk(x,z).parts.push(g);
+}
 const raw=(x,z,list)=>{chunk(x,z).parts.push(...list);};
 /* 건물 앞 물건(벤치, 통, 거치대, 게시판, 부스, 화분)은 kit-yard.js 가 블렌더 부품으로 바꿔 끼운다.
    자리는 at 에 적어 두고 옛 모양은 따로 묶었다가 그때 hide() 로 치운다. 부품을 못 받으면 옛 모양이 그대로 남는다 */
@@ -694,11 +732,11 @@ function appendFaces(c,faces){
   else{c.f=new T.Mesh(merge(parts,true),SMAT);c.f.matrixAutoUpdate=false;root.add(c.f);}
 }
 STEX.needsUpdate=true;const CANS=[];
-for(const c of YARD.cells.values()){yield;for(const [k,l] of [["m",c.parts],["q",c.faces]])if(l.length){if(k==="q")for(const f of l)f.computeVertexNormals();const m=c[k]=new T.Mesh(merge(l,k==="q"),k==="q"?SMAT:MAT);m.name="real-yard";m.receiveShadow=k==="m";m.matrixAutoUpdate=false;root.add(m);}c.parts=c.faces=null;}
+for(const c of YARD.cells.values()){yield;for(const [k,l] of [["m",c.parts],["q",c.faces]])if(l.length){if(k==="q")for(const f of l)f.computeVertexNormals();const m=c[k]=new T.Mesh(yield* mergeSlices(l,k==="q"),k==="q"?SMAT:MAT);m.name="real-yard";m.receiveShadow=k==="m";m.matrixAutoUpdate=false;root.add(m);}c.parts=c.faces=null;}
 YARD.hide=()=>{if(YARD.hidden)return;YARD.hidden=true;for(const c of YARD.cells.values())for(const k of ["m","q"]){const m=c[k];if(m){m.visible=false;m.removeFromParent();m.geometry.dispose();c[k]=null;}}
   for(let i=CANS.length-1;i>=0;i--)if(CANS[i].sp==="flower"){const m=CANS[i].mesh;m.visible=false;m.removeFromParent();m.geometry.dispose();CANS.splice(i,1);}// 화분 꽃도 부품으로
   for(const [k,x,y,z,ry] of YARD.signs){if(k<0)continue;const f=face(k,1.25,.625);M4.compose(VV.set(x+Math.sin(ry)*.0225,y+1.42,z+Math.cos(ry)*.0225),QQ.setFromAxisAngle(UP,ry),SV.set(1,1,1));f.applyMatrix4(M4);appendFaces(chunk(x,z),[f]);}};
-for(const c of CH.values()){yield;if(c.parts.length){const m=new T.Mesh(merge(c.parts),MAT);m.receiveShadow=true;m.castShadow=false;m.matrixAutoUpdate=false;root.add(m);c.m=m;}
+for(const c of CH.values()){yield;if(c.parts.length){const m=new T.Mesh(yield* mergeSlices(c.parts),MAT);m.receiveShadow=true;m.castShadow=false;m.matrixAutoUpdate=false;root.add(m);c.m=m;}
   if(c.faces.length)appendFaces(c,c.faces);
   if(c.fence.length){let n=0;for(const g of c.fence)n+=g.attributes.position.count;const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2);let o=0;
     for(const g of c.fence){pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);uv.set(g.attributes.uv.array,o*2);o+=g.attributes.position.count;g.dispose();}
@@ -724,7 +762,7 @@ for(const c of CH.values()){yield;if(c.parts.length){const m=new T.Mesh(merge(c.
       mesh.receiveShadow=true;c.cm.add(mesh);CANS.push({sp,mesh,trees});
     }
   }
-  for(const [k,l,n] of [["lm",c.lines,"real-lines"],["sm",c.rails,"real-stair-rails"]])if(l.length){const m=c[k]=new T.Mesh(merge(l),MAT);m.name=n;m.receiveShadow=true;m.matrixAutoUpdate=false;root.add(m);}
+  for(const [k,l,n] of [["lm",c.lines,"real-lines"],["sm",c.rails,"real-stair-rails"]])if(l.length){const m=c[k]=new T.Mesh(yield* mergeSlices(l),MAT);m.name=n;m.receiveShadow=true;m.matrixAutoUpdate=false;root.add(m);}
   c.parts=c.lines=c.rails=c.faces=c.fence=c.trees=null;}
 const away=k=>{for(const c of CH.values())for(const n of k){const m=c[n];if(m){m.visible=false;m.removeFromParent();m.geometry.dispose();c[n]=null;}}};
 LINES.hide=()=>{LINES.gone=true;away(["lm","fm"]);};LINES.hideStairs=()=>{LINES.stairsGone=true;away(["sm"]);};
