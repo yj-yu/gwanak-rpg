@@ -16,6 +16,14 @@ function check(poly,lift,flatY){
   const raw=drape(poly,{maxE:1.75,lift,flatY,uv:(x,z)=>{tex++;return [-z/4,x/8];}});
   assert(raw.index,"shared corners missing from the element buffer");
   assert.equal(raw.attributes.position.count,tex);
+  // Integer corners and binary splits have exactly representable coordinates.
+  // Count each midpoint once even when neighbors traverse it in reverse order.
+  const corners=new Set();
+  for(let j=0;j<tex;j++){
+    const v=raw.attributes.position;
+    corners.add(v.getX(j)+","+v.getZ(j));
+  }
+  assert.equal(tex,corners.size,"shared edge sampled from both sides");
   assert.equal(raw.index.array.BYTES_PER_ELEMENT,2);
   const {position:p,normal:n,uv}=raw.toNonIndexed().attributes;
   assert(p.count>1000&&p.count%3===0);
@@ -42,6 +50,12 @@ check(points,.09);
 shift=2.75;
 check([...points].reverse(),.2);
 check(points,.7,0);
+// Several distinct points in this narrow strip share a lookup key.
+const strip=drape([[0,0],[1/4096,-1],[2+1/4096,-1],[2,0]],{maxE:.4});
+const p=strip.attributes.position,distinct=new Set();
+for(let i=0;i<p.count;i++)distinct.add(p.getX(i)+","+p.getZ(i));
+assert.equal(distinct.size,61);
+assert.equal(strip.index.count,288);
 console.log("PASS",vertices,calls);
 // A stone apron can be appended to an indexed lawn. Keep the start and
 // winding of each triangle, also when the combined vertex ids exceed 16 bits.

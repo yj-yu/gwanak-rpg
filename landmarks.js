@@ -412,6 +412,15 @@ const OVM={};function ovMat(kind){if(OVM[kind])return OVM[kind];const m=new T.Me
 const RDQ=(x,z)=>{const R=window.Roads;return !!(R&&R.ready&&R.isRoad&&(R.isRoad(x,z)||R.isCrosswalk(x,z)));};
 function drape(P,o={}){const lift=o.lift==null?0.06:o.lift,maxE=o.maxE||3.2,flat=o.flatY;
   const ct=P.map(p=>new T.Vector2(p[0],p[1]));const tris=T.ShapeUtils.triangulateShape(ct,[]);const out=[],points=[];
+  // Adjacent triangles can split the same edge in opposite directions.
+  // Use a local lookup only. A key collision never merges distinct points.
+  const cuts=new Map();
+  function midpoint(a,b){
+    const x=a.x+(b.x-a.x)*.5,z=a.y+(b.y-a.y)*.5,key=x*4096+z;
+    const p=cuts.get(key);
+    if(p&&x===p.x&&z===p.y)return p;
+    const q=new T.Vector2(x,z);cuts.set(key,q);return q;
+  }
   function slot(p){
     if(p.slot===undefined){p.slot=points.length;points.push(p);}
     return p.slot;
@@ -421,7 +430,7 @@ function drape(P,o={}){const lift=o.lift==null?0.06:o.lift,maxE=o.maxE||3.2,flat
       const flip=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)>0;
       out.push(slot(a),slot(flip?c:b),slot(flip?b:c));return;
     }
-    if(m===ab){const p=a.clone().lerp(b,.5);sub(a,p,c,d+1);sub(p,b,c,d+1);}else if(m===bc){const p=b.clone().lerp(c,.5);sub(a,b,p,d+1);sub(a,p,c,d+1);}else{const p=c.clone().lerp(a,.5);sub(a,b,p,d+1);sub(p,b,c,d+1);}};
+    if(m===ab){const p=midpoint(a,b);sub(a,p,c,d+1);sub(p,b,c,d+1);}else if(m===bc){const p=midpoint(b,c);sub(a,b,p,d+1);sub(a,p,c,d+1);}else{const p=midpoint(c,a);sub(a,b,p,d+1);sub(p,b,c,d+1);}};
   for(const t of tris)sub(ct[t[0]],ct[t[1]],ct[t[2]],0);
   const n=points.length,pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2);
   // 분할할 때 만든 점은 이 깔개 안에서만 공유한다. 이웃 면은 같은 높이, 기울기와 무늬를 쓴다.
