@@ -232,7 +232,16 @@ const ITEMS=[];const CNT={};const SKIP={};const cnt=k=>CNT[k]=(CNT[k]||0)+1;cons
 const item=(id,name,x,z,src)=>ITEMS.push({id,name,x:Math.round(x*10)/10,z:Math.round(z*10)/10,src});
 
 /* ───── 글씨 아틀라스 1024² (칸 256×128, 4열×8행) ───── */
-const SC=document.createElement("canvas");SC.width=SC.height=1024;const sg=SC.getContext("2d");let sK=0;const SLOT={};
+// Keep the 1024-unit drawing coordinates and UVs. When the texture guard
+// would copy each board to 512px, paint directly on that smaller canvas.
+function detailAtlas(){
+  const c=document.createElement("canvas");
+  c.width=c.height=T.__mobGuarded?512:1024;
+  const g=c.getContext("2d");
+  if(c.width!==1024)g.scale(c.width/1024,c.height/1024);
+  return [c,g];
+}
+const [SC,sg]=detailAtlas();let sK=0;const SLOT={};
 function cell(key,draw){if(SLOT[key]!=null)return SLOT[key];if(sK>=32)return -1;const k=sK++;const x=(k%4)*256,y=Math.floor(k/4)*128;sg.save();sg.translate(x,y);sg.beginPath();sg.rect(0,0,256,128);sg.clip();draw(sg,256,128);sg.restore();SLOT[key]=k;return k;}
 function textCell(key,title,o={}){return cell(key,(g,w,h)=>{const line=(text,x,y,max)=>SignLettering.line(g,text,x,y,max,(o.aspect||2)/2);g.fillStyle=o.bg||C.blue;g.fillRect(0,0,w,h);if(o.band){g.fillStyle=o.band;g.fillRect(0,0,w,o.bandH||34);}
   g.textAlign="center";g.textBaseline="middle";g.fillStyle=o.fg||"#ffffff";
@@ -716,7 +725,7 @@ const waitForPaving=R?.root&&window.CampusWalkways&&!CampusWalkways.surfacesRead
 if(R?.root&&!waitForPaving)yield* layWarningTiles();
 
 // 3-3) 건물 벽 남색 동 번호(museum.jpg: 70동 벽 위 모서리) — InstancedMesh 1개, 번호 아틀라스 칸을 인스턴스 속성으로
-const NC=document.createElement("canvas");NC.width=NC.height=1024;const ng=NC.getContext("2d");const NCOL=12,NROW=32,NW=1024/NCOL,NH=1024/NROW;let nK=0;const NSLOT=new Map();ng.clearRect(0,0,1024,1024);
+const [NC,ng]=detailAtlas();const NCOL=12,NROW=32,NW=1024/NCOL,NH=1024/NROW;let nK=0;const NSLOT=new Map();ng.clearRect(0,0,1024,1024);
 function numSlot(t){if(NSLOT.has(t))return NSLOT.get(t);if(nK>=NCOL*NROW)return -1;const k=nK++;const x=(k%NCOL)*NW,y=Math.floor(k/NCOL)*NH;ng.fillStyle="#1f2d4d";ng.textAlign="center";ng.textBaseline="middle";
   ng.font=`800 ${t.length>4?20:t.length>3?24:28}px ${FONT}`;SignLettering.line(ng,t,x+NW/2,y+NH/2+1,NW-4);NSLOT.set(t,k);return k;}
 const WN=[];
@@ -774,7 +783,7 @@ if(INST)setInterval(()=>{try{syncInst();}catch(e){}},1000);API.stopInst=IMS;
 CNT["쉼터 교체"]=shelSwap;CNT["정류장 묶음"]=stopInst;/*i18n-skip*/
 
 /* ───── 덩어리 메시 ───── */
-// Low-tier CanvasTexture takes a reduced copy of the atlas at construction.
+// All sign faces have been drawn before the atlas is uploaded.
 yield;
 const STEX=srgb(new T.CanvasTexture(SC));const SMAT=new T.MeshLambertMaterial({map:STEX});
 function appendFaces(c,faces){
