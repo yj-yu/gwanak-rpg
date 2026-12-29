@@ -50,6 +50,23 @@ async function measure(low){
       p.rim.push(add(p.x+.13*Math.cos(a),p.y,p.z+.13*Math.sin(a)));
     }
   }
+  // At the crossing by 153, the smaller of the two guides sits next to
+  // the raised walk. Check its whole concrete base, including a 4 cm margin.
+  const near=(x,z)=>Math.hypot(x-83.4,z+451.4)<1;
+  const signs=require("../dressing/z01.json").kit["street-more"]["guide-blue"];
+  const src=require("../dressing/src/z01.json").kit.filter(([id])=>id==="guide-blue");
+  assert.equal(signs.length,3);
+  assert.deepEqual(signs.map(([x,z,a,s,,foot])=>[x,z,a,s,foot]),
+    src.map(([,x,z,a,o])=>[Math.round(10*x),Math.round(10*z),a,Math.round(100*o.s),o.foot]));
+  const [X,Z,deg,s,,foot]=signs.find(([x,z])=>near(x/10,z/10));
+  const x=X/10,z=Z/10,k=s/100,y=foot?R.fixtureH(x,z,foot):R.surfaceH(x,z);
+  const angle=Math.PI-deg*Math.PI/180+((Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1)-.5)*.03;
+  const guide=[],margin=[];
+  for(const pad of [0,.04])for(let i=-10;i<=10;i++)for(let j=-3;j<=3;j++){
+    const u=i*(.55*k+pad)/10,v=j*(.18*k+pad)/3;
+    const point=add(x+u*Math.cos(angle)+v*Math.sin(angle),y,z-u*Math.sin(angle)+v*Math.cos(angle));
+    (pad?margin:guide).push(point);
+  }
   R.root.traverse(mesh=>{
     const signal=mesh.name==="roads-signal",asphalt=mesh.name==="roads-asphalt";
     if(!mesh.isMesh||(!signal&&!asphalt&&mesh.name!=="roads-sidewalk"))return;
@@ -72,6 +89,19 @@ async function measure(low){
       }
     }
   });
+  const overlap=guide.concat(margin).filter(q=>Number.isFinite(q.deck)||q.road||q.signal).length;
+  assert.equal(overlap,0,"keep the smaller 153 guide off the curb and road");
+  // Check the top and bottom of the actual footing, not the safety margin.
+  for(const q of guide){
+    assert(y-.285*k<q.ground,"guide base floating above the slope");
+    assert(y+.015*k>q.ground,"guide base buried in the slope");
+  }
+  const T=w._T;
+  for(const i of [0,6,73,140,146]){
+    const q=guide[i],ray=new T.Raycaster(new T.Vector3(q.x,100,q.z),new T.Vector3(0,-1,0));
+    const hit=ray.intersectObject(R.terrain,false)[0];
+    assert(hit&&Math.abs(hit.point.y-q.ground)<.002,"rendered slope under the guide");
+  }
   assert(posts.length>260);
   return posts;
 }
