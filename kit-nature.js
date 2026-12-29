@@ -181,7 +181,12 @@ function* soak(o){const P=o.geometry.attributes.position,I=o.geometry.index,n=I?
   stale(x0,z0,x1,z1);ST.wet=WET.size;}
 // 나무 줄기 자리(1m 칸). 큰 바위와 쓰러진 나무가 나무에 박히지 않게 비켜 놓는다
 const TRUNK=new Set(),TV=new WeakMap();
-function* trunks(o){const M=o.instanceMatrix,a=M.array,e=o.matrixWorld.elements,ox=e[12],oz=e[14],first=!TV.has(o);if(TV.get(o)===M.version)return;TV.set(o,M.version);let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9,n=TRUNK.size;
+function* trunks(o){
+  const M=o.instanceMatrix;
+  // 바뀌지 않은 나무를 다시 훑을 때 압축을 풀거나 그림칩에서 행렬을 읽지 않는다.
+  if(TV.get(o)===M.version)return;
+  const a=window.MemDiet?.batchView?.(M)??M.array,e=o.matrixWorld.elements,ox=e[12],oz=e[14],first=!TV.has(o);
+  TV.set(o,M.version);let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9,n=TRUNK.size;
   for(let i=0;i<o.count;i++){const j=i*16;if(!a[j]&&!a[j+5]&&!a[j+2])continue;const x=a[j+12]+ox,z=a[j+14]+oz;TRUNK.add(wk(x,z));x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);if(i%1500===1499)yield;}
   if(first&&n&&TRUNK.size>n)stale(x0,z0,x1,z1,"big");}
 const treed=(x,z,d)=>{for(let i=Math.floor(x-d);i<=Math.floor(x+d);i++)for(let j=Math.floor(z-d);j<=Math.floor(z+d);j++)if(TRUNK.has(i*131072+j)&&Math.hypot(i+.5-x,j+.5-z)<d+.3)return true;return false;};

@@ -69,3 +69,32 @@ walk(lawn);walk(leaf);walk(block);
 assert.equal(zone(-700,-60,0),0);
 assert.equal(area([],0),undefined);
 console.log("PASS nature cells",used,"/",cells,"water candidates",count,"probes");
+
+// Rechecking unchanged trees must not cause a GPU readback or unzip
+// matrices which have already been released on a memory-limited phone.
+{
+  const start=src.indexOf("const TRUNK="),end=src.indexOf("const treed=",start);
+  const cell=src.match(/,wk=(.*?);/)[1];
+  assert(start>=0&&end>start);
+  const w={},dirty=[];
+  const {trunks,TRUNK,wk}=Function("window","stale","const wk="+cell+";\n"+src.slice(start,end)+"\nreturn {trunks,TRUNK,wk};")(w,(...a)=>dirty.push(a));
+  const matrix=new Float32Array(16*975);
+  let reads=0,views=0;
+  const M={version:1,get array(){reads++;return matrix;}};
+  const stage={instanceMatrix:M,matrixWorld:{elements:{12:5,14:-3}},count:975};
+  matrix[0]=1;matrix[12]=.25;matrix[14]=.6;
+  const visit=o=>{for(const _ of trunks(o)){}};
+  for(let i=0;i<20;i++)visit(stage);
+  assert.deepEqual([...TRUNK],[wk(5.25,-2.4)]);
+  assert.equal(reads,1,"unchanged tree matrices were read again");
+  const packed=matrix.slice();packed[12]=20;
+  w.MemDiet={batchView(a){assert.equal(a,M);views++;return packed;}};
+  M.version++;
+  visit(stage);visit(stage);
+  assert(TRUNK.has(wk(25,-2.4)));assert.equal(views,1);assert.equal(reads,1);
+  assert.deepEqual(dirty,[]);
+  const next={...stage,matrixWorld:{elements:{12:40,14:7}}};
+  visit(next);visit(next);
+  assert(TRUNK.has(wk(60,7.6)));assert.equal(dirty.length,1);
+  assert.equal(views,2);
+}
