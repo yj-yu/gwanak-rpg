@@ -52,3 +52,31 @@ for(const size of [2,8,16]){
       if(end===64)assert.equal(points.near(x,b,d),found);
     }
 }
+
+// The route passes an existing zone light at x=6 and a street light at 60.
+// Folded matrices are available via a read-only view, including negative x.
+function walk(useView){
+  const a=new Float32Array(16*220);a[12]=6;a[14]=1.42;
+  for(let i=1;i<220;i++)a[i*16+12]=-100-i;
+  let reads=0,views=0;
+  const M={get array(){reads++;return a;}};
+  const mem=useView?{batchView(m){assert.equal(m,M);views++;return a;}}:null;
+  const places=[];
+  Function("window","za","visit",`
+    const G={scene:{getObjectByName:()=>za}},S={lamps:[{x:60,z:0}]},D={a:[]};
+    const R={isRoad:()=>false,isCrosswalk:()=>false},plaza=()=>false,inCampus=()=>true,free=()=>true;
+    const yawOf=Math.atan2,H=()=>0,stand=(id,x,y)=>visit([id,x,y]);
+    function* loadWalks(){return [{P:Array.from({length:65},(_,i)=>[i*2,0,1,0]),w:2}];}
+    ${near}
+    ${take("  function* paths(){","  /* ── 9.")}
+    for(const _ of paths()){}
+  `)({MemDiet:mem},{instanceMatrix:M,count:220},p=>places.push(p));
+  return {reads,views,places};
+}
+const plain=walk(false),folded=walk(true);
+console.log("path",plain.places.map(p=>p[1]),"reads",plain.reads,folded.reads,"views",folded.views);
+assert.deepEqual(plain.places.map(p=>p[1]),[22,76,102,128]);
+assert.deepEqual(plain.places,folded.places);
+assert.equal(plain.reads,1);
+assert.equal(folded.reads,0);
+assert.equal(folded.views,1);

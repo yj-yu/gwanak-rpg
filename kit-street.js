@@ -95,7 +95,7 @@ function* build(G,R){
   const LAMP=0x444b50,GREY=0x8b9296;
 
   /* ── 1. 노면에 그린 맨홀과 빗물받이 ── */
-  const holes=[];
+  const holes=streetPoints(8);
   function* decals(){
     const me=R.root?.children.find(o=>o.name==="roads-decal"),g=me?.geometry;if(!g?.index)return;
     const p=g.attributes.position.array,uv=g.attributes.uv.array,ix=g.index.array,cell=new Map(),found=[];let cut=0;
@@ -116,7 +116,7 @@ function* build(G,R){
     let n=0;for(const e of found){
       if(n++%24===0)yield;if(G.buildingAt(e.x,e.z,0))continue;
       if(e.gully)flush("gully",e.x,e.z,e.yaw,.20*e.w/.42,.40*e.w/.42,"gutter",{s:e.w/.42});
-      else{holes.push([e.x,e.z]);flush("manhole-round",e.x,e.z,e.yaw,.36,.36,"road");}
+      else{holes.add(e.x,e.z);flush("manhole-round",e.x,e.z,e.yaw,.36,.36,"road");}
     }
   }
 
@@ -126,8 +126,8 @@ function* build(G,R){
       for(let s=P[0].s+5+H(P[0].x,P[0].z,4)*18;s<P[P.length-1].s-4;){yield;const q=onRun(P,s),h=H(q.x,q.z,5);s+=24+h*22;
         if(!inCampus(q.x,q.z)||nearCW(q.x,q.z,5+q.h))continue;
         const [id,rx,rz]=q.ws<1.35||h<.36?["valve-cover",.2,.2]:h<.70?["manhole-conc",.42,.42]:["manhole-tel",.48,.34];if(q.ws<rx*2+.3)continue;
-        const d=q.h+.18+rx+H(q.x,q.z,6)*(q.ws-.36-2*rx),[x,z]=side(q,d);if(!R.isSidewalk(x,z)||shut(x,z)||G.buildingAt(x,z,.4)||near(holes,x,z,3))continue;
-        holes.push([x,z]);flush(id,x,z,yawOf(q.ux,q.uz)+(id==="manhole-tel"?Math.PI/2:0),rx,rz,"walk");}}
+        const d=q.h+.18+rx+H(q.x,q.z,6)*(q.ws-.36-2*rx),[x,z]=side(q,d);if(!R.isSidewalk(x,z)||shut(x,z)||G.buildingAt(x,z,.4)||holes.near(x,z,3))continue;
+        holes.add(x,z);flush(id,x,z,yawOf(q.ux,q.uz)+(id==="manhole-tel"?Math.PI/2:0),rx,rz,"walk");}}
   }
 
   /* ── 3. 다른 모듈의 옛 모양 ── */
@@ -147,7 +147,7 @@ function* build(G,R){
           let q=[x,z];if(R.isRoad(x,z)||R.isCrosswalk(x,z)){const a=roadNear(x,z);q=a&&[.55,.8,1.4,2.2].map(d=>[a.x+a.nx*(a.half+d),a.z+a.nz*(a.half+d)]).find(e=>free(e[0],e[1],.28,{path:true}))||null;}
           if(q&&!near(hyd,q[0],q[1],20)){hyd.push(q);stand("hydrant",q[0],q[1],toRoad(q[0],q[1]),.25);}}
         else if(kind==="boll"){if(!R.isRoad(x,z)&&!R.isCrosswalk(x,z)&&!shut(x,z))put("bollard-steel",x,surf(x,z),z,{yaw:H(x,z,1)*6.28});}
-        else if(R.isRoad(x,z)&&!near(holes,x,z,9)&&!nearCW(x,z,3)){holes.push([x,z]);flush("manhole-round",x,z,H(x,z,1)*6.28,.36,.36,"road");}}
+        else if(R.isRoad(x,z)&&!holes.near(x,z,9)&&!nearCW(x,z,3)){holes.add(x,z);flush("manhole-round",x,z,H(x,z,1)*6.28,.36,.36,"road");}}
       o.count=0;o.visible=false;cnt("old:"+kind);
     }
     // 셔틀 정류장 기둥(지름 24cm 원통)을 표지판으로. 묶음 그림이면 그 묶음만 감춘다
@@ -219,7 +219,7 @@ function* build(G,R){
       const x=best.x+best.nz*1.75,z=best.z-best.nx*1.75;if(free(x,z,.5,{}))stand("comm-box",x,z,yawOf(best.nx,best.nz),.5,{c:0xb7bcb6});}
   }
   const flushNear=(x,z,q)=>{// 소화전 옆 제수변 뚜껑
-    const px=x-q.uz*.9,pz=z+q.ux*.9;if(R.isSidewalk(px,pz)&&!near(holes,px,pz,1.2)){holes.push([px,pz]);flush("valve-cover",px,pz,yawOf(q.ux,q.uz),.2,.2,"walk");}};
+    const px=x-q.uz*.9,pz=z+q.ux*.9;if(R.isSidewalk(px,pz)&&!holes.near(px,pz,1.2)){holes.add(px,pz);flush("valve-cover",px,pz,yawOf(q.ux,q.uz),.2,.2,"walk");}};
 
   /* ── 5. 비탈길과 굽은 길 ── */
   function* bends(){
@@ -304,7 +304,12 @@ function* build(G,R){
     const p=r.displayPath||r.p,P=[];let left=0;for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)continue;const tx=(b[0]-a[0])/l,tz=(b[1]-a[1])/l;let t=left;for(;t<l;t+=2)P.push([a[0]+tx*t,a[1]+tz*t,tx,tz]);left=t-l;}
     if(P.length>3)out.push({P,w:window.CampusWalkways?.width(r,i)||2.4,t:r.t});}return walks=out;}
   function* paths(){
-    const L=(S?.lamps||[]).map(l=>[l.x,l.z]),za=G.scene.getObjectByName("za-glow");if(za)for(let i=0;i<za.count;i++)L.push([za.instanceMatrix.array[i*16+12],za.instanceMatrix.array[i*16+14]]);// 구역 단장(zone-assets.js)의 등과 겹치지 않게
+    const L=streetPoints(16),za=G.scene.getObjectByName("za-glow");
+    for(const l of S?.lamps||[])L.add(l.x,l.z);
+    if(za?.count){
+      const M=za.instanceMatrix,a=window.MemDiet?.batchView?.(M)??M.array;
+      for(let i=0;i<za.count;i++)L.add(a[i*16+12],a[i*16+14]);
+    }
     const bolls=[],park=D.a.find(a=>a.n==="버들골")?.p;/*i18n-skip*/
     const gate=[];
     for(const w of yield* loadWalks()){let last=1e9,k=H(...w.P[0],2)<.5?1:-1,was=null;const phase=6+H(...w.P[0],3)*8;
@@ -312,7 +317,7 @@ function* build(G,R){
         // 버들골 길가는 낮은 볼라드등(학교 사진 기록), 그 밖은 정원등 26m
         const green=park&&(pip(x,z,park)||park.some(q=>Math.hypot(q[0]-x,q[1]-z)<14)),gap=green?9:26;
         if((i*2-phase+1e4)%2<2&&i*2>=phase&&(last>1e8||i*2-last>=gap)){const qx=x-tz*k*off,qz=z+tx*k*off;
-          if(!near(L,qx,qz,green?6:15)&&!plaza(qx,qz)&&free(qx,qz,.26,{slope:true,path:true})){L.push([qx,qz]);stand(green?"lamp-bollard":"lamp-garden",qx,qz,yawOf(tz*k,-tx*k),.25,{c:Math.hypot(qx-95,qz-150)<85?0x5d4838:0x3f464b});last=i*2;k=-k;}
+          if(!L.near(qx,qz,green?6:15)&&!plaza(qx,qz)&&free(qx,qz,.26,{slope:true,path:true})){L.add(qx,qz);stand(green?"lamp-bollard":"lamp-garden",qx,qz,yawOf(tz*k,-tx*k),.25,{c:Math.hypot(qx-95,qz-150)<85?0x5d4838:0x3f464b});last=i*2;k=-k;}
           else k=-k;}
         // 넓은 보행로가 찻길과 만나는 어귀: 차가 못 들어오게 볼라드
         const on=R.isRoad(x,z)||R.isCrosswalk(x,z);if(was!==null&&on!==was&&w.w>=3.4&&!nearCW(x,z,4)&&!near(gate,x,z,5)){const f=on?-1:1;gate.push([x,z,tx*f,tz*f,w.w]);}was=on;}}
