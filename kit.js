@@ -436,8 +436,8 @@ class Family{
         const ddx=x-ex,ddy=y-ey,ddz=z-ez,d2=ddx*ddx+ddy*ddy+ddz*ddz,l=i*3;if(d2>LM[l+2]*LM[l+2]*E2)continue;
         const p=PT[i],P=parts[p],last=P.lods.length-1;let lod;
         if(shadow){if(!P.cast||R<.10)continue;if(R<.35&&d2>900)continue;lod=d2<LM[l]*LM[l]*.5?1:2;}
-        else lod=d2<LM[l]*LM[l]*Q2?0:d2<LM[l+1]*LM[l+1]*Q2?1:2;
-        if(this.low&&lod<1&&!shadow)lod=1;
+        // Level zero is never drawn in low quality. Its distance is bounded by level one's.
+        else lod=!this.low&&d2<LM[l]*LM[l]*Q2?0:d2<LM[l+1]*LM[l+1]*Q2?1:2;
         if(lod>last)lod=last;const s=p*3+lod;ids[n]=i;sl[n++]=s;cnt[s]++;
       }
     }

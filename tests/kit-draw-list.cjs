@@ -95,6 +95,33 @@ async function test(shift){
     f.stamp++;check(o,7,true);
     assert.equal(props.get(t).__version,t.version);
   }
+  // Low quality never selects level zero on the main pass. Keep the
+  // reference thresholds here so the draw choices are checked separately.
+  const limits=f.lim;
+  let near=0;
+  f.lim=new Proxy(limits,{get(a,k){
+    if(k%3===0)near++;
+    return a[k];
+  }});
+  for(const low of [true,false]){
+    f.low=low;
+    for(const z of [-1,12,50]){
+      camera.position.set(0,0,z);camera.updateMatrixWorld();
+      const o=f.main;f.stamp++;near=0;f.list(renderer,camera,o,false);
+      const A=o.u.value.image.data,B=f.ball,scale=camera.projectionMatrix.elements[5]/1.732*(low?.72:1.15);
+      assert(o.inst>0);
+      for(let d=0;d<o.draws;d++)for(let j=0;j<o.arr.n[d];j++){
+        const i=A[A[d]+j],p=f.parts[f.part[i]],k=4*i,l=3*i;
+        const dist=Math.hypot(B[k],B[k+1],B[k+2]-z);
+        const level=dist<limits[l]*scale?0:dist<limits[l+1]*scale?1:2;
+        const L=p.lods[Math.min(p.lods.length-1,Math.max(low?1:0,level))];
+        assert.equal(o.arr.s[d],L[0]*f.bytes);
+        assert.equal(o.arr.c[d],L[1]);
+      }
+      if(low)assert.equal(near,0,"no full-detail threshold reads in low mode");
+      else assert(near>0);
+    }
+  }
   console.log("PASS kit draw offsets and partial uploads",width);
 }
 (async()=>{for(const shift of [8,9,10])await test(shift);})().catch(e=>{console.error(e);process.exitCode=1;});
