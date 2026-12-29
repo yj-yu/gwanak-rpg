@@ -39,7 +39,27 @@ function upload(src,sets,step,mem,math=Math){
       it.r.parts.push(it);group.items.push(it);
     }
     for(const unused of group.build()){yields++;step?.();}
-    for(const dest of group.bufs)digest.update(dest.data);
+    const id=group.geo.attributes.sbItem;
+    for(const dest of group.bufs){
+      if(dest!==id?.buffer){digest.update(dest.data);continue;}
+      const width=shapes.length<=256?1:2;
+      assert.equal(id.itemSize,1,"only one object number per vertex");
+      assert.equal(id.type,width===1?5121:5123);
+      assert.equal(id.elementSize,width);
+      assert.equal(id.normalized,false);
+      const values=width===1?dest.data:new Uint16Array(dest.data.buffer);
+      assert.equal(values.length,group.nv);
+      // Keep the original byte-level oracle by restoring the old padding here.
+      const legacy=new Uint16Array(values.length*2);
+      for(const [i,it] of group.items.entries()){
+        for(let v=it.vb;v<it.vb+it.nv;v++){
+          assert.equal(values[v],i);
+          legacy[2*v]=values[v];
+        }
+      }
+      digest.update(legacy);
+    }
+    if(shapes[0].checkIds)assert(id,"unpacked positions need an object number");
   }
   return {total,bytes,blocks,peak,writes,yields,checks,hash:digest.digest("hex")};
 }
@@ -58,6 +78,16 @@ function shape(n,width,packed){
   g.setAttribute("extra",new T.Uint8BufferAttribute(Uint8Array.from(c,v=>v*251),3,true));
   g.setIndex(new T.BufferAttribute((n>65535?Uint32Array:Uint16Array).from({length:n},(_,i)=>n-i-1),1));
   return g;
+}
+// Check both sides of the last byte ID and a nonzero ID across upload slices.
+{
+  const panel=shape(9,60,false),tile=shape(60003,2,false);
+  panel.checkIds=true;
+  for(const n of [255,256,257,513]){
+    const parts=Array(n).fill(panel);
+    if(n===256||n===257)parts[n-1]=tile;
+    upload(code,[parts]);
+  }
 }
 // Exercise the full half-float domain, including signed zero, 10000,
 // infinities and NaNs. Compare the upload to expanded Float32 colors.

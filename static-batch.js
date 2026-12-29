@@ -199,7 +199,12 @@ class Group{
         }
         out[k]=u?{b:make(k,2,5123,2,true),stride:4,q:"tu"}:{b:make(k,2,5126,4,false),stride:8,q:"tf"};}
       else{const half=a.isFloat16BufferAttribute,v=AR(a);out[k]={b:make(k,a.itemSize,half?5131:GLT[v.constructor.name],v.BYTES_PER_ELEMENT,a.normalized),stride:a.itemSize*v.BYTES_PER_ELEMENT,q};}}
-    if(out.position.q!=="p")out.sbItem={b:make("sbItem",2,5123,2,false),stride:4,q:"i"};const wide=this.wide=nv>65535,ISZ=this.isz=wide?4:2,IT=this.itype=wide?5125:5123;
+    if(out.position.q!=="p"){
+      // The shader reads one unnormalized object ID per vertex, starting at zero.
+      const stride=this.items.length<=256?1:2;
+      out.sbItem={b:make("sbItem",1,stride===1?5121:5123,stride,false),stride};
+    }
+    const wide=this.wide=nv>65535,ISZ=this.isz=wide?4:2,IT=this.itype=wide?5125:5123;
     // 인덱스 버퍼는 처음 한 번은 인덱스 자리로 묶어야 한다(WebGL 규칙). three 의 정점 배열을 건드리지 않게 임시 배열에서
     const ib=gl.createBuffer(),was=gl.getParameter(gl.VERTEX_ARRAY_BINDING),tmpA=gl.createVertexArray();gl.bindVertexArray(tmpA);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bindVertexArray(was);gl.deleteVertexArray(tmpA);
     gl.bindBuffer(COPY,ib);gl.bufferData(COPY,ni*ISZ,gl.STATIC_DRAW);bufs.push(ib);
@@ -256,9 +261,10 @@ class Group{
         }
       }
       if(out.sbItem)for(let v0=0;v0<N;v0+=60000){
-        const m=Math.min(60000,N-v0),d=uploadView(Uint16Array,m*2);
-        for(let v=0;v<m;v++){d[v*2]=n;d[v*2+1]=0;}
-        push(out.sbItem.b,(it.vb+v0)*4,d);
+        const stride=out.sbItem.stride,m=Math.min(60000,N-v0);
+        const d=uploadView(stride===1?Uint8Array:Uint16Array,m);
+        d.fill(n);
+        push(out.sbItem.b,(it.vb+v0)*stride,d);
         if(performance.now()>API._until||sent>BYTES){sent=0;yield;if(!valid(it))continue upload;}
       }
       for(let i0=0;i0<it.count;i0+=60000){const m=Math.min(60000,it.count-i0),d=uploadView(wide?Uint32Array:Uint16Array,m),s=it.ix,q=it.ix0||0;for(let i=0;i<m;i++)d[i]=it.vb+(s?s[q+i0+i]:i0+i);push(ib,(it.ib+i0)*ISZ,d);if(performance.now()>API._until||sent>BYTES){sent=0;yield;if(!valid(it))continue upload;}}
