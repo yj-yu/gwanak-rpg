@@ -192,6 +192,8 @@ function* build(G,R){
     // Collapse only the replaced triangles. Positions and UVs stay read-only.
     const view=window.MemDiet?.batchView||(a=>a.array);
     const p=view(g.attributes.position),uv=view(g.attributes.uv),ix=g.index.array,cell=new Map(),found=[];let cut=0;
+    const neighbors=[0,1,-1,65536,-65536,65537,-65537,65535,-65535];
+    let fresh=null;
     for(let t=0;t<ix.length;t+=3){
       if(t%768===0)yield;
       const a=ix[t],b=ix[t+1],c=ix[t+2],u=(uv[a*2]+uv[b*2]+uv[c*2])/3,v=(uv[a*2+1]+uv[b*2+1]+uv[c*2+1])/3;
@@ -201,9 +203,18 @@ function* build(G,R){
       if(Math.abs(det)<1e-4)continue;
       const x1=p[b*3]-x0,z1=p[b*3+2]-z0,x2=p[c*3]-x0,z2=p[c*3+2]-z0,xu=(x1*v2-x2*v1)/det,xv=(x2*u1-x1*u2)/det,zu=(z1*v2-z2*v1)/det,zv=(z2*u1-z1*u2)/det;
       const du=(gully?.375:.125)-uv[a*2],dv=.25-uv[a*2+1],x=x0+xu*du+xv*dv,z=z0+zu*du+zv*dv,k=Math.floor(x/2)*65536+Math.floor(z/2);
-      let had=null;for(const q of [k,k+1,k-1,k+65536,k-65536,k+65537,k-65537,k+65535,k-65535])for(const e of cell.get(q)||[])if(e.gully===gully&&Math.hypot(e.x-x,e.z-z)<.3)had=e;
-      const area=Math.abs(det);if(had){if(area>had.area)Object.assign(had,{x,z,area});continue;}
-      const e={gully,x,z,area,yaw:yawOf(xv,zv),w:Math.hypot(xu,zu)*.25};found.push(e);(cell.get(k)||cell.set(k,[]).get(k)).push(e);
+      // A new quad's second half has no other match. Clipped or merged
+      // centres still use the full ordered search.
+      if(fresh&&fresh.gully===gully&&fresh.x===x&&fresh.z===z){fresh.area=Math.max(fresh.area,Math.abs(det));continue;}
+      // Most neighbours are empty. Keep the previous search order when
+      // clipped triangles put more than one centre within reach.
+      let had=null;
+      for(const d of neighbors){
+        const bucket=cell.get(k+d);if(!bucket)continue;
+        for(const e of bucket)if(e.gully===gully&&((e.x===x&&e.z===z)||Math.hypot(e.x-x,e.z-z)<.3))had=e;
+      }
+      const area=Math.abs(det);if(had){fresh=null;if(area>had.area)Object.assign(had,{x,z,area});continue;}
+      const e={gully,x,z,area,yaw:yawOf(xv,zv),w:Math.hypot(xu,zu)*.25};fresh=e;found.push(e);(cell.get(k)||cell.set(k,[]).get(k)).push(e);
     }
     g.index.needsUpdate=true;cnt("decalTris",cut);
     // Keep rigid rims off seams. Require a matching type and source centre
