@@ -41,6 +41,7 @@ const sites=[
   ["64",[-160.2,-189.4],null,[-159.532,-185.01]],
   ["72",[44.6,10.9],null,[41.566,14.143]],
   ["74",[174,21],null,[177.945,23.039]],
+  ["75-1",[-201.7,607.1],[-201.17,602.23],[-196.267,609.754]],
   ["84",[84.2,-32.6],null,[80.881,-29.65]],
   ["85",[260.5,-571.9],null,[259.65,-565.914]],
   ["97",[-29.8,-444.6],null,[-26.235,-441.952]],
@@ -142,6 +143,16 @@ async function map(low){
   // The visible asphalt may extend beyond isRoad at a junction. Filter
   // meshes once, then also test the full plinth against the rendered edges.
   const T=w.THREE,paving=[],ray=new T.Raycaster();
+  // At 75-1 the walking deck is several metres above the path underneath.
+  // Use its drawn surface, not the ground height or the top of the canopy.
+  Object.assign(w,{__isMobile:low,__rpg:{started:true},dispatchEvent(){},addEventListener(){},Event,CustomEvent});
+  for(const b of g.B)if(!b.mesh){b.mesh=new T.Mesh();g.scene.add(b.mesh);}
+  w.WoodlandTrees.instances=()=>new T.Group();
+  w._run("sign-lettering.js");
+  w._run("b75.js");
+  for(let i=0;i<100&&!w.B75.ready&&!w.B75.error;i++)await new Promise(resolve=>setTimeout(resolve,50));
+  const deck=g.scene.getObjectByName("b75-pave");
+  assert(w.B75.ready&&deck,"cafeteria entrance deck");
   g.scene.updateMatrixWorld(true);
   g.scene.traverse(o=>{
     if(o.isMesh&&/^roads-(asphalt|sidewalk|plain)$/.test(o.name))
@@ -157,6 +168,13 @@ async function map(low){
     for(let u=-.5;u<=.5;u+=.125)for(let v=-.25;v<=.25;v+=.125){
       const X=x+c*u+s*v,Z=z-s*u+c*v,gap=base-R.surfaceH(X,Z);
       ray.ray.origin.set(X,base+1,Z);
+      if(dong==="75-1"){
+        const {EA,t,n,sEnt,Y1,DW}=w.B75.f751,dx=X-EA[0],dz=Z-EA[1];
+        assert(Math.abs(dx*t[0]+dz*t[1]-sEnt)>3.1,"keep the entrance clear");
+        assert(dx*n[0]+dz*n[1]<DW-.3,"inside the deck railing");
+        const top=ray.intersectObject(deck,false)[0]?.point.y;
+        assert(Math.abs(top-Y1)<.001&&Math.abs(top-base-.04)<.001,"deck under the full 75-1 plinth");
+      }
       assert(!ray.intersectObjects(local,false).some(t=>Math.abs(t.point.y-base)<1),dong+" on paving");
       assert(!R.isRoad(X,Z)&&!R.isCrosswalk(X,Z)&&!R.isSidewalk(X,Z)&&
         !R.isParkingApron(X,Z)&&!g.buildingAt(X,Z,.1),dong+" occupied");
