@@ -690,11 +690,16 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   const bikeCols=[0x2b2b2b,0xe8e8e8,0x2f5fa8,0xc0392b,0x7f8c8d,0x1e824c,0xf0c419,0x34495e];
   const at=(d,f,s)=>[d.x+d.nx*f+d.tx*s,d.z+d.nz*f+d.tz*s];
   const tryAt=(d,f,list,r,o,fn)=>{for(const s of list){const [x,z]=at(d,f,s);if(ok(x,z,r,o)){fn(x,z,s);return true;}}return false;};
+  // Flatter sites for the full row on both terrain grids, in metres from the door.
+  const binPads={"20":[2.6,-3.4],"72":[1,-3.4],"203":[3.4,10.6],"125-1":[3.4,-5.8]};
   for(const d of doors){yield;const b=d.b,busyB=isSU(b)||LIB.has(b)||DORM.has(b)||bigLect.has(b),face=ryOf(d.nx,d.nz),along=ryOf(d.tx,d.tz);
     // 쓰레기통 + 분리수거함: 출입구 옆 벽 가까이
     // The 7.2 m landing at 57 loads later. The east side is inside its
     // return wing, so leave room for the full 1.5 m row on the west.
-    tryAt(d,1.0,b.dong==="57"?[4.6,5.8]:[3.4,-3.4,4.6,-4.6],0.75,{door:false},(x,z)=>{add(L_bins,x,surf(x,z),z,face);mark(x,z,0.8,1);cnt("bins");});
+    const pad=binPads[b.dong];
+    const putBins=(x,z)=>{add(L_bins,x,surf(x,z),z,face);mark(x,z,0.8,1);cnt("bins");};
+    if(!pad||!tryAt(d,pad[0],[pad[1]],.75,{door:false},putBins))
+      tryAt(d,1,b.dong==="57"?[4.6,5.8]:[3.4,-3.4,4.6,-4.6],.75,{door:false},putBins);
     // 금연 표지(건물 출입구 앞 10m 금연 구역): 절반의 건물
     if(hash(b.c[0],b.c[1])<0.55)tryAt(d,3.4,[-3.0,3.0,-4.2,4.2],0.4,{},(x,z)=>{sign("nosmoke",x,z,d.nx,d.nz,1.55);});
     // 자판기 둘: 붐비는 건물 벽에 등을 대고

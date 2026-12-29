@@ -58,3 +58,28 @@ assert.equal(next.length,1);
 assert(next[0].x>177.5);
 assert.deepEqual(sample("57",()=>false,ground),[]);
 console.log("PASS recycling clear of both ends of the 57 landing before and after zone load");
+
+// Sloped entrances. Project a recorded door point back onto the real outline.
+// The preferred pad must go through the usual blocker checks. If occupied,
+// the normal two-sided search must still work for this building.
+for(const [dong,dx,dz,X,Z] of [["20",138.0234,408.8619,137.274,413.076],
+  ["203",-247.8627,419.8016,-236.8386,421.3476],
+  ["72",50.5894,17.2561,47.4291,18.8601],
+  ["125-1",772.6231,-648.367,767.2737,-652.4393]]){
+  const building=data.b.find(o=>o.d===dong);
+  assert(building);
+  const run=ok=>{
+    const it=position({NAMED:[{...building,dong,door:0}],NODES:[[dx,dz]]},ok,ground);
+    let res;do{res=it.next();}while(!res.done);
+    return res.value;
+  };
+  const wanted=(x,z)=>Math.hypot(x-X,z-Z)<.002;
+  const row=run(open);
+  assert.equal(row.length,1);
+  assert(wanted(row[0].x,row[0].z),dong+" recycling row must sit on the flat pad");
+  const backup=run((x,z,r,o)=>r===.75&&o.door===false&&!wanted(x,z));
+  assert.equal(backup.length,1);
+  assert(!wanted(backup[0].x,backup[0].z));
+  assert.deepEqual(run(()=>false),[]);
+}
+console.log("PASS sloping door placement and occupied alternatives");
