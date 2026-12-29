@@ -121,7 +121,17 @@ async function cacheFirst(req) {
 let puts = 0;
 async function swr(req, cacheName, ev) {
   const c = await caches.open(cacheName), hit = await c.match(req);
-  const fresh = fetch(req).then(r => { if (r.ok || r.type === "opaque") { c.put(req, r.clone()).catch(() => {}); if (cacheName === RT && ++puts % 25 === 0) trim(RT, RT_MAX); } return r; });
+  const fresh = fetch(req).then(async r => {
+    if (r.ok || r.type === "opaque") {
+      // A hit already has a response for the page. Only a miss needs two readers.
+      const save = c.put(req, hit ? r : r.clone()).then(() => {
+        if (cacheName === RT && ++puts % 25 === 0) return trim(RT, RT_MAX);
+      }).catch(() => {});
+      if (hit) await save;
+      else ev.waitUntil(save);
+    }
+    return r;
+  });
   if (hit) { ev.waitUntil(fresh.catch(() => {})); return hit; }
   return fresh;
 }
