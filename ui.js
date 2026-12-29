@@ -106,7 +106,11 @@ function setup(g){
     mc.addEventListener("pointermove",e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);
       if(pin&&pts.size>=2){const [a,b]=[...pts.values()];view.s=clamp(pin.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pin.d,0.12,6);draw();return;}
       if(pan){const dx=e.clientX-pan.x,dy=e.clientY-pan.y;pan.m+=Math.abs(dx)+Math.abs(dy);pan.x=e.clientX;pan.y=e.clientY;view.cx-=dx/view.s;view.cz-=dy/view.s;draw();}});
-    const up=e=>{if(pan&&pan.m<8&&pts.size===1){const r=mc.getBoundingClientRect();const x=(e.clientX-r.left-r.width/2)/view.s+view.cx,z=(e.clientY-r.top-r.height/2)/view.s+view.cz;const ev=evHit(e.clientX-r.left,e.clientY-r.top);if(ev){selectEv(ev,false);}else{const b=g.buildingAt?g.buildingAt(x,z,2):null;if(b)selectB(b,false);else{sel=null;selEv=null;$("ui-pick").hidden=true;draw();}}}
+    const up=e=>{if(pan&&pan.m<8&&pts.size===1){const r=mc.getBoundingClientRect();const x=(e.clientX-r.left-r.width/2)/view.s+view.cx,z=(e.clientY-r.top-r.height/2)/view.s+view.cz;const ev=evHit(e.clientX-r.left,e.clientY-r.top);if(ev){selectEv(ev,false);}else{
+        const b=g.buildingAt?g.buildingAt(x,z,2):null;
+        if(b)selectB(b,false);else{sel=null;selEv=null;$("ui-pick").hidden=true;draw();}
+        window.Move?.mapPick?.(x,z);
+      }}
       pts.delete(e.pointerId);if(pts.size<2)pin=null;if(!pts.size)pan=null;};
     mc.addEventListener("pointerup",up);mc.addEventListener("pointercancel",e=>{pts.delete(e.pointerId);pan=null;pin=null;});
     mc.addEventListener("wheel",e=>{e.preventDefault();const r=mc.getBoundingClientRect();zoomAt(e.deltaY<0?1.2:1/1.2,e.clientX-r.left,e.clientY-r.top);},{passive:false});

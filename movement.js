@@ -49,7 +49,7 @@ const FARE=()=>Object.assign({},SHARE,SV().fare||null);       // 탈것마다 �
 let G=null;
 const st={cool:{},phys:{},prev:null,auto:false,lock:false,sprint:false,joyRun:false,runTo:false,wrote:false,ride:false,rideOk:true,stepsMsg:0,lastTapW:0,lastTapShift:0,hist:[],myJoy:{on:false},curAlt:0,vMesh:null,vKind:null,ring:null,lastPick:null,intercept:null};
 const free={on:false,noclip:false,fly:false,alt:25,mult:1};
-const MV={get S(){return S;},free,mult:1,on};
+const MV={get S(){return S;},get lastPick(){return st.lastPick;},free,mult:1,on,mapPick};
 const typing=e=>{const t=e&&e.target;return !!(t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName));};
 const toast=t=>{try{G.toast(t);}catch(_){}};
 const MOVEK=["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"];
@@ -324,11 +324,16 @@ function wireJoy(){const J=$("joy");if(!J)return;applyJoy();
 function applyJoy(){const J=$("joy");if(!J)return;if(G&&G.joy)G.joy.dead=Math.max(0.04,S.joyDead*0.7);const s=Math.round(124*(S.joySize||1));J.style.width=J.style.height=s+"px";J.style.opacity="";}
 
 /* ───────── 큰 지도: 누른 지점 기록(빈 곳 웨이포인트, 이동 수단 창은 quest-nav.js 몫) → Move.lastPick, 'mappick' 이벤트 ───────── */
-function wrapG(){const bAt=G.buildingAt;if(!bAt.__mv){const f=function(x,z,pad){st.lastQ={x,z,pad,t:performance.now()};return bAt.apply(this,arguments);};f.__mv=1;G.buildingAt=f;}
+function wrapG(){
   const wTo=G.walkTo;if(!wTo.__mv){const f=function(x,z,b){if(st.intercept){const fn=st.intercept;st.intercept=null;try{return fn(x,z,b);}catch(e){console.warn(e);}return;}return wTo.apply(this,arguments);};f.__mv=1;G.walkTo=f;}}
-document.addEventListener("pointerup",e=>{if(!G||!e.target||e.target.id!=="ui-mapc")return;const q=st.lastQ;if(!q||q.pad!==2||performance.now()-q.t>80)return;
-  st.lastPick={x:q.x,z:q.z};const pk=$("ui-pick");if(!pk)return;
-  setTimeout(()=>{   emit("mappick",q.x,q.z,pk);},0);});
+// The map already resolved this tap. Other building queries (and the time
+// taken to redraw the map) cannot identify which location was selected.
+function mapPick(x,z){
+  if(!G)return;
+  st.lastPick={x,z};
+  const pk=$("ui-pick");
+  if(pk)setTimeout(()=>emit("mappick",x,z,pk),0);
+}
 
 /* ───────── 목적지 링 ───────── */
 function ringStep(){const P=G.P;if(!st.ring){const T=THREE;const m=new T.Mesh(new T.RingGeometry(1.1,1.6,28),new T.MeshBasicMaterial({color:"#f3ecd9",transparent:true,opacity:0.8,depthWrite:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.renderOrder=4;m.visible=false;G.scene.add(m);st.ring=m;}
@@ -547,6 +552,6 @@ function planWalk(from,to,env,venue=true){
 }
 Object.assign(MV,{planWalk,buildVehicle,scooter:(v,f)=>setRide(v===undefined?undefined:!!v,f),scooterState:()=>G?scooterState():null,SHARE,walkTo,set,ride:setRide,autorun:setAuto,runLock:setLock,fpv:toggleFpv,onFpv,tp,back,get hist(){return st.hist;},setFree,onSteps,openSettings,VEH,
   interceptNextWalk(fn){st.intercept=fn;setTimeout(()=>{if(st.intercept===fn)st.intercept=null;},500);},
-  get lastPick(){return st.lastPick;},state:()=>({fpv:!!(G&&G.fpv),ride:st.ride,rideOk:st.rideOk,auto:st.auto,lock:st.lock,runTo:st.runTo,free:{...free},mult:MV.mult,alt:st.curAlt,steps:G?onSteps(G.P.x,G.P.z):false})});
+  state:()=>({fpv:!!(G&&G.fpv),ride:st.ride,rideOk:st.rideOk,auto:st.auto,lock:st.lock,runTo:st.runTo,free:{...free},mult:MV.mult,alt:st.curAlt,steps:G?onSteps(G.P.x,G.P.z):false})});
 window.Move=MV;
 })();
