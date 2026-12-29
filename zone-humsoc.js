@@ -235,6 +235,24 @@ function localBay(A,origin,e,y0,w,h,light) {
   };
   return {face,panel,blade};
 }
+// Distant buildings keep their close-up jobs until the first visit.
+// Share only the read-only opening dimensions within the same building.
+function sameBars(a,b){
+  if(a.length!==b.length)return false;
+  for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
+  return true;
+}
+function windowProfile(A,s){
+  const list=A.windowProfiles??=[];
+  for(let i=list.length-1;i>=0;i--){
+    const p=list[i];
+    if(p.left===s.left&&p.right===s.right&&p.bottom===s.bottom&&p.top===s.top&&
+       p.depth===s.depth&&p.frame===s.frame&&p.frameDepth===s.frameDepth&&
+       p.sillProjection===s.sillProjection&&p.sillThickness===s.sillThickness&&
+       p.reveal===s.reveal&&p.blind===s.blind&&sameBars(p.verticals,s.verticals)&&sameBars(p.horizontals,s.horizontals))return p;
+  }
+  list.push(s);return s;
+}
 function fenestration(A,pa,e,w,h,y0,config,tl,f,k,nb,light) {
   const kind=tl&31,ty=config.ty,dong=config.id;
   // The two upper window bands over the stairs of 16-1 sit behind one white surround.
@@ -264,8 +282,8 @@ function fenestration(A,pa,e,w,h,y0,config,tl,f,k,nb,light) {
   const open=(l,r,b,t,opts={})=>{
     if(r-l<.055||t-b<.06)return;
     const g=40+glass+((opts.blind??(selector<.22&&glass!==2))?4:0);
-    const settings={left:l,right:r,bottom:b,top:t,depth,frame:frameSize,frameDepth:Math.min(.075,depth*.52),
-      verticals:rails,horizontals:transoms,sillProjection:sill,sillThickness:.06,...opts};
+    const settings=windowProfile(A,{left:l,right:r,bottom:b,top:t,depth,frame:frameSize,frameDepth:Math.min(.075,depth*.52),
+      verticals:rails,horizontals:transoms,sillProjection:sill,sillThickness:.06,...opts});
     A.windowJobs.push({pa,e,w,h,y0,light,g,frame,reveal:opts.reveal??wall,sill:opts.sill??frame,settings});
     // Beyond the close viewing range the aperture keeps its dimensions, glass and muntins.
     // Omit the return and sill profiles, which are smaller than a pixel there.

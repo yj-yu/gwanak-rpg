@@ -57,9 +57,22 @@ function exercise(source,phone){
   assert.equal(walls.size,ready.levels.length);
   for(const columns of walls.values())for(const col of columns)assert.equal(col.length,0,"wall column not released");
   walls.clear();
+  // Capture only the close-up windows. Equal profiles on one building
+  // should not keep their own settings and two bar arrays until visited.
+  const write=w.FacadeOpening.write,profiles=new Map();
+  let reused=0;
+  w.FacadeOpening.write=(emit,s,part)=>{
+    const key=JSON.stringify(s),previous=profiles.get(key);
+    if(previous){
+      assert.strictEqual(s,previous,"duplicate window settings on one facade");
+      reused++;
+    }else profiles.set(key,s);
+    return write(emit,s,part);
+  };
   let bytes=0,far=0,near=0,peak=0,checked=0;
   function finish(level){
     if(!level.update)return;
+    profiles.clear();
     const step=queue.get("facade-"+(level.b.dong||level.b.name));
     assert.equal(typeof step,"function");
     const read=T.Vector3.prototype.fromBufferAttribute;
@@ -93,6 +106,7 @@ function exercise(source,phone){
       assert(detail.index.array.every(i=>i<detail.attributes.position.count));}
   }
   console.log(JSON.stringify({phone,buildings:ready.levels.length,bridges:ready.nBr,maxLists,maxScalars,turns,bytes,far,near,checked,peak}));
+  assert(reused>0,"exercise repeated windows");
   assert.equal(batches,checked);
   assert(checked>=15&&peak>0,"near window jobs");
   assert(peak<=8192,"position reads between two yields "+peak);
@@ -106,6 +120,24 @@ function exercise(source,phone){
 }
 // Keep the distant glass as the final range without a second JS index list.
 const original=read("zone-humsoc.js");
+// Only identical windows can share the pending record.
+{
+  const start=original.indexOf("function sameBars("),end=original.indexOf("function fenestration(",start);
+  assert(start>0&&end>start);
+  const profile=Function(original.slice(start,end)+"return windowProfile;")();
+  const A={},make=()=>({left:.1,right:2,bottom:1,top:2.8,depth:.2,frame:.06,frameDepth:.07,
+    verticals:[.33,.66],horizontals:[.5],sillProjection:.04,sillThickness:.06});
+  const first=profile(A,make());
+  for(const [key,v] of Object.entries(make())){
+    const other=make();
+    if(Array.isArray(v))other[key][0]+=.01;
+    else other[key]+=.01;
+    assert.notEqual(profile(A,other),first,key);
+  }
+  assert.notEqual(profile(A,{...make(),horizontals:[]}),first);
+  assert.equal(profile(A,make()),first);
+  assert.notEqual(profile({},make()),first,"profiles must not keep another building alive");
+}
 const from=original.indexOf("function Acc("),end=original.indexOf("function pip(",from);
 assert(from>0&&end>from);
 const {Acc,toGeo}=Function("T",original.slice(from,end)+"return {Acc,toGeo}")(T);
