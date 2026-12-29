@@ -395,6 +395,8 @@ yield* zone("ds","데이터사이언스대학원 앞",[850,-445],90,function*(z)
   use(ctr[0],ctr[1],4.6);});
 
 /* ───────── InstancedMesh 만들기, 거리별 채우기, 계절 색 ───────── */
+// The camera and season callbacks keep this scope alive. The placement scans are finished.
+PG.clear();OCC.clear();PATHS.length=OTHER.length=USED.length=0;
 const root=new T.Group();root.name="zone-match";root.userData.__pfDone=1;
 const col=new T.Color();let SEA=seasonNow();
 for(const k in K){
