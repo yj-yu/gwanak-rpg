@@ -280,7 +280,25 @@ function twin(f,o){const P=clean(f,line(f,o,1.15));if(P.length<2)return;const p=
 // 한 길에서 잇닿은 두 계단 A, B 가 만나는 끝을 서로 맞춘다. m: 옆으로 o 만큼 나간 줄이 줄어들거나 늘어나는 비율
 function meet(A,B){for(const i of [0,1])for(const j of [0,1]){if(dist(i?A.b:A.a,j?B.b:B.a)>.05)continue;const s=i?1:-1,r=j?-1:1,ax=A.ux*s,az=A.uz*s,bx=B.ux*r,bz=B.uz*r,th=Math.atan2(ax*bz-az*bx,ax*bx+az*bz);if(Math.abs(th)>1.8)return;
     const mid=q=>q.y[q.y.length>>1],k=Math.tan(th/2),y=(mid(A.steps[i?A.steps.length-1:0])+mid(B.steps[j?B.steps.length-1:0]))/2;(A.end=A.end||[])[i]={m:-k,y,own:true};(B.end=B.end||[])[j]={m:k,y,own:false};return;}}
-const mid3=f=>[(f.a[0]+f.b[0])/2,0,(f.a[1]+f.b[1])/2];
+// 중심은 한 번만 구하고 서로 다른 두 계단은 한 번씩만 대조한다.
+// 낮은 번호부터 양쪽에 추가하면 양쪽 모두 원래 순서대로 이웃을 얻는다.
+function* stairNeighbors(fl){
+  const centers=new Float64Array(2*fl.length);
+  for(let i=0;i<fl.length;i++){
+    const f=fl[i];f.near=[];
+    centers[2*i]=(f.a[0]+f.b[0])/2;centers[2*i+1]=(f.a[1]+f.b[1])/2;
+  }
+  for(let i=0;i<fl.length;i++){
+    if((i&7)===7)yield;
+    const f=fl[i],x=centers[2*i],z=centers[2*i+1];
+    for(let j=i+1;j<fl.length;j++){
+      const g=fl[j],reach=(f.L+g.L)/2+4,dx=centers[2*j]-x;
+      if(Math.abs(dx)>=reach)continue;
+      const dz=centers[2*j+1]-z;
+      if(Math.abs(dz)<reach&&Math.hypot(dx,dz)<reach){f.near.push(g);g.near.push(f);}
+    }
+  }
+}
 /* 찻길 위나 다른 계단의 디딤판 위로 넘어가는 토막은 잘라 낸다. 가장 긴 성한 구간만 남긴다 */
 function clean(f,P){const foul=p=>R.isRoad(p[0],p[2])||(f.near||[]).some(g=>{const x=p[0]-g.a[0],z=p[2]-g.a[1],t=x*g.ux+z*g.uz;return t>.2&&t<g.L-.2&&Math.abs(z*g.ux-x*g.uz)<g.W/2-.3;});
   let a=0,b=-1,s=-1;for(let i=0;i<=P.length;i++){if(i<P.length&&!foul(P[i])){if(s<0)s=i;}else if(s>=0){if(i-1-s>b-a)[a,b]=[s,i-1];s=-1;}}if(b-a<1)return [];const O=P.slice(a,b+1);O.rail=P.rail.slice(a,b+1);O.end=[a?null:f.end?.[0],b<P.length-1?null:f.end?.[1]];return O;}
@@ -290,7 +308,7 @@ function* stairs(){const D=G.D,fl=[],bAt=(x,z)=>!!G.buildingAt(x,z,0),LM=window.
   for(const [wi,r] of D.r.entries()){if(r.t!=="steps"||r.tu)continue;const count=Number(window.CampusRoadSurvey?.ways[wi]?.step_count)||0,total=r.p.reduce((m,p,j)=>m+(j?dist(r.p[j-1],p):0),0);
     const set=[];for(const [a,b] of LM.exteriorStairRuns(r.p,bAt)){yield;const f=inB(a)&&inB(b)&&flightOf(r,wi,a,b,count,total),q=set[set.length-1];if(!f||!f.steps.length)continue;set.push(f);if(q&&!f.acro&&bothSides(f)&&bothSides(q)&&Math.min(f.L,q.L)>=2.4&&Math.abs(f.W-q.W)<.3)meet(q,f);}
     fl.push(...set);}
-  for(const f of fl){const [x,,z]=mid3(f);f.near=fl.filter(g=>{if(g===f)return false;const [u,,w]=mid3(g);return Math.hypot(u-x,w-z)<(f.L+g.L)/2+4;});}
+  yield* stairNeighbors(fl);
   for(const f of fl){yield;const wi=f.wi;{
       const n=f.steps.length,wood=f.tag==="wood",rock=f.tag==="rock",m=pt(f,f.L/2,0);f.stone=!wood&&!rock&&(f.special||f.acro||hash(wi*3.7,wi)<.62);if(!rock)treads(f);line(f,0,2);if(f.acro)continue;
       if(rock||wild(...m)){if(f.L>5)API.guard("rope",line(f,f.W/2+.05,SPAN.rope),{p:{far:160}});continue;}// 등산로 계단은 말뚝과 밧줄
