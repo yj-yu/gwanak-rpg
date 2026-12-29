@@ -7,12 +7,12 @@ function part(from,to){
   const a=source.indexOf(from),b=source.indexOf(to,a);
   assert(a>=0&&b>a);return source.slice(a,b);
 }
-const released=[],API={};
+const released=[],API={defs:{}};
 const window={THREE:{},RoomLook:{
   prepare:async ()=>({}),reflect:async ()=>{},release:r=>released.push(r)
 }};
 const dispose=Function("window","API",[
-  "const overlay=()=>{},ensureRenderer=()=>{},LOW=()=>true,renderer={},camera={};",
+  "const DEFS=API.defs,overlay=()=>{},ensureRenderer=()=>{},LOW=()=>true,renderer={},camera={};",
   "function* assemble(def){return {def,scene:{traverse(){}}};}",
   part("function dispose(r)","function prepareActor("),
   part("const breathe=","function visit(def,building)"),
@@ -59,5 +59,22 @@ const dispose=Function("window","API",[
   window.RoomLook.prepare=load;
   await API.prepare(def);
   assert.ok(def._pre?.room);dispose(def._pre.room);
+  const registered=API.defs[def.id]=def;
+  await API.prepare(registered);
+  API.discard(registered);
+  assert.ok(registered._pre?.room,"keep a shared destination for another request");
+  API.discard({...registered});
+  assert.ok(registered._pre?.room,"a borrowed record has a different owner");
+  const privateDoor={...registered,_pre:null};
+  await API.prepare(privateDoor);
+  const unused=privateDoor._pre.room,n=released.length;
+  API.discard(privateDoor);API.discard(privateDoor);
+  assert.equal(privateDoor._pre,null);
+  assert.equal(released.length,n+1);assert.equal(released.at(-1),unused);
+  await API.prepare(privateDoor);
+  privateDoor._pre.used=true;
+  API.discard(privateDoor);
+  assert.ok(!privateDoor._pre.room.disposed,"never discard the active room");
+  dispose(privateDoor._pre.room);dispose(registered._pre.room);
   console.log("ok room preparation lifetime");
 })().catch(e=>{console.error(e);process.exitCode=1;});

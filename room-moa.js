@@ -411,7 +411,7 @@ function* hall(c,f,art){
   }
   // 나무 계단으로 오갈 때는 승강기 앞이 아니라 계단 끝에 선다
   function walkTo(to,spawn){
-    const from=c.def.id;Rooms.prepare({...Rooms.defs[to],_pre:null,spawn}).then(d=>{if(Rooms.state().room===from)Rooms.visit(d,null);}).catch(e=>console.warn("[rooms] ramp",e));
+    const from=c.def.id;Rooms.prepare({...Rooms.defs[to],_pre:null,spawn}).then(d=>{if(Rooms.state().room===from)Rooms.visit(d,null);else Rooms.discard?.(d);}).catch(e=>console.warn("[rooms] ramp",e));
   }
 
   // 트인 강의실 위에 매단 조각들. 바닥의 놋쇠 원에 서면 정문 모양으로 맞춰진다

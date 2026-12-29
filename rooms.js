@@ -792,6 +792,12 @@ function unbind(){if(kd)removeEventListener("keydown",kd,true);if(ku)removeEvent
 /* ───────── 열기, 닫기 ───────── */
 // 방을 보이기 전에 다 해 둔다: 부품과 구운 빛 받기, 방 만들기(8ms 씩 끊어서), 결 올리기, 셰이더 컴파일. 그동안 지금 화면은 계속 움직인다
 const breathe=()=>new Promise(k=>setTimeout(k,0));
+// 통로나 계단 입구를 위해 한 번만 만든 정의는 방 목록에 없다.
+// 다음 요청이 함께 쓰는 일반 입구나 이미 방문한 방은 놓지 않는다.
+API.discard=def=>{
+  const p=def?._pre;
+  if(p?.room&&!p.used&&p.room.def===def&&DEFS[def.id]!==def)dispose(p.room);
+};
 const preparing=new WeakMap();
 API.prepare=async def=>{
   if(!def||def.link||!window.THREE||!window.RoomLook||def._pre&&!def._pre.used)return def;

@@ -140,6 +140,7 @@ async function prepare(b,floor){
   return Rooms.prepare(def);
 }
 let token=0;
+function discard(def){Rooms.discard?.(def);return false;}
 // Only the current floor is live. Keep the entrance and progress while its
 // replacement loads; never reopen the building if the visitor already left.
 async function goFloor(from,to,via){
@@ -165,7 +166,7 @@ async function transfer(from,destination,pair,via){
     if(pair){
       if(Rooms.defs[from].dong!==pair[0]||def.dong!==pair[1]||!def.passageSpawn)return false;
       const next=await Rooms.prepare({...def,_pre:null,spawn:def.passageSpawn,passageFrom:from});
-      if(token!==job||Rooms.state().room!==from)return false;
+      if(token!==job||Rooms.state().room!==from)return discard(next);
       return Rooms.visit(next,null);
     }
     if(Rooms.defs[from].dong!==def.dong)return false;
@@ -174,7 +175,7 @@ async function transfer(from,destination,pair,via){
     const stairs=via==="stairs"&&def.stairsFrom?.[from];
     const spawn=stairs||def.liftFrom?.[from]||def.liftSpawn;
     const next=await Rooms.prepare(spawn?{...def,_pre:null,spawn}:def);
-    if(token!==job||Rooms.state().room!==from)return false;
+    if(token!==job||Rooms.state().room!==from)return discard(next);
     return Rooms.visit(next,null);
   }catch(e){
     if(token===job&&Rooms.state().room===from)Rooms.note(L("이동하지 못했어요. 다시 눌러 주세요.","Could not change floors. Tap to retry."));
@@ -189,7 +190,7 @@ async function visit(b,atDoor,button,floor){
   try{
     const def=await prepare(b,floor),card=document.getElementById("card");
     if(job!==token||window.__indoor||b.collapsed||atDoor&&g.P.inside!==b||
-       button&&(!button.isConnected||card?.hidden))return false;
+       button&&(!button.isConnected||card?.hidden))return discard(def);
     const side=atDoor&&def?.commonsSpawn&&window.AdminHall?.atCommons?.(b,g.P.outPos);
     if(!def||!Rooms.visit(side?{...def,spawn:def.commonsSpawn}:def,atDoor?b:null))throw Error("Unable to open room");
     if(card&&(button||atDoor))card.hidden=true;

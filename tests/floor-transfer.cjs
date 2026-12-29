@@ -203,5 +203,28 @@ const {goFloor}=win.IndoorAccess,settle=()=>new Promise(r=>setImmediate(r));
     }
     assert.equal(requested.length,n+1);
   }
+  // Leaving while a private lift landing or passage is being assembled
+  // has to release the unused scene. No shared script needs reloading.
+  current=garden;
+  const discarded=[];
+  Rooms.discard=d=>discarded.push(d);
+  let resume,started;
+  Rooms.prepare=async d=>{
+    started=d;
+    await new Promise(ok=>{resume=ok;});
+    return d;
+  };
+  Rooms.defs[main].liftSpawn={x:1,z:3};
+  for(const jump of [()=>goFloor(garden,main),()=>win.IndoorAccess.crossLibrary(garden)]){
+    current=garden;started=null;
+    const before=discarded.length,attempt=jump();
+    await settle();
+    assert(started&&started!==Rooms.defs[started.id]);
+    current=null;resume();
+    assert.equal(await attempt,false);
+    assert.equal(discarded.length,before+1,"unused private destination left alive");
+    assert.equal(discarded.at(-1),started);
+    assert.equal(current,null);
+  }
   console.log("PASS: floor constraints, cache versions, retry, exit during load, double tap");
 })().catch(e=>{console.error(e);process.exitCode=1;});
