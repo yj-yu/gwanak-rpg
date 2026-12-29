@@ -14,7 +14,16 @@ const data=Uint8Array.from({length:W*H},(_,k)=>((k*29)^(k>>3))&63);
 let calls=0;
 const math=Object.create(Math);
 math.floor=x=>{calls++;return Math.floor(x);};
-const roadMask=require("./road-mask.cjs")(W,H);
+// Count actual tile directory reads, including lookups inside the mask.
+let reads=0;
+class Directory extends Uint16Array{
+  constructor(n){
+    super(n);
+    return new Proxy(this,{get(t,k){if(typeof k==="string"&&/^\d+$/.test(k))reads++;return t[k];}});
+  }
+}
+const roadMask=Function("Uint16Array","X1","Z1","const X0=0,Z0=0;"+
+  cut(lanes,"const RW_=Math.ceil(","function stamp(ax,az,")+"return RAS;")(Directory,W,H);
 for(let i=0;i<data.length;i++)roadMask.stamp(i%W,Math.floor(i/W),data[i]);
 const {weigh,older}=Function("G","Math","RAS",`
   const [X0,Z0,X1,Z1]=G.D.bounds,RW_=Math.ceil(X1-X0),RH_=Math.ceil(Z1-Z0),API={},R=API;
@@ -35,6 +44,13 @@ for(let i=-12;i<=(W+2)*6;i++)for(let j=-12;j<=(H+2)*6;j++){
 }
 console.log("samples",count,"grid conversions",calls);
 assert.equal(calls,count*2,"repeated conversion for the four neighbouring cell centres");
+reads=0;
+assert.equal(weigh(X+3.6,Z+5.8),expected(X+3.6,Z+5.8));
+assert.equal(reads,1,"one tile contains all four neighbours");
+const flat=roadMask.inspect();
+flat[3+5*W]=data[3+5*W]=1;
+for(const [x,z] of [[X+3.6,Z+5.8],[X+15.9,Z+16.4],[U,V],[X,Z]])
+  assert.equal(weigh(x,z),expected(x,z),"a live inspection must take precedence");
 older();
 for(const [x,z] of [[X,Z],[U,V],[X+1.9,Z+3.45],[X+.15,Z+5.5]])
   assert.equal(weigh(x,z),expected(x,z));

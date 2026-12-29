@@ -151,7 +151,21 @@ function roadMask(w,h){
     }
     return full;
   }
-  return {cell,stamp,next,inspect};
+  const lane=v=>+((v&5)===1);
+  const sample=(i,j)=>i>=0&&i<w&&j>=0&&j<h?lane(cell(i,j)):0;
+  function coverage(i,j,a,b){
+    // A kerb sample normally fits inside one tile. Keep the general path
+    // across tile boundaries, on the map edge and for the live debug array.
+    if(!full&&i>=0&&j>=0&&i+1<w&&j+1<h&&(i&15)<15&&(j&15)<15){
+      const id=slots[(j>>4)*cols+(i>>4)];
+      if(!id)return 0;
+      const p=pages[id>>8],k=((id&255)<<8)+((j&15)<<4)+(i&15);
+      return (lane(p[k])*(1-a)+lane(p[k+1])*a)*(1-b)
+        +(lane(p[k+16])*(1-a)+lane(p[k+17])*a)*b;
+    }
+    return (sample(i,j)*(1-a)+sample(i+1,j)*a)*(1-b)+(sample(i,j+1)*(1-a)+sample(i+1,j+1)*a)*b;
+  }
+  return {cell,stamp,next,inspect,coverage};
 }
 function stamp(ax,az,bx,bz,r,bit){const x0=Math.max(0,Math.floor(Math.min(ax,bx)-r-X0)),x1=Math.min(RW_-1,Math.ceil(Math.max(ax,bx)+r-X0)),z0=Math.max(0,Math.floor(Math.min(az,bz)-r-Z0)),z1=Math.min(RH_-1,Math.ceil(Math.max(az,bz)+r-Z0));
   const dx=bx-ax,dz=bz-az,L=dx*dx+dz*dz||1e-9,r2=r*r;
@@ -3917,10 +3931,9 @@ API.isRoad=(x,z,majorOnly)=>{const bit=majorOnly?2:1;return (ras(x,z)&(bit|4))==
 API.isSidewalk=(x,z)=>!!(ras(x,z)&4);
 API.isCrosswalk=(x,z)=>!!(ras(x,z)&8);
 // 길가 울타리가 걸치는 네 칸을 같은 좌표계에서 읽는다.
-const laneCell=(i,j)=>+(i>=0&&i<RW_&&j>=0&&j<RH_&&(RAS.cell(i,j)&5)===1);
 API.roadCoverage=(x,z)=>{
   const u=x-X0-.5,v=z-Z0-.5,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
-  return (laneCell(i,j)*(1-a)+laneCell(i+1,j)*a)*(1-b)+(laneCell(i,j+1)*(1-a)+laneCell(i+1,j+1)*a)*b;
+  return RAS.coverage(i,j,a,b);
 };
 API.trafficCalming=()=>Array.from(bumps,([c,features])=>features.map(b=>({id:b.id,type:b.type,x:at(c,b.s).x,z:at(c,b.s).z}))).flat();
 API.crossings=()=>CW.map(o=>({x:o.x,z:o.z,dir:[o.tx,o.tz],width:o.w,length:o.h*2*Math.hypot(1,o.skew),src:o.src,site:o.site,signal:!!o.sig,id:o.id,markings:o.markings,tactile:o.tactile,banks:[across(o,-o.h),across(o,o.h)]}));
