@@ -91,3 +91,32 @@ const far=[[43,31],[67,31],[67,35],[43,35]].map(p=>new Proxy(p,{
 assert.deepEqual(walk(true,far).places,plain.places);
 console.log("distant park",coordReads);
 assert(coordReads>0&&coordReads<=far.length*4,"avoid reading distant park vertices at each step");
+
+const crossing=take("  const nearCW=","  // 인도 줄 위의 점");
+const nearby=Function("Math","CW",near+crossing+"return nearCW;");
+let hypot=0;
+const math=Object.create(Math);
+math.hypot=(x,z)=>{hypot++;return Math.hypot(x,z);};
+const marks=rows.map((p,i)=>({x:p.x,z:p.z,length:(i%6+1)*3.75}));
+marks.push({x:12,z:-.125,length:91});
+const probe=nearby(math,marks);
+function verify(x,z,d){
+  const expected=marks.some(p=>Math.hypot(p.x-x,p.z-z)<d+p.length/2);
+  assert.equal(probe(x,z,d),expected,[x,z,d].join(","));
+}
+for(const p of marks)for(const d of [3,5,8,14.5]){
+  const r=d+p.length/2;
+  verify(p.x,p.z+r,d);verify(p.x-r,p.z,d);
+  verify(p.x,p.z-r+1e-8,d);verify(p.x+r+1e-8,p.z,d);
+}
+for(const v of [-32,-16,0,16,32])for(const e of [-.00001,0,.00001]){
+  verify(v+e,v-e,7);verify(800+v,v+e,4);
+}
+assert.equal(nearby(math,[])(0,0,4),false);
+const isolated=nearby(math,[{x:0,z:-32,length:40}]);
+assert(isolated(0,-8.0000001,4));assert(!isolated(0,-8,4));
+assert(nearby(math,[{x:0,z:0,length:Infinity}])(100,-1234,2));
+assert(!isolated(0,1e20,4));
+assert(isolated(0,1e20,1e22));
+console.log("crossing distance calculations",hypot);
+assert(hypot<30000,"do not check every distant crossing");
