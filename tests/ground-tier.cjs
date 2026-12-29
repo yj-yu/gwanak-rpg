@@ -23,7 +23,7 @@ function fixture(tier,loaded){
   const tiles=new Function("G","T","Image",load+"\n"+pavement+"\nreturn tiles;")(G,T,Image);
   const gd=window.GroundDetail,U=gd.uniforms;
   const start=async()=>assert.equal(await gd.install(G,{material},tiles),true);
-  const tick=async(tier,n=1)=>{GFX.tier=tier;while(n--){now+=1000;await timer();}};
+  const tick=async(tier,n=1,ms=1000)=>{GFX.tier=tier;while(n--){now+=ms;await timer();}};
   function shader(low){
     assert.equal(gd.low,low);
     assert(material.customProgramCacheKey().endsWith(low?"|gd2L":"|gd2H"));
@@ -65,6 +65,32 @@ async function memory(){
   await tick("low");shader(true);
   assert.equal(U.gdPack.value,pack);assert.equal(U.gdMask.value,mask);
   console.log("PASS ground tier",raw,"array bytes",dropped.length,"textures, cached return and cold rebuild");
+}
+async function delayedTimers(){
+  const {start,tick,requests,U,shader}=fixture("mid");
+  await start();await tick("low");shader(true);
+  const dropped=[],loaded=requests.length;
+  const watch=()=>heavy.forEach(k=>U[k].value.addEventListener("dispose",()=>dropped.push(k)));
+  watch();
+  // Background tabs or long frames can deliver very few callbacks in 30 s.
+  await tick("ultralow",1,29999);assert.deepEqual(dropped,[]);
+  await tick("low",1,1);
+  assert.deepEqual(dropped.sort(),[...heavy].sort(),"expired high detail after two callbacks");
+  assert.equal(requests.length,loaded);
+  for(const k of heavy)assert.equal(U[k].value,null,k);
+  await tick("mid");shader(false);
+  const again=requests.length,first=U.gdArr.value;
+  await tick("low");watch();
+  // A burst of delayed callbacks must not expire a fresh cache.
+  await tick("low",30,10);
+  await tick("high",1,60000);shader(false);
+  assert.equal(U.gdArr.value,first);
+  assert.equal(requests.length,again);
+  assert.equal(dropped.length,4);
+  await tick("low");await tick("low",1,65000);await tick("low",2);
+  assert.equal(dropped.length,8);
+  assert.equal(requests.length,again);
+  console.log("PASS delayed ground release, early return and burst callbacks");
 }
 async function switches(){
   const a=fixture("low");
@@ -115,4 +141,4 @@ async function retry(){
   missing="none";await c.tick("low",3);c.shader(true);
   console.log("PASS missing layers, paving and pack retries, manual reset and automatic recovery");
 }
-retry().then(switches).then(memory).catch(e=>{console.error(e);process.exitCode=1;});
+retry().then(switches).then(memory).then(delayedTimers).catch(e=>{console.error(e);process.exitCode=1;});
