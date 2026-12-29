@@ -70,7 +70,8 @@ async function picture(T,file,low,active){
   if(!active())return;
   let im=await createImageBitmap(b,hint?{...opt,...hint}:opt);
   if(low&&!hint&&im.width>2048&&active()){const w=2048,h=Math.round(im.height*2048/im.width);im.close?.();im=await createImageBitmap(b,{...opt,resizeWidth:w,resizeHeight:h,resizeQuality:"high"});}
-  const t=new T.Texture(im);t.flipY=false;t.generateMipmaps=false;t.minFilter=t.magFilter=T.LinearFilter;t.wrapS=T.RepeatWrapping;t.needsUpdate=true;
+  const t=new T.Texture(im);t.userData.roomOnly=true;
+  t.flipY=false;t.generateMipmaps=false;t.minFilter=t.magFilter=T.LinearFilter;t.wrapS=T.RepeatWrapping;t.needsUpdate=true;
   t.addEventListener("dispose",function close(){t.removeEventListener("dispose",close);im.close?.();});
   return t;
 }
@@ -78,7 +79,8 @@ window.RoomView=function(c,light,name){
   const V=VIEWS[name];if(!V)return;const {TH:T,scene,low}=c;
   let seed=6291;const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const n=256,g=new Uint8Array(n*n*4);for(let i=0;i<g.length;i+=4){g[i]=rnd()*256;g[i+1]=g[i];g[i+2]=rnd()>.9935?80+rnd()*175:0;g[i+3]=255;}
-  const tile=new T.DataTexture(g,n,n);tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.magFilter=T.LinearFilter;tile.minFilter=T.LinearMipmapLinearFilter;tile.generateMipmaps=true;tile.needsUpdate=true;
+  const tile=new T.DataTexture(g,n,n);tile.userData.roomOnly=true;
+  tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.magFilter=T.LinearFilter;tile.minFilter=T.LinearMipmapLinearFilter;tile.generateMipmaps=true;tile.needsUpdate=true;
   const blank=new T.DataTexture(new Uint8Array(4),1,1);blank.needsUpdate=true;
   const common={weather:{value:new T.Vector3()},sun:{value:new T.Vector3(0,1,0)},clock:{value:0}};
   const add=(geo,vert,frag,uniforms,order,extra)=>{const m=new T.ShaderMaterial({uniforms:{...common,...uniforms},vertexShader:vert,fragmentShader:HEAD+frag,side:T.DoubleSide,toneMapped:false,...extra}),o=new T.Mesh(geo,m);o.renderOrder=order;o.frustumCulled=false;o.userData.live=true;scene.add(o);return m;};

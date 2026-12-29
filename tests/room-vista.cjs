@@ -2,6 +2,7 @@
 // A room owns both views from its window, including an incomplete pair.
 "use strict";
 const T=require("../three.min.js"),fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+const uploads=require("./_room-uploads.cjs")(T);
 const win={THREE:T},sizes=new WeakMap(),views=[],warnings=[];
 let fail=false,night;
 const env={window:win,document:{},location:{href:"https://game.local/",search:""},URL,URLSearchParams,
@@ -40,6 +41,7 @@ async function check(low,early,missing,delay=false){
     night=null;resume();
   }else if(early)dispose({scene});
   await settle();await settle();
+  assert.equal(uploads.pending(),0,"window images queued as outdoor textures");
   if(!early){
     if(!missing){
       const pic=land.dayPic.image;
