@@ -198,7 +198,7 @@ function* build(c){
   // The far side of the doors suggests the plaza, without keeping a second
   // WebGL campus alive or downloading another copy of its assets.
   const hazeOut=Math.min(1,Math.max(0,Math.min((hour-5)/1.75,(19.6-hour)/2.05))),view=basic(new T.Color(0x1d2b47).lerp(new T.Color(0xffffff),hazeOut));// 문밖 그림(캠퍼스에서 5번 출입구 앞을 찍은 것)은 받는 대로 입힌다
-  if(base_)new T.TextureLoader().load(new URL("tex/view/gate5.webp",base_).href,t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=low?2:4;view.map=t;view.needsUpdate=true;},undefined,()=>{});
+  if(base_)c.doorView(view,new URL("tex/view/gate5.webp",base_).href,low?2:4);
   panel(26,13,view,0,1.75,31,{ry:pi}).userData.noBake=true;
   box(24,.2,14,granite,0,-.103,24.6,no);
   for(const s of sides){

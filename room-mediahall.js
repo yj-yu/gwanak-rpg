@@ -324,7 +324,7 @@ function* build(c){
   const hour=window.PlayKit.hour?.()??12,light=Math.min(1,Math.max(0,Math.min((hour-5)/1.75,(19.6-hour)/2.05)));
   const day=new T.Color(0x1d2b47).lerp(new T.Color(0xffffff),light),street=basic(day);
   flat(panel(9.6,4.8,street,0,1.62,3.2,{ry:pi}));// 문밖은 광장 건너 행정관. 캠퍼스에서 이 문 앞을 찍은 그림이다
-  if(base)new T.TextureLoader().load(new URL("tex/view/gate1.webp",base).href,t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;street.map=t;street.needsUpdate=true;},undefined,()=>{});
+  if(base)c.doorView(street,new URL("tex/view/gate1.webp",base).href,4);
   flat(panel(9.6,3.2,basic(new T.Color(0xcfc9bd).multiply(day)),0,-.01,1.6,{rx:-pi/2}));
   c.window(0,1.33,-.10,2.3,2.5,{ry:pi,sky:.26});// 깊은 처마 안이라 하늘빛이 약하다
   c.part("exit-sign",0,2.50,-.14,{yaw:pi});

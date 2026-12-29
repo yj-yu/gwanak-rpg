@@ -87,6 +87,19 @@ function* assemble(def,pre){
       t.colorSpace=TH.SRGBColorSpace||t.colorSpace;
       if(def.batch)t.anisotropy=low?2:4;
       if(rx){t.wrapS=t.wrapT=TH.RepeatWrapping;t.repeat.set(rx,ry||rx);}return t;},
+    // 입구 그림을 기다리는 동안 다른 층으로 이동할 수 있다.
+    doorView(m,url,anisotropy){
+      let active=true;
+      const close=()=>{active=false;};
+      m.addEventListener("dispose",close);
+      const t=new TH.TextureLoader().load(url,pic=>{
+        m.removeEventListener("dispose",close);
+        if(!active){pic.dispose();return;}
+        pic.colorSpace=TH.SRGBColorSpace;pic.anisotropy=anisotropy;
+        m.map=pic;m.needsUpdate=true;
+      },undefined,()=>m.removeEventListener("dispose",close));
+      if(t)window.MemDiet?.roomTexture?.(t);
+    },
     add(m,x,y,z,o){o=o||{};m.position.set(x,y,z);if(o.ry)m.rotation.y=o.ry;if(o.rx)m.rotation.x=o.rx;if(o.rz)m.rotation.z=o.rz;
       if(m.isMesh){m.castShadow=o.cast!==false&&!low;m.receiveShadow=!low;}(o.to||scene).add(m);return m;},
     box(w,h,d,m,x,y,z,o){
