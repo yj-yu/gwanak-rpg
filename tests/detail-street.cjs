@@ -471,6 +471,46 @@ assert(!lots.API.isRoad,"keep traffic and navigation independent");
     assert(!wall(x+c*u+s*v,z-s*u+c*v),"turn the rack inside the opening");
   }
 }
+// The long flight to the administration building is 10 m wide. Both
+// early furniture and the sign face must leave its full width clear.
+{
+  const map=JSON.parse(read("campus.json")),b=map.b.find(v=>v.d==="60");
+  const [a,d]=map.r.find(r=>r.t==="steps"&&r.p.some(([x,z])=>x===19.6&&z===200.8)).p;
+  const t=Math.atan2(d[0]-b.c[0],d[1]-b.c[1]),nx=Math.sin(t),nz=Math.cos(t);
+  const door={x:d[0],z:d[1],nx,nz,c:b.c,dong:b.d,door:0};
+  function gap(x,z,p,q){
+    const u=q[0]-p[0],v=q[1]-p[1],s=Math.min(1,Math.max(0,((x-p[0])*u+(z-p[1])*v)/(u*u+v*v)));
+    return Math.hypot(x-p[0]-s*u,z-p[1]-s*v);
+  }
+  const real=read("real-details.js"),i=real.indexOf("const DIRS="),j=real.indexOf("const ry=Math.atan2(nx,nz),y=Y(",i);
+  assert(i>=0&&j>i);
+  const sign=Function("G","free","return (function*(){"+real.slice(i,j)+"return p;}})();");
+  const failures=[];
+  for(const late of [false,true]){
+    const {A}=scene({furniture:true,hooks:late?{}:{Move:{onSteps:(x,z)=>gap(x,z,a,d)<2.4}},custom(A,G){
+      G.NAMED=[door];G.standingHeight=()=>46;
+    }});
+    const rows=[];
+    for(const k of ["bench","bin"]){
+      assert.equal(A.spots[k].length,1,k);
+      rows.push(A.spots[k][0]);
+    }
+    const g=sign({B:[door],NODES:[d]},(x,z)=>rows.every(([u,v])=>Math.hypot(x-u,z-v)>1.75));
+    let q;do{q=g.next();}while(!q.done);
+    assert(q.value);rows.push(q.value);
+    for(const [k,w,h,[x,z]] of [["bench",.96,.36,rows[0]],["bins",1.11,.38,rows[1]],["sign",.65,.08,rows[2]]]){
+      assert(Math.hypot(x-d[0],z-d[1])<11,k);
+      for(const u of [-w,0,w])for(const v of [-h,0,h]){
+        const X=x+u*nz+v*nx,Z=z-u*nx+v*nz;
+        if(gap(X,Z,a,d)<5||gap(X,Z,d,[47.1,175.3])<1.5||gap(X,Z,d,[-3.3,221.9])<1.5){
+          failures.push(k+" on the approach, late="+late);break;
+        }
+      }
+    }
+  }
+  assert.deepEqual([...new Set(failures)],[]);
+}
+
 // The first furniture is interactive before the detailed yard swap.
 {
   const stairs=(x,z)=>Math.abs(z-4)<.4||Math.abs(x+3.2)<.4;

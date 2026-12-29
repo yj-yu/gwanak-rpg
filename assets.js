@@ -649,7 +649,14 @@ function* furnish(G){
     for(let i=0;i<list.length;i++){
       yield;
       const p=API.propDoor(G,list[i]);if(!p)continue;
-      const x=p.x+p.nx*forward+p.nz*side,z=p.z+p.nz*forward-p.nx*side;
+      // At 60 the door node is at the top of a 10 m stair. Keep both
+      // models beside it even when the stair surface has not loaded yet.
+      let f=forward,u=side;
+      if(list[i].dong==="60"){
+        if(key==="bench"){f=9;u=-5.5;}
+        if(key==="bin"){f=1;u=10;}
+      }
+      const x=p.x+p.nx*f+p.nz*u,z=p.z+p.nz*f-p.nx*u;
       if(G.buildingAt(x,z,key==="bench" ? .8 : .6))continue;
       let yaw=Math.atan2(p.nx,p.nz),c=Math.cos(yaw),s=Math.sin(yaw);
       // Do not straddle the edge of a kerb or a steep cut in the ground.

@@ -588,7 +588,9 @@ yield* place("shrubs",function*(){let n=0;const want=LOW?4:8;for(const dg of ["6
 // 3-1) 주요 건물 앞 파란 안내판(kyujanggak.jpg: 파란 바탕 흰 글씨). 이름은 학교 공식 명칭의 일반형(기업 이름 뺌)
 const DIRS=[["60","행정관"],["62","중앙도서관"],["63","학생회관"],["58","경영대학"],["16","사회과학대학"],["70","박물관"],["1","인문대학"],["301","공과대학"],["71","체육관"],["83","멀티미디어강의동"],["900","관악사"],["919","관악사"],["3","인문대학"],["61","기초교육원"]];
 let nDir=0;for(const [dg,nm] of DIRS){yield;const b=G.B.find(q=>q.dong===dg);if(!b||b.door==null||!G.NODES[b.door])continue;const d=G.NODES[b.door],dx=d[0]-b.c[0],dz=d[1]-b.c[1],l=Math.hypot(dx,dz)||1,nx=dx/l,nz=dz/l;
-  let p=null;for(const [f,s] of [[4,4.5],[4,-4.5],[5.5,6],[5.5,-6],[3,7],[3,-7]]){const x=d[0]+nx*f+nz*s,z=d[1]+nz*f-nx*s;if(free(x,z,.8,{lm:3})){p=[x,z];break;}}if(!p)continue;
+  // Keep the post and its separate text face together beside the wide stair.
+  const sites=dg==="60"?[[6.5,-3.5],[7,-3],[8,-2]]:[[4,4.5],[4,-4.5],[5.5,6],[5.5,-6],[3,7],[3,-7]];
+  let p=null;for(const [f,s] of sites){const x=d[0]+nx*f+nz*s,z=d[1]+nz*f-nx*s;if(free(x,z,.8,{lm:3})){p=[x,z];break;}}if(!p)continue;
   const ry=Math.atan2(nx,nz),y=Y(p[0],p[1]);put("dirsign",P.dirsign,p[0],p[1],ry);const slot=textCell("dong"+dg,nm,{bg:C.blue,band:"#ffffff",num:dg+"동",numFg:C.blue,sub:"서울대학교 관악캠퍼스"});addFace(slot,1.14,.57,p[0],y+1.62,p[1],ry,.012,false,true);YARD.signs.push([slot,p[0],y,p[1],ry]);
   use(p[0],p[1],.9);nDir++;item("dirsign",dg+"동 "+nm+" 안내판",p[0],p[1],"kyujanggak.jpg 파란 안내판 색");}/*i18n-skip*/
 CNT["파란 건물 안내판"]=nDir;
