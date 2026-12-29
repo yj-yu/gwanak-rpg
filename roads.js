@@ -238,7 +238,7 @@ for(const c of CH)c.S.forEach((q,k)=>{
   if(!column){column=new Map();sampleColumns.set(gx,column);}
   let cell=column.get(gz);
   if(!cell){cell=[];column.set(gz,cell);}
-  cell.push([c,k]);
+  cell.push(c,k);
 });
 function nearestSample(x,z,maxD,filt,keepSegment){
   let c=null,k=0,bd=maxD*maxD;
@@ -247,8 +247,8 @@ function nearestSample(x,z,maxD,filt,keepSegment){
     const column=sampleColumns.get(gx+i);if(!column)continue;
     for(let j=-radius;j<=radius;j++){
       const cell=column.get(gz+j);if(!cell)continue;
-      for(let n=0;n<cell.length;n++){
-        const ref=cell[n],chain=ref[0],index=ref[1];
+      for(let n=0;n<cell.length;n+=2){
+        const chain=cell[n],index=cell[n+1];
         if(filt&&!filt(chain,index))continue;
         if(keepSegment&&!((index>0&&keepSegment(chain,index-1))||
           (index<chain.S.length-1&&keepSegment(chain,index))))continue;
