@@ -297,20 +297,41 @@ function Buf(){return {p:[],n:[],u:[],c:[]};}
 function bufGeo(b){const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(b.p,3));if(b.n.length)g.setAttribute("normal",new T.Float32BufferAttribute(b.n,3));else g.computeVertexNormals();
   if(b.u.length)g.setAttribute("uv",new T.Float32BufferAttribute(b.u,2));if(b.c.length)g.setAttribute("color",new T.Float32BufferAttribute(b.c,3));g.computeBoundingSphere();return g;}
 const M4=new T.Matrix4(),QT=new T.Quaternion(),VV=new T.Vector3(),SV=new T.Vector3(),EU=new T.Euler(),CC=new T.Color(),N3=new T.Matrix3();
-// three 도형을 버퍼에: m(4×4) 적용, 정점색, uvFn(위치, 법선)
-function addGeo(b,geo,m,color,uvFn){const g=geo.index?geo.toNonIndexed():geo.clone();if(!g.attributes.normal)g.computeVertexNormals();
-  const P=g.attributes.position,Nn=g.attributes.normal;if(color)CC.set(color);
-  if(uvFn){for(let i=0;i<P.count;i++){const uv=uvFn(P.getX(i),P.getY(i),P.getZ(i),Nn.getX(i),Nn.getY(i),Nn.getZ(i));b.u.push(uv[0],uv[1]);}}
-  g.applyMatrix4(m);
-  for(let i=0;i<P.count;i++){b.p.push(P.getX(i),P.getY(i),P.getZ(i));b.n.push(Nn.getX(i),Nn.getY(i),Nn.getZ(i));if(color)b.c.push(CC.r,CC.g,CC.b);}g.dispose();}
-const mat=(x,y,z,ry=0,rx=0,rz=0)=>new T.Matrix4().compose(VV.set(x,y,z),QT.setFromEuler(EU.set(rx,ry,rz)),SV.set(1,1,1));
+// 정문과 광장의 공용 도형은 읽기만 한다. 판석 무늬는 크기를 적용한 뒤 회전하기 전에 계산한다.
+const partPoint=new T.Vector3(),partNormal=new T.Vector3(),partScale=new T.Matrix4(),scaleNormal=new T.Matrix3();
+function roundPart(v){v.set(Math.fround(v.x),Math.fround(v.y),Math.fround(v.z));}
+function addGeo(b,geo,m,color,uvFn,sx,sy,sz){
+  if(!geo.attributes.normal){
+    const flat=geo.index?geo.toNonIndexed():geo.clone();
+    flat.computeVertexNormals();addGeo(b,flat,m,color,uvFn,sx,sy,sz);flat.dispose();return;
+  }
+  const p=partPoint,n=partNormal,P=geo.attributes.position,N=geo.attributes.normal,idx=geo.index;
+  const count=idx?idx.count:P.count;
+  if(color)CC.set(color);
+  if(sx!=null){partScale.makeScale(sx,sy,sz);scaleNormal.getNormalMatrix(partScale);}
+  N3.getNormalMatrix(m);
+  for(let i=0;i<count;i++){
+    const k=idx?idx.getX(i):i;
+    p.fromBufferAttribute(P,k);n.fromBufferAttribute(N,k);
+    if(sx!=null){
+      p.applyMatrix4(partScale);n.applyNormalMatrix(scaleNormal);
+      // 기존 scale()의 Float32 중간값과 동일하게 유지한다.
+      roundPart(p);roundPart(n);
+    }
+    if(uvFn){const uv=uvFn(p.x,p.y,p.z,n.x,n.y,n.z);b.u.push(uv[0],uv[1]);}
+    p.applyMatrix4(m);n.applyNormalMatrix(N3);
+    // 의자 색을 계산하는 단계도 변환이 끝난 Float32 높이를 사용한다.
+    roundPart(p);roundPart(n);
+    b.p.push(p.x,p.y,p.z);b.n.push(n.x,n.y,n.z);
+    if(color)b.c.push(CC.r,CC.g,CC.b);
+  }
+}
+const mat=(x,y,z,ry=0,rx=0,rz=0)=>M4.compose(VV.set(x,y,z),QT.setFromEuler(EU.set(rx,ry,rz)),SV.set(1,1,1));
 const boxUV=s=>(x,y,z,nx,ny,nz)=>{const ax=Math.abs(nx),ay=Math.abs(ny),az=Math.abs(nz);return ax>=ay&&ax>=az?[z*s,y*s]:ay>=az?[x*s,z*s]:[x*s,y*s];};
 const G_BOX=new T.BoxGeometry(1,1,1),G_CYL=new T.CylinderGeometry(0.5,0.5,1,10),G_CYL6=new T.CylinderGeometry(0.5,0.5,1,6),G_ICO=new T.IcosahedronGeometry(0.5,1),G_CONE=new T.ConeGeometry(0.5,1,10),G_SPH=new T.SphereGeometry(0.5,10,8);
-// 크기를 먼저 적용한 도형(uv를 미터 단위로 계산하려고)
-const sized=(geo,sx,sy,sz)=>{const g=geo.clone();g.scale(sx,sy,sz);return g;};
-function box(b,color,x,y,z,w,h,d,ry=0,rx=0,rz=0){const g=sized(G_BOX,w,h,d);addGeo(b,g,mat(x,y,z,ry,rx,rz),color);g.dispose();}
-function cyl(b,color,x,y,z,r,h,geo=G_CYL,rx=0,rz=0,ry=0){const g=sized(geo,r*2,h,r*2);addGeo(b,g,mat(x,y,z,ry,rx,rz),color);g.dispose();}
-function blob(b,color,x,y,z,sx,sy,sz,geo=G_ICO){const g=sized(geo,sx,sy,sz);addGeo(b,g,mat(x,y,z),color);g.dispose();}
+function box(b,color,x,y,z,w,h,d,ry=0,rx=0,rz=0){addGeo(b,G_BOX,mat(x,y,z,ry,rx,rz),color,null,w,h,d);}
+function cyl(b,color,x,y,z,r,h,geo=G_CYL,rx=0,rz=0,ry=0){addGeo(b,geo,mat(x,y,z,ry,rx,rz),color,null,r*2,h,r*2);}
+function blob(b,color,x,y,z,sx,sy,sz,geo=G_ICO){addGeo(b,geo,mat(x,y,z),color,null,sx,sy,sz);}
 // 평평한 데칼 사각형(지형 따라 n×n 나눔): 가운데, 오른쪽 축(ux,uz), 위쪽 축(vx,vz), 폭, 길이, uv 함수(s,t), 높이 함수
 function decal(b,cx,cz,ux,uz,vx,vz,W,L,uvf,yf,n=1){
   const order=ux*vz-uz*vx>0?[0,2,1,0,3,2]:[0,1,2,0,2,3];
@@ -343,7 +364,7 @@ if(parkToilet){
   }
   const tex=srgb(new T.CanvasTexture(brickMap));tex.wrapS=tex.wrapT=T.RepeatWrapping;
   const brickMat=new T.MeshLambertMaterial({map:tex}),paint=(tone,u,y,v,w,h,dep)=>{const [x,z]=at(u,v);box(trim,tone,x,base+y,z,w,h,dep,ry);};
-  const masonry=(u,y,v,w,h,dep)=>{const [x,z]=at(u,v),g=sized(G_BOX,w,h,dep);addGeo(bricks,g,mat(x,base+y,z,ry),null,boxUV(1/1.47));g.dispose();};
+  const masonry=(u,y,v,w,h,dep)=>{const [x,z]=at(u,v);addGeo(bricks,G_BOX,mat(x,base+y,z,ry),null,boxUV(1/1.47),w,h,dep);};
   const lane=3.15,wing=(L-lane)/2,face=W*.48;
   for(const side of [-1,1]){
     const u=side*(L/2-wing/2),roof=side>0?3.47:3.32;
@@ -477,9 +498,7 @@ const bed=[[-5,-3.7],[-3,-3.7],[-3,-4.38],[3,-4.38],[3,-3.7],[5,-3.7],
     const x=sign*FOOT;
     const corners=[-1,1].flatMap(i=>[-1,1].map(j=>toW(x+i*w/2,j*d/2)));
     const bottom=Math.min(-0.20,...corners.map(([wx,wz])=>gH(wx,wz)-Y0-0.16));
-    const block=sized(G_BOX,w,-bottom,d);
-    addGeo(b,block,new T.Matrix4().multiplyMatrices(gateM,mat(x,bottom/2,0)),null,boxUV(0.25));
-    block.dispose();
+    addGeo(b,G_BOX,new T.Matrix4().multiplyMatrices(gateM,mat(x,bottom/2,0)),null,boxUV(0.25),w,-bottom,d);
   }
   b.n.length=0;
   const deckGeo=bufGeo(b);
@@ -512,9 +531,7 @@ const contact=(x,z,w,d,round=false)=>{
   frame(OUTF,INF,DEP/2-BEAM,DEP/2,silver);
   frame(OUTF-0.45,INF+0.45,-DEP/2+BEAM,DEP/2-BEAM,recess);
   function part(x,y,z,w,h,d,tint=silver,rz=0){
-    const g=sized(G_BOX,w,h,d);
-    addGeo(b,g,new T.Matrix4().multiplyMatrices(gateM,mat(x,y,z,0,0,rz)),tint,boxUV(0.5));
-    g.dispose();
+    addGeo(b,G_BOX,new T.Matrix4().multiplyMatrices(gateM,mat(x,y,z,0,0,rz)),tint,boxUV(0.5),w,h,d);
   }
   // Rolled edge channels follow each sloping beam. Start the trim above the
   // base plate and stop at the mitre, leaving the central recessed web clear.
@@ -568,21 +585,17 @@ const contact=(x,z,w,d,round=false)=>{
     contact(px,pz,w*1.81,d*1.81);
     part(x,0.09,0,w-0.14,0.18,d-0.14,edge);
     part(x,.03,0,w-.085,.057,d-.085,recess);
-    const bolt=sized(G_CYL6,0.10,0.065,0.10);
     for(const i of [-1,1])for(const j of [-1,1]){
       const mount=mat(x+i*(w/2-0.25),0.21,j*(d/2-0.25));
-      addGeo(b,bolt,new T.Matrix4().multiplyMatrices(gateM,mount),recess,boxUV(0.5));
+      addGeo(b,G_CYL6,new T.Matrix4().multiplyMatrices(gateM,mount),recess,boxUV(0.5),.10,.065,.10);
     }
-    bolt.dispose();
   }
-  const bol=sized(G_BOX,0.34,0.62,0.34);
   for(const s of [-1,1])for(const [dx,dz] of [[-2.8,-2.4],[-2.9,0.2],[-2.6,2.5],[-0.6,3.0],[1.4,3.0],[2.9,1.4],[2.9,-1.2],[2.2,-2.9],[0.0,-3.0],[-1.6,-3.0]]){
     const lx=s*FOOT+dx,lz=dz;if(s<0&&lz>1.4&&Math.abs(lx-TX)<TW/2+0.4)continue;// 탑 자리
     const [wx,wz]=toW(lx,lz);
     contact(wx,wz,1.3,1.3,true);
     part(lx,deckY(wx,wz)-Y0+.044,lz,.36,.085,.36,recess);
-    addGeo(b,bol,new T.Matrix4().compose(VV.set(wx,deckY(wx,wz)+0.31,wz),QT.setFromAxisAngle(new T.Vector3(0,1,0),DIR),SV.set(1,1,1)),silver,boxUV(0.5));}
-  bol.dispose();
+    addGeo(b,G_BOX,new T.Matrix4().compose(VV.set(wx,deckY(wx,wz)+0.31,wz),QT.setFromAxisAngle(new T.Vector3(0,1,0),DIR),SV.set(1,1,1)),silver,boxUV(0.5),.34,.62,.34);}
   const m=new T.Mesh(bufGeo(b),mSteel);m.castShadow=true;m.receiveShadow=true;m.name="gplaza-gate";root.add(m);API.gate=m;}
 
 /* ═════ 소품(정점색): 가로등, 볼라드, 석벽, 잔디 띠, 어린 나무, 천창 틀, 건너편 볼라드와 콘, 쉼터 ═════ */
@@ -856,7 +869,7 @@ saplingMesh.name="gate-saplings";root.add(saplingMesh);
 {const yb=4.8,yt=INF*K-0.02,xb=INF-yb/K;const sh=new T.Shape();sh.moveTo(-xb,yb);sh.lineTo(xb,yb);sh.lineTo(0,yt);sh.closePath();
   const ex=new T.ExtrudeGeometry(sh,{depth:0.16,bevelEnabled:false});ex.translate(0,0,-0.08);addGeo(pb,ex,gateM,"#1f3e8a");ex.dispose();
   const [bx,bz]=toW(0,0);// 아래 가장자리 강판 띠
-  const g=sized(G_BOX,xb*2+0.2,0.22,0.5);addGeo(pb,g,new T.Matrix4().multiplyMatrices(gateM,mat(0,yb-0.1,0)),"#aeb3b8");g.dispose();}
+  addGeo(pb,G_BOX,new T.Matrix4().multiplyMatrices(gateM,mat(0,yb-0.1,0)),"#aeb3b8",null,xb*2+.2,.22,.5);}
 // 사진에 보이는 바닥과 같은 높이의 화강석과 배수 홈을 소품에 합친다.
 // 광장 판석은 안쪽을 미리 비워서 낮은 시선에서도 수면 위로 삐져나오지 않는다.
 {
