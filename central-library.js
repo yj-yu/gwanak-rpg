@@ -57,7 +57,13 @@ function inset(p,d){const o=offsetRaw(p,d);const s=Math.sign(area(p));for(const 
   if(Math.sign(area(o))!==s||Math.abs(area(o))<Math.abs(area(p))*0.3)return null;return o;}
 
 /* ───────── 지오메트리 누적기: position, normal, fuv(벽 가로 m, 높이 m), ck(재질 종류) ───────── */
-function Acc(){return {p:[],n:[],f:[],k:[],indices:[]};}
+// The shell and distant panels are append-only, like the streamed street wall.
+// Store each column in its final format. Old bundles use the flat-array path.
+function Acc(capacity=1024){
+  const column=FacadeOpening.pageColumns?.(false,capacity);
+  return column?{p:column(Float32Array),n:column(Int8Array,x=>Math.round(127*x)),
+    f:column(Float32Array),k:column(Uint8Array),indices:column(Uint32Array)}:{p:[],n:[],f:[],k:[],indices:[]};
+}
 function vertex(A,p,n,f,k){A.p.push(...p);A.n.push(...n);A.f.push(...f);A.k.push(k);}
 function cross(a,b,c){
   const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],u=c[0]-a[0],v=c[1]-a[1],w=c[2]-a[2];
@@ -102,10 +108,17 @@ function toGeo(A,base,facade){
   const ck=new Uint8Array(count),indices=count>65535?new Uint32Array(draw):new Uint16Array(draw);
   let vertexOffset=0,indexOffset=0;
   for(const p of parts){
-    pos.set(p.p,vertexOffset*3);fuv.set(p.f,vertexOffset*2);ck.set(p.k,vertexOffset);
-    for(let i=0;i<p.n.length;i++)normal[vertexOffset*3+i]=Math.round(127*p.n[i]);
-    for(let i=0;i<p.indices.length;i++)indices[indexOffset+i]=vertexOffset+p.indices[i];
-    vertexOffset+=p.k.length;indexOffset+=p.indices.length;
+    const vertices=p.k.length,elements=p.indices.length;
+    if(p.p.move){
+      p.p.move(pos,vertexOffset*3);p.n.move(normal,vertexOffset*3);
+      p.f.move(fuv,vertexOffset*2);p.k.move(ck,vertexOffset);
+      p.indices.move(indices,indexOffset,vertexOffset);
+    }else{
+      pos.set(p.p,vertexOffset*3);fuv.set(p.f,vertexOffset*2);ck.set(p.k,vertexOffset);
+      for(let i=0;i<p.n.length;i++)normal[vertexOffset*3+i]=Math.round(127*p.n[i]);
+      for(let i=0;i<elements;i++)indices[indexOffset+i]=vertexOffset+p.indices[i];
+    }
+    vertexOffset+=vertices;indexOffset+=elements;
   }
   for(let i=1;i<pos.length;i+=3)pos[i]-=base;
   const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(pos,3));
@@ -594,11 +607,9 @@ function run(G){
     facadeLods.push(FacadeOpening.streamFacade(b,far,permanent,MOBILE?180:260,distance,function*(){
       // Only the recessed facade is streamed. Keep the original shell while
       // transferring the compact columns, including the shared uv/fuv layer.
-      const column=FacadeOpening.pageColumns?.();
-      const street=column?{p:column(Float32Array),n:column(Int8Array,x=>Math.round(127*x)),
-        f:column(Float32Array),k:column(Uint8Array),indices:column(Uint32Array)}:Acc();
+      const street=Acc(2048);
       for(const args of edges)yield* detail(street,...args);
-      if(!column)return toGeo(street,base);
+      if(!street.p.move)return toGeo(street,base);
       const g=new T.BufferGeometry(),count=street.k.length,draw=street.indices.length;
       const pos=new Float32Array(street.p.length);
       street.p.move(pos,0);
@@ -711,7 +722,7 @@ function run(G){
     const d=UV(...o)[1]-gateV;
     return d>=-2.5&&d<=depth?[-nn[0],-nn[1]]:null;
   };
-  {const A=Acc(),edges=[],distant=Acc();const g=(x,z)=>foundation(x,z)-0.8;
+  {const A=Acc(),edges=[],distant=Acc(128);const g=(x,z)=>foundation(x,z)-0.8;
     const rect=(a,b)=>[PU(a,V0),PU(b,V0),PU(b,V1),PU(a,V1)];
     const box=rect(U0,U1),leg=rect(U0,legU),span=rect(legU,U1),s=Math.sign(area(box))||1;
     const nOf=(a,c)=>{const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);return [s*dz/L,-s*dx/L];};
@@ -871,7 +882,7 @@ function run(G){
     // 패독 단면도(1972)의 상부 층 간격 4.5m를 기준으로 근사한다. 옥상 바닥은 관정관 5층과 잇는다.
     const FLR=4.5,wallTop=T0-1.1,yRf=T0-1.0;
     U.uTop.value=wallTop;U.uFloor.value=FLR;
-    const A=Acc(),edges=[],distant=Acc(),g=(x,z)=>foundation(x,z)-.8;
+    const A=Acc(),edges=[],distant=Acc(128),g=(x,z)=>foundation(x,z)-.8;
     const nOf=(a,c)=>{const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);return [s*dz/L,-s*dx/L];};
     let inner=null;for(const d of [3.2,2.6,2.0])if(!inner)inner=inset(p,d);
     const fyA=y=>y;
