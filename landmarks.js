@@ -288,9 +288,10 @@ function part(template,color,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1,order="XY
 }
 const box=(c,x,y,z,w,h,d,ry=0,rx=0,rz=0)=>part(G_BOX,c,x,y,z,rx,ry,rz,w,h,d);
 const cyl=(c,x,y,z,r,h,geo=G_CYL,rx=0,rz=0)=>part(geo,c,x,y,z,rx,0,rz,r*2,h,r*2);
-function fillTint(item,pos,col,start,end){
-  const r=Math.fround(item.r),g=Math.fround(item.g),b=Math.fround(item.b),lo=item.shade;
+function fillTint(item,pos,col,start,end,half){
+  let r=Math.fround(item.r),g=Math.fround(item.g),b=Math.fround(item.b),lo=item.shade;
   if(lo===undefined){
+    if(half){r=half(r);g=half(g);b=half(b);}
     for(let i=start;i<end;i+=3){col[i]=r;col[i+1]=g;col[i+2]=b;}
     return;
   }
@@ -299,20 +300,29 @@ function fillTint(item,pos,col,start,end){
   for(let i=start+1;i<end;i+=3){min=Math.min(min,pos[i]);max=Math.max(max,pos[i]);}
   for(let i=start;i<end;i+=3){
     const k=lo+(1-lo)*(pos[i+1]-min)/((max-min)||1);
-    col[i]=r*k;col[i+1]=g*k;col[i+2]=b*k;
+    if(half){col[i]=half(r*k);col[i+1]=half(g*k);col[i+2]=half(b*k);}
+    else{col[i]=r*k;col[i+1]=g*k;col[i+2]=b*k;}
   }
 }
 const xfNormal=new T.Matrix3();
-function merge(list,uv=false){
+// Only pack finished, solid batches. Parts reused as templates must still
+// have full precision when they are rotated and scaled in a later merge.
+const finalParts=list=>merge(list,false,window.MemDiet?.packGeometry);
+const normalByte=v=>Math.round(Math.max(-1,Math.min(1,Math.fround(v)))*127);
+function merge(list,uv=false,pack=false){
   let n=0,count=0,off=0,indexed=false;
   for(const item of list){
     const p=item.template||item;
+    if(!item.template)pack=false;
     n+=p.attributes.position.count;
     count+=p.index?.count??p.attributes.position.count;
     if(p.index)indexed=true;
   }
   const index=indexed?new (n>65535?Uint32Array:Uint16Array)(count):null;
-  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=uv?null:new Float32Array(n*3),uvs=uv?new Float32Array(n*2):null;let o=0;
+  const compact=pack&&!uv&&n>100,half=compact?T.DataUtils.toHalfFloat:null;
+  const pos=new Float32Array(n*3),nor=compact?new Int8Array(n*3):new Float32Array(n*3);
+  const tint=uv?null:compact?new T.Float16BufferAttribute(n*3,3):new T.BufferAttribute(new Float32Array(n*3),3);
+  const col=tint?.array,uvs=uv?new Float32Array(n*2):null;let o=0;
   for(const item of list){
     const p=item.template||item;
     if(index){
@@ -329,22 +339,26 @@ function merge(list,uv=false){
       xfNormal.getNormalMatrix(M4);
       for(let i=0;i<position.count;i++){
         VV.fromBufferAttribute(position,i).applyMatrix4(M4).toArray(pos,(o+i)*3);
-        VV.fromBufferAttribute(normal,i).applyNormalMatrix(xfNormal).toArray(nor,(o+i)*3);
+        VV.fromBufferAttribute(normal,i).applyNormalMatrix(xfNormal);
+        const j=(o+i)*3;
+        if(compact){nor[j]=normalByte(VV.x);nor[j+1]=normalByte(VV.y);nor[j+2]=normalByte(VV.z);}
+        else VV.toArray(nor,j);
       }
     }else{
       pos.set(position.array,o*3);nor.set(normal.array,o*3);
     }
     if(col){
-      if(item.order)fillTint(item,pos,col,o*3,(o+position.count)*3);
+      if(item.order)fillTint(item,pos,col,o*3,(o+position.count)*3,half);
+      else if(half){for(let k=0;k<color.array.length;k++)col[o*3+k]=half(color.array[k]);}
       else col.set(color.array,o*3);
     }
     if(uvs)uvs.set(tex.array,o*2);
     o+=position.count;
     if(!item.template)p.dispose();
   }
-  const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3));
+  const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3,compact));
   if(index)g.setIndex(new T.BufferAttribute(index,1));
-  if(col)g.setAttribute("color",new T.BufferAttribute(col,3));if(uvs)g.setAttribute("uv",new T.BufferAttribute(uvs,2));g.computeBoundingSphere();return g;}
+  if(tint)g.setAttribute("color",tint);if(uvs)g.setAttribute("uv",new T.BufferAttribute(uvs,2));g.computeBoundingSphere();return g;}
 const xf=(template,x,y,z,ry=0,s=1,sy=s)=>({template,x,y,z,ry,s,sy});
 /* 자연석: 정이십면체를 위치 기반 난수로 찌그러뜨림 */
 function rockGeo(color,sd,stretch=1){const g=G_ICO.clone();const p=g.attributes.position;
@@ -1554,11 +1568,11 @@ for(const st of LMS){
     const im=new T.InstancedMesh(WoodlandTrees.geometry(d.kind,d.height,d.width),WoodlandTrees.material(d.kind),list.length);im.castShadow=true;im.receiveShadow=false;
     list.forEach((t,i)=>{M4.compose(VV.set(t.x,(t.y??gH(t.x,t.z))-0.1,t.z),QQ.setFromAxisAngle(UP,t.ry),SV.set(t.s,t.s,t.s));im.setMatrixAt(i,M4);im.setColorAt(i,CC.set("#4f8a3a"));});
     im.userData={sp,list,lm:1,woodKind:d.kind};st.g.add(im);SEASON_IMS.push(im);}
-  if(st.parts.length){const m=new T.Mesh(merge(st.parts),MAT);m.castShadow=true;m.receiveShadow=true;st.g.add(m);st.static=m;}
-  if(st.detParts.length){const m=new T.Mesh(merge(st.detParts),MAT);m.castShadow=true;m.receiveShadow=true;st.det.add(m);}
-  if(st.glow.length){st.det.add(new T.Mesh(merge(st.glow),GLOW));}
+  if(st.parts.length){const m=new T.Mesh(finalParts(st.parts),MAT);m.castShadow=true;m.receiveShadow=true;st.g.add(m);st.static=m;}
+  if(st.detParts.length){const m=new T.Mesh(finalParts(st.detParts),MAT);m.castShadow=true;m.receiveShadow=true;st.det.add(m);}
+  if(st.glow.length){st.det.add(new T.Mesh(finalParts(st.glow),GLOW));}
   if(st.sign.length){const g=merge(st.sign.map(f=>{if(!f.attributes.normal)f.computeVertexNormals();return f;}),true);st.det.add(new T.Mesh(g,st.signMaterial||SIGNMAT));}
-  if(st.flowers.length){const m=new T.Mesh(merge(st.flowers.map(g=>shadeY(g))),FLOWER);st.det.add(m);}
+  if(st.flowers.length){const m=new T.Mesh(finalParts(st.flowers.map(g=>shadeY(g))),FLOWER);st.det.add(m);}
   try{if(G.makeLabel&&st.id!=="libsteps"&&st.id!=="ojak"){const s=G.makeLabel(st.d.name,"랜드마크");s.scale.multiplyScalar(0.62);const [x,z]=st.c;s.position.set(x,gH(x,z)+(st.id==="m419"?15:st.id==="fall"?8:6.5),z);s.visible=false;root.add(s);st.label=s;window.Labels&&Labels.register("landmark",s);}}catch(e){}
   st.parts=st.detParts=st.glow=st.sign=st.flowers=null;}
 
