@@ -55,13 +55,34 @@ const use=(x,z,r=1)=>USED.push([x,z,r]);
 /* 도형 */
 const M4=new T.Matrix4(),QQ=new T.Quaternion(),VV=new T.Vector3(),SV=new T.Vector3(),EU=new T.Euler(),CC=new T.Color(),UP=new T.Vector3(0,1,0);
 const G_BOX=new T.BoxGeometry(1,1,1),G_CYL=new T.CylinderGeometry(.5,.5,1,8),G_CYL6=new T.CylinderGeometry(.5,.5,1,6);
-function part(geo,color,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1){const g=geo.index?geo.toNonIndexed():geo.clone();M4.compose(VV.set(x,y,z),QQ.setFromEuler(EU.set(rx,ry,rz)),SV.set(sx,sy,sz));g.applyMatrix4(M4);CC.set(color);
-  const n=g.attributes.position.count,c=new Float32Array(n*3);for(let i=0;i<n;i++){c[i*3]=CC.r;c[i*3+1]=CC.g;c[i*3+2]=CC.b;}g.setAttribute("color",new T.BufferAttribute(c,3));for(const k of Object.keys(g.attributes))if(k!=="position"&&k!=="normal"&&k!=="color")g.deleteAttribute(k);return g;}
+function part(geo,color,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1){
+  // These solids only use positions, normals and a single colour. Transform
+  // independent attributes but keep the template's read-only triangle order.
+  const g=new T.BufferGeometry();
+  g.setAttribute("position",geo.attributes.position.clone());
+  g.setAttribute("normal",geo.attributes.normal.clone());
+  if(geo.index)g.setIndex(geo.index);
+  M4.compose(VV.set(x,y,z),QQ.setFromEuler(EU.set(rx,ry,rz)),SV.set(sx,sy,sz));g.applyMatrix4(M4);CC.set(color);
+  const n=g.attributes.position.count,c=new Float32Array(n*3);for(let i=0;i<n;i++){c[i*3]=CC.r;c[i*3+1]=CC.g;c[i*3+2]=CC.b;}g.setAttribute("color",new T.BufferAttribute(c,3));return g;}
 const box=(c,x,y,z,w,h,d,ry=0,rx=0,rz=0)=>part(G_BOX,c,x,y,z,rx,ry,rz,w,h,d);
 const cyl=(c,x,y,z,r,h,geo=G_CYL)=>part(geo,c,x,y,z,0,0,0,r*2,h,r*2);
-function merge(list,uv=false){let n=0;for(const p of list)n+=p.attributes.position.count;const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=uv?null:new Float32Array(n*3),uvs=uv?new Float32Array(n*2):null;let o=0;
-  for(const p of list){pos.set(p.attributes.position.array,o*3);nor.set(p.attributes.normal.array,o*3);if(col)col.set(p.attributes.color.array,o*3);if(uvs)uvs.set(p.attributes.uv.array,o*2);o+=p.attributes.position.count;p.dispose();}
-  const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3));if(col)g.setAttribute("color",new T.BufferAttribute(col,3));if(uvs)g.setAttribute("uv",new T.BufferAttribute(uvs,2));g.computeBoundingSphere();return g;}
+function merge(list,uv=false){
+  let n=0,elements=0,indexed=false;
+  for(const p of list){
+    const len=p.attributes.position.count;
+    n+=len;elements+=p.index?.count??len;
+    if(p.index)indexed=true;
+  }
+  const indices=indexed?new (n>65535?Uint32Array:Uint16Array)(elements):null;
+  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=uv?null:new Float32Array(n*3),uvs=uv?new Float32Array(n*2):null;let o=0,k=0;
+  for(const p of list){
+    if(indices){
+      const a=p.index?.array,len=a?.length??p.attributes.position.count;
+      for(let i=0;i<len;i++)indices[k++]=o+(a?a[i]:i);
+    }
+    pos.set(p.attributes.position.array,o*3);nor.set(p.attributes.normal.array,o*3);if(col)col.set(p.attributes.color.array,o*3);if(uvs)uvs.set(p.attributes.uv.array,o*2);o+=p.attributes.position.count;p.dispose();}
+  const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3));if(indices)g.setIndex(new T.BufferAttribute(indices,1));
+  if(col)g.setAttribute("color",new T.BufferAttribute(col,3));if(uvs)g.setAttribute("uv",new T.BufferAttribute(uvs,2));g.computeBoundingSphere();return g;}
 /* 로컬(앞 +z) 묶음을 (x,y,z,ry)로 옮김 */
 const xf=(list,x,y,z,ry)=>{M4.compose(VV.set(x,y,z),QQ.setFromAxisAngle(UP,ry),SV.set(1,1,1));for(const g of list)g.applyMatrix4(M4);return list;};
 const MAT=(A&&A._lib&&A._lib.MAT)||new T.MeshLambertMaterial({vertexColors:true});
