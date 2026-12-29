@@ -3780,8 +3780,16 @@ if(MODE!=="nograph"&&G.ADJ&&G.NODES){const N=G.NODES,ADJ=G.ADJ,hAt=G.hAt;const K
     for(const ni of swNodes){const n=N[ni];if(!(ras(n[0],n[1])&2))continue;const ns=nearestSample(n[0],n[1],12,(c,k)=>c.S[k].a.major);if(!ns)continue;const p=at(ns.c,ns.s),nl=Math.hypot(p.nx,p.nz)||1;const d=p.a.h+p.a.ws*0.5;n[0]=p.x+p.nx/nl*d*ns.side;n[1]=p.z+p.nz/nl*d*ns.side;n[2]=hAt(n[0],n[1]);moved++;}}
   // 주요 차도 간선: 보행 비용 4배
   let pen=0;for(let u=0;u<ADJ.length;u++){const ku=key(N[u][0],N[u][1]);if(!majorKey.has(ku))continue;for(const e of ADJ[u]){if(!e[2])continue;const kv=key(N[e[0]][0],N[e[0]][1]);if(majorKey.has(kv)){e[3]=e[1]*4;pen++;}}}
-  const addNode=(x,z)=>{N.push([x,z,hAt(x,z)]);ADJ.push([]);return N.length-1;};
-  const link=(a,b,mul)=>{const A=N[a],Bn=N[b];const d=Math.max(0.3,Math.hypot(A[0]-Bn[0],A[1]-Bn[1]));const dh=Bn[2]-A[2];mul=mul||1;ADJ[a].push([b,d*(1+Math.max(0,dh)/d*5)*mul,false]);ADJ[b].push([a,d*(1+Math.max(0,-dh)/d*5)*mul,false]);};
+  // Most new sidewalk nodes have two to five links. Fill short rows in order
+  // before any routing runs. Existing rows can already have external owners.
+  const firstWalk=ADJ.length;
+  const addNode=(x,z)=>{N.push([x,z,hAt(x,z)]);ADJ.push([null,null,null,null,null]);return N.length-1;};
+  const append=(i,edge)=>{
+    const row=ADJ[i];
+    if(i<firstWalk||row[row.length-1]!==null)row.push(edge);
+    else row[row.indexOf(null)]=edge;
+  };
+  const link=(a,b,mul)=>{const A=N[a],Bn=N[b];const d=Math.max(0.3,Math.hypot(A[0]-Bn[0],A[1]-Bn[1]));const dh=Bn[2]-A[2];mul=mul||1;append(a,[b,d*(1+Math.max(0,dh)/d*5)*mul,false]);append(b,[a,d*(1+Math.max(0,-dh)/d*5)*mul,false]);};
   // 인도 노드 사슬
   let nn=0;
   for(const R of RUNS){const ids=[];let last=-1e9;R.pts.forEach((q,k)=>{if(k!==R.pts.length-1&&q.s-last<7)return;const d=q.h+q.ws*0.5;const id=addNode(q.x+q.ux*d*q.mit,q.z+q.uz*d*q.mit);ids.push({id,s:q.s});last=q.s;nn++;});
@@ -3837,6 +3845,10 @@ if(MODE!=="nograph"&&G.ADJ&&G.NODES){const N=G.NODES,ADJ=G.ADJ,hAt=G.hAt;const K
   // 차도에 닿는 보행로(footway, path): 그 보행로 쪽 인도에 잇는다
   let nf=0;for(const c of CH){for(const q of c.S){if(!q.v||!q.a.sw)continue;const ri=KI.get(key(q.x,q.z));if(ri===undefined)continue;for(const e of ADJ[ri]){if(e[2])continue;const F=N[e[0]];if(e[0]>=N.length-0)continue;
       const side=Math.sign((F[0]-q.x)*q.nx+(F[1]-q.z)*q.nz)||1;const r=nearRun(q.x,q.z,q.a.h+6,side,c);if(r!==null&&r!==e[0]){link(e[0],r);nf++;}}}}
+  for(let i=firstWalk;i<ADJ.length;i++){
+    const row=ADJ[i],n=row.indexOf(null);
+    if(n>=0)row.length=n;
+  }
   G.resetNpcRouting?.();
   gStat={nodes:nn,corners:nc,crossLinks:nx,footLinks:nf,penalized:pen,movedSidewalkNodes:moved};}
 
