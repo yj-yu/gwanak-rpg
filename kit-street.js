@@ -117,8 +117,23 @@ function* build(G,R){
   const OTH=new Map();
   for(const [n,f] of Object.entries(Kit.families)){if(B[n]||!f.rows)continue;for(let i=0;i<f.n;i++){if(i%200===0)yield;if(!f.on[i])continue;const p=f.parts[f.part[i]],a=i*12,W=f.rows,tall=(p.mode>1?W[a+9]:(p.box[4]-p.box[1])*W[a+9]);if(tall<.35)continue;
     const L=p.mode?W[a+8]:(p.box[3]-p.box[0])*W[a+8],D2=(p.mode===3?W[a+10]:(p.box[5]-p.box[2])*W[a+10])/2,qx=W[a+4],qy=W[a+5],qz=W[a+6],qw=Math.sqrt(Math.max(0,1-qx*qx-qy*qy-qz*qz)),ax=1-2*(qy*qy+qz*qz),az=2*(qx*qz-qw*qy),m=Math.max(1,Math.min(40,Math.round(L/1.2))),e=Math.min(1.2,Math.max(D2,L/m/2));
-    for(let j=0;j<m;j++){const d=((j+.5)/m-.5)*L,x=f.ball[i*4]+ax*d,z=f.ball[i*4+2]+az*d,k=Math.floor(x/4)*65536+Math.floor(z/4);(OTH.get(k)||OTH.set(k,[]).get(k)).push([x,z,e]);}}}
-  const clash=(x,z,r)=>{if(!OTH.size)return false;const a=Math.floor(x/4),b=Math.floor(z/4);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of OTH.get((a+i)*65536+b+j)||[])if(Math.hypot(q[0]-x,q[1]-z)<q[2]+r)return true;return false;};
+    // Each cell stores x, z and radius together, including samples along long rails.
+    for(let j=0;j<m;j++){const d=((j+.5)/m-.5)*L,x=f.ball[i*4]+ax*d,z=f.ball[i*4+2]+az*d,k=Math.floor(x/4)*65536+Math.floor(z/4);
+      let cell=OTH.get(k);if(!cell){cell=[];OTH.set(k,cell);}cell.push(x,z,e);
+    }
+  }}
+  const clash=(x,z,r)=>{
+    if(!OTH.size)return false;
+    const a=Math.floor(x/4),b=Math.floor(z/4);
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      const cell=OTH.get((a+i)*65536+b+j);if(!cell)continue;
+      for(let k=0;k<cell.length;k+=3){
+        const dx=cell[k]-x,dz=cell[k+1]-z,reach=cell[k+2]+r;
+        if(Math.abs(dx)<reach&&Math.abs(dz)<reach&&Math.hypot(dx,dz)<reach)return true;
+      }
+    }
+    return false;
+  };
   const free=(x,z,r,o)=>!shut(x,z)&&!clash(x,z,r)&&uneven(x,z,Math.min(r,.5))<.42&&(S?S.ok(x,z,r,o):!R.isRoad(x,z)&&!R.isCrosswalk(x,z)&&!G.buildingAt(x,z,r));
   const use=(x,z,r)=>S?.use(x,z,r);
   const uneven=(x,z,r)=>{const h=[surf(x,z),surf(x+r,z),surf(x-r,z),surf(x,z+r),surf(x,z-r)];return Math.max(...h)-Math.min(...h);};
