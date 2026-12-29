@@ -6,7 +6,7 @@ const src=fs.readFileSync(require.resolve("../landmarks.js"),"utf8");
 const start=src.indexOf("const UP=new T.Vector3(0,1,0),M4="),end=src.indexOf("function shadeY(",start);
 assert(start>0&&end>start);
 const {box,rockGeo,merge,xf}=Function("T",src.slice(start,end)+"return {box,rockGeo,merge,xf};")(T);
-const bench=box("#806842",.75,.45,.1,1.8,.1,.31,.15),stone=rockGeo("#718f93",7,1.25);
+const bench=merge([box("#806842",.75,.45,.1,1.8,.1,.31,.15)]),stone=rockGeo("#718f93",7,1.25);
 const foot=()=>box("#172237",0,0,0,.12,.06,.12);
 const poses=[[bench,12.1,1.3,6.4],[stone,-68,28.2,59.3,1.08,.9,.54],[bench,3,2,4,-.3,.8,1.1],[stone,1.8,5,7,.9,1.15]];
 function original([g,x,y,z,ry=0,s=1,sy=s]){

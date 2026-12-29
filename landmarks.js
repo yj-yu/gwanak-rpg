@@ -280,14 +280,28 @@ function solidUnit(g){
 }
 const G_BOX=solidUnit(new T.BoxGeometry(1,1,1)),G_CYL=solidUnit(new T.CylinderGeometry(.5,.5,1,8)),G_CYL16=solidUnit(new T.CylinderGeometry(.5,.5,1,16)),G_CYL6=solidUnit(new T.CylinderGeometry(.5,.5,1,6)),
   G_ICO=solidUnit(new T.IcosahedronGeometry(.5,1)),G_ICO0=solidUnit(new T.IcosahedronGeometry(.5,0)),G_CONE=solidUnit(new T.ConeGeometry(.5,1,8));
-function part(geo,color,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1,order="XYZ"){
-  const g=new T.BufferGeometry().setAttribute("position",geo.attributes.position.clone()).setAttribute("normal",geo.attributes.normal.clone());
-  if(geo.index)g.setIndex(geo.index.clone());
-  M4.compose(VV.set(x,y,z),QQ.setFromEuler(EU.set(rx,ry,rz,order)),SV.set(sx,sy,sz));g.applyMatrix4(M4);CC.set(color);
-  const n=g.attributes.position.count,c=new Float32Array(n*3);for(let i=0;i<n;i++){c[i*3]=CC.r;c[i*3+1]=CC.g;c[i*3+2]=CC.b;}g.setAttribute("color",new T.BufferAttribute(c,3));
-  return g;}
+// Store primitive placement and tint until merge. The unit's arrays and
+// indices stay read-only even if many planters use the same shape.
+function part(template,color,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1,order="XYZ"){
+  CC.set(color);
+  return {template,x,y,z,rx,ry,rz,sx,sy,sz,order,r:CC.r,g:CC.g,b:CC.b};
+}
 const box=(c,x,y,z,w,h,d,ry=0,rx=0,rz=0)=>part(G_BOX,c,x,y,z,rx,ry,rz,w,h,d);
 const cyl=(c,x,y,z,r,h,geo=G_CYL,rx=0,rz=0)=>part(geo,c,x,y,z,rx,0,rz,r*2,h,r*2);
+function fillTint(item,pos,col,start,end){
+  const r=Math.fround(item.r),g=Math.fround(item.g),b=Math.fround(item.b),lo=item.shade;
+  if(lo===undefined){
+    for(let i=start;i<end;i+=3){col[i]=r;col[i+1]=g;col[i+2]=b;}
+    return;
+  }
+  // Use the final Float32 heights and the range of this plant alone.
+  let min=Infinity,max=-Infinity;
+  for(let i=start+1;i<end;i+=3){min=Math.min(min,pos[i]);max=Math.max(max,pos[i]);}
+  for(let i=start;i<end;i+=3){
+    const k=lo+(1-lo)*(pos[i+1]-min)/((max-min)||1);
+    col[i]=r*k;col[i+1]=g*k;col[i+2]=b*k;
+  }
+}
 const xfNormal=new T.Matrix3();
 function merge(list,uv=false){
   let n=0,count=0,off=0,indexed=false;
@@ -309,8 +323,9 @@ function merge(list,uv=false){
     if(item.template){
       // Store each repeated prop directly in the final buffer. Preserve the
       // same inverse transpose and unit normals as BufferGeometry.applyMatrix4.
-      const {x,y,z,ry,s,sy}=item;
-      M4.compose(VV.set(x,y,z),QQ.setFromAxisAngle(UP,ry),SV.set(s,sy,s));
+      const {x,y,z,ry,s,sy,order}=item;
+      if(order)M4.compose(VV.set(x,y,z),QQ.setFromEuler(EU.set(item.rx,ry,item.rz,order)),SV.set(item.sx,sy,item.sz));
+      else M4.compose(VV.set(x,y,z),QQ.setFromAxisAngle(UP,ry),SV.set(s,sy,s));
       xfNormal.getNormalMatrix(M4);
       for(let i=0;i<position.count;i++){
         VV.fromBufferAttribute(position,i).applyMatrix4(M4).toArray(pos,(o+i)*3);
@@ -319,7 +334,10 @@ function merge(list,uv=false){
     }else{
       pos.set(position.array,o*3);nor.set(normal.array,o*3);
     }
-    if(col)col.set(color.array,o*3);
+    if(col){
+      if(item.order)fillTint(item,pos,col,o*3,(o+position.count)*3);
+      else col.set(color.array,o*3);
+    }
     if(uvs)uvs.set(tex.array,o*2);
     o+=position.count;
     if(!item.template)p.dispose();
@@ -331,9 +349,8 @@ const xf=(template,x,y,z,ry=0,s=1,sy=s)=>({template,x,y,z,ry,s,sy});
 /* 자연석: 정이십면체를 위치 기반 난수로 찌그러뜨림 */
 function rockGeo(color,sd,stretch=1){const g=G_ICO.clone();const p=g.attributes.position;
   for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);const h=Math.sin(x*12.9+y*78.2+z*37.7+sd*3.1)*43758.5;const k=0.78+0.4*(h-Math.floor(h));p.setXYZ(i,x*k,(y*k+0.12)*stretch,z*k);}
-  g.computeVertexNormals();return part(g,color);}
-function shadeY(g,lo=0.72){const p=g.attributes.position,c=g.attributes.color;let a=1e9,b=-1e9;for(let i=0;i<p.count;i++){a=Math.min(a,p.getY(i));b=Math.max(b,p.getY(i));}
-  for(let i=0;i<p.count;i++){const k=lo+(1-lo)*(p.getY(i)-a)/((b-a)||1);c.setXYZ(i,c.getX(i)*k,c.getY(i)*k,c.getZ(i)*k);}return g;}
+  g.computeVertexNormals();return merge([part(g,color)]);}
+function shadeY(item,lo=.72){item.shade=lo;return item;}
 
 /* ───────── 재질 (모두 공유) ───────── */
 const MAT=(A&&A._lib&&A._lib.MAT)||new T.MeshLambertMaterial({vertexColors:true});
@@ -554,7 +571,7 @@ PROTO.bench=merge([box(C.wood,0,0.45,0.02,1.8,0.05,0.13),box(C.wood,0,0.45,0.17,
   box(C.wood,0,0.72,-0.24,1.8,0.12,0.04,0,-0.15),box(C.wood,0,0.9,-0.27,1.8,0.12,0.04,0,-0.15),
   ...[-0.75,0.75].flatMap(x=>[box(C.iron,x,0.22,0.12,0.06,0.44,0.06),box(C.iron,x,0.22,-0.16,0.06,0.44,0.06),box(C.iron,x,0.42,-0.02,0.06,0.05,0.42),box(C.iron,x,0.68,-0.25,0.05,0.5,0.05,0,-0.15)])]);
 PROTO.lamp=merge([cyl(C.iron,0,0.25,0,0.17,0.5),cyl(C.iron,0,1.9,0,0.06,3.2),cyl(C.iron,0,3.55,0,0.12,0.12),cyl(C.iron,0,3.66,0,0.2,0.05)]);
-PROTO.globe=part(new T.SphereGeometry(0.27,10,8),"#ffffff",0,3.95,0);
+PROTO.globe=merge([part(new T.SphereGeometry(0.27,10,8),"#ffffff",0,3.95,0)]);
 PROTO.board=merge([box(C.navy,-0.85,0.6,0,0.08,1.2,0.08),box(C.navy,0.85,0.6,0,0.08,1.2,0.08),box(C.navy,0,1.42,-0.02,2.06,0.62,0.07),box("#b9c1c9",0,1.76,-0.02,2.1,0.05,0.12)]);
 PROTO.bollard=merge([cyl(C.granite,0,0.4,0,0.11,0.8,G_CYL6),cyl(C.graniteD,0,0.82,0,0.12,0.05,G_CYL6)]);
 PROTO.rocks=[0,1,2].map(i=>rockGeo(["#9c978e","#8a867f","#a8a399"][i],i*7+1));
@@ -926,7 +943,6 @@ function acroGarden(st,paving,flights){
   paving.geometry=merge([paving.geometry,mesh(stone)],true);
   const edging=mesh(rim);
   st.parts.push(part(edging,"#e3e1dd"));
-  edging.dispose();
   // A line of shade trees, with clipped shrubs on either side of the steps.
   // Keep local variations independent from the rest of the campus.
   const host=LMS.find(o=>o.id==="acro");
@@ -1391,7 +1407,7 @@ if(window.EngineeringFalls?.pool){
   outline.quadraticCurveTo(-.48,2.17,-.19,2.28);outline.quadraticCurveTo(.10,2.37,.39,2.22);
   outline.quadraticCurveTo(.62,2.04,.61,1.72);outline.lineTo(.51,-.12);outline.closePath();
   const stone=new T.ExtrudeGeometry(outline,{depth:.61,bevelEnabled:true,bevelSegments:1,bevelSize:.085,bevelThickness:.085,curveSegments:4});
-  stone.translate(0,0,-.32);st.parts.push(shadeY(part(stone,"#a09f90",x,y,z,0,ry),.79));stone.dispose();
+  stone.translate(0,0,-.32);st.parts.push(shadeY(part(stone,"#a09f90",x,y,z,0,ry),.79));
   const right=.18,front=.38;
   plate(st,5,x+nx*front+nz*right,y+1.40,z+nz*front-nx*right,ry,.38,1.55,true);
   const bed=[bedPoint(-4,-1.5),bedPoint(3.7,-1.5),bedPoint(3.7,1.65),bedPoint(-4,1.65)];
