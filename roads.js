@@ -3893,6 +3893,13 @@ function buildDrivingGraph(){
     if(!ids.has(k)){ids.set(k,nodes.length);nodes.push([q.x,q.z]);adj.push([]);}
     return ids.get(k);
   }
+  // Most stops have one or two exits. Keep short lists compact.
+  function connect(from,to,length,seg){
+    const row=adj[from],e=[to,length,true,undefined,seg];
+    if(!row.length)adj[from]=[e];
+    else if(row.length===1)adj[from]=[row[0],e];
+    else row.push(e);
+  }
   // Cheaply discard open ground before calling the full collision predicate.
   const tile=8,cols=Math.ceil((X1-X0)/tile)+1,rows=Math.ceil((Z1-Z0)/tile)+1;
   const occupied=new Uint8Array(cols*rows);
@@ -3944,8 +3951,8 @@ function buildDrivingGraph(){
       const seg={c,u,v,start,end,s0:start.s,s1:end.s};
       for(let k=i;k<j;k++)lookup[k]=seg;
       if(u!==v){
-        if(start.a.ow!==-1)adj[u].push([v,length,true,undefined,seg]);
-        if(start.a.ow!==1)adj[v].push([u,length,true,undefined,seg]);
+        if(start.a.ow!==-1)connect(u,v,length,seg);
+        if(start.a.ow!==1)connect(v,u,length,seg);
       }
       i=j;u=v;
     }
@@ -3962,10 +3969,15 @@ function buildDrivingGraph(){
   function outgoing(id){
     if(!checked[id]){
       checked[id]=1;
-      adj[id]=adj[id].filter(e=>{
+      // The list is private and no temporary trip endpoints have been
+      // added yet. Filter once in place, retaining the original tie order.
+      const row=adj[id];
+      let n=0;
+      for(const e of row){
         const seg=lanes(e[4]);
-        return (id===seg.u?seg.fwd:seg.rev)!==null;
-      });
+        if((id===seg.u?seg.fwd:seg.rev)!==null)row[n++]=e;
+      }
+      row.length=n;
     }
     return adj[id];
   }
