@@ -353,8 +353,15 @@ class Family{
     }
   }
   // Fixed plants keep their position and scale when only the tint changes.
-  tintIfSame(i,id,color){
+  tintIfSame(i,id,color,far){
     if(i==null||i<0||i>=this.n||this.idx.get(id)!==this.part[i])return false;
+    // Distance is CPU-only. A growing range must also expand the cell culling bound.
+    const l=i*3+2;
+    if(far!=null&&Math.fround(far)!==this.lim[l]){
+      this.lim[l]=far;const cell=this.cells.get(this.home[i]);
+      if(cell&&cell.end<this.lim[l])cell.end=this.lim[l];
+      this.stamp++;
+    }
     const j=i*F+11,c=color??0xffffff;
     if(this.rows[j]!==c){this.rows[j]=c;this.dirty.push(i);}
     return true;

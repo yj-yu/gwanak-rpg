@@ -40,7 +40,44 @@ async function garden(reference){
   f.dirty.push=function(i){sent++;mark.call(this,i);};
   return {f,g,api,writes:()=>writes,sent:()=>sent};
 }
+// Compare plants placed on opposite sides of a live graphics change.
+async function range(phone){
+  const {w,f}=await family(),Kit=w.Kit;
+  w.Render={tier:"low"};w.__isMobile=phone;
+  let change;
+  Function("window","Kit","location","addEventListener","requestAnimationFrame",source.slice(0,end)+`
+    API.live=true;R={groundHeight:()=>1};season=0;tune();
+    API.drain=()=>{while(left()){const q=fast.length?fast:slow;for(const _ of q.shift()){}}};
+  })();`)(w,Kit,{search:""},(key,fn)=>{if(key==="gwanak:gfx")change=fn;},()=>1);
+  const a=w.KitNature;
+  const plant=()=>{
+    const g=a.group("dressing");
+    for(const far of [undefined,91.2]){
+      g.bush("boxwood",0,1,2,{t:.2,far});
+      g.hedge("privet",3,1,4,0,1.2,1,.4,{pitch:.1,far});
+    }
+    return g;
+  };
+  const ranges=g=>g.g.ids.map(i=>f.lim[3*i+2]);
+  const early=plant();
+  for(const tier of ["high","low","ultralow","medium","low"]){
+    const low=tier==="low"||tier==="ultralow";
+    const prev=ranges(early),stamp=f.stamp,count=f.dirty.length;
+    w.Render.tier=tier;change();a.drain();
+    const after=ranges(early);
+    for(const i of early.g.ids)assert(f.cells.get(f.home[i]).end>=f.lim[3*i+2]);
+    if(prev[0]!==after[0])assert(f.stamp>stamp);
+    assert.equal(f.dirty.length,count,"range alone rewrote GPU rows");
+    const late=plant();
+    assert.deepEqual(after,ranges(late),"stale plant range at "+tier+" mobile="+phone);
+    const target=phone||low?150:270;
+    assert.deepEqual(after,[target,target,91.2,91.2].map(m=>Math.fround(m*(low?1/.6:1))));
+    late.remove();
+  }
+  early.remove();assert.equal(f.cells.size,0);
+}
 async function main(){
+  await range(true);await range(false);
   const a=await garden(true),b=await garden(false);
   const same=()=>{
     for(const k of ["rows","on","part","lim","ball","home"])assert.deepEqual(b.f[k],a.f[k],k);
