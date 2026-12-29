@@ -848,8 +848,9 @@ K.plantHedges=(rows,o={})=>{
 K.plantHedge=(sp,points,o={})=>K.plantHedges([{sp,h:o.h,w:o.w,p:points}],o)[0];
 
 /* ───────── 거리 인스턴서 ─────────
-   items: [{m:Float32Array(16), c:[r,g,b], x, z}] → 64m 칸. tick(cam) 에서 카메라가 12m 넘게 움직였으면 반경 안 칸만 앞쪽에 채움 */
-K.cellInstancer=function(im,items,radius,cell){
+   store가 있으면 m은 그 배열의 시작점, 없으면 Float32Array(16)이다.
+   items: [{m, c:[r,g,b], x, z}] → 64m 칸. tick(cam) 에서 카메라가 12m 넘게 움직였으면 반경 안 칸만 앞쪽에 채움 */
+K.cellInstancer=function(im,items,radius,cell,store){
   cell=cell||64;
   const rows=new Map(),order=[],previous=[];
   for(const it of items){
@@ -893,7 +894,8 @@ K.cellInstancer=function(im,items,radius,cell){
       previous[used++]=block;
       for(const it of block.list){
         if(n>=cap)break;
-        MA.set(it.m,n*16);
+        if(store){const p=n*16,o=it.m;for(let k=0;k<16;k++)MA[p+k]=store[o+k];}
+        else MA.set(it.m,n*16);
         if(CA){CA[n*3]=it.c[0];CA[n*3+1]=it.c[1];CA[n*3+2]=it.c[2];}
         n++;
       }
@@ -908,8 +910,15 @@ K.cellInstancer=function(im,items,radius,cell){
   }
   return {fill,st,items,recolor(fn){for(const it of items)fn(it);previous.length=0;lx=1e9;}};
 };
-// 행렬 하나를 Float32Array(16)로
-const O3=new T.Object3D();K.mat=(x,y,z,ry,sx,sy,sz,rx,rz)=>{O3.position.set(x,y,z);O3.rotation.set(rx||0,ry||0,rz||0);O3.scale.set(sx,sy==null?sx:sy,sz==null?sx:sz);O3.updateMatrix();return Float32Array.from(O3.matrix.elements);};
+// 등산로는 묶음 배열에 바로 쓰고 원소 단위 시작점을 넘긴다. 개별 호출은 기존처럼 행렬을 받는다.
+const O3=new T.Object3D();
+K.mat=(x,y,z,ry,sx,sy,sz,rx,rz,out,offset=0)=>{
+  O3.position.set(x,y,z);O3.rotation.set(rx||0,ry||0,rz||0);
+  O3.scale.set(sx,sy==null?sx:sy,sz==null?sx:sz);
+  O3.updateMatrix();
+  if(out){O3.matrix.toArray(out,offset);return offset;}
+  return O3.matrix.toArray(new Float32Array(16));
+};
 
 /* ───────── 물줄기 찾기 ─────────
    guide(폴리라인)를 4m 마다 가로질러 ±maxOff 안에서 '땅 높이 + 거리 비용 + 벌점'이 가장 낮은 곳(골짜기 바닥)을 고르고,

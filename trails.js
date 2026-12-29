@@ -519,14 +519,16 @@ for(const st of STREAMS){if(st.garden)continue;for(const [i,s] of K.resample(st.
 const mLeaf=K.leafMat({flatShading:true});
 const C1=new T.Color(),tc=K.rng(99);
 const treeItems=[],rockItems=[];
+// 입구를 비우면서 목록이 짧아져도 각 행렬은 처음 넣은 자리를 가리킨다.
+const treeMatrices=new Float32Array(16*TREES.length),rockMatrices=new Float32Array(16*ROCKS.length);
 for(const [i,t] of TREES.entries()){
   if((i&127)===0)yield;
   const y=gH(t.x,t.z)-.1,c=K.treeColor(t.kind,tc,C1);
-  treeItems.push({x:t.x,z:t.z,kind:t.kind,m:K.mat(t.x,y,t.z,t.r,t.s,t.s*(.9+rr()*.25),t.s),c:[c.r,c.g,c.b]});
+  treeItems.push({x:t.x,z:t.z,kind:t.kind,m:K.mat(t.x,y,t.z,t.r,t.s,t.s*(.9+rr()*.25),t.s,0,0,treeMatrices,i*16),c:[c.r,c.g,c.b]});
 }
 for(const [i,t] of ROCKS.entries()){
   if((i&127)===0)yield;
-  rockItems.push({x:t.x,z:t.z,shrub:t.shrub,m:K.mat(t.x,t.y,t.z,t.r,t.s[0],t.s[1],t.s[2],(rr()-.5)*.4,(rr()-.5)*.4),c:t.c});
+  rockItems.push({x:t.x,z:t.z,shrub:t.shrub,m:K.mat(t.x,t.y,t.z,t.r,t.s[0],t.s[1],t.s[2],(rr()-.5)*.4,(rr()-.5)*.4,rockMatrices,i*16),c:t.c});
 }
 const TCAP=MOB?800:(LOW?1300:2000),RCAP=MOB?800:2000,TRAD=MOB?170:300,RRAD=MOB?130:220;
 const imT=new T.InstancedMesh(WoodlandTrees.geometry("broad",6.8,5),WoodlandTrees.material("broad"),TCAP);imT.name="trails-trees";imT.castShadow=!LOW;imT.receiveShadow=true;imT.frustumCulled=false;imT.count=0;
@@ -535,8 +537,8 @@ imT.setColorAt(0,C1.set(1,1,1));imR.setColorAt(0,C1.set(1,1,1));
 for(const im of [imT,imR]){im.instanceMatrix.setUsage(T.DynamicDrawUsage);im.userData.trails=1;root.add(im);}
 // Keep the photographed engineering entrance paving clear, including the tree crowns.
 const outsideEntrance=(item,pad)=>!window.EngTowers?.inDoorWalk?.(item.x,item.z,pad);
-const CIT=K.cellInstancer(imT,treeItems.filter(t=>outsideEntrance(t,2)),TRAD);
-const CIR=K.cellInstancer(imR,rockItems.filter(t=>outsideEntrance(t,.5)),RRAD);
+const CIT=K.cellInstancer(imT,treeItems.filter(t=>outsideEntrance(t,2)),TRAD,64,treeMatrices);
+const CIR=K.cellInstancer(imR,rockItems.filter(t=>outsideEntrance(t,.5)),RRAD,64,rockMatrices);
 // 숲 지붕 파내기(길 5.5m, 물 4.5m)
 try{if(window.Forest&&Forest.carve){const L=[];for(const p of LINES)for(const q of K.resample(p,6))L.push([q.x,q.z,5.5]);for(const st of STREAMS)for(const q of K.resample(st.pts,6))L.push([q.x,q.z,4.5]);Forest.carve(L);API.stats.carved=L.length;}}catch(e){}
 // 코스 상자(멀면 전체 숨김)
