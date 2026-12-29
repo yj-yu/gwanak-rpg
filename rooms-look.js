@@ -213,6 +213,12 @@ API.reflect=async(r,renderer,def)=>{const L=r.light;if(!L?.env||r.look.low)retur
     if(r.disposed)return;const t=new T.DataTexture(D,w,h,T.RGBAFormat,T.FloatType);t.mapping=T.EquirectangularReflectionMapping;t.minFilter=t.magFilter=T.LinearFilter;t.needsUpdate=true;
     const pm=new T.PMREMGenerator(renderer),rt=pm.fromEquirectangular(t);t.dispose();pm.dispose();if(r.disposed){rt.dispose();return;}r.env=rt;r.scene.environment=rt.texture;
   }catch(e){console.warn("[rooms] 반사",e);}};
-API.release=r=>{r.stage?.dispose();r.env?.dispose();for(const t of r.light?.tex||[])t.dispose();const K=r.look;if(K)for(const n of K.surfs){const e=texs.get(n);if(e&&--e.n<=0){e.t.dispose();e.t.image?.close?.();texs.delete(n);}}};
+API.release=r=>{
+  // 조립 도중 실패하면 finish 전이라 준비 기록에만 자원이 있다.
+  const K=r.look,pre=K?.pre;
+  (r.stage??pre?.stage)?.dispose();r.env?.dispose();
+  for(const t of (r.light??pre?.light)?.tex||[])t.dispose();
+  if(K)for(const n of K.surfs){const e=texs.get(n);if(e&&--e.n<=0){e.t.dispose();e.t.image?.close?.();texs.delete(n);}}
+};
 API._={SURF,sampleLight,lightShader};
 })();

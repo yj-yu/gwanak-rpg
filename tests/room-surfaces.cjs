@@ -58,5 +58,28 @@ function room(low){
   assert.equal(current.maps[0].image.closed,0);
   current.leave();
   assert.ok(images.every(i=>i.closed===1));
+  // If a builder throws, finish() has not yet attached the stage or atlas
+  // to the live room. Neither can be kept by the stage registry.
+  const stages=[],maps=[];
+  const src=fs.readFileSync(require.resolve("../rooms.js"),"utf8");
+  const assemble=Function("window","const LOW=()=>true,ro=null;\n"+
+    src.slice(src.indexOf("function* assemble("),src.indexOf("function prepareActor("))+"\nreturn assemble;")(win);
+  for(const finish of [false,true]){
+    const c={def:{}},r={scene:new T.Scene()};
+    const pre={
+      stage:{mount(){},dispose(){stages.push(finish);}},
+      light:finish?null:{tex:[{dispose(){maps.push("atlas");}}]}
+    };
+    if(finish){
+      look.tools(c,r,pre,true);
+      look.finish(r,c.def,true);await r.ready;look.release(r);
+    }else{
+      const steps=assemble({*build(){yield;throw Error("bad furniture");}},pre);
+      assert.equal(steps.next().done,false);
+      assert.throws(()=>steps.next(),/bad furniture/);
+    }
+  }
+  assert.deepEqual(stages,[false,true],"finished and interrupted rooms both release their stage once");
+  assert.deepEqual(maps,["atlas"]);
   console.log("ok shared room surfaces, builder failure and late decode");
 })().catch(e=>{console.error(e);process.exitCode=1;});
