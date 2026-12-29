@@ -11,7 +11,7 @@ function build(){
   function track(){return new Proxy([],{get(q,k){if(k!=="length"&&typeof k==="string"&&/^\d+$/.test(k))reads++;return q[k];}});}
   const source=src.slice(a,b)+src.slice(i,j).replace("U=[]","U=track()");
   const inB=(x,z)=>x>199&&x<205||x>337.5&&x<338.5;
-  const params={API:{},track,inB,near4:p=>p.join(","),onRoad:()=>0,key:x=>x|0,PH:new Map([[150,[[[151,-4],[151,4],.8,false]]]]),DH:new Map(),cnt(){}};
+  const params={API:{},track,inB,near4:p=>p.join(","),onRoad:()=>0,key:x=>x|0,PH:new Map([[150,[{a:[151,-4],b:[151,4],w:.8,hidden:false,first:false,last:false}]]]),DH:new Map(),cnt(){}};
   const trace=Function(...Object.keys(params),source+";return trace;")(...Object.values(params));
   return {trace,reads:()=>reads};
 }

@@ -67,8 +67,11 @@ function* masks(){BH=new Map();PH=new Map();DH=new Map();AH=new Map();TH=new Map
     if(b.door==null||!G.NODES[b.door])continue;const d=G.NODES[b.door];let bx=null,bd=30;
     for(let i=0,j=b.p.length-1;i<b.p.length;j=i++){const a=b.p[j],c=b.p[i],dx=c[0]-a[0],dz=c[1]-a[1],t=Math.max(.05,Math.min(.95,((d[0]-a[0])*dx+(d[1]-a[1])*dz)/(dx*dx+dz*dz||1))),x=a[0]+dx*t,z=a[1]+dz*t,q=Math.hypot(x-d[0],z-d[1]);if(q<bd){bd=q;bx=[x,z];}}
     if(bx)door(...bx);door(d[0],d[1]);}
-  for(const [i,r] of G.D.r.entries()){if(++n%64===0)yield;if(r.tu||!r.p||!/^(footway|path|pedestrian|steps|cycleway|track)$/.test(r.t))continue;const w=(window.CampusWalkways?.width(r,i)||2.2)/2,p=r.displayPath||r.p,sv=window.Survey,hid=sv?.hidden?.(i),skip=sv?.skips?.find(q=>q[0]===i)?.[1];
-    for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k];put(PH,Math.min(a[0],b[0])-w-3,Math.min(a[1],b[1])-w-3,Math.max(a[0],b[0])+w+3,Math.max(a[1],b[1])+w+3,[a,b,w,hid||!!skip?.includes(k-1),k===1,k===p.length-1]);}
+  // 일부만 가려진 보행로는 첫 기록을 쓴다. 모든 길에서 목록을 다시 훑지 않는다.
+  const skipped=new Map();
+  for(const [id,parts] of window.Survey?.skips||[])if(!skipped.has(id))skipped.set(id,parts);
+  for(const [i,r] of G.D.r.entries()){if(++n%64===0)yield;if(r.tu||!r.p||!/^(footway|path|pedestrian|steps|cycleway|track)$/.test(r.t))continue;const w=(window.CampusWalkways?.width(r,i)||2.2)/2,p=r.displayPath||r.p,hid=window.Survey?.hidden?.(i),skip=skipped.get(i);
+    for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k];put(PH,Math.min(a[0],b[0])-w-3,Math.min(a[1],b[1])-w-3,Math.max(a[0],b[0])+w+3,Math.max(a[1],b[1])+w+3,{a,b,w,hidden:hid||!!skip?.includes(k-1),first:k===1,last:k===p.length-1});}
     for(const e of [p[0],p[p.length-1]])if(bldDist(e[0],e[1],4)<4)door(e[0],e[1]);}
   for(const a of G.D.a)if(/^(water|pitch|swimming_pool|track|stadium|parking)$/.test(a.t)&&a.p.length>2){const q=box2(a.p);put(AH,q[0],q[1],q[2],q[3],a);}
   try{for(const p of Object.values(window.Tour?.POS||{}))if(p&&p.c&&!p.b)door(p.c[0],p.c[1]);}catch(e){}
@@ -97,7 +100,7 @@ function clear(x,z,o){
   if(R.blocked(x,z,0))return false;
   if(o.r>0)for(let k=0;k<16;k+=2)if(R.blocked(x+directions[k]*o.r,z+directions[k+1]*o.r,0))return false;
   if(o.b&&bldDist(x,z,o.b)<o.b||G.buildingAt(x,z,0))return false;
-  const k=key(x,z);let l=PH.get(k);if(l)for(const [a,b,w] of l)if(within(x,z,a,b,w+o.w))return false;
+  const k=key(x,z);let l=PH.get(k);if(l)for(const {a,b,w} of l)if(within(x,z,a,b,w+o.w))return false;
   l=DH.get(k);if(l&&o.d)for(const p of l)if(Math.hypot(p[0]-x,p[1]-z)<o.d)return false;
   l=AH.get(k);if(l)for(const a of l)if(pip(x,z,a.p))return false;return true;}
 const TREE_OK={b:2,r:1.5,w:1,d:3},PLANT_OK={b:.7,r:.5,w:.4,d:3},PROP_OK={b:.35,r:.35,w:.25,d:3};
@@ -106,7 +109,7 @@ API.clear=(x,z)=>!!BH&&clear(x,z,TREE_OK);
 const treeSeen=(x,z)=>{const W=window.Roads;
   if(W?.isRoad?.(x,z))return false;
   for(let k=4;k<=16;k+=4)if(W?.isRoad?.(x+directions[k]*.4,z+directions[k+1]*.4))return false;
-  if(bldDist(x,z,.8)<.8||G.buildingAt(x,z,0))return false;const k=key(x,z);let l=PH.get(k);if(l)for(const [a,b,w] of l)if(within(x,z,a,b,Math.min(.7,w*.6)))return false;
+  if(bldDist(x,z,.8)<.8||G.buildingAt(x,z,0))return false;const k=key(x,z);let l=PH.get(k);if(l)for(const {a,b,w} of l)if(within(x,z,a,b,Math.min(.7,w*.6)))return false;
   l=DH.get(k);if(l)for(const p of l)if(Math.hypot(p[0]-x,p[1]-z)<2)return false;return true;};
 
 /* ───────── 2) 재질: 텍스처 배열(바닥, 벽, 옥상 공용), 잎 아틀라스 ───────── */
@@ -494,7 +497,7 @@ const onRoad=(x,z)=>{
   const q=(p,r)=>R.isRoad(X+i+p+.5,Z+j+r+.5)?1:0;
   return (q(0,0)*(1-a)+q(1,0)*a)*(1-b)+(q(0,1)*(1-a)+q(1,1)*a)*b;
 };
-const onWalk=(x,z)=>{const l=PH.get(key(x,z));if(l)for(const q of l)if(!q[3]&&within(x,z,q[0],q[1],q[2]-.35))return true;return false;};// 안 그리는 보행로(q[3])는 세지 않는다
+const onWalk=(x,z)=>{const l=PH.get(key(x,z));if(l)for(const q of l)if(!q.hidden&&within(x,z,q.a,q.b,q.w-.35))return true;return false;};// 안 그리는 보행로는 세지 않는다
 // 이 자리에 세울 때의 나쁨. 40 이 넘으면 차도 위. 보도에서는 가장자리(울타리는 턱 뒤도)가 좋고 한가운데가 나쁘다
 function toll(x,z,n,m,low){const r=onRoad(x,z);if(r>.5)return 40+20*r;if(inB(x,z))return 8;const at=(f,s)=>f(x+n[0]*s,z+n[1]*s,0),two=(f,s)=>at(f,s)&&at(f,-s),e=Math.max(at(onRoad,m),at(onRoad,-m));
   return (e>.5?8*e:0)+(!R.blocked(x,z,0)?0:R.isSidewalk(x,z)?two(R.isSidewalk,.7)||!low&&(at(onRoad,1.2)>.5||at(onRoad,-1.2)>.5)?2.5:0:two(R.blocked,.8)?2.5:0)+(onWalk(x,z)?1.5:0);}
@@ -578,8 +581,8 @@ function* trace(list,step,zone,kind){const E=new Map(),at=(q,e)=>near4(q.P[e?q.P
     };
     const st=v=>{const i=seek(v),t=ratio(i,v),x=Q[i-1][0]+(Q[i][0]-Q[i-1][0])*t,z=Q[i-1][1]+(Q[i][1]-Q[i-1][1])*t;return inB(x,z)?"building":!mid&&onRoad(x,z)>.5?"road":kind==="hedge"&&(DH.get(key(x,z))||[]).some(p=>Math.hypot(p[0]-x,p[1]-z)<1.3)?"door":"";},M=Math.ceil(u/.4);yield;
     for(let k=1,a=st(0),g=0;k<=M;k++){const v=u*k/M,b=st(v);if(!a===!b){if(a)X.push([g,v,a]);}else{let y=a?v:g,f=a?g:v;for(let t=0;t<5;t++){const m=(y+f)/2;st(m)?f=m:y=m;}const w=a||b;y+=(a?1:-1)*(w==="road"?.3:-.05);X.push(a?[g,y,w]:[y,v,w]);}a=b;g=v;}
-    for(let i=1;i<n;i++){const p=Q[i-1],r=[Q[i][0]-p[0],Q[i][1]-p[1]],l=Math.hypot(...r)||1;for(const [c,d,w,hid,e0,e1] of PH.get(key(p[0]+r[0]/2,p[1]+r[1]/2))||[]){if(hid)continue;const s=[d[0]-c[0],d[1]-c[1]],o=Math.hypot(...s)||1,k=(r[0]*s[1]-r[1]*s[0])/l/o;if(Math.abs(k)<.5)continue;
-      const t=((c[0]-p[0])*s[1]-(c[1]-p[1])*s[0])/(k*o)/l,v=((c[0]-p[0])*r[1]-(c[1]-p[1])*r[0])/(k*l)/o;if(t<0||t>1||v<0||v>1||e0&&v*o<.8||e1&&(1-v)*o<.8)continue;const g=(w+.1)/Math.abs(k),m=U[i-1]+(U[i]-U[i-1])*t;X.push([m-g,m+g,"path"]);}}// 줄에 닿아 끝나는 보행로는 가로지르는 것이 아니다
+    for(let i=1;i<n;i++){const p=Q[i-1],r=[Q[i][0]-p[0],Q[i][1]-p[1]],l=Math.hypot(...r)||1;for(const {a:c,b:d,w,hidden,first,last} of PH.get(key(p[0]+r[0]/2,p[1]+r[1]/2))||[]){if(hidden)continue;const s=[d[0]-c[0],d[1]-c[1]],o=Math.hypot(...s)||1,k=(r[0]*s[1]-r[1]*s[0])/l/o;if(Math.abs(k)<.5)continue;
+      const t=((c[0]-p[0])*s[1]-(c[1]-p[1])*s[0])/(k*o)/l,v=((c[0]-p[0])*r[1]-(c[1]-p[1])*r[0])/(k*l)/o;if(t<0||t>1||v<0||v>1||first&&v*o<.8||last&&(1-v)*o<.8)continue;const g=(w+.1)/Math.abs(k),m=U[i-1]+(U[i]-U[i-1])*t;X.push([m-g,m+g,"path"]);}}// 줄에 닿아 끝나는 보행로는 가로지르는 것이 아니다
     X.sort((a,b)=>a[0]-b[0]);const A=[];let v=0,w0="";for(const [a,b,w] of [...X,[u,u,""]]){if(a-v>.35)A.push([v,a,w0,w]);if(b>v){v=b;w0=w;}}
     for(const [a,b,w] of X)C.forEach(([q],c)=>{const l=Math.min(b,from[c+1])-Math.max(a,from[c]);if(l>0)q.why[w]=+((q.why[w]||0)+l).toFixed(1);});
     for(const [a,b,w1,w2] of A){C.forEach(([q],c)=>{q.got+=Math.max(0,Math.min(b,from[c+1])-Math.max(a,from[c]));});
@@ -1031,7 +1034,7 @@ function parkedPose(x,z,still,yaw,model){
 function park(g){if(!window.CampusCars||!window.FleetSpawn)return;const out=[],alt=strSeed(g.c)%2;let n=alt;
   for(let [x,z,yaw,k] of g.l){const ra=R.roadAt(x,z),bay=!!R.bayAt?.(x,z),kerb=ra&&ra.dist>=ra.half-1.6;// 큰길이라도 턱에 붙은 주차 칸이면 세운다
     if(!bay&&(R.isRoad(x,z,true)&&!kerb||R.isSidewalk(x,z))||R.isCrosswalk(x,z)||G.buildingAt(x,z,0)||bldDist(x,z,1.1)<1.1)continue;if(ra&&!kerb&&!bay){cnt("carSkip");continue;}
-    const pw=PH.get(key(x,z));if(pw&&pw.some(([a,b,w])=>within(x,z,a,b,w+.6))){cnt("carSkip");continue;}
+    const pw=PH.get(key(x,z));if(pw&&pw.some(q=>within(x,z,q.a,q.b,q.w+.6))){cnt("carSkip");continue;}
     if(out.some(c=>Math.abs(c.x-x)<2.1&&Math.abs(c.z-z)<2.1&&Math.hypot(c.x-x,c.z-z)<2.1)||!CampusCars.parked(x,z,2.3).next().done||treeNear(x,z,1.2)){cnt("carSkip");continue;}
     // 모델은 자리 해시로 정해진다(모두에게 같게). 축마다 40cm 안에서 자리를 옮겨 원하는 차급이 나오게 하고, 한 칸에 모델 넷만 쓴다
     const still=STILL[k],l=KIND[k]||KIND.sedan,want=still?[]:k==="sedan"?[l[++n%2]]:[l[alt]||l[0]];
