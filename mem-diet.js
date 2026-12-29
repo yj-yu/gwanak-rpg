@@ -366,7 +366,22 @@ function look(r){
 /* ───────── 정점 배열 놓기 ───────── */
 const slim=new WeakMap(),seenA=new WeakMap();// slim: 놓아 준 속성 {n,K,bytes,read,drop}
 const BA=T.BufferAttribute.prototype,IB=T.InterleavedBuffer.prototype,COPY=0x8F36;
-function wakeA(o){const s=slim.get(o);if(!s)return;slim.delete(o);let v=s.ref.deref();if(!v&&(gl.isContextLost()||filling&&!s.packed)){slim.set(o,s);return new s.K(s.n);}/* 끊긴 동안에는 빈 배열로 넘기고, 되살아날 때 백업에서 채운다 */if(!v){ST.wake++;ST.wakeB=(ST.wakeB||0)+s.bytes;note("vertex");v=s.read();}unpackA(o,s,v);ST.geo-=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,writable:true,value:v});s.drop?.();const q=seenA.get(o);if(q){q.at=now();q.hot=(q.hot||0)+1;}return v;}
+function wakeA(o){
+  const s=slim.get(o);if(!s)return;
+  let v=s.ref.deref();
+  if(!v&&(gl.isContextLost()||filling&&!s.packed))return new s.K(s.n);
+  slim.delete(o);
+  if(!v){
+    ST.wake++;ST.wakeB=(ST.wakeB||0)+s.bytes;note("vertex");
+    // A failed read must not orphan the backup or silently return undefined on retry.
+    try{v=s.read();}catch(error){slim.set(o,s);throw error;}
+  }
+  unpackA(o,s,v);ST.geo-=s.bytes;
+  Object.defineProperty(o,"array",{configurable:true,enumerable:true,writable:true,value:v});
+  s.drop?.();
+  const q=seenA.get(o);if(q){q.at=now();q.hot=(q.hot||0)+1;}
+  return v;
+}
 for(const P of [BA,IB]){const d=Object.getOwnPropertyDescriptor(P,"needsUpdate");Object.defineProperty(P,"needsUpdate",{configurable:true,enumerable:d.enumerable,get(){return undefined;},set(v){if(v===true&&slim.has(this))wakeA(this);d.set.call(this,v);}});}
 const readBuf=(buf,at,n,K)=>{const o=new K(n);gl.bindBuffer(COPY,buf);gl.getBufferSubData(COPY,at,o);gl.bindBuffer(COPY,null);return o;};
 // Reuse a cold copy only for the exact typed array that was read. A new
@@ -410,6 +425,17 @@ function readSource(){
   return v;
 }
 function packedSource(s){this.packed=s;this.raw=null;}
+// Every cold attribute already owns its state in slim. Share the accessors
+// instead of allocating a getter, setter and closure per attribute.
+const slimArray={
+  configurable:true,enumerable:true,
+  get(){return wakeA(this);},
+  set(x){
+    const s=slim.get(this);
+    if(s){slim.delete(this);unpackA(this,s);ST.geo-=s.bytes;s.drop?.();}
+    Object.defineProperty(this,"array",{configurable:true,enumerable:true,writable:true,value:x});
+  }
+};
 function slimA(o,read,drop,packed=0){const v=o.array,s={ref:new WeakRef(v),n:v.length,K:v.constructor,bytes:v.byteLength,read,drop,packed};slim.set(o,s);
   if(packed){ST.fold=(ST.fold||0)+s.bytes;ST.foldTo=(ST.foldTo||0)+packed;}
   const source=staticSources.get(o);
@@ -417,7 +443,7 @@ function slimA(o,read,drop,packed=0){const v=o.array,s={ref:new WeakRef(v),n:v.l
     if(packed)source.accept(s);
     else s.source=source;
   }
-  ST.geo+=s.bytes;Object.defineProperty(o,"array",{configurable:true,enumerable:true,get(){return wakeA(this);},set(x){slim.delete(this);unpackA(this,s);ST.geo-=s.bytes;s.drop?.();Object.defineProperty(this,"array",{configurable:true,enumerable:true,writable:true,value:x});}});
+  ST.geo+=s.bytes;Object.defineProperty(o,"array",slimArray);
   if(!packed||reg)trackA(o,s);}
 /* ───────── 백업: 기기 저장소에 다 적힌 배열만 놓는다 ───────── */
 const SMALL=4096,SID=Date.now()+"-"+Math.floor(Math.random()*1e6),V={db:null,q:[],busy:false,readOnly:false,open:true,lost:false,n:0,bytes:0,err:null,back:0,bad:0},pend=new WeakMap(),kept0=new WeakMap(),all=new Set();
