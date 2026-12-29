@@ -151,8 +151,37 @@ const SET=API.SET={
   aframe(x,z,a){put("sign-aboard",x,H(x,z),z,{yaw:a,tilt:lean(x,z,.3)});},
   bin(x,z,a,o={}){put(o.k||(hash(x,z,4)<.6?"bin-park":"bin-steel"),x,H(x,z),z,{yaw:a,tilt:lean(x,z,.3)});},
   // 분리수거함: 칸을 이어 붙인다
-  sort(x,z,a,o={}){const n=o.n||3,K=n>3?["sort-gen","sort-can","sort-pla","sort-pap"]:hash(x,z,6)<.5?["sort-gen","sort-pla","sort-pap"]:["sort-gen","sort-can","sort-pap"],at=loc(x,z,a),t=lean(x,z,.7,.09),y=H(x,z);
-    K.forEach((id,i)=>{const lx=(i-(n-1)/2)*.5,[p,q]=at(lx,0);put(id,p,y+(p-x)*Math.tan(t[1])-(q-z)*Math.tan(t[0]),q,{yaw:a,tilt:t,age:.3+hash(x,z,8)*.4});});},
+  sort(x,z,a,o={}){const n=o.n||3,K=n>3?["sort-gen","sort-can","sort-pla","sort-pap"]:hash(x,z,6)<.5?["sort-gen","sort-pla","sort-pap"]:["sort-gen","sort-can","sort-pap"],
+      at=loc(x,z,a),t=lean(x,z,.7,.09),y=H(x,z);
+    // 한 줄의 기울기는 공유한다. 양 끝이 지면에서 벗어난 비탈만 다시 맞춘다.
+    const dx=cos(a),dz=-sin(a),run=(n-1)*.25;
+    const x0=x-dx*run,z0=z-dz*run,x1=x+dx*run,z1=z+dz*run;
+    const left=H(x0,z0),right=H(x1,z1);
+    let gx=Math.tan(t[1]),gz=-Math.tan(t[0]);
+    const rise=dx*gx+dz*gz;
+    const fit=run>0&&max(abs(left-y+run*rise),abs(right-y-run*rise))>.02&&
+      abs(right-left)<=run*.5&&R?.groundHeight&&abs(R.groundHeight(x,z)-y)<.005&&
+      abs(R.groundHeight(x0,z0)-left)<.005&&abs(R.groundHeight(x1,z1)-right)<.005;
+    if(fit){
+      const slope=(right-left)/(2*run);
+      if(abs(dx)>abs(dz))gx=clamp((slope-dz*gz)/dx,.22);
+      else gz=clamp((slope-dx*gx)/dz,.22);
+      t[0]=-Math.atan(gz);t[1]=Math.atan(gx);
+    }
+    K.forEach((id,i)=>{
+      const [p,q]=at(i*.5-run,0);
+      let base=y+(p-x)*gx+(q-z)*gz;
+      if(fit){
+        // yard.py의 네 발 위치. 비탈이 꺾여도 함 본체까지 묻지 않는다.
+        const center=H(p,q);base=center;
+        for(const u of [-.215,.215])for(const v of [-.215,.215]){
+          const X=u*dx-v*dz,Z=u*dz+v*dx;
+          base=min(base,R.groundHeight(p+X,q+Z)-X*gx-Z*gz+.003);
+        }
+        base=max(base,center-.05);
+      }
+      put(id,p,base,q,{yaw:a,tilt:t,age:.3+hash(x,z,8)*.4});
+    });},
   wheel(x,z,a,o={}){const n=o.n||3,at=loc(x,z,a);for(let i=0;i<n;i++){const [p,q]=at((i-(n-1)/2)*.62,(hash(x+i,z)-.5)*.12);put("bin-wheel",p,H(p,q),q,{yaw:a+(hash(x,z+i)-.5)*.22,c:i%3===1?0x4f7a3c:0xcf9f22,tilt:lean(p,q,.3)});}},
   ash(x,z,a){put("ash-pole",x,H(x,z),z,{yaw:a});},
   vend(x,z,a,o={}){const n=o.n||1,at=loc(x,z,a),y=low(x,z,a,n*.5);for(let i=0;i<n;i++){const h=hash(x+i*3,z,7),[p,q]=at((i-(n-1)/2)*1.07,0);const id=o.k||(h<.46?"vend-can":h<.84?"vend-glass":"vend-coffee");put(id,p,y,q,id==="vend-can"?{yaw:a,c:pick(CAN,hash(x-i,z,11))}:{yaw:a});}},
