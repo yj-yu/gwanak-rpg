@@ -43,8 +43,26 @@ const low=(x,z,yaw,l,d=0)=>{const at=loc(x,z,yaw);let h=H(x,z);for(const [a,b] o
 
 /* 이미 놓인 것 */
 const CELL=4,OC=new Map(),key=(i,j)=>i*8192+j;
-const mark=(x,z,r)=>{const k=key(floor(x/CELL),floor(z/CELL));let l=OC.get(k);if(!l)OC.set(k,l=[]);l.push([x,z,r]);window.Streetscape?.use?.(x,z,r);};
-const hit=(x,z,r)=>{const n=Math.ceil((r+3)/CELL),i=floor(x/CELL),j=floor(z/CELL);for(let a=-n;a<=n;a++)for(let b=-n;b<=n;b++){const l=OC.get(key(i+a,j+b));if(l)for(const q of l)if(hypot(q[0]-x,q[1]-z)<q[2]+r)return q;}return null;};
+const mark=(x,z,r)=>{
+  // Most cells only have a few props. Keep the small lists at their actual size.
+  const k=key(floor(x/CELL),floor(z/CELL)),l=OC.get(k),q=[x,z,r];
+  if(!l)OC.set(k,[q]);
+  else if(l.length===1)OC.set(k,[l[0],q]);
+  else if(l.length===2)OC.set(k,[l[0],l[1],q]);
+  else l.push(q);
+  window.Streetscape?.use?.(x,z,r);
+};
+const hit=(x,z,r)=>{
+  const n=Math.ceil((r+3)/CELL),i=floor(x/CELL),j=floor(z/CELL);
+  for(let a=-n;a<=n;a++)for(let b=-n;b<=n;b++){
+    const l=OC.get(key(i+a,j+b));if(!l)continue;
+    for(const q of l){
+      const d=q[2]+r,u=q[0]-x,v=q[1]-z;
+      if(abs(u)<d&&abs(v)<d&&hypot(u,v)<d)return q;
+    }
+  }
+  return null;
+};
 /* 선분 찾기: 건물 벽, 길, 계단 */
 class Lines{
   constructor(c){this.c=c;this.m=new Map();}
