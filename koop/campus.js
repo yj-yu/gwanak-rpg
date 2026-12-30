@@ -428,9 +428,9 @@ export async function createCampusAvatars(G, { THREE = window.THREE, low = () =>
   }
 
   /* ---------------- 실내(rooms.js) 손님과 나 ---------------- */
-  async function roomActor(visitor) {
+  async function roomActor(visitor, stillNeeded) {
     const p = visitor ? agentFor(visitor, visitor.role === 'prof' ? 'prof' : 'fresh', 'host:' + (visitor.key || visitor.role)).avatar : undefined;
-    const d = await mgr.makeDouble(p, { batchOutfit });
+    const d = await mgr.makeDouble(p, { batchOutfit, stillNeeded });
     if (!d) return null;
     const obj = new T.Group(); obj.add(d.obj); obj.visible = false;
     return { obj, pose(x, z, yaw, moving, visible, dt, waving) {

@@ -210,7 +210,7 @@ const waitingRooms=new Set();
 function prepareActor(r){
   if(r.requested||!window.CampusAvatar?.roomActor||!window.CampusAvatar.attached)return;
   r.requested=true;
-  window.CampusAvatar.roomActor().then(actor=>{
+  window.CampusAvatar.roomActor(undefined,()=>!r.disposed).then(actor=>{
     if(!actor)return;
     if(r.disposed){actor.release();return;}
     r.actor=actor;r.scene.add(actor.obj);r.avatar.grp.visible=false;
@@ -233,7 +233,7 @@ function hostStep(r,dt){
   if(!p.actor){
     if(p.requested||!window.CampusAvatar?.roomActor||!window.CampusAvatar.attached)return;
     p.requested=true;
-    window.CampusAvatar.roomActor(p).then(actor=>{
+    window.CampusAvatar.roomActor(p,()=>!r.disposed).then(actor=>{
       if(!actor)return;
       if(r.disposed){actor.release();return;}
       p.actor=actor;p.yaw=p.dir;p.time=0;p.wave=0;p.line=0;

@@ -53,7 +53,7 @@ window.CampusAvatar={
  decode(t){return core?.mgr.untok(t)||null;},
  step(dt){core?.step?.(dt);},
  frameCamera(cam){core?.frameCamera?.(cam);},
- roomActor(visitor){return core?core.roomActor(visitor):Promise.resolve(null);},
+ roomActor(visitor,stillNeeded){return core?core.roomActor(visitor,stillNeeded):Promise.resolve(null);},
  apply(raw){return core?core.mgr.apply(raw,true):Promise.resolve(false);},
  // 전체 복원은 착용 외형이 없는 경우까지 반영한다. 부분 복원은 해당 키가 있을 때만.
  async restoreLook(keys){
