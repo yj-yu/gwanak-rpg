@@ -568,6 +568,7 @@ function* build(G,R){
   function* settle(list){
     if(!list.length)return;
     const C=2,grid=new Map(),meshes=[],nearby=new Map(),W=32;
+    const STUD=2|4; // 차도의 기울기와 별도로 차선 도색의 높이도 함께 잰다.
     // Five samples per fitting. Keep full precision across slices without
     // attaching temporary points or cell lists to the placement records.
     const size=list.length*5,xs=new Float64Array(size),zs=new Float64Array(size);
@@ -582,10 +583,10 @@ function* build(G,R){
     let n=0,needWalk=false,needPlain=false,pad=0;
     for(const it of list){
       if(n++%40===0)yield;
-      if(it.kind==="walk")needWalk=true;
-      else if(it.kind!=="road")needPlain=true;
+      const mask=it.kind==="walk"?1:it.kind==="road"?(it.top?STUD:2):4;
+      if(mask&1)needWalk=true;
+      if(mask&4)needPlain=true;
       const cell=Math.floor(it.x/W)*65536+Math.floor(it.z/W);
-      const mask=it.kind==="walk"?1:it.kind==="road"?2:4;
       nearby.set(cell,(nearby.get(cell)||0)|mask);
       pad=Math.max(pad,Math.abs(it.rx)+Math.abs(it.rz));
       const c=Math.cos(it.yaw),s=Math.sin(it.yaw);
@@ -649,10 +650,14 @@ function* build(G,R){
     for(let i=0;i<list.length;i++){
       yield;
       const it=list[i],o=i*5;
-      let count=0,sum=0;
+      const stud=kind[o]===STUD;
+      let count=0,sum=0,paint=0;
       for(let q=o;q<o+5;q++){
         const g=base[q];
-        if(g>-1e8&&(ys[q]<-1e8||g-ys[q]<.06))ys[q]=Math.max(ys[q],g);
+        if(stud){
+          const h=g-ys[q];
+          if(h>paint&&h<.06)paint=h;
+        }else if(g>-1e8&&(ys[q]<-1e8||g-ys[q]<.06))ys[q]=Math.max(ys[q],g);
         if(it.must&&ys[q]<-1e8)ys[q]=surf(xs[q],zs[q]);// 별도 광장 포장
         if(ys[q]>-1e8){count++;sum+=ys[q];}
       }
@@ -675,7 +680,11 @@ function* build(G,R){
         if(it.flat&&Math.max(up,-dn)>.022){no(it,"flushBent");continue;}y+=it.flat?up+.001:Math.min(up,.018);}
       else{if(it.paved){no(it,"flushSkip");continue;}const e=.4;_n.set((road(it.x-e,it.z)-road(it.x+e,it.z))/(2*e),1,(road(it.x,it.z-e)-road(it.x,it.z+e))/(2*e)).normalize();}
       _q.setFromUnitVectors(UP,_n).multiply(_y.setFromAxisAngle(UP,it.yaw));
-      poses[o]=y+(it.top?.026:.0006);
+      // A 26 mm lift needs at least 18 mm of paint to meet the stud's
+      // 8 mm base. On a thin line one side can still be over bare asphalt.
+      let lift=it.top?.026:.0006;
+      if(stud&&paint<.018)lift=Math.min(.008,paint+.0006);
+      poses[o]=y+lift;
       _q.toArray(poses,o+1);
       order[used++]=i;
     }

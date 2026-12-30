@@ -127,4 +127,41 @@ function sparse(){
 }
 sparse();
 
+// Aluminium extends 8 mm below a stud's origin. Keep its clearance over
+// a normal stripe, but avoid the same 26 mm lift over unmarked asphalt.
+function studs(){
+  const R={root:new T.Group()},hits=[],calls=[];
+  const road=(x,z)=>4+.0625*x;
+  function stripe(name,x,width,lift){
+    const g=new T.BufferGeometry();
+    const p=[[-1,-1],[-1,1],[1,1],[1,-1]].flatMap(([i,z])=>{
+      const X=x+width*i;return [X,road(X,z)+lift,z];
+    });
+    g.setAttribute("position",new T.Float32BufferAttribute(p,3));
+    g.setIndex([0,1,2,0,2,3]);g.computeBoundingSphere();
+    const m=new T.Mesh(g);m.name="roads-"+name;R.root.add(m);
+  }
+  stripe("asphalt",0,10,0);
+  stripe("plain",0,1,.025);
+  stripe("plain",3,.1,.005);
+  stripe("plain",-2.925,.05,.0093); // thinner than the usual stripe
+  stripe("plain",6.075,.05,.025); // covers just the right corners
+  stripe("plain",-6,1,.14); // high curb is not road paint
+  const settle=assemble({MemDiet:{batchView(a){calls.push(a);return a.array;}}},R,T,{flush:0},
+    (...a)=>hits.push(a),()=>{},road,road);
+  const lifts=[[-8,.0006],[-3,.008],[0,.026],[3,.0056],[6,.026],[-6,.0006]];
+  const batch=lifts.map(([x])=>({id:"road-stud",kind:"road",top:1,x,z:0,rx:.05,rz:.05,yaw:0}));
+  for(const _ of settle(batch)){}
+  assert.equal(hits.length,lifts.length);
+  for(const [i,[x,lift]] of lifts.entries()){
+    const [id,u,y,v,o]=hits[i];
+    assert.equal(id,"road-stud");assert.equal(u,x);assert.equal(v,0);
+    assert(Math.abs(y-road(x,0)-lift)<1e-6,"road stud height at x="+x);
+    const up=new T.Vector3(0,1,0).applyQuaternion(new T.Quaternion(...o.q));
+    assert(up.distanceTo(new T.Vector3(-.0625,1,0).normalize())<1e-7);
+  }
+  assert.equal(calls.length,12);assert.equal(new Set(calls).size,12,"no extra surface pass");
+}
+studs();
+
 console.log("PASS road, drain and tile fitting without restoring UVs or changing heights and normals");
