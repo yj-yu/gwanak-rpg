@@ -176,13 +176,15 @@ async function loadAtlas(){
   const capped=!!T.__mobGuarded;
   const tiers=MOBILE||capped?["-small"]:["","-small"];
   for(const suffix of tiers){
-    try{
-      images=await Promise.all(channels.map(channel=>{
-        const size=capped&&channel==="color"?"-capped":suffix;
-        return loadAtlasImage("tex/humsoc-"+channel+size+".webp");
-      }));
-      break;
-    }catch{/* Try the smaller atlas if a file is unavailable. */}
+    const jobs=channels.map(channel=>{
+      const size=capped&&channel==="color"?"-capped":suffix;
+      return loadAtlasImage("tex/humsoc-"+channel+size+".webp");
+    });
+    try{images=await Promise.all(jobs);break;}
+    catch{
+      // Release late bitmaps without holding up the fallback.
+      for(const job of jobs)job.then(image=>image.close?.(),()=>{});
+    }
   }
   if(!images)images=await Promise.all(fallbackAtlasImages.map(decodeAtlasImage));
   const textures=images.map((image,i)=>{
