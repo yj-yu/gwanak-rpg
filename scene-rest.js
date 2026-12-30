@@ -10,6 +10,8 @@
 const T=window.THREE;const API=window.SceneRest={off:!T||new URLSearchParams(location.search).get("rest")==="0",frame:0,skipped:0};
 if(API.off)return;
 const P=T.Object3D.prototype,add=P.add;
+// The identity snapshot is read only. Detach on the first local change.
+const identity=[0,0,0,0,0,0,1,1,1,1,1,1];
 P.updateMatrix=function(){
   const p=this.position,q=this.quaternion,s=this.scale,c=this.__rest;
   if(c){
@@ -18,7 +20,12 @@ P.updateMatrix=function(){
     }
   }
   this.matrix.compose(p,q,s);this.matrixWorldNeedsUpdate=true;const m=this.matrix.elements;
-  const k=c||(this.__rest=new Float64Array(12));k[0]=p.x;k[1]=p.y;k[2]=p.z;k[3]=q._x;k[4]=q._y;k[5]=q._z;k[6]=q._w;k[7]=s.x;k[8]=s.y;k[9]=s.z;k[10]=m[0];k[11]=m[5];
+  if(!c||c===identity){
+    this.__rest=p.x===0&&p.y===0&&p.z===0&&q._x===0&&q._y===0&&q._z===0&&q._w===1&&s.x===1&&s.y===1&&s.z===1?
+      identity:[p.x,p.y,p.z,q._x,q._y,q._z,q._w,s.x,s.y,s.z,m[0],m[5]];
+    return;
+  }
+  c[0]=p.x;c[1]=p.y;c[2]=p.z;c[3]=q._x;c[4]=q._y;c[5]=q._z;c[6]=q._w;c[7]=s.x;c[8]=s.y;c[9]=s.z;c[10]=m[0];c[11]=m[5];
 };
 P.updateMatrixWorld=function(force){
   if(!force&&this.visible===false&&this.parent!==null&&!this.isCamera&&!this.isLight&&((API.frame+this.id)&15)!==0){this.__stale=true;return;}

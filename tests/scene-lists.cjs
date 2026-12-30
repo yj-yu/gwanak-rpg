@@ -57,3 +57,34 @@ scene.clear();check([],[],[]);
 assert(scene.__short===lists[0]&&scene.__left===lists[1]&&scene.__hid===lists[2],
   "do not replace the three arrays when rebuilding the same scene");
 console.log("PASS main list order, wakeup, normal and interrupted edits, camera and scene isolation, reuse");
+
+// A shared starting pose must survive another object's first move.
+const idle=new T.Object3D();
+idle.updateMatrixWorld();
+const neutral=[0,0,0,0,0,0,1,1,1,1,1,1];
+for(const move of [
+  o=>o.position.set(714+1e-10,6.25,-210.2),
+  o=>o.rotation.set(.07,-.84,.55),
+  o=>o.scale.set(-1,1+1e-10,.75)
+]){
+  const o=new T.Object3D();
+  o.updateMatrixWorld();assert(o.__rest===idle.__rest,"share the identity pose");
+  move(o);o.updateMatrixWorld();
+  assert(o.__rest!==idle.__rest);
+  const privatePose=o.__rest;
+  assert.deepEqual(Array.from(idle.__rest),neutral);
+  assert.deepEqual(o.matrixWorld.elements,new T.Matrix4().compose(o.position,o.quaternion,o.scale).elements);
+  const compose=o.matrix.compose;
+  let updates=0;
+  o.matrix.compose=function(...args){updates++;return compose.apply(this,args);};
+  o.updateMatrixWorld();
+  assert.equal(updates,0,"stationary transforms keep double precision");
+  o.position.x+=1e-10;
+  o.updateMatrixWorld();
+  assert.equal(updates,1);assert.equal(o.matrixWorld.elements[12],o.position.x);
+  o.matrix.elements[5]=.1;
+  o.updateMatrixWorld();
+  assert.equal(updates,2);assert(o.__rest===privatePose);
+  assert.deepEqual(o.matrixWorld.elements,new T.Matrix4().compose(o.position,o.quaternion,o.scale).elements);
+}
+console.log("PASS independent position, rotation, scale, subpixel movement and direct matrix writes");
