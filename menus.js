@@ -238,6 +238,12 @@ const R={
    const slots=S&&S.list?S.list():legacyList();
    sub(S?"저장은 이 브라우저에 남습니다":"이 브라우저에 저장됩니다 (임시 방식)");
    const names={auto:"자동"};
+   let armed;
+   function cancel(){
+     if(!armed)return;
+     const {b,label,timer}=armed;clearTimeout(timer);
+     b.textContent=label;delete b.dataset.confirm;armed=null;
+   }
    for(const sl of (S&&(S.SLOTS||S.slots))||["auto","1","2","3"]){const info=slots.find(x=>x&&String(x.slot)===String(sl))||null;
      const el=document.createElement("div");el.className="gm-save"+(sl==="auto"?" auto":"");
      el.innerHTML=`<div class="no">${names[sl]||sl}</div><div><div class="t">${info&&info.role?E(roleName(info.role))+", Lv "+E(info.level||info.lv||1)+(info.title?" 「"+E(info.title)+"」":""):"비어 있음"}</div><div class="m">${info&&info.savedAt?E(new Date(info.savedAt).toLocaleString("ko-KR",{month:"long",day:"numeric",hour:"2-digit",minute:"2-digit"}))+(Number.isFinite(info.day)?`, 게임 ${E(info.day)}일째`:""):sl==="auto"?"20초마다, 그리고 창을 닫을 때 저장돼요":"여기에 저장할 수 있어요"}</div></div><div class="acts"></div>`;
@@ -245,7 +251,20 @@ const R={
      if(sl!=="auto")acts.appendChild(btn(info&&info.role?"덮어쓰기":"저장",()=>{doSave(sl);rerender();},!info||!info.role));
      if(info&&info.role)acts.appendChild(btn("불러오기",()=>{doLoad(sl);},sl==="auto"));
      if(info&&info.role&&S&&S.exportFile)acts.appendChild(btn("파일로",()=>S.exportFile(sl)));
-     if(info&&info.role&&sl!=="auto")acts.appendChild(btn("지우기",()=>{if(el.dataset.confirm){doDel(sl);rerender();}else{el.dataset.confirm=1;toast("한 번 더 누르면 지워요");}}));
+     if(info&&info.role&&sl!=="auto"){
+       const b=btn("지우기",()=>{
+         const ok=armed?.b===b&&Date.now()<armed.until;
+         cancel();
+         if(ok){doDel(sl);rerender();return;}
+         armed={b,label:b.textContent,until:Date.now()+5000,timer:setTimeout(cancel,5000)};
+         b.dataset.confirm=1;
+         b.textContent=L("{#}번 삭제 확인","Delete slot {#}?").replace("{#}",sl);
+       });
+       b.setAttribute("aria-live","polite");
+       b.onblur=()=>{if(armed?.b===b)cancel();};
+       b.onkeydown=e=>{if(e.repeat&&e.key==="Enter")e.preventDefault();};
+       acts.appendChild(b);
+     }
      list.appendChild(el);}
    body.appendChild(list);
    if(S&&S.importFile){const lab=document.createElement("label");lab.className="note";lab.style.cssText="display:block;margin-top:14px";lab.innerHTML=`저장 파일 가져오기 <input type="file" accept=".json,application/json">`;

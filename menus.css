@@ -120,6 +120,7 @@ body.gm-title-on #hud,body.gm-title-on #side,body.gm-title-on #qn-tracker,body.g
 .gm-save .m{font-size:12px;color:var(--muted)}
 .gm-save .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .gm-save .acts button{padding:6px 12px;font-size:13px}
+.gm-save .acts button[data-confirm]{background:#8e2732;border-color:#ffb7b7;color:#fff}
 
 /* 멀티 로비 */
 .gm-lobby{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}

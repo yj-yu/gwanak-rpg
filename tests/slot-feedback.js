@@ -17,7 +17,7 @@ async function run(browser,width){
   await p.route(url,r=>r.fulfill({contentType:"text/html",body:`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
     <style>${read("menus.css")}</style><body><div id="hud"><div class="btns"></div></div>
     <div id="quick"><button data-uoa="save1">Quick save</button></div>`}));
-  await p.goto(url);
+  await p.clock.install();await p.goto(url);
   await p.addScriptTag({content:`(()=>{
     const A={ROLES:{student:{name:"student",icon:""}}},R=window.__rpg={started:true};
     window.RPG={_:A};
@@ -54,10 +54,37 @@ async function run(browser,width){
   const summary=await row(2).locator(".t,.m").allTextContents();
   const before=await p.evaluate(()=>[caseData.read("auto"),caseData.read("2")]);
   await act(button(1,"저장"));const ok=await drain();
-  await p.evaluate(()=>{caseData.sample.character.level=21;caseData.block=true;});
+  const touch=async i=>{await act(button(i,"지우기"));return drain();};
+  const armed=async i=>row(i).locator("button[data-confirm]").count();
+  const saved=await p.evaluate(()=>caseData.read("1"));
+  const firstAsk=await touch(1);await p.clock.fastForward(6200);
+  const afterWait=await touch(1);
+  const stillHere=await p.evaluate(()=>caseData.read("1"));
+  console.log(JSON.stringify({width,afterWait:afterWait.msgs,kept:stillHere===saved,armed:await armed(1)}));
+  assert.equal(stillHere,saved,"expired confirmation must not remove the slot");
+  assert.deepEqual(firstAsk.msgs,[]);assert.deepEqual(afterWait.msgs,[]);
+  assert.equal(await armed(1),1);
+  await touch(2);assert.equal(await armed(1),0);assert.equal(await armed(2),1);
+  assert.equal(await armed(0),0);
+  await p.keyboard.press("Escape");await open();
+  assert.equal(await armed(2),0);
+  await p.clock.fastForward(120);
+  await p.evaluate(()=>window.I18N={L:(ko,en)=>en});
+  if(phone)await touch(1);
+  else{
+    await button(1,"지우기").focus();
+    await p.keyboard.down("Enter");await p.keyboard.down("Enter");await p.keyboard.up("Enter");
+  }
+  assert(await button(1,"Delete slot 1?").isVisible());
+  assert.equal(await p.evaluate(()=>caseData.read("1")),saved);
+  if(!phone){
+    await p.keyboard.press("Tab");
+    assert.equal(await armed(1),0);
+  }
+  await p.evaluate(()=>{delete window.I18N;caseData.sample.character.level=21;caseData.block=true;});
   await act(button(2,"덮어쓰기"));const denied=await drain();
-  await act(button(2,"지우기"));const confirm=await drain();
-  await act(button(2,"지우기"));const failedDelete=await drain();
+  const confirm=await touch(2);
+  await act(button(2,"2번 삭제 확인"));const failedDelete=await drain();
   const file=async data=>{
     await p.locator(".gm-page input[type=file]").setInputFiles({name:"local.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(data))});
     await p.waitForFunction(()=>caseData.msgs.length);return drain();
@@ -74,7 +101,10 @@ async function run(browser,width){
   await act(p.locator("#quick button"));const empty=await drain();
   await p.evaluate(()=>{__rpg.started=true;});
   await open();
-  await act(button(1,"지우기"));await drain();await act(button(1,"지우기"));
+  await touch(1);
+  const approve=button(1,"1번 삭제 확인");
+  assert(await approve.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().right<=innerWidth+1));
+  await act(approve);
   const removed=await drain();const deleted=await p.evaluate(()=>caseData.read("1")===null);
   const valid=await file(await p.evaluate(()=>caseData.sample));
   console.log(JSON.stringify({width,summary,ok,denied,confirm,failedDelete,invalid,failedLoad,loaded,blockedQuick,empty,removed,deleted,valid,errors}));
@@ -86,7 +116,7 @@ async function run(browser,width){
   assert.deepEqual(failedLoad.msgs,["load rejected"]);assert(failedLoad.open&&!failedLoad.sounds.includes("good"));
   assert.equal(loaded.msgs.length,1);assert.match(loaded.msgs[0],/Lv 7/);assert(!loaded.open&&loaded.sounds.includes("good"));assert.equal(loaded.speed,1);
   assert.equal(invalid.msgs.length,1);assert.match(invalid.msgs[0],/아니에요/);assert.deepEqual(valid.msgs,["가져왔어요"]);
-  assert.equal(confirm.msgs.length,1);assert.equal(failedDelete.msgs.length,1);assert.match(failedDelete.msgs[0],/못했어요/);
+  assert.equal(confirm.msgs.length,0);assert.equal(failedDelete.msgs.length,1);assert.match(failedDelete.msgs[0],/못했어요/);
   assert(deleted);assert.deepEqual(removed.msgs,["지웠어요"]);
   await p.evaluate(()=>{
     GameMenu.close();window.RPGSave=null;
@@ -97,4 +127,4 @@ async function run(browser,width){
   assert.match(legacy[0],/Lv 6/);assert.match(legacy[1],/게임 2일째/);
   assert.deepEqual(errors,[]);await p.close();
 }
-(async()=>{const b=await chromium.launch();try{for(const width of [360,1080])await run(b,width);}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{const b=await chromium.launch();try{for(const width of [320,360,1080])await run(b,width);}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
