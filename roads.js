@@ -1,19 +1,9 @@
 /* roads.js — 실제 차도, 인도, 횡단보도 (2026-11-29, 도로, 보도 스레드)
    자료: campus.json 의 OSM 길(D.r) + road-survey.js(OSM 차로·보도·횡단보도·방지턱 태그, tools/build_roads.py 로 생성)
          + 75·301·302동 지상 사진(project/docs/building-survey.md). © OpenStreetMap contributors (ODbL)
-   하는 일
-   - 차도: 차선 수, 종류별 폭으로 아스팔트 띠, 중앙선(노란 실선/겹실선), 차선(흰 점선), 가장자리선, 정지선, 횡단보도 예고 ◇, 노면 글자(천천히, 30)
-   - 인도: 주요 도로 양옆에 연석(높이 15cm)+보도블록, 교차로 모서리는 둥근 연석, 횡단보도 자리는 경사로(턱 낮춤),
-           OSM에 따로 그린 보도(footway=sidewalk)가 있으면 그 선이 덮이도록 폭을 넓히고 차도 위에 놓인 보도 노드는 인도로 옮김
-   - 횡단보도: 조사된 횡단 지점과 방향에 맞춘 흰 줄무늬, 무표시 횡단과 신호기 구분
-   - 가로수 자리(보도 틀) + 단순 가로수, 차도, 인도 위에 잘못 선 숲 나무는 숨김
-   - NPC 보행: 길 그래프(window.__g.ADJ)에 인도 노드를 더하고 주요 차도 간선은 보행 비용(4번째 값)을 높임.
-              그래서 NPC, 부재중 캐릭터, 길찾기 경로가 인도와 횡단보도로 다닌다(차량용 astar(…,true)는 그대로)
-   - 실사 디테일(2차): 아스팔트 얼룩, 보수 자국, 맨홀, 빗물받이, 균열, 노면 화살표, 버스 정차 지그재그('버스'), 학교 안 과속방지턱(노랑/흰 빗금),
-     주차장(OSM amenity=parking: 아스팔트+주차 칸). 노면 글자, 그림은 아틀라스 한 장(1024×512, 4×2 칸)
-   - 경계석(3차, 2026-12-24): 보도 없는 교내 도로에 높이 13cm 경계석, L형 측구, 빗물받이(?roadedge=0 끔). 마모와 균열은 road-wear.js
-   - 젖은 노면: 비(__g.RAIN)가 오면 저절로 젖고 천천히 마름. Roads.setWet(0~1) 직접, setWet(null) 자동. 품질 '낮음'은 어둡게만, 그 밖엔 거칠기↓+Render.envMap 반사
-   - 메시: 320m 칸별로 재질마다 병합(칸당 3개), 먼 칸 숨김. ?roads=0 끄기, ?roads=nograph 는 그림만(보행 그래프 그대로)
+   차도와 인도, 횡단보도, 도색과 가로수를 만들고 보행망을 연결한다.
+   ?roads=0 끄기 / ?roads=nograph 보행망 유지 / ?roadedge=0 경계석 끄기
+   구현 개요는 project/memory/gwanak-perf.md의 BUG-948 참조.
    API: window.Roads = { ready, stats, isRoad(x,z,majorOnly), isSidewalk(x,z), isCrosswalk(x,z), crossings(), roadAt(x,z),
                          drivingRoute(ax,az,bx,bz), laneOffset(edge|{ax,az,bx,bz}, lane), offsetPath(pts,lane), lift(x,z), treeSpots(), setWet(k|null), wet() } */
 (function(){
@@ -3820,6 +3810,14 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     }
     block(0,0,sub);
   }
+  const rows=[],point=new T.Vector3(),base=gm.geometry.attributes.position,version=base.version;
+  for(let z=0,k=0;z<=GNZ;z++){
+    if(!(z%4))yield;
+    const line=new T.Box3();
+    for(let x=0;x<=GNX;x++)line.expandByPoint(point.fromBufferAttribute(base,k++));
+    if(z)rows[z-1].union(line).expandByScalar(.01);
+    if(z<GNZ)rows.push(line);
+  }
   const tileSpan=32,columns=Math.ceil(GNX/tileSpan),tiles=new Map();
   for(let cz=0;cz<GNZ;cz++)for(let cx=0;cx<GNX;cx++){
     if(!cx){
@@ -3930,11 +3928,11 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     if(pieces.length)pieces[0].add(mesh);
     pieces.push(mesh);
   }
-  if(pieces.length)mountTerrain(pieces,sourceRuns);
+  if(pieces.length)mountTerrain(pieces,sourceRuns,base===gm.geometry.attributes.position&&base.version===version?rows:null);
   SMS.stats.meshVerts=vertices;SMS.stats.meshMs=Math.round(clock()-t2);}
 
 // Keep the picking closures independent of the builder and the base index array.
-function mountTerrain(pieces,sourceRuns){
+function mountTerrain(pieces,sourceRuns,rows){
   const pm=pieces[0],cast=T.Mesh.prototype.raycast;
   // 직접 클릭과 재귀 광선 모두 덮개를 단일 대상으로 취급하고 원래 면 번호를 돌려준다.
   for(let i=1;i<pieces.length;i++)pieces[i].raycast=()=>{};
@@ -3953,7 +3951,32 @@ function mountTerrain(pieces,sourceRuns){
     for(let i=0;i<PCELL.length;i++)if(PCELL[i])gi.fill(0,6*i,6*i+6);
     gm.geometry.index.needsUpdate=true;
     G.scene.add(pm);pm.updateMatrixWorld(true);API.terrain=pm;
-    const originalRay=gm.raycast;gm.raycast=function(rc,hits){originalRay.call(this,rc,hits);const n0=hits.length;pm.raycast(rc,hits);for(let i=n0;i<hits.length;i++)hits[i].object=gm;};
+    const originalRay=rows?pickPlane(gm,rows):gm.raycast;
+    gm.raycast=function(rc,hits){
+      originalRay.call(this,rc,hits);
+      const n0=hits.length;pm.raycast(rc,hits);
+      for(let i=n0;i<hits.length;i++)hits[i].object=gm;
+    };
+  };
+}
+// A click still uses Three's exact triangles, normals, UVs and original face numbers.
+// Restrict only the base plane. Existing shore and sports pickers must run even on a miss.
+function pickPlane(mesh,rows){
+  const cast=mesh.raycast,g=mesh.geometry,p=g.attributes.position,index=g.index;
+  const pv=p.version,iv=index.version,width=6*g.parameters.widthSegments;
+  const ray=new T.Ray(),inv=new T.Matrix4();
+  return function(rc,hits){
+    const r=g.drawRange;
+    if(this.geometry!==g||g.attributes.position!==p||p.version!==pv||g.index!==index||
+       index.version!==iv||index.count!==rows.length*width||r.start||r.count!==Infinity)
+      return cast.call(this,rc,hits);
+    ray.copy(rc.ray).applyMatrix4(inv.copy(this.matrixWorld).invert());
+    let lo=0,hi=rows.length;
+    while(lo<hi&&!ray.intersectsBox(rows[lo]))lo++;
+    while(hi>lo&&!ray.intersectsBox(rows[hi-1]))hi--;
+    r.start=lo*width;r.count=(hi-lo)*width;
+    try{return cast.call(this,rc,hits);}
+    finally{r.start=0;r.count=Infinity;}
   };
 }
 
