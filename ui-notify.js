@@ -194,7 +194,8 @@ addEventListener("keydown",e=>{if(e.key==="Escape"&&centerOpen){close();e.stopIm
 
 /* 옛 알림 받아 오기 */
 function legacy(text,cls,removed){text=String(text||"").trim();if(!text)return;
-  if(cls&&cls.split(" ").includes("t-xp"))return push({type:"reward",title:text,logOnly:true,read:true});
+  if(cls&&cls.split(" ").includes("t-xp")||/^(?:업적 배지:\s*레벨|Achievement badge:\s*Level)\s*\d+$|^(?:스킬 포인트|Skill points) \+\d+ \(K:/i.test(text))
+    return push({type:"reward",title:text,logOnly:true,read:true});
   const [type,pr]=guess(text);
   // 첫 글자가 그림 문자면 아이콘으로
   const m=text.match(/^(\p{Extended_Pictographic}️?)\s*/u);let icon="",title=text;if(m){icon=m[1];title=text.slice(m[0].length);}

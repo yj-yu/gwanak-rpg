@@ -28,7 +28,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+
 const needAt=lv=>T(()=>A.needAt(lv),lv<=10?60+40*lv:lv<=40?460+20*(lv-10):1060+12*(lv-40));
 const need=()=>needAt(T(()=>R.lv,1));
 const off=()=>QUIET||!R||!R.started||R.role==="president"||T(()=>window.Cheat.free,false);
-function note(title,text,icon){if(QUIET)return;try{if(window.Notify&&Notify.push){Notify.push({type:"reward",title,text:text||"",icon:icon||"✨",priority:1,key:"fb:"+title});return;}}catch(_){}T(()=>G.toast(title+(text?", "+text:"")));}
+function note(title,text,icon,logOnly=false){if(QUIET)return;try{if(window.Notify&&Notify.push){Notify.push({type:"reward",title,text:text||"",icon:icon||"✨",priority:1,key:"fb:"+title,logOnly,read:logOnly});return;}}catch(_){}T(()=>G.toast(title+(text?", "+text:"")));}
 
 /* ── 1, 2) 휴식 보너스 ── */
 function addPool(frac,capFrac){const n=need(),cap=n*(capFrac||CFG.POOL_MAX);const before=S.pool;S.pool=Math.min(cap,Math.max(S.pool,0)+n*frac);return Math.round(S.pool-before);}
@@ -48,9 +48,8 @@ function onLevel(lv){if(off())return;const g=nextGoal(lv);const left=g.lv-lv;
   const k=R.role+":"+lv;
   if(lv%CFG.MS_EVERY===0&&!S.ms[k]){S.ms[k]=1;const won=msReward(lv);
     T(()=>{const B=window.Balance;if(B&&B.pass)B.pass(()=>{G.P.pay+=won;});else G.P.pay+=won;});S.got.ms+=won;
-    T(()=>window.__audio&&__audio.play("badge"));
     note(L("🎉 Lv {#} 이정표","🎉 Lv {#} milestone",lv),L("관악페이 +{#}원. {s}","+{#} won GwanakPay. {s}",won.toLocaleString(),txt),"🎉");return;}
-  note(L("🧭 Lv {#} 달성","🧭 Reached Lv {#}",lv),txt,"🧭");}
+  note(L("🧭 Lv {#} 달성","🧭 Reached Lv {#}",lv),txt,"🧭",true);}
 
 /* ── 4) 파티 따라잡기 ── */
 function partyRate(){const NW=window.NetWho;if(!NW||!NW.party)return 0;const pt=T(()=>NW.party(),null);if(!pt||!pt.m||pt.m.length<2)return 0;

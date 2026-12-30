@@ -149,7 +149,13 @@ X.start=role=>{A=window.RPG._;G=window.__g;W.started=true;W.stats={...(BASE[role
 /* 능력치 성장(2026-11-30 밸런스 점검): 전에는 레벨마다 2씩 끝없이 올라 Lv 100이면 주 능력치 100 넘음 → 치명타 확률(운×2%) 100%, 보스 피해(체력×0.6 빼기) 최소치,
    스킬 피해(지능×5) 수백이 되어 숫자가 뜻을 잃었다. Lv 20까지는 그대로, 그 뒤 주 능력치는 2레벨마다, 덤 능력치는 4레벨마다 하나. 이미 오른 값은 그대로 */
 X.levelUp=lv=>{const k=MAIN[A.R.role]||"INT";const main=lv<=20||lv%2===0,extra=lv<=20||lv%4===0;if(main)W.stats[k]++;const o=pk(Object.keys(SN));if(extra)W.stats[o]++;
-  if(main&&extra)G.toast(`능력치 상승: ${SN[k]} +1, ${SN[o]} +1`);else if(main||extra)G.toast(`능력치 상승: ${SN[main?k:o]} +1`);};
+  if(!main&&!extra)return;
+  const msg=main&&extra?`능력치 상승: ${SN[k]} +1, ${SN[o]} +1`:`능력치 상승: ${SN[main?k:o]} +1`;
+  const grid=$("perkGrid");
+  if(grid?.closest?.("#card:not([hidden])")){
+    const line=document.createElement("div");line.className="note";line.textContent=msg;grid.before(line);
+    window.Notify?.push?.({type:"reward",title:msg,read:true,logOnly:true});
+  }else G.toast(msg);};
 X.staRefund=()=>Math.min(0.3,Math.max(0,stat("STA")-3)*0.03);
 X.luck=()=>stat("LUK")*0.015;
 X.ui=btns=>{G=window.__g;A=window.RPG._;buildSpots();W.stats={...BASE[A.R.role]};const b=document.createElement("button");b.type="button";b.id="bagBtn";b.textContent="가방";b.onclick=bagCard;btns.appendChild(b);};

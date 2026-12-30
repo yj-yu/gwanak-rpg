@@ -237,7 +237,7 @@ document.addEventListener("click",e=>{const t=e.target&&e.target.closest&&e.targ
 /* ───────── 레벨업 알림 ───────── */
 L("🌳 스킬 점수 {#}점이 남았어요","🌳 You have {#} skill points");L("스킬트리에서 새 노드를 배우세요","Learn new nodes in the skill tree");
 L("🌟 Lv {#} 궁극 노드가 열렸다","🌟 Lv {#} ultimate nodes unlocked");L("갈래마다 끝에 보라 테두리 노드. 이정표 점수도 받았어요","Purple-bordered nodes at the end of each branch. You also got milestone points");
-function lvNote(lv){const pt=points();const push=(title,text,key)=>{try{if(window.Notify&&Notify.push){Notify.push({type:"reward",title,text,icon:"🌳",priority:2,key:"tree:"+key,action:()=>open()});return;}}catch(_){}G.toast(title);};
+function lvNote(lv){const pt=points();const push=(title,text,key)=>{try{if(window.Notify&&Notify.push){const hint=key==="pts";Notify.push({type:"reward",title,text,icon:"🌳",priority:hint?1:2,read:hint,logOnly:hint,key:"tree:"+key,action:()=>open()});return;}}catch(_){}G.toast(title);};
   if(MILE.some(m=>m[0]===lv))push(`🌟 Lv ${lv} 궁극 노드가 열렸다`,"갈래마다 끝에 보라 테두리 노드. 이정표 점수도 받았어요","ult"+lv);
   else if(pt.left>0&&(pt.left<=3||lv%5===0))push(`🌳 스킬 점수 ${pt.left}점이 남았어요`,"스킬트리에서 새 노드를 배우세요","pts");}
 

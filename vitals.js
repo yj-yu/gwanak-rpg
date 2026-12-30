@@ -7,7 +7,7 @@
      회복: 가만히 쉬기(바깥 초당 0.25, 건물 안 0.5), 평지를 천천히 걷기(0.06), 버들골, 학식, 잠, 아이템. 체력 능력치와 몸 솜씨가 회복을 늘린다(최대 2배).
    - HP: 체력(스태미나 P.st)과 따로. 최대 = 100 + 레벨당 4(레벨 120까지) + 체력 능력치×3(장비, 스킬트리 능력치 노드 포함) + 몸 솜씨 Lv×4.
      자연 회복: 5분에 가득(가만히 2배, 건물 안 1.5배, 버들골 3배, 밥 먹은 직후 2배, 컨디션, 회복 배수).
-     레벨업: 모두 가득 채우고 '+최대 HP n, +최대 기력 n, +최대 MP n' 표시.
+     레벨업: 모두 회복하고 최대치 변화는 알림 센터에 기록한다.
      피해: 몬스터 겨루기의 빨간 원(wild.js), 공동 보스 스킬(boss-skills.js), 카드 전투(rpg-deep, rpg-world, 쓰러지지는 않고 1에서 멈춤),
      탈것 벽 충돌(vehicles.js, 시속 12km 넘을 때), 높은 곳에서 떨어짐(한 프레임에 4.5m 넘게 내려감), 산 위(해발 230m+)에서 기력 0으로 오르기(탈진),
      밤샘 녹초(🥴)면 HP 최대의 절반까지 천천히 줄어듦. 건물 안, 셔틀, 택시, 튜토리얼 중, 깨어난 직후 15초는 피해 없음.
@@ -248,15 +248,14 @@ function clinic(){const P=G.P;norm();const H=hpMax();if(Z.hp>=H-0.5){G.toast("�
   const c=T(()=>Cheat.cost(CLINIC),CLINIC);if(P.pay<T(()=>Cheat.need(CLINIC),CLINIC)){G.toast(`🩺 진료비 ${CLINIC.toLocaleString()}원이 모자라요`);return;}
   P.pay-=c;T(()=>G.skipMinutes(20));heal(H,null,true);restoreMP(mpMax()*0.3,null,true);bump("hp",1);snd("good");
   G.cardOpen("🩺 보건진료소","학생회관 3층",`<p>${E(pk(["간단히 진찰받고 수액 대신 이온음료를 받았다. '푹 자는 게 제일 좋은 약이에요.'","파스 한 장과 '무리하지 마세요' 한마디. 신기하게 다 나은 것 같다.","혈압, 체온 정상. '밥은 드셨어요?' 학식 쿠폰 대신 잔소리를 받았다."]))}</p><p class="note">HP 가득, MP 조금${c?`, 진료비 ${c.toLocaleString()}원`:", 치트 중이라 무료"}.</p>`);G.act("고맙습니다",G.closeCard,true);}
-let lvEl=null;
 function levelFx(Lv){norm();const pm=lastMax||{h:hpMax(),m:mpMax(),s:stBase()};Z.hp=hpMax();Z.mp=mpMax();try{G.P.st=stMax();}catch(_){}bump("hp",1);bump("mp",1);bump("st",1);
   const dH=hpMax()-pm.h,dM=mpMax()-pm.m,dS=stBase()-pm.s;lastMax={h:hpMax(),m:mpMax(),s:stBase()};
   const gain=[dH>0?L("+최대 HP ","+Max HP ")+dH:"",dS>0?L("+최대 기력 ","+Max stamina ")+dS:"",dM>0?L("+최대 MP ","+Max MP ")+dM:""].filter(Boolean).join(", ");
-  if(!lvEl){lvEl=document.createElement("div");lvEl.id="vt-lvup";lvEl.innerHTML='<div class="ray"></div><b>LEVEL UP</b><span></span><small></small>';document.body.appendChild(lvEl);}
-  lvEl.querySelector("span").textContent="Lv "+Lv;lvEl.querySelector("small").textContent=(gain?gain+", ":"")+L("모두 회복","fully restored");
-  if(gain)toast1("lvgain","🎉 Lv "+Lv+": "+gain,1500);
-  lvEl.classList.remove("on");void lvEl.offsetWidth;lvEl.classList.add("on");if(calm())lvEl.classList.add("calm");else lvEl.classList.remove("calm");
-  clearTimeout(levelFx.t);levelFx.t=setTimeout(()=>lvEl.classList.remove("on"),2600);}
+  const text=(gain?gain+", ":"")+L("모두 회복","fully restored");
+  if(window.Notify?.push){
+    const choosing=!!R.queue?.length||!!$("perkGrid")&&!$("card")?.hidden;
+    Notify.push({type:"reward",icon:"⬆️",title:L("레벨 업! Lv","Level up! Lv")+" "+Lv,text,action:"journey",silent:true,logOnly:choosing,read:true});
+  }else toast1("lvgain","🎉 Lv "+Lv+": "+text,1500);}
 
 /* ───────── 화면 ───────── */
 const CSS=`
@@ -285,14 +284,7 @@ const CSS=`
 #vt-faint{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(6,8,12,0);backdrop-filter:blur(0);color:#f3ecd9;opacity:0;transition:opacity 1.2s,background 1.6s,backdrop-filter 1.6s;pointer-events:auto}
 #vt-faint.on{opacity:1;background:rgba(6,8,12,.78);backdrop-filter:blur(6px) grayscale(.7)}
 #vt-faint b{font:700 24px/1.4 var(--display,var(--body,system-ui));text-align:center;padding:0 20px}#vt-faint small{opacity:.7;font-size:13px}
-#vt-faint[hidden],#vt-lvup:not(.on){display:none}
-#vt-lvup{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);z-index:66;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:2px;color:#ffe9a8;text-shadow:0 2px 0 #5a3a00,0 0 18px #ffb300aa}
-#vt-lvup b{font:900 44px/1 var(--display,system-ui);letter-spacing:.08em;animation:vtlv 2.6s ease-out forwards}
-#vt-lvup span{font:800 26px/1.2 var(--body,system-ui);color:#fff;animation:vtlv 2.6s ease-out .1s both}#vt-lvup small{font:600 13px var(--body,system-ui);color:#f3ecd9;animation:vtlv 2.6s ease-out .2s both}
-#vt-lvup .ray{position:absolute;left:50%;top:50%;width:420px;height:420px;margin:-210px 0 0 -210px;border-radius:50%;background:repeating-conic-gradient(#ffd34e44 0 8deg,transparent 8deg 22deg);-webkit-mask:radial-gradient(circle,#000 20%,transparent 68%);mask:radial-gradient(circle,#000 20%,transparent 68%);animation:vtray 2.6s linear forwards;z-index:-1}
-#vt-lvup.calm .ray{display:none}
-@keyframes vtlv{0%{opacity:0;transform:scale(.4)}12%{opacity:1;transform:scale(1.15)}22%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
-@keyframes vtray{0%{opacity:0;transform:rotate(0) scale(.5)}15%{opacity:1}100%{opacity:0;transform:rotate(60deg) scale(1.2)}}
+#vt-faint[hidden]{display:none}
 .vt-mini{display:inline-flex;align-items:center;gap:3px}.vt-mini i{display:inline-block;width:30px;height:6px;border-radius:4px;background:linear-gradient(90deg,var(--c) var(--w),#0d151c var(--w));box-shadow:inset 0 0 0 1px #ffffff1c}
 .vt-sheet .grid2{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.vt-sheet h4{margin:8px 0 3px}.vt-sheet .vt-bar{font-size:12px}.vt-sheet .vt-bar .num{min-width:64px}
 `;

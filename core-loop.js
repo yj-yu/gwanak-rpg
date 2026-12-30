@@ -299,7 +299,7 @@ let W={lv:null,xp:null,pay:null,role:null,t0:0},combo={n:0,t:0},xpAcc=0,payAcc=0
 function watch(){const r=R();if(!r||!G||!started())return;const now=performance.now();
   if(W.role!==r.role||W.lv===null){W={lv:r.lv,xp:r.xp,pay:G.P.pay,role:r.role,t0:now};return;}
   if(now-W.t0>4000){
-    if(r.lv===W.lv+1){banner("⬆️","레벨 업! Lv "+r.lv,T(()=>window.RPG._.ROLES[r.role].name,"")+", 능력이 한 단계 올랐어요");confetti();bump();}
+    if(r.lv===W.lv+1){if(!window.Vitals)banner("⬆️","레벨 업! Lv "+r.lv,T(()=>window.RPG._.ROLES[r.role].name,"")+", 능력이 한 단계 올랐어요");if(!window.Notify?.rewardQuiet)confetti();bump();}
     else if(r.lv===W.lv&&r.xp>W.xp&&r.xp-W.xp<5000){xpAcc+=r.xp-W.xp;bump();}
     const dp=G.P.pay-W.pay;if(dp>=100&&dp<200000){payAcc+=dp;bump();}
   }
