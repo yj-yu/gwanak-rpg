@@ -47,9 +47,7 @@ function uploadCanvas(c){
   if(!refs.size)canvasPacks.delete(c);
 }
 const sz=(v,l)=>Math.max(1,v>>l),isMain=g=>g.canvas&&g.canvas.id==="c";
-// A lookup in the GL driver can wait for all drawing ahead of us.
-// Track uploads and retirements for the background scan. Check the real
-// buffer immediately before releasing a CPU array, also after a DB write.
+// Avoid GL stalls on scans. Recheck before releasing CPU data, even after DB writes.
 let resident=new WeakSet();
 const uploaded=v=>{const b=bufOf.get(v);return b&&resident.has(b)?b:null;};
 if(on("tex")||on("canvas")||on("geo")){
@@ -358,7 +356,9 @@ function look(r){
   const a=alloc.get(tex);r.tex=tex;if(!a){r.done=true;return;}
   const color=a.f===0x8C43||t.userData.pack===true||t.source.data instanceof HTMLCanvasElement||t.source.data instanceof HTMLImageElement||a.t===0x8C1A&&a.f===0x8058&&t.userData.pack!==false;
   if(on("tex")&&packOK&&!a.fixed&&!r.busy&&color&&linear(t)&&t.userData.pack!==false&&!TexPack.packed.has(tex)){
-    if(packing>=(fast?12:4))return;packing++;r.wait=true;const v=t.version,S=t.source,sv=S.version;packBy.set(S,r);
+    // Three clones can share the same GPU texture.
+    if(packing>=(fast?12:4)||packing&&TexPack.jobs.some(j=>j.tex===tex))return;
+    packing++;r.wait=true;const v=t.version,S=t.source,sv=S.version;packBy.set(S,r);
     TexPack.pack({tex,target:a.t,w:a.w,h:a.h,layers:a.d,levels:a.n,srgb:a.f===0x8C43,alive:()=>{const q=r.t.deref();return q&&q.version===v&&S.version===sv&&R.properties.get(q).__webglTexture===tex;}}).then(n=>{packing--;r.wait=false;if(n){r.done=true;rememberPack(S.data,tex,a);if(on("canvas"))letGo(r,t,tex,a);}else r.at=now();});return;}
   r.done=true;if(on("canvas")&&window.TexPack&&!r.busy)letGo(r,t,tex,a);
 }
