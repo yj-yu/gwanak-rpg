@@ -52,6 +52,11 @@ function* along(b,off,step,o={}){const D=doorOf(b),h=hash(b.c[0],b.c[1],17),E=b.
 const deg=a=>round(((a%(2*PI))+2*PI)%(2*PI)*180/PI*10)/10,r2=v=>round(v*100)/100;
 const P=window.YardPlan={probes:0,blind:0,items:[],log:{},fix:{}};
 const FOOT={bench:[.95,.32],ring:[1.15,1.15],board:[1.35,.3],bigBoard:[1.3,.5],sign:[.75,.15],map:[1.4,.4],aframe:[.35,.35],bin:[.25,.25],sort:[.8,.3],wheel:[.95,.35],ash:[.2,.2],vend:[.55,.45],lockers:[1.8,.4],book:[.45,.35],post:[.3,.25],canopy:[1.6,1.1],box:[.62,.32],outlet:[.14,.14],valve:[.2,.2],tap:[.25,.25],fountain:[.35,.3],plinth:[.6,.5],flagpole:[.55,.55],table:[1.25,1.25],picnic:[.95,.85],pergola:[2.35,1.6],pavilion:[2.4,2.4],planter:[.42,.36],stake:[.7,.7],hoops:[1.6,.95],bikes:[.9,.95],leaning:[1.6,.32],kicks:[.6,.6],motos:[.95,1],gate:[.25,.25],banner:[.7,.15],smoke:[1.75,1.3],atm:[.8,.75]};
+// 벽에 기댄 자전거는 1.9m 간격이다. 양 끝에 앞바퀴와 위치 흔들림까지 남긴다.
+function leaningSpace(n){
+  const r=(n-1)*.95+1.05;
+  return {foot:[r,.3],r};
+}
 /* 빈 땅인지: 차도, 건물, 계단, 물(KitYard.bad), 주차장, 보행로 가운데, 문 앞 통로, 좁은 인도 한가운데 */
 const LOTS=(G.D.a||[]).filter(a=>/^parking/.test(a.t)&&a.p?.length>2).map(a=>a.p);let DOORS=null;
 function open(x,z,r,c){
@@ -117,7 +122,9 @@ async function buildings(list){
     // 벽을 따라: 분리수거함, 자전거, 오토바이, 흡연 자리, 통신함, 음식물 수거함, 택배함
     const wall=(k,off,step,o,c,w={})=>{const p0=P.probes;for(const [x,z,a] of along(b,off,step,w))if(P.probes-p0>12)return null;else if(add(k,x,z,k==="hoops"?a+PI:a,typeof o==="function"?o(x,z):o,c))return [x,z,a];return null;};
     if(study||dorm||lib||su||food)if(h(12)<.75)wall("sort",.55,2.5,{n:busy||dorm?4:3},{foot:[busy||dorm?1.05:.8,.32]},{near:9,far:60});
-    if(study||dorm||lib||su){const m=dorm?2:busy?2:h(13)<.55?1:0;for(let i=0;i<m;i++)wall("hoops",2.1,3.4,{n:h(14+i)<.5?4:5,fill:r2(.4+h(16+i)*.4)},{foot:[h(14+i)<.5?1.6:2,.95]},{near:7+i*9,far:70});if(h(18)<.45)wall("leaning",.42,2.6,{n:1+floor(h(19)*3)},{foot:[1.6,.3]},{near:6,far:60});}
+    if(study||dorm||lib||su){const m=dorm?2:busy?2:h(13)<.55?1:0;for(let i=0;i<m;i++)wall("hoops",2.1,3.4,{n:h(14+i)<.5?4:5,fill:r2(.4+h(16+i)*.4)},{foot:[h(14+i)<.5?1.6:2,.95]},{near:7+i*9,far:70});
+      if(h(18)<.45){const n=1+floor(h(19)*3);wall("leaning",.42,2.6,{n},leaningSpace(n),{near:6,far:60});}
+    }
     if(dorm||food||study&&h(20)<.35)wall("motos",1.9,3,{n:dorm?3:1+floor(h(21)*2.6)},{foot:[dorm?1.5:1.1,1]},{near:8,far:60});
     if((study||dorm)&&h(22)<.6){const q=wall("ash",.6,3.1,null,null,{near:11,far:70});if(q){const [x,z,a]=q;for(const s of [1.35,-1.35])if(add("bench",x+cos(a)*s,z-sin(a)*s,a,{k:"flat"}))break;}}
     if(dorm)wall("lockers",.42,2.6,{n:7},{foot:[1.8,.4]},{near:4.5,far:45});
