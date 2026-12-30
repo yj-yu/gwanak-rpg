@@ -881,13 +881,17 @@ function* roofGrid(b,F){let best=0,ang=0;for(let i=0,j=b.p.length-1;i<b.p.length
     if(q[2]<low&&q[5]<low&&q[8]<low||q[2]>high||q[5]>high||q[8]>high)return;const a=Math.max(0,Math.ceil(Math.min(q[0],q[3],q[6]))),d=Math.min(nu-1,Math.floor(Math.max(q[0],q[3],q[6]))),f=Math.max(0,Math.ceil(Math.min(q[1],q[4],q[7]))),g=Math.min(nv-1,Math.floor(Math.max(q[1],q[4],q[7])));if(a>d||f>g)return;
     const ux=q[3]-q[0],uz=q[4]-q[1],vx=q[6]-q[0],vz=q[7]-q[1],D=ux*vz-uz*vx;if(Math.abs(D)<1e-6)return;
     for(let j=f;j<=g;j++)for(let i=a;i<=d;i++){const px=i-q[0],pz=j-q[1],m=(px*vz-pz*vx)/D,n=(ux*pz-uz*px)/D;if(m<-1e-6||n<-1e-6||m+n>1.000001)continue;const y=q[2]+(q[5]-q[2])*m+(q[8]-q[2])*n,k=j*nu+i;if(y>H[k])H[k]=y;}}
+  const sample=window.MemDiet?.readAttr||(a=>a);
   let n=0;const st=G.scene.children.slice();
   while(st.length){const o=st.pop();if(++n%150===0)yield;if(!o.visible||o===root||o.isSprite||o.isPoints||o.isLine||o.isLight||o===G.P.obj||o===G.skyDome||/^(roads|forest|regional|street|parked|campus-unpaved|trails)/.test(o.name)||o.userData.gwGrass||o.userData.gwImp||o.userData.gwAO)continue;for(const k of o.children)st.push(k);
     const M=o.material;if(!o.isMesh||!o.geometry?.attributes.position||/^woodland-/.test(M?.name||"")||(Array.isArray(M)?M.every(m=>m?.visible===false):M?.visible===false))continue;/* 전용 모듈이 숨겨 둔 옛 상자(material.visible=false)는 지붕이 아니다 */const g=o.geometry,A=g.attributes.position,ix=g.index,cntT=Math.min(ix?ix.count:A.count,g.drawRange.count);
     if(!g.boundingSphere)g.computeBoundingSphere();if(!g.boundingSphere||!(g.boundingSphere.radius>0))continue;
-    if(o.isInstancedMesh){if(cntT>1200)continue;for(let i=0;i<o.count;i++){o.getMatrixAt(i,im);im.premultiply(o.matrixWorld);const e=im.elements;if(Math.hypot(e[12]-cx,e[14]-cz)>rad+4||(!e[0]&&!e[5]))continue;for(let t=0;t<cntT;t+=3)tri(A,ix,t,e);if(i%200===199)yield;}continue;}
+    if(!cntT)continue;
+    if(o.isInstancedMesh){if(cntT>1200)continue;let pos,index;for(let i=0;i<o.count;i++){o.getMatrixAt(i,im);im.premultiply(o.matrixWorld);const e=im.elements;if(Math.hypot(e[12]-cx,e[14]-cz)>rad+4||(!e[0]&&!e[5]))continue;if(!pos){pos=sample(A);index=sample(ix);}for(let t=0;t<cntT;t+=3)tri(pos,index,t,e);if(i%200===199)yield;}continue;}
     bs.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);if(Math.hypot(bs.center.x-cx,bs.center.z-cz)>bs.radius+rad||bs.center.y+bs.radius<low)continue;
-    if(o===G.ground||cntT>3e6)continue;for(let t=0;t<cntT;t+=3){tri(A,ix,t,o.matrixWorld.elements);if(t%6144===6141)yield;}}
+    if(o===G.ground||cntT>3e6)continue;
+    const pos=sample(A),index=sample(ix);
+    for(let t=0;t<cntT;t+=3){tri(pos,index,t,o.matrixWorld.elements);if(t%6144===6141)yield;}}
   // 넓은 면부터 2cm 칸으로 찾는다. 10cm 넘게 다른 단은 따로 잡고, 면 높이는 가장 많은 칸의 평균이라 뜨거나 묻히지 않는다
   const bins=new Map();let ok=0;for(let k=0;k<H.length;k++)if(mask[k]&&H[k]>low){ok++;const y=Math.round(H[k]*50),q=bins.get(y);if(q){q[0]++;q[1]+=H[k];}else bins.set(y,[1,H[k]]);}
   yield;if(ok<nm*.5)return null;const levels=[];while(levels.length<12){let best=0,at=0;for(const y of bins.keys()){let t=0;for(let q=-2;q<=2;q++)t+=bins.get(y+q)?.[0]||0;if(t>best){best=t;at=y;}}

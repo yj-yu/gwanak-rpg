@@ -646,6 +646,13 @@ API.batchView=a=>{
   }
   return v;
 };
+// Read-only for one mesh scan. Keep normalized, half and interleaved accessors.
+API.readAttr=a=>{
+  const data=a?.data||a;
+  if(!LEAN||!slim.get(data)?.packed)return a;
+  const temp=Object.create(data,{array:{value:API.batchView(data)}});
+  return data===a?temp:Object.create(a,{data:{value:temp}});
+};
 API.slim=a=>slim.has(a);
 /* 아직 올라가지 않은 고정 모양의 형식을 줄인다: 법선 실수 → 8비트, 색 실수 → 반정밀도, 6만 점 아래 인덱스 → 16비트. 여러 모듈이 이미 쓰는 형식이다.
    같은 속성 물체를 그대로 두고 속만 바꾸므로 쥐고 있던 쪽도 getX, setXYZ 로 그대로 쓴다 */
