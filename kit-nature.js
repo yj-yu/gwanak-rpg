@@ -66,8 +66,27 @@ function hedgeLook(sp,s,t,u,h){const S=SP[sp]||SP.euonymus;if(S.bare&&s===3)retu
 
 /* ───────── 바위: 크기(긴 쪽 m)에 맞는 스캔 ───────── */
 const ROCKS=[["rock-broad",3.06],["rock-dome",2.5],["rock-long",2.52],["rock-block",1.81],["rock-moss-b",1.76],["rock-moss-a",1.68],["rock-moss-c",1.56],["rock-wedge",1.36],["rock-egg",1.21],["land-b",.87],["land-a",.82],["land-c",.78],["stream-a",.55],["stream-b",.49],["stream-c",.30],["stone-a",.22],["stone-b",.19]];
-const RSET={any:/^(rock-(?!moss)|land|stone|stream-c)/,forest:/^(rock|land|stone|stream-c)/,stream:/^(stream|stone|rock-(egg|moss)|land-[ac])/};
-function rockFor(size,kind,t){const re=RSET[kind]||RSET.any;let c=ROCKS.filter(r=>re.test(r[0])&&size/r[1]>.6&&size/r[1]<1.5);if(!c.length)c=[ROCKS.filter(r=>re.test(r[0])).reduce((a,b)=>Math.abs(Math.log(size/a[1]))<Math.abs(Math.log(size/b[1]))?a:b)];const r=pick(c,t);return [r[0],size/r[1]];}
+// Widths are not sorted. Keep the authoring order for the seeded pick.
+const rocks=re=>ROCKS.filter(([id])=>re.test(id));
+const RSET={any:rocks(/^(rock-(?!moss)|land|stone|stream-c)/),forest:rocks(/^(rock|land|stone|stream-c)/),stream:rocks(/^(stream|stone|rock-(egg|moss)|land-[ac])/)};
+// Only the selected constant row escapes this synchronous search.
+const candidates=new Array(ROCKS.length);
+function rockFor(size,kind,t){
+  const a=RSET[kind]||RSET.any;
+  let n=0;
+  for(let i=0;i<a.length;i++){
+    const scale=size/a[i][1];
+    if(scale>.6&&scale<1.5)candidates[n++]=a[i];
+  }
+  if(n)return candidates[Math.min(n-1,Math.floor(t*n))];
+  // No match at either extreme or in a gap. Keep the last entry on a tie.
+  let best=a[0],error=Math.abs(Math.log(size/best[1]));
+  for(let i=1;i<a.length;i++){
+    const e=Math.abs(Math.log(size/a[i][1]));
+    if(!(error<e)){best=a[i];error=e;}
+  }
+  return best;
+}
 
 /* ───────── 묶음: 심은 것을 기억해 계절마다 다시 칠하고, 통째로 지우거나 숨긴다 ───────── */
 // Reserve the batch slot when creating seasonal records. The first paint fills it in place.
@@ -83,7 +102,7 @@ class Group{
   // 생울타리 한 마디: 길이 len, 높이 h, 폭 w. 가운데 자리와 방향, pitch 는 비탈 기울기
   hedge(sp,x,y,z,yaw,len,h,w,o={}){if(this.cut&8&&Survey.cut(8,x,z))return;if(sp==="euonymus"&&h32(Math.floor(x/120),Math.floor(z/120),51)%5<2)sp="privet";/* 사철나무 울타리 다섯에 둘은 겨울에 잎 지는 쥐똥나무로(추정) */const t=o.t??at(x,z,1),u=at(z,x,2);const turn=u*97%1<.5;this.items.push({sp,x,y,z,len,h,w,yaw:yaw+(turn?Math.PI:0),t,u,pitch:(turn?-1:1)*(o.pitch||0),far:o.far,k:null});this.paint(this.items.length-1);}
   put(fam,id,x,y,z,o){return (fam==="green"?this.g:this.n).put(id,x,y,z,o);}
-  rock(x,y,z,size,o={}){if(this.cut&64&&Survey.cut(64,x,z))return;const t=at(x,z,5),[id,s]=rockFor(size,o.kind,t),f=o.flat||1;this.n.put(id,x,y,z,{yaw:o.yaw??t*6.283,s:[s,s*f,s],age:o.age??.25+.5*at(z,x,6),tilt:o.tilt,far:(o.far||Math.min(600,Math.max(70,size*230)))*FK});}
+  rock(x,y,z,size,o={}){if(this.cut&64&&Survey.cut(64,x,z))return;const t=at(x,z,5),[id,width]=rockFor(size,o.kind,t),s=size/width,f=o.flat||1;this.n.put(id,x,y,z,{yaw:o.yaw??t*6.283,s:[s,s*f,s],age:o.age??.25+.5*at(z,x,6),tilt:o.tilt,far:(o.far||Math.min(600,Math.max(70,size*230)))*FK});}
   paint(i){const p=this.items[i],{id,c}=p.b?look(p.sp,season,p.t,p.u):hedgeLook(p.sp,season,p.t,p.u,p.h);
     // Store metres, then apply the current tier even to plants placed before a quality change.
     const far=(p.far||Q.shrub)*FK;
@@ -289,7 +308,7 @@ function small(c,x,z,r,nearRoad){
     if(fernly&&m<.46&&(season<3||m<.14)){id="fern";o.s=.55+.7*r();o.c=leafC(FERN,r(),r());o.tilt=slope(x,z,.35);}
     else if(m<lit){id="leaf-pile";const k=rim?.45:.6;o.s=[k+.7*r(),.7+.7*r(),k+.7*r()];o.c=leafC(LEAFY,r(),r());o.tilt=slope(x,z,1);}
     else if(m<lit+.12){id="twigs";fam="nature";o.s=.6+.6*r();o.tilt=slope(x,z,1);far*=.62;}
-    else if(m<lit+.22){if(R.nearAsphalt?.(x,z))return;const s=.12+.26*r()**2,[k,g]=rockFor(s,"forest",r());c.put("nature",k,x,gy(x,z)-s*.10,z,{yaw,s:g,far,age:.5});return;}
+    else if(m<lit+.22){if(R.nearAsphalt?.(x,z))return;const s=.12+.26*r()**2,[k,width]=rockFor(s,"forest",r());c.put("nature",k,x,gy(x,z)-s*.10,z,{yaw,s:s/width,far,age:.5});return;}
     else if(m<lit+.25){id="pebbles";fam="nature";o.s=.6+.6*r();o.tilt=slope(x,z,1);far*=.7;}
     else if(m<lit+.28){id=r()<.5?"branch-a":"branch-b";fam="nature";o.s=.6+.5*r();o.tilt=slope(x,z,1);far*=.8;}
     else if(m<lit+(rim?.44:.36)){id=rim&&r()<.5?(r()<.5?"turf-a":"turf-b"):"meadow";o.s=id==="meadow"?[.75,.45+.55*r(),.75]:.8+.5*r();o.c=lawnC(r);}

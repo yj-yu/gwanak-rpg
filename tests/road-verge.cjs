@@ -8,7 +8,7 @@ const small=Function("R","zone",`
 const Q={small:25},FK=1,season=2,GREENS=[[],[],[]],G={buildingAt:()=>false};
 const wall=()=>2,vn=()=>0,pick=()=>0,tint=()=>0,slope=()=>0,
 gy=()=>2,lift=()=>0,rockFor=()=>["rock",1];
-${nature.slice(nature.indexOf("function small("),nature.indexOf("function* feet("))}
+${nature.slice(nature.indexOf("const lawnC="),nature.indexOf("function* feet("))}
 return small`);
 function scatter(zt,roll,road){
   const ids=[],run=small({nearAsphalt:road},()=>zt);
