@@ -12,7 +12,7 @@ const fs=require("node:fs"),assert=require("node:assert/strict"),{chromium}=requ
       const run=async lean=>{
         const gl=document.createElement("canvas").getContext("webgl2");
         if(!gl)throw Error("missing WebGL2");
-        const env={__lean:lean,WebGL2RenderingContext},frames=new Set(),images=new Map();
+        const env={__lean:lean,WebGL2RenderingContext,document:new EventTarget()},frames=new Set(),images=new Map();
         const capture=(k,observe)=>{
           const method=gl[k];
           gl[k]=function(...a){const r=method.apply(this,a);observe(r,...a);return r;};
@@ -31,7 +31,12 @@ const fs=require("node:fs"),assert=require("node:assert/strict"),{chromium}=requ
         for(let i=0;!p.ready();i++){if(i>=300)throw Error("compile");await frame();}
         const test=await p.selftest(async()=>{p.step(16384);await frame();});
         if(!test.ok)throw Error("selftest "+JSON.stringify(test));
-        const cases=[];
+        const cases=[],suspended=[];
+        const hide=hidden=>{
+          env.document.hidden=hidden;
+          env.document.dispatchEvent(new Event("visibilitychange"));
+          suspended.push([images.size,frames.size,p.jobs.length]);
+        };
         const sample=async(w,h)=>{
           const t=gl.createTexture(),pixels=new Uint8Array(w*h*4);
           for(let i=0;i<pixels.length;i++)pixels[i]=(i&3)===3?255:(i*67+(i>>5))&255;
@@ -41,7 +46,10 @@ const fs=require("node:fs"),assert=require("node:assert/strict"),{chromium}=requ
           const job=p.pack({tex:t,w,h});draws=0;
           for(let i=0;p.jobs.length;i++){
             if(i>400)throw Error("queue");
-            p.step(16384);await frame();
+            p.step(w===256?4096:16384);
+            // Suspend between two slices. Earlier rows are in the job buffer.
+            if(i===0&&w===256&&h===1024){hide(false);hide(true);hide(false);}
+            await frame();
           }
           const bytes=await job,calls=draws,data=p.read(t,w,h,false);
           let hash=0;
@@ -53,7 +61,8 @@ const fs=require("node:fs"),assert=require("node:assert/strict"),{chromium}=requ
         clock=7000;cleanup();
         const idle=[images.size,frames.size];
         await sample(96,96);
-        return {kind:p.kind,cases,idle};
+        hide(true);hide(true);
+        return {kind:p.kind,cases,idle,suspended};
       };
       const a=await run(false);if(!a)return null;
       return [a,await run(true)];
@@ -74,6 +83,9 @@ const fs=require("node:fs"),assert=require("node:assert/strict"),{chromium}=requ
       if(i<=2)assert(w*h*16<=1048576,"phone scratch");
     }
     assert.deepEqual(a.idle,[0,0]);assert.deepEqual(d.idle,[0,0]);
-    console.log("PASS compressed pixels, idle release and reuse");
+    assert(d.cases[2].calls>=4,"resume while rows are still pending");
+    assert.deepEqual(a.suspended,[[1,1,1],[1,1,1],[1,1,1],[1,1,0],[1,1,0]]);
+    assert.deepEqual(d.suspended,[[1,1,1],[0,0,1],[0,0,1],[0,0,0],[0,0,0]]);
+    console.log("PASS compressed pixels, idle and hidden release, resume mid-texture");
   }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

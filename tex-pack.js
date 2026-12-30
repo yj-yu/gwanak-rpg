@@ -151,8 +151,7 @@ P.step=(budget,cancelled)=>{
   }
   return did;
 };
-// Each RGBA32UI pixel holds one 4 x 4 block. On phones start at
-// 512 x 512 source pixels and keep the largest job until the idle trim.
+// One RGBA32UI pixel per 4 x 4 block. Start small on phones.
 function releaseRT(){
   gl.deleteFramebuffer(fb);gl.deleteTexture(rt);
   fb=rt=null;
@@ -170,7 +169,11 @@ function canvasRT(J){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
 }
-let used=0;setInterval(()=>{if(rt&&gl&&!P.jobs.length&&performance.now()-used>6000&&!gl.isContextLost())releaseRT();},3000);
+// Each job keeps its rows in a separate pixel buffer.
+let used=0;
+function trim(){if(rt&&!gl.isContextLost())releaseRT();}
+if(window.__lean)window.document?.addEventListener?.("visibilitychange",()=>{if(window.document.hidden)trim();});
+setInterval(()=>{if(rt&&!P.jobs.length&&performance.now()-used>6000)trim();},3000);
 function draw(J,budget){const t0=performance.now();used=t0;canvasRT(J);
 
   if(!J.pbo)begin(J);
