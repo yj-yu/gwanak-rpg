@@ -212,8 +212,39 @@ API.tools=(c,r,pre,low)=>{
   c.baked=!!pre?.light;};
 
 /* 방을 다 만든 뒤: 부품을 장면에 걸고, 구운 빛이 있으면 모든 재질에 입히고 실시간 등을 치운다. 없으면 어림 등을 단다 */
+// Room buffers are private, but their source arrays are shared with the
+// next visit. Trim only the unused tail so all index offsets stay valid.
+function fitRoomBuffers(f){
+  const ids=new Set(f.part.subarray(0,f.n)),g=f.geo;
+  let nv=0,ni=0;
+  for(const k of ids)for(const [i,n,v,count,glass] of f.parts[k].lods){
+    nv=Math.max(nv,v+count);
+    ni=Math.max(ni,i+n+(glass||0));
+  }
+  const a=g.attributes;
+  if(!nv||!ni||nv>a.aP.count||ni>g.index.count)return;
+  const full=[];
+  function limit(attr,count){
+    if(count>=attr.count)return;
+    full.push([attr,attr.array,attr.count]);
+    attr.array=attr.array.subarray(0,count*attr.itemSize);
+    attr.count=count;
+  }
+  // position and normal are aliases of aP and aN.
+  for(const attr of [a.aP,a.aN,a.aC,a.aT])limit(attr,nv);
+  limit(g.index,ni);
+  if(!full.length)return;
+  const next=f.needPart;
+  f.needPart=k=>{
+    if(ids.has(k))return;
+    // Three cannot resize uploaded buffers in place.
+    g.dispose();
+    for(const [attr,array,count] of full){attr.array=array;attr.count=count;}
+    f.needPart=next;next?.(k);
+  };
+}
 API.finish=(r,def,low)=>{
-  const T=window.THREE,K=r.look;if(!K)return;const pre=K.pre,L=pre?.light;pre?.stage?.mount();r.stage=pre?.stage||null;r.light=L;
+  const T=window.THREE,K=r.look;if(!K)return;const pre=K.pre,L=pre?.light;pre?.stage?.mount(fitRoomBuffers);r.stage=pre?.stage||null;r.light=L;
   r.ready=Promise.all([...K.surfs].map(n=>texs.get(n).ready));
   if(L){
     const still=!def.live,off=[];
