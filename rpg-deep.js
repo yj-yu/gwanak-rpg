@@ -197,7 +197,7 @@ function apply(o,opt){opt=opt||{};if(!G)G=window.__g;if(window.Yeongeon?.active)
     P:{x:c.pos.x,z:c.pos.z,st:c.st,gpa:c.gpa,rep:c.rep,pay:c.money,major:c.major,tt:c.timetable},W:{stats:c.stats,bag:inv.bag,eq:inv.equipped,boss:p.bosses},
     S:{done:(p.story||{}).done||[],titles:c.titles,title:c.title,found:(p.story||{}).shinyFound||0,story:(p.story||{}).active,step:(p.story||{}).step},M:{...(p.more||{}),titles:c.achievements||[]}};
   if(opt.keepTime)v1.t=G.t;
-  X._more.restore(v1);
+  X._more.restore(v1,opt.fromSlot);
   D.skills={...(c.skills||{})};D.sp=c.sp||0;D.spGot=c.spGot??Math.max(0,(c.level||1)-1);D.mat={...(inv.materials||{})};D.dungeonDay=p.dungeonDay??-1;D.battles=p.battles||0;D.wins=p.wins||0;
   for(const q of D.party){const n=npcById(q.id);if(n)n.follow=false;}D.party=(o.party||[]).filter(q=>{const n=npcById(q.id);return n&&n.name===q.name;});for(const q of D.party)npcById(q.id).follow=true;
   if(p.badges)P.badges=new Set(p.badges);if(p.dex){P.dexB=new Set(p.dex.buildings);P.dexF=new Set(p.dex.foods);P.dexC=new Set(p.dex.cats);}
@@ -215,7 +215,7 @@ function v1toV2(j){// rpg-more.js의 옛 자동 저장(gwanak.rpg.v1)을 v2로
    character:{role:j.role,level:j.lv,xp:j.xp,title:j.S&&j.S.title,titles:(j.S&&j.S.titles)||[],achievements:(j.M&&j.M.titles)||[],perks:j.perks||[],stats:j.W.stats,skills:{},sp:Math.max(0,j.lv-1),st:j.P.st,gpa:j.P.gpa,rep:j.P.rep,money:j.P.pay,major:j.P.major,dept:j.dept,club:j.club,pos:{x:j.P.x,z:j.P.z},timetable:j.P.tt,lab:j.lab,office:j.office},
    inventory:{bag:j.W.bag,equipped:j.W.eq,materials:{}},progress:{counters:j.cnt,roleStats:j.s,stamps:j.stamps,climb:j.climb,events:j.evDone,bosses:j.W.boss,story:{done:j.S.done,active:j.S.story,step:j.S.step,shinyFound:j.S.found},more:j.M},party:[]};}
 function load(slot){let j=read(slot);if(!j&&slot==="auto"){try{const o=JSON.parse(localStorage.getItem("gwanak.rpg.v1")||"null");if(o&&o.v===1)j=v1toV2(o);}catch(_){}}if(!j){G.toast("빈 슬롯이에요");return false;}
-  const ok=window.RPGSave.apply(j);if(ok){G.closeCard();G.toast(`불러왔어요: ${j.character.roleName||j.character.role} Lv ${j.character.level}`);}return ok;}
+  const ok=window.RPGSave.apply(j,{fromSlot:true});if(ok){const c=j.character;G.closeCard();G.toast(`불러왔어요: ${c.roleName||A.ROLES[c.role]?.name||c.role} Lv ${c.level}`);}return ok;}
 function list(){return SLOTS.map(s=>{let j=read(s);if(!j&&s==="auto"){try{const o=JSON.parse(localStorage.getItem("gwanak.rpg.v1")||"null");if(o&&o.v===1)j=v1toV2(o);}catch(_){}}
   return {slot:s,empty:!j,role:j&&j.character.role,roleName:j&&(j.character.roleName||(A.ROLES[j.character.role]||{}).name),level:j&&j.character.level,title:j&&j.character.title,day:j&&j.game.day+1,savedAt:j&&j.savedAt};});}
 function del(slot){try{localStorage.removeItem(KEY(slot));return true;}catch(_){return false;}}

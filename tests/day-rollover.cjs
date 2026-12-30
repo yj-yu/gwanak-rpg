@@ -28,7 +28,7 @@ function campus(){
     part("function newDayClasses(){","function ttHTML("),
     part("function sleep(wake,","/* ───────── 시뮬레이션"),
     part("function simStep(","function clearBubble("),part("function onMinute(","function autoPost("),
-    part("function restore(j)","/* ─",more),
+    part("function restore(","/* ─",more),
     "const G={P,npcs,COURSES,dayIdx,wday,toast,closeCard:noop,markSide:noop,simStep,sleep,restore,newDayClasses,mkSched,"+part("get t(){return tmin}",",simStep,enterBuilding")+"};",
     "npcs[0].sched=mkSched('fresh',npcs[0]);newDayClasses();return G;"
   ].join("\n");

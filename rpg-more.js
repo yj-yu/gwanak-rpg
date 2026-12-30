@@ -134,7 +134,7 @@ function snapshot(){const P=G.P;try{localStorage.setItem(SAVE,JSON.stringify({v:
   W:{stats:W.stats,bag:W.bag,eq:W.eq,boss:[...W.boss]},S:{done:[...S.done],titles:S.titles,title:S.title,found:S.found,story:S.story,step:S.step},
   M:{coop:M.coop,brk:M.brk,quizOk:M.quizOk,histOk:M.histOk,ojak:M.ojak,titles:[...M.titles],pax:M.pax,stopsServed:M.stopsServed,missed:M.missed,laps:M.laps,snack:M.snack,nap:M.nap,turf:[...M.turf],photo:M.photo}}));M.lastSave=Date.now();}catch(_){}}
 function loadSave(){try{const j=JSON.parse(localStorage.getItem(SAVE)||"null");return j&&j.v===1?j:null;}catch(_){return null;}}
-function restore(j){if(!G)G=window.__g;const P=G.P;const opt={dept:j.dept};
+function restore(j,silent=false){if(!G)G=window.__g;const P=G.P;const opt={dept:j.dept};
   if(j.role==="cat")opt.resumeAt=j.P;
   A.startRole(j.role,opt);G.closeCard();
   Object.assign(R,{lv:j.lv,xp:j.xp,club:j.club,climb:j.climb||0});R.perks=new Set(j.perks);R.s=j.s||{};Object.assign(R.cnt,j.cnt||{});R.stamps=new Set(j.stamps||[]);R.evDone=new Set(j.evDone||[]);
@@ -146,7 +146,7 @@ function restore(j){if(!G)G=window.__g;const P=G.P;const opt={dept:j.dept};
   const m=j.M||{};Object.assign(M,m);M.titles=new Set(m.titles||[]);M.turf=new Set(m.turf||[]);
   // 시간: 저장한 날 아침으로 (밤사이 일은 건너뛴다)
   const d=Math.floor(j.t/1440);G.t=Math.max(G.t,d*1440+Math.max(8*60,Math.floor(j.t%1440)));G.simStep(0.01,true);R.day=G.dayIdx();
-  G.newDayClasses();setTitle(j.S.title);G.markSide();A.renderUI();G.toast(`이어하기: ${A.ROLES[j.role].name} Lv ${j.lv}`);}
+  G.newDayClasses();setTitle(j.S.title);G.markSide();A.renderUI();if(!silent)G.toast(`이어하기: ${A.ROLES[j.role].name} Lv ${j.lv}`);}
 
 /* ───────── RPGX에 덧붙이기 ───────── */
 function boot(){X=window.RPGX;if(!X||!X._story||!window.RPG||!window.RPG._){setTimeout(boot,50);return;}
