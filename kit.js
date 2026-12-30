@@ -698,12 +698,15 @@ const batch=f=>{
       // Keep the existing cell until the new transform has been written.
       f.write(j,k,x,y,z,o);
       if(c){
-        const q=c.ids.indexOf(j);
+        const a=c.ids,s=f.slot;
+        const q=s&&a[s[j]]===j?s[j]:a.indexOf(j);
+        // Keep draw order without allocating an array for the removed ID.
         if(q>=0){
-          c.ids.splice(q,1);
-          if(f.slot)for(let u=q;u<c.ids.length;u++)f.slot[c.ids[u]]=u;
+          if(s)for(let u=q+1;u<a.length;u++){a[u-1]=a[u];s[a[u]]=u-1;}
+          else for(let u=q+1;u<a.length;u++)a[u-1]=a[u];
+          a.pop();
         }
-        if(!c.ids.length)f.cells.delete(c.key);
+        if(!a.length)f.cells.delete(c.key);
       }
       f.cell(j);f.stamp++;
     }};

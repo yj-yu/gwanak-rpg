@@ -27,6 +27,13 @@ async function main(){
   }
   const cell=f.cells.get(0);
   assert.equal(cell.ids.length,n);
+  // Track allocations and searches on the real cell while changing a pose.
+  let movedCopies=0,lookups=0;
+  cell.ids.splice=function(...args){
+    const removed=Array.prototype.splice.apply(this,args);
+    movedCopies+=removed.length;return removed;
+  };
+  cell.ids.indexOf=function(j){lookups++;return Array.prototype.indexOf.call(this,j);};
   // Hide, move to a different cell, and move back before unloading.
   groups[1].hide(10);groups[1].set(10,-40,0,3,{},id);
   assert.equal(f.on[groups[1].ids[10]],0);
@@ -34,7 +41,11 @@ async function main(){
   groups[1].show(true);
   const expected=Array.from({length:n},(_,k)=>k);
   expected.push(...expected.splice(groups[1].ids[10],1));
+  assert.equal(movedCopies,0,"temporary copies of moved IDs");
+  assert.equal(lookups,0,"moved rail has a known slot");
+  delete cell.ids.splice;delete cell.ids.indexOf;
   assert.deepEqual(cell.ids,expected);
+  for(let i=0;i<expected.length;i++)assert.equal(f.slot[expected[i]],i);
   let scans=0,copies=0;
   cell.ids.indexOf=function(j){
     const i=Array.prototype.indexOf.call(this,j);scans+=i+1;return i;
