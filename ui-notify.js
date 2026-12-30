@@ -68,18 +68,20 @@ body.ui-calm .nt-t{animation:none!important}
 #nt-set{padding:4px 12px 10px;display:grid;grid-template-columns:1fr auto auto;gap:4px 12px;align-items:center;font-size:13px;border-top:1px dashed var(--line,#3a4b5c)}
 #nt-set label{display:flex;gap:5px;align-items:center;cursor:pointer;min-height:36px}
 #nt-set input{width:18px;height:18px;accent-color:var(--amber,#f0b33a)}
+#nt-stack:has(.nt-check){z-index:70}
 body.ui-clean #nt-stack{display:none!important}
 @media (max-width:760px),(max-height:500px) and (pointer:coarse){
  #nt-stack{top:calc(var(--hud-right-b,170px) + 6px);right:max(8px,env(safe-area-inset-right,0px));width:min(250px,64vw)}
  .nt-t{font-size:12.5px;padding:5px 8px;align-items:center}
- .nt-t .s,.nt-t .x{display:none}.nt-t b{white-space:nowrap}.nt-t .ic{font-size:15px}
+ .nt-t .s,.nt-t .x{display:none}.nt-t b{white-space:nowrap}.nt-t.nt-check b{white-space:normal;overflow-wrap:anywhere}.nt-t.nt-check{pointer-events:none}.nt-t .ic{font-size:15px}
  #nt-banner{top:auto;bottom:calc(var(--hud-bar-h,64px) + 210px + env(safe-area-inset-bottom,0px))}
 }`;document.head.appendChild(s);}
 
 /* 종류 짐작(옛 알림 글에서) */
+const importantText=t=>/저장 실패|저장 공간이 모자라|저장하지 않았|세이브를 읽지 못|세이브 적용 실패|Save failed|not enough storage|nothing was saved|couldn't read the save|한 번 더 누르면 (지워요|견인료)|Click again to delete|Press again to leave it here/i.test(t);
 function guess(t){
   if(/^(칭호 획득|Title earned)/i.test(t))return ["reward",1];
-  if(/저장 실패|저장 공간이 모자라|저장하지 않았|세이브를 읽지 못|Save failed|not enough storage|nothing was saved|couldn't read the save/i.test(t))return ["system",2];
+  if(importantText(t))return ["system",2];
   if(/업적 배지|칭호|레벨|Lv ?\d|XP|원$|\+\d+원|보상|스티커|★|획득|받았|도감|빛알|스탬프/.test(t))return /배지|칭호|레벨 ?업|Lv ?\d+ ?달성/.test(t)?["reward",2]:["reward",1];
   if(/보스|번개 모임|공동|격파/.test(t))return ["event",/등장|나타/.test(t)?3:2];
   if(/^퀘스트|부탁|의뢰|수업|결석|출석|목표|도착|과제|임무|이야기/.test(t))return ["quest",/결석/.test(t)?2:1];
@@ -102,14 +104,17 @@ function stackEl(){if(!stack){css();stack=document.createElement("div");stack.id
 const norm=s=>String(s||"").replace(/[\d,]+(\.\d+)?/g,"#").replace(/\s+/g," ").trim();
 function toastOf(n){const key=n.key||(n.type+"|"+norm(n.title));
   const ex=live.find(t=>t.key===key);
-  if(ex){ex.n++;ex.data=n;ex.el.querySelector("b").textContent=n.title;const s=ex.el.querySelector(".s");if(s)s.textContent=n.text||"";ex.el.querySelector(".n").textContent="×"+ex.n;ex.el.querySelector(".n").hidden=false;return false;}
+  // While a warning is visible, record ordinary messages without interrupting it.
+  if(n.priority===1&&live.some(t=>t.data.priority>=2))return false;
+  if(ex&&n.priority>ex.data.priority)drop(ex,true);
+  else if(ex){ex.n++;ex.data=n;ex.el.querySelector("b").textContent=n.title;const s=ex.el.querySelector(".s");if(s)s.textContent=n.text||"";ex.el.querySelector(".n").textContent="×"+ex.n;ex.el.querySelector(".n").hidden=false;return false;}
   const low=live.find(t=>t.data.priority<2);
   if(n.priority===1){
     if(live.length&&n.type==="reward"&&(n.action==="journey"||n.key&&!n.action))return false;
     if(isPhone()&&low)drop(low,true);
   }
   if(live.length>=2)drop(low||live[0],true);
-  const el=document.createElement("div");el.className="nt-t"+(n.priority>=2?" p2":"");el.style.setProperty("--nc",COL[n.type]||"#f0b33a");el.setAttribute("role","status");
+  const el=document.createElement("div");el.className="nt-t"+(n.priority>=2?" p2":"")+(n.check?" nt-check":"");el.style.setProperty("--nc",COL[n.type]||"#f0b33a");el.setAttribute("role","status");
   el.innerHTML=`<span class="ic">${E(n.icon||ICON[n.type])}</span><span class="tx"><b>${E(n.title)}</b>${n.text?`<span class="s">${E(n.text)}</span>`:""}</span><span class="n" hidden></span><button type="button" class="x" aria-label="알림 닫기">✕</button>`;
   const t={key,el,n:1,data:n};el.onclick=e=>{if(e.target.closest(".x")||isPhone()){drop(t);return;}drop(t);markRead(t.data.id);defAction(t.data);};
   stackEl().appendChild(el);live.push(t);t.t=setTimeout(()=>drop(t),life(n));
@@ -140,7 +145,8 @@ function push(o){if(!o)return null;if(typeof o==="string")o={title:o};
   const n={id:++seq,type:TN[o.type]?o.type:"system",title:String(o.title||o.text||""),text:o.title?(o.text||""):"",icon:o.icon||"",priority:Math.max(1,Math.min(3,o.priority|0||1)),action:o.action,key:o.key,at:Date.now(),n:1,read:!!o.read};
   if(!n.title)return null;
   const uoOff=!!(window.UIOpt&&UIOpt.noteOff&&UIOpt.noteOff(n.type,n.title+" "+n.text));// 설정 창 표시 › 알림 종류별 끄기(ui-options.js)
-  const hush=intro()&&n.priority<3;
+  n.check=n.type==="system"&&n.priority===2&&importantText(n.title);
+  const hush=intro()&&n.priority<3&&!n.check;
   if(hush&&n.priority<2)n.read=true;
   const last=S.log[0];
   if(last&&last.type===n.type&&norm(last.title)===norm(n.title)&&n.at-last.at<3000){
@@ -148,7 +154,10 @@ function push(o){if(!o)return null;if(typeof o==="string")o={title:o};
   }else{S.log.unshift(n);if(S.log.length>120)S.log.length=120;}
   if(!o.logOnly&&!uoOff&&!S.mute[n.type]&&!hush&&(!quiet()||n.priority>=2)&&!document.body.classList.contains("tour-photo")){
     const shown=n.priority>=3?(banner(n),true):toastOf(n);
-    if(shown&&!o.silent&&!o.legacy&&!S.snd[n.type])snd(n.priority>=3?"bossAppear":n.type==="reward"?"badge":"toast");
+    if(shown&&!o.silent&&!S.snd[n.type]){
+      if(o.legacy)$("toasts")?.playToast?.(o.legacy);
+      else snd(n.priority>=3?"bossAppear":n.type==="reward"?"badge":"toast");
+    }
   }
   save();bell();if(centerOpen)renderList();for(const f of subs)try{f(n);}catch(_){}
   return n.id;}
@@ -185,19 +194,26 @@ function dnd(on){S.dnd=on===undefined?!S.dnd:!!on;save();bell();if(centerOpen)re
 addEventListener("keydown",e=>{if(e.key==="Escape"&&centerOpen){close();e.stopImmediatePropagation();}},true);
 
 /* 옛 알림 받아 오기 */
-function legacy(text,cls){text=String(text||"").trim();if(!text)return;
+function legacy(text,cls,removed){text=String(text||"").trim();if(!text)return;
   if(cls&&cls.split(" ").includes("t-xp"))return push({type:"reward",title:text,logOnly:true,read:true});
   const [type,pr]=guess(text);
   // 첫 글자가 그림 문자면 아이콘으로
   const m=text.match(/^(\p{Extended_Pictographic}️?)\s*/u);let icon="",title=text;if(m){icon=m[1];title=text.slice(m[0].length);}
-  if(cls&&/t-bad/.test(cls)&&type==="system")return push({type:"system",title,icon:icon||"⚠️",priority:2,legacy:true});
-  push({type,title,icon,priority:pr,legacy:true,action:type==="quest"&&/^퀘스트/.test(text)?"quests":undefined});}
+  if(cls&&/t-bad/.test(cls)&&type==="system")return push({type:"system",title,icon:icon||"⚠️",priority:2,legacy:text});
+  push({type,title,icon,priority:pr,legacy:text,logOnly:removed&&pr<2,action:type==="quest"&&/^퀘스트/.test(text)?"quests":undefined});}
 function hookToasts(){const T=$("toasts");if(!T||T.__nt)return !!T;T.__nt=1;T.setAttribute("aria-hidden","true");
   const orig=T.appendChild.bind(T);
-  T.appendChild=function(n){try{const text=n&&n.textContent||"";const [type]=guess(text);
-      // 꺼 둔 종류, 방해 금지 중 일반 알림은 소리(audio.js 관찰자)도 나지 않게 아예 넣지 않는다
-      if(text&&!n.classList?.contains("t-xp")&&(S.mute[type]||S.snd[type]||(quiet()&&guess(text)[1]<2))){legacy(text,n.className);return n;}}catch(_){}
-    const r=orig(n);setTimeout(()=>{if(n.parentNode===T){const t=n.textContent;const c=n.className;n.remove();legacy(t,c);}},0);return r;};
+  T.appendChild=function(n){
+    const r=orig(n);
+    // Read after UI classification and XP correction, even if the four-node cap
+    // has already removed an important message in the same tick.
+    setTimeout(()=>{
+      const removed=n.parentNode!==T;
+      if(!removed)n.remove();
+      legacy(n.textContent,n.className,removed);
+    },0);
+    return r;
+  };
   return true;}
 function hookG(){const g=window.__g;if(!g||g.__ntToast)return !!(g&&g.__ntToast);g.__ntToast=1;const o=g.toast;
   // 다른 모듈이 부르는 __g.toast: 그대로 본체 toast로 보내면 위 hookToasts가 받아 온다(효과음, XP 표시 고침 유지)

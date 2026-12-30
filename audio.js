@@ -643,9 +643,18 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 let mo=null;
 function watchDom(){
   // 알림 종류별 소리
-  const T=document.getElementById("toasts");if(T)new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.classList?.contains("t-xp"))continue;const s=n.textContent||"";
-    if(/번개 모임 성공/.test(s))play("meetupWin");else if(/하이파이브!/.test(s))play("highfive");else if(/업적 배지/.test(s))play("badge");else if(/퀘스트 완료/.test(s))play("good");else if(/결석|막혀/.test(s))play("bad");else if(/출석|지각/.test(s))play("bell");
-    else if(/원$|−[\d,]+원/.test(s))play("eat");else if(/소문/.test(s))play("rumor");else if(/고양이/.test(s))play("meow");else if(/푹 잤다/.test(s))play("sleep");else if(/붕괴/.test(s)){}else if(/도감/.test(s))play("coin");else play("toast");}}).observe(T,{childList:true});
+  const T=document.getElementById("toasts");
+  if(T){
+    T.playToast=s=>{
+      if(/번개 모임 성공/.test(s))play("meetupWin");else if(/하이파이브!/.test(s))play("highfive");else if(/업적 배지/.test(s))play("badge");else if(/퀘스트 완료/.test(s))play("good");else if(/결석|막혀/.test(s))play("bad");else if(/출석|지각/.test(s))play("bell");
+      else if(/원$|−[\d,]+원/.test(s))play("eat");else if(/소문/.test(s))play("rumor");else if(/고양이/.test(s))play("meow");else if(/푹 잤다/.test(s))play("sleep");else if(/붕괴/.test(s)){}else if(/도감/.test(s))play("coin");else play("toast");
+    };
+    // The notification centre knows which messages made it to the screen.
+    new MutationObserver(ms=>{
+      if(T.__nt)return;
+      for(const m of ms)for(const n of m.addedNodes)if(!n.classList?.contains("t-xp"))T.playToast(n.textContent||"");
+    }).observe(T,{childList:true});
+  }
   const C=document.getElementById("card");if(C){let was=C.hidden;new MutationObserver(()=>{if(C.hidden!==was){was=C.hidden;play(was?"close":"open");}}).observe(C,{attributes:true,attributeFilter:["hidden"]});}
   document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button");if(b)play("click");},true);
 }
