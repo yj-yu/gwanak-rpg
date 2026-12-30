@@ -136,7 +136,7 @@ function bon(k){let v=0;for(const s of setsDone())if(s.b&&s.b[k])v+=s.b[k];if(k=
 function statB(k){let v=0;for(const s of setsDone())if(s.s&&s.s[k])v+=s.s[k];return v+presN();}
 
 /* ───────── 3) 랭킹 ───────── */
-function send(kind,value,better){if(cheat()||!isFinite(value))return;const key=kind;if(Z.sent[key]===value)return;Z.sent[key]=value;
+function send(kind,value,better){if(cheat()||!isFinite(value)||(better==="high"&&value<=0))return;const key=kind;if(Z.sent[key]===value)return;Z.sent[key]=value;
   T(()=>{if(W.PlayKit&&PlayKit.score)PlayKit.score(kind,value,{better});else if(W.Scores&&Scores.report)Scores.report(kind,value,{better});});}
 function report(){if(!R||!R.started)return;const c=codex();send("codex",Math.floor(c.pct),"high");send("abyss",Z.ab.best,"high");send("hq",Z.hq.n,"high");send("wboss",Z.wb.kills,"high");
   T(()=>{const P=PK.Z;send("fame",P.rn.rank,"high");send("wkch",P.wkTotal,"high");for(const k in P.exp.best)send("exp."+k,P.exp.best[k],"low");

@@ -176,19 +176,19 @@ function awards(m){for(const a of m.aw||[]){const key=(m.wk-1)+":"+a.k;if(S.aw[k
   notify(L("🏆 지난주 {s} {#}위! 칭호 '{s}'","🏆 Last week {s}: rank {#}! Title '{s}'",M.n,a.r,t));}}
 
 /* ───────── 새 기록 알림 ───────── */
-function notify(t){try{if(window.FunHub&&FunHub.notify){FunHub.notify(t,{src:"rank"});return;}}catch(_){}try{G().toast(t);}catch(_){}}
+function notify(t,o={src:"rank"}){try{if(window.FunHub&&FunHub.notify){FunHub.notify(t,o);return;}}catch(_){}try{G().toast(t);}catch(_){}}
 let celebAt={};
 function celebrate(k,v,old){const t=Date.now();if(t-(celebAt[k]||0)<20000)return;celebAt[k]=t;const M=meta(k);
-  try{window.__audio&&__audio.play("levelup");}catch(_){}
-  notify(old==null?L("🏆 첫 기록! {s} {s}","🏆 First record! {s} {s}",M.n,fmt(k,v)):L("🏆 새 기록! {s} {s} (전 {s})","🏆 New record! {s} {s} (was {s})",M.n,fmt(k,v),fmt(k,old)));}
+  notify(old==null?L("🏆 첫 기록! {s} {s}","🏆 First record! {s} {s}",M.n,fmt(k,v)):L("🏆 새 기록! {s} {s} (전 {s})","🏆 New record! {s} {s} (was {s})",M.n,fmt(k,v),fmt(k,old)),{src:"rank",type:"reward",key:"pb:"+k});}
 /* report: 새 놀이가 부르는 공통 입구. 최고 기록이면 저장하고, 함께하기면 묶어서 서버로 */
 function report(kind,value,o){o=o||{};kind=String(kind||"").toLowerCase().replace(/[^a-z0-9_.]/g,"").slice(0,28);value=+value;if(!kind||!Number.isFinite(value))return false;
   if(cheat())return false;
   if(kind==="lv")return false;
   const k=/\./.test(kind)||TOP.has(kind)?kind:"mg."+kind,id=k.replace(/^mg\./,"");
-  if(k.startsWith("mg.")&&!K[k]){const m=S.meta[id]||{};const nm={b:o.better==="low"?"low":"high",u:o.unit!=null?String(o.unit).slice(0,12):m.u,n:o.name?String(o.name).slice(0,30):m.n};if(JSON.stringify(nm)!==JSON.stringify(m))S.meta[id]=nm;}
+  let changed=false;
+  if(k.startsWith("mg.")&&!K[k]){const m=S.meta[id]||{};const nm={b:o.better==="low"?"low":"high",u:o.unit!=null?String(o.unit).slice(0,12):m.u,n:o.name?String(o.name).slice(0,30):m.n};if(JSON.stringify(nm)!==JSON.stringify(m)){S.meta[id]=nm;changed=true;}}
   const old=S.best[k]!=null?S.best[k]:null;
-  if(!better(k,value,old)){save();return false;}
+  if(!better(k,value,old)){if(changed)save();return false;}
   S.best[k]=value;S.at[k]=Date.now();save();
   if(!o.quiet)celebrate(k,value,old);
   schedule(4000);return true;}
