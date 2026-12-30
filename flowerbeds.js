@@ -63,13 +63,22 @@ function averageColor(a){
   const cached=colorAverages.get(a);
   if(cached&&cached.version===version)return cached.rgb;
   let r=0,g=0,b=0,k=0;
-  const step=Math.max(1,Math.floor(a.count/300)),buf=a.array;
+  const data=a.isInterleavedBufferAttribute?a.data:a,diet=window.MemDiet;
+  const step=Math.max(1,Math.floor(a.count/300)),buf=diet?.batchView?.(data)??data.array;
   if(!a.isInterleavedBufferAttribute&&(buf instanceof Uint8Array||buf instanceof Float32Array)){
     const divisor=a.normalized&&buf instanceof Uint8Array?255:1;
     for(let i=0;i<a.count;i+=step){
       const j=i*a.itemSize;r+=buf[j]/divisor;g+=buf[j+1]/divisor;b+=buf[j+2]/divisor;k++;
     }
-  }else for(let i=0;i<a.count;i+=step){r+=a.getX(i);g+=a.getY(i);b+=a.getZ(i);k++;}
+  }else{
+    // Keep Three's half-float, normalisation and stride handling on the borrowed view.
+    let src=a;
+    if(diet?.slim?.(data)){
+      const view=Object.create(data,{array:{value:buf}});
+      src=data===a?view:Object.create(a,{data:{value:view}});
+    }
+    for(let i=0;i<a.count;i+=step){r+=src.getX(i);g+=src.getY(i);b+=src.getZ(i);k++;}
+  }
   const rgb=[r/k,g/k,b/k];colorAverages.set(a,{version,rgb});return rgb;
 }
 
