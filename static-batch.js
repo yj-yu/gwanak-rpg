@@ -156,8 +156,11 @@ class Group{
     // cancel the work for its neighbours or keep the old mesh alive.
     const valid=(it,index,version)=>{
       const r=it.r,o=r.o,g=o.geometry;
+      if(!r.dead&&g===r.g&&(!index||g.index===index&&index.version===version)&&inScene(o)&&this.names.every(k=>g.attributes[k]))return true;
+      // An interrupted upload can skip the normal end of this item. It
+      // never took over from the source, so clean() can prune it straight away.
+      it.ix=it.use=null;it.map=undefined;r.expired=true;
       if(r.dead)return false;
-      if(g===r.g&&(!index||g.index===index&&index.version===version)&&inScene(o)&&this.names.every(k=>g.attributes[k]))return true;
       r.dead=true;
       if(seen.get(o)===r)seen.delete(o);
       return false;
@@ -292,6 +295,9 @@ class Group{
         if(performance.now()>API._until||sent>BYTES){sent=0;yield;if(!valid(it))continue upload;}
       }
       for(let i0=0;i0<it.count;i0+=60000){const m=Math.min(60000,it.count-i0),d=uploadView(wide?Uint32Array:Uint16Array,m),s=it.ix,q=it.ix0||0;for(let i=0;i<m;i++)d[i]=it.vb+(s?s[q+i0+i]:i0+i);push(ib,(it.ib+i0)*ISZ,d);if(performance.now()>API._until||sent>BYTES){sent=0;yield;if(!valid(it))continue upload;}}
+      // Match adopt(): a lone slice cannot restore a larger position array.
+      // Other materials may complete a split mesh, so keep their mappings.
+      if(use&&it.r.parts.length===1&&N<g.attributes.position.count)it.map=undefined;
       it.use=it.ix=null;
     }
     const W=256,H=Math.ceil(this.items.length*8/W),D=this.data=new Float32Array(W*H*4);this.tex=new T.DataTexture(D,W,H,T.RGBAFormat,T.FloatType);

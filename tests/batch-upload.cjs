@@ -4,7 +4,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const T=require("../three.min.js");
 const code=fs.readFileSync(require.resolve("../static-batch.js"),"utf8");
-function upload(src,sets,step,mem,math=Math,inspect){
+function upload(src,sets,step,mem,math=Math,inspect,prepare){
   const take=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i,a);return src.slice(i,j);};
   const window={__isMobile:true,MemDiet:mem},original=new WeakSet(),seen=new WeakSet();
   const digest=require("node:crypto").createHash("sha256");
@@ -38,7 +38,8 @@ function upload(src,sets,step,mem,math=Math,inspect){
       const it={r:{o:{geometry:g},g,parts:[]},start:0,count:g.index?.count||g.attributes.position.count};
       it.r.parts.push(it);group.items.push(it);
     }
-    for(const unused of group.build()){yields++;step?.();}
+    prepare?.(group);
+    for(const unused of group.build()){yields++;step?.(group);}
     inspect?.(group);
     const id=group.geo.attributes.sbItem;
     for(const dest of group.bufs){
@@ -201,6 +202,47 @@ assert.equal(borrowed.total,result.total);
     });
     assert(changed);assert.equal(r.hash,only.hash);
   }
+}
+// A terrain tile with only some of a larger buffer can never supply the
+// missing vertices on readback. Two material ranges together still can.
+{
+  const g=shape(18,.1,false);
+  g.setIndex([17,4,12,17,4,11]);
+  upload(code,[[g]],null,null,Math,group=>{
+    const it=group.items[0];
+    assert.equal(it.nv,4);assert(!it.use&&!it.ix);
+    assert.equal(it.map,undefined,"a partial tile kept a useless vertex map");
+    assert.deepEqual([...new Uint16Array(group.ib.data.buffer)],[0,1,2,0,1,3]);
+    assert.equal(g.attributes.position.count,18);
+    assert.deepEqual([...g.index.array],[17,4,12,17,4,11]);
+  });
+  upload(code,[[shape(18,.1,false)]],null,null,Math,group=>{
+    const id=group.items.flatMap(it=>[...it.map]);
+    assert.deepEqual(id,Array.from({length:18},(_,i)=>17-i));
+  },group=>{
+    const first=group.items[0];first.count=9;
+    const second={...first,start:9};
+    group.items.push(second);first.r.parts.push(second);
+  });
+}
+// Replace a model after remapping, including a pause in the attribute upload.
+// Its neighbours keep their offsets. The dead model must not pin the copies.
+for(const wait of [0,2]){
+  const g=shape(9903,.1,false),other=shape(12,.1,false);
+  let it,steps=0;
+  upload(code,[[g,other]],group=>{
+    if(it||!group.out||steps++<wait)return;
+    it=group.items[0];
+    assert(it.ix?.length&&it.use?.length);
+    it.r.o.geometry=new T.BufferGeometry();
+  },null,Math,group=>{
+    assert(it?.r.dead&&it.r.expired,"clean() must be able to retire the cancelled upload");
+    assert(!it.ix&&!it.use&&!it.map,"a replacement kept its upload and readback arrays");
+    const live=group.items[1];assert(!live.r.dead);
+    assert.equal(live.vb,9903);assert.equal(live.ib,9903);
+    assert.deepEqual([...live.map],Array.from({length:12},(_,i)=>11-i));
+    assert.deepEqual([...new Uint16Array(group.ib.data.buffer,live.ib*2,12)],Array.from({length:12},(_,i)=>9903+i));
+  });
 }
 // Counting one group of many small items must not repeatedly walk the
 // entire group after each 16 items. Include a yield after every upload.
