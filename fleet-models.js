@@ -864,11 +864,24 @@ function paintNormals(model,shade=true){
     g.setAttribute("normal",new T.BufferAttribute(dst,3));
   }
 }
-// Keep the patrol, doors and beacons usable while the detailed exterior downloads.
+// Patrols remain usable during retries.
 const policeID="ioniq5police",pendingPolice=new Set(),fleetScript=globalThis.document?.currentScript?.src;
+const weak=typeof WeakRef==="function";
 let loadingPolice=false,retryDelay=1000;
 function loadPolice(model){
-  if(model)pendingPolice.add(new WeakRef(model));
+  if(model){
+    if(weak)pendingPolice.add(new WeakRef(model));
+    else{
+      // Let a synchronous scene transfer finish before dropping a retired car.
+      const release=()=>model.removeEventListener("removed",drop);
+      const ref={deref(){release();return model;}};
+      const drop=()=>Promise.resolve().then(()=>{
+        if(!model.parent){pendingPolice.delete(ref);release();}
+      });
+      model.addEventListener("removed",drop);
+      pendingPolice.add(ref);
+    }
+  }
   if(loadingPolice)return;
   loadingPolice=true;
   const script=document.createElement("script"),url=new URL(fleetScript||document.baseURI);
@@ -882,8 +895,9 @@ function loadPolice(model){
   };
   script.onerror=()=>{
     script.remove();loadingPolice=false;
-    if(navigator.onLine)setTimeout(()=>{if(!window.FleetPoliceModel)loadPolice();},retryDelay=Math.min(60000,retryDelay*2));
-    else addEventListener("online",()=>{if(!window.FleetPoliceModel)loadPolice();},{once:true});
+    const retry=()=>{if(!window.FleetPoliceModel)loadPolice();};
+    if(navigator.onLine)setTimeout(retry,retryDelay=Math.min(60000,retryDelay*2));
+    else addEventListener("online",retry,{once:true});
   };
   document.head.append(script);
 }
@@ -944,20 +958,20 @@ function create(id,finish,batchDoors=false,look){
   if(finish==null&&generic(id))finish=0xe9eae8;
   const source=template(id,finish,look),model=source.clone(true);
   if(kit(id))FleetKit.track(model);
-  else if(waitingKit&&typeof WeakRef==="function"){
+  else if(waitingKit&&weak){
     if(waitingKit.length>300)waitingKit=waitingKit.filter(w=>w.ref.deref());
     waitingKit.push({ref:new WeakRef(model),id,finish,look,batchDoors});
   }
   if(id===policeID&&!window.FleetPoliceModel)loadPolice(model);
-  // Police door decals move on their named parent and the patrol can upgrade in flight.
+  // Patrol decals need the original door hinges.
   if(batchDoors&&id!==policeID&&id!=="pcx"){
     const r=rig(model);r.restModel=source;
     if(prepareDoorBatch)prepareDoorBatch(r);
-    else if(typeof WeakRef==="function")waitingDoors.push(new WeakRef(r));
+    else if(weak)waitingDoors.push(new WeakRef(r));
   }
   return model;
 }
-// 블렌더 모양을 받으면 이미 나와 있는 차도 제자리에서 갈아입힌다. 연 문, 탄 사람, 이름은 그대로 둔다.
+// 외형을 바꿔도 문과 승객을 유지한다.
 let waitingKit=globalThis.document&&!/[?&](kit|kitcars)=0\b/.test(globalThis.location?.search||"")?[]:null;
 const oldPart=/^(body|windscreen|cabin|closed-doors|shuttle-interior|(bus-)?door-.*)$/;
 function dressKit(w){
@@ -977,7 +991,7 @@ function dressKit(w){
   if(driven)setActiveLights(root,true);
   FleetKit.track(root);return true;
 }
-// 본을 굽고 갈아입히는 일은 조금씩 나눠 한다. 지금 못 갈아입는 차는 3초 뒤에 다시 본다
+// 못 바꾼 차는 3초 뒤에 다시 본다.
 function dressAll(turn){
   const late=[],job=(function*(){
     for(const w of turn){
@@ -1005,7 +1019,7 @@ function kitReady(ids){
   dressAll(turn);
 }
 const still=[];
-// 세워만 두는 차(놀이 소품): 한 덩이 모양
+// 고정 주차 차량
 function settle(o){const lump=template(o.userData.fleetId,o.userData.finish).getObjectByName("distant");o.geometry=lump.geometry;o.material=lump.material;}
 function parkedGeometry(id,finish){
   if(id===policeID&&!window.FleetPoliceModel)loadPolice();
@@ -1043,7 +1057,7 @@ function flattenRest(model){
   geo.setAttribute("normal",new T.BufferAttribute(normals,3));geo.setAttribute("aCoat",new T.BufferAttribute(coats,1));
   geo.computeBoundingSphere();return geo;
 }
-// 멀리서 쓰는 성긴 차체. 이름 없는 차만 같은 함수에서 새로 뽑는다.
+// 멀리서 보이는 일반 차체.
 const farCache=new Map();
 function parkedFar(id){
   if(!generic(id))return null;
@@ -1055,7 +1069,7 @@ function parkedFar(id){
 }
 function parked(id,finish){
   const m=new T.Mesh(kit(id)?undefined:parkedGeometry(id,finish),parkedSurface);m.name=id;m.userData.fleetId=id;m.userData.finish=finish;m.castShadow=true;m.receiveShadow=true;
-  if(kit(id))settle(m);else if(waitingKit&&typeof WeakRef==="function")still.push(new WeakRef(m));
+  if(kit(id))settle(m);else if(waitingKit&&weak)still.push(new WeakRef(m));
   return m;
 }
 function setLights(night,brake){
