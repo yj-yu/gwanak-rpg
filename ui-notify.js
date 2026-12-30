@@ -210,13 +210,11 @@ function hookNet(){const N=window.__net;if(!N||!N.on||N.__nt)return !!(N&&N.__nt
     if(e.t==="bossUp")push({type:"event",priority:3,icon:"⚔️",title:"공동 보스 등장!",text:(e.name||"")+(e.spot?" @ "+e.spot:"")+", 다 같이 F로 공격",action:"event",key:"boss"});
     else if(e.t==="bossDown")push({type:"event",priority:2,icon:"🏆",title:"공동 보스 격파!",text:e.name||""});
     else if(e.t==="meetup")push({type:"event",priority:2,icon:"⚡",title:"번개 모임이 열렸어요",text:e.spot?e.spot+"에 10분 안에 모이기":"",action:"event",key:"meet"});
-    else if(e.t==="join"&&e.name)push({type:"social",icon:"👋",title:e.name+"님이 들어왔어요",key:"join"});});}catch(_){}
-  try{N.on("chat",m=>{if(!m||m.quiet||m.sys||(m.at&&Date.now()-m.at>20000))return;let me=null;try{me=N.me();}catch(_){}if(me&&m.id===me.id)return;
-    push({type:"social",icon:"💬",title:(m.name||"누군가")+": "+String(m.m||"").slice(0,60),logOnly:true,silent:true,action:"chat",key:"chat"});});}catch(_){}
+  });}catch(_){}
   return true;}
 function boot(){css();stackEl();let n=0;const t=setInterval(()=>{const a=hookToasts(),b=hookG(),c=hookNet();if((a&&b&&c)||++n>120)clearInterval(t);},500);hookBanners();setInterval(bell,5000);}
 if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);else boot();
 
-window.Notify={push,open,close,dnd,busy(r,on){if(on)busyR.add(r);else busyR.delete(r);bell();},list:()=>S.log.slice(),get unread(){return unread()},readAll,bellBtn,
+window.Notify={push,open,close,dnd,get quiet(){return quiet();},busy(r,on){if(on)busyR.add(r);else busyR.delete(r);bell();},list:()=>S.log.slice(),get unread(){return unread()},readAll,bellBtn,
   on:(ev,fn)=>{if(ev==="push")subs.push(fn);},types:TYPES.map(t=>t[0]),get isOpen(){return centerOpen},_guess:guess};
 })();

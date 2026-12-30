@@ -514,7 +514,7 @@ function handle(m) {
       if (m.code === "bye" || m.code === "full") backoff = Math.max(backoff, 20000);
       { const sh = /sid/.test(m.code) && $("net-sidhint"), el = sh || $("net-namehint") || $("net-mehint"); if (el && $("net-lobby") && !$("net-lobby").hidden) { el.textContent = m.msg; el.className = "bad"; } else if (m.code !== "slow" && m.code !== "no_char") G.toast(m.msg); else if (wantToast) { wantToast = false; G.toast(m.msg); } }
       break;
-    case "join": { fire("event", { t: "join", name: m.char.name, fresh: !!m.fresh, sameCh: (m.char.ch || 1) === myCh, at: Date.now() }); const a = upsert(m.char); if (a) { a.c.online = true; a.outOfView = viewUpdates; a.ring.material = RING_ON; } if (m.char.id !== (me && me.id) && (m.char.ch || 1) === myCh && !isBlocked(m.char.id)) sys(`${m.char.name}님이 ${m.fresh ? "처음 " : ""}접속했어요`); bumpChan(m); fire("players", players()); break; }
+    case "join": { fire("event", { t: "join", name: m.char.name, fresh: !!m.fresh, sameCh: (m.char.ch || 1) === myCh, at: Date.now() }); const a = upsert(m.char); if (a) { a.c.online = true; a.outOfView = viewUpdates; a.ring.material = RING_ON; } if (m.char.id !== (me && me.id) && (m.char.ch || 1) === myCh && !isBlocked(m.char.id)) sys(`${m.char.name}님이 ${m.fresh ? "처음 " : ""}접속했어요`, true); bumpChan(m); fire("players", players()); break; }
     case "leave": { const a = upsert(m.char); if (a) { a.c.online = false; a.c.ch = 0; a.ring.material = RING_OFF; } bumpChan(m); fire("players", players()); break; }
     case "char": upsert(m.char); fire("players", players()); break;
     case "p": onPos(m.id, m.x, m.z, m.y, m.mv, m.r, m.in, m.vx, m.vz); break;
@@ -741,8 +741,19 @@ function showDiary(d) {
 }
 
 /* ───────── 채팅, 이모트 ───────── */
-function pushChat(m, quiet) { chatLog.push(m); if (chatLog.length > 60) chatLog.shift(); renderChat(); fire("chat", m); if (!quiet && m.id !== (me && me.id) && window.__audio) try { __audio.play("chat"); } catch (e) {} }
-function sys(t) { pushChat({ sys: true, m: t, at: Date.now() }); }
+let nextChatPeek = 0;
+function pushChat(m, quiet) {
+  chatLog.push(m); if (chatLog.length > 60) chatLog.shift(); renderChat();
+  const now = Date.now();
+  if (quiet || m.quiet || (me && m.id === me.id) || (m.at && now - m.at > 20000))
+    return fire("chat", { ...m, quiet: true });
+  // Every line reaches the chat. A burst gets one preview and one sound.
+  const preview = !window.Notify?.quiet && now >= nextChatPeek;
+  if (preview) nextChatPeek = now + 10000;
+  fire("chat", { ...m, preview });
+  if (preview && window.__audio) try { __audio.play("chat"); } catch (e) {}
+}
+function sys(t, quiet) { pushChat({ sys: true, m: t, at: Date.now() }, quiet); }
 /* 공지, 채널, 차단, 신고 */
 function setNotice(n, fresh) {
   notice = n && n.m ? n : null; fire("notice", notice);

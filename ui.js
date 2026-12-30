@@ -409,14 +409,14 @@ function label(){if(!tog)return;const m=isMin();tog.innerHTML=m?`💬 채팅 <sp
 function setMin(on,keep){B().classList.toggle("ui-chat-min",!!on);if(!on){unread=0;if(peek)peek.hidden=true;const c=$("net-chat");if(c)c.scrollTop=c.scrollHeight;}
   if(!keep){const c=stc();c[mq.matches?"m":"d"]=!!on;L()&&L().save&&L().save();}label();}
 function applyStored(){const c=stc(),k=mq.matches?"m":"d";setMin(k in c?c[k]:mq.matches,true);}
-function showPeek(m){if(!peek)return;peek.className=m.sys?"sys":"";peek.innerHTML=m.sys?esc(m.m):`<b>${esc(m.name)}</b> ${esc(m.m)}`;peek.hidden=false;clearTimeout(peekT);peekT=setTimeout(()=>{peek.hidden=true;},5000);}
+function showPeek(m){if(!peek)return;peek.className=m.sys?"sys":"";peek.innerHTML=m.sys?esc(m.m):`<b>${esc(m.name)}</b> ${esc(m.m)}`;peek.hidden=false;clearTimeout(peekT);peekT=setTimeout(()=>{peek.hidden=true;},3200);}
 function init(){const box=$("net-box");if(!box||!window.__net)return setTimeout(init,500);if($("ui-chatTog"))return;
   const head=document.createElement("div");head.className="ui-chathead";
   tog=document.createElement("button");tog.type="button";tog.id="ui-chatTog";tog.onclick=()=>{tempOpen=false;setMin(!isMin());};head.appendChild(tog);
   peek=document.createElement("div");peek.id="ui-chatPeek";peek.hidden=true;peek.setAttribute("role","button");peek.title="채팅 펼치기";peek.onclick=()=>setMin(false);
   box.prepend(head);box.prepend(peek);applyStored();
   mq.addEventListener?mq.addEventListener("change",applyStored):mq.addListener(applyStored);
-  try{__net.on("chat",m=>{if(!m||m.quiet||(m.at&&Date.now()-m.at>20000))return;if(isMin()||B().classList.contains("ui-clean")){unread=Math.min(99,unread+1);label();if(isMin())showPeek(m);}});}catch(_){}
+  try{__net.on("chat",m=>{if(!m||m.quiet||(m.at&&Date.now()-m.at>20000))return;if(isMin()||B().classList.contains("ui-clean")){unread=Math.min(99,unread+1);label();if(isMin()&&m.preview!==false)showPeek(m);}});}catch(_){}
   // 접속했을 때만 머리줄을 보인다(혼자 하기에는 채팅이 없다)
   const onl=()=>{const i=$("net-input");box.classList.toggle("ui-net-on",!!i&&!i.hidden);};onl();setInterval(onl,1000);try{__net.on("status",()=>setTimeout(onl,0));}catch(_){}
   // 입력: 접혀 있으면 잠깐 펼치고, 다 쓰면 다시 접는다. 휴대폰 키보드 위로 입력줄을 올린다

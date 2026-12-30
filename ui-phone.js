@@ -336,12 +336,17 @@ function buildChat(){if(btn)return;
   hookNet();}
 let hooked=false;
 function hookNet(){if(hooked)return;if(!N()||!N().on){setTimeout(hookNet,700);return;}hooked=true;
-  try{N().on("chat",m=>{if(!m||m.quiet)return;render();if(B().classList.contains("ph-chat-open"))return;let me=null;try{me=N().me();}catch(_){}if(me&&m.id===me.id)return;if(m.at&&Date.now()-m.at>20000)return;
-    if(!m.sys){unread=Math.min(99,unread+1);badge();}preview();});}catch(_){}
+  try{N().on("chat",m=>{
+    if(!m)return;
+    if(chat()){render();return;}
+    if(m.quiet)return;
+    if(!m.sys){unread=Math.min(99,unread+1);badge();}
+    if(m.preview!==false)preview(m);
+  });}catch(_){}
   try{N().on("status",()=>setTimeout(render,0));}catch(_){}}
 function badge(){if(!btn)return;btn.querySelector(".nb").textContent=unread?String(unread):"";btn.classList.toggle("off",!online());btn.setAttribute("aria-label",L("채팅 열기","Open chat")+(unread?` (${unread})`:""));}
-function preview(){if(!pv||!isOn())return;let log=[];try{log=N().chat()||[];}catch(_){}const last=log.slice(-3);if(!last.length)return;
-  pv.innerHTML=last.map(line).join("");pv.hidden=false;clearTimeout(pvT);pvT=setTimeout(()=>{pv.hidden=true;},6000);tick();}
+function preview(m){if(!pv||!isOn())return;
+  pv.innerHTML=line(m);pv.hidden=false;clearTimeout(pvT);pvT=setTimeout(()=>{pv.hidden=true;},3200);tick();}
 function render(){if(!chatEl)return;const lg=chatEl.querySelector(".lg");let log=[];try{log=N().chat()||[];}catch(_){}
   const on=online();chatEl.querySelector(".off").hidden=on;chatEl.querySelector(".in").hidden=!on;chatEl.querySelector(".em").hidden=!on;chatEl.querySelector("select").hidden=!on;
   lg.innerHTML=log.length?log.slice(-40).map(line).join(""):`<div class="empty">${E((on?L("아직 대화가 없어요. 먼저 인사해 볼까요?","No messages yet. Why not say hi first?"):L("아직 대화가 없어요.","No messages yet.")))}</div>`;lg.scrollTop=lg.scrollHeight;badge();}
