@@ -114,6 +114,16 @@ for(const [id,door,bins,edge] of sites){
       assert(Math.hypot(s.x-x,s.z-z)>extent+.56,id+" overlaps the scooter row");
     }
     if(bins)assert(Math.hypot(s.x-bins[0],s.z-bins[1])>1.65,id+" overlaps the bins");
+    if(id==="75-1"){
+      // Tables can arrive after the marker. These centres are from the
+      // loaded deck. Allow any seat angle and all chair detail levels.
+      for(const [x,z] of [[-197.527,610.989],[-196.762,602.891],[-198.991,599.216]]){
+        const chair=.98+Math.hypot(.278,.29),base=Math.hypot(.5,.25);
+        assert(Math.hypot(s.x-x,s.z-z)>chair+base+.15,"75-1 plinth intersects the outdoor seating area");
+      }
+      assert(Math.hypot(s.x+198.202,s.z-608.787)>1.5,"coffee machine");
+      assert(Math.hypot(s.x+196.863,s.z-610.325)>1.1,"menu board");
+    }
     if(id==="310"){
       // The east entrance has a wheelchair ramp on the north and
       // freestanding supports to the south. Keep clear of the projecting feet.

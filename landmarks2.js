@@ -178,7 +178,7 @@ const stoneSites={
   "72":[[8.4,-2.2],[8.2,-4.2]],
   "74":[[5.8,8.2],[-2.4,9.6]],
   // Keep the full plinth inside the cafeteria deck, clear of its stairs and bins.
-  "75-1":[[1.2,-4.4],[5.2,5.2]],
+  "75-1":[[-1,-6.8],[0,-8]],
   // The hospital paints its own parking row. Face the long wall, behind the bay ends.
   "80-1":[[-9.52,1.72,-0.594475],[-8.68,0.36,-0.594475]],
   "84":[[7.4,3.2],[7,5.2]],
