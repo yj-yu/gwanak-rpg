@@ -448,8 +448,12 @@ function* build(G,R){
       const C=P.map(q=>{const l=Math.hypot(q[0]-cx,q[1]-cz)||1;return [q[0]+(q[0]-cx)/l*1.3,q[1]+(q[1]-cz)/l*1.3];}).filter(q=>free(q[0],q[1],.4,{path:true,slope:true}));
       let pair=C.slice(0,1),bd=18;for(let i=0;i<C.length;i++)for(let j=0;j<i;j++){const d=Math.hypot(C[i][0]-C[j][0],C[i][1]-C[j][1]);if(d>bd){bd=d;pair=[C[i],C[j]];}}
       for(const [x,z] of pair)if(L.length>=12)stand("lamp-flood",x,z,yawOf(cx-x,cz-z),.4,{c:GREY});
-      // 충전기 둘: 나란한 두 칸의 머리
-      if(L.length>=12&&evs.length<5&&!near(evs,cx,cz,260))for(let i=1;i<L.length;i++){const a=L[i-1],b=L[i];if(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)-2.5)>.2)continue;const q=[a,b].map(s=>[s.x-s.nx*3.45,s.z-s.nz*3.45]);
+      // 한 줄 안에서 두 칸을 고른다. 선을 줄이거나 지운 모서리는 옆줄 차량이 걸칠 수 있다.
+      if(L.length>=12&&evs.length<5&&!near(evs,cx,cz,260))for(let i=1;i<L.length;i++){
+        const a=L[i-1],b=L[i];
+        if(a.corner||b.corner||a.nx!==b.nx||a.nz!==b.nz)continue;
+        if(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)-2.5)>.2)continue;
+        const q=[a,b].map(s=>[s.x-s.nx*3.45,s.z-s.nz*3.45]);
         if(!q.every(([x,z])=>free(x,z,.42,{path:true,slope:true})))continue;evs.push([cx,cz]);q.forEach(([x,z])=>stand("ev-charger",x,z,yawOf(a.nx,a.nz),.45));
         const ex=q[1][0]+(b.x-a.x)*.62,ez=q[1][1]+(b.z-a.z)*.62;if(free(ex,ez,.3,{path:true,slope:true}))stand("ext-box",ex,ez,yawOf(a.nx,a.nz),.3);break;}
       // 들어가는 길: 고무 방지턱과 주차장 표지

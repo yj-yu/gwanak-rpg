@@ -773,7 +773,10 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
         if(busy(cx,cz,1.3,1|2))continue;lots.push({x:cx,z:cz,ry:ryOf(nx,nz)+(hash(cx,cz)<0.5?0:Math.PI)});
         // Keep reservations and car ordering intact at unmarked corners.
         const stall={x:cx,z:cz,nx,nz,lot:ar},j=Math.floor(s/2.5);
-        if(ends?.[j]===0&&ends[j+1]===0)stall.unlined=true;
+        if(ends&&(ends[j]!=null||ends[j+1]!=null)){
+          stall.corner=true;
+          if(ends[j]===0&&ends[j+1]===0)stall.unlined=true;
+        }
         API.stalls.push(stall);}}}
   const cars=yield* parkedCars(lots,LOW,mark);
   ST.stalls=lots.length;ST.cars=cars.length;
