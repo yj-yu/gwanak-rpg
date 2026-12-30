@@ -338,6 +338,12 @@ class Family{
       while(h<now)h*=2;
       if(h===now)h+=Math.ceil(h/2);
       cap=Math.max(n,Math.floor(h*TW/3));
+    }else if(this.stage.world&&(this.low||window.__isMobile)&&n===this.cap+1&&
+      this.cap>=2048&&this.cap<8192&&(this.name==="green"||this.name==="street")){
+      // Let small loads grow normally. Street props then fit in 8K slots.
+      // Foliage can keep growing to 16K without jumping straight to 21K.
+      if(TW>256)this.baseRows=this.uI.value.image.height;
+      cap=TW>256&&this.name==="green"?Math.floor(32768/3):8192;
     }
     const H=Math.ceil(cap*3/TW),a=new Float32Array(TW*H*4);if(this.rows)a.set(this.rows);this.rows=a;this.cap=Math.floor(TW*H/3);
     const g=(A,Ty,k)=>{const b=new Ty(this.cap*k);if(A)b.set(A);return b;};

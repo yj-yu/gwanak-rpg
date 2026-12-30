@@ -35,6 +35,29 @@ async function test(shift){
     assert.equal(a.part[1],0);
     assert.equal(a.part.length,a.cap);
   }
+  // Replay observed counts from a solo walk. Grow only at an actual boundary.
+  for(const [name,n] of [["street",7575],["green",13505]]){
+    const family=new f.constructor(name,f.D),full=new f.constructor("other",f.D);
+    const bytes=a=>[a.rows,a.ball,a.part,a.lim,a.on,a.home].reduce((s,v)=>s+v.byteLength,0);
+    let sum=bytes(family),original=bytes(full);
+    for(let i=0;i<n;i++){
+      if(i===family.cap){family.grow(i+1);sum+=bytes(family);}
+      if(i===full.cap){full.grow(i+1);original+=bytes(full);}
+      if(i<2048)assert.equal(family.cap,full.cap,"do not preallocate on startup");
+      family.add(0,i,-10,70,{});full.add(0,i,-10,70,{});
+    }
+    assert(family.cap<=(name==="street"?8192:16384),"large unused mobile table: "+name);
+    assert(sum<original,"extra allocation during growth");
+    for(const [key,k] of [["rows",12],["ball",4],["lim",3],["part",1],["on",1],["home",1]]){
+      assert.deepEqual(family[key].subarray(0,n*k),full[key].subarray(0,n*k));
+    }
+    assert(sum-bytes(family)<original-bytes(full),"copying more data when switching tables");
+    for(let i=n;i<36000;i++){
+      if(i===family.cap)family.grow(i+1);
+      if(i===full.cap)full.grow(i+1);
+      assert(family.cap>i&&family.cap<=full.cap,"surprise overflow at "+i);
+    }
+  }
   const target=1<<(shift||10);
   for(const table of [f.uI,f.main.u,f.shade.u]){
     assert.equal(table.value.image.width,target,"mobile table too wide");
