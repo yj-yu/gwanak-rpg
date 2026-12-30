@@ -1545,14 +1545,39 @@ function open(roomId,moodId){
 }
 API.open=open;
 
+let cleanupTimer=0;
 function close(){
   openFlag=false;window.__indoor=false;
   if(rafId){cancelAnimationFrame(rafId);rafId=0;}
   unbindKeys();
   if(ov)ov.hidden=true;
   K.snd("click");
-  // 나오면 방의 모양과 그림을 놓는다. 다시 들어가면 새로 짓는다
-  setTimeout(()=>{if(openFlag||!renderer)return;for(const id in built){const seen=new Set();built[id].scene.traverse(o=>{o.geometry?.dispose();for(const m of [].concat(o.material||[])){if(seen.has(m))continue;seen.add(m);for(const k in m)if(m[k]?.isTexture)m[k].dispose();m.dispose();}});}built={};renderer.renderLists.dispose();renderer.setSize(1,1,false);/* 화면 크기 버퍼도 놓는다. 열 때 resize 가 되돌린다 */},4000);
+  // A quick return reuses both rooms. Only the most recent exit
+  // schedules cleanup. The lights own separate shadow render targets.
+  clearTimeout(cleanupTimer);
+  cleanupTimer=setTimeout(()=>{
+    if(openFlag||!renderer)return;
+    const seen=new Set();
+    function release(v){
+      if(!v||seen.has(v))return;
+      seen.add(v);v.dispose();
+    }
+    function material(m){
+      if(!m||seen.has(m))return;
+      for(const k in m)if(m[k]?.isTexture)release(m[k]);
+      release(m);
+    }
+    function drop(o){
+      release(o.geometry);
+      if(o.isLight&&o.shadow)release(o.shadow);
+      if(Array.isArray(o.material))o.material.forEach(material);
+      else material(o.material);
+    }
+    for(const id in built)built[id].scene.traverse(drop);
+    built={};
+    renderer.renderLists.dispose();
+    renderer.setSize(1,1,false);
+  },4000);
 }
 API.close=close;
 
