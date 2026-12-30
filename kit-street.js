@@ -572,7 +572,10 @@ function* build(G,R){
     // Five samples per fitting. Keep full precision across slices without
     // attaching temporary points or cell lists to the placement records.
     const size=list.length*5,xs=new Float64Array(size),zs=new Float64Array(size);
-    const ys=new Float64Array(size),base=new Float64Array(size),next=new Int32Array(size),kind=new Uint8Array(size);
+    const ys=new Float64Array(size),next=new (size<=32768?Int16Array:Int32Array)(size);
+    // One tag per fitting: the low three bits select surfaces. Only gutters
+    // and studs need a second row of five heights for the paint or curb.
+    const kind=new (list.length<=8192?Uint16Array:Uint32Array)(list.length);
     const dx=[0,1,-1,1,-1],dz=[0,1,-1,-1,1];
     // Four bits of space per sample, rounded up to a whole power of two.
     // An empty bit rules a cell out. Collisions still use the exact grid.
@@ -580,12 +583,12 @@ function* build(G,R){
     const hash=(i,j)=>(i*367+j)&(slots-1);
     const occupied=new Uint32Array(slots/32);
     let cursor=0;
-    let n=0,needWalk=false,needPlain=false,pad=0;
+    let n=0,needWalk=false,plainCount=0,pad=0;
     for(const it of list){
       if(n++%40===0)yield;
       const mask=it.kind==="walk"?1:it.kind==="road"?(it.top?STUD:2):4;
       if(mask&1)needWalk=true;
-      if(mask&4)needPlain=true;
+      kind[n-1]=mask|(mask&4?plainCount++<<3:0);
       const cell=Math.floor(it.x/W)*65536+Math.floor(it.z/W);
       nearby.set(cell,(nearby.get(cell)||0)|mask);
       pad=Math.max(pad,Math.abs(it.rx)+Math.abs(it.rz));
@@ -593,7 +596,7 @@ function* build(G,R){
       for(let i=0;i<5;i++,cursor++){
         const lx=dx[i]*it.rx,lz=dz[i]*it.rz;
         const x=xs[cursor]=it.x+lx*c+lz*s,z=zs[cursor]=it.z-lx*s+lz*c;
-        ys[cursor]=base[cursor]=-1e9;kind[cursor]=mask;
+        ys[cursor]=-1e9;
         const a=Math.floor(x/C),b=Math.floor(z/C),k=a*65536+b;
         const h=hash(a,b);
         occupied[h>>5]|=1<<(h&31);
@@ -601,6 +604,7 @@ function* build(G,R){
         grid.set(k,cursor);
       }
     }
+    const base=new Float64Array(plainCount*5).fill(-1e9);
     R.root.traverse(o=>{if(o.isMesh&&o.geometry?.index&&/^roads-(asphalt|sidewalk|plain|walkway-)/.test(o.name))meshes.push(o);});
     // Reject distant tiles before decoding either buffer. Cover rotated corners
     // and one fine cell for edge tolerances. Missing bounds keep the full scan.
@@ -619,7 +623,7 @@ function* build(G,R){
     for(const me of meshes){
       const plain=me.name==="roads-plain",walk=/sidewalk|walkway/.test(me.name);
       // Apply the same surface filter before reading a whole mesh.
-      if(plain&&!needPlain||walk&&!needWalk)continue;
+      if(plain&&!plainCount||walk&&!needWalk)continue;
       const mask=plain?4:walk?1:7;
       if(!nearTile(me.geometry.boundingSphere,mask))continue;
       const g=me.geometry,p=view(g.attributes.position),ix=view(g.index);
@@ -629,13 +633,14 @@ function* build(G,R){
           const h=hash(i,j);
           if(!(occupied[h>>5]&(1<<(h&31))))continue;
           for(let q=grid.get(i*65536+j)??-1;q>=0;q=next[q]){
-            if(!(kind[q]&mask))continue;
+            const tag=kind[Math.floor(q/5)];
+            if(!(tag&mask))continue;
             det=det||(bx-ax)*(cz-az)-(bz-az)*(cx-ax);
             if(Math.abs(det)<1e-9)break;
             const x=xs[q],z=zs[q],u=((x-ax)*(cz-az)-(z-az)*(cx-ax))/det,v=((bx-ax)*(z-az)-(bz-az)*(x-ax))/det;
             if(u<-1e-4||v<-1e-4||u+v>1.0002)continue;
             const y=p[a+1]+(p[b+1]-p[a+1])*u+(p[c+1]-p[a+1])*v;
-            if(plain){if(y>base[q]&&y-road(x,z)<.05)base[q]=y;}
+            if(plain){const t=(tag>>>3)*5+q%5;if(y>base[t]&&y-road(x,z)<.05)base[t]=y;}
             else if(y>ys[q])ys[q]=y;
           }
         }
@@ -650,10 +655,10 @@ function* build(G,R){
     for(let i=0;i<list.length;i++){
       yield;
       const it=list[i],o=i*5;
-      const stud=kind[o]===STUD;
+      const tag=kind[i],stud=(tag&7)===STUD;
       let count=0,sum=0,paint=0;
       for(let q=o;q<o+5;q++){
-        const g=base[q];
+        const g=tag&4?base[(tag>>>3)*5+q-o]:-1e9;
         if(stud){
           const h=g-ys[q];
           if(h>paint&&h<.06)paint=h;

@@ -5,7 +5,7 @@ const assert=require("node:assert/strict"),T=require("../three.min.js");
 const src=require("node:fs").readFileSync(require.resolve("../kit-street.js"),"utf8");
 const start=src.indexOf("function* settle(list)"),end=src.indexOf("API.flush=0",start);
 assert(start>0&&end>start);
-const assemble=new Function("window","R","T","API","put","cnt","road","surf","Map=globalThis.Map",
+const assemble=new Function("window","R","T","API","put","cnt","road","surf","Map=globalThis.Map","Float64Array=globalThis.Float64Array",
   "const UP=new T.Vector3(0,1,0),_n=new T.Vector3(),_q=new T.Quaternion(),_y=new T.Quaternion();"+
   src.slice(start,end)+"return settle;");
 const fixture=(kind,id=kind,x=0,z=0)=>({kind,x,z,id,yaw:.35,rx:.36,rz:.21});
@@ -161,6 +161,24 @@ function studs(){
     assert(up.distanceTo(new T.Vector3(-.0625,1,0).normalize())<1e-7);
   }
   assert.equal(calls.length,12);assert.equal(new Set(calls).size,12,"no extra surface pass");
+
+  // Check both sides of the compact link and per-fixture tag limits. A stud on
+  // bare pavement must never inherit a later stud's stripe, even in a long chain.
+  let doubles=0;
+  class Heights extends Float64Array{constructor(n){super(n);doubles+=this.length;}}
+  for(const [n,paint] of [[1536,0],[6553,7],[6554,53],[8192,8192],[8193,8193]]){
+    const rows=Array.from({length:n},(_,i)=>({...batch[i===0?0:2],id:i,top:i<paint}));
+    let seen=0;
+    doubles=0;
+    const fit=assemble({},R,T,{flush:0},(id,x,y,z)=>{
+      assert.equal(id,seen++);
+      const lift=id>0&&id<paint ? .026 : .0006;
+      assert(Math.abs(y-road(x,z)-lift)<1e-6,"wrong stripe at "+id+" of "+n);
+    },assert.fail,road,road,Map,Heights);
+    for(const _ of fit(rows)){}
+    assert.equal(seen,n);
+    assert(doubles<=15*n+5*paint,"unused second height rows for "+(n-paint)+" fixtures");
+  }
 }
 studs();
 
