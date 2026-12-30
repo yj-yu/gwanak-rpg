@@ -20,6 +20,7 @@ async function check(browser,width){
   const url=process.argv[2]+"?server=off";
   await p.route(url,r=>r.fulfill({contentType:"text/html",body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body><div id="toasts"></div>'}));
   await p.clock.install();await p.goto(url);
+  await p.addStyleTag({content:part("index.html","#toasts{","@media (prefers-reduced-motion:reduce){.toast")});
   await p.addScriptTag({content:`(()=>{
     const $=id=>document.getElementById(id),sounds=[],play=n=>sounds.push(n);
     window.__audio={play};window.__net={on:()=>{}};
@@ -47,7 +48,12 @@ async function check(browser,width){
       urgent:text("#nt-banner:not([hidden]) b"),sounds:scenario.sounds.slice(),unread:Notify.unread,
       saved:Notify.list().map(n=>[n.title,n.n,n.read])};
   });
-  await p.evaluate(()=>scenario.earn());await p.clock.runFor(210);
+  const legacy=await p.evaluate(()=>{
+    scenario.earn();
+    const line=document.querySelector("#toasts .t-xp");
+    return [line.getClientRects().length,line.getAnimations().length];
+  });
+  await p.clock.runFor(210);
   const reward=await snap();
   await p.evaluate(()=>scenario.toast("진행을 읽지 못해 저장하지 않았어요"));
   await p.clock.runFor(25);
@@ -66,12 +72,13 @@ async function check(browser,width){
   });
   await p.clock.runFor(10);const actions=await snap();
   await p.clock.runFor(7800);const end=await snap();
-  console.log(JSON.stringify({width,reward,failed:failed.top,pending:pending.top,saved:pending.saved,group:actions.multi,
+  console.log(JSON.stringify({width,legacy,reward,failed:failed.top,pending:pending.top,saved:pending.saved,group:actions.multi,
     actions:actions.top,urgent:actions.urgent,end:end.top,errors}));
   await p.evaluate(()=>{Notify.dnd(true);scenario.toast("Save failed: browser storage is blocked");});
   await p.clock.runFor(50);
   assert.deepEqual((await snap()).top,["Save failed: browser storage is blocked"]);
   assert.deepEqual(errors,[]);
+  assert.deepEqual(legacy,[0,0],"the old XP copy should have no layout box or animation");
   assert.deepEqual(reward.float,["+18 XP"]);assert.deepEqual(reward.top,[]);
   assert.deepEqual(reward.sounds,[]);assert.equal(reward.unread,0);
   assert.match(reward.saved[0][0],/^\+18 XP library/);assert.equal(reward.saved[0][2],true);

@@ -23,7 +23,7 @@ const autoBusy=()=>{const b=document.body;if(!b)return false;return b.classList.
 const quiet=()=>S.dnd||autoBusy();
 
 function css(){if($("nt-css"))return;const s=document.createElement("style");s.id="nt-css";s.textContent=`
-#toasts{opacity:0!important;pointer-events:none!important}
+#toasts{display:none!important}
 #nt-stack{position:fixed;z-index:12;top:calc(10px + env(safe-area-inset-top,0px));right:var(--hud-toast-right,calc(max(10px,env(safe-area-inset-right,0px)) + 196px));width:min(300px,calc(100vw - 20px));display:flex;flex-direction:column;gap:6px;pointer-events:none}
 .nt-t{pointer-events:auto;display:flex;gap:8px;align-items:flex-start;background:#17222cf2;border:1px solid var(--line,#3a4b5c);border-left:4px solid var(--nc,#f0b33a);border-radius:10px;padding:7px 9px 7px 8px;color:var(--ink,#f3ecd9);font:13px/1.4 var(--body,system-ui);box-shadow:0 6px 18px #0007;cursor:pointer;position:relative}
 .nt-t .ic{font-size:17px;line-height:1.2;flex:none}
