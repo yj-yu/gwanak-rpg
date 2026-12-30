@@ -21,6 +21,27 @@ async function family(){
 
 const source=fs.readFileSync(require.resolve("../kit-nature.js"),"utf8");
 const end=source.indexOf("(function wait(n)");assert(end>0);
+// Both painters consume the shared result immediately. Keep the exact
+// hedge height, bloom and winter thresholds and the packed RGB values.
+{
+  const frag=source.slice(source.indexOf("const h32="),source.indexOf("const ROCKS="));
+  const {look,hedgeLook}=Function("API",frag+";return {look,hedgeLook};")({});
+  const first=look("boxwood",0,.2,.4);
+  for(const [args,id,c] of [
+    [["boxwood",0,.2,.4,.82],"hedge-box-a",10142044],
+    [["boxwood",0,.2,.4,.82001],"hedge-leaf-a",10142044],
+    [["yew",3,.6,.7,1.2],"hedge-box-b",5930315],
+    [["privet",3,.2,.8,.4],"hedge-bare",12034704],
+    [["azalea",0,.67,.2],"azalea-bloom",16752851],
+    [["azalea",0,.68,.2],"azalea",11524701],
+    [["forsythia",0,.3,.9],"azalea-bloom",16774455],
+    [["wild",3,.1,.1],"shrub-bare",10982531]
+  ]){
+    const result=(args.length===5?hedgeLook:look)(...args);
+    assert.equal(result,first,"no new pair per plant");
+    assert.deepEqual(result,{id,c});
+  }
+}
 async function garden(reference){
   const {w,f}=await family();
   const Kit=w.Kit;

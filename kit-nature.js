@@ -29,8 +29,9 @@ const at=(x,z,k)=>h32(Math.round(x*20),Math.round(z*20),k)/4294967296;
 function vn(x,z,k){const i=Math.floor(x),j=Math.floor(z);let u=x-i,v=z-j;u=u*u*(3-2*u);v=v*v*(3-2*v);const c=(a,b)=>h32(i+a,j+b,k)/4294967296;return (c(0,0)*(1-u)+c(1,0)*u)*(1-v)+(c(0,1)*(1-u)+c(1,1)*u)*v;}
 const lin=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4,srg=v=>v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055,HEX=new Map();
 /* 잎 그림의 평균(선형 0.4, 꽃은 0.62)으로 나눠 '이 색으로 보일' 자리 색을 구한다. k 밝기, w 누르스름한 정도 */
+function channel(v,m,k,grey){return Math.max(0,Math.min(255,Math.round(srg(Math.min(1,v*k*m/grey))*255)));}
 function tint(hex,k=1,w=0,grey=.4){let q=HEX.get(hex);if(!q){const n=parseInt(hex.slice(1),16);HEX.set(hex,q=[n>>16&255,n>>8&255,n&255].map(v=>lin(v/255)));}
-  const f=(v,m)=>Math.max(0,Math.min(255,Math.round(srg(Math.min(1,v*k*m/grey))*255)));return f(q[0],1+w)<<16|f(q[1],1)<<8|f(q[2],1-w*1.6);}
+  return channel(q[0],1+w,k,grey)<<16|channel(q[1],1,k,grey)<<8|channel(q[2],1-w*1.6,k,grey);}
 API.tint=tint;const pick=(a,t)=>a[Math.min(a.length-1,Math.floor(t*a.length))];
 
 /* ───────── 관목과 생울타리: 종 → 계절별 [부품, 색들]. size 는 부품의 기준 폭, 높이, 깊이 ───────── */
@@ -46,15 +47,18 @@ const SP={
   burning:{id:"burning-bush",c:[["#7c9c45"],["#4f7836"],["#b22d2c","#a3262f","#c04032"],["#75675a"]],bare:1},
   forsythia:{id:"shrub-wild",c:[["#ecc42a"],["#5a8440","#648c44"],["#94923e","#a0873a"],["#7d6c58"]],bare:1},
   privet:{id:"euonymus",c:[["#7f9f46"],["#527834"],["#7d7a37"],["#75675a"]],bare:1}};
-// 종, 계절, 두 난수 → [부품, 색]
+// Both painters read the two fields immediately, before touching a group.
+const leaf={id:"",c:0};
+function swatch(id,c){leaf.id=id;leaf.c=c;return leaf;}
 function look(sp,s,t,u){const S=SP[sp]||SP.wild,k=.86+.28*u,w=(t-.5)*.16;
-  if(sp==="forsythia"&&!s)return ["azalea-bloom",tint(S.c[0][0],.92+.12*u,0,.62)];// 개나리: 잎보다 꽃이 먼저라 온통 노랗다
-  if(sp==="azalea"&&s===0&&t<.68)return ["azalea-bloom",tint(pick(BLOOM,(t/.68*7.3)%1),.94+.12*u,0,.62)];
-  if(S.bare&&s===3||sp==="azalea"&&s===3&&t<.42)return ["shrub-bare",tint("#74665a",k)];
-  return [S.id,tint(pick(S.c[s],t),k,w)];}
-const HEDGE={boxwood:"box",yew:"box",euonymus:"leaf",azalea:"leaf",wild:"leaf",privet:"leaf"};
-function hedgeLook(sp,s,t,u,h){const S=SP[sp]||SP.euonymus;if(S.bare&&s===3)return ["hedge-bare",tint("#74665a",.86+.28*u)];
-  const f=h>.82&&sp!=="yew"?"leaf":HEDGE[sp]||"leaf";return ["hedge-"+f+(u<.5?"-a":"-b"),tint(pick(S.c[s],.3),.93+.14*u,(t-.5)*.06)];}
+  if(sp==="forsythia"&&!s)return swatch("azalea-bloom",tint(S.c[0][0],.92+.12*u,0,.62));// 개나리: 잎보다 꽃이 먼저라 온통 노랗다
+  if(sp==="azalea"&&s===0&&t<.68)return swatch("azalea-bloom",tint(pick(BLOOM,(t/.68*7.3)%1),.94+.12*u,0,.62));
+  if(S.bare&&s===3||sp==="azalea"&&s===3&&t<.42)return swatch("shrub-bare",tint("#74665a",k));
+  return swatch(S.id,tint(pick(S.c[s],t),k,w));}
+function hedgeLook(sp,s,t,u,h){const S=SP[sp]||SP.euonymus;if(S.bare&&s===3)return swatch("hedge-bare",tint("#74665a",.86+.28*u));
+  const box=sp==="yew"||sp==="boxwood"&&!(h>.82);
+  const id=box?(u<.5?"hedge-box-a":"hedge-box-b"):(u<.5?"hedge-leaf-a":"hedge-leaf-b");
+  return swatch(id,tint(pick(S.c[s],.3),.93+.14*u,(t-.5)*.06));}
 
 /* ───────── 바위: 크기(긴 쪽 m)에 맞는 스캔 ───────── */
 const ROCKS=[["rock-broad",3.06],["rock-dome",2.5],["rock-long",2.52],["rock-block",1.81],["rock-moss-b",1.76],["rock-moss-a",1.68],["rock-moss-c",1.56],["rock-wedge",1.36],["rock-egg",1.21],["land-b",.87],["land-a",.82],["land-c",.78],["stream-a",.55],["stream-b",.49],["stream-c",.30],["stone-a",.22],["stone-b",.19]];
@@ -76,7 +80,7 @@ class Group{
   hedge(sp,x,y,z,yaw,len,h,w,o={}){if(this.cut&8&&Survey.cut(8,x,z))return;if(sp==="euonymus"&&h32(Math.floor(x/120),Math.floor(z/120),51)%5<2)sp="privet";/* 사철나무 울타리 다섯에 둘은 겨울에 잎 지는 쥐똥나무로(추정) */const t=o.t??at(x,z,1),u=at(z,x,2);const turn=u*97%1<.5;this.items.push({sp,x,y,z,len,h,w,yaw:yaw+(turn?Math.PI:0),t,u,pitch:(turn?-1:1)*(o.pitch||0),far:o.far,k:null});this.paint(this.items.length-1);}
   put(fam,id,x,y,z,o){return (fam==="green"?this.g:this.n).put(id,x,y,z,o);}
   rock(x,y,z,size,o={}){if(this.cut&64&&Survey.cut(64,x,z))return;const t=at(x,z,5),[id,s]=rockFor(size,o.kind,t),f=o.flat||1;this.n.put(id,x,y,z,{yaw:o.yaw??t*6.283,s:[s,s*f,s],age:o.age??.25+.5*at(z,x,6),tilt:o.tilt,far:(o.far||Math.min(600,Math.max(70,size*230)))*FK});}
-  paint(i){const p=this.items[i],[id,c]=p.b?look(p.sp,season,p.t,p.u):hedgeLook(p.sp,season,p.t,p.u,p.h);
+  paint(i){const p=this.items[i],{id,c}=p.b?look(p.sp,season,p.t,p.u):hedgeLook(p.sp,season,p.t,p.u,p.h);
     // Store metres, then apply the current tier even to plants placed before a quality change.
     const far=(p.far||Q.shrub)*FK;
     if(p.k!=null&&Kit.families?.green?.tintIfSame?.(this.g.ids?.[p.k],id,c,far))return;
@@ -421,7 +425,7 @@ function* garden(o){const E=new Group("garden");o.updateWorldMatrix(true,false);
 // 꽃, 고사리, 맥문동 한 포기: 겨울에는 꽃 대신 마른 포기나 낮은 회양목
 function paintPlant(E,i){const p=E.items[i],s=season;let id=p.fam,c;const o={yaw:p.t*6.283+p.u*3,s:p.s,far:p.far?p.far*FK:undefined};
   if(p.fam==="fern")c=tint(pick(FERN[s],p.t),.88+.24*p.u);else if(p.fam==="liriope"){id=s===1&&p.u<.7?"liriope-bloom":"liriope";c=tint(["#58773a","#48692f","#4c6a32","#58683a"][s],.9+.2*p.u);}
-  else if(p.fam==="azalea-bloom"){if(s)[id,c]=look("azalea",s,p.t,p.u);else c=tint(p.hex,.95,0,.62);}
+  else if(p.fam==="azalea-bloom"){if(s)({id,c}=look("azalea",s,p.t,p.u));else c=tint(p.hex,.95,0,.62);}
   else if(p.fam==="wist"){id="azalea-bloom";c=tint(p.hex,.86+.24*p.u,0,.62);o.q=[Math.cos(p.t*3.14),0,Math.sin(p.t*3.14),0];o.s=s?.001:p.s;}// 거꾸로 매달린 꽃송이(봄에만)
   else if(p.fam==="roof"){id=s===3?"shrub-bare":"kudzu";c=s===3?tint("#74665a",.9):tint(["#7f9f4c","#4f7a36","#a58f3c"][s],.9+.2*p.u);}
   else if(p.fam==="meadow"||p.fam==="clover"||p.fam==="dandelion"||p.fam==="violet"){const wild=p.fam==="dandelion"||p.fam==="violet";if(s===3&&p.fam!=="meadow")id=p.t<.5?"turf-a":"turf-b";else if(wild&&s)id="weed";
