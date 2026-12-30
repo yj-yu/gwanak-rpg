@@ -263,15 +263,18 @@ function buildVehicle(kind){const T=THREE,g=new T.Group();g.name="mvVehicle";
       const bk=new T.Mesh(new T.BoxGeometry(0.26,0.18,0.2),metal);bk.position.set(0,0.82,0.5);g.add(bk);}}
   g.traverse(o=>{if(o.isMesh)o.castShadow=true;});return g;}
 function vehicleMesh(){const P=G.P;const show=riding()&&P.obj.visible!==false&&!free.fly;
-  if(show&&(!st.vMesh||st.vKind!==S.vehicle)){
+  const make=show&&globalThis.KitYard?.buildRide;
+  if(show&&(!st.vMesh||st.vKind!==S.vehicle||st.vMake!==make)){
     if(st.vMesh){
       st.vMesh.removeFromParent();
       // Only this group owns the rider's model. Wheels share materials.
       const used=new Set();
       for(const m of st.vMesh.children){used.add(m.geometry);used.add(m.material);}
       for(const a of used)a?.dispose();
+      st.vMesh=null;
     }
-    st.vMesh=buildVehicle(S.vehicle);st.vKind=S.vehicle;P.obj.add(st.vMesh);
+    st.vMesh=make?.(S.vehicle)||buildVehicle(S.vehicle);
+    st.vMake=make;st.vKind=S.vehicle;P.obj.add(st.vMesh);
   }
   if(st.vMesh){if(st.vMesh.parent!==P.obj)P.obj.add(st.vMesh);st.vMesh.visible=show;const s=1/(P.obj.scale.x||1);st.vMesh.scale.setScalar(s);}}
 

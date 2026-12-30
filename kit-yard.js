@@ -630,18 +630,38 @@ API.SIZE=SIZE;
 function* spread(J){for(const [k,x,z,a,o] of J.items||[]){yield;if(!SET[k])continue;const r=o?.r??SIZE[k]??.6;if(!o?.raw&&(hit(x,z,r)||kitBusy(x,z,r*.8)||G.buildingAt(x,z,.05)||R.isRoad(x,z))){ST.dropped++;continue;}mark(x,z,r);SET[k](x,z,a*PI/180,o);done("more",1);}}
 
 /* ───────── 타는 탈것: movement.js 가 만든 묶음의 속을 부품 모양으로 바꾼다. 색 칠한 몸은 따로 두어 탈것 색 바꾸기(core-loop.js)가 그대로 먹는다 ───────── */
-function mount(v,kind){
-  const [id,c]=RENT[kind]||RENT.bike,name=OWN[id],f=Kit.families[name],g=Kit.geometry(name,id,f?.low?1:0);if(!g)return;
-  const L=f.parts[f.idx.get(id)].lods[f.low?1:0],P=f.D.P,ix=g.index.array,body=[],rest=[];for(let i=0;i<ix.length;i+=3)(P[(L[2]+ix[i])*4+3]&16384?body:rest).push(ix[i],ix[i+1],ix[i+2]);
-  for(const o of v.children.slice()){o.removeFromParent();o.geometry?.dispose();o.material?.dispose();}
-  const M=(l,color)=>{const q=new T.BufferGeometry();for(const k in g.attributes)q.setAttribute(k,g.attributes[k]);q.setIndex(l);q.boundingSphere=g.boundingSphere;const m=new T.Mesh(q,new T.MeshLambertMaterial({color,vertexColors:true}));m.castShadow=true;v.add(m);};
-  M(body,"#"+c.toString(16).padStart(6,"0"));M(rest,"#ffffff");
+// The model is ready before the first frame of a ride. Movement also
+// checks the builder when a fallback vehicle was created during loading.
+function buildRide(kind){
+  const [id,c]=RENT[kind]||RENT.bike,name=OWN[id],f=Kit.families[name];
+  if(!f)return;
+  const level=f.low?1:0,g=Kit.geometry(name,id,level);if(!g)return;
+  const L=f.parts[f.idx.get(id)].lods[level],P=f.D.P,ix=g.index.array;
+  const tint=i=>P[(L[2]+ix[i])*4+3]&16384;
+  let n=0;
+  for(let i=0;i<ix.length;i+=3)if(tint(i))n+=3;
+  const body=new ix.constructor(n),rest=new ix.constructor(ix.length-n);
+  let b=0,r=0;
+  for(let i=0;i<ix.length;i+=3){
+    const painted=tint(i),dst=painted?body:rest,j=painted?b:r;
+    dst[j]=ix[i];dst[j+1]=ix[i+1];dst[j+2]=ix[i+2];
+    if(painted)b+=3;else r+=3;
+  }
+  const v=new T.Group();v.name="mvVehicle";v.userData.yard=1;
+  function add(array,color){
+    const q=new T.BufferGeometry();
+    for(const k in g.attributes)q.setAttribute(k,g.attributes[k]);
+    q.setIndex(new T.BufferAttribute(array,1));q.boundingSphere=g.boundingSphere;
+    const m=new T.Mesh(q,new T.MeshLambertMaterial({color,vertexColors:true}));
+    m.castShadow=true;v.add(m);
+  }
+  add(body,c);add(rest,0xffffff);
+  return v;
 }
-function ridden(){const o=G.P?.obj;if(!o||!window.Move)return;let on=false;try{on=Move.state().ride;}catch(e){}if(!on)return;const v=o.children.find(c=>c.name==="mvVehicle");if(v&&!v.userData.yard){v.userData.yard=1;mount(v,Move.S?.vehicle);}}
 
 /* ───────── 시작 ───────── */
 let beat=0;
-function tick(){if(document.hidden)return;const c=G.camera.position,now=performance.now();beat++;ridden();lift(c,now);if(beat%4)return;
+function tick(){if(document.hidden)return;const c=G.camera.position,now=performance.now();beat++;lift(c,now);if(beat%4)return;
   shelters();latecomers();if(FALL)fallen(FALL.im);
   if(beat%20===0){const s=season();if(s!==SEA){SEA=s;for(const [b,i,x,y,z,o,k] of BEDS){o.c=BLOOM[s][k];b.set(i,x,y,z,o);}}}}
 async function boot(){
@@ -665,6 +685,10 @@ async function boot(){
   await run("grates",grates());
   if(J&&!QS.has("yardlog"))await run("more",spread(J));
   latecomers();setInterval(()=>{try{tick();}catch(e){if(!API.tickError){API.tickError=String(e&&e.stack||e);console.warn("[YARD]",e);}}},250);
+  API.buildRide=kind=>{
+    try{return buildRide(kind);}
+    catch(e){if(!API.rideError){API.rideError=String(e);console.warn("[YARD] ride",e);}}
+  };
   API.ready=true;ST.ms=Math.round(performance.now());
   // 자전거 자료가 늦게 온 경우
   if(window.BikeRack?.kit&&!BikeRack.props?.().kit)until(()=>BikeRack.ready,60000).then(v=>v&&run("racks",BikeRack.kit(API)));
