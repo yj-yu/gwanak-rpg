@@ -396,7 +396,26 @@ function* build(G,R){
     const lots=new Map();for(const s of S?.stalls||[])(lots.get(s.lot)||lots.set(s.lot,[]).get(s.lot)).push(s);
     const evs=[],heads=[...lots].sort((a,b)=>b[1].length-a[1].length);
     for(const [lot,L] of heads){yield;const P=lot.p,cx=P.reduce((s,q)=>s+q[0],0)/P.length,cz=P.reduce((s,q)=>s+q[1],0)/P.length,camp=inCampus(cx,cz),id=H(cx,cz,1)<.6?"wheelstop-rubber":"wheelstop-conc";
-      for(const s of L){yield;const x=s.x-s.nx*1.92,z=s.z-s.nz*1.92;if(!G.buildingAt(x,z,.2))flush(id,x,z,yawOf(s.nx,s.nz),.8,.06,"road",{age:.3+.5*H(x,z,2)});}
+      for(const s of L){
+        yield;
+        const x=s.x-s.nx*1.92,z=s.z-s.nz*1.92;
+        if(G.buildingAt(x,z,.2))continue;
+        const yaw=yawOf(s.nx,s.nz),age=.3+.5*H(x,z,2);
+        // A long stop can bridge a crest or disappear into a dip. Only
+        // split on a bend, never on a uniform incline or between decks.
+        const u=s.nz,v=-s.nx,m=road(x,z);
+        const a=road(x-u*.9,z-v*.9),b=road(x+u*.9,z+v*.9);
+        const bend=Math.max(Math.abs((a+b)*.5-m),
+          Math.abs(road(x-u*.45,z-v*.45)-(a+m)*.5),
+          Math.abs(road(x+u*.45,z+v*.45)-(b+m)*.5));
+        if(bend>.02&&Math.max(Math.abs(a-m),Math.abs(b-m))<.4&&
+            !G.buildingAt(x-u*.7,z-v*.7,.2)&&!G.buildingAt(x+u*.7,z+v*.7,.2)){
+          // Two 60 cm stops on the wheel tracks. Fit both or neither.
+          const pair={age,s:[1/3,1,1],grp:{}};
+          flush(id,x-u*.7,z-v*.7,yaw,.29,.07,"road",pair);
+          flush(id,x+u*.7,z+v*.7,yaw,.29,.07,"road",pair);
+        }else flush(id,x,z,yaw,.8,.06,"road",{age});
+      }
       if(!camp||L.length<8)continue;
       // 투광등: 서로 가장 먼 두 귀
       const C=P.map(q=>{const l=Math.hypot(q[0]-cx,q[1]-cz)||1;return [q[0]+(q[0]-cx)/l*1.3,q[1]+(q[1]-cz)/l*1.3];}).filter(q=>free(q[0],q[1],.4,{path:true,slope:true}));
