@@ -163,16 +163,35 @@ await yieldF();
 await yieldF();
 
 /* ───────── 빈자리 검사 ───────── */
-function ok(x,z,r,o){o=o||{};if(window.EngTowers?.inDoorWalk?.(x,z,r))return false;if(rget(x,z)===255)return false;const forb=(o.allowPath?0:1)|2|4|8|16|(o.door?0:32);
-  if(rget(x,z)&forb)return false;if(G.buildingAt(x,z,0))return false;
-  // Check supplemental paving here, after shuffling, to keep the other candidates in order.
+function ok(x,z,r,o){
+  o=o||{};
+  if(window.EngTowers?.inDoorWalk?.(x,z,r))return false;
+  const forb=(o.allowPath?0:1)|2|4|8|16|(o.door?0:32);
+  // Outside the grid is 255, already caught by every mask. Check the centre once.
+  if(rget(x,z)&forb||G.buildingAt(x,z,0))return false;
   if(R?.isParkingApron?.(x,z,r))return false;
-  const rr=r+0.2;for(let dz=-Math.floor(rr);dz<=rr;dz++)for(let dx=-Math.floor(rr);dx<=rr;dx++){if(dx*dx+dz*dz>rr*rr+0.3)continue;const px=x+dx,pz=z+dz;
-    if(rget(px,pz)&forb)return false;if(R&&(R.isRoad(px,pz)||R.isCrosswalk(px,pz)||(!o.allowWalk&&R.isSidewalk(px,pz))))return false;if(G.buildingAt(px,pz,0))return false;}
-  const bp=r+(o.bpad!=null?o.bpad:0.9);for(let k=0;k<10;k++){const a=k/10*6.2832;if(G.buildingAt(x+Math.cos(a)*bp,z+Math.sin(a)*bp,0))return false;}
-  if(r>0.5){const h0=gH(x,z);let mx=0;for(const [dx,dz] of [[r,0],[-r,0],[0,r],[0,-r],[r*.7,r*.7],[-r*.7,-r*.7]])mx=Math.max(mx,Math.abs(gH(x+dx,z+dz)-h0));if(mx>Math.max(0.32,r*0.16))return false;}
+  const rr=r+0.2,end=Math.floor(rr),limit=rr*rr+0.3;
+  for(let dz=-end;dz<=end;dz++)for(let dx=-end;dx<=end;dx++){
+    if(dx*dx+dz*dz>limit)continue;
+    const px=x+dx,pz=z+dz,outer=dx||dz;
+    if(outer&&(rget(px,pz)&forb))return false;
+    if(R&&(R.isRoad(px,pz)||R.isCrosswalk(px,pz)||(!o.allowWalk&&R.isSidewalk(px,pz))))return false;
+    if(outer&&G.buildingAt(px,pz,0))return false;
+  }
+  const bp=r+(o.bpad!=null?o.bpad:0.9);
+  for(let k=0;k<rim.length;k+=2)if(G.buildingAt(x+rim[k]*bp,z+rim[k+1]*bp,0))return false;
+  if(r>0.5){
+    const h=gH(x,z),d=r*.7;
+    const mx=Math.max(Math.abs(gH(x+r,z)-h),Math.abs(gH(x-r,z)-h),
+      Math.abs(gH(x,z+r)-h),Math.abs(gH(x,z-r)-h),
+      Math.abs(gH(x+d,z+d)-h),Math.abs(gH(x-d,z-d)-h));
+    if(mx>Math.max(0.32,r*0.16))return false;
+  }
   // The one-metre mask can miss a paved edge under a doorway or a vending cabinet.
-  return !((o.door||o.clearLane)&&R?.nearAsphalt?.(x,z));}
+  return !((o.door||o.clearLane)&&R?.nearAsphalt?.(x,z));
+}
+const rim=[];
+for(let k=0;k<10;k++){const a=k/10*6.2832;rim.push(Math.cos(a),Math.sin(a));}
 const claim=(x,z,r)=>disc(x,z,r+0.35,8);
 
 /* ───────── 도형 굽기 ───────── */
