@@ -274,6 +274,38 @@ function prepare(D){
   return prepared;
 }
 
+// Adjacent edges of a parking polygon can claim the same corner.
+// Compare the two rectangles along both local axes of each car.
+function parkedOverlap(a,b){
+  const x=a.x-b.x,z=a.z-b.z;
+  const s=Math.abs(a.s*b.c-a.c*b.s),c=Math.abs(a.c*b.c+a.s*b.s);
+  return Math.abs(x*a.c-z*a.s)<a.w+b.w*c+b.l*s&&Math.abs(x*a.s+z*a.c)<a.l+b.l*c+b.w*s&&
+         Math.abs(x*b.c-z*b.s)<b.w+a.w*c+a.l*s&&Math.abs(x*b.s+z*b.c)<b.l+a.l*c+a.w*s;
+}
+function* parkedCars(lots,low,mark){
+  const cells=new Map(),keep=new Uint8Array(lots.length);
+  // Give the common set priority, then fill the extra stalls on high.
+  for(let pass=0;pass<=(low?0:1);pass++){
+    slot:for(let i=0;i<lots.length;i++){
+      if(i%24===0)yield;
+      const {x,z,ry}=lots[i],h=hash(x+.5,z-.5);
+      if(pass===0?h>=.4:h<.4||h>=.65)continue;
+      mark(x,z,1.3,1); // preserve reservations used by later street props
+      const spec=FleetSpecs[FleetSpawn.parkedModel(x,z)];
+      const box={x,z,s:Math.sin(ry),c:Math.cos(ry),w:spec.width/2,l:spec.length/2};
+      // The longest diagonal in the parked fleet is under 6 m.
+      const key=Math.floor(x/6)*4096+Math.floor(z/6);
+      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
+        for(let p=cells.get(key+a*4096+b);p;p=p.next)if(parkedOverlap(box,p))continue slot;
+      }
+      box.next=cells.get(key);
+      cells.set(key,box);
+      keep[i]=1;
+    }
+  }
+  return lots.filter((_,i)=>keep[i]);
+}
+
 /* ───────── 본체 ───────── */
 function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
   if(window.Render&&Render.tier==="low")LOW=true;
@@ -738,7 +770,8 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
         if(!pip(cx,cz,P)||!pip(ex,ez,P)||inSkip(cx,cz)||G.buildingAt(cx,cz,1.2))continue;
         const ra=R.roadAt&&R.roadAt(cx,cz);if(ra&&(ra.major||ra.half>2.9))continue;// 주차통로(폭 5m)가 아닌 차도 위 칸
         if(busy(cx,cz,1.3,1|2))continue;lots.push({x:cx,z:cz,ry:ryOf(nx,nz)+(hash(cx,cz)<0.5?0:Math.PI)});API.stalls.push({x:cx,z:cz,nx,nz,lot:ar});}}}
-  const occK=LOW?0.4:0.65;const cars=lots.filter(q=>hash(q.x+0.5,q.z-0.5)<occK);for(const q of cars)mark(q.x,q.z,1.3,1);ST.stalls=lots.length;ST.cars=cars.length;
+  const cars=yield* parkedCars(lots,LOW,mark);
+  ST.stalls=lots.length;ST.cars=cars.length;
 
   for(const L of LAYERS)if(!L.mesh){yield;mountLayer(root,L,G.camera);}
   ST.low=LOW;ST.draw=LAYERS.filter(L=>L.mesh).length;
