@@ -1,6 +1,5 @@
 /* 이동 편의 (movement.js) — 관악 RPG
-   최신 오픈월드, 모바일 게임(원신, 젤다, WoW, GTA, 포켓몬고 등)의 조작 편의를 참고했다. 본체(index.html)는 바꾸지 않고
-   window.__g(P, keys, joy, camera, hAt, buildingAt, walkTo …)와 HK "frame" 고리(window.RPG 프록시)만 쓴다.
+   window.__g와 RPG의 frame 고리로 이동을 갱신한다.
 
    ── 조작 ──
 , 달리기 고정: CapsLock 또는 Shift 두 번 톡톡(고정 중 Shift를 누르고 있으면 걷기). W 두 번 톡톡 → 누르는 동안 달리기.
@@ -264,7 +263,16 @@ function buildVehicle(kind){const T=THREE,g=new T.Group();g.name="mvVehicle";
       const bk=new T.Mesh(new T.BoxGeometry(0.26,0.18,0.2),metal);bk.position.set(0,0.82,0.5);g.add(bk);}}
   g.traverse(o=>{if(o.isMesh)o.castShadow=true;});return g;}
 function vehicleMesh(){const P=G.P;const show=riding()&&P.obj.visible!==false&&!free.fly;
-  if(show&&(!st.vMesh||st.vKind!==S.vehicle)){if(st.vMesh)P.obj.remove(st.vMesh);st.vMesh=buildVehicle(S.vehicle);st.vKind=S.vehicle;P.obj.add(st.vMesh);}
+  if(show&&(!st.vMesh||st.vKind!==S.vehicle)){
+    if(st.vMesh){
+      st.vMesh.removeFromParent();
+      // Only this group owns the rider's model. Wheels share materials.
+      const used=new Set();
+      for(const m of st.vMesh.children){used.add(m.geometry);used.add(m.material);}
+      for(const a of used)a?.dispose();
+    }
+    st.vMesh=buildVehicle(S.vehicle);st.vKind=S.vehicle;P.obj.add(st.vMesh);
+  }
   if(st.vMesh){if(st.vMesh.parent!==P.obj)P.obj.add(st.vMesh);st.vMesh.visible=show;const s=1/(P.obj.scale.x||1);st.vMesh.scale.setScalar(s);}}
 
 /* ───────── 자동 달리기, 달리기 고정 ───────── */
