@@ -65,7 +65,7 @@ function rockFor(size,kind,t){const re=RSET[kind]||RSET.any;let c=ROCKS.filter(r
 // Reserve the batch slot when creating seasonal records. The first paint fills it in place.
 const groups=new Set();
 class Group{
-  constructor(name){this.name=name;this.cut=name==="dressing"?0:(window.Survey?.mask||0)&(8|16|64);/* 실물에 없다고 적힌 자리의 생울타리, 관목, 바위는 심지 않는다. 구역 자료가 직접 적은 것은 그대로 */this.g=Kit.batch("green");this.n=Kit.batch("nature");this.items=[];this.on=true;groups.add(this);}
+  constructor(name){this.name=name;this.cut=name==="dressing"?0:(window.Survey?.mask||0)&(8|16|64);/* 실물에 없다고 적힌 자리의 생울타리, 관목, 바위는 심지 않는다. 구역 자료가 직접 적은 것은 그대로 */this.g=Kit.batch("green");this.n=Kit.batch("nature");this.items=[];this.on=true;this.paintFrom=-1;groups.add(this);}
   // 관목. x y z 는 밑동, o: w h d(m, 없으면 기준 크기) yaw t(0~1) far
   bush(sp,x,y,z,o={}){if(this.cut&16&&Survey.cut(16,x,z))return;const nid=SP[sp]?.id||"shrub-wild",N=SIZE[nid],t=o.t??at(x,z,1),u=at(z,x,2);let w=o.w||N[0]*(.85+.3*t)*(o.k||1),h=o.h||N[1]*(.85+.3*u)*(o.k||1),d=o.d||w*(.92+.16*u);
     // 부품보다 훨씬 크면 잎까지 커지지 않게 여럿으로 나눈다
@@ -491,7 +491,25 @@ function* sweep(){const st=G.scene.children.slice(),veg={};let n=0;
     if(/^veg-/.test(o.name)&&KENNEY[o.name.slice(4)]){(veg[o.name.slice(4)]??=[]).push(o);continue;}
     if(w?.shrub&&w.kind!=="pinepad"&&!/^(beds-|dress-)/.test(o.name)&&o.count&&!o.userData.streetLod)yield* adoptShrubs(o);}
   for(const k in veg)yield* adoptKenney(k,veg[k]);}
-function repaintAll(){for(const E of [...groups]){if(E.fixed||E.name==="big"||E.name==="small"||E.name==="mirror")continue;add((function*(){for(let i=0;i<E.items.length;i++){if(!groups.has(E))return;repaint(E,i);if(i%80===79)yield;}})(),0,"season");}}
+function* paintGroup(E){
+  try{
+    while(E.paintFrom<E.items.length){
+      if(!groups.has(E))return;
+      repaint(E,E.paintFrom++);
+      if(E.paintFrom%80===0)yield;
+    }
+  }finally{E.paintFrom=-1;}
+}
+function repaintAll(){
+  for(const E of groups){
+    if(E.fixed||E.name==="big"||E.name==="small"||E.name==="mirror"||!E.items.length)continue;
+    // Each slice reads the current season and tier. Revisit the painted prefix
+    // on a change and let the queued job cover the untouched tail just once.
+    const idle=E.paintFrom<0;
+    E.paintFrom=0;
+    if(idle)add(paintGroup(E),0,"season");
+  }
+}
 // 놀다가 그래픽 품질이 바뀌면 촘촘한 정도와 보이는 거리를 다시 맞춘다
 addEventListener("gwanak:gfx",()=>{if(!API.live||!tune())return;for(const L of layers){L.old=1;for(const C of L.C.values())C.old=1;}repaintAll();});
 let sweeping=false,nextSweep=0,sweeps=0,frame=0;

@@ -48,6 +48,8 @@ async function range(phone){
   Function("window","Kit","location","addEventListener","requestAnimationFrame",source.slice(0,end)+`
     API.live=true;R={groundHeight:()=>1};season=0;tune();
     API.drain=()=>{while(left()){const q=fast.length?fast:slow;for(const _ of q.shift()){}}};
+    API.step=()=>{const q=fast.length?fast:slow;if(q[0].next().done)q.shift();};
+    API.season=s=>{season=s;repaintAll();};
   })();`)(w,Kit,{search:""},(key,fn)=>{if(key==="gwanak:gfx")change=fn;},()=>1);
   const a=w.KitNature;
   const plant=()=>{
@@ -74,7 +76,32 @@ async function range(phone){
     assert.deepEqual(after,[target,target,91.2,91.2].map(m=>Math.fround(m*(low?1/.6:1))));
     late.remove();
   }
-  early.remove();assert.equal(f.cells.size,0);
+  // A tier burst before the queue starts only needs the final paint.
+  let visits=0;
+  const paint=f.tintIfSame;
+  f.tintIfSame=function(...args){visits++;return paint.apply(this,args);};
+  const tier=t=>{w.Render.tier=t;change();};
+  const extend=g=>{
+    for(let i=0;i<180;i++)g.bush("azalea",i,1,3,{t:.1});
+    return g;
+  };
+  extend(early);
+  const n=early.items.length;
+  tier("high");tier("low");tier("high");a.drain();
+  assert.equal(visits,n,"queued the same group three times");
+  // Change the season after one slice. Refresh the first 80 as well, but
+  // leave only one pass over the untouched tail, with the latest range.
+  visits=0;tier("low");a.step();assert.equal(visits,80);
+  a.season(3);tier("high");a.drain();
+  assert.equal(visits,n+80,"repainted an untouched tail twice");
+  const late=extend(plant());
+  const data=g=>g.g.ids.map(i=>[f.part[i],f.lim[3*i+2],...f.rows.subarray(i*12,i*12+12)]);
+  assert.deepEqual(data(early),data(late),"mixed season or range after an interrupted paint");
+  // A removed planting must not repaint the slots reused by its successor.
+  late.remove();tier("low");a.step();early.remove();
+  const next=plant(),before=data(next);
+  a.drain();assert.deepEqual(data(next),before);
+  next.remove();assert.equal(f.cells.size,0);
 }
 async function main(){
   await range(true);await range(false);
