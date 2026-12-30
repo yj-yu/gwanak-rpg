@@ -32,7 +32,26 @@ async function test(shift){
     assert.equal(o.u.value.image.width,width);
     assert.equal(o.u.value.image.height,1,"a small room only needs one row");
   }
-  for(let i=0;i<=width;i++)propsInRoom.put(part,0,0,-8,{far:100});
+  // Three texels per object. A transform that crosses the end of a row
+  // must grow the table before either pass reads it.
+  const first=room.uI.value,n=Math.floor(width/3);
+  assert.equal(first.image.height,1,"initial room transform table");
+  assert.equal(room.cap,n);
+  assert.equal(f.uI.value.image.height,Math.ceil(3*256/width));
+  let retired=0;
+  first.addEventListener("dispose",()=>retired++);
+  for(let i=0;i<n;i++)propsInRoom.put(part,0,0,-8,{far:100});
+  assert.equal(room.uI.value,first);
+  const old=first.image.data.slice(0,n*12);
+  propsInRoom.put(part,0,0,-8,{far:100});
+  assert.equal(retired,1);
+  assert.equal(room.uI.value.image.height,2);
+  assert.deepEqual(room.rows.subarray(0,n*12),old);
+  for(let i=n+1;i<=width;i++)propsInRoom.put(part,0,0,-8,{far:100});
+  assert.equal(room.uI.value.image.data,room.rows);
+  assert.equal(room.rows.length,4*width*4);
+  assert.equal(room.part.length,room.cap);
+  assert.equal(retired,1);
   for(const o of [room.main,room.shade]){
     const before=o.u.value;
     let disposed=0;

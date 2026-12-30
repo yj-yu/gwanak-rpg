@@ -302,7 +302,7 @@ class Family{
     const hold=stage.world&&window.MemDiet?.staticSource;
     if(hold)this.D=worldSource(D,g,hold);
     this.n=0;this.cap=0;this.free=[];this.cells=new Map();this.stamp=1;this.uI={value:null};this.uA={value:null};this.atlas=!!D.J.atlas;
-    this.main=this.pass();this.shade=this.pass();this.uO=this.main.u;this.uOs=this.shade.u;this.grow(256);
+    this.main=this.pass();this.shade=this.pass();this.uO=this.main.u;this.uOs=this.shade.u;this.grow(stage.world?256:1);
   }
   pass(){
     const size=this.stage.world?TW*2:TW;
@@ -333,7 +333,7 @@ class Family{
     if(n<=this.cap)return;
     // Grow geometrically for individual additions. Larger up-front reservations
     // already specify their upper bound and need only the final row rounded up.
-    let cap=Math.max(256,this.cap*2,n);
+    let cap=Math.max(this.cap*2,n);
     if(this.baseRows){
       // After reaching an old boundary, use a half step before doubling.
       const now=this.uI.value.image.height;
