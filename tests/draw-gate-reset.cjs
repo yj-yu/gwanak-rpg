@@ -4,7 +4,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),T=require("../t
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.1,500);
 const f=new T.Frustum().setFromProjectionMatrix(camera.projectionMatrix),player=new T.Group();
 scene.add(player);
-const world={THREE:T,__g:{P:{obj:player}}},events={},canvas={id:"c"};
+const world={THREE:T,__isMobile:!!process.env.DG_MOBILE,__g:{P:{obj:player}}},events={},canvas={id:"c"};
 let clock=200,props=new WeakMap(),compiled=0;
 const renderer={
   domElement:canvas,properties:{get(m){if(!props.has(m))props.set(m,{});return props.get(m);}},
@@ -45,4 +45,35 @@ assert.deepEqual(draw(a),[true]);
 gate.reset();
 assert.deepEqual(draw(a),[false]);
 assert.deepEqual(draw(a),[true]);
-console.log("PASS: restored canvas rechecks distant scenery, leaving the player and the ground visible");
+// Multiple street props can share one geometry. Only one mesh is passed to
+// mem-diet's unload(), even though dispose invalidates every copy's buffer.
+const one=make(245),other=make(265),last=make(285);
+one.material=other.material=last.material=a.material;
+last.geometry=other.geometry=one.geometry;
+assert.deepEqual(draw(one,other,last),[true,true,true]);
+const text=fs.readFileSync(require.resolve("../mem-diet.js"),"utf8");
+const body=text.slice(text.indexOf("const owner=new WeakMap()"),text.indexOf("/* ───────── 돌리기"));
+assert(body.includes("function unload("));
+const unload=new Function("T","G","window","DrawGate","now",`
+  const slim=new WeakMap(),ST={},round=5;
+  ${body}
+  return o=>{offN=0;unload(o,o.geometry);};
+`)(T,{camera},world,gate,()=>clock);
+let retired=0;
+one.geometry.addEventListener("dispose",()=>retired++);
+const full=make(180);
+full.material=a.material;
+// First submission exhausts the per-frame budget.
+full.geometry.setAttribute("pad",new T.BufferAttribute(new Float32Array(world.__isMobile?625000:1500000),1));
+for(const [i,copy] of [other,last].entries()){
+  clock+=21000;
+  unload(one);assert.equal(retired,i+1);
+  draw();
+  const first=full.clone();first.geometry=full.geometry.clone();
+  scene.add(first);first.updateMatrixWorld();
+  const frame=draw(first,near,copy);
+  console.log("after retirement",i,frame);
+  assert.deepEqual(frame,[true,true,false],"a second copy bypassed the upload budget");
+  assert.deepEqual(draw(copy,one),[true,true],"both copies enter after the buffer is ready");
+}
+console.log("PASS: restored canvas, shared geometry, player and ground admission");

@@ -17,8 +17,10 @@ let on=false,R=null,scene=null,cam=null,left=0,used=0,fresh=0,seen=new WeakSet()
 // 복구 전의 입장 기록은 새 그림칩에서 쓸 수 없다. 모양과 단일 재질은 번호만 기억한다.
 let epoch=1;
 const key=m=>m?.id??m;
-T.Frustum.prototype.intersectsObject=function(o){if(!base.call(this,o))return false;const g=o.geometry;if(g)g.__seen=API._at||0;return (!on||o.__ge===epoch&&o.__gk===o.geometry.id&&o.__gm===key(o.material)||admit(o));};
-const pass=o=>{o.__ge=epoch;o.__gk=o.geometry.id;o.__gm=key(o.material);o.__gt=0;return true;};
+// A disposed buffer invalidates every mesh sharing it, including copies off screen.
+const shape=g=>g.__gateKey??g.id;
+T.Frustum.prototype.intersectsObject=function(o){if(!base.call(this,o))return false;const g=o.geometry;if(g)g.__seen=API._at||0;return (!on||o.__ge===epoch&&o.__gk===shape(g)&&o.__gm===key(o.material)||admit(o));};
+const pass=o=>{o.__ge=epoch;o.__gk=shape(o.geometry);o.__gm=key(o.material);o.__gt=0;return true;};
 function mine(o){const me=window.__g?.P?.obj;for(let p=o;p;p=p.parent){if(p===me||p.userData.nogate)return true;if(p===scene)return false;}return true;}// 주인공이거나 주 장면 밖이면 건드리지 않는다
 function maps(m){let l=lists.get(m);if(l&&l.v===m.version)return l;l=[];l.v=m.version;for(const k in m){const t=m[k];if(t&&t.isTexture)l.push(t);}if(m.uniforms)for(const k in m.uniforms){const t=m.uniforms[k]?.value;if(t&&t.isTexture)l.push(t);}lists.set(m,l);return l;}
 function weigh(t){if(!t.version||t.isRenderTargetTexture)return 0;const p=R.properties.get(t);if(p.__version===t.version)return 0;const d=t.source?.data;if(!d||d.complete===false)return 0;if(t.isCompressedTexture)return (t.mipmaps||[]).reduce((a,q)=>a+(q.data?.byteLength||0),0);return Array.isArray(d)?d.length*(d[0]?.width||0)**2*4:(d.width||0)*(d.height||0)*(d.depth||1)*4;}
@@ -69,7 +71,7 @@ function swap(target){
     if(now()-w.at>8000){swaps.delete(m);if(!w.go)m.version++;drop(w);continue;}// 화면 밖으로 나간 것은 다음에 그릴 때 바꾼다
     if(w.go)continue;if(w.p&&!w.fresh){const p=R.properties.get(w.p).currentProgram;if(!p||p.isReady()){w.go=true;m.version++;ST.swapped++;}continue;}
     if(busy++)break;drop(w);w.fresh=false;const p=Object.create(m);p._listeners=undefined;p.userData={...m.userData};w.p=p;try{compile([stand(w.o,p)],target);}catch(e){w.go=true;m.version++;}}}
-API.forget=g=>{seen.delete(g);};// 그림칩에서 내린 모양: 다시 보이면 나눠 들인다
+API.forget=g=>{seen.delete(g);g.__gateKey=Symbol();};// 그림칩에서 내린 모양: 다시 보이면 나눠 들인다
 API.reset=()=>{epoch++;known=new WeakMap();for(const [m,w] of swaps){if(!w.go)m.version++;}swaps.clear();pins.clear();seen=new WeakSet();progs=new WeakSet();want.clear();};
 addEventListener("webglcontextrestored",e=>{if(e.target===R?.domElement)API.reset();},true);
 })();
