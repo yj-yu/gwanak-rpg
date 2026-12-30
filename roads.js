@@ -1157,11 +1157,15 @@ function* gradeCrossSections(){
   const used=new Int32Array(CH.length),distances=new Float32Array(CH.length),candidateWeights=new Float32Array(CH.length);
   const differences=new Float32Array(CH.length),active=new Uint32Array(CH.length);let serial=0;
   const has=(i,j)=>i>=0&&j>=0&&i<nx&&j<nz&&!!tiles[j*nx+i];
-  let spare;
+  // Keep up to 32 tiles in one page. The largest local sample index
+  // is 3199 and still fits in sharedVertex's Uint16 indices.
+  const stride=steps*steps;
+  let levels,offset=0;
   function gradeTile(i,j,cell){
     const west=has(i-1,j),east=has(i+1,j),north=has(i,j-1),south=has(i,j+1);
     const margins=marginCells.get(cell);
-    const levels=spare||new Float32Array(steps*steps),segments=bins[cell]||[],nearby=fineCells.get(cell);let changed=false;
+    if(!levels||offset===levels.length){levels=new Float32Array(stride*32);offset=0;}
+    const segments=bins[cell]||[],nearby=fineCells.get(cell);let changed=false;
     for(let v=0;v<=sub;v++)for(let u=0;u<=sub;u++){
       const x=X0+(i+u/sub)*cw,z=Z0+(j+v/sub)*ch,raw=baseGrade(x,z);
       const rim=Math.min(west?2:u,east?2:sub-u,north?2:v,south?2:sub-v);
@@ -1200,10 +1204,10 @@ function* gradeCrossSections(){
         const dist=apron.distance(x,z);
         if(dist<apron.shoulder)y+=(apron.target(x,z)-y)*smooth(1-dist/apron.shoulder)*smooth(rim/2);
       }
-      levels[v*steps+u]=y;if(Math.abs(y-raw)>.012)changed=true;
+      levels[offset+v*steps+u]=y;if(Math.abs(y-raw)>.012)changed=true;
     }
     // Keep the original true marker for neighbours. All samples are overwritten on reuse.
-    if(changed){tiles[cell]={levels,changed};spare=null;}else spare=levels;
+    if(changed){tiles[cell]={levels,offset,changed};offset+=stride;}
   }
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
     const cell=i+j*nx;
@@ -1225,7 +1229,7 @@ function* gradeCrossSections(){
         const tile=i>=0&&i<nx&&j>=0&&j<nz?tiles[i+j*nx]:null;
         if(!tile?.changed){refs.boundary=true;continue;}
         refs.levels[refs.n]=tile.levels;
-        refs.indices[refs.n++]=(gz-j*sub)*steps+gx-i*sub;
+        refs.indices[refs.n++]=tile.offset+(gz-j*sub)*steps+gx-i*sub;
       }
     return refs;
   }
@@ -1235,7 +1239,8 @@ function* gradeCrossSections(){
     const i=cell%nx,j=Math.floor(cell/nx);
     for(let v=0;v<=sub;v++)for(let u=0;u<=sub;u+=v>0&&v<sub?sub:1){
       const gx=i*sub+u,gz=j*sub+v,s=sharedVertex(gx,gz);
-      if(s.levels[0]!==tile.levels)continue;
+      // Neighbours on the same page have distinct offsets.
+      if(s.levels[0]!==tile.levels||s.indices[0]!==tile.offset+v*steps+u)continue;
       let h=0;
       if(s.boundary)h=baseGrade(X0+gx*cw/sub,Z0+gz*ch/sub);
       else{
@@ -1250,7 +1255,7 @@ function* gradeCrossSections(){
       const gx=(x-X0)/cw,gz=(z-Z0)/ch,i=Math.floor(gx),j=Math.floor(gz);
       if(i<0||j<0||i>=nx||j>=nz)return;
       const tile=tiles[i+j*nx];if(!tile?.changed)return;
-      const u=(gx-i)*sub,v=(gz-j)*sub,a=Math.floor(u),b=Math.floor(v),s=u-a,t=v-b,k=b*steps+a,H=tile.levels;
+      const u=(gx-i)*sub,v=(gz-j)*sub,a=Math.floor(u),b=Math.floor(v),s=u-a,t=v-b,k=tile.offset+b*steps+a,H=tile.levels;
       return s+t<=1?H[k]+(H[k+1]-H[k])*s+(H[k+steps]-H[k])*t:
         H[k+steps+1]+(H[k+steps]-H[k+steps+1])*(1-s)+(H[k+1]-H[k+steps+1])*(1-t);
     },
@@ -3801,7 +3806,7 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     buildingTile=tile;
     tile.left=Math.min(tile.left,cx);tile.right=Math.max(tile.right,cx);tile.front=cz;
     const graded=sections?.tiles[cz*GNX+cx],start=indices;
-    if(graded?.changed)emitGradedCell(cx,cz,sections.sub,graded.levels,0,sections.sub+1,"section");
+    if(graded?.changed)emitGradedCell(cx,cz,sections.sub,graded.levels,graded.offset,sections.sub+1,"section");
     else if(terrace&&cx>=terrace.i0&&cx<terrace.i1&&cz>=terrace.j0&&cz<terrace.j1){
       const t=terrace,origin=((cz-t.j0)*(t.cols+1)+cx-t.i0)*t.sub;
       emitGradedCell(cx,cz,t.sub,t.levels,origin,t.cols+1,"bank");
