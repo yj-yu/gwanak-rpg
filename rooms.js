@@ -201,10 +201,19 @@ function dispose(r){if(!r)return;r.disposed=true;waitingRooms.delete(r);
         if(v?.isTexture&&!seen.has(v)){seen.add(v);v.dispose();}
       }m.dispose();}
     if(o.isInstancedMesh)o.dispose();
-    if(o.shadow?.dispose)o.shadow.dispose();else if(o.shadow?.map)o.shadow.map.dispose();});}
+    if(o.shadow?.dispose)o.shadow.dispose();else if(o.shadow?.map)o.shadow.map.dispose();});
+  // Three detaches listeners from released resources. Keep only the ones
+  // still attached to shared assets or to another room being prepared.
+  let n=0;
+  for(const pair of ears){
+    const [ref,f]=pair;
+    if(ref.deref()?.hasEventListener("dispose",f))ears[n++]=pair;
+  }
+  ears.length=n;
+}
 
 // 보통 입구와 임시 통로 모두 방문하거나 정리하기 전까지만 보관한다.
-const waitingRooms=new Set();
+const waitingRooms=new Set(),ears=[];
 
 // A room owns a separate rig. It never reparents the outdoor player or releases shared assets.
 function prepareActor(r){
@@ -408,16 +417,19 @@ function listen(){
 /* 나온 뒤 잠시 있다가 실내용 그래픽 문맥을 통째로 돌려준다. 문맥은 비어 있어도 화면 크기 버퍼와 셰이더를 쥐고 있고, 휴대폰은 문맥 둘을 오래 들고 있으면 먼저 닫힌다. 다시 들어가면 새로 만든다 */
 let retireT=0,late=false;
 /* 렌더러는 처음 그리는 모양, 재질, 그림마다 'dispose' 를 듣는다. 가구와 그림은 여러 방이 함께 쓰며 오래 남으므로, 듣던 것을 떼지 않으면 치운 렌더러와 그 문맥이 통째로 매달려 드나들 때마다 하나씩 쌓인다 */
-let ears=[],hearing=0;
+let hearing=0;
+const trackRoomResource=typeof WeakRef==="function"?o=>new WeakRef(o):o=>({deref:()=>o});
 function overhear(r){const P=window.THREE.EventDispatcher.prototype;
-  if(!P.__rooms){P.__rooms=true;const add=P.addEventListener;P.addEventListener=function(t,f){if(hearing&&t==="dispose")ears.push([new WeakRef(this),f]);return add.call(this,t,f);};}
+  if(!P.__rooms){P.__rooms=true;const add=P.addEventListener;P.addEventListener=function(t,f){
+    if(hearing&&t==="dispose"&&!this.hasEventListener(t,f))ears.push([trackRoomResource(this),f]);
+    return add.call(this,t,f);};}
   for(const k of ["render","compile","initTexture"]){const f=r[k];r[k]=function(...a){hearing++;try{return f.apply(this,a);}finally{hearing--;}};}}
 function retire(wait=6000){clearTimeout(retireT);retireT=setTimeout(()=>{if(openFlag||!renderer||preparingCount)return;
   // 미리 만들어 두고 들어가지 않은 방은 조금 더 기다렸다가 함께 놓는다
   if(waitingRooms.size&&!late){late=true;retire(40000);return;}late=false;
   for(const r of waitingRooms)try{dispose(r);}catch(e){}
   const r=renderer,old=cv;renderer=null;camera=null;cv=old.cloneNode(false);cv.width=cv.height=1;old.replaceWith(cv);listen();try{r.dispose();r.forceContextLoss();}catch(e){}
-  for(const [w,f] of ears)w.deref()?.removeEventListener("dispose",f);ears=[];},wait);}
+  for(const [w,f] of ears)w.deref()?.removeEventListener("dispose",f);ears.length=0;},wait);}
 function ensureRenderer(){clearTimeout(retireT);if(renderer)return;const TH=window.THREE,low=LOW();
   renderer=new TH.WebGLRenderer({canvas:cv,antialias:!low,powerPreference:low?"default":"high-performance"});overhear(renderer);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,low?1.25:2));
