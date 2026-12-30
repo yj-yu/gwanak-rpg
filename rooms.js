@@ -424,12 +424,20 @@ function overhear(r){const P=window.THREE.EventDispatcher.prototype;
     if(hearing&&t==="dispose"&&!this.hasEventListener(t,f))ears.push([trackRoomResource(this),f]);
     return add.call(this,t,f);};}
   for(const k of ["render","compile","initTexture"]){const f=r[k];r[k]=function(...a){hearing++;try{return f.apply(this,a);}finally{hearing--;}};}}
-function retire(wait=6000){clearTimeout(retireT);retireT=setTimeout(()=>{if(openFlag||!renderer||preparingCount)return;
+function retire(wait=6000){clearTimeout(retireT);retireT=setTimeout(retireIdle,wait);}
+function retireIdle(){
+  if(openFlag||!renderer||preparingCount)return;
+  clearTimeout(retireT);
   // 미리 만들어 두고 들어가지 않은 방은 조금 더 기다렸다가 함께 놓는다
   if(waitingRooms.size&&!late){late=true;retire(40000);return;}late=false;
   for(const r of waitingRooms)try{dispose(r);}catch(e){}
   const r=renderer,old=cv;renderer=null;camera=null;cv=old.cloneNode(false);cv.width=cv.height=1;old.replaceWith(cv);listen();try{r.dispose();r.forceContextLoss();}catch(e){}
-  for(const [w,f] of ears)w.deref()?.removeEventListener("dispose",f);ears.length=0;},wait);}
+  for(const [w,f] of ears)w.deref()?.removeEventListener("dispose",f);ears.length=0;
+}
+// A suspended tab may not run its grace timer. Keep pending visits intact.
+if(window.__lean)window.document?.addEventListener?.("visibilitychange",()=>{
+  if(window.document.hidden&&!window.RoomPreview&&!waitingRooms.size)retireIdle();
+});
 function ensureRenderer(){clearTimeout(retireT);if(renderer)return;const TH=window.THREE,low=LOW();
   renderer=new TH.WebGLRenderer({canvas:cv,antialias:!low,powerPreference:low?"default":"high-performance"});overhear(renderer);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,low?1.25:2));

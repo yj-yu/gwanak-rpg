@@ -5,9 +5,12 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const src=fs.readFileSync(require.resolve("../rooms.js"),"utf8");
 function part(x,y){const a=src.indexOf(x),b=src.indexOf(y,a);assert(a>=0&&b>a);return src.slice(a,b);}
-function scene(){
+function scene(lean=false){
+  const events={};
+  const document={hidden:false,addEventListener(t,f){events[t]=f;}};
+  function hide(value=true){document.hidden=value;events.visibilitychange?.();}
   const timers=new Map(),jobs=[],API={},log=[];
-  const win={THREE:{},RoomLook:{
+  const win={THREE:{},__lean:lean,document,RoomLook:{
     prepare:async d=>new Promise((done,fail)=>{jobs.push({done:()=>done({}),fail});}),
     reflect:async()=>{},release:r=>log.push("release "+r.def.id)
   }};
@@ -27,9 +30,30 @@ function scene(){
     if(!task)return false;
     timers.delete(task);task();return true;
   }
-  return {run,API,log,jobs,fire,win,timers};
+  return {run,API,log,jobs,fire,win,timers,hide};
 }
 (async()=>{
+  {
+    const {run,log,fire,hide}=scene(true);
+    run.retire();hide(false);assert.deepEqual(log,[]);
+    hide();hide();
+    assert.deepEqual(log,["dispose","loss"],"an empty room cannot wait for a frozen timer");
+    assert(!fire());
+  }
+  for(const kind of ["desktop","open","preview","busy","ready"]){
+    const {run,API,jobs,log,hide,win,fire}=scene(kind!=="desktop");
+    if(kind==="preview")win.RoomPreview={};
+    if(kind==="open")run.open();
+    const load=kind==="busy"||kind==="ready"?API.prepare({id:"hall"}):null;
+    if(kind==="ready"){jobs[0].done();await load;}
+    run.retire();hide();assert.deepEqual(log,[],kind);
+    if(kind==="busy"){jobs[0].done();await load;}
+    if(load){
+      assert(fire());hide();assert.deepEqual(log,[],kind+" grace period");
+      assert(fire());assert.deepEqual(log,["release hall","dispose","loss"]);
+    }
+    if(kind==="desktop"){assert(fire());assert.deepEqual(log,["dispose","loss"]);}
+  }
   {
     const {run,API,log,jobs,fire}=scene();
     const first=API.prepare({id:"a"}),second=API.prepare({id:"b"});
