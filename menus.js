@@ -238,9 +238,9 @@ const R={
    const slots=S&&S.list?S.list():legacyList();
    sub(S?"저장은 이 브라우저에 남습니다":"이 브라우저에 저장됩니다 (임시 방식)");
    const names={auto:"자동"};
-   for(const sl of (S&&S.slots)||["auto","1","2","3"]){const info=slots.find(x=>x&&String(x.slot)===String(sl))||null;
+   for(const sl of (S&&(S.SLOTS||S.slots))||["auto","1","2","3"]){const info=slots.find(x=>x&&String(x.slot)===String(sl))||null;
      const el=document.createElement("div");el.className="gm-save"+(sl==="auto"?" auto":"");
-     el.innerHTML=`<div class="no">${names[sl]||sl}</div><div><div class="t">${info&&info.role?E(roleName(info.role))+", Lv "+(info.lv||1)+(info.title?" 「"+E(info.title)+"」":""):"비어 있음"}</div><div class="m">${info&&info.savedAt?E(new Date(info.savedAt).toLocaleString("ko-KR",{month:"long",day:"numeric",hour:"2-digit",minute:"2-digit"}))+(info.day!=null?`, 게임 ${info.day+1}일째`:""):sl==="auto"?"20초마다, 그리고 창을 닫을 때 저장돼요":"여기에 저장할 수 있어요"}</div></div><div class="acts"></div>`;
+     el.innerHTML=`<div class="no">${names[sl]||sl}</div><div><div class="t">${info&&info.role?E(roleName(info.role))+", Lv "+E(info.level||info.lv||1)+(info.title?" 「"+E(info.title)+"」":""):"비어 있음"}</div><div class="m">${info&&info.savedAt?E(new Date(info.savedAt).toLocaleString("ko-KR",{month:"long",day:"numeric",hour:"2-digit",minute:"2-digit"}))+(Number.isFinite(info.day)?`, 게임 ${E(info.day)}일째`:""):sl==="auto"?"20초마다, 그리고 창을 닫을 때 저장돼요":"여기에 저장할 수 있어요"}</div></div><div class="acts"></div>`;
      const acts=el.querySelector(".acts");
      if(sl!=="auto")acts.appendChild(btn(info&&info.role?"덮어쓰기":"저장",()=>{doSave(sl);rerender();},!info||!info.role));
      if(info&&info.role)acts.appendChild(btn("불러오기",()=>{doLoad(sl);},sl==="auto"));
@@ -249,7 +249,7 @@ const R={
      list.appendChild(el);}
    body.appendChild(list);
    if(S&&S.importFile){const lab=document.createElement("label");lab.className="note";lab.style.cssText="display:block;margin-top:14px";lab.innerHTML=`저장 파일 가져오기 <input type="file" accept=".json,application/json">`;
-     lab.querySelector("input").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await S.importFile(f);toast("가져왔어요");rerender();}catch(err){toast("이 파일은 읽을 수 없어요");}};body.appendChild(lab);}},
+     lab.querySelector("input").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(await S.importFile(f)){toast("가져왔어요");rerender();}else e.target.value="";}catch(err){toast("이 파일은 읽을 수 없어요");}};body.appendChild(lab);}},
  lobby(body){const N=window.__net;
    if(N){lobbyNet(body,N);return;}
    const M=window.Multi;
@@ -335,11 +335,28 @@ function roleName(id){const a=A();return a&&a.ROLES&&a.ROLES[id]?a.ROLES[id].ico
 
 /* 저장: RPGSave가 있으면 그것, 없으면 rpg-more의 단일 저장을 슬롯으로 복사 */
 const LEG="gwanak.rpg.v1",LSL=s=>"gwanak.slot."+s;
-function legacyList(){const out=[];for(const s of ["auto","1","2","3"]){try{const j=JSON.parse(localStorage.getItem(s==="auto"?LEG:LSL(s))||"null");if(j)out.push({slot:s,role:j.role,lv:j.lv,savedAt:j.at,day:Math.floor((j.t||0)/1440)});}catch(_){}}return out;}
-function doSave(sl){const S=SAVE();try{if(S&&S.save){S.save(sl);}else{const m=XM();if(!m||!m.snapshot){toast("아직 저장할 수 없어요. 역할을 먼저 고르세요");return;}m.snapshot();localStorage.setItem(LSL(sl),localStorage.getItem(LEG));}snd("coin");toast(`${sl==="auto"?"자동":sl+"번"} 슬롯에 저장했어요`);}catch(e){toast("저장 공간이 모자라요");}}
-function doLoad(sl){const S=SAVE();try{if(S&&S.load){S.load(sl);close();snd("good");toast("불러왔어요");return;}
+function legacyList(){const out=[];for(const s of ["auto","1","2","3"]){try{const j=JSON.parse(localStorage.getItem(s==="auto"?LEG:LSL(s))||"null");if(j)out.push({slot:s,role:j.role,lv:j.lv,savedAt:j.at,day:Math.floor((j.t||0)/1440)+1});}catch(_){}}return out;}
+function doSave(sl){
+  const S=SAVE();
+  try{
+    if(S&&S.save){
+      if(S.save(sl))snd("coin");
+      else if(!window.__rpg?.started)toast("아직 저장할 수 없어요. 역할을 먼저 고르세요");
+      return;
+    }
+    const m=XM();
+    if(!m||!m.snapshot){toast("아직 저장할 수 없어요. 역할을 먼저 고르세요");return;}
+    m.snapshot();localStorage.setItem(LSL(sl),localStorage.getItem(LEG));
+    snd("coin");toast(`${sl==="auto"?"자동":sl+"번"} 슬롯에 저장했어요`);
+  }catch(e){toast("저장 공간이 모자라요");}
+}
+function doLoad(sl){const S=SAVE();try{if(S&&S.load){if(S.load(sl)){close();snd("good");}return;}
   const raw=localStorage.getItem(sl==="auto"?LEG:LSL(sl));const j=raw&&JSON.parse(raw);const m=XM();if(!j||!m||!m.restore){toast("불러올 수 없어요");return;}close();m.restore(j);snd("good");}catch(e){console.warn(e);toast("이 저장은 읽을 수 없어요");}}
-function doDel(sl){const S=SAVE();try{if(S&&S.del)S.del(sl);else localStorage.removeItem(LSL(sl));toast("지웠어요");}catch(_){}}
+function doDel(sl){
+  const S=SAVE();let ok=false;
+  try{if(S&&S.del)ok=S.del(sl)!==false;else{localStorage.removeItem(LSL(sl));ok=true;}}catch(_){}
+  toast(ok?"지웠어요":L("이 슬롯을 지우지 못했어요","Couldn't delete this slot"));
+}
 
 /* ───── 키와 버튼 ───── */
 let escWasOpen=false;

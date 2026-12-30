@@ -218,7 +218,7 @@ function load(slot){let j=read(slot);if(!j&&slot==="auto"){try{const o=JSON.pars
   const ok=window.RPGSave.apply(j);if(ok){G.closeCard();G.toast(`불러왔어요: ${j.character.roleName||j.character.role} Lv ${j.character.level}`);}return ok;}
 function list(){return SLOTS.map(s=>{let j=read(s);if(!j&&s==="auto"){try{const o=JSON.parse(localStorage.getItem("gwanak.rpg.v1")||"null");if(o&&o.v===1)j=v1toV2(o);}catch(_){}}
   return {slot:s,empty:!j,role:j&&j.character.role,roleName:j&&(j.character.roleName||(A.ROLES[j.character.role]||{}).name),level:j&&j.character.level,title:j&&j.character.title,day:j&&j.game.day+1,savedAt:j&&j.savedAt};});}
-function del(slot){try{localStorage.removeItem(KEY(slot));}catch(_){}}
+function del(slot){try{localStorage.removeItem(KEY(slot));return true;}catch(_){return false;}}
 function exportFile(slot){const j=slot?read(slot):window.RPGSave.collect();if(!j){G.toast("내보낼 저장이 없어요");return;}
   const blob=new Blob([JSON.stringify(j,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);
   a.download=`gwanak-rpg-${j.character.role}-Lv${j.character.level}-${j.savedAt.slice(0,10)}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);G.toast("저장 파일을 내려받았어요");}

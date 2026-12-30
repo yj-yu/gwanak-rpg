@@ -134,7 +134,7 @@ function bind(root){
     else if(a==="keys"){T(()=>__ui.closeSettings());T(()=>HUD.help());}
     else if(a==="scale"){const s=secOf(body,'input[data-k="ui"]');s&&s.scrollIntoView({block:"start"});}
     else if(a==="sound"){const s=secOf(body,"#ui-musNow");s&&s.scrollIntoView({block:"start"});}
-    else if(/^save\d$/.test(a)){const ok=T(()=>RPGSave.save(a.slice(4)),false);if(!ok)T(()=>__g.toast(L("아직 저장할 게임이 없어요","Nothing to save yet")));}
+    else if(/^save\d$/.test(a)){const ok=T(()=>RPGSave.save(a.slice(4)),false);if(!ok&&(!window.RPGSave?.save||!window.__rpg?.started))T(()=>__g.toast(L("아직 저장할 게임이 없어요","Nothing to save yet")));}
     else if(a==="saves"){T(()=>__ui.closeSettings());T(()=>GameMenu.open("save"));}});}
 function inject(){const s=$("ui-set");if(!s||s.__uo)return;const body=s.querySelector(".ui-body");if(!body)return;s.__uo=1;
   const d=document.createElement("section");d.id="uo-disp";d.innerHTML=dispHTML();
