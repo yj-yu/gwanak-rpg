@@ -221,9 +221,12 @@ function fan(){if(!isOn())return;rideBtn();const R=116,cx=56,size=50;let r0=0,b0
     b.style.right=`calc(${Math.round(right)}px + env(safe-area-inset-right,0px))`;b.style.bottom=`calc(var(--ph-cb) + ${Math.round(bottom)}px + env(safe-area-inset-bottom,0px))`;});
   // 펼친 탈것: 🚘 왼쪽으로 한 줄
   RIDES.forEach((id,k)=>{const b=$(id);if(!b)return;b.style.right=`calc(${Math.round(r0+58*(k+1))}px + env(safe-area-inset-right,0px))`;b.style.bottom=`calc(var(--ph-cb) + ${Math.round(b0)}px + env(safe-area-inset-bottom,0px))`;});}
-let rideT=0;
-function rideOpen(v){const b=B();if(!b)return;const on=v===undefined?!b.classList.contains("ph-ride-open"):!!v;b.classList.toggle("ph-ride-open",on);const r=$("ph-ride");if(r)r.setAttribute("aria-expanded",String(on));
-  clearTimeout(rideT);if(on)rideT=setTimeout(()=>rideOpen(false),6000);}
+function rideOpen(v){
+  const b=B();if(!b)return;
+  const on=v===undefined?!b.classList.contains("ph-ride-open"):!!v;
+  b.classList.toggle("ph-ride-open",on);
+  $("ph-ride")?.setAttribute("aria-expanded",String(on));
+}
 function rideBtn(){const mv=$("hx-move");if(!mv||!$("hx-scoot"))return;let r=$("ph-ride");
   if(!r){r=document.createElement("button");r.type="button";r.id="ph-ride";r.className="hx-r";r.setAttribute("aria-label",L("탈것: 킥보드, 택시, 탈것 상회","Rides: scooter, taxi, vehicle shop"));r.setAttribute("aria-expanded","false");
     r.innerHTML=`<span class="ri">🚘</span><span class="rb"></span>`;r.onclick=()=>{snd("click");rideOpen();};mv.appendChild(r);

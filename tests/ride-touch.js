@@ -22,6 +22,29 @@ const css=Array.from(html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi),m=>m[1])
   for(const file of ["ui-polish.js","ui-phone.js"])await p.addScriptTag({content:read(file)});
   await p.waitForSelector('#ph-ride',{timeout:7000});
 
+  // While choosing, the same point must not turn into auto-walk.
+  await p.evaluate(()=>{
+    window.actions=[];
+    window.Move={ride:()=>actions.push("ride")};
+    window.QuestNav={path:()=>({auto:false}),autoTo:()=>actions.push("auto")};
+  });
+  const menu=p.locator("#ph-ride");
+  await menu.tap();
+  const slot=await p.locator("#hx-scoot").boundingBox();
+  assert(slot);
+  await p.waitForTimeout(6300);
+  await p.touchscreen.tap(slot.x+slot.width/2,slot.y+slot.height/2);
+  assert.deepEqual(await p.evaluate(()=>actions),["ride"]);
+  await p.waitForSelector("body:not(.ph-ride-open)");
+  assert.equal(await menu.getAttribute("aria-expanded"),"false");
+  await menu.tap();
+  assert.equal(await menu.getAttribute("aria-expanded"),"true");
+  await p.touchscreen.tap(12,250);
+  assert.equal(await menu.getAttribute("aria-expanded"),"false");
+  await p.locator("#hx-auto").tap();
+  assert.deepEqual(await p.evaluate(()=>actions),["ride","auto"]);
+  await p.evaluate(()=>{delete window.Move;delete window.QuestNav;});
+
   await p.evaluate(()=>{
     window.tapped=[];
     document.addEventListener('click',e=>{
