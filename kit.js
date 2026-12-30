@@ -221,7 +221,9 @@ function parse(buf){
   return {J,P,N,C,X,idx};
 }
 
-const qmul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
+const qmul=(ax,ay,az,aw,bx,by,bz,bw)=>_q.set(
+  aw*bx+ax*bw+ay*bz-az*by,aw*by-ax*bz+ay*bw+az*bx,
+  aw*bz+ax*by-ay*bx+az*bw,aw*bw-ax*bx-ay*by-az*bz);
 const _q=new T.Quaternion(),_m=new T.Matrix4(),_v=new T.Vector3(),_v2=new T.Vector3(),_p=new Float64Array(24),_dir=new T.Vector3();
 class ClearMesh extends T.Mesh{
   constructor(f){super(f.geo,f.glass);this.fam=f;this.name="kit-"+f.name+"-glass";this.frustumCulled=false;this.matrixAutoUpdate=false;this.receiveShadow=true;this.renderOrder=2;this.userData.kit=1;this.userData.__pfDone=1;}
@@ -382,19 +384,35 @@ class Family{
     return true;
   }
   write(i,k,x,y,z,o){
-    const p=this.parts[k],R=this.rows,a=i*F;let q=o.q;
-    if(!q&&o.m){o.m.decompose(_v,_q,_v2);q=[_q.x,_q.y,_q.z,_q.w];x=_v.x;y=_v.y;z=_v.z;if(o.s==null&&!o.size)o={...o,s:[_v2.x,_v2.y,_v2.z]};}
-    if(!q){const h=(o.yaw||0)/2;q=[0,Math.sin(h),0,Math.cos(h)];// 방향을 돌린 뒤 세계 축으로 기울인다
-      if(o.tilt){const a=o.tilt[0]/2,c=o.tilt[1]/2;q=qmul(qmul([Math.sin(a),0,0,Math.cos(a)],[0,0,Math.sin(c),Math.cos(c)]),q);}}
-    const f=q[3]<0?-1:1,l=Math.hypot(q[0],q[1],q[2],q[3])||1;
-    const S=o.size||(Array.isArray(o.s)?o.s:o.s!=null?(p.mode?[o.s,1,1]:[o.s,o.s,o.s]):[1,1,1]);
+    // Preserve the original transform precedence without building temporary arrays.
+    const p=this.parts[k],R=this.rows,a=i*F,q=o.q;
+    let rx,ry,rz,rw,sx,sy,sz;
+    const scale=o.size||(Array.isArray(o.s)?o.s:null);
+    if(scale){sx=scale[0];sy=scale[1];sz=scale[2];}
+    else{sx=o.s??1;sy=sz=p.mode?1:sx;}
+    if(q){rx=q[0];ry=q[1];rz=q[2];rw=q[3];}
+    else if(o.m){
+      o.m.decompose(_v,_q,_v2);x=_v.x;y=_v.y;z=_v.z;
+      rx=_q.x;ry=_q.y;rz=_q.z;rw=_q.w;
+      if(o.s==null&&!o.size){sx=_v2.x;sy=_v2.y;sz=_v2.z;}
+    }else{
+      const h=(o.yaw||0)/2,sn=Math.sin(h),cs=Math.cos(h);
+      if(o.tilt){
+        // Apply the world tilt after yaw. Read the first product before reusing _q.
+        const a=o.tilt[0]/2,c=o.tilt[1]/2;
+        qmul(Math.sin(a),0,0,Math.cos(a),0,0,Math.sin(c),Math.cos(c));
+        qmul(_q.x,_q.y,_q.z,_q.w,0,sn,0,cs);
+        rx=_q.x;ry=_q.y;rz=_q.z;rw=_q.w;
+      }else{rx=rz=0;ry=sn;rw=cs;}
+    }
+    const f=rw<0?-1:1,l=Math.hypot(rx,ry,rz,rw)||1;
     const seed=o.seed!=null?o.seed&255:(Math.imul(Math.round(x*31)^Math.round(z*17),0x9E3779B1)>>>24),age=Math.max(0,Math.min(63,Math.round((o.age??(.25+seed/256*.5))*63)));
-    R[a]=x;R[a+1]=y;R[a+2]=z;R[a+3]=seed|age<<8|p.mode<<14|(o.wall?65536:0);R[a+4]=q[0]/l*f;R[a+5]=q[1]/l*f;R[a+6]=q[2]/l*f;R[a+7]=p.e;
-    R[a+8]=S[0];R[a+9]=S[1];R[a+10]=S[2];R[a+11]=o.c==null?0xffffff:o.c;
+    R[a]=x;R[a+1]=y;R[a+2]=z;R[a+3]=seed|age<<8|p.mode<<14|(o.wall?65536:0);R[a+4]=rx/l*f;R[a+5]=ry/l*f;R[a+6]=rz/l*f;R[a+7]=p.e;
+    R[a+8]=sx;R[a+9]=sy;R[a+10]=sz;R[a+11]=o.c==null?0xffffff:o.c;
     // 공: 가운데와 반지름
-    let cx,cy,cz,r;if(p.mode===0){cx=p.c[0]*S[0];cy=p.c[1]*S[1];cz=p.c[2]*S[2];r=p.r*Math.max(S[0],S[1],S[2]);}
-    else if(p.mode===1){cx=0;cy=p.c[1]*S[1];cz=p.c[2]*S[2];r=Math.hypot(S[0]/2+.05,(p.box[4]-p.box[1])/2*S[1],(p.box[5]-p.box[2])/2*S[2]);}
-    else{const v=p.mode===2&&S[2]<0?-S[2]:1,lo=Math.min(0,S[1])+p.ly[0]*v,hi=Math.max(0,S[1])+p.ly[1]*v;cx=0;cy=(lo+hi)/2;cz=0;r=Math.hypot(S[0]/2+.12,(hi-lo)/2+.12,p.mode===3?S[2]/2+.12:(p.box[5]-p.box[2])*Math.abs(S[2]));}
+    let cx,cy,cz,r;if(p.mode===0){cx=p.c[0]*sx;cy=p.c[1]*sy;cz=p.c[2]*sz;r=p.r*Math.max(sx,sy,sz);}
+    else if(p.mode===1){cx=0;cy=p.c[1]*sy;cz=p.c[2]*sz;r=Math.hypot(sx/2+.05,(p.box[4]-p.box[1])/2*sy,(p.box[5]-p.box[2])/2*sz);}
+    else{const v=p.mode===2&&sz<0?-sz:1,lo=Math.min(0,sy)+p.ly[0]*v,hi=Math.max(0,sy)+p.ly[1]*v;cx=0;cy=(lo+hi)/2;cz=0;r=Math.hypot(sx/2+.12,(hi-lo)/2+.12,p.mode===3?sz/2+.12:(p.box[5]-p.box[2])*Math.abs(sz));}
     const qx=R[a+4],qy=R[a+5],qz=R[a+6],qw=Math.sqrt(Math.max(0,1-qx*qx-qy*qy-qz*qz)),ux=qy*cz-qz*cy+qw*cx,uy=qz*cx-qx*cz+qw*cy,uz=qx*cy-qy*cx+qw*cz;
     const B=this.ball,b=i*4;B[b]=x+cx+2*(qy*uz-qz*uy);B[b+1]=y+cy+2*(qz*ux-qx*uz);B[b+2]=z+cz+2*(qx*uy-qy*ux);B[b+3]=r;
     const s=Math.sqrt(2*r);this.lim[i*3]=Math.max(4,10*s);this.lim[i*3+1]=Math.max(11,26*s);this.lim[i*3+2]=o.far||p.far||Math.min(1400,Math.max(60,360*r*2));

@@ -107,6 +107,27 @@ async function test(shift){
   const reserved=facade.rows;facade.grow(n);
   assert.equal(facade.rows,reserved);
   assert(facade.cap>=n&&facade.ball.length===4*facade.cap);
+  // Compare the row and its culling bounds for the different transform inputs.
+  const pose=(o,x=3,y=4,z=-2)=>{
+    f.write(0,0,x,y,z,o);
+    return [...f.rows.slice(0,12),...f.ball.slice(0,4),...f.lim.slice(0,3)];
+  };
+  const size=[1.25,.75,1.5],yaw=.73,tilt=[.17,-.09];
+  const r=new T.Quaternion().setFromEuler(new T.Euler(tilt[0],yaw,tilt[1],"XZY"));
+  const q=r.toArray(),m=new T.Matrix4().compose(new T.Vector3(3,4,-2),r,new T.Vector3(...size));
+  const expected=pose({q,size});
+  assert.deepEqual(pose({yaw,tilt,s:size}),expected);
+  assert.deepEqual(pose({q:q.map(v=>-v),yaw:2,tilt,m,size,s:3}),expected);
+  assert.deepEqual(pose({m,s:size},0,0,0),expected);
+  const scalar=f.parts[0].mode?[2,1,1]:[2,2,2];
+  assert.deepEqual(pose({m,s:2}),pose({q,size:scalar}));
+  assert.deepEqual(pose({m,size,s:4}),expected);
+  let copied=0;
+  const options=Object.freeze({m,get unused(){copied++;}});
+  assert.deepEqual(pose(options,0,0,0),expected);
+  assert.equal(copied,0,"matrix placements copied the entire options object");
+  // The next yaw-only placement must not inherit a scale or a tilt.
+  assert.deepEqual(pose({}),pose({q:[0,0,0,1],size:[1,1,1]}));
   console.log("PASS kit row updates",width,height,"including restoration and growth");
 }
 (async()=>{for(const shift of [undefined,9,8])await test(shift);})().catch(e=>{console.error(e);process.exitCode=1;});
