@@ -1,6 +1,7 @@
 /* window.Notify
    push({type, title, text?, icon?, priority?, action?, key?, silent?, read?, logOnly?, discovery?})
    보통 1, 중요 2, 긴급 배너 3. action은 함수나 메뉴 이름, key는 묶음 기준이다.
+   group은 연달아 받은 배지와 칭호의 표시 이름이다. 내역은 각각 남긴다.
    discovery는 걷다가 발견한 정보다. 기존 안내를 가리지 않고 20초에 한 번 소리 없이 보인다.
    open(tab?), close(), dismiss(id), dnd(on?), busy(reason,on), list(), unread, readAll(), on("push",fn).
    gwanak.notify.v1에 최근 120건과 설정을 보관한다. 경험치 합계는 core-loop가 그린다. */
@@ -92,12 +93,12 @@ function defAction(n){const a=n.action;try{
 let stack=null;const live=[];
 function stackEl(){if(!stack){css();stack=document.createElement("div");stack.id="nt-stack";stack.setAttribute("aria-live","polite");document.body.appendChild(stack);}return stack;}
 const norm=s=>String(s||"").replace(/[\d,]+(\.\d+)?/g,"#").replace(/\s+/g," ").trim();
-function toastOf(n){const key=n.key||(n.type+"|"+norm(n.title));
+function toastOf(n,group){const key=n.key||(n.type+"|"+norm(n.title));
   const ex=live.find(t=>t.key===key);
   // While a warning is visible, record ordinary messages without interrupting it.
   if(n.priority===1&&live.some(t=>t.data.priority>=2))return false;
   if(ex&&n.priority>ex.data.priority)drop(ex,true);
-  else if(ex){ex.n++;ex.data=n;ex.el.querySelector("b").textContent=n.title;const s=ex.el.querySelector(".s");if(s)s.textContent=n.text||"";ex.el.querySelector(".n").textContent="×"+ex.n;ex.el.querySelector(".n").hidden=false;return false;}
+  else if(ex){ex.n++;ex.data=n;ex.el.querySelector("b").textContent=group||n.title;const s=ex.el.querySelector(".s");if(s)s.textContent=n.text||"";ex.el.querySelector(".n").textContent="×"+ex.n;ex.el.querySelector(".n").hidden=false;return false;}
   const low=live.find(t=>t.data.priority<2);
   if(n.priority===1){
     if(live.length&&n.type==="reward"&&(n.action==="journey"||n.key&&!n.action))return false;
@@ -110,11 +111,11 @@ function toastOf(n){const key=n.key||(n.type+"|"+norm(n.title));
   stackEl().appendChild(el);live.push(t);t.t=setTimeout(()=>drop(t),life(n));
   return true;}
 const isPhone=()=>matchMedia("(max-width:760px),(max-height:500px) and (pointer:coarse)").matches;
-// 휴대폰은 맨 위 한 줄에 하나씩, 더 짧게(화면을 오래 가리지 않게). 놓친 알림은 🔔 알림 센터에 남는다
+// 휴대폰은 짧게 표시한다. 내역은 알림 센터에 남는다.
 const life=n=>n.key==="app-back"?2000:isPhone()?(n.priority>=2?3600:2400):(n.priority>=2?6000:3800);
 function drop(t,now){const i=live.indexOf(t);if(i<0)return;live.splice(i,1);clearTimeout(t.t);if(now||calm()){t.el.remove();return;}t.el.classList.add("out");setTimeout(()=>t.el.remove(),260);}
 
-/* 첫 입장 조용히: 로딩, 모드, 정문 카드 동안 쌓이던 알림(한순간 10개)이 들어가자마자 줄줄이 뜨던 것을 막는다 */
+/* 로딩과 시작 안내 중에는 일반 알림을 내역에만 남긴다. */
 const T0=Date.now();let startedAt=0;
 function intro(){if(navigator.webdriver)return false;const r=window.__rpg;const now=Date.now();
   if(!r||!r.started){startedAt=0;return !!r||now-T0<=180000;}
@@ -132,19 +133,19 @@ function banner(n){css();let b=$("nt-banner");if(!b){b=document.createElement("d
 /* 기록, 센터 */
 let nextDiscovery=0;
 function push(o){if(!o)return null;if(typeof o==="string")o={title:o};
-  const n={id:++seq,type:TN[o.type]?o.type:"system",title:String(o.title||o.text||""),text:o.title?(o.text||""):"",icon:o.icon||"",priority:Math.max(1,Math.min(3,o.priority|0||1)),action:o.action,key:o.key,at:Date.now(),n:1,read:!!(o.read||o.discovery)};
+  const n={id:++seq,type:TN[o.type]?o.type:"system",title:String(o.title||o.text||""),text:o.title?(o.text||""):"",icon:o.icon||"",priority:Math.max(1,Math.min(3,o.priority|0||1)),action:o.action,key:o.group||o.key,at:Date.now(),n:1,read:!!(o.read||o.discovery)};
   if(!n.title)return null;
   const uoOff=!!(window.UIOpt&&UIOpt.noteOff&&UIOpt.noteOff(n.type,n.title+" "+n.text));// 설정 창 표시 › 알림 종류별 끄기(ui-options.js)
   n.check=n.type==="system"&&n.priority===2&&(n.key==="app-back"||importantText(n.title));
   const hush=intro()&&n.priority<3&&!n.check;
   if(hush&&n.priority<2)n.read=true;
   const last=S.log[0];
-  if(last&&last.type===n.type&&norm(last.title)===norm(n.title)&&n.at-last.at<3000){
+  if(last&&last.type===n.type&&(o.group?last.title===n.title:norm(last.title)===norm(n.title))&&n.at-last.at<3000){
     n.id=last.id;n.n=(last.n||1)+1;S.log[0]=n;
   }else{S.log.unshift(n);if(S.log.length>120)S.log.length=120;}
   const wait=o.discovery&&(live.length||performance.now()<nextDiscovery);
   if(!wait&&!o.logOnly&&!uoOff&&!S.mute[n.type]&&!hush&&(!quiet()||n.priority>=2)&&!document.body.classList.contains("tour-photo")){
-    const shown=n.priority>=3?(banner(n),true):toastOf(n);
+    const shown=n.priority>=3?(banner(n),true):toastOf(n,o.group);
     if(shown&&o.discovery)nextDiscovery=performance.now()+20000;
     else if(shown&&!o.silent&&!S.snd[n.type]){
       if(o.legacy)$("toasts")?.playToast?.(o.legacy);
@@ -198,6 +199,8 @@ addEventListener("keydown",e=>{if(e.key==="Escape"&&centerOpen){close();e.stopIm
 function legacy(text,cls,removed){text=String(text||"").trim();if(!text)return;
   if(cls&&cls.split(" ").includes("t-xp")||/^(?:업적 배지:\s*레벨|Achievement badge:\s*Level)\s*\d+$|^(?:스킬 포인트|Skill points) \+\d+ \(K:/i.test(text))
     return push({type:"reward",title:text,logOnly:true,read:true});
+  const earned=/^(업적 배지|Achievement badge|Badge|칭호 획득|Title earned):/i.exec(text);
+  if(earned)return push({type:"reward",title:text,group:earned[1]});
   const [type,pr]=guess(text);
   // 첫 글자가 그림 문자면 아이콘으로
   const m=text.match(/^(\p{Extended_Pictographic}️?)\s*/u);let icon="",title=text;if(m){icon=m[1];title=text.slice(m[0].length);}

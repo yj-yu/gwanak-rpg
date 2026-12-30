@@ -252,7 +252,7 @@ function whenText(c){if(!c)return "";const t=[];if(c.h)t.push(`${c.h[0]}시~${c.
 const RANKS=[[0,"소문만 들은 사람"],[3,"괴담 입문생"],[8,"관악 미스터리 동아리원"],[15,"도시전설 수집가"],[25,"관악의 이야기꾼"],[40,"걸어 다니는 관악 전설"],[60,"관악 그 자체"],[90,"관악 전설 편찬위원"],[130,"관악산 산신령(?)"]];
 function points(){return Object.keys(S.done).length*3+new Set(Object.keys(S.seen).map(k=>k.split("@")[0])).size+Object.keys(S.eggs).length;}
 function rank(){const p=points();let r=RANKS[0],nx=null;for(const x of RANKS){if(p>=x[0])r=x;else{nx=x;break;}}return {p,name:r[1],at:r[0],next:nx};}
-function rankCheck(){const r=rank();if((S.rank||0)<r.at){S.rank=r.at;save();if(r.at>0){giveTitle(r.name);G.post("관악당봇",`누군가 전설 등급 '${r.name}'에 올랐습니다`);snd("badge");}}}
+function rankCheck(){const r=rank();if((S.rank||0)<r.at){S.rank=r.at;save();if(r.at>0){giveTitle(r.name);G.post("관악당봇",`누군가 전설 등급 '${r.name}'에 올랐습니다`);if(!window.Notify)snd("badge");}}}
 
 /* ───────── 출몰 (밤의 미스터리) ───────── */
 const AP=new Map();// id -> {mesh, def, pl}
