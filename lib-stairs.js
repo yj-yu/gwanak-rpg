@@ -89,11 +89,19 @@ function run(G){
   const patchY=(x,z)=>orig(x,z)+fillAt(x,z);
 
   /* ── 석재(계단, 벽, 포장, 가로등): 캔버스 화강석 텍스처, 정점색으로 디딤면 밝게, 챌면 어둡게 ── */
-  const ST={p:[],n:[],u:[],c:[]};
-  const quad=(S,P4,N,UV,col)=>{const e1=[P4[1][0]-P4[0][0],P4[1][1]-P4[0][1],P4[1][2]-P4[0][2]],e2=[P4[2][0]-P4[0][0],P4[2][1]-P4[0][1],P4[2][2]-P4[0][2]];
-    const cx=e1[1]*e2[2]-e1[2]*e2[1],cy=e1[2]*e2[0]-e1[0]*e2[2],cz=e1[0]*e2[1]-e1[1]*e2[0];const ord=(cx*N[0]+cy*N[1]+cz*N[2])>=0?[0,1,2,0,2,3]:[0,2,1,0,3,2];
-    const cc=Array.isArray(col[0])?col:[col,col,col,col];
-    for(const i of ord){S.p.push(P4[i][0],P4[i][1],P4[i][2]);S.n.push(N[0],N[1],N[2]);if(S.u)S.u.push(UV?UV[i][0]:0,UV?UV[i][1]:0);S.c.push(cc[i][0],cc[i][1],cc[i][2]);}};
+  const batch=()=>({p:[],n:[],c:[],ix:[]});
+  const ST=batch();ST.u=[];
+  const quad=(S,P4,N,UV,col)=>{
+    const a=P4[0],b=P4[1],c=P4[2],v=S.p.length/3;
+    const x1=b[0]-a[0],y1=b[1]-a[1],z1=b[2]-a[2],x2=c[0]-a[0],y2=c[1]-a[1],z2=c[2]-a[2];
+    if((y1*z2-z1*y2)*N[0]+(z1*x2-x1*z2)*N[1]+(x1*y2-y1*x2)*N[2]>=0)S.ix.push(v,v+1,v+2,v,v+2,v+3);
+    else S.ix.push(v,v+2,v+1,v,v+3,v+2);
+    const multi=Array.isArray(col[0]);
+    for(let i=0;i<4;i++){
+      const p=P4[i],rgb=multi?col[i]:col;
+      S.p.push(p[0],p[1],p[2]);S.n.push(N[0],N[1],N[2]);S.c.push(rgb[0],rgb[1],rgb[2]);
+      if(S.u)S.u.push(UV?UV[i][0]:0,UV?UV[i][1]:0);
+    }};
   const P3=(t,s,y)=>{const q=at(t,s);return [q[0],y,q[1]];};
   const UP=[0,1,0],FW=[ux,0,uz],BK=[-ux,0,-uz],LF=[-uz,0,ux],RT=[uz,0,-ux];// LF: +s 쪽
   const g3=k=>[k,k,k];const SU=1.8;// 텍스처 한 장 = 1.8m(판석 두 장)
@@ -134,7 +142,6 @@ function run(G){
       const parts=[];if(sg>0&&OPEN&&tb>OPEN[0]&&ta<OPEN[1]){if(ta<OPEN[0])parts.push([ta,OPEN[0]]);if(tb>OPEN[1])parts.push([OPEN[1],tb]);}else parts.push([ta,tb]);
       for(const [a,b] of parts){if(b-a<0.05)continue;const ya=wTop(a),yb=wTop(b);API.cheeks.push([a,b,ya,yb,(si+so)/2]);
         const bot=t=>{let m=1e9;for(const s of [si,so,so+sg*0.4]){const q=at(t,s);m=Math.min(m,orig(q[0],q[1]));}return Math.min(m,low(t))-0.45;};const ba=bot(a),bb=bot(b);
-        const len=b-a;
         quad(ST,[P3(a,si,ba),P3(b,si,bb),P3(b,si,yb),P3(a,si,ya)],sg>0?RT:LF,[[a/SU,ba/SU],[b/SU,bb/SU],[b/SU,yb/SU],[a/SU,ya/SU]],g3(1.0));// 안쪽 면
         quad(ST,[P3(a,so,ba),P3(b,so,bb),P3(b,so,yb),P3(a,so,ya)],sg>0?LF:RT,[[a/SU,ba/SU],[b/SU,bb/SU],[b/SU,yb/SU],[a/SU,ya/SU]],g3(0.96));// 바깥 면
         // 갓돌(0.06m 내밀고 0.08m 두께)
@@ -165,12 +172,9 @@ function run(G){
         if(ok){if(!cur){cur=[[x,z]];PATHS.push(cur);}else cur.push([x,z]);}else cur=null;}}}
   if(OPEN){let end=DIAG?(orig(DIAG[0][0],DIAG[0][1])<orig(DIAG[1][0],DIAG[1][1])?DIAG[0]:DIAG[1]):null;const o=at((OPEN[0]+OPEN[1])/2,HO+0.1);
     if(!end){end=at((OPEN[0]+OPEN[1])/2+2,HO+BEDW+3);}const n=Math.ceil(Math.hypot(end[0]-o[0],end[1]-o[1]));const pl=[];for(let k=0;k<=n;k++)pl.push([o[0]+(end[0]-o[0])*k/n,o[1]+(end[1]-o[1])*k/n]);PATHS.push(pl);API.stats.sideEnd=end;}
-  const PTH={p:[],n:[],c:[]};const pathNear=(x,z,m)=>{for(const pl of PATHS)for(let i=1;i<pl.length;i++)if(segD(x,z,pl[i-1],pl[i])<m)return true;return false;};
+  const pathNear=(x,z,m)=>{for(const pl of PATHS)for(let i=1;i<pl.length;i++)if(segD(x,z,pl[i-1],pl[i])<m)return true;return false;};
   // 옆길 높이: 틈 쪽 끝은 첫 층계참 높이로 이어지게
   const sideY=(x,z)=>{const y=patchY(x,z);if(!OPEN)return y;const [tt,ss]=ts(x,z);if(ss<HO-0.2)return y;const d=ss-HO;const yl=landing1.y0;return d<4?Math.max(y,yl-(yl-y)*sstep(0,4,d)):y;};
-  for(const pl of PATHS){for(let i=1;i<pl.length;i++){const a=pl[i-1],b=pl[i];const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;const nx=-dz/l*1.2,nz=dx/l*1.2;
-      const ya=sideY(a[0],a[1])+0.06,yb=sideY(b[0],b[1])+0.06;const c=g3(0.86+0.04*((i*37)%5)/5);
-      quad(PTH,[[a[0]-nx,ya,a[1]-nz],[b[0]-nx,yb,b[1]-nz],[b[0]+nx,yb,b[1]+nz],[a[0]+nx,ya,a[1]+nz]],UP,null,c);}}
   API.stats.paths=PATHS.length;
 
   /* ── 덧땅 메시: 1m 칸(휴대폰 1.5m), 채움이 있는 칸만. 바닥 재질(같은 텍스처, 같은 UV), polygonOffset 으로 원래 땅보다 앞 ── */
@@ -195,11 +199,14 @@ function run(G){
   API.stats.patchQuads=nq;let maxFill=0;for(let k=0;k<PF.length;k++)maxFill=Math.max(maxFill,PF[k]);API.stats.maxFill=+maxFill.toFixed(2);
 
   /* ── 화단(지피 식물 띠): 벽 바깥에서 BEDW, 덧땅 위 5cm. 옆길 칸은 비움 ── */
-  const BED={p:[],n:[],c:[]};{const bs=MOBILE?1.5:1;sd=771;
+  const BED=batch();{const bs=MOBILE?1.5:1;sd=771;
     for(const sg of [-1,1])for(let t=tB+0.2;t<tTop+1.5-1e-6;t+=bs){const t1=Math.min(t+bs,tTop+1.5);
       for(let s=HO;s<HO+BEDW-1e-6;s+=bs){const s1=Math.min(s+bs,HO+BEDW);const S0=sg*s,S1=sg*s1;const qs=[[t,S0],[t1,S0],[t1,S1],[t,S1]].map(([a,b])=>{const q=at(a,b);return [q[0],patchY(q[0],q[1])+0.05,q[1]];});
         const mx=(qs[0][0]+qs[2][0])/2,mz=(qs[0][2]+qs[2][2])/2;if(avoidW(mx,mz)<0.5||pathNear(mx,mz,1.3))continue;if(sg>0&&OPEN&&t1>OPEN[0]&&t<OPEN[1]&&s<HO+1.5)continue;
         const v=rnd();const col=v<0.6?[0.24,0.33,0.17]:v<0.85?[0.29,0.37,0.19]:[0.33,0.27,0.18];quad(BED,qs,UP,null,col);}}}
+  for(const pl of PATHS){for(let i=1;i<pl.length;i++){const a=pl[i-1],b=pl[i];const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;const nx=-dz/l*1.2,nz=dx/l*1.2;
+      const ya=sideY(a[0],a[1])+0.06,yb=sideY(b[0],b[1])+0.06;const c=g3(0.86+0.04*((i*37)%5)/5);
+      quad(BED,[[a[0]-nx,ya,a[1]-nz],[b[0]-nx,yb,b[1]-nz],[b[0]+nx,yb,b[1]+nz],[a[0]+nx,ya,a[1]+nz]],UP,null,c);}}
 
   /* ── 나무: 가로수 두 줄(벽 밖 2.7m, 6.6m), 느티 위주 + 가을빛 조금(분홍 없음). 관목 띠(벽 바로 밖, 화단 바깥 끝) ── */
   const TREES=[],SHR=[];sd=4099;
@@ -217,8 +224,8 @@ function run(G){
   API.stats.trees=TREES.length;API.stats.shrubs=SHR.length;
 
   /* ── 메시 만들기 ── */
-  const mkGeo=(S,uv)=>{const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(S.p,3));g.setAttribute("normal",new T.Float32BufferAttribute(S.n,3));
-    if(uv)g.setAttribute("uv",new T.Float32BufferAttribute(S.u,2));g.setAttribute("color",new T.Float32BufferAttribute(S.c,3));g.computeBoundingSphere();return g;};
+  const mkGeo=S=>{const g=new T.BufferGeometry();g.setIndex(S.ix);g.setAttribute("position",new T.Float32BufferAttribute(S.p,3));g.setAttribute("normal",new T.Float32BufferAttribute(S.n,3));
+    if(S.u)g.setAttribute("uv",new T.Float32BufferAttribute(S.u,2));g.setAttribute("color",new T.Float32BufferAttribute(S.c,3));g.computeBoundingSphere();return g;};
   // 화강석 텍스처(256, 1.8m 에 판석 두 장): 밝은 회백색 바탕, 검은 운모, 흰 장석, 판석 줄눈
   const gcv=document.createElement("canvas");gcv.width=gcv.height=256;const gx=gcv.getContext("2d");sd=5151;
   gx.fillStyle="#c9c5bc";gx.fillRect(0,0,256,256);
@@ -227,10 +234,8 @@ function run(G){
   gx.fillStyle="rgba(70,66,60,.55)";gx.fillRect(0,0,256,1.5);gx.fillRect(0,128,256,1.5);gx.fillRect(0,0,1.5,256);gx.fillRect(128,0,1.5,256);
   const gtex=new T.CanvasTexture(gcv);gtex.wrapS=gtex.wrapT=T.RepeatWrapping;gtex.colorSpace=T.SRGBColorSpace;gtex.anisotropy=MOBILE?2:6;
   const stoneMat=new T.MeshLambertMaterial({map:gtex,vertexColors:true});
-  const stone=new T.Mesh(mkGeo(ST,true),stoneMat);stone.castShadow=true;stone.receiveShadow=true;stone.name="libstairs-stone";scene.add(stone);
-  const vcMat=new T.MeshLambertMaterial({vertexColors:true});
-  const bedPath={p:BED.p.concat(PTH.p),n:BED.n.concat(PTH.n),c:BED.c.concat(PTH.c)};
-  const beds=new T.Mesh(mkGeo(bedPath,false),new T.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));beds.receiveShadow=true;beds.name="libstairs-beds";scene.add(beds);
+  const stone=new T.Mesh(mkGeo(ST),stoneMat);stone.castShadow=true;stone.receiveShadow=true;stone.name="libstairs-stone";scene.add(stone);
+  const beds=new T.Mesh(mkGeo(BED),new T.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));beds.receiveShadow=true;beds.name="libstairs-beds";scene.add(beds);
   // 느티나무 가로수
   const crowns=WoodlandTrees.instances("broad",TREES.map(r=>({
     x:r.x,y:r.y,z:r.z,width:8.2*r.sc,height:r.h+5.7*r.sc,yaw:r.ry,color:r.col
@@ -284,7 +289,7 @@ function run(G){
         Roads.lift=lf;API.liftHooked=true;}
       API.stats.draws=near?MINE.length:0;}catch(e){console.warn("[LIBSTAIR] tick",e);}};
   setInterval(tick,300);tick();
-  API.stats.tris=Math.round((ST.p.length+bedPath.p.length)/9+(patch?pIdx.length/3:0));API.stats.ms=Math.round(performance.now()-t0);
+  API.stats.tris=Math.round((stone.geometry.index.count+beds.geometry.index.count)/3+(patch?pIdx.length/3:0));API.stats.ms=Math.round(performance.now()-t0);
   API.ready=true;console.log("[LIBSTAIR]",JSON.stringify({prof:API.prof,stats:API.stats}));
 }
 (function wait(n){const G=window.__g;if(G&&G.B&&G.scene&&G.camera&&G.hAt&&G.buildingAt&&G.D&&(window.Roads?(Roads.ready||Roads.off||n>150):n>40)){try{run(G);}catch(e){console.warn("[LIBSTAIR]",e);API.error=String(e&&e.stack||e);API.ready=true;}}
