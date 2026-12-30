@@ -4,6 +4,47 @@
 "use strict";
 const fs=require("node:fs"),assert=require("node:assert/strict"),T=require("../three.min.js");
 const src=fs.readFileSync(require.resolve("../kit-nature.js"),"utf8");
+// Interleave two cells at every yield. Their random streams must reset
+// at each point and remain independent even when one plant uses more draws.
+{
+  const kernels=src.slice(src.indexOf("const h32="),src.indexOf("const lin="));
+  const body=src.slice(src.indexOf("function* build(L,"),src.indexOf("function stream(L,"));
+  const {build,hk,expected}=Function(`
+    const window={},ST={chunks:0},inMap=()=>true,hk=(i,j)=>i*65536+j;
+    function* feet(){} function* curbs(){}
+    class Group{calls=[];put(...a){this.calls.push(["put",...a]);}
+      bush(...a){this.calls.push(["bush",...a]);}rock(...a){this.calls.push(["rock",...a]);}}
+    ${kernels}
+    ${body}
+    return {build,hk,expected:(a,b,cell)=>{
+      let s=h32(a,b,cell)||1;
+      return ()=>{s=Math.imul(s^(s>>>15),s|1);s^=s+Math.imul(s^(s>>>7),s|61);return ((s^(s>>>14))>>>0)/4294967296;};
+    }};
+  `)();
+  const test=(i,j,cell)=>{
+    const C={},calls=[],streams=new Set();
+    const L={cell,name:cell===16?"small":"big",step:2,C:new Map([[hk(i,j),C]]),fn(c,x,z,r){
+      streams.add(r);
+      const a=Math.round(x/2),b=Math.round(z/2),ref=expected(a,b,cell);
+      assert.equal(x,(a+(ref()-.5)*.92)*2);
+      assert.equal(z,(b+(ref()-.5)*.92)*2);
+      for(let n=0;n<(a&7);n++)assert.equal(r(),ref());
+      const method=["put","rock","bush"][calls.length%3];
+      calls.push([method,x,z,ref()]);c[method](x,z,r());
+    }};
+    const job=build(L,i,j,C);
+    return {step:()=>job.next().done,check(){
+      assert.equal(calls.length,(cell/2)**2);
+      assert.deepEqual(C.g.calls,calls);
+      assert.equal(streams.size,1,"one random stream per cell");
+      return [...streams][0];
+    }};
+  };
+  const a=test(-1,0,32),b=test(0,-3,16);
+  let doneA=false,doneB=false;
+  while(!doneA||!doneB){doneA=a.step();doneB=b.step();}
+  assert.notEqual(a.check(),b.check());
+}
 async function scene(initial=1,burst){
   const frames=[],timers=[],events={},warn=[],out=[];
   let clock=0,id=initial,tick;

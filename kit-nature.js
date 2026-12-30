@@ -24,9 +24,13 @@ function seasonNow(){const s=document.body.dataset.season;if(s in SEA)return SEA
 
 /* ───────── 난수, 잡음, 색 ───────── */
 const h32=(a,b,c)=>{let h=(Math.imul(a,73856093)^Math.imul(b,19349663)^Math.imul(c,83492791))>>>0;h=Math.imul(h^(h>>>15),2246822507)>>>0;h=Math.imul(h^(h>>>13),3266489909)>>>0;return (h^(h>>>16))>>>0;};
-const dice=(a,b,c)=>{let s=h32(a,b,c)||1;return ()=>{s=Math.imul(s^(s>>>15),s|1);s^=s+Math.imul(s^(s>>>7),s|61);return ((s^(s>>>14))>>>0)/4294967296;};};
+const roll=s=>{s=Math.imul(s^(s>>>15),s|1);return s^(s+Math.imul(s^(s>>>7),s|61));};
+const fraction=s=>((s^(s>>>14))>>>0)/4294967296;
+const dice=(a,b,c)=>{let s=h32(a,b,c)||1;return ()=>fraction(s=roll(s));};
 const at=(x,z,k)=>h32(Math.round(x*20),Math.round(z*20),k)/4294967296;
-function vn(x,z,k){const i=Math.floor(x),j=Math.floor(z);let u=x-i,v=z-j;u=u*u*(3-2*u);v=v*v*(3-2*v);const c=(a,b)=>h32(i+a,j+b,k)/4294967296;return (c(0,0)*(1-u)+c(1,0)*u)*(1-v)+(c(0,1)*(1-u)+c(1,1)*u)*v;}
+function vn(x,z,k){const i=Math.floor(x),j=Math.floor(z);let u=x-i,v=z-j;u=u*u*(3-2*u);v=v*v*(3-2*v);
+  const a=h32(i,j,k)/4294967296,b=h32(i+1,j,k)/4294967296,c=h32(i,j+1,k)/4294967296,d=h32(i+1,j+1,k)/4294967296;
+  return (a*(1-u)+b*u)*(1-v)+(c*(1-u)+d*u)*v;}
 const lin=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4,srg=v=>v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055,HEX=new Map();
 /* 잎 그림의 평균(선형 0.4, 꽃은 0.62)으로 나눠 '이 색으로 보일' 자리 색을 구한다. k 밝기, w 누르스름한 정도 */
 function channel(v,m,k,grey){return Math.max(0,Math.min(255,Math.round(srg(Math.min(1,v*k*m/grey))*255)));}
@@ -277,9 +281,9 @@ function big(c,x,z,r,nearRoad){
   if(r()<.045*dense&&!treed(x,z,1.1)){const t=r(),id=t<.38?"log-long":t<.62?"log-thick":t<.82?"stump-a":"stump-b",a=r()*6.283,k=id==="log-long"?.7+.45*r():.75+.4*r();c.put("nature",id,x,gy(x,z)-.03,z,{yaw:a,s:k,tilt:id[0]==="l"?slope(x,z,1):undefined,far:far*FK});}
 }
 // 작은 것: 고사리, 낙엽 무더기, 잔가지, 돌, 풀포기, 토끼풀, 민들레. 길섶(rim)에는 낙엽과 풀이 더 몰린다
+const lawnC=r=>{const t=r(),u=r();return tint(pick(GREENS[season],t),.82+.3*u,(t-.5)*.12);};
 function small(c,x,z,r,nearRoad){
   const zt=zone(x,z,.28);if(!zt)return;const q=r(),yaw=r()*6.283;let far=Q.small*FK*(.5+.5*r()),id=null,fam="green",o={yaw};
-  const lawnC=()=>{const t=r(),u=r();return tint(pick(GREENS[season],t),.82+.3*u,(t-.5)*.12);};
   if(zt===1||zt===4){
     const bed=zt===4,rim=!bed&&nearRoad&&!zone(x,z,1.5),p=bed?.46:rim?.92:nearRoad?.70:.22;if(q>p)return;const m=q/p,fernly=!rim&&!bed&&vn(x/7,z/7,11)>.57&&vn(x/23+9,z/23,5)>.38&&!G.buildingAt(x,z,9),lit=rim||bed?.44:season===2?.56:season===1?.26:season?.50:.42;
     if(fernly&&m<.46&&(season<3||m<.14)){id="fern";o.s=.55+.7*r();o.c=leafC(FERN,r(),r());o.tilt=slope(x,z,.35);}
@@ -288,15 +292,15 @@ function small(c,x,z,r,nearRoad){
     else if(m<lit+.22){if(R.nearAsphalt?.(x,z))return;const s=.12+.26*r()**2,[k,g]=rockFor(s,"forest",r());c.put("nature",k,x,gy(x,z)-s*.10,z,{yaw,s:g,far,age:.5});return;}
     else if(m<lit+.25){id="pebbles";fam="nature";o.s=.6+.6*r();o.tilt=slope(x,z,1);far*=.7;}
     else if(m<lit+.28){id=r()<.5?"branch-a":"branch-b";fam="nature";o.s=.6+.5*r();o.tilt=slope(x,z,1);far*=.8;}
-    else if(m<lit+(rim?.44:.36)){id=rim&&r()<.5?(r()<.5?"turf-a":"turf-b"):"meadow";o.s=id==="meadow"?[.75,.45+.55*r(),.75]:.8+.5*r();o.c=lawnC();}
+    else if(m<lit+(rim?.44:.36)){id=rim&&r()<.5?(r()<.5?"turf-a":"turf-b"):"meadow";o.s=id==="meadow"?[.75,.45+.55*r(),.75]:.8+.5*r();o.c=lawnC(r);}
     else{id="weed";if(season===3||!rim&&r()<.45)return;o.s=.6+.6*r();o.c=leafC(GREENS,r(),r(),.9);}
   }else{
     const b=wall(x,z,2.6);if(b<.45)return;const edge=!zone(x+1.1,z,.28)||!zone(x-1.1,z,.28)||!zone(x,z+1.1,.28)||!zone(x,z-1.1,.28)||b<2.4,cl=vn(x/6.5,z/6.5,21);
     if(zt===3&&!nearRoad&&q>.12)return;
     if(cl>.66&&q<.40&&season<3){id="clover";o.s=.75+.5*r();o.c=tint(["#6d8c40","#55803a","#75803e"][season],.9+.2*r());o.tilt=slope(x,z,1);}
-    else if(q<(edge?.36:.11)){id=r()<.5?"turf-a":"turf-b";const s=.7+.5*r();o.s=[s,s*(edge?1.15:.8),s];o.c=lawnC();o.tilt=slope(x,z,.8);}
-    else if(q<(edge?.39:.11)+(season===0?.045:.016)&&season<3){id="dandelion";o.s=.8+.4*r();o.c=lawnC();o.tilt=slope(x,z,1);}
-    else if(q<(edge?.39:.11)+.065&&zt===3){id=r()<.6?"weed":"meadow";if(season===3&&id==="weed")return;o.s=.6+.5*r();o.c=lawnC();}
+    else if(q<(edge?.36:.11)){id=r()<.5?"turf-a":"turf-b";const s=.7+.5*r();o.s=[s,s*(edge?1.15:.8),s];o.c=lawnC(r);o.tilt=slope(x,z,.8);}
+    else if(q<(edge?.39:.11)+(season===0?.045:.016)&&season<3){id="dandelion";o.s=.8+.4*r();o.c=lawnC(r);o.tilt=slope(x,z,1);}
+    else if(q<(edge?.39:.11)+.065&&zt===3){id=r()<.6?"weed":"meadow";if(season===3&&id==="weed")return;o.s=.6+.5*r();o.c=lawnC(r);}
     else if(season>1&&q>1-(edge?.09:.022)){id="leaf-pile";o.s=[.45+.6*r(),.6+.5*r(),.45+.6*r()];o.c=leafC(LEAFY,r(),r());o.tilt=slope(x,z,1);}
   }
   if(!id||G.buildingAt(x,z,.2)||R.nearAsphalt?.(x,z))return;o.far=far;c.put(fam,id,x,gy(x,z)+lift(x,z)-.012,z,o);
@@ -325,11 +329,16 @@ function* curbs(c,x0,z0,x1,z1){
 }
 function* build(L,i,j,C){// 칸 하나: 자리를 다 정한 뒤 올린다
   const c=new Buffer(),s=L.step,x0=i*L.cell,z0=j*L.cell,x1=x0+L.cell,z1=z0+L.cell,cx=x0+L.cell/2,cz=z0+L.cell/2;const road=window.Forest?.roadAt;let nearRoad=true,n=0;
+  // big and small consume r synchronously. Keep one stream per running
+  // cell and reseed it at each point, including after a yield.
+  let seed;const r=()=>fraction(seed=roll(seed));
   if(!inMap(cx,cz)){nearRoad=false;for(let a=-2;a<=2&&!nearRoad;a++)for(let b=-2;b<=2;b++)if(PH.get(hk(Math.floor(cx/HC)+a,Math.floor(cz/HC)+b))){nearRoad=true;break;}}
-  for(let a=Math.ceil(x0/s);a*s<x1;a++)for(let b=Math.ceil(z0/s);b*s<z1;b++){const r=dice(a,b,L.cell),x=(a+(r()-.5)*.92)*s,z=(b+(r()-.5)*.92)*s;L.fn(c,x,z,r,road&&inMap(x,z)?road(x,z)<25:nearRoad);if(++n%(L.name==="big"?3:8)===0)yield;}
+  for(let a=Math.ceil(x0/s);a*s<x1;a++)for(let b=Math.ceil(z0/s);b*s<z1;b++){
+    seed=h32(a,b,L.cell)||1;
+    const x=(a+(r()-.5)*.92)*s,z=(b+(r()-.5)*.92)*s;L.fn(c,x,z,r,road&&inMap(x,z)?road(x,z)<25:nearRoad);if(++n%(L.name==="big"?3:8)===0)yield;}
   if(L.name==="small"&&inMap(cx,cz)){yield* feet(c,x0,z0,x1,z1);yield* curbs(c,x0,z0,x1,z1);}
-  if(L.C.get(hk(i,j))!==C)return;C.g=new Group(L.name);ST.chunks++;for(const [k,a] of c.l){C.g[k](...a);if(++n%30===0)yield;}}
-class Buffer{constructor(){this.l=[];}put(...a){this.l.push(["put",a]);}bush(...a){this.l.push(["bush",a]);}rock(...a){this.l.push(["rock",a]);}}
+  if(L.C.get(hk(i,j))!==C)return;C.g=new Group(L.name);ST.chunks++;for(let k=0;k<c.l.length;k+=2){C.g[c.l[k]](...c.l[k+1]);if(++n%30===0)yield;}}
+class Buffer{constructor(){this.l=[];}put(...a){this.l.push("put",a);}bush(...a){this.l.push("bush",a);}rock(...a){this.l.push("rock",a);}}
 function stream(L,x,z){const m=L.cell;if(Math.hypot(x-L.x,z-L.z)<m*.3&&L.s===season&&!L.old)return;const again=L.s!==season;L.old=0;L.x=x;L.z=z;L.s=season;const out=L.R+m*1.1,want=[];
   for(const [k,C] of L.C){const d=Math.hypot(C.x-x,C.z-z);if(d>out){L.C.delete(k);if(C.g)add(drop(C.g),1,"drop");}else if(again||C.old){C.old=0;if(!C.pending)want.push([d,C]);}}
   for(let i=Math.floor((x-L.R)/m);i<=Math.floor((x+L.R)/m);i++)for(let j=Math.floor((z-L.R)/m);j<=Math.floor((z+L.R)/m);j++){const cx=(i+.5)*m,cz=(j+.5)*m,d=Math.hypot(cx-x,cz-z);if(d>L.R+m*.5||L.C.has(hk(i,j)))continue;const C={i,j,x:cx,z:cz,g:null};L.C.set(hk(i,j),C);want.push([d,C]);}
