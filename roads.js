@@ -3772,8 +3772,8 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     const a=Y(ix+c1*iz),b=Y(ix+c1*(iz+1)),c=Y(ix+1+c1*(iz+1)),d=Y(ix+1+c1*iz);return fu+fv<=1?a+(d-a)*fu+(b-a)*fv:c+(b-c)*(1-fu)+(d-c)*(1-fv);};
   const vtx=(i,j)=>{const g=j*PNX+i,slot=g-rowStart;let k=VM[slot];
     if(k>=0){
-      // A shared vertex can be an extremum for either tile at the seam.
-      if(!(i%(tileSpan*N))||!(j%(tileSpan*N)))includeY(pos[(k/pageSize)|0].height[k%pageSize]);
+      // Shared edges can be the highest or lowest part of either strip.
+      if(!(i%(strip*N))||!(j%N))includeY(pos[(k/pageSize)|0].height[k%pageSize]);
       return k;
     }
     k=VM[slot]=appendPoint(i,PH[g],j);
@@ -3818,7 +3818,7 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     if(z)rows[z-1].union(line).expandByScalar(.01);
     if(z<GNZ)rows.push(line);
   }
-  const tileSpan=32,columns=Math.ceil(GNX/tileSpan),tiles=new Map();
+  const strip=8,tileSpan=32,columns=Math.ceil(GNX/tileSpan),tiles=new Map();
   for(let cz=0;cz<GNZ;cz++)for(let cx=0;cx<GNX;cx++){
     if(!cx){
       yield;
@@ -3831,19 +3831,22 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     const key=Math.floor(cz/tileSpan)*columns+Math.floor(cx/tileSpan);
     let tile=tiles.get(key);
     if(!tile){tile={ranges:[],left:cx,right:cx,back:cz,front:cz,minY:Infinity,maxY:-Infinity};tiles.set(key,tile);}
-    buildingTile=tile;
+    // Cells of one strip stay contiguous, even if a cell is missing.
+    const ranges=tile.ranges;
+    buildingTile=ranges[ranges.length-1];
+    if(!buildingTile||buildingTile.z!==cz||Math.floor(cx/strip)!==Math.floor(buildingTile.x/strip)){
+      buildingTile={from:indices,x:cx,z:cz,minY:Infinity,maxY:-Infinity};
+      ranges.push(buildingTile);
+    }
     tile.left=Math.min(tile.left,cx);tile.right=Math.max(tile.right,cx);tile.front=cz;
-    const graded=sections?.tiles[cz*GNX+cx],start=indices;
+    const graded=sections?.tiles[cz*GNX+cx];
     if(graded?.changed)emitGradedCell(cx,cz,sections.sub,graded.levels,graded.offset,sections.sub+1,"section");
     else if(terrace&&cx>=terrace.i0&&cx<terrace.i1&&cz>=terrace.j0&&cz<terrace.j1){
       const t=terrace,origin=((cz-t.j0)*(t.cols+1)+cx-t.i0)*t.sub;
       emitGradedCell(cx,cz,t.sub,t.levels,origin,t.cols+1,"bank");
     }else for(let j=0;j<N;j++)for(let i=0;i<N;i++){const I=cx*N+i,J=cz*N+j;const a=vtx(I,J),b=vtx(I,J+1),c=vtx(I+1,J+1),d=vtx(I+1,J);appendQuad(a,b,c,d);}
-    // Graded and terraced cells emit variable triangle counts. Adjacent cells in a
-    // tile can share a contiguous range in the original row-major triangle stream.
-    const ranges=tile.ranges;
-    if(ranges.length&&ranges[ranges.length-1]===start)ranges[ranges.length-1]=indices;
-    else ranges.push(start,indices);
+    buildingTile.end=indices;buildingTile.right=cx;
+    tile.minY=Math.min(tile.minY,buildingTile.minY);tile.maxY=Math.max(tile.maxY,buildingTile.maxY);
   }
 
   const pg=new T.BufferGeometry(),positions=new Float32Array(vertices*3),uvs=new Float32Array(vertices*2);
@@ -3891,14 +3894,19 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     normals[k*3]=nx/len;normals[k*3+1]=ny/len;normals[k*3+2]=nz/len;
   }
   // 위치, UV와 전체 표면에서 계산한 법선을 공유한다. 각 타일은 자기 삼각형 범위만 그린다.
-  const index=pg.index.array,sourceRuns=[],pieces=[];
+  const index=pg.index.array,sourceRuns=[],pieces=[],cuts=[];
   let write=0;
   for(const tile of tiles.values()){
     yield;
     const first=write,{minY,maxY}=tile;
-    for(let r=0;r<tile.ranges.length;r+=2){
-      const from=tile.ranges[r],end=tile.ranges[r+1];
-      sourceRuns.push({start:write/3,original:from/3});
+    const bounds=new (indices<=16777216?Float32Array:Float64Array)(8*tile.ranges.length);
+    cuts.push(bounds);
+    let offset=0;
+    for(const {from,end,x,right,z,minY,maxY} of tile.ranges){
+      bounds.set([X0+x*N*cwx,minY,Z0+z*N*cwz,X0+(right+1)*N*cwx,maxY,Z0+(z+1)*N*cwz,write,end-from],offset);
+      offset+=8;
+      const last=sourceRuns[sourceRuns.length-1];
+      if(!last||last.original-last.start!==(from-write)/3)sourceRuns.push({start:write/3,original:from/3});
       for(let i=from;i<end;){
         yield;
         const offset=i%pageLength,n=Math.min(12288,pageLength-offset,end-i);
@@ -3928,17 +3936,17 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     if(pieces.length)pieces[0].add(mesh);
     pieces.push(mesh);
   }
-  if(pieces.length)mountTerrain(pieces,sourceRuns,base===gm.geometry.attributes.position&&base.version===version?rows:null);
+  if(pieces.length)mountTerrain(pieces,sourceRuns,cuts,base===gm.geometry.attributes.position&&base.version===version?rows:null);
   SMS.stats.meshVerts=vertices;SMS.stats.meshMs=Math.round(clock()-t2);}
 
 // Keep the picking closures independent of the builder and the base index array.
-function mountTerrain(pieces,sourceRuns,rows){
-  const pm=pieces[0],cast=T.Mesh.prototype.raycast;
+function mountTerrain(pieces,sourceRuns,cuts,rows){
+  const pm=pieces[0],casts=pieces.map((m,i)=>pickRows(m,cuts[i],T.Mesh.prototype.raycast));
   // 직접 클릭과 재귀 광선 모두 덮개를 단일 대상으로 취급하고 원래 면 번호를 돌려준다.
   for(let i=1;i<pieces.length;i++)pieces[i].raycast=()=>{};
   pm.raycast=function(rc,hits){
     const start=hits.length;
-    for(const piece of pieces)cast.call(piece,rc,hits);
+    for(let i=0;i<pieces.length;i++)casts[i].call(pieces[i],rc,hits);
     for(let i=start;i<hits.length;i++){
       const h=hits[i],face=h.faceIndex;
       let lo=0,hi=sourceRuns.length;
@@ -3951,7 +3959,7 @@ function mountTerrain(pieces,sourceRuns,rows){
     for(let i=0;i<PCELL.length;i++)if(PCELL[i])gi.fill(0,6*i,6*i+6);
     gm.geometry.index.needsUpdate=true;
     G.scene.add(pm);pm.updateMatrixWorld(true);API.terrain=pm;
-    const originalRay=rows?pickPlane(gm,rows):gm.raycast;
+    const originalRay=rows?pickRows(gm,rows):gm.raycast;
     gm.raycast=function(rc,hits){
       originalRay.call(this,rc,hits);
       const n0=hits.length;pm.raycast(rc,hits);
@@ -3959,27 +3967,38 @@ function mountTerrain(pieces,sourceRuns,rows){
     };
   };
 }
-// A click still uses Three's exact triangles, normals, UVs and original face numbers.
-// Restrict only the base plane. Existing shore and sports pickers must run even on a miss.
-function pickPlane(mesh,rows){
-  const cast=mesh.raycast,g=mesh.geometry,p=g.attributes.position,index=g.index;
-  const pv=p.version,iv=index.version,width=6*g.parameters.widthSegments;
-  const ray=new T.Ray(),inv=new T.Matrix4();
+// Keep Three's exact triangles, normals, UVs and face numbers. Tiles use packed
+// bounds and variable counts. The base picker must call earlier pickers even on a miss.
+function pickRows(mesh,rows,tileCast){
+  const cast=tileCast||mesh.raycast,g=mesh.geometry,p=g.attributes.position,index=g.index;
+  const pv=p.version,iv=index.version,{start,count}=g.drawRange,width=tileCast?0:6*g.parameters.widthSegments;
+  const ray=new T.Ray(),inv=new T.Matrix4(),box=new T.Box3();
   return function(rc,hits){
     const r=g.drawRange;
     if(this.geometry!==g||g.attributes.position!==p||p.version!==pv||g.index!==index||
-       index.version!==iv||index.count!==rows.length*width||r.start||r.count!==Infinity)
+       index.version!==iv||r.start!==start||r.count!==count||
+       (!tileCast&&(index.count!==rows.length*width||start||count!==Infinity)))
       return cast.call(this,rc,hits);
     ray.copy(rc.ray).applyMatrix4(inv.copy(this.matrixWorld).invert());
-    let lo=0,hi=rows.length;
-    while(lo<hi&&!ray.intersectsBox(rows[lo]))lo++;
-    while(hi>lo&&!ray.intersectsBox(rows[hi-1]))hi--;
-    r.start=lo*width;r.count=(hi-lo)*width;
-    try{return cast.call(this,rc,hits);}
-    finally{r.start=0;r.count=Infinity;}
+    try{
+      if(tileCast){
+        if(g.boundingBox&&!ray.intersectsBox(g.boundingBox))return;
+        for(let i=0;i<rows.length;i+=8){
+          box.min.fromArray(rows,i);box.max.fromArray(rows,i+3);
+          if(!ray.intersectsBox(box.expandByScalar(.01)))continue;
+          r.start=rows[i+6];r.count=rows[i+7];
+          cast.call(this,rc,hits);
+        }
+      }else{
+        let lo=0,hi=rows.length;
+        while(lo<hi&&!ray.intersectsBox(rows[lo]))lo++;
+        while(hi>lo&&!ray.intersectsBox(rows[hi-1]))hi--;
+        r.start=lo*width;r.count=(hi-lo)*width;
+        return cast.call(this,rc,hits);
+      }
+    }finally{r.start=start;r.count=count;}
   };
 }
-
 /* ── 9. 보행 그래프: 인도 노드 추가, 주요 차도 간선은 보행 비용 ↑ ── */
 let gStat={};
 // Once the terrain mesh is built, keep a small square of heights per active
