@@ -1,19 +1,9 @@
-/* 알림 공통 (ui-notify.js) — window.Notify
-   여러 모듈이 각자 띄우던 알림을 한곳으로 모은다.
-   - 토스트: 오른쪽 위(미니맵 왼쪽)에 최대 2개, 휴대폰 일반 알림은 한 줄. 같은 종류, 같은 글은 '×3'으로 묶는다.
-   - 중요도 3단계: 1 일반(토스트), 2 중요(토스트, 조금 더 오래), 3 긴급(화면 위 가운데 배너, 예: 공동 보스 등장).
-   - 알림 센터(🔔, 안 읽은 수 배지): 사라진 알림 기록, 종류별 탭(퀘스트, 보상, 친구/채팅, 보스/이벤트, 시스템), 모두 읽음,
-     종류별 끄기(토스트 안 띄우고 기록만), 소리 끄기, 방해 금지(중요 이상만). 전투(부수기), 레이싱, 튜토리얼 중엔 자동으로 중요 이상만.
-   - #toasts의 경험치는 balance.js 보정 뒤 기록에만 남긴다. 화면의 합계 표시는 core-loop가 담당한다.
-   - 알림을 누르면 action(함수) 실행, 없으면 종류별 기본 동작(퀘스트 → 퀘스트 탭, 보상 → 업적, 친구 → 채팅, 이벤트 → 지도의 그 장소).
-
-   사용법:
-     Notify.push({type:"quest"|"reward"|"social"|"event"|"system", title:"짧은 제목", text:"한 줄(선택)", icon:"📜",
-                  priority:1|2|3, action:()=>{...} 또는 "quests"(게임 메뉴 탭 이름)|"map"|"chat"|"event", key:"묶음 키(선택)",
-                  silent:true(소리 없이), logOnly:true(토스트 없이 기록만)}) → id
-     Notify.dnd(on?) 방해 금지 켜기/끄기, Notify.busy(reason, on) 다른 모듈이 '지금 바쁨'(레이싱 등) 알리기
-     Notify.open(tab?) 알림 센터 열기, Notify.close(), Notify.list(), Notify.unread, Notify.readAll(), Notify.on("push", fn)
-   저장 localStorage "gwanak.notify.v1" {mute:{type:true}, snd:{type:false}, dnd, log:[최근 120개]} */
+/* window.Notify
+   push({type, title, text?, icon?, priority?, action?, key?, silent?, read?, logOnly?, discovery?})
+   보통 1, 중요 2, 긴급 배너 3. action은 함수나 메뉴 이름, key는 묶음 기준이다.
+   discovery는 걷다가 발견한 정보다. 기존 안내를 가리지 않고 20초에 한 번 소리 없이 보인다.
+   open(tab?), close(), dnd(on?), busy(reason, on), list(), unread, readAll(), on("push",fn).
+   gwanak.notify.v1에 최근 120건과 설정을 보관한다. 경험치 합계는 core-loop가 그린다. */
 (()=>{
 if(window.Notify)return;
 const $=id=>document.getElementById(id);
@@ -94,7 +84,7 @@ function defAction(n){const a=n.action;try{
   if(typeof a==="function")return a();
   const GM=window.GameMenu;
   if(typeof a==="string"){if(a==="map")return window.__ui&&__ui.openMap();if(a==="chat"){const t=$("ui-chatTog");if(t&&document.body.classList.contains("ui-chat-min"))t.click();return;}
-    if(a==="event")return window.__ui&&__ui.showEvent&&__ui.showEvent();if(a==="today")return window.CoreLoop&&CoreLoop.today();if(GM&&GM.tabs&&GM.tabs.includes(a))return GM.open(a);}
+    if(a==="lexicon")return window.Lexicon?.book();if(a==="inc")return window.CampusLife?.open("inc");if(a==="event")return window.__ui&&__ui.showEvent&&__ui.showEvent();if(a==="today")return window.CoreLoop&&CoreLoop.today();if(GM&&GM.tabs&&GM.tabs.includes(a))return GM.open(a);}
   if(n.type==="quest")return GM&&GM.open("quests");if(n.type==="reward")return GM&&GM.open("ach");if(n.type==="event")return window.__ui&&__ui.showEvent&&__ui.showEvent();
   if(n.type==="social"){const t=$("ui-chatTog");if(t&&document.body.classList.contains("ui-chat-min"))t.click();else if(window.__net&&__net.openLobby)__net.openLobby();}}catch(e){console.warn("notify action",e);}}
 
@@ -140,8 +130,9 @@ function banner(n){css();let b=$("nt-banner");if(!b){b=document.createElement("d
   clearTimeout(bannerT);bannerT=setTimeout(close,7000);}
 
 /* 기록, 센터 */
+let nextDiscovery=0;
 function push(o){if(!o)return null;if(typeof o==="string")o={title:o};
-  const n={id:++seq,type:TN[o.type]?o.type:"system",title:String(o.title||o.text||""),text:o.title?(o.text||""):"",icon:o.icon||"",priority:Math.max(1,Math.min(3,o.priority|0||1)),action:o.action,key:o.key,at:Date.now(),n:1,read:!!o.read};
+  const n={id:++seq,type:TN[o.type]?o.type:"system",title:String(o.title||o.text||""),text:o.title?(o.text||""):"",icon:o.icon||"",priority:Math.max(1,Math.min(3,o.priority|0||1)),action:o.action,key:o.key,at:Date.now(),n:1,read:!!(o.read||o.discovery)};
   if(!n.title)return null;
   const uoOff=!!(window.UIOpt&&UIOpt.noteOff&&UIOpt.noteOff(n.type,n.title+" "+n.text));// 설정 창 표시 › 알림 종류별 끄기(ui-options.js)
   n.check=n.type==="system"&&n.priority===2&&(n.key==="app-back"||importantText(n.title));
@@ -151,9 +142,11 @@ function push(o){if(!o)return null;if(typeof o==="string")o={title:o};
   if(last&&last.type===n.type&&norm(last.title)===norm(n.title)&&n.at-last.at<3000){
     n.id=last.id;n.n=(last.n||1)+1;S.log[0]=n;
   }else{S.log.unshift(n);if(S.log.length>120)S.log.length=120;}
-  if(!o.logOnly&&!uoOff&&!S.mute[n.type]&&!hush&&(!quiet()||n.priority>=2)&&!document.body.classList.contains("tour-photo")){
+  const wait=o.discovery&&(live.length||performance.now()<nextDiscovery);
+  if(!wait&&!o.logOnly&&!uoOff&&!S.mute[n.type]&&!hush&&(!quiet()||n.priority>=2)&&!document.body.classList.contains("tour-photo")){
     const shown=n.priority>=3?(banner(n),true):toastOf(n);
-    if(shown&&!o.silent&&!S.snd[n.type]){
+    if(shown&&o.discovery)nextDiscovery=performance.now()+20000;
+    else if(shown&&!o.silent&&!S.snd[n.type]){
       if(o.legacy)$("toasts")?.playToast?.(o.legacy);
       else snd(n.priority>=3?"bossAppear":n.type==="reward"?"badge":"toast");
     }

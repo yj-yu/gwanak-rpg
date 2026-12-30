@@ -150,7 +150,10 @@ function incTick(){const p=G.P,max=LOW()?2:3;const cands=[];
   cands.sort((a,b)=>a[0]-b[0]);const want=new Set(cands.slice(0,max).map(c=>c[1].id));
   for(const id of [...ACT.keys()]){const o=ACT.get(id);if(!want.has(id)&&!o.leaveT)despawn(id);}
   for(const [dist,d] of cands.slice(0,max)){if(ACT.has(d.id))continue;spawn(d);
-    const k=d.id+"@"+DAY();if(!noticed[k]&&dist<130){noticed[k]=1;toast(d.cat==="희귀"?tr("✨ 아주 드문 일이 근처에서 일어나고 있다"):fmt(tr("근처에서 무슨 일이: {s}"),tr(d.emoji+" "+d.name)));}}}
+    const day=DAY();if(noticed[d.id]!==day&&dist<130){
+      noticed[d.id]=day;if(QUIET)continue;
+      const rare=d.cat==="희귀",title=rare?tr("✨ 아주 드문 일이 근처에서 일어나고 있다"):fmt(tr("근처에서 무슨 일이: {s}"),tr(d.emoji+" "+d.name));
+      if(window.Notify?.push)Notify.push({type:"event",title,action:"inc",discovery:!rare});else toast(title);}}}
 function nearInc(){const p=G.P;if(p.inside||p.riding)return null;let best=null,bd=7.5;for(const o of ACT.values()){if(o.leaveT||doneToday(o.d))continue;const dd=Math.hypot(p.x-o.x,p.z-o.z);if(dd<bd){bd=dd;best=o;}}return best;}
 function join(id,pickI){const o=ACT.get(id)||(()=>{const d=ALLI().find(x=>x.id===id);return d?{d,x:0,z:0,g:null}:null;})();if(!o)return false;const d=o.d;
   if(doneToday(d)){toast(tr("오늘은 이미 함께했다. 내일 또 일어날지도."));return false;}

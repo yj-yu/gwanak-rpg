@@ -73,8 +73,9 @@ const W=[
  ["loop","순환도로","캠퍼스를 한 바퀴 도는 큰길. 셔틀과 달리기 동아리가 이 길을 돈다.","한 바퀴 돌면 오르막과 내리막을 다 겪는다.",()=>{try{return window.RPGX._goals.tr().walk>=2500;}catch(_){return false;}}],
  ["dogs","뒤돌지 마","관악산에서 내려온 들개를 만났을 때의 요령. 뛰지 말고, 눈을 피하고, 천천히 옆길로.","먹을 것을 들고 있으면 내려놓는다. 실제로 학생들이 나누는 요령이다.",()=>out()&&G.BUDLE&&near(cen(G.BUDLE.p),90)&&(H()>=19||H()<6)]];
 const has=id=>S.w.includes(id);
-function learn(w){S.w.push(w[0]);save();xp(6,"");try{window.__audio&&__audio.play("good");}catch(_){}
-  G.toast(`📖 관악어: ${w[1]} — ${w[2].split(". ")[0].replace(/\.$/,"")} (${S.w.length}/${W.length})`);
+function learn(w){S.w.push(w[0]);save();xp(6,"");
+  const titleText=`📖 관악어: ${w[1]} — ${w[2].split(". ")[0].replace(/\.$/,"")} (${S.w.length}/${W.length})`;
+  if(window.Notify?.push)Notify.push({title:titleText,discovery:true,action:"lexicon"});else G.toast(titleText);
   if(S.w.length===10)title("관악어 초급");if(S.w.length===25)title("관악어 중급");if(S.w.length===W.length){title("관악어 능통자");pay(20000);G.post("관악당봇","누군가 관악어 사전을 다 채웠습니다 📖");}}
 function wordCard(i){const w=W[i];G.cardOpen("📖 "+w[1],`관악어 사전 ${S.w.length}/${W.length}`,`<p>${E(w[2])}</p><p class="note">${E(w[3])}</p>`);G.act("사전으로",book,true);G.act("닫기",G.closeCard);}
 function book(){G.cardOpen("📖 관악어 사전",`${S.w.length}/${W.length}낱말, 정장 조각 ${S.emb.length}/4, 🕊️ 백학 ${S.crane}번, 🌳 느티나무 ${S.tree}번`,
