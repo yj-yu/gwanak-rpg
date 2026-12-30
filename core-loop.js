@@ -16,7 +16,7 @@
      장은 여정 단계로 열리고, 과제는 기존 시스템의 진행으로 끝난다. 다음 장 제목은 미리 보인다.
 , 졸업 앨범: 도감, 스탬프, 전설, 이스터에그, 빛알, 탐험, 동아리, NPC 우정, 칭호, 목표 ★, 밈, 스티커 진행률을 한 화면에, 10/25/50/75/100% 보상.
 , 기록: 연속 출석, 최고 콤보, 학기별 여정, 같은 채널 접속자(레벨순)와 최근 본 사람.
-, 손맛: 경험치, 돈이 늘 때 떠오르는 숫자, 레벨업, 새 칭호, 여정 단계 배너, 작은 폭죽, 콤보 표시. __uiPrefs.calm이면 움직임 없이 글자만.
+, 손맛: 경험치, 돈이 늘 때 떠오르는 숫자, 레벨업, 여정 단계 알림, 작은 폭죽, 콤보 표시. __uiPrefs.calm이면 움직임 없이 글자만.
      값은 바꾸지 않고 보여 주기만 한다(balance.js 상한 그대로). 이 파일이 주는 경험치는 출석 때 Balance.grant("daily") 한 번뿐.
 , 화면: 상태판 📅 버튼(휴대폰 빠른 줄에도), 게임 메뉴 '여정' 탭(menus.js TABS에 한 줄), body.ui-clean이면 띠, 숫자 숨김.
 , 저장: localStorage "gwanak-core-v1"(gwanak* 라서 멀티 서버 저장에도 실림) + RPGSave.register("core").
@@ -295,15 +295,15 @@ function banner(icon,title,text){
 function confetti(){if(calm()||TEST)return;const box=document.createElement("div");box.className="cl-conf";const cols=["#f0b33a","#e9776b","#5ec2b0","#7f9cff","#ffd36b","#ff8fc4"];
   for(let i=0;i<16;i++){const s=document.createElement("i");const a=Math.random()*Math.PI*2,d=60+Math.random()*90;s.style.setProperty("--dx",Math.cos(a)*d+"px");s.style.setProperty("--dy",(Math.sin(a)*d-40)+"px");s.style.background=cols[i%cols.length];s.style.animationDelay=(Math.random()*0.08)+"s";box.appendChild(s);}
   document.body.appendChild(box);setTimeout(()=>box.remove(),1200);}
-let W={lv:null,xp:null,pay:null,role:null,titles:null,t0:0},combo={n:0,t:0},xpAcc=0,payAcc=0,accT=0;
-function watch(){const r=R();if(!r||!G||!started())return;const now=performance.now();const tl=T(()=>__rpgs.titles.length,0);
-  if(W.role!==r.role||W.lv===null){W={lv:r.lv,xp:r.xp,pay:G.P.pay,role:r.role,titles:tl,t0:now};return;}
+let W={lv:null,xp:null,pay:null,role:null,t0:0},combo={n:0,t:0},xpAcc=0,payAcc=0,accT=0;
+function watch(){const r=R();if(!r||!G||!started())return;const now=performance.now();
+  if(W.role!==r.role||W.lv===null){W={lv:r.lv,xp:r.xp,pay:G.P.pay,role:r.role,t0:now};return;}
   if(now-W.t0>4000){
     if(r.lv===W.lv+1){banner("⬆️","레벨 업! Lv "+r.lv,T(()=>window.RPG._.ROLES[r.role].name,"")+", 능력이 한 단계 올랐어요");confetti();bump();}
     else if(r.lv===W.lv&&r.xp>W.xp&&r.xp-W.xp<5000){xpAcc+=r.xp-W.xp;bump();}
     const dp=G.P.pay-W.pay;if(dp>=100&&dp<200000){payAcc+=dp;bump();}
-    if(tl>W.titles){const t=T(()=>__rpgs.titles[tl-1],"");banner("🏷️","새 칭호 「"+t+"」","캐릭터 머리 위 이름표에 붙었어요");}}
-  W.lv=r.lv;W.xp=r.xp;W.pay=G.P.pay;W.titles=tl;
+  }
+  W.lv=r.lv;W.xp=r.xp;W.pay=G.P.pay;
   if((xpAcc||payAcc)&&now-accT>700){
     accT=now;
     if(!calm()){

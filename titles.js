@@ -232,10 +232,10 @@ const has=id=>!!S.got[id];
 function check(){const st=story();if(!st||!R().started)return;const fresh=[];
   for(const t of LIST){if(S.got[t.id])continue;if(value(t.k)>=t.need){S.got[t.id]=Date.now();if(!st.titles.includes(t.n))st.titles.push(t.n);fresh.push(t);}}
   if(!fresh.length)return;save();
-  const quiet=!S.init;S.init=true;
+  S.init=true;
   let xp=0;for(const t of fresh)xp+=Math.round(GR[t.g].xp*(t.hid?1.5:1));T_(()=>window.RPG._.xp(Math.min(400,xp),L("칭호","Title")));
   if(!st.title){st.title=fresh[fresh.length-1].n;retag(true);}
-  if(fresh.length>3||quiet)pop({many:fresh});else for(const t of fresh)pop({t});
+  pop(fresh);
   T_(()=>__net.saveNow());T_(()=>window.Cosmetics?.count?.());}
 
 /* ───────── 획득 연출 ───────── */
@@ -253,18 +253,28 @@ const CSS=`#tt-pop{position:fixed;left:50%;top:13%;transform:translateX(-50%);z-
 @keyframes ttSpark{from{transform:translate(0,0) scale(1);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
 @media (prefers-reduced-motion:reduce){.tt-card,.tt-card b,.tt-card::before,.tt-card i{animation-duration:.01s!important;animation-iteration-count:1!important}}`;
 let cssOn=false;const injectCSS=()=>{if(cssOn)return;cssOn=true;const s=document.createElement("style");s.textContent=CSS+PANEL_CSS;document.head.appendChild(s);};
-const Q=[];let showing=false;
-function pop(o){injectCSS();Q.push(o);if(!showing)next();}
-function next(){const o=Q.shift();if(!o){showing=false;return;}showing=true;let host=$("tt-pop");if(!host){host=document.createElement("div");host.id="tt-pop";host.setAttribute("aria-live","polite");document.body.appendChild(host);}
-  const life=AUTO?0.8:3.4;let html,col,big=false;
-  if(o.many){const best=o.many.slice().sort((a,b)=>"cureal".indexOf(b.g)-"cureal".indexOf(a.g))[0];col=best.hid?HIDC:GR[best.g].col;big=true;
-    html=`<div class="gr">${E(L("칭호를 한꺼번에 받았어요","Several titles earned at once"))}</div><b>${E(tr(best.n))}${o.many.length>1?" "+E(L("외 {#}개","and {#} more").replace("{#}",o.many.length-1)):""}</b><small>${E(L("칭호 고르기에서 바꿔 달 수 있어요","Swap it in the title picker"))}</small>`;}
-  else{const t=o.t;col=t.hid?HIDC:GR[t.g].col;big=t.hid||"el".includes(t.g);
-    html=`<div class="gr">🏷️ ${E(t.hid?L("숨은 칭호 발견!","Hidden title found!"):L("칭호 획득","Title earned"))}, ${E(GR[t.g].n)}</div><b>${E(tr(t.n))}</b><small>${E(tr(t.how))}${rewardOf(t.id)?" 🎁 "+E(rewardOf(t.id)):""}</small>`;}
+function pop(fresh){
+  const N=window.Notify,many=fresh.length>1;
+  const t=fresh.reduce((a,b)=>"cureal".indexOf(b.g)>"cureal".indexOf(a.g)?b:a);
+  const name=tr(t.n)+(many?" "+L("외 {#}개","and {#} more").replace("{#}",fresh.length-1):"");
+  const label=many?L("칭호를 한꺼번에 받았어요","Several titles earned at once"):
+    t.hid?L("숨은 칭호 발견!","Hidden title found!"):L("칭호 획득","Title earned");
+  if(N?.push)N.push({type:"reward",icon:"🏷️",title:label+" "+name,
+    text:many&&fresh.length<=4?fresh.map(x=>tr(x.n)).join(", "):"",action:"ach",logOnly:true});
+  let host=$("tt-pop");
+  if(N?.rewardQuiet||host?.firstElementChild)return;
+  injectCSS();
+  if(!host){host=document.createElement("div");host.id="tt-pop";host.setAttribute("aria-live","polite");document.body.appendChild(host);}
+  const life=AUTO?0.8:3.4,col=t.hid?HIDC:GR[t.g].col,big=many||t.hid||"el".includes(t.g);
+  const grade=many?label:"🏷️ "+label+", "+GR[t.g].n;
+  const reward=many?"":rewardOf(t.id);
+  const hint=many?L("칭호 고르기에서 바꿔 달 수 있어요","Swap it in the title picker"):tr(t.how)+(reward?" 🎁 "+reward:"");
+  const html=`<div class="gr">${E(grade)}</div><b>${E(name)}</b><small>${E(hint)}</small>`;
   const c=document.createElement("div");c.className="tt-card";c.style.setProperty("--gc",col);c.style.setProperty("--life",life+"s");c.innerHTML=html;
   if(big)for(let i=0;i<14;i++){const s=document.createElement("i");const a=i/14*6.283;s.style.left="50%";s.style.top="50%";s.style.setProperty("--dx",Math.cos(a)*(90+Math.random()*80)+"px");s.style.setProperty("--dy",Math.sin(a)*(40+Math.random()*40)+"px");s.style.animationDelay=(Math.random()*0.3)+"s";c.appendChild(s);}
-  host.appendChild(c);T_(()=>window.__audio.play(big?"levelup":"badge"));ring(col);
-  setTimeout(()=>{c.remove();next();},(life+0.6)*1000);}
+  host.appendChild(c);if(!N?.rewardSilent)T_(()=>window.__audio.play(big?"levelup":"badge"));ring(col);
+  setTimeout(()=>c.remove(),(life+0.6)*1000);
+}
 /* 발밑에 퍼지는 빛 고리(1.2초) */
 function ring(col){const G=G_();if(!G||!G.P||!G.P.obj||!window.THREE)return;const T=THREE;
   const m=new T.Mesh(new T.RingGeometry(0.4,0.55,32),new T.MeshBasicMaterial({color:col,transparent:true,opacity:0.9,side:T.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=0.08;G.P.obj.add(m);

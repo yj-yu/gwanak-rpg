@@ -78,6 +78,7 @@ body.ui-clean #nt-stack{display:none!important}
 
 /* 종류 짐작(옛 알림 글에서) */
 function guess(t){
+  if(/^(칭호 획득|Title earned)/i.test(t))return ["reward",1];
   if(/저장 실패|저장 공간이 모자라|저장하지 않았|세이브를 읽지 못|Save failed|not enough storage|nothing was saved|couldn't read the save/i.test(t))return ["system",2];
   if(/업적 배지|칭호|레벨|Lv ?\d|XP|원$|\+\d+원|보상|스티커|★|획득|받았|도감|빛알|스탬프/.test(t))return /배지|칭호|레벨 ?업|Lv ?\d+ ?달성/.test(t)?["reward",2]:["reward",1];
   if(/보스|번개 모임|공동|격파/.test(t))return ["event",/등장|나타/.test(t)?3:2];
@@ -211,6 +212,7 @@ function hookNet(){const N=window.__net;if(!N||!N.on||N.__nt)return !!(N&&N.__nt
 function boot(){css();stackEl();let n=0;const t=setInterval(()=>{const a=hookToasts(),b=hookG(),c=hookNet();if((a&&b&&c)||++n>120)clearInterval(t);},500);setInterval(bell,5000);}
 if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);else boot();
 
-window.Notify={push,open,close,dnd,get quiet(){return quiet();},get rewardQuiet(){return !!S.mute.reward||quiet()||document.body.classList.contains("tour-photo");},busy(r,on){if(on)busyR.add(r);else busyR.delete(r);bell();},list:()=>S.log.slice(),get unread(){return unread()},readAll,bellBtn,
+window.Notify={push,open,close,dnd,get quiet(){return quiet();},get rewardQuiet(){return !!S.mute.reward||quiet()||document.body.classList.contains("tour-photo");},
+  get rewardSilent(){return !!S.snd.reward;},busy(r,on){if(on)busyR.add(r);else busyR.delete(r);bell();},list:()=>S.log.slice(),get unread(){return unread()},readAll,bellBtn,
   on:(ev,fn)=>{if(ev==="push")subs.push(fn);},types:TYPES.map(t=>t[0]),get isOpen(){return centerOpen},_guess:guess};
 })();
