@@ -59,6 +59,26 @@ const make=new Function("window","R","G","CampusCars","FleetSpawn",`
   run([[21.03,1451,0,"sedan"],[32.25,1451,90,"sedan"],[28,1480,90,"suv"]]);
   assert.equal(placed.length,3,"preserve adjacent bays and other rows");
 }
+// 55: the first authored sedan sits over the stone at (185.4, -43.1).
+// Keep the next SUV, hatchback and sedan at their original model-hashed poses.
+{
+  const placed=[],CampusCars={*parked(){},place(_,rows){placed.push(...rows);}};
+  const R={roadAt:()=>null,isSidewalk:()=>false,isRoad:()=>false,isCrosswalk:()=>false,surfaceH:()=>59};
+  const run=make({CampusCars,FleetSpawn},R,{buildingAt:()=>false},CampusCars,FleetSpawn);
+  const rows=require("../dressing/z05.json").cars.map(([x,z,a,k])=>[x/10,z/10,a,["sedan","suv","hatch"][k]]);
+  const entry=rows.find(([x,z])=>x===186&&z===-41);
+  assert.equal(entry[3],"sedan");
+  const next=rows.filter(([x,z])=>x>=160&&z>=-160&&x<320&&z<0).filter(r=>r!==entry);
+  assert(next.some(([x,z])=>x===186.5&&z===-33.5));
+  next.push([210,-70,0,"sedan"]);
+  run([[210,-80,0,"sedan"],...next]);
+  const control=placed.splice(1);
+  assert.equal(control.length,next.length);
+  placed.length=0;
+  run([entry,...next]);
+  assert(!placed.some(c=>Math.abs(c.x-185.4)<1.2&&Math.abs(c.z+43.1)<2.8),"55 sedan covers entrance marker");
+  assert.deepEqual(placed,control,"neighbouring vehicle identity or pose changed");
+}
 let cases=0;
 function state(kind,yaw,mode="soil",single=true){
   const surface=(x,z)=>5+x*.08-z*.12;
