@@ -129,7 +129,21 @@ function sight(R,ex,ey,ez,f){let ch=0;const all=ey>=R.hi;if(all&&!R.hid)return 0
   for(const g of R.tall){const dy=g.y-ey;set(g,dy<=0||(Math.hypot(g.x-ex,g.z-ez)+g.q-g.s)*g.r*1.15>g.s*dy);}
   return ch;}
 /* 항목 하나를 dy 만큼 올리거나 내린다 */
-function raise(R,at,dy){const f=Kit.families.roof;for(let k=at[1];k<at[2];k++){const j=R.b.ids[k];f.rows[j*12+1]+=dy;const y=f.ball[j*4+1]+=dy,r=f.ball[j*4+3],c=f.cells.get(f.home[j]);if(c){c.lo[1]=Math.min(c.lo[1],y-r);c.hi[1]=Math.max(c.hi[1],y+r);}f.dirty.push(j);}at[3]+=dy;f.stamp++;}
+function raise(R,at,dy){
+  const f=Kit.families.roof;
+  for(let k=at[1];k<at[2];k++){
+    const j=R.b.ids[k];
+    f.rows[j*12+1]+=dy;
+    const y=f.ball[j*4+1]+=dy,r=f.ball[j*4+3],c=f.cells.get(f.home[j]);
+    if(c){
+      const box=c.box;
+      if(box){box[1]=Math.min(box[1],y-r);box[4]=Math.max(box[4],y+r);}
+      else{c.lo[1]=Math.min(c.lo[1],y-r);c.hi[1]=Math.max(c.hi[1],y+r);}
+    }
+    f.dirty.push(j);
+  }
+  at[3]+=dy;f.stamp++;
+}
 /* 숨긴 것을 모두 되돌린다 */
 function show(R){const f=Kit.families.roof;for(const g of [...R.low?.values()||[],...R.tall||[]])if(g.off){for(const j of g.off)f.on[j]=1;g.off=null;}R.hid=true;f.stamp++;}
 let turn=0;const last=[1e9,0,0];

@@ -425,11 +425,25 @@ class Family{
     this.part[i]=k;this.dirty.push(i);
   }
   cell(i){
-    const b=i*4,B=this.ball,key=Math.floor(B[b]/CELL)*8192+Math.floor(B[b+2]/CELL);let c=this.cells.get(key);
-    if(!c)this.cells.set(key,c={key,ids:[],lo:[1e9,1e9,1e9],hi:[-1e9,-1e9,-1e9],end:0});
+    const b=i*4,B=this.ball,key=Math.floor(B[b]/CELL)*8192+Math.floor(B[b+2]/CELL);
+    const r=B[b+3],end=this.lim[i*3+2],c=this.cells.get(key);
+    this.home[i]=key;
+    // One box per cell. Keep the first ID without reserving a full list.
+    if(!c){
+      const x=B[b],y=B[b+1],z=B[b+2];
+      this.cells.set(key,{key,ids:[i],box:[x-r,y-r,z-r,x+r,y+r,z+r],end});
+      if(this.slot)this.slot[i]=0;
+      return;
+    }
     if(this.slot)this.slot[i]=c.ids.length;
-    c.ids.push(i);this.home[i]=key;const r=B[b+3];for(let a=0;a<3;a++){if(B[b+a]-r<c.lo[a])c.lo[a]=B[b+a]-r;if(B[b+a]+r>c.hi[a])c.hi[a]=B[b+a]+r;}
-    if(this.lim[i*3+2]>c.end)c.end=this.lim[i*3+2];
+    c.ids.push(i);
+    const box=c.box;
+    for(let a=0;a<3;a++){
+      const lo=B[b+a]-r,hi=B[b+a]+r;
+      if(lo<box[a])box[a]=lo;
+      if(hi>box[a+3])box[a+3]=hi;
+    }
+    if(end>c.end)c.end=end;
   }
   drop(i){
     const c=this.cells.get(this.home[i]);
@@ -455,11 +469,17 @@ class Family{
     const slots=this.parts.length*3,cnt=this._cnt&&this._cnt.length===slots?this._cnt.fill(0):(this._cnt=new Uint32Array(slots));
     let ids=viewIds??=new Uint32Array(256),sl=viewSlots??=new Uint16Array(256),n=0;const B=this.ball,LM=this.lim,PT=this.part,ON=this.on,parts=this.parts;
     for(const c of this.cells.values()){
-      const dx=Math.max(c.lo[0]-ex,0,ex-c.hi[0]),dy=Math.max(c.lo[1]-ey,0,ey-c.hi[1]),dz=Math.max(c.lo[2]-ez,0,ez-c.hi[2]);if(dx*dx+dy*dy+dz*dz>c.end*c.end*E2)continue;
+      // Most of the campus lies outside the view range along Z alone.
+      const box=c.box,range=c.end*c.end*E2;
+      const dz=box[2]>ez?box[2]-ez:box[5]<ez?ez-box[5]:0;
+      if(dz*dz>range)continue;
+      const dx=box[0]>ex?box[0]-ex:box[3]<ex?ex-box[3]:0;
+      const dy=box[1]>ey?box[1]-ey:box[4]<ey?ey-box[4]:0;
+      if(dx*dx+dy*dy+dz*dz>range)continue;
       let cuts=0,out=false;
       for(let j=0;j<24;j+=4){const A=_p[j],Bb=_p[j+1],C=_p[j+2],D=_p[j+3];
-        if(A*(A>0?c.hi[0]:c.lo[0])+Bb*(Bb>0?c.hi[1]:c.lo[1])+C*(C>0?c.hi[2]:c.lo[2])+D<-pad){out=true;break;}
-        if(A*(A>0?c.lo[0]:c.hi[0])+Bb*(Bb>0?c.lo[1]:c.hi[1])+C*(C>0?c.lo[2]:c.hi[2])+D<0)clipPlanes[cuts++]=j;}
+        if(A*(A>0?box[3]:box[0])+Bb*(Bb>0?box[4]:box[1])+C*(C>0?box[5]:box[2])+D<-pad){out=true;break;}
+        if(A*(A>0?box[0]:box[3])+Bb*(Bb>0?box[1]:box[4])+C*(C>0?box[2]:box[5])+D<0)clipPlanes[cuts++]=j;}
       if(out)continue;
       const I=c.ids;if(n+I.length>ids.length){const m=Math.max(ids.length*2,n+I.length);const a=new Uint32Array(m),b=new Uint16Array(m);a.set(ids);b.set(sl);ids=viewIds=a;sl=viewSlots=b;}
       for(let h=0;h<I.length;h++){
