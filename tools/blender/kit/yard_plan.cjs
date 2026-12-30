@@ -24,5 +24,11 @@ sv.listen(+process.env.PORT||0,"127.0.0.1",async()=>{let b;try{
   await p.evaluate(()=>{try{__g.closeCard();}catch(e){}__g.setSpeed(0);});L("자리 고르기 시작");
   await p.evaluate(fs.readFileSync(path.join(__dirname,"yard_plan.js"),"utf8"));await p.evaluate(()=>{YardPlan.run().then(n=>{YardPlan.fin=n;},e=>{YardPlan.fin=-1;YardPlan.error=String(e&&e.stack||e);});});
   const pack=J=>'{"v":1,"items":[\n'+J.items.map(q=>JSON.stringify(q)).join(",\n")+'\n],"fix":'+JSON.stringify(J.fix)+"}\n";
-  for(;;){await p.waitForTimeout(60000);const s=await p.evaluate(()=>[YardPlan.fin==null,YardPlan.state,YardPlan.error||null,YardPlan.blind,YardPlan.out()]);fs.writeFileSync(OUT+".part",pack(s[4]));L(s[1]+(s[2]?" 오류 "+s[2].slice(0,200):"")+(s[3]?" 못 본 곳 "+s[3]:""));if(!s[0]){fs.renameSync(OUT+".part",OUT);console.log(JSON.stringify(await p.evaluate(()=>({log:YardPlan.log,stuck:YardPlan.stuck.length,seen:YardPlan.seen,odd:YardPlan.odd}))));break;}}
+  for(;;){await p.waitForTimeout(60000);const s=await p.evaluate(()=>[YardPlan.fin,YardPlan.state,YardPlan.error||null,YardPlan.blind,YardPlan.out(),YardPlan.stop]);fs.writeFileSync(OUT+".part",pack(s[4]));L(s[1]+(s[2]?" 오류 "+s[2].slice(0,200):"")+(s[3]?" 못 본 곳 "+s[3]:""));
+    if(s[2]||s[5]||s[0]<0)throw new Error(s[2]||"자리 고르기 중단");
+    if(s[0]!=null){
+      const result=await p.evaluate(()=>({log:YardPlan.log,stuck:YardPlan.stuck.length,seen:YardPlan.seen,odd:YardPlan.odd}));
+      fs.renameSync(OUT+".part",OUT);console.log(JSON.stringify(result));break;
+    }
+  }
   }catch(e){console.error(String(e&&e.stack||e));process.exitCode=1;}await b?.close().catch(()=>{});sv.close();});

@@ -155,7 +155,10 @@ async function audit(here){let n=0;for(const [k,x,z,yaw,o1] of Y.log?.placed||[]
 const CELL=160,cell=(x,z)=>floor(x/CELL)+","+floor(z/CELL),wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function go(x,z){G.P.route=[];G.P.x=x;G.P.z=z;const t=performance.now();let calm=0;while(performance.now()-t<(P.patience||45000)){await wait(500);G.P.x=x;G.P.z=z;calm=performance.now()-t>3000&&!(BuildQueue.pending>0)?calm+1:0;if(calm>=3)break;}}
 P.run=async()=>{
-  Object.assign(P,{items:[],log:{},fix:{},stuck:[],odd:[],probes:0,seen:0,blind:0});const S=new Map(),put=(x,z,b)=>{const k=cell(x,z);let c=S.get(k);if(!c)S.set(k,c={k,x:0,z:0,n:0,b:[]});c.x+=x;c.z+=z;c.n++;if(b)c.b.push(b);};
+  if(!Y?.ready||!Y.log)throw new Error("KitYard.ready, yardlog=1 필요");
+  // 이미 옮겨진 물건과 빠진 물건은 다시 재도 원래 자리가 보이지 않는다.
+  if(!Y.log.fix)throw new Error("kit/yard-spots.json의 fix를 읽지 못함");
+  Object.assign(P,{items:[],log:{},fix:structuredClone(Y.log.fix),error:null,stuck:[],odd:[],probes:0,seen:0,blind:0});const S=new Map(),put=(x,z,b)=>{const k=cell(x,z);let c=S.get(k);if(!c)S.set(k,c={k,x:0,z:0,n:0,b:[]});c.x+=x;c.z+=z;c.n++;if(b)c.b.push(b);};
   for(const b of G.B||[])if(b.inCampus&&b.p&&b.dong&&!b.collapsed)put(b.c[0],b.c[1],b);for(const [,x,z] of Y.log?.placed||[])if(S.has(cell(x,z)))put(x,z);
   const L=[...S.values()].sort((a,b)=>floor(a.z/a.n/CELL)-floor(b.z/b.n/CELL)||a.x/a.n-b.x/b.n),t=performance.now();
   for(const [i,c] of L.entries()){if(P.stop)break;P.state=`${i+1}/${L.length} 칸 ${c.k} 물건 ${P.items.length} 고침 ${P.stuck.length} 잰 것 ${P.probes} ${round((performance.now()-t)/1000)}초`;await go(c.x/c.n,c.z/c.n);const here=(x,z)=>cell(x,z)===c.k;
