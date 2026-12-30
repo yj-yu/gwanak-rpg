@@ -1623,7 +1623,19 @@ K.ready(G=>{
       const bz=door?door[1]+2:b138.c[1]+10;
       const sp=T(()=>G.freeSpot(bx,bz,b138.c[0],b138.c[1]),[bx,bz]);
       API.signPos={x:sp[0],z:sp[1]};
-      K.sign(sp[0],sp[1],[L("138동 컴퓨터연구소","Bldg 138 ICT"),L("5F SNUPI 512 / 6F 민상렬 홀","5F SNUPI 512 / 6F Hall")],{bg:"#172536",fg:"#7dd3fc"});
+      const marker=K.sign(sp[0],sp[1],[L("138동 컴퓨터연구소","Bldg 138 ICT"),L("5F SNUPI 512 / 6F 민상렬 홀","5F SNUPI 512 / 6F Hall")],{bg:"#172536",fg:"#7dd3fc"});
+      // The path and sidewalk drop by 2.2 m when Roads finishes grading.
+      // Put only the sign on the strip between them. Keep the door prompt at sp.
+      const roads=window.Roads;
+      if(marker&&roads&&!roads.off&&Math.hypot(sp[0]-340.3,sp[1]-708.4)<.05){
+        roads.whenReady?.(()=>{
+          const x=339.05,z=706.9,y=roads.groundHeight?.(x,z);
+          if(!Number.isFinite(y)||roads.isRoad?.(x,z)||G.buildingAt?.(x,z,.35))return;
+          marker.position.set(x,y-.01,z);
+          marker.rotation.y=.42;
+          API.signPos={x,z};
+        });
+      }
       K.spot(()=>{
         if(openFlag||G.P.inside||G.P.riding)return false;
         return Math.hypot(G.P.x-sp[0],G.P.z-sp[1])<6.5;
