@@ -185,15 +185,28 @@ function deferAtlas(f,load){
 API.needs=def=>!!(def.kits?.length)||def.baked!==false;
 API.prepare=async(def,renderer,low)=>{
   const T=window.THREE,scene=new T.Scene(),pre={scene,low,stage:null,light:null,used:false};
-  const job=[readLight(def.light||def.id,def,low).then(L=>{pre.light=L;})];
-  if(def.kits?.length&&!window.Kit)await loadScript("kit.js");
-  await Promise.all(job);
-  if(def.kits?.length&&window.Kit?.stage){const L=pre.light,still=!def.live;pre.stage=Kit.stage(renderer,scene,{low,extend:L?sh=>lightShader(sh,L,still,low):null,key:L?"gwlit2"+(still?"s":"")+(low?"L":""):"room"});
+  if(def.kits?.length&&!window.Kit)await loadKit();
+  pre.light=await readLight(def.light||def.id,def,low);
+  if(def.kits?.length&&window.Kit?.stage)try{
+    const L=pre.light,still=!def.live;
+    pre.stage=Kit.stage(renderer,scene,{low,extend:L?sh=>lightShader(sh,L,still,low):null,key:L?"gwlit2"+(still?"s":"")+(low?"L":""):"room"});
     pre.stage.deferAtlas=deferAtlas;
-    await Promise.all(def.kits.map(k=>pre.stage.load(k)));}
-  return pre;};
-const scripts=new Map();
-function loadScript(f){if(!scripts.has(f))scripts.set(f,new Promise((ok,no)=>{const s=document.createElement("script");s.src=url(f);s.onload=ok;s.onerror=no;document.head.appendChild(s);}));return scripts.get(f);}
+    // 충돌과 상호작용은 가구가 없어도 만들어진다. 하나라도 빠지면 지금 방에 머문다.
+    const packs=await Promise.all(def.kits.map(k=>pre.stage.load(k))),i=packs.indexOf(null);
+    if(i>=0)throw Error("Missing room kit: "+def.kits[i]);
+  }catch(e){API.release(pre);throw e;}
+  return pre;
+};
+let pendingKit;
+function loadKit(){
+  if(!pendingKit)pendingKit=new Promise((ok,no)=>{
+    const s=document.createElement("script");s.src=url("kit.js");
+    s.onerror=e=>{s.remove();no(e);};
+    s.onload=()=>window.Kit?ok():s.onerror(Error("kit.js"));
+    document.head.appendChild(s);
+  }).finally(()=>{pendingKit=null;});
+  return pendingKit;
+}
 
 /* ───────── build(c) 도구 ───────── */
 const NOP={set(){},hide(){}};
@@ -325,7 +338,7 @@ API.release=r=>{
   // 조립 도중 실패하면 finish 전이라 준비 기록에만 자원이 있다.
   const K=r.look,pre=K?.pre;
   (r.stage??pre?.stage)?.dispose();r.env?.dispose();
-  for(const t of (r.light??pre?.light)?.tex||[])t.dispose();
+  for(const t of (r.light??pre?.light)?.tex||[]){t.dispose();t.image?.close?.();}
   if(K)for(const n of K.surfs){const e=texs.get(n);if(e&&--e.n<=0){e.t.dispose();e.t.image?.close?.();texs.delete(n);}}
 };
 API._={SURF,sampleLight,lightShader};
