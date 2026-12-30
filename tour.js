@@ -813,28 +813,32 @@ function confetti(){const box=document.createElement("div");box.className="tour-
 /* ───────── 깜짝 미션 (몇 분마다 시간 제한 도전) ───────── */
 const FORT=["오늘 학식 줄이 짧을 운세","셔틀이 정류장에서 기다려 줄 운세","중도 창가 자리가 빌 운세","고양이가 먼저 다가올 운세","교수님이 휴강 공지를 올릴 것 같은 운세","과제 마감이 하루 미뤄질 것 같은 운세","버들골 돗자리 명당을 차지할 운세","오르막이 조금 덜 힘든 운세"];
 const FL={next:0,cur:null};
+function flashNote(title,win=false){
+  if(window.Notify?.push)Notify.push({type:win?"reward":"quest",title,read:!win,logOnly:!win});
+  else G.toast(title);}
 function flashBusy(){const p=P();return !(window.__rpg&&__rpg.started)||p.inside||p.riding||!!window.Vehicles?.riding?.()||G.SM.on||PH.on||GEO.on||ppOpen||SEG.run||!G.speed||!$("card").hidden||!!$("gm-title")||!!$("gw-mode")||!!$("core-ov");}
 function flashStep(){const now=performance.now(),p=P();
   if(!FL.next){if(!(window.__rpg&&__rpg.started))return;FL.next=now+(S.first?120000:180000);}
   if(FL.cur){const c=FL.cur,left=(c.end-now)/1000;
-    if(near(c.id)){FL.cur=null;const bonus=Math.max(10,Math.round(15+left/2));tp(bonus,"깜짝 미션");snd("badge");confetti();
-      const f=FORT[Math.floor(Math.random()*FORT.length)];G.toast(`⚡ 성공! +${bonus}P, 행운 쪽지: ${f}`);S.flash=(S.flash||0)+1;save();if(S.flash>=5)G.badge("flash5","번개 여행자");FL.next=now+180000+Math.random()*120000;flashHud();return;}
-    if(left<=0||p.riding){FL.cur=null;G.toast(p.riding?"⚡ 깜짝 미션은 걸어서만! 다음 기회에":"⚡ 시간 초과! 다음 기회에");snd("bad");FL.next=now+150000;flashHud();return;}
+    if(near(c.id)){FL.cur=null;const bonus=Math.max(10,Math.round(15+left/2));tp(bonus,"깜짝 미션");if(!window.Notify?.rewardQuiet)confetti();
+      const f=FORT[Math.floor(Math.random()*FORT.length)];flashNote(`⚡ 성공! +${bonus}P, 행운 쪽지: ${f}`,true);S.flash=(S.flash||0)+1;save();if(S.flash>=5)G.badge("flash5","번개 여행자");FL.next=now+180000+Math.random()*120000;flashHud();return;}
+    if(left<=0||p.riding){FL.cur=null;flashNote(p.riding?"⚡ 깜짝 미션은 걸어서만! 다음 기회에":"⚡ 시간 초과! 다음 기회에");FL.next=now+150000;flashHud();return;}
     flashHud(left);return;}
   if(now<FL.next||flashBusy())return;
   const cands=LM.filter(l=>POS[l.id]&&!near(l.id)).map(l=>({l,d:distTo(l.id)})).filter(x=>x.d>90&&x.d<380);
   if(!cands.length){FL.next=now+60000;return;}
   cands.sort((a,b)=>(S.stamps[a.l.id]?1:0)-(S.stamps[b.l.id]?1:0)||Math.random()-.5);const c=cands[0];
-  const secs=Math.round(c.d/5.5+25);FL.cur={id:c.l.id,name:c.l.name,end:now+secs*1000,secs};snd("bell");G.toast(`⚡ 깜짝 미션! ${secs}초 안에 ${c.l.name}까지`);flashHud(secs);}
+  const secs=Math.round(c.d/5.5+25);FL.cur={id:c.l.id,name:c.l.name,end:now+secs*1000,secs};flashNote(`⚡ 깜짝 미션! ${secs}초 안에 ${c.l.name}까지`);flashHud(secs);}
 function flashHud(left){let el=$("tour-flash");
-  if(!FL.cur||flashBusy()){
+  const c=FL.cur,sec=Math.max(0,Math.ceil(left)),tick=c&&c.sec!==sec;
+  if(tick){c.sec=sec;c.muted=window.Notify?.questQuiet;}
+  if(!c||c.muted||flashBusy()){
     if(el&&!el.hidden){el.hidden=true;window.HudGuard?.tick?.();}
     return;
   }
   const show=!el||el.hidden;
   if(!el){el=document.createElement("div");el.id="tour-flash";el.className="panel";document.body.appendChild(el);}
-  const msg=`⚡ ${FL.cur.name}, ${Math.max(0,Math.ceil(left))}초`;
-  if(el.textContent!==msg)el.textContent=msg;
+  if(show||tick)el.textContent=`⚡ ${c.name}, ${sec}초`;
   if(show){el.hidden=false;window.HudGuard?.tick?.();}}
 
 /* ───────── 계절, 시간 한정 명소 이벤트 (2026-11-29) ─────────

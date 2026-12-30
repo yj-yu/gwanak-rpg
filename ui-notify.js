@@ -215,9 +215,6 @@ function hookToasts(){const T=$("toasts");if(!T||T.__nt)return !!T;T.__nt=1;T.se
     return r;
   };
   return true;}
-function hookG(){const g=window.__g;if(!g||g.__ntToast)return !!(g&&g.__ntToast);g.__ntToast=1;const o=g.toast;
-  // 다른 모듈이 부르는 __g.toast: 그대로 본체 toast로 보내면 위 hookToasts가 받아 온다(효과음, XP 표시 고침 유지)
-  g.toast=function(t){return o.apply(this,arguments);};g.toast.__orig=o;return true;}
 function hookNet(){const N=window.__net;if(!N||!N.on||N.__nt)return !!(N&&N.__nt);N.__nt=1;
   try{N.on("event",e=>{if(!e)return;
     if(e.t==="bossUp")push({type:"event",priority:3,icon:"⚔️",title:"공동 보스 등장!",text:(e.name||"")+(e.spot?" @ "+e.spot:"")+", 다 같이 F로 공격",action:"event",key:"boss"});
@@ -225,10 +222,10 @@ function hookNet(){const N=window.__net;if(!N||!N.on||N.__nt)return !!(N&&N.__nt
     else if(e.t==="meetup")push({type:"event",priority:2,icon:"⚡",title:"번개 모임이 열렸어요",text:e.spot?e.spot+"에 10분 안에 모이기":"",action:"event",key:"meet"});
   });}catch(_){}
   return true;}
-function boot(){css();stackEl();let n=0;const t=setInterval(()=>{const a=hookToasts(),b=hookG(),c=hookNet();if((a&&b&&c)||++n>120)clearInterval(t);},500);setInterval(bell,5000);}
+function boot(){css();stackEl();let n=0;const t=setInterval(()=>{const a=hookToasts(),c=hookNet();if((a&&c)||++n>120)clearInterval(t);},500);setInterval(bell,5000);}
 if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);else boot();
 
-window.Notify={push,open,close,dnd,get quiet(){return quiet();},get rewardQuiet(){return !!S.mute.reward||quiet()||document.body.classList.contains("tour-photo");},
+window.Notify={push,open,close,dnd,get quiet(){return quiet();},get questQuiet(){return S.mute.quest||quiet()||window.UIOpt?.noteOff?.("quest");},get rewardQuiet(){return !!S.mute.reward||quiet()||document.body.classList.contains("tour-photo");},
   get rewardSilent(){return !!S.snd.reward;},busy(r,on){if(on)busyR.add(r);else busyR.delete(r);bell();},list:()=>S.log.slice(),get unread(){return unread()},readAll,bellBtn,
   on:(ev,fn)=>{if(ev==="push")subs.push(fn);},types:TYPES.map(t=>t[0]),get isOpen(){return centerOpen},_guess:guess};
 })();
