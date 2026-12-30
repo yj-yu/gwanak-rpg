@@ -509,6 +509,39 @@ assert(!lots.API.isRoad,"keep traffic and navigation independent");
     }
   }
   assert.deepEqual([...new Set(failures)],[]);
+  // A cut in the road mask can arrive after the first door planting.
+  // With or without that mask, the full crown must clear both rails.
+  const head=real.indexOf('yield* place("shrubs",'),last=real.indexOf('CNT["회양목"]',head);
+  assert(head>0&&last>head);
+  function plant(low,late,busy){
+    const taken=[],plants=[];let draws=0;
+    const free=(x,z,r)=>{
+      if(!late&&gap(x,z,a,d)<5)return false;
+      if(busy&&Math.hypot(x-busy[0],z-busy[1])<1.45)return false;
+      return !taken.some(([u,v,r0])=>Math.hypot(x-u,z-v)<r+r0);
+    };
+    const build=Function("G","LOW","free","use","put","rnd","mySpot",
+      "const SHRUB=0,place=(k,f)=>f();return (function*(){"+real.slice(head,last)+"});})();");
+    const it=build({B:[door],NODES:[d]},low,free,(...args)=>taken.push(args),
+      (kind,shape,x,z)=>plants.push([x,z]),()=>++draws/20,()=>{});
+    for(const _ of it){}
+    return {plants,draws};
+  }
+  const radius=(Math.hypot(.45,.25)+.4)*1.15;
+  for(const low of [true,false])for(const late of [true,false]){
+    const {plants,draws}=plant(low,late,null);
+    assert.equal(plants.length,low?4:late?8:5);
+    assert.equal(draws,2*plants.length);
+    for(const [x,z] of plants){
+      assert(gap(x,z,a,d)>5+radius,"shrub on the stairs");
+      assert(gap(x,z,d,[47.1,175.3])>1.5+radius&&gap(x,z,d,[-3.3,221.9])>1.5+radius,"shrub on a path");
+      assert(Math.hypot(x-26.715,z-199.439)>.8+radius,"shrub on the stone");
+      assert(Math.hypot(x-24.38,z-191.40)>1.06+radius,"shrub on the bench");
+    }
+    const other=plant(low,late,plants[0]);
+    assert.equal(other.draws,draws,"preserve the seed for later buildings");
+    assert(other.plants.every(([x,z])=>Math.hypot(x-plants[0][0],z-plants[0][1])>=1.45));
+  }
 }
 
 // The first furniture is interactive before the detailed yard swap.

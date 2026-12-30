@@ -580,8 +580,25 @@ yield* place("kyu",function*(){const b=G.B.find(q=>q.dong==="103")||G.B.find(q=>
 const SHRUB=()=>{const g=new T.IcosahedronGeometry(.5,1);return [part(g,"#3f6b35",0,.42,0,0,0,0,1.25,.85,1.25),part(g,"#4a7a3e",.45,.32,.25,0,0,0,.8,.6,.8),part(g,"#36602f",-.4,.3,-.2,0,0,0,.75,.55,.75)];};
 yield* place("shrubs",function*(){let n=0;const want=LOW?4:8;for(const dg of ["60","62","63","58","16","70","1","3","301","71","83","61","103"]){yield;const b=G.B.find(q=>q.dong===dg);if(!b||b.door==null||!G.NODES[b.door])continue;
     const d=G.NODES[b.door],dx=d[0]-b.c[0],dz=d[1]-b.c[1],l=Math.hypot(dx,dz)||1,nx=dx/l,nz=dz/l;let k=0;
-    for(const s of [-3.2,3.2,-4.6,4.6,-6,6,-7.4,7.4,-8.8,8.8]){if(k>=want)break;for(const f of [1.6,2.6]){const x=d[0]+nx*f+nz*s,z=d[1]+nz*f-nx*s;if(!free(x,z,.7,{noWalk:true,pad:.15,lm:0}))continue;
-      put("shrub",SHRUB,x,z,rnd()*6.28,{s:.8+rnd()*.35,dy:-.05});use(x,z,.75);mySpot("shrub",x,z);k++;n++;break;}}}
+    // The path mask can miss the diagonal stair at 60. Count eligible
+    // slots in the original order so later buildings keep their seed.
+    const sides=dg==="60"?[[4,-10.5],[-2.5,8.5],[2,-11],[-2.5,10.5],[-2,-6.5],[10,-3.5],[0,-9],[10,-1.5]]:null;
+    let next=0;
+    for(const s of [-3.2,3.2,-4.6,4.6,-6,6,-7.4,7.4,-8.8,8.8]){if(k>=want)break;for(const f of [1.6,2.6]){
+      let x=d[0]+nx*f+nz*s,z=d[1]+nz*f-nx*s;
+      if(!free(x,z,.7,{noWalk:true,pad:.15,lm:0}))continue;
+      use(x,z,.75);k++;
+      const angle=rnd()*6.28,size=.8+rnd()*.35;
+      if(sides){
+        let found=false;
+        while(next<sides.length){
+          const [u,v]=sides[next++];x=d[0]+nx*u+nz*v;z=d[1]+nz*u-nx*v;
+          if(free(x,z,.7,{noWalk:true,pad:.15,lm:0})){found=true;break;}
+        }
+        if(!found)break;
+        use(x,z,.75);
+      }
+      put("shrub",SHRUB,x,z,angle,{s:size,dy:-.05});mySpot("shrub",x,z);n++;break;}}}
   CNT["회양목"]=n;item("shrubs","출입구 둥근 회양목",0,0,"photos/museum.jpg (CC0) 둥근 관목");});/*i18n-skip*/
 
 /* ═════════ 3) 공통 통일 ═════════ */
