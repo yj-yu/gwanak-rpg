@@ -77,7 +77,7 @@ const LVCAP=Infinity;
 /* 2026-11-30: Lv 40 뒤 +6이면 배율이 쌓이며 Lv 40보다 Lv 100이 더 빨리 올랐다(tools/balsim.js). +12로 완만하게 계속 오르게 */
 const needAt=lv=>lv<=10?60+40*lv:lv<=40?460+20*(lv-10):1060+12*(lv-40);
 const need=()=>needAt(R.lv);
-function floatXP(t){const el=document.createElement("div");el.className="toast";el.style.background="#3a2f12";el.textContent=t;$("toasts").appendChild(el);setTimeout(()=>el.remove(),2200);}
+function floatXP(t){const el=document.createElement("div");el.className="toast t-xp";el.style.background="#3a2f12";el.textContent=t;$("toasts").appendChild(el);setTimeout(()=>el.remove(),2200);}
 function st(n){const P=G.P;P.st=cl(P.st+n,0,(window.Vitals?Vitals.stMax:100));R.lastSt=P.st;}
 function pay(n){G.P.pay+=n;}
 function stat(k,n,lo,hi){R.s[k]=cl((R.s[k]||0)+n,lo??-1e9,hi??1e9);}

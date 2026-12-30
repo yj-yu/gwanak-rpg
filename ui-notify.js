@@ -1,11 +1,10 @@
 /* 알림 공통 (ui-notify.js) — window.Notify
    여러 모듈이 각자 띄우던 알림을 한곳으로 모은다.
-   - 토스트: 오른쪽 위(미니맵 왼쪽)에 최대 3개, 저절로 사라짐. 같은 종류, 같은 글은 '×3'으로 묶는다.
+   - 토스트: 오른쪽 위(미니맵 왼쪽)에 최대 2개, 휴대폰 일반 알림은 한 줄. 같은 종류, 같은 글은 '×3'으로 묶는다.
    - 중요도 3단계: 1 일반(토스트), 2 중요(토스트, 조금 더 오래), 3 긴급(화면 위 가운데 배너, 예: 공동 보스 등장).
    - 알림 센터(🔔, 안 읽은 수 배지): 사라진 알림 기록, 종류별 탭(퀘스트, 보상, 친구/채팅, 보스/이벤트, 시스템), 모두 읽음,
      종류별 끄기(토스트 안 띄우고 기록만), 소리 끄기, 방해 금지(중요 이상만). 전투(부수기), 레이싱, 튜토리얼 중엔 자동으로 중요 이상만.
-   - 기존 알림은 고치지 않고 받아 온다: __g.toast(...)는 Notify로 보내는 얇은 감싸개, 본체 안쪽 toast(), floatXP가 #toasts에 넣는 줄은
-     잠깐 넣었다가(효과음, balance의 XP 표시 고침이 먼저 돈다) 바로 Notify로 옮긴다. core-loop 배너(.cl-banner)는 기록만 남긴다.
+   - #toasts의 경험치는 balance.js 보정 뒤 기록에만 남긴다. 화면의 합계 표시는 core-loop가 담당한다.
    - 알림을 누르면 action(함수) 실행, 없으면 종류별 기본 동작(퀘스트 → 퀘스트 탭, 보상 → 업적, 친구 → 채팅, 이벤트 → 지도의 그 장소).
 
    사용법:
@@ -80,6 +79,7 @@ body.nt-intro .cl-banner{display:none!important}
 
 /* 종류 짐작(옛 알림 글에서) */
 function guess(t){
+  if(/저장 실패|저장 공간이 모자라|저장하지 않았|세이브를 읽지 못|Save failed|not enough storage|nothing was saved|couldn't read the save/i.test(t))return ["system",2];
   if(/업적 배지|칭호|레벨|Lv ?\d|XP|원$|\+\d+원|보상|스티커|★|획득|받았|도감|빛알|스탬프/.test(t))return /배지|칭호|레벨 ?업|Lv ?\d+ ?달성/.test(t)?["reward",2]:["reward",1];
   if(/보스|번개 모임|공동|격파/.test(t))return ["event",/등장|나타/.test(t)?3:2];
   if(/^퀘스트|부탁|의뢰|수업|결석|출석|목표|도착|과제|임무|이야기/.test(t))return ["quest",/결석/.test(t)?2:1];
@@ -102,12 +102,18 @@ function stackEl(){if(!stack){css();stack=document.createElement("div");stack.id
 const norm=s=>String(s||"").replace(/[\d,]+(\.\d+)?/g,"#").replace(/\s+/g," ").trim();
 function toastOf(n){const key=n.key||(n.type+"|"+norm(n.title));
   const ex=live.find(t=>t.key===key);
-  if(ex){ex.n++;ex.data=n;ex.el.querySelector("b").textContent=n.title;const s=ex.el.querySelector(".s");if(s)s.textContent=n.text||"";ex.el.querySelector(".n").textContent="×"+ex.n;ex.el.querySelector(".n").hidden=false;clearTimeout(ex.t);ex.t=setTimeout(()=>drop(ex),life(n));return;}
+  if(ex){ex.n++;ex.data=n;ex.el.querySelector("b").textContent=n.title;const s=ex.el.querySelector(".s");if(s)s.textContent=n.text||"";ex.el.querySelector(".n").textContent="×"+ex.n;ex.el.querySelector(".n").hidden=false;return false;}
+  const low=live.find(t=>t.data.priority<2);
+  if(n.priority===1){
+    if(live.length&&n.type==="reward"&&n.key&&!n.action)return false;
+    if(isPhone()&&low)drop(low,true);
+  }
+  if(live.length>=2)drop(low||live[0],true);
   const el=document.createElement("div");el.className="nt-t"+(n.priority>=2?" p2":"");el.style.setProperty("--nc",COL[n.type]||"#f0b33a");el.setAttribute("role","status");
   el.innerHTML=`<span class="ic">${E(n.icon||ICON[n.type])}</span><span class="tx"><b>${E(n.title)}</b>${n.text?`<span class="s">${E(n.text)}</span>`:""}</span><span class="n" hidden></span><button type="button" class="x" aria-label="알림 닫기">✕</button>`;
-  const t={key,el,n:1,data:n};el.onclick=e=>{if(e.target.closest(".x")||isPhone()){drop(t);return;}drop(t);markRead(n.id);defAction(t.data);};
+  const t={key,el,n:1,data:n};el.onclick=e=>{if(e.target.closest(".x")||isPhone()){drop(t);return;}drop(t);markRead(t.data.id);defAction(t.data);};
   stackEl().appendChild(el);live.push(t);t.t=setTimeout(()=>drop(t),life(n));
-  while(live.length>(isPhone()?2:3))drop(live[0],true);}
+  return true;}
 const isPhone=()=>matchMedia("(max-width:760px),(max-height:500px) and (pointer:coarse)").matches;
 // 휴대폰은 맨 위 한 줄에 하나씩, 더 짧게(화면을 오래 가리지 않게). 놓친 알림은 🔔 알림 센터에 남는다
 const life=n=>isPhone()?(n.priority>=2?3600:2400):(n.priority>=2?6000:3800);
@@ -122,16 +128,6 @@ function intro(){if(navigator.webdriver)return false;const r=window.__rpg;const 
   const c=$("card");if(c&&!c.hidden&&now-startedAt<8000)startedAt=now;// 시작 직후 이어지는 안내 카드가 열려 있으면 그만큼 미룬다
   const on=now-startedAt<25000;document.body.classList.toggle("nt-intro",on);return on;}
 setInterval(()=>{if(document.body&&!intro())document.body.classList.remove("nt-intro");},2000);
-/* 토스트 간격: 휴대폰은 한 번에 한 줄이라 몰려 오면 앞의 것을 읽기도 전에 밀려난다. 2초 간격으로 세우고 밀린 것은 최근 2개만 */
-let lastT=0,pend=[],pendT=0;
-function pace(n){if(!isPhone())return toastOf(n);const now=Date.now(),key=n.key||(n.type+"|"+norm(n.title));
-  if(live.some(t=>t.key===key))return toastOf(n);
-  if(now-lastT>=2000&&!pend.length){lastT=now;return toastOf(n);}
-  pend=pend.filter(x=>(x.key||(x.type+"|"+norm(x.title)))!==key);pend.push(n);
-  pend.sort((a,b)=>b.priority-a.priority);if(pend.length>2)pend.length=2;
-  if(!pendT)pendT=setTimeout(flushPend,Math.max(200,2000-(now-lastT)));}
-function flushPend(){pendT=0;const n=pend.shift();if(!n)return;lastT=Date.now();toastOf(n);if(pend.length)pendT=setTimeout(flushPend,2000);}
-
 /* 긴급 배너 */
 let bannerT=0;
 function banner(n){css();let b=$("nt-banner");if(!b){b=document.createElement("div");b.id="nt-banner";b.setAttribute("role","alert");document.body.appendChild(b);}
@@ -141,17 +137,19 @@ function banner(n){css();let b=$("nt-banner");if(!b){b=document.createElement("d
 
 /* 기록, 센터 */
 function push(o){if(!o)return null;if(typeof o==="string")o={title:o};
-  const n={id:++seq,type:TN[o.type]?o.type:"system",title:String(o.title||o.text||""),text:o.title?(o.text||""):"",icon:o.icon||"",priority:Math.max(1,Math.min(3,o.priority|0||1)),action:o.action,key:o.key,at:Date.now(),n:1,read:false};
+  const n={id:++seq,type:TN[o.type]?o.type:"system",title:String(o.title||o.text||""),text:o.title?(o.text||""):"",icon:o.icon||"",priority:Math.max(1,Math.min(3,o.priority|0||1)),action:o.action,key:o.key,at:Date.now(),n:1,read:!!o.read};
   if(!n.title)return null;
   const uoOff=!!(window.UIOpt&&UIOpt.noteOff&&UIOpt.noteOff(n.type,n.title+" "+n.text));// 설정 창 표시 › 알림 종류별 끄기(ui-options.js)
-  // 같은 글이 3초 안에 다시 오면 기록은 하나로(×n)
-  const last=S.log[0];if(last&&last.type===n.type&&norm(last.title)===norm(n.title)&&n.at-last.at<3000){last.n=(last.n||1)+1;last.at=n.at;last.title=n.title;last.read=false;n.id=last.id;}
-  else{S.log.unshift(n);if(S.log.length>120)S.log.length=120;}
-  const muted=!!S.mute[n.type];const q=quiet()&&n.priority<2;
-  // 처음 들어온 직후(역할 고르기 전, 고른 뒤 25초)는 긴급 말고는 기록만. 시스템 안내는 읽은 것으로 둬서 🔔 숫자도 부풀리지 않는다
-  const hush=intro()&&n.priority<3;if(hush&&n.priority<2)n.read=true;
-  if(!o.logOnly&&!uoOff&&!muted&&!q&&!hush&&!document.body.classList.contains("tour-photo")){if(n.priority>=3)banner(n);else pace(n);}
-  if(!o.silent&&!o.legacy&&!S.snd[n.type]&&!(q||muted||hush))snd(n.priority>=3?"bossAppear":n.type==="reward"?"badge":"toast");
+  const hush=intro()&&n.priority<3;
+  if(hush&&n.priority<2)n.read=true;
+  const last=S.log[0];
+  if(last&&last.type===n.type&&norm(last.title)===norm(n.title)&&n.at-last.at<3000){
+    n.id=last.id;n.n=(last.n||1)+1;S.log[0]=n;
+  }else{S.log.unshift(n);if(S.log.length>120)S.log.length=120;}
+  if(!o.logOnly&&!uoOff&&!S.mute[n.type]&&!hush&&(!quiet()||n.priority>=2)&&!document.body.classList.contains("tour-photo")){
+    const shown=n.priority>=3?(banner(n),true):toastOf(n);
+    if(shown&&!o.silent&&!o.legacy&&!S.snd[n.type])snd(n.priority>=3?"bossAppear":n.type==="reward"?"badge":"toast");
+  }
   save();bell();if(centerOpen)renderList();for(const f of subs)try{f(n);}catch(_){}
   return n.id;}
 function markRead(id){const x=S.log.find(l=>l.id===id);if(x&&!x.read){x.read=true;save();bell();}}
@@ -187,16 +185,18 @@ function dnd(on){S.dnd=on===undefined?!S.dnd:!!on;save();bell();if(centerOpen)re
 addEventListener("keydown",e=>{if(e.key==="Escape"&&centerOpen){close();e.stopImmediatePropagation();}},true);
 
 /* 옛 알림 받아 오기 */
-function legacy(text,cls){text=String(text||"").trim();if(!text)return;const [type,pr]=guess(text);
+function legacy(text,cls){text=String(text||"").trim();if(!text)return;
+  if(cls&&cls.split(" ").includes("t-xp"))return push({type:"reward",title:text,logOnly:true,read:true});
+  const [type,pr]=guess(text);
   // 첫 글자가 그림 문자면 아이콘으로
   const m=text.match(/^(\p{Extended_Pictographic}️?)\s*/u);let icon="",title=text;if(m){icon=m[1];title=text.slice(m[0].length);}
   if(cls&&/t-bad/.test(cls)&&type==="system")return push({type:"system",title,icon:icon||"⚠️",priority:2,legacy:true});
   push({type,title,icon,priority:pr,legacy:true,action:type==="quest"&&/^퀘스트/.test(text)?"quests":undefined});}
-function hookToasts(){const T=$("toasts");if(!T||T.__nt)return !!T;T.__nt=1;
+function hookToasts(){const T=$("toasts");if(!T||T.__nt)return !!T;T.__nt=1;T.setAttribute("aria-hidden","true");
   const orig=T.appendChild.bind(T);
   T.appendChild=function(n){try{const text=n&&n.textContent||"";const [type]=guess(text);
       // 꺼 둔 종류, 방해 금지 중 일반 알림은 소리(audio.js 관찰자)도 나지 않게 아예 넣지 않는다
-      if(text&&(S.mute[type]||S.snd[type]||(quiet()&&guess(text)[1]<2))){legacy(text,n.className);return n;}}catch(_){}
+      if(text&&!n.classList?.contains("t-xp")&&(S.mute[type]||S.snd[type]||(quiet()&&guess(text)[1]<2))){legacy(text,n.className);return n;}}catch(_){}
     const r=orig(n);setTimeout(()=>{if(n.parentNode===T){const t=n.textContent;const c=n.className;n.remove();legacy(t,c);}},0);return r;};
   return true;}
 function hookG(){const g=window.__g;if(!g||g.__ntToast)return !!(g&&g.__ntToast);g.__ntToast=1;const o=g.toast;
