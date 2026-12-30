@@ -583,9 +583,17 @@ function along(s,w){let t=s;for(let i=1;i<DRIVE.length;i++){const a=DRIVE[i-1],b
 function* approach(){
   const C=window.CenterGrounds,old=child("center-drive-props"),Y=(x,z)=>max(H(x,z),(R.groundHeight?.(x,z)??-1e9)+(C?.ready?.085:0)),S0=50;
   // 섬 위 정산기 둘과 차단기 둘. 앞은 들어오는 차 쪽
-  {const [x,z,u]=along(S0+1.7,0),a=atan2(-u[0],-u[1]);put("gate-island",x,Y(x,z)-.02,z,{yaw:atan2(-u[1],u[0]),size:[5.8,1,1]});mark(x,z,2.6);yield;
-    for(const [s,w,c] of [[S0-.3,-.1,0xe6e7e4],[S0+1.7,.1,0xd6d8d6]]){const [p,q]=along(s,w);put("pay-kiosk",p,Y(p,q)+.15,q,{yaw:a,c});}
-    for(const [s,w] of [[S0+2.9,1],[S0+.6,-1]]){const [p,q]=along(s,w*.12);SET.gate(p,q,w>0?a:a+PI,{L:2.5,y:Y(p,q)+.14});}
+  {const mid=S0+1.7,[x,z,u]=along(mid,0),a=atan2(-u[0],-u[1]);
+    // The 5.8 m centre strip has two round ends (31 cm each). Follow
+    // the grade without tilting the machines or shifting the arm pivots.
+    const end=d=>{const [p,q]=along(mid+d,0);return C?.off?H(p,q):Y(p,q);};
+    const start=end(-3.21),finish=end(3.21),rise=(finish-start)/6.42,y=(start+finish)/2-.02;
+    const rot=_q.setFromEuler(_e.set(0,atan2(-u[1],u[0]),Math.atan(rise),"YXZ")).toArray();
+    // Include the full width of the offset bases and seat each at its lower edge.
+    put("gate-island",x,y,z,{q:rot,size:[5.8,1,1.27]});mark(x,z,2.6);yield;
+    const seatY=(s,r)=>y+.18+rise*(s-mid)-abs(rise)*r-.003;
+    for(const [s,w,c] of [[S0-.3,-.1,0xe6e7e4],[S0+1.7,.1,0xd6d8d6]]){const [p,q]=along(s,w);put("pay-kiosk",p,seatY(s,.23),q,{yaw:a,c});}
+    for(const [s,w] of [[S0+2.9,1],[S0+.6,-1]]){const [p,q]=along(s,w*.12);SET.gate(p,q,w>0?a:a+PI,{L:2.5,y:seatY(s,.2)});}
     done("drive",5);}
   // 오른쪽 게시판 줄: 길을 보고 네 틀이 이어 선다
   for(let i=0;i<4;i++){const [x,z,u]=along(S0+3.4+i*4.4,4.05),a=atan2(u[1],-u[0]);SET.board(x,z,a,{L:3.9,c:0x33526e,y:min(low(x,z,a,1.9),Y(x,z))-.02});mark(x,z,1.9);done("drive",1);yield;}
