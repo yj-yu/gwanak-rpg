@@ -140,6 +140,9 @@ function cafHint(){if(cafHinted||navigator.webdriver)return;cafHinted=true;try{c
   setTimeout(()=>{try{const g=window.__g;g&&g.toast&&g.toast(L("🍽️ 달그락, 웅성웅성. 끼니때 식당은 늘 이렇다. 정오 종이 울리기 전 11시 반쯤 오면 줄이 훨씬 짧다","🍽️ Clatter and chatter: a cafeteria at mealtime. Come around 11:30, before the noon rush, and the line is much shorter"));}catch(e){}},2500);}
 function restLoop(o){
   o.src.stop();o.src.disconnect();o.g.disconnect();o.pan?.disconnect();
+  // A suspended audio clock can keep stopped nodes alive until the next resume.
+  // Drop the decoded clip now. Some engines refuse buffer changes after start.
+  if(parked)try{o.src.buffer=null;}catch{}
   o.src=o.g=o.pan=o.quiet=null;
 }
 // audio.js suspends the audio clock when the tab is hidden. Keep a short

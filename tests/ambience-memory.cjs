@@ -206,28 +206,36 @@ async function exercise(lean,callback,delay=false){
   };
   const before=sources(),requests=net.length,decodedBefore=decodes.length;
   assert(before.length&&calls().some(Boolean));
+  const offsets=new Map(before.map(s=>[s.buffer.id,{time:s.time,offset:s.offset}]));
   show(false);elapse(20000);show(true);elapse(11000);
   assert.deepEqual(sources(),before,"quick switch restarted an outdoor loop");
   show(false);elapse(29999);assert.deepEqual(sources(),before);
+  assert(before.every(s=>s.buffer),"discarded a short switch");
   elapse(2);
   if(!lean){
     assert.deepEqual(sources(),before);assert.equal(decodes.length,decodedBefore);
+    assert(before.every(s=>s.buffer));
     return;
   }
   assert.equal(sources().length,0,"suspended context kept all its looping buffers");
   assert(!calls().some(Boolean));
   assert(before.every(s=>s.stopped&&!s.next));
+  assert(before.every(s=>s.buffer===null),"stopped nodes still own decoded clips while suspended");
   assert.equal(decodes.length,decodedBefore);
   show(true);await step(1);await step(1);
   const resumed=sources();
   assert(resumed.length>0&&calls().some(Boolean));
   for(const s of resumed){
-    const prev=before.find(v=>v.buffer.id===s.buffer.id);
+    const prev=offsets.get(s.buffer.id);
     assert(prev);assert(Math.abs(s.offset-((s.time-prev.time+prev.offset)%30))<1e-6);
   }
   // A real freeze can precede the delayed callback. An in-flight decode
   // must not put buffers back until the page is visible again.
+  assert(resumed.length>1);
+  // One source refusing a write must not interrupt the rest of the cleanup.
+  if(callback)Object.defineProperty(resumed[0],"buffer",{writable:false});
   show(false);hooks.freeze();assert.equal(sources().length,0);
+  assert(resumed.slice(callback?1:0).every(s=>s.buffer===null&&s.stopped&&!s.next));
   const pending=[],decode=ctx.decodeAudioData;
   ctx.decodeAudioData=(...a)=>{pending.push(()=>{const p=decode(...a);if(p)p.then(a[1]);});};
   show(true);await step(1);assert(pending.length>0);
