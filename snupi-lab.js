@@ -908,7 +908,8 @@ function buildRoom512(){
     sh.position.set(sx,1.6,-3.8);sh.rotation.x=-0.55;scene.add(sh);shafts.push(sh);
   }
 
-  return {scene,vista,hemi,sun,inLights,shaftMat,anims,colliders,spots,screenMat:null};
+  return {scene,vista,hemi,sun,inLights,shaftMat,anims,colliders,spots,screenMat:null,
+    moving:[booster,snoopy.grp,charlie.grp,bench.grp]};
 }
 
 /* ───────── ROOM 2: 138동 6층 민상렬 홀 & 야외 옥상 정원 (IMG_5012 기반!) ───────── */
@@ -1308,9 +1309,26 @@ function ensureRenderer(){
   ndc=new THREE.Vector2();
 }
 
+// Bake the local transforms once. On its first update the scene still
+// propagates the world matrix to every child. Keep paths to moving nodes live.
+function fixFurnishings(room){
+  const moving=new Set([room.sun,...room.vista.mists,...room.vista.clouds,...(room.moving||[])]);
+  function prepare(o){
+    if(moving.has(o))return true;
+    let live=false;
+    for(const child of o.children)if(prepare(child))live=true;
+    o.updateMatrix();
+    o.matrixAutoUpdate=false;
+    o.matrixWorldAutoUpdate=live;
+    return live;
+  }
+  prepare(room.scene);
+}
+
 function getRoomObj(id){
   if(!built[id]){
     built[id]=id==="hall"?buildRoomHall():buildRoom512();
+    fixFurnishings(built[id]);
     built[id].avatar=buildAvatar();
     built[id].scene.add(built[id].avatar.grp);
   }

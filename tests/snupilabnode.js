@@ -67,6 +67,7 @@ class Obj3{
   add(...a){this.children.push(...a);return this;}
   translateX(x){this.position.x+=x;return this;}
   translateZ(z){this.position.z+=z;return this;}
+  updateMatrix(){}
   lookAt(){return this;}
 }
 class Geo{
