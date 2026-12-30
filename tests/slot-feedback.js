@@ -50,7 +50,20 @@ async function run(browser,width){
   const button=(i,label)=>row(i).getByRole("button",{name:label,exact:true});
   const drain=()=>p.evaluate(()=>caseData.drain());
   const open=async()=>{await p.evaluate(()=>GameMenu.open("save"));await p.waitForSelector(".gm-save");await drain();};
+  // A quick first input must keep focus, even after the dialog's initial focus step.
+  await p.evaluate(()=>{
+    GameMenu.open("save");
+    const del=[...document.querySelectorAll(".gm-save")][2].querySelector(".acts button:last-child");
+    del.focus();del.click();
+  });
+  await p.clock.fastForward(120);
+  const early=await p.evaluate(()=>[!!document.activeElement.dataset.confirm,document.activeElement.id]);
+  console.log(JSON.stringify({width,early}));
+  assert.deepEqual(early,[true,""]);
+  await p.keyboard.press("Escape");
   await open();
+  await p.clock.fastForward(120);
+  assert.equal(await p.evaluate(()=>document.activeElement.id),"gmt-save");
   const summary=await row(2).locator(".t,.m").allTextContents();
   const before=await p.evaluate(()=>[caseData.read("auto"),caseData.read("2")]);
   await act(button(1,"저장"));const ok=await drain();
