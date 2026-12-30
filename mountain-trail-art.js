@@ -551,9 +551,24 @@
     const t=clamp(((x-s.a[0])*s.dx+(z-s.a[1])*s.dz)/(s.len*s.len),0,1);
     return (x-s.a[0]-t*s.dx)**2+(z-s.a[1]-t*s.dz)**2;
   }
+  // Each tree pass rewrites its entire visible prefix, even before the next draw.
+  function uploadTrees(a,count){
+    a.clearUpdateRanges();
+    a.addUpdateRange(0,count*a.itemSize);
+    a.needsUpdate=true;
+  }
   function updateTrees(x,z,tier){
     const {g,ground}=state,templates=g.campusTrees,land=window.MountainTerrain?.landCover;
     if(!land||!templates?.broad.userData.woodlandReady||window.Forest?.off)return;
+    const radius=tier==="low"?50:tier==="high"?96:76,cell=tier==="low"?6.5:6.1;
+    const [x0,z0,x1,z1]=g.D.bounds;
+    const inner=x>x0+radius&&x<x1-radius&&z>z0+radius&&z<z1-radius;
+    // Campus trees use their own renderer. A crest pine can still be in range.
+    if(inner&&!state.crestPines?.some(([px,pz])=>(x-px)**2+(z-pz)**2<=radius*radius)){
+      if(state.trees)for(const m of state.trees){m.count=0;m.visible=false;}
+      state.stats.trees=0;
+      return;
+    }
     if(!state.trees){
       state.trees=[templates.pine,templates.broad].map(template=>{
         const mesh=new T.InstancedMesh(template.geometry,template.material,420);
@@ -561,10 +576,9 @@
         mesh.receiveShadow=true;state.root.add(mesh);return mesh;
       });
     }
-    const radius=tier==="low"?50:tier==="high"?96:76,cell=tier==="low"?6.5:6.1;
     const trees=state.trees,count=[0,0],o=new T.Object3D(),color=new T.Color();
-    const [x0,z0,x1,z1]=g.D.bounds,season=document.body.dataset.season;
-    if(!(x>x0+radius&&x<x1-radius&&z>z0+radius&&z<z1-radius)){
+    const season=document.body.dataset.season;
+    if(!inner){
       for(let j=Math.floor((z-radius)/cell);j<=Math.floor((z+radius)/cell);j++){
         for(let i=Math.floor((x-radius)/cell);i<=Math.floor((x+radius)/cell);i++){
           const px=(i+.12+.76*noise(i,j,1))*cell,pz=(j+.12+.76*noise(i,j,2))*cell;
@@ -603,7 +617,13 @@
       trees[0].setMatrixAt(count[0],o.matrix);
       color.setRGB(.66+k*.12,.75+k*.12,.59+k*.12);trees[0].setColorAt(count[0]++,color);
     }
-    trees.forEach((m,i)=>{m.count=count[i];m.visible=count[i]>0;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;});
+    for(let i=0;i<trees.length;i++){
+      const m=trees[i];
+      m.count=count[i];m.visible=m.count>0;
+      if(!m.count)continue;
+      uploadTrees(m.instanceMatrix,m.count);
+      uploadTrees(m.instanceColor,m.count);
+    }
     state.stats.trees=count[0]+count[1];
   }
   function buildNearby(deadline){
