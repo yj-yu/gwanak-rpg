@@ -65,9 +65,11 @@
       }
       return index;
     }
+    const outside=(ax,az,x,z)=>Math.max(ax,x)<xmin||Math.min(ax,x)>xmax||
+      Math.max(az,z)<zmin||Math.min(az,z)>zmax;
     function strip(prev,next) {
       const [x,,z]=next[1],[ax,,az]=prev[1];
-      if(Math.max(ax,x)<xmin||Math.min(ax,x)>xmax||Math.max(az,z)<zmin||Math.min(az,z)>zmax)return;
+      if(outside(ax,az,x,z))return;
       // Draw nine neighbouring survey tiles with one soil material. Keep the
       // original 175 m seams so fitting and averaging vertex normals stay local.
       const tileX=Math.floor(x/175),tileZ=Math.floor(z/175);
@@ -198,16 +200,20 @@
           travel+=len;previous=section(...pts[j],...joins[j],half,travel);continue;
         }
         const n=Math.ceil(len/1.6),from=joins[j-1],to=joins[j],rows=[previous];
-        for(let k=1;k<=n;k++){
+        // A whole segment that strip would reject only needs its final join.
+        // Keep the same interpolation and travel distance for paths returning to campus.
+        const first=n>1&&outside(x,z,pts[j][0],pts[j][1])?n:1;
+        for(let k=first;k<=n;k++){
           const t=k/n,px=x+t*dx,pz=z+t*dz;
           rows.push(section(px,pz,from[0]+t*(to[0]-from[0]),from[1]+t*(to[1]-from[1]),half,travel+len*t));
         }
-        for(let k=0;k<n;){
+        const last=rows.length-1;
+        for(let k=0;k<last;){
           let end=k+1;
-          while(end<n&&end-k<4&&follows(rows,k,end+1))end++;
+          while(end<last&&end-k<4&&follows(rows,k,end+1))end++;
           strip(rows[k],rows[end]);k=end;
         }
-        previous=rows[n];
+        previous=rows[last];
         travel+=len;
       }
     }
