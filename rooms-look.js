@@ -156,13 +156,41 @@ function sampleLight(L,x,y,z,out){
   for(let k=0;k<3;k++)out[k]=out[k]*out[k]*g.s;return out;}
 
 /* ───────── 방 열기 전 준비: 부품 묶음과 구운 빛을 받아 둔다 ───────── */
+// Only picture and leaf materials sample the atlas. Check every LOD once
+// per shared part, including hidden pieces that can appear during a visit.
+const pictured=new WeakMap();
+function needsAtlas(f,k){
+  const p=f.parts[k];
+  if(pictured.has(p))return pictured.get(p);
+  const table=f.stage.U.uKitM.value,P=f.D.P;
+  for(const [,,base,count] of p.lods){
+    for(let i=base;i<base+count;i++){
+      const kind=table[(P[4*i+3]&63)*2+1]?.w;
+      if(kind===3||kind===11||kind==null){pictured.set(p,true);return true;}
+    }
+  }
+  pictured.set(p,false);return false;
+}
+function deferAtlas(f,load){
+  for(let i=0;i<f.n;i++)if(needsAtlas(f,f.part[i]))return false;
+  // A new prop or an ID replacement can still need the picture later.
+  f.needPart=k=>{
+    if(needsAtlas(f,k)){
+      f.needPart=null;
+      if(!f.stage.gone)load(f);
+    }
+  };
+  return true;
+}
 API.needs=def=>!!(def.kits?.length)||def.baked!==false;
 API.prepare=async(def,renderer,low)=>{
   const T=window.THREE,scene=new T.Scene(),pre={scene,low,stage:null,light:null,used:false};
   const job=[readLight(def.light||def.id,def,low).then(L=>{pre.light=L;})];
-  if(def.kits?.length){if(!window.Kit)await loadScript("kit.js");job.push(...def.kits.map(k=>window.Kit?null:null));}
+  if(def.kits?.length&&!window.Kit)await loadScript("kit.js");
   await Promise.all(job);
-  if(def.kits?.length&&window.Kit?.stage){const L=pre.light,still=!def.live;pre.stage=Kit.stage(renderer,scene,{low,extend:L?sh=>lightShader(sh,L,still,low):null,key:L?"gwlit2"+(still?"s":"")+(low?"L":""):"room"});await Promise.all(def.kits.map(k=>pre.stage.load(k)));}
+  if(def.kits?.length&&window.Kit?.stage){const L=pre.light,still=!def.live;pre.stage=Kit.stage(renderer,scene,{low,extend:L?sh=>lightShader(sh,L,still,low):null,key:L?"gwlit2"+(still?"s":"")+(low?"L":""):"room"});
+    pre.stage.deferAtlas=deferAtlas;
+    await Promise.all(def.kits.map(k=>pre.stage.load(k)));}
   return pre;};
 const scripts=new Map();
 function loadScript(f){if(!scripts.has(f))scripts.set(f,new Promise((ok,no)=>{const s=document.createElement("script");s.src=url(f);s.onload=ok;s.onerror=no;document.head.appendChild(s);}));return scripts.get(f);}

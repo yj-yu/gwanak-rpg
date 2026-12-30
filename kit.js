@@ -316,7 +316,7 @@ class Family{
     if(this.mesh){this.mesh.material=mat;this.mesh.customDepthMaterial=depth;if(this.mesh2)this.mesh2.material=glass;}
     for(const m of old)m?.dispose();this.stamp++;
   }
-  mount(scene){if(this.mesh)return;this.wear(this.materials());this.mesh=new KitMesh(this);if(this.hasClear)this.mesh2=new ClearMesh(this);if(this.D.J.atlas)loadAtlas(this);
+  mount(scene){if(this.mesh)return;this.wear(this.materials());this.mesh=new KitMesh(this);if(this.hasClear)this.mesh2=new ClearMesh(this);if(this.atlas&&!this.stage.deferAtlas?.(this,loadAtlas))loadAtlas(this);
     if(!this.stage.world){scene.add(this.mesh);if(this.mesh2)scene.add(this.mesh2);this.shown=true;this.stamp++;return;}// 방은 열 때 가림막이 있으니 바로 건다
     warm(this,[this.mat,this.depth,this.glass],scene,()=>{scene.add(this.mesh);if(this.mesh2)scene.add(this.mesh2);this.shown=true;this.stamp++;});}
   // Approximate the first batch, then grow between the same boundaries
@@ -456,7 +456,7 @@ class Family{
     }
     this.on[i]=0;this.free.push(i);this.stamp++;
   }
-  add(k,x,y,z,o){let i;if(this.free.length)i=this.free.pop();else{i=this.n++;if(this.n>this.cap)this.grow(this.n);}this.write(i,k,x,y,z,o);this.on[i]=1;this.cell(i);this.stamp++;return i;}
+  add(k,x,y,z,o){this.needPart?.(k);let i;if(this.free.length)i=this.free.pop();else{i=this.n++;if(this.n>this.cap)this.grow(this.n);}this.write(i,k,x,y,z,o);this.on[i]=1;this.cell(i);this.stamp++;return i;}
   // 카메라에 보이는 자리를 부품과 단계별로 늘어놓는다. 조금 넓게 잡아 카메라가 살짝 움직인 동안은 다시 쓴다
   list(r,cam,o,shadow){
     this.flush(r);if(!shadow)this.stage.U.uKitT.value=performance.now()/1000%3600;const e=cam.matrixWorld.elements,px=e[12],py=e[13],pz=e[14];_dir.set(e[8],e[9],e[10]);
@@ -678,7 +678,7 @@ const blank=(()=>{const t=new T.DataArrayTexture(new Uint8Array([128,128,128,255
 
 const loading={},data=new Map();
 const read=name=>{let p=data.get(name);if(!p){p=(async()=>{const r=await fetch(BASE+name+".kit.gz"+ver);if(!r.ok)throw new Error(r.status);return parse(await unzip(await r.arrayBuffer()));})();data.set(name,p);p.catch(()=>data.delete(name));}return p;};
-/* 실내 방: const s=Kit.stage(렌더러,장면,{low}); await s.load("indoor"); s.batch("indoor").put(...); 나갈 때 s.dispose(). 부품 모양은 캠퍼스와 나눠 쓴다 */
+/* 실내는 배치 후 s.mount(), 퇴실 때 s.dispose(). */
 const stages=new Set(),roomCache=new Set();
 // On small devices keep enough decoded parts to reopen the last room.
 // Only settled reads enter this list. Active rooms keep their shared sources.
@@ -720,6 +720,7 @@ const batch=f=>{
       const j=ids[i];if(j===undefined)return;
       const k=id?f.idx.get(id):f.part[j];
       if(k===undefined)return -1;
+      if(id)f.needPart?.(k);
       const c=f.cells.get(f.home[j]);
       // Keep the existing cell until the new transform has been written.
       f.write(j,k,x,y,z,o);
