@@ -241,7 +241,7 @@ const SET=API.SET={
   banner(x,z,a,o={}){const y=o.y??H(x,z),at=loc(x,z,a);put("banner-pole",x,y,z,{yaw:a});(o.c||[0x6a5a94,0xeceaf0]).forEach((c,i)=>{const [p,q]=at(i?.43:-.43,0);put("banner-cloth",p,y+3.34,q,{yaw:a,c,wall:1});});},
   // 탁자와 의자, 파라솔. 의자는 조금씩 빼 놓은 채로
   table(x,z,a,o={}){const y=o.y??H(x,z),t=o.y==null?lean(x,z,.8,.07):null,n=o.n||4;put("table-round",x,y,z,{yaw:a,c:pick(TOP,hash(x,z,1)),tilt:t});if(o.shade!==0)put("parasol",x,y,z,{yaw:a,c:o.c??pick(SHADE,wallHash(x,z))});
-    for(let i=0;i<n;i++){const h=hash(x+i,z-i,2),b=a+i*2*PI/n+(h-.5)*.3,r=.74+h*.24,p=x+sin(b)*r,q=z+cos(b)*r;put("chair-out",p,o.y??H(p,q),q,{yaw:b+PI+(hash(x-i,z,3)-.5)*.5,tilt:t});}},
+    for(let i=0;i<n;i++){const h=hash(x+i,z-i,2),b=a+i*2*PI/n+(h-.5)*.3,r=.74+h*(o.pull??.24),p=x+sin(b)*r,q=z+cos(b)*r;put("chair-out",p,o.y??H(p,q),q,{yaw:b+PI+(hash(x-i,z,3)-.5)*.5,tilt:t});}},
   picnic(x,z,a){put("picnic",x,H(x,z),z,{yaw:a,tilt:lean(x,z,.8,.1)});},
   // 퍼걸러: 기둥, 도리, 서까래, 마주 보는 벤치
   pergola(x,z,a,o={}){const W=o.W||4.6,D=o.D||3.2,at=loc(x,z,a),y=o.y??low(x,z,a,W/2,D/2),h=2.4;for(const u of W>6?[-1,0,1]:[-1,1])for(const v of [-1,1]){const [p,q]=at(u*(W/2-.4),v*(D/2-.3));const g=min(y,H(p,q));put("timber-post",p,g,q,{yaw:a,size:[.14,h+y-g,1]});}
@@ -377,7 +377,13 @@ function* swapReal(){
 const ZONE={
   vend:[.6,(x,z,a,i)=>SET.vend(x,z,a,{k:i%2?"vend-can":"vend-coffee"})],recyc:[1,(x,z,a)=>SET.sort(x,z,a,{n:4})],bench:[.9,(x,z,a)=>SET.bench(x,z,a)],board:[1.2,(x,z,a)=>SET.board(x,z,a,{L:2.4})],
   bike:[.6,(x,z,a,i)=>SET.bikes(x,z,a+PI/2,{n:i%2?2:1})],rack6:[1.9,(x,z,a)=>rack(x,z,a+PI,{n:5,fill:.7})],pergola:[2.6,(x,z,a,i,y)=>SET.pergola(x,z,a,{y:y+.04})],
-  cafe:[3.6,(x,z,a,i,y)=>{const at=loc(x,z,a),Y=y+.1;[[-1.9,-.5],[.1,.7],[2,-.5]].forEach(([u,v],k)=>{const [p,q]=at(u,v);SET.table(p,q,a+k,{y:Y,n:k%2?2:3,shade:k%2?0:1,c:0xd9ceb6});});for(const [u,v,b,L] of [[-2.85,-1.45,PI/2,1],[2.85,-1.45,PI/2,1],[0,-1.8,0,2.4]]){const [p,q]=at(u,v);planter(p,Y,q,a+b,"mobile","ball",{L});}const [p,q]=at(2.6,1.75);put("sign-aboard",p,Y,q,{yaw:a-.2});}]
+  cafe:[3.6,(x,z,a,i,y)=>{const at=loc(x,z,a),Y=y+.1;
+    // 양쪽 의자 사이로 모서리 화분을 비우고 6.2m 데크 안에 의자 발까지 둔다
+    [[-1.85,-.5],[.1,.7],[1.85,-.5]].forEach(([u,v],k)=>{
+      const [p,q]=at(u,v);
+      SET.table(p,q,a+(1-k)*PI/3,{y:Y,n:k%2?2:3,pull:.1,shade:k%2?0:1,c:0xd9ceb6});
+    });
+    for(const [u,v,b,L] of [[-2.85,-1.45,PI/2,1],[2.85,-1.45,PI/2,1],[0,-1.8,0,2.4]]){const [p,q]=at(u,v);planter(p,Y,q,a+b,"mobile","ball",{L});}const [p,q]=at(2.6,1.75);put("sign-aboard",p,Y,q,{yaw:a-.2});}]
 };
 function* swapZone(){const Q=window.ZoneAssets?.yard;if(!Q?.at.length)return;for(const [k,x,y,z,a,i] of Q.at){yield;const d=ZONE[k],s=seat(x,z,d[0],{raw:k==="cafe"||k==="pergola"});if(s)d[1](s[0],s[1],a,i,y);}flip(()=>Q.hide());done("zone",Q.at.length);}
 // details.js 가 벤치 위에 올려 둔 커피컵(줍기 놀이): 벤치를 옮기면 컵과 줍는 자리도 따라가고, 새 앉음판 높이(0.44m)에 맞춘다
