@@ -212,8 +212,53 @@ API.tools=(c,r,pre,low)=>{
   c.baked=!!pre?.light;};
 
 /* 방을 다 만든 뒤: 부품을 장면에 걸고, 구운 빛이 있으면 모든 재질에 입히고 실시간 등을 치운다. 없으면 어림 등을 단다 */
-// Room buffers are private, but their source arrays are shared with the
-// next visit. Trim only the unused tail so all index offsets stay valid.
+// A room's quality stays fixed for the visit. In low quality both color
+// and shadow passes start at level 1, except for single-level props.
+// Keep the shared kit intact for later visits and standalone geometry.
+function packRoomParts(f,ids,full,prefixBytes){
+  const g=f.geo,a=g.attributes,src=g.index.array;
+  const attrs=[a.aP,a.aN,a.aC,a.aT];
+  let nv=0,ni=0;
+  for(const k of ids){
+    const levels=f.parts[k].lods;
+    for(let j=levels.length>1?1:0;j<levels.length;j++){
+      const [,n,,v,clear=0]=levels[j];nv+=v;ni+=n+clear;
+    }
+  }
+  // Count the additional CPU copy as well as the GPU upload.
+  const bytes=20*nv+ni*src.BYTES_PER_ELEMENT;
+  if(!nv||!ni||bytes*2+16384>prefixBytes||(src.BYTES_PER_ELEMENT===2&&nv>65535))return false;
+  const next=attrs.map(t=>new t.array.constructor(nv*t.itemSize)),indices=new src.constructor(ni);
+  const parts=f.parts.slice();
+  let to=0,at=0;
+  for(const k of ids){
+    const p=f.parts[k],lods=p.lods.slice();
+    parts[k]={...p,lods};
+    for(let j=lods.length>1?1:0;j<lods.length;j++){
+      const [start,n,v,count,clear=0]=lods[j],end=start+n+clear;
+      if(end>src.length||v+count>a.aP.count)return false;
+      for(let i=0;i<attrs.length;i++){
+        const q=attrs[i],s=q.itemSize;
+        next[i].set(q.array.subarray(v*s,(v+count)*s),to*s);
+      }
+      lods[j]=[at,n,to,count,clear];
+      for(let i=start;i<end;i++){
+        const local=src[i]-v;
+        if(local<0||local>=count)return false;
+        indices[at++]=to+local;
+      }
+      to+=count;
+    }
+    if(lods.length>1)lods[0]=lods[1];
+  }
+  attrs.push(g.index);next.push(indices);
+  for(let i=0;i<attrs.length;i++){
+    const q=attrs[i];full.push([q,q.array,q.count]);
+    q.array=next[i];q.count=next[i].length/q.itemSize;
+  }
+  f.drawParts=parts;
+  return true;
+}
 function fitRoomBuffers(f){
   const ids=new Set(f.part.subarray(0,f.n)),g=f.geo;
   let nv=0,ni=0;
@@ -230,9 +275,11 @@ function fitRoomBuffers(f){
     attr.array=attr.array.subarray(0,count*attr.itemSize);
     attr.count=count;
   }
-  // position and normal are aliases of aP and aN.
-  for(const attr of [a.aP,a.aN,a.aC,a.aT])limit(attr,nv);
-  limit(g.index,ni);
+  if(!window.__lean||!f.low||f.stage.world||!packRoomParts(f,ids,full,nv*20+ni*g.index.array.BYTES_PER_ELEMENT)){
+    // position and normal are aliases of aP and aN.
+    for(const attr of [a.aP,a.aN,a.aC,a.aT])limit(attr,nv);
+    limit(g.index,ni);
+  }
   if(!full.length)return;
   const next=f.needPart;
   f.needPart=k=>{
@@ -240,6 +287,7 @@ function fitRoomBuffers(f){
     // Three cannot resize uploaded buffers in place.
     g.dispose();
     for(const [attr,array,count] of full){attr.array=array;attr.count=count;}
+    f.drawParts=null;f.stamp++;
     f.needPart=next;next?.(k);
   };
 }

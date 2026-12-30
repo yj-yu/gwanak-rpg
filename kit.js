@@ -470,7 +470,7 @@ class Family{
     const eye=shadow?this.stage.eye:_v.set(px,py,pz),ex=eye.x,ey=eye.y,ez=eye.z;
     const Q=shadow?1:(cam.isPerspectiveCamera?zoom/1.732:1)*(API.quality||(this.low?.72:1.15)),Q2=Q*Q,E2=(this.low?.6:1)**2*(shadow?1:Math.min(2.2,Math.max(1,zoom/1.732))**2),pad=shadow?1.5:.6;
     const slots=this.parts.length*3,cnt=this._cnt&&this._cnt.length===slots?this._cnt.fill(0):(this._cnt=new Uint32Array(slots));
-    let ids=viewIds??=new Uint32Array(256),sl=viewSlots??=new Uint16Array(256),n=0;const B=this.ball,LM=this.lim,PT=this.part,ON=this.on,parts=this.parts;
+    let ids=viewIds??=new Uint32Array(256),sl=viewSlots??=new Uint16Array(256),n=0;const B=this.ball,LM=this.lim,PT=this.part,ON=this.on,parts=this.drawParts||this.parts;
     for(const c of this.cells.values()){
       // Most of the campus lies outside the view range along Z alone.
       const box=c.box,range=c.end*c.end*E2;
