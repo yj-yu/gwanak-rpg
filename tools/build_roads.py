@@ -102,8 +102,22 @@ for index, way in sorted(roads.items()):
     if attrs not in tag_sets:
         tag_sets.append(attrs)
     osm_id = way['id']
-    way_rows.append([index - last_index, osm_id - last_id, tag_sets.index(attrs)])
+    way_rows.extend([index - last_index, osm_id - last_id, tag_sets.index(attrs)])
     last_index, last_id = index, osm_id
+
+
+# Use the precision already assigned by coord() and the direction calculation.
+# Flat records avoid an extra array per tagged way at startup. A direction
+# is a unit vector, so (0, 0) unambiguously means it was absent.
+crossing_rows = []
+last_node = 0
+for c in crossings:
+    x, z = c['p']
+    u, v = c.get('dir', (0, 0))
+    flags = {key: c[key] for key in ('tactile', 'signal') if key in c}
+    crossing_rows.extend([c['node'] - last_node, round(x*10), round(z*10), c['roads'],
+                          c['markings'], round(u*10000), round(v*10000), flags or 0])
+    last_node = c['node']
 
 
 def compact(value):
@@ -115,16 +129,26 @@ script = f"""// © OpenStreetMap contributors, ODbL 1.0. https://www.openstreetm
 (() => {{
   const ways = {{}};
   const tags = {compact(tag_sets)};
-  let index = 0, osmId = 0;
-  for (const [indexStep, idStep, tagSet] of {compact(way_rows)}) {{
-    index += indexStep;
-    osmId += idStep;
-    ways[index] = {{ id: osmId, ...tags[tagSet] }};
+  const rows = {compact(way_rows)};
+  for (let i = 0, index = 0, osmId = 0; i < rows.length; i += 3) {{
+    index += rows[i];
+    osmId += rows[i+1];
+    ways[index] = {{ id: osmId, ...tags[rows[i+2]] }};
+  }}
+  const points = {compact(crossing_rows)}, crossings = [];
+  for (let i = 0, node = 0; i < points.length;) {{
+    node += points[i++];
+    const rec = {{node, p:[points[i++]/10, points[i++]/10], roads:points[i++]}};
+    const mark = points[i++], u = points[i++], v = points[i++], flags = points[i++];
+    if (u || v) rec.dir = [u/10000, v/10000];
+    rec.markings = mark;
+    if (flags) Object.assign(rec, flags);
+    crossings.push(rec);
   }}
   window.CampusRoadSurvey = {{
     source: {compact(SOURCE)},
     ways,
-    crossings: {compact(crossings)},
+    crossings,
     calming: {compact(calming)}
   }};
 }})();
