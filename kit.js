@@ -746,13 +746,19 @@ API.batch=name=>{const f=API.families[name];return f?batch(f):none;};
 API.clear=(x,z,rad,keep)=>{let n=0;for(const f of Object.values(API.families)){if(!f.ball)continue;for(let a=Math.floor((x-rad)/CELL);a<=Math.floor((x+rad)/CELL);a++)for(let b=Math.floor((z-rad)/CELL);b<=Math.floor((z+rad)/CELL);b++){
   const c=f.cells.get(a*8192+b);if(c)for(const i of c.ids){const q=i*F;if(f.on[i]&&Math.hypot(f.rows[q]-x,f.rows[q+2]-z)<rad&&!keep?.(f.parts[f.part[i]].id)){f.on[i]=0;f.stamp++;n++;}}}}return n;};
 // 따로 움직이는 물건(차단기 팔, 문)에 쓸 보통 메시용 모양. 늘어나는 부품은 size 로 편다
+let linearRGB;
 API.geometry=(name,id,lod=0,size)=>{
   const f=name?.D?name:API.families[name];if(!f)return null;const k=f.idx.get(id);if(k===undefined)return null;const p=f.parts[k],L=p.lods[Math.min(lod,p.lods.length-1)],{P,N,C,idx}=f.D,X=p.mode?f.D.X:null,n=L[3],o=L[2];
-  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3),S=size||[1,1,1],lin=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;};
-  for(let i=0;i<n;i++){const v=o+i,m=P[v*4+3]&16383,ao=.4+.6*(N[v*4+3]/254+.5);for(let a=0;a<3;a++){pos[i*3+a]=P[v*4+a]/32767*p.e;nor[i*3+a]=N[v*4+a]/127;col[i*3+a]=lin(C[v*4+a])*ao;}
+  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3),S=size||[1,1,1];
+  linearRGB??=Float64Array.from({length:256},(_,v)=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
+  for(let i=0;i<n;i++){const v=o+i,m=P[v*4+3]&16383,ao=.4+.6*(N[v*4+3]/254+.5);for(let a=0;a<3;a++){pos[i*3+a]=P[v*4+a]/32767*p.e;nor[i*3+a]=N[v*4+a]/127;col[i*3+a]=linearRGB[C[v*4+a]]*ao;}
     if(p.mode){pos[i*3]+=(X[v*2]/65535-.5)*S[0];if(p.mode>1)pos[i*3+1]=pos[i*3+1]*(p.mode===2&&S[2]<0?-S[2]:1)+X[v*2+1]/65535*S[1];if(p.mode===3)pos[i*3+2]+=((m>>6)/255-.5)*S[2];}}
   const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(pos,3));g.setAttribute("normal",new T.BufferAttribute(nor,3));g.setAttribute("color",new T.BufferAttribute(col,3));
-  g.setIndex(Array.from(idx.subarray(L[0],L[0]+L[1]+(L[4]||0)),i=>i-o));g.computeBoundingSphere();g.computeBoundingBox();return g;
+  const src=idx.subarray(L[0],L[0]+L[1]+(L[4]||0));
+  const Index=n>65535&&src.some(i=>i-o>=65535)?T.Uint32BufferAttribute:T.Uint16BufferAttribute;
+  const ix=new Index(src.length,1);
+  for(let i=0;i<src.length;i++)ix.array[i]=src[i]-o;
+  g.setIndex(ix);g.computeBoundingSphere();g.computeBoundingBox();return g;
 };
 API.stats=()=>{const o={md:!!WORLD.md,detail:U.uKitS.value.w===1,families:{}};for(const [k,f] of Object.entries(API.families))o.families[k]={parts:f.parts.length,placed:f.n-f.free.length,cells:f.cells.size,main:[f.main.draws,f.main.inst,Math.round(f.main.tris)],shadow:[f.shade.draws,f.shade.inst,Math.round(f.shade.tris)]};return o;};
 (function go(n){if(start()||n>900)return;setTimeout(()=>go(n+1),200);})(0);
