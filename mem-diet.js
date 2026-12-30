@@ -473,19 +473,30 @@ async function reconnect(){
   }catch(e){V.err=String(e);}
 }
 async function openV(){
-  if(!window.indexedDB)return;const e=await navigator.storage?.estimate?.().catch(()=>null);if(e&&e.quota-e.usage<6e8){V.err="quota";return;}
-  const q=indexedDB.open("gwanak-geo",1);q.onupgradeneeded=()=>q.result.createObjectStore("g");const db=watchBackup(await req(q));
-  // sessionStorage can be cloned into a new tab. Only retire a document
-  // which really left, never a running tab or a back-forward cache entry.
+  if(!window.indexedDB)return;
+  const room=async()=>{
+    const e=await navigator.storage?.estimate?.().catch(()=>null);
+    return e&&e.quota-e.usage>=6e8;
+  };
   const marker="gwanak.geo.retired";let last;
-  try{last=sessionStorage.getItem(marker);sessionStorage.removeItem(marker);}catch{}
+  try{last=sessionStorage.getItem(marker);}catch{}
+  // Trust only a non-persisted pagehide.
+  const retired=/^\d{13}-\d{1,6}$/.test(last),low=(await room())===false;
+  if(low&&!retired){V.err="quota";return;}
+  const q=indexedDB.open("gwanak-geo",1);q.onupgradeneeded=()=>q.result.createObjectStore("g");const db=await req(q);
+  const tx=db.transaction("g","readwrite"),s=tx.objectStore("g");
+  if(!low)s.delete(IDBKeyRange.bound("0",String(Date.now()-864e5),false,true));
+  if(retired)s.delete(IDBKeyRange.bound(last+"/",last+"0",false,true));
+  if(low){
+    // Wait for the retired pages before measuring again.
+    if(!await new Promise(ok=>{tx.oncomplete=()=>ok(true);tx.onabort=()=>ok(false);})){
+      db.close();V.err="quota";return;
+    }
+  }
+  try{sessionStorage.removeItem(marker);}catch{}
+  if(low&&!await room()){db.close();V.err="quota";return;}
   addEventListener("pagehide",e=>{if(!e.persisted)try{sessionStorage.setItem(marker,SID);}catch{}});
-  V.db=db;
-  // All keys in this temporary store begin with a 13 digit timestamp.
-  // Delete ranges in the database, not a main thread event for every page.
-  const s=db.transaction("g","readwrite").objectStore("g");
-  s.delete(IDBKeyRange.bound("0",String(Date.now()-864e5),false,true));
-  if(/^\d{13}-\d{1,6}$/.test(last))s.delete(IDBKeyRange.bound(last+"/",last+"0",false,true));
+  V.db=watchBackup(db);
 }
 function keepA(o,v,how){// how(): 놓기 직전에 부르는 {read,drop}
   if(!V.db||V.readOnly){
