@@ -347,7 +347,7 @@ vec3 ecAt(vec2 p){
   float inside=smoothstep(0.0,0.03,min(e.x,e.y))*gwEcoS.x;
   return mix(vec3(0.08,0.72,0.27),texture2D(gwEco,clamp(uv,0.0,1.0)).rgb,inside);
 }
-// 화소 하나가 덮는 땅의 크기(m). 비스듬한 비탈에서도 한쪽으로 지나치게 커지지 않게 두 방향의 기하평균을 쓴다.
+// 경사면의 화소 폭(m)은 두 축의 기하평균.
 #ifndef GW_ECO_VERTEX
 float ecPx(vec2 p){return clamp(sqrt(max(length(dFdx(p))*length(dFdy(p)),1e-6)),0.02,80.0);}
 #endif
@@ -435,8 +435,7 @@ vec3 ecFloor(vec2 p,vec3 eco){
   function surfaceMaterial(G) {
     const material=new T.MeshLambertMaterial({color:0x65775a});
     if (!cover) return material;
-    // Separate masks can be filtered across adjacent 10 m cells. Interpolating raw
-    // category numbers would invent land classes between forest and exposed rock.
+    // Filter masks separately. Never interpolate class IDs.
     const {width,height}=cover;
     const classesRGB=new Uint8Array(width*height*4);
     for(let j=0;j<height;j++) for(let i=0;i<width;i++) {
@@ -483,16 +482,14 @@ vec3 ecFloor(vec2 p,vec3 eco){
         float gwPix=ecPx(gwTerrainP.xz);
         vec2 gwSkew=gwTerrainP.xz+gwTerrainP.y*vec2(0.50,0.65);
         float gwCrownH=ecCrown(gwSkew);
-        // The summit's exposed rock can occupy less than a 10 m WorldCover pixel.
-        // Use Sentinel's actual rock/vegetation colour only on the steep uplands.
+        // Use Sentinel colour for subpixel rock on steep uplands.
         float greenness=(diffuseColor.g-max(diffuseColor.r,diffuseColor.b))/max(diffuseColor.g,0.01);
         float luminance=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722));
         float paleRock=smoothstep(0.09,0.34,luminance)*smoothstep(320.0,490.0,gwTerrainP.y);
         float ridgeOutcrop=smoothstep(0.36,0.72,gwGN(gwTerrainP.xz*0.018+vec2(2.4,6.1))*0.65+gwGN(gwTerrainP.xz*0.055+1.3)*0.35);
         float cliff=smoothstep(190.0,370.0,gwTerrainP.y)*(1.0-smoothstep(0.60,0.89,n.y))*(0.55+0.45*ridgeOutcrop);
         float granite=max(bare,max(paleRock,cliff)*(1.0-smoothstep(0.14,0.40,greenness))*(1.0-land.b));
-        // The photographed Yeonjudae platform is exposed bedrock. At 10 m the
-        // land-cover grid still labels part of this narrow N–S outcrop as trees.
+        // The narrow Yeonjudae outcrop looks forested in 10 m cells.
         vec2 summitOffset=(gwTerrainP.xz-vec2(1170.5,1860.1))*vec2(1.12,0.92);
         float summitRock=1.0-smoothstep(16.0,26.0,length(summitOffset)+2.0*(0.2-luminance));
         granite=max(granite,summitRock);
@@ -511,7 +508,7 @@ vec3 ecFloor(vec2 p,vec3 eco){
         if (forestMix>0.001) {
           diffuseColor.rgb=mix(diffuseColor.rgb,ecFloor(gwSkew,eco),forestMix*0.92);
         }
-        // 관악산 화강암 암릉: 도메인 워핑 불규칙 화강암 절리 + 실사 화강암 텍스처(원경 1탭 / 근경 2중 트라이플래너) + 화면공간 암반 요철
+        // 화강암 절리와 요철. 원경은 한 번, 근경은 두 크기로 세 축을 읽는다.
         float rockVis=granite*(1.0-0.45*smoothstep(3000.0,7000.0,distanceXZ));
         if (rockVis>0.001) {
           float rockNear=1.0-smoothstep(70.0,280.0,distanceXZ);
@@ -523,7 +520,7 @@ vec3 ecFloor(vec2 p,vec3 eco){
           float jB=abs(gwGN(q2*1.35-blockN*0.75)*2.0-1.0);
           float crack=smoothstep(0.025,0.22,min(jA,jB));
           float streak=0.82+0.18*gwGN(vec2((gwTerrainP.x*0.7-gwTerrainP.z*0.7)*0.09+rw.x*0.6,gwTerrainP.y*0.022));
-          // 원경도 실제 화강암 사진 텍스처를 1탭 샘플링해 진짜 돌 입자감 확보
+          // 원경의 돌 입자
           vec2 farUv=gwTerrainP.xz*0.024+vec2(gwTerrainP.y*0.019,-gwTerrainP.y*0.014)+rw*0.18;
           vec3 photoFar=texture2D(gwStoneGround,farUv).rgb*vec3(0.94,1.0,0.97);
           vec3 paleGran=mix(vec3(0.55,0.55,0.53),vec3(0.76,0.75,0.71),smoothstep(0.24,0.80,blockN));
@@ -563,15 +560,15 @@ vec3 ecFloor(vec2 p,vec3 eco){
     material.map=texture; material.color.set(0xffffff); material.needsUpdate=true;
   }
 
-  // Four consecutive coarse tile ranges share one immutable draw when every tile would
-  // already pass the camera's LOD and frustum tests. At a silhouette or a LOD boundary
-  // the original tile ranges are drawn separately. Nothing extra reaches the GPU.
+  // Merge four coarse ranges only when all four pass their own visibility tests.
   function mountTiles(ground,geometry,nearDistance) {
     const coarseIndex=new T.BufferAttribute(coarseIndices,1), chunks=[], detailedTiles=[];
     const surface=new T.LOD(), frustum=new T.Frustum(), projection=new T.Matrix4();
     const eye=new T.Vector3(), groundMatrix=new T.Matrix4(), vertex=new T.Vector3();
+    // The visible range changes inside LOD.update, after static batches choose their draws.
+    surface.userData.dynamic=true;
     surface.matrixAutoUpdate=false;
-    // Every range has the identity local transform. Propagate only when their ground moves.
+    // Tile transforms are identical to the ground.
     surface.updateMatrixWorld=function(){
       if(this.matrixWorldNeedsUpdate||!this.matrixWorld.equals(ground.matrixWorld)){
         T.Object3D.prototype.updateMatrixWorld.call(this,true);
@@ -590,6 +587,7 @@ vec3 ecFloor(vec2 p,vec3 eco){
       mesh.receiveShadow=index===geometry.index;
       mesh.visible=mesh.receiveShadow;
       mesh.raycast=()=>{};
+      mesh.onAfterRender=drawRest;
       surface.add(mesh);
       return mesh;
     }
@@ -611,13 +609,33 @@ vec3 ecFloor(vec2 p,vec3 eco){
       chunks.push({tiles,batch});
     }
 
-    // WebGLRenderer updates LODs while building each camera's render list, including
-    // reflections/XR. All render ranges stay immutable for nested render passes.
+    // Main view only. The first tile binds the shared buffers, material and shadow state.
+    const rangeList=()=>({counts:new Int32Array(tileCount),offsets:new Int32Array(tileCount)});
+    const fineList=rangeList(),farList=rangeList();
+    const enabled=!/[?&]batch(md)?=0\b/.test(location.search);
+    let multi;
+    function select(group,mesh){
+      if(!group.first){group.first=mesh;group.n=group.total=0;return;}
+      mesh.visible=false;
+      const {count,start}=mesh.geometry.drawRange;
+      group.counts[group.n]=count;
+      group.offsets[group.n++]=start*4;
+      group.total+=count;
+    }
+    function drawRest(renderer,scene,camera){
+      if(camera!==window.__g?.camera||!multi)return;
+      const q=this.receiveShadow?fineList:farList;
+      if(this!==q.first||!q.n)return;
+      const gl=renderer.getContext();
+      multi.multiDrawElementsWEBGL(gl.TRIANGLES,q.counts,0,gl.UNSIGNED_INT,q.offsets,0,q.n);
+      renderer.info.render.calls++;
+      renderer.info.render.triangles+=q.total/3;
+    }
     surface.update=function(camera) {
       eye.setFromMatrixPosition(camera.matrixWorld);
       projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projection);
-      // Both detail levels share local bounds. Only a ground transform changes their world bounds.
+      // Fine and coarse tiles share world bounds.
       if(!groundMatrix.equals(ground.matrixWorld)) {
         groundMatrix.copy(ground.matrixWorld);
         const scale=groundMatrix.getMaxScaleOnAxis();
@@ -627,7 +645,13 @@ vec3 ecFloor(vec2 p,vec3 eco){
           tile.world.radius=sphere.radius*scale;
         }
       }
-      const zoom=camera.zoom;
+      const zoom=camera.zoom,G=window.__g;
+      const main=enabled&&camera===G?.camera&&!camera.isArrayCamera;
+      if(main){
+        fineList.first=farList.first=null;
+        const ext=G.renderer.extensions;
+        multi=!material.wireframe&&!G.scene.overrideMaterial&&ext?.has("WEBGL_multi_draw")&&ext.get("WEBGL_multi_draw");
+      }
       for(const {tiles,batch} of chunks) {
         let allCoarse=true;
         for(const tile of tiles) {
@@ -641,13 +665,19 @@ vec3 ecFloor(vec2 p,vec3 eco){
         }
         batch.visible=allCoarse;
         if(allCoarse) for(const tile of tiles) tile.coarse.visible=false;
+        if(main&&multi){
+          if(allCoarse)select(farList,batch);
+          else for(const {fine,coarse} of tiles){
+            if(fine.visible)select(fineList,fine);
+            else if(coarse.visible)select(farList,coarse);
+          }
+        }
       }
     };
     return detailedTiles;
   }
 
-  // This terrain always has a tightly packed, indexed position buffer.
-  // Accumulate area-weighted faces in the order used by Three, then pack once.
+  // Keep Three's face order and round only after summation.
   function terrainNormals(p,ix) {
     const sum=new Float32Array(p.length);
     for(let i=0;i<ix.length;i+=3) {
@@ -673,7 +703,7 @@ vec3 ecFloor(vec2 p,vec3 eco){
     if (!positions) return null;
     if (api.mesh) return api.mesh;
     base=G.BASE; campusHeight=G.campusHeight;
-    // Saved ridge destinations are selected from the original campus elevation grid.
+    // Saved destinations use the original elevation grid.
     if(originalCampusHeights) api.checkpointHeight=(x,z)=>campusHeight(x,z,originalCampusHeights);
     const [w,n,e,s]=G.D.bounds, imageRadius=8320;
     const geometry=new T.BufferGeometry(), uv=new T.Uint16BufferAttribute(positions.length/3*2,2,true);
@@ -690,8 +720,7 @@ vec3 ecFloor(vec2 p,vec3 eco){
     ecology.uniforms.gwEcoMap.value.set(bounds[0],bounds[3],1/(bounds[2]-bounds[0]),1/(bounds[3]-bounds[1]));
     ecology.setSeason("spring");loadEcology(G);
     material=surfaceMaterial(G);
-    // This single physics target retains the full surface when camera LOD changes.
-    // Frustum culling and draw calls belong to its independently bounded children.
+    // One full-resolution picking target for every camera.
     api.mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({visible:false}));
     api.mesh.position.y=-base;
     api.mesh.matrixAutoUpdate=false;api.mesh.updateMatrix();
@@ -703,13 +732,13 @@ vec3 ecFloor(vec2 p,vec3 eco){
       for(const mesh of detailedTiles) {
         const first=hits.length;
         T.Mesh.prototype.raycast.call(mesh,raycaster,hits);
-        // Public hits historically used face indices local to each detailed tile.
+        // Preserve tile-local face indices.
         for(let i=first;i<hits.length;i++) hits[i].faceIndex-=mesh.geometry.drawRange.start/3;
       }
       for(let i=start;i<hits.length;i++) hits[i].object=api.mesh;
     };
     G.scene.add(api.mesh);
-    // In normal play forest.js shares one regional mosaic across the two meshes.
+    // Forest normally supplies the shared mosaic.
     if (!window.Forest || window.Forest.off) new T.TextureLoader().load("terrain/gwanak-sentinel.jpg",texture=>{
       texture.colorSpace=T.SRGBColorSpace; setMosaic(texture);
     });
