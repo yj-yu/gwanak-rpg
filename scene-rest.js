@@ -44,7 +44,21 @@ function idle(o){// 아래까지 모두 묶음이 대신 그리는 고정 메시
   if(o.isLight||o.isCamera||o.isSkinnedMesh)return false;if((o.isMesh||o.isLine||o.isPoints||o.isSprite)&&o.layers.__veiled!==true)return false;
   const c=o.children;if(c.length>6||!c.length&&!o.isMesh)return false;for(let i=0;i<c.length;i++)if(c[i].visible===false||!idle(c[i]))return false;return true;}
 // 셋으로 나눈다: 그릴 것(short), 숨은 것(hid: 다시 켜지면 그 프레임에 바로 다시 나눈다), 묶음이 대신 그리는 것(left)
-function shorten(s){const f=s.children,a=[],b=[],h=[];for(let i=0;i<f.length;i++){const o=f[i];if(o.isLight||o.isCamera)a.push(o);else if(o.visible===false)h.push(o);else if(idle(o)){o.__sleepAt=API.frame;b.push(o);}else a.push(o);}s.__short=a;s.__left=b;s.__hid=h;s.__at=API.frame;s.__n=f.length;s.__last=f[f.length-1];API.left=b.length;API.kept=a.length;API.hidden=h.length;}
+function shorten(s){
+  // Overwrite existing slots before trimming. Drop removed objects even when a list empties.
+  const f=s.children,a=s.__short||[],b=s.__left||[],h=s.__hid||[];
+  let keep=0,left=0,hide=0;
+  for(let i=0;i<f.length;i++){
+    const o=f[i];
+    if(o.isLight||o.isCamera)a[keep++]=o;
+    else if(o.visible===false)h[hide++]=o;
+    else if(idle(o)){o.__sleepAt=API.frame;b[left++]=o;}
+    else a[keep++]=o;
+  }
+  a.length=keep;b.length=left;h.length=hide;
+  s.__short=a;s.__left=b;s.__hid=h;s.__at=API.frame;s.__n=f.length;s.__last=f[f.length-1];
+  API.left=left;API.kept=keep;API.hidden=hide;
+}
 class Renderer extends B{constructor(p){super(p);const inner=this.render;this.render=function(s,c){
   // A scheduled pass can run after the device stops but before the loss event.
   if(this.getContext().isContextLost()||window.__gwCtxLost&&this.domElement.id==="c")return;
