@@ -245,7 +245,7 @@ function putTable(r,t,used,diff){
   const gl=r.getContext(),A=t.image.data,H=Math.min(t.image.height,Math.ceil(used/TW));r.state.activeTexture(gl.TEXTURE0);r.state.bindTexture(gl.TEXTURE_2D,w);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,Math.min(used,TW),H,gl.RED_INTEGER,gl.UNSIGNED_INT,A,0);}
-const table=()=>{const t=new T.DataTexture(new Uint32Array(TW*4),TW,4,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;return t;};
+const table=n=>{const t=new T.DataTexture(new Uint32Array(n),TW,n/TW,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;return t;};
 // kit-roof 도 높이를 바꾼 뒤 push 한다. 같은 줄을 여러 번 고쳐도 한 번만 기억한다.
 class ChangedRows{
   constructor(height){this.rows=new Uint8Array(height);this.length=0;this.lo=0;this.hi=0;}
@@ -304,7 +304,10 @@ class Family{
     this.n=0;this.cap=0;this.free=[];this.cells=new Map();this.stamp=1;this.uI={value:null};this.uA={value:null};this.atlas=!!D.J.atlas;
     this.main=this.pass();this.shade=this.pass();this.uO=this.main.u;this.uOs=this.shade.u;this.grow(256);
   }
-  pass(){return {u:{value:table()},draws:0,tris:0,inst:0,stamp:-1,pos:new T.Vector3(1e9,0,0),dir:new T.Vector3(),fov:0,frame:-1,size:TW*4};}
+  pass(){
+    const size=this.stage.world?TW*2:TW;
+    return {u:{value:table(size)},draws:0,tris:0,inst:0,stamp:-1,pos:new T.Vector3(1e9,0,0),dir:new T.Vector3(),fov:0,frame:-1,size};
+  }
   // 품질 단계에 맞는 재질 한 벌: [불투명, 그림자, 비치는 유리]
   materials(){
     const low=this.low=this.stage.low(),g={transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true};
@@ -501,7 +504,7 @@ class Family{
       }
     }
     // 묶음 수는 보이는 자리 수와 부품 단계 수를 넘지 않는다. 그만큼만 시작 번호로 남긴다.
-    const head=Math.min(n,slots),tot=head+n;if(tot>o.size){let s=o.size;while(s<tot)s*=2;o.size=s;o.u.value.dispose();const t=o.u.value=new T.DataTexture(new Uint32Array(s),TW,s/TW,T.RedIntegerFormat,T.UnsignedIntType);t.needsUpdate=true;}
+    const head=Math.min(n,slots),tot=head+n;if(tot>o.size){let s=o.size;while(s<tot)s*=2;o.size=s;o.u.value.dispose();o.u.value=table(s);}
     // A camera move can leave the same ids at the same offsets. Compare
     // the words the shader reads while writing them, including draw bases.
     const A=o.u.value.image.data;let at=head,d=0,tris=0,diff=0;const pos=this._pos&&this._pos.length===slots?this._pos:(this._pos=new Uint32Array(slots));

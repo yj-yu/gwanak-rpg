@@ -25,6 +25,27 @@ async function test(shift){
     async()=>({ok:true,arrayBuffer:async()=>roof.buffer.slice(roof.byteOffset,roof.byteOffset+roof.byteLength)}));
   const f=await world.Kit.load("roof-more");
   camera.updateMatrixWorld();
+  for(const o of [f.main,f.shade])assert.equal(o.u.value.image.height,2,"initial outdoor draw table");
+  const stage=world.Kit.stage(renderer,new T.Scene(),{low:true}),room=await stage.load(f.name);
+  const propsInRoom=stage.batch(f.name),part=room.parts[0].id;
+  for(const o of [room.main,room.shade]){
+    assert.equal(o.u.value.image.width,width);
+    assert.equal(o.u.value.image.height,1,"a small room only needs one row");
+  }
+  for(let i=0;i<=width;i++)propsInRoom.put(part,0,0,-8,{far:100});
+  for(const o of [room.main,room.shade]){
+    const before=o.u.value;
+    let disposed=0;
+    before.addEventListener("dispose",()=>disposed++);
+    room.list(renderer,camera,o,o===room.shade);
+    assert.equal(disposed,1);
+    const t=o.u.value,words=resident(t);
+    assert.equal(o.inst,width+1);
+    assert.equal(t.image.height,2);
+    assert.equal(o.size,words.length);
+    assert.deepEqual([...words.subarray(words[0],words[0]+o.inst)],Array.from({length:width+1},(_,i)=>i));
+  }
+  stage.dispose();
   const b=world.Kit.batch(f.name);
   const count=width*5+7;
   for(let i=0;i<count;i++)b.put(f.parts[i%f.parts.length].id,0,0,-8,{far:100});
