@@ -10,7 +10,8 @@
 "use strict";
 const P=window.TexPack={kind:null,packed:new WeakMap(),jobs:[],stats:{n:0,from:0,to:0,ms:0,err:null}};
 let gl=null,prog=null,U=null,vao=null,fb=null,rt=null,lut=null,view=null,VU=null,dummy=null,samp=null;
-const RW=1024,RH=256;
+const RH=256;
+let rtWidth=0,rtHeight=0;
 const VS=`#version 300 es
 void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}`;
 const HEAD=kind=>`#version 300 es
@@ -102,7 +103,7 @@ P.start=g=>{
 // 셰이더가 뒤에서 다 만들어졌는지
 P.ready=()=>{if(!prog)return false;if(U)return true;const e=gl.getExtension("KHR_parallel_shader_compile");if(e&&!gl.getProgramParameter(prog,e.COMPLETION_STATUS_KHR))return false;
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){P.stats.err="link "+gl.getProgramInfoLog(prog);P.kind=null;prog=null;return false;}
-  U=uni(prog);vao=gl.createVertexArray();fb=gl.createFramebuffer();canvasRT();
+  U=uni(prog);vao=gl.createVertexArray();
   unpackPlain();lut=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,lut);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32UI,256,1);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,1,gl.RGBA_INTEGER,gl.UNSIGNED_INT,table());gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
   samp=[gl.LINEAR,gl.LINEAR_MIPMAP_NEAREST].map(f=>{const s=gl.createSampler();gl.samplerParameteri(s,gl.TEXTURE_MIN_FILTER,f);gl.samplerParameteri(s,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.samplerParameteri(s,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.samplerParameteri(s,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return s;});
   return true;};
@@ -125,10 +126,27 @@ P.step=(budget,cancelled)=>{
     if(!J.fence){if(budget<=0)break;const was=J.l*1e6+J.k*1e4+J.y;budget=draw(J,budget);did=true;if(!J.fence&&budget>0&&was===J.l*1e6+J.k*1e4+J.y)break;continue;}
     const t0=performance.now();if(gl.getSyncParameter(J.fence,gl.SYNC_STATUS)!==gl.SIGNALED)continue;gl.deleteSync(J.fence);J.fence=null;swap(J);P.jobs.splice(i--,1);P.stats.ms+=performance.now()-t0;J.done(J.bytes);did=true;}
   return did;};
-/* 압축 결과를 받는 판(4MB). 한동안 할 일이 없으면 돌려주고, 다시 필요하면 만든다 */
-function canvasRT(){rt=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,rt);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32UI,RW,RH);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);}
-let used=0;setInterval(()=>{if(rt&&gl&&!P.jobs.length&&performance.now()-used>6000&&!gl.isContextLost()){gl.deleteTexture(rt);rt=null;}},3000);
-function draw(J,budget){const t0=performance.now();used=t0;if(!rt)canvasRT();
+// Each RGBA32UI pixel holds one 4 x 4 block. On phones start at
+// 512 x 512 source pixels and keep the largest job until the idle trim.
+function releaseRT(){
+  gl.deleteFramebuffer(fb);gl.deleteTexture(rt);
+  fb=rt=null;
+}
+function canvasRT(J){
+  const w=J.W/4,h=Math.min(RH,J.H/4);
+  if(rt&&rtWidth>=w&&rtHeight>=h)return;
+  if(rt)releaseRT();
+  else{rtWidth=window.__lean?128:1024;rtHeight=window.__lean?128:RH;}
+  while(rtWidth<w)rtWidth*=2;
+  if(rtHeight<h)rtHeight=RH;
+  fb=gl.createFramebuffer();rt=gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,rt);
+  gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32UI,rtWidth,rtHeight);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+}
+let used=0;setInterval(()=>{if(rt&&gl&&!P.jobs.length&&performance.now()-used>6000&&!gl.isContextLost())releaseRT();},3000);
+function draw(J,budget){const t0=performance.now();used=t0;canvasRT(J);
 
   if(!J.pbo)begin(J);
   gl.useProgram(prog);plain();gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,lut);gl.bindSampler(2,null);const u=J.arr?1:0;spare(u);gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(J.target,J.tex);gl.bindSampler(u,samp[J.levels>1?1:0]);
