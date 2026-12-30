@@ -1760,7 +1760,8 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     const sp = ins.sp, d = sp.d, mid = midOf(sp);
     let F = ins.ft;
     if (!F) {
-      const rt = reuse?.() || new THREE.WebGLRenderTarget(256, 384, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+      // The face atlas draws one mesh with depthTest and depthWrite off.
+      const rt = reuse?.() || new THREE.WebGLRenderTarget(256, 384, { depthBuffer: false, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
       F = ins.ft = { rt, blink: {value:1}, gaze: {value:new Float32Array(2)}, speech: {value:new Float32Array(3)}, sc: new THREE.Scene(), px: new THREE.Mesh(fm.geometry, ftMat), cam: new THREE.OrthographicCamera(-1.1 * d, 1.1 * d, .85 * d, -1.25 * d, 0, 8 * d), mats: new Map() };
       F.sc.add(F.px); F.cam.position.copy(mid).addScaledVector(sp.f, 4 * d); F.cam.up.copy(sp.u); F.cam.lookAt(mid); F.cam.updateMatrixWorld(); F.cam.updateProjectionMatrix();
       F.pv = M4().multiplyMatrices(F.cam.projectionMatrix, F.cam.matrixWorldInverse);
