@@ -127,3 +127,27 @@ for(const kind of ["broad","willow"])for(const how of ["hide","move","detach"]){
   assert.equal(I.srcs.size,0);assert.equal(I.claims.size,0);assert.equal(trees.count(),0);
 }
 console.log("PASS surviving crown after hiding, moving or detaching an overlapping source");
+{
+  // Roads may repack its visible cells and apply the spring tint on separate
+  // ticks. A colour-only marker must still reach the tree at the same address.
+  const {trees,R,make,settle}=setup();
+  const row=make(undefined,-61,11,false,"broad","roads-tree");
+  const c=row.instanceColor=new T.InstancedBufferAttribute(new Float32Array(33).fill(1),3);
+  settle();
+  const species=()=>Array.from({length:row.count},(_,i)=>trees.species[(R.a[i*12+3]>>6)&15]);
+  const before=species(),i=before.findIndex(s=>s!=="cherry");
+  assert(i>=0);
+  const pos=R.x.slice(0,row.count),matrix=row.instanceMatrix.version;
+  c.setXYZ(i,2,1,1);c.needsUpdate=true;settle();
+  before[i]="cherry";
+  assert.deepEqual(species(),before,"a colour-only cherry marker was skipped");
+  assert.equal(row.instanceMatrix.version,matrix);
+  assert.deepEqual(R.x.slice(0,row.count),pos);
+  R.dirty=false;
+  c.needsUpdate=true;settle();
+  assert(!R.dirty,"an unchanged row was rewritten");
+  c.setXYZ(i,1,1,1);c.needsUpdate=true;settle();
+  assert.deepEqual(species(),before);
+  assert.equal(trees.count(),row.count);
+}
+console.log("PASS late cherry markers without moving street trees");

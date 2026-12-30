@@ -646,14 +646,18 @@ function unclaim(q){
 }
 function* update(q){
   if(q.retired)return;
-  const o=q.o,a=o.instanceMatrix.array,cap=o.instanceMatrix.count,vis=q.vis;q.mv=o.instanceMatrix.version;q.cv=o.instanceColor?.version;q.n=o.count;
+  const o=q.o,a=o.instanceMatrix.array,cap=o.instanceMatrix.count,vis=q.vis;
+  const tint=q.d.street&&q.cv!==o.instanceColor?.version?o.instanceColor?.array:null;
+  q.mv=o.instanceMatrix.version;q.cv=o.instanceColor?.version;q.n=o.count;
   if(q.d.drop)return;if(q.cap!==cap){if(q.at>=0)release(q.at,q.cap);q.at=block(cap);q.cap=cap;q.old=new Float32Array(cap*16);q.up=new Uint8Array(cap);}
   o.updateWorldMatrix(true,false);const W=o.matrixWorld,e=_w.elements,d=q.d,G=window.__g,plain=W.equals(I4),count=d.crown&&!o.count&&bareOf(sea)?cap:o.count;let k=0;// 겨울에 수관만 치우던 모듈: 맨가지로 세운다
   const freed=d.crown&&unclaim(q);
   if(d.crown){q.claims??=[];q.trunks??=(o.parent?.children||[]).filter(t=>t.isInstancedMesh&&t!==o&&t.geometry.type==="CylinderGeometry"&&!/lamp|pole|post|jet|delin/.test(t.name));}
   for(let i=0;i<cap;i++){
     const j=i*16,row=q.at+i;if(!vis||i>=count||(a[j]===0&&a[j+5]===0)||CUT&&Survey.cut("tree",a[j+12],a[j+14])){if(q.up[i]){hide(row);q.up[i]=0;}continue;}
-    if(q.up[i]&&q.sea===sea&&!d.crown){let same=true;for(let m=0;m<16;m++)if(q.old[j+m]!==a[j+m]){same=false;break;}if(same)continue;}
+    if(q.up[i]&&q.sea===sea&&!d.crown){let same=true;for(let m=0;m<16;m++)if(q.old[j+m]!==a[j+m]){same=false;break;}
+      // Roads can mark the north walk's cherry trees after placing the row.
+      if(same&&!(tint&&tint[i*3]>1.5&&((ROWS.a[row*F+3]>>6)&15)!==ID.cherry))continue;}
     for(let m=0;m<16;m++){q.old[j+m]=a[j+m];e[m]=a[j+m];}if(!plain)_w.premultiply(W);
     const sx=Math.hypot(e[0],e[1],e[2]),sy=Math.hypot(e[4],e[5],e[6]),sz=Math.hypot(e[8],e[9],e[10]),x=e[12],z=e[14];let y=e[13],h=sy*d.h,w=(sx+sz)*.5*d.w;
     if(d.crown){
