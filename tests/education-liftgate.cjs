@@ -20,6 +20,17 @@ const probes=[],clear=(x,z)=>{probes.push([x,z]);return true;};
 const p=choose(source,normal,clear,()=>old);
 assert.notDeepEqual(p,old,"the arm must leave the elevated 12 plaza");
 assert.equal(probes.length,2);
+// The normal game builds ZoneAssets before the detailed OSM sites. The
+// azalea bed can reject a verge that looks clear on the road map alone.
+const first=osm.indexOf("function siteIndex()"),last=osm.indexOf("const KEEP=",first);
+assert(first>0&&last>first);
+const spots=Function("ZoneAssets",`
+  const A=null,window={ZoneAssets};
+  ${osm.slice(first,last)}
+  return SPOTS;`)({spots:{azalea:[[314.7,294.1]]}});
+const clearOfBed=(a,b,r)=>!spots.near(a,b,r);
+assert(!clearOfBed(316.41,292.85,.35),"old candidate is inside the planting buffer");
+assert.deepEqual(choose(source,normal,clearOfBed,()=>old),p,"reserve both bases with azaleas present");
 for(const occupied of probes){
   const free=(x,z)=>Math.hypot(x-occupied[0],z-occupied[1])>.25;
   assert.equal(choose(source,normal,free,()=>old),old);

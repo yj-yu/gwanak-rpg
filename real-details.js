@@ -401,9 +401,9 @@ for(const [ty,ox,oz,id,e] of OSM){yield;if(mappedShelters.has(id)){skip(ty,"전�
   if(d.indoor&&bAt(ox,oz,0)){skip(ty,"실내");continue;}
   if(ty==="manhole"&&onRoad(ox,oz)){skip(ty,"차도(roads 데칼)");continue;}/*i18n-skip*/
   const o=Object.assign({max:d.max==null?3.5:d.max},d.o||{});
-  // 12동 쪽은 진입 차로보다 3m 높은 광장이다. 맞은편에서 차단기와 정산기 자리를 함께 본다.
-  const entry=id==="n1789861867"&&R?.roadAt&&free(316.41,292.85,d.r,o)&&free(315.625,291.809,.4,o);
-  const p=entry?[316.41,292.85]:near(ox,oz,d.r||.5,o);if(!p){skip(ty,"빈자리 없음");continue;}/*i18n-skip*/
+  // 12동 쪽은 진입 차로보다 3m 높은 광장이다. 맞은편 철쭉을 피해 차단기와 정산기 자리를 함께 본다.
+  const entry=id==="n1789861867"&&R?.roadAt&&free(315.925,292.092,d.r,o)&&free(315.14,291.051,.4,o);
+  const p=entry?[315.925,292.092]:near(ox,oz,d.r||.5,o);if(!p){skip(ty,"빈자리 없음");continue;}/*i18n-skip*/
   const ry=d.face==="road"?roadFace(ox,oz):d.face==="path"?facePath(p[0],p[1]):rnd()*6.283;
   try{d.make(p[0],p[1],ry,e,id);}catch(err){skip(ty,"오류");console.warn("REALDETAILS make",ty,err);continue;}/*i18n-skip*/
   if(ty!=="tree")use(p[0],p[1],d.r||.5);mySpot(ty,p[0],p[1]);cnt("osm:"+ty);item(ty,d.n,p[0],p[1],"OSM "+id);}
