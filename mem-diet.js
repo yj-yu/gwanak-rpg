@@ -872,11 +872,11 @@ function lookA(a,age,rough){
   const o=a.isInterleavedBufferAttribute?a.data:a;
   // Reading a packed array wakes it. Inspect the backing store only once.
   if(slim.has(o))return;
-  const count=o.__mr!==round,dynamic=o.usage!==T.StaticDrawUsage&&o.usage!==undefined;
-  if(dynamic&&!count)return;
+  const count=o.__mr!==round,pinned=o.cpuResident||o.usage!==T.StaticDrawUsage&&o.usage!==undefined;
+  if(pinned&&!count)return;
   const v=o.array;
   if(count&&v){o.__mr=round;arrB+=v.byteLength||0;if(LEAN)arrB+=zOf.get(v)?.bytes||0;}
-  if(dynamic||!v||!v.buffer||v.byteLength<SMALL||pend.has(o))return;
+  if(pinned||!v||!v.buffer||v.byteLength<SMALL||pend.has(o))return;
   let q=seenA.get(o);if(!q){seenA.set(o,{v:o.version,at:now(),n:0});return;}if(q.v!==o.version){q.v=o.version;q.at=now();q.n++;return;}
   if(now()-q.at<age||q.n>3||(q.hot||0)>3)return;
   const buf=uploaded(v);

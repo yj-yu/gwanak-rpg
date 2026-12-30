@@ -35,8 +35,11 @@ class GL{
   assert.equal(n,1,"one array read for measurement and eligibility");
   assert.equal(check.checks(),2,"one packed check per visit");
   check.scan(a);assert.equal(check.bytes(),v.byteLength+123);
+  const pinned={array:new Float32Array(84),cpuResident:true,usage:35044};
+  check.scan(pinned);check.scan(pinned);
+  assert.equal(check.bytes(),v.byteLength+123+pinned.array.byteLength,"count retained memory once");
   check.step();a.usage=35048;check.scan(b);
-  assert.equal(check.bytes(),(v.byteLength+123)*2);
+  assert.equal(check.bytes(),(v.byteLength+123)*2+pinned.array.byteLength);
   const before=n;check.scan(a);check.scan({isGLBufferAttribute:true,get array(){throw Error("GL only");}});
   assert.equal(n,before,"no repeated dynamic access");
 }
@@ -58,6 +61,16 @@ function upload(a){
   gl.bound={};gl.bufferData(0x8892,a.array,35044);return gl.bound;
 }
 function item(){return {array:new Float32Array(3072),version:0,usage:35044};}
+// The CPU height query already holds these source arrays, so a second
+// recovery copy can never replace them. Try both an unseen and a live buffer.
+for(const resident of [false,true]){
+  const a=item();a.cpuResident=true;
+  if(resident)upload(a);
+  run.scan(a);run.later();
+  run.scan(a,false);
+  assert(!run.foldQ.has(a),"do not compress a permanent CPU copy");
+  assert.equal(run.release(),undefined,"do not store a permanent CPU copy");
+}
 const live=item(),removed=item(),far=item(),gone=item();
 const b=upload(live),deleted=upload(removed);
 upload(gone);

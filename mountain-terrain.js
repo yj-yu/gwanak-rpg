@@ -560,7 +560,7 @@ vec3 ecFloor(vec2 p,vec3 eco){
     material.map=texture; material.color.set(0xffffff); material.needsUpdate=true;
   }
 
-  // Merge four coarse ranges only when all four pass their own visibility tests.
+  // Merge four visible coarse ranges.
   function mountTiles(ground,geometry,nearDistance) {
     const coarseIndex=new T.BufferAttribute(coarseIndices,1), chunks=[], detailedTiles=[];
     const surface=new T.LOD(), frustum=new T.Frustum(), projection=new T.Matrix4();
@@ -716,17 +716,19 @@ vec3 ecFloor(vec2 p,vec3 eco){
     geometry.setAttribute("position",new T.BufferAttribute(positions,3));
     geometry.setAttribute("uv",uv);
     geometry.setIndex(new T.BufferAttribute(indices,1));
+    geometry.attributes.position.cpuResident=geometry.index.cpuResident=true;
     geometry.setAttribute("normal",terrainNormals(positions,indices));
     ecology.uniforms.gwEcoMap.value.set(bounds[0],bounds[3],1/(bounds[2]-bounds[0]),1/(bounds[3]-bounds[1]));
     ecology.setSeason("spring");loadEcology(G);
     material=surfaceMaterial(G);
-    // One full-resolution picking target for every camera.
+    // One picking surface. Height queries keep the fine arrays live.
     api.mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({visible:false}));
     api.mesh.position.y=-base;
     api.mesh.matrixAutoUpdate=false;api.mesh.updateMatrix();
     api.mesh.name="gwanak-mountain-ground";
     const nearDistance=matchMedia("(max-width: 760px)").matches?420:620;
     const detailedTiles=mountTiles(api.mesh,geometry,nearDistance);
+    coarseIndices=tileSizes=null;
     api.mesh.raycast=(raycaster,hits)=>{
       const start=hits.length;
       for(const mesh of detailedTiles) {

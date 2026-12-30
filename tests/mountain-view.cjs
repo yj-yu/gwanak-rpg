@@ -35,6 +35,14 @@ Function("window","location","matchMedia","Image","fetch","console",source)(
   const root=terrain.mount(game),lod=root.children[0];
   scene.updateMatrixWorld(true);
   assert(lod.userData.dynamic,"deferred static visibility would skip newly visible slopes");
+  // Height and path queries own the fine arrays for the lifetime of the world.
+  // Only the distant index and shading data can release their CPU copies.
+  const fine=root.geometry,coarse=lod.children.find(o=>!o.receiveShadow).geometry;
+  assert.equal(fine.attributes.position.cpuResident,true);
+  assert.equal(fine.index.cpuResident,true);
+  assert.equal(coarse.attributes.position,fine.attributes.position);
+  for(const attr of [coarse.index,fine.attributes.normal,fine.attributes.uv])assert(!attr.cpuResident);
+  assert.equal(terrain.mount(game),root);
   const probe=camera.clone(),ray=new T.Raycaster(new T.Vector3(1100,1600,1470),new T.Vector3(0,-1,0));
   const pick=()=>ray.intersectObject(root,false).map(h=>[h.faceIndex,h.point.y,h.object===root]);
   const before=pick();assert(before.length&&before[0][2]);
