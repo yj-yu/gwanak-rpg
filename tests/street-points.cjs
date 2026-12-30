@@ -53,6 +53,22 @@ for(const size of [2,8,16]){
     }
 }
 
+// Sample the real display path. Exactly three samples are insufficient.
+// A turn must carry the distance to the next point into the new segment.
+const walkSource=take("  let walks=null;","  function* paths(){");
+{
+  const way={t:"footway",p:[[0,0],[6,0]]};
+  const D={r:[way,{...way,displayPath:[[0,0],[3,0],[3,5]]},{...way,tu:true,displayPath:[[0,0],[40,0]]}]};
+  const load=Function("window","D",walkSource+"return loadWalks;")({},D);
+  const it=load();
+  for(const _ of D.r)assert.equal(it.next().done,false);
+  const {value:routes,done}=it.next();
+  assert(done);assert.equal(routes.length,1);
+  assert.deepEqual(routes[0].P,[0,0,1,0, 2,0,1,0, 3,1,0,1, 3,3,0,1]);
+  assert.equal(routes[0].w,2.4);
+  assert.equal(load().next().value,routes,"reuse the same path for lighting");
+}
+
 // The route passes an existing zone light at x=6 and a street light at 60.
 // Folded matrices are available via a read-only view, including negative x.
 function walk(useView,park){
@@ -66,12 +82,13 @@ function walk(useView,park){
     const G={scene:{getObjectByName:()=>za}},S={lamps:[{x:60,z:0}]},D={a:park?[{n:"버들골",p:park}]:[]};
     const R={isRoad:()=>false,isCrosswalk:()=>false},plaza=()=>false,inCampus=()=>true,free=()=>true;
     const yawOf=Math.atan2,H=()=>0,stand=(id,x,y)=>visit([id,x,y]);
-    function* loadWalks(){return [{P:Array.from({length:65},(_,i)=>[i*2,0,1,0]),w:2}];}
+    D.r=[{t:"footway",p:[[0,0],[130,0]]}];
+    ${walkSource}
     ${take("const pip=","const near=")}
     ${near}
     ${take("  function* paths(){","  /* ── 9.")}
     for(const _ of paths()){}
-  `)({MemDiet:mem},{instanceMatrix:M,count:220},p=>places.push(p),park);
+  `)({MemDiet:mem,CampusWalkways:{width:()=>2}},{instanceMatrix:M,count:220},p=>places.push(p),park);
   return {reads,views,places};
 }
 const plain=walk(false),folded=walk(true);

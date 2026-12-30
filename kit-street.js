@@ -325,7 +325,12 @@ function* build(G,R){
     // 비상벨: 인도와 보행로를 따라 230m 간격
     const bell=(x,z,fx,fz)=>{if(near(bells,x,z,230)||near(cams,x,z,28)||plaza(x,z)||!free(x,z,.34,{path:true}))return false;bells.push([x,z]);stand("sos-pole",x,z,yawOf(fx,fz),.35);return true;};
     for(const r of RUNS){const P=r.pts;if(!P||P.length<2)continue;for(let s=P[0].s+14;s<P[P.length-1].s-6;s+=26){yield;const q=onRun(P,s);if(!inCampus(q.x,q.z)||nearCW(q.x,q.z,6))continue;const [x,z]=side(q,q.h+q.ws+.35);bell(x,z,-q.ux,-q.uz);}}
-    for(const w of yield* loadWalks()){for(let i=0;i<w.P.length;i+=3){yield;const q=w.P[i];if(inCampus(q[0],q[1]))bell(q[0]-q[3]*(w.w/2+.4),q[1]+q[2]*(w.w/2+.4),q[3],-q[2]);}}
+    for(const {P,w} of yield* loadWalks()){
+      for(let i=0;i<P.length;i+=12){yield;
+        const x=P[i],z=P[i+1],tx=P[i+2],tz=P[i+3];
+        if(inCampus(x,z))bell(x-tz*(w/2+.4),z+tx*(w/2+.4),tz,-tx);
+      }
+    }
     // 소화전: 인도 연석 쪽, 이미 있는 것에서 120m 넘게
     for(const r of RUNS){const P=r.pts;if(!P||P.length<2)continue;for(let s=P[0].s+11;s<P[P.length-1].s-6;s+=17){yield;const q=onRun(P,s);if(!inCampus(q.x,q.z)||near(hyd,q.x,q.z,120)||nearCW(q.x,q.z,6))continue;
       const [x,z]=side(q,q.h+.55);if(!free(x,z,.3,{path:true}))continue;hyd.push([x,z]);stand("hydrant",x,z,yawOf(-q.ux,-q.uz),.25);flushNear(x,z,q);}}
@@ -437,8 +442,8 @@ function* build(G,R){
   /* ── 8. 보행로: 정원등, 볼라드등, 광장 볼라드 ── */
   // 보행로를 2m 마다 찍은 점 [x, z, 진행 방향]. 인도, 계단, 흙길은 뺀다
   let walks=null;function* loadWalks(){if(walks)return walks;const out=[];for(let i=0;i<D.r.length;i++){yield;const r=D.r[i];if(!/^(footway|pedestrian)$/.test(r.t)||r.tu||!(r.p?.length>1)||window.CampusRoadSurvey?.ways[i]?.footway==="sidewalk"||window.CampusWalkways?.isDirtTrail?.(r,i))continue;
-    const p=r.displayPath||r.p,P=[];let left=0;for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)continue;const tx=(b[0]-a[0])/l,tz=(b[1]-a[1])/l;let t=left;for(;t<l;t+=2)P.push([a[0]+tx*t,a[1]+tz*t,tx,tz]);left=t-l;}
-    if(P.length>3)out.push({P,w:window.CampusWalkways?.width(r,i)||2.4,t:r.t});}return walks=out;}
+    const p=r.displayPath||r.p,P=[];let left=0;for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)continue;const tx=(b[0]-a[0])/l,tz=(b[1]-a[1])/l;let t=left;for(;t<l;t+=2)P.push(a[0]+tx*t,a[1]+tz*t,tx,tz);left=t-l;}
+    if(P.length>=16)out.push({P,w:window.CampusWalkways?.width(r,i)||2.4});}return walks=out;}
   function* paths(){
     const L=streetPoints(16),za=G.scene.getObjectByName("za-glow");
     for(const l of S?.lamps||[])L.add(l.x,l.z);
@@ -453,8 +458,12 @@ function* build(G,R){
       x0=Math.min(x0,x-14);z0=Math.min(z0,z-14);x1=Math.max(x1,x+14);z1=Math.max(z1,z+14);
     }
     const gate=[];
-    for(const w of yield* loadWalks()){let last=1e9,k=H(...w.P[0],2)<.5?1:-1,was=null;const phase=6+H(...w.P[0],3)*8;
-      for(let i=0;i<w.P.length;i++){yield;const [x,z,tx,tz]=w.P[i];if(!inCampus(x,z))continue;const off=w.w/2+.42;
+    for(const w of yield* loadWalks()){
+      // H takes three arguments. The original spread seeded both values with tx.
+      const P=w.P,seed=H(P[0],P[1],P[2]),phase=6+seed*8;
+      let last=1e9,k=seed<.5?1:-1,was=null;
+      for(let j=0;j<P.length;j+=4){yield;
+        const i=j/4,x=P[j],z=P[j+1],tx=P[j+2],tz=P[j+3];if(!inCampus(x,z))continue;const off=w.w/2+.42;
         // 버들골 길가는 낮은 볼라드등(학교 사진 기록), 그 밖은 정원등 26m
         const green=park&&x>=x0&&x<=x1&&z>=z0&&z<=z1&&(pip(x,z,park)||park.some(q=>Math.hypot(q[0]-x,q[1]-z)<14)),gap=green?9:26;
         if((i*2-phase+1e4)%2<2&&i*2>=phase&&(last>1e8||i*2-last>=gap)){const qx=x-tz*k*off,qz=z+tx*k*off;
@@ -706,6 +715,8 @@ function* build(G,R){
   API.flush=0;
   const steps=[["decals",decals],["oldProps",oldProps],["realItems",realItems],["covers",covers],["utilities",utilities],["bends",bends],["parking",parking],["sites",sites],["signs",signs],["entrances",entrances],["paths",paths],["banners",banners]];
   for(const [name,fn] of steps){yield;ST.at=name;try{yield* fn();}catch(e){ST["error:"+name]=String(e);console.warn("[KIT-STREET] "+name,e);}}
+  // The delayed tactile pass still needs crossings and sidewalks, not these indices.
+  walks=null;OTH.clear();BOX.clear();RG?.clear();
   ST.at="settle";try{yield* settle(FLUSH.splice(0));}catch(e){ST["error:settle"]=String(e);console.warn("[KIT-STREET] settle",e);}
   API.ready=true;
   // 점자블록은 보행 포장이 깔린 뒤에
