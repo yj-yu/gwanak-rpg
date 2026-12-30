@@ -55,13 +55,13 @@
       return [-1,0,1].map(sign => {
         const ripple=1+.035*Math.sin(x*2.7+z*1.4+sign);
         const px=x+sign*half*nx*ripple,pz=z+sign*half*nz*ripple;
-        return [px,roads.groundHeight(px,pz)+.035,pz,sign*half/3.2,travel/3.2,sign];
+        return [px,roads.groundHeight(px,pz)+.035,pz,sign*half/3.2,travel/3.2];
       });
     }
     function appendRow(batch,row) {
-      const index=batch.verge.length;
-      for(const [x,y,z,u,v,edge] of row){
-        batch.pos.push(x,y,z);batch.uv.push(u,v);batch.verge.push(edge);
+      const index=batch.pos.length/3;
+      for(const [x,y,z,u,v] of row){
+        batch.pos.push(x,y,z);batch.uv.push(u,v);
       }
       return index;
     }
@@ -73,7 +73,7 @@
       const tileX=Math.floor(x/175),tileZ=Math.floor(z/175);
       const key=Math.floor(tileX/3)+","+Math.floor(tileZ/3);
       let batch=chunks.get(key);
-      if(!batch){batch={pos:[],uv:[],verge:[],indices:[]};chunks.set(key,batch);}
+      if(!batch){batch={pos:[],uv:[],indices:[]};chunks.set(key,batch);}
       const a=batch.last===prev&&batch.tileX===tileX&&batch.tileZ===tileZ?batch.lastIndex:appendRow(batch,prev);
       const b=appendRow(batch,next);batch.last=next;batch.lastIndex=b;
       batch.tileX=tileX;batch.tileZ=tileZ;
@@ -212,14 +212,17 @@
       }
     }
     const group=new T.Group();group.name="campus-unpaved-trails";
-    for(const batch of chunks.values()){
+    for(const [key,batch] of chunks){
+      // Each strip has one owner. The fitter can extend these arrays at DEM cuts.
+      chunks.delete(key);
       const geo=yield* roads.fitTrailGeometrySteps(function*(out){
-        for(let k=0;k<batch.verge.length;k++){
+        out.p=batch.pos;out.u=batch.uv;out.i=batch.indices;
+        // section always emits left, centre and right, in that order.
+        const count=out.p.length/3;
+        for(let k=0;k<count;k++){
           if((k&1023)===0)yield;
-          out.v(batch.pos[k*3],batch.pos[k*3+1],batch.pos[k*3+2],0,1,0,
-            batch.uv[k*2],batch.uv[k*2+1],batch.verge[k],0,0);
+          out.c.push(k%3-1,0,0);
         }
-        out.i=batch.indices;
       },true);
       // The surface fitter interpolates the signed edge coordinate across DEM cuts.
       // Reuse its red component for the feather and drop the temporary colour attribute.
@@ -239,7 +242,7 @@
       if(!group.children.length)window.Render?.prepareDetail?.(mesh,{keepVisible:true});
       group.add(mesh);yield;
     }
-    chunks.clear();g.scene.add(group);
+    g.scene.add(group);
     yield;
 
     const surfaceMaterial=(map,tint)=>new T.MeshLambertMaterial({color:tint,map,vertexColors:true,
