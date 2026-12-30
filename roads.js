@@ -1781,8 +1781,19 @@ API.takeKerbs=name=>{
   }
   return list;
 };
+// Fill the six-value profile directly, without a temporary array per point.
+function storeKerb(pts,edge){
+  const data=new Float32Array(pts.length*6);
+  let i=0;
+  for(const q of pts){
+    data[i++]=edge?q.x:q.inX;data[i++]=edge?q.z:q.inZ;
+    data[i++]=q.ux;data[i++]=q.uz;data[i++]=q.top;
+    data[i++]=edge?0:Math.hypot(q.outX-q.inX,q.outZ-q.inZ);
+  }
+  KERBS.push([edge,data]);
+}
 function sidewalkStrip(pts,corner=false){// 측구, 연석 앞면, 연석 윗면, 보도 윗면, 바깥 면
-  KERBS.push([0,Float32Array.from(pts.flatMap(q=>[q.inX,q.inZ,q.ux,q.uz,q.top,Math.hypot(q.outX-q.inX,q.outZ-q.inZ)]))]);
+  storeKerb(pts,0);
   let prev=null,last=pts[0],along=0;
   for(const q of pts){const yi=gH(q.inX,q.inZ)+LIFT,yo=gH(q.outX,q.outZ)+LIFT;const cx=q.inX+q.ux*0.18,cz=q.inZ+q.uz*0.18,yc=gH(cx,cz)+LIFT;
     along+=Math.hypot(q.inX-last.inX,q.inZ-last.inZ);last=q;
@@ -2617,7 +2628,7 @@ if(EDGES){
   function emitEdge(pts){
     if(pts.length<2)return;
     edgeStrip(pts);
-    KERBS.push([1,Float32Array.from(pts.flatMap(q=>[q.x,q.z,q.ux,q.uz,q.top,0]))]);
+    storeKerb(pts,1);
   }
   for(const [i,pts] of strips.entries()){
     if(i%12===0)yield;
