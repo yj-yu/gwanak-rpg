@@ -8,8 +8,7 @@
    - spot(test,fn,hint): E 상호작용과 힌트 고리 하나에 모아 단다(모듈마다 RPGX 체인을 늘리지 않게).
    - entry(id,{icon,label,sub,fn,badge}): 놀거리 묶음(FunHub)과 HUD 더보기에 입구 하나.
    - keys(fn): 카드가 열려 있는 동안만 키 입력을 받는다(미니게임용). 돌려준 함수를 부르면 해제.
-   - sign(x,z,lines,opt): 장소 표지판 하나(메시 3개, 350m 밖 숨김).
-   API: window.PlayKit = {L,E,T,G,R,X,day,hour,season,rain,won,store,cap,grant,score,item,spot,entry,keys,sign,card,act,toast,snd,near,ready(fn)} */
+   - sign(x,z,lines,opt): 양면 표지판(350m 밖 숨김). */
 (function(){
 "use strict";
 if(window.PlayKit)return;
@@ -80,13 +79,20 @@ function keys(fn){const h=e=>{const c=$("card");if(!c||c.hidden){off();return;}c
 
 /* ── 표지판 ── */
 const SIGNS=[];
+let signBox,wood;
 function sign(x,z,lines,opt){opt=opt||{};const TH=window.THREE,g=G();if(!TH||!g||!g.scene)return null;
   const c=document.createElement("canvas");c.width=256;c.height=128;const k=c.getContext("2d");k.fillStyle=opt.bg||"#2f5d2a";k.fillRect(0,0,256,128);k.fillStyle=opt.fg||"#f6f1e2";
-  k.textAlign="center";k.font="bold 34px sans-serif";k.fillText(lines[0]||"",128,52);k.font="20px sans-serif";k.fillText(lines[1]||"",128,92);
+  k.textAlign="center";k.font="bold 34px sans-serif";k.fillText(lines[0]||"",128,52,240);k.font="20px sans-serif";k.fillText(lines[1]||"",128,92,240);
   const tex=new TH.CanvasTexture(c);tex.colorSpace=TH.SRGBColorSpace||tex.colorSpace;
-  const grp=new TH.Group();const wood=new TH.MeshLambertMaterial({color:0x5a3d22});
-  const post=new TH.Mesh(new TH.BoxGeometry(0.12,1.6,0.12),wood);post.position.y=0.8;
-  const face=new TH.Mesh(new TH.PlaneGeometry(1.3,0.65),new TH.MeshBasicMaterial({map:tex,side:TH.DoubleSide}));face.position.y=1.75;
+  const grp=new TH.Group();
+  if(!signBox){
+    signBox=new TH.BoxGeometry();
+    const {normal,uv}=signBox.attributes;
+    for(let i=0;i<normal.count;i++)if(!normal.getZ(i))uv.setXY(i,0,0);
+    wood=new TH.MeshLambertMaterial({color:0x5a3d22});
+  }
+  const post=new TH.Mesh(signBox,wood);post.scale.set(.12,1.43,.12);post.position.y=.715;
+  const face=new TH.Mesh(signBox,new TH.MeshBasicMaterial({map:tex}));face.scale.set(1.3,.65,.06);face.position.y=1.75;
   grp.add(post,face);grp.position.set(x,T(()=>g.hAt(x,z),0),z);grp.rotation.y=opt.ry||0;grp.name="pk-sign";g.scene.add(grp);SIGNS.push(grp);return grp;}
 setInterval(()=>{const g=G();if(!g||!g.P)return;for(const s of SIGNS)s.visible=Math.hypot(s.position.x-g.P.x,s.position.z-g.P.z)<350;},1000);
 
