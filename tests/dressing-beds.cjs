@@ -3,7 +3,7 @@
 "use strict";
 const fs=require("node:fs"),assert=require("node:assert/strict");
 const src=fs.readFileSync(require.resolve("../campus-dressing.js"),"utf8");
-const a=src.indexOf("  for(const [si,g10,h10,f"),b=src.indexOf("  const tint=c=>c==null",a);
+const a=src.indexOf("\n",src.indexOf("  yield* hedges((J.hedges")),b=src.indexOf("  const tint=c=>c==null",a);
 assert(a>0&&b>a);
 const math=src.slice(src.indexOf("const rng=s=>"),src.indexOf("const gy="));
 const play=Function("LOW","J","KG","env",math+`
@@ -50,5 +50,40 @@ for(const low of [true,false])for(const kit of [true,false]){
     assert.deepEqual(r.next,old.next);
     assert.deepEqual(r.tail,old.tail);
   }
+}
+
+// Run the study plot with several species sharing a boundary. Their bushes
+// and the random choices after the last row must survive deduplication.
+const nature=fs.readFileSync(require.resolve("../kit-nature.js"),"utf8");
+const makeKit=Function("LOW",`
+  const API={live:true},gy=(x,z)=>x*.3+z*.1,slope=()=>[0,0],FK=1;
+  ${nature.slice(nature.indexOf("const h32="),nature.indexOf("function vn("))}
+  ${nature.match(/^const pip=.*$/m)[0]}
+  ${nature.match(/^const box=.*$/m)[0]}
+  function paintPlant(){}
+  ${nature.slice(nature.indexOf("API.edging="),nature.indexOf("function repaint("))}
+  return API;`);
+const strip=[0,0,180,0,0,150,-100,0];
+const otherSide=[0,0,180,0,0,-60,-180,0];
+const shrubs=[[3,17,17,outer],[2,31,21,outer],[1,26,19,outer],[0,13,11,strip],[1,20,15,otherSide],later];
+for(const low of [true,false]){
+  function build(kit,rows=shrubs){
+    const bushes=[],rocks=[],g={items:[],put:(_,id,x,y,z)=>rocks.push([id,x,y,z])};
+    const tail=play(low,{shrubs:rows},kit&&g,{KN:makeKit(low),plantBush:(pool,...p)=>bushes.push(p)});
+    return {bushes,tail,rocks,edge:g.items.map(p=>[p.x,p.z])};
+  }
+  const one=build(true),bare=build(false);
+  assert.deepEqual(one.bushes,bare.bushes);assert.deepEqual(one.tail,bare.tail);
+  for(const kind of ["edge","rocks"]){
+    const unique=rows=>new Set(rows.map(r=>JSON.stringify(r)));
+    const want=unique(shrubs.flatMap(s=>build(true,[s])[kind]));
+    assert(want.size>10);
+    assert.equal(one[kind].length,want.size,"duplicate "+kind);
+    assert.deepEqual(unique(one[kind]),want);
+    const reverse=build(true,shrubs.slice().reverse());
+    assert.equal(reverse[kind].length,want.size,"short edge first");
+    assert.deepEqual(unique(reverse[kind]),want);
+  }
+  assert.deepEqual(build(true),one,"rebuild starts with a fresh zone");
 }
 console.log("PASS divider shrubs, edging, stones and following random sequence");

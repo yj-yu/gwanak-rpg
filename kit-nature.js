@@ -499,12 +499,23 @@ function* vines(){const E=new Group("vines");for(const [d,north] of [["41",1],["
     const len=north?L:Math.min(L,9),n=Math.max(2,Math.round(len/1.5)),r=[],N=[],top=[];for(let q=0;q<=n;q++){const f=q/n*len/L,x=A[0]+(B[0]-A[0])*f,z=A[1]+(B[1]-A[1])*f;if(doorNear(b,x,z)){if(r.length>1)API.wallLine(E,r.splice(0),N.splice(0),top.splice(0),.01,1,north?.24:.14);r.length=N.length=top.length=0;continue;}r.push([x,z]);N.push([nx,nz]);top.push(gy(x+nx*.5,z+nz*.5)+(north?5.4:4.4*(1-.55*q/n)));}
     if(r.length>1)API.wallLine(E,r,N,top,.01,1,north?.24:.14);yield;}}}
 /* 화단 가장자리 맥문동 줄: 다각형 안쪽 0.28m */
-API.edging=(E,P,ok)=>{if(!API.live||!E)return;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[j],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1.5)continue;const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;let nx=-uz,nz=ux;if(!pip((a[0]+b[0])/2+nx*.3,(a[1]+b[1])/2+nz*.3,P)){nx=-nx;nz=-nz;}
-    for(let s=.2;s<L-.1;s+=LOW?.62:.40){const x=a[0]+ux*s+nx*.28,z=a[1]+uz*s+nz*.28;if(!ok(x,z))continue;const t=at(x,z,1),u=at(z,x,2);E.items.push({f:1,fam:"liriope",x:x+(t-.5)*.08,y:gy(x,z)-.015,z:z+(u-.5)*.08,s:.78+.36*u,t,u,far:95,k:null});paintPlant(E,E.items.length-1);}}};
+API.edging=(E,P,ok,runs)=>{if(!API.live||!E)return;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[j],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1.5)continue;const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;let nx=-uz,nz=ux;
+    const inside=pip((a[0]+b[0])/2+nx*.3,(a[1]+b[1])/2+nz*.3,P);
+    if(!inside){nx=-nx;nz=-nz;}
+    // Only uncut edges with the same origin, direction and planting side
+    // can share a prefix. Resume at the first sample past the earlier edge.
+    const key=runs&&a+":"+ux+","+uz+":"+inside;
+    let s=runs?.get(key)??.2;
+    for(;s<L-.1;s+=LOW?.62:.40){const x=a[0]+ux*s+nx*.28,z=a[1]+uz*s+nz*.28;if(!ok(x,z))continue;const t=at(x,z,1),u=at(z,x,2);E.items.push({f:1,fam:"liriope",x:x+(t-.5)*.08,y:gy(x,z)-.015,z:z+(u-.5)*.08,s:.78+.36*u,t,u,far:95,k:null});paintPlant(E,E.items.length-1);}
+    runs?.set(key,s);
+  }
+};
 
 /* 비탈진 관목 화단의 조경석: 납작한 자연석을 반쯤 묻어 줄지어 쌓은 듯 놓는다. 앞면이 비탈 아래를 본다 */
-API.stones=(E,P,ok)=>{if(!API.live||!E)return 0;const q=box(P);let n=0;for(let a=Math.ceil(q[0]/1.9);a*1.9<=q[2];a++)for(let b=Math.ceil(q[1]/1.9);b*1.9<=q[3];b++){const r=dice(a,b,61),x=(a+(r()-.5)*.7)*1.9,z=(b+(r()-.5)*.7)*1.9;if(r()>.46||!pip(x,z,P)||!ok(x,z))continue;
+API.stones=(E,P,ok,seen)=>{if(!API.live||!E)return 0;const q=box(P);let n=0;for(let a=Math.ceil(q[0]/1.9);a*1.9<=q[2];a++)for(let b=Math.ceil(q[1]/1.9);b*1.9<=q[3];b++){const r=dice(a,b,61),x=(a+(r()-.5)*.7)*1.9,z=(b+(r()-.5)*.7)*1.9;if(r()>.46||!pip(x,z,P)||!ok(x,z))continue;
     const gx=(gy(x+.7,z)-gy(x-.7,z))/1.4,gz=(gy(x,z+.7)-gy(x,z-.7))/1.4,st=Math.hypot(gx,gz);if(st<.22)continue;const t=r(),s=.62+.62*r();
+    // A grid cell always picks the same rock. Reserve only a viable site.
+    if(seen){const cell=a*65536+b;if(seen.has(cell))continue;seen.add(cell);}
     E.put("nature",t<.36?"land-a":t<.7?"land-b":"land-c",x,gy(x,z)-.09*s,z,{yaw:Math.atan2(-gx,-gz)+(r()-.5)*.5,s:[s*1.1,s*(.8+.5*r()),s],tilt:slope(x,z,.35),age:.3+.5*r(),far:190*FK});n++;}
   return n;};
 

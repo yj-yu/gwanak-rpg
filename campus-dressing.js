@@ -977,6 +977,9 @@ function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.no
       let m=rnd()*sum,k=0;while(k<sp.length-1&&(m-=mix[k])>0)k++;const e=edge(x,q,P0,6)/6;plantTree(sp[k],x,q,(h0+(h1-h0)*rnd())/10*(.82+.18*e),rnd(),rnd,true);}
     share();}
   yield* hedges((J.hedges||[]).map(([si,h,w,f])=>({P:poly(f),si,hh:h/10,half:w/20+.1})),z.id,rnd);
+  // Multiple species can share a bed. Track only border runs and rocks
+  // for this zone, keeping the shrub rolls and later parking choices intact.
+  const borders=new Map(),rocks=new Set();
   for(const [si,g10,h10,f,bounds] of J.shrubs||[]){const P0=poly(f),bb=box2(P0),gap=Math.max(.8,g10/10)*(LOW?1.2:1),h=h10?h10/10:[.6,.75,.95,.9][si];let row=0;
     // 좁은 분리대는 잎과 돌까지 들어갈 때만 심는다. 빈 배열은 자리가 없는 구간이다.
     const bed=bounds&&poly(bounds);
@@ -995,11 +998,12 @@ function* buildZone(z,J,my){const rnd=rng(strSeed(z.id));const t0=performance.no
     }
     if(KG&&(!bed||bed.length)){
       const ok=(a,b)=>clear(a,b,PLANT_OK);
-      if(si!==2&&bb[2]-bb[0]+bb[3]-bb[1]>7)KN.edging(KG,P0,bed?(a,b)=>room(a,b)>.22&&ok(a,b):ok);
-      cnt("stones",KN.stones(KG,P0,bed?(a,b)=>room(a,b)>1.05&&ok(a,b):ok));
+      if(si!==2&&bb[2]-bb[0]+bb[3]-bb[1]>7)KN.edging(KG,P0,bed?(a,b)=>room(a,b)>.22&&ok(a,b):ok,bed?null:borders);
+      cnt("stones",KN.stones(KG,P0,bed?(a,b)=>room(a,b)>1.05&&ok(a,b):ok,rocks));
     }
     share();
   }
+  borders.clear();rocks.clear();
   const tint=c=>c==null||c<0?undefined:c;
   yield* walls((J.walls||[]).map(([t,h,f,c,top,on,stay])=>({P:poly(f),t:WT[t],h:h/10,half:.21,c:tint(c),top:TOP[top||0],on:""+(on||""),fence:on?{t:FT[on[0]],h:on[1]/10,c:tint(on[2])}:null,stay})),z.id);
   yield* fences((J.fences||[]).map(([t,h,f,c,base,stay])=>({P:poly(f),t:FT[t],fh:h/10,half:.06,c:tint(c),base:(base||0)/10,stay})),z.id);
