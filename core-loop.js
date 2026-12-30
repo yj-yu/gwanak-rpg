@@ -234,42 +234,40 @@ function luckyTick(){const l=S.day.lucky;if(!l||S.day.luckyGot)return;if(dist(l)
 
 /* ───────── 첫걸음 ───────── */
 const STYLES=[["achieve","🏆","성장하고 싶어서","레벨, 칭호, 목표 ★"],["explore","🧭","구석구석 보고 싶어서","탐험, 빛알, 여행 스탬프"],["social","🤝","사람 만나러","대화, 동아리, 함께하기"],["story","📖","이야기가 궁금해서","전설, 해태의 부탁"]];
-const STEP3={explore:{t:"셔틀 한 번 타 보기",tip:"정류장에서 E로 탑승해요. 추적기 ▶(G)는 멀면 셔틀까지 알아서 골라 줘요.",k:"rides"},
- achieve:{t:"학생회관에서 학식 먹기",tip:"멀면 B로 공유 킥보드를 타요. 학관에 들어가(E) 식당에서 먹어요.",k:"meals",at:SU},
- social:{t:"학생회관 가 보기",tip:"동아리 방과 식당이 모인 곳. B 킥보드, 🌐로 다른 사람과 함께하기.",at:SU,near:true},
- story:{t:"자하연 가 보기",tip:"연못에 얽힌 전설이 많아요. B 킥보드로 빠르게, M 지도로 위치 확인.",at:JAHA,near:true}};
-function introSteps(){const s3=STEP3[S.intro.style||"explore"]||STEP3.explore;return [
+const STEP3={explore:{r:30,t:"셔틀 한 번 타 보기",tip:"정류장에서 E로 탑승해요. 추적기 ▶(G)는 멀면 셔틀까지 알아서 골라 줘요.",k:"rides"},
+ achieve:{r:30,t:"학생회관에서 학식 먹기",tip:"멀면 B로 공유 킥보드를 타요. 학관에 들어가(E) 식당에서 먹어요.",k:"meals",at:SU},
+ social:{r:30,t:"학생회관 가 보기",tip:"동아리 방과 식당이 모인 곳. B 킥보드, 🌐로 다른 사람과 함께하기.",at:SU,near:true},
+ story:{r:30,t:"자하연 가 보기",tip:"연못에 얽힌 전설이 많아요. B 킥보드로 빠르게, M 지도로 위치 확인.",at:JAHA,near:true}};
+const INTRO=[
  {t:"정문 해태 석상 찾아가기",tip:"오른쪽 추적기의 ▶ 또는 G 키를 누르면 알아서 걸어가요. 휴대폰은 추적기를 톡.",at:hae(0),near:true,r:8},
  {t:"사람에게 말 걸기",tip:"가까운 사람 앞에서 E (휴대폰은 화면의 말풍선 버튼).",k:"talks",alt:"met"},
- Object.assign({r:30},s3),
- {t:"📅 오늘 카드 열어 보기",tip:"상태판의 📅 버튼. 매일 출석, 오늘의 목표, 럭키 장소가 여기 있어요.",open:true}];}
+ null,
+ {t:"📅 오늘 카드 열어 보기",tip:"상태판의 📅 버튼. 매일 출석, 오늘의 목표, 럭키 장소가 여기 있어요.",open:true}];
+function introStep(I){const step=INTRO[I.step];return step===null?STEP3[I.style]||STEP3.explore:step;}
 function isNewcomer(){if(!fresh)return false;const r=R();if(!r)return false;return (r.lv||1)<=1&&(r.xp||0)<60&&stampN()<2&&T(()=>Collect.got.size,0)<3&&!T(()=>__rpgs.titles.length,0);}
 function introTick(inc){const I=S.intro;if(I.done)return;
   if(!I.style){I.asked=true;I.style="explore";saveSoon();try{QuestNav.track("core:intro");}catch(_){}pill();return;}
-  const st=introSteps()[I.step];if(!st){finishIntro();return;}let ok=false;
+  const st=introStep(I);if(!st){finishIntro();return;}let ok=false;
   if(st.near||st.r&&st.at&&!st.k){const p=T(st.at,null);if(p&&dist(p)<(st.r||12))ok=true;}
   if(st.k&&(inc[st.k]||(st.alt&&inc[st.alt])))ok=true;if(st.open&&S.day.opened)ok=true;
   if(I.step===0&&ok)I.near0=true;
   if(ok){I.step++;I.min=true;/* 첫 단계 뒤로는 한 줄로 접어 둔다(목표는 추적기에도 있다) */const rw=[()=>{giveStk("enter");addPts(1,"첫걸음");},()=>addPts(1,"첫걸음"),()=>{giveStk("haetae");addPts(1,"첫걸음");},()=>{}][I.step-1];try{rw&&rw();}catch(_){}snd("good");confetti();
-    if(I.step>=introSteps().length)finishIntro();else{float("첫걸음 "+I.step+"/4 ✔","#7ed957");}saveSoon();}
-  pill();}
+    if(I.step>=INTRO.length)finishIntro();else{float("첫걸음 "+I.step+"/4 ✔","#7ed957");pill();}saveSoon();}}
 function finishIntro(){S.intro.done=true;giveTitle("관악 첫걸음");addPts(2,"첫걸음 완료");banner("🎒","관악 첫걸음 완료!","이제 매일 📅에서 오늘의 관악을 확인하세요. 해태의 부탁 2장은 여정 3단계에서.");saveSoon();pill();}
-function askStyle(){overlay("🦁 자네는 왜 관악에 왔나?",`<p class="cl-lead">${E(CH[0].open)}</p><p class="cl-lead"><small>고른 이유에 맞춰 첫 목표와 매일의 목표가 달라져요. (언제든 여정 화면에서 바꿀 수 있어요)</small></p>
-  <div class="cl-styles">${STYLES.map(s=>`<button type="button" data-st="${s[0]}"><b>${s[1]} ${E(s[2])}</b><small>${E(s[3])}</small></button>`).join("")}</div>`,[["나중에",()=>{closeOv();S.intro.style="explore";S.intro.min=true;saveSoon();pill();}]],true);
-  const ov=$("core-ov");ov.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{S.intro.style=b.dataset.st;closeOv();saveSoon();snd("click");const s=STYLES.find(x=>x[0]===S.intro.style);toast(s[1]+" "+s[2]+" — 첫 목표를 추적기에 올렸어요");
-    try{QuestNav.track("core:intro");}catch(_){}if(S.day.key===dayKey()&&!S.day.goals.some(g=>g.p>0)){S.day.key=null;rollDay();S.day.shown=true;}pill();});}
 function skipIntro(){S.intro.done=true;S.intro.skipped=true;S.intro.style=S.intro.style||"explore";saveSoon();pill();}
-function pill(){let el=$("core-pill");const I=S.intro;const st=!I.done&&I.style?introSteps()[I.step]:null;if(!st||TEST){if(el)el.hidden=true;return;}
+function pill(){let el=$("core-pill");const I=S.intro;const st=!I.done&&I.style?introStep(I):null;if(!st||TEST){if(el)el.hidden=true;return;}
   if(!el){el=document.createElement("div");el.id="core-pill";el.className="ui-keep";document.body.appendChild(el);}
-  el.hidden=false;el.classList.toggle("min",!!I.min);
-  el.innerHTML=`<button type="button" class="cl-pmain" aria-label="첫걸음 안내 펼치기/접기"><b>🎒 첫걸음 ${I.step+1}/4</b> ${E(st.t)}</button>${I.min?"":`<div class="cl-ptip">${E(st.tip)}</div><div class="cl-pacts"><button type="button" data-a="go">▶ 길 안내</button><button type="button" data-a="skip">건너뛰기</button></div>`}`;
-  el.querySelector(".cl-pmain").onclick=()=>{I.min=!I.min;saveSoon();pill();};
+  el.hidden=false;
+  el.innerHTML=`<button type="button" class="cl-pmain" aria-label="첫걸음 안내 펼치기/접기"><b>🎒 첫걸음 ${I.step+1}/4</b> ${E(st.t)}</button><div class="cl-ptip">${E(st.tip)}</div><div class="cl-pacts"><button type="button" data-a="go">▶ 길 안내</button><button type="button" data-a="skip">건너뛰기</button></div>`;
+  const main=el.querySelector(".cl-pmain");
+  function fold(){el.classList.toggle("min",!!I.min);main.setAttribute("aria-expanded",String(!I.min));}
+  fold();main.onclick=()=>{I.min=!I.min;fold();saveSoon();};
   const go=el.querySelector('[data-a="go"]');if(go)go.onclick=()=>{if(st.open)today();else{try{QuestNav.track("core:intro");QuestNav.autoTo("core:intro");}catch(_){}}};
   const sk=el.querySelector('[data-a="skip"]');if(sk)sk.onclick=skipIntro;}
 
 /* ───────── QuestNav 목표 ───────── */
 function navGoals(){const out=[];if(!G)return out;
-  const I=S.intro;if(!I.done&&I.style){const st=introSteps()[I.step];const p=st&&st.at?T(st.at,null):null;if(st&&p)out.push({id:"core:intro",title:"🎒 첫걸음: "+st.t,sub:st.tip.slice(0,40),kind:"main",x:p.x,z:p.z,priority:950,r:st.r||10});}
+  const I=S.intro;if(!I.done&&I.style){const st=introStep(I);const p=st&&st.at?T(st.at,null):null;if(st&&p)out.push({id:"core:intro",title:"🎒 첫걸음: "+st.t,sub:st.tip.slice(0,40),kind:"main",x:p.x,z:p.z,priority:950,r:st.r||10});}
   const c=chCur();if(c&&chOpen(c)&&c.at&&!(c.id===1&&!I.done)){const p=T(c.at,null);if(p)out.push({id:"core:story",title:"🦁 "+c.t,sub:c.task,kind:"main",x:p.x,z:p.z,priority:70,r:14});}
   const l=S.day.lucky;if(l&&!S.day.luckyGot&&l.x!=null)out.push({id:"core:lucky",title:"🍀 오늘의 럭키 장소",sub:l.name,kind:"daily",x:l.x,z:l.z,priority:40,reward:30,r:22});
   return out;}
@@ -357,7 +355,7 @@ function render(body,tab){tab=tab||"pass";let h=`<div class="cl-tabs">${TABS.map
   body.innerHTML=h;
   body.querySelectorAll(".cl-tabs [data-t]").forEach(b=>b.onclick=()=>{snd("click");render(body,b.dataset.t);});
   body.querySelectorAll("[data-skin]").forEach(b=>b.onclick=()=>{S.jp.skin=b.dataset.skin||null;saveSoon();skinTick();render(body,"pass");});
-  body.querySelectorAll("[data-style]").forEach(b=>b.onclick=()=>{S.intro.style=b.dataset.style;saveSoon();render(body,"pass");});
+  body.querySelectorAll("[data-style]").forEach(b=>b.onclick=()=>{S.intro.style=b.dataset.style;saveSoon();pill();render(body,"pass");});
   body.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>{const c=CH.find(x=>x.id===+b.dataset.ch);try{GameMenu.close();}catch(_){}storyCard(c,false);});}
 function journey(tab){const ov=overlay("🎓 관악 여정","",[["닫기",closeOv,true]]);render(ov.querySelector(".cl-body"),tab);}
 
@@ -371,6 +369,7 @@ function addUI(){const btns=document.querySelector("#hud .btns");if(btns&&!$("cl
 function css(){if($("cl-css"))return;const s=document.createElement("style");s.id="cl-css";s.textContent=`
 #core-pill{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:60;max-width:min(420px,92vw);background:rgba(18,22,28,.9);color:#f3efe6;border:1px solid rgba(240,179,58,.55);border-radius:12px;padding:6px 10px;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
 #core-pill .cl-pmain{all:unset;cursor:pointer;display:block}#core-pill .cl-ptip{font-size:12px;color:#c9c3b6;margin-top:3px}#core-pill .cl-pacts{display:flex;gap:6px;margin-top:5px}
+#core-pill.min .cl-ptip,#core-pill.min .cl-pacts{display:none}#core-pill .cl-pmain:focus-visible{outline:2px solid #f0b33a;outline-offset:2px}
 #core-pill .cl-pacts button{font-size:12px;padding:2px 8px;border-radius:8px;border:1px solid #555;background:#2a2f37;color:#fff;cursor:pointer}#core-pill .cl-pacts button[data-a=go]{background:#f0b33a;color:#1b1b1b;border-color:#f0b33a}
 body.ui-clean #core-pill,body.ui-clean .cl-float,body.ui-clean #cl-combo{display:none!important}
 .cl-ov{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28)}
@@ -390,7 +389,6 @@ body.ui-clean #core-pill,body.ui-clean .cl-float,body.ui-clean #cl-combo{display
 .cl-skins{display:flex;gap:5px;flex-wrap:wrap}.cl-skins i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}.cl-skins button:disabled{opacity:.45;cursor:default}
 .cl-stk{display:flex;flex-wrap:wrap;gap:4px}.cl-stk span{width:30px;height:30px;display:flex;align-items:center;justify-content:center;background:#232830;border-radius:8px;font-size:17px;opacity:.5;position:relative}.cl-stk span.on{opacity:1}.cl-stk sub{position:absolute;right:1px;bottom:0;font-size:9px}
 .cl-rank li{padding:2px 0;font-size:13px}.cl-rank li.me{color:#f0b33a}
-.cl-styles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cl-styles button{text-align:left;padding:10px!important}.cl-styles small{display:block;color:#a9a395;margin-top:2px}
 .cl-story h3{margin:4px 0 6px;font-size:16px}.cl-story p{line-height:1.6}.cl-task{color:#f0b33a}.cl-next{color:#c9c3b6;font-size:13px}
 .cl-float{position:fixed;left:50%;transform:translate(-50%,0);z-index:70;font-weight:700;font-size:15px;text-shadow:0 2px 4px rgba(0,0,0,.7);pointer-events:none;animation:clUp 1.5s ease-out forwards}.cl-float.calm{animation:clFade 1.5s linear forwards}
 @keyframes clUp{0%{opacity:0;transform:translate(-50%,10px)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-46px)}}@keyframes clFade{0%,70%{opacity:1}100%{opacity:0}}
@@ -402,14 +400,14 @@ body.ui-clean #core-pill,body.ui-clean .cl-float,body.ui-clean #cl-combo{display
 #cl-combo{position:fixed;right:14px;top:46%;z-index:65;background:rgba(18,22,28,.85);color:#ffd36b;border:1px solid #ffd36b77;border-radius:10px;padding:3px 9px;font-weight:700;font-size:13px;pointer-events:none}#cl-combo.pop{animation:clCombo .3s ease-out}
 @keyframes clCombo{0%{transform:scale(1.35)}100%{transform:scale(1)}}
 #cl-btn.dot,#cl-qbtn.dot{position:relative}#cl-btn.dot::after,#cl-qbtn.dot::after{content:"";position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;background:#e9776b}
-@media (max-width:720px){.cl-ov{align-items:flex-end}.cl-box{width:100vw;max-height:80vh;border-radius:14px 14px 0 0}.cl-styles,.cl-grid{grid-template-columns:1fr}#core-pill{top:auto;bottom:calc(150px + env(safe-area-inset-bottom));font-size:12px}.cl-banner{top:auto;bottom:40%}#cl-combo{top:30%}}`;document.head.appendChild(s);}
+@media (max-width:720px){.cl-ov{align-items:flex-end}.cl-box{width:100vw;max-height:80vh;border-radius:14px 14px 0 0}.cl-grid{grid-template-columns:1fr}#core-pill{top:auto;bottom:calc(150px + env(safe-area-inset-bottom));font-size:12px}.cl-banner{top:auto;bottom:40%}#cl-combo{top:30%}}`;document.head.appendChild(s);}
 
 /* ───────── 시작 ───────── */
 let introChecked=false,tk=0;
 function tick(){if(document.hidden)return;G=window.__g||G;if(!G||!G.P)return;tk++;
   try{watch();}catch(e){console.warn("core watch",e);}
   if(!started())return;
-  if(!introChecked){introChecked=true;if(!S.intro.done&&(TEST||!isNewcomer())){S.intro.done=true;S.intro.skipped=true;}fresh=false;saveSoon();}
+  if(!introChecked){introChecked=true;if(!S.intro.done&&(TEST||!isNewcomer())){S.intro.done=true;S.intro.skipped=true;pill();}fresh=false;saveSoon();}
   const inc=track();seasonCheck();rollDay();
   if(S.att.last!==dayKey()&&tk>8)attend();
   try{introTick(inc);}catch(e){console.warn("core intro",e);}
