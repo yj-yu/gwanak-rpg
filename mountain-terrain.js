@@ -569,7 +569,7 @@ vec3 ecFloor(vec2 p,vec3 eco){
   function mountTiles(ground,geometry,nearDistance) {
     const coarseIndex=new T.BufferAttribute(coarseIndices,1), chunks=[], detailedTiles=[];
     const surface=new T.LOD(), frustum=new T.Frustum(), projection=new T.Matrix4();
-    const eye=new T.Vector3(), worldSphere=new T.Sphere(), vertex=new T.Vector3();
+    const eye=new T.Vector3(), groundMatrix=new T.Matrix4(), vertex=new T.Vector3();
     surface.matrixAutoUpdate=false;
     // Every range has the identity local transform. Propagate only when their ground moves.
     surface.updateMatrixWorld=function(){
@@ -579,11 +579,11 @@ vec3 ecFloor(vec2 p,vec3 eco){
     };
     ground.add(surface);
 
-    function rangeMesh(name,index,start,count,box) {
+    function rangeMesh(name,index,start,count,box,sphere) {
       const geo=new T.BufferGeometry();
       for(const key in geometry.attributes) geo.setAttribute(key,geometry.attributes[key]);
       geo.setIndex(index); geo.setDrawRange(start,count);
-      geo.boundingBox=box; geo.boundingSphere=box.getBoundingSphere(new T.Sphere());
+      geo.boundingBox=box; geo.boundingSphere=sphere||box.getBoundingSphere(new T.Sphere());
       const mesh=new T.Mesh(geo,material);
       mesh.name=name; mesh.renderOrder=-5; mesh.matrixAutoUpdate=false;
       mesh.frustumCulled=false; // Selected below, using the original per-tile spheres.
@@ -601,9 +601,9 @@ vec3 ecFloor(vec2 p,vec3 eco){
         const fineCount=tileSizes[tile*2],coarseCount=tileSizes[tile*2+1],box=new T.Box3();
         for(let k=fineStart;k<fineStart+fineCount;k++) box.expandByPoint(vertex.fromArray(positions,indices[k]*3));
         const fine=rangeMesh("gwanak-walkable-slope",geometry.index,fineStart,fineCount,box);
-        const coarse=rangeMesh("gwanak-distant-slope",coarseIndex,coarseStart,coarseCount,box);
         const sphere=fine.geometry.boundingSphere;
-        tiles.push({fine,coarse,sphere,distance:nearDistance+sphere.radius});
+        const coarse=rangeMesh("gwanak-distant-slope",coarseIndex,coarseStart,coarseCount,box,sphere);
+        tiles.push({fine,coarse,world:sphere.clone(),distance:nearDistance+sphere.radius});
         detailedTiles.push(fine); chunkBox.union(box);
         fineStart+=fineCount; coarseStart+=coarseCount;
       }
@@ -617,12 +617,21 @@ vec3 ecFloor(vec2 p,vec3 eco){
       eye.setFromMatrixPosition(camera.matrixWorld);
       projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projection);
-      const scale=ground.matrixWorld.getMaxScaleOnAxis(),zoom=camera.zoom;
+      // Both detail levels share local bounds. Only a ground transform changes their world bounds.
+      if(!groundMatrix.equals(ground.matrixWorld)) {
+        groundMatrix.copy(ground.matrixWorld);
+        const scale=groundMatrix.getMaxScaleOnAxis();
+        for(const {tiles} of chunks) for(const tile of tiles) {
+          const sphere=tile.fine.geometry.boundingSphere;
+          tile.world.center.copy(sphere.center).applyMatrix4(groundMatrix);
+          tile.world.radius=sphere.radius*scale;
+        }
+      }
+      const zoom=camera.zoom;
       for(const {tiles,batch} of chunks) {
         let allCoarse=true;
         for(const tile of tiles) {
-          worldSphere.center.copy(tile.sphere.center).applyMatrix4(ground.matrixWorld);
-          worldSphere.radius=tile.sphere.radius*scale;
+          const worldSphere=tile.world;
           const visible=frustum.intersectsSphere(worldSphere);
           const limit=tile.distance*zoom;
           const near=visible && eye.distanceToSquared(worldSphere.center)<limit*limit;

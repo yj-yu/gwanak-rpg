@@ -89,6 +89,39 @@ function fingerprint(terrain) {
   geometryWorld.scene.updateMatrixWorld();
   delete tile.updateMatrixWorld;
   const camera=new THREE.PerspectiveCamera(55,1.68,.3,7000);
+  // The ground stays put as the camera moves. Every view still needs fresh
+  // visibility tests, but the same tile centers are already in world space.
+  const surface=tile.parent;
+  function projected(){
+    const fn=THREE.Vector3.prototype.applyMatrix4;
+    let count=0;
+    THREE.Vector3.prototype.applyMatrix4=function(m){count++;return fn.call(this,m);};
+    try{surface.update(camera);}finally{THREE.Vector3.prototype.applyMatrix4=fn;}
+    return count;
+  }
+  projected();
+  camera.position.set(-227,89,-450);
+  camera.lookAt(12,50,90);camera.updateMatrixWorld();
+  assert.equal(projected(),0,"camera movement transformed the static terrain again");
+  const changed=[];
+  const test=THREE.Frustum.prototype.intersectsSphere;
+  const checkCenters=()=>{
+    changed.length=0;
+    THREE.Frustum.prototype.intersectsSphere=function(s){changed.push(s.clone());return test.call(this,s);};
+    try{surface.update(camera);}finally{THREE.Frustum.prototype.intersectsSphere=test;}
+    assert.equal(changed.length,fine.length);
+    for(let i=0;i<fine.length;i++){
+      const local=fine[i].geometry.boundingSphere;
+      assert(changed[i].equals(local.clone().applyMatrix4(mesh.matrixWorld)));
+      assert(coarse[i].geometry.boundingSphere.equals(local));
+    }
+  };
+  mesh.scale.set(.8,1.4,1);mesh.position.z+=3;
+  mesh.updateMatrix();geometryWorld.scene.updateMatrixWorld(true);
+  checkCenters();assert.equal(projected(),0);
+  mesh.scale.setScalar(1);mesh.position.z-=3;
+  mesh.updateMatrix();geometryWorld.scene.updateMatrixWorld(true);
+  checkCenters();
   const lod=new THREE.LOD(), near=new THREE.Object3D(), far=new THREE.Object3D();
   lod.addLevel(near,0); lod.addLevel(far,1);
   const frustum=new THREE.Frustum(), projection=new THREE.Matrix4();
