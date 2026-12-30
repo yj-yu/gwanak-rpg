@@ -5,7 +5,8 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const code=fs.readFileSync(require.resolve("../ambience.js"),"utf8");
 const settle=()=>new Promise(r=>setImmediate(r));
-async function exercise(lean,callback){
+async function exercise(lean,callback,delay=false){
+  const waiting=[];
   const net=[],decodes=[],loops=[],hooks={};
   const node=()=>({connect(n){this.next=n;},disconnect(){this.next=null;}});
   const param=()=>({value:0,setTargetAtTime(value){if(!this.hold)this.value=value;}});
@@ -33,11 +34,16 @@ async function exercise(lean,callback){
   function fetch(url){
     const id=w.__amb.files.concat(w.__amb.calls).findIndex(n=>url.endsWith("/"+n+(callback?".mp3":".ogg")));
     assert(id>=0,url);net.push(id);
-    return Promise.resolve({ok:true,arrayBuffer:()=>Uint8Array.of(id,1,2,3).buffer});
+    const response={ok:true,arrayBuffer:()=>Uint8Array.of(id,1,2,3).buffer};
+    return delay?new Promise(resolve=>waiting.push(()=>resolve(response))):Promise.resolve(response);
   }
   const doc={body,readyState:"complete",createElement:()=>({canPlayType:()=>callback?"":"probably"})};
-  new Function("window","document","location","navigator","addEventListener","requestAnimationFrame","fetch",code)(
-    w,doc,{search:"?server=off"},{webdriver:true},(k,f)=>{hooks[k]=f;},f=>{frame=f;},fetch);
+  const timers=new Map();let tick=0,token=0;
+  const alarm=(f,ms)=>{timers.set(++token,{f,at:tick+ms});return token;};
+  const elapse=ms=>{tick+=ms;for(const [i,v] of timers)if(v.at<=tick){timers.delete(i);v.f();}};
+  doc.addEventListener=(k,f)=>{hooks[k]=f;};
+  new Function("window","document","location","navigator","addEventListener","requestAnimationFrame","fetch","setTimeout","clearTimeout",code)(
+    w,doc,{search:"?server=off"},{webdriver:true},(k,f)=>{hooks[k]=f;},f=>{frame=f;},fetch,alarm,k=>timers.delete(k));
   const rain=b=>hooks["gwanak:weather"]({detail:{rain:b,heavy:false}});
   const step=async s=>{
     ctx.currentTime+=s;
@@ -57,6 +63,19 @@ async function exercise(lean,callback){
   }
   g.P.inside=room;audio.S={master:.8,amb:.7,mute:false};
   await step(1);await step(1);
+  if(delay){
+    const n=waiting.length;
+    assert(n>0&&net.length===n);
+    doc.hidden=true;ctx.state="suspended";hooks.visibilitychange();hooks.freeze();
+    for(const finish of waiting)finish();
+    await settle();
+    assert.equal(decodes.length,0,"late network response decoded while hidden");
+    assert.equal(live(),0);
+    doc.hidden=false;ctx.state="running";hooks.visibilitychange();
+    await step(1);await step(1);
+    assert.equal(net.length,n);assert.equal(decodes.length,n);assert.equal(live(),n);
+    return;
+  }
   assert(layers().birds.loaded&&layers().cicada.loaded&&layers().stream.loaded&&layers().cafeteria.loaded);
   const first=loops.find(s=>s.buffer.id===0),gain=first.next,tail=gain.next;
   assert(first.loop&&gain.gain.value>0);
@@ -174,14 +193,56 @@ async function exercise(lean,callback){
     g.P.inside=null;for(let j=0;j<5;j++)await step(1);
     assert.equal(pending.length,1);
     assert.equal(amb.state().magpie.calls,n);
-    pending[0]();await settle();await step(1);await step(1);
+    pending[0]();await settle();ctx.decodeAudioData=decode;await step(1);await step(1);
     assert.equal(amb.state().magpie.calls,n+1);
     assert.equal(net.length,11);
   }
+  // audio.js suspends the clock when the document is hidden. An audio-time
+  // grace period alone will never expire in that state.
+  const sources=()=>loops.filter(s=>s.loop&&!s.stopped);
+  const show=value=>{
+    doc.hidden=!value;ctx.state=value?"running":"suspended";
+    hooks.visibilitychange?.();
+  };
+  const before=sources(),requests=net.length,decodedBefore=decodes.length;
+  assert(before.length&&calls().some(Boolean));
+  show(false);elapse(20000);show(true);elapse(11000);
+  assert.deepEqual(sources(),before,"quick switch restarted an outdoor loop");
+  show(false);elapse(29999);assert.deepEqual(sources(),before);
+  elapse(2);
+  if(!lean){
+    assert.deepEqual(sources(),before);assert.equal(decodes.length,decodedBefore);
+    return;
+  }
+  assert.equal(sources().length,0,"suspended context kept all its looping buffers");
+  assert(!calls().some(Boolean));
+  assert(before.every(s=>s.stopped&&!s.next));
+  assert.equal(decodes.length,decodedBefore);
+  show(true);await step(1);await step(1);
+  const resumed=sources();
+  assert(resumed.length>0&&calls().some(Boolean));
+  for(const s of resumed){
+    const prev=before.find(v=>v.buffer.id===s.buffer.id);
+    assert(prev);assert(Math.abs(s.offset-((s.time-prev.time+prev.offset)%30))<1e-6);
+  }
+  // A real freeze can precede the delayed callback. An in-flight decode
+  // must not put buffers back until the page is visible again.
+  show(false);hooks.freeze();assert.equal(sources().length,0);
+  const pending=[],decode=ctx.decodeAudioData;
+  ctx.decodeAudioData=(...a)=>{pending.push(()=>{const p=decode(...a);if(p)p.then(a[1]);});};
+  show(true);await step(1);assert(pending.length>0);
+  show(false);hooks.freeze();elapse(35000);
+  for(const resolve of pending)resolve();
+  await settle();assert.equal(sources().length,0);assert(!calls().some(Boolean));
+  ctx.decodeAudioData=decode;show(true);await step(1);await step(1);
+  assert.equal(sources().length,resumed.length);assert(calls().some(Boolean));
+  assert.equal(net.length,requests,"a hidden tab discarded the offline copies");
 }
 (async()=>{
   await exercise(false,false);
   await exercise(true,true);
   await exercise(true,false);
+  await exercise(true,false,true);
+  await exercise(true,true,true);
   console.log("PASS");
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -30,12 +30,13 @@ function decode(id,o,A){ext=ext||pickExt();
   return file.then(b=>new Promise((ok,no)=>{
       // 디코더는 받은 메모리를 가져간다. 작은 원본을 남겨야 오프라인에서도 다시 들린다.
       if(window.__lean)o.encoded=b;
+      if(parked)return ok(null);
       const p=A.ctx.decodeAudioData(o.encoded?b.slice(0):b,ok,no);if(p&&p.then)p.then(ok,no);
     }));
 }
 function load(id,A){const o=L[id];if(o.loading||o.src)return;o.loading=true;
   decode(id,o,A)
-    .then(buf=>{const ctx=A.ctx,bus=A.bus&&(A.bus[o.bus||"amb"]||A.bus.amb);if(!bus){o.loading=false;return;}
+    .then(buf=>{const ctx=A.ctx,bus=A.bus&&(A.bus[o.bus||"amb"]||A.bus.amb);if(!buf||parked||!bus){o.loading=false;return;}
       const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;
       const g=ctx.createGain();g.gain.value=0;let tail=g;
       if(ctx.createStereoPanner){o.pan=ctx.createStereoPanner();g.connect(o.pan);tail=o.pan;}
@@ -63,7 +64,7 @@ function nearWater(g,P){
    파일 crow(0.55초, 3KB), crows(9초, 43KB). 처음 울 차례가 올 때 받는다. */
 const CALL={crow:{},crows:{},woodpecker:{},magpie:{}};let callT=25+Math.random()*30,callN=0,crowK=0;
 function loadOne(id,A){const o=CALL[id];if(o.buf||o.loading||o.dead)return;o.loading=true;
-  decode(id,o,A).then(buf=>{o.buf=buf;o.loading=false;o.failed=0;})
+  decode(id,o,A).then(buf=>{o.buf=parked?null:buf;o.loading=false;o.failed=0;})
     .catch(()=>{o.encoded=null;o.loading=false;o.failed=(o.failed||0)+1;if(o.failed>=3)o.dead=true;});}
 // 이미 예약한 소리는 재생 노드가 끝까지 보관한다. 다음 울음용 사본만 놓는다.
 function restCall(o,k,t){
@@ -137,6 +138,28 @@ let cafHinted=false;
 function cafHint(){if(cafHinted||navigator.webdriver)return;cafHinted=true;try{const K="gwanak-amb-hint-v1",d=JSON.parse(localStorage.getItem(K)||"{}");if(d.caf)return;d.caf=1;localStorage.setItem(K,JSON.stringify(d));}catch(e){return;}
   const L=(k,e)=>window.I18N&&I18N.L?I18N.L(k,e):k;
   setTimeout(()=>{try{const g=window.__g;g&&g.toast&&g.toast(L("🍽️ 달그락, 웅성웅성. 끼니때 식당은 늘 이렇다. 정오 종이 울리기 전 11시 반쯤 오면 줄이 훨씬 짧다","🍽️ Clatter and chatter: a cafeteria at mealtime. Come around 11:30, before the noon rush, and the line is much shorter"));}catch(e){}},2500);}
+function restLoop(o){
+  o.src.stop();o.src.disconnect();o.g.disconnect();o.pan?.disconnect();
+  o.src=o.g=o.pan=o.quiet=null;
+}
+// audio.js suspends the audio clock when the tab is hidden. Keep a short
+// switch seamless, then retain only the encoded clips and loop offsets.
+let parked=false;
+if(window.__lean){
+  let alarm;
+  function restHidden(){
+    if(!document.hidden||parked)return;
+    parked=true;
+    for(const id in L)if(L[id].src)restLoop(L[id]);
+    for(const id in CALL)CALL[id].buf=CALL[id].quiet=null;
+  }
+  document.addEventListener("visibilitychange",()=>{
+    clearTimeout(alarm);
+    if(document.hidden)alarm=setTimeout(restHidden,30000);
+    else if(parked){parked=false;checkT=streamT=0;}
+  });
+  document.addEventListener("freeze",restHidden);
+}
 const ST={};
 function tick(now){requestAnimationFrame(tick);
   const A=window.__audio,g=window.__g;if(!A||!A.ctx||!A.bus||!g||!g.P||document.hidden)return;
@@ -169,10 +192,7 @@ function tick(now){requestAnimationFrame(tick);
     if(w>0.01&&!o.src&&!o.dead)load(id,A);
     if(window.__lean&&o.src){
       if(w>0)o.quiet=null;
-      else if(t-(o.quiet??=t)>30&&o.g.gain.value<.0001){
-        o.src.stop();o.src.disconnect();o.g.disconnect();o.pan?.disconnect();
-        o.src=o.g=o.pan=o.quiet=null;
-      }
+      else if(t-(o.quiet??=t)>30&&o.g.gain.value<.0001)restLoop(o);
     }
     if(o.g){const v=w*o.v*(P.riding&&id!=="rain"?0.5:1);o.g.gain.setTargetAtTime(v,t,id==="rain"?1.2:id==="cafeteria"?0.6:2.5);
       if(o.pan)o.pan.pan.setTargetAtTime(id==="stream"||id==="cafeteria"?0:Math.sin(now/9000+id.length)*0.25,t,2);}}
