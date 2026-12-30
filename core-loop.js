@@ -136,7 +136,7 @@ function souvenir(id){return window.Custom?.UNLOCK?.[id]?"꾸미기 "+CUSTN[id]:
 function rewardText(r){const a=[];if(r.title)a.push("칭호 「"+r.title+"」");if(r.custom)a.push(souvenir(r.custom));if(r.skin)a.push("킥보드 색 "+SKINS[r.skin][0]);if(r.stk){const s=STK.find(x=>x[0]===r.stk);a.push("스티커 "+(s?s[1]+s[2]:""));}if(r.story)a.push("이야기 "+r.story+"장");return a.join(", ");}
 function giveTitle(t){try{window.RPGX._story.giveTitle(t);}catch(_){toast("칭호: "+t);}}
 function seasonCheck(){const s=season();if(S.jp.season===s.id)return;if(S.jp.season&&S.jp.pts>0)S.jp.hist.unshift({id:S.jp.season,tier:S.jp.tier,pts:S.jp.pts});S.jp.hist=S.jp.hist.slice(0,8);S.jp.season=s.id;S.jp.pts=0;S.jp.tier=0;saveSoon();}
-function addPts(n,why){if(!(n>0))return;seasonCheck();S.jp.pts+=n;float("+"+n+" ★ 여정"+(why?", "+why:""),"#f0b33a");
+function addPts(n,why){if(!(n>0))return;seasonCheck();S.jp.pts+=n;float("+"+n+" ★ 여정"+(why?", "+why:""),"#f0b33a",0);
   const nt=Math.min(MAXT,Math.floor(S.jp.pts/PER));while(S.jp.tier<nt){S.jp.tier++;const t=S.jp.tier;const first=t>S.jp.maxTier;if(first)S.jp.maxTier=t;const r=TIERS[t]||{};
     if(first){if(r.title)giveTitle(r.title);if(r.stk)giveStk(r.stk);if(r.skin&&!S.jp.skin)S.jp.skin=r.skin;}
     banner("🎓","학기 여정 "+t+"단계!",rewardText(r)||"다음 단계까지 ★ "+PER+"개");confetti();snd("badge");}
@@ -216,7 +216,7 @@ function attend(){const k=dayKey(),a=S.att;if(a.last===k)return;let note="";
   if([7,14,30,50,100].includes(a.streak))giveTitle(a.streak+"일 개근");
   banner("📅",`출석 ${a.total}일째, 🔥 연속 ${a.streak}일`,note||(cyc===6?"7일째 보너스! 여정 ★3":"내일도 오면 연속 "+(a.streak+1)+"일"));snd("bell");saveSoon();}
 function goalTick(inc){let ch=false;for(const g of S.day.goals){if(g.done)continue;const d=DG.find(x=>x.id===g.id);if(!d)continue;const v=inc[d.k];if(!v)continue;g.p=Math.min(d.n,g.p+v);ch=true;
-    if(g.p>=d.n){g.done=true;S.rec.goalsDone++;addPts(1,"오늘의 목표");float(d.ic+" "+d.t+" 완료!","#7ed957");snd("good");weekAdd();}}
+    if(g.p>=d.n){g.done=true;S.rec.goalsDone++;addPts(1,"오늘의 목표");float(d.ic+" "+d.t+" 완료!","#7ed957",2);snd("good");weekAdd();}}
   if(!S.day.bonus&&S.day.goals.length&&S.day.goals.every(g=>g.done)){S.day.bonus=true;addPts(2,"오늘 목표 모두");banner("🌟","오늘의 목표 완료!","보너스 ★2, 내일 새 목표 3개");confetti();}
   if(ch)saveSoon();}
 function weekAdd(){const id=T(()=>Math.floor(G.dayIdx()/7),0);if(S.week.id!==id)S.week={id,n:0,got:false};S.week.n++;if(!S.week.got&&S.week.n>=5){S.week.got=true;const s=T(()=>RPGLife.semNow(),null);addPts(3,"주간 도전");banner(s?s.icon:"📆",(s?s.name:"이번 주간")+" 도전 완료","오늘의 목표 5개, ★3");}}
@@ -252,7 +252,7 @@ function introTick(inc){const I=S.intro;if(I.done)return;
   if(st.k&&(inc[st.k]||(st.alt&&inc[st.alt])))ok=true;if(st.open&&S.day.opened)ok=true;
   if(I.step===0&&ok)I.near0=true;
   if(ok){I.step++;I.min=true;/* 첫 단계 뒤로는 한 줄로 접어 둔다(목표는 추적기에도 있다) */const rw=[()=>{giveStk("enter");addPts(1,"첫걸음");},()=>addPts(1,"첫걸음"),()=>{giveStk("haetae");addPts(1,"첫걸음");},()=>{}][I.step-1];try{rw&&rw();}catch(_){}snd("good");confetti();
-    if(I.step>=INTRO.length)finishIntro();else{float("첫걸음 "+I.step+"/4 ✔","#7ed957");pill();}saveSoon();}}
+    if(I.step>=INTRO.length)finishIntro();else{float("첫걸음 "+I.step+"/4 ✔","#7ed957",2);pill();}saveSoon();}}
 function finishIntro(){S.intro.done=true;giveTitle("관악 첫걸음");addPts(2,"첫걸음 완료");banner("🎒","관악 첫걸음 완료!","이제 매일 📅에서 오늘의 관악을 확인하세요. 해태의 부탁 2장은 여정 3단계에서.");saveSoon();pill();}
 function skipIntro(){S.intro.done=true;S.intro.skipped=true;S.intro.style=S.intro.style||"explore";saveSoon();pill();}
 function pill(){let el=$("core-pill");const I=S.intro;const st=!I.done&&I.style?introStep(I):null;if(!st||TEST){if(el)el.hidden=true;return;}
@@ -273,13 +273,25 @@ function navGoals(){const out=[];if(!G)return out;
   return out;}
 
 /* ───────── 손맛 ───────── */
-let floats=[],fT=0;
-function float(text,color){if(TEST)return;floats.push([text,color]);if(!fT)fT=setTimeout(flushFloat,120);}
-function flushFloat(){fT=0;const list=floats.splice(0,3);floats=[];list.forEach(([t,c],i)=>{const el=document.createElement("div");el.className="cl-float"+(calm()?" calm":"");el.textContent=t;el.style.color=c||"#fff";el.style.top=(40-i*4.5)+"%";document.body.appendChild(el);setTimeout(()=>el.remove(),1500);});}
-let bq=[],bOn=false;
-function banner(ic,title,sub){bq.push([ic,title,sub]);if(!bOn)nextBanner();}
-function nextBanner(){const b=bq.shift();if(!b){bOn=false;return;}bOn=true;const el=document.createElement("div");el.className="cl-banner"+(calm()?" calm":"");el.setAttribute("role","status");
-  el.innerHTML=`<span class="ic">${E(b[0])}</span><div><b>${E(b[1])}</b>${b[2]?`<small>${E(b[2])}</small>`:""}</div>`;document.body.appendChild(el);setTimeout(()=>{el.classList.add("out");setTimeout(()=>{el.remove();nextBanner();},350);},2600);}
+// One short result at a time. Keep completions ahead of incidental points.
+let pendingFloat=null,shownFloat=null,fT=0;
+function float(text,color,rank=1){
+  if(TEST||window.Notify?.rewardQuiet)return;
+  if(!pendingFloat||rank>=pendingFloat.rank)pendingFloat={text,color,rank};
+  if(!fT)fT=setTimeout(flushFloat,120);
+}
+function flushFloat(){
+  fT=0;const f=pendingFloat;pendingFloat=null;
+  if(!f||window.Notify?.rewardQuiet)return;
+  if(shownFloat)shownFloat.remove();
+  const el=shownFloat=document.createElement("div");el.className="cl-float"+(calm()?" calm":"");
+  el.textContent=f.text;el.style.color=f.color||"#fff";el.style.top="40%";document.body.appendChild(el);
+  setTimeout(()=>{el.remove();if(shownFloat===el)shownFloat=null;},1500);
+}
+function banner(icon,title,text){
+  if(!window.Notify?.push)return toast(icon+" "+title+(text?" "+text:""));
+  Notify.push({type:"reward",icon,title,text,action:"journey",silent:true});
+}
 function confetti(){if(calm()||TEST)return;const box=document.createElement("div");box.className="cl-conf";const cols=["#f0b33a","#e9776b","#5ec2b0","#7f9cff","#ffd36b","#ff8fc4"];
   for(let i=0;i<16;i++){const s=document.createElement("i");const a=Math.random()*Math.PI*2,d=60+Math.random()*90;s.style.setProperty("--dx",Math.cos(a)*d+"px");s.style.setProperty("--dy",(Math.sin(a)*d-40)+"px");s.style.background=cols[i%cols.length];s.style.animationDelay=(Math.random()*0.08)+"s";box.appendChild(s);}
   document.body.appendChild(box);setTimeout(()=>box.remove(),1200);}
@@ -292,7 +304,15 @@ function watch(){const r=R();if(!r||!G||!started())return;const now=performance.
     const dp=G.P.pay-W.pay;if(dp>=100&&dp<200000){payAcc+=dp;bump();}
     if(tl>W.titles){const t=T(()=>__rpgs.titles[tl-1],"");banner("🏷️","새 칭호 「"+t+"」","캐릭터 머리 위 이름표에 붙었어요");}}
   W.lv=r.lv;W.xp=r.xp;W.pay=G.P.pay;W.titles=tl;
-  if((xpAcc||payAcc)&&now-accT>700){accT=now;if(!calm()){if(xpAcc)float("+"+xpAcc+" XP","#9fe3ff");if(payAcc)float("+"+payAcc.toLocaleString()+"원","#ffd36b");}xpAcc=0;payAcc=0;}}
+  if((xpAcc||payAcc)&&now-accT>700){
+    accT=now;
+    if(!calm()){
+      const xp=xpAcc?"+"+xpAcc+" XP":"",pay=payAcc?"+"+payAcc.toLocaleString()+L("원"," won"):"";
+      float(xp&&pay?xp+"  "+pay:xp||pay,xp?"#9fe3ff":"#ffd36b");
+    }
+    xpAcc=0;payAcc=0;
+  }
+}
 function bump(){const now=Date.now();combo.n=now-combo.t<25000?combo.n+1:1;combo.t=now;if(combo.n>S.rec.bestCombo){S.rec.bestCombo=combo.n;saveSoon();}
   let el=$("cl-combo");if(combo.n<3){if(el)el.hidden=true;return;}if(!el){el=document.createElement("div");el.id="cl-combo";document.body.appendChild(el);}el.hidden=false;el.textContent="콤보 ×"+combo.n;el.classList.remove("pop");void el.offsetWidth;if(!calm())el.classList.add("pop");
   clearTimeout(bump.t);bump.t=setTimeout(()=>{el.hidden=true;},25000);}
@@ -392,15 +412,12 @@ body.ui-clean #core-pill,body.ui-clean .cl-float,body.ui-clean #cl-combo{display
 .cl-story h3{margin:4px 0 6px;font-size:16px}.cl-story p{line-height:1.6}.cl-task{color:#f0b33a}.cl-next{color:#c9c3b6;font-size:13px}
 .cl-float{position:fixed;left:50%;transform:translate(-50%,0);z-index:70;font-weight:700;font-size:15px;text-shadow:0 2px 4px rgba(0,0,0,.7);pointer-events:none;animation:clUp 1.5s ease-out forwards}.cl-float.calm{animation:clFade 1.5s linear forwards}
 @keyframes clUp{0%{opacity:0;transform:translate(-50%,10px)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-46px)}}@keyframes clFade{0%,70%{opacity:1}100%{opacity:0}}
-.cl-banner{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:80;display:flex;gap:10px;align-items:center;background:linear-gradient(90deg,rgba(40,32,14,.95),rgba(24,26,32,.95));color:#fff;border:1px solid #f0b33a;border-radius:12px;padding:8px 14px;max-width:min(460px,92vw);box-shadow:0 6px 24px rgba(0,0,0,.45);animation:clIn .35s ease-out;pointer-events:none}
-.cl-banner .ic{font-size:24px}.cl-banner b{display:block;font-size:15px}.cl-banner small{display:block;color:#d8d2c4;font-size:12px}.cl-banner.out{opacity:0;transition:opacity .35s}.cl-banner.calm{animation:none}
-@keyframes clIn{0%{opacity:0;transform:translate(-50%,-14px) scale(.96)}100%{opacity:1;transform:translate(-50%,0)}}
 .cl-conf{position:fixed;left:50%;top:44%;z-index:75;pointer-events:none}.cl-conf i{position:absolute;width:7px;height:10px;border-radius:2px;animation:clPop 1.1s ease-out forwards}
 @keyframes clPop{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--dx),calc(var(--dy) + 90px)) rotate(540deg);opacity:0}}
 #cl-combo{position:fixed;right:14px;top:46%;z-index:65;background:rgba(18,22,28,.85);color:#ffd36b;border:1px solid #ffd36b77;border-radius:10px;padding:3px 9px;font-weight:700;font-size:13px;pointer-events:none}#cl-combo.pop{animation:clCombo .3s ease-out}
 @keyframes clCombo{0%{transform:scale(1.35)}100%{transform:scale(1)}}
 #cl-btn.dot,#cl-qbtn.dot{position:relative}#cl-btn.dot::after,#cl-qbtn.dot::after{content:"";position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;background:#e9776b}
-@media (max-width:720px){.cl-ov{align-items:flex-end}.cl-box{width:100vw;max-height:80vh;border-radius:14px 14px 0 0}.cl-grid{grid-template-columns:1fr}#core-pill{top:auto;bottom:calc(150px + env(safe-area-inset-bottom));font-size:12px}.cl-banner{top:auto;bottom:40%}#cl-combo{top:30%}}`;document.head.appendChild(s);}
+@media (max-width:720px){.cl-ov{align-items:flex-end}.cl-box{width:100vw;max-height:80vh;border-radius:14px 14px 0 0}.cl-grid{grid-template-columns:1fr}#core-pill{top:auto;bottom:calc(150px + env(safe-area-inset-bottom));font-size:12px}#cl-combo{top:30%}}`;document.head.appendChild(s);}
 
 /* ───────── 시작 ───────── */
 let introChecked=false,tk=0;

@@ -69,7 +69,6 @@ body.ui-calm .nt-t{animation:none!important}
 #nt-set label{display:flex;gap:5px;align-items:center;cursor:pointer;min-height:36px}
 #nt-set input{width:18px;height:18px;accent-color:var(--amber,#f0b33a)}
 body.ui-clean #nt-stack{display:none!important}
-body.nt-intro .cl-banner{display:none!important}
 @media (max-width:760px),(max-height:500px) and (pointer:coarse){
  #nt-stack{top:calc(var(--hud-right-b,170px) + 6px);right:max(8px,env(safe-area-inset-right,0px));width:min(250px,64vw)}
  .nt-t{font-size:12.5px;padding:5px 8px;align-items:center}
@@ -105,7 +104,7 @@ function toastOf(n){const key=n.key||(n.type+"|"+norm(n.title));
   if(ex){ex.n++;ex.data=n;ex.el.querySelector("b").textContent=n.title;const s=ex.el.querySelector(".s");if(s)s.textContent=n.text||"";ex.el.querySelector(".n").textContent="×"+ex.n;ex.el.querySelector(".n").hidden=false;return false;}
   const low=live.find(t=>t.data.priority<2);
   if(n.priority===1){
-    if(live.length&&n.type==="reward"&&n.key&&!n.action)return false;
+    if(live.length&&n.type==="reward"&&(n.action==="journey"||n.key&&!n.action))return false;
     if(isPhone()&&low)drop(low,true);
   }
   if(live.length>=2)drop(low||live[0],true);
@@ -202,9 +201,6 @@ function hookToasts(){const T=$("toasts");if(!T||T.__nt)return !!T;T.__nt=1;T.se
 function hookG(){const g=window.__g;if(!g||g.__ntToast)return !!(g&&g.__ntToast);g.__ntToast=1;const o=g.toast;
   // 다른 모듈이 부르는 __g.toast: 그대로 본체 toast로 보내면 위 hookToasts가 받아 온다(효과음, XP 표시 고침 유지)
   g.toast=function(t){return o.apply(this,arguments);};g.toast.__orig=o;return true;}
-function hookBanners(){if(!window.MutationObserver||!document.body)return;
-  new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(!n.classList)continue;
-    if(n.classList.contains("cl-banner")){const t=(n.innerText||n.textContent||"").replace(/\s*\n\s*/g,", ").trim();if(t)push({type:"reward",title:t.slice(0,80),priority:2,logOnly:true,silent:true,action:"journey"});}}}).observe(document.body,{childList:true});}
 function hookNet(){const N=window.__net;if(!N||!N.on||N.__nt)return !!(N&&N.__nt);N.__nt=1;
   try{N.on("event",e=>{if(!e)return;
     if(e.t==="bossUp")push({type:"event",priority:3,icon:"⚔️",title:"공동 보스 등장!",text:(e.name||"")+(e.spot?" @ "+e.spot:"")+", 다 같이 F로 공격",action:"event",key:"boss"});
@@ -212,9 +208,9 @@ function hookNet(){const N=window.__net;if(!N||!N.on||N.__nt)return !!(N&&N.__nt
     else if(e.t==="meetup")push({type:"event",priority:2,icon:"⚡",title:"번개 모임이 열렸어요",text:e.spot?e.spot+"에 10분 안에 모이기":"",action:"event",key:"meet"});
   });}catch(_){}
   return true;}
-function boot(){css();stackEl();let n=0;const t=setInterval(()=>{const a=hookToasts(),b=hookG(),c=hookNet();if((a&&b&&c)||++n>120)clearInterval(t);},500);hookBanners();setInterval(bell,5000);}
+function boot(){css();stackEl();let n=0;const t=setInterval(()=>{const a=hookToasts(),b=hookG(),c=hookNet();if((a&&b&&c)||++n>120)clearInterval(t);},500);setInterval(bell,5000);}
 if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);else boot();
 
-window.Notify={push,open,close,dnd,get quiet(){return quiet();},busy(r,on){if(on)busyR.add(r);else busyR.delete(r);bell();},list:()=>S.log.slice(),get unread(){return unread()},readAll,bellBtn,
+window.Notify={push,open,close,dnd,get quiet(){return quiet();},get rewardQuiet(){return !!S.mute.reward||quiet()||document.body.classList.contains("tour-photo");},busy(r,on){if(on)busyR.add(r);else busyR.delete(r);bell();},list:()=>S.log.slice(),get unread(){return unread()},readAll,bellBtn,
   on:(ev,fn)=>{if(ev==="push")subs.push(fn);},types:TYPES.map(t=>t[0]),get isOpen(){return centerOpen},_guess:guess};
 })();
