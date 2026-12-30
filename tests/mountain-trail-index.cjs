@@ -34,4 +34,24 @@ assert.equal(state.cells.size,1);
 assert.equal(state.cells.get("4,0").runs.length,1);
 index(4,[[-249,-17],[-246,-10]]);
 assert(state.segments.get("-4,-1").some(s=>s.way.id===4));
-console.log("PASS mountain interior, edge margins, ordering and surface station");
+// A long staircase can cross hundreds of treads but just a few tiles.
+// Keep the two runs separate if campus cuts through the middle of one tile.
+const cutout=state.inCampus;
+state.cells.clear();state.inCampus=(x,z)=>x>=20&&x<28&&z>311&&z<313;
+const read=state.cells.get;
+let lookups=0;
+state.cells.get=function(k){lookups++;return read.call(this,k);};
+const stair=[[0,312],[96,312],[96,352]];
+for(const _ of indexWay({type:"steps",id:5,step_count:544,handrail:"yes"},stair)){}
+const a=read.call(state.cells,"0,4"),b=read.call(state.cells,"1,4"),c=read.call(state.cells,"1,5");
+assert.deepEqual(a.runs.map(o=>[o.first,o.end]),[[0,80],[112,256]]);
+assert.deepEqual(b.runs.map(o=>[o.first,o.end]),[[256,384],[0,32]]);
+assert.deepEqual(c.runs.map(o=>[o.first,o.end]),[[32,160]]);
+assert.deepEqual(a.runs[0].startNormal,[-0,1]);
+assert.deepEqual(b.runs[0].endNormal,[-1,1]);
+assert.deepEqual(b.runs[1].startNormal,[-1,1]);
+assert.deepEqual(c.runs[0].endNormal,[-1,0]);
+assert.equal(c.rails[0],c.runs[0]);
+assert(lookups<=5,"adjacent treads should reuse the active tile, got "+lookups+" lookups");
+state.inCampus=cutout;
+console.log("PASS mountain interior, margins, ordering, UVs and split stair runs");

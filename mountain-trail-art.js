@@ -136,6 +136,10 @@
     api.stats=state.stats;
     api.follow(g.P.x,g.P.z);
   }
+  function joinNormals(ax,az,bx,bz){
+    const d=Math.max(.55,1+ax*bx+az*bz);
+    return [(ax+bx)/d,(az+bz)/d];
+  }
   function* indexWay(way,pts) {
     const campusWidth=Number.isInteger(way.campusRoad) &&
       window.CampusWalkways?.width(state.g.D.r[way.campusRoad],way.campusRoad);
@@ -146,15 +150,18 @@
     const margin=width/2+3,guard=TILE+margin;
     if(way.id!==337498790&&pts.every(([x,z])=>
       state.inCampus(x-guard,z-guard)&&state.inCampus(x+guard,z+guard)))return;
-    const normals=[],dist=[0];
+    // Keep just the previous normal. The two endpoints use their own edge twice.
+    const dist=new Array(pts.length),joins=new Array(pts.length);
+    dist[0]=0;
+    let px,pz;
     for(let i=1;i<pts.length;i++){
       const dx=pts[i][0]-pts[i-1][0],dz=pts[i][1]-pts[i-1][1],len=Math.hypot(dx,dz);
-      normals.push([-dz/len,dx/len]);dist.push(dist[i-1]+len);
+      const nx=-dz/len,nz=dx/len;
+      if(i===1){px=nx;pz=nz;}
+      joins[i-1]=joinNormals(px,pz,nx,nz);
+      px=nx;pz=nz;dist[i]=dist[i-1]+len;
     }
-    const joins=pts.map((p,i)=>{
-      const a=normals[Math.max(0,i-1)],b=normals[Math.min(i,normals.length-1)];
-      const d=Math.max(.55,1+a[0]*b[0]+a[1]*b[1]);return [(a[0]+b[0])/d,(a[1]+b[1])/d];
-    });
+    joins[pts.length-1]=joinNormals(px,pz,px,pz);
     const bridge=way.bridge && way.bridge!=="no";
     const overall=dist[dist.length-1],g=state.ground;
     const deck=bridge && overall<=55 ? [g(...pts[0]),g(...pts[pts.length-1])] : null;
@@ -181,7 +188,8 @@
       const seg={a,b,dx:b[0]-a[0],dz:b[1]-a[1],len,width,way};
       for(let iz=minZ;iz<=maxZ;iz++)
         for(let ix=minX;ix<=maxX;ix++){
-          const k=key(ix,iz);if(!state.segments.has(k))state.segments.set(k,[]);state.segments.get(k).push(seg);
+          const k=key(ix,iz),list=state.segments.get(k);
+          if(list)list.push(seg);else state.segments.set(k,[seg]);
         }
       if(state.inCampus(...a)&&state.inCampus(...b)){textureStation+=surfaceLength;continue;}
       // Store one range per uninterrupted stretch of a segment in a tile.
@@ -194,16 +202,18 @@
         x0=x1;z0=z1;
         // Campus roads and the three original Trails courses supply their own surfaces.
         if(state.inCampus(x,z)){lastCell=null;continue;}
-        const ix=Math.floor(x/TILE),iz=Math.floor(z/TILE),k=key(ix,iz);
-        let cell=state.cells.get(k);
-        if(!cell){cell={ix,iz,runs:[]};state.cells.set(k,cell);}
-        if(cell!==lastCell){
+        const ix=Math.floor(x/TILE),iz=Math.floor(z/TILE);
+        if(lastCell&&lastCell.ix===ix&&lastCell.iz===iz)run.end=i;
+        else{
+          const k=key(ix,iz);
+          let cell=state.cells.get(k);
+          if(!cell){cell={ix,iz,runs:[]};state.cells.set(k,cell);}
           run={seg,startNormal:joins[j],endNormal:joins[j+1],d:dist[j],textureStation,surfaceLength,
             n,first:i-1,end:i,steps,deck,overall,surveyed};
           cell.runs.push(run);
           if(hasRail)(cell.rails??=[]).push(run);
           lastCell=cell;
-        }else run.end=i;
+        }
         state.stats.spans++;
       }
       textureStation+=surfaceLength;
