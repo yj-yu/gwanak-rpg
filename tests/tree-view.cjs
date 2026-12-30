@@ -34,28 +34,55 @@ function test(shift){
     }
   }
   const writes=[];
+  let copy=I.main.u.value.image.data.slice();
   const gl={pixelStorei(){},texSubImage2D(t,l,x,y,width,height,fmt,type,data,offset){
     assert.equal(offset,0);assert.equal(data,I.main.u.value.image.data);
+    copy.set(data.subarray(0,width*height));
     writes.push(width*height);
   }};
   const gpu={properties:{get:t=>({__version:t.version,__webglTexture:{}})},
     state:{activeTexture(){},bindTexture(){}},getContext:()=>gl};
   const width=1<<shift;
   c.aspect=1;c.updateProjectionMatrix();
-  for(const n of [0,3,1,width-3,width,width+4,3]){
+  for(const n of [0,3,1,width-3,width,width+4,3,3]){
+    const head=Math.min(3,n);
+    const changed=n>0&&(copy[0]!==head||copy.subarray(head,head+n).some((v,i)=>v!==i));
     R.n=n;R.x.fill(0,0,n);R.z.fill(-24,0,n);R.k.fill(1,0,n);R.on.fill(1,0,n);R.r.fill(1,0,n);
     scope.Trees.refresh();
     I.list(gpu,c,I.main,false,c);
     const seen=draw(I.main),table=I.main.u.value.image.data;
     assert.deepEqual(seen,Array.from({length:n},(_,i)=>i));
     if(n){
+      assert.equal(copy[0],head);
+      assert.deepEqual(Array.from(copy.subarray(head,head+n)),seen);
+    }
+    if(changed){
       assert.equal(writes.length,1);
       assert.equal(writes[0],n+Math.min(n,3)<=width?n+Math.min(n,3):width*Math.ceil((n+3)/width));
       assert(table[0]>=I.main.draws&&table[0]+n<=writes[0]);
-    }else assert.deepEqual(writes,[]);
+    }else assert.deepEqual(writes,[],"same draw offsets and tree ids");
     writes.length=0;
     I.list(gpu,c,I.main,false,c);
     assert.deepEqual(writes,[],"cached view updated twice");
+  }
+  // Same count and draw base, different order. Then invalidate the WebGL
+  // handle while keeping the camera view and CPU table unchanged.
+  R.z[1]=-21;
+  scope.Trees.refresh();
+  I.list(gpu,c,I.main,false,c);
+  assert.deepEqual(writes.splice(0),[6]);
+  assert.deepEqual(Array.from(copy.subarray(3,6)),[1,0,2]);
+  for(const pass of [I.main,I.shade]){
+    const texture=pass.u.value;
+    for(const state of [{},{__version:texture.version-1,__webglTexture:{}}]){
+      const version=texture.version;
+      scope.Trees.refresh();
+      I.list({properties:{get:()=>state}},c,pass,pass===I.shade,c);
+      assert(texture.version>version,"missing or stale GPU table needs a full upload");
+    }
+    const current={properties:{get:()=>({__version:texture.version,__webglTexture:{}})}};
+    scope.Trees.refresh();
+    I.list(current,c,pass,pass===I.shade,c);
   }
   // Cross the camera's four-metre refresh threshold in both directions.
   // The scratch ordering of one pass must not be retained by the other.

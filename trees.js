@@ -404,8 +404,9 @@ function repaint(){const R=ROWS;for(let i=0;i<R.n;i++)if(R.on[i]){const a=i*F,sp
 
 /* ───────── 보이는 나무 고르기 ───────── */
 /* 자리표에서 쓰는 줄만 바로 올린다. three 를 거치면 표 전체를 올리는 데다, 그림 크기를 512로 묶은 휴대폰에서는 올릴 때마다 경고문을 찍어 프레임마다 몇 ms 를 쓴다 */
-function putTable(r,t,used){
+function putTable(r,t,used,diff){
   const p=r.properties.get(t),w=p.__webglTexture;if(!w||t.version!==p.__version){t.needsUpdate=true;return;}
+  if(!diff)return;
   const gl=r.getContext(),A=t.image.data,H=Math.min(t.image.height,Math.ceil(used/TW));r.state.activeTexture(gl.TEXTURE0);r.state.bindTexture(gl.TEXTURE_2D,w);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,Math.min(TW,used),H,gl.RED_INTEGER,gl.UNSIGNED_INT,A,0);}
@@ -453,11 +454,12 @@ function list(r,cam,o,shadow,eyeCam){
   }
   if(!shadow){L.set(t.lod[0]*zoomed*Qk,t.lod[1]*zoomed*Qk,t.lod[2]*zoomed*Qk,t.lod[3]*zoomed*Qk);o.q=Qk;if(est<t.cap*.80&&Qk<1)Qk=Math.min(1,Qk*1.02);}
   const head=Math.min(n,PARTS.length*3),tot=head+n;if(tot>o.size){let s=o.size;while(s<tot)s*=2;o.size=s;o.u.value.dispose();o.u.value=new T.DataTexture(new Uint32Array(s),TW,s/TW,T.RedIntegerFormat,T.UnsignedIntType);}
-  const A=o.u.value.image.data;let at=head,d=0,tris=0;
+  // Rebuilding a view can produce the same offsets and tree IDs.
+  const A=o.u.value.image.data;let at=head,d=0,tris=0,diff=0;
   // 가까운 단계부터 그려 가려진 잎을 덜 칠한다
-  for(let l=0;l<3;l++)for(let q=0;q<PARTS.length;q++){const s=q*3+l;if(!cnt[s])continue;const g=PARTS[q].lods[l];pos[s]=at;A[d]=at;o.s[d]=g[0]*4;o.c[d]=g[1];o.n[d]=cnt[s];o.b[d]=at;d++;at+=cnt[s];tris+=g[1]/3*cnt[s];}
-  for(let i=0;i<n;i++)if(sl[i]<65535)A[pos[sl[i]]++]=ids[i];
-  o.draws=d;o.tris=tris;o.inst=at-head;if(o.inst)putTable(r,o.u.value,at);
+  for(let l=0;l<3;l++)for(let q=0;q<PARTS.length;q++){const s=q*3+l;if(!cnt[s])continue;const g=PARTS[q].lods[l];pos[s]=at;diff|=A[d]^at;A[d]=at;o.s[d]=g[0]*4;o.c[d]=g[1];o.n[d]=cnt[s];o.b[d]=at;d++;at+=cnt[s];tris+=g[1]/3*cnt[s];}
+  for(let i=0;i<n;i++)if(sl[i]<65535){const j=pos[sl[i]]++;diff|=A[j]^ids[i];A[j]=ids[i];}
+  o.draws=d;o.tris=tris;o.inst=at-head;if(o.inst)putTable(r,o.u.value,at,diff);
 }
 function draw(r,mat,o){
   if(!o.draws)return;const p=r.properties.get(mat).currentProgram;if(!p)return;const u=p.getUniforms().map.uTb;if(!u)return;const gl=r.getContext(),ri=r.info.render;
