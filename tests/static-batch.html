@@ -32,7 +32,8 @@ const tri=g=>{const o=[],x=g.index?.array,n=x?x.length:g.attributes.position.cou
 window.test=async()=>{
   const before=all.map(m=>tri(m.geometry));
   const out={},view=v=>{C.layers.__view=v;};let first=frame();
-  for(let i=0;i<200;i++){R.render(S,C);await new Promise(k=>setTimeout(k,60));const s=StaticBatch.stats();if(s.groups&&!s.busy&&s.veiled)break;}
+  // Software WebGL can still be compiling groups after 200 draws.
+  for(let i=0;i<850;i++){R.render(S,C);await new Promise(k=>setTimeout(k,60));const s=StaticBatch.stats();if(s.groups&&!s.busy&&s.veiled)break;}
   for(let i=0;i<12;i++){R.render(S,C);await new Promise(k=>setTimeout(k,20));}
   const on=frame();view(false);const off=frame();view(true);out.stats=StaticBatch.stats();out.on=[on.calls,on.tris,on.err];out.off=[off.calls,off.tris,off.err];out.same=diff(on,off);out.first=diff(first,off);
   // 색 바꾸기는 바로 따라가고, 움직인 것과 재질을 바꾼 것은 스스로 그린다
@@ -44,7 +45,8 @@ window.test=async()=>{
   out.rest=[bad()];const kid=root.children[3];root.position.x+=2;out.rest.push(bad());root.visible=false;for(let i=0;i<20;i++)S.updateMatrixWorld();root.position.z-=3;S.updateMatrixWorld();S.updateMatrixWorld();root.visible=true;out.rest.push(bad());
   S.add(kid);out.rest.push(bad());kid.rotation.y+=1;out.rest.push(bad());kid.matrix.makeTranslation(9,9,9);out.rest.push(bad());S.position.y=.5;out.rest.push(bad());S.position.y=0;bad();
   const stored=()=>copies.filter(m=>MemDiet._.slim.get(m.geometry.attributes.position)?.key).length;
-  for(let i=0;i<400&&stored()<copies.length;i++){
+  // The final attribute can be queued while earlier keys are visible.
+  for(let i=0;i<1100&&(stored()<copies.length||MemDiet.stats().vault.wait);i++){
     if(i%8===0)R.render(S,C);
     await new Promise(k=>setTimeout(k,25));
   }

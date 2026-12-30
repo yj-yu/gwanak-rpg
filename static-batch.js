@@ -217,15 +217,20 @@ class Group{
       const stride=this.items.length<=256?1:2;
       out.sbItem={b:make("sbItem",1,stride===1?5121:5123,stride,false),stride};
     }
-    const wide=this.wide=nv>65535,ISZ=this.isz=wide?4:2,IT=this.itype=wide?5125:5123;
-    // 인덱스 버퍼는 처음 한 번은 인덱스 자리로 묶어야 한다(WebGL 규칙). three 의 정점 배열을 건드리지 않게 임시 배열에서
-    const ib=gl.createBuffer(),was=gl.getParameter(gl.VERTEX_ARRAY_BINDING),tmpA=gl.createVertexArray();gl.bindVertexArray(tmpA);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bindVertexArray(was);gl.deleteVertexArray(tmpA);
-    gl.bindBuffer(COPY,ib);gl.bufferData(COPY,ni*ISZ,gl.STATIC_DRAW);bufs.push(ib);
-    const ia=new T.GLBufferAttribute(ib,IT,1,ISZ,ni);ia.array={constructor:Object};geo.index=ia;geo.setDrawRange(0,0);geo.boundingSphere=new T.Sphere(new T.Vector3(),1e6);geo.boundingBox=new T.Box3();this.bufs=bufs;this.out=out;this.ib=ib;yield;
+    // Array offsets count vertices. Element offsets count bytes.
+    const indexed=this.items.some(it=>it.ix),wide=this.wide=nv>65535,ISZ=this.isz=indexed?(wide?4:2):1;
+    let ib=null;
+    if(indexed){
+      const IT=this.itype=wide?5125:5123;
+      ib=gl.createBuffer();
+      const was=gl.getParameter(gl.VERTEX_ARRAY_BINDING),tmpA=gl.createVertexArray();
+      gl.bindVertexArray(tmpA);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bindVertexArray(was);gl.deleteVertexArray(tmpA);
+      gl.bindBuffer(COPY,ib);gl.bufferData(COPY,ni*ISZ,gl.STATIC_DRAW);bufs.push(ib);
+      const ia=new T.GLBufferAttribute(ib,IT,1,ISZ,ni);ia.array={constructor:Object};geo.index=ia;
+    }
+    geo.setDrawRange(0,0);geo.boundingSphere=new T.Sphere(new T.Vector3(),1e6);geo.boundingBox=new T.Box3();this.bufs=bufs;this.out=out;this.ib=ib;yield;
     let sent=0;const push=(b,at,data)=>{gl.bindBuffer(COPY,b);gl.bufferSubData(COPY,at,data);sent+=data.byteLength;};
-    // Keep full precision for CPU readback. Rows stay fixed when pruning
-    // a hidden item later changes its neighbours' indices in this.items.
-    // Each row starts with XYZ minima, then stores the three decode scales.
+    // Fixed readback rows survive pruning: XYZ minima then three scales.
     const ranges=this.ranges=out.position.q==="p"?new Float64Array(6*this.items.length):null;
     upload:for(let n=0;n<this.items.length;n++){
       const it=this.items[n],g=it.r.g,from=it.from||0,use=it.use,N=it.nv;
@@ -294,7 +299,7 @@ class Group{
         push(out.sbItem.b,(it.vb+v0)*stride,d);
         if(performance.now()>API._until||sent>BYTES){sent=0;yield;if(!valid(it))continue upload;}
       }
-      for(let i0=0;i0<it.count;i0+=60000){const m=Math.min(60000,it.count-i0),d=uploadView(wide?Uint32Array:Uint16Array,m),s=it.ix,q=it.ix0||0;for(let i=0;i<m;i++)d[i]=it.vb+(s?s[q+i0+i]:i0+i);push(ib,(it.ib+i0)*ISZ,d);if(performance.now()>API._until||sent>BYTES){sent=0;yield;if(!valid(it))continue upload;}}
+      if(indexed)for(let i0=0;i0<it.count;i0+=60000){const m=Math.min(60000,it.count-i0),d=uploadView(wide?Uint32Array:Uint16Array,m),s=it.ix,q=it.ix0||0;for(let i=0;i<m;i++)d[i]=it.vb+(s?s[q+i0+i]:i0+i);push(ib,(it.ib+i0)*ISZ,d);if(performance.now()>API._until||sent>BYTES){sent=0;yield;if(!valid(it))continue upload;}}
       // Match adopt(): a lone slice cannot restore a larger position array.
       // Other materials may complete a split mesh, so keep their mappings.
       if(use&&it.r.parts.length===1&&N<g.attributes.position.count)it.map=undefined;
@@ -314,8 +319,7 @@ class Group{
     this.mesh.layers=new OnlyView();this.mesh.layers.hide=false;
     // 처음 그리는 프레임에 그림을 몰아 올리지 않게 한 장씩 미리 올린다
     for(const k in this.src){const t=this.src[k],d=t&&t.isTexture&&t.version&&!t.isRenderTargetTexture&&t.source?.data;if(!d||d.complete===false||R.properties.get(t).__version===t.version)continue;yield;try{R.initTexture(t);}catch(e){}yield;}
-    // Keep the original shader row numbers. Only the list used for
-    // culling may shrink after the transform texture has been written.
+    // Pruning never changes shader row numbers.
     prune();
   }
   place(it,n){
@@ -334,7 +338,20 @@ class Group{
       L.s[n]=it.ib*this.isz;L.c[n++]=c;tri+=c/3;}
     L.n=n;L.tri=tri;
   }
-  draw(L){if(!L.n)return;const i=R.info.render;if(MD){MD.multiDrawElementsWEBGL(gl.TRIANGLES,L.c,0,this.itype,L.s,0,L.n);i.calls++;}else{for(let k=0;k<L.n;k++)gl.drawElements(gl.TRIANGLES,L.c[k],this.itype,L.s[k]);i.calls+=L.n;}i.triangles+=L.tri;}
+  draw(L){
+    if(!L.n)return;
+    const i=R.info.render;
+    if(MD){
+      if(this.itype)MD.multiDrawElementsWEBGL(gl.TRIANGLES,L.c,0,this.itype,L.s,0,L.n);
+      else MD.multiDrawArraysWEBGL(gl.TRIANGLES,L.s,0,L.c,0,L.n);
+      i.calls++;
+    }else{
+      if(this.itype)for(let k=0;k<L.n;k++)gl.drawElements(gl.TRIANGLES,L.c[k],this.itype,L.s[k]);
+      else for(let k=0;k<L.n;k++)gl.drawArrays(gl.TRIANGLES,L.s[k],L.c[k]);
+      i.calls+=L.n;
+    }
+    i.triangles+=L.tri;
+  }
   sort(x,z){
     const I=this.items;
     if(I.length<3){this.order=null;return;}
