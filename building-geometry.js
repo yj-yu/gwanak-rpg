@@ -801,6 +801,54 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
       }
       return a/2;
     }
+    // Roof rings sum the closing edge first. Keep that order for thin insets.
+    function ringArea(p){
+      let a=0;
+      for(let i=0,j=p.length-1;i<p.length;j=i++)a+=p[j][0]*p[i][1]-p[i][0]*p[j][1];
+      return a/2;
+    }
+    function cleanRing(p){
+      const o=[];
+      for(const q of p){
+        const l=o[o.length-1];
+        if(!l||Math.hypot(q[0]-l[0],q[1]-l[1])>0.05)o.push(q);
+      }
+      if(o.length>2&&Math.hypot(o[0][0]-o[o.length-1][0],o[0][1]-o[o.length-1][1])<0.05)o.pop();
+      return o;
+    }
+    function segDist(x,z,a,b){
+      const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz||1;
+      const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l));
+      return Math.hypot(a[0]+dx*t-x,a[1]+dz*t-z);
+    }
+    function edgeDist(x,z,p){
+      let m=1e9;
+      for(let i=0;i<p.length;i++)m=Math.min(m,segDist(x,z,p[i],p[(i+1)%p.length]));
+      return m;
+    }
+    // Positive d points inward. Each edge contributes to two adjacent miters.
+    function offsetRaw(p,d){
+      const n=p.length,o=[];
+      if(!n)return o;
+      const s=Math.sign(ringArea(p))||1;
+      function inward(a,b){
+        const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;
+        return [-dz/l*s,dx/l*s];
+      }
+      const first=inward(p[n-1],p[0]);
+      let prev=first;
+      for(let i=0;i<n;i++){
+        const b=p[i],next=i+1===n?first:inward(b,p[i+1]);
+        let x=prev[0]+next[0],z=prev[1]+next[1];
+        const len=Math.hypot(x,z);
+        if(len<1e-3){x=prev[0];z=prev[1];}
+        else{x/=len;z/=len;}
+        const k=Math.sign(d)*Math.min(Math.abs(d)/Math.max(0.3,x*prev[0]+z*prev[1]),Math.abs(d)*2.5);
+        o.push([b[0]+x*k,b[1]+z*k]);
+        prev=next;
+      }
+      return o;
+    }
     function normRaw(a,c){
       const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz)||1;
       return [dz/L,-dx/L];
@@ -866,7 +914,7 @@ reflectedLight.indirectDiffuse+=shFill*sk*BRDF_Lambert(material.diffuseColor);}`
       return {ax,ay,c,len:s1-s0,wid:t1-t0,ry:Math.atan2(ax[1],ax[0]),
         at:(s,t)=>[c[0]+ax[0]*s+ay[0]*t,c[1]+ax[1]*s+ay[1]*t]};
     }
-    return {pip,area,normRaw,outN,offsetPoly,clean,frame};
+    return {pip,area,normRaw,outN,offsetPoly,clean,frame,ringArea,cleanRing,segDist,edgeDist,offsetRaw};
   })();
 
   // 건물의 상자마다 같은 여섯 면과 무늬 좌표를 만들지 않는다. 밑면은 높이 0이고 윗면은 1이다.

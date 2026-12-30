@@ -144,10 +144,7 @@ API.spec=SPEC;
 const {tri,quad}=window.BuildingGeometry;
 function Acc(){const walls=BuildingGeometry.acc();walls.u1=[];return walls;}
 function toGeo(groups){return FacadeOpening.geometry(groups,true);}
-function pip(x,z,pts){let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const xi=pts[i][0],zi=pts[i][1],xj=pts[j][0],zj=pts[j][1];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))ins=!ins;}return ins;}
-const area=p=>{let a=0;for(let i=0,j=p.length-1;i<p.length;j=i++)a+=p[j][0]*p[i][1]-p[i][0]*p[j][1];return a/2;};
-function segDist(px,pz,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],L2=dx*dx+dz*dz||1;const t=clamp(((px-a[0])*dx+(pz-a[1])*dz)/L2,0,1);return Math.hypot(a[0]+dx*t-px,a[1]+dz*t-pz);}
-function edgeDist(x,z,p){let m=1e9;for(let i=0;i<p.length;i++)m=Math.min(m,segDist(x,z,p[i],p[(i+1)%p.length]));return m;}
+const {pip,ringArea:area,segDist,edgeDist,offsetRaw}=window.BuildingGeometry.footprint;
 function clean(p){const o=[];for(const q of p){const l=o[o.length-1];if(!l||Math.hypot(q[0]-l[0],q[1]-l[1])>0.3)o.push([q[0],q[1]]);}
   if(o.length>2&&Math.hypot(o[0][0]-o[o.length-1][0],o[0][1]-o[o.length-1][1])<0.3)o.pop();
   // 거의 일직선인 점 제거
@@ -156,11 +153,6 @@ function clean(p){const o=[];for(const q of p){const l=o[o.length-1];if(!l||Math
   return o;}
 // 바깥 법선(외곽선 안팎 검사로 확정)
 function outN(a,c,P){const L=Math.hypot(c[0]-a[0],c[1]-a[1])||1;const n=[(c[1]-a[1])/L,-(c[0]-a[0])/L];const m=[(a[0]+c[0])/2+n[0]*0.15,(a[1]+c[1])/2+n[1]*0.15];return pip(m[0],m[1],P)?[-n[0],-n[1]]:n;}
-// d>0 안쪽, d<0 바깥(마이터)
-function offsetRaw(p,d){const s=Math.sign(area(p))||1,n=p.length,o=[];
-  for(let i=0;i<n;i++){const a=p[(i-1+n)%n],b=p[i],c=p[(i+1)%n];const e1=[b[0]-a[0],b[1]-a[1]],e2=[c[0]-b[0],c[1]-b[1]];const l1=Math.hypot(...e1)||1,l2=Math.hypot(...e2)||1;
-    const n1=[-e1[1]/l1*s,e1[0]/l1*s],n2=[-e2[1]/l2*s,e2[0]/l2*s];let m=[n1[0]+n2[0],n1[1]+n2[1]];const ml=Math.hypot(...m);if(ml<1e-3)m=n1;else m=[m[0]/ml,m[1]/ml];
-    const k=Math.sign(d)*Math.min(Math.abs(d)/Math.max(0.3,m[0]*n1[0]+m[1]*n1[1]),Math.abs(d)*2.5);o.push([b[0]+m[0]*k,b[1]+m[1]*k]);}return o;}
 function inset(p,d){const o=offsetRaw(p,d);for(const q of o)if(!pip(q[0],q[1],p)||edgeDist(q[0],q[1],p)<d*0.5)return null;
   if(Math.sign(area(o))!==Math.sign(area(p))||Math.abs(area(o))<Math.abs(area(p))*0.18)return null;
   // 변이 뒤집히지 않았는지
