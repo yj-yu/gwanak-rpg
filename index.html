@@ -1021,7 +1021,18 @@ const STMAX=()=>window.Vitals?Vitals.stMax:100;/* 기력 최대(레벨, 체력 �
 const TSCALE=10; // ×1에서 게임 1분 = 실제 10초. 걸음(초당 8m)과 합치면 게임 1분에 80m로 실제 걷는 속도와 맞는다
 let tmin=8*60+20,speed=1;const hourOf=()=>(tmin%1440)/60,dayIdx=()=>Math.floor(tmin/1440);const DAYN=["월","화","수","목","금","토","일"];
 const wday=()=>dayIdx()%7;const dateOf=d=>{const t=new Date(2026,2,2+d);return `${t.getMonth()+1}월 ${t.getDate()}일 (${DAYN[d%7]})`;};
-const nowLectures=()=>{const w=wday(),m=Math.round(tmin%1440);let n=0;for(const c of COURSES)for(const s of c.slots)if(s.d===w&&m>=s.s&&m<s.e){n++;break;}return n;};
+// Accepted slots never overlap within a course. Build today's minute counts once.
+const liveCounts=new Int16Array(1441);let countDay=-1;
+function nowLectures(){
+  const d=wday();
+  if(d!==countDay){
+    liveCounts.fill(0);
+    for(const c of COURSES)for(const s of c.slots)if(s.d===d){liveCounts[s.s]++;liveCounts[s.e]--;}
+    for(let m=1;m<1440;m++)liveCounts[m]+=liveCounts[m-1];
+    countDay=d;
+  }
+  return liveCounts[Math.floor(tmin%1440)]||0;
+}
 
 /* ───────── 사람 모델 ───────── */
 const bodyG=new THREE.CylinderGeometry(0.32,0.38,1.1,8),headG=new THREE.SphereGeometry(0.28,10,8);
@@ -1794,10 +1805,17 @@ function playerStep(rdt){ // 실제 이동 시간(초). 정지 중이면 0
 
 /* ───────── 화면 갱신 ───────── */
 let sideDirty=true;
-function flushSide(){if(!sideDirty)return;sideDirty=false;const h=hourOf();const todo=[];
+function flushSide(){
+  // The side panel's ten-minute refresh misses e.g. 10:45. Follow the HUD clock.
+  const minute=Math.floor(tmin);
+  if(COURSES.length&&minute!==_hudPrev.lectMinute){
+    _hudPrev.lectMinute=minute;
+    const n=nowLectures();
+    if(n!==_hudPrev.lectCount){_hudPrev.lectCount=n;$("liveLect").textContent=n?`지금 캠퍼스에서 실제 시간표상 ${n}개 강의가 진행 중`:"지금은 진행 중인 강의가 없어요";}
+  }
+  if(!sideDirty)return;sideDirty=false;const h=hourOf();const todo=[];
   if(!P.classes.length)todo.push(`<li>오늘은 ${wday()>4?"주말이라 ":""}수업이 없어요</li>`);
   for(const c of P.classes)todo.push(`<li class="${c.st==="done"||c.st==="late"?"done":c.st==="miss"?"miss":""}">${fmt(c.h*60)}~${fmt((c.end||c.h+1.25)*60)} ${esc(c.name)}, ${esc(c.room||c.b.label)}${c.st==="miss"?" (결석)":c.st==="late"?" (지각)":c.st==="skip"?" (지난 수업)":""}</li>`);
-  if(COURSES.length){const n=nowLectures();$("liveLect").textContent=n?`지금 캠퍼스에서 실제 시간표상 ${n}개 강의가 진행 중`:"지금은 진행 중인 강의가 없어요";}
   todo.push(`<li class="${P.ateMeal["점심"]?"done":""}">점심 먹기 (11:30~14:00, 식당 건물에서 E)</li>`);
   for(const q of P.quests)todo.push(`<li class="${q.done?"done":"q"}">${esc(q.title)} <span class="note">(${esc(q.from.name)})</span></li>`);
   if(h>=21)todo.push(`<li>관악사(9xx동)에 들어가 자기</li>`);{const t2=HK("todo",todo,h);$("todo").innerHTML=(Array.isArray(t2)?t2:todo).join("");}
