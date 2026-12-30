@@ -68,7 +68,8 @@ const computerBays={t:"parking",rowEdge:0,p:[[321,658.3],[341.3,660.3],[342,648.
 /* ── 땅 메시 높이(삼각형 보간이 실제 그려진 땅과 같다) ── */
 let gm=null;G.scene.traverse(o=>{if(gm||!o.isMesh||!o.geometry||o.geometry.type!=="PlaneGeometry")return;const p=o.geometry.parameters;if(p.width>800&&p.height>800)gm=o;});
 const practice=window.SportsPads?.rotc,stadium=window.SportsPads?.stadium,courts=window.SportsPads?.courts,falls=window.EngineeringFalls,pond=window.Jahayeon,formerPool=window.FormerPoolSite;
-const GP=gm?gm.geometry.parameters:null,GPOS=gm?gm.geometry.attributes.position:null,GA=GPOS?GPOS.array:null;
+const GP=gm?.geometry.parameters,GPOS=gm?.geometry.attributes.position,GA=GPOS?.array;
+if(GPOS)GPOS.cpuResident=true;
 // 노면 고르기(2b)가 켜지면 PCELL 칸은 잘게 나눈 땅(PH)을 쓰고, 나머지는 원래 땅 메시 삼각형(gH0)
 let PCELL=null,PH=null,PN=0,PNX=0;
 let vetApronHeight=null,terrace=null,practiceHeight=null,sections=null;
@@ -3819,7 +3820,6 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     }
     block(0,0,sub);
   }
-  const gi=gm.geometry.index.array;
   const tileSpan=32,columns=Math.ceil(GNX/tileSpan),tiles=new Map();
   for(let cz=0;cz<GNZ;cz++)for(let cx=0;cx<GNX;cx++){
     if(!cx){
@@ -3930,12 +3930,11 @@ if(PCELL&&gm){const t2=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,
     if(pieces.length)pieces[0].add(mesh);
     pieces.push(mesh);
   }
-  if(pieces.length)mountTerrain(pieces,sourceRuns,gi);
+  if(pieces.length)mountTerrain(pieces,sourceRuns);
   SMS.stats.meshVerts=vertices;SMS.stats.meshMs=Math.round(clock()-t2);}
 
-// Keep picking and publication outside the builder's scope. Only the mesh
-// pieces, the original face order and the ground index live with the scene.
-function mountTerrain(pieces,sourceRuns,gi){
+// Keep the picking closures independent of the builder and the base index array.
+function mountTerrain(pieces,sourceRuns){
   const pm=pieces[0],cast=T.Mesh.prototype.raycast;
   // 직접 클릭과 재귀 광선 모두 덮개를 단일 대상으로 취급하고 원래 면 번호를 돌려준다.
   for(let i=1;i<pieces.length;i++)pieces[i].raycast=()=>{};
@@ -3950,6 +3949,7 @@ function mountTerrain(pieces,sourceRuns,gi){
     }
   };
   installTerrain=()=>{
+    const gi=gm.geometry.index.array;
     for(let i=0;i<PCELL.length;i++)if(PCELL[i])gi.fill(0,6*i,6*i+6);
     gm.geometry.index.needsUpdate=true;
     G.scene.add(pm);pm.updateMatrixWorld(true);API.terrain=pm;

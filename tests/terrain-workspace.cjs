@@ -103,6 +103,12 @@ function map(nx,nz,n,raised=false){
   for(const _ of steps){ticks++;finishStep();}
   finishStep();
   assert.equal(stats.meshVerts,ph.length);
+  // Every base cell has been covered in this fixture. Replace the finished
+  // index, just as a complete GPU backup/restore would do. The click handlers
+  // must retain only the attribute, never the original typed array.
+  assert(geo.index.array.every(i=>i===0));
+  watched.push(["base grid index",new WeakRef(geo.index.array)]);
+  geo.index.array=geo.index.array.slice();
   assert.equal(api.terrain.geometry.index.count,nx*nz*n*n*6);
   assert.equal(api.terrain.geometry.index.array.BYTES_PER_ELEMENT,ph.length>65535?4:2);
   assert(ticks>=nz);
@@ -141,7 +147,14 @@ function mixed(){
   const cells=new Uint8Array(nx*nz).fill(1);cells.fill(0,nx,nx*2);
   const tiles=Array(cells.length).fill(null);
   const patch=(sub,base)=>Float32Array.from({length:(sub+1)**2},(_,i)=>base+(i%(sub+1)+Math.floor(i/(sub+1)))/sub*.25);
-  for(const i of [0,2,3,10,12,14,17])tiles[i]={changed:true,levels:patch(9,i+2)};
+  // gradeCrossSections stores consecutive 10 x 10 samples in one page.
+  const levels=new Float32Array(32*100);
+  let offset=0;
+  for(const i of [0,2,3,10,12,14,17]){
+    levels.set(patch(9,i+2),offset);
+    tiles[i]={changed:true,levels,offset};
+    offset+=100;
+  }
   const api={sections:{tiles,sub:9},terrace:{i0:1,i1:2,j0:2,j1:3,sub:24,cols:24,levels:patch(24,13)}};
   const made=[];
   class Tracked extends Int32Array{constructor(n){super(n);made.push(n);}}
@@ -152,7 +165,7 @@ function mixed(){
   for(let i=0;i<cells.length;i++){
     const ray=new T.Raycaster(new T.Vector3(i%nx+.29,31,Math.floor(i/nx)+.19),new T.Vector3(0,-1,0));
     const hits=ray.intersectObject(gm,false);
-    assert.equal(hits.length,1);
+    assert.equal(hits.length,1,"missing or overlapping surface at cell "+i);
     const y=(tiles[i]||i===11)?i+2+.48*.25:0;
     assert(Math.abs(hits[0].point.y-y)<.0001,"wrong tile at "+i);
   }
