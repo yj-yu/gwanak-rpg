@@ -159,6 +159,29 @@ for(const [id,door,bins,edge] of sites){
   for(const a of checks.filter(s=>s.dong==="15"))for(const b of checks.filter(s=>s.dong==="84"))
     assert(Math.hypot(a.x-b.x,a.z-b.z)>2.6,"15 and 84 share a site");
 }
+// The lower 80-1 parking row is built by the hospital, outside Roads.
+// Use the same wall tangent and the actual paint extents from vetParkingWing.
+{
+  const src=fs.readFileSync(require.resolve("../zone-south.js"),"utf8");
+  const loop=src.slice(src.indexOf("function* vetParkingWing(")).match(/for\(let u=.*?surveyPaving\(Tm,at,.*?;/)?.[0];
+  assert(loop,"80-1 painted spaces");
+  const [,a,b]=campus.b.find(t=>t.d==="80-1").p,dx=b[0]-a[0],dz=b[1]-a[1],w=Math.hypot(dx,dz);
+  const lines=[];
+  Function("w","surveyPaving","const Tm={},at=null,TR={W:1};"+loop)(w,(_,at,l,r,d,e)=>lines.push([l,r,d,e]));
+  assert(lines.length>1);
+  for(const m of checks.filter(t=>t.dong==="80-1")){
+    const c=Math.cos(m.ry),s=Math.sin(m.ry);
+    for(const u of [-.5,.5])for(const v of [-.25,.25]){
+      const x=m.x+c*u+s*v-a[0],z=m.z-s*u+c*v-a[1];
+      const along=(x*dx+z*dz)/w,off=(z*dx-x*dz)/w;
+      assert(off>.4&&off<lines[0][2]-.12,"80-1 plinth inside a parking bay or against the wall");
+      // In wall coordinates the last bin reaches 34.354 m. The vertical
+      // sign is at (35.2, 2.2) and projects 0.12 m toward the wall.
+      assert(along>34.46&&along<lines.at(-1)[1],"clear the rock border and all three bins");
+      assert(Math.abs(along-35.2)>.4||off<1.98,"clear the entrance sign");
+    }
+  }
+}
 // Dressing adds surfaces outside the route graph. Also check the rails,
 // planters and brick path that pass nearest to the selected door nodes.
 const edges={
