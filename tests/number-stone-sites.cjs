@@ -24,6 +24,7 @@ const sites=[
   ["33",[-53,659.1],null,[-49.656,664.137]],
   ["35",[122.5,605.2],null,[125.565,601.986]],
   ["39",[6.8,802.8],null,[4.207,808.262]],
+  ["40",[52,850]],
   ["43",[75.5,520.2],null,[77.693,516.338]],
   ["43-1",[7.9,563.9],null,[4.632,564.53]],
   ["43-2",[4.2,539.8],null,[1.672,543.451]],
@@ -114,6 +115,18 @@ for(const [id,door,bins,edge] of sites){
       assert(Math.hypot(s.x-x,s.z-z)>extent+.56,id+" overlaps the scooter row");
     }
     if(bins)assert(Math.hypot(s.x-bins[0],s.z-bins[1])>1.65,id+" overlaps the bins");
+    // The parked scooter and independent street signs can appear after
+    // the stone. Keep both candidate plinths outside their footprints.
+    if(id==="28"){
+      assert(Math.hypot(s.x+85.1074,s.z-498.8393)>1.5,"28 parked scooter");
+      assert(Math.hypot(s.x+85.2344,s.z-499.7367)>1.1,"28 freestanding sign");
+    }
+    if(id==="40"){
+      assert(Math.hypot(s.x-56.1226,s.z-848.9583)>1.1,"40 freestanding sign");
+      assert(Math.hypot(s.x-56.2856,s.z-850.7509)>1.1,"40 no-smoking sign");
+      assert(Math.hypot(s.x-58.2483,s.z-850.9128)>1.8,"40 bike rack");
+      assert(Math.hypot(s.x-55.7062,s.z-853.2135)>1.2,"40 bin");
+    }
     if(id==="75-1"){
       // Tables can arrive after the marker. These centres are from the
       // loaded deck. Allow any seat angle and all chair detail levels.
@@ -319,8 +332,8 @@ async function map(low){
     }
   }
   // On exterior stairs a plinth can appear level while it blocks the path.
-  const flights=checks.filter(s=>["5","8","30","60","109"].includes(s.dong));
-  assert.equal(flights.length,10);
+  const flights=checks.filter(s=>["5","8","28","30","40","60","109"].includes(s.dong));
+  assert.equal(flights.length,14);
   for(const {x,z,ry,dong} of flights){
     const c=Math.cos(ry),s=Math.sin(ry);
     for(let i=-5;i<=5;i++)for(let j=-3;j<=3;j++){
