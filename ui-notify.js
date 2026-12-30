@@ -156,7 +156,16 @@ function push(o){if(!o)return null;if(typeof o==="string")o={title:o};
 function markRead(id){const x=S.log.find(l=>l.id===id);if(x&&!x.read){x.read=true;save();bell();}}
 function readAll(){for(const x of S.log)x.read=true;save();bell();if(centerOpen)renderList();}
 const unread=()=>S.log.reduce((a,x)=>a+(x.read?0:1),0);
-function bell(){const n=unread();for(const b of document.querySelectorAll(".nt-bell")){const nb=b.querySelector(".nb");if(nb)nb.textContent=n?(n>99?"99+":String(n)):"";b.classList.toggle("dnd",quiet());b.title="알림 센터"+(n?`, 안 읽은 ${n}개`:"")+(quiet()?", 방해 금지":"");}}
+function bell(){
+  const n=unread(),d=quiet(),value=n?(n>99?"99+":String(n)):"";
+  for(const b of document.querySelectorAll(".nt-bell")){
+    const nb=b.querySelector(".nb");
+    if(nb&&nb.textContent!==value)nb.textContent=value;
+    if(b.__ntCount===n&&b.classList.contains("dnd")===d)continue;
+    b.__ntCount=n;b.classList.toggle("dnd",d);
+    b.title="알림 센터"+(n?`, 안 읽은 ${n}개`:"")+(d?", 방해 금지":"");
+  }
+}
 function bellBtn(cls){const b=document.createElement("button");b.type="button";b.className="nt-bell "+(cls||"");b.innerHTML=`<span aria-hidden="true">🔔</span><span class="nb"></span>`;b.setAttribute("aria-label","알림 센터");b.onclick=e=>{e.stopPropagation();centerOpen?close():open();};setTimeout(bell,0);return b;}
 
 let centerEl=null,centerOpen=false,tab="all",showSet=false;

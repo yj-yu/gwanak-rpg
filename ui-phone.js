@@ -341,7 +341,12 @@ function hookNet(){if(hooked)return;if(!N()||!N().on){setTimeout(hookNet,700);re
     if(m.preview!==false)preview(m);
   });}catch(_){}
   try{N().on("status",()=>setTimeout(render,0));}catch(_){}}
-function badge(){if(!btn)return;btn.querySelector(".nb").textContent=unread?String(unread):"";btn.classList.toggle("off",!online());btn.setAttribute("aria-label",L("채팅 열기","Open chat")+(unread?` (${unread})`:""));}
+function badge(){if(!btn)return;
+  const nb=btn.querySelector(".nb"),value=unread?String(unread):"";
+  if(nb.textContent!==value)nb.textContent=value;
+  btn.classList.toggle("off",!online());
+  const label=L("채팅 열기","Open chat")+(unread?` (${unread})`:"");
+  if(btn.getAttribute("aria-label")!==label)btn.setAttribute("aria-label",label);}
 function preview(m){if(!pv||!isOn())return;
   pv.innerHTML=line(m);pv.hidden=false;clearTimeout(pvT);pvT=setTimeout(()=>{pv.hidden=true;},3200);tick();}
 function render(){if(!chatEl)return;const lg=chatEl.querySelector(".lg");let log=[];try{log=N().chat()||[];}catch(_){}
