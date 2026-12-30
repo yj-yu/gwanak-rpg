@@ -47,4 +47,40 @@ for(const season of ["autumn","winter","spring"]){
   assert.equal(test.root.children.length,2);
   test.root.children.forEach((m,i)=>assert.equal(m,meshes[i]));
 }
-console.log("PASS campus, ridge, partial tree updates, return and seasonal reuse");
+// The same tile may hold a path, a boulder and a crest pocket. Change it
+// between passes at a negative z boundary. Only neighbouring reads can be shared.
+test.crestPines=[];
+const positions=()=>{
+  const out=[];
+  for(const [variant,m] of test.trees.entries())for(let i=0;i<m.count;i++){
+    const a=m.instanceMatrix.array,j=16*i;
+    out.push({x:a[j+12],z:a[j+14],height:a[j+5],variant});
+  }
+  return out;
+};
+step(480,-64,"low");
+const all=positions();
+const tile=(x,z)=>Math.floor(x/64)+","+Math.floor(z/64);
+const target=all.find(p=>p.x>465&&p.x<500&&p.z>-63&&p.z<-55);
+assert(target);
+const {x,z}=target,k=tile(x,z);
+const contains=()=>positions().find(p=>p.x===x&&p.z===z);
+let reads=0;
+test.segments.get=function(q){reads++;return Map.prototype.get.call(this,q);};
+test.segments.set(k,[{a:[x-1,z],dx:2,dz:0,len:2,width:1}]);
+step(480,-64,"low");check();
+assert(!contains(),"path must stay clear");
+assert(reads>0&&reads<all.length/2,"adjacent trees should share tile lookups");
+test.segments.clear();
+const rocks=[{cx:x+5,cz:z,width:1,length:1,crest:true}];
+test.cells.set(k,{outcrops:rocks});
+step(480,-64,"low");
+const scrub=contains();
+assert(scrub&&scrub.variant===0&&scrub.height<.49);
+rocks.push({cx:x,cz:z,width:1,length:1});
+step(480,-64,"low");
+assert(!contains(),"a second rock can block a crest pine");
+test.cells.clear();
+step(480,-64,"low");
+assert.deepEqual(positions(),all);
+console.log("PASS campus, ridge, partial tree updates, shared tile reads and new obstacles");

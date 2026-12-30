@@ -576,35 +576,49 @@
         mesh.receiveShadow=true;state.root.add(mesh);return mesh;
       });
     }
-    const trees=state.trees,count=[0,0],o=new T.Object3D(),color=new T.Color();
+    const trees=state.trees,count=[0,0];
+    const {o,color,red,gold,snow}=state.treeScratch??={
+      o:new T.Object3D(),color:new T.Color(),red:new T.Color(0xb76732),
+      gold:new T.Color(0xe5ab51),snow:new T.Color(0xb1a69b)
+    };
     const season=document.body.dataset.season;
     if(!inner){
+      // Adjacent trees often share a 64 m tile. Check both axes after jitter.
+      let lastI,lastJ,segments,rocks;
       for(let j=Math.floor((z-radius)/cell);j<=Math.floor((z+radius)/cell);j++){
-        for(let i=Math.floor((x-radius)/cell);i<=Math.floor((x+radius)/cell);i++){
+        candidate:for(let i=Math.floor((x-radius)/cell);i<=Math.floor((x+radius)/cell);i++){
           const px=(i+.12+.76*noise(i,j,1))*cell,pz=(j+.12+.76*noise(i,j,2))*cell;
           if((x-px)**2+(z-pz)**2>radius*radius||state.inCampus(px,pz)||land(px,pz)!==10)continue;
           // Existing in-campus forest owns both sides of its walking routes.
           // Outside it, open a real-width gap for *all* mapped paths at junctions.
-          const cellKey=key(Math.floor(px/TILE),Math.floor(pz/TILE));
-          const segments=state.segments.get(cellKey)||[];
-          if(segments.some(s=>dist2ToSegment(px,pz,s)<(s.width/2+1.65)**2))continue;
+          const ix=Math.floor(px/TILE),iz=Math.floor(pz/TILE);
+          if(ix!==lastI||iz!==lastJ){
+            const k=key(ix,iz);
+            segments=state.segments.get(k);rocks=state.cells.get(k)?.outcrops;
+            lastI=ix;lastJ=iz;
+          }
+          if(segments)for(const s of segments){
+            if(dist2ToSegment(px,pz,s)<(s.width/2+1.65)**2)continue candidate;
+          }
           if(state.summit&&Math.hypot(px-state.summit[0],pz-state.summit[1])<23)continue;
           // Eungjinjeon sits on an exposed cliff. The weather radar and the
           // surveyed lookout just east of it occupy small clearings.
           if(Math.hypot(px-1207.4,pz-1899.65)<7 || Math.hypot(px-1211,pz-1904)<16 ||
              Math.hypot(px-1145.71,pz-1975.76)<8 || Math.hypot(px-1187.1,pz-1973.4)<8)continue;
-          const rocks=state.cells.get(cellKey)?.outcrops;
-          if(rocks?.some(r=>Math.hypot(px-r.cx,pz-r.cz)<Math.max(r.width,r.length)+1.2))continue;
-          const crest=rocks?.some(r=>Math.hypot(px-r.cx,pz-r.cz)<8);
+          let crest=false,scrub=false;
+          if(rocks)for(const r of rocks){
+            const d=Math.hypot(px-r.cx,pz-r.cz);
+            if(d<Math.max(r.width,r.length)+1.2)continue candidate;
+            if(d<8){crest=true;if(r.crest)scrub=true;}
+          }
           const variant=crest||noise(i,j,3)<.31?0:1;if(count[variant]>=420)continue;
-          const scrub=crest&&rocks.some(r=>r.crest&&Math.hypot(px-r.cx,pz-r.cz)<8);
           const scale=scrub?.21+.18*noise(i,j,4):crest?.43+.32*noise(i,j,4):.57+.6*noise(i,j,4);
           o.position.set(px,ground(px,pz)-.14,pz);o.rotation.set(0,noise(i,j,5)*Math.PI*2,0);
           o.scale.set(scale,scale*(.92+.30*noise(i,j,6)),scale);o.updateMatrix();
           trees[variant].setMatrixAt(count[variant],o.matrix);
           const tint=.73+.25*noise(i,j,7);color.setRGB(tint*.93,tint,tint*.91);
-          if(variant===1&&season==="autumn")color.lerp(new T.Color(noise(i,j,8)<.5?0xb76732:0xe5ab51),.68);
-          if(season==="winter")color.lerp(new T.Color(0xb1a69b),.40);
+          if(variant===1&&season==="autumn")color.lerp(noise(i,j,8)<.5?red:gold,.68);
+          if(season==="winter")color.lerp(snow,.40);
           trees[variant].setColorAt(count[variant]++,color);
         }
       }
