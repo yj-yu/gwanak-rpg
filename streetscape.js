@@ -742,7 +742,23 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
 
   for(const L of LAYERS)if(!L.mesh){yield;mountLayer(root,L,G.camera);}
   ST.low=LOW;ST.draw=LAYERS.filter(L=>L.mesh).length;
-  for(const p of cars){yield;p.y=surf(p.x,p.z)+.02;}
+  // The painted stalls sit on asphalt. Fit a 1.5 by 2.7 m wheel footprint
+  // once, before either the simple body or the detailed car is instantiated.
+  for(const p of cars){
+    yield;
+    const {x,z,ry}=p,h=R.vehH,y=surf(x,z);
+    p.y=y+.02;
+    if(!h)continue;
+    const s=Math.sin(ry),c=Math.cos(ry),fx=1.35*s,fz=1.35*c,ux=.75*c,uz=-.75*s;
+    const br=h(x-fx+ux,z-fz+uz),bl=h(x-fx-ux,z-fz-uz);
+    const fr=h(x+fx+ux,z+fz+uz),fl=h(x+fx-ux,z+fz-uz);
+    const level=(fr+fl+br+bl)/4,d=(fr+fl-br-bl)/5.4,t=(fr-fl+br-bl)/3;
+    // Do not span separate decks or tip the body across a discontinuity.
+    if(!(Math.abs(level-y)<.3&&d*d+t*t<.16&&Math.abs(fr-fl-br+bl)<.6))continue;
+    p.y=level+.02;
+    p.rx=-Math.atan(d);
+    p.rz=Math.atan(t*Math.cos(p.rx)); // local roll follows pitch in YXZ
+  }
   yield* CampusCars.placeSteps(root,cars,!LOW,FAR_C);
   ST.gridBytes=OCC.bytes;
 }
