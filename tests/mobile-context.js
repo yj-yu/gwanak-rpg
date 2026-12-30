@@ -81,6 +81,16 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
         const slim=MemDiet._.slim.get(a);
         const info={safe,held,sketch:MemDiet._.held.has(spare),packed:start.pack?.kind,slim:!!slim,saved:0,before,maxBytes:window.__size,vault:start.vault};
         if(!safe||enabled&&(!held||!slim))return info;
+        // The same geometry can reuse its key. A thawed picture cannot.
+        const keys=()=>new Promise((resolve,reject)=>{
+          const q=window.__db.transaction("g").objectStore("g").getAllKeys();
+          q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);
+        });
+        const prior=enabled?await keys():[],picture=k=>k.includes("/t");
+        const other=(Date.now()-30000)+"-12/t1/0";
+        if(enabled)window.__db.transaction("g","readwrite").objectStore("g").put(new Uint8Array(1),other);
+        let blocked;
+        if(mode==="retry")c.addEventListener("gwrestoreblocked",()=>{blocked=keys();},{once:true});
         if(slim)slim.ref={deref:()=>undefined};
         if(mode==="reconnect"){
           // Keep the data, invalidate just the connection as a mobile OS can.
@@ -106,6 +116,13 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
         await new Promise(done=>setTimeout(done,1660));
         const after=paint(),pix=ctx.getImageData(2,425,1,1).data;
         const point=brush.getImageData(387,340,1,1);
+        if(enabled){
+          const left=new Set(await keys());
+          info.pictures=prior.filter(picture).length;
+          info.stale=prior.filter(k=>picture(k)&&left.has(k)).length;
+          if(blocked){const pending=new Set(await blocked);info.retryKeys=prior.every(k=>pending.has(k));}
+          info.kept=left.has(other)&&prior.some(k=>!picture(k))&&prior.every(k=>picture(k)||left.has(k));
+        }
         return {...info,after,retried,opens:window.__opens,modal:!!document.getElementById("gw-restore"),spare:Array.from(point.data),shift:brush.getTransform().f,tex:pix[2],vertex:[a.array[2],a.array[134763],a.array[360079]],saved:window.__saved,
           gl:gl.getError(),lost:window.__gwCtxLost,end:MemDiet.stats().vault};
       },{enabled:disk,mode});
@@ -113,6 +130,9 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
       assert(check.safe,"never discard the only recoverable copy");
       if(disk){
         assert(check.held&&check.slim);
+        assert(check.pictures>=2&&check.kept);
+        if(mode!=="reconnect")assert.equal(check.stale,0);
+        if(mode==="retry")assert(check.retryKeys);
         assert(check.maxBytes>0&&check.maxBytes<=524288);
         assert(check.end.back>=(check.sketch?3:2));
       }

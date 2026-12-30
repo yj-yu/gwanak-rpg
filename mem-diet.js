@@ -565,8 +565,7 @@ function flushV(){
   tx.oncomplete=()=>finish(true);
   tx.onabort=()=>{stopWrites(tx.error);finish(false);};
 }
-/* 그래픽이 되살아날 때: three 와 다른 모듈이 다시 올리기 전에 놓아 준 배열을 모두 채워 놓고 알린다 */
-/* 점검용: 놓아 준 배열을 그림칩에서 읽은 것이 백업과 같은지 물체마다 견준다(?dietlog=1 일 때만 합이 있다) */
+/* 그래픽이 되살아날 때: 다시 올리기 전에 원본을 복구한다. ?dietlog=1로 검증 */
 API.verify=()=>{const bad=[],seen=new Set();let n=0;G.scene.traverse(m=>{const g=m.geometry;if(!g?.attributes)return;for(const k of [...Object.keys(g.attributes),"index"]){const a=k==="index"?g.index:g.attributes[k],o=a?.isInterleavedBufferAttribute?a.data:a,s=o&&slim.get(o);if(!s||!s.key?.sum||seen.has(o))continue;seen.add(o);n++;let c=0;try{c=crc(s.read());}catch(e){c=String(e);}if(c!==s.key.sum){let p=m,t=[];while(p&&p!==G.scene){t.push(p.name||p.type);p=p.parent;}bad.push([t.join("<"),k,s.n,s.K.name,s.drop?"own":"batch"]);}}});return {n,bad};};
 let filling=false,filled=false;
 async function refill(cv){
@@ -596,13 +595,17 @@ async function refill(cv){
       o[q.key]=v;V.back++;
     }
   }catch(e){V.err=String(e);V.bad++;}
-  // Never tell Three to start uploading references to the previous device.
-  // Keep failed entries for retry. Sources already restored are ordinary arrays.
+  // Preserve the remaining backups for retry.
   if(V.bad){
     window.BlackBox?.note("error","geometry backup "+V.bad+" "+(V.err||""));
     return false;
   }
   if(gl.isContextLost())return false;
+  // Only geometry reuses its keys. Retire this document's old pictures
+  // in one range after recovery, before new uploads can start.
+  if(V.db&&!V.readOnly&&!pics.size&&!lazies.size)try{
+    V.db.transaction("g","readwrite").objectStore("g").delete(IDBKeyRange.bound(SID+"/t",SID+"/u",false,true));
+  }catch{}
   all.clear();pics.clear();V.lost=false;
   for(const r of recs){r.done=false;r.tex=null;r.at=now();}
   list=[];filling=false;filled=true;cv.dispatchEvent(new Event("webglcontextrestored"));
