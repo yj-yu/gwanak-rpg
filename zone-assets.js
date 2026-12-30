@@ -101,9 +101,11 @@ function pip(x,z,P){let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const
 const PATHW={footway:1.4,path:1.3,steps:1.9,pedestrian:3.2,cycleway:1.6,track:1.8,living_street:3,construction:3};
 const CARW={service:3.2,residential:3.6,secondary:6,secondary_link:4,tertiary:5,primary:7,primary_link:4,trunk:8,trunk_link:4,unclassified:3.5};
 for(const r of D.r){const hw=PATHW[r.t]||(!R&&CARW[r.t]);if(!hw||!r.p||r.p.length<2)continue;
+  // Door stands may use a footway (1). Keep surface steps off limits (2) even before landmarks load.
+  const mask=r.t==="steps"&&!r.tu?1|2:1;
   for(let k=1;k<r.p.length;k++){const a=r.p[k-1],b=r.p[k],l=Math.hypot(b[0]-a[0],b[1]-a[1]);const n=Math.max(1,Math.ceil(l/0.7));
     if(Math.max(a[0],b[0])<RX0-5||Math.min(a[0],b[0])>RX0+RW+5||Math.max(a[1],b[1])<RZ0-5||Math.min(a[1],b[1])>RZ0+RH+5)continue;
-    for(let s=0;s<=n;s++){const t=s/n;disc(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,hw,1);}}}
+    for(let s=0;s<=n;s++){const t=s/n;disc(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,hw,mask);}}}
 // 금지 면: 물, 운동장, 주차장, 트랙(체육시설은 다른 스레드 몫이라 비워 둔다)
 const NOAREA=new Set(["water","pitch","parking","parking_space","swimming_pool","square","track","stadium","bare_rock","rock","sand"]);
 for(const a of D.a||[]){if(!NOAREA.has(a.t)||!a.p||a.p.length<3)continue;let ax0=1e9,az0=1e9,ax1=-1e9,az1=-1e9;for(const p of a.p){ax0=Math.min(ax0,p[0]);az0=Math.min(az0,p[1]);ax1=Math.max(ax1,p[0]);az1=Math.max(az1,p[1]);}
