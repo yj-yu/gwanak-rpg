@@ -34,7 +34,18 @@ function uploadPose() {
 // Cancel that shift in the inverse bind matrix for both colour and shadow.
 // Meshes sharing a palette can have different parents. Use each mesh's
 // linear inverse, and leave its translation small even when it is turned.
-function drawPose() {
+function drawPose(renderer, owner) {
+  // r160 advances the frame between the scene and shadow passes. The next
+  // scene can skip this palette after a shadow-only upload. Share the stamp
+  // across clothing groups and refresh only if shadows didn't do it again.
+  if (THREE.REVISION === '160') {
+    const sk = this.skeleton, frame = renderer.info.render.frame;
+    if (owner === this) sk._campusShadowFrame = frame;
+    else if (sk._campusShadowFrame === frame - 1) {
+      sk._campusShadowFrame = -1;
+      sk.update();
+    }
+  }
   const b = this.bindMatrixInverse.elements, o = this.skeleton.bones[0].matrixWorld.elements, m = this.matrixWorld.elements;
   const x = o[12] - m[12], y = o[13] - m[13], z = o[14] - m[14];
   b[12] = b[0] * x + b[4] * y + b[8] * z;

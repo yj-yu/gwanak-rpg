@@ -280,24 +280,38 @@ async function checkShadowPose(page) {
     scene.add(sun,sun.target);
     renderer.shadowMap.autoUpdate = false;
     const matrix = new THREE.Matrix4(), samples = [];
+    const basis = new THREE.Matrix4(), drawn = new THREE.Matrix4();
     let sample;
     const body = P.obj.getObjectByName('koop-player');
     body.traverse(m => {
       if (!m.isSkinnedMesh) return;
-      m.onAfterShadow = () => { sample.shadows++; };
-      m.onAfterRender = () => {
+      const shadow = m.onAfterShadow, colour = m.onAfterRender;
+      // Attached skinning uses model * inverseBind * palette. The wardrobe
+      // can store the palette relative to a joint and offset inverseBind.
+      // Check both draw passes before the real callbacks restore the CPU bind.
+      function check() {
         const sk = m.skeleton;
-        sample.draws++;
+        basis.multiplyMatrices(m.matrixWorld, m.bindMatrixInverse);
         sk.bones.forEach((bone,i) => {
           matrix.multiplyMatrices(bone.matrixWorld, sk.boneInverses[i]);
+          drawn.fromArray(sk.boneMatrices,16*i).premultiply(basis);
           for (let j=0; j<16; j++) {
-            const error = Math.abs(matrix.elements[j] - sk.boneMatrices[i*16+j]);
-            sample.worst = Math.max(sample.worst,error);
+            sample.worst = Math.max(sample.worst, Math.abs(matrix.elements[j]-drawn.elements[j]));
           }
         });
+      }
+      m.onAfterShadow = function(...args) {
+        sample.shadows++;
+        check();
+        shadow.apply(this,args);
+      };
+      m.onAfterRender = function(...args) {
+        sample.draws++;
+        check();
+        colour.apply(this,args);
       };
     });
-    for (const stride of [1,2,3,4,0]) {
+    for (const stride of [1,2,3,4,6,0]) {
       renderer.shadowMap.enabled = !!stride;
       for (let frame=0; frame<12; frame++) {
         sample = {stride,frame,draws:0,shadows:0,worst:0};
