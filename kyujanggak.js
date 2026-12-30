@@ -24,19 +24,24 @@ const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const nrm=v=>{const l=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/l,v[1]/l,v[2]/l];};
 const col=h=>{const c=new T.Color(h);return [c.r,c.g,c.b];};
-function Acc(){return {p:[],n:[],u:[],c:[]};}
+const column=FacadeOpening.pageColumns(false,1024);
+function Acc(){return {p:column(Float32Array),n:column(Float32Array),u:column(Float32Array),c:column(Float32Array)};}
 // 삼각형 하나. hint(바라볼 방향)가 있으면 그쪽으로 감기 순서를 맞춘다
 function tri(A,a,b,c,ua,ub,uc,k,hint){let n=nrm(cross(sub(b,a),sub(c,a)));
   if(hint&&n[0]*hint[0]+n[1]*hint[1]+n[2]*hint[2]<0){const t=b;b=c;c=t;const tu=ub;ub=uc;uc=tu;n=[-n[0],-n[1],-n[2]];}
   A.p.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);for(let i=0;i<3;i++){A.n.push(n[0],n[1],n[2]);A.c.push(k[0],k[1],k[2]);}
   A.u.push(ua[0],ua[1],ub[0],ub[1],uc[0],uc[1]);}
 function quad(A,a,b,c,d,ua,ub,uc,ud,k,hint){tri(A,a,b,c,ua,ub,uc,k,hint);tri(A,a,c,d,ua,uc,ud,k,hint);}
-function toGeo(A){const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(A.p,3));g.setAttribute("normal",new T.Float32BufferAttribute(A.n,3));
-  g.setAttribute("uv",new T.Float32BufferAttribute(A.u,2));g.setAttribute("color",new T.Float32BufferAttribute(A.c,3));g.computeBoundingSphere();return g;}
+function toGeo(A){
+  const g=new T.BufferGeometry();
+  for(const [k,list,n] of [["position",A.p,3],["normal",A.n,3],["uv",A.u,2],["color",A.c,3]]){
+    const a=new Float32Array(list.length);list.move(a,0);g.setAttribute(k,new T.BufferAttribute(a,n));
+  }
+  g.computeBoundingSphere();return g;}
 // 다른 지오메트리(나무, 바위)를 행렬로 옮겨 Acc 에 붙인다. uv 는 무늬 없는 칸(PLAIN)
-function addGeo(A,geo,m,k,uv){const g=geo.index?geo.toNonIndexed():geo;g.computeVertexNormals();const P=g.attributes.position,N=g.attributes.normal;const v=new T.Vector3(),nv=new T.Vector3();const nm=new T.Matrix3().getNormalMatrix(m);
+function addGeo(A,g,m,k,uv){const P=g.attributes.position,N=g.attributes.normal;const v=new T.Vector3(),nv=new T.Vector3();const nm=new T.Matrix3().getNormalMatrix(m);
   for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(m);nv.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();A.p.push(v.x,v.y,v.z);A.n.push(nv.x,nv.y,nv.z);A.u.push(uv[0],uv[1]);
-    const kk=typeof k==="function"?k(v,i):k;A.c.push(kk[0],kk[1],kk[2]);}if(g!==geo)g.dispose();}
+    const kk=typeof k==="function"?k(v,i):k;A.c.push(kk[0],kk[1],kk[2]);}}
 // Ismoon, Kyujanggak Institute for Korean Studies 2019 (CC BY-SA 4.0), and SNU campus-map F_BUILD_0000112.
 API.forecourt=[[-94.2,-65.0],[-89.9,-72.0],[-83,-74.2],[-64,-73.8],[-61.8,-67.3],
   [-65.9,-55.3],[-74.3,-63.9],[-82.8,-56.1],[-87.5,-61.2]];
@@ -337,7 +342,7 @@ function run(G){
       quad(A,P(a[0],a[1],0),P(c[0],c[1],0),P(c[0],c[1],sy),P(a[0],a[1],sy),uv[0],uv[1],uv[2],uv[3],k,hn);}
     const tuv=uvRect?[[uvRect[0],uvRect[1]],[uvRect[2],uvRect[1]],[uvRect[2],uvRect[3]],[uvRect[0],uvRect[3]]]:[PLAIN,PLAIN,PLAIN,PLAIN];
     quad(A,P(-1,-1,sy),P(1,-1,sy),P(1,1,sy),P(-1,1,sy),tuv[0],tuv[1],tuv[2],tuv[3],k,[0,1,0]);}
-  const ICO=new T.IcosahedronGeometry(1,tierLow?0:1);
+  const ICO=new T.IcosahedronGeometry(1,tierLow?0:1);ICO.computeVertexNormals();
 
   /* 재질: MeshStandard, 환경맵은 Render.envMap(있으면) */
   const env=()=>(window.Render&&Render.envMap)||null;
@@ -456,7 +461,7 @@ function run(G){
     if(rp){const ry=Math.atan2(e.nx,e.nz);const gy=hAt(rp[0],rp[1]);const rg=new T.IcosahedronGeometry(1,tierLow?1:2);const pa=rg.attributes.position;
       for(let i=0;i<pa.count;i++){let x=pa.getX(i),y=pa.getY(i),z=pa.getZ(i);const nz_=z>0.35?0.35:1;const k=1+((Math.sin(x*5.1+y*3.3)+Math.sin(z*4.7-x*2.1))*0.06)*nz_;x*=k;y*=k;z*=k;if(z>0.55)z=0.55+(z-0.55)*0.3;if(y<-0.6)y=-0.6;pa.setXYZ(i,x,y,z);}
       const m=new T.Matrix4().compose(new T.Vector3(rp[0],gy+0.25,rp[1]),new T.Quaternion().setFromEuler(new T.Euler(0,ry,0)),new T.Vector3(2.7,1.15,1.05));
-      addGeo(Wl,rg,m,(v,i)=>{const t=0.9+((i*7)%11)/50;return [K.rock[0]*t,K.rock[1]*t,K.rock[2]*t];},PLAIN);rg.dispose();
+      rg.computeVertexNormals();addGeo(Wl,rg,m,(v,i)=>{const t=0.9+((i*7)%11)/50;return [K.rock[0]*t,K.rock[1]*t,K.rock[2]*t];},PLAIN);rg.dispose();
       const fz=0.8;const tw=3.6,th=1.05;const fx=Math.sin(ry),fzv=Math.cos(ry),rx=Math.cos(ry),rz=-Math.sin(ry);
       const cx=rp[0]+fx*fz,cz=rp[1]+fzv*fz,cy=gy+0.25+0.2;
       quad(Tx,[cx-rx*tw/2,cy-th/2,cz-rz*tw/2],[cx+rx*tw/2,cy-th/2,cz+rz*tw/2],[cx+rx*tw/2,cy+th/2,cz+rz*tw/2],[cx-rx*tw/2,cy+th/2,cz-rz*tw/2],[0,0.53],[1,0.53],[1,0.97],[0,0.97],[1,1,1],[fx,0,fzv]);
@@ -492,7 +497,9 @@ function run(G){
   const colPos=[];{const a=Lh/2-1.1,c=Wh/2-1.1;const ns=7,nt=4;
     for(let i=0;i<ns;i++){const s=-a+2*a*i/(ns-1);colPos.push([s,-c],[s,c]);}for(let j=1;j<nt-1;j++){const t=-c+2*c*j/(nt-1);colPos.push([-a,t],[a,t]);}}
   const cg=new T.CylinderGeometry(0.68,0.68,1,tierLow?10:18,1,true);cg.translate(0,0.5,0);
-  {const n=cg.attributes.position.count;cg.setAttribute("color",new T.Float32BufferAttribute(new Array(n).fill(0).flatMap(()=>K.core),3));const uv=cg.attributes.uv;for(let i=0;i<n;i++)uv.setXY(i,PLAIN[0],PLAIN[1]);}
+  {const uv=cg.attributes.uv,rgb=new T.BufferAttribute(new Float32Array(uv.count*3),3);
+    for(let i=0;i<uv.count;i++){rgb.setXYZ(i,K.core[0],K.core[1],K.core[2]);uv.setXY(i,PLAIN[0],PLAIN[1]);}
+    cg.setAttribute("color",rgb);}
   const cols=new T.InstancedMesh(cg,M.wall,colPos.length);{const m=new T.Matrix4();colPos.forEach(([s,t],i)=>{const w=W(cs+s,ct+t);m.compose(new T.Vector3(w[0],yP,w[1]),new T.Quaternion(),new T.Vector3(1,y2-0.5-yP,1));cols.setMatrixAt(i,m);});}
   cols.castShadow=true;cols.receiveShadow=true;cols.computeBoundingSphere&&cols.computeBoundingSphere();near.add(cols);
   API.stats.columns=colPos.length;

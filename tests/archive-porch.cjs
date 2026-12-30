@@ -28,10 +28,25 @@ function archive(compact,height,direction=false){
   const shell={...raw,dong:"103",p:direction?raw.p.slice().reverse():raw.p,door:0,
     bb:[-116.7,-63.9,-26.5,12.6],mesh:new T.Mesh()};
   ctx.__g={scene,camera,B:[shell],D,NODES:[D.r[727].p[3]],hAt:height};
+  // Repeated placements use the same source. Recomputing its normals once per
+  // pot both wastes work and makes it harder to see a missing preparation step.
+  const computed=new Map(),proto=T.BufferGeometry.prototype,normals=proto.computeVertexNormals;
+  proto.computeVertexNormals=function(){
+    if(this.type==="IcosahedronGeometry")computed.set(this,(computed.get(this)||0)+1);
+    return normals.call(this);
+  };
+  const columns=[],pages=ctx.FacadeOpening.pageColumns;
+  ctx.FacadeOpening.pageColumns=(...args)=>{
+    const create=pages(...args);
+    return (...opts)=>{const a=create(...opts);columns.push(a);return a;};
+  };
   vm.runInContext(read("kyujanggak.js"),ctx,{filename:"kyujanggak.js"});
   const api=ctx.KYUJANGGAK,plan=ctx.BuildingGeometry.archiveEntrance(shell.p);
   assert.equal(api.error,undefined);
   assert.ok(api.ready&&api.stats.entrance);
+  assert(computed.size>=1);
+  for(const n of computed.values())assert.equal(n,1,"normals recomputed on an unchanged template");
+  assert(columns.length>=4&&columns.every(a=>a.length===0),"surplus uncommitted columns");
   api.group.updateMatrixWorld(true);
   const meshes=[];
   api.group.traverseVisible(o=>{
