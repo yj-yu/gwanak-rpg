@@ -1175,7 +1175,21 @@ function css(){
 .sn-note{pointer-events:none;padding:7px 14px;border-radius:12px;background:rgba(16,22,32,.84);color:#fef3c7;border:1px solid rgba(254,243,199,.28);font-size:12.5px;max-width:520px;text-align:center;line-height:1.45;opacity:0;transition:opacity .25s}
 .sn-note.show{opacity:1}
 .sn-hint{font-size:11.5px;color:#cbd5e1}
-#snupi-ov.clean .sn-top,#snupi-ov.clean .sn-bot{opacity:0;pointer-events:none}
+#snupi-ov.clean .sn-top,#snupi-ov.clean .sn-bot{opacity:0;pointer-events:none;visibility:hidden}
+@media(max-width:1000px),(max-height:480px){
+ #snupi-ov{--sn-edge:max(8px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))}
+ .sn-bot{width:100%;max-width:calc(100% - 2 * var(--sn-edge));bottom:max(8px,env(safe-area-inset-bottom,0px))}
+ .sn-bot .sn-pill{max-width:100%;box-sizing:border-box}
+ .sn-pill{justify-content:center;gap:4px;padding:5px}
+ .sn-pill button{padding:4px 6px;min-height:36px;min-width:36px}
+ #snCams{width:100%;justify-content:center}
+ #snCams button{flex:auto}
+ .sn-top{left:var(--sn-edge);gap:5px}
+ .sn-top,#snupi-ov .sn-unhide{top:max(8px,env(safe-area-inset-top,0px));right:var(--sn-edge)}
+}
+@media(max-height:480px){
+ #snSub,.sn-bot .sn-hint{display:none}
+}
 .sn-unhide{position:absolute;top:12px;right:12px;display:none;padding:6px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(16,22,32,.72);color:#fff;font:inherit;font-size:12px;cursor:pointer}
 #snupi-ov.clean .sn-unhide{display:block}`;
   document.head.appendChild(s);
@@ -1199,7 +1213,8 @@ function syncHeader(){
   const vBtn=$("snView");
   if(vBtn)vBtn.textContent=viewMode==="first"?tr(L("👁️ 1인칭","👁️ 1st Person")):tr(L("🚶 3인칭","🚶 3rd Person"));
   const cWrap=$("snCams");
-  if(cWrap){
+  if(cWrap&&cWrap.dataset.room!==curRoom){
+    cWrap.dataset.room=curRoom;
     cWrap.innerHTML=rm.cams.map((c,i)=>`<button type="button" data-cam="${c.id}">[${i+1}] ${E(tr(c.n))}</button>`).join("");
     cWrap.querySelectorAll("[data-cam]").forEach(b=>b.onclick=()=>setCam(b.dataset.cam));
   }
