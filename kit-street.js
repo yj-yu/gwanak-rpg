@@ -94,6 +94,32 @@ function streetSearch(points,crossing=false){
 const ST=API.stats,cnt=(k,n=1)=>{ST[k]=(ST[k]||0)+n;};
 const UP=new T.Vector3(0,1,0),_n=new T.Vector3(),_q=new T.Quaternion(),_y=new T.Quaternion();
 
+// Render-only sidewalk samples. Keep exact doubles and reuse any array still
+// held by another builder. Walking and driving have their own indices.
+function saveWalkSamples(points,key){
+  const links=key==="ids";
+  const a=new Float64Array(points.length*(links?2:11));
+  let i=0,ref=new WeakRef(points);
+  for(const p of points){
+    if(links){a[i++]=p.id;a[i++]=p.s;continue;}
+    a[i++]=p.x;a[i++]=p.z;a[i++]=p.s;a[i++]=p.ux;a[i++]=p.uz;a[i++]=p.mit;
+    a[i++]=p.h;a[i++]=p.ws;a[i++]=p.wallLimit;a[i++]=+p.major;a[i++]=p.top;
+  }
+  return ()=>{
+    let out=ref.deref();
+    if(!out){
+      out=[];
+      if(links)for(let j=0;j<a.length;j+=2)out.push({id:a[j],s:a[j+1]});
+      else for(let j=0;j<a.length;j+=11)out.push({
+        x:a[j],z:a[j+1],s:a[j+2],ux:a[j+3],uz:a[j+4],mit:a[j+5],
+        h:a[j+6],ws:a[j+7],wallLimit:a[j+8],major:!!a[j+9],top:a[j+10]
+      });
+      ref=new WeakRef(out);
+    }
+    return out;
+  };
+}
+
 /* ───────── 본체 ───────── */
 function* build(G,R){
   const S=window.Streetscape&&!Streetscape.off&&Streetscape.ok?Streetscape:null,D=G.D,B={},FAM={};
@@ -771,6 +797,8 @@ let waited=0;
   if(!late&&(S&&!S.off&&!S.error&&!S.ready||RD&&!RD.off&&!RD.ready||!window.ASSETS?.spots?.kick||window.PlacementFix&&!PlacementFix.off&&!PlacementFix.done))return again();
   run("KIT-STREET",build(G,R),()=>{console.log("[KIT-STREET] ready",JSON.stringify(ST));
     let n=0;(function tiles(){const c=window.RealDetails?.stats?.counts;if(API.late&&(c&&c["점자블록"]!=null||n>240)){const g=API.late();API.late=null;run("KIT-STREET.tiles",g);}else if(n++<=240)setTimeout(tiles,500);})();/*i18n-skip*/
+    if(window.__lean&&typeof WeakRef==="function"&&window.BuildQueue?.slices&&!window.BuildQueue.off&&R.packWalkSamples)
+      run("KIT-STREET.samples",R.packWalkSamples(saveWalkSamples));
   });
 })();
 })();

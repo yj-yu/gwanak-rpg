@@ -4388,6 +4388,13 @@ API.treeSpots=use=>{
 };
 // 길거리 소품(streetscape.js)용 읽기 전용 자료: 사슬(표본 x,z,s,tx,tz,nx,nz,a), 인도 줄(RUNS), 교차로, 과속방지턱 자리
 API.nearestRoadVertex=(x,z,maxD,out={})=>nearestSample(x,z,maxD,null,null,out);
+API.packWalkSamples=function*(save){
+  for(const r of RUNS){
+    yield;
+    for(const k of ["pts","ids"])if(r[k]?.length>=10)
+      Object.defineProperty(r,k,{get:save(r[k],k)});
+  }
+};
 API.chains=()=>CH;API.runs=()=>RUNS;API.junctions=()=>[...JUN.values()];API.bumps=()=>BUMPS;
 API.groundHeight=visibleGround;API._dbg={get RAS(){return RAS.inspect();},roadCells:{cell:RAS.cell,next:RAS.next},RW_,RH_,X0,Z0,root};
 const campusParking=[[138,358,libraryStalls],[239,-167,lectureStalls],[300,682,instrumentStalls]];
