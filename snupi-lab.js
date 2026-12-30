@@ -1560,9 +1560,10 @@ API.close=close;
 K.ready(G=>{
   try{
     const b138=G.BYDONG&&(G.BYDONG.get("138")||G.BYDONG.get(138));
-    if(b138&&(b138.door||b138.c)){
-      const bx=b138.door?b138.door[0]+3:b138.c[0]-14;
-      const bz=b138.door?b138.door[1]+2:b138.c[1]+10;
+    if(b138?.c){
+      const door=G.NODES?.[b138.door];
+      const bx=door?door[0]+3:b138.c[0]-14;
+      const bz=door?door[1]+2:b138.c[1]+10;
       const sp=T(()=>G.freeSpot(bx,bz,b138.c[0],b138.c[1]),[bx,bz]);
       API.signPos={x:sp[0],z:sp[1]};
       K.sign(sp[0],sp[1],[L("138동 컴퓨터연구소","Bldg 138 ICT"),L("5F SNUPI 512 / 6F 민상렬 홀","5F SNUPI 512 / 6F Hall")],{bg:"#172536",fg:"#7dd3fc"});

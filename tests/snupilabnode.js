@@ -108,6 +108,7 @@ const G={
   freeSpot:(x,z)=>[x,z],closeCard:noop
 };
 const X={bcard:null};
+let wire;
 const PlayKit={
   L:(ko,en,...a)=>{let i=0;return ko.replace(/\{[s#]\}/g,()=>String(a[i++]));},
   E:s=>String(s),T:(f,d)=>{try{const v=f();return v===undefined?d:v;}catch(_){return d;}},
@@ -118,7 +119,7 @@ const PlayKit={
   spot:(t,fn,h)=>spots.push({t,fn,h}),
   entry:(id,o)=>entries.push({id,o}),
   act:(l,f,p)=>acts.push({l,f,p}),
-  ready:fn=>fn(G)
+  ready:fn=>{wire=fn;fn(G);}
 };
 let rafCb=null;
 const ctx={
@@ -158,6 +159,21 @@ ok("6층 민상렬 홀 전환, 4가지 창밖 분위기, 옥상 정원 카메라
 
 SL.close();
 ok("실내 공간 나가기 시 상태 정리 및 rAF 중지",!SL.isOpen()&&rafCb===null);
+
+// index.html uses a node index for b.door. Node 0 is valid too.
+ok("138동 노드가 없을 때 건물 중심 기준 유지",signs[0]?.x===309&&signs[0]?.z===696);
+for(const [door,x,z] of [[1,323,702],[0,303,682],[-1,309,696]]){
+  const n=spots.length;
+  wire({...G,NODES:[[300,680,91],[320,700,94]],
+    BYDONG:new Map([["138",{door,c:[323,686]}]]),freeSpot:(u,v)=>[u+1,v-1]});
+  const sign=signs[n],spot=spots[n];
+  ok("138동 입구 "+door+" 표지판과 빈자리 일치",
+    sign?.x===x+1&&sign?.z===z-1&&SL.signPos?.x===sign.x&&SL.signPos.z===sign.z,sign);
+  Object.assign(G.P,{x:x+1+6.4,z:z-1});
+  const near=spot?.t();G.P.riding=true;const riding=spot?.t();G.P.riding=false;
+  G.P.inside={};const inside=spot?.t();G.P.inside=null;G.P.x+=.2;
+  ok("138동 입구 "+door+" 반경 내 도보에서만 입장 안내",near&&!riding&&!inside&&!spot.t()&&spot.h().includes("512"));
+}
 
 console.log(fail?`\n${fail} FAIL`:"\nALL OK");
 process.exit(fail?1:0);
