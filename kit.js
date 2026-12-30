@@ -208,8 +208,7 @@ function parse(buf){
   const dv=new DataView(buf);if(dv.getUint32(0,true)!==0x3154494b)throw new Error("Kit: 머리가 다름");
   const n=dv.getUint32(4,true),J=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,n))),o=8+n,nv=J.nv;
   const P=new Int16Array(nv*4),N=new Int8Array(nv*4),C=new Uint8Array(nv*4),X=new Uint16Array(nv*2);
-  // Copy each 20-byte record as five words. Typed views keep the exact
-  // signed, normalised and colour bytes, with independent backing stores.
+  // Five words per vertex, preserving signed and normalised bytes.
   const words=(o&3)===2?new Uint32Array(buf.slice(o,o+nv*20),0,nv*5):new Uint32Array(buf,o,nv*5);
   const pos=new Uint32Array(P.buffer),nor=new Uint32Array(N.buffer);
   const col=new Uint32Array(C.buffer),aux=new Uint32Array(X.buffer);
@@ -279,9 +278,7 @@ function viewPlanes(cam){
     _p[np++]=A/l;_p[np++]=B/l;_p[np++]=C/l;_p[np++]=D/l;
   }
 }
-// World parts are read again for standalone meshes (bikes, gate arms).
-// Keep the raw source until an identical, CPU-readable backup takes over.
-// Room stages retain their own shared cache.
+// Standalone meshes need raw parts or a lossless CPU reader.
 function worldSource(D,g,hold){
   const data={J:D.J};
   for(const [k,a] of [["P",g.attributes.position],["N",g.attributes.normal],["C",g.attributes.aC],["X",g.attributes.aT],["idx",g.index]]){
@@ -680,18 +677,31 @@ async function loadAtlas(f){// 그림 풀기는 다른 스레드에서, 올리�
 const blank=(()=>{const t=new T.DataArrayTexture(new Uint8Array([128,128,128,255]),1,1,1);t.needsUpdate=true;return t;})();U.uKitD.value=blank;
 
 const loading={},data=new Map();
-const read=name=>{let p=data.get(name);if(!p){p=(async()=>{const r=await fetch(BASE+name+".kit.gz"+ver);if(!r.ok)throw new Error(r.status);return parse(await unzip(await r.arrayBuffer()));})();data.set(name,p);p.catch(()=>data.delete(name));}return p;};
+const kitURL=name=>BASE+name+".kit.gz"+ver;
+const read=name=>{let p=data.get(name);if(!p){p=(async()=>{const r=await fetch(kitURL(name));if(!r.ok)throw new Error(r.status);return parse(await unzip(await r.arrayBuffer()));})();data.set(name,p);p.catch(()=>data.delete(name));}return p;};
 /* 실내는 배치 후 s.mount(), 퇴실 때 s.dispose(). */
 const stages=new Set(),roomCache=new Set();
-// On small devices keep enough decoded parts to reopen the last room.
-// Only settled reads enter this list. Active rooms keep their shared sources.
+function inUse(k){for(const s of stages)if(s.fams.has(k))return true;}
+function evict(k){roomCache.delete(k);data.delete(k);}
+// Only release inactive packs already cached by this build's worker.
+if(window.__lean&&ver)document.addEventListener?.("visibilitychange",async()=>{
+  if(!document.hidden||!roomCache.size)return;
+  try{
+    if(!navigator.serviceWorker?.controller)return;
+    for(const k of [...roomCache]){
+      if(!document.hidden)break;
+      if(inUse(k))continue;
+      const p=data.get(k),hit=await caches.match(kitURL(k));
+      if(hit?.status===200&&document.hidden&&data.get(k)===p&&!inUse(k))evict(k);
+    }
+  }catch{} // Private mode may deny access.
+});
 function trimRooms(name){
   if(!window.__lean)return;
   if(name){roomCache.delete(name);roomCache.add(name);}
   for(const k of roomCache){
     if(roomCache.size<=10)break;
-    if(k===name||[...stages].some(s=>s.fams.has(k)))continue;
-    roomCache.delete(k);data.delete(k);
+    if(k!==name&&!inUse(k))evict(k);
   }
 }
 API.stage=(r,scene,o={})=>{
