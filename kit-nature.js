@@ -211,7 +211,8 @@ function* ground(){let n=0;const D=G.D;
   }
   // 산속 물길(지도 밖)에는 심지 않고, 길과 만나는 곳에 디딤돌을 놓는다
   if(!FORD)FORD=new Group("fords");
-  for(const st of D.hiking?.streams||[]){const p=st.p||[],w=Math.min(12,Math.max(1.1,st.width||(st.name==="도림천"/*i18n-skip*/?3.5:1.8)))*.55;for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k];if(inMap(a[0],a[1]))continue;for(const s of near(PH,(a[0]+b[0])/2,(a[1]+b[1])/2)||[])if(s.w)ford(a,b,s.a,s.b,w);into(SH,Math.min(a[0],b[0])-w,Math.min(a[1],b[1])-w,Math.max(a[0],b[0])+w,Math.max(a[1],b[1])+w,{a,b,w});if(++n%60===0)yield;}}
+  const fords=new Set();
+  for(const st of D.hiking?.streams||[]){const p=st.p||[],w=Math.min(12,Math.max(1.1,st.width||(st.name==="도림천"/*i18n-skip*/?3.5:1.8)))*.55;for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k];if(inMap(a[0],a[1]))continue;for(const s of near(PH,(a[0]+b[0])/2,(a[1]+b[1])/2)||[])if(s.w)ford(a,b,s.a,s.b,w,fords);into(SH,Math.min(a[0],b[0])-w,Math.min(a[1],b[1])-w,Math.max(a[0],b[0])+w,Math.max(a[1],b[1])+w,{a,b,w});if(++n%60===0)yield;}}
   for(const o of [G.campusTrees?.broad,G.campusTrees?.pine])if(o?.isInstancedMesh){o.updateWorldMatrix(true,false);yield* trunks(o);}
   for(const [i,b] of G.B.entries()){into(BH,b.bb[0]-4,b.bb[1]-4,b.bb[2]+4,b.bb[3]+4,[b,i]);if(++n%120===0)yield;}
   for(const a of D.a){if(BAD.test(a.t))area(a.p,0);else if(LAWN.test(a.t))area(a.p,2);if(++n%60===0)yield;}
@@ -234,8 +235,14 @@ function isWet(x,z){
   const t=WET.get(wetTile(x,z));
   return !!(t&&(t[Math.floor(x)&31]&(1<<(Math.floor(z)&31))));
 }
-function ford(a,b,c,d,w){const ux=b[0]-a[0],uz=b[1]-a[1],vx=d[0]-c[0],vz=d[1]-c[1],q=ux*vz-uz*vx;if(Math.abs(q)<1e-6)return;const t=((c[0]-a[0])*vz-(c[1]-a[1])*vx)/q,s=((c[0]-a[0])*uz-(c[1]-a[1])*ux)/q;if(t<0||t>1||s<0||s>1)return;
-  const L=Math.hypot(vx,vz),tx=vx/L,tz=vz/L,x=a[0]+ux*t,z=a[1]+uz*t,m=Math.ceil(w/.62),y=Math.max(gy(x-tx*w,z-tz*w),gy(x+tx*w,z+tz*w),gy(x,z)+.04);for(let i=-m;i<=m;i++){const r=dice(Math.round(x*4),Math.round(z*4),i+70),X=x+tx*i*.62-tz*(r()-.5)*.16,Z=z+tz*i*.62+tx*(r()-.5)*.16;FORD.put("nature",r()<.5?"step-a":"step-b",X,Math.max(gy(X,Z),y-.10)+.02,Z,{yaw:Math.atan2(-tz,tx)+Math.PI/2+(r()-.5)*.5,s:.9+.3*r(),far:90*FK});}}
+function ford(a,b,c,d,w,seen){const ux=b[0]-a[0],uz=b[1]-a[1],vx=d[0]-c[0],vz=d[1]-c[1],q=ux*vz-uz*vx;if(Math.abs(q)<1e-6)return;const t=((c[0]-a[0])*vz-(c[1]-a[1])*vx)/q,s=((c[0]-a[0])*uz-(c[1]-a[1])*ux)/q;if(t<0||t>1||s<0||s>1)return;
+  const L=Math.hypot(vx,vz),tx=vx/L,tz=vz/L,x=a[0]+ux*t,z=a[1]+uz*t;
+  // Shared stream vertices and overlapping path sources can repeat a row.
+  // Keep both sides of a bend when the directions differ.
+  const key=x+":"+z+":"+tx+":"+tz+":"+w;
+  if(seen.has(key))return;
+  seen.add(key);
+  const m=Math.ceil(w/.62),y=Math.max(gy(x-tx*w,z-tz*w),gy(x+tx*w,z+tz*w),gy(x,z)+.04);for(let i=-m;i<=m;i++){const r=dice(Math.round(x*4),Math.round(z*4),i+70),X=x+tx*i*.62-tz*(r()-.5)*.16,Z=z+tz*i*.62+tx*(r()-.5)*.16;FORD.put("nature",r()<.5?"step-a":"step-b",X,Math.max(gy(X,Z),y-.10)+.02,Z,{yaw:Math.atan2(-tz,tx)+Math.PI/2+(r()-.5)*.5,s:.9+.3*r(),far:90*FK});}}
 // 길 흙과 물 메시(trails.js, garden.js)가 덮은 1m 칸에는 심지 않는다
 function* soak(o){const P=o.geometry.attributes.position,I=o.geometry.index,n=I?I.count:P.count,a=[0,0,0],b=[0,0,0];o.updateWorldMatrix(true,false);const e=o.matrixWorld.elements,at0=(i,q)=>{const x=P.getX(i),y=P.getY(i),z=P.getZ(i);q[0]=e[0]*x+e[4]*y+e[8]*z+e[12];q[1]=e[2]*x+e[6]*y+e[10]*z+e[14];};let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;const c=[0,0];
   for(let i=0;i+2<n;i+=3){at0(I?I.getX(i):i,a);at0(I?I.getX(i+1):i+1,b);at0(I?I.getX(i+2):i+2,c);const m=Math.min(12,Math.ceil(Math.max(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(c[0]-b[0],c[1]-b[1]),Math.hypot(a[0]-c[0],a[1]-c[1]))/.7)||1);

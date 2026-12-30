@@ -1,5 +1,5 @@
 // node tests/nature-paths.cjs
-// Only path records are under test. No renderer, buildings or vegetation.
+// Path records and stepping stones. No renderer, buildings or vegetation.
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const src=fs.readFileSync(require.resolve("../kit-nature.js"),"utf8");
@@ -41,4 +41,23 @@ const long=Array.from({length:241},(_,i)=>[104+i,210]);
 const batch=run({...D,r:[],hiking:{ways:[{p:long,width:"3 m"}]}},host);
 assert.equal(batch.pauses,2);
 assert(records(batch.PH).every(s=>s.w===1.5));
-console.log("PASS path, stream, display override, broken link, crossing and build slices");
+// A hiking trail and a campus path can meet the same stream vertex twice.
+// Check actual stone transforms. Different approaches and widths must survive.
+const place=Function("D",`
+  const G={D,B:[],hAt:(x,z)=>x*.25+z*.3},window={},R={},API={},FK=1,layers=[],rows=[];
+  class Group{put(...row){rows.push(row)}}
+  ${slice("const h32=","function vn(")}
+  ${slice("const HC=","function* soak(")}
+  ${slice("const inMap=","function wall(")}
+  for(const step of ground()){}
+  return rows;
+`);
+const trail=[[98,101],[100,100],[102,102]],bend=[[100,98],[100,100],[99,102]];
+const scene=(r,streams)=>place({bounds:D.bounds,r,a:[],hiking:{ways:[{p:trail}],streams}});
+const first={p:bend.slice(0,2),width:2},wide={...first,width:4};
+const once=scene([],[first]),twice=scene([{t:"path",p:trail}],[{...first,p:bend}]);
+assert.equal(once.length,10,"both approaches cross the first reach");
+assert.deepEqual(twice,once,"duplicate path or stream vertex");
+assert.deepEqual(scene([],[first,wide]),once.concat(scene([],[wide])));
+assert.deepEqual(scene([],[first]),once,"fresh build");
+console.log("PASS path, stream, display override, broken link, stepping stones and build slices");
