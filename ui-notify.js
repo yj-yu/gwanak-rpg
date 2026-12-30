@@ -2,7 +2,7 @@
    push({type, title, text?, icon?, priority?, action?, key?, silent?, read?, logOnly?, discovery?})
    보통 1, 중요 2, 긴급 배너 3. action은 함수나 메뉴 이름, key는 묶음 기준이다.
    discovery는 걷다가 발견한 정보다. 기존 안내를 가리지 않고 20초에 한 번 소리 없이 보인다.
-   open(tab?), close(), dnd(on?), busy(reason, on), list(), unread, readAll(), on("push",fn).
+   open(tab?), close(), dismiss(id), dnd(on?), busy(reason,on), list(), unread, readAll(), on("push",fn).
    gwanak.notify.v1에 최근 120건과 설정을 보관한다. 경험치 합계는 core-loop가 그린다. */
 (()=>{
 if(window.Notify)return;
@@ -68,7 +68,7 @@ body.ui-clean #nt-stack{display:none!important}
 }`;document.head.appendChild(s);}
 
 /* 종류 짐작(옛 알림 글에서) */
-const importantText=t=>/저장 실패|저장 공간이 모자라|저장하지 않았|세이브를 읽지 못|세이브 적용 실패|Save failed|not enough storage|nothing was saved|couldn't read the save|한 번 더 누르면 (지워요|견인료)|Click again to delete|Press again to leave it here/i.test(t);
+const importantText=t=>/실내를 불러오지 못|Could not load this room|저장 실패|저장 공간이 모자라|저장하지 않았|세이브를 읽지 못|세이브 적용 실패|Save failed|not enough storage|nothing was saved|couldn't read the save|한 번 더 누르면 (지워요|견인료)|Click again to delete|Press again to leave it here/i.test(t);
 function guess(t){
   if(/^(칭호 획득|Title earned)/i.test(t))return ["reward",1];
   if(importantText(t))return ["system",2];
@@ -227,7 +227,7 @@ function hookNet(){const N=window.__net;if(!N||!N.on||N.__nt)return !!(N&&N.__nt
 function boot(){css();stackEl();let n=0;const t=setInterval(()=>{const a=hookToasts(),c=hookNet();if((a&&c)||++n>120)clearInterval(t);},500);setInterval(bell,5000);}
 if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);else boot();
 
-window.Notify={push,open,close,dnd,get quiet(){return quiet();},get questQuiet(){return S.mute.quest||quiet()||window.UIOpt?.noteOff?.("quest");},get rewardQuiet(){return !!S.mute.reward||quiet()||document.body.classList.contains("tour-photo");},
+window.Notify={push,open,close,dnd,dismiss(id){const t=live.find(t=>t.data.id===id);if(t)drop(t,true);markRead(id);},get quiet(){return quiet();},get questQuiet(){return S.mute.quest||quiet()||window.UIOpt?.noteOff?.("quest");},get rewardQuiet(){return !!S.mute.reward||quiet()||document.body.classList.contains("tour-photo");},
   get rewardSilent(){return !!S.snd.reward;},busy(r,on){if(on)busyR.add(r);else busyR.delete(r);bell();},list:()=>S.log.slice(),get unread(){return unread()},readAll,bellBtn,
   on:(ev,fn)=>{if(ev==="push")subs.push(fn);},types:TYPES.map(t=>t[0]),get isOpen(){return centerOpen},_guess:guess};
 })();

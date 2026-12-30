@@ -285,6 +285,7 @@ function buildAvatar(TH,low){
 function css(){if($("rooms-css"))return;const s=document.createElement("style");s.id="rooms-css";s.textContent=`
 #rooms-ov{position:fixed;inset:0;z-index:2147483001;background:#10161b;overflow:hidden;user-select:none;font-family:inherit;isolation:isolate;--rx:max(14px,env(safe-area-inset-left));--ry:max(14px,env(safe-area-inset-top));--rb:max(16px,env(safe-area-inset-bottom));--rr:max(14px,env(safe-area-inset-right))}
 #rooms-ov[hidden],#rooms-ov [hidden]{display:none!important}
+#rmWait{position:fixed;top:35%;left:50%;transform:translateX(-50%);z-index:11;pointer-events:none;background:#111e29ed;color:white;border-radius:12px;padding:6px 12px;width:max-content;max-width:86vw;font-size:13px}
 #rooms-cv{width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
 #rmInspect{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;padding:64px 0 113px;object-fit:contain;background:#030712;pointer-events:none}
 @media(max-height:530px){#rmInspect{padding:12px 0 60px}}
@@ -836,6 +837,8 @@ API.discard=def=>{
   if(p?.room&&!p.used&&p.room.def===def&&DEFS[def.id]!==def)dispose(p.room);
 };
 const preparing=new WeakMap();
+const entering=new WeakMap();
+let retryId,retryNote;
 let preparingCount=0;
 API.prepare=async def=>{
   if(!def||def.link||!window.THREE||!window.RoomLook||def._pre&&!def._pre.used)return def;
@@ -866,10 +869,37 @@ function visit(def,building){if(!def)return false;
   overlay();ensureRenderer();
   // A failed builder must leave the existing view and campus controls intact.
   const pre=def._pre;
-  if(!pre?.room||pre.used)if(def.kits?.length&&window.RoomLook){const from=ro;K.toast(L("실내를 준비하고 있어요","Preparing the room"));API.prepare(def).then(()=>{if(ro===from)visit(def,building);}).catch(e=>console.warn("[rooms] 준비",e));return true;}
+  if((!pre?.room||pre.used)&&def.kits?.length&&window.RoomLook){
+    const from=ro;
+    if(entering.get(def)===from)return true;
+    entering.set(def,from);
+    if(retryId!=null){window.Notify?.dismiss?.(retryId);retryId=null;}
+    if(retryNote&&$("rmNote")?.textContent===retryNote)$("rmNote").classList.remove("show");
+    retryNote="";
+    let label;
+    const timer=setTimeout(()=>{
+      if(ro!==from||$("rmWait"))return;
+      label=document.createElement("div");label.id="rmWait";label.setAttribute("role","status");
+      label.textContent=tr(L("실내를 준비하고 있어요","Preparing the room"));
+      (from?ov:document.body).appendChild(label);
+    },500);
+    API.prepare(def).finally(()=>{
+      clearTimeout(timer);label?.remove();
+      if(entering.get(def)===from)entering.delete(def);
+    }).then(()=>{if(ro===from)visit(def,building);}).catch(e=>{
+      console.warn("[rooms] 준비",e);
+      if(ro!==from)return;
+      const msg=L("실내를 불러오지 못했어요. 다시 눌러 주세요.","Could not load this room. Tap to retry.");
+      if(from){note(msg);retryNote=tr(msg);}
+      else if(window.Notify?.push)retryId=window.Notify.push({title:tr(msg),priority:2,icon:"⚠️",silent:true});
+      else K.toast(msg);
+    });
+    return true;
+  }
   let next;if(pre?.room&&!pre.used){pre.used=true;next=pre.room;waitingRooms.delete(next);}else next=build(def);
   if(ro){T(()=>cur.onClose&&cur.onClose(true));dispose(ro);}
   else{host=building;const g=window.__g;g?.clearWalkKeys?.();if(g?.P){g.P.mt=null;g.P.route=[];if(g.joy)g.joy.on=false;}}
+  $("rmWait")?.remove();
   releaseInput();cur=def;ro=next;viewMode=def.first?"first":"third";animT=0;
   const sp=def.spawn||{x:0,z:0,yaw:0};av.x=sp.x;av.z=sp.z;av.yaw=sp.yaw||0;av.tx=av.tz=null;
   dropView();camYaw=sp.cam==null?(sp.yaw||0)+Math.PI:sp.cam;camPitch=sp.pitch??def.pitch??.2;camDist=def.camDist??2.2;
@@ -883,7 +913,7 @@ function visit(def,building){if(!def)return false;
   if(!def.first)note(`${tr(def.n)}. ${tr(def.sub||"")}`,3600);
   else if(showStick)note(stickHint(),2300);
   T(()=>def.onOpen&&def.onOpen());return true;}
-function close(menu=false,door){if(!openFlag)return;openFlag=false;window.__indoor=false;
+function close(menu=false,door){if(!openFlag)return;$("rmWait")?.remove();openFlag=false;window.__indoor=false;
   if(rafId){cancelAnimationFrame(rafId);rafId=0;}unbind();if(ov)ov.hidden=true;
   const d=cur;dropView();dispose(ro);ro=null;cur=null;if(d?._pre?.used)d._pre=null;/* 만들 때 쓴 것(렌더러까지)을 붙들지 않는다 */if(renderer)renderer.renderLists&&renderer.renderLists.dispose();if(!window.RoomPreview)retire();
   clearTimeout(noteTimer);const b=host;host=null;const g=window.__g;
