@@ -253,10 +253,10 @@ function buildBar(){if($("hx-bar"))return;const bar=document.createElement("nav"
     ["hx-rank","🏆",L("랭킹","Rankings"),"",()=>{if(window.Scores&&Scores.open)Scores.open();},L("랭킹: 레벨, 도감, 레이싱, 미니게임 순위와 주간 시즌","Rankings: level, dex, racing and minigame boards with weekly seasons")],
     ["hx-today","📅","오늘","",()=>{if(window.CoreLoop)CoreLoop.today();else click("cl-btn");},"오늘의 관악: 출석, 오늘의 목표, 럭키 장소"],
     ["hx-side","📒","수첩","",()=>click("sideToggle"),"학기 수첩: 오늘 할 일, 소문, 관악당, 도감"],
-    ["hx-more","⋯","더보기","",()=>more(),"모든 기능, 게임 속도, 패널, UI 배치, 도움말"],
-    ["hx-help","？","도움말","F1",()=>help(),"단축키 도움말"]];
+    ["hx-more-btn","⋯","더보기","",()=>more(),"모든 기능, 게임 속도, 패널, UI 배치, 도움말"],
+    ["hx-help-btn","？","도움말","F1",()=>help(),"단축키 도움말"]];
   for(const [id,i,n,k,fn,tip] of items){const b=document.createElement("button");b.type="button";b.id=id;b.title=tip+(k?` (${k})`:"");b.setAttribute("aria-label",n+(k?`, 단축키 ${k}`:""));
-    b.innerHTML=`<span class="i" aria-hidden="true">${i}</span><span>${n}</span>${k?`<kbd>${k}</kbd>`:""}`;b.onclick=()=>{snd("click");fn();};if(id==="hx-side"||id==="hx-help"||id==="hx-bag")b.classList.add("hx-desk");/* 휴대폰은 자리가 좁아 🎒 가방(☰ 메뉴, 더보기에도 있음), 수첩, 도움말을 더보기로 */bar.appendChild(b);}
+    b.innerHTML=`<span class="i" aria-hidden="true">${i}</span><span>${n}</span>${k?`<kbd>${k}</kbd>`:""}`;b.onclick=()=>{snd("click");fn();};if(id==="hx-side"||id==="hx-help-btn"||id==="hx-bag")b.classList.add("hx-desk");/* 휴대폰은 자리가 좁아 🎒 가방(☰ 메뉴, 더보기에도 있음), 수첩, 도움말을 더보기로 */bar.appendChild(b);}
   document.body.appendChild(bar);
   if(window.Panels)Panels.make(bar,{id:"bar",title:"행동 버튼",icon:"⌨️",handle:(()=>{const g=document.createElement("span");g.className="pn-grip";g.textContent="⠿";g.title="끌어서 옮기기";bar.prepend(g);return g;})(),min:false,close:false});}
 
@@ -409,7 +409,8 @@ function renderMore(){const body=moreEl.querySelector(".ui-body");body.innerHTML
     const n=document.createElement("p");n.className="note";n.textContent=phone()?"패널 머리 부분을 길게 누르면 옮길 수 있어요. 두 번 누르면 접혀요.":"패널 머리 부분을 끌어서 옮기고, 더블클릭하면 접혀요. — 최소화, ✕ 닫기.";s3.appendChild(n);}
   const s4=sec("도움말");const r5=document.createElement("div");r5.className="hx-row";s4.appendChild(r5);
   const hb=document.createElement("button");hb.type="button";hb.textContent="⌨️ 단축키 한눈에 (?, F1)";hb.onclick=()=>{closeMore();help();};r5.appendChild(hb);
-  const sb=document.createElement("button");sb.type="button";sb.textContent="⚙️ 설정";sb.onclick=()=>{closeMore();window.__ui&&__ui.openSettings();};r5.appendChild(sb);}
+  const sb=document.createElement("button");sb.type="button";sb.textContent="⚙️ 설정";sb.onclick=()=>{closeMore();window.__ui&&__ui.openSettings();};r5.appendChild(sb);
+  window.HUD?.appendMoreScale?.(moreEl,body);}
 
 /* ───────── 단축키 도움말 (한 장) ───────── */
 let helpEl=null;
@@ -618,18 +619,20 @@ function swipe(){document.addEventListener("pointerdown",e=>{if(e.pointerType===
 function closeSheet(sh){if(sh.id==="card"){try{__g.closeCard();}catch(_){sh.hidden=true;}return;}
   const ov=sh.parentElement;const x=ov&&ov.querySelector(".ui-x,.gm-x,.cl-x,#hx-cardx");if(x){x.click();return;}
   if(ov&&ov.id==="gm-pause"){try{GameMenu.resume();}catch(_){}}}
-function more(){// 더보기에 '화면' 칸: UI 크기, 글자 크기, 몰입 모드, 수첩(휴대폰)
-  new MutationObserver(()=>{const m=$("hx-more");if(!m||m.hidden)return;const body=m.querySelector(".ui-body");if(!body||body.querySelector(".hx-scale"))return;
-    const s=document.createElement("section");s.className="hx-scale";s.innerHTML=`<h3>화면 크기</h3>`;s.appendChild(scaleControls());
-    const r=document.createElement("div");r.className="hx-row";const b1=document.createElement("button");b1.type="button";b1.textContent="⛶ 몰입 모드 (두 손가락 톡)";b1.onclick=()=>{m.hidden=true;imm(true);};
-    const b2=document.createElement("button");b2.type="button";b2.textContent="📒 학기 수첩";b2.onclick=()=>{m.hidden=true;const t=$("sideToggle");t&&t.click();};r.append(b1,b2);s.appendChild(r);
-    body.insertBefore(s,body.children[1]||null);}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
+// Build controls in the menu itself, without watching unrelated changes to the HUD.
+function appendMoreScale(m,body){
+  const s=document.createElement("section");s.className="hx-scale";s.innerHTML=`<h3>화면 크기</h3>`;s.appendChild(scaleControls());
+  const r=document.createElement("div");r.className="hx-row";const b1=document.createElement("button");b1.type="button";b1.textContent="⛶ 몰입 모드 (두 손가락 톡)";b1.onclick=()=>{m.hidden=true;imm(true);};
+  const b2=document.createElement("button");b2.type="button";b2.textContent="📒 학기 수첩";b2.onclick=()=>{m.hidden=true;const t=$("sideToggle");t&&t.click();};r.append(b1,b2);s.appendChild(r);
+  body.insertBefore(s,body.children[1]||null);
+}
+function watchSettings(){
   new MutationObserver(()=>{const s=$("ui-set");if(!s||s.__hxs)return;const body=s.querySelector(".ui-body");if(!body)return;s.__hxs=1;const sec=document.createElement("section");sec.innerHTML="<h3>UI 크기, 글자 크기</h3>";sec.appendChild(scaleControls());body.insertBefore(sec,body.children[1]||null);}).observe(document.body,{childList:true});}
 let rzT=0;
 function boot(){const st=document.createElement("style");st.id="hx-css2";st.textContent=CSS2;document.head.appendChild(st);applyScale();
   addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(applyScale,120);});
   mq.addEventListener?mq.addEventListener("change",applyScale):mq.addListener(applyScale);
-  const w=setInterval(()=>{if(!(window.__g&&__g.P&&$("hud")))return;clearInterval(w);line();immBtn();twoTap();swipe();more();},400);}
+  const w=setInterval(()=>{if(!(window.__g&&__g.P&&$("hud")))return;clearInterval(w);line();immBtn();twoTap();swipe();watchSettings();},400);}
 if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);else boot();
-window.HUD&&Object.assign(window.HUD,{immersive:imm,scale:setScale,size:setSize,get sizeState(){return eff();},get scaleState(){return Object.assign({},cur());}});
+window.HUD&&Object.assign(window.HUD,{appendMoreScale,immersive:imm,scale:setScale,size:setSize,get sizeState(){return eff();},get scaleState(){return Object.assign({},cur());}});
 })();

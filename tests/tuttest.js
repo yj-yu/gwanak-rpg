@@ -24,7 +24,7 @@ await p.screenshot({path:OUT+'/after_desk_tut.png'});
 const n=await p.evaluate(()=>{Notify.dnd(false);document.body.classList.remove('tut-on');for(let i=0;i<3;i++)Notify.push({type:'reward',title:'+5 XP 테스트'});__g.toast('퀘스트: 테스트 부탁');return new Promise(r=>setTimeout(()=>r({stack:document.querySelectorAll('#nt-stack .nt-t').length,grp:(document.querySelector('#nt-stack .nt-t .n:not([hidden])')||{}).textContent||'',unread:Notify.unread}),300));});
 ok('알림 묶기(×3), 토스트 3개 이하, 안 읽음',n.stack<=3&&n.grp==='×3'&&n.unread>=2,JSON.stringify(n));
 await p.evaluate(()=>Notify.open());await p.waitForTimeout(300);ok('알림 센터 열림',await p.evaluate(()=>Notify.isOpen));await p.keyboard.press('Escape');await p.waitForTimeout(200);ok('Esc로 닫힘',await p.evaluate(()=>!Notify.isOpen));
-await p.keyboard.press('F1');await p.waitForTimeout(400);ok('F1 도움말',await p.evaluate(()=>{const h=document.getElementById('hx-help');return !!h&&!h.hidden;}));await p.screenshot({path:OUT+'/after_desk_help.png'});await p.keyboard.press('Escape');
+await p.keyboard.press('F1');await p.waitForTimeout(400);ok('F1 도움말',await p.evaluate(()=>{const h=document.getElementById('hx-help');return h?.role==='dialog'&&!h.hidden&&h.getBoundingClientRect().height>0;}));await p.screenshot({path:OUT+'/after_desk_help.png'});await p.keyboard.press('Escape');
 await p.evaluate(()=>HUD.more());await p.waitForTimeout(300);ok('더보기 버튼 수',await p.evaluate(()=>document.querySelectorAll('#hx-more .hx-grid button').length>8));await p.screenshot({path:OUT+'/after_desk_more.png'});
 await ctx.close();}
 // 휴대폰
@@ -33,7 +33,12 @@ await boot(p);await p.evaluate(()=>{__g.enableTouch&&__g.enableTouch();document.
 const m=await p.evaluate(()=>{const r=id=>{const e=document.getElementById(id);if(!e)return null;const q=e.getBoundingClientRect();return [Math.round(q.left),Math.round(q.top),Math.round(q.width),Math.round(q.height)];};return {main:r('hx-main'),bar:r('hx-bar'),mini:r('pn-mini'),joy:r('joy'),scoot:r('hx-scoot')};});
 ok('휴대폰 큰 행동 버튼, 아래 줄, 미니맵',m.main&&m.main[2]>=70&&m.bar&&m.bar[3]>=44&&m.mini,JSON.stringify(m));
 await p.screenshot({path:OUT+'/after_phone.png'});
-await p.tap('#hx-more');await p.waitForTimeout(400);await p.screenshot({path:OUT+'/after_phone_more.png'});
+await p.tap('#hx-more-btn');await p.waitForTimeout(400);
+ok('휴대폰 더보기 화면 크기와 학기 수첩',await p.evaluate(()=>{
+  const m=document.getElementById('hx-more'),s=m?.querySelector('.hx-scale');
+  return m?.role==='dialog'&&s?.getBoundingClientRect().height>0&&s.querySelectorAll('[data-sz]').length===3&&s.querySelectorAll('.hx-row button').length===2;
+}));
+await p.screenshot({path:OUT+'/after_phone_more.png'});
 await ctx.close();}
 ok('페이지 오류 없음',errs.length===0,errs.slice(0,5).join(' | '));
 for(const x of results)console.log(x.join('  '));await b.close();})();

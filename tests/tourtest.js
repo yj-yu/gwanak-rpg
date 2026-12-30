@@ -181,7 +181,7 @@ await mp.tap('#roleGrid button[data-role=student]');
 await mp.waitForFunction(()=>window.__rpg?.started&&__rpg.role==='student');
 await dismiss(mp);
 // The mobile action bar exposes the travel notebook through More.
-await mp.locator('#hx-bar button#hx-more').tap();
+await mp.locator('#hx-bar button#hx-more-btn').tap();
 const travel=mp.locator('#hx-more[role="dialog"] .hx-grid button').filter({hasText:'여행'}).first();
 await travel.tap();
 await mp.locator('#tour-pp:not([hidden])').waitFor();

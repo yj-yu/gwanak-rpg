@@ -43,7 +43,7 @@ const P={
   bell:'<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5h4"/>'
 };
 const svg=k=>`<svg class="rf-i" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k]}</svg>`;
-const BAR={"hx-menu":"menu","hx-map":"map","hx-quest":"quest","hx-bag":"bag","hx-rank":"rank","hx-today":"today","hx-side":"note","hx-more":"more","hx-help":"help"};
+const BAR={"hx-menu":"menu","hx-map":"map","hx-quest":"quest","hx-bag":"bag","hx-rank":"rank","hx-today":"today","hx-side":"note","hx-more-btn":"more","hx-help-btn":"help"};
 const RAIL={"hx-scoot":"scoot","hx-taxi":"taxi","hx-vh":"car","hx-wheelb":"wheel"};
 
 const CSS=`
@@ -104,7 +104,7 @@ html body #hx-bar kbd{opacity:0!important;transition:opacity .15s;background:non
 html body #hx-bar:hover kbd{opacity:.8!important}
 html body #hx-bar .dot::after,html body #hx-bar button.dot::after{top:6px!important;left:calc(50% + 7px)!important;width:7px!important;height:7px!important;box-shadow:0 0 0 2px #141d26}
 /* 도움말 단추는 F1, 더보기 안에 있다 */
-html body #hx-help{display:none!important}
+html body #hx-bar>button#hx-help-btn{display:none!important}
 
 /* 오른쪽 이동 단추 */
 html body .hx-r{width:46px!important;height:46px!important;background:var(--rf-bg)!important;border:1px solid var(--rf-line2)!important;color:var(--ink)!important;box-shadow:0 4px 14px #0005!important}
