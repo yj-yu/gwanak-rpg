@@ -277,6 +277,7 @@ for(let si=0;si<segs.length;si++){if(used[si])continue;used[si]=1;let pts=segs[s
   for(const dirEnd of [1,0]){for(let guard=0;guard<500;guard++){const q=dirEnd?pts[pts.length-1]:pts[0];const k=key(q[0],q[1]);if(deg.get(k)!==2)break;const l=endAt.get(k)||[];const nx=l.find(([sj])=>!used[sj]);if(!nx)break;used[nx[0]]=1;
       let s=segs[nx[0]];if(dirEnd){if(nx[1]===1)s=revSeg(s);pts=pts.slice(0,-1).concat(s);}else{if(nx[1]===0)s=revSeg(s);pts=s.slice(0,-1).concat(pts);}}}
   chains.push(pts);}
+endAt.clear();reverseAttr.clear();segs.length=0;
 // 표본화: STEP 간격, 접선, 오른쪽 법선(진행방향 기준 오른쪽 = (-dz,dx)), 누적거리
 const CH=[];
 function roadSample(x,z,a,v){return {x,z,a,v,s:0,tx:0,tz:0,nx:0,nz:0};}
@@ -307,6 +308,7 @@ for(const pts of chains){
   const ka=key(S[0].x,S[0].z),kb=key(S[S.length-1].x,S[S.length-1].z);
   const maj=S.filter(q=>q.a.major).length>S.length/2;
   CH.push({S,len:s,ka,kb,major:maj,trimS:[0,0],trimE:[0,0],markS:0,markE:0,cw:[],id:CH.length});}
+chains.length=0;
 // 차도 래스터
 for(const c of CH){yield;const S=c.S;for(let k=1;k<S.length;k++){const a=S[k-1].a;stamp(S[k-1].x,S[k-1].z,S[k].x,S[k].z,a.h,1|(a.major?2:0));}}
 // Street planting shares the stair clearance with the drawn flights.
@@ -972,6 +974,7 @@ if(SMS.on){const t1=clock();const GNX=GP.widthSegments,GNZ=GP.heightSegments,N=L
   SW=SWT=WM=DL=pavedCore=null;
   for(const table of [entrances,BG,JH,JR,junctionChange])table.clear();
   if(!ncell){PCELL=null;PH=null;}}
+WAYS.length=0;
 
 // Between the 301 frontage and the lower service lane the two road axes
 // are only 15–17 m apart, with about 7 m between their finished elevations.
@@ -1691,6 +1694,8 @@ for(const c of CH){
   for(const e of [0,1]){const k=e?c.kb:c.ka;if(deg.get(k)>=3)continue;const q=e?S[S.length-1]:S[0],h=pavedHalf(q.a.h);const ctr=ASP.v(q.x,gH(q.x,q.z)+LIFT,q.z,0,1,0,q.x*AU,q.z*AU,1,1,1);let pv=null;
     for(let j=0;j<=8;j++){const an=Math.PI*j/8,dir=e?1:-1;const ox=(q.nx*Math.cos(an)+q.tx*dir*Math.sin(an))*h,oz=(q.nz*Math.cos(an)+q.tz*dir*Math.sin(an))*h;const x=q.x+ox,z=q.z+oz;const vv=ASP.v(x,gH(x,z)+LIFT,z,0,1,0,x*AU,z*AU,1,1,1);if(pv!==null)ASP.tri(ctr,pv,vv,UP);pv=vv;}}
 }
+// Only dead ends get caps. The count is no longer needed after this pass.
+deg.clear();
 function arcPts(cn,n){const out=[];const a0=Math.atan2(cn.TA[1]-cn.C[1],cn.TA[0]-cn.C[0]);let a1=Math.atan2(cn.TB[1]-cn.C[1],cn.TB[0]-cn.C[0]);let da=a1-a0;while(da>Math.PI)da-=Math.PI*2;while(da<-Math.PI)da+=Math.PI*2;
   for(let j=0;j<=n;j++){const an=a0+da*j/n;out.push([Math.cos(an),Math.sin(an),an]);}return out;}
 for(const cn of corners){
@@ -2675,6 +2680,7 @@ for(const dc of decals){yield;const p=at(dc.c,dc.s);let tx=p.tx*dc.d,tz=p.tz*dc.
   // 운전자 쪽에서 읽히게: 위(v=1)가 진행 방향. 오른쪽 = 진행방향 오른쪽
   const rx=-tz,rz=tx,[u0,u1,v0,v1]=cellUV(dc.cell);const pt=(fr,fu)=>{const x=cx+rx*fr*dc.w/2+tx*fu*dc.l/2,z=cz+rz*fr*dc.w/2+tz*fu*dc.l/2;return [x,gH(x,z)+MLIFT+0.004,z];};
   const v=[[-1,-1,u0,v0],[1,-1,u1,v0],[1,1,u1,v1],[-1,1,u0,v1]].map(([a,b,uu,vv])=>{const q=pt(a,b);return DEC.v(q[0],q[1],q[2],0,1,0,uu,vv,1,1,1);});DEC.quad(v[0],v[1],v[2],v[3],UP);nDec++;}
+decals.length=0;
 
 /* ── 8. 보행 신호등, 가로수 ── */
 const SIG=[];
