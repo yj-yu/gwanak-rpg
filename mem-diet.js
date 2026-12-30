@@ -203,14 +203,20 @@ function thaw(c,why){
 /* ───────── 텍스처 살피기 ───────── */
 const recs=new Set(),recOf=new WeakMap(),packBy=new WeakMap();// Source fallback for arrays, images and resized canvases.
 {const d=Object.getOwnPropertyDescriptor(T.Texture.prototype,"needsUpdate");Object.defineProperty(T.Texture.prototype,"needsUpdate",{configurable:true,enumerable:d.enumerable,get(){return undefined;},set(v){if(v===true&&!this.userData?.roomOnly)touch(this);d.set.call(this,v);}});}
-// CanvasTexture는 생성자에서 이미 갱신을 요청한다. 실내에서만 쓸 그림은
-// 생성 직후 대기 목록에서도 빼고 이후 내용 수정도 실내에만 맡긴다.
+// Skip prefetch after disposal. A new update or a real upload can reuse it.
+const disposeTexture=T.Texture.prototype.dispose;
+T.Texture.prototype.dispose=function(){
+  const r=recOf.get(this);
+  if(r){r.closed=true;r.done=false;}
+  return disposeTexture.call(this);
+};
+// CanvasTexture registers on construction.
 API.roomTexture=t=>{
   t.userData.roomOnly=true;
   const rec=recOf.get(t);
   if(rec){recs.delete(rec);recOf.delete(t);}
 };
-function touch(t){let r=recOf.get(t);if(!r){r={t:new WeakRef(t),n:0,at:0,tex:null};recOf.set(t,r);recs.add(r);}r.n++;r.at=now();r.done=false;{const c=t.source?.data;if(c instanceof HTMLCanvasElement)srcOf.set(c,r.t);}if(r.n>12&&r.at-r.t0<9e5)r.busy=true;if(r.n===1)r.t0=r.at;
+function touch(t){let r=recOf.get(t);if(!r){r={t:new WeakRef(t),n:0,at:0,tex:null};recOf.set(t,r);recs.add(r);}r.closed=false;r.n++;r.at=now();r.done=false;{const c=t.source?.data;if(c instanceof HTMLCanvasElement)srcOf.set(c,r.t);}if(r.n>12&&r.at-r.t0<9e5)r.busy=true;if(r.n===1)r.t0=r.at;
   if(canvasPacks.has(t.source?.data)){
     const c=t.source.data;
     if(held.has(c)&&gl&&!filling&&!gl.isContextLost())thaw(c,"redraw");
@@ -340,7 +346,7 @@ API.left=()=>{
   for(const r of recs){
     const t=r.t.deref();if(!t||r.done||r.wait||r.busy)continue;
     if(R.properties.get(t).__webglTexture){n++;continue;}
-    if(!cold||!t.version)continue;
+    if(!cold||!t.version||r.closed)continue;
     const d=t.source?.data;if(live(d)&&!Array.isArray(d)&&d.width*d.height>=16384)n++;
   }
   return n;
@@ -350,7 +356,7 @@ function look(r){
   const t=r.t.deref();if(!t){recs.delete(r);return;}if(r.done||r.wait||t.isVideoTexture||t.isRenderTargetTexture||t.isCompressedTexture||t.isCubeTexture)return;
   if(now()-r.at<(fast?1200:QUIET))return;const p=R.properties.get(t),tex=p&&p.__webglTexture;
   // 아직 화면에 나온 적 없는 그림: 한가할 때 미리 올린다. 원본을 비울 수 있고, 처음 보일 때 멈칫하지 않는다
-  if(!tex){if(!prefetch()||calm<8&&!LEAN&&!fast||early>0&&!fast||!t.version)return;if(fast&&packing>=10)return;const d=t.source.data;if(!live(d)||Array.isArray(d)||d.complete===false||!(d.width*d.height>=16384)||t.isDepthTexture)return;if(!packOK&&(!LEAN||Math.max(d.width,d.height)<=512))return;/* 압축도 못 하고 줄지도 않는 그림은 미리 올려도 덜 쓰지 않는다 */if(d.width*d.height>1048576&&calm>8&&!still())return;early=3;R.initTexture(t);ST.early=(ST.early||0)+1;return;}
+  if(!tex){if(r.closed||!prefetch()||calm<8&&!LEAN&&!fast||early>0&&!fast||!t.version)return;if(fast&&packing>=10)return;const d=t.source.data;if(!live(d)||Array.isArray(d)||d.complete===false||!(d.width*d.height>=16384)||t.isDepthTexture)return;if(!packOK&&(!LEAN||Math.max(d.width,d.height)<=512))return;/* 압축도 못 하고 줄지도 않는 그림은 미리 올려도 덜 쓰지 않는다 */if(d.width*d.height>1048576&&calm>8&&!still())return;early=3;R.initTexture(t);ST.early=(ST.early||0)+1;return;}
   if(p.__version!==t.version)return;
   if(on("tex")&&packOK===null&&now()<9e4)return;// 압축할 수 있는지 아직 시험 중이면 기다린다. 먼저 끝난 것으로 치면 그 그림은 끝내 압축되지 않는다
   const a=alloc.get(tex);r.tex=tex;if(!a){r.done=true;return;}
@@ -1052,11 +1058,8 @@ async function startPacking(){
     packOK=false;console.warn("[mem-diet]",e);
   }
 }
-// Three rebuilds its render lists and texture cache after a loss, but
-// the old caches still listen for disposal on the CPU objects. A timed
-// label can otherwise delete a texture belonging to a previous device.
-// Only detach a renderer callback we can identify on an uploaded resource.
-// Do not dispatch dispose on a resource shared with a second renderer.
+// On loss, detach the old renderer callback without disposing a label
+// another renderer may still be using.
 function retireTextures(renderer,records){
   let dispose;
   for(const {t} of records){
