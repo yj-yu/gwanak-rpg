@@ -486,9 +486,11 @@ function* build(){
     }
     for(const r of records)delete r.A;
     delete cell.members;
-    if(records.some(r=>r.ops.length)){
+    const jobs=records.reduce((n,r)=>n+r.ops.length,0);
+    if(jobs){
       function* generate(){
-        const detail=Acc();
+        const detail=jobs>=32?FacadeOpening.atlasBuilder({reuse:false})():Acc();
+        detail.rgb=true;
         for(const r of records){
           r.d0=vertices+detail.p.length/3;
           for(const add of r.ops)add(detail);

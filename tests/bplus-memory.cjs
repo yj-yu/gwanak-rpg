@@ -29,6 +29,22 @@ const api=w.BldPlus;
 console.log("buildings",B.length,api.stats.n,"cells",api.cells?.length,"slices",jobs.length,log.slice(0,2),api.stats.err?.slice(0,2));
 assert(api.ready&&!log.length&&api.stats.n===B.length&&jobs.length>2);
 
+const expected=api.cells.filter(c=>c.mem.reduce((n,r)=>n+r.ops.length,0)>=32).length;
+const geometry=w.FacadeOpening.geometry;
+let packed=0,small=0;
+w.FacadeOpening.geometry=(groups,compact)=>{
+  const A=groups[0][0],n=A.p.length/3,l=A.indices.length;
+  const g=geometry(groups,compact);
+  assert.equal(g.attributes.position.count,n);
+  assert.equal(g.index.count,l);
+  if(A.compactAtlas){
+    assert(A.rgb);
+    for(const k of ["p","n","c","u","u1","indices"])assert.equal(A[k].length,0,k);
+    packed++;
+  }else small++;
+  return g;
+};
+
 const tick=()=>{for(const f of timers)f();};
 const pos=c=>c.m.geometry.attributes.position;
 const pick=r=>r.b.mesh.geometry.attributes.position.array;
@@ -88,3 +104,8 @@ assert(c.m.geometry===far);shared(c);
 w.__g.camera.position.set(a.b.c[0],20,a.b.c[1]);tick();
 assert(c.m.geometry!==far);shared(c);assert.deepEqual(pos(c).array,visible);
 console.log("PASS picking, streaming, independent damage and repair, near and far");
+for(const j of jobs)if(j!==job)assert(j.step(Infinity));
+assert(expected>0&&small>0,"test both large and small details");
+assert.equal(packed,expected,"large details should not use growable number arrays");
+assert.equal(small+packed,jobs.length);
+console.log("PASS near details",packed,"packed,",small,"small");
