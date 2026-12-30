@@ -38,12 +38,14 @@ function room(){
 }
 async function trial(mode){
   let complete,clones=0,asked=0,drops=0,done=0;
+  const faces=[];
   const shared=new Promise(ok=>{complete=()=>ok({scene:{clone(){clones++;return new T.Group();}}});});
   const allocate=check(shared);
   const mgr={async makeDouble(p,opts){
     asked++;
     const obj=await allocate(opts.stillNeeded);
     if(!obj)return null;
+    faces.push([p?.key,opts.deferFace]);
     if(mode==="late"&&done++===0)dispose(old);
     return {obj,step(){},dispose(){drops++;}};
   }};
@@ -60,6 +62,8 @@ async function trial(mode){
   else assert.equal(clones,mode==="floor"?2:0,"built a private rig for a closed room");
   if(mode==="floor"){
     assert(next.actor&&next.person.actor&&!next.avatar.grp.visible);
+    // The outdoor render target cannot be sampled by the indoor WebGL context.
+    assert.deepEqual(faces,[[undefined,true],["class",true]],"keep both local face meshes");
     assert.equal(next.spots[0].fn(),"hello");
     assert.equal(next.scene.children.length,2);
     dispose(next);assert.equal(next.scene.children.length,0);
