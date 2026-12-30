@@ -4295,54 +4295,66 @@ API.drivingRoute=(ax,az,bx,bz)=>{
 API.offsetPath=(pts,lane)=>{if(!pts||pts.length<2)return pts;const out=[];for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
   const o=API.laneOffset({ax:a[0],az:a[1],bx:b[0],bz:b[1]},lane);out.push([pts[i][0]-dz*o,pts[i][1]+dx*o].concat(pts[i].slice(2)));}return out;};
 function entranceFloor(x,z){
-  if(x>361&&x<430&&z>358&&z<428&&window.Pungsan?.ready){const y=window.Pungsan.surf(x,z);if(y!=null)return y;}
-  if(x>34&&x<73&&z> -297&&z< -267){const y=window.Museum70?.floorAt?.(x,z);if(y!=null)return y;}
-  if(x> -140&&x< -67&&z> -524&&z< -429){const y=window.MoA?.floorAt?.(x,z);if(y!=null)return y;}
-  if(x> -22&&x<66&&z>176&&z<265){const y=window.AdminHall?.floorAt?.(x,z);if(y!=null)return y;}
-  if(x>128&&x<142&&z>126&&z<140){const y=window.ZoneHumSoc?.jahaSteps?.(x,z);if(y!=null)return y;}
-  if(x>54&&x<69&&z> -2&&z<12){const y=window.LawLib?.entryFloor?.(x,z);if(y!=null)return y;}
-  if(x>132&&x<147&&z> -80&&z< -69){const y=window.ZoneArts?.art50Floor?.(x,z);if(y!=null)return y;}
-  if(x>86&&x<98&&z> -701&&z< -689){const y=window.ZoneArts?.poscoStair?.(x,z);if(y!=null)return y;}
-  if(x>411&&x<424&&z>835&&z<842){const y=window.ZoneSouth?.bungalowStep?.(x,z);if(y!=null)return y;}
-  if(x>-42&&x<-30&&z>515&&z<529){const y=window.Landmarks?.stairFloor?.(x,z);if(y!=null)return y;}
-  if(x>134&&x<143&&z>1181&&z<1194){const y=window.B300?.stairHeight?.(x,z);if(y!=null)return y;}
-  if(x> -203&&x< -179&&z>602&&z<607){
-    const deck=window.CampusWalkways?.groundDeckHeight?.(x,z,roadSurface);if(deck!=null)return deck;
-  }
-  if(x>279&&x<294&&z> -315&&z< -299){const y=researchGarage?.insideFloor(x,z);if(y!=null)return y;}
-  if(x> -245&&x< -143&&z>580&&z<646){const y=window.B75?.walkingSurface?.(x,z);if(y!=null)return y;}
-  if(x>146&&x<161&&z> -333&&z< -309){const y=window.ZoneHumSoc?.businessCourtFloor?.(x,z);if(y!=null)return y;}
-  if(x>392&&x<425&&z>85&&z<122){const y=window.ZoneArts?.junctionFloor?.(x,z);if(y!=null)return y;}
-  if(x>385&&x<424&&z>141&&z<172){const y=window.ZoneArts?.cafeteriaSteps?.(x,z);if(y!=null)return y;}
-  if(x>137&&x<166&&z> -676&&z< -635){const y=window.ZoneSouth?.vetParkingFloor?.(x,z);if(y!=null)return y;}
-  if(x>236&&x<247&&z>708&&z<718){const y=window.ZoneNatsci?.southSteps141?.(x,z);if(y!=null)return y;}
-  if(x>231&&x<252&&z>687&&z<695){const y=window.ZoneNatsci?.steps141?.(x,z);if(y!=null)return y;}
-  if(x> -15&&x<23&&z> -64&&z< -32){const y=window.ZoneHumSoc?.lawGarageFloor?.(x,z);if(y!=null)return y;}
-  if(x>410&&x<421&&z>213&&z<231){const y=window.ZoneArts?.infoSteps?.(x,z);if(y!=null)return y;}
-  if(x>227&&x<241&&z> -172&&z< -150){const y=window.ZoneArts?.musicPath?.(x,z);if(y!=null)return y;}
-  if(x>308&&x<357&&z>235&&z<309){const y=window.ZoneArts?.educationPlazaFloor?.(x,z);if(y!=null)return y;}
-  if(x>219&&x<236&&z>623&&z<685){const y=window.ZoneNatsci?.walk29?.(x,z);if(y!=null)return y;}
-  if(x>754&&x<786&&z> -338&&z< -305){const y=window.ZoneSouth?.vaccineFloor?.(x,z);if(y!=null)return y;}
-  if(x>799&&x<841&&z> -394&&z< -349){const y=window.ZoneSouth?.cowayFloor?.(x,z);if(y!=null)return y;}
-  if(x>578&&x<594&&z>-428&&z<-414){const y=garage917?.surface(x,z);if(y!=null)return y;}
-  if(x>214&&x<233&&z>874&&z<901){const step=window.ZoneSouth?.geneticsSteps?.(x,z);if(step!=null)return step;}
-  if(x>179&&x<189&&z>-422&&z< -413){const step=window.ZoneSouth?.administrationSteps?.(x,z);if(step!=null)return step;}
-  if(x>163&&x<189&&z>-243&&z<-216){const y=window.SculptureStudios?.floorAt(x,z);if(y!=null)return y;}
-  // The hospital pavers sample this same walking surface. Feather their edges into
-  // the triangulated ground without raising the neighbouring building foundation.
-  if(vetApronHeight&&z>-706&&z<-676&&x>166&&x<186&&!window.ZoneSouth?.off){
-    const across=Math.abs(x-172-(z+703)*.32);
-    const weight=Math.max(0,Math.min(1,4.15-across,(z+706)/3,(-676-z)/2));
-    if(weight>0){
-      const ground=gH(x,z);
-      return ground+(Math.max(ground,vetApronHeight(x,z))-ground)*weight;
+  let y; // Disjoint entrance bounds, except the deck at 75.
+  if(z<-100){
+    if(z<-345){
+      if(x>86&&x<98&&z>-701&&z<-689)y=window.ZoneArts?.poscoStair?.(x,z);
+      if(x>137&&x<166&&z>-676&&z<-635)y=window.ZoneSouth?.vetParkingFloor?.(x,z);
+      if(x>-140&&x<-67&&z>-524&&z<-429)y=window.MoA?.floorAt?.(x,z);
+      if(x>578&&x<594&&z>-428&&z<-414)y=garage917?.surface(x,z);
+      if(x>179&&x<189&&z>-422&&z<-413)y=window.ZoneSouth?.administrationSteps?.(x,z);
+      if(x>799&&x<841&&z>-394&&z<-349)y=window.ZoneSouth?.cowayFloor?.(x,z);
+      // Blend pavers into the path, clear of the foundation.
+      if(z>-706&&z<-676&&x>166&&x<186&&vetApronHeight&&!window.ZoneSouth?.off){
+        const across=Math.abs(x-172-(z+703)*.32);
+        const weight=Math.max(0,Math.min(1,4.15-across,(z+706)/3,(-676-z)/2));
+        if(weight>0){
+          const ground=gH(x,z);
+          return ground+(Math.max(ground,vetApronHeight(x,z))-ground)*weight;
+        }
+      }
+    }else{
+      if(x>754&&x<786&&z>-338&&z<-305)y=window.ZoneSouth?.vaccineFloor?.(x,z);
+      if(x>146&&x<161&&z>-333&&z<-309)y=window.ZoneHumSoc?.businessCourtFloor?.(x,z);
+      if(x>279&&x<294&&z>-315&&z<-299)y=researchGarage?.insideFloor(x,z);
+      if(x>34&&x<73&&z>-297&&z<-267)y=window.Museum70?.floorAt?.(x,z);
+      if(x>163&&x<189&&z>-243&&z<-216)y=window.SculptureStudios?.floorAt(x,z);
+      if(x>227&&x<241&&z>-172&&z<-150)y=window.ZoneArts?.musicPath?.(x,z);
     }
+  }else if(z<330){
+    if(z<125){
+      if(x>605&&x<620&&z>-97&&z<-70)return window.ZoneSouth?.stair906?.(x,z);
+      if(x>132&&x<147&&z>-80&&z<-69)y=window.ZoneArts?.art50Floor?.(x,z);
+      if(x>-15&&x<23&&z>-64&&z<-32)y=window.ZoneHumSoc?.lawGarageFloor?.(x,z);
+      if(x>54&&x<69&&z>-2&&z<12)y=window.LawLib?.entryFloor?.(x,z);
+      if(x>392&&x<425&&z>85&&z<122)y=window.ZoneArts?.junctionFloor?.(x,z);
+    }else{
+      if(x>128&&x<142&&z>126&&z<140)y=window.ZoneHumSoc?.jahaSteps?.(x,z);
+      if(x>385&&x<424&&z>141&&z<172)y=window.ZoneArts?.cafeteriaSteps?.(x,z);
+      if(x>-22&&x<66&&z>176&&z<265)y=window.AdminHall?.floorAt?.(x,z);
+      if(x>410&&x<421&&z>213&&z<231)y=window.ZoneArts?.infoSteps?.(x,z);
+      if(x>308&&x<357&&z>235&&z<309)y=window.ZoneArts?.educationPlazaFloor?.(x,z);
+    }
+  }else if(z<700){
+    if(x>361&&x<430&&z>358&&z<428&&window.Pungsan?.ready)y=window.Pungsan.surf(x,z);
+    if(x>-42&&x<-30&&z>515&&z<529)y=window.Landmarks?.stairFloor?.(x,z);
+    if(animalStair.plan&&animalStair.contains(x,z,0,1))return animalStair.floor(animalStair.distance(x,z));
+    if(x>-203&&x<-179&&z>602&&z<607){
+      const deck=window.CampusWalkways?.groundDeckHeight?.(x,z,roadSurface);if(deck!=null)return deck;
+    }
+    if(x>-245&&x<-143&&z>580&&z<646)y=window.B75?.walkingSurface?.(x,z);
+    if(x>219&&x<236&&z>623&&z<685)y=window.ZoneNatsci?.walk29?.(x,z);
+    if(x>231&&x<252&&z>687&&z<695)y=window.ZoneNatsci?.steps141?.(x,z);
+  }else{
+    if(x>236&&x<247&&z>708&&z<718)y=window.ZoneNatsci?.southSteps141?.(x,z);
+    if(x>411&&x<424&&z>835&&z<842)y=window.ZoneSouth?.bungalowStep?.(x,z);
+    if(x>214&&x<233&&z>874&&z<901)y=window.ZoneSouth?.geneticsSteps?.(x,z);
+    if(x>134&&x<143&&z>1181&&z<1194)y=window.B300?.stairHeight?.(x,z);
+    if(x>=85&&x<=146&&z>=1266&&z<=1498)return window.EngTowers?.surf301?.(x,z);
+    if(x>66&&x<73.4&&z>1441&&z<1449)return window.ZoneEng?.entry311Floor?.(x,z);
+    if(x>7&&x<16&&z>1469&&z<1494)return window.ZoneEng?.entry310Floor?.(x,z);
   }
-  if(animalStair.plan&&animalStair.contains(x,z,0,1))return animalStair.floor(animalStair.distance(x,z));
-  if(x>605&&x<620&&z>-97&&z<-70)return window.ZoneSouth?.stair906?.(x,z);
-  if(x>=85&&x<=146&&z>=1266&&z<=1498)return window.EngTowers?.surf301?.(x,z);
-  if(x>7&&x<16&&z>1469&&z<1494)return window.ZoneEng?.entry310Floor?.(x,z);
-  if(x>66&&x<73.4&&z>1441&&z<1449)return window.ZoneEng?.entry311Floor?.(x,z);
+  if(y!=null)return y;
   if(!(ras(x,z)&(1|4))){
     const steps=window.Landmarks?.stairFloor?.(x,z)??window.CampusWalkways?.groundDeckHeight?.(x,z);
     if(steps!=null)return steps;
