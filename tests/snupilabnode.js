@@ -23,14 +23,15 @@ const ctx2d={
   quadraticCurveTo:noop,arc:noop,ellipse:noop,stroke:noop,fill:noop,
   createLinearGradient:()=>({addColorStop:noop})
 };
-const elById={};
+const elById={},listeners={};
+const listen=(type,fn)=>{listeners[type]=fn;};
 const mkEl=(tag,id)=>{
   const el={
     tagName:(tag||"div").toUpperCase(),id:id||"",className:"",innerHTML:"",textContent:"",hidden:false,
     width:512,height:512,dataset:{},style:{},children:[],
     classList:{add:noop,remove:noop,toggle:noop},
     getContext:()=>ctx2d,
-    addEventListener:noop,setPointerCapture:noop,
+    addEventListener:listen,setPointerCapture:noop,
     getBoundingClientRect:()=>({left:0,top:0,width:800,height:600}),
     appendChild(c){this.children.push(c);if(c.id)elById[c.id]=c;return c;},
     querySelectorAll:()=>[]
@@ -98,7 +99,7 @@ const THREE={
   ShaderMaterial:function(o){Object.assign(this,o);},
   CanvasTexture:function(){this.repeat={set:noop};this.dispose=noop;},
   HemisphereLight:class extends Obj3{constructor(s,g,i){super();this.color=new Color(s);this.groundColor=new Color(g);this.intensity=i;}},
-  DirectionalLight:class extends Obj3{constructor(c,i){super();this.color=new Color(c);this.intensity=i;this.shadow={mapSize:{set:noop},camera:{}};}},
+  DirectionalLight:class extends Obj3{constructor(c,i){super();this.color=new Color(c);this.intensity=i;this.shadow={mapSize:{set:noop},camera:{},autoUpdate:true,needsUpdate:false};}},
   PointLight:class extends Obj3{constructor(c,i){super();this.color=new Color(c);this.intensity=i;}},
   PerspectiveCamera:class extends Obj3{constructor(){super();this.aspect=1.6;this.updateProjectionMatrix=noop;}},
   WebGLRenderer:function(){this.setPixelRatio=noop;this.setSize=noop;this.shadowMap={};this.capabilities={getMaxAnisotropy:()=>4};this.render=s=>scenesRendered.push(s);}
@@ -128,7 +129,7 @@ const ctx={
   innerWidth:1280,innerHeight:720,devicePixelRatio:1,
   performance:{now:()=>1000},
   requestAnimationFrame:fn=>{rafCb=fn;return 1;},cancelAnimationFrame:()=>{rafCb=null;},
-  addEventListener:noop,removeEventListener:noop,setTimeout:()=>1,clearTimeout:noop
+  addEventListener:listen,removeEventListener:noop,setTimeout:()=>1,clearTimeout:noop
 };
 ctx.window=ctx;
 vm.runInNewContext(src,ctx);
@@ -179,6 +180,34 @@ for(const [label,scene] of [["512호",scenesRendered[0]],["6층",scenesRendered[
 }
 ok("책상 상판 8개와 홀 의자 다리 48개",repeated(scenesRendered[0],THREE.BoxGeometry,[1.52,.045,.78],8,1)&&
   repeated(scenesRendered[1],THREE.CylinderGeometry,[.016,.014,.44,6],48,1));
+
+// As in WebGLShadowMap, a completed pass consumes the light's needsUpdate flag.
+const sunAt=s=>s.children.find(o=>o instanceof THREE.DirectionalLight&&o.castShadow);
+const sh=sunAt(scenesRendered[1]).shadow;
+let at=1050;
+function shadowFrame(){
+  rafCb(at+=50);
+  const dirty=sh.autoUpdate||sh.needsUpdate;
+  sh.needsUpdate=false;
+  return !!dirty;
+}
+const key=type=>listeners[type]({key:"w",preventDefault:noop,stopImmediatePropagation:noop});
+ok("움직이는 로봇 그림자는 계속 갱신",sunAt(scenesRendered[0]).shadow.autoUpdate);
+ok("홀 첫 그리기 후 멈춘 장면의 그림자 재사용",shadowFrame()&&!shadowFrame());
+SL.setViewMode("third");
+ok("아바타가 나타날 때 다시 그림",shadowFrame()&&!shadowFrame());
+key("keydown");
+ok("걷는 동안 갱신",shadowFrame()&&shadowFrame());
+key("keyup");
+ok("멈춘 자세를 한 번 그린 뒤 재사용",shadowFrame()&&!shadowFrame());
+SL.setCam("vista");
+ok("전망 시점에서 사라진 아바타의 그림자 지우기",shadowFrame()&&!shadowFrame());
+SL.setMood("sunset");
+ok("해가 옮겨지면 그림자 갱신",shadowFrame()&&!shadowFrame());
+if(listeners.webglcontextrestored)listeners.webglcontextrestored();
+ok("그래픽 복구 직후 그림자 다시 계산",shadowFrame()&&!shadowFrame());
+SL.switchRoom("512");SL.switchRoom("hall");
+ok("층을 오간 뒤 다시 그리기",shadowFrame()&&!shadowFrame());
 
 SL.close();
 ok("실내 공간 나가기 시 상태 정리 및 rAF 중지",!SL.isOpen()&&rafCb===null);

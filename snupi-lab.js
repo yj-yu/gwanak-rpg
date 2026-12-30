@@ -921,6 +921,9 @@ function buildRoomHall(){
   const hemi=new THREE.HemisphereLight(0xdff1ff,0x9e8f7d,1.0);scene.add(hemi);
   const sun=new THREE.DirectionalLight(0xfff5e2,1.2);
   sun.position.set(12,18,-26);sun.castShadow=true;
+  // The only moving shadow caster in the hall is the avatar.
+  // The robots in 512 still cast animated shadows every frame.
+  sun.shadow.autoUpdate=false;
   sun.shadow.mapSize.set(1024,1024);
   sun.shadow.camera.left=-12;sun.shadow.camera.right=12;sun.shadow.camera.top=12;sun.shadow.camera.bottom=-12;
   scene.add(sun);
@@ -1141,6 +1144,7 @@ function applyMood(roomObj,moodId){
   roomObj.sun.color.setHex(m.sunCol);
   roomObj.sun.intensity=m.sunInt;
   roomObj.sun.position.set(m.sunPos[0],m.sunPos[1],m.sunPos[2]);
+  roomObj.sun.shadow.needsUpdate=true;
   roomObj.hemi.color.setHex(m.hemiSky);
   roomObj.hemi.groundColor.setHex(m.hemiGnd);
   roomObj.hemi.intensity=m.hemiInt;
@@ -1292,6 +1296,9 @@ function ensureRenderer(){
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  cv.addEventListener("webglcontextrestored",()=>{
+    if(built.hall)built.hall.sun.shadow.needsUpdate=true;
+  });
   if("toneMapping" in renderer&&THREE.ACESFilmicToneMapping){
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure=1.08;
@@ -1490,8 +1497,14 @@ function tick(now){
 
   // 아바타 자세 업데이트 (카메라 프리셋 감상 모드나 1인칭에서는 아바타 숨김)
   const av=ro.avatar;
-  av.grp.visible=viewMode!=="first"&&!freeCam;
-  av.grp.position.set(avatar.x,avatar.sit?-0.22:Math.abs(Math.sin(avatar.bob))*0.04*(vl>0.01?1:0),avatar.z);
+  const visible=viewMode!=="first"&&!freeCam;
+  const y=avatar.sit?-0.22:vl>0.01?Math.abs(Math.sin(avatar.bob))*0.04:0;
+  const pos=av.grp.position;
+  if(!ro.sun.shadow.autoUpdate&&(visible!==av.grp.visible||visible&&(
+    vl>0.01||pos.y!==y||pos.x!==avatar.x||pos.z!==avatar.z||av.grp.rotation.y!==avatar.yaw
+  )))ro.sun.shadow.needsUpdate=true;
+  av.grp.visible=visible;
+  pos.set(avatar.x,y,avatar.z);
   av.grp.rotation.y=avatar.yaw;
   const sw=vl>0.01?Math.sin(avatar.bob)*0.45:0;
   av.legL.rotation.x=avatar.sit?-1.1:sw;
