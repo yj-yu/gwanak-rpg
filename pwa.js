@@ -92,7 +92,7 @@ function nativeGlue(){
     const t=Date.now();
     if(t-lastBack<2000){try{P.App.minimizeApp();}catch(_){}return;}
     lastBack=t;
-    try{window.Notify&&Notify.push({type:"system",title:L("한 번 더 누르면 앱을 내려요","Press back again to leave")});}catch(_){}
+    try{window.Notify&&Notify.push({type:"system",priority:2,key:"app-back",silent:true,title:L("한 번 더 누르면 앱을 내려요","Press back again to leave")});}catch(_){}
   });}catch(_){}
 }
 

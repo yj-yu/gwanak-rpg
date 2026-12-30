@@ -121,14 +121,13 @@ function toastOf(n){const key=n.key||(n.type+"|"+norm(n.title));
   return true;}
 const isPhone=()=>matchMedia("(max-width:760px),(max-height:500px) and (pointer:coarse)").matches;
 // 휴대폰은 맨 위 한 줄에 하나씩, 더 짧게(화면을 오래 가리지 않게). 놓친 알림은 🔔 알림 센터에 남는다
-const life=n=>isPhone()?(n.priority>=2?3600:2400):(n.priority>=2?6000:3800);
+const life=n=>n.key==="app-back"?2000:isPhone()?(n.priority>=2?3600:2400):(n.priority>=2?6000:3800);
 function drop(t,now){const i=live.indexOf(t);if(i<0)return;live.splice(i,1);clearTimeout(t.t);if(now||calm()){t.el.remove();return;}t.el.classList.add("out");setTimeout(()=>t.el.remove(),260);}
 
 /* 첫 입장 조용히: 로딩, 모드, 정문 카드 동안 쌓이던 알림(한순간 10개)이 들어가자마자 줄줄이 뜨던 것을 막는다 */
 const T0=Date.now();let startedAt=0;
 function intro(){if(navigator.webdriver)return false;const r=window.__rpg;const now=Date.now();
-  if(now-T0>180000)return false;
-  if(!r||!r.started){startedAt=0;return true;}
+  if(!r||!r.started){startedAt=0;return !!r||now-T0<=180000;}
   if(!startedAt)startedAt=now;
   const c=$("card");if(c&&!c.hidden&&now-startedAt<8000)startedAt=now;// 시작 직후 이어지는 안내 카드가 열려 있으면 그만큼 미룬다
   const on=now-startedAt<25000;document.body.classList.toggle("nt-intro",on);return on;}
@@ -145,7 +144,7 @@ function push(o){if(!o)return null;if(typeof o==="string")o={title:o};
   const n={id:++seq,type:TN[o.type]?o.type:"system",title:String(o.title||o.text||""),text:o.title?(o.text||""):"",icon:o.icon||"",priority:Math.max(1,Math.min(3,o.priority|0||1)),action:o.action,key:o.key,at:Date.now(),n:1,read:!!o.read};
   if(!n.title)return null;
   const uoOff=!!(window.UIOpt&&UIOpt.noteOff&&UIOpt.noteOff(n.type,n.title+" "+n.text));// 설정 창 표시 › 알림 종류별 끄기(ui-options.js)
-  n.check=n.type==="system"&&n.priority===2&&importantText(n.title);
+  n.check=n.type==="system"&&n.priority===2&&(n.key==="app-back"||importantText(n.title));
   const hush=intro()&&n.priority<3&&!n.check;
   if(hush&&n.priority<2)n.read=true;
   const last=S.log[0];
