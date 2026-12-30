@@ -70,6 +70,7 @@ class Obj3{
 }
 class Geo{
   constructor(n=36){
+    this.args=Array.from(arguments);
     const arr=new Float32Array(n*3);
     this.attributes={position:{count:n,array:arr,getX:i=>arr[i*3],getY:i=>arr[i*3+1],getZ:i=>arr[i*3+2],setY:(i,v)=>{arr[i*3+1]=v;},needsUpdate:false}};
   }
@@ -156,6 +157,28 @@ SL.setViewMode("first");
 if(rafCb)rafCb(1050);
 ok("6층 민상렬 홀 전환, 4가지 창밖 분위기, 옥상 정원 카메라 프리셋, 1인칭 전환 성공",
   SL.state().room==="hall"&&SL.state().mood==="day"&&SL.state().viewMode==="first"&&SL.S().visitsHall===1&&scenesRendered.length>=2);
+
+// Keep each mesh, sharing only identical shapes within its own scene.
+function repeated(scene,Type,args,n,materials){
+  const rows=[];
+  function visit(o){
+    const a=o.geometry;
+    if(a instanceof Type&&a.args.length===args.length&&args.every((v,i)=>v===a.args[i]))rows.push(o);
+    o.children.forEach(visit);
+  }
+  visit(scene);
+  return rows.length===n&&new Set(rows).size===n&&
+    new Set(rows.map(o=>o.geometry)).size===1&&new Set(rows.map(o=>o.material)).size===materials;
+}
+for(const [label,scene] of [["512호",scenesRendered[0]],["6층",scenesRendered[1]]]){
+  const count=label==="512호"?9:15;
+  ok(label+" 화분 잎의 두 가지 크기",repeated(scene,THREE.DodecahedronGeometry,[.2,0],count,1)&&
+    repeated(scene,THREE.DodecahedronGeometry,[.28,0],count,1));
+  ok(label+" 안개와 구름의 두 가지 도형",repeated(scene,THREE.SphereGeometry,[1,12,8],10,1)&&
+    repeated(scene,THREE.SphereGeometry,[1,10,8],21,1));
+}
+ok("책상 상판 8개와 홀 의자 다리 48개",repeated(scenesRendered[0],THREE.BoxGeometry,[1.52,.045,.78],8,1)&&
+  repeated(scenesRendered[1],THREE.CylinderGeometry,[.016,.014,.44,6],48,1));
 
 SL.close();
 ok("실내 공간 나가기 시 상태 정리 및 rAF 중지",!SL.isOpen()&&rafCb===null);

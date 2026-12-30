@@ -467,20 +467,20 @@ function buildGwanaksanVista(scene){
   }
 
   // 하늘 위 부드러운 햇살 구름 + 능선 사이 산안개 띠
-  const mists=[];
+  const mists=[],mistGeo=new THREE.SphereGeometry(1,12,8);
   const mistMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.28,depthWrite:false});
   for(let i=0;i<10;i++){
-    const m=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),mistMat);
+    const m=new THREE.Mesh(mistGeo,mistMat);
     m.scale.set(13+(i%3)*6,2.1+(i%2)*0.9,4.2);
     m.position.set(-70+i*16,7.5+(i%3)*3.2,-58-(i%3)*18);
     grp.add(m);mists.push(m);
   }
-  const clouds=[];
+  const clouds=[],cloudGeo=new THREE.SphereGeometry(1,10,8);
   const cloudMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.78,depthWrite:false});
   for(let i=0;i<7;i++){
     const cg=new THREE.Group();
     for(const [dx,dy,sx,sy] of [[-4,0,6.5,2.2],[0,1.2,8.0,2.8],[4.5,-0.2,6.0,2.0]]){
-      const puff=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),cloudMat);
+      const puff=new THREE.Mesh(cloudGeo,cloudMat);
       puff.scale.set(sx,sy,2.8);puff.position.set(dx,dy,0);cg.add(puff);
     }
     cg.position.set(-68+i*24,28+(i%3)*6,-125-(i%2)*20);
@@ -528,26 +528,34 @@ function buildAvatar(){
   return {grp:g,legL,legR,armL,armR};
 }
 
-function mkPlant(scale,potCol){
-  const g=new THREE.Group();
-  const pot=new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.2,0.42,12),new THREE.MeshStandardMaterial({color:potCol||0xd8cfc4,roughness:0.8}));
-  pot.position.y=0.21;pot.castShadow=true;g.add(pot);
-  const soil=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.24,0.04,10),new THREE.MeshLambertMaterial({color:0x3f2e22}));
-  soil.position.y=0.41;g.add(soil);
+// Keep one set of shapes per room. Each plant still has its own pose and pot colour.
+function plantBuilder(){
+  const potGeo=new THREE.CylinderGeometry(0.26,0.2,0.42,12);
+  const soilGeo=new THREE.CylinderGeometry(0.24,0.24,0.04,10),soilMat=new THREE.MeshLambertMaterial({color:0x3f2e22});
+  const heights=[0,1,2].map(i=>0.55+i*0.28);
+  const stems=heights.map(h=>new THREE.CylinderGeometry(0.02,0.03,h,5));
+  const leaves=[0.2,0.28].map(r=>new THREE.DodecahedronGeometry(r,0));
   const leafMat=new THREE.MeshLambertMaterial({color:0x3c7a47});
   const stemMat=new THREE.MeshLambertMaterial({color:0x4c3a2b});
-  for(let i=0;i<6;i++){
-    const a=i*1.05+0.3,h=0.55+(i%3)*0.28;
-    const st=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.03,h,5),stemMat);
-    st.position.set(Math.cos(a)*0.07,0.4+h*0.45,Math.sin(a)*0.07);
-    st.rotation.z=-Math.cos(a)*0.22;st.rotation.x=Math.sin(a)*0.22;g.add(st);
-    const lf=new THREE.Mesh(new THREE.DodecahedronGeometry(0.2+(i%2)*0.08,0),leafMat);
-    lf.scale.set(1.2,0.55,1.0);
-    lf.position.set(Math.cos(a)*0.22,0.44+h,Math.sin(a)*0.22);
-    lf.castShadow=true;g.add(lf);
-  }
-  g.scale.setScalar(scale||1);
-  return g;
+  return function mkPlant(scale,potCol){
+    const g=new THREE.Group();
+    const pot=new THREE.Mesh(potGeo,new THREE.MeshStandardMaterial({color:potCol||0xd8cfc4,roughness:0.8}));
+    pot.position.y=0.21;pot.castShadow=true;g.add(pot);
+    const soil=new THREE.Mesh(soilGeo,soilMat);
+    soil.position.y=0.41;g.add(soil);
+    for(let i=0;i<6;i++){
+      const a=i*1.05+0.3,h=heights[i%3];
+      const st=new THREE.Mesh(stems[i%3],stemMat);
+      st.position.set(Math.cos(a)*0.07,0.4+h*0.45,Math.sin(a)*0.07);
+      st.rotation.z=-Math.cos(a)*0.22;st.rotation.x=Math.sin(a)*0.22;g.add(st);
+      const lf=new THREE.Mesh(leaves[i%2],leafMat);
+      lf.scale.set(1.2,0.55,1.0);
+      lf.position.set(Math.cos(a)*0.22,0.44+h,Math.sin(a)*0.22);
+      lf.castShadow=true;g.add(lf);
+    }
+    g.scale.setScalar(scale||1);
+    return g;
+  };
 }
 
 function mkLaptop(x,y,z,ry,col){
@@ -692,10 +700,12 @@ function buildRoom512(){
   // 연속 직선형 화이트 LED 조명 5줄 + 천장 서스펜션 와이어 (IMG_5011 시그니처!)
   const ledMat=new THREE.MeshBasicMaterial({color:0xffffff});
   const rodMat=new THREE.MeshStandardMaterial({color:0x8c949e,metalness:0.7,roughness:0.3});
+  const ledGeo=new THREE.BoxGeometry(0.09,0.055,10.2);
+  const rodGeo=new THREE.CylinderGeometry(0.008,0.008,0.36,5);
   for(const lx of [-5.8,-3.1,-0.3,2.5,5.3]){
-    const bar=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.055,10.2),ledMat);bar.position.set(lx,3.12,0);scene.add(bar);
+    const bar=new THREE.Mesh(ledGeo,ledMat);bar.position.set(lx,3.12,0);scene.add(bar);
     for(const rz of [-4.2,-1.4,1.4,4.2]){
-      const rod=new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.008,0.36,5),rodMat);rod.position.set(lx,3.31,rz);scene.add(rod);
+      const rod=new THREE.Mesh(rodGeo,rodMat);rod.position.set(lx,3.31,rz);scene.add(rod);
     }
   }
 
@@ -749,28 +759,43 @@ function buildRoom512(){
   const legWhite=new THREE.MeshStandardMaterial({color:0xe2e5ea,roughness:0.5});
   const monTex=[texMonitor(0),texMonitor(1),texMonitor(2)];
 
+  const deskGeo=new THREE.BoxGeometry(1.52,0.045,0.78);
+  const legGeo=new THREE.BoxGeometry(0.04,0.72,0.68);
+  const pedestalGeo=new THREE.BoxGeometry(0.4,0.56,0.54);
+  const backPanelGeo=new THREE.BoxGeometry(1.54,0.52,0.045);
+  const sidePanelGeo=new THREE.BoxGeometry(0.045,0.52,0.78);
+  const bezelGeo=new THREE.BoxGeometry(0.68,0.40,0.03);
+  const screenGeo=new THREE.PlaneGeometry(0.63,0.35);
+  const standGeo=new THREE.BoxGeometry(0.06,0.16,0.06);
+  const keyboardGeo=new THREE.BoxGeometry(0.36,0.018,0.13);
+  const mugGeo=new THREE.CylinderGeometry(0.036,0.032,0.09,8);
+  const seatGeo=new THREE.BoxGeometry(0.48,0.07,0.46);
+  const backGeo=new THREE.BoxGeometry(0.46,0.54,0.05);
+  const headrestGeo=new THREE.BoxGeometry(0.28,0.14,0.05);
+  const stemGeo=new THREE.CylinderGeometry(0.03,0.03,0.42,8);
+  const baseGeo=new THREE.CylinderGeometry(0.28,0.28,0.04,5);
   function mkWorkstation(cx,cz,rotY,idx){
     const g=new THREE.Group();
-    const top=new THREE.Mesh(new THREE.BoxGeometry(1.52,0.045,0.78),deskMat);top.position.y=0.74;top.castShadow=true;top.receiveShadow=true;g.add(top);
+    const top=new THREE.Mesh(deskGeo,deskMat);top.position.y=0.74;top.castShadow=true;top.receiveShadow=true;g.add(top);
     // 책상 다리 + 이동식 서랍통
     for(const lx of [-0.7,0.7]){
-      const leg=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.72,0.68),legWhite);leg.position.set(lx,0.36,0);g.add(leg);
+      const leg=new THREE.Mesh(legGeo,legWhite);leg.position.set(lx,0.36,0);g.add(leg);
     }
-    const ped=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.56,0.54),deskMat);ped.position.set(0.45,0.3,0.06);ped.castShadow=true;g.add(ped);
+    const ped=new THREE.Mesh(pedestalGeo,deskMat);ped.position.set(0.45,0.3,0.06);ped.castShadow=true;g.add(ped);
     // 크림 베이지 패브릭 파티션 (앞 + 옆면 + 상단 부드러운 라운드 트림)
-    const pBack=new THREE.Mesh(new THREE.BoxGeometry(1.54,0.52,0.045),partMat);pBack.position.set(0,0.98,-0.39);pBack.castShadow=true;g.add(pBack);
-    const pSide=new THREE.Mesh(new THREE.BoxGeometry(0.045,0.52,0.78),partMat);pSide.position.set(-0.76,0.98,0);pSide.castShadow=true;g.add(pSide);
+    const pBack=new THREE.Mesh(backPanelGeo,partMat);pBack.position.set(0,0.98,-0.39);pBack.castShadow=true;g.add(pBack);
+    const pSide=new THREE.Mesh(sidePanelGeo,partMat);pSide.position.set(-0.76,0.98,0);pSide.castShadow=true;g.add(pSide);
     // 모니터 (짝수 번은 블랙 울트라와이드, 홀수 번은 실버 화이트 스튜디오 디스플레이)
     const isWhiteMon=idx%2===1;
-    const bezel=new THREE.Mesh(new THREE.BoxGeometry(0.68,0.40,0.03),new THREE.MeshStandardMaterial({color:isWhiteMon?0xf1f5f9:0x171a20,roughness:0.35}));
+    const bezel=new THREE.Mesh(bezelGeo,new THREE.MeshStandardMaterial({color:isWhiteMon?0xf1f5f9:0x171a20,roughness:0.35}));
     bezel.position.set(-0.08,1.06,-0.22);bezel.castShadow=true;g.add(bezel);
-    const scr=new THREE.Mesh(new THREE.PlaneGeometry(0.63,0.35),new THREE.MeshBasicMaterial({map:monTex[idx%3]}));
+    const scr=new THREE.Mesh(screenGeo,new THREE.MeshBasicMaterial({map:monTex[idx%3]}));
     scr.position.set(-0.08,1.06,-0.203);g.add(scr);
-    const stand=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.16,0.06),new THREE.MeshStandardMaterial({color:0xcbd2db,metalness:0.6,roughness:0.3}));
+    const stand=new THREE.Mesh(standGeo,new THREE.MeshStandardMaterial({color:0xcbd2db,metalness:0.6,roughness:0.3}));
     stand.position.set(-0.08,0.82,-0.24);g.add(stand);
     // 키보드 & 머그컵
-    const kb=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.018,0.13),chairDark);kb.position.set(-0.08,0.77,0.06);g.add(kb);
-    const mug=new THREE.Mesh(new THREE.CylinderGeometry(0.036,0.032,0.09,8),new THREE.MeshStandardMaterial({color:[0xf8fafc,0x38bdf8,0xfbbf24,0x34d399][idx%4]}));
+    const kb=new THREE.Mesh(keyboardGeo,chairDark);kb.position.set(-0.08,0.77,0.06);g.add(kb);
+    const mug=new THREE.Mesh(mugGeo,new THREE.MeshStandardMaterial({color:[0xf8fafc,0x38bdf8,0xfbbf24,0x34d399][idx%4]}));
     mug.position.set(0.46,0.81,-0.12);g.add(mug);
     // IMG_5011 "Our new home!" 이스터에그: 앞줄 왼쪽 책상 위 새 모니터 박스!
     if(idx===6){
@@ -781,11 +806,11 @@ function buildRoom512(){
     }
     // 블랙 에르고노믹 메쉬 의자 + 헤드레스트 (IMG_5011 시그니처!)
     const ch=new THREE.Group();ch.position.set(-0.06,0,0.54);ch.rotation.y=(idx%3-1)*0.16;
-    const seat=new THREE.Mesh(new THREE.BoxGeometry(0.48,0.07,0.46),chairDark);seat.position.y=0.45;seat.castShadow=true;ch.add(seat);
-    const back=new THREE.Mesh(new THREE.BoxGeometry(0.46,0.54,0.05),chairDark);back.position.set(0,0.74,0.22);back.rotation.x=0.08;back.castShadow=true;ch.add(back);
-    const hrest=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.14,0.05),chairDark);hrest.position.set(0,1.1,0.24);ch.add(hrest);
-    const stem=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.42,8),chairDark);stem.position.y=0.22;ch.add(stem);
-    const base=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.28,0.04,5),chairDark);base.position.y=0.04;ch.add(base);
+    const seat=new THREE.Mesh(seatGeo,chairDark);seat.position.y=0.45;seat.castShadow=true;ch.add(seat);
+    const back=new THREE.Mesh(backGeo,chairDark);back.position.set(0,0.74,0.22);back.rotation.x=0.08;back.castShadow=true;ch.add(back);
+    const hrest=new THREE.Mesh(headrestGeo,chairDark);hrest.position.set(0,1.1,0.24);ch.add(hrest);
+    const stem=new THREE.Mesh(stemGeo,chairDark);stem.position.y=0.22;ch.add(stem);
+    const base=new THREE.Mesh(baseGeo,chairDark);base.position.y=0.04;ch.add(base);
     g.add(ch);
 
     g.position.set(cx,0,cz);g.rotation.y=rotY;
@@ -870,6 +895,7 @@ function buildRoom512(){
   anims.push(t=>{rLeds.forEach((m,i)=>m.color.setHex(Math.sin(t*3.2+i*1.1)>0?(i%2?0x38bdf8:0x34d399):0x1e3a5f));});
   spots.push({x:-6.2,z:4.4,r:1.7,n:L("SNUPI GPU 클러스터 랙","SNUPI GPU Cluster Rack"),d:L("멀티모달 파운데이션 모델과 월드 모델을 학습시키는 연구실 전용 GPU 서버 캐비닛입니다.","Dedicated GPU cluster powering multimodal & world model training.")});
 
+  const mkPlant=plantBuilder();
   scene.add(mkPlant(1.35,0xe5dfd6).translateX(-5.6).translateZ(5.0));
   scene.add(mkPlant(1.2,0xd8d0c4).translateX(6.7).translateZ(-4.8));
   scene.add(mkPlant(1.05,0xe5dfd6).translateX(6.6).translateZ(4.9));
@@ -1005,12 +1031,13 @@ function buildRoomHall(){
   const blackLeg=new THREE.MeshStandardMaterial({color:0x1e2127,metalness:0.4,roughness:0.5});
   const chairCream=new THREE.MeshStandardMaterial({color:0xe5ded3,roughness:0.82});
 
+  const tableLeg=new THREE.BoxGeometry(0.05,0.73,0.05);
   function mkHallTable(cx,cz,w,d,rotY){
     const g=new THREE.Group();
     const top=new THREE.Mesh(new THREE.BoxGeometry(w,0.055,d),oakMat);top.position.y=0.75;top.castShadow=true;top.receiveShadow=true;g.add(top);
     for(const lx of [-w/2+0.12,w/2-0.12]){
-      const f1=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.73,0.05),blackLeg);f1.position.set(lx,0.365,-d/2+0.1);g.add(f1);
-      const f2=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.73,0.05),blackLeg);f2.position.set(lx,0.365,d/2-0.1);g.add(f2);
+      const f1=new THREE.Mesh(tableLeg,blackLeg);f1.position.set(lx,0.365,-d/2+0.1);g.add(f1);
+      const f2=new THREE.Mesh(tableLeg,blackLeg);f2.position.set(lx,0.365,d/2-0.1);g.add(f2);
       const bar=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.04,d-0.2),blackLeg);bar.position.set(lx,0.04,0);g.add(bar);
     }
     g.position.set(cx,0,cz);g.rotation.y=rotY||0;
@@ -1018,12 +1045,15 @@ function buildRoomHall(){
     const hw=(rotY?d:w)*0.5+0.15,hd=(rotY?w:d)*0.5+0.15;
     colliders.push({x0:cx-hw,x1:cx+hw,z0:cz-hd,z1:cz+hd});
   }
+  const seatGeo=new THREE.BoxGeometry(0.46,0.06,0.44);
+  const backGeo=new THREE.BoxGeometry(0.46,0.42,0.055);
+  const legGeo=new THREE.CylinderGeometry(0.016,0.014,0.44,6);
   function mkHallChair(cx,cz,rotY){
     const g=new THREE.Group();
-    const seat=new THREE.Mesh(new THREE.BoxGeometry(0.46,0.06,0.44),chairCream);seat.position.y=0.45;seat.castShadow=true;g.add(seat);
-    const back=new THREE.Mesh(new THREE.BoxGeometry(0.46,0.42,0.055),chairCream);back.position.set(0,0.68,0.20);back.rotation.x=0.1;back.castShadow=true;g.add(back);
+    const seat=new THREE.Mesh(seatGeo,chairCream);seat.position.y=0.45;seat.castShadow=true;g.add(seat);
+    const back=new THREE.Mesh(backGeo,chairCream);back.position.set(0,0.68,0.20);back.rotation.x=0.1;back.castShadow=true;g.add(back);
     for(const [lx,lz] of [[-0.19,-0.17],[0.19,-0.17],[-0.19,0.17],[0.19,0.17]]){
-      const lg=new THREE.Mesh(new THREE.CylinderGeometry(0.016,0.014,0.44,6),blackLeg);lg.position.set(lx,0.22,lz);g.add(lg);
+      const lg=new THREE.Mesh(legGeo,blackLeg);lg.position.set(lx,0.22,lz);g.add(lg);
     }
     g.position.set(cx,0,cz);g.rotation.y=rotY||0;scene.add(g);
   }
@@ -1064,10 +1094,12 @@ function buildRoomHall(){
   railGlass.position.set(0,0.88,-11.72);scene.add(railGlass);
   const railTop=new THREE.Mesh(new THREE.BoxGeometry(18.6,0.055,0.075),new THREE.MeshStandardMaterial({color:0xc2cad4,metalness:0.75,roughness:0.25}));
   railTop.position.set(0,1.34,-11.72);scene.add(railTop);
+  const postGeo=new THREE.BoxGeometry(0.045,0.92,0.045);
   for(let rx=-9;rx<=9;rx+=2.25){
-    const post=new THREE.Mesh(new THREE.BoxGeometry(0.045,0.92,0.045),railTop.material);post.position.set(rx,0.88,-11.72);scene.add(post);
+    const post=new THREE.Mesh(postGeo,railTop.material);post.position.set(rx,0.88,-11.72);scene.add(post);
   }
   // 사진 1 가운데 통유리 바로 바깥에 보이는 단풍/관목 화분 & 테라스 나무들!
+  const mkPlant=plantBuilder();
   [[-6.5,-8.4,1.6],[-0.5,-8.2,2.05],[0.6,-8.6,1.5],[3.4,-9.6,1.45],[-4.5,-10.2,1.65]].forEach(([px,pz,sc])=>{
     scene.add(mkPlant(sc,0x6e6862).translateX(px).translateZ(pz));
   });
