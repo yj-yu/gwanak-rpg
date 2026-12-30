@@ -94,8 +94,19 @@ let rx0=1e9,rz0=1e9,rx1=-1e9,rz1=-1e9;for(const z of ZONES){rx0=Math.min(rx0,z.c
 const RX0=Math.floor(rx0),RZ0=Math.floor(rz0),RW=Math.ceil(rx1-rx0),RH=Math.ceil(rz1-rz0);
 let RAS=new Uint8Array(RW*RH);
 const rget=(x,z)=>{const i=Math.floor(x-RX0),j=Math.floor(z-RZ0);return (i<0||j<0||i>=RW||j>=RH)?255:RAS[j*RW+i];};
-function disc(x,z,r,bit){const r2=r*r+0.25;for(let j=Math.max(0,Math.floor(z-r-RZ0));j<=Math.min(RH-1,Math.floor(z+r-RZ0));j++)for(let i=Math.max(0,Math.floor(x-r-RX0));i<=Math.min(RW-1,Math.floor(x+r-RX0));i++){const dx=RX0+i+0.5-x,dz=RZ0+j+0.5-z;if(dx*dx+dz*dz<=r2)RAS[j*RW+i]|=bit;}}
-function rect(x0,z0,x1,z1,bit){for(let j=Math.max(0,Math.floor(z0-RZ0));j<=Math.min(RH-1,Math.floor(z1-RZ0));j++)for(let i=Math.max(0,Math.floor(x0-RX0));i<=Math.min(RW-1,Math.floor(x1-RX0));i++)RAS[j*RW+i]|=bit;}
+function disc(x,z,r,bit){
+  const i0=Math.max(0,Math.floor(x-r-RX0)),i1=Math.min(RW-1,Math.floor(x+r-RX0));
+  const j0=Math.max(0,Math.floor(z-r-RZ0)),j1=Math.min(RH-1,Math.floor(z+r-RZ0)),r2=r*r+0.25;
+  for(let j=j0;j<=j1;j++){
+    const dz=RZ0+j+0.5-z,row=j*RW;
+    for(let i=i0;i<=i1;i++){const dx=RX0+i+0.5-x;if(dx*dx+dz*dz<=r2)RAS[row+i]|=bit;}
+  }
+}
+function rect(x0,z0,x1,z1,bit){
+  const i0=Math.max(0,Math.floor(x0-RX0)),i1=Math.min(RW-1,Math.floor(x1-RX0));
+  const j0=Math.max(0,Math.floor(z0-RZ0)),j1=Math.min(RH-1,Math.floor(z1-RZ0));
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)RAS[j*RW+i]|=bit;
+}
 function pip(x,z,P){let o=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])o=!o;}return o;}
 // 보행로, (roads.js 가 꺼져 있으면) 차도
 const PATHW={footway:1.4,path:1.3,steps:1.9,pedestrian:3.2,cycleway:1.6,track:1.8,living_street:3,construction:3};
@@ -108,10 +119,28 @@ for(const r of D.r){const hw=PATHW[r.t]||(!R&&CARW[r.t]);if(!hw||!r.p||r.p.lengt
     for(let s=0;s<=n;s++){const t=s/n;disc(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,hw,mask);}}}
 // 금지 면: 물, 운동장, 주차장, 트랙(체육시설은 다른 스레드 몫이라 비워 둔다)
 const NOAREA=new Set(["water","pitch","parking","parking_space","swimming_pool","square","track","stadium","bare_rock","rock","sand"]);
+// Same half-open ray test as pip. Reuse sorted crossings for all centres in a row.
+const cuts=[];
 for(const a of D.a||[]){if(!NOAREA.has(a.t)||!a.p||a.p.length<3)continue;let ax0=1e9,az0=1e9,ax1=-1e9,az1=-1e9;for(const p of a.p){ax0=Math.min(ax0,p[0]);az0=Math.min(az0,p[1]);ax1=Math.max(ax1,p[0]);az1=Math.max(az1,p[1]);}
   ax0-=2;az0-=2;ax1+=2;az1+=2;if(ax1<RX0||az1<RZ0||ax0>RX0+RW||az0>RZ0+RH)continue;
-  for(let j=Math.max(0,Math.floor(az0-RZ0));j<=Math.min(RH-1,Math.floor(az1-RZ0));j++)for(let i=Math.max(0,Math.floor(ax0-RX0));i<=Math.min(RW-1,Math.floor(ax1-RX0));i++){const x=RX0+i+0.5,z=RZ0+j+0.5;
-    if(pip(x,z,a.p))RAS[j*RW+i]|=2;}}
+  const i0=Math.max(0,Math.floor(ax0-RX0)),i1=Math.min(RW-1,Math.floor(ax1-RX0));
+  const j0=Math.max(0,Math.floor(az0-RZ0)),j1=Math.min(RH-1,Math.floor(az1-RZ0));
+  for(let j=j0;j<=j1;j++){
+    const z=RZ0+j+0.5;
+    let n=0;
+    for(let k=0,h=a.p.length-1;k<a.p.length;h=k++){
+      const p=a.p[k],q=a.p[h];
+      if((p[1]>z)===(q[1]>z))continue;
+      const u=(q[0]-p[0])*(z-p[1])/(q[1]-p[1])+p[0];
+      let t=n++;while(t&&cuts[t-1]>u){cuts[t]=cuts[t-1];t--;}cuts[t]=u;
+    }
+    for(let i=i0,t=0;i<=i1&&t<n;i++){
+      const x=RX0+i+0.5;
+      while(t<n&&cuts[t]<=x)t++;
+      if(t&1)RAS[j*RW+i]|=2;
+    }
+  }
+}
 // 랜드마크, 정류장 둘레
 const LMR={chongjang:62,acro:46,libsteps:30,circle:30,jaha:46,ojak:22,gateplaza:46,artpark:36,m419:36,budle:72,fall:56,park615:36,museumstone:16,mtgate:32};
 try{if(window.Landmarks&&Landmarks.list)for(const l of Landmarks.list())disc(l.x,l.z,LMR[l.id]||30,16);}catch(e){}
