@@ -424,6 +424,7 @@ function* build(G,R){
     for(const [lot,L] of heads){yield;const P=lot.p,cx=P.reduce((s,q)=>s+q[0],0)/P.length,cz=P.reduce((s,q)=>s+q[1],0)/P.length,camp=inCampus(cx,cz),id=H(cx,cz,1)<.6?"wheelstop-rubber":"wheelstop-conc";
       for(const s of L){
         yield;
+        if(s.unlined)continue;
         const x=s.x-s.nx*1.92,z=s.z-s.nz*1.92;
         if(G.buildingAt(x,z,.2))continue;
         const yaw=yawOf(s.nx,s.nz),age=.3+.5*H(x,z,2);

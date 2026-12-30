@@ -2374,6 +2374,22 @@ API.isParkingApron=(x,z,r=0)=>{
   }
   return false;
 };
+// Paint length in metres by first vertex, edge and stripe (zero-based).
+// Zero omits a crossing line. Both car densities use the same markings.
+const cornerPaint=API.cornerPaint={
+  "-1116.9,-1041":{0:{0:0},1:{6:4.5},2:{0:0,1:0},3:{0:0,1:0},4:{0:0,1:0,21:0}},
+  "3,1265.5":{0:{0:0,1:0,7:0,8:0},6:{0:0,1:0,2:0},8:{9:0,10:0}},
+  "56.8,1497.7":{4:{2:0,3:0}},
+  "41.7,1163":{0:{3:0,4:0},1:{0:0,6:0},3:{1:0,2:0,8:0},4:{0:0,1:0,5:0,6:0,7:4.5,8:4.75}},
+  "53.2,1152.5":{0:{12:0},2:{0:0,1:0},3:{1:0,2:0,3:0,4:0}},
+  "154.6,837.4":{0:{0:2.5,9:0,10:0,11:0},1:{4:4.5,15:4.25},2:{2:0,3:0,4:0,11:0,12:0}},
+  "-189.5,-334":{2:{5:2.75,6:0,7:0},3:{2:0},4:{1:0,2:0,3:0,6:2.75,7:0,10:0},5:{0:0,1:0,2:0,3:0,4:0,5:0},7:{7:2.5,8:2.75,9:3}},
+  "-74.9,-528.3":{0:{0:4.25},1:{0:0,1:0},2:{0:0,1:0,3:0,4:0},3:{11:0,12:0}},
+  "304.6,492.8":{0:{4:0},2:{0:0,1:0},4:{0:0,1:0},5:{0:0,1:0}},
+  "274.1,39.4":{1:{0:0,1:0,4:0},12:{0:0,1:0,2:0}},
+  "795.2,-702.7":{0:{0:0,1:0,5:0},1:{25:0},2:{4:3.5,5:0},3:{0:0,1:4.25}},
+  "631.9,-713.9":{0:{0:0,1:0},1:{0:0,1:0},4:{0:0,1:0},5:{0:0,1:0}}
+};
 function drawParking(ar,visualOnly=false,paintHeight){
   if(ar.t!=="parking"||ar.p.length<3)return;let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const q of ar.p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}
   if(x1<X0||x0>X1||z1<Z0||z0>Z1||(x1-x0)*(z1-z0)>40000)return;
@@ -2405,13 +2421,16 @@ function drawParking(ar,visualOnly=false,paintHeight){
   const pip=(x,z)=>lotContains(pts,x,z);
   if(!visualOnly)for(let j=Math.floor(z0);j<=z1;j++)for(let i=Math.floor(x0);i<=x1;i++)if(pip(i+0.5,j+0.5)){const ii=Math.floor(i-X0),jj=Math.floor(j-Z0);if(ii>=0&&jj>=0&&ii<RW_&&jj<RH_)RAS.stamp(ii,jj,1);}
   // 주차 칸: 10m 넘는 변마다 안쪽으로 5m, 2.5m 간격
+  const paint=cornerPaint[ar.p[0]];
   const area=pts.reduce((s2,p,i)=>{const q=pts[(i+1)%pts.length];return s2+p.x*q.y-q.x*p.y;},0);const ccw=area>0?1:-1;
   for(let i=0;i<pts.length;i++){const A=pts[i],Bv=pts[(i+1)%pts.length];const L=A.distanceTo(Bv);if(L<10||(ar.rowEdge!==undefined&&i!==ar.rowEdge)||(ar===libraryParking&&i!==0)||(ar===lectureParking&&i!==0))continue;const tx=(Bv.x-A.x)/L,tz=(Bv.y-A.y)/L;let nx=-tz*ccw,nz=tx*ccw;// 안쪽
     if(!pip(A.x+tx*L/2+nx*2,A.y+tz*L/2+nz*2)){nx=-nx;nz=-nz;}
     const lectureRow=ar===lectureParking,parallel=ar===computerBays,spacing=parallel?5.7:lectureRow?4.5:2.5;
-    const depth=parallel?2.4:5;
+    const ends=paint?.[i];
     const angle=Math.atan2(nx,nz)+(lectureRow?.85:0),bayX=Math.sin(angle),bayZ=Math.cos(angle);
     for(let s=1.2;s<=L-1.2;s+=spacing){const bx=A.x+tx*s+nx*0.3,bz=A.y+tz*s+nz*0.3;
+      const depth=ends?.[Math.floor(s/spacing)]??(parallel?2.4:5);
+      if(!depth)continue;
       const ex=bx+bayX*depth,ez=bz+bayZ*depth;if(!pip(ex,ez)||B(ex,ez)||B(bx,bz))continue;
       if(lectureRow&&s<L-spacing)
         lectureStalls.push({x:bx+spacing*.5*tx+2.6*bayX,z:bz+spacing*.5*tz+2.6*bayZ,ry:angle});

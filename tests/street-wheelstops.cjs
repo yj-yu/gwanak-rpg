@@ -29,6 +29,7 @@ for(const angle of [0,.57,-2.1,Math.PI]){
   const c=Math.cos(angle),s=Math.sin(angle);
   const stall=Object.freeze({x:s*1.92,z:c*1.92,nx:s,nz:c,lot});
   const stops=(height,blocked=()=>false)=>place({stalls:[stall]},{buildingAt:blocked},(x,z)=>height(x*c-z*s));
+  assert.deepEqual(place({stalls:[{...stall,unlined:true}]},{buildingAt:()=>false},()=>2),[]);
   const level=stops(()=>2);
   assert.equal(level.length,1);
   assert.deepEqual(stops(u=>2+u*.24),level);

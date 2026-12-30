@@ -765,11 +765,16 @@ function* build(G,prepared){const R=window.Roads,A=window.ASSETS||{};
     const ar2=P.reduce((s2,p,i)=>{const q=P[(i+1)%P.length];return s2+p[0]*q[1]-q[0]*p[1];},0),ccw=ar2>0?1:-1;
     for(let i=0;i<P.length;i++){const Aq=P[i],Bq=P[(i+1)%P.length];const L=Math.hypot(Bq[0]-Aq[0],Bq[1]-Aq[1]);if(L<10)continue;const tx=(Bq[0]-Aq[0])/L,tz=(Bq[1]-Aq[1])/L;let nx=-tz*ccw,nz=tx*ccw;
       if(!pip(Aq[0]+tx*L/2+nx*2,Aq[1]+tz*L/2+nz*2,P)){nx=-nx;nz=-nz;}
+      const ends=R.cornerPaint?.[P[0]]?.[i];
       for(let s=1.2;s+2.5<=L-1.2+1e-6;s+=2.5){yield;// 칸 = 주차선 s 와 s+2.5 사이(roads.js 와 같은 선)
         const cx=Aq[0]+tx*(s+1.25)+nx*2.75,cz=Aq[1]+tz*(s+1.25)+nz*2.75;const ex=Aq[0]+tx*(s+1.25)+nx*5.3,ez=Aq[1]+tz*(s+1.25)+nz*5.3;
         if(!pip(cx,cz,P)||!pip(ex,ez,P)||inSkip(cx,cz)||G.buildingAt(cx,cz,1.2))continue;
         const ra=R.roadAt&&R.roadAt(cx,cz);if(ra&&(ra.major||ra.half>2.9))continue;// 주차통로(폭 5m)가 아닌 차도 위 칸
-        if(busy(cx,cz,1.3,1|2))continue;lots.push({x:cx,z:cz,ry:ryOf(nx,nz)+(hash(cx,cz)<0.5?0:Math.PI)});API.stalls.push({x:cx,z:cz,nx,nz,lot:ar});}}}
+        if(busy(cx,cz,1.3,1|2))continue;lots.push({x:cx,z:cz,ry:ryOf(nx,nz)+(hash(cx,cz)<0.5?0:Math.PI)});
+        // Keep reservations and car ordering intact at unmarked corners.
+        const stall={x:cx,z:cz,nx,nz,lot:ar},j=Math.floor(s/2.5);
+        if(ends?.[j]===0&&ends[j+1]===0)stall.unlined=true;
+        API.stalls.push(stall);}}}
   const cars=yield* parkedCars(lots,LOW,mark);
   ST.stalls=lots.length;ST.cars=cars.length;
 
