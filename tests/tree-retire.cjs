@@ -151,3 +151,37 @@ console.log("PASS surviving crown after hiding, moving or detaching an overlappi
   assert.equal(trees.count(),row.count);
 }
 console.log("PASS late cherry markers without moving street trees");
+{
+  const {R,trees}=setup();
+  const line=(name,x,n)=>trees.set(name,Array.from({length:n},(_,i)=>({sp:"oak",x:x+i*2,y:1,z:5,h:7})));
+  line("left",0,4);line("middle",20,5);line("right",40,6);line("anchor",90,2);
+  const a=R.a,anchor=a.slice(15*12,17*12);
+  line("right",40,0);line("left",0,0);line("middle",20,0);
+  line("joined",30,15);
+  assert.equal(R.n,17,"neighbouring retired ranges were not reused");
+  assert.deepEqual(a.slice(15*12,17*12),anchor,"a live neighbour moved");
+  assert.equal(trees.count(),17);
+  line("joined",30,0);line("anchor",90,0);
+  assert.equal(R.n,0);assert.equal(R.free.length,0);
+  for(let n=1;n<=96;n++){
+    line("edge",100,n);
+    assert.equal(R.n,n,"a growing line left an unused tail");
+    assert.equal(R.a,a,"growing by one forced a new texture");
+    assert.equal(trees.count(),n);
+  }
+  line("edge",100,0);assert.equal(R.n,0);
+}
+{
+  const {I,make,settle,trees}=setup();
+  const crown=make(undefined,12,8),normal=make(undefined,300,7,false);
+  settle();
+  assert.equal(I.srcs.get(crown).old,null,"a crown copied a transform that it never compares");
+  assert.equal(I.srcs.get(normal).old.length,16*7);
+  const m=new T.Matrix4().makeScale(6,5,6).setPosition(86,5,7);
+  crown.setMatrixAt(0,m);crown.instanceMatrix.needsUpdate=true;
+  settle();
+  assert.equal(trees.near(86,7,.3).length,1);
+  assert.equal(trees.near(12,7,.3).length,0);
+  assert.equal(trees.count(),15);
+}
+console.log("PASS merged ranges, tail reuse and crown refresh");

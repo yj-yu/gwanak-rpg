@@ -354,7 +354,20 @@ function block(n){// 이어진 자리 n 개
   const R=ROWS;for(let i=0;i<R.free.length;i++){const f=R.free[i];if(f[1]>=n){const at=f[0];f[0]+=n;f[1]-=n;if(!f[1])R.free.splice(i,1);return at;}}
   const at=R.n;R.n+=n;grow(R.n);return at;
 }
-function release(at,n){for(let i=at;i<at+n;i++)hide(i);ROWS.free.push([at,n]);}
+function release(at,n){
+  if(!n)return;
+  for(let i=at;i<at+n;i++)hide(i);
+  // Join adjacent free ranges without renumbering a live tree. The far
+  // pass draws R.n instances, so a free suffix need not be submitted.
+  const R=ROWS;
+  for(let i=0;i<R.free.length;i++){
+    const f=R.free[i];
+    if(f[0]+f[1]===at)at=f[0];
+    else if(f[0]!==at+n)continue;
+    n+=f[1];R.free.splice(i--,1);
+  }
+  if(at+n===R.n)R.n=at;else R.free.push([at,n]);
+}
 function mark(i){const l=ROWS.lines;l[i*3>>TABLE_SHIFT]=l[i*3+2>>TABLE_SHIFT]=1;ROWS.dirty=true;}
 // 가까운 나무 목록은 둘레에서 바뀐 것이 있을 때만 다시 고른다
 function touch(x,z){const dx=x-main.nx,dz=z-main.nz,m=Math.max(main.nf,shade.nf)*1.4+20;if(dx*dx+dz*dz<m*m)stamp++;}
@@ -649,7 +662,7 @@ function* update(q){
   const o=q.o,a=o.instanceMatrix.array,cap=o.instanceMatrix.count,vis=q.vis;
   const tint=q.d.street&&q.cv!==o.instanceColor?.version?o.instanceColor?.array:null;
   q.mv=o.instanceMatrix.version;q.cv=o.instanceColor?.version;q.n=o.count;
-  if(q.d.drop)return;if(q.cap!==cap){if(q.at>=0)release(q.at,q.cap);q.at=block(cap);q.cap=cap;q.old=new Float32Array(cap*16);q.up=new Uint8Array(cap);}
+  if(q.d.drop)return;if(q.cap!==cap){if(q.at>=0)release(q.at,q.cap);q.at=block(cap);q.cap=cap;q.old=q.d.crown?null:new Float32Array(cap*16);q.up=new Uint8Array(cap);}
   o.updateWorldMatrix(true,false);const W=o.matrixWorld,e=_w.elements,d=q.d,G=window.__g,plain=W.equals(I4),count=d.crown&&!o.count&&bareOf(sea)?cap:o.count;let k=0;// 겨울에 수관만 치우던 모듈: 맨가지로 세운다
   const freed=d.crown&&unclaim(q);
   if(d.crown){q.claims??=[];q.trunks??=(o.parent?.children||[]).filter(t=>t.isInstancedMesh&&t!==o&&t.geometry.type==="CylinderGeometry"&&!/lamp|pole|post|jet|delin/.test(t.name));}
@@ -658,7 +671,9 @@ function* update(q){
     if(q.up[i]&&q.sea===sea&&!d.crown){let same=true;for(let m=0;m<16;m++)if(q.old[j+m]!==a[j+m]){same=false;break;}
       // Roads can mark the north walk's cherry trees after placing the row.
       if(same&&!(tint&&tint[i*3]>1.5&&((ROWS.a[row*F+3]>>6)&15)!==ID.cherry))continue;}
-    for(let m=0;m<16;m++){q.old[j+m]=a[j+m];e[m]=a[j+m];}if(!plain)_w.premultiply(W);
+    if(d.crown)_w.fromArray(a,j);
+    else for(let m=0;m<16;m++){q.old[j+m]=a[j+m];e[m]=a[j+m];}
+    if(!plain)_w.premultiply(W);
     const sx=Math.hypot(e[0],e[1],e[2]),sy=Math.hypot(e[4],e[5],e[6]),sz=Math.hypot(e[8],e[9],e[10]),x=e[12],z=e[14];let y=e[13],h=sy*d.h,w=(sx+sz)*.5*d.w;
     if(d.crown){
       if(!claim(q,row,x,z)){if(q.up[i]){hide(row);q.up[i]=0;}continue;}
