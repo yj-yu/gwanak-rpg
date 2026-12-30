@@ -808,7 +808,8 @@ if(CRS){for(const r of courseRows(CRS)){const c={name:r[0],code:r[1],college:r[2
  for(const l of LECT_AT.values())l.sort((a,b)=>a.d-b.d||a.s-b.s);CRS={sem:CRS.sem};}
 const roomName=sl=>`${sl.bd}동 ${sl.room}호`;
 const clash=(tt,c)=>c.slots.some(a=>tt.some(o=>o.slots.some(b=>a.d===b.d&&a.s<b.e+10&&b.s<a.e+10)));
-function buildTT(filter,credits,maxN){const pool=COURSES.filter(filter);const tt=[];let cr=0,guard=0;const names=new Set();
+function buildTT(filter,credits,maxN){return drawTT(COURSES.filter(filter),credits,maxN);}
+function drawTT(pool,credits,maxN){const tt=[];let cr=0,guard=0;const names=new Set();
   while(cr<credits&&tt.length<(maxN||8)&&guard++<400&&pool.length){let c=pool[Math.floor(rnd()*pool.length)];for(let k=0;k<2;k++){const o=pool[Math.floor(rnd()*pool.length)];if(o.en>c.en)c=o;}
     if(names.has(c.name)||c.slots.some(s=>s.d>4)||clash(tt,c))continue;tt.push(c);names.add(c.name);cr+=c.credit||2;}
   return tt;}
@@ -1045,24 +1046,32 @@ function mkSched(a,n){const s=[],put=(h0,h1,b)=>s.push({h0,h1,b});const home=n.h
   else if(a==="staff"){const f=n.work||(n.work=pick(FOODS));put(0,7.5,OUT_GATE);put(7.5,20,f);put(20.5,24,OUT_GATE);}
   else if(a==="tour"){put(0,10+rnd()*3,OUT_GATE);put(10+rnd()*3,14+rnd()*2,"WANDER");put(16,24,OUT_GATE);}
   return s;}
-function npcTT(a){if(!COURSES.length)return [];
-  if(a==="fresh")return buildTT(c=>isUG(c)&&(c.year<=1||c.college==="학부대학"),17,6);
-  if(a==="senior"||a==="club")return buildTT(c=>isUG(c)&&c.year>=3,15,5);
-  if(a==="grad")return buildTT(c=>isGrad(c)&&c.cat!=="논문",6,2);
-  if(a==="prof"){const c0=pick(COURSES.filter(c=>c.slots.length&&c.cap>=20));return buildTT(c=>c.dept===c0.dept&&c.cap>=10,6,2);}
-  return [];}
+function npcTT(a){
+  // 한 유형을 만드는 동안 후보만 공유하고 추첨, 시간표와 중복 검사는 사람마다 한다.
+  const group=(filter,credits,maxN)=>{const pool=COURSES.filter(filter);return ()=>drawTT(pool,credits,maxN);};
+  if(a==="fresh")return group(c=>isUG(c)&&(c.year<=1||c.college==="학부대학"),17,6);
+  if(a==="senior"||a==="club")return group(c=>isUG(c)&&c.year>=3,15,5);
+  if(a==="grad")return group(c=>isGrad(c)&&c.cat!=="논문",6,2);
+  if(a==="prof"){
+    const pool=COURSES.filter(c=>c.slots.length&&c.cap>=20);
+    if(pool.length)return ()=>{const c0=pick(pool);return buildTT(c=>c.dept===c0.dept&&c.cap>=10,6,2);};
+  }
+  return ()=>[];}
 const npcs=[];let nid=0;
 function slotTarget(n){const h=hourOf();let t=null;for(const s of n.sched)if(h>=s.h0&&h<s.h1)t=s.b;
   if(t==="LUNCH"){const r=activeRumor();t=(r&&n.rum.has(r.id))?r.food:n.pref;}
   if(t===null)t=n.loc&&n.loc!=="WANDER"?n.loc:OUT_GATE;return t;}
-for(const a in ARCH)for(let i=0;i<ARCH[a].n;i++){
-  const n={id:nid++,arch:a,name:a==="prof"?pick(FAM)+" 교수":pick(FAM)+pick(GIV),x:0,z:0,path:[],loc:null,dest:null,vis:false,sched:[],rum:new Set(),rel:0,talked:-1,quest:null,met:false,pref:pick(FOODS),bubble:null,bubT:0};
-  n.home=(a==="fresh"||a==="senior")?(rnd()<0.55?pick(DORMS):pick([OUT_GATE,OUT_E])):(a==="grad"||a==="club")?pick([...DORMS,OUT_E]):OUT_GATE;
-  n.lab=pick(LABS);n.tt=npcTT(a);n.office=(n.tt[0]&&n.tt[0].slots[0].b)||pick(LECTS);n.sched=mkSched(a,n);
-  n.obj=person(ARCH[a].color);n.obj.visible=false;scene.add(n.obj);
-  n.dot=new THREE.Mesh(dotG,dotM);n.dot.position.y=2.35;n.dot.visible=false;n.obj.add(n.dot);
-  n.ring=new THREE.Mesh(ringG,ringM);n.ring.rotation.x=Math.PI/2;n.ring.position.y=0.05;n.ring.visible=false;n.obj.add(n.ring);
-  npcs.push(n);
+for(const a in ARCH){
+  const timetable=npcTT(a);
+  for(let i=0;i<ARCH[a].n;i++){
+    const n={id:nid++,arch:a,name:a==="prof"?pick(FAM)+" 교수":pick(FAM)+pick(GIV),x:0,z:0,path:[],loc:null,dest:null,vis:false,sched:[],rum:new Set(),rel:0,talked:-1,quest:null,met:false,pref:pick(FOODS),bubble:null,bubT:0};
+    n.home=(a==="fresh"||a==="senior")?(rnd()<0.55?pick(DORMS):pick([OUT_GATE,OUT_E])):(a==="grad"||a==="club")?pick([...DORMS,OUT_E]):OUT_GATE;
+    n.lab=pick(LABS);n.tt=timetable();n.office=(n.tt[0]&&n.tt[0].slots[0].b)||pick(LECTS);n.sched=mkSched(a,n);
+    n.obj=person(ARCH[a].color);n.obj.visible=false;scene.add(n.obj);
+    n.dot=new THREE.Mesh(dotG,dotM);n.dot.position.y=2.35;n.dot.visible=false;n.obj.add(n.dot);
+    n.ring=new THREE.Mesh(ringG,ringM);n.ring.rotation.x=Math.PI/2;n.ring.position.y=0.05;n.ring.visible=false;n.obj.add(n.ring);
+    npcs.push(n);
+  }
 }
 const CATS=[{name:"치즈",color:"#f3a64a",home:JAHA?centroid(JAHA.p):[76,144]},{name:"까망",color:"#2b2b2b",home:BUDLE?centroid(BUDLE.p):[357,373]},{name:"삼색이",color:"#ece4d4",home:LIB?[LIB.c[0]-30,LIB.c[1]+25]:[60,330]}].map(c=>{
   const g=new THREE.Group();const m=new THREE.MeshLambertMaterial({color:c.color});const body=new THREE.Mesh(new THREE.SphereGeometry(0.35,10,8),m);body.scale.set(1.5,0.9,0.9);body.position.y=0.32;
