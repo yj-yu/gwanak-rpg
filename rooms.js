@@ -893,7 +893,19 @@ function wire(def){if(!G||def._wired)return;def._wired=1;
   try{const b=G.BYDONG.get(String(def.dong));if(!b)return;
     const dn=T(()=>G.NODES[b.door],null),bx=dn?dn[0]:b.c[0],bz=dn?dn[1]:b.c[1];
     const sp=T(()=>G.freeSpot(bx+2,bz+2,b.c[0],b.c[1]),[bx+2,bz+2]);def.signPos={x:sp[0],z:sp[1]};
-    K.sign(sp[0],sp[1],def.sign||[def.n,def.sub||""],{bg:"#3a2418",fg:"#ffd9a0"});
+    const marker=K.sign(sp[0],sp[1],def.sign||[def.n,def.sub||""],{bg:"#3a2418",fg:"#ffd9a0"});
+    // A surveyed sign site depends on the original approach. Leave the
+    // entrance at sp, even if the road finishes grading after registration.
+    const site=def.signSite,roads=window.Roads;
+    if(site&&marker&&roads&&!roads.off&&Math.hypot(sp[0]-site.from[0],sp[1]-site.from[1])<.05){
+      roads.whenReady?.(()=>{
+        const {x,z,ry}=site,y=roads.groundHeight?.(x,z);
+        if(!Number.isFinite(y)||roads.isRoad?.(x,z)||G.buildingAt?.(x,z,.35))return;
+        marker.position.set(x,y-.015,z);
+        marker.rotation.y=ry;
+        def.signPos={x,z};
+      });
+    }
     K.spot(()=>!openFlag&&!G.P.inside&&!G.P.riding&&Math.hypot(G.P.x-sp[0],G.P.z-sp[1])<5.5,()=>open(def.id),()=>def.enter||L("{s} 들어가기","Enter {s}",def.n));
   }catch(e){console.warn("Rooms wire",e);}}
 function register(id,def){def.id=id;DEFS[id]=def;wire(def);return def;}

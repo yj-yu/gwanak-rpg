@@ -197,6 +197,8 @@ function leave(switching){if(switching||!API.jammed)return;API.jammed=false;API.
 
 const COMMON={dong:"36",icon:"🎸",onClose:leave,far:30};
 Rooms.register("danfung",Object.assign({},COMMON,{
+  // The rounded end of the driveway extends beyond the lane query.
+  signSite:{from:[10.8,738.8],x:11.3,z:739.3,ry:Math.PI/4},
   kits:["in-food-band","indoor-store","indoor-fix","indoor-door","indoor-small"],
   n:L("단풍 동방","Danfung club room"),sub:L("36동 B102호, 공대 밴드 단풍","Bldg 36 B102, Danfung Engineering Band"),
   sign:[L("🎸 단풍 동방","🎸 Danfung"),L("36동 B102, B101 합주실","Bldg 36 B102, B101")],
