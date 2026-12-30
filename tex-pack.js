@@ -120,12 +120,37 @@ P.pack=j=>new Promise(done=>{
 function begin(J){J.pbo=gl.createBuffer();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,J.pbo);gl.bufferData(gl.PIXEL_PACK_BUFFER,J.bytes,gl.STREAM_COPY);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
 /* 칸 수만큼 진행한다. 했으면 true(그리기 상태가 바뀌었으니 부른 쪽이 되돌린다) */
 P.step=(budget,cancelled)=>{
-  if(!P.jobs.length||!U||gl.isContextLost())return false;let did=false;
-  for(let i=0;i<P.jobs.length;i++){const J=P.jobs[i];
-    if(cancelled?.(J)||!gl.isTexture(J.tex)){P.jobs.splice(i--,1);if(J.pbo)gl.deleteBuffer(J.pbo);if(J.fence)gl.deleteSync(J.fence);J.done(0);did=true;continue;}
-    if(!J.fence){if(budget<=0)break;const was=J.l*1e6+J.k*1e4+J.y;budget=draw(J,budget);did=true;if(!J.fence&&budget>0&&was===J.l*1e6+J.k*1e4+J.y)break;continue;}
-    const t0=performance.now();if(gl.getSyncParameter(J.fence,gl.SYNC_STATUS)!==gl.SIGNALED)continue;gl.deleteSync(J.fence);J.fence=null;swap(J);P.jobs.splice(i--,1);P.stats.ms+=performance.now()-t0;J.done(J.bytes);did=true;}
-  return did;};
+  if(!P.jobs.length||!U||gl.isContextLost())return false;
+  let did=false,waiting=false;
+  for(let i=0;i<P.jobs.length;i++){
+    const J=P.jobs[i],stop=cancelled?.(J);
+    // A driver query can wait for pending work. Validate the handle only
+    // when drawing a slice or swapping it in. Release cancelled jobs now.
+    if(!stop){
+      if(J.fence){
+        // Later fences in this command stream cannot finish first.
+        if(waiting)continue;
+        if(gl.getSyncParameter(J.fence,gl.SYNC_STATUS)!==gl.SIGNALED){waiting=true;continue;}
+      }else if(budget<=0)break;
+    }
+    if(stop||!gl.isTexture(J.tex)){
+      P.jobs.splice(i--,1);
+      if(J.pbo)gl.deleteBuffer(J.pbo);
+      if(J.fence)gl.deleteSync(J.fence);
+      J.done(0);did=true;continue;
+    }
+    if(!J.fence){
+      const l=J.l,k=J.k,y=J.y;
+      budget=draw(J,budget);did=true;
+      if(!J.fence&&budget>0&&l===J.l&&k===J.k&&y===J.y)break;
+      continue;
+    }
+    const t0=performance.now();
+    gl.deleteSync(J.fence);J.fence=null;swap(J);P.jobs.splice(i--,1);
+    P.stats.ms+=performance.now()-t0;J.done(J.bytes);did=true;
+  }
+  return did;
+};
 // Each RGBA32UI pixel holds one 4 x 4 block. On phones start at
 // 512 x 512 source pixels and keep the largest job until the idle trim.
 function releaseRT(){
