@@ -210,11 +210,14 @@ const EMO_RE=new RegExp("(^|\\s)("+Object.keys(EMO).join("|")+")\\uFE0F?(?=\\s|$
 function deEmoji(root){if(!root||root.nodeType!==1||root.closest&&root.closest(".rf-keep"))return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const hits=[];let n;
   while((n=w.nextNode())){if(EMO_RE.test(n.nodeValue)&&!(n.parentNode&&n.parentNode.closest&&n.parentNode.closest("input,textarea,#net-chat,.nt-msg-body")))hits.push(n);}
   for(const t of hits){const m=EMO_RE.exec(t.nodeValue);if(!m)continue;const at=m.index+m[1].length,rest=t.splitText(at);rest.nodeValue=rest.nodeValue.slice(m[0].length-m[1].length);
-    const sp=document.createElement("span");sp.className="rf-ei";sp.innerHTML=svg(EMO[m[2]]);t.parentNode.insertBefore(sp,rest);}}
-function nodot(root){modeIcons(root&&root.nodeType===1?root:null);deEmoji(root&&root.nodeType===1?root:null);if(!root)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){if(n.nodeValue.indexOf("·")>=0&&DOT.test(n.nodeValue)){DOT.lastIndex=0;n.nodeValue=n.nodeValue.replace(DOT,", ");}DOT.lastIndex=0;}}
+    const sp=document.createElement("span");sp.className="rf-ei";sp.innerHTML=svg(EMO[m[2]]);t.parentNode.insertBefore(sp,rest);}
+  return hits.length;}
+function nodot(root){modeIcons(root&&root.nodeType===1?root:null);let changed=deEmoji(root&&root.nodeType===1?root:null);if(!root)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){if(n.nodeValue.indexOf("\u00b7")>=0&&DOT.test(n.nodeValue)){changed=true;DOT.lastIndex=0;n.nodeValue=n.nodeValue.replace(DOT,", ");}DOT.lastIndex=0;}
+  return changed;}
 let mo=null;
 function watch(){const ids=["qn-tracker","hx-now","hint","pn-mini","tour-flash","coChip","nt-stack","card","qn-pin"];for(const id of ids){const el=$(id);if(!el||el.dataset.rfw)continue;el.dataset.rfw=1;nodot(el);
-  if(!mo)mo=new MutationObserver(ms=>{for(const m of ms){const t=m.target;nodot(t.nodeType===3?t.parentNode:t);}});
+  // 아이콘 하나를 넣어도 같은 부모의 글 분리, 치환, 삽입이 한꺼번에 온다. 직전 검사에서 글이 그대로일 때만 연속된 부모를 건너뛴다.
+  if(!mo)mo=new MutationObserver(ms=>{let last=null;for(const m of ms){const t=m.target,el=t.nodeType===3?t.parentNode:t;if(el!==last)last=nodot(el)?null:el;}});
   mo.observe(el,{childList:true,subtree:true,characterData:true});}}
 
 
@@ -226,7 +229,6 @@ const GROUPS=[
   ["move",LL("이동, 시점","Getting around"),/탈것|이동|1인칭|Vehicle|Move|1st/i],
   ["sys",LL("함께, 설정","Together, settings"),/함께|설정|소리|알림|English|한국어|Together|Setting|Sound|Notif/i]];
 const norm=t=>String(t||"").replace(/\(.*?\)/g,"").replace(/[^\p{L}\p{N}]/gu,"").toLowerCase();
-function refineMore(){for(const m of document.querySelectorAll("[id=hx-more]"))refineOne(m);}
 function refineOne(m){if(m.hidden)return;const grid=m.querySelector(".hx-grid:not(.rf-list)");if(!grid||grid.dataset.rf)return;grid.dataset.rf=1;
   const items=[...grid.children].filter(b=>b.tagName==="BUTTON");const seen=[];const buckets=new Map(GROUPS.map(g=>[g[0],[]]));buckets.set("etc",[]);
   for(const b of items){const lab=b.querySelector("span:not(.i)");if(lab)lab.textContent=lab.textContent.replace(/\s*\([A-Z0-9]\)\s*$/,"");
@@ -236,7 +238,7 @@ function refineOne(m){if(m.hidden)return;const grid=m.querySelector(".hx-grid:no
   const host=grid.parentElement;grid.remove();host.querySelector("h3")&&host.querySelector("h3").remove();
   for(const [id,name] of [...GROUPS.map(g=>[g[0],g[1]]),["etc",LL("기타","Other")]]){const list=buckets.get(id);if(!list.length)continue;
     const h=document.createElement("h3");h.textContent=name;const g=document.createElement("div");g.className="hx-grid rf-list";g.dataset.rf=1;list.forEach(b=>g.appendChild(b));host.append(h,g);}}
-function moreWatch(){for(const m of document.querySelectorAll("[id=hx-more]")){if(m.dataset.rfw)continue;m.dataset.rfw=1;new MutationObserver(()=>refineOne(m)).observe(m,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});refineOne(m);}}
+function moreWatch(){const m=$("hx-more");if(!m||m.dataset.rfw)return;m.dataset.rfw=1;new MutationObserver(()=>refineOne(m)).observe(m,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});refineOne(m);}
 
 function tick(){style();icons();watch();moreWatch();}
 function boot(){tick();new MutationObserver(moreWatch).observe(document.body,{childList:true});let n=0;const iv=setInterval(()=>{tick();if(++n>40)clearInterval(iv);},500);setInterval(tick,4000);}
