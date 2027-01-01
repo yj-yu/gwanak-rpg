@@ -98,21 +98,34 @@ class Group{
     // 부품보다 훨씬 크면 잎까지 커지지 않게 여럿으로 나눈다
     const m=Math.max(w,d)/N[0],n=m>2.6?5:m>1.7?3:1;if(n===1)return this.one(sp,x,y,z,w,h,d,o.yaw??u*6.283,t,u,o.far);
     const y0=o.yaw||0,c=Math.cos(y0),s=Math.sin(y0);for(let i=0;i<n;i++){const a=i/n*6.283+t*6,q=n===5&&i===4?0:.27,lx=Math.cos(a)*w*q,lz=Math.sin(a)*d*q,X=x+lx*c+lz*s,Z=z-lx*s+lz*c,k=n===5?.52:.62;this.one(sp,X,o.level?y:Math.min(y+.25,Math.max(y-.6,gy(X,Z)-.04)),Z,w*k,h*(.86+.14*at(X,Z,3)),d*k,a,(t+i*.137)%1,at(Z,X,4),o.far);}}
-  one(sp,x,y,z,w,h,d,yaw,t,u,far){this.items.push({b:1,sp,x,y,z,w,h,d,yaw,t,u,far,k:null});this.paint(this.items.length-1);}
+  // Only bushes and hedges need these measurements for seasonal repaints.
+  // Store doubles in small blocks. span is bush depth or hedge length.
+  // Bushes omit pitch. A level hedge passes zero.
+  one(sp,x,y,z,w,h,span,yaw,t,u,far,pitch){
+    let a=this.shapes;
+    if(!a||this.shapeEnd===a.length){this.shapes=a=new Float64Array((a?32:4)*11);this.shapeEnd=0;}
+    const j=this.shapeEnd;
+    a[j]=x;a[j+1]=y;a[j+2]=z;a[j+3]=w;a[j+4]=h;a[j+5]=span;
+    a[j+6]=yaw;a[j+7]=t;a[j+8]=u;a[j+9]=far||0;a[j+10]=pitch||0;
+    this.shapeEnd+=11;
+    this.items.push({sp,b:pitch===undefined,row:a,at:j,k:null});
+    this.paint(this.items.length-1);
+  }
   // 생울타리 한 마디: 길이 len, 높이 h, 폭 w. 가운데 자리와 방향, pitch 는 비탈 기울기
-  hedge(sp,x,y,z,yaw,len,h,w,o={}){if(this.cut&8&&Survey.cut(8,x,z))return;if(sp==="euonymus"&&h32(Math.floor(x/120),Math.floor(z/120),51)%5<2)sp="privet";/* 사철나무 울타리 다섯에 둘은 겨울에 잎 지는 쥐똥나무로(추정) */const t=o.t??at(x,z,1),u=at(z,x,2);const turn=u*97%1<.5;this.items.push({sp,x,y,z,len,h,w,yaw:yaw+(turn?Math.PI:0),t,u,pitch:(turn?-1:1)*(o.pitch||0),far:o.far,k:null});this.paint(this.items.length-1);}
+  hedge(sp,x,y,z,yaw,len,h,w,o={}){if(this.cut&8&&Survey.cut(8,x,z))return;if(sp==="euonymus"&&h32(Math.floor(x/120),Math.floor(z/120),51)%5<2)sp="privet";/* 사철나무 울타리 다섯에 둘은 겨울에 잎 지는 쥐똥나무로(추정) */const t=o.t??at(x,z,1),u=at(z,x,2);const turn=u*97%1<.5;this.one(sp,x,y,z,w,h,len,yaw+(turn?Math.PI:0),t,u,o.far,(turn?-1:1)*(o.pitch||0));}
   put(fam,id,x,y,z,o){return (fam==="green"?this.g:this.n).put(id,x,y,z,o);}
   rock(x,y,z,size,o={}){if(this.cut&64&&Survey.cut(64,x,z))return;const t=at(x,z,5),[id,width]=rockFor(size,o.kind,t),s=size/width,f=o.flat||1;this.n.put(id,x,y,z,{yaw:o.yaw??t*6.283,s:[s,s*f,s],age:o.age??.25+.5*at(z,x,6),tilt:o.tilt,far:(o.far||Math.min(600,Math.max(70,size*230)))*FK});}
-  paint(i){const p=this.items[i],{id,c}=p.b?look(p.sp,season,p.t,p.u):hedgeLook(p.sp,season,p.t,p.u,p.h);
-    // Store metres, then apply the current tier even to plants placed before a quality change.
-    const far=(p.far||Q.shrub)*FK;
+  paint(i){
+    const p=this.items[i],a=p.row,j=p.at,t=a[j+7],u=a[j+8],h=a[j+4];
+    const {id,c}=p.b?look(p.sp,season,t,u):hedgeLook(p.sp,season,t,u,h);
+    const far=(a[j+9]||Q.shrub)*FK;
     if(p.k!=null&&Kit.families?.green?.tintIfSame?.(this.g.ids?.[p.k],id,c,far))return;
-    const N=SIZE[id],o={c,age:.3,far};
-    if(p.b){o.yaw=p.yaw;o.s=[p.w/N[0],p.h/N[1],p.d/N[2]];}
-    else{o.s=[p.len*1.02/N[0],p.h/N[1],p.w/N[2]];if(p.pitch){const a=p.yaw/2,b=p.pitch/2;o.q=qm([0,Math.sin(a),0,Math.cos(a)],[0,0,Math.sin(b),Math.cos(b)]);}else o.yaw=p.yaw;}
-    if(p.k==null)p.k=this.g.put(id,p.x,p.y,p.z,o);else this.g.set(p.k,p.x,p.y,p.z,o,id);}
+    const w=a[j+3],span=a[j+5],yaw=a[j+6],pitch=a[j+10],N=SIZE[id],o={c,age:.3,far};
+    if(p.b){o.yaw=yaw;o.s=[w/N[0],h/N[1],span/N[2]];}
+    else{o.s=[span*1.02/N[0],h/N[1],w/N[2]];if(pitch){const v=yaw/2,b=pitch/2;o.q=qm([0,Math.sin(v),0,Math.cos(v)],[0,0,Math.sin(b),Math.cos(b)]);}else o.yaw=yaw;}
+    if(p.k==null)p.k=this.g.put(id,a[j],a[j+1],a[j+2],o);else this.g.set(p.k,a[j],a[j+1],a[j+2],o,id);}
   show(v){if(v===this.on)return;this.on=v;this.g.show(v);this.n.show(v);}
-  remove(){this.g.remove();this.n.remove();this.items.length=0;groups.delete(this);}
+  remove(){this.g.remove();this.n.remove();this.items.length=0;this.shapes=null;groups.delete(this);}
 }
 const qm=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
 API.group=name=>API.live?new Group(name):null;

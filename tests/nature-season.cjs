@@ -53,5 +53,25 @@ g.hedge("euonymus",4,1,0,.4,3,2,1);
 a.wallLine(g,[[1,2],[7,3]],[[0,1],[0,1]],[4,3],.24,1,1);
 a.edging(g,[[0,0],[3,0],[3,5],[0,5]],()=>true);
 assert(checked>10);
+// Cross multiple storage blocks, including a level hedge between bushes.
+// No float32 rounding of the original positions or changes on a full season cycle.
+const edge=a.group("dressing"),blocks=new Set();
+for(let i=0;i<103;i++){
+  const x=i*.317-.013,y=30+Math.sin(i),z=.205-i/3;
+  if(i%3===1)edge.hedge("privet",x,y,z,.347,2.88,.8,.59,{pitch:i%2?.19:0,far:122});
+  else edge.bush("wild",x,y,z,{w:.3,h:.4,d:.33,yaw:.831,far:i%2?133:undefined});
+  const p=edge.items[i];
+  assert.equal(p.k,i);
+  assert.equal(p.b,i%3!==1);
+  assert(p.row instanceof Float64Array);
+  blocks.add(p.row);
+  assert.deepEqual(edge.g.first[i].slice(1,4),[x,y,z]);
+}
+assert(blocks.size<10 && blocks.size>1);
+for(const s of [1,2,3,0]){turn(s);drain();}
+assert.deepEqual(edge.g.now,edge.g.first);
+edge.remove();
+assert.equal(edge.items.length,0);
+assert.equal(edge.shapes,null);
 for(const e of groups)e.remove();assert.equal(groups.size,0);
 console.log("PASS",count,"seasonal placements, four repaints, stable batch slots",checked);
