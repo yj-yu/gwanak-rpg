@@ -1,15 +1,6 @@
-/* forest.js — 관악산 숲을 메모리 적게 빽빽하게 (2026-11-29, 숲 스레드)
-   사용자: "메모리 덜 잡아먹는 방법으로 숲을 표현할수 있을까? 산이라 나무가 많아야 되는데 듬성듬성한데"
-           → 수정 지시 "산은 텍스쳐로 나무가 많은거처럼 하게 하고, 길에 있는 나무만 object로 넣어"
-   ① 산, 숲(주력): 지형 재질 셰이더가 숲 마스크와 생태 자료(mountain-terrain.js 의 ecology)를 읽어 가까이는 낙엽 바닥, 멀리는
-      위에서 본 수관을 그린다. 소나무와 참나무류의 분포, 암릉, 골짜기 그늘은 Sentinel-2 와 실측 표고에서 온다. 지오메트리 추가 없음.
-   ② 3D 나무는 길가만: index.html 이 뿌리던 숲 나무(최대 8000)는 길(차도, 인도, 계단)에서 12m 안 것만 남긴다(Forest.thin).
-      공원과 잔디의 나무, 가로수, 숲 나무가 같은 사진 아틀라스를 공유한다. 줄기와 잎을 한 메시로 그린다.
-   ③ 보통, 높음은 플레이어 둘레 고리(90/130m) 안의 길가 숲 띠(길에서 14~34m)를 격자+해시 위치의 진짜 나무로 촘촘히 채운다.
-      render.js '가까운 나무 복사본'(고정 크기 InstancedMesh) 빈칸에 넣으므로 그리기 호출, 버퍼 0 추가. 차도, 인도(Roads.blocked), 건물 2.5m, 
-      체육시설, 잔디, 광장(마스크에서 뺌)은 피한다. 낮음은 반경과 밀도를 줄여 길가 나무를 표시한다.
-   ④ 지도 밖 산: Copernicus GLO-30 지표고와 Sentinel-2 자연색 영상으로 관악산과 주변 시가지를 잇는다.
-   ?forest=0은 숲 지형과 나무 솎기를 끈다. window.Forest {off, stats(), masks}. 측정 tests/forestshots.js. */
+/* 관악산 숲은 지형에 그리고 길가 나무만 3D로 배치한다.
+   원경은 Copernicus GLO-30과 Sentinel-2를 쓴다. 자세한 설명은 project/memory/gwanak-render.md.
+   ?forest=0으로 끈다. 측정은 tests/forestshots.js와 tests/forest-ridge-memory.cjs. */
 (function(){
 "use strict";
 const T=window.THREE;const QS=new URLSearchParams(location.search);
@@ -410,10 +401,11 @@ function reliefSectors(offsets,start,side){
   }
   return sectors;
 }
-function reliefIndices(sectors,rings,side,q){
+function reliefIndices(sectors,rings,side,q,visit){
   const perimeter=4*side,stride=q?1:2,cells=perimeter/stride;
-  const indices=new Uint32Array((Math.ceil((rings-1)/stride)*6+(q?0:3))*cells);
+  const indices=visit?null:new Uint32Array((Math.ceil((rings-1)/stride)*6+(q?0:3))*cells);
   let write=0;
+  const face=visit||((a,b,c)=>{indices[write++]=a;indices[write++]=b;indices[write++]=c;});
   for(const sector of sectors){
     const first=write;
     for(let inner=sector.inner;inner<sector.outer;inner+=stride){
@@ -423,18 +415,15 @@ function reliefIndices(sectors,rings,side,q){
         const a=inner*perimeter+j,c=inner*perimeter+next,b=outer*perimeter+j,d=outer*perimeter+next;
         if(!q&&inner===0){
           const mid=a+1;  // Keep every sample on the inner seam at low detail.
-          indices[write++]=a;indices[write++]=mid;indices[write++]=b;
-          indices[write++]=mid;indices[write++]=d;indices[write++]=b;
-          indices[write++]=mid;indices[write++]=c;indices[write++]=d;
+          face(a,mid,b);face(mid,d,b);face(mid,c,d);
         }else{
-          indices[write++]=a;indices[write++]=c;indices[write++]=b;
-          indices[write++]=c;indices[write++]=d;indices[write++]=b;
+          face(a,c,b);face(c,d,b);
         }
       }
     }
-    sector.ranges[q]={start:first,count:write-first};
+    if(indices)sector.ranges[q]={start:first,count:write-first};
   }
-  return new T.BufferAttribute(indices,1);
+  return indices&&new T.BufferAttribute(indices,1);
 }
 
 function reliefGeometry(G,buffer){
@@ -472,8 +461,26 @@ function reliefGeometry(G,buffer){
   geo.setAttribute("uv",new T.BufferAttribute(uv,2));
   const sectors=reliefSectors(offsets,start,side);
   RIDGE.sectors=sectors;RIDGE.rings=rings;RIDGE.side=side;
-  RIDGE.indices[1]=reliefIndices(sectors,rings,side,1);
-  geo.setIndex(RIDGE.indices[1]);geo.computeVertexNormals();
+  const q=TIER[tierNow()].q;
+  if(q){
+    RIDGE.indices[1]=reliefIndices(sectors,rings,side,1);
+    geo.setIndex(RIDGE.indices[1]);geo.computeVertexNormals();
+  }else{
+    // Keep the full survey shading, but stream the faces in Three's order.
+    // Only a later quality change needs the fine index buffer.
+    const n=new Float32Array(pos.length);
+    reliefIndices(sectors,rings,side,1,(a,b,c)=>{
+      a*=3;b*=3;c*=3;
+      const ux=pos[c]-pos[b],uy=pos[c+1]-pos[b+1],uz=pos[c+2]-pos[b+2];
+      const vx=pos[a]-pos[b],vy=pos[a+1]-pos[b+1],vz=pos[a+2]-pos[b+2];
+      const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;
+      n[a]+=x;n[a+1]+=y;n[a+2]+=z;
+      n[b]+=x;n[b+1]+=y;n[b+2]+=z;
+      n[c]+=x;n[c+1]+=y;n[c+2]+=z;
+    });
+    geo.setAttribute("normal",new T.BufferAttribute(n,3));
+    geo.normalizeNormals();
+  }
   const point=new T.Vector3();
   for(const sector of sectors){
     // All sector meshes share position, normal, UV and index buffers. Only their
@@ -487,7 +494,7 @@ function reliefGeometry(G,buffer){
     tile.boundingBox=box;tile.boundingSphere=box.getBoundingSphere(new T.Sphere());
     sector.geometry=tile;
   }
-  setReliefDetail(TIER[tierNow()].q);
+  setReliefDetail(q);
   return sectors;
 }
 function setReliefDetail(q){
