@@ -92,6 +92,7 @@ function syncTraffic(hour){
   const old=t.o,mesh=FleetModels.create(desired,undefined,true);mesh.name=desired;
   mesh.position.copy(old.position);mesh.quaternion.copy(old.quaternion);mesh.visible=old.visible;
   FleetModels.occupant(mesh,0,true);old.parent?.add(mesh);old.removeFromParent();
+  t._wheels?.release?.();t._wheels=null;
   t.o=mesh;traffic.delete(t);
 }
 const patches=[];
