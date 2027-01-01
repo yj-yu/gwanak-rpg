@@ -171,7 +171,7 @@ function startRole(role,opt){R.role=role;R.started=true;const P=G.P,ro=ROLES[rol
   P.role=role;RPG.role=role;
   if(window.ASSETS&&window.ASSETS.setPlayerLook){try{window.ASSETS.setPlayerLook(ro.look||(role==="staff"?"admin":role==="student"?"fresh":role));}catch(_){}}
   else if(P.obj.children[0]&&P.obj.children[0].material)P.obj.children[0].material.color.set(ro.color);
-  for(const ch of [...P.obj.children])if(ch.isSprite){P.obj.remove(ch);}
+  for(const ch of [...P.obj.children])if(ch.isSprite){P.obj.remove(ch);window.Labels?.releaseMe?.(ch);}
   const tag=G.makeLabel("나, "+ro.tag);tag.scale.multiplyScalar(0.4);tag.position.y=3.0;P.obj.add(tag);window.Labels&&Labels.register("me",tag);
   // 여행 수첩은 신분을 고르기 전에도 길 안내를 시작할 수 있다. 진행 중인 코스는 신분에 속하지 않는다.
   R.s={};P.quests=P.quests.filter(q=>!q.rpg||(q.kind==="tour"&&!q.done));

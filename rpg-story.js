@@ -209,7 +209,7 @@ function advance(){const role=S.story&&S.story.role,st=story(),sp=curStep();if(!
   syncQuest();return html;}
 function showStep(html,back){G.cardOpen("📖 "+(story()?story().name:"이야기"),"",html);G.act("계속",back||G.closeCard,true);}
 function giveTitle(t){if(!S.titles.includes(t))S.titles.push(t);S.title=t;setTag();G.toast("칭호 획득: "+t);}
-function setTag(){const P=G.P;for(const ch of [...P.obj.children])if(ch.isSprite)P.obj.remove(ch);const ro=A.roleOf();
+function setTag(){const P=G.P;for(const ch of [...P.obj.children])if(ch.isSprite){P.obj.remove(ch);window.Labels?.releaseMe?.(ch);}const ro=A.roleOf();
   const cr=(()=>{try{return window.Scores&&Scores.crown&&Scores.crown()?"👑 ":"";}catch(_){return "";}})();const tag=G.makeLabel(cr+"나, "+ro.tag+(S.title&&!(window.UIOpt&&!UIOpt.titleOn())?", "+S.title:""));tag.scale.multiplyScalar(0.4);tag.position.y=3.0;P.obj.add(tag);window.Labels&&Labels.register("me",tag);}
 
 /* ───────── 관악 운세 (하루 한 번, 오늘의 버프) ───────── */

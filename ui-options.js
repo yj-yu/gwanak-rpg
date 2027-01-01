@@ -43,7 +43,15 @@ function applyKind(k){if(k==="building"){bTick();return;}const h=!kindOn(k);for(
 setInterval(bTick,400);
 // 떨어져 나간 글씨판(말풍선, 지난 팝업)은 레지스트리에서 뺀다(세 번 연속 부모가 없을 때)
 setInterval(()=>{for(const set of REG.values())for(const o of set){if(o.parent){o.__lbD=0;continue;}o.__lbD=(o.__lbD||0)+1;if(o.__lbD>2)set.delete(o);}},12000);
-window.Labels={KINDS,register,unregister:(kind,obj)=>REG.get(kind)?.delete(obj),on:kindOn,apply:k=>{for(const x of k?[k]:KINDS)applyKind(x);},count:k=>k==="building"?T(()=>__g.NAMED.length,0):(REG.get(k)||new Set()).size};
+// Only the player's private name sprite belongs to us. Title children share
+// cached materials, and other sprites on the player may have separate owners.
+function releaseMe(o){
+  if(o.parent||!o.isSprite||!o.userData?.informationLabel||!REG.get("me").delete(o))return false;
+  o.material.map?.dispose();
+  o.material.dispose();
+  return true;
+}
+window.Labels={KINDS,register,releaseMe,unregister:(kind,obj)=>REG.get(kind)?.delete(obj),on:kindOn,apply:k=>{for(const x of k?[k]:KINDS)applyKind(x);},count:k=>k==="building"?T(()=>__g.NAMED.length,0):(REG.get(k)||new Set()).size};
 
 /* ───────── 다른 모듈 값을 그대로 쓰는 항목 ───────── */
 const EXT={

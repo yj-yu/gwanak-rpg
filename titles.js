@@ -348,7 +348,7 @@ function retag(force){const G=G_(),st=story();if(!G||!G.P||!G.P.obj||!st)return;
   const tags=P.obj.children.filter(ch=>ch.isSprite&&(ch.userData.ttTag||Math.abs(ch.position.y-3.0)<0.01));
   const mine=tags.find(ch=>ch.userData.ttTag);
   if(!force&&key===tagKey&&mine&&tags.length===1)return;
-  for(const ch of tags){P.obj.remove(ch);if(ch.userData.ttTag){try{ch.material.map.dispose();ch.material.dispose();}catch(_){}}}
+  for(const ch of tags){P.obj.remove(ch);if(!window.Labels?.releaseMe?.(ch)&&ch.userData.ttTag){try{ch.material.map.dispose();ch.material.dispose();}catch(_){}}}
   tagKey=key;const tag=G.makeLabel(cr+"나, "+ro.tag);tag.scale.multiplyScalar(0.4);tag.position.y=3.0;tag.userData.ttTag=1;P.obj.add(tag);
   if(st.title&&show)attach(tag,st.title,pos,false);T_(()=>window.Labels&&Labels.register("me",tag));}
 function setTitle(n){const st=story();if(!st)return;const prev=st.title;st.title=n||null;if(n&&n!==prev)bump("tswitch");if(!n&&prev)bump("untitle");retag(true);T_(()=>__net.saveNow());render();}
