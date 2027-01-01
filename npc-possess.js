@@ -285,23 +285,31 @@ function popEmote(target,emoji,sec){
 }
 
 /* ───────── 3D 영혼 도약 이펙트 ───────── */
-function spawnSoulLeap(x0,y0,z0,x1,y1,z1,colHex){
-  if(!G||!G.scene||!window.THREE)return;
-  if(soulFx){try{G.scene.remove(soulFx.grp);}catch(_){}}
+function makeSoulFx(){
   const grp=new THREE.Group();
-  const cHex=colHex||0x38bdf8;
-  const orb=new THREE.Mesh(new THREE.SphereGeometry(0.42,14,12),new THREE.MeshBasicMaterial({color:cHex,transparent:true,opacity:0.95}));
+  const orb=new THREE.Mesh(new THREE.SphereGeometry(0.42,14,12),new THREE.MeshBasicMaterial({transparent:true,opacity:0.95}));
   grp.add(orb);
   const trail=[];
   for(let i=0;i<7;i++){
     const m=new THREE.Mesh(new THREE.SphereGeometry(0.22-i*0.022,8,8),new THREE.MeshBasicMaterial({color:i%2?0x7dd3fc:0xc084fc,transparent:true,opacity:0.75-i*0.09}));
     grp.add(m);trail.push(m);
   }
-  const ring=new THREE.Mesh(new THREE.RingGeometry(0.4,0.85,24),new THREE.MeshBasicMaterial({color:cHex,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false}));
-  ring.rotation.x=-Math.PI/2;ring.position.set(x1,y1+0.12,z1);
-  G.scene.add(ring);
-  G.scene.add(grp);
-  soulFx={grp,orb,trail,ring,p0:[x0,y0+1.4,z0],p1:[x1,y1+1.4,z1],t:0,dur:0.46};
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.4,0.85,24),new THREE.MeshBasicMaterial({transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false}));
+  ring.rotation.x=-Math.PI/2;
+  G.scene.add(ring,grp);
+  return {grp,orb,trail,ring,t:0,dur:0.46};
+}
+function spawnSoulLeap(x0,y0,z0,x1,y1,z1,colHex){
+  if(!G||!G.scene||!window.THREE)return;
+  // 효과 도중 연쇄 빙의나 복귀가 들어오면 같은 한 벌을 새 출발점에서 다시 쓴다.
+  if(!soulFx)soulFx=makeSoulFx();
+  const {orb,trail,ring}=soulFx;
+  soulFx.t=0;soulFx.p0=[x0,y0+1.4,z0];soulFx.p1=[x1,y1+1.4,z1];
+  orb.position.set(...soulFx.p0);orb.scale.setScalar(1.2);
+  for(const m of trail)m.position.copy(orb.position);
+  orb.material.color.setHex(colHex||0x38bdf8);
+  ring.material.color.copy(orb.material.color);ring.material.opacity=0.85;
+  ring.position.set(x1,y1+0.12,z1);ring.scale.setScalar(1);
   if(flashEl){flashEl.classList.add("on");setTimeout(()=>flashEl&&flashEl.classList.remove("on"),380);}
 }
 
@@ -1068,8 +1076,10 @@ function updateNPCVisuals(rdt){
       soulFx.ring.material.opacity=Math.max(0,0.85*(1-p));
     }
     if(p>=1){
-      try{G.scene.remove(soulFx.grp);G.scene.remove(soulFx.ring);}catch(_){}
+      const {grp,orb,trail,ring}=soulFx;
       soulFx=null;
+      grp.removeFromParent();ring.removeFromParent();
+      for(const m of [orb,...trail,ring]){m.geometry.dispose();m.material.dispose();}
     }
   }
 }

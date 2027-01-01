@@ -1,0 +1,103 @@
+// node tests/possess-memory.cjs
+// Exercise the real possession controls and Three.js scene without a renderer.
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const noop = () => {};
+const element = () => ({
+  style: {}, hidden: true, classList: { add: noop, remove: noop, toggle: noop },
+  append: noop, appendChild: noop, getContext: () => ({
+    createRadialGradient: () => ({ addColorStop: noop }),
+    fillRect: noop, measureText: () => ({ width: 60 }), beginPath: noop,
+    rect: noop, fill: noop, stroke: noop, fillText: noop
+  })
+});
+let frame, now = 0;
+const env = vm.createContext({
+  document: { currentScript: { hasAttribute: k => k === "data-preview" },
+    body: element(), head: element(), createElement: element, getElementById: element },
+  URLSearchParams: class { get() { return null; } has() { return false; } },
+  location: { search: "" }, performance: { now: () => now }, addEventListener: noop,
+  requestAnimationFrame: cb => { frame = cb; }, setTimeout: noop,
+  console: { log: noop, warn(msg, e) { if (e) throw e; }, error: console.error }
+});
+env.window = env;
+const run = file => vm.runInContext(fs.readFileSync(path.join(__dirname, "..", file), "utf8"), env, {filename:file});
+run("three.min.js");
+const T = env.THREE, scene = new T.Scene(), P = {obj: new T.Group(), x: 1, z: 2, yaw: 0};
+const G = env.__g = {scene, P, npcs: [], CATS: [], hAt: () => 0, standingHeight: () => 0};
+scene.add(P.obj);
+env.PlayKit = {
+  ready: fn => fn(G), L: s => s, E: s => s, T: (fn, fallback) => {try {return fn();} catch {return fallback;}},
+  store: (_, init) => ({ S: init(), save: noop }), cap: noop, spot: noop, X: noop, entry: noop,
+  hour: () => 10, day: () => 1, grant: noop, gotTxt: noop, snd: noop, toast: noop
+};
+run("assets.js");
+const A = env.ASSETS;
+A.setPlayerLook("fresh");
+run("npc-possess.js");
+const api = env.NpcPossess;
+assert.ok(api.ready);
+const host = {obj: new T.Group(), x: 3, z: 4, name: "A", arch: "fresh", id: 1, vis: true};
+const cat = {obj: new T.Group(), x: 5, z: 6, name: "B", isCat: true, id: 2};
+const step = (n=1) => { for (let i=0; i<n; i++) frame(now += 100); };
+
+function captureEffect() {
+  // The shell ring lives inside the shell. The animated ring is a direct scene child.
+  const rings = scene.children.filter(o => o.geometry?.type === "RingGeometry");
+  const clouds = scene.children.filter(o => o.isGroup && o.children.length === 8 &&
+    o.children.every(c => c.geometry?.type === "SphereGeometry"));
+  assert.equal(rings.length, 1, "only the current leap ring may remain");
+  assert.equal(clouds.length, 1);
+  const [ring] = rings, [cloud] = clouds;
+  const freed = new Map();
+  for (const m of [ring, ...cloud.children]) for (const r of [m.geometry, m.material]) {
+    freed.set(r, 0);
+    r.addEventListener("dispose", () => freed.set(r, freed.get(r) + 1));
+  }
+  return { ring, cloud, check(count) {
+    for (const n of freed.values()) assert.equal(n, count, "each private effect resource must be released once");
+  }};
+}
+for (let round=0; round<12; round++) {
+  assert.ok(api.possess(host));
+  const fx = captureEffect();
+  step();
+  assert.ok(fx.ring.scale.x > 1);
+  assert.ok(api.doSpecial());
+  assert.equal(captureEffect().ring, fx.ring);
+  step();
+  assert.ok(api.release());
+  const back = captureEffect();
+  assert.equal(back.cloud, fx.cloud);
+  assert.equal(back.ring, fx.ring);
+  assert.equal(back.ring.material.color.getHex(), 0xa78bfa);
+  assert.equal(back.cloud.children[0].material.color.getHex(), 0xa78bfa);
+  assert.equal(back.ring.scale.x, 1);
+  assert.equal(back.ring.material.opacity, 0.85);
+  assert.equal(back.ring.position.x, P.x);
+  assert.equal(back.ring.position.z, P.z);
+  step(4);
+  fx.check(0);
+  step(2);
+  fx.check(1);
+  assert.equal(scene.children.length, 1);
+  assert.equal(scene.children[0], P.obj);
+  assert.equal(host.obj.visible, true);
+}
+assert.ok(api.possess(cat));
+const first = captureEffect();
+step(6);
+first.check(1);
+assert.ok(api.release());
+const second = captureEffect();
+assert.notEqual(first.ring, second.ring);
+step(6);
+first.check(1);
+second.check(1);
+assert.equal(scene.children.length, 1);
+assert.equal(api.isPossessing(), false);
+console.log("Possession effects: rapid restarts and completed leaps OK");
