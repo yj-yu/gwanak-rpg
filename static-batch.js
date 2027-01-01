@@ -50,7 +50,15 @@ function eligible(o){
   return !g.index||!!AR(g.index);
 }
 // 그리기 직전 고리가 같은 함수인 것끼리는 묶어도 된다(묶음에서 한 번만 부른다)
-const hooks=new Map(),hookId=f=>{if(f===base.onBeforeRender)return 0;let i=hooks.get(f);if(!i)hooks.set(f,i=hooks.size+1);return i;};
+// A scan also numbers singletons. Only a live mesh or batch owns its hook.
+const hooks=new WeakMap();
+let nextHook=1;
+function hookId(f){
+  if(f===base.onBeforeRender||typeof f!=="function")return 0;
+  let id=hooks.get(f);
+  if(!id)hooks.set(f,id=nextHook++);
+  return id;
+}
 const upright=e=>{const a=e[0]*e[0]+e[1]*e[1]+e[2]*e[2],b=e[4]*e[4]+e[5]*e[5]+e[6]*e[6],c=e[8]*e[8]+e[9]*e[9]+e[10]*e[10],m=Math.max(a,b,c)||1;return Math.abs(a-b)<m*1e-3&&Math.abs(b-c)<m*1e-3;};
 // 씬에서 빠진 물체(외관이 바뀌어 치운 건물 등)는 보이지 않는다. 맨 위가 씬인지까지 본다
 const inScene=o=>{while(o.parent)o=o.parent;return o===G.scene;};
@@ -663,7 +671,7 @@ function start(){
     // 만들다 만 묶음도 옛 버퍼를 쓴다. 원본은 곧바로 풀고 새 화면에서 다시 모은다.
     API.off=true;gone=new WeakSet();sharedDue=false;pass=0;jobs.length=0;scanning=false;calm=0;trash.length=0;
     for(const r of meshes)veil(r,false);
-    root.clear();groups.clear();meshes.clear();hooks.clear();API.groups=[];
+    root.clear();groups.clear();meshes.clear();API.groups=[];
     G.scene.traverse(o=>{
       const g=o.geometry;
       if(releaseGeometry&&g?.isBufferGeometry)g.removeEventListener("dispose",releaseGeometry);
