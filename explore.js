@@ -93,7 +93,6 @@ function buildHae(){HA=HAE.map(([n,f],i)=>{let a=null;try{a=f();}catch(_){}const
 
 /* ───────── 3D 표식 ───────── */
 const meshes=[];
-function mk(geo,color,x,y,z,em){const m=new T.Mesh(geo,new T.MeshLambertMaterial({color,emissive:em||0x000000}));m.position.set(x,y,z);return m;}
 let HGEO=null,HMAT=null;const SH={};
 function haeMat(){return HMAT||(HMAT=new T.MeshLambertMaterial({vertexColors:true}));}
 function haeGeo(){if(HGEO)return HGEO;const parts=[[new T.BoxGeometry(0.9,0.4,0.9),0x8d8d86,0,0.2,0],[new T.SphereGeometry(0.42,10,8),0xa6a69c,0,0.75,0],[new T.SphereGeometry(0.28,10,8),0xb5b5aa,0,1.2,0.22],
@@ -201,8 +200,8 @@ function book(){const got=zoneGot();const r=rankIdx();const nx=RANKS[r+1];const 
   if(S.hunt)G.act("📜 보물 쪽지 다시 보기",()=>{if(current()&&S.hunt)huntCard();},true);else if(canHunt)G.act("📜 오늘의 보물 쪽지 받기",()=>{if(!current())return;if(newHunt())huntCard();else G.toast("오늘은 쪽지가 없다");},true);
   G.act("🕰️ 관악 연대기",()=>{if(current())chronicle();});G.act("닫기",()=>{if(current())G.closeCard();},!S.hunt&&!canHunt);}
 function chronicle(){G.cardOpen("🕰️ 관악 연대기",`시간의 조각 ${S.frag.length}/${FR.length}`,`<ul class="exc">${FR.map(f=>S.frag.includes(f.id)?`<li><b>${E(f.y)}</b> ${E(f.txt)}</li>`:`<li class="no"><b>${E(f.y)}</b> ??? <small>(${E(f.where)} 어딘가)</small></li>`).join("")}</ul><p class="note">탐지기는 조각이 45m 안에 가까워졌을 때만 켜진다. 끌어서 옮기거나 ✕로 닫을 수 있다.</p>`);G.act("탐험 수첩",book,true);G.act("닫기",G.closeCard);}
-function detector(){const el=$("exDet");if(!el)return;if(!el.dataset.pn&&window.Panels)Panels.make(el,{id:"exDet",title:"신호 탐지기",icon:"📡",handle:el,min:false,close:true,dragButtons:false});if(G.P.inside||G.P.riding||!R.started||!$("card").hidden){el.hidden=true;return;}let best=1e9;for(const f of FR)if(!S.frag.includes(f.id)){const d=Math.hypot(G.P.x-f.c[0],G.P.z-f.c[1]);if(d<best)best=d;}
-  if(best>45){el.hidden=true;return;}const n=best<8?5:best<16?4:best<26?3:best<36?2:1;el.hidden=false;const sp=el.querySelector(".exd-t")||el;sp.innerHTML=`📡 <b>${"▮".repeat(n)}${"▯".repeat(5-n)}</b> ${["","희미한 신호","신호가 잡힌다","가까워진다","아주 가깝다","발밑이다!"][n]}`;}
+function detector(){const el=$("exDet");if(!el)return;if(!el.dataset.pn&&window.Panels)Panels.make(el,{id:"exDet",title:"신호 탐지기",icon:"📡",handle:el,min:false,close:true,dragButtons:false});if(G.P.inside||G.P.riding||!R.started||!$("card").hidden){if(!el.hidden)el.hidden=true;return;}let best=1e9;for(const f of FR)if(!S.frag.includes(f.id)){const d=Math.hypot(G.P.x-f.c[0],G.P.z-f.c[1]);if(d<best)best=d;}
+  if(best>45){if(!el.hidden)el.hidden=true;return;}const n=best<8?5:best<16?4:best<26?3:best<36?2:1;el.hidden=false;const sp=el.querySelector(".exd-t")||el;if(sp._bars===n)return;sp.innerHTML=`📡 <b>${"▮".repeat(n)}${"▯".repeat(5-n)}</b> ${["","희미한 신호","신호가 잡힌다","가까워진다","아주 가깝다","발밑이다!"][n]}`;sp._bars=n;}
 
 /* ───────── 상호작용 ───────── */
 function find(){if(!G||!R||!R.started||G.P.inside||G.P.riding)return null;

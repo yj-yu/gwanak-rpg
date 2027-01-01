@@ -1805,6 +1805,10 @@ function playerStep(rdt){ // 실제 이동 시간(초). 정지 중이면 0
 
 /* ───────── 화면 갱신 ───────── */
 let sideDirty=true;
+function setSide(id,html){
+  const el=$(id);
+  if(el._sideHTML!==html){el.innerHTML=html;el._sideHTML=html;}
+}
 function flushSide(){
   // The side panel's ten-minute refresh misses e.g. 10:45. Follow the HUD clock.
   const minute=Math.floor(tmin);
@@ -1818,12 +1822,12 @@ function flushSide(){
   for(const c of P.classes)todo.push(`<li class="${c.st==="done"||c.st==="late"?"done":c.st==="miss"?"miss":""}">${fmt(c.h*60)}~${fmt((c.end||c.h+1.25)*60)} ${esc(c.name)}, ${esc(c.room||c.b.label)}${c.st==="miss"?" (결석)":c.st==="late"?" (지각)":c.st==="skip"?" (지난 수업)":""}</li>`);
   todo.push(`<li class="${P.ateMeal["점심"]?"done":""}">점심 먹기 (11:30~14:00, 식당 건물에서 E)</li>`);
   for(const q of P.quests)todo.push(`<li class="${q.done?"done":"q"}">${esc(q.title)} <span class="note">(${esc(q.from.name)})</span></li>`);
-  if(h>=21)todo.push(`<li>관악사(9xx동)에 들어가 자기</li>`);{const t2=HK("todo",todo,h);$("todo").innerHTML=(Array.isArray(t2)?t2:todo).join("");}
+  if(h>=21)todo.push(`<li>관악사(9xx동)에 들어가 자기</li>`);{const t2=HK("todo",todo,h);setSide("todo",(Array.isArray(t2)?t2:todo).join(""));}
   const r=activeRumor();if(r){const c=npcs.filter(n=>n.rum.has(r.id)).length,pct=Math.round(100*c/npcs.length);
-    $("rumors").innerHTML=`<div>“${esc(r.text)}”</div><div class="bar" style="margin:5px 0 3px"><i style="width:${pct}%;background:var(--rose)"></i></div><div class="note">캠퍼스의 ${pct}%(${c}명)가 알고 있음. 머리 위 빨간 점이 소문을 아는 사람이고, 점심때 그 식당으로 갑니다.${P.rum.has(r.id)?" 당신도 들었으니 다른 사람에게 전할 수 있어요.":""}</div>`;}
-  else $("rumors").innerHTML=`<div class="note">아침 8시에 오늘의 소문이 생깁니다.</div>`;
-  $("feed").innerHTML=feed.slice(0,7).map(p=>`<div class="post"><b>${esc(p.who)}</b><span class="t">${p.t}</span><div>${esc(p.txt)}</div></div>`).join("")||`<div class="note">아직 글이 없어요.</div>`;
-  $("dex").innerHTML=[`<div class="${P.dexB.size?"got":""}">건물 ${P.dexB.size}/${NAMED.length}</div>`,`<div class="${P.dexC.size?"got":""}">고양이 ${P.dexC.size}/3</div>`,`<div class="${P.dexF.size?"got":""}">학식 ${P.dexF.size}</div>`,`<div class="${P.badges.size?"got":""}">배지 ${P.badges.size}</div>`,`<div class="${P.rep?"got":""}">아는 사람 ${npcs.filter(n=>n.met).length}</div>`,`<div class="${P.quests.some(q=>q.done)?"got":""}">부탁 ${P.quests.filter(q=>q.done).length}</div>`].join("");
+    setSide("rumors",`<div>“${esc(r.text)}”</div><div class="bar" style="margin:5px 0 3px"><i style="width:${pct}%;background:var(--rose)"></i></div><div class="note">캠퍼스의 ${pct}%(${c}명)가 알고 있음. 머리 위 빨간 점이 소문을 아는 사람이고, 점심때 그 식당으로 갑니다.${P.rum.has(r.id)?" 당신도 들었으니 다른 사람에게 전할 수 있어요.":""}</div>`);}
+  else setSide("rumors",`<div class="note">아침 8시에 오늘의 소문이 생깁니다.</div>`);
+  setSide("feed",feed.slice(0,7).map(p=>`<div class="post"><b>${esc(p.who)}</b><span class="t">${p.t}</span><div>${esc(p.txt)}</div></div>`).join("")||`<div class="note">아직 글이 없어요.</div>`);
+  setSide("dex",[`<div class="${P.dexB.size?"got":""}">건물 ${P.dexB.size}/${NAMED.length}</div>`,`<div class="${P.dexC.size?"got":""}">고양이 ${P.dexC.size}/3</div>`,`<div class="${P.dexF.size?"got":""}">학식 ${P.dexF.size}</div>`,`<div class="${P.badges.size?"got":""}">배지 ${P.badges.size}</div>`,`<div class="${P.rep?"got":""}">아는 사람 ${npcs.filter(n=>n.met).length}</div>`,`<div class="${P.quests.some(q=>q.done)?"got":""}">부탁 ${P.quests.filter(q=>q.done).length}</div>`].join(""));
 }
 const _hudPrev={};let _whereX=1e9,_whereZ=1e9,_whereStr="";
 function setTxt(id,v){const s=String(v);if(_hudPrev[id]===s)return;_hudPrev[id]=s;const el=$(id);if(el)el.textContent=s;}

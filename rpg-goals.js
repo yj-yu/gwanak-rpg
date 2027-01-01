@@ -26,7 +26,6 @@ const peak=(k,v)=>{const id=R.role+":"+k;if(v>(Z.peak[id]||0))Z.peak[id]=v;retur
 /* ───────── 도전 과제 ─────────
    [id, 이름, 설명, 값 함수, [동,은,금], 단위, 하루치(오늘의 의뢰용, 없으면 의뢰에 안 나옴)] */
 const C=(id,n,d,f,th,u,day)=>({id,n,d,f,th,u:u||"",day:day||0});
-const walkKm=()=>tr().walk/1000;
 const COMMON={
  walk:(n,d,th)=>C("walk",n,d,()=>Math.floor(tr().walk),th,"m",600),
  talks:(n,d,th)=>C("talks",n,d,()=>tr().talks,th,"번",4),
@@ -250,8 +249,10 @@ function overview(){const roles=Object.keys(GOALS).filter(r=>A.ROLES[r]);const t
     b.innerHTML=open?`<b>${ro.icon} ${E(ro.name)}</b><br><small>${E(RANKN[rankOf(r)])}, ★ ${starsOf(r)}/24</small>`:`<b>🔒 ???</b><br><small>아직 잠긴 신분</small>`;b.disabled=!open;if(open)b.onclick=()=>book(r);$("zov").appendChild(b);}
   G.act("닫기",G.closeCard,true);if(R.started)G.act("지금 신분으로",()=>book());}
 function sidePanel(){const sec=$("goalSec");if(!sec||!R.started)return;const D=Z.daily;const role=R.role;if(!D||D.role!==role){sec.hidden=!GOALS[role];return;}sec.hidden=false;
-  $("goalDaily").innerHTML=D.items.map(it=>{const [v,n,g]=dailyProg(it);return `<li class="${it.done?"done":""}">${E(g?g.n:"")} <span class="note">${v.toLocaleString()}/${n.toLocaleString()}</span></li>`;}).join("");
-  $("goalStars").textContent=`${RANKN[rankOf(role)]} ★ ${starsOf(role)}/24`;}
+  const list=$("goalDaily"),html=D.items.map(it=>{const [v,n,g]=dailyProg(it);return `<li class="${it.done?"done":""}">${E(g?g.n:"")} <span class="note">${v.toLocaleString()}/${n.toLocaleString()}</span></li>`;}).join("");
+  if(list._h!==html){list.innerHTML=html;list._h=html;}
+  const el=$("goalStars"),text=`${RANKN[rankOf(role)]} ★ ${starsOf(role)}/24`;
+  if(el._h!==text){el.textContent=text;el._h=text;}}
 function addUI(){const side=$("side"),rs=$("rpgSec");if(side&&rs&&!$("goalSec")){const sec=document.createElement("section");sec.id="goalSec";sec.hidden=true;
     sec.innerHTML=`<h2>오늘의 의뢰 <span class="zs" id="goalStars"></span></h2><ul id="goalDaily"></ul><div class="note"><a href="#" id="goalOpen">목표 수첩 열기</a></div>`;rs.insertAdjacentElement("afterend",sec);
     $("goalOpen").onclick=e=>{e.preventDefault();G=window.__g;book();};}
