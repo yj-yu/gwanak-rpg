@@ -92,11 +92,15 @@ function publish(data,plan,rows){
     tex.minFilter=tex.magFilter=T.NearestFilter;tex.generateMipmaps=false;
     U.wwBox.value.set(map.x,map.z,1/CELL,1);U.wwMap.value=tex;
   }else map.tex.image.data=data;
-  map.spare=map.data;map.data=data;map.plan=plan;map.rows=rows;map.busy=false;
+  map.spare=map.data;map.quiet=0;map.data=data;map.plan=plan;map.rows=rows;map.busy=false;
   if(!rows||!uploadRows(rows))map.tex.needsUpdate=true;
 }
 function refresh(B,plan){
-  if(B.every((b,i)=>b.top===plan.roofs[i]))return;
+  if(B.every((b,i)=>b.top===plan.roofs[i])){
+    // After 10 unchanged checks, the next spare must start from the full image.
+    if(window.__lean&&map.spare&&++map.quiet>=10)map.spare=map.rows=null;
+    return;
+  }
   map.busy=true;
   const roofs=B.map(b=>b.top),data=map.spare||new Uint16Array(map.data.length);
   // The spare is one update behind. After a footprint rebuild it needs the
