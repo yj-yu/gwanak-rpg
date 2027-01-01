@@ -15,8 +15,7 @@
   const col = x => Math.max(0, Math.min(binCols-1, Math.floor((x-bounds[0])/binSize)));
   const row = z => Math.max(0, Math.min(binRows-1, Math.floor((z-bounds[1])/binSize)));
 
-  // Each tag either introduces three vertices, or reuses a reversed edge of
-  // one of the preceding triangles. The slot retains the exact winding/order.
+  // Reversed edges reference recent triangles, preserving winding.
   function readFaces(bytes, cursor, length, vertexCount) {
     const out=new Uint32Array(length);
     const tags=cursor.offset;
@@ -214,8 +213,7 @@
     try {
       await img.decode();
     } catch (error) {
-      // Recover a single transient response while the elevation grid loads.
-      // Missing files and invalid image data keep the normal fallback.
+      // Retry a transient response once. Retain the fallback on failure.
       const timing=window.performance?.getEntriesByName?.(img.src,"resource")?.at(-1);
       if (![502,503,504].includes(timing?.responseStatus)) throw error;
       await new Promise(resolve=>setTimeout(resolve,180));
@@ -250,7 +248,7 @@
 
   async function inflateTerrain(response) {
     if (!response.ok) throw Error("Mountain terrain HTTP "+response.status);
-    // 응답을 통째로 복사하기 전에 gzip인지 확인한다. 앞 두 바이트가 다른 조각에 올 수도 있다.
+    // The gzip signature may span chunks. Check it before copying the body.
     const body=response.body;
     if (window.DecompressionStream && body?.getReader && typeof TransformStream==="function") {
       const reader=body.getReader(),prefix=[];
@@ -310,18 +308,17 @@
     adjusted.add(data);
   }
 
-  /* ───────── 숲과 바위의 분포(terrain/gwanak-ecology.webp) ─────────
-     R 바위와 맨땅(여름 NDVI), G 하늘 트임(실측 표고), B 늘푸른나무(잎 나기 전 3월 NDVI). tools/build_mountain_ecology.py 참조.
-     바깥 산, 캠퍼스 지면(forest.js), 원경 고리, 숲 덩어리(mountain-horizon.js)가 같은 함수와 uniform 을 써서 색이 이어진다.
-     ?ecology=0 이면 자료를 받지 않고 평균값으로 그린다. */
+  /* Shared mountain ecology (tools/build_mountain_ecology.py). Rock, sky
+     and evergreens come from summer NDVI, elevation and March NDVI.
+     ?ecology=0 uses means across the campus and horizon. */
   const ecoData=new T.DataTexture(new Uint8Array([20,184,70,255]),1,1,T.RGBAFormat);ecoData.needsUpdate=true;
   const grey=new T.DataTexture(new Uint8Array([54,54,54,255]),1,1,T.RGBAFormat);grey.needsUpdate=true;
   const ecology={ready:false,season:"",
     uniforms:{gwEco:{value:ecoData},gwEcoCrown:{value:grey},gwEcoDuff:{value:grey},gwEcoMap:{value:new T.Vector4(0,0,0,0)},
-      // x 자료 무게, y 꽃과 단풍의 문턱(1 = 없음), z 눈, w 잎 떨어짐
+    // Strength, colour threshold, snow, leaf fall.
       gwEcoS:{value:new T.Vector4(0,1,0,0)},
       gwEcoA:{value:new T.Vector3()},gwEcoB:{value:new T.Vector3()},gwEcoC:{value:new T.Vector3()},gwEcoP:{value:new T.Vector3()}},
-    // 선형 반사율 [참나무류, 밝은 잎, 산벚과 단풍, 소나무, 문턱, 눈, 낙엽]. 봄 비율은 4월 26일 Sentinel-2 의 활엽/침엽 화소에서 읽었다.
+    // Linear seasonal reflectance from April Sentinel-2.
     palette:{
       spring:[[.120,.182,.050],[.190,.236,.074],[.34,.325,.27],[.036,.066,.034],.80,0,0],
       summer:[[.066,.118,.038],[.100,.150,.050],[.135,.165,.062],[.034,.062,.032],.78,0,0],
@@ -432,20 +429,30 @@ vec3 ecFloor(vec2 p,vec3 eco){
     },undefined,()=>console.warn("Missing mountain ecology map"));
   }
 
+  // The same class grid supplies landCover(). Only the upload needs RGBA.
+  function coverPixels({data,width,height}) {
+    const out=new Uint8Array(width*height*4);
+    for(let j=height-1,i=0;j>=0;j--)for(let x=0,k=j*width*4;x<width;x++,k+=4) {
+      const cls=data[i++];
+      out[k]=cls===10?255:0;
+      out[k+1]=cls===60?255:0;
+      out[k+2]=cls===50?255:0;
+      out[k+3]=255;
+    }
+    return out;
+  }
+  function coverTexture(grid){
+    const t=new T.DataTexture(null,grid.width,grid.height,T.RGBAFormat);
+    if(window.__lean&&window.MemDiet?.pixelSource)
+      window.MemDiet.pixelSource(t.image,()=>coverPixels(grid));
+    else t.image.data=coverPixels(grid);
+    return t;
+  }
   function surfaceMaterial(G) {
     const material=new T.MeshLambertMaterial({color:0x65775a});
     if (!cover) return material;
     // Filter masks separately. Never interpolate class IDs.
-    const {width,height}=cover;
-    const classesRGB=new Uint8Array(width*height*4);
-    for(let j=0;j<height;j++) for(let i=0;i<width;i++) {
-      const cls=cover.data[j*width+i], k=((height-1-j)*width+i)*4;
-      classesRGB[k]=cls===10?255:0;
-      classesRGB[k+1]=cls===60?255:0;
-      classesRGB[k+2]=cls===50?255:0;
-      classesRGB[k+3]=255;
-    }
-    const coverage=new T.DataTexture(classesRGB,width,height,T.RGBAFormat);
+    const coverage=coverTexture(cover);
     coverage.magFilter=T.LinearFilter;
     coverage.minFilter=T.LinearMipmapLinearFilter; coverage.generateMipmaps=true; coverage.needsUpdate=true;
     const loader=new T.TextureLoader();

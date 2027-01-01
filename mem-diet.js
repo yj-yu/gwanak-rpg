@@ -266,9 +266,9 @@ function letGo(r,t,tex,a){
   const gap=!rest&&area>65536?60:TIGHT&&rest?2:10;
   if(!rest&&area>262144||beat-pixAt<gap||TIGHT&&V.picture){r.done=false;return;}
   const canvas=d instanceof HTMLCanvasElement;
-  if(canvas&&kept.has(d))return;
+  if(kept.has(d))return;
   const ver=t.version,device=resident,pixels=d.data,width=d.width,height=d.height;
-  const current=()=>device===resident&&!filling&&!gl.isContextLost()&&t.version===ver&&(!canvas||!kept.has(d))&&
+  const current=()=>device===resident&&!filling&&!gl.isContextLost()&&t.version===ver&&!kept.has(d)&&
     t.source.data===d&&pixels===d.data&&d.width===width&&d.height===height&&R.properties.get(t).__webglTexture===tex;
   // Skip immutable source types that drop1 would have to keep anyway.
   if(pixels?.buffer){
@@ -999,6 +999,17 @@ API.unadopt=g=>{
 /* ───────── 임시 배열 비우기 ───────── */
 const spy=QS.has("dietlog")?new Proxy(Array.prototype,{get(t,k,r){if(typeof k==="string"&&k!=="constructor"){const w="read-after-scrap "+(/^\d+$/.test(k)?"[n]":k)+" "+caller();ST.woke[w]=(ST.woke[w]||0)+1;}return Reflect.get(t,k,r);}}):null;
 const heap=[],kept=new WeakSet();API.keep=(...a)=>{for(const x of a)kept.add(x);return a[0];};
+// A cheap deterministic source already backs this upload. Reuse one
+// array for repeated reads. Replacing it retires the generator.
+API.pixelSource=(image,build)=>{
+  kept.add(image);
+  let ref=image.data&&new WeakRef(image.data);
+  Object.defineProperty(image,"data",{...layers,get(){
+    let a=ref?.deref();
+    if(!a){a=build();ref=new WeakRef(a);}
+    return a;
+  }});
+};
 const again=new WeakSet(),add=a=>{if(spy&&Array.isArray(a)&&again.has(a)){const w="repack-after-scrap "+caller();ST.woke[w]=(ST.woke[w]||0)+1;}if(Array.isArray(a)&&a.length>400)heap.push({r:new WeakRef(a),n:a.length,at:now(),w:QS.has("dietlog")?caller():""});};
 API.scrap=(...a)=>{for(const x of a){if(Array.isArray(x))add(x);else if(x&&typeof x==="object")for(const k in x)if(Array.isArray(x[k])&&typeof x[k][0]==="number"||spy&&Array.isArray(x[k])&&again.has(x[k]))add(x[k]);}};
 if(on("scrap")){

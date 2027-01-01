@@ -12,6 +12,7 @@ function fixture(){
   return new Function(`
     const reg=new FinalizationRegistry(run=>run());
     const drops=[],lazies=new Set(),pics=new Set(),recs=[],all=new Set(),slim=new WeakMap(),window={};
+    const kept=new WeakSet();
     const backT=new WeakMap(),ST={data:0,image:0,wake:0},gl={isContextLost:()=>false};
     const hold=(m,token)=>()=>drops.push(token),note=()=>{};
     const blobs=new Map(),reads=[],writes=[],req=v=>Promise.resolve(v),TIGHT=true;
@@ -45,7 +46,7 @@ function fixture(){
         await Promise.resolve();return r.wait;
       };
     }
-    return {write,writes,ST,V,blobs,reads,lazies,drops,drop,restore(){filling=true;return refill({dispatchEvent(){}});}};
+    return {write,writes,ST,V,blobs,reads,lazies,drops,drop,kept,restore(){filling=true;return refill({dispatchEvent(){}});}};
   `)();
 }
 const image=n=>new Uint8Array(32768).fill(n);
@@ -87,6 +88,15 @@ async function collect(){
   assert.deepEqual(h.drops,["unused"]);
 }
 (async()=>{
+  {
+    const h=fixture(),o={data:image(15)},first=o.data;
+    const done=h.write(o);
+    h.kept.add(o);
+    await done();
+    assert.equal(h.lazies.size,0,"source claimed while the backup was pending");
+    assert.equal(o.data,first);
+    assert.equal(h.ST.data,0);
+  }
   for(const lose of [false,true]){
     const h=fixture(),o={data:image(25)};
     assert.equal(await h.write(o)(lose),false);
