@@ -285,6 +285,23 @@ function mkLook(look){const g=new THREE.Group();const T=THREE;
   else{const c=look==="orb"?"#9ad7ff":"#fff1a8";const o=new T.Mesh(new T.SphereGeometry(0.35,12,10),mat(c,0.9));o.position.y=1.6;g.add(o);
     const halo=new T.Mesh(new T.SphereGeometry(0.9,12,10),mat(c,0.18));halo.position.y=1.6;g.add(halo);}
   return g;}
+function dropApp({m,a}){
+  AP.delete(a.id);
+  m.removeFromParent();
+  // Each body and label is private. Cloned eyes and Sprite geometry are shared.
+  const pair=eyePairs.get(a.look==="cat"||a.look==="dog");
+  for(const c of m.children){
+    if(c.isSprite){
+      window.Labels?.unregister?.("npc",c);
+      c.material.map?.dispose();
+      c.material.dispose();
+    }else if(c.isMesh&&c.geometry!==pair?.geometry){
+      c.geometry.dispose();
+      c.material.dispose();
+    }
+  }
+  m.clear();
+}
 /* scan=false인 프레임은 이미 나온 것만 움직인다(나타날지 판정은 0.25초마다, 성능) */
 function apStep(now,scan){for(const a of L.apparitions){const seenK=a.once==="ever"?a.id:a.id+"@"+G.dayIdx();
     let o=AP.get(a.id);if(!scan&&!o)continue;const want=scan?(!S.seen[seenK]&&cond(a.when,a.id)):true;
@@ -294,11 +311,11 @@ function apStep(now,scan){for(const a of L.apparitions){const seenK=a.once==="ev
       if(pl.paving)window.Pungsan.onPaving([x,z],h=>{m.userData.y0=m.position.y=h;});
       if(a.label&&G.makeLabel){const t=G.makeLabel(a.label);t.scale.multiplyScalar(0.35);t.position.y=a.look==="cat"||a.look==="dog"?1.6:3.2;m.add(t);window.Labels&&Labels.register("npc",t);}
       G.scene.add(m);o={m,a,x,z};AP.set(a.id,o);}
-    else if(!want&&o){G.scene.remove(o.m);AP.delete(a.id);continue;}
+    else if(!want&&o){dropApp(o);continue;}
     if(!o)continue;const m=o.m;m.position.y=m.userData.y0+(a.look==="cat"||a.look==="dog"?0:0.25+Math.sin(now/500+o.x)*0.25);
     m.rotation.y+=a.look==="ghost"?0.01:0.02;
     for(const ch of m.children)if(ch.material&&ch.material.transparent&&!ch.isSprite)ch.material.opacity=Math.max(0.12,(ch.userData.o0=ch.userData.o0||ch.material.opacity)*(0.75+Math.sin(now/300+o.z)*0.25));
-    const p=P();if(!p.inside&&!p.riding&&Math.hypot(p.x-o.x,p.z-o.z)<4.5){S.seen[seenK]=Date.now();save();rankCheck();G.scene.remove(m);AP.delete(a.id);
+    const p=P();if(!p.inside&&!p.riding&&Math.hypot(p.x-o.x,p.z-o.z)<4.5){S.seen[seenK]=Date.now();save();rankCheck();dropApp(o);
       show(q=>{const got=fx(a.fx,"미스터리");if(q)return;card(`${a.title||a.label||"???"}`,"밤의 미스터리",`<p>${E(a.txt)}</p>`+fxLine(got));});}}}
 
 /* ───────── 이스터에그 ───────── */
@@ -516,5 +533,5 @@ window.Legends={load:kick,get S(){return S;},rank,L,packs,add,open,close,render,
   fire(id){const l=LG(id);if(!l)return false;if(S.step[id]==null)begin(l);const sp=curStep(l);if(!sp)return false;runStep(l,sp);return true;},
   egg(id){const g=L.eggs.find(x=>x.id===id);if(g&&!S.eggs[id])egg(g);},
   __fast(){initT=-1e9;lastBegin=-1e9;},get loaded(){return loaded;},get AP(){return AP;},syncQuest,
-  reset(){S=S0();save();for(const o of AP.values())G&&G.scene.remove(o.m);AP.clear();syncQuest();}};
+  reset(){S=S0();save();for(const o of AP.values())dropApp(o);syncQuest();}};
 })();
