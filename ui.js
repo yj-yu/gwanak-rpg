@@ -80,12 +80,22 @@ function setup(g){
     else if(k==="t"&&!mapOpen&&!setOpen&&g.showTT){if($("card").hidden)g.showTT();}});
 
   /* ── 다음 수업 ── */
-  function nextClass(){const P=g.P;if(!P.classes)return null;const now=(g.t%1440)/60;let best=null;for(const c of P.classes){if(c.st!=="todo")continue;if(!best||c.h<best.h)best=c;}return best;}
-  setInterval(()=>{const c=nextClass();const P=g.P;
-    if(!c){nx.hidden=true;return;}const now=(g.t%1440);const start=c.h*60,mins=Math.round(start-now);
-    let dist="";if(c.b&&c.b.c){const d=Math.hypot(c.b.c[0]-P.x,c.b.c[1]-P.z);dist=`, ${d<1000?Math.round(d/10)*10+"m":(d/1000).toFixed(1)+"km"}`;}
-    nx.hidden=false;nx.classList.toggle("late",mins<10);
-    nx.innerHTML=`<span><b>다음 수업 ${fmt(start)}</b> ${esc(c.name)}<br><span style="color:var(--muted)">${esc(c.room||c.b.label)}${dist}</span></span><span class="eta">${mins>0?mins+"분 후":"지금"}</span>`;},700);
+  function nextClass(){const P=g.P;if(!P.classes)return null;let best=null;for(const c of P.classes){if(c.st!=="todo")continue;if(!best||c.h<best.h)best=c;}return best;}
+  let lastNotice="";
+  setInterval(()=>{
+    const c=nextClass(),P=g.P;
+    if(!c){if(!nx.hidden)nx.hidden=true;return;}
+    const start=c.h*60,mins=Math.round(start-g.t%1440);
+    let dist="";
+    if(c.b?.c){
+      const d=Math.hypot(c.b.c[0]-P.x,c.b.c[1]-P.z);
+      dist=`, ${d<1000?Math.round(d/10)*10+"m":(d/1000).toFixed(1)+"km"}`;
+    }
+    if(nx.hidden)nx.hidden=false;
+    const html=`<span><b>다음 수업 ${fmt(start)}</b> ${esc(c.name)}<br><span style="color:var(--muted)">${esc(c.room||c.b?.label||"")}${dist}</span></span><span class="eta">${mins>0?mins+"분 후":"지금"}</span>`;
+    if(html===lastNotice)return;
+    lastNotice=html;nx.classList.toggle("late",mins<10);nx.innerHTML=html;
+  },700);
 
   /* ── 큰 지도 ── */
   let mapOpen=false,view=null,sel=null,previewLine=null,mapEl=null,mc=null,redraw=0;
