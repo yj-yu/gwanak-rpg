@@ -69,6 +69,7 @@ ok('게서 시작, 풍경 이미지',g1>5000,g1);
 const blank=await p.evaluate(async()=>{const im=document.getElementById('tg-img');await im.decode().catch(()=>{});const c=document.createElement('canvas');c.width=64;c.height=40;const g=c.getContext('2d');g.drawImage(im,0,0,64,40);const d=g.getImageData(0,0,64,40).data;let mn=255,mx=0;for(let i=0;i<d.length;i+=4){const v=(d[i]+d[i+1]+d[i+2])/3;mn=Math.min(mn,v);mx=Math.max(mx,v);}return mx-mn;});
 ok('풍경이 빈 화면이 아님',blank>30,'밝기 폭 '+blank);
 await p.screenshot({path:OUT+'/tour-geo.png'});
+const firstMap=await p.locator('#tg-map').elementHandle();
 for(let i=0;i<5;i++){
   // 정답 근처를 누르는 대신 지도 가운데를 눌러 본다 (첫 문제는 정답 좌표로)
   if(i===0)await p.evaluate(()=>{const R=Tour.GEO.rounds[0];Tour.GEO.pick(R.c[0]+5,R.c[1]);});
@@ -77,8 +78,12 @@ for(let i=0;i<5;i++){
   if(i===0){ok('정답 근처면 5,000점',await p.evaluate(()=>Tour.GEO.res[0]===5000),await p.evaluate(()=>Tour.GEO.res[0]));await p.screenshot({path:OUT+'/tour-geo-reveal.png'});}
   await p.click('#tg-go');await p.waitForTimeout(500);}
 ok('게서 결과, 공유 문구',await p.evaluate(()=>{const s=document.querySelector('.tg-share');return s&&/관악 게서/.test(s.textContent)&&/[🎯🟩🟨🟧🟥]/u.test(s.textContent);}),await p.evaluate(()=>{const s=document.querySelector('.tg-share');return s&&s.textContent;}));
+ok('완료한 문제의 지도와 입력 해제',await firstMap.evaluate(c=>!c.isConnected&&!c.width&&!c.height&&!c.onpointermove));
+await firstMap.dispose();
+ok('게서 결과에서 지도 참조 해제',await p.evaluate(()=>!Tour.GEO.draw&&!Tour.GEO.pick));
 await p.screenshot({path:OUT+'/tour-geo-end.png'});
 await p.click('#tg-x2');await p.waitForTimeout(150);
+ok('게서 종료 후 결과 화면 비우기',await p.evaluate(()=>!document.getElementById('tour-geo').childElementCount));
 ok('게서 기록 저장',await p.evaluate(()=>Object.keys(Tour.S.geo.best).length===1));
 // 사진 모드 + 미션 (자하연 물가)
 // The photo mission checks both distance and framing. Aim from the shore
@@ -201,6 +206,8 @@ await mp.evaluate(()=>{Tour.close();Tour.geo(false);});
 await mp.waitForFunction(()=>document.getElementById('tg-img')?.src?.length>5000);
 ok('휴대폰: 게서 화면 맞춤',await mp.evaluate(()=>{const e=document.querySelector('.tg-box');return e&&e.getBoundingClientRect().right<=innerWidth+1&&document.getElementById('tg-map').getBoundingClientRect().height>150;}));
 await mp.screenshot({path:OUT+'/tour-mobile-geo.png'});
+await mp.locator('#tg-x').tap();
+ok('휴대폰에서 중단한 지도와 사진 해제',await mp.evaluate(()=>!Tour.GEO.on&&!Tour.GEO.draw&&!Tour.GEO.pick&&!document.getElementById('tg-map')&&!document.getElementById('tg-img')));
 ok('오류 없음',errs.length===0,errs.slice(0,6).join(' | '));
 }catch(e){ok('테스트 실행',false,e.stack);}finally{if(b)await b.close();
 for(const r of results)console.log(r.join('  '));console.log(`${results.filter(r=>r[0]==='PASS').length}/${results.length} 통과`);if(results.some(r=>r[0]==='FAIL'))process.exitCode=1;}})();

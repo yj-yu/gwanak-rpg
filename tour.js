@@ -366,6 +366,9 @@ function captureNext(cb){const W=240,H=150,R=RND();if(!R)return cb(null);if(!S.l
   setTimeout(()=>{if(!done)requestAnimationFrame(()=>{if(!done)requestAnimationFrame(release);});},1500);}
 const jpg=(cv,q)=>{try{return cv.toDataURL("image/jpeg",q||0.72);}catch(e){return null;}};
 
+// Only use for a private snapshot whose last reader is the JPEG encoder.
+function finishShot(cv,q){try{return jpg(cv,q);}finally{cv.width=cv.height=0;}}
+
 /* ───────── 스탬프 ───────── */
 function stampNow(id,silent){const L=lmById(id);if(!L||S.stamps[id])return false;const p=P();
   const stamp=S.stamps[id]={day:G.dayIdx(),t:Math.floor(G.t%1440),date:today(),img:null,season:seasonNow()};save();
@@ -655,9 +658,15 @@ function geo(daily){if(GEO.on)return;close();if(PH.on)photo(false);const plan=ge
   Object.assign(GEO,{on:true,rounds:plan,i:0,score:0,daily:!!daily,res:[]});let el=$("tour-geo");
   if(!el){el=document.createElement("div");el.id="tour-geo";document.body.appendChild(el);}
   el.hidden=false;document.body.classList.add("tour-geo-on");geoRound();}
-function geoClose(){GEO.on=false;const el=$("tour-geo");if(el)el.hidden=true;document.body.classList.remove("tour-geo-on");}
-function geoShot(){const R=GEO.rounds[GEO.i],v=R.vp;const cv=renderView({pos:[v.x,v.y,v.z],yaw:v.yaw+GEO.yawOff,pitch:v.pitch,fov:72,w:880,h:520,clean:true,day:true});return cv?jpg(cv,0.8):"";}
-function geoRound(){const el=$("tour-geo"),R=GEO.rounds[GEO.i];GEO.guess=null;GEO.yawOff=0;GEO.turns=0;
+function dropGeoMap(){
+  GEO.draw=GEO.pick=null;
+  const cv=$("tg-map");if(!cv)return;
+  cv.onpointerdown=cv.onpointermove=cv.onpointerup=cv.onwheel=null;
+  cv.width=cv.height=0;
+}
+function geoClose(){GEO.on=false;dropGeoMap();const el=$("tour-geo");if(el){el.hidden=true;el.replaceChildren();}document.body.classList.remove("tour-geo-on");}
+function geoShot(){const R=GEO.rounds[GEO.i],v=R.vp;const cv=renderView({pos:[v.x,v.y,v.z],yaw:v.yaw+GEO.yawOff,pitch:v.pitch,fov:72,w:880,h:520,clean:true,day:true});return cv?finishShot(cv,0.8):"";}
+function geoRound(){dropGeoMap();const el=$("tour-geo"),R=GEO.rounds[GEO.i];GEO.guess=null;GEO.yawOff=0;GEO.turns=0;
   el.innerHTML=`<div class="tg-box panel"><div class="tg-head"><b>🧭 관악 게서${GEO.daily?", 오늘의 문제":""}</b><span>${GEO.i+1} / ${GEO.rounds.length}, ${GEO.score.toLocaleString()}점</span><button type="button" id="tg-x" aria-label="그만하기">✕</button></div>
    <div class="tg-main"><div class="tg-shot"><img id="tg-img" alt="어딘가에서 본 캠퍼스 풍경"><div class="tg-turn"><button type="button" id="tg-l" aria-label="왼쪽으로 둘러보기">◀</button><span id="tg-tn">둘러보기 3번</span><button type="button" id="tg-r" aria-label="오른쪽으로 둘러보기">▶</button></div></div>
    <div class="tg-mapw"><canvas id="tg-map" width="440" height="520" aria-label="관악캠퍼스 지도. 눌러서 위치를 고르세요"></canvas><div class="tg-mz"><button type="button" id="tg-zi" aria-label="지도 확대">＋</button><button type="button" id="tg-zo" aria-label="지도 축소">－</button></div></div></div>
@@ -699,7 +708,7 @@ function geoReveal(){if(!GEO.guess)return;const R=GEO.rounds[GEO.i];const d=Math
   const go=$("tg-go");go.disabled=false;go.textContent=GEO.i<GEO.rounds.length-1?"다음 문제":"결과 보기";go.onclick=()=>{GEO.i++;if(GEO.i<GEO.rounds.length)geoRound();else geoEnd();};
   // 실제 그곳으로 걸어 갈 수 있게
   if(!$("tg-walk")){const w=document.createElement("button");w.type="button";w.id="tg-walk";w.textContent="그곳으로 걸어가기";w.onclick=()=>{geoClose();walkHere(R);G.toast(`${R.name}(으)로 걸어가요`);};go.before(w);}}
-function geoEnd(){const el=$("tour-geo");const tot=GEO.score,max=GEO.rounds.length*5000;const d=today();
+function geoEnd(){dropGeoMap();const el=$("tour-geo");const tot=GEO.score,max=GEO.rounds.length*5000;const d=today();
   S.geo.plays=(S.geo.plays||0)+1;dprog("geo",1);if(tot>=15000)dprog("geo15",1);tp(Math.round(tot/500),"게서");
   let first=false;if(GEO.daily){if(!S.geo.best[d]||tot>S.geo.best[d].s){first=!S.geo.best[d];S.geo.best[d]={s:tot,e:GEO.res.map(geoEmo).join("")};}}
   S.geo.top=Math.max(S.geo.top||0,tot);save();if(tot>=20000)G.badge("geo20k","관악 게서 고수");
