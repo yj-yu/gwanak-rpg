@@ -302,14 +302,14 @@ function scootBtn(sc,st){
   else{ico="🅿️";lab=L("빌릴 곳 찾기","Find a rental spot");}  // 옆에 아무것도 없을 때
   if(sc.dataset.lab===lab&&sc.dataset.ico===ico)return;
   sc.dataset.lab=lab;sc.dataset.ico=ico;
-  sc.firstChild.textContent=ico;
+  if(window.UIRefine?.rail)UIRefine.rail(sc);else sc.firstChild.textContent=ico;
   const tip=sc.querySelector(".tip");if(tip)tip.textContent=lab+", B";
   sc.setAttribute("aria-label",lab+", 단축키 B");
 }
 function moveTick(){const st=T(()=>Move.state(),null);const sc=$("hx-scoot");if(sc&&st){sc.classList.toggle("on",!!st.ride);T(()=>scootBtn(sc,st));}
   const tx=$("hx-taxi");if(tx)tx.classList.toggle("on",T(()=>Taxi.state().st!=="idle",false));
   const vh=$("hx-vh");if(vh)vh.classList.toggle("on",T(()=>Vehicles.driving(),false));
-  const au=$("hx-auto");if(au){const on=!!($("qn-auto")&&!$("qn-auto").hidden);if(au.classList.contains("on")!==on){au.classList.toggle("on",on);au.firstChild.textContent=on?"■":"▶";}}}
+  const au=$("hx-auto");if(au){const on=!!($("qn-auto")&&!$("qn-auto").hidden);if(au.classList.contains("on")!==on){au.classList.toggle("on",on);if(window.UIRefine?.rail)UIRefine.rail(au);else au.firstChild.textContent=on?"■":"▶";}}}
 
 /* ───────── 건의함 💡: 늘 보이는 떠 있는 버튼(suggest.js의 #sugBtn, Suggest.open을 누른다). 자리는 --hud-suggest-right/bottom ───────── */
 function buildSug(){if($("hx-sug"))return true;if(!window.Suggest&&!$("sugBtn"))return false;

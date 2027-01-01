@@ -231,7 +231,7 @@ function rideBtn(){const mv=$("hx-move");if(!mv||!$("hx-scoot"))return;let r=$("
     for(const id of RIDES){const b=$(id);if(b)b.addEventListener("click",()=>setTimeout(()=>rideOpen(false),0));}
     document.addEventListener("pointerdown",e=>{if(!B().classList.contains("ph-ride-open"))return;const t=e.target;if(t&&t.closest&&t.closest("#ph-ride,#hx-scoot,#hx-taxi,#hx-vh"))return;rideOpen(false);},true);}
   // 타는 중이면 그 아이콘과 표시
-  const act=RIDES.map($).find(b=>b&&b.classList.contains("on"));const ic=act?(act.firstChild&&act.firstChild.textContent||"🚘"):"🚘";const ri=r.querySelector(".ri");if(ri&&ri.textContent!==ic)ri.textContent=ic;r.classList.toggle("on",!!act);}
+  const act=RIDES.map($).find(b=>b&&b.classList.contains("on"));const ic=act?.dataset.ico||act?.firstChild?.textContent||"🚘";const ri=r.querySelector(".ri");if(ri&&ri.textContent!==ic)ri.textContent=ic;r.classList.toggle("on",!!act);}
 
 /* ───────── 창이 열려 있나(시트) ───────── */
 const SHEETS="#card,.ui-ov,#gm-menu,.gm-ov,.cl-ov,#net-lobby,#wl-dex,#em-wheel,#hx-wheel,#side,#who";

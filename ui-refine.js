@@ -25,6 +25,8 @@ const P={
   note:'<path d="M6 3.5h11a1.5 1.5 0 0 1 1.5 1.5v14.5a1 1 0 0 1-1 1H6z"/><path d="M6 3.5v17M9.5 8h6M9.5 11.5h6"/>',
   more:'<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
   help:'<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4"/><circle cx="12" cy="16.8" r=".6"/>',
+  bike:'<circle cx="5.5" cy="16" r="3.6"/><circle cx="18.5" cy="16" r="3.6"/><path d="M18.5 16 15 5h-3M16.5 9H9l-3.5 7H12l4.5-7M12 16 8 7H6"/>',
+  park:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3"/>',
   scoot:'<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8.2 18h7.6M15 5h2.5l1 1M16.5 5l1.5 13"/>',
   taxi:'<path d="M4.5 16.5v-3.5l1.8-4.5h11.4l1.8 4.5v3.5z"/><path d="M4.5 13h15"/><path d="M10 8.5l.6-2.5h2.8l.6 2.5"/><path d="M6.5 16.5v2M17.5 16.5v2"/>',
   car:'<path d="M3.5 15.5V13l2.2-5h12.6l2.2 5v2.5z"/><circle cx="7.5" cy="15.5" r="1.8"/><circle cx="16.5" cy="15.5" r="1.8"/><path d="M6 13h12"/>',
@@ -44,7 +46,7 @@ const P={
 };
 const svg=k=>`<svg class="rf-i" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k]}</svg>`;
 const BAR={"hx-menu":"menu","hx-map":"map","hx-quest":"quest","hx-bag":"bag","hx-rank":"rank","hx-today":"today","hx-side":"note","hx-more-btn":"more","hx-help-btn":"help"};
-const RAIL={"hx-scoot":"scoot","hx-taxi":"taxi","hx-vh":"car","hx-wheelb":"wheel"};
+const RAIL={"hx-auto":"play","hx-scoot":"scoot","hx-taxi":"taxi","hx-vh":"car","hx-wheelb":"wheel"};
 
 const CSS=`
 /* 4차: 알림은 가장 새 것 두 개만(휴대폰은 하나) */
@@ -114,7 +116,7 @@ html body .hx-r .rf-i{width:22px;height:22px}
 html body .hx-r kbd{opacity:0;transition:opacity .15s}
 html body #hx-move:hover .hx-r kbd{opacity:1}
 /* 건의함: 다른 단추와 같은 크기, 말풍선은 띄우지 않는다(이름표는 올리면) */
-html body #hx-sug .hx-r{width:46px!important;height:46px!important;background:var(--rf-bg)!important;border:1px solid #f0b33a99!important;color:var(--amber)!important;box-shadow:0 4px 14px #0005!important;font-size:0!important}
+html body #hx-sug .hx-r{width:46px!important;height:46px!important;background:var(--rf-bg)!important;border:1px solid #f0b33a99!important;color:var(--amber)!important;box-shadow:0 4px 14px #0005!important}
 html body #hx-sug .hx-bub{display:none!important}
 
 /* 미니맵 머리: 시계와 알림만. 게임 속도는 더보기, [ ] 0 키 */
@@ -189,12 +191,17 @@ function style(){let s=$("rf-css");if(!s){s=document.createElement("style");s.id
   // 다른 모듈이 나중에 붙인 <style>보다 뒤에 오도록 맨 끝으로 옮긴다
   if(document.head.lastElementChild!==s)document.head.appendChild(s);}
 
+function rail(b){
+  let k=RAIL[b.id];
+  if(b.id==="hx-auto"&&b.classList.contains("on"))k="stop";
+  if(b.id==="hx-scoot"&&b.dataset.ico)k=b.dataset.ico==="🅿️"?"park":b.dataset.ico==="🛴"?"scoot":"bike";
+  if(b.dataset.rf===k)return;
+  b.dataset.rf=k;b.firstChild?.remove();b.insertAdjacentHTML("afterbegin",svg(k));
+}
 function icons(){
   for(const id in BAR){const b=$(id),i=b&&b.querySelector(".i");if(i&&!i.querySelector(".rf-i"))i.innerHTML=svg(BAR[id]);}
-  for(const id in RAIL){const b=$(id);if(b&&b.firstChild&&b.firstChild.nodeType===3){b.firstChild.remove();b.insertAdjacentHTML("afterbegin",svg(RAIL[id]));}}
-  // 자동 이동 단추는 ui-polish가 ▶/■ 글자를 바꾸므로 글자 노드 대신 아이콘을 겹쳐 둔다
-  const au=$("hx-auto");if(au){const on=au.classList.contains("on");const want=on?"stop":"play";if(au.dataset.rf!==want){au.dataset.rf=want;const t=au.firstChild;if(t&&t.nodeType===3)t.textContent="";const old=au.querySelector(".rf-i");if(old)old.remove();au.insertAdjacentHTML("afterbegin",svg(want));}}
-  const sg=document.querySelector("#hx-sug .hx-r");if(sg&&!sg.querySelector(".rf-i")){const t=sg.firstChild;if(t&&t.nodeType===3)t.remove();sg.insertAdjacentHTML("afterbegin",svg("bulb"));sg.style.fontSize="0";const tip=sg.querySelector(".tip");if(tip)tip.style.fontSize="12px";}
+  for(const id in RAIL){const b=$(id);if(b)rail(b);}
+  const sg=document.querySelector("#hx-sug .hx-r");if(sg&&!sg.querySelector(".rf-i")){const t=sg.firstChild;if(t&&t.nodeType===3)t.remove();sg.insertAdjacentHTML("afterbegin",svg("bulb"));}
   const bell=document.querySelector("#pn-mini .nt-bell");if(bell&&!bell.querySelector(".rf-i"))bell.insertAdjacentHTML("afterbegin",svg("bell"));
 }
 
@@ -243,5 +250,5 @@ function moreWatch(){const m=$("hx-more");if(!m||m.dataset.rfw)return;m.dataset.
 function tick(){style();icons();watch();moreWatch();}
 function boot(){tick();new MutationObserver(moreWatch).observe(document.body,{childList:true});let n=0;const iv=setInterval(()=>{tick();if(++n>40)clearInterval(iv);},500);setInterval(tick,4000);}
 if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);else boot();
-window.UIRefine={tick,icons:P};
+window.UIRefine={tick,icons:P,rail,svg};
 })();
