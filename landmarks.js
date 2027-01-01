@@ -12,11 +12,8 @@
 , 아크로폴리스 광장 이름: 서울신문 1997-04-26 기사 / 위치: 행정관, 중앙도서관, 학생회관 사이 OSM steps
    - 예술 작품, 기념탑은 정확히 복제하지 않는다. 크기, 재질, 대략적 형태만 암시. 정문 예술 공원 조형물 셋은 실제 작품과 무관한 추상 조형.
    - 거리뷰, 지도 3D를 본뜨지 않음. 모두 코드로 만든 도형(외부 모델, 힉스필드 사용 0).
-   - 성능: 랜드마크마다 정적 메시 1개(정점색 재질 공유)로 합치고, 나무 수관은 InstancedMesh, 거리별 숨김(멀리 300m+, 소품 110m).
-     물은 공유 셰이더 1개(잔물결, 하늘 반사 흉내, 얼음, 빗방울), 분수, 물보라는 점 셰이더(위치 계산은 GPU).
-   - 계절: document.body.dataset.season(tour.js) → 없으면 게임 날짜. 비: "gwanak:weather" 이벤트를 읽기만 한다.
-   - ?lm=0 이면 아무것도 만들지 않는다(전후 비교용).
-   API(다른 스레드는 읽기만): window.Landmarks = { list() → [{id,name,x,z,desc,src,tour}], get(id), focus(id,{walk}), ready, stats }
+   성능과 API 설명은 project/memory/gwanak-landmarks.md. ?lm=0으로 끈다.
+   계절은 tour.js의 지정값과 게임 날짜 순으로 확인한다.
 */
 (function(){
 "use strict";
@@ -431,22 +428,30 @@ function face(k,w,h,vertical=false){const size=SignLettering.contain(w,h,vertica
   return g.toNonIndexed();}
 
 /* 바닥 깔개 텍스처 (계절별로 필요할 때만 만든다) */
-const TEXC={};
-function noiseDots(g,w,h,n,cols,r0,r1){for(let i=0;i<n;i++){g.fillStyle=cols[i%cols.length];const r=r0+Math.random()*(r1-r0);g.fillRect(Math.random()*w,Math.random()*h,r,r);}}
-function leaves(g,w,h,n){const cs=["#d9772b","#c2471d","#e7b23a","#9a5a23","#b8862b"];for(let i=0;i<n;i++){g.save();g.translate(Math.random()*w,Math.random()*h);g.rotate(Math.random()*6.3);g.fillStyle=cs[i%cs.length];g.beginPath();g.ellipse(0,0,4+Math.random()*3,2+Math.random()*1.5,0,0,6.3);g.fill();g.restore();}}
-function snowOver(g,w,h,a){g.fillStyle=`rgba(246,249,252,${a})`;g.fillRect(0,0,w,h);noiseDots(g,w,h,2200,["#ffffff","#e9eff5","#dfe7ee"],1,3);}
-function tex(kind,season){const key=kind+"|"+season;if(TEXC[key])return TEXC[key];const [c,g]=canvas(512,512);
+const TEXC={},grain={};
+function tex(kind,season){
+  const key=kind+"|"+season;if(TEXC[key])return TEXC[key];
+  const [c,g]=canvas(512,512);
+  // A seed per tile keeps the grain and leaves in place after eviction.
+  let random=Math.random;
+  if(window.__lean){
+    let state=grain[key]??=1+Math.floor(Math.random()*2147483646);
+    random=()=>((state=state*16807%2147483647)/2147483647);
+  }
+  function noiseDots(g,w,h,n,cols,r0,r1){for(let i=0;i<n;i++){g.fillStyle=cols[i%cols.length];const r=r0+random()*(r1-r0);g.fillRect(random()*w,random()*h,r,r);}}
+  function leaves(g,w,h,n){const cs=["#d9772b","#c2471d","#e7b23a","#9a5a23","#b8862b"];for(let i=0;i<n;i++){g.save();g.translate(random()*w,random()*h);g.rotate(random()*6.3);g.fillStyle=cs[i%cs.length];g.beginPath();g.ellipse(0,0,4+random()*3,2+random()*1.5,0,0,6.3);g.fill();g.restore();}}
+  function snowOver(g,w,h,a){g.fillStyle=`rgba(246,249,252,${a})`;g.fillRect(0,0,w,h);noiseDots(g,w,h,2200,["#ffffff","#e9eff5","#dfe7ee"],1,3);}
   if(kind==="lawn"){// 10m 타일, 5m 폭 깎은 줄무늬 두 줄
     const base={spring:["#99a766","#949f60"],summer:["#859656","#809253"],autumn:["#a49660","#9f915d"],winter:["#f3f6f8","#e3e9ee"]}[season]||["#5f9e3c","#4f8b31"];
     g.fillStyle=base[0];g.fillRect(0,0,512,256);g.fillStyle=base[1];g.fillRect(0,256,512,256);
-    if(season!=="winter"){for(let i=0;i<9000;i++){const y=Math.random()*512,dark=y>256;g.fillStyle=`rgba(${dark?20:200},${dark?60:230},${dark?10:120},${0.08+Math.random()*0.1})`;g.fillRect(Math.random()*512,y,1.5,3+Math.random()*4);}
+    if(season!=="winter"){for(let i=0;i<9000;i++){const y=random()*512,dark=y>256;g.fillStyle=`rgba(${dark?20:200},${dark?60:230},${dark?10:120},${0.08+random()*0.1})`;g.fillRect(random()*512,y,1.5,3+random()*4);}
 
       if(season==="autumn")leaves(g,512,512,520);}
     else{noiseDots(g,512,512,900,["#cfd9e2","#bccad6"],1,3);noiseDots(g,512,512,160,["#7d8f62","#6e8256"],1,2);}}
   else if(kind==="granite"||kind==="brick"||kind==="formerpool"){const B=kind==="brick",aged=kind==="formerpool";const cw=B?26:51,ch=aged?27:B?13:51;
     g.fillStyle=B?"#857a70":"#8d877e";g.fillRect(0,0,512,512);
     const pal=B?["#a8705e","#9f7f6c","#b39a86","#9c9790","#aaa59d","#a86a58","#b0aba3"]:aged?["#a49e96","#9e9b95","#b4b1a9","#888b84","#a99989"]:["#c9c3b8","#beb8ac","#d3cdc2","#b8b2a7","#c5bfb3"];
-    for(let y=0,row=0;y<512;y+=ch,row++)for(let x=-((row%2)*(B?13:25)),i=0;x<512;x+=cw,i++){g.fillStyle=pal[Math.floor(Math.random()*pal.length)];g.fillRect(x+1,y+1,cw-2,ch-2);}
+    for(let y=0,row=0;y<512;y+=ch,row++)for(let x=-((row%2)*(B?13:25)),i=0;x<512;x+=cw,i++){g.fillStyle=pal[Math.floor(random()*pal.length)];g.fillRect(x+1,y+1,cw-2,ch-2);}
     if(!B){g.strokeStyle="#9f998e";g.lineWidth=6;g.strokeRect(0,0,512,512);} // 큰 띠
     noiseDots(g,512,512,3000,["rgba(0,0,0,.06)","rgba(255,255,255,.08)"],1,2);
     if(season==="autumn")leaves(g,512,512,140);if(season==="winter")snowOver(g,512,512,0.72);}
@@ -1590,12 +1595,27 @@ let SEA=null,WXk=0,WXrain=document.body.classList.contains("mind-rain");addEvent
 function monthSeason(){try{const m=new Date(2026,2,2+G.dayIdx()).getMonth()+1;return m>=3&&m<=5?"spring":m<=8?"summer":m<=11?"autumn":"winter";}catch(e){return "summer";}}
 const pickC=(v,j)=>Array.isArray(v)?v[Math.floor(j*v.length)%v.length]:v;
 const FLOWER_C={spring:"#ffd84d",summer:"#ff7a9c",autumn:"#f0a830",winter:"#f2f5f8"};
-function applySeason(s){SEA=s;for(const m of OVL)m.map=tex(m.userData.kind,s);
+// Allow one quick reversal. The next normal season check drops the spare set.
+let sparePaving=false;
+function trimPaving(next){
+  for(const key in TEXC){
+    const t=TEXC[key];
+    if(key.endsWith("|"+next)||OVL.some(m=>m.map===t))continue;
+    delete TEXC[key];t.dispose();
+  }
+}
+function applySeason(s){
+  if(window.__lean&&s!==SEA){trimPaving(s);sparePaving=true;}
+  SEA=s;for(const m of OVL)m.map=tex(m.userData.kind,s);
   for(const im of SEASON_IMS){const {sp,list}=im.userData;const pal=TREEDEF[sp].pal[s];list.forEach((t,i)=>{
       CC.set(pickC(pal,t.j));CC.offsetHSL(0,0,(t.j-0.5)*0.08);im.setColorAt(i,WoodlandTrees.tint(CC));});if(im.instanceColor)im.instanceColor.needsUpdate=true;}
   FLOWER.color.set(FLOWER_C[s]||"#ffffff");BERMMAT.color.set({spring:"#7cab4c",summer:"#6f9446",autumn:"#8e984a",winter:"#e9eef2"}[s]||"#6f9446");const frozen=s==="winter";WU.uFrozen.value=frozen?1:0;PU.uOn.value=frozen?0:1;FU.uOn.value=frozen?0:1;JETMAT.visible=SPRAY.visible=!frozen;
   for(const st of LMS)if(st.lily)st.lily.visible=s==="spring"||s==="summer";API.stats.season=s;}
-function checkSeason(){const s=document.body.dataset.season||monthSeason();if(s!==SEA)applySeason(s);}
+function checkSeason(){
+  const s=document.body.dataset.season||monthSeason();
+  if(s!==SEA)applySeason(s);
+  else if(sparePaving){trimPaving(s);sparePaving=false;}
+}
 
 /* ───────── 거리별 숨김 + 애니메이션 루프 ───────── */
 let lodT=0,secT=0,seaT=0,last=performance.now(),tt=0;const camP=new T.Vector3();
