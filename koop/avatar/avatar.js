@@ -505,7 +505,9 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // 플레이어 말고 따로 사는 몸(분신 등). 캐시를 비울 때 이 몸들이 쓰는 지오메트리도 지킨다
   const live = new Set(), inUse = f => (act && f(act)) || [...live].some(f);
   const resA = p => (assetUrl ? assetUrl(p) : p);
-  const fGltf = u => gltfC.get(u) || gltfC.set(u, loader.loadAsync(u).catch(e => { gltfC.delete(u); throw e; })).get(u);
+  // Keep only the rig and clips so the loader can release its GLB buffers.
+  const loadRig = url => loader.loadAsync(url).then(({ scene, animations }) => ({ scene, animations }));
+  const fGltf = u => gltfC.get(u) || gltfC.set(u, loadRig(u).catch(e => { gltfC.delete(u); throw e; })).get(u);
   // 일반 버전 부품: 같은 GLB를 따로 한 벌 받아(브라우저 캐시) 삼각형 목록만 성긴 것으로 바꾼다(scripts/bake-avatar-lite.mjs).
   //   뒤의 다듬기, 소매, 옷 색은 디테일 버전과 같은 길을 지난다. 목록을 못 받으면 디테일 버전을 그대로 쓴다
   let liteP = null;
@@ -519,7 +521,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     const url = parts.get(id).url;
     if (!lite) return fGltf(url);
     const k = url + '#lite', hit = gltfC.get(k); if (hit) return hit;
-    const load = Promise.all([loader.loadAsync(url), liteList()]).then(([g, L]) => {
+    const load = Promise.all([loadRig(url), liteList()]).then(([g, L]) => {
       const cuts = L?.head[id], l = []; onSk(g.scene, o => l.push(o));
       if (cuts?.length === l.length) l.forEach((o, i) => { const [at, n] = cuts[i]; o.geometry.setIndex(new THREE.BufferAttribute(L.index.slice(at, at + n), 1)); });
       return g;
