@@ -780,14 +780,27 @@ API.NONHUMAN=NONHUMAN;
 /* 역할 id → 사람 외형 (새 역할을 붙일 때 여기에 한 줄) */
 const ROLE_LOOK={student:"fresh",staff:"admin",cook:"staff"};
 API.ROLE_LOOK=ROLE_LOOK;
+// Only release models we installed, using the builder's disposer at creation time.
+const playerLooks=new WeakMap();
+API.releasePlayerLook=m=>{
+  if(!m||m.parent)return false;
+  const dispose=playerLooks.get(m);
+  if(!dispose)return false;
+  playerLooks.delete(m);
+  try{dispose(m);}catch(error){console.warn("[ASSETS] player cleanup",error);}
+  return true;
+};
 API.setPlayerLook=function(kind){const G=window.__g;if(!G)return;seed=777;
   if(ROLE_LOOK[kind])kind=ROLE_LOOK[kind];
-  const nh=NONHUMAN[kind],obj=G.P.obj,previousScale=obj.scale.clone();
+  const nh=NONHUMAN[kind],obj=G.P.obj,previousScale=obj.scale.clone(),previous=obj.userData.model;
   obj.scale.setScalar(nh?nh.objScale:1); // 고양이 → 사람 전환 때 거인 방지
   if(!nh)kind=LOOKS[kind]?kind:"fresh";let po=null;if(!nh){try{po=API.playerOpt?API.playerOpt(kind):null;}catch(e){}} // 꾸미기(custom.js)가 고른 차림
   let m;
   try{m=nh?swapNonHuman(obj,kind):swapBody(obj,kind,po);}
   catch(error){obj.scale.copy(previousScale);throw error;}
+  const dispose=nh?nh.dispose:API.disposeCharacter;
+  if(typeof dispose==="function")playerLooks.set(m,dispose);
+  if(previous!==m)API.releasePlayerLook(previous);
   // 플레이어 강조: 발밑 링 + 부드러운 접지 그림자
   if(!G.P.obj.userData.halo){const h=new T.Mesh(new T.RingGeometry(0.5,0.62,24),new T.MeshBasicMaterial({color:0xe9776b,transparent:true,opacity:0.8,side:T.DoubleSide}));h.rotation.x=-Math.PI/2;h.position.y=0.06;G.P.obj.add(h);G.P.obj.userData.halo=h;
     const sc=document.createElement("canvas");sc.width=sc.height=64;const sg=sc.getContext("2d");const gr=sg.createRadialGradient(32,32,2,32,32,30);gr.addColorStop(0,"rgba(8,12,18,0.44)");gr.addColorStop(0.55,"rgba(8,12,18,0.18)");gr.addColorStop(1,"rgba(8,12,18,0)");sg.fillStyle=gr;sg.fillRect(0,0,64,64);

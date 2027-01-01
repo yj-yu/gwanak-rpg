@@ -391,7 +391,7 @@ function applyPossessedBody(target){
     if(previous){
       obj.remove(previous);
       if(previous===active.body)retireBody(previous,A.disposeCharacter);
-      else A.forget?.(previous);
+      else if(!A.releasePlayerLook?.(previous))A.forget?.(previous);
     }
     active.body=model;
   }

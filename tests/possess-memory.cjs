@@ -140,7 +140,9 @@ function shell() {
 }
 for (const rescan of [false, true]) {
   for(let i=0;i<8;i++){
+    const replaced = watchModel(P.obj.userData.model);
     assert.ok(api.possess(host));
+    replaced(1);
     const waiting = shell(), inside = watchModel(P.obj.userData.model);
     if(rescan){sweep();candidates();}
     assert.ok(api.refreshBody(host));
@@ -160,21 +162,29 @@ for (const rescan of [false, true]) {
   }
 }
 // An animal can have a custom owner. Use the disposer belonging to the builder.
-let custom = 0;
+const retired = [];
 const disposeCat = A.NONHUMAN.cat.dispose;
-A.NONHUMAN.cat.dispose = model => { custom++; disposeCat(model); };
+A.NONHUMAN.cat.dispose = model => { retired.push(model); disposeCat(model); };
+const oldHuman = watchModel(P.obj.userData.model);
 A.setPlayerLook("cat");
+oldHuman(1);
+const firstCat = P.obj.userData.model;
+const oldCat = watchModel(firstCat);
 assert.ok(api.possess(host));
+oldCat(1);
 const waiting = shell();
 assert.ok(api.release());
-assert.equal(custom,1);
+assert.equal(retired.length,2);
+assert.equal(retired[0],firstCat);
+assert.equal(retired[1],waiting.body);
 waiting.own(1);waiting.ring(0);shared(0);
 assert.equal(A.stats.player,"cat");
 assert.equal(P.obj.scale.x,0.5);
 assert.equal(api.release(),false);
-assert.equal(custom,1);
+assert.equal(retired.length,2);
 
 // Fallback shapes are shared with other scene actors and have no private disposer.
+const secondCat = P.obj.userData.model;
 const catBuilder = A.NONHUMAN.cat.build;
 A.NONHUMAN.cat.build = () => null;
 const sharedGeo = new T.BoxGeometry(), sharedMat = new T.MeshBasicMaterial();
@@ -185,8 +195,39 @@ const dummy = shell();
 A.NONHUMAN.cat.build = catBuilder;
 assert.ok(api.release());
 assert.equal(dummy.body.parent, null);
-assert.equal(custom,1);
+assert.equal(retired.length,3);
+assert.equal(retired[2],secondCat);
 fallback(0);shared(0);dummy.badge(1);dummy.ring(0);
 step(6);
 assert.equal(scene.children.length,1);
 console.log("Possession bodies: avatar scan timing, refresh, chain, restore, animal and shared resources OK");
+
+// Replacing a normal player model must follow the same lifetime rules.
+const current = P.obj.userData.model, currentOwn = watchModel(current);
+const halo = P.obj.userData.halo, haloOwn = watch(halo.geometry,halo.material);
+A.NONHUMAN.failed = {objScale: 0.75, build() { throw Error("no model"); }};
+assert.throws(() => A.setPlayerLook("failed"), /no model/);
+assert.equal(P.obj.userData.model,current);
+assert.equal(P.obj.scale.x,0.5);
+assert.equal(A.releasePlayerLook(current),false);
+currentOwn(0);
+// Reconfiguring a builder must not change who owns its existing models.
+A.NONHUMAN.cat.dispose = () => assert.fail("wrong disposer");
+A.setPlayerLook("fresh");
+currentOwn(1);
+assert.equal(retired.length,4);
+assert.equal(retired[3],current);
+assert.equal(A.releasePlayerLook(current),false);
+A.NONHUMAN.cat.dispose = disposeCat;
+for(let i=0;i<32;i++){
+  const previous = watchModel(P.obj.userData.model);
+  A.setPlayerLook(i%2 ? "fresh" : "cat");
+  previous(1);
+  assert.equal(P.obj.userData.model.parent,P.obj);
+}
+A.NONHUMAN.borrowed = {objScale:1, size:1, build:G.person};
+A.setPlayerLook("borrowed");
+A.setPlayerLook("fresh");
+fallback(0);shared(0);haloOwn(0);
+assert.equal(halo.parent,P.obj);
+console.log("Player replacement: builder failure, original owner, shared and borrowed resources OK");
