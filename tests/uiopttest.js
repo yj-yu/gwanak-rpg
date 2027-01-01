@@ -15,8 +15,8 @@ for(const [name,vp,mob] of [['desk',{width:1280,height:780},false],['phone',{wid
     UIOpt.set('lbBuilding','off');const s=__g.NAMED.find(b=>b.labelS).labelS;const hid=!__g.camera.layers.test(s.layers);UIOpt.set('lbBuilding','on');const back=__g.camera.layers.test(s.layers);
     return {bar,rank,card,disp,conv,nav,hid,back,labels:Object.fromEntries(Labels.KINDS.map(k=>[k,Labels.count(k)]))};});
   await p.screenshot({path:`${OUT}/uiopt_${name}_bar.png`}).catch(e=>console.log('shot skip',e.message.split('\n')[0]));
-  await p.evaluate(()=>{const s=document.getElementById('uo-disp');s&&s.scrollIntoView({block:'start'});});await p.waitForTimeout(300);
+  await p.locator('#ui-set .uo-nav [data-tab=display]').click({timeout:120000});d.shown=await p.isVisible('#uo-disp');
   await p.screenshot({path:`${OUT}/uiopt_${name}_settings.png`}).catch(e=>console.log('shot skip',e.message.split('\n')[0]));
   d.errs=errs;res[name]=d;console.log(name,JSON.stringify(d));
-  const pass=d.rank&&d.card&&d.disp&&d.conv&&d.nav>=5&&d.hid&&d.back;console.log(name,pass?'PASS':'FAIL');if(!pass)fail++;await ctx.close();}
+  const pass=d.rank&&d.card&&d.disp&&d.conv&&d.nav>=5&&d.shown&&d.hid&&d.back;console.log(name,pass?'PASS':'FAIL');if(!pass)fail++;await ctx.close();}
 fs.writeFileSync(OUT+'/uiopt.json',JSON.stringify(res,null,1));await b.close();process.exit(fail?1:0);})().catch(e=>{console.error(e);process.exit(2);});

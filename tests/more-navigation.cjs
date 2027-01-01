@@ -85,6 +85,16 @@ async function check(b,width,height,lang){
   assert.equal(await search.inputValue(),"");
   assert.equal(await p.locator(item("b")).count(),0);
   assert.equal(await p.locator(item("early")).count(),1);
+  await select("settings");
+  const fine=p.locator("#hx-more .hx-fine");
+  if(!await fine.evaluate(e=>e.open))await tap("#hx-more .hx-fine summary");
+  const range=fine.locator("input").first();
+  await range.focus();
+  if(touch)await p.waitForFunction(()=>!PhoneUI.on()||document.body.classList.contains("ph-sheet-full"));
+  await range.press("Escape");
+  assert(!(await p.isVisible("#hx-more")));
+  assert(await p.evaluate(()=>document.activeElement.id==="hx-more-btn"));
+  await tap("#hx-more-btn");
   await tap(item("tour-btn"));
   await p.waitForFunction(()=>actions.includes("tour-btn"));
   assert.deepEqual(await p.evaluate(()=>actions),["spUp","spUp","b","tour-btn"]);

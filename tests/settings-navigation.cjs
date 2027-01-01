@@ -11,7 +11,7 @@ async function open(b,width,height,lang){
  const url=base+"?server=off&lang="+lang;
  await p.route(url,r=>r.fulfill({contentType:'text/html',body:`<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
  <style>${css}</style><link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="menus.css"><script src="i18n.js"></script>
- <body class="${mob?'touch':''}"><div id="hud"><div class="btns"></div></div><div id="joy"></div><button id="runBtn"></button><div id="hint" hidden></div><div id="card" hidden></div><canvas id="mini" width="168" height="168"></canvas><aside id="side" hidden></aside><div id="qn-tracker"><div class="qh"><b>목표</b></div></div><div id="spNote"></div>
+ <body class="${mob?'touch':''}"><div id="hud"><div class="btns"></div></div><div id="joy"></div><button id="runBtn"></button><div id="hint" hidden></div><div id="card" hidden></div><canvas id="mini" width="168" height="168"></canvas><aside id="side" hidden><div id="credits">Map credits</div></aside><div id="qn-tracker"><div class="qh"><b>목표</b></div></div><div id="spNote"></div>
  </body></html>`}));
  await p.clock.install({time:new Date(2026,0,1)});
  await p.clock.pauseAt(new Date(2026,0,1,0,0,10));
@@ -26,6 +26,71 @@ async function open(b,width,height,lang){
  await p.clock.runFor(6500);
  return p;
 }
+function bounds(){
+ const dialog=document.querySelector("#ui-set"),body=dialog.querySelector(".ui-body");
+ const buttons=[...dialog.querySelectorAll(".uo-nav button,#ui-setX")];
+ function hit(b){
+  const r=b.getBoundingClientRect();
+  return r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.height>=39&&
+   document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest("button")===b;
+ }
+ return {count:buttons.length,miss:buttons.filter(b=>!hit(b)).map(b=>b.id||b.textContent),overflow:Math.max(0,body.scrollWidth-body.clientWidth-1)};
+}
+async function navigation(p,lang){
+ const tab=id=>'#ui-set .uo-nav [data-tab="'+id+'"]';
+ const targets={
+   sound:["#ui-musNow","#ui-cred"],display:["#uo-disp"],play:["#uo-conv","#cheat-sec"],
+   screen:["#ui-gfx-row","#ui-orb-row",".hx-scale","#ui-fs-seg"],keys:[".ui-keys","[data-a=lock]"]
+ };
+ for(const [width,height] of [[320,568],[390,844],[844,390],[1280,780]]){
+  await p.setViewportSize({width,height});await p.clock.runFor(400);
+  for(const scale of ["1.3","0.7","1"]){
+   await p.evaluate(s=>document.documentElement.style.setProperty("--font-scale",s),scale);
+   const msg=[lang,width,scale].join(" ");
+   const expected={count:6,miss:[],overflow:0};
+   assert.deepEqual(await p.evaluate(bounds),expected,msg);
+   for(const [id,selectors] of Object.entries(targets)){
+    await p.locator(tab(id)).click();
+    assert.equal(await p.getAttribute(tab(id),"aria-pressed"),"true");
+    assert.deepEqual(await p.evaluate(bounds),expected,msg+" "+id);
+    for(const sel of selectors)assert(await p.isVisible("#ui-set "+sel),msg+" "+sel);
+    assert(!(await p.isVisible(id==="play"?"#ui-musNow":"#uo-conv")));
+   }
+  }
+ }
+ await p.locator("#ui-setX").focus();
+ await p.keyboard.press("Shift+Tab");
+ assert(await p.evaluate(()=>document.activeElement.closest("#ui-set")!==null));
+ await p.keyboard.press("Tab");
+ assert.equal(await p.evaluate(()=>document.activeElement.id),"ui-setX");
+ await p.locator(tab("play")).click();
+ await p.locator("#uo-conv [data-uoa=scale]").click();
+ assert(await p.isVisible("#ui-set .hx-scale"));
+ await p.locator(tab("play")).click();
+ await p.locator("#uo-conv [data-uoa=sound]").click();
+ assert(await p.isVisible("#ui-musNow"));
+ await p.locator("#ui-setX").click();
+ await p.evaluate(()=>UIOpt.open());
+ assert(await p.isVisible("#uo-disp"));
+ assert(!(await p.isVisible("#ui-musNow")));
+ await p.locator(tab("display")).focus();
+ await p.keyboard.press("ArrowRight");
+ assert(await p.evaluate(()=>document.activeElement.matches(".uo-nav [aria-pressed=true]:not([data-tab=display])")));
+ await p.keyboard.press("Escape");
+ assert(!(await p.isVisible("#ui-set")));
+ for(const [id,sel] of [["display","[data-uo=lbNpc]"],["sound","input[type=range]"],["screen",".hx-fine input"]]){
+   await p.evaluate(()=>__ui.openSettings());
+   await p.locator(tab(id)).click();
+   if(id==="screen"&&!await p.locator("#ui-set .hx-fine").evaluate(e=>e.open)){
+     await p.locator("#ui-set .hx-fine summary").click();
+   }
+   await p.locator("#ui-set "+sel+":visible").first().focus();
+   assert(await p.evaluate(()=>document.activeElement.matches("input")));
+   await p.keyboard.press("Escape");
+   assert(!(await p.isVisible("#ui-set")),lang+" Escape from "+id);
+ }
+ console.log("settings categories and close",lang);
+}
 async function check(b,lang){
  const p=await open(b,390,844,lang);
  await p.evaluate(()=>{
@@ -37,6 +102,8 @@ async function check(b,lang){
    .map(sel=>document.querySelectorAll("#ui-set "+sel).length));
  const once=[1,1,1,1,1,1];
  assert.deepEqual(await count(),once);
+ assert(await p.evaluate(()=>document.activeElement.matches(".uo-nav [aria-pressed=true]")),"dialog should focus an active category");
+ assert.equal(await p.locator("#ui-set #ui-calm,#ui-set [data-uo=calm]").count(),1,"one motion switch");
  await p.evaluate(()=>{
    __ui.closeSettings();
    HUD.size("l");
@@ -61,6 +128,7 @@ async function check(b,lang){
  assert(await p.isChecked('#uo-disp [data-uo="lbNpc"]'));
  assert.equal(await p.getAttribute('#ui-set [data-sz="s"]',"aria-pressed"),"true");
  console.log("stable settings",lang);
+ await navigation(p,lang);
  assert.deepEqual(p.errors,[]);
  await p.close();
 }

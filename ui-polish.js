@@ -379,7 +379,7 @@ function more(){
         e.preventDefault();e.stopPropagation();
         const tabs=[...m.querySelectorAll("[data-cat]")],b=tabs[(tabs.indexOf(e.target)+(e.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length];
         b.click();b.focus();
-      }else if(e.target===$("hx-find")||e.key===" "||e.key==="Enter")e.stopPropagation();
+      }else if(e.target.tagName==="INPUT"||e.key===" "||e.key==="Enter")e.stopPropagation();
     };
   }
   renderMore();filterMore("explore");moreEl.hidden=false;$("hx-more-btn")?.setAttribute("aria-expanded","true");
@@ -387,7 +387,8 @@ function more(){
 }
 function closeMore(){
   if(!moreEl||moreEl.hidden)return;
-  moreEl.hidden=true;$("hx-more-btn")?.setAttribute("aria-expanded","false");$("hx-more-btn")?.focus({preventScroll:true});snd("close");
+  moreEl.hidden=true;window.PhoneUI?.syncSheet?.();
+  $("hx-more-btn")?.setAttribute("aria-expanded","false");$("hx-more-btn")?.focus({preventScroll:true});snd("close");
 }
 function filterMore(page){
   const m=moreEl,body=m.querySelector(".ui-body"),input=$("hx-find");
@@ -548,7 +549,7 @@ function cardX(){const c=$("card");if(!c||$("hx-cardx"))return;const b=document.
   b.onclick=()=>{try{G.closeCard();}catch(_){c.hidden=true;}};c.prepend(b);}
 function settingsHook(){const s=$("ui-set");if(!s)return;if(s.__hx)return s.__hx();
   const body=s.querySelector(".ui-body");if(!body)return;
-  const sec=document.createElement("section");sec.innerHTML=`<h3>UI 배치</h3><div class="hx-row"><button type="button" data-a="edit" class="pri">✥ UI 배치 편집 (F2)</button><label class="ui-chk"><input type="checkbox" data-a="lock"> 배치 잠금</label><button type="button" data-a="reset">↺ 배치 초기화</button><button type="button" data-a="help">⌨️ 단축키 (F1)</button></div><p class="note">패널(상태판, 미니맵, 추적기, 채팅, 수첩, 지금 줄)을 끌어서 옮기고 — 로 접을 수 있어요. 배치는 컴퓨터와 휴대폰에 따로 저장돼요.</p>`;
+  const sec=document.createElement("section");sec.dataset.pref="keys";sec.innerHTML=`<h3>UI 배치</h3><div class="hx-row"><button type="button" data-a="edit" class="pri">✥ UI 배치 편집 (F2)</button><label class="ui-chk"><input type="checkbox" data-a="lock"> 배치 잠금</label><button type="button" data-a="reset">↺ 배치 초기화</button><button type="button" data-a="help">⌨️ 단축키 (F1)</button></div><p class="note">패널(상태판, 미니맵, 추적기, 채팅, 수첩, 지금 줄)을 끌어서 옮기고 — 로 접을 수 있어요. 배치는 컴퓨터와 휴대폰에 따로 저장돼요.</p>`;
   body.insertBefore(sec,body.children[2]||null);const lk=sec.querySelector('[data-a="lock"]');s.__hx=()=>{lk.checked=!!window.Panels?.locked;};s.__hx();
   sec.querySelector('[data-a="edit"]').onclick=()=>{__ui.closeSettings();Panels.edit(true);};lk.onchange=()=>{Panels.lock(lk.checked);};
   sec.querySelector('[data-a="reset"]').onclick=()=>{Panels.resetAll();};sec.querySelector('[data-a="help"]').onclick=()=>{__ui.closeSettings();help();};}
@@ -616,7 +617,7 @@ function scaleControls(){const d=document.createElement("div");const c=eff();d.d
   <div class="ui-sl"><span>UI 크기</span><input type="range" min="70" max="130" step="5" data-k="ui" value="${Math.round(c.ui*100)}" aria-label="UI 크기"><output>${Math.round(c.ui*100)}%</output></div>
   <div class="ui-sl"><span>글자 크기</span><input type="range" min="70" max="130" step="5" data-k="font" value="${Math.round(c.font*100)}" aria-label="글자 크기"><output>${Math.round(c.font*100)}%</output></div></details>
   <p class="note">${dev()==="phone"?"휴대폰":"컴퓨터"}에 따로 저장돼요. <button type="button" data-a="def">기본값</button></p>`;
-  d.querySelectorAll("input").forEach(i=>{i.addEventListener("input",()=>{i.nextElementSibling.textContent=i.value+"%";setScale(i.dataset.k,i.value/100);delete d.dataset.scale;d.querySelectorAll("[data-sz]").forEach(b=>{b.classList.remove("on");b.setAttribute("aria-pressed","false");});});i.addEventListener("keydown",e=>e.stopPropagation());});
+  d.querySelectorAll("input").forEach(i=>{i.addEventListener("input",()=>{i.nextElementSibling.textContent=i.value+"%";setScale(i.dataset.k,i.value/100);delete d.dataset.scale;d.querySelectorAll("[data-sz]").forEach(b=>{b.classList.remove("on");b.setAttribute("aria-pressed","false");});});});
   d.querySelectorAll("[data-sz]").forEach(b=>b.onclick=()=>{setSize(b.dataset.sz);const n=scaleControls();d.replaceWith(n);});
   d.querySelector('[data-a="def"]').onclick=()=>{SC[dev()]=defScale();saveSC();applyScale();const n=scaleControls();d.replaceWith(n);};return d;}
 const CSS2=`
@@ -713,7 +714,7 @@ function settingsSize(){
   const s=$("ui-set"),body=s?.querySelector(".ui-body");if(!body)return;
   let sec=body.querySelector(".hx-scale");
   if(!sec){
-    sec=document.createElement("section");sec.className="hx-scale";
+    sec=document.createElement("section");sec.className="hx-scale";sec.dataset.pref="screen";
     sec.innerHTML="<h3>UI 크기, 글자 크기</h3>";body.insertBefore(sec,body.children[1]||null);
   }else if(sec.lastElementChild.dataset.scale===scaleKey())return;
   else sec.lastElementChild.remove();

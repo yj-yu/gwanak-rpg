@@ -43,7 +43,7 @@ function sync(){
 
 /* 설정 창에 칸 넣기 (ui.js의 #ui-set, ui-polish.js는 건드리지 않는다) */
 function inject(){const set=document.getElementById("ui-set");if(!set||document.getElementById("cheat-sec"))return;const body=set.querySelector(".ui-body");if(!body)return;
-  const sec=document.createElement("section");sec.id="cheat-sec";
+  const sec=document.createElement("section");sec.id="cheat-sec";sec.dataset.pref="play";
   sec.innerHTML='<h3>치트 (싱글 플레이 전용)</h3><label class="ui-chk"><input type="checkbox" id="cheat-free"> 뭐든지 공짜로 사기</label><p class="note" id="cheat-note"></p>';
   const cred=document.getElementById("ui-cred");const before=cred&&cred.closest("section");if(before&&before.parentNode===body)body.insertBefore(sec,before);else body.appendChild(sec);
   document.getElementById("cheat-free").addEventListener("change",e=>{C.set(e.target.checked);});}

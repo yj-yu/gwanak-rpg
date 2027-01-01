@@ -254,6 +254,11 @@ function clearStack(){for(const id of STACK){const el=$(id);if(!el)continue;for(
 const zoomOf=el=>parseFloat(getComputedStyle(el).zoom)||1;
 function setS(el,o){const key=JSON.stringify(o);if(stackCache.get(el)===key)return;stackCache.set(el,key);const z=zoomOf(el);
   for(const p of PROPS){if(p in o){const v=o[p];el.style.setProperty(p,typeof v==="number"?(v/z).toFixed(1)+"px":v,"important");}else el.style.removeProperty(p);}}
+function syncSheet(){
+  const b=B(),sh=sheetState();
+  b.classList.toggle("ph-sheet",sh.open);b.classList.toggle("ph-sheet-full",sh.full);
+  return sh.full;
+}
 function tick(){mode();if(document.hidden)return;const b=B(),driving=touchish()&&!!window.Vehicles?.driving();
   b.classList.toggle("mob-driving",driving);
   if(driving)ensureBrake();
@@ -261,8 +266,7 @@ function tick(){mode();if(document.hidden)return;const b=B(),driving=touchish()&
   if(!isOn())return;
   const W=innerWidth,H=innerHeight,land=b.classList.contains("ph-land");rideBtn();
   const hm=$("hx-main");if(driving&&hm&&!hm.__mobDrv){hm.__mobDrv=true;hm.addEventListener("click",e=>{if(b.classList.contains("mob-driving")&&window.Vehicles&&Vehicles.dismount){e.stopImmediatePropagation();e.preventDefault();Vehicles.dismount();}},true);}
-  const sh=sheetState();b.classList.toggle("ph-sheet",sh.open);b.classList.toggle("ph-sheet-full",sh.full);
-  if(sh.full)return; // 닫힌 뒤 첫 tick에서 실제 조작 위치를 다시 잰다.
+  if(syncSheet())return; // 닫힌 뒤 첫 tick에서 실제 조작 위치를 다시 잰다.
   const joy=rectOf("joy");
   // 몬스터 겨루기 줄
   const wl=$("wl-bar");const battle=!!rectOf(wl);b.classList.toggle("ph-battle",battle);
@@ -383,5 +387,5 @@ function start(){css();buildChat();mode();
   let n=0;const w=setInterval(()=>{if($("hx-scoot")||++n>40){clearInterval(w);fan();}},500);
   setInterval(tick,450);setInterval(()=>{if(isOn()&&!document.hidden)badge();},3000);}
 if(document.readyState==="loading")addEventListener("DOMContentLoaded",start);else start();
-window.PhoneUI={on:isOn,land:()=>isOn()&&isLand(),chat,rides:rideOpen,relayout:()=>{stackCache=new WeakMap();fan();tick();}};
+window.PhoneUI={on:isOn,land:()=>isOn()&&isLand(),chat,rides:rideOpen,syncSheet:()=>{if(B().classList.contains("ph-sheet"))syncSheet();},relayout:()=>{stackCache=new WeakMap();fan();tick();}};
 })();

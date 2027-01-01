@@ -291,28 +291,36 @@ function setup(g){
   const AMB_CRED=[["Crow caw","zeroisnotnull","https://opengameart.org/content/crow-caw"],["Crows singing","IgnasD","https://opengameart.org/content/crows-singing"],["AMB Morning Sounds","Kresiek The Furry","https://opengameart.org/content/amb-morning-sounds-perfect-loop"],["AMB Rain Loop 1","Kresiek The Furry","https://opengameart.org/content/amb-rain-loop-1"],
     ["Crickets Ambient Noise","Wolfgang_","https://opengameart.org/content/crickets-ambient-noise-loopable"],["cicada sounds","syncopika","https://opengameart.org/content/cicada-sounds"],["Park ambiences (river)","Thimras","https://opengameart.org/content/park-ambiences"],["Park ambiences (wind)","Thimras","https://opengameart.org/content/park-ambiences"],["100 CC0 metal and wood SFX (woodpecker)","rubberduck","https://opengameart.org/content/100-cc0-metal-and-wood-sfx"],["magpie.WAV (magpie)","inchadney","https://freesound.org/people/inchadney/sounds/130151/"],["A screeching Magpie in the top of a birch (magpie)","straget","https://freesound.org/people/straget/sounds/402971/"],["College_Cafeteria (cafeteria)","maatre","https://freesound.org/people/maatre/sounds/735432/"]];
   /* ── 설정 ── */
-  let setOpen=false,setEl=null;
+  let setOpen=false,setEl=null,returnTo=null,creditsHTML="";
   function buildSettings(){setEl=document.createElement("div");setEl.id="ui-set";setEl.className="ui-ov";setEl.hidden=true;setEl.setAttribute("role","dialog");setEl.setAttribute("aria-label","설정");
     const A=window.__audio;const sl=(k,l)=>`<label class="ui-sl"><span>${l}</span><input type="range" min="0" max="100" step="1" data-k="${k}" value="${Math.round((A?A.S[k]:0.5)*100)}"><output>${Math.round((A?A.S[k]:0.5)*100)}</output></label>`;
     setEl.innerHTML=`<div class="ui-sheet"><div class="ui-head"><h2>설정</h2><span class="sp"></span><button type="button" class="ui-x" id="ui-setX" aria-label="설정 닫기">✕</button></div><div class="ui-body">
-      <section><h3>소리</h3>${sl("master","전체")}${sl("music","음악")}${sl("sfx","효과음")}${sl("amb","환경음")}
+      <section data-pref="sound"><h3>소리</h3>${sl("master","전체")}${sl("music","음악")}${sl("sfx","효과음")}${sl("amb","환경음")}
         <div class="ui-row"><span>지금 음악</span><b id="ui-musNow">-</b><span style="flex:1"></span><button type="button" id="ui-musNext">다음 곡</button></div>
         <div class="ui-row"><span>음악 종류</span><span class="ui-seg" id="ui-eng-seg" role="group" aria-label="음악 종류"><button type="button" data-v="rec">녹음 음악</button><button type="button" data-v="gen">즉석 음악</button></span></div>
         <label class="ui-chk"><input type="checkbox" id="ui-college"> 단과대학마다 다른 음악 (건물 안과 그 근처)</label>
         <label class="ui-chk"><input type="checkbox" id="ui-ambRec"> 녹음 환경음 (새, 매미, 풀벌레, 비, 물소리)</label>
         <label class="ui-chk"><input type="checkbox" id="ui-chatSnd"> 채팅, 함께하기 알림음 (공동 보스 음악 포함)</label>
         <div class="btns" style="margin-top:6px"><button type="button" id="ui-muteAll"></button><button type="button" id="ui-test">소리 들어 보기</button></div>
-        <p class="note">녹음 음악은 무료로 공개된(CC0) 곡을 틀고, 즉석 음악은 브라우저에서 바로 작곡하고 합성합니다. 시간대와 장소(도서관, 버들골, 자하연, 단과대학), 비, 축제, 레이싱, 부수기에 따라 곡이 천천히 바뀌고, 공동 보스 근처에서는 전투 음악으로 넘어갑니다. 건물에 들어가면 바깥 소리가 먹먹해집니다.</p>
-        <details class="note" id="ui-bgmCredBox"><summary>음악 출처</summary><ul id="ui-bgmCred" style="margin:4px 0;padding-left:18px"></ul></details></p></section>
-      <section><h3>접근성</h3><div class="ui-row"><span>글자 크기</span><span class="ui-seg" id="ui-fs-seg" role="group" aria-label="글자 크기"><button type="button" data-v="0">기본</button><button type="button" data-v="1">크게</button><button type="button" data-v="2">아주 크게</button></span></div>
+        <details class="note"><summary>${I18N.L("음악과 환경음 안내","Music and ambience")}</summary><p class="note">녹음 음악은 무료로 공개된(CC0) 곡을 틀고, 즉석 음악은 브라우저에서 바로 작곡하고 합성합니다. 시간대와 장소(도서관, 버들골, 자하연, 단과대학), 비, 축제, 레이싱, 부수기에 따라 곡이 천천히 바뀌고, 공동 보스 근처에서는 전투 음악으로 넘어갑니다. 건물에 들어가면 바깥 소리가 먹먹해집니다.</p></details>
+        <details class="note" id="ui-bgmCredBox"><summary>음악 출처</summary><ul id="ui-bgmCred" style="margin:4px 0;padding-left:18px"></ul></details></section>
+      <section data-pref="screen"><h3>접근성</h3><div class="ui-row"><span>글자 크기</span><span class="ui-seg" id="ui-fs-seg" role="group" aria-label="글자 크기"><button type="button" data-v="0">기본</button><button type="button" data-v="1">크게</button><button type="button" data-v="2">아주 크게</button></span></div>
         <label class="ui-chk"><input type="checkbox" id="ui-calm"> 흔들림, 움직임 줄이기 (화면 흔들림, 깜빡이는 효과, 창 애니메이션)</label>
         <p class="note">상태판, 수첩, 채팅, 알림, 창의 글자와 버튼이 함께 커집니다. <kbd>H</kbd>로 화면 UI를 한 번에 숨길 수 있어요.</p></section>
-      <section><h3>조작</h3><dl class="ui-keys"><dt><kbd>WASD</kbd> <kbd>←↑↓→</kbd></dt><dd>걷기 (<kbd>Shift</kbd> 달리기)</dd><dt><kbd>E</kbd> <kbd>Space</kbd></dt><dd>말 걸기, 들어가기, 셔틀 타고 내리기</dd><dt><kbd>E</kbd></dt><dd>${I18N.L("교내 차량 타기, 내리기","Enter or exit a campus car")}</dd><dt><kbd>W/S</kbd> <kbd>A/D</kbd> <kbd>Space</kbd></dt><dd>${I18N.L("가속과 후진, 조향, 제동","Accelerate and reverse, steer, brake")}</dd><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>게임 속도 느리게, 빠르게 (휴대폰은 상태판의 ◀ ▶)</dd><dt><kbd>0</kbd></dt><dd>정지, 재생 (휴대폰은 상태판의 정지 버튼)</dd><dt><kbd>P</kbd></dt><dd>사진 모드 (Enter, C로 찍기)</dd><dt><kbd>J</kbd></dt><dd>여행 수첩</dd><dt><kbd>H</kbd></dt><dd>화면 UI 전부 숨기기, 다시 보이기 (상태판 오른쪽 위 눈 버튼)</dd><dt><kbd>Tab</kbd> <kbd>I</kbd> <kbd>K</kbd> <kbd>Q</kbd></dt><dd>게임 메뉴, 가방, 스킬, 퀘스트</dd><dt><kbd>Esc</kbd></dt><dd>열린 창 닫기, 일시정지</dd><dt><kbd>M</kbd></dt><dd>캠퍼스 지도, 건물 찾아 걷기, 공동 보스와 번개 모임 장소</dd><dt><kbd>Enter</kbd></dt><dd>함께하기 채팅 (💬 버튼으로 채팅창 접기)</dd><dt><kbd>F</kbd></dt><dd>공동 보스 가까이에서 공격</dd><dt><kbd>T</kbd></dt><dd>내 시간표</dd><dt><kbd>Z</kbd></dt><dd>몸짓 휠 (손 흔들기, 앉기, 춤. 1~8로 고르기)</dd><dt><kbd>U</kbd></dt><dd>내 기숙사 방 꾸미기</dd><dt>드래그, 휠</dt><dd>시점 돌리기, 확대</dd><dt>휴대폰</dt><dd>왼쪽 아래 조이스틱으로 걷고, 건물이나 사람을 눌러 이동, 대화. 두 손가락으로 확대</dd></dl></section>
-      <section><h3>화면</h3><div class="ui-row" id="ui-gfx-row"><span>그래픽 품질</span><span class="ui-seg" id="ui-gfx-seg" role="group" aria-label="그래픽 품질"><button type="button" data-v="auto">자동</button><button type="button" data-v="ultralow">초저사양</button><button type="button" data-v="low">낮음</button><button type="button" data-v="mid">보통</button><button type="button" data-v="high">높음</button></span></div>
+      <section data-pref="keys"><h3>조작</h3><dl class="ui-keys"><dt><kbd>WASD</kbd> <kbd>←↑↓→</kbd></dt><dd>걷기 (<kbd>Shift</kbd> 달리기)</dd><dt><kbd>E</kbd> <kbd>Space</kbd></dt><dd>말 걸기, 들어가기, 셔틀 타고 내리기</dd><dt><kbd>E</kbd></dt><dd>${I18N.L("교내 차량 타기, 내리기","Enter or exit a campus car")}</dd><dt><kbd>W/S</kbd> <kbd>A/D</kbd> <kbd>Space</kbd></dt><dd>${I18N.L("가속과 후진, 조향, 제동","Accelerate and reverse, steer, brake")}</dd><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>${I18N.L("게임 속도 조절 (휴대폰은 더보기 → 설정)","Game speed (on mobile, More → Settings)")}</dd><dt><kbd>0</kbd></dt><dd>${I18N.L("일시정지와 재생","Pause and resume")}</dd><dt><kbd>P</kbd></dt><dd>사진 모드 (Enter, C로 찍기)</dd><dt><kbd>J</kbd></dt><dd>여행 수첩</dd><dt><kbd>H</kbd></dt><dd>화면 UI 전부 숨기기, 다시 보이기 (상태판 오른쪽 위 눈 버튼)</dd><dt><kbd>Tab</kbd> <kbd>I</kbd> <kbd>K</kbd> <kbd>Q</kbd></dt><dd>게임 메뉴, 가방, 스킬, 퀘스트</dd><dt><kbd>Esc</kbd></dt><dd>열린 창 닫기, 일시정지</dd><dt><kbd>M</kbd></dt><dd>캠퍼스 지도, 건물 찾아 걷기, 공동 보스와 번개 모임 장소</dd><dt><kbd>Enter</kbd></dt><dd>함께하기 채팅 (💬 버튼으로 채팅창 접기)</dd><dt><kbd>F</kbd></dt><dd>공동 보스 가까이에서 공격</dd><dt><kbd>T</kbd></dt><dd>내 시간표</dd><dt><kbd>Z</kbd></dt><dd>몸짓 휠 (손 흔들기, 앉기, 춤. 1~8로 고르기)</dd><dt><kbd>U</kbd></dt><dd>내 기숙사 방 꾸미기</dd><dt>드래그, 휠</dt><dd>시점 돌리기, 확대</dd><dt>휴대폰</dt><dd>왼쪽 아래 조이스틱으로 걷고, 건물이나 사람을 눌러 이동, 대화. 두 손가락으로 확대</dd></dl></section>
+      <section data-pref="screen"><h3>화면</h3><div class="ui-row" id="ui-gfx-row"><span>그래픽 품질</span><span class="ui-seg" id="ui-gfx-seg" role="group" aria-label="그래픽 품질"><button type="button" data-v="auto">자동</button><button type="button" data-v="ultralow">초저사양</button><button type="button" data-v="low">낮음</button><button type="button" data-v="mid">보통</button><button type="button" data-v="high">높음</button></span></div>
         <p class="note" id="ui-gfx-note"></p><div class="btns"><button type="button" id="ui-fs">전체 화면</button><button type="button" id="ui-box">${I18N.L("튕김 기록, 디버그 창","Crash log and debug")}</button></div></section>
-      <section><h3>출처</h3><div id="ui-cred" class="note"></div></section></div></div>`;
+      <section data-pref="sound"><h3>출처</h3><div id="ui-cred" class="note"></div></section></div></div>`;
     document.body.appendChild(setEl);setEl.addEventListener("click",e=>{if(e.target===setEl)closeSettings();});$("ui-setX").onclick=closeSettings;
-    setEl.querySelectorAll("input[type=range]").forEach(inp=>{inp.addEventListener("input",()=>{const A=window.__audio;inp.nextElementSibling.textContent=inp.value;if(A){A.unlock();A.set(inp.dataset.k,inp.value/100);}});inp.addEventListener("keydown",e=>e.stopPropagation());});
+    setEl.addEventListener("keydown",e=>{
+      if(e.key==="Escape"){e.preventDefault();closeSettings();}
+      if(e.key==="Tab"){
+        const a=[...setEl.querySelectorAll("button:enabled,input:enabled,summary,a[href]")].filter(b=>b.getClientRects().length);
+        if(e.target===a[e.shiftKey?0:a.length-1]){e.preventDefault();a[e.shiftKey?a.length-1:0].focus();}
+      }
+      e.stopPropagation();
+    });
+    setEl.querySelectorAll("input[type=range]").forEach(inp=>{inp.addEventListener("input",()=>{const A=window.__audio;inp.nextElementSibling.textContent=inp.value;if(A){A.unlock();A.set(inp.dataset.k,inp.value/100);}});});
     const mb=$("ui-muteAll");const sync=()=>{const A=window.__audio;mb.textContent=A&&A.S.mute?"소리 켜기":"모두 끄기";mb.classList.toggle("on",!!(A&&A.S.mute));syncMute();};sync();
     mb.onclick=()=>{const A=window.__audio;if(!A)return;A.unlock();A.set("mute",!A.S.mute);sync();};
     $("ui-test").onclick=()=>{const A=window.__audio;if(!A)return;A.unlock();setTimeout(()=>A.play("badge"),60);};
@@ -333,14 +341,22 @@ function setup(g){
     gseg.querySelectorAll("button").forEach(b=>b.onclick=()=>{const X=window.GFX;if(X&&X.set){X.set(b.dataset.v);syncG();}});addEventListener("gwanak:gfx",()=>{if(setOpen)syncG();});setEl.__syncG=syncG;
     $("ui-box").onclick=()=>{closeSettings();window.BlackBox?.open("show");};
     $("ui-fs").onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();}catch(e){}};
-    const cr=$("credits");if(cr){$("ui-cred").innerHTML=cr.innerHTML;}}
-  function openSettings(){if(!setEl)buildSettings();if(setEl.__syncG)setEl.__syncG();if(mapOpen)closeMap();const cr=$("credits");if(cr&&cr.innerHTML)$("ui-cred").innerHTML=cr.innerHTML;setOpen=true;setEl.hidden=false;
+  }
+  function openSettings(){
+    if(!setEl)buildSettings();
+    if(setEl.__syncG)setEl.__syncG();
+    if(mapOpen)closeMap();
+    const html=$("credits")?.innerHTML||"";
+    if(html!==creditsHTML){$("ui-cred").innerHTML=html;creditsHTML=html;}
+    if(!setOpen)returnTo=document.activeElement;
+    setOpen=true;setEl.hidden=false;
     // 원래 버튼과 외부 API가 모두 이 경로를 쓴다. 설정을 열 때만 추가 항목을 붙이고 맞춘다.
     dispatchEvent(new Event("gwanak:settings"));
+    (setEl.querySelector(".uo-nav [aria-pressed=true]")||$("ui-setX")).focus({preventScroll:true});
     window.__audio&&__audio.play("open");}
-  function closeSettings(){if(!setEl)return;setOpen=false;setEl.hidden=true;window.__audio&&__audio.play("close");}
+  function closeSettings(){if(!setEl)return;setOpen=false;setEl.hidden=true;window.PhoneUI?.syncSheet?.();returnTo?.focus?.({preventScroll:true});returnTo=null;window.__audio&&__audio.play("close");}
   // 수첩 맨 아래의 긴 출처는 설정으로 옮기고 링크만 남긴다
-  const cr=$("credits");if(cr){const mv=()=>{if(!cr.dataset.ui&&cr.innerHTML){cr.dataset.ui=1;cr.hidden=true;const a=document.createElement("button");a.type="button";a.textContent="지도, 사진, 강좌 자료 출처";a.style.cssText="align-self:flex-start;font-size:11px;color:var(--muted)";a.onclick=openSettings;cr.after(a);}};mv();setTimeout(mv,500);}
+  const cr=$("credits");if(cr){const mv=()=>{if(!cr.dataset.ui&&cr.innerHTML){cr.dataset.ui=1;cr.hidden=true;const a=document.createElement("button");a.type="button";a.textContent="지도, 사진, 강좌 자료 출처";a.style.cssText="align-self:flex-start;font-size:11px;color:var(--muted)";a.onclick=()=>{openSettings();setEl.querySelector('[data-tab="sound"]')?.click();$("ui-cred").scrollIntoView({block:"start"});};cr.after(a);}};mv();setTimeout(mv,500);}
 
   window.__ui={openMap,closeMap,openSettings,closeSettings,selectB,showEvent,focusAt,events:evList,get mapOpen(){return mapOpen}};
 }
