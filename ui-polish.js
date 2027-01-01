@@ -281,7 +281,7 @@ function layoutFan(){const ids=MOVE.map(x=>x[0]);const R=96,cx=16+40,size=50;
 // 상황 버튼: #hint 글(E 말 걸기/타기/들어가기…)을 읽어 큰 버튼 글자를 바꾼다
 const VERB=/(말 걸기|셔틀 타기|타기|들어가기|나가기|내리기|기다리기|줍기|열기|보기|먹기|사기|앉기)/g;
 let lastHint="",lastRun=null,lastDriving=null;
-function ctxTick(){const h=$("hint"),m=$("hx-main"),c=$("hx-ctx");if(!h||!m)return;const on=!h.hidden;h.dataset.hxOn=on?"1":"0";const html=on?h.innerHTML:"";
+function ctxTick(){if(document.hidden)return;const h=$("hint"),m=$("hx-main"),c=$("hx-ctx");if(!h||!m)return;const on=!h.hidden,flag=on?"1":"0";if(h.dataset.hxOn!==flag)h.dataset.hxOn=flag;const html=on?h.innerHTML:"";
   const run=$("runBtn")&&$("runBtn").classList.contains("on");
   const driving=document.body.classList.contains("mob-driving");
   if(html===lastHint&&run===lastRun&&driving===lastDriving)return;lastHint=html;lastRun=run;lastDriving=driving;
@@ -327,7 +327,7 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
   box.querySelector('[data-z="in"]').onclick=e=>{e.stopPropagation();click("zin");};box.querySelector('[data-z="out"]').onclick=e=>{e.stopPropagation();click("zout");};
   if(window.Notify){const b=Notify.bellBtn();box.querySelector(".mh").appendChild(b);}
   // 시계는 본체가 #clock/#day 글자를 바꿀 때만 따라 바꾼다
-  const tag=box.querySelector(".mtag");const sync=()=>{const c=$("clock"),d=$("day");if(c&&$("hx-clk").textContent!==c.textContent)$("hx-clk").textContent=c.textContent;if(d){const t=d.textContent+", 지도 M";if(tag.textContent!==t)tag.textContent=t;$("hx-clk").title=d.textContent;}};sync();
+  const tag=box.querySelector(".mtag");const sync=()=>{const c=$("clock"),d=$("day");if(c&&$("hx-clk").textContent!==c.textContent)$("hx-clk").textContent=c.textContent;if(d){const t=d.textContent+", 지도 M";if(tag.textContent!==t)tag.textContent=t;if($("hx-clk").title!==d.textContent)$("hx-clk").title=d.textContent;}};sync();
   const mo=new MutationObserver(sync);for(const id of ["clock","day"]){const el=$(id);if(el)mo.observe(el,{childList:true,characterData:true,subtree:true});}
   if(window.Panels)Panels.make(box,{id:"mini",title:"미니맵",icon:"🗺️",handle:box.querySelector(".mh"),min:true,close:true});
   let lastRb=-1;const rb=()=>{const r=box.getBoundingClientRect();if(!box.classList.contains("pn-closed")&&r.height<80&&!box.classList.contains("pn-min"))return;const v=box.classList.contains("pn-closed")||!r.height?10:Math.round(r.bottom);if(v!==lastRb){lastRb=v;document.documentElement.style.setProperty("--hud-right-b",v+"px");}};
@@ -355,7 +355,7 @@ function nextClass(){const P=G&&G.P;if(!P||!P.classes)return null;let best=null;
 function nearStopInfo(){const S=window.Shuttle,P=G&&G.P;if(!S||!P||P.riding)return null;let best=null,bd=1e9;for(const s of T(()=>S.stops(),[])){const d=Math.hypot(s.x-P.x,s.z-P.z);if(d<bd){bd=d;best=s;}}
   if(!best||bd>320)return null;const nb=T(()=>S.nextBus(best.id),null);if(!nb)return null;return {name:best.name,min:nb.min,line:nb.lineName,x:best.x,z:best.z,d:bd};}
 let nowKey="";
-function nowTick(){const el=$("hx-now");if(!el||!G||!G.P)return;const segs=[];const P=G.P;
+function nowTick(){if(document.hidden)return;const el=$("hx-now");if(!el||!G||!G.P)return;const segs=[];const P=G.P;
   const c=nextClass();if(c){const m=Math.round(c.h*60-(G.t%1440));if(m>-5&&m<180){segs.push(["class",m>0?`📚 다음 수업 <b>${m}분 후</b>, ${E((c.b&&c.b.dong?c.b.dong+"동":c.room||"").toString())}`:`📚 수업 <b>지금</b>, ${E(c.room||"")}`,m<10]);}}
   const s=nearStopInfo();if(s)segs.push(["bus",`🚌 셔틀 <b>${s.min<0.6?"곧 도착":Math.round(s.min)+"분 후"}</b>, ${E(s.name)}`]);
   const C=window.CoreLoop;const gs=T(()=>C.S.day.goals,null);if(gs&&gs.length){const d=gs.filter(g=>g.done).length;if(d<gs.length)segs.push(["today",`📅 오늘 목표 <b>${d}/${gs.length}</b>`]);}
@@ -484,7 +484,7 @@ function boot(){G=window.__g;const st=document.createElement("style");st.id="hx-
   const side=$("side");const L=window.__uiLayout;if(side&&!(L&&L.state&&L.state.side===true))side.hidden=true;
   let n=0;const pz=setInterval(()=>{if(panelize()||++n>60)clearInterval(pz);},1000);
   let m=0;const sg=setInterval(()=>{if(buildSug()||++m>40)clearInterval(sg);},1000);
-  setInterval(ctxTick,300);setInterval(()=>{moveTick();spSync();},700);setInterval(nowTick,2000);nowTick();
+  setInterval(ctxTick,300);setInterval(()=>{if(!document.hidden){moveTick();spSync();}},700);setInterval(nowTick,2000);nowTick();
   // 📅 오늘 안 본 날이면 점
   setInterval(()=>{const d=$("cl-btn"),t=$("hx-today");if(d&&t)t.classList.toggle("dot",d.classList.contains("dot"));},2000);
   // 🏆 랭킹 배지: 순위가 바뀌었으면 ▲n/▼n, 지난번에 연 뒤 새 개인 기록이면 N (scores.js Scores.badge)

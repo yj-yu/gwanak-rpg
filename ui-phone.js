@@ -29,7 +29,7 @@ const L=(ko,en)=>{try{return window.I18N&&I18N.L?I18N.L(ko,en):ko;}catch(_){retu
 
 /* ───────── CSS ───────── */
 const CSS=`
-body.phone{--hud-suggest-bottom:calc(var(--ph-cb) + 196px + env(safe-area-inset-bottom,0px));--ph-sl:max(8px,env(safe-area-inset-left,0px));--ph-sr:max(8px,env(safe-area-inset-right,0px));--ph-st:env(safe-area-inset-top,0px);--ph-sb:env(safe-area-inset-bottom,0px);--ph-cb:calc(var(--hud-bar-h) + 18px);--ph-joyw:124px}
+body.phone{--hud-suggest-bottom:calc(var(--ph-cb) + 196px + env(safe-area-inset-bottom,0px));--ph-sl:max(8px,env(safe-area-inset-left,0px));--ph-sr:max(8px,env(safe-area-inset-right,0px));--ph-st:env(safe-area-inset-top,0px);--ph-sb:env(safe-area-inset-bottom,0px);--ph-cb:calc(var(--hud-bar-h) + 18px)}
 body.phone.ph-land{--ph-cb:12px}
 body.phone.ph-land #ped-punch{right:calc((169px + env(safe-area-inset-right,0px)) * var(--ui-scale,1))!important;bottom:calc((var(--hud-bar-h) + 16px + var(--ph-sb)) * var(--ui-scale,1))!important}
 body.phone button,body.phone .hx-r{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -234,19 +234,27 @@ function rideBtn(){const mv=$("hx-move");if(!mv||!$("hx-scoot"))return;let r=$("
   const act=RIDES.map($).find(b=>b&&b.classList.contains("on"));const ic=act?(act.firstChild&&act.firstChild.textContent||"🚘"):"🚘";const ri=r.querySelector(".ri");if(ri&&ri.textContent!==ic)ri.textContent=ic;r.classList.toggle("on",!!act);}
 
 /* ───────── 창이 열려 있나(시트) ───────── */
-const SHEETS=["#card",".ui-ov","#gm-menu",".gm-ov",".cl-ov","#net-lobby","#wl-dex","#em-wheel","#hx-wheel","#side","#who"];
-function shown(el){if(!el||el.hidden)return false;if(!el.getClientRects().length)return false;const s=getComputedStyle(el);return s.visibility!=="hidden"&&s.display!=="none"&&+s.opacity>0.02;}
-function sheetState(){let open=false,full=false;
-  for(const sel of SHEETS){for(const el of document.querySelectorAll(sel)){if(!shown(el))continue;open=true;
-    if(sel!=="#card"&&sel!=="#side")full=true;
-    else if(el.querySelector("textarea,input:not([type=checkbox]):not([type=radio]):not([type=range])"))full=true;}}
-  if(B().classList.contains("ph-chat-open"))open=true;
-  return {open,full};}
+const SHEETS="#card,.ui-ov,#gm-menu,.gm-ov,.cl-ov,#net-lobby,#wl-dex,#em-wheel,#hx-wheel,#side,#who";
+function rectOf(id){
+  const el=typeof id==="string"?$(id):id;if(!el||el.hidden)return null;
+  const r=el.getBoundingClientRect();if(!r.width&&!r.height)return null;
+  const s=getComputedStyle(el);return s.visibility!=="hidden"&&+s.opacity>0.02?r:null;
+}
+function sheetState(){
+  let open=B().classList.contains("ph-chat-open");
+  for(const el of document.querySelectorAll(SHEETS)){
+    if(!rectOf(el))continue;
+    if((el.id!=="card"&&el.id!=="side")||el.querySelector("textarea,input:not([type=checkbox]):not([type=radio]):not([type=range])"))
+      return {open:true,full:true};
+    open=true;
+  }
+  return {open,full:false};
+}
 
 /* ───────── 가운데 기둥: 중앙 시야 비침범 (필수 상황 바만 최소 배치) ───────── */
 const STACK=["sk-bar","core-pill","qn-auto","tx-hud","tour-seg","tour-tr"];
 const PROPS=["left","right","top","bottom","transform","max-width","width"];
-const stackCache=new Map();
+let stackCache=new WeakMap();
 let brakeBtn=null;
 function ensureBrake(){if(brakeBtn)return;brakeBtn=document.createElement("button");brakeBtn.type="button";brakeBtn.id="mob-brake";brakeBtn.innerHTML=`<span>🛑<br>${L("브레이크","Brake")}</span>`;brakeBtn.setAttribute("aria-label",L("브레이크 및 핸드브레이크","Brake and handbrake"));
   let pointer=null;
@@ -255,54 +263,53 @@ function ensureBrake(){if(brakeBtn)return;brakeBtn=document.createElement("butto
   addEventListener("blur",()=>off());
   brakeBtn.addEventListener("pointerdown",on);brakeBtn.addEventListener("pointerup",off);brakeBtn.addEventListener("pointercancel",off);brakeBtn.addEventListener("lostpointercapture",off);
   document.body.appendChild(brakeBtn);}
-function clearStack(){for(const id of STACK){const el=$(id);if(!el)continue;for(const p of PROPS)el.style.removeProperty(p);el.classList.remove("ph-over");}stackCache.clear();
+function clearStack(){for(const id of STACK){const el=$(id);if(!el)continue;for(const p of PROPS)el.style.removeProperty(p);el.classList.remove("ph-over");}stackCache=new WeakMap();
   for(const id of ["wl-bar","ph-chatpv","net-box","hx-bar"]){const el=$(id);if(el)for(const p of PROPS)el.style.removeProperty(p);}}
 // 숫자는 화면에서 잰 px: zoom이 걸린 요소(ui-polish.js 크기 조절)는 그만큼 나눠서 넣는다
 const zoomOf=el=>parseFloat(getComputedStyle(el).zoom)||1;
 function setS(el,o){const key=JSON.stringify(o);if(stackCache.get(el)===key)return;stackCache.set(el,key);const z=zoomOf(el);
   for(const p of PROPS){if(p in o){const v=o[p];el.style.setProperty(p,typeof v==="number"?(v/z).toFixed(1)+"px":v,"important");}else el.style.removeProperty(p);}}
-function rectOf(id){const el=typeof id==="string"?$(id):id;return shown(el)?el.getBoundingClientRect():null;}
 function tick(){mode();if(document.hidden)return;const b=B(),driving=touchish()&&!!window.Vehicles?.driving();
   b.classList.toggle("mob-driving",driving);
   if(driving)ensureBrake();
   if(!driving&&window.__mobBrake){window.__mobBrake=false;brakeBtn?.classList.remove("on");}
   if(!isOn())return;
   const W=innerWidth,H=innerHeight,land=b.classList.contains("ph-land");rideBtn();
-  const hm=$("hx-main");if(hm){if(driving){if(!hm.__mobDrv){hm.__mobDrv=true;hm.addEventListener("click",e=>{if(b.classList.contains("mob-driving")&&window.Vehicles&&Vehicles.dismount){e.stopImmediatePropagation();e.preventDefault();Vehicles.dismount();}},true);}}}
+  const hm=$("hx-main");if(driving&&hm&&!hm.__mobDrv){hm.__mobDrv=true;hm.addEventListener("click",e=>{if(b.classList.contains("mob-driving")&&window.Vehicles&&Vehicles.dismount){e.stopImmediatePropagation();e.preventDefault();Vehicles.dismount();}},true);}
   const sh=sheetState();b.classList.toggle("ph-sheet",sh.open);b.classList.toggle("ph-sheet-full",sh.full);
-  const joy=rectOf("joy");if(joy)b.style.setProperty("--ph-joyw",Math.round(joy.width)+"px");
+  if(sh.full)return; // 닫힌 뒤 첫 tick에서 실제 조작 위치를 다시 잰다.
+  const joy=rectOf("joy");
   // 몬스터 겨루기 줄
-  const wl=$("wl-bar");const battle=shown(wl);b.classList.toggle("ph-battle",battle);
-  // 왼쪽 묶음: 💬 버튼은 조이스틱 바로 위(조이스틱 크기 설정을 따른다)
+  const wl=$("wl-bar");const battle=!!rectOf(wl);b.classList.toggle("ph-battle",battle);
+  // 조이스틱 위에 채팅을 쌓는다.
   const cb=$("ph-chatbtn");if(cb&&joy){const bt=Math.round(H-joy.top+12);cb.style.bottom=bt+"px";}
-  const cbr=rectOf("ph-chatbtn")||joy;
-  // 근처 학생 칸(#net-box)과 미리보기는 💬 위로 쌓는다
+  const chatRect=rectOf(cb),cbr=chatRect||joy;
   let lb=cbr?Math.round(H-cbr.top+8):200;
-  const nb=$("net-box");if(nb){const near=$("net-near");if(near&&!near.hidden){setS(nb,{bottom:lb,top:"auto"});const r=nb.getBoundingClientRect();if(r.height)lb=Math.round(H-r.top+6);}else setS(nb,{bottom:lb,top:"auto"});}
+  const nb=$("net-box");if(nb){setS(nb,{bottom:lb,top:"auto"});
+    const near=$("net-near");if(near&&!near.hidden){const r=nb.getBoundingClientRect();if(r.height)lb=Math.round(H-r.top+6);}}
   const pv=$("ph-chatpv");if(pv)setS(pv,{bottom:lb});
   b.style.setProperty("--ph-leftb",(cbr?Math.round(H-cbr.top+10):210)+"px");
-  // 기둥의 가로 범위와 바닥
+  if(!battle)b.style.removeProperty("--hud-bar-h");
+  // 배치 범위
   let Lx=8,Rx=W-8,base;
   const rightEls=["hx-main","vh-btn","bk-btn",...FAN,...(b.classList.contains("ph-ride-open")?RIDES:[])].map(rectOf).filter(Boolean);
-  if(land){const leftEls=[joy,rectOf("ph-chatbtn")].filter(Boolean);Lx=Math.max(8,...leftEls.map(r=>r.right+10));Rx=Math.min(W-8,...rightEls.map(r=>r.left-10));
+  if(land){const leftEls=[joy,chatRect].filter(Boolean);Lx=Math.max(8,...leftEls.map(r=>r.right+10));Rx=Math.min(W-8,...rightEls.map(r=>r.left-10));
     if(battle){setS(wl,{left:Lx,right:W-Rx});}
     // 행동 줄은 단추 폭만큼만, 조이스틱과 부채꼴 사이 가운데(예전엔 그 사이를 꽉 채워 화면 아래를 넓게 가렸다)
     const hb=$("hx-bar");if(hb)setS(hb,{left:Math.round((Lx+Rx)/2),right:"auto",transform:"translateX(-50%)","max-width":Math.round(Rx-Lx)});
     const bar=rectOf(battle?"wl-bar":"hx-bar");base=bar?H-bar.top+6:16;}
   else{if(wl)setS(wl,{});const hb=$("hx-bar");if(hb)setS(hb,{});if(battle){const h=Math.round(wl.getBoundingClientRect().height)||120;const want=Math.max(62,h);if(b.style.getPropertyValue("--hud-bar-h")!==want+"px")b.style.setProperty("--hud-bar-h",want+"px");}
-    else b.style.removeProperty("--hud-bar-h");
-    const all=[...rightEls,rectOf("hx-sug"),rectOf("ph-chatbtn"),joy,rectOf(battle?"wl-bar":"hx-bar")].filter(Boolean);base=all.length?Math.max(...all.map(r=>H-r.top))+6:H*0.4;
-    if(pv&&shown(pv)){const r=pv.getBoundingClientRect();base=Math.max(base,H-r.top+6);}}
-  if(land&&!battle)b.style.removeProperty("--hud-bar-h");
+    const all=[...rightEls,rectOf("hx-sug"),chatRect,joy,rectOf(battle?"wl-bar":"hx-bar")].filter(Boolean);base=all.length?Math.max(...all.map(r=>H-r.top))+6:H*0.4;
+    const r=rectOf(pv);if(r)base=Math.max(base,H-r.top+6);}
   // 위 한계: 상태판(이벤트, 공지 포함) 아래, 세로에선 퀘스트 추적기 아래
-  let topLim=0;const tc=parseFloat(document.documentElement.style.getPropertyValue("--ui-top-c"))||0;topLim=tc+6;
+  let topLim=(parseFloat(document.documentElement.style.getPropertyValue("--ui-top-c"))||0)+6;
   if(!land){const tr=rectOf("qn-tracker");if(tr)topLim=Math.max(topLim,tr.bottom+6);const tp=rectOf("tut-panel");if(tp)topLim=Math.max(topLim,tp.bottom+6);}
   const maxY=H-topLim;let y=base;const cx=Math.round((Lx+Rx)/2),mw=Math.max(120,Math.round(Rx-Lx));
   for(const id of STACK){const el=$(id);if(!el||el.classList.contains("pn-moved"))continue;
-    const vis=!el.hidden&&el.getClientRects().length&&getComputedStyle(el).display!=="none";if(!vis){el.classList.remove("ph-over");continue;}
+    if(el.hidden||!el.getClientRects().length){el.classList.toggle("ph-over",false);continue;}
     setS(el,{left:cx,right:"auto",top:"auto",bottom:Math.round(y),transform:"translateX(-50%)","max-width":mw});
     const h=Math.round(el.getBoundingClientRect().height)||0;if(!h)continue;
-    if(y+h>maxY){el.classList.add("ph-over");}else{el.classList.remove("ph-over");y+=h+6;}}}
+    if(!el.classList.toggle("ph-over",y+h>maxY))y+=h+6;}}
 
 /* ───────── 채팅 시트 ───────── */
 const EMO=["👋","🙇","🎉","😂","❤️","🔥","🙌","📚"];
@@ -391,5 +398,5 @@ function start(){css();buildChat();mode();
   let n=0;const w=setInterval(()=>{if($("hx-scoot")||++n>40){clearInterval(w);fan();}},500);
   setInterval(tick,450);setInterval(()=>{if(isOn()&&!document.hidden)badge();},3000);}
 if(document.readyState==="loading")addEventListener("DOMContentLoaded",start);else start();
-window.PhoneUI={on:isOn,land:()=>isOn()&&isLand(),chat,rides:rideOpen,relayout:()=>{stackCache.clear();fan();tick();}};
+window.PhoneUI={on:isOn,land:()=>isOn()&&isLand(),chat,rides:rideOpen,relayout:()=>{stackCache=new WeakMap();fan();tick();}};
 })();
