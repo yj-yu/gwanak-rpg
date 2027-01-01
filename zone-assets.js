@@ -266,7 +266,8 @@ function mergeBaked(list){
 }
 const lw=(x,y,z,yaw,lx,ly,lz)=>{const c=Math.cos(yaw),s=Math.sin(yaw);return [x+lx*c+lz*s,y+ly,z-lx*s+lz*c];};
 /* 글씨 아틀라스 (1024², 캔버스로 그림 — 다운로드 없음) */
-const AW=1024,acv=document.createElement("canvas");acv.translate=false;acv.width=acv.height=AW;const ag=acv.getContext("2d");ag.fillStyle="#d8d4cc";ag.fillRect(0,0,AW,AW);
+const AW=1024;
+let acv=document.createElement("canvas");acv.translate=false;acv.width=acv.height=AW;const ag=acv.getContext("2d");ag.fillStyle="#d8d4cc";ag.fillRect(0,0,AW,AW);
 let ax=0,ay=0,arow=0;const CELL={};
 const FF="'IBM Plex Sans KR','Noto Sans KR','Noto Sans CJK KR','Do Hyeon',sans-serif";
 function cell(id,w,h,draw){if(CELL[id])return CELL[id];if(ax+w>AW){ax=0;ay+=arow+3;arow=0;}if(ay+h>AW){return CELL[id]=CELL.__fallback||{u0:0,u1:0.01,vt:1,vb:0.99};}
@@ -760,6 +761,8 @@ for(const z of ZONES){await yieldF();const rn=mkR(z.id);const P=pools(z,rn);
 }
 // 아틀라스 텍스처(한 장)
 const atex=new T.CanvasTexture(acv);atex.anisotropy=4;if("colorSpace" in atex)atex.colorSpace=T.SRGBColorSpace;signMat.map=atex;signMat.needsUpdate=true;
+// All lettering is complete. Inspect the installed image even on a phone.
+if(atex.image&&atex.image!==acv){acv.width=acv.height=0;acv=atex.image;acv.translate=false;}
 
 /* ───────── 움직이는 것: 배달 로봇, 드론, 로봇 팔 (공대 구역만) ───────── */
 const ZERO=new T.Matrix4().makeScale(0,0,0);
