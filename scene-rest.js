@@ -1,10 +1,6 @@
-/* 쉬는 물체는 셈하지 않기 (scene-rest.js) window.SceneRest
-   three.js 는 프레임마다 씬의 모든 물체(5천 개 안팎)의 자리 행렬을 새로 만든다. 거의 다 가만히 있는데도 휴대폰에서 매 프레임 몇 ms 가 든다.
-   - 자리, 방향, 크기가 지난번과 같으면 행렬을 다시 만들지 않는다(부모가 움직였으면 곱셈만 다시 한다)
-   - 숨은 물체의 아래쪽은 열여섯 프레임에 한 번만 본다. 다시 보이는 프레임에는 바로 전부 맞춘다
-   - 주 화면을 그리는 동안에는 씬의 첫 줄 아이들 가운데 그릴 것이 없는 것(숨은 것, 묶음이 대신 그리는 고정 메시)을 뺀 짧은 목록을 쓴다.
-     목록은 열두 프레임마다, 그리고 숨은 것이 켜지거나 묶음이 풀리면 바로 다시 만들고, 뺀 것도 여덟 프레임에 한 번은 자리를 새로 셈해 움직임을 놓치지 않는다. 그리는 동안 말고는 scene.children 이 원래 그대로다
-   결과는 원래와 같다. three.min.js 바로 뒤에 읽는다. ?rest=0 끄기. 점검 tests/static-batchtest.cjs */
+/* SceneRest. Cache unchanged matrices and rotate updates for hidden or
+   batched branches. Keep original child arrays outside the main render.
+   Load after Three. ?rest=0 disables it. See tests/scene-lists.cjs. */
 (function(){
 "use strict";
 const T=window.THREE;const API=window.SceneRest={off:!T||new URLSearchParams(location.search).get("rest")==="0",frame:0,skipped:0};
@@ -50,7 +46,7 @@ const B=T.WebGLRenderer;
 function idle(o){// 아래까지 모두 묶음이 대신 그리는 고정 메시인가(static-batch.js 의 가림 표시)
   if(o.isLight||o.isCamera||o.isSkinnedMesh)return false;if((o.isMesh||o.isLine||o.isPoints||o.isSprite)&&o.layers.__veiled!==true)return false;
   const c=o.children;if(c.length>6||!c.length&&!o.isMesh)return false;for(let i=0;i<c.length;i++)if(c[i].visible===false||!idle(c[i]))return false;return true;}
-// 셋으로 나눈다: 그릴 것(short), 숨은 것(hid: 다시 켜지면 그 프레임에 바로 다시 나눈다), 묶음이 대신 그리는 것(left)
+// Partition visible, hidden and batched branches.
 function shorten(s){
   // Overwrite existing slots before trimming. Drop removed objects even when a list empties.
   const f=s.children,a=s.__short||[],b=s.__left||[],h=s.__hid||[];
@@ -66,12 +62,82 @@ function shorten(s){
   s.__short=a;s.__left=b;s.__hid=h;s.__at=API.frame;s.__n=f.length;s.__last=f[f.length-1];
   API.left=left;API.kept=keep;API.hidden=hide;
 }
-class Renderer extends B{constructor(p){super(p);const inner=this.render;this.render=function(s,c){
+// r160 installs one dispose function per GPU cache. Objects can be off the
+// scene (reflections, wardrobe, batched originals) when the device is lost.
+// Index by function, never by a strong reference to the object or owner.
+function watchDevice(r){
+  let bags;
+  const events=T.EventDispatcher.prototype,listen=events.addEventListener;
+  const cutout=m=>m.alphaTest>0&&(m.map||m.alphaMap);
+  events.addEventListener=function(type,f){
+    if(type==="dispose"&&(this.isBufferGeometry||this.isInstancedMesh||this.isRenderTarget||
+      this.isMaterial&&cutout(this))&&!this.hasEventListener(type,f)){
+      let bag=bags.get(f);
+      if(!bag)bags.set(f,bag=[]);
+      if(bag.length>=(bag.limit||256)){
+        let n=0;
+        const seen=new Set();
+        for(const w of bag){
+          const o=w.deref();
+          if(o&&!seen.has(o)&&o.hasEventListener(type,f)){seen.add(o);bag[n++]=w;}
+        }
+        bag.length=n;bag.limit=Math.max(256,n*2);
+      }
+      bag.push(new WeakRef(this));
+    }
+    return listen.call(this,type,f);
+  };
+  const detach=API.detach=f=>{
+    const bag=bags.get(f);
+    if(!bag)return;
+    for(const w of bag)w.deref()?.removeEventListener("dispose",f);
+    bags.delete(f);
+  };
+  // Learn these two function identities on real uploads. The first target
+  // with one listener and a framebuffer belongs unambiguously to this device.
+  const set=r.setRenderTarget,shadow=P.onBeforeShadow;
+  let target,depth;
+  function sole(o){
+    let found;
+    for(const f of o?._listeners?.dispose||[])if(bags.has(f)){
+      if(found)return;
+      found=f;
+    }
+    return found;
+  }
+  function bind(t){
+    const result=set.apply(this,arguments);
+    if(t&&r.properties.get(t).__webglFramebuffer&&(target=sole(t))&&r.setRenderTarget===bind)r.setRenderTarget=set;
+    return result;
+  }
+  // Three has installed a depth-clone listener on this alpha-cutout
+  // material immediately before onBeforeShadow. Leave ambiguous cases alone.
+  function caster(owner,o,camera,light,g,d,group){
+    if(owner===r&&!o.customDepthMaterial&&!o.customDistanceMaterial&&(d?.isMeshDepthMaterial||d?.isMeshDistanceMaterial)){
+      const m=group?o.material[group.materialIndex]:o.material;
+      if(m&&cutout(m)&&(depth=sole(m))&&P.onBeforeShadow===caster)P.onBeforeShadow=shadow;
+    }
+    return shadow.apply(this,arguments);
+  }
+  function learn(){
+    bags=new WeakMap();
+    if(r.setRenderTarget===set)r.setRenderTarget=bind;
+    if(P.onBeforeShadow===shadow)P.onBeforeShadow=caster;
+  }
+  learn();
+  r.domElement.addEventListener("webglcontextlost",()=>{
+    detach(target);detach(depth);target=depth=null;
+  });
+  r.domElement.addEventListener("webglcontextrestored",learn);
+}
+class Renderer extends B{constructor(p){super(p);
+  if(this.domElement?.id==="c"&&typeof WeakRef==="function")watchDevice(this);
+  const inner=this.render;this.render=function(s,c){
   // A scheduled pass can run after the device stops but before the loss event.
   if(this.getContext().isContextLost()||window.__gwCtxLost&&this.domElement.id==="c")return;
   if(API.main!==c||c.layers.__view!==true||!s.isScene||s.__full)return inner.call(this,s,c);
   const f=s.children;
-  // 묶음이 대신 그리는 것이 움직였으면 이번 프레임부터 스스로 그리게 한다(첫 줄 물체는 매 프레임, 그 아래는 여덟 프레임에 한 번 본다)
+  // Check moved roots now and a rotating eighth of their descendants.
   for(let i=0,b=s.__left||[],k=API.frame&7;i<b.length;i++){const o=b[i],r=o.__rest,p=o.position,q=o.quaternion;if((i&7)===k||o.matrixWorldNeedsUpdate||r&&o.matrixAutoUpdate&&(r[0]!==p.x||r[1]!==p.y||r[2]!==p.z||
       r[3]!==q._x||r[4]!==q._y||r[5]!==q._z||r[6]!==q._w||r[7]!==o.scale.x||r[8]!==o.scale.y||r[9]!==o.scale.z))o.updateMatrixWorld();}
   API.before?.(this,s,c);
@@ -80,7 +146,7 @@ class Renderer extends B{constructor(p){super(p);const inner=this.render;this.re
   for(let i=API.frame&15,h=s.__hid;i<h.length;i+=16)h[i].updateMatrixWorld();
   s.__full=f;s.children=s.__short;try{return inner.call(this,s,c);}finally{s.children=f;s.__full=null;}};}}
 T.WebGLRenderer=Renderer;
-// 그리는 도중에 누가 씬에 넣거나 빼면 원래 목록에 한다
+// Apply edits to the full list during render.
 const cut=P.remove,addAll=P.add;
 P.add=function(){if(!this.__full)return addAll.apply(this,arguments);const s=this.children;this.children=this.__full;this.__n=-1;try{return addAll.apply(this,arguments);}finally{this.children=s;}};
 P.remove=function(){if(!this.__full)return cut.apply(this,arguments);const s=this.children;this.children=this.__full;this.__n=-1;try{return cut.apply(this,arguments);}finally{this.children=s;}};

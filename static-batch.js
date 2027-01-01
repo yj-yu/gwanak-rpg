@@ -9,16 +9,16 @@ if(API.off)return;
 const COPY=0x8F37;// 정점 배열(VAO) 상태를 건드리지 않고 올리는 자리(COPY_WRITE_BUFFER)
 const BYTES=1.2e6,SLICE=3,MINITEMS=2,MAXV=window.__isMobile?1.5e6:5e6;// 한 번에 올리는 바이트, 한 번에 쓰는 ms, 묶음이 되는 최소 개수
 class Veiled extends T.Layers{get __veiled(){return true;}test(l){return l.__view?false:super.test(l);}}
-// hide: 이번 프레임 화면에 하나도 안 걸리는 묶음. three 는 화면 목록을 만들 때 먼저 묻고 그림자에서 다시 물으므로 첫 물음에만 빠져 그림자는 남는다
+// Hide from the view pass only. Three tests shadows next.
 class OnlyView extends T.Layers{test(l){if(!l.__view)return false;if(this.hide){this.hide=false;return false;}return true;}}
 const base=T.Mesh.prototype,proto=T.Material.prototype,meshes=new Set(),groups=new Map();
 let G=null,R=null,gl=null,MD=null,root=null,serial=0,jobs=[],busy=false,frame=0;
 const AR=a=>window.MemDiet?MemDiet.peek(a):a.array;// 놓아 준 배열(mem-diet.js)을 되살리지 않고 종류와 길이만
 const batchView=a=>window.MemDiet?.batchView?.(a)??a.array;
 const sortedNames=g=>Object.keys(g.attributes).sort();
-/* 자리는 물체마다 제 상자를 65535칸으로 나눈 16비트로 담고(지름 260m 까지, 오차 2mm 이하) 남는 한 칸에 물체 번호를 넣는다: 16바이트 → 8바이트. 색은 제곱근으로 펴서 10비트씩: 6 → 4바이트 */
+/* Position uses a local 16-bit grid plus a part ID. Error stays below 2 mm at 260 m. Pack sqrt(color) to 10 bits. */
 const FINE=130,small=g=>{if(!g.boundingSphere)g.computeBoundingSphere();return g.boundingSphere.radius<FINE;};
-/* 정점 형식. 법선은 8비트, 색은 반정밀도로 모아 담으므로 모듈마다 형식이 달라도 한 묶음이 된다. uv 는 묶음 전체가 0~1 이면 16비트로 담는다 */
+/* Batch different sources with byte normals, half colors and 16-bit unit UVs. */
 const kindOf=(k,a,g)=>{const v=AR(a),K=v.constructor.name,z=a.itemSize,f=K==="Float32Array"&&!a.normalized;if(k==="position"&&z===3&&f&&small(g))return "p";
   if(k==="normal"&&z===3&&(f||K==="Int8Array"&&a.normalized))return "n";if(k==="color"&&z===3&&(f||a.isFloat16BufferAttribute))return "c";if(/^uv\d?$/.test(k)&&z===2&&(f||K==="Uint16Array"&&a.normalized))return "t";
   return `${z}${K[0]}${v.BYTES_PER_ELEMENT}${a.normalized?"n":""}${a.isFloat16BufferAttribute?"h":""}`;};
@@ -49,7 +49,7 @@ function eligible(o){
   }
   return !g.index||!!AR(g.index);
 }
-// 그리기 직전 고리가 같은 함수인 것끼리는 묶어도 된다(묶음에서 한 번만 부른다)
+// Run a shared render hook once per batch.
 // A scan also numbers singletons. Only a live mesh or batch owns its hook.
 const hooks=new WeakMap();
 let nextHook=1;
@@ -60,7 +60,7 @@ function hookId(f){
   return id;
 }
 const upright=e=>{const a=e[0]*e[0]+e[1]*e[1]+e[2]*e[2],b=e[4]*e[4]+e[5]*e[5]+e[6]*e[6],c=e[8]*e[8]+e[9]*e[9]+e[10]*e[10],m=Math.max(a,b,c)||1;return Math.abs(a-b)<m*1e-3&&Math.abs(b-c)<m*1e-3;};
-// 씬에서 빠진 물체(외관이 바뀌어 치운 건물 등)는 보이지 않는다. 맨 위가 씬인지까지 본다
+// Detached ancestors hide their entire branch.
 const inScene=o=>{while(o.parent)o=o.parent;return o===G.scene;};
 const shown=o=>{let q=o;for(let p=o;p;p=p.parent){if(p.visible===false)return false;q=p;}return q===G.scene;};
 // Near windows only hide the end of this range. Copy the whole range once.
@@ -158,7 +158,7 @@ function uploadView(K,n){
 }
 class Group{
   constructor(key,mat,names,receive,order){this.order0=order||0;this.key=key;this.src=mat;this.names=names;this.receive=receive;this.items=[];this.ready=false;this.main={s:new Int32Array(64),c:new Int32Array(64),n:0,tri:0};this.shade={s:new Int32Array(64),c:new Int32Array(64),n:0,tri:0};}
-  /* 여러 프레임에 걸쳐 복사한다. 도중에 임시 모양이 교체돼도 처음 고른 모양만 읽는다. */
+  /* Keep reading the original geometry across yields. */
   *build(){
     // Check the source about to be read. A removed preview must not
     // cancel the work for its neighbours or keep the old mesh alive.
@@ -183,7 +183,7 @@ class Group{
     for(const it of this.items){// 이 재질이 쓰는 정점만 골라 번호를 다시 매긴다
       if(!valid(it))continue;
       const g=it.r.g,ix=g.index?batchView(g.index):null,n0=g.attributes.position.count,end=Math.min(it.start+it.count,ix?ix.length:n0);it.count=Math.max(0,end-it.start);
-      // 정점 묶음 하나를 여러 메시가 나눠 쓰는 일이 많다(산비탈, 땅 조각). 쓰는 정점만 옮기지 않으면 같은 정점이 수십 번 겹친다
+      // Shared terrain arrays need only the vertices used by this slice.
       const whole=it.r.parts.length===1&&n0*3<it.count;
       if(ix&&!whole)yield* remap(it,ix,n0,valid);
       else if(ix){it.use=null;it.ix=ix;it.nv=n0;it.ix0=it.start;it.map=0;}
@@ -261,7 +261,7 @@ class Group{
           }
         }
         else if(o.q==="c"){
-          // 양수인 반정밀도는 부호 없는 비트 순서가 값의 순서와 같다. 1과 10000은 정확히 표현된다.
+          // Positive half floats sort as unsigned bits. Both bounds are exact.
           const f=src instanceof Float32Array,cap=f?1e4:half(1e4);let m=f?1:half(1);
           sq=f?null:new Map();
           for(let v=0;v<N;v++){
@@ -317,7 +317,7 @@ class Group{
     this.items.forEach((it,n)=>this.place(it,n));this.tex.needsUpdate=true;
     const u={value:this.tex};const form=(out.position.q==="p"?1:0)|(out.color?.q==="c"?2:0);this.mat=variant(this.src,u,form);this.depth=depthFor(u,form&1);this.mesh=new BatchMesh(this);
     yield;
-    // 셰이더를 먼저 컴파일하고(병렬 컴파일이면 기다리는 동안 멈추지 않는다) 끝나면 바꿔 끼운다
+    // Swap only after parallel compilation finishes.
     const before=R.getRenderTarget(),target=window.Render?.target?.()||null,tmp=new T.Group();tmp.add(this.mesh);this.mesh.layers=new T.Layers();
     try{R.setRenderTarget(target);R.compile(tmp,G.camera,G.scene);
       let sun=null;G.scene.traverse(o=>{if(o.isDirectionalLight&&o.castShadow&&o.shadow.map)sun=o;});
@@ -325,7 +325,7 @@ class Group{
     }catch(e){}finally{this.mesh.material=this.mat;R.setRenderTarget(before);}
     const prog=()=>R.properties.get(this.mat).currentProgram;for(let i=0;i<400&&prog()&&prog().isReady&&!prog().isReady();i++)yield "wait";
     this.mesh.layers=new OnlyView();this.mesh.layers.hide=false;
-    // 처음 그리는 프레임에 그림을 몰아 올리지 않게 한 장씩 미리 올린다
+    // Spread uploads ahead of first use.
     for(const k in this.src){const t=this.src[k],d=t&&t.isTexture&&t.version&&!t.isRenderTargetTexture&&t.source?.data;if(!d||d.complete===false||R.properties.get(t).__version===t.version)continue;yield;try{R.initTexture(t);}catch(e){}yield;}
     // Pruning never changes shader row numbers.
     prune();
@@ -418,7 +418,7 @@ function sweep(){
 // 묶음이 정점을 모두 갖고 있으니 원래 배열은 놓는다. 다시 읽으면 묶음의 버퍼에서 되살린다(mem-diet.js)
 function adopt(r){
   const D=window.MemDiet,g=r.g,P=r.parts,n0=g.attributes.position.count,x=g.index,xn=x?x.count:n0;if(!D||D.off||!P.every(it=>it.g.ready&&it.map!==undefined)||P.reduce((a,it)=>a+it.count,0)<xn)return;
-  // 산비탈, 땅 조각은 정점 속성 하나를 여러 모양이 나눠 쓴다. 이 메시가 쓰는 정점만으로 되살리면 남의 정점이 0 이 되므로, 빠짐없이 갖고 있을 때만 놓는다
+  // Never drop shared terrain buffers with missing vertices.
   // A single short slice cannot be complete. One contiguous range from
   // vertex zero covering the entire buffer needs no temporary bitmap.
   if(P.length===1&&P[0].nv<n0)return;
@@ -549,7 +549,7 @@ function* scan(){
     }
     for(const c of o.children)stack.push(c);if((++n&63)===0&&performance.now()>API._until)yield;
   }
-  // 모든 조각이 묶음에 들어가는 메시만. 짝이 적은 묶음이 빠지면 거기 걸친 메시도 빠지므로 되풀이해 추린다
+  // Filtering small groups can invalidate other groups. Require every part.
   for(let again=true;again;){
     yield;
     again=false;const bad=new Set();
@@ -586,7 +586,7 @@ function pump(){
   }
   gl.bindBuffer(COPY,null);busy=false;
 }
-/* 묶음 치우기: 물체가 씬에서 빠진 지 30초가 지나면 놓고, 남은 것이 없는 묶음은 지운다. 남은 것이 4할이 안 되면 풀어서 다시 묶는다 */
+/* Release after 30 s off scene. Rebuild below 40% occupancy. */
 function clean(){
   const t=performance.now();for(const r of meshes){if(inScene(r.o)){r.out=0;if(r.dead&&r.parts.every(p=>!groups.has(p.g.key)||p.g.gone))meshes.delete(r);continue;}if(!r.out)r.out=t;else if(t-r.out>30000){veil(r,false);r.expired=r.dead=true;meshes.delete(r);if(seen.get(r.o)===r)seen.delete(r.o);}}
   let n=0;for(const g of API.groups.slice()){if(!g.ready||!g.nv)continue;let live=0,dirty=false;
@@ -635,14 +635,14 @@ function sweepShared(){
   API.shed=(API.shed||0)+n;}
 setInterval(()=>{if(root&&!API.off&&!jobs.length&&!trash.length&&(window.DrawGate?.still?.()??true)){if(API.groups.length)clean();if(sharedDue)sweepShared();}},4000);
 API.scan=()=>{if(root&&!API.off&&!scanning){scanning=true;jobs.push(scan());}};
-/* 로딩 화면 뒤에서 한꺼번에 묶는다(index.html settle). 본 장면을 아직 그리지 않으므로 자리 살피기도 직접 돌린다. 끝났으면 true */
+/* During settle no main draw runs. Advance transforms here. */
 let pass=0;API.finish=()=>{if(!root||API.off)return true;if(jobs.length)return false;if(pass<3){pass++;G.scene.updateMatrixWorld();API.scan();return false;}G.camera.updateMatrixWorld();frame=1;for(let i=0;i<8;i++)tick();const t=performance.now();while(trash.length&&performance.now()-t<25)sweep();return !trash.length;};
 Object.defineProperty(API,"pending",{get:()=>jobs.length});
 API.left=()=>{let out=0,dead=0;for(const r of meshes){if(!inScene(r.o))out++;if(r.dead)dead++;}let nv=0,live=0;for(const g of API.groups){nv+=g.nv||0;for(const it of g.items)if(!it.r.dead&&inScene(it.r.o))live+=it.nv||0;}return {sbOut:out,sbDead:dead,sbLive:Math.round(live/(nv||1)*100)};};// 점검용: 씬에서 빠졌는데 쥐고 있는 것, 묶음 가운데 아직 쓰는 비율(%)
 API.stats=()=>{let veiled=0;for(const r of meshes)if(r.on)veiled++;return {md:!!MD,groups:API.groups.filter(g=>g.ready).length,meshes:meshes.size,veiled,items:API.groups.reduce((a,g)=>a+g.items.length,0),vertices:API.groups.reduce((a,g)=>a+(g.nv||0),0),main:API.groups.reduce((a,g)=>a+g.main.n,0),shadow:API.groups.reduce((a,g)=>a+g.shade.n,0),busy:jobs.length};};
-// Three는 GPU를 복구할 때 새 버퍼 저장소를 쓰지만 예전 해제 함수는 계속 남는다.
-// 첫 그리기에서 비어 있는 인스턴스 하나로 이 렌더러의 함수 두 개만 식별한다.
-// 카메라나 다른 렌더러가 공유하는 자원에 가짜 dispose 이벤트를 보내지 않는다.
+// Identify the current geometry and instance callbacks with an empty mesh.
+// Do not dispatch disposal to application code or other renderers.
+
 let releaseGeometry,releaseInstances,probe,identify=true;
 function identifyReleases(){
   identify=false;
@@ -668,11 +668,13 @@ function start(){
   setInterval(()=>{if(API.off||document.hidden)return;calm=quiet()?calm+1:0;if(calm>=2&&calm%4===2)API.scan();},1500);
   (function loop(){pump();requestAnimationFrame(loop);})();
   R.domElement.addEventListener("webglcontextlost",()=>{
-    // 만들다 만 묶음도 옛 버퍼를 쓴다. 원본은 곧바로 풀고 새 화면에서 다시 모은다.
+    // Even unfinished batches use the retired device. Restore original visibility now.
     API.off=true;gone=new WeakSet();sharedDue=false;pass=0;jobs.length=0;scanning=false;calm=0;trash.length=0;
     for(const r of meshes)veil(r,false);
     root.clear();groups.clear();meshes.clear();API.groups=[];
-    G.scene.traverse(o=>{
+    const detach=window.SceneRest?.detach;
+    if(detach){detach(releaseGeometry);detach(releaseInstances);}
+    else G.scene.traverse(o=>{
       const g=o.geometry;
       if(releaseGeometry&&g?.isBufferGeometry)g.removeEventListener("dispose",releaseGeometry);
       if(releaseInstances&&o.isInstancedMesh)o.removeEventListener("dispose",releaseInstances);
