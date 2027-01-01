@@ -2023,24 +2023,33 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     if (!ins) return null;
     ins.padU = pad; // 겨울옷 부피 uniform {value: m} (npc walk-style PAD). 플레이어와 쌍둥이는 null
     if (ins.sp) for (const x of ins.pc) if (x.sl === AVC[32] && x.m.isSkinnedMesh && x.src.length === 1 && isSkin(x.src[0].name) && x.m.geometry.userData.bty !== undefined || x.g0) await sliceG(shapedGeoG(x.m, x.g0 || x.m.geometry, ins.sp, fs, ns));
-    live.add(ins); await gap();
-    if (!live.has(ins)) return null;
-    ins.dyes = [];
-    dressInst(ins, p); paintInst(ins, p, deferFace);
-    if (batchOutfit) {
-      await sliceG(batchOutfit(THREE,ins,nightOf,p));
-      if (!live.has(ins)) { ins.outfit?.(); return null; }
+    live.add(ins);
+    let key;
+    try {
+      await gap();
+      if (!live.has(ins)) return null;
+      ins.dyes = [];
+      dressInst(ins, p); paintInst(ins, p, deferFace);
+      if (batchOutfit) {
+        await sliceG(batchOutfit(THREE,ins,nightOf,p));
+        if (!live.has(ins)) { ins.outfit?.(); return null; }
+      }
+      playClip(ins, AVC[25], 1); ins.mx.update(0); for (const [b, v] of ins.sh) b.scale.copy(v);
+      if (carry && ins.pb[13]) {
+        ins.item = buildCarry(carry, accMat);
+        ins.am.push(ins.item);
+        ins.w.add(ins.item);
+      }
+      ins.w.traverse(o => { if (o.isMesh) o.castShadow = false; });
+      key = JSON.stringify(p);
+    } catch (error) {
+      if (live.delete(ins)) dispInst(ins);
+      else ins.outfit?.();
+      throw error;
     }
-    playClip(ins, AVC[25], 1); ins.mx.update(0); for (const [b, v] of ins.sh) b.scale.copy(v);
-    if (carry && ins.pb[13]) {
-      ins.item = buildCarry(carry, accMat);
-      ins.am.push(ins.item);
-      ins.w.add(ins.item);
-    }
-    ins.w.traverse(o => { if (o.isMesh) o.castShadow = false; });
     const b = { t: 1 + Mrnd() * 2, p: -1, n: 0 };
     return {
-      obj: ins.w, profile: p, key: JSON.stringify(p),
+      obj: ins.w, profile: p, key,
       // Only close views need a private multisampled face texture. Do not
       // bake a partially closed eyelid when promoted in the middle of a blink.
       detailFace(reuse) {
@@ -2096,7 +2105,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         speak(ins,sdt,line,p.mouth,meal?.lift);
         blinkI(ins, b, sdt);
       },
-      dispose() { live.delete(ins); dispInst(ins); },
+      dispose() { if (live.delete(ins)) dispInst(ins); },
     };
   }
 

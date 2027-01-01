@@ -42,7 +42,8 @@ const code = read("koop/avatar/avatar.js").replace(/^import .*$/gm,"").replace(/
     "buildInst=fixture; dressInst=()=>{}; drawFT=()=>{};",
     "buildFaceMesh=()=>new THREE.Mesh(new THREE.BufferGeometry(),faceMat);",
     "wOpen=true;",
-    "return { wear,paintInst,dispInst,paintC,doubleC,nightMats,previewMats,previewFill,",
+    "readyP=Promise.resolve(true); normalize=p=>p;",
+    "return { makeDouble,live,wear,paintInst,dispInst,paintC,doubleC,nightMats,previewMats,previewFill,",
     "get act(){return act;},setOpen(v){ wOpen=v; if(!v)previewFill(null); } };"
   ].join("\n"));
 const build = Function("globalThis","cfg","meta","fixture",'"use strict";\n'+
@@ -130,6 +131,35 @@ async function main() {
   assert.equal(mgr.paintC.size,total);
   assert.equal(mgr.nightMats.size,total);
   assert.equal(lost,peerMats.length+1,"only the old face target should also retire");
+  // A partial crowd outfit can fail after the body has joined the live set.
+  // Keep another actor wearing some of the same dyes throughout all retries.
+  const other=await mgr.makeDouble(look(100),{deferFace:true});
+  assert.equal(mgr.live.size,1);
+  const keep=new Map([...mgr.doubleC].map(([k,m])=>[k,[m,m.dyeUsers]]));
+  assert(keep.size>0);
+  const failure=Error("interrupted outfit");
+  let retired=0,stopped=0;
+  function* interrupted(T,ins){
+    ins.outfit=()=>{retired++;ins.outfit=null;};
+    ins.mx.stopAllAction=()=>stopped++;
+    yield;
+    throw failure;
+  }
+  for(let i=0;i<32;i++)await assert.rejects(
+    mgr.makeDouble(look(i+100),{deferFace:true,batchOutfit:interrupted}),e=>e===failure);
+  console.log("after 32 failed outfits",{live:mgr.live.size,dyes:mgr.doubleC.size,retired,stopped});
+  assert.equal(mgr.live.size,1);
+  assert.equal(retired,32);
+  assert.equal(stopped,32);
+  assert.equal(mgr.doubleC.size,keep.size);
+  for(const [k,[m,n]] of keep){
+    assert.equal(mgr.doubleC.get(k),m);
+    assert.equal(m.dyeUsers,n);
+  }
+  other.dispose();other.dispose();
+  assert.equal(mgr.live.size,0);
+  assert.equal(mgr.doubleC.size,0);
+  assert.equal(mgr.nightMats.size,total);
   console.log("Wardrobe material lifetime OK");
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
