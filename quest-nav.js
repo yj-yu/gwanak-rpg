@@ -474,7 +474,7 @@ let qBody=null,qX=null,qA=null,qRows=[],lastXH="",lastAutoOn=null,pinA=null,pinT
 let actionKey="",pinDistance="",pinTitle="",pinCol="",pinEdge=null,pinRot="",pinXY="",layKey="",miniRect=null,miniRectT=0,miniVis=false,miniStyleKey="";
 // 가로로 든 휴대폰(높이 500 이하 터치)도 휴대폰으로: 추적기를 접은 채 시작(2026-11-30)
 const mobile=()=>innerWidth<760||(innerHeight<=500&&matchMedia("(pointer:coarse)").matches);
-addEventListener("resize",()=>{miniRectT=0;frT=0;layKey="";try{if(T&&S.fold==null)applyFold();}catch(_){}});
+addEventListener("resize",()=>{miniRectT=0;frC=null;layKey="";try{if(T&&S.fold==null)applyFold();}catch(_){}});
 function buildDOM(){const st=document.createElement("style");st.id="qn-css";st.textContent=CSS;document.head.appendChild(st);
   T=document.createElement("div");T.id="qn-tracker";T.className="panel";T.setAttribute("aria-label","퀘스트 추적기");
   T.innerHTML=`<div class="qh"><b>🧭 목표</b><button type="button" class="qa" title="자동 이동 (G)">▶ 자동 <span class="qk">G</span></button><button type="button" class="qs" title="길안내 설정">⚙</button><button type="button" class="qf" title="접기/펴기">▴</button></div><div class="qbody"></div><div class="qx"></div><div class="qset" hidden></div>`;
@@ -553,6 +553,11 @@ function freeRect(){const now=performance.now();if(frC&&now-frT<8000)return frC;
   const hud=$("hud");if(vis(hud)){const q=hud.getBoundingClientRect();if(q.width<W/2)l=Math.max(l,q.right);else t=Math.max(t,q.bottom);}
   for(const e of [$("side"),T]){if(!vis(e))continue;const q=e.getBoundingClientRect();if(!q.width)continue;if(q.width<W/2&&q.left>W/2)r=Math.min(r,q.left);else if(q.top>H/2)b=Math.min(b,q.top);else if(q.width<W/2)t=Math.max(t,Math.min(q.bottom,H/2));}
   if(document.body.classList.contains("phone")){t=Math.max(t,116);b=Math.min(b,H-270);}
+  else if(W>760&&vis($("hx-bar"))){
+    // PC 행동 줄 64px 위에 상호작용, 이동, 수집 안내가 쌓인다. 안내가 뜨기 전에도 자리를 비운다.
+    b=Math.min(b,H-196);
+    const row=$("hx-now");if(vis(row))t=Math.max(t,Math.min(row.getBoundingClientRect().bottom,b-120));
+  }
   if(r-l<200){l=0;r=W;}if(b-t<120){t=0;b=H;}frC=[l,t,r,b];return frC;}
 function drawPin(){
   // Vehicle navigation uses road arrows and the minimap; screen-space labels obscure the car.
@@ -582,7 +587,7 @@ function mapPath(P){
 // 미니맵 위 경로선 (미니맵은 북쪽 위, 캔버스 1px ≈ 2.2m, 가운데가 나)
 function drawMini(){const mini=$("mini");const it=displayTarget(current());
   if(!mini||!S.mini||!it||document.body.classList.contains("ui-clean")){if(miniOv&&miniVis){miniOv.style.display="none";miniVis=false;}return;}
-  if(!miniObs){miniObs=true;if(window.ResizeObserver)new ResizeObserver(()=>{miniRectT=0;}).observe(mini);if(window.Panels)Panels.on("change",()=>{miniRectT=0;frT=0;});}
+  if(!miniObs){miniObs=true;if(window.ResizeObserver)new ResizeObserver(()=>{miniRectT=0;}).observe(mini);if(window.Panels)Panels.on("change",()=>{miniRectT=0;frC=null;});}
   const now=performance.now();
   if(!miniRect||!miniRectT||now-miniRectT>8000){miniRectT=now;miniRect=getComputedStyle(mini).display==="none"?null:mini.getBoundingClientRect();}
   if(!miniRect||!miniRect.width){if(miniOv&&miniVis){miniOv.style.display="none";miniVis=false;}return;}
