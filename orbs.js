@@ -102,7 +102,6 @@ function inject(){const set=$("ui-set");if(!set||$("ui-orb-row"))return;const gf
   row.innerHTML=`<span>${L("체력 표시","Vitals display")}</span><span class="ui-seg" id="ui-orb-seg" role="group" aria-label="${L("체력 표시","Vitals display")}"><button type="button" data-v="orb">${L("시험관","Tubes")}</button><button type="button" data-v="bar">${L("바","Bars")}</button></span>`;
   if(gfx&&gfx.nextSibling)host.insertBefore(row,gfx.nextSibling);else host.appendChild(row);
   for(const b of row.querySelectorAll("button"))b.onclick=()=>setMode(b.dataset.v);syncSeg();}
-function wrapUI(){const U=window.__ui;if(!U||!U.openSettings||U.openSettings.__orbs)return;const f=U.openSettings;const w=function(){const r=f.apply(this,arguments);try{inject();}catch(_){}return r;};w.__orbs=1;U.openSettings=w;}
 
 /* ───────── 2) 월드 회복 구슬 ───────── */
 const KIND={hp:{c:"#ff4a3a",n:L("빨간 구슬","red orb")},mp:{c:"#4aa8ff",n:L("파란 구슬","blue orb")},st:{c:"#6af07a",n:L("초록 구슬","green orb")}};
@@ -189,7 +188,7 @@ function boot(){if(!window.__g||!__g.P||!window.Vitals||!window.__rpg||!document
   if(G.scene){root=new THREE.Group();root.name="orbs";G.scene.add(root);try{buildSprings();}catch(e){console.warn("[Orbs] springs",e);}}
   try{window.Balance&&Balance.caps&&!Balance.caps.orb&&(Balance.caps.orb={label:L("회복 구슬","recovery orbs"),xp:0,money:0,rep:0,st:400,free:999});}catch(_){}
   try{RPGSave.register("orbs",{collect,apply});}catch(_){}
-  setInterval(()=>{wrapUI();inject();},1500);
+  addEventListener("gwanak:settings",inject);inject();
   requestAnimationFrame(frame);console.log("[Orbs] ready");}
 function reattach(){if(cD&&cD.parentNode!==panel)panel.appendChild(cD);}
 window.Orbs={reattach,get mode(){return PREF.mode;},setMode,drop,drops:()=>DROPS.map(o=>({k:o.k,x:o.x,z:o.z,t:o.t})),springs:()=>SPR.map(s=>({id:s.id,n:s.n,k:s.k,x:s.x,z:s.z,ready:springReady(s)})),

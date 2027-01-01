@@ -46,12 +46,13 @@ function inject(){const set=document.getElementById("ui-set");if(!set||document.
   const sec=document.createElement("section");sec.id="cheat-sec";
   sec.innerHTML='<h3>치트 (싱글 플레이 전용)</h3><label class="ui-chk"><input type="checkbox" id="cheat-free"> 뭐든지 공짜로 사기</label><p class="note" id="cheat-note"></p>';
   const cred=document.getElementById("ui-cred");const before=cred&&cred.closest("section");if(before&&before.parentNode===body)body.insertBefore(sec,before);else body.appendChild(sec);
-  document.getElementById("cheat-free").addEventListener("change",e=>{C.set(e.target.checked);});sync();}
-function wrapUI(){const U=window.__ui;if(!U||!U.openSettings||U.openSettings.__cheat)return;const f=U.openSettings;const w=function(){const r=f.apply(this,arguments);inject();sync();return r;};w.__cheat=1;U.openSettings=w;}
+  document.getElementById("cheat-free").addEventListener("change",e=>{C.set(e.target.checked);});}
+addEventListener("gwanak:settings",()=>{inject();sync();});
 let netHooked=false;
-function tick(){wrapUI();inject();if(!netHooked&&window.__net&&__net.on){netHooked=true;try{__net.on("status",()=>sync());}catch(_){}}
+function tick(){if(!netHooked&&window.__net&&__net.on){netHooked=true;try{__net.on("status",()=>sync());}catch(_){}}
   if(want&&blocked())sync();else if(badge&&badge.hidden===C.free)sync();else if(!badge&&document.body)sync();}
 setInterval(tick,1500);
 if(window.GwanakMode&&GwanakMode.ready)GwanakMode.ready.then(()=>sync());
 addEventListener("DOMContentLoaded",tick);
+if(document.getElementById("ui-set")){inject();sync();}
 })();

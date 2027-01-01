@@ -334,7 +334,10 @@ function setup(g){
     $("ui-box").onclick=()=>{closeSettings();window.BlackBox?.open("show");};
     $("ui-fs").onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();}catch(e){}};
     const cr=$("credits");if(cr){$("ui-cred").innerHTML=cr.innerHTML;}}
-  function openSettings(){if(!setEl)buildSettings();if(setEl.__syncG)setEl.__syncG();if(mapOpen)closeMap();const cr=$("credits");if(cr&&cr.innerHTML)$("ui-cred").innerHTML=cr.innerHTML;setOpen=true;setEl.hidden=false;window.__audio&&__audio.play("open");}
+  function openSettings(){if(!setEl)buildSettings();if(setEl.__syncG)setEl.__syncG();if(mapOpen)closeMap();const cr=$("credits");if(cr&&cr.innerHTML)$("ui-cred").innerHTML=cr.innerHTML;setOpen=true;setEl.hidden=false;
+    // 원래 버튼과 외부 API가 모두 이 경로를 쓴다. 설정을 열 때만 추가 항목을 붙이고 맞춘다.
+    dispatchEvent(new Event("gwanak:settings"));
+    window.__audio&&__audio.play("open");}
   function closeSettings(){if(!setEl)return;setOpen=false;setEl.hidden=true;window.__audio&&__audio.play("close");}
   // 수첩 맨 아래의 긴 출처는 설정으로 옮기고 링크만 남긴다
   const cr=$("credits");if(cr){const mv=()=>{if(!cr.dataset.ui&&cr.innerHTML){cr.dataset.ui=1;cr.hidden=true;const a=document.createElement("button");a.type="button";a.textContent="지도, 사진, 강좌 자료 출처";a.style.cssText="align-self:flex-start;font-size:11px;color:var(--muted)";a.onclick=openSettings;cr.after(a);}};mv();setTimeout(mv,500);}

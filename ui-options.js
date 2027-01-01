@@ -136,7 +136,8 @@ function bind(root){
     else if(a==="sound"){const s=secOf(body,"#ui-musNow");s&&s.scrollIntoView({block:"start"});}
     else if(/^save\d$/.test(a)){const ok=T(()=>RPGSave.save(a.slice(4)),false);if(!ok&&(!window.RPGSave?.save||!window.__rpg?.started))T(()=>__g.toast(L("아직 저장할 게임이 없어요","Nothing to save yet")));}
     else if(a==="saves"){T(()=>__ui.closeSettings());T(()=>GameMenu.open("save"));}});}
-function inject(){const s=$("ui-set");if(!s||s.__uo)return;const body=s.querySelector(".ui-body");if(!body)return;s.__uo=1;
+function inject(){const s=$("ui-set");if(!s)return;if(s.__uo)return s.__uo();
+  const body=s.querySelector(".ui-body");if(!body)return;
   const d=document.createElement("section");d.id="uo-disp";d.innerHTML=dispHTML();
   const c=document.createElement("section");c.id="uo-conv";c.innerHTML=convHTML();
   const snd=secOf(body,"#ui-musNow");const after=snd?snd.nextSibling:body.firstChild;body.insertBefore(d,after);body.insertBefore(c,d.nextSibling);
@@ -146,10 +147,10 @@ function inject(){const s=$("ui-set");if(!s||s.__uo)return;const body=s.querySel
   for(const [i,n,f] of jumps){const b=document.createElement("button");b.type="button";b.textContent=i+" "+n;b.onclick=()=>{const el=f();if(el)el.scrollIntoView({block:"start",behavior:document.body.classList.contains("ui-calm")?"auto":"smooth"});};nav.appendChild(b);}
   body.prepend(nav);
   // 창을 열 때마다 다른 곳에서 바뀐 값(자동 줍기, 미니맵 등)을 다시 읽는다
-  new MutationObserver(()=>{if(!s.hidden){sync(d);sync(c);}}).observe(s,{attributes:true,attributeFilter:["hidden"]});sync(d);sync(c);}
+  s.__uo=()=>{sync(d);sync(c);};s.__uo();}
 function boot(){const st=document.createElement("style");st.id="uo-css";st.textContent=CSS;document.head.appendChild(st);
   apply("colorSafe");apply("nRadio");
-  new MutationObserver(inject).observe(document.body,{childList:true});inject();
+  addEventListener("gwanak:settings",inject);inject();
   (function w(n){const G=window.__g;if(!(G&&G.P)){if(n<600)setTimeout(()=>w(n+1),300);return;}
     for(const s of G.STOPS||[])if(s.label)register("landmark",s.label);
     if(get("camDist")!=null)apply("camDist");bLast="";bTick();})(0);}

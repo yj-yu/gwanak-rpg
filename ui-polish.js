@@ -546,11 +546,12 @@ addEventListener("keyup",e=>{if(e.key!=="Tab"||!tabDown)return;tabDown=false;cle
 /* ───────── 창 공통: #card에 ✕, 설정에 'UI 배치' ───────── */
 function cardX(){const c=$("card");if(!c||$("hx-cardx"))return;const b=document.createElement("button");b.type="button";b.id="hx-cardx";b.textContent="✕";b.title="닫기 (Esc)";b.setAttribute("aria-label","카드 닫기");
   b.onclick=()=>{try{G.closeCard();}catch(_){c.hidden=true;}};c.prepend(b);}
-function settingsHook(){new MutationObserver(()=>{const s=$("ui-set");if(!s||s.__hx)return;s.__hx=1;const body=s.querySelector(".ui-body");if(!body)return;
+function settingsHook(){const s=$("ui-set");if(!s)return;if(s.__hx)return s.__hx();
+  const body=s.querySelector(".ui-body");if(!body)return;
   const sec=document.createElement("section");sec.innerHTML=`<h3>UI 배치</h3><div class="hx-row"><button type="button" data-a="edit" class="pri">✥ UI 배치 편집 (F2)</button><label class="ui-chk"><input type="checkbox" data-a="lock"> 배치 잠금</label><button type="button" data-a="reset">↺ 배치 초기화</button><button type="button" data-a="help">⌨️ 단축키 (F1)</button></div><p class="note">패널(상태판, 미니맵, 추적기, 채팅, 수첩, 지금 줄)을 끌어서 옮기고 — 로 접을 수 있어요. 배치는 컴퓨터와 휴대폰에 따로 저장돼요.</p>`;
-  body.insertBefore(sec,body.children[2]||null);const lk=sec.querySelector('[data-a="lock"]');const syncL=()=>{lk.checked=!!(window.Panels&&Panels.locked);};syncL();
+  body.insertBefore(sec,body.children[2]||null);const lk=sec.querySelector('[data-a="lock"]');s.__hx=()=>{lk.checked=!!window.Panels?.locked;};s.__hx();
   sec.querySelector('[data-a="edit"]').onclick=()=>{__ui.closeSettings();Panels.edit(true);};lk.onchange=()=>{Panels.lock(lk.checked);};
-  sec.querySelector('[data-a="reset"]').onclick=()=>{Panels.resetAll();};sec.querySelector('[data-a="help"]').onclick=()=>{__ui.closeSettings();help();};}).observe(document.body,{childList:true});}
+  sec.querySelector('[data-a="reset"]').onclick=()=>{Panels.resetAll();};sec.querySelector('[data-a="help"]').onclick=()=>{__ui.closeSettings();help();};}
 
 /* ───────── 패널 등록(다른 모듈 요소) ───────── */
 function panelize(){const Pn=window.Panels;if(!Pn)return true;let done=true;
@@ -564,7 +565,8 @@ function panelize(){const Pn=window.Panels;if(!Pn)return true;let done=true;
 
 /* ───────── 시작 ───────── */
 function boot(){G=window.__g;const st=document.createElement("style");st.id="hx-css";st.textContent=CSS;document.head.appendChild(st);
-  buildMini();buildHudBits();buildBar();buildMove();buildNow();cardX();settingsHook();
+  buildMini();buildHudBits();buildBar();buildMove();buildNow();cardX();
+  addEventListener("gwanak:settings",settingsHook);settingsHook();
   // 수첩은 처음에는 닫아 둔다(행동 줄 📒로 연다). 사용자가 연 적이 있으면 그대로
   const side=$("side");const L=window.__uiLayout;if(side&&!(L&&L.state&&L.state.side===true))side.hidden=true;
   let n=0;const pz=setInterval(()=>{if(panelize()||++n>60)clearInterval(pz);},1000);
@@ -607,13 +609,14 @@ function applyScale(){const c=eff();const R=document.documentElement.style;R.set
 function saveSC(){try{localStorage.setItem(SK,JSON.stringify(SC));}catch(_){}}
 function setScale(k,v){const e=eff();const c=SC[dev()]={ui:e.ui,font:e.font};c[k]=Math.max(0.7,Math.min(1.3,+v||1));saveSC();applyScale();}
 function setSize(sz){if(!presets()[sz])return;SC[dev()]={size:sz};saveSC();applyScale();try{window.PhoneUI&&PhoneUI.relayout();}catch(_){}}
-function scaleControls(){const d=document.createElement("div");const c=eff();
+const scaleKey=()=>dev()+JSON.stringify(eff());
+function scaleControls(){const d=document.createElement("div");const c=eff();d.dataset.scale=scaleKey();
   const seg=`<div class="ui-sl hx-size"><span>${L("화면 글자와 버튼 크기","Text and button size")}</span><span class="hx-seg" role="group">${[["s",L("작게","Small")],["m",L("보통","Medium")],["l",L("크게","Large")]].map(([k,t])=>`<button type="button" data-sz="${k}" class="${c.size===k?"on":""}" aria-pressed="${c.size===k}">${t}</button>`).join("")}</span></div>`;
   d.innerHTML=`${seg}<details class="hx-fine"${c.size==="c"?" open":""}><summary>${L("세부 조절","Fine tune")}</summary>
   <div class="ui-sl"><span>UI 크기</span><input type="range" min="70" max="130" step="5" data-k="ui" value="${Math.round(c.ui*100)}" aria-label="UI 크기"><output>${Math.round(c.ui*100)}%</output></div>
   <div class="ui-sl"><span>글자 크기</span><input type="range" min="70" max="130" step="5" data-k="font" value="${Math.round(c.font*100)}" aria-label="글자 크기"><output>${Math.round(c.font*100)}%</output></div></details>
   <p class="note">${dev()==="phone"?"휴대폰":"컴퓨터"}에 따로 저장돼요. <button type="button" data-a="def">기본값</button></p>`;
-  d.querySelectorAll("input").forEach(i=>{i.addEventListener("input",()=>{i.nextElementSibling.textContent=i.value+"%";setScale(i.dataset.k,i.value/100);d.querySelectorAll("[data-sz]").forEach(b=>{b.classList.remove("on");b.setAttribute("aria-pressed","false");});});i.addEventListener("keydown",e=>e.stopPropagation());});
+  d.querySelectorAll("input").forEach(i=>{i.addEventListener("input",()=>{i.nextElementSibling.textContent=i.value+"%";setScale(i.dataset.k,i.value/100);delete d.dataset.scale;d.querySelectorAll("[data-sz]").forEach(b=>{b.classList.remove("on");b.setAttribute("aria-pressed","false");});});i.addEventListener("keydown",e=>e.stopPropagation());});
   d.querySelectorAll("[data-sz]").forEach(b=>b.onclick=()=>{setSize(b.dataset.sz);const n=scaleControls();d.replaceWith(n);});
   d.querySelector('[data-a="def"]').onclick=()=>{SC[dev()]=defScale();saveSC();applyScale();const n=scaleControls();d.replaceWith(n);};return d;}
 const CSS2=`
@@ -706,13 +709,23 @@ function appendMoreScale(m,body){
   const b2=document.createElement("button");b2.type="button";b2.textContent="📒 학기 수첩";b2.onclick=()=>{m.querySelector(".ui-x").click();$("sideToggle")?.click();};r.append(b1,b2);s.appendChild(r);
   body.append(s);
 }
-function watchSettings(){
-  new MutationObserver(()=>{const s=$("ui-set");if(!s||s.__hxs)return;const body=s.querySelector(".ui-body");if(!body)return;s.__hxs=1;const sec=document.createElement("section");sec.innerHTML="<h3>UI 크기, 글자 크기</h3>";sec.appendChild(scaleControls());body.insertBefore(sec,body.children[1]||null);}).observe(document.body,{childList:true});}
+function settingsSize(){
+  const s=$("ui-set"),body=s?.querySelector(".ui-body");if(!body)return;
+  let sec=body.querySelector(".hx-scale");
+  if(!sec){
+    sec=document.createElement("section");sec.className="hx-scale";
+    sec.innerHTML="<h3>UI 크기, 글자 크기</h3>";body.insertBefore(sec,body.children[1]||null);
+  }else if(sec.lastElementChild.dataset.scale===scaleKey())return;
+  else sec.lastElementChild.remove();
+  sec.appendChild(scaleControls());
+}
 let rzT=0;
 function boot(){const st=document.createElement("style");st.id="hx-css2";st.textContent=CSS2;document.head.appendChild(st);applyScale();
   addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(applyScale,120);});
   mq.addEventListener?mq.addEventListener("change",applyScale):mq.addListener(applyScale);
-  const w=setInterval(()=>{if(!(window.__g&&__g.P&&$("hud")))return;clearInterval(w);line();immBtn();twoTap();swipe();watchSettings();},400);}
+  const w=setInterval(()=>{if(!(window.__g&&__g.P&&$("hud")))return;clearInterval(w);line();immBtn();twoTap();swipe();
+    addEventListener("gwanak:settings",settingsSize);settingsSize();
+  },400);}
 if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);else boot();
 window.HUD&&Object.assign(window.HUD,{appendMoreScale,immersive:imm,scale:setScale,size:setSize,get sizeState(){return eff();},get scaleState(){return Object.assign({},cur());}});
 })();
