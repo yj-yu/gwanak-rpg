@@ -389,7 +389,8 @@ function wakeA(o){
   unpackA(o,s,v);ST.geo-=s.bytes;
   Object.defineProperty(o,"array",{configurable:true,enumerable:true,writable:true,value:v});
   s.drop?.();
-  const q=seenA.get(o);if(q){q.at=now();q.hot=(q.hot||0)+1;}
+  // Ignore the first upload to a new device.
+  const q=seenA.get(o);if(q){q.hot=s.packed&&s.device!==ST.device?0:(q.hot||0)+1;q.at=now();}
   return v;
 }
 for(const P of [BA,IB]){const d=Object.getOwnPropertyDescriptor(P,"needsUpdate");Object.defineProperty(P,"needsUpdate",{configurable:true,enumerable:d.enumerable,get(){return undefined;},set(v){if(v===true&&slim.has(this))wakeA(this);d.set.call(this,v);}});}
@@ -403,8 +404,7 @@ function unpackA(o,s,v){
   ST.fold-=s.bytes;ST.foldTo-=s.packed;
   if(LEAN&&v)zOf.set(v,{read:s.read,ver:o.version,bytes:s.packed});
 }
-// One outstanding restoration per attribute, even if it wakes many times.
-// Keep only a weak reference in the callback, including after adoption.
+// One weak registration per cold attribute.
 const releaseA=(w,drop,bytes,packed)=>()=>{
   all.delete(w);ST.geo-=bytes;
   if(packed){ST.fold-=bytes;ST.foldTo-=packed;}
@@ -425,8 +425,7 @@ function untrack(s){
 // Release that alias only when the exact same array has a CPU decoder.
 // A GPU or disk-only backup cannot rebuild a roof during context loss.
 const staticSources=new WeakMap();
-// A single kit can supply several parts in a row. Remember the decoded
-// array weakly, so an assembler never needs to hold it between visits.
+// A kit can reuse the decoded array without holding it between visits.
 function readSource(){
   if(this.raw)return this.raw;
   const s=this.packed;
@@ -446,7 +445,7 @@ const slimArray={
     Object.defineProperty(this,"array",{configurable:true,enumerable:true,writable:true,value:x});
   }
 };
-function slimA(o,read,drop,packed=0){const v=o.array,s={ref:new WeakRef(v),n:v.length,K:v.constructor,bytes:v.byteLength,read,drop,packed};slim.set(o,s);
+function slimA(o,read,drop,packed=0){const v=o.array,s={ref:new WeakRef(v),n:v.length,K:v.constructor,bytes:v.byteLength,read,drop,packed,device:ST.device};slim.set(o,s);
   if(packed){ST.fold=(ST.fold||0)+s.bytes;ST.foldTo=(ST.foldTo||0)+packed;}
   const source=staticSources.get(o);
   if(source&&source.raw===v){
@@ -611,7 +610,7 @@ async function refill(cv){
   if(V.db&&!V.readOnly&&!pics.size&&!lazies.size)try{
     V.db.transaction("g","readwrite").objectStore("g").delete(IDBKeyRange.bound(SID+"/t",SID+"/u",false,true));
   }catch{}
-  all.clear();pics.clear();V.lost=false;
+  all.clear();pics.clear();V.lost=false;ST.device=(ST.device||0)+1;
   for(const r of recs){r.done=false;r.tex=null;r.at=now();}
   list=[];filling=false;filled=true;cv.dispatchEvent(new Event("webglcontextrestored"));
   return true;
