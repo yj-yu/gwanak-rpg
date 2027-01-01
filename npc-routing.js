@@ -5,10 +5,9 @@ function createNpcRouter(adjacency) {
   const pending = new Set();
   const limit = 24;
 
-  // Index the continuation of every directed edge once. -1 is a junction;
-  // -2 is a dead end with only the edge back to the preceding point.
+  // Next arc per directed edge. -1 junction, -2 dead end.
   let offsets, destinations, weights, onward;
-  let counted = 0, packed = 0;
+  let counted = 0, packed = 0, spare;
   function pack(deadline) {
     if (!offsets) offsets = new Uint32Array(adjacency.length + 1);
     while (counted < adjacency.length) {
@@ -48,10 +47,17 @@ function createNpcRouter(adjacency) {
     if (tree) {
       trees.delete(source);
     } else {
-      if (trees.size >= limit) trees.delete(trees.keys().next().value);
-      const parent = new (adjacency.length <= 32768 ? Int16Array : Int32Array)(adjacency.length).fill(-1);
+      // Routes own their waypoint lists. Only the evicted buffers are free.
+      if (trees.size >= limit) {
+        const id = trees.keys().next().value;
+        tree = trees.get(id);
+        trees.delete(id);
+      }
+      const n = adjacency.length;
+      const parent = (tree?.parent || new (n <= 32768 ? Int16Array : Int32Array)(n)).fill(-1);
       parent[source] = source;
-      const distance = new Float64Array(adjacency.length).fill(Infinity);
+      const distance = (tree?.search?.distance || spare || new Float64Array(n)).fill(Infinity);
+      spare = null;
       distance[source] = 0;
       tree = {parent, search: {
         distance,
@@ -76,8 +82,7 @@ function createNpcRouter(adjacency) {
     scores[slot] = score;
   }
 
-  // Settle the next node AND expand its edges before pausing, so another
-  // destination can continue exactly where this request stopped.
+  // Expand each settled node before pausing for the next destination.
   function advance(tree, target, deadline) {
     const search = tree.search;
     if (!search) return;
@@ -102,8 +107,7 @@ function createNpcRouter(adjacency) {
       if (base === distance[node]) {
         for (let i = offsets[node]; i < offsets[node + 1]; i++) {
           let arc = i, previous = node, cost = base;
-          // Each bend still gets a predecessor. Entering from the other end
-          // can improve it later. Limit the run so idle work stays interruptible.
+          // Keep predecessors at bends and bound each run for idle work.
           for (let hops = 0; ; hops++) {
             const next = destinations[arc];
             cost += weights[arc];
@@ -122,7 +126,10 @@ function createNpcRouter(adjacency) {
       }
       if (deadline !== Infinity && ++pops % 32 === 0 && performance.now() >= deadline) break;
     }
-    if (!search.size) tree.search = null; // Only the predecessors are needed now.
+    if (!search.size) {
+      tree.search = null;
+      if (target < 0 && pending.size > 1) spare = distance;
+    }
   }
 
   function route(from, to) {
@@ -155,11 +162,12 @@ function createNpcRouter(adjacency) {
       if (tree.search) break;
       pending.delete(from);
     }
+    if (!pending.size) spare = null;
     return pending.size === 0;
   }
 
   function invalidate() {
-    offsets = destinations = weights = onward = null;
+    offsets = destinations = weights = onward = spare = null;
     counted = packed = 0;
     trees.clear();
     pending.clear();

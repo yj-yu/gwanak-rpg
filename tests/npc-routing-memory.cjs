@@ -49,3 +49,63 @@ const bytes=destinations.byteLength+onward.byteLength+
 assert.equal(bytes,(24+2)*n*2);
 assert.deepEqual(r.route(6,12),[6,7,8,9,10,11,12]);
 console.log("PASS: 24 complete NPC trees, independent node/edge limits, signed sentinels, growth and reset",bytes,"bytes for indices");
+
+// A scheduled walker can leave while the queue is still preparing another
+// route. Count buffers across many evictions, including partial searches.
+function audit(graph) {
+  let allocated=0,tick=0;
+  const make=Function("performance","Float64Array",source.replace("return {route, prepare, warm, invalidate};",
+    "return {route, prepare, warm, invalidate, trees};")+"\nreturn createNpcRouter;");
+  const router=make({now:()=>tick++},class extends Float64Array{
+    constructor(size){super(size);if(size===graph.length)allocated++;}
+  })(graph);
+  return {...router,count:()=>allocated};
+}
+{
+  const graph=pathGraph(1500);
+  // Add a second arc type to distinguish edge weights from the distance buffer.
+  graph[0].push([4,6]);
+  const a=audit(graph);
+  for(let i=0;i<48;i++)a.prepare(i);
+  assert(a.warm(Infinity));
+  assert.equal(a.count(),1,"one distance buffer for the entire warm queue");
+  assert.equal(a.trees.size,24);
+  const original=new Set([...a.trees.values()].map(t=>t.parent));
+  assert.equal(original.size,24);
+  for(let i=0;i<72;i++){
+    const from=48+i;
+    assert.deepEqual(a.route(from,from+2),[from,from+1,from+2]);
+    const t=a.trees.get(from);
+    assert(original.has(t.parent));
+    assert.equal(t.parent[from-1],-1,"old predecessors must be cleared");
+    assert.equal(t.search.distance[from-1],Infinity);
+    assert.equal(t.search.distance[from],0);
+  }
+  assert.equal(a.count(),25,"keep only 24 live searches after warmup");
+  const active=[...a.trees.values()];
+  assert.equal(new Set(active.map(t=>t.search.distance)).size,24);
+  assert.equal(new Set(active.map(t=>t.parent)).size,24);
+  for(let i=96;i<120;i++)assert.equal(a.route(i,i+60).length,61);
+  a.invalidate();
+  assert.equal(a.trees.size,0);
+  assert.deepEqual(a.route(8,10),[8,9,10]);
+  assert.equal(a.count(),26);
+}
+// Finish the first job just as the idle budget expires. A synchronous route
+// borrows the freed distance buffer before the next warm() call.
+{
+  const graph=pathGraph(250);graph[0].push([4,6]);
+  const a=audit(graph);
+  assert.deepEqual(a.route(100,102),[100,101,102]);
+  a.prepare(0);a.prepare(50);
+  assert.equal(a.warm(8),false);
+  assert.equal(a.trees.get(0).search,null);
+  assert(!a.trees.has(50));
+  assert.deepEqual(a.route(120,121),[120,121]);
+  assert.equal(a.count(),2);
+  assert(a.warm(Infinity));
+  assert.equal(a.count(),3);
+  assert.equal(a.route(100,140).length,41);
+  assert.equal(a.route(120,160).length,41);
+}
+console.log("PASS: cache eviction, interrupted warmup and independent live searches");
