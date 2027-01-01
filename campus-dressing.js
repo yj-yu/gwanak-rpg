@@ -621,6 +621,7 @@ function wall({t,c,h:h0},r,N,lo,top,ends,o){const n=r.length,bag=new Bag();
   // 두겁, 겉판, 배수공은 부품 상자(kit-rail.js)가 얹는다. 부품을 못 받으면 옛 두겁을 그린다
   const cope=()=>{const b=new Bag();for(let i=1;i<n;i++)b.bar([r[i-1][0],top[i-1]-.02,r[i-1][1]],[r[i][0],top[i]-.02,r[i][1]],.46,.12,"#c9c6bd");addSolid(r[n>>1][0],r[n>>1][1],b);};if(!window.KitRail?.wall?.(t,h0,r,N,lo,top,w,cope,{...o,ends}))cope();
   [[0,1],[n-1,n-2]].forEach(([i,j],k)=>{if(!ends[k])return;const e=kit?.035/(Math.hypot(r[i][0]-r[j][0],r[i][1]-r[j][1])||1):0,f=frame(r[i][0]-(r[i][0]-r[j][0])*e,lo[i]-.5,r[i][1]-(r[i][1]-r[j][1])*e,Math.atan2(N[i][1],N[i][0])*180/Math.PI);/* 끝돌(kit-rail.js wallEnds)보다 안쪽에 */bag.box(f,0,0,0,.36,top[i]-lo[i]+.5,.05,col,l,u);});
+  for(let i=1;i<n;i++)if((top[i]+top[i-1]-lo[i]-lo[i-1])/2>.45)(window.SolidLines||=[]).push([...r[i-1],...r[i],(top[i]+top[i-1]-lo[i]-lo[i-1])/2,0,.17,(top[i]+top[i-1])/2]);// 몸체 두께의 절반까지(solids.js)
   addSolid(r[n>>1][0],r[n>>1][1],bag);cnt("wallM",Math.round(run));}
 const pile=q=>q.t==="gabion"||q.t==="boulder",each=(g,same,fn)=>{for(let i=0,j;i<g.q.length;i=j+1){j=i;while(j+1<g.q.length&&same(g.q[j+1],g.q[i]))j++;fn(g.q[i],i,j);}};
 function* walls(list,zone){for(const g of trace(list,1.5,zone,"wall")){yield;if(!g)continue;const n=g.S.length,lo=[],hi=[];
@@ -631,7 +632,7 @@ function* walls(list,zone){for(const g of trace(list,1.5,zone,"wall")){yield;if(
     each(g,(a,b)=>a.t===b.t&&a.c===b.c&&a.top===b.top&&a.on===b.on,(q,i,j)=>{const cut=a=>a.slice(i,j+2),r=cut(g.S),l=cut(lo),y=cut(top),o={survey:1,c:q.c,top:q.top,fence:q.fence},ends=[i?pile(g.q[i-1]):g.open[0],j+1<g.q.length?pile(g.q[j+1]):g.open[1]];
       if(pile(q)&&window.KitRail?.stack?.(q.t,q.h,r,()=>wall(q,r,cut(g.N),l,y,ends,o),o)){cnt("wallM",Math.round(r.length*1.5));return;}wall(q,r,cut(g.N),l,y,ends,o);});}}
 function* fences(list,zone){for(const g of trace(list,1.5,zone,"fence")){yield;if(g)each(g,(a,b)=>a.t===b.t&&a.fh===b.fh&&a.c===b.c&&a.base===b.base,(q,i,j)=>fence(q.t,q.fh,g.S.slice(i,j+2),{survey:1,c:q.c,base:q.base}));}}
-function fence(t,h,r,o={}){const old=()=>{const bag=new Bag(),y=r.map(p=>gy(p[0],p[1]));h=h||1.1;
+function fence(t,h,r,o={}){const old=()=>{const bag=new Bag(),y=r.map(p=>gy(p[0],p[1]));h=h||1.1;for(let i=1;i<r.length;i++)(window.SolidLines||=[]).push([...r[i-1],...r[i],h]);
     const col=o.c!=null?css(o.c):t==="greenmesh"||t==="link"?"#3f7257":t==="guardrail"?"#b9c0c4":"#4a4f52";
     r.forEach((p,i)=>{const a=r[Math.max(0,i-1)],b=r[Math.min(r.length-1,i+1)],f=frame(p[0],y[i]-.3,p[1],Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI),w=t==="guardrail"?.1:.055;bag.box(f,0,0,t==="guardrail"?.08:0,w,(t==="guardrail"?.75:h)+.3,w,col);
       if(!i)return;const q=(k,yy)=>[r[k][0],y[k]+yy,r[k][1]];

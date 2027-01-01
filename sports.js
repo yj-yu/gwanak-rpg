@@ -192,6 +192,7 @@ function fence(F,P,N,x0,z0,x1,z1,h,gap=2.2,col=COL.post,pts=[[x0,z0],[x1,z0],[x1
       for(let i=0;i<=posts;i++){const t=start+(end-start)*i/posts,x=a[0]+ux*t,z=a[1]+uz*t,gy=F.gy(x,z);
         P.push(cyl(col,x,gy+h/2-.2,z,.045,h+.4,G_CYL6));}
     }
+    for(const [s,e] of runs)(window.SolidLines||=[]).push([...F.w(a[0]+ux*s,a[1]+uz*s),...F.w(a[0]+ux*e,a[1]+uz*e),h]);// 뚫고 지나가지 못하게(solids.js)
     // 윗 난간
     const ry=Math.atan2(-uz,ux);
     for(const [start,end] of runs){const t=(start+end)/2,x=a[0]+ux*t,z=a[1]+uz*t;
@@ -515,7 +516,7 @@ function practiceField(st,pad){
   const wire=[],green="#549656",metal=st.parts;
   const post=(p,h,r=.045)=>metal.push(cyl(green,p[0],ground(...p)+h/2,p[1],r,h));
   function panel(a,b,h){
-    const dx=b[0]-a[0],dz=b[1]-a[1],span=Math.hypot(dx,dz),y=ground(...a),end=ground(...b);
+    const dx=b[0]-a[0],dz=b[1]-a[1],span=Math.hypot(dx,dz),y=ground(...a),end=ground(...b);(window.SolidLines||=[]).push([...a,...b,h]);
     netQuad(wire,a[0],y+.05,a[1],b[0],end+.05,b[1],h-.05,1.05);
     for(const rail of [.13,h]){
       metal.push(box(green,(a[0]+b[0])/2,(y+end)/2+rail,(a[1]+b[1])/2,

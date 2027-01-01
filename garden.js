@@ -228,7 +228,7 @@ const FEN=[];
 for(const [wi,w] of ways.entries()){if(w.deck||w.len<12)continue;const S=K.resample(w.p,2.5),h=HALF(w)+0.45;
   for(const sd of [1,-1]){let prev=null;for(const [i,s] of S.entries()){if(i%4===0)yield;const x=s.x-s.tz*h*sd,z=s.z+s.tx*h*sd;const ok=inGP(x,z)&&!paved(x,z)&&!bld(x,z,0.5)&&sDist(x,z)>1.8&&pathDist(x,z,wi)>=1.6;
       if(!ok){prev=null;continue;}const y=gH(x,z);box(P,x,y+0.3,z,0.07,0.65,0.07,0,"#8a6a48");const top=[x,y+0.55,z];
-      if(prev&&Math.hypot(prev[0]-x,prev[2]-z)<3.2){const mid=[(prev[0]+x)/2,(prev[1]+top[1])/2-0.06,(prev[2]+z)/2];rod(P,prev,mid,0.014,"#e4ddcc");rod(P,mid,top,0.014,"#e4ddcc");}prev=top;FEN.push([x,z]);}}}
+      if(prev&&Math.hypot(prev[0]-x,prev[2]-z)<3.2){const mid=[(prev[0]+x)/2,(prev[1]+top[1])/2-0.06,(prev[2]+z)/2];rod(P,prev,mid,0.014,"#e4ddcc");rod(P,mid,top,0.014,"#e4ddcc");(window.SolidLines||=[]).push([prev[0],prev[2],x,z,.6]);}prev=top;FEN.push([x,z]);}}}
 
 /* 2-4) 구역 */
 const ZONES=[

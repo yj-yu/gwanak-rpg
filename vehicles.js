@@ -1157,7 +1157,9 @@ function drive(rdt){const P=G.P,s=D.spec;
     const tx=nx+fx2*half*dir,tz=nz+fz2*half*dir;const b=G.D.bounds;
     const rail=D.alt<1.07&&window.Roads?.tennisBridge?.blocks(D.x,D.z,nx,nz,undefined,s.wid/2,Math.max(0,half-s.wid/2),D.yaw);
     if(rail)D.yaw=previousYaw;
-    if(rail||blocksVehicle(tx+lx,tz+lz)||blocksVehicle(tx-lx,tz-lz)||blocksVehicle(nx,nz)||nx<b[0]+5||nx>b[2]-5||nz<b[1]+5||nz>b[3]-5){
+    // 나무, 담, 울타리, 기둥(solids.js). 공중에 떠 있으면 넘어간다
+    const solid=!(D.alt>1)&&!!window.Solids?.sweep&&[1,0,-1].some(k=>Solids.sweep(D.x+fx2*half*dir+lx*k,D.z+fz2*half*dir+lz*k,tx+lx*k,tz+lz*k,D.mesh.position.y));
+    if(rail||solid||blocksVehicle(tx+lx,tz+lz)||blocksVehicle(tx-lx,tz-lz)||blocksVehicle(nx,nz)||nx<b[0]+5||nx>b[2]-5||nz<b[1]+5||nz>b[3]-5){
       const loss=severity(Math.hypot(D.v,D.sideV));
       bumpBody(D.mesh,D.yaw,-1.23*vx,-1.23*vz);
       D.v*=-.23;D.sideV*=-.23;D.spin*=.3;D.drift=0;
