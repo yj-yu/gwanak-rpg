@@ -45,13 +45,15 @@ const doc={
 class Vec3{
   constructor(x=0,y=0,z=0){this.x=x;this.y=y;this.z=z;}
   set(x,y,z){this.x=x;this.y=y;this.z=z;return this;}
+  copy(v){return this.set(v.x,v.y,v.z);}
   setScalar(s){this.x=this.y=this.z=s;return this;}
   multiplyScalar(s){this.x*=s;this.y*=s;this.z*=s;return this;}
 }
-class Color{constructor(c){this.c=c||0;}setHex(c){this.c=c;return this;}getHex(){return this.c;}}
+class Color{constructor(c){this.c=c||0;}setHex(c){this.c=c;return this;}getHex(){return this.c;}copy(v){return this.setHex(v.getHex());}}
 class Obj3{
   constructor(){this.children=[];this.visible=true;this.parent=null;this.userData={};this.position=new Vec3();this.rotation=new Vec3();this.scale=new Vec3(1,1,1);}
   add(...a){a.forEach(c=>{c.parent=this;this.children.push(c);});return this;}
+  removeFromParent(){if(this.parent)this.parent.remove(this);return this;}
   remove(...a){a.forEach(c=>{const i=this.children.indexOf(c);if(i>=0)this.children.splice(i,1);c.parent=null;});return this;}
 }
 class Geo{rotateX(){return this;}}
@@ -184,6 +186,7 @@ ok("새내기 NPC(김하늘) 빙의 성공, 숙주 원본 숨김, 버프 & 도�
   {state:NP.state(),archs:NP.S().archs,vis:npcs[0].vis});
 
 // 4) 빙의 중 assets.js 1초 루프 setPlayerLook 보호 확인
+const waitingBody=scene.children.flatMap(o=>o.children).find(m=>m.userData.built&&m.userData.appearanceSeed===777);
 const firstHost=pObj.userData.model;NP.refreshBody(npcs[0]);
 const secondHost=pObj.userData.model;
 ok("빙의 갱신이 숙주의 외형 씨앗을 쓰고 공용 난수 순서를 보존",pObj.userData.model.userData.appearanceSeed===1000+npcs[0].id*7919&&sharedSeedWrites===0);
@@ -203,7 +206,9 @@ ok("빙의 신분 고유 행동(고양이 야옹 애교) 발동 성공",spOk);
 // 7) 원래 몸 복귀 -> 원래 스케일(1) 및 원래 위치 복귀, meTag 복원
 const catHost=pObj.userData.model;
 const relOk=NP.release();
-ok("빙의 갱신, 연쇄, 복귀가 임시 몸만 각 한 번 반환",disposed.length===3&&disposed[0]===firstHost&&disposed[1]===secondHost&&disposed[2]===catHost&&!disposed.includes(original));
+ok("빙의 갱신, 연쇄, 복귀가 대기 몸과 숙주를 각 한 번 반환",waitingBody&&waitingBody.parent===null&&
+  disposed.length===4&&disposed[0]===firstHost&&disposed[1]===secondHost&&
+  disposed[2]===waitingBody&&disposed[3]===catHost&&!disposed.includes(original));
 ok("원래 몸 복귀 시 스케일(1), meTag, 고양이 원본, 위치 모두 정상 복원",
   relOk&&!NP.isPossessing()&&pObj.scale.x===1&&meTag.visible&&CATS[0].obj.visible&&G.P.x===0&&G.P.z===0,
   {possessing:NP.isPossessing(),scale:pObj.scale.x,meTag:meTag.visible,pos:[G.P.x,G.P.z]});
