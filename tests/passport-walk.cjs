@@ -43,8 +43,10 @@ const G=new Function("D","window","P","B","BYDONG",`
   ${game.match(/^const inBounds=.*$/m)[0]}
   ${part(game,"function segDist(","function chooseDest(")}
   ${part(game,"function playerFloor(","let sideDirty=true;")}
-  return {P,keys,playerStep,nearbyBuilding,get facing(){return facing;},NODES,ADJ,walkEntry,mapWalkPoint,mapWalkPlan,buildingAt,nearestNode,BYDONG,astar,walkTo,toast(){},walkPath};
+  return {P,keys,playerStep,nearbyBuilding,get facing(){return facing;},NODES,ADJ,buildKeys:NIDX.size,walkEntry,mapWalkPoint,mapWalkPlan,buildingAt,nearestNode,BYDONG,astar,walkTo,toast(){},walkPath};
 `)(D,window,P,B,BYDONG);
+assert(G.NODES.length>0&&G.NODES.length===G.ADJ.length);
+assert.equal(G.buildKeys,0,"temporary coordinates survived graph construction");
 const snapshot=JSON.stringify([G.NODES,G.ADJ]);
 // 85 is beyond the open ground floor of 81. Just the end of the jamb
 // crosses the line from the bend in road 751 to the veterinary entrance.
