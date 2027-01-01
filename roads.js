@@ -2863,7 +2863,10 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0,
   // Isolate just that input and keep emitting into the original prefix.
   const input=start?mesh.i.splice(start):mesh.i,indices=start?mesh.i:[];
   count-=start;resume-=start;
-  const P=mesh.p,ground=[],shared=new Map(),streams=vertexArrays(mesh);
+  const P=mesh.p,ground=[],streams=vertexArrays(mesh);
+  // Per upper endpoint, link cuts in insertion order. Zero ends a chain.
+  const heads=[],cuts=[],fans=new Map();
+  let cutCount=0;
   // The height field stays fixed during each batch. Quantization chooses
   // a cache slot only. Even opposite sides of a tiny seam must never alias.
   const xs=new Float64Array(512).fill(NaN),zs=new Float64Array(512),ys=new Float64Array(512);
@@ -2877,20 +2880,23 @@ function* fitPavement(mesh,count=mesh.i.length,height=gH,tolerance=.024,start=0,
   const base=i=>ground[i]??(ground[i]=sampleHeight(P[i*3],P[i*3+2]));
   function divide(a,b,t){
     if(a>b)return divide(b,a,1-t);
-    const key=a*16777216+b;
-    // Most edges have exactly one cut. Keep ties in insertion order.
-    let tail=shared.get(key);
-    while(tail){
-      if(Math.abs(tail.t-t)<1e-7)return tail.i;
-      if(!tail.next)break;
-      tail=tail.next;
+    let link=heads[b>>>9]??=new Uint32Array(512),slot=b&511;
+    for(let n=0;link[slot];n++){
+      const id=link[slot],p=cuts[id>>>9],k=id&511;
+      if(p.ids[3*k]===a&&Math.abs(p.t[k]-t)<1e-7)return p.ids[3*k+1];
+      if(n===11){ // Bound the search at high-degree vertices.
+        const key=a+":"+b;
+        link=fans.get(key);
+        if(!link)fans.set(key,link=[0]);
+        slot=0;
+      }else{link=p.ids;slot=3*k+2;}
     }
     const i=P.length/3;
     for(const [arr,n] of streams)
       for(let j=0;j<n;j++)arr.push(arr[a*n+j]+t*(arr[b*n+j]-arr[a*n+j]));
     P[3*i+1]+=base(i)-(base(a)+(base(b)-base(a))*t);
-    const cut={t,i,next:null};
-    if(tail)tail.next=cut;else shared.set(key,cut);
+    const id=++cutCount,k=id&511,p=cuts[id>>>9]??={ids:new Uint32Array(1536),t:new Float64Array(512)};
+    p.ids[3*k]=a;p.ids[3*k+1]=i;p.t[k]=t;link[slot]=id;
     return i;
   }
   const cellX=(X1-X0)/GP.widthSegments,cellZ=(Z1-Z0)/GP.heightSegments;
