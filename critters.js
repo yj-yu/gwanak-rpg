@@ -363,26 +363,32 @@ const boards=[];{
   }
 }
 let menuDay=-1,menuGround,menuDeck;
-function menuRefresh(){
+function menuRefresh(c=window.__lean&&G.camera?.position){
   let day=0;try{day=G.dayIdx();}catch(e){}
-  // 제3식당 데크는 입간판보다 늦게 생길 수 있다. 높이만 바뀔 때는 메뉴를 다시 만들지 않는다.
   const ground=window.Roads?.surfaceH,deck=window.B75?.walkingSurface,changed=day!==menuDay;
-  if(!changed&&ground===menuGround&&deck===menuDeck)return;
+  const align=changed||ground!==menuGround||deck!==menuDeck;
   menuDay=day;menuGround=ground;menuDeck=deck;
   for(const b of boards){
+    const d=c?Math.hypot(c.x-b.x,c.z-b.z):0;
     if(changed){
-      if(b.obj)PR.remove(b.obj);
-      const m=MENU[(day*3+b.k*7)%MENU.length];
-      b.obj=PR.place(PR.menuBoard(["A "+m[0],"B "+m[1],"+ "+m[2]]),b.x,b.z,b.rot);b.menu=m;
+      if(b.obj){PR.remove(b.obj);b.obj=null;}
+      b.menu=MENU[(day*3+b.k*7)%MENU.length];
     }
-    // 기울인 A자 틀의 아래 모서리가 그룹 원점보다 7mm 높다.
+    // Prepare the lettering before the 140 m visibility threshold.
+    const fresh=!b.obj;
+    if(fresh){
+      if(window.__lean&&d>=190)continue;
+      const m=b.menu;
+      b.obj=PR.place(PR.menuBoard(["A "+m[0],"B "+m[1],"+ "+m[2]]),b.x,b.z,b.rot);
+    }
+    if(c)b.obj.visible=d<140;
+    if(!fresh&&!align)continue;
+    // Shift the feet by 7 mm again if the terrace loads late.
     const y=G.standingHeight?.(b.x,b.z);
     if(Number.isFinite(y)){b.obj.position.y=y-.007;b.obj.userData.__pfDone=1;}
   }
 }
-menuRefresh();setInterval(()=>{try{menuRefresh();
-  // 거리 숨김
-  const c=camPos();for(const b of boards)if(b.obj)b.obj.visible=Math.hypot(c.x-b.x,c.z-b.z)<140;}catch(e){}},2000);
+menuRefresh();setInterval(()=>{try{menuRefresh(camPos());}catch(e){}},2000);
 stats.menuBoard=boards.length;CR.menuBoards=boards;
 console.log("[CRITTERS] ready",JSON.stringify(stats));
 try{window.dispatchEvent(new CustomEvent("props:ready"));}catch(e){}
