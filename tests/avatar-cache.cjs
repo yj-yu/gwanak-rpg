@@ -5,16 +5,15 @@ const assert = require("node:assert/strict");
 const {readFileSync} = require("node:fs");
 const {join} = require("node:path");
 const {TextDecoder} = require("node:util");
-const vm = require("node:vm");
+// Three checks typed array constructors. Keep it in the loader’s Node realm.
+const T = require("../three.min.js");
 const read = (name,encoding) => readFileSync(join(__dirname,"..",name),encoding);
 const binary = name => {
   const b=read(name);
   return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);
 };
-const box = {console:{warn(){},error:console.error}};
-vm.runInNewContext(read("three.min.js","utf8"),box);
-Function("window","TextDecoder",read("gltf-loader.js","utf8"))(box,TextDecoder);
-const T=box.THREE, parser=new T.GLTFLoader();
+Function("window","TextDecoder",read("gltf-loader.js","utf8"))({THREE:T},TextDecoder);
+const parser=new T.GLTFLoader();
 const dir="avatar-assets/", manifest=JSON.parse(read(dir+"manifest.json","utf8"));
 const parts=new Map(manifest.parts.map(p=>[p.id,{url:dir+p.file}]));
 const code=read("koop/avatar/avatar.js","utf8");

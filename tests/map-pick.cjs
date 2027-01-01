@@ -18,7 +18,7 @@ const box={__g:g,console,setTimeout:f=>tasks.push(f),setInterval(){},addEventLis
 box.window=box;
 vm.runInNewContext(move.replace("window.Move=MV;","window.Move=MV;G=window.__g;wrapG();"),box);
 box.Move.on("mappick",(x,z,p)=>{assert.equal(p,pin);picks.push([x,z]);});
-Object.assign(box,{mc,g,view:{cx:30,cz:100,s:2},clamp:(v,a,b)=>Math.max(a,Math.min(v,b)),
+Object.assign(box,{mc,g,resetMapTouch:null,view:{cx:30,cz:100,s:2},clamp:(v,a,b)=>Math.max(a,Math.min(v,b)),
   $:()=>pin,sel:null,selEv:null,draw:redraw,evHit:()=>event,
   selectEv:e=>chosen.push(e),selectB:b=>{chosen.push(b);redraw();}});
 vm.runInNewContext(ui.slice(start,end),box);
@@ -53,3 +53,33 @@ reads=0;
 for(let i=0;i<10000;i++)g.buildingAt(i,0);
 assert.equal(reads,0,"ordinary building lookups should not timestamp map input");
 console.log("PASS map taps, slow redraw, nested query, event and gestures");
+
+// A closed map must not retain its drawing surface or an interrupted pinch.
+// The DOM stays mounted so the overlay and the navigation hooks keep working.
+const hits={hidden:false,children:12,replaceChildren(){this.children=0;}};
+const searchInput={value:"143"};
+const search=ui.slice(ui.indexOf("function search(q)"),ui.indexOf("const routeButtonLabel="));
+const close=ui.slice(ui.indexOf("function closeMap()"),ui.indexOf("function mapScaleBar("));
+assert(search.startsWith("function search")&&close.startsWith("function closeMap"));
+Object.assign(box,{mapEl:{hidden:false},mapOpen:true,previewLine:[[1,2]],redraw:41,clearInterval:id=>assert.equal(id,41),
+  $:id=>id==="ui-results"?hits:id==="ui-search"?searchInput:pin});
+vm.runInNewContext(search+close,box);
+for(const lean of [true,false]){
+  box.__lean=lean;
+  const size=[720,1216];
+  for(let i=0;i<40;i++){
+    const n=picks.length;
+    [mc.width,mc.height]=size;
+    box.mapEl.hidden=false;box.mapOpen=true;hits.hidden=false;hits.children=12;
+    fire("pointerdown",0,i+10);
+    box.closeMap();
+    assert.deepEqual([mc.width,mc.height],lean?[0,0]:size);
+    assert.equal(hits.hidden,true);assert.equal(hits.children,0);
+    assert.ok(box.mapEl.hidden&&!box.mapOpen&&!box.previewLine);
+    box.mapEl.hidden=false;box.mapOpen=true;
+    tap();assert.equal(picks.length,n+1,"first tap after reopening");
+    fire("pointerdown",0,i+100);fire("lostpointercapture",0,i+100);
+    tap();assert.equal(picks.length,n+2,"first tap after losing capture");
+  }
+}
+console.log("PASS map surface, stale results, interrupted touch and capture loss");
