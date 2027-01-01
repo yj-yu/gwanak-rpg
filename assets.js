@@ -880,13 +880,17 @@ function attach(G){
       if(VP){if(t.yaw!=null){let d=yaw-t.yaw;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;yaw=t.yaw+d*Math.min(1,dt*6);}t.yaw=yaw;VP.pose(t.o,x,z,yaw,t.lane>3?VP.MOTO:VP.CAR);}
       else{t.o.position.set(x,G.hAt(x,z),z);t.o.rotation.y=yaw;}
       const vis=!(h>=1&&h<5)||traffic.indexOf(t)%3===0;t.o.visible=vis;
-      if(vis&&WEXT&&cp&&(x-cp.x)*(x-cp.x)+(z-cp.z)*(z-cp.z)<3600){
+      const d2=cp&&(x-cp.x)*(x-cp.x)+(z-cp.z)*(z-cp.z);
+      if(vis&&WEXT&&cp&&d2<3600){
         const ds=Math.abs(t.s-prevS);
         if(ds>1e-4){
           let dy=prevYaw==null?0:yaw-prevYaw;if(dy>Math.PI)dy-=2*Math.PI;else if(dy<-Math.PI)dy+=2*Math.PI;
           t._wheels||=WEXT(t.o);
           t._wheels?.update(ds,Math.max(-.42,Math.min(.42,-dy/Math.max(.4,ds)*2.5)));
         }
+      }else if(window.__lean&&t._wheels&&d2>14400&&!t.o.userData.kit){
+        // The temporary body clones the whole mesh. Leave a 60 m gap before releasing it.
+        t._wheels.release();t._wheels=null;
       }}
     const day=h>=6.5&&h<18;
     for(const k of hikers){if(k.contactActive)continue;k.o.visible=false;if(!day)continue;k.s+=k.dir*k.v*run;if(k.s>route.len-5){k.dir=-1;}if(k.s<5){k.dir=1;}
