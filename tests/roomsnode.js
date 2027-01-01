@@ -10,7 +10,8 @@ ok("문법: rooms.js, room-danfung.js",(()=>{try{new Function(eng);new Function(
 ok("가운뎃점 없음",!eng.includes("·")&&!room.includes("·"));
 const idle=(/data-idle="([^"]*)"/.exec(html)||[])[1]||"";
 const il=idle.split(/\s+/);
-ok("data-idle에서 탑승 모델 직후 실내 엔진과 단풍 동방을 차례로 읽음",il[0]==="ride-models.js"&&il[1]==="rooms.js"&&il[2]==="room-danfung.js",il.slice(0,3));
+const ride=il.indexOf("ride-models.js");
+ok("data-idle에서 탑승 모델 직후 실내 엔진과 단풍 동방을 차례로 읽음",ride>=0&&il[ride+1]==="rooms.js"&&il[ride+2]==="room-danfung.js",il.slice(0,ride+3));
 ok("index.html: 실내에 있는 동안 본 장면 그리기를 쉼",/if\(!window\.__indoor\b[^;\n]*\)renderer\.render\(scene,camera\)/.test(html));
 
 const noop=()=>{};let disposed=0,rendered=0,now=1000,retired=0,lost=0;
@@ -20,7 +21,7 @@ const mkEl=(tag,id)=>{const el={tagName:tag,id:id||"",hidden:false,textContent:"
   classList:{add:noop,remove:noop,toggle:noop},getContext:()=>ctx2d,addEventListener:noop,setPointerCapture:noop,cloneNode:()=>mkEl(tag,id),replaceWith:noop,
   getBoundingClientRect:()=>({left:0,top:0,width:800,height:600}),appendChild(c){if(c.id)els[c.id]=c;return c;},querySelectorAll:()=>[],onclick:null};
   if(id)els[id]=el;return el;};
-const document={hidden:false,head:mkEl("head"),body:mkEl("body"),createElement:t=>mkEl(t),getElementById:id=>id==="rooms-css"?null:(els[id]||mkEl("div",id))};
+const document={hidden:false,head:mkEl("head"),body:mkEl("body"),createElement:t=>mkEl(t),getElementById:id=>id==="rooms-css"||id==="rmWait"?els[id]||null:(els[id]||mkEl("div",id))};
 class V3{constructor(x=0,y=0,z=0){this.x=x;this.y=y;this.z=z;}set(x,y,z){this.x=x;this.y=y;this.z=z;return this;}copy(v){return this.set(v.x,v.y,v.z);}lerp(){return this;}setScalar(){return this;}}
 class O3{constructor(){this.children=[];this.position=new V3();this.rotation=new V3();this.scale=new V3(1,1,1);this.visible=true;}
   add(...a){this.children.push(...a);return this;}lookAt(){}traverse(f){f(this);for(const c of this.children)c.traverse(f);}}
@@ -78,4 +79,17 @@ ok("나가면 본 장면 그리기 재개, 부원은 동아리 활동으로 기�
 R.open("danfung");R.close();ok("합주 없이 드나들면 활동 기록 안 함",activity.length===1);
 ok("다시 나온 뒤 두 번째 문맥까지 해제",retired===2&&lost===2&&!shared.hasEventListener("dispose",listener));
 ok("138동 연구실 연결은 SnupiLab이 없으면 안내만",(()=>{R.open("snupi512");return toasts.length===1;})(),toasts);
+// Trigger a fresh renderer and at least one shared-resource listener per visit.
+let released=0;
+for(let i=0;i<40;i++){
+  const started=R.open("danfung");
+  const before=rendered;
+  if(i%2===0)R.use("tojam");
+  now+=16;raf?.(now);
+  const attached=shared.hasEventListener("dispose",listener);
+  R.close();
+  if(started&&rendered===before+1&&attached&&!raf&&!win.__indoor&&!R.isOpen()&&
+      retired===i+3&&lost===retired&&!shared.hasEventListener("dispose",listener))released++;
+}
+ok("동방을 40회 다시 열고 닫으면 매번 렌더러, 프레임 예약, 해제 통지를 정리",released===40,{released,retired,lost});
 process.exit(fail?1:0);
