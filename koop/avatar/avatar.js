@@ -529,12 +529,13 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // A street or shop can see thousands of different outfits. Only keep
   // their dyes while a cached double owns them. The wardrobe is separate.
   const doubleC = new Map();
-  const dye = (owner, src, hex, dk, trim = '', padU = null, cloth = 0, padArm = null) => {
+  const dye = (owner, keep, src, hex, dk, trim = '', padU = null, cloth = 0, padArm = null) => {
     const dyes = owner.dyes, cache = dyes ? doubleC : paintC;
     const k = `${src.uuid}|${hex || ''}${dk ? 'd' : ''}|${trim}${padU ? '|p' + (padU.k || '') : ''}${cloth ? '|c' : ''}${padArm ? '|a' + padArm.join(',') : ''}`;
     let m = cache.get(k);
     if (!m) { m = src.clone(); if (padU) m.userData.padU = padU; if (padArm) m.userData.padArm = padArm; if (cloth) m.userData.cloth = 1; if (hex && m.color) { m.color.set(hex); if (dk) m.color.multiplyScalar(.72); } if (trim) tailor(m, trim); nightOf(m); cache.set(k, m); }
     if (dyes) { dyes.push(k); m.dyeUsers = (m.dyeUsers || 0)+1; }
+    else keep.add(m);
     return m;
   };
 
@@ -1029,7 +1030,8 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     }
     const lk = `${p.sleeve ? 'L' : ''}${p.tights || ''}${p.trim || ""}|${JSON.stringify(p.colors)}|${JSON.stringify(p.gear?.dye || 0)}|${p.face}|${bw}`; if (ins.lk === lk) return; ins.lk = lk;
     const hasH = ins.pc.some(x => x.sl === AVC[32] && x.src.some(s => isHair(s.name)));
-    const paintFor = dye.bind(null,ins);
+    const keep = ins.dyes ? null : new Set();
+    const paintFor = dye.bind(null, ins, keep);
     for (const x of ins.pc) {
       const hex = p.colors[COP[x.sl]], sk = p.colors.skin || DEF_SKIN;
       const field = p.trim === 'work' && p[x.sl]?.startsWith('m-worker-'), dyes = p.gear?.dye?.[x.sl];
@@ -1041,6 +1043,21 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       if (x.sl === 'top' && x.m.geometry.userData.slv && ms.length === 1 && isSkin(x.src[0].name) && p.sleeve) x.m.material = [ms[0], paintFor(x.src[0], p.gear?.sleeve || hex, 0, p.trim === 'puffer' ? p.trim : '', ins.padU, 1, ins.padU && x.m.geometry.userData.slvArm)];
     }
     if (!deferFace) faceTex(ins);
+    return keep;
+  }
+
+  // One player owns paintC. A face overlay replaces the base skin in the
+  // mesh, so keep both its input dye and the overlay still bound to the head.
+  function trimPaint(ins, keep) {
+    if (!keep) return;
+    const trim = cache => {
+      for (const [key, m] of cache) if (!keep.has(m)) { cache.delete(key); m.dispose(); }
+    };
+    if (ins.ft) {
+      for (const x of ins.pc) if (x.sl === AVC[32]) for (const m of [].concat(x.m.material)) keep.add(m);
+      trim(ins.ft.mats);
+    }
+    trim(paintC);
   }
 
   // Keep fabric and skin readable against backlight without adding a light or a render pass.
@@ -1068,7 +1085,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         await gap(); if (gen === lGen) dressInst(ins, p); await gap();
       }
       if (gen !== lGen) { if (!reuse) dispInst(ins); return false; }
-      paintInst(ins, p);
+      const keep = paintInst(ins, p);
       if (!reuse) {
         playClip(ins, AVC[25], 1); ins.mx.update(0); for (const [b, v] of ins.sh) b.scale.copy(v);
         const old = act; act = ins; const host = skins.casual;
@@ -1076,6 +1093,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         if (old) dispInst(old);
       }
       if (wOpen) { studio?.sync(); previewFill(ins); }
+      trimPaint(ins, keep);
       if (!deferPublication) publicProfile = p;
       prof = p; worn = gen; status = 'ready'; if (newPeople()) wornP = wearReal(p); return true;
     } catch (e) { if (gen === lGen) { status = act ? 'ready' : 'error'; console.warn(e); } return false; }
