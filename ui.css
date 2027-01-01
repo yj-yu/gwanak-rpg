@@ -77,7 +77,7 @@
 #hx-more .hx-row [data-s]{min-width:44px;flex:1 0 auto}
 #hx-more .hx-row .note{flex-basis:100%}
 #hx-more [role=status]{text-align:center;padding:36px 10px;color:#b2c1cf}
-:is(#hx-more,#ui-set) button:enabled:hover{background:#304459}
+:is(#hx-more,#ui-set) button:enabled:hover:not(.on,.pri){background:#304459}
 :is(#hx-more,#ui-set) :focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
 body.touch .hx-grid kbd{display:none}
 @media(max-width:760px),(max-height:500px) and (pointer:coarse){

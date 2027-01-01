@@ -128,12 +128,50 @@ async function check(b,lang){
  assert(await p.isChecked('#uo-disp [data-uo="lbNpc"]'));
  assert.equal(await p.getAttribute('#ui-set [data-sz="s"]',"aria-pressed"),"true");
  console.log("stable settings",lang);
+ await p.locator("#ui-set [data-tab=display]").tap();
+ const on=p.locator("#uo-disp [data-uos=lbBuilding] [data-v=on]");
+ const selected=()=>on.evaluate(el=>[el.classList.contains("on"),getComputedStyle(el).backgroundColor]);
+ const prior=await selected();
+ assert(prior[0]);
+ await p.locator("#uo-disp [data-uos=lbBuilding] [data-v=off]").tap();
+ assert(!(await selected())[0]);
+ await on.tap();
+ assert.deepEqual(await selected(),prior,"a tap should keep the selection highlighted");
  await navigation(p,lang);
  assert.deepEqual(p.errors,[]);
  await p.close();
 }
+async function checkHover(b){
+ const p=await open(b,1280,780,"ko");
+ const changed=[];
+ async function compare(selector){
+   const target=p.locator(selector).first();
+   const colors=()=>target.evaluate(el=>{
+     const style=getComputedStyle(el);return [style.color,style.backgroundColor];
+   });
+   await p.mouse.move(0,0);
+   const before=await colors();
+   await target.hover();
+   assert(await target.evaluate(el=>el.matches(":hover")),selector);
+   const after=await colors();
+   if(before.join()!==after.join())changed.push({selector,before,after});
+ }
+ await p.evaluate(()=>__ui.openSettings());
+ for(const [id,selector] of [["display","[data-uos=lbBuilding] .on"],["screen",".hx-size .on"],["keys","[data-a=edit]"]]){
+   await p.locator('#ui-set [data-tab="'+id+'"]').click();
+   await compare("#ui-set "+selector);
+ }
+ await p.locator("#ui-setX").click();
+ await p.locator("#hx-more-btn").click();
+ await p.locator("#hx-more [data-cat=settings]").click();
+ await compare("#hx-more .hx-size .on");
+ assert.deepEqual(changed,[],"hover should preserve selected and primary button colors");
+ assert.deepEqual(p.errors,[]);
+ await p.close();
+ console.log("selected button colors OK");
+}
 (async()=>{
  const b=await chromium.launch();
- try{for(const lang of ["ko","en"])await check(b,lang);}
+ try{await checkHover(b);for(const lang of ["ko","en"])await check(b,lang);}
  finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
