@@ -1054,10 +1054,10 @@ API.gov={get on(){return GOV.on;},get level(){return GOV.i;},levels:LEVELS,stats
 let qualityChosen=bootQualitySource!=="default";
 if(window.Pace){
   Pace.lower=()=>{const now=performance.now();
-    if(GOV.on){if(API.mode!=="auto"||GOV.i<=1)return false;GOV.block=now+GOV.blockDur;GOV.blockDur=Math.min(600000,GOV.blockDur*2);setLevel(GOV.i-1,"pace");return true;}
+    if(GOV.on){if(!API.ready||API.mode!=="auto"||GOV.i<=1)return false;GOV.block=now+GOV.blockDur;GOV.blockDur=Math.min(600000,GOV.blockDur*2);setLevel(GOV.i-1,"pace");return true;}
     const i=ORDER.indexOf(tier);if(MOBILE||!R||i<=1||qualityChosen&&API.mode!=="auto"||tierChange)return false;
     API.mode="auto";AUTO.lock=true;AUTO.t0=now-6e4;AUTO.win=AUTO.n=AUTO.slowT=0;requestAutoTier(ORDER[i-1],"pace");return true;};
-  Pace.slowed=()=>{if(GOV.on&&API.mode==="auto"&&GOV.i<2)setLevel(2,"pace30");};
+  Pace.slowed=()=>{if(API.ready&&GOV.on&&API.mode==="auto"&&GOV.i<2)setLevel(2,"pace30");};
 }
 let tierChange=null,autoPostFailed=false;
 const tierBatch=new T.Group();
