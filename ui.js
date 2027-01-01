@@ -98,7 +98,7 @@ function setup(g){
   },700);
 
   /* ── 큰 지도 ── */
-  let mapOpen=false,view=null,sel=null,previewLine=null,mapEl=null,mc=null,redraw=0;
+  let mapOpen=false,view=null,sel=null,previewLine=null,mapEl=null,mc=null,redraw=0,resetMapTouch;
   function buildMap(){mapEl=document.createElement("div");mapEl.id="ui-map";mapEl.className="ui-ov";mapEl.hidden=true;mapEl.setAttribute("role","dialog");mapEl.setAttribute("aria-label","캠퍼스 지도");
     mapEl.innerHTML=`<div class="ui-sheet"><div class="ui-head"><h2>캠퍼스 안내도</h2><input id="ui-search" type="search" placeholder="동 번호나 이름 (예: 301, 중앙도서관, 학생회관)" autocomplete="off" aria-label="건물 찾기"><span class="sp"></span><button type="button" class="ui-x" id="ui-mapX" aria-label="지도 닫기">✕</button></div>
     <div class="ui-mapwrap"><canvas id="ui-mapc"></canvas><div id="ui-mapev" aria-label="지금 열린 공동 이벤트"></div><div id="ui-results" hidden></div>
@@ -112,22 +112,24 @@ function setup(g){
     const S=$("ui-search");S.addEventListener("keydown",e=>{e.stopPropagation();if(e.key==="Escape"){if(S.value){S.value="";search("");}else closeMap();}if(e.key==="Enter"){const f=$("ui-results").querySelector("button");f&&f.click();}});S.addEventListener("keyup",e=>e.stopPropagation());S.addEventListener("input",()=>search(S.value));
     // 끌어서 이동, 휠, 두 손가락 확대, 눌러서 선택
     const pts=new Map();let pan=null,pin=null;
+    resetMapTouch=()=>{pts.clear();pan=pin=null;};
     mc.addEventListener("pointerdown",e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);try{mc.setPointerCapture(e.pointerId);}catch(_){}if(pts.size===1)pan={x:e.clientX,y:e.clientY,m:0};else if(pts.size===2){const [a,b]=[...pts.values()];pin={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s:view.s};pan&&(pan.m=99);}});
     mc.addEventListener("pointermove",e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);
       if(pin&&pts.size>=2){const [a,b]=[...pts.values()];view.s=clamp(pin.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pin.d,0.12,6);draw();return;}
       if(pan){const dx=e.clientX-pan.x,dy=e.clientY-pan.y;pan.m+=Math.abs(dx)+Math.abs(dy);pan.x=e.clientX;pan.y=e.clientY;view.cx-=dx/view.s;view.cz-=dy/view.s;draw();}});
-    const up=e=>{if(pan&&pan.m<8&&pts.size===1){const r=mc.getBoundingClientRect();const x=(e.clientX-r.left-r.width/2)/view.s+view.cx,z=(e.clientY-r.top-r.height/2)/view.s+view.cz;const ev=evHit(e.clientX-r.left,e.clientY-r.top);if(ev){selectEv(ev,false);}else{
+    const up=e=>{if(!pts.has(e.pointerId))return;if(pan&&pan.m<8&&pts.size===1){const r=mc.getBoundingClientRect();const x=(e.clientX-r.left-r.width/2)/view.s+view.cx,z=(e.clientY-r.top-r.height/2)/view.s+view.cz;const ev=evHit(e.clientX-r.left,e.clientY-r.top);if(ev){selectEv(ev,false);}else{
         const b=g.buildingAt?g.buildingAt(x,z,2):null;
         if(b)selectB(b,false);else{sel=null;selEv=null;$("ui-pick").hidden=true;draw();}
         window.Move?.mapPick?.(x,z);
       }}
       pts.delete(e.pointerId);if(pts.size<2)pin=null;if(!pts.size)pan=null;};
-    mc.addEventListener("pointerup",up);mc.addEventListener("pointercancel",e=>{pts.delete(e.pointerId);pan=null;pin=null;});
+    const cancel=e=>{if(pts.delete(e.pointerId))pan=pin=null;};
+    mc.addEventListener("pointerup",up);mc.addEventListener("pointercancel",cancel);mc.addEventListener("lostpointercapture",cancel);
     mc.addEventListener("wheel",e=>{e.preventDefault();const r=mc.getBoundingClientRect();zoomAt(e.deltaY<0?1.2:1/1.2,e.clientX-r.left,e.clientY-r.top);},{passive:false});
     new ResizeObserver(()=>{if(mapOpen)draw();}).observe(mc);
   }
   function zoomAt(f,px,py){const r=mc.getBoundingClientRect();if(px===undefined){px=r.width/2;py=r.height/2;}const wx=(px-r.width/2)/view.s+view.cx,wz=(py-r.height/2)/view.s+view.cz;view.s=clamp(view.s*f,0.12,6);view.cx=wx-(px-r.width/2)/view.s;view.cz=wz-(py-r.height/2)/view.s;draw();}
-  function search(q){const R=$("ui-results");q=q.trim();if(!q){R.hidden=true;return;}const ql=q.toLowerCase();
+  function search(q){const R=$("ui-results");q=q.trim();if(!q){R.hidden=true;R.replaceChildren();return;}const ql=q.toLowerCase();
     const hits=g.B.filter(b=>b.label&&(b.dong===q||(b.al||[]).includes(q)||b.label.toLowerCase().includes(ql)||(b.en||"").toLowerCase().includes(ql))).sort((a,b)=>(a.dong===q?-1:0)-(b.dong===q?-1:0)||a.label.length-b.label.length).slice(0,12);
     R.hidden=false;R.innerHTML=hits.length?hits.map((b,i)=>`<button type="button" data-i="${g.B.indexOf(b)}">${b.dong?`<span class="ui-no">${esc(b.dong)}</span>`:""}<span>${esc(b.label.replace(/^\S+동 /,""))}<br><span class="note">${esc(g.buildingUse(b))}</span></span></button>`).join(""):`<div class="note" style="padding:8px">‘${esc(q)}’에 맞는 건물이 없어요. 동 번호(예: 83)나 이름 일부로 찾아 보세요.</div>`;
     R.querySelectorAll("button").forEach(bt=>bt.onclick=()=>{R.hidden=true;selectB(g.B[+bt.dataset.i],true);});}
@@ -160,7 +162,11 @@ function setup(g){
     closeMap();}
   function openMap(){if(!mapEl)buildMap();if(setOpen)closeSettings();mapOpen=true;mapEl.hidden=false;const P=g.P;view=view||{s:innerWidth<760?0.55:0.8};view.cx=P.x;view.cz=P.z;
     const sq=$("ui-search");sq.value="";$("ui-results").hidden=true;if(selEv&&evList().some(e=>e.k===selEv))selectEv(selEv,false);else if(sel)selectB(sel,false);evStrip();draw();clearInterval(redraw);redraw=setInterval(()=>{evStrip();draw();},400);if(innerWidth>760)setTimeout(()=>$("ui-search").focus(),30);window.__audio&&__audio.play("open");}
-  function closeMap(){if(!mapEl)return;mapOpen=false;previewLine=null;mapEl.hidden=true;clearInterval(redraw);$("ui-results").hidden=true;window.__audio&&__audio.play("close");}
+  function closeMap(){if(!mapOpen)return;mapOpen=false;previewLine=null;mapEl.hidden=true;clearInterval(redraw);
+    resetMapTouch();search("");
+    // draw() restores the pixels from CSS size, keeping the navigation hooks.
+    if(window.__lean)mc.width=mc.height=0;
+    window.__audio&&__audio.play("close");}
   // Geometry in the same CSS pixels as the map canvas, including user zoom.
   function mapScaleBar(r,s,pick,zoom){
     let right=r.right-16,y=r.bottom-14;

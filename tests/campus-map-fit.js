@@ -9,7 +9,7 @@ const {chromium}=require("playwright");
     const p=await browser.newPage({viewport:{width:728,height:464},hasTouch:true,isMobile:true,deviceScaleFactor:1});
     p.setDefaultTimeout(+(process.env.BOOT_TIMEOUT||480000));
     const url=new URL(process.argv[2]);
-    url.search="?server=off&gfx=low&clife=1";
+    url.search="?server=off&gfx=low&clife=1&lean=1";
     if(process.env.MAP_EN)url.searchParams.set("lang","en");
     await p.goto(url.href,{waitUntil:"commit"});
     await p.waitForFunction(()=>window.__g&&document.getElementById("loading").hidden);
@@ -40,8 +40,23 @@ const {chromium}=require("playwright");
       if(process.argv[3]&&process.argv[3]!==".")await p.screenshot({path:process.argv[3]+"/map-"+width+".png"});
     }
     assert.deepEqual(bad,[],"map controls must fit at the default text scale");
-    await p.locator("#ui-mapX").tap();
+    const canvas=p.locator("#ui-mapc");
+    await p.locator("#ui-search").fill("3");
+    await p.locator("#ui-results button").first().waitFor();
+    const pick=await p.locator("#ui-pick h3").textContent();
+    for(let i=0;i<3;i++){
+      await p.locator("#ui-mapX").tap();
+      await p.locator("#ui-map").waitFor({state:"hidden"});
+      assert.equal(await canvas.evaluate(c=>c.width*c.height),0);
+      assert.equal(await p.locator("#ui-results button").count(),0);
+      await p.locator("#mini").tap();
+      await p.locator("#ui-mapX").waitFor();
+      assert.equal(await p.locator("#ui-pick h3").textContent(),pick);
+      assert.ok(await canvas.evaluate(c=>c.width>0&&c.height>0&&c.getContext("2d").getImageData(5,5,1,1).data[3]>0));
+    }
+    await p.locator("#ui-close2").tap();
     await p.locator("#ui-map").waitFor({state:"hidden"});
+    assert.equal(await canvas.evaluate(c=>c.width*c.height),0);
     assert.equal(await p.evaluate(()=>__g.speed),1);
     console.log("map controls fit in both orientations");
   }finally{await browser.close()}
