@@ -420,6 +420,7 @@ drawBoard(13,"원형 광장","중앙도서관 남쪽 계단길");
 drawBoard(14,"정문 광장","24시간 깨어 있는 학문의 전당");
 drawBoard(15,"추모비","",{bg:"#2e2c2a",fg:"#d8d2c4",plain:true,center:true,ts:52});
 const ATLAS=srgb(new T.CanvasTexture(AC));ATLAS.anisotropy=4;
+if(ATLAS.image&&ATLAS.image!==AC)AC.width=AC.height=0;
 const SIGNMAT=new T.MeshLambertMaterial({map:ATLAS,transparent:true,alphaTest:0.4});
 function face(k,w,h,vertical=false){const size=SignLettering.contain(w,h,vertical?1/4:4);const g=new T.PlaneGeometry(...size);const [sx,sy]=slotRect(k);const u0=sx/1024,u1=(sx+512)/1024,v1=1-sy/1024,v0=1-(sy+128)/1024;const uv=g.attributes.uv;
   // PlaneGeometry uv 순서: (0,1),(1,1),(0,0),(1,0)
