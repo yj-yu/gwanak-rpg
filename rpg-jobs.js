@@ -131,10 +131,16 @@ function buildDuck(baby){const g=new T.Group();const L=c=>new T.MeshLambertMater
 const DK={babies:[],trail:[],lastXZ:null,onRoad:false,chk:0,home:null};
 const BABY_SPOTS=[["버들골 풀숲",()=>cen(G.BUDLE)],["중앙도서관 계단 아래",()=>door(G.LIB)],["학생회관 뒤 그늘",()=>door(G.SU)],["정문 화단",()=>G.GATE],["관악사 언덕 배수로",()=>door(G.DORMS&&G.DORMS[0])]];
 function duckSetup(){duckClear();DK.home=cen(G.JAHA)||[76,144];
-  BABY_SPOTS.forEach(([name,f],i)=>{const c=f();if(!c)return;const p=spot([c[0]+6,c[1]+4]);const m=buildDuck(true);m.scale.setScalar(1.6);G.scene.add(m);
+  BABY_SPOTS.forEach(([name,f],i)=>{const c=f();if(!c)return;const p=spot([c[0]+6,c[1]+4]);
+    // Independent poses, one set of geometry and materials for the flock.
+    const m=DK.babies.length?DK.babies[0].m.clone():buildDuck(true);m.scale.setScalar(1.6);G.scene.add(m);
     DK.babies.push({i,name,x:p[0],z:p[1],m,state:"lost",ph:rr()*6});}); // 새로 시작할 때마다 새 아기 오리들
   nextBaby();}
-function duckClear(){for(const b of DK.babies)G.scene.remove(b.m);DK.babies=[];DK.trail=[];DK.lastXZ=null;}
+function duckClear(){
+  for(const b of DK.babies)b.m.removeFromParent();
+  DK.babies[0]?.m.traverse(c=>{if(c.isMesh){c.geometry.dispose();c.material.dispose();}});
+  DK.babies=[];DK.trail=[];DK.lastXZ=null;
+}
 function toPond(b){b.state="home";b.r=4+rr()*6;b.ph=rr()*6;}
 function nextBaby(){const lost=DK.babies.filter(b=>b.state==="lost");const fol=DK.babies.filter(b=>b.state==="follow");
   if(fol.length&&!lost.length)return setQuest(`아기 오리 ${fol.length}마리 데리고 자하연으로`,DK.home,"자하연");
