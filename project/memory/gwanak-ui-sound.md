@@ -13,7 +13,7 @@ metadata:
 - Figma UI 키트: https://www.figma.com/design/ieIAyBW23BVqieGVe8LgpR (색 변수, 컴포넌트, 상태판·지도 카드 시안)
 - 공개 규칙(코디네이터, 2026-11-29): 공유 아티팩트 공개와 테스트 소유는 게임플레이 스레드만. 다른 스레드는 그쪽에 알림.
 - 클라우드에서 python http.server 백그라운드 실행이 자동 모드에 막힘. 대신 Playwright context.route로 로컬 폴더를 http://game.local/ 로 제공(스크래치 serve.js/run.js 방식), Google Fonts 요청은 abort.
-- menus.js / menus.css: 시작 화면, 일시정지(Esc), 게임 메뉴(Tab; I 가방, K 스킬, Q 퀘스트) 9개 탭 char/bag/skills/quests/ach/party/craft/save/lobby. window.GameMenu.open(tab). 시스템은 RPG 스레드(rpg-deep.js, RPGSave), 화면은 UI 스레드. 테스트 tests/menutest.js.
+- menus.js와 menus.css가 시작 화면, 일시정지(Esc), 게임 메뉴(Tab, I 가방, K 스킬, Q 퀘스트)를 그린다. `GameMenu.open(tab)`의 탭은 성장(char, bag, skills, party, craft), 모험 기록(quests, journey, ach), 게임(save, lobby) 순서다. 좁은 화면에서 5열이면 위아래 화살표로 같은 열을 이동한다. 게임 규칙과 진행은 RPG 모듈과 RPGSave에서 다룬다. 검사는 tests/menutest.js와 tests/menu-tabs.cjs로 한다.
 - 화면 정리(사용자 피드백 2026-11-29 "UI창들 쉽게 끄고 켤수 있어야해 너무 가려"): H 또는 상태판 눈 버튼으로 전체 숨김(body.ui-clean), 상태판 기본 접힘(#hud.ui-folded), 수첩 칸 제목 눌러 접기. 상태 gwanak.uilayout.v1, API window.__uiLayout. 새 HUD 요소는 화면을 덜 가리게, ui-clean 규칙에 추가할 것.
 
 2026-11-29 (오후) UI·사운드 스레드 — 함께하기 화면 정리·공동 이벤트 지도·보스 음악:
@@ -30,7 +30,10 @@ metadata:
 
 2026-11-29 (저녁) UI 정리, 튜토리얼 스레드 — 새 파일 4개(core-loop.js 뒤): ui-panels.js, ui-notify.js, ui-polish.js, tutorial.js. ui.js는 지도 필터만 고침.
 - **배치 규칙**: 왼쪽 위 상태판(#hud: 체력, 학점, 인맥, 페이, 레벨, 게임 속도), 오른쪽 위 미니맵, 시계, 🔔(#pn-mini, #mini 캔버스를 이 안으로 옮김) → 그 아래 추적기(#qn-tracker, top=--hud-right-b), 위 가운데(데스크톱은 상태판 오른쪽) '지금 할 만한 것' 줄(#hx-now: 다음 수업 n분, 셔틀 n분, 오늘 목표, 체력), 아래 가운데 행동 줄(#hx-bar), 오른쪽 아래 이동 수단(#hx-move: 🛴 B, 🚕 X, ▶ G, 🎡 휠). 휴대폰은 아래 줄 전체 폭 + 오른쪽 아래 큰 행동 버튼(#hx-main: #hint 글을 읽어 'E 말 걸기/타기/들어가기', 없으면 달리기) 둘레 부채꼴. 원래 #runBtn, #mv-btns, #tx-btn, #hint는 휴대폰에서 숨기고 대리 버튼이 누른다.
-- **원래 버튼은 그대로 두고 숨긴다**(#hud .btns, .ui-quick). 새 버튼은 원래 버튼을 click()하는 대리. 다른 모듈이 #hud .btns에 넣는 버튼은 '⋯ 더보기'(#hx-more, 열 때마다 다시 그림)에 저절로 나온다. 이름, 아이콘, 단축키는 ui-polish.js KNOWN 표에 한 줄 추가.
+- **원래 버튼은 그대로 두고 숨긴다**(#hud .btns, .ui-quick). 더보기(#hx-more)는 열 때마다 등록된 기능과 원래 버튼을 ID로 모아 탐험, 놀이, 학교생활, 내 정보, 설정으로 나눈다. ui-polish.js의 KNOWN에 이름, 아이콘, 단축키를 넣고 GROUPS에 ID를 넣는다. 미분류 항목도 '다른 활동'과 검색에서 열 수 있다. 버튼의 기능은 원본에 위임한다.
+- HUD 검사에는 tests/mobile-hud-idle.cjs와 tests/ride-icons.cjs, tests/more-navigation.cjs를 쓴다. 버튼의 상태에 맞춰 UIRefine.rail로 아이콘을 바꾸며, 바뀌지 않은 문구와 숨겨진 터치 조작은 갱신 비용을 줄인다.
+- 설정을 열 때 `gwanak:settings`가 발생한다. 새 항목은 `#ui-set .ui-body` 아래의 section에 `data-pref`로 소리(sound), 화면(screen), 표시(display), 편의(play), 조작(keys) 중 하나를 지정한다. 열 때 값을 다시 읽고 설정 열기 함수를 반복해서 덮지 않는다. tests/settings-idle.cjs와 tests/settings-navigation.cjs로 점검한다.
+- 건물 이름표는 tests/label-work.cjs로 거리 경계와 이동, 교체, 레이어 복원을 확인한다. 수업 안내는 tests/class-notice.cjs로 시간이 멈춘 동안 같은 내용을 계속 쓰는지, 이동과 수업 완료 시 갱신하는지 확인한다.
 - CSS 변수: --hud-bar-h, --hud-right-w, --hud-right-b(미니맵 아래 끝), --hud-toast-right, --hud-move-h, **--hud-suggest-right/--hud-suggest-bottom**(건의함 💡 #hx-sug 자리, 이동 묶음 바로 위), --hud-wild-right/bottom(예비).
 - 건의함: suggest.js의 #sugBtn은 숨기고 떠 있는 💡(#hx-sug)이 Suggest.open()을 부른다. 첫 1회 말풍선 "웃긴 거 생각나면 여기!"(gwanak.hud.sugtip).
 - 키: ? / F1 도움말 한 장(#hx-help), F2 UI 배치 편집, Tab 짧게 = 게임 메뉴(그대로), Tab 0.32초 이상 = 빠른 선택 휠(#hx-wheel, 캡처 단계에서 가로챔; 메뉴, 창이 열려 있으면 안 가로챔). 휴대폰은 🎡.
