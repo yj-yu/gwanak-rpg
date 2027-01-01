@@ -393,7 +393,14 @@ function* beautifyG(g) {
   for (let t = 0; t < ix.count; t += 3) { const a = idOf[ix.getX(t)], b = idOf[ix.getX(t + 1)], c = idOf[ix.getX(t + 2)]; if (a !== b && b !== c && a !== c) T.push(a, b, c); }
   const ec = new Map(), ek = (a, b) => a < b ? a * 1e6 + b : b * 1e6 + a;
   yield;
-  for (let t = 0; t < T.length; t += 3) { if (!(t % 1536)) yield; for (const [a, b] of [[T[t], T[t + 1]], [T[t + 1], T[t + 2]], [T[t + 2], T[t]]]) ec.set(ek(a, b), (ec.get(ek(a, b)) || 0) + 1); }
+  function* edges(tris, visit) {
+    for (let t = 0; t < tris.length; t += 3) {
+      if (!(t % 1536)) yield;
+      const a = tris[t], b = tris[t + 1], c = tris[t + 2];
+      visit(a, b); visit(b, c); visit(c, a);
+    }
+  }
+  yield* edges(T, (a, b) => { const k = ek(a, b); ec.set(k, (ec.get(k) || 0) + 1); });
   const mid = new Map(), mix = (a, b) => { const m = new Map(); for (const [j, w] of W[a]) m.set(j, w / 2); for (const [j, w] of W[b]) m.set(j, (m.get(j) || 0) + w / 2); return m; };
   const fixed = new Set();
   const mp = (a, b) => {
@@ -402,22 +409,33 @@ function* beautifyG(g) {
     return id;
   };
   for (const [k, n] of ec) if (n === 1) { fixed.add(Mf(k / 1e6)); fixed.add(k % 1e6); }
-  const T2 = [];
-  for (let t = 0; t < T.length; t += 3) {
+  // Every edge contributes exactly one midpoint. Write the final index once.
+  const Index = P.length + ec.size > 65535 ? Uint32Array : Uint16Array;
+  const T2 = new Index(T.length * 4);
+  for (let t = 0, i = 0; t < T.length; t += 3) {
     if (!(t % 768)) yield;
-    const [a, b, c] = [T[t], T[t + 1], T[t + 2]], ab = mp(a, b), bc = mp(b, c), ca = mp(c, a);
-    T2.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca);
+    const a = T[t], b = T[t + 1], c = T[t + 2], ab = mp(a, b), bc = mp(b, c), ca = mp(c, a);
+    T2[i++] = a;  T2[i++] = ab; T2[i++] = ca;
+    T2[i++] = ab; T2[i++] = b;  T2[i++] = bc;
+    T2[i++] = ca; T2[i++] = bc; T2[i++] = c;
+    T2[i++] = ab; T2[i++] = bc; T2[i++] = ca;
   }
   const nb = P.map(() => new Set());
-  for (let t = 0; t < T2.length; t += 3) { if (!(t % 1536)) yield; for (const [a, b] of [[T2[t], T2[t + 1]], [T2[t + 1], T2[t + 2]], [T2[t + 2], T2[t]]]) { nb[a].add(b); nb[b].add(a); } }
+  yield* edges(T2, (a, b) => { nb[a].add(b); nb[b].add(a); });
+  // Share one double-precision snapshot across all six smoothing passes.
+  const Q = new Float64Array(P.length * 3), av = [0, 0, 0];
   for (let it = 0; it < 6; it++) {
     yield;
-    const lam = it % 2 ? -.53 : .5, Q = P.map(p => p.slice());
+    const lam = it % 2 ? -.53 : .5;
+    for (let i = 0, k = 0; i < P.length; i++, k += 3) {
+      const p = P[i]; Q[k] = p[0]; Q[k + 1] = p[1]; Q[k + 2] = p[2];
+    }
     for (let i = 0; i < P.length; i++) {
       if (!(i & 511)) yield;
       if (fixed.has(i) || !nb[i].size) continue;
-      const av = [0, 0, 0]; for (const j of nb[i]) for (let c = 0; c < 3; c++) av[c] += Q[j][c] / nb[i].size;
-      for (let c = 0; c < 3; c++) P[i][c] += lam * (av[c] - Q[i][c]);
+      av[0] = av[1] = av[2] = 0;
+      for (const j of nb[i]) for (let c = 0; c < 3; c++) av[c] += Q[3 * j + c] / nb[i].size;
+      for (let c = 0; c < 3; c++) P[i][c] += lam * (av[c] - Q[3 * i + c]);
     }
   }
   const n = P.length, pa = new Float32Array(n * 3), sa = new Uint16Array(n * 4), wa = new Float32Array(n * 4);
@@ -431,7 +449,7 @@ function* beautifyG(g) {
   if (g.userData.bty) return; g.userData.bty = true;
   for (const k of Object.keys(g.attributes)) g.deleteAttribute(k);
   g.setAttribute('position', new THREE.BufferAttribute(pa, 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(sa, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(wa, 4));
-  g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(T2) : new Uint16Array(T2), 1)); g.clearGroups();
+  g.setIndex(new THREE.BufferAttribute(T2, 1)); g.clearGroups();
   g.computeVertexNormals(); g.computeBoundingSphere(); g.userData.smooth = true;
   const bnd = new Uint8Array(n); for (const i of fixed) bnd[i] = 1; g.userData.bnd = bnd;
   void nor;
