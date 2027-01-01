@@ -25,13 +25,20 @@ const OPTK={building:"lbBuilding",landmark:"lbLandmark",tour:"lbTour",dong:"lbDo
 const REG=new Map(KINDS.map(k=>[k,new Set()]));
 const HID=30,HMASK=(1<<HID)>>>0;
 function setL(x,h){const Ls=x&&x.layers;if(!Ls)return;const u=x.userData||(x.userData={});
-  if(h){if(u.lbM==null)u.lbM=Ls.mask;Ls.mask=HMASK;}else if(u.lbM!=null){Ls.mask=u.lbM;delete u.lbM;}}
+  if(h){if(u.lbM==null)u.lbM=Ls.mask;if(Ls.mask!==HMASK)Ls.mask=HMASK;}else if(u.lbM!=null){Ls.mask=u.lbM;delete u.lbM;}}
 function hideObj(o,h){try{if(o.traverse)o.traverse(x=>setL(x,h));else setL(o,h);}catch(_){}}
 function kindOn(k){if(k==="building")return get("lbBuilding")!=="off";return get(OPTK[k])!==false;}
 function register(kind,obj){if(!obj||!REG.has(kind))return obj;REG.get(kind).add(obj);hideObj(obj,!kindOn(kind));return obj;}
 let bLast="on";
 function bTick(){const G=window.__g;if(!G||!G.NAMED||!G.P)return;const m=get("lbBuilding");if(m==="on"&&bLast==="on")return;bLast=m;
-  const nd=+get("lbNear")||150;for(const b of G.NAMED){const s=b.labelS;if(!s)continue;hideObj(s,m==="off"||(m==="near"&&Math.hypot(b.c[0]-G.P.x,b.c[1]-G.P.z)>nd));}}
+  const nd=+get("lbNear")||150,r2=nd*nd,P=G.P;
+  for(const b of G.NAMED){
+    const s=b.labelS;if(!s)continue;
+    const hide=m==="off"||(m==="near"&&(nd<0||(b.c[0]-P.x)**2+(b.c[1]-P.z)**2>r2));
+    // 단일 이름표에는 자식 순회가 필요 없다. 나중에 교체되거나 자식이 붙은 경우도 반영한다.
+    if(s.children?.length)hideObj(s,hide);else setL(s,hide);
+  }
+}
 function applyKind(k){if(k==="building"){bTick();return;}const h=!kindOn(k);for(const o of REG.get(k))hideObj(o,h);}
 setInterval(bTick,400);
 // 떨어져 나간 글씨판(말풍선, 지난 팝업)은 레지스트리에서 뺀다(세 번 연속 부모가 없을 때)
