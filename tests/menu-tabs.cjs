@@ -1,10 +1,21 @@
 // node tests/run.js tests/menu-tabs.cjs
-// Check the whole touch target, including the scrollable tab strip and the close button.
+// Every tab and the close button must be reachable without scrolling the tab strip.
 'use strict';
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const path=require('node:path');
 const out=process.argv[3]||'.';
+function tabVisibility(){
+  const tabs=document.querySelector("#gm-menu .gm-tabs");
+  const hit=b=>{
+    const r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+    return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1&&
+      r.width>=40&&r.height>=39&&document.elementFromPoint(x,y)?.closest("button")===b;
+  };
+  const buttons=[...tabs.querySelectorAll("button")];
+  return {count:buttons.length,missed:buttons.filter(b=>!hit(b)).map(b=>b.id),
+    scroll:Math.max(0,tabs.scrollWidth-tabs.clientWidth),close:hit(document.getElementById("gm-x"))};
+}
 async function bounds(p){
   return p.evaluate(()=>{
     const box=selector=>document.querySelector(selector).getBoundingClientRect();
@@ -39,7 +50,8 @@ async function exercise(browser,lang){
     await p.locator('#hx-menu').tap();
     const journey=p.locator('#gmt-journey');
     await p.waitForFunction(()=>document.querySelector('#gm-menu .book')?.getAnimations().every(a=>a.playState!=='running'));
-    await journey.scrollIntoViewIfNeeded();
+    assert.deepEqual(await p.evaluate(tabVisibility),{count:10,missed:[],scroll:0,close:true},
+      "all ten tabs should be accessible immediately");
     const b=await bounds(p);
     console.log('menu',lang,width,JSON.stringify(b));
     await p.screenshot({path:path.join(out,'menu-'+lang+'-'+width+'.png')});
@@ -54,16 +66,24 @@ async function exercise(browser,lang){
     await p.locator('#gm-body .cl-st').first().waitFor();
     await p.locator('#gmt-char').tap();
     assert.equal(await p.locator('#gmt-char').getAttribute('aria-selected'),'true');
-    const wide=await p.evaluate(()=>{
-      const st=document.documentElement.style,k='--font-scale',old=st.getPropertyValue(k);
-      try{
-        st.setProperty(k,'1.3');
-        const x=document.getElementById('gm-x').getBoundingClientRect();
-        return x.left>=-1&&x.right<=innerWidth+1&&x.bottom<=innerHeight+1&&x.top>=-1&&
-          document.elementFromPoint(x.x+x.width/2,x.y+x.height/2)?.closest('button')?.id==='gm-x';
-      }finally{if(old)st.setProperty(k,old);else st.removeProperty(k);}
-    });
-    assert.ok(wide,'large text must keep the close button on screen');
+    // Font zoom and small text presets must not put a control outside the dialog.
+    const old=await p.evaluate(()=>document.documentElement.style.getPropertyValue('--font-scale'));
+    for(const scale of ['1.3','0.7']){
+      await p.evaluate(s=>document.documentElement.style.setProperty('--font-scale',s),scale);
+      assert.deepEqual(await p.evaluate(tabVisibility),{count:10,missed:[],scroll:0,close:true},
+        lang+' '+width+' at '+scale);
+    }
+    await p.evaluate(s=>document.documentElement.style.setProperty('--font-scale',s),old);
+    if(width===390){
+      await p.locator('#gmt-char').focus();
+      for(const [key,id] of [['ArrowDown','quests'],['ArrowRight','journey'],['ArrowUp','bag'],['Home','char']]){
+        await p.keyboard.press(key);
+        const active=p.locator('#gm-menu [role=tab][aria-selected=true][tabindex="0"]');
+        assert.equal(await active.getAttribute('id'),'gmt-'+id);
+        assert(await active.evaluate(b=>b===document.activeElement));
+        assert.equal(await p.locator('#gm-page').getAttribute('aria-labelledby'),'gmt-'+id);
+      }
+    }
     await p.locator('#gm-x').tap();
     await p.locator('#gm-menu').waitFor({state:'hidden'});
   }

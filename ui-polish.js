@@ -143,16 +143,6 @@ body:has(#core-pill:not([hidden])) #hx-now{display:none}
  .ui-ov,.gm-ov,.cl-ov{align-items:end!important;place-items:end center!important;padding:0!important;padding-top:max(30px,env(safe-area-inset-top,0px))!important}
  .ui-ov>.ui-sheet,#gm-menu .book,#gm-pause .box,.cl-ov .cl-box{width:100vw!important;max-width:100vw!important;max-height:88vh!important;border-radius:18px 18px 0 0!important;padding-bottom:env(safe-area-inset-bottom,0px)}
  .ui-ov>.ui-sheet::before,#gm-menu .book::before,#gm-pause .box::before,.cl-ov .cl-box::before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#ffffff40;margin:6px auto 0;flex:none}
- /* 손잡이가 메뉴 그리드의 첫 칸을 차지하면 탭이 제목 아래로 밀린다. 글자를 키워도 닫기 버튼은 화면 안에 둔다. */
- #gm-menu{grid-template:minmax(0,1fr)/minmax(0,1fr)}
- #gm-menu.gm-ov>.book{height:88vh!important;max-width:100%!important;max-height:100%!important;box-sizing:border-box;position:relative;padding-top:12px}
- #gm-menu .book::before{position:absolute;top:0;left:0;right:0}
- #gm-menu .gm-head{overflow-wrap:anywhere}
- @media (max-width:440px){
-  #gm-menu .gm-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
-  #gm-menu .gm-head .sp{display:none}
-  #gm-menu .gm-x{grid-column:2;grid-row:1/3}
- }
  /* The sheet is zoomed for text legibility. Size it in its grid cell. */
  #ui-map{grid-template:minmax(0,1fr)/minmax(0,1fr)}
  #ui-map.ui-ov>.ui-sheet{box-sizing:border-box;width:100%!important;max-height:min(100%,88vh)!important;height:92vh!important}
@@ -593,12 +583,7 @@ function unregister(id){return REG.delete(String(id));}
 window.HUD={more,help,wheel,register,unregister,registered:()=>[...REG.keys()],refresh:()=>{nowKey="";nowTick();},slots:{suggest:"--hud-suggest-right/--hud-suggest-bottom",wild:"--hud-wild-right/--hud-wild-bottom"}};
 })();
 
-/* ───────── 휴대폰 편의(2026-11-29 사용자: "폰에서 UI가 많이 가린다") ─────────
-   - UI 크기(--ui-scale 70~130%), 글자 크기(--font-scale) 따로, 기기 종류별 저장 gwanak.uiscale.v1. 첫 실행은 화면 크기로 기본값(작은 폰 85%)
-   - 휴대폰 기본: 상태판은 한 줄(#hx-line, 누르면 펼침), 추적기는 한 줄, 수첩은 숨김(⋯ 더보기 › 📒), 미니맵 작게(누르면 큰 지도)
-   - 몰입 모드(body.hx-imm): 두 손가락 톡 또는 ⛶ 버튼 → 조이스틱, 큰 행동 버튼만 남김
-   - 가로 화면(높이 500px 이하 터치)도 휴대폰 배치. safe-area 지킴
-   - 시트, 카드는 위쪽 손잡이를 아래로 쓸어내리면 닫힘 */
+/* 기기별 크기, 몰입 모드, 아래로 쓸어 닫기 */
 (()=>{
 const $=id=>document.getElementById(id);
 const mq=matchMedia("(max-width:760px),(max-height:500px) and (pointer:coarse)");const dev=()=>mq.matches?"phone":"desk";

@@ -1,19 +1,4 @@
-/* 휴대폰 화면 정리 (ui-phone.js): 터치 휴대폰에서만(body.phone) 화면 가장자리를 구역으로 나눠 HUD가 서로, 그리고 손가락과 겹치지 않게 한다.
-   데스크톱은 건드리지 않는다. body.phone = 좁은 화면(ui-polish.js와 같은 조건) + 터치(body.touch 또는 pointer:coarse). 가로면 body.ph-land.
-
-   구역 (세로 / 가로 공통 뜻)
-     위       얇은 상태판(#hud), 오른쪽 위 작은 미니맵(#pn-mini). 알림 토스트는 맨 위 한 줄, 하나씩 짧게(ui-notify.js)
-     왼쪽     퀘스트 추적기(#qn-tracker), 튜토리얼(#tut-panel)이 있으면 추적기는 잠깐 숨김
-     왼쪽 아래 조이스틱(#joy, 손가락 닿는 범위를 둘레 22px 넓힘), 그 위 💬 채팅 버튼(#ph-chatbtn)과 새 말 미리보기(#ph-chatpv)
-     오른쪽 아래 큰 행동 버튼(#hx-main)과 부채꼴 이동 수단, 💡 건의함, 🚗 내 탈것(#vh-btn)
-     아래     행동 줄(#hx-bar). 세로는 화면 너비 전체, 가로는 조이스틱과 부채꼴 사이 가운데만
-     가운데 기둥 상황 안내, 자동 이동, 택시, 탈것 계기판, 빛알, 탐험 신호, 지금 할 만한 것: 우선순위대로 아래부터 쌓고, 자리가 모자라면 낮은 것부터 숨김(.ph-over)
-   - 몬스터 겨루기 줄(#wl-bar): 세로는 맨 아래(행동 줄 자리)에 깔고 조이스틱, 부채꼴을 그만큼 올린다(--hud-bar-h). 가로는 가운데 기둥 맨 아래
-   - 창(#card 대화, 건의함, 수첩, 메뉴, 알림 센터, 로비, 도감, 채팅)이 열려 있으면 body.ph-sheet: 다른 HUD는 숨기고, 창은 아래에서 올라오는 시트,
-     가상 키보드 위로(--ui-kb, ui.js가 visualViewport로 잰다). 글 쓰는 창(입력칸 있음)은 화면 위까지 펼친다
-   - 채팅: 💬 버튼으로 여닫는 하단 시트(최근 말 40줄, 범위, 이모트, 입력). 닫혀 있을 땐 새 말 수 배지와 반투명 미리보기 3줄(6초)
-   - 길게 누르기(0.45초): HUD 버튼 이름 말풍선, 그때는 눌림으로 치지 않는다
-   외부 API: window.PhoneUI = {on(), land(), chat(open?), relayout()} */
+/* 터치 휴대폰 배치와 채팅. 구역별 규칙은 project/memory/gwanak-ui-sound.md 참고. */
 (()=>{
 if(window.PhoneUI)return;
 const $=id=>document.getElementById(id);

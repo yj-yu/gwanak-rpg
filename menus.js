@@ -1,10 +1,4 @@
-/* 관악 오픈월드 게임 메뉴 (menus.js)
-   시작 화면, 일시정지, 게임 메뉴(캐릭터, 가방, 장비, 스킬, 퀘스트, 업적, 동료, 제작, 저장), 멀티 로비.
-   화면만 담당한다. 데이터와 규칙은 RPG 스레드 파일이 가진 것을 읽고 부른다:
-     RPGSave(저장 슬롯), RPGX._deep(스킬, 동료, 제작), RPG._(역할, 레벨, 특성), RPGX._(능력치, 아이템, 장착), RPGX._more(칭호), __rpgs(이야기), Tour(여행 업적), Multi(멀티).
-   없는 API는 있는 것으로 대신 그리고, 그것도 없으면 빈 화면 안내를 보인다.
-   단축키: Tab 게임 메뉴, I 가방, K 스킬, Q 퀘스트, Esc(열린 창 없을 때) 일시정지.
-   외부 API: window.GameMenu = {open(tab), close(), pause(), resume(), title(), tabs} */
+/* 시작, 일시정지, 학생 수첩, 로비. 규칙과 데이터는 RPG 모듈에 둔다. */
 (()=>{
 const $=id=>document.getElementById(id);
 const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -17,17 +11,24 @@ const SAVE=()=>window.RPGSave||null;
 const toast=t=>{try{G.toast(t);}catch(_){}};
 
 const TABS=[
- {id:"char",n:"캐릭터",k:"C",c:"#f0b33a"},
- {id:"bag",n:"가방, 장비",k:"I",c:"#e7ae73"},
- {id:"skills",n:"스킬",k:"K",c:"#5ec2b0"},
- {id:"quests",n:"퀘스트",k:"Q",c:"#7f9cff"},
- {id:"journey",n:"여정",k:"",c:"#e9776b"},// 학기 여정, 이야기, 졸업 앨범, 기록 (core-loop.js가 render.journey를 채운다)
- {id:"ach",n:"업적, 칭호",k:"",c:"#ffd36b"},
- {id:"party",n:"동료",k:"",c:"#ff8fc4"},
- {id:"craft",n:"제작",k:"",c:"#c9a06b"},
- {id:"save",n:"저장, 불러오기",k:"",c:"#a7b3bd"},
- {id:"lobby",n:"함께하기",k:"",c:"#6fd69a"},
+ {id:"char",n:"캐릭터",icon:"profile",en:"Profile",c:"#f0b33a"},
+ {id:"bag",n:"가방, 장비",icon:"bag",compact:"가방",en:"Bag",k:"I",c:"#e7ae73"},
+ {id:"skills",n:"스킬",icon:"bolt",en:"Skills",k:"K",c:"#5ec2b0"},
+ {id:"party",n:"동료",icon:"party",en:"Team",c:"#ff8fc4"},
+ {id:"craft",n:"제작",icon:"craft",en:"Craft",c:"#c9a06b"},
+ {id:"quests",n:"퀘스트",icon:"quest",en:"Quests",k:"Q",c:"#95b6ff"},
+ {id:"journey",n:"여정",icon:"compass",en:"Journey",c:"#ff9881"},
+ {id:"ach",n:"업적, 칭호",icon:"rank",compact:"업적",en:"Awards",c:"#ffd36b"},
+ {id:"save",n:"저장, 불러오기",icon:"save",compact:"저장",en:"Save",c:"#c5d2dd"},
+ {id:"lobby",n:"함께하기",icon:"world",en:"Online",c:"#6fd69a"}
 ];
+function tabButton(t){
+  const head=t.id==="char"?L("성장","Growth"):t.id==="quests"?L("모험 기록","Adventure"):t.id==="save"?L("게임","Game"):"";
+  const small=window.I18N?.lang==="en"?t.en:t.compact||t.n;
+  return (head?`<span class="gm-group" aria-hidden="true">${head}</span>`:"")+
+    `<button type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="gm-page" aria-label="${t.n}" title="${t.n}" id="gmt-${t.id}" data-t="${t.id}" style="--tc:${t.c}">
+      ${window.UIRefine?.svg?.(t.icon)||""}<span class="gm-wide">${t.n}</span><span class="gm-short">${small}</span>${t.k?`<kbd>${t.k}</kbd>`:""}</button>`;
+}
 
 /* ───── 열린 창 판별: Esc가 이미 다른 창을 닫는 중이면 일시정지를 열지 않는다 ───── */
 function anyOpen(){
@@ -120,18 +121,34 @@ function quickAutosave(){const S=SAVE();try{if(S&&S.save)S.save("auto");else{con
 let menuEl=null,cur="char",menuSpeed=null;
 function open(tab){if(titleEl)hideTitle();if(pauseEl)resume(true);tab=TABS.some(t=>t.id===tab)?tab:"char";
   if(!menuEl){menuEl=document.createElement("div");menuEl.id="gm-menu";menuEl.className="gm-ov";menuEl.setAttribute("role","dialog");menuEl.setAttribute("aria-label","게임 메뉴");
-    menuEl.innerHTML=`<div class="book"><div class="gm-tabs" role="tablist" aria-label="메뉴">${TABS.map(t=>`<button type="button" role="tab" id="gmt-${t.id}" data-t="${t.id}" style="--tc:${t.c}">${E(t.n)}${t.k?`<kbd>${t.k}</kbd>`:""}</button>`).join("")}</div>
-      <section class="gm-page" role="tabpanel"><div class="gm-head"><h2 id="gm-h"></h2><span class="sub" id="gm-sub"></span><span class="sp"></span><button type="button" class="gm-x" id="gm-x" aria-label="메뉴 닫기">✕</button></div><div class="gm-body" id="gm-body"></div></section></div>`;
+    menuEl.innerHTML=`<div class="book"><div class="gm-tabs" role="tablist" aria-label="메뉴">${TABS.map(tabButton).join("")}</div>
+      <section class="gm-page" id="gm-page" role="tabpanel"><div class="gm-head"><div><h2 id="gm-h"></h2><span class="sub" id="gm-sub"></span></div><button type="button" class="gm-x" id="gm-x" aria-label="메뉴 닫기">✕</button></div><div class="gm-body" id="gm-body"></div></section></div>`;
     document.body.appendChild(menuEl);
     menuEl.addEventListener("click",e=>{if(e.target===menuEl)close();});$("gm-x").onclick=close;
-    menuEl.querySelectorAll(".gm-tabs button").forEach(b=>b.onclick=()=>{snd("click");show(b.dataset.t);});
-    menuEl.querySelector(".gm-tabs").addEventListener("keydown",e=>{if(e.key!=="ArrowDown"&&e.key!=="ArrowUp"&&e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;e.preventDefault();e.stopPropagation();
-      const i=TABS.findIndex(t=>t.id===cur),d=(e.key==="ArrowDown"||e.key==="ArrowRight")?1:-1;const n=TABS[(i+d+TABS.length)%TABS.length].id;show(n);$("gmt-"+n).focus();});
+    const tabs=menuEl.querySelector(".gm-tabs");
+    tabs.onclick=e=>{
+      const b=e.target.closest("button");
+      if(b&&cur!==b.dataset.t){snd("click");show(b.dataset.t);}
+    };
+    tabs.onkeydown=e=>{
+      if(!["ArrowLeft","ArrowRight","ArrowDown","ArrowUp","Home","End"].includes(e.key))return;
+      e.preventDefault();e.stopPropagation();
+      const i=TABS.findIndex(t=>t.id===cur),n=TABS.length;
+      const step=(e.key==="ArrowDown"||e.key==="ArrowUp")&&getComputedStyle(tabs).getPropertyValue("--cols").trim()==="5"?5:1;
+      const j=e.key==="Home"?0:e.key==="End"?n-1:(i+n+(e.key==="ArrowLeft"||e.key==="ArrowUp"?-step:step))%n;
+      const next=TABS[j].id;
+      if(next!==cur)show(next);
+      $("gmt-"+next).focus();
+    };
     if(menuSpeed==null){menuSpeed=G.speed||1;}try{G.setSpeed(0);}catch(_){}snd("open");}
   else menuEl.hidden=false;
   show(tab);$("gmt-"+tab)?.focus();}
 function close(){if(!menuEl)return;menuEl.remove();menuEl=null;snd("close");try{G.setSpeed(menuSpeed||1);}catch(_){}menuSpeed=null;}
-function show(tab){cur=tab;const T=TABS.find(t=>t.id===tab);menuEl.querySelectorAll(".gm-tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===tab?"true":"false"));
+function show(tab){
+  const prev=$("gmt-"+cur),btn=$("gmt-"+tab);
+  if(prev&&prev!==btn){prev.tabIndex=-1;prev.setAttribute("aria-selected","false");$("gm-body").scrollTop=0;}
+  if(btn.tabIndex!==0){btn.tabIndex=0;btn.setAttribute("aria-selected","true");$("gm-page").setAttribute("aria-labelledby",btn.id);}
+  cur=tab;const T=TABS.find(t=>t.id===tab);
   menuEl.querySelector(".gm-page").style.setProperty("--tc",T.c);$("gm-h").textContent=T.n;$("gm-sub").textContent="";
   const body=$("gm-body");try{body.innerHTML="";R[tab](body);}catch(e){console.warn("menu",tab,e);body.innerHTML=`<p class="gm-empty">이 화면을 그리지 못했어요. 게임을 계속하면서 다시 열어 보세요.</p>`;}}
 const rerender=()=>{if(menuEl)show(cur);};
@@ -146,18 +163,17 @@ const R={
  char(body){const a=A(),x=X(),P=G.P;const r=a&&a.R;const ro=a&&r?a.ROLES[r.role]:null;
    const need=a&&a.need?a.need():100;const pct=r?Math.min(100,Math.round(100*r.xp/need)):0;
    const title=window.__rpgs&&__rpgs.title;
-   sub(ro?`${ro.icon} ${ro.name}`:"");
    let stats="";if(x&&x.W){for(const k of ["STA","INT","CHA","LUK"]){const base=x.W.stats[k]||0,tot=x.stat?x.stat(k):base,eq=Math.max(0,tot-base);const mx=Math.max(12,tot);
      stats+=`<div class="gm-stat"><span class="lab">${SN[k]}</span><span class="track" title="기본 ${base}, 장비 +${eq}"><i style="width:${100*base/mx}%"></i><i class="eq" style="width:${100*eq/mx}%"></i></span><span class="v">${tot}</span></div>`;}}
    const perks=a&&r?[...r.perks].map(id=>a.PERKS[id]).filter(Boolean):[];
    body.innerHTML=`<div class="gm-id" style="--rc:${ro?ro.color:"#e9776b"}"><div class="gm-avatar" aria-hidden="true">${ro?ro.icon:"🙂"}</div><div><div class="nm">${E(ro?ro.name:"아직 역할 없음")}${title?` <span style="font-size:14px;color:var(--amber)">「${E(title)}」</span>`:""}</div>
-       <div class="meta">${r?`Lv ${r.lv}, 다음 레벨까지 ${Math.max(0,need-r.xp)} XP`:"새로 시작에서 역할을 고르세요"}${P.major?`, ${E(P.major)}`:""}</div>${r?`<div class="gm-xp" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>`:""}</div></div>
+       <div class="meta">${r?`Lv ${r.lv}, 다음 레벨까지 ${Math.max(0,need-r.xp)} XP`:"새로 시작에서 역할을 고르세요"}${P.major?`, ${E(P.major)}`:""}</div>${r?`<div class="gm-xp" role="progressbar" aria-label="XP" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>`:""}</div></div>
      <div class="gm-grid2"><div class="gm-sec"><h3>능력치</h3>${stats||`<p class="gm-empty">능력치는 역할을 고르면 생겨요.</p>`}<p class="note">초록은 기본, 노랑은 장비로 오른 값입니다.</p></div>
        <div class="gm-sec"><h3>생활</h3><dl class="gm-kv"><dt>체력</dt><dd>${Math.round(P.st)}/${(window.Vitals?Vitals.stMax:100)}</dd><dt>학점</dt><dd>${P.gpa.toFixed(2)}</dd><dt>인맥</dt><dd>${P.rep}</dd><dt>관악페이</dt><dd>${P.pay.toLocaleString()}원</dd>
          <dt>도감</dt><dd>건물 ${P.dexB.size}, 고양이 ${P.dexC.size}, 학식 ${P.dexF.size}</dd><dt>배지</dt><dd>${P.badges.size}개</dd><dt>날짜</dt><dd>${E(G.dateOf?G.dateOf(G.dayIdx()):"")} ${fmt(G.t)}</dd></dl></div></div>
      <div class="gm-sec"><h3>특성</h3>${perks.length?`<div class="gm-tree">${perks.map(p=>`<div class="gm-perk own"><div class="n">${E(p.n)}</div><div class="d">${E(p.d)}</div></div>`).join("")}</div>`:`<p class="gm-empty">레벨이 오르면 특성을 고를 수 있어요.</p>`}</div>`;
    const id=body.querySelector(".gm-id");
-   if(id&&(window.CampusAvatar||window.Custom)){const b=document.createElement("button");b.type="button";b.className="cz-open";b.textContent="👕 꾸미기 (V)";b.style.marginLeft="auto";b.onclick=()=>{try{window.GameMenu.close();}catch(e){}if(window.CampusAvatar&&CampusAvatar.status!=="classic")CampusAvatar.open();else window.Custom?.open();};id.appendChild(b);}},
+   if(id&&(window.CampusAvatar||window.Custom)){const b=document.createElement("button");b.type="button";b.className="cz-open";b.append("👕 ",L("꾸미기","Customize")," ");const key=document.createElement("kbd");key.textContent="V";b.appendChild(key);b.onclick=()=>{try{window.GameMenu.close();}catch(e){}if(window.CampusAvatar&&CampusAvatar.status!=="classic")CampusAvatar.open();else window.Custom?.open();};id.appendChild(b);}},
  bag(body){const x=X();if(!x||!x.W){body.innerHTML=`<p class="gm-empty">가방은 역할을 고른 뒤에 생겨요.</p>`;return;}
    const W=x.W,I=x.ITEMS;sub(`가방 ${W.bag.length}칸`);
    const doll=document.createElement("div");doll.className="gm-doll";
