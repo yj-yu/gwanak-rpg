@@ -19,7 +19,7 @@ const npcs = Array.from({length: 24}, (_, id) => ({id, arch: "fresh", name: "tes
 const g = {npcs, P: {quests: []}, t: 0, dayIdx: () => day, wday: () => 1, hourOf: () => 11,
   post: noop, markSide: noop};
 // Expose private helpers in the test context, leaving the production API untouched.
-vm.runInNewContext(source.replace("window.Mind={", "window.Mind={rumorLine,hotPosts,seenPost,"), env);
+vm.runInNewContext(source.replace("window.Mind={", "window.Mind={rumorLine,hotPosts,seenPost,pDone,"), env);
 env.RPG.init(g);
 const M = env.Mind;
 assert.equal(M.minds.size, npcs.length);
@@ -74,3 +74,20 @@ for (let i = 0; i < 512; i++) {
 console.log("Live posts", M.LIVE.length, "seen", M.seenPost.size, "selected", history.size);
 assert.equal(M.LIVE.length, 24);
 assert(M.seenPost.size <= 26);
+
+env.__net = {players: () => Array.from({length: 4}, (_, i) =>
+  ({id: "p" + i, name: "guest" + i, online: true, lv: i + 1, likes: 3, what: ""}))};
+for (let d = 1; d <= 365; d++) {
+  day++;
+  assert.equal(M.seedPlayerRumors(false), 8);
+  const latest = M.RUM.at(-1);
+  assert.equal(M.seedPlayerRumors(false), 0);
+  assert.equal(M.RUM.at(-1), latest);
+}
+console.log("Daily checks after 365 days", M.pDone.size);
+assert.equal(M.pDone.size, 16);
+day--;
+assert.equal(M.seedPlayerRumors(false), 0);
+day++;
+assert.equal(M.seedPlayerRumors(true), 0);
+console.log("Day boundary and repeated player updates OK");

@@ -328,16 +328,22 @@ function pRank(L){const net=NETAPI();let top=null;try{const b=net&&typeof net.bo
   if(!top&&L.length)top=[...L].sort((a,b)=>(b.lv|0)-(a.lv|0)||(b.likes|0)-(a.likes|0))[0];if(!top||!top.name)return null;const me=(()=>{try{return net&&net.me&&net.me();}catch(e){return null;}})();
   if(me&&top.id===me.id)return {...top,name:cleanName(top.name),you:true};return {...top,name:cleanName(top.name)};}
 const pDone=new Map();   // 플레이어 소문을 하루 한 번만
+let pDay;
 function seedPlayerRumors(yest){const L=others();if(!L.length)return 0;const d=G.dayIdx();let c=0;
-  const fresh=p=>{const k=p.id+"|"+d;if(pDone.has(k))return false;pDone.set(k,1);return true;};
+  // Keep the adjacent day for clock corrections around midnight.
+  if(pDay!==d){
+    for(const [key,day] of pDone)if(Math.abs(day-d)>1)pDone.delete(key);
+    pDay=d;
+  }
+  const fresh=p=>{const k=p.id+"|"+d;if(pDone.has(k))return false;pDone.set(k,d);return true;};
   const nearNpcs=p=>G.npcs.filter(n=>n.arch!=="tour"&&(n.vis?Math.hypot(n.x-p.x,n.z-p.z)<70:true));
   const pool=[...L].sort((a,b)=>hashId(a.id+"r"+d)-hashId(b.id+"r"+d)).slice(0,4);
   for(const p of pool){if(!fresh(p))continue;const r=mkRumor("player",playerDeed(p,yest&&!p.online),{ttl:2,about:"U:"+p.id});plant(r,3,nearNpcs(p));c++;}
   const pop=[...L].filter(p=>p.likes>=3).sort((a,b)=>b.likes-a.likes)[0];
-  if(pop&&!pDone.has("L"+pop.id+d)){pDone.set("L"+pop.id+d,1);plant(mkRumor("player",`${PN(pop)} 하트가 벌써 ${pop.likes}개래. 인사성이 좋아서 인기 많대`,{ttl:2,about:"U:"+pop.id}),3);c++;}
-  const top=pRank(L);if(top&&!pDone.has("R"+d)){pDone.set("R"+d,1);plant(top.you?mkRumor("good",`요즘 관악 월드 레벨 1위가 빨간 옷 입은 사람이래. Lv ${top.lv}라던데`,{ttl:2,about:"P"}):mkRumor("player",`요즘 관악 월드 레벨 1위가 ${top.name}님이래. Lv ${top.lv}라던데`,{ttl:2,about:"U:"+top.id}),4);c++;}
-  const tt=L.find(p=>p.title&&hashId(p.id+d)%3===0);if(tt&&!pDone.has("T"+tt.id+d)){pDone.set("T"+tt.id+d,1);plant(mkRumor("player",`${josa(PN(tt),"이","가")} '${tt.title}' 칭호를 달았대`,{ttl:2,about:"U:"+tt.id}),2);c++;}
-  for(const p of L.filter(p=>p.online).slice(0,2))if(!pDone.has("O"+p.id+d)){pDone.set("O"+p.id+d,1);plant(mkRumor("player",`${PN(p)} 지금 캠퍼스에 와 있대. 마주치면 인사해 봐`,{ttl:1,about:"U:"+p.id}),2);c++;}
+  if(pop&&!pDone.has("L"+pop.id+d)){pDone.set("L"+pop.id+d,d);plant(mkRumor("player",`${PN(pop)} 하트가 벌써 ${pop.likes}개래. 인사성이 좋아서 인기 많대`,{ttl:2,about:"U:"+pop.id}),3);c++;}
+  const top=pRank(L);if(top&&!pDone.has("R"+d)){pDone.set("R"+d,d);plant(top.you?mkRumor("good",`요즘 관악 월드 레벨 1위가 빨간 옷 입은 사람이래. Lv ${top.lv}라던데`,{ttl:2,about:"P"}):mkRumor("player",`요즘 관악 월드 레벨 1위가 ${top.name}님이래. Lv ${top.lv}라던데`,{ttl:2,about:"U:"+top.id}),4);c++;}
+  const tt=L.find(p=>p.title&&hashId(p.id+d)%3===0);if(tt&&!pDone.has("T"+tt.id+d)){pDone.set("T"+tt.id+d,d);plant(mkRumor("player",`${josa(PN(tt),"이","가")} '${tt.title}' 칭호를 달았대`,{ttl:2,about:"U:"+tt.id}),2);c++;}
+  for(const p of L.filter(p=>p.online).slice(0,2))if(!pDone.has("O"+p.id+d)){pDone.set("O"+p.id+d,d);plant(mkRumor("player",`${PN(p)} 지금 캠퍼스에 와 있대. 마주치면 인사해 봐`,{ttl:1,about:"U:"+p.id}),2);c++;}
   if(c)renderPanel();return c;}
 function nearPlayer(x,z,r){let best=null,bd=r;for(const p of others()){if(p.sameCh===false)continue;if(!isFinite(p.x)||!isFinite(p.z))continue;/* 다른 채널 접속자는 화면에 없다 */const d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;best=p;}}return best;}
 function playerAside(n,m,p){const w=parseWhat(p.what);const N=PN(p);
