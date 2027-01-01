@@ -74,6 +74,31 @@ const road=(K,n)=>({array:K.from({length:n},(_,i)=>i%197),version:2});
   h.slim.get(a).ref={deref:()=>undefined};await h.restore();
   assert.deepEqual(a.array,before,"a failed write must leave earlier backups readable");
   assert.equal(old.array[15],250);assert.equal(changed.array[3],900);
+  // Recovering an unchanged geometry after quota exhaustion should not
+  // need another write or an additional in-memory backup. Try three losses.
+  const committed=h.batches.length,reads=h.gets.length;
+  for(let round=0;round<3;round++){
+    h.pin(a);h.pin(b);h.drain();
+    assert.equal(h.all.size,2,"read-only storage can still restore both meshes");
+    assert.equal(h.batches.length,committed);
+    for(const o of [a,b])h.slim.get(o).ref={deref:()=>undefined};
+    assert(await h.restore());
+    assert.deepEqual(a.array,before);assert.deepEqual(b.array,other);
+    assert.equal(h.registered(),0);assert.equal(h.all.size,0);
+  }
+  assert.equal(h.gets.length-reads,3*(Math.ceil(before.byteLength/524288)+1));
+  // No new backup is possible here. Never drop changed or replaced data.
+  a.array[1]=5;a.version++;
+  b.array=b.array.slice();b.array[2]=237;
+  h.pin(a);h.pin(b);h.pin(queued);h.drain();
+  assert.equal(h.all.size,0);assert.equal(h.V.q.length,0);
+  assert.equal(a.array[1],5);assert.equal(b.array[2],237);
+  assert.equal(h.batches.length,committed);
+  const offline=fixture(),mesh=road(Float32Array,9000);
+  offline.pin(mesh);offline.drain();await offline.restore();
+  offline.close();offline.pin(mesh);
+  assert(!offline.slim.has(mesh),"do not rely on a disconnected store");
+  console.log("PASS three read-only recoveries, no new writes, changed and disconnected arrays kept");
   for(const cause of ["closed","unavailable","missing","live"]){
     const z=fixture(),roadA=road(Uint16Array,4096),roadB=road(Float32Array,171100);
     const orig=roadB.array.slice();
@@ -129,5 +154,5 @@ const road=(K,n)=>({array:K.from({length:n},(_,i)=>i%197),version:2});
     assert(!ref.deref(),"queued work retained a discarded building");
     q.drain();
   }
-  console.log("PASS mobile geometry backup",Math.max(...h.batches),"bytes peak transaction, replacements, abort, two restores");
+  console.log("PASS mobile geometry backup",Math.max(...h.batches),"bytes peak transaction, replacements, abort and repeated restores");
 })().catch(e=>{console.error(e);process.exitCode=1;});

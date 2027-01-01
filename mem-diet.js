@@ -503,12 +503,13 @@ async function openV(){
   V.db=watchBackup(db);
 }
 function keepA(o,v,how){// how(): 놓기 직전에 부르는 {read,drop}
+  // A full store can still serve an unchanged upload.
+  const had=V.db&&kept0.get(v);if(had&&had.ver===o.version&&had.n===v.length){const h=how();if(h)letA(o,h,had);return;}
   if(!V.db||V.readOnly){
     // Even a private tab must be able to rebuild uploaded geometry.
     if(!V.open&&LEAN&&!pend.has(o))offerFold(o);
     return;
   }
-  const had=kept0.get(v);if(had&&had.ver===o.version&&had.n===v.length){const h=how();if(h)letA(o,h,had);return;}
   const j=pend.get(o);if(j){if(j!==1)j.how=how;return;}/* 1: 지금 접는 중(fold). 다 접히면 거기서 놓는다 */pend.set(o,{how,v,ver:o.version});V.q.push(new WeakRef(o));}
 function letA(o,h,k){slimA(o,h.read,h.drop);slim.get(o).key=k;}
 // Limit the amount synchronously cloned into a transaction. A single wall
