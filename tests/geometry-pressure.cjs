@@ -13,9 +13,9 @@ function run(tight=true,fast=false){
     const measurements={peak:0,single:0,sends:0,bytes:0},sends=[],widths=new Set();
     let interrupt=null,inFlight=0,beat=1,resident=new WeakSet();
     const stuck=[],still=()=>false,V={db:{transaction:()=>({objectStore:()=>({})})}};
-    let disk,resolve,dropped=0,gpu=0,loads=0;
+    const recs=new Set();let script,disk,resolve,dropped=0,gpu=0,loads=0;
     const readBackup=()=>new Promise(done=>{resolve=done;});
-    const document={head:{appendChild(){loads++;}},createElement:()=>({})};
+    const document={head:{appendChild(s){script=s;loads++;}},createElement:()=>({})};
     function retire(v,live){
       const o={version:1};
       const s={n:v.length,K:v.constructor,bytes:v.byteLength,ref:{deref:()=>live?v:null},
@@ -41,7 +41,17 @@ function run(tight=true,fast=false){
       }
     }
     ${part("let folding=","function lookA(")}
+    const live=o=>!!o;
+    ${part("function letGo(","async function savePicture(")}
     return {ST,pend,measurements,slim,retire,seenA,widths,
+      picture(t,fn,r={n:1}){interrupt=fn;letGo(r,t,{},{});foldNext();},
+      delayed(t){
+        window.pako=null;
+        const r={n:1,t:new WeakRef(t),done:true};
+        recs.add(r);
+        this.picture(t,null,r);
+        return ()=>{window.pako=pako;script?.onload?.();return r.done;};
+      },
       upload(o,valid=true){buffers.set(o.array,{valid});},
       storage(mode){if(mode==="offline")V.db=null;if(mode==="protected")V.readOnly=true;},
       ease(ready=true){beat+=21;window.pako=ready?pako:null;ease();},
@@ -156,6 +166,81 @@ async function drain(d){
     if(event==="change")assert.equal(o.array[0],99);
     d.next([o]);await drain(d);
     assert.deepEqual(d.slim.get(o).read(),o.array);
+  }
+  // After capacity is exhausted, a static array texture must still own an
+  // exact local backup. Do not wake it just to inspect a duplicate request.
+  {
+    const d=run(),v=input(65536,Uint8Array).array;
+    const image={data:v,width:128,height:128,depth:1};
+    const t={source:{data:image},userData:{frozenLayers:true},isDataArrayTexture:true,version:2};
+    d.storage("offline");
+    const ready=d.delayed(t);
+    assert.equal(d.reads().loads,1);
+    assert.equal(d.left(),0,"missing decoder must not hold up startup");
+    assert.equal(image.data,v);
+    assert.equal(ready(),false,"decoder arrival must reopen the missed texture");
+    d.picture(t);await drain(d);
+    assert.equal(typeof Object.getOwnPropertyDescriptor(image,"data").get,"function");
+    assert.deepEqual(image.data,v);
+  }
+  {
+    // A tree atlas is disposed on loss. Only a real upload at the current
+    // version may make it eligible again, with no forced texture update.
+    const d=run(),v=input(65536,Uint8Array).array;
+    const image={data:v,width:128,height:128,depth:1};
+    const t={source:{data:image},userData:{frozenLayers:true},isDataArrayTexture:true,version:1};
+    const record={n:1,at:0,t:new WeakRef(t),closed:true};
+    d.storage("offline");
+    const inspect=new Function("properties","letGo",`
+      const fast=false,now=()=>5000,R={properties:{get:()=>properties}};
+      const on=k=>k==="canvas",alloc={get:()=>({f:0x8C43})},window={TexPack:{}};
+      ${part("const QUIET=","const slim=")}
+      return look;
+    `);
+    const props={},scan=inspect(props,r=>d.picture(t,null,r));
+    scan(record);
+    props.__webglTexture={};props.__version=0;scan(record);
+    assert(record.closed&&!record.done&&!d.measurements.sends);
+    props.__version=t.version;scan(record);await drain(d);
+    assert(!record.closed&&record.done,"the renderer reused this exact atlas");
+    assert.equal(typeof Object.getOwnPropertyDescriptor(image,"data").get,"function");
+    assert.deepEqual(image.data,v);
+  }
+  for(const event of ["offline","protected","replace","update","partial","new","skip","frozen","write"]){
+    const d=run(),v=input(1536*1024,Uint8Array).array,original=v.slice();
+    const image={data:v,width:128,height:128,depth:24};
+    const t={source:{data:image},userData:{frozenLayers:event!=="skip"},isDataArrayTexture:true,version:5};
+    if(event==="frozen")Object.freeze(image);
+    d.storage(event==="protected"?"protected":"offline");
+    if(event==="partial")d.measurements.failAt=2;
+    const next=new Uint8Array([1,2,3,4]);
+    d.picture(t,step=>{
+      if(step!==1)return;
+      if(event==="replace")image.data=next;
+      if(event==="update")t.version++;
+      if(event==="new")t.source={data:{data:next}};
+    });
+    await drain(d);
+    const desc=()=>Object.getOwnPropertyDescriptor(image,"data");
+    if(["offline","protected","write"].includes(event)){
+      assert.equal(typeof desc().get,"function","raw texture still resident without disk");
+      assert.deepEqual([...d.widths],[4]);
+      assert.equal(d.measurements.bytes,original.length);
+      assert(d.measurements.peak<=524288);
+      d.picture(t);await drain(d);
+      assert.equal(typeof desc().get,"function","duplicate visit unpacked the image");
+      assert.equal(d.measurements.bytes,original.length);
+      if(event==="write")image.data=next;
+      const restored=image.data;
+      assert.deepEqual(restored,event==="write"?next:original);
+      assert.equal(desc().value,restored);
+      assert.equal(restored,image.data);
+    }else{
+      assert.equal(desc().value,event==="replace"?next:v);
+      if(event==="new")assert.equal(t.source.data.data,next);
+      if(event==="skip"||event==="frozen")assert.equal(d.measurements.sends,0);
+    }
+    assert.deepEqual(v,original,"the active texture was detached or modified");
   }
   for(const event of ["disk","live","device","batch","load"]){
     const d=run(),v=input(24099).array,orig=v.slice(),o=d.retire(v,event==="live");

@@ -1,6 +1,6 @@
-/* MemDiet. 그림과 정점의 마지막 복구 사본은 유지한다. 저장소를 못 쓰면
-   그림은 그대로 두고 저사양 기기의 정점은 무손실 압축한다. keep 배열은 비우지 않는다.
-   설정과 복구 절차는 project/memory/gwanak-perf.md, 검사 tests/memdiettest.js */
+/* MemDiet. Keep one recovery copy. With no storage, small devices
+   losslessly pack geometry and static tree layers in RAM. See
+   project/memory/gwanak-perf.md and tests/memdiettest.js. */
 (function(){
 "use strict";
 const T=window.THREE,QS=new URLSearchParams(location.search),opt=QS.get("diet")??window.__dietTest??null,on=k=>opt===null||opt==="1"||opt.split(",").includes(k);
@@ -256,7 +256,10 @@ function isCurrentSource(o,q){
 function letGo(r,t,tex,a){
   const d=t.source?.data;if(!live(d)||Array.isArray(d)||r.busy||(r.hot||0)>2||r.n>4||t.premultiplyAlpha)return;
   if(V.open){r.done=false;return;}
-  if(!V.db||V.readOnly)return;
+  if(!V.db||V.readOnly){
+    if(TIGHT&&t.isDataArrayTexture&&t.userData?.frozenLayers&&!r.closed)offerFold(t);
+    return;
+  }
   const rest=still(),area=(d.width||0)*(d.height||0);
   // During movement keep the longer gaps. At rest a slow phone can run
   // out of space before the next ten frames, especially on the loading page.
@@ -282,6 +285,7 @@ function letGo(r,t,tex,a){
   savePicture(d,a,pixels,current).then(key=>{
     r.wait=false;V.picture--;
     if(key&&current())drop1(r,t,tex,a,key);
+    else if(V.readOnly&&t.userData?.frozenLayers)r.done=false;
   },e=>{r.wait=false;V.picture--;V.err=String(e);});
 }
 // Copy rows as the storage transaction can accept them. In particular, don't
@@ -335,10 +339,9 @@ function drop1(r,t,tex,a,key){// 올라간 그림의 원본을 놓는다
 // 달리는 중에는 한 번에 오래 걸리는 정리를 미룬다(draw-gate.js)
 const still=()=>window.DrawGate?.still?.()??true;
 let cursor=null,packing=0,packOK=null,early=0;
-/* 로딩 화면이 떠 있는 동안은 멈칫해도 보이지 않으니 정리를 크게 돌린다. index.html 의 settle 이 다 지은 뒤 __settling 을 켜고 API.left() 가 줄 때까지 기다렸다가 들여보낸다 */
+// Settle drains API.left() with a larger budget while loading.
 const boot=()=>{const l=document.getElementById("loading");return !!l&&!l.hidden;};let fast=false;
-// Without a writable backup the original must stay in memory. On a small
-// device let DrawGate upload unseen textures as they enter the view.
+// Without disk, leave unseen textures to DrawGate on small devices.
 const prefetch=()=>!TIGHT||V.db&&!V.readOnly;
 API.left=()=>{
   let n=foldQ.length+folding+packing;
@@ -355,9 +358,10 @@ const QUIET=2500,linear=t=>t.magFilter===T.LinearFilter;
 function look(r){
   const t=r.t.deref();if(!t){recs.delete(r);return;}if(r.done||r.wait||t.isVideoTexture||t.isRenderTargetTexture||t.isCompressedTexture||t.isCubeTexture)return;
   if(now()-r.at<(fast?1200:QUIET))return;const p=R.properties.get(t),tex=p&&p.__webglTexture;
-  // 아직 화면에 나온 적 없는 그림: 한가할 때 미리 올린다. 원본을 비울 수 있고, 처음 보일 때 멈칫하지 않는다
+  // Prefetch during idle frames so the first visible draw won't stall.
   if(!tex){if(r.closed||!prefetch()||calm<8&&!LEAN&&!fast||early>0&&!fast||!t.version)return;if(fast&&packing>=10)return;const d=t.source.data;if(!live(d)||Array.isArray(d)||d.complete===false||!(d.width*d.height>=16384)||t.isDepthTexture)return;if(!packOK&&(!LEAN||Math.max(d.width,d.height)<=512))return;/* 압축도 못 하고 줄지도 않는 그림은 미리 올려도 덜 쓰지 않는다 */if(d.width*d.height>1048576&&calm>8&&!still())return;early=3;R.initTexture(t);ST.early=(ST.early||0)+1;return;}
   if(p.__version!==t.version)return;
+  if(t.userData?.frozenLayers)r.closed=false;
   if(on("tex")&&packOK===null&&now()<9e4)return;// 압축할 수 있는지 아직 시험 중이면 기다린다. 먼저 끝난 것으로 치면 그 그림은 끝내 압축되지 않는다
   const a=alloc.get(tex);r.tex=tex;if(!a){r.done=true;return;}
   const color=a.f===0x8C43||t.userData.pack===true||t.source.data instanceof HTMLCanvasElement||t.source.data instanceof HTMLImageElement||a.t===0x8C1A&&a.f===0x8058&&t.userData.pack!==false;
@@ -654,9 +658,8 @@ API.readAttr=a=>{
   return data===a?temp:Object.create(a,{data:{value:temp}});
 };
 API.slim=a=>slim.has(a);
-/* 아직 올라가지 않은 고정 모양의 형식을 줄인다: 법선 실수 → 8비트, 색 실수 → 반정밀도, 6만 점 아래 인덱스 → 16비트. 여러 모듈이 이미 쓰는 형식이다.
-   같은 속성 물체를 그대로 두고 속만 바꾸므로 쥐고 있던 쪽도 getX, setXYZ 로 그대로 쓴다 */
-// Paged builders can encode each slice before a full-size copy is made.
+/* 아직 올라가지 않은 속성은 같은 객체에 법선 8비트, 색 반정밀도,
+   짧은 인덱스를 쓴다. 조각별로도 같은 변환을 한다. */
 API.packGeometry=LEAN&&on("geo");
 const squeezed=new WeakSet();
 API.squeeze=g=>{if(!on("geo")||squeezed.has(g)||g.isInstancedBufferGeometry)return;squeezed.add(g);
@@ -664,26 +667,36 @@ API.squeeze=g=>{if(!on("geo")||squeezed.has(g)||g.isInstancedBufferGeometry)retu
   if(free(n)&&n.itemSize===3&&!n.normalized&&n.array instanceof Float32Array){const s=n.array,d=new Int8Array(s.length);for(let i=0;i<d.length;i++)d[i]=Math.round(Math.max(-1,Math.min(1,s[i]))*127);n.array=d;n.normalized=true;ST.squeeze=(ST.squeeze||0)+s.byteLength-d.byteLength;}
   if(free(c)&&c.itemSize===3&&!c.normalized&&c.array instanceof Float32Array){const s=c.array,d=new Uint16Array(s.length),h=T.DataUtils.toHalfFloat;for(let i=0;i<d.length;i++)d[i]=h(s[i]);c.array=d;c.isFloat16BufferAttribute=true;Object.setPrototypeOf(c,T.Float16BufferAttribute.prototype);ST.squeeze=(ST.squeeze||0)+s.byteLength-d.byteLength;}
   if(free(x)&&x.array instanceof Uint32Array&&g.attributes.position.count<65536){const s=x.array;x.array=Uint16Array.from(s);ST.squeeze=(ST.squeeze||0)+s.byteLength/2;}};
-/* 아직 그린 적 없는(대부분 먼) 모양의 배열: 바이트를 자리별로 모아 압축해 둔다. 화면에 들어와 three 가 읽는 순간 그 자리에서 풀린다 */
-// 압축은 작업자(Worker)가 한다. 화면을 막지 않고, 작업용 배열이 이쪽에 쌓이지 않는다. 줄에는 약한 고리만 둔다(줄이 배열을 붙들면 안 된다)
-let arrB=0,arrS=0;API.arrays=()=>arrS+(ST.foldTo||0);// 모양 배열이 자바스크립트 쪽에 쥔 양(지난 바퀴). 튕김 기록기가 적는다
-let folding=0,foldB=0,sent=0,worker=null,jobN=0;const foldQ=[],inQ=new WeakSet(),jobs=new Map(),zOf=new WeakMap();// zOf: 접어 둔 것. 다시 펴서 올린 뒤에도 남겨 두어 그림칩에서 되읽지 않고 놓거나 내릴 수 있게
+/* 아직 그린 적 없는 정점과 읽기 전용 그림은 작업자에서 압축한다.
+   대기 중에는 약한 참조만 두고, 다음 읽기에서 바로 푼다. */
+let arrB=0,arrS=0;API.arrays=()=>arrS+(ST.foldTo||0);// Last scan for BlackBox.
+let folding=0,foldB=0,sent=0,worker=null,jobN=0;const foldQ=[],inQ=new WeakSet(),jobs=new Map(),zOf=new WeakMap();// Reuse backups across reuploads.
 const PAKO=()=>window.pako?.Inflate;
-// Leave the array on its owner until both directions are supported.
-// A failed script request must not leave phantom jobs on the loading page.
-// A subsequent scan can use a decoder supplied later by another module.
+// Never queue without a decoder. A failed load must not block settle.
 function offerFold(o){
   if(!window.CompressionStream||worker===false)return false;
   if(inQ.has(o))return true;
   if(!PAKO()){askPako();return false;}
   inQ.add(o);foldQ.push(new WeakRef(o));return true;
 }
+// A static tree atlas needs a CPU copy for context recovery. Reuse the
+// geometry worker when disk writes are unavailable. Never read a lazy getter.
+const layerReaders=new WeakMap(),layers={
+  configurable:true,enumerable:true,
+  get(){const v=layerReaders.get(this)();this.data=v;return v;},
+  set(value){Object.defineProperty(this,"data",{configurable:true,enumerable:true,writable:true,value});layerReaders.delete(this);}
+};
+function foldInput(o){
+  if(!o.isDataArrayTexture)return o.array;
+  const d=o.source?.data,p=d&&Object.getOwnPropertyDescriptor(d,"data"),v=p?.value;
+  return p?.configurable&&p.writable&&v instanceof Uint8Array&&v.length===d.width*d.height*d.depth*4?v:null;
+}
 function foldNext(){
   if(worker===false){foldQ.length=0;return;}
   if(!PAKO()){askPako();return;}
   const limit=TIGHT?(fast?2097152:1048576):(fast?8e6:2.5e6);
   while(folding<(fast?90:48)&&foldB<limit&&sent<(fast?2.4e7:1.2e7)&&foldQ.length){
-    const o=foldQ[0].deref(),v=o&&!slim.has(o)&&o.array;
+    const o=foldQ[0].deref(),v=o&&!slim.has(o)&&foldInput(o);
     // An oversized mesh runs alone, one slice at a time. Do not queue a
     // second copy of the next building while the first is still in flight.
     if(v&&foldB&&foldB+v.byteLength>limit)break;
@@ -691,7 +704,18 @@ function foldNext(){
     if(v)fold(o,v);
   }
 }
-function askPako(){if(askPako.did)return;askPako.did=1;const s=document.createElement("script");s.src="vendor/pako-inflate.min.js";document.head.appendChild(s);}
+function askPako(){
+  if(askPako.did)return;
+  askPako.did=1;
+  const s=document.createElement("script");
+  s.src="vendor/pako-inflate.min.js";
+  // Textures are scanned once. Retry a missed atlas only after a successful load.
+  s.onload=()=>{
+    if(TIGHT&&(!V.db||V.readOnly)&&PAKO())for(const r of recs)
+      if(!r.closed&&r.t.deref()?.userData?.frozenLayers)r.done=false;
+  };
+  document.head.appendChild(s);
+}
 function squash(){
   let work=Promise.resolve();
   onmessage=e=>{work=work.then(()=>one(e.data));};
@@ -848,6 +872,7 @@ async function easeOne(o,s){
 const tidy=()=>{if(!folding&&worker)closeWorker(null);};
 // Difference each axis against the same axis of the previous vertex.
 function foldWidth(o,v){
+  if(o.isDataArrayTexture)return 4;
   return v.BYTES_PER_ELEMENT*(o.itemSize===3&&seenA.get(o)?.position&&v.length%3===0?3:1);
 }
 // Send one whole-row slice at a time. Only commit the complete result.
@@ -889,10 +914,19 @@ function fold(o,v){
   if(shared)source.tried=true;
   const ver=o.version,n=v.length,K=v.constructor,B=foldWidth(o,v),size=v.byteLength,id=++jobN;folding++;foldB+=size;sent+=size;pend.set(o,1);
   sendFold(id,v,B,r=>{folding--;foldB-=size;pend.delete(o);
-    if(!r.err&&!slim.has(o)&&o.array===v&&o.version===ver&&(shared||!skipFold(v))){
+    if(!r.err&&!slim.has(o)&&o.version===ver&&foldInput(o)===v&&(shared||!skipFold(v))){
       const z=r.z;
       if(z.length>size*.75){const q=seenA.get(o);if(q)q.hot=9;}
-      else{if(LOG)proof(v,z,n,K,B);slimA(o,opener(z,n,K,B),null,z.length);}}
+      else{
+        if(LOG)proof(v,z,n,K,B);
+        const read=opener(z,n,K,B);
+        if(o.isDataArrayTexture){
+          const d=o.source.data;
+          layerReaders.set(d,read);
+          Object.defineProperty(d,"data",layers);
+        }else slimA(o,read,null,z.length);
+      }
+    }
     else if(r.err)ST.foldErr=r.err;foldNext();
     // Release worker memory when the last job finishes.
     tidy();});
