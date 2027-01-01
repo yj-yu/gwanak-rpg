@@ -1,15 +1,7 @@
-/* 빛알 수집 (collect.js, window.Collect). explore.js 다음에 로드한다(구역은 Explore 것을 쓴다).
-   캠퍼스 곳곳에 숨은 작은 수집품을 줍는 층. 흔한 '숨은 씨앗 모으기' 형식을 관악에 맞게 새로 만들었다(이름, 모양, 문구 모두 자체 제작).
-   - 빛알 250개: 교훈 "진리는 나의 빛"의 빛이 알갱이로 흩어졌다는 설정. 구역 8곳에 28개씩 + 캠퍼스 바깥 길 26개.
-, 보통 빛알(노랑): 길에서 5~22m 벗어난 자리. 다섯 중 하나는 22~45m까지 깊이 숨는다.
-, 밤빛알(파랑): 저녁 7시~새벽 5시 반에만 보인다.
-, 잠든 빛알(분홍): 그 구역 탐험률이 50%를 넘어야 깨어난다.
-     38m 안에서만 보이고(빛기둥이 선다) 2.6m 안으로 들어가면 저절로 줍는다.
-   - 녹슨 골프공 18개: 골프장 시절의 흔적. 길에서 30m 넘게 떨어진 풀숲에만 있다. 홀마다 스코어카드 한 줄(지어낸 농담).
-   - 단계 보상은 정문 앞에서 받는다: 10, 25, 50, 80, 120, 160, 200, 250개. 50개에 '빛알 나침반'(가까우면 반짝), 120개에 방향 화살표.
-   - 구역 하나를 다 모으면 구역 칭호.
-   성능: 빛알 250개가 InstancedMesh 하나, 빛기둥 하나, 골프공 하나(그리기 호출 모두 3번). 프레임마다 플레이어 둘레 칸의 빛알만 움직인다.
-   진행은 localStorage "gwanak-collect-v1"(판을 넘어 이어지고 서버 저장에 함께 실린다). */
+/* 빛알 수집 (window.Collect). explore.js 다음에 로드한다.
+   위치, 수집 조건, 단계 보상과 검사는 project/memory/gwanak-collect.md.
+   빛알 250개, 빛기둥, 골프공 18개를 각각 InstancedMesh 하나로 그린다.
+   진행은 gwanak-collect-v1과 서버 저장에 함께 남는다. */
 (function(){
 "use strict";
 const E=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -47,7 +39,7 @@ const isNight=()=>{const h=G.hourOf();return h>=19||h<5.5;};
 const awake=s=>s.kind==="day"||(s.kind==="night"?isNight():EX.zonePct(s.zi)>=50);
 
 /* ───────── 그리기: InstancedMesh 둘 ───────── */
-let IM=null,BM=null,GM=null,dummy=null,shown=new Set();
+let IM=null,BM=null,GM=null,dummy=null,shown=new Set(),spare=new Set();
 const COL={day:0xffd75a,night:0x7fc4ff,sleep:0xff9ad0};
 function build(){dummy=new T.Object3D();const hide=()=>{dummy.position.set(0,-999,0);dummy.scale.setScalar(0.0001);dummy.updateMatrix();return dummy.matrix;};
   IM=new T.InstancedMesh(new T.OctahedronGeometry(0.42,0),new T.MeshBasicMaterial({color:0xffffff}),SEEDS.length);IM.frustumCulled=false;const c=new T.Color();
@@ -56,7 +48,17 @@ function build(){dummy=new T.Object3D();const hide=()=>{dummy.position.set(0,-99
   SEEDS.forEach(s=>{const h=hide();IM.setMatrixAt(s.i,h);BM.setMatrixAt(s.i,h);IM.setColorAt(s.i,c.setHex(COL[s.kind]));BM.setColorAt(s.i,c);});IM.instanceMatrix.needsUpdate=true;BM.instanceMatrix.needsUpdate=true;if(IM.instanceColor)IM.instanceColor.needsUpdate=true;if(BM.instanceColor)BM.instanceColor.needsUpdate=true;G.scene.add(IM);G.scene.add(BM);
   GM=new T.InstancedMesh(new T.SphereGeometry(0.16,8,6),new T.MeshLambertMaterial({color:0xe9e4d6}),BALLS.length||1);GM.frustumCulled=false;
   BALLS.forEach((b,i)=>{if(golfGot.has(b.id)){GM.setMatrixAt(i,hide());return;}dummy.position.set(b.x,G.hAt(b.x,b.z)+0.16,b.z);dummy.scale.setScalar(1);dummy.updateMatrix();GM.setMatrixAt(i,dummy.matrix);});GM.instanceMatrix.needsUpdate=true;G.scene.add(GM);}
-function nearSeeds(P,rad){const out=[];const r=Math.ceil(rad/BK);const bx=Math.floor(P.x/BK),bz=Math.floor(P.z/BK);for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){const l=buckets.get((bx+a)*10007+(bz+b));if(l)for(const s of l)out.push(s);}return out;}
+function nearSeeds(P,rad){
+  const r=Math.ceil(rad/BK),x=Math.floor(P.x/BK),z=Math.floor(P.z/BK),c=rad===60?local:wide;
+  if(c.grid===buckets&&c.r===r&&c.x===x&&c.z===z)return c.list;
+  const out=[];
+  for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){
+    const l=buckets.get((x+a)*10007+z+b);if(l)for(const s of l)out.push(s);
+  }
+  c.grid=buckets;c.r=r;c.x=x;c.z=z;return c.list=out;
+}
+// Only the candidates are static. Visibility and pickups are tested each frame.
+const local={},wide={};
 
 /* ───────── 줍기 ───────── */
 const LADDER=[[10,"5,000원과 칭호 「빛을 줍는 사람」"],[25,"빛알 주머니: 걸을 때 체력 소모 5% 덜"],[50,"빛알 나침반: 60m 안에 빛알이 있으면 반짝인다"],[80,"20,000원"],[120,"나침반 바늘: 300m 안의 가장 가까운 빛알 방향"],[160,"경험치 +5%"],[200,"50,000원과 칭호 「진리는 나의 빛」"],[250,"100,000원과 칭호 「VERITAS LUX MEA」"]];
@@ -75,26 +77,41 @@ function pickBall(b,i){golfGot.add(b.id);dummy.position.set(0,-999,0);dummy.scal
 
 /* ───────── 나침반 칩 ───────── */
 const ARROW=["↑","↗","→","↘","↓","↙","←","↖"];let chipT=0;
-function chip(force){const el=$("coChip");if(!el)return;const P=G.P;if(!R.started||P.inside||!$("card").hidden){el.hidden=true;return;}
-  const zi=EX.zoneOfPt(P.x,P.z);let txt=`✨ ${got.size}/${SEEDS.length}`;if(!has(50)){el.hidden=!force&&performance.now()>chipT;if(force)chipT=performance.now()+4000;el.textContent=txt+`, ${EX.ZONES[zi][0]} ${zoneGot(zi)}/${zoneTot[zi]}`;return;}
-  let best=null,bd=has(120)?300:60;for(const s of nearSeeds(P,bd))if(!got.has(s.id)&&awake(s)){const d=Math.hypot(s.x-P.x,s.z-P.z);if(d<bd){bd=d;best=s;}}
-  if(!best){el.hidden=!force&&performance.now()>chipT;if(force)chipT=performance.now()+4000;el.textContent=txt+`, ${EX.ZONES[zi][0]} ${zoneGot(zi)}/${zoneTot[zi]}`;return;}
-  el.hidden=false;if(has(120)){// 화면에 보이는 방향 그대로: 빛알과 내 위치를 화면 좌표로 옮겨 비교한다
-    const a=new T.Vector3(best.x,best.gy??G.hAt(best.x,best.z),best.z).project(G.camera),m=new T.Vector3(P.x,G.hAt(P.x,P.z),P.z).project(G.camera);let d=Math.atan2((a.x-m.x)*G.camera.aspect,a.y-m.y);if(d<0)d+=Math.PI*2;const k=Math.round(d/(Math.PI/4))%8;el.textContent=`✨ ${ARROW[k]} ${Math.round(bd)}m, ${EX.ZONES[zi][0]} ${zoneGot(zi)}/${zoneTot[zi]}`;}
-  else el.textContent=`✨ 근처에 빛알이 있다${bd<20?" (아주 가깝다)":""}, ${EX.ZONES[zi][0]} ${zoneGot(zi)}/${zoneTot[zi]}`;}
+function chip(force){
+  const el=$("coChip");if(!el)return;
+  const P=G.P;
+  if(!R.started||P.inside||!$("card").hidden){if(!el.hidden)el.hidden=true;return;}
+  const arrow=has(120);
+  let best=null,bd=arrow?300:60;
+  if(has(50))for(const s of nearSeeds(P,bd))if(!got.has(s.id)&&awake(s)){
+    const d=Math.hypot(s.x-P.x,s.z-P.z);if(d<bd){bd=d;best=s;}
+  }
+  if(!best){
+    if(force)chipT=performance.now()+4000;
+    else if(performance.now()>chipT){if(!el.hidden)el.hidden=true;return;}
+  }
+  if(el.hidden)el.hidden=false;
+  const zi=EX.zoneOfPt(P.x,P.z);
+  let txt;
+  if(!best)txt=`✨ ${got.size}/${SEEDS.length}, ${EX.ZONES[zi][0]} ${zoneGot(zi)}/${zoneTot[zi]}`;
+  else if(arrow){
+    const a=new T.Vector3(best.x,best.gy??G.hAt(best.x,best.z),best.z).project(G.camera),m=new T.Vector3(P.x,G.hAt(P.x,P.z),P.z).project(G.camera);let d=Math.atan2((a.x-m.x)*G.camera.aspect,a.y-m.y);if(d<0)d+=Math.PI*2;const k=Math.round(d/(Math.PI/4))%8;txt=`✨ ${ARROW[k]} ${Math.round(bd)}m, ${EX.ZONES[zi][0]} ${zoneGot(zi)}/${zoneTot[zi]}`;
+  }else txt=`✨ 근처에 빛알이 있다${bd<20?" (아주 가깝다)":""}, ${EX.ZONES[zi][0]} ${zoneGot(zi)}/${zoneTot[zi]}`;
+  if(el._hint!==txt){el.textContent=txt;el._hint=txt;}
+}
 
 /* ───────── 프레임 ───────── */
 let tickT=0,lastZone=-1,ready=false;
 function hideSeed(s){dummy.position.set(0,-999,0);dummy.rotation.set(0,0,0);dummy.scale.setScalar(0.0001);dummy.updateMatrix();IM.setMatrixAt(s.i,dummy.matrix);BM.setMatrixAt(s.i,dummy.matrix);}
 function frame(){if(!ready||!R.started)return;const P=G.P;const t=performance.now()/1000;
   if(P.inside){if(shown.size){for(const s of shown)hideSeed(s);shown.clear();IM.instanceMatrix.needsUpdate=true;BM.instanceMatrix.needsUpdate=true;}return;}
-  const near=nearSeeds(P,60);const now=new Set();let dirty=false;
+  const near=nearSeeds(P,60),now=spare;if(now.size)now.clear();let dirty=false;
   for(const s of near){if(got.has(s.id))continue;const d=Math.hypot(s.x-P.x,s.z-P.z);if(d>38||!awake(s))continue;
     if(d<2.6&&!P.riding){pick(s);dirty=true;hideSeed(s);continue;}
     now.add(s);const y=s.gy??G.hAt(s.x,s.z);dummy.position.set(s.x,y+0.85+Math.sin(t*2.4+s.ph)*0.16,s.z);dummy.rotation.set(0,t*1.8+s.ph,0);const pulse=1+Math.sin(t*4+s.ph)*0.12;dummy.scale.set(pulse,pulse*1.25,pulse);dummy.updateMatrix();IM.setMatrixAt(s.i,dummy.matrix);
     dummy.position.set(s.x,y+1.5,s.z);dummy.rotation.set(0,0,0);dummy.scale.set(1,0.85+Math.sin(t*3+s.ph)*0.15,1);dummy.updateMatrix();BM.setMatrixAt(s.i,dummy.matrix);dirty=true;}
   for(const s of shown)if(!now.has(s)){hideSeed(s);dirty=true;}
-  shown=now;if(dirty){IM.instanceMatrix.needsUpdate=true;BM.instanceMatrix.needsUpdate=true;}
+  spare=shown;shown=now;if(dirty){IM.instanceMatrix.needsUpdate=true;BM.instanceMatrix.needsUpdate=true;}
   const ms=performance.now();if(ms-tickT<400)return;tickT=ms;
   if(!P.riding)BALLS.forEach((b,i)=>{if(!golfGot.has(b.id)&&Math.hypot(b.x-P.x,b.z-P.z)<2.8)pickBall(b,i);});
   const zi=EX.zoneOfPt(P.x,P.z);if(zi!==lastZone){lastZone=zi;chip(true);}else chip(false);}
