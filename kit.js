@@ -669,7 +669,23 @@ async function loadAtlas(f){// 그림 풀기는 다른 스레드에서, 올리�
     const im=await createImageBitmap(b,{imageOrientation:"flipY",premultiplyAlpha:"none"});
     if(!f.stage.gone)await new Promise(k=>window.requestIdleCallback?requestIdleCallback(k,{timeout:1500}):setTimeout(k,50));
     if(f.stage.gone)return im.close?.();
-    const t=own(new T.Texture(im));
+    // Match Three on upload and restore.
+    const fit=()=>{
+      const cap=f.stage.world&&window.MemDiet?.tableShift&&f.stage.r?.capabilities?.maxTextureSize;
+      const size=Math.max(im.width,im.height);
+      if(!cap||cap!==TW||size<=cap)return im;
+      try{
+        const k=cap/size,w=Math.floor(im.width*k),h=Math.floor(im.height*k);
+        if(!w||!h)return im;
+        const c=window.OffscreenCanvas?new OffscreenCanvas(w,h):Object.assign(document.createElement("canvas"),{width:w,height:h});
+        const x=c.getContext("2d");
+        if(!x)return im;
+        x.drawImage(im,0,0,w,h);
+        if(x.isContextLost?.())return im;
+        im.close?.();return c;
+      }catch{return im;}
+    };
+    const t=own(new T.Texture(fit()));
     t.flipY=false;t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;t.generateMipmaps=true;t.needsUpdate=true;
     try{if(!window.__gwCtxLost&&!f.stage.r.getContext().isContextLost())f.stage.r.initTexture(t);}catch(e){}f.uA.value=t;f.stamp++;
   }catch(e){if(!f.stage.gone)own(new T.TextureLoader().load(BASE+f.D.J.atlas+ver,t=>{if(f.stage.gone)return t.dispose();t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;f.uA.value=t;f.stamp++;}));}
