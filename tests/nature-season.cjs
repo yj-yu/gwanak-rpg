@@ -9,7 +9,7 @@ const batches=[],Kit={batch(){
   const b={first,now,sets:0,
     put(...row){first.push(row);return now.push(row)-1;},
     set(i,x,y,z,o,id){assert(i>=0&&i<now.length);now[i]=[id,x,y,z,o];b.sets++;},
-    show(){},remove(){now.length=0;}
+    hide(i){assert(i>=0&&i<now.length);},show(){},remove(){now.length=0;}
   };
   batches.push(b);return b;
 }};
@@ -32,7 +32,7 @@ assert(count>100&&items.some(p=>p.wl)&&items.some(p=>p.fam==="wist"));
 assert.equal(batches.reduce((n,b)=>n+b.first.length,0),count);
 for(const s of [1,2,3,0]){
   turn(s);drain();
-  assert.equal(batches.reduce((n,b)=>n+b.sets,0),count);
+  assert.equal(batches.reduce((n,b)=>n+b.sets,0),count-(s?items.filter(p=>p.fam==="wist").length:0));
   for(const b of batches){
     assert.equal(b.first.length,b.now.length);
     if(s===0)assert.deepEqual(b.now,b.first);

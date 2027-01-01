@@ -124,7 +124,32 @@ async function range(phone){
   a.drain();assert.deepEqual(data(next),before);
   next.remove();assert.equal(f.cells.size,0);
 }
+// Two trellises. Hidden spring flowers must stay out of the draw list.
+async function springOnly(start) {
+  const {w,f}=await family(),Kit=w.Kit;
+  w.Render={tier:"low"};w.__isMobile=true;
+  Function("window","Kit","location","addEventListener","requestAnimationFrame","start",source.slice(0,end)+`
+    API.live=true;R={groundHeight:()=>1};season=start;tune();
+    API.turn=s=>{season=s;repaintAll();while(left()){const q=fast.length?fast:slow;for(const _ of q.shift()){}}};
+  })();`)(w,Kit,{search:""},()=>{},()=>1,start);
+  const a=w.KitNature;
+  a.flora([["wist",10,2,5,0,0],["wist",25,1,8,.6,0]]);
+  let spring;
+  for (const s of [start,0,1,2,3,0]) {
+    a.turn(s);
+    const live=[];
+    for(let i=0;i<f.n;i++)if(f.on[i]&&f.parts[f.part[i]].id==="azalea-bloom")
+      live.push([i,...f.rows.subarray(i*12,i*12+12)]);
+    if(s===0){
+      assert.equal(live.length,32);
+      if(spring)assert.deepEqual(live,spring);
+      spring=live;
+    }else assert.equal(live.length,0,"dormant wisteria still in visible batch");
+    assert.equal(f.n,spring?38:6,"allocate blossoms on first spring, reuse their slots");
+  }
+}
 async function main(){
+  await springOnly(0);await springOnly(2);
   await range(true);await range(false);
   const a=await garden(true),b=await garden(false);
   const same=()=>{

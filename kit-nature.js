@@ -474,7 +474,12 @@ function* garden(o){const E=new Group("garden");o.updateWorldMatrix(true,false);
 function paintPlant(E,i){const p=E.items[i],s=season;let id=p.fam,c;const o={yaw:p.t*6.283+p.u*3,s:p.s,far:p.far?p.far*FK:undefined};
   if(p.fam==="fern")c=tint(pick(FERN[s],p.t),.88+.24*p.u);else if(p.fam==="liriope"){id=s===1&&p.u<.7?"liriope-bloom":"liriope";c=tint(["#58773a","#48692f","#4c6a32","#58683a"][s],.9+.2*p.u);}
   else if(p.fam==="azalea-bloom"){if(s)({id,c}=look("azalea",s,p.t,p.u));else c=tint(p.hex,.95,0,.62);}
-  else if(p.fam==="wist"){id="azalea-bloom";c=tint(p.hex,.86+.24*p.u,0,.62);o.q=[Math.cos(p.t*3.14),0,Math.sin(p.t*3.14),0];o.s=s?.001:p.s;}// 거꾸로 매달린 꽃송이(봄에만)
+  else if(p.fam==="wist"){
+    // Keep a spring slot for reuse, but never submit dormant flowers.
+    if(p.k!=null)E.g.hide(p.k,!!s);
+    if(s)return;
+    id="azalea-bloom";c=tint(p.hex,.86+.24*p.u,0,.62);o.q=[Math.cos(p.t*3.14),0,Math.sin(p.t*3.14),0];
+  }
   else if(p.fam==="roof"){id=s===3?"shrub-bare":"kudzu";c=s===3?tint("#74665a",.9):tint(["#7f9f4c","#4f7a36","#a58f3c"][s],.9+.2*p.u);}
   else if(p.fam==="meadow"||p.fam==="clover"||p.fam==="dandelion"||p.fam==="violet"){const wild=p.fam==="dandelion"||p.fam==="violet";if(s===3&&p.fam!=="meadow")id=p.t<.5?"turf-a":"turf-b";else if(wild&&s)id="weed";
     if(p.fam==="violet"&&!s){id="flower-wide";o.s=p.s*.55;c=tint("#8467c0",.9+.2*p.u,0,.62);}else c=tint(p.fam==="clover"&&s<3?["#6d8c40","#55803a","#75803e"][s]:pick(GREENS[s],p.t),.9+.2*p.u);}
