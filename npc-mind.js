@@ -203,7 +203,14 @@ const near=(n,r)=>Math.hypot(n.x-G.P.x,n.z-G.P.z)<r;
 
 /* ── 소문: 퍼지면서 조금씩 바뀐다 ── */
 const EXAG=[[/휴강/,"이번 주 통째로 휴강"],[/특식/,"특식에 디저트까지"],[/낮잠/,"배 까고 낮잠"],[/줄었대/,"절반으로 줄었대"],[/온대/,"두 팀이나 온대"],[/도와줬대/,"하루 종일 도와줬대"],[/부쉈대/,"통째로 날렸대"],[/봤대/,"악수까지 했대"],[/밤늦게까지/,"해 뜰 때까지"],[/일찍 와서/,"한 시간이나 일찍 와서"],[/케이크/,"3단 케이크"]];
-function mkRumor(kind,text,opt={}){const r={id:"m"+(rumSeq++),kind,text,orig:text,truth:opt.truth!==false,day:G.dayIdx(),ttl:opt.ttl||2,about:opt.about||null,ver:0,effect:opt.effect||null,c:opt.c||null};RUM.push(r);if(RUM.length>40)RUM.splice(0,RUM.length-40);return r;}
+function mkRumor(kind,text,opt={}){const r={id:"m"+(rumSeq++),kind,text,orig:text,truth:opt.truth!==false,day:G.dayIdx(),ttl:opt.ttl||2,about:opt.about||null,ver:0,effect:opt.effect||null,c:opt.c||null};RUM.push(r);
+  // Evicted IDs can no longer be read, shared or counted by rumorPct.
+  while(RUM.length>40){
+    const old=RUM.shift();
+    PK.delete(old.id);
+    for(const m of minds.values())m.heard.delete(old.id);
+  }
+  return r;}
 function plant(r,k=2,pool){const P=(pool||G.npcs).filter(n=>n.arch!=="tour"&&!n.fixed);for(let i=0;i<k&&P.length;i++)mindOf(pk(P)).heard.add(r.id);}
 function liveRumors(){const d=G.dayIdx();return RUM.filter(r=>d-r.day<r.ttl);}
 function mutate(r){for(const [re,rep] of EXAG)if(re.test(r.text)&&!r.text.includes(rep)&&r1()<0.5){const nr=mkRumor(r.kind,r.text.replace(re,rep),{truth:false,about:r.about,ttl:r.ttl,effect:r.effect});nr.ver=r.ver+1;nr.parent=r.id;return nr;}return r;}
