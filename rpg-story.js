@@ -229,14 +229,20 @@ function rollFortune(){const f=pk(FORTUNES);S.fortune=f;S.fday=G.dayIdx();const 
 
 /* ───────── 반짝이 보물 ───────── */
 let shinyMesh=null;
-function spawnShiny(near){const P=G.P;if(shinyMesh){G.scene.remove(shinyMesh);shinyMesh=null;}
+function clearShiny(){
+  if(!shinyMesh)return;
+  shinyMesh.removeFromParent();
+  for(const c of shinyMesh.children){c.geometry.dispose();c.material.dispose();}
+  shinyMesh=null;
+}
+function spawnShiny(near){const P=G.P;clearShiny();
   let x,z;if(near){const a=rr()*6.28,r=60+rr()*90;x=P.x+Math.cos(a)*r;z=P.z+Math.sin(a)*r;}else{const b=pk(G.NAMED);const d=G.NODES[b.door]||[b.c[0],b.c[1]];x=d[0]+(rr()-.5)*30;z=d[1]+(rr()-.5)*30;}
   if(G.buildingAt(x,z,2)){const f=G.freeSpot(x,z,x+1,z);x=f[0];z=f[1];}
   const g=new THREE.Group();const m=new THREE.Mesh(new THREE.OctahedronGeometry(0.7,0),new THREE.MeshBasicMaterial({color:"#ffd34d"}));m.position.y=1.4;g.add(m);
   const ring=new THREE.Mesh(new THREE.TorusGeometry(1.1,0.08,6,24),new THREE.MeshBasicMaterial({color:"#fff1a8"}));ring.rotation.x=Math.PI/2;ring.position.y=0.1;g.add(ring);
   g.position.set(x,G.hAt(x,z),z);G.scene.add(g);shinyMesh=g;S.shiny=[x,z];S.shinyDay=G.dayIdx();}
 const LOOT=[["coupon",3],["goldtray",1],["americano",3],["kimbap",3],["energy",2],["cash",3],["xp",3]];
-function openShiny(){S.shiny=null;if(shinyMesh){G.scene.remove(shinyMesh);shinyMesh=null;}S.found++;
+function openShiny(){S.shiny=null;clearShiny();S.found++;
   const tot=LOOT.reduce((a,l)=>a+l[1],0);let r=rr()*tot,pick=LOOT[0][0];for(const [k,w] of LOOT){if((r-=w)<0){pick=k;break;}}
   if(pick==="goldtray"&&(WX._.W.bag.includes("goldtray")||Object.values(WX._.W.eq).includes("goldtray")))pick="cash";
   let msg;if(pick==="cash"){const n=pk([3000,5000,10000]);G.P.pay+=n;msg=`관악페이 ${n.toLocaleString()}원`;}else if(pick==="xp"){window.RPG._.xp(60,"보물");msg="경험치 60";}else{WX._.give(pick,true);msg=(WX._.ITEMS[pick]||ITEMS_ADD[pick]).n+(pick==="goldtray"?" ✨전설✨":"");}
