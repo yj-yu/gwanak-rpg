@@ -93,11 +93,16 @@ async function exercise(browser, touch, interrupted = false) {
       host.traverse(o => { if (o.isMesh && o.layers.isEnabled(30)) studio++; });
       if (g.P.obj.visible) host.traverseVisible(o => { if (o.isMesh) g.camera.layers.test(o.layers) ? seen++ : skipped++; });
       const p = CampusAvatar.profile;
-      return {open:CampusAvatar.isOpen, fit:[p.body,p.ht,p.top,p.legs,p.colors.top], seen, skipped, studio,
+      return {open:CampusAvatar.isOpen,
+        editors:document.querySelectorAll('#avatar-wardrobe .aw-scroll *').length,
+        cameras:document.querySelectorAll('#aw-camera').length,
+        fit:[p.body,p.ht,p.top,p.legs,p.colors.top], seen, skipped, studio,
         camera:g.camera.layers.mask, hidden:hidden || window.ASSETS?.stats?.player === 'cat', error:r.getContext().getError(),
         failed:r.info.programs.some(x => x.diagnostics?.runnable === false)};
     });
     assert.equal(info.open, open);
+    assert.equal(info.cameras, open ? 1 : 0, 'one preview camera while open');
+    if (!open) assert.equal(info.editors, 0, 'closed wardrobe retained its editable rows');
     assert.equal(info.error, 0);
     assert(!info.failed);
     assert.equal(info.skipped, 0, 'outfit excluded from camera layers');

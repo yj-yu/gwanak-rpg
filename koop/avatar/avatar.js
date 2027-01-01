@@ -1277,14 +1277,14 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     return p;
   }
 
-  function ensureUI() {
+  function ensureUI(withPanel = false) {
     const tb = D.getElementById('top-extra') || D.getElementById(AVC[18]), AU = AM.ui;
     if (tb && !D.getElementById(AVC[11])) {
       topBtn = mkEl('button', { id: AVC[11], textContent: AU.btn, title: AU.title, onclick: () => { toggleWardrobe(); topBtn.blur(); } });
       tb.insertBefore(topBtn, tb.children[1] || null);
     }
     if (!D.getElementById('avatar-style-css')) mkEl('link', { id: 'avatar-style-css', rel: 'stylesheet', href: new URL('avatar-style.css?v=2', import.meta.url).href }, D.head);
-    if (!panelEl) {
+    if (withPanel && !panelEl) {
       panelEl = mkEl('div', { id: AVC[7], className: newPeople() ? 'glass aw-real' : 'glass', innerHTML: AU.panelHtml }, D.body);
       const $ = s => panelEl.querySelector(s); bodyEl = $(AVC[17]);
       $(AVC[12]).onclick = () => toggleWardrobe(false); $(AVC[13]).onclick = () => closeW(false); // 닫기는 지금 모습을 지키고, 취소만 되돌린다
@@ -1723,28 +1723,31 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     if (kept && fitting) returning = fitting.done;
     fitting = null;
     past.length = future.length = 0;
-    panelEl?.querySelector('.aw-save-error')?.remove();
-    wOpen = false; if (panelEl) panelEl.style.display = 'none';
+    wOpen = false;
     D.body.classList.remove('aw-open'); drag = null;
     for (const [event, fn] of events) removeEventListener(event, fn, true);
     watchSize?.disconnect(); controls?.remove(); previewFill(null);
+    // The header and tabs also close over the last set of editable rows.
+    panelEl?.remove();
+    panelEl = bodyEl = controls = watchSize = null;
     studio?.dispose(); studio = null;
     if (camR && camera?.clearViewOffset) { camera.zoom = oldZoom; camera.clearViewOffset(); }
     for (const [el, display] of hiddenHud) el.style.display = display;
     hiddenHud.clear();
     if (!kept && before) { returning = wear(before); if (prevSk === 'suit') setSkinMode?.('suit', true); }
     if (camR) { Object.assign(st, camR); camR = null; }
-    before = null;
+    before = draft = null;
   }
 
   async function toggleWardrobe(force) {
-    ensureUI(); const nx = force != null ? !!force : !wOpen; if (nx === wOpen) return wOpen;
+    const nx = force != null ? !!force : !wOpen; if (nx === wOpen) return wOpen;
     // 닫기, Esc, 집이나 가게 들어가기처럼 옷장이 닫히면 보이던 새 모습을 저장한다. 예전엔 되돌려서 '들어갔다 나오니 옛날 모습'이 됐다 (취소 버튼만 되돌림)
     if (!nx) {
       if (edited()) await finishOutfit(false);
       else closeW(true);
       return wOpen;
     }
+    ensureUI(true);
     D.pointerLockElement && D.exitPointerLock(); if (st.mode === 'drive') setMode?.(AVC[26]);
     prevSk = getPerson?.() === skins.suit ? 'suit' : 'avatar'; setSkinMode?.('avatar', true); wOpen = true;
     for (const id of [AVC[19], 'mini']) {
@@ -2218,7 +2221,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       for (const ins of live) dispInst(ins); live.clear();
       for (const l of hairC.values()) for (const it of l) it.geo.dispose(); hairC.clear();
       for (const m of paintC.values()) m.dispose(); paintC.clear();
-      panelEl?.remove(); topBtn?.remove();
+      topBtn?.remove();
     },
   };
 }
