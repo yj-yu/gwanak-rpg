@@ -736,7 +736,7 @@ function hand(){
   }catch(x){closeWorker(false);ST.foldErr=String(x);}
   return worker;
 }
-// 풀기 함수는 따로 만든다. fold 안에서 만들면 같은 자리의 원본 배열(v)까지 물고 있어 하나도 놓이지 않는다
+// Keep the decoder outside fold so it cannot capture the raw array.
 const LOG=QS.has("dietlog");
 function proof(v,z,n,K,B){
   const a=opener(z,n,K,B)();ST.unfold--;
@@ -751,7 +751,7 @@ function opener(z,n,K,B){return ()=>{
       decode(part,len/B,B,out.subarray(at,at+len));at+=len;
     }
     if(at!==out.length)throw Error("Incomplete geometry backup");
-  }else decode(z,n,B,out);
+  }else decode(z,out.length/B,B,out);
   ST.unfold=(ST.unfold||0)+1;return u;
 };}
 // The local pako 1.x build accepts a caller-owned zlib output window.
@@ -828,9 +828,9 @@ async function easeOne(o,s){
   }catch(err){ST.foldErr=String(err);}
   // The renderer or a batch may have taken ownership during the read.
   if(!active()||!v||v.length!==s.n||v.constructor!==s.K||!worker){finish();return;}
-  const n=s.n,K=s.K,B=K.BYTES_PER_ELEMENT;
+  const n=s.n,K=s.K,B=foldWidth(o,v);
   sent+=s.bytes;
-  sendFold(++jobN,v,r=>{
+  sendFold(++jobN,v,B,r=>{
     if(!r.err&&active()){
       const z=r.z,d=s.drop;
       if(LOG)proof(v,z,n,K,B);
@@ -846,10 +846,13 @@ async function easeOne(o,s){
   },owned);
 }
 const tidy=()=>{if(!folding&&worker)closeWorker(null);};
-// Keep the live attribute readable. Transfer only the next piece after
-// the previous worker message returns, and commit the result atomically.
-function sendFold(id,v,done,owned=false){
-  const size=v.byteLength,B=v.BYTES_PER_ELEMENT,step=TIGHT?524288:size;
+// Difference each axis against the same axis of the previous vertex.
+function foldWidth(o,v){
+  return v.BYTES_PER_ELEMENT*(o.itemSize===3&&seenA.get(o)?.position&&v.length%3===0?3:1);
+}
+// Send one whole-row slice at a time. Only commit the complete result.
+function sendFold(id,v,B,done,owned=false){
+  const size=v.byteLength,step=TIGHT?524288-524288%B:size;
   const z=size>step?{parts:[],length:0}:null;
   function send(offset){
     const bytes=Math.min(step,size-offset);
@@ -884,17 +887,17 @@ function fold(o,v){
   const source=LEAN&&staticSources.get(o),shared=source?.raw===v;
   if(!shared&&skipFold(v)||!hand())return;
   if(shared)source.tried=true;
-  const ver=o.version,n=v.length,K=v.constructor,B=v.BYTES_PER_ELEMENT,size=v.byteLength,id=++jobN;folding++;foldB+=size;sent+=size;pend.set(o,1);
-  sendFold(id,v,r=>{folding--;foldB-=size;pend.delete(o);
+  const ver=o.version,n=v.length,K=v.constructor,B=foldWidth(o,v),size=v.byteLength,id=++jobN;folding++;foldB+=size;sent+=size;pend.set(o,1);
+  sendFold(id,v,B,r=>{folding--;foldB-=size;pend.delete(o);
     if(!r.err&&!slim.has(o)&&o.array===v&&o.version===ver&&(shared||!skipFold(v))){
       const z=r.z;
       if(z.length>size*.75){const q=seenA.get(o);if(q)q.hot=9;}
       else{if(LOG)proof(v,z,n,K,B);slimA(o,opener(z,n,K,B),null,z.length);}}
     else if(r.err)ST.foldErr=r.err;foldNext();
-    // 작업자가 쓰고 버린 배열은 그쪽에서 언제 치워질지 모른다. 12MB 를 넘기거나 할 일이 없으면 작업자를 통째로 끈다(다음 일에 새로 켠다)
+    // Release worker memory when the last job finishes.
     tidy();});
 }
-function lookA(a,age,rough){
+function lookA(a,age,rough,position=false){
   if(!a||a.isGLBufferAttribute)return;
   const o=a.isInterleavedBufferAttribute?a.data:a;
   // Reading a packed array wakes it. Inspect the backing store only once.
@@ -904,7 +907,7 @@ function lookA(a,age,rough){
   const v=o.array;
   if(count&&v){o.__mr=round;arrB+=v.byteLength||0;if(LEAN)arrB+=zOf.get(v)?.bytes||0;}
   if(pinned||!v||!v.buffer||v.byteLength<SMALL||pend.has(o))return;
-  let q=seenA.get(o);if(!q){seenA.set(o,{v:o.version,at:now(),n:0});return;}if(q.v!==o.version){q.v=o.version;q.at=now();q.n++;return;}
+  let q=seenA.get(o);if(!q){seenA.set(o,{v:o.version,at:now(),n:0,position});return;}if(q.v!==o.version){q.v=o.version;q.at=now();q.n++;return;}
   if(now()-q.at<age||q.n>3||(q.hot||0)>3)return;
   const buf=uploaded(v);
   if(!buf){
@@ -1039,7 +1042,7 @@ function scanScene(t0,rough){
     const g=o.geometry;if(!g?.attributes)return;
     if(!rough&&((g.attributes.position?.count||0)<4000||still()))API.squeeze(g);
     if(LEAN&&!fast)unload(o,g);
-    for(const k in g.attributes)lookA(g.attributes[k],age,rough);
+    for(const k in g.attributes)lookA(g.attributes[k],age,rough,k==="position");
     lookA(g.index,age,rough);
     if(o.isInstancedMesh){lookA(o.instanceMatrix,age,rough);lookA(o.instanceColor,age,rough);}
   }
