@@ -101,3 +101,92 @@ second.check(1);
 assert.equal(scene.children.length, 1);
 assert.equal(api.isPossessing(), false);
 console.log("Possession effects: rapid restarts and completed leaps OK");
+
+// Use the real registration and selection code. No skin downloads or renderer.
+G.camera = { position: new T.Vector3() };
+const campus = fs.readFileSync(path.join(__dirname, "..", "koop/campus.js"), "utf8");
+const start = campus.indexOf("const extra = new Set()");
+const end = campus.indexOf("function valid(r)", start);
+assert.ok(start > 0 && end > start);
+const {extra, sweep, candidates} = Function("window", "G", "P", "T", "low", "banish", "hidePlaceholders",
+  campus.slice(start, end) + "\nwrapMakePerson(); return {extra, sweep, candidates};"
+)(env, G, P, T, () => true, noop, noop);
+
+function watch(...resources) {
+  const seen = new Map();
+  for(const r of new Set(resources)){
+    seen.set(r, 0);
+    r.addEventListener("dispose", () => seen.set(r, seen.get(r)+1));
+  }
+  return n => {for(const count of seen.values()) assert.equal(count, n, "resource disposal count");};
+}
+function watchModel(model) {
+  const own = [];
+  model.traverse(m => {
+    if(!m.isMesh) return;
+    own.push(m.geometry);
+    if(!m.material.userData.sharedProp) own.push(m.material);
+  });
+  assert.ok(own.length);
+  return watch(...own);
+}
+const shared = watch(P.obj.userData.model.children[0].material);
+function shell() {
+  const root = scene.children.find(o => o.isGroup && o!==P.obj && o.children.some(c => c.isSprite));
+  assert.ok(root, "waiting shell");
+  const [body, ring, tag] = root.children;
+  return { body, own:watchModel(body), badge:watch(tag.material, tag.material.map),
+    ring:watch(ring.material,ring.geometry) };
+}
+for (const rescan of [false, true]) {
+  for(let i=0;i<8;i++){
+    assert.ok(api.possess(host));
+    const waiting = shell(), inside = watchModel(P.obj.userData.model);
+    if(rescan){sweep();candidates();}
+    assert.ok(api.refreshBody(host));
+    const changed = watchModel(P.obj.userData.model);
+    assert.ok(api.possess(cat));
+    const animal = watchModel(P.obj.userData.model);
+    assert.ok(api.release());
+    assert.equal(waiting.body.parent, null, "detach obsolete bodies even before the next avatar scan");
+    sweep();candidates();
+    assert.equal(extra.size,0,"no stale player or shell retained by avatar candidates");
+    inside(1);changed(1);animal(1);waiting.own(1);waiting.badge(1);
+    shared(0);waiting.ring(0);
+    assert.equal(P.obj.userData.kind,"fresh");
+    assert.equal(P.obj.scale.x,1);
+    assert.equal(P.obj.userData.model.parent, P.obj);
+    step(6);
+  }
+}
+// An animal can have a custom owner. Use the disposer belonging to the builder.
+let custom = 0;
+const disposeCat = A.NONHUMAN.cat.dispose;
+A.NONHUMAN.cat.dispose = model => { custom++; disposeCat(model); };
+A.setPlayerLook("cat");
+assert.ok(api.possess(host));
+const waiting = shell();
+assert.ok(api.release());
+assert.equal(custom,1);
+waiting.own(1);waiting.ring(0);shared(0);
+assert.equal(A.stats.player,"cat");
+assert.equal(P.obj.scale.x,0.5);
+assert.equal(api.release(),false);
+assert.equal(custom,1);
+
+// Fallback shapes are shared with other scene actors and have no private disposer.
+const catBuilder = A.NONHUMAN.cat.build;
+A.NONHUMAN.cat.build = () => null;
+const sharedGeo = new T.BoxGeometry(), sharedMat = new T.MeshBasicMaterial();
+const fallback = watch(sharedGeo, sharedMat);
+G.person = () => new T.Group().add(new T.Mesh(sharedGeo,sharedMat));
+assert.ok(api.possess(host));
+const dummy = shell();
+A.NONHUMAN.cat.build = catBuilder;
+assert.ok(api.release());
+assert.equal(dummy.body.parent, null);
+assert.equal(custom,1);
+fallback(0);shared(0);dummy.badge(1);dummy.ring(0);
+step(6);
+assert.equal(scene.children.length,1);
+console.log("Possession bodies: avatar scan timing, refresh, chain, restore, animal and shared resources OK");

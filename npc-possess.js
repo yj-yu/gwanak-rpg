@@ -318,17 +318,18 @@ function createOriginalShell(x,z,yaw,kind,opt){
   if(!G||!G.scene||!window.THREE)return null;
   ensureShared3D();
   const root=new THREE.Group();
-  let body=null;
+  let body=null,dispose=null;
   const A=window.ASSETS;
   try{
     if(A&&A.NONHUMAN&&A.NONHUMAN[kind]){
       const nh=A.NONHUMAN[kind];
-      body=nh.build();body.rotation.y=nh.rotY||0;body.scale.setScalar(nh.size*(nh.objScale||0.5));
+      body=nh.build();dispose=nh.dispose;
+      body.rotation.y=nh.rotY||0;body.scale.setScalar(nh.size*(nh.objScale||0.5));
     }else if(A&&A.makePerson){
-      body=A.makePerson(kind||"fresh",opt||{},777);
+      body=A.makePerson(kind||"fresh",opt||{},777);dispose=A.disposeCharacter;
     }
   }catch(_){}
-  if(!body&&G.person)body=G.person("#e9776b");
+  if(!body&&G.person){body=G.person("#e9776b");dispose=null;}
   if(body)root.add(body);
   const ring=new THREE.Mesh(sharedRingGeo,ringMats.shell);ring.position.y=0.07;root.add(ring);
   const tag=mkPlayerSprite("💤 "+tr(L("원래 내 몸","My Body")),tr(L("E / G 복귀","Press E or G")),{bg:"rgba(30,20,56,0.88)",border:"rgba(167,139,250,0.75)",c1:"#ede9fe",c2:"#c4b5fd",scale:0.78,center:true});
@@ -336,14 +337,25 @@ function createOriginalShell(x,z,yaw,kind,opt){
   const y=T(()=>G.standingHeight(x,z),T(()=>G.hAt(x,z),0));
   root.position.set(x,y,z);root.rotation.y=yaw||0;
   G.scene.add(root);
-  return {root,body,ring,tag,x,z,yaw:yaw||0,t:0};
+  return {root,body,dispose,ring,tag,x,z,yaw:yaw||0,t:0};
+}
+
+// 완전히 쓰임이 끝난 임시 몸만 대상이다. 공유 링과 대체 인형의 공용 도형은 건드리지 않는다.
+function retireBody(body,dispose){
+  if(!dispose){window.ASSETS?.forget?.(body);return;}
+  dispose(body);
+  // 다음 아바타 후보 갱신에서 재사용 대기 없이 빼도록 한다.
+  if(body.userData?.rig)body.userData.rig=null;
 }
 
 function removeShell(sh){
   if(!sh)return;
   try{if(sh.tag)disposeSprite(sh.tag);}catch(_){}
-  try{if(sh.body&&window.ASSETS&&ASSETS.forget)ASSETS.forget(sh.body);}catch(_){}
-  try{G&&G.scene&&G.scene.remove(sh.root);}catch(_){}
+  sh.root.removeFromParent();
+  if(sh.body&&sh.body.parent===sh.root){
+    sh.root.remove(sh.body);
+    retireBody(sh.body,sh.dispose);
+  }
 }
 
 /* ───────── 플레이어 외형 빙의/복구 ───────── */
@@ -378,7 +390,7 @@ function applyPossessedBody(target){
     obj.add(model);obj.userData.model=model;obj.userData.kind=kind;A.stats.player=kind;
     if(previous){
       obj.remove(previous);
-      if(previous===active.body&&A.disposeCharacter)A.disposeCharacter(previous);
+      if(previous===active.body)retireBody(previous,A.disposeCharacter);
       else A.forget?.(previous);
     }
     active.body=model;
@@ -430,7 +442,7 @@ function restoreOriginalBody(st){
   }
   if(A&&origSetPlayerLook){
     try{origSetPlayerLook.call(A,st.origKind||"fresh");}catch(_){}
-    if(st.body&&P.obj.userData.model!==st.body)A.disposeCharacter?.(st.body);
+    if(st.body&&P.obj.userData.model!==st.body)retireBody(st.body,A.disposeCharacter);
   }else{
     P.obj.scale.setScalar(st.origScale||1);
   }
