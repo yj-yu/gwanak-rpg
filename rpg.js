@@ -127,10 +127,18 @@ function goalVal(k){const c=R.cnt,s=R.s,P=G.P;{const gv=roleOf()&&roleOf().goalV
   case "desk":return c.desk;case "acc":return c.desk>=5&&c.deskOk/c.desk>=0.8?1:0;case "fix":return c.fix;case "offwork":return c.offwork;
   case "stamps":return R.stamps.size;case "climb":return Math.floor(R.climb);case "guide":return c.guide;case "summit":return c.summit;}return X("goalVal",k)||0;}
 function goalsDone(){const g=roleOf().goals;return g.filter(([k,,n])=>goalVal(k)>=n).length/g.length;}
+// Compare the source string. Translation may have changed the visible text.
+function hudText(id,v){
+  const el=$(id);if(el._h===v)return;
+  el.textContent=v;if(id==="rpgRole")el.title=v;el._h=v;
+}
+function hudList(el,v){if(el._h!==v){el.innerHTML=v;el._h=v;}}
 function renderUI(){const ro=roleOf(),P=G.P,s=R.s;
   const rtxt=ro.icon+" "+(X("rankName")||ro.name)+(R.role==="prof"&&R.dept?", "+R.dept:R.role==="student"&&P.major?", "+P.major:"");
-  $("rpgRole").textContent=rtxt;$("rpgRole").title=rtxt;
-  $("rpgLv").textContent=R.lv>=LVCAP?`Lv ${R.lv} 최고`:`Lv ${R.lv}, ${R.xp}/${need()} XP`;$("rpgXp").style.width=(R.lv>=LVCAP?100:Math.min(100,100*R.xp/need()))+"%";
+  hudText("rpgRole",rtxt);
+  hudText("rpgLv",R.lv>=LVCAP?`Lv ${R.lv} 최고`:`Lv ${R.lv}, ${R.xp}/${need()} XP`);
+  const xp=$("rpgXp"),width=(R.lv>=LVCAP?100:Math.min(100,100*R.xp/need()))+"%";
+  if(xp._w!==width)xp.style.width=xp._w=width;
   const rows=[];
   if(R.role==="grad")rows.push(["멘탈",Math.round(s.mental)],["논문",Math.floor(s.paper)+"%"],["학회 마감","일 23:59"],["실험",R.cnt.exp+"회"]);
   if(R.role==="prof")rows.push(["강의평가",s.evalN?s.eval.toFixed(2):"-"],["제안서",Math.floor(s.prop)+"%"],["연구비",(s.fund||0).toLocaleString()+"만"],["논문",Math.floor(s.paper)+"%"]);
@@ -139,10 +147,10 @@ function renderUI(){const ro=roleOf(),P=G.P,s=R.s;
   if(R.role==="student")rows.push(["출석",R.cnt.attend+"회"],["공부",Math.floor(R.cnt.study)+"분"],["학식",R.cnt.meals+"번"],["동아리",R.club||"없음"]);
   if(ro.statRows){try{rows.push(...(ro.statRows()||[]));}catch(_){}}
   {const xr=X("statRows");if(xr)rows.push(...xr);}
-  $("rpgStats").innerHTML=rows.map(([a,b])=>`<span>${E(a)}</span><span>${E(b)}</span>`).join("");
-  $("rpgWeek").textContent=`${day()<7?day()+1:7}일째 / 7일`;
-  $("rpgGoals").innerHTML=ro.goals.map(([k,l,n])=>{const v=goalVal(k);const bin=n===1;return `<li class="${v>=n?"done":""}">${E(l)}${bin?"":` <span class="note">${Math.min(v,n).toLocaleString()}/${n.toLocaleString()}</span>`}</li>`;}).join("");
-  $("rpgTip").textContent=tip();{const ex=$("rpgExtra");if(ex){const hx=X("sideHTML")||"";if(ex._h!==hx){ex._h=hx;ex.innerHTML=hx;}}}
+  hudList($("rpgStats"),rows.map(([a,b])=>`<span>${E(a)}</span><span>${E(b)}</span>`).join(""));
+  hudText("rpgWeek",`${day()<7?day()+1:7}일째 / 7일`);
+  hudList($("rpgGoals"),ro.goals.map(([k,l,n])=>{const v=goalVal(k);const bin=n===1;return `<li class="${v>=n?"done":""}">${E(l)}${bin?"":` <span class="note">${Math.min(v,n).toLocaleString()}/${n.toLocaleString()}</span>`}</li>`;}).join(""));
+  hudText("rpgTip",tip());const ex=$("rpgExtra");if(ex)hudList(ex,X("sideHTML")||"");
 }
 /* 역할에 맞지 않는 기본 할 일 문구 고치기 (index.html flushSide → HK("todo")) — BUG-003 */
 const TODO_TXT={lunch:{cat:"점심: 식당 뒷문에서 밥 기다리기 (사람에게 E로 애교)",duck:"점심: 자하연에서 물풀 뜯기 (빵은 사양)",rider:"점심 피크 11:30~13:30, 주문이 몰려요",guard:"출근 전 든든히 먹고 자 두기"},
