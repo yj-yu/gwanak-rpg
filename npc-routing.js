@@ -18,9 +18,10 @@ function createNpcRouter(adjacency) {
     }
     if (!destinations) {
       const count = offsets[counted];
-      destinations = new Uint32Array(count);
+      // Node and arc IDs have different limits. Only destinations are unsigned.
+      destinations = new (adjacency.length <= 65536 ? Uint16Array : Uint32Array)(count);
       weights = new Float64Array(count);
-      onward = new Int32Array(count);
+      onward = new (count <= 32768 ? Int16Array : Int32Array)(count);
     }
     while (packed < adjacency.length) {
       const row = adjacency[packed];
@@ -48,7 +49,7 @@ function createNpcRouter(adjacency) {
       trees.delete(source);
     } else {
       if (trees.size >= limit) trees.delete(trees.keys().next().value);
-      const parent = new Int32Array(adjacency.length).fill(-1);
+      const parent = new (adjacency.length <= 32768 ? Int16Array : Int32Array)(adjacency.length).fill(-1);
       parent[source] = source;
       const distance = new Float64Array(adjacency.length).fill(Infinity);
       distance[source] = 0;
