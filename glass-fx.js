@@ -240,7 +240,7 @@ function inject(sh,o){
     .replace("#include <lights_fragment_maps>","#include <lights_fragment_maps>\n#if defined(RE_IndirectSpecular)\nradiance=mix(radiance,glR,min(1.0,glG+glB));\n#endif");
   sh.fragmentShader=fs;
 }
-const seen=new WeakSet(),mats=new Set();
+const seen=new WeakSet(),mats=new WeakSet();
 function install(m,o){
   const cube=!m.isMeshStandardMaterial,proto=T.Material.prototype;
   const opt={cube,phong:!!m.isMeshPhongMaterial,glM:{value:new T.Vector4(o.lo??.375,o.hi??.44,o.keep??1,o.kind==="dorm"?.14:0)},glSp:{value:m.userData.engTowers?1:0}};// 층 사이 금속 띠는 301, 302동 아틀라스만 금속도로 구분해 두었다
