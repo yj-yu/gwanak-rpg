@@ -34,6 +34,7 @@ const m=await p.evaluate(()=>{const r=id=>{const e=document.getElementById(id);i
 ok('휴대폰 큰 행동 버튼, 아래 줄, 미니맵',m.main&&m.main[2]>=70&&m.bar&&m.bar[3]>=44&&m.mini,JSON.stringify(m));
 await p.screenshot({path:OUT+'/after_phone.png'});
 await p.tap('#hx-more-btn');await p.waitForTimeout(400);
+await p.tap('#hx-more [data-cat="settings"]');
 ok('휴대폰 더보기 화면 크기와 학기 수첩',await p.evaluate(()=>{
   const m=document.getElementById('hx-more'),s=m?.querySelector('.hx-scale');
   return m?.role==='dialog'&&s?.getBoundingClientRect().height>0&&s.querySelectorAll('[data-sz]').length===3&&s.querySelectorAll('.hx-row button').length===2;

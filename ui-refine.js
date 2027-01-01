@@ -1,21 +1,12 @@
-/* 화면 다듬기 (ui-refine.js) — 2026-12-07
-   여러 모듈이 따로 붙인 HUD를 한 가지 모양으로 맞춘다. 다른 모듈 파일은 고치지 않고, 맨 마지막에 CSS를 덮고 아이콘만 바꾼다.
-
-   원칙
-   1. 패널 모양은 하나: 같은 바탕, 같은 테두리, 같은 둥글기(14px), 같은 그림자.
-   2. 창 손잡이(⠿), 최소화(—), 닫기(✕), 접기(▾) 같은 창 관리 단추는 평소에 숨기고, 마우스를 올리거나 키보드로 들어가면 보인다.
-      (휴대폰은 원래대로. 배치 편집 F2와 '더보기 › 화면 패널'은 그대로 쓴다)
-   3. 아이콘은 한 벌: 아래 행동 줄과 오른쪽 이동 단추의 이모지를 같은 굵기의 선 아이콘으로 바꾼다.
-   4. 단축키 글자는 평소에 숨기고, 행동 줄에 마우스를 올렸을 때만 보인다(툴팁과 F1 도움말에는 늘 있다).
-   5. 같은 일을 하는 단추는 한 곳에만: 도움말은 F1과 더보기 안으로, 게임 속도는 더보기와 [ ] 0 키로.
-   6. 화면 글에는 가운뎃점을 쓰지 않는다: 길안내 줄의 「845m · 뛰어서 7분」을 「845m, 뛰어서 7분」으로.
-   ?refine=0 이면 끈다(비교용). */
+/* 공통 패널 스타일과 선 아이콘. ?refine=0으로 기본 모양과 비교할 수 있다. */
 (()=>{
 if(/[?&]refine=0\b/.test(location.search))return;
 const $=id=>document.getElementById(id);
 
 /* 선 아이콘: 24×24, stroke 1.8, currentColor */
 const P={
+  profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1"/>',
+  sliders:'<path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>',
   menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
   map:'<path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/>',
   quest:'<path d="M6 21V4"/><path d="M6 4h11l-2 4 2 4H6"/>',
@@ -146,22 +137,6 @@ html body #hx-now .seg b{font-weight:600}
 html body .ui-ov:not([hidden]){z-index:65!important}
 
 
-/* 더보기 목록 */
-#hx-more .ui-body h3{font:600 11px var(--body)!important;letter-spacing:.08em;color:var(--rf-dim)!important;margin:14px 2px 6px!important;text-transform:uppercase}
-#hx-more .ui-body section>h3:first-child{margin-top:4px!important}
-#hx-more .hx-grid.rf-list{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(168px,1fr))!important;gap:4px!important}
-#hx-more .hx-grid.rf-list>button{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;min-height:40px!important;padding:6px 10px!important;text-align:left!important;background:#ffffff08!important;border:1px solid transparent!important;border-radius:10px!important;font-size:13px!important;color:var(--ink)!important;box-shadow:none!important}
-#hx-more .hx-grid.rf-list>button:hover{background:#ffffff14!important}
-#hx-more .hx-grid.rf-list>button.on,#hx-more .hx-grid.rf-list>button.hx-hot{border-color:transparent!important;background:#ffffff08!important}
-#hx-more .hx-grid.rf-list>button.on{box-shadow:inset 3px 0 0 var(--amber)!important}
-#hx-more .hx-grid.rf-list .i{font-size:16px!important;width:20px;text-align:center;flex:none;filter:saturate(.75)}
-#hx-more .hx-grid.rf-list kbd{margin-left:auto!important;position:static!important;font-size:10px!important;background:#ffffff12!important;color:var(--rf-dim)!important}
-#hx-more .hx-row>button{background:#ffffff08!important;border-color:transparent!important;border-radius:10px!important}
-#hx-more .hx-row>button.pri{background:transparent!important;border:1px solid #f0b33a80!important;color:var(--amber)!important}
-body.touch #hx-more .hx-grid.rf-list kbd{display:none!important}
-@media (max-width:760px){#hx-more .hx-grid.rf-list{grid-template-columns:1fr 1fr!important}}
-
-
 /* 게임이 다 뜬 뒤 붙는 것들(쉬는 틈 모듈)도 같은 모양으로 */
 html body #ob-panel{background:var(--rf-bg)!important;border:1px solid var(--rf-line)!important;border-radius:12px!important;box-shadow:var(--rf-sh)!important}
 html body #sk-bar{background:var(--rf-bg)!important;border:1px solid var(--rf-line)!important;border-radius:16px!important;box-shadow:var(--rf-sh)!important}
@@ -228,27 +203,9 @@ function watch(){const ids=["qn-tracker","hx-now","hint","pn-mini","tour-flash",
   mo.observe(el,{childList:true,subtree:true,characterData:true});}}
 
 
-/* 7. 더보기: 큰 이모지 타일 37개를 갈래별 짧은 목록으로. 같은 기능 두 번(1인칭, 칭호, 캐릭터) 빼기 */
-const LL=(ko,en)=>{try{return window.I18N&&I18N.L?I18N.L(ko,en):ko;}catch(_){return ko;}};
-const GROUPS=[
-  ["me",LL("나","Me"),/캐릭터|신분증|칭호|역할|스킬|옷장|몸짓|직업|생활|시간표|Character|ID|Title|Role|Skill|Wardrobe|Emote|Job|Life|Timetable/i],
-  ["play",LL("놀거리","Play"),/놀거리|여행|사진|탐험|빛알|도감|사전|동아리|돈 벌기|경쟁|전설|낚시|백과|부수기|목표|밥집|Fun|Tour|Photo|Explor|Orb|Dex|Dictionary|Club|Earn|Compet|Legend|Fish|Encyclop|Smash|Goal|Food/i],
-  ["move",LL("이동, 시점","Getting around"),/탈것|이동|1인칭|Vehicle|Move|1st/i],
-  ["sys",LL("함께, 설정","Together, settings"),/함께|설정|소리|알림|English|한국어|Together|Setting|Sound|Notif/i]];
-const norm=t=>String(t||"").replace(/\(.*?\)/g,"").replace(/[^\p{L}\p{N}]/gu,"").toLowerCase();
-function refineOne(m){if(m.hidden)return;const grid=m.querySelector(".hx-grid:not(.rf-list)");if(!grid||grid.dataset.rf)return;grid.dataset.rf=1;
-  const items=[...grid.children].filter(b=>b.tagName==="BUTTON");const seen=[];const buckets=new Map(GROUPS.map(g=>[g[0],[]]));buckets.set("etc",[]);
-  for(const b of items){const lab=b.querySelector("span:not(.i)");if(lab)lab.textContent=lab.textContent.replace(/\s*\([A-Z0-9]\)\s*$/,"");
-    const n=norm(lab?lab.textContent:b.textContent);if(!n){b.remove();continue;}
-    if(seen.some(x=>x===n||(x.length>=2&&n.length>=2&&(x.startsWith(n)||n.startsWith(x))))){b.remove();continue;}seen.push(n);
-    const lt=lab?lab.textContent:"";const g=GROUPS.find(g=>g[2].test(lt))||GROUPS.find(g=>g[2].test(b.title||""));buckets.get(g?g[0]:"etc").push(b);}
-  const host=grid.parentElement;grid.remove();host.querySelector("h3")&&host.querySelector("h3").remove();
-  for(const [id,name] of [...GROUPS.map(g=>[g[0],g[1]]),["etc",LL("기타","Other")]]){const list=buckets.get(id);if(!list.length)continue;
-    const h=document.createElement("h3");h.textContent=name;const g=document.createElement("div");g.className="hx-grid rf-list";g.dataset.rf=1;list.forEach(b=>g.appendChild(b));host.append(h,g);}}
-function moreWatch(){const m=$("hx-more");if(!m||m.dataset.rfw)return;m.dataset.rfw=1;new MutationObserver(()=>refineOne(m)).observe(m,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});refineOne(m);}
-
-function tick(){style();icons();watch();moreWatch();}
-function boot(){tick();new MutationObserver(moreWatch).observe(document.body,{childList:true});let n=0;const iv=setInterval(()=>{tick();if(++n>40)clearInterval(iv);},500);setInterval(tick,4000);}
+/* 7. 더보기는 ui-polish.js가 버튼 ID로 분류한다. */
+function tick(){style();icons();watch();}
+function boot(){tick();let n=0;const iv=setInterval(()=>{tick();if(++n>40)clearInterval(iv);},500);setInterval(tick,4000);}
 if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);else boot();
 window.UIRefine={tick,icons:P,rail,svg};
 })();

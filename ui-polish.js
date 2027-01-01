@@ -1,19 +1,5 @@
-/* HUD 정리 (ui-polish.js) — 화면 배치를 한 규칙으로 모으고, 버튼을 아이콘+글자+단축키로, 자주 안 쓰는 것은 '더보기'로 접는다.
-   다른 모듈 파일은 고치지 않는다. 원래 버튼(#hud .btns, .ui-quick)은 그대로 두고 숨기며, 여기 버튼은 원래 버튼을 눌러 주는 대리 버튼이다.
-   (그래서 다른 모듈이 나중에 #hud .btns에 버튼을 넣어도 '더보기'에 저절로 나온다.)
-
-   배치 규칙 (데스크톱 / 휴대폰 공통 뜻):
-     왼쪽 위   상태판(#hud): 체력, 학점, 인맥, 관악페이, 레벨, 게임 속도
-     오른쪽 위 미니맵, 시계, 🔔 알림(#pn-mini), 그 아래 퀘스트 추적기(#qn-tracker). 토스트는 미니맵 왼쪽(휴대폰은 미니맵 아래)
-     위 가운데 지금 할 만한 것 한 줄(#hx-now), 공동 이벤트 줄
-     아래 가운데 행동 버튼 줄(#hx-bar): ☰ 메뉴, 🗺 지도, 📜 퀘스트, 🎒 가방, 🏆 랭킹, 📅 오늘, 📒 수첩, ⋯ 더보기 (휴대폰은 가방, 수첩, 도움말을 더보기로)
-     오른쪽 아래 이동 수단(#hx-move): 🛴 킥보드, 🚕 택시, 🚗 탈것 상회, ▶ 자동 이동, 🎡 빠른 선택. 휴대폰은 큰 행동 버튼(E/달리기) + 부채꼴
-     건의함 💡 자리: CSS 변수 --hud-suggest-right / --hud-suggest-bottom (이동 수단 묶음 바로 위, 비워 둠)
-   - 빠른 선택 휠: Tab 길게(데스크톱), 🎡 누르기(휴대폰). Tab 짧게는 그대로 게임 메뉴
-   - 단축키 도움말: ? 또는 F1. UI 배치 편집: F2 (ui-panels.js). 창은 Esc, 바깥 누르기, ✕로 닫히고 휴대폰은 아래에서 올라오는 시트
-   - H(body.ui-clean), __uiPrefs.calm(움직임 줄이기)을 따른다. DOM은 바뀔 때만 고친다(0.3~2초 간격 비교).
-   외부 API: window.HUD = {more(), help(), wheel(), register(id,{icon,name,key,fn,title,top}), unregister(id), refresh(), slots}
-   새 기능 버튼은 #hud .btns에 붙이거나(저절로 더보기에 나옴), data-hud-more 속성을 달거나, HUD.register로 등록한다 */
+/* 행동 줄과 조작, 도움말, 휴대전화 배율. 배치는 project/memory/gwanak-ui-sound.md 참고.
+   더보기는 원래 HUD 버튼과 data-hud-more, HUD.register(id,{icon,name,key,fn,title,top})를 연동한다. */
 (()=>{
 const $=id=>document.getElementById(id);
 const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -200,13 +186,6 @@ body.touch #hud .ui-fold button{min-width:40px;min-height:36px}
 body.touch .pn-ctl button{min-width:36px;min-height:36px}
 .ui-x,.gm-x,.cl-x{min-width:44px!important;min-height:40px!important}
 /* 더보기, 도움말, 휠 */
-#hx-more .ui-sheet{width:min(620px,100%);max-height:min(720px,100%)}
-#hx-more .ui-body{gap:12px}
-.hx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
-.hx-grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:64px;padding:6px 4px;font-size:12.5px;line-height:1.2;text-align:center;border-radius:12px}
-.hx-grid button .i{font-size:22px}.hx-grid button kbd{font-size:10px}
-.hx-grid button.on{outline:2px solid var(--amber)}
-.hx-grid button.hx-hot{background:#3a2f12;border-color:#f0b33a}
 .hx-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.hx-row button{min-height:40px}
 #hx-help .ui-sheet{width:min(860px,100%);max-height:min(720px,100%)}
 .hx-keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px 18px}
@@ -228,15 +207,12 @@ body.tour-photo #hx-bar,body.tour-photo #hx-move,body.tour-photo #pn-mini{visibi
 
 /* ───────── 버튼 목록: 원래 버튼 id → 이름, 아이콘, 단축키 ───────── */
 const KNOWN={
- "gm-btn":["☰","메뉴","Tab"],"ui-mapBtn":["🗺️","지도","M"],"cl-btn":["📅","오늘",""],"sideToggle":["📒","수첩",""],"tour-btn":["🧭","여행","J"],
- "ui-setBtn":["⚙️","설정",""],"ui-muteBtn":["🔊","소리",""],"smBtn":["💥","부수기 모드",""],"exBtn":["🗺️","탐험 수첩",""],"coBtn":["✨","빛알",""],"lg-btn":["🌙","전설","L"],
+ "tour-btn":["🧭","여행","J"],
+ "ui-setBtn":["⚙️",L("게임 설정","Game settings"),""],"ui-muteBtn":["🔊","소리",""],"smBtn":["💥","부수기 모드",""],"exBtn":["🗺️","탐험 수첩",""],"coBtn":["✨","빛알",""],"lg-btn":["🌙","전설","L"],
  "lifeBtn":["📋","생활, 의뢰",""],"jobBtn":["🪪","신분증",""],"clubBtn":["🎸","동아리",""],"lxBtn":["📖","관악어 사전",""],"mvSetBtn":["🛴","이동 설정",""],"goalBtn":["🎯","목표 수첩",""],
- "titleBtn":["🏷️","칭호",""],"charBtn":["🧑","캐릭터","C"],"txHudBtn":["🚕","택시","X"],"net-chip":["🌐","함께하기",""],"prHudBtn":["👑","총장","F10"],
- "zin":["＋","가까이",""],"wildBtn":["🌿","야생 도감","Y"],"sugBtn":["💡","건의함",""],"zout":["－","멀리",""],"ttBtn":["🗓️","시간표","T"],"rpgBtn":["🎭","역할",""],"bagBtn":["🎒","가방","I"],"tour-cam":["📷","사진 모드","P"],"tour-qcam":["📷","사진 모드","P"],
- "vhHudBtn":["🚗","탈것 상회, 레이싱","V"],"em-qbtn":["😀","몸짓 휠","Z"],"fh-btn":["🎐","놀거리",""],"fieldBtn":["📍","GPS 모드",""],"sv-btn":["🛣","실제 거리뷰",""],"pr-crown":["👑","총장","F10"]};
-// 더보기 '기능' 맨 앞에 둘 것(눈에 잘 띄게)
-const MORE_FIRST=["vhHudBtn"];
-// 공통 등록: window.HUD.register(id,{icon,name,key,fn,title,top}) 로 넣은 항목은 더보기 '기능'에 저절로 나온다(top이면 맨 앞)
+ "titleBtn":["🏷️","칭호",""],"charBtn":["🧑","캐릭터",""],"net-chip":["🌐","함께하기",""],"prHudBtn":["👑","총장","F10"],
+ "wildBtn":["🌿","야생 도감","Y"],"ttBtn":["🗓️","시간표","T"],"rpgBtn":["🎭","역할",""],"tour-cam":["📷","사진 모드","P"],
+ "vhHudBtn":["🚗","탈것 상회, 레이싱",""],"em-qbtn":["😀","몸짓 휠","Z"],"fh-btn":["🎐","놀거리",""],"fieldBtn":["📍","GPS 모드",""],"sv-btn":["🛣","실제 거리뷰",""],"pr-crown":["👑","총장","F10"]};
 const REG=new Map();
 const BAR_SKIP=new Set(["gm-btn","ui-mapBtn","cl-btn","sideToggle","sp0","spDn","spv","spUp","zin","zout","txHudBtn","gm-qbtn","cl-qbtn","tour-qbtn","ui-qMap","sugBtn","bagBtn","tour-qcam"]);
 function labelOf(b){const k=KNOWN[b.id];const txt=(b.textContent||"").trim();
@@ -366,51 +342,170 @@ function nowTick(){if(document.hidden)return;const el=$("hx-now");if(!el||!G||!G
 
 /* ───────── 더보기 ───────── */
 let moreEl=null;
-function more(){if(!moreEl){moreEl=document.createElement("div");moreEl.id="hx-more";moreEl.className="ui-ov";moreEl.setAttribute("role","dialog");moreEl.setAttribute("aria-label","더보기");
-    moreEl.innerHTML=`<div class="ui-sheet"><div class="ui-head"><h2>더보기</h2><span class="sp"></span><button type="button" class="ui-x" aria-label="닫기">✕</button></div><div class="ui-body"></div></div>`;
-    document.body.appendChild(moreEl);moreEl.addEventListener("click",e=>{if(e.target===moreEl)closeMore();});moreEl.querySelector(".ui-x").onclick=closeMore;}
-  else if(!moreEl.hidden){closeMore();return;}
-  renderMore();moreEl.hidden=false;snd("open");}
-function closeMore(){if(moreEl&&!moreEl.hidden){moreEl.hidden=true;snd("close");}}
-function renderMore(){const body=moreEl.querySelector(".ui-body");body.innerHTML="";
-  const sec=(t)=>{const s=document.createElement("section");s.innerHTML=`<h3>${t}</h3>`;body.appendChild(s);return s;};
-  // 1) 기능: #hud .btns / .ui-quick 의 버튼(행동 줄, 이동 묶음에 있는 것 빼고)
-  const s1=sec("기능");const grid=document.createElement("div");grid.className="hx-grid";s1.appendChild(grid);const seen=new Set();
-  const src=[...document.querySelectorAll("#hud .btns button, #hud .ui-quick button, [data-hud-more]")];
-  for(const id of ["sv-btn"]){const b=$(id);if(b)src.push(b);}
-  const rank=b=>{const i=MORE_FIRST.indexOf(b.id);return i<0?99:i;};src.sort((a,b)=>rank(a)-rank(b));
-  const regItems=[...REG.entries()];
-  const addReg=(top)=>{for(const [id,o] of regItems){if(!!o.top!==top||seen.has(id))continue;seen.add(id);const x=document.createElement("button");x.type="button";x.innerHTML=`<span class="i">${E(o.icon||"•")}</span><span>${E(o.name||id)}</span>${o.key?`<kbd>${E(o.key)}</kbd>`:""}`;x.title=o.title||o.name||id;x.onclick=()=>{closeMore();setTimeout(()=>{try{o.fn();}catch(e){console.warn("HUD.register",id,e);}},0);};grid.appendChild(x);}};
-  addReg(true);
-  for(const b of src){if(!b.id||BAR_SKIP.has(b.id)||seen.has(b.id))continue;if(getComputedStyle(b).display==="none"&&b.closest(".btns")===null)continue;seen.add(b.id);
-    const L=labelOf(b);const x=document.createElement("button");x.type="button";x.innerHTML=`<span class="i">${E(L.i)}</span><span>${E(L.n)}</span>${L.k?`<kbd>${E(L.k)}</kbd>`:""}`;x.title=b.title||L.n;if(b.classList.contains("on"))x.classList.add("on");
-    if(MORE_FIRST.includes(b.id))x.classList.add("hx-hot");
-    x.onclick=()=>{closeMore();setTimeout(()=>b.click(),0);};grid.appendChild(x);}
-  addReg(false);
-  const openWardrobe=()=>window.CampusAvatar?CampusAvatar.open():window.Custom?.open();
-  const extra=[["👕","옷장","V",openWardrobe],["🗓️","주간 시간표","T",()=>G.showTT&&G.showTT()],["🔔","알림 센터","",()=>window.Notify&&Notify.open()]];
-  if(phone())extra.unshift(["🎒","가방","I",openBag]);
-  if($("langToggle"))extra.push(["🔤",$("langToggle").textContent||"English","",()=>click("langToggle")]);
-  for(const [i,n,k,fn] of extra){const x=document.createElement("button");x.type="button";x.innerHTML=`<span class="i">${i}</span><span>${n}</span>${k?`<kbd>${k}</kbd>`:""}`;x.onclick=()=>{closeMore();setTimeout(fn,0);};grid.appendChild(x);}
-  // 2) 게임 속도(휴대폰은 여기서만)
-  const s2=sec("게임 속도");const r2=document.createElement("div");r2.className="hx-row";s2.appendChild(r2);
-  for(const [id,l] of [["sp0","⏯ 정지, 재생"],["spDn","◀ 느리게"],["spv",($("spv")||{}).textContent||"×1"],["spUp","빠르게 ▶"]]){const x=document.createElement("button");x.type="button";x.textContent=l;x.onclick=()=>{click(id);setTimeout(renderMore,60);spSync();};r2.appendChild(x);}
-  const sn=document.createElement("span");sn.className="note";sn.textContent=($("spNote")||{}).textContent||"";r2.appendChild(sn);
-  // 3) 패널
-  if(window.Panels){const s3=sec("화면 패널");const r3=document.createElement("div");r3.className="hx-row";s3.appendChild(r3);
-    for(const p of Panels.list()){if(!p.canClose&&!p.min)continue;const x=document.createElement("button");x.type="button";x.textContent=`${p.icon||""} ${p.title}, ${p.closed?"닫힘 → 열기":p.min?"접힘 → 펼치기":"보임"}`;
-      x.disabled=!p.closed&&!p.min;x.onclick=()=>{Panels.get(p.id).open();renderMore();};r3.appendChild(x);}
-    const r4=document.createElement("div");r4.className="hx-row";r4.style.marginTop="6px";s3.appendChild(r4);
-    const b1=document.createElement("button");b1.type="button";b1.className="pri";b1.textContent="✥ UI 배치 편집 (F2)";b1.onclick=()=>{closeMore();Panels.edit(true);};
-    const b2=document.createElement("button");b2.type="button";b2.textContent=Panels.locked?"🔒 배치 잠금 풀기":"🔓 배치 잠그기";b2.onclick=()=>{Panels.lock();renderMore();};
-    const b3=document.createElement("button");b3.type="button";b3.textContent="↺ 배치 초기화";b3.onclick=()=>{Panels.resetAll();renderMore();};
-    const b4=document.createElement("button");b4.type="button";b4.textContent="🙈 UI 숨기기 (H)";b4.onclick=()=>{closeMore();window.__uiLayout&&__uiLayout.setClean(true);};
-    r4.append(b1,b2,b3,b4);
-    const n=document.createElement("p");n.className="note";n.textContent=phone()?"패널 머리 부분을 길게 누르면 옮길 수 있어요. 두 번 누르면 접혀요.":"패널 머리 부분을 끌어서 옮기고, 더블클릭하면 접혀요. — 최소화, ✕ 닫기.";s3.appendChild(n);}
-  const s4=sec("도움말");const r5=document.createElement("div");r5.className="hx-row";s4.appendChild(r5);
-  const hb=document.createElement("button");hb.type="button";hb.textContent="⌨️ 단축키 한눈에 (?, F1)";hb.onclick=()=>{closeMore();help();};r5.appendChild(hb);
-  const sb=document.createElement("button");sb.type="button";sb.textContent="⚙️ 설정";sb.onclick=()=>{closeMore();window.__ui&&__ui.openSettings();};r5.appendChild(sb);
-  window.HUD?.appendMoreScale?.(moreEl,body);}
+const CATS=[
+  ["explore","compass",L("탐험","Explore")],
+  ["play","spark",L("놀이","Play")],
+  ["campus","cap",L("학교생활","Campus")],
+  ["me","profile",L("내 정보","Profile")],
+  ["settings","sliders",L("설정","Settings")]
+];
+// Match actions by ID, including those registered after boot. Visible labels change by role and language.
+const GROUPS=[
+  ["explore",L("이동과 여행","Travel"),"vhHudBtn tour-btn tour-cam fpv fpvBtn mvSetBtn fieldBtn sv-btn"],
+  ["explore",L("가볼 곳","Places"),"compass exBtn dining pk-rooms pk-snupilab"],
+  ["play",L("도전과 수집","Challenges"),"fh-btn wl-btn wildBtn coBtn lg-btn endgame smBtn"],
+  ["play",L("함께 놀기","Play together"),"who net-chip pk-npcpossess"],
+  ["campus",L("학기 일정","Semester"),"ttBtn goalBtn clubBtn lifeBtn lxBtn"],
+  ["campus",L("직업과 의뢰","Jobs and requests"),"jobact jobquests jobcoop moneyBtn prHudBtn pr-crown"],
+  ["me",L("캐릭터와 장비","Character and gear"),"charBtn bagBtn wardrobe titles titleBtn em-qbtn"],
+  ["me",L("성장과 역할","Progress"),"vitals tree rpgBtn jobBtn"],
+  ["settings",L("환경 설정","Preferences"),"ui-setBtn ui-muteBtn notify langToggle keys"]
+];
+function more(){
+  if(moreEl&&!moreEl.hidden){closeMore();return;}
+  if(!moreEl){
+    const m=moreEl=document.createElement("div");
+    m.id="hx-more";m.className="ui-ov";m.setAttribute("role","dialog");m.setAttribute("aria-label","더보기");
+    const find=L("기능 찾기","Find a feature");
+    m.innerHTML=`<div class="ui-sheet">
+      <div class="ui-head"><h2>더보기</h2><input type="search" id="hx-find" autocomplete="off" placeholder="${find}" aria-label="${find}"><button type="button" class="ui-x" aria-label="닫기">✕</button></div>
+      <div class="hx-cats" role="group" aria-label="${L("기능 분류","Categories")}">${CATS.map(([id,icon,name])=>`<button type="button" data-cat="${id}">${window.UIRefine?.svg?.(icon)||""}${name}</button>`).join("")}</div>
+      <div class="ui-body"></div><div role="status" hidden>${L("일치하는 기능이 없어요.","No matches found.")}</div></div>`;
+    document.body.appendChild(m);
+    m.onclick=e=>{if(e.target===m)closeMore();};
+    m.querySelector(".ui-x").onclick=closeMore;
+    for(const b of m.querySelectorAll("[data-cat]"))b.onclick=()=>filterMore(b.dataset.cat);
+    $("hx-find").oninput=()=>filterMore();
+    m.onkeydown=e=>{
+      if(e.isComposing)return;
+      if(e.key==="Escape"){
+        e.preventDefault();e.stopPropagation();
+        if($("hx-find").value)filterMore(m.dataset.page);else closeMore();
+      }else if(e.key==="Tab"){
+        e.stopPropagation();
+        const tabs=[...m.querySelectorAll("button:enabled,input,summary")].filter(b=>b.getClientRects().length);
+        if(e.target===tabs[e.shiftKey?0:tabs.length-1]){e.preventDefault();tabs[e.shiftKey?tabs.length-1:0].focus();}
+      }else if(e.target.dataset.cat&&["ArrowLeft","ArrowRight"].includes(e.key)){
+        e.preventDefault();e.stopPropagation();
+        const tabs=[...m.querySelectorAll("[data-cat]")],b=tabs[(tabs.indexOf(e.target)+(e.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length];
+        b.click();b.focus();
+      }else if(e.target===$("hx-find")||e.key===" "||e.key==="Enter")e.stopPropagation();
+    };
+  }
+  renderMore();filterMore("explore");moreEl.hidden=false;$("hx-more-btn")?.setAttribute("aria-expanded","true");
+  moreEl.querySelector("[data-cat]").focus({preventScroll:true});snd("open");
+}
+function closeMore(){
+  if(!moreEl||moreEl.hidden)return;
+  moreEl.hidden=true;$("hx-more-btn")?.setAttribute("aria-expanded","false");$("hx-more-btn")?.focus({preventScroll:true});snd("close");
+}
+function filterMore(page){
+  const m=moreEl,body=m.querySelector(".ui-body"),input=$("hx-find");
+  if(page){m.dataset.page=page;input.value="";}
+  const norm=s=>s.toLowerCase().replace(/\s+/g,""),q=norm(input.value);
+  const filtering=q||m.classList.contains("searching");m.classList.toggle("searching",!!q);
+  if((q||page==="settings")&&!body.querySelector(".hx-scale"))moreSettings(body);
+  for(const b of m.querySelectorAll("[data-cat]"))b.setAttribute("aria-pressed",String(!q&&m.dataset.page===b.dataset.cat));
+  let found=false;
+  for(const s of body.children){
+    const list=s.querySelector(".hx-grid");
+    let show=q?!list&&norm(s.textContent).includes(q):m.dataset.page===s.dataset.group;
+    if(list&&filtering){
+      for(const b of list.children){
+        const hide=!!q&&!norm(b.textContent+" "+b.title).includes(q);
+        if(b.hidden!==hide)b.hidden=hide;
+        if(q&&!hide)show=true;
+      }
+    }
+    if(s.hidden===show)s.hidden=!show;
+    if(show)found=true;
+  }
+  body.hidden=!found;m.querySelector("[role=status]").hidden=found;
+  body.scrollTop=0;
+}
+function renderMore(){
+  const items=new Map(REG);
+  for(const b of document.querySelectorAll("#hud .btns button,#hud .ui-quick button,[data-hud-more],#sv-btn")){
+    const id=b.id;if(!id||BAR_SKIP.has(id)||REG.get(id)?.top)continue;
+    if(!b.closest(".btns")&&getComputedStyle(b).display==="none")continue;
+    const a=labelOf(b);
+    items.set(id,{name:a.n,icon:a.i,key:a.k,title:b.title,on:b.classList.contains("on"),fn:()=>b.click()});
+  }
+  if(items.has("fpv")){items.delete("fpvBtn");items.set("fpv",{...items.get("fpv"),key:"C",on:$("fpvBtn")?.classList.contains("on")});}
+  if(items.has("titles"))items.delete("titleBtn");
+  const extra=(id,icon,name,key,fn)=>{if(!items.has(id))items.set(id,{icon,name,key,fn});};
+  if(phone())extra("bagBtn","🎒","가방","I",openBag);
+  extra("wardrobe","👕","옷장",T(()=>Vehicles.wantsV(),false)?"":"V",()=>window.CampusAvatar?CampusAvatar.open():window.Custom?.open());
+  extra("ttBtn","🗓️","주간 시간표","T",()=>G.showTT?.());
+  extra("notify","🔔","알림 센터","",()=>window.Notify?.open());
+  extra("keys","⌨️",L("단축키","Shortcuts"),"F1",help);
+  extra("ui-setBtn","⚙️","설정","",()=>window.__ui?.openSettings());
+  if($("langToggle"))extra("langToggle","🔤",document.documentElement.lang==="en"?"한국어":"English","",()=>click("langToggle"));
+
+  const frag=document.createDocumentFragment();
+  function group(cat,title,ids){
+    const actions=ids.filter(id=>items.has(id));if(!actions.length)return;
+    const s=document.createElement("section");s.dataset.group=cat;
+    s.innerHTML=`<h3>${E(title)}</h3><div class="hx-grid rf-list"></div>`;
+    for(const id of actions){
+      const a=items.get(id);items.delete(id);
+      const b=document.createElement("button");b.type="button";b.dataset.id=id;
+      const name=id==="vitals"?L("상세 능력치","Detailed stats"):String(a.name||id).replace(/\s*\([A-Z0-9]\)\s*$/,"");
+      b.innerHTML=`<span class="i" aria-hidden="true">${E(a.icon||"•")}</span><span>${E(name)}</span>${a.key?`<kbd>${E(a.key)}</kbd>`:""}`;
+      if(id==="langToggle")b.dataset.i18nSkip=1;
+      b.title=a.title||name;if(a.on)b.className="on";
+      b.onclick=()=>{closeMore();setTimeout(()=>{try{a.fn();}catch(e){console.warn("HUD.more",id,e);}},0);};
+      s.lastChild.append(b);
+    }
+    frag.append(s);
+  }
+  for(const [cat,title,ids] of GROUPS)group(cat,title,ids.split(" "));
+  group("explore",L("바로 가기","Quick access"),[...items.keys()].filter(id=>items.get(id).top));
+  group("play",L("다른 활동","More activities"),[...items.keys()]);
+  moreEl.querySelector(".ui-body").replaceChildren(frag);
+}
+function moreSettings(body){
+  const frag=document.createDocumentFragment();
+  function row(node){const r=document.createElement("div");r.className="hx-row";node.append(r);return r;}
+  function section(name){
+    const s=document.createElement("section");s.innerHTML=`<h3>${name}</h3>`;frag.append(s);return s;
+  }
+  function button(r,text,fn){
+    const b=document.createElement("button");b.type="button";b.textContent=text;b.onclick=fn;r.append(b);return b;
+  }
+  const speed=row(section("게임 속도")),note=document.createElement("span");note.className="note";
+  for(const [id,name] of [["sp0","⏯ 정지, 재생"],["spDn","◀ 느리게"],["spv","×1"],["spUp",L("빠르게 ▶","Faster ▶")]]){
+    const b=button(speed,name,()=>{click(id);spSync();sync();});b.dataset.s=id;b.disabled=!!$(id)?.disabled;
+  }
+  function sync(){
+    const v=speed.querySelector('[data-s="spv"]'),value=$("spv")?.textContent||"×1",n=$("spNote")?.textContent||"";
+    if(v.textContent!==value)v.textContent=value;
+    if(note.textContent!==n)note.textContent=n;
+  }
+  speed.append(note);sync();
+  window.HUD.appendMoreScale(moreEl,frag);
+  if(window.Panels){
+    const s=section("화면 패널"),panels=row(s),tools=row(s);
+    button(tools,"✥ UI 배치 편집 (F2)",()=>{closeMore();Panels.edit(true);}).className="pri";
+    const lock=button(tools,"",()=>{Panels.lock();syncLock();});
+    const syncLock=()=>{lock.textContent=Panels.locked?"🔒 배치 잠금 풀기":"🔓 배치 잠그기";};
+    function redraw(){
+      panels.replaceChildren();
+      for(const p of Panels.list()){
+        if(!p.canClose&&!p.min)continue;
+        const b=button(panels,`${p.icon||""} ${p.title}, ${p.closed?"닫힘 → 열기":p.min?"접힘 → 펼치기":"보임"}`,()=>{Panels.get(p.id)?.open();redraw();});
+        b.disabled=!p.closed&&!p.min;
+      }
+      syncLock();
+    }
+    button(tools,"↺ 배치 초기화",()=>{Panels.resetAll();redraw();});
+    button(tools,"🙈 UI 숨기기 (H)",()=>{closeMore();window.__uiLayout?.setClean(true);});
+    redraw();
+    const n=document.createElement("p");n.className="note";n.textContent=phone()?"패널 머리 부분을 길게 누르면 옮길 수 있어요. 두 번 누르면 접혀요.":"패널 머리 부분을 끌어서 옮기고, 더블클릭하면 접혀요. — 최소화, ✕ 닫기.";s.append(n);
+  }
+  for(const s of frag.children)s.dataset.group="settings";
+  body.append(frag);
+}
 
 /* ───────── 단축키 도움말 (한 장) ───────── */
 let helpEl=null;
@@ -622,9 +717,9 @@ function closeSheet(sh){if(sh.id==="card"){try{__g.closeCard();}catch(_){sh.hidd
 // Build controls in the menu itself, without watching unrelated changes to the HUD.
 function appendMoreScale(m,body){
   const s=document.createElement("section");s.className="hx-scale";s.innerHTML=`<h3>화면 크기</h3>`;s.appendChild(scaleControls());
-  const r=document.createElement("div");r.className="hx-row";const b1=document.createElement("button");b1.type="button";b1.textContent="⛶ 몰입 모드 (두 손가락 톡)";b1.onclick=()=>{m.hidden=true;imm(true);};
-  const b2=document.createElement("button");b2.type="button";b2.textContent="📒 학기 수첩";b2.onclick=()=>{m.hidden=true;const t=$("sideToggle");t&&t.click();};r.append(b1,b2);s.appendChild(r);
-  body.insertBefore(s,body.children[1]||null);
+  const r=document.createElement("div");r.className="hx-row";const b1=document.createElement("button");b1.type="button";b1.textContent="⛶ 몰입 모드 (두 손가락 톡)";b1.onclick=()=>{m.querySelector(".ui-x").click();imm(true);};
+  const b2=document.createElement("button");b2.type="button";b2.textContent="📒 학기 수첩";b2.onclick=()=>{m.querySelector(".ui-x").click();$("sideToggle")?.click();};r.append(b1,b2);s.appendChild(r);
+  body.append(s);
 }
 function watchSettings(){
   new MutationObserver(()=>{const s=$("ui-set");if(!s||s.__hxs)return;const body=s.querySelector(".ui-body");if(!body)return;s.__hxs=1;const sec=document.createElement("section");sec.innerHTML="<h3>UI 크기, 글자 크기</h3>";sec.appendChild(scaleControls());body.insertBefore(sec,body.children[1]||null);}).observe(document.body,{childList:true});}
