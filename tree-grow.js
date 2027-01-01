@@ -23,10 +23,20 @@ async function unzip(buf){
 }
 function parse(buf){
   const n=new DataView(buf).getUint32(0,true),J=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n)));let at=4+n;const B=new Uint8Array(buf);
-  const bytes=k=>{const a=B.subarray(at,at+k);at+=k;return a;},wide=k=>{const lo=bytes(k),hi=bytes(k),o=new Uint16Array(k);for(let i=0;i<k;i++)o[i]=lo[i]|hi[i]<<8;return o;};
-  const zag=a=>{const o=new Int32Array(a.length);for(let i=0;i<a.length;i++)o[i]=a[i]>>>1^-(a[i]&1);return o;};
-  const {chains:C,points:P,sprays:S}=J,len=wide(C),x=zag(wide(P)),y=zag(wide(P)),z=zag(wide(P)),r=bytes(P),s=bytes(P);
-  const px=zag(wide(S)),py=zag(wide(S)),pz=zag(wide(S)),al=[bytes(S),bytes(S)],fa=bytes(S),op=[bytes(S),bytes(S)],sz=bytes(S),sk=bytes(S);
+  // Keep only the byte lanes needed for the next season. Views of even
+  // one of them would also hold all the original coordinate lanes.
+  const bytes=k=>{const a=B.slice(at,at+k);at+=k;return a;};
+  function wide(k,signed=false){
+    const out=signed?new Int16Array(k):new Uint16Array(k);
+    for(let i=0;i<k;i++){
+      const v=B[at+i]|B[at+k+i]<<8;
+      // Only the deltas are signed 16-bit. Accumulated coordinates use Number.
+      out[i]=signed?(v>>>1)^-(v&1):v;
+    }
+    at+=2*k;return out;
+  }
+  const {chains:C,points:P,sprays:S}=J,len=wide(C),x=wide(P,true),y=wide(P,true),z=wide(P,true),r=bytes(P),s=bytes(P);
+  const px=wide(S,true),py=wide(S,true),pz=wide(S,true),al=[bytes(S),bytes(S)],fa=bytes(S),op=[bytes(S),bytes(S)],sz=bytes(S),sk=bytes(S);
   let c=0,p=0,q=0;for(const t of J.trees){t.c0=c;t.p0=p;t.s0=q;for(let i=0;i<t.c;i++)p+=len[c+i];c+=t.c;q+=t.s;}
   return {J,len,x,y,z,r,s,px,py,pz,al,fa,op,sz,sk};
 }

@@ -7,19 +7,33 @@ const packed=fs.readFileSync(require.resolve("../trees/trees.bin.gz"));
 const bin=require("node:zlib").gunzipSync(packed);
 const file=bin.buffer.slice(bin.byteOffset,bin.byteOffset+bin.byteLength);
 const source=fs.readFileSync(require.resolve("../tree-grow.js"),"utf8");
+// One tree source is kept between season changes by the worker or fallback.
+function checkSkeleton(d){
+  const buffers=new Set();
+  for(const a of Object.values(d).flat()){
+    if(ArrayBuffer.isView(a))buffers.add(a.buffer);
+  }
+  const live=[...buffers].reduce((sum,b)=>sum+b.byteLength,0);
+  console.log("resident tree source",live);
+  assert(!buffers.has(file),"small lanes pin the whole input");
+  assert(live<=file.byteLength-4-bin.readUInt32LE(0),"expanded coordinate lanes");
+  for(const key of ["x","y","z","px","py","pz"])assert(d[key] instanceof Int16Array);
+  assert(d.len instanceof Uint16Array);
+}
 function make(s){
   const self={},ctors=[Int8Array,Int16Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Float32Array,Float64Array];
   let bytes=0;
   const tracers=ctors.map(T=>class extends T{
     constructor(...args){super(...args);if(!(args[0] instanceof ArrayBuffer))bytes+=this.byteLength;}
   });
-  new Function("self","fetch",...ctors.map(A=>A.name),s)(self,async()=>({ok:true,arrayBuffer:async()=>file}),...tracers);
-  return {jobs:self.TreeGrow.jobs,bytes:()=>bytes};
+  new Function("self","fetch",...ctors.map(A=>A.name),s.replace("const JOBS={","self.skeleton=()=>data;const JOBS={"))(self,async()=>({ok:true,arrayBuffer:async()=>file}),...tracers);
+  return {jobs:self.TreeGrow.jobs,skeleton:self.skeleton,bytes:()=>bytes};
 }
 const sizes=[[[1,2],false,291937,166920],[[1,2],true,322166,182225],[[0,1,2],false,649450,445764],[[0,1,2],true,679679,461069]];
 (async()=>{
-  const {jobs,bytes}=make(source),heads=await jobs.open("trees");
+  const {jobs,bytes,skeleton}=make(source),heads=await jobs.open("trees");
   assert.equal(heads.length,32);
+  checkSkeleton(skeleton());
   for(const [levels,winter,vertices,triangles] of sizes){
     const bare=heads.map(h=>winter&&!/pine|fir|juniper/.test(h.sp));
     const before=bytes(),B=jobs.build(levels,bare),total=bytes()-before;
