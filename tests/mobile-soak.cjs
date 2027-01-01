@@ -2,11 +2,14 @@
 // Only the local route is accepted. No teleporting, frame skips or world fixture.
 // SOAK_GC=1 adds post-GC checkpoints. Leave it unset for a natural long run.
 // SOAK_MB limits V8 old space, not device RAM. SOAK_WARDROBE=1 adds fitting rooms.
+// SOAK_PRESSURE=1 requests moderate and critical CDP pressure and deliberately
+// loses WebGL once. Always complete at least two more laps after restoring.
 // SOAK_ADAPT=0 keeps the stable test resolution. By default enable the three
 // regulators that the game disables in WebDriver sessions.
 "use strict";
 const assert = require("node:assert/strict");
 const {chromium} = require("playwright");
+const stress = process.env.SOAK_PRESSURE === "1";
 const adaptive = process.env.SOAK_ADAPT !== "0";
 const minutes = Number(process.env.SOAK_MIN || 45);
 const oldMB = Number(process.env.SOAK_MB || 384);
@@ -62,9 +65,47 @@ async function play(browser) {
       faults.errors++;event("graphics-error");
     }
   });
+  let requestedLosses=0;
+  async function pressure(level){
+    stage="pressure-"+level;
+    const prev=await state();
+    await cdp.send("Memory.simulatePressureNotification",{level});
+    await pause(8500);await sample("pressure");
+    assert.ok((await state()).frame>prev.frame,"stalled after pressure");
+  }
+  async function interrupt(){
+    stage="context-test";
+    await sample("before-interruption");
+    const before=await state(),at=elapsed();
+    // Wait for a real loss before asking WebGL to restore the same canvas.
+    await page.evaluate(()=>{
+      const r=window.__g.renderer,ext=r.getContext().getExtension("WEBGL_lose_context");
+      if(!ext)throw Error("WEBGL_lose_context unavailable");
+      r.domElement.addEventListener("webglcontextlost",()=>{
+        setTimeout(()=>ext.restoreContext(),1800);
+      },{once:true});
+      ext.loseContext();
+    });
+    requestedLosses++;
+    await page.waitForFunction(()=>window.__gwCtxLost&&window.__g.renderer.getContext().isContextLost(),
+      null,{timeout:60000,polling:100});
+    event("interrupted",await usage());
+    await page.waitForFunction(()=>document.querySelector("#gw-restore")||
+      (!window.__gwCtxLost&&!window.__g.renderer.getContext().isContextLost()),null,{timeout:240000,polling:500});
+    const flag=await page.evaluate(()=>[!!document.querySelector("#gw-restore"),window.MemDiet?.restores]);
+    event("resumed",{flag,delay:+(elapsed()-at).toFixed(1)});
+    assert.deepEqual(flag,[false,true]);
+    await pause(8000);await sample("after-interruption");
+    const after=await state(),delta=Math.hypot(after.x-before.x,after.z-before.z);
+    assert(delta<2,"position jumped "+delta.toFixed(1));
+    if(before.backupMiB>10)assert.ok(after.recovered>before.recovered,"no graphics restored");
+    await pause(4500);
+    assert.ok((await state()).frame>after.frame,"no frames after graphics recovery");
+  }
   function healthy() {
     assert.equal(faults.navigations,1,"unexpected page reload");
-    assert.equal(faults.crashes+faults.losses+faults.errors,0,"browser or game fault");
+    assert.equal(faults.losses,requestedLosses,"unexpected WebGL loss count");
+    assert.equal(faults.crashes+faults.errors,0,"browser or game fault");
   }
   const state=()=>page.evaluate(()=>{
     const g=window.__g, r=g.renderer, gl=r.getContext(), map=document.getElementById("ui-mapc");
@@ -79,7 +120,7 @@ async function play(browser) {
       queue:window.BuildQueue?.pending, modules:window.IdleMods?.done?.length,
       geometries:r.info.memory.geometries, textures:r.info.memory.textures, programs:r.info.programs?.length,
       buffers:meter?.buf, pictures:meter?.tex, canvas:meter?.can, cap:meter?.cap,
-      packed:diet?.fold?.[1], stuck:diet?.stuck, backupMiB:v?.mb, backupFailures:v?.bad,
+      packed:diet?.fold?.[1], stuck:diet?.stuck, backupMiB:v?.mb, backupFailures:v?.bad, recovered:v?.back,
       quota:/quota/i.test(v?.err||""), writable:v?.ready,
       elements:document.getElementsByTagName("*").length, lost:gl.isContextLost(),
       mapPixels:map ? map.width*map.height : 0, wardrobeRows:document.querySelectorAll("#avatar-wardrobe .aw-scroll *").length
@@ -142,8 +183,9 @@ async function play(browser) {
     moved+=d;
     event("walk",{d:+d.toFixed(2),frames:after.frame-before.frame});
     assert.ok(after.frame>before.frame && Number.isFinite(d));
+    if(stress && lap>3)assert.ok(d>.2,"no touch movement after recovery");
   }
-  event("start",{browser:browser.version(),minutes,oldMB,collect,wardrobe,adaptive});
+  event("start",{browser:browser.version(),minutes,oldMB,collect,wardrobe,adaptive,stress});
   const extra=adaptive?"&pace=auto&gov=1&drs=1":"";
   await page.goto(process.argv[2]+"?server=off&sw=0&title=1"+extra,{waitUntil:"commit"});
   await tap("#gm-title [data-a=new]",480000);
@@ -192,14 +234,19 @@ async function play(browser) {
     stage="rest";await pause(6500);
     await sample("natural");
     if(collect && (lap<3 || lap%3===0))await sample("clean",true);
-  }while(elapsed()-entered<minutes*60);
+    if(stress){
+      if(lap===1)await pressure("moderate");
+      if(lap===2)await pressure("critical");
+      if(lap===3)await interrupt();
+    }
+  }while(elapsed()-entered<minutes*60 || (stress && lap<5));
   if(collect)await sample("end",true);
   assert.ok(moved>1,"no movement");
-  event("complete",{sampledMeters:+moved.toFixed(2),...faults});
+  event("complete",{sampledMeters:+moved.toFixed(2),requestedLosses,...faults});
 }
 
 (async()=>{
-  const deadline=setTimeout(()=>{event("timeout");process.exit(2);},(minutes+15)*60000);
+  const deadline=setTimeout(()=>{event("timeout");process.exit(2);},(minutes+(stress?40:15))*60000);
   deadline.unref();
   const browser=await chromium.launch({args:[
     "--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader",
