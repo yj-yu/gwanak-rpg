@@ -1999,7 +1999,7 @@ function floatText(pt,text,col){const s=makeLabel(text);window.Labels&&Labels.re
 function fxStep(rdt){for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.life-=rdt;
   if(f.m){const a=f.m.geometry.attributes.position;for(let k=0;k<f.vel.length;k++){f.vel[k][1]-=20*rdt;a.array[k*3]+=f.vel[k][0]*rdt;a.array[k*3+1]+=f.vel[k][1]*rdt;a.array[k*3+2]+=f.vel[k][2]*rdt;}a.needsUpdate=true;f.m.material.opacity=Math.max(0,f.life);}
   if(f.s){f.s.position.y+=rdt*3;f.s.material.opacity=Math.min(1,f.life);}
-  if(f.life<=0){if(f.m){scene.remove(f.m);f.m.geometry.dispose();f.m.material.dispose();}if(f.s){scene.remove(f.s);f.s.material.map.dispose();f.s.material.dispose();}fx.splice(i,1);}}}
+  if(f.life<=0){if(f.m){scene.remove(f.m);f.m.geometry.dispose();f.m.material.dispose();}if(f.s){scene.remove(f.s);window.Labels?.unregister?.("damage",f.s);f.s.material.map.dispose();f.s.material.dispose();}fx.splice(i,1);}}}
 // 식판 미사일: 플레이어 위치에서 포물선으로 날아간다
 const shots=[];const trayG=new THREE.BoxGeometry(1.6,0.25,1.1),trayM=new THREE.MeshLambertMaterial({color:"#c9d3db"});
 function fireTray(pt){const m=new THREE.Mesh(trayG,trayM);const from=new THREE.Vector3(P.x,hAt(P.x,P.z)+2,P.z);m.position.copy(from);scene.add(m);shots.push({m,from,to:pt.clone(),t:0,dur:0.7});}

@@ -113,3 +113,18 @@ assert.equal(disposed, owned);
 assert.equal(scene.children.length, 0);
 assert.equal(releasedShared, 0);
 console.log("Apparitions: expiry, encounter, rewards, reset and shared eyes OK");
+
+// Short-lived point labels can be emitted many times before the next registry sweep.
+env.scene = scene;
+env.fx = [];
+run(block(html, "function floatText(", "fx.splice(i,1);") +
+  "\nwindow.points = floatText; window.step = fxStep;");
+for (let k = 0; k < 10; k++) {
+  for (let i = 0; i < 20; i++) env.points({x: i, y: 0, z: k}, "+10", "#ffffff");
+  env.step(0.5);
+  assert.equal(Labels.count("damage"), 20);
+  env.step(1);
+  assert.equal(scene.children.length, 0);
+  assert.equal(Labels.count("damage"), 0);
+}
+console.log("Point labels: 200 expired before the first registry sweep OK");
