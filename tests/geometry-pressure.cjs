@@ -105,7 +105,7 @@ async function drain(d){
     let scalar;
     for(const position of [false,true]){
       const d=run(),o={array:v,itemSize:3,version:0};
-      d.seenA.set(o,{position});
+      d.seenA.set(o,{lanes:position?3:1});
       d.next([o]);await drain(d);
       const s=d.slim.get(o);
       assert.deepEqual([...d.widths],[position?12:4]);
@@ -119,13 +119,25 @@ async function drain(d){
   for(const [K,n,channels] of [[Uint8Array,600003,3],[Uint16Array,420003,3],
     [Float64Array,93003,3],[Float32Array,9001,3],[Float32Array,9000,4]]){
     const d=run(),o=input(n,K);
-    o.itemSize=channels;d.seenA.set(o,{position:true});
+    o.itemSize=channels;d.seenA.set(o,{lanes:3});
     d.next([o]);await drain(d);
     const width=K.BYTES_PER_ELEMENT*(n%3||channels!==3?1:3);
     assert.deepEqual([...d.widths],[width]);
     assert(d.measurements.single<=524288);
     assert.equal(d.measurements.single%width,0);
     assert.deepEqual(d.slim.get(o).read(),o.array);
+  }
+  // UVs, packed positions and roads. The last row of each slice has
+  // to finish in the same block, including after an odd byte offset.
+  for(const [K,lanes] of [[Float32Array,2],[Uint16Array,2],[Int16Array,4],[Int8Array,4]]){
+    const d=run(),o=input(270003*lanes,K),before=o.array.slice();
+    o.itemSize=lanes;d.seenA.set(o,{lanes});
+    d.next([o]);await drain(d);
+    const width=K.BYTES_PER_ELEMENT*lanes;
+    assert.deepEqual([...d.widths],[width]);
+    assert(d.measurements.sends>1&&d.measurements.single<=524288);
+    assert.equal(d.measurements.single%width,0);
+    assert.deepEqual(d.slim.get(o).read(),before);
   }
   // A large first job delays the others. The renderer can upload the
   // second mesh before the worker gets to it. Never drop the fallback.
@@ -244,7 +256,7 @@ async function drain(d){
   }
   for(const event of ["disk","live","device","batch","load"]){
     const d=run(),v=input(24099).array,orig=v.slice(),o=d.retire(v,event==="live");
-    o.itemSize=3;d.seenA.set(o,{position:true});
+    o.itemSize=3;d.seenA.set(o,{lanes:3});
     d.ease(event!=="load");
     if(event==="load"){
       assert.equal(d.reads().loads,1);assert.equal(d.reads().waiting,1);

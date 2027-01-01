@@ -873,7 +873,8 @@ const tidy=()=>{if(!folding&&worker)closeWorker(null);};
 // Difference each axis against the same axis of the previous vertex.
 function foldWidth(o,v){
   if(o.isDataArrayTexture)return 4;
-  return v.BYTES_PER_ELEMENT*(o.itemSize===3&&seenA.get(o)?.position&&v.length%3===0?3:1);
+  const n=seenA.get(o)?.lanes;
+  return v.BYTES_PER_ELEMENT*(n&&n===o.itemSize&&v.length%n===0?n:1);
 }
 // Send one whole-row slice at a time. Only commit the complete result.
 function sendFold(id,v,B,done,owned=false){
@@ -931,7 +932,7 @@ function fold(o,v){
     // Release worker memory when the last job finishes.
     tidy();});
 }
-function lookA(a,age,rough,position=false){
+function lookA(a,age,rough,key){
   if(!a||a.isGLBufferAttribute)return;
   const o=a.isInterleavedBufferAttribute?a.data:a;
   // Reading a packed array wakes it. Inspect the backing store only once.
@@ -941,7 +942,16 @@ function lookA(a,age,rough,position=false){
   const v=o.array;
   if(count&&v){o.__mr=round;arrB+=v.byteLength||0;if(LEAN)arrB+=zOf.get(v)?.bytes||0;}
   if(pinned||!v||!v.buffer||v.byteLength<SMALL||pend.has(o))return;
-  let q=seenA.get(o);if(!q){seenA.set(o,{v:o.version,at:now(),n:0,position});return;}if(q.v!==o.version){q.v=o.version;q.at=now();q.n++;return;}
+  let q=seenA.get(o);
+  if(!q){
+    // UV and road coordinates repeat along a surface. In color buffers
+    // adjacent channels are usually closer than successive vertices.
+    const m=o.itemSize,lanes=m===3&&(key==="position"||key==="gwLane")||
+      m===2&&(key==="uv"||key==="uv1"||key==="aUv"||key==="fuv")||
+      m===4&&(key==="position"&&v instanceof Int16Array||key==="normal"&&v instanceof Int8Array)?m:1;
+    seenA.set(o,{v:o.version,at:now(),n:0,lanes});return;
+  }
+  if(q.v!==o.version){q.v=o.version;q.at=now();q.n++;return;}
   if(now()-q.at<age||q.n>3||(q.hot||0)>3)return;
   const buf=uploaded(v);
   if(!buf){
@@ -1076,7 +1086,7 @@ function scanScene(t0,rough){
     const g=o.geometry;if(!g?.attributes)return;
     if(!rough&&((g.attributes.position?.count||0)<4000||still()))API.squeeze(g);
     if(LEAN&&!fast)unload(o,g);
-    for(const k in g.attributes)lookA(g.attributes[k],age,rough,k==="position");
+    for(const k in g.attributes)lookA(g.attributes[k],age,rough,k);
     lookA(g.index,age,rough);
     if(o.isInstancedMesh){lookA(o.instanceMatrix,age,rough);lookA(o.instanceColor,age,rough);}
   }

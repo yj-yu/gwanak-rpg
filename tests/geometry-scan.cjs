@@ -17,9 +17,11 @@ class GL{
 }
 // Run the scene traversal too. A vec3 color must keep its scalar order.
 {
-  const g={attributes:{position:{itemSize:3,array:new Float32Array(3000)},color:{itemSize:3,array:new Float32Array(3000)}},
-    index:{itemSize:1,array:new Uint16Array(3000)}};
-  const classify=Function("geometry",`
+  const row=(itemSize,K=Float32Array)=>({itemSize,array:new K(12000)});
+  const g={attributes:{position:row(3),color:row(3),normal:row(3),uv:row(2),uv1:row(2,Uint16Array),
+    fuv:row(2),aUv:row(2),aT:row(2),gwLane:row(3),skinIndex:row(4,Uint16Array)},index:row(1,Uint16Array)};
+  const packed={attributes:{position:row(4,Int16Array),normal:row(4,Int8Array),uv:row(3),color:row(4)}};
+  const scan=Function("geometry",`
     class Object3D {}
     const T={Object3D},G={scene:{geometry,children:[]}},API={};
     const now=()=>0,fast=true,LEAN=true,SMALL=4096,list=[];
@@ -27,10 +29,16 @@ class GL{
     let round=0,roundAt=0,arrB=0,arrS=0;
     ${part("function lookA(","API.adopt=")}
     ${part("function scanScene(","API.stats=()=>({pack:")}
-    scanScene(0,true);return o=>!!seenA.get(o)?.position;
-  `)(g);
-  assert(classify(g.attributes.position));
-  assert(!classify(g.attributes.color)&&!classify(g.index));
+    scanScene(0,true);return o=>seenA.get(o)?.lanes;
+  `);
+  const a=scan(g),b=scan(packed);
+  for(const [k,v] of Object.entries(g.attributes)){
+    const lanes={position:3,gwLane:3,uv:2,uv1:2,fuv:2,aUv:2}[k]||1;
+    assert.equal(a(v),lanes,k);
+  }
+  assert.equal(a(g.index),1);
+  for(const [k,v] of Object.entries(packed.attributes))
+    assert.equal(b(v),k==="position"||k==="normal"?4:1,k);
 }
 // The visit that counts a live array must reuse it for the size check.
 // A compressed attribute must not be woken even just to measure it.
