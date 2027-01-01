@@ -939,7 +939,43 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     }
     return b;
   }
-  async function buildInst(p, stillNeeded, lite = false) {
+  const actionSets = new WeakMap(), mixerKey = Symbol();
+  function bindAction(mx, k, clip) {
+    const a = mx.clipAction(clip);
+    if (k === AVC[24]) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+    else if (reT(6, k)) a.setLoop(THREE.LoopOnce, 1);
+    return a;
+  }
+  // Share only clip metadata. An accessor capturing a particular mixer can
+  // keep the first retired walker alive through another object's shape.
+  function actionSet(animations) {
+    let set = actionSets.get(animations);
+    if (set) return set;
+    const proto = Object.create(null), all = [], common = [];
+    for (const [k, n] of Object.entries(clipN)) {
+      const clip = animations.find(x => x.name === n); if (!clip) continue;
+      const entry = [k, clip];
+      all.push(entry);
+      if (k === AVC[25] || k === AVC[26] || k === AVC[27]) common.push(entry);
+      // Interrupted fades enumerate actions. Only expose a clip after use.
+      else Object.defineProperty(proto, k, { get() {
+        const value = bindAction(this[mixerKey], k, clip);
+        Object.defineProperty(this, k, { value, enumerable: true, writable: true });
+        return value;
+      } });
+    }
+    set = { proto, all, common };
+    actionSets.set(animations, set);
+    return set;
+  }
+  function bindActions(model, animations, isDouble) {
+    const mx = new THREE.AnimationMixer(model), set = actionSet(animations);
+    const ac = isDouble ? Object.create(set.proto) : {};
+    if (isDouble) ac[mixerKey] = mx;
+    for (const [k, clip] of isDouble ? set.common : set.all) ac[k] = bindAction(mx, k, clip);
+    return { mx, ac };
+  }
+  async function buildInst(p, stillNeeded, lite = false, isDouble = false) {
     const body = bodies.get(p.body), hId = hairIdOf(p);
     const suit = parts.get(p.top).outfit === 'suit' || parts.get(p.legs).outfit === 'suit';
     const [base, hGltf, , ...pg] = await Promise.all([fGltf(body.url), hId ? partGltf(hairSource(hId), lite) : null,
@@ -997,7 +1033,10 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       if (x.sl !== AVC[32] && m0?.color) origC.set(p[x.sl], '#' + m0.color.getHexString());
       if (x.sl === AVC[32] && x.m.visible) { const hm = x.src.find(s => isHair(s.name) && s.color); if (hm) origH.set(hId || p.head, '#' + hm.color.getHexString()); }
     }
-    const hx = sp && hb ? await sliceG(headExtG(pc, sp)) : null; await gap(); if (hx) hx.lite = lite;
+    // Only the player can put on accessories without rebuilding the body.
+    const measureHead = !isDouble || Object.keys(p.acc).length;
+    const hx = sp && hb && measureHead ? await sliceG(headExtG(pc, sp)) : null;
+    await gap(); if (hx) hx.lite = lite;
     // 신발 끈, 밑창, 시계 같은 세부 모듈은 디테일 버전을 쓸 때만 받는다. 못 받으면 없이 간다
     const fine = lite ? null : (await import('./fine.js').catch(() => null))?.buildFine;
     // 얼굴 그리기(buildFaceMesh)가 쓰는 피부 높이를 미리 재 둔다
@@ -1017,12 +1056,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     // 키: 사이즈코리아 8차 20~30대 평균(남 1.74 m, 여 1.61 m, 반올림 추정). 키 옵션 ht는 단계마다 4%
     const [ht, minY] = meas.get(measureKey), sc = LK.baseHeight(p.body) / Mx(.8, ht), w = Object.assign(new THREE.Group(), { name: AVC[8] });
     w.scale.setScalar(sc); w.position.set(0, -minY * sc, 0); w.add(model);
-    const mx = new THREE.AnimationMixer(model), ac = {};
-    for (const [k, n] of Object.entries(clipN)) {
-      const cl = base.animations.find(x => x.name === n); if (!cl) continue;
-      const a = mx.clipAction(cl); if (k === AVC[24]) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } else if (reT(6, k)) a.setLoop(THREE.LoopOnce, 1);
-      ac[k] = a;
-    }
+    const { mx, ac } = bindActions(model, base.animations, isDouble);
     return { sc0: sc, minY, hx, fine, lite, chb, cb, sh0: sh.map(([b, v]) => [b, v.clone()]), ak: '', am: [], pb, ankles, wy: w.position.y, p: { body: p.body, head: p.head, top: p.top, legs: p.legs, feet: p.feet, hair: hId }, hId: p.head, sp, hb, sh, w, m: model, mx, ac, pc, cl: null, fk: '', fm: null, lk: '' };
   }
 
@@ -2017,7 +2051,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     const p = normalize(raw ?? ldJ(SKEY) ?? prof); if (mask && !p.acc?.mask?.[0]) p.acc = { ...p.acc, mask: ['kf', mask] }; if (hat && !p.acc?.hat?.[0]) p.acc = { ...p.acc, hat: ['beanie', hat] }; if (scarf) p.acc = { ...p.acc, scarf: ['wrap', scarf] }; // 거리 시민 마스크 (npc walk-style masked, 군중과 같은 사람)
     // 근무복, 작업복 (npc/citizen-double.js가 정한다; 꾸미기 화면과 저장 값에는 없다): 재질별 색 dye, 모자 hat, 윗옷에 다는 것 chest
     if (gear) { p.gear = gear; p.acc = { ...p.acc, ...(gear.hat && { hat: gear.hat }), ...(gear.chest && { chest: gear.chest }) }; if (gear.sleeve) sleeve = true; }
-    const ins = await buildInst(p, stillNeeded, lite), fs = p.fs ?? 1, ns = p.ns ?? 1;
+    const ins = await buildInst(p, stillNeeded, lite, true), fs = p.fs ?? 1, ns = p.ns ?? 1;
     if (tights) p.tights = tights; // 겨울 거리 시민: 치마 아래 맨다리 대신 스타킹 색 (npc-avatars가 정한다)
     if (sleeve) p.sleeve = true; // 겨울 거리 시민: 반팔 윗옷 위에 긴소매 (npc-avatars가 정한다)
     if (!ins) return null;
@@ -2029,7 +2063,10 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       await gap();
       if (!live.has(ins)) return null;
       ins.dyes = [];
-      dressInst(ins, p); paintInst(ins, p, deferFace);
+      paintInst(ins, p, deferFace);
+      // A double never changes its outfit in place. The player keeps these
+      // samples and original bone scales for later fittings.
+      ins.hx = ins.sh0 = null;
       if (batchOutfit) {
         await sliceG(batchOutfit(THREE,ins,nightOf,p));
         if (!live.has(ins)) { ins.outfit?.(); return null; }

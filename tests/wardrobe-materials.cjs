@@ -30,7 +30,7 @@ function fixture(p) {
   part("feet","Shoe");
   const sp = { l: new T.Vector3(-.1,0,0), r: new T.Vector3(.1,0,0), d:.2,
     u:new T.Vector3(0,1,0), f:new T.Vector3(0,0,1) };
-  return {p,pc,sp,hb,sh:[],am:[],hId:p.head,lite:false,w:new T.Group(),
+  return {p,pc,sp,hb,sh:[],sh0:[],hx:{pts:[],top:[]},am:[],hId:p.head,lite:false,w:new T.Group(),
     mx:{update(){}, stopAllAction(){}, uncacheRoot(){}}};
 }
 const g = { __koopLib: { THREE:T, GLTFLoader:class {}, getSh:()=>cfg },
@@ -39,7 +39,8 @@ const g = { __koopLib: { THREE:T, GLTFLoader:class {}, getSh:()=>cfg },
 const code = read("koop/avatar/avatar.js").replace(/^import .*$/gm,"").replace(/^export /gm,"")
   .replace(/import\.meta\.url/g,'""')
   .replace("if (D) ensureUI();", [
-    "buildInst=fixture; dressInst=()=>{}; drawFT=()=>{};",
+    "buildInst=fixture; drawFT=()=>{};",
+    "dressInst=ins=>{if(!ins.hx || !ins.sh0)throw Error('missing fitting data'); ins.fits=(ins.fits||0)+1;};",
     "buildFaceMesh=()=>new THREE.Mesh(new THREE.BufferGeometry(),faceMat);",
     "wOpen=true;",
     "readyP=Promise.resolve(true); normalize=p=>p;",
@@ -135,6 +136,11 @@ async function main() {
   // Keep another actor wearing some of the same dyes throughout all retries.
   const other=await mgr.makeDouble(look(100),{deferFace:true});
   assert.equal(mgr.live.size,1);
+  const [peerBody]=mgr.live;
+  assert.equal(peerBody.fits,1,"paintInst fits the double before releasing its measurements");
+  assert.equal(peerBody.hx,null);
+  assert.equal(peerBody.sh0,null);
+  assert.ok(mgr.act.hx && mgr.act.sh0,"player can still change accessories in place");
   const keep=new Map([...mgr.doubleC].map(([k,m])=>[k,[m,m.dyeUsers]]));
   assert(keep.size>0);
   const failure=Error("interrupted outfit");
