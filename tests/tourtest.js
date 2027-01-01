@@ -57,6 +57,7 @@ await p.click('#tour-pp [data-route=first]');await p.waitForTimeout(150);
 ok('코스 안내 → 할 일, 화살표',await p.evaluate(()=>__g.P.quests.some(q=>q.kind==='tour'&&!q.done)),await p.evaluate(()=>JSON.stringify(__g.P.quests.filter(q=>q.kind==='tour').map(q=>q.title))));
 await p.screenshot({path:OUT+'/tour-pp-routes.png'});
 await p.keyboard.press('Escape');await p.waitForTimeout(150);
+ok('수첩을 닫으면 이전 미리보기 해제',await p.evaluate(()=>!document.getElementById('tour-pp').childElementCount));
 // 코스 명소 하나 찍으면 다음으로
 await p.evaluate(()=>{const q=Tour.POS.station;__g.P.x=q.c[0];__g.P.z=q.c[1];});await p.waitForFunction(()=>!!Tour.S.stamps.station);
 ok('코스 다음 명소로 넘어감',await p.evaluate(()=>{const q=__g.P.quests.find(q=>q.kind==='tour'&&!q.done);return !!Tour.S.stamps.station&&q&&q.lm!=='station';}),await p.evaluate(()=>{const q=__g.P.quests.find(q=>q.kind==='tour'&&!q.done);return q&&q.title;}));
@@ -110,6 +111,8 @@ ok('결과가 떠 있을 때 촬영 화면 유지',await p.evaluate(()=>!documen
 await p.click('#tp-ok');await p.keyboard.press('o');
 await p.locator('#tour-photo').waitFor({state:'hidden'});
 ok('계속 찍기 직후 O로 촬영 종료',await p.evaluate(()=>!document.body.classList.contains('tour-photo')&&document.getElementById('tp-res').hidden));
+ok('닫은 촬영 결과의 사진과 공유 입력 해제',await p.evaluate(()=>!document.getElementById('tp-res').childElementCount));
+await p.waitForFunction(()=>Tour.S.album.length>=1);
 ok('사진첩에 담김',await p.evaluate(()=>Tour.S.album.length>=1));
 // 구간 기록: 자하연 → 버들골, 최대 12m 간격으로 위치 지정
 await p.evaluate(()=>{const q=Tour.POS.jaha;__g.P.x=q.c[0];__g.P.z=q.c[1];});await p.waitForFunction(()=>Tour.SEG.arm?.id==='jaha2budle');

@@ -7,9 +7,15 @@ const L=(ko,en)=>window.I18N?.L?window.I18N.L(ko,en):document.documentElement.la
 function clean(v,n){return String(v??"").replace(/[\u0000-\u001f\u007f<>]/g,"").replace(/\u00b7/g,", ").trim().slice(0,n);}
 function bytes(url){if(!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(url||""))return 0;const s=url.split(",")[1];return Math.floor(s.length*3/4)-(s.endsWith("==")?2:s.endsWith("=")?1:0);}
 function prepare(src){let scale=Math.min(1,1280/Math.max(src.width,src.height));if(!Number.isFinite(scale)||!src.width||!src.height)throw Error("jpeg");
- for(let i=0;i<4;i++,scale*=.72){const c=document.createElement("canvas");c.width=Math.max(1,Math.round(src.width*scale));c.height=Math.max(1,Math.round(src.height*scale));c.getContext("2d").drawImage(src,0,0,c.width,c.height);
-  for(const q of [.85,.72,.58,.45]){const img=c.toDataURL("image/jpeg",q),n=bytes(img);if(n>=200&&n<=MAX)return {img,w:c.width,h:c.height};}}
- throw Error("jpeg");}
+ const c=document.createElement("canvas");
+ try{
+  for(let i=0;i<4;i++,scale*=.72){
+   c.width=Math.max(1,Math.round(src.width*scale));c.height=Math.max(1,Math.round(src.height*scale));
+   c.getContext("2d").drawImage(src,0,0,c.width,c.height);
+   for(const q of [.85,.72,.58,.45]){const img=c.toDataURL("image/jpeg",q),n=bytes(img);if(n>=200&&n<=MAX)return {img,w:c.width,h:c.height};}
+  }
+  throw Error("jpeg");
+ }finally{c.width=c.height=0;}}
 function remember(id,del){try{const v=JSON.parse(localStorage.getItem(KEY)||"{}"),m=v&&typeof v==="object"&&!Array.isArray(v)?v:{};m[String(id)]=del;localStorage.setItem(KEY,JSON.stringify(m));return true;}catch(_){return false;}}
 async function publish(shot,school,opt={}){if(!/^[a-z0-9-]{2,24}$/.test(school)||bytes(shot.img)<200||bytes(shot.img)>MAX)throw Error("jpeg");
  const body={img:shot.img,w:shot.w,h:shot.h,school,name:clean(opt.name,12)||"Student",caption:clean(opt.caption,80),place:clean(opt.place,40)};

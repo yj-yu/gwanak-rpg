@@ -420,7 +420,7 @@ function updateQuest(){const p=P();if(!p||!p.quests)return;const nx=nextStop();
   G.markSide&&G.markSide();}
 function postcard(R){const cv=renderView({w:720,h:450});if(!cv){G.toast(`코스 완주: ${R.name}`);return;}
   const g=cv.getContext("2d");frameCard(g,720,450,`${R.name} 완주`,R.stops.map(s=>lmById(s).name).join(", "));
-  const url=jpg(cv,0.82);addAlbum(url,`${R.name} 완주 엽서`);
+  const url=finishShot(cv,0.82);addAlbum(url,`${R.name} 완주 엽서`);
   G.cardOpen("코스 완주 엽서",R.name,`<figure><img src="${url}" alt="${E(R.name)} 완주 엽서"><figcaption>${E(R.stops.map(s=>lmById(s).name).join(" → "))}</figcaption></figure><p>배지 <b>${E(R.badge)}</b>을 받았어요. 엽서는 여행 수첩 사진첩에 담겼어요.</p>`);
   G.act("사진첩 보기",()=>{G.closeCard();open("photo");},true);G.act("닫기",G.closeCard);}
 function frameCard(g,W,H,title,sub){g.save();g.strokeStyle="#fffaf0";g.lineWidth=14;g.strokeRect(7,7,W-14,H-14);
@@ -578,8 +578,9 @@ function setSeason(s){S.season=s;save();applySeason();}
 const FILTERS=[["기본",""],["필름","sepia(.25) contrast(1.08) saturate(1.15)"],["흑백","grayscale(1) contrast(1.15)"],["따뜻하게","sepia(.18) saturate(1.3) brightness(1.04)"],["새벽빛","hue-rotate(-12deg) saturate(.85) brightness(1.08)"]];
 let PH={on:false,f:0,frame:1};
 const labHid=[];function labelsLive(hide){while(labHid.length)labHid.pop().visible=true;if(!hide)return;G.scene.traverse(o=>{if(o.isSprite&&o.material&&o.material.visible){o.material.visible=false;labHid.push(o.material);}});}
+function dismissShot(){const el=$("tp-res");if(el){el.hidden=true;el.replaceChildren();}}
 function photo(on){if(on===undefined)on=!PH.on;PH.on=on;document.body.classList.toggle("tour-photo",on);if(on){close();}labelsLive(on&&!S.labels);if(!on)$("c").style.filter="";
-  let el=$("tour-photo");if(!on){if(el)el.hidden=true;return;}
+  let el=$("tour-photo");if(!on){dismissShot();if(el)el.hidden=true;return;}
   if(!el){el=document.createElement("div");el.id="tour-photo";document.body.appendChild(el);
     el.innerHTML=`<div class="tp-vf"><i></i><i></i><i></i><i></i><b class="tp-grid"></b></div><div class="tp-top panel" id="tp-where"></div>
     <div class="tp-bar panel"><button type="button" id="tp-f">필터: 기본</button><button type="button" id="tp-fr">엽서 틀: 켬</button><button type="button" id="tp-lab">이름표: 숨김</button><button type="button" id="tp-shot" class="pri" aria-label="찍기">📷 찍기</button><button type="button" id="tp-x">닫기</button></div><div class="tp-flash" id="tp-flash"></div>`;
@@ -592,7 +593,7 @@ addEventListener("keydown",e=>{if(!G)return;
   // A hidden result can keep keyboard focus until the next layout.
   const result=$("tp-res");
   if(result&&!result.hidden){
-    if(e.key==="Escape"){result.hidden=true;e.preventDefault();}
+    if(e.key==="Escape"){dismissShot();e.preventDefault();}
     return;
   }
   if(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
@@ -622,6 +623,8 @@ function snapCheck(){const h=hour(),p=P(),got=[];const alt=G.hAt(p.x,p.z)+G.BASE
     if(ok){S.snap[m.id]=today();got.push(m);}}
   return got;}
 function shoot(){if(!PH.on)return;const W=960,H=600;const cv=renderView({w:W,h:H,filter:FILTERS[PH.f][1]||undefined});if(!cv){G.toast("이 화면은 찍을 수 없어요");return;}
+  try{showShot(cv,W,H);}finally{cv.width=cv.height=0;}}
+function showShot(cv,W,H){
   const fl=$("tp-flash");if(fl){fl.classList.remove("go");void fl.offsetWidth;fl.classList.add("go");}snd("shutter");
   const place=placeName();if(PH.frame)frameCard(cv.getContext("2d"),W,H,place,`${G.dateOf(G.dayIdx())} ${F(G.t)}, ${SEASONS[seasonNow()].split(", ")[0]}, 관악캠퍼스`);
   const url=jpg(cv,0.85);if(!url){G.toast("사진 파일을 만들지 못했어요");return;}const got=snapCheck();dprog("photo",1);if(got.length){dprog("snap",got.length);tp(25*got.length,"사진 미션");snd("badge");}
@@ -629,12 +632,12 @@ function shoot(){if(!PH.on)return;const W=960,H=600;const cv=renderView({w:W,h:H
   let el=$("tp-res");if(!el){el=document.createElement("div");el.id="tp-res";el.className="panel";document.body.appendChild(el);}
   el.innerHTML=`<img src="${url}" alt="찍은 사진: ${E(place)}"><div class="tp-rmsg">${got.length?got.map(m=>`<b>📸 사진 미션 성공: ${E(m.name)}</b>`).join("<br>"):`<span class="note">사진첩에 담았어요. 사진 미션 ${Object.keys(S.snap).length}/${SNAPS.length}</span>`}</div>
    <div class="acts"><a class="btn" id="tp-dl" download="gwanak-${Date.now()}.jpg" href="${url}">내려받기</a>${navigator.share?`<button type="button" id="tp-sh">공유</button>`:""}<button type="button" id="tp-ok" class="pri">계속 찍기</button></div>`;
-  el.hidden=false;$("tp-ok").onclick=()=>{el.hidden=true;};
+  el.hidden=false;$("tp-ok").onclick=dismissShot;
   window.EtaversePhoto?.mount(el,cv,"snu",place);
   const sh=$("tp-sh");if(sh)sh.onclick=async()=>{try{const blob=await (await fetch(url)).blob();const file=new File([blob],"gwanak.jpg",{type:"image/jpeg"});if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],title:"관악 여행",text:place});else await navigator.share({title:"관악 여행",text:place});}catch(e){}};}
 function addAlbum(url,cap){if(!url)return;// 저장 공간을 아끼려고 사진첩에는 작게 줄여 담는다
   const img=new Image();img.onload=()=>{const c=document.createElement("canvas");c.width=360;c.height=Math.round(360*img.height/img.width);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-    S.album.unshift({url:jpg(c,0.7),cap,date:today(),gt:G.dateOf(G.dayIdx())+" "+F(G.t)});S.album=S.album.slice(0,12);save();if(ppOpen)render();};img.src=url;}
+    S.album.unshift({url:finishShot(c,0.7),cap,date:today(),gt:G.dateOf(G.dayIdx())+" "+F(G.t)});S.album=S.album.slice(0,12);save();if(ppOpen)render();};img.src=url;}
 
 /* ───────── 관악 게서 (위치 맞히기) ───────── */
 const GEO={on:false,rounds:[],i:0,score:0,daily:false,guess:null,view:{cx:300,cz:420,s:0.42},yawOff:0,turns:0};
@@ -917,9 +920,9 @@ let ppOpen=false,tab="today",detail=null;
 function open(t,id){if(PH.on)photo(false);ppOpen=true;if(t)tab=t;detail=id||null;let el=$("tour-pp");if(!el){el=document.createElement("div");el.id="tour-pp";el.setAttribute("role","dialog");el.setAttribute("aria-label","관악 여행 수첩");document.body.appendChild(el);
   el.addEventListener("click",e=>{if(e.target===el)close();});}
   el.hidden=false;render();snd("open");}
-function close(){ppOpen=false;const el=$("tour-pp");if(el)el.hidden=true;}
+function close(){ppOpen=false;const el=$("tour-pp");if(el){el.hidden=true;el.replaceChildren();}}
 const TABS=[["today","오늘"],["stamps","도감"],["routes","코스"],["geo","게서"],["photo","사진"],["seg","기록"],["ach","업적"],["set","계절"]];
-function render(){const el=$("tour-pp");if(!el)return;const n=Object.keys(S.stamps).length,sk=streakNow();
+function render(){const el=$("tour-pp");if(!ppOpen||!el)return;const n=Object.keys(S.stamps).length,sk=streakNow();
   let body="";
   if(tab==="today")body=tabToday();else if(tab==="stamps")body=detail?tabDetail(detail):tabStamps();else if(tab==="routes")body=tabRoutes();else if(tab==="geo")body=tabGeo();else if(tab==="photo")body=tabPhoto();else if(tab==="seg")body=tabSeg();else if(tab==="ach")body=tabAch();else body=tabSet();
   el.innerHTML=`<div class="pp-box panel"><div class="pp-head"><b>🧭 관악 여행 수첩</b><span class="pp-lv" title="여행자 등급">${(()=>{const v=lvBar();return `Lv${v.lv} ${E(v.name)}<i style="--w:${v.pct}%"></i>`;})()}</span><span class="pp-chips"><span title="모은 명소">📮 ${n}/${LM.length}</span><span title="연속 여행일">🔥 ${sk}일</span></span><button type="button" class="pp-x" aria-label="닫기">✕</button></div>
