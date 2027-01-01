@@ -236,7 +236,18 @@ const short=s=>s.length>22?s.slice(0,21)+"…":s;
 function rumorPct(r){const fam=RUM.filter(x=>x.id===r.id||x.parent===r.id).map(x=>x.id);let c=0;for(const m of minds.values())if(fam.some(id=>m.heard.has(id)))c++;return Math.round(100*c/Math.max(1,G.npcs.length));}
 
 /* ── 관악당 베스트(npc-board.js) ── */
-const seenPost=new Map();
+const seenPost=new Map(),retiredPosts=new WeakSet();
+function retirePost(p){
+  if(!seenPost.has(p))return;
+  retiredPosts.add(p);
+  // The two most recent retired entries can still appear in hotPosts.
+  // Start in Map order so tied timestamps keep the same first-seen order.
+  const past=Array.from(seenPost.keys()).filter(x=>retiredPosts.has(x));
+  if(past.length>2){
+    past.sort((a,b)=>seenPost.get(b)-seenPost.get(a));
+    seenPost.delete(past.pop());
+  }
+}
 function ctxTags(n){const t=new Set(),h=G.hourOf(),e=eventToday();if(e)t.add(e.id==="exam2"?"exam":e.id);if(rainNow())t.add("rain");
   if(h<10)t.add("morning");else if(h>=11.5&&h<14)t.add("lunch");else if(h>=20)t.add("night");if(W.smashToday>0)t.add("smash");
   if(n){const a={fresh:"fresh",senior:"senior",grad:"grad",prof:"prof",club:"club",staff:"food",tour:"hill",hiker:"hill"}[n.arch];if(a)t.add(a);if(n.loc===G.LIB)t.add("lib");}
@@ -348,7 +359,7 @@ function aboutPlayerByName(n,m,text){const L=others();const p=L.find(p=>p.name.l
 const LIVE=[];let evMode=false,netHooked=null,lastBoss=null,lastMeet=null,rankPostDay=-1,offPostDay=-1;const seenJoin=new Set();
 function fillT(s,v){return String(s).replace(/\{(\w+)\}/g,(_,k)=>v[k]!=null&&v[k]!==""?String(v[k]):"누군가");}
 function livePost(kind,v){const T0=(window.MIND_BOARD_LIVE||{})[kind];if(!T0||!T0.length||!G)return null;const tp=T0[hashId(kind+JSON.stringify(v)+G.dayIdx())%T0.length];
-  const p={t:fillT(tp.t,v),c:tp.c.map(c=>fillT(c,v)),tags:["mp",kind],live:true,at:G.t};LIVE.push(p);if(LIVE.length>24)LIVE.shift();
+  const p={t:fillT(tp.t,v),c:tp.c.map(c=>fillT(c,v)),tags:["mp",kind],live:true,at:G.t};LIVE.push(p);if(LIVE.length>24)retirePost(LIVE.shift());
   G.post(`관악당 실시간 ♥${likes(p)}`,`${p.t}  └ ${p.c[0]}`);try{G.markSide();}catch(e){}return p;}
 function onNetChat(msg){if(!msg||!msg.sys||!G)return;if(msg.at&&Date.now()-msg.at>120000)return;   // 접속 때 받은 지난 기록은 글로 만들지 않는다
   const t=String(msg.m||"");let r;

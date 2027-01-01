@@ -19,7 +19,7 @@ const npcs = Array.from({length: 24}, (_, id) => ({id, arch: "fresh", name: "tes
 const g = {npcs, P: {quests: []}, t: 0, dayIdx: () => day, wday: () => 1, hourOf: () => 11,
   post: noop, markSide: noop};
 // Expose private helpers in the test context, leaving the production API untouched.
-vm.runInNewContext(source.replace("window.Mind={", "window.Mind={rumorLine,"), env);
+vm.runInNewContext(source.replace("window.Mind={", "window.Mind={rumorLine,hotPosts,seenPost,"), env);
 env.RPG.init(g);
 const M = env.Mind;
 assert.equal(M.minds.size, npcs.length);
@@ -58,3 +58,19 @@ assert.equal(saved.minds[0].mem[0].text, "keep");
 day += 2;
 assert.equal(M.liveRumors().length, 0);
 console.log("Current rumors, expiry, relationships and memories OK");
+
+// Generate board activity through the public boss event handler, not a live server.
+env.MIND_BOARD_LIVE = {bossDown: [{t: "{boss}", c: ["{n}"]}]};
+const history = new Map();
+for (let i = 0; i < 512; i++) {
+  g.t = Math.floor(i / 3);
+  event(i);
+  assert(M.seenPost.size <= 26);
+  const p = i % 41 < 10 ? M.pickPost(null) : null; // gaps longer than the 24-post feed
+  if (p) history.set(p, g.t);
+  const top = Array.from(history).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([p]) => p.t);
+  assert.equal(M.hotPosts().join(), top.join());
+}
+console.log("Live posts", M.LIVE.length, "seen", M.seenPost.size, "selected", history.size);
+assert.equal(M.LIVE.length, 24);
+assert(M.seenPost.size <= 26);
