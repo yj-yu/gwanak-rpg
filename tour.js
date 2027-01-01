@@ -661,7 +661,7 @@ function geo(daily){if(GEO.on)return;close();if(PH.on)photo(false);const plan=ge
 function dropGeoMap(){
   GEO.draw=GEO.pick=null;
   const cv=$("tg-map");if(!cv)return;
-  cv.onpointerdown=cv.onpointermove=cv.onpointerup=cv.onwheel=null;
+  cv.onpointerdown=cv.onpointermove=cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=cv.onwheel=null;
   cv.width=cv.height=0;
 }
 function geoClose(){GEO.on=false;dropGeoMap();const el=$("tour-geo");if(el){el.hidden=true;el.replaceChildren();}document.body.classList.remove("tour-geo-on");}
@@ -695,6 +695,7 @@ function mapSetup(R){const cv=$("tg-map"),g=cv.getContext("2d");const fit=()=>{c
   cv.onpointermove=e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);const k=cv.width/cv.getBoundingClientRect().width;
     if(pinch&&pts.size===2){const a=[...pts.values()];GEO.view.s=Math.max(0.15,Math.min(4,pinch.s*Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])/pinch.d));moved=99;GEO.draw(GEO.revealed);return;}
     if(!drag)return;const dx=(e.clientX-drag.x)*k,dy=(e.clientY-drag.y)*k;moved=Math.max(moved,Math.hypot(dx,dy));if(moved>6){GEO.view.cx=drag.cx-dx/GEO.view.s;GEO.view.cz=drag.cz-dy/GEO.view.s;GEO.draw(GEO.revealed);}};
+  cv.onpointercancel=cv.onlostpointercapture=e=>{if(pts.delete(e.pointerId))drag=pinch=null;};
   cv.onpointerup=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(drag&&moved<=6&&!GEO.revealed){const r=cv.getBoundingClientRect(),k=cv.width/r.width;GEO.guess=toW((e.clientX-r.left)*k,(e.clientY-r.top)*k);$("tg-go").disabled=false;GEO.draw(false);snd("click");}drag=null;};
   cv.onwheel=e=>{e.preventDefault();GEO.view.s=Math.max(0.15,Math.min(4,GEO.view.s*(e.deltaY<0?1.2:1/1.2)));GEO.draw(GEO.revealed);};
   $("tg-zi").onclick=()=>{GEO.view.s=Math.min(4,GEO.view.s*1.3);GEO.draw(GEO.revealed);};$("tg-zo").onclick=()=>{GEO.view.s=Math.max(0.15,GEO.view.s/1.3);GEO.draw(GEO.revealed);};
