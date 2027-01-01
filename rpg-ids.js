@@ -274,7 +274,18 @@ JOB.resident={
  goal(k){const s=js();return {walks:s.walks||0,routine:s.streak||0,greet:s.greet||0,calm:s.calm||0}[k];},
  intro(){return `<p>오늘의 산책 친구는 <b>${E(js().dog)}</b>. 코스: ${WALK.map(k=>E(PN[k])).join(" → ")}.</p><p class="note">들개를 만나면 뛰지 않습니다. 눈을 피하고 천천히 옆길로.</p>`;}};
 function resSync(){const s=js();if(s.on&&WALK[s.idx])setJobQuest(`🐕 산책 ${s.idx+1}/${WALK.length}: ${PN[WALK[s.idx]]}`,PT[WALK[s.idx]](),PN[WALK[s.idx]]);else setJobQuest("",null);}
-function dogOn(on){const P=G.P;if(dogSprite){P.obj.remove(dogSprite);dogSprite=null;}if(!on)return;try{dogSprite=G.makeLabel("🐕");dogSprite.scale.multiplyScalar(0.55);dogSprite.position.set(1.3,0.9,0.4);P.obj.add(dogSprite);}catch(_){}}
+function dogOn(on){
+  const P=G.P;
+  if(dogSprite){
+    if(on&&dogSprite.parent===P.obj)return;
+    dogSprite.removeFromParent();
+    dogSprite.material.map?.dispose();
+    dogSprite.material.dispose();
+    dogSprite=null;
+  }
+  if(!on)return;
+  try{dogSprite=G.makeLabel("🐕");dogSprite.scale.multiplyScalar(0.55);dogSprite.position.set(1.3,0.9,0.4);P.obj.add(dogSprite);}catch(_){}
+}
 
 /* ───────── 풍수사 (히든) ───────── */
 const VEIN=[["gate","정문","열쇠 모양의 쇠붙이가 산을 향해 서 있다. 차갑고 단단한 기운.","금(金)"],["jaha","자하연","관악산에서 내려온 물이 고여 노을빛을 받는다. 불을 식히는 기운.","수(水)"],
