@@ -3,8 +3,8 @@
    1) 60동 진입로(1213022602, 1213022597, 2026-08): 아스팔트가 아니라 회색 블록 포장. 5.8m 마다 밝은 띠가 가로지르고
       양 끝과 가운데 노란 선. 광장 쪽 보도는 반대로 밝은 블록에 짙은 띠. 주차 차단기 둘, 지붕 있는 게시판 줄, 보라색과 흰 세로 깃발,
       지지대를 댄 어린 가로수 줄(나무는 dressing/src/z07.json, 지지대는 여기).
-   2) 잔디광장 아래 셔틀 도로 쪽 회랑(1213022597, 1213022618, 1213022627): 흰 처마판과 난간, 검은 기울인 기둥, 뒤쪽 짙은 유리,
-      회색 보도. 계단 둘 자리는 비운다. 광장 땅은 RoadSmoothPads 로 회랑 지붕 높이에 맞춘다.
+   2) 잔디광장 아래 셔틀 도로 쪽 회랑(1213022621, 622, 624): 흰 처마판과 난간, 검은 V 기둥, 가운데는 뒤가 트여 넓은 돌계단 둘과
+      비탈 화단, 양쪽 안쪽에 짙은 유리와 돌벽, 짙은 네모가 섞인 밝은 보도, 문틀 모양 정류장. 광장 땅은 RoadSmoothPads 로 맞춘다.
    3) 관정관 주차 칸 포장과 화단 둘레 바위(1212805280, 1212805286, 2026-07). 비탈과 유리 난간은 central-library.js.
    4) 102동 현관 포치(1213022611), 73동 공사장 앞 흰 옹벽과 긴 정류장 지붕(1213022627).
    5) 규장각 동쪽 길가의 갈색 블록 보도와 검은 난간(1213022657).
@@ -159,52 +159,56 @@ function driveProps(R,scene,material){
 const YOUNG={n:13,s0:10,gap:3.5,w:-11.6};
 API.young=()=>Array.from({length:YOUNG.n},(_,i)=>ROW.at(YOUNG.s0+i*YOUNG.gap,YOUNG.w).slice(0,2).map(v=>+v.toFixed(1)));
 
-/* ── 2) 잔디광장 아래 회랑. s 는 셔틀 도로를 따라 남서에서 북동, d 는 도로 가운데에서 광장 쪽 ── */
-const PAD=window.CommonsPad,ARC=PAD&&{...PAD,front:7.2,glass:11.2,back:17};
+/* ── 2) 잔디광장 아래 회랑(1213022621, 622, 624). s 는 셔틀 도로를 따라 남서에서 북동, d 는 도로 가운데에서 광장 쪽.
+   가운데 s 31~69 는 지붕판이 다리처럼 좁고 뒤가 트여 돌계단 둘과 비탈 화단이 보인다. 양쪽은 안쪽 깊이에 유리와 짙은 벽이 있다 ── */
+const PAD=window.CommonsPad,ARC=PAD&&{...PAD,front:7.2,glass:15.2,back:20.4,bridge:11.4,curb:5};
 API.arcade=ARC;
+const between=(s,[a,b])=>s>a&&s<b;
 function arcade(R,scene,material,glass,mat){
   if(!ARC)return;const y=R.groundHeight;
   const A=Solids(),B=Solids(),deck=ARC.deck,P=(s,d,h)=>{const [x,z]=ARC.at(s,d);return [x,h,z];};
-  const WHITE="#e6e5df",STEEL="#17191b",STONE="#77797a",e=ARC.e;
-  const inStair=s=>ARC.stairs.some(([a,b])=>s>a&&s<b);
-  const step=3.5;
-  for(let s=ARC.s0;s<ARC.s1-.01;s+=step){
-    const t=Math.min(ARC.s1,s+step),ya=deck(s),yb=deck(t);
-    // 처마판 1.3m 와 바로 뒤 지붕판
-    A.beam(P(s,ARC.front,ya-1.3),P(t,ARC.front,yb-1.3),1.42,.16,WHITE);
-    const mid=(s+t)/2,open=inStair(mid),d1=open?ARC.front+2.6:ARC.back;
-    const q=(a,d,h)=>P(a,d,h);
-    A.face([q(s,ARC.front,ya),q(t,ARC.front,yb),q(t,d1,yb),q(s,d1,ya)],UP,lin("#b9b7b0"));
-    B.face([q(s,ARC.front,ya-1.1),q(t,ARC.front,yb-1.1),q(t,d1,yb-1.1),q(s,d1,ya-1.1)],[0,-1,0],lin("#2b2d2f"));
-    if(open)A.beam(P(s,d1,ya-1.1),P(t,d1,yb-1.1),1.1,.14,WHITE);
-    // 난간: 가는 세로 살
-    A.beam(P(s,ARC.front+.12,ya+1.18),P(t,ARC.front+.12,yb+1.18),.05,.06,STEEL);
-    A.beam(P(s,ARC.front+.12,ya+.2),P(t,ARC.front+.12,yb+.2),.035,.04,STEEL);
-    const bars=LOW?7:16;for(let k=0;k<bars;k++){const a=s+(t-s)*k/bars,p=P(a,ARC.front+.12,deck(a)+.12);A.box(p[0],p[1],p[2],k?.02:.05,1.08,k?.02:.05,e,STEEL);}
-    if(!open){// 안쪽 유리와 짙은 돌벽
-      const g=Math.min(y(...ARC.at(s,ARC.front+1)),y(...ARC.at(t,ARC.front+1)),y(...ARC.at(mid,ARC.front+3)))-.4,k=Math.floor((s-ARC.s0)/step);
-      const solid=k%6===5;
-      B.face([q(s,ARC.glass,g),q(t,ARC.glass,g),q(t,ARC.glass,yb-1.1),q(s,ARC.glass,ya-1.1)],[-ARC.n[0],0,-ARC.n[1]],lin(solid?STONE:k%3===1?"#4a4438":"#20272b"));
-      if(!solid)for(const a of [s,mid]){const p=P(a,ARC.glass-.08,g);A.box(p[0],g,p[2],.07,deck(a)-1.1-g,.1,e,"#111315");}
+  const WHITE="#e9e8e3",STEEL="#1b1d1f",STONE="#54575a",BLOCK="#a3a4a2",e=ARC.e,FACE=1.18,NE=87.5,WALL=11.6;
+  const isOpen=s=>between(s,ARC.open);
+  const cuts=[ARC.s0];for(const s of [...Array(27)].map((_,i)=>ARC.s0+3.5*(i+1)).concat(ARC.open,NE))if(s<ARC.s1-.8)cuts.push(s);cuts.push(ARC.s1);cuts.sort((p,q)=>p-q);
+  for(let i=1;i<cuts.length;i++){
+    const s=cuts[i-1],t=cuts[i];if(t-s<.3)continue;const ya=deck(s),yb=deck(t),mid=(s+t)/2,open=isOpen(mid),d1=open?ARC.bridge:ARC.back;
+    // 앞뒤 처마판 1.2m 와 지붕판, 밑면은 짙은 살
+    A.beam(P(s,ARC.front,ya-FACE+.02),P(t,ARC.front,yb-FACE+.02),FACE,.16,WHITE);
+    A.face([P(s,ARC.front,ya),P(t,ARC.front,yb),P(t,d1,yb),P(s,d1,ya)],UP,lin("#b9b7b0"));
+    B.face([P(s,ARC.front,ya-FACE+.12),P(t,ARC.front,yb-FACE+.12),P(t,d1,yb-FACE+.12),P(s,d1,ya-FACE+.12)],[0,-1,0],lin("#232527"));
+    if(open){A.beam(P(s,d1,ya-.62),P(t,d1,yb-.62),.62,.14,WHITE);
+      if(!LOW)for(let a=s+.35;a<t;a+=.7)A.beam(P(a,ARC.front+.1,deck(a)-FACE+.02),P(a,d1-.1,deck(a)-FACE+.02),.14,.06,"#3a3d40");}
+    A.beam(P(s,ARC.front,ya+.01),P(t,ARC.front,yb+.01),.1,.2,"#2b2d2f");
+    // 난간: 검은 세로 살. 트인 곳은 뒤쪽에도 선다
+    for(const d of open?[ARC.front+.12,d1-.12]:[ARC.front+.12]){
+      if(open&&d>8&&ARC.stairs.some(q=>between(mid,q)))continue;
+      A.beam(P(s,d,ya+1.18),P(t,d,yb+1.18),.05,.06,STEEL);A.beam(P(s,d,ya+.2),P(t,d,yb+.2),.035,.04,STEEL);
+      const bars=Math.round((t-s)*(LOW?2:4.6));for(let k=0;k<bars;k++){const a=s+(t-s)*k/bars,p=P(a,d,deck(a)+.1);A.box(p[0],p[1],p[2],k?.02:.05,1.1,k?.02:.05,e,STEEL);}
+    }
+    if(!open){// 안쪽: 남서쪽은 가게 유리, 북동쪽은 짙은 돌벽
+      const g=Math.min(y(...ARC.at(s,8)),y(...ARC.at(t,8)))-.5,shop=mid<30,k=Math.round(s),D=mid>NE?WALL:ARC.glass;
+      (mid>NE?A:B).face([P(s,D,g),P(t,D,g),P(t,D,yb-FACE+.1),P(s,D,ya-FACE+.1)],[-ARC.n[0],0,-ARC.n[1]],lin(mid>NE?BLOCK:shop?(k%2?"#2a2f31":"#3a342b"):between(mid,[73,77.5])?"#17191b":STONE));
+      if(shop)for(const a of [s,mid]){const p=P(a,ARC.glass-.08,g);A.box(p[0],g,p[2],.07,deck(a)-FACE-g,.1,e,"#111315");}
+      if(shop&&k%2){const p=P(mid,ARC.glass-.1,g);A.box(p[0],y(...ARC.at(mid,8))+2.05,p[2],2.6,.42,.06,e,"#d9c9a0");}
     }
   }
-  // 기울인 검은 기둥. 두 개가 V 를 이룬다
-  for(let s=ARC.s0+4;s<ARC.s1;s+=8.6){
-    if(ARC.stairs.some(([a,b])=>s>a-1&&s<b+1))continue;
-    for(const k of [-1,1]){const [x,z]=ARC.at(s+k*.35,ARC.front+1.5),g=y(x,z)-.2;A.prism([x,g,z],P(s+k*1.05,ARC.front+1,deck(s)-1.1),.3,.42,e,STEEL);}
+  // 검은 기둥 여섯 자리. 하나는 곧고 하나는 밖으로 기울어 V 를 이룬다. 계단 앞은 곧은 것 하나
+  for(const [s,lean] of [[23.4,1],[38.3,0],[53.8,1],[69.4,-1],[84.8,1],[101.1,1]]){
+    const put=(k,m,w)=>{const [x,z]=ARC.at(s+k,ARC.front+3.1),g=y(x,z)-.2;A.prism([x,g,z],P(s+m,ARC.front+2.9,deck(s)-FACE+.15),w,.5,e,STEEL);};
+    if(lean){put(.34*lean,.42*lean,.42);put(-.34*lean,-1.25*lean,.42);}else put(0,0,.5);
   }
-  // 두 끝과 계단 옆 흰 벽
-  const cheek=(s,d0,d1)=>{const n=[ARC.n[0],ARC.n[1]],p=ARC.at(s,(d0+d1)/2),g=Math.min(y(...ARC.at(s,d0)),y(...ARC.at(s,d1)))-.4;A.box(p[0],g,p[1],d1-d0,deck(s)-g,.3,n,WHITE);};
-  // 남서쪽 끝은 광장 포장 쪽으로도 열려 있다: 앞 모서리 흰 벽기둥, 처마판, 안으로 들인 유리
+  // 끝벽, 트인 곳 양옆과 계단 옆의 벽
+  const cheek=(s,d0,d1,k=WHITE)=>{const p=ARC.at(s,(d0+d1)/2),g=Math.min(y(...ARC.at(s,d0)),y(...ARC.at(s,d1)))-.4;A.box(p[0],g,p[1],d1-d0,deck(s)-g,.3,ARC.n,k);};
   {
-    const s=ARC.s0,end=ARC.back+4,k=ARC.at(s+.2,ARC.front+1.2),g=y(...k)-.4;
-    A.box(k[0],g,k[1],2.4,deck(s)-g,.4,ARC.n,WHITE);
-    A.beam(P(s,ARC.front,deck(s)-1.3),P(s,end,deck(s)-1.3),1.42,.16,WHITE);
+    // 남서쪽 끝은 광장 포장 쪽으로도 열려 있다: 앞 모서리 흰 벽기둥, 처마판, 안으로 들인 유리
+    const s=ARC.s0,end=ARC.back+2,k=ARC.at(s+.9,ARC.front+2.6),g=y(...k)-.4;
+    A.box(k[0],g,k[1],5,deck(s)-g,1.6,ARC.n,WHITE);
+    A.beam(P(s,ARC.front,deck(s)-FACE),P(s,end,deck(s)-FACE),FACE+.1,.16,WHITE);
     A.beam(P(s+.1,ARC.front,deck(s)+1.18),P(s+.1,end,deck(s)+1.18),.05,.06,STEEL);
-    for(let d=ARC.front+.3;d<end;d+=LOW?.5:.22){const p=P(s+.1,d,deck(s)+.12);A.box(p[0],p[1],p[2],.02,1.08,.02,e,STEEL);}
+    for(let d=ARC.front+.3;d<end;d+=LOW?.5:.22){const p=P(s+.1,d,deck(s)+.1);A.box(p[0],p[1],p[2],.02,1.1,.02,e,STEEL);}
     const q=(d,h)=>P(s+3.4,d,h),lo=Math.min(y(...ARC.at(s,ARC.glass)),y(...ARC.at(s,end)))-.5;
-    B.face([q(ARC.glass,lo),q(end,lo),q(end,deck(s)-1.1),q(ARC.glass,deck(s)-1.1)],[-e[0],0,-e[1]],lin("#20272b"));
-    // 지붕판을 돋운 땅(s 16)까지 잇고, 광장 쪽 옆면은 흰 벽으로 막는다
+    B.face([q(ARC.glass,lo),q(end,lo),q(end,deck(s)-FACE+.1),q(ARC.glass,deck(s)-FACE+.1)],[-e[0],0,-e[1]],lin("#20272b"));
+    // 지붕판을 돋운 땅(s 13)까지 잇고, 광장 쪽 옆면은 흰 벽으로 막는다
     const far=s+7.8;
     A.face([P(s,ARC.back,deck(s)),P(far,ARC.back,deck(far)),P(far,end,deck(far)),P(s,end,deck(s))],UP,lin("#b9b7b0"));
     B.face([P(s,ARC.back,deck(s)-1.1),P(far,ARC.back,deck(far)-1.1),P(far,end,deck(far)-1.1),P(s,end,deck(s)-1.1)],[0,-1,0],lin("#2b2d2f"));
@@ -213,21 +217,55 @@ function arcade(R,scene,material,glass,mat){
     A.beam(P(s,end,deck(s)+1.18),P(far,end,deck(far)+1.18),.05,.06,STEEL);
     for(let a=s+.3;a<far;a+=LOW?.5:.22){const p=P(a,end,deck(a)-.02);A.box(p[0],p[1],p[2],.02,1.22,.02,e,STEEL);}
   }
-  cheek(ARC.s1-.15,ARC.glass-1,ARC.back+4);
-  for(const [a,b] of ARC.stairs){cheek(a,ARC.front+2.6,ARC.back+4);cheek(b,ARC.front+2.6,ARC.back+4);}
-  // 회랑 보도: 밝은 블록에 짙은 띠, 도로에서 1.5m 안쪽에 노란 유도선
+  {// 북동쪽 끝: 앞은 기둥만 있고 트였고, 안쪽 돌벽이 앞으로 나와 밝은 회색 블록 벽이 된다(1213022624, 627)
+    const s=ARC.s1,p=ARC.at(NE,(WALL+ARC.glass)/2),g=y(...p)-.6;
+    A.box(p[0],g,p[1],ARC.glass-WALL+.3,deck(NE)-FACE+.1-g,.3,ARC.n,BLOCK);cheek(s-.15,WALL,ARC.back+2,BLOCK);
+    A.beam(P(s,ARC.front,deck(s)-FACE),P(s,ARC.back+2,deck(s)-FACE),FACE+.02,.16,WHITE);
+    A.beam(P(s-.1,ARC.front,deck(s)+1.18),P(s-.1,ARC.back,deck(s)+1.18),.05,.06,STEEL);
+    for(let d=ARC.front+.3;d<ARC.back;d+=LOW?.5:.22){const q=P(s-.1,d,deck(s)+.1);A.box(q[0],q[1],q[2],.02,1.1,.02,e,STEEL);}
+  }
+  cheek(ARC.open[0]-.1,ARC.foot-.4,ARC.back+1,"#d4d2cb");cheek(ARC.open[1]+.1,ARC.foot-.4,ARC.back+1,"#d4d2cb");
+  // 넓은 화강석 계단: 단마다 밝은 디딤판과 조금 어두운 챌면, 디딤판 코에 짙은 줄. 양옆 옆막이와 쇠 손잡이
+  const TREAD=(ARC.top-ARC.foot)/ARC.steps,tread=lin("#cbc8c0"),riser=lin("#aeaba3"),nose=lin("#8d8a83");
+  for(const [a,b] of ARC.stairs){
+    const m=(a+b)/2,h=k=>k?ARC.flight(m,k):Math.min(y(...ARC.at(a,ARC.foot)),y(...ARC.at(b,ARC.foot)))-.1;
+    for(let k=1;k<=ARC.steps;k++){
+      const d=ARC.foot+(k-1)*TREAD,t=h(k),u=h(k-1),D=d+TREAD+(k===ARC.steps?.9:0);
+      A.face([P(a,d,u),P(b,d,u),P(b,d,t),P(a,d,t)],[-ARC.n[0],0,-ARC.n[1]],riser);
+      A.face([P(a,d,t),P(b,d,t),P(b,d+.05,t),P(a,d+.05,t)],UP,nose);A.face([P(a,d+.05,t),P(b,d+.05,t),P(b,D,t),P(a,D,t)],UP,tread);
+    }
+    for(const s of [a-.14,b+.14])A.beam(P(s,ARC.foot-.1,h(1)-.55),P(s,ARC.top+.5,h(ARC.steps)-.45),.72,.28,"#bdbab1");
+    const lines=b-a>7?[a+.1,(a+b)/2+.4,b-.1]:[a+.1,b-2.1,b-.1];
+    for(const s of lines){
+      A.beam(P(s,ARC.foot-.2,h(1)+.82),P(s,ARC.top+.3,h(ARC.steps)+.92),.045,.045,"#3c4043");A.beam(P(s,ARC.foot-.2,h(1)+.42),P(s,ARC.top+.3,h(ARC.steps)+.52),.035,.035,"#3c4043");
+      for(let d=ARC.foot;d<=ARC.top+.2;d+=1.6){const f=(d-ARC.foot)/(ARC.top-ARC.foot),v=h(1)+(h(ARC.steps)-h(1))*f,p=P(s,d,v);A.box(p[0],p[1]-.05,p[2],.045,.95,.045,e,"#3c4043");}
+    }
+  }
+  // 비탈 화단: 앞의 낮은 갈색 돌턱과 가운데 밝은 경계돌
+  for(const [d,h,w,k] of [[ARC.foot,.46,.34,"#8b8178"],[ARC.foot+3.9,.26,.22,"#bab7ae"]])for(let s=40.3;s<62.3;s+=2.2){const t=Math.min(62.4,s+2.2),g=q=>d>13?y(...ARC.at(q,d))-.06:ARC.road(q)+.1;A.beam(P(s,d,g(s)),P(t,d,g(t)),h,w,k);}
+  frameStop(A,R,ARC.at(46.4,6.6),e);
+  // 회랑 보도: 밝은 블록에 짙은 네모가 드문드문, 5.8m 마다 짙은 띠, 턱에서 1.5m 안쪽에 노란 유도선
   R.addRoadDetailMesh("commons-walk",b=>{
-    const walk=R.surfaceH||y,lawn=window.Landmarks?.plazaFloor,v=(s,d,k,up)=>{const [x,z]=ARC.at(s,d);return b.v(x,Math.max(y(x,z)+.14,walk(x,z)+.03,(lawn?.(x,z)??-1e9)+.03)+up,z,0,1,0,d*UV,s*UV,...k);};
+    const walk=R.surfaceH||y,v=(s,d,k,up)=>{const [x,z]=ARC.at(s,d);return b.v(x,Math.max(y(x,z)+.14,walk(x,z)+.03)+up,z,0,1,0,d*UV,s*UV,...k);};
     const sheet=(s0,s1,d0,d1,k,up=0)=>b.quad(v(s0,d0,k,up),v(s1,d0,k,up),v(s1,d1,k,up),v(s0,d1,k,up),UP);
     for(let s=ARC.s0-1.2,i=0;s<ARC.s1;s+=1.45,i++){
-      const t=Math.min(ARC.s1,s+1.45),k=i%4===0?DARK:WALK,in0=inStair((s+t)/2);
-      for(const [a,c] of in0?[[3.95,5.35],[5.35,6.9]]:[[3.95,5.35],[5.35,7.2],[7.2,9.2],[9.2,ARC.glass]])sheet(s,t,a,c,k);
-      sheet(s,t,5.2,5.5,YEL,.012);
+      const t=Math.min(ARC.s1,s+1.45),dark=i%4===0,k=dark?DARK:WALK,in0=isOpen((s+t)/2);
+      const rows=[[ARC.curb,6.6],[6.6,8.6],[8.6,10.4],[10.4,ARC.foot],...(in0||s>NE?[]:[[ARC.foot,13.7],[13.7,ARC.glass]])];
+      for(const [a,c] of rows)sheet(s,t,a,c,k);
+      if(!dark)for(let j=0;j<(in0||s>NE?6:8);j++){const q=s+.12+1.05*hash(i,j),d=ARC.curb+.35+j*1.18+.35*hash(j,i);if(Math.abs(d-6.55)>.4)sheet(q,q+.3,d,d+.2,DARK,.008);}
+      sheet(s,t,6.35,6.65,YEL,.012);
     }
-    for(let s=6.9,i=0;s<ARC.s0+3.3;s+=1.38,i++)for(let d=ARC.glass;d<ARC.back+3.9;d+=2.46)sheet(s,Math.min(ARC.s0+3.4,s+1.38),d,Math.min(ARC.back+4,d+2.46),i%4===1?DARK:WALK);
+    for(let s=6.9,i=0;s<ARC.s0+3.3;s+=1.38,i++)for(let d=ARC.glass;d<ARC.back+1.9;d+=2.4)sheet(s,Math.min(ARC.s0+3.4,s+1.38),d,Math.min(ARC.back+2,d+2.4),i%4===1?DARK:WALK);
   },mat);
+  frameStop(A,R,[-70.2,40],[.7986,.6018],3.4,"#6d6862");
   A.mesh("commons-arcade",material,scene,!LOW);B.mesh("commons-arcade-glass",glass,scene,false);
   API.stats.arcadeTris=A.count()+B.count();
+}
+/* 문틀 모양 셔틀 정류장: 두 기둥과 머리판뿐이고 벽과 의자가 없다(1213022622, 633). u 는 길 방향 단위 벡터 */
+function frameStop(A,R,[x,z],u,w=3.6,post="#33302d"){
+  const g=(R.surfaceH||R.groundHeight)(x,z);
+  for(const k of [-1,1]){const a=x+u[0]*k*(w/2-.12),b=z+u[1]*k*(w/2-.12);A.box(a,g-.1,b,.22,2.62,.3,u,post);A.box(a+u[0]*k*.12,g-.1,b+u[1]*k*.12,.03,2.62,.24,u,"#87522f");}
+  A.box(x,g+1.96,z,w-.4,.56,.26,u,"#26282a");A.box(x,g+2.46,z,w+.02,.08,.62,u,"#1d1f21");
 }
 
 /* ── 3) 관정관 주차 칸 블록 포장과 화단 바위 ── */

@@ -48,6 +48,8 @@
   const medians=[median,areas.find(a=>a.dong==="903")];
   const contains=(x,z)=>areas.some(a=>inArea(a,x,z));
   const medianAt=(x,z)=>medians.some(a=>inArea(a,x,z));
-  const surveyedStop=([x,z])=>(x===504.4&&z===131.5)||(x===597.2&&z===-351.2);
+  // 로드뷰에 노란 지그재그가 없는 정류장(칸이나 흰 상자로 따로 그린다)
+  const surveyed=new Set(["504.4,131.5","597.2,-351.2","-136.9,68.8","-176.7,204.5","-186.7,187.4","-64,47.4","374.6,-225.2","334.9,-180.2","-174,-81.3"]);
+  const surveyedStop=([x,z])=>surveyed.has(x+","+z);
   window.EastRoadDetails={aprons:areas.filter(a=>!medians.includes(a)),median,medians,contains,medianAt,surveyedStop};
 })();

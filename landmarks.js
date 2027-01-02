@@ -17,22 +17,32 @@
 */
 (function(){
 "use strict";
-/* 잔디광장 서쪽 회랑(center-grounds.js 가 그림)의 자리와 높이. 카카오 로드뷰 2026-08(1213022597, 1213022618): 셔틀 도로보다
-   약 4.5m 높은 지붕판이 광장 바닥과 이어지고 그 아래가 뚫린 보행 회랑이다. 고도 자료는 이 단차를 뭉갠 비탈로 담고 있어
-   도로 고르기(RoadSmoothPads)로 회랑 뒤 땅을 지붕 높이까지 올리고 광장 안쪽 18m 에 걸쳐 원래 높이로 내린다.
-   s: 셔틀 도로를 따라 남서에서 북동(m), d: 도로 가운데에서 광장 쪽(m). 계단 두 곳(OSM steps)은 원래 비탈을 둔다. */
+/* 잔디광장 서쪽 회랑(center-grounds.js 가 그림)의 자리와 높이. 카카오 로드뷰 2026-08(1213022621, 622, 624): 셔틀 도로보다
+   약 4.1m 높은 다리 같은 지붕판이 광장 바닥과 이어지고 그 아래가 뚫린 보행 회랑이다. 가운데(s 31~68)는 지붕판이 좁고, 그 뒤가 트여
+   넓은 돌계단 둘과 그 사이 비탈 화단이 광장으로 오른다. 양쪽은 안쪽 깊이(d 15)에 벽과 유리가 있다.
+   s: 셔틀 도로를 따라 남서에서 북동(m), d: 도로 가운데에서 광장 쪽(m). 도로 고르기(RoadSmoothPads)로 뒤 땅을 지붕 높이에 맞춘다. */
 if(!/[?&]center=0/.test(location.search)){
   const o=[-109.7,159.6],e=[.7043,-.7099],n=[.7099,.7043],at=(s,d)=>[o[0]+e[0]*s+n[0]*d,o[1]+e[1]*s+n[1]*d];
   const sd=(x,z)=>{const a=x-o[0],b=z-o[1];return [a*e[0]+b*e[1],a*n[0]+b*n[1]];};
-  const memo=new Map(),ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
-  const knot=k=>{// 도로 높이를 앞뒤 30m 평균한다. 4m 마디를 기억해 두고 사이는 곧게 잇는다
-    if(!memo.has(k)){const h=window.__g.hAt;let y=0;for(let d=-30;d<=30;d+=10)y+=h(...at(Math.max(0,Math.min(92,k*4+d)),0))/7;memo.set(k,y+4.5);}
-    return memo.get(k);};
-  const deck=s=>{const k=Math.floor(s/4),f=s/4-k;return knot(k)*(1-f)+knot(k+1)*f;};
-  window.CommonsPad={at,sd,deck,e,n,s0:9,s1:102,stairs:[[29,40],[57.5,69]],covers:(x,z)=>{const [s,d]=sd(x,z);return s>5&&s<105&&d>3.9&&d<17.5;}};
-  // 첫 구간은 남서쪽 열린 끝의 안쪽 유리(s 12.4)보다 뒤에서 시작한다. 앞에서 시작하면 돋운 비탈과 그 위 화강석 띠가 지붕 아래로 드러난다.
-  for(const [a,b] of [[18,26],[43,54.5],[72,97]])(window.RoadSmoothPads=window.RoadSmoothPads||[]).push({name:"commons-"+a,edge:.4,level:50,poly:[at(a,16),at(b,16),at(b,36),at(a,36)],
-    levelFn:(x,z,level)=>{const g=window.__g;if(!g?.hAt)return level;const [s,d]=sd(x,z),base=g.hAt(x,z);return base+Math.max(0,deck(s)-.12-base)*(1-ease((d-17)/19));}});
+  const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+  // 고르기를 마친 셔틀 도로의 높이(게임에서 잰 값). 땅을 고르기 전에 쓰여 높이 자료로는 구할 수 없다
+  const ROAD=[[0,40.45],[28,40.41],[50,40.35],[60,40.26],[68,40.06],[75,39.73],[85,39.26],[95,38.73],[106,38.15]];
+  const road=s=>{let k=1;while(k<ROAD.length-1&&ROAD[k][0]<s)k++;const [a,p]=ROAD[k-1],[b,q]=ROAD[k];return p+(q-p)*Math.max(0,Math.min(1,(s-a)/(b-a)));};
+  const deck=s=>road(s)+4.1,FOOT=12.2,TOP=20.2,N=25,stairs=[[31.4,39.9],[62.8,68]],open=[30.6,69];
+  const flight=(s,k)=>road(s)+.15+(deck(s)-.1-road(s)-.15)*k/N;// 계단 k 단의 윗면
+  const inStair=(s,pad=0)=>stairs.find(([a,b])=>s>a-pad&&s<b+pad);
+  // 계단 위에 선 사람의 발 높이
+  const step=(x,z)=>{const [s,d]=sd(x,z);if(d<FOOT||d>TOP||!inStair(s))return;const [a,b]=inStair(s);return flight((a+b)/2,Math.min(N,Math.floor((d-FOOT)/(TOP-FOOT)*N)+1));};
+  window.CommonsPad={at,sd,road,deck,flight,step,e,n,s0:9,s1:102,foot:FOOT,top:TOP,steps:N,stairs,open,covers:(x,z)=>{const [s,d]=sd(x,z);return s>5&&s<105&&d>3.9&&d<21;}};
+  const add=(a,b,d0,levelFn)=>(window.RoadSmoothPads=window.RoadSmoothPads||[]).push({name:"commons-"+a,edge:.4,level:44,poly:[at(a,d0),at(b,d0),at(b,38),at(a,38)],levelFn});
+  const lawn=(s,d,base,from)=>base+Math.max(0,deck(s)-.12-base)*(1-ease((d-from)/17));
+  const ground=(x,z)=>window.__g?.hAt?.(x,z);
+  // 벽 뒤 광장: 지붕판이 덮는 d 20 까지는 그대로 두고 그 뒤를 올린다(돋운 땅은 다각형 밖 2m 까지 번진다)
+  for(const [a,b] of [[13,28],[71.5,99]])add(a,b,19.2,(x,z,level)=>{const g=ground(x,z);if(g==null)return level;const [s,d]=sd(x,z);return lawn(s,d,g,20.4);});
+  // 트인 가운데: 계단 밑은 계단보다 조금 낮게, 그 사이는 화단 비탈로
+  add(open[0]+.6,open[1]-.6,13.2,(x,z,level)=>{const g=ground(x,z);if(g==null)return level;const [s,d]=sd(x,z),low=road(s)+.12;
+    if(d>TOP+.3)return lawn(s,d,g,TOP+.4);if(d<FOOT)return Math.min(g,low);
+    return Math.min(deck(s)-.12,inStair(s,.8)?low+Math.max(0,d-FOOT-.55)*(deck(s)-.45-low)/(TOP-FOOT):low+Math.max(0,d-FOOT-.7)*.62);});
 }
 const QS=new URLSearchParams(location.search);const OFF=QS.get("lm")==="0";
 
@@ -98,7 +108,7 @@ API.lawnStairWidth=(a,b)=>{
   const dx=mx-21.1,dz=mz-144.4,u=(-70*dx+67.5*dz)/97.24,v=(67.5*dx+70*dz)/97.24;
   if(Math.abs(v-23)>2)return null;
   if(Math.abs(u-71.35)<1.2)return 0;
-  return Math.abs(u-40.2)<1.2?2.8:null;
+  return Math.abs(u-40.2)<1.2?(window.CommonsPad?0:2.8):null;
 };
 
 // At 220 the west end of the mapped stair coincides with the paved parking
@@ -142,6 +152,7 @@ API.exteriorStairRuns=(points,buildingAt)=>{
 const stairCells=new Map(),profiledStarts=new WeakSet();
 API.hasStairProfile=p=>profiledStarts.has(p);
 API.stairFloor=(x,z)=>{
+  const commons=window.CommonsPad?.step(x,z);if(commons!=null)return commons;
   const nearby=stairCells.get(Math.floor(x/16)+","+Math.floor(z/16));if(!nearby)return;
   let floor;
   for(const f of nearby){
@@ -720,15 +731,16 @@ function guideBlocks(owner){
 let forecourt;
 const CJ=[[-99.0,160.7],[-29.1,93.2],[21.1,144.4],[-48.9,211.9],[-68.4,192.0]];
 {const st=L("chongjang",70);const ax=Math.atan2(93.2-160.7,-29.1+99.0),ca=Math.cos(ax),sa=Math.sin(ax);
-  const grass=overlay(st,CJ,"lawn",{lift:0.11,maxE:window.CommonsPad?1.8:3.5,uv:(x,z)=>[(x*ca+z*sa)/10,(-x*sa+z*ca)/10]});
+  const PAD=window.CommonsPad,back=PAD&&PAD.top+.2,EDGE=PAD?[PAD.at(7,back),PAD.at(103.6,back),...CJ.slice(2)]:CJ;
+  const grass=overlay(st,EDGE,"lawn",{lift:0.11,maxE:PAD?1.8:3.5,uv:(x,z)=>[(x*ca+z*sa)/10,(-x*sa+z*ca)/10]});
   // 회랑 뒤로 돋운 가장자리는 땅 칸이 볼록해 잔디 면을 뚫고 나온다. 그 구간만 조금 더 띄운다.
   if(window.CommonsPad){const p=grass.geometry.attributes.position;for(let i=0;i<p.count;i++){const [s,d]=CommonsPad.sd(p.getX(i),p.getZ(i));
-    p.setY(i,p.getY(i)+.2*clamp(Math.min(d-6,46-d)/8,0,1)*clamp((108-s)/6,0,1));}}
-  curb(st,CJ,0.17,0.26);
+    p.setY(i,p.getY(i)+.2*clamp(Math.min(d-14,46-d)/8,0,1)*clamp((108-s)/6,0,1));}}
+  curb(st,EDGE,0.17,0.26);
   // 둘레 산책로 띠(화강석) — 잔디 바로 바깥 1.6m
-  {const out=[];const cc=centroid(CJ);for(const p of CJ){const dx=p[0]-cc[0],dz=p[1]-cc[1],l=Math.hypot(dx,dz);out.push([p[0]+dx/l*2.3,p[1]+dz/l*2.3]);}
-    const band=[];for(let i=0;i<CJ.length;i++){const a=CJ[i],b=CJ[(i+1)%CJ.length],a2=out[i],b2=out[(i+1)%CJ.length];band.push([a,b,b2,a2]);}
-    for(const q of band)overlay(st,q,"granite",{lift:0.08,maxE:2.5,uv:(x,z)=>[x/6,z/6]});curb(st,out,0.12,0.2,C.graniteD);}
+  {const out=[];const cc=centroid(CJ);for(const p of EDGE){const dx=p[0]-cc[0],dz=p[1]-cc[1],l=Math.hypot(dx,dz);out.push([p[0]+dx/l*2.3,p[1]+dz/l*2.3]);}
+    const band=[];for(let i=PAD?1:0;i<EDGE.length;i++){const a=EDGE[i],b=EDGE[(i+1)%EDGE.length],a2=out[i],b2=out[(i+1)%EDGE.length];band.push([a,b,b2,a2]);}// 회랑 쪽은 지붕판이 띠를 대신한다
+    for(const q of band)overlay(st,q,"granite",{lift:0.08,maxE:2.5,uv:(x,z)=>[x/6,z/6]});if(PAD)curb(st,[...out.slice(1),out[0]],0.12,0.2,C.graniteD,false);else curb(st,out,0.12,0.2,C.graniteD);}
   // 2022 개장 전경과 2025.6.13 서울대 사진갤러리 3881. u=문화관에서 학생회관 쪽, v=잔디에서 행정관 쪽.
   const len=Math.hypot(70,67.5),right=[-70/len,67.5/len],front=[right[1],-right[0]];
   const angle=Math.atan2(front[0],front[1]);
@@ -753,8 +765,8 @@ const CJ=[[-99.0,160.7],[-29.1,93.2],[21.1,144.4],[-48.9,211.9],[-68.4,192.0]];
   const pavingPolys=[];
   const path=(p)=>pavingPolys.push(drape(p,{lift:0.115,maxE:2}));
   for(const [edge,inward] of [[0,1],[97,-1]]){
-    path(rect(edge-1.6,edge+1.6,-70,0));
-    for(const [v,length] of [[-66,10],[-62,6],[-58,13],[-53,9],[-48,7],[-14,7],[-9,10],[-5,6]]){
+    path(rect(edge-1.6,edge+1.6,PAD?-61.6:-70,0));
+    for(const [v,length] of [...(PAD?[]:[[-66,10],[-62,6]]),[-58,13],[-53,9],[-48,7],[-14,7],[-9,10],[-5,6]]){
       const end=edge+inward*length;
       path([at(edge,v),at(end,v),at(end+inward*0.7,v+0.55),at(edge,v+0.8)]);
     }

@@ -24,25 +24,32 @@ function* mediaLectureHall(F,Tm,P,base,S){
   }
   flat(Tm,main,hi,TR.RG);ring(Tm,main,.10,hi-.12,hi+.42,TR.LG,hi+.12);
   yield;
-  // The drum overhangs the east parking court by a full storey. Its lobby
-  // follows that court's grade, higher than the lowest corner of the long wing.
-  const court=gh(78,-159),under=court+6.6,fanTop=Math.max(under+6.3,base+4.38*fh);
-  const lower=fan.map(([x,z])=>[56+(x-56)*.64,-157+(z+157)*.66]);
-  count+=walls(F,lower,Math.min(base,court)-.12,0,1,under-Math.min(base,court)+.12,()=>TL.GTE);
+  // 둥근 짙은 회색 동(1213022712, 1213022735, 2026-08). 아래까지 같은 금속판이 내려오고, 앞마당 쪽 북동 모서리만
+  // 안으로 깊게 들어가 흰 원기둥 둘(밑동 청록)이 윗부분을 받친다. 안쪽 벽은 어두운 유리 현관이다.
+  const court=gh(78,-159),under=court+10.1,fanTop=Math.max(court+16.4,base+4.38*fh),low=Math.min(base,court)-.6;
+  const porch=[[76.7,-163],[67.2,-162.6],[68.7,-174.2]],lower=[...fan.slice(0,5),...porch,fan[7]];
+  for(let i=0;i<lower.length;i++){
+    const a=lower[i],c=lower[(i+1)%lower.length],n=outN(a,c,lower),s=streetFacade(F,Tm,a,c,n),w=s.w,door=i===6;
+    s.panel(0,w,low,under-low,0,door?GLASS_START+2:TL.DGRb,Math.max(1,Math.round(w/(door?1.9:3.8))));
+    if(door){for(let u=0;u<=w;u+=w/6)s.slab(u-.04,u+.04,0,.1,court,10,TR.LG);for(const y of [2.4,5,7.6])s.slab(0,w,0,.09,court+y,.07,TR.LG);}
+    else if(i>1&&i<4)for(const t of [.3,.7]){const u=w*t;s.panel(u-.6,u+.6,court+5.6,2,.04,GLASS_START+2);s.slab(u-.66,u+.66,0,.09,court+5.52,.08,TR.W);}
+    count++;
+  }
+  for(const [x,z] of [[74.5,-165.9],[72.8,-173.3]]){
+    const foot=gh(x,z)-.2,N=16;
+    for(const [y0,y1,r,tone] of [[foot,court+.95,.49,TR.TE],[court+.95,under,.47,TR.W]])for(let j=0;j<N;j++){
+      const v=(k,y)=>{const t=k/N*Math.PI*2;return [x+Math.cos(t)*r,y,z+Math.sin(t)*r,Math.cos(t),0,Math.sin(t),...trimUV(tone,.5,.5),.96];};
+      quad(Tm,v(j,y0),v(j+1,y0),v(j+1,y1),v(j,y1));
+    }
+  }
   for(let i=0;i<fan.length;i++){
     const a=fan[i],c=fan[(i+1)%fan.length],n=outN(a,c,fan),s=streetFacade(F,Tm,a,c,n);
     s.panel(0,s.w,under,fanTop-under,0,TL.DGRb,Math.max(1,Math.round(s.w/3.8)));
-    if(i>0&&i<6){
-      const u=s.w*.52;
-      s.panel(u-.55,u+.55,under+(fanTop-under)*.37,1.40,.035,GLASS_START+2);
-    }
-    if([1,3,5].includes(i)){
-      const q=s.at(s.w*.52,-.65),lo=gh(...q)-.22;
-      cylinder(F,Tm,q,.65,lo,under,TL.WHITE_END,TR.LG);
-    }
+    // 띄엄띄엄 난 흰 테두리 네모 창
+    if(i>0&&i<6)for(const t of s.w>9?[.28,.72]:[.5]){const u=s.w*t,y=under+(fanTop-under)*.34;s.panel(u-.55,u+.55,y,1.75,.04,GLASS_START+2);s.slab(u-.62,u+.62,0,.09,y-.09,.09,TR.W);}
     count++;
   }
-  flat(Tm,fan,under-.035,TR.LG,.77,[],true);flat(Tm,fan,fanTop,TR.RF);
+  flat(Tm,fan,under-.035,TR.DG,.6,[],true);flat(Tm,fan,fanTop,TR.RF);
   ring(Tm,fan,.10,fanTop-.18,fanTop+.19,TR.LG,fanTop+.04);
   return {top:hi+.42,count};
 }
