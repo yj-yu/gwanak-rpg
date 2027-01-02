@@ -658,12 +658,17 @@ API.readAttr=a=>{
   return data===a?temp:Object.create(a,{data:{value:temp}});
 };
 API.slim=a=>slim.has(a);
-/* 아직 올라가지 않은 속성은 같은 객체에 법선 8비트, 색 반정밀도,
-   짧은 인덱스를 쓴다. 조각별로도 같은 변환을 한다. */
+/* 아직 올라가지 않은 속성만 줄인다. */
 API.packGeometry=LEAN&&on("geo");
 const squeezed=new WeakSet();
+// After upload the layout belongs to the attribute, even across CPU copies.
+const attrProto=T.BufferAttribute.prototype,uploadedOnce=attrProto.onUploadCallback;
+if(on("geo"))attrProto.onUploadCallback=function(){
+  this.onUploadCallback=uploadedOnce;
+  return uploadedOnce.apply(this,arguments);
+};
 API.squeeze=g=>{if(!on("geo")||squeezed.has(g)||g.isInstancedBufferGeometry)return;squeezed.add(g);
-  const free=a=>a&&!a.isInterleavedBufferAttribute&&!a.isGLBufferAttribute&&!slim.has(a)&&a.usage===T.StaticDrawUsage&&a.array&&a.array.length>300&&!bufOf.has(a.array),n=g.attributes.normal,c=g.attributes.color,x=g.index;
+  const free=a=>a&&a.onUploadCallback===attrProto.onUploadCallback&&!a.isInterleavedBufferAttribute&&!a.isGLBufferAttribute&&!slim.has(a)&&a.usage===T.StaticDrawUsage&&a.array&&a.array.length>300&&!bufOf.has(a.array),n=g.attributes.normal,c=g.attributes.color,x=g.index;
   if(free(n)&&n.itemSize===3&&!n.normalized&&n.array instanceof Float32Array){const s=n.array,d=new Int8Array(s.length);for(let i=0;i<d.length;i++)d[i]=Math.round(Math.max(-1,Math.min(1,s[i]))*127);n.array=d;n.normalized=true;ST.squeeze=(ST.squeeze||0)+s.byteLength-d.byteLength;}
   if(free(c)&&c.itemSize===3&&!c.normalized&&c.array instanceof Float32Array){const s=c.array,d=new Uint16Array(s.length),h=T.DataUtils.toHalfFloat;for(let i=0;i<d.length;i++)d[i]=h(s[i]);c.array=d;c.isFloat16BufferAttribute=true;Object.setPrototypeOf(c,T.Float16BufferAttribute.prototype);ST.squeeze=(ST.squeeze||0)+s.byteLength-d.byteLength;}
   if(free(x)&&x.array instanceof Uint32Array&&g.attributes.position.count<65536){const s=x.array;x.array=Uint16Array.from(s);ST.squeeze=(ST.squeeze||0)+s.byteLength/2;}};
