@@ -119,6 +119,17 @@ API.lectureStair=(a,b)=>{
 };
 // A mapped flight can continue through a building. At a façade retain the
 // approach on each outdoor end instead of dropping the entire segment.
+// 지도의 계단 선은 찻길 가운데 점까지 이어진다. 계단과 난간은 길 가장자리에서 끝낸다.
+function offRoad(a,b){
+  const R=window.Roads,L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  if(!R?.isRoad||!R.ready||R.off||L<1.5||API.acroStair(a,b)||API.lectureStair(a,b)||API.lawnStairWidth(a,b)!=null||R.animalStairFor?.(a,b)||window.EngTowers?.ownsStair?.(a,b)||window.LibStair?.owns?.(a,b))return [a,b];
+  const at=t=>[a[0]+(b[0]-a[0])*t/L,a[1]+(b[1]-a[1])*t/L],on=t=>R.isRoad(...at(t));
+  let lo=0,hi=L;
+  if(on(0)){while(lo<L&&on(lo))lo+=.25;lo=Math.min(L,lo+.15);}
+  if(on(L)){while(hi>lo&&on(hi))hi-=.25;hi-=.15;}
+  if(lo===0&&hi===L)return [a,b];
+  return hi-lo<1.2?null:[at(lo),at(hi)];
+}
 API.exteriorStairRuns=(points,buildingAt)=>{
   const runs=[];
   for(let k=1;k<points.length;k++){
@@ -130,7 +141,7 @@ API.exteriorStairRuns=(points,buildingAt)=>{
       if(lo[0]===396&&lo[1]===168.7&&hi[0]===404&&hi[1]===154.4){
         const inset=(p,q)=>[p[0]+.24*(q[0]-p[0]),p[1]+.24*(q[1]-p[1])];
         runs.push([inset(a,b),inset(b,a)]);
-      }else runs.push([a,b]);
+      }else{const run=offRoad(a,b);if(run)runs.push(run);}
       continue;
     }
     if(window.EngTowers?.ownsStair?.(a,b)||window.LibStair?.owns?.(a,b))continue;

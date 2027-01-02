@@ -207,10 +207,21 @@
           const t=k/n,px=x+t*dx,pz=z+t*dz;
           rows.push(section(px,pz,from[0]+t*(to[0]-from[0]),from[1]+t*(to[1]-from[1]),half,travel+len*t));
         }
+        // 흙길은 찻길 가장자리에서 끝난다(지도에서는 길 가운데까지 이어져 아스팔트 위에 흙 띠가 얹혔다).
+        const on=rows.map(([,c])=>!!roads.isRoad?.(c[0],c[2]));
+        if(first===1)for(let k=rows.length-1;k>0;k--){
+          if(on[k]===on[k-1])continue;
+          let lo=(k-1)/n,hi=k/n;
+          for(let q=0;q<5;q++){const t=(lo+hi)/2;if(!!roads.isRoad(x+t*dx,z+t*dz)===on[k-1])lo=t;else hi=t;}
+          const t=on[k]?lo:hi;
+          rows.splice(k,0,section(x+t*dx,z+t*dz,from[0]+t*(to[0]-from[0]),from[1]+t*(to[1]-from[1]),half,travel+len*t));
+          on.splice(k,0,false);
+        }
         const last=rows.length-1;
         for(let k=0;k<last;){
           let end=k+1;
-          while(end<last&&end-k<4&&follows(rows,k,end+1))end++;
+          if(on[k]||on[end]){k=end;continue;}
+          while(end<last&&end-k<4&&!on[end+1]&&follows(rows,k,end+1))end++;
           strip(rows[k],rows[end]);k=end;
         }
         previous=rows[last];
