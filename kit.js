@@ -1,9 +1,7 @@
-/* 관악 부품 상자 (kit.js) window.Kit
-   블렌더에서 만든 부품(kit/<묶음>.kit.gz, 만드는 도구 tools/blender/kit, 형식과 규칙 project/memory/gwanak-kit.md)을 캠퍼스 곳곳에 되풀이해 그린다.
-   부품마다 가까이, 보통, 멀리 세 단계 모양이 있고, 묶음 하나의 모든 부품과 모든 자리를 재질 하나로 한 번에 그린다(WEBGL_multi_draw, 없으면 같은 상태로 되풀이).
-   자리는 40m 칸으로 나눠 화면 밖과 너무 먼 것을 뺀다. 정점은 20바이트, 자리 하나는 48바이트라서 수만 개를 놓아도 가볍다.
-   재질은 정점마다 적힌 번호로 고르고(아래 TABLE), 표면 결은 공용 무늬 배열(kit/detail.webp, CC0) 하나를 나눠 쓴다.
-   흙때, 빗물 자국, 모서리 닳음, 녹, 젖음, 눈은 셰이더가 자리마다 다르게 얹는다.
+/* window.Kit. 제작 tools/blender/kit, 형식 project/memory/gwanak-kit.md.
+   kit/<묶음>.kit.gz, 정점 20B, 자리 48B. 40m 칸, 거리 3단계.
+   묶음별 재질과 WEBGL_multi_draw, 미지원 시 개별 그리기.
+   TABLE과 공용 kit/detail.webp (CC0)로 표면 표현.
 
    Kit.load("street")                       묶음 받기. Promise<묶음 또는 null>
    const b=Kit.batch("street")              자리 모음. b.put("bollard-steel",x,y,z,{yaw,s,size:[w,h,d],c:0xrrggbb,age,q,tilt:[rx,rz],seed}) 을 되풀이하고 b.done()
@@ -146,7 +144,7 @@ function prepareGL(r){// 렌더러마다 한 번. 다중 그리기 확장을 돌
   const put=gl.shaderSource;gl.shaderSource=function(s,t){return put.call(gl,s,t.indexOf("#define KIT_MD")<0?t:t.replace("#version 300 es\n","#version 300 es\n#extension GL_ANGLE_multi_draw : require\n"));};
   return MD;
 }
-/* 무대: 부품 묶음을 그리는 렌더러 한 벌. 캠퍼스는 WORLD, 실내 방은 방마다 하나(API.stage). md 다중 그리기, U 공용 값, eye 그림자 단계를 정할 때 보는 이, extend 방 조명을 덧붙이는 고리 */
+/* WORLD는 캠퍼스, API.stage는 실내. eye는 그림자 기준점, extend는 실내 조명. */
 const WORLD={world:true,r:null,md:null,U,eye:new T.Vector3(),low:lowNow,extend:null,key:""};
 function hook(m,f,depth,clear){
   const S=f.stage,MD=S.md,low=f.low,key=`kit4|${S.world?"":"i"}${depth?"d":""}${clear?"c":""}${low?"L":""}${MD?"M":""}${f.atlas?"A":""}${depth?"":S.key}`;
@@ -237,7 +235,7 @@ class KitMesh extends T.Mesh{
   onBeforeShadow(r,o,cam,scam){this.fam.list(r,scam,this.fam.shade,true);}
   onAfterShadow(r,o,cam,scam,g,mat){this.fam.draw(r,mat,this.fam.shade);}
 }
-/* 자리표에서 쓰는 줄만 바로 올린다. three 를 거치면 표 전체를 올리는 데다, 그림 크기를 512로 묶은 휴대폰에서는 올릴 때마다 경고문을 찍어 프레임마다 몇 ms 를 쓴다 */
+// 쓰는 행만 갱신한다. Three의 전체 업로드는 512px 제한 기기에서 매번 경고한다.
 function putTable(r,t,used,diff){
   const p=r.properties.get(t),w=p.__webglTexture;if(!w||t.version!==p.__version){t.needsUpdate=true;return;}
   if(!diff)return;
@@ -601,8 +599,7 @@ function sky(){
   S.y=Math.max(0,Math.min(1,window.Roads?.wet?.()||0));S.z=API.snow||0;
   const c=API.camera||G?.camera;if(c)API.eye.setFromMatrixPosition(c.matrixWorld);
 }
-/* ───────── 표면 결: 무늬 18장을 세로로 붙인 회색조 그림 하나(tools/blender/kit/detail.py) ───────── */
-// 결을 풀어 놓은 큰 배열은 보관하지 않는다. 동시에 여는 무대들만 같은 해독 작업을 기다린다.
+// 무대 간 해독만 공유한다. 결 18장 생성은 tools/blender/kit/detail.py.
 const details=new WeakMap(),detailLayers=18;
 let detailJob,lastDetail;
 async function unpackDetail(){
@@ -694,7 +691,31 @@ const blank=(()=>{const t=new T.DataArrayTexture(new Uint8Array([128,128,128,255
 
 const loading={},data=new Map();
 const kitURL=name=>BASE+name+".kit.gz"+ver;
-const read=name=>{let p=data.get(name);if(!p){p=(async()=>{const r=await fetch(kitURL(name));if(!r.ok)throw new Error(r.status);return parse(await unzip(await r.arrayBuffer()));})();data.set(name,p);p.catch(()=>data.delete(name));}return p;};
+// Rooms can reuse the downloaded gzip if GC collects a closed stage.
+// A live family owns its decoded parts. Concurrent opens share one promise.
+function read(name,room){
+  const prev=data.get(name);
+  if(prev&&!prev.gz)return prev;
+  const hot=prev?.ref.deref();
+  if(hot)return hot;
+  const p=(async()=>{
+    let bytes=prev?.gz;
+    if(!bytes){
+      const r=await fetch(kitURL(name));
+      if(!r.ok)throw new Error(r.status);
+      bytes=await r.arrayBuffer();
+    }
+    const raw=await unzip(bytes),d=parse(raw);
+    if(room&&window.__lean&&typeof WeakRef==="function"&&bytes.byteLength<raw.byteLength&&data.get(name)===p)
+      data.set(name,{gz:bytes,ref:new WeakRef(d)});
+    // parse owns all five outputs. Drop the temporary stream before the next kit.
+    if(window.__lean&&raw!==bytes)raw.transfer?.(0);
+    return d;
+  })();
+  data.set(name,p);
+  p.catch(()=>{if(data.get(name)===p)data.delete(name);});
+  return p;
+}
 /* 실내는 배치 후 s.mount(), 퇴실 때 s.dispose(). */
 const stages=new Set(),roomCache=new Set();
 function inUse(k){for(const s of stages)if(s.fams.has(k))return true;}
@@ -723,7 +744,7 @@ function trimRooms(name){
 API.stage=(r,scene,o={})=>{
   const s={r,md:prepareGL(r),U:{uKitM:U.uKitM,uKitD:{value:blank},uKitS:{value:new T.Vector4(o.lamp??1,0,0,0)},uKitT:{value:0}},eye:new T.Vector3(),low:()=>!!o.low,extend:o.extend||null,key:o.key||"",fams:new Map(),gone:false};
   stages.add(s);if(!o.low)loadDetail(r);
-  s.load=async name=>{if(s.fams.has(name))return s.fams.get(name);try{const D=await read(name);trimRooms(name);if(s.gone)return null;let f=s.fams.get(name);if(!f){f=new Family(name,D,s);s.fams.set(name,f);}return f;}catch(e){console.warn("Kit "+name,e);return null;}};
+  s.load=async name=>{if(s.fams.has(name))return s.fams.get(name);try{const D=await read(name,true);trimRooms(name);if(s.gone)return null;let f=s.fams.get(name);if(!f){f=new Family(name,D,s);s.fams.set(name,f);}return f;}catch(e){console.warn("Kit "+name,e);return null;}};
   s.batch=name=>{const f=s.fams.get(name);return f?batch(f):none;};
   s.mount=prepare=>{for(const f of s.fams.values())if(f.n&&!f.mesh){f.mount(scene);prepare?.(f);}};
   s.family=n=>s.fams.get(n)||null;
